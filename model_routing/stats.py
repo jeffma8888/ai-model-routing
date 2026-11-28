@@ -800,7 +800,10 @@ def _add_run_line(stats: Stats, row: dict, workflows: Optional[Mapping]) -> None
     if not _is_cost(row["cost_usd"]):
         raise ValueError(f"a run line's 'cost_usd' must be a finite number >= 0, got "
                          f"{row['cost_usd']!r}: {row!r}")
-    stats.add_workflow_runs(workflow.id, pairs, 1 if row["correct"] else 0, 1, row["cost_usd"])
+    try:
+        stats.add_workflow_runs(workflow.id, pairs, 1 if row["correct"] else 0, 1, row["cost_usd"])
+    except ValueError as exc:  # review iter-573 should-fix 2: a summed cost past the largest float
+        raise ValueError(f"{exc}: {row!r}") from None
 
 
 def calibrate_from_results(rows: Iterable[dict], *, workflows: Optional[Mapping[str, Workflow]] = None) -> Stats:
