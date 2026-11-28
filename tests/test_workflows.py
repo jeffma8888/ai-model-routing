@@ -4,8 +4,10 @@ for the whole run.
 ``Workflow(id, steps, bar, min_samples=30, confidence=0.95)`` checks every field at
 construction and ``load_workflows(path, tasks=None)`` reads ``{"workflows": [...]}``. Nothing
 routes on a workflow in this version (rows CHAIN1b to CHAIN1d). Committed ahead of the code
-(v1.709 red commit): every test reads the names through ``model_routing`` at call time, so each
-fails on v1.708 instead of the module failing to import.
+(v1.709 red commit): the tests of the API read the names through ``model_routing`` at call time,
+so each fails on v1.708 instead of the module failing to import, while the source and spec guards
+pass before and after it (review iter-572 nit 2). A file that is not JSON is named too (review
+iter-572 must-fix 1), and the note's Harvey per-step line names the bar (should-fix 1).
 """
 
 import dataclasses
@@ -49,6 +51,16 @@ def test_defaults_and_stored_types():
     assert whole.bar == 1.0 and type(whole.bar) is float
     assert whole.steps == ("a", "b") and whole.min_samples == 1 and whole.confidence == 0.9
     assert type(Workflow("w", ["a", "b"], 0, confidence=0.5).confidence) is float
+
+
+class _Float(float):
+    """A float subclass, so the stored values' exact ``float`` type is the conversion's (iter-572 nit 1)."""
+
+
+def test_bar_and_confidence_are_stored_as_exact_floats():
+    flow = Workflow("w", ["a", "b"], _Float(0.8), confidence=_Float(0.9))
+    assert type(flow.bar) is float and flow.bar == 0.8
+    assert type(flow.confidence) is float and flow.confidence == 0.9
 
 
 def test_the_fields_in_order():
@@ -152,6 +164,15 @@ def test_a_bad_file_raises_value_error_naming_the_file(tmp_path, name):
     assert str(path) in str(caught.value)
 
 
+@pytest.mark.parametrize("text", ["{", "", "{\"workflows\": [}", "not json"])
+def test_a_file_that_is_not_json_raises_value_error_naming_the_file(tmp_path, text):
+    path = tmp_path / "broken.json"
+    path.write_text(text, encoding="utf-8")
+    with pytest.raises(ValueError) as caught:
+        load_workflows(path)
+    assert str(path) in str(caught.value) and "not JSON" in str(caught.value)
+
+
 def test_a_repeated_id_is_named(tmp_path):
     path = _write(tmp_path, BAD_FILES["a repeated id"])
     with pytest.raises(ValueError, match="duplicate workflow 'w'"):
@@ -193,6 +214,25 @@ def test_no_routing_path_reads_a_workflow_in_this_version():
                      and ("Workflow" in p.read_text(encoding="utf-8")
                           or "load_workflows" in p.read_text(encoding="utf-8")))
     assert readers == []
+
+
+HARVEY_STEP_LINE = (
+    "- In this library: it routes per task today. Each task has its own bar, and the router takes the cheapest "
+    "model whose Wilson lower bound clears it. From v1.709 a `Workflow` states one bar for a chain of steps "
+    "(`load_workflows` reads them), but nothing admits a route or routes on it yet, and three steps that each "
+    "pass 0.8 of the time pass about 0.51 together. The change still planned: a combination of step routes "
+    "admitted on whole-workflow outcomes against that bar, so a step may need a stronger model than its own "
+    "bar asks for.")
+
+
+def test_the_note_names_the_workflow_bar_and_plans_only_the_admission():
+    """DESIGN 4.8 v1.709 (review iter-572 should-fix 1): the Harvey per-step line names the shipped bar."""
+    note = (ROOT / "research" / "production-lessons.md").read_text(encoding="utf-8")
+    section = note[note.index("### No single best model: route per task and per step\n"):]
+    section = section[:section.index("\n### ")]
+    [line] = [x for x in section.splitlines() if x.startswith("- In this library: ")]
+    assert line == HARVEY_STEP_LINE
+    assert "It sets no bar for a chain of steps" not in note
 
 
 def test_design_and_changelog_state_v1_709():
