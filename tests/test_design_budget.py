@@ -112,6 +112,11 @@ a v1.705 bullet, in their 13.2 order, word for word, each sub-bullet under a bul
 last's `This`, now 13.2 (COST_NOTES_V1_704), so 13.2 has room for its contract with no class, cap or total raised, and
 13.2 points to them in one bullet (COST_NOTES_V1_705_POINTER); the conditions 13.8 v1.253 and the research notes work
 from a difference, 13.5 v1.31's saving, 14's list and README's three citations of the moved items name 13.19.
+Five more notes out of 13.2 (v1.708, row DOC54): the v1.212 bullet's sentence on the delegate's `select` before
+v1.219, the v1.33 bullet's on the 12.3 evaluator and the 13.9 harness, the v1.684 and v1.686 stated limits and the
+v1.706 bullet's closing sentence, none a cost, are 13.19's after a v1.708 bullet, in their 13.2 order, word for word,
+each under a bullet naming its 13.2 bullet, but for the v1.212 one's full stop (COST_NOTES_V1_707), and 13.2's
+pointer names them, so 13.2 is at least 1,000 bytes under its cap with no class, cap or total raised.
 
 The section totals (v1.456, row DOC37): each total is the one last set with the subsections it counted,
 `## 12.` 300,000 at v1.390 with 12.1 to 12.22 and `## 13.` 185,000 at v1.386 with 13.1 to 13.14
@@ -1320,10 +1325,10 @@ def test_13_19_holds_the_two_13_2_items_that_state_no_cost_word_for_word_and_13_
     text = DESIGN.read_text(encoding="utf-8")
     body, contract = subsection_body(text, "13.19"), subsection_body(text, "13.2")
     assert [line for line in text.splitlines() if line.startswith("### 13.19 ")] == [COST_NOTES_HEADING]
-    # A Purpose line, the two items in their 13.2 order, then from v1.705 (row DOC52) its seven lines (the test
-    # below), then the blank line before `## 14.`.
-    assert len(body) == 11 and body[0].startswith("Purpose: ") and body[10] == ""
-    assert text.split("\n### 13.19 ", 1)[1].split("\n", 11)[11].startswith("\n## 14. ")
+    # A Purpose line, the two items in their 13.2 order, then from v1.705 (row DOC52) its seven lines and from
+    # v1.708 (row DOC54) its eleven (the tests below), then the blank line before `## 14.`.
+    assert len(body) == 22 and body[0].startswith("Purpose: ") and body[21] == ""
+    assert text.split("\n### 13.19 ", 1)[1].split("\n", 22)[22].startswith("\n## 14. ")
     moved_dp, moved_242 = COST_NOTES_V1_682
     for old, new in COST_NOTES_CHANGES:
         assert moved_242.count(old) == 1 and moved_dp.count(old) == 0, old
@@ -1407,9 +1412,11 @@ COST_NOTES_V1_704 = (
 # What 13.19 changes in them: the last one's opening; each sub-bullet keeps its level under a bullet of its own.
 COST_NOTES_V1_705_OPENING = ("- This is still an approximation. ", "- 13.2 is still an approximation. ")
 COST_NOTES_V1_705_PARENTS = ("- v1.38, K work calls (13.2 v1.38):", "- v1.41, cached context reads (13.2 v1.41):")
-# 13.2's one line pointing to them, where the last of them stood (review iter-566 should-fix 4).
-COST_NOTES_V1_705_POINTER = ("- What these costs assume and leave out, and the inline minus delegating differences: 13.19 "
-                             "(v1.705, row DOC52)")
+# 13.2's one line pointing to them, where the last of them stood (review iter-566 should-fix 4); from v1.708 (row
+# DOC54) it names the five notes that version moves too.
+COST_NOTES_V1_705_POINTER = ("- What these costs assume and leave out, the inline minus delegating differences and notes on "
+                             "the v1.212, v1.33, v1.684, v1.686 and v1.706 bullets: 13.19 (v1.705, row DOC52; v1.708, "
+                             "row DOC54)")
 # The references a slice before v1.705 wrote to these items or to a condition worked from a difference, by
 # pattern, so this file's own text is no match: the last two (review iter-566 must-fix 2 and 3, should-fix 1 to
 # 3 and 5) any of the moved items' phrases cited to 13.2 alone, or to 13.2 and 13.8, and 14's list unplaced.
@@ -1492,4 +1499,118 @@ def test_13_19_holds_the_four_13_2_items_of_v1_705_word_for_word_and_13_2_none()
     assert len(spent) == 2
     unspent = text.replace(spent[0] + "\n", "", 1).replace(spent[1] + "\n", "", 1)
     assert dict(measure(unspent)[1])["13.2"] <= CAPS["contract"] - 1_500
+    assert SECTION_CAPS["13"] == 300_000 and len(CLASS) == 51
+
+
+# --- five more notes out of 13.2 (DESIGN 13 v1.708, row DOC54) ---------------------------------------
+
+# The five items as 13.2 held them at v1.707 (513bddf), in their 13.2 order: the v1.212 bullet's sentence on the
+# delegate's `select` before v1.219 (inside its bullet, with its full stop), the v1.33 bullet's sentence on the
+# 12.3 evaluator and the 13.9 harness, the v1.684 and v1.686 stated limits and the v1.706 bullet's closing
+# sentence (each the end of its line, after a `. `).
+COST_NOTES_V1_707 = (
+    (
+    "With K = 1 the delegate's `select` (13.3) is a 5.2 select over one call of the briefed sizes and keeps "
+    "`Model.cost`, so on a tiered model it ranked the delegates at that call's tier while `delegate_cost_usd` "
+    "charged the base prices; with K > 1 its candidates were priced at their K calls' total with "
+    '`Model.base_cost`, as 13.3 v1.38 states (v1.214).'
+    ),
+    (
+    'The 12.3 evaluator builds its stats from counts alone, so its results do not move; from v1.35 the 13.9 '
+    "harness adds each model's calibration-half token totals to its stats, so its decisions price each path at "
+    'these per-model sizes (13.9)'
+    ),
+    (
+    'Stated limit: with no side tokens the leaf is charged the B input tokens of a brief it may never read, at '
+    'its price at the tier of its read'
+    ),
+    (
+    'Stated limits: a leaf that starts each call afresh, or reads less of its earlier calls than this history, '
+    "is over-charged; with no side tokens no side reads the other's outputs, so a root that reads its leaf's K "
+    'outputs is under-charged by at least those K * S_out input tokens, as at K = 1'
+    ),
+    (
+    "So v1.41's `everything else stays at list price` (the work's input), the `prompt caching beyond` the v1.41 "
+    "ratio or one ratio of 13.8, 13.19 and 14, 13.19's write surcharge and README's `Cache writes ... are not "
+    "modelled` each leave out these counts, and from v1.707 the delegate's"
+    ),
+)
+# The bullet each sits under in 13.19, naming its 13.2 bullet, in the same order.
+COST_NOTES_V1_708_PARENTS = (
+    "- v1.212, every `Model.cost` a `Model.base_cost` (13.2 v1.212):",
+    "- v1.33, the 5.2 sizes of the model doing the work (13.2 v1.33):",
+    "- v1.684 a pair delegate (13.2 v1.684):",
+    "- v1.686 K calls of a pair delegate, each side a history of its own (13.2 v1.686):",
+    "- v1.706 the parent's measured cache counts (13.2 v1.706):",
+)
+# How each 13.2 bullet now ends, or for v1.212 what it holds where the sentence stood.
+COST_NOTES_V1_708_KEPT = (
+    ("- v1.212 every `Model.cost` that 13.2 and 13.9 name is `Model.base_cost` (4.1): ",
+     "both paths stayed at the base prices from v1.212 to v1.218. From v1.219 (below) a term a tiered model pays"),
+    ("- v1.33: S_in and S_out in these expressions are the 5.2 sizes ",
+     "With D = P both paths use the same sizes, so the 13.19 D = P difference holds with S_in(P) and S_out(P)"),
+    ("- v1.684 a pair delegate (row DEL1h, 13.3 v1.684): ",
+     "W, the 1 + T re-reads of B + R and `inline_cost_usd` are as without a pair"),
+    ("- v1.686 K calls of a pair delegate (row DEL1m, 13.3 v1.686): ",
+     "W, the 1 + T re-reads of B + R and `inline_cost_usd` are as without a pair"),
+    ("- v1.706 the parent's measured cache counts (row CACHE4a): ",
+     "every cost is v1.705's bit for bit and `inline_cache_counts` (13.6) is None"),
+)
+
+
+def test_13_19_holds_the_five_13_2_items_of_v1_708_word_for_word_and_13_2_none():
+    text = DESIGN.read_text(encoding="utf-8")
+    body, contract = subsection_body(text, "13.19"), subsection_body(text, "13.2")
+    moved = [COST_NOTES_V1_707[0][:-1]] + list(COST_NOTES_V1_707[1:])
+    assert COST_NOTES_V1_707[0].endswith("(v1.214).") and not any(item.endswith(".") for item in moved)
+    # After the v1.705 block: the v1.708 bullet, then each item under the bullet naming its 13.2 bullet, word for
+    # word but for the v1.212 one's full stop, then the blank line before `## 14.`.
+    assert body[10].startswith("- v1.708 (row DOC54): five more items of 13.2 that state no cost, in their 13.2 order, "
+                               "so 13.2 has room for its contract: ")
+    for words in ("the v1.212 bullet's sentence on how the delegate's `select` ranked a tiered delegate before v1.219, "
+                  "the v1.33 bullet's sentence on the 12.3 evaluator and the 13.9 harness, the stated limits of the "
+                  "v1.684 and v1.686 bullets on a pair delegate and the v1.706 bullet's closing sentence on the text "
+                  "that leaves out the counts, word for word, each under a bullet that names its 13.2 bullet, but for "
+                  "the v1.212 one's closing full stop.",
+                  "13.2 keeps every cost and points to them; a reference to one of them names 13.19."):
+        assert body[10].count(words) == 1, words
+    expected = []
+    for parent, item in zip(COST_NOTES_V1_708_PARENTS, moved):
+        expected += [parent, "  - " + item]
+    assert body[11:21] == expected and body[21:] == [""]
+    # 13.2 holds none of them, and each is in DESIGN.md once, as 13.19's.
+    joined = "\n".join(contract)
+    for item in COST_NOTES_V1_707:
+        assert item[:60] not in joined and item[-60:] not in joined, item[:60]
+    for item in moved:
+        assert text.count(item) == 1 and sum(line == "  - " + item for line in body) == 1, item[:60]
+    # Each 13.2 bullet keeps the rest of its text: it ends where its item began, the v1.212 one goes on after it.
+    for opening, kept in COST_NOTES_V1_708_KEPT:
+        lines = [line for line in contract if line.startswith(opening)]
+        assert len(lines) == 1, opening
+        if opening.startswith("- v1.212 "):
+            assert lines[0].count(kept) == 1
+        else:
+            assert lines[0].endswith(kept), opening
+    # 13.2's one pointer names them, where v1.705 put it: after v1.404, before v1.684.
+    assert sum(line == COST_NOTES_V1_705_POINTER for line in contract) == 1
+    assert "v1.212, v1.33, v1.684, v1.686 and v1.706 bullets: 13.19 (v1.705, row DOC52; v1.708, row DOC54)" in (
+        COST_NOTES_V1_705_POINTER)
+    # No other file quotes an item (CHANGELOG.md lines are history and stay), and none cites a stated limit of a
+    # pair delegate, or the v1.214 ranking, as 13.2's.
+    files = [ROOT / "README.md"] + sorted((ROOT / ".github" / "workflows").glob("*.yml"))
+    for folder in ("evidence", "model_routing", "research", "tests"):
+        files += sorted(path for path in (ROOT / folder).rglob("*") if path.suffix in (".py", ".md"))
+    texts = {path.relative_to(ROOT).as_posix(): path.read_text(encoding="utf-8") for path in files}
+    assert "tests/test_delegation_pair_calls.py" in texts and len(texts) > 100
+    here = Path(__file__).resolve().relative_to(ROOT).as_posix()
+    for item in moved:
+        assert not [name for name, content in texts.items() if name != here and item[:60] in content], item[:60]
+    for stale in (r"13\.2 v1\.68[46](?:'s)? stated limit", r"stated limits? (?:of|in) 13\.2(?!\d)",
+                  r"13\.2 v1\.212(?:'s)? (?:sentence|ranking)"):
+        assert not [name for name, content in {**texts, "DESIGN.md": text}.items() if re.search(stale, content)], stale
+    # 13.2 is at least 1,000 bytes under its cap, with no class, cap or total raised.
+    sizes = dict(measure(text)[1])
+    assert CLASS["13.19"] == CLASS["13.2"] == "contract" and CAPS["contract"] == 16_000
+    assert sizes["13.2"] <= CAPS["contract"] - 1_000 and sizes["13.19"] <= CAPS["contract"]
     assert SECTION_CAPS["13"] == 300_000 and len(CLASS) == 51
