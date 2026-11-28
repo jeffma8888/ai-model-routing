@@ -225,7 +225,9 @@ class _PerCallRouter(Router):
         return model.cost(*tokens)
 
     def _cache_counts(self, task: Task, model) -> None:
-        """No measured cache count: 13.2's costs are v1.587's (5.2 v1.588)."""
+        """None (13.3 v1.707): ``Router._candidate`` states no ``cost_breakdown`` or
+        ``cache_price_unknown`` from the counts, and the cascade, procedure and session paths read
+        none, while ``_list_cost`` prices the work at the delegate's own counts on ``router.stats``."""
         return None
 
 
@@ -276,7 +278,9 @@ class _WorkCallsRouter(Router):
                 + _work_cost(leaf, k, 0, leaf_in, leaf_out, 0, 0, share))
 
     def _cache_counts(self, task: Task, model) -> None:
-        """No measured cache count: 13.2's costs are v1.587's (5.2 v1.588)."""
+        """None, as ``_PerCallRouter``'s (13.3 v1.707): no ``cost_breakdown`` or
+        ``cache_price_unknown`` from the counts and none in the cascade, procedure and session
+        paths, while ``_list_cost`` prices the K work calls at the delegate's own counts."""
         return None
 
 

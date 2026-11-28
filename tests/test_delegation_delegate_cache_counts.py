@@ -8,21 +8,24 @@ cached_input_tokens=K * M_r, cache_write_tokens=K * M_w)``, Y the v1.38 first ar
 ``DelegationDecision.delegate_cache_counts`` states the counts used. A pair's sides read none (row
 DEL1k), and with no count on a delegate's own key, or a tiered delegate, every decision is v1.706's.
 Committed ahead of the code (v1.707 red commit): the tests of the new costs and field fail on v1.706,
-and the guards of what stays pass before and after it.
+and the guards of what stays pass before and after it. The tests of the counts at the shared rules (sigma
+below 1, ``items_per_call`` above 1, the parent's own model as the delegate, the depth cap) and of a pair
+with side tokens came after the code (review iter-568 should-fix 1, row T39), each costed by hand.
 """
 
 import dataclasses
 
 import pytest
 
-from model_routing import DelegationDecision, Model, PriceTier, Registry, Router, Stats, Task
-from model_routing.delegation import DELEGATE_CHEAPER
+from model_routing import DelegationDecision, Model, PriceTier, Registry, Router, Stats, Task, Variant
+from model_routing.delegation import DELEGATE_CHEAPER, DEPTH_CAP
 
 PARENT, CHEAP, CACHED, TIERED = "fiction/parent", "fiction/cheap", "fiction/cached", "fiction/tiered"
 ROOT, LEAF = "fiction/root", "fiction/leaf"
 # CACHED has the 4.1 v1.587 worked prices: 3.0 in, 0.3 cached, 3.75 written, 15.0 out; CHEAP is
 # cheaper per token and states no cache price
-PRICES = {PARENT: (3.0, 15.0), CHEAP: (2.0, 10.0), CACHED: (3.0, 15.0), TIERED: (3.0, 15.0)}
+PRICES = {PARENT: (3.0, 15.0), CHEAP: (2.0, 10.0), CACHED: (3.0, 15.0), TIERED: (3.0, 15.0),
+          ROOT: (3.0, 15.0), LEAF: (3.0, 15.0)}
 CACHE_PRICES = dict(price_cached_in=0.3, price_cache_write=3.75)
 REGISTRY = Registry([
     Model(PARENT, "fam-a", 3.0, 15.0, 200_000),
@@ -53,9 +56,9 @@ def _stats(cache=None, other=None, model=CACHED, parent_cache=None):
     return stats
 
 
-def _decide(stats, exclude=(PARENT, TIERED), **kw):
-    router = Router(REGISTRY, {"t": TASK, "u": OTHER}, stats)
-    return router.decide_delegation("t", PARENT, context_tokens=C, brief_tokens=B, result_tokens=R,
+def _decide(stats, exclude=(PARENT, TIERED), parent=PARENT, task=TASK, **kw):
+    router = Router(REGISTRY, {"t": task, "u": OTHER}, stats)
+    return router.decide_delegation("t", parent, context_tokens=C, brief_tokens=B, result_tokens=R,
                                     exclude_models=exclude, **kw)
 
 
@@ -156,6 +159,87 @@ def test_the_field_is_last_defaults_to_none_and_its_key_is_last_only_when_set():
     assert d.delegate_cache_counts == (9_000, 0)
 
 
+# --- the counts at the shared rules (review iter-568 should-fix 1, row T39) ------------------
+
+def test_sigma_below_1_scales_only_the_delegates_output_rereads_at_its_counts():
+    # K = 3 at sigma 0.5: each work term reads 3 B + 6 S_in + 3 * 0.5 * S_out, 61,950 tokens, and
+    # writes 1,500; CHEAP (61,950 * 2 + 1,500 * 10) / 1e6 = 0.1389 against CACHED with 27,000 of
+    # them cached (34,950 * 3 + 27,000 * 0.3 + 1,500 * 15) / 1e6 = 0.13545
+    plain = _decide(_stats(), work_calls=3, output_reread_share=0.5)
+    cached = _decide(_stats(READS_90), work_calls=3, output_reread_share=0.5)
+    total_in = 3 * B + 6 * 10_000 + 3 * 0.5 * 500
+    assert _cost(CHEAP, total_in, 1_500) == pytest.approx(0.1389, rel=1e-12)
+    assert _cost(CACHED, total_in, 1_500, cached=3 * 9_000) == pytest.approx(0.13545, rel=1e-12)
+    assert (plain.model, cached.model) == (CHEAP, CACHED)
+    assert plain.delegate_cost_usd == pytest.approx(PARENT_TERMS + 0.1389, rel=1e-12)
+    assert cached.delegate_cost_usd == pytest.approx(PARENT_TERMS + 0.13545, rel=1e-12)
+    assert _candidate(cached, CHEAP).list_cost == pytest.approx(0.1389, rel=1e-12)
+    assert _candidate(cached, CACHED).list_cost == pytest.approx(0.13545, rel=1e-12)
+    assert cached.delegate_cache_counts == (9_000, 0)
+
+
+@pytest.mark.parametrize("work_calls", [1, 3])
+def test_a_counted_delegate_with_items_per_call_2_is_priced_per_call_undivided(work_calls):
+    # 13.3 v1.573: the delegate's select prices each candidate per call, whatever its items_per_call,
+    # so BATCHED, CACHED's prices on a variant of 2 items a call, costs what CACHED does: at K = 1
+    # (1,400 * 3 + 9,000 * 0.3 + 500 * 15) / 1e6 = 0.0144, never half of it
+    batched = Model(f"{CACHED}@batch", "fam-c", 3.0, 15.0, 200_000, variant=Variant("batch", items_per_call=2),
+                    **CACHE_PRICES)
+    registry = Registry([REGISTRY.get(PARENT), REGISTRY.get(CHEAP), batched])
+    stats = Stats()
+    for model_id in (PARENT, CHEAP, batched.id):
+        stats.add("t", model_id, N, N, input_tokens=10_000 * N, output_tokens=500 * N,
+                  **(READS_90 if model_id == batched.id else {}))
+    d = Router(registry, {"t": TASK}, stats).decide_delegation(
+        "t", PARENT, context_tokens=C, brief_tokens=B, result_tokens=R, work_calls=work_calls,
+        exclude_models=(PARENT,))
+    k = work_calls
+    total_in = k * B + k * (k + 1) // 2 * 10_000 + k * (k - 1) // 2 * 500
+    term = _cost(CACHED, total_in, k * 500, cached=k * 9_000)
+    assert (d.mode, d.model, d.reason) == ("delegate", batched.id, DELEGATE_CHEAPER)
+    assert _candidate(d, batched.id).list_cost == pytest.approx(term, rel=1e-12)
+    assert d.delegate_cost_usd == pytest.approx(PARENT_TERMS + term, rel=1e-12)
+    assert d.delegate_cache_counts == (9_000, 0)
+    if k == 1:
+        assert term == pytest.approx(0.0144, rel=1e-12)
+
+
+def test_the_parents_own_model_as_the_delegate_states_both_counts_alike():
+    # CACHED is the parent and, every other model excluded, its own delegate: inline is
+    # CACHED.cost(C + S_in, S_out, cached 9,000) plus the re-read of S_in + S_out, 0.1632 + 0.0315;
+    # delegating is the brief written and B + R re-read, 0.00738, plus the counted work, 0.0144
+    d = _decide(_stats(READS_90), exclude=(PARENT, CHEAP, TIERED), parent=CACHED)
+    assert (d.parent, d.mode, d.model, d.reason) == (CACHED, "delegate", CACHED, DELEGATE_CHEAPER)
+    assert d.inline_cache_counts == d.delegate_cache_counts == (9_000, 0)
+    data = d.to_dict()
+    assert list(data)[-2:] == ["inline_cache_counts", "delegate_cache_counts"]
+    assert data["inline_cache_counts"] == data["delegate_cache_counts"] == [9_000, 0]
+    assert d.inline_cost_usd == pytest.approx(
+        _cost(CACHED, C + 10_000, 500, cached=9_000) + _cost(CACHED, 10_500, 0), rel=1e-12)
+    assert d.inline_cost_usd == pytest.approx(0.1632 + 0.0315, rel=1e-12)
+    own_terms = _cost(CACHED, 0, B) + _cost(CACHED, B + R, 0)
+    assert d.delegate_cost_usd == pytest.approx(own_terms + _cost(CACHED, B + 10_000, 500, cached=9_000),
+                                                rel=1e-12)
+    assert d.delegate_cost_usd == pytest.approx(0.00738 + 0.0144, rel=1e-12)
+    # 13.3 v1.707: the counts give the candidate no cost_breakdown and no cache_price_unknown
+    assert (_candidate(d, CACHED).cost_breakdown, _candidate(d, CACHED).cache_price_unknown) == (None, ())
+
+
+def test_the_depth_cap_decision_states_the_delegates_counts_too():
+    # the 13.5 v1.691 return builds its decision with the same helper, so the delegate's cost and
+    # counts are reported though no hand-off is advised
+    capped = dataclasses.replace(TASK, max_delegation_depth=1)
+    d = _decide(_stats(READS_90), task=capped, depth=1)
+    assert (d.mode, d.model, d.reason, d.depth) == ("inline", PARENT, DEPTH_CAP, 1)
+    assert d.route.primary == CACHED
+    assert d.delegate_cost_usd == pytest.approx(
+        PARENT_TERMS + _cost(CACHED, B + 10_000, 500, cached=9_000), rel=1e-12)
+    assert d.delegate_cache_counts == (9_000, 0)
+    data = d.to_dict()
+    assert list(data)[-2:] == ["depth", "delegate_cache_counts"]
+    assert data["delegate_cache_counts"] == [9_000, 0]
+
+
 # --- what stays (pass before and after v1.707) -----------------------------------------------
 
 def _same(a, b):
@@ -185,10 +269,10 @@ def test_a_tiered_delegate_reads_no_count(work_calls):
     _same(plain, counted)
 
 
-def _pair_stats(cache=None):
+def _pair_stats(cache=None, sides=None):
     stats = Stats()
     stats.add("t", PARENT, N, N, input_tokens=10_000 * N, output_tokens=500 * N)
-    stats.add("t", f"{ROOT}+{LEAF}", N, N)
+    stats.add("t", f"{ROOT}+{LEAF}", N, N, **(sides or {}))
     for model_id in (ROOT, LEAF):
         stats.add("t", model_id, N, N, input_tokens=10_000 * N, output_tokens=500 * N, **(cache or {}))
     return stats
@@ -202,6 +286,36 @@ def test_a_pairs_sides_read_no_count(work_calls):
                                         work_calls=work_calls, delegate_roots=[ROOT], delegate_leaves=[LEAF])
     plain, counted = decide(_pair_stats()), decide(_pair_stats(READS_90))
     assert plain.model == f"{ROOT}+{LEAF}"
+    _same(plain, counted)
+
+
+# the pair key's side tokens over its N side trials: the root 12,000 in and 300 out, the leaf 11,000 and 200
+SIDES = dict(root_input_tokens=12_000 * N, root_output_tokens=300 * N, leaf_input_tokens=11_000 * N,
+             leaf_output_tokens=200 * N)
+
+
+@pytest.mark.parametrize("work_calls", [1, 3])
+def test_a_pairs_sides_with_side_tokens_read_no_count_either(work_calls):
+    # review iter-568 should-fix 1: each side at its mean side tokens, its K calls a history of its
+    # own (13.2 v1.686), the brief on the root alone, and no count from its model's own key, which
+    # holds 9,000 cached reads a call; at K = 1 the root (12,400 * 3 + 300 * 15) / 1e6 = 0.0417 and
+    # the leaf (11,000 * 3 + 200 * 15) / 1e6 = 0.036
+    pair = f"{ROOT}+{LEAF}"
+
+    def decide(stats):
+        router = Router(REGISTRY, {"t": TASK}, stats)
+        return router.decide_delegation("t", PARENT, context_tokens=C, brief_tokens=B, result_tokens=R,
+                                        work_calls=work_calls, delegate_roots=[ROOT], delegate_leaves=[LEAF])
+    plain, counted = decide(_pair_stats(sides=SIDES)), decide(_pair_stats(READS_90, sides=SIDES))
+    k = work_calls
+    w_in, w_out = k * (k + 1) // 2, k * (k - 1) // 2
+    sides = (_cost(ROOT, k * B + w_in * 12_000 + w_out * 300, k * 300)
+             + _cost(LEAF, w_in * 11_000 + w_out * 200, k * 200))
+    assert counted.model == pair
+    assert _candidate(counted, pair).list_cost == pytest.approx(sides, rel=1e-12)
+    assert counted.delegate_cost_usd == pytest.approx(PARENT_TERMS + sides, rel=1e-12)
+    if k == 1:
+        assert sides == pytest.approx(0.0417 + 0.036, rel=1e-12)
     _same(plain, counted)
 
 
