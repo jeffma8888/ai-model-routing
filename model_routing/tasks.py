@@ -347,7 +347,10 @@ def load_workflows(path: PathLike, tasks: Optional[Mapping[str, Task]] = None) -
 
     With ``tasks`` each step must name one of its keys; with None no step is checked.
     """
-    raw = json.loads(Path(path).read_text(encoding="utf-8"))
+    try:
+        raw = json.loads(Path(path).read_text(encoding="utf-8"))
+    except json.JSONDecodeError as exc:  # review iter-572 must-fix 1: name the file
+        raise ValueError(f"{path}: not JSON: {exc}") from None
     if not isinstance(raw, dict) or not isinstance(raw.get("workflows"), list):
         raise ValueError(f"{path}: expected an object with a 'workflows' list")
     workflows: Dict[str, Workflow] = {}

@@ -279,7 +279,7 @@ def test_design_states_the_paragraph_and_the_changelog_the_version():
                  "No package module or evidence file changes"):
         assert mine.count(kept) == 1, kept
     assert "(from v1.605 a paragraph on `promote` and its transcripts follow them, row GATE1d)" in five2
-    seven = design[design.index("### 4.7 "):design.index("## 5. ")]
+    seven = design[design.index("### 4.7 "):design.index("### 4.8 ")]  # 4.8 follows from v1.709 (row CHAIN1a)
     assert seven.rstrip("\n").endswith("the README paragraph (row GATE1d), which v1.605 adds (5.2).")
     [line] = [x for x in read("CHANGELOG.md").splitlines() if x.startswith("- v1.605 (")]
     assert line.startswith("- v1.605 (2026-11-23): docs and tests (4.7, 5.2, row GATE1d). ")

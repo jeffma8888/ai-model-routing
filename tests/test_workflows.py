@@ -220,7 +220,7 @@ HARVEY_STEP_LINE = (
     "- In this library: it routes per task today. Each task has its own bar, and the router takes the cheapest "
     "model whose Wilson lower bound clears it. From v1.709 a `Workflow` states one bar for a chain of steps "
     "(`load_workflows` reads them), but nothing admits a route or routes on it yet, and three steps that each "
-    "pass 0.8 of the time pass about 0.51 together. The change still planned: a combination of step routes "
+    "pass 0.8 of the time pass about 0.51 together. The change: a combination of step routes "
     "admitted on whole-workflow outcomes against that bar, so a step may need a stronger model than its own "
     "bar asks for.")
 
