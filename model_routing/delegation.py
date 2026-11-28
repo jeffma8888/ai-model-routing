@@ -226,8 +226,9 @@ class _PerCallRouter(Router):
 
     def _cache_counts(self, task: Task, model) -> None:
         """None (13.3 v1.707): ``Router._candidate`` states no ``cost_breakdown`` or
-        ``cache_price_unknown`` from the counts, and the cascade, procedure and session paths read
-        none, while ``_list_cost`` prices the work at the delegate's own counts on ``router.stats``."""
+        ``cache_price_unknown`` from the counts (and ``Router``'s cascade, procedure and session
+        paths, which this ``select`` never takes, would read none), while ``_list_cost`` prices the
+        work of a delegate without ``price_tiers`` at its own counts on ``router.stats``."""
         return None
 
 
@@ -279,8 +280,9 @@ class _WorkCallsRouter(Router):
 
     def _cache_counts(self, task: Task, model) -> None:
         """None, as ``_PerCallRouter``'s (13.3 v1.707): no ``cost_breakdown`` or
-        ``cache_price_unknown`` from the counts and none in the cascade, procedure and session
-        paths, while ``_list_cost`` prices the K work calls at the delegate's own counts."""
+        ``cache_price_unknown`` from the counts (nor in the cascade, procedure and session paths
+        this ``select`` never takes), while ``_list_cost`` prices the K work calls of a delegate
+        without ``price_tiers`` at its own counts."""
         return None
 
 

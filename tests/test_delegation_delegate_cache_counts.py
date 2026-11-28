@@ -205,7 +205,7 @@ def test_a_counted_delegate_with_items_per_call_2_is_priced_per_call_undivided(w
 
 
 def test_the_parents_own_model_as_the_delegate_states_both_counts_alike():
-    # CACHED is the parent and, every other model excluded, its own delegate: inline is
+    # CACHED is the parent and, every other measured model excluded, its own delegate: inline is
     # CACHED.cost(C + S_in, S_out, cached 9,000) plus the re-read of S_in + S_out, 0.1632 + 0.0315;
     # delegating is the brief written and B + R re-read, 0.00738, plus the counted work, 0.0144
     d = _decide(_stats(READS_90), exclude=(PARENT, CHEAP, TIERED), parent=CACHED)
@@ -221,8 +221,23 @@ def test_the_parents_own_model_as_the_delegate_states_both_counts_alike():
     assert d.delegate_cost_usd == pytest.approx(own_terms + _cost(CACHED, B + 10_000, 500, cached=9_000),
                                                 rel=1e-12)
     assert d.delegate_cost_usd == pytest.approx(0.00738 + 0.0144, rel=1e-12)
-    # 13.3 v1.707: the counts give the candidate no cost_breakdown and no cache_price_unknown
-    assert (_candidate(d, CACHED).cost_breakdown, _candidate(d, CACHED).cache_price_unknown) == (None, ())
+
+
+@pytest.mark.parametrize("model_id", [CACHED, CHEAP])
+@pytest.mark.parametrize("work_calls, brief", [(1, B), (1, 0), (3, B)])
+def test_a_counted_candidate_gains_no_breakdown_or_unknown_cache_price(work_calls, brief, model_id):
+    # 13.3 v1.707 (review iter-569 should-fix 1): at K = 1 with a brief the select reads the briefed
+    # copy, which holds no count; with no brief it reads router.stats itself (_briefed_stats returns
+    # it), and at K > 1 always, so there only the routers' _cache_counts overrides keep the counts off
+    # the candidate: CACHED would gain a breakdown, CHEAP, with no cache price, `price_cached_in`
+    router = Router(REGISTRY, {"t": TASK, "u": OTHER}, _stats(READS_90, model=model_id))
+    d = router.decide_delegation("t", PARENT, context_tokens=C, brief_tokens=brief, result_tokens=R,
+                                 work_calls=work_calls, exclude_models=(PARENT, TIERED))
+    candidate = _candidate(d, model_id)
+    assert (candidate.cost_breakdown, candidate.cache_price_unknown) == (None, ())
+    plain = next(c for c in router.select("t").candidates if c.model_id == model_id)
+    assert plain.cost_breakdown is not None  # the router itself states them
+    assert plain.cache_price_unknown == (() if model_id == CACHED else ("price_cached_in",))
 
 
 def test_the_depth_cap_decision_states_the_delegates_counts_too():
