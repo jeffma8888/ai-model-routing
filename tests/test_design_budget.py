@@ -1580,7 +1580,7 @@ def test_13_19_holds_the_five_13_2_items_of_v1_708_word_for_word_and_13_2_none()
     assert body[11:21] == expected and body[21:] == [""]
     # 13.2 holds none of them, and each is in DESIGN.md once, as 13.19's.
     joined = "\n".join(contract)
-    for item in COST_NOTES_V1_707:
+    for item in moved:  # each tail as 13.19 holds it, so the v1.212 one's check is live (review iter-571 nit 1)
         assert item[:60] not in joined and item[-60:] not in joined, item[:60]
     for item in moved:
         assert text.count(item) == 1 and sum(line == "  - " + item for line in body) == 1, item[:60]
