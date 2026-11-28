@@ -301,8 +301,9 @@ def _is_number(value) -> bool:
 class Workflow:
     """The tasks one run calls, in order, and one bar for the whole run (DESIGN 4.8 v1.709).
 
-    A bar per task does not bound a chain of tasks, so a workflow states its own. Nothing routes
-    on a workflow in this version. Invalid fields raise ``ValueError`` at construction.
+    A bar per task does not bound a chain of tasks, so a workflow states its own. From v1.711
+    ``Router.select_workflow`` picks among its combinations; no other routing path reads one.
+    Invalid fields raise ``ValueError`` at construction.
     """
 
     id: str

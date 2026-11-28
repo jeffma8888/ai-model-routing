@@ -230,7 +230,8 @@ HARVEY_STEP_LINE = (
     "outcomes against that bar, and from v1.711 `Router.select_workflow` picks an admitted one, the cheapest "
     "under `cost_effective` and the best under `cost_blind`, so a step may run a stronger model than its own "
     "bar asks for, since three steps that each pass 0.8 of the time pass about 0.51 together. The change: a "
-    "`select-workflow` command, so a caller can pick a combination without writing code.")  # v1.711 (row CHAIN1c)
+    "`select-workflow` command and `calibrate --workflows`, so a caller can measure and pick a combination "
+    "without writing code.")  # v1.711 (row CHAIN1c, review iter-574 should-fix 2)
 
 
 def test_the_note_names_what_the_library_does_for_a_workflow():

@@ -122,6 +122,20 @@ def test_the_cap_error_fires_one_past_the_cap():
         select_workflow(combinations(101), WF)
 
 
+def test_the_cap_counts_every_combination_whatever_its_reason():
+    """Review iter-574 should-fix 3: a `steps_changed` and an `insufficient_samples` combination count."""
+    r = combinations(2)  # one admitted, one below the bar
+    r.stats.add_workflow_runs("intake", (("pull", "f/small"), ("check", "f/small"), ("draft", "f/small")),
+                              40, 40, 4.0)  # steps_changed
+    assert len(select_workflow(r, WF, max_combinations=3).candidates) == 3
+    r.stats.add_workflow_runs("intake", (("extract", "f/new"), ("check", "f/small"), ("draft", "f/small")),
+                              1, 1, 0.1)  # insufficient_samples
+    assert sorted(c.reason or "admitted" for c in workflow_candidates(WF, r.stats)) == [
+        "admitted", "below_bar", "insufficient_samples", "steps_changed"]
+    with pytest.raises(ValueError, match=r"has 4 combinations in stats, over max_combinations=3"):
+        select_workflow(r, WF, max_combinations=3)
+
+
 def decisions_json(r):
     return json.dumps([r.select(name, flavor).to_dict() for name in STEPS
                        for flavor in ("cost_effective", "cost_blind")])
@@ -207,6 +221,24 @@ def test_the_diagnostic_never_changes_the_pick():
         assert (a.chosen, a.candidates) == (b.chosen, b.candidates)
         assert a.step_bound_products != b.step_bound_products
         assert set(b.step_bound_products) == {0.0}
+
+
+def test_the_diagnostic_breaks_no_tie():
+    """Review iter-574 nit 2: two combinations tied on cost and bound whose step products differ keep
+    the first in routes order, whether its product is the lower or the higher one."""
+    first = (("extract", "f/a"), ("check", "f/large"), ("draft", "f/large"))
+    second = (("extract", "f/b"), ("check", "f/large"), ("draft", "f/large"))
+    for wins_a, wins_b in ((20, 40), (40, 20)):
+        rows = (trial_rows() + [{"task": "extract", "model": "f/a", "correct": i < wins_a} for i in range(40)]
+                + [{"task": "extract", "model": "f/b", "correct": i < wins_b} for i in range(40)]
+                + run_rows(first, 38, [0.25] * 40) + run_rows(second, 38, [0.25] * 40))
+        r = router(rows)
+        for flavor in ("cost_effective", "cost_blind"):
+            decision = select_workflow(r, WF, flavor)
+            assert [c.routes for c in decision.candidates] == [first, second]
+            low_first = decision.step_bound_products[0] < decision.step_bound_products[1]
+            assert low_first is (wins_a < wins_b)
+            assert decision.chosen.routes == first
 
 
 # ---- the checks -----------------------------------------------------------------------------

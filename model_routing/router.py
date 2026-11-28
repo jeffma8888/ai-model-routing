@@ -7,7 +7,7 @@ import json
 import math
 from fnmatch import fnmatchcase
 from dataclasses import asdict, dataclass, replace
-from typing import Dict, Iterable, List, Optional, Sequence, Tuple
+from typing import Dict, Iterable, List, Optional, Sequence, Tuple, Union
 
 from .priors import Priors
 from .procedures import Procedure
@@ -349,9 +349,10 @@ def _candidate_dict(candidate: Candidate, timed: bool = False) -> dict:
 
 
 class NoModelClearsBar(Exception):
-    """No model can be routed to; ``.candidates`` explains why for each model."""
+    """No model can be routed to; ``.candidates`` explains why for each model, or for each
+    combination as ``WorkflowCandidate``s when ``select_workflow`` raises it (DESIGN 5.1 v1.711)."""
 
-    def __init__(self, message: str, candidates: Tuple[Candidate, ...]):
+    def __init__(self, message: str, candidates: Tuple[Union[Candidate, WorkflowCandidate], ...]):
         super().__init__(message)
         self.candidates = candidates
 
