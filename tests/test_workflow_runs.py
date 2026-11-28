@@ -358,6 +358,6 @@ def test_design_and_changelog_state_v1_710():
     assert "  - admission: `workflow_candidates(workflow, stats) -> list[WorkflowCandidate]`, " in section
     assert "  - `model_routing.__all__` gains `WorkflowCandidate` and `workflow_candidates`, after `load_workflows`.\n" in section
     assert ("consensus_labels (v1.660, 4.3), WorkflowCandidate, workflow_candidates (v1.710, 4.8)\n") in design
-    assert design.startswith("# ") and "\nStatus: v1.710, 2026-11-28 (v1.710, " in design
+    assert design.startswith("# ")  # v1.711 moves the Status line on; tests/test_design_status.py checks its clauses
     changelog = CHANGELOG.read_text(encoding="utf-8")
     assert changelog.count("\n- v1.710 (2026-11-28): spec, code and tests (3, 4.3, 4.8, row CHAIN1b).") == 1

@@ -208,38 +208,41 @@ def test_exported_after_consensus_labels():
 def test_no_routing_path_reads_a_workflow_in_this_version():
     """DESIGN 4.8 v1.709: no Router, Executor, select path or CLI command reads a workflow, so every
     decision keeps its v1.708 bytes; rows CHAIN1b to CHAIN1d change this test when one does. From
-    v1.710 (row CHAIN1b) stats.py reads one, to check a run line and admit a combination, and still
-    no other module reads a workflow or a combination."""
+    v1.710 (row CHAIN1b) stats.py reads one, to check a run line and admit a combination, and from
+    v1.711 (row CHAIN1c) router.py reads both, in `select_workflow`; still no other module does."""
     package = ROOT / "model_routing"
     readers = sorted(p.name for p in package.glob("*.py")
                      if p.name not in ("__init__.py", "tasks.py")
                      and ("Workflow" in p.read_text(encoding="utf-8")
                           or "load_workflows" in p.read_text(encoding="utf-8")))
-    assert readers == ["stats.py"]
+    assert readers == ["router.py", "stats.py"]
     combination_readers = sorted(p.name for p in package.glob("*.py")
                                  if p.name not in ("__init__.py", "stats.py")
                                  and ("workflow_candidates" in p.read_text(encoding="utf-8")
                                       or "workflow_runs" in p.read_text(encoding="utf-8")))
-    assert combination_readers == []
+    assert combination_readers == ["router.py"]
 
 
 HARVEY_STEP_LINE = (
-    "- In this library: it routes per task today. Each task has its own bar, and the router takes the cheapest "
-    "model whose Wilson lower bound clears it. From v1.709 a `Workflow` states one bar for a chain of steps "
-    "(`load_workflows` reads them), and from v1.710 `workflow_candidates` admits a combination of step routes "
-    "on its own whole-run outcomes against that bar, but nothing routes on one yet, and three steps that each "
-    "pass 0.8 of the time pass about 0.51 together. The change: routing on an admitted combination, so a step "
-    "may need a stronger model than its own bar asks for.")  # v1.710 restates it (row CHAIN1b)
+    "- In this library: each task has its own bar, and the router takes the cheapest model whose Wilson lower "
+    "bound clears it. From v1.709 a `Workflow` states one bar for a chain of steps (`load_workflows` reads "
+    "them), from v1.710 `workflow_candidates` admits a combination of step routes on its own whole-run "
+    "outcomes against that bar, and from v1.711 `Router.select_workflow` picks an admitted one, the cheapest "
+    "under `cost_effective` and the best under `cost_blind`, so a step may run a stronger model than its own "
+    "bar asks for, since three steps that each pass 0.8 of the time pass about 0.51 together. The change: a "
+    "`select-workflow` command, so a caller can pick a combination without writing code.")  # v1.711 (row CHAIN1c)
 
 
-def test_the_note_names_the_workflow_bar_and_plans_only_the_admission():
-    """DESIGN 4.8 v1.709 (review iter-572 should-fix 1): the Harvey per-step line names the shipped bar."""
+def test_the_note_names_what_the_library_does_for_a_workflow():
+    """DESIGN 4.8 v1.709 (review iter-572 should-fix 1): the Harvey per-step line names the shipped bar,
+    and from v1.711 the admission and the pick, never calling a shipped change planned."""
     note = (ROOT / "research" / "production-lessons.md").read_text(encoding="utf-8")
     section = note[note.index("### No single best model: route per task and per step\n"):]
     section = section[:section.index("\n### ")]
     [line] = [x for x in section.splitlines() if x.startswith("- In this library: ")]
     assert line == HARVEY_STEP_LINE
     assert "It sets no bar for a chain of steps" not in note
+    assert "nothing routes on one yet" not in note and "it routes per task today" not in note
 
 
 def test_design_and_changelog_state_v1_709():
