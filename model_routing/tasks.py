@@ -290,3 +290,85 @@ def load_tasks(path: PathLike) -> Dict[str, Task]:
             raise ValueError(f"{path}: duplicate task name {task.name!r}")
         tasks[task.name] = task
     return tasks
+
+
+def _is_number(value) -> bool:
+    """An int or float that is not a bool (DESIGN 4.8 v1.709); range checks reject NaN."""
+    return not isinstance(value, bool) and isinstance(value, (int, float))
+
+
+@dataclass(frozen=True)
+class Workflow:
+    """The tasks one run calls, in order, and one bar for the whole run (DESIGN 4.8 v1.709).
+
+    A bar per task does not bound a chain of tasks, so a workflow states its own. Nothing routes
+    on a workflow in this version. Invalid fields raise ``ValueError`` at construction.
+    """
+
+    id: str
+    steps: Tuple[str, ...]
+    bar: float
+    min_samples: int = 30
+    confidence: float = 0.95
+
+    def __post_init__(self) -> None:
+        if not isinstance(self.id, str) or self.id == "" or "@" in self.id:
+            raise ValueError(f"workflow {self.id!r}: id must be a non-empty string without '@'")
+        name = f"workflow {self.id!r}"
+        if not isinstance(self.steps, (list, tuple)):
+            raise ValueError(f"{name}: steps must be a list or tuple of task names, got {self.steps!r}")
+        steps = tuple(self.steps)
+        if len(steps) < 2:
+            raise ValueError(f"{name}: steps must name at least two tasks, got {steps!r}")
+        for step in steps:
+            if not isinstance(step, str) or step == "":
+                raise ValueError(f"{name}: each step must be a non-empty string, got {step!r}")
+        if len(set(steps)) != len(steps):
+            raise ValueError(f"{name}: steps name a task twice: {steps!r}")
+        object.__setattr__(self, "steps", steps)
+        if not _is_number(self.bar) or not 0 <= self.bar <= 1:
+            raise ValueError(f"{name}: bar must be a number in [0, 1] that is not a bool, got {self.bar!r}")
+        object.__setattr__(self, "bar", float(self.bar))
+        if isinstance(self.min_samples, bool) or not isinstance(self.min_samples, int) or self.min_samples < 1:
+            raise ValueError(f"{name}: min_samples must be an int >= 1 that is not a bool, "
+                             f"got {self.min_samples!r}")
+        if not _is_number(self.confidence) or not 0 < self.confidence < 1:
+            raise ValueError(f"{name}: confidence must be a number in (0, 1) that is not a bool, "
+                             f"got {self.confidence!r}")
+        object.__setattr__(self, "confidence", float(self.confidence))
+
+
+_WORKFLOW_FIELDS = tuple(f.name for f in fields(Workflow))
+_WORKFLOW_REQUIRED = ("id", "steps", "bar")
+
+
+def load_workflows(path: PathLike, tasks: Optional[Mapping[str, Task]] = None) -> Dict[str, Workflow]:
+    """Load ``{"workflows": [...]}`` from JSON into a dict keyed by workflow id (DESIGN 4.8 v1.709).
+
+    With ``tasks`` each step must name one of its keys; with None no step is checked.
+    """
+    raw = json.loads(Path(path).read_text(encoding="utf-8"))
+    if not isinstance(raw, dict) or not isinstance(raw.get("workflows"), list):
+        raise ValueError(f"{path}: expected an object with a 'workflows' list")
+    workflows: Dict[str, Workflow] = {}
+    for row in raw["workflows"]:
+        if not isinstance(row, dict):
+            raise ValueError(f"{path}: each workflow must be an object, got {row!r}")
+        unknown = sorted(set(row) - set(_WORKFLOW_FIELDS))
+        if unknown:
+            raise ValueError(f"{path}: unknown workflow fields {unknown}")
+        missing = [key for key in _WORKFLOW_REQUIRED if key not in row]
+        if missing:
+            raise ValueError(f"{path}: workflow {row.get('id')!r} lacks {missing}")
+        try:
+            workflow = Workflow(**row)
+        except ValueError as exc:
+            raise ValueError(f"{path}: {exc}") from None
+        if workflow.id in workflows:
+            raise ValueError(f"{path}: duplicate workflow {workflow.id!r}")
+        if tasks is not None:
+            for step in workflow.steps:
+                if step not in tasks:
+                    raise ValueError(f"{path}: workflow {workflow.id!r} step {step!r} is not a task")
+        workflows[workflow.id] = workflow
+    return workflows
