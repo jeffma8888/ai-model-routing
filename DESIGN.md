@@ -271,6 +271,7 @@ tests/            owned by the QA author; the implementer never edits it
   - unchanged: `select`, `select_pair`, `decide_delegation`, the `Executor` and every CLI command read no workflow or combination, so every decision, record, evidence file and README transcript keeps its v1.710 bytes, a stats file holding combinations too.
   - `research/production-lessons.md`'s Harvey per-step `In this library` line names the pick of an admitted combination from v1.711 and keeps the `select-workflow` command as the change (the SCOUT iter 410 rule).
   - `model_routing.__all__` gains `WorkflowDecision`, after `workflow_candidates`.
+  - Docs: README's package line says `about 10,000 lines`, since model_routing/*.py is 10,006 lines, past the 10,000 that `about 9,000` allows within tests/test_readme.py's 10 percent band.
   - Not in this version: the `select-workflow` command, `calibrate --workflows FILE`, README's paragraph and a JSON form of the decision (row CHAIN1d).
 
 ## 5. Routing (`router.py`)

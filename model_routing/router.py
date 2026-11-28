@@ -12,8 +12,8 @@ from typing import Dict, Iterable, List, Optional, Sequence, Tuple
 from .priors import Priors
 from .procedures import Procedure
 from .registry import Registry, _tier_prices
-from .stats import Stats, wilson_lower_bound
-from .tasks import Cascade, Task, is_slice_name
+from .stats import Stats, WorkflowCandidate, wilson_lower_bound, workflow_candidates
+from .tasks import Cascade, Task, Workflow, is_slice_name
 
 EXCLUDED_MODEL = "excluded_model"
 EXCLUDED_FAMILY = "excluded_family"
@@ -356,6 +356,18 @@ class NoModelClearsBar(Exception):
         self.candidates = candidates
 
 
+@dataclass(frozen=True)
+class WorkflowDecision:
+    """A workflow's pick among its admitted combinations (DESIGN 4.8 v1.711). ``step_bound_products``
+    holds, per candidate, the product of its steps' own bounds: an independence diagnostic only."""
+
+    workflow: str
+    flavor: str
+    chosen: WorkflowCandidate
+    candidates: Tuple[WorkflowCandidate, ...]
+    step_bound_products: Tuple[Optional[float], ...]
+
+
 class Router:
     """Selects models for tasks from measured stats, with optional cold-start priors."""
 
@@ -568,6 +580,54 @@ class Router:
                            for root, leaf in pairs)
         return self._choose(task, flavor, candidates, task.name, None,
                             {c.model_id for c in candidates})
+
+    def select_workflow(self, workflow: Workflow, flavor: str = "cost_effective", *,
+                        max_combinations: int = 100) -> WorkflowDecision:
+        """Pick one admitted combination of ``workflow``'s step routes (DESIGN 4.8 v1.711).
+
+        Admission is ``workflow_candidates``'s, on each combination's own whole runs. Under
+        ``cost_effective`` the lowest mean cost per run wins, then the higher bound, then the first
+        in order; under ``cost_blind`` the highest bound, then the lower mean cost, then the first.
+        The product of each step's own bound is reported only as a diagnostic. Raises
+        ``ValueError`` for a ``workflow`` that is not a ``Workflow``, an unknown flavor, a
+        ``max_combinations`` that is not an int of at least 1, or more combinations than it;
+        ``KeyError`` for a step that is not a task; :class:`NoModelClearsBar` when none is admitted.
+        """
+        if not isinstance(workflow, Workflow):
+            raise ValueError(f"workflow must be a Workflow, got {workflow!r}")
+        if flavor not in FLAVORS:
+            raise ValueError(f"unknown flavor {flavor!r}; expected one of {FLAVORS}")
+        if isinstance(max_combinations, bool) or not isinstance(max_combinations, int) \
+                or max_combinations < 1:
+            raise ValueError(f"max_combinations must be an int of at least 1, got {max_combinations!r}")
+        for step in workflow.steps:
+            if step not in self.tasks:
+                raise KeyError(f"unknown task: {step!r} (a step of workflow {workflow.id!r})")
+        count = len(self.stats.workflow_runs(workflow.id))
+        if count > max_combinations:
+            raise ValueError(f"workflow {workflow.id!r} has {count} combinations in stats, over "
+                             f"max_combinations={max_combinations}")
+        candidates = tuple(workflow_candidates(workflow, self.stats))
+        products = tuple(self._step_bound_product(c) for c in candidates)
+        admitted = [c for c in candidates if c.admitted]
+        if not admitted:
+            raise NoModelClearsBar(f"no combination of workflow {workflow.id!r} clears its bar "
+                                   f"{workflow.bar} ({len(candidates)} weighed)", candidates)
+        if flavor == "cost_effective":  # min keeps the first of equal keys: the first in order
+            chosen = min(admitted, key=lambda c: (c.mean_cost_usd, -c.quality_lb))
+        else:
+            chosen = min(admitted, key=lambda c: (-c.quality_lb, c.mean_cost_usd))
+        return WorkflowDecision(workflow.id, flavor, chosen, candidates, products)
+
+    def _step_bound_product(self, candidate: WorkflowCandidate) -> Optional[float]:
+        """Each step's own bound for its route multiplied in step order, None when the steps changed
+        (DESIGN 4.8 v1.711): a diagnostic that no admission, rule or pick reads."""
+        if candidate.reason == "steps_changed":
+            return None
+        product = 1.0
+        for step, route in candidate.routes:
+            product *= wilson_lower_bound(*self.stats.get(step, route), self.tasks[step].confidence)
+        return product
 
     def _pair_candidate(self, task: Task, root, leaf, flavor: str, excluded: set,
                         generator_base: Optional[str], generator_family: Optional[str],

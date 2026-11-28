@@ -19,7 +19,7 @@ from .router import (  # noqa: E402
     GENERATOR, GENERATOR_FAMILY, INSUFFICIENT_SAMPLES, OUT_OF_SCOPE, PASSES, POLICY_EXCLUDED, PROCEDURE_UNKNOWN_MODEL,
     LATENCY_UNKNOWN, REGION_UNAVAILABLE, TOO_SLOW, ZDR_REQUIRED, INCONSISTENT, CONSISTENCY_UNKNOWN, Candidate,
     NoModelClearsBar, Policy,
-    RouteDecision, Router,
+    RouteDecision, Router, WorkflowDecision,
 )
 from .providers import (  # noqa: E402
     Completion, FakeProvider, OpenAICompatibleProvider, Provider, ProviderError,
@@ -58,7 +58,7 @@ __all__ = [
     "Procedure", "ProcedureResult", "ProcedureRun", "ProcedureLimitError",
     "Budget", "BudgetLedger", "BudgetExceeded", "load_budgets", "billing_bound",
     "paired_promotion", "PromotionCheck", "item_outcomes", "pair_outcomes", "consensus_labels",
-    "Workflow", "load_workflows", "WorkflowCandidate", "workflow_candidates",
+    "Workflow", "load_workflows", "WorkflowCandidate", "workflow_candidates", "WorkflowDecision",
 ]
 
 
