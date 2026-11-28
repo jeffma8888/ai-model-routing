@@ -4,6 +4,8 @@ token totals, cache totals, a pair's side tokens, trial times, label sources and
 from __future__ import annotations
 
 import json
+from collections.abc import Mapping
+from dataclasses import dataclass
 from fractions import Fraction
 from math import ceil, floor, isfinite, sqrt
 from pathlib import Path
@@ -12,7 +14,7 @@ from typing import Dict, Iterable, List, Optional, Sequence, Tuple, Union
 
 from .procedures import is_procedure_id
 from .registry import Registry
-from .tasks import is_slice_name, parse_cascade_id
+from .tasks import Workflow, is_slice_name, parse_cascade_id
 
 PathLike = Union[str, Path]
 
@@ -26,6 +28,8 @@ _OUTCOME_KEYS = ("task", "model", "item")  # DESIGN 4.3 v1.602, as the outcome m
 _GRADE_NAMES = ("task", "item", "judge")  # DESIGN 4.3 v1.660
 _GRADE_TYPES = (str, bool, int)  # exact types: a float, null or a subclass is no grade
 _HEX = frozenset("0123456789abcdef")
+_RUN_LINE_KEYS = ("workflow", "routes", "correct", "cost_usd")  # DESIGN 4.8 v1.710, a run line's keys
+_RUN_FILE_KEYS = ("workflow", "routes", "successes", "trials", "cost_usd")  # a saved row's, in order
 
 
 def _is_int(value: object) -> bool:
@@ -230,6 +234,36 @@ def _check_consistency(rerun_items: object, consistent_items: object) -> Optiona
     return rerun_items, consistent_items
 
 
+def _routes_entries(value: list) -> Optional[Tuple[Tuple[str, str], ...]]:
+    """A JSON routes array as ``(step, route)`` pairs, ``None`` when an entry is not an object of
+    exactly a non-empty ``step`` and ``route`` string (DESIGN 4.8 v1.710)."""
+    pairs = []
+    for entry in value:
+        if (not isinstance(entry, dict) or set(entry) != {"step", "route"}
+                or not all(isinstance(entry[key], str) and entry[key] for key in ("step", "route"))):
+            return None
+        pairs.append((entry["step"], entry["route"]))
+    return tuple(pairs)
+
+
+def _check_workflow_routes(workflow_id: object, routes: object) -> Tuple[Tuple[str, str], ...]:
+    """A combination's workflow id and ``(step, route)`` pairs, checked (DESIGN 4.8 v1.710)."""
+    if not isinstance(workflow_id, str) or workflow_id == "" or "@" in workflow_id:
+        raise ValueError(f"workflow_id must be a non-empty string without '@', got {workflow_id!r}")
+    if not (isinstance(routes, (list, tuple)) and len(routes) >= 2 and all(
+            isinstance(pair, (list, tuple)) and len(pair) == 2
+            and all(isinstance(name, str) and name for name in pair) for pair in routes)):
+        raise ValueError(f"routes must be a list or tuple of at least two (step, route) pairs of "
+                         f"non-empty strings, got {routes!r}")
+    pairs = tuple((step, route) for step, route in routes)
+    seen = set()
+    for step, _ in pairs:
+        if step in seen:
+            raise ValueError(f"step {step!r} is named twice in the routes of workflow {workflow_id!r}")
+        seen.add(step)
+    return pairs
+
+
 def _grade(row: dict) -> tuple:
     """A rerun row's grade (DESIGN 4.3 v1.667): its ``prediction``, else its ``correct``, with
     its type, so two grades agree only with the same type and value."""
@@ -315,7 +349,9 @@ class Stats:
     many of its trials came from rows naming each label source (DESIGN 4.3 v1.662), how many
     items were graded on two or more reruns and how many of them every rerun graded alike
     (DESIGN 4.3 v1.667), and a pair's side tokens, its root's and its leaf's input and output
-    totals over its side trials (DESIGN 4.3 v1.671).
+    totals over its side trials (DESIGN 4.3 v1.671). Apart from every key, it holds each
+    combination of a workflow's step routes with its whole runs' successes, trials and summed
+    cost (DESIGN 4.8 v1.710).
     """
 
     def __init__(self) -> None:
@@ -328,6 +364,8 @@ class Stats:
         self._labels: Dict[Tuple[str, str], Dict[str, int]] = {}
         self._consistency: Dict[Tuple[str, str], Tuple[int, int]] = {}
         self._sides: Dict[Tuple[str, str], Tuple[int, int, int, int, int]] = {}
+        # DESIGN 4.8 v1.710: (workflow id, (step, route) pairs) -> (successes, trials, summed cost)
+        self._workflows: Dict[Tuple[str, Tuple[Tuple[str, str], ...]], Tuple[int, int, float]] = {}
 
     def get(self, task: str, model_id: str) -> Tuple[int, int]:
         """Return ``(successes, trials)``, or ``(0, 0)`` when nothing is recorded."""
@@ -411,6 +449,38 @@ class Stats:
         if side is not None:  # DESIGN 4.3 v1.671
             held = self.side_tokens(task, model_id)
             self._sides[key] = tuple(x + y for x, y in zip(held, side))
+
+    def add_workflow_runs(self, workflow_id: str, routes, successes: int, trials: int,
+                          cost_usd: float) -> None:
+        """Add whole runs of one combination of a workflow's step routes (DESIGN 4.8 v1.710).
+
+        ``routes`` holds at least two ``(step, route)`` pairs, no step twice; the counts are ints
+        that are not bools with ``0 <= successes <= trials``; ``cost_usd`` is the runs' summed
+        cost, a finite number >= 0 that is not a bool, 0 with 0 trials. Raises ``ValueError`` and
+        adds nothing when any argument is invalid.
+        """
+        pairs = _check_workflow_routes(workflow_id, routes)
+        if not (_is_int(successes) and _is_int(trials)):
+            raise ValueError(f"workflow run counts must be ints that are not bools, got "
+                             f"successes={successes!r}, trials={trials!r}")
+        _check_counts(successes, trials)
+        if not _is_cost(cost_usd):
+            raise ValueError(f"cost_usd must be a finite number >= 0 that is not a bool, got {cost_usd!r}")
+        if trials == 0 and cost_usd != 0:
+            raise ValueError(f"cost_usd must be 0 with 0 trials, got {cost_usd!r}")
+        key = (workflow_id, pairs)
+        held_successes, held_trials, held_cost = self._workflows.get(key, (0, 0, 0.0))
+        total = held_cost + float(cost_usd)
+        if not isfinite(total):
+            raise ValueError(f"cost_usd {cost_usd!r} would take the summed cost of workflow "
+                             f"{workflow_id!r} on {pairs!r} past the largest float")
+        self._workflows[key] = (held_successes + successes, held_trials + trials, total)
+
+    def workflow_runs(self, workflow_id: str) -> Dict[Tuple[Tuple[str, str], ...], Tuple[int, int, float]]:
+        """Each combination of the workflow with its successes, trials and summed cost, sorted by
+        routes; ``{}`` when it has none (DESIGN 4.8 v1.710)."""
+        return {routes: held for (name, routes), held in sorted(self._workflows.items())
+                if name == workflow_id}
 
     def consistency(self, task: str, model_id: str) -> Tuple[int, int]:
         """Return ``(rerun_items, consistent_items)``, ``(0, 0)`` when none is recorded
@@ -504,7 +574,7 @@ class Stats:
 
     def merge(self, other: "Stats") -> "Stats":
         """Return a new Stats with the summed counts, token totals, cache totals, escalations,
-        costs, label sources, rerun counts and side tokens, and both sides' times."""
+        costs, label sources, rerun counts, side tokens and workflow runs, and both sides' times."""
         merged = Stats()
         for source in (self, other):
             for key, (s, t) in source._counts.items():
@@ -528,6 +598,8 @@ class Stats:
             for key, values in source._sides.items():  # DESIGN 4.3 v1.671
                 held = merged._sides.get(key, (0, 0, 0, 0, 0))
                 merged._sides[key] = tuple(x + y for x, y in zip(held, values))
+            for (workflow_id, routes), (s, t, c) in source._workflows.items():  # DESIGN 4.8 v1.710
+                merged.add_workflow_runs(workflow_id, routes, s, t, c)
         return merged
 
     def items(self):
@@ -620,6 +692,27 @@ class Stats:
                 stats.add(str(task), str(model_id), successes, trials, **tokens)
             except ValueError as exc:
                 raise ValueError(f"{path}: {exc}: {row!r}") from None
+        if "workflow_runs" in raw:  # DESIGN 4.8 v1.710
+            runs = raw["workflow_runs"]
+            if not isinstance(runs, list):
+                raise ValueError(f"{path}: 'workflow_runs' must be a list, got {runs!r}")
+            for row in runs:
+                if not isinstance(row, dict):
+                    raise ValueError(f"{path}: each workflow_runs row must be an object, got {row!r}")
+                missing = [key for key in _RUN_FILE_KEYS if key not in row]
+                other = sorted(set(row) - set(_RUN_FILE_KEYS))
+                if missing or other:
+                    raise ValueError(f"{path}: a workflow_runs row holds exactly {', '.join(_RUN_FILE_KEYS)}; "
+                                     f"missing {missing}, other {other}: {row!r}")
+                pairs = _routes_entries(row["routes"]) if isinstance(row["routes"], list) else None
+                if pairs is None:
+                    raise ValueError(f"{path}: routes must be a JSON array, each routes entry an object of "
+                                     f"exactly a non-empty 'step' and 'route' string: {row!r}")
+                try:
+                    stats.add_workflow_runs(row["workflow"], pairs, row["successes"], row["trials"],
+                                            row["cost_usd"])
+                except ValueError as exc:
+                    raise ValueError(f"{path}: {exc}: {row!r}") from None
         return stats
 
     def save(self, path: PathLike) -> None:
@@ -630,7 +723,8 @@ class Stats:
         it (DESIGN 4.3 v1.662), and a key holding rerun items gets ``rerun_items`` and
         ``consistent_items`` between the two (DESIGN 4.3 v1.667); a key holding side tokens gets
         its five side keys after any cache keys and before the sources (DESIGN 4.3 v1.671); a key
-        without one gets no such key.
+        without one gets no such key. A ``"workflow_runs"`` list follows ``"stats"`` only when a
+        combination is held (DESIGN 4.8 v1.710).
         """
         rows = []
         for (task, model_id), (s, t) in self.items():
@@ -660,10 +754,56 @@ class Stats:
             if times:  # DESIGN 4.3 v1.626, the row's last key
                 row["latencies_ms"] = list(times)
             rows.append(row)
-        Path(path).write_text(json.dumps({"stats": rows}, indent=2) + "\n", encoding="utf-8")
+        out = {"stats": rows}
+        if self._workflows:  # DESIGN 4.8 v1.710: absent without one, so v1.709's bytes
+            out["workflow_runs"] = [
+                {"workflow": workflow_id, "routes": [{"step": step, "route": route} for step, route in routes],
+                 "successes": s, "trials": t, "cost_usd": c}
+                for (workflow_id, routes), (s, t, c) in sorted(self._workflows.items())]
+        Path(path).write_text(json.dumps(out, indent=2) + "\n", encoding="utf-8")
 
 
-def calibrate_from_results(rows: Iterable[dict]) -> Stats:
+def _add_run_line(stats: Stats, row: dict, workflows: Optional[Mapping]) -> None:
+    """Check one run line of a workflow and add its run to its combination (DESIGN 4.8 v1.710)."""
+    if workflows is None:
+        raise ValueError(f"a workflow run line needs workflows=, the workflows its steps are checked "
+                         f"against: {row!r}")
+    missing = [key for key in _RUN_LINE_KEYS if key not in row]
+    if missing:
+        raise ValueError(f"a run line needs {', '.join(_RUN_LINE_KEYS)}; missing {missing}: {row!r}")
+    other = sorted(set(row) - set(_RUN_LINE_KEYS))
+    if other:
+        raise ValueError(f"a run line carries only {', '.join(_RUN_LINE_KEYS)}; also got {other}: {row!r}")
+    workflow = workflows.get(row["workflow"]) if isinstance(row["workflow"], str) else None
+    if workflow is None:
+        raise ValueError(f"run line names workflow {row['workflow']!r}, not one of the workflows: {row!r}")
+    if not isinstance(row["routes"], list):
+        raise ValueError(f"a run line's routes must be a JSON array, got {row['routes']!r}: {row!r}")
+    pairs = _routes_entries(row["routes"])
+    if pairs is None:
+        raise ValueError(f"each routes entry must be an object of exactly a non-empty 'step' and 'route' "
+                         f"string: {row!r}")
+    seen = []
+    for step, _ in pairs:
+        if step not in workflow.steps:
+            raise ValueError(f"step {step!r} is outside workflow {workflow.id!r}: {row!r}")
+        if step in seen:
+            raise ValueError(f"step {step!r} is named twice: {row!r}")
+        seen.append(step)
+    absent = [step for step in workflow.steps if step not in seen]
+    if absent:
+        raise ValueError(f"missing steps {absent} of workflow {workflow.id!r}: {row!r}")
+    if tuple(seen) != workflow.steps:
+        raise ValueError(f"steps out of the workflow's order {list(workflow.steps)}: {row!r}")
+    if type(row["correct"]) is not bool:
+        raise ValueError(f"a run line's 'correct' must be true or false, got {row['correct']!r}: {row!r}")
+    if not _is_cost(row["cost_usd"]):
+        raise ValueError(f"a run line's 'cost_usd' must be a finite number >= 0, got "
+                         f"{row['cost_usd']!r}: {row!r}")
+    stats.add_workflow_runs(workflow.id, pairs, 1 if row["correct"] else 0, 1, row["cost_usd"])
+
+
+def calibrate_from_results(rows: Iterable[dict], *, workflows: Optional[Mapping[str, Workflow]] = None) -> Stats:
     """Count one trial per row, but none for a row whose ``rerun`` is above 0 (DESIGN 4.3 v1.667);
     a row is correct by ``correct`` or ``prediction`` against ``gold``.
 
@@ -685,9 +825,16 @@ def calibrate_from_results(rows: Iterable[dict]) -> Stats:
     ``rerun``, an int that is not a bool, at least 0, with ``item``, a non-empty string: the
     rerun 0 row is the item's trial, a later rerun is checked and adds only its grade, and each
     key counts its items graded on two or more reruns and those graded alike (DESIGN 4.3 v1.667).
+    A row that carries ``workflow`` is a run line, one whole run of a workflow in ``workflows`` (a
+    mapping of id to ``Workflow``): its ``routes``, ``correct`` and ``cost_usd`` count under its
+    combination of step routes, never as a trial (DESIGN 4.8 v1.710).
     Every row is validated before the returned Stats exists, so a bad row anywhere
     raises ``ValueError``.
     """
+    if workflows is not None and (not isinstance(workflows, Mapping) or not all(
+            isinstance(workflow, Workflow) and workflow.id == name for name, workflow in workflows.items())):
+        raise ValueError(f"workflows must be None or a mapping of workflow id to Workflow, each under its "
+                         f"own id, got {workflows!r}")
     stats = Stats()
     reruns: Dict[Tuple[str, str, str], Dict[int, tuple]] = {}  # DESIGN 4.3 v1.667
     with_prediction: Dict[Tuple[str, str, str], bool] = {}
@@ -695,6 +842,9 @@ def calibrate_from_results(rows: Iterable[dict]) -> Stats:
     for row in rows:
         if not isinstance(row, dict):
             raise ValueError(f"result row must be an object, got {row!r}")
+        if "workflow" in row:  # DESIGN 4.8 v1.710: a run line, never a trial
+            _add_run_line(stats, row, workflows)
+            continue
         if "rerun" in row:  # DESIGN 4.3 v1.667
             if not _is_int(row["rerun"]) or row["rerun"] < 0:
                 raise ValueError(f"'rerun' must be an integer >= 0, got {row['rerun']!r}: {row!r}")
@@ -805,6 +955,46 @@ def calibrate_from_results(rows: Iterable[dict]) -> Stats:
     for name, (items, alike) in counts.items():  # each item has its rerun 0 trial on the key, so
         stats._consistency[name] = (items, alike)  # items <= trials (a cascade or procedure key too)
     return stats
+
+
+@dataclass(frozen=True)
+class WorkflowCandidate:
+    """One combination of a workflow's step routes, measured on its own whole runs; ``reason`` is
+    None when it is admitted (DESIGN 4.8 v1.710)."""
+
+    workflow: str
+    routes: Tuple[Tuple[str, str], ...]
+    successes: int
+    trials: int
+    cost_usd: float
+    quality_lb: float
+    mean_cost_usd: Optional[float]
+    admitted: bool
+    reason: Optional[str]
+
+
+def workflow_candidates(workflow: Workflow, stats: Stats) -> List[WorkflowCandidate]:
+    """Each combination of ``workflow`` in ``stats``, admitted when its own whole runs number at least
+    ``min_samples`` and their Wilson lower bound clears ``bar`` (DESIGN 4.8 v1.710). No step's task
+    key and no product of step bounds is read."""
+    if not isinstance(workflow, Workflow):
+        raise ValueError(f"workflow must be a Workflow, got {workflow!r}")
+    if not isinstance(stats, Stats):
+        raise ValueError(f"stats must be a Stats, got {stats!r}")
+    candidates = []
+    for routes, (successes, trials, cost) in stats.workflow_runs(workflow.id).items():
+        bound = wilson_lower_bound(successes, trials, workflow.confidence)
+        if tuple(step for step, _ in routes) != workflow.steps:
+            reason = "steps_changed"
+        elif trials < workflow.min_samples:
+            reason = "insufficient_samples"
+        elif bound < workflow.bar:
+            reason = "below_bar"
+        else:
+            reason = None
+        candidates.append(WorkflowCandidate(workflow.id, routes, successes, trials, cost, bound,
+                                            cost / trials if trials else None, reason is None, reason))
+    return candidates
 
 
 def item_outcomes(rows: Iterable[dict], *, dataset_sha256: str) -> List[dict]:

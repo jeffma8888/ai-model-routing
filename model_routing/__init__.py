@@ -11,8 +11,8 @@ DATA_DIR = Path(__file__).resolve().parent / "data"
 
 from .registry import Model, PriceTier, Registry, Variant, self_hosted_prices  # noqa: E402
 from .tasks import Cascade, Task, Workflow, load_tasks, load_workflows  # noqa: E402
-from .stats import (Stats, calibrate_from_results, consensus_labels, item_outcomes, items_needed,  # noqa: E402
-                    wilson_lower_bound)
+from .stats import (Stats, WorkflowCandidate, calibrate_from_results, consensus_labels,  # noqa: E402
+                    item_outcomes, items_needed, wilson_lower_bound, workflow_candidates)
 from .priors import Priors  # noqa: E402
 from .router import (  # noqa: E402
     BELOW_BAR, CASCADE_UNKNOWN_MODEL, CHEAPER_PER_SUCCESS, CONTEXT_TOO_SMALL, EXCLUDED_FAMILY, EXCLUDED_MODEL,
@@ -58,7 +58,7 @@ __all__ = [
     "Procedure", "ProcedureResult", "ProcedureRun", "ProcedureLimitError",
     "Budget", "BudgetLedger", "BudgetExceeded", "load_budgets", "billing_bound",
     "paired_promotion", "PromotionCheck", "item_outcomes", "pair_outcomes", "consensus_labels",
-    "Workflow", "load_workflows",
+    "Workflow", "load_workflows", "WorkflowCandidate", "workflow_candidates",
 ]
 
 
