@@ -207,22 +207,29 @@ def test_exported_after_consensus_labels():
 
 def test_no_routing_path_reads_a_workflow_in_this_version():
     """DESIGN 4.8 v1.709: no Router, Executor, select path or CLI command reads a workflow, so every
-    decision keeps its v1.708 bytes; rows CHAIN1b to CHAIN1d change this test when one does."""
+    decision keeps its v1.708 bytes; rows CHAIN1b to CHAIN1d change this test when one does. From
+    v1.710 (row CHAIN1b) stats.py reads one, to check a run line and admit a combination, and still
+    no other module reads a workflow or a combination."""
     package = ROOT / "model_routing"
     readers = sorted(p.name for p in package.glob("*.py")
                      if p.name not in ("__init__.py", "tasks.py")
                      and ("Workflow" in p.read_text(encoding="utf-8")
                           or "load_workflows" in p.read_text(encoding="utf-8")))
-    assert readers == []
+    assert readers == ["stats.py"]
+    combination_readers = sorted(p.name for p in package.glob("*.py")
+                                 if p.name not in ("__init__.py", "stats.py")
+                                 and ("workflow_candidates" in p.read_text(encoding="utf-8")
+                                      or "workflow_runs" in p.read_text(encoding="utf-8")))
+    assert combination_readers == []
 
 
 HARVEY_STEP_LINE = (
     "- In this library: it routes per task today. Each task has its own bar, and the router takes the cheapest "
     "model whose Wilson lower bound clears it. From v1.709 a `Workflow` states one bar for a chain of steps "
-    "(`load_workflows` reads them), but nothing admits a route or routes on it yet, and three steps that each "
-    "pass 0.8 of the time pass about 0.51 together. The change: a combination of step routes "
-    "admitted on whole-workflow outcomes against that bar, so a step may need a stronger model than its own "
-    "bar asks for.")
+    "(`load_workflows` reads them), and from v1.710 `workflow_candidates` admits a combination of step routes "
+    "on its own whole-run outcomes against that bar, but nothing routes on one yet, and three steps that each "
+    "pass 0.8 of the time pass about 0.51 together. The change: routing on an admitted combination, so a step "
+    "may need a stronger model than its own bar asks for.")  # v1.710 restates it (row CHAIN1b)
 
 
 def test_the_note_names_the_workflow_bar_and_plans_only_the_admission():

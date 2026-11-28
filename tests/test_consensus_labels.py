@@ -372,7 +372,8 @@ def test_consensus_labels_is_exported_after_pair_outcomes():
 def test_design_and_changelog_name_the_contract():
     design = (ROOT / "DESIGN.md").read_text(encoding="utf-8")
     assert ("  stats.py        wilson_lower_bound, items_needed (v1.140), Stats, calibrate_from_results, "
-            "item_outcomes (v1.602, 4.3), consensus_labels (v1.660, 4.3)\n") in design
+            "item_outcomes (v1.602, 4.3), consensus_labels (v1.660, 4.3), WorkflowCandidate, "
+            "workflow_candidates (v1.710, 4.8)\n") in design
     four3 = design[design.index("### 4.3 "):design.index("### 4.4 ")]
     assert ("- v1.660 consensus labels (row JUDGE1a): `consensus_labels(grades: Iterable[dict], judges: Sequence[str], "
             "*, reruns: int, min_agreement: float = 0.9, registry: Registry | None = None, "
