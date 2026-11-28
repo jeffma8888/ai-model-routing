@@ -156,9 +156,24 @@ BAD_LINES = [
 
 
 @pytest.mark.parametrize("line, word", BAD_LINES)
-def test_a_bad_run_line_raises_before_any_stats_exist(line, word):
+def test_a_bad_run_line_raises_value_error(line, word):  # review iter-573 nit 4: the name says what it observes
     with pytest.raises(ValueError, match=word):
         calibrate_from_results([run()] + [line], workflows=WORKFLOWS)
+
+
+def test_a_run_past_the_largest_float_is_refused_naming_the_row():
+    """Review iter-573 should-fix 2: the guard fires inside calibrate_from_results too, naming the row."""
+    with pytest.raises(ValueError, match="largest float") as caught:
+        calibrate_from_results([run(cost=1.7e308), run(False, 1.7e308)], workflows=WORKFLOWS)
+    assert repr(run(False, 1.7e308)) in str(caught.value)
+
+
+def test_merge_refuses_a_summed_cost_past_the_largest_float():
+    a, b = Stats(), Stats()
+    a.add_workflow_runs("intake", ROUTES, 1, 1, 1.7e308)
+    b.add_workflow_runs("intake", ROUTES, 1, 1, 1.7e308)
+    with pytest.raises(ValueError, match="largest float"):
+        a.merge(b)
 
 
 def test_a_run_line_needs_the_workflows():
@@ -260,6 +275,9 @@ BAD_FILE_ROWS = [
     ({"stats": [], "workflow_runs": [{**GOOD_FILE_ROW, "note": "x"}]}, r"other \['note'\]"),
     ({"stats": [], "workflow_runs": [{**GOOD_FILE_ROW, "routes": [["extract", "a/x"], ["check", "a/x"]]}]},
      "each routes entry"),
+    ({"stats": [], "workflow_runs": [{**GOOD_FILE_ROW, "routes": 7}]}, "each routes entry"),  # review iter-573 nit 1
+    ({"stats": [], "workflow_runs": [{**GOOD_FILE_ROW, "routes": GOOD_FILE_ROW["routes"][:1]}]},
+     r"at least two \(step, route\) pairs"),
     ({"stats": [], "workflow_runs": [{**GOOD_FILE_ROW, "successes": True}]}, "counts must be ints"),
     ({"stats": [], "workflow_runs": [{**GOOD_FILE_ROW, "cost_usd": None}]}, "cost_usd must be a finite number"),
 ]
@@ -272,6 +290,13 @@ def test_load_refuses_a_bad_workflow_runs_row_naming_the_file(tmp_path, value, w
     with pytest.raises(ValueError, match=word) as caught:
         Stats.load(path)
     assert str(path) in str(caught.value)
+
+
+def test_two_file_rows_of_one_combination_load_as_their_sum(tmp_path):
+    """Review iter-573 nit 2: as stats rows of one key do."""
+    path = tmp_path / "stats.json"
+    path.write_text(json.dumps({"stats": [], "workflow_runs": [GOOD_FILE_ROW, GOOD_FILE_ROW]}), encoding="utf-8")
+    assert Stats.load(path).workflow_runs("intake") == {ROUTES: (2, 4, 1.0)}
 
 
 # ---- unchanged without a run line -----------------------------------------------------------
@@ -327,6 +352,9 @@ def test_design_and_changelog_state_v1_710():
     design = DESIGN.read_text(encoding="utf-8")
     section = design[design.index("### 4.8 "):design.index("## 5. ")]
     assert section.count("\n- v1.710 whole-run outcomes (row CHAIN1b): ") == 1
+    assert ("before the returned `Stats` exists, in this order: a run line while `workflows` is None, a missing one "
+            "of the four keys, any other key") in section
+    assert "summed cost past the largest float (review iter-573 should-fix 1 and 2).\n" in section
     assert "  - admission: `workflow_candidates(workflow, stats) -> list[WorkflowCandidate]`, " in section
     assert "  - `model_routing.__all__` gains `WorkflowCandidate` and `workflow_candidates`, after `load_workflows`.\n" in section
     assert ("consensus_labels (v1.660, 4.3), WorkflowCandidate, workflow_candidates (v1.710, 4.8)\n") in design
