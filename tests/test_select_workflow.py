@@ -9,7 +9,6 @@ API test fails on v1.710 instead of the module failing to import.
 """
 
 import dataclasses
-import hashlib
 import json
 import math
 from pathlib import Path
@@ -17,6 +16,8 @@ from pathlib import Path
 import pytest
 
 import model_routing
+import model_routing.stats as stats_module
+from decision_hash import PLATFORM_Z, FixedZ, decision_sha256
 from model_routing import (Model, NoModelClearsBar, Registry, Router, Stats, Task, Workflow,
                            calibrate_from_results, wilson_lower_bound, workflow_candidates)
 
@@ -136,18 +137,35 @@ def test_the_cap_counts_every_combination_whatever_its_reason():
         select_workflow(r, WF, max_combinations=3)
 
 
+def decisions(r):
+    return [r.select(name, flavor).to_dict() for name in STEPS for flavor in ("cost_effective", "cost_blind")]
+
+
 def decisions_json(r):
-    return json.dumps([r.select(name, flavor).to_dict() for name in STEPS
-                       for flavor in ("cost_effective", "cost_blind")])
+    return json.dumps(decisions(r))
 
 
-SELECT_SHA256 = "433ec55847a6564efb825ce802311f14d873f833903638da11ff4a29bbf75100"  # v1.710, 9ce4edd
+# v1.710's six decisions at 9ce4edd through tests/decision_hash.py (DESIGN 4.3 v1.712, row CI33), the
+# same there under both platform values of `z`; their exact JSON hashed 433ec558... under the first
+# and 00780e91... under the second, the CI runners', so the v1.711 pin of the exact bytes failed there
+SELECT_SHA256 = "efb2696f5c50cc45fa7418cd7dca239ad2850487478eb78dc2fff2739a17357c"
 
 
 def test_with_no_workflow_every_select_decision_keeps_its_bytes():
     plain = router(trial_rows())
-    assert hashlib.sha256(decisions_json(plain).encode("utf-8")).hexdigest() == SELECT_SHA256
+    assert decision_sha256(decisions(plain)) == SELECT_SHA256
     assert decisions_json(router()) == decisions_json(plain)  # combinations in stats change no select
+
+
+def test_the_select_pin_holds_under_both_platform_values_of_z(monkeypatch):
+    """DESIGN 4.3 v1.712 (row CI33): the bounds differ in their last bit, the pin does not."""
+    bounds = []
+    for z in PLATFORM_Z:
+        monkeypatch.setattr(stats_module, "NormalDist", FixedZ(z))
+        values = decisions(router(trial_rows()))
+        assert decision_sha256(values) == SELECT_SHA256
+        bounds.append([c["quality_lb"] for d in values for c in d["candidates"]])
+    assert bounds[0] != bounds[1]  # the patch is live: some bound takes both values
 
 
 # ---- the pick -------------------------------------------------------------------------------
@@ -297,6 +315,16 @@ def test_design_and_changelog_state_v1_711():
     assert "  router.py       Candidate, RouteDecision, Router, NoModelClearsBar, reason codes, " \
            "WorkflowDecision (v1.711, 4.8)\n" in design
     assert "\n- v1.711 a workflow's pick (row CHAIN1c): " in design[design.index("### 5.1 "):design.index("### 5.2 ")]
-    assert "\nStatus: v1.711, 2026-11-28 (v1.711, " in design
     changelog = CHANGELOG.read_text(encoding="utf-8")
     assert changelog.count("\n- v1.711 (2026-11-28): spec, code and tests (3, 4.8, 5.1, row CHAIN1c).") == 1
+
+
+def test_design_and_changelog_state_v1_712():
+    design = DESIGN.read_text(encoding="utf-8")
+    four = design[design.index("### 4.3 "):design.index("### 4.4 ")]
+    assert four.count("\n  - v1.712 (row CI33): a pin that hashes a decision in two steps (its JSON bound "
+                      "to a name, then hashed) needs the helper as much, ") == 1
+    assert "it is recomputed through `decision_sha256` at 9ce4edd, its stated version, " in four
+    # the Status line is tests/test_design_status.py's, so no pin here names its head
+    changelog = CHANGELOG.read_text(encoding="utf-8")
+    assert changelog.count("\n- v1.712 (2026-11-28): spec and tests (4.3, row CI33).") == 1
