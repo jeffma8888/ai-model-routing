@@ -8,12 +8,13 @@ call does. Without the argument, or with one no smaller than the sessions an exe
 call keeps its v1.703 bytes: `V1_703_SESSION_DIGEST` was computed on the package at 9c392d2, before v1.704.
 """
 
-import hashlib
 import inspect
 import json
 
 import pytest
+from decision_hash import PLATFORM_Z, FixedZ, decision_sha256
 
+import model_routing.stats as stats_module
 from model_routing import AllModelsFailed, Executor, FakeProvider
 from test_session_executor import CHEAP, MESSAGES, WARM, Run, _router, hit, outage, wrote
 
@@ -197,17 +198,26 @@ def _session_guard(**kwargs):
     return json.dumps(out, sort_keys=False, separators=(",", ":"))
 
 
-# sha256 of _session_guard() on the package at 9c392d2 (v1.703)
-V1_703_SESSION_DIGEST = "be50e1f49a9dcadfb6d475becb60739a0c01bdbebd87dd07c98ca818fe3c0b1f"
+# decision_sha256 of _session_guard() on the package at 9c392d2 (v1.703), its bounds rounded (DESIGN 4.3
+# v1.713, row CI34; the sha256 of its exact text there, the pin before v1.713, was be50e1f4...)
+V1_703_SESSION_DIGEST = "ec7f79027794c13f8c65119be47eae3b989b5f1ba030ac5ae63695b09d052640"
 
 
 def test_session_calls_without_max_sessions_keep_their_v1_703_bytes():
-    assert hashlib.sha256(_session_guard().encode()).hexdigest() == V1_703_SESSION_DIGEST
+    assert decision_sha256(json.loads(_session_guard()), sort_keys=False) == V1_703_SESSION_DIGEST
+
+
+@pytest.mark.parametrize("z", PLATFORM_Z)
+def test_the_v1_703_pin_holds_under_both_platform_values_of_z(monkeypatch, z):
+    """DESIGN 4.3 v1.713 (row CI34): the pin holds whichever last bit `z` has on a platform."""
+    monkeypatch.setattr(stats_module, "NormalDist", FixedZ(z))
+    assert stats_module.NormalDist().inv_cdf(0.975) == z  # the patch is live
+    assert decision_sha256(json.loads(_session_guard()), sort_keys=False) == V1_703_SESSION_DIGEST
 
 
 @pytest.mark.parametrize("value", [None, 3, 1_024])
 def test_a_bound_no_smaller_than_the_sessions_seen_changes_no_byte(value):
-    assert hashlib.sha256(_session_guard(max_sessions=value).encode()).hexdigest() == V1_703_SESSION_DIGEST
+    assert decision_sha256(json.loads(_session_guard(max_sessions=value)), sort_keys=False) == V1_703_SESSION_DIGEST
 
 
 def test_the_session_guard_holds_each_case():

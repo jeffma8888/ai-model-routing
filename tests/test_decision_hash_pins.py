@@ -4,10 +4,13 @@
 too, and a pin of its exact bytes holds on one platform and fails on another. Every test that
 hashes a JSON value in one expression does it through tests/decision_hash.py, which rounds the
 bounds first; a site that hashes a value holding no bound, or the exact bytes on purpose, is
-listed in ``NO_BOUND`` with what it hashes. A value hashed in two steps (its JSON bytes bound to
-a name, then hashed) is not found by the pattern; this guard checks the one-expression form only.
+listed in ``NO_BOUND`` with what it hashes. v1.713 (row CI34): a value hashed in two steps, its
+JSON bound to a name or returned by a function of the same file and then hashed, is found too
+(``two_step_hash_sites``), with its own list ``TWO_STEP_NO_BOUND``. Not found: a hash object's
+``.update(`` and the text a command prints.
 """
 
+import ast
 import hashlib
 import json
 import re
@@ -53,6 +56,153 @@ def json_hash_sites(directory=TESTS):
     return sites
 
 
+# v1.713 (row CI34): two-step sites that hold no bound, with how many times the line is in its file and
+# what it hashes
+FIXTURE_BODY = "the bytes of a fixture file the test writes, so the converter's size and sha256 pins match"
+TWO_STEP_NO_BOUND = {
+    ("test_evidence_livecodebench.py",
+     'monkeypatch.setattr(cv, "FILES", dict(cv.FILES, **{"O3 (High)/S.json": (len(bad), '
+     'hashlib.sha256(bad).hexdigest())}))'): (2, FIXTURE_BODY),
+    ("test_evidence_tau2_calls.py",
+     'assert hashlib.sha256(plain).hexdigest() == '
+     '"db5ef48f498c5924c13d14718e74f525ef9fa292114eb008d9a51b4b9623c53f"'):
+        (1, "the converter's rows on its fixture less their call lists: names and token counts"),
+    ("test_evidence_trail.py",
+     'monkeypatch.setattr(tr, "FILES", dict(tr.FILES, **{name: (len(bad), hashlib.sha256(bad).hexdigest())}))'):
+        (2, FIXTURE_BODY),
+    ("test_research_registry_pair.py",
+     'pins = {**rp.FILES, rp.TRAIN: (len(blobs[rp.TRAIN]), hashlib.sha256(blobs[rp.TRAIN]).hexdigest())}'):
+        (1, FIXTURE_BODY),
+}
+
+
+def _is_json_dumps(node):
+    return (isinstance(node, ast.Call) and isinstance(node.func, ast.Attribute) and node.func.attr == "dumps"
+            and isinstance(node.func.value, ast.Name) and node.func.value.id == "json")
+
+
+def _is_sha256_call(node):
+    func = getattr(node, "func", None)
+    return isinstance(node, ast.Call) and node.args and (
+        (isinstance(func, ast.Name) and func.id == "sha256")
+        or (isinstance(func, ast.Attribute) and func.attr == "sha256"))
+
+
+def _own_nodes(scope):
+    """The nodes of ``scope``'s body, not those of a function defined inside it."""
+    stack = list(scope.body)
+    while stack:
+        node = stack.pop()
+        yield node
+        if not isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
+            stack.extend(ast.iter_child_nodes(node))
+
+
+# calls whose result carries the text of an argument or of the value they are called on
+CARRY_METHODS = frozenset({"encode", "join", "format"})
+CARRY_FUNCTIONS = frozenset({"str", "bytes", "list", "tuple", "sorted"})
+# calls that put an argument's value into the list or set they are called on
+STORE_METHODS = frozenset({"append", "extend", "add", "insert"})
+
+
+def _holds_json(node, functions, names):
+    """Whether ``node``'s value carries JSON text: a `json.dumps(` call, a call to one of ``functions``
+    or one of ``names``, through joins, encodes, f-strings, sums, containers and subscripts only."""
+    def holds(sub):
+        return _holds_json(sub, functions, names)
+    if isinstance(node, ast.Name):
+        return node.id in names
+    if isinstance(node, ast.Call):
+        func = node.func
+        if _is_json_dumps(node) or (isinstance(func, ast.Name) and func.id in functions):
+            return True
+        parts = [*node.args, *(keyword.value for keyword in node.keywords)]
+        if isinstance(func, ast.Attribute) and func.attr in CARRY_METHODS:
+            return holds(func.value) or any(map(holds, parts))
+        return isinstance(func, ast.Name) and func.id in CARRY_FUNCTIONS and any(map(holds, parts))
+    if isinstance(node, ast.JoinedStr):
+        return any(holds(part.value) for part in node.values if isinstance(part, ast.FormattedValue))
+    if isinstance(node, ast.BinOp):
+        return holds(node.left) or holds(node.right)
+    if isinstance(node, (ast.List, ast.Tuple, ast.Set)):
+        return any(map(holds, node.elts))
+    if isinstance(node, (ast.ListComp, ast.SetComp, ast.GeneratorExp)):
+        return holds(node.elt) or any(holds(generator.iter) for generator in node.generators)
+    if isinstance(node, (ast.Subscript, ast.Starred)):
+        return holds(node.value)
+    if isinstance(node, ast.IfExp):
+        return holds(node.body) or holds(node.orelse)
+    return False
+
+
+def _target_names(target):
+    """The names an assignment to ``target`` binds or changes: ``a``, each of ``a, b``, and ``a`` of
+    ``a[k]`` or ``a.k``, never a name inside a subscript."""
+    if isinstance(target, ast.Name):
+        return [target.id]
+    if isinstance(target, (ast.Tuple, ast.List)):
+        return [name for element in target.elts for name in _target_names(element)]
+    if isinstance(target, (ast.Subscript, ast.Attribute, ast.Starred)):
+        return _target_names(target.value)
+    return []
+
+
+def _json_names(scope, functions):
+    """The names ``scope`` binds to a value that carries JSON text: by assignment, by a loop over one,
+    or by storing one into the name (``out.append(json.dumps(x))``), to a fixed point."""
+    nodes = list(_own_nodes(scope))
+    names = set()
+    while True:
+        found = set(names)
+        for node in nodes:
+            bound = []
+            if isinstance(node, (ast.Assign, ast.AnnAssign, ast.AugAssign, ast.NamedExpr)):
+                if node.value is not None and _holds_json(node.value, functions, names):
+                    bound = node.targets if isinstance(node, ast.Assign) else [node.target]
+            elif isinstance(node, (ast.For, ast.AsyncFor)) and _holds_json(node.iter, functions, names):
+                bound = [node.target]
+            elif (isinstance(node, ast.Call) and isinstance(node.func, ast.Attribute)
+                  and node.func.attr in STORE_METHODS and isinstance(node.func.value, ast.Name)
+                  and any(_holds_json(arg, functions, names) for arg in node.args)):
+                bound = [node.func.value]
+            found.update(name for target in bound for name in _target_names(target))
+        if found == names:
+            return names
+        names = found
+
+
+def two_step_hash_sites(directory=TESTS):
+    """(file name, the stripped line where it starts), in file and line order, for each `sha256(` call
+    outside the helper and this file whose argument does not start with `json.dumps(` (``json_hash_sites``
+    finds those) but carries JSON text: a name its function or module binds to such a value, or a call to
+    a function of the same file that returns one."""
+    sites = []
+    for path in sorted(directory.glob("*.py")):
+        if path.name in ("decision_hash.py", Path(__file__).name):
+            continue
+        text = path.read_text(encoding="utf-8")
+        lines = text.splitlines()
+        tree = ast.parse(text)
+        defs = [node for node in ast.walk(tree) if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef))]
+        functions = set()
+        while True:
+            found = {d.name for d in defs
+                     if any(isinstance(node, ast.Return) and node.value is not None
+                            and _holds_json(node.value, functions, _json_names(d, functions))
+                            for node in _own_nodes(d))}
+            if found <= functions:
+                break
+            functions |= found
+        for scope in [tree, *defs]:
+            names = _json_names(scope, functions)
+            for node in _own_nodes(scope):
+                if (_is_sha256_call(node)
+                        and not ast.get_source_segment(text, node.args[0]).startswith("json.dumps(")
+                        and _holds_json(node.args[0], functions, names)):
+                    sites.append((path.name, node.lineno, lines[node.lineno - 1].strip()))
+    return [(name, line) for name, _, line in sorted(sites)]
+
+
 def test_every_json_hash_in_the_tests_goes_through_the_helper_or_holds_no_bound():
     assert [site for site in json_hash_sites() if site not in NO_BOUND] == []
 
@@ -60,6 +210,51 @@ def test_every_json_hash_in_the_tests_goes_through_the_helper_or_holds_no_bound(
 def test_each_listed_site_is_still_there_once():
     sites = json_hash_sites()
     assert {site: sites.count(site) for site in NO_BOUND} == dict.fromkeys(NO_BOUND, 1)
+
+
+def test_every_two_step_json_hash_goes_through_the_helper_or_holds_no_bound():
+    assert [site for site in two_step_hash_sites() if site not in TWO_STEP_NO_BOUND] == []
+
+
+def test_each_listed_two_step_site_is_still_there_as_often():
+    sites = two_step_hash_sites()
+    assert {site: sites.count(site) for site in TWO_STEP_NO_BOUND} == {
+        site: count for site, (count, _) in TWO_STEP_NO_BOUND.items()}
+
+
+def test_a_two_step_pin_without_the_helper_is_found(tmp_path):
+    # the four v1.712 forms (review iter-575): a function returning the JSON, a name bound to it,
+    # lines stored into a list and joined, a function returning such a list; and what is not found
+    (tmp_path / "test_new.py").write_text(
+        "import hashlib, json\n"
+        "def text(values):\n"
+        "    return json.dumps(values, separators=(',', ':'))\n"
+        "def lines(values):\n"
+        "    out = []\n"
+        "    for value in values:\n"
+        "        got = json.dumps(value, sort_keys=True)\n"
+        "        out.append(got)\n"
+        "    return out\n"
+        "def test_pins(path, values):\n"
+        "    assert hashlib.sha256(text(values).encode()).hexdigest() == 'a'\n"
+        "    blob = json.dumps(values).encode()\n"
+        "    assert hashlib.sha256(blob).hexdigest() == 'b'\n"
+        "    parts = []\n"
+        "    parts.append(json.dumps(values))\n"
+        "    assert hashlib.sha256(''.join(parts).encode()).hexdigest() == 'c'\n"
+        "    joined = lines(values)\n"
+        "    assert hashlib.sha256('\\n'.join(joined).encode()).hexdigest() == 'd'\n"
+        "    path.write_text(json.dumps(values))\n"
+        "    assert hashlib.sha256(path.read_bytes()).hexdigest() == 'e'\n"
+        "    assert hashlib.sha256(json.dumps(values).encode()).hexdigest() == 'f'\n"
+        "    assert decision_sha256(json.loads(text(values))) == 'g'\n"
+        "    assert hashlib.sha256(run(blob)).hexdigest() == 'h'\n", encoding="utf-8")
+    found = two_step_hash_sites(tmp_path)
+    assert [line[-3:] for _, line in found] == ["'a'", "'b'", "'c'", "'d'"]
+    assert {name for name, _ in found} == {"test_new.py"}
+    # the one-expression form is the other guard's, so each site is found once
+    assert json_hash_sites(tmp_path) == [
+        ("test_new.py", "assert hashlib.sha256(json.dumps(values).encode()).hexdigest() == 'f'")]
 
 
 def test_a_new_pin_without_the_helper_is_found_even_over_two_lines(tmp_path):
@@ -115,3 +310,14 @@ def test_design_and_the_changelog_state_the_version():
     changelog = (ROOT / "CHANGELOG.md").read_text(encoding="utf-8").splitlines()
     mine = [line for line in changelog if line.startswith("- v1.593 (")]
     assert len(mine) == 1 and "(4.3, row CI32)" in mine[0]
+
+
+def test_design_and_the_changelog_state_v1_713():
+    design = (ROOT / "DESIGN.md").read_text(encoding="utf-8")
+    four = design[design.index("### 4.3 "):design.index("### 4.4 ")]
+    assert four.count("\n  - v1.713 (row CI34): the guard finds the two-step form too: a `sha256(` call whose "
+                      "argument carries JSON text ") == 1
+    assert "recomputed through `decision_sha256` at its stated version (2caa7ee, 8235c66, 9c392d2 and 0c8233a)" in four
+    assert sum(count for count, _ in TWO_STEP_NO_BOUND.values()) == 6  # the bullet's "six"
+    changelog = (ROOT / "CHANGELOG.md").read_text(encoding="utf-8")
+    assert changelog.count("\n- v1.713 (2026-11-28): spec and tests (4.3, row CI34).") == 1

@@ -18,12 +18,13 @@ never warm.
 """
 
 import dataclasses
-import hashlib
 import json
 import math
 
 import pytest
+from decision_hash import PLATFORM_Z, FixedZ, decision_sha256
 
+import model_routing.stats as stats_module
 from model_routing import (
     AllModelsFailed, Budget, BudgetExceeded, BudgetLedger, Completion, Executor, FakeProvider, Model, Monitor,
     Policy, Procedure, ProcedureResult, ProviderError, Registry, Router, Stats, Task,
@@ -525,12 +526,21 @@ def _guard():
     return json.dumps(out, sort_keys=False, separators=(",", ":"))
 
 
-# sha256 of _guard() on the package at 8235c66 (v1.696), recomputed for the v1.698 guard
-V1_696_DIGEST = "7aaf0bbc9f3bad17878c1a29b40d3bcf992f398d0db6f2bc11d755667654a91d"
+# decision_sha256 of _guard() on the package at 8235c66 (v1.696), for the v1.698 guard, its bounds rounded
+# (DESIGN 4.3 v1.713, row CI34; the sha256 of its exact text there, the pin before v1.713, was 7aaf0bbc...)
+V1_696_DIGEST = "4b368e9f24519b8da06b44d267160b7413e6de315ef16247966622b851b5993f"
 
 
 def test_calls_without_a_session_keep_their_v1_696_bytes():
-    assert hashlib.sha256(_guard().encode()).hexdigest() == V1_696_DIGEST
+    assert decision_sha256(json.loads(_guard()), sort_keys=False) == V1_696_DIGEST
+
+
+@pytest.mark.parametrize("z", PLATFORM_Z)
+def test_the_v1_696_pin_holds_under_both_platform_values_of_z(monkeypatch, z):
+    """DESIGN 4.3 v1.713 (row CI34): the pin holds whichever last bit `z` has on a platform."""
+    monkeypatch.setattr(stats_module, "NormalDist", FixedZ(z))
+    assert stats_module.NormalDist().inv_cdf(0.975) == z  # the patch is live
+    assert decision_sha256(json.loads(_guard()), sort_keys=False) == V1_696_DIGEST
 
 
 def test_the_guard_holds_a_shadow_a_failure_an_invalid_answer_a_slice_a_policy_and_budget_records():

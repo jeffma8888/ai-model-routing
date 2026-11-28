@@ -13,12 +13,13 @@ v1.700 (row CACHE3c): a session with cascades or procedures is priced, no longer
 (tests/test_session_cascades.py).
 """
 
-import hashlib
 import json
 import math
 
 import pytest
+from decision_hash import PLATFORM_Z, FixedZ, decision_sha256
 
+import model_routing.stats as stats_module
 from model_routing import (
     Model, NoModelClearsBar, Registry, Router, Stats, Task, Variant,
 )
@@ -383,12 +384,21 @@ def _guard_decisions():
     return json.dumps(out, sort_keys=False, separators=(",", ":"))
 
 
-# sha256 of _guard_decisions() on the package at 2caa7ee (v1.694)
-V1_694_DIGEST = "487eb2c1bbff707f6700f33ad1f6ab9cc4cc136bb0261be9e6ccf0601cd5d996"
+# decision_sha256 of _guard_decisions() on the package at 2caa7ee (v1.694), its bounds rounded (DESIGN
+# 4.3 v1.713, row CI34; the sha256 of its exact text there, the pin before v1.713, was 487eb2c1...)
+V1_694_DIGEST = "6de6c86e0549e7c1c3dce4479167b1bb08120cea1896380018dc889579e880b1"
 
 
 def test_decisions_without_a_session_keep_their_v1_694_bytes():
-    assert hashlib.sha256(_guard_decisions().encode()).hexdigest() == V1_694_DIGEST
+    assert decision_sha256(json.loads(_guard_decisions()), sort_keys=False) == V1_694_DIGEST
+
+
+@pytest.mark.parametrize("z", PLATFORM_Z)
+def test_the_v1_694_pin_holds_under_both_platform_values_of_z(monkeypatch, z):
+    """DESIGN 4.3 v1.713 (row CI34): the pin holds whichever last bit `z` has on a platform."""
+    monkeypatch.setattr(stats_module, "NormalDist", FixedZ(z))
+    assert stats_module.NormalDist().inv_cdf(0.975) == z  # the patch is live
+    assert decision_sha256(json.loads(_guard_decisions()), sort_keys=False) == V1_694_DIGEST
 
 
 def test_the_default_keywords_give_the_decision_without_them():

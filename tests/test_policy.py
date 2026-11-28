@@ -8,13 +8,13 @@ leaves out fails closed. With no policy, or `Policy()`, every decision keeps its
 """
 
 import dataclasses
-import hashlib
 import json
 
 import pytest
-from decision_hash import candidate_fields
+from decision_hash import PLATFORM_Z, FixedZ, candidate_fields, decision_sha256
 
 import model_routing
+import model_routing.stats as stats_module
 from model_routing import (CASCADE_UNKNOWN_MODEL, CONTEXT_TOO_SMALL, DATA_DIR, EXCLUDED_MODEL, PASSES, Cascade,
                            Model, NoModelClearsBar, Priors, Procedure, ProcedureResult, Registry, Router, Stats,
                            Task, Variant, load_tasks)
@@ -370,12 +370,14 @@ def test_select_refuses_a_policy_that_is_no_policy_after_the_procedures_check():
 
 # --- defaults: no policy, or Policy(), keeps every decision's bytes ------------------------
 
-# sha256 of the 160 decisions below, computed on the v1.621 tree (0c8233a), where select takes no policy
-V1_621_DIGEST = "f00882e06e0638c8d7f869f7178e3fe715089fcc6c63edfc519de85f43a8a156"
+# decision_sha256 of the 160 decisions below, computed on the v1.621 tree (0c8233a), where select takes no
+# policy, their bounds rounded (DESIGN 4.3 v1.713, row CI34; the sha256 of their exact JSON lines, each a
+# decision's keys sorted or a refusal's candidates' repr, the pin before v1.713, was f00882e0...)
+V1_621_DIGEST = "b7dc07064bb7b0508ae45915d6a79fff020a096104e58320ac4cba309d60ea0e"
 
 
 def _decisions(extra):
-    """Every example task, both flavors, five call shapes, measured and on priors (one string each)."""
+    """Every example task, both flavors, five call shapes, measured and on priors (one value each)."""
     registry = Registry.load(DATA_DIR / "models.json")
     tasks = load_tasks(DATA_DIR / "example_tasks.json")
     first = registry.models[0].id
@@ -396,9 +398,9 @@ def _decisions(extra):
             for flavor in ("cost_effective", "cost_blind"):
                 for case in cases:
                     try:
-                        got = json.dumps(r.select(name, flavor, **case, **extra).to_dict(), sort_keys=True)
+                        got = r.select(name, flavor, **case, **extra).to_dict()
                     except NoModelClearsBar as error:
-                        got = repr([candidate_fields(c) for c in error.candidates])  # v1.628: no bar, no time
+                        got = [candidate_fields(c) for c in error.candidates]  # v1.628: no bar, no time
                     out.append(got)
     return out
 
@@ -408,4 +410,12 @@ def _decisions(extra):
 def test_no_policy_and_an_empty_policy_keep_every_v1_621_decision_on_the_shipped_data(extra):
     out = _decisions(extra)
     assert len(out) == 160
-    assert hashlib.sha256("\n".join(out).encode("utf-8")).hexdigest() == V1_621_DIGEST
+    assert decision_sha256(out) == V1_621_DIGEST
+
+
+@pytest.mark.parametrize("z", PLATFORM_Z)
+def test_the_v1_621_pin_holds_under_both_platform_values_of_z(monkeypatch, z):
+    """DESIGN 4.3 v1.713 (row CI34): the pin holds whichever last bit `z` has on a platform."""
+    monkeypatch.setattr(stats_module, "NormalDist", FixedZ(z))
+    assert stats_module.NormalDist().inv_cdf(0.975) == z  # the patch is live
+    assert decision_sha256(_decisions({})) == V1_621_DIGEST
