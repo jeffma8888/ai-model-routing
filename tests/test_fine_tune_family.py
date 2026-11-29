@@ -217,7 +217,8 @@ def test_no_packaged_row_names_the_keys():
 
 def test_explicit_defaults_load_as_the_packaged_models(tmp_path):
     raw = json.loads((DATA_DIR / "models.json").read_text(encoding="utf-8"))
-    explicit = [dict(r, deployment="api", base_model=None) for r in raw["models"]]
+    # from v1.716 each packaged row takes the file's `as_of`, so the rebuilt rows state it (review iter-579 must-fix 1)
+    explicit = [dict(r, deployment="api", base_model=None, price_as_of=raw["as_of"]) for r in raw["models"]]
     assert load(tmp_path, explicit).models == Registry.load(DATA_DIR / "models.json").models
 
 
