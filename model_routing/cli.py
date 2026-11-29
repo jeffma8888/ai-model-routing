@@ -1,4 +1,4 @@
-"""Command line interface: ``model-routing select|calibrate|report|demo|evaluate|delegate|plan|promote|pairs|drift|consensus-labels|select-pair|select-workflow``."""
+"""Command line interface: ``model-routing select|calibrate|report|demo|evaluate|delegate|plan|promote|pairs|drift|consensus-labels|select-pair|select-workflow|prices``."""
 
 from __future__ import annotations
 
@@ -89,6 +89,31 @@ def _session_route(text: str) -> str:
     if not text:
         raise argparse.ArgumentTypeError(f"must be a non-empty route ID, got {text!r}")
     return text
+
+
+def _age_limit(text: str) -> int:
+    """``prices --check --max-age-days N`` (DESIGN 10 v1.730): an integer >= 0, else a usage error."""
+    try:
+        value = int(text)
+    except ValueError:
+        value = None
+    if value is None or value < 0:
+        raise argparse.ArgumentTypeError(f"must be an integer >= 0, got {text!r}")
+    return value
+
+
+_ISO_DAY = re.compile(r"[0-9]{4}-[0-9]{2}-[0-9]{2}")
+
+
+def _check_day(text: str) -> date:
+    """``prices --check --today DAY`` (DESIGN 10 v1.730): a ``YYYY-MM-DD`` string naming a day that exists."""
+    try:
+        day = date.fromisoformat(text) if _ISO_DAY.fullmatch(text) else None
+    except ValueError:
+        day = None
+    if day is None:
+        raise argparse.ArgumentTypeError(f"must be a YYYY-MM-DD day, got {text!r}")
+    return day
 
 
 _WINDOW = re.compile(r"[0-9]+d")
@@ -368,6 +393,23 @@ def _build_parser() -> argparse.ArgumentParser:
     sw.add_argument("--tasks", default=str(DATA_DIR / "example_tasks.json"))
     sw.add_argument("--stats", default="stats.json")
     sw.add_argument("--json", action="store_true")
+
+    pc = sub.add_parser("prices", help="list stale and undated prices and the routes a newer price file changes")
+    pc.add_argument("--check", action="store_true", required=True,
+                    help="check the registry's price dates and, with --current, each task's route")
+    pc.add_argument("--registry", default=None, metavar="PATH",
+                    help="the registry routes are chosen on (default: the packaged models.json)")
+    pc.add_argument("--max-age-days", type=_age_limit, default=90, metavar="N",
+                    help="a price read more than N days before the day is stale (default 90)")
+    pc.add_argument("--today", type=_check_day, default=None, metavar="DAY", dest="check_day",
+                    help="the YYYY-MM-DD day ages are counted to (default: the clock)")
+    pc.add_argument("--current", default=None, metavar="PATH",
+                    help="a newer registry: list the tasks whose primary differs at its prices")
+    pc.add_argument("--flavor", choices=FLAVORS, default=None,
+                    help="with --current: the flavor each task is routed in (default cost_effective)")
+    pc.add_argument("--tasks", default=None, metavar="PATH", help="with --current (default: the packaged tasks)")
+    pc.add_argument("--stats", default=None, metavar="PATH", help="with --current (default stats.json)")
+    pc.add_argument("--priors", default=None, metavar="PATH", help="with --current (default: the packaged priors)")
     return parser
 
 
@@ -1221,23 +1263,76 @@ def _cmd_consensus_labels(args) -> int:
     return EXIT_OK
 
 
+def _primary(router: Router, task: str, flavor: str) -> Optional[str]:
+    """The primary ``select`` gives the task in the flavor, None on ``NoModelClearsBar`` (DESIGN 10 v1.730)."""
+    try:
+        return router.select(task, flavor=flavor).primary
+    except NoModelClearsBar:
+        return None
+
+
+def _cmd_prices(args) -> int:
+    """DESIGN 10 v1.730: every file read before anything is printed; exit 3 when a model or a task is listed."""
+    if args.current is None and any(value is not None for value in (args.flavor, args.tasks, args.stats, args.priors)):
+        raise _BadInput("--flavor, --tasks, --stats and --priors need --current: prices --check reads them only to "
+                        "compare each task's route at the two registries' prices")
+    day = args.today if args.check_day is None else args.check_day
+    registry = Registry.load(DATA_DIR / "models.json" if args.registry is None else args.registry)
+    changed = None
+    if args.current is not None:
+        current = Registry.load(args.current)
+        tasks = load_tasks(DATA_DIR / "example_tasks.json" if args.tasks is None else args.tasks)
+        stats_path = Path("stats.json" if args.stats is None else args.stats)
+        stats = Stats.load(stats_path) if stats_path.exists() else Stats()
+        priors_path = DATA_DIR / "priors.json" if args.priors is None else Path(args.priors)
+        priors = Priors.load(priors_path) if priors_path.exists() else None
+        flavor = args.flavor or "cost_effective"
+        before, after = Router(registry, tasks, stats, priors), Router(current, tasks, stats, priors)
+        changed = []
+        for name in tasks:
+            pair = (_primary(before, name, flavor), _primary(after, name, flavor))
+            if pair[0] != pair[1]:
+                changed.append([name] + ["none" if p is None else p for p in pair])
+    stale = {model.id for model in registry.stale_prices(day, args.max_age_days)}
+    flagged = [model for model in registry.models if model.id in stale or model.price_as_of is None]
+    print(f"{'registry:':<10}{'the packaged models.json' if args.registry is None else args.registry}")
+    print(f"{'today:':<10}{day.isoformat()}")
+    print(f"{'max_age:':<10}{args.max_age_days} days")
+    print()
+    if flagged:
+        print(_table(["model", "price_as_of", "age_days", "flag"],
+                     [[m.id, m.price_as_of or "-", "-" if m.price_as_of is None else m.price_age_days(day),
+                       "undated" if m.price_as_of is None else "stale"] for m in flagged]))
+    else:
+        print("no stale or undated price")
+    if changed is not None:
+        print()
+        print(f"{'current:':<10}{args.current}")
+        print(f"{'flavor:':<10}{flavor}")
+        print()
+        print(_table(["task", "primary", "current_primary"], changed) if changed else "no task's primary changes")
+    return EXIT_NO_MODEL if flagged or changed else EXIT_OK
+
+
 _COMMANDS = {"select": _cmd_select, "calibrate": _cmd_calibrate, "report": _cmd_report,
              "demo": _cmd_demo, "evaluate": _cmd_evaluate, "delegate": _cmd_delegate,
              "plan": _cmd_plan, "promote": _cmd_promote, "pairs": _cmd_pairs, "drift": _cmd_drift,
              "consensus-labels": _cmd_consensus_labels, "select-pair": _cmd_select_pair,
-             "select-workflow": _cmd_select_workflow}
+             "select-workflow": _cmd_select_workflow, "prices": _cmd_prices}
 
 
 def main(argv: Optional[List[str]] = None, *, today: Optional[date] = None) -> int:
     """Run the CLI and return its exit code: 0 ok, 2 bad input, 3 no model clears the bar (from
     v1.676 no pair can be chosen on ``select-pair``; from v1.603 ``promote``'s challenger is not
     admitted, from v1.661 a task of ``consensus-labels`` is under ``--min-agreement``, and from v1.721
-    no combination of ``select-workflow``'s workflow is admitted),
+    no combination of ``select-workflow``'s workflow is admitted, and from v1.730 ``prices --check``
+    listed a stale or undated price or a task whose primary changes),
     4 a budget refused a call (``demo --budgets``, v1.599).
 
     ``today`` dates the price expiry check of ``select``, from v1.676 ``select-pair``, ``delegate``
     and, from v1.411, ``evaluate``, from v1.646 of ``report --opportunities --stats``, and from
-    v1.634 ends the window of ``drift`` and ``select --window``; ``None`` means
+    v1.634 ends the window of ``drift`` and ``select --window``, and from v1.730 is the day ``prices --check``
+    counts ages to when it has no ``--today``; ``None`` means
     ``datetime.date.today()``.
     """
     if today is None:
