@@ -482,6 +482,10 @@ class Stats:
         return {routes: held for (name, routes), held in sorted(self._workflows.items())
                 if name == workflow_id}
 
+    def workflow_ids(self) -> List[str]:
+        """The ids of the workflows that hold a combination, sorted; ``[]`` when none (DESIGN 4.8 v1.723)."""
+        return sorted({name for name, _ in self._workflows})
+
     def consistency(self, task: str, model_id: str) -> Tuple[int, int]:
         """Return ``(rerun_items, consistent_items)``, ``(0, 0)`` when none is recorded
         (DESIGN 4.3 v1.667)."""

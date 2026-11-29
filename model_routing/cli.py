@@ -160,6 +160,9 @@ def _build_parser() -> argparse.ArgumentParser:
     calibrate.add_argument("--stats", required=True)
     calibrate.add_argument("--outcomes", default=None, metavar="FILE",
                            help="append one outcome per row, with the results file's sha256")
+    calibrate.add_argument("--workflows", default=None, metavar="FILE",
+                           help="a workflows file, {\"workflows\": [...]}, as load_workflows reads it: a "
+                                "results row that names a workflow counts as one whole run of its steps' routes")
 
     rep = sub.add_parser("report", help="aggregate a calls.jsonl log")
     rep.add_argument("--log", required=True, action="append",
@@ -630,15 +633,35 @@ def _cmd_select_workflow(args) -> int:
     return EXIT_OK
 
 
+def _combination_table(stats: Stats) -> str:
+    """``calibrate``'s second table (DESIGN 10 v1.723): each combination of ``stats`` by workflow id and
+    then routes, its runs and their lower bound at 0.95, as the task table's, and mean cost per run."""
+    rows = []
+    for workflow_id in stats.workflow_ids():
+        for routes, (s, t, cost) in stats.workflow_runs(workflow_id).items():
+            rows.append([workflow_id, _steps_shown(routes), s, t, f"{wilson_lower_bound(s, t):.4f}",
+                         "n/a" if t == 0 else f"{cost / t:.6f}"])
+    return _table(["workflow", "routes", "successes", "trials", "lower_bound_95", "mean_cost_usd"], rows)
+
+
 def _cmd_calibrate(args) -> int:
     rows = load_records(args.results)
-    new = calibrate_from_results(rows)
+    run_line = next((row for row in rows if "workflow" in row), None)   # DESIGN 10 v1.723
+    if args.workflows is None and run_line is not None:
+        raise _BadInput(f"a run line needs --workflows FILE, the workflows its steps are checked against: "
+                        f"{run_line!r}")
+    workflows = None if args.workflows is None else load_workflows(args.workflows)
+    new = calibrate_from_results(rows, workflows=workflows)
     stats_path = Path(args.stats)
     records = None
     if args.outcomes is not None:  # DESIGN 10 v1.602: every check before any write
         outcomes_path = Path(args.outcomes)
         if outcomes_path.resolve() in (Path(args.results).resolve(), stats_path.resolve()):
             raise _BadInput(f"--outcomes {args.outcomes} names the results or the stats file")
+        if args.workflows is not None and outcomes_path.resolve() == Path(args.workflows).resolve():
+            raise _BadInput(f"--outcomes {args.outcomes} names the workflows file")   # v1.723
+        if run_line is not None:   # v1.723: before item_outcomes, which refuses it too
+            raise _BadInput(f"--outcomes keeps one outcome per item, and a run line is a whole run: {run_line!r}")
         digest = hashlib.sha256(Path(args.results).read_bytes()).hexdigest()
         records = item_outcomes(rows, dataset_sha256=digest)
     existing = Stats.load(stats_path) if stats_path.exists() else Stats()
@@ -647,6 +670,9 @@ def _cmd_calibrate(args) -> int:
     table = [[task, model_id, s, t, f"{wilson_lower_bound(s, t):.4f}"]
              for (task, model_id), (s, t) in merged.items()]
     print(_table(["task", "model", "successes", "trials", "lower_bound_95"], table))
+    if merged.workflow_ids():   # DESIGN 10 v1.723: only with a combination, so v1.722's bytes without one
+        print()
+        print(_combination_table(merged))
     print(f"\nwrote {stats_path}")
     if records is not None:
         _append_outcomes(outcomes_path, records)

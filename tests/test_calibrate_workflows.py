@@ -113,7 +113,7 @@ def test_select_workflow_reads_what_calibrate_wrote(d):
         load_workflows(d / "workflows.json", tasks)["review"])
     got = json.loads(out)
     assert got["chosen"]["routes"] == CHEAP and decision.chosen.routes == (("draft", "v/cheap"), ("check", "v/strong"))
-    assert [c["reason"] for c in got["candidates"]] == ["admitted", "below_bar"]
+    assert [(c["admitted"], c["reason"]) for c in got["candidates"]] == [(True, None), (False, "below_bar")]
 
 
 def test_the_output_byte_for_byte(d):
