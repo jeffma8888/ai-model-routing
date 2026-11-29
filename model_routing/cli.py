@@ -554,7 +554,8 @@ def _cmd_select_pair(args) -> int:
 
 
 WORKFLOW_DIAGNOSTIC = ("step_bound_product multiplies each step's own bound: a diagnostic of independence "
-                       "that no admission or pick reads")
+                       "that no admission or pick reads; n/a where the steps changed or a step has no "
+                       "trials of its own")
 
 
 def _steps_shown(routes) -> str:

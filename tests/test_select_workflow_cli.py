@@ -38,7 +38,7 @@ RUNS = {CHEAP_CHEAP: (28, 40, 0.8), CHEAP_STRONG: (39, 40, 2.0), STRONG_CHEAP: (
         STRONG_STRONG: (40, 40, 4.0)}
 STEPS = {("draft", "v/cheap"): 36, ("draft", "v/strong"): 40, ("check", "v/cheap"): 30, ("check", "v/strong"): 39}
 DIAGNOSTIC = ("step_bound_product multiplies each step's own bound: a diagnostic of independence that no "
-              "admission or pick reads")
+              "admission or pick reads; n/a where the steps changed or a step has no trials of its own")
 
 
 def run(argv):
@@ -207,12 +207,12 @@ def test_a_changed_step_and_a_combination_with_no_runs_print_n_a(tmp_path):
     assert data["candidates"][2]["mean_cost_usd"] is None
 
 
-def no_product(text, rows):
-    """`text` with the `step_bound_product` cell of each table row in `rows` (0 to 3) shown as `n/a`."""
+def no_product(text, rows, cell="n/a"):
+    """`text` with the `step_bound_product` cell of each table row in `rows` (0 to 3) shown as `cell`."""
     lines = text.split("\n")
     for index in rows:
         line = lines[9 + index]
-        lines[9 + index] = line[:66] + "n/a".ljust(18) + line[84:]
+        lines[9 + index] = line[:66] + cell.ljust(18) + line[84:]
     return "\n".join(lines)
 
 
@@ -232,6 +232,20 @@ def test_a_step_route_with_no_trials_of_its_own_shows_no_product(tmp_path):
     assert [c["step_bound_product"] for c in data["candidates"]] == [
         d.step_bound_products[0], None, d.step_bound_products[2], None]
     assert data["chosen"]["step_bound_product"] is None
+
+
+def test_a_step_route_with_trials_and_no_successes_keeps_its_product(tmp_path):
+    # review iter-586 should-fix 1: 0 of 40 is a measured bound of 0.0, not missing data, so its rows print 0.000
+    make_files(tmp_path)
+    steps = dict(STEPS)
+    steps[("check", "v/strong")] = 0
+    write_stats(tmp_path / "stats.json", steps=steps)
+    assert f"{wilson(0, 40):.3f}" == "0.000"
+    assert pick(tmp_path) == (0, no_product(TEXT, (1, 3), "0.000"), "")
+    d = decision(tmp_path, "cost_effective")
+    data = json.loads(pick(tmp_path, "review", "--json")[1])
+    assert [c["step_bound_product"] for c in data["candidates"]] == list(d.step_bound_products)
+    assert (d.step_bound_products[1], d.step_bound_products[3]) == (0.0, 0.0)
 
 
 @pytest.mark.parametrize("flavor", FLAVORS)
@@ -351,7 +365,9 @@ def test_a_stats_file_that_is_not_json_comes_after_the_workflow_and_before_the_f
     assert select[:2] == (2, "") and select[2].startswith("error: ") and select[2].count("\n") == 1
     unknown = f"error: unknown workflow: 'nope' (not in {files / 'workflows.json'})\n"
     assert err == (select[2] if first == "stats" else unknown)
-    assert ("cheap" in err, "bad.json" in err) == (False, False)
+    assert "cheap" not in err
+    if first == "workflow":   # the stats file is not read; the stats line itself is select's (row T45)
+        assert "bad.json" not in err
 
 
 def test_no_price_warning_on_an_expired_registry(files):
@@ -393,6 +409,7 @@ def test_design_and_changelog_state_v1_722():
                     "\n  - v1.722 (row T44, review iter-585 nit 6): ",
                     "\n  - v1.722 tests (row T44, review iter-585 should-fix 2 and nit 5): "):
         assert ten.count(opening) == 1
+    assert "A step with trials and no successes keeps its 0.000, a measured bound" in ten
     assert ("`step_bound_product` (3 decimals, `n/a` for a `steps_changed` combination and, from v1.722, for one "
             "with a step at 0 trials of its own)") in ten
     four = design[design.index("\n### 4.8 "):design.index("\n## 5. ")]
