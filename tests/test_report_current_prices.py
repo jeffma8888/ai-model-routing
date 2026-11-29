@@ -314,13 +314,15 @@ def test_design_states_v1_729_in_8_3_and_10_and_the_changelog_the_version():
                  "Without the option every output keeps its bytes"):
         assert kept in cli_line, kept
     changelog = (ROOT / "CHANGELOG.md").read_text(encoding="utf-8").rstrip("\n").splitlines()
-    assert changelog[-1].startswith("- v1.729 (2026-11-29): spec, code and tests (8.3, 10, row PRICE1b). ")
-    assert design.splitlines()[2].startswith("Status: v1.729, 2026-11-29 (v1.729, spec, code and tests: ")
+    # v1.730 (row PRICE1c) adds the next line and leads the Status line; tests/test_prices_check.py pins both
+    assert sum(line.startswith("- v1.729 (2026-11-29): spec, code and tests (8.3, 10, row PRICE1b). ")
+               for line in changelog) == 1
+    assert "; v1.729, spec, code and tests: `report --current-prices REGISTRY` adds " in design.splitlines()[2]
     for line in [mine, cli_line] + subs:
         assert len(line.encode("utf-8")) <= 6_000 and "\u2014" not in line and "\u2013" not in line
 
 
-def test_the_price_lesson_says_the_column_ships_and_the_command_is_left():
+def test_the_price_lesson_says_the_column_ships():
     text = (ROOT / "research" / "production-lessons.md").read_text(encoding="utf-8")
     lesson = text[text.index("\n### The price of a given score falls fast and unevenly"):]
     line = [x for x in lesson.splitlines() if x.startswith("- In this library: ")][0]
@@ -328,6 +330,6 @@ def test_the_price_lesson_says_the_column_ships_and_the_command_is_left():
             "beside each group's logged `cost_usd`, its `cost_at_current_prices_usd`: the same calls at that "
             "file's prices with their own logged token counts, a call whose model the file lacks counted and named "
             "apart, never priced at zero.") in line
-    assert ("The change left: a command that warns on prices read longer ago than a set age and lists the tasks "
-            "whose route changes at current prices.") in line
+    # v1.730 (row PRICE1c) ships the command; tests/test_prices_check.py pins its sentence
+    assert "The change left" not in line
     assert "a report column with the logged calls' spend" not in line

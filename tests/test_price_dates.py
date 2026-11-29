@@ -203,6 +203,6 @@ def test_the_price_drift_lesson_says_what_ships_and_what_is_planned():
             "`Registry.stale_prices` lists the models whose price was read longer ago than a set number of days.") in line
     assert "which no code reads" not in text
     assert "a date per registry row" not in line
-    # v1.729 (row PRICE1b) ships the report column; tests/test_report_current_prices.py pins its sentence
-    assert ("The change left: a command that warns on prices read longer ago than a set age and lists the tasks "
-            "whose route changes at current prices.") in line
+    # v1.729 (row PRICE1b) ships the report column and v1.730 (row PRICE1c) the command; tests/test_report_current_prices.py
+    # and tests/test_prices_check.py pin their sentences
+    assert "The change left" not in line
