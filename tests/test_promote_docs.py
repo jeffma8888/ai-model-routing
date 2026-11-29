@@ -176,9 +176,10 @@ def test_bound_counts_its_pairs_as_said():
 
 # --- the transcripts --------------------------------------------------------------------------
 
-def test_the_two_transcripts_come_last_and_the_ten_before_keep_their_v1_601_bytes():
-    blocks = BLOCK.findall(read("README.md"))[:-2]   # v1.725 (row CHAIN1h): less the two workflow ones after these
-    assert len(blocks) == len(V1_601) + 2 == 12
+def test_the_two_transcripts_are_the_eleventh_and_twelfth_of_14_and_the_ten_before_keep_their_v1_601_bytes():
+    every = BLOCK.findall(read("README.md"))   # v1.725 (row CHAIN1h): the two workflow ones after these
+    blocks = every[:12]   # row T47 (review iter-589 nit 1)
+    assert len(every) == 14 and len(blocks) == len(V1_601) + 2 == 12
     for block, (words, size, digest) in zip(blocks, V1_601):
         assert block.startswith("$ model-routing " + words), words
         assert len(block.encode("utf-8")) == size, words

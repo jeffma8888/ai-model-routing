@@ -188,8 +188,9 @@ def test_the_limitations_line_says_what_the_check_does_not_do():
 
 
 def test_the_twelve_transcripts_keep_their_v1_634_bytes():
-    blocks = BLOCK.findall(read("README.md"))[:-2]   # v1.725 (row CHAIN1h): less the two workflow ones after these
-    assert len(blocks) == 12 and not any("$ model-routing drift" in b or "--window" in b for b in blocks)
+    every = BLOCK.findall(read("README.md"))   # v1.725 (row CHAIN1h): 14, the two workflow ones last
+    blocks = every[:12]   # row T47: the hash reads the twelve before v1.725's, the word check all 14
+    assert len(every) == 14 and not any("$ model-routing drift" in b or "--window" in b for b in every)
     assert hashlib.sha256("".join(blocks).encode("utf-8")).hexdigest() == TRANSCRIPTS_SHA256
 
 

@@ -3,7 +3,9 @@
 `run_demo` also writes a two-step workflow, its steps' tasks and 180 whole runs, drawn with no random number, so
 `calibrate --workflows` and `select-workflow` run on the demo's output and README shows both. Every count, bound,
 cost and failing run here is worked by hand from the fixtures DESIGN 11 v1.725 states. Committed red ahead of the
-code: on v1.724 the demo writes none of the three files and README holds no `select-workflow` transcript.
+code: on v1.724 the demo writes none of the three files and README holds no `select-workflow` transcript. Row T47
+(review iter-589 nits 4 to 6) adds that the three files are the same for every `seed`, that 7 is prime to the run
+count, and that the stats file the README example writes is no demo output and unnamed before its transcript.
 """
 
 import contextlib
@@ -71,6 +73,9 @@ def test_the_runs_file_holds_180_run_lines_in_order(out):
     rows = [json.loads(line) for line in lines]
     assert all(list(row) == ["workflow", "routes", "correct", "cost_usd"] for row in rows)
     assert all(json.dumps(row) + "\n" == line for row, line in zip(rows, lines))
+    # (7 * i) % WORKFLOW_RUNS takes each of its values once only while 7 is prime to the run count, so exactly
+    # `passes` runs pass below (review iter-589 nit 6)
+    assert math.gcd(7, demo.WORKFLOW_RUNS) == 1
     for k, (routes, passes, cost) in enumerate(COMBINATIONS):
         block = rows[60 * k:60 * (k + 1)]
         steps = [{"step": step, "route": route} for step, route in zip(STEPS, routes)]
@@ -104,6 +109,14 @@ def test_the_runs_count_by_combination_and_the_mixed_one_is_picked(out):
     assert [reasons[tuple(zip(STEPS, r))] for r in ((NANO, MID), (MID, MID))] == [None, None]
     blind = router.select_workflow(workflows["demo_review"], "cost_blind")
     assert blind.chosen.routes == tuple(zip(STEPS, (MID, MID))) and blind.chosen.successes == 59
+
+
+def test_the_three_files_are_the_same_for_every_seed(out, tmp_path):
+    # review iter-589 nit 5: DESIGN 11 v1.725 says they draw no random number, so seed 8 writes seed 7's bytes for
+    # them while the seeded calls differ
+    run_demo(tmp_path, seed=8)
+    assert {n: (tmp_path / n).read_bytes() for n in NEW} == {n: (out / n).read_bytes() for n in NEW}
+    assert (tmp_path / "calls.jsonl").read_bytes() != (out / "calls.jsonl").read_bytes()
 
 
 def test_every_other_output_keeps_its_bytes(tmp_path):
@@ -163,6 +176,17 @@ CALIBRATE = ("$ model-routing calibrate --results demo-run/workflow-runs.jsonl -
              "--workflows demo-run/workflows.json")
 SELECT = ("$ model-routing select-workflow demo_review --workflows demo-run/workflows.json --tasks "
           "demo-run/workflow-tasks.json --stats demo-run/workflow-stats.json")
+
+
+def test_the_stats_file_is_no_demo_output_and_no_earlier_text_names_it(out):
+    # review iter-589 nit 4, as tests/test_promote_docs.py does for `paired-stats.json`: the demo writes no
+    # `workflow-stats.json`, and before the `calibrate` transcript README names it only in the sentence's rerun note
+    text = read("README.md")
+    assert text.count(CALIBRATE + "\n") == 1
+    before = text.split(CALIBRATE + "\n", 1)[0]
+    assert "workflow-stats.json" not in demo.OUTPUTS and not (out / "workflow-stats.json").exists()
+    assert "demo-run/workflow-stats.json" not in before
+    assert before.count("workflow-stats.json") == LEAD.count("workflow-stats.json") == 1 and before.count(LEAD) == 1
 
 
 def test_the_quickstart_names_the_three_files():

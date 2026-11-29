@@ -292,14 +292,16 @@ def test_no_evidence_or_research_script_or_committed_json_names_a_shadow_field()
 
 
 def test_the_twelve_transcripts_keep_their_v1_606_bytes_and_name_nothing_canary1_added():
-    blocks = BLOCK.findall(read("README.md"))[:-2]   # v1.725 (row CHAIN1h): less the two workflow ones after these
-    assert len(blocks) == len(V1_606) == 12
+    every = BLOCK.findall(read("README.md"))   # v1.725 (row CHAIN1h): 14, the two workflow ones last
+    blocks = every[:12]   # row T47: the hash reads the twelve before v1.725's, the word check all 14
+    assert len(every) == 14 and len(blocks) == len(V1_606) == 12
     for block, (words, size, digest) in zip(blocks, V1_606):
         assert block.startswith("$ model-routing " + words), words
         assert len(block.encode("utf-8")) == size, words
         assert hashlib.sha256(block.encode("utf-8")).hexdigest() == digest, words
+    for block in every:
         for name in SHADOW_NAMES:
-            assert name not in block, (words, name)
+            assert name not in block, (block.split("\n", 1)[0], name)
 
 
 def test_a_demo_run_writes_no_shadow_key(tmp_path):
