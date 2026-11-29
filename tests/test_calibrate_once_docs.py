@@ -16,7 +16,8 @@ import json
 from pathlib import Path
 
 from test_readme_production import PRODUCTION, PRODUCTION_CAP, paragraphs, size
-from test_readme_trim import GROWN_V1_726, PROMOTE_GROWN_V1_726, SECTION_V1_725, WORKFLOW_GROWN_V1_726
+from test_readme_trim import (GROWN_V1_726, MOVED_V1_727, PROMOTE_GROWN_V1_726, SECTION_V1_725, WORKFLOW_GROWN_V1_726,
+                              WORKFLOWS)
 
 from model_routing import demo, run_demo
 from model_routing.cli import main
@@ -139,7 +140,7 @@ def test_a_new_demo_run_keeps_the_three_files(tmp_path):
 
 def test_each_sentence_says_it_calibrates_once_and_why():
     text = read("README.md")
-    found = paragraphs(text, PRODUCTION)
+    found = paragraphs(text, PRODUCTION) + paragraphs(text, WORKFLOWS)   # the workflow one in its own from v1.727
     [promote_lead] = [p for p in found if p.startswith("The demo's `outcomes.jsonl` has one line per judge and item")]
     [workflow_lead] = [p for p in found if p.startswith("After `model-routing demo --out ./demo-run` these two "
                                                          "commands pick a route per step ")]
@@ -156,7 +157,8 @@ def test_each_sentence_says_it_calibrates_once_and_why():
 def test_the_section_at_its_bytes():
     assert len(PROMOTE_NEW.encode("utf-8")) - len(PROMOTE_OLD.encode("utf-8")) == PROMOTE_GROWN_V1_726 == 128
     assert len(WORKFLOW_NEW.encode("utf-8")) - len(WORKFLOW_OLD.encode("utf-8")) == WORKFLOW_GROWN_V1_726 == 107
-    section = size(read("README.md"), PRODUCTION)
+    # v1.727 (row DOC55) moves the workflow example and the paragraph before it out of the section, so add them back
+    section = size(read("README.md"), PRODUCTION) + MOVED_V1_727
     assert section == SECTION_V1_725 + GROWN_V1_726 == 28_981 < PRODUCTION_CAP == 30_000
     assert PRODUCTION_CAP - section == 1_019
 
@@ -177,4 +179,6 @@ def test_design_and_changelog_state_v1_726():
     [line] = [x for x in read("CHANGELOG.md").splitlines() if x.startswith("- v1.726 (")]
     assert line.startswith("- v1.726 (2026-11-29): docs and tests (5.2, row CHAIN1i, review iter-589 should-fix 1). ")
     assert len(line.encode("utf-8")) <= 600 and line.isascii()
-    assert read("CHANGELOG.md").splitlines()[-1] == line
+    # the last line until v1.727 (row DOC55) came next
+    lines = read("CHANGELOG.md").splitlines()
+    assert lines[lines.index(line) + 1].startswith("- v1.727 (")

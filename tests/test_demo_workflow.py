@@ -18,6 +18,7 @@ from pathlib import Path
 import pytest
 from test_cascade_types import V1_534_DEMO_SHA256, V1_534_SUMMARY_SHA256, sha
 from test_readme_production import PRODUCTION, paragraphs
+from test_readme_trim import WORKFLOWS
 
 from model_routing import (
     Registry, Router, Workflow, calibrate_from_results, load_records, load_tasks, load_workflows,
@@ -193,12 +194,12 @@ def test_the_quickstart_names_the_three_files():
     text = read("README.md")
     assert text.count("its registry and task as `models.json` and `tasks.json`, and a two-step workflow, its steps' "
                       "tasks and 180 whole runs as `workflows.json`, `workflow-tasks.json` and `workflow-runs.jsonl` "
-                      "(used in [Running it in production](#running-it-in-production)).") == 1
+                      "(used in [Route each step of a workflow](#route-each-step-of-a-workflow)).") == 1
 
 
 def test_the_sentence_and_the_two_transcripts_end_the_section():
     text = read("README.md")
-    found = paragraphs(text, PRODUCTION)
+    found = paragraphs(text, WORKFLOWS)   # v1.727 (row DOC55): the example's own section, after the production one
     at = found.index(LEAD)
     assert found[at - 1].startswith("A `Workflow(id, steps, bar)` from `load_workflows` ")
     tail = "\n\n".join(found[at + 1:])

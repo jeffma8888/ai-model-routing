@@ -222,7 +222,9 @@ def test_the_measure_reads_the_heading_through_the_line_before_the_next_section(
 def test_the_new_section_follows_monitoring_and_precedes_evidence():
     heads = [line for line in read("README.md").splitlines() if line.startswith("## ")]
     at = heads.index(PRODUCTION)
-    assert heads[at - 1:at + 2] == ["## Monitoring and cost attribution", PRODUCTION,
+    # v1.727 (row DOC55): the workflow paragraph and example move to a section of their own right after this one
+    # (tests/test_readme_trim.py `WORKFLOWS`)
+    assert heads[at - 1:at + 3] == ["## Monitoring and cost attribution", PRODUCTION, "## Route each step of a workflow",
                                     "## Evidence: held-out results on public data"]
     assert heads.count(PRODUCTION) == 1
 
