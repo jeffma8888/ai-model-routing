@@ -51,7 +51,8 @@ def rows_by_group(rows):
 
 def test_the_keyword_is_the_last_and_off_by_default():
     params = inspect.signature(report).parameters
-    assert list(params)[-3:] == ["cache", "shadow", "anomalies"]
+    # v1.729 (row PRICE1b) adds `registry` after it, tests/test_report_current_prices.py
+    assert list(params)[-4:] == ["cache", "shadow", "anomalies", "registry"]
     assert params["anomalies"].default is False
 
 

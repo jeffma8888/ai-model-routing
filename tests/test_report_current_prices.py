@@ -226,9 +226,8 @@ def test_the_columns_follow_cache_and_anomalies_and_join_the_names(tmp_path):
                           "--current-prices", write_registry(tmp_path)])
     lines = out.splitlines()
     assert (code, err) == (0, "")
-    assert lines[0].split()[-6:] == ["cached_input_tokens", "cache_counted_input_tokens", "cache_hit_rate",
-                                     "cache_miss_anomalies", "cost_at_current_prices_usd", "unpriced_attempts"]
-    assert lines[0].split()[-1] == "unpriced_models"
+    assert lines[0].split()[-7:] == ["cached_input_tokens", "cache_counted_input_tokens", "cache_hit_rate",
+                                     "cache_miss_anomalies"] + NEW_KEYS
     assert lines[2].split()[0] == "t2" and lines[2].split()[-3:] == ["n/a", "2", "v/gone,v/zz"]
 
 

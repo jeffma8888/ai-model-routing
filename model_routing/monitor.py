@@ -10,6 +10,7 @@ from pathlib import Path
 from typing import Dict, Iterable, List, Mapping, Optional, Sequence, Tuple, Union
 
 from .budget import Budget, _instant
+from .registry import Registry
 from .router import NoModelClearsBar, Router
 from .stats import _SIDE_TOTALS, Stats, items_needed, wilson_lower_bound
 from .tasks import Task
@@ -298,7 +299,8 @@ def _nearest_rank(sorted_values: List[float], q: float) -> Optional[float]:
 
 def report(records: Iterable[dict], by: str = "model",
            audits: Optional[Mapping[str, bool]] = None, cache: bool = False,
-           shadow: bool = False, anomalies: bool = False) -> List[dict]:
+           shadow: bool = False, anomalies: bool = False,
+           registry: Optional[Registry] = None) -> List[dict]:
     """Aggregate attempt records by ``by``.
 
     ``by`` is ``model``, ``task``, ``flavor``, ``family``, ``pricing_basis``, ``basis``,
@@ -343,11 +345,20 @@ def report(records: Iterable[dict], by: str = "model",
     group that only they reach has a row of zeros. Only ``by`` ``model`` or ``task`` is allowed, since
     an anomaly record holds no other group key, and an ``anomalies`` that is not a ``bool`` raises
     ``ValueError``, each before any record is read.
+
+    With ``registry`` (DESIGN 8.3, v1.729) each row gains, last, ``cost_at_current_prices_usd``,
+    ``unpriced_attempts`` and ``unpriced_models``, read from the records ``cost_usd`` reads: each
+    record's ``Model.cost`` at that registry's prices with its own logged token counts, ``None``
+    when any record of the group has a ``model`` the registry lacks, those records counted and their
+    models named, never priced at zero. A ``registry`` that is not a ``Registry`` raises ``TypeError``
+    before any record is read.
     """
     if not isinstance(shadow, bool):
         raise ValueError(f"shadow must be True or False, got {shadow!r}")
     if not isinstance(anomalies, bool):
         raise ValueError(f"anomalies must be True or False, got {anomalies!r}")
+    if registry is not None and not isinstance(registry, Registry):   # DESIGN 8.3 v1.729
+        raise TypeError(f"registry must be a Registry or None, got {type(registry).__name__}")
     group_of = _grouper(by)
     if anomalies and by not in ("model", "task"):
         raise ValueError("anomalies=True groups by model or task alone, since an anomaly record holds no other "
@@ -434,8 +445,34 @@ def report(records: Iterable[dict], by: str = "model",
             row["cache_miss_anomalies"] = 0
         for rec in flagged:
             groups[group_of(rec)]["cache_miss_anomalies"] += 1
+    if registry is not None:  # DESIGN 8.3 v1.729: after every other key
+        _add_current_price_keys(records, groups, group_of, registry)
     rows.sort(key=lambda r: (-r["cost_usd"], r["group"]))
     return rows
+
+
+def _add_current_price_keys(records: List[dict], groups: Dict[str, dict], group_of,
+                            registry: Registry) -> None:
+    """Add the three v1.729 keys to each row of ``groups`` (DESIGN 8.3)."""
+    costs: Dict[str, List[float]] = {group: [] for group in groups}
+    unpriced: Dict[str, List[str]] = {group: [] for group in groups}
+    for rec in records:
+        group, model_id = group_of(rec), rec.get("model")
+        if model_id not in registry:
+            unpriced[group].append(str(model_id))
+            continue
+        try:
+            cost = registry.get(model_id).cost(
+                int(rec.get("input_tokens", 0)), int(rec.get("output_tokens", 0)),
+                cached_input_tokens=rec.get("cached_input_tokens", 0),
+                cache_write_tokens=rec.get("cache_write_tokens", 0))
+        except ValueError as exc:
+            raise ValueError(f"call_id {rec.get('call_id')!r}: {exc}") from None
+        costs[group].append(cost)
+    for group, row in groups.items():
+        row["cost_at_current_prices_usd"] = None if unpriced[group] else round(fsum(costs[group]), 6)
+        row["unpriced_attempts"] = len(unpriced[group])
+        row["unpriced_models"] = sorted(set(unpriced[group]))
 
 
 def _add_audit_keys(records: List[dict], groups: Dict[str, dict], group_of,
