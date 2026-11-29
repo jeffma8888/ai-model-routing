@@ -500,7 +500,7 @@ def test_the_v1_675_select_pin_holds_by_the_rounding_when_every_bound_moves(file
 def test_readme_layout_names_the_command_and_no_transcript_runs_it():
     readme = (ROOT / "README.md").read_text(encoding="utf-8")
     assert ("  cli.py        model-routing select | calibrate | report | demo | evaluate | delegate | plan | promote "
-            "| pairs | drift | consensus-labels | select-pair\n") in readme
+            "| pairs | drift | consensus-labels | select-pair | select-workflow\n") in readme
     assert "$ model-routing select-pair" not in readme
 
 

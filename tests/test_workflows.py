@@ -209,13 +209,14 @@ def test_no_routing_path_reads_a_workflow_in_this_version():
     """DESIGN 4.8 v1.709: no Router, Executor, select path or CLI command reads a workflow, so every
     decision keeps its v1.708 bytes; rows CHAIN1b to CHAIN1d change this test when one does. From
     v1.710 (row CHAIN1b) stats.py reads one, to check a run line and admit a combination, and from
-    v1.711 (row CHAIN1c) router.py reads both, in `select_workflow`; still no other module does."""
+    v1.711 (row CHAIN1c) router.py reads both, in `select_workflow`, and from v1.721 (row CHAIN1e) cli.py
+    reads a workflow, for `select-workflow`, but never a combination itself; still no other module does."""
     package = ROOT / "model_routing"
     readers = sorted(p.name for p in package.glob("*.py")
                      if p.name not in ("__init__.py", "tasks.py")
                      and ("Workflow" in p.read_text(encoding="utf-8")
                           or "load_workflows" in p.read_text(encoding="utf-8")))
-    assert readers == ["router.py", "stats.py"]
+    assert readers == ["cli.py", "router.py", "stats.py"]
     combination_readers = sorted(p.name for p in package.glob("*.py")
                                  if p.name not in ("__init__.py", "stats.py")
                                  and ("workflow_candidates" in p.read_text(encoding="utf-8")
@@ -229,9 +230,9 @@ HARVEY_STEP_LINE = (
     "them), from v1.710 `workflow_candidates` admits a combination of step routes on its own whole-run "
     "outcomes against that bar, and from v1.711 `Router.select_workflow` picks an admitted one, the cheapest "
     "under `cost_effective` and the best under `cost_blind`, so a step may run a stronger model than its own "
-    "bar asks for, since three steps that each pass 0.8 of the time pass about 0.51 together. The change: a "
-    "`select-workflow` command and `calibrate --workflows`, so a caller can measure and pick a combination "
-    "without writing code.")  # v1.711 (row CHAIN1c, review iter-574 should-fix 2)
+    "bar asks for, since three steps that each pass 0.8 of the time pass about 0.51 together, and from v1.721 "
+    "`model-routing select-workflow` prints that pick from the command line. The change: `calibrate "
+    "--workflows`, so a caller can write the stats of its whole runs without writing code.")  # v1.721 (row CHAIN1e)
 
 
 def test_the_note_names_what_the_library_does_for_a_workflow():
