@@ -3,7 +3,7 @@
 The guard of tests/test_decision_hash_pins.py reads how a test hashes, not what it hashes, so it
 cannot tell which printed output or written file holds a bound (4.3 v1.714). A run with `z` moved
 can: each test file that pins a value by a hash, less the evidence and research files, runs again
-in a pytest of its own with tests/moved_z.py loaded, and each of its tests must pass there.
+in pytests of their own with tests/moved_z.py loaded, and each of its tests must pass there.
 """
 
 import ast
@@ -18,8 +18,12 @@ from pathlib import Path
 
 import moved_z
 
+import model_routing.promotion as promotion_module
+import model_routing.stats as stats_module
 from model_routing import Stats
 from model_routing.cli import main
+from model_routing.promotion import _paired_lower_bound
+from model_routing.stats import wilson_lower_bound
 
 ROOT = Path(__file__).resolve().parents[1]
 TESTS = ROOT / "tests"
@@ -48,20 +52,43 @@ def hashes(path):
     return False
 
 
+SHARDS = 4  # pytests at once, the files dealt in turn, so the gate's wall time stays under 30 s (review iter-578)
+
+
 def gate_files():
-    """The test files the gate reruns with `z` moved, in name order."""
+    """The test files the gate reruns with `z` moved, in name order; never this one (review iter-578 nit 1)."""
     return [path for path in sorted(TESTS.glob("test_*.py"))
-            if not path.name.startswith(LEFT_OUT) and hashes(path)]
+            if path.name != Path(__file__).name and not path.name.startswith(LEFT_OUT) and hashes(path)]
+
+
+def pytest_argv(paths, basetemp, moved):
+    """A pytest of its own over ``paths`` with tests/moved_z.py loaded when ``moved``, and its environment."""
+    env = dict(os.environ, PYTHONPATH=os.pathsep.join(
+        [str(TESTS), str(ROOT)] + ([os.environ["PYTHONPATH"]] if os.environ.get("PYTHONPATH") else [])))
+    env.pop("PYTEST_ADDOPTS", None)  # a caller's -x or --basetemp would change the child's run (review iter-578 nit 6)
+    argv = [sys.executable, "-m", "pytest", "-q", "-rf", "-p", "no:cacheprovider", "-c", str(ROOT / "pyproject.toml"),
+            "--rootdir", str(ROOT), "--basetemp", str(basetemp)] + (["-p", "moved_z"] if moved else [])
+    return argv + [str(path) for path in paths], env
 
 
 def pytest_run(paths, basetemp, moved):
-    """A pytest of its own over ``paths``, from the repo root, with tests/moved_z.py loaded when ``moved``."""
-    env = dict(os.environ, PYTHONPATH=os.pathsep.join(
-        [str(TESTS), str(ROOT)] + ([os.environ["PYTHONPATH"]] if os.environ.get("PYTHONPATH") else [])))
-    argv = [sys.executable, "-m", "pytest", "-q", "-rf", "-p", "no:cacheprovider", "-c", str(ROOT / "pyproject.toml"),
-            "--rootdir", str(ROOT), "--basetemp", str(basetemp)] + (["-p", "moved_z"] if moved else [])
-    return subprocess.run(argv + [str(path) for path in paths], cwd=ROOT, env=env, capture_output=True,
-                          text=True, timeout=900)
+    """`pytest_argv`'s run from the repo root, waited for."""
+    argv, env = pytest_argv(paths, basetemp, moved)
+    return subprocess.run(argv, cwd=ROOT, env=env, capture_output=True, text=True, timeout=900)
+
+
+def pytest_runs(shards, basetemp):
+    """Each list of ``shards`` in a moved pytest of its own, all at once, as (exit code, stdout, stderr) each."""
+    children = []
+    for k, paths in enumerate(shards):
+        argv, env = pytest_argv(paths, basetemp / f"shard{k}", moved=True)
+        children.append(subprocess.Popen(argv, cwd=ROOT, env=env, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+                                         text=True))
+    results = []
+    for child in children:
+        out, err = child.communicate(timeout=900)
+        results.append((child.returncode, out, err))
+    return results
 
 
 def select_json(d):
@@ -94,13 +121,35 @@ def test_the_gate_reruns_every_file_of_v1_714_s_survey_and_leaves_out_only_evide
     assert left and all(name.startswith(LEFT_OUT) for name in left)
 
 
+def test_every_file_that_names_a_hash_is_on_the_list_or_left_out_by_name():
+    """Review iter-578 nit 2: a hash the rule misses by its name (an alias, `hashlib.new`) fails here."""
+    names = {path.name for path in gate_files()}
+    for path in sorted(TESTS.glob("test_*.py")):
+        text = path.read_text(encoding="utf-8")
+        if path.name != Path(__file__).name and ("hashlib" in text or "hexdigest(" in text):
+            assert path.name in names or path.name.startswith(LEFT_OUT), path.name
+
+
+def test_no_gate_file_imports_subprocess():
+    """4.3 v1.715: a command a test runs in a process of its own is not moved, so the gate's files run none."""
+    for path in gate_files():
+        for node in ast.walk(ast.parse(path.read_text(encoding="utf-8"))):
+            if isinstance(node, ast.Import):
+                assert "subprocess" not in [alias.name for alias in node.names], path.name
+            if isinstance(node, ast.ImportFrom):
+                assert node.module != "subprocess", path.name
+
+
 def test_every_pin_holds_with_z_moved(tmp_path):
-    run = pytest_run(gate_files(), tmp_path / "moved", moved=True)
-    tail = "\n".join(run.stdout.splitlines()[-40:]) + run.stderr[-2000:]
-    assert run.returncode == 0, tail
-    assert " failed" not in run.stdout.splitlines()[-1] and " passed" in tail
+    files = gate_files()
+    runs = pytest_runs([files[k::SHARDS] for k in range(SHARDS)], tmp_path)
     moved, real = moved_z.MovedZ().inv_cdf(0.975), moved_z.NormalDist().inv_cdf(0.975)
-    assert moved != real and f"moved z: {moved!r} for {real!r}" in run.stdout  # the plugin was live
+    assert moved != real
+    for code, out, err in runs:
+        tail = "\n".join(out.splitlines()[-40:]) + err[-2000:]
+        assert code == 0, tail
+        assert " failed" not in out.splitlines()[-1] and " passed" in out.splitlines()[-1], tail
+        assert f"moved z: {moved!r} for {real!r}" in out  # the plugin was live in each
 
 
 def test_the_gate_fails_a_pin_of_select_json_s_exact_bytes_that_passes_unmoved(tmp_path):
@@ -115,13 +164,32 @@ def test_the_gate_fails_a_pin_of_select_json_s_exact_bytes_that_passes_unmoved(t
     moved = pytest_run([pin], tmp_path / "moved", moved=True)
     assert moved.returncode == 1 and "1 failed" in moved.stdout, moved.stdout[-2000:] + moved.stderr[-2000:]
 
+def test_the_moved_select_json_differs_from_the_unmoved_only_in_bound_lines(tmp_path, monkeypatch):
+    """Review iter-578 nit 5: the pin above fails moved for its bounds, each of which moves, and nothing else."""
+    (tmp_path / "a").mkdir()
+    (tmp_path / "b").mkdir()
+    unmoved = select_json(tmp_path / "a").splitlines()
+    monkeypatch.setattr(stats_module, "NormalDist", moved_z.MovedZ())
+    moved = select_json(tmp_path / "b").splitlines()
+    assert len(moved) == len(unmoved)
+    changed = [(a, b) for a, b in zip(unmoved, moved) if a != b]
+    bound_lines = [a for a in unmoved if '"quality_lb": ' in a or '"expected_cost_per_success_usd": ' in a]
+    assert changed and all('"quality_lb": ' in a or '"expected_cost_per_success_usd": ' in a for a, _ in changed)
+    assert len([a for a in bound_lines if '"quality_lb": ' in a]) == 3 <= len(changed)
 
-def test_the_plugin_moves_both_z_sites_by_the_stated_amount():
-    assert moved_z.REL == 2e-15
+
+def test_the_plugin_moves_both_z_sites_by_the_stated_amount(monkeypatch):
+    """Review iter-578 should-fix 2: each site's value moves, run through the plugin's own configure hook."""
+    assert moved_z.REL == 5e-14
     z = moved_z.NormalDist().inv_cdf(0.975)
-    assert moved_z.MovedZ()().inv_cdf(0.975) == z * (1 + 2e-15)
-    source = (TESTS / "moved_z.py").read_text(encoding="utf-8")
-    assert "stats_module.NormalDist = MovedZ()" in source and "promotion_module.NormalDist = MovedZ()" in source
+    assert moved_z.MovedZ()().inv_cdf(0.975) == z * (1 + 5e-14)
+    before = (wilson_lower_bound(37, 40), _paired_lower_bound(3, 9, 40, 0.05))
+    monkeypatch.setattr(stats_module, "NormalDist", stats_module.NormalDist)  # restored after the hook's change
+    monkeypatch.setattr(promotion_module, "NormalDist", promotion_module.NormalDist)
+    moved_z.pytest_configure(None)
+    after = (wilson_lower_bound(37, 40), _paired_lower_bound(3, 9, 40, 0.05))
+    assert before[0] != after[0] and before[1] != after[1]
+    assert after[0] < before[0] and after[1] < before[1]  # a larger z, a lower bound
 
 
 def test_design_and_the_changelog_state_v1_715():

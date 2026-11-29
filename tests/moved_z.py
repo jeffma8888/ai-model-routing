@@ -12,7 +12,7 @@ from statistics import NormalDist
 import model_routing.promotion as promotion_module
 import model_routing.stats as stats_module
 
-REL = 2e-15  # about 18 ulps of z at 0.975; v1.714's 2e-13 turns a 12th decimal (4.3 v1.715)
+REL = 5e-14  # about 440 ulps of z at 0.975, so every bound moves; v1.714's 2e-13 turns a 12th decimal (4.3 v1.715)
 
 
 class MovedZ:
