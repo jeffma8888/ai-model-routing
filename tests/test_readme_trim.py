@@ -554,7 +554,7 @@ MOVED_LEADS_V1_727 = (WORKFLOW_LEAD,)
 # tests/test_prices_check_docs.py checks the sentence's claims
 PRICES_LEAD_V1_731 = "A scheduled job can check the prices themselves: "
 PRICES_COMMAND_V1_731 = "$ model-routing prices --check --today 2026-11-29"
-PRICES_BYTES_V1_731, PRICES_BLOCK_V1_731 = 468, 162
+PRICES_BYTES_V1_731, PRICES_BLOCK_V1_731 = 562, 162   # 468 bytes until review iter-598 should-fix 1 and 2
 ADDED_V1_731 = PRICES_BYTES_V1_731 + 2 + PRICES_BLOCK_V1_731 + 2
 
 

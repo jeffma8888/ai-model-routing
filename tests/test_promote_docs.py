@@ -176,7 +176,7 @@ def test_bound_counts_its_pairs_as_said():
 
 # --- the transcripts --------------------------------------------------------------------------
 
-def test_the_two_transcripts_are_the_eleventh_and_twelfth_of_14_and_the_ten_before_keep_their_v1_601_bytes():
+def test_the_two_transcripts_are_the_eleventh_and_twelfth_of_15_and_the_ten_before_keep_their_v1_601_bytes():
     every = BLOCK.findall(read("README.md"))   # v1.725 (row CHAIN1h): the two workflow ones after these
     blocks = every[:12]   # row T47 (review iter-589 nit 1)
     # v1.731 (row PRICE1d): the `prices --check` one after these too, so 15

@@ -12,27 +12,31 @@ from pathlib import Path
 
 from test_prices_check import DAY, files, routes, run  # noqa: F401  (files is a fixture)
 from test_readme_production import PRODUCTION, PRODUCTION_CAP, cap_problems, paragraphs, size
+from test_prices_check import current_registry, write
 from test_readme_trim import (ADDED_V1_731, FOLLOW_LEAD, PRICES_BLOCK_V1_731, PRICES_BYTES_V1_731,
                               PRICES_COMMAND_V1_731, PRICES_LEAD_V1_731, SECTION_V1_727, ends_with_the_prices_check,
-                              subsection)
+                              subsection, without_later)
 
 from model_routing import DATA_DIR, Registry
 
 ROOT = Path(__file__).resolve().parents[1]
 BLOCK = re.compile(r"```text\n(\$ model-routing [^\n]*\n.*?)```", re.S)
+# review iter-598 should-fix 1 and 2: the sentence names `--registry PATH`, so a job checks its own file, and says
+# from which day the packaged prices are listed, so it makes no claim the clock ends
 SENTENCE = (
-    "A scheduled job can check the prices themselves: `model-routing prices --check` lists, at `--today DAY` or the "
-    "clock, each `models.json` row whose `price_as_of`, else the file's `as_of`, is more than `--max-age-days` "
-    "(default 90) days old, or that has no date, and with `--current FILE` each task whose `select` primary differs "
-    "at that file's prices, exiting 3 when it lists any and 0 otherwise, as for the packaged prices, read on "
-    "2026-10-29 (`DESIGN.md` 4.1 and 10):")
+    "A scheduled job can check the prices themselves: `model-routing prices --check --registry PATH` lists, at "
+    "`--today DAY` or the clock, each row of that `models.json`, the packaged one by default, whose `price_as_of`, "
+    "else the file's `as_of`, is more than `--max-age-days` (default 90) days old, or that has no date, and with "
+    "`--current FILE` each task whose `select` primary differs at that file's prices, exiting 3 when it lists any and "
+    "0 otherwise; at the default age the packaged prices, read on 2026-10-29, are listed from 2027-01-28 (`DESIGN.md` "
+    "4.1 and 10):")
 TRANSCRIPT = (PRICES_COMMAND_V1_731 + "\n"
               "registry: the packaged models.json\n"
               "today:    2026-11-29\n"
               "max_age:  90 days\n"
               "\n"
               "no stale or undated price\n")
-SECTION_V1_731 = 26_485
+SECTION_V1_731, WITHOUT_LATER_V1_731 = 26_579, 18_281
 
 
 def read(name):
@@ -45,10 +49,10 @@ def test_the_sentence_is_in_the_section_once_at_its_bytes():
     text = read("README.md")
     found = paragraphs(text, PRODUCTION)
     assert text.count(SENTENCE) == 1 and found.count(SENTENCE) == 1 and SENTENCE.startswith(PRICES_LEAD_V1_731)
-    assert len(SENTENCE.encode("utf-8")) == PRICES_BYTES_V1_731 == 468
+    assert len(SENTENCE.encode("utf-8")) == PRICES_BYTES_V1_731 == 562
     assert SENTENCE.isascii() and "\u2014" not in SENTENCE and "\u2013" not in SENTENCE and "v1." not in SENTENCE
     # one sentence: no full stop before its closing colon
-    assert SENTENCE.endswith(":") and ". " not in SENTENCE
+    assert SENTENCE.endswith(":") and ". " not in SENTENCE and SENTENCE.count(";") == 1
 
 
 def test_the_transcript_follows_it_and_ends_the_section():
@@ -81,13 +85,27 @@ def test_the_section_takes_the_two_and_stays_under_its_cap():
     block = "```text\n" + TRANSCRIPT + "```"
     before = text.replace("\n\n" + SENTENCE + "\n\n" + block, "", 1)
     assert before != text
-    assert size(text, PRODUCTION) - size(before, PRODUCTION) == ADDED_V1_731 == 468 + 2 + 162 + 2 == 634
+    assert size(text, PRODUCTION) - size(before, PRODUCTION) == ADDED_V1_731 == 562 + 2 + 162 + 2 == 728
     assert size(before, PRODUCTION) == SECTION_V1_727 == 25_851
     assert size(text, PRODUCTION) == SECTION_V1_731 == SECTION_V1_727 + ADDED_V1_731 <= PRODUCTION_CAP == 30_000
-    assert PRODUCTION_CAP - SECTION_V1_731 == 3_515 and cap_problems(text, PRODUCTION_CAP, PRODUCTION) == []
+    assert PRODUCTION_CAP - SECTION_V1_731 == 3_421 and cap_problems(text, PRODUCTION_CAP, PRODUCTION) == []
+    # review iter-598 nit 3: the section less LATER, which 5.2 v1.731 states, by `without_later`
+    assert size(without_later(text), PRODUCTION) == WITHOUT_LATER_V1_731 == size(without_later(before), PRODUCTION) + ADDED_V1_731
 
 
 # --- each claim on the command line --------------------------------------------------------------
+
+def test_it_reads_the_registry_option_else_the_packaged_file(files):
+    # "`model-routing prices --check --registry PATH` lists ... each row of that `models.json`, the packaged one by
+    # default" (review iter-598 should-fix 1)
+    code, out, _ = run(["prices", "--check", "--registry", files["old"], "--today", DAY])
+    assert out.startswith(f"registry: {files['old']}\n") and code == 3 and "v/a " in out
+    packaged = str(DATA_DIR / "models.json")
+    code, out, _ = run(["prices", "--check", "--today", "2026-11-29"])
+    named = run(["prices", "--check", "--registry", packaged, "--today", "2026-11-29"])
+    assert out.startswith("registry: the packaged models.json\n") and code == 0
+    assert named == (0, out.replace("the packaged models.json", packaged, 1), "")
+
 
 def test_it_reads_the_day_from_today_or_the_clock(files):
     # "lists, at `--today DAY` or the clock"
@@ -128,6 +146,10 @@ def test_it_exits_3_when_it_lists_any_and_0_otherwise(files):
     assert run(["prices", "--check", "--registry", files["current"], "--today", DAY])[0] == 0
     same = routes(files, current=files["current"])
     assert run(["prices", "--check", "--registry", files["current"], "--today", DAY] + same)[0] == 0
+    # review iter-598 nit 2: a listed task alone exits 3, on a fresh, fully dated registry (as row T49's test)
+    fresh = write(files["dir"] / "fresh.json", current_registry(b_in=2.0, b_out=8.0))
+    code, out, _ = run(["prices", "--check", "--registry", fresh, "--today", DAY] + routes(files))
+    assert code == 3 and "no stale or undated price\n" in out and out.endswith("t1    v/a      v/b\n")
 
 
 def test_the_packaged_prices_were_read_on_2026_10_29():
@@ -136,6 +158,13 @@ def test_the_packaged_prices_were_read_on_2026_10_29():
     assert {m.price_as_of for m in registry.models} == {"2026-10-29"}
     assert '"as_of": "2026-10-29"' in (DATA_DIR / "models.json").read_text(encoding="utf-8")
     assert "price_as_of" not in (DATA_DIR / "models.json").read_text(encoding="utf-8")
+    # "at the default age the packaged prices ... are listed from 2027-01-28" (review iter-598 should-fix 2): their
+    # 90th day lists none, their 91st every packaged model, variants included
+    assert run(["prices", "--check", "--today", "2027-01-27"])[0] == 0
+    code, out, _ = run(["prices", "--check", "--today", "2027-01-28"])
+    rows = out.split("\n\n", 1)[1].splitlines()[2:]
+    assert code == 3 and [row.split()[0] for row in rows] == [m.id for m in registry.models]
+    assert all(row.split()[1:] == ["2026-10-29", "91", "stale"] for row in rows)
 
 
 def test_the_pointer_names_the_subsections_that_state_it():
@@ -159,11 +188,14 @@ def test_design_states_v1_731_in_5_2_and_10_and_the_changelog_the_version():
                  "transcript, right after the paragraph on following delegation advice (v1.690)",
                  "`model-routing prices --check --today 2026-11-29` on the packaged registry, which lists no model, 31 "
                  "days being under 90, and exits 0, as 12.5 v1.5 requires of every README transcript",
+                 "the packaged one without `--registry`, so a job names its own file (review iter-598 should-fix 1)",
+                 "are listed from 2027-01-28, their 91st day, so no clause says they pass for good (review iter-598 "
+                 "should-fix 2)",
                  "so the README holds fifteen, the new one thirteenth",
-                 "The sentence is 468 bytes and the transcript 162, so with their blank lines they add 634 bytes "
-                 "(tests/test_readme_trim.py `ADDED_V1_731`) and the section is 26,485 bytes by the 12.8 measure, "
-                 "3,515 under v1.629's 30,000-byte cap, which stays",
-                 "the section less `LATER` is 18,187 by `without_later`",
+                 "The sentence is 562 bytes and the transcript 162, so with their blank lines they add 728 bytes "
+                 "(tests/test_readme_trim.py `ADDED_V1_731`) and the section is 26,579 bytes by the 12.8 measure, "
+                 "3,421 under v1.629's 30,000-byte cap, which stays",
+                 "the section less `LATER` is 18,281 by `without_later`",
                  "so the two are no `LATER` entry, as v1.725's were not",
                  "(review iter-597 nit 1)",
                  "No package module, evidence file or other README transcript changes."):
@@ -181,11 +213,14 @@ def test_design_states_v1_731_in_5_2_and_10_and_the_changelog_the_version():
         assert len(line.encode("utf-8")) <= 6_000 and line.isascii()
     changelog = read("CHANGELOG.md").rstrip("\n").splitlines()
     assert changelog[-1].startswith("- v1.731 (2026-11-29): docs and tests (5.2, 10, row PRICE1d, review iter-597 nit 1). ")
-    assert changelog[-1].count("634 bytes with their blank lines, so the section is 26,485 bytes, 3,515 under its "
+    assert changelog[-1].count("728 bytes with their blank lines, so the section is 26,579 bytes, 3,421 under its "
                                "30,000-byte cap") == 1
     assert len(changelog[-1].encode("utf-8")) <= 600 and changelog[-1].isascii()
     status = design.splitlines()[2]
     assert status.startswith("Status: v1.731, 2026-11-29 (v1.731, docs and tests: `## Running it in production` ends "
                              "with a sentence on `prices --check` and its transcript on the packaged prices, so the "
-                             "section is 26,485 of its 30,000 bytes (row PRICE1d); v1.730, ")
+                             "section is 26,579 of its 30,000 bytes (row PRICE1d); v1.730, ")
     assert "(row CHAIN1i)" not in status and status.endswith("; earlier versions are in CHANGELOG.md)")
+    # review iter-598 nit 4: five clauses, v1.731 to v1.727, so v1.726's left
+    clauses = re.findall(r"(?:\(|; )(v1\.\d+), ", status)
+    assert clauses == ["v1.731", "v1.730", "v1.729", "v1.728", "v1.727"]
