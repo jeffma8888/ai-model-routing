@@ -17,7 +17,7 @@ from datetime import date
 from pathlib import Path
 
 import pytest
-from decision_hash import PLATFORM_Z, FixedZ, decision_sha256
+from decision_hash import PLATFORM_Z, FixedZ, bounds_in, decision_sha256
 
 import model_routing.stats as stats_module
 from test_readme_production import PRODUCTION, PRODUCTION_CAP, link_problems, paragraphs, size
@@ -262,21 +262,22 @@ def test_without_the_options_every_output_keeps_its_v1_702_bytes(tmp_path, capsy
 
 @pytest.mark.parametrize("z", PLATFORM_Z)
 def test_the_v1_702_pin_holds_under_both_platform_values_of_z(tmp_path, capsys, monkeypatch, z):
-    """DESIGN 4.3 v1.714 (row CI35): the pin holds whichever last bit `z` has on a platform."""
+    """DESIGN 4.3 v1.714 (row CI35): the pin holds whichever last bit `z` has on a platform (by this fixture's
+    counts its exact bytes would too; the moved-z test below is the one only the rounding passes)."""
     monkeypatch.setattr(stats_module, "NormalDist", FixedZ(z))
     assert stats_module.NormalDist().inv_cdf(0.975) == z  # the patch is live
     assert decision_sha256(outputs_without_a_session(tmp_path, capsys), sort_keys=False) == V1_702_DIGEST
 
 
 def test_the_v1_702_pin_holds_by_the_rounding_when_every_bound_moves(tmp_path, capsys, monkeypatch):
-    """DESIGN 4.3 v1.714 (row CI35): `z` moved by a relative 2e-13 moves each of the 16 bounds the --json
-    outputs print in its low digits, and the pin still holds, so it holds by the rounding, not by the counts."""
-    def bounds(parts):
-        return [c["quality_lb"] for _, out, _ in parts if isinstance(out, dict) for c in out["candidates"]]
-    before = bounds(outputs_without_a_session(tmp_path, capsys))
+    """DESIGN 4.3 v1.714 (row CI35): `z` moved from PLATFORM_Z[0] by a relative 2e-13 moves in its low digits
+    each of the 20 values the --json outputs print under `BOUND_KEYS` (16 `quality_lb` and 4 cost per success),
+    and the pin still holds, so it holds by the rounding, not by the counts."""
+    monkeypatch.setattr(stats_module, "NormalDist", FixedZ(PLATFORM_Z[0]))
+    before = bounds_in(outputs_without_a_session(tmp_path, capsys))
     monkeypatch.setattr(stats_module, "NormalDist", FixedZ(PLATFORM_Z[0] * (1 + 2e-13)))
     parts = outputs_without_a_session(tmp_path, capsys)
-    assert len(before) == 16 and all(a != b for a, b in zip(before, bounds(parts)))
+    assert len(before) == 20 and all(a != b for a, b in zip(before, bounds_in(parts), strict=True))
     assert decision_sha256(parts, sort_keys=False) == V1_702_DIGEST
 
 

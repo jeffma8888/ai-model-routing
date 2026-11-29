@@ -33,6 +33,21 @@ def neutral(value):
     return value
 
 
+def bounds_in(value):
+    """Each float under a ``BOUND_KEYS`` key in ``value``, in order (DESIGN 4.3 v1.714, row CI35)."""
+    found = []
+    if isinstance(value, dict):
+        for key, item in value.items():
+            if key in BOUND_KEYS and isinstance(item, float):
+                found.append(item)
+            else:
+                found.extend(bounds_in(item))
+    elif isinstance(value, (list, tuple)):
+        for item in value:
+            found.extend(bounds_in(item))
+    return found
+
+
 def candidate_fields(candidate):
     """``dataclasses.asdict(candidate)`` less ``p95_latency_ms`` when it is None (DESIGN 5.1 v1.628).
 

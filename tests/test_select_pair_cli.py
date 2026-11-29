@@ -17,7 +17,7 @@ from datetime import date
 from pathlib import Path
 
 import pytest
-from decision_hash import PLATFORM_Z, FixedZ, decision_sha256
+from decision_hash import PLATFORM_Z, FixedZ, bounds_in, decision_sha256
 
 import model_routing.stats as stats_module
 from model_routing import Policy, Registry, Router, Stats, load_tasks
@@ -476,21 +476,22 @@ def test_select_keeps_every_byte_of_v1_675_on_this_fixture(files):
 
 @pytest.mark.parametrize("z", PLATFORM_Z)
 def test_the_v1_675_select_pin_holds_under_both_platform_values_of_z(files, monkeypatch, z):
-    """DESIGN 4.3 v1.714 (row CI35): the pin holds whichever last bit `z` has on a platform."""
+    """DESIGN 4.3 v1.714 (row CI35): the pin holds whichever last bit `z` has on a platform (by this fixture's
+    counts its exact bytes would too; the moved-z test below is the one only the rounding passes)."""
     monkeypatch.setattr(stats_module, "NormalDist", FixedZ(z))
     assert stats_module.NormalDist().inv_cdf(0.975) == z  # the patch is live
     assert decision_sha256(select_outputs(files), sort_keys=False) == SELECT_SHA256
 
 
 def test_the_v1_675_select_pin_holds_by_the_rounding_when_every_bound_moves(files, monkeypatch):
-    """DESIGN 4.3 v1.714 (row CI35): `z` moved by a relative 2e-13 moves each of the 84 bounds the --json
-    outputs print in its low digits, and the pin still holds, so it holds by the rounding, not by the counts."""
-    def bounds(outputs):
-        return [c["quality_lb"] for _, out, _ in outputs if isinstance(out, dict) for c in out["candidates"]]
-    before = bounds(select_outputs(files))
+    """DESIGN 4.3 v1.714 (row CI35): `z` moved from PLATFORM_Z[0] by a relative 2e-13 moves in its low digits
+    each of the 88 values the --json outputs print under `BOUND_KEYS` (84 `quality_lb` and 4 cost per success),
+    and the pin still holds, so it holds by the rounding, not by the counts."""
+    monkeypatch.setattr(stats_module, "NormalDist", FixedZ(PLATFORM_Z[0]))
+    before = bounds_in(select_outputs(files))
     monkeypatch.setattr(stats_module, "NormalDist", FixedZ(PLATFORM_Z[0] * (1 + 2e-13)))
     outputs = select_outputs(files)
-    assert len(before) == 84 and all(a != b for a, b in zip(before, bounds(outputs)))
+    assert len(before) == 88 and all(a != b for a, b in zip(before, bounds_in(outputs), strict=True))
     assert decision_sha256(outputs, sort_keys=False) == SELECT_SHA256
 
 
