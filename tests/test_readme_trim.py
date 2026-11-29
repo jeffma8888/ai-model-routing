@@ -2554,7 +2554,10 @@ POINTERS_V1_719 = {
 # each clause and name v1.719 drops, as v1.718 wrote it, the behavioural DESIGN subsection that states it, and a phrase
 # of the line there that says it
 DROPPED_V1_719 = [
-    (LAT_LEAD, "before the success bar", "### 5.2 ", "two rules follow rule 5d and come before rule 6, for every route"),
+    # the rule and where it sits, so the phrase says the latency rule comes before the success bar (review iter-583 nit 2)
+    (LAT_LEAD, "before the success bar", "### 5.2 ",
+     "two rules follow rule 5d and come before rule 6, for every route: 5e, `too_slow`, when the route's time is known and "
+     "above the bar"),
     (LAT_LEAD, "and a cascade or a procedure is held to it on its own times", "### 5.2 ",
      "since a cascade's time holds its hand-ups and a procedure's its tool calls"),
     (LAT_LEAD, "A route's time is known once it has as many timed trials on the task as the task's `min_samples`",
@@ -2574,8 +2577,10 @@ DROPPED_V1_719 = [
     (LAT_LEAD, "To read a bar off a log, use `report(records, shadow=True)` or `model-routing report --shadow`, whose p50 "
      "and p95 leave shadow calls out", "### 8.3 ",
      "a latency bar read off `report`'s percentiles reads routed calls alone only with `shadow=True`"),
+    # 8.3 says it from v1.719, as tests/test_report_shadow.py's test of the log without its shadow records shows; 5.2's
+    # v1.630 line is a README bullet (review iter-583 must-fix 1)
     (LAT_LEAD, "or drop the records whose `shadow` is JSON `true`", "### 8.3 ",
-     "the attempt records whose `shadow` is JSON `true` as v1.610 reads them"),
+     "or from a log whose shadow records, those whose `shadow` is JSON `true`, are dropped"),
     # kept on purpose at v1.650 as the only place the paragraph named `report`
     (LAT_LEAD, "by default `report` puts a shadow attempt's time in its group's percentiles", "### 8.3 ",
      "since the default still mixes a shadow's latency into its group's"),
@@ -2614,8 +2619,10 @@ DROPPED_V1_719 = [
      "### 4.6 ", "when an add first takes a `warn` budget's spend to at least 0.5, 0.8 or 1.0 times its limit"),
     (BUDGET_LEAD, "before the call whose hold would pass its limit", "### 4.6 ",
      "is over its limit, it raises `BudgetExceeded` for the first such budget and holds nothing"),
+    # the move, where it ends and the next hold, all on one line (review iter-583 should-fix 2)
     (BUDGET_LEAD, "moves that call on along its route to the next entry that clears the bar and fits", "## 7. ",
-     "An entry that clears the bar runs, which ends the move"),
+     ("the call moves on along the route", "An entry that clears the bar runs, which ends the move",
+      "a hold of its own refused by a `downgrade` budget moves the call on again")),
     (BUDGET_LEAD, "and refuses when none does", "## 7. ", "the end of the route while moving does the same"),
     (BUDGET_LEAD, "so no call goes below the bar to fit a budget", "## 7. ",
      "An entry the call reaches while moving is not run when it is under the bar"),
@@ -2684,14 +2691,25 @@ def test_the_v1_719_pointer_check_names_what_it_lacks():
         "no lead sentence"]
 
 
+def v1_719_owners(design, heading, phrase):
+    """The lines of the subsection that hold each of the entry's phrases, each once: one line when they share it."""
+    owners = []
+    for one in phrases_of(phrase):
+        [owner] = [line for line in subsection(design, heading).splitlines() if one in line]
+        assert owner.count(one) == 1, (heading, one)
+        owners += [owner] if owner not in owners else []
+    return owners
+
+
 def test_each_clause_v1_719_dropped_is_gone_and_stated_where_it_lives():
     design = read("DESIGN.md")
     assert len(DROPPED_V1_719) == 32 and len({clause for _, clause, *_ in DROPPED_V1_719}) == 32
     assert v1_719_still_there(read("README.md")) == []
     for lead, clause, heading, phrase in DROPPED_V1_719:
-        # a behavioural subsection, never a 5.2 history bullet of the README
-        [owner] = [line for line in subsection(design, heading).splitlines() if phrase in line]
-        assert owner.count(phrase) == 1 and "README" not in owner.split(":", 1)[0], (heading, phrase)
+        assert phrases_of(phrase), clause
+        # a behavioural subsection, never a 5.2 history bullet of the README, and a tuple's phrases on one line
+        [owner] = v1_719_owners(design, heading, phrase)
+        assert "README" not in owner.split(":", 1)[0], (heading, phrase)
     # every heading is one the pointer names
     for lead, (_, _, pointer) in POINTERS_V1_719.items():
         named = re.findall(r"\d+(?:\.\d+)?", pointer)
@@ -2705,6 +2723,15 @@ def test_each_name_v1_650_kept_is_in_the_v1_719_pointer_or_a_clause_it_dropped()
         assert all(clause.count("`") % 2 == 0 for clause in clauses), lead
         dropped = {name for clause in clauses for name in clause.split("`")[1::2]}
         assert [n for n in NAMES_V1_650[lead] if n not in kept and n not in dropped] == [], lead
+
+
+def test_the_v1_719_owners_name_a_tuple_split_over_two_lines():
+    design = read("DESIGN.md")
+    [(heading, phrase)] = [(h, p) for _, _, h, p in DROPPED_V1_719 if not isinstance(p, str)]
+    assert len(v1_719_owners(design, heading, phrase)) == 1
+    ends = "An entry that clears the bar runs, which ends the move"
+    split = design.replace(" " + ends, "\n" + ends, 1)
+    assert split != design and len(v1_719_owners(split, heading, phrase)) == 2
 
 
 def test_the_v1_719_check_names_a_clause_put_back():
@@ -2735,8 +2762,14 @@ def test_design_states_v1_719_and_the_changelog_the_version():
                  "the section less `LATER` is 17,425, v1.717's 19,314 less 1,889",
                  "so row DOC53's room is made and the row is done",
                  "the 19 link targets the section held at b7b2d24 are all still in it",
-                 "No package module, evidence file or README transcript changes."):
+                 "No package module, evidence file or README transcript changes.",
+                 # review iter-583 must-fix 1 and nit 3
+                 "8.3's routed-keys line now says a bar read off a log whose shadow records are dropped reads routed calls",
+                 "so the clause on dropping them is pinned there (review iter-583 must-fix 1)",
+                 "the first half of v1.653's caveat, that a trial's time runs from your call to its answer, its second, a "
+                 "monitor record's one attempt, being 4.3's"):
         assert mine.count(kept) == 1, kept
+    assert "v1.653's caveat that a trial's time" not in mine
     lines = five2.splitlines()
     assert lines[lines.index(mine) - 1].startswith("- v1.718 README pointer pins (row T42, ")
     assert len(mine.encode("utf-8")) <= 6_000 and "\u2014" not in mine and "\u2013" not in mine
