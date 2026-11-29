@@ -1,4 +1,4 @@
-"""Command line interface: ``model-routing select|calibrate|report|demo|evaluate|delegate|plan|promote|pairs|drift|consensus-labels|select-pair``."""
+"""Command line interface: ``model-routing select|calibrate|report|demo|evaluate|delegate|plan|promote|pairs|drift|consensus-labels|select-pair|select-workflow``."""
 
 from __future__ import annotations
 
@@ -26,7 +26,7 @@ from .registry import Registry
 from .router import FLAVORS, NoModelClearsBar, Policy, Router
 from .stats import (Stats, _planned_successes, calibrate_from_results, consensus_labels, item_outcomes,
                     items_needed, wilson_lower_bound)
-from .tasks import is_slice_name, load_tasks
+from .tasks import is_slice_name, load_tasks, load_workflows
 
 EXIT_OK = 0
 EXIT_BAD_INPUT = 2
@@ -63,6 +63,17 @@ def _prompt_token_count(text: str) -> int:
         value = None
     if value is None or value < 0:
         raise argparse.ArgumentTypeError(f"must be an integer >= 0, got {text!r}")
+    return value
+
+
+def _combination_cap(text: str) -> int:
+    """``select-workflow --max-combinations N`` (DESIGN 10 v1.721): an integer >= 1, else a usage error."""
+    try:
+        value = int(text)
+    except ValueError:
+        value = None
+    if value is None or value < 1:
+        raise argparse.ArgumentTypeError(f"must be an integer >= 1, got {text!r}")
     return value
 
 
@@ -336,6 +347,21 @@ def _build_parser() -> argparse.ArgumentParser:
     sp.add_argument("--tasks", default=str(DATA_DIR / "example_tasks.json"))
     sp.add_argument("--stats", default="stats.json")
     sp.add_argument("--json", action="store_true")
+
+    sw = sub.add_parser("select-workflow", help="choose one combination of a workflow's step routes on its "
+                                                "own whole runs",
+                        description="Pick one combination of a workflow's step routes on its own whole runs "
+                                    "against the workflow's bar (Router.select_workflow); a combination is not "
+                                    "screened against a policy, region, exclusions or the registry.")
+    sw.add_argument("workflow")
+    sw.add_argument("--workflows", required=True, metavar="FILE",
+                    help="a workflows file, {\"workflows\": [...]}, as load_workflows reads it")
+    sw.add_argument("--flavor", default="cost_effective", help="cost_effective or cost_blind")
+    sw.add_argument("--max-combinations", type=_combination_cap, default=100, metavar="N",
+                    help="refuse a workflow with more combinations in the stats than N (default 100)")
+    sw.add_argument("--tasks", default=str(DATA_DIR / "example_tasks.json"))
+    sw.add_argument("--stats", default="stats.json")
+    sw.add_argument("--json", action="store_true")
     return parser
 
 
@@ -525,6 +551,74 @@ def _cmd_select_pair(args) -> int:
     except NoModelClearsBar as exc:
         return _no_model(exc, registry, args.today, used(exc.candidates))
     return _print_decision(args, decision, stats, registry, used(decision.candidates))
+
+
+WORKFLOW_DIAGNOSTIC = ("step_bound_product multiplies each step's own bound: a diagnostic of independence "
+                       "that no admission or pick reads")
+
+
+def _steps_shown(routes) -> str:
+    """A combination's routes as ``step=route`` in step order, joined by ``, `` (DESIGN 10 v1.721)."""
+    return ", ".join(f"{step}={route}" for step, route in routes)
+
+
+def _workflow_table(candidates, products=None) -> str:
+    """The combinations' table of ``select-workflow``; the ``step_bound_product`` column only with
+    ``products``, which the exit-3 table has none of (DESIGN 10 v1.721)."""
+    rows = []
+    for index, c in enumerate(candidates):
+        row = [_steps_shown(c.routes), f"{c.successes}/{c.trials}", f"{c.quality_lb:.3f}",
+               "n/a" if c.mean_cost_usd is None else f"{c.mean_cost_usd:.6f}"]
+        if products is not None:
+            row.append("n/a" if products[index] is None else f"{products[index]:.3f}")
+        rows.append(row + [c.reason or "admitted"])
+    headers = ["routes", "runs", "quality_lb", "mean_cost_usd"] + (
+        ["step_bound_product"] if products is not None else []) + ["reason"]
+    return _table(headers, rows)
+
+
+def _workflow_object(candidate, product) -> dict:
+    """A combination as ``--json`` prints it: its fields in order, ``routes`` as ``{step, route}``
+    objects, then ``step_bound_product`` (DESIGN 10 v1.721)."""
+    data = asdict(candidate)
+    data["routes"] = [{"step": step, "route": route} for step, route in candidate.routes]
+    data["step_bound_product"] = product
+    return data
+
+
+def _cmd_select_workflow(args) -> int:
+    """DESIGN 10 v1.721: ``Router.select_workflow`` on the command line; no registry, priors or policy."""
+    tasks = load_tasks(args.tasks)
+    workflows = load_workflows(args.workflows, tasks)
+    if args.workflow not in workflows:
+        raise KeyError(f"unknown workflow: {args.workflow!r} (not in {args.workflows})")
+    stats = Stats.load(args.stats) if Path(args.stats).exists() else Stats()
+    router = Router(Registry([]), tasks, stats)
+    try:
+        decision = router.select_workflow(workflows[args.workflow], args.flavor,
+                                          max_combinations=args.max_combinations)
+    except NoModelClearsBar as exc:
+        print(f"error: {exc}", file=sys.stderr)
+        print(_workflow_table(exc.candidates), file=sys.stderr)
+        return EXIT_NO_MODEL
+    products = decision.step_bound_products
+    if args.json:
+        candidates = [_workflow_object(c, p) for c, p in zip(decision.candidates, products)]
+        chosen = candidates[decision.candidates.index(decision.chosen)]
+        print(json.dumps({"workflow": decision.workflow, "flavor": decision.flavor, "chosen": chosen,
+                          "candidates": candidates}, indent=2))
+        return EXIT_OK
+    chosen = decision.chosen
+    print(f"workflow:  {decision.workflow}")
+    print(f"flavor:    {decision.flavor}")
+    print(f"chosen:    {_steps_shown(chosen.routes)}")
+    print(f"runs:      {chosen.successes}/{chosen.trials}")
+    print(f"bound:     {chosen.quality_lb:.3f}")
+    print(f"cost:      ${chosen.mean_cost_usd:.6f} per run")
+    print()
+    print(_workflow_table(decision.candidates, products))
+    print(WORKFLOW_DIAGNOSTIC)
+    return EXIT_OK
 
 
 def _cmd_calibrate(args) -> int:
@@ -1083,13 +1177,15 @@ def _cmd_consensus_labels(args) -> int:
 _COMMANDS = {"select": _cmd_select, "calibrate": _cmd_calibrate, "report": _cmd_report,
              "demo": _cmd_demo, "evaluate": _cmd_evaluate, "delegate": _cmd_delegate,
              "plan": _cmd_plan, "promote": _cmd_promote, "pairs": _cmd_pairs, "drift": _cmd_drift,
-             "consensus-labels": _cmd_consensus_labels, "select-pair": _cmd_select_pair}
+             "consensus-labels": _cmd_consensus_labels, "select-pair": _cmd_select_pair,
+             "select-workflow": _cmd_select_workflow}
 
 
 def main(argv: Optional[List[str]] = None, *, today: Optional[date] = None) -> int:
     """Run the CLI and return its exit code: 0 ok, 2 bad input, 3 no model clears the bar (from
     v1.676 no pair can be chosen on ``select-pair``; from v1.603 ``promote``'s challenger is not
-    admitted, and from v1.661 a task of ``consensus-labels`` is under ``--min-agreement``),
+    admitted, from v1.661 a task of ``consensus-labels`` is under ``--min-agreement``, and from v1.721
+    no combination of ``select-workflow``'s workflow is admitted),
     4 a budget refused a call (``demo --budgets``, v1.599).
 
     ``today`` dates the price expiry check of ``select``, from v1.676 ``select-pair``, ``delegate``
