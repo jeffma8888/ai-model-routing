@@ -350,7 +350,9 @@ def test_with_no_cascade_the_demo_writes_v1_534_bytes(tmp_path):
     out = tmp_path / "demo"
     summary = run_demo(out)
     digests = {f.name: hashlib.sha256(f.read_bytes()).hexdigest() for f in sorted(out.iterdir())}
-    assert digests == V1_534_DEMO_SHA256
+    # v1.725 (DESIGN 11, row CHAIN1h) adds three workflow files, drawn with no random number, so the rest keep their bytes
+    assert set(digests) - set(V1_534_DEMO_SHA256) == {"workflows.json", "workflow-tasks.json", "workflow-runs.jsonl"}
+    assert {name: digests[name] for name in V1_534_DEMO_SHA256} == V1_534_DEMO_SHA256
     assert sha(summary) == V1_534_SUMMARY_SHA256
     result = evaluate(load_outcomes(out / "outcomes.jsonl"), bars=[0.8, 0.9])
     assert sha(result) == V1_534_EVALUATE_SHA256

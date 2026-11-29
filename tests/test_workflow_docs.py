@@ -7,7 +7,8 @@ delegation advice (v1.690), on a `Workflow` (4.8 v1.709), `calibrate --workflows
 Each claim is checked here on the library and the command line beside the words that state it, on a two-step
 workflow of two packaged example tasks with four runs of one combination, all passing. The bytes are
 tests/test_readme_trim.py's v1.724 entries, and every README transcript keeps its bytes (gates.py): no command
-writes a workflows file where the transcripts run, so a transcript is row CHAIN1h's.
+writes a workflows file where the transcripts run, so a transcript is row CHAIN1h's. From v1.725 (DESIGN 11, row
+CHAIN1h) the demo writes one, and two transcripts follow the paragraph (tests/test_demo_workflow.py).
 """
 
 import argparse

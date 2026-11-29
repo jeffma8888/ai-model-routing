@@ -292,7 +292,7 @@ def test_no_evidence_or_research_script_or_committed_json_names_a_shadow_field()
 
 
 def test_the_twelve_transcripts_keep_their_v1_606_bytes_and_name_nothing_canary1_added():
-    blocks = BLOCK.findall(read("README.md"))
+    blocks = BLOCK.findall(read("README.md"))[:-2]   # v1.725 (row CHAIN1h): less the two workflow ones after these
     assert len(blocks) == len(V1_606) == 12
     for block, (words, size, digest) in zip(blocks, V1_606):
         assert block.startswith("$ model-routing " + words), words

@@ -1,0 +1,215 @@
+"""DESIGN 11 v1.725 and 5.2 v1.725 (row CHAIN1h, the last part of row CHAIN1d): the demo's workflow files.
+
+`run_demo` also writes a two-step workflow, its steps' tasks and 180 whole runs, drawn with no random number, so
+`calibrate --workflows` and `select-workflow` run on the demo's output and README shows both. Every count, bound,
+cost and failing run here is worked by hand from the fixtures DESIGN 11 v1.725 states. Committed red ahead of the
+code: on v1.724 the demo writes none of the three files and README holds no `select-workflow` transcript.
+"""
+
+import contextlib
+import hashlib
+import io
+import json
+import math
+from pathlib import Path
+
+import pytest
+from test_cascade_types import V1_534_DEMO_SHA256, V1_534_SUMMARY_SHA256, sha
+from test_readme_production import PRODUCTION, paragraphs
+
+from model_routing import (
+    Registry, Router, Workflow, calibrate_from_results, load_records, load_tasks, load_workflows,
+    run_demo,
+)
+from model_routing import demo
+from model_routing.cli import main
+from model_routing.stats import wilson_lower_bound
+
+ROOT = Path(__file__).resolve().parents[1]
+NEW = ("workflows.json", "workflow-tasks.json", "workflow-runs.jsonl")
+NANO, MID = "demo/birch-nano", "demo/atlas-mid"
+STEPS = ("demo_extract", "demo_verify")
+# each combination's routes in step order, its passing runs of 60, and its cost per run worked by hand: a step at
+# 1,000 input and 200 output tokens costs 0.0002 USD on birch-nano (0.10 and 0.50 per 1M) and 0.004 on atlas-mid
+COMBINATIONS = [((NANO, NANO), 42, 0.0004), ((NANO, MID), 57, 0.0042), ((MID, MID), 59, 0.008)]
+WORKFLOWS_JSON = ('{\n  "workflows": [\n    {\n      "id": "demo_review",\n      "steps": [\n        "demo_extract",\n'
+                  '        "demo_verify"\n      ],\n      "bar": 0.8\n    }\n  ]\n}\n')
+TASKS_JSON = ('{\n  "tasks": [\n    {\n      "name": "demo_extract",\n      "bar": 0.9\n    },\n    {\n'
+              '      "name": "demo_verify",\n      "bar": 0.9\n    }\n  ]\n}\n')
+
+
+@pytest.fixture(scope="module")
+def out(tmp_path_factory):
+    folder = tmp_path_factory.mktemp("demo")
+    run_demo(folder)
+    return folder
+
+
+def read(name):
+    return (ROOT / name).read_text(encoding="utf-8")
+
+
+def test_outputs_name_the_three_files_after_the_five():
+    assert demo.OUTPUTS == ("calls.jsonl", "stats.json", "outcomes.jsonl", "models.json", "tasks.json") + NEW
+    assert (demo.WORKFLOW_ID, demo.WORKFLOW_STEPS, demo.WORKFLOW_BAR, demo.WORKFLOW_STEP_BAR, demo.WORKFLOW_RUNS) == (
+        "demo_review", STEPS, 0.8, 0.9, 60)
+    assert demo.WORKFLOW_COMBINATIONS == tuple((routes, passes) for routes, passes, _ in COMBINATIONS)
+
+
+def test_the_workflow_and_its_tasks_files_at_their_bytes(out):
+    assert (out / "workflows.json").read_text(encoding="utf-8") == WORKFLOWS_JSON
+    assert (out / "workflow-tasks.json").read_text(encoding="utf-8") == TASKS_JSON
+    tasks = load_tasks(out / "workflow-tasks.json")
+    assert list(tasks) == list(STEPS) and all(task.bar == 0.9 for task in tasks.values())
+    assert load_workflows(out / "workflows.json", tasks) == {"demo_review": Workflow("demo_review", STEPS, 0.8)}
+
+
+def test_the_runs_file_holds_180_run_lines_in_order(out):
+    text = (out / "workflow-runs.jsonl").read_text(encoding="utf-8")
+    lines = text.splitlines(keepends=True)
+    assert len(lines) == 180 and all(line.endswith("}\n") for line in lines)
+    rows = [json.loads(line) for line in lines]
+    assert all(list(row) == ["workflow", "routes", "correct", "cost_usd"] for row in rows)
+    assert all(json.dumps(row) + "\n" == line for row, line in zip(rows, lines))
+    for k, (routes, passes, cost) in enumerate(COMBINATIONS):
+        block = rows[60 * k:60 * (k + 1)]
+        steps = [{"step": step, "route": route} for step, route in zip(STEPS, routes)]
+        assert all(row["workflow"] == "demo_review" and row["routes"] == steps for row in block)
+        assert sum(row["correct"] for row in block) == passes
+        # the sum of each step model's .cost(1000, 200), in step order
+        models = {model.id: model for model, _ in demo.JUDGES}
+        assert all(row["cost_usd"] == models[routes[0]].cost(1000, 200) + models[routes[1]].cost(1000, 200)
+                   for row in block)
+        assert math.isclose(block[0]["cost_usd"], cost, rel_tol=1e-12)
+    # (7 * i) % 60 < p: 43 is 7's inverse mod 60, so 59 fails run 59 * 43 % 60 = 17, and 57 fails runs 51, 34 and 17
+    assert [i for i, row in enumerate(rows[120:]) if not row["correct"]] == [17]
+    assert [i for i, row in enumerate(rows[60:120]) if not row["correct"]] == [17, 34, 51]
+    assert sum(not row["correct"] for row in rows[:60]) == 18
+
+
+def test_the_runs_count_by_combination_and_the_mixed_one_is_picked(out):
+    workflows = load_workflows(out / "workflows.json")
+    stats = calibrate_from_results(load_records(out / "workflow-runs.jsonl"), workflows=workflows)
+    runs = stats.workflow_runs("demo_review")
+    assert {routes: held[:2] for routes, held in runs.items()} == {
+        tuple(zip(STEPS, routes)): (passes, 60) for routes, passes, _ in COMBINATIONS}
+    # Wilson at 0.95: 42 of 60 under the 0.8 bar, 57 and 59 over it
+    assert [round(wilson_lower_bound(p, 60), 4) for _, p, _ in COMBINATIONS] == [0.5749, 0.8630, 0.9114]
+    router = Router(Registry([]), load_tasks(out / "workflow-tasks.json"), stats)
+    picked = router.select_workflow(workflows["demo_review"], "cost_effective")
+    assert picked.chosen.routes == tuple(zip(STEPS, (NANO, MID))) and picked.chosen.successes == 57
+    assert math.isclose(picked.chosen.mean_cost_usd, 0.0042, rel_tol=1e-12)
+    reasons = {c.routes: c.reason for c in picked.candidates}
+    assert reasons[tuple(zip(STEPS, (NANO, NANO)))] == "below_bar"
+    assert [reasons[tuple(zip(STEPS, r))] for r in ((NANO, MID), (MID, MID))] == [None, None]
+    blind = router.select_workflow(workflows["demo_review"], "cost_blind")
+    assert blind.chosen.routes == tuple(zip(STEPS, (MID, MID))) and blind.chosen.successes == 59
+
+
+def test_every_other_output_keeps_its_bytes(tmp_path):
+    folder = tmp_path / "demo"
+    summary = run_demo(folder)
+    names = sorted(p.name for p in folder.iterdir())
+    assert names == sorted(list(V1_534_DEMO_SHA256) + list(NEW))
+    assert {n: hashlib.sha256((folder / n).read_bytes()).hexdigest() for n in V1_534_DEMO_SHA256} == V1_534_DEMO_SHA256
+    assert sha(summary) == V1_534_SUMMARY_SHA256
+
+
+@pytest.mark.parametrize("name", NEW)
+def test_a_folder_with_a_new_file_and_no_marker_is_refused(tmp_path, name):
+    (tmp_path / name).write_text("mine\n", encoding="utf-8")
+    with pytest.raises(FileExistsError, match=name):
+        run_demo(tmp_path)
+    assert sorted(p.name for p in tmp_path.iterdir()) == [name]
+    assert (tmp_path / name).read_text(encoding="utf-8") == "mine\n"
+
+
+def test_with_the_marker_each_new_file_is_replaced(tmp_path):
+    run_demo(tmp_path)
+    for name in NEW:
+        (tmp_path / name).write_text("stale\n", encoding="utf-8")
+    run_demo(tmp_path)
+    assert (tmp_path / "workflows.json").read_text(encoding="utf-8") == WORKFLOWS_JSON
+    assert (tmp_path / "workflow-tasks.json").read_text(encoding="utf-8") == TASKS_JSON
+    assert len((tmp_path / "workflow-runs.jsonl").read_text(encoding="utf-8").splitlines()) == 180
+
+
+def test_the_commands_run_on_the_demo_output(out, tmp_path):
+    stats = tmp_path / "workflow-stats.json"
+    buffer = io.StringIO()
+    with contextlib.redirect_stdout(buffer):
+        code = main(["calibrate", "--results", str(out / "workflow-runs.jsonl"), "--stats", str(stats),
+                     "--workflows", str(out / "workflows.json")])
+    assert code == 0 and "0.5749" in buffer.getvalue() and "0.8630" in buffer.getvalue()
+    buffer = io.StringIO()
+    with contextlib.redirect_stdout(buffer):
+        code = main(["select-workflow", "demo_review", "--workflows", str(out / "workflows.json"),
+                     "--tasks", str(out / "workflow-tasks.json"), "--stats", str(stats), "--json"])
+    assert code == 0
+    chosen = json.loads(buffer.getvalue())["chosen"]
+    assert chosen["routes"] == [{"step": "demo_extract", "route": NANO}, {"step": "demo_verify", "route": MID}]
+    assert chosen["step_bound_product"] is None
+
+
+# --- README (5.2 v1.725) -------------------------------------------------------------------------------------------
+
+LEAD = ("After `model-routing demo --out ./demo-run` these two commands pick a route per step for its `demo_review` "
+        "workflow from 60 runs of each of three combinations, calibrating into a stats file of their own. "
+        "`demo/birch-nano` at both steps passes 42 runs, under the 0.8 bar, so `cost_effective` takes it for the first "
+        "step with `demo/atlas-mid` for the second, at about half the cost per run of `demo/atlas-mid` at both:")
+CALIBRATE = ("$ model-routing calibrate --results demo-run/workflow-runs.jsonl --stats demo-run/workflow-stats.json "
+             "--workflows demo-run/workflows.json")
+SELECT = ("$ model-routing select-workflow demo_review --workflows demo-run/workflows.json --tasks "
+          "demo-run/workflow-tasks.json --stats demo-run/workflow-stats.json")
+
+
+def test_the_quickstart_names_the_three_files():
+    text = read("README.md")
+    assert text.count("its registry and task as `models.json` and `tasks.json`, and a two-step workflow, its steps' "
+                      "tasks and 180 whole runs as `workflows.json`, `workflow-tasks.json` and `workflow-runs.jsonl` "
+                      "(used in [Running it in production](#running-it-in-production)).") == 1
+
+
+def test_the_sentence_and_the_two_transcripts_end_the_section():
+    text = read("README.md")
+    found = paragraphs(text, PRODUCTION)
+    at = found.index(LEAD)
+    assert found[at - 1].startswith("A `Workflow(id, steps, bar)` from `load_workflows` ")
+    tail = "\n\n".join(found[at + 1:])
+    calibrate, select = tail.split("\n```\n\n```text\n")
+    assert calibrate.startswith("```text\n" + CALIBRATE + "\n") and select.startswith(SELECT + "\n")
+    assert select.endswith("\n```") and text.count(CALIBRATE + "\n") == text.count(SELECT + "\n") == 1
+
+
+def test_the_sentence_states_the_transcripts_numbers():
+    text = read("README.md")
+    tail = text[text.index(SELECT + "\n"):]
+    shown = dict(line.split(":", 1) for line in tail.split("\n")[1:7])
+    assert shown["chosen"].strip() == "demo_extract=demo/birch-nano, demo_verify=demo/atlas-mid"
+    assert shown["runs"].strip() == "57/60" and shown["cost"].strip() == "$0.004200 per run"
+    rows = {line.split()[0] + " " + line.split()[1]: line.split()[2:] for line in tail.split("\n")[10:13]}
+    nano = rows["demo_extract=demo/birch-nano, demo_verify=demo/birch-nano"]
+    mid = rows["demo_extract=demo/atlas-mid, demo_verify=demo/atlas-mid"]
+    assert nano[0] == "42/60" and nano[-1] == "below_bar" and "passes 42 runs, under the 0.8 bar" in LEAD
+    # about half: 0.004200 against 0.008000 a run
+    assert mid[0] == "59/60" and math.isclose(float(shown["cost"].strip()[1:7]) / float(mid[2]), 0.525)
+    assert "at about half the cost per run of `demo/atlas-mid` at both" in LEAD
+
+
+def test_design_and_changelog_state_v1_725():
+    design = read("DESIGN.md")
+    eleven = design[design.index("\n## 11. Demo "):design.index("\n## 12. ")]
+    assert eleven.count("\n- v1.725 (row CHAIN1h, the last part of row CHAIN1d): `run_demo` also writes ") == 1
+    for kept in ("Run `i`, 0 to 59, of a combination with `p` passing runs is correct when `(7 * i) % 60 < p`",
+                 "(with 57, all but runs 17, 34 and 51)", "so 0.0004, 0.0042 and 0.008 USD",
+                 "0.5749, 0.8630 and 0.9114", "`OUTPUTS` gains `workflows.json`, `workflow-tasks.json` and "
+                 "`workflow-runs.jsonl`, in that order"):
+        assert eleven.count(kept) == 1, kept
+    five2 = design[design.index("\n### 5.2 "):design.index("\n### 5.3 ")]
+    assert five2.count("\n- v1.725 README workflow example (row CHAIN1h, ") == 1
+    assert "are 2,426 bytes, so the section is 28,746 bytes by the 12.8 measure, 1,254 under" in five2
+    four = design[design.index("\n### 4.8 "):design.index("\n## 5. ")]
+    assert "`select-workflow` (row CHAIN1h, which v1.725 adds in 5.2 and 11); `Executor.call_workflow`" in four
+    [line] = [x for x in read("CHANGELOG.md").splitlines() if x.startswith("- v1.725 (")]
+    assert line.startswith("- v1.725 (2026-11-29): spec, code and tests (5.2, 11, row CHAIN1h, ")
+    assert len(line.encode("utf-8")) <= 600 and line.isascii()

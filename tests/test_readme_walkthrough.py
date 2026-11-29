@@ -160,7 +160,7 @@ def test_the_walkthrough_adds_no_transcript():
     intro, steps = walkthrough()
     assert "```" not in intro and not any("```" in step for step in steps)
     blocks = re.findall(r"```text\n\$ model-routing ", read("README.md"))
-    assert len(blocks) == 12
+    assert len(blocks) == 14   # 12 until v1.725 (row CHAIN1h) added the two workflow ones after the walk-through
 
 
 # --- the commands -----------------------------------------------------------------------------

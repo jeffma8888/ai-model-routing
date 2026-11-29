@@ -177,7 +177,7 @@ def test_bound_counts_its_pairs_as_said():
 # --- the transcripts --------------------------------------------------------------------------
 
 def test_the_two_transcripts_come_last_and_the_ten_before_keep_their_v1_601_bytes():
-    blocks = BLOCK.findall(read("README.md"))
+    blocks = BLOCK.findall(read("README.md"))[:-2]   # v1.725 (row CHAIN1h): less the two workflow ones after these
     assert len(blocks) == len(V1_601) + 2 == 12
     for block, (words, size, digest) in zip(blocks, V1_601):
         assert block.startswith("$ model-routing " + words), words
@@ -201,7 +201,7 @@ def test_the_two_write_only_files_the_demo_does_not_and_no_earlier_transcript_na
 
 
 def test_the_text_states_the_transcripts_numbers():
-    blocks = BLOCK.findall(read("README.md"))
+    blocks = BLOCK.findall(read("README.md"))[:-2]   # v1.725 (row CHAIN1h): less the two workflow ones after these
     got = values(blocks[-1])
     assert (got["current"], got["challenger"], got["decision"], got["basis"]) == (
         "demo/atlas-mid", "demo/atlas-max", "hold", "n/a")

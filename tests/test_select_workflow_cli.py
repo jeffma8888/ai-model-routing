@@ -379,11 +379,13 @@ def test_no_price_warning_on_an_expired_registry(files):
 
 # --- the docs ------------------------------------------------------------------------------------
 
-def test_readme_layout_names_the_command_and_no_transcript_runs_it():
+def test_readme_layout_names_the_command_and_one_transcript_runs_it():
     readme = (ROOT / "README.md").read_text(encoding="utf-8")
     assert ("  cli.py        model-routing select | calibrate | report | demo | evaluate | delegate | plan | promote "
             "| pairs | drift | consensus-labels | select-pair | select-workflow\n") in readme
-    assert "$ model-routing select-workflow" not in readme   # row CHAIN1h adds the transcript (v1.724)
+    # v1.725 (row CHAIN1h): one transcript, on the demo's workflow runs (tests/test_demo_workflow.py); none until then
+    assert readme.count("$ model-routing select-workflow") == 1
+    assert readme.count("\n```text\n$ model-routing select-workflow demo_review --workflows demo-run/workflows.json ") == 1
 
 
 def test_design_and_changelog_state_v1_721():
