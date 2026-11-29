@@ -35,25 +35,15 @@ WORK = ["--parent", PRICEY, "--context-tokens", "2000", "--brief-tokens", "1000"
 POLICY_START = "A tenant's rules hold whatever a route costs. "
 # v1.650 (row PROD1gbbb): the rule order, a cascade's models, a slice's count, a trial's time, a fallback's
 # attempts and the delegate's bar are DESIGN 4.3's and 5.2's (tests/test_readme_trim.py DROPPED_V1_650)
+# v1.719 (row DOC53b): a pointer paragraph by row PROD1ibbb's rule; the rule order, the count a time needs, the
+# nearest-rank p95, where a time comes from, a record's time, reading a bar off a log without its shadows, the `--json`
+# keys, the parent's bar and a task with no bar are DESIGN 4.3's, 5.2's, 8.3's, 10's, 13.4's and 13.7's
+# (tests/test_readme_trim.py DROPPED_V1_719); it keeps v1.653's caveat as "from your call to its answer"
 LATENCY_PARAGRAPH = (
-    # v1.653 (row PROD1h): the unit and the slowest below 20 trials are DESIGN 4.2's and 4.3's, and a trial's time runs from
-    # your call to the route's answer while a record's is one attempt's (review iter-507 should-fix 1)
-    "A task can also hold its routes to a time. A `tasks.json` row's `\"max_p95_ms\"` rules "
-    "out a route whose 95th-percentile time on the task is above it, reason `too_slow`, before the success "
-    "bar, and a cascade or a procedure is held to it on its own times. A route's time is known once it has as "
-    "many timed trials on the task as the task's `min_samples`; until then the bar lets it through, or, with "
-    "`\"latency_unknown\": \"deny\"`, rules it out as `latency_unknown`. The p95 is by nearest rank, the time at "
-    "index `ceil(0.95 * n) - 1` of the `n` sorted times. A "
-    "trial's time, from your call to the route's answer, is a results row's `latency_ms`, which "
-    "`model-routing calibrate` keeps in the stats file, or one passed to `Stats.add(..., latencies_ms=[...])`, "
-    "while a monitor record's `latency_ms` is one attempt's. "
-    "To read a bar off a log, use `report(records, shadow=True)` or "
-    "`model-routing report --shadow`, whose p50 and p95 leave shadow calls out, or drop the records whose "
-    "`shadow` is JSON `true`: by default `report` puts a shadow attempt's time in its group's percentiles. "
-    "Under a bar `select --json` and `delegate --json` print it as `max_p95_ms` and each candidate's time as "
-    "`p95_latency_ms`, `null` when unknown; a parent whose own time on the task is above the bar, or unknown "
-    "under `deny`, may not work inline, and `delegate` names `parent_too_slow` or `parent_latency_unknown`. A "
-    "task with no bar routes as before.")
+    "A task can also hold its routes to a time. A `tasks.json` row's `\"max_p95_ms\"` rules out a route whose "
+    "95th-percentile time on the task, from your call to its answer, is above it, as `too_slow`, and "
+    "`\"latency_unknown\": \"deny\"` one with too few timed trials; under a bar `select --json` and `delegate --json` "
+    "print each candidate's `p95_latency_ms` (`DESIGN.md` 4.2, 4.3, 5.2, 8.3, 10, 13.4 and 13.7).")
 HARVEY_LINE = (
     "- In this library: from v1.628 a task's `max_p95_ms` is a latency bar on each route's measured "
     "95th-percentile time on the task, applied like the success bar: `select` rules out a route whose time is above "

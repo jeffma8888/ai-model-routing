@@ -490,7 +490,8 @@ DROPPED_V1_652 = [
 ENDS = {"### 5.1 ": "\n### 5.2 ", "## 3. ": "\n## 4. ", "### 4.7 ": "\n## 5. ", "### 8.3 ": "\n## 9. ", "## 10. ": "\n## 11. ", "### 4.1 ": "\n### 4.2 ",
         "### 5.2 ": "\n### 5.3 ", "## 6. ": "\n## 7. ", "## 7. ": "\n## 8. ", "## 11. ": "\n## 12. ",
         "### 4.3 ": "\n### 4.4 ", "### 4.5 ": "\n### 4.6 ", "### 4.6 ": "\n### 4.7 ",
-        "### 8.1 ": "\n### 8.2 ", "### 4.2 ": "\n### 4.3 ", "### 8.2 ": "\n### 8.3 "}
+        "### 8.1 ": "\n### 8.2 ", "### 4.2 ": "\n### 4.3 ", "### 8.2 ": "\n### 8.3 ",
+        "### 13.4 ": "\n### 13.5 ", "### 13.7 ": "\n### 13.8 "}
 
 
 def read(name):
@@ -746,25 +747,24 @@ def test_design_states_the_v1_649_trim_and_the_changelog_the_version():
 def test_the_v1_650_three_are_shorter_and_the_section_under_its_cap():
     found = {lead: len(paragraph(lead).encode("utf-8")) for lead in OLD_BYTES_V1_650}
     # v1.652 (row PROD1gbbbbb) cuts some of them again, so each is at most the bytes v1.650 left it
-    # review iter-507 should-fix 2: one v1.652 left alone keeps its v1.650 bytes exactly
-    assert all(found[lead] <= NEW_BYTES_V1_650[lead] if lead in NEW_BYTES_V1_652
+    # review iter-507 should-fix 2: one v1.652 left alone keeps its v1.650 bytes exactly; v1.719 (row DOC53b) makes the
+    # latency one and the first on budgets pointer paragraphs, which NEW_BYTES_V1_719 holds
+    assert all(found[lead] <= NEW_BYTES_V1_650[lead] if lead in NEW_BYTES_V1_652 or lead in NEW_BYTES_V1_719
                else found[lead] == NEW_BYTES_V1_650[lead] for lead in found)
     assert sum(OLD_BYTES_V1_650.values()) - sum(found.values()) >= 631
     assert size(read("README.md"), PRODUCTION) <= PRODUCTION_CAP == 30_000
 
 
 def test_the_v1_650_three_keep_their_leads_their_names_their_quotes_and_their_links():
-    # v1.673 (row PROD1ibbba): the second on budgets is a pointer paragraph, which the v1.673 tests hold
-    for lead in [lead for lead in OLD_BYTES_V1_650 if lead not in POINTERS_V1_673]:
+    # v1.673 (row PROD1ibbba): the second on budgets is a pointer paragraph, which the v1.673 tests hold; v1.719 (row
+    # DOC53b): so are the other two, which the v1.719 tests hold, each name v1.650 kept in the pointer or in a clause of
+    # DROPPED_V1_719 (test_each_name_v1_650_kept_is_in_the_v1_719_pointer_or_a_clause_it_dropped)
+    assert [lead for lead in OLD_BYTES_V1_650 if lead not in POINTERS_V1_673 and lead not in POINTERS_V1_719] == []
+    for lead in OLD_BYTES_V1_650:
         text = paragraph(lead)
-        names = []
-        for name in text.split("`")[1::2]:
-            if name not in names:
-                names.append(name)
-        assert [n for n in NAMES_V1_650[lead] if n not in names] == [], lead
-        for link in LINKS_V1_650[lead]:
-            assert text.count(link) == 1, link
-        assert "\u2014" not in text and "\u2013" not in text
+        assert text.startswith(lead) and "\u2014" not in text and "\u2013" not in text, lead
+        # the links v1.650 kept: none in the two, and the estimate one's left with v1.673 (QUOTES_V1_673)
+        assert text.count("](") == 0, lead
 
 
 def test_each_clause_the_v1_650_three_dropped_is_gone_and_its_design_subsection_states_it():
@@ -781,13 +781,17 @@ def test_the_v1_650_check_fails_on_a_clause_still_there_or_a_phrase_elsewhere():
     design = read("DESIGN.md")
     # kept on purpose: the only place the paragraph names `report`, the slice's output size (review
     # iter-448 must-fix 3), what a strict budget promises, and what the Uber quote is not
-    assert "by default `report` puts a shadow attempt's time in its group's percentiles" in paragraph(LAT_LEAD)
-    assert "its output the slice's or the task's `expected_output_tokens`" in paragraph(BUDGET_LEAD)
+    # v1.719 (row DOC53b): the latency one and the first on budgets are pointer paragraphs, so their kept clauses leave
+    # for the DESIGN lines DROPPED_V1_719 pins them to
+    kept_v1_650 = ["by default `report` puts a shadow attempt's time in its group's percentiles",
+                   "and its output the slice's or the task's `expected_output_tokens`",
+                   "a parent whose own time on the task is above the bar, or unknown under `deny`, may not work inline"]
+    assert set(kept_v1_650) <= {clause for _, clause, *_ in DROPPED_V1_719}
+    assert [c for c in kept_v1_650 if c in paragraph(LAT_LEAD) or c in paragraph(BUDGET_LEAD)] == []
     assert "so its spend stays under its limit while providers bill within the bound" in paragraph(EST_LEAD)
     # v1.673 (row PROD1ibbba): the Uber quotes leave with their caveat, which the note's lesson states
     assert "its policy, for which it gives no saving" not in paragraph(EST_LEAD)
     assert "neither source gives a saving for its policy" in read("research/production-lessons.md")
-    assert "a parent whose own time on the task is above the bar, or unknown under `deny`" in paragraph(LAT_LEAD)
     assert "so tokens a provider bills for a failed call are in no budget" not in subsection(design, "### 4.6 ")
     assert "Why after 5d" not in subsection(design, "## 7. ")
     assert "releases the hold of a call whose cost is not known" not in subsection(design, "## 7. ")
@@ -892,8 +896,10 @@ def test_the_v1_652_nine_are_shorter_and_the_section_at_most_24000_bytes():
     # v1.652 bytes (review iter-508 nit 1); v1.665 (row PROD1iba) cuts two again, which NEW_BYTES_V1_665 holds,
     # and v1.666 (row PROD1ibba) the `promote` one, which NEW_BYTES_V1_666 holds; v1.673 (row PROD1ibbba) makes the
     # second on budgets and the cache one pointer paragraphs, which NEW_BYTES_V1_673 holds, and v1.674 (row PROD1ibbbb)
-    # the self-hosted one, which NEW_BYTES_V1_674 holds
-    later = {**NEW_BYTES_V1_653, **NEW_BYTES_V1_665, **NEW_BYTES_V1_666, **NEW_BYTES_V1_673, **NEW_BYTES_V1_674}
+    # the self-hosted one, which NEW_BYTES_V1_674 holds, and v1.719 (row DOC53b) the latency one, which NEW_BYTES_V1_719
+    # holds
+    later = {**NEW_BYTES_V1_653, **NEW_BYTES_V1_665, **NEW_BYTES_V1_666, **NEW_BYTES_V1_673, **NEW_BYTES_V1_674,
+             **NEW_BYTES_V1_719}
     assert {k: v for k, v in found.items() if k not in later} == {
         k: v for k, v in NEW_BYTES_V1_652.items() if k not in later}
     assert all(found[k] == later[k] for k in found if k in later)
@@ -1017,18 +1023,19 @@ def test_the_v1_653_seven_and_the_section_at_most_24000_bytes():
     found = {lead: len(paragraph(lead).encode("utf-8")) for lead in OLD_BYTES_V1_653}
     # v1.665 (row PROD1iba) cuts the first on shadows again, which NEW_BYTES_V1_665 holds, and v1.666 (row
     # PROD1ibba) the `promote` one, which NEW_BYTES_V1_666 holds, and v1.674 (row PROD1ibbbb) the self-hosted one,
-    # which NEW_BYTES_V1_674 holds
-    later = {**NEW_BYTES_V1_665, **NEW_BYTES_V1_666, **NEW_BYTES_V1_674}
+    # which NEW_BYTES_V1_674 holds, and v1.719 (row DOC53b) the latency one, which NEW_BYTES_V1_719 holds
+    later = {**NEW_BYTES_V1_665, **NEW_BYTES_V1_666, **NEW_BYTES_V1_674, **NEW_BYTES_V1_719}
     assert found == {k: later.get(k, v) for k, v in NEW_BYTES_V1_653.items()}
     assert sum(OLD_BYTES_V1_653.values()) - sum(NEW_BYTES_V1_653.values()) == 16
     # v1.654 (row OPP1c) adds a sentence in the room under the cap; the section less LATER (v1.655, row T30)
     # keeps v1.653's bytes, less what v1.665 (row PROD1iba), v1.666 (row PROD1ibba), v1.673 (row PROD1ibbba) and
     # v1.674 (row PROD1ibbbb) cut, and more the clause v1.675 (row JUDGE2c) adds to the pin paragraph, less what
-    # v1.717 (row DOC53a) cuts, and LATER's entries are the rest
+    # v1.717 (row DOC53a) and v1.719 (row DOC53b) cut, and LATER's entries are the rest
     text = read("README.md")
     assert (size(without_later(text), PRODUCTION)
             == 23_976 - CUT_V1_665 - CUT_V1_666 - CUT_V1_673 - CUT_V1_674 + sum(GROWN_V1_675.values()) - CUT_V1_717
-            == WITHOUT_LATER_V1_717 == 20_343 - CUT_V1_717 <= TARGET < PRODUCTION_CAP == 30_000)
+            - CUT_V1_719 == WITHOUT_LATER_V1_719 == WITHOUT_LATER_V1_717 - CUT_V1_719 == 20_343 - CUT_V1_717 - CUT_V1_719
+            <= TARGET < PRODUCTION_CAP == 30_000)
     assert size(text, PRODUCTION) - size(without_later(text), PRODUCTION) == sum(b for _, b in LATER)
     assert LATER[0] == (SAVINGS_LEAD, 714)  # v1.654's paragraph, its own 712 bytes and the blank line
 
@@ -1038,8 +1045,9 @@ def test_the_v1_653_caveats_and_qualifiers_are_back_where_design_states_them():
     assert len(BACK_V1_653) == 7
     for lead, text, heading, phrase in BACK_V1_653:
         # v1.674 (row PROD1ibbbb): the self-hosted one is a pointer paragraph, so its one-workload caveat is 4.1's
-        # alone (DROPPED_V1_674)
-        assert paragraph(lead).count(text) == (0 if lead in POINTERS_V1_674 else 1), text
+        # alone (DROPPED_V1_674); v1.719 (row DOC53b): so is the latency one, which keeps the caveat's first half as
+        # "from your call to its answer" and leaves the rest to 4.3 (DROPPED_V1_719)
+        assert paragraph(lead).count(text) == (0 if lead in POINTERS_V1_674 or lead in POINTERS_V1_719 else 1), text
         [owner] = [line for line in subsection(design, heading).splitlines() if phrase in line]
         assert "README" not in owner.split(":", 1)[0], (heading, phrase)
 
@@ -1071,14 +1079,14 @@ def test_the_v1_653_check_fails_on_a_clause_still_there_or_a_phrase_elsewhere():
     design = read("DESIGN.md")
     # a mutant: the paragraph with a traded clause put back fails the check
     lat = paragraph(LAT_LEAD)
-    mutant = lat.replace("of the `n` sorted times. ", "of the `n` sorted times, so below 20 trials it is the slowest "
-                         "of them. ")
+    # v1.719 (row DOC53b): the paragraph is a pointer paragraph, so the clause goes back before its pointer
+    mutant = lat.replace(" (`DESIGN.md` 4.2,", ", so below 20 trials it is the slowest of them (`DESIGN.md` 4.2,")
     assert mutant != lat
     assert [c for lead, c, _, _ in DROPPED_V1_653 if lead == LAT_LEAD and c in mutant] == [
         ", so below 20 trials it is the slowest of them"]
-    # kept on purpose: a task with no bar routes as before, a named shadow route need not clear the bar, and a
-    # record found in two logs is refused
-    assert "A task with no bar routes as before." in lat
+    # kept on purpose: a named shadow route need not clear the bar, and a record found in two logs is refused; from
+    # v1.719 (row DOC53b) that a task with no bar routes as before is 5.2's line alone (DROPPED_V1_719)
+    assert "A task with no bar routes as before." not in lat
     assert "a named one need not clear the bar. Once the routed call has returned" in paragraph(SHADOW_LEAD)
     assert "refusing a record found in two of them." in paragraph(THREADS_LEAD)
     # each owner is the behavioural line, not a line of another subsection
@@ -1798,7 +1806,7 @@ def test_the_v1_674_one_is_a_pointer_paragraph_and_the_section_at_most_26000_byt
     assert SECTION_V1_675 + ADDED_V1_680 == SECTION_V1_680
     assert SECTION_V1_680 + GROWN_V1_682 == SECTION_V1_682
     assert SECTION_V1_682 + ADDED_V1_690 == SECTION_V1_690
-    assert size(read("README.md"), PRODUCTION) + CUT_V1_717 == SECTION_V1_690 + ADDED_V1_694 + ADDED_V1_703 == SECTION_V1_703
+    assert size(read("README.md"), PRODUCTION) + CUT_V1_717 + CUT_V1_719 == SECTION_V1_690 + ADDED_V1_694 + ADDED_V1_703 == SECTION_V1_703
 
 
 def test_the_v1_674_one_keeps_its_lead_its_names_and_its_pointer():
@@ -1931,8 +1939,8 @@ def test_the_v1_675_paragraph_and_clause_and_the_section_at_its_bytes():
     assert PRODUCTION_CAP - SECTION_V1_675 == 3_156
     assert SECTION_V1_675 + ADDED_V1_680 + GROWN_V1_682 == SECTION_V1_682
     assert SECTION_V1_682 + ADDED_V1_690 == SECTION_V1_690
-    assert size(text, PRODUCTION) + CUT_V1_717 == SECTION_V1_690 + ADDED_V1_694 + ADDED_V1_703 == SECTION_V1_703
-    assert size(without_later(text), PRODUCTION) + CUT_V1_717 == 20_343
+    assert size(text, PRODUCTION) + CUT_V1_717 + CUT_V1_719 == SECTION_V1_690 + ADDED_V1_694 + ADDED_V1_703 == SECTION_V1_703
+    assert size(without_later(text), PRODUCTION) + CUT_V1_717 + CUT_V1_719 == 20_343
 
 
 def test_design_states_v1_675_and_the_changelog_the_version():
@@ -1977,9 +1985,9 @@ def test_the_v1_680_paragraph_and_the_section_at_its_bytes():
     assert PRODUCTION_CAP - SECTION_V1_680 == 2_567
     assert SECTION_V1_680 + GROWN_V1_682 == SECTION_V1_682
     assert SECTION_V1_682 + ADDED_V1_690 == SECTION_V1_690
-    assert size(text, PRODUCTION) + CUT_V1_717 == SECTION_V1_690 + ADDED_V1_694 + ADDED_V1_703 == SECTION_V1_703
+    assert size(text, PRODUCTION) + CUT_V1_717 + CUT_V1_719 == SECTION_V1_690 + ADDED_V1_694 + ADDED_V1_703 == SECTION_V1_703
     # the paragraph is in LATER, so the section less LATER keeps v1.675's bytes
-    assert size(without_later(text), PRODUCTION) + CUT_V1_717 == 20_343
+    assert size(without_later(text), PRODUCTION) + CUT_V1_717 + CUT_V1_719 == 20_343
 
 
 def test_design_states_v1_680_and_the_changelog_the_version():
@@ -2028,9 +2036,9 @@ def test_the_v1_682_paragraph_and_the_section_at_its_bytes():
     assert SECTION_V1_682 == SECTION_V1_680 + GROWN_V1_682 < PRODUCTION_CAP == 30_000
     assert PRODUCTION_CAP - SECTION_V1_682 == 2_554
     assert SECTION_V1_682 + ADDED_V1_690 == SECTION_V1_690
-    assert size(text, PRODUCTION) + CUT_V1_717 == SECTION_V1_690 + ADDED_V1_694 + ADDED_V1_703 == SECTION_V1_703
+    assert size(text, PRODUCTION) + CUT_V1_717 + CUT_V1_719 == SECTION_V1_690 + ADDED_V1_694 + ADDED_V1_703 == SECTION_V1_703
     # the paragraph is in LATER, so the section less LATER keeps v1.675's bytes
-    assert size(without_later(text), PRODUCTION) + CUT_V1_717 == 20_343
+    assert size(without_later(text), PRODUCTION) + CUT_V1_717 + CUT_V1_719 == 20_343
     # README names no DESIGN version, so the clause names none either
     assert "v1." not in text
 
@@ -2081,10 +2089,10 @@ def test_the_v1_690_paragraph_and_the_section_at_its_bytes():
     # the section is pinned to its bytes, so a later change to it restates this test (review iter-531 nit 2):
     # v1.694 (row CACHE2c) adds its paragraph after the prompt-cache one
     assert SECTION_V1_690 == SECTION_V1_682 + ADDED_V1_690 < PRODUCTION_CAP == 30_000
-    assert size(text, PRODUCTION) + CUT_V1_717 == SECTION_V1_690 + ADDED_V1_694 + ADDED_V1_703 == SECTION_V1_703
+    assert size(text, PRODUCTION) + CUT_V1_717 + CUT_V1_719 == SECTION_V1_690 + ADDED_V1_694 + ADDED_V1_703 == SECTION_V1_703
     assert PRODUCTION_CAP - SECTION_V1_690 == 1_954
     # the paragraph is in LATER, so the section less LATER keeps v1.675's bytes
-    assert size(without_later(text), PRODUCTION) + CUT_V1_717 == 20_343
+    assert size(without_later(text), PRODUCTION) + CUT_V1_717 + CUT_V1_719 == 20_343
     # README names no DESIGN version, so the paragraph names none either
     assert "v1." not in text
 
@@ -2131,10 +2139,10 @@ def test_the_v1_694_paragraph_and_the_section_at_its_bytes():
     assert found[at - 1].startswith(CACHE_LEAD) and found[-1].startswith(FOLLOW_LEAD)
     # the section is pinned to its bytes, so a later change to it restates this test (review iter-531 nit 2):
     # v1.703 (row CACHE3d) adds its paragraph after this one
-    assert size(text, PRODUCTION) + CUT_V1_717 - ADDED_V1_703 == SECTION_V1_694 == SECTION_V1_690 + ADDED_V1_694 < PRODUCTION_CAP
+    assert size(text, PRODUCTION) + CUT_V1_717 + CUT_V1_719 - ADDED_V1_703 == SECTION_V1_694 == SECTION_V1_690 + ADDED_V1_694 < PRODUCTION_CAP
     assert PRODUCTION_CAP - SECTION_V1_694 == 1_657
     # the paragraph is in LATER, so the section less LATER keeps v1.675's bytes
-    assert size(without_later(text), PRODUCTION) + CUT_V1_717 == 20_343
+    assert size(without_later(text), PRODUCTION) + CUT_V1_717 + CUT_V1_719 == 20_343
     # README names no DESIGN version, so the paragraph names none either
     assert "v1." not in text
 
@@ -2180,10 +2188,10 @@ def test_the_v1_703_paragraph_and_the_section_at_its_bytes():
     assert found[at - 1].startswith(CACHE_MISS_LEAD) and found[at + 1].startswith(BUDGET_LEAD)
     assert found[-1].startswith(FOLLOW_LEAD)
     # the section is pinned to its bytes, so a later change to it restates this test (review iter-531 nit 2)
-    assert size(text, PRODUCTION) + CUT_V1_717 == SECTION_V1_703 == SECTION_V1_694 + ADDED_V1_703 < PRODUCTION_CAP == 30_000
+    assert size(text, PRODUCTION) + CUT_V1_717 + CUT_V1_719 == SECTION_V1_703 == SECTION_V1_694 + ADDED_V1_703 < PRODUCTION_CAP == 30_000
     assert PRODUCTION_CAP - SECTION_V1_703 == 1_359
     # the paragraph is in LATER, so the section less LATER keeps v1.675's bytes
-    assert size(without_later(text), PRODUCTION) + CUT_V1_717 == 20_343
+    assert size(without_later(text), PRODUCTION) + CUT_V1_717 + CUT_V1_719 == 20_343
     # README names no DESIGN version, so the paragraph names none either
     assert "v1." not in text
 
@@ -2325,10 +2333,10 @@ def test_the_v1_717_one_is_a_pointer_paragraph_and_the_section_at_its_bytes():
     assert found == NEW_BYTES_V1_717 and all(n <= POINTER_CAP for n in found.values())
     assert sum(OLD_BYTES_V1_717.values()) - sum(found.values()) == CUT_V1_717 == SECTION_V1_703 - SECTION_V1_717
     # the section is pinned to its bytes, so a later change to it restates this test (review iter-531 nit 2); row
-    # DOC53's done line asks for 26,000 or less, so row DOC53b makes the rest
-    assert size(text, PRODUCTION) == SECTION_V1_717 < PRODUCTION_CAP == 30_000
+    # DOC53's done line asks for 26,000 or less, so row DOC53b makes the rest, which v1.719 cuts
+    assert size(text, PRODUCTION) + CUT_V1_719 == SECTION_V1_717 < PRODUCTION_CAP == 30_000
     assert PRODUCTION_CAP - SECTION_V1_717 == 2_388 and SECTION_V1_717 - 26_000 == 1_612
-    assert size(without_later(text), PRODUCTION) == WITHOUT_LATER_V1_717
+    assert size(without_later(text), PRODUCTION) + CUT_V1_719 == WITHOUT_LATER_V1_717
     # the paragraph is not in LATER, so LATER keeps its twelve entries and their bytes
     assert len(LATER) == 12 and PROC_LEAD not in [lead for lead, _ in LATER]
     assert size(text, PRODUCTION) - size(without_later(text), PRODUCTION) == sum(b for _, b in LATER)
@@ -2523,3 +2531,217 @@ def test_design_states_v1_718_and_the_changelog_the_version():
     [line] = [x for x in read("CHANGELOG.md").splitlines() if x.startswith("- v1.718 (")]
     assert line.startswith("- v1.718 (2026-11-28): docs and tests (4.5, 5.2, row T42). ")
     assert line.count("each of 8.1's five record keys") == 1 and line.count("the 19 link targets") == 1
+
+
+# --- v1.719 (row DOC53b, the rest of row DOC53): the latency one and the first on budgets pointer paragraphs ----------
+
+# as v1.718 (172209d) left them and as v1.719 leaves them; the section and the section less LATER by the 12.8 measure
+OLD_BYTES_V1_719 = {LAT_LEAD: 1_420, BUDGET_LEAD: 1_268}
+NEW_BYTES_V1_719 = {LAT_LEAD: 400, BUDGET_LEAD: 399}
+CUT_V1_719, SECTION_V1_719, WITHOUT_LATER_V1_719 = 1_889, 25_723, 17_425
+DOC53_TARGET = 26_000  # row DOC53: the section at least 4,000 bytes under PRODUCTION_CAP, which stays
+# each one's lead sentence, the option's names in backticks and its one pointer, by row PROD1ibbb's rule (v1.673)
+POINTERS_V1_719 = {
+    LAT_LEAD: (LAT_LEAD,
+               ["tasks.json", '"max_p95_ms"', "too_slow", '"latency_unknown": "deny"', "select --json", "delegate --json",
+                "p95_latency_ms"],
+               "(`DESIGN.md` 4.2, 4.3, 5.2, 8.3, 10, 13.4 and 13.7)."),
+    BUDGET_LEAD: (BUDGET_LEAD,
+                  ['Budget(name, limit_usd, mode, window="total", task=None, tags={})', "load_budgets(path)",
+                   "Executor(..., ledger=BudgetLedger(budgets))", "refuse", "BudgetExceeded", "downgrade"],
+                  "(`DESIGN.md` 4.6 and 7)."),
+}
+# each clause and name v1.719 drops, as v1.718 wrote it, the behavioural DESIGN subsection that states it, and a phrase
+# of the line there that says it
+DROPPED_V1_719 = [
+    (LAT_LEAD, "before the success bar", "### 5.2 ", "two rules follow rule 5d and come before rule 6, for every route"),
+    (LAT_LEAD, "and a cascade or a procedure is held to it on its own times", "### 5.2 ",
+     "since a cascade's time holds its hand-ups and a procedure's its tool calls"),
+    (LAT_LEAD, "A route's time is known once it has as many timed trials on the task as the task's `min_samples`",
+     "### 5.2 ", "it is known only when that key holds at least `min_samples` times"),
+    (LAT_LEAD, "until then the bar lets it through", "### 5.2 ", "while `\"allow\"` lets the route go on to rule 6"),
+    (LAT_LEAD, "rules it out as `latency_unknown`", "### 5.2 ",
+     "5f, `latency_unknown`, when its time is unknown and the task's `latency_unknown` is `\"deny\"`"),
+    (LAT_LEAD, "The p95 is by nearest rank, the time at index `ceil(0.95 * n) - 1` of the `n` sorted times", "### 4.3 ",
+     "of the `n` sorted times, the one at index `max(0, ceil(0.95 * n) - 1)`"),
+    (LAT_LEAD, "is a results row's `latency_ms`, which `model-routing calibrate` keeps in the stats file", "## 10. ",
+     "`calibrate --results` keeps a row's `latency_ms` in the stats file it writes"),
+    (LAT_LEAD, "or one passed to `Stats.add(..., latencies_ms=[...])`", "### 4.3 ",
+     "`.add(task, model_id, successes, trials, *, ..., latencies_ms=None)`"),
+    # the second half of v1.653's caveat (BACK_V1_653); the pointer keeps its first, as "from your call to its answer"
+    (LAT_LEAD, "while a monitor record's `latency_ms` is one attempt's", "### 4.3 ",
+     "an attempt record's `latency_ms` (8.1) is one attempt's"),
+    (LAT_LEAD, "To read a bar off a log, use `report(records, shadow=True)` or `model-routing report --shadow`, whose p50 "
+     "and p95 leave shadow calls out", "### 8.3 ",
+     "a latency bar read off `report`'s percentiles reads routed calls alone only with `shadow=True`"),
+    (LAT_LEAD, "or drop the records whose `shadow` is JSON `true`", "### 8.3 ",
+     "the attempt records whose `shadow` is JSON `true` as v1.610 reads them"),
+    # kept on purpose at v1.650 as the only place the paragraph named `report`
+    (LAT_LEAD, "by default `report` puts a shadow attempt's time in its group's percentiles", "### 8.3 ",
+     "since the default still mixes a shadow's latency into its group's"),
+    (LAT_LEAD, "print it as `max_p95_ms`", "## 10. ", "Under a bar `select --json` prints `max_p95_ms` right before `candidates`"),
+    (LAT_LEAD, "`null` when unknown", "## 10. ", "each candidate's `p95_latency_ms`, a number or `null`, as its last key"),
+    # kept on purpose at v1.650
+    (LAT_LEAD, "a parent whose own time on the task is above the bar, or unknown under `deny`, may not work inline",
+     "### 13.4 ", "is above the bar: `parent_too_slow` (5e); or that time is unknown and the task's `latency_unknown` is "
+     "`\"deny\"`"),
+    (LAT_LEAD, "and `delegate` names `parent_too_slow` or `parent_latency_unknown`", "### 13.7 ",
+     "a parent the latency bar rules out prints `parent_too_slow` or `parent_latency_unknown` on the `reason:` line"),
+    # kept on purpose at v1.653
+    (LAT_LEAD, "A task with no bar routes as before.", "### 5.2 ", "With no bar every decision is v1.627's bit for bit"),
+    (BUDGET_LEAD, "takes the calls of its `task`, the calls whose tags hold every pair of its `tags`, the calls that match "
+     "both", "### 4.6 ", "True when `task` is None or the call's task and the call's tags hold every pair of `tags`"),
+    (BUDGET_LEAD, "or every call when it names neither", "### 4.6 ", "So a budget with neither takes every call"),
+    (BUDGET_LEAD, "so the calls of one run share a budget when you tag each with the run's ID", "### 4.6 ",
+     "a run's calls share one when the caller tags each with the run's root ID"),
+    (BUDGET_LEAD, "Its `window` is the ledger's whole life (`total`), a UTC `day` or a UTC `month`", "### 4.6 ",
+     "`window` `\"total\"`, the ledger's whole life, or, from v1.596, `\"day\"` or `\"month\"`, a UTC calendar day or "
+     "month"),
+    (BUDGET_LEAD, "reads a list of them from a JSON file", "### 4.6 ",
+     "`load_budgets(path) -> tuple[Budget, ...]` reads `{\"budgets\": [ {field: value, ...}, ... ]}`"),
+    (BUDGET_LEAD, "before each provider call the executor holds the call's list-price estimate", "## 7. ",
+     "an estimate, `registry.get(model).cost(p, o)` at list price with no cache price"),
+    (BUDGET_LEAD, "on every budget that applies", "### 4.6 ", "else it holds `estimate_usd` on every budget that applies"),
+    (BUDGET_LEAD, "its input from `prompt_tokens` or the messages", "## 7. ",
+     "`p` is the call's `prompt_tokens` (v1.507) for `.call`'s plain and cascade entries, else `estimate_prompt_tokens` of "
+     "the messages sent"),
+    # kept on purpose at v1.650 (review iter-448 must-fix 3)
+    (BUDGET_LEAD, "and its output the slice's or the task's `expected_output_tokens`", "## 7. ",
+     "`o` is the slice's `expected_output_tokens` when the call names a slice that gives one, else the task's (4.2)"),
+    (BUDGET_LEAD, "and after the call it settles the measured cost, 0.0 for a call that failed with a provider error",
+     "## 7. ", "After the call it settles the hold at the attempt's `cost_usd`, 0.0 on a `ProviderError`"),
+    (BUDGET_LEAD, "A `warn` budget notes the first time its spend reaches 50, 80 and 100 percent of its limit in a window",
+     "### 4.6 ", "when an add first takes a `warn` budget's spend to at least 0.5, 0.8 or 1.0 times its limit"),
+    (BUDGET_LEAD, "before the call whose hold would pass its limit", "### 4.6 ",
+     "is over its limit, it raises `BudgetExceeded` for the first such budget and holds nothing"),
+    (BUDGET_LEAD, "moves that call on along its route to the next entry that clears the bar and fits", "## 7. ",
+     "An entry that clears the bar runs, which ends the move"),
+    (BUDGET_LEAD, "and refuses when none does", "## 7. ", "the end of the route while moving does the same"),
+    (BUDGET_LEAD, "so no call goes below the bar to fit a budget", "## 7. ",
+     "An entry the call reaches while moving is not run when it is under the bar"),
+]
+
+
+def v1_719_still_there(readme):
+    """Each DROPPED_V1_719 clause still in the paragraph it left, in the list's order; [] when none is."""
+    found = paragraphs(readme, PRODUCTION)
+    return [clause for lead, clause, *_ in DROPPED_V1_719 if any(p.startswith(lead) and clause in p for p in found)]
+
+
+def test_the_v1_719_two_are_pointer_paragraphs_and_the_section_at_most_26000_bytes():
+    text = read("README.md")
+    found = {lead: len(paragraph(lead).encode("utf-8")) for lead in OLD_BYTES_V1_719}
+    assert found == NEW_BYTES_V1_719 and all(n <= POINTER_CAP for n in found.values())
+    # v1.718 (row T42) changed no README byte, so v1.719 cuts from v1.717's section
+    assert sum(OLD_BYTES_V1_719.values()) - sum(found.values()) == CUT_V1_719 == SECTION_V1_717 - SECTION_V1_719
+    # the bytes they start from: the latency one's since v1.653, the budget one's since v1.650
+    assert OLD_BYTES_V1_719 == {LAT_LEAD: NEW_BYTES_V1_653[LAT_LEAD], BUDGET_LEAD: NEW_BYTES_V1_650[BUDGET_LEAD]}
+    # the section is pinned to its bytes, so a later change to it restates this test (review iter-531 nit 2); row
+    # DOC53's done line: at least 4,000 bytes under the cap, which stays 30,000
+    assert size(text, PRODUCTION) == SECTION_V1_719 <= DOC53_TARGET < PRODUCTION_CAP == 30_000
+    assert PRODUCTION_CAP - SECTION_V1_719 == 4_277 and DOC53_TARGET - SECTION_V1_719 == 277
+    assert size(without_later(text), PRODUCTION) == WITHOUT_LATER_V1_719 == WITHOUT_LATER_V1_717 - CUT_V1_719
+    # neither is in LATER, so LATER keeps its twelve entries and their bytes
+    assert len(LATER) == 12 and not set(OLD_BYTES_V1_719) & {lead for lead, _ in LATER}
+    assert size(text, PRODUCTION) - size(without_later(text), PRODUCTION) == sum(b for _, b in LATER)
+    assert "v1." not in paragraph(LAT_LEAD) + paragraph(BUDGET_LEAD)
+
+
+def test_the_v1_719_two_keep_their_leads_their_names_and_their_pointers():
+    for lead, (first, names, pointer) in POINTERS_V1_719.items():
+        text = paragraph(lead)
+        assert pointer_problems(text, first, names, pointer) == [], lead
+        assert text.endswith(pointer) and text.count("](") == 0, lead
+    # neither held a link at v1.650 or since, so the section still holds all 19 LINKS_B7B2D24 targets
+    assert LINKS_V1_650[LAT_LEAD] == LINKS_V1_650[BUDGET_LEAD] == []
+    section = "\n\n".join(paragraphs(read("README.md"), PRODUCTION))
+    assert [t for t in LINKS_B7B2D24 if f"]({t})" not in section] == []
+    # v1.653's caveat on where a time runs from stays where the time is named (review iter-507 should-fix 1), and the
+    # `--json` keys are printed only under a bar (DESIGN 10 v1.630)
+    assert paragraph(LAT_LEAD).count("time on the task, from your call to its answer, is above it") == 1
+    assert paragraph(LAT_LEAD).count("; under a bar `select --json` and `delegate --json` print") == 1
+    # the hold stays named, since the next paragraph opens "The estimate is no bound"
+    assert paragraph(BUDGET_LEAD).count("which holds each call's estimate;") == 1
+    # each stays in its place
+    found = paragraphs(read("README.md"), PRODUCTION)
+    at = found.index(paragraph(LAT_LEAD))
+    assert found[at - 1].startswith(POLICY_LEAD) and found[at + 1].startswith(DRIFT_LEAD)
+    at = found.index(paragraph(BUDGET_LEAD))
+    assert found[at - 1].startswith(SESSION_LEAD) and found[at + 1].startswith(EST_LEAD)
+
+
+def test_the_v1_719_pointer_check_names_what_it_lacks():
+    first, names, pointer = POINTERS_V1_719[LAT_LEAD]
+    text = paragraph(LAT_LEAD)
+    assert pointer_problems(text, first, names, pointer, cap=399) == ["400 bytes, over 399"]
+    assert pointer_problems(text.replace("`too_slow`", "too_slow"), first, names, pointer) == ["no `too_slow`"]
+    assert pointer_problems(text.replace(", 13.4 and 13.7).", " and 13.4).", 1), first, names, pointer) == ["no pointer"]
+    first, names, pointer = POINTERS_V1_719[BUDGET_LEAD]
+    text = paragraph(BUDGET_LEAD)
+    assert pointer_problems(text.replace("`BudgetExceeded`", "BudgetExceeded"), first, names, pointer) == [
+        "no `BudgetExceeded`"]
+    assert pointer_problems(text.replace("can warn, refuse or move", "can refuse or move"), first, names, pointer) == [
+        "no lead sentence"]
+
+
+def test_each_clause_v1_719_dropped_is_gone_and_stated_where_it_lives():
+    design = read("DESIGN.md")
+    assert len(DROPPED_V1_719) == 32 and len({clause for _, clause, *_ in DROPPED_V1_719}) == 32
+    assert v1_719_still_there(read("README.md")) == []
+    for lead, clause, heading, phrase in DROPPED_V1_719:
+        # a behavioural subsection, never a 5.2 history bullet of the README
+        [owner] = [line for line in subsection(design, heading).splitlines() if phrase in line]
+        assert owner.count(phrase) == 1 and "README" not in owner.split(":", 1)[0], (heading, phrase)
+    # every heading is one the pointer names
+    for lead, (_, _, pointer) in POINTERS_V1_719.items():
+        named = re.findall(r"\d+(?:\.\d+)?", pointer)
+        assert {h.strip("# ").rstrip(".") for l, _, h, _ in DROPPED_V1_719 if l == lead} <= set(named), lead
+
+
+def test_each_name_v1_650_kept_is_in_the_v1_719_pointer_or_a_clause_it_dropped():
+    for lead in OLD_BYTES_V1_719:
+        kept = paragraph(lead).split("`")[1::2]
+        clauses = [clause for l, clause, *_ in DROPPED_V1_719 if l == lead]
+        assert all(clause.count("`") % 2 == 0 for clause in clauses), lead
+        dropped = {name for clause in clauses for name in clause.split("`")[1::2]}
+        assert [n for n in NAMES_V1_650[lead] if n not in kept and n not in dropped] == [], lead
+
+
+def test_the_v1_719_check_names_a_clause_put_back():
+    readme = read("README.md")
+    text = paragraph(BUDGET_LEAD)
+    back = text.replace(" (`DESIGN.md` 4.6 and 7).", ", so no call goes below the bar to fit a budget (`DESIGN.md` 4.6 and 7).")
+    assert back != text
+    assert v1_719_still_there(readme.replace(text, back, 1)) == ["so no call goes below the bar to fit a budget"]
+    # a clause in another paragraph is not the dropped one's
+    lat = paragraph(LAT_LEAD)
+    other = "A task with no bar routes as before."
+    elsewhere = readme.replace("\n\n" + lat + "\n\n", "\n\n" + lat + "\n\n" + other + "\n\n", 1)
+    assert elsewhere.count(other) == 1 and v1_719_still_there(elsewhere) == []
+
+
+def test_design_states_v1_719_and_the_changelog_the_version():
+    design = read("DESIGN.md")
+    five2 = subsection(design, "### 5.2 ")
+    [mine] = [line for line in five2.splitlines()
+              if line.startswith("- v1.719 README pointer paragraphs (row DOC53b, the rest of row DOC53): ")]
+    for kept in ("the paragraph on the latency bar (v1.630) is cut from 1,420 to 400 bytes and the first on budgets "
+                 "(v1.600) from 1,268 to 399, each a pointer paragraph by row PROD1ibbb's rule (SCOUT iter 530)",
+                 "and its one pointer to this file (4.2, 4.3, 5.2, 8.3, 10, 13.4 and 13.7), 4.2 defining the two keys",
+                 "and its one pointer (4.6 and 7), while the next paragraph keeps its own",
+                 "is stated in 4.3, 4.6, 5.2, 7, 8.3, 10, 13.4 or 13.7, and `DROPPED_V1_719` pins it",
+                 "the clauses v1.650 and v1.653 kept on purpose",
+                 "So the section is 25,723 bytes by the 12.8 measure, 4,277 under v1.629's 30,000-byte cap, which stays",
+                 "the section less `LATER` is 17,425, v1.717's 19,314 less 1,889",
+                 "so row DOC53's room is made and the row is done",
+                 "the 19 link targets the section held at b7b2d24 are all still in it",
+                 "No package module, evidence file or README transcript changes."):
+        assert mine.count(kept) == 1, kept
+    lines = five2.splitlines()
+    assert lines[lines.index(mine) - 1].startswith("- v1.718 README pointer pins (row T42, ")
+    assert len(mine.encode("utf-8")) <= 6_000 and "\u2014" not in mine and "\u2013" not in mine
+    assert design.splitlines()[2].startswith("Status: v1.719, 2026-11-28 (v1.719, docs and tests: ")
+    [line] = [x for x in read("CHANGELOG.md").splitlines() if x.startswith("- v1.719 (")]
+    assert line.startswith("- v1.719 (2026-11-28): docs and tests (5.2, row DOC53b). ")
+    assert line.count("so `## Running it in production` is 25,723 bytes, 4,277 under its 30,000-byte cap") == 1
+    assert len(line.encode("utf-8")) <= 600

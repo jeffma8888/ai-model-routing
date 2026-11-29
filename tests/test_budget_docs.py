@@ -84,26 +84,20 @@ def test_the_paragraphs_follow_the_cache_paragraph_and_end_the_part():
 def test_the_paragraph_names_each_part_once():
     text = paragraph()
     for kept in ("`Budget(name, limit_usd, mode, window=\"total\", task=None, tags={})`",
-                 "the calls whose tags hold every pair of its `tags`",
-                 "or every call when it names neither",
-                 "the calls of one run share a budget when you tag each with the run's ID",
                  # v1.650 (row PROD1gbbb): the windows kept apart, the calls a hold covers, a failed call's
                  # billed tokens, the route ending on a refusal, a strict refusal of a procedure, an unknown
                  # cost and the report's windows are DESIGN 4.6's, 7's and 8.3's
-                 # (tests/test_readme_trim.py DROPPED_V1_650)
-                 "(`total`), a UTC `day` or a UTC `month`, and `load_budgets(path)`",
-                 "`load_budgets(path)` reads a list of them from a JSON file",
+                 # (tests/test_readme_trim.py DROPPED_V1_650); v1.719 (row DOC53b): the first is a pointer
+                 # paragraph, so its scopes, windows, file format, the hold's list price and sizes (review
+                 # iter-448 must-fix 3), the settle, the warn shares and how each mode refuses or moves are
+                 # DESIGN 4.6's and 7's (tests/test_readme_trim.py DROPPED_V1_719)
+                 "`Budget(name, limit_usd, mode, window=\"total\", task=None, tags={})`, or a list from "
+                 "`load_budgets(path)`, goes in `Executor(..., ledger=BudgetLedger(budgets))`",
                  "`Executor(..., ledger=BudgetLedger(budgets))`",
-                 "`Executor(..., ledger=BudgetLedger(budgets))`: before each provider call the executor holds",
-                 "holds the call's list-price estimate on every budget that applies",
-                 # review iter-448 must-fix 3: the estimate reads a slice's output size first
-                 "its output the slice's or the task's `expected_output_tokens`",
-                 "after the call it settles the measured cost, 0.0 for a call that failed with a provider error",
-                 "A `warn` budget notes the first time its spend reaches 50, 80 and 100 percent of its limit in a window",
-                 "a `refuse` budget raises `BudgetExceeded` before the call whose hold would pass its limit; a "
-                 "`downgrade` budget",
-                 "a `downgrade` budget moves that call on along its route to the next entry that clears the bar "
-                 "and fits, and refuses when none does, so no call goes below the bar to fit a budget",
+                 "`Executor(..., ledger=BudgetLedger(budgets))`, which holds each call's estimate; a `refuse` budget",
+                 # review iter-448 must-fix 2: each mode's effect, and no call goes below the bar to fit a budget
+                 "a `refuse` budget raises `BudgetExceeded`, a `downgrade` one moves the call on, never below the bar",
+                 "never below the bar (`DESIGN.md` 4.6 and 7).",
                  "The estimate is no bound",
                  "A `strict=True` budget holds each call's `billing_bound` instead",
                  # v1.673 (row PROD1ibbba): the second is a pointer paragraph; the output keys, the bound a
