@@ -286,7 +286,8 @@ def test_design_and_the_changelog_state_the_version():
         part = design[design.index(start):design.index(end)]
         assert part.count(opening) == 1, start
     # v1.611 (row CANARY1c) adds `[--shadow]` after `[--cache]`, v1.693 (row CACHE2b) `[--anomalies]` after it
-    assert "- `report --log PATH [--by KEY] [--json] [--audits PATH] [--cache] [--shadow] [--anomalies]`" in design
+    assert ("- `report --log PATH [--by KEY] [--json] [--audits PATH] [--cache] [--shadow] [--anomalies] "
+            "[--current-prices REGISTRY]`") in design
     assert "its hit rate is row CACHE1f (done in v1.590, 8.3 and 10" in design
     changelog = (ROOT / "CHANGELOG.md").read_text(encoding="utf-8").splitlines()
     mine = [line for line in changelog if line.startswith("- v1.590 (")]
