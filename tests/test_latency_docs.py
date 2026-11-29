@@ -38,11 +38,13 @@ POLICY_START = "A tenant's rules hold whatever a route costs. "
 # v1.719 (row DOC53b): a pointer paragraph by row PROD1ibbb's rule; the rule order, the count a time needs, the
 # nearest-rank p95, where a time comes from, a record's time, reading a bar off a log without its shadows, the `--json`
 # keys, the parent's bar and a task with no bar are DESIGN 4.3's, 5.2's, 8.3's, 10's, 13.4's and 13.7's
-# (tests/test_readme_trim.py DROPPED_V1_719); it keeps v1.653's caveat as "from your call to its answer"
+# (tests/test_readme_trim.py DROPPED_V1_719); it keeps v1.653's caveat as "from your call to its answer"; v1.720 (row
+# T43, review iter-583 should-fix 1): a route with too few timed trials is ruled out only under `"deny"`, so the
+# `"allow"` default (DESIGN 4.2) is not read as ruling it out, at the same 400 bytes, "p95" for "95th-percentile"
 LATENCY_PARAGRAPH = (
     "A task can also hold its routes to a time. A `tasks.json` row's `\"max_p95_ms\"` rules out a route whose "
-    "95th-percentile time on the task, from your call to its answer, is above it, as `too_slow`, and "
-    "`\"latency_unknown\": \"deny\"` one with too few timed trials; under a bar `select --json` and `delegate --json` "
+    "p95 time on the task, from your call to its answer, is above it, as `too_slow`, and one with too few timed "
+    "trials, only under `\"latency_unknown\": \"deny\"`; under a bar `select --json` and `delegate --json` "
     "print each candidate's `p95_latency_ms` (`DESIGN.md` 4.2, 4.3, 5.2, 8.3, 10, 13.4 and 13.7).")
 HARVEY_LINE = (
     "- In this library: from v1.628 a task's `max_p95_ms` is a latency bar on each route's measured "

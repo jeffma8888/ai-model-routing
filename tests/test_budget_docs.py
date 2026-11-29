@@ -94,10 +94,11 @@ def test_the_paragraph_names_each_part_once():
                  "`Budget(name, limit_usd, mode, window=\"total\", task=None, tags={})`, or a list from "
                  "`load_budgets(path)`, goes in `Executor(..., ledger=BudgetLedger(budgets))`",
                  "`Executor(..., ledger=BudgetLedger(budgets))`",
-                 "`Executor(..., ledger=BudgetLedger(budgets))`, which holds each call's estimate; a `refuse` budget",
-                 # review iter-448 must-fix 2: each mode's effect, and no call goes below the bar to fit a budget
-                 "a `refuse` budget raises `BudgetExceeded`, a `downgrade` one moves the call on, never below the bar",
-                 "never below the bar (`DESIGN.md` 4.6 and 7).",
+                 "`Executor(..., ledger=BudgetLedger(budgets))`, which holds each call's estimate; `refuse` raises",
+                 # review iter-448 must-fix 2: each mode's effect, and no call goes below the bar to fit a budget;
+                 # v1.720 (row T43, review iter-583 nit 1): and a `downgrade` budget refuses a call it cannot move
+                 "`refuse` raises `BudgetExceeded`, `downgrade` moves the call on, never below the bar, or refuses it",
+                 "never below the bar, or refuses it (`DESIGN.md` 4.6 and 7).",
                  "The estimate is no bound",
                  "A `strict=True` budget holds each call's `billing_bound` instead",
                  # v1.673 (row PROD1ibbba): the second is a pointer paragraph; the output keys, the bound a

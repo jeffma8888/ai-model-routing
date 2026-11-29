@@ -2773,8 +2773,105 @@ def test_design_states_v1_719_and_the_changelog_the_version():
     lines = five2.splitlines()
     assert lines[lines.index(mine) - 1].startswith("- v1.718 README pointer pins (row T42, ")
     assert len(mine.encode("utf-8")) <= 6_000 and "\u2014" not in mine and "\u2013" not in mine
-    assert design.splitlines()[2].startswith("Status: v1.719, 2026-11-28 (v1.719, docs and tests: ")
+    # v1.719 or a later version tops the Status line (it pinned v1.719 until v1.720, row T43, came next);
+    # tests/test_design_status.py checks which five versions the parenthesis names
+    assert int(re.match(r"Status: v1\.(\d+), ", design.splitlines()[2])[1]) >= 719
     [line] = [x for x in read("CHANGELOG.md").splitlines() if x.startswith("- v1.719 (")]
     assert line.startswith("- v1.719 (2026-11-28): docs and tests (5.2, row DOC53b). ")
     assert line.count("so `## Running it in production` is 25,723 bytes, 4,277 under its 30,000-byte cap") == 1
+    assert len(line.encode("utf-8")) <= 600
+
+
+# --- v1.720 (row T43, review iter-583 should-fix 1 and nit 1): the v1.719 pointers say the default and the refusal ---
+
+# each pointer's v1.720 wording, as one phrase, and the v1.719 wording it replaces
+SAID_V1_720 = {
+    LAT_LEAD: "and one with too few timed trials, only under `\"latency_unknown\": \"deny\"`;",
+    BUDGET_LEAD: "; `refuse` raises `BudgetExceeded`, `downgrade` moves the call on, never below the bar, or refuses it "
+                 "(`DESIGN.md` 4.6 and 7).",
+}
+OLD_V1_720 = {
+    LAT_LEAD: "and `\"latency_unknown\": \"deny\"` one with too few timed trials;",
+    BUDGET_LEAD: "; a `refuse` budget raises `BudgetExceeded`, a `downgrade` one moves the call on, never below the bar "
+                 "(`DESIGN.md` 4.6 and 7).",
+}
+# the behavioural DESIGN lines that state what each new word says: the `"allow"` default and what it does (4.2 and
+# 5.2's v1.628 line), "p95" as the 95th-percentile time the bar bounds (4.2), and the refusal at a route's end (7)
+OWNERS_V1_720 = [
+    (LAT_LEAD, "### 4.2 ", "`latency_unknown: str = \"allow\"`, what 5.2 rule 5f does with a route whose time is unknown"),
+    (LAT_LEAD, "### 5.2 ", "while `\"allow\"` lets the route go on to rule 6"),
+    (LAT_LEAD, "### 4.2 ", "the highest 95th-percentile time in milliseconds a route may take"),
+    (BUDGET_LEAD, "## 7. ", ("the call ends by raising the last such `BudgetExceeded`",
+                             "the end of the route while moving does the same")),
+]
+
+
+def v1_720_unsaid(readme):
+    """Each lead whose pointer lacks its SAID_V1_720 phrase or still holds its OLD_V1_720 one; [] when none does."""
+    found = paragraphs(readme, PRODUCTION)
+    return [lead for lead in SAID_V1_720
+            if not any(p.startswith(lead) and p.count(SAID_V1_720[lead]) == 1 and OLD_V1_720[lead] not in p
+                       for p in found)]
+
+
+def test_the_v1_720_pointers_say_the_default_and_the_refusal():
+    readme = read("README.md")
+    assert v1_720_unsaid(readme) == []
+    lat = paragraph(LAT_LEAD)
+    assert lat.count("rules out a route whose p95 time on the task, from your call to its answer,") == 1
+    assert "95th-percentile" not in lat
+    # the v1.719 wording put back is named, one paragraph at a time (review iter-583 should-fix 1 and nit 1)
+    for lead in SAID_V1_720:
+        text = paragraph(lead)
+        back = text.replace(SAID_V1_720[lead], OLD_V1_720[lead], 1)
+        assert back != text and v1_720_unsaid(readme.replace(text, back, 1)) == [lead], lead
+
+
+def test_each_v1_720_word_is_stated_where_it_lives():
+    design = read("DESIGN.md")
+    for lead, heading, phrase in OWNERS_V1_720:
+        [owner] = v1_719_owners(design, heading, phrase)
+        assert "README" not in owner.split(":", 1)[0], (heading, phrase)
+        assert heading.strip("# ").rstrip(".") in re.findall(r"\d+(?:\.\d+)?", POINTERS_V1_719[lead][2]), heading
+    # 4.2 gives `"allow"` as the default, so "only under" `"deny"` names the case the bar rules a route out
+    assert subsection(design, "### 4.2 ").count('`latency_unknown: str = "allow"`') == 1
+
+
+def test_the_v1_720_pointers_keep_the_v1_719_bytes_so_every_byte_pin_holds():
+    text = read("README.md")
+    found = {lead: len(paragraph(lead).encode("utf-8")) for lead in SAID_V1_720}
+    assert found == NEW_BYTES_V1_719 == {LAT_LEAD: 400, BUDGET_LEAD: 399} and max(found.values()) <= POINTER_CAP
+    # the swap of each phrase is what changes the bytes, with "p95" for "95th-percentile" in the latency one
+    assert {lead: len(SAID_V1_720[lead].encode("utf-8")) - len(OLD_V1_720[lead].encode("utf-8"))
+            for lead in SAID_V1_720} == {LAT_LEAD: 12, BUDGET_LEAD: 0}
+    assert len("95th-percentile") - len("p95") == 12
+    assert size(text, PRODUCTION) == SECTION_V1_719 == 25_723 <= DOC53_TARGET < PRODUCTION_CAP == 30_000
+    assert size(without_later(text), PRODUCTION) == WITHOUT_LATER_V1_719
+    for lead, (first, names, pointer) in POINTERS_V1_719.items():
+        assert pointer_problems(paragraph(lead), first, names, pointer) == [], lead
+    assert "v1." not in paragraph(LAT_LEAD) + paragraph(BUDGET_LEAD)
+
+
+def test_design_states_v1_720_and_the_changelog_the_version():
+    design = read("DESIGN.md")
+    five2 = subsection(design, "### 5.2 ")
+    [mine] = [line for line in five2.splitlines()
+              if line.startswith("- v1.720 README pointer wording (row T43, review iter-583 should-fix 1 and nit 1): ")]
+    for kept in ("is ruled out \"only under `\"latency_unknown\": \"deny\"`\"",
+                 "`latency_unknown` defaults to `\"allow\"` (4.2), which lets the route go on to rule 6",
+                 "it writes \"p95 time\" for \"95th-percentile time\"",
+                 "\"moves the call on, never below the bar, or refuses it\"",
+                 "which review iter-448 must-fix 2 asked to be visible",
+                 "Each keeps its v1.719 bytes, 400 and 399, so the section stays 25,723 bytes by the 12.8 measure",
+                 "(`POINTERS_V1_719`)",
+                 "No package module, evidence file or README transcript changes."):
+        assert mine.count(kept) == 1, kept
+    lines = five2.splitlines()
+    assert lines[lines.index(mine) - 1].startswith("- v1.719 README pointer paragraphs (row DOC53b, ")
+    assert len(mine.encode("utf-8")) <= 6_000 and "\u2014" not in mine and "\u2013" not in mine
+    # v1.720 or a later version tops the Status line; tests/test_design_status.py checks the five it names
+    assert int(re.match(r"Status: v1\.(\d+), ", design.splitlines()[2])[1]) >= 720
+    [line] = [x for x in read("CHANGELOG.md").splitlines() if x.startswith("- v1.720 (")]
+    assert line.startswith("- v1.720 (2026-11-28): docs and tests (5.2, row T43). ")
+    assert line.count("so `## Running it in production` stays 25,723 bytes.") == 1
     assert len(line.encode("utf-8")) <= 600
