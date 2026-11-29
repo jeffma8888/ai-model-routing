@@ -120,10 +120,11 @@ class Run:
 
 def test_cache_ttl_s_is_the_last_field_and_defaults_to_unknown():
     names = [f.name for f in dataclasses.fields(Model)]
-    assert names[-3:] == ["regions", "zero_data_retention", "cache_ttl_s"]
+    # the last field until v1.716 adds `price_as_of` after it (DESIGN 4.1)
+    assert names[-4:] == ["regions", "zero_data_retention", "cache_ttl_s", "price_as_of"]
     plain = Model("v/m", "v", 1.0, 2.0, 100_000)
     assert plain.cache_ttl_s is None
-    assert list(dataclasses.asdict(plain))[-1] == "cache_ttl_s"
+    assert list(dataclasses.asdict(plain))[-2] == "cache_ttl_s"
 
 
 @pytest.mark.parametrize("value,stored", [(300, 300.0), (0.5, 0.5), (3600.0, 3600.0)])
