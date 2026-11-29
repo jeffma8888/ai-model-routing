@@ -517,6 +517,11 @@ PAIR_LEAD = "A delegating harness's root and sub-agent models can be routed as a
 FOLLOW_LEAD = "An agent's hand-offs can be checked against the advice: "
 CACHE_MISS_LEAD = "A `Monitor(path, tasks=..., on_anomaly=...)` writes a `cache_miss` anomaly record "
 SESSION_LEAD = "A switch mid-session starts cold: "
+WORKFLOW_LEAD = "A `Workflow(id, steps, bar)` from `load_workflows` holds a chain of steps to one bar per run. "
+# v1.724 (row CHAIN1g): the paragraph on workflows, LATER's thirteenth entry less its blank line, at most 600 bytes;
+# tests/test_workflow_docs.py checks its claims, its commands and its pointer
+WORKFLOW_BYTES_V1_724, WORKFLOW_CAP_V1_724 = 595, 600
+ADDED_V1_724 = WORKFLOW_BYTES_V1_724 + 2
 LATER = [
     (SAVINGS_LEAD, 714),  # v1.654, row OPP1c: 712 bytes and the blank line
     (MONITOR_LEAD, 370),  # v1.656, row PROD1b: 368 bytes and the blank line
@@ -527,9 +532,10 @@ LATER = [
     (CONSENSUS_LEAD, 596),  # v1.663, row JUDGE1bbb: 594 bytes and the blank line
     (CONSISTENCY_LEAD, 829),  # v1.675, row JUDGE2c: 827 bytes and the blank line
     (PAIR_LEAD, 602),  # v1.680, row PROD1j: 587 bytes and the blank line; 600 from v1.682
-    (FOLLOW_LEAD, 600),  # v1.690, row DEL2c: 598 bytes and the blank line, the section's last
+    (FOLLOW_LEAD, 600),  # v1.690, row DEL2c: 598 bytes and the blank line, the section's last until v1.724
     (CACHE_MISS_LEAD, 297),  # v1.694, row CACHE2c: 295 bytes and the blank line, after the prompt-cache one
     (SESSION_LEAD, 298),  # v1.703, row CACHE3d: 296 bytes and the blank line, after the cache-miss one
+    (WORKFLOW_LEAD, ADDED_V1_724),  # v1.724, row CHAIN1g: 595 bytes and the blank line, the section's last
 ]
 
 
@@ -1129,9 +1135,11 @@ def test_the_section_ends_with_its_later_paragraphs_in_the_order_added():
     # v1.657, row PROD1e: the sentence on calls from a coroutine follows it; v1.658, row LOG1: the sentence on the
     # record format follows that; v1.663, row JUDGE1bbb: the paragraph on consensus labels follows that; v1.675,
     # row JUDGE2c: the paragraph on the self-consistency minimum follows that; v1.680, row PROD1j: the paragraph
-    # on the pair route follows that; v1.690, row DEL2c: the paragraph on following delegation advice follows that)
+    # on the pair route follows that; v1.690, row DEL2c: the paragraph on following delegation advice follows that;
+    # v1.724, row CHAIN1g: the paragraph on workflows follows that)
     found = paragraphs(read("README.md"), PRODUCTION)
-    assert found[-1].startswith(FOLLOW_LEAD)
+    assert found[-1].startswith(WORKFLOW_LEAD)
+    assert found[found.index(paragraph(WORKFLOW_LEAD)) - 1].startswith(FOLLOW_LEAD)
     assert found[found.index(paragraph(FOLLOW_LEAD)) - 1].startswith(PAIR_LEAD)
     assert found[found.index(paragraph(PAIR_LEAD)) - 1].startswith(CONSISTENCY_LEAD)
     assert found[found.index(paragraph(CONSISTENCY_LEAD)) - 1].startswith(CONSENSUS_LEAD)
@@ -1806,7 +1814,7 @@ def test_the_v1_674_one_is_a_pointer_paragraph_and_the_section_at_most_26000_byt
     assert SECTION_V1_675 + ADDED_V1_680 == SECTION_V1_680
     assert SECTION_V1_680 + GROWN_V1_682 == SECTION_V1_682
     assert SECTION_V1_682 + ADDED_V1_690 == SECTION_V1_690
-    assert size(read("README.md"), PRODUCTION) + CUT_V1_717 + CUT_V1_719 == SECTION_V1_690 + ADDED_V1_694 + ADDED_V1_703 == SECTION_V1_703
+    assert size(read("README.md"), PRODUCTION) - ADDED_V1_724 + CUT_V1_717 + CUT_V1_719 == SECTION_V1_690 + ADDED_V1_694 + ADDED_V1_703 == SECTION_V1_703
 
 
 def test_the_v1_674_one_keeps_its_lead_its_names_and_its_pointer():
@@ -1939,7 +1947,7 @@ def test_the_v1_675_paragraph_and_clause_and_the_section_at_its_bytes():
     assert PRODUCTION_CAP - SECTION_V1_675 == 3_156
     assert SECTION_V1_675 + ADDED_V1_680 + GROWN_V1_682 == SECTION_V1_682
     assert SECTION_V1_682 + ADDED_V1_690 == SECTION_V1_690
-    assert size(text, PRODUCTION) + CUT_V1_717 + CUT_V1_719 == SECTION_V1_690 + ADDED_V1_694 + ADDED_V1_703 == SECTION_V1_703
+    assert size(text, PRODUCTION) - ADDED_V1_724 + CUT_V1_717 + CUT_V1_719 == SECTION_V1_690 + ADDED_V1_694 + ADDED_V1_703 == SECTION_V1_703
     assert size(without_later(text), PRODUCTION) + CUT_V1_717 + CUT_V1_719 == 20_343
 
 
@@ -1978,14 +1986,14 @@ def test_the_v1_680_paragraph_and_the_section_at_its_bytes():
     # v1.682 (row PROD1k) grows the paragraph by its budgets clause, so LATER's ninth entry and the section add it;
     # v1.690 (row DEL2c) appends the tenth entry, the section's last, v1.694 (row CACHE2c) the eleventh and
     # v1.703 (row CACHE3d) the twelfth
-    assert LATER[8] == (PAIR_LEAD, ADDED_V1_680 + GROWN_V1_682) and len(LATER) == 12
+    assert LATER[8] == (PAIR_LEAD, ADDED_V1_680 + GROWN_V1_682) and len(LATER) == 13
     assert len(paragraph(PAIR_LEAD).encode("utf-8")) == PAIR_BYTES_V1_680 + GROWN_V1_682 <= PAIR_CAP_V1_680
     # the section is pinned to its bytes, so a later change to it restates this test (review iter-531 nit 2)
     assert SECTION_V1_680 == SECTION_V1_675 + ADDED_V1_680 < PRODUCTION_CAP == 30_000
     assert PRODUCTION_CAP - SECTION_V1_680 == 2_567
     assert SECTION_V1_680 + GROWN_V1_682 == SECTION_V1_682
     assert SECTION_V1_682 + ADDED_V1_690 == SECTION_V1_690
-    assert size(text, PRODUCTION) + CUT_V1_717 + CUT_V1_719 == SECTION_V1_690 + ADDED_V1_694 + ADDED_V1_703 == SECTION_V1_703
+    assert size(text, PRODUCTION) - ADDED_V1_724 + CUT_V1_717 + CUT_V1_719 == SECTION_V1_690 + ADDED_V1_694 + ADDED_V1_703 == SECTION_V1_703
     # the paragraph is in LATER, so the section less LATER keeps v1.675's bytes
     assert size(without_later(text), PRODUCTION) + CUT_V1_717 + CUT_V1_719 == 20_343
 
@@ -2036,7 +2044,7 @@ def test_the_v1_682_paragraph_and_the_section_at_its_bytes():
     assert SECTION_V1_682 == SECTION_V1_680 + GROWN_V1_682 < PRODUCTION_CAP == 30_000
     assert PRODUCTION_CAP - SECTION_V1_682 == 2_554
     assert SECTION_V1_682 + ADDED_V1_690 == SECTION_V1_690
-    assert size(text, PRODUCTION) + CUT_V1_717 + CUT_V1_719 == SECTION_V1_690 + ADDED_V1_694 + ADDED_V1_703 == SECTION_V1_703
+    assert size(text, PRODUCTION) - ADDED_V1_724 + CUT_V1_717 + CUT_V1_719 == SECTION_V1_690 + ADDED_V1_694 + ADDED_V1_703 == SECTION_V1_703
     # the paragraph is in LATER, so the section less LATER keeps v1.675's bytes
     assert size(without_later(text), PRODUCTION) + CUT_V1_717 + CUT_V1_719 == 20_343
     # README names no DESIGN version, so the clause names none either
@@ -2084,12 +2092,12 @@ def test_the_v1_690_paragraph_and_the_section_at_its_bytes():
     # v1.694 (row CACHE2c) appends the eleventh entry, a paragraph after the prompt-cache one, and v1.703
     # (row CACHE3d) the twelfth, one after that, so this one stays the section's last
     # (test_the_section_ends_with_the_record_format_sentence)
-    assert LATER[9] == (FOLLOW_LEAD, ADDED_V1_690) and len(LATER) == 12
+    assert LATER[9] == (FOLLOW_LEAD, ADDED_V1_690) and len(LATER) == 13
     assert len(paragraph(FOLLOW_LEAD).encode("utf-8")) == FOLLOW_BYTES_V1_690 <= FOLLOW_CAP_V1_690
     # the section is pinned to its bytes, so a later change to it restates this test (review iter-531 nit 2):
     # v1.694 (row CACHE2c) adds its paragraph after the prompt-cache one
     assert SECTION_V1_690 == SECTION_V1_682 + ADDED_V1_690 < PRODUCTION_CAP == 30_000
-    assert size(text, PRODUCTION) + CUT_V1_717 + CUT_V1_719 == SECTION_V1_690 + ADDED_V1_694 + ADDED_V1_703 == SECTION_V1_703
+    assert size(text, PRODUCTION) - ADDED_V1_724 + CUT_V1_717 + CUT_V1_719 == SECTION_V1_690 + ADDED_V1_694 + ADDED_V1_703 == SECTION_V1_703
     assert PRODUCTION_CAP - SECTION_V1_690 == 1_954
     # the paragraph is in LATER, so the section less LATER keeps v1.675's bytes
     assert size(without_later(text), PRODUCTION) + CUT_V1_717 + CUT_V1_719 == 20_343
@@ -2131,15 +2139,15 @@ SECTION_V1_694 = 28_343
 def test_the_v1_694_paragraph_and_the_section_at_its_bytes():
     text = read("README.md")
     # v1.703 (row CACHE3d) appends LATER's twelfth entry, its paragraph right after this one
-    assert LATER[10] == (CACHE_MISS_LEAD, ADDED_V1_694) and len(LATER) == 12
+    assert LATER[10] == (CACHE_MISS_LEAD, ADDED_V1_694) and len(LATER) == 13
     assert len(paragraph(CACHE_MISS_LEAD).encode("utf-8")) == CACHE_MISS_BYTES_V1_694 <= CACHE_MISS_CAP_V1_694
     # LATER's eleventh entry, not the section's last paragraph: it sits right after the prompt-cache one
     found = paragraphs(text, PRODUCTION)
     at = found.index(paragraph(CACHE_MISS_LEAD))
-    assert found[at - 1].startswith(CACHE_LEAD) and found[-1].startswith(FOLLOW_LEAD)
+    assert found[at - 1].startswith(CACHE_LEAD) and found[-1].startswith(WORKFLOW_LEAD)
     # the section is pinned to its bytes, so a later change to it restates this test (review iter-531 nit 2):
     # v1.703 (row CACHE3d) adds its paragraph after this one
-    assert size(text, PRODUCTION) + CUT_V1_717 + CUT_V1_719 - ADDED_V1_703 == SECTION_V1_694 == SECTION_V1_690 + ADDED_V1_694 < PRODUCTION_CAP
+    assert size(text, PRODUCTION) - ADDED_V1_724 + CUT_V1_717 + CUT_V1_719 - ADDED_V1_703 == SECTION_V1_694 == SECTION_V1_690 + ADDED_V1_694 < PRODUCTION_CAP
     assert PRODUCTION_CAP - SECTION_V1_694 == 1_657
     # the paragraph is in LATER, so the section less LATER keeps v1.675's bytes
     assert size(without_later(text), PRODUCTION) + CUT_V1_717 + CUT_V1_719 == 20_343
@@ -2180,15 +2188,15 @@ SECTION_V1_703 = 28_641
 
 def test_the_v1_703_paragraph_and_the_section_at_its_bytes():
     text = read("README.md")
-    assert LATER[11] == LATER[-1] == (SESSION_LEAD, ADDED_V1_703) and len(LATER) == 12
+    assert LATER[11] == LATER[-2] == (SESSION_LEAD, ADDED_V1_703) and len(LATER) == 13
     assert len(paragraph(SESSION_LEAD).encode("utf-8")) == SESSION_BYTES_V1_703 <= SESSION_CAP_V1_703
     # LATER's last entry, but not the section's last paragraph: it sits right after the cache-miss one
     found = paragraphs(text, PRODUCTION)
     at = found.index(paragraph(SESSION_LEAD))
     assert found[at - 1].startswith(CACHE_MISS_LEAD) and found[at + 1].startswith(BUDGET_LEAD)
-    assert found[-1].startswith(FOLLOW_LEAD)
+    assert found[-1].startswith(WORKFLOW_LEAD)
     # the section is pinned to its bytes, so a later change to it restates this test (review iter-531 nit 2)
-    assert size(text, PRODUCTION) + CUT_V1_717 + CUT_V1_719 == SECTION_V1_703 == SECTION_V1_694 + ADDED_V1_703 < PRODUCTION_CAP == 30_000
+    assert size(text, PRODUCTION) - ADDED_V1_724 + CUT_V1_717 + CUT_V1_719 == SECTION_V1_703 == SECTION_V1_694 + ADDED_V1_703 < PRODUCTION_CAP == 30_000
     assert PRODUCTION_CAP - SECTION_V1_703 == 1_359
     # the paragraph is in LATER, so the section less LATER keeps v1.675's bytes
     assert size(without_later(text), PRODUCTION) + CUT_V1_717 + CUT_V1_719 == 20_343
@@ -2334,11 +2342,11 @@ def test_the_v1_717_one_is_a_pointer_paragraph_and_the_section_at_its_bytes():
     assert sum(OLD_BYTES_V1_717.values()) - sum(found.values()) == CUT_V1_717 == SECTION_V1_703 - SECTION_V1_717
     # the section is pinned to its bytes, so a later change to it restates this test (review iter-531 nit 2); row
     # DOC53's done line asks for 26,000 or less, so row DOC53b makes the rest, which v1.719 cuts
-    assert size(text, PRODUCTION) + CUT_V1_719 == SECTION_V1_717 < PRODUCTION_CAP == 30_000
+    assert size(text, PRODUCTION) - ADDED_V1_724 + CUT_V1_719 == SECTION_V1_717 < PRODUCTION_CAP == 30_000
     assert PRODUCTION_CAP - SECTION_V1_717 == 2_388 and SECTION_V1_717 - 26_000 == 1_612
     assert size(without_later(text), PRODUCTION) + CUT_V1_719 == WITHOUT_LATER_V1_717
-    # the paragraph is not in LATER, so LATER keeps its twelve entries and their bytes
-    assert len(LATER) == 12 and PROC_LEAD not in [lead for lead, _ in LATER]
+    # the paragraph is not in LATER, so LATER keeps its twelve entries and their bytes (thirteen from v1.724)
+    assert len(LATER) == 13 and PROC_LEAD not in [lead for lead, _ in LATER]
     assert size(text, PRODUCTION) - size(without_later(text), PRODUCTION) == sum(b for _, b in LATER)
 
 
@@ -2645,11 +2653,11 @@ def test_the_v1_719_two_are_pointer_paragraphs_and_the_section_at_most_26000_byt
     assert OLD_BYTES_V1_719 == {LAT_LEAD: NEW_BYTES_V1_653[LAT_LEAD], BUDGET_LEAD: NEW_BYTES_V1_650[BUDGET_LEAD]}
     # the section is pinned to its bytes, so a later change to it restates this test (review iter-531 nit 2); row
     # DOC53's done line: at least 4,000 bytes under the cap, which stays 30,000
-    assert size(text, PRODUCTION) == SECTION_V1_719 <= DOC53_TARGET < PRODUCTION_CAP == 30_000
+    assert size(text, PRODUCTION) - ADDED_V1_724 == SECTION_V1_719 <= DOC53_TARGET < PRODUCTION_CAP == 30_000
     assert PRODUCTION_CAP - SECTION_V1_719 == 4_277 and DOC53_TARGET - SECTION_V1_719 == 277
     assert size(without_later(text), PRODUCTION) == WITHOUT_LATER_V1_719 == WITHOUT_LATER_V1_717 - CUT_V1_719
-    # neither is in LATER, so LATER keeps its twelve entries and their bytes
-    assert len(LATER) == 12 and not set(OLD_BYTES_V1_719) & {lead for lead, _ in LATER}
+    # neither is in LATER, so LATER keeps its twelve entries and their bytes (thirteen from v1.724)
+    assert len(LATER) == 13 and not set(OLD_BYTES_V1_719) & {lead for lead, _ in LATER}
     assert size(text, PRODUCTION) - size(without_later(text), PRODUCTION) == sum(b for _, b in LATER)
     assert "v1." not in paragraph(LAT_LEAD) + paragraph(BUDGET_LEAD)
 
@@ -2845,7 +2853,7 @@ def test_the_v1_720_pointers_keep_the_v1_719_bytes_so_every_byte_pin_holds():
     assert {lead: len(SAID_V1_720[lead].encode("utf-8")) - len(OLD_V1_720[lead].encode("utf-8"))
             for lead in SAID_V1_720} == {LAT_LEAD: 12, BUDGET_LEAD: 0}
     assert len("95th-percentile") - len("p95") == 12
-    assert size(text, PRODUCTION) == SECTION_V1_719 == 25_723 <= DOC53_TARGET < PRODUCTION_CAP == 30_000
+    assert size(text, PRODUCTION) - ADDED_V1_724 == SECTION_V1_719 == 25_723 <= DOC53_TARGET < PRODUCTION_CAP == 30_000
     assert size(without_later(text), PRODUCTION) == WITHOUT_LATER_V1_719
     for lead, (first, names, pointer) in POINTERS_V1_719.items():
         assert pointer_problems(paragraph(lead), first, names, pointer) == [], lead
@@ -2875,3 +2883,21 @@ def test_design_states_v1_720_and_the_changelog_the_version():
     assert line.startswith("- v1.720 (2026-11-28): docs and tests (5.2, row T43). ")
     assert line.count("so `## Running it in production` stays 25,723 bytes.") == 1
     assert len(line.encode("utf-8")) <= 600
+
+
+# --- v1.724 (row CHAIN1g, the third part of row CHAIN1d): a workflow's whole-run bar ----------------------------
+
+SECTION_V1_724 = 26_320
+
+
+def test_the_v1_724_paragraph_and_the_section_at_its_bytes():
+    text = read("README.md")
+    assert LATER[12] == LATER[-1] == (WORKFLOW_LEAD, ADDED_V1_724) and len(LATER) == 13
+    assert len(paragraph(WORKFLOW_LEAD).encode("utf-8")) == WORKFLOW_BYTES_V1_724 <= WORKFLOW_CAP_V1_724
+    # the section is pinned to its bytes, so a later change to it restates this test (review iter-531 nit 2); row
+    # DOC53's 26,000 was its done line, and the cap stays 30,000
+    assert size(text, PRODUCTION) == SECTION_V1_724 == SECTION_V1_719 + ADDED_V1_724 < PRODUCTION_CAP == 30_000
+    assert PRODUCTION_CAP - SECTION_V1_724 == 3_680
+    # the paragraph is in LATER, so the section less LATER keeps v1.719's bytes
+    assert size(without_later(text), PRODUCTION) == WITHOUT_LATER_V1_719 == 17_425
+    assert "v1." not in paragraph(WORKFLOW_LEAD)

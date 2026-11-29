@@ -383,7 +383,7 @@ def test_readme_layout_names_the_command_and_no_transcript_runs_it():
     readme = (ROOT / "README.md").read_text(encoding="utf-8")
     assert ("  cli.py        model-routing select | calibrate | report | demo | evaluate | delegate | plan | promote "
             "| pairs | drift | consensus-labels | select-pair | select-workflow\n") in readme
-    assert "$ model-routing select-workflow" not in readme   # row CHAIN1g adds the transcript
+    assert "$ model-routing select-workflow" not in readme   # row CHAIN1h adds the transcript (v1.724)
 
 
 def test_design_and_changelog_state_v1_721():
