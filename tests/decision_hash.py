@@ -15,9 +15,10 @@ import json
 # under 1e3 (a double's spacing reaches 1e-12 near 1e4); a bound is in [0, 1] and every pinned
 # cost per success is far under 1 USD (review iter-441 nit 2)
 BOUND_DIGITS = 12
-# a decision's bound, a delegation decision's two, and the cost per success divided by one
+# a decision's bound, a delegation decision's two, and the cost per success divided by one;
+# from v1.715 (row CI36) `promote --json`'s paired limit and `drift --json`'s two Wilson bounds too
 BOUND_KEYS = frozenset({"quality_lb", "parent_quality_lb", "delegate_quality_lb",
-                        "expected_cost_per_success_usd"})
+                        "expected_cost_per_success_usd", "lower_bound", "all_time_lb", "window_lb"})
 # `NormalDist().inv_cdf(0.975)` on the machine that wrote v1.591's tests and on the CI runners
 PLATFORM_Z = (1.9599639845400534, 1.9599639845400536)
 

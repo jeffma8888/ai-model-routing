@@ -360,13 +360,22 @@ def test_a_new_pin_without_the_helper_is_found_even_over_two_lines(tmp_path):
     assert json_hash_sites(tmp_path) == [("test_new.py", "return hashlib.sha256(")]
 
 
+def test_neutral_rounds_promote_s_and_drift_s_bounds_from_v1_715():
+    """DESIGN 4.3 v1.715 (row CI36): a paired limit may be negative, and a value that is no float stays."""
+    x = -0.12345678901234567
+    value = {"lower_bound": x, "p_value": 0.123456789012345, "rows": [{"all_time_lb": -x, "window_lb": None}]}
+    assert neutral(value) == {"lower_bound": -0.123456789012, "p_value": 0.123456789012345,
+                              "rows": [{"all_time_lb": 0.123456789012, "window_lb": None}]}
+
+
 def test_neutral_rounds_each_bound_key_at_any_depth_and_nothing_else():
     x = 0.12345678901234567
     value = {"routing_cost": x, "parent_quality_lb": x, "delegate_quality_lb": None,
              "expected_cost_per_success_usd": x, "trials": 3,
              "candidates": ({"quality_lb": x, "list_cost": x}, [{"quality_lb": 0.0}])}
     assert BOUND_DIGITS == 12 and BOUND_KEYS == {
-        "quality_lb", "parent_quality_lb", "delegate_quality_lb", "expected_cost_per_success_usd"}
+        "quality_lb", "parent_quality_lb", "delegate_quality_lb", "expected_cost_per_success_usd",
+        "lower_bound", "all_time_lb", "window_lb"}  # the last three from v1.715 (row CI36)
     assert neutral(value) == {
         "routing_cost": x, "parent_quality_lb": 0.123456789012, "delegate_quality_lb": None,
         "expected_cost_per_success_usd": 0.123456789012, "trials": 3,
