@@ -586,6 +586,14 @@ def _workflow_object(candidate, product) -> dict:
     return data
 
 
+def _shown_products(decision, stats) -> list:
+    """Each candidate's ``step_bound_product`` as the command shows it (DESIGN 10 v1.722): None (``n/a``,
+    ``null``) for a ``steps_changed`` one and for one with a step at 0 trials on its own task key, where
+    ``select_workflow`` gives 0.0 (4.8 v1.711); each step read with ``Stats.get``, never a combination."""
+    return [None if product is None or any(stats.get(step, route)[1] == 0 for step, route in c.routes)
+            else product for c, product in zip(decision.candidates, decision.step_bound_products)]
+
+
 def _cmd_select_workflow(args) -> int:
     """DESIGN 10 v1.721: ``Router.select_workflow`` on the command line; no registry, priors or policy."""
     tasks = load_tasks(args.tasks)
@@ -601,7 +609,7 @@ def _cmd_select_workflow(args) -> int:
         print(f"error: {exc}", file=sys.stderr)
         print(_workflow_table(exc.candidates), file=sys.stderr)
         return EXIT_NO_MODEL
-    products = decision.step_bound_products
+    products = _shown_products(decision, stats)
     if args.json:
         candidates = [_workflow_object(c, p) for c, p in zip(decision.candidates, products)]
         chosen = candidates[decision.candidates.index(decision.chosen)]
