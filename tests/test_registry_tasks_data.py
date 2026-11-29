@@ -56,8 +56,9 @@ def test_registry_load_accepts_metadata_sources_aliases_and_preserves_order(writ
         ]})
     registry = Registry.load(path)
     assert [m.id for m in registry.models] == ["fiction/z", "fiction/a"]
+    # from v1.716 a row without `price_as_of` takes the file's `as_of` (DESIGN 4.1 v1.716)
     assert registry.get("fiction/z") == Model("fiction/z", "z", 1.5, 4.0, 12000,
-                                              {"endpoint": "z-wire"})
+                                              {"endpoint": "z-wire"}, price_as_of="2026-01-01")
     assert registry.get("fiction/a").aliases == {}
 
 

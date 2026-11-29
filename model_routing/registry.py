@@ -22,6 +22,26 @@ _HOUR_KEYS = ("usd_per_hour", "tokens_per_hour_in", "tokens_per_hour_out", "util
 _CACHE_PRICES = ("price_cached_in", "price_cache_write")
 
 
+def _as_day(today) -> date:
+    """``today`` as a date: a datetime counts as its own date, any other type raises TypeError."""
+    if isinstance(today, datetime):  # before the date check: datetime is a date subclass
+        return today.date()
+    if not isinstance(today, date):
+        raise TypeError(f"today must be a datetime.date, got {type(today).__name__}")
+    return today
+
+
+def _file_day(value) -> Optional[str]:
+    """A file's top-level ``as_of`` if it names a real YYYY-MM-DD day, else None (DESIGN 4.1 v1.716)."""
+    if not isinstance(value, str) or not _ISO_DAY.fullmatch(value):
+        return None
+    try:
+        date.fromisoformat(value)
+    except ValueError:
+        return None
+    return value
+
+
 def _is_price(value) -> bool:
     return (isinstance(value, (int, float)) and not isinstance(value, bool)
             and math.isfinite(value) and value >= 0)
@@ -217,6 +237,7 @@ class Model:
     regions: Tuple[str, ...] = ()
     zero_data_retention: Optional[bool] = None
     cache_ttl_s: Optional[float] = None
+    price_as_of: Optional[str] = None  # DESIGN 4.1 v1.716
 
     def __post_init__(self):
         if not isinstance(self.pricing_basis, str) or self.pricing_basis not in _PRICING_BASES:
@@ -279,14 +300,15 @@ class Model:
             if name != variant.name or not base or "@" in base:
                 raise ValueError(f"model id {self.id!r} must be <base>@{variant.name}, its "
                                  "base non-empty and holding no '@'")
-        value = self.price_valid_until
-        if value is not None:
-            if not isinstance(value, str) or not _ISO_DAY.fullmatch(value):
-                raise ValueError(f"price_valid_until must be a YYYY-MM-DD string, got {value!r}")
-            try:
-                date.fromisoformat(value)
-            except ValueError:
-                raise ValueError(f"price_valid_until is not a real day: {value!r}") from None
+        for name in ("price_valid_until", "price_as_of"):  # DESIGN 4.1 v1.15 and v1.716
+            value = getattr(self, name)
+            if value is not None:
+                if not isinstance(value, str) or not _ISO_DAY.fullmatch(value):
+                    raise ValueError(f"{name} must be a YYYY-MM-DD string, got {value!r}")
+                try:
+                    date.fromisoformat(value)
+                except ValueError:
+                    raise ValueError(f"{name} is not a real day: {value!r}") from None
         tiers = self.price_tiers
         if not isinstance(tiers, tuple):
             raise ValueError(f"price_tiers must be a tuple of PriceTier, got {tiers!r}")
@@ -321,13 +343,17 @@ class Model:
 
     def price_expired(self, today: date) -> bool:
         """Return True when the stated price end date is before ``today``."""
-        if isinstance(today, datetime):  # before the date check: datetime is a date subclass
-            today = today.date()
-        elif not isinstance(today, date):
-            raise TypeError(f"today must be a datetime.date, got {type(today).__name__}")
+        today = _as_day(today)
         if self.price_valid_until is None:
             return False
         return today > date.fromisoformat(self.price_valid_until)
+
+    def price_age_days(self, today: date) -> Optional[int]:
+        """Whole days from ``price_as_of`` to ``today``, None without a date (DESIGN 4.1 v1.716)."""
+        today = _as_day(today)
+        if self.price_as_of is None:
+            return None
+        return (today - date.fromisoformat(self.price_as_of)).days
 
     def cost(self, input_tokens: int, output_tokens: int, *, cached_input_tokens: int = 0,
              cache_write_tokens: int = 0) -> float:
@@ -521,6 +547,7 @@ class Registry:
         raw = json.loads(Path(path).read_text(encoding="utf-8"))
         if not isinstance(raw, dict) or not isinstance(raw.get("models"), list):
             raise ValueError(f"{path}: expected an object with a 'models' list")
+        file_day = _file_day(raw.get("as_of"))  # DESIGN 4.1 v1.716: never an error
         rows_by_id = {}
         for row in raw["models"]:  # a fine-tune row's base may come after it (DESIGN 4.1 v1.582)
             if isinstance(row, dict) and "id" in row:
@@ -549,6 +576,8 @@ class Registry:
                     regions=_load_regions(row.get("regions")),  # DESIGN 4.1 v1.622
                     zero_data_retention=row.get("zero_data_retention"),
                     cache_ttl_s=row.get("cache_ttl_s"),  # DESIGN 4.1 v1.697: as is, so "300" raises
+                    # DESIGN 4.1 v1.716: a present key as is (null is no date), an absent one the file's day
+                    price_as_of=row["price_as_of"] if "price_as_of" in row else file_day,
                 )
                 if "@" in base.id:
                     raise ValueError("a row id must not hold '@', which joins a model and "
@@ -572,6 +601,17 @@ class Registry:
     def expired_prices(self, today: date) -> Tuple[Model, ...]:
         """The models whose stated price end date is before ``today``, in file order."""
         return tuple(model for model in self._models if model.price_expired(today))
+
+    def stale_prices(self, today: date, max_age_days: int) -> Tuple[Model, ...]:
+        """The dated models whose price was read more than ``max_age_days`` before ``today``,
+        in file order (DESIGN 4.1 v1.716)."""
+        if not isinstance(max_age_days, int) or isinstance(max_age_days, bool):
+            raise TypeError(f"max_age_days must be an int, got {type(max_age_days).__name__}")
+        if max_age_days < 0:
+            raise ValueError(f"max_age_days must be at least 0, got {max_age_days}")
+        today = _as_day(today)
+        return tuple(model for model in self._models
+                     if model.price_as_of is not None and model.price_age_days(today) > max_age_days)
 
     def get(self, model_id: str) -> Model:
         """Return the model with this ID; raise ``KeyError`` if unknown."""
