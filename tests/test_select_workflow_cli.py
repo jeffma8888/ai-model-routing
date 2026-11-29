@@ -7,6 +7,10 @@ decision as an object; with none admitted it exits 3 with the table on stderr. I
 priors or policy, and writes no file. The fixture: tasks `draft` and `check`, workflow `review` over
 them at bar 0.8 and 30 runs, and four combinations, one below the bar, one short of 30 runs and two
 admitted, the cheaper per run at the lower bound.
+
+DESIGN 10 and 4.8 v1.722 (row T44, review iter-585): a combination with a step at 0 trials of its own shows
+its step-bound product as `n/a`, `null` in `--json`, where `select_workflow` gives 0.0, and a stats file
+that is not JSON is checked after the workflow and before the flavor, with the line `select` gives it.
 """
 
 import contextlib
@@ -203,6 +207,48 @@ def test_a_changed_step_and_a_combination_with_no_runs_print_n_a(tmp_path):
     assert data["candidates"][2]["mean_cost_usd"] is None
 
 
+def no_product(text, rows):
+    """`text` with the `step_bound_product` cell of each table row in `rows` (0 to 3) shown as `n/a`."""
+    lines = text.split("\n")
+    for index in rows:
+        line = lines[9 + index]
+        lines[9 + index] = line[:66] + "n/a".ljust(18) + line[84:]
+    return "\n".join(lines)
+
+
+def test_the_product_cells_sit_where_no_product_writes():
+    assert [line[66:84].rstrip() for line in TEXT.split("\n")[9:13]] == ["0.460", "0.670", "0.546", "0.795"]
+
+
+def test_a_step_route_with_no_trials_of_its_own_shows_no_product(tmp_path):
+    # DESIGN 10 v1.722: `check=v/strong` has no step trials, so the two rows that run it show `n/a`, where
+    # select_workflow's own product is 0.0 (4.8 v1.711); the other two rows and the pick keep their bytes
+    make_files(tmp_path)
+    write_stats(tmp_path / "stats.json", steps={k: v for k, v in STEPS.items() if k != ("check", "v/strong")})
+    assert pick(tmp_path) == (0, no_product(TEXT, (1, 3)), "")
+    d = decision(tmp_path, "cost_effective")
+    assert (d.step_bound_products[1], d.step_bound_products[3]) == (0.0, 0.0)
+    data = json.loads(pick(tmp_path, "review", "--json")[1])
+    assert [c["step_bound_product"] for c in data["candidates"]] == [
+        d.step_bound_products[0], None, d.step_bound_products[2], None]
+    assert data["chosen"]["step_bound_product"] is None
+
+
+@pytest.mark.parametrize("flavor", FLAVORS)
+def test_a_stats_file_of_whole_runs_alone_shows_no_product(tmp_path, flavor):
+    # what Stats.save gives from run lines alone: every product is n/a and the pick is unchanged
+    make_files(tmp_path)
+    write_stats(tmp_path / "stats.json", steps={})
+    code, out, err = pick(tmp_path, "review", "--flavor", flavor)
+    (tmp_path / "full").mkdir()
+    full = pick(make_files(tmp_path / "full"), "review", "--flavor", flavor)[1]   # steps of 40 trials
+    assert (code, err) == (0, "")
+    assert out == no_product(full, (0, 1, 2, 3)) and "0.000" not in out
+    assert decision(tmp_path, flavor).step_bound_products == (0.0, 0.0, 0.0, 0.0)
+    data = json.loads(pick(tmp_path, "review", "--flavor", flavor, "--json")[1])
+    assert [c["step_bound_product"] for c in data["candidates"]] == [None] * 4
+
+
 # --- exit 3 --------------------------------------------------------------------------------------
 
 NO_PRODUCT = (   # the routes column is as wide as its widest cell, 29 here, as select's table is
@@ -290,6 +336,24 @@ def test_the_tasks_file_is_read_before_the_workflows_file(tmp_path):
     assert "t.json" in err and "w.json" not in err and err.count("\n") == 1
 
 
+@pytest.mark.parametrize("workflow, more, first", [
+    ("review", [], "stats"),                       # a known workflow: the stats file's line
+    ("nope", [], "workflow"),                      # WORKFLOW is checked before the stats file is read
+    ("review", ["--flavor", "cheap"], "stats"),    # the stats file is read before the flavor is checked
+])
+def test_a_stats_file_that_is_not_json_comes_after_the_workflow_and_before_the_flavor(files, workflow, more,
+                                                                                     first):
+    # DESIGN 10 v1.722: the stats file is read as `select` reads it, so its line is select's for that file
+    (files / "bad.json").write_text("{", encoding="utf-8")
+    code, out, err = pick(files, workflow, *more, stats="bad.json")
+    assert (code, out) == (2, "")
+    select = run(["select", "draft", "--tasks", str(files / "tasks.json"), "--stats", str(files / "bad.json")])
+    assert select[:2] == (2, "") and select[2].startswith("error: ") and select[2].count("\n") == 1
+    unknown = f"error: unknown workflow: 'nope' (not in {files / 'workflows.json'})\n"
+    assert err == (select[2] if first == "stats" else unknown)
+    assert ("cheap" in err, "bad.json" in err) == (False, False)
+
+
 def test_no_price_warning_on_an_expired_registry(files):
     # the command reads no registry, so the packaged prices' end dates never print a warning
     code, out, err = run(["select-workflow", "review", *base(files)])
@@ -315,7 +379,27 @@ def test_design_and_changelog_state_v1_721():
     assert DIAGNOSTIC in ten
     four = design[design.index("\n### 4.8 "):design.index("\n## 5. ")]
     assert four.count("\n- v1.721 the command (row CHAIN1e, the first part of row CHAIN1d): ") == 1
-    assert re.match(r"Status: v1\.(\d+), ", design.splitlines()[2])
+    status = re.match(r"Status: v1\.(\d+), ", design.splitlines()[2])
+    assert status and int(status.group(1)) >= 721   # v1.722 (row T44, review iter-585 nit 5)
     changelog = (ROOT / "CHANGELOG.md").read_text(encoding="utf-8").splitlines()
     assert sum(line.startswith("- v1.721 (2026-11-29): spec, code and tests (4.8, 10, row CHAIN1e, the first "
                                "part of row CHAIN1d). ") for line in changelog) == 1
+
+
+def test_design_and_changelog_state_v1_722():
+    design = (ROOT / "DESIGN.md").read_text(encoding="utf-8")
+    ten = design[design.index("\n## 10. CLI "):design.index("\n## 11. ")]
+    for opening in ("\n  - v1.722 (row T44, review iter-585 should-fix 1): ",
+                    "\n  - v1.722 (row T44, review iter-585 nit 6): ",
+                    "\n  - v1.722 tests (row T44, review iter-585 should-fix 2 and nit 5): "):
+        assert ten.count(opening) == 1
+    assert ("`step_bound_product` (3 decimals, `n/a` for a `steps_changed` combination and, from v1.722, for one "
+            "with a step at 0 trials of its own)") in ten
+    four = design[design.index("\n### 4.8 "):design.index("\n## 5. ")]
+    assert four.count("\n  - v1.722 (row T44): cli.py also reads each step's own counts with "
+                      "`Stats.get(step, route)`, ") == 1
+    status = re.match(r"Status: v1\.(\d+), ", design.splitlines()[2])
+    assert status and int(status.group(1)) >= 722
+    changelog = (ROOT / "CHANGELOG.md").read_text(encoding="utf-8").splitlines()
+    assert sum(line.startswith("- v1.722 (2026-11-29): spec, code and tests (4.8, 10, row T44, review "
+                               "iter-585). ") for line in changelog) == 1
