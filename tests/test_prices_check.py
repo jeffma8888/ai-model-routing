@@ -187,6 +187,45 @@ def test_cost_blind_lists_no_task_for_a_lower_price(files):
     assert out.endswith(f"current:  {files['current']}\nflavor:   cost_blind\n\nno task's primary changes\n")
 
 
+def test_a_route_change_alone_exits_3_on_a_fresh_dated_registry(files):
+    fresh = write(files["dir"] / "fresh.json", current_registry(b_in=2.0, b_out=8.0))
+    assert all(m.price_as_of is not None for m in Registry.load(fresh).models)
+    assert Registry.load(fresh).stale_prices(date(2026, 12, 31), 90) == ()
+    code, out, err = run(["prices", "--check", "--registry", fresh, "--today", DAY] + routes(files))
+    assert (code, err) == (3, "")
+    assert out == (HEAD.format(path=fresh, days=90) + "no stale or undated price\n\n"
+                   f"current:  {files['current']}\nflavor:   cost_effective\n\n"
+                   "task  primary  current_primary\n"
+                   "----  -------  ---------------\n"
+                   "t1    v/a      v/b\n")
+
+
+def test_a_task_no_model_clears_is_listed_as_none_then_the_model_the_current_file_adds(files):
+    stats = Stats.load(files["stats"])
+    stats.add("t4", "v/d", 95, 100)
+    stats_path = files["dir"] / "stats-d.json"
+    stats.save(stats_path)
+    tasks = json.loads(Path(files["tasks"]).read_text(encoding="utf-8"))
+    tasks["tasks"].append(dict(tasks["tasks"][0], name="t4"))
+    tasks_path = write(files["dir"] / "tasks-d.json", tasks)
+    fresh = write(files["dir"] / "fresh.json", current_registry(b_in=2.0, b_out=8.0))
+    adding = current_registry(b_in=2.0, b_out=8.0)
+    adding["models"].append(model("v/d", "y", 1.5, 6.0))
+    adding_path = write(files["dir"] / "adding.json", adding)
+    code, out, err = run(["prices", "--check", "--registry", fresh, "--today", DAY, "--current", adding_path,
+                          "--tasks", tasks_path, "--stats", str(stats_path), "--priors", files["priors"]])
+    assert (code, err) == (3, "")
+    assert out == (HEAD.format(path=fresh, days=90) + "no stale or undated price\n\n"
+                   f"current:  {adding_path}\nflavor:   cost_effective\n\n"
+                   "task  primary  current_primary\n"
+                   "----  -------  ---------------\n"
+                   "t4    none     v/d\n")
+    tasks, stats = load_tasks(tasks_path), Stats.load(stats_path)
+    with pytest.raises(NoModelClearsBar):
+        Router(Registry.load(fresh), tasks, stats, None).select("t4")
+    assert Router(Registry.load(adding_path), tasks, stats, None).select("t4").primary == "v/d"
+
+
 # --- bad input ---------------------------------------------------------------------------------------------
 
 NEEDS_CURRENT = ("error: --flavor, --tasks, --stats and --priors need --current: prices --check reads them only to "
@@ -227,6 +266,17 @@ def test_a_bad_file_exits_2_before_anything_is_printed(files):
         code, out, err = run(["prices", "--check", "--today", DAY] + argv)
         assert (code, out) == (2, ""), argv
         assert len(err.splitlines()) == 1 and err.startswith("error: "), argv
+
+
+@pytest.mark.parametrize("option", ["--stats", "--priors"])
+def test_a_stats_or_priors_file_of_bad_json_exits_2_before_anything_is_printed(files, option):
+    bad = files["dir"] / "bad.json"
+    bad.write_text("{", encoding="utf-8")
+    argv = routes(files)
+    argv[argv.index(option) + 1] = str(bad)
+    code, out, err = run(["prices", "--check", "--registry", files["old"], "--today", DAY] + argv)
+    assert (code, out) == (2, "")
+    assert len(err.splitlines()) == 1 and err.startswith("error: ")
 
 
 # --- the spec and the note ---------------------------------------------------------------------------------
