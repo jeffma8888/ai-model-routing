@@ -120,7 +120,8 @@ import re
 from pathlib import Path
 
 import pytest
-from test_readme_production import PRODUCTION, PRODUCTION_CAP, anchors, paragraphs, section_lines, size, slug
+from test_readme_production import (PRODUCTION, PRODUCTION_CAP, anchors, cap_problems, link_problems, padded,
+                                    paragraphs, section_lines, size, slug)
 
 ROOT = Path(__file__).resolve().parents[1]
 PROMOTE_LEAD = "Judge a challenger route against the current one only on the items both were graded on. "
@@ -2180,10 +2181,11 @@ def test_the_v1_694_paragraph_and_the_section_at_its_bytes():
     # v1.703 (row CACHE3d) appends LATER's twelfth entry, its paragraph right after this one
     assert LATER[10] == (CACHE_MISS_LEAD, ADDED_V1_694) and len(LATER) == 13
     assert len(paragraph(CACHE_MISS_LEAD).encode("utf-8")) == CACHE_MISS_BYTES_V1_694 <= CACHE_MISS_CAP_V1_694
-    # LATER's eleventh entry, not the section's last paragraph: it sits right after the prompt-cache one
+    # LATER's eleventh entry, not the section's last paragraph: it sits right after the prompt-cache one, and from
+    # v1.727 (row DOC55) the delegation-follow one ends the section again (review iter-593 nit 2)
     found = paragraphs(text, PRODUCTION)
     at = found.index(paragraph(CACHE_MISS_LEAD))
-    assert found[at - 1].startswith(CACHE_LEAD) and paragraphs(read("README.md"), WORKFLOWS)[0].startswith(WORKFLOW_LEAD)
+    assert found[at - 1].startswith(CACHE_LEAD) and found[-1].startswith(FOLLOW_LEAD)
     # the section is pinned to its bytes, so a later change to it restates this test (review iter-531 nit 2):
     # v1.703 (row CACHE3d) adds its paragraph after this one
     assert size(text, PRODUCTION) + MOVED_V1_727 - ADDED_V1_725 - GROWN_V1_726 - ADDED_V1_724 + CUT_V1_717 + CUT_V1_719 - ADDED_V1_703 == SECTION_V1_694 == SECTION_V1_690 + ADDED_V1_694 < PRODUCTION_CAP
@@ -2234,7 +2236,7 @@ def test_the_v1_703_paragraph_and_the_section_at_its_bytes():
     found = paragraphs(text, PRODUCTION)
     at = found.index(paragraph(SESSION_LEAD))
     assert found[at - 1].startswith(CACHE_MISS_LEAD) and found[at + 1].startswith(BUDGET_LEAD)
-    assert paragraphs(text, WORKFLOWS)[1].startswith(EXAMPLE_LEAD_V1_725)   # v1.725 after the v1.724 one, in WORKFLOWS
+    assert found[-1].startswith(FOLLOW_LEAD)   # from v1.727 (row DOC55) it ends the section again (review iter-593 nit 2)
     # the section is pinned to its bytes, so a later change to it restates this test (review iter-531 nit 2)
     assert size(text, PRODUCTION) + MOVED_V1_727 - ADDED_V1_725 - GROWN_V1_726 - ADDED_V1_724 + CUT_V1_717 + CUT_V1_719 == SECTION_V1_703 == SECTION_V1_694 + ADDED_V1_703 < PRODUCTION_CAP == 30_000
     assert PRODUCTION_CAP - SECTION_V1_703 == 1_359
@@ -2948,7 +2950,7 @@ def test_the_v1_724_paragraph_and_the_section_at_its_bytes():
 SECTION_V1_725 = 28_746
 
 
-def test_the_v1_725_example_ends_the_section_at_its_bytes():
+def test_the_v1_725_example_ends_the_workflow_section_at_its_bytes():
     text = read("README.md")
     found = paragraphs(text, WORKFLOWS)   # from v1.727 (row DOC55)
     lead = moved_paragraph(EXAMPLE_LEAD_V1_725)
@@ -3008,6 +3010,10 @@ def test_the_v1_727_checks_fail_on_the_v1_726_readme():
     assert old != text and size(old, PRODUCTION) == SECTION_V1_725 + GROWN_V1_726 == 28_981
     with pytest.raises(ValueError):
         section_lines(old, WORKFLOWS)
+    # the Quickstart's new link is checked against its heading (review iter-593 nit 4)
+    assert [p for p in link_problems(old) if p not in link_problems(text)] == [
+        "#route-each-step-of-a-workflow: no such heading"]
+    assert "#route-each-step-of-a-workflow: no such heading" not in link_problems(text)
     # a byte more in the moved text changes its hash and its section's bytes
     more = text.replace("\n\n" + WORKFLOW_LEAD, "\n\n" + WORKFLOW_LEAD + " ", 1)
     assert hashlib.sha256(moved_text(more).encode("utf-8")).hexdigest() != MOVED_SHA256_V1_727
@@ -3024,7 +3030,11 @@ def test_design_states_v1_727_and_the_changelog_the_version():
                  "within row DOC53's 26,000 again and 4,149 under v1.629's 30,000-byte cap, which stays",
                  "the new section is 3,164 bytes", "under a cap of its own of 5,000 bytes",
                  "Moving them kept every clause, so there is no pointer paragraph and no dropped-clause list",
-                 "(review iter-589 nit 7)", "No package module, evidence file or README transcript changes."):
+                 "(review iter-589 nit 7)", "No package module, evidence file or README transcript changes.",
+                 # v1.728 (row DOC55a, review iter-593 nit 6 and should-fix 2)
+                 "The v1.724 paragraph goes with the example the row names, since the example alone, 2,533 bytes "
+                 "with its blank lines, would leave the section at 26,448 bytes, over row DOC53's 26,000.",
+                 "(tests/test_readme_trim.py `WORKFLOWS_CAP`; what its room holds, v1.728)"):
         assert mine.count(kept) == 1, kept
     lines = five2.splitlines()
     assert lines[lines.index(mine) - 1].startswith("- v1.726 README examples calibrate once (row CHAIN1i, ")
@@ -3037,4 +3047,68 @@ def test_design_states_v1_727_and_the_changelog_the_version():
     [line] = [x for x in read("CHANGELOG.md").splitlines() if x.startswith("- v1.727 (")]
     assert line.startswith("- v1.727 (2026-11-29): docs and tests (5.2, row DOC55, ")
     assert line.count("so that section is 25,851 bytes, 4,149 under its 30,000-byte cap") == 1
+    # v1.728 (review iter-593 should-fix 1): the new section's bytes are a size, not room
+    assert line.count(", and the new one is 3,164 bytes, under a cap of 5,000; ") == 1
+    assert "3,164 under" not in line
+    assert len(line.encode("utf-8")) <= 600
+
+
+# --- v1.728 (row DOC55a, review iter-593 should-fix 1 and 2, nits 1 to 6): the workflow section's room -------------
+
+# what the cap's room holds: one paragraph of at most v1.724's cap, with its blank line, for each of CHAIN2, CHAIN3 and
+# CHAIN4, but not a fourth, nor a second example of v1.725's size, so a row that adds a transcript raises the cap first
+WORKFLOWS_ROOM_V1_728, LATER_ROWS_V1_728 = 1_836, 3
+
+
+def test_the_v1_728_room_holds_three_paragraphs_and_no_second_example():
+    text = read("README.md")
+    assert WORKFLOWS_CAP - size(text, WORKFLOWS) == WORKFLOWS_CAP - WORKFLOWS_V1_727 == WORKFLOWS_ROOM_V1_728
+    one = WORKFLOW_CAP_V1_724 + 2
+    assert LATER_ROWS_V1_728 * one == 1_806 <= WORKFLOWS_ROOM_V1_728 < (LATER_ROWS_V1_728 + 1) * one
+    assert MOVED_EXAMPLE_V1_727 == 2_533 > WORKFLOWS_ROOM_V1_728
+    # review iter-593 nit 6: the example alone would have left the production section over row DOC53's target
+    assert SECTION_V1_725 + GROWN_V1_726 - MOVED_EXAMPLE_V1_727 == 26_448 > DOC53_TARGET
+    assert size(text, PRODUCTION) == SECTION_V1_727 == 25_851
+
+
+def test_the_workflow_cap_fails_one_byte_over():
+    # review iter-593 nit 5: as tests/test_readme_production.py does for the production cap
+    text = read("README.md")
+    at = padded(text, WORKFLOWS, WORKFLOWS_CAP - size(text, WORKFLOWS))
+    assert size(at, WORKFLOWS) == WORKFLOWS_CAP and cap_problems(at, WORKFLOWS_CAP, WORKFLOWS) == []
+    over = padded(at, WORKFLOWS, 1)
+    assert size(over, WORKFLOWS) == WORKFLOWS_CAP + 1
+    assert cap_problems(over, WORKFLOWS_CAP, WORKFLOWS) == [
+        f"`{WORKFLOWS}` is {WORKFLOWS_CAP + 1:,} bytes, over its {WORKFLOWS_CAP:,}-byte cap"]
+    # the padding lands in the workflow section only
+    assert size(over, PRODUCTION) == size(text, PRODUCTION) and moved_text(over).endswith(moved_text(text))
+
+
+def test_design_states_v1_728_and_the_changelog_the_version():
+    design = read("DESIGN.md")
+    five2 = subsection(design, "### 5.2 ")
+    [mine] = [line for line in five2.splitlines() if line.startswith("- v1.728 README workflow section's room (row DOC55a, ")]
+    for kept in ("the 5,000-byte cap of `## Route each step of a workflow` (v1.727) is the 3,164 bytes the move left there "
+                 "and 1,836 bytes of room",
+                 "which holds a paragraph of at most v1.724's 600 bytes, with its blank line, for each of the three later "
+                 "rows on workflows v1.727 names (CHAIN2, CHAIN3 and CHAIN4; 3 x 602 = 1,806), but not a fourth, nor a "
+                 "second example of v1.725's size (2,533 bytes with v1.726's clause)",
+                 "so a row that puts a transcript in the section states a higher cap in this subsection first",
+                 "\"the new one is 3,164 bytes, under a cap of 5,000\"",
+                 "the Status line says the production section is within 26,000 bytes again",
+                 "No README byte, package module, evidence file or README transcript changes."):
+        assert mine.count(kept) == 1, kept
+    lines = five2.splitlines()
+    assert lines[lines.index(mine) - 1].startswith("- v1.727 README workflow section (row DOC55, ")
+    assert len(mine.encode("utf-8")) <= 6_000 and mine.isascii()
+    # review iter-593 nit 1: the Status clause says what v1.727's bullet says
+    status = design.splitlines()[2]
+    assert int(re.match(r"Status: v1\.(\d+), ", status)[1]) >= 728
+    if status.startswith("Status: v1.728, "):
+        assert status.count("right after `## Running it in production`, which is within 26,000 bytes again (row DOC55); ") == 1
+        assert "25,851 bytes again" not in status
+    [line] = [x for x in read("CHANGELOG.md").splitlines() if x.startswith("- v1.728 (")]
+    assert line.startswith("- v1.728 (2026-11-29): docs and tests (5.2, row DOC55a, review iter-593 should-fix 1 and 2, ")
+    assert line.count("states what its 1,836 bytes of room hold") == 1
+    assert line.endswith(" README.md and every evidence file keep their bytes.")
     assert len(line.encode("utf-8")) <= 600

@@ -219,7 +219,7 @@ def test_the_measure_reads_the_heading_through_the_line_before_the_next_section(
 
 # --- the move -------------------------------------------------------------------------------
 
-def test_the_new_section_follows_monitoring_and_precedes_evidence():
+def test_the_new_section_follows_monitoring_and_precedes_the_workflow_section():
     heads = [line for line in read("README.md").splitlines() if line.startswith("## ")]
     at = heads.index(PRODUCTION)
     # v1.727 (row DOC55): the workflow paragraph and example move to a section of their own right after this one

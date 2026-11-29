@@ -197,7 +197,7 @@ def test_the_quickstart_names_the_three_files():
                       "(used in [Route each step of a workflow](#route-each-step-of-a-workflow)).") == 1
 
 
-def test_the_sentence_and_the_two_transcripts_end_the_section():
+def test_the_sentence_and_the_two_transcripts_end_the_workflow_section():
     text = read("README.md")
     found = paragraphs(text, WORKFLOWS)   # v1.727 (row DOC55): the example's own section, after the production one
     at = found.index(LEAD)
