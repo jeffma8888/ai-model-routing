@@ -153,8 +153,10 @@ def test_the_commands_run_on_the_demo_output(out, tmp_path):
 
 # --- README (5.2 v1.725) -------------------------------------------------------------------------------------------
 
+# restated at v1.726 (row CHAIN1i): the sentence says the example calibrates once and why (tests/test_calibrate_once_docs.py)
 LEAD = ("After `model-routing demo --out ./demo-run` these two commands pick a route per step for its `demo_review` "
-        "workflow from 60 runs of each of three combinations, calibrating into a stats file of their own. "
+        "workflow from 60 runs of each of three combinations, calibrating once into a stats file of their own "
+        "(`calibrate` adds to `workflow-stats.json`, and a new demo run keeps it, so delete it before a rerun). "
         "`demo/birch-nano` at both steps passes 42 runs, under the 0.8 bar, so `cost_effective` takes it for the first "
         "step with `demo/atlas-mid` for the second, at about half the cost per run of `demo/atlas-mid` at both:")
 CALIBRATE = ("$ model-routing calibrate --results demo-run/workflow-runs.jsonl --stats demo-run/workflow-stats.json "

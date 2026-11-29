@@ -1,0 +1,180 @@
+"""DESIGN 5.2 v1.726 (row CHAIN1i, review iter-589 should-fix 1): README's two demo examples calibrate once.
+
+`calibrate` merges a results file into the stats file it names (DESIGN 10) and `--outcomes` appends to its file
+(10 v1.602), so the promote example's `calibrate` transcript (5.2 v1.605) and the workflow example's (5.2 v1.725) hold
+only on a first run, and a new demo run keeps their files, none being in `demo.OUTPUTS`. Each example's sentence says
+so. These tests run each example's commands twice on a fresh demo and pin the second run's counts, each the first
+run's doubled (the transcripts' 42, 57 and 59 of 60 runs; 286, 274, 218 and 273 of 300 items), with each bound taken
+from `wilson_lower_bound` and its four decimals written out, and what `select-workflow` and `promote` print after it.
+gates.py and tests/test_readme.py check each first run against the transcripts byte for byte.
+"""
+
+import contextlib
+import hashlib
+import io
+import json
+from pathlib import Path
+
+from test_readme_production import PRODUCTION, PRODUCTION_CAP, paragraphs, size
+from test_readme_trim import GROWN_V1_726, PROMOTE_GROWN_V1_726, SECTION_V1_725, WORKFLOW_GROWN_V1_726
+
+from model_routing import demo, run_demo
+from model_routing.cli import main
+from model_routing.stats import wilson_lower_bound
+
+ROOT = Path(__file__).resolve().parents[1]
+KEPT = ("paired-stats.json", "paired.jsonl", "workflow-stats.json")
+OUTCOMES_SHA256 = "5490bfdc336c30558f21dfd2e047fc5af923399ed9239f33ac10b9105c6918ec"   # README's promote transcript
+PROMOTE_OLD = ("calibrating into a stats file of their own so that the demo's `stats.json` does not count the set "
+               "twice:")
+PROMOTE_NEW = ("calibrating once into a stats file of their own so that the demo's `stats.json` does not count the set "
+               "twice (`calibrate` adds to `paired-stats.json` and `paired.jsonl`, and a new demo run keeps both, so "
+               "delete them before a rerun):")
+WORKFLOW_OLD = "calibrating into a stats file of their own. "
+WORKFLOW_NEW = ("calibrating once into a stats file of their own (`calibrate` adds to `workflow-stats.json`, and a new "
+                "demo run keeps it, so delete it before a rerun). ")
+
+
+def read(name):
+    return (ROOT / name).read_text(encoding="utf-8")
+
+
+def run(args):
+    buffer = io.StringIO()
+    with contextlib.redirect_stdout(buffer):
+        code = main(args)
+    return code, buffer.getvalue()
+
+
+def calibrate_workflow(out):
+    """README's workflow `calibrate` command, the demo folder for `demo-run`."""
+    return run(["calibrate", "--results", str(out / "workflow-runs.jsonl"), "--stats", str(out / "workflow-stats.json"),
+                "--workflows", str(out / "workflows.json")])
+
+
+def calibrate_promote(out):
+    """README's promote example's `calibrate` command, the demo folder for `demo-run`."""
+    return run(["calibrate", "--results", str(out / "outcomes.jsonl"), "--stats", str(out / "paired-stats.json"),
+                "--outcomes", str(out / "paired.jsonl")])
+
+
+def promote(out):
+    return run(["promote", "--task", "demo_faithfulness_judge", "--challenger", "demo/atlas-max", "--margin", "0.02",
+                "--outcomes", str(out / "paired.jsonl"), "--registry", str(out / "models.json"),
+                "--tasks", str(out / "tasks.json"), "--stats", str(out / "paired-stats.json")])
+
+
+def rows(text, first_column):
+    """Each table row of `text` whose first cell is `first_column`, split on runs of two or more spaces."""
+    found = []
+    for line in text.splitlines():
+        if line.startswith(first_column + "  "):
+            found.append([cell.strip() for cell in line.split("  ") if cell.strip()])
+    return found
+
+
+def test_a_second_workflow_calibrate_counts_each_run_twice(tmp_path):
+    run_demo(tmp_path)
+    code, first = calibrate_workflow(tmp_path)
+    assert code == 0 and [r[2:5] for r in rows(first, "demo_review")] == [
+        ["59", "60", "0.9114"], ["57", "60", "0.8630"], ["42", "60", "0.5749"]]
+    code, second = calibrate_workflow(tmp_path)
+    assert code == 0
+    # each combination's runs doubled, its mean cost per run unchanged
+    assert rows(second, "demo_review") == [
+        ["demo_review", "demo_extract=demo/atlas-mid, demo_verify=demo/atlas-mid", "118", "120", "0.9413", "0.008000"],
+        ["demo_review", "demo_extract=demo/birch-nano, demo_verify=demo/atlas-mid", "114", "120", "0.8952",
+         "0.004200"],
+        ["demo_review", "demo_extract=demo/birch-nano, demo_verify=demo/birch-nano", "84", "120", "0.6128",
+         "0.000400"]]
+    assert [f"{wilson_lower_bound(s, 120):.4f}" for s in (118, 114, 84)] == ["0.9413", "0.8952", "0.6128"]
+    code, shown = run(["select-workflow", "demo_review", "--workflows", str(tmp_path / "workflows.json"),
+                       "--tasks", str(tmp_path / "workflow-tasks.json"), "--stats",
+                       str(tmp_path / "workflow-stats.json")])
+    head = shown.splitlines()[:6]
+    assert code == 0 and head[2:5] == ["chosen:    demo_extract=demo/birch-nano, demo_verify=demo/atlas-mid",
+                                       "runs:      114/120", "bound:     0.895"]
+    assert f"{wilson_lower_bound(114, 120):.3f}" == "0.895"
+
+
+def test_a_second_promote_calibrate_counts_each_item_twice_and_promote_prints_the_same(tmp_path):
+    run_demo(tmp_path)
+    code, first = calibrate_promote(tmp_path)
+    assert code == 0 and [r[1:4] for r in rows(first, "demo_faithfulness_judge")] == [
+        ["demo/atlas-max", "286", "300"], ["demo/atlas-mid", "274", "300"], ["demo/birch-nano", "218", "300"],
+        ["demo/birch-pro", "273", "300"]]
+    code, after_first = promote(tmp_path)
+    assert code == 0
+    code, second = calibrate_promote(tmp_path)
+    assert code == 0 and rows(second, "demo_faithfulness_judge") == [
+        ["demo_faithfulness_judge", "demo/atlas-max", "572", "600", "0.9334"],
+        ["demo_faithfulness_judge", "demo/atlas-mid", "548", "600", "0.8881"],
+        ["demo_faithfulness_judge", "demo/birch-nano", "436", "600", "0.6896"],
+        ["demo_faithfulness_judge", "demo/birch-pro", "546", "600", "0.8844"]]
+    assert ([f"{wilson_lower_bound(s, 600):.4f}" for s in (572, 548, 436, 546)]
+            == ["0.9334", "0.8881", "0.6896", "0.8844"])
+    assert f"appended 1200 outcomes to {tmp_path / 'paired.jsonl'}, dataset_sha256 {OUTCOMES_SHA256}" in second
+    # 2,400 outcomes under the one hash, the results file's
+    lines = (tmp_path / "paired.jsonl").read_text(encoding="utf-8").splitlines()
+    assert len(lines) == 2_400 and {json.loads(line)["dataset_sha256"] for line in lines} == {OUTCOMES_SHA256}
+    assert hashlib.sha256((tmp_path / "outcomes.jsonl").read_bytes()).hexdigest() == OUTCOMES_SHA256
+    # promote pairs each item once (DESIGN 4.7), so it prints what it printed after the first run
+    code, after_second = promote(tmp_path)
+    assert code == 0 and after_second == after_first
+    assert "pairs:                300\n" in after_second and "decision:             hold\n" in after_second
+
+
+def test_a_new_demo_run_keeps_the_three_files(tmp_path):
+    run_demo(tmp_path)
+    assert calibrate_promote(tmp_path)[0] == calibrate_workflow(tmp_path)[0] == 0
+    before = {name: (tmp_path / name).read_bytes() for name in KEPT}
+    assert not set(KEPT) & set(demo.OUTPUTS)
+    run_demo(tmp_path)
+    assert {name: (tmp_path / name).read_bytes() for name in KEPT} == before
+    # so the next run of either command counts the same lines again
+    code, again = calibrate_workflow(tmp_path)
+    assert code == 0 and [r[2:4] for r in rows(again, "demo_review")] == [["118", "120"], ["114", "120"],
+                                                                         ["84", "120"]]
+
+
+def test_each_sentence_says_it_calibrates_once_and_why():
+    text = read("README.md")
+    found = paragraphs(text, PRODUCTION)
+    [promote_lead] = [p for p in found if p.startswith("The demo's `outcomes.jsonl` has one line per judge and item")]
+    [workflow_lead] = [p for p in found if p.startswith("After `model-routing demo --out ./demo-run` these two "
+                                                         "commands pick a route per step ")]
+    assert promote_lead.endswith(PROMOTE_NEW) and promote_lead.count(PROMOTE_NEW) == 1
+    assert workflow_lead.count(WORKFLOW_NEW + "`demo/birch-nano` at both steps passes 42 runs") == 1
+    assert text.count(PROMOTE_NEW) == text.count(WORKFLOW_NEW) == 1
+    assert "calibrating into a stats file of their own" not in text
+    # each names the files its command writes to
+    assert "--stats demo-run/paired-stats.json --outcomes demo-run/paired.jsonl\n" in text
+    assert "--stats demo-run/workflow-stats.json --workflows demo-run/workflows.json\n" in text
+    assert PROMOTE_NEW.isascii() and WORKFLOW_NEW.isascii() and "v1." not in PROMOTE_NEW + WORKFLOW_NEW
+
+
+def test_the_section_at_its_bytes():
+    assert len(PROMOTE_NEW.encode("utf-8")) - len(PROMOTE_OLD.encode("utf-8")) == PROMOTE_GROWN_V1_726 == 128
+    assert len(WORKFLOW_NEW.encode("utf-8")) - len(WORKFLOW_OLD.encode("utf-8")) == WORKFLOW_GROWN_V1_726 == 107
+    section = size(read("README.md"), PRODUCTION)
+    assert section == SECTION_V1_725 + GROWN_V1_726 == 28_981 < PRODUCTION_CAP == 30_000
+    assert PRODUCTION_CAP - section == 1_019
+
+
+def test_design_and_changelog_state_v1_726():
+    design = read("DESIGN.md")
+    five2 = design[design.index("\n### 5.2 "):design.index("\n### 5.3 ")]
+    [bullet] = [line for line in five2.split("\n") if line.startswith("- v1.726 README examples calibrate once "
+                                                                     "(row CHAIN1i, review iter-589 should-fix 1; ")]
+    for kept in ("prints 118, 114 and 84 of 120 runs, bounds 0.9413, 0.8952 and 0.6128",
+                 "`runs: 114/120` and `bound: 0.895` for the same pick",
+                 "prints 572, 548, 436 and 546 of 600, bounds 0.9334, 0.8881, 0.6896 and 0.8844",
+                 "leaves 2,400 outcomes in `paired.jsonl` under its one hash",
+                 "128 bytes more in the promote sentence and 107 in the workflow one",
+                 "the section is 28,981 bytes by the 12.8 measure, 1,019 under v1.629's 30,000-byte cap"):
+        assert bullet.count(kept) == 1, kept
+    assert five2.index("\n- v1.725 README workflow example (row CHAIN1h, ") < five2.index("\n- v1.726 README examples ")
+    [line] = [x for x in read("CHANGELOG.md").splitlines() if x.startswith("- v1.726 (")]
+    assert line.startswith("- v1.726 (2026-11-29): docs and tests (5.2, row CHAIN1i, review iter-589 should-fix 1). ")
+    assert len(line.encode("utf-8")) <= 600 and line.isascii()
+    assert read("CHANGELOG.md").splitlines()[-1] == line
