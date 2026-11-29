@@ -147,11 +147,12 @@ def _target_names(target):
     return []
 
 
-def _json_names(scope, functions):
+def _json_names(scope, functions, outer=frozenset()):
     """The names ``scope`` binds to a value that carries JSON text: by assignment, by a loop over one,
-    or by storing one into the name (``out.append(json.dumps(x))``), to a fixed point."""
+    or by storing one into the name (``out.append(json.dumps(x))``), to a fixed point, starting from
+    ``outer``, the names of enclosing scopes it can read."""
     nodes = list(_own_nodes(scope))
-    names = set()
+    names = set(outer)
     while True:
         found = set(names)
         for node in nodes:
@@ -171,34 +172,94 @@ def _json_names(scope, functions):
         names = found
 
 
+def _bound_here(target):
+    """The names an assignment to ``target`` binds in its scope: ``a`` and each of ``a, b``, not ``a[k]``."""
+    if isinstance(target, ast.Name):
+        return [target.id]
+    if isinstance(target, (ast.Tuple, ast.List)):
+        return [name for element in target.elts for name in _bound_here(element)]
+    if isinstance(target, ast.Starred):
+        return _bound_here(target.value)
+    return []
+
+
+def _locals(scope):
+    """The names a function binds itself, its arguments included, less those it declares global or
+    nonlocal: a name of an enclosing scope they shadow (review iter-576 must-fix 1)."""
+    arguments = scope.args
+    names = {arg.arg for arg in [*arguments.posonlyargs, *arguments.args, *arguments.kwonlyargs,
+                                 *filter(None, (arguments.vararg, arguments.kwarg))]}
+    declared = set()
+    for node in _own_nodes(scope):
+        if isinstance(node, (ast.Assign, ast.AnnAssign, ast.AugAssign, ast.NamedExpr)):
+            targets = node.targets if isinstance(node, ast.Assign) else [node.target]
+            names.update(name for target in targets for name in _bound_here(target))
+        elif isinstance(node, (ast.For, ast.AsyncFor)):
+            names.update(_bound_here(node.target))
+        elif isinstance(node, ast.withitem) and node.optional_vars is not None:
+            names.update(_bound_here(node.optional_vars))
+        elif isinstance(node, ast.ExceptHandler) and node.name:
+            names.add(node.name)
+        elif isinstance(node, (ast.Import, ast.ImportFrom)):
+            names.update((alias.asname or alias.name).split(".")[0] for alias in node.names)
+        elif isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)):
+            names.add(node.name)
+        elif isinstance(node, (ast.Global, ast.Nonlocal)):
+            declared.update(node.names)
+    return names - declared
+
+
+def _scopes(tree):
+    """[(scope, its enclosing scope or None)] for the module and each function, enclosing scopes first."""
+    scopes = [(tree, None)]
+    for scope, _ in scopes:
+        scopes.extend((node, scope) for node in _own_nodes(scope)
+                      if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)))
+    return scopes
+
+
 def two_step_hash_sites(directory=TESTS):
     """(file name, the stripped line where it starts), in file and line order, for each `sha256(` call
     outside the helper and this file whose argument does not start with `json.dumps(` (``json_hash_sites``
-    finds those) but carries JSON text: a name its function or module binds to such a value, or a call to
-    a function of the same file that returns one."""
+    finds those) but carries JSON text: a name it can read, bound in its scope or an enclosing one to such
+    a value, or a call to the function of the same file its name resolves to there, which returns one.
+    Names and functions resolve lexically, the innermost binding first (review iter-576 must-fix 1 and
+    should-fix 2)."""
     sites = []
     for path in sorted(directory.glob("*.py")):
         if path.name in ("decision_hash.py", Path(__file__).name):
             continue
         text = path.read_text(encoding="utf-8")
+        if "sha256(" not in text or "json.dumps(" not in text:
+            continue  # no hash, or no JSON to carry into one
         lines = text.splitlines()
         tree = ast.parse(text)
-        defs = [node for node in ast.walk(tree) if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef))]
-        functions = set()
+        scopes = _scopes(tree)
+        shadowed = {scope: _locals(scope) for scope, parent in scopes if parent is not None}
+        defs = {}  # scope -> {name: the function definition that name resolves to there}
+        for scope, parent in scopes:
+            defs[scope] = {**(defs[parent] if parent is not None else {}),
+                           **{node.name: node for node in _own_nodes(scope)
+                              if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef))}}
+        json_defs, names = set(), {}
         while True:
-            found = {d.name for d in defs
-                     if any(isinstance(node, ast.Return) and node.value is not None
-                            and _holds_json(node.value, functions, _json_names(d, functions))
-                            for node in _own_nodes(d))}
-            if found <= functions:
+            before = (len(json_defs), {scope: len(found) for scope, found in names.items()})
+            for scope, parent in scopes:
+                functions = {name for name, node in defs[scope].items() if node in json_defs}
+                outer = names.get(parent, set()) - shadowed[scope] if parent is not None else set()
+                names[scope] = _json_names(scope, functions, outer)
+                if parent is not None and any(
+                        isinstance(node, ast.Return) and node.value is not None
+                        and _holds_json(node.value, functions, names[scope]) for node in _own_nodes(scope)):
+                    json_defs.add(scope)
+            if (len(json_defs), {scope: len(found) for scope, found in names.items()}) == before:
                 break
-            functions |= found
-        for scope in [tree, *defs]:
-            names = _json_names(scope, functions)
+        for scope, _ in scopes:
+            functions = {name for name, node in defs[scope].items() if node in json_defs}
             for node in _own_nodes(scope):
                 if (_is_sha256_call(node)
                         and not ast.get_source_segment(text, node.args[0]).startswith("json.dumps(")
-                        and _holds_json(node.args[0], functions, names)):
+                        and _holds_json(node.args[0], functions, names[scope])):
                     sites.append((path.name, node.lineno, lines[node.lineno - 1].strip()))
     return [(name, line) for name, _, line in sorted(sites)]
 
@@ -255,6 +316,34 @@ def test_a_two_step_pin_without_the_helper_is_found(tmp_path):
     # the one-expression form is the other guard's, so each site is found once
     assert json_hash_sites(tmp_path) == [
         ("test_new.py", "assert hashlib.sha256(json.dumps(values).encode()).hexdigest() == 'f'")]
+
+
+def test_names_and_functions_resolve_in_their_scope(tmp_path):
+    # review iter-576 must-fix 1: a module name read inside a function, directly or through a helper;
+    # should-fix 2: a nested helper of the same name in another test, or a local that shadows, is not JSON
+    (tmp_path / "test_new.py").write_text(
+        "import hashlib, json\n"
+        "BLOB = json.dumps({'quality_lb': 0.5}).encode()\n"
+        "def blob():\n"
+        "    return BLOB\n"
+        "def test_module_name():\n"
+        "    assert hashlib.sha256(BLOB).hexdigest() == 'a'\n"
+        "    assert hashlib.sha256(blob()).hexdigest() == 'b'\n"
+        "def test_shadowed():\n"
+        "    BLOB = b'fixed'\n"
+        "    assert hashlib.sha256(BLOB).hexdigest() == 'x'\n"
+        "def test_nested_json(values):\n"
+        "    def text():\n"
+        "        return json.dumps(values)\n"
+        "    def inner():\n"
+        "        return hashlib.sha256(text().encode()).hexdigest() == 'c'\n"
+        "    assert inner()\n"
+        "def test_nested_constant():\n"
+        "    def text():\n"
+        "        return 'fixed'\n"
+        "    assert hashlib.sha256(text().encode()).hexdigest() == 'y'\n", encoding="utf-8")
+    found = two_step_hash_sites(tmp_path)
+    assert [line.rsplit(" == ", 1)[1] for _, line in found] == ["'a'", "'b'", "'c'"]
 
 
 def test_a_new_pin_without_the_helper_is_found_even_over_two_lines(tmp_path):
