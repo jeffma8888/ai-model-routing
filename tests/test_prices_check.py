@@ -248,7 +248,8 @@ def test_design_states_v1_730_in_10_and_the_changelog_the_version():
                  "row PRICE1d", "`model_routing.__all__` is unchanged", "the first command that reads a price's date"):
         assert sum(line.count(kept) for line in [mine] + subs) >= 1, kept
     [codes] = [line for line in lines if line.startswith("- Exit codes: ")]
-    assert "and on `prices --check` a listed stale or undated price or task whose primary changes (v1.730); 4 " in codes
+    assert ("(v1.140), on `prices --check` a listed stale or undated price or a task whose primary changes (v1.730), "
+            "on `promote` ") in codes
     changelog = (ROOT / "CHANGELOG.md").read_text(encoding="utf-8").rstrip("\n").splitlines()
     assert changelog[-1].startswith("- v1.730 (2026-11-29): spec, code and tests (10, row PRICE1c). ")
     status = design.splitlines()[2]

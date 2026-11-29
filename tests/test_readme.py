@@ -132,13 +132,13 @@ def test_readme_claims_about_the_package_match_the_repo():
     assert problems == []
 
 
-def test_parser_subcommands_are_the_shipped_thirteen():
+def test_parser_subcommands_are_the_shipped_fourteen():
     # v1.603 (row GATE1c) adds promote, v1.612 (row CANARY1k) pairs, v1.634 (row M1c) drift,
     # v1.661 (row JUDGE1ba) consensus-labels, v1.676 (row DEL1c) select-pair, v1.721 (row CHAIN1e)
-    # select-workflow
+    # select-workflow, v1.730 (row PRICE1c) prices
     assert parser_subcommands() == ["select", "calibrate", "report", "demo", "evaluate", "delegate",
                                     "plan", "promote", "pairs", "drift", "consensus-labels", "select-pair",
-                                    "select-workflow"]
+                                    "select-workflow", "prices"]
 
 
 def test_package_lines_counts_newlines_as_wc_does(tmp_path):

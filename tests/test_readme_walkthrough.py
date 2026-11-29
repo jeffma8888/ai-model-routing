@@ -175,7 +175,7 @@ def test_every_command_a_step_names_is_the_parsers():
 
 
 @pytest.mark.parametrize("command, problem", [
-    ("model-routing prices --check", "model-routing prices --check: no such subcommand"),
+    ("model-routing quotes --check", "model-routing quotes --check: no such subcommand"),  # prices ships at v1.730
     ("model-routing report --log PATH --cached", "model-routing report --log PATH --cached: --cached is no option of report"),
     ("model-routing pairs --log FILE --out FILE",
      "model-routing pairs --log FILE --out FILE: --log FILE, where the parser gives PATH"),

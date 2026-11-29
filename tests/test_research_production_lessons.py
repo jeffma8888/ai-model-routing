@@ -142,7 +142,8 @@ def test_the_note_quotes_and_cites_its_sources():
     drift = [line for line in drift.splitlines() if line.startswith("- In this library: ")][0]
     assert ("A row whose vendor states an end date for its price can carry it as `price_valid_until`, and after that day "
             "`select`, `delegate` and `evaluate` print a warning") in drift
-    assert "a price with no end date never warns, however old" in drift
+    # v1.730 (row PRICE1c): `prices --check` lists an old price, so the clause says the warning alone never does
+    assert "a price with no end date never warns there, however old" in drift
     assert "nothing warns that prices are old" not in body
     assert "The output price of the leading model did not fall the same way" in other  # review iter-412 should-fix 2
 
