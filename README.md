@@ -103,7 +103,7 @@ model-routing demo --out ./demo-run
 
 To use the library from another project instead of a clone, install it from this repository pinned to a commit, with the full SHA of a commit you have checked in place of `<commit>`: `pip install "ai-model-routing @ git+https://github.com/jeffma8888/ai-model-routing.git@<commit>"`. On each push, CI builds a wheel, installs it into a fresh virtual environment and, from outside the checkout, runs the demo and checks that the data files and the `py.typed` marker came with it.
 
-The demo routes one judge task with fictional `demo/` models and a synthetic 300-item labeled set (seeded, deterministic). It calibrates four judges, selects in both flavors, runs 200 judge calls per flavor with a simulated outage on the primary, then asks in each flavor whether an `atlas-max` parent 60,000 tokens into a session should do one more check itself or hand it to a sub-agent, and runs the hand-off it chose. It writes `calls.jsonl`, `stats.json`, `outcomes.jsonl` (the calibration set as an outcome matrix, used below), and its registry and task as `models.json` and `tasks.json`.
+The demo routes one judge task with fictional `demo/` models and a synthetic 300-item labeled set (seeded, deterministic). It calibrates four judges, selects in both flavors, runs 200 judge calls per flavor with a simulated outage on the primary, then asks in each flavor whether an `atlas-max` parent 60,000 tokens into a session should do one more check itself or hand it to a sub-agent, and runs the hand-off it chose. It writes `calls.jsonl`, `stats.json`, `outcomes.jsonl` (the calibration set as an outcome matrix, used below), its registry and task as `models.json` and `tasks.json`, and a two-step workflow, its steps' tasks and 180 whole runs as `workflows.json`, `workflow-tasks.json` and `workflow-runs.jsonl` (used in [Running it in production](#running-it-in-production)).
 
 ```text
 $ model-routing demo --out ./demo-run
@@ -609,6 +609,39 @@ A delegating harness's root and sub-agent models can be routed as a pair: `selec
 An agent's hand-offs can be checked against the advice: `Executor.record_mode` logs the mode `decide_delegation` advised beside the mode the agent took and the work's input size, and `model-routing report --log PATH --delegation [--tasks PATH]` gives per task and parent the share of advised hand-offs taken and the correlation of handing off with input size, flagging a share under a task's `"min_delegation_follow"` (`DESIGN.md` 4.2, 7, 8.3 and 10). For Harvey [under-delegation can be measured](research/production-lessons.md#under-delegation-is-a-failure-you-can-measure-and-depth-needs-a-cap).
 
 A `Workflow(id, steps, bar)` from `load_workflows` holds a chain of steps to one bar per run. `calibrate --workflows FILE` counts each results line holding a `workflow` as one run; `select-workflow WORKFLOW --workflows FILE` picks a combination of step routes admitted on its own runs, or exits 3, a missing `--stats` file weighing none. Your harness writes each run line, and no policy, region, exclusion or registry screens a combination (`DESIGN.md` 4.8 and 10). For Harvey [three steps at 80% pass about half](research/production-lessons.md#no-single-best-model-route-per-task-and-per-step).
+
+After `model-routing demo --out ./demo-run` these two commands pick a route per step for its `demo_review` workflow from 60 runs of each of three combinations, calibrating into a stats file of their own. `demo/birch-nano` at both steps passes 42 runs, under the 0.8 bar, so `cost_effective` takes it for the first step with `demo/atlas-mid` for the second, at about half the cost per run of `demo/atlas-mid` at both:
+
+```text
+$ model-routing calibrate --results demo-run/workflow-runs.jsonl --stats demo-run/workflow-stats.json --workflows demo-run/workflows.json
+task  model  successes  trials  lower_bound_95
+----  -----  ---------  ------  --------------
+
+workflow     routes                                                     successes  trials  lower_bound_95  mean_cost_usd
+-----------  ---------------------------------------------------------  ---------  ------  --------------  -------------
+demo_review  demo_extract=demo/atlas-mid, demo_verify=demo/atlas-mid    59         60      0.9114          0.008000
+demo_review  demo_extract=demo/birch-nano, demo_verify=demo/atlas-mid   57         60      0.8630          0.004200
+demo_review  demo_extract=demo/birch-nano, demo_verify=demo/birch-nano  42         60      0.5749          0.000400
+
+wrote demo-run/workflow-stats.json
+```
+
+```text
+$ model-routing select-workflow demo_review --workflows demo-run/workflows.json --tasks demo-run/workflow-tasks.json --stats demo-run/workflow-stats.json
+workflow:  demo_review
+flavor:    cost_effective
+chosen:    demo_extract=demo/birch-nano, demo_verify=demo/atlas-mid
+runs:      57/60
+bound:     0.863
+cost:      $0.004200 per run
+
+routes                                                     runs   quality_lb  mean_cost_usd  step_bound_product  reason
+---------------------------------------------------------  -----  ----------  -------------  ------------------  ---------
+demo_extract=demo/atlas-mid, demo_verify=demo/atlas-mid    59/60  0.911       0.008000       n/a                 admitted
+demo_extract=demo/birch-nano, demo_verify=demo/atlas-mid   57/60  0.863       0.004200       n/a                 admitted
+demo_extract=demo/birch-nano, demo_verify=demo/birch-nano  42/60  0.575       0.000400       n/a                 below_bar
+step_bound_product multiplies each step's own bound: a diagnostic of independence that no admission or pick reads; n/a where the steps changed or a step has no trials of its own
+```
 
 ## Evidence: held-out results on public data
 

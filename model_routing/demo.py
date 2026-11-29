@@ -26,7 +26,8 @@ CALIBRATION_ITEMS = 300
 CALLS_PER_FLAVOR = 200
 OUTAGE_RATE = 0.15
 MARKER = ".model-routing-demo"
-OUTPUTS = ("calls.jsonl", "stats.json", "outcomes.jsonl", "models.json", "tasks.json")
+OUTPUTS = ("calls.jsonl", "stats.json", "outcomes.jsonl", "models.json", "tasks.json",
+           "workflows.json", "workflow-tasks.json", "workflow-runs.jsonl")  # the last three v1.725
 DELEGATION_PARENT = "demo/atlas-max"
 DELEGATION_CONTEXT_TOKENS = 60_000
 
@@ -37,6 +38,19 @@ JUDGES = (
     (Model("demo/birch-nano", "birch", 0.10, 0.50, 32_000), 0.74),
 )
 GENERATOR_MODEL = Model(GENERATOR, "cedar", 3.0, 15.0, 128_000)
+
+# v1.725 (DESIGN 11, row CHAIN1h): a two-step workflow, its steps' tasks and its whole runs, so
+# `calibrate --workflows` and `select-workflow` run on the demo's output
+WORKFLOW_ID = "demo_review"
+WORKFLOW_STEPS = ("demo_extract", "demo_verify")
+WORKFLOW_BAR = 0.8
+WORKFLOW_STEP_BAR = 0.9
+WORKFLOW_RUNS = 60
+WORKFLOW_COMBINATIONS = (  # each combination's routes in step order and its passing runs of 60
+    (("demo/birch-nano", "demo/birch-nano"), 42),
+    (("demo/birch-nano", "demo/atlas-mid"), 57),
+    (("demo/atlas-mid", "demo/atlas-mid"), 59),
+)
 
 
 class _SimulatedClock:
@@ -130,6 +144,29 @@ def _tasks_json(task: Task) -> str:
     return json.dumps({"tasks": [row]}, indent=2) + "\n"
 
 
+def _workflow_files() -> Dict[str, str]:
+    """The workflow, its steps' tasks and its whole runs, by file name (DESIGN 11 v1.725).
+
+    Draws no random number and reads no clock. Run ``i`` of a combination with ``p`` passing runs
+    passes when ``(7 * i) % 60 < p``, 7 being prime to 60; a run costs each step model's
+    ``.cost(1000, 200)``, summed in step order.
+    """
+    models = {model.id: model for model, _ in JUDGES}
+    workflows = {"workflows": [{"id": WORKFLOW_ID, "steps": list(WORKFLOW_STEPS), "bar": WORKFLOW_BAR}]}
+    tasks = {"tasks": [{"name": step, "bar": WORKFLOW_STEP_BAR} for step in WORKFLOW_STEPS]}
+    lines = []
+    for routes, passes in WORKFLOW_COMBINATIONS:
+        cost = sum(models[route].cost(1000, 200) for route in routes)
+        steps = [{"step": step, "route": route} for step, route in zip(WORKFLOW_STEPS, routes)]
+        for i in range(WORKFLOW_RUNS):
+            lines.append(json.dumps({"workflow": WORKFLOW_ID, "routes": steps,
+                                     "correct": (7 * i) % WORKFLOW_RUNS < passes,
+                                     "cost_usd": cost}) + "\n")
+    return {"workflows.json": json.dumps(workflows, indent=2) + "\n",
+            "workflow-tasks.json": json.dumps(tasks, indent=2) + "\n",
+            "workflow-runs.jsonl": "".join(lines)}
+
+
 def _script(registry: Registry, rng: random.Random, clock: _SimulatedClock,
             state: Dict[str, str]):
     def judge(model_id: str):
@@ -197,7 +234,9 @@ def run_demo(out_dir: Union[str, Path], seed: int = 7,
     judge calls with a simulated outage on a share of the primary's calls.
     ``outcomes.jsonl`` holds the calibration set as an outcome matrix for
     ``model-routing evaluate``; ``models.json`` and ``tasks.json`` hold the demo's
-    registry and task, so ``select`` and ``delegate`` can run on the output.
+    registry and task, so ``select`` and ``delegate`` can run on the output; ``workflows.json``,
+    ``workflow-tasks.json`` and ``workflow-runs.jsonl`` hold a two-step workflow, its steps' tasks
+    and 180 whole runs, so ``calibrate --workflows`` and ``select-workflow`` can too (v1.725).
     Then a ``demo/atlas-max`` parent 60,000 tokens into a session asks, in each
     flavor, whether to do one more check inline or hand it to a sub-agent; a
     delegated check runs through ``Executor.call_delegated`` and its records,
@@ -240,6 +279,8 @@ def run_demo(out_dir: Union[str, Path], seed: int = 7,
                                         encoding="utf-8")
     (out / "models.json").write_text(_registry_json(registry), encoding="utf-8")
     (out / "tasks.json").write_text(_tasks_json(task), encoding="utf-8")
+    for name, text in _workflow_files().items():  # v1.725: no random draw, so every other byte stays
+        (out / name).write_text(text, encoding="utf-8")
     router = Router(registry, {task.name: task}, stats)
 
     clock = _SimulatedClock()
