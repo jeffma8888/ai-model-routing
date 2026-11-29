@@ -1,0 +1,264 @@
+"""DESIGN 10 and 4.8 v1.723 (row CHAIN1f, the second part of row CHAIN1d): `calibrate --workflows FILE`.
+
+`calibrate --workflows FILE` reads FILE with `load_workflows` and passes it to `calibrate_from_results`, so
+a results row that carries `workflow` is a run line: one whole run of its combination of step routes,
+and the stats file written holds the `workflow_runs` that `select-workflow` reads, with no Python. The
+command prints the written file's combinations in a second table, refuses a run line in its own words
+without `--workflows` and with `--outcomes`, and keeps a stats file's combinations on a run without
+the option. With no run line and no combination the output and the file keep v1.722's bytes.
+`Stats.workflow_ids` lists the workflows that hold a combination.
+"""
+
+import contextlib
+import io
+import json
+from datetime import date
+from pathlib import Path
+
+import pytest
+
+from model_routing import Registry, Router, Stats, calibrate_from_results, load_tasks, load_workflows
+from model_routing.cli import _build_parser, main
+
+ROOT = Path(__file__).resolve().parents[1]
+TODAY = date(2026, 11, 29)
+CHEAP = [{"step": "draft", "route": "v/cheap"}, {"step": "check", "route": "v/strong"}]
+STRONG = [{"step": "draft", "route": "v/strong"}, {"step": "check", "route": "v/strong"}]
+TRIAL = {"task": "draft", "model": "v/cheap", "correct": True}
+
+
+def line(routes, correct, cost, workflow="review"):
+    return {"workflow": workflow, "routes": routes, "correct": correct, "cost_usd": cost}
+
+
+# six runs each: the cheap combination passes all six at 0.125 a run, the strong one five at 0.375
+ROWS = [TRIAL] + [line(CHEAP, True, 0.125) for _ in range(6)] + \
+       [line(STRONG, n != 0, 0.375) for n in range(6)]
+# by hand: wilson_lower_bound(6, 6) = 6 / (6 + 1.96 ** 2) = 0.6097; (5, 6) 0.4365; (1, 1) 0.2065
+STDOUT = ("task   model    successes  trials  lower_bound_95\n"
+          "-----  -------  ---------  ------  --------------\n"
+          "draft  v/cheap  1          1       0.2065\n"
+          "\n"
+          "workflow  routes                          successes  trials  lower_bound_95  mean_cost_usd\n"
+          "--------  ------------------------------  ---------  ------  --------------  -------------\n"
+          "review    draft=v/cheap, check=v/strong   6          6       0.6097          0.125000\n"
+          "review    draft=v/strong, check=v/strong  5          6       0.4365          0.375000\n"
+          "\nwrote <STATS>\n")
+
+
+def run(argv):
+    out, err = io.StringIO(), io.StringIO()
+    with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
+        code = main(argv, today=TODAY)
+    return code, out.getvalue(), err.getvalue()
+
+
+def write_jsonl(path, rows):
+    path.write_text("".join(json.dumps(row) + "\n" for row in rows), encoding="utf-8")
+    return path
+
+
+@pytest.fixture
+def d(tmp_path):
+    common = {"bar": 0.5, "min_samples": 5, "expected_input_tokens": 1000, "expected_output_tokens": 200}
+    (tmp_path / "tasks.json").write_text(json.dumps({"tasks": [dict(common, name="draft"),
+                                                               dict(common, name="check")]}), encoding="utf-8")
+    (tmp_path / "workflows.json").write_text(json.dumps({"workflows": [
+        {"id": "review", "steps": ["draft", "check"], "bar": 0.5, "min_samples": 5}]}), encoding="utf-8")
+    write_jsonl(tmp_path / "results.jsonl", ROWS)
+    return tmp_path
+
+
+def calibrate(d, *more, results="results.jsonl", stats="stats.json"):
+    return run(["calibrate", "--results", str(d / results), "--stats", str(d / stats), *more])
+
+
+def with_file(d):
+    return ("--workflows", str(d / "workflows.json"))
+
+
+# --- the option -----------------------------------------------------------------------------------
+
+def test_calibrate_takes_the_workflows_option():
+    parser = _build_parser()
+    sub = next(a for a in parser._actions if hasattr(a, "choices") and isinstance(a.choices, dict))
+    command = sub.choices["calibrate"]
+    assert {flag for action in command._actions for flag in action.option_strings} == {
+        "-h", "--help", "--results", "--stats", "--outcomes", "--workflows"}
+    option = next(a for a in command._actions if "--workflows" in a.option_strings)
+    assert (option.default, option.metavar, option.required) == (None, "FILE", False)
+
+
+# --- run lines into the stats file ----------------------------------------------------------------
+
+def test_run_lines_write_the_stats_calibrate_from_results_saves(d):
+    code, out, err = calibrate(d, *with_file(d))
+    assert (code, err) == (0, "")
+    calibrate_from_results(ROWS, workflows=load_workflows(d / "workflows.json")).save(d / "expected.json")
+    assert (d / "stats.json").read_bytes() == (d / "expected.json").read_bytes()
+    stats = Stats.load(d / "stats.json")
+    assert stats.workflow_runs("review") == {
+        (("draft", "v/cheap"), ("check", "v/strong")): (6, 6, 0.75),
+        (("draft", "v/strong"), ("check", "v/strong")): (5, 6, 2.25)}
+    assert stats.items() == [(("draft", "v/cheap"), (1, 1))]   # a run line adds no trial
+
+
+def test_select_workflow_reads_what_calibrate_wrote(d):
+    assert calibrate(d, *with_file(d))[0] == 0
+    code, out, err = run(["select-workflow", "review", "--workflows", str(d / "workflows.json"),
+                          "--tasks", str(d / "tasks.json"), "--stats", str(d / "stats.json"), "--json"])
+    assert (code, err) == (0, "")
+    tasks = load_tasks(d / "tasks.json")
+    decision = Router(Registry([]), tasks, Stats.load(d / "stats.json")).select_workflow(
+        load_workflows(d / "workflows.json", tasks)["review"])
+    got = json.loads(out)
+    assert got["chosen"]["routes"] == CHEAP and decision.chosen.routes == (("draft", "v/cheap"), ("check", "v/strong"))
+    assert [c["reason"] for c in got["candidates"]] == ["admitted", "below_bar"]
+
+
+def test_the_output_byte_for_byte(d):
+    code, out, err = calibrate(d, *with_file(d))
+    assert (code, err) == (0, "")
+    assert out == STDOUT.replace("<STATS>", str(d / "stats.json"))
+
+
+def test_an_existing_files_combinations_are_kept_and_shown_without_the_option(d):
+    """Review iter-573 nit 3: a calibrate of trial rows keeps the file's `workflow_runs`."""
+    assert calibrate(d, *with_file(d))[0] == 0
+    before = Stats.load(d / "stats.json").workflow_runs("review")
+    write_jsonl(d / "trials.jsonl", [TRIAL])
+    code, out, err = calibrate(d, results="trials.jsonl")
+    assert (code, err) == (0, "")
+    after = Stats.load(d / "stats.json")
+    assert after.workflow_runs("review") == before
+    assert after.items() == [(("draft", "v/cheap"), (2, 2))]
+    assert "review    draft=v/cheap, check=v/strong   6          6       0.6097          0.125000\n" in out
+
+
+def test_a_results_file_calibrated_twice_counts_its_runs_twice(d):
+    assert calibrate(d, *with_file(d))[0] == 0
+    code, out, _ = calibrate(d, *with_file(d))
+    assert code == 0
+    assert Stats.load(d / "stats.json").workflow_runs("review") == {
+        (("draft", "v/cheap"), ("check", "v/strong")): (12, 12, 1.5),
+        (("draft", "v/strong"), ("check", "v/strong")): (10, 12, 4.5)}
+    assert "review    draft=v/cheap, check=v/strong   12         12      0.7575          0.125000\n" in out
+
+
+# --- refusals, in order, each writing nothing -----------------------------------------------------
+
+def refused(d, code, out, err, message, *untouched):
+    assert (code, out) == (2, "")
+    assert err == f"error: {message}\n"
+    for name in ("stats.json",) + untouched:
+        assert not (d / name).exists()
+
+
+def test_a_run_line_without_the_option_is_refused_before_any_row_is_checked(d):
+    bad = {"task": "draft", "model": "v/cheap"}   # no correct: a bad trial row, before the run line
+    write_jsonl(d / "results.jsonl", [bad, line(CHEAP, True, 0.125)])
+    code, out, err = calibrate(d)
+    refused(d, code, out, err, "a run line needs --workflows FILE, the workflows its steps are checked "
+                               f"against: {line(CHEAP, True, 0.125)!r}")
+
+
+def test_the_results_file_is_read_before_the_run_line_check(d):
+    code, out, err = calibrate(d, results="missing.jsonl")
+    assert (code, out) == (2, "") and "missing.jsonl" in err and "run line" not in err
+
+
+@pytest.mark.parametrize("content, word", [(None, "No such file"), ("{", "workflows.json"),
+                                           ('{"workflows": [{"id": "review"}]}', "workflows.json")])
+def test_a_bad_workflows_file_names_it(d, content, word):
+    path = d / "workflows.json"
+    if content is None:
+        path.unlink()
+    else:
+        path.write_text(content, encoding="utf-8")
+    code, out, err = calibrate(d, *with_file(d))
+    assert (code, out) == (2, "") and err.startswith("error: ") and err.count("\n") == 1
+    assert word in err and str(path) in err
+    assert not (d / "stats.json").exists()
+
+
+def test_the_workflows_file_is_read_before_the_rows_are_checked(d):
+    write_jsonl(d / "results.jsonl", [{"task": "draft", "model": "v/cheap"}])
+    (d / "workflows.json").write_text("{", encoding="utf-8")
+    code, out, err = calibrate(d, *with_file(d))
+    assert (code, out) == (2, "") and err.startswith(f"error: {d / 'workflows.json'}: not JSON: ")
+
+
+def test_a_run_line_naming_a_workflow_the_file_lacks_is_the_librarys_line(d):
+    other = line(CHEAP, True, 0.125, workflow="other")
+    write_jsonl(d / "results.jsonl", [TRIAL, other])
+    code, out, err = calibrate(d, *with_file(d))
+    refused(d, code, out, err, f"run line names workflow 'other', not one of the workflows: {other!r}")
+
+
+def test_outcomes_naming_the_workflows_file_is_refused(d):
+    write_jsonl(d / "results.jsonl", [dict(TRIAL, item="q1")])
+    before = (d / "workflows.json").read_bytes()
+    code, out, err = calibrate(d, *with_file(d), "--outcomes", str(d / "workflows.json"))
+    refused(d, code, out, err, f"--outcomes {d / 'workflows.json'} names the workflows file")
+    assert (d / "workflows.json").read_bytes() == before
+
+
+def test_outcomes_with_a_run_line_is_refused_before_item_outcomes(d):
+    rows = [dict(TRIAL, item="q1"), line(CHEAP, True, 0.125)]
+    write_jsonl(d / "results.jsonl", rows)
+    code, out, err = calibrate(d, *with_file(d), "--outcomes", str(d / "outcomes.jsonl"))
+    refused(d, code, out, err, f"--outcomes keeps one outcome per item, and a run line is a whole run: "
+                               f"{rows[1]!r}", "outcomes.jsonl")
+
+
+def test_a_bad_row_comes_before_the_outcomes_checks(d):
+    write_jsonl(d / "results.jsonl", [{"task": "draft", "model": "v/cheap"}, line(CHEAP, True, 0.125)])
+    code, out, err = calibrate(d, *with_file(d), "--outcomes", str(d / "workflows.json"))
+    assert code == 2 and "needs 'correct'" in err
+
+
+# --- unchanged without a run line -----------------------------------------------------------------
+
+def test_with_no_run_line_the_option_changes_no_byte(d):
+    write_jsonl(d / "results.jsonl", [dict(TRIAL, item="q1"), {"task": "check", "model": "v/strong",
+                                                                "correct": False, "item": "q2"}])
+    plain = calibrate(d, "--outcomes", str(d / "a.jsonl"), stats="a.json")
+    given = calibrate(d, *with_file(d), "--outcomes", str(d / "b.jsonl"), stats="b.json")
+    assert plain[0] == given[0] == 0
+    assert given[1] == plain[1].replace("a.json", "b.json") and given[2] == plain[2] == ""
+    assert (d / "a.json").read_bytes() == (d / "b.json").read_bytes()
+    assert (d / "a.jsonl").read_bytes() == (d / "b.jsonl").read_bytes()
+    assert "workflow_runs" not in (d / "b.json").read_text(encoding="utf-8")
+    assert "\nworkflow  " not in given[1]
+
+
+# --- Stats.workflow_ids ---------------------------------------------------------------------------
+
+def test_workflow_ids_are_sorted_and_empty_without_a_combination(tmp_path):
+    stats = Stats()
+    assert stats.workflow_ids() == []
+    stats.add_workflow_runs("b", (("x", "v/a"), ("y", "v/a")), 1, 1, 0.5)
+    stats.add_workflow_runs("a", (("x", "v/a"), ("y", "v/a")), 0, 1, 0.5)
+    stats.add_workflow_runs("b", (("x", "v/b"), ("y", "v/a")), 1, 1, 0.5)
+    assert stats.workflow_ids() == ["a", "b"]
+    assert Stats().merge(stats).workflow_ids() == ["a", "b"]
+    stats.save(tmp_path / "s.json")
+    assert Stats.load(tmp_path / "s.json").workflow_ids() == ["a", "b"]
+    plain = Stats()
+    plain.add("x", "v/a", 1, 1)
+    assert plain.workflow_ids() == []
+
+
+def test_design_and_changelog_state_v1_723():
+    design = (ROOT / "DESIGN.md").read_text(encoding="utf-8")
+    ten = design[design.index("\n## 10. CLI "):design.index("\n## 11. ")]
+    for opening in ("\n  - v1.723 `calibrate ... [--workflows FILE]` (row CHAIN1f, the second part of row "
+                    "CHAIN1d, 4.8 v1.723): ", "\n  - v1.723 order of checks, ", "\n  - v1.723 output: ",
+                    "\n  - v1.723 unchanged: ", "\n  - v1.723 tests (tests/test_calibrate_workflows.py): "):
+        assert ten.count(opening) == 1
+    four = design[design.index("\n### 4.8 "):design.index("\n## 5. ")]
+    assert four.count("\n- v1.723 calibration on whole runs (row CHAIN1f, the second part of row CHAIN1d): ") == 1
+    assert "\n  - `Stats.workflow_ids() -> list[str]`: " in four
+    changelog = (ROOT / "CHANGELOG.md").read_text(encoding="utf-8").splitlines()
+    assert sum(line.startswith("- v1.723 (2026-11-29): spec, code and tests (4.8, 10, row CHAIN1f, the second "
+                               "part of row CHAIN1d). ") for line in changelog) == 1

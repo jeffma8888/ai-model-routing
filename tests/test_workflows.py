@@ -11,6 +11,7 @@ iter-572 must-fix 1), and the note's Harvey per-step line names the bar (should-
 """
 
 import dataclasses
+import inspect
 import json
 import math
 from pathlib import Path
@@ -210,7 +211,10 @@ def test_no_routing_path_reads_a_workflow_in_this_version():
     decision keeps its v1.708 bytes; rows CHAIN1b to CHAIN1d change this test when one does. From
     v1.710 (row CHAIN1b) stats.py reads one, to check a run line and admit a combination, and from
     v1.711 (row CHAIN1c) router.py reads both, in `select_workflow`, and from v1.721 (row CHAIN1e) cli.py
-    reads a workflow, for `select-workflow`, but never a combination itself; still no other module does."""
+    reads a workflow, for `select-workflow`, but never a combination itself; still no other module does.
+    From v1.723 (row CHAIN1f) cli.py reads combinations in `calibrate` alone, to print those of the stats
+    file it writes, so `select-workflow` and `_shown_products` still read neither name and cli.py never
+    `workflow_candidates`."""
     package = ROOT / "model_routing"
     readers = sorted(p.name for p in package.glob("*.py")
                      if p.name not in ("__init__.py", "tasks.py")
@@ -221,7 +225,13 @@ def test_no_routing_path_reads_a_workflow_in_this_version():
                                  if p.name not in ("__init__.py", "stats.py")
                                  and ("workflow_candidates" in p.read_text(encoding="utf-8")
                                       or "workflow_runs" in p.read_text(encoding="utf-8")))
-    assert combination_readers == ["router.py"]
+    assert combination_readers == ["cli.py", "router.py"]
+    from model_routing import cli
+    for function in (cli._cmd_select_workflow, cli._shown_products):
+        source = inspect.getsource(function)
+        assert "workflow_runs" not in source and "workflow_candidates" not in source
+    assert "workflow_candidates" not in (package / "cli.py").read_text(encoding="utf-8")
+    assert "workflow_runs" in inspect.getsource(cli._combination_table)   # calibrate's second table
 
 
 HARVEY_STEP_LINE = (
@@ -230,9 +240,10 @@ HARVEY_STEP_LINE = (
     "them), from v1.710 `workflow_candidates` admits a combination of step routes on its own whole-run "
     "outcomes against that bar, and from v1.711 `Router.select_workflow` picks an admitted one, the cheapest "
     "under `cost_effective` and the best under `cost_blind`, so a step may run a stronger model than its own "
-    "bar asks for, since three steps that each pass 0.8 of the time pass about 0.51 together, and from v1.721 "
-    "`model-routing select-workflow` prints that pick from the command line. The change: `calibrate "
-    "--workflows`, so a caller can write the stats of its whole runs without writing code.")  # v1.721 (row CHAIN1e)
+    "bar asks for, since three steps that each pass 0.8 of the time pass about 0.51 together. From v1.721 "
+    "`model-routing select-workflow` prints that pick from the command line, and from v1.723 `calibrate "
+    "--workflows` writes the stats of a caller's whole runs, so neither needs code. The change: an executor "
+    "call that runs a picked combination and writes its run line.")  # v1.723 (row CHAIN1f, review iter-585 nit 4)
 
 
 def test_the_note_names_what_the_library_does_for_a_workflow():
