@@ -118,7 +118,7 @@ QUOTES_V1_674 Harvey's quote to its lesson. The v1.648 names test leaves it to t
 from pathlib import Path
 
 import pytest
-from test_readme_production import PRODUCTION, PRODUCTION_CAP, paragraphs, size
+from test_readme_production import PRODUCTION, PRODUCTION_CAP, anchors, paragraphs, size
 
 ROOT = Path(__file__).resolve().parents[1]
 PROMOTE_LEAD = "Judge a challenger route against the current one only on the items both were graded on. "
@@ -2202,7 +2202,8 @@ POINTERS_V1_717 = {
                 "(`DESIGN.md` 4.3, 4.5, 5.2, 7, 8.1 and 11)."),
 }
 # each clause and name v1.717 drops, as v1.716 wrote it, the behavioural DESIGN subsection that states it, and a phrase
-# of the line there that says it
+# of the line there that says it, or a tuple of phrases, each on its own line, when two lines state it between them
+# (v1.718, row T42: each phrase states its clause, none only locates the line)
 DROPPED_V1_717 = [
     (PROC_LEAD, "is your code for a job's fixed steps", "### 4.5 ",
      "a recurring job's fixed steps (submit, poll, batch, shape a result) can run as code instead of model turns"),
@@ -2210,17 +2211,21 @@ DROPPED_V1_717 = [
      "A procedure is that code with a declared bound on its model calls and tool calls"),
     (PROC_LEAD, "it is a candidate beside the models", "### 5.2 ",
      "Each procedure is a candidate after the registry models and any cascades, in the order given"),
-    (PROC_LEAD, "against the task's bar", "### 5.2 ", "then rules 6 to 8 on its own counts under its own `.id`"),
-    (PROC_LEAD, "priced at its measured mean cost per run", "### 4.3 ",
-     "per trial its model calls at list price plus its `tool_cost_usd`, as the caller measured them"),
+    # the v1.577 line's example: rules 6 to 8 judge a procedure against the task's bar, as a model is judged
+    (PROC_LEAD, "against the task's bar", "### 5.2 ", "at 80 of 100 (0.711171) the procedure is `below_bar`"),
+    # 5.2 states that the route is priced at its mean; 4.3 defines `mean_cost`, so the pointer keeps 4.3 (review
+    # iter-581 should-fix 1)
+    (PROC_LEAD, "priced at its measured mean cost per run", "### 5.2 ",
+     "Its `list_cost` is its `mean_cost` (4.3 v1.577) once it has trials"),
     (PROC_LEAD, "In the executor a run that raises or fails `validate` falls back to the next route", "## 7. ",
      "an `error` or `invalid` one moves on to the next route entry as a model's does"),
     (PROC_LEAD, "and its records carry `procedure`, `procedure_version`, `model_calls`, `tool_calls` and `tool_cost_usd`",
      "### 8.1 ", "`tool_cost_usd` (number, or null when it raised), in that order"),
     (PROC_LEAD, "runs a submit, poll and fetch job both ways on fictional models, by model turns and in code", "## 11. ",
      "between an agent route that does it by model turns and a procedure that does it in code"),
+    # `@1` fetches early (the calibration line) and its stage is `below_bar`, the model its primary (the Stages line)
     (PROC_LEAD, "A version that fetches too early stays under the bar and is never routed", "## 11. ",
-     "(it fetches early on every job that needs 4 or 5 polls)"),
+     ("(it fetches early on every job that needs 4 or 5 polls)", "`below_bar`, on the agent's and `@1`'s rows, `p` = `@1`")),
     (PROC_LEAD, "and the fixed version is the primary once its own runs clear it", "## 11. ",
      "they give `insufficient_samples`, `below_bar` and `passes`, with primary `demo/atlas-mid`, `demo/atlas-mid` and "
      "`@2`'s ID"),
@@ -2265,6 +2270,39 @@ LINKS_B7B2D24 = [
     "research/production-lessons.md#the-orchestrator-gets-the-strong-model-the-readers-can-be-cheap",
     "research/production-lessons.md#under-delegation-is-a-failure-you-can-measure-and-depth-needs-a-cap",
 ]
+# v1.718 (row T42): the five record keys the v1.717 clause drops, each in backticks on 8.1's v1.578 line (review
+# iter-581 should-fix 2)
+RECORD_CLAUSE_V1_717 = "and its records carry `procedure`, `procedure_version`, `model_calls`, `tool_calls` and `tool_cost_usd`"
+RECORD_KEYS_V1_717 = ["procedure", "procedure_version", "model_calls", "tool_calls", "tool_cost_usd"]
+
+
+def phrases_of(phrase):
+    """A DROPPED_V1_717 entry's phrases: the one string, or each of its tuple."""
+    return (phrase,) if isinstance(phrase, str) else phrase
+
+
+def keys_missing(line, keys=RECORD_KEYS_V1_717):
+    """Each key the line does not hold in backticks, in the list's order; [] when it holds them all."""
+    return [k for k in keys if f"`{k}`" not in line]
+
+
+def unresolved_links(targets=LINKS_B7B2D24, root=ROOT):
+    """Each target that does not resolve, with why: a `#anchor` to a heading of README.md, a `path#anchor` to a heading
+    of that file, a path to a file and a URL to `https://`, which no test fetches; [] when all resolve (review iter-581
+    nit 7)."""
+    problems = []
+    for target in targets:
+        if "://" in target:
+            if not target.startswith("https://"):
+                problems.append(f"{target}: not https")
+            continue
+        path, _, anchor = target.partition("#")
+        file = root / (path or "README.md")
+        if not file.is_file():
+            problems.append(f"{target}: no such file")
+        elif anchor and anchor not in anchors(file.read_text(encoding="utf-8")):
+            problems.append(f"{target}: no such heading")
+    return problems
 
 
 def v1_717_still_there(readme):
@@ -2299,7 +2337,7 @@ def test_the_v1_717_one_keeps_its_lead_its_names_and_its_pointer():
         text = paragraph(lead)
         assert pointer_problems(text, first, names, pointer) == [], lead
         assert text.endswith(pointer) and text.count("](") == 0, lead
-    # it stays in its place, after the self-hosted pointer's neighbour on variants and before it
+    # it stays in its place, after the one on variants and before the self-hosted pointer
     found = paragraphs(read("README.md"), PRODUCTION)
     at = found.index(paragraph(PROC_LEAD))
     assert found[at - 1].startswith(VAR_LEAD) and found[at + 1].startswith(SELF_LEAD)
@@ -2321,9 +2359,10 @@ def test_each_clause_and_quote_v1_717_dropped_is_gone_and_stated_where_it_lives(
     assert len(DROPPED_V1_717) == 12 and len(NOTE_V1_717) == 4 and len(QUOTES_V1_717) == 1
     assert v1_717_still_there(read("README.md")) == []
     for lead, clause, heading, phrase in DROPPED_V1_717:
-        # a behavioural subsection, never a 5.2 history bullet of the README
-        [owner] = [line for line in subsection(design, heading).splitlines() if phrase in line]
-        assert "README" not in owner.split(":", 1)[0], (heading, phrase)
+        for one in phrases_of(phrase):
+            # a behavioural subsection, never a 5.2 history bullet of the README
+            [owner] = [line for line in subsection(design, heading).splitlines() if one in line]
+            assert "README" not in owner.split(":", 1)[0], (heading, one)
     note = read("research/production-lessons.md")
     lesson = note.split(f"\n### {PROC_LESSON}\n", 1)[1].split("\n### ", 1)[0]
     for lead, clause, phrase in NOTE_V1_717:
@@ -2332,8 +2371,9 @@ def test_each_clause_and_quote_v1_717_dropped_is_gone_and_stated_where_it_lives(
         assert lesson.count(quote) == 1, quote
     # 4.5's Why states the cuts and their qualifier from v1.717
     [why] = [line for line in subsection(design, "### 4.5 ").splitlines() if line.startswith("- Why: ")]
-    assert why.endswith(" From v1.717 (row DOC53a) the token cuts Uber reports for its scripts, more than 50% on small "
-                        "SQL results and more than 90% on bulk work, are cited through the lesson on tool schemas and "
+    # v1.718 (row T42, review iter-581 nit 3): README cites them through the lesson alone
+    assert why.endswith(" From v1.717 (row DOC53a) README cites the token cuts Uber reports for its scripts, more than 50% "
+                        "on small SQL results and more than 90% on bulk work, through the lesson on tool schemas and "
                         "polling of `research/production-lessons.md` alone: its own token counts, with no quality figure "
                         "for the scripts, not a measurement of this library")
     # the section still links the lesson once, from step 4 of the walk-through
@@ -2381,8 +2421,12 @@ def test_design_states_v1_717_and_the_changelog_the_version():
                  "PROD1ibbb's rule (SCOUT iter 530)",
                  "and its one pointer to this file (4.3, 4.5, 5.2, 7, 8.1 and 11)",
                  "is stated in 4.3, 4.5, 5.2, 7, 8.1 or 11, and `DROPPED_V1_717` pins it",
-                 "under `Keep tool schemas and polling out of the model's context` (`QUOTES_V1_717`)",
-                 "the qualifier is 4.5's too from this version, on its Why line",
+                 # v1.718 (row T42, review iter-581 nit 2): the cuts are `NOTE_V1_717`'s, and the last clause of the
+                 # qualifier 4.5's alone
+                 "Uber's quote is the note's (`QUOTES_V1_717`), and so are its token cuts and \"no quality figure for "
+                 "the scripts\" (`NOTE_V1_717`), under `Keep tool schemas and polling out of the model's context`",
+                 "from this version 4.5's Why line states the cuts and the whole qualifier, its \"not a measurement of "
+                 "this library\" 4.5's alone",
                  "the lesson's link stays in step 4 of the walk-through",
                  "So the section is 27,612 bytes by the 12.8 measure, 2,388 under v1.629's 30,000-byte cap, which stays",
                  "the section less `LATER` is 19,314, v1.703's 20,343 less 1,029",
@@ -2394,6 +2438,80 @@ def test_design_states_v1_717_and_the_changelog_the_version():
     assert lines[lines.index(mine) - 1].startswith("- v1.703 README session pricing (")
     assert len(mine.encode("utf-8")) <= 6_000 and "\u2014" not in mine and "\u2013" not in mine
     [line] = [x for x in read("CHANGELOG.md").splitlines() if x.startswith("- v1.717 (")]
-    assert line.startswith("- v1.717 (2026-11-28): docs and tests (5.2, row DOC53a). ")
+    # v1.718 (row T42, review iter-581 nit 4): the head names 4.5 too, since 4.5 gains a sentence
+    assert line.startswith("- v1.717 (2026-11-28): docs and tests (4.5, 5.2, row DOC53a). ")
     assert line.count("4.5 gaining the qualifier of Uber's token cuts") == 1
     assert len(line.encode("utf-8")) <= 600
+
+
+# --- v1.718 (row T42, review iter-581): the v1.717 pins state what they pin -------------------------------------------
+
+def test_the_record_keys_clause_names_five_keys_and_8_1_s_line_holds_each():
+    import re
+    [entry] = [e for e in DROPPED_V1_717 if e[1] == RECORD_CLAUSE_V1_717]
+    assert entry[2] == "### 8.1 " and re.findall(r"`([^`]+)`", RECORD_CLAUSE_V1_717) == RECORD_KEYS_V1_717
+    [owner] = [line for line in subsection(read("DESIGN.md"), "### 8.1 ").splitlines() if entry[3] in line]
+    assert owner.startswith("- v1.578 procedure keys (row PROC1c, 7 v1.578): ")
+    assert keys_missing(owner) == []
+
+
+def test_the_key_check_names_a_key_the_line_lost():
+    [owner] = [line for line in subsection(read("DESIGN.md"), "### 8.1 ").splitlines()
+               if line.startswith("- v1.578 procedure keys (row PROC1c, 7 v1.578): ")]
+    assert keys_missing(owner.replace("`tool_calls`", "tool_calls")) == ["tool_calls"]
+    # `procedure` is not found inside `procedure_version`, since each key is matched with its backticks
+    assert keys_missing(owner.replace("`procedure` (str", "procedure (str", 1)) == ["procedure"]
+
+
+def test_each_dropped_phrase_states_its_clause_on_its_own_line():
+    design = read("DESIGN.md")
+    for lead, clause, heading, phrase in DROPPED_V1_717:
+        found = [[line for line in subsection(design, heading).splitlines() if one in line] for one in phrases_of(phrase)]
+        assert all(len(lines) == 1 for lines in found), clause
+        # a tuple's phrases are on lines of their own
+        assert len({lines[0] for lines in found}) == len(found), clause
+    # no phrase is v1.717's locator any more
+    gone = ("then rules 6 to 8 on its own counts under its own `.id`",
+            "per trial its model calls at list price plus its `tool_cost_usd`, as the caller measured them")
+    assert not [p for *_, phrase in DROPPED_V1_717 for p in phrases_of(phrase) if p in gone]
+
+
+def test_every_link_target_the_section_held_at_b7b2d24_resolves():
+    assert unresolved_links() == []
+    kinds = [("url" if "://" in t else "heading" if "#" in t else "file") for t in LINKS_B7B2D24]
+    assert (kinds.count("heading"), kinds.count("file"), kinds.count("url")) == (17, 1, 1)
+
+
+def test_the_resolve_check_names_a_missing_file_heading_or_scheme(tmp_path):
+    (tmp_path / "README.md").write_text("# Top\n\n## A part\n\n```\n## not a heading\n```\n", encoding="utf-8")
+    (tmp_path / "note.md").write_text("# Note\n\n## Its lesson\n", encoding="utf-8")
+    good = ["#a-part", "note.md#its-lesson", "note.md", "https://example.com/x"]
+    assert unresolved_links(good, root=tmp_path) == []
+    bad = ["#gone", "#not-a-heading", "note.md#gone", "missing.md#x", "missing.md", "http://example.com/x"]
+    assert unresolved_links(bad, root=tmp_path) == [
+        "#gone: no such heading", "#not-a-heading: no such heading", "note.md#gone: no such heading",
+        "missing.md#x: no such file", "missing.md: no such file", "http://example.com/x: not https"]
+
+
+def test_design_states_v1_718_and_the_changelog_the_version():
+    five2 = subsection(read("DESIGN.md"), "### 5.2 ")
+    [mine] = [line for line in five2.splitlines()
+              if line.startswith("- v1.718 README pointer pins (row T42, review iter-581): ")]
+    # the bullet quotes no pinned phrase, since each must be on one line of its subsection
+    for kept in ("`DROPPED_V1_717` pins \"priced at its measured mean cost per run\" to the v1.577 line above, the one "
+                 "that makes a procedure's `list_cost` its `mean_cost` once it has trials",
+                 "(4.3 still defines `mean_cost`, so the pointer keeps it)",
+                 "holds each of `procedure`, `procedure_version`, `model_calls`, `tool_calls` and `tool_cost_usd` in "
+                 "backticks",
+                 "\"against the task's bar\" to that v1.577 line's example of a procedure `below_bar`",
+                 "the early version's clause to 11's calibration line and its Stages line's `below_bar` stage",
+                 "A test resolves each of the 19 `LINKS_B7B2D24` targets",
+                 "the DOI to an `https://` URL, which no test fetches",
+                 "No README byte, package module, evidence file or README transcript changes."):
+        assert mine.count(kept) == 1, kept
+    lines = five2.splitlines()
+    assert lines[lines.index(mine) - 1].startswith("- v1.717 README pointer paragraph (row DOC53a, ")
+    assert len(mine.encode("utf-8")) <= 6_000 and "\u2014" not in mine and "\u2013" not in mine
+    [line] = [x for x in read("CHANGELOG.md").splitlines() if x.startswith("- v1.718 (")]
+    assert line.startswith("- v1.718 (2026-11-28): docs and tests (4.5, 5.2, row T42). ")
+    assert line.count("each of 8.1's five record keys") == 1 and line.count("the 19 link targets") == 1
