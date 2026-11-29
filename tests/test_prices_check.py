@@ -301,11 +301,12 @@ def test_design_states_v1_730_in_10_and_the_changelog_the_version():
     assert ("(v1.140), on `prices --check` a listed stale or undated price or a task whose primary changes (v1.730), "
             "on `promote` ") in codes
     changelog = (ROOT / "CHANGELOG.md").read_text(encoding="utf-8").rstrip("\n").splitlines()
-    assert changelog[-1].startswith("- v1.730 (2026-11-29): spec, code and tests (10, row PRICE1c). ")
+    # v1.731 (row PRICE1d) adds the next line and leads the Status line; tests/test_prices_check_docs.py pins both
+    [entry] = [line for line in changelog if line.startswith("- v1.730 (2026-11-29): spec, code and tests (10, row PRICE1c). ")]
     status = design.splitlines()[2]
-    assert status.startswith("Status: v1.730, 2026-11-29 (v1.730, spec, code and tests: `prices --check` ")
+    assert "; v1.730, spec, code and tests: `prices --check` lists a registry's stale and undated prices " in status
     assert "(row CHAIN1h)" not in status and status.endswith("; earlier versions are in CHANGELOG.md)")
-    for line in [mine, codes, changelog[-1]] + subs:
+    for line in [mine, codes, entry] + subs:
         assert len(line.encode("utf-8")) <= 6_000 and "\u2014" not in line and "\u2013" not in line
 
 

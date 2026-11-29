@@ -21,7 +21,7 @@ from datetime import date
 from pathlib import Path
 
 from test_readme_production import PRODUCTION, PRODUCTION_CAP, link_problems, paragraphs, size
-from test_readme_trim import WORKFLOWS, WORKFLOWS_CAP
+from test_readme_trim import WORKFLOWS, WORKFLOWS_CAP, ends_with_the_prices_check
 
 from model_routing import Executor, Stats, Workflow, load_workflows
 from model_routing.cli import _build_parser, main
@@ -80,10 +80,11 @@ def subparser(name):
 def test_the_paragraph_opens_its_section_after_the_one_on_delegation_advice_inside_the_caps():
     text = read("README.md")
     # v1.727 (row DOC55): the paragraph and the demo's example after it move byte for byte to a section of their own
-    # right after `## Running it in production`, whose last paragraph is still the one on delegation advice
+    # right after `## Running it in production`, whose last paragraph was still the one on delegation advice, and
+    # from v1.731 (row PRICE1d) is the sentence on `prices --check` and its transcript, right after that one
     found = paragraphs(text, WORKFLOWS)
     assert text.count(PARAGRAPH) == 1 and found.count(PARAGRAPH) == 1 and found[0] == PARAGRAPH
-    assert paragraphs(text, PRODUCTION)[-1].startswith(FOLLOW_LEAD)
+    assert ends_with_the_prices_check(paragraphs(text, PRODUCTION))
     assert text.count("\n\n" + WORKFLOWS + "\n\n" + PARAGRAPH + "\n\n") == 1
     assert len(PARAGRAPH.encode("utf-8")) == 595 <= 600
     assert size(text, PRODUCTION) <= PRODUCTION_CAP == 30_000 and size(text, WORKFLOWS) <= WORKFLOWS_CAP == 5_000

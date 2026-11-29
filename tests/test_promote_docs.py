@@ -179,7 +179,8 @@ def test_bound_counts_its_pairs_as_said():
 def test_the_two_transcripts_are_the_eleventh_and_twelfth_of_14_and_the_ten_before_keep_their_v1_601_bytes():
     every = BLOCK.findall(read("README.md"))   # v1.725 (row CHAIN1h): the two workflow ones after these
     blocks = every[:12]   # row T47 (review iter-589 nit 1)
-    assert len(every) == 14 and len(blocks) == len(V1_601) + 2 == 12
+    # v1.731 (row PRICE1d): the `prices --check` one after these too, so 15
+    assert len(every) == 15 and len(blocks) == len(V1_601) + 2 == 12
     for block, (words, size, digest) in zip(blocks, V1_601):
         assert block.startswith("$ model-routing " + words), words
         assert len(block.encode("utf-8")) == size, words
@@ -202,7 +203,8 @@ def test_the_two_write_only_files_the_demo_does_not_and_no_earlier_transcript_na
 
 
 def test_the_text_states_the_transcripts_numbers():
-    blocks = BLOCK.findall(read("README.md"))[:-2]   # v1.725 (row CHAIN1h): less the two workflow ones after these
+    # v1.725 (row CHAIN1h) and v1.731 (row PRICE1d) put three after these, so the twelve before them (row T47)
+    blocks = BLOCK.findall(read("README.md"))[:12]
     got = values(blocks[-1])
     assert (got["current"], got["challenger"], got["decision"], got["basis"]) == (
         "demo/atlas-mid", "demo/atlas-max", "hold", "n/a")

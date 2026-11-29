@@ -156,9 +156,10 @@ def test_design_states_v1_644_and_the_two_sub_bullets_name_it():
 # --- what keeps its bytes ------------------------------------------------------------------------
 
 def test_the_twelve_transcripts_keep_their_v1_640_bytes():
-    every = BLOCK.findall(read("README.md"))   # v1.725 (row CHAIN1h): 14, the two workflow ones last
-    blocks = every[:12]   # row T47: the hash reads the twelve before v1.725's, the word check all 14
-    assert len(every) == 14 and not any("--policy" in b or "policy" in b.split("\n", 1)[0] for b in every)
+    every = BLOCK.findall(read("README.md"))   # v1.725 (row CHAIN1h): 14, the two workflow ones last; v1.731 (row
+    # PRICE1d): 15, the `prices --check` one thirteenth
+    blocks = every[:12]   # row T47: the hash reads the twelve before v1.725's, the word check all 15
+    assert len(every) == 15 and not any("--policy" in b or "policy" in b.split("\n", 1)[0] for b in every)
     assert hashlib.sha256("".join(blocks).encode("utf-8")).hexdigest() == TRANSCRIPTS_SHA256
 
 

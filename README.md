@@ -608,6 +608,17 @@ A delegating harness's root and sub-agent models can be routed as a pair: `selec
 
 An agent's hand-offs can be checked against the advice: `Executor.record_mode` logs the mode `decide_delegation` advised beside the mode the agent took and the work's input size, and `model-routing report --log PATH --delegation [--tasks PATH]` gives per task and parent the share of advised hand-offs taken and the correlation of handing off with input size, flagging a share under a task's `"min_delegation_follow"` (`DESIGN.md` 4.2, 7, 8.3 and 10). For Harvey [under-delegation can be measured](research/production-lessons.md#under-delegation-is-a-failure-you-can-measure-and-depth-needs-a-cap).
 
+A scheduled job can check the prices themselves: `model-routing prices --check` lists, at `--today DAY` or the clock, each `models.json` row whose `price_as_of`, else the file's `as_of`, is more than `--max-age-days` (default 90) days old, or that has no date, and with `--current FILE` each task whose `select` primary differs at that file's prices, exiting 3 when it lists any and 0 otherwise, as for the packaged prices, read on 2026-10-29 (`DESIGN.md` 4.1 and 10):
+
+```text
+$ model-routing prices --check --today 2026-11-29
+registry: the packaged models.json
+today:    2026-11-29
+max_age:  90 days
+
+no stale or undated price
+```
+
 ## Route each step of a workflow
 
 A `Workflow(id, steps, bar)` from `load_workflows` holds a chain of steps to one bar per run. `calibrate --workflows FILE` counts each results line holding a `workflow` as one run; `select-workflow WORKFLOW --workflows FILE` picks a combination of step routes admitted on its own runs, or exits 3, a missing `--stats` file weighing none. Your harness writes each run line, and no policy, region, exclusion or registry screens a combination (`DESIGN.md` 4.8 and 10). For Harvey [three steps at 80% pass about half](research/production-lessons.md#no-single-best-model-route-per-task-and-per-step).
