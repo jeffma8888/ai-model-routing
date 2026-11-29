@@ -145,8 +145,10 @@ def test_the_readme_paragraph_on_procedures():
     assert "`model_routing.demo.run_procedure_demo()`" in part
     assert "`proc:<name>@<version>+<model>`" in part
     assert "`select(..., procedures=[...])`" in part and "`Executor.call(..., procedures=[...])`" in part
-    assert "`DESIGN.md` 4.5, 5.2, 7 and 11" in part
-    assert ('"the loop runs in a subprocess, and only the summary comes back."' in part)
+    # v1.717 (row DOC53a): a pointer paragraph, whose pointer names 4.3 and 8.1 too; Uber's quote is the note's lesson's
+    # (tests/test_readme_trim.py QUOTES_V1_717), and step 4 of the walk-through keeps the lesson's link
+    assert "`DESIGN.md` 4.3, 4.5, 5.2, 7, 8.1 and 11" in part
+    assert ('"the loop runs in a subprocess, and only the summary comes back."' not in part)
     assert ("(research/production-lessons.md#keep-tool-schemas-and-polling-out-of-the-models-context)"
             in part)
     # row PROC1d: no skill-only precision number exists in the sources, so none is claimed

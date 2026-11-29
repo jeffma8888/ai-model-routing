@@ -674,15 +674,17 @@ def test_design_states_the_v1_648_trim_and_the_changelog_the_version():
 def test_the_v1_649_three_are_shorter_and_the_section_under_its_cap():
     found = {lead: len(paragraph(lead).encode("utf-8")) for lead in OLD_BYTES_V1_649}
     # v1.652 (row PROD1gbbbbb) cuts some of them again, so each is at most the bytes v1.649 left it
-    # review iter-507 should-fix 2: one v1.652 left alone keeps its v1.649 bytes exactly
-    assert all(found[lead] <= NEW_BYTES_V1_649[lead] if lead in NEW_BYTES_V1_652
+    # review iter-507 should-fix 2: one v1.652 left alone keeps its v1.649 bytes exactly, until v1.717 (row DOC53a)
+    # makes the one on procedures a pointer paragraph
+    assert all(found[lead] <= NEW_BYTES_V1_649[lead] if lead in NEW_BYTES_V1_652 or lead in NEW_BYTES_V1_717
                else found[lead] == NEW_BYTES_V1_649[lead] for lead in found)
     assert sum(OLD_BYTES_V1_649.values()) - sum(found.values()) >= 768
     assert size(read("README.md"), PRODUCTION) <= PRODUCTION_CAP == 30_000
 
 
 def test_the_v1_649_three_keep_their_leads_their_names_their_quotes_and_their_links():
-    for lead in OLD_BYTES_V1_649:
+    # v1.717 (row DOC53a) leaves the one on procedures, a pointer paragraph from then, to its own tests
+    for lead in [k for k in OLD_BYTES_V1_649 if k not in NEW_BYTES_V1_717]:
         text = paragraph(lead)
         names = []
         for name in text.split("`")[1::2]:
@@ -1020,12 +1022,12 @@ def test_the_v1_653_seven_and_the_section_at_most_24000_bytes():
     assert sum(OLD_BYTES_V1_653.values()) - sum(NEW_BYTES_V1_653.values()) == 16
     # v1.654 (row OPP1c) adds a sentence in the room under the cap; the section less LATER (v1.655, row T30)
     # keeps v1.653's bytes, less what v1.665 (row PROD1iba), v1.666 (row PROD1ibba), v1.673 (row PROD1ibbba) and
-    # v1.674 (row PROD1ibbbb) cut, and more the clause v1.675 (row JUDGE2c) adds to the pin paragraph, and LATER's
-    # entries are the rest
+    # v1.674 (row PROD1ibbbb) cut, and more the clause v1.675 (row JUDGE2c) adds to the pin paragraph, less what
+    # v1.717 (row DOC53a) cuts, and LATER's entries are the rest
     text = read("README.md")
     assert (size(without_later(text), PRODUCTION)
-            == 23_976 - CUT_V1_665 - CUT_V1_666 - CUT_V1_673 - CUT_V1_674 + sum(GROWN_V1_675.values())
-            == 20_343 <= TARGET < PRODUCTION_CAP == 30_000)
+            == 23_976 - CUT_V1_665 - CUT_V1_666 - CUT_V1_673 - CUT_V1_674 + sum(GROWN_V1_675.values()) - CUT_V1_717
+            == WITHOUT_LATER_V1_717 == 20_343 - CUT_V1_717 <= TARGET < PRODUCTION_CAP == 30_000)
     assert size(text, PRODUCTION) - size(without_later(text), PRODUCTION) == sum(b for _, b in LATER)
     assert LATER[0] == (SAVINGS_LEAD, 714)  # v1.654's paragraph, its own 712 bytes and the blank line
 
@@ -1795,7 +1797,7 @@ def test_the_v1_674_one_is_a_pointer_paragraph_and_the_section_at_most_26000_byt
     assert SECTION_V1_675 + ADDED_V1_680 == SECTION_V1_680
     assert SECTION_V1_680 + GROWN_V1_682 == SECTION_V1_682
     assert SECTION_V1_682 + ADDED_V1_690 == SECTION_V1_690
-    assert size(read("README.md"), PRODUCTION) == SECTION_V1_690 + ADDED_V1_694 + ADDED_V1_703 == SECTION_V1_703
+    assert size(read("README.md"), PRODUCTION) + CUT_V1_717 == SECTION_V1_690 + ADDED_V1_694 + ADDED_V1_703 == SECTION_V1_703
 
 
 def test_the_v1_674_one_keeps_its_lead_its_names_and_its_pointer():
@@ -1928,8 +1930,8 @@ def test_the_v1_675_paragraph_and_clause_and_the_section_at_its_bytes():
     assert PRODUCTION_CAP - SECTION_V1_675 == 3_156
     assert SECTION_V1_675 + ADDED_V1_680 + GROWN_V1_682 == SECTION_V1_682
     assert SECTION_V1_682 + ADDED_V1_690 == SECTION_V1_690
-    assert size(text, PRODUCTION) == SECTION_V1_690 + ADDED_V1_694 + ADDED_V1_703 == SECTION_V1_703
-    assert size(without_later(text), PRODUCTION) == 20_343
+    assert size(text, PRODUCTION) + CUT_V1_717 == SECTION_V1_690 + ADDED_V1_694 + ADDED_V1_703 == SECTION_V1_703
+    assert size(without_later(text), PRODUCTION) + CUT_V1_717 == 20_343
 
 
 def test_design_states_v1_675_and_the_changelog_the_version():
@@ -1974,9 +1976,9 @@ def test_the_v1_680_paragraph_and_the_section_at_its_bytes():
     assert PRODUCTION_CAP - SECTION_V1_680 == 2_567
     assert SECTION_V1_680 + GROWN_V1_682 == SECTION_V1_682
     assert SECTION_V1_682 + ADDED_V1_690 == SECTION_V1_690
-    assert size(text, PRODUCTION) == SECTION_V1_690 + ADDED_V1_694 + ADDED_V1_703 == SECTION_V1_703
+    assert size(text, PRODUCTION) + CUT_V1_717 == SECTION_V1_690 + ADDED_V1_694 + ADDED_V1_703 == SECTION_V1_703
     # the paragraph is in LATER, so the section less LATER keeps v1.675's bytes
-    assert size(without_later(text), PRODUCTION) == 20_343
+    assert size(without_later(text), PRODUCTION) + CUT_V1_717 == 20_343
 
 
 def test_design_states_v1_680_and_the_changelog_the_version():
@@ -2025,9 +2027,9 @@ def test_the_v1_682_paragraph_and_the_section_at_its_bytes():
     assert SECTION_V1_682 == SECTION_V1_680 + GROWN_V1_682 < PRODUCTION_CAP == 30_000
     assert PRODUCTION_CAP - SECTION_V1_682 == 2_554
     assert SECTION_V1_682 + ADDED_V1_690 == SECTION_V1_690
-    assert size(text, PRODUCTION) == SECTION_V1_690 + ADDED_V1_694 + ADDED_V1_703 == SECTION_V1_703
+    assert size(text, PRODUCTION) + CUT_V1_717 == SECTION_V1_690 + ADDED_V1_694 + ADDED_V1_703 == SECTION_V1_703
     # the paragraph is in LATER, so the section less LATER keeps v1.675's bytes
-    assert size(without_later(text), PRODUCTION) == 20_343
+    assert size(without_later(text), PRODUCTION) + CUT_V1_717 == 20_343
     # README names no DESIGN version, so the clause names none either
     assert "v1." not in text
 
@@ -2078,10 +2080,10 @@ def test_the_v1_690_paragraph_and_the_section_at_its_bytes():
     # the section is pinned to its bytes, so a later change to it restates this test (review iter-531 nit 2):
     # v1.694 (row CACHE2c) adds its paragraph after the prompt-cache one
     assert SECTION_V1_690 == SECTION_V1_682 + ADDED_V1_690 < PRODUCTION_CAP == 30_000
-    assert size(text, PRODUCTION) == SECTION_V1_690 + ADDED_V1_694 + ADDED_V1_703 == SECTION_V1_703
+    assert size(text, PRODUCTION) + CUT_V1_717 == SECTION_V1_690 + ADDED_V1_694 + ADDED_V1_703 == SECTION_V1_703
     assert PRODUCTION_CAP - SECTION_V1_690 == 1_954
     # the paragraph is in LATER, so the section less LATER keeps v1.675's bytes
-    assert size(without_later(text), PRODUCTION) == 20_343
+    assert size(without_later(text), PRODUCTION) + CUT_V1_717 == 20_343
     # README names no DESIGN version, so the paragraph names none either
     assert "v1." not in text
 
@@ -2128,10 +2130,10 @@ def test_the_v1_694_paragraph_and_the_section_at_its_bytes():
     assert found[at - 1].startswith(CACHE_LEAD) and found[-1].startswith(FOLLOW_LEAD)
     # the section is pinned to its bytes, so a later change to it restates this test (review iter-531 nit 2):
     # v1.703 (row CACHE3d) adds its paragraph after this one
-    assert size(text, PRODUCTION) - ADDED_V1_703 == SECTION_V1_694 == SECTION_V1_690 + ADDED_V1_694 < PRODUCTION_CAP
+    assert size(text, PRODUCTION) + CUT_V1_717 - ADDED_V1_703 == SECTION_V1_694 == SECTION_V1_690 + ADDED_V1_694 < PRODUCTION_CAP
     assert PRODUCTION_CAP - SECTION_V1_694 == 1_657
     # the paragraph is in LATER, so the section less LATER keeps v1.675's bytes
-    assert size(without_later(text), PRODUCTION) == 20_343
+    assert size(without_later(text), PRODUCTION) + CUT_V1_717 == 20_343
     # README names no DESIGN version, so the paragraph names none either
     assert "v1." not in text
 
@@ -2177,9 +2179,221 @@ def test_the_v1_703_paragraph_and_the_section_at_its_bytes():
     assert found[at - 1].startswith(CACHE_MISS_LEAD) and found[at + 1].startswith(BUDGET_LEAD)
     assert found[-1].startswith(FOLLOW_LEAD)
     # the section is pinned to its bytes, so a later change to it restates this test (review iter-531 nit 2)
-    assert size(text, PRODUCTION) == SECTION_V1_703 == SECTION_V1_694 + ADDED_V1_703 < PRODUCTION_CAP == 30_000
+    assert size(text, PRODUCTION) + CUT_V1_717 == SECTION_V1_703 == SECTION_V1_694 + ADDED_V1_703 < PRODUCTION_CAP == 30_000
     assert PRODUCTION_CAP - SECTION_V1_703 == 1_359
     # the paragraph is in LATER, so the section less LATER keeps v1.675's bytes
-    assert size(without_later(text), PRODUCTION) == 20_343
+    assert size(without_later(text), PRODUCTION) + CUT_V1_717 == 20_343
     # README names no DESIGN version, so the paragraph names none either
     assert "v1." not in text
+
+
+# --- v1.717 (row DOC53a, the first part of row DOC53): the one on procedures a pointer paragraph --------------------
+
+# as v1.716 (2df26f8) left it and as v1.717 leaves it; the section and the section less LATER by the 12.8 measure
+OLD_BYTES_V1_717 = {PROC_LEAD: 1_429}
+NEW_BYTES_V1_717 = {PROC_LEAD: 400}
+CUT_V1_717, SECTION_V1_717, WITHOUT_LATER_V1_717 = 1_029, 27_612, 19_314
+# its lead sentence, the option's names in backticks and its one pointer, by row PROD1ibbb's rule (v1.673)
+POINTERS_V1_717 = {
+    PROC_LEAD: (PROC_LEAD,
+                ["Procedure(name, version, fn, max_model_calls=..., max_tool_calls=..., model=...)",
+                 "proc:<name>@<version>+<model>", "select(..., procedures=[...])", "Executor.call(..., procedures=[...])",
+                 "model_routing.demo.run_procedure_demo()"],
+                "(`DESIGN.md` 4.3, 4.5, 5.2, 7, 8.1 and 11)."),
+}
+# each clause and name v1.717 drops, as v1.716 wrote it, the behavioural DESIGN subsection that states it, and a phrase
+# of the line there that says it
+DROPPED_V1_717 = [
+    (PROC_LEAD, "is your code for a job's fixed steps", "### 4.5 ",
+     "a recurring job's fixed steps (submit, poll, batch, shape a result) can run as code instead of model turns"),
+    (PROC_LEAD, "with a declared bound on the model calls and tool calls one run makes", "### 4.5 ",
+     "A procedure is that code with a declared bound on its model calls and tool calls"),
+    (PROC_LEAD, "it is a candidate beside the models", "### 5.2 ",
+     "Each procedure is a candidate after the registry models and any cascades, in the order given"),
+    (PROC_LEAD, "against the task's bar", "### 5.2 ", "then rules 6 to 8 on its own counts under its own `.id`"),
+    (PROC_LEAD, "priced at its measured mean cost per run", "### 4.3 ",
+     "per trial its model calls at list price plus its `tool_cost_usd`, as the caller measured them"),
+    (PROC_LEAD, "In the executor a run that raises or fails `validate` falls back to the next route", "## 7. ",
+     "an `error` or `invalid` one moves on to the next route entry as a model's does"),
+    (PROC_LEAD, "and its records carry `procedure`, `procedure_version`, `model_calls`, `tool_calls` and `tool_cost_usd`",
+     "### 8.1 ", "`tool_cost_usd` (number, or null when it raised), in that order"),
+    (PROC_LEAD, "runs a submit, poll and fetch job both ways on fictional models, by model turns and in code", "## 11. ",
+     "between an agent route that does it by model turns and a procedure that does it in code"),
+    (PROC_LEAD, "A version that fetches too early stays under the bar and is never routed", "## 11. ",
+     "(it fetches early on every job that needs 4 or 5 polls)"),
+    (PROC_LEAD, "and the fixed version is the primary once its own runs clear it", "## 11. ",
+     "they give `insufficient_samples`, `below_bar` and `passes`, with primary `demo/atlas-mid`, `demo/atlas-mid` and "
+     "`@2`'s ID"),
+    # no DESIGN line stated Uber's cuts or their qualifier, so 4.5's Why states them from v1.717
+    (PROC_LEAD, "and reports that this cut tokens by more than 50% on small SQL results and by more than 90% on bulk work",
+     "### 4.5 ", "more than 50% on small SQL results and more than 90% on bulk work"),
+    (PROC_LEAD, "its own token counts, with no quality figure for the scripts, not a measurement of this library", "### 4.5 ",
+     "its own token counts, with no quality figure for the scripts, not a measurement of this library"),
+]
+# what v1.717 drops on Uber's write-up, as v1.716 wrote it, and a phrase of the note's lesson that states it
+PROC_LESSON = "Keep tool schemas and polling out of the model's context"
+UBER_V1_717 = '"the loop runs in a subprocess, and only the summary comes back."'
+NOTE_V1_717 = [
+    (PROC_LEAD, "Uber runs such work as scripts", "runs recurring tool work in scripts"),
+    (PROC_LEAD, "by more than 50% on small SQL results", "code-mode reduces token usage by more than 50%."),
+    (PROC_LEAD, "by more than 90% on bulk work", "the savings compound to more than 90%."),
+    (PROC_LEAD, "with no quality figure for the scripts",
+     "The counts are tokens, not dollars, and the post gives no quality figure for the scripts."),
+]
+QUOTES_V1_717 = [(PROC_LEAD, UBER_V1_717, PROC_LESSON)]
+PROC_LINK = "(research/production-lessons.md#keep-tool-schemas-and-polling-out-of-the-models-context)"
+# row DOC53: the link targets `## Running it in production` held at b7b2d24 (`git show b7b2d24:README.md`), in their
+# first order; each stays in README.md, or in the file a later part moves its text to, which restates this list
+LINKS_B7B2D24 = [
+    "#how-a-model-is-chosen",
+    "research/production-lessons.md#benchmark-the-real-work-then-take-the-cheapest-setup-that-holds-quality",
+    "research/production-lessons.md#a-catalogue-of-models-does-not-pick-one-and-a-stand-in-model-must-clear-the-same-bar",
+    "research/production-lessons.md#effort-harness-and-batch-size-are-part-of-the-measured-setup",
+    "research/production-lessons.md#keep-tool-schemas-and-polling-out-of-the-models-context",
+    "research/production-lessons.md#your-own-trained-model-is-a-candidate-kept-to-the-tasks-it-was-measured-on",
+    "research/production-lessons.md#keep-the-prompt-prefix-the-same-byte-for-byte",
+    "research/production-lessons.md#spend-tiers-and-nudges-not-strict-caps",
+    "research/production-lessons.md#switch-models-only-on-locked-data-and-a-significant-result",
+    "research/production-lessons.md#the-price-of-a-given-score-falls-fast-and-unevenly-date-the-prices-and-re-run-the-choice",
+    "research/production-lessons.md#price-cache-writes-and-set-the-caches-life-by-how-the-work-pauses",
+    "evidence/livecodebench-variants/RESULTS.md",
+    "research/production-lessons.md#the-cache-hit-rate-is-a-cost-number",
+    "https://doi.org/10.3102/1076998611411915",
+    "research/production-lessons.md#test-a-model-before-the-switch-and-re-run-the-tests-on-the-models-in-production-every-day",
+    "#limitations-and-non-goals-v1",
+    "research/production-lessons.md#choose-a-cheap-judge-by-agreement-with-strong-judges-then-batch-its-criteria",
+    "research/production-lessons.md#the-orchestrator-gets-the-strong-model-the-readers-can-be-cheap",
+    "research/production-lessons.md#under-delegation-is-a-failure-you-can-measure-and-depth-needs-a-cap",
+]
+
+
+def v1_717_still_there(readme):
+    """Each DROPPED_V1_717 and NOTE_V1_717 clause and QUOTES_V1_717 quote still in the paragraph it left."""
+    found = paragraphs(readme, PRODUCTION)
+    return [clause for lead, clause, *_ in DROPPED_V1_717 + NOTE_V1_717 + QUOTES_V1_717
+            if any(p.startswith(lead) and clause in p for p in found)]
+
+
+def lost_links(readme, targets=LINKS_B7B2D24):
+    """Each target no Markdown link of `readme` names, in the list's order; [] when README keeps them all."""
+    return [t for t in targets if f"]({t})" not in readme]
+
+
+def test_the_v1_717_one_is_a_pointer_paragraph_and_the_section_at_its_bytes():
+    text = read("README.md")
+    found = {lead: len(paragraph(lead).encode("utf-8")) for lead in OLD_BYTES_V1_717}
+    assert found == NEW_BYTES_V1_717 and all(n <= POINTER_CAP for n in found.values())
+    assert sum(OLD_BYTES_V1_717.values()) - sum(found.values()) == CUT_V1_717 == SECTION_V1_703 - SECTION_V1_717
+    # the section is pinned to its bytes, so a later change to it restates this test (review iter-531 nit 2); row
+    # DOC53's done line asks for 26,000 or less, so row DOC53b makes the rest
+    assert size(text, PRODUCTION) == SECTION_V1_717 < PRODUCTION_CAP == 30_000
+    assert PRODUCTION_CAP - SECTION_V1_717 == 2_388 and SECTION_V1_717 - 26_000 == 1_612
+    assert size(without_later(text), PRODUCTION) == WITHOUT_LATER_V1_717
+    # the paragraph is not in LATER, so LATER keeps its twelve entries and their bytes
+    assert len(LATER) == 12 and PROC_LEAD not in [lead for lead, _ in LATER]
+    assert size(text, PRODUCTION) - size(without_later(text), PRODUCTION) == sum(b for _, b in LATER)
+
+
+def test_the_v1_717_one_keeps_its_lead_its_names_and_its_pointer():
+    for lead, (first, names, pointer) in POINTERS_V1_717.items():
+        text = paragraph(lead)
+        assert pointer_problems(text, first, names, pointer) == [], lead
+        assert text.endswith(pointer) and text.count("](") == 0, lead
+    # it stays in its place, after the self-hosted pointer's neighbour on variants and before it
+    found = paragraphs(read("README.md"), PRODUCTION)
+    at = found.index(paragraph(PROC_LEAD))
+    assert found[at - 1].startswith(VAR_LEAD) and found[at + 1].startswith(SELF_LEAD)
+
+
+def test_the_v1_717_pointer_check_names_what_it_lacks():
+    first, names, pointer = POINTERS_V1_717[PROC_LEAD]
+    text = paragraph(PROC_LEAD)
+    assert pointer_problems(text, first, names, pointer, cap=399) == ["400 bytes, over 399"]
+    assert pointer_problems(text.replace("`proc:<name>@<version>+<model>`", "proc:<name>@<version>+<model>"), first,
+                            names, pointer) == ["no `proc:<name>@<version>+<model>`"]
+    assert pointer_problems(text.replace(" 8.1 and 11).", " 8.1).", 1), first, names, pointer) == ["no pointer"]
+    assert pointer_problems(text.replace("can be a route of its own", "is a route"), first, names, pointer) == [
+        "no lead sentence"]
+
+
+def test_each_clause_and_quote_v1_717_dropped_is_gone_and_stated_where_it_lives():
+    design = read("DESIGN.md")
+    assert len(DROPPED_V1_717) == 12 and len(NOTE_V1_717) == 4 and len(QUOTES_V1_717) == 1
+    assert v1_717_still_there(read("README.md")) == []
+    for lead, clause, heading, phrase in DROPPED_V1_717:
+        # a behavioural subsection, never a 5.2 history bullet of the README
+        [owner] = [line for line in subsection(design, heading).splitlines() if phrase in line]
+        assert "README" not in owner.split(":", 1)[0], (heading, phrase)
+    note = read("research/production-lessons.md")
+    lesson = note.split(f"\n### {PROC_LESSON}\n", 1)[1].split("\n### ", 1)[0]
+    for lead, clause, phrase in NOTE_V1_717:
+        assert lesson.count(phrase) == 1, phrase
+    for lead, quote, _ in QUOTES_V1_717:
+        assert lesson.count(quote) == 1, quote
+    # 4.5's Why states the cuts and their qualifier from v1.717
+    [why] = [line for line in subsection(design, "### 4.5 ").splitlines() if line.startswith("- Why: ")]
+    assert why.endswith(" From v1.717 (row DOC53a) the token cuts Uber reports for its scripts, more than 50% on small "
+                        "SQL results and more than 90% on bulk work, are cited through the lesson on tool schemas and "
+                        "polling of `research/production-lessons.md` alone: its own token counts, with no quality figure "
+                        "for the scripts, not a measurement of this library")
+    # the section still links the lesson once, from step 4 of the walk-through
+    section = "\n\n".join(paragraphs(read("README.md"), PRODUCTION))
+    assert section.count(PROC_LINK) == 1 and PROC_LINK in walk_parts(read("README.md"))[1][3]
+
+
+def test_the_v1_717_check_names_a_clause_put_back():
+    readme = read("README.md")
+    text = paragraph(PROC_LEAD)
+    back = text.replace(" (`DESIGN.md` 4.3,", "; Uber runs such work as scripts (`DESIGN.md` 4.3,")
+    assert back != text
+    assert v1_717_still_there(readme.replace(text, back, 1)) == ["Uber runs such work as scripts"]
+    # a clause in another paragraph is not the dropped one's
+    other = "Uber runs such work as scripts."
+    elsewhere = readme.replace("\n\n" + text + "\n\n", "\n\n" + text + "\n\n" + other + "\n\n", 1)
+    assert elsewhere.count(other) == 1 and v1_717_still_there(elsewhere) == []
+
+
+def test_every_link_target_the_section_held_at_b7b2d24_is_still_in_readme():
+    readme = read("README.md")
+    assert len(LINKS_B7B2D24) == len(set(LINKS_B7B2D24)) == 19
+    assert lost_links(readme) == []
+    # at v1.717 each is still in the section itself
+    section = "\n\n".join(paragraphs(readme, PRODUCTION))
+    assert [t for t in LINKS_B7B2D24 if f"]({t})" not in section] == []
+
+
+def test_the_link_check_names_a_lost_target():
+    readme = read("README.md")
+    gone = readme.replace("](https://doi.org/10.3102/1076998611411915)", "]", 1)
+    assert lost_links(gone) == ["https://doi.org/10.3102/1076998611411915"]
+    # a target named only as text, as `## Layout` names the variants file, is no link
+    target = "evidence/livecodebench-variants/RESULTS.md"
+    plain = readme.replace(f"]({target})", "]", 1)
+    assert target in plain and lost_links(plain) == [target]
+
+
+def test_design_states_v1_717_and_the_changelog_the_version():
+    design = read("DESIGN.md")
+    five2 = subsection(design, "### 5.2 ")
+    [mine] = [line for line in five2.splitlines()
+              if line.startswith("- v1.717 README pointer paragraph (row DOC53a, the first part of row DOC53): ")]
+    for kept in ("the paragraph on procedures (v1.580) is cut from 1,429 to 400 bytes, a pointer paragraph by row "
+                 "PROD1ibbb's rule (SCOUT iter 530)",
+                 "and its one pointer to this file (4.3, 4.5, 5.2, 7, 8.1 and 11)",
+                 "is stated in 4.3, 4.5, 5.2, 7, 8.1 or 11, and `DROPPED_V1_717` pins it",
+                 "under `Keep tool schemas and polling out of the model's context` (`QUOTES_V1_717`)",
+                 "the qualifier is 4.5's too from this version, on its Why line",
+                 "the lesson's link stays in step 4 of the walk-through",
+                 "So the section is 27,612 bytes by the 12.8 measure, 2,388 under v1.629's 30,000-byte cap, which stays",
+                 "the section less `LATER` is 19,314, v1.703's 20,343 less 1,029",
+                 "row DOC53b makes the rest of row DOC53's room",
+                 "A test pins each of the 19 link targets the section held at b7b2d24 to README.",
+                 "No package module, evidence file or README transcript changes."):
+        assert mine.count(kept) == 1, kept
+    lines = five2.splitlines()
+    assert lines[lines.index(mine) - 1].startswith("- v1.703 README session pricing (")
+    assert len(mine.encode("utf-8")) <= 6_000 and "\u2014" not in mine and "\u2013" not in mine
+    [line] = [x for x in read("CHANGELOG.md").splitlines() if x.startswith("- v1.717 (")]
+    assert line.startswith("- v1.717 (2026-11-28): docs and tests (5.2, row DOC53a). ")
+    assert line.count("4.5 gaining the qualifier of Uber's token cuts") == 1
+    assert len(line.encode("utf-8")) <= 600
