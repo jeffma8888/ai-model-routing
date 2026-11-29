@@ -115,6 +115,7 @@ the Harvey sentence's qualifier to the Why that 4.1's v1.581 line gains (review 
 QUOTES_V1_674 Harvey's quote to its lesson. The v1.648 names test leaves it to these tests. These tests failed on v1.673's README and pass on v1.674's.
 """
 
+import re
 from pathlib import Path
 
 import pytest
@@ -2223,7 +2224,8 @@ DROPPED_V1_717 = [
      "### 8.1 ", "`tool_cost_usd` (number, or null when it raised), in that order"),
     (PROC_LEAD, "runs a submit, poll and fetch job both ways on fictional models, by model turns and in code", "## 11. ",
      "between an agent route that does it by model turns and a procedure that does it in code"),
-    # `@1` fetches early (the calibration line) and its stage is `below_bar`, the model its primary (the Stages line)
+    # `@1` fetches early (the calibration line) and its stage is `below_bar` (the Stages line); the next entry pins that
+    # stage's primary, the model
     (PROC_LEAD, "A version that fetches too early stays under the bar and is never routed", "## 11. ",
      ("(it fetches early on every job that needs 4 or 5 polls)", "`below_bar`, on the agent's and `@1`'s rows, `p` = `@1`")),
     (PROC_LEAD, "and the fixed version is the primary once its own runs clear it", "## 11. ",
@@ -2288,13 +2290,13 @@ def keys_missing(line, keys=RECORD_KEYS_V1_717):
 
 def unresolved_links(targets=LINKS_B7B2D24, root=ROOT):
     """Each target that does not resolve, with why: a `#anchor` to a heading of README.md, a `path#anchor` to a heading
-    of that file, a path to a file and a URL to `https://`, which no test fetches; [] when all resolve (review iter-581
-    nit 7)."""
+    of that file, a path to a file and a URL to the `https://doi.org/10.<registrant>/<suffix>` form, which no test
+    fetches; [] when all resolve (review iter-581 nit 7, review iter-582 nit 3)."""
     problems = []
     for target in targets:
         if "://" in target:
-            if not target.startswith("https://"):
-                problems.append(f"{target}: not https")
+            if not re.fullmatch(r"https://doi\.org/10\.\d{4,9}/\S+", target):
+                problems.append(f"{target}: not a DOI URL")
             continue
         path, _, anchor = target.partition("#")
         file = root / (path or "README.md")
@@ -2359,6 +2361,8 @@ def test_each_clause_and_quote_v1_717_dropped_is_gone_and_stated_where_it_lives(
     assert len(DROPPED_V1_717) == 12 and len(NOTE_V1_717) == 4 and len(QUOTES_V1_717) == 1
     assert v1_717_still_there(read("README.md")) == []
     for lead, clause, heading, phrase in DROPPED_V1_717:
+        # a tuple pins at least one phrase (review iter-582 nit 2)
+        assert phrases_of(phrase), clause
         for one in phrases_of(phrase):
             # a behavioural subsection, never a 5.2 history bullet of the README
             [owner] = [line for line in subsection(design, heading).splitlines() if one in line]
@@ -2447,7 +2451,6 @@ def test_design_states_v1_717_and_the_changelog_the_version():
 # --- v1.718 (row T42, review iter-581): the v1.717 pins state what they pin -------------------------------------------
 
 def test_the_record_keys_clause_names_five_keys_and_8_1_s_line_holds_each():
-    import re
     [entry] = [e for e in DROPPED_V1_717 if e[1] == RECORD_CLAUSE_V1_717]
     assert entry[2] == "### 8.1 " and re.findall(r"`([^`]+)`", RECORD_CLAUSE_V1_717) == RECORD_KEYS_V1_717
     [owner] = [line for line in subsection(read("DESIGN.md"), "### 8.1 ").splitlines() if entry[3] in line]
@@ -2466,6 +2469,7 @@ def test_the_key_check_names_a_key_the_line_lost():
 def test_each_dropped_phrase_states_its_clause_on_its_own_line():
     design = read("DESIGN.md")
     for lead, clause, heading, phrase in DROPPED_V1_717:
+        assert phrases_of(phrase), clause
         found = [[line for line in subsection(design, heading).splitlines() if one in line] for one in phrases_of(phrase)]
         assert all(len(lines) == 1 for lines in found), clause
         # a tuple's phrases are on lines of their own
@@ -2474,6 +2478,8 @@ def test_each_dropped_phrase_states_its_clause_on_its_own_line():
     gone = ("then rules 6 to 8 on its own counts under its own `.id`",
             "per trial its model calls at list price plus its `tool_cost_usd`, as the caller measured them")
     assert not [p for *_, phrase in DROPPED_V1_717 for p in phrases_of(phrase) if p in gone]
+    # from v1.718 no entry is 4.3's, though the pointer names 4.3, which defines `mean_cost` (review iter-582 nit 5)
+    assert "### 4.3 " not in {heading for _, _, heading, _ in DROPPED_V1_717}
 
 
 def test_every_link_target_the_section_held_at_b7b2d24_resolves():
@@ -2485,12 +2491,14 @@ def test_every_link_target_the_section_held_at_b7b2d24_resolves():
 def test_the_resolve_check_names_a_missing_file_heading_or_scheme(tmp_path):
     (tmp_path / "README.md").write_text("# Top\n\n## A part\n\n```\n## not a heading\n```\n", encoding="utf-8")
     (tmp_path / "note.md").write_text("# Note\n\n## Its lesson\n", encoding="utf-8")
-    good = ["#a-part", "note.md#its-lesson", "note.md", "https://example.com/x"]
+    good = ["#a-part", "note.md#its-lesson", "note.md", "https://doi.org/10.1234/x.5"]
     assert unresolved_links(good, root=tmp_path) == []
-    bad = ["#gone", "#not-a-heading", "note.md#gone", "missing.md#x", "missing.md", "http://example.com/x"]
+    bad = ["#gone", "#not-a-heading", "note.md#gone", "missing.md#x", "missing.md", "http://doi.org/10.1234/x",
+           "https://example.com/x"]
     assert unresolved_links(bad, root=tmp_path) == [
         "#gone: no such heading", "#not-a-heading: no such heading", "note.md#gone: no such heading",
-        "missing.md#x: no such file", "missing.md: no such file", "http://example.com/x: not https"]
+        "missing.md#x: no such file", "missing.md: no such file", "http://doi.org/10.1234/x: not a DOI URL",
+        "https://example.com/x: not a DOI URL"]
 
 
 def test_design_states_v1_718_and_the_changelog_the_version():
@@ -2500,13 +2508,13 @@ def test_design_states_v1_718_and_the_changelog_the_version():
     # the bullet quotes no pinned phrase, since each must be on one line of its subsection
     for kept in ("`DROPPED_V1_717` pins \"priced at its measured mean cost per run\" to the v1.577 line above, the one "
                  "that makes a procedure's `list_cost` its `mean_cost` once it has trials",
-                 "(4.3 still defines `mean_cost`, so the pointer keeps it)",
+                 "(so no entry is 4.3's now; 4.3 still defines `mean_cost`, so the pointer keeps it)",
                  "holds each of `procedure`, `procedure_version`, `model_calls`, `tool_calls` and `tool_cost_usd` in "
                  "backticks",
                  "\"against the task's bar\" to that v1.577 line's example of a procedure `below_bar`",
                  "the early version's clause to 11's calibration line and its Stages line's `below_bar` stage",
                  "A test resolves each of the 19 `LINKS_B7B2D24` targets",
-                 "the DOI to an `https://` URL, which no test fetches",
+                 "the DOI to the `https://doi.org/10.` form, which no test fetches",
                  "No README byte, package module, evidence file or README transcript changes."):
         assert mine.count(kept) == 1, kept
     lines = five2.splitlines()
