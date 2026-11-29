@@ -7,7 +7,8 @@ bounds first; a site that hashes a value holding no bound, or the exact bytes on
 listed in ``NO_BOUND`` with what it hashes. v1.713 (row CI34): a value hashed in two steps, its
 JSON bound to a name or returned by a function of the same file and then hashed, is found too
 (``two_step_hash_sites``), with its own list ``TWO_STEP_NO_BOUND``. Not found: a hash object's
-``.update(`` and the text a command prints.
+``.update(`` and the text a command prints; v1.714 (row CI35) put the two pins of `select`'s printed
+output whose --json outputs print a bound's every digit through the helper by hand.
 """
 
 import ast
@@ -410,3 +411,17 @@ def test_design_and_the_changelog_state_v1_713():
     assert sum(count for count, _ in TWO_STEP_NO_BOUND.values()) == 6  # the bullet's "six"
     changelog = (ROOT / "CHANGELOG.md").read_text(encoding="utf-8")
     assert changelog.count("\n- v1.713 (2026-11-28): spec and tests (4.3, row CI34).") == 1
+
+
+def test_design_and_the_changelog_state_v1_714():
+    design = (ROOT / "DESIGN.md").read_text(encoding="utf-8")
+    four = design[design.index("### 4.3 "):design.index("### 4.4 ")]
+    assert four.count("\n  - v1.714 (row CI35): a pin of a command's printed output needs the helper as much "
+                      "when that output prints a bound with every digit. ") == 1
+    assert "each is recomputed at its stated version (e799012 and a5ec3c4), the same there and at v1.714 " in four
+    # the bullet's two pins hash through the helper, and neither file hashes exact bytes any more
+    for name in ("test_session_cli.py", "test_select_pair_cli.py"):
+        text = (ROOT / "tests" / name).read_text(encoding="utf-8")
+        assert "decision_sha256(" in text and "hashlib.sha256(" not in text, name
+    changelog = (ROOT / "CHANGELOG.md").read_text(encoding="utf-8")
+    assert changelog.count("\n- v1.714 (2026-11-28): spec and tests (4.3, row CI35).") == 1

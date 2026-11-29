@@ -11,14 +11,15 @@ context of L tokens a call, all but 1,000 of them cached, so the warm route stay
 """
 
 import argparse
-import hashlib
 import json
 from dataclasses import asdict, replace
 from datetime import date
 from pathlib import Path
 
 import pytest
+from decision_hash import PLATFORM_Z, FixedZ, decision_sha256
 
+import model_routing.stats as stats_module
 from test_readme_production import PRODUCTION, PRODUCTION_CAP, link_problems, paragraphs, size
 from test_readme_walkthrough import command_problems
 from test_session_cache import CHEAP, NEW, OUT, REGISTRY, TASK, TRIALS, WARM
@@ -37,9 +38,11 @@ PARAGRAPH = (
     "A switch mid-session starts cold: `model-routing select TASK --session-route ROUTE --session-warm` prices "
     "each other route's cached reads at the input price, ROUTE's too without `--session-warm`, and gives "
     "`stay_warm` when ROUTE is first only because a switch costs more (`DESIGN.md` 5.2 and 10).")
-# sha256 of the text and --json outputs of `select` without the options on this fixture, each task and flavor at
-# contexts 10,999 and 11,001, taken on v1.702 (e799012), before v1.703
-V1_702_DIGEST = "5698b1374632e0adf33ec3a53649407764b1d9fd8ef9618d8f2f81521a7ba572"
+# decision_sha256 of the text and --json outputs of `select` without the options on this fixture, each task and
+# flavor at contexts 10,999 and 11,001, taken on v1.702 (e799012), before v1.703, each --json output parsed and its
+# bounds rounded (DESIGN 4.3 v1.714, row CI35; the sha256 of the outputs' exact bytes, the pin before v1.714, was
+# 5698b137...)
+V1_702_DIGEST = "68dfbc0e2fe195b26d71b5127122ceca1f2b956a4e87ba6799ba0e15b033bad6"
 
 
 def read(name):
@@ -232,7 +235,9 @@ def test_a_route_with_no_value_is_argparse_s_error(tmp_path, capsys):
 # --- without the options --------------------------------------------------------------------------
 
 def outputs_without_a_session(tmp_path, capsys):
-    """Every text and --json output of `select` on this fixture without the two options, in a fixed order."""
+    """Every text and --json output of `select` on this fixture without the two options, in a fixed order, each
+    --json output as its parsed value (DESIGN 4.3 v1.714, row CI35): its bytes are that value's `indent=2` JSON,
+    and the text prints each bound at 3 decimals and each cost per success at 6, so it is kept exact."""
     parts = []
     for context in (10_999, 11_001):
         paths = files(tmp_path, context)
@@ -240,14 +245,39 @@ def outputs_without_a_session(tmp_path, capsys):
             for flavor in ("cost_effective", "cost_blind"):
                 for extra in ([], ["--json"]):
                     code, out, err = run(capsys, ["select", task.name, "--flavor", flavor] + extra + paths)
-                    parts.append(f"{context} {task.name} {flavor} {extra} {code}\n{out}\x00{err}\x00")
-    return "".join(parts)
+                    if extra and out:
+                        value = json.loads(out)
+                        assert out == json.dumps(value, indent=2) + "\n"  # no byte outside the value
+                        out = value
+                    parts.append([f"{context} {task.name} {flavor} {extra} {code}", out, err])
+    return parts
 
 
 def test_without_the_options_every_output_keeps_its_v1_702_bytes(tmp_path, capsys):
-    joined = outputs_without_a_session(tmp_path, capsys)
+    parts = outputs_without_a_session(tmp_path, capsys)
+    joined = json.dumps(parts)
     assert "session" not in joined and "stay_warm" not in joined
-    assert hashlib.sha256(joined.encode("utf-8")).hexdigest() == V1_702_DIGEST
+    assert decision_sha256(parts, sort_keys=False) == V1_702_DIGEST
+
+
+@pytest.mark.parametrize("z", PLATFORM_Z)
+def test_the_v1_702_pin_holds_under_both_platform_values_of_z(tmp_path, capsys, monkeypatch, z):
+    """DESIGN 4.3 v1.714 (row CI35): the pin holds whichever last bit `z` has on a platform."""
+    monkeypatch.setattr(stats_module, "NormalDist", FixedZ(z))
+    assert stats_module.NormalDist().inv_cdf(0.975) == z  # the patch is live
+    assert decision_sha256(outputs_without_a_session(tmp_path, capsys), sort_keys=False) == V1_702_DIGEST
+
+
+def test_the_v1_702_pin_holds_by_the_rounding_when_every_bound_moves(tmp_path, capsys, monkeypatch):
+    """DESIGN 4.3 v1.714 (row CI35): `z` moved by a relative 2e-13 moves each of the 16 bounds the --json
+    outputs print in its low digits, and the pin still holds, so it holds by the rounding, not by the counts."""
+    def bounds(parts):
+        return [c["quality_lb"] for _, out, _ in parts if isinstance(out, dict) for c in out["candidates"]]
+    before = bounds(outputs_without_a_session(tmp_path, capsys))
+    monkeypatch.setattr(stats_module, "NormalDist", FixedZ(PLATFORM_Z[0] * (1 + 2e-13)))
+    parts = outputs_without_a_session(tmp_path, capsys)
+    assert len(before) == 16 and all(a != b for a, b in zip(before, bounds(parts)))
+    assert decision_sha256(parts, sort_keys=False) == V1_702_DIGEST
 
 
 # --- README -------------------------------------------------------------------------------------------

@@ -7,18 +7,19 @@ window. It exits 3 with the candidate table on stderr when no pair can be chosen
 expired price for each root and leaf of an eligible pair. The fixture is the DEL1a one of
 tests/test_select_pair.py: four roots, three leaves, each pair's own counts of 40 and each model
 alone at 40 of 40, at bar 0.8, so only the pairs at 39 and 40 of 40 pass. `select` keeps its bytes:
-the sha256 of its outputs on this fixture was taken on a5ec3c4 (v1.675).
+the decision_sha256 of its outputs on this fixture (DESIGN 4.3 v1.714) was taken on a5ec3c4 (v1.675).
 """
 
 import contextlib
-import hashlib
 import io
 import json
 from datetime import date
 from pathlib import Path
 
 import pytest
+from decision_hash import PLATFORM_Z, FixedZ, decision_sha256
 
+import model_routing.stats as stats_module
 from model_routing import Policy, Registry, Router, Stats, load_tasks
 from model_routing.cli import _build_parser, main
 from model_routing.stats import wilson_lower_bound
@@ -26,9 +27,10 @@ from test_select_pair import LEAVES, N, PAIRS, PRICES, ROOTS
 
 ROOT = Path(__file__).resolve().parents[1]
 TODAY = date(2026, 11, 26)
-# v1.675 (a5ec3c4): sha256 of every select output on this fixture, tasks t, r and u, both flavors,
-# text and --json, with and without the label sources
-SELECT_SHA256 = "e8d939504ef0cf494ed75cf135a9461bc163842533bb76000433fe51934dd7e3"
+# v1.675 (a5ec3c4): decision_sha256 of every select output on this fixture, tasks t, r and u, both flavors,
+# text and --json, with and without the label sources, each --json output parsed and its bounds rounded
+# (DESIGN 4.3 v1.714, row CI35; the sha256 of the outputs' exact bytes, the pin before v1.714, was e8d93950...)
+SELECT_SHA256 = "00fe100a4be60f62408b89d65a586b1b6da9c9ff11a6fc808065891d0325e33b"
 OPTIONS = {"-h", "--help", "--root", "--leaf", "--flavor", "--generator", "--exclude", "--policy",
            "--registry", "--tasks", "--stats", "--json"}
 EXPIRED = ("warning: list price of {} was stated valid through 2026-01-31; check the vendor page "
@@ -448,17 +450,48 @@ def test_exit_3_warns_after_the_table(tmp_path):
 
 # --- unchanged: select keeps its bytes -----------------------------------------------------------
 
-def test_select_keeps_every_byte_of_v1_675_on_this_fixture(files):
+def select_outputs(files):
+    """Every `select` output on this fixture as (exit code, stdout, stderr), each --json stdout as its parsed
+    value (DESIGN 4.3 v1.714, row CI35): its bytes are that value's `indent=2` JSON, and the text prints each
+    bound at 3 decimals and each cost per success at 6, so it is kept exact."""
     write_stats(files / "tagged.json", sources={"l/cheap": {"consensus": 30, "human": 10}})
-    digest = hashlib.sha256()
+    outputs = []
     for stats in ("stats.json", "tagged.json"):
         for task in ("t", "r", "u"):
             for flavor in ("cost_effective", "cost_blind"):
                 for json_flag in ([], ["--json"]):
                     code, out, err = run(["select", task, "--flavor", flavor, *base(files, stats),
                                           "--priors", str(files / "none.json"), *json_flag])
-                    digest.update(f"{code}\n{out}\n{err}\n".encode("utf-8"))
-    assert digest.hexdigest() == SELECT_SHA256
+                    if json_flag and out:
+                        value = json.loads(out)
+                        assert out == json.dumps(value, indent=2) + "\n"  # no byte outside the value
+                        out = value
+                    outputs.append([code, out, err])
+    return outputs
+
+
+def test_select_keeps_every_byte_of_v1_675_on_this_fixture(files):
+    assert decision_sha256(select_outputs(files), sort_keys=False) == SELECT_SHA256
+
+
+@pytest.mark.parametrize("z", PLATFORM_Z)
+def test_the_v1_675_select_pin_holds_under_both_platform_values_of_z(files, monkeypatch, z):
+    """DESIGN 4.3 v1.714 (row CI35): the pin holds whichever last bit `z` has on a platform."""
+    monkeypatch.setattr(stats_module, "NormalDist", FixedZ(z))
+    assert stats_module.NormalDist().inv_cdf(0.975) == z  # the patch is live
+    assert decision_sha256(select_outputs(files), sort_keys=False) == SELECT_SHA256
+
+
+def test_the_v1_675_select_pin_holds_by_the_rounding_when_every_bound_moves(files, monkeypatch):
+    """DESIGN 4.3 v1.714 (row CI35): `z` moved by a relative 2e-13 moves each of the 84 bounds the --json
+    outputs print in its low digits, and the pin still holds, so it holds by the rounding, not by the counts."""
+    def bounds(outputs):
+        return [c["quality_lb"] for _, out, _ in outputs if isinstance(out, dict) for c in out["candidates"]]
+    before = bounds(select_outputs(files))
+    monkeypatch.setattr(stats_module, "NormalDist", FixedZ(PLATFORM_Z[0] * (1 + 2e-13)))
+    outputs = select_outputs(files)
+    assert len(before) == 84 and all(a != b for a, b in zip(before, bounds(outputs)))
+    assert decision_sha256(outputs, sort_keys=False) == SELECT_SHA256
 
 
 # --- the docs ------------------------------------------------------------------------------------
