@@ -3,8 +3,8 @@
 `select-workflow WORKFLOW --workflows FILE` prints `Router.select_workflow`'s pick (4.8 v1.711): the chosen
 combination of step routes, its whole-run bound and mean cost per run, then a table of every combination
 with its reason and the product of its steps' own bounds, labelled as a diagnostic; `--json` gives the
-decision as an object; with none admitted it exits 3 with the table on stderr. It reads no registry,
-priors or policy, and writes no file. The fixture: tasks `draft` and `check`, workflow `review` over
+decision as an object; with none admitted it exits 3 with the table on stderr. It reads no priors and
+writes no file; from v1.740 it reads a registry and a policy for the screen alone (tests/test_select_workflow_policy_cli.py). The fixture: tasks `draft` and `check`, workflow `review` over
 them at bar 0.8 and 30 runs, and four combinations, one below the bar, one short of 30 runs and two
 admitted, the cheaper per run at the lower bound.
 
@@ -375,7 +375,8 @@ def test_a_stats_file_that_is_not_json_comes_after_the_workflow_and_before_the_f
 
 
 def test_no_price_warning_on_an_expired_registry(files):
-    # the command reads no registry, so the packaged prices' end dates never print a warning
+    # the command uses no price (from v1.740 it reads the registry for the screen alone, review iter-608 nit 1),
+    # so the packaged prices' end dates never print a warning
     code, out, err = run(["select-workflow", "review", *base(files)])
     assert (code, err) == (0, "")
     assert "warning:" not in out

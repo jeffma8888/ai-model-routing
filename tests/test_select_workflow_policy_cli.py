@@ -162,20 +162,31 @@ def test_a_policy_refuses_combinations_by_each_rule_in_the_text(d, data, chosen,
     assert by_name(expected(d, policy=Policy(**data)).candidates) == reasons(out)
 
 
+@pytest.mark.parametrize("data, exclude, chosen, refused", [  # review iter-608 must-fix 1: each reason in --json
+    ({"allowed_families": ["small", "mid"]}, [], "A", {"E": "policy_excluded", "B": "policy_excluded",
+                                                       "C": "policy_excluded"}),
+    ({"region": "eu"}, ["f/mid@none"], "C", {"E": "region_unavailable", "A": "region_unavailable",
+                                             "B": "region_unavailable"}),
+    ({"require_zdr": True}, [], "A", {"E": "zdr_required", "B": "zdr_required", "C": "zdr_required"}),
+    (None, [RULES, "f/small"], "C", {"E": "excluded_model", "A": "excluded_model", "B": "excluded_model"}),
+])
 @pytest.mark.parametrize("flavor", ["cost_effective", "cost_blind"])
-def test_json_names_each_reason_as_select_workflow_gives_it(d, flavor):
-    code, out, err = pick(d, "--policy", policy_file(d, {"region": "eu"}), "--exclude", "f/mid@none",
-                          "--flavor", flavor, "--json")
+def test_json_names_each_reason_as_select_workflow_gives_it(d, flavor, data, exclude, chosen, refused):
+    more = [] if data is None else ["--policy", policy_file(d, data)]
+    for model_id in exclude:
+        more += ["--exclude", model_id]
+    code, out, err = pick(d, *more, "--flavor", flavor, "--json")
     assert (code, err) == (0, "")
-    data = json.loads(out)
-    decision = expected(d, policy=Policy(region="eu"), exclude=("f/mid@none",), flavor=flavor)
-    assert [c["reason"] for c in data["candidates"]] == [c.reason for c in decision.candidates]
-    assert by_name(decision.candidates) == {"E": "region_unavailable", "A": "region_unavailable",
-                                            "B": "region_unavailable", "C": "admitted"}
-    assert [c["admitted"] for c in data["candidates"]] == [c.reason is None for c in decision.candidates]
-    [admitted] = [c for c in data["candidates"] if c["admitted"]]
-    assert data["chosen"] == admitted and admitted["reason"] is None
-    assert [(r["step"], r["route"]) for r in data["chosen"]["routes"]] == list(COMBOS["C"][0])
+    found = json.loads(out)
+    names = {routes: name for name, (routes, *_) in COMBOS.items()}
+    shown = {names[tuple((r["step"], r["route"]) for r in c["routes"])]: c for c in found["candidates"]}
+    assert {name: c["reason"] or "admitted" for name, c in shown.items()} == {
+        name: refused.get(name, "admitted") for name in COMBOS}
+    assert all(c["admitted"] is (c["reason"] is None) for c in found["candidates"])
+    assert found["chosen"] == shown[chosen] and found["chosen"]["reason"] is None
+    decision = expected(d, policy=None if data is None else Policy(**data), exclude=tuple(exclude), flavor=flavor)
+    assert [c["reason"] for c in found["candidates"]] == [c.reason for c in decision.candidates]
+    assert decision.chosen.routes == COMBOS[chosen][0]
 
 
 def test_exclude_refuses_a_model_and_a_route_the_registry_lacks_given_twice(d):
