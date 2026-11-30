@@ -132,9 +132,9 @@ def test_a_cascade_whose_signal_does_not_fire_runs_its_cheap_model_alone():
     assert (first["model"], first["final"], first["cascade"], first["escalated"]) == (
         "f/small", True, CASCADE_ID, False)
     assert run.results[0].model == "f/small" and run.results[0].text == "E"
-    # 0.00026 for the cheap leg, then 0.00026 + 0.0005 for the procedure: 0.00078
+    # 0.00026 for the cheap leg, then 0.00026 + 0.0005 for the procedure: 0.00102
     assert run.cost_usd == math.fsum(r["cost_usd"] for r in monitor.records)
-    assert abs(run.cost_usd - 0.00078) < 1e-15
+    assert abs(run.cost_usd - 0.00102) < 1e-15
 
 
 def test_each_step_s_records_are_a_pinned_call_s_with_the_same_signals_and_procedures():

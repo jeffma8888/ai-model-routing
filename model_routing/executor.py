@@ -540,7 +540,8 @@ class Executor:
         return self._execute(decision.task, decision.route, messages, call_tags, validate)
 
     def call_workflow(self, decision, step_messages, *, tags: Optional[Dict[str, str]] = None,
-                      validate=None) -> WorkflowRun:
+                      validate=None, signals: Optional[Mapping] = None,
+                      procedures: Sequence[Procedure] = ()) -> WorkflowRun:
         """Run each step of a :class:`WorkflowDecision`'s chosen combination on its route (DESIGN 7 v1.732).
 
         ``step_messages`` is a mapping of each step to its messages or a callable
@@ -550,6 +551,9 @@ class Executor:
         clear it; its records carry ``basis`` ``"workflow"`` and the tags ``workflow`` and
         ``workflow_run``. An :class:`AllModelsFailed` ends the run, as its ``error``; any other exception
         propagates. Every check runs before any ID, ``select``, provider call or record.
+        From v1.734 ``signals`` and ``procedures`` are taken as ``.call`` takes them, and a step whose route
+        is a cascade of its task or the ``id`` of one of ``procedures`` runs as a pinned ``.call`` with them
+        runs it, with no fallback, its records carrying the cascade or procedure keys (DESIGN 7 v1.734).
         """
         if not isinstance(decision, WorkflowDecision):
             raise ValueError(f"decision must be a WorkflowDecision, got {type(decision).__name__}")
@@ -562,11 +566,32 @@ class Executor:
         for step in steps:
             if step not in self.router.tasks:
                 raise KeyError(f"unknown task: {step!r}")
+        if signals is not None and not isinstance(signals, Mapping):  # DESIGN 7 v1.734: .call's words
+            raise ValueError(f"signals must be None or a mapping, got {type(signals).__name__}")
+        if not isinstance(procedures, (list, tuple)) \
+                or not all(isinstance(proc, Procedure) for proc in procedures):
+            raise ValueError("procedures must be a list or tuple of Procedure, "
+                             f"got {type(procedures).__name__}")
         registry = self.router.registry
+        by_proc: Dict[str, Procedure] = {}
+        for proc in procedures:  # DESIGN 7 v1.734: select's checks (5.2 v1.577), before any ID
+            if proc.id in by_proc:
+                raise ValueError(f"two procedures have the id {proc.id!r}")
+            if proc.id in registry:
+                raise ValueError(f"registry model {proc.id!r} has the id of a procedure")
+            by_proc[proc.id] = proc
+        step_cascades: Dict[str, Dict[str, object]] = {}
         for step, route in routes:
-            if route not in registry:
-                raise ValueError(f"step {step!r} route {route!r} is no registry model: call_workflow runs "
-                                 f"only a model route in this version")
+            if route in registry or route in by_proc:
+                continue
+            cascade = {c.id: c for c in self.router.tasks[step].cascades}.get(route)
+            if cascade is None:
+                raise ValueError(f"step {step!r} route {route!r} is no registry model, cascade of its task "
+                                 f"or procedure of this run")
+            if signals is None or cascade.signal not in signals or not callable(signals[cascade.signal]):
+                raise ValueError(f"step {step!r} route {route!r} is a cascade that needs a callable for its "
+                                 f"signal {cascade.signal!r} in signals")
+            step_cascades[step] = {route: cascade}
         if isinstance(step_messages, Mapping):
             if sorted(step_messages) != sorted(steps):
                 raise ValueError(f"step_messages must hold exactly the steps {steps}, "
@@ -602,11 +627,14 @@ class Executor:
                                      f"not a list")
             check = validate.get(step) if isinstance(validate, Mapping) else validate
             size = estimate_prompt_tokens(messages)
+            # DESIGN 7 v1.732: a pin's rules 1 to 5h; v1.734: with .call's cascades and procedures
             routed = self.router.select(step, flavor=decision.flavor, prompt_tokens=size, pin_route=route,
-                                        allow_below_bar=True)  # DESIGN 7 v1.732: a pin's rules 1 to 5h
+                                        allow_below_bar=True, cascades=signals is not None,
+                                        procedures=procedures)
             routed = replace(routed, basis="workflow")
             try:
-                result = self._execute(step, routed, messages, dict(call_tags), check, (size, True))
+                result = self._execute(step, routed, messages, dict(call_tags), check, (size, True),
+                                       step_cascades.get(step, {}), signals, by_proc)
             except AllModelsFailed as exc:
                 costs.extend(attempt.cost_usd for attempt in exc.attempts)
                 return WorkflowRun(decision.workflow, run_id, routes, tuple(results), math.fsum(costs),

@@ -185,8 +185,9 @@ def test_design_states_v1_733_in_10_and_the_changelog_the_version():
     [entry] = [line for line in changelog if line.startswith("- v1.733 (2026-11-29): ")]
     assert entry.startswith("- v1.733 (2026-11-29): spec, code, docs and tests (5.2, 10, row PRICE1e). ")
     status = design.splitlines()[2]
-    assert status.startswith("Status: v1.733, 2026-11-29 (v1.733, spec, code, docs and tests: `prices --check` also "
-                             "lists a price whose `price_valid_until` has passed, flagged `expired`")
+    # from v1.734 (row CHAIN2a) the v1.733 clause comes second, after v1.734's
+    assert ("; v1.733, spec, code, docs and tests: `prices --check` also "
+            "lists a price whose `price_valid_until` has passed, flagged `expired`") in status
     for line in (mine, later, out, codes, entry, status):
         assert line.isascii() and len(line.encode("utf-8")) <= 6_000
     assert len(entry.encode("utf-8")) <= 600
