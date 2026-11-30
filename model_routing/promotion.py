@@ -195,6 +195,7 @@ def pair_workflow_outcomes(rows, *, workflow, current, challenger):
     if current == challenger:
         raise ValueError(f"current and challenger must differ, both are {list(current)!r}")
     workflows = {workflow.id: workflow}
+    scratch = Stats()  # review iter-612 must-fix 1: one for every row, so a summed cost is checked as calibrate does
     read = []
     for position, row in enumerate(rows, start=1):
         if not isinstance(row, dict):
@@ -202,7 +203,7 @@ def pair_workflow_outcomes(rows, *, workflow, current, challenger):
         if row.get("workflow") != workflow.id:
             continue
         try:
-            _add_run_line(Stats(), row, workflows)
+            _add_run_line(scratch, row, workflows)
         except ValueError as exc:
             raise ValueError(f"row {position}: {exc}") from None
         pairs = tuple((entry["step"], entry["route"]) for entry in row["routes"])

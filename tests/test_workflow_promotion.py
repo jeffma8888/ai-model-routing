@@ -144,6 +144,28 @@ def test_the_fixture_pairs_on_the_items_both_ran_in_first_read_order():
     assert (check.pairs, check.unpaired, check.current_only, check.challenger_only) == (2, 2, 1, 1)
 
 
+def test_each_mapping_keeps_its_own_first_read_order_unsorted():
+    """Review iter-612 should-fix 1: unsorted first appearances, in a different order for each combination."""
+    rows = [run(A, True, "z9"), run(B, False, "m5"), run(A, False, "a1"), run(B, True, "z9"),
+            run(A, True, "m5"), run(B, True, "a1")]
+    mine, theirs = pair_workflow_outcomes(rows, workflow=WF, current=A, challenger=B)
+    assert list(mine.items()) == [("z9", True), ("a1", False), ("m5", True)]
+    assert list(theirs.items()) == [("m5", False), ("z9", True), ("a1", True)]
+
+
+@pytest.mark.parametrize("rows, position", [
+    ([run(A, True, "i1", cost=1.7e308), run(A, False, "i2", cost=1.7e308), run(B, True, "i1")], 2),
+    ([run(A, True, "i1"), run(C, True, cost=1.7e308), run(C, False, cost=1.7e308), run(B, True, "i1")], 3),
+])
+def test_a_summed_cost_past_the_largest_float_raises_at_the_row_calibrate_refuses(rows, position):
+    """Review iter-612 must-fix 1: the reader sums each combination's costs over the rows, as calibrate does."""
+    with pytest.raises(ValueError, match="largest float") as calibrated:
+        calibrate_from_results(rows, workflows={"intake": WF})
+    assert repr(rows[position - 1]) in str(calibrated.value)
+    with pytest.raises(ValueError, match=rf"^row {position}: .*largest float"):
+        pair_workflow_outcomes(rows, workflow=WF, current=A, challenger=B)
+
+
 def test_a_combination_given_as_lists_reads_as_its_tuples():
     as_lists = [list(pair) for pair in A]
     assert pair_workflow_outcomes(FIXTURE, workflow=WF, current=as_lists, challenger=list(B)) == \
