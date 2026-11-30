@@ -28,7 +28,9 @@ from model_routing.router import FLAVORS
 
 ROOT = Path(__file__).resolve().parents[1]
 TODAY = date(2026, 11, 29)
-OPTIONS = {"-h", "--help", "--workflows", "--flavor", "--max-combinations", "--tasks", "--stats", "--json"}
+# from v1.740 (row CHAIN3b) with --exclude, --policy and --registry (tests/test_select_workflow_policy_cli.py)
+OPTIONS = {"-h", "--help", "--workflows", "--flavor", "--max-combinations", "--exclude", "--policy",
+           "--registry", "--tasks", "--stats", "--json"}
 CHEAP_CHEAP = (("draft", "v/cheap"), ("check", "v/cheap"))
 CHEAP_STRONG = (("draft", "v/cheap"), ("check", "v/strong"))
 STRONG_CHEAP = (("draft", "v/strong"), ("check", "v/cheap"))
@@ -119,13 +121,15 @@ def test_the_command_takes_exactly_its_options():
     assert (cap.default, cap.metavar) == (100, "N")
 
 
-def test_the_help_states_what_a_combination_is_not_screened_against():
+def test_the_help_states_what_a_combination_is_screened_against():
     text = " ".join(subparser().format_help().split())
-    assert "a combination is not screened against a policy, region, exclusions or the registry" in text
+    # from v1.740 (row CHAIN3b) the options screen it (10 v1.740)
+    assert "a combination is not screened against a policy, region, exclusions or the registry" not in text
+    assert ("given --policy or --exclude, a combination with a step route they bar is weighed but not "
+            "admitted") in text
 
 
-@pytest.mark.parametrize("flag, value", [("--registry", "m.json"), ("--priors", "p.json"), ("--policy", "p.json"),
-                                         ("--exclude", "v/cheap"), ("--slice", "s")])
+@pytest.mark.parametrize("flag, value", [("--priors", "p.json"), ("--slice", "s")])  # v1.740 takes the others
 def test_select_s_other_options_are_unrecognized(files, flag, value):
     code, out, err = pick(files, "review", flag, value)
     assert (code, out) == (2, "")

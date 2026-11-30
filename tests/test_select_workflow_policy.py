@@ -209,16 +209,19 @@ def test_a_bad_policy_raises_in_select_s_words_after_max_combinations_and_before
 
 def test_the_spec_changelog_and_readme_state_v1_739():
     design = DESIGN.read_text(encoding="utf-8")
-    assert design.splitlines()[2].startswith(
-        "Status: v1.739, 2026-11-30 (v1.739, spec, code and tests: `Router.select_workflow` takes `policy` "
-        "and `exclude_models`, as `select` does")
+    # from v1.740 (row CHAIN3b) the v1.739 clause comes second, after v1.740's
+    assert design.splitlines()[2].startswith("Status: v1.740, 2026-11-30 (v1.740, ")
+    assert ("(row CHAIN3b); v1.739, spec, code and tests: `Router.select_workflow` takes `policy` "
+            "and `exclude_models`, as `select` does") in design.splitlines()[2]
     assert "\n- v1.739 a tenant's rules on a combination (row CHAIN3a, the library part of row CHAIN3): " in design
     assert design.index("\n- v1.739 a tenant's rules") < design.index("\n## 5. Routing")
     assert "step's task key enters it (a policy and exclusions from v1.739, which refuse a combination " in design
-    assert CHANGELOG.read_text(encoding="utf-8").splitlines()[-1].startswith(
+    assert CHANGELOG.read_text(encoding="utf-8").splitlines()[-2].startswith(  # v1.740 (row CHAIN3b) follows
         "- v1.739 (2026-11-30): spec, code and tests (4.8, row CHAIN3a). `Router.select_workflow` takes "
         "keyword-only `policy` and `exclude_models`")
     readme = README.read_text(encoding="utf-8")
     assert "no policy, region, exclusion or registry screens a combination" not in readme
-    assert ("Your harness writes each run line, and only `Router.select_workflow` screens by policy or "
-            "exclusion (`DESIGN.md` 4.8 and 10).") in readme
+    # from v1.740 (row CHAIN3b) the command takes the options, and the clause says so (10 v1.740)
+    assert "only `Router.select_workflow` screens by policy or exclusion" not in readme
+    assert ("Your harness writes each run line, and `--policy FILE` and `--exclude MODEL` screen each step "
+            "route (`DESIGN.md` 4.8 and 10).") in readme

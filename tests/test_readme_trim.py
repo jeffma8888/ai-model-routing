@@ -564,6 +564,9 @@ GROWN_V1_738 = 597 - 588
 GROWN_V1_739 = 593 - 595
 CLAUSE_V1_724 = "and no policy, region, exclusion or registry screens a combination ("
 CLAUSE_V1_739 = "and only `Router.select_workflow` screens by policy or exclusion ("
+# v1.740 (row CHAIN3b): the command takes `--policy` and `--exclude`, and the clause is restated in as many bytes,
+# so no byte pin moves; the moved text has a new sha256, and with v1.739's clause put back it is v1.739's text
+CLAUSE_V1_740 = "and `--policy FILE` and `--exclude MODEL` screen each step route ("
 # v1.731 (row PRICE1d): the sentence on `prices --check` and its transcript, on the packaged prices, end the section,
 # right after the delegation-follow paragraph (v1.690). A transcript holds blank lines, so neither is a LATER entry:
 # each byte pin of the section, or of the section less LATER, takes them out (ADDED_V1_731), as v1.725's did, and
@@ -3028,6 +3031,7 @@ SECTION_V1_727, WORKFLOWS_V1_727 = 25_851, 3_164
 # the moved text with its blank lines, as v1.726 (275b20a) ended the section with it
 MOVED_SHA256_V1_727 = "80fd57b80ff296dad8ebf20e2c612961af7751bbedcc6e1eb4d85de5fcf4a1d3"
 MOVED_SHA256_V1_739 = "9794ad6e5b14f4df6dc755c025c74560e525ada962748fc97fcfb57aa6d7c3cf"  # row CHAIN3a: the v1.724 clause restated
+MOVED_SHA256_V1_740 = "90bffb12029dcf57c8c0a2926802606d77e49d645f8cdd3f876df86eb654969f"  # row CHAIN3b: restated again
 EVIDENCE_HEADING = "## Evidence: held-out results on public data\n"
 
 
@@ -3065,9 +3069,13 @@ def test_the_v1_727_text_moved_byte_for_byte_right_after_the_section():
     text = read("README.md")
     body = moved_text(text)
     # v1.739 (row CHAIN3a): the clause restated; with v1.724's put back it is the text v1.727 moved
-    assert hashlib.sha256(body.encode("utf-8")).hexdigest() == MOVED_SHA256_V1_739
-    assert body.count(CLAUSE_V1_739) == 1 and CLAUSE_V1_724 not in body
-    assert hashlib.sha256(body.replace(CLAUSE_V1_739, CLAUSE_V1_724).encode("utf-8")).hexdigest() == MOVED_SHA256_V1_727
+    # v1.740 (row CHAIN3b): restated again in as many bytes; with v1.739's put back it is v1.739's text
+    assert hashlib.sha256(body.encode("utf-8")).hexdigest() == MOVED_SHA256_V1_740
+    assert body.count(CLAUSE_V1_740) == 1 and CLAUSE_V1_739 not in body and CLAUSE_V1_724 not in body
+    assert len(CLAUSE_V1_740.encode("utf-8")) == len(CLAUSE_V1_739.encode("utf-8"))
+    v1_739 = body.replace(CLAUSE_V1_740, CLAUSE_V1_739)
+    assert hashlib.sha256(v1_739.encode("utf-8")).hexdigest() == MOVED_SHA256_V1_739
+    assert hashlib.sha256(v1_739.replace(CLAUSE_V1_739, CLAUSE_V1_724).encode("utf-8")).hexdigest() == MOVED_SHA256_V1_727
     assert len(body.encode("utf-8")) == MOVED_V1_727 + GROWN_V1_739 and body.startswith(WORKFLOW_LEAD) and body.endswith("```\n\n")
     # v1.731 (row PRICE1d): the sentence on `prices --check` and its transcript come between them
     assert text.count("\n\n" + paragraph(FOLLOW_LEAD) + "\n\n" + paragraph(PRICES_LEAD_V1_731) + "\n\n```text\n"
@@ -3098,7 +3106,7 @@ def test_the_v1_727_checks_fail_on_the_v1_726_readme():
     assert "#route-each-step-of-a-workflow: no such heading" not in link_problems(text)
     # a byte more in the moved text changes its hash and its section's bytes
     more = text.replace("\n\n" + WORKFLOW_LEAD, "\n\n" + WORKFLOW_LEAD + " ", 1)
-    assert hashlib.sha256(moved_text(more).encode("utf-8")).hexdigest() != MOVED_SHA256_V1_739
+    assert hashlib.sha256(moved_text(more).encode("utf-8")).hexdigest() != MOVED_SHA256_V1_740
     assert size(more, WORKFLOWS) == WORKFLOWS_V1_727 + ADDED_V1_737 + GROWN_V1_738 + GROWN_V1_739 + 1
 
 
