@@ -160,6 +160,20 @@ def _route_id_rule(policy: Optional[Policy], route_id: str) -> Optional[str]:
     return None
 
 
+def _unstated_rule(policy: Optional[Policy]) -> Optional[str]:
+    """Rules 5b to 5d on a route whose family, regions and retention the registry does not state,
+    failing closed (DESIGN 4.8 v1.739, 5.1): the first of its family, region and retention rules."""
+    if policy is None:
+        return None
+    if policy.allowed_families is not None:
+        return POLICY_EXCLUDED
+    if policy.region is not None:
+        return REGION_UNAVAILABLE
+    if policy.require_zdr:
+        return ZDR_REQUIRED
+    return None
+
+
 def _per_success(candidate: "Candidate") -> float:
     """Routing cost over the Wilson lower bound, infinite when it is 0 (DESIGN 5.3 v1.567)."""
     if candidate.quality_lb <= 0:
@@ -583,15 +597,19 @@ class Router:
                             {c.model_id for c in candidates})
 
     def select_workflow(self, workflow: Workflow, flavor: str = "cost_effective", *,
-                        max_combinations: int = 100) -> WorkflowDecision:
+                        max_combinations: int = 100, policy: Optional[Policy] = None,
+                        exclude_models: Iterable[str] = ()) -> WorkflowDecision:
         """Pick one admitted combination of ``workflow``'s step routes (DESIGN 4.8 v1.711).
 
         Admission is ``workflow_candidates``'s, on each combination's own whole runs. Under
         ``cost_effective`` the lowest mean cost per run wins, then the higher bound, then the first
         in order; under ``cost_blind`` the highest bound, then the lower mean cost, then the first.
-        The product of each step's own bound is reported only as a diagnostic. Raises
-        ``ValueError`` for a ``workflow`` that is not a ``Workflow``, an unknown flavor, a
-        ``max_combinations`` that is not an int of at least 1, or more combinations than it;
+        The product of each step's own bound is reported only as a diagnostic. Given a ``policy``
+        or ``exclude_models`` (v1.739), a combination with a step route they bar is weighed but not
+        admitted, the first such step in order giving its reason, after ``steps_changed`` and before
+        ``insufficient_samples`` and ``below_bar``. Raises ``ValueError`` for a ``workflow`` that is
+        not a ``Workflow``, an unknown flavor, a ``max_combinations`` that is not an int of at least
+        1, a ``policy`` that is not None or a ``Policy``, or more combinations than the cap;
         ``KeyError`` for a step that is not a task; :class:`NoModelClearsBar` when none is admitted.
         """
         if not isinstance(workflow, Workflow):
@@ -601,6 +619,9 @@ class Router:
         if isinstance(max_combinations, bool) or not isinstance(max_combinations, int) \
                 or max_combinations < 1:
             raise ValueError(f"max_combinations must be an int of at least 1, got {max_combinations!r}")
+        if policy is not None and not isinstance(policy, Policy):  # DESIGN 4.8 v1.739, select's words
+            raise ValueError(f"policy must be None or a Policy, got {type(policy).__name__}")
+        excluded = set(exclude_models)
         for step in workflow.steps:
             if step not in self.tasks:
                 raise KeyError(f"unknown task: {step!r} (a step of workflow {workflow.id!r})")
@@ -609,6 +630,8 @@ class Router:
             raise ValueError(f"workflow {workflow.id!r} has {count} combinations in stats, over "
                              f"max_combinations={max_combinations}")
         candidates = tuple(workflow_candidates(workflow, self.stats))
+        if policy is not None or excluded:  # DESIGN 4.8 v1.739; without them v1.711's candidates
+            candidates = tuple(self._screened(c, policy, excluded) for c in candidates)
         products = tuple(self._step_bound_product(c) for c in candidates)
         admitted = [c for c in candidates if c.admitted]
         if not admitted:
@@ -619,6 +642,49 @@ class Router:
         else:
             chosen = min(admitted, key=lambda c: (-c.quality_lb, c.mean_cost_usd))
         return WorkflowDecision(workflow.id, flavor, chosen, candidates, products)
+
+    def _screened(self, candidate: WorkflowCandidate, policy: Optional[Policy],
+                  excluded: set) -> WorkflowCandidate:
+        """``candidate`` refused by the first step route a rule bars, else itself (DESIGN 4.8 v1.739).
+
+        ``steps_changed`` stays first; the screen's reason replaces ``insufficient_samples`` and
+        ``below_bar``, and every count, bound and mean cost keeps its value.
+        """
+        if candidate.reason == "steps_changed":
+            return candidate
+        for step, route in candidate.routes:
+            reason = self._step_route_rule(self.tasks[step], route, policy, excluded)
+            if reason is not None:
+                return replace(candidate, admitted=False, reason=reason)
+        return candidate
+
+    def _step_route_rule(self, task: Task, route: str, policy: Optional[Policy],
+                         excluded: set) -> Optional[str]:
+        """A step route's first refusing rule (DESIGN 4.8 v1.739): a registry model as that model,
+        else a cascade of ``task`` as ``select`` screens one, else the route by its ID alone."""
+        if route in self.registry:
+            return self._route_model_rule(route, policy, excluded)
+        cascade = next((c for c in task.cascades if c.id == route), None)
+        if cascade is None:
+            return self._route_model_rule(route, policy, excluded)
+        reason = EXCLUDED_MODEL if cascade.id in excluded else _route_id_rule(policy, cascade.id)
+        for model_id in (cascade.cheap, cascade.strong):
+            if reason is None:
+                reason = self._route_model_rule(model_id, policy, excluded)
+        return reason
+
+    def _route_model_rule(self, model_id: str, policy: Optional[Policy],
+                          excluded: set) -> Optional[str]:
+        """Rule 1, then rules 5b to 5d, on a registry model; on an ID the registry lacks, rule 1 and
+        ``allowed_routes`` on the ID, then the policy failing closed on what it cannot read (4.8 v1.739)."""
+        if model_id in self.registry:
+            model = self.registry.get(model_id)
+            if model.id in excluded or model.base_id in excluded:
+                return EXCLUDED_MODEL
+            return _policy_rule(policy, model)
+        if model_id in excluded:
+            return EXCLUDED_MODEL
+        return _route_id_rule(policy, model_id) or _unstated_rule(policy)
 
     def _step_bound_product(self, candidate: WorkflowCandidate) -> Optional[float]:
         """Each step's own bound for its route multiplied in step order, None when the steps changed

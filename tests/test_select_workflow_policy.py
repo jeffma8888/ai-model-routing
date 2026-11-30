@@ -164,11 +164,14 @@ def test_the_first_step_in_order_gives_the_reason_and_rule_1_comes_first_within_
     decision = router().select_workflow(WF, policy=Policy(region="us"), exclude_models=["f/large"])
     assert reasons(decision.candidates)["B"] == "excluded_model"
     assert reasons(decision.candidates)["C"] == "excluded_model"
-    # across steps: the first step's reason, whatever a later step's would be
-    decision = router().select_workflow(WF, policy=Policy(region="us"), exclude_models=["f/small"])
-    assert reasons(decision.candidates)["B"] == "excluded_model"  # draft f/large: region_unavailable
-    decision = router().select_workflow(WF, policy=Policy(region="eu"), exclude_models=["f/large"])
-    assert reasons(decision.candidates)["B"] == "region_unavailable"  # draft f/large: excluded_model
+    # across steps: the first step's reason, whatever a later step's would be; each refuses every combination
+    with pytest.raises(NoModelClearsBar) as caught:
+        router().select_workflow(WF, policy=Policy(region="us"), exclude_models=["f/small"])
+    assert reasons(caught.value.candidates)["B"] == "excluded_model"  # draft f/large: region_unavailable
+    with pytest.raises(NoModelClearsBar) as caught:
+        router().select_workflow(WF, policy=Policy(region="eu"), exclude_models=["f/large"])
+    assert reasons(caught.value.candidates)["B"] == "region_unavailable"  # draft f/large: excluded_model
+    assert reasons(caught.value.candidates)["C"] == "excluded_model"  # extract f/mid serves eu
 
 
 def test_a_variant_by_its_base_and_a_cascade_by_its_id_and_its_models():
