@@ -557,7 +557,8 @@ class Executor:
         runs it, with no fallback, its records carrying the cascade or procedure keys (DESIGN 7 v1.734).
         From v1.735 a step whose route fails falls back along its task's own ranked route, when that route
         clears the task's bar, under its ``max_fallbacks``, and the run's ``routes`` name the route that
-        answered each step that returned (DESIGN 7 v1.735).
+        answered each step that returned (DESIGN 7 v1.735). From v1.736, given ``signals``, a cascade of any
+        step's task whose ``id`` is a registry model is refused before any ID (DESIGN 7 v1.736).
         """
         if not isinstance(decision, WorkflowDecision):
             raise ValueError(f"decision must be a WorkflowDecision, got {type(decision).__name__}")
@@ -584,6 +585,13 @@ class Executor:
             if proc.id in registry:
                 raise ValueError(f"registry model {proc.id!r} has the id of a procedure")
             by_proc[proc.id] = proc
+        if signals is not None:  # DESIGN 7 v1.736: each step's select checks its cascades (5.2), so before any ID
+            for step in steps:
+                task = self.router.tasks[step]
+                for cascade in task.cascades:
+                    if cascade.id in registry:
+                        raise ValueError(f"registry model {cascade.id!r} has the id of a cascade "
+                                         f"of task {task.name!r}")
         step_cascades: Dict[str, Dict[str, object]] = {}
         for step, route in routes:
             if route in registry or route in by_proc:
