@@ -9,8 +9,10 @@ instead of the module failing to import.
 """
 
 import copy
+import hashlib
 import math
 import re
+import shutil
 from pathlib import Path
 from statistics import NormalDist
 
@@ -20,6 +22,12 @@ import model_routing
 from model_routing import Workflow, calibrate_from_results, load_records, load_workflows, paired_promotion, run_demo
 
 ROOT = Path(__file__).resolve().parents[1]
+EVIDENCE = ROOT / "evidence"
+# row T58 (review iter-612 should-fix 2): every committed evidence/ file at d57b1bc, by `evidence_digest`; a slice
+# that changes a byte of evidence/ restates both
+EVIDENCE_FILES = 86
+EVIDENCE_SHA256 = "b6ddd37cc0312be36efe9d320f6e73d1ff07b18596cddc30fd7511003cfde2be"
+RUN_LINE_KEY = re.compile(r'"workflow"\s*:')
 NANO, MID = "demo/birch-nano", "demo/atlas-mid"
 STEPS = ("demo_extract", "demo_verify")
 BOTH_MID = ((STEPS[0], MID), (STEPS[1], MID))     # 59 of 60 runs pass, 0.008 USD a run
@@ -232,11 +240,76 @@ def test_the_reader_is_exported_after_workflow_run():
     assert model_routing.pair_workflow_outcomes is model_routing.promotion.pair_workflow_outcomes
 
 
+def evidence_files(root):
+    """(POSIX relative path, path) of each file under ``root``, in relative-path order, as `evidence_digest` reads
+    them."""
+    return sorted((p.relative_to(root).as_posix(), p) for p in root.rglob("*") if p.is_file() and not any(
+        part == "__pycache__" or part.startswith(".") for part in p.relative_to(root).parts))
+
+
+def evidence_digest(root):
+    """(file count, sha256) over the files under ``root`` in relative-path order, each hashed as its POSIX relative
+    path, a NUL, its byte length, a NUL and its bytes, so a changed byte, a renamed file or a byte moved across two
+    files moves it. A ``__pycache__`` folder, which importing an evidence script writes, and a hidden file or
+    folder are skipped: none is committed."""
+    digest = hashlib.sha256()
+    files = evidence_files(root)
+    for rel, path in files:
+        data = path.read_bytes()
+        digest.update(f"{rel}\0{len(data)}\0".encode("utf-8"))
+        digest.update(data)
+    return len(files), digest.hexdigest()
+
+
+def test_every_committed_evidence_file_keeps_its_bytes():
+    """DESIGN 4.8 v1.743's unchanged clause: every evidence file keeps its v1.742 bytes, results, notes and
+    scripts alike, pinned by one sha256 over the tree (row T58)."""
+    assert evidence_digest(EVIDENCE) == (EVIDENCE_FILES, EVIDENCE_SHA256)
+
+
+def test_the_evidence_pin_moves_with_one_byte_a_name_a_boundary_or_a_file(tmp_path):
+    tree = tmp_path / "evidence"
+    shutil.copytree(EVIDENCE, tree, ignore=shutil.ignore_patterns("__pycache__", ".*"))
+    assert evidence_digest(tree) == (EVIDENCE_FILES, EVIDENCE_SHA256)
+    (tree / "__pycache__").mkdir()
+    (tree / "__pycache__" / "convert.cpython-310.pyc").write_bytes(b"skipped")
+    (tree / ".DS_Store").write_bytes(b"skipped")
+    assert evidence_digest(tree) == (EVIDENCE_FILES, EVIDENCE_SHA256)
+    (_, first), (_, second) = evidence_files(tree)[:2]   # the first two the digest reads, one after the other
+    one, two = first.read_bytes(), second.read_bytes()
+    assert len(one) > 1
+    middle = len(one) // 2
+    first.write_bytes(one[:middle] + bytes([one[middle] ^ 1]) + one[middle + 1:])
+    flipped = evidence_digest(tree)
+    assert flipped[0] == EVIDENCE_FILES and flipped[1] != EVIDENCE_SHA256
+    first.write_bytes(one)
+    assert evidence_digest(tree) == (EVIDENCE_FILES, EVIDENCE_SHA256)
+    renamed = first.with_name("renamed-" + first.name)   # the same bytes under a new name
+    first.rename(renamed)
+    moved = evidence_digest(tree)
+    assert moved[0] == EVIDENCE_FILES and moved[1] not in (EVIDENCE_SHA256, flipped[1])
+    renamed.rename(first)
+    assert evidence_digest(tree) == (EVIDENCE_FILES, EVIDENCE_SHA256)
+    first.write_bytes(one[:-1])   # the two files' bytes, read one after the other, are unchanged
+    second.write_bytes(one[-1:] + two)
+    shifted = evidence_digest(tree)
+    assert shifted[0] == EVIDENCE_FILES and shifted[1] not in (EVIDENCE_SHA256, flipped[1], moved[1])
+    first.write_bytes(one)
+    second.write_bytes(two)
+    (tree / "new.md").write_bytes(b"")
+    assert evidence_digest(tree)[0] == EVIDENCE_FILES + 1
+    assert evidence_digest(tree)[1] != EVIDENCE_SHA256
+
+
 def test_no_committed_evidence_file_holds_a_run_line():
-    """A run line's item changes no count, so it can reach no committed results file; none holds a run line."""
-    files = [p for p in (ROOT / "evidence").rglob("*") if p.suffix in (".json", ".jsonl") and p.is_file()]
+    """A scope check beside the byte pin above: a run line's item changes no count, so it can reach no committed
+    results file, and no `.json` or `.jsonl` file holds a run line's key, with or without space before its colon."""
+    assert RUN_LINE_KEY.search('{"workflow":"intake"}') and RUN_LINE_KEY.search('{"workflow" :\n "intake"}')
+    assert not RUN_LINE_KEY.search('{"workflows": "w.json"}')
+    files = [p for p in EVIDENCE.rglob("*") if p.suffix in (".json", ".jsonl") and p.is_file()]
     assert files
-    assert [p.name for p in files if '"workflow":' in p.read_text(encoding="utf-8")] == []
+    assert [p.relative_to(EVIDENCE).as_posix() for p in files
+            if RUN_LINE_KEY.search(p.read_text(encoding="utf-8"))] == []
 
 
 def test_the_spec_changelog_and_note_state_v1_743():
