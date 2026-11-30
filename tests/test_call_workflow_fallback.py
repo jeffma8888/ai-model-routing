@@ -240,17 +240,20 @@ def test_design_changelog_and_note_state_v1_735():
     assert seven.count("\n- v1.735 a step's fallback (row CHAIN2c, CHAIN2a's second part, 7 v1.732 and v1.734): ") == 1
     assert "  - Tests (tests/test_call_workflow_fallback.py): " in seven
     assert seven.count("(from v1.735, below).\n") == 2 and "(row CHAIN2c).\n" not in seven
-    assert seven.endswith("  - Not in this version: README's paragraph (row CHAIN2b).\n\n")
+    # from v1.736 (row CHAIN2d) its bullet follows this line, which ends v1.735's
+    assert seven.count("  - Not in this version: README's paragraph (row CHAIN2b).\n- v1.736 ") == 1
     status = design.splitlines()[2]
-    assert status.startswith("Status: v1.735, 2026-11-29 (v1.735, spec, code and tests: a step of "
-                             "`Executor.call_workflow` whose route fails falls back ")
-    assert re.findall(r"(?:\(|; )(v1\.\d+), ", status) == ["v1.735", "v1.734", "v1.733", "v1.732", "v1.731"]
+    # from v1.736 (row CHAIN2d) the v1.735 clause comes second, after v1.736's
+    assert ("(row CHAIN2d); v1.735, spec, code and tests: a step of "
+            "`Executor.call_workflow` whose route fails falls back ") in status
+    assert re.findall(r"(?:\(|; )(v1\.\d+), ", status) == ["v1.736", "v1.735", "v1.734", "v1.733", "v1.732"]
     changelog = (ROOT / "CHANGELOG.md").read_text(encoding="utf-8").rstrip("\n").splitlines()
-    assert changelog[-1].startswith("- v1.735 (2026-11-29): spec, code and tests (7, row CHAIN2c). ")
+    [entry] = [line for line in changelog if line.startswith("- v1.735 ")]  # v1.736 (row CHAIN2d) follows it
+    assert entry.startswith("- v1.735 (2026-11-29): spec, code and tests (7, row CHAIN2c). ")
     note = (ROOT / "research" / "production-lessons.md").read_text(encoding="utf-8")
     assert note.count(" and from v1.735 a step whose route fails falls back along its own task's ranked route, "
                       "the run line naming the route that answered. The change: a README paragraph on "
                       "`Executor.call_workflow`.\n") == 1
-    for text in [changelog[-1], status] + [x for x in seven.splitlines() if "v1.735" in x]:
+    for text in [entry, status] + [x for x in seven.splitlines() if "v1.735" in x]:
         assert text.isascii() and len(text.encode("utf-8")) <= 6_000
-    assert len(changelog[-1].encode("utf-8")) <= 600
+    assert len(entry.encode("utf-8")) <= 600

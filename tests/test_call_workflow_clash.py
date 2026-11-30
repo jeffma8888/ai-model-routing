@@ -1,0 +1,157 @@
+"""DESIGN 7 v1.736 (row CHAIN2d, review iter-602 should-fix 2): a step task's cascade whose id is a registry model.
+
+At v1.734 and v1.735, given `signals`, each step's `select` got `cascades=True` and refused a step whose task
+holds a cascade whose `id` is a registry model, so a later step's refusal came after the run's ID was drawn and
+after earlier steps ran and were billed. From v1.736 `Executor.call_workflow` refuses it before any ID,
+`select`, provider call or record, in `select`'s words. Committed ahead of the code (v1.736 red commit).
+"""
+
+import dataclasses
+import itertools
+import re
+from pathlib import Path
+
+import pytest
+
+from model_routing import (Cascade, Completion, Executor, FakeProvider, Model, Monitor, Procedure, ProcedureResult,
+                           Registry, Router, Task, Workflow, calibrate_from_results)
+
+ROOT = Path(__file__).resolve().parents[1]
+TS = "2026-11-29T00:00:00Z"
+PRICES = {"f/small": (0.2, 0.6), "f/large": (5.0, 15.0)}
+CASCADE = Cascade("f/small", "f/large", "sig")
+CASCADE_ID = "f/small>f/large@sig"
+WF = Workflow("intake", ["extract", "check"], 0.5)
+WORKFLOWS = {"intake": WF}
+ROUTES = (("extract", "f/small"), ("check", "f/small"))
+MESSAGES = {"extract": [{"role": "user", "content": "pull the fields"}],
+            "check": [{"role": "user", "content": "check the fields"}]}
+SCRIPT = {"f/small": lambda messages: Completion("E", 1000, 100),
+          "f/large": lambda messages: Completion("C", 2000, 300),
+          CASCADE_ID: lambda messages: Completion("M", 500, 50)}
+FIRES = {"sig": lambda text: text == "E"}
+
+
+def poll(value, call):
+    return ProcedureResult("shaped " + call(value), tool_calls=1, tool_cost_usd=0.0001)
+
+
+POLL = Procedure("poll", "v1", poll, max_model_calls=1, max_tool_calls=3, model="f/small")
+PROC_ID = "proc:poll@v1+f/small"
+
+
+def registry(clash):
+    models = [Model(m, m.split("/")[1], *PRICES[m], 100_000) for m in PRICES]
+    return Registry(models + ([Model(CASCADE_ID, "x", 1.0, 1.0, 100_000)] if clash else []))
+
+
+def tasks(holder="check"):
+    """Both steps' tasks; ``holder``'s task holds the cascade."""
+    return {name: Task(name, bar=0.8, min_samples=30, cascades=(CASCADE,) if name == holder else ())
+            for name in ("extract", "check")}
+
+
+def stats():
+    rows = [{"workflow": "intake", "routes": [{"step": s, "route": r} for s, r in ROUTES], "correct": True,
+             "cost_usd": 0.01} for _ in range(40)]
+    return calibrate_from_results(rows, workflows=WORKFLOWS)
+
+
+def decision(routes=None):
+    d = Router(registry(False), tasks(), stats()).select_workflow(WF, "cost_effective")
+    assert d.chosen.routes == ROUTES and d.chosen.admitted is True
+    if routes is None:
+        return d
+    return dataclasses.replace(d, chosen=dataclasses.replace(d.chosen, routes=routes))
+
+
+def executor(clash=True, holder="check"):
+    """An executor that counts every ID it draws and every `select` its router makes."""
+    router = Router(registry(clash), tasks(holder), stats())
+    selects = []
+
+    def select(*args, **kwargs):
+        selects.append(args[0] if args else kwargs.get("task_name"))
+        return Router.select(router, *args, **kwargs)
+
+    router.select = select
+    counter = itertools.count()
+    drawn = []
+    provider = FakeProvider(dict(SCRIPT))
+    ex = Executor(router, provider, Monitor(), clock=lambda: 0.0, now=lambda: TS,
+                  id_factory=lambda: drawn.append(1) or f"id{next(counter)}")
+    return ex, provider, drawn, selects
+
+
+CLASH_TEXT = re.escape(f"registry model {CASCADE_ID!r} has the id of a cascade of task 'check'")
+
+
+@pytest.mark.parametrize("route, procedures", [("f/small", ()), (CASCADE_ID, ()), (PROC_ID, [POLL])])
+def test_a_later_step_s_clashing_cascade_is_refused_before_any_id_select_call_or_record(route, procedures):
+    ex, provider, drawn, selects = executor()
+    d = decision((("extract", "f/small"), ("check", route)))
+    with pytest.raises(ValueError, match=CLASH_TEXT):
+        ex.call_workflow(d, MESSAGES, signals=FIRES, procedures=procedures)
+    assert (provider.calls, ex.monitor.records, drawn, selects) == ([], [], [], [])
+
+
+def test_a_first_step_s_clashing_cascade_is_refused_before_any_id():
+    ex, provider, drawn, selects = executor(holder="extract")
+    with pytest.raises(ValueError, match=re.escape(f"registry model {CASCADE_ID!r} has the id of a cascade "
+                                                   "of task 'extract'")):
+        ex.call_workflow(decision(), MESSAGES, signals=FIRES)
+    assert (provider.calls, ex.monitor.records, drawn, selects) == ([], [], [], [])
+
+
+@pytest.mark.parametrize("routes", [ROUTES, (("extract", "f/small"), ("check", CASCADE_ID))])
+def test_with_signals_none_the_run_is_as_at_v1_734(routes):
+    ex, provider, _, _ = executor()
+    run = ex.call_workflow(decision(routes), MESSAGES)
+    assert run.failed_step is None and run.routes == routes
+    assert [model for model, _ in provider.calls] == [route for _, route in routes]
+    if routes == ROUTES:  # the same run on a registry with no clashing model
+        plain, plain_provider, _, _ = executor(clash=False)
+        again = plain.call_workflow(decision(), MESSAGES)
+        assert ex.monitor.records == plain.monitor.records and provider.calls == plain_provider.calls
+        assert (run.routes, run.cost_usd, run.run_id) == (again.routes, again.cost_usd, again.run_id)
+    else:  # the clashing id runs as the registry model it is: (500 * 1.0 + 50 * 1.0) / 1e6
+        assert ex.monitor.records[-1]["model"] == CASCADE_ID and run.results[1].text == "M"
+        assert "cascade" not in ex.monitor.records[-1]
+
+
+@pytest.mark.parametrize("routes, kwargs, match", [
+    # the procedures checks come first
+    (None, {"signals": FIRES, "procedures": (POLL, POLL)}, "two procedures have the id"),
+    (None, {"signals": 42}, "signals must be None or a mapping"),
+    # and the route check after the clash
+    ((("extract", "f/small"), ("check", "x/none")), {"signals": FIRES}, CLASH_TEXT),
+    ((("extract", "x/none"), ("check", "f/small")), {"signals": FIRES}, CLASH_TEXT),
+])
+def test_the_clash_check_is_after_the_procedures_checks_and_before_the_route_check(routes, kwargs, match):
+    ex, provider, drawn, selects = executor()
+    with pytest.raises(ValueError, match=match):
+        ex.call_workflow(decision(routes), MESSAGES, **kwargs)
+    assert (provider.calls, ex.monitor.records, drawn, selects) == ([], [], [], [])
+
+
+def test_design_and_changelog_state_v1_736():
+    design = (ROOT / "DESIGN.md").read_text(encoding="utf-8")
+    seven = design[design.index("## 7. "):design.index("## 8. ")]
+    assert seven.count("\n- v1.736 a cascade whose `id` is a registry model, refused before any ID (row CHAIN2d, "
+                       "review iter-602 should-fix 2, 7 v1.734): ") == 1
+    assert "  - Tests (tests/test_call_workflow_clash.py): " in seven
+    [checks] = [line for line in seven.splitlines() if line.startswith("  - Checks: v1.732's, in its order, with these")]
+    assert checks.endswith("; from v1.736, with `signals` not None, a cascade of any step's task whose `id` is a "
+                           "registry model is refused before any ID too, after the `procedures` checks (7 v1.736).")
+    status = design.splitlines()[2]
+    assert status.startswith("Status: v1.736, 2026-11-29 (v1.736, spec, code and tests: given `signals`, "
+                             "`Executor.call_workflow` refuses a cascade of any step's task whose `id` is a registry "
+                             "model before any ID")
+    assert re.findall(r"(?:\(|; )(v1\.\d+), ", status) == ["v1.736", "v1.735", "v1.734", "v1.733", "v1.732"]
+    assert status.endswith("(row CHAIN2); earlier versions are in CHANGELOG.md)")
+    changelog = (ROOT / "CHANGELOG.md").read_text(encoding="utf-8").rstrip("\n").splitlines()
+    assert changelog[-1].startswith("- v1.736 (2026-11-29): spec, code and tests (7, row CHAIN2d). ")
+    for text in [changelog[-1], status] + [x for x in seven.splitlines() if "v1.736" in x]:
+        assert text.isascii() and len(text.encode("utf-8")) <= 6_000
+        assert "\u2014" not in text and "\u2013" not in text
+    assert len(changelog[-1].encode("utf-8")) <= 600
