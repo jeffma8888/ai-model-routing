@@ -254,7 +254,9 @@ def test_the_spec_changelog_and_note_state_v1_742():
     mine = seven[seven.index("\n- v1.742 "):]
     for kept in ("`step '<step>' route '<route>' is <reason> under this run's policy or exclusions`",
                  "`exclude_models` is read once into a tuple", "  - Tests (tests/test_call_workflow_policy.py): ",
-                 "(row CHAIN6)", "(row DOC60)"):
+                 "(row CHAIN6)", "(row DOC60: the paragraph is 597 of its 600 bytes, 5.2 v1.724 and v1.738; "
+                 "review iter-611 nit 2)", "as `cascade_unknown_model` or `procedure_unknown_model` after the "
+                 "run's ID, as at v1.734 (review iter-611 nit 1)"):  # review iter-611 nits 1 and 2
         assert mine.count(kept) == 1, kept
     for line in [status] + mine.splitlines():
         assert line.isascii() and len(line.encode("utf-8")) <= 6_000
