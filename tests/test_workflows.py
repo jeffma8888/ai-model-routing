@@ -245,8 +245,9 @@ HARVEY_STEP_LINE = (
     "`model-routing select-workflow` prints that pick from the command line, and from v1.723 `calibrate "
     "--workflows` writes the stats of a caller's whole runs, so neither needs code. From v1.732 "
     "`Executor.call_workflow` runs a picked combination, each step on its model route, and builds the run line "
-    "that `calibrate` counts, a run that failed at a step counting as a failed run. The change: a step's "
-    "fallback and a cascade or procedure step route.")  # v1.732 (row CHAIN2)
+    "that `calibrate` counts, a run that failed at a step counting as a failed run. From v1.734 a step's "
+    "route may also be a cascade or a procedure, run as `Executor.call` runs one. The change: a step's "
+    "fallback.")  # v1.732 (row CHAIN2), v1.734 (row CHAIN2a)
 
 
 def test_the_note_names_what_the_library_does_for_a_workflow():

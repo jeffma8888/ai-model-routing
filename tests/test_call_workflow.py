@@ -306,7 +306,8 @@ def test_design_and_changelog_state_v1_732():
     status = design.splitlines()[2]
     # from v1.733 (row PRICE1e) the v1.732 clause comes second, after v1.733's
     assert "; v1.732, spec, code and tests: `Executor.call_workflow` " in status
-    assert re.findall(r"(?:\(|; )(v1\.\d+), ", status) == ["v1.733", "v1.732", "v1.731", "v1.730", "v1.729"]
+    # from v1.734 (row CHAIN2a) v1.734 to v1.730
+    assert re.findall(r"(?:\(|; )(v1\.\d+), ", status) == ["v1.734", "v1.733", "v1.732", "v1.731", "v1.730"]
     changelog = (ROOT / "CHANGELOG.md").read_text(encoding="utf-8")
     [line] = [x for x in changelog.splitlines() if x.startswith("- v1.732 ")]
     assert line.startswith("- v1.732 (2026-11-29): spec, code and tests (3, 4.8, 7, 8.1, row CHAIN2). ")
