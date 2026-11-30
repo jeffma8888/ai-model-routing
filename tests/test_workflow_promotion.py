@@ -343,8 +343,8 @@ def test_the_spec_changelog_and_note_state_v1_743():
     status = design.splitlines()[2]
     assert status.count("(row CHAIN4c); v1.743, spec, code and tests: a run line may carry an "
                         "`item`, which counts as before, and `pair_workflow_outcomes` reads ") == 1  # from v1.744 second
-    # from v1.746 (row CHAIN4d) v1.746 to v1.742
-    assert re.findall(r"(?:\(|; )(v1\.\d+), ", status) == ["v1.746", "v1.745", "v1.744", "v1.743", "v1.742"]  # from v1.745 (row CHAIN4b) v1.745 to v1.741
+    # until v1.746: from v1.745 (row CHAIN4b) v1.745 to v1.741; from v1.746 (row CHAIN4d) v1.746 to v1.742
+    assert re.findall(r"(?:\(|; )(v1\.\d+), ", status) == ["v1.746", "v1.745", "v1.744", "v1.743", "v1.742"]
     four_seven = design[design.index("\n### 4.7 "):design.index("\n### 4.8 ")]
     assert four_seven.count("\n- v1.743 (row CHAIN4a, 4.8 v1.743): `pair_workflow_outcomes` reads ") == 1
     four = design[design.index("\n### 4.8 "):design.index("\n## 5. Routing")]

@@ -149,8 +149,8 @@ def test_design_and_changelog_state_v1_736():
     # from v1.740 (row CHAIN3b) fifth, the last; from v1.741 (row CHAIN3c) it is in CHANGELOG.md alone, and
     # v1.737's ends the line
     assert "; v1.736, " not in status and "(row CHAIN2d)" not in status
-    # from v1.746 (row CHAIN4d) v1.746 to v1.742
-    assert re.findall(r"(?:\(|; )(v1\.\d+), ", status) == ["v1.746", "v1.745", "v1.744", "v1.743", "v1.742"]  # v1.745 (row CHAIN4b)
+    # until v1.746: v1.745 (row CHAIN4b); from v1.746 (row CHAIN4d) v1.746 to v1.742
+    assert re.findall(r"(?:\(|; )(v1\.\d+), ", status) == ["v1.746", "v1.745", "v1.744", "v1.743", "v1.742"]
     # from v1.746 (row CHAIN4d) v1.741's clause has left the line, which v1.742's (row CHAIN5) ends
     assert status.endswith("(row CHAIN5); earlier versions are in CHANGELOG.md)")
     changelog = (ROOT / "CHANGELOG.md").read_text(encoding="utf-8").rstrip("\n").splitlines()

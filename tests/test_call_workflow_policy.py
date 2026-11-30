@@ -240,8 +240,8 @@ def test_the_spec_changelog_and_note_state_v1_742():
     status = design.splitlines()[2]
     assert status.count("(row CHAIN4a); v1.742, spec, code and tests: `Executor.call_workflow` "
                         "takes `policy` and `exclude_models`, as `.call` does, ") == 1  # from v1.743 second
-    # from v1.746 (row CHAIN4d) v1.746 to v1.742
-    assert re.findall(r"(?:\(|; )(v1\.\d+), ", status) == ["v1.746", "v1.745", "v1.744", "v1.743", "v1.742"]  # from v1.745 (row CHAIN4b) v1.745 to v1.741
+    # until v1.746: from v1.745 (row CHAIN4b) v1.745 to v1.741; from v1.746 (row CHAIN4d) v1.746 to v1.742
+    assert re.findall(r"(?:\(|; )(v1\.\d+), ", status) == ["v1.746", "v1.745", "v1.744", "v1.743", "v1.742"]
     # from v1.746 (row CHAIN4d) v1.741's clause has left the line, which v1.742's (row CHAIN5) ends
     assert status.endswith("(row CHAIN5); earlier versions are in CHANGELOG.md)")
     seven = design[design.index("\n## 7. "):design.index("\n## 8. ")]

@@ -567,7 +567,7 @@ GROWN_V1_739 = 593 - 595
 # pin of WORKFLOWS takes it out too, and moved_text reads v1.727's moved text as the section's opening
 # (tests/test_promote_workflow_docs.py checks its claims)
 PAIRED_LEAD_V1_746 = "Before a cheaper combination replaces the pick, give each run its input's ID as "
-ADDED_V1_746 = 532 + 2
+ADDED_V1_746 = 556 + 2
 CLAUSE_V1_724 = "and no policy, region, exclusion or registry screens a combination ("
 CLAUSE_V1_739 = "and only `Router.select_workflow` screens by policy or exclusion ("
 # v1.740 (row CHAIN3b): the command takes `--policy` and `--exclude`, and the clause is restated in as many bytes,
@@ -3082,7 +3082,7 @@ def test_the_v1_727_move_leaves_the_section_within_26000_bytes():
     # v1.739 (row CHAIN3a): its clause restated, GROWN_V1_739 bytes
     # v1.746 (row CHAIN4d): the paragraph on paired whole runs follows, ADDED_V1_746 bytes
     assert size(text, WORKFLOWS) - ADDED_V1_737 - GROWN_V1_738 - GROWN_V1_739 - ADDED_V1_746 == WORKFLOWS_V1_727 == len(WORKFLOWS) + 2 + MOVED_V1_727
-    assert size(text, WORKFLOWS) == 4_295 <= WORKFLOWS_CAP == 5_000
+    assert size(text, WORKFLOWS) == 4_319 <= WORKFLOWS_CAP == 5_000
 
 
 def test_the_v1_727_text_moved_byte_for_byte_right_after_the_section():
@@ -3181,7 +3181,7 @@ def test_the_v1_728_room_holds_three_paragraphs_and_no_second_example():
     # no paragraph), but no transcript: row DOC59's states a higher cap in 5.2 first
     assert (WORKFLOWS_CAP - size(text, WORKFLOWS) + ADDED_V1_737 + GROWN_V1_738 + GROWN_V1_739 + ADDED_V1_746
             == WORKFLOWS_CAP - WORKFLOWS_V1_727 == WORKFLOWS_ROOM_V1_728)
-    assert WORKFLOWS_CAP - size(text, WORKFLOWS) == 705 >= (LATER_ROWS_V1_728 - 2) * (WORKFLOW_CAP_V1_724 + 2)
+    assert WORKFLOWS_CAP - size(text, WORKFLOWS) == 681 >= (LATER_ROWS_V1_728 - 2) * (WORKFLOW_CAP_V1_724 + 2)
     one = WORKFLOW_CAP_V1_724 + 2
     assert LATER_ROWS_V1_728 * one == 1_806 <= WORKFLOWS_ROOM_V1_728 < (LATER_ROWS_V1_728 + 1) * one
     assert MOVED_EXAMPLE_V1_727 == 2_533 > WORKFLOWS_ROOM_V1_728

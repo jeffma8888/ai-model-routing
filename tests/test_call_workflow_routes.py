@@ -270,8 +270,8 @@ def test_design_and_changelog_state_v1_734():
     # from v1.735 (row CHAIN2c) the v1.734 clause came second, after v1.735's; from v1.739 (row CHAIN3a) it is in
     # CHANGELOG.md alone
     assert "; v1.734, " not in status and "(row CHAIN2a)" not in status
-    # from v1.746 (row CHAIN4d) v1.746 to v1.742
-    assert re.findall(r"(?:\(|; )(v1\.\d+), ", status) == ["v1.746", "v1.745", "v1.744", "v1.743", "v1.742"]  # v1.745 (row CHAIN4b) leads
+    # until v1.746: v1.745 (row CHAIN4b) leads; from v1.746 (row CHAIN4d) v1.746 to v1.742
+    assert re.findall(r"(?:\(|; )(v1\.\d+), ", status) == ["v1.746", "v1.745", "v1.744", "v1.743", "v1.742"]
     changelog = (ROOT / "CHANGELOG.md").read_text(encoding="utf-8").rstrip("\n").splitlines()
     [entry] = [line for line in changelog if line.startswith("- v1.734 ")]  # v1.735 (row CHAIN2c) follows it
     assert entry.startswith("- v1.734 (2026-11-29): spec, code and tests (4.8, 7, row CHAIN2a). ")

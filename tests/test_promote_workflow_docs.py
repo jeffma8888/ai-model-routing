@@ -5,7 +5,8 @@ No code changes. `## Route each step of a workflow` ends with one paragraph of a
 right after the `Executor.call_workflow` paragraph (v1.737 and v1.738), in the room v1.728 kept for row CHAIN4:
 a harness gives each run its input's ID as `run.run_line(correct, item=ID)` (7 v1.744), and
 `promote --workflow` (10 v1.745) sets the challenger against the current combination on the items both ran,
-reads `cheaper` from each one's mean cost per run in RESULTS, prints `promote` or `hold`, writes no file, and
+reads `cheaper` from each one's mean cost per run in RESULTS, prints `promote`, `hold` or
+`insufficient_overlap`, writes no file, and
 exits 3 when the workflow does not admit the challenger on the `--stats` file. Each claim is checked here on
 the library and the command line beside the words that state it, on the demo's run lines with items as
 tests/test_promote_workflow_cli.py adds them. The section's other byte pins are tests/test_readme_trim.py's,
@@ -14,7 +15,6 @@ which add `ADDED_V1_746`.
 
 import inspect
 import json
-import re
 from pathlib import Path
 
 import test_call_workflow as plain
@@ -33,9 +33,9 @@ PARAGRAPH = (
     "`run.run_line(correct, item=ID)`. Then `promote --workflow WORKFLOW --workflows FILE --results RESULTS "
     "--current STEP=ROUTE,... --challenger STEP=ROUTE,... --margin M` sets the challenger against the current "
     "combination on the items both ran, reads `cheaper` from each one's mean cost per run in RESULTS, and prints "
-    "`promote` or `hold`, writing no file; it exits 3 when the workflow does not admit the challenger on the "
-    "`--stats` file (`DESIGN.md` 10).")
-PARAGRAPH_BYTES = 532
+    "`promote`, `hold` or `insufficient_overlap`, writing no file; it exits 3 when the workflow does not admit "
+    "the challenger on the `--stats` file (`DESIGN.md` 10).")
+PARAGRAPH_BYTES = 556   # 532 until review iter-616 must-fix 1 named the third decision
 COMMAND = ("promote --workflow WORKFLOW --workflows FILE --results RESULTS --current STEP=ROUTE,... "
            "--challenger STEP=ROUTE,... --margin M")
 EXECUTOR_LEAD = "`Executor.call_workflow(decision, step_messages)` runs the pick of `Router.select_workflow` "
@@ -65,15 +65,15 @@ def test_the_paragraph_ends_the_workflow_section_right_after_the_executor_paragr
 
 def test_the_section_stays_under_its_cap_with_room_for_one_paragraph_but_no_transcript():
     text = read("README.md")
-    assert ADDED_V1_746 == PARAGRAPH_BYTES + 2 == 534
+    assert ADDED_V1_746 == PARAGRAPH_BYTES + 2 == 558
     assert (size(text, WORKFLOWS) == WORKFLOWS_V1_727 + ADDED_V1_737 + GROWN_V1_738 + GROWN_V1_739 + ADDED_V1_746
-            == 3_761 + 534 == 4_295 <= WORKFLOWS_CAP == 5_000)
+            == 3_761 + 558 == 4_319 <= WORKFLOWS_CAP == 5_000)
     assert cap_problems(text, WORKFLOWS_CAP, WORKFLOWS) == []
     room, one = WORKFLOWS_CAP - size(text, WORKFLOWS), WORKFLOW_CAP_V1_724 + 2
     # one more paragraph fits, but no transcript of the v1.725 `select-workflow` one's size (row DOC59's)
     start = text.index("```text\n$ model-routing select-workflow ")
     transcript = len(text[start:text.index("\n```\n", start) + 5].encode("utf-8")) + 1   # with its blank line
-    assert room == 705 and one == 602 <= room < transcript == 1_136
+    assert room == 681 and one == 602 <= room < transcript == 1_136
     # the production section keeps v1.733's bytes
     assert size(text, PRODUCTION) == 26_724
 
@@ -138,39 +138,62 @@ def test_it_pairs_the_two_combinations_on_the_items_both_ran(demo, tmp_path, cap
     assert code == 0 and (data["pairs"], data["unpaired"]) == (59, 1)
 
 
-def test_cheaper_is_read_from_each_combination_s_mean_cost_per_run_in_results(demo, capsys):  # noqa: F811
+def test_cheaper_is_read_from_each_combination_s_mean_cost_per_run_in_results(demo, tmp_path, capsys):  # noqa: F811
     says("reads `cheaper` from each one's mean cost per run in RESULTS")
     rows = [json.loads(x) for x in (demo / "runs-items.jsonl").read_text(encoding="utf-8").splitlines()]
-
-    def mean(routes):
-        costs = [r["cost_usd"] for r in rows if r["routes"] == routes]
-        return sum(costs) / len(costs)
-
     both = [{"step": "demo_extract", "route": cli_tests.MID}, {"step": "demo_verify", "route": cli_tests.MID}]
     nano = [{"step": "demo_extract", "route": cli_tests.NANO}, {"step": "demo_verify", "route": cli_tests.MID}]
-    code, out, _ = run(capsys, base(demo) + ["--json"])
+
+    def mean(lines, routes):
+        costs = [r["cost_usd"] for r in lines if r["routes"] == routes]
+        return sum(costs) / len(costs)
+
+    # a stats file whose two means run the other way, its outcomes the same, so its admission is the same
+    # (review iter-616 should-fix 1: calibrated from RESULTS itself, a stats-file reader passed too)
+    flipped = [dict(r, cost_usd={0: 0.0001, 1: 0.5}.get([both, nano].index(r["routes"]), r["cost_usd"]))
+               if r["routes"] in (both, nano) else r for r in rows]
+    assert mean(flipped, nano) > mean(flipped, both) and mean(rows, nano) < mean(rows, both)
+    (tmp_path / "flipped.jsonl").write_text("".join(json.dumps(r) + "\n" for r in flipped), encoding="utf-8")
+    stats = tmp_path / "flipped-stats.json"
+    code, _, _ = run(capsys, ["calibrate", "--results", str(tmp_path / "flipped.jsonl"), "--stats", str(stats),
+                              "--workflows", str(demo / "workflows.json")])
+    assert code == 0
+    argv = base(demo) + ["--json"]
+    argv[argv.index("--stats") + 1] = str(stats)
+    code, out, _ = run(capsys, argv)
     data = json.loads(out)
-    assert code == 0 and data["current_mean_cost"] == mean(both) and data["challenger_mean_cost"] == mean(nano)
-    assert data["cheaper"] is True and mean(nano) < mean(both)
+    assert code == 0 and data["current_mean_cost"] == mean(rows, both) and data["challenger_mean_cost"] == mean(rows, nano)
+    assert data["cheaper"] is True
     code, out, _ = run(capsys, base(demo, current=NANO_MID, challenger=BOTH_MID, margin="0.5") + ["--json"])
     assert code == 0 and json.loads(out)["cheaper"] is False
 
 
-def test_it_prints_promote_or_hold_and_writes_no_file(demo, capsys):  # noqa: F811
-    says("and prints `promote` or `hold`, writing no file;")
+def test_it_prints_promote_hold_or_insufficient_overlap_and_writes_no_file(demo, tmp_path, capsys):  # noqa: F811
+    says("and prints `promote`, `hold` or `insufficient_overlap`, writing no file;")
+    # 4.7 states the three decisions, the first rule that applies; the paragraph names them all
+    design = read("DESIGN.md")
+    assert design.count("- The decision, the first rule that applies: `n < min_pairs` gives `insufficient_overlap` ") == 1
+    rows = [json.loads(x) for x in (demo / "runs-items.jsonl").read_text(encoding="utf-8").splitlines()]
+    few = tmp_path / "few.jsonl"   # items q00 to q09 alone: 10 pairs, under the workflow's min_samples of 30
+    few.write_text("".join(json.dumps(r) + "\n" for r in rows if int(r["item"][1:]) < 10), encoding="utf-8")
     before = {p.name: p.read_bytes() for p in demo.iterdir()}
     seen = []
-    for margin in ("0.10", "0.05"):
-        code, out, err = run(capsys, base(demo, margin=margin))
-        assert (code, err) == (0, "")
-        [line] = [x for x in out.splitlines() if x.startswith("decision:")]
-        seen.append(line.split()[1])
-    assert seen == ["promote", "hold"]
+    for margin, results in (("0.10", None), ("0.05", None), ("0.10", few)):
+        for extra in ([], ["--json"]):
+            argv = base(demo, margin=margin) + extra
+            if results is not None:
+                argv[argv.index("--results") + 1] = str(results)
+            code, out, err = run(capsys, argv)
+            assert (code, err) == (0, "")
+            if extra:
+                data = json.loads(out)
+                seen.append((data["decision"], data["pairs"], data["min_pairs"]))
+            else:
+                [line] = [x for x in out.splitlines() if x.startswith("decision:")]
+                seen.append(line.split()[1])
+    assert seen == ["promote", ("promote", 60, 30), "hold", ("hold", 60, 30),
+                    "insufficient_overlap", ("insufficient_overlap", 10, 30)]
     assert {p.name: p.read_bytes() for p in demo.iterdir()} == before
-    # `PromotionCheck.decision` takes these two values alone: every assignment of it names one of them
-    source = (ROOT / "model_routing" / "promotion.py").read_text(encoding="utf-8")
-    assert source.count('_PROMOTE = "promote"\n') == 1 and source.count('_HOLD = "hold"\n') == 1
-    assert re.findall(r"decision, basis = (\w+),", source) == ["_PROMOTE", "_PROMOTE", "_HOLD"]
 
 
 def test_it_exits_3_when_the_workflow_does_not_admit_the_challenger_on_the_stats_file(demo, tmp_path,  # noqa: F811
@@ -204,8 +227,10 @@ def test_design_changelog_and_note_state_v1_746():
                  "right after the `Executor.call_workflow` paragraph (v1.737 and v1.738), in the room v1.728 kept "
                  "for row CHAIN4",
                  "`" + COMMAND + "` (10 v1.745)",
-                 "The paragraph is 532 bytes, so with its blank line the section is 4,295 bytes, 705 under its "
+                 "The paragraph is 556 bytes, so with its blank line the section is 4,319 bytes, 681 under its "
                  "5,000-byte cap, which stays",
+                 "`promote`, `hold` or `insufficient_overlap`, the three values of `PromotionCheck.decision` (4.7)",
+                 "(review iter-616 must-fix 1: v1.746 first named two)",
                  "(1,136 bytes with its blank line), so row DOC59's transcript states a higher cap in this "
                  "subsection first (v1.728)",
                  "`## Running it in production` keeps its 26,724 bytes",
@@ -228,7 +253,7 @@ def test_design_changelog_and_note_state_v1_746():
     assert status.isascii() and len(status.encode("utf-8")) <= 6_000
     changelog = read("CHANGELOG.md").rstrip("\n").splitlines()
     assert changelog[-1].startswith("- v1.746 (2026-11-30): docs and tests (5.2, row CHAIN4d). ")
-    assert changelog[-1].count("The paragraph is 532 bytes and the section 4,295, under its 5,000 cap; ") == 1
+    assert changelog[-1].count("The paragraph is 556 bytes and the section 4,319, under its 5,000 cap; ") == 1
     assert changelog[-1].isascii() and len(changelog[-1].encode("utf-8")) <= 600
     assert changelog[-2].startswith("- v1.745 (2026-11-30): ")
     # the Harvey line keeps its v1.745 words and its change (row CHAIN6)
