@@ -70,7 +70,7 @@ def name_of(candidate, combos=COMBOS):
 
 def test_select_workflow_takes_policy_and_exclude_models_keyword_only():
     params = inspect.signature(Router.select_workflow).parameters
-    assert list(params)[-2:] == ["policy", "exclude_models"]
+    assert list(params)[-3:-1] == ["policy", "exclude_models"]  # from v1.741 (row CHAIN3c) `procedures` follows
     assert params["policy"].kind is inspect.Parameter.KEYWORD_ONLY and params["policy"].default is None
     assert params["exclude_models"].kind is inspect.Parameter.KEYWORD_ONLY
     assert params["exclude_models"].default == ()

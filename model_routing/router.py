@@ -7,7 +7,7 @@ import json
 import math
 from fnmatch import fnmatchcase
 from dataclasses import asdict, dataclass, replace
-from typing import Dict, Iterable, List, Optional, Sequence, Tuple, Union
+from typing import Dict, Iterable, List, Mapping, Optional, Sequence, Tuple, Union
 
 from .priors import Priors
 from .procedures import Procedure
@@ -598,7 +598,8 @@ class Router:
 
     def select_workflow(self, workflow: Workflow, flavor: str = "cost_effective", *,
                         max_combinations: int = 100, policy: Optional[Policy] = None,
-                        exclude_models: Iterable[str] = ()) -> WorkflowDecision:
+                        exclude_models: Iterable[str] = (),
+                        procedures: Sequence[Procedure] = ()) -> WorkflowDecision:
         """Pick one admitted combination of ``workflow``'s step routes (DESIGN 4.8 v1.711).
 
         Admission is ``workflow_candidates``'s, on each combination's own whole runs. Under
@@ -607,10 +608,14 @@ class Router:
         The product of each step's own bound is reported only as a diagnostic. Given a ``policy``
         or ``exclude_models`` (v1.739), a combination with a step route they bar is weighed but not
         admitted, the first such step in order giving its reason, after ``steps_changed`` and before
-        ``insufficient_samples`` and ``below_bar``. Raises ``ValueError`` for a ``workflow`` that is
-        not a ``Workflow``, an unknown flavor, a ``max_combinations`` that is not an int of at least
-        1, a ``policy`` that is not None or a ``Policy``, or more combinations than the cap;
-        ``KeyError`` for a step that is not a task; :class:`NoModelClearsBar` when none is admitted.
+        ``insufficient_samples`` and ``below_bar``. A step route that is the ``id`` of one of
+        ``procedures`` is screened as ``select`` screens one, by its own ID and then its named model,
+        a model the registry lacks by its ID alone (v1.741). Raises ``ValueError`` for a ``workflow``
+        that is not a ``Workflow``, an unknown flavor, a ``max_combinations`` that is not an int of at
+        least 1, a ``policy`` that is not None or a ``Policy``, ``procedures`` that is not a list or
+        tuple of ``Procedure``, two of them with one ``id`` or a registry ID equal to one's ``id``, or
+        more combinations than the cap; ``KeyError`` for a step that is not a task;
+        :class:`NoModelClearsBar` when none is admitted.
         """
         if not isinstance(workflow, Workflow):
             raise ValueError(f"workflow must be a Workflow, got {workflow!r}")
@@ -621,6 +626,18 @@ class Router:
             raise ValueError(f"max_combinations must be an int of at least 1, got {max_combinations!r}")
         if policy is not None and not isinstance(policy, Policy):  # DESIGN 4.8 v1.739, select's words
             raise ValueError(f"policy must be None or a Policy, got {type(policy).__name__}")
+        # DESIGN 4.8 v1.741: the procedures checks in call_workflow's words (7 v1.734)
+        if not isinstance(procedures, (list, tuple)) \
+                or not all(isinstance(proc, Procedure) for proc in procedures):
+            raise ValueError("procedures must be a list or tuple of Procedure, "
+                             f"got {type(procedures).__name__}")
+        by_proc: Dict[str, Procedure] = {}
+        for proc in procedures:
+            if proc.id in by_proc:
+                raise ValueError(f"two procedures have the id {proc.id!r}")
+            if proc.id in self.registry:
+                raise ValueError(f"registry model {proc.id!r} has the id of a procedure")
+            by_proc[proc.id] = proc
         excluded = set(exclude_models)
         for step in workflow.steps:
             if step not in self.tasks:
@@ -631,7 +648,7 @@ class Router:
                              f"max_combinations={max_combinations}")
         candidates = tuple(workflow_candidates(workflow, self.stats))
         if policy is not None or excluded:  # DESIGN 4.8 v1.739; without them v1.711's candidates
-            candidates = tuple(self._screened(c, policy, excluded) for c in candidates)
+            candidates = tuple(self._screened(c, policy, excluded, by_proc) for c in candidates)
         products = tuple(self._step_bound_product(c) for c in candidates)
         admitted = [c for c in candidates if c.admitted]
         if not admitted:
@@ -644,7 +661,7 @@ class Router:
         return WorkflowDecision(workflow.id, flavor, chosen, candidates, products)
 
     def _screened(self, candidate: WorkflowCandidate, policy: Optional[Policy],
-                  excluded: set) -> WorkflowCandidate:
+                  excluded: set, procedures: Mapping[str, Procedure]) -> WorkflowCandidate:
         """``candidate`` refused by the first step route a rule bars, else itself (DESIGN 4.8 v1.739).
 
         ``steps_changed`` stays first; the screen's reason replaces ``insufficient_samples`` and
@@ -653,22 +670,28 @@ class Router:
         if candidate.reason == "steps_changed":
             return candidate
         for step, route in candidate.routes:
-            reason = self._step_route_rule(self.tasks[step], route, policy, excluded)
+            reason = self._step_route_rule(self.tasks[step], route, policy, excluded, procedures)
             if reason is not None:
                 return replace(candidate, admitted=False, reason=reason)
         return candidate
 
-    def _step_route_rule(self, task: Task, route: str, policy: Optional[Policy],
-                         excluded: set) -> Optional[str]:
+    def _step_route_rule(self, task: Task, route: str, policy: Optional[Policy], excluded: set,
+                         procedures: Mapping[str, Procedure]) -> Optional[str]:
         """A step route's first refusing rule (DESIGN 4.8 v1.739): a registry model as that model,
-        else a cascade of ``task`` as ``select`` screens one, else the route by its ID alone."""
+        else a cascade of ``task`` or, from v1.741, one of ``procedures`` as ``select`` screens one,
+        else the route by its ID alone."""
         if route in self.registry:
             return self._route_model_rule(route, policy, excluded)
         cascade = next((c for c in task.cascades if c.id == route), None)
-        if cascade is None:
+        if cascade is not None:
+            models: Tuple[str, ...] = (cascade.cheap, cascade.strong)
+        elif route in procedures:  # 4.8 v1.741: its own ID, then its named model, if any
+            named = procedures[route].model
+            models = () if named is None else (named,)
+        else:
             return self._route_model_rule(route, policy, excluded)
-        reason = EXCLUDED_MODEL if cascade.id in excluded else _route_id_rule(policy, cascade.id)
-        for model_id in (cascade.cheap, cascade.strong):
+        reason = EXCLUDED_MODEL if route in excluded else _route_id_rule(policy, route)
+        for model_id in models:
             if reason is None:
                 reason = self._route_model_rule(model_id, policy, excluded)
         return reason

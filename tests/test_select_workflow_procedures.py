@@ -55,6 +55,14 @@ def reasons(candidates):
     return {names[c.routes]: c.reason for c in candidates}
 
 
+def weighed(pick, **kwargs):
+    """The candidates of a decision, or of the NoModelClearsBar raised when none is admitted."""
+    try:
+        return pick.select_workflow(WF, **kwargs).candidates
+    except NoModelClearsBar as caught:
+        return caught.candidates
+
+
 def name_of(candidate):
     return next(name for name, (routes, *_rest) in COMBOS.items() if routes == candidate.routes)
 
@@ -131,7 +139,7 @@ def test_allowed_routes_read_a_procedure_s_own_id_and_then_its_model():
     allowed = Policy(allowed_routes=(GHOST.id, "x/ghost", "f/mid"))
     assert reasons(pick.select_workflow(WF, policy=allowed, procedures=PROCS).candidates)["G"] is None
     allowed = Policy(allowed_routes=(GHOST.id, "f/mid"))
-    assert reasons(pick.select_workflow(WF, policy=allowed, procedures=PROCS).candidates)["G"] == "policy_excluded"
+    assert reasons(weighed(pick, policy=allowed, procedures=PROCS))["G"] == "policy_excluded"
 
 
 def test_within_a_procedure_step_its_own_id_comes_before_its_model_and_rule_1_before_the_policy():
@@ -139,8 +147,8 @@ def test_within_a_procedure_step_its_own_id_comes_before_its_model_and_rule_1_be
     got = reasons(pick.select_workflow(WF, policy=Policy(region="eu"), exclude_models=[RULES.id],
                                        procedures=PROCS).candidates)
     assert got["R"] == "excluded_model"  # its model f/small is region_unavailable under eu
-    got = reasons(pick.select_workflow(WF, policy=Policy(allowed_routes=("f/small", "f/mid"), region="eu"),
-                                       procedures=PROCS).candidates)
+    got = reasons(weighed(pick, policy=Policy(allowed_routes=("f/small", "f/mid"), region="eu"),
+                          procedures=PROCS))
     assert got["R"] == "policy_excluded"  # its own ID first, not its model's region
     got = reasons(pick.select_workflow(WF, policy=Policy(region="us"), exclude_models=["f/large"],
                                        procedures=PROCS).candidates)
@@ -194,7 +202,7 @@ def bad_procedures():
     return [("x", "procedures must be a list or tuple of Procedure, got str"),
             ([RULES, "x"], "procedures must be a list or tuple of Procedure, got list"),
             (None, "procedures must be a list or tuple of Procedure, got NoneType"),
-            ((RULES, SHAPE, RULES), "two procedures have the id 'proc:rules@v1+f/small'"),
+            ((RULES, RULES, SHAPE), "two procedures have the id 'proc:rules@v1+f/small'"),  # before SHAPE's clash
             ([SHAPE], "registry model 'proc:shape@v1' has the id of a procedure")]
 
 
