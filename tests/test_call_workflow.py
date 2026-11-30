@@ -304,8 +304,9 @@ def test_design_and_changelog_state_v1_732():
     assert eight.count("\n- v1.732 a workflow step's records (row CHAIN2, 7 v1.732): ") == 1
     assert "  executor.py     Attempt, CallResult, Executor, AllModelsFailed, WorkflowRun (v1.732, 7)\n" in design
     status = design.splitlines()[2]
-    assert status.startswith("Status: v1.732, 2026-11-29 (v1.732, spec, code and tests: `Executor.call_workflow` ")
-    assert re.findall(r"(?:\(|; )(v1\.\d+), ", status) == ["v1.732", "v1.731", "v1.730", "v1.729", "v1.728"]
+    # from v1.733 (row PRICE1e) the v1.732 clause comes second, after v1.733's
+    assert "; v1.732, spec, code and tests: `Executor.call_workflow` " in status
+    assert re.findall(r"(?:\(|; )(v1\.\d+), ", status) == ["v1.733", "v1.732", "v1.731", "v1.730", "v1.729"]
     changelog = (ROOT / "CHANGELOG.md").read_text(encoding="utf-8")
     [line] = [x for x in changelog.splitlines() if x.startswith("- v1.732 ")]
     assert line.startswith("- v1.732 (2026-11-29): spec, code and tests (3, 4.8, 7, 8.1, row CHAIN2). ")

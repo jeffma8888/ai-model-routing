@@ -80,10 +80,12 @@ def routes(files, current=None):
 
 
 HEAD = "registry: {path}\ntoday:    2026-12-31\nmax_age:  {days} days\n\n"
-STALE_TABLE = ("model  price_as_of  age_days  flag\n"
-               "-----  -----------  --------  -------\n"
-               "v/a    2026-10-01   91        stale\n"
-               "v/c    -            -         undated\n")
+# v1.733 (row PRICE1e): the table's fifth column, `price_valid_until`, and the line printed when none is listed
+STALE_TABLE = ("model  price_as_of  age_days  price_valid_until  flag\n"
+               "-----  -----------  --------  -----------------  -------\n"
+               "v/a    2026-10-01   91        -                  stale\n"
+               "v/c    -            -         -                  undated\n")
+NONE_LINE = "no stale, undated or expired price\n"
 
 
 # --- the parser ---------------------------------------------------------------------------------------------
@@ -113,8 +115,9 @@ def test_the_stale_and_the_undated_model_are_listed_in_file_order(files):
 def test_a_price_exactly_max_age_days_old_is_not_stale(files):
     code, out, err = run(["prices", "--check", "--registry", files["old"], "--today", DAY, "--max-age-days", "91"])
     assert (code, err) == (3, "")
-    assert out == (HEAD.format(path=files["old"], days=91) + "model  price_as_of  age_days  flag\n"
-                   "-----  -----------  --------  -------\n" "v/c    -            -         undated\n")
+    assert out == (HEAD.format(path=files["old"], days=91) + "model  price_as_of  age_days  price_valid_until  flag\n"
+                   "-----  -----------  --------  -----------------  -------\n"
+                   "v/c    -            -         -                  undated\n")
     assert Registry.load(files["old"]).get("v/a").price_age_days(date(2026, 12, 31)) == 91
 
 
@@ -122,7 +125,7 @@ def test_a_fresh_dated_registry_lists_nothing_and_exits_0(files):
     fresh = write(files["dir"] / "fresh.json", current_registry())
     code, out, err = run(["prices", "--check", "--registry", fresh, "--today", DAY])
     assert (code, err) == (0, "")
-    assert out == HEAD.format(path=fresh, days=90) + "no stale or undated price\n"
+    assert out == HEAD.format(path=fresh, days=90) + NONE_LINE
 
 
 def test_today_comes_from_the_option_then_from_main(files):
@@ -134,16 +137,17 @@ def test_today_comes_from_the_option_then_from_main(files):
     assert "today:    2026-12-30\n" in out and "v/a    2026-10-01   90" not in out and code == 3
 
 
-def test_the_packaged_registry_fresh_on_2026_11_29_and_stale_on_2027_01_28():
-    code, out, err = run(["prices", "--check", "--today", "2026-11-29"])
+def test_the_packaged_registry_fresh_on_2026_11_21_and_stale_on_2027_01_28():
+    # 2026-11-29 until v1.733 (row PRICE1e), which lists the packaged price that ended on 2026-11-21 from 2026-11-22
+    code, out, err = run(["prices", "--check", "--today", "2026-11-21"])
     assert (code, err) == (0, "")
-    assert out == "registry: the packaged models.json\ntoday:    2026-11-29\nmax_age:  90 days\n\nno stale or undated price\n"
+    assert out == "registry: the packaged models.json\ntoday:    2026-11-21\nmax_age:  90 days\n\n" + NONE_LINE
     code, out, err = run(["prices", "--check", "--today", "2027-01-28"])
     assert (code, err) == (3, "")
     rows = out.split("\n\n", 1)[1].splitlines()[2:]
     packaged = Registry.load(DATA_DIR / "models.json").models
     assert [row.split()[0] for row in rows] == [m.id for m in packaged]
-    assert all(row.split()[1:] == ["2026-10-29", "91", "stale"] for row in rows)
+    assert all(row.split()[1:3] == ["2026-10-29", "91"] and row.split()[-1].startswith("stale") for row in rows)
 
 
 # --- the routes a newer price file changes -----------------------------------------------------------------
@@ -169,7 +173,7 @@ def test_the_same_prices_change_no_route_and_a_fresh_registry_exits_0(files):
     same = write(files["dir"] / "same.json", current_registry(b_in=2.0, b_out=8.0))
     code, out, err = run(["prices", "--check", "--registry", fresh, "--today", DAY] + routes(files, same))
     assert (code, err) == (0, "")
-    assert out == (HEAD.format(path=fresh, days=90) + "no stale or undated price\n\n"
+    assert out == (HEAD.format(path=fresh, days=90) + NONE_LINE + "\n"
                    f"current:  {same}\nflavor:   cost_effective\n\nno task's primary changes\n")
 
 
@@ -193,7 +197,7 @@ def test_a_route_change_alone_exits_3_on_a_fresh_dated_registry(files):
     assert Registry.load(fresh).stale_prices(date(2026, 12, 31), 90) == ()
     code, out, err = run(["prices", "--check", "--registry", fresh, "--today", DAY] + routes(files))
     assert (code, err) == (3, "")
-    assert out == (HEAD.format(path=fresh, days=90) + "no stale or undated price\n\n"
+    assert out == (HEAD.format(path=fresh, days=90) + NONE_LINE + "\n"
                    f"current:  {files['current']}\nflavor:   cost_effective\n\n"
                    "task  primary  current_primary\n"
                    "----  -------  ---------------\n"
@@ -215,7 +219,7 @@ def test_a_task_no_model_clears_is_listed_as_none_then_the_model_the_current_fil
     code, out, err = run(["prices", "--check", "--registry", fresh, "--today", DAY, "--current", adding_path,
                           "--tasks", tasks_path, "--stats", str(stats_path), "--priors", files["priors"]])
     assert (code, err) == (3, "")
-    assert out == (HEAD.format(path=fresh, days=90) + "no stale or undated price\n\n"
+    assert out == (HEAD.format(path=fresh, days=90) + NONE_LINE + "\n"
                    f"current:  {adding_path}\nflavor:   cost_effective\n\n"
                    "task  primary  current_primary\n"
                    "----  -------  ---------------\n"
@@ -289,17 +293,18 @@ def test_design_states_v1_730_in_10_and_the_changelog_the_version():
             "cost_effective|cost_blind] [--tasks PATH] [--stats PATH] [--priors PATH]]` (row PRICE1c, 4.1 v1.716): ")
     [mine] = [line for line in lines if line.startswith(lead)]
     at = lines.index(mine)
-    subs = lines[at + 1:at + 7]
+    # v1.733 (row PRICE1e) adds the seventh sub-bullet
+    subs = lines[at + 1:at + 8]
     names = [line.split(":", 1)[0].split(",")[0].split(" (")[0] for line in subs]
     assert names == ["  - Order of checks", "  - The day", "  - Output on stdout", "  - Exit", "  - Tests",
-                     "  - Not in this version"]
-    assert lines[at + 7].startswith("- `demo [--out DIR] [--budgets FILE]`")
+                     "  - Not in this version", "  - v1.733 expired prices"]
+    assert lines[at + 8].startswith("- `demo [--out DIR] [--budgets FILE]`")
     for kept in (NEEDS_CURRENT[len("error: "):], "`no stale or undated price`", "`no task's primary changes`",
                  "row PRICE1d", "`model_routing.__all__` is unchanged", "the first command that reads a price's date"):
         assert sum(line.count(kept) for line in [mine] + subs) >= 1, kept
     [codes] = [line for line in lines if line.startswith("- Exit codes: ")]
-    assert ("(v1.140), on `prices --check` a listed stale or undated price or a task whose primary changes (v1.730), "
-            "on `promote` ") in codes
+    assert ("(v1.140), on `prices --check` a listed stale, undated or (v1.733) expired price or a task whose primary "
+            "changes (v1.730), on `promote` ") in codes
     changelog = (ROOT / "CHANGELOG.md").read_text(encoding="utf-8").rstrip("\n").splitlines()
     # v1.731 (row PRICE1d) adds the next line and leads the Status line; tests/test_prices_check_docs.py pins both
     [entry] = [line for line in changelog if line.startswith("- v1.730 (2026-11-29): spec, code and tests (10, row PRICE1c). ")]

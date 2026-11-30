@@ -1,6 +1,7 @@
 """DESIGN 5.2 v1.731 (row PRICE1d): README `## Running it in production` ends with one sentence on
 `model-routing prices --check` (10 v1.730) and its transcript on the packaged prices, right after the paragraph on
-following delegation advice (v1.690). Each claim of the sentence is checked on the command line beside the words that
+following delegation advice (v1.690); from 5.2 v1.733 (row PRICE1e) the sentence names the price end dates 10 v1.733
+reads and the transcript runs on 2026-11-21, the last day the packaged prices list none. Each claim of the sentence is checked on the command line beside the words that
 state it, with tests/test_prices_check.py's fiction files: `old.json` dates v/a by its file's `as_of`, 2026-10-01,
 91 days before 2026-12-31; v/b states its own `price_as_of`, 2026-11-25, 36 days before; v/c states no date; and
 `current.json` lowers v/b's price, so t1's `cost_effective` primary moves from v/a to v/b.
@@ -13,30 +14,33 @@ from pathlib import Path
 from test_prices_check import DAY, files, routes, run  # noqa: F401  (files is a fixture)
 from test_readme_production import PRODUCTION, PRODUCTION_CAP, cap_problems, paragraphs, size
 from test_prices_check import current_registry, write
-from test_readme_trim import (ADDED_V1_731, FOLLOW_LEAD, PRICES_BLOCK_V1_731, PRICES_BYTES_V1_731,
-                              PRICES_COMMAND_V1_731, PRICES_LEAD_V1_731, SECTION_V1_727, ends_with_the_prices_check,
-                              subsection, without_later)
+from test_readme_trim import (ADDED_V1_731, FOLLOW_LEAD, GROWN_V1_733, PRICES_BLOCK_GROWN_V1_733, PRICES_BLOCK_V1_731,
+                              PRICES_BYTES_V1_731, PRICES_COMMAND_V1_733, PRICES_GROWN_V1_733, PRICES_LEAD_V1_731,
+                              SECTION_V1_727, ends_with_the_prices_check, subsection, without_later)
 
 from model_routing import DATA_DIR, Registry
 
 ROOT = Path(__file__).resolve().parents[1]
 BLOCK = re.compile(r"```text\n(\$ model-routing [^\n]*\n.*?)```", re.S)
 # review iter-598 should-fix 1 and 2: the sentence names `--registry PATH`, so a job checks its own file, and says
-# from which day the packaged prices are listed, so it makes no claim the clock ends
+# from which day the packaged prices are listed, so it makes no claim the clock ends; v1.733 (row PRICE1e): it names
+# the end dates the command reads and from which day the packaged price that ends is listed
 SENTENCE = (
     "A scheduled job can check the prices themselves: `model-routing prices --check --registry PATH` lists, at "
     "`--today DAY` or the clock, each row of that `models.json`, the packaged one by default, whose `price_as_of`, "
-    "else the file's `as_of`, is more than `--max-age-days` (default 90) days old, or that has no date, and with "
-    "`--current FILE` each task whose `select` primary differs at that file's prices, exiting 3 when it lists any and "
-    "0 otherwise; at the default age the packaged prices, read on 2026-10-29, are listed from 2027-01-28 (`DESIGN.md` "
-    "4.1 and 10):")
-TRANSCRIPT = (PRICES_COMMAND_V1_731 + "\n"
+    "else the file's `as_of`, is more than `--max-age-days` (default 90) days old, that has no date, or whose "
+    "`price_valid_until` has passed, and with `--current FILE` each task whose `select` primary differs at that "
+    "file's prices, exiting 3 when it lists any and 0 otherwise; at the default age the packaged prices, read on "
+    "2026-10-29, are stale from 2027-01-28, and the price of `openai/gpt-5.6-sol`, stated valid through 2026-11-21, "
+    "is listed from 2026-11-22 (`DESIGN.md` 4.1 and 10):")
+TRANSCRIPT = (PRICES_COMMAND_V1_733 + "\n"
               "registry: the packaged models.json\n"
-              "today:    2026-11-29\n"
+              "today:    2026-11-21\n"
               "max_age:  90 days\n"
               "\n"
-              "no stale or undated price\n")
+              "no stale, undated or expired price\n")
 SECTION_V1_731, WITHOUT_LATER_V1_731 = 26_579, 18_281
+SECTION_V1_733, WITHOUT_LATER_V1_733 = 26_724, 18_426
 
 
 def read(name):
@@ -49,7 +53,7 @@ def test_the_sentence_is_in_the_section_once_at_its_bytes():
     text = read("README.md")
     found = paragraphs(text, PRODUCTION)
     assert text.count(SENTENCE) == 1 and found.count(SENTENCE) == 1 and SENTENCE.startswith(PRICES_LEAD_V1_731)
-    assert len(SENTENCE.encode("utf-8")) == PRICES_BYTES_V1_731 == 562
+    assert len(SENTENCE.encode("utf-8")) == PRICES_BYTES_V1_731 + PRICES_GROWN_V1_733 == 562 + 136 == 698
     assert SENTENCE.isascii() and "\u2014" not in SENTENCE and "\u2013" not in SENTENCE and "v1." not in SENTENCE
     # one sentence: no full stop before its closing colon
     assert SENTENCE.endswith(":") and ". " not in SENTENCE and SENTENCE.count(";") == 1
@@ -62,7 +66,8 @@ def test_the_transcript_follows_it_and_ends_the_section():
     at = found.index(SENTENCE)
     assert found[at - 1].startswith(FOLLOW_LEAD)
     block = "```text\n" + TRANSCRIPT + "```"
-    assert "\n\n".join(found[at + 1:]) == block and len(block.encode("utf-8")) == PRICES_BLOCK_V1_731 == 162
+    assert "\n\n".join(found[at + 1:]) == block
+    assert len(block.encode("utf-8")) == PRICES_BLOCK_V1_731 + PRICES_BLOCK_GROWN_V1_733 == 162 + 9 == 171
     assert text.count("\n\n" + SENTENCE + "\n\n" + block + "\n\n## Route each step of a workflow\n") == 1
     # the README's thirteenth of fifteen transcripts, before the two of the workflow section
     every = BLOCK.findall(text)
@@ -70,14 +75,16 @@ def test_the_transcript_follows_it_and_ends_the_section():
 
 
 def test_the_transcript_is_a_fresh_run_that_exits_0_whatever_the_clock_says():
-    argv = PRICES_COMMAND_V1_731.split()[2:]
+    argv = PRICES_COMMAND_V1_733.split()[2:]
     want = TRANSCRIPT.split("\n", 1)[1]
     # DESIGN 12.5 v1.5: every README transcript exits 0; `--today` holds the day, so no clock moves its bytes
     for clock in (None, date(2026, 11, 29), date(2027, 1, 28), date(2030, 1, 1)):
         assert run(argv, today=clock) == (0, want, "")
-    # the same command on a day 91 days after the packaged date would list every model and exit 3
-    code, out, _ = run(["prices", "--check", "--today", "2027-01-28"])
-    assert code == 3 and "no stale or undated price" not in out
+    # the same command on a day 91 days after the packaged date would list every model and exit 3, and from v1.733
+    # (row PRICE1e) on 2026-11-29, as on any day after 2026-11-21, the price that ended that day
+    for day in ("2027-01-28", "2026-11-22", "2026-11-29"):
+        code, out, _ = run(["prices", "--check", "--today", day])
+        assert code == 3 and "no stale, undated or expired price" not in out, day
 
 
 def test_the_section_takes_the_two_and_stays_under_its_cap():
@@ -85,12 +92,16 @@ def test_the_section_takes_the_two_and_stays_under_its_cap():
     block = "```text\n" + TRANSCRIPT + "```"
     before = text.replace("\n\n" + SENTENCE + "\n\n" + block, "", 1)
     assert before != text
-    assert size(text, PRODUCTION) - size(before, PRODUCTION) == ADDED_V1_731 == 562 + 2 + 162 + 2 == 728
+    assert ADDED_V1_731 == 562 + 2 + 162 + 2 == 728 and GROWN_V1_733 == 136 + 9 == 145
+    assert size(text, PRODUCTION) - size(before, PRODUCTION) == ADDED_V1_731 + GROWN_V1_733 == 873
     assert size(before, PRODUCTION) == SECTION_V1_727 == 25_851
-    assert size(text, PRODUCTION) == SECTION_V1_731 == SECTION_V1_727 + ADDED_V1_731 <= PRODUCTION_CAP == 30_000
-    assert PRODUCTION_CAP - SECTION_V1_731 == 3_421 and cap_problems(text, PRODUCTION_CAP, PRODUCTION) == []
-    # review iter-598 nit 3: the section less LATER, which 5.2 v1.731 states, by `without_later`
-    assert size(without_later(text), PRODUCTION) == WITHOUT_LATER_V1_731 == size(without_later(before), PRODUCTION) + ADDED_V1_731
+    assert SECTION_V1_731 == SECTION_V1_727 + ADDED_V1_731
+    assert size(text, PRODUCTION) == SECTION_V1_733 == SECTION_V1_731 + GROWN_V1_733 <= PRODUCTION_CAP == 30_000
+    assert PRODUCTION_CAP - SECTION_V1_733 == 3_276 and cap_problems(text, PRODUCTION_CAP, PRODUCTION) == []
+    # review iter-598 nit 3: the section less LATER, which 5.2 v1.731 and v1.733 state, by `without_later`
+    assert WITHOUT_LATER_V1_731 + GROWN_V1_733 == WITHOUT_LATER_V1_733
+    assert (size(without_later(text), PRODUCTION) == WITHOUT_LATER_V1_733
+            == size(without_later(before), PRODUCTION) + ADDED_V1_731 + GROWN_V1_733)
 
 
 # --- each claim on the command line --------------------------------------------------------------
@@ -101,8 +112,8 @@ def test_it_reads_the_registry_option_else_the_packaged_file(files):
     code, out, _ = run(["prices", "--check", "--registry", files["old"], "--today", DAY])
     assert out.startswith(f"registry: {files['old']}\n") and code == 3 and "v/a " in out
     packaged = str(DATA_DIR / "models.json")
-    code, out, _ = run(["prices", "--check", "--today", "2026-11-29"])
-    named = run(["prices", "--check", "--registry", packaged, "--today", "2026-11-29"])
+    code, out, _ = run(["prices", "--check", "--today", "2026-11-21"])
+    named = run(["prices", "--check", "--registry", packaged, "--today", "2026-11-21"])
     assert out.startswith("registry: the packaged models.json\n") and code == 0
     assert named == (0, out.replace("the packaged models.json", packaged, 1), "")
 
@@ -121,15 +132,28 @@ def test_a_row_takes_its_own_date_else_the_files_and_more_than_the_age_is_stale(
     code, out, _ = run(["prices", "--check", "--registry", files["old"], "--today", DAY])
     assert code == 3 and "max_age:  90 days\n" in out
     rows = out.split("\n\n", 1)[1].splitlines()
-    assert rows[2:] == ["v/a    2026-10-01   91        stale", "v/c    -            -         undated"]
+    assert rows[2:] == ["v/a    2026-10-01   91        -                  stale",
+                        "v/c    -            -         -                  undated"]
     # v/b's own date, 36 days old, is listed only once the age is under 36
     _, out, _ = run(["prices", "--check", "--registry", files["old"], "--today", DAY, "--max-age-days", "35"])
-    assert "v/b    2026-11-25   36        stale" in out
+    assert "v/b    2026-11-25   36        -                  stale" in out
     _, out, _ = run(["prices", "--check", "--registry", files["old"], "--today", DAY, "--max-age-days", "36"])
     assert "v/b" not in out
     # more than the age, not as old as it: v/a at 91 days is not stale at an age of 91
     _, out, _ = run(["prices", "--check", "--registry", files["old"], "--today", DAY, "--max-age-days", "91"])
     assert "v/a" not in out and "v/c" in out
+
+
+def test_or_whose_price_valid_until_has_passed(files):
+    # "or whose `price_valid_until` has passed" (v1.733, row PRICE1e): the day after its end date, not on it
+    path = files["dir"] / "ended.json"
+    write(path, {"version": "t", "as_of": "2026-12-30", "currency": "USD",
+                 "models": [{"id": "v/a", "family": "v", "price_in": 1.0, "price_out": 4.0, "context_window": 100_000,
+                             "price_valid_until": "2026-12-30"}]})
+    assert Registry.load(path).expired_prices(date(2026, 12, 31))[0].id == "v/a"
+    code, out, _ = run(["prices", "--check", "--registry", str(path), "--today", DAY])
+    assert code == 3 and out.endswith("v/a    2026-12-30   1         2026-12-30         expired\n")
+    assert run(["prices", "--check", "--registry", str(path), "--today", "2026-12-30"])[0] == 0
 
 
 def test_with_current_it_lists_each_task_whose_primary_differs(files):
@@ -158,13 +182,25 @@ def test_the_packaged_prices_were_read_on_2026_10_29():
     assert {m.price_as_of for m in registry.models} == {"2026-10-29"}
     assert '"as_of": "2026-10-29"' in (DATA_DIR / "models.json").read_text(encoding="utf-8")
     assert "price_as_of" not in (DATA_DIR / "models.json").read_text(encoding="utf-8")
-    # "at the default age the packaged prices ... are listed from 2027-01-28" (review iter-598 should-fix 2): their
-    # 90th day lists none, their 91st every packaged model, variants included
-    assert run(["prices", "--check", "--today", "2027-01-27"])[0] == 0
+    # "at the default age the packaged prices ... are stale from 2027-01-28" (review iter-598 should-fix 2; "are
+    # listed" until v1.733): their 90th day lists none stale, their 91st every packaged model, variants included
+    code, out, _ = run(["prices", "--check", "--today", "2027-01-27"])
+    assert code == 3 and [row.split()[-1] for row in out.split("\n\n", 1)[1].splitlines()[2:]] == ["expired"]
     code, out, _ = run(["prices", "--check", "--today", "2027-01-28"])
     rows = out.split("\n\n", 1)[1].splitlines()[2:]
     assert code == 3 and [row.split()[0] for row in rows] == [m.id for m in registry.models]
-    assert all(row.split()[1:] == ["2026-10-29", "91", "stale"] for row in rows)
+    assert all(row.split()[1:3] == ["2026-10-29", "91"] and row.split()[-1].startswith("stale") for row in rows)
+
+
+def test_the_packaged_price_that_ends_is_listed_from_2026_11_22():
+    # "and the price of `openai/gpt-5.6-sol`, stated valid through 2026-11-21, is listed from 2026-11-22" (v1.733)
+    registry = Registry.load(DATA_DIR / "models.json")
+    assert [(m.id, m.price_valid_until) for m in registry.models if m.price_valid_until] == [
+        ("openai/gpt-5.6-sol", "2026-11-21")]
+    assert run(["prices", "--check", "--today", "2026-11-21"])[0] == 0
+    code, out, _ = run(["prices", "--check", "--today", "2026-11-22"])
+    assert code == 3 and out.split("\n\n", 1)[1].splitlines()[2:] == [
+        "openai/gpt-5.6-sol  2026-10-29   24        2026-11-21         expired"]
 
 
 def test_the_pointer_names_the_subsections_that_state_it():
@@ -219,11 +255,34 @@ def test_design_states_v1_731_in_5_2_and_10_and_the_changelog_the_version():
                                "30,000-byte cap") == 1
     assert len(entry.encode("utf-8")) <= 600 and entry.isascii()
     status = design.splitlines()[2]
+    # from v1.733 (row PRICE1e), whose own clause leads, v1.731's comes third
     assert ("; v1.731, docs and tests: `## Running it in production` ends "
             "with a sentence on `prices --check` and its transcript on the packaged prices, so the "
             "section is 26,579 of its 30,000 bytes (row PRICE1d); v1.730, ") in status
     assert "(row CHAIN1i)" not in status and status.endswith("; earlier versions are in CHANGELOG.md)")
     # review iter-598 nit 4: five clauses, v1.731 to v1.727, so v1.726's left; from v1.732 (row CHAIN2) v1.732
-    # to v1.728, so v1.727's left too
+    # to v1.728, so v1.727's left too; from v1.733 (row PRICE1e) v1.733 to v1.729, so v1.728's left too
     clauses = re.findall(r"(?:\(|; )(v1\.\d+), ", status)
-    assert clauses == ["v1.732", "v1.731", "v1.730", "v1.729", "v1.728"]
+    assert clauses == ["v1.733", "v1.732", "v1.731", "v1.730", "v1.729"]
+
+
+def test_design_states_v1_733_in_5_2_and_the_section_bytes():
+    design = read("DESIGN.md")
+    lines = subsection(design, "### 5.2 ").splitlines()
+    [mine] = [line for line in lines if line.startswith("- v1.733 README price end dates (row PRICE1e; 10 v1.733): ")]
+    assert lines[lines.index(mine) - 1].startswith("- v1.731 README price check (row PRICE1d, ")
+    for kept in ("names the check v1.733 adds, a row whose `price_valid_until` has passed, after `that has no date`, "
+                 "where it said `or that has no date`",
+                 "says they are stale from 2027-01-28 and that the price of that model is listed from 2026-11-22, so "
+                 "no clause ends with the clock",
+                 "Its transcript moves from `--today 2026-11-29`, where the command now lists that model and exits 3, "
+                 "to `--today 2026-11-21`, the last day the packaged prices list none",
+                 "as 12.5 v1.5 requires of every README transcript",
+                 "its last line is v1.733's `no stale, undated or expired price`; it stays the thirteenth of fifteen",
+                 "The sentence grows from 562 to 698 bytes and the transcript from 162 to 171, so the section grows by "
+                 "145 bytes (tests/test_readme_trim.py `GROWN_V1_733`) to 26,724 by the 12.8 measure, 3,276 under "
+                 "v1.629's 30,000-byte cap, which stays, and the section less `LATER` to 18,426 by `without_later`",
+                 "No evidence file or other README transcript changes."):
+        assert mine.count(kept) == 1, kept
+    assert len(mine.encode("utf-8")) <= 6_000 and mine.isascii()
+    assert SECTION_V1_733 == 26_724 and PRODUCTION_CAP - SECTION_V1_733 == 3_276 and WITHOUT_LATER_V1_733 == 18_426
