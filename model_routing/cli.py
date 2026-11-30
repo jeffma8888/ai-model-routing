@@ -382,14 +382,23 @@ def _build_parser() -> argparse.ArgumentParser:
     sw = sub.add_parser("select-workflow", help="choose one combination of a workflow's step routes on its "
                                                 "own whole runs",
                         description="Pick one combination of a workflow's step routes on its own whole runs "
-                                    "against the workflow's bar (Router.select_workflow); a combination is not "
-                                    "screened against a policy, region, exclusions or the registry.")
+                                    "against the workflow's bar (Router.select_workflow); given --policy or "
+                                    "--exclude, a combination with a step route they bar is weighed but not "
+                                    "admitted.")
     sw.add_argument("workflow")
     sw.add_argument("--workflows", required=True, metavar="FILE",
                     help="a workflows file, {\"workflows\": [...]}, as load_workflows reads it")
     sw.add_argument("--flavor", default="cost_effective", help="cost_effective or cost_blind")
     sw.add_argument("--max-combinations", type=_combination_cap, default=100, metavar="N",
                     help="refuse a workflow with more combinations in the stats than N (default 100)")
+    sw.add_argument("--exclude", nargs="+", action="extend", default=[], metavar="MODEL",
+                    help="a step route to refuse; give one or more")  # DESIGN 10 v1.740
+    sw.add_argument("--policy", default=None, metavar="FILE",
+                    help="a tenant's Policy as a JSON object of allowed_routes, "
+                    "allowed_families, region, require_zdr and name")
+    sw.add_argument("--registry", default=str(DATA_DIR / "models.json"), metavar="PATH",
+                    help="the registry whose models the policy's family, region and retention rules read "
+                         "(default the packaged models.json)")
     sw.add_argument("--tasks", default=str(DATA_DIR / "example_tasks.json"))
     sw.add_argument("--stats", default="stats.json")
     sw.add_argument("--json", action="store_true")
@@ -645,16 +654,20 @@ def _shown_products(decision, stats) -> list:
 
 
 def _cmd_select_workflow(args) -> int:
-    """DESIGN 10 v1.721: ``Router.select_workflow`` on the command line; no registry, priors or policy."""
+    """DESIGN 10 v1.721: ``Router.select_workflow`` on the command line, with no priors; from v1.740 the
+    registry, then the policy, are read after the stats file, and no ``--exclude`` ID is checked against it."""
     tasks = load_tasks(args.tasks)
     workflows = load_workflows(args.workflows, tasks)
     if args.workflow not in workflows:
         raise KeyError(f"unknown workflow: {args.workflow!r} (not in {args.workflows})")
     stats = Stats.load(args.stats) if Path(args.stats).exists() else Stats()
-    router = Router(Registry([]), tasks, stats)
+    registry = Registry.load(args.registry)  # v1.740: the screen's registry, read on every run
+    policy = _load_policy(args.policy)  # as select reads it, after the registry
+    router = Router(registry, tasks, stats)
     try:
         decision = router.select_workflow(workflows[args.workflow], args.flavor,
-                                          max_combinations=args.max_combinations)
+                                          max_combinations=args.max_combinations, policy=policy,
+                                          exclude_models=tuple(args.exclude))
     except NoModelClearsBar as exc:
         print(f"error: {exc}", file=sys.stderr)
         print(_workflow_table(exc.candidates), file=sys.stderr)
