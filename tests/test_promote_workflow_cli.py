@@ -188,13 +188,9 @@ def test_the_workflow_form_needs_its_three_options(tmp_path, capsys, drop):
 
 @pytest.mark.parametrize("argv_extra", [[], ["--task", "t", "--workflow", "w"]])
 def test_neither_or_both_of_task_and_workflow_is_a_usage_error(capsys, argv_extra):
-    code = None
-    with pytest.raises(SystemExit) as exc:
-        main(["promote", "--challenger", "x", "--margin", "0.1"] + argv_extra)
-    code = exc.value.code
-    out, err = capsys.readouterr()
+    code, out, err = run(capsys, ["promote", "--challenger", "x", "--margin", "0.1"] + argv_extra)
     assert (code, out) == (2, "")
-    assert err.startswith("usage: ")
+    assert err.startswith("usage: model-routing promote ")
     wanted = ("one of the arguments --task --workflow is required" if not argv_extra
               else "argument --workflow: not allowed with argument --task")
     assert err.rstrip("\n").splitlines()[-1].endswith(wanted)

@@ -21,11 +21,11 @@ from .demo import run_demo
 from .monitor import (audited_results, budget_report, delegation_follow, drift_check, load_audits, load_logs,
                       load_records, opportunities, pair_results, report, shadow_pairs)
 from .priors import Priors
-from .promotion import pair_outcomes, paired_promotion
+from .promotion import _combination, pair_outcomes, pair_workflow_outcomes, paired_promotion
 from .registry import Registry
 from .router import FLAVORS, NoModelClearsBar, Policy, Router
 from .stats import (Stats, _planned_successes, calibrate_from_results, consensus_labels, item_outcomes,
-                    items_needed, wilson_lower_bound)
+                    items_needed, wilson_lower_bound, workflow_candidates)
 from .tasks import is_slice_name, load_tasks, load_workflows
 
 EXIT_OK = 0
@@ -300,21 +300,31 @@ def _build_parser() -> argparse.ArgumentParser:
 
     pr = sub.add_parser("promote", help="whether a challenger route should replace a task's "
                                         "current route, on the items both were graded on")
-    pr.add_argument("--task", required=True)
-    pr.add_argument("--challenger", required=True, metavar="ROUTE")
+    form = pr.add_mutually_exclusive_group(required=True)  # DESIGN 10 v1.745: a task's routes or a workflow's runs
+    form.add_argument("--task")
+    form.add_argument("--workflow", metavar="W",
+                      help="pair two combinations of this workflow on the items both ran")
+    pr.add_argument("--challenger", required=True, metavar="ROUTE",
+                    help="the challenger route; with --workflow a combination, STEP=ROUTE,...")
     pr.add_argument("--margin", required=True, type=float, metavar="M",
                     help="the loss in success rate a cheaper challenger may have, declared first")
-    pr.add_argument("--outcomes", required=True, metavar="FILE",
+    pr.add_argument("--outcomes", default=None, metavar="FILE",
                     help="the outcomes file calibrate --outcomes appends to")
+    pr.add_argument("--workflows", default=None, metavar="FILE",
+                    help="with --workflow: a workflows file, as load_workflows reads it")
+    pr.add_argument("--results", default=None, metavar="RESULTS",
+                    help="with --workflow: the results file whose run lines carry an item")
+    pr.add_argument("--current", default=None, metavar="STEP=ROUTE,...",
+                    help="with --workflow: the combination now running")
     pr.add_argument("--slice", type=_slice_name, default=None, metavar="S")
-    pr.add_argument("--flavor", default="cost_effective", help="cost_effective or cost_blind")
+    pr.add_argument("--flavor", default=None, help="cost_effective or cost_blind")
     pr.add_argument("--dataset-sha256", default=None, metavar="HEX",
                     help="pair on the outcomes of this labeled file only")
     pr.add_argument("--alpha", type=float, default=0.05, metavar="A")
-    pr.add_argument("--registry", default=str(DATA_DIR / "models.json"))
+    pr.add_argument("--registry", default=None)  # v1.745: None so --workflow sees it given; --task's default below
     pr.add_argument("--tasks", default=str(DATA_DIR / "example_tasks.json"))
     pr.add_argument("--stats", default="stats.json")
-    pr.add_argument("--priors", default=str(DATA_DIR / "priors.json"))
+    pr.add_argument("--priors", default=None)
     pr.add_argument("--json", action="store_true")
 
     pa = sub.add_parser("pairs", help="write the pair file of a monitor log's shadow calls")
@@ -1081,8 +1091,100 @@ def _cmd_plan(args) -> int:
     return EXIT_OK
 
 
+_PROMOTE_TASK_ONLY = ("outcomes", "slice", "flavor", "dataset_sha256", "registry", "priors")
+_PROMOTE_WORKFLOW_ONLY = ("workflows", "results", "current")
+
+
+def _flag(dest: str) -> str:
+    return "--" + dest.replace("_", "-")
+
+
+def _combination_text(option: str, text: str) -> tuple:
+    """``promote --workflow``'s ``--current`` or ``--challenger`` (DESIGN 10 v1.745): ``STEP=ROUTE`` pairs
+    joined by ``,``, each pair split at its first ``=``."""
+    pairs = []
+    for part in text.split(","):
+        step, equals, route = part.partition("=")
+        if not equals or not step or not route:
+            raise _BadInput(f"{option} must be STEP=ROUTE pairs joined by commas, got {text!r}")
+        pairs.append((step, route))
+    return tuple(pairs)
+
+
+def _promote_workflow(args) -> int:
+    """DESIGN 10 v1.745: a challenger combination against the current one on the items both ran; advisory,
+    it writes no file; every check in the spec's order."""
+    for dest in _PROMOTE_TASK_ONLY:
+        if getattr(args, dest) is not None:
+            raise _BadInput(f"--workflow pairs whole runs, so it takes no {_flag(dest)}")
+    if args.workflows is None or args.results is None or args.current is None:
+        raise _BadInput("--workflow needs --workflows FILE, --results RESULTS and --current STEP=ROUTE,...")
+    paired_promotion({}, {}, margin=args.margin, alpha=args.alpha)  # checks M and A first
+    current = _combination_text("--current", args.current)
+    challenger = _combination_text("--challenger", args.challenger)
+    tasks = load_tasks(args.tasks)
+    workflows = load_workflows(args.workflows, tasks)
+    if args.workflow not in workflows:
+        raise KeyError(f"unknown workflow: {args.workflow!r} (not in {args.workflows})")
+    workflow = workflows[args.workflow]
+    current = _combination("current", workflow, current)  # pair_workflow_outcomes' checks, in its words
+    challenger = _combination("challenger", workflow, challenger)
+    if current == challenger:
+        raise ValueError(f"current and challenger must differ, both are {list(current)!r}")
+    stats = Stats.load(args.stats) if Path(args.stats).exists() else Stats()
+    rows = load_records(args.results)
+    candidate = next((c for c in workflow_candidates(workflow, stats) if c.routes == challenger), None)
+    if candidate is None or not candidate.admitted:
+        reason = "insufficient_samples" if candidate is None else candidate.reason  # 0 runs < min_samples
+        print(f"error: challenger {_steps_shown(challenger)} is not admitted on workflow {workflow.id}: "
+              f"{reason}", file=sys.stderr)
+        return EXIT_NO_MODEL
+    mine, theirs = pair_workflow_outcomes(rows, workflow=workflow, current=current, challenger=challenger)
+    runs = calibrate_from_results([row for row in rows if row.get("workflow") == workflow.id],
+                                  workflows={workflow.id: workflow}).workflow_runs(workflow.id)
+    current_cost, challenger_cost = (runs[c][2] / runs[c][1] for c in (current, challenger))
+    check = paired_promotion(mine, theirs, margin=args.margin, cheaper=challenger_cost < current_cost,
+                             alpha=args.alpha, min_pairs=workflow.min_samples)
+    data = {"workflow": workflow.id,
+            "current": [{"step": step, "route": route} for step, route in current],
+            "challenger": [{"step": step, "route": route} for step, route in challenger],
+            "current_mean_cost": current_cost, "challenger_mean_cost": challenger_cost, **asdict(check)}
+    if args.json:
+        print(json.dumps(data, indent=2))
+        return EXIT_OK
+    six = {"current_mean_cost", "challenger_mean_cost", "current_rate", "challenger_rate", "difference",
+           "p_value", "lower_bound"}
+    for key, value in data.items():
+        if key in ("current", "challenger"):
+            shown = _steps_shown((entry["step"], entry["route"]) for entry in value)
+        elif value is None:
+            shown = "n/a"
+        elif key in six:
+            shown = f"{value:.6f}"
+        elif isinstance(value, bool):
+            shown = str(value).lower()
+        else:
+            shown = str(value)
+        print(f"{key + ':':<22}{shown}")
+    return EXIT_OK
+
+
 def _cmd_promote(args) -> int:
-    """DESIGN 10 v1.603: advisory, it writes no file; every check in the spec's order."""
+    """DESIGN 10 v1.603: advisory, it writes no file; every check in the spec's order. From v1.745 the
+    ``--workflow`` form is ``_promote_workflow``'s, and the task form refuses its options first."""
+    if args.workflow is not None:
+        return _promote_workflow(args)
+    for dest in _PROMOTE_WORKFLOW_ONLY:
+        if getattr(args, dest) is not None:
+            raise _BadInput(f"--task pairs a task's routes, so it takes no {_flag(dest)}")
+    if args.outcomes is None:
+        raise _BadInput("--task needs --outcomes FILE")
+    if args.flavor is None:
+        args.flavor = "cost_effective"  # v1.603's defaults
+    if args.registry is None:
+        args.registry = str(DATA_DIR / "models.json")
+    if args.priors is None:
+        args.priors = str(DATA_DIR / "priors.json")
     paired_promotion({}, {}, margin=args.margin, alpha=args.alpha)  # checks M and A first
     registry = Registry.load(args.registry)
     tasks = load_tasks(args.tasks)
