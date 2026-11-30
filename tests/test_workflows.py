@@ -253,9 +253,11 @@ HARVEY_STEP_LINE = (
     "takes them as `--policy` and `--exclude`, and from v1.741, given `procedures`, a procedure step is "
     "screened by its named model, so a pick obeys a tenant's rules as `select` does. From v1.742 "
     "`Executor.call_workflow` takes them too, so a step whose route fails falls back only onto routes they "
-    "allow. The change: a challenger combination that replaces the pick only on paired whole runs.")
+    "allow. From v1.743 `pair_workflow_outcomes` reads two combinations' outcomes on the items both ran, for "
+    "`paired_promotion`, so a challenger combination is checked against the pick on paired whole runs. The "
+    "change: `model-routing promote --workflow`, that check from the command line.")
 # v1.732 (row CHAIN2), v1.734 (row CHAIN2a), v1.735 (row CHAIN2c), v1.737 (row CHAIN2b), v1.738 (row DOC57),
-# v1.741 (row CHAIN3c), v1.742 (row CHAIN5)
+# v1.741 (row CHAIN3c), v1.742 (row CHAIN5), v1.743 (row CHAIN4a)
 
 
 def test_the_note_names_what_the_library_does_for_a_workflow():

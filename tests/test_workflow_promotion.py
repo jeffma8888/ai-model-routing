@@ -1,0 +1,250 @@
+"""DESIGN 4.7 and 4.8 v1.743 (row CHAIN4a, the library part of row CHAIN4): paired whole runs.
+
+A run line may carry an `item`, which counts as a run line without one counts, and `pair_workflow_outcomes`
+reads two combinations' outcomes from a workflow's run lines on the items both ran, one per item, for
+`paired_promotion`, so a challenger combination is set against the current one on paired whole runs. Every
+number below is worked by hand from the demo's run lines (DESIGN 11 v1.725) or a fiction fixture. Committed red
+ahead of the code: the API is read through ``model_routing`` at call time, so each API test fails on v1.742
+instead of the module failing to import.
+"""
+
+import copy
+import math
+import re
+from pathlib import Path
+from statistics import NormalDist
+
+import pytest
+
+import model_routing
+from model_routing import Workflow, calibrate_from_results, load_records, load_workflows, paired_promotion, run_demo
+
+ROOT = Path(__file__).resolve().parents[1]
+NANO, MID = "demo/birch-nano", "demo/atlas-mid"
+STEPS = ("demo_extract", "demo_verify")
+BOTH_MID = ((STEPS[0], MID), (STEPS[1], MID))     # 59 of 60 runs pass, 0.008 USD a run
+NANO_MID = ((STEPS[0], NANO), (STEPS[1], MID))    # 57 of 60 pass, 0.0042 USD a run, so the cheaper one
+
+WF = Workflow("intake", ["extract", "draft"], 0.5)
+A = (("extract", "v/a"), ("draft", "v/b"))
+B = (("extract", "v/a"), ("draft", "v/c"))
+C = (("extract", "v/c"), ("draft", "v/c"))
+
+
+def pair_workflow_outcomes(*args, **kwargs):
+    return model_routing.pair_workflow_outcomes(*args, **kwargs)
+
+
+def run(routes, correct, item=None, cost=0.25, workflow="intake"):
+    row = {"workflow": workflow, "routes": [{"step": s, "route": r} for s, r in routes],
+           "correct": correct, "cost_usd": cost}
+    if item is not None:
+        row["item"] = item
+    return row
+
+
+@pytest.fixture(scope="module")
+def demo_out(tmp_path_factory):
+    folder = tmp_path_factory.mktemp("demo")
+    run_demo(folder)
+    return folder
+
+
+def demo_rows(folder, items=True):
+    """The demo's 180 run lines, 60 per combination; run i of a block answers item q<i> when `items`."""
+    rows = load_records(folder / "workflow-runs.jsonl")
+    assert len(rows) == 180
+    return [dict(row, item=f"q{i % 60:02d}") if items else row for i, row in enumerate(rows)]
+
+
+# ---- the done-criteria tests ----------------------------------------------------------------------------------
+
+def test_items_on_the_demo_run_lines_keep_its_stats_bytes(demo_out, tmp_path):
+    workflows = load_workflows(demo_out / "workflows.json")
+    plain = calibrate_from_results(demo_rows(demo_out, items=False), workflows=workflows)
+    with_items = calibrate_from_results(demo_rows(demo_out), workflows=workflows)
+    plain.save(tmp_path / "plain.json")
+    with_items.save(tmp_path / "items.json")
+    assert (tmp_path / "items.json").read_bytes() == (tmp_path / "plain.json").read_bytes()
+    assert with_items.workflow_runs("demo_review")[BOTH_MID][:2] == (59, 60)
+    assert with_items.workflow_runs("demo_review")[NANO_MID][:2] == (57, 60)
+
+
+def test_the_demo_combinations_pair_on_their_60_items_by_hand(demo_out):
+    workflow = load_workflows(demo_out / "workflows.json")["demo_review"]
+    mine, theirs = pair_workflow_outcomes(demo_rows(demo_out), workflow=workflow, current=BOTH_MID,
+                                          challenger=NANO_MID)
+    assert list(mine) == list(theirs) == [f"q{i:02d}" for i in range(60)]
+    # test_demo_workflow.py: (7 * i) % 60 < passes, so atlas-mid at both steps fails run 17 alone and
+    # birch-nano then atlas-mid fails runs 17, 34 and 51
+    assert [k for k, v in mine.items() if not v] == ["q17"]
+    assert [k for k, v in theirs.items() if not v] == ["q17", "q34", "q51"]
+    # b = 2 (q34 and q51), c = 0, n = 60: p = 2 * comb(2, 0) / 2 ** 2 = 0.5, and the adjusted Wald bound with
+    # bt = 3 / 62 and ct = 1 / 62 is -2 / 62 - z * sqrt((4 / 62 - (2 / 62) ** 2) / 62) = -0.0949707...
+    z = NormalDist().inv_cdf(0.975)
+    by_hand = -2 / 62 - z * math.sqrt((4 / 62 - (2 / 62) ** 2) / 62)
+    assert by_hand == pytest.approx(-0.0949707603104826, rel=1e-12)
+    loose = paired_promotion(mine, theirs, margin=0.10, cheaper=True)
+    assert (loose.decision, loose.basis, loose.pairs, loose.unpaired) == ("promote", "non_inferior", 60, 0)
+    assert (loose.current_only, loose.challenger_only, loose.p_value) == (2, 0, 0.5)
+    assert (loose.current_rate, loose.challenger_rate) == (59 / 60, 57 / 60)
+    assert loose.difference == -2 / 60
+    assert loose.lower_bound == pytest.approx(by_hand, rel=1e-12)
+    tight = paired_promotion(mine, theirs, margin=0.05, cheaper=True)
+    assert (tight.decision, tight.basis, tight.pairs) == ("hold", None, 60)
+
+
+def test_a_run_line_without_an_item_is_counted_as_at_v1_710():
+    rows = [run(A, True), run(A, False), run(A, True, "i9"), run(B, True)]
+    stats = calibrate_from_results(rows, workflows={"intake": WF})
+    assert stats.workflow_runs("intake") == {A: (2, 3, 0.75), B: (1, 1, 0.25)}
+    assert stats.items() == []
+
+
+# ---- the run line's item --------------------------------------------------------------------------------------
+
+@pytest.mark.parametrize("item", ["", 5, None, True, ["i1"]])
+def test_calibrate_refuses_an_item_that_is_not_a_non_empty_string(item):
+    row = dict(run(A, True), item=item)
+    with pytest.raises(ValueError, match="'item' must be a non-empty string") as caught:
+        calibrate_from_results([run(A, True), row], workflows={"intake": WF})
+    assert repr(row) in str(caught.value)
+
+
+def test_the_item_check_comes_after_the_cost_check():
+    with pytest.raises(ValueError, match="'cost_usd' must be a finite number"):
+        calibrate_from_results([dict(run(A, True, cost=-1.0), item="")], workflows={"intake": WF})
+
+
+def test_an_item_does_not_open_a_run_line_to_other_keys():
+    with pytest.raises(ValueError, match=r"also got \['task'\]"):
+        calibrate_from_results([dict(run(A, True, "i1"), task="extract")], workflows={"intake": WF})
+
+
+# ---- the pairing on a fiction fixture --------------------------------------------------------------------------
+
+FIXTURE = [
+    run(A, True, "i1"), run(B, False, "i1"),
+    run(A, False, "i2"), run(B, True, "i2"),
+    run(A, True, "i3"), run(A, True, "i3"),            # one combination ran i3 twice, alike: counted once
+    run(B, True, "i4"),                                # only the challenger ran i4: unpaired
+    run(C, False),                                     # a third combination, no item: neither read nor refused
+    {"task": "extract", "model": "v/a", "correct": True},  # a trial: not read
+    {"workflow": "other", "routes": "not checked"},    # another workflow's line: not read, not checked
+]
+
+
+def test_the_fixture_pairs_on_the_items_both_ran_in_first_read_order():
+    rows = copy.deepcopy(FIXTURE)
+    mine, theirs = pair_workflow_outcomes(iter(rows), workflow=WF, current=A, challenger=B)
+    assert mine == {"i1": True, "i2": False, "i3": True} and list(mine) == ["i1", "i2", "i3"]
+    assert theirs == {"i1": False, "i2": True, "i4": True} and list(theirs) == ["i1", "i2", "i4"]
+    assert rows == FIXTURE   # no row is changed
+    check = paired_promotion(mine, theirs, margin=0.0, min_pairs=1)
+    assert (check.pairs, check.unpaired, check.current_only, check.challenger_only) == (2, 2, 1, 1)
+
+
+def test_a_combination_given_as_lists_reads_as_its_tuples():
+    as_lists = [list(pair) for pair in A]
+    assert pair_workflow_outcomes(FIXTURE, workflow=WF, current=as_lists, challenger=list(B)) == \
+        pair_workflow_outcomes(FIXTURE, workflow=WF, current=A, challenger=B)
+
+
+def test_two_runs_of_one_item_that_disagree_raise_naming_the_combination_and_item():
+    rows = [run(A, True, "i1"), run(B, True, "i1"), run(B, False, "i1")]
+    with pytest.raises(ValueError, match=re.escape("challenger combination has conflicting outcomes for item 'i1'")):
+        pair_workflow_outcomes(rows, workflow=WF, current=A, challenger=B)
+
+
+def test_a_run_of_either_combination_without_an_item_raises_naming_its_position():
+    for routes in (A, B):
+        rows = [run(A, True, "i1"), run(B, True, "i1"), run(routes, True)]
+        with pytest.raises(ValueError, match=r"^row 3 .*no 'item'.*cannot be paired"):
+            pair_workflow_outcomes(rows, workflow=WF, current=A, challenger=B)
+
+
+@pytest.mark.parametrize("bad, word", [
+    (run(A, "yes", "i1"), "must be true or false"),
+    (run(A, True, ""), "'item' must be a non-empty string"),
+    (run((("draft", "v/b"), ("extract", "v/a")), True, "i1"), "out of the workflow's order"),
+    (dict(run(A, True, "i1"), model="v/a"), r"also got \['model'\]"),
+])
+def test_a_bad_run_line_of_the_workflow_raises_naming_its_position(bad, word):
+    with pytest.raises(ValueError, match=r"^row 2: .*" + word):
+        pair_workflow_outcomes([run(A, True, "i1"), bad, run(B, True, "i1")], workflow=WF, current=A,
+                               challenger=B)
+
+
+def test_a_row_that_is_not_an_object_raises_naming_its_position():
+    with pytest.raises(ValueError, match=r"^row 2 must be an object"):
+        pair_workflow_outcomes([run(A, True, "i1"), ["workflow"], run(B, True, "i1")], workflow=WF, current=A,
+                               challenger=B)
+
+
+def test_every_row_is_checked_before_a_combination_with_no_run_line_raises():
+    with pytest.raises(ValueError, match=r"^row 2: "):
+        pair_workflow_outcomes([run(A, True, "i1"), run(C, "no")], workflow=WF, current=A, challenger=B)
+    with pytest.raises(ValueError, match=re.escape("challenger combination")) as caught:
+        pair_workflow_outcomes([run(A, True, "i1"), run(C, True, "i1")], workflow=WF, current=A, challenger=B)
+    assert "no run line" in str(caught.value)
+
+
+@pytest.mark.parametrize("kwargs, word", [
+    (dict(workflow="intake", current=A, challenger=B), "workflow must be a Workflow"),
+    (dict(workflow=WF, current="v/a", challenger=B), "current must be a list or tuple"),
+    (dict(workflow=WF, current=A, challenger=(("extract", "v/a"), ("draft", ""))), "challenger must be a list"),
+    (dict(workflow=WF, current=(("extract", "v/a"),), challenger=B), "current must name each step"),
+    (dict(workflow=WF, current=A, challenger=(("draft", "v/c"), ("extract", "v/a"))), "challenger must name each"),
+    (dict(workflow=WF, current=A, challenger=A), "must differ"),
+])
+def test_bad_arguments_raise_before_any_row_is_read(kwargs, word):
+    with pytest.raises(ValueError, match=word):
+        pair_workflow_outcomes([["not a row"]], **kwargs)
+
+
+# ---- the export, the files and the docs ------------------------------------------------------------------------
+
+def test_the_reader_is_exported_after_workflow_run():
+    names = model_routing.__all__
+    assert names[names.index("WorkflowRun") + 1] == "pair_workflow_outcomes"
+    assert model_routing.pair_workflow_outcomes is model_routing.promotion.pair_workflow_outcomes
+
+
+def test_no_committed_evidence_file_holds_a_run_line():
+    """A run line's item changes no count, so it can reach no committed results file; none holds a run line."""
+    files = [p for p in (ROOT / "evidence").rglob("*") if p.suffix in (".json", ".jsonl") and p.is_file()]
+    assert files
+    assert [p.name for p in files if '"workflow":' in p.read_text(encoding="utf-8")] == []
+
+
+def test_the_spec_changelog_and_note_state_v1_743():
+    design = (ROOT / "DESIGN.md").read_text(encoding="utf-8")
+    status = design.splitlines()[2]
+    assert status.startswith("Status: v1.743, 2026-11-30 (v1.743, spec, code and tests: a run line may carry an "
+                             "`item`, which counts as before, and `pair_workflow_outcomes` reads ")
+    assert re.findall(r"(?:\(|; )(v1\.\d+), ", status) == ["v1.743", "v1.742", "v1.741", "v1.740", "v1.739"]
+    four_seven = design[design.index("\n### 4.7 "):design.index("\n### 4.8 ")]
+    assert four_seven.count("\n- v1.743 (row CHAIN4a, 4.8 v1.743): `pair_workflow_outcomes` reads ") == 1
+    four = design[design.index("\n### 4.8 "):design.index("\n## 5. Routing")]
+    assert four.count("those four keys and no other (from v1.743 also an `item`, 4.8 v1.743).") == 1
+    assert four.count("token counts and `latency_ms` too, and `item` until v1.743: a row is a run or a trial") == 1
+    assert four.count("from v1.743 an `item` that is not a non-empty `str` (4.8 v1.743), and a run whose") == 1
+    mine = four[four.index("\n- v1.743 paired whole runs (row CHAIN4a, the library part of row CHAIN4): "):]
+    for kept in ("`pair_workflow_outcomes(rows, *, workflow, current, challenger) -> tuple[dict, dict]`",
+                 "named by its 1-based position", "counts once when every run of it agrees",
+                 "  - Tests (tests/test_workflow_promotion.py): ", "(row CHAIN4b)", "(row CHAIN4c)",
+                 "`lower_bound` -0.0949707603104826", "gains `pair_workflow_outcomes`, after `WorkflowRun`"):
+        assert mine.count(kept) == 1, kept
+    for line in [status] + mine.splitlines():
+        assert line.isascii() and len(line.encode("utf-8")) <= 6_000
+    changelog = (ROOT / "CHANGELOG.md").read_text(encoding="utf-8").rstrip("\n").splitlines()
+    assert changelog[-1].startswith("- v1.743 (2026-11-30): spec, code and tests (4.7, 4.8, row CHAIN4a). "
+                                    "A run line may carry an `item`")
+    assert changelog[-1].isascii() and len(changelog[-1].encode("utf-8")) <= 600
+    assert changelog[-2].startswith("- v1.742 (2026-11-30): ")
+    note = (ROOT / "research" / "production-lessons.md").read_text(encoding="utf-8")
+    assert note.count("From v1.743 `pair_workflow_outcomes` reads two combinations' outcomes on the items both ran, "
+                      "for `paired_promotion`, so a challenger combination is checked against the pick on paired "
+                      "whole runs. The change: `model-routing promote --workflow`, that check from the command "
+                      "line.\n") == 1
+    assert "The change: a challenger combination that replaces the pick only on paired whole runs." not in note
