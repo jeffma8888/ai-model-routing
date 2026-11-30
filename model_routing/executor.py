@@ -82,19 +82,26 @@ class WorkflowRun:
     failed_step: Optional[str] = None
     error: Optional[AllModelsFailed] = None
 
-    def run_line(self, correct: bool) -> dict:
+    def run_line(self, correct: bool, *, item: Optional[str] = None) -> dict:
         """The v1.710 run line for the caller's end-to-end check ``correct``, a new dict each call.
 
         ``correct`` must be a bool, and True on a run that failed at a step raises ``ValueError``, so
-        the run counts against its combination (DESIGN 7 v1.732).
+        the run counts against its combination (DESIGN 7 v1.732). ``item``, the ID of the input the run
+        answered, is None or a non-empty str, checked after ``correct``; given, it is the line's last key,
+        which ``pair_workflow_outcomes`` pairs on, and a line without it keeps its four keys (DESIGN 7 v1.744).
         """
         if not isinstance(correct, bool):
             raise ValueError(f"correct must be a bool, got {correct!r}")
         if correct and self.failed_step is not None:
             raise ValueError(f"run {self.run_id!r} failed at step {self.failed_step!r}, so it cannot pass")
-        return {"workflow": self.workflow,
+        if item is not None and (not isinstance(item, str) or not item):
+            raise ValueError(f"item must be None or a non-empty str, got {item!r}")
+        line = {"workflow": self.workflow,
                 "routes": [{"step": step, "route": route} for step, route in self.routes],
                 "correct": correct, "cost_usd": self.cost_usd}
+        if item is not None:
+            line["item"] = item
+        return line
 
 
 def estimate_prompt_tokens(messages: Iterable[object], chars_per_token: float = 4.0) -> int:
