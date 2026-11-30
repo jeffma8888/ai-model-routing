@@ -197,12 +197,14 @@ def test_the_quickstart_names_the_three_files():
                       "(used in [Route each step of a workflow](#route-each-step-of-a-workflow)).") == 1
 
 
-def test_the_sentence_and_the_two_transcripts_end_the_workflow_section():
+def test_the_sentence_and_the_two_transcripts_come_before_the_executor_paragraph():
     text = read("README.md")
     found = paragraphs(text, WORKFLOWS)   # v1.727 (row DOC55): the example's own section, after the production one
     at = found.index(LEAD)
     assert found[at - 1].startswith("A `Workflow(id, steps, bar)` from `load_workflows` ")
-    tail = "\n\n".join(found[at + 1:])
+    # v1.737 (row CHAIN2b): the paragraph on `Executor.call_workflow` follows them and ends the section
+    assert found[-1].startswith("`Executor.call_workflow(decision, step_messages)` runs the pick of ")
+    tail = "\n\n".join(found[at + 1:-1])
     calibrate, select = tail.split("\n```\n\n```text\n")
     assert calibrate.startswith("```text\n" + CALIBRATE + "\n") and select.startswith(SELECT + "\n")
     assert select.endswith("\n```") and text.count(CALIBRATE + "\n") == text.count(SELECT + "\n") == 1

@@ -144,14 +144,15 @@ def test_design_and_changelog_state_v1_736():
     assert checks.endswith("; from v1.736, with `signals` not None, a cascade of any step's task whose `id` is a "
                            "registry model is refused before any ID too, after the `procedures` checks (7 v1.736).")
     status = design.splitlines()[2]
-    assert status.startswith("Status: v1.736, 2026-11-29 (v1.736, spec, code and tests: given `signals`, "
-                             "`Executor.call_workflow` refuses a cascade of any step's task whose `id` is a registry "
-                             "model before any ID")
-    assert re.findall(r"(?:\(|; )(v1\.\d+), ", status) == ["v1.736", "v1.735", "v1.734", "v1.733", "v1.732"]
-    assert status.endswith("(row CHAIN2); earlier versions are in CHANGELOG.md)")
+    # from v1.737 (row CHAIN2b) the v1.736 clause comes second, after v1.737's, and v1.733's ends the line
+    assert ("(row CHAIN2b); v1.736, spec, code and tests: given `signals`, `Executor.call_workflow` refuses a "
+            "cascade of any step's task whose `id` is a registry model before any ID") in status
+    assert re.findall(r"(?:\(|; )(v1\.\d+), ", status) == ["v1.737", "v1.736", "v1.735", "v1.734", "v1.733"]
+    assert status.endswith("(row PRICE1e); earlier versions are in CHANGELOG.md)")
     changelog = (ROOT / "CHANGELOG.md").read_text(encoding="utf-8").rstrip("\n").splitlines()
-    assert changelog[-1].startswith("- v1.736 (2026-11-29): spec, code and tests (7, row CHAIN2d). ")
-    for text in [changelog[-1], status] + [x for x in seven.splitlines() if "v1.736" in x]:
+    [entry] = [line for line in changelog if line.startswith("- v1.736 ")]  # v1.737 (row CHAIN2b) follows it
+    assert entry.startswith("- v1.736 (2026-11-29): spec, code and tests (7, row CHAIN2d). ")
+    for text in [entry, status] + [x for x in seven.splitlines() if "v1.736" in x]:
         assert text.isascii() and len(text.encode("utf-8")) <= 6_000
         assert "\u2014" not in text and "\u2013" not in text
-    assert len(changelog[-1].encode("utf-8")) <= 600
+    assert len(entry.encode("utf-8")) <= 600

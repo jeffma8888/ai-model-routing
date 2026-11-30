@@ -548,6 +548,12 @@ WORKFLOWS, WORKFLOWS_CAP = "## Route each step of a workflow", 5_000
 MOVED_EXAMPLE_V1_727 = ADDED_V1_725 + WORKFLOW_GROWN_V1_726
 MOVED_V1_727 = ADDED_V1_724 + MOVED_EXAMPLE_V1_727
 MOVED_LEADS_V1_727 = (WORKFLOW_LEAD,)
+# v1.737 (row CHAIN2b): the paragraph on `Executor.call_workflow` ends WORKFLOWS, right after the select-workflow
+# transcript, in the room v1.728 kept; it is no LATER entry (LATER records the production section), so each byte
+# pin of WORKFLOWS takes it out, and moved_text reads v1.727's moved text as the section's opening
+# (tests/test_call_workflow_docs.py checks its claims)
+EXECUTOR_LEAD_V1_737 = "`Executor.call_workflow(decision, step_messages)` runs the pick of "
+ADDED_V1_737 = 588 + 2
 # v1.731 (row PRICE1d): the sentence on `prices --check` and its transcript, on the packaged prices, end the section,
 # right after the delegation-follow paragraph (v1.690). A transcript holds blank lines, so neither is a LATER entry:
 # each byte pin of the section, or of the section less LATER, takes them out (ADDED_V1_731), as v1.725's did, and
@@ -1198,9 +1204,12 @@ def test_the_section_ends_with_its_later_paragraphs_in_the_order_added():
     # transcripts, the select-workflow one last, end the section
     # v1.727, row DOC55: the v1.724 paragraph, the v1.725 sentence and its transcripts move to WORKFLOWS, in their
     # order, so the paragraph on following delegation advice ends the section again and the moved text opens WORKFLOWS
+    # v1.737, row CHAIN2b: the paragraph on `Executor.call_workflow` follows the select-workflow transcript and
+    # ends WORKFLOWS
     moved = paragraphs(read("README.md"), WORKFLOWS)
     at = moved.index(moved_paragraph(EXAMPLE_LEAD_V1_725))
-    tail = "\n\n".join(moved[at + 1:])
+    assert moved[-1].startswith(EXECUTOR_LEAD_V1_737)
+    tail = "\n\n".join(moved[at + 1:-1])
     assert tail.startswith("```text\n$ model-routing calibrate --results demo-run/workflow-runs.jsonl ")
     assert tail.count("```text\n") == 2 and tail.endswith("\n```")
     assert tail.count("\n```\n\n```text\n$ model-routing select-workflow demo_review ") == 1
@@ -2982,16 +2991,19 @@ def test_the_v1_724_paragraph_and_the_section_at_its_bytes():
 SECTION_V1_725 = 28_746
 
 
-def test_the_v1_725_example_ends_the_workflow_section_at_its_bytes():
+def test_the_v1_725_example_at_its_bytes_then_the_v1_737_paragraph_end_the_workflow_section():
     text = read("README.md")
     found = paragraphs(text, WORKFLOWS)   # from v1.727 (row DOC55)
     lead = moved_paragraph(EXAMPLE_LEAD_V1_725)
     at = found.index(lead)
-    tail = "\n\n".join(found[at + 1:])
+    # v1.737 (row CHAIN2b): the paragraph on `Executor.call_workflow` follows the two transcripts
+    last = found[-1]
+    assert last.startswith(EXECUTOR_LEAD_V1_737) and len(last.encode("utf-8")) + 2 == ADDED_V1_737
+    tail = "\n\n".join(found[at + 1:-1])
     # the sentence and its blank line, the two transcripts and theirs, as LATER counts a paragraph
     # v1.726 grows the sentence by WORKFLOW_GROWN_V1_726 and the promote one by PROMOTE_GROWN_V1_726
     assert len(lead.encode("utf-8")) + 2 + len(tail.encode("utf-8")) + 2 == ADDED_V1_725 + WORKFLOW_GROWN_V1_726
-    assert text.count("\n\n" + lead + "\n\n" + tail + "\n\n## ") == 1
+    assert text.count("\n\n" + lead + "\n\n" + tail + "\n\n" + last + "\n\n## ") == 1
     assert size(text, PRODUCTION) - ADDED_V1_731 - GROWN_V1_733 + MOVED_V1_727 - GROWN_V1_726 == SECTION_V1_725 == SECTION_V1_724 + ADDED_V1_725 < PRODUCTION_CAP == 30_000
     assert PRODUCTION_CAP - SECTION_V1_725 == 1_254
     # no LATER entry, so the section less LATER is v1.719's bytes and this example
@@ -3008,10 +3020,21 @@ EVIDENCE_HEADING = "## Evidence: held-out results on public data\n"
 
 
 def moved_text(text):
-    """WORKFLOWS less its heading line and its blank line."""
+    """WORKFLOWS less its heading line and its blank line, and from v1.737 (row CHAIN2b) less the paragraph on
+    `Executor.call_workflow` that ends it, so the text v1.727 moved, which opens the section."""
     lines = section_lines(text, WORKFLOWS)
     assert lines[0] == WORKFLOWS + "\n" and lines[1] == "\n"
-    return "".join(lines[2:])
+    body = "".join(lines[2:])
+    last = executor_paragraph(text)
+    assert body.endswith("\n\n" + last + "\n\n")
+    return body[:-len(last + "\n\n")]
+
+
+def executor_paragraph(text):
+    """v1.737 (row CHAIN2b): the paragraph on `Executor.call_workflow`, the last of WORKFLOWS."""
+    found = paragraphs(text, WORKFLOWS)
+    assert found[-1].startswith(EXECUTOR_LEAD_V1_737)
+    return found[-1]
 
 
 def test_the_v1_727_move_leaves_the_section_within_26000_bytes():
@@ -3019,7 +3042,9 @@ def test_the_v1_727_move_leaves_the_section_within_26000_bytes():
     assert size(text, PRODUCTION) - ADDED_V1_731 - GROWN_V1_733 == SECTION_V1_727 == SECTION_V1_719 + PROMOTE_GROWN_V1_726 <= DOC53_TARGET
     assert SECTION_V1_725 + GROWN_V1_726 - MOVED_V1_727 == SECTION_V1_727 and MOVED_V1_727 == 3_130
     assert PRODUCTION_CAP - SECTION_V1_727 == 4_149 and DOC53_TARGET - SECTION_V1_727 == 149 and PRODUCTION_CAP == 30_000
-    assert size(text, WORKFLOWS) == WORKFLOWS_V1_727 == len(WORKFLOWS) + 2 + MOVED_V1_727 <= WORKFLOWS_CAP == 5_000
+    # v1.737 (row CHAIN2b): the paragraph on `Executor.call_workflow` comes after the moved text
+    assert size(text, WORKFLOWS) - ADDED_V1_737 == WORKFLOWS_V1_727 == len(WORKFLOWS) + 2 + MOVED_V1_727
+    assert size(text, WORKFLOWS) == 3_754 <= WORKFLOWS_CAP == 5_000
 
 
 def test_the_v1_727_text_moved_byte_for_byte_right_after_the_section():
@@ -3030,7 +3055,9 @@ def test_the_v1_727_text_moved_byte_for_byte_right_after_the_section():
     # v1.731 (row PRICE1d): the sentence on `prices --check` and its transcript come between them
     assert text.count("\n\n" + paragraph(FOLLOW_LEAD) + "\n\n" + paragraph(PRICES_LEAD_V1_731) + "\n\n```text\n"
                       + PRICES_COMMAND_V1_733 + "\n") == 1
-    assert text.count("\n```\n\n" + WORKFLOWS + "\n\n" + body + EVIDENCE_HEADING) == 1
+    # v1.737 (row CHAIN2b): the paragraph on `Executor.call_workflow` comes between it and the next heading
+    assert text.count("\n```\n\n" + WORKFLOWS + "\n\n" + body + executor_paragraph(text) + "\n\n"
+                      + EVIDENCE_HEADING) == 1
     # the README's transcripts keep their order: the two moved are its thirteenth and fourteenth, and from v1.731
     # (row PRICE1d) its fourteenth and fifteenth, the `prices --check` one thirteenth
     firsts = re.findall(r"^```text\n\$ model-routing [^\n]*", text, re.M)
@@ -3044,7 +3071,8 @@ def test_the_v1_727_text_moved_byte_for_byte_right_after_the_section():
 def test_the_v1_727_checks_fail_on_the_v1_726_readme():
     text = read("README.md")
     old = text.replace(WORKFLOWS + "\n\n", "", 1)
-    assert old != text and size(old, PRODUCTION) - ADDED_V1_731 - GROWN_V1_733 == SECTION_V1_725 + GROWN_V1_726 == 28_981
+    # from v1.737 (row CHAIN2b) the folded-back section holds the paragraph on `Executor.call_workflow` too
+    assert old != text and size(old, PRODUCTION) - ADDED_V1_731 - GROWN_V1_733 - ADDED_V1_737 == SECTION_V1_725 + GROWN_V1_726 == 28_981
     with pytest.raises(ValueError):
         section_lines(old, WORKFLOWS)
     # the Quickstart's new link is checked against its heading (review iter-593 nit 4)
@@ -3054,7 +3082,7 @@ def test_the_v1_727_checks_fail_on_the_v1_726_readme():
     # a byte more in the moved text changes its hash and its section's bytes
     more = text.replace("\n\n" + WORKFLOW_LEAD, "\n\n" + WORKFLOW_LEAD + " ", 1)
     assert hashlib.sha256(moved_text(more).encode("utf-8")).hexdigest() != MOVED_SHA256_V1_727
-    assert size(more, WORKFLOWS) == WORKFLOWS_V1_727 + 1
+    assert size(more, WORKFLOWS) == WORKFLOWS_V1_727 + ADDED_V1_737 + 1
 
 
 def test_design_states_v1_727_and_the_changelog_the_version():
@@ -3099,7 +3127,9 @@ WORKFLOWS_ROOM_V1_728, LATER_ROWS_V1_728 = 1_836, 3
 
 def test_the_v1_728_room_holds_three_paragraphs_and_no_second_example():
     text = read("README.md")
-    assert WORKFLOWS_CAP - size(text, WORKFLOWS) == WORKFLOWS_CAP - WORKFLOWS_V1_727 == WORKFLOWS_ROOM_V1_728
+    # from v1.737 (row CHAIN2b) CHAIN2's paragraph takes ADDED_V1_737 of the room, and CHAIN3's and CHAIN4's still fit
+    assert WORKFLOWS_CAP - size(text, WORKFLOWS) + ADDED_V1_737 == WORKFLOWS_CAP - WORKFLOWS_V1_727 == WORKFLOWS_ROOM_V1_728
+    assert WORKFLOWS_CAP - size(text, WORKFLOWS) == 1_246 >= (LATER_ROWS_V1_728 - 1) * (WORKFLOW_CAP_V1_724 + 2)
     one = WORKFLOW_CAP_V1_724 + 2
     assert LATER_ROWS_V1_728 * one == 1_806 <= WORKFLOWS_ROOM_V1_728 < (LATER_ROWS_V1_728 + 1) * one
     assert MOVED_EXAMPLE_V1_727 == 2_533 > WORKFLOWS_ROOM_V1_728

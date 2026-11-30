@@ -261,9 +261,10 @@ def test_design_states_v1_731_in_5_2_and_10_and_the_changelog_the_version():
     # review iter-598 nit 4: five clauses, v1.731 to v1.727, so v1.726's left; from v1.732 (row CHAIN2) v1.732
     # to v1.728, so v1.727's left too; from v1.733 (row PRICE1e) v1.733 to v1.729, so v1.728's left too; from
     # v1.734 (row CHAIN2a) v1.734 to v1.730, so v1.729's left too; from v1.735 (row CHAIN2c) v1.735 to v1.731, so
-    # v1.730's left too; from v1.736 (row CHAIN2d) v1.736 to v1.732, so v1.731's left too
+    # v1.730's left too; from v1.736 (row CHAIN2d) v1.736 to v1.732, so v1.731's left too; from v1.737 (row
+    # CHAIN2b) v1.737 to v1.733, so v1.732's left too
     clauses = re.findall(r"(?:\(|; )(v1\.\d+), ", status)
-    assert clauses == ["v1.736", "v1.735", "v1.734", "v1.733", "v1.732"]
+    assert clauses == ["v1.737", "v1.736", "v1.735", "v1.734", "v1.733"]
 
 
 def test_design_states_v1_733_in_5_2_and_the_section_bytes():

@@ -304,11 +304,12 @@ def test_design_and_changelog_state_v1_732():
     assert eight.count("\n- v1.732 a workflow step's records (row CHAIN2, 7 v1.732): ") == 1
     assert "  executor.py     Attempt, CallResult, Executor, AllModelsFailed, WorkflowRun (v1.732, 7)\n" in design
     status = design.splitlines()[2]
-    # from v1.733 (row PRICE1e) the v1.732 clause comes second, after v1.733's
-    assert "; v1.732, spec, code and tests: `Executor.call_workflow` " in status
+    # from v1.733 (row PRICE1e) the v1.732 clause came second, after v1.733's; from v1.737 (row CHAIN2b) it is in
+    # CHANGELOG.md alone
+    assert "; v1.732, " not in status and "(row CHAIN2);" not in status
     # from v1.734 (row CHAIN2a) v1.734 to v1.730; from v1.735 (row CHAIN2c) v1.735 to v1.731; from v1.736 (row
-    # CHAIN2d) v1.736 to v1.732
-    assert re.findall(r"(?:\(|; )(v1\.\d+), ", status) == ["v1.736", "v1.735", "v1.734", "v1.733", "v1.732"]
+    # CHAIN2d) v1.736 to v1.732; from v1.737 (row CHAIN2b) v1.737 to v1.733
+    assert re.findall(r"(?:\(|; )(v1\.\d+), ", status) == ["v1.737", "v1.736", "v1.735", "v1.734", "v1.733"]
     changelog = (ROOT / "CHANGELOG.md").read_text(encoding="utf-8")
     [line] = [x for x in changelog.splitlines() if x.startswith("- v1.732 ")]
     assert line.startswith("- v1.732 (2026-11-29): spec, code and tests (3, 4.8, 7, 8.1, row CHAIN2). ")
