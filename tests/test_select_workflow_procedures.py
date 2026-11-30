@@ -252,10 +252,10 @@ def test_the_spec_changelog_and_note_state_v1_741():
     design = (ROOT / "DESIGN.md").read_text(encoding="utf-8")
     status = design.splitlines()[2]
     # from v1.742 (row CHAIN5) its clause comes second, after v1.742's, and v1.738's ends the line
-    assert status.startswith("Status: v1.743, 2026-11-30 (v1.743, ")  # from v1.743 (row CHAIN4a) third
+    assert status.startswith("Status: v1.744, 2026-11-30 (v1.744, ")  # from v1.743 (row CHAIN4a) third; v1.744 (row CHAIN4c) fourth
     assert status.count("(row CHAIN5); v1.741, spec, code and tests: `Router.select_workflow` "
                         "takes `procedures`, as `select` and `Executor.call_workflow` do, ") == 1
-    assert status.endswith("(row CHAIN3a); earlier versions are in CHANGELOG.md)")
+    assert status.endswith("(row CHAIN3b); earlier versions are in CHANGELOG.md)")  # from v1.744 (row CHAIN4c)
     four = design[design.index("\n### 4.8 "):design.index("\n## 5. Routing")]
     assert four.count("\n- v1.741 a procedure step route screened by its named model (row CHAIN3c, the last part "
                       "of row CHAIN3): ") == 1
@@ -275,10 +275,10 @@ def test_the_spec_changelog_and_note_state_v1_741():
         assert line.isascii() and len(line.encode("utf-8")) <= 6_000
     changelog = (ROOT / "CHANGELOG.md").read_text(encoding="utf-8").rstrip("\n").splitlines()
     # from v1.742 (row CHAIN5) the one before the last
-    assert changelog[-3].startswith("- v1.741 (2026-11-30): spec, code and tests (4.8, row CHAIN3c). "
+    assert changelog[-4].startswith("- v1.741 (2026-11-30): spec, code and tests (4.8, row CHAIN3c). "
                                     "`Router.select_workflow` takes keyword-only `procedures`")
-    assert changelog[-3].isascii() and len(changelog[-3].encode("utf-8")) <= 600
-    assert changelog[-4].startswith("- v1.740 (2026-11-30): ")
+    assert changelog[-4].isascii() and len(changelog[-4].encode("utf-8")) <= 600
+    assert changelog[-5].startswith("- v1.740 (2026-11-30): ")
     note = (ROOT / "research" / "production-lessons.md").read_text(encoding="utf-8")
     assert note.count("and from v1.741, given `procedures`, a procedure step is screened by its named model, so a "
                       "pick obeys a tenant's rules as `select` does. From v1.742 `Executor.call_workflow` takes them "
