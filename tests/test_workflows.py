@@ -66,7 +66,7 @@ def test_bar_and_confidence_are_stored_as_exact_floats():
 
 def test_the_fields_in_order():
     names = [f.name for f in dataclasses.fields(model_routing.Workflow)]
-    assert names == ["id", "steps", "bar", "min_samples", "confidence"]
+    assert names == ["id", "steps", "bar", "min_samples", "confidence", "checks"]  # v1.747 (row CHAIN6a) adds checks
     assert Workflow("w", ["a", "b"], 0.5, 7, 0.9) == Workflow("w", ("a", "b"), 0.5, min_samples=7,
                                                              confidence=0.9)
 
