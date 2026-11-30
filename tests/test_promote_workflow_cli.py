@@ -304,7 +304,8 @@ def test_the_spec_changelog_and_note_state_v1_745():
                  "`error: challenger CHALLENGER is not admitted on workflow W: REASON`",
                  "so `insufficient_samples`", "The current combination's admission is not checked",
                  "`min_pairs` is W's `min_samples`", "`current_mean_cost` and `challenger_mean_cost` (6 decimals)",
-                 "  - Tests (tests/test_promote_workflow_cli.py): ", "(row CHAIN4d)"):
+                 "  - Tests (tests/test_promote_workflow_cli.py): ", "(row CHAIN4d)",
+                 "  - Readers: cli.py reads `workflow_candidates` in this command alone, "):
         assert mine.count(kept) == 1, kept
     for line in [status] + mine.splitlines():
         assert line.isascii() and len(line.encode("utf-8")) <= 6_000
@@ -312,6 +313,12 @@ def test_the_spec_changelog_and_note_state_v1_745():
     assert four.count("`model-routing promote --workflow` (row CHAIN4b, which v1.745 adds in 10) and README's "
                       "paragraph in `## Route each step of a workflow`, in its 602 bytes held since v1.728 (row "
                       "CHAIN4d)") == 1
+    assert four.count("from v1.745 it names the command too (10 v1.745) and keeps a step that checks an earlier "
+                      "step kept off that step's model as the change (row CHAIN6).") == 1  # review iter-615 should-fix 1
+    seven = design[design.index("\n## 7. "):design.index("\n## 8. ")]
+    assert seven.count("until v1.745 names the command (10 v1.745).") == 1
+    assert seven.count("(row CHAIN4b, whose command v1.745 adds in 10; the README sentence and paragraph are row "
+                       "CHAIN4d).") == 1
     changelog = (ROOT / "CHANGELOG.md").read_text(encoding="utf-8").rstrip("\n").splitlines()
     assert changelog[-1].startswith("- v1.745 (2026-11-30): spec, code and tests (10, row CHAIN4b). `promote "
                                     "--workflow W --workflows FILE --results RESULTS ")

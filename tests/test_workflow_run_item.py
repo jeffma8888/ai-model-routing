@@ -196,7 +196,8 @@ def test_the_spec_changelog_and_docstring_state_v1_744():
     for part in ("  - Checks, all before the line is built, so no line is returned: v1.732's, in its order",
                  "`item must be None or a non-empty str, got <repr>`", "so a line without it keeps its v1.743 bytes;",
                  "a `str` subclass not converted and a string of spaces accepted",   # review iter-614 should-fix 2
-                 "  - Tests (tests/test_workflow_run_item.py): ", "(row CHAIN4b)."):
+                 "  - Tests (tests/test_workflow_run_item.py): ",
+                 "(row CHAIN4b, whose command v1.745 adds in 10; the README sentence and paragraph are row CHAIN4d)."):
         assert mine.count(part) == 1, part
     for text in [status] + mine.splitlines():
         assert text.isascii()   # so no en or em dash either (review iter-614 nit 3)

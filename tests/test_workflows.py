@@ -216,7 +216,9 @@ def test_no_routing_path_reads_a_workflow_in_this_version():
     file it writes, so `select-workflow` and `_shown_products` still read neither name and cli.py never
     `workflow_candidates`. From v1.732 (row CHAIN2) executor.py reads a `WorkflowDecision`, in `call_workflow`,
     and still never a combination itself. From v1.743 (row CHAIN4a) promotion.py reads a `Workflow`, in
-    `pair_workflow_outcomes`, to check run lines as stats.py does, and never a combination's counts."""
+    `pair_workflow_outcomes`, to check run lines as stats.py does, and never a combination's counts. From
+    v1.745 (row CHAIN4b, review iter-615 must-fix 1) cli.py reads `workflow_candidates` in `_promote_workflow`
+    alone, for the challenger's admission, so `select-workflow` and `_shown_products` still read neither name."""
     package = ROOT / "model_routing"
     readers = sorted(p.name for p in package.glob("*.py")
                      if p.name not in ("__init__.py", "tasks.py")
@@ -232,7 +234,11 @@ def test_no_routing_path_reads_a_workflow_in_this_version():
     for function in (cli._cmd_select_workflow, cli._shown_products):
         source = inspect.getsource(function)
         assert "workflow_runs" not in source and "workflow_candidates" not in source
-    assert "workflow_candidates" not in (package / "cli.py").read_text(encoding="utf-8")
+    promote = inspect.getsource(cli._promote_workflow)
+    assert "workflow_candidates(workflow, stats)" in promote and "workflow_runs(" in promote  # the RESULTS means
+    rest = (package / "cli.py").read_text(encoding="utf-8").replace(promote, "")
+    assert [line.strip() for line in rest.splitlines() if "workflow_candidates" in line] == [
+        "items_needed, wilson_lower_bound, workflow_candidates)"]  # the import line alone
     assert "workflow_runs" in inspect.getsource(cli._combination_table)   # calibrate's second table
 
 

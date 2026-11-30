@@ -70,6 +70,10 @@ def subparsers():
     raise AssertionError("cli.py defines no subcommands")
 
 
+# DESIGN 10 v1.745 (row CHAIN4b): each form of `promote` needs options that argparse no longer requires
+FORM_NEEDS = {"promote": {"--task": ("--outcomes",), "--workflow": ("--workflows", "--results", "--current")}}
+
+
 def command_problems(command, choices=None):
     """What is wrong with one `model-routing ...` command as a step writes it, by the CLI's own parser."""
     choices = subparsers() if choices is None else choices
@@ -94,6 +98,13 @@ def command_problems(command, choices=None):
     required = [action.option_strings[-1] for action in choices[words[1]]._actions
                 if action.required and action.option_strings]
     missing = [flag for flag in required if flag not in given]
+    for group in choices[words[1]]._mutually_exclusive_groups:  # DESIGN 10 v1.745: promote's --task or --workflow
+        flags = [action.option_strings[-1] for action in group._group_actions]
+        if group.required and not any(flag in given for flag in flags):
+            missing.append(" or ".join(flags))
+    for form, needs in FORM_NEEDS.get(words[1], {}).items():  # options argparse cannot require of one form
+        if form in given:
+            missing += [flag for flag in needs if flag not in given]
     if given and missing:
         problems.append(f"{command}: lacks {', '.join(missing)}")
     return problems
@@ -192,6 +203,10 @@ def test_a_bare_subcommand_needs_no_option():
     assert command_problems("model-routing promote") == []
     assert command_problems("model-routing promote --task T") == [
         "model-routing promote --task T: lacks --challenger, --margin, --outcomes"]
+    assert command_problems("model-routing promote --challenger ROUTE --margin M") == [  # v1.745 (row CHAIN4b)
+        "model-routing promote --challenger ROUTE --margin M: lacks --task or --workflow"]
+    assert command_problems("model-routing promote --workflow W --challenger ROUTE --margin M --results RESULTS") == [
+        "model-routing promote --workflow W --challenger ROUTE --margin M --results RESULTS: lacks --workflows, --current"]
 
 
 def bound(command, run):
