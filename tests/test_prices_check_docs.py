@@ -212,15 +212,18 @@ def test_design_states_v1_731_in_5_2_and_10_and_the_changelog_the_version():
     for line in (tests, later):
         assert len(line.encode("utf-8")) <= 6_000 and line.isascii()
     changelog = read("CHANGELOG.md").rstrip("\n").splitlines()
-    assert changelog[-1].startswith("- v1.731 (2026-11-29): docs and tests (5.2, 10, row PRICE1d, review iter-597 nit 1). ")
-    assert changelog[-1].count("728 bytes with their blank lines, so the section is 26,579 bytes, 3,421 under its "
+    # v1.732 (row CHAIN2) adds the next line and leads the Status line; tests/test_call_workflow.py pins both
+    [entry] = [line for line in changelog
+               if line.startswith("- v1.731 (2026-11-29): docs and tests (5.2, 10, row PRICE1d, review iter-597 nit 1). ")]
+    assert entry.count("728 bytes with their blank lines, so the section is 26,579 bytes, 3,421 under its "
                                "30,000-byte cap") == 1
-    assert len(changelog[-1].encode("utf-8")) <= 600 and changelog[-1].isascii()
+    assert len(entry.encode("utf-8")) <= 600 and entry.isascii()
     status = design.splitlines()[2]
-    assert status.startswith("Status: v1.731, 2026-11-29 (v1.731, docs and tests: `## Running it in production` ends "
-                             "with a sentence on `prices --check` and its transcript on the packaged prices, so the "
-                             "section is 26,579 of its 30,000 bytes (row PRICE1d); v1.730, ")
+    assert ("; v1.731, docs and tests: `## Running it in production` ends "
+            "with a sentence on `prices --check` and its transcript on the packaged prices, so the "
+            "section is 26,579 of its 30,000 bytes (row PRICE1d); v1.730, ") in status
     assert "(row CHAIN1i)" not in status and status.endswith("; earlier versions are in CHANGELOG.md)")
-    # review iter-598 nit 4: five clauses, v1.731 to v1.727, so v1.726's left
+    # review iter-598 nit 4: five clauses, v1.731 to v1.727, so v1.726's left; from v1.732 (row CHAIN2) v1.732
+    # to v1.728, so v1.727's left too
     clauses = re.findall(r"(?:\(|; )(v1\.\d+), ", status)
-    assert clauses == ["v1.731", "v1.730", "v1.729", "v1.728", "v1.727"]
+    assert clauses == ["v1.732", "v1.731", "v1.730", "v1.729", "v1.728"]

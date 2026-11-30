@@ -214,13 +214,14 @@ def test_no_routing_path_reads_a_workflow_in_this_version():
     reads a workflow, for `select-workflow`, but never a combination itself; still no other module does.
     From v1.723 (row CHAIN1f) cli.py reads combinations in `calibrate` alone, to print those of the stats
     file it writes, so `select-workflow` and `_shown_products` still read neither name and cli.py never
-    `workflow_candidates`."""
+    `workflow_candidates`. From v1.732 (row CHAIN2) executor.py reads a `WorkflowDecision`, in `call_workflow`,
+    and still never a combination itself."""
     package = ROOT / "model_routing"
     readers = sorted(p.name for p in package.glob("*.py")
                      if p.name not in ("__init__.py", "tasks.py")
                      and ("Workflow" in p.read_text(encoding="utf-8")
                           or "load_workflows" in p.read_text(encoding="utf-8")))
-    assert readers == ["cli.py", "router.py", "stats.py"]
+    assert readers == ["cli.py", "executor.py", "router.py", "stats.py"]
     combination_readers = sorted(p.name for p in package.glob("*.py")
                                  if p.name not in ("__init__.py", "stats.py")
                                  and ("workflow_candidates" in p.read_text(encoding="utf-8")
@@ -242,8 +243,10 @@ HARVEY_STEP_LINE = (
     "under `cost_effective` and the best under `cost_blind`, so a step may run a stronger model than its own "
     "bar asks for, since three steps that each pass 0.8 of the time pass about 0.51 together. From v1.721 "
     "`model-routing select-workflow` prints that pick from the command line, and from v1.723 `calibrate "
-    "--workflows` writes the stats of a caller's whole runs, so neither needs code. The change: an executor "
-    "call that runs a picked combination and writes its run line.")  # v1.723 (row CHAIN1f, review iter-585 nit 4)
+    "--workflows` writes the stats of a caller's whole runs, so neither needs code. From v1.732 "
+    "`Executor.call_workflow` runs a picked combination, each step on its model route, and builds the run line "
+    "that `calibrate` counts, a run that failed at a step counting as a failed run. The change: a step's "
+    "fallback and a cascade or procedure step route.")  # v1.732 (row CHAIN2)
 
 
 def test_the_note_names_what_the_library_does_for_a_workflow():

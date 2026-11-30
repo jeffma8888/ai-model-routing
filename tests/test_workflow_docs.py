@@ -139,8 +139,9 @@ def test_it_exits_3_and_a_missing_stats_file_weighs_none(tmp_path):
 
 def test_the_harness_writes_each_run_line_and_nothing_screens_a_combination():
     says("Your harness writes each run line, and no policy, region, exclusion or registry screens a combination")
-    # no executor method runs a combination or writes a run line in this version (row CHAIN2)
-    assert not [name for name in dir(Executor) if "workflow" in name]
+    # from v1.732 (row CHAIN2) `call_workflow` runs a combination and builds its run line, which the harness
+    # still writes; it is the one executor method on workflows
+    assert [name for name in dir(Executor) if "workflow" in name] == ["call_workflow"]
     options = {o for action in subparser("select-workflow")._actions for o in action.option_strings}
     assert not options & {"--policy", "--region", "--exclude", "--registry"}
     assert "--registry" in {o for action in subparser("select")._actions for o in action.option_strings}
