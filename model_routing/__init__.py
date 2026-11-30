@@ -25,7 +25,7 @@ from .providers import (  # noqa: E402
     Completion, FakeProvider, OpenAICompatibleProvider, Provider, ProviderError,
 )
 from .executor import (  # noqa: E402
-    AllModelsFailed, Attempt, CallResult, Executor, estimate_prompt_tokens, json_validator,
+    AllModelsFailed, Attempt, CallResult, Executor, WorkflowRun, estimate_prompt_tokens, json_validator,
 )
 from .monitor import (  # noqa: E402
     Monitor, audited_results, budget_report, delegation_follow, drift_check, load_audits, load_logs, load_records,
@@ -59,6 +59,7 @@ __all__ = [
     "Budget", "BudgetLedger", "BudgetExceeded", "load_budgets", "billing_bound",
     "paired_promotion", "PromotionCheck", "item_outcomes", "pair_outcomes", "consensus_labels",
     "Workflow", "load_workflows", "WorkflowCandidate", "workflow_candidates", "WorkflowDecision",
+    "WorkflowRun",
 ]
 
 

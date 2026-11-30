@@ -19,7 +19,8 @@ from .budget import BudgetExceeded, BudgetLedger, billing_bound
 from .delegation import DELEGATE, INLINE, DelegationDecision
 from .procedures import Procedure
 from .providers import Provider, ProviderError
-from .router import Policy, RouteDecision, Router, _check_pin, _check_prompt_tokens
+from .router import (Policy, RouteDecision, Router, WorkflowDecision, _check_pin,
+                     _check_prompt_tokens)
 from .stats import _SIDE_TOTALS
 
 
@@ -60,6 +61,39 @@ class AllModelsFailed(Exception):
         super().__init__(message)
         self.attempts = attempts
         self.decision = decision
+
+
+@dataclass(frozen=True)
+class WorkflowRun:
+    """One run of a picked combination of step routes (DESIGN 7 v1.732).
+
+    ``routes`` is the chosen combination's ``(step, route)`` pairs, every one; ``results`` the
+    :class:`CallResult` of each step that returned, in order; ``cost_usd`` the ``math.fsum`` of every
+    attempt's cost, a failed step's included; ``failed_step`` and ``error`` the step whose
+    :class:`AllModelsFailed` ended the run and that exception, else None.
+    """
+
+    workflow: str
+    run_id: str
+    routes: Tuple[Tuple[str, str], ...]
+    results: Tuple[CallResult, ...]
+    cost_usd: float
+    failed_step: Optional[str] = None
+    error: Optional[AllModelsFailed] = None
+
+    def run_line(self, correct: bool) -> dict:
+        """The v1.710 run line for the caller's end-to-end check ``correct``, a new dict each call.
+
+        ``correct`` must be a bool, and True on a run that failed at a step raises ``ValueError``, so
+        the run counts against its combination (DESIGN 7 v1.732).
+        """
+        if not isinstance(correct, bool):
+            raise ValueError(f"correct must be a bool, got {correct!r}")
+        if correct and self.failed_step is not None:
+            raise ValueError(f"run {self.run_id!r} failed at step {self.failed_step!r}, so it cannot pass")
+        return {"workflow": self.workflow,
+                "routes": [{"step": step, "route": route} for step, route in self.routes],
+                "correct": correct, "cost_usd": self.cost_usd}
 
 
 def estimate_prompt_tokens(messages: Iterable[object], chars_per_token: float = 4.0) -> int:
@@ -504,6 +538,82 @@ class Executor:
             return self._run_pair(decision.task, route, sides, messages, harness, call_tags, validate,
                                   None)
         return self._execute(decision.task, decision.route, messages, call_tags, validate)
+
+    def call_workflow(self, decision, step_messages, *, tags: Optional[Dict[str, str]] = None,
+                      validate=None) -> WorkflowRun:
+        """Run each step of a :class:`WorkflowDecision`'s chosen combination on its route (DESIGN 7 v1.732).
+
+        ``step_messages`` is a mapping of each step to its messages or a callable
+        ``step_messages(step, results)``, ``results`` the earlier steps' :class:`CallResult`s.
+        ``validate`` is None, one callable for every step or a mapping of step to callable. Each step
+        runs its route alone, as a pinned call does, under its task's own bar when the route does not
+        clear it; its records carry ``basis`` ``"workflow"`` and the tags ``workflow`` and
+        ``workflow_run``. An :class:`AllModelsFailed` ends the run, as its ``error``; any other exception
+        propagates. Every check runs before any ID, ``select``, provider call or record.
+        """
+        if not isinstance(decision, WorkflowDecision):
+            raise ValueError(f"decision must be a WorkflowDecision, got {type(decision).__name__}")
+        chosen = decision.chosen
+        if chosen.admitted is not True:
+            raise ValueError(f"the chosen combination of workflow {decision.workflow!r} was not admitted "
+                             f"({chosen.reason}), so there is no pick to run")
+        routes = tuple((step, route) for step, route in chosen.routes)
+        steps = [step for step, _ in routes]
+        for step in steps:
+            if step not in self.router.tasks:
+                raise KeyError(f"unknown task: {step!r}")
+        registry = self.router.registry
+        for step, route in routes:
+            if route not in registry:
+                raise ValueError(f"step {step!r} route {route!r} is no registry model: call_workflow runs "
+                                 f"only a model route in this version")
+        if isinstance(step_messages, Mapping):
+            if sorted(step_messages) != sorted(steps):
+                raise ValueError(f"step_messages must hold exactly the steps {steps}, "
+                                 f"got {sorted(step_messages)}")
+            for step in steps:
+                if not isinstance(step_messages[step], list):
+                    raise ValueError(f"step_messages for step {step!r} must be a list, "
+                                     f"got {type(step_messages[step]).__name__}")
+        elif not callable(step_messages):
+            raise ValueError(f"step_messages must be a mapping of step to messages or a callable, "
+                             f"got {type(step_messages).__name__}")
+        call_tags = dict(tags or {})
+        reserved = sorted(key for key in ("workflow", "workflow_run") if key in call_tags)
+        if reserved:
+            raise ValueError(f"tag names {', '.join(reserved)} are set by call_workflow; pass other names")
+        if isinstance(validate, Mapping):
+            if any(key not in steps for key in validate) or not all(callable(v) for v in validate.values()):
+                raise ValueError(f"validate must map steps of {steps} to callables, got {dict(validate)!r}")
+        elif validate is not None and not callable(validate):
+            raise ValueError(f"validate must be None, a callable or a mapping of step to callable, "
+                             f"got {type(validate).__name__}")
+        run_id = self.id_factory()
+        call_tags.update({"workflow": decision.workflow, "workflow_run": run_id})
+        results: List[CallResult] = []
+        costs: List[float] = []
+        for step, route in routes:
+            if isinstance(step_messages, Mapping):
+                messages = step_messages[step]
+            else:
+                messages = step_messages(step, tuple(results))
+                if not isinstance(messages, list):
+                    raise ValueError(f"step_messages returned {type(messages).__name__} for step {step!r}, "
+                                     f"not a list")
+            check = validate.get(step) if isinstance(validate, Mapping) else validate
+            size = estimate_prompt_tokens(messages)
+            routed = self.router.select(step, flavor=decision.flavor, prompt_tokens=size, pin_route=route,
+                                        allow_below_bar=True)  # DESIGN 7 v1.732: a pin's rules 1 to 5h
+            routed = replace(routed, basis="workflow")
+            try:
+                result = self._execute(step, routed, messages, dict(call_tags), check, (size, True))
+            except AllModelsFailed as exc:
+                costs.extend(attempt.cost_usd for attempt in exc.attempts)
+                return WorkflowRun(decision.workflow, run_id, routes, tuple(results), math.fsum(costs),
+                                   step, exc)
+            costs.extend(attempt.cost_usd for attempt in result.attempts)
+            results.append(result)
+        return WorkflowRun(decision.workflow, run_id, routes, tuple(results), math.fsum(costs))
 
     def record_mode(self, decision, actual_mode: str, input_tokens: int,
                     tags: Optional[Mapping[str, str]] = None) -> dict:

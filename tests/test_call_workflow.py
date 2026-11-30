@@ -62,7 +62,8 @@ def ids():
 def executor(script=None, task_map=None, r=None):
     monitor = Monitor()
     provider = FakeProvider(dict(SCRIPT if script is None else script))
-    ex = Executor(router(task_map) if r is None else r, provider, monitor, now=lambda: TS, id_factory=ids())
+    ex = Executor(router(task_map) if r is None else r, provider, monitor, clock=lambda: 0.0, now=lambda: TS,
+                  id_factory=ids())
     return ex, provider, monitor
 
 
@@ -148,9 +149,9 @@ def test_cost_blind_runs_its_own_pick_and_logs_no_routing_cost():
     assert [model for model, _ in provider.calls] == ["f/large", "f/large"]
     assert [r["flavor"] for r in monitor.records] == ["cost_blind", "cost_blind"]
     assert [r["routing_cost_usd"] for r in monitor.records] == [0.0, 0.0]
-    # (1000 * 5 + 100 * 15) / 1e6 = 0.0065 for extract on f/large, then 0.0145
+    # f/large answers (2000 * 5 + 300 * 15) / 1e6 = 0.0145 at each step, 0.029 for the run
     assert run.cost_usd == math.fsum(r["cost_usd"] for r in monitor.records)
-    assert abs(run.cost_usd - 0.021) < 1e-15
+    assert abs(run.cost_usd - 0.029) < 1e-15
     assert run.run_line(True)["routes"] == [{"step": s, "route": r} for s, r in BEST]
 
 
