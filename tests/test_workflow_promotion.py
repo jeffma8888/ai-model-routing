@@ -24,7 +24,9 @@ from model_routing import Workflow, calibrate_from_results, load_records, load_w
 ROOT = Path(__file__).resolve().parents[1]
 EVIDENCE = ROOT / "evidence"
 # row T58 (review iter-612 should-fix 2): every committed evidence/ file at d57b1bc, by `evidence_digest`; a slice
-# that changes a byte of evidence/ restates both
+# that changes a byte of evidence/ restates both and the version in the pin test's docstring
+# (review iter-613 nit 5)
+LOCAL_ONLY = ("__pycache__", ".DS_Store")   # what importing a script and a file browser write; never committed
 EVIDENCE_FILES = 86
 EVIDENCE_SHA256 = "b6ddd37cc0312be36efe9d320f6e73d1ff07b18596cddc30fd7511003cfde2be"
 RUN_LINE_KEY = re.compile(r'"workflow"\s*:')
@@ -242,16 +244,18 @@ def test_the_reader_is_exported_after_workflow_run():
 
 def evidence_files(root):
     """(POSIX relative path, path) of each file under ``root``, in relative-path order, as `evidence_digest` reads
-    them."""
+    them; a path with a ``LOCAL_ONLY`` part is skipped, and any other hidden file is read (review iter-613
+    should-fix 1)."""
     return sorted((p.relative_to(root).as_posix(), p) for p in root.rglob("*") if p.is_file() and not any(
-        part == "__pycache__" or part.startswith(".") for part in p.relative_to(root).parts))
+        part in LOCAL_ONLY for part in p.relative_to(root).parts))
 
 
 def evidence_digest(root):
     """(file count, sha256) over the files under ``root`` in relative-path order, each hashed as its POSIX relative
     path, a NUL, its byte length, a NUL and its bytes, so a changed byte, a renamed file or a byte moved across two
-    files moves it. A ``__pycache__`` folder, which importing an evidence script writes, and a hidden file or
-    folder are skipped: none is committed."""
+    files moves it. A ``__pycache__`` folder, which importing an evidence script writes, and a ``.DS_Store`` are
+    skipped: neither is committed. It reads paths and bytes only, so a file mode, an empty folder or a symlink
+    swapped for a copy of its target hashes alike (review iter-613 nit 4)."""
     digest = hashlib.sha256()
     files = evidence_files(root)
     for rel, path in files:
@@ -264,12 +268,14 @@ def evidence_digest(root):
 def test_every_committed_evidence_file_keeps_its_bytes():
     """DESIGN 4.8 v1.743's unchanged clause: every evidence file keeps its v1.742 bytes, results, notes and
     scripts alike, pinned by one sha256 over the tree (row T58)."""
-    assert evidence_digest(EVIDENCE) == (EVIDENCE_FILES, EVIDENCE_SHA256)
+    assert evidence_digest(EVIDENCE) == (EVIDENCE_FILES, EVIDENCE_SHA256), (
+        "a file under evidence/ changed, was added or went: `git status --short evidence` names it; restate the pin "
+        "only in a slice that changes evidence/")
 
 
 def test_the_evidence_pin_moves_with_one_byte_a_name_a_boundary_or_a_file(tmp_path):
     tree = tmp_path / "evidence"
-    shutil.copytree(EVIDENCE, tree, ignore=shutil.ignore_patterns("__pycache__", ".*"))
+    shutil.copytree(EVIDENCE, tree, ignore=shutil.ignore_patterns(*LOCAL_ONLY))
     assert evidence_digest(tree) == (EVIDENCE_FILES, EVIDENCE_SHA256)
     (tree / "__pycache__").mkdir()
     (tree / "__pycache__" / "convert.cpython-310.pyc").write_bytes(b"skipped")
@@ -296,9 +302,29 @@ def test_the_evidence_pin_moves_with_one_byte_a_name_a_boundary_or_a_file(tmp_pa
     assert shifted[0] == EVIDENCE_FILES and shifted[1] not in (EVIDENCE_SHA256, flipped[1], moved[1])
     first.write_bytes(one)
     second.write_bytes(two)
-    (tree / "new.md").write_bytes(b"")
-    assert evidence_digest(tree)[0] == EVIDENCE_FILES + 1
-    assert evidence_digest(tree)[1] != EVIDENCE_SHA256
+    assert evidence_digest(tree) == (EVIDENCE_FILES, EVIDENCE_SHA256)   # review iter-613 nit 2
+    for name in ("new.md", ".hidden.md"):
+        (tree / name).write_bytes(b"")
+        added = evidence_digest(tree)
+        assert added[0] == EVIDENCE_FILES + 1 and added[1] != EVIDENCE_SHA256
+        (tree / name).unlink()
+        assert evidence_digest(tree) == (EVIDENCE_FILES, EVIDENCE_SHA256)
+
+
+def test_the_length_in_the_frame_tells_apart_bodies_that_hold_a_nul(tmp_path):
+    """Two trees whose path-and-bytes streams are one stream, told apart only by each file's length (review
+    iter-613 nit 1)."""
+    trees = ({"a": b"P", "b": b"Q", "c": b"Rd\0S"}, {"a": b"Pb\0Q", "c": b"R", "d": b"S"})
+    assert b"".join(k.encode() + b"\0" + v for k, v in sorted(trees[0].items())) == b"".join(
+        k.encode() + b"\0" + v for k, v in sorted(trees[1].items()))
+    digests = []
+    for index, files in enumerate(trees):
+        root = tmp_path / str(index)
+        root.mkdir()
+        for name, body in files.items():
+            (root / name).write_bytes(body)
+        digests.append(evidence_digest(root))
+    assert digests[0][0] == digests[1][0] == 3 and digests[0][1] != digests[1][1]
 
 
 def test_no_committed_evidence_file_holds_a_run_line():
