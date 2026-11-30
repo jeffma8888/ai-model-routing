@@ -261,7 +261,8 @@ def test_design_changelog_and_note_state_v1_738():
     assert size(text, WORKFLOWS) - GROWN_V1_739 == 3_763 and WORKFLOWS_CAP - 3_763 == 1_237
     status = design.splitlines()[2]
     # from v1.739 (row CHAIN3a) the v1.738 clause comes second, after v1.739's; from v1.740 (row CHAIN3b) third;
-    # from v1.743 (row CHAIN4a) it has left the line, which v1.739's now ends
+    # from v1.743 (row CHAIN4a) it has left the line, which v1.739's then ended; from v1.744 (row CHAIN4c) v1.740's
+    # ends it
     assert "v1.738, docs and tests: README's paragraph on " not in status and "(row DOC57)" not in status
     assert status.endswith("(row CHAIN3b); earlier versions are in CHANGELOG.md)")  # v1.744 (row CHAIN4c)
     assert status.isascii() and len(status.encode("utf-8")) <= 6_000

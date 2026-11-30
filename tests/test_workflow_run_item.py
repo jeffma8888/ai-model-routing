@@ -147,8 +147,14 @@ def test_a_str_subclass_item_is_written_as_given_and_item_none_is_no_key():
         pass
 
     run = a_run()
-    got = line(run, True, item=Item("q01"))
-    assert got["item"] == "q01" and list(got)[-1] == "item"
+    the_item = Item("q01")
+    got = line(run, True, item=the_item)
+    # review iter-614 should-fix 1: the same object, so a `str(item)` coercion fails here
+    assert got["item"] is the_item and type(got["item"]) is Item and list(got)[-1] == "item"
+    # review iter-614 nit 4: a string of spaces is non-empty, so it is written, as calibrate accepts it
+    spaces = line(run, False, item=" ")
+    assert spaces["item"] == " "
+    assert calibrate_from_results([spaces], workflows=WORKFLOWS).workflow_runs("intake")[PICK][:2] == (0, 1)
     assert line(run, True, item=None) == run.run_line(True)
     assert "item" not in line(run, True, item=None)
 
@@ -188,11 +194,12 @@ def test_the_spec_changelog_and_docstring_state_v1_744():
     mine = seven[start:]
     assert mine.count("\n- v1.") == 1   # the last clause of 7
     for part in ("  - Checks, all before the line is built, so no line is returned: v1.732's, in its order",
-                 "`item must be None or a non-empty str, got <repr>`", "so a line without it keeps its v1.743 bytes",
+                 "`item must be None or a non-empty str, got <repr>`", "so a line without it keeps its v1.743 bytes;",
+                 "a `str` subclass not converted and a string of spaces accepted",   # review iter-614 should-fix 2
                  "  - Tests (tests/test_workflow_run_item.py): ", "(row CHAIN4b)."):
         assert mine.count(part) == 1, part
     for text in [status] + mine.splitlines():
-        assert text.isascii() and "\u2013" not in text and "\u2014" not in text
+        assert text.isascii()   # so no en or em dash either (review iter-614 nit 3)
     assert seven.count("never dropped from its count. From v1.744 `.run_line(correct, *, item=None)` also writes "
                        "an `item` the caller gives, as the line's last key (7 v1.744).") == 1
     four = design[design.index("\n### 4.8 "):design.index("\n## 5. Routing")]
