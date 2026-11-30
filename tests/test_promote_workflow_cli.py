@@ -321,7 +321,8 @@ def test_the_spec_changelog_and_note_state_v1_745():
                        "CHAIN4d).") == 1
     changelog = (ROOT / "CHANGELOG.md").read_text(encoding="utf-8").rstrip("\n").splitlines()
     assert changelog[-1].startswith("- v1.745 (2026-11-30): spec, code and tests (10, row CHAIN4b). `promote "
-                                    "--workflow W --workflows FILE --results RESULTS ")
+                                    "--workflow W --workflows FILE --results RESULTS --current PAIRS --challenger PAIRS --margin M`, each "
+                                    "PAIRS `STEP=ROUTE` pairs joined by commas, prints ")  # no `...`: test_changelog_file.py counts each `. ` as a sentence end
     assert changelog[-1].isascii() and len(changelog[-1].encode("utf-8")) <= 600
     assert changelog[-2].startswith("- v1.744 (2026-11-30): ")
     note = (ROOT / "research" / "production-lessons.md").read_text(encoding="utf-8")
