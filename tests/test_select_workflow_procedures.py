@@ -251,9 +251,11 @@ def test_the_procedures_checks_come_after_a_bad_policy_and_before_an_unknown_ste
 def test_the_spec_changelog_and_note_state_v1_741():
     design = (ROOT / "DESIGN.md").read_text(encoding="utf-8")
     status = design.splitlines()[2]
-    assert status.startswith("Status: v1.741, 2026-11-30 (v1.741, spec, code and tests: `Router.select_workflow` "
-                             "takes `procedures`, as `select` and `Executor.call_workflow` do, ")
-    assert status.endswith("(row CHAIN2b); earlier versions are in CHANGELOG.md)")
+    # from v1.742 (row CHAIN5) its clause comes second, after v1.742's, and v1.738's ends the line
+    assert status.startswith("Status: v1.742, 2026-11-30 (v1.742, ")
+    assert status.count("(row CHAIN5); v1.741, spec, code and tests: `Router.select_workflow` "
+                        "takes `procedures`, as `select` and `Executor.call_workflow` do, ") == 1
+    assert status.endswith("(row DOC57); earlier versions are in CHANGELOG.md)")
     four = design[design.index("\n### 4.8 "):design.index("\n## 5. Routing")]
     assert four.count("\n- v1.741 a procedure step route screened by its named model (row CHAIN3c, the last part "
                       "of row CHAIN3): ") == 1
@@ -272,13 +274,16 @@ def test_the_spec_changelog_and_note_state_v1_741():
     for line in mine.splitlines():
         assert line.isascii() and len(line.encode("utf-8")) <= 6_000
     changelog = (ROOT / "CHANGELOG.md").read_text(encoding="utf-8").rstrip("\n").splitlines()
-    assert changelog[-1].startswith("- v1.741 (2026-11-30): spec, code and tests (4.8, row CHAIN3c). "
+    # from v1.742 (row CHAIN5) the one before the last
+    assert changelog[-2].startswith("- v1.741 (2026-11-30): spec, code and tests (4.8, row CHAIN3c). "
                                     "`Router.select_workflow` takes keyword-only `procedures`")
-    assert changelog[-1].isascii() and len(changelog[-1].encode("utf-8")) <= 600
-    assert changelog[-2].startswith("- v1.740 (2026-11-30): ")
+    assert changelog[-2].isascii() and len(changelog[-2].encode("utf-8")) <= 600
+    assert changelog[-3].startswith("- v1.740 (2026-11-30): ")
     note = (ROOT / "research" / "production-lessons.md").read_text(encoding="utf-8")
     assert note.count("and from v1.741, given `procedures`, a procedure step is screened by its named model, so a "
-                      "pick obeys a tenant's rules as `select` does. The change: a challenger combination that "
+                      "pick obeys a tenant's rules as `select` does. From v1.742 `Executor.call_workflow` takes them "
+                      "too, so a step whose route fails falls back only onto routes they allow. The change: "
+                      "a challenger combination that "
                       "replaces the pick only on "
                       "paired whole runs.\n") == 1
     assert "The change: a pick that obeys the policy and exclusions `select` obeys." not in note

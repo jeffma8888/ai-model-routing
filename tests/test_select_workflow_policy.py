@@ -209,14 +209,15 @@ def test_a_bad_policy_raises_in_select_s_words_after_max_combinations_and_before
 
 def test_the_spec_changelog_and_readme_state_v1_739():
     design = DESIGN.read_text(encoding="utf-8")
-    # from v1.740 (row CHAIN3b) the v1.739 clause comes second, after v1.740's; from v1.741 (row CHAIN3c) third
-    assert design.splitlines()[2].startswith("Status: v1.741, 2026-11-30 (v1.741, ")
+    # from v1.740 (row CHAIN3b) the v1.739 clause comes second, after v1.740's; from v1.741 (row CHAIN3c) third;
+    # from v1.742 (row CHAIN5) fourth
+    assert design.splitlines()[2].startswith("Status: v1.742, 2026-11-30 (v1.742, ")
     assert ("(row CHAIN3b); v1.739, spec, code and tests: `Router.select_workflow` takes `policy` "
             "and `exclude_models`, as `select` does") in design.splitlines()[2]
     assert "\n- v1.739 a tenant's rules on a combination (row CHAIN3a, the library part of row CHAIN3): " in design
     assert design.index("\n- v1.739 a tenant's rules") < design.index("\n## 5. Routing")
     assert "step's task key enters it (a policy and exclusions from v1.739, which refuse a combination " in design
-    assert CHANGELOG.read_text(encoding="utf-8").splitlines()[-3].startswith(  # v1.740 and v1.741 follow
+    assert CHANGELOG.read_text(encoding="utf-8").splitlines()[-4].startswith(  # v1.740 to v1.742 follow
         "- v1.739 (2026-11-30): spec, code and tests (4.8, row CHAIN3a). `Router.select_workflow` takes "
         "keyword-only `policy` and `exclude_models`")
     readme = README.read_text(encoding="utf-8")
