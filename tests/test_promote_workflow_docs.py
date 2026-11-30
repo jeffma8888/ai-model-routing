@@ -1,0 +1,238 @@
+"""DESIGN 5.2 v1.746 (row CHAIN4d, the README part of the CHAIN4b split): README's paragraph on checking a
+challenger combination on paired whole runs.
+
+No code changes. `## Route each step of a workflow` ends with one paragraph of at most v1.724's 600 bytes,
+right after the `Executor.call_workflow` paragraph (v1.737 and v1.738), in the room v1.728 kept for row CHAIN4:
+a harness gives each run its input's ID as `run.run_line(correct, item=ID)` (7 v1.744), and
+`promote --workflow` (10 v1.745) sets the challenger against the current combination on the items both ran,
+reads `cheaper` from each one's mean cost per run in RESULTS, prints `promote` or `hold`, writes no file, and
+exits 3 when the workflow does not admit the challenger on the `--stats` file. Each claim is checked here on
+the library and the command line beside the words that state it, on the demo's run lines with items as
+tests/test_promote_workflow_cli.py adds them. The section's other byte pins are tests/test_readme_trim.py's,
+which add `ADDED_V1_746`.
+"""
+
+import inspect
+import json
+import re
+from pathlib import Path
+
+import test_call_workflow as plain
+import test_promote_workflow_cli as cli_tests
+from test_promote_workflow_cli import BOTH_MID, BOTH_NANO, NANO_MID, base, demo, run  # noqa: F401 (fixture)
+from test_readme_production import PRODUCTION, cap_problems, link_problems, paragraphs, size
+from test_readme_trim import (ADDED_V1_737, ADDED_V1_746, GROWN_V1_738, GROWN_V1_739, WORKFLOWS, WORKFLOWS_CAP,
+                              WORKFLOWS_V1_727, WORKFLOW_CAP_V1_724)
+
+from model_routing import WorkflowRun, pair_workflow_outcomes
+from model_routing.cli import _build_parser
+
+ROOT = Path(__file__).resolve().parents[1]
+PARAGRAPH = (
+    "Before a cheaper combination replaces the pick, give each run its input's ID as "
+    "`run.run_line(correct, item=ID)`. Then `promote --workflow WORKFLOW --workflows FILE --results RESULTS "
+    "--current STEP=ROUTE,... --challenger STEP=ROUTE,... --margin M` sets the challenger against the current "
+    "combination on the items both ran, reads `cheaper` from each one's mean cost per run in RESULTS, and prints "
+    "`promote` or `hold`, writing no file; it exits 3 when the workflow does not admit the challenger on the "
+    "`--stats` file (`DESIGN.md` 10).")
+PARAGRAPH_BYTES = 532
+COMMAND = ("promote --workflow WORKFLOW --workflows FILE --results RESULTS --current STEP=ROUTE,... "
+           "--challenger STEP=ROUTE,... --margin M")
+EXECUTOR_LEAD = "`Executor.call_workflow(decision, step_messages)` runs the pick of `Router.select_workflow` "
+
+
+def read(name):
+    return (ROOT / name).read_text(encoding="utf-8")
+
+
+def says(words):
+    assert PARAGRAPH.count(words) == 1, words
+
+
+# ---- the paragraph, its place and its bytes ----------------------------------------------------------------
+
+def test_the_paragraph_ends_the_workflow_section_right_after_the_executor_paragraph():
+    text = read("README.md")
+    found = paragraphs(text, WORKFLOWS)
+    assert found[-1] == PARAGRAPH and text.count(PARAGRAPH) == 1
+    assert found[-2].startswith(EXECUTOR_LEAD) and found[-2].endswith(" (`DESIGN.md` 7).")
+    assert text.count("\n\n" + found[-2] + "\n\n" + PARAGRAPH + "\n\n## Evidence: held-out results on public data\n") == 1
+    assert len(PARAGRAPH.encode("utf-8")) == PARAGRAPH_BYTES <= WORKFLOW_CAP_V1_724 == 600
+    assert PARAGRAPH.isascii() and "```" not in PARAGRAPH and "v1." not in PARAGRAPH and "\n" not in PARAGRAPH
+    assert "\u2014" not in PARAGRAPH and "\u2013" not in PARAGRAPH
+    assert link_problems(text) == []
+
+
+def test_the_section_stays_under_its_cap_with_room_for_one_paragraph_but_no_transcript():
+    text = read("README.md")
+    assert ADDED_V1_746 == PARAGRAPH_BYTES + 2 == 534
+    assert (size(text, WORKFLOWS) == WORKFLOWS_V1_727 + ADDED_V1_737 + GROWN_V1_738 + GROWN_V1_739 + ADDED_V1_746
+            == 3_761 + 534 == 4_295 <= WORKFLOWS_CAP == 5_000)
+    assert cap_problems(text, WORKFLOWS_CAP, WORKFLOWS) == []
+    room, one = WORKFLOWS_CAP - size(text, WORKFLOWS), WORKFLOW_CAP_V1_724 + 2
+    # one more paragraph fits, but no transcript of the v1.725 `select-workflow` one's size (row DOC59's)
+    start = text.index("```text\n$ model-routing select-workflow ")
+    transcript = len(text[start:text.index("\n```\n", start) + 5].encode("utf-8")) + 1   # with its blank line
+    assert room == 705 and one == 602 <= room < transcript == 1_136
+    # the production section keeps v1.733's bytes
+    assert size(text, PRODUCTION) == 26_724
+
+
+# ---- each claim on the library and the command line -------------------------------------------------------
+
+def test_a_harness_gives_each_run_its_item_as_run_line_takes_it():
+    says("give each run its input's ID as `run.run_line(correct, item=ID)`")
+    params = inspect.signature(WorkflowRun.run_line).parameters
+    assert list(params) == ["self", "correct", "item"]
+    assert params["item"].kind is params["item"].KEYWORD_ONLY and params["item"].default is None
+    ex, _, _ = plain.executor()
+    line = ex.call_workflow(ex.router.select_workflow(plain.WF, "cost_effective"), plain.MESSAGES).run_line(
+        True, item="q07")
+    assert list(line) == ["workflow", "routes", "correct", "cost_usd", "item"] and line["item"] == "q07"
+    # the line is one `pair_workflow_outcomes` pairs on that item
+    other = dict(line, routes=[{"step": s, "route": "f/large"} for s in plain.STEPS], correct=False)
+    mine, theirs = pair_workflow_outcomes([line, other], workflow=plain.WF, current=plain.PICK,
+                                          challenger=(("extract", "f/large"), ("check", "f/large")))
+    assert (mine, theirs) == ({"q07": True}, {"q07": False})
+
+
+def test_the_command_is_written_with_the_options_the_parser_takes():
+    says("Then `" + COMMAND + "` sets the challenger")
+    sub = next(a for a in _build_parser()._actions if a.dest == "command").choices["promote"]
+    by_flag = {flag: action for action in sub._actions for flag in action.option_strings}
+    words = COMMAND.split()
+    assert words[0] == "promote"
+    pairs = list(zip(words[1::2], words[2::2]))
+    assert [flag for flag, _ in pairs] == ["--workflow", "--workflows", "--results", "--current", "--challenger",
+                                           "--margin"]
+    assert all(flag in by_flag for flag, _ in pairs)
+    # the values as DESIGN 10 v1.745's heading writes them, W as WORKFLOW (the section's select-workflow WORKFLOW)
+    design = read("DESIGN.md")
+    assert design.count("- v1.745 `promote --workflow W --workflows FILE --results RESULTS --current STEP=ROUTE,... "
+                        "--challenger STEP=ROUTE,... --margin M [--alpha A] ") == 1
+    assert COMMAND.replace("--workflow WORKFLOW ", "--workflow W ") in design
+    assert read("README.md").count("`select-workflow WORKFLOW --workflows FILE`") == 1
+    for flag in ("--workflows", "--results", "--margin"):
+        assert by_flag[flag].metavar == dict(pairs)[flag], flag
+    assert by_flag["--current"].metavar == "STEP=ROUTE,..."
+
+
+def test_it_pairs_the_two_combinations_on_the_items_both_ran(demo, tmp_path, capsys):  # noqa: F811
+    says("sets the challenger against the current combination on the items both ran")
+    code, out, err = run(capsys, base(demo) + ["--json"])
+    data = json.loads(out)
+    assert (code, err) == (0, "")
+    # 60 items each ran by both, so 60 pairs and none unpaired, by tests/test_promote_workflow_cli.py's hand count
+    assert (data["pairs"], data["unpaired"], data["current_only"], data["challenger_only"]) == (60, 0, 2, 0)
+    # an item one combination alone ran is not paired: drop the challenger's run of q00
+    rows = [json.loads(x) for x in (demo / "runs-items.jsonl").read_text(encoding="utf-8").splitlines()]
+    challenger = [{"step": "demo_extract", "route": cli_tests.NANO}, {"step": "demo_verify", "route": cli_tests.MID}]
+    kept = [r for r in rows if not (r["routes"] == challenger and r["item"] == "q00")]
+    assert len(kept) == len(rows) - 1
+    fewer = tmp_path / "fewer.jsonl"
+    fewer.write_text("".join(json.dumps(r) + "\n" for r in kept), encoding="utf-8")
+    argv = base(demo) + ["--json"]
+    argv[argv.index("--results") + 1] = str(fewer)
+    code, out, _ = run(capsys, argv)
+    data = json.loads(out)
+    assert code == 0 and (data["pairs"], data["unpaired"]) == (59, 1)
+
+
+def test_cheaper_is_read_from_each_combination_s_mean_cost_per_run_in_results(demo, capsys):  # noqa: F811
+    says("reads `cheaper` from each one's mean cost per run in RESULTS")
+    rows = [json.loads(x) for x in (demo / "runs-items.jsonl").read_text(encoding="utf-8").splitlines()]
+
+    def mean(routes):
+        costs = [r["cost_usd"] for r in rows if r["routes"] == routes]
+        return sum(costs) / len(costs)
+
+    both = [{"step": "demo_extract", "route": cli_tests.MID}, {"step": "demo_verify", "route": cli_tests.MID}]
+    nano = [{"step": "demo_extract", "route": cli_tests.NANO}, {"step": "demo_verify", "route": cli_tests.MID}]
+    code, out, _ = run(capsys, base(demo) + ["--json"])
+    data = json.loads(out)
+    assert code == 0 and data["current_mean_cost"] == mean(both) and data["challenger_mean_cost"] == mean(nano)
+    assert data["cheaper"] is True and mean(nano) < mean(both)
+    code, out, _ = run(capsys, base(demo, current=NANO_MID, challenger=BOTH_MID, margin="0.5") + ["--json"])
+    assert code == 0 and json.loads(out)["cheaper"] is False
+
+
+def test_it_prints_promote_or_hold_and_writes_no_file(demo, capsys):  # noqa: F811
+    says("and prints `promote` or `hold`, writing no file;")
+    before = {p.name: p.read_bytes() for p in demo.iterdir()}
+    seen = []
+    for margin in ("0.10", "0.05"):
+        code, out, err = run(capsys, base(demo, margin=margin))
+        assert (code, err) == (0, "")
+        [line] = [x for x in out.splitlines() if x.startswith("decision:")]
+        seen.append(line.split()[1])
+    assert seen == ["promote", "hold"]
+    assert {p.name: p.read_bytes() for p in demo.iterdir()} == before
+    # `PromotionCheck.decision` takes these two values alone: every assignment of it names one of them
+    source = (ROOT / "model_routing" / "promotion.py").read_text(encoding="utf-8")
+    assert source.count('_PROMOTE = "promote"\n') == 1 and source.count('_HOLD = "hold"\n') == 1
+    assert re.findall(r"decision, basis = (\w+),", source) == ["_PROMOTE", "_PROMOTE", "_HOLD"]
+
+
+def test_it_exits_3_when_the_workflow_does_not_admit_the_challenger_on_the_stats_file(demo, tmp_path,  # noqa: F811
+                                                                                      capsys):
+    says("it exits 3 when the workflow does not admit the challenger on the `--stats` file")
+    code, out, err = run(capsys, base(demo, challenger=BOTH_NANO))
+    assert (code, out) == (3, "") and err.endswith(": below_bar\n")
+    # a stats file with no run of the challenger, here none at all, is insufficient_samples
+    argv = base(demo)
+    argv[argv.index("--stats") + 1] = str(tmp_path / "missing.json")
+    code, out, err = run(capsys, argv)
+    assert (code, out) == (3, "") and err.endswith(": insufficient_samples\n")
+
+
+def test_the_one_pointer_is_to_section_10_where_the_command_is_stated():
+    assert PARAGRAPH.count("`DESIGN.md`") == 1 and PARAGRAPH.endswith(" (`DESIGN.md` 10).")
+    design = read("DESIGN.md")
+    ten = design[design.index("## 10. "):design.index("## 11. ")]
+    assert ten.count("\n- v1.745 `promote --workflow W --workflows FILE ") == 1
+
+
+# ---- the spec ---------------------------------------------------------------------------------------------
+
+def test_design_changelog_and_note_state_v1_746():
+    design = read("DESIGN.md")
+    five2 = design[design.index("### 5.2 "):design.index("### 5.3 ")]
+    lines = five2.splitlines()
+    [mine] = [x for x in lines if x.startswith("- v1.746 README paired whole runs (row CHAIN4d, ")]
+    assert lines[lines.index(mine) - 1].startswith("- v1.738 README workflow run counts (row DOC57, ")
+    for kept in ("`## Route each step of a workflow` ends with one paragraph of at most v1.724's 600 bytes",
+                 "right after the `Executor.call_workflow` paragraph (v1.737 and v1.738), in the room v1.728 kept "
+                 "for row CHAIN4",
+                 "`" + COMMAND + "` (10 v1.745)",
+                 "The paragraph is 532 bytes, so with its blank line the section is 4,295 bytes, 705 under its "
+                 "5,000-byte cap, which stays",
+                 "(1,136 bytes with its blank line), so row DOC59's transcript states a higher cap in this "
+                 "subsection first (v1.728)",
+                 "`## Running it in production` keeps its 26,724 bytes",
+                 "(tests/test_readme_trim.py `ADDED_V1_746`)", "Tests (tests/test_promote_workflow_docs.py): ",
+                 "(row CHAIN6; the SCOUT iter 410 rule)",
+                 "No package module, evidence file or README transcript changes."):
+        assert mine.count(kept) == 1, kept
+    assert mine.isascii() and len(mine.encode("utf-8")) <= 6_000
+    assert "\u2014" not in mine and "\u2013" not in mine
+    # 4.8 v1.743's, 7 v1.744's and 10 v1.745's Not-in-this-version clauses point to this bullet
+    assert design.count("row CHAIN4d, which v1.746 adds in 5.2)") == 3
+    assert design.count("(row CHAIN4d, which v1.746 adds in 5.2)") == 2
+    assert design.count("; the README sentence and paragraph are row CHAIN4d, which v1.746 adds in 5.2).") == 1
+    body = "\n".join(design.splitlines()[3:])   # the Status line names the row as the version's own
+    assert "(row CHAIN4d);" not in body and "(row CHAIN4d)." not in body and "are row CHAIN4d)" not in body
+    assert "602 bytes held since v1.728 (row CHAIN4d)" not in design
+    status = design.splitlines()[2]
+    assert status.startswith("Status: v1.746, 2026-11-30 (v1.746, docs and tests: README's ")
+    assert status.count("(row CHAIN4d); v1.745, spec, code and tests: ") == 1
+    assert status.isascii() and len(status.encode("utf-8")) <= 6_000
+    changelog = read("CHANGELOG.md").rstrip("\n").splitlines()
+    assert changelog[-1].startswith("- v1.746 (2026-11-30): docs and tests (5.2, row CHAIN4d). ")
+    assert changelog[-1].count("The paragraph is 532 bytes and the section 4,295, under its 5,000 cap; ") == 1
+    assert changelog[-1].isascii() and len(changelog[-1].encode("utf-8")) <= 600
+    assert changelog[-2].startswith("- v1.745 (2026-11-30): ")
+    # the Harvey line keeps its v1.745 words and its change (row CHAIN6)
+    note = read("research/production-lessons.md")
+    assert note.count("and from v1.745 `model-routing promote --workflow` runs that check from the command line. "
+                      "The change: a step that checks an earlier step kept off that step's model.") == 1
+    assert "v1.746" not in note

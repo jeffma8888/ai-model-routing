@@ -29,8 +29,8 @@ import test_call_workflow as plain
 import test_call_workflow_fallback as fallback
 import test_call_workflow_routes as routes
 from test_readme_production import PRODUCTION, cap_problems, link_problems, paragraphs, size
-from test_readme_trim import (ADDED_V1_737, GROWN_V1_738, GROWN_V1_739, WORKFLOWS, WORKFLOWS_CAP, WORKFLOWS_V1_727,
-                              WORKFLOW_CAP_V1_724)
+from test_readme_trim import (ADDED_V1_737, ADDED_V1_746, GROWN_V1_738, GROWN_V1_739, PAIRED_LEAD_V1_746, WORKFLOWS,
+                              WORKFLOWS_CAP, WORKFLOWS_V1_727, WORKFLOW_CAP_V1_724)
 
 from model_routing import AllModelsFailed, Executor, Router, Stats, calibrate_from_results
 from model_routing.cli import main
@@ -59,12 +59,14 @@ def says(words):
 
 # ---- the paragraph, its place and its bytes ----------------------------------------------------------------
 
-def test_the_paragraph_ends_the_workflow_section_right_after_the_select_workflow_transcript():
+def test_the_paragraph_comes_right_after_the_select_workflow_transcript_and_before_the_paired_one():
     text = read("README.md")
     found = paragraphs(text, WORKFLOWS)
-    assert found[-1] == PARAGRAPH and text.count(PARAGRAPH) == 1
-    assert found[-2].endswith(SELECT_END)
-    assert text.count(SELECT_END + "\n\n" + PARAGRAPH + "\n\n## Evidence: held-out results on public data\n") == 1
+    # from v1.746 (row CHAIN4d) the paragraph on paired whole runs follows it and ends the section
+    assert found[-2] == PARAGRAPH and text.count(PARAGRAPH) == 1 and found[-1].startswith(PAIRED_LEAD_V1_746)
+    assert found[-3].endswith(SELECT_END)
+    assert text.count(SELECT_END + "\n\n" + PARAGRAPH + "\n\n" + found[-1]
+                      + "\n\n## Evidence: held-out results on public data\n") == 1
     assert len(PARAGRAPH.encode("utf-8")) == PARAGRAPH_BYTES <= WORKFLOW_CAP_V1_724 == 600
     assert PARAGRAPH.isascii() and "```" not in PARAGRAPH and "v1." not in PARAGRAPH and "\n" not in PARAGRAPH
     assert "\u2014" not in PARAGRAPH and "\u2013" not in PARAGRAPH
@@ -75,9 +77,11 @@ def test_the_section_stays_under_its_cap_with_room_for_chain3_and_chain4():
     text = read("README.md")
     assert PARAGRAPH_BYTES + 2 == ADDED_V1_737 + GROWN_V1_738
     # from v1.739 (row CHAIN3a) the v1.724 paragraph's clause is restated, GROWN_V1_739 bytes (-2)
-    assert size(text, WORKFLOWS) == WORKFLOWS_V1_727 + ADDED_V1_737 + GROWN_V1_738 + GROWN_V1_739 == 3_761 <= WORKFLOWS_CAP == 5_000
+    # from v1.746 (row CHAIN4d) CHAIN4's paragraph takes ADDED_V1_746 of the room (tests/test_promote_workflow_docs.py)
+    assert size(text, WORKFLOWS) - ADDED_V1_746 == WORKFLOWS_V1_727 + ADDED_V1_737 + GROWN_V1_738 + GROWN_V1_739 == 3_761
+    assert size(text, WORKFLOWS) <= WORKFLOWS_CAP == 5_000
     assert cap_problems(text, WORKFLOWS_CAP, WORKFLOWS) == []
-    room, one = WORKFLOWS_CAP - size(text, WORKFLOWS), WORKFLOW_CAP_V1_724 + 2
+    room, one = WORKFLOWS_CAP - size(text, WORKFLOWS) + ADDED_V1_746, WORKFLOW_CAP_V1_724 + 2
     assert room == 1_239 == 1_237 - GROWN_V1_739 and 2 * one == 1_204 <= room < 3 * one  # v1.739 (row CHAIN3a)
     # the production section keeps v1.733's bytes
     assert size(text, PRODUCTION) == 26_724
@@ -216,7 +220,8 @@ def test_design_changelog_and_note_state_v1_737():
     # from v1.740 (row CHAIN3b) fourth; from v1.741 (row CHAIN3c) fifth, the last; from v1.742 (row CHAIN5) it
     # is in CHANGELOG.md alone
     assert "; v1.737, " not in status and "(row CHAIN2b)" not in status
-    assert re.findall(r"(?:\(|; )(v1\.\d+), ", status) == ["v1.745", "v1.744", "v1.743", "v1.742", "v1.741"]  # from v1.745 (row CHAIN4b) v1.745 to v1.741
+    # from v1.746 (row CHAIN4d) v1.746 to v1.742
+    assert re.findall(r"(?:\(|; )(v1\.\d+), ", status) == ["v1.746", "v1.745", "v1.744", "v1.743", "v1.742"]  # from v1.745 (row CHAIN4b) v1.745 to v1.741
     assert status.isascii() and len(status.encode("utf-8")) <= 6_000
     changelog = read("CHANGELOG.md").rstrip("\n").splitlines()
     [entry] = [line for line in changelog if line.startswith("- v1.737 ")]  # v1.738 (row DOC57) follows it
@@ -258,25 +263,28 @@ def test_design_changelog_and_note_state_v1_738():
     text = read("README.md")
     assert len(PARAGRAPH.encode("utf-8")) == 597 == 588 + GROWN_V1_738
     # from v1.739 (row CHAIN3a) the v1.724 paragraph's restated clause takes GROWN_V1_739 (-2) from the section
-    assert size(text, WORKFLOWS) - GROWN_V1_739 == 3_763 and WORKFLOWS_CAP - 3_763 == 1_237
+    # from v1.746 (row CHAIN4d) the paragraph on paired whole runs adds ADDED_V1_746
+    assert size(text, WORKFLOWS) - GROWN_V1_739 - ADDED_V1_746 == 3_763 and WORKFLOWS_CAP - 3_763 == 1_237
     status = design.splitlines()[2]
     # from v1.739 (row CHAIN3a) the v1.738 clause comes second, after v1.739's; from v1.740 (row CHAIN3b) third;
     # from v1.743 (row CHAIN4a) it has left the line, which v1.739's then ended; from v1.744 (row CHAIN4c) v1.740's
     # ends it
     assert "v1.738, docs and tests: README's paragraph on " not in status and "(row DOC57)" not in status
-    assert status.endswith("(row CHAIN3c); earlier versions are in CHANGELOG.md)")  # v1.745 (row CHAIN4b)
+    # from v1.746 (row CHAIN4d) v1.741's clause has left the line, which v1.742's (row CHAIN5) ends
+    assert status.endswith("(row CHAIN5); earlier versions are in CHANGELOG.md)")  # v1.745 (row CHAIN4b)
     assert status.isascii() and len(status.encode("utf-8")) <= 6_000
     changelog = read("CHANGELOG.md").rstrip("\n").splitlines()
     # from v1.739 (row CHAIN3a) v1.738's line is the one before the last; from v1.740 (row CHAIN3b) the third last;
     # from v1.741 (row CHAIN3c) the fourth last; from v1.742 (row CHAIN5) the fifth last; from v1.744 (row CHAIN4c) the
     # seventh last; from v1.745 (row CHAIN4b) the eighth last
     [entry] = [line for line in changelog if line.startswith("- v1.738 (2026-11-30): docs and tests (5.2, row DOC57). ")]
-    assert changelog[-8] == entry and changelog[-7].startswith("- v1.739 (2026-11-30): ")
-    assert changelog[-6].startswith("- v1.740 (2026-11-30): ")
-    assert changelog[-5].startswith("- v1.741 (2026-11-30): ")
-    assert changelog[-4].startswith("- v1.742 (2026-11-30): ")
+    # from v1.746 (row CHAIN4d) each line below is one further from the end
+    assert changelog[-9] == entry and changelog[-8].startswith("- v1.739 (2026-11-30): ")
+    assert changelog[-7].startswith("- v1.740 (2026-11-30): ")
+    assert changelog[-6].startswith("- v1.741 (2026-11-30): ")
+    assert changelog[-5].startswith("- v1.742 (2026-11-30): ")
     assert entry.count("The paragraph is 597 bytes and the section 3,763, under its 5,000 cap ") == 1
     assert entry.isascii() and len(entry.encode("utf-8")) <= 600
-    assert changelog[-9].startswith("- v1.737 (2026-11-30): ")
+    assert changelog[-10].startswith("- v1.737 (2026-11-30): ")
     note = read("research/production-lessons.md")
     assert "how to run a pick with it." not in note

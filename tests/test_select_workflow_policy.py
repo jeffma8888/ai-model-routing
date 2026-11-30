@@ -211,13 +211,13 @@ def test_the_spec_changelog_and_readme_state_v1_739():
     design = DESIGN.read_text(encoding="utf-8")
     # from v1.740 (row CHAIN3b) the v1.739 clause comes second, after v1.740's; from v1.741 (row CHAIN3c) third;
     # from v1.742 (row CHAIN5) fourth
-    assert design.splitlines()[2].startswith("Status: v1.745, 2026-11-30 (v1.745, ")
+    assert design.splitlines()[2].startswith("Status: v1.746, 2026-11-30 (v1.746, ")  # v1.746 (row CHAIN4d) leads
     # from v1.744 (row CHAIN4c) the v1.739 clause has left the line, so it is in CHANGELOG.md alone
     assert "; v1.739, " not in design.splitlines()[2] and "(row CHAIN3a)" not in design.splitlines()[2]
     assert "\n- v1.739 a tenant's rules on a combination (row CHAIN3a, the library part of row CHAIN3): " in design
     assert design.index("\n- v1.739 a tenant's rules") < design.index("\n## 5. Routing")
     assert "step's task key enters it (a policy and exclusions from v1.739, which refuse a combination " in design
-    assert CHANGELOG.read_text(encoding="utf-8").splitlines()[-7].startswith(  # v1.740 to v1.745 follow
+    assert CHANGELOG.read_text(encoding="utf-8").splitlines()[-8].startswith(  # v1.740 to v1.746 follow
         "- v1.739 (2026-11-30): spec, code and tests (4.8, row CHAIN3a). `Router.select_workflow` takes "
         "keyword-only `policy` and `exclude_models`")
     readme = README.read_text(encoding="utf-8")

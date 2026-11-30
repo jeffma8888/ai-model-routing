@@ -203,8 +203,10 @@ def test_the_sentence_and_the_two_transcripts_come_before_the_executor_paragraph
     at = found.index(LEAD)
     assert found[at - 1].startswith("A `Workflow(id, steps, bar)` from `load_workflows` ")
     # v1.737 (row CHAIN2b): the paragraph on `Executor.call_workflow` follows them and ends the section
-    assert found[-1].startswith("`Executor.call_workflow(decision, step_messages)` runs the pick of ")
-    tail = "\n\n".join(found[at + 1:-1])
+    # v1.746 (row CHAIN4d): the paragraph on paired whole runs follows it and ends the section
+    assert found[-2].startswith("`Executor.call_workflow(decision, step_messages)` runs the pick of ")
+    assert found[-1].startswith("Before a cheaper combination replaces the pick, give each run its input's ID as ")
+    tail = "\n\n".join(found[at + 1:-2])
     calibrate, select = tail.split("\n```\n\n```text\n")
     assert calibrate.startswith("```text\n" + CALIBRATE + "\n") and select.startswith(SELECT + "\n")
     assert select.endswith("\n```") and text.count(CALIBRATE + "\n") == text.count(SELECT + "\n") == 1

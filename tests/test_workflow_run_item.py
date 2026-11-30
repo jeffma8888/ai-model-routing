@@ -185,8 +185,10 @@ def test_the_spec_changelog_and_docstring_state_v1_744():
     status = design.splitlines()[2]
     assert status.count("(row CHAIN4b); v1.744, spec, code and tests: `WorkflowRun.run_line` "  # from v1.745 second
                              "takes keyword-only `item`, None or a non-empty string, written as the line's last key") == 1
-    assert re.findall(r"(?:\(|; )(v1\.\d+), ", status) == ["v1.745", "v1.744", "v1.743", "v1.742", "v1.741"]
-    assert status.endswith("(row CHAIN3c); earlier versions are in CHANGELOG.md)")
+    # from v1.746 (row CHAIN4d) v1.746 to v1.742
+    assert re.findall(r"(?:\(|; )(v1\.\d+), ", status) == ["v1.746", "v1.745", "v1.744", "v1.743", "v1.742"]
+    # from v1.746 (row CHAIN4d) v1.741's clause has left the line, which v1.742's (row CHAIN5) ends
+    assert status.endswith("(row CHAIN5); earlier versions are in CHANGELOG.md)")
     assert status.isascii() and len(status.encode("utf-8")) <= 6_000
     seven = design[design.index("\n## 7. "):design.index("\n## 8. ")]
     start = seven.index("\n- v1.744 a run line with its item (row CHAIN4c, the second part of row CHAIN4, 7 v1.732, "
@@ -197,7 +199,8 @@ def test_the_spec_changelog_and_docstring_state_v1_744():
                  "`item must be None or a non-empty str, got <repr>`", "so a line without it keeps its v1.743 bytes;",
                  "a `str` subclass not converted and a string of spaces accepted",   # review iter-614 should-fix 2
                  "  - Tests (tests/test_workflow_run_item.py): ",
-                 "(row CHAIN4b, whose command v1.745 adds in 10; the README sentence and paragraph are row CHAIN4d)."):
+                 "(row CHAIN4b, whose command v1.745 adds in 10; the README sentence and paragraph are row CHAIN4d, "
+                 "which v1.746 adds in 5.2)."):   # from v1.746 (row CHAIN4d)
         assert mine.count(part) == 1, part
     for text in [status] + mine.splitlines():
         assert text.isascii()   # so no en or em dash either (review iter-614 nit 3)
@@ -208,9 +211,10 @@ def test_the_spec_changelog_and_docstring_state_v1_744():
     assert four.count("keeps its v1.742 bytes (from v1.744 `WorkflowRun.run_line` writes one the caller gives, "
                       "7 v1.744).") == 1
     changelog = (ROOT / "CHANGELOG.md").read_text(encoding="utf-8").rstrip("\n").splitlines()
-    assert changelog[-2].startswith("- v1.744 (2026-11-30): spec, code and tests (7, row CHAIN4c). "
+    # from v1.746 (row CHAIN4d) each line below is one further from the end
+    assert changelog[-3].startswith("- v1.744 (2026-11-30): spec, code and tests (7, row CHAIN4c). "
                                     "`WorkflowRun.run_line` takes keyword-only `item`")
-    assert changelog[-2].isascii() and len(changelog[-2].encode("utf-8")) <= 600
-    assert changelog[-3].startswith("- v1.743 (2026-11-30): ")
+    assert changelog[-3].isascii() and len(changelog[-3].encode("utf-8")) <= 600
+    assert changelog[-4].startswith("- v1.743 (2026-11-30): ")
     doc = inspect.getdoc(WorkflowRun.run_line)
     assert "``item``" in doc and "(DESIGN 7 v1.744)" in doc

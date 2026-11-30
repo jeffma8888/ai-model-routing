@@ -240,8 +240,10 @@ def test_the_spec_changelog_and_note_state_v1_742():
     status = design.splitlines()[2]
     assert status.count("(row CHAIN4a); v1.742, spec, code and tests: `Executor.call_workflow` "
                         "takes `policy` and `exclude_models`, as `.call` does, ") == 1  # from v1.743 second
-    assert re.findall(r"(?:\(|; )(v1\.\d+), ", status) == ["v1.745", "v1.744", "v1.743", "v1.742", "v1.741"]  # from v1.745 (row CHAIN4b) v1.745 to v1.741
-    assert status.endswith("(row CHAIN3c); earlier versions are in CHANGELOG.md)")
+    # from v1.746 (row CHAIN4d) v1.746 to v1.742
+    assert re.findall(r"(?:\(|; )(v1\.\d+), ", status) == ["v1.746", "v1.745", "v1.744", "v1.743", "v1.742"]  # from v1.745 (row CHAIN4b) v1.745 to v1.741
+    # from v1.746 (row CHAIN4d) v1.741's clause has left the line, which v1.742's (row CHAIN5) ends
+    assert status.endswith("(row CHAIN5); earlier versions are in CHANGELOG.md)")
     seven = design[design.index("\n## 7. "):design.index("\n## 8. ")]
     assert seven.count("\n- v1.742 a workflow run under a tenant's rules (row CHAIN5, 7 v1.734 and v1.735, 4.8 "
                        "v1.739): `.call_workflow(decision, step_messages, *, tags=None, validate=None, "
@@ -261,10 +263,11 @@ def test_the_spec_changelog_and_note_state_v1_742():
     for line in [status] + mine.splitlines():
         assert line.isascii() and len(line.encode("utf-8")) <= 6_000
     changelog = (ROOT / "CHANGELOG.md").read_text(encoding="utf-8").rstrip("\n").splitlines()
-    assert changelog[-4].startswith("- v1.742 (2026-11-30): spec, code and tests (7, row CHAIN5). "
+    # from v1.746 (row CHAIN4d) each line below is one further from the end
+    assert changelog[-5].startswith("- v1.742 (2026-11-30): spec, code and tests (7, row CHAIN5). "
                                     "`Executor.call_workflow` takes keyword-only `policy` and `exclude_models`")
-    assert changelog[-4].isascii() and len(changelog[-4].encode("utf-8")) <= 600
-    assert changelog[-5].startswith("- v1.741 (2026-11-30): ")
+    assert changelog[-5].isascii() and len(changelog[-5].encode("utf-8")) <= 600
+    assert changelog[-6].startswith("- v1.741 (2026-11-30): ")
     note = (ROOT / "research" / "production-lessons.md").read_text(encoding="utf-8")
     assert note.count("so a pick obeys a tenant's rules as `select` does. From v1.742 `Executor.call_workflow` "
                       "takes them too, so a step whose route fails falls back only onto routes they allow. From "
