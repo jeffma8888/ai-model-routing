@@ -149,8 +149,8 @@ def test_design_and_changelog_state_v1_736():
     # from v1.740 (row CHAIN3b) fifth, the last; from v1.741 (row CHAIN3c) it is in CHANGELOG.md alone, and
     # v1.737's ends the line
     assert "; v1.736, " not in status and "(row CHAIN2d)" not in status
-    assert re.findall(r"(?:\(|; )(v1\.\d+), ", status) == ["v1.744", "v1.743", "v1.742", "v1.741", "v1.740"]  # v1.744 (row CHAIN4c)
-    assert status.endswith("(row CHAIN3b); earlier versions are in CHANGELOG.md)")
+    assert re.findall(r"(?:\(|; )(v1\.\d+), ", status) == ["v1.745", "v1.744", "v1.743", "v1.742", "v1.741"]  # v1.745 (row CHAIN4b)
+    assert status.endswith("(row CHAIN3c); earlier versions are in CHANGELOG.md)")
     changelog = (ROOT / "CHANGELOG.md").read_text(encoding="utf-8").rstrip("\n").splitlines()
     [entry] = [line for line in changelog if line.startswith("- v1.736 ")]  # v1.737 (row CHAIN2b) follows it
     assert entry.startswith("- v1.736 (2026-11-29): spec, code and tests (7, row CHAIN2d). ")
