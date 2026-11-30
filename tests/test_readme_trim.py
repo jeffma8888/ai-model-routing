@@ -557,6 +557,13 @@ ADDED_V1_737 = 588 + 2
 # v1.738 (row DOC57): the paragraph says what a run counts under and grows by 9 bytes, to 597, so each byte pin of
 # WORKFLOWS adds GROWN_V1_738 beside ADDED_V1_737, as v1.726's and v1.733's growth is added
 GROWN_V1_738 = 597 - 588
+# v1.739 (row CHAIN3a): the v1.724 paragraph's clause "no policy, region, exclusion or registry screens a
+# combination" is restated, "only `Router.select_workflow` screens by policy or exclusion", 2 bytes shorter, so
+# each byte pin of the paragraph, of v1.727's moved text and of WORKFLOWS adds GROWN_V1_739, and the moved text
+# has a new sha256; with the old clause put back it is v1.727's text byte for byte
+GROWN_V1_739 = 593 - 595
+CLAUSE_V1_724 = "and no policy, region, exclusion or registry screens a combination ("
+CLAUSE_V1_739 = "and only `Router.select_workflow` screens by policy or exclusion ("
 # v1.731 (row PRICE1d): the sentence on `prices --check` and its transcript, on the packaged prices, end the section,
 # right after the delegation-follow paragraph (v1.690). A transcript holds blank lines, so neither is a LATER entry:
 # each byte pin of the section, or of the section less LATER, takes them out (ADDED_V1_731), as v1.725's did, and
@@ -2979,7 +2986,8 @@ SECTION_V1_724 = 26_320
 def test_the_v1_724_paragraph_and_the_section_at_its_bytes():
     text = read("README.md")
     assert LATER[12] == LATER[-1] == (WORKFLOW_LEAD, ADDED_V1_724) and len(LATER) == 13
-    assert len(moved_paragraph(WORKFLOW_LEAD).encode("utf-8")) == WORKFLOW_BYTES_V1_724 <= WORKFLOW_CAP_V1_724
+    found = len(moved_paragraph(WORKFLOW_LEAD).encode("utf-8"))
+    assert found - GROWN_V1_739 == WORKFLOW_BYTES_V1_724 and found <= WORKFLOW_CAP_V1_724  # v1.739 (row CHAIN3a)
     # the section is pinned to its bytes, so a later change to it restates this test (review iter-531 nit 2); row
     # DOC53's 26,000 was its done line, and the cap stays 30,000
     assert size(text, PRODUCTION) - ADDED_V1_731 - GROWN_V1_733 + MOVED_V1_727 - ADDED_V1_725 - GROWN_V1_726 == SECTION_V1_724 == SECTION_V1_719 + ADDED_V1_724 < PRODUCTION_CAP == 30_000
@@ -3019,6 +3027,7 @@ def test_the_v1_725_example_at_its_bytes_then_the_v1_737_paragraph_end_the_workf
 SECTION_V1_727, WORKFLOWS_V1_727 = 25_851, 3_164
 # the moved text with its blank lines, as v1.726 (275b20a) ended the section with it
 MOVED_SHA256_V1_727 = "80fd57b80ff296dad8ebf20e2c612961af7751bbedcc6e1eb4d85de5fcf4a1d3"
+MOVED_SHA256_V1_739 = "9794ad6e5b14f4df6dc755c025c74560e525ada962748fc97fcfb57aa6d7c3cf"  # row CHAIN3a: the v1.724 clause restated
 EVIDENCE_HEADING = "## Evidence: held-out results on public data\n"
 
 
@@ -3047,15 +3056,19 @@ def test_the_v1_727_move_leaves_the_section_within_26000_bytes():
     assert PRODUCTION_CAP - SECTION_V1_727 == 4_149 and DOC53_TARGET - SECTION_V1_727 == 149 and PRODUCTION_CAP == 30_000
     # v1.737 (row CHAIN2b): the paragraph on `Executor.call_workflow` comes after the moved text
     # v1.738 (row DOC57): it grew by GROWN_V1_738
-    assert size(text, WORKFLOWS) - ADDED_V1_737 - GROWN_V1_738 == WORKFLOWS_V1_727 == len(WORKFLOWS) + 2 + MOVED_V1_727
-    assert size(text, WORKFLOWS) == 3_763 <= WORKFLOWS_CAP == 5_000
+    # v1.739 (row CHAIN3a): its clause restated, GROWN_V1_739 bytes
+    assert size(text, WORKFLOWS) - ADDED_V1_737 - GROWN_V1_738 - GROWN_V1_739 == WORKFLOWS_V1_727 == len(WORKFLOWS) + 2 + MOVED_V1_727
+    assert size(text, WORKFLOWS) == 3_761 <= WORKFLOWS_CAP == 5_000
 
 
 def test_the_v1_727_text_moved_byte_for_byte_right_after_the_section():
     text = read("README.md")
     body = moved_text(text)
-    assert hashlib.sha256(body.encode("utf-8")).hexdigest() == MOVED_SHA256_V1_727
-    assert len(body.encode("utf-8")) == MOVED_V1_727 and body.startswith(WORKFLOW_LEAD) and body.endswith("```\n\n")
+    # v1.739 (row CHAIN3a): the clause restated; with v1.724's put back it is the text v1.727 moved
+    assert hashlib.sha256(body.encode("utf-8")).hexdigest() == MOVED_SHA256_V1_739
+    assert body.count(CLAUSE_V1_739) == 1 and CLAUSE_V1_724 not in body
+    assert hashlib.sha256(body.replace(CLAUSE_V1_739, CLAUSE_V1_724).encode("utf-8")).hexdigest() == MOVED_SHA256_V1_727
+    assert len(body.encode("utf-8")) == MOVED_V1_727 + GROWN_V1_739 and body.startswith(WORKFLOW_LEAD) and body.endswith("```\n\n")
     # v1.731 (row PRICE1d): the sentence on `prices --check` and its transcript come between them
     assert text.count("\n\n" + paragraph(FOLLOW_LEAD) + "\n\n" + paragraph(PRICES_LEAD_V1_731) + "\n\n```text\n"
                       + PRICES_COMMAND_V1_733 + "\n") == 1
@@ -3076,7 +3089,7 @@ def test_the_v1_727_checks_fail_on_the_v1_726_readme():
     text = read("README.md")
     old = text.replace(WORKFLOWS + "\n\n", "", 1)
     # from v1.737 (row CHAIN2b) the folded-back section holds the paragraph on `Executor.call_workflow` too
-    assert old != text and size(old, PRODUCTION) - ADDED_V1_731 - GROWN_V1_733 - ADDED_V1_737 - GROWN_V1_738 == SECTION_V1_725 + GROWN_V1_726 == 28_981
+    assert old != text and size(old, PRODUCTION) - ADDED_V1_731 - GROWN_V1_733 - ADDED_V1_737 - GROWN_V1_738 - GROWN_V1_739 == SECTION_V1_725 + GROWN_V1_726 == 28_981
     with pytest.raises(ValueError):
         section_lines(old, WORKFLOWS)
     # the Quickstart's new link is checked against its heading (review iter-593 nit 4)
@@ -3085,8 +3098,8 @@ def test_the_v1_727_checks_fail_on_the_v1_726_readme():
     assert "#route-each-step-of-a-workflow: no such heading" not in link_problems(text)
     # a byte more in the moved text changes its hash and its section's bytes
     more = text.replace("\n\n" + WORKFLOW_LEAD, "\n\n" + WORKFLOW_LEAD + " ", 1)
-    assert hashlib.sha256(moved_text(more).encode("utf-8")).hexdigest() != MOVED_SHA256_V1_727
-    assert size(more, WORKFLOWS) == WORKFLOWS_V1_727 + ADDED_V1_737 + GROWN_V1_738 + 1
+    assert hashlib.sha256(moved_text(more).encode("utf-8")).hexdigest() != MOVED_SHA256_V1_739
+    assert size(more, WORKFLOWS) == WORKFLOWS_V1_727 + ADDED_V1_737 + GROWN_V1_738 + GROWN_V1_739 + 1
 
 
 def test_design_states_v1_727_and_the_changelog_the_version():
@@ -3133,9 +3146,10 @@ def test_the_v1_728_room_holds_three_paragraphs_and_no_second_example():
     text = read("README.md")
     # from v1.737 (row CHAIN2b) CHAIN2's paragraph takes ADDED_V1_737 of the room, and CHAIN3's and CHAIN4's still fit
     # from v1.738 (row DOC57) it takes GROWN_V1_738 more, and CHAIN3's and CHAIN4's still fit
-    assert (WORKFLOWS_CAP - size(text, WORKFLOWS) + ADDED_V1_737 + GROWN_V1_738 == WORKFLOWS_CAP - WORKFLOWS_V1_727
-            == WORKFLOWS_ROOM_V1_728)
-    assert WORKFLOWS_CAP - size(text, WORKFLOWS) == 1_237 >= (LATER_ROWS_V1_728 - 1) * (WORKFLOW_CAP_V1_724 + 2)
+    # from v1.739 (row CHAIN3a) the v1.724 clause restated gives back 2 bytes (GROWN_V1_739)
+    assert (WORKFLOWS_CAP - size(text, WORKFLOWS) + ADDED_V1_737 + GROWN_V1_738 + GROWN_V1_739
+            == WORKFLOWS_CAP - WORKFLOWS_V1_727 == WORKFLOWS_ROOM_V1_728)
+    assert WORKFLOWS_CAP - size(text, WORKFLOWS) == 1_239 >= (LATER_ROWS_V1_728 - 1) * (WORKFLOW_CAP_V1_724 + 2)
     one = WORKFLOW_CAP_V1_724 + 2
     assert LATER_ROWS_V1_728 * one == 1_806 <= WORKFLOWS_ROOM_V1_728 < (LATER_ROWS_V1_728 + 1) * one
     assert MOVED_EXAMPLE_V1_727 == 2_533 > WORKFLOWS_ROOM_V1_728

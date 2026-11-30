@@ -36,7 +36,7 @@ PARAGRAPH = (
     "`calibrate --workflows FILE` counts each results line holding a `workflow` as one run; "
     "`select-workflow WORKFLOW --workflows FILE` picks a combination of step routes admitted on its own runs, "
     "or exits 3, a missing `--stats` file weighing none. "
-    "Your harness writes each run line, and no policy, region, exclusion or registry screens a combination "
+    "Your harness writes each run line, and only `Router.select_workflow` screens by policy or exclusion "
     "(`DESIGN.md` 4.8 and 10). "
     f"For Harvey [three steps at 80% pass about half]({ANCHOR}).")
 LAYOUT_LINE = ("  tasks.py      task definitions (bar, min_samples, isolation, fallbacks) and workflows "
@@ -86,7 +86,8 @@ def test_the_paragraph_opens_its_section_after_the_one_on_delegation_advice_insi
     assert text.count(PARAGRAPH) == 1 and found.count(PARAGRAPH) == 1 and found[0] == PARAGRAPH
     assert ends_with_the_prices_check(paragraphs(text, PRODUCTION))
     assert text.count("\n\n" + WORKFLOWS + "\n\n" + PARAGRAPH + "\n\n") == 1
-    assert len(PARAGRAPH.encode("utf-8")) == 595 <= 600
+    # from v1.739 (row CHAIN3a) its clause is restated, 2 bytes shorter
+    assert len(PARAGRAPH.encode("utf-8")) == 593 == 595 - 2 <= 600
     assert size(text, PRODUCTION) <= PRODUCTION_CAP == 30_000 and size(text, WORKFLOWS) <= WORKFLOWS_CAP == 5_000
     assert PARAGRAPH.isascii() and "```" not in PARAGRAPH and "v1." not in PARAGRAPH
     assert link_problems(text) == []
@@ -137,8 +138,10 @@ def test_it_exits_3_and_a_missing_stats_file_weighs_none(tmp_path):
     assert len(err.splitlines()) == 3 and err.splitlines()[1].startswith("routes ")
 
 
-def test_the_harness_writes_each_run_line_and_nothing_screens_a_combination():
-    says("Your harness writes each run line, and no policy, region, exclusion or registry screens a combination")
+def test_the_harness_writes_each_run_line_and_only_the_library_screens_a_combination():
+    # from v1.739 (row CHAIN3a) `Router.select_workflow` takes `policy` and `exclude_models`; the command neither
+    says("Your harness writes each run line, and only `Router.select_workflow` screens by policy or exclusion")
+    assert "no policy, region, exclusion or registry screens a combination" not in read("README.md")
     # from v1.732 (row CHAIN2) `call_workflow` runs a combination and builds its run line, which the harness
     # still writes; it is the one executor method on workflows
     assert [name for name in dir(Executor) if "workflow" in name] == ["call_workflow"]

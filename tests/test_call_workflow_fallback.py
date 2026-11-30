@@ -247,7 +247,7 @@ def test_design_changelog_and_note_state_v1_735():
     # from v1.736 (row CHAIN2d) the v1.735 clause comes second, after v1.736's
     assert ("(row CHAIN2d); v1.735, spec, code and tests: a step of "
             "`Executor.call_workflow` whose route fails falls back ") in status
-    assert re.findall(r"(?:\(|; )(v1\.\d+), ", status) == ["v1.738", "v1.737", "v1.736", "v1.735", "v1.734"]  # v1.738 (row DOC57) leads
+    assert re.findall(r"(?:\(|; )(v1\.\d+), ", status) == ["v1.739", "v1.738", "v1.737", "v1.736", "v1.735"]  # v1.739 (row CHAIN3a) leads
     changelog = (ROOT / "CHANGELOG.md").read_text(encoding="utf-8").rstrip("\n").splitlines()
     [entry] = [line for line in changelog if line.startswith("- v1.735 ")]  # v1.736 (row CHAIN2d) follows it
     assert entry.startswith("- v1.735 (2026-11-29): spec, code and tests (7, row CHAIN2c). ")

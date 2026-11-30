@@ -263,9 +263,9 @@ def test_design_states_v1_731_in_5_2_and_10_and_the_changelog_the_version():
     # v1.734 (row CHAIN2a) v1.734 to v1.730, so v1.729's left too; from v1.735 (row CHAIN2c) v1.735 to v1.731, so
     # v1.730's left too; from v1.736 (row CHAIN2d) v1.736 to v1.732, so v1.731's left too; from v1.737 (row
     # CHAIN2b) v1.737 to v1.733, so v1.732's left too; from v1.738 (row DOC57) v1.738 to v1.734, so v1.733's left
-    # too
+    # too; from v1.739 (row CHAIN3a) v1.739 to v1.735, so v1.734's left too
     clauses = re.findall(r"(?:\(|; )(v1\.\d+), ", status)
-    assert clauses == ["v1.738", "v1.737", "v1.736", "v1.735", "v1.734"]
+    assert clauses == ["v1.739", "v1.738", "v1.737", "v1.736", "v1.735"]
 
 
 def test_design_states_v1_733_in_5_2_and_the_section_bytes():

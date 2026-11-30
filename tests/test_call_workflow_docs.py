@@ -29,7 +29,7 @@ import test_call_workflow as plain
 import test_call_workflow_fallback as fallback
 import test_call_workflow_routes as routes
 from test_readme_production import PRODUCTION, cap_problems, link_problems, paragraphs, size
-from test_readme_trim import (ADDED_V1_737, GROWN_V1_738, WORKFLOWS, WORKFLOWS_CAP, WORKFLOWS_V1_727,
+from test_readme_trim import (ADDED_V1_737, GROWN_V1_738, GROWN_V1_739, WORKFLOWS, WORKFLOWS_CAP, WORKFLOWS_V1_727,
                               WORKFLOW_CAP_V1_724)
 
 from model_routing import AllModelsFailed, Executor, Router, Stats, calibrate_from_results
@@ -74,10 +74,11 @@ def test_the_paragraph_ends_the_workflow_section_right_after_the_select_workflow
 def test_the_section_stays_under_its_cap_with_room_for_chain3_and_chain4():
     text = read("README.md")
     assert PARAGRAPH_BYTES + 2 == ADDED_V1_737 + GROWN_V1_738
-    assert size(text, WORKFLOWS) == WORKFLOWS_V1_727 + ADDED_V1_737 + GROWN_V1_738 == 3_763 <= WORKFLOWS_CAP == 5_000
+    # from v1.739 (row CHAIN3a) the v1.724 paragraph's clause is restated, GROWN_V1_739 bytes (-2)
+    assert size(text, WORKFLOWS) == WORKFLOWS_V1_727 + ADDED_V1_737 + GROWN_V1_738 + GROWN_V1_739 == 3_761 <= WORKFLOWS_CAP == 5_000
     assert cap_problems(text, WORKFLOWS_CAP, WORKFLOWS) == []
     room, one = WORKFLOWS_CAP - size(text, WORKFLOWS), WORKFLOW_CAP_V1_724 + 2
-    assert room == 1_237 and 2 * one == 1_204 <= room < 3 * one
+    assert room == 1_239 == 1_237 - GROWN_V1_739 and 2 * one == 1_204 <= room < 3 * one  # v1.739 (row CHAIN3a)
     # the production section keeps v1.733's bytes
     assert size(text, PRODUCTION) == 26_724
 
@@ -211,10 +212,10 @@ def test_design_changelog_and_note_state_v1_737():
     assert design.count("README's paragraph (from v1.737, 5.2 v1.737).\n") == 2
     assert "README's paragraph (row CHAIN2b)" not in design
     status = design.splitlines()[2]
-    # from v1.738 (row DOC57) the v1.737 clause comes second, after v1.738's
+    # from v1.738 (row DOC57) the v1.737 clause comes second, after v1.738's; from v1.739 (row CHAIN3a) third
     assert ("(row DOC57); v1.737, docs and tests: README's `## Route each step of a workflow` ends with a "
             "paragraph on `Executor.call_workflow`, ") in status
-    assert re.findall(r"(?:\(|; )(v1\.\d+), ", status) == ["v1.738", "v1.737", "v1.736", "v1.735", "v1.734"]
+    assert re.findall(r"(?:\(|; )(v1\.\d+), ", status) == ["v1.739", "v1.738", "v1.737", "v1.736", "v1.735"]
     assert status.isascii() and len(status.encode("utf-8")) <= 6_000
     changelog = read("CHANGELOG.md").rstrip("\n").splitlines()
     [entry] = [line for line in changelog if line.startswith("- v1.737 ")]  # v1.738 (row DOC57) follows it
@@ -254,17 +255,21 @@ def test_design_changelog_and_note_state_v1_738():
     # the numbers it states are the README's
     text = read("README.md")
     assert len(PARAGRAPH.encode("utf-8")) == 597 == 588 + GROWN_V1_738
-    assert size(text, WORKFLOWS) == 3_763 and WORKFLOWS_CAP - 3_763 == 1_237
+    # from v1.739 (row CHAIN3a) the v1.724 paragraph's restated clause takes GROWN_V1_739 (-2) from the section
+    assert size(text, WORKFLOWS) - GROWN_V1_739 == 3_763 and WORKFLOWS_CAP - 3_763 == 1_237
     status = design.splitlines()[2]
-    assert status.startswith("Status: v1.738, 2026-11-30 (v1.738, docs and tests: README's paragraph on "
-                             "`Executor.call_workflow` says `calibrate --workflows` counts a run under the routes "
-                             "that answered, ")
-    assert status.endswith("(row CHAIN2a); earlier versions are in CHANGELOG.md)")
+    # from v1.739 (row CHAIN3a) the v1.738 clause comes second, after v1.739's
+    assert ("(row CHAIN3a); v1.738, docs and tests: README's paragraph on "
+            "`Executor.call_workflow` says `calibrate --workflows` counts a run under the routes "
+            "that answered, ") in status
+    assert status.endswith("(row CHAIN2c); earlier versions are in CHANGELOG.md)")
     assert status.isascii() and len(status.encode("utf-8")) <= 6_000
     changelog = read("CHANGELOG.md").rstrip("\n").splitlines()
-    assert changelog[-1].startswith("- v1.738 (2026-11-30): docs and tests (5.2, row DOC57). ")
-    assert changelog[-1].count("The paragraph is 597 bytes and the section 3,763, under its 5,000 cap ") == 1
-    assert changelog[-1].isascii() and len(changelog[-1].encode("utf-8")) <= 600
-    assert changelog[-2].startswith("- v1.737 (2026-11-30): ")
+    # from v1.739 (row CHAIN3a) v1.738's line is the one before the last
+    [entry] = [line for line in changelog if line.startswith("- v1.738 (2026-11-30): docs and tests (5.2, row DOC57). ")]
+    assert changelog[-2] == entry and changelog[-1].startswith("- v1.739 (2026-11-30): ")
+    assert entry.count("The paragraph is 597 bytes and the section 3,763, under its 5,000 cap ") == 1
+    assert entry.isascii() and len(entry.encode("utf-8")) <= 600
+    assert changelog[-3].startswith("- v1.737 (2026-11-30): ")
     note = read("research/production-lessons.md")
     assert "how to run a pick with it." not in note
