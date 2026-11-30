@@ -554,6 +554,9 @@ MOVED_LEADS_V1_727 = (WORKFLOW_LEAD,)
 # (tests/test_call_workflow_docs.py checks its claims)
 EXECUTOR_LEAD_V1_737 = "`Executor.call_workflow(decision, step_messages)` runs the pick of "
 ADDED_V1_737 = 588 + 2
+# v1.738 (row DOC57): the paragraph says what a run counts under and grows by 9 bytes, to 597, so each byte pin of
+# WORKFLOWS adds GROWN_V1_738 beside ADDED_V1_737, as v1.726's and v1.733's growth is added
+GROWN_V1_738 = 597 - 588
 # v1.731 (row PRICE1d): the sentence on `prices --check` and its transcript, on the packaged prices, end the section,
 # right after the delegation-follow paragraph (v1.690). A transcript holds blank lines, so neither is a LATER entry:
 # each byte pin of the section, or of the section less LATER, takes them out (ADDED_V1_731), as v1.725's did, and
@@ -2998,7 +3001,7 @@ def test_the_v1_725_example_at_its_bytes_then_the_v1_737_paragraph_end_the_workf
     at = found.index(lead)
     # v1.737 (row CHAIN2b): the paragraph on `Executor.call_workflow` follows the two transcripts
     last = found[-1]
-    assert last.startswith(EXECUTOR_LEAD_V1_737) and len(last.encode("utf-8")) + 2 == ADDED_V1_737
+    assert last.startswith(EXECUTOR_LEAD_V1_737) and len(last.encode("utf-8")) + 2 == ADDED_V1_737 + GROWN_V1_738
     tail = "\n\n".join(found[at + 1:-1])
     # the sentence and its blank line, the two transcripts and theirs, as LATER counts a paragraph
     # v1.726 grows the sentence by WORKFLOW_GROWN_V1_726 and the promote one by PROMOTE_GROWN_V1_726
@@ -3043,8 +3046,9 @@ def test_the_v1_727_move_leaves_the_section_within_26000_bytes():
     assert SECTION_V1_725 + GROWN_V1_726 - MOVED_V1_727 == SECTION_V1_727 and MOVED_V1_727 == 3_130
     assert PRODUCTION_CAP - SECTION_V1_727 == 4_149 and DOC53_TARGET - SECTION_V1_727 == 149 and PRODUCTION_CAP == 30_000
     # v1.737 (row CHAIN2b): the paragraph on `Executor.call_workflow` comes after the moved text
-    assert size(text, WORKFLOWS) - ADDED_V1_737 == WORKFLOWS_V1_727 == len(WORKFLOWS) + 2 + MOVED_V1_727
-    assert size(text, WORKFLOWS) == 3_754 <= WORKFLOWS_CAP == 5_000
+    # v1.738 (row DOC57): it grew by GROWN_V1_738
+    assert size(text, WORKFLOWS) - ADDED_V1_737 - GROWN_V1_738 == WORKFLOWS_V1_727 == len(WORKFLOWS) + 2 + MOVED_V1_727
+    assert size(text, WORKFLOWS) == 3_763 <= WORKFLOWS_CAP == 5_000
 
 
 def test_the_v1_727_text_moved_byte_for_byte_right_after_the_section():
@@ -3072,7 +3076,7 @@ def test_the_v1_727_checks_fail_on_the_v1_726_readme():
     text = read("README.md")
     old = text.replace(WORKFLOWS + "\n\n", "", 1)
     # from v1.737 (row CHAIN2b) the folded-back section holds the paragraph on `Executor.call_workflow` too
-    assert old != text and size(old, PRODUCTION) - ADDED_V1_731 - GROWN_V1_733 - ADDED_V1_737 == SECTION_V1_725 + GROWN_V1_726 == 28_981
+    assert old != text and size(old, PRODUCTION) - ADDED_V1_731 - GROWN_V1_733 - ADDED_V1_737 - GROWN_V1_738 == SECTION_V1_725 + GROWN_V1_726 == 28_981
     with pytest.raises(ValueError):
         section_lines(old, WORKFLOWS)
     # the Quickstart's new link is checked against its heading (review iter-593 nit 4)
@@ -3082,7 +3086,7 @@ def test_the_v1_727_checks_fail_on_the_v1_726_readme():
     # a byte more in the moved text changes its hash and its section's bytes
     more = text.replace("\n\n" + WORKFLOW_LEAD, "\n\n" + WORKFLOW_LEAD + " ", 1)
     assert hashlib.sha256(moved_text(more).encode("utf-8")).hexdigest() != MOVED_SHA256_V1_727
-    assert size(more, WORKFLOWS) == WORKFLOWS_V1_727 + ADDED_V1_737 + 1
+    assert size(more, WORKFLOWS) == WORKFLOWS_V1_727 + ADDED_V1_737 + GROWN_V1_738 + 1
 
 
 def test_design_states_v1_727_and_the_changelog_the_version():
@@ -3128,8 +3132,10 @@ WORKFLOWS_ROOM_V1_728, LATER_ROWS_V1_728 = 1_836, 3
 def test_the_v1_728_room_holds_three_paragraphs_and_no_second_example():
     text = read("README.md")
     # from v1.737 (row CHAIN2b) CHAIN2's paragraph takes ADDED_V1_737 of the room, and CHAIN3's and CHAIN4's still fit
-    assert WORKFLOWS_CAP - size(text, WORKFLOWS) + ADDED_V1_737 == WORKFLOWS_CAP - WORKFLOWS_V1_727 == WORKFLOWS_ROOM_V1_728
-    assert WORKFLOWS_CAP - size(text, WORKFLOWS) == 1_246 >= (LATER_ROWS_V1_728 - 1) * (WORKFLOW_CAP_V1_724 + 2)
+    # from v1.738 (row DOC57) it takes GROWN_V1_738 more, and CHAIN3's and CHAIN4's still fit
+    assert (WORKFLOWS_CAP - size(text, WORKFLOWS) + ADDED_V1_737 + GROWN_V1_738 == WORKFLOWS_CAP - WORKFLOWS_V1_727
+            == WORKFLOWS_ROOM_V1_728)
+    assert WORKFLOWS_CAP - size(text, WORKFLOWS) == 1_237 >= (LATER_ROWS_V1_728 - 1) * (WORKFLOW_CAP_V1_724 + 2)
     one = WORKFLOW_CAP_V1_724 + 2
     assert LATER_ROWS_V1_728 * one == 1_806 <= WORKFLOWS_ROOM_V1_728 < (LATER_ROWS_V1_728 + 1) * one
     assert MOVED_EXAMPLE_V1_727 == 2_533 > WORKFLOWS_ROOM_V1_728

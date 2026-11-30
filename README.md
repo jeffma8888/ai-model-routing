@@ -656,7 +656,7 @@ demo_extract=demo/birch-nano, demo_verify=demo/birch-nano  42/60  0.575       0.
 step_bound_product multiplies each step's own bound: a diagnostic of independence that no admission or pick reads; n/a where the steps changed or a step has no trials of its own
 ```
 
-`Executor.call_workflow(decision, step_messages)` runs the pick of `Router.select_workflow` and tags every record with `workflow` and `workflow_run`. Each step runs on its route, a cascade or procedure given `signals` and `procedures` as `.call` takes them, and a step whose route fails falls back along its own task's route, as `.call` does. Your harness still checks each run end to end and writes `run.run_line(correct)`, the results line `calibrate --workflows` counts; a run that failed at a step counts as a failure, since `run_line(True)` raises `ValueError` on it (`DESIGN.md` 7).
+`Executor.call_workflow(decision, step_messages)` runs the pick of `Router.select_workflow` and tags every record with `workflow` and `workflow_run`. Each step runs on its route, a cascade or procedure given `signals` and `procedures` as `.call` takes them, and one whose route fails falls back along its task's ranked route, as `.call` does. Your harness still checks each run and writes `run.run_line(correct)`, which `calibrate --workflows` counts under the routes that answered; a run that failed at a step counts as a failure, since `run_line(True)` raises `ValueError` on it (`DESIGN.md` 7).
 
 ## Evidence: held-out results on public data
 

@@ -248,9 +248,9 @@ HARVEY_STEP_LINE = (
     "that `calibrate` counts, a run that failed at a step counting as a failed run. From v1.734 a step's "
     "route may also be a cascade or a procedure, run as `Executor.call` runs one, and from v1.735 a step whose "
     "route fails falls back along its own task's ranked route, the run line naming the route that answered. "
-    "From v1.737 the README says how to run a pick with it. The change: a pick that obeys the policy and "
-    "exclusions `select` obeys.")  # v1.732 (row CHAIN2), v1.734 (row CHAIN2a), v1.735 (row CHAIN2c),
-# v1.737 (row CHAIN2b)
+    "From v1.737 the README says how to run a pick with `Executor.call_workflow`. The change: a pick that "
+    "obeys the policy and exclusions `select` obeys.")  # v1.732 (row CHAIN2), v1.734 (row CHAIN2a), v1.735 (row
+# CHAIN2c), v1.737 (row CHAIN2b), v1.738 (row DOC57)
 
 
 def test_the_note_names_what_the_library_does_for_a_workflow():

@@ -8,6 +8,11 @@ right after the `select-workflow` transcript (v1.725), in the room v1.728 kept f
 the harness writes `run.run_line(correct)`, the line `calibrate --workflows` counts. Each claim is checked here on
 the library and the command line beside the words that state it, on the fixtures of the three call_workflow
 test modules. The section's other byte pins are tests/test_readme_trim.py's, which add `ADDED_V1_737`.
+
+From 5.2 v1.738 (row DOC57, review iter-605 should-fix 2 and nits 1 and 2) the paragraph says that
+`calibrate --workflows` counts a run under the routes that answered, so a run a fallback answered counts under
+the combination that ran, not the pick, and that a step falls back along its task's ranked route: 597 bytes,
+9 more (tests/test_readme_trim.py `GROWN_V1_738`).
 """
 
 import contextlib
@@ -24,7 +29,8 @@ import test_call_workflow as plain
 import test_call_workflow_fallback as fallback
 import test_call_workflow_routes as routes
 from test_readme_production import PRODUCTION, cap_problems, link_problems, paragraphs, size
-from test_readme_trim import WORKFLOWS, WORKFLOWS_CAP, WORKFLOWS_V1_727, WORKFLOW_CAP_V1_724
+from test_readme_trim import (ADDED_V1_737, GROWN_V1_738, WORKFLOWS, WORKFLOWS_CAP, WORKFLOWS_V1_727,
+                              WORKFLOW_CAP_V1_724)
 
 from model_routing import AllModelsFailed, Executor, Router, Stats, calibrate_from_results
 from model_routing.cli import main
@@ -33,12 +39,13 @@ ROOT = Path(__file__).resolve().parents[1]
 PARAGRAPH = (
     "`Executor.call_workflow(decision, step_messages)` runs the pick of `Router.select_workflow` and tags every "
     "record with `workflow` and `workflow_run`. Each step runs on its route, a cascade or procedure given "
-    "`signals` and `procedures` as `.call` takes them, and a step whose route fails falls back along its own "
-    "task's route, as `.call` does. Your harness still checks each run end to end and writes "
-    "`run.run_line(correct)`, the results line `calibrate --workflows` counts; a run that failed at a step "
-    "counts as a failure, since `run_line(True)` raises `ValueError` on it (`DESIGN.md` 7).")
-PARAGRAPH_BYTES = 588
-ADDED_V1_737 = PARAGRAPH_BYTES + 2          # with its blank line, as tests/test_readme_trim.py counts one
+    "`signals` and `procedures` as `.call` takes them, and one whose route fails falls back along its task's "
+    "ranked route, as `.call` does. Your harness still checks each run and writes `run.run_line(correct)`, "
+    "which `calibrate --workflows` counts under the routes that answered; a run that failed at a step counts "
+    "as a failure, since `run_line(True)` raises `ValueError` on it (`DESIGN.md` 7).")  # v1.738 (row DOC57)
+PARAGRAPH_BYTES = 597                       # 588 at v1.737, so with its blank line ADDED_V1_737 + GROWN_V1_738
+V1_737_WORDS = ("a step whose route fails falls back along its own task's route", "end to end",
+                "the results line `calibrate --workflows` counts;")
 SELECT_END = "n/a where the steps changed or a step has no trials of its own\n```"
 
 
@@ -66,10 +73,11 @@ def test_the_paragraph_ends_the_workflow_section_right_after_the_select_workflow
 
 def test_the_section_stays_under_its_cap_with_room_for_chain3_and_chain4():
     text = read("README.md")
-    assert size(text, WORKFLOWS) == WORKFLOWS_V1_727 + ADDED_V1_737 == 3_754 <= WORKFLOWS_CAP == 5_000
+    assert PARAGRAPH_BYTES + 2 == ADDED_V1_737 + GROWN_V1_738
+    assert size(text, WORKFLOWS) == WORKFLOWS_V1_727 + ADDED_V1_737 + GROWN_V1_738 == 3_763 <= WORKFLOWS_CAP == 5_000
     assert cap_problems(text, WORKFLOWS_CAP, WORKFLOWS) == []
     room, one = WORKFLOWS_CAP - size(text, WORKFLOWS), WORKFLOW_CAP_V1_724 + 2
-    assert room == 1_246 and 2 * one == 1_204 <= room < 3 * one
+    assert room == 1_237 and 2 * one == 1_204 <= room < 3 * one
     # the production section keeps v1.733's bytes
     assert size(text, PRODUCTION) == 26_724
 
@@ -109,8 +117,9 @@ def test_a_cascade_and_a_procedure_step_run_given_signals_and_procedures():
     assert monitor.records[-1]["procedure"] == "poll"
 
 
-def test_a_step_whose_route_fails_falls_back_along_its_own_task_s_route():
-    says("a step whose route fails falls back along its own task's route, as `.call` does")
+def test_a_step_whose_route_fails_falls_back_along_its_task_s_ranked_route():
+    says("Each step runs on its route")
+    says("and one whose route fails falls back along its task's ranked route, as `.call` does")  # v1.738
     run, provider, monitor = fallback.run_of(fallback.router(), fallback.SMALL_ONLY)
     # the check step's route, f/large, has no script, so it errs and the task's next route answers
     assert [model for model, _ in provider.calls] == ["f/small", "f/large", "f/small"]
@@ -119,12 +128,15 @@ def test_a_step_whose_route_fails_falls_back_along_its_own_task_s_route():
     # `select` of the step gives `.call`
     own = fallback.router().select("check", flavor="cost_effective")
     assert "f/small" in (own.primary,) + own.fallbacks and "f/large" in (own.primary,) + own.fallbacks
+    # v1.738 (row DOC57): ranked, so the step's fallbacks are that route in its order, the step's own left out
+    assert (own.primary, *own.fallbacks) == ("f/small", "f/large")
+    assert run.results[1].decision.fallbacks == tuple(e for e in (own.primary, *own.fallbacks) if e != "f/large")
     assert monitor.records[1]["final"] is False and monitor.records[2]["attempt"] == 1
 
 
 def test_the_harness_writes_the_run_line_calibrate_workflows_counts(tmp_path):
-    says("Your harness still checks each run end to end and writes `run.run_line(correct)`, "
-         "the results line `calibrate --workflows` counts")
+    says("Your harness still checks each run and writes `run.run_line(correct)`, "
+         "which `calibrate --workflows` counts")
     ex, _, monitor = plain.executor()
     run = ex.call_workflow(ex.router.select_workflow(plain.WF, "cost_effective"), plain.MESSAGES)
     # the executor writes no run line: every record it wrote is a call record, none a line's keys
@@ -141,6 +153,19 @@ def test_the_harness_writes_the_run_line_calibrate_workflows_counts(tmp_path):
                     today=date(2026, 11, 30))
     assert (code, err.getvalue()) == (0, "")
     assert Stats.load(stats).workflow_runs("intake") == {plain.PICK: (1, 1, run.cost_usd)}
+
+
+def test_a_run_a_fallback_answered_counts_under_the_routes_that_answered_not_the_pick():
+    # v1.738 (row DOC57, review iter-605 should-fix 2): the line names the route that answered each step
+    says("which `calibrate --workflows` counts under the routes that answered; ")
+    for words in V1_737_WORDS:
+        assert words not in PARAGRAPH, words
+    run, provider, _ = fallback.run_of(fallback.router(), fallback.SMALL_ONLY)
+    answered = (("extract", "f/small"), ("check", "f/small"))
+    assert [model for model, _ in provider.calls] == ["f/small", "f/large", "f/small"]
+    assert run.routes == answered != fallback.PICK
+    counted = fallback.combination(run, True)
+    assert counted == {answered: (1, 1, run.cost_usd)} and fallback.PICK not in counted
 
 
 def test_a_run_that_failed_at_a_step_counts_as_a_failure():
@@ -186,16 +211,60 @@ def test_design_changelog_and_note_state_v1_737():
     assert design.count("README's paragraph (from v1.737, 5.2 v1.737).\n") == 2
     assert "README's paragraph (row CHAIN2b)" not in design
     status = design.splitlines()[2]
-    assert status.startswith("Status: v1.737, 2026-11-30 (v1.737, docs and tests: README's `## Route each step of "
-                             "a workflow` ends with a paragraph on `Executor.call_workflow`, ")
-    assert re.findall(r"(?:\(|; )(v1\.\d+), ", status) == ["v1.737", "v1.736", "v1.735", "v1.734", "v1.733"]
+    # from v1.738 (row DOC57) the v1.737 clause comes second, after v1.738's
+    assert ("(row DOC57); v1.737, docs and tests: README's `## Route each step of a workflow` ends with a "
+            "paragraph on `Executor.call_workflow`, ") in status
+    assert re.findall(r"(?:\(|; )(v1\.\d+), ", status) == ["v1.738", "v1.737", "v1.736", "v1.735", "v1.734"]
     assert status.isascii() and len(status.encode("utf-8")) <= 6_000
     changelog = read("CHANGELOG.md").rstrip("\n").splitlines()
-    assert changelog[-1].startswith("- v1.737 (2026-11-30): docs and tests (5.2, row CHAIN2b). ")
-    assert changelog[-1].count("The section is 3,754 bytes, under its 5,000 cap; ") == 1
-    assert changelog[-1].isascii() and len(changelog[-1].encode("utf-8")) <= 600
-    assert changelog[-2].startswith("- v1.736 (2026-11-29): ")
+    [entry] = [line for line in changelog if line.startswith("- v1.737 ")]  # v1.738 (row DOC57) follows it
+    assert entry.startswith("- v1.737 (2026-11-30): docs and tests (5.2, row CHAIN2b). ")
+    assert entry.count("The section is 3,754 bytes, under its 5,000 cap; ") == 1
+    assert entry.isascii() and len(entry.encode("utf-8")) <= 600
+    assert changelog[changelog.index(entry) - 1].startswith("- v1.736 (2026-11-29): ")
     note = read("research/production-lessons.md")
+    # from v1.738 (row DOC57, review iter-605 nit 2) the sentence names its subject
     assert note.count(" the run line naming the route that answered. From v1.737 the README says how to run a "
-                      "pick with it. The change: a pick that obeys the policy and exclusions `select` obeys.\n") == 1
+                      "pick with `Executor.call_workflow`. The change: a pick that obeys the policy and "
+                      "exclusions `select` obeys.\n") == 1
     assert "The change: a README paragraph on `Executor.call_workflow`." not in note
+
+
+def test_design_changelog_and_note_state_v1_738():
+    design = read("DESIGN.md")
+    five2 = design[design.index("### 5.2 "):design.index("### 5.3 ")]
+    lines = five2.splitlines()
+    [mine] = [x for x in lines if x.startswith("- v1.738 README workflow run counts (row DOC57, review iter-605 "
+                                               "should-fix 2 and nits 1 and 2; 5.2 v1.737, 7 v1.735): ")]
+    assert lines[lines.index(mine) - 1].startswith("- v1.737 README workflow run (row CHAIN2b, ")
+    for kept in ("the row's option (a)",
+                 "The paragraph is 597 bytes, 9 more than v1.737's 588, so with its blank line the section is "
+                 "3,763 bytes, 1,237 under its 5,000-byte cap, which stays",
+                 "(2 x 602 = 1,204)", "`## Running it in production` keeps its 26,724 bytes",
+                 "(tests/test_readme_trim.py `GROWN_V1_738`)",
+                 "that a step has no fallback when its task's `max_fallbacks` is 0 or its own `select` refuses or "
+                 "returns a below-bar decision",
+                 "that a failed run's line names the chosen combination's route at the failed step and every "
+                 "later one (7 v1.735)",
+                 "Tests (tests/test_call_workflow_docs.py): ",
+                 "No package module, evidence file or README transcript changes."):
+        assert mine.count(kept) == 1, kept
+    assert mine.isascii() and len(mine.encode("utf-8")) <= 6_000
+    assert "\u2014" not in mine and "\u2013" not in mine
+    # the numbers it states are the README's
+    text = read("README.md")
+    assert len(PARAGRAPH.encode("utf-8")) == 597 == 588 + GROWN_V1_738
+    assert size(text, WORKFLOWS) == 3_763 and WORKFLOWS_CAP - 3_763 == 1_237
+    status = design.splitlines()[2]
+    assert status.startswith("Status: v1.738, 2026-11-30 (v1.738, docs and tests: README's paragraph on "
+                             "`Executor.call_workflow` says `calibrate --workflows` counts a run under the routes "
+                             "that answered, ")
+    assert status.endswith("(row CHAIN2a); earlier versions are in CHANGELOG.md)")
+    assert status.isascii() and len(status.encode("utf-8")) <= 6_000
+    changelog = read("CHANGELOG.md").rstrip("\n").splitlines()
+    assert changelog[-1].startswith("- v1.738 (2026-11-30): docs and tests (5.2, row DOC57). ")
+    assert changelog[-1].count("The paragraph is 597 bytes and the section 3,763, under its 5,000 cap ") == 1
+    assert changelog[-1].isascii() and len(changelog[-1].encode("utf-8")) <= 600
+    assert changelog[-2].startswith("- v1.737 (2026-11-30): ")
+    note = read("research/production-lessons.md")
+    assert "how to run a pick with it." not in note
