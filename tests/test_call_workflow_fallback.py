@@ -247,15 +247,15 @@ def test_design_changelog_and_note_state_v1_735():
     # from v1.736 (row CHAIN2d) the v1.735 clause came second, after v1.736's; from v1.740 (row CHAIN3b) it is in
     # CHANGELOG.md alone
     assert "; v1.735, " not in status and "(row CHAIN2c)" not in status
-    assert re.findall(r"(?:\(|; )(v1\.\d+), ", status) == ["v1.740", "v1.739", "v1.738", "v1.737", "v1.736"]  # v1.740 (row CHAIN3b) leads
+    assert re.findall(r"(?:\(|; )(v1\.\d+), ", status) == ["v1.741", "v1.740", "v1.739", "v1.738", "v1.737"]  # v1.741 (row CHAIN3c) leads
     changelog = (ROOT / "CHANGELOG.md").read_text(encoding="utf-8").rstrip("\n").splitlines()
     [entry] = [line for line in changelog if line.startswith("- v1.735 ")]  # v1.736 (row CHAIN2d) follows it
     assert entry.startswith("- v1.735 (2026-11-29): spec, code and tests (7, row CHAIN2c). ")
     note = (ROOT / "research" / "production-lessons.md").read_text(encoding="utf-8")
     assert note.count(" and from v1.735 a step whose route fails falls back along its own task's ranked route, "
                       "the run line naming the route that answered. From v1.737 the README says how to run a "
-                      "pick with `Executor.call_workflow`. The change: a pick that obeys the policy and "
-                      "exclusions `select` obeys.\n") == 1  # v1.738 (row DOC57) names the subject
+                      "pick with `Executor.call_workflow`. From v1.739 `Router.select_workflow` takes the "
+                      "policy ") == 1  # v1.738 (row DOC57) names the subject; v1.741 (row CHAIN3c) the screen
     for text in [entry, status] + [x for x in seven.splitlines() if "v1.735" in x]:
         assert text.isascii() and len(text.encode("utf-8")) <= 6_000
     assert len(entry.encode("utf-8")) <= 600

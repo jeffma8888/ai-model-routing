@@ -146,11 +146,11 @@ def test_design_and_changelog_state_v1_736():
     status = design.splitlines()[2]
     # from v1.737 (row CHAIN2b) the v1.736 clause comes second, after v1.737's, and v1.733's ends the line; from
     # v1.738 (row DOC57) third, and v1.734's ends it; from v1.739 (row CHAIN3a) fourth, and v1.735's ends it;
-    # from v1.740 (row CHAIN3b) fifth, the last
-    assert ("(row CHAIN2b); v1.736, spec, code and tests: given `signals`, `Executor.call_workflow` refuses a "
-            "cascade of any step's task whose `id` is a registry model before any ID") in status
-    assert re.findall(r"(?:\(|; )(v1\.\d+), ", status) == ["v1.740", "v1.739", "v1.738", "v1.737", "v1.736"]
-    assert status.endswith("(row CHAIN2d); earlier versions are in CHANGELOG.md)")
+    # from v1.740 (row CHAIN3b) fifth, the last; from v1.741 (row CHAIN3c) it is in CHANGELOG.md alone, and
+    # v1.737's ends the line
+    assert "; v1.736, " not in status and "(row CHAIN2d)" not in status
+    assert re.findall(r"(?:\(|; )(v1\.\d+), ", status) == ["v1.741", "v1.740", "v1.739", "v1.738", "v1.737"]
+    assert status.endswith("(row CHAIN2b); earlier versions are in CHANGELOG.md)")
     changelog = (ROOT / "CHANGELOG.md").read_text(encoding="utf-8").rstrip("\n").splitlines()
     [entry] = [line for line in changelog if line.startswith("- v1.736 ")]  # v1.737 (row CHAIN2b) follows it
     assert entry.startswith("- v1.736 (2026-11-29): spec, code and tests (7, row CHAIN2d). ")
