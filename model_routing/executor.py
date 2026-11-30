@@ -19,7 +19,7 @@ from .budget import BudgetExceeded, BudgetLedger, billing_bound
 from .delegation import DELEGATE, INLINE, DelegationDecision
 from .procedures import Procedure
 from .providers import Provider, ProviderError
-from .router import (Policy, RouteDecision, Router, WorkflowDecision, _check_pin,
+from .router import (NoModelClearsBar, Policy, RouteDecision, Router, WorkflowDecision, _check_pin,
                      _check_prompt_tokens)
 from .stats import _SIDE_TOTALS
 
@@ -67,7 +67,8 @@ class AllModelsFailed(Exception):
 class WorkflowRun:
     """One run of a picked combination of step routes (DESIGN 7 v1.732).
 
-    ``routes`` is the chosen combination's ``(step, route)`` pairs, every one; ``results`` the
+    ``routes`` is the chosen combination's ``(step, route)`` pairs, every one, but that from v1.735 a step
+    that returned names the route that answered it, its own or a fallback (DESIGN 7 v1.735); ``results`` the
     :class:`CallResult` of each step that returned, in order; ``cost_usd`` the ``math.fsum`` of every
     attempt's cost, a failed step's included; ``failed_step`` and ``error`` the step whose
     :class:`AllModelsFailed` ended the run and that exception, else None.
@@ -554,6 +555,9 @@ class Executor:
         From v1.734 ``signals`` and ``procedures`` are taken as ``.call`` takes them, and a step whose route
         is a cascade of its task or the ``id`` of one of ``procedures`` runs as a pinned ``.call`` with them
         runs it, with no fallback, its records carrying the cascade or procedure keys (DESIGN 7 v1.734).
+        From v1.735 a step whose route fails falls back along its task's own ranked route, when that route
+        clears the task's bar, under its ``max_fallbacks``, and the run's ``routes`` name the route that
+        answered each step that returned (DESIGN 7 v1.735).
         """
         if not isinstance(decision, WorkflowDecision):
             raise ValueError(f"decision must be a WorkflowDecision, got {type(decision).__name__}")
@@ -617,6 +621,7 @@ class Executor:
         call_tags.update({"workflow": decision.workflow, "workflow_run": run_id})
         results: List[CallResult] = []
         costs: List[float] = []
+        ran: List[Tuple[str, str]] = []
         for step, route in routes:
             if isinstance(step_messages, Mapping):
                 messages = step_messages[step]
@@ -631,17 +636,52 @@ class Executor:
             routed = self.router.select(step, flavor=decision.flavor, prompt_tokens=size, pin_route=route,
                                         allow_below_bar=True, cascades=signals is not None,
                                         procedures=procedures)
-            routed = replace(routed, basis="workflow")
+            routed = replace(routed, basis="workflow",
+                             **self._step_fallbacks(step, route, decision.flavor, size, signals, procedures))
+            cascades = dict(step_cascades.get(step, {}))
+            if signals is not None:  # DESIGN 7 v1.735: .call's check of a routed cascade, before any call
+                by_id = {cascade.id: cascade for cascade in self.router.tasks[step].cascades}
+                for entry in routed.fallbacks:
+                    cascade = by_id.get(entry)
+                    if cascade is None:
+                        continue
+                    if cascade.signal not in signals or not callable(signals[cascade.signal]):
+                        raise ValueError(f"routed cascade {entry!r} needs a callable for its "
+                                         f"signal {cascade.signal!r} in signals")
+                    cascades[entry] = cascade
+            answered: List[str] = []
             try:
                 result = self._execute(step, routed, messages, dict(call_tags), check, (size, True),
-                                       step_cascades.get(step, {}), signals, by_proc)
+                                       cascades, signals, by_proc, answered=answered)
             except AllModelsFailed as exc:
                 costs.extend(attempt.cost_usd for attempt in exc.attempts)
-                return WorkflowRun(decision.workflow, run_id, routes, tuple(results), math.fsum(costs),
-                                   step, exc)
+                return WorkflowRun(decision.workflow, run_id, tuple(ran) + routes[len(ran):], tuple(results),
+                                   math.fsum(costs), step, exc)
             costs.extend(attempt.cost_usd for attempt in result.attempts)
             results.append(result)
-        return WorkflowRun(decision.workflow, run_id, routes, tuple(results), math.fsum(costs))
+            ran.append((step, answered[-1]))  # DESIGN 7 v1.735: the route that answered the step
+        return WorkflowRun(decision.workflow, run_id, tuple(ran), tuple(results), math.fsum(costs))
+
+    def _step_fallbacks(self, step: str, route: str, flavor: str, size: int, signals, procedures) -> dict:
+        """A workflow step's fallbacks from its task's own ranked route (DESIGN 7 v1.735).
+
+        The ``primary`` and then the ``fallbacks`` of an unpinned ``select`` of the step, its route left
+        out, at most the task's ``max_fallbacks``, when that ``select`` ranks a route over the task's bar;
+        none when ``max_fallbacks`` is 0, or the ``select`` raises ``NoModelClearsBar`` or ranks under the bar.
+        """
+        limit = self.router.tasks[step].max_fallbacks
+        if limit == 0:
+            return {}
+        try:
+            own = self.router.select(step, flavor=flavor, prompt_tokens=size, cascades=signals is not None,
+                                     procedures=procedures)
+        except NoModelClearsBar:
+            return {}
+        if own.below_bar:
+            return {}
+        fallbacks = tuple(entry for entry in (own.primary, *own.fallbacks) if entry != route)[:limit]
+        return {"fallbacks": fallbacks,
+                "below_bar_fallbacks": tuple(entry for entry in fallbacks if entry in own.below_bar_fallbacks)}
 
     def record_mode(self, decision, actual_mode: str, input_tokens: int,
                     tags: Optional[Mapping[str, str]] = None) -> dict:
@@ -683,7 +723,8 @@ class Executor:
                  shadow: Optional[str] = None,
                  pinned_by: Optional[str] = None,
                  policy_label: Optional[str] = None,
-                 session_id: Optional[str] = None) -> CallResult:
+                 session_id: Optional[str] = None,
+                 answered: Optional[List[str]] = None) -> CallResult:
         task = self.router.tasks[task_name]
         registry = self.router.registry
         call_id = self.id_factory()
@@ -725,7 +766,7 @@ class Executor:
         try:
             result = self._entries(task_name, decision, messages, validate, cascades, signals,
                                    procedures, task, registry, call_id, order, attempts, log,
-                                   scope, moves)
+                                   scope, moves, answered)
         except BudgetExceeded as exc:
             exc.attempts, exc.decision = tuple(attempts), decision
             raise
@@ -796,7 +837,8 @@ class Executor:
                                              size, model_id, pair=pair, policy_label=policy_label))
 
     def _entries(self, task_name, decision, messages, validate, cascades, signals, procedures,
-                 task, registry, call_id, order, attempts, log, scope, moves) -> CallResult:
+                 task, registry, call_id, order, attempts, log, scope, moves,
+                 answered: Optional[List[str]] = None) -> CallResult:
         moving = None  # DESIGN 7 v1.596: the last downgrade refusal while the call is moving
         for position, entry in enumerate(order):
             last = position == len(order) - 1
@@ -819,6 +861,8 @@ class Executor:
                 text = self._procedure(proc, messages, task, registry, validate, log, last,
                                        scope)
                 if text is not None:
+                    if answered is not None:  # DESIGN 7 v1.735: the entry that answered
+                        answered.append(entry)
                     return CallResult(call_id, text, entry, tuple(attempts), decision)
                 continue
             try:
@@ -831,6 +875,8 @@ class Executor:
                 moves.append({"entry": entry, "model": exc.model, "budget": exc.budget.name})
                 continue
             if result is not None:
+                if answered is not None:  # DESIGN 7 v1.735: the entry that answered
+                    answered.append(entry)
                 return result
         if moving is not None:
             raise moving

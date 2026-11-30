@@ -205,8 +205,9 @@ def test_a_failed_step_s_line_names_the_chosen_route_and_an_earlier_step_s_fallb
     assert run.routes == (("extract", "f/large"), ("check", "f/large"))
     with pytest.raises(ValueError, match="failed at step 'check'"):
         run.run_line(True)
-    # 0.00026 + 0.0145 at extract, then 0.0145 + 0.00026 at check: 0.03052
-    assert abs(run.cost_usd - 0.03052) < 1e-15
+    # 0.00026 + 0.0145 at extract, then 0.0145 + 0.00026 at check: 0.02952
+    assert run.cost_usd == math.fsum(r["cost_usd"] for r in monitor.records)
+    assert abs(run.cost_usd - 0.02952) < 1e-15
     assert combination(run, False) == {(("extract", "f/large"), ("check", "f/large")): (0, 1, run.cost_usd)}
 
 
