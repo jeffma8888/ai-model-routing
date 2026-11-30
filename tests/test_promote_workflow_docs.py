@@ -17,6 +17,8 @@ import inspect
 import json
 from pathlib import Path
 
+import pytest
+
 import test_call_workflow as plain
 import test_promote_workflow_cli as cli_tests
 from test_promote_workflow_cli import BOTH_MID, BOTH_NANO, NANO_MID, base, demo, run  # noqa: F401 (fixture)
@@ -162,7 +164,9 @@ def test_cheaper_is_read_from_each_combination_s_mean_cost_per_run_in_results(de
     argv[argv.index("--stats") + 1] = str(stats)
     code, out, _ = run(capsys, argv)
     data = json.loads(out)
-    assert code == 0 and data["current_mean_cost"] == mean(rows, both) and data["challenger_mean_cost"] == mean(rows, nano)
+    # approx: from 3.12 `sum` adds floats with compensation, the command's running sum does not (gates iter 616)
+    assert code == 0 and data["current_mean_cost"] == pytest.approx(mean(rows, both), rel=1e-12)
+    assert data["challenger_mean_cost"] == pytest.approx(mean(rows, nano), rel=1e-12)
     assert data["cheaper"] is True
     code, out, _ = run(capsys, base(demo, current=NANO_MID, challenger=BOTH_MID, margin="0.5") + ["--json"])
     assert code == 0 and json.loads(out)["cheaper"] is False
