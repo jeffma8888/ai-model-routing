@@ -4,7 +4,7 @@ Given a policy or exclusions, a step route that is the `id` of one of `procedure
 `select` screens a procedure: rule 1 and `allowed_routes` on its own ID, then its named model, if any,
 as a route, a model the registry lacks by its ID alone, failing closed. Without `procedures` a
 procedure route is screened by its ID alone, as at v1.739. Committed ahead of the code (v1.741 red
-commit), so each API test fails on v1.740 with a TypeError.
+commit), so each API test fails on v1.740 with a TypeError, and the signature test on its assertion.
 """
 
 import inspect
@@ -163,6 +163,7 @@ def test_within_a_procedure_step_its_own_id_comes_before_its_model_and_rule_1_be
     {"policy": Policy(allowed_families=("mid",))}, {"policy": Policy(allowed_families=("small", "mid"))},
     {"policy": Policy(allowed_routes=(RULES.id, "f/small", "f/mid"))}, {"exclude_models": ["f/small"]},
     {"exclude_models": [HEAVY.id]}, {"policy": Policy(region="eu"), "exclude_models": ["f/large"]},
+    {"policy": Policy(allowed_routes=(RULES.id, SHAPE.id, "f/mid"))},  # review iter-609 nit 3
 ])
 def test_a_procedure_step_is_refused_for_the_reason_select_gives_it(kwargs):
     pick = router()
@@ -192,6 +193,14 @@ def test_without_procedures_every_decision_is_v1_739s_and_without_a_rule_v1_711s
         base = pick.select_workflow(WF, flavor, **kwargs)
         for procedures in ((), [], unnamed):
             assert pick.select_workflow(WF, flavor, procedures=procedures, **kwargs) == base
+    # review iter-609 should-fix 2: v1.739's values, each procedure route screened by its ID alone
+    us = pick.select_workflow(WF, flavor, policy=Policy(region="us"))
+    assert reasons(us.candidates) == {"R": "region_unavailable", "S": "region_unavailable",
+                                      "G": "region_unavailable", "H": "region_unavailable", "A": None,
+                                      "C": "region_unavailable"} and name_of(us.chosen) == "A"
+    small = pick.select_workflow(WF, flavor, exclude_models=["f/small"])
+    assert reasons(small.candidates) == {"R": None, "S": None, "G": None, "H": None, "A": "excluded_model",
+                                         "C": None} and name_of(small.chosen) == "R"
     plain = pick.select_workflow(WF, flavor)
     assert set(reasons(plain.candidates).values()) == {None} and name_of(plain.chosen) == "R"
     for kwargs in ({}, {"policy": None}, {"exclude_models": ()}, {"policy": Policy()}):
@@ -203,6 +212,7 @@ def bad_procedures():
             ([RULES, "x"], "procedures must be a list or tuple of Procedure, got list"),
             (None, "procedures must be a list or tuple of Procedure, got NoneType"),
             ((RULES, RULES, SHAPE), "two procedures have the id 'proc:rules@v1+f/small'"),  # before SHAPE's clash
+            ((SHAPE, RULES, RULES), "registry model 'proc:shape@v1' has the id of a procedure"),  # one pass
             ([SHAPE], "registry model 'proc:shape@v1' has the id of a procedure")]
 
 
@@ -254,7 +264,9 @@ def test_the_spec_changelog_and_note_state_v1_741():
                       "(row CHAIN3c, which v1.741 below ships).\n") == 1
     mine = four[four.index("\n- v1.741 "):]
     for kept in ("in `call_workflow`'s words (7 v1.734)", "These checks run whether or not a `policy` or exclusions "
-                 "are given.", "a model the registry lacks by its ID alone, failing closed",
+                 "are given.", "a model the registry lacks by its ID alone, as v1.739 screens a cascade's "
+                 "model the registry lacks: a family, region or retention rule refuses it, failing closed, while "
+                 "exclusions that name neither ID, or `allowed_routes` that names both, admit it",
                  "`select-workflow` (10 v1.740) passes no `procedures`"):
         assert mine.count(kept) == 1, kept
     for line in mine.splitlines():
@@ -265,7 +277,8 @@ def test_the_spec_changelog_and_note_state_v1_741():
     assert changelog[-1].isascii() and len(changelog[-1].encode("utf-8")) <= 600
     assert changelog[-2].startswith("- v1.740 (2026-11-30): ")
     note = (ROOT / "research" / "production-lessons.md").read_text(encoding="utf-8")
-    assert note.count("and from v1.741 a procedure step is screened by its named model, so a pick obeys a tenant's "
-                      "rules as `select` does. The change: a challenger combination that replaces the pick only on "
+    assert note.count("and from v1.741, given `procedures`, a procedure step is screened by its named model, so a "
+                      "pick obeys a tenant's rules as `select` does. The change: a challenger combination that "
+                      "replaces the pick only on "
                       "paired whole runs.\n") == 1
     assert "The change: a pick that obeys the policy and exclusions `select` obeys." not in note
