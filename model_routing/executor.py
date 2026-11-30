@@ -542,7 +542,8 @@ class Executor:
 
     def call_workflow(self, decision, step_messages, *, tags: Optional[Dict[str, str]] = None,
                       validate=None, signals: Optional[Mapping] = None,
-                      procedures: Sequence[Procedure] = ()) -> WorkflowRun:
+                      procedures: Sequence[Procedure] = (), policy: Optional[Policy] = None,
+                      exclude_models: Iterable[str] = ()) -> WorkflowRun:
         """Run each step of a :class:`WorkflowDecision`'s chosen combination on its route (DESIGN 7 v1.732).
 
         ``step_messages`` is a mapping of each step to its messages or a callable
@@ -559,6 +560,10 @@ class Executor:
         clears the task's bar, under its ``max_fallbacks``, and the run's ``routes`` name the route that
         answered each step that returned (DESIGN 7 v1.735). From v1.736, given ``signals``, a cascade of any
         step's task whose ``id`` is a registry model is refused before any ID (DESIGN 7 v1.736).
+        From v1.742 ``policy`` and ``exclude_models`` are taken as ``.call`` takes them: a step route they bar is
+        refused before any ID, both go to each step's pinned and fallback ``select``, so a step falls back only onto
+        routes they allow, and under a policy whose ``label`` is not None every record of the run carries it as
+        ``policy`` (DESIGN 7 v1.742).
         """
         if not isinstance(decision, WorkflowDecision):
             raise ValueError(f"decision must be a WorkflowDecision, got {type(decision).__name__}")
@@ -604,6 +609,17 @@ class Executor:
                 raise ValueError(f"step {step!r} route {route!r} is a cascade that needs a callable for its "
                                  f"signal {cascade.signal!r} in signals")
             step_cascades[step] = {route: cascade}
+        if policy is not None and not isinstance(policy, Policy):  # DESIGN 7 v1.742: .call's words (select's)
+            raise ValueError(f"policy must be None or a Policy, got {type(policy).__name__}")
+        excluded = tuple(exclude_models)  # DESIGN 7 v1.742: read once, so a one-shot iterable serves every step
+        if policy is not None or excluded:  # DESIGN 7 v1.742: select_workflow's screen (4.8 v1.739 and v1.741)
+            for step, route in routes:
+                reason = self.router._step_route_rule(self.router.tasks[step], route, policy, set(excluded),
+                                                      by_proc)
+                if reason is not None:
+                    raise ValueError(f"step {step!r} route {route!r} is {reason} under this run's policy or "
+                                     f"exclusions")
+        label = None if policy is None else policy.label  # DESIGN 7 v1.742: on every record, as .call's (8.1 v1.642)
         if isinstance(step_messages, Mapping):
             if sorted(step_messages) != sorted(steps):
                 raise ValueError(f"step_messages must hold exactly the steps {steps}, "
@@ -641,11 +657,13 @@ class Executor:
             check = validate.get(step) if isinstance(validate, Mapping) else validate
             size = estimate_prompt_tokens(messages)
             # DESIGN 7 v1.732: a pin's rules 1 to 5h; v1.734: with .call's cascades and procedures
-            routed = self.router.select(step, flavor=decision.flavor, prompt_tokens=size, pin_route=route,
-                                        allow_below_bar=True, cascades=signals is not None,
-                                        procedures=procedures)
+            # DESIGN 7 v1.742: and with the run's exclusions and policy, as .call passes them
+            routed = self.router.select(step, flavor=decision.flavor, exclude_models=excluded, prompt_tokens=size,
+                                        pin_route=route, allow_below_bar=True, cascades=signals is not None,
+                                        procedures=procedures, policy=policy)
             routed = replace(routed, basis="workflow",
-                             **self._step_fallbacks(step, route, decision.flavor, size, signals, procedures))
+                             **self._step_fallbacks(step, route, decision.flavor, size, signals, procedures,
+                                                    policy, excluded))
             cascades = dict(step_cascades.get(step, {}))
             if signals is not None:  # DESIGN 7 v1.735: .call's check of a routed cascade, before any call
                 by_id = {cascade.id: cascade for cascade in self.router.tasks[step].cascades}
@@ -660,7 +678,7 @@ class Executor:
             answered: List[str] = []
             try:
                 result = self._execute(step, routed, messages, dict(call_tags), check, (size, True),
-                                       cascades, signals, by_proc, answered=answered)
+                                       cascades, signals, by_proc, policy_label=label, answered=answered)
             except AllModelsFailed as exc:
                 costs.extend(attempt.cost_usd for attempt in exc.attempts)
                 return WorkflowRun(decision.workflow, run_id, tuple(ran) + routes[len(ran):], tuple(results),
@@ -670,19 +688,21 @@ class Executor:
             ran.append((step, answered[-1]))  # DESIGN 7 v1.735: the route that answered the step
         return WorkflowRun(decision.workflow, run_id, tuple(ran), tuple(results), math.fsum(costs))
 
-    def _step_fallbacks(self, step: str, route: str, flavor: str, size: int, signals, procedures) -> dict:
+    def _step_fallbacks(self, step: str, route: str, flavor: str, size: int, signals, procedures,
+                        policy: Optional[Policy] = None, excluded: Tuple[str, ...] = ()) -> dict:
         """A workflow step's fallbacks from its task's own ranked route (DESIGN 7 v1.735).
 
         The ``primary`` and then the ``fallbacks`` of an unpinned ``select`` of the step, its route left
         out, at most the task's ``max_fallbacks``, when that ``select`` ranks a route over the task's bar;
         none when ``max_fallbacks`` is 0, or the ``select`` raises ``NoModelClearsBar`` or ranks under the bar.
+        From v1.742 that ``select`` gets the run's ``policy`` and exclusions, so it ranks only routes they allow.
         """
         limit = self.router.tasks[step].max_fallbacks
         if limit == 0:
             return {}
         try:
-            own = self.router.select(step, flavor=flavor, prompt_tokens=size, cascades=signals is not None,
-                                     procedures=procedures)
+            own = self.router.select(step, flavor=flavor, exclude_models=excluded, prompt_tokens=size,
+                                     cascades=signals is not None, procedures=procedures, policy=policy)
         except NoModelClearsBar:
             return {}
         if own.below_bar:
