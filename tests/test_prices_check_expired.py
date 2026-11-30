@@ -175,8 +175,9 @@ def test_design_states_v1_733_in_10_and_the_changelog_the_version():
             "from v1.733 (below, row PRICE1e);") in later
     assert "this command does not read" not in later
     [out] = [line for line in ten if line.startswith("  - Output on stdout: three `key: value` lines")]
-    assert out.endswith(" From v1.733 (below, row PRICE1e) the table has a fifth column, `price_valid_until`, and an "
-                        "`expired` flag, and that line is `no stale, undated or expired price`.")
+    assert out.count("otherwise the one line `no stale or undated price`. From v1.733 (below, row PRICE1e) the table "
+                     "has a fifth column, `price_valid_until`, and an `expired` flag, and that line is `no stale, undated "
+                     "or expired price`. With `--current`, ") == 1
     [codes] = [line for line in ten if line.startswith("- Exit codes: ")]
     assert ("on `prices --check` a listed stale, undated or (v1.733) expired price or a task whose primary changes "
             "(v1.730), ") in codes

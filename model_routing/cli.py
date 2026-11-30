@@ -394,7 +394,8 @@ def _build_parser() -> argparse.ArgumentParser:
     sw.add_argument("--stats", default="stats.json")
     sw.add_argument("--json", action="store_true")
 
-    pc = sub.add_parser("prices", help="list stale and undated prices and the routes a newer price file changes")
+    pc = sub.add_parser("prices", help="list stale, undated and expired prices and the routes a newer price file "
+                                       "changes")
     pc.add_argument("--check", action="store_true", required=True,
                     help="check the registry's price dates and, with --current, each task's route")
     pc.add_argument("--registry", default=None, metavar="PATH",
@@ -1271,8 +1272,15 @@ def _primary(router: Router, task: str, flavor: str) -> Optional[str]:
         return None
 
 
+def _price_flag(model, stale, expired) -> str:
+    """DESIGN 10 v1.733: `stale` or `undated`, then `expired`, joined by a comma, for each check the model fails."""
+    first = ["undated"] if model.price_as_of is None else ["stale"] if model.id in stale else []
+    return ",".join(first + (["expired"] if model.id in expired else []))
+
+
 def _cmd_prices(args) -> int:
-    """DESIGN 10 v1.730: every file read before anything is printed; exit 3 when a model or a task is listed."""
+    """DESIGN 10 v1.730: every file read before anything is printed; exit 3 when a model or a task is listed
+    (from v1.733 a model whose stated price end date has passed too)."""
     if args.current is None and any(value is not None for value in (args.flavor, args.tasks, args.stats, args.priors)):
         raise _BadInput("--flavor, --tasks, --stats and --priors need --current: prices --check reads them only to "
                         "compare each task's route at the two registries' prices")
@@ -1294,17 +1302,19 @@ def _cmd_prices(args) -> int:
             if pair[0] != pair[1]:
                 changed.append([name] + ["none" if p is None else p for p in pair])
     stale = {model.id for model in registry.stale_prices(day, args.max_age_days)}
-    flagged = [model for model in registry.models if model.id in stale or model.price_as_of is None]
+    expired = {model.id for model in registry.expired_prices(day)}   # v1.733: the list `select` warns from
+    flagged = [model for model in registry.models
+               if model.id in stale or model.price_as_of is None or model.id in expired]
     print(f"{'registry:':<10}{'the packaged models.json' if args.registry is None else args.registry}")
     print(f"{'today:':<10}{day.isoformat()}")
     print(f"{'max_age:':<10}{args.max_age_days} days")
     print()
     if flagged:
-        print(_table(["model", "price_as_of", "age_days", "flag"],
+        print(_table(["model", "price_as_of", "age_days", "price_valid_until", "flag"],
                      [[m.id, m.price_as_of or "-", "-" if m.price_as_of is None else m.price_age_days(day),
-                       "undated" if m.price_as_of is None else "stale"] for m in flagged]))
+                       m.price_valid_until or "-", _price_flag(m, stale, expired)] for m in flagged]))
     else:
-        print("no stale or undated price")
+        print("no stale, undated or expired price")
     if changed is not None:
         print()
         print(f"{'current:':<10}{args.current}")
@@ -1326,7 +1336,7 @@ def main(argv: Optional[List[str]] = None, *, today: Optional[date] = None) -> i
     v1.676 no pair can be chosen on ``select-pair``; from v1.603 ``promote``'s challenger is not
     admitted, from v1.661 a task of ``consensus-labels`` is under ``--min-agreement``, and from v1.721
     no combination of ``select-workflow``'s workflow is admitted, and from v1.730 ``prices --check``
-    listed a stale or undated price or a task whose primary changes),
+    listed a stale, undated or, from v1.733, expired price or a task whose primary changes),
     4 a budget refused a call (``demo --budgets``, v1.599).
 
     ``today`` dates the price expiry check of ``select``, from v1.676 ``select-pair``, ``delegate``

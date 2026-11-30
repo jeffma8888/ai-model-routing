@@ -608,15 +608,15 @@ A delegating harness's root and sub-agent models can be routed as a pair: `selec
 
 An agent's hand-offs can be checked against the advice: `Executor.record_mode` logs the mode `decide_delegation` advised beside the mode the agent took and the work's input size, and `model-routing report --log PATH --delegation [--tasks PATH]` gives per task and parent the share of advised hand-offs taken and the correlation of handing off with input size, flagging a share under a task's `"min_delegation_follow"` (`DESIGN.md` 4.2, 7, 8.3 and 10). For Harvey [under-delegation can be measured](research/production-lessons.md#under-delegation-is-a-failure-you-can-measure-and-depth-needs-a-cap).
 
-A scheduled job can check the prices themselves: `model-routing prices --check --registry PATH` lists, at `--today DAY` or the clock, each row of that `models.json`, the packaged one by default, whose `price_as_of`, else the file's `as_of`, is more than `--max-age-days` (default 90) days old, or that has no date, and with `--current FILE` each task whose `select` primary differs at that file's prices, exiting 3 when it lists any and 0 otherwise; at the default age the packaged prices, read on 2026-10-29, are listed from 2027-01-28 (`DESIGN.md` 4.1 and 10):
+A scheduled job can check the prices themselves: `model-routing prices --check --registry PATH` lists, at `--today DAY` or the clock, each row of that `models.json`, the packaged one by default, whose `price_as_of`, else the file's `as_of`, is more than `--max-age-days` (default 90) days old, that has no date, or whose `price_valid_until` has passed, and with `--current FILE` each task whose `select` primary differs at that file's prices, exiting 3 when it lists any and 0 otherwise; at the default age the packaged prices, read on 2026-10-29, are stale from 2027-01-28, and the price of `openai/gpt-5.6-sol`, stated valid through 2026-11-21, is listed from 2026-11-22 (`DESIGN.md` 4.1 and 10):
 
 ```text
-$ model-routing prices --check --today 2026-11-29
+$ model-routing prices --check --today 2026-11-21
 registry: the packaged models.json
-today:    2026-11-29
+today:    2026-11-21
 max_age:  90 days
 
-no stale or undated price
+no stale, undated or expired price
 ```
 
 ## Route each step of a workflow

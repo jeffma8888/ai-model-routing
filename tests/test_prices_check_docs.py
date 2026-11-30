@@ -173,7 +173,7 @@ def test_it_exits_3_when_it_lists_any_and_0_otherwise(files):
     # review iter-598 nit 2: a listed task alone exits 3, on a fresh, fully dated registry (as row T49's test)
     fresh = write(files["dir"] / "fresh.json", current_registry(b_in=2.0, b_out=8.0))
     code, out, _ = run(["prices", "--check", "--registry", fresh, "--today", DAY] + routes(files))
-    assert code == 3 and "no stale or undated price\n" in out and out.endswith("t1    v/a      v/b\n")
+    assert code == 3 and "no stale, undated or expired price\n" in out and out.endswith("t1    v/a      v/b\n")
 
 
 def test_the_packaged_prices_were_read_on_2026_10_29():
