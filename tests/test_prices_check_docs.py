@@ -258,13 +258,15 @@ def test_design_states_v1_731_in_5_2_and_10_and_the_changelog_the_version():
     # from v1.733 (row PRICE1e), whose own clause leads, v1.731's comes third
     assert ("; v1.731, docs and tests: `## Running it in production` ends "
             "with a sentence on `prices --check` and its transcript on the packaged prices, so the "
-            "section is 26,579 of its 30,000 bytes (row PRICE1d); v1.730, ") in status
+            "section is 26,579 of its 30,000 bytes (row PRICE1d); "  # v1.735 (row CHAIN2c): v1.730's left
+            "earlier versions are in CHANGELOG.md)") in status
     assert "(row CHAIN1i)" not in status and status.endswith("; earlier versions are in CHANGELOG.md)")
     # review iter-598 nit 4: five clauses, v1.731 to v1.727, so v1.726's left; from v1.732 (row CHAIN2) v1.732
     # to v1.728, so v1.727's left too; from v1.733 (row PRICE1e) v1.733 to v1.729, so v1.728's left too; from
-    # v1.734 (row CHAIN2a) v1.734 to v1.730, so v1.729's left too
+    # v1.734 (row CHAIN2a) v1.734 to v1.730, so v1.729's left too; from v1.735 (row CHAIN2c) v1.735 to v1.731, so
+    # v1.730's left too
     clauses = re.findall(r"(?:\(|; )(v1\.\d+), ", status)
-    assert clauses == ["v1.734", "v1.733", "v1.732", "v1.731", "v1.730"]
+    assert clauses == ["v1.735", "v1.734", "v1.733", "v1.732", "v1.731"]
 
 
 def test_design_states_v1_733_in_5_2_and_the_section_bytes():

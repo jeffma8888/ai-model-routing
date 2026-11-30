@@ -259,18 +259,22 @@ def test_design_and_changelog_state_v1_734():
                        "`.call_workflow(decision, step_messages, *, tags=None, validate=None, signals=None, "
                        "procedures=())` ") == 1
     assert "  - Tests (tests/test_call_workflow_routes.py): " in seven
-    assert seven.count("(row CHAIN2c).\n") == 2 and "(row CHAIN2a).\n" not in seven
+    # from v1.735 (row CHAIN2c) both clauses that named the row point to its bullet
+    assert seven.count("(from v1.735, below).\n") == 2 and "(row CHAIN2a).\n" not in seven
     four = design[design.index("### 4.8 "):design.index("## 5. ")]
     assert "  - Not in this version: a cascade or procedure step route (from v1.734, 7 v1.734) and a step's " \
-           "fallback, with the run line naming the route that answered (row CHAIN2c); " in four
+           "fallback, with the run line naming the route that answered (from v1.735, 7 v1.735); " in four
     status = design.splitlines()[2]
-    assert status.startswith("Status: v1.734, 2026-11-29 (v1.734, spec, code and tests: `Executor.call_workflow` "
-                             "also runs a step whose route is a cascade of its task or a procedure")
-    assert re.findall(r"(?:\(|; )(v1\.\d+), ", status) == ["v1.734", "v1.733", "v1.732", "v1.731", "v1.730"]
+    # from v1.735 (row CHAIN2c) the v1.734 clause comes second, after v1.735's
+    assert ("; v1.734, spec, code and tests: `Executor.call_workflow` "
+            "also runs a step whose route is a cascade of its task or a procedure") in status
+    assert re.findall(r"(?:\(|; )(v1\.\d+), ", status) == ["v1.735", "v1.734", "v1.733", "v1.732", "v1.731"]
     changelog = (ROOT / "CHANGELOG.md").read_text(encoding="utf-8").rstrip("\n").splitlines()
-    assert changelog[-1].startswith("- v1.734 (2026-11-29): spec, code and tests (4.8, 7, row CHAIN2a). ")
+    [entry] = [line for line in changelog if line.startswith("- v1.734 ")]  # v1.735 (row CHAIN2c) follows it
+    assert entry.startswith("- v1.734 (2026-11-29): spec, code and tests (4.8, 7, row CHAIN2a). ")
     note = (ROOT / "research" / "production-lessons.md").read_text(encoding="utf-8")
+    # from v1.735 (row CHAIN2c) the sentence goes on to a step's fallback, and the change is README's paragraph
     assert note.count(" From v1.734 a step's route may also be a cascade or a procedure, run as "
-                      "`Executor.call` runs one. The change: a step's fallback.\n") == 1
-    for text in [changelog[-1], status] + [x for x in seven.splitlines() if "v1.734" in x]:
+                      "`Executor.call` runs one, and from v1.735 ") == 1
+    for text in [entry, status] + [x for x in seven.splitlines() if "v1.734" in x]:
         assert text.isascii() and len(text.encode("utf-8")) <= 6_000
