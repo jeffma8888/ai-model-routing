@@ -215,13 +215,14 @@ def test_no_routing_path_reads_a_workflow_in_this_version():
     From v1.723 (row CHAIN1f) cli.py reads combinations in `calibrate` alone, to print those of the stats
     file it writes, so `select-workflow` and `_shown_products` still read neither name and cli.py never
     `workflow_candidates`. From v1.732 (row CHAIN2) executor.py reads a `WorkflowDecision`, in `call_workflow`,
-    and still never a combination itself."""
+    and still never a combination itself. From v1.743 (row CHAIN4a) promotion.py reads a `Workflow`, in
+    `pair_workflow_outcomes`, to check run lines as stats.py does, and never a combination's counts."""
     package = ROOT / "model_routing"
     readers = sorted(p.name for p in package.glob("*.py")
                      if p.name not in ("__init__.py", "tasks.py")
                      and ("Workflow" in p.read_text(encoding="utf-8")
                           or "load_workflows" in p.read_text(encoding="utf-8")))
-    assert readers == ["cli.py", "executor.py", "router.py", "stats.py"]
+    assert readers == ["cli.py", "executor.py", "promotion.py", "router.py", "stats.py"]
     combination_readers = sorted(p.name for p in package.glob("*.py")
                                  if p.name not in ("__init__.py", "stats.py")
                                  and ("workflow_candidates" in p.read_text(encoding="utf-8")

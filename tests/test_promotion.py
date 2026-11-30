@@ -340,5 +340,6 @@ def test_the_note_names_the_check_as_shipped():
 def test_the_module_adds_no_public_name_but_the_three_exports():
     public = sorted(name for name in vars(model_routing.promotion)
                     if not name.startswith("_") and name not in {"annotations", "math", "Mapping", "dataclass",
-                                                                  "NormalDist", "Optional"})
-    assert public == ["PromotionCheck", "pair_outcomes", "paired_promotion"]  # pair_outcomes v1.603
+                                                                  "NormalDist", "Optional", "Stats", "Workflow"})
+    # pair_outcomes v1.603; pair_workflow_outcomes v1.743 (row CHAIN4a), which imports Stats and Workflow
+    assert public == ["PromotionCheck", "pair_outcomes", "pair_workflow_outcomes", "paired_promotion"]

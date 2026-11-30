@@ -4,7 +4,9 @@ A route the Wilson bound admits may still do worse than the route it would repla
 items. `paired_promotion` compares the two routes' outcomes on the items both were graded on and
 says `promote`, `hold` or `insufficient_overlap`. It is advisory: it changes no route, stats or
 file, and it complements the task's bar, never replaces it. `pair_outcomes` reads the two
-mappings from outcome records as `calibrate --outcomes` writes them (v1.603).
+mappings from outcome records as `calibrate --outcomes` writes them (v1.603), and
+`pair_workflow_outcomes` two combinations' mappings from a workflow's run lines that carry an `item`
+(DESIGN 4.8 v1.743).
 """
 
 from __future__ import annotations
@@ -14,6 +16,9 @@ from collections.abc import Mapping
 from dataclasses import dataclass
 from statistics import NormalDist
 from typing import Optional
+
+from .stats import Stats, _add_run_line
+from .tasks import Workflow
 
 _PROMOTE = "promote"
 _HOLD = "hold"
@@ -158,6 +163,70 @@ def pair_outcomes(records, *, task, current, challenger, slice=None, dataset_sha
                                 else f" with dataset_sha256 {dataset_sha256}"))
         mappings.append(outcomes)
     return mappings[0], mappings[1], read[0]["dataset_sha256"]
+
+
+def _combination(name: str, workflow: Workflow, value) -> tuple:
+    """A combination of `workflow` as `(step, route)` pairs in its step order, checked (DESIGN 4.8 v1.743)."""
+    if not isinstance(value, (list, tuple)) or not all(
+            isinstance(pair, (list, tuple)) and len(pair) == 2 and all(_name(part) for part in pair)
+            for pair in value):
+        raise ValueError(f"{name} must be a list or tuple of (step, route) pairs of non-empty strings, "
+                         f"got {value!r}")
+    pairs = tuple((step, route) for step, route in value)
+    if tuple(step for step, _ in pairs) != workflow.steps:
+        raise ValueError(f"{name} must name each step of workflow {workflow.id!r} once, in its order "
+                         f"{list(workflow.steps)}, got {value!r}")
+    return pairs
+
+
+def pair_workflow_outcomes(rows, *, workflow, current, challenger):
+    """The current combination's and the challenger's outcome mappings, read from run lines.
+
+    `current` and `challenger` are combinations of `workflow`, `(step, route)` pairs in its step order. Every
+    row is checked first: a run line of `workflow` as `calibrate_from_results` checks one, and one of the two
+    combinations must carry an `item`; other rows are not read. An item one combination ran twice counts once
+    when its runs agree and raises when two disagree, and a combination with no run line raises `ValueError`
+    (DESIGN 4.8 v1.743). The two mappings are `paired_promotion`'s `current` and `challenger`.
+    """
+    if not isinstance(workflow, Workflow):
+        raise ValueError(f"workflow must be a Workflow, got {workflow!r}")
+    current = _combination("current", workflow, current)
+    challenger = _combination("challenger", workflow, challenger)
+    if current == challenger:
+        raise ValueError(f"current and challenger must differ, both are {list(current)!r}")
+    workflows = {workflow.id: workflow}
+    read = []
+    for position, row in enumerate(rows, start=1):
+        if not isinstance(row, dict):
+            raise ValueError(f"row {position} must be an object, got {row!r}")
+        if row.get("workflow") != workflow.id:
+            continue
+        try:
+            _add_run_line(Stats(), row, workflows)
+        except ValueError as exc:
+            raise ValueError(f"row {position}: {exc}") from None
+        pairs = tuple((entry["step"], entry["route"]) for entry in row["routes"])
+        if pairs not in (current, challenger):
+            continue
+        if "item" not in row:
+            name = "current" if pairs == current else "challenger"
+            raise ValueError(f"row {position} is a run of the {name} combination with no 'item', so it cannot "
+                             f"be paired: {row!r}")
+        read.append((pairs, row["item"], row["correct"]))
+    mappings = []
+    for name, combination in (("current", current), ("challenger", challenger)):
+        outcomes = {}
+        for pairs, item, correct in read:
+            if pairs != combination:
+                continue
+            if outcomes.setdefault(item, correct) is not correct:
+                raise ValueError(f"the {name} combination has conflicting outcomes for item {item!r} "
+                                 f"on workflow {workflow.id!r}")
+        if not outcomes:
+            raise ValueError(f"the {name} combination {list(combination)!r} has no run line of workflow "
+                             f"{workflow.id!r}")
+        mappings.append(outcomes)
+    return mappings[0], mappings[1]
 
 
 def paired_promotion(current, challenger, *, margin, cheaper=False, alpha=0.05,

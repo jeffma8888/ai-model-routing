@@ -29,6 +29,7 @@ _GRADE_NAMES = ("task", "item", "judge")  # DESIGN 4.3 v1.660
 _GRADE_TYPES = (str, bool, int)  # exact types: a float, null or a subclass is no grade
 _HEX = frozenset("0123456789abcdef")
 _RUN_LINE_KEYS = ("workflow", "routes", "correct", "cost_usd")  # DESIGN 4.8 v1.710, a run line's keys
+_RUN_LINE_ITEM = "item"  # DESIGN 4.8 v1.743: the one key a run line may carry beside them
 _RUN_FILE_KEYS = ("workflow", "routes", "successes", "trials", "cost_usd")  # a saved row's, in order
 
 
@@ -775,7 +776,7 @@ def _add_run_line(stats: Stats, row: dict, workflows: Optional[Mapping]) -> None
     missing = [key for key in _RUN_LINE_KEYS if key not in row]
     if missing:
         raise ValueError(f"a run line needs {', '.join(_RUN_LINE_KEYS)}; missing {missing}: {row!r}")
-    other = sorted(set(row) - set(_RUN_LINE_KEYS))
+    other = sorted(set(row) - set(_RUN_LINE_KEYS) - {_RUN_LINE_ITEM})
     if other:
         raise ValueError(f"a run line carries only {', '.join(_RUN_LINE_KEYS)}; also got {other}: {row!r}")
     workflow = workflows.get(row["workflow"]) if isinstance(row["workflow"], str) else None
@@ -804,6 +805,9 @@ def _add_run_line(stats: Stats, row: dict, workflows: Optional[Mapping]) -> None
     if not _is_cost(row["cost_usd"]):
         raise ValueError(f"a run line's 'cost_usd' must be a finite number >= 0, got "
                          f"{row['cost_usd']!r}: {row!r}")
+    if _RUN_LINE_ITEM in row and (not isinstance(row[_RUN_LINE_ITEM], str) or not row[_RUN_LINE_ITEM]):
+        raise ValueError(f"a run line's 'item' must be a non-empty string, got {row[_RUN_LINE_ITEM]!r}: "
+                         f"{row!r}")  # DESIGN 4.8 v1.743: it counts nothing, so a run counts as without it
     try:
         stats.add_workflow_runs(workflow.id, pairs, 1 if row["correct"] else 0, 1, row["cost_usd"])
     except ValueError as exc:  # review iter-573 should-fix 2: a summed cost past the largest float
@@ -834,7 +838,8 @@ def calibrate_from_results(rows: Iterable[dict], *, workflows: Optional[Mapping[
     key counts its items graded on two or more reruns and those graded alike (DESIGN 4.3 v1.667).
     A row that carries ``workflow`` is a run line, one whole run of a workflow in ``workflows`` (a
     mapping of id to ``Workflow``): its ``routes``, ``correct`` and ``cost_usd`` count under its
-    combination of step routes, never as a trial (DESIGN 4.8 v1.710).
+    combination of step routes, never as a trial (DESIGN 4.8 v1.710); it may carry ``item``, a non-empty
+    string that counts nothing, for ``pair_workflow_outcomes`` (DESIGN 4.8 v1.743).
     Every row is validated before the returned Stats exists, so a bad row anywhere
     raises ``ValueError``.
     """

@@ -37,7 +37,7 @@ from .delegation import DelegationDecision  # noqa: E402
 from .delegation_eval import evaluate_delegation  # noqa: E402
 from .procedures import Procedure, ProcedureLimitError, ProcedureResult, ProcedureRun  # noqa: E402
 from .budget import Budget, BudgetExceeded, BudgetLedger, billing_bound, load_budgets  # noqa: E402
-from .promotion import PromotionCheck, pair_outcomes, paired_promotion  # noqa: E402
+from .promotion import PromotionCheck, pair_outcomes, pair_workflow_outcomes, paired_promotion  # noqa: E402
 
 __version__ = "0.1.0"
 
@@ -59,7 +59,7 @@ __all__ = [
     "Budget", "BudgetLedger", "BudgetExceeded", "load_budgets", "billing_bound",
     "paired_promotion", "PromotionCheck", "item_outcomes", "pair_outcomes", "consensus_labels",
     "Workflow", "load_workflows", "WorkflowCandidate", "workflow_candidates", "WorkflowDecision",
-    "WorkflowRun",
+    "WorkflowRun", "pair_workflow_outcomes",
 ]
 
 
