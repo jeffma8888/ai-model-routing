@@ -257,7 +257,7 @@ def test_the_spec_changelog_and_note_state_v1_741():
     # CHAIN6a) v1.743's ends it, from v1.748 (row CHAIN6b) v1.744's and from v1.749 (row CHAIN6c) v1.745's
     assert status.startswith("Status: v1.752, 2026-11-30 (v1.752, ")  # v1.750 (row DEMO1) leads, v1.749 (row CHAIN6c) until then
     assert "; v1.741, " not in status and "(row CHAIN3c)" not in status
-    assert status.endswith("(row CHAIN6b); earlier versions are in CHANGELOG.md)")  # from v1.750 (row DEMO1) v1.746's
+    assert status.endswith("(row CHAIN6b); earlier versions are in CHANGELOG.md)")  # v1.746's from v1.750 (row DEMO1), v1.747's from v1.751, v1.748's from v1.752 (row DOC59b)
     four = design[design.index("\n### 4.8 "):design.index("\n## 5. Routing")]
     assert four.count("\n- v1.741 a procedure step route screened by its named model (row CHAIN3c, the last part "
                       "of row CHAIN3): ") == 1

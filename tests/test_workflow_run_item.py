@@ -188,7 +188,7 @@ def test_the_spec_changelog_and_docstring_state_v1_744():
     # until v1.750: v1.749 (row CHAIN6c) to v1.745; v1.750 (row DEMO1) to v1.746 until v1.751; from v1.751 (row DOC59a) v1.751 to v1.747
     assert re.findall(r"(?:\(|; )(v1\.\d+), ", status) == ["v1.752", "v1.751", "v1.750", "v1.749", "v1.748"]
     # until v1.747: from v1.746 (row CHAIN4d) v1.741's clause had left the line, which v1.742's (row CHAIN5) ended
-    assert status.endswith("(row CHAIN6b); earlier versions are in CHANGELOG.md)")  # from v1.750 (row DEMO1) v1.746's ends it
+    assert status.endswith("(row CHAIN6b); earlier versions are in CHANGELOG.md)")  # v1.746's from v1.750 (row DEMO1), v1.747's from v1.751, v1.748's from v1.752 (row DOC59b)
     assert status.isascii() and len(status.encode("utf-8")) <= 6_000
     seven = design[design.index("\n## 7. "):design.index("\n## 8. ")]
     start = seven.index("\n- v1.744 a run line with its item (row CHAIN4c, the second part of row CHAIN4, 7 v1.732, "
