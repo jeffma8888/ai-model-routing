@@ -178,7 +178,7 @@ def test_the_spec_and_changelog_state_v1_749():
     # from v1.754 (row DOC61) its clause has left the line, so it is in CHANGELOG.md alone and v1.750's ends it
     assert status.startswith("Status: v1.754, 2026-12-01 (v1.754, ")
     assert "; v1.749, spec, code and tests: `promote --workflow` takes " not in status and "(row CHAIN6c)" not in status
-    # from v1.753 (row DOC60) v1.748's clause has left the line, so v1.749's ends it
+    # from v1.753 (row DOC60) v1.748's clause has left the line, so v1.749's ended it until v1.754 (row DOC61)
     assert "; v1.748, " not in status and "(row CHAIN6b)" not in status
     assert status.endswith("(row DEMO1); earlier versions are in CHANGELOG.md)")
     ten = design[design.index("\n## 10. CLI"):design.index("\n## 11. Demo")]

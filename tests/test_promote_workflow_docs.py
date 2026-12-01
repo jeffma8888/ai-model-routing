@@ -264,7 +264,7 @@ def test_design_changelog_and_note_state_v1_746():
     assert "602 bytes held since v1.728 (row CHAIN4d)" not in design
     status = design.splitlines()[2]
     # until v1.747 it led; from v1.747 (row CHAIN6a) it comes second, and its line is the one before the last
-    assert status.startswith("Status: v1.754, 2026-12-01 (v1.754, ")  # v1.752 (row DOC59b) leads, v1.751 (row DOC59a) until then
+    assert status.startswith("Status: v1.754, 2026-12-01 (v1.754, ")  # v1.754 (row DOC61) leads, v1.753 (row DOC60) until then
     # until v1.751 its clause was the line's last; from v1.751 (row DOC59a) it has left the line, so it is in
     # CHANGELOG.md alone and v1.747's (row CHAIN6a) ends the line, from v1.752 (row DOC59b) v1.748's (row CHAIN6b)
     assert "; v1.746, " not in status and "(row CHAIN4d)" not in status

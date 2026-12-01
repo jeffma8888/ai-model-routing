@@ -334,7 +334,8 @@ def test_design_changelog_and_note_state_v1_748():
     status = design.splitlines()[2]
     # until v1.749 it led; from v1.749 (row CHAIN6c) it comes second and v1.745's ends the line; from v1.750 (row
     # DEMO1) third, and v1.746's ends the line
-    # from v1.753 (row DOC60) its clause has left the line, so it is in CHANGELOG.md alone and v1.749's ends it
+    # from v1.753 (row DOC60) its clause has left the line, so it is in CHANGELOG.md alone and v1.749's ends it,
+    # and from v1.754 (row DOC61) v1.750's
     assert "; v1.748, spec, code, docs and tests: `Executor.call_workflow` " not in status
     assert status.endswith("(row DEMO1); earlier versions are in CHANGELOG.md)") and "; v1.744, " not in status
     assert status.isascii() and len(status.encode("utf-8")) <= 6_000

@@ -42,6 +42,11 @@ def says(words):
     assert checks_paragraph(read("README.md")).count(words) == 1, words
 
 
+def files(root):
+    """Every file under ``root`` with its bytes, so a run that writes or changes one is seen (review iter-625 nit 6)."""
+    return {str(f.relative_to(root)): f.read_bytes() for f in sorted(root.rglob("*")) if f.is_file()}
+
+
 def refusal(challenger):
     return f"error: challenger {challenger.replace(',', ', ')} is not admitted on workflow demo_review: "
 
@@ -73,7 +78,7 @@ def test_promote_workflow_refuses_such_a_challenger_whatever_its_runs(tmp_path, 
     monkeypatch.chdir(tmp_path)
     run = runner(capsys)
     assert run(["demo", "--out", "./demo-run"])[0] == 0 and run(CALIBRATE.split())[0] == 0
-    before = sorted(p.name for p in (tmp_path / "demo-run").iterdir())
+    before = files(tmp_path)
     # `demo/atlas-mid` at both steps passes 59 of 60 runs, over the bar, and is refused as one model at both steps
     assert run(PROMOTE.split() + ["--current", PICK, "--challenger", MID] + REGISTRY) == (
         3, "", refusal(MID) + "generator\n")
@@ -84,7 +89,7 @@ def test_promote_workflow_refuses_such_a_challenger_whatever_its_runs(tmp_path, 
     # the rule and the admission, then stops at the pairing, since the demo's runs carry no `item` (row DEMO2)
     code, out, err = run(PROMOTE.split() + ["--current", MID, "--challenger", PICK] + REGISTRY)
     assert (code, out) == (2, "") and "with no 'item', so it cannot be paired" in err
-    assert sorted(p.name for p in (tmp_path / "demo-run").iterdir()) == before
+    assert files(tmp_path) == before
 
 
 def test_each_reads_families_from_its_registry_and_refuses_one_on_a_model_it_lacks(tmp_path, monkeypatch, capsys):
@@ -92,6 +97,7 @@ def test_each_reads_families_from_its_registry_and_refuses_one_on_a_model_it_lac
     monkeypatch.chdir(tmp_path)
     run = runner(capsys)
     assert run(["demo", "--out", "./demo-run"])[0] == 0 and run(CALIBRATE.split())[0] == 0
+    before = files(tmp_path)
     # without `--registry` the packaged registry lacks the demo's models: the pick the rule passes is refused too
     assert run(PROMOTE.split() + ["--current", MID, "--challenger", PICK]) == (
         3, "", refusal(PICK) + "generator_unknown\n")
@@ -105,6 +111,7 @@ def test_each_reads_families_from_its_registry_and_refuses_one_on_a_model_it_lac
     code, out, err = run(select.split() + REGISTRY)
     assert (code, err) == (0, "") and "chosen:    demo_extract=demo/birch-nano, demo_verify=demo/atlas-mid\n" in out
     assert read("README.md").count("$ model-routing " + select + " --registry demo-run/models.json\n") == 1
+    assert files(tmp_path) == before
 
 
 # ---- the cap and its room, and every other byte ---------------------------------------------------------------------

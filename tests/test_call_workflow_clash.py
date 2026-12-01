@@ -149,7 +149,7 @@ def test_design_and_changelog_state_v1_736():
     # from v1.740 (row CHAIN3b) fifth, the last; from v1.741 (row CHAIN3c) it is in CHANGELOG.md alone, and
     # v1.737's ends the line
     assert "; v1.736, " not in status and "(row CHAIN2d)" not in status
-    # until v1.750: v1.749 (row CHAIN6c) to v1.745; v1.750 (row DEMO1) to v1.746 until v1.751; from v1.751 (row DOC59a) v1.751 to v1.747; from v1.752 (row DOC59b) v1.752 to v1.748 from v1.753 (row DOC60) v1.753 to v1.749 and from v1.754 (row DOC61) v1.754 to v1.750
+    # until v1.750: v1.749 (row CHAIN6c) to v1.745; v1.750 (row DEMO1) to v1.746 until v1.751; from v1.751 (row DOC59a) v1.751 to v1.747; from v1.752 (row DOC59b) v1.752 to v1.748, from v1.753 (row DOC60) v1.753 to v1.749 and from v1.754 (row DOC61) v1.754 to v1.750
     assert re.findall(r"(?:\(|; )(v1\.\d+), ", status) == ["v1.754", "v1.753", "v1.752", "v1.751", "v1.750"]
     # until v1.747: from v1.746 (row CHAIN4d) v1.741's clause had left the line, which v1.742's (row CHAIN5) ended
     assert status.endswith("(row DEMO1); earlier versions are in CHANGELOG.md)")  # v1.746's from v1.750 (row DEMO1), v1.747's from v1.751, v1.748's from v1.752 (row DOC59b), v1.749's from v1.753 (row DOC60), v1.750's from v1.754 (row DOC61)

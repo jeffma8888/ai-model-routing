@@ -345,7 +345,7 @@ def test_the_spec_changelog_and_note_state_v1_743():
     # CHANGELOG.md alone and v1.744's ends the line, from v1.749 (row CHAIN6c) v1.745's, from v1.750 (row DEMO1) v1.746's
     # from v1.751 (row DOC59a) v1.747's and from v1.752 (row DOC59b) v1.748's
     assert "; v1.743, " not in status and status.endswith("(row DEMO1); earlier versions are in CHANGELOG.md)")
-    # until v1.750: v1.749 (row CHAIN6c) to v1.745; v1.750 (row DEMO1) to v1.746 until v1.751; from v1.751 (row DOC59a) v1.751 to v1.747; from v1.752 (row DOC59b) v1.752 to v1.748 from v1.753 (row DOC60) v1.753 to v1.749 and from v1.754 (row DOC61) v1.754 to v1.750
+    # until v1.750: v1.749 (row CHAIN6c) to v1.745; v1.750 (row DEMO1) to v1.746 until v1.751; from v1.751 (row DOC59a) v1.751 to v1.747; from v1.752 (row DOC59b) v1.752 to v1.748, from v1.753 (row DOC60) v1.753 to v1.749 and from v1.754 (row DOC61) v1.754 to v1.750
     assert re.findall(r"(?:\(|; )(v1\.\d+), ", status) == ["v1.754", "v1.753", "v1.752", "v1.751", "v1.750"]
     four_seven = design[design.index("\n### 4.7 "):design.index("\n### 4.8 ")]
     assert four_seven.count("\n- v1.743 (row CHAIN4a, 4.8 v1.743): `pair_workflow_outcomes` reads ") == 1

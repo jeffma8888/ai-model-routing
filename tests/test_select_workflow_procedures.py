@@ -255,7 +255,7 @@ def test_the_spec_changelog_and_note_state_v1_741():
     # from v1.743 (row CHAIN4a) third; v1.744 (row CHAIN4c) fourth; v1.745 (row CHAIN4b) fifth, the last; from
     # v1.746 (row CHAIN4d) it is in CHANGELOG.md alone, and v1.742's (row CHAIN5) ends the line; from v1.747 (row
     # CHAIN6a) v1.743's ends it, from v1.748 (row CHAIN6b) v1.744's and from v1.749 (row CHAIN6c) v1.745's
-    assert status.startswith("Status: v1.754, 2026-12-01 (v1.754, ")  # v1.750 (row DEMO1) leads, v1.749 (row CHAIN6c) until then
+    assert status.startswith("Status: v1.754, 2026-12-01 (v1.754, ")  # v1.754 (row DOC61) leads, v1.753 (row DOC60) until then
     assert "; v1.741, " not in status and "(row CHAIN3c)" not in status
     assert status.endswith("(row DEMO1); earlier versions are in CHANGELOG.md)")  # v1.746's from v1.750 (row DEMO1), v1.747's from v1.751, v1.748's from v1.752 (row DOC59b), v1.749's from v1.753 (row DOC60), v1.750's from v1.754 (row DOC61)
     four = design[design.index("\n### 4.8 "):design.index("\n## 5. Routing")]
