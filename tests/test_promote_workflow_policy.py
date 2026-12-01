@@ -92,6 +92,16 @@ def test_a_policy_file_refuses_the_challenger_with_its_reason(demo, capsys, name
     assert run(capsys, base(demo) + policy(demo, name)) == refused(NANO_MID, reason)
 
 
+def test_the_first_barred_step_gives_the_reason_and_on_one_step_the_exclusion_comes_first(demo, capsys):
+    """Review iter-626 should-fix 2: birch-nano then atlas-mid, each step barred by a different rule."""
+    assert run(capsys, base(demo) + ["--exclude", MID]) == refused(NANO_MID, "excluded_model")  # the second step
+    assert run(capsys, base(demo) + policy(demo, "birch-out")) == refused(NANO_MID, "policy_excluded")  # the first
+    assert run(capsys, base(demo) + ["--exclude", MID] + policy(demo, "birch-out")) == \
+        refused(NANO_MID, "policy_excluded")  # the first step's reason, though the second is excluded
+    assert run(capsys, base(demo) + ["--exclude", NANO] + policy(demo, "region")) == \
+        refused(NANO_MID, "excluded_model")  # rule 1 before the policy's rules on one step (4.8 v1.739)
+
+
 def test_the_screen_comes_before_the_rule_whatever_the_challenger_s_runs(demo, capsys):
     assert run(capsys, base(demo, BOTH_NANO)) == refused(BOTH_NANO, "generator")  # v1.749's rule
     assert run(capsys, base(demo, BOTH_NANO) + ["--exclude", NANO]) == refused(BOTH_NANO, "excluded_model")
@@ -210,6 +220,8 @@ def test_the_spec_and_changelog_state_v1_755():
                  "`Router._screen_rule`", "`excluded_model`, `policy_excluded`, `region_unavailable` or `zdr_required`",
                  "`error: challenger CHALLENGER is not admitted on workflow W: REASON`",
                  "whatever the challenger's runs and before the rule", "The current combination is not screened",
+                 "`steps_changed`, first in that order, never arises here",  # review iter-626 nit 2
+                 "the first step's reason given when both steps are barred",  # review iter-626 should-fix 2
                  "`--policy` without `--registry` reads the packaged registry", "so README is unchanged",
                  "  - Tests (tests/test_promote_workflow_policy.py): ",
                  "  - Not in this version: `promote --task --policy FILE --exclude MODEL` (row GATE2)."):
@@ -217,8 +229,8 @@ def test_the_spec_and_changelog_state_v1_755():
     for line in [status] + mine.splitlines():
         assert line.isascii() and len(line.encode("utf-8")) <= 6_000
     v745 = ten[ten.index("\n- v1.745 `promote --workflow W "):ten.index("\n- v1.749 `promote --workflow W ")]
-    for restated in ("a given `--workflows`, `--results` or `--current` (from v1.755 then `--exclude` and "
-                     "`--policy`, v1.755), the first in that order",
+    for restated in ("a given `--workflows`, `--results` or `--current` (then `--exclude` and `--policy`, from "
+                     "v1.755), the first in that order",  # review iter-626 nit 1: v1.755 named once
                      "until v1.755 passes `--policy` and `--exclude` to 4.8 v1.739's screen of it; "):
         assert v745.count(restated) == 1, restated
     v749 = ten[ten.index("\n- v1.749 `promote --workflow W "):start]

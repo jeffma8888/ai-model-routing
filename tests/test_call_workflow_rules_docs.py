@@ -190,8 +190,9 @@ def test_the_spec_changelog_and_status_state_v1_753():
                        "of its own after it says (row DOC60, 5.2 v1.753).") == 1
     assert "(row DOC60: the paragraph is 597 " not in design
     status = design.splitlines()[2]
-    # from v1.754 (row DOC61) its clause comes second
+    # from v1.754 (row DOC61) its clause came second, and from v1.755 (row CHAIN7) third (review iter-626 nit 3)
     assert status.startswith("Status: v1.755, 2026-12-01 (v1.755, ")
+    assert status.count("(row CHAIN7); v1.754, docs and tests: ") == 1
     assert status.count("(row DOC61); v1.753, docs and tests: README's workflow section ends with "
                         "a paragraph saying `Executor.call_workflow` takes the `policy` and `exclude_models` ") == 1
     assert status.count("which until now it did not say (row DOC60); v1.752, docs and tests: ") == 1
