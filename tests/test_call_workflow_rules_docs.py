@@ -1,0 +1,194 @@
+"""DESIGN 5.2 v1.753 (row DOC60, review iter-611 nit 2): README's `## Route each step of a workflow` ends with a
+paragraph saying that `Executor.call_workflow` takes the `policy` and `exclude_models` that `.call` takes (7 v1.742),
+refuses a chosen step route they bar before any call, falls back only onto routes they allow and tags every record
+with a policy's label. v1.737's paragraph on `Executor.call_workflow` is 597 of its 600 bytes, so the clause is a
+paragraph of its own, in the room 5.2 v1.752 states for it. Every other README byte keeps v1.752's.
+"""
+
+import hashlib
+import inspect
+import re
+from pathlib import Path
+
+import pytest
+from test_call_workflow_policy import FAMILY, LATER, MESSAGES, NAMED, PICK, WF, executor, router, rows
+from test_readme_production import cap_problems, paragraphs
+from test_readme_trim import (ADDED_V1_752, ADDED_V1_753, EXCLUDE_COMMAND_V1_752, PRODUCTION, README_SHA256_V1_751,
+                              README_SHA256_V1_752, RULES_BYTES_V1_753, RULES_LEAD_V1_753, WORKFLOWS, WORKFLOWS_CAP,
+                              WORKFLOW_CAP_V1_724, size, subsection, without_v1_752, without_v1_753,
+                              workflow_paragraphs)
+
+from model_routing import Executor, Policy, Router
+
+ROOT = Path(__file__).resolve().parents[1]
+PARAGRAPH = ("`Executor.call_workflow(decision, step_messages, policy=P, exclude_models=M)` takes the rules "
+             "`select-workflow` screens by as `.call` takes them: it refuses with `ValueError`, before any call, a "
+             "chosen step route they bar, which a pick made under the same rules never meets, and a step whose route "
+             "fails falls back only onto routes they allow. A policy's `label`, when it has one, tags every record of "
+             "the run as `policy` (`DESIGN.md` 7).")
+# 5.2 v1.752's room for the rows after this one: a clause for row DOC61 and row DEMO2's sentence and transcript
+DOC61_V1_752, DEMO2_V1_752 = 200, 2_000
+
+
+def read(name):
+    return (ROOT / name).read_text(encoding="utf-8")
+
+
+def says(words):
+    assert PARAGRAPH.count(words) == 1, words
+
+
+# ---- the paragraph, its place and its bytes ------------------------------------------------------------------------
+
+def test_the_paragraph_ends_the_section_right_after_v1_752_s_transcript():
+    text = read("README.md")
+    found = paragraphs(text, WORKFLOWS)
+    assert found[-1] == PARAGRAPH and found[-2].startswith("```text\n" + EXCLUDE_COMMAND_V1_752 + "\n")
+    assert found[-2].endswith("\n$ echo $?\n3\n```") and PARAGRAPH.startswith(RULES_LEAD_V1_753)
+    assert text.count(PARAGRAPH) == 1
+    assert text.count("\n$ echo $?\n3\n```\n\n" + PARAGRAPH + "\n\n## Evidence: held-out results on public data\n") == 1
+    assert len(PARAGRAPH.encode("utf-8")) == RULES_BYTES_V1_753 == 438 <= WORKFLOW_CAP_V1_724 == 600
+    assert ADDED_V1_753 == 438 + 2 == 440
+    assert PARAGRAPH.isascii() and "\u2014" not in PARAGRAPH and "\u2013" not in PARAGRAPH and "\n" not in PARAGRAPH
+    assert "v1." not in PARAGRAPH and PARAGRAPH.count("`DESIGN.md`") == 1 and PARAGRAPH.endswith("(`DESIGN.md` 7).")
+    # the helpers that read the section's last paragraphs still end with v1.748's paragraph on `checks`
+    assert workflow_paragraphs(text) == paragraphs(text, WORKFLOWS)[:-3]
+
+
+def test_v1_737_s_paragraph_has_no_room_for_the_clause():
+    text = read("README.md")
+    [executor_paragraph] = [p for p in workflow_paragraphs(text) if p.startswith("`Executor.call_workflow(decision, "
+                                                                                 "step_messages)` runs the pick of ")]
+    assert len(executor_paragraph.encode("utf-8")) == 597 and "policy" not in executor_paragraph
+    assert WORKFLOW_CAP_V1_724 - 597 == 3 < len("`policy` and `exclude_models`")
+
+
+# ---- each claim on the library -------------------------------------------------------------------------------------
+
+def test_it_takes_the_rules_select_workflow_screens_by_as_call_takes_them():
+    says("`Executor.call_workflow(decision, step_messages, policy=P, exclude_models=M)` takes the rules "
+         "`select-workflow` screens by as `.call` takes them")
+    params = inspect.signature(Executor.call_workflow).parameters
+    call = inspect.signature(Executor.call).parameters
+    pick = inspect.signature(Router.select_workflow).parameters
+    for name in ("policy", "exclude_models"):
+        assert params[name].kind is inspect.Parameter.KEYWORD_ONLY and params[name].default == call[name].default
+        assert name in pick
+    assert list(params)[:3] == ["self", "decision", "step_messages"]
+    # the section's opening says `select-workflow` screens each step route by them
+    assert paragraphs(read("README.md"), WORKFLOWS)[0].count(
+        "`--policy FILE` and `--exclude MODEL` screen each step route (") == 1
+
+
+def test_it_refuses_a_chosen_step_route_they_bar_before_any_call():
+    says("it refuses with `ValueError`, before any call, a chosen step route they bar")
+    r = router()
+    decision = r.select_workflow(WF)
+    assert decision.chosen.routes == PICK
+    ex, provider, monitor, drawn = executor(r)
+    with pytest.raises(ValueError, match="^" + re.escape("step 'extract' route 'f/pick' is excluded_model under this "
+                                                         "run's policy or exclusions") + "$"):
+        ex.call_workflow(decision, MESSAGES, exclude_models=("f/pick",))
+    assert (drawn, provider.calls, monitor.records) == ([], [], [])
+
+
+def test_a_pick_made_under_the_same_rules_never_meets_the_refusal():
+    says("which a pick made under the same rules never meets")
+    r = router()
+    for kwargs in ({"exclude_models": ("f/pick",)}, {"policy": FAMILY}, {"policy": NAMED}):
+        decision = r.select_workflow(WF, **kwargs)
+        ex, provider, _, _ = executor(r)
+        run = ex.call_workflow(decision, MESSAGES, **kwargs)
+        assert provider.calls and run.failed_step is None
+    assert r.select_workflow(WF, exclude_models=("f/pick",)).chosen.routes == LATER
+
+
+def test_a_step_whose_route_fails_falls_back_only_onto_routes_they_allow():
+    says("and a step whose route fails falls back only onto routes they allow")
+    r = router()
+    plain, plain_provider, _, _ = executor(r)
+    assert plain.call_workflow(r.select_workflow(WF), MESSAGES).routes == (("extract", "f/pick"), ("check", "f/barred"))
+    for kwargs in ({"policy": FAMILY}, {"exclude_models": ("f/barred",)}):
+        ex, provider, monitor, _ = executor(r)
+        run = ex.call_workflow(r.select_workflow(WF, **kwargs), MESSAGES, **kwargs)
+        assert [model for model, _ in provider.calls] == ["f/pick", "f/pick", "f/next"]
+        assert rows(monitor)[1:] == [("check", "f/pick", 0, False, "error"), ("check", "f/next", 1, True, "ok")]
+        assert "f/barred" not in run.results[1].decision.fallbacks
+
+
+def test_a_policy_s_label_when_it_has_one_tags_every_record_of_the_run():
+    says("A policy's `label`, when it has one, tags every record of the run as `policy`")
+    r = router()
+    ex, _, monitor, _ = executor(r)
+    ex.call_workflow(r.select_workflow(WF, policy=NAMED), MESSAGES, policy=NAMED)
+    assert NAMED.label == "tenant-a" and monitor.records
+    assert all(record["policy"] == "tenant-a" for record in monitor.records)
+    # `Policy()` has no label, and exclusions alone add no key
+    assert Policy().label is None
+    for kwargs in ({"policy": Policy()}, {"exclude_models": ("f/barred",)}):
+        ex, _, monitor, _ = executor(r)
+        ex.call_workflow(r.select_workflow(WF), MESSAGES, **kwargs)
+        assert monitor.records and all("policy" not in record for record in monitor.records)
+
+
+# ---- the cap and its room, and every other byte ---------------------------------------------------------------------
+
+def test_the_section_is_under_its_cap_with_the_room_v1_752_states_for_doc61_and_demo2():
+    text = read("README.md")
+    assert size(text, WORKFLOWS) == 6_539 == 6_099 + ADDED_V1_753 <= WORKFLOWS_CAP == 9_000
+    assert cap_problems(text, WORKFLOWS_CAP, WORKFLOWS) == []
+    room = WORKFLOWS_CAP - size(text, WORKFLOWS)
+    assert room == 2_461 >= DOC61_V1_752 + DEMO2_V1_752 == 2_200
+    assert ADDED_V1_753 <= WORKFLOW_CAP_V1_724 + 2 == 602
+    assert size(text, PRODUCTION) == 26_724
+
+
+def test_every_other_readme_byte_keeps_v1_752_s():
+    text = read("README.md")
+    v1_752 = without_v1_753(text)
+    assert len(text.encode("utf-8")) - len(v1_752.encode("utf-8")) == ADDED_V1_753
+    assert hashlib.sha256(v1_752.encode("utf-8")).hexdigest() == README_SHA256_V1_752
+    v1_751 = without_v1_752(text)
+    assert len(text.encode("utf-8")) - len(v1_751.encode("utf-8")) == ADDED_V1_752 + ADDED_V1_753
+    assert hashlib.sha256(v1_751.encode("utf-8")).hexdigest() == README_SHA256_V1_751
+
+
+# ---- the spec, the changelog and the Status line --------------------------------------------------------------------
+
+def test_the_spec_changelog_and_status_state_v1_753():
+    design = read("DESIGN.md")
+    five2 = subsection(design, "### 5.2 ")
+    [mine] = [line for line in five2.splitlines() if line.startswith("- v1.753 README workflow run rules (row DOC60, ")]
+    lines = five2.splitlines()
+    assert lines[lines.index(mine) - 1].startswith("- v1.752 README refusal transcript (row DOC59b, ")
+    for kept in ("ends with one paragraph of at most v1.724's 600 bytes, right after v1.752's transcript",
+                 "takes the rules `select-workflow` screens by (`--policy FILE` and `--exclude MODEL`, 10 v1.740)",
+                 "which a pick made under the same rules never meets, since its chosen combination passed that screen",
+                 "that a step whose route fails falls back only onto routes they allow",
+                 "`Policy()` has none, and exclusions alone add no key",
+                 "that paragraph is 597 of its 600 bytes (v1.738), so the clause does not fit it",
+                 "The paragraph is 438 bytes, so with its blank line it adds 440",
+                 "the section is 6,539 of its 9,000-byte cap (v1.752), 2,461 of room, which still holds the 200 bytes "
+                 "v1.752 states for row DOC61 and the 2,000 for row DEMO2, 2,200 in all",
+                 "the README less the paragraph and its blank line has v1.752's sha256",
+                 "Tests (tests/test_call_workflow_rules_docs.py)",
+                 "No package module, evidence file or README transcript changes."):
+        assert mine.count(kept) == 1, kept
+    assert mine.isascii() and "\u2014" not in mine and "\u2013" not in mine and len(mine.encode("utf-8")) <= 6_000
+    seven = design[design.index("\n## 7. "):design.index("\n## 8. ")]
+    assert seven.count("README's workflow paragraph does not say a step's fallback obeys them (review iter-611 nit 2: "
+                       "the paragraph is 597 of its 600 bytes, 5.2 v1.724 and v1.738), which from v1.753 a paragraph "
+                       "of its own after it says (row DOC60, 5.2 v1.753).") == 1
+    assert "(row DOC60: the paragraph is 597 " not in design
+    status = design.splitlines()[2]
+    assert status.startswith("Status: v1.753, 2026-12-01 (v1.753, docs and tests: README's workflow section ends with "
+                             "a paragraph saying `Executor.call_workflow` takes the `policy` and `exclude_models` ")
+    assert status.count("which until now it did not say (row DOC60); v1.752, docs and tests: ") == 1
+    assert re.findall(r"(?:\(|; )(v1\.\d+), ", status) == ["v1.753", "v1.752", "v1.751", "v1.750", "v1.749"]
+    assert status.endswith("(row CHAIN6c); earlier versions are in CHANGELOG.md)") and "(row CHAIN6b)" not in status
+    assert status.isascii() and len(status.encode("utf-8")) <= 6_000
+    changelog = read("CHANGELOG.md").rstrip("\n").splitlines()
+    assert changelog[-1].startswith("- v1.753 (2026-12-01): docs and tests (5.2, row DOC60). ")
+    assert changelog[-1].count("The section is 6,539 of its 9,000 bytes; every other README byte keeps v1.752's.") == 1
+    assert changelog[-1].isascii() and len(changelog[-1].encode("utf-8")) <= 600
+    assert changelog[-2].startswith("- v1.752 (2026-11-30): ")

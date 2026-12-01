@@ -175,10 +175,12 @@ def test_the_spec_and_changelog_state_v1_749():
     design = (ROOT / "DESIGN.md").read_text(encoding="utf-8")
     status = design.splitlines()[2]
     # until v1.750 it led; from v1.750 (row DEMO1) it comes second
-    assert status.startswith("Status: v1.752, 2026-11-30 (v1.752, ")
+    assert status.startswith("Status: v1.753, 2026-12-01 (v1.753, ")
     assert status.count("(row DEMO1); v1.749, spec, code and tests: `promote --workflow` takes "
                         "`--registry` and refuses a challenger combination whose checking step's route shares ") == 1
-    assert status.count("(row CHAIN6c); v1.748, ") == 1
+    # from v1.753 (row DOC60) v1.748's clause has left the line, so v1.749's ends it
+    assert "; v1.748, " not in status and "(row CHAIN6b)" not in status
+    assert status.endswith("(row CHAIN6c); earlier versions are in CHANGELOG.md)")
     ten = design[design.index("\n## 10. CLI"):design.index("\n## 11. Demo")]
     start = ten.index("\n- v1.749 `promote --workflow W --workflows FILE --results RESULTS --current STEP=ROUTE,... "
                       "--challenger STEP=ROUTE,... --margin M [--alpha A] [--registry PATH] [--tasks PATH] "
@@ -208,8 +210,8 @@ def test_the_spec_and_changelog_state_v1_749():
     changelog = (ROOT / "CHANGELOG.md").read_text(encoding="utf-8").rstrip("\n").splitlines()
     # from v1.750 (row DEMO1) each changelog line below is one further from the end
     # from v1.751 (row DOC59a) each changelog line below is one further from the end
-    assert changelog[-4].startswith("- v1.749 (2026-11-30): spec, code and tests (4.8, 10, row CHAIN6c, review "
+    assert changelog[-5].startswith("- v1.749 (2026-11-30): spec, code and tests (4.8, 10, row CHAIN6c, review "
                                     "iter-617 should-fix 1). `promote --workflow` applies 4.8 v1.747's rule to the "
                                     "challenger before its admission, ")
-    assert changelog[-4].isascii() and len(changelog[-4].encode("utf-8")) <= 600
-    assert changelog[-5].startswith("- v1.748 (2026-11-30): ")
+    assert changelog[-5].isascii() and len(changelog[-5].encode("utf-8")) <= 600
+    assert changelog[-6].startswith("- v1.748 (2026-11-30): ")

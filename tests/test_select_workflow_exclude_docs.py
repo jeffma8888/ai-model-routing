@@ -13,10 +13,11 @@ from pathlib import Path
 import pytest
 from test_readme import ECHO, block_parts, block_problems, runner
 from test_readme_production import cap_problems, paragraphs
-from test_readme_trim import (ADDED_V1_752, CHECKS_LEAD_V1_748, EXCLUDE_BLOCK_V1_752, EXCLUDE_BYTES_V1_752,
-                              EXCLUDE_COMMAND_V1_752, EXCLUDE_LEAD_V1_752, PRODUCTION, README_SHA256_V1_751,
-                              WORKFLOWS, WORKFLOWS_CAP, WORKFLOWS_CAP_V1_727, WORKFLOW_CAP_V1_724, size, subsection,
-                              without_v1_752)
+from test_readme_trim import (ADDED_V1_752, ADDED_V1_753, CHECKS_LEAD_V1_748, EXCLUDE_BLOCK_V1_752,
+                              EXCLUDE_BYTES_V1_752, EXCLUDE_COMMAND_V1_752, EXCLUDE_LEAD_V1_752, PRODUCTION,
+                              README_SHA256_V1_751, README_SHA256_V1_752, RULES_LEAD_V1_753, WORKFLOWS,
+                              WORKFLOWS_CAP, WORKFLOWS_CAP_V1_727, WORKFLOW_CAP_V1_724, size, subsection,
+                              without_v1_752, without_v1_753)
 
 from model_routing import NoModelClearsBar, Registry, Router, calibrate_from_results, load_records, load_tasks
 from model_routing import load_workflows, run_demo
@@ -56,10 +57,13 @@ def says(words):
 def test_the_sentence_then_the_transcript_end_the_section_right_after_the_paragraph_on_checks():
     text = read("README.md")
     found = paragraphs(text, WORKFLOWS)
-    assert found[-3].startswith(CHECKS_LEAD_V1_748) and found[-2] == SENTENCE and found[-1] == BLOCK
+    # from v1.753 (row DOC60) a paragraph follows the transcript and ends the section, which without_v1_753
+    # leaves out, so the sentence and the transcript end the section as at v1.752
+    assert found[-1].startswith(RULES_LEAD_V1_753)
+    assert found[-4].startswith(CHECKS_LEAD_V1_748) and found[-3] == SENTENCE and found[-2] == BLOCK
     assert text.count(SENTENCE) == 1 and text.count(BLOCK) == 1 and SENTENCE.startswith(EXCLUDE_LEAD_V1_752)
-    assert text.count("\n\n" + found[-3] + "\n\n" + SENTENCE + "\n\n" + BLOCK
-                      + "\n\n## Evidence: held-out results on public data\n") == 1
+    assert without_v1_753(text).count("\n\n" + found[-4] + "\n\n" + SENTENCE + "\n\n" + BLOCK
+                                      + "\n\n## Evidence: held-out results on public data\n") == 1
     assert len(SENTENCE.encode("utf-8")) == EXCLUDE_BYTES_V1_752 == 318 and SENTENCE.endswith(":")
     assert len(BLOCK.encode("utf-8")) == EXCLUDE_BLOCK_V1_752 == 841
     assert ADDED_V1_752 == 318 + 2 + 841 + 2 == 1_163
@@ -124,21 +128,28 @@ def test_the_exclusion_and_the_check_refuse_all_three_though_the_line_names_the_
 
 def test_the_section_is_under_the_cap_5_2_v1_752_raises_with_the_room_it_states():
     text = read("README.md")
-    assert size(text, WORKFLOWS) == 6_099 == 4_936 + ADDED_V1_752
-    assert WORKFLOWS_CAP_V1_727 == 5_000 < size(text, WORKFLOWS) <= WORKFLOWS_CAP == 9_000
+    # from v1.753 (row DOC60) a paragraph of DOC60's 602 bytes of room ends the section, which the bytes and the
+    # room below take out (without_v1_753), and the section with it is still under the cap v1.752 raises
+    v1_752 = without_v1_753(text)
+    assert size(v1_752, WORKFLOWS) == 6_099 == 4_936 + ADDED_V1_752
+    assert size(text, WORKFLOWS) == 6_539 == 6_099 + ADDED_V1_753 <= WORKFLOWS_CAP == 9_000
+    assert WORKFLOWS_CAP_V1_727 == 5_000 < size(v1_752, WORKFLOWS) <= WORKFLOWS_CAP == 9_000
     assert cap_problems(text, WORKFLOWS_CAP, WORKFLOWS) == []
-    assert cap_problems(text, WORKFLOWS_CAP_V1_727, WORKFLOWS) == [
+    assert cap_problems(v1_752, WORKFLOWS_CAP_V1_727, WORKFLOWS) == [
         f"`{WORKFLOWS}` is 6,099 bytes, over its 5,000-byte cap"]
-    room = WORKFLOWS_CAP - size(text, WORKFLOWS)
+    room = WORKFLOWS_CAP - size(v1_752, WORKFLOWS)
     assert room == 2_901 >= DOC60_V1_752 + DOC61_V1_752 + DEMO2_V1_752 == 602 + 200 + 2_000 == 2_802
+    assert ADDED_V1_753 <= DOC60_V1_752 and WORKFLOWS_CAP - size(text, WORKFLOWS) == 2_461
     assert size(text, PRODUCTION) == 26_724
 
 
 def test_every_other_readme_byte_keeps_v1_751s():
     text = read("README.md")
+    # from v1.753 (row DOC60) without_v1_752 reads through without_v1_753, so the paragraph it added is out too
     v1_751 = without_v1_752(text)
-    assert len(text.encode("utf-8")) - len(v1_751.encode("utf-8")) == ADDED_V1_752
+    assert len(text.encode("utf-8")) - len(v1_751.encode("utf-8")) == ADDED_V1_752 + ADDED_V1_753
     assert hashlib.sha256(v1_751.encode("utf-8")).hexdigest() == README_SHA256_V1_751
+    assert hashlib.sha256(without_v1_753(text).encode("utf-8")).hexdigest() == README_SHA256_V1_752
 
 
 # ---- the spec, the changelog and the Status line --------------------------------------------------------------------
@@ -169,15 +180,16 @@ def test_the_spec_changelog_and_status_state_v1_752():
         assert mine.count(kept) == 1, kept
     assert mine.isascii() and "\u2014" not in mine and "\u2013" not in mine and len(mine.encode("utf-8")) <= 6_000
     status = design.splitlines()[2]
-    assert status.startswith("Status: v1.752, 2026-11-30 (v1.752, docs and tests: README's workflow section ends with "
-                             "the demo's `select-workflow` under `--exclude demo/birch-nano`, ")
+    # until v1.753 its clause led the line; from v1.753 (row DOC60) it comes second
+    assert status.count("(row DOC60); v1.752, docs and tests: README's workflow section ends with the demo's "
+                       "`select-workflow` under `--exclude demo/birch-nano`, ") == 1
     assert status.count("so rows DOC60, DOC61 and DEMO2 fit (row DOC59b); v1.751, spec and tests: ") == 1
-    assert re.findall(r"(?:\(|; )(v1\.\d+), ", status) == ["v1.752", "v1.751", "v1.750", "v1.749", "v1.748"]
-    assert status.endswith("(row CHAIN6b); earlier versions are in CHANGELOG.md)") and "(row CHAIN6a)" not in status
+    assert re.findall(r"(?:\(|; )(v1\.\d+), ", status) == ["v1.753", "v1.752", "v1.751", "v1.750", "v1.749"]
+    assert status.endswith("(row CHAIN6c); earlier versions are in CHANGELOG.md)") and "(row CHAIN6b)" not in status
     assert status.isascii() and len(status.encode("utf-8")) <= 6_000
     changelog = read("CHANGELOG.md").rstrip("\n").splitlines()
-    assert changelog[-1].startswith("- v1.752 (2026-11-30): docs and tests (5.2, row DOC59b). ")
-    assert changelog[-1].count("The section's cap goes from 5,000 to 9,000 bytes, its room holding rows DOC60, "
+    assert changelog[-2].startswith("- v1.752 (2026-11-30): docs and tests (5.2, row DOC59b). ")
+    assert changelog[-2].count("The section's cap goes from 5,000 to 9,000 bytes, its room holding rows DOC60, "
                                "DOC61 and DEMO2; every other README byte keeps v1.751's.") == 1
-    assert changelog[-1].isascii() and len(changelog[-1].encode("utf-8")) <= 600
-    assert changelog[-2].startswith("- v1.751 (2026-11-30): ")
+    assert changelog[-2].isascii() and len(changelog[-2].encode("utf-8")) <= 600
+    assert changelog[-3].startswith("- v1.751 (2026-11-30): ")

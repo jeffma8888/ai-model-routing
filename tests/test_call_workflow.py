@@ -312,8 +312,8 @@ def test_design_and_changelog_state_v1_732():
     # from v1.739 (row CHAIN3a) v1.739 to v1.735; from v1.740 (row CHAIN3b) v1.740 to v1.736; from v1.741 (row
     # CHAIN3c) v1.741 to v1.737
     # from v1.742 (row CHAIN5) v1.742 to v1.738
-    # until v1.750: v1.749 (row CHAIN6c) to v1.745; v1.750 (row DEMO1) to v1.746 until v1.751; from v1.751 (row DOC59a) v1.751 to v1.747
-    assert re.findall(r"(?:\(|; )(v1\.\d+), ", status) == ["v1.752", "v1.751", "v1.750", "v1.749", "v1.748"]
+    # until v1.750: v1.749 (row CHAIN6c) to v1.745; v1.750 (row DEMO1) to v1.746 until v1.751; from v1.751 (row DOC59a) v1.751 to v1.747; from v1.752 (row DOC59b) v1.752 to v1.748 and from v1.753 (row DOC60) v1.753 to v1.749
+    assert re.findall(r"(?:\(|; )(v1\.\d+), ", status) == ["v1.753", "v1.752", "v1.751", "v1.750", "v1.749"]
     changelog = (ROOT / "CHANGELOG.md").read_text(encoding="utf-8")
     [line] = [x for x in changelog.splitlines() if x.startswith("- v1.732 ")]
     assert line.startswith("- v1.732 (2026-11-29): spec, code and tests (3, 4.8, 7, 8.1, row CHAIN2). ")
