@@ -185,10 +185,10 @@ def test_the_spec_changelog_and_docstring_state_v1_744():
     status = design.splitlines()[2]
     # from v1.745 (row CHAIN4b) second; from v1.749 (row CHAIN6c) it has left the line, so it is in CHANGELOG.md alone
     assert "; v1.744, " not in status and "(row CHAIN4c)" not in status
-    # until v1.750: v1.749 (row CHAIN6c) to v1.745; v1.750 (row DEMO1) to v1.746 until v1.751; from v1.751 (row DOC59a) v1.751 to v1.747; from v1.752 (row DOC59b) v1.752 to v1.748, from v1.753 (row DOC60) v1.753 to v1.749 and from v1.754 (row DOC61) v1.754 to v1.750
-    assert re.findall(r"(?:\(|; )(v1\.\d+), ", status) == ["v1.754", "v1.753", "v1.752", "v1.751", "v1.750"]
+    # until v1.750: v1.749 (row CHAIN6c) to v1.745; v1.750 (row DEMO1) to v1.746 until v1.751; from v1.751 (row DOC59a) v1.751 to v1.747; from v1.752 (row DOC59b) v1.752 to v1.748, from v1.753 (row DOC60) v1.753 to v1.749 from v1.754 (row DOC61) v1.754 to v1.750 and from v1.755 (row CHAIN7) v1.755 to v1.751
+    assert re.findall(r"(?:\(|; )(v1\.\d+), ", status) == ["v1.755", "v1.754", "v1.753", "v1.752", "v1.751"]
     # until v1.747: from v1.746 (row CHAIN4d) v1.741's clause had left the line, which v1.742's (row CHAIN5) ended
-    assert status.endswith("(row DEMO1); earlier versions are in CHANGELOG.md)")  # v1.746's from v1.750 (row DEMO1), v1.747's from v1.751, v1.748's from v1.752 (row DOC59b), v1.749's from v1.753 (row DOC60), v1.750's from v1.754 (row DOC61)
+    assert status.endswith("(row DOC59a); earlier versions are in CHANGELOG.md)")  # v1.746's from v1.750 (row DEMO1), v1.747's from v1.751, v1.748's from v1.752 (row DOC59b), v1.749's from v1.753 (row DOC60), v1.750's from v1.754 (row DOC61), v1.751's from v1.755 (row CHAIN7)
     assert status.isascii() and len(status.encode("utf-8")) <= 6_000
     seven = design[design.index("\n## 7. "):design.index("\n## 8. ")]
     start = seven.index("\n- v1.744 a run line with its item (row CHAIN4c, the second part of row CHAIN4, 7 v1.732, "
@@ -215,9 +215,10 @@ def test_the_spec_changelog_and_docstring_state_v1_744():
     # (row CHAIN6b) and v1.749 (row CHAIN6c) one more each
     # from v1.750 (row DEMO1) each changelog line below is one further from the end
     # from v1.751 (row DOC59a) each changelog line below is one further from the end
-    assert changelog[-11].startswith("- v1.744 (2026-11-30): spec, code and tests (7, row CHAIN4c). "
+    # from v1.755 (row CHAIN7) each changelog line below is one further from the end
+    assert changelog[-12].startswith("- v1.744 (2026-11-30): spec, code and tests (7, row CHAIN4c). "
                                     "`WorkflowRun.run_line` takes keyword-only `item`")
-    assert changelog[-11].isascii() and len(changelog[-11].encode("utf-8")) <= 600
-    assert changelog[-12].startswith("- v1.743 (2026-11-30): ")
+    assert changelog[-12].isascii() and len(changelog[-12].encode("utf-8")) <= 600
+    assert changelog[-13].startswith("- v1.743 (2026-11-30): ")
     doc = inspect.getdoc(WorkflowRun.run_line)
     assert "``item``" in doc and "(DESIGN 7 v1.744)" in doc
