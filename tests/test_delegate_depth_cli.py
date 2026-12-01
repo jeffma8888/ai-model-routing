@@ -1,0 +1,232 @@
+"""DESIGN 13.7, 13.5 and 5.2 v1.762 (row DEL3a): `model-routing delegate --depth N` and README's paragraph on the cap.
+
+`--depth N`, an integer of at least 0 checked as the arguments are parsed, so before any file is read, passes `depth=N`
+to `decide_delegation` (13.1 v1.691); the eight text lines gain a ninth, `depth`, after `delegate_quality_lb`, and
+`--json` holds the `depth` key, as `DelegationDecision.to_dict()` does for a stated depth (13.6 v1.691); without it every
+output keeps its v1.761 bytes. At or past the task's `max_delegation_depth` the reason is `depth_cap` when the parent may
+work inline at the bar, else the command exits 3 (13.5 v1.691).
+
+The fixture is tests/test_output_reread_share_cli.py's, with the task's cap rewritten: cheap 1/2, mid 3/6 and best 10/20
+USD per 1M tokens, best (99 of 100) and mid (95 of 100) clearing the 0.8 bar at `min_samples` 30 and cheap (70 of 100)
+under it, C = 20,000, B = 300 and R = 200. Uncapped, the parent best hands the work to mid, `delegate_cheaper` at 0.020900
+against 0.255000 inline (tests/test_brief_output_tokens_cli.py works both by hand), and the parent cheap hands it to mid,
+`parent_below_bar`.
+"""
+
+import dataclasses
+import json
+from pathlib import Path
+
+import pytest
+
+from model_routing import NoModelClearsBar, Router, main
+from model_routing.cli import _candidate_table
+from test_output_reread_share import TASK, decide, plain_router
+from test_output_reread_share_cli import TEXT_KEYS, delegate_args, delegate_files  # noqa: F401  (a fixture)
+from test_readme_production import PRODUCTION, PRODUCTION_CAP, cap_problems, paragraphs, size
+from test_readme_trim import ADDED_V1_762, DEPTH_LEAD, FOLLOW_LEAD, LATER, PAIR_LEAD, without_later
+
+ROOT = Path(__file__).resolve().parents[1]
+SENTENCE = ("A task's `\"max_delegation_depth\"` caps how deep hand-offs go: at `depth=N` (`delegate --depth N`) at or past "
+            "it, `decide_delegation` advises inline, reason `depth_cap`, if the parent may do the work at the bar, else "
+            "refuses (`DESIGN.md` 13.5).")
+SECTION_V1_761, WITHOUT_LATER_V1_761 = 26_724, 18_426
+
+
+def capped(files, cap):
+    """Rewrite the fixture's tasks file with the task's `max_delegation_depth` set to `cap`."""
+    task = dataclasses.asdict(plain_router().tasks[TASK])
+    task["max_delegation_depth"] = cap
+    files["tasks"].write_text(json.dumps({"tasks": [task]}), encoding="utf-8")
+    return files
+
+
+def router_at(cap):
+    """The fixture's router with the task's cap set, for the API's decision."""
+    plain = plain_router()
+    task = dataclasses.replace(plain.tasks[TASK], max_delegation_depth=cap)
+    return Router(plain.registry, {TASK: task}, plain.stats)
+
+
+def run(capsys, args):
+    code = main(args)
+    captured = capsys.readouterr()
+    return code, captured.out, captured.err
+
+
+def text_lines(out):
+    return dict(line.split(":", 1) for line in out.splitlines())
+
+
+# --- 13.7 v1.762: under the cap and with no cap the decision is the uncapped one, with its depth ----------------------
+
+@pytest.mark.parametrize("cap,depth", [(None, 0), (None, 3), (2, 0), (2, 1)])
+def test_under_the_cap_or_with_none_the_depth_reaches_the_api_and_moves_nothing_else(delegate_files, capsys, cap, depth):
+    files = capped(delegate_files, cap)
+    code, out, err = run(capsys, delegate_args(files, "--json", "--depth", str(depth)))
+    assert (code, err) == (0, "")
+    got = json.loads(out)
+    assert got == decide(router_at(cap), "fiction/best", depth=depth).to_dict()
+    assert list(got)[-1] == "depth" and got["depth"] == depth
+    plain = decide(plain_router(), "fiction/best").to_dict()
+    assert {k: v for k, v in got.items() if k != "depth"} == plain
+    assert (got["mode"], got["model"], got["reason"]) == ("delegate", "fiction/mid", "delegate_cheaper")
+
+
+@pytest.mark.parametrize("cap,depth", [(None, 0), (2, 1)])
+def test_the_text_output_gains_a_ninth_line_depth_after_delegate_quality_lb(delegate_files, capsys, cap, depth):
+    files = capped(delegate_files, cap)
+    code, without, _ = run(capsys, delegate_args(files))
+    assert code == 0 and [line.split(":", 1)[0] for line in without.splitlines()] == TEXT_KEYS
+    code, out, err = run(capsys, delegate_args(files, "--depth", str(depth)))
+    assert (code, err) == (0, "")
+    assert [line.split(":", 1)[0] for line in out.splitlines()] == TEXT_KEYS + ["depth"]
+    # the key, a colon and spaces to the value's column, as the eight lines do
+    assert out == without + f"depth:               {depth}\n"
+    assert len("depth:               ") == len("delegate_quality_lb: ")
+
+
+# --- 13.5 v1.691 on the command line: at or past the cap ------------------------------------------------------------
+
+@pytest.mark.parametrize("cap,depth", [(0, 0), (2, 2), (2, 5)])
+def test_at_or_past_the_cap_a_parent_that_clears_works_inline_with_depth_cap(delegate_files, capsys, cap, depth):
+    files = capped(delegate_files, cap)
+    code, out, err = run(capsys, delegate_args(files, "--json", "--depth", str(depth)))
+    assert (code, err) == (0, "")
+    got = json.loads(out)
+    assert got == decide(router_at(cap), "fiction/best", depth=depth).to_dict()
+    assert (got["mode"], got["model"], got["reason"], got["below_bar"]) == ("inline", "fiction/best", "depth_cap", False)
+    assert got["depth"] == depth
+    # the delegate's select, both costs and both bounds are the uncapped ones (13.5 v1.691)
+    plain = decide(plain_router(), "fiction/best").to_dict()
+    for key in ("inline_allowed", "inline_cost_usd", "delegate_cost_usd", "parent_quality_lb", "delegate_quality_lb",
+                "route"):
+        assert got[key] == plain[key], key
+    code, out, _ = run(capsys, delegate_args(files, "--depth", str(depth)))
+    lines = text_lines(out)
+    assert code == 0 and [k for k in lines] == TEXT_KEYS + ["depth"]
+    assert (lines["mode"].strip(), lines["reason"].strip(), lines["below_bar"].strip()) == ("inline", "depth_cap", "false")
+    assert (lines["inline_cost_usd"].strip(), lines["delegate_cost_usd"].strip()) == ("0.255000", "0.020900")
+    assert lines["depth"].strip() == str(depth)
+
+
+def test_at_the_cap_a_parent_under_the_bar_exits_three_naming_depth_cap(delegate_files, capsys):
+    files = capped(delegate_files, 1)
+    code, out, err = run(capsys, delegate_args(files, "--depth", "0", parent="fiction/cheap"))
+    assert code == 0 and text_lines(out)["reason"].strip() == "parent_below_bar"
+    code, out, err = run(capsys, delegate_args(files, "--depth", "1", parent="fiction/cheap"))
+    assert code == 3 and out == ""
+    lines = err.splitlines()
+    assert lines[0] == ("error: no way to do task 'review' (depth_cap): depth 1 is at or past the task's "
+                        "max_delegation_depth 1, and the parent may not do it inline at the bar")
+    # the API's refusal, and the delegate's candidate table after it, as on every exit 3 of the command
+    with pytest.raises(NoModelClearsBar) as refused:
+        decide(router_at(1), "fiction/cheap", depth=1)
+    assert lines[0] == f"error: {refused.value}"
+    assert "\n".join(lines[1:]).startswith(_candidate_table(refused.value.candidates))
+    assert [c.model_id for c in refused.value.candidates if c.model_id == "fiction/mid"] == ["fiction/mid"]
+
+
+def test_without_depth_every_output_keeps_its_bytes_a_cap_read_at_depth_0_included(delegate_files, capsys):
+    files = capped(delegate_files, None)
+    for flag in ((), ("--json",)):
+        code, out, _ = run(capsys, delegate_args(files, *flag))
+        assert code == 0 and "depth" not in out
+    assert json.loads(run(capsys, delegate_args(files, "--json"))[1]) == decide(plain_router(), "fiction/best").to_dict()
+    # a cap of 0 binds at the depth None counts as, and no depth line or key is printed
+    files = capped(delegate_files, 0)
+    code, out, _ = run(capsys, delegate_args(files))
+    assert code == 0 and [line.split(":", 1)[0] for line in out.splitlines()] == TEXT_KEYS
+    assert text_lines(out)["reason"].strip() == "depth_cap"
+    got = json.loads(run(capsys, delegate_args(files, "--json"))[1])
+    assert "depth" not in got and got == decide(router_at(0), "fiction/best").to_dict()
+
+
+# --- 13.7 v1.762: a bad depth is a usage error before any file is read ----------------------------------------------
+
+@pytest.mark.parametrize("value", ["-1", "x", "1.5", "", "nan"])
+def test_a_bad_depth_exits_two_with_one_error_line_before_any_file_is_read(tmp_path, capsys, value):
+    missing = {"registry": tmp_path / "none.json", "tasks": tmp_path / "none-tasks.json",
+               "stats": tmp_path / "none-stats.json", "priors": tmp_path / "none-priors.json"}
+    code, out, err = run(capsys, delegate_args(missing, "--depth", value))
+    lines = err.splitlines()
+    assert code == 2 and out == ""
+    assert lines[0].startswith("usage: ")
+    assert sum(line.startswith("error: ") for line in lines) == 1
+    assert lines[-1] == f"error: argument --depth: must be an integer >= 0, got {value!r}"
+    # a good depth on the same missing files fails on the registry, so the depth was checked first
+    code, _, err = run(capsys, delegate_args(missing, "--depth", "0"))
+    assert code == 2 and "--depth" not in err and "none.json" in err
+
+
+def test_the_help_names_the_option_and_the_task_key(capsys):
+    with pytest.raises(SystemExit) as raised:
+        main(["delegate", "--help"])
+    assert raised.value.code == 0
+    out = capsys.readouterr().out
+    assert "--depth N" in out and "max_delegation_depth" in out
+
+
+# --- 5.2 v1.762: README's paragraph -----------------------------------------------------------------------------------
+
+def test_readme_states_the_cap_once_between_the_pair_and_follow_paragraphs():
+    text = (ROOT / "README.md").read_text(encoding="utf-8")
+    found = paragraphs(text, PRODUCTION)
+    assert text.count(SENTENCE) == 1 and found.count(SENTENCE) == 1 and SENTENCE.startswith(DEPTH_LEAD)
+    at = found.index(SENTENCE)
+    assert found[at - 1].startswith(PAIR_LEAD) and found[at + 1].startswith(FOLLOW_LEAD)
+    assert len(SENTENCE.encode("utf-8")) == 243 and ADDED_V1_762 == 245
+    assert SENTENCE.isascii() and "\u2014" not in SENTENCE and "\u2013" not in SENTENCE and "v1." not in SENTENCE
+    for name in ('`"max_delegation_depth"`', "`depth=N`", "`delegate --depth N`", "`decide_delegation`", "`depth_cap`"):
+        assert SENTENCE.count(name) == 1, name
+    assert LATER[-1] == (DEPTH_LEAD, ADDED_V1_762) and len(LATER) == 14
+
+
+def test_the_section_takes_the_paragraph_under_its_cap_and_less_later_keeps_its_bytes():
+    text = (ROOT / "README.md").read_text(encoding="utf-8")
+    before = text.replace(SENTENCE + "\n\n", "", 1)
+    assert before != text
+    assert size(text, PRODUCTION) == SECTION_V1_761 + ADDED_V1_762 == 26_969 <= PRODUCTION_CAP == 30_000
+    assert size(before, PRODUCTION) == SECTION_V1_761
+    assert PRODUCTION_CAP - size(text, PRODUCTION) == 3_031 and cap_problems(text, PRODUCTION_CAP, PRODUCTION) == []
+    assert size(without_later(text), PRODUCTION) == WITHOUT_LATER_V1_761 == 18_426
+
+
+# --- the spec and the changelog -------------------------------------------------------------------------------------
+
+def test_design_states_v1_762_in_13_5_13_7_and_5_2_and_the_changelog_once():
+    design = (ROOT / "DESIGN.md").read_text(encoding="utf-8")
+    five = design[design.index("\n### 13.5 "):design.index("\n### 13.6 ")]
+    seven = design[design.index("\n### 13.7 CLI\n"):design.index("\n### 13.8 ")]
+    two = design[design.index("\n### 5.2 "):design.index("\n### 5.3 ")]
+    assert five.count("Not in this version: a `--depth` option of `model-routing delegate` (13.7) and a README sentence, "
+                      "both from v1.762 below, and a depth key in a 13.9 point, which v1.762 leaves out\n") == 1
+    assert "a depth key in a 13.9 point and a README sentence" not in design
+    [mine] = [line for line in five.splitlines() if line.startswith("- v1.762 (row DEL3a; 13.7 and 5.2 v1.762): ")]
+    for kept in ("A 13.9 point still takes no depth key", "`rg max_delegation_depth evidence` finds none",
+                 "so a key would change no committed cell", "Rows 1 to 7 and the cap decide as at v1.761"):
+        assert mine.count(kept) == 1, kept
+    assert "[--exclude MODEL ...] [--policy FILE] [--depth N] [--registry PATH]" in seven
+    [cli] = [line for line in seven.splitlines() if line.startswith("- v1.762 `--depth N` (row DEL3a; ")]
+    assert seven.rstrip("\n").endswith(cli)
+    for kept in ("checked as the arguments are parsed, so before any file is read",
+                 "With it the eight lines gain a ninth, `depth`, the integer, after `delegate_quality_lb`",
+                 "without it every output is v1.761's bytes, a task's cap read at depth 0 included",
+                 "the command exits 3 with the `depth_cap` message"):
+        assert cli.count(kept) == 1, kept
+    [readme] = [line for line in two.splitlines() if line.startswith("- v1.762 README depth cap (row DEL3a; ")]
+    assert two.splitlines()[two.splitlines().index(readme) - 1].startswith("- v1.760 README current refusal (row CHAIN9; ")
+    for kept in ("gains one paragraph of 243 bytes", "right after the one on routing a delegating harness's pair (v1.680)",
+                 "The paragraph and its blank line, 245 bytes, are the fourteenth entry",
+                 "so the section is 26,969 bytes by the 12.8 measure, 3,031 under v1.629's 30,000-byte cap",
+                 "the section less `LATER` stays 18,426"):
+        assert readme.count(kept) == 1, kept
+    for line in (mine, cli, readme):
+        assert line.isascii() and len(line.encode("utf-8")) <= 6_000
+    changelog = (ROOT / "CHANGELOG.md").read_text(encoding="utf-8").rstrip("\n").splitlines()
+    [entry] = [line for line in changelog if line.startswith("- v1.762 (")]
+    assert entry.startswith("- v1.762 (2026-12-01): spec, code, docs and tests (5.2, 13, row DEL3a). ")
+    assert len(entry.encode("utf-8")) <= 600
+    status = design.splitlines()[2]
+    assert status.startswith("Status: v1.762, 2026-12-01 (v1.762, spec, code, docs and tests: ")
+    assert "(row DEL3a); v1.761, " in status

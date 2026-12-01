@@ -145,6 +145,6 @@ def test_the_spec_states_v1_759():
     # from v1.760 (row CHAIN9) its clause comes second, right after v1.760's
     assert status.count("(row CHAIN9); v1.759, spec, code, docs and tests: ") == 1
     changelog = (ROOT / "CHANGELOG.md").read_text(encoding="utf-8").rstrip("\n").splitlines()
-    assert changelog[-3].startswith("- v1.759 (2026-12-01): spec, code, docs and tests (4.8, 5.2, row CHAIN8). ")
-    for text in (mine, readme, status, changelog[-3]):
+    assert changelog[-4].startswith("- v1.759 (2026-12-01): spec, code, docs and tests (4.8, 5.2, row CHAIN8). ")
+    for text in (mine, readme, status, changelog[-4]):
         assert text.isascii() and "\u2014" not in text and "\u2013" not in text

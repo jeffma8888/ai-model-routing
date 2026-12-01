@@ -373,7 +373,8 @@ def test_design_and_the_changelog_state_v1_625():
     assert ten.count("\n- v1.625 `select ... [--policy FILE]` (row POL1d): reads FILE as UTF-8 JSON, ") == 1
     assert ten.count("\n  - Tests (tests/test_policy_cli.py): ") == 1
     cli = design.split("\n### 13.7 CLI\n", 1)[1].split("\n### 13.8 ", 1)[0]
-    assert "[--exclude MODEL ...] [--policy FILE] [--registry PATH]" in cli
+    # v1.762 (row DEL3a) names `[--depth N]` right after `[--policy FILE]` (tests/test_delegate_depth_cli.py)
+    assert "[--exclude MODEL ...] [--policy FILE] [--depth N] [--registry PATH]" in cli
     assert cli.count("\n- v1.625 `--policy FILE` (row POL1d; v1.624 took none): ") == 1
     assert "takes no `--policy`" not in design
     five2 = design.split("\n### 5.2 ", 1)[1].split("\n### 5.3 ", 1)[0]

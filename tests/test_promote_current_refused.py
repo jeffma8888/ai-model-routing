@@ -21,7 +21,7 @@ from pathlib import Path
 import pytest
 
 from test_readme_production import paragraphs
-from test_readme_trim import (CURRENT_REFUSED_LINE_V1_760, DEMO_PROMOTE_CLAUSE_V1_758, DEMO_PROMOTE_CLAUSE_V1_760,
+from test_readme_trim import (ADDED_V1_762, CURRENT_REFUSED_LINE_V1_760, DEMO_PROMOTE_CLAUSE_V1_758, DEMO_PROMOTE_CLAUSE_V1_760,
                               DEMO_PROMOTE_COMMAND_V1_758, DEMO_PROMOTE_LEAD_V1_758, GROWN_V1_760, README_SHA256_V1_759,
                               WORKFLOWS, WORKFLOWS_CAP, size, without_v1_760)
 
@@ -335,7 +335,8 @@ def test_the_restated_sentence_and_transcript_keep_the_section_s_bytes():
 def test_the_readme_less_the_two_changes_has_v1_759_s_bytes():
     text = read("README.md")
     old = without_v1_760(text)
-    assert len(old.encode("utf-8")) == len(text.encode("utf-8"))
+    # from v1.762 (row DEL3a) without_v1_760 takes out the paragraph on the depth cap too
+    assert len(old.encode("utf-8")) == len(text.encode("utf-8")) - ADDED_V1_762
     assert hashlib.sha256(old.encode("utf-8")).hexdigest() == README_SHA256_V1_759
 
 
@@ -390,12 +391,13 @@ def test_the_spec_changelog_and_status_state_v1_760():
     assert status.count("(row T64); v1.760, spec, code, docs and tests: `promote --workflow` "
                         "prints one `current_refused` line") == 1
     assert status.count("(row CHAIN9); v1.759, spec, code, docs and tests: ") == 1
-    assert status.endswith("(row DOC62); earlier versions are in CHANGELOG.md)") and "(row CHAIN7)" not in status
+    assert status.endswith("(row DEMO2); earlier versions are in CHANGELOG.md)") and "(row CHAIN7)" not in status
     changelog = read("CHANGELOG.md").rstrip("\n").splitlines()
     # from v1.761 (row T64) each changelog line below is one further from the end
-    assert changelog[-2].startswith("- v1.760 (2026-12-01): spec, code, docs and tests (10, 5.2, row CHAIN9). ")
-    assert len(changelog[-2].encode("utf-8")) <= 600
-    for text in (body, readme, status, changelog[-2]):
+    # from v1.762 (row DEL3a) each changelog line below is one further from the end
+    assert changelog[-3].startswith("- v1.760 (2026-12-01): spec, code, docs and tests (10, 5.2, row CHAIN9). ")
+    assert len(changelog[-3].encode("utf-8")) <= 600
+    for text in (body, readme, status, changelog[-3]):
         assert text.isascii() and "\u2014" not in text and "\u2013" not in text
 
 
@@ -423,15 +425,17 @@ def test_the_spec_changelog_and_status_state_v1_761():
         assert added.count(words) == 1, words
     assert added.endswith("on the workflow without checks.") and tests.count("v1.761") == 1
     status = design.splitlines()[2]
-    assert status.startswith("Status: v1.761, 2026-12-01 (v1.761, spec and tests: the tests of `promote --workflow`'s "
-                             "`current_refused` line check a current refused as `region_unavailable`, ")
+    # from v1.762 (row DEL3a) its clause is second, right after v1.762's
+    assert status.startswith("Status: v1.762, 2026-12-01 (v1.762, ")
+    assert status.count("(row DEL3a); v1.761, spec and tests: the tests of `promote --workflow`'s "
+                        "`current_refused` line check a current refused as `region_unavailable`, ") == 1
     assert status.count("the five cases 10 names that no test checked (row T64); v1.760, ") == 1
-    assert re.findall(r"(?:\(|; )(v1\.\d+), ", status) == ["v1.761", "v1.760", "v1.759", "v1.758", "v1.757"]
-    assert status.endswith("(row DOC62); earlier versions are in CHANGELOG.md)") and "(row GATE2)" not in status
+    assert re.findall(r"(?:\(|; )(v1\.\d+), ", status) == ["v1.762", "v1.761", "v1.760", "v1.759", "v1.758"]
+    assert status.endswith("(row DEMO2); earlier versions are in CHANGELOG.md)") and "(row GATE2)" not in status
     assert len(status.encode("utf-8")) <= 6_000
     changelog = read("CHANGELOG.md").rstrip("\n").splitlines()
-    assert changelog[-1].startswith("- v1.761 (2026-12-01): spec and tests (10, row T64). ")
-    assert changelog[-1].endswith("Every package module, README byte and evidence file keeps its bytes.")
-    assert len(changelog[-1].encode("utf-8")) <= 600
-    for text in (added, status, changelog[-1]):
+    assert changelog[-2].startswith("- v1.761 (2026-12-01): spec and tests (10, row T64). ")
+    assert changelog[-2].endswith("Every package module, README byte and evidence file keeps its bytes.")
+    assert len(changelog[-2].encode("utf-8")) <= 600
+    for text in (added, status, changelog[-2]):
         assert text.isascii() and "\u2014" not in text and "\u2013" not in text
