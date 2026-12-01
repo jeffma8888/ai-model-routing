@@ -77,6 +77,17 @@ def _combination_cap(text: str) -> int:
     return value
 
 
+def _depth(text: str) -> int:
+    """``delegate --depth N`` (DESIGN 13.7 v1.762): an integer >= 0, else a usage error."""
+    try:
+        value = int(text)
+    except ValueError:
+        value = None
+    if value is None or value < 0:
+        raise argparse.ArgumentTypeError(f"must be an integer >= 0, got {text!r}")
+    return value
+
+
 def _slice_name(text: str) -> str:
     """``select --slice S`` (DESIGN 10, v1.511): a non-empty name without '@'."""
     if not is_slice_name(text):
@@ -284,6 +295,9 @@ def _build_parser() -> argparse.ArgumentParser:
     dg.add_argument("--policy", default=None, metavar="FILE",
                     help="a tenant's Policy as a JSON object of allowed_routes, "
                     "allowed_families, region, require_zdr and name")
+    dg.add_argument("--depth", type=_depth, default=None, metavar="N",
+                    help="where the caller sits in a tree of hand-offs, the root agent at 0, read "
+                         "against the task's max_delegation_depth (default: no depth stated)")
     dg.add_argument("--registry", default=str(DATA_DIR / "models.json"))
     dg.add_argument("--tasks", default=str(DATA_DIR / "example_tasks.json"))
     dg.add_argument("--stats", default="stats.json")
@@ -1054,7 +1068,8 @@ def _cmd_delegate(args) -> int:
             cached_read_ratio=args.cached_read_ratio,
             output_reread_share=args.output_reread_share,
             brief_output_tokens=args.brief_output_tokens,
-            generator_model=args.generator, exclude_models=tuple(args.exclude), policy=policy)
+            generator_model=args.generator, exclude_models=tuple(args.exclude), policy=policy,
+            depth=args.depth)  # DESIGN 13.7 v1.762
     except NoModelClearsBar as exc:
         print(f"error: {exc}", file=sys.stderr)
         print(_candidate_table(exc.candidates), file=sys.stderr)
@@ -1078,6 +1093,8 @@ def _cmd_delegate(args) -> int:
     print(f"delegate_cost_usd:   {fmt(decision.delegate_cost_usd, 6)}")
     print(f"parent_quality_lb:   {fmt(decision.parent_quality_lb, 3)}")
     print(f"delegate_quality_lb: {fmt(decision.delegate_quality_lb, 3)}")
+    if decision.depth is not None:  # DESIGN 13.7 v1.762: a ninth line only for a stated depth
+        print(f"depth:               {decision.depth}")
     _warn_expired_prices(registry, args.today, used)
     return EXIT_OK
 
