@@ -1,0 +1,183 @@
+"""DESIGN 5.2 v1.752 (row DOC59b, the README part of row DOC59): README's `## Route each step of a workflow` ends with
+a sentence and the first README transcript to end with `$ echo $?` (12.5 v1.751): v1.750's `select-workflow` command
+on the demo with `--exclude demo/birch-nano`, which admits no combination, the two with that model `excluded_model`
+(4.8 v1.739) and the third `generator` (4.8 v1.747), and exits 3 with its error line and table on stderr. 5.2 v1.752
+first raises the section's cap from 5,000 to 9,000 bytes and states what the room holds for rows DOC60, DOC61 and
+DEMO2. Every other README byte keeps v1.751's.
+"""
+
+import hashlib
+import re
+from pathlib import Path
+
+import pytest
+from test_readme import ECHO, block_parts, block_problems, runner
+from test_readme_production import cap_problems, paragraphs
+from test_readme_trim import (ADDED_V1_752, CHECKS_LEAD_V1_748, EXCLUDE_BLOCK_V1_752, EXCLUDE_BYTES_V1_752,
+                              EXCLUDE_COMMAND_V1_752, EXCLUDE_LEAD_V1_752, PRODUCTION, README_SHA256_V1_751,
+                              WORKFLOWS, WORKFLOWS_CAP, WORKFLOWS_CAP_V1_727, WORKFLOW_CAP_V1_724, size, subsection,
+                              without_v1_752)
+
+from model_routing import NoModelClearsBar, Registry, Router, calibrate_from_results, load_records, load_tasks
+from model_routing import load_workflows, run_demo
+
+ROOT = Path(__file__).resolve().parents[1]
+NANO, MID = "demo/birch-nano", "demo/atlas-mid"
+STEPS = ("demo_extract", "demo_verify")
+SENTENCE = ("With `--exclude demo/birch-nano` the same `select-workflow` command admits no combination: the two with "
+            "that model show `excluded_model` and the third `generator`, so it exits 3 with nothing on stdout and its "
+            "error line and table on stderr, the line naming the bar though the exclusion and the check refused all "
+            "three:")
+ERROR = "error: no combination of workflow 'demo_review' clears its bar 0.8 (3 weighed)"
+TABLE = (
+    "routes                                                     runs   quality_lb  mean_cost_usd  reason\n"
+    "---------------------------------------------------------  -----  ----------  -------------  --------------\n"
+    "demo_extract=demo/atlas-mid, demo_verify=demo/atlas-mid    59/60  0.911       0.008000       generator\n"
+    "demo_extract=demo/birch-nano, demo_verify=demo/atlas-mid   57/60  0.863       0.004200       excluded_model\n"
+    "demo_extract=demo/birch-nano, demo_verify=demo/birch-nano  42/60  0.575       0.000400       excluded_model\n")
+BLOCK = "```text\n" + EXCLUDE_COMMAND_V1_752 + "\n" + ERROR + "\n" + TABLE + ECHO + "\n3\n```"
+CALIBRATE = ("$ model-routing calibrate --results demo-run/workflow-runs.jsonl --stats demo-run/workflow-stats.json "
+             "--workflows demo-run/workflows.json")
+# 5.2 v1.752: the room the new cap leaves, and what it holds: a paragraph for row DOC60, a clause for row DOC61 and
+# row DEMO2's sentence and `promote --workflow` transcript with any rows a fourth demo combination adds
+DOC60_V1_752, DOC61_V1_752, DEMO2_V1_752 = WORKFLOW_CAP_V1_724 + 2, 200, 2_000
+
+
+def read(name):
+    return (ROOT / name).read_text(encoding="utf-8")
+
+
+def says(words):
+    assert SENTENCE.count(words) == 1, words
+
+
+# ---- the sentence and the transcript, their place and their bytes ---------------------------------------------------
+
+def test_the_sentence_then_the_transcript_end_the_section_right_after_the_paragraph_on_checks():
+    text = read("README.md")
+    found = paragraphs(text, WORKFLOWS)
+    assert found[-3].startswith(CHECKS_LEAD_V1_748) and found[-2] == SENTENCE and found[-1] == BLOCK
+    assert text.count(SENTENCE) == 1 and text.count(BLOCK) == 1 and SENTENCE.startswith(EXCLUDE_LEAD_V1_752)
+    assert text.count("\n\n" + found[-3] + "\n\n" + SENTENCE + "\n\n" + BLOCK
+                      + "\n\n## Evidence: held-out results on public data\n") == 1
+    assert len(SENTENCE.encode("utf-8")) == EXCLUDE_BYTES_V1_752 == 318 and SENTENCE.endswith(":")
+    assert len(BLOCK.encode("utf-8")) == EXCLUDE_BLOCK_V1_752 == 841
+    assert ADDED_V1_752 == 318 + 2 + 841 + 2 == 1_163
+    for words in (SENTENCE, BLOCK):
+        assert words.isascii() and "\u2014" not in words and "\u2013" not in words
+    assert "v1." not in SENTENCE and "\n" not in SENTENCE and "`DESIGN.md`" not in SENTENCE
+
+
+def test_the_command_is_v1_750s_with_the_exclusion_and_the_block_shows_its_code():
+    text = read("README.md")
+    firsts = re.findall(r"^```text\n(\$ model-routing select-workflow [^\n]*)", text, re.M)
+    # v1.750's `select-workflow` command, then this one, the README's sixteenth and last transcript
+    assert firsts == [EXCLUDE_COMMAND_V1_752[:-len(" --exclude demo/birch-nano")], EXCLUDE_COMMAND_V1_752]
+    every = re.findall(r"^```text\n\$ model-routing [^\n]*", text, re.M)
+    assert len(every) == 16 and every[-1] == "```text\n" + EXCLUDE_COMMAND_V1_752
+    # the first block to end with `$ echo $?` and the code (12.5 v1.751), stdout being empty
+    assert text.count("\n" + ECHO + "\n") == 1
+    argv, code, lines = block_parts(BLOCK[len("```text\n"):-len("```")])
+    assert argv[:2] == ["select-workflow", "demo_review"] and argv[-2:] == ["--exclude", NANO]
+    assert code == 3 and lines == [ERROR] + TABLE.rstrip("\n").split("\n") and len(lines) == 6
+
+
+# ---- each claim on a fresh demo run --------------------------------------------------------------------------------
+
+def test_a_fresh_demo_run_gives_the_transcript_and_the_same_command_without_the_exclusion_picks(
+        tmp_path, monkeypatch, capsys):
+    monkeypatch.chdir(tmp_path)
+    capsys.readouterr()
+    run = runner(capsys)
+    assert run(["demo", "--out", "./demo-run"])[0] == 0
+    assert run(CALIBRATE.split()[2:])[0] == 0
+    assert block_problems(BLOCK[len("```text\n"):-len("```")], run) == []
+    code, out, err = run(EXCLUDE_COMMAND_V1_752.split()[2:])
+    says("so it exits 3 with nothing on stdout and its error line and table on stderr")
+    assert (code, out) == (3, "") and err == ERROR + "\n" + TABLE
+    # "the same `select-workflow` command": without the exclusion it picks and exits 0
+    code, out, err = run(EXCLUDE_COMMAND_V1_752.split()[2:-2])
+    assert (code, err) == (0, "") and "chosen:    demo_extract=demo/birch-nano, demo_verify=demo/atlas-mid\n" in out
+
+
+def test_the_exclusion_and_the_check_refuse_all_three_though_the_line_names_the_bar(tmp_path):
+    run_demo(tmp_path)
+    workflows = load_workflows(tmp_path / "workflows.json")
+    stats = calibrate_from_results(load_records(tmp_path / "workflow-runs.jsonl"), workflows=workflows)
+    router = Router(Registry.load(tmp_path / "models.json"), load_tasks(tmp_path / "workflow-tasks.json"), stats)
+    with pytest.raises(NoModelClearsBar) as caught:
+        router.select_workflow(workflows["demo_review"], "cost_effective", exclude_models=[NANO])
+    reasons = {c.routes: c.reason for c in caught.value.candidates}
+    says("admits no combination: the two with that model show `excluded_model` and the third `generator`")
+    assert [reasons[tuple(zip(STEPS, r))] for r in ((NANO, NANO), (NANO, MID), (MID, MID))] == [
+        "excluded_model", "excluded_model", "generator"]
+    # `demo/birch-nano` at both steps is one model at the checked and checking step too, but the screen comes first
+    # (4.8 v1.739), and its 42 of 60 are under the bar, yet no combination shows `below_bar`
+    says("the line naming the bar though the exclusion and the check refused all three")
+    assert "below_bar" not in reasons.values() and str(caught.value) == ERROR[len("error: "):]
+    assert [c.successes for c in caught.value.candidates if c.routes == tuple(zip(STEPS, (NANO, NANO)))] == [42]
+    # either screen alone leaves the pick or the other's refusals: the check alone admits the mixed combination
+    assert router.select_workflow(workflows["demo_review"], "cost_effective").chosen.routes == tuple(zip(STEPS, (NANO, MID)))
+
+
+# ---- the cap and its room, and every other byte ---------------------------------------------------------------------
+
+def test_the_section_is_under_the_cap_5_2_v1_752_raises_with_the_room_it_states():
+    text = read("README.md")
+    assert size(text, WORKFLOWS) == 6_099 == 4_936 + ADDED_V1_752
+    assert WORKFLOWS_CAP_V1_727 == 5_000 < size(text, WORKFLOWS) <= WORKFLOWS_CAP == 9_000
+    assert cap_problems(text, WORKFLOWS_CAP, WORKFLOWS) == []
+    assert cap_problems(text, WORKFLOWS_CAP_V1_727, WORKFLOWS) == [
+        f"`{WORKFLOWS}` is 6,099 bytes, over its 5,000-byte cap"]
+    room = WORKFLOWS_CAP - size(text, WORKFLOWS)
+    assert room == 2_901 >= DOC60_V1_752 + DOC61_V1_752 + DEMO2_V1_752 == 602 + 200 + 2_000 == 2_802
+    assert size(text, PRODUCTION) == 26_724
+
+
+def test_every_other_readme_byte_keeps_v1_751s():
+    text = read("README.md")
+    v1_751 = without_v1_752(text)
+    assert len(text.encode("utf-8")) - len(v1_751.encode("utf-8")) == ADDED_V1_752
+    assert hashlib.sha256(v1_751.encode("utf-8")).hexdigest() == README_SHA256_V1_751
+
+
+# ---- the spec, the changelog and the Status line --------------------------------------------------------------------
+
+def test_the_spec_changelog_and_status_state_v1_752():
+    design = read("DESIGN.md")
+    five2 = subsection(design, "### 5.2 ")
+    [mine] = [line for line in five2.splitlines() if line.startswith("- v1.752 README refusal transcript (row DOC59b, ")]
+    lines = five2.splitlines()
+    assert lines[lines.index(mine) - 1].startswith("- v1.750 README demo check (row DEMO1; ")
+    for kept in ("ends with one sentence and one transcript, right after v1.748's paragraph on `checks`",
+                 "the two combinations with that model show `excluded_model`",
+                 "the screen comes before the check, so `demo/birch-nano` at both steps shows it and not `generator`",
+                 "the error line names the bar though the exclusion and the check refused all three",
+                 "`no combination of workflow 'demo_review' clears its bar 0.8 (3 weighed)`",
+                 "(row CHAIN8 words one that names the refusals)",
+                 "The transcript is the first README block to end with `$ echo $?` and `3` (12.5 v1.751), its six "
+                 "lines the error line and the table from stderr, stdout being empty",
+                 "the README holds sixteen transcripts, the new one last",
+                 "The sentence is 318 bytes and the transcript 841, so with their blank lines they add 1,163 bytes",
+                 "the section is 6,099 bytes, over v1.727's 5,000-byte cap, so this version states the cap first: "
+                 "9,000 bytes, which leaves 2,901 of room after the 6,099",
+                 "for row DOC60 (602), a clause of at most 200 bytes for row DOC61, and at most 2,000 bytes for row "
+                 "DEMO2's sentence and `promote --workflow` transcript",
+                 "2,802 in all, so those rows state no cap of their own",
+                 "the README less the sentence, the transcript and their blank lines has v1.751's sha256",
+                 "No package module, evidence file or other README transcript changes."):
+        assert mine.count(kept) == 1, kept
+    assert mine.isascii() and "\u2014" not in mine and "\u2013" not in mine and len(mine.encode("utf-8")) <= 6_000
+    status = design.splitlines()[2]
+    assert status.startswith("Status: v1.752, 2026-11-30 (v1.752, docs and tests: README's workflow section ends with "
+                             "the demo's `select-workflow` under `--exclude demo/birch-nano`, ")
+    assert status.count("so rows DOC60, DOC61 and DEMO2 fit (row DOC59b); v1.751, spec and tests: ") == 1
+    assert re.findall(r"(?:\(|; )(v1\.\d+), ", status) == ["v1.752", "v1.751", "v1.750", "v1.749", "v1.748"]
+    assert status.endswith("(row CHAIN6b); earlier versions are in CHANGELOG.md)") and "(row CHAIN6a)" not in status
+    assert status.isascii() and len(status.encode("utf-8")) <= 6_000
+    changelog = read("CHANGELOG.md").rstrip("\n").splitlines()
+    assert changelog[-1].startswith("- v1.752 (2026-11-30): docs and tests (5.2, row DOC59b). ")
+    assert changelog[-1].count("The section's cap goes from 5,000 to 9,000 bytes, its room holding rows DOC60, "
+                               "DOC61 and DEMO2; every other README byte keeps v1.751's.") == 1
+    assert changelog[-1].isascii() and len(changelog[-1].encode("utf-8")) <= 600
+    assert changelog[-2].startswith("- v1.751 (2026-11-30): ")

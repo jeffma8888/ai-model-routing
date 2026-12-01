@@ -89,7 +89,7 @@ def test_the_paragraph_opens_its_section_after_the_one_on_delegation_advice_insi
     # from v1.739 (row CHAIN3a) its clause is restated, 2 bytes shorter, and from v1.740 (row CHAIN3b) again in
     # as many bytes
     assert len(PARAGRAPH.encode("utf-8")) == 593 == 595 - 2 <= 600
-    assert size(text, PRODUCTION) <= PRODUCTION_CAP == 30_000 and size(text, WORKFLOWS) <= WORKFLOWS_CAP == 5_000
+    assert size(text, PRODUCTION) <= PRODUCTION_CAP == 30_000 and size(text, WORKFLOWS) <= WORKFLOWS_CAP == 9_000  # 5,000 until v1.752
     assert PARAGRAPH.isascii() and "```" not in PARAGRAPH and "v1." not in PARAGRAPH
     assert link_problems(text) == []
 

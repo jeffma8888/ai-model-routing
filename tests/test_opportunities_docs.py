@@ -190,8 +190,9 @@ def test_design_states_v1_654_and_the_two_sub_bullets_name_it():
 def test_the_twelve_transcripts_keep_their_v1_640_bytes():
     every = BLOCK.findall(read("README.md"))   # v1.725 (row CHAIN1h): 14, the two workflow ones last; v1.731 (row
     # PRICE1d): 15, the `prices --check` one thirteenth
-    blocks = every[:12]   # row T47: the hash reads the twelve before v1.725's, the word check all 15
-    assert len(every) == 15 and not any("--opportunities" in b for b in every)
+    blocks = every[:12]   # row T47: the hash reads the twelve before v1.725's, the word check all 16
+    # v1.752 (row DOC59b): 16, the `select-workflow --exclude` one last
+    assert len(every) == 16 and not any("--opportunities" in b for b in every)
     assert hashlib.sha256("".join(blocks).encode("utf-8")).hexdigest() == TRANSCRIPTS_SHA256
 
 

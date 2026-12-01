@@ -24,7 +24,7 @@ from pathlib import Path
 import pytest
 from test_cascade_types import V1_534_DEMO_SHA256, V1_534_SUMMARY_SHA256, sha
 from test_readme_production import PRODUCTION, paragraphs
-from test_readme_trim import CLAUSE_V1_750, REGISTRY_V1_750, WORKFLOWS
+from test_readme_trim import CLAUSE_V1_750, REGISTRY_V1_750, WORKFLOWS, workflow_paragraphs
 
 from model_routing import (
     NoModelClearsBar, Registry, Router, Workflow, calibrate_from_results, load_records, load_tasks,
@@ -262,6 +262,8 @@ def test_the_quickstart_names_the_three_files():
 def test_the_sentence_and_the_two_transcripts_come_before_the_executor_paragraph():
     text = read("README.md")
     found = paragraphs(text, WORKFLOWS)   # v1.727 (row DOC55): the example's own section, after the production one
+    # v1.752 (row DOC59b): a sentence and its transcript end the section after the paragraph on `checks`
+    found = workflow_paragraphs(text)
     at = found.index(LEAD)
     assert found[at - 1].startswith("A `Workflow(id, steps, bar)` from `load_workflows` ")
     # v1.737 (row CHAIN2b): the paragraph on `Executor.call_workflow` follows them and ends the section

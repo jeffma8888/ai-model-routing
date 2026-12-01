@@ -662,6 +662,20 @@ Before a cheaper combination replaces the pick, give each run its input's ID as 
 
 A workflows file may name, as `checks`, the earlier step each step checks. Unless the checking task sets `independent_of_generator` false, `select-workflow` then refuses a combination whose two routes share a model or family, and `Executor.call_workflow(decision, step_messages, workflow=W)` refuses such a chosen combination before any call, then a checking route on the model that answered the checked step or its family, and its fallbacks skip them (`DESIGN.md` 4.8 and 7).
 
+With `--exclude demo/birch-nano` the same `select-workflow` command admits no combination: the two with that model show `excluded_model` and the third `generator`, so it exits 3 with nothing on stdout and its error line and table on stderr, the line naming the bar though the exclusion and the check refused all three:
+
+```text
+$ model-routing select-workflow demo_review --workflows demo-run/workflows.json --tasks demo-run/workflow-tasks.json --stats demo-run/workflow-stats.json --registry demo-run/models.json --exclude demo/birch-nano
+error: no combination of workflow 'demo_review' clears its bar 0.8 (3 weighed)
+routes                                                     runs   quality_lb  mean_cost_usd  reason
+---------------------------------------------------------  -----  ----------  -------------  --------------
+demo_extract=demo/atlas-mid, demo_verify=demo/atlas-mid    59/60  0.911       0.008000       generator
+demo_extract=demo/birch-nano, demo_verify=demo/atlas-mid   57/60  0.863       0.004200       excluded_model
+demo_extract=demo/birch-nano, demo_verify=demo/birch-nano  42/60  0.575       0.000400       excluded_model
+$ echo $?
+3
+```
+
 ## Evidence: held-out results on public data
 
 Each dataset here already holds every model's answer to every item, a label for whether it was good enough (right or wrong on RouterBench, a Delta-Hit from a judge committee's scores on AutoBench, agreement with the other judges' grades for a judge model's grade in AutoBench judges, whether an agent's conversation passed the run's program checks on tau2-bench, whether a model's first sample passed the problem's test cases on LiveCodeBench, whether the record scored 1 on LLMRouterBench, whether the response scored 1 on the LLM Routing Response Bank, and whether the release marked it right on the registry pair) and the cost of each call (of each whole conversation on tau2-bench) or the token counts to estimate it at list prices (LiveCodeBench records neither, so it is `cost_blind` evidence only), so the router is tested offline with no API key: for each task and seed, calibrate on one half of the items, route at a bar, and score the routed model on the other half, next to fixed baselines (`model-routing evaluate`, `DESIGN.md` 12). The test suite rebuilds every number in these tables from that dataset's committed results file, so they cannot drift from it. On GitHub, the `evidence` workflow ([.github/workflows/evidence.yml](.github/workflows/evidence.yml)) reruns the regenerate commands of the AutoBench, AutoBench judges, tau2-bench, LiveCodeBench, LLMRouterBench, LLM Routing Response Bank, registry pair and delegation subsections and of the ledger hand-off results below, downloading the pinned files, and fails if one of the 14 results files those commands write changes by a byte; RouterBench is left out of it, since its source is a 99,567,659-byte pickle that needs pandas and its evaluate step takes about 70 seconds.

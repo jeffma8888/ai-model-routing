@@ -172,8 +172,8 @@ def test_the_walkthrough_adds_no_transcript():
     assert "```" not in intro and not any("```" in step for step in steps)
     blocks = re.findall(r"```text\n\$ model-routing ", read("README.md"))
     # 12 until v1.725 (row CHAIN1h) added the two workflow ones after the walk-through, and v1.731 (row PRICE1d) the
-    # `prices --check` one after it too
-    assert len(blocks) == 15
+    # `prices --check` one after it too, and v1.752 (row DOC59b) the `select-workflow --exclude` one last
+    assert len(blocks) == 16
 
 
 # --- the commands -----------------------------------------------------------------------------

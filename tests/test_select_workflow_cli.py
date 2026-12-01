@@ -388,9 +388,10 @@ def test_readme_layout_names_the_command_and_one_transcript_runs_it():
     readme = (ROOT / "README.md").read_text(encoding="utf-8")
     assert ("  cli.py        model-routing select | calibrate | report | demo | evaluate | delegate | plan | promote "
             "| pairs | drift | consensus-labels | select-pair | select-workflow | prices\n") in readme  # v1.730 adds prices
-    # v1.725 (row CHAIN1h): one transcript, on the demo's workflow runs (tests/test_demo_workflow.py); none until then
-    assert readme.count("$ model-routing select-workflow") == 1
-    assert readme.count("\n```text\n$ model-routing select-workflow demo_review --workflows demo-run/workflows.json ") == 1
+    # v1.725 (row CHAIN1h): one transcript, on the demo's workflow runs (tests/test_demo_workflow.py); none until then;
+    # v1.752 (row DOC59b) a second, with `--exclude demo/birch-nano` (tests/test_select_workflow_exclude_docs.py)
+    assert readme.count("$ model-routing select-workflow") == 2
+    assert readme.count("\n```text\n$ model-routing select-workflow demo_review --workflows demo-run/workflows.json ") == 2
 
 
 def test_design_and_changelog_state_v1_721():
