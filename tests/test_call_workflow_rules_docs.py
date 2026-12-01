@@ -202,12 +202,12 @@ def test_the_spec_changelog_and_status_state_v1_753():
     # from v1.754 (row DOC61) its clause came second, from v1.755 (row CHAIN7) third (review iter-626 nit 3), from
     # v1.756 (row GATE2) fourth and from v1.757 (row DOC62) fifth, ending the line; from v1.758 (row DEMO2) it is
     # out of the line, which v1.754's clause ends, and in CHANGELOG.md alone
-    assert status.startswith("Status: v1.760, 2026-12-01 (v1.760, ")
+    assert status.startswith("Status: v1.761, 2026-12-01 (v1.761, ")
     assert "; v1.754, " not in status  # from v1.759 (row CHAIN8) v1.755's clause ends the line
     assert "; v1.753, docs and tests: " not in status and "(row DOC60)" not in status
     assert "; v1.752, docs and tests: " not in status
-    assert re.findall(r"(?:\(|; )(v1\.\d+), ", status) == ["v1.760", "v1.759", "v1.758", "v1.757", "v1.756"]
-    assert status.endswith("(row GATE2); earlier versions are in CHANGELOG.md)") and "(row CHAIN6b)" not in status  # v1.751's from v1.755 (row CHAIN7), v1.752's from v1.756 (row GATE2), v1.753's from v1.757 (row DOC62), v1.754's from v1.758 (row DEMO2), v1.755's from v1.759 (row CHAIN8)
+    assert re.findall(r"(?:\(|; )(v1\.\d+), ", status) == ["v1.761", "v1.760", "v1.759", "v1.758", "v1.757"]
+    assert status.endswith("(row DOC62); earlier versions are in CHANGELOG.md)") and "(row CHAIN6b)" not in status  # v1.751's from v1.755 (row CHAIN7), v1.752's from v1.756 (row GATE2), v1.753's from v1.757 (row DOC62), v1.754's from v1.758 (row DEMO2), v1.755's from v1.759 (row CHAIN8), v1.756's from v1.760 (row CHAIN9), v1.757's from v1.761 (row T64)
     assert status.isascii() and len(status.encode("utf-8")) <= 6_000
     changelog = read("CHANGELOG.md").rstrip("\n").splitlines()
     # from v1.755 (row CHAIN7) each changelog line below is one further from the end
@@ -215,7 +215,8 @@ def test_the_spec_changelog_and_status_state_v1_753():
     # from v1.757 (row DOC62) each changelog line below is one further from the end
     # from v1.758 (row DEMO2) each changelog line below is one further from the end
     # from v1.759 (row CHAIN8) each changelog line below is one further from the end
-    assert changelog[-8].startswith("- v1.753 (2026-12-01): docs and tests (5.2, row DOC60). ")
-    assert changelog[-8].count("The section is 6,539 of its 9,000 bytes; every other README byte keeps v1.752's.") == 1
-    assert changelog[-8].isascii() and len(changelog[-8].encode("utf-8")) <= 600
-    assert changelog[-9].startswith("- v1.752 (2026-11-30): ")
+    # from v1.760 (row CHAIN9) and v1.761 (row T64) each changelog line below is one further from the end
+    assert changelog[-9].startswith("- v1.753 (2026-12-01): docs and tests (5.2, row DOC60). ")
+    assert changelog[-9].count("The section is 6,539 of its 9,000 bytes; every other README byte keeps v1.752's.") == 1
+    assert changelog[-9].isascii() and len(changelog[-9].encode("utf-8")) <= 600
+    assert changelog[-10].startswith("- v1.752 (2026-11-30): ")

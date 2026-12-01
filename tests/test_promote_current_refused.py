@@ -7,10 +7,14 @@ of it. From v1.760 the same screen and rule run on the current after the pairing
 form prints `current_refused: REASON` right after the `current` line and `--json` a `current_refused` key right after
 `current`; the decision, every other key and every exit keep their values. README's v1.758 transcript gains the line
 and its sentence is restated in the section's same bytes (5.2 v1.760). Committed ahead of the code (v1.760 red commit).
+From v1.761 (row T64, review iter-632 should-fix 1) the module also checks every other reason 10 v1.760 names, the
+screen's `region_unavailable` and `zdr_required` and the rule's `generator_unknown`, and both cases it states print
+no line and no key: a `below_bar` current and one the workflow's checks pass. No code changes at v1.761.
 """
 
 import hashlib
 import json
+import re
 import shlex
 from pathlib import Path
 
@@ -30,8 +34,9 @@ BOTH_MID = f"demo_extract={MID},demo_verify={MID}"
 NANO_MID = f"demo_extract={NANO},demo_verify={MID}"
 BOTH_NANO = f"demo_extract={NANO},demo_verify={NANO}"
 MAX_MID = f"demo_extract={MAX},demo_verify={MID}"  # one family, atlas; run lines added for it below
+MID_NANO = f"demo_extract={MID},demo_verify={NANO}"  # two families, so the check passes; run lines added for it below
 POLICIES = {"atlas-out": {"allowed_families": ["birch"]}, "birch-out": {"allowed_families": ["atlas"]},
-            "no-max": {"allowed_routes": [NANO, MID]}}
+            "no-max": {"allowed_routes": [NANO, MID]}, "us": {"region": "us"}, "zdr": {"require_zdr": True}}
 SENTENCE = ("The demo's run lines carry an `item`, run i of each combination answering the same input, so "
             "`promote --workflow` can set the pick against `demo/atlas-mid` at both steps on all 60 items, as "
             "if that combination ran today; `current_refused` names why `select-workflow` refuses it. With a "
@@ -46,7 +51,10 @@ KEYS_V1_745 = ["workflow", "current", "challenger", "current_mean_cost", "challe
 def demo(tmp_path_factory):
     """The demo's folder: its run lines with `demo/atlas-max` then `demo/atlas-mid` added as a copy of
     `demo/atlas-mid` at both steps, the stats file of the demo's own lines, its workflows file (checks), the same
-    workflow without `checks`, and one policy file per POLICIES key."""
+    workflow without `checks`, and one policy file per POLICIES key. From v1.761 (row T64) also: those run lines
+    with `demo/atlas-mid` then `demo/birch-nano` added as a further copy, the demo's registry with every model
+    served in `us` with no retention but `demo/atlas-max`, served in `eu` alone and keeping prompts (the demo's
+    states neither), and the demo's registry less `demo/atlas-max`."""
     folder = tmp_path_factory.mktemp("demo")
     run_demo(folder)
     rows = load_records(folder / "workflow-runs.jsonl")
@@ -54,6 +62,17 @@ def demo(tmp_path_factory):
     copies = [dict(row, routes=[{"step": "demo_extract", "route": MAX}, row["routes"][1]]) for row in rows[120:]]
     assert all([r["route"] for r in row["routes"]] == [MID, MID] for row in rows[120:])
     (folder / "runs-plus.jsonl").write_text("".join(json.dumps(r) + "\n" for r in rows + copies), encoding="utf-8")
+    more = [dict(row, routes=[row["routes"][0], {"step": "demo_verify", "route": NANO}]) for row in rows[120:]]
+    (folder / "runs-more.jsonl").write_text("".join(json.dumps(r) + "\n" for r in rows + copies + more),
+                                            encoding="utf-8")
+    registry = json.loads((folder / "models.json").read_text(encoding="utf-8"))
+    assert MAX in [m["id"] for m in registry["models"]]
+    assert not any("regions" in m or "zero_data_retention" in m for m in registry["models"])
+    stated = [dict(m, regions=["eu"] if m["id"] == MAX else ["us"], zero_data_retention=m["id"] != MAX)
+              for m in registry["models"]]
+    (folder / "models-stated.json").write_text(json.dumps(dict(registry, models=stated)), encoding="utf-8")
+    (folder / "models-no-max.json").write_text(
+        json.dumps(dict(registry, models=[m for m in registry["models"] if m["id"] != MAX])), encoding="utf-8")
     assert main(["calibrate", "--results", str(folder / "workflow-runs.jsonl"), "--stats", str(folder / "ws.json"),
                  "--workflows", str(folder / "workflows.json")]) == 0
     flows = json.loads((folder / "workflows.json").read_text(encoding="utf-8"))
@@ -64,10 +83,11 @@ def demo(tmp_path_factory):
     return folder
 
 
-def base(folder, current=BOTH_MID, challenger=NANO_MID, workflows="workflows.json"):
+def base(folder, current=BOTH_MID, challenger=NANO_MID, workflows="workflows.json", registry="models.json",
+         results="runs-plus.jsonl"):
     return ["promote", "--workflow", "demo_review", "--workflows", str(folder / workflows),
-            "--results", str(folder / "runs-plus.jsonl"), "--tasks", str(folder / "workflow-tasks.json"),
-            "--stats", str(folder / "ws.json"), "--registry", str(folder / "models.json"),
+            "--results", str(folder / results), "--tasks", str(folder / "workflow-tasks.json"),
+            "--stats", str(folder / "ws.json"), "--registry", str(folder / registry),
             "--current", current, "--challenger", challenger, "--margin", "0.10"]
 
 
@@ -171,6 +191,91 @@ def test_a_refused_challenger_still_exits_3_with_nothing_on_stdout(demo, capsys)
                "policy_excluded\n")
 
 
+# ---- every other reason, and the two silent cases (v1.761, row T64, review iter-632 should-fix 1) ----------------
+
+def same_but_the_key(refused, plain, reason):
+    """`refused`, a `--json` output, is `plain` with one `current_refused` key, `reason`, right after `current`."""
+    shown, bare = json.loads(refused), json.loads(plain)
+    assert list(shown) == list(bare)[:2] + ["current_refused"] + list(bare)[2:] and list(bare) == KEYS_V1_745
+    assert shown.pop("current_refused") == reason and shown == bare
+
+
+@pytest.mark.parametrize("name, reason", [("us", "region_unavailable"), ("zdr", "zdr_required")])
+def test_a_region_or_retention_policy_refuses_the_current_before_the_rule(demo, capsys, name, reason):
+    """atlas-max then atlas-mid against birch-nano then atlas-mid, on the registry where atlas-max alone is served
+    outside `us` and keeps prompts: the policy's region or retention rule bars the current and passes the challenger,
+    and with the checks the rule's generator_family gives way to it, the screen running first (4.8 v1.739)."""
+    plain = base(demo, current=MAX_MID, workflows="plain.json", registry="models-stated.json")
+    code, out, err = run(capsys, plain)
+    assert (code, err) == (0, "") and "current_refused" not in out
+    assert run(capsys, base(demo, current=MAX_MID, workflows="plain.json")) == (0, out, "")  # the regions alone: none
+    assert run(capsys, plain + policy(demo, name)) == (0, with_line(out, reason), "")
+    checked = base(demo, current=MAX_MID, registry="models-stated.json")
+    assert run(capsys, checked) == (0, with_line(out, "generator_family"), "")
+    assert run(capsys, checked + policy(demo, name)) == (0, with_line(out, reason), "")
+    code, refused, err = run(capsys, plain + policy(demo, name) + ["--json"])
+    assert (code, err) == (0, "")
+    same_but_the_key(refused, run(capsys, plain + ["--json"])[1], reason)
+    # the demo's own registry states no region or retention, so the same policy bars the challenger as well
+    shown = NANO_MID.replace(",", ", ")
+    assert run(capsys, base(demo, current=MAX_MID, workflows="plain.json") + policy(demo, name)) == (
+        3, "", f"error: challenger {shown} is not admitted on workflow demo_review: {reason}\n")
+
+
+def test_a_current_route_the_registry_lacks_is_refused_as_generator_unknown(demo, capsys):
+    """On the demo's registry less atlas-max the rule cannot read the current's demo_extract route, while both of
+    the challenger's routes are in it; the screen, given an exclusion and no policy, passes the unknown ID."""
+    plain = base(demo, current=MAX_MID, workflows="plain.json", registry="models-no-max.json")
+    code, out, err = run(capsys, plain)
+    assert (code, err) == (0, "") and "current_refused" not in out
+    assert run(capsys, base(demo, current=MAX_MID, workflows="plain.json")) == (0, out, "")
+    checked = base(demo, current=MAX_MID, registry="models-no-max.json")
+    assert run(capsys, checked) == (0, with_line(out, "generator_unknown"), "")
+    assert run(capsys, checked + ["--exclude", "demo/cedar-writer"]) == (0, with_line(out, "generator_unknown"), "")
+    code, refused, err = run(capsys, checked + ["--json"])
+    assert (code, err) == (0, "")
+    same_but_the_key(refused, run(capsys, plain + ["--json"])[1], "generator_unknown")
+
+
+def test_a_current_under_its_bar_prints_no_line_and_no_key(demo, capsys):
+    """birch-nano at both steps, `below_bar` on the workflow without checks, against birch-nano then atlas-mid: its
+    admission stays unchecked (v1.745), so no line, whether the screen runs or not."""
+    code, table, err = run(capsys, ["select-workflow", "demo_review", "--workflows", str(demo / "plain.json"),
+                                    "--tasks", str(demo / "workflow-tasks.json"), "--stats", str(demo / "ws.json"),
+                                    "--registry", str(demo / "models.json")])
+    [row] = [r for r in table.splitlines() if r.startswith(BOTH_NANO.replace(",", ", ") + " ")]
+    assert (code, err) == (0, "") and row.split()[-1] == "below_bar"
+    argv = base(demo, current=BOTH_NANO, workflows="plain.json")
+    code, out, err = run(capsys, argv)
+    assert (code, err) == (0, "") and "current_refused" not in out
+    assert out.splitlines()[1:3] == [f"{'current:':<22}{BOTH_NANO.replace(',', ', ')}",
+                                     f"{'challenger:':<22}{NANO_MID.replace(',', ', ')}"]
+    assert run(capsys, argv + policy(demo, "no-max")) == (0, out, "")  # the screen runs and bars neither
+    code, shown, err = run(capsys, argv + policy(demo, "no-max") + ["--json"])
+    assert (code, err) == (0, "") and list(json.loads(shown)) == KEYS_V1_745
+    assert json.loads(shown) == json.loads(run(capsys, argv + ["--json"])[1])
+
+
+@pytest.mark.parametrize("extra", [[], ["--json"]])
+def test_a_current_the_enabled_checks_pass_prints_no_line_and_no_key(demo, capsys, extra):
+    """atlas-mid then birch-nano, two families, with run lines added for it, against birch-nano then atlas-mid on the
+    workflow whose demo_verify checks demo_extract: the rule runs on the current and passes it, so the output is
+    the one on the workflow without checks, with the screen run or not."""
+    argv = base(demo, current=MID_NANO, results="runs-more.jsonl") + extra
+    code, out, err = run(capsys, argv)
+    assert (code, err) == (0, "") and "current_refused" not in out
+    assert run(capsys, base(demo, current=MID_NANO, workflows="plain.json", results="runs-more.jsonl") + extra) == (
+        0, out, "")
+    assert run(capsys, argv + policy(demo, "no-max")) == (0, out, "")
+    if extra:
+        assert list(json.loads(out)) == KEYS_V1_745 and json.loads(out)["pairs"] == 60
+    else:
+        assert f"\n{'current:':<22}{MID_NANO.replace(',', ', ')}\n{'challenger:':<22}" in out
+        assert "\npairs:                60\n" in out
+    # the further copy leaves the demo's own current as it was: refused as generator
+    assert run(capsys, base(demo, results="runs-more.jsonl") + extra)[1] == run(capsys, base(demo) + extra)[1]
+
+
 # ---- README: the restated sentence and transcript -----------------------------------------------------------------
 
 def read(name):
@@ -250,12 +355,45 @@ def test_the_spec_changelog_and_status_state_v1_760():
                   "The README less those two changes has v1.759's bytes", "`without_v1_760`"):
         assert readme.count(words) == 1, words
     status = design.splitlines()[2]
-    assert status.startswith("Status: v1.760, 2026-12-01 (v1.760, spec, code, docs and tests: `promote --workflow` "
-                             "prints one `current_refused` line")
+    # from v1.761 (row T64) its clause comes second, right after v1.761's
+    assert status.count("(row T64); v1.760, spec, code, docs and tests: `promote --workflow` "
+                        "prints one `current_refused` line") == 1
     assert status.count("(row CHAIN9); v1.759, spec, code, docs and tests: ") == 1
-    assert status.endswith("(row GATE2); earlier versions are in CHANGELOG.md)") and "(row CHAIN7)" not in status
+    assert status.endswith("(row DOC62); earlier versions are in CHANGELOG.md)") and "(row CHAIN7)" not in status
     changelog = read("CHANGELOG.md").rstrip("\n").splitlines()
-    assert changelog[-1].startswith("- v1.760 (2026-12-01): spec, code, docs and tests (10, 5.2, row CHAIN9). ")
+    # from v1.761 (row T64) each changelog line below is one further from the end
+    assert changelog[-2].startswith("- v1.760 (2026-12-01): spec, code, docs and tests (10, 5.2, row CHAIN9). ")
+    assert len(changelog[-2].encode("utf-8")) <= 600
+    for text in (body, readme, status, changelog[-2]):
+        assert text.isascii() and "\u2014" not in text and "\u2013" not in text
+
+
+def test_the_spec_changelog_and_status_state_v1_761():
+    """Row T64: 10 v1.760's Tests sub-bullet names the five cases the module gained, and no code changes."""
+    design = read("DESIGN.md")
+    ten = design.split("\n## 10. ", 1)[1].split("\n## 11. ", 1)[0]
+    [tests] = [line for line in ten.splitlines() if line.startswith("  - Tests (tests/test_promote_current_refused.py): ")]
+    head, added = tests.split(" From v1.761 (row T64) also: ")
+    assert head.endswith("the challenger's exit-3 line unchanged, with nothing on stdout; and no file written.")
+    for words in ("`demo/atlas-max` alone is served outside `us` and keeps prompts",
+                  "refused as `region_unavailable` and `zdr_required` by a policy naming `us` or requiring no retention",
+                  "the screen's reason before the rule's `generator_family`",
+                  "the demo's own registry, which states neither, barring the challenger as well",
+                  "the same current refused as `generator_unknown`, with an `--exclude` ID too",
+                  "`demo/birch-nano` at both steps, `below_bar`, with no line and no key, the screen run or not",
+                  "passing the checks with no line and no key, its output the one on the workflow without checks."):
+        assert added.count(words) == 1, words
+    assert added.endswith("on the workflow without checks.") and tests.count("v1.761") == 1
+    status = design.splitlines()[2]
+    assert status.startswith("Status: v1.761, 2026-12-01 (v1.761, spec and tests: the tests of `promote --workflow`'s "
+                             "`current_refused` line check a current refused as `region_unavailable`, ")
+    assert status.count("the five cases 10 names that no test checked (row T64); v1.760, ") == 1
+    assert re.findall(r"(?:\(|; )(v1\.\d+), ", status) == ["v1.761", "v1.760", "v1.759", "v1.758", "v1.757"]
+    assert status.endswith("(row DOC62); earlier versions are in CHANGELOG.md)") and "(row GATE2)" not in status
+    assert len(status.encode("utf-8")) <= 6_000
+    changelog = read("CHANGELOG.md").rstrip("\n").splitlines()
+    assert changelog[-1].startswith("- v1.761 (2026-12-01): spec and tests (10, row T64). ")
+    assert changelog[-1].endswith("Every package module, README byte and evidence file keeps its bytes.")
     assert len(changelog[-1].encode("utf-8")) <= 600
-    for text in (body, readme, status, changelog[-1]):
+    for text in (added, status, changelog[-1]):
         assert text.isascii() and "\u2014" not in text and "\u2013" not in text
