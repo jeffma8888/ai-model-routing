@@ -146,7 +146,8 @@ def test_a_challenger_the_policy_bars_exits_3_with_its_reason(tmp_path, capsys, 
     files = setup(tmp_path, three_rows())
     state_rules(tmp_path)
     capsys.readouterr()
-    assert run(capsys, files, STRONG) == (0, run(capsys, files, STRONG)[1], "")  # admitted without the policy
+    code, out, err = run(capsys, files, STRONG)  # admitted without the policy, against the weak route
+    assert (code, err) == (0, "") and f"current:              {WEAK}" in out.splitlines()
     assert run(capsys, files, STRONG, *policy(tmp_path, "p", data)) == refused(STRONG, reason)
 
 
