@@ -239,10 +239,12 @@ def test_promote_with_the_options_writes_no_file(tmp_path, capsys):
 def test_the_spec_and_changelog_state_v1_756():
     design = (ROOT / "DESIGN.md").read_text(encoding="utf-8")
     status = design.splitlines()[2]
-    assert status.startswith("Status: v1.756, 2026-12-01 (v1.756, spec, code and tests: `promote --task` takes "
-                             "`--policy FILE` and `--exclude MODEL`, as `select` does, ")
+    # it led until v1.757 (row DOC62), whose clause comes first
+    assert status.startswith("Status: v1.757, 2026-12-01 (v1.757, ")
+    assert status.count("(row DOC62); v1.756, spec, code and tests: `promote --task` takes "
+                        "`--policy FILE` and `--exclude MODEL`, as `select` does, ") == 1
     assert status.count("(row GATE2); v1.755, ") == 1 and "; v1.751, " not in status
-    assert status.endswith("(row DOC59b); earlier versions are in CHANGELOG.md)")
+    assert status.endswith("(row DOC60); earlier versions are in CHANGELOG.md)")
     assert status.isascii() and len(status.encode("utf-8")) <= 6_000
     ten = design[design.index("\n## 10. CLI"):design.index("\n## 11. Demo")]
     start = ten.index("\n- v1.756 `promote --task T --challenger ROUTE --margin M --outcomes FILE [--slice S] "
@@ -259,9 +261,11 @@ def test_the_spec_and_changelog_state_v1_756():
                  "`error: challenger ROUTE is not admitted on task T: REASON`", "`NoModelClearsBar`",
                  "moves the current route to the primary `select` then gives",
                  "`a model to refuse, with --workflow a step route; give one or more`",
-                 "a route the options bar is not warned about", "README is unchanged (row DOC62",
+                 "a route the options bar is not warned about",
+                 "README was unchanged at this version (5.2 v1.757 names the options of both forms, row DOC62)",
                  "  - Tests (tests/test_promote_task_policy.py): ",
-                 "  - Not in this version: README naming the options (row DOC62); a `--generator` on `promote --task`."):
+                 "  - Not in this version: README naming the options (row DOC62, which 5.2 v1.757 adds); a "
+                 "`--generator` on `promote --task`."):
         assert mine.count(kept) == 1, kept
     for line in mine.splitlines():
         assert line.isascii() and len(line.encode("utf-8")) <= 6_000
@@ -275,7 +279,8 @@ def test_the_spec_and_changelog_state_v1_756():
                      "v1.756 adds)."):
         assert v755.count(restated) == 1, restated
     changelog = (ROOT / "CHANGELOG.md").read_text(encoding="utf-8").rstrip("\n").splitlines()
-    assert changelog[-1].startswith("- v1.756 (2026-12-01): spec, code and tests (10, row GATE2). `promote --task` "
+    # from v1.757 (row DOC62) each changelog line below is one further from the end
+    assert changelog[-2].startswith("- v1.756 (2026-12-01): spec, code and tests (10, row GATE2). `promote --task` "
                                     "takes `--policy FILE` and `--exclude MODEL`, read as `select` reads them, ")
-    assert changelog[-1].isascii() and len(changelog[-1].encode("utf-8")) <= 600
-    assert changelog[-2].startswith("- v1.755 (2026-12-01): ")
+    assert changelog[-2].isascii() and len(changelog[-2].encode("utf-8")) <= 600
+    assert changelog[-3].startswith("- v1.755 (2026-12-01): ")

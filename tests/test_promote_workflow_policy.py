@@ -205,12 +205,13 @@ def test_promote_with_the_options_writes_no_file(demo, capsys):
 def test_the_spec_and_changelog_state_v1_755():
     design = (ROOT / "DESIGN.md").read_text(encoding="utf-8")
     status = design.splitlines()[2]
-    # it led until v1.756 (row GATE2), whose clause comes first
-    assert status.startswith("Status: v1.756, 2026-12-01 (v1.756, ")
+    # it led until v1.756 (row GATE2), whose clause came first, and from v1.757 (row DOC62) it is third
+    assert status.startswith("Status: v1.757, 2026-12-01 (v1.757, ")
     assert status.count("(row GATE2); v1.755, spec, code and tests: `promote --workflow` takes "
                         "`--policy FILE` and `--exclude MODEL`, as `select-workflow` does, ") == 1
+    assert status.count("(row DOC62); v1.756, ") == 1
     assert status.count("(row CHAIN7); v1.754, ") == 1 and "; v1.750, " not in status
-    assert status.endswith("(row DOC59b); earlier versions are in CHANGELOG.md)")
+    assert status.endswith("(row DOC60); earlier versions are in CHANGELOG.md)")
     ten = design[design.index("\n## 10. CLI"):design.index("\n## 11. Demo")]
     start = ten.index("\n- v1.755 `promote --workflow W --workflows FILE --results RESULTS --current STEP=ROUTE,... "
                       "--challenger STEP=ROUTE,... --margin M [--alpha A] [--exclude MODEL ...] [--policy FILE] "
@@ -228,7 +229,9 @@ def test_the_spec_and_changelog_state_v1_755():
                  "whatever the challenger's runs and before the rule", "The current combination is not screened",
                  "`steps_changed`, first in that order, never arises here",  # review iter-626 nit 2
                  "the first step's reason given when both steps are barred",  # review iter-626 should-fix 2
-                 "`--policy` without `--registry` reads the packaged registry", "so README is unchanged",
+                 "`--policy` without `--registry` reads the packaged registry",
+                 "so README was unchanged at this version, until 5.2 v1.757 names the options of both forms "
+                 "(row DOC62)",
                  "  - Tests (tests/test_promote_workflow_policy.py): ",
                  "  - Not in this version: `promote --task --policy FILE --exclude MODEL` (row GATE2, which v1.756 "
                  "adds)."):
@@ -248,7 +251,8 @@ def test_the_spec_and_changelog_state_v1_755():
                       "`--policy` and `--exclude` do)") == 1
     changelog = (ROOT / "CHANGELOG.md").read_text(encoding="utf-8").rstrip("\n").splitlines()
     # from v1.756 (row GATE2) each changelog line below is one further from the end
-    assert changelog[-2].startswith("- v1.755 (2026-12-01): spec, code and tests (10, row CHAIN7). `promote "
+    # from v1.757 (row DOC62) each changelog line below is one further from the end
+    assert changelog[-3].startswith("- v1.755 (2026-12-01): spec, code and tests (10, row CHAIN7). `promote "
                                     "--workflow` takes `--policy FILE` and `--exclude MODEL`, ")
-    assert changelog[-2].isascii() and len(changelog[-2].encode("utf-8")) <= 600
-    assert changelog[-3].startswith("- v1.754 (2026-12-01): ")
+    assert changelog[-3].isascii() and len(changelog[-3].encode("utf-8")) <= 600
+    assert changelog[-4].startswith("- v1.754 (2026-12-01): ")

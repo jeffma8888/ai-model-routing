@@ -624,11 +624,33 @@ CLAUSE_AFTER_V1_754 = "`select-workflow` then refuses a combination whose two ro
 POINTER_V1_748, POINTER_V1_754 = "(`DESIGN.md` 4.8 and 7).", "(`DESIGN.md` 4.8, 7 and 10)."
 GROWN_V1_754 = len(CLAUSE_V1_754) + len(POINTER_V1_754) - len(POINTER_V1_748)
 README_SHA256_V1_753 = "7d12f90c6ba8d7c45cebbd683f8033370885803d6b43799fcfb6b1d7a94d29ee"  # bd39eb5's README.md
+# v1.757 (row DOC62, review iter-626 should-fix 1): a paragraph on the `--policy FILE` and `--exclude MODEL` that
+# both forms of `promote` take ends WORKFLOWS, right after v1.753's paragraph, in the room 5.2 v1.752 left beside
+# row DEMO2's. It is no LATER entry, so each byte pin of WORKFLOWS takes it out (ADDED_V1_757), and without_v1_754
+# reads through without_v1_757, so without_v1_753 still finds v1.753's paragraph last and workflow_paragraphs still
+# ends with v1.748's paragraph on `checks` (tests/test_promote_policy_docs.py checks the paragraph's claims)
+PROMOTE_RULES_LEAD_V1_757 = "Both forms of `promote` take `--policy FILE` and `--exclude MODEL`, "
+PROMOTE_RULES_BYTES_V1_757 = 333
+ADDED_V1_757 = PROMOTE_RULES_BYTES_V1_757 + 2
+README_SHA256_V1_754 = "352c885c005f3184c6e4104e1183dea9bc009d176729417aad5d18ac3996e71d"  # 6f1e229's README.md
+
+
+def without_v1_757(text):
+    """`text` less v1.757's paragraph and the blank line before it (row DOC62), which ends WORKFLOWS right before
+    EVIDENCE_HEADING, right after v1.753's paragraph; on the README, v1.754's bytes (README_SHA256_V1_754), which
+    v1.755 and v1.756 kept."""
+    found = paragraphs(text, WORKFLOWS)
+    assert found[-1].startswith(PROMOTE_RULES_LEAD_V1_757) and found[-2].startswith(RULES_LEAD_V1_753)
+    cut = "\n\n" + found[-1] + "\n\n" + EVIDENCE_HEADING
+    assert text.count(cut) == 1
+    return text.replace(cut, "\n\n" + EVIDENCE_HEADING, 1)
 
 
 def without_v1_754(text):
     """`text` with v1.748's paragraph on `checks` as v1.753 left it (row DOC61): less CLAUSE_V1_754 and with its
-    pointer back to POINTER_V1_748; on the README, v1.753's bytes (README_SHA256_V1_753)."""
+    pointer back to POINTER_V1_748, and from v1.757 less the paragraph that ends WORKFLOWS (without_v1_757, row
+    DOC62); on the README, v1.753's bytes (README_SHA256_V1_753)."""
+    text = without_v1_757(text)
     [checks] = [p for p in paragraphs(text, WORKFLOWS) if p.startswith(CHECKS_LEAD_V1_748)]
     assert checks.count(CLAUSE_AFTER_V1_754 + CLAUSE_V1_754) == 1 and checks.endswith(" " + POINTER_V1_754)
     old = checks.replace(CLAUSE_V1_754, "", 1)[:-len(POINTER_V1_754)] + POINTER_V1_748
@@ -3204,10 +3226,10 @@ def test_the_v1_727_move_leaves_the_section_within_26000_bytes():
     # v1.752 (row DOC59b): a sentence and its transcript add ADDED_V1_752, under the cap 5.2 v1.752 raises
     # v1.753 (row DOC60): the paragraph on the rules a run takes follows them and ends the section, ADDED_V1_753 bytes
     # v1.754 (row DOC61): v1.748's paragraph on `checks` grows in place by GROWN_V1_754 (tests/test_promote_workflow_checks_docs.py)
-    assert size(text, WORKFLOWS) - ADDED_V1_737 - GROWN_V1_738 - GROWN_V1_739 - ADDED_V1_746 - ADDED_V1_748 - GROWN_V1_750 - ADDED_V1_752 - ADDED_V1_753 - GROWN_V1_754 == WORKFLOWS_V1_727 == len(WORKFLOWS) + 2 + MOVED_V1_727
+    assert size(text, WORKFLOWS) - ADDED_V1_737 - GROWN_V1_738 - GROWN_V1_739 - ADDED_V1_746 - ADDED_V1_748 - GROWN_V1_750 - ADDED_V1_752 - ADDED_V1_753 - GROWN_V1_754 - ADDED_V1_757 == WORKFLOWS_V1_727 == len(WORKFLOWS) + 2 + MOVED_V1_727
     # 4,319 from v1.746 to v1.747, 4,797 to v1.749, 4,936 to v1.751, under WORKFLOWS_CAP_V1_727 to then, 6,099 at v1.752,
     # 6,539 at v1.753
-    assert size(text, WORKFLOWS) == 6_662 == 6_539 + GROWN_V1_754 == 6_099 + ADDED_V1_753 + GROWN_V1_754 <= WORKFLOWS_CAP == 9_000
+    assert size(text, WORKFLOWS) - ADDED_V1_757 == 6_662 == 6_539 + GROWN_V1_754 == 6_099 + ADDED_V1_753 + GROWN_V1_754 <= WORKFLOWS_CAP == 9_000
     assert 6_099 == 4_936 + ADDED_V1_752 and GROWN_V1_754 == 123
 
 
@@ -3237,9 +3259,10 @@ def test_the_v1_727_text_moved_byte_for_byte_right_after_the_section():
     # the last three paragraphs of the section, which workflow_paragraphs leaves out
     body = moved_text(text)
     # v1.754 (row DOC61): v1.748's paragraph is read as v1.753 left it, so the count is on the README less its growth
+    # v1.757 (row DOC62): and less the paragraph after v1.753's, which without_v1_754 reads through without_v1_757
     assert without_v1_754(text).count("\n```\n\n" + WORKFLOWS + "\n\n" + body + executor_paragraph(text) + "\n\n"
                       + paired_paragraph(text) + "\n\n" + workflow_paragraphs(text)[-1] + "\n\n"
-                      + "\n\n".join(paragraphs(text, WORKFLOWS)[-3:]) + "\n\n" + EVIDENCE_HEADING) == 1
+                      + "\n\n".join(paragraphs(without_v1_757(text), WORKFLOWS)[-3:]) + "\n\n" + EVIDENCE_HEADING) == 1
     # the README's transcripts keep their order: the two moved are its thirteenth and fourteenth, and from v1.731
     # (row PRICE1d) its fourteenth and fifteenth, the `prices --check` one thirteenth, and from v1.752 (row DOC59b)
     # the sixteenth, `select-workflow --exclude`, ends the section after them
@@ -3256,7 +3279,7 @@ def test_the_v1_727_checks_fail_on_the_v1_726_readme():
     text = read("README.md")
     old = text.replace(WORKFLOWS + "\n\n", "", 1)
     # from v1.737 (row CHAIN2b) the folded-back section holds the paragraph on `Executor.call_workflow` too
-    assert old != text and size(old, PRODUCTION) - ADDED_V1_731 - GROWN_V1_733 - ADDED_V1_737 - GROWN_V1_738 - GROWN_V1_739 - ADDED_V1_746 - ADDED_V1_748 - GROWN_V1_750 - ADDED_V1_752 - ADDED_V1_753 - GROWN_V1_754 == SECTION_V1_725 + GROWN_V1_726 == 28_981
+    assert old != text and size(old, PRODUCTION) - ADDED_V1_731 - GROWN_V1_733 - ADDED_V1_737 - GROWN_V1_738 - GROWN_V1_739 - ADDED_V1_746 - ADDED_V1_748 - GROWN_V1_750 - ADDED_V1_752 - ADDED_V1_753 - GROWN_V1_754 - ADDED_V1_757 == SECTION_V1_725 + GROWN_V1_726 == 28_981
     with pytest.raises(ValueError):
         section_lines(old, WORKFLOWS)
     # the Quickstart's new link is checked against its heading (review iter-593 nit 4)
@@ -3266,7 +3289,7 @@ def test_the_v1_727_checks_fail_on_the_v1_726_readme():
     # a byte more in the moved text changes its hash and its section's bytes
     more = text.replace("\n\n" + WORKFLOW_LEAD, "\n\n" + WORKFLOW_LEAD + " ", 1)
     assert hashlib.sha256(moved_text(more).encode("utf-8")).hexdigest() != MOVED_SHA256_V1_750
-    assert size(more, WORKFLOWS) == WORKFLOWS_V1_727 + ADDED_V1_737 + GROWN_V1_738 + GROWN_V1_739 + ADDED_V1_746 + ADDED_V1_748 + GROWN_V1_750 + ADDED_V1_752 + ADDED_V1_753 + GROWN_V1_754 + 1
+    assert size(more, WORKFLOWS) == WORKFLOWS_V1_727 + ADDED_V1_737 + GROWN_V1_738 + GROWN_V1_739 + ADDED_V1_746 + ADDED_V1_748 + GROWN_V1_750 + ADDED_V1_752 + ADDED_V1_753 + GROWN_V1_754 + ADDED_V1_757 + 1
 
 
 def test_design_states_v1_727_and_the_changelog_the_version():
@@ -3324,7 +3347,7 @@ def test_the_v1_728_room_holds_three_paragraphs_and_no_second_example():
     # reads the room v1.728 counted, under WORKFLOWS_CAP_V1_727, with ADDED_V1_752 put back
     # from v1.753 (row DOC60) the paragraph that ends the section takes ADDED_V1_753 more, also put back below
     # from v1.754 (row DOC61) v1.748's paragraph grows in place by GROWN_V1_754, also put back below
-    back = WORKFLOWS_CAP_V1_727 - size(text, WORKFLOWS) + ADDED_V1_752 + ADDED_V1_753 + GROWN_V1_754
+    back = WORKFLOWS_CAP_V1_727 - size(text, WORKFLOWS) + ADDED_V1_752 + ADDED_V1_753 + GROWN_V1_754 + ADDED_V1_757
     assert (back + ADDED_V1_737 + GROWN_V1_738 + GROWN_V1_739 + ADDED_V1_746
             + ADDED_V1_748 + GROWN_V1_750 == WORKFLOWS_CAP_V1_727 - WORKFLOWS_V1_727 == WORKFLOWS_ROOM_V1_728)
     assert back + ADDED_V1_748 + GROWN_V1_750 == 681 >= (LATER_ROWS_V1_728 - 2) * (WORKFLOW_CAP_V1_724 + 2)

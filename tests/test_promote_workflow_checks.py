@@ -177,11 +177,11 @@ def test_the_spec_and_changelog_state_v1_749():
     # until v1.750 it led; from v1.750 (row DEMO1) it comes second
     # from v1.754 (row DOC61) its clause has left the line, so it is in CHANGELOG.md alone and v1.750's ends it
     # (v1.751's from v1.755, row CHAIN7, and v1.752's from v1.756, row GATE2)
-    assert status.startswith("Status: v1.756, 2026-12-01 (v1.756, ")
+    assert status.startswith("Status: v1.757, 2026-12-01 (v1.757, ")
     assert "; v1.749, spec, code and tests: `promote --workflow` takes " not in status and "(row CHAIN6c)" not in status
     # from v1.753 (row DOC60) v1.748's clause has left the line, so v1.749's ended it until v1.754 (row DOC61)
     assert "; v1.748, " not in status and "(row CHAIN6b)" not in status
-    assert status.endswith("(row DOC59b); earlier versions are in CHANGELOG.md)")  # v1.751's from v1.755 (row CHAIN7), v1.752's from v1.756 (row GATE2)
+    assert status.endswith("(row DOC60); earlier versions are in CHANGELOG.md)")  # v1.751's from v1.755 (row CHAIN7), v1.752's from v1.756 (row GATE2), v1.753's from v1.757 (row DOC62)
     ten = design[design.index("\n## 10. CLI"):design.index("\n## 11. Demo")]
     start = ten.index("\n- v1.749 `promote --workflow W --workflows FILE --results RESULTS --current STEP=ROUTE,... "
                       "--challenger STEP=ROUTE,... --margin M [--alpha A] [--registry PATH] [--tasks PATH] "
@@ -216,8 +216,9 @@ def test_the_spec_and_changelog_state_v1_749():
     # from v1.751 (row DOC59a) each changelog line below is one further from the end
     # from v1.755 (row CHAIN7) each changelog line below is one further from the end
     # from v1.756 (row GATE2) each changelog line below is one further from the end
-    assert changelog[-8].startswith("- v1.749 (2026-11-30): spec, code and tests (4.8, 10, row CHAIN6c, review "
+    # from v1.757 (row DOC62) each changelog line below is one further from the end
+    assert changelog[-9].startswith("- v1.749 (2026-11-30): spec, code and tests (4.8, 10, row CHAIN6c, review "
                                     "iter-617 should-fix 1). `promote --workflow` applies 4.8 v1.747's rule to the "
                                     "challenger before its admission, ")
-    assert changelog[-8].isascii() and len(changelog[-8].encode("utf-8")) <= 600
-    assert changelog[-9].startswith("- v1.748 (2026-11-30): ")
+    assert changelog[-9].isascii() and len(changelog[-9].encode("utf-8")) <= 600
+    assert changelog[-10].startswith("- v1.748 (2026-11-30): ")
