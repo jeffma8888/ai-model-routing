@@ -46,6 +46,7 @@ WORKFLOW_STEPS = ("demo_extract", "demo_verify")
 WORKFLOW_BAR = 0.8
 WORKFLOW_STEP_BAR = 0.9
 WORKFLOW_RUNS = 60
+WORKFLOW_CHECKS = (("demo_verify", "demo_extract"),)  # DESIGN 11 v1.750: (checking step, checked step) pairs
 WORKFLOW_COMBINATIONS = (  # each combination's routes in step order and its passing runs of 60
     (("demo/birch-nano", "demo/birch-nano"), 42),
     (("demo/birch-nano", "demo/atlas-mid"), 57),
@@ -149,10 +150,12 @@ def _workflow_files() -> Dict[str, str]:
 
     Draws no random number and reads no clock. Run ``i`` of a combination with ``p`` passing runs
     passes when ``(7 * i) % 60 < p``, 7 being prime to 60; a run costs each step model's
-    ``.cost(1000, 200)``, summed in step order.
+    ``.cost(1000, 200)``, summed in step order. From v1.750 the workflow names ``checks``, its
+    verify step checking its extract step (``WORKFLOW_CHECKS``).
     """
     models = {model.id: model for model, _ in JUDGES}
-    workflows = {"workflows": [{"id": WORKFLOW_ID, "steps": list(WORKFLOW_STEPS), "bar": WORKFLOW_BAR}]}
+    workflows = {"workflows": [{"id": WORKFLOW_ID, "steps": list(WORKFLOW_STEPS), "bar": WORKFLOW_BAR,
+                                "checks": dict(WORKFLOW_CHECKS)}]}
     tasks = {"tasks": [{"name": step, "bar": WORKFLOW_STEP_BAR} for step in WORKFLOW_STEPS]}
     lines = []
     for routes, passes in WORKFLOW_COMBINATIONS:

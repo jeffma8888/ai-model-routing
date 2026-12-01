@@ -623,7 +623,7 @@ no stale, undated or expired price
 
 A `Workflow(id, steps, bar)` from `load_workflows` holds a chain of steps to one bar per run. `calibrate --workflows FILE` counts each results line holding a `workflow` as one run; `select-workflow WORKFLOW --workflows FILE` picks a combination of step routes admitted on its own runs, or exits 3, a missing `--stats` file weighing none. Your harness writes each run line, and `--policy FILE` and `--exclude MODEL` screen each step route (`DESIGN.md` 4.8 and 10). For Harvey [three steps at 80% pass about half](research/production-lessons.md#no-single-best-model-route-per-task-and-per-step).
 
-After `model-routing demo --out ./demo-run` these two commands pick a route per step for its `demo_review` workflow from 60 runs of each of three combinations, calibrating once into a stats file of their own (`calibrate` adds to `workflow-stats.json`, and a new demo run keeps it, so delete it before a rerun). `demo/birch-nano` at both steps passes 42 runs, under the 0.8 bar, so `cost_effective` takes it for the first step with `demo/atlas-mid` for the second, at about half the cost per run of `demo/atlas-mid` at both:
+After `model-routing demo --out ./demo-run` these two commands pick a route per step for its `demo_review` workflow from 60 runs of each of three combinations, calibrating once into a stats file of their own (`calibrate` adds to `workflow-stats.json`, and a new demo run keeps it, so delete it before a rerun). `demo/birch-nano` at both steps passes 42 runs, under the 0.8 bar, so `cost_effective` takes it for the first step with `demo/atlas-mid` for the second, at about half the cost per run of `demo/atlas-mid` at both; since `demo_verify` checks `demo_extract`, each combination of one model at both steps shows `generator`:
 
 ```text
 $ model-routing calibrate --results demo-run/workflow-runs.jsonl --stats demo-run/workflow-stats.json --workflows demo-run/workflows.json
@@ -640,7 +640,7 @@ wrote demo-run/workflow-stats.json
 ```
 
 ```text
-$ model-routing select-workflow demo_review --workflows demo-run/workflows.json --tasks demo-run/workflow-tasks.json --stats demo-run/workflow-stats.json
+$ model-routing select-workflow demo_review --workflows demo-run/workflows.json --tasks demo-run/workflow-tasks.json --stats demo-run/workflow-stats.json --registry demo-run/models.json
 workflow:  demo_review
 flavor:    cost_effective
 chosen:    demo_extract=demo/birch-nano, demo_verify=demo/atlas-mid
@@ -650,9 +650,9 @@ cost:      $0.004200 per run
 
 routes                                                     runs   quality_lb  mean_cost_usd  step_bound_product  reason
 ---------------------------------------------------------  -----  ----------  -------------  ------------------  ---------
-demo_extract=demo/atlas-mid, demo_verify=demo/atlas-mid    59/60  0.911       0.008000       n/a                 admitted
+demo_extract=demo/atlas-mid, demo_verify=demo/atlas-mid    59/60  0.911       0.008000       n/a                 generator
 demo_extract=demo/birch-nano, demo_verify=demo/atlas-mid   57/60  0.863       0.004200       n/a                 admitted
-demo_extract=demo/birch-nano, demo_verify=demo/birch-nano  42/60  0.575       0.000400       n/a                 below_bar
+demo_extract=demo/birch-nano, demo_verify=demo/birch-nano  42/60  0.575       0.000400       n/a                 generator
 step_bound_product multiplies each step's own bound: a diagnostic of independence that no admission or pick reads; n/a where the steps changed or a step has no trials of its own
 ```
 
