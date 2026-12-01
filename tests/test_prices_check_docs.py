@@ -267,8 +267,8 @@ def test_design_states_v1_731_in_5_2_and_10_and_the_changelog_the_version():
     # to v1.736, so v1.735's left too; from v1.741 (row CHAIN3c) v1.741 to v1.737, so v1.736's left too; from v1.742 (row CHAIN5)
     # v1.742 to v1.738, so v1.737's left too
     clauses = re.findall(r"(?:\(|; )(v1\.\d+), ", status)
-    # until v1.747: v1.746 (row CHAIN4d) to v1.742; from v1.747 (row CHAIN6a) v1.747 to v1.743
-    assert clauses == ["v1.747", "v1.746", "v1.745", "v1.744", "v1.743"]
+    # until v1.748: v1.747 (row CHAIN6a) to v1.743; from v1.748 (row CHAIN6b) v1.748 to v1.744
+    assert clauses == ["v1.748", "v1.747", "v1.746", "v1.745", "v1.744"]
 
 
 def test_design_states_v1_733_in_5_2_and_the_section_bytes():

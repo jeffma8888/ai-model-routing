@@ -262,8 +262,11 @@ HARVEY_STEP_LINE = (
     "`Executor.call_workflow` takes them too, so a step whose route fails falls back only onto routes they "
     "allow. From v1.743 `pair_workflow_outcomes` reads two combinations' outcomes on the items both ran, for "
     "`paired_promotion`, so a challenger combination is checked against the pick on paired whole runs, and from "
-    "v1.745 `model-routing promote --workflow` runs that check from the command line. The change: a step that "
-    "checks an earlier step kept off that step's model.")
+    "v1.745 `model-routing promote --workflow` runs that check from the command line. "
+    "From v1.747 a workflow names the earlier step each step checks, and `Router.select_workflow` refuses a "
+    "combination whose checking route shares a model or family with the checked route, and from v1.748 "
+    "`Executor.call_workflow`, given the workflow, keeps a checking step's fallbacks off the model that answered "
+    "the step it checks and its family.")
 # v1.732 (row CHAIN2), v1.734 (row CHAIN2a), v1.735 (row CHAIN2c), v1.737 (row CHAIN2b), v1.738 (row DOC57),
 # v1.741 (row CHAIN3c), v1.742 (row CHAIN5), v1.743 (row CHAIN4a)
 

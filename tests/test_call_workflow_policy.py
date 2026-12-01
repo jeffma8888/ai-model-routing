@@ -225,7 +225,7 @@ def test_the_new_checks_come_after_the_procedures_checks_and_before_step_message
 def test_policy_and_exclude_models_are_keywords_after_procedures_with_call_s_defaults():
     params = inspect.signature(Executor.call_workflow).parameters
     assert list(params) == ["self", "decision", "step_messages", "tags", "validate", "signals", "procedures",
-                            "policy", "exclude_models"]
+                            "policy", "exclude_models", "workflow"]  # v1.748 (row CHAIN6b) adds workflow
     call = inspect.signature(Executor.call).parameters
     for name in ("policy", "exclude_models"):
         assert params[name].kind is inspect.Parameter.KEYWORD_ONLY
@@ -240,10 +240,10 @@ def test_the_spec_changelog_and_note_state_v1_742():
     status = design.splitlines()[2]
     # from v1.743 (row CHAIN4a) second; from v1.747 (row CHAIN6a) it has left the line, so it is in CHANGELOG.md alone
     assert "; v1.742, " not in status and "(row CHAIN5)" not in status
-    # until v1.747: v1.746 (row CHAIN4d) to v1.742; from v1.747 (row CHAIN6a) v1.747 to v1.743
-    assert re.findall(r"(?:\(|; )(v1\.\d+), ", status) == ["v1.747", "v1.746", "v1.745", "v1.744", "v1.743"]
+    # until v1.748: v1.747 (row CHAIN6a) to v1.743; from v1.748 (row CHAIN6b) v1.748 to v1.744
+    assert re.findall(r"(?:\(|; )(v1\.\d+), ", status) == ["v1.748", "v1.747", "v1.746", "v1.745", "v1.744"]
     # until v1.747: from v1.746 (row CHAIN4d) v1.741's clause had left the line, which v1.742's (row CHAIN5) ended
-    assert status.endswith("(row CHAIN4a); earlier versions are in CHANGELOG.md)")  # from v1.747 (row CHAIN6a) v1.743's ends it
+    assert status.endswith("(row CHAIN4c); earlier versions are in CHANGELOG.md)")  # from v1.747 (row CHAIN6a) v1.743's ends it
     seven = design[design.index("\n## 7. "):design.index("\n## 8. ")]
     assert seven.count("\n- v1.742 a workflow run under a tenant's rules (row CHAIN5, 7 v1.734 and v1.735, 4.8 "
                        "v1.739): `.call_workflow(decision, step_messages, *, tags=None, validate=None, "
@@ -256,7 +256,7 @@ def test_the_spec_changelog_and_note_state_v1_742():
     mine = seven[seven.index("\n- v1.742 "):]
     for kept in ("`step '<step>' route '<route>' is <reason> under this run's policy or exclusions`",
                  "`exclude_models` is read once into a tuple", "  - Tests (tests/test_call_workflow_policy.py): ",
-                 "(row CHAIN6)", "(row DOC60: the paragraph is 597 of its 600 bytes, 5.2 v1.724 and v1.738; "
+                 "(row CHAIN6, until v1.748 gives a checking step, given the `workflow`, ", "(row DOC60: the paragraph is 597 of its 600 bytes, 5.2 v1.724 and v1.738; "
                  "review iter-611 nit 2)", "as `cascade_unknown_model` or `procedure_unknown_model` after the "
                  "run's ID, as at v1.734 (review iter-611 nit 1)"):  # review iter-611 nits 1 and 2
         assert mine.count(kept) == 1, kept
@@ -264,10 +264,10 @@ def test_the_spec_changelog_and_note_state_v1_742():
         assert line.isascii() and len(line.encode("utf-8")) <= 6_000
     changelog = (ROOT / "CHANGELOG.md").read_text(encoding="utf-8").rstrip("\n").splitlines()
     # from v1.746 (row CHAIN4d) each line below is one further from the end; from v1.747 (row CHAIN6a) one more
-    assert changelog[-6].startswith("- v1.742 (2026-11-30): spec, code and tests (7, row CHAIN5). "
+    assert changelog[-7].startswith("- v1.742 (2026-11-30): spec, code and tests (7, row CHAIN5). "
                                     "`Executor.call_workflow` takes keyword-only `policy` and `exclude_models`")
-    assert changelog[-6].isascii() and len(changelog[-6].encode("utf-8")) <= 600
-    assert changelog[-7].startswith("- v1.741 (2026-11-30): ")
+    assert changelog[-7].isascii() and len(changelog[-7].encode("utf-8")) <= 600
+    assert changelog[-8].startswith("- v1.741 (2026-11-30): ")
     note = (ROOT / "research" / "production-lessons.md").read_text(encoding="utf-8")
     assert note.count("so a pick obeys a tenant's rules as `select` does. From v1.742 `Executor.call_workflow` "
                       "takes them too, so a step whose route fails falls back only onto routes they allow. From "

@@ -691,7 +691,15 @@ class Router:
         """
         if candidate.reason not in (None, INSUFFICIENT_SAMPLES, BELOW_BAR):
             return candidate
-        routes = dict(candidate.routes)
+        refused = self._check_rule(workflow, dict(candidate.routes), procedures)
+        if refused is None:
+            return candidate
+        return replace(candidate, admitted=False, reason=refused[2])
+
+    def _check_rule(self, workflow: Workflow, routes: Mapping[str, str],
+                    procedures: Mapping[str, Procedure]) -> Optional[Tuple[str, str, str]]:
+        """The first pair of ``workflow.checks`` the v1.747 rule refuses on ``routes``, a mapping of step to
+        route, as ``(checking, checked, reason)``, else None (DESIGN 4.8 v1.747; 7 v1.748 reads it too)."""
         for checking, checked in workflow.checks:
             if not self.tasks[checking].independent_of_generator:
                 continue
@@ -705,8 +713,8 @@ class Router:
                 reason = GENERATOR_FAMILY
             else:
                 continue
-            return replace(candidate, admitted=False, reason=reason)
-        return candidate
+            return checking, checked, reason
+        return None
 
     def _route_models(self, task: Task, route: str,
                       procedures: Mapping[str, Procedure]) -> Optional[Tuple[Model, ...]]:

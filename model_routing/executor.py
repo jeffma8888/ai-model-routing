@@ -21,6 +21,7 @@ from .procedures import Procedure
 from .providers import Provider, ProviderError
 from .router import (NoModelClearsBar, Policy, RouteDecision, Router, WorkflowDecision, _check_pin,
                      _check_prompt_tokens)
+from .tasks import Workflow
 from .stats import _SIDE_TOTALS
 
 
@@ -550,7 +551,7 @@ class Executor:
     def call_workflow(self, decision, step_messages, *, tags: Optional[Dict[str, str]] = None,
                       validate=None, signals: Optional[Mapping] = None,
                       procedures: Sequence[Procedure] = (), policy: Optional[Policy] = None,
-                      exclude_models: Iterable[str] = ()) -> WorkflowRun:
+                      exclude_models: Iterable[str] = (), workflow: Optional[Workflow] = None) -> WorkflowRun:
         """Run each step of a :class:`WorkflowDecision`'s chosen combination on its route (DESIGN 7 v1.732).
 
         ``step_messages`` is a mapping of each step to its messages or a callable
@@ -571,6 +572,9 @@ class Executor:
         refused before any ID, both go to each step's pinned and fallback ``select``, so a step falls back only onto
         routes they allow, and under a policy whose ``label`` is not None every record of the run carries it as
         ``policy`` (DESIGN 7 v1.742).
+        From v1.748, given the ``workflow`` the decision was picked for, a chosen combination its ``checks`` bar
+        is refused before any ID, and a step that checks an earlier step gives its pinned and fallback ``select``
+        the model that answered that step as ``generator_model`` (DESIGN 7 v1.748).
         """
         if not isinstance(decision, WorkflowDecision):
             raise ValueError(f"decision must be a WorkflowDecision, got {type(decision).__name__}")
@@ -626,6 +630,22 @@ class Executor:
                 if reason is not None:
                     raise ValueError(f"step {step!r} route {route!r} is {reason} under this run's policy or "
                                      f"exclusions")
+        checked_by: Dict[str, str] = {}
+        if workflow is not None:  # DESIGN 7 v1.748: after v1.742's checks, before the step_messages check
+            if not isinstance(workflow, Workflow):
+                raise ValueError(f"workflow must be None or a Workflow, got {type(workflow).__name__}")
+            if workflow.id != decision.workflow:
+                raise ValueError(f"workflow {workflow.id!r} is not the decision's workflow {decision.workflow!r}")
+            if list(workflow.steps) != steps:
+                raise ValueError(f"workflow {workflow.id!r} has the steps {list(workflow.steps)}, "
+                                 f"not the decision's {steps}")
+            refused = self.router._check_rule(workflow, dict(routes), by_proc)
+            if refused is not None:
+                checking, checked, reason = refused
+                chosen_routes = dict(routes)
+                raise ValueError(f"step {checking!r} route {chosen_routes[checking]!r} is {reason} for step "
+                                 f"{checked!r} route {chosen_routes[checked]!r} under the workflow's checks")
+            checked_by = dict(workflow.checks)
         label = None if policy is None else policy.label  # DESIGN 7 v1.742: on every record, as .call's (8.1 v1.642)
         if isinstance(step_messages, Mapping):
             if sorted(step_messages) != sorted(steps):
@@ -663,14 +683,17 @@ class Executor:
                                      f"not a list")
             check = validate.get(step) if isinstance(validate, Mapping) else validate
             size = estimate_prompt_tokens(messages)
+            generator = None  # DESIGN 7 v1.748: the model that answered the step this one checks, if any
+            if step in checked_by:
+                generator = self._answering_model(results[steps.index(checked_by[step])], by_proc)
             # DESIGN 7 v1.732: a pin's rules 1 to 5h; v1.734: with .call's cascades and procedures
             # DESIGN 7 v1.742: and with the run's exclusions and policy, as .call passes them
             routed = self.router.select(step, flavor=decision.flavor, exclude_models=excluded, prompt_tokens=size,
                                         pin_route=route, allow_below_bar=True, cascades=signals is not None,
-                                        procedures=procedures, policy=policy)
+                                        procedures=procedures, policy=policy, generator_model=generator)
             routed = replace(routed, basis="workflow",
                              **self._step_fallbacks(step, route, decision.flavor, size, signals, procedures,
-                                                    policy, excluded))
+                                                    policy, excluded, generator))
             cascades = dict(step_cascades.get(step, {}))
             if signals is not None:  # DESIGN 7 v1.735: .call's check of a routed cascade, before any call
                 by_id = {cascade.id: cascade for cascade in self.router.tasks[step].cascades}
@@ -695,21 +718,34 @@ class Executor:
             ran.append((step, answered[-1]))  # DESIGN 7 v1.735: the route that answered the step
         return WorkflowRun(decision.workflow, run_id, tuple(ran), tuple(results), math.fsum(costs))
 
+    def _answering_model(self, result: CallResult, procedures: Mapping[str, Procedure]) -> Optional[str]:
+        """The registry model that answered ``result`` (DESIGN 7 v1.748): its ``model``, a model's ID or a
+        cascade's leg, else a procedure's named model, or None for a procedure naming none."""
+        if result.model in self.router.registry:
+            return result.model
+        proc = procedures.get(result.model)
+        if proc is not None and proc.model is not None and proc.model in self.router.registry:
+            return proc.model
+        return None
+
     def _step_fallbacks(self, step: str, route: str, flavor: str, size: int, signals, procedures,
-                        policy: Optional[Policy] = None, excluded: Tuple[str, ...] = ()) -> dict:
+                        policy: Optional[Policy] = None, excluded: Tuple[str, ...] = (),
+                        generator: Optional[str] = None) -> dict:
         """A workflow step's fallbacks from its task's own ranked route (DESIGN 7 v1.735).
 
         The ``primary`` and then the ``fallbacks`` of an unpinned ``select`` of the step, its route left
         out, at most the task's ``max_fallbacks``, when that ``select`` ranks a route over the task's bar;
         none when ``max_fallbacks`` is 0, or the ``select`` raises ``NoModelClearsBar`` or ranks under the bar.
-        From v1.742 that ``select`` gets the run's ``policy`` and exclusions, so it ranks only routes they allow.
+        From v1.742 that ``select`` gets the run's ``policy`` and exclusions, so it ranks only routes they allow,
+        and from v1.748 the ``generator`` of a checking step, so it ranks none on that model or its family.
         """
         limit = self.router.tasks[step].max_fallbacks
         if limit == 0:
             return {}
         try:
             own = self.router.select(step, flavor=flavor, exclude_models=excluded, prompt_tokens=size,
-                                     cascades=signals is not None, procedures=procedures, policy=policy)
+                                     cascades=signals is not None, procedures=procedures, policy=policy,
+                                     generator_model=generator)
         except NoModelClearsBar:
             return {}
         if own.below_bar:

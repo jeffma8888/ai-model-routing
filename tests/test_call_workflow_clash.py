@@ -149,10 +149,10 @@ def test_design_and_changelog_state_v1_736():
     # from v1.740 (row CHAIN3b) fifth, the last; from v1.741 (row CHAIN3c) it is in CHANGELOG.md alone, and
     # v1.737's ends the line
     assert "; v1.736, " not in status and "(row CHAIN2d)" not in status
-    # until v1.747: v1.746 (row CHAIN4d) to v1.742; from v1.747 (row CHAIN6a) v1.747 to v1.743
-    assert re.findall(r"(?:\(|; )(v1\.\d+), ", status) == ["v1.747", "v1.746", "v1.745", "v1.744", "v1.743"]
+    # until v1.748: v1.747 (row CHAIN6a) to v1.743; from v1.748 (row CHAIN6b) v1.748 to v1.744
+    assert re.findall(r"(?:\(|; )(v1\.\d+), ", status) == ["v1.748", "v1.747", "v1.746", "v1.745", "v1.744"]
     # until v1.747: from v1.746 (row CHAIN4d) v1.741's clause had left the line, which v1.742's (row CHAIN5) ended
-    assert status.endswith("(row CHAIN4a); earlier versions are in CHANGELOG.md)")  # from v1.747 (row CHAIN6a) v1.743's ends it
+    assert status.endswith("(row CHAIN4c); earlier versions are in CHANGELOG.md)")  # from v1.747 (row CHAIN6a) v1.743's ends it
     changelog = (ROOT / "CHANGELOG.md").read_text(encoding="utf-8").rstrip("\n").splitlines()
     [entry] = [line for line in changelog if line.startswith("- v1.736 ")]  # v1.737 (row CHAIN2b) follows it
     assert entry.startswith("- v1.736 (2026-11-29): spec, code and tests (7, row CHAIN2d). ")

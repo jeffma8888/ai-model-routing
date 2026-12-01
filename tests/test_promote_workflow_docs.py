@@ -23,7 +23,7 @@ import test_call_workflow as plain
 import test_promote_workflow_cli as cli_tests
 from test_promote_workflow_cli import BOTH_MID, BOTH_NANO, NANO_MID, base, demo, run  # noqa: F401 (fixture)
 from test_readme_production import PRODUCTION, cap_problems, link_problems, paragraphs, size
-from test_readme_trim import (ADDED_V1_737, ADDED_V1_746, GROWN_V1_738, GROWN_V1_739, WORKFLOWS, WORKFLOWS_CAP,
+from test_readme_trim import (ADDED_V1_737, ADDED_V1_746, ADDED_V1_748, CHECKS_LEAD_V1_748, GROWN_V1_738, GROWN_V1_739, WORKFLOWS, WORKFLOWS_CAP,
                               WORKFLOWS_V1_727, WORKFLOW_CAP_V1_724)
 
 from model_routing import WorkflowRun, pair_workflow_outcomes
@@ -56,9 +56,11 @@ def says(words):
 def test_the_paragraph_ends_the_workflow_section_right_after_the_executor_paragraph():
     text = read("README.md")
     found = paragraphs(text, WORKFLOWS)
-    assert found[-1] == PARAGRAPH and text.count(PARAGRAPH) == 1
-    assert found[-2].startswith(EXECUTOR_LEAD) and found[-2].endswith(" (`DESIGN.md` 7).")
-    assert text.count("\n\n" + found[-2] + "\n\n" + PARAGRAPH + "\n\n## Evidence: held-out results on public data\n") == 1
+    # until v1.748 it ended the section; from v1.748 (row CHAIN6b) the paragraph on `checks` follows it
+    assert found[-2] == PARAGRAPH and text.count(PARAGRAPH) == 1 and found[-1].startswith(CHECKS_LEAD_V1_748)
+    assert found[-3].startswith(EXECUTOR_LEAD) and found[-3].endswith(" (`DESIGN.md` 7).")
+    assert text.count("\n\n" + found[-3] + "\n\n" + PARAGRAPH + "\n\n" + found[-1]
+                      + "\n\n## Evidence: held-out results on public data\n") == 1
     assert len(PARAGRAPH.encode("utf-8")) == PARAGRAPH_BYTES <= WORKFLOW_CAP_V1_724 == 600
     assert PARAGRAPH.isascii() and "```" not in PARAGRAPH and "v1." not in PARAGRAPH and "\n" not in PARAGRAPH
     assert "\u2014" not in PARAGRAPH and "\u2013" not in PARAGRAPH
@@ -68,14 +70,16 @@ def test_the_paragraph_ends_the_workflow_section_right_after_the_executor_paragr
 def test_the_section_stays_under_its_cap_with_room_for_one_paragraph_but_no_transcript():
     text = read("README.md")
     assert ADDED_V1_746 == PARAGRAPH_BYTES + 2 == 558
+    # from v1.748 (row CHAIN6b) the paragraph on `checks` adds ADDED_V1_748
     assert (size(text, WORKFLOWS) == WORKFLOWS_V1_727 + ADDED_V1_737 + GROWN_V1_738 + GROWN_V1_739 + ADDED_V1_746
-            == 3_761 + 558 == 4_319 <= WORKFLOWS_CAP == 5_000)
+            + ADDED_V1_748 == 3_761 + 558 + 430 == 4_749 <= WORKFLOWS_CAP == 5_000)
     assert cap_problems(text, WORKFLOWS_CAP, WORKFLOWS) == []
     room, one = WORKFLOWS_CAP - size(text, WORKFLOWS), WORKFLOW_CAP_V1_724 + 2
     # one more paragraph fits, but no transcript of the v1.725 `select-workflow` one's size (row DOC59's)
     start = text.index("```text\n$ model-routing select-workflow ")
     transcript = len(text[start:text.index("\n```\n", start) + 5].encode("utf-8")) + 1   # with its blank line
-    assert room == 681 and one == 602 <= room < transcript == 1_136
+    # until v1.748 one more paragraph fit in the 681; from v1.748 (row CHAIN6b) CHAIN6's took 430 of them
+    assert room + ADDED_V1_748 == 681 and room == 251 < one == 602 <= 681 < transcript == 1_136
     # the production section keeps v1.733's bytes
     assert size(text, PRODUCTION) == 26_724
 
@@ -253,17 +257,17 @@ def test_design_changelog_and_note_state_v1_746():
     assert "602 bytes held since v1.728 (row CHAIN4d)" not in design
     status = design.splitlines()[2]
     # until v1.747 it led; from v1.747 (row CHAIN6a) it comes second, and its line is the one before the last
-    assert status.startswith("Status: v1.747, 2026-11-30 (v1.747, ")
+    assert status.startswith("Status: v1.748, 2026-11-30 (v1.748, ")
     assert status.count("(row CHAIN6a); v1.746, docs and tests: README's ") == 1
     assert status.count("(row CHAIN4d); v1.745, spec, code and tests: ") == 1
     assert status.isascii() and len(status.encode("utf-8")) <= 6_000
     changelog = read("CHANGELOG.md").rstrip("\n").splitlines()
-    assert changelog[-2].startswith("- v1.746 (2026-11-30): docs and tests (5.2, row CHAIN4d). ")
-    assert changelog[-2].count("The paragraph is 556 bytes and the section 4,319, under its 5,000 cap; ") == 1
-    assert changelog[-2].isascii() and len(changelog[-2].encode("utf-8")) <= 600
-    assert changelog[-3].startswith("- v1.745 (2026-11-30): ")
-    # the Harvey line keeps its v1.745 words and its change (row CHAIN6)
+    assert changelog[-3].startswith("- v1.746 (2026-11-30): docs and tests (5.2, row CHAIN4d). ")
+    assert changelog[-3].count("The paragraph is 556 bytes and the section 4,319, under its 5,000 cap; ") == 1
+    assert changelog[-3].isascii() and len(changelog[-3].encode("utf-8")) <= 600
+    assert changelog[-4].startswith("- v1.745 (2026-11-30): ")
+    # the Harvey line keeps its v1.745 words and its change (row CHAIN6), until v1.748 (row CHAIN6b) names the checks
     note = read("research/production-lessons.md")
     assert note.count("and from v1.745 `model-routing promote --workflow` runs that check from the command line. "
-                      "The change: a step that checks an earlier step kept off that step's model.") == 1
+                      "From v1.747 a workflow names the earlier step each step checks, ") == 1
     assert "v1.746" not in note
