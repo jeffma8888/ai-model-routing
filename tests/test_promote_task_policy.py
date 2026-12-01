@@ -240,11 +240,11 @@ def test_the_spec_and_changelog_state_v1_756():
     design = (ROOT / "DESIGN.md").read_text(encoding="utf-8")
     status = design.splitlines()[2]
     # it led until v1.757 (row DOC62), whose clause comes first
-    assert status.startswith("Status: v1.757, 2026-12-01 (v1.757, ")
+    assert status.startswith("Status: v1.758, 2026-12-01 (v1.758, ")
     assert status.count("(row DOC62); v1.756, spec, code and tests: `promote --task` takes "
                         "`--policy FILE` and `--exclude MODEL`, as `select` does, ") == 1
     assert status.count("(row GATE2); v1.755, ") == 1 and "; v1.751, " not in status
-    assert status.endswith("(row DOC60); earlier versions are in CHANGELOG.md)")
+    assert status.endswith("(row DOC61); earlier versions are in CHANGELOG.md)")
     assert status.isascii() and len(status.encode("utf-8")) <= 6_000
     ten = design[design.index("\n## 10. CLI"):design.index("\n## 11. Demo")]
     start = ten.index("\n- v1.756 `promote --task T --challenger ROUTE --margin M --outcomes FILE [--slice S] "
@@ -280,7 +280,8 @@ def test_the_spec_and_changelog_state_v1_756():
         assert v755.count(restated) == 1, restated
     changelog = (ROOT / "CHANGELOG.md").read_text(encoding="utf-8").rstrip("\n").splitlines()
     # from v1.757 (row DOC62) each changelog line below is one further from the end
-    assert changelog[-2].startswith("- v1.756 (2026-12-01): spec, code and tests (10, row GATE2). `promote --task` "
+    # from v1.758 (row DEMO2) each changelog line below is one further from the end
+    assert changelog[-3].startswith("- v1.756 (2026-12-01): spec, code and tests (10, row GATE2). `promote --task` "
                                     "takes `--policy FILE` and `--exclude MODEL`, read as `select` reads them, ")
-    assert changelog[-2].isascii() and len(changelog[-2].encode("utf-8")) <= 600
-    assert changelog[-3].startswith("- v1.755 (2026-12-01): ")
+    assert changelog[-3].isascii() and len(changelog[-3].encode("utf-8")) <= 600
+    assert changelog[-4].startswith("- v1.755 (2026-12-01): ")

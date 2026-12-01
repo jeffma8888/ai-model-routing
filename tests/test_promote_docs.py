@@ -180,8 +180,8 @@ def test_the_two_transcripts_are_the_eleventh_and_twelfth_of_16_and_the_ten_befo
     every = BLOCK.findall(read("README.md"))   # v1.725 (row CHAIN1h): the two workflow ones after these
     blocks = every[:12]   # row T47 (review iter-589 nit 1)
     # v1.731 (row PRICE1d): the `prices --check` one after these too, so 15; v1.752 (row DOC59b) the
-    # `select-workflow --exclude` one last, so 16
-    assert len(every) == 16 and len(blocks) == len(V1_601) + 2 == 12
+    # `select-workflow --exclude` one last, so 16, and v1.758 (row DEMO2) the `promote --workflow` one after it, so 17
+    assert len(every) == 17 and len(blocks) == len(V1_601) + 2 == 12
     for block, (words, size, digest) in zip(blocks, V1_601):
         assert block.startswith("$ model-routing " + words), words
         assert len(block.encode("utf-8")) == size, words

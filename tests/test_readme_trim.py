@@ -633,12 +633,39 @@ PROMOTE_RULES_LEAD_V1_757 = "Both forms of `promote` take `--policy FILE` and `-
 PROMOTE_RULES_BYTES_V1_757 = 333
 ADDED_V1_757 = PROMOTE_RULES_BYTES_V1_757 + 2
 README_SHA256_V1_754 = "352c885c005f3184c6e4104e1183dea9bc009d176729417aad5d18ac3996e71d"  # 6f1e229's README.md
+# v1.758 (row DEMO2, SCOUT iter 620): a sentence on the demo's run lines with items and a `promote --workflow`
+# transcript on them end WORKFLOWS, right after v1.757's paragraph, in the room 5.2 v1.752 states for row DEMO2.
+# Neither is a LATER entry, so each byte pin of WORKFLOWS takes them out (ADDED_V1_758), and without_v1_757 reads
+# through without_v1_758, so it still finds v1.757's paragraph last (tests/test_demo_promote_docs.py checks the
+# sentence's claims)
+DEMO_PROMOTE_LEAD_V1_758 = "The demo's run lines carry an `item`, "
+DEMO_PROMOTE_COMMAND_V1_758 = ("$ model-routing promote --workflow demo_review --workflows demo-run/workflows.json "
+                               "--tasks demo-run/workflow-tasks.json --stats demo-run/workflow-stats.json --results "
+                               "demo-run/workflow-runs.jsonl --registry demo-run/models.json --current "
+                               "demo_extract=demo/atlas-mid,demo_verify=demo/atlas-mid --challenger "
+                               "demo_extract=demo/birch-nano,demo_verify=demo/atlas-mid --margin 0.1")
+DEMO_PROMOTE_BYTES_V1_758, DEMO_PROMOTE_BLOCK_V1_758 = 349, 1_063   # the sentence; the block from its first fence to its last
+ADDED_V1_758 = DEMO_PROMOTE_BYTES_V1_758 + 2 + DEMO_PROMOTE_BLOCK_V1_758 + 2
+README_SHA256_V1_757 = "eb2792693a85de5c9042d3010da8da06ef64ed7a2f5372b1f1365bfe1a3b961c"  # 674c7da's README.md
+
+
+def without_v1_758(text):
+    """`text` less v1.758's sentence, its `promote --workflow` transcript and their blank lines (row DEMO2), which
+    end WORKFLOWS right before EVIDENCE_HEADING, right after v1.757's paragraph; on the README, v1.757's bytes
+    (README_SHA256_V1_757)."""
+    [sentence] = [p for p in paragraphs(text, WORKFLOWS) if p.startswith(DEMO_PROMOTE_LEAD_V1_758)]
+    start = text.index("\n\n" + sentence + "\n\n```text\n" + DEMO_PROMOTE_COMMAND_V1_758 + "\n")
+    end = text.index("\n```\n\n" + EVIDENCE_HEADING, start) + len("\n```")
+    assert text.count(sentence) == 1 and "```text" not in text[start + 2 + len(sentence) + 9:end]
+    return text[:start] + text[end:]
 
 
 def without_v1_757(text):
     """`text` less v1.757's paragraph and the blank line before it (row DOC62), which ends WORKFLOWS right before
     EVIDENCE_HEADING, right after v1.753's paragraph; on the README, v1.754's bytes (README_SHA256_V1_754), which
-    v1.755 and v1.756 kept."""
+    v1.755 and v1.756 kept; from v1.758 less the sentence and transcript after it too (without_v1_758, row
+    DEMO2)."""
+    text = without_v1_758(text)
     found = paragraphs(text, WORKFLOWS)
     assert found[-1].startswith(PROMOTE_RULES_LEAD_V1_757) and found[-2].startswith(RULES_LEAD_V1_753)
     cut = "\n\n" + found[-1] + "\n\n" + EVIDENCE_HEADING
@@ -3226,10 +3253,10 @@ def test_the_v1_727_move_leaves_the_section_within_26000_bytes():
     # v1.752 (row DOC59b): a sentence and its transcript add ADDED_V1_752, under the cap 5.2 v1.752 raises
     # v1.753 (row DOC60): the paragraph on the rules a run takes follows them and ends the section, ADDED_V1_753 bytes
     # v1.754 (row DOC61): v1.748's paragraph on `checks` grows in place by GROWN_V1_754 (tests/test_promote_workflow_checks_docs.py)
-    assert size(text, WORKFLOWS) - ADDED_V1_737 - GROWN_V1_738 - GROWN_V1_739 - ADDED_V1_746 - ADDED_V1_748 - GROWN_V1_750 - ADDED_V1_752 - ADDED_V1_753 - GROWN_V1_754 - ADDED_V1_757 == WORKFLOWS_V1_727 == len(WORKFLOWS) + 2 + MOVED_V1_727
+    assert size(text, WORKFLOWS) - ADDED_V1_737 - GROWN_V1_738 - GROWN_V1_739 - ADDED_V1_746 - ADDED_V1_748 - GROWN_V1_750 - ADDED_V1_752 - ADDED_V1_753 - GROWN_V1_754 - ADDED_V1_757 - ADDED_V1_758 == WORKFLOWS_V1_727 == len(WORKFLOWS) + 2 + MOVED_V1_727
     # 4,319 from v1.746 to v1.747, 4,797 to v1.749, 4,936 to v1.751, under WORKFLOWS_CAP_V1_727 to then, 6,099 at v1.752,
     # 6,539 at v1.753
-    assert size(text, WORKFLOWS) - ADDED_V1_757 == 6_662 == 6_539 + GROWN_V1_754 == 6_099 + ADDED_V1_753 + GROWN_V1_754 <= WORKFLOWS_CAP == 9_000
+    assert size(text, WORKFLOWS) - ADDED_V1_757 - ADDED_V1_758 == 6_662 == 6_539 + GROWN_V1_754 == 6_099 + ADDED_V1_753 + GROWN_V1_754 <= WORKFLOWS_CAP == 9_000
     assert 6_099 == 4_936 + ADDED_V1_752 and GROWN_V1_754 == 123
 
 
@@ -3267,8 +3294,10 @@ def test_the_v1_727_text_moved_byte_for_byte_right_after_the_section():
     # (row PRICE1d) its fourteenth and fifteenth, the `prices --check` one thirteenth, and from v1.752 (row DOC59b)
     # the sixteenth, `select-workflow --exclude`, ends the section after them
     firsts = re.findall(r"^```text\n\$ model-routing [^\n]*", text, re.M)
-    assert len(firsts) == 16 and [f for f in firsts if f in body] == firsts[13:15]
+    # the sixteenth, `select-workflow --exclude`, and from v1.758 (row DEMO2) the seventeenth, `promote --workflow`
+    assert len(firsts) == 17 and [f for f in firsts if f in body] == firsts[13:15]
     assert firsts[15] == "```text\n" + EXCLUDE_COMMAND_V1_752
+    assert firsts[16] == "```text\n" + DEMO_PROMOTE_COMMAND_V1_758
     assert firsts[12] == "```text\n" + PRICES_COMMAND_V1_733
     # the Quickstart links the new section for the demo's workflow files
     assert text.count("(used in [Route each step of a workflow](#route-each-step-of-a-workflow)).") == 1
@@ -3279,7 +3308,7 @@ def test_the_v1_727_checks_fail_on_the_v1_726_readme():
     text = read("README.md")
     old = text.replace(WORKFLOWS + "\n\n", "", 1)
     # from v1.737 (row CHAIN2b) the folded-back section holds the paragraph on `Executor.call_workflow` too
-    assert old != text and size(old, PRODUCTION) - ADDED_V1_731 - GROWN_V1_733 - ADDED_V1_737 - GROWN_V1_738 - GROWN_V1_739 - ADDED_V1_746 - ADDED_V1_748 - GROWN_V1_750 - ADDED_V1_752 - ADDED_V1_753 - GROWN_V1_754 - ADDED_V1_757 == SECTION_V1_725 + GROWN_V1_726 == 28_981
+    assert old != text and size(old, PRODUCTION) - ADDED_V1_731 - GROWN_V1_733 - ADDED_V1_737 - GROWN_V1_738 - GROWN_V1_739 - ADDED_V1_746 - ADDED_V1_748 - GROWN_V1_750 - ADDED_V1_752 - ADDED_V1_753 - GROWN_V1_754 - ADDED_V1_757 - ADDED_V1_758 == SECTION_V1_725 + GROWN_V1_726 == 28_981
     with pytest.raises(ValueError):
         section_lines(old, WORKFLOWS)
     # the Quickstart's new link is checked against its heading (review iter-593 nit 4)
@@ -3289,7 +3318,7 @@ def test_the_v1_727_checks_fail_on_the_v1_726_readme():
     # a byte more in the moved text changes its hash and its section's bytes
     more = text.replace("\n\n" + WORKFLOW_LEAD, "\n\n" + WORKFLOW_LEAD + " ", 1)
     assert hashlib.sha256(moved_text(more).encode("utf-8")).hexdigest() != MOVED_SHA256_V1_750
-    assert size(more, WORKFLOWS) == WORKFLOWS_V1_727 + ADDED_V1_737 + GROWN_V1_738 + GROWN_V1_739 + ADDED_V1_746 + ADDED_V1_748 + GROWN_V1_750 + ADDED_V1_752 + ADDED_V1_753 + GROWN_V1_754 + ADDED_V1_757 + 1
+    assert size(more, WORKFLOWS) == WORKFLOWS_V1_727 + ADDED_V1_737 + GROWN_V1_738 + GROWN_V1_739 + ADDED_V1_746 + ADDED_V1_748 + GROWN_V1_750 + ADDED_V1_752 + ADDED_V1_753 + GROWN_V1_754 + ADDED_V1_757 + ADDED_V1_758 + 1
 
 
 def test_design_states_v1_727_and_the_changelog_the_version():
@@ -3347,7 +3376,7 @@ def test_the_v1_728_room_holds_three_paragraphs_and_no_second_example():
     # reads the room v1.728 counted, under WORKFLOWS_CAP_V1_727, with ADDED_V1_752 put back
     # from v1.753 (row DOC60) the paragraph that ends the section takes ADDED_V1_753 more, also put back below
     # from v1.754 (row DOC61) v1.748's paragraph grows in place by GROWN_V1_754, also put back below
-    back = WORKFLOWS_CAP_V1_727 - size(text, WORKFLOWS) + ADDED_V1_752 + ADDED_V1_753 + GROWN_V1_754 + ADDED_V1_757
+    back = WORKFLOWS_CAP_V1_727 - size(text, WORKFLOWS) + ADDED_V1_752 + ADDED_V1_753 + GROWN_V1_754 + ADDED_V1_757 + ADDED_V1_758
     assert (back + ADDED_V1_737 + GROWN_V1_738 + GROWN_V1_739 + ADDED_V1_746
             + ADDED_V1_748 + GROWN_V1_750 == WORKFLOWS_CAP_V1_727 - WORKFLOWS_V1_727 == WORKFLOWS_ROOM_V1_728)
     assert back + ADDED_V1_748 + GROWN_V1_750 == 681 >= (LATER_ROWS_V1_728 - 2) * (WORKFLOW_CAP_V1_724 + 2)

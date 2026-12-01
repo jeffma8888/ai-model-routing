@@ -107,7 +107,10 @@ def test_the_runs_file_holds_180_run_lines_in_order(out):
     lines = text.splitlines(keepends=True)
     assert len(lines) == 180 and all(line.endswith("}\n") for line in lines)
     rows = [json.loads(line) for line in lines]
-    assert all(list(row) == ["workflow", "routes", "correct", "cost_usd"] for row in rows)
+    # v1.758 (row DEMO2, 11 v1.758): each line ends with `item`, run i of every combination answering doc-<i + 1>
+    assert all(list(row) == ["workflow", "routes", "correct", "cost_usd", "item"] for row in rows)
+    assert [row["item"] for row in rows] == [f"doc-{i + 1:02d}" for i in range(60)] * 3
+    assert rows[0]["item"] == "doc-01" and rows[59]["item"] == "doc-60" and len({row["item"] for row in rows}) == 60
     assert all(json.dumps(row) + "\n" == line for row, line in zip(rows, lines))
     # (7 * i) % WORKFLOW_RUNS takes each of its values once only while 7 is prime to the run count, so exactly
     # `passes` runs pass below (review iter-589 nit 6)

@@ -64,7 +64,9 @@ def demo_rows(folder, items=True):
     """The demo's 180 run lines, 60 per combination; run i of a block answers item q<i> when `items`."""
     rows = load_records(folder / "workflow-runs.jsonl")
     assert len(rows) == 180
-    return [dict(row, item=f"q{i % 60:02d}") if items else row for i, row in enumerate(rows)]
+    # from v1.758 (row DEMO2, 11 v1.758) the demo's own lines carry an item, which `items` False takes out
+    return [dict(row, item=f"q{i % 60:02d}") if items else {k: v for k, v in row.items() if k != "item"}
+            for i, row in enumerate(rows)]
 
 
 # ---- the done-criteria tests ----------------------------------------------------------------------------------
@@ -344,9 +346,9 @@ def test_the_spec_changelog_and_note_state_v1_743():
     # from v1.744 (row CHAIN4c) its clause came second; from v1.748 (row CHAIN6b) it has left the line, so it is in
     # CHANGELOG.md alone and v1.744's ends the line, from v1.749 (row CHAIN6c) v1.745's, from v1.750 (row DEMO1) v1.746's
     # from v1.751 (row DOC59a) v1.747's and from v1.752 (row DOC59b) v1.748's
-    assert "; v1.743, " not in status and status.endswith("(row DOC60); earlier versions are in CHANGELOG.md)")  # v1.751's from v1.755 (row CHAIN7), v1.752's from v1.756 (row GATE2), v1.753's from v1.757 (row DOC62)
+    assert "; v1.743, " not in status and status.endswith("(row DOC61); earlier versions are in CHANGELOG.md)")  # v1.751's from v1.755 (row CHAIN7), v1.752's from v1.756 (row GATE2), v1.753's from v1.757 (row DOC62), v1.754's from v1.758 (row DEMO2)
     # until v1.750: v1.749 (row CHAIN6c) to v1.745; v1.750 (row DEMO1) to v1.746 until v1.751; from v1.751 (row DOC59a) v1.751 to v1.747; from v1.752 (row DOC59b) v1.752 to v1.748, from v1.753 (row DOC60) v1.753 to v1.749, from v1.754 (row DOC61) v1.754 to v1.750, from v1.755 (row CHAIN7) v1.755 to v1.751 and from v1.756 (row GATE2) v1.756 to v1.752
-    assert re.findall(r"(?:\(|; )(v1\.\d+), ", status) == ["v1.757", "v1.756", "v1.755", "v1.754", "v1.753"]
+    assert re.findall(r"(?:\(|; )(v1\.\d+), ", status) == ["v1.758", "v1.757", "v1.756", "v1.755", "v1.754"]
     four_seven = design[design.index("\n### 4.7 "):design.index("\n### 4.8 ")]
     assert four_seven.count("\n- v1.743 (row CHAIN4a, 4.8 v1.743): `pair_workflow_outcomes` reads ") == 1
     four = design[design.index("\n### 4.8 "):design.index("\n## 5. Routing")]
@@ -371,10 +373,11 @@ def test_the_spec_changelog_and_note_state_v1_743():
     # from v1.755 (row CHAIN7) each changelog line below is one further from the end
     # from v1.756 (row GATE2) each changelog line below is one further from the end
     # from v1.757 (row DOC62) each changelog line below is one further from the end
-    assert changelog[-15].startswith("- v1.743 (2026-11-30): spec, code and tests (4.7, 4.8, row CHAIN4a). "
+    # from v1.758 (row DEMO2) each changelog line below is one further from the end
+    assert changelog[-16].startswith("- v1.743 (2026-11-30): spec, code and tests (4.7, 4.8, row CHAIN4a). "
                                     "A run line may carry an `item`")
-    assert changelog[-15].isascii() and len(changelog[-15].encode("utf-8")) <= 600
-    assert changelog[-16].startswith("- v1.742 (2026-11-30): ")
+    assert changelog[-16].isascii() and len(changelog[-16].encode("utf-8")) <= 600
+    assert changelog[-17].startswith("- v1.742 (2026-11-30): ")
     note = (ROOT / "research" / "production-lessons.md").read_text(encoding="utf-8")
     assert note.count("From v1.743 `pair_workflow_outcomes` reads two combinations' outcomes on the items both ran, "
                       "for `paired_promotion`, so a challenger combination is checked against the pick on paired "

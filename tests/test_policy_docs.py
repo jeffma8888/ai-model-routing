@@ -159,8 +159,9 @@ def test_the_twelve_transcripts_keep_their_v1_640_bytes():
     every = BLOCK.findall(read("README.md"))   # v1.725 (row CHAIN1h): 14, the two workflow ones last; v1.731 (row
     # PRICE1d): 15, the `prices --check` one thirteenth
     blocks = every[:12]   # row T47: the hash reads the twelve before v1.725's, the word check all 16
-    # v1.752 (row DOC59b): 16, the `select-workflow --exclude` one last
-    assert len(every) == 16 and not any("--policy" in b or "policy" in b.split("\n", 1)[0] for b in every)
+    # v1.752 (row DOC59b): 16, the `select-workflow --exclude` one last; v1.758 (row DEMO2): 17, the
+    # `promote --workflow` one last
+    assert len(every) == 17 and not any("--policy" in b or "policy" in b.split("\n", 1)[0] for b in every)
     assert hashlib.sha256("".join(blocks).encode("utf-8")).hexdigest() == TRANSCRIPTS_SHA256
 
 

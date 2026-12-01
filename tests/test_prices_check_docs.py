@@ -70,9 +70,9 @@ def test_the_transcript_follows_it_and_ends_the_section():
     assert len(block.encode("utf-8")) == PRICES_BLOCK_V1_731 + PRICES_BLOCK_GROWN_V1_733 == 162 + 9 == 171
     assert text.count("\n\n" + SENTENCE + "\n\n" + block + "\n\n## Route each step of a workflow\n") == 1
     # the README's thirteenth of fifteen transcripts, before the two of the workflow section; from v1.752 (row
-    # DOC59b) of sixteen, before the three of the workflow section
+    # DOC59b) of sixteen, before the three of the workflow section, and from v1.758 (row DEMO2) of seventeen
     every = BLOCK.findall(text)
-    assert len(every) == 16 and every[12] == TRANSCRIPT and every.count(TRANSCRIPT) == 1
+    assert len(every) == 17 and every[12] == TRANSCRIPT and every.count(TRANSCRIPT) == 1
 
 
 def test_the_transcript_is_a_fresh_run_that_exits_0_whatever_the_clock_says():
@@ -269,7 +269,7 @@ def test_design_states_v1_731_in_5_2_and_10_and_the_changelog_the_version():
     # v1.742 to v1.738, so v1.737's left too
     clauses = re.findall(r"(?:\(|; )(v1\.\d+), ", status)
     # until v1.750: v1.749 (row CHAIN6c) to v1.745; v1.750 (row DEMO1) to v1.746 until v1.751; from v1.751 (row DOC59a) v1.751 to v1.747; from v1.752 (row DOC59b) v1.752 to v1.748, from v1.753 (row DOC60) v1.753 to v1.749, from v1.754 (row DOC61) v1.754 to v1.750, from v1.755 (row CHAIN7) v1.755 to v1.751 and from v1.756 (row GATE2) v1.756 to v1.752
-    assert clauses == ["v1.757", "v1.756", "v1.755", "v1.754", "v1.753"]
+    assert clauses == ["v1.758", "v1.757", "v1.756", "v1.755", "v1.754"]
 
 
 def test_design_states_v1_733_in_5_2_and_the_section_bytes():

@@ -1,0 +1,230 @@
+"""DESIGN 11 and 5.2 v1.758 (row DEMO2, SCOUT iter 620): each line of the demo's `workflow-runs.jsonl` ends with an
+`item`, run i of every combination answering `doc-<i + 1>`, so `promote --workflow` pairs the demo's combinations on
+all 60 items, where on the demo's files it exited 2; README's `## Route each step of a workflow` ends, right after
+v1.757's paragraph, with a sentence and a transcript of `promote --workflow` setting the pick against `demo/atlas-mid`
+at both steps, `promote` at a margin of 0.1. Every other README byte keeps v1.757's.
+"""
+
+import hashlib
+import json
+import re
+import shlex
+from pathlib import Path
+
+import pytest
+
+from test_readme_production import cap_problems, paragraphs
+from test_readme_trim import (ADDED_V1_757, ADDED_V1_758, DEMO_PROMOTE_BLOCK_V1_758, DEMO_PROMOTE_BYTES_V1_758,
+                              DEMO_PROMOTE_COMMAND_V1_758, DEMO_PROMOTE_LEAD_V1_758, PRODUCTION,
+                              PROMOTE_RULES_LEAD_V1_757, README_SHA256_V1_754, README_SHA256_V1_757, WORKFLOWS,
+                              WORKFLOWS_CAP, size, subsection, without_v1_757, without_v1_758)
+
+from model_routing.cli import main
+from model_routing.demo import run_demo
+from model_routing.monitor import load_records
+from model_routing.stats import calibrate_from_results
+from model_routing.tasks import load_workflows
+
+ROOT = Path(__file__).resolve().parents[1]
+SENTENCE = ("The demo's run lines carry an `item`, run i of each combination answering the same input, so "
+            "`promote --workflow` sets the pick against `demo/atlas-mid` at both steps, a current it does not check, "
+            "on all 60 items. With a margin of 0.1 it promotes the pick as `non_inferior`, since the paired lower "
+            "bound, -0.094971, is over -0.1; with 0.05 it holds:")
+PICK = "demo_extract=demo/birch-nano, demo_verify=demo/atlas-mid"
+MID = "demo_extract=demo/atlas-mid, demo_verify=demo/atlas-mid"
+DEMO2_V1_752 = 2_000  # 5.2 v1.752's room for this row's sentence and transcript
+CALIBRATE = ("calibrate --results demo-run/workflow-runs.jsonl --stats demo-run/workflow-stats.json "
+             "--workflows demo-run/workflows.json")
+SELECT = ("select-workflow demo_review --workflows demo-run/workflows.json --tasks demo-run/workflow-tasks.json "
+          "--stats demo-run/workflow-stats.json --registry demo-run/models.json")
+
+
+def read(name):
+    return (ROOT / name).read_text(encoding="utf-8")
+
+
+def says(words):
+    assert SENTENCE.count(words) == 1, words
+
+
+def block(text):
+    """The transcript right after the sentence, from its first fence to its last."""
+    start = text.index(SENTENCE + "\n\n") + len(SENTENCE) + 2
+    end = text.index("\n```\n", start) + len("\n```")
+    return text[start:end]
+
+
+@pytest.fixture(scope="module")
+def demo_dir(tmp_path_factory):
+    """A fresh `model-routing demo --out demo-run` and the section's `calibrate`, as README runs them."""
+    base = tmp_path_factory.mktemp("demo-promote")
+    run_demo(base / "demo-run")
+    return base
+
+
+def run(capsys, monkeypatch, base, line):
+    monkeypatch.chdir(base)
+    capsys.readouterr()
+    code = main(shlex.split(line))
+    out, err = capsys.readouterr()
+    return code, out, err
+
+
+def calibrated(capsys, monkeypatch, base):
+    if not (base / "demo-run" / "workflow-stats.json").exists():
+        assert run(capsys, monkeypatch, base, CALIBRATE)[0] == 0
+    return base
+
+
+# ---- the sentence and the transcript, their place and their bytes --------------------------------------------------
+
+def test_the_sentence_and_its_transcript_end_the_section_right_after_v1_757_s_paragraph():
+    text = read("README.md")
+    found = paragraphs(text, WORKFLOWS)
+    [mine] = [p for p in found if p.startswith(DEMO_PROMOTE_LEAD_V1_758)]
+    assert mine == SENTENCE and text.count(SENTENCE) == 1
+    shown = block(text)
+    assert text.count("\n\n" + SENTENCE + "\n\n" + shown + "\n\n## Evidence: held-out results on public data\n") == 1
+    before = paragraphs(without_v1_758(text), WORKFLOWS)
+    assert before[-1].startswith(PROMOTE_RULES_LEAD_V1_757) and found.index(mine) == len(before)
+    assert len(SENTENCE.encode("utf-8")) == DEMO_PROMOTE_BYTES_V1_758 == 349
+    assert len(shown.encode("utf-8")) == DEMO_PROMOTE_BLOCK_V1_758 == 1_063
+    assert ADDED_V1_758 == 349 + 2 + 1_063 + 2 == 1_416 <= DEMO2_V1_752
+    assert shown.startswith("```text\n" + DEMO_PROMOTE_COMMAND_V1_758 + "\n") and shown.count("```") == 2
+    assert len(shown.splitlines()) == 1 + 1 + 20 + 1  # the fences, the command and its 20 output lines
+    for words in (SENTENCE, shown):
+        assert words.isascii() and "\u2014" not in words and "\u2013" not in words
+    assert "v1." not in SENTENCE and "DESIGN.md" not in SENTENCE and SENTENCE.endswith(" it holds:")
+
+
+def test_the_transcript_matches_a_fresh_run_byte_for_byte(demo_dir, capsys, monkeypatch):
+    base = calibrated(capsys, monkeypatch, demo_dir)
+    shown = block(read("README.md"))
+    body = shown[len("```text\n" + DEMO_PROMOTE_COMMAND_V1_758 + "\n"):-len("```")]
+    code, out, err = run(capsys, monkeypatch, base, DEMO_PROMOTE_COMMAND_V1_758[len("$ model-routing "):])
+    assert (code, out, err) == (0, body, "")
+
+
+# ---- each claim of the sentence, on a fresh demo run ----------------------------------------------------------------
+
+def test_run_i_of_each_combination_answers_the_same_input(demo_dir):
+    says("The demo's run lines carry an `item`, run i of each combination answering the same input")
+    rows = load_records(demo_dir / "demo-run" / "workflow-runs.jsonl")
+    blocks = [rows[60 * k:60 * (k + 1)] for k in range(3)]
+    assert [[row["item"] for row in b] for b in blocks] == [[f"doc-{i + 1:02d}" for i in range(60)]] * 3
+    assert all(list(row)[-1] == "item" for row in rows)
+
+
+def test_promote_pairs_the_pick_against_atlas_mid_on_all_60_and_promotes_it_at_0_1(demo_dir, capsys, monkeypatch):
+    says("`promote --workflow` sets the pick against `demo/atlas-mid` at both steps")
+    says("on all 60 items. With a margin of 0.1 it promotes the pick as `non_inferior`, since the paired lower "
+         "bound, -0.094971, is over -0.1")
+    base = calibrated(capsys, monkeypatch, demo_dir)
+    line = DEMO_PROMOTE_COMMAND_V1_758[len("$ model-routing "):] + " --json"
+    code, out, err = run(capsys, monkeypatch, base, line)
+    shown = json.loads(out)
+    assert (code, err) == (0, "")
+    assert (shown["decision"], shown["basis"], shown["pairs"], shown["unpaired"]) == ("promote", "non_inferior", 60, 0)
+    assert round(shown["lower_bound"], 6) == -0.094971 and -0.1 < shown["lower_bound"] < -0.05
+    assert shown["margin"] == 0.1 and shown["cheaper"] is True
+    # the pick is select-workflow's choice, and the current is the combination it refuses as `generator`
+    code, out, err = run(capsys, monkeypatch, base, SELECT)
+    assert code == 0 and ("chosen:    " + PICK + "\n") in out
+    [row] = [r for r in out.splitlines() if r.startswith(MID + " ")]
+    assert row.split()[-1] == "generator"
+
+
+def test_the_current_is_not_checked_and_at_0_05_it_holds(demo_dir, capsys, monkeypatch):
+    says("a current it does not check")
+    says("with 0.05 it holds:")
+    base = calibrated(capsys, monkeypatch, demo_dir)
+    line = DEMO_PROMOTE_COMMAND_V1_758[len("$ model-routing "):].replace("--margin 0.1", "--margin 0.05") + " --json"
+    code, out, err = run(capsys, monkeypatch, base, line)
+    shown = json.loads(out)
+    assert (code, err, shown["decision"], shown["basis"], shown["pairs"]) == (0, "", "hold", None, 60)  # `n/a` in the text form
+    # the same refused combination as challenger exits 3, so the current alone goes unchecked
+    swapped = (DEMO_PROMOTE_COMMAND_V1_758[len("$ model-routing "):]
+               .replace("--current demo_extract=demo/atlas-mid,demo_verify=demo/atlas-mid", "--current X")
+               .replace("--challenger demo_extract=demo/birch-nano,demo_verify=demo/atlas-mid",
+                        "--challenger demo_extract=demo/atlas-mid,demo_verify=demo/atlas-mid")
+               .replace("--current X", "--current demo_extract=demo/birch-nano,demo_verify=demo/atlas-mid"))
+    code, out, err = run(capsys, monkeypatch, base, swapped)
+    assert code == 3 and out == "" and "generator" in err
+
+
+def test_without_items_the_demo_runs_cannot_be_paired_and_calibrate_counts_them_the_same(demo_dir, tmp_path, capsys,
+                                                                                       monkeypatch):
+    base = calibrated(capsys, monkeypatch, demo_dir)
+    rows = load_records(base / "demo-run" / "workflow-runs.jsonl")
+    plain = [{k: v for k, v in row.items() if k != "item"} for row in rows]
+    (base / "demo-run" / "plain-runs.jsonl").write_text("".join(json.dumps(r) + "\n" for r in plain), encoding="utf-8")
+    line = DEMO_PROMOTE_COMMAND_V1_758[len("$ model-routing "):].replace("workflow-runs.jsonl", "plain-runs.jsonl")
+    code, out, err = run(capsys, monkeypatch, base, line)
+    assert (code, out) == (2, "") and "with no 'item', so it cannot be paired" in err
+    workflows = load_workflows(base / "demo-run" / "workflows.json")
+    calibrate_from_results(plain, workflows=workflows).save(tmp_path / "plain.json")
+    calibrate_from_results(rows, workflows=workflows).save(tmp_path / "items.json")
+    assert (tmp_path / "plain.json").read_bytes() == (tmp_path / "items.json").read_bytes()
+
+
+# ---- the cap and its room, and every other byte ---------------------------------------------------------------------
+
+def test_the_section_is_under_its_cap():
+    text = read("README.md")
+    assert size(text, WORKFLOWS) == 8_413 == 6_997 + ADDED_V1_758 <= WORKFLOWS_CAP == 9_000
+    assert cap_problems(text, WORKFLOWS_CAP, WORKFLOWS) == []
+    assert WORKFLOWS_CAP - size(text, WORKFLOWS) == 587
+    assert size(text, PRODUCTION) == 26_724
+
+
+def test_every_other_readme_byte_keeps_v1_757_s():
+    text = read("README.md")
+    v1_757 = without_v1_758(text)
+    assert len(text.encode("utf-8")) - len(v1_757.encode("utf-8")) == ADDED_V1_758
+    assert hashlib.sha256(v1_757.encode("utf-8")).hexdigest() == README_SHA256_V1_757
+    assert hashlib.sha256(without_v1_757(text).encode("utf-8")).hexdigest() == README_SHA256_V1_754
+    assert len(v1_757.encode("utf-8")) - len(without_v1_757(text).encode("utf-8")) == ADDED_V1_757
+
+
+# ---- the spec, the changelog and the Status line --------------------------------------------------------------------
+
+def test_the_spec_changelog_and_status_state_v1_758():
+    design = read("DESIGN.md")
+    five2 = subsection(design, "### 5.2 ")
+    lines = five2.splitlines()
+    [mine] = [line for line in lines if line.startswith("- v1.758 README promote transcript (row DEMO2, ")]
+    assert lines[lines.index(mine) - 1].startswith("- v1.757 README promote rules (row DOC62, ")
+    for kept in ("ends with one sentence and one transcript that gates.py checks byte for byte, right after v1.757's "
+                 "paragraph",
+                 "that with a margin of 0.1 it promotes the pick as `non_inferior`",
+                 "and that with 0.05 it holds",
+                 "a current it does not check (10 v1.749)",
+                 "--challenger demo_extract=demo/birch-nano,demo_verify=demo/atlas-mid --margin 0.1` and its 20 "
+                 "output lines",
+                 "The sentence is 349 bytes and the block, from its first fence to its last, 1,063",
+                 "they add 1,416 (tests/test_readme_trim.py `ADDED_V1_758`)",
+                 "the section is 8,413 of its 9,000-byte cap (v1.752), 587 of room",
+                 "the README less the sentence, the block and their blank lines has v1.757's sha256",
+                 "Tests (tests/test_demo_promote_docs.py)"):
+        assert mine.count(kept) == 1, kept
+    assert mine.isascii() and "\u2014" not in mine and "\u2013" not in mine and len(mine.encode("utf-8")) <= 6_000
+    eleven = design.split("\n## 11. ", 1)[1].split("\n## 12. ", 1)[0]
+    [demo] = [line for line in eleven.splitlines() if line.startswith("- v1.758 the demo's workflow runs carry an item")]
+    for kept in ("`doc-01` to `doc-60` for runs 0 to 59 of every combination, its fifth and last key",
+                 "so `workflow-stats.json` and README's `calibrate` and `select-workflow` transcripts keep their bytes",
+                 "and only `workflow-runs.jsonl` changes"):
+        assert demo.count(kept) == 1, kept
+    assert eleven.count("(row DOC61, 5.2 v1.754); 11 and 5.2 v1.758 add both (row DEMO2)\n") == 1
+    status = design.splitlines()[2]
+    assert status.startswith("Status: v1.758, 2026-12-01 (v1.758, demo, docs and tests: the demo's workflow run lines "
+                             "carry an `item`, ")
+    assert status.count("where on the demo's files it exited 2 (row DEMO2); v1.757, docs and tests: ") == 1
+    assert re.findall(r"(?:\(|; )(v1\.\d+), ", status) == ["v1.758", "v1.757", "v1.756", "v1.755", "v1.754"]
+    assert status.endswith("(row DOC61); earlier versions are in CHANGELOG.md)") and "(row DOC60); " not in status
+    assert status.isascii() and len(status.encode("utf-8")) <= 6_000
+    changelog = read("CHANGELOG.md").rstrip("\n").splitlines()
+    assert changelog[-1].startswith("- v1.758 (2026-12-01): demo, docs and tests (11, 5.2, row DEMO2). ")
+    assert changelog[-1].count("The section is 8,413 of its 9,000 bytes; every other README byte, the stats file and "
+                               "every other demo file keep v1.757's.") == 1
+    assert changelog[-1].isascii() and len(changelog[-1].encode("utf-8")) <= 600
+    assert changelog[-2].startswith("- v1.757 (2026-12-01): ")

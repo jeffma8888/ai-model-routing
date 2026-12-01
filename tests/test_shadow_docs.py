@@ -295,8 +295,9 @@ def test_the_twelve_transcripts_keep_their_v1_606_bytes_and_name_nothing_canary1
     every = BLOCK.findall(read("README.md"))   # v1.725 (row CHAIN1h): 14, the two workflow ones last; v1.731 (row
     # PRICE1d): 15, the `prices --check` one thirteenth
     blocks = every[:12]   # row T47: the hash reads the twelve before v1.725's, the word check all 16
-    # v1.752 (row DOC59b): 16, the `select-workflow --exclude` one last
-    assert len(every) == 16 and len(blocks) == len(V1_606) == 12
+    # v1.752 (row DOC59b): 16, the `select-workflow --exclude` one last; v1.758 (row DEMO2): 17, the
+    # `promote --workflow` one last
+    assert len(every) == 17 and len(blocks) == len(V1_606) == 12
     for block, (words, size, digest) in zip(blocks, V1_606):
         assert block.startswith("$ model-routing " + words), words
         assert len(block.encode("utf-8")) == size, words
