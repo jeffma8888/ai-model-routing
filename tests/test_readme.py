@@ -1,5 +1,6 @@
 """The README matches the repo: every transcript matches a fresh run line for line
-(DESIGN 12.5, v1.5), and its claims about the package hold (DESIGN 3, v1.13)."""
+(DESIGN 12.5, v1.5; its exit code shown by `$ echo $?`, v1.751), and its claims about the package hold
+(DESIGN 3, v1.13)."""
 
 import argparse
 import re
@@ -26,14 +27,56 @@ def test_readme_shows_the_demo_report_and_evaluate_transcripts():
     assert commands.index("demo") < commands.index("evaluate")
 
 
+ECHO = "$ echo $?"  # DESIGN 12.5 v1.751: the line before the exit code a block shows
+
+
+def block_parts(block):
+    """DESIGN 12.5 v1.751: a block's argv after ``model-routing``, the exit code it shows after `$ echo $?`
+    (None without the two lines) and its output lines; a misplaced `$ echo $?` or a code that is not ASCII
+    digits is a ``ValueError`` naming the command."""
+    lines = block.rstrip("\n").split("\n")
+    argv = lines[0].split()[2:]
+    if ECHO not in lines[1:]:
+        return argv, None, lines[1:]
+    if lines.index(ECHO, 1) != len(lines) - 2 or not re.fullmatch(r"[0-9]+", lines[-1]):
+        raise ValueError(f"{lines[0]}: `{ECHO}` must be the block's second last line, an exit code in digits after it")
+    return argv, int(lines[-1]), lines[1:-2]
+
+
+def block_problems(block, run):
+    """DESIGN 12.5 v1.751: ``run(argv) -> (code, stdout, stderr)`` on the block's command; without `$ echo $?`
+    the code must be 0 and stdout alone the output (v1.5), with it the code shown and stdout followed by
+    stderr. Empty output, or only newlines, is no lines."""
+    argv, shown, want = block_parts(block)
+    code, out, err = run(argv)
+    text = (out if shown is None else out + err).rstrip("\n")
+    got = text.split("\n") if text else []
+    problems = []
+    if code != (0 if shown is None else shown):
+        problems.append(f"exit code {code}, not {0 if shown is None else shown}")
+    if got != want:
+        problems.append(f"output {got!r}, not {want!r}")
+    return problems
+
+
+def runner(capsys):
+    """``main`` in this process, its exit code (an argparse ``SystemExit`` too) and what it printed."""
+    def run(argv):
+        try:
+            code = main(argv)
+        except SystemExit as exc:
+            code = exc.code
+        captured = capsys.readouterr()
+        return code, captured.out, captured.err
+    return run
+
+
 def test_readme_transcripts_match_a_fresh_run(tmp_path, monkeypatch, capsys):
     monkeypatch.chdir(tmp_path)
+    capsys.readouterr()
+    run = runner(capsys)
     for block in transcripts():
-        lines = block.rstrip("\n").split("\n")
-        code = main(lines[0].split()[2:])
-        out = capsys.readouterr().out
-        assert code == 0, lines[0]
-        assert out.rstrip("\n").split("\n") == lines[1:], lines[0]
+        assert block_problems(block, run) == [], block.split("\n", 1)[0]
 
 
 
