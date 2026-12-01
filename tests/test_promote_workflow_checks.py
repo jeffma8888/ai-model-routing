@@ -175,7 +175,7 @@ def test_the_spec_and_changelog_state_v1_749():
     design = (ROOT / "DESIGN.md").read_text(encoding="utf-8")
     status = design.splitlines()[2]
     # until v1.750 it led; from v1.750 (row DEMO1) it comes second
-    assert status.startswith("Status: v1.750, 2026-11-30 (v1.750, ")
+    assert status.startswith("Status: v1.751, 2026-11-30 (v1.751, ")
     assert status.count("(row DEMO1); v1.749, spec, code and tests: `promote --workflow` takes "
                         "`--registry` and refuses a challenger combination whose checking step's route shares ") == 1
     assert status.count("(row CHAIN6c); v1.748, ") == 1
@@ -207,8 +207,9 @@ def test_the_spec_and_changelog_state_v1_749():
         assert "\u2014" not in line and "\u2013" not in line
     changelog = (ROOT / "CHANGELOG.md").read_text(encoding="utf-8").rstrip("\n").splitlines()
     # from v1.750 (row DEMO1) each changelog line below is one further from the end
-    assert changelog[-2].startswith("- v1.749 (2026-11-30): spec, code and tests (4.8, 10, row CHAIN6c, review "
+    # from v1.751 (row DOC59a) each changelog line below is one further from the end
+    assert changelog[-3].startswith("- v1.749 (2026-11-30): spec, code and tests (4.8, 10, row CHAIN6c, review "
                                     "iter-617 should-fix 1). `promote --workflow` applies 4.8 v1.747's rule to the "
                                     "challenger before its admission, ")
-    assert changelog[-2].isascii() and len(changelog[-2].encode("utf-8")) <= 600
-    assert changelog[-3].startswith("- v1.748 (2026-11-30): ")
+    assert changelog[-3].isascii() and len(changelog[-3].encode("utf-8")) <= 600
+    assert changelog[-4].startswith("- v1.748 (2026-11-30): ")

@@ -259,18 +259,21 @@ def test_design_changelog_and_note_state_v1_746():
     assert "602 bytes held since v1.728 (row CHAIN4d)" not in design
     status = design.splitlines()[2]
     # until v1.747 it led; from v1.747 (row CHAIN6a) it comes second, and its line is the one before the last
-    assert status.startswith("Status: v1.750, 2026-11-30 (v1.750, ")  # v1.750 (row DEMO1) leads, v1.749 (row CHAIN6c) until then
-    assert status.count("(row CHAIN6a); v1.746, docs and tests: README's ") == 1
-    assert "; v1.745, " not in status  # from v1.750 (row DEMO1) v1.745's clause has left the line, so v1.746's ends it
-    assert status.endswith("(row CHAIN4d); earlier versions are in CHANGELOG.md)")
+    assert status.startswith("Status: v1.751, 2026-11-30 (v1.751, ")  # v1.751 (row DOC59a) leads, v1.750 (row DEMO1) until then
+    # until v1.751 its clause was the line's last; from v1.751 (row DOC59a) it has left the line, so it is in
+    # CHANGELOG.md alone and v1.747's (row CHAIN6a) ends the line
+    assert "; v1.746, " not in status and "(row CHAIN4d)" not in status
+    assert "; v1.745, " not in status  # from v1.750 (row DEMO1) v1.745's clause has left the line
+    assert status.endswith("(row CHAIN6a); earlier versions are in CHANGELOG.md)")
     assert status.isascii() and len(status.encode("utf-8")) <= 6_000
     changelog = read("CHANGELOG.md").rstrip("\n").splitlines()
     # from v1.749 (row CHAIN6c) each line below is one further from the end
     # from v1.750 (row DEMO1) each changelog line below is one further from the end
-    assert changelog[-5].startswith("- v1.746 (2026-11-30): docs and tests (5.2, row CHAIN4d). ")
-    assert changelog[-5].count("The paragraph is 556 bytes and the section 4,319, under its 5,000 cap; ") == 1
-    assert changelog[-5].isascii() and len(changelog[-5].encode("utf-8")) <= 600
-    assert changelog[-6].startswith("- v1.745 (2026-11-30): ")
+    # from v1.751 (row DOC59a) each changelog line below is one further from the end
+    assert changelog[-6].startswith("- v1.746 (2026-11-30): docs and tests (5.2, row CHAIN4d). ")
+    assert changelog[-6].count("The paragraph is 556 bytes and the section 4,319, under its 5,000 cap; ") == 1
+    assert changelog[-6].isascii() and len(changelog[-6].encode("utf-8")) <= 600
+    assert changelog[-7].startswith("- v1.745 (2026-11-30): ")
     # the Harvey line keeps its v1.745 words and its change (row CHAIN6), until v1.748 (row CHAIN6b) names the checks
     note = read("research/production-lessons.md")
     assert note.count("and from v1.745 `model-routing promote --workflow` runs that check from the command line. "

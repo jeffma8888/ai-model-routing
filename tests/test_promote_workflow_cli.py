@@ -294,10 +294,10 @@ def test_the_spec_changelog_and_note_state_v1_745():
     # from v1.746 (row CHAIN4d) the clause came second, after v1.746's; from v1.747 (row CHAIN6a) third; from v1.750
     # (row DEMO1) it has left the line, so it is in CHANGELOG.md alone
     assert "; v1.745, " not in status and "(row CHAIN4b)" not in status
-    # until v1.750: v1.749 (row CHAIN6c) to v1.745; from v1.750 (row DEMO1) v1.750 to v1.746
-    assert re.findall(r"(?:\(|; )(v1\.\d+), ", status) == ["v1.750", "v1.749", "v1.748", "v1.747", "v1.746"]
+    # until v1.750: v1.749 (row CHAIN6c) to v1.745; v1.750 (row DEMO1) to v1.746 until v1.751; from v1.751 (row DOC59a) v1.751 to v1.747
+    assert re.findall(r"(?:\(|; )(v1\.\d+), ", status) == ["v1.751", "v1.750", "v1.749", "v1.748", "v1.747"]
     # until v1.747: from v1.746 (row CHAIN4d) v1.741's clause had left the line, which v1.742's (row CHAIN5) ended
-    assert status.endswith("(row CHAIN4d); earlier versions are in CHANGELOG.md)")  # from v1.750 (row DEMO1) v1.746's ends it
+    assert status.endswith("(row CHAIN6a); earlier versions are in CHANGELOG.md)")  # from v1.750 (row DEMO1) v1.746's ends it
     ten = design[design.index("\n## 10. CLI"):design.index("\n## 11. Demo")]
     start = ten.index("\n- v1.745 `promote --workflow W --workflows FILE --results RESULTS --current STEP=ROUTE,... "
                       "--challenger STEP=ROUTE,... --margin M [--alpha A] [--tasks PATH] [--stats PATH] [--json]` "
@@ -330,11 +330,12 @@ def test_the_spec_changelog_and_note_state_v1_745():
     # from v1.746 (row CHAIN4d) each line below is one further from the end; from v1.747 (row CHAIN6a), v1.748
     # (row CHAIN6b) and v1.749 (row CHAIN6c) one more each
     # from v1.750 (row DEMO1) each changelog line below is one further from the end
-    assert changelog[-6].startswith("- v1.745 (2026-11-30): spec, code and tests (10, row CHAIN4b). `promote "
+    # from v1.751 (row DOC59a) each changelog line below is one further from the end
+    assert changelog[-7].startswith("- v1.745 (2026-11-30): spec, code and tests (10, row CHAIN4b). `promote "
                                     "--workflow W --workflows FILE --results RESULTS --current PAIRS --challenger PAIRS --margin M`, each "
                                     "PAIRS `STEP=ROUTE` pairs joined by commas, prints ")  # no `...`: test_changelog_file.py counts each `. ` as a sentence end
-    assert changelog[-6].isascii() and len(changelog[-6].encode("utf-8")) <= 600
-    assert changelog[-7].startswith("- v1.744 (2026-11-30): ")
+    assert changelog[-7].isascii() and len(changelog[-7].encode("utf-8")) <= 600
+    assert changelog[-8].startswith("- v1.744 (2026-11-30): ")
     note = (ROOT / "research" / "production-lessons.md").read_text(encoding="utf-8")
     assert note.count("so a challenger combination is checked against the pick on paired whole runs, and from "
                       "v1.745 `model-routing promote --workflow` runs that check from the command line. "

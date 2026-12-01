@@ -223,8 +223,8 @@ def test_design_changelog_and_note_state_v1_737():
     # from v1.740 (row CHAIN3b) fourth; from v1.741 (row CHAIN3c) fifth, the last; from v1.742 (row CHAIN5) it
     # is in CHANGELOG.md alone
     assert "; v1.737, " not in status and "(row CHAIN2b)" not in status
-    # until v1.750: v1.749 (row CHAIN6c) to v1.745; from v1.750 (row DEMO1) v1.750 to v1.746
-    assert re.findall(r"(?:\(|; )(v1\.\d+), ", status) == ["v1.750", "v1.749", "v1.748", "v1.747", "v1.746"]
+    # until v1.750: v1.749 (row CHAIN6c) to v1.745; v1.750 (row DEMO1) to v1.746 until v1.751; from v1.751 (row DOC59a) v1.751 to v1.747
+    assert re.findall(r"(?:\(|; )(v1\.\d+), ", status) == ["v1.751", "v1.750", "v1.749", "v1.748", "v1.747"]
     assert status.isascii() and len(status.encode("utf-8")) <= 6_000
     changelog = read("CHANGELOG.md").rstrip("\n").splitlines()
     [entry] = [line for line in changelog if line.startswith("- v1.737 ")]  # v1.738 (row DOC57) follows it
@@ -276,7 +276,7 @@ def test_design_changelog_and_note_state_v1_738():
     # ends it
     assert "v1.738, docs and tests: README's paragraph on " not in status and "(row DOC57)" not in status
     # until v1.747: from v1.746 (row CHAIN4d) v1.741's clause had left the line, which v1.742's (row CHAIN5) ended
-    assert status.endswith("(row CHAIN4d); earlier versions are in CHANGELOG.md)")  # from v1.750 (row DEMO1) v1.746's ends it
+    assert status.endswith("(row CHAIN6a); earlier versions are in CHANGELOG.md)")  # from v1.750 (row DEMO1) v1.746's ends it
     assert status.isascii() and len(status.encode("utf-8")) <= 6_000
     changelog = read("CHANGELOG.md").rstrip("\n").splitlines()
     # from v1.739 (row CHAIN3a) v1.738's line is the one before the last; from v1.740 (row CHAIN3b) the third last;
@@ -286,12 +286,13 @@ def test_design_changelog_and_note_state_v1_738():
     # from v1.746 (row CHAIN4d) each line below is one further from the end; from v1.747 (row CHAIN6a), v1.748
     # (row CHAIN6b) and v1.749 (row CHAIN6c) one more each
     # from v1.750 (row DEMO1) each changelog line below is one further from the end
-    assert changelog[-13] == entry and changelog[-12].startswith("- v1.739 (2026-11-30): ")
-    assert changelog[-11].startswith("- v1.740 (2026-11-30): ")
-    assert changelog[-10].startswith("- v1.741 (2026-11-30): ")
-    assert changelog[-9].startswith("- v1.742 (2026-11-30): ")
+    # from v1.751 (row DOC59a) each changelog line below is one further from the end
+    assert changelog[-14] == entry and changelog[-13].startswith("- v1.739 (2026-11-30): ")
+    assert changelog[-12].startswith("- v1.740 (2026-11-30): ")
+    assert changelog[-11].startswith("- v1.741 (2026-11-30): ")
+    assert changelog[-10].startswith("- v1.742 (2026-11-30): ")
     assert entry.count("The paragraph is 597 bytes and the section 3,763, under its 5,000 cap ") == 1
     assert entry.isascii() and len(entry.encode("utf-8")) <= 600
-    assert changelog[-14].startswith("- v1.737 (2026-11-30): ")
+    assert changelog[-15].startswith("- v1.737 (2026-11-30): ")
     note = read("research/production-lessons.md")
     assert "how to run a pick with it." not in note
