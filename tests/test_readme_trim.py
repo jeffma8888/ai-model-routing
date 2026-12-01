@@ -647,12 +647,37 @@ DEMO_PROMOTE_COMMAND_V1_758 = ("$ model-routing promote --workflow demo_review -
 DEMO_PROMOTE_BYTES_V1_758, DEMO_PROMOTE_BLOCK_V1_758 = 454, 1_063   # the sentence; the block from its first fence to its last
 ADDED_V1_758 = DEMO_PROMOTE_BYTES_V1_758 + 2 + DEMO_PROMOTE_BLOCK_V1_758 + 2
 README_SHA256_V1_757 = "eb2792693a85de5c9042d3010da8da06ef64ed7a2f5372b1f1365bfe1a3b961c"  # 674c7da's README.md
+# v1.759 (row CHAIN8): with no combination below its bar `Router.select_workflow` names each reason with its count
+# (4.8 v1.759), so v1.752's transcript's error line grows by 24 bytes and its sentence's last clause is restated 24
+# bytes shorter, both in place; the section keeps its bytes, so no byte pin of WORKFLOWS changes (GROWN_V1_759 is 0),
+# and without_v1_758 reads through without_v1_759, which puts v1.752's two back
+# (tests/test_select_workflow_exclude_docs.py checks the restated sentence and transcript)
+EXCLUDE_CLAUSE_V1_752 = "the line naming the bar though the exclusion and the check refused all three:"
+EXCLUDE_CLAUSE_V1_759 = "the line counting the reasons that refused all three:"
+EXCLUDE_ERROR_V1_752 = "error: no combination of workflow 'demo_review' clears its bar 0.8 (3 weighed)"
+EXCLUDE_ERROR_V1_759 = ("error: no combination of workflow 'demo_review' is admitted (3 weighed: 2 excluded_model, 1 "
+                        "generator)")
+GROWN_V1_759 = (len(EXCLUDE_CLAUSE_V1_759) - len(EXCLUDE_CLAUSE_V1_752) + len(EXCLUDE_ERROR_V1_759)
+                - len(EXCLUDE_ERROR_V1_752))
+README_SHA256_V1_758 = "b2a1605c5f38058d3ba4bc8446c667b50346c80ebc43394177b05289a5b8ce1c"  # 59d0f3a's README.md
+
+
+def without_v1_759(text):
+    """`text` with v1.752's sentence and transcript as v1.758 left them (row CHAIN8): its last clause back to
+    EXCLUDE_CLAUSE_V1_752 and its error line back to EXCLUDE_ERROR_V1_752; on the README, v1.758's bytes
+    (README_SHA256_V1_758)."""
+    new = ", " + EXCLUDE_CLAUSE_V1_759 + "\n\n```text\n" + EXCLUDE_COMMAND_V1_752 + "\n" + EXCLUDE_ERROR_V1_759 + "\n"
+    old = ", " + EXCLUDE_CLAUSE_V1_752 + "\n\n```text\n" + EXCLUDE_COMMAND_V1_752 + "\n" + EXCLUDE_ERROR_V1_752 + "\n"
+    assert text.count(new) == 1 and text.count(EXCLUDE_ERROR_V1_759) == 1 and EXCLUDE_ERROR_V1_752 not in text
+    return text.replace(new, old, 1)
 
 
 def without_v1_758(text):
     """`text` less v1.758's sentence, its `promote --workflow` transcript and their blank lines (row DEMO2), which
     end WORKFLOWS right before EVIDENCE_HEADING, right after v1.757's paragraph; on the README, v1.757's bytes
-    (README_SHA256_V1_757)."""
+    (README_SHA256_V1_757); from v1.759 with v1.752's sentence and transcript as v1.758 left them
+    (without_v1_759, row CHAIN8)."""
+    text = without_v1_759(text)
     [sentence] = [p for p in paragraphs(text, WORKFLOWS) if p.startswith(DEMO_PROMOTE_LEAD_V1_758)]
     start = text.index("\n\n" + sentence + "\n\n```text\n" + DEMO_PROMOTE_COMMAND_V1_758 + "\n")
     end = text.index("\n```\n\n" + EVIDENCE_HEADING, start) + len("\n```")

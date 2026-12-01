@@ -212,7 +212,7 @@ def test_every_combination_refused_exits_3_with_the_reasons_on_stderr(d):
     code, out, err = pick(d, "--policy", policy_file(d, {"region": "ap"}))
     assert (code, out) == (3, "")
     lines = err.splitlines()
-    assert lines[0] == "error: no combination of workflow 'intake' clears its bar 0.5 (4 weighed)"
+    assert lines[0] == "error: no combination of workflow 'intake' is admitted (4 weighed: 4 region_unavailable)"  # 4.8 v1.759
     assert reasons(err) == {name: "region_unavailable" for name in COMBOS}
     assert "step_bound_product" not in err
     code, out, err = pick(d, "--policy", policy_file(d, {"region": "ap"}), "--json")

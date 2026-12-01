@@ -221,15 +221,16 @@ def test_the_spec_changelog_and_status_state_v1_758():
         assert demo.count(kept) == 1, kept
     assert eleven.count("(row DOC61, 5.2 v1.754); 11 and 5.2 v1.758 add both (row DEMO2)\n") == 1
     status = design.splitlines()[2]
-    assert status.startswith("Status: v1.758, 2026-12-01 (v1.758, code, docs and tests: the demo's workflow run lines "
-                             "carry an `item`, ")
+    # from v1.759 (row CHAIN8) its clause comes second, right after v1.759's
+    assert status.startswith("Status: v1.759, 2026-12-01 (v1.759, ")
+    assert status.count("(row CHAIN8); v1.758, code, docs and tests: the demo's workflow run lines carry an `item`, ") == 1
     assert status.count("where on the demo's files it exited 2 (row DEMO2); v1.757, docs and tests: ") == 1
-    assert re.findall(r"(?:\(|; )(v1\.\d+), ", status) == ["v1.758", "v1.757", "v1.756", "v1.755", "v1.754"]
-    assert status.endswith("(row DOC61); earlier versions are in CHANGELOG.md)") and "(row DOC60); " not in status
+    assert re.findall(r"(?:\(|; )(v1\.\d+), ", status) == ["v1.759", "v1.758", "v1.757", "v1.756", "v1.755"]
+    assert status.endswith("(row CHAIN7); earlier versions are in CHANGELOG.md)") and "(row DOC60); " not in status
     assert status.isascii() and len(status.encode("utf-8")) <= 6_000
     changelog = read("CHANGELOG.md").rstrip("\n").splitlines()
-    assert changelog[-1].startswith("- v1.758 (2026-12-01): code, docs and tests (11, 5.2, row DEMO2). ")
-    assert changelog[-1].count("The section is 8,518 of its 9,000 bytes; every other README byte, the stats file and "
+    assert changelog[-2].startswith("- v1.758 (2026-12-01): code, docs and tests (11, 5.2, row DEMO2). ")
+    assert changelog[-2].count("The section is 8,518 of its 9,000 bytes; every other README byte, the stats file and "
                                "every other demo file keep v1.757's.") == 1
-    assert changelog[-1].isascii() and len(changelog[-1].encode("utf-8")) <= 600
-    assert changelog[-2].startswith("- v1.757 (2026-12-01): ")
+    assert changelog[-2].isascii() and len(changelog[-2].encode("utf-8")) <= 600
+    assert changelog[-3].startswith("- v1.757 (2026-12-01): ")

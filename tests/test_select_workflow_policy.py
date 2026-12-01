@@ -137,7 +137,7 @@ def test_allowed_routes_read_a_route_s_id_and_a_cascade_s_id_and_its_models():
 def test_every_combination_refused_raises_no_model_clears_bar_with_v1_711s_message():
     with pytest.raises(NoModelClearsBar) as caught:
         router().select_workflow(WF, policy=Policy(allowed_families=("none",)))
-    assert str(caught.value) == "no combination of workflow 'intake' clears its bar 0.5 (5 weighed)"
+    assert str(caught.value) == "no combination of workflow 'intake' is admitted (5 weighed: 5 policy_excluded)"  # 4.8 v1.759
     assert set(reasons(caught.value.candidates).values()) == {"policy_excluded"}
     assert not any(c.admitted for c in caught.value.candidates)
 
@@ -211,13 +211,13 @@ def test_the_spec_changelog_and_readme_state_v1_739():
     design = DESIGN.read_text(encoding="utf-8")
     # from v1.740 (row CHAIN3b) the v1.739 clause comes second, after v1.740's; from v1.741 (row CHAIN3c) third;
     # from v1.742 (row CHAIN5) fourth
-    assert design.splitlines()[2].startswith("Status: v1.758, 2026-12-01 (v1.758, ")  # v1.758 (row DEMO2) leads, v1.757 (row DOC62) until then, v1.756 (row GATE2) before it and v1.755 (row CHAIN7) before that
+    assert design.splitlines()[2].startswith("Status: v1.759, 2026-12-01 (v1.759, ")  # v1.759 (row CHAIN8) leads, v1.758 (row DEMO2) until then, v1.757 (row DOC62) before it and v1.756 (row GATE2) before that
     # from v1.744 (row CHAIN4c) the v1.739 clause has left the line, so it is in CHANGELOG.md alone
     assert "; v1.739, " not in design.splitlines()[2] and "(row CHAIN3a)" not in design.splitlines()[2]
     assert "\n- v1.739 a tenant's rules on a combination (row CHAIN3a, the library part of row CHAIN3): " in design
     assert design.index("\n- v1.739 a tenant's rules") < design.index("\n## 5. Routing")
     assert "step's task key enters it (a policy and exclusions from v1.739, which refuse a combination " in design
-    assert CHANGELOG.read_text(encoding="utf-8").splitlines()[-20].startswith(  # v1.740 to v1.758 follow (row DEMO2)
+    assert CHANGELOG.read_text(encoding="utf-8").splitlines()[-21].startswith(  # v1.740 to v1.759 follow (row CHAIN8)
         "- v1.739 (2026-11-30): spec, code and tests (4.8, row CHAIN3a). `Router.select_workflow` takes "
         "keyword-only `policy` and `exclude_models`")
     readme = README.read_text(encoding="utf-8")
