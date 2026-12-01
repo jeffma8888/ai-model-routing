@@ -255,7 +255,7 @@ def test_the_spec_changelog_and_note_state_v1_741():
     # from v1.743 (row CHAIN4a) third; v1.744 (row CHAIN4c) fourth; v1.745 (row CHAIN4b) fifth, the last; from
     # v1.746 (row CHAIN4d) it is in CHANGELOG.md alone, and v1.742's (row CHAIN5) ends the line; from v1.747 (row
     # CHAIN6a) v1.743's ends it, from v1.748 (row CHAIN6b) v1.744's and from v1.749 (row CHAIN6c) v1.745's
-    assert status.startswith("Status: v1.761, 2026-12-01 (v1.761, ")  # v1.759 (row CHAIN8) leads, v1.758 (row DEMO2) until then, v1.757 (row DOC62) before it and v1.756 (row GATE2) before that
+    assert status.startswith("Status: v1.761, 2026-12-01 (v1.761, ")  # v1.761 (row T64) leads, v1.760 (row CHAIN9) and v1.759 (row CHAIN8) before it
     assert "; v1.741, " not in status and "(row CHAIN3c)" not in status
     assert status.endswith("(row DOC62); earlier versions are in CHANGELOG.md)")  # v1.746's from v1.750 (row DEMO1), v1.747's from v1.751, v1.748's from v1.752 (row DOC59b), v1.749's from v1.753 (row DOC60), v1.750's from v1.754 (row DOC61), v1.751's from v1.755 (row CHAIN7), v1.752's from v1.756 (row GATE2), v1.753's from v1.757 (row DOC62), v1.754's from v1.758 (row DEMO2), v1.755's from v1.759 (row CHAIN8), v1.756's from v1.760 (row CHAIN9), v1.757's from v1.761 (row T64)
     four = design[design.index("\n### 4.8 "):design.index("\n## 5. Routing")]
@@ -286,7 +286,8 @@ def test_the_spec_changelog_and_note_state_v1_741():
     # from v1.757 (row DOC62) each changelog line below is one further from the end
     # from v1.758 (row DEMO2) each changelog line below is one further from the end
     # from v1.759 (row CHAIN8) each changelog line below is one further from the end
-    # from v1.760 (row CHAIN9) and v1.761 (row T64) each changelog line below is one further from the end
+    # from v1.760 (row CHAIN9) each changelog line below is one further from the end
+    # from v1.761 (row T64) each changelog line below is one further from the end
     assert changelog[-21].startswith("- v1.741 (2026-11-30): spec, code and tests (4.8, row CHAIN3c). "
                                     "`Router.select_workflow` takes keyword-only `procedures`")
     assert changelog[-21].isascii() and len(changelog[-21].encode("utf-8")) <= 600

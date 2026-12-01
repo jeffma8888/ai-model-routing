@@ -368,7 +368,8 @@ def test_design_changelog_and_note_state_v1_748():
     # from v1.757 (row DOC62) each changelog line below is one further from the end
     # from v1.758 (row DEMO2) each changelog line below is one further from the end
     # from v1.759 (row CHAIN8) each changelog line below is one further from the end
-    # from v1.760 (row CHAIN9) and v1.761 (row T64) each changelog line below is one further from the end
+    # from v1.760 (row CHAIN9) each changelog line below is one further from the end
+    # from v1.761 (row T64) each changelog line below is one further from the end
     assert changelog[-14].startswith("- v1.748 (2026-11-30): spec, code, docs and tests (5.2, 7, row CHAIN6b). ")
     assert changelog[-14].isascii() and len(changelog[-14].encode("utf-8")) <= 600
     assert changelog[-15].startswith("- v1.747 (2026-11-30): ")

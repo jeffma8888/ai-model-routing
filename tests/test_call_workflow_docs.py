@@ -302,7 +302,8 @@ def test_design_changelog_and_note_state_v1_738():
     # from v1.757 (row DOC62) each changelog line below is one further from the end
     # from v1.758 (row DEMO2) each changelog line below is one further from the end
     # from v1.759 (row CHAIN8) each changelog line below is one further from the end
-    # from v1.760 (row CHAIN9) and v1.761 (row T64) each changelog line below is one further from the end
+    # from v1.760 (row CHAIN9) each changelog line below is one further from the end
+    # from v1.761 (row T64) each changelog line below is one further from the end
     assert changelog[-24] == entry and changelog[-23].startswith("- v1.739 (2026-11-30): ")
     assert changelog[-22].startswith("- v1.740 (2026-11-30): ")
     assert changelog[-21].startswith("- v1.741 (2026-11-30): ")

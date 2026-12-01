@@ -220,7 +220,8 @@ def test_the_spec_changelog_and_docstring_state_v1_744():
     # from v1.757 (row DOC62) each changelog line below is one further from the end
     # from v1.758 (row DEMO2) each changelog line below is one further from the end
     # from v1.759 (row CHAIN8) each changelog line below is one further from the end
-    # from v1.760 (row CHAIN9) and v1.761 (row T64) each changelog line below is one further from the end
+    # from v1.760 (row CHAIN9) each changelog line below is one further from the end
+    # from v1.761 (row T64) each changelog line below is one further from the end
     assert changelog[-18].startswith("- v1.744 (2026-11-30): spec, code and tests (7, row CHAIN4c). "
                                     "`WorkflowRun.run_line` takes keyword-only `item`")
     assert changelog[-18].isascii() and len(changelog[-18].encode("utf-8")) <= 600

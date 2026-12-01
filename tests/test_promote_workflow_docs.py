@@ -264,7 +264,7 @@ def test_design_changelog_and_note_state_v1_746():
     assert "602 bytes held since v1.728 (row CHAIN4d)" not in design
     status = design.splitlines()[2]
     # until v1.747 it led; from v1.747 (row CHAIN6a) it comes second, and its line is the one before the last
-    assert status.startswith("Status: v1.761, 2026-12-01 (v1.761, ")  # v1.759 (row CHAIN8) leads, v1.758 (row DEMO2) until then, v1.757 (row DOC62) before it and v1.756 (row GATE2) before that
+    assert status.startswith("Status: v1.761, 2026-12-01 (v1.761, ")  # v1.761 (row T64) leads, v1.760 (row CHAIN9) and v1.759 (row CHAIN8) before it
     # until v1.751 its clause was the line's last; from v1.751 (row DOC59a) it has left the line, so it is in
     # CHANGELOG.md alone and v1.747's (row CHAIN6a) ends the line, from v1.752 (row DOC59b) v1.748's (row CHAIN6b)
     assert "; v1.746, " not in status and "(row CHAIN4d)" not in status
@@ -280,7 +280,8 @@ def test_design_changelog_and_note_state_v1_746():
     # from v1.757 (row DOC62) each changelog line below is one further from the end
     # from v1.758 (row DEMO2) each changelog line below is one further from the end
     # from v1.759 (row CHAIN8) each changelog line below is one further from the end
-    # from v1.760 (row CHAIN9) and v1.761 (row T64) each changelog line below is one further from the end
+    # from v1.760 (row CHAIN9) each changelog line below is one further from the end
+    # from v1.761 (row T64) each changelog line below is one further from the end
     assert changelog[-16].startswith("- v1.746 (2026-11-30): docs and tests (5.2, row CHAIN4d). ")
     assert changelog[-16].count("The paragraph is 556 bytes and the section 4,319, under its 5,000 cap; ") == 1
     assert changelog[-16].isascii() and len(changelog[-16].encode("utf-8")) <= 600

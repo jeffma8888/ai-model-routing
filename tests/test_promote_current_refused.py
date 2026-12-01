@@ -35,6 +35,7 @@ NANO_MID = f"demo_extract={NANO},demo_verify={MID}"
 BOTH_NANO = f"demo_extract={NANO},demo_verify={NANO}"
 MAX_MID = f"demo_extract={MAX},demo_verify={MID}"  # one family, atlas; run lines added for it below
 MID_NANO = f"demo_extract={MID},demo_verify={NANO}"  # two families, so the check passes; run lines added for it below
+NANO_MAX = f"demo_extract={NANO},demo_verify={MAX}"  # atlas-max at the second step; run lines added for it below
 POLICIES = {"atlas-out": {"allowed_families": ["birch"]}, "birch-out": {"allowed_families": ["atlas"]},
             "no-max": {"allowed_routes": [NANO, MID]}, "us": {"region": "us"}, "zdr": {"require_zdr": True}}
 SENTENCE = ("The demo's run lines carry an `item`, run i of each combination answering the same input, so "
@@ -52,9 +53,11 @@ def demo(tmp_path_factory):
     """The demo's folder: its run lines with `demo/atlas-max` then `demo/atlas-mid` added as a copy of
     `demo/atlas-mid` at both steps, the stats file of the demo's own lines, its workflows file (checks), the same
     workflow without `checks`, and one policy file per POLICIES key. From v1.761 (row T64) also: those run lines
-    with `demo/atlas-mid` then `demo/birch-nano` added as a further copy, the demo's registry with every model
-    served in `us` with no retention but `demo/atlas-max`, served in `eu` alone and keeping prompts (the demo's
-    states neither), and the demo's registry less `demo/atlas-max`."""
+    with `demo/atlas-mid` then `demo/birch-nano` added as a copy of `demo/atlas-mid` at both steps and
+    `demo/birch-nano` then `demo/atlas-max` as a copy of `demo/birch-nano` then `demo/atlas-mid`, the stats file
+    of all of them, the demo's registry with every model served in `us` with no retention but `demo/atlas-max`,
+    served in `eu` alone and keeping prompts (the demo's states neither), and the demo's registry less
+    `demo/atlas-max`."""
     folder = tmp_path_factory.mktemp("demo")
     run_demo(folder)
     rows = load_records(folder / "workflow-runs.jsonl")
@@ -63,8 +66,12 @@ def demo(tmp_path_factory):
     assert all([r["route"] for r in row["routes"]] == [MID, MID] for row in rows[120:])
     (folder / "runs-plus.jsonl").write_text("".join(json.dumps(r) + "\n" for r in rows + copies), encoding="utf-8")
     more = [dict(row, routes=[row["routes"][0], {"step": "demo_verify", "route": NANO}]) for row in rows[120:]]
+    assert all([r["route"] for r in row["routes"]] == [NANO, MID] for row in rows[60:120])
+    more += [dict(row, routes=[row["routes"][0], {"step": "demo_verify", "route": MAX}]) for row in rows[60:120]]
     (folder / "runs-more.jsonl").write_text("".join(json.dumps(r) + "\n" for r in rows + copies + more),
                                             encoding="utf-8")
+    assert main(["calibrate", "--results", str(folder / "runs-more.jsonl"), "--stats", str(folder / "ws-more.json"),
+                 "--workflows", str(folder / "workflows.json")]) == 0
     registry = json.loads((folder / "models.json").read_text(encoding="utf-8"))
     assert MAX in [m["id"] for m in registry["models"]]
     assert not any("regions" in m or "zero_data_retention" in m for m in registry["models"])
@@ -84,10 +91,10 @@ def demo(tmp_path_factory):
 
 
 def base(folder, current=BOTH_MID, challenger=NANO_MID, workflows="workflows.json", registry="models.json",
-         results="runs-plus.jsonl"):
+         results="runs-plus.jsonl", stats="ws.json"):
     return ["promote", "--workflow", "demo_review", "--workflows", str(folder / workflows),
             "--results", str(folder / results), "--tasks", str(folder / "workflow-tasks.json"),
-            "--stats", str(folder / "ws.json"), "--registry", str(folder / registry),
+            "--stats", str(folder / stats), "--registry", str(folder / registry),
             "--current", current, "--challenger", challenger, "--margin", "0.10"]
 
 
@@ -222,6 +229,23 @@ def test_a_region_or_retention_policy_refuses_the_current_before_the_rule(demo, 
         3, "", f"error: challenger {shown} is not admitted on workflow demo_review: {reason}\n")
 
 
+@pytest.mark.parametrize("rules, registry, reason", [(["--exclude", MAX], "models.json", "excluded_model"),
+                                                     ("us", "models-stated.json", "region_unavailable"),
+                                                     ("zdr", "models-stated.json", "zdr_required")])
+def test_the_screen_reads_the_current_s_second_step_too(demo, capsys, rules, registry, reason):
+    """birch-nano then atlas-max, with run lines added for it, against birch-nano then atlas-mid: the barred route is
+    the current's second, and with the checks the rule passes it (two families), so only the screen refuses it."""
+    shown = policy(demo, rules) if isinstance(rules, str) else rules
+    plain = base(demo, current=NANO_MAX, workflows="plain.json", registry=registry, results="runs-more.jsonl")
+    code, out, err = run(capsys, plain)
+    assert (code, err) == (0, "") and "current_refused" not in out
+    assert f"\n{'current:':<22}{NANO_MAX.replace(',', ', ')}\n" in out
+    assert run(capsys, plain + shown) == (0, with_line(out, reason), "")
+    checked = base(demo, current=NANO_MAX, registry=registry, results="runs-more.jsonl")
+    assert run(capsys, checked) == (0, out, "")
+    assert run(capsys, checked + shown) == (0, with_line(out, reason), "")
+
+
 def test_a_current_route_the_registry_lacks_is_refused_as_generator_unknown(demo, capsys):
     """On the demo's registry less atlas-max the rule cannot read the current's demo_extract route, while both of
     the challenger's routes are in it; the screen, given an exclusion and no policy, passes the unknown ID."""
@@ -257,15 +281,22 @@ def test_a_current_under_its_bar_prints_no_line_and_no_key(demo, capsys):
 
 
 @pytest.mark.parametrize("extra", [[], ["--json"]])
-def test_a_current_the_enabled_checks_pass_prints_no_line_and_no_key(demo, capsys, extra):
-    """atlas-mid then birch-nano, two families, with run lines added for it, against birch-nano then atlas-mid on the
-    workflow whose demo_verify checks demo_extract: the rule runs on the current and passes it, so the output is
-    the one on the workflow without checks, with the screen run or not."""
-    argv = base(demo, current=MID_NANO, results="runs-more.jsonl") + extra
+def test_an_admitted_current_the_enabled_checks_pass_prints_no_line_and_no_key(demo, capsys, extra):
+    """atlas-mid then birch-nano, two families, with run lines added for it and admitted by the stats file of them
+    (select-workflow's reason), against birch-nano then atlas-mid on the workflow whose demo_verify checks
+    demo_extract: the rule runs on the current and passes it, so the output is the one on the workflow without
+    checks, with the screen run or not."""
+    code, table, err = run(capsys, ["select-workflow", "demo_review", "--workflows", str(demo / "workflows.json"),
+                                    "--tasks", str(demo / "workflow-tasks.json"), "--stats", str(demo / "ws-more.json"),
+                                    "--registry", str(demo / "models.json")])
+    [row] = [r for r in table.splitlines() if r.startswith(MID_NANO.replace(",", ", ") + " ")]
+    assert (code, err) == (0, "") and row.split()[-1] == "admitted"
+    argv = base(demo, current=MID_NANO, results="runs-more.jsonl", stats="ws-more.json") + extra
     code, out, err = run(capsys, argv)
     assert (code, err) == (0, "") and "current_refused" not in out
-    assert run(capsys, base(demo, current=MID_NANO, workflows="plain.json", results="runs-more.jsonl") + extra) == (
-        0, out, "")
+    plain = base(demo, current=MID_NANO, workflows="plain.json", results="runs-more.jsonl", stats="ws-more.json")
+    assert run(capsys, plain + extra) == (0, out, "")
+    assert run(capsys, base(demo, current=MID_NANO, results="runs-more.jsonl") + extra) == (0, out, "")  # stats unread
     assert run(capsys, argv + policy(demo, "no-max")) == (0, out, "")
     if extra:
         assert list(json.loads(out)) == KEYS_V1_745 and json.loads(out)["pairs"] == 60
@@ -273,7 +304,7 @@ def test_a_current_the_enabled_checks_pass_prints_no_line_and_no_key(demo, capsy
         assert f"\n{'current:':<22}{MID_NANO.replace(',', ', ')}\n{'challenger:':<22}" in out
         assert "\npairs:                60\n" in out
     # the further copy leaves the demo's own current as it was: refused as generator
-    assert run(capsys, base(demo, results="runs-more.jsonl") + extra)[1] == run(capsys, base(demo) + extra)[1]
+    assert run(capsys, base(demo, results="runs-more.jsonl") + extra) == run(capsys, base(demo) + extra)
 
 
 # ---- README: the restated sentence and transcript -----------------------------------------------------------------
@@ -372,16 +403,23 @@ def test_the_spec_changelog_and_status_state_v1_761():
     """Row T64: 10 v1.760's Tests sub-bullet names the five cases the module gained, and no code changes."""
     design = read("DESIGN.md")
     ten = design.split("\n## 10. ", 1)[1].split("\n## 11. ", 1)[0]
-    [tests] = [line for line in ten.splitlines() if line.startswith("  - Tests (tests/test_promote_current_refused.py): ")]
+    opening = "  - Tests (tests/test_promote_current_refused.py): "
+    [tests] = [line for line in ten.splitlines() if line.startswith(opening)]
     head, added = tests.split(" From v1.761 (row T64) also: ")
     assert head.endswith("the challenger's exit-3 line unchanged, with nothing on stdout; and no file written.")
     for words in ("`demo/atlas-max` alone is served outside `us` and keeps prompts",
-                  "refused as `region_unavailable` and `zdr_required` by a policy naming `us` or requiring no retention",
-                  "the screen's reason before the rule's `generator_family`",
+                  "refused as `region_unavailable` and `zdr_required` by a policy naming `us` or requiring no "
+                  "retention, with the checks too, the screen's reason before the rule's `generator_family`",
                   "the demo's own registry, which states neither, barring the challenger as well",
                   "the same current refused as `generator_unknown`, with an `--exclude` ID too",
-                  "`demo/birch-nano` at both steps, `below_bar`, with no line and no key, the screen run or not",
-                  "passing the checks with no line and no key, its output the one on the workflow without checks."):
+                  "on the workflow without checks or with them `demo/birch-nano` then `demo/atlas-max`, with run "
+                  "lines added for it, refused at its second step as `excluded_model`, `region_unavailable` and "
+                  "`zdr_required`",
+                  "on the workflow without checks `demo/birch-nano` at both steps, `below_bar`, with no line and no "
+                  "key, the screen run or not",
+                  "`demo/atlas-mid` then `demo/birch-nano`, with run lines added for it and admitted by the stats file "
+                  "of them, passing the checks with no line and no key, its output the one on the workflow without "
+                  "checks."):
         assert added.count(words) == 1, words
     assert added.endswith("on the workflow without checks.") and tests.count("v1.761") == 1
     status = design.splitlines()[2]

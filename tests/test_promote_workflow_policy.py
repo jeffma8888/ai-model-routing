@@ -257,7 +257,8 @@ def test_the_spec_and_changelog_state_v1_755():
     # from v1.757 (row DOC62) each changelog line below is one further from the end
     # from v1.758 (row DEMO2) each changelog line below is one further from the end
     # from v1.759 (row CHAIN8) each changelog line below is one further from the end
-    # from v1.760 (row CHAIN9) and v1.761 (row T64) each changelog line below is one further from the end
+    # from v1.760 (row CHAIN9) each changelog line below is one further from the end
+    # from v1.761 (row T64) each changelog line below is one further from the end
     assert changelog[-7].startswith("- v1.755 (2026-12-01): spec, code and tests (10, row CHAIN7). `promote "
                                     "--workflow` takes `--policy FILE` and `--exclude MODEL`, ")
     assert changelog[-7].isascii() and len(changelog[-7].encode("utf-8")) <= 600

@@ -217,7 +217,8 @@ def test_the_spec_changelog_and_status_state_v1_752():
     # from v1.757 (row DOC62) each changelog line below is one further from the end
     # from v1.758 (row DEMO2) each changelog line below is one further from the end
     # from v1.759 (row CHAIN8) each changelog line below is one further from the end
-    # from v1.760 (row CHAIN9) and v1.761 (row T64) each changelog line below is one further from the end
+    # from v1.760 (row CHAIN9) each changelog line below is one further from the end
+    # from v1.761 (row T64) each changelog line below is one further from the end
     assert changelog[-10].startswith("- v1.752 (2026-11-30): docs and tests (5.2, row DOC59b). ")
     assert changelog[-10].count("The section's cap goes from 5,000 to 9,000 bytes, its room holding rows DOC60, "
                                "DOC61 and DEMO2; every other README byte keeps v1.751's.") == 1

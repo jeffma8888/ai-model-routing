@@ -228,7 +228,8 @@ def test_the_spec_and_changelog_state_v1_749():
     # from v1.757 (row DOC62) each changelog line below is one further from the end
     # from v1.758 (row DEMO2) each changelog line below is one further from the end
     # from v1.759 (row CHAIN8) each changelog line below is one further from the end
-    # from v1.760 (row CHAIN9) and v1.761 (row T64) each changelog line below is one further from the end
+    # from v1.760 (row CHAIN9) each changelog line below is one further from the end
+    # from v1.761 (row T64) each changelog line below is one further from the end
     assert changelog[-13].startswith("- v1.749 (2026-11-30): spec, code and tests (4.8, 10, row CHAIN6c, review "
                                     "iter-617 should-fix 1). `promote --workflow` applies 4.8 v1.747's rule to the "
                                     "challenger before its admission, ")

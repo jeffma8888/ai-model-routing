@@ -215,7 +215,8 @@ def test_the_spec_changelog_and_status_state_v1_753():
     # from v1.757 (row DOC62) each changelog line below is one further from the end
     # from v1.758 (row DEMO2) each changelog line below is one further from the end
     # from v1.759 (row CHAIN8) each changelog line below is one further from the end
-    # from v1.760 (row CHAIN9) and v1.761 (row T64) each changelog line below is one further from the end
+    # from v1.760 (row CHAIN9) each changelog line below is one further from the end
+    # from v1.761 (row T64) each changelog line below is one further from the end
     assert changelog[-9].startswith("- v1.753 (2026-12-01): docs and tests (5.2, row DOC60). ")
     assert changelog[-9].count("The section is 6,539 of its 9,000 bytes; every other README byte keeps v1.752's.") == 1
     assert changelog[-9].isascii() and len(changelog[-9].encode("utf-8")) <= 600

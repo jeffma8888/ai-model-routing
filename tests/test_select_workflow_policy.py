@@ -211,7 +211,7 @@ def test_the_spec_changelog_and_readme_state_v1_739():
     design = DESIGN.read_text(encoding="utf-8")
     # from v1.740 (row CHAIN3b) the v1.739 clause comes second, after v1.740's; from v1.741 (row CHAIN3c) third;
     # from v1.742 (row CHAIN5) fourth
-    assert design.splitlines()[2].startswith("Status: v1.761, 2026-12-01 (v1.761, ")  # v1.759 (row CHAIN8) leads, v1.758 (row DEMO2) until then, v1.757 (row DOC62) before it and v1.756 (row GATE2) before that
+    assert design.splitlines()[2].startswith("Status: v1.761, 2026-12-01 (v1.761, ")  # v1.761 (row T64) leads, v1.760 (row CHAIN9) and v1.759 (row CHAIN8) before it
     # from v1.744 (row CHAIN4c) the v1.739 clause has left the line, so it is in CHANGELOG.md alone
     assert "; v1.739, " not in design.splitlines()[2] and "(row CHAIN3a)" not in design.splitlines()[2]
     assert "\n- v1.739 a tenant's rules on a combination (row CHAIN3a, the library part of row CHAIN3): " in design

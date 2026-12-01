@@ -242,7 +242,7 @@ def test_the_spec_and_changelog_state_v1_756():
     # it led until v1.757 (row DOC62), whose clause comes first
     assert status.startswith("Status: v1.761, 2026-12-01 (v1.761, ")
     # from v1.761 (row T64) its clause has left the line for CHANGELOG.md alone
-    assert "; v1.756, spec, code and tests: `promote --task` takes " not in status and "(row GATE2)" not in status
+    assert "; v1.756, " not in status and "(row GATE2)" not in status
     assert "; v1.755, " not in status and "; v1.751, " not in status  # v1.755's left at v1.760 (row CHAIN9)
     assert status.endswith("(row DOC62); earlier versions are in CHANGELOG.md)")
     assert status.isascii() and len(status.encode("utf-8")) <= 6_000
@@ -283,7 +283,8 @@ def test_the_spec_and_changelog_state_v1_756():
     # from v1.757 (row DOC62) each changelog line below is one further from the end
     # from v1.758 (row DEMO2) each changelog line below is one further from the end
     # from v1.759 (row CHAIN8) each changelog line below is one further from the end
-    # from v1.760 (row CHAIN9) and v1.761 (row T64) each changelog line below is one further from the end
+    # from v1.760 (row CHAIN9) each changelog line below is one further from the end
+    # from v1.761 (row T64) each changelog line below is one further from the end
     assert changelog[-6].startswith("- v1.756 (2026-12-01): spec, code and tests (10, row GATE2). `promote --task` "
                                     "takes `--policy FILE` and `--exclude MODEL`, read as `select` reads them, ")
     assert changelog[-6].isascii() and len(changelog[-6].encode("utf-8")) <= 600
