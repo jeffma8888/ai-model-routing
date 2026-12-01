@@ -320,7 +320,7 @@ def test_design_states_v1_763_in_13_7_and_13_6_and_the_changelog_once():
     assert len(entry.encode("utf-8")) <= 600
     status = design.splitlines()[2]
     # from v1.764 (row T65) its clause is second, right after v1.764's
-    assert status.startswith("Status: v1.764, 2026-12-01 (v1.764, ")
+    assert status.startswith("Status: v1.765, 2026-12-01 (v1.765, ")
     assert status.count("(row T65); v1.763, spec, code and tests: `model-routing delegate` "
                         "prints `inline_cache_counts: R W` and `delegate_cache_counts: R W`, ") == 1
     assert "where only `--json` named them (row DEL4); v1.762, " in status
@@ -346,9 +346,11 @@ def test_design_states_v1_764_in_13_7s_tests_sub_bullet_and_the_changelog_once()
     assert entry.endswith("Every package module, README byte and evidence file keeps its bytes.")
     assert len(entry.encode("utf-8")) <= 600
     status = design.splitlines()[2]
-    assert status.startswith("Status: v1.764, 2026-12-01 (v1.764, spec and tests: the tests of `model-routing "
-                             "delegate`'s cache-count lines check counts whose rounded-down means pass the mean input "
-                             "together, which print as the counts fitted with the write first, `6000 4000`, not the "
-                             "raw means, `8000 4000`, where every case's means fitted whole (row T65); v1.763, ")
+    # from v1.765 (row BATCH1a) its clause is second, right after v1.765's
+    assert status.startswith("Status: v1.765, 2026-12-01 (v1.765, ")
+    assert status.count("(row BATCH1a); v1.764, spec and tests: the tests of `model-routing "
+                        "delegate`'s cache-count lines check counts whose rounded-down means pass the mean input "
+                        "together, which print as the counts fitted with the write first, `6000 4000`, not the "
+                        "raw means, `8000 4000`, where every case's means fitted whole (row T65); v1.763, ") == 1
     for text in (tests, entry, status):
         assert text.isascii() and "\u2014" not in text and "\u2013" not in text

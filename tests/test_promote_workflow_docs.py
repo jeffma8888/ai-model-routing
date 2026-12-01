@@ -264,12 +264,12 @@ def test_design_changelog_and_note_state_v1_746():
     assert "602 bytes held since v1.728 (row CHAIN4d)" not in design
     status = design.splitlines()[2]
     # until v1.747 it led; from v1.747 (row CHAIN6a) it comes second, and its line is the one before the last
-    assert status.startswith("Status: v1.764, 2026-12-01 (v1.764, ")  # v1.764 (row T65) leads, v1.763 (row DEL4) and v1.762 (row DEL3a) before it
+    assert status.startswith("Status: v1.765, 2026-12-01 (v1.765, ")  # v1.765 (row BATCH1a) leads, v1.764 (row T65) and v1.763 (row DEL4) before it
     # until v1.751 its clause was the line's last; from v1.751 (row DOC59a) it has left the line, so it is in
     # CHANGELOG.md alone and v1.747's (row CHAIN6a) ends the line, from v1.752 (row DOC59b) v1.748's (row CHAIN6b)
     assert "; v1.746, " not in status and "(row CHAIN4d)" not in status
     assert "; v1.745, " not in status  # from v1.750 (row DEMO1) v1.745's clause has left the line
-    assert status.endswith("(row CHAIN9); earlier versions are in CHANGELOG.md)")  # v1.751's from v1.755 (row CHAIN7), v1.752's from v1.756 (row GATE2), v1.753's from v1.757 (row DOC62), v1.754's from v1.758 (row DEMO2), v1.755's from v1.759 (row CHAIN8), v1.756's from v1.760 (row CHAIN9), v1.757's from v1.761 (row T64), v1.758's from v1.762 (row DEL3a), v1.759's from v1.763 (row DEL4), v1.760's from v1.764 (row T65)
+    assert status.endswith("(row T64); earlier versions are in CHANGELOG.md)")  # v1.751's from v1.755 (row CHAIN7), v1.752's from v1.756 (row GATE2), v1.753's from v1.757 (row DOC62), v1.754's from v1.758 (row DEMO2), v1.755's from v1.759 (row CHAIN8), v1.756's from v1.760 (row CHAIN9), v1.757's from v1.761 (row T64), v1.758's from v1.762 (row DEL3a), v1.759's from v1.763 (row DEL4), v1.760's from v1.764 (row T65), v1.761's from v1.765 (row BATCH1a)
     assert status.isascii() and len(status.encode("utf-8")) <= 6_000
     changelog = read("CHANGELOG.md").rstrip("\n").splitlines()
     # from v1.749 (row CHAIN6c) each line below is one further from the end
@@ -285,10 +285,11 @@ def test_design_changelog_and_note_state_v1_746():
     # from v1.762 (row DEL3a) each changelog line below is one further from the end
     # from v1.763 (row DEL4) each changelog line below is one further from the end
     # from v1.764 (row T65) each changelog line below is one further from the end
-    assert changelog[-19].startswith("- v1.746 (2026-11-30): docs and tests (5.2, row CHAIN4d). ")
-    assert changelog[-19].count("The paragraph is 556 bytes and the section 4,319, under its 5,000 cap; ") == 1
-    assert changelog[-19].isascii() and len(changelog[-19].encode("utf-8")) <= 600
-    assert changelog[-20].startswith("- v1.745 (2026-11-30): ")
+    # from v1.765 (row BATCH1a) each changelog line below is one further from the end
+    assert changelog[-20].startswith("- v1.746 (2026-11-30): docs and tests (5.2, row CHAIN4d). ")
+    assert changelog[-20].count("The paragraph is 556 bytes and the section 4,319, under its 5,000 cap; ") == 1
+    assert changelog[-20].isascii() and len(changelog[-20].encode("utf-8")) <= 600
+    assert changelog[-21].startswith("- v1.745 (2026-11-30): ")
     # the Harvey line keeps its v1.745 words and its change (row CHAIN6), until v1.748 (row CHAIN6b) names the checks
     note = read("research/production-lessons.md")
     assert note.count("and from v1.745 `model-routing promote --workflow` runs that check from the command line. "

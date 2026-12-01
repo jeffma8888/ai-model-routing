@@ -337,7 +337,7 @@ def test_design_changelog_and_note_state_v1_748():
     # from v1.753 (row DOC60) its clause has left the line, so it is in CHANGELOG.md alone and v1.749's ends it,
     # and from v1.754 (row DOC61) v1.750's
     assert "; v1.748, spec, code, docs and tests: `Executor.call_workflow` " not in status
-    assert status.endswith("(row CHAIN9); earlier versions are in CHANGELOG.md)") and "; v1.744, " not in status  # v1.751's from v1.755 (row CHAIN7), v1.752's from v1.756 (row GATE2), v1.753's from v1.757 (row DOC62), v1.754's from v1.758 (row DEMO2), v1.755's from v1.759 (row CHAIN8), v1.756's from v1.760 (row CHAIN9), v1.757's from v1.761 (row T64), v1.758's from v1.762 (row DEL3a), v1.759's from v1.763 (row DEL4), v1.760's from v1.764 (row T65)
+    assert status.endswith("(row T64); earlier versions are in CHANGELOG.md)") and "; v1.744, " not in status  # v1.751's from v1.755 (row CHAIN7), v1.752's from v1.756 (row GATE2), v1.753's from v1.757 (row DOC62), v1.754's from v1.758 (row DEMO2), v1.755's from v1.759 (row CHAIN8), v1.756's from v1.760 (row CHAIN9), v1.757's from v1.761 (row T64), v1.758's from v1.762 (row DEL3a), v1.759's from v1.763 (row DEL4), v1.760's from v1.764 (row T65), v1.761's from v1.765 (row BATCH1a)
     assert status.isascii() and len(status.encode("utf-8")) <= 6_000
     seven = design[design.index("\n## 7. "):design.index("\n## 8. ")]
     mine = seven[seven.index("\n- v1.748 "):]
@@ -373,9 +373,10 @@ def test_design_changelog_and_note_state_v1_748():
     # from v1.762 (row DEL3a) each changelog line below is one further from the end
     # from v1.763 (row DEL4) each changelog line below is one further from the end
     # from v1.764 (row T65) each changelog line below is one further from the end
-    assert changelog[-17].startswith("- v1.748 (2026-11-30): spec, code, docs and tests (5.2, 7, row CHAIN6b). ")
-    assert changelog[-17].isascii() and len(changelog[-17].encode("utf-8")) <= 600
-    assert changelog[-18].startswith("- v1.747 (2026-11-30): ")
+    # from v1.765 (row BATCH1a) each changelog line below is one further from the end
+    assert changelog[-18].startswith("- v1.748 (2026-11-30): spec, code, docs and tests (5.2, 7, row CHAIN6b). ")
+    assert changelog[-18].isascii() and len(changelog[-18].encode("utf-8")) <= 600
+    assert changelog[-19].startswith("- v1.747 (2026-11-30): ")
     note = read("research/production-lessons.md")
     assert note.count("and from v1.745 `model-routing promote --workflow` runs that check from the command line. "
                       "From v1.747 a workflow names the earlier step each step checks, and `Router.select_workflow` "

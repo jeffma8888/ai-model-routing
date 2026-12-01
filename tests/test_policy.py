@@ -276,11 +276,12 @@ def test_a_procedure_without_a_model_meets_only_the_id_check():
 
 def test_the_two_fields_are_the_last_and_default_to_unstated():
     names = [f.name for f in dataclasses.fields(Model)]
-    # the last two fields until v1.697 adds `cache_ttl_s` after them, and v1.716 `price_as_of` (DESIGN 4.1)
-    assert names[-5:] == ["price_cache_write", "regions", "zero_data_retention", "cache_ttl_s", "price_as_of"]
+    # the last two fields until v1.697 adds `cache_ttl_s` after them, v1.716 `price_as_of` and v1.765 the two
+    # batch rates (DESIGN 4.1)
+    assert names[-7:-2] == ["price_cache_write", "regions", "zero_data_retention", "cache_ttl_s", "price_as_of"]
     plain = Model("v/m", "v", 1.0, 2.0, 100_000)
     assert (plain.regions, plain.zero_data_retention) == ((), None)
-    assert list(dataclasses.asdict(plain))[-4:-2] == ["regions", "zero_data_retention"]
+    assert list(dataclasses.asdict(plain))[-6:-4] == ["regions", "zero_data_retention"]
     kept = Model("v/m", "v", 1.0, 2.0, 100_000, regions=("b", "a", "b"), zero_data_retention=False)
     assert (kept.regions, kept.zero_data_retention) == (("b", "a", "b"), False)
 
