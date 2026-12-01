@@ -151,7 +151,9 @@ def _workflow_files() -> Dict[str, str]:
     Draws no random number and reads no clock. Run ``i`` of a combination with ``p`` passing runs
     passes when ``(7 * i) % 60 < p``, 7 being prime to 60; a run costs each step model's
     ``.cost(1000, 200)``, summed in step order. From v1.750 the workflow names ``checks``, its
-    verify step checking its extract step (``WORKFLOW_CHECKS``).
+    verify step checking its extract step (``WORKFLOW_CHECKS``). From v1.758 run ``i`` of every
+    combination answers item ``doc-<i + 1>``, two digits, its line's last key, so ``promote
+    --workflow`` pairs any two combinations on all 60 items.
     """
     models = {model.id: model for model, _ in JUDGES}
     workflows = {"workflows": [{"id": WORKFLOW_ID, "steps": list(WORKFLOW_STEPS), "bar": WORKFLOW_BAR,
@@ -164,7 +166,7 @@ def _workflow_files() -> Dict[str, str]:
         for i in range(WORKFLOW_RUNS):
             lines.append(json.dumps({"workflow": WORKFLOW_ID, "routes": steps,
                                      "correct": (7 * i) % WORKFLOW_RUNS < passes,
-                                     "cost_usd": cost}) + "\n")
+                                     "cost_usd": cost, "item": f"doc-{i + 1:02d}"}) + "\n")
     return {"workflows.json": json.dumps(workflows, indent=2) + "\n",
             "workflow-tasks.json": json.dumps(tasks, indent=2) + "\n",
             "workflow-runs.jsonl": "".join(lines)}
