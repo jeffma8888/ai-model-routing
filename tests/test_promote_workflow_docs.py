@@ -252,14 +252,16 @@ def test_design_changelog_and_note_state_v1_746():
     assert "(row CHAIN4d);" not in body and "(row CHAIN4d)." not in body and "are row CHAIN4d)" not in body
     assert "602 bytes held since v1.728 (row CHAIN4d)" not in design
     status = design.splitlines()[2]
-    assert status.startswith("Status: v1.746, 2026-11-30 (v1.746, docs and tests: README's ")
+    # until v1.747 it led; from v1.747 (row CHAIN6a) it comes second, and its line is the one before the last
+    assert status.startswith("Status: v1.747, 2026-11-30 (v1.747, ")
+    assert status.count("(row CHAIN6a); v1.746, docs and tests: README's ") == 1
     assert status.count("(row CHAIN4d); v1.745, spec, code and tests: ") == 1
     assert status.isascii() and len(status.encode("utf-8")) <= 6_000
     changelog = read("CHANGELOG.md").rstrip("\n").splitlines()
-    assert changelog[-1].startswith("- v1.746 (2026-11-30): docs and tests (5.2, row CHAIN4d). ")
-    assert changelog[-1].count("The paragraph is 556 bytes and the section 4,319, under its 5,000 cap; ") == 1
-    assert changelog[-1].isascii() and len(changelog[-1].encode("utf-8")) <= 600
-    assert changelog[-2].startswith("- v1.745 (2026-11-30): ")
+    assert changelog[-2].startswith("- v1.746 (2026-11-30): docs and tests (5.2, row CHAIN4d). ")
+    assert changelog[-2].count("The paragraph is 556 bytes and the section 4,319, under its 5,000 cap; ") == 1
+    assert changelog[-2].isascii() and len(changelog[-2].encode("utf-8")) <= 600
+    assert changelog[-3].startswith("- v1.745 (2026-11-30): ")
     # the Harvey line keeps its v1.745 words and its change (row CHAIN6)
     note = read("research/production-lessons.md")
     assert note.count("and from v1.745 `model-routing promote --workflow` runs that check from the command line. "

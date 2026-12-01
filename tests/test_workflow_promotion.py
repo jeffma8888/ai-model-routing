@@ -343,8 +343,8 @@ def test_the_spec_changelog_and_note_state_v1_743():
     status = design.splitlines()[2]
     assert status.count("(row CHAIN4c); v1.743, spec, code and tests: a run line may carry an "
                         "`item`, which counts as before, and `pair_workflow_outcomes` reads ") == 1  # from v1.744 second
-    # until v1.746: from v1.745 (row CHAIN4b) v1.745 to v1.741; from v1.746 (row CHAIN4d) v1.746 to v1.742
-    assert re.findall(r"(?:\(|; )(v1\.\d+), ", status) == ["v1.746", "v1.745", "v1.744", "v1.743", "v1.742"]
+    # until v1.747: v1.746 (row CHAIN4d) to v1.742; from v1.747 (row CHAIN6a) v1.747 to v1.743
+    assert re.findall(r"(?:\(|; )(v1\.\d+), ", status) == ["v1.747", "v1.746", "v1.745", "v1.744", "v1.743"]
     four_seven = design[design.index("\n### 4.7 "):design.index("\n### 4.8 ")]
     assert four_seven.count("\n- v1.743 (row CHAIN4a, 4.8 v1.743): `pair_workflow_outcomes` reads ") == 1
     four = design[design.index("\n### 4.8 "):design.index("\n## 5. Routing")]
@@ -362,11 +362,11 @@ def test_the_spec_changelog_and_note_state_v1_743():
     for line in [status] + mine.splitlines():
         assert line.isascii() and len(line.encode("utf-8")) <= 6_000
     changelog = (ROOT / "CHANGELOG.md").read_text(encoding="utf-8").rstrip("\n").splitlines()
-    # from v1.746 (row CHAIN4d) each line below is one further from the end
-    assert changelog[-4].startswith("- v1.743 (2026-11-30): spec, code and tests (4.7, 4.8, row CHAIN4a). "
+    # from v1.746 (row CHAIN4d) each line below is one further from the end; from v1.747 (row CHAIN6a) one more
+    assert changelog[-5].startswith("- v1.743 (2026-11-30): spec, code and tests (4.7, 4.8, row CHAIN4a). "
                                     "A run line may carry an `item`")
-    assert changelog[-4].isascii() and len(changelog[-4].encode("utf-8")) <= 600
-    assert changelog[-5].startswith("- v1.742 (2026-11-30): ")
+    assert changelog[-5].isascii() and len(changelog[-5].encode("utf-8")) <= 600
+    assert changelog[-6].startswith("- v1.742 (2026-11-30): ")
     note = (ROOT / "research" / "production-lessons.md").read_text(encoding="utf-8")
     assert note.count("From v1.743 `pair_workflow_outcomes` reads two combinations' outcomes on the items both ran, "
                       "for `paired_promotion`, so a challenger combination is checked against the pick on paired "

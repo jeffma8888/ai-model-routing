@@ -302,8 +302,10 @@ class Workflow:
     """The tasks one run calls, in order, and one bar for the whole run (DESIGN 4.8 v1.709).
 
     A bar per task does not bound a chain of tasks, so a workflow states its own. From v1.711
-    ``Router.select_workflow`` picks among its combinations; no other routing path reads one.
-    Invalid fields raise ``ValueError`` at construction.
+    ``Router.select_workflow`` picks among its combinations; no other routing path reads one. From
+    v1.747 ``checks`` maps a checking step to the earlier step it checks, so ``select_workflow`` keeps
+    the checking route off the checked route's model and family. Invalid fields raise ``ValueError``
+    at construction.
     """
 
     id: str
@@ -311,6 +313,7 @@ class Workflow:
     bar: float
     min_samples: int = 30
     confidence: float = 0.95
+    checks: Tuple[Tuple[str, str], ...] = ()  # DESIGN 4.8 v1.747: (checking step, checked step) pairs
 
     def __post_init__(self) -> None:
         if not isinstance(self.id, str) or self.id == "" or "@" in self.id:
@@ -337,6 +340,36 @@ class Workflow:
             raise ValueError(f"{name}: confidence must be a number in (0, 1) that is not a bool, "
                              f"got {self.confidence!r}")
         object.__setattr__(self, "confidence", float(self.confidence))
+        object.__setattr__(self, "checks", _workflow_checks(name, steps, self.checks))
+
+
+def _workflow_checks(name: str, steps: Tuple[str, ...], checks) -> Tuple[Tuple[str, str], ...]:
+    """``checks`` as ``(checking, checked)`` tuples in the checking steps' order (DESIGN 4.8 v1.747)."""
+    if isinstance(checks, Mapping):
+        pairs = list(checks.items())
+    elif isinstance(checks, (list, tuple)):
+        pairs = list(checks)
+    else:
+        raise ValueError(f"{name}: checks must be a mapping of a step to the earlier step it checks, "
+                         f"or a list or tuple of pairs, got {checks!r}")
+    for pair in pairs:
+        if not isinstance(pair, (list, tuple)) or len(pair) != 2:
+            raise ValueError(f"{name}: each check must be a pair of a checking step and the step it "
+                             f"checks, got {pair!r}")
+    for pair in pairs:
+        for step in pair:
+            if not isinstance(step, str) or step not in steps:
+                raise ValueError(f"{name}: check {tuple(pair)!r}: {step!r} is not a step")
+    for checking, checked in pairs:
+        if steps.index(checked) >= steps.index(checking):
+            raise ValueError(f"{name}: step {checking!r} checks {checked!r}, which is not an earlier step")
+    seen = set()
+    for checking, _checked in pairs:
+        if checking in seen:
+            raise ValueError(f"{name}: checks names step {checking!r} twice as a checking step")
+        seen.add(checking)
+    return tuple(sorted(((checking, checked) for checking, checked in pairs),
+                        key=lambda pair: steps.index(pair[0])))
 
 
 _WORKFLOW_FIELDS = tuple(f.name for f in fields(Workflow))

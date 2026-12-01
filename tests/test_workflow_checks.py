@@ -35,7 +35,7 @@ MODELS = (Model("f/small", "small", 0.2, 0.6, 100_000),
           Model("f/mid-2", "mid", 1.2, 3.6, 100_000),  # another model of f/mid's family
           Model("g/large", "large", 5.0, 15.0, 100_000))
 TWIN = Cascade("f/small", "g/large", "unsure")
-RULES = Procedure("rules", "v1", shape, max_model_calls=1, max_tool_calls=0, model="f/small")
+RULES = Procedure("rules", "v1", shape, max_model_calls=1, max_tool_calls=0, model="f/mid-2")
 CODE = Procedure("code", "v1", shape, max_model_calls=0, max_tool_calls=1)  # calls no model
 PROCS = (RULES, CODE)
 
@@ -197,7 +197,7 @@ def test_none_admitted_raises_with_every_reason():
     refused = {name: COMBOS[name] for name in ("U", "S", "F")}
     with pytest.raises(NoModelClearsBar) as caught:
         router(combos=refused).select_workflow(wf())
-    assert [c.reason for c in caught.value.candidates] == [GENERATOR_UNKNOWN, GENERATOR, GENERATOR_FAMILY]
+    assert reasons(caught.value.candidates) == {"U": GENERATOR_UNKNOWN, "S": GENERATOR, "F": GENERATOR_FAMILY}
 
 
 def test_a_check_on_a_middle_step_reads_only_its_pair():

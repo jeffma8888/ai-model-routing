@@ -19,6 +19,7 @@ EXCLUDED_MODEL = "excluded_model"
 EXCLUDED_FAMILY = "excluded_family"
 GENERATOR = "generator"
 GENERATOR_FAMILY = "generator_family"
+GENERATOR_UNKNOWN = "generator_unknown"  # DESIGN 4.8 v1.747, a workflow check; not in __all__
 CONTEXT_TOO_SMALL = "context_too_small"
 INSUFFICIENT_SAMPLES = "insufficient_samples"
 BELOW_BAR = "below_bar"
@@ -610,7 +611,10 @@ class Router:
         admitted, the first such step in order giving its reason, after ``steps_changed`` and before
         ``insufficient_samples`` and ``below_bar``. A step route that is the ``id`` of one of
         ``procedures`` is screened as ``select`` screens one, by its own ID and then its named model,
-        a model the registry lacks by its ID alone (v1.741). Raises ``ValueError`` for a ``workflow``
+        a model the registry lacks by its ID alone (v1.741). For each pair of ``workflow.checks`` whose
+        checking task has ``independent_of_generator`` (v1.747), a combination whose checking route
+        shares a model or family with the checked route, or whose routes cannot be read, is weighed but
+        not admitted, after that screen. Raises ``ValueError`` for a ``workflow``
         that is not a ``Workflow``, an unknown flavor, a ``max_combinations`` that is not an int of at
         least 1, a ``policy`` that is not None or a ``Policy``, ``procedures`` that is not a list or
         tuple of ``Procedure``, two of them with one ``id`` or a registry ID equal to one's ``id``, or
@@ -649,6 +653,8 @@ class Router:
         candidates = tuple(workflow_candidates(workflow, self.stats))
         if policy is not None or excluded:  # DESIGN 4.8 v1.739; without them v1.711's candidates
             candidates = tuple(self._screened(c, policy, excluded, by_proc) for c in candidates)
+        if workflow.checks:  # DESIGN 4.8 v1.747, after the screen; without checks v1.741's candidates
+            candidates = tuple(self._checked(workflow, c, by_proc) for c in candidates)
         products = tuple(self._step_bound_product(c) for c in candidates)
         admitted = [c for c in candidates if c.admitted]
         if not admitted:
@@ -674,6 +680,51 @@ class Router:
             if reason is not None:
                 return replace(candidate, admitted=False, reason=reason)
         return candidate
+
+    def _checked(self, workflow: Workflow, candidate: WorkflowCandidate,
+                 procedures: Mapping[str, Procedure]) -> WorkflowCandidate:
+        """``candidate`` refused by the first of ``workflow.checks`` whose checking route shares a model
+        or family with the checked route, or whose routes cannot be read, else itself (DESIGN 4.8 v1.747).
+
+        ``steps_changed`` and v1.739's screen stay first; the reason replaces ``insufficient_samples``
+        and ``below_bar``, and every count, bound and mean cost keeps its value.
+        """
+        if candidate.reason not in (None, INSUFFICIENT_SAMPLES, BELOW_BAR):
+            return candidate
+        routes = dict(candidate.routes)
+        for checking, checked in workflow.checks:
+            if not self.tasks[checking].independent_of_generator:
+                continue
+            mine = self._route_models(self.tasks[checking], routes[checking], procedures)
+            theirs = self._route_models(self.tasks[checked], routes[checked], procedures)
+            if mine is None or theirs is None:
+                reason = GENERATOR_UNKNOWN
+            elif any(a.base_id == b.base_id for a in mine for b in theirs):
+                reason = GENERATOR
+            elif any(a.family == b.family for a in mine for b in theirs):
+                reason = GENERATOR_FAMILY
+            else:
+                continue
+            return replace(candidate, admitted=False, reason=reason)
+        return candidate
+
+    def _route_models(self, task: Task, route: str, procedures: Mapping[str, Procedure]):
+        """The registry models a step route may call, or None when they cannot be read (DESIGN 4.8
+        v1.747): a model itself, a cascade of ``task`` its cheap and strong models, a procedure its
+        named model or none."""
+        if route in self.registry:
+            return (self.registry.get(route),)
+        cascade = next((c for c in task.cascades if c.id == route), None)
+        if cascade is not None:
+            ids: Tuple[str, ...] = (cascade.cheap, cascade.strong)
+        elif route in procedures:
+            named = procedures[route].model
+            ids = () if named is None else (named,)
+        else:
+            return None
+        if any(model_id not in self.registry for model_id in ids):
+            return None
+        return tuple(self.registry.get(model_id) for model_id in ids)
 
     def _step_route_rule(self, task: Task, route: str, policy: Optional[Policy], excluded: set,
                          procedures: Mapping[str, Procedure]) -> Optional[str]:

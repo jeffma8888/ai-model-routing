@@ -220,8 +220,8 @@ def test_design_changelog_and_note_state_v1_737():
     # from v1.740 (row CHAIN3b) fourth; from v1.741 (row CHAIN3c) fifth, the last; from v1.742 (row CHAIN5) it
     # is in CHANGELOG.md alone
     assert "; v1.737, " not in status and "(row CHAIN2b)" not in status
-    # until v1.746: from v1.745 (row CHAIN4b) v1.745 to v1.741; from v1.746 (row CHAIN4d) v1.746 to v1.742
-    assert re.findall(r"(?:\(|; )(v1\.\d+), ", status) == ["v1.746", "v1.745", "v1.744", "v1.743", "v1.742"]
+    # until v1.747: v1.746 (row CHAIN4d) to v1.742; from v1.747 (row CHAIN6a) v1.747 to v1.743
+    assert re.findall(r"(?:\(|; )(v1\.\d+), ", status) == ["v1.747", "v1.746", "v1.745", "v1.744", "v1.743"]
     assert status.isascii() and len(status.encode("utf-8")) <= 6_000
     changelog = read("CHANGELOG.md").rstrip("\n").splitlines()
     [entry] = [line for line in changelog if line.startswith("- v1.737 ")]  # v1.738 (row DOC57) follows it
@@ -270,21 +270,21 @@ def test_design_changelog_and_note_state_v1_738():
     # from v1.743 (row CHAIN4a) it has left the line, which v1.739's then ended; from v1.744 (row CHAIN4c) v1.740's
     # ends it
     assert "v1.738, docs and tests: README's paragraph on " not in status and "(row DOC57)" not in status
-    # until v1.746: v1.745 (row CHAIN4b); from v1.746 (row CHAIN4d) v1.741's clause has left the line, which v1.742's (row CHAIN5) ends
-    assert status.endswith("(row CHAIN5); earlier versions are in CHANGELOG.md)")
+    # until v1.747: from v1.746 (row CHAIN4d) v1.741's clause had left the line, which v1.742's (row CHAIN5) ended
+    assert status.endswith("(row CHAIN4a); earlier versions are in CHANGELOG.md)")  # from v1.747 (row CHAIN6a) v1.743's ends it
     assert status.isascii() and len(status.encode("utf-8")) <= 6_000
     changelog = read("CHANGELOG.md").rstrip("\n").splitlines()
     # from v1.739 (row CHAIN3a) v1.738's line is the one before the last; from v1.740 (row CHAIN3b) the third last;
     # from v1.741 (row CHAIN3c) the fourth last; from v1.742 (row CHAIN5) the fifth last; from v1.744 (row CHAIN4c) the
     # seventh last; from v1.745 (row CHAIN4b) the eighth last
     [entry] = [line for line in changelog if line.startswith("- v1.738 (2026-11-30): docs and tests (5.2, row DOC57). ")]
-    # from v1.746 (row CHAIN4d) each line below is one further from the end
-    assert changelog[-9] == entry and changelog[-8].startswith("- v1.739 (2026-11-30): ")
-    assert changelog[-7].startswith("- v1.740 (2026-11-30): ")
-    assert changelog[-6].startswith("- v1.741 (2026-11-30): ")
-    assert changelog[-5].startswith("- v1.742 (2026-11-30): ")
+    # from v1.746 (row CHAIN4d) each line below is one further from the end; from v1.747 (row CHAIN6a) one more
+    assert changelog[-10] == entry and changelog[-9].startswith("- v1.739 (2026-11-30): ")
+    assert changelog[-8].startswith("- v1.740 (2026-11-30): ")
+    assert changelog[-7].startswith("- v1.741 (2026-11-30): ")
+    assert changelog[-6].startswith("- v1.742 (2026-11-30): ")
     assert entry.count("The paragraph is 597 bytes and the section 3,763, under its 5,000 cap ") == 1
     assert entry.isascii() and len(entry.encode("utf-8")) <= 600
-    assert changelog[-10].startswith("- v1.737 (2026-11-30): ")
+    assert changelog[-11].startswith("- v1.737 (2026-11-30): ")
     note = read("research/production-lessons.md")
     assert "how to run a pick with it." not in note
