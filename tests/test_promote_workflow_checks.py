@@ -6,13 +6,17 @@ with the route of the step it checks, and from v1.749 `promote --workflow` refus
 admission, exiting 3 with the reason `select-workflow` shows, so it no longer advises promoting a combination
 `select-workflow` refuses. The demo's run lines, items and stats file are built as
 tests/test_promote_workflow_cli.py builds them, and a workflows file names `demo_verify` as checking
-`demo_extract`. Committed ahead of the code (v1.749 red commit).
+`demo_extract`. Committed ahead of the code (v1.749 red commit). From v1.750 (row DEMO1) the demo's own workflow
+names that check; the fixture writes v1.725's workflows file, with none, over it first, so `workflows.json` is still
+the workflow without checks (tests/test_demo_workflow.py `without_checks`).
 """
 
 import json
 from pathlib import Path
 
 import pytest
+
+from test_demo_workflow import without_checks
 
 from model_routing import DATA_DIR, Registry, load_records, run_demo
 from model_routing.cli import main
@@ -31,6 +35,7 @@ def demo(tmp_path_factory):
     file whose `demo_verify` checks `demo_extract`, and a tasks file whose `demo_verify` is not independent."""
     folder = tmp_path_factory.mktemp("demo")
     run_demo(folder)
+    without_checks(folder)  # v1.750 (row DEMO1)
     rows = load_records(folder / "workflow-runs.jsonl")
     assert len(rows) == 180
     rows = [dict(row, item=f"q{i % 60:02d}") for i, row in enumerate(rows)]
@@ -169,8 +174,10 @@ def test_promote_with_checks_writes_no_file(demo, capsys):
 def test_the_spec_and_changelog_state_v1_749():
     design = (ROOT / "DESIGN.md").read_text(encoding="utf-8")
     status = design.splitlines()[2]
-    assert status.startswith("Status: v1.749, 2026-11-30 (v1.749, spec, code and tests: `promote --workflow` takes "
-                             "`--registry` and refuses a challenger combination whose checking step's route shares ")
+    # until v1.750 it led; from v1.750 (row DEMO1) it comes second
+    assert status.startswith("Status: v1.750, 2026-11-30 (v1.750, ")
+    assert status.count("(row DEMO1); v1.749, spec, code and tests: `promote --workflow` takes "
+                        "`--registry` and refuses a challenger combination whose checking step's route shares ") == 1
     assert status.count("(row CHAIN6c); v1.748, ") == 1
     ten = design[design.index("\n## 10. CLI"):design.index("\n## 11. Demo")]
     start = ten.index("\n- v1.749 `promote --workflow W --workflows FILE --results RESULTS --current STEP=ROUTE,... "
@@ -199,8 +206,9 @@ def test_the_spec_and_changelog_state_v1_749():
         assert line.isascii() and len(line.encode("utf-8")) <= 6_000
         assert "\u2014" not in line and "\u2013" not in line
     changelog = (ROOT / "CHANGELOG.md").read_text(encoding="utf-8").rstrip("\n").splitlines()
-    assert changelog[-1].startswith("- v1.749 (2026-11-30): spec, code and tests (4.8, 10, row CHAIN6c, review "
+    # from v1.750 (row DEMO1) each changelog line below is one further from the end
+    assert changelog[-2].startswith("- v1.749 (2026-11-30): spec, code and tests (4.8, 10, row CHAIN6c, review "
                                     "iter-617 should-fix 1). `promote --workflow` applies 4.8 v1.747's rule to the "
                                     "challenger before its admission, ")
-    assert changelog[-1].isascii() and len(changelog[-1].encode("utf-8")) <= 600
-    assert changelog[-2].startswith("- v1.748 (2026-11-30): ")
+    assert changelog[-2].isascii() and len(changelog[-2].encode("utf-8")) <= 600
+    assert changelog[-3].startswith("- v1.748 (2026-11-30): ")

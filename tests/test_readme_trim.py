@@ -577,6 +577,21 @@ CLAUSE_V1_739 = "and only `Router.select_workflow` screens by policy or exclusio
 # v1.740 (row CHAIN3b): the command takes `--policy` and `--exclude`, and the clause is restated in as many bytes,
 # so no byte pin moves; the moved text has a new sha256, and with v1.739's clause put back it is v1.739's text
 CLAUSE_V1_740 = "and `--policy FILE` and `--exclude MODEL` screen each step route ("
+# v1.750 (row DEMO1): the demo's `demo_verify` checks `demo_extract` (DESIGN 11 v1.750), so v1.725's sentence ends
+# with CLAUSE_V1_750 before its colon, and its select-workflow command gains REGISTRY_V1_750 and its transcript
+# `generator` where it showed `admitted` and `below_bar`, all in place in v1.727's moved text: each byte pin of the
+# moved text and of WORKFLOWS adds GROWN_V1_750, the moved text has a new sha256, and with v1.740's sentence and
+# transcript put back (as_at_v1_740) it is v1.740's text
+CLAUSE_V1_750 = ("; since `demo_verify` checks `demo_extract`, each combination of one model at both steps shows "
+                 "`generator`")
+REGISTRY_V1_750 = " --registry demo-run/models.json"
+LEAD_GROWN_V1_750, SELECT_GROWN_V1_750 = 106, 33   # the clause; the option and `generator` one byte over `admitted`
+GROWN_V1_750 = LEAD_GROWN_V1_750 + SELECT_GROWN_V1_750
+ROWS_V1_750 = (  # the transcript's rows less their reason, with v1.740's reason and v1.750's
+    ("demo_extract=demo/atlas-mid, demo_verify=demo/atlas-mid    59/60  0.911       0.008000       n/a                 ",
+     "admitted", "generator"),
+    ("demo_extract=demo/birch-nano, demo_verify=demo/birch-nano  42/60  0.575       0.000400       n/a                 ",
+     "below_bar", "generator"))
 # v1.731 (row PRICE1d): the sentence on `prices --check` and its transcript, on the packaged prices, end the section,
 # right after the delegation-follow paragraph (v1.690). A transcript holds blank lines, so neither is a LATER entry:
 # each byte pin of the section, or of the section less LATER, takes them out (ADDED_V1_731), as v1.725's did, and
@@ -3033,7 +3048,10 @@ def test_the_v1_725_example_at_its_bytes_then_the_v1_737_paragraph_end_the_workf
     tail = "\n\n".join(found[at + 1:-3])
     # the sentence and its blank line, the two transcripts and theirs, as LATER counts a paragraph
     # v1.726 grows the sentence by WORKFLOW_GROWN_V1_726 and the promote one by PROMOTE_GROWN_V1_726
-    assert len(lead.encode("utf-8")) + 2 + len(tail.encode("utf-8")) + 2 == ADDED_V1_725 + WORKFLOW_GROWN_V1_726
+    # v1.750 (row DEMO1) grows the sentence by LEAD_GROWN_V1_750 and the select-workflow transcript by SELECT_GROWN_V1_750
+    assert len(lead.encode("utf-8")) + 2 + len(tail.encode("utf-8")) + 2 == ADDED_V1_725 + WORKFLOW_GROWN_V1_726 + GROWN_V1_750
+    assert lead.endswith(CLAUSE_V1_750 + ":") and len(CLAUSE_V1_750.encode("utf-8")) == LEAD_GROWN_V1_750
+    assert len(REGISTRY_V1_750) + len("generator") - len("admitted") == SELECT_GROWN_V1_750
     assert text.count("\n\n" + lead + "\n\n" + tail + "\n\n" + last + "\n\n" + paired + "\n\n" + checks + "\n\n## ") == 1
     assert size(text, PRODUCTION) - ADDED_V1_731 - GROWN_V1_733 + MOVED_V1_727 - GROWN_V1_726 == SECTION_V1_725 == SECTION_V1_724 + ADDED_V1_725 < PRODUCTION_CAP == 30_000
     assert PRODUCTION_CAP - SECTION_V1_725 == 1_254
@@ -3049,6 +3067,7 @@ SECTION_V1_727, WORKFLOWS_V1_727 = 25_851, 3_164
 MOVED_SHA256_V1_727 = "80fd57b80ff296dad8ebf20e2c612961af7751bbedcc6e1eb4d85de5fcf4a1d3"
 MOVED_SHA256_V1_739 = "9794ad6e5b14f4df6dc755c025c74560e525ada962748fc97fcfb57aa6d7c3cf"  # row CHAIN3a: the v1.724 clause restated
 MOVED_SHA256_V1_740 = "90bffb12029dcf57c8c0a2926802606d77e49d645f8cdd3f876df86eb654969f"  # row CHAIN3b: restated again
+MOVED_SHA256_V1_750 = "fde3cea309fd4d0484128f6bee099587e6016db797405399be35767634e30038"  # row DEMO1: the demo's check
 EVIDENCE_HEADING = "## Evidence: held-out results on public data\n"
 
 
@@ -3065,6 +3084,15 @@ def moved_text(text):
     last = executor_paragraph(text) + "\n\n" + paired_paragraph(text) + "\n\n" + checks
     assert body.endswith("\n\n" + last + "\n\n")
     return body[:-len(last + "\n\n")]
+
+
+def as_at_v1_740(body):
+    """v1.727's moved text with v1.750's clause, option and two `generator` reasons taken back out (row DEMO1)."""
+    for old, new in [(CLAUSE_V1_750 + ":\n", ":\n"), (REGISTRY_V1_750 + "\n", "\n")] + [
+            ("\n" + row + now + "\n", "\n" + row + was + "\n") for row, was, now in ROWS_V1_750]:
+        assert body.count(old) == 1, old
+        body = body.replace(old, new)
+    return body
 
 
 def executor_paragraph(text):
@@ -3094,8 +3122,9 @@ def test_the_v1_727_move_leaves_the_section_within_26000_bytes():
     # v1.739 (row CHAIN3a): its clause restated, GROWN_V1_739 bytes
     # v1.746 (row CHAIN4d): the paragraph on paired whole runs follows, ADDED_V1_746 bytes
     # v1.748 (row CHAIN6b): the paragraph on `checks` follows that one, ADDED_V1_748 bytes
-    assert size(text, WORKFLOWS) - ADDED_V1_737 - GROWN_V1_738 - GROWN_V1_739 - ADDED_V1_746 - ADDED_V1_748 == WORKFLOWS_V1_727 == len(WORKFLOWS) + 2 + MOVED_V1_727
-    assert size(text, WORKFLOWS) == 4_797 <= WORKFLOWS_CAP == 5_000  # 4,319 from v1.746 to v1.747
+    # v1.750 (row DEMO1): the moved sentence and select-workflow transcript grow in place, GROWN_V1_750 bytes
+    assert size(text, WORKFLOWS) - ADDED_V1_737 - GROWN_V1_738 - GROWN_V1_739 - ADDED_V1_746 - ADDED_V1_748 - GROWN_V1_750 == WORKFLOWS_V1_727 == len(WORKFLOWS) + 2 + MOVED_V1_727
+    assert size(text, WORKFLOWS) == 4_936 <= WORKFLOWS_CAP == 5_000  # 4,319 from v1.746 to v1.747, 4,797 to v1.749
 
 
 def test_the_v1_727_text_moved_byte_for_byte_right_after_the_section():
@@ -3103,6 +3132,10 @@ def test_the_v1_727_text_moved_byte_for_byte_right_after_the_section():
     body = moved_text(text)
     # v1.739 (row CHAIN3a): the clause restated; with v1.724's put back it is the text v1.727 moved
     # v1.740 (row CHAIN3b): restated again in as many bytes; with v1.739's put back it is v1.739's text
+    # v1.750 (row DEMO1): the sentence and the select-workflow transcript grow; with v1.740's put back it is v1.740's
+    assert hashlib.sha256(body.encode("utf-8")).hexdigest() == MOVED_SHA256_V1_750
+    assert len(body.encode("utf-8")) == MOVED_V1_727 + GROWN_V1_739 + GROWN_V1_750
+    body = as_at_v1_740(body)
     assert hashlib.sha256(body.encode("utf-8")).hexdigest() == MOVED_SHA256_V1_740
     assert body.count(CLAUSE_V1_740) == 1 and CLAUSE_V1_739 not in body and CLAUSE_V1_724 not in body
     assert len(CLAUSE_V1_740.encode("utf-8")) == len(CLAUSE_V1_739.encode("utf-8"))
@@ -3116,6 +3149,7 @@ def test_the_v1_727_text_moved_byte_for_byte_right_after_the_section():
     # v1.737 (row CHAIN2b): the paragraph on `Executor.call_workflow` comes between it and the next heading
     # v1.746 (row CHAIN4d): and the paragraph on paired whole runs after that one
     # v1.748 (row CHAIN6b): and the paragraph on `checks` after that one
+    body = moved_text(text)
     assert text.count("\n```\n\n" + WORKFLOWS + "\n\n" + body + executor_paragraph(text) + "\n\n"
                       + paired_paragraph(text) + "\n\n" + paragraphs(text, WORKFLOWS)[-1] + "\n\n"
                       + EVIDENCE_HEADING) == 1
@@ -3133,7 +3167,7 @@ def test_the_v1_727_checks_fail_on_the_v1_726_readme():
     text = read("README.md")
     old = text.replace(WORKFLOWS + "\n\n", "", 1)
     # from v1.737 (row CHAIN2b) the folded-back section holds the paragraph on `Executor.call_workflow` too
-    assert old != text and size(old, PRODUCTION) - ADDED_V1_731 - GROWN_V1_733 - ADDED_V1_737 - GROWN_V1_738 - GROWN_V1_739 - ADDED_V1_746 - ADDED_V1_748 == SECTION_V1_725 + GROWN_V1_726 == 28_981
+    assert old != text and size(old, PRODUCTION) - ADDED_V1_731 - GROWN_V1_733 - ADDED_V1_737 - GROWN_V1_738 - GROWN_V1_739 - ADDED_V1_746 - ADDED_V1_748 - GROWN_V1_750 == SECTION_V1_725 + GROWN_V1_726 == 28_981
     with pytest.raises(ValueError):
         section_lines(old, WORKFLOWS)
     # the Quickstart's new link is checked against its heading (review iter-593 nit 4)
@@ -3142,8 +3176,8 @@ def test_the_v1_727_checks_fail_on_the_v1_726_readme():
     assert "#route-each-step-of-a-workflow: no such heading" not in link_problems(text)
     # a byte more in the moved text changes its hash and its section's bytes
     more = text.replace("\n\n" + WORKFLOW_LEAD, "\n\n" + WORKFLOW_LEAD + " ", 1)
-    assert hashlib.sha256(moved_text(more).encode("utf-8")).hexdigest() != MOVED_SHA256_V1_740
-    assert size(more, WORKFLOWS) == WORKFLOWS_V1_727 + ADDED_V1_737 + GROWN_V1_738 + GROWN_V1_739 + ADDED_V1_746 + ADDED_V1_748 + 1
+    assert hashlib.sha256(moved_text(more).encode("utf-8")).hexdigest() != MOVED_SHA256_V1_750
+    assert size(more, WORKFLOWS) == WORKFLOWS_V1_727 + ADDED_V1_737 + GROWN_V1_738 + GROWN_V1_739 + ADDED_V1_746 + ADDED_V1_748 + GROWN_V1_750 + 1
 
 
 def test_design_states_v1_727_and_the_changelog_the_version():
@@ -3195,10 +3229,11 @@ def test_the_v1_728_room_holds_three_paragraphs_and_no_second_example():
     # no paragraph), but no transcript: row DOC59's states a higher cap in 5.2 first
     # from v1.748 (row CHAIN6b) CHAIN6's paragraph takes ADDED_V1_748 of the 681, so 203 are left: no paragraph
     # of 602 and no transcript (5.2 v1.748)
+    # from v1.750 (row DEMO1) the moved sentence and transcript take GROWN_V1_750 of the 203, so 64 are left
     assert (WORKFLOWS_CAP - size(text, WORKFLOWS) + ADDED_V1_737 + GROWN_V1_738 + GROWN_V1_739 + ADDED_V1_746
-            + ADDED_V1_748 == WORKFLOWS_CAP - WORKFLOWS_V1_727 == WORKFLOWS_ROOM_V1_728)
-    assert WORKFLOWS_CAP - size(text, WORKFLOWS) + ADDED_V1_748 == 681 >= (LATER_ROWS_V1_728 - 2) * (WORKFLOW_CAP_V1_724 + 2)
-    assert WORKFLOWS_CAP - size(text, WORKFLOWS) == 203 < WORKFLOW_CAP_V1_724 + 2
+            + ADDED_V1_748 + GROWN_V1_750 == WORKFLOWS_CAP - WORKFLOWS_V1_727 == WORKFLOWS_ROOM_V1_728)
+    assert WORKFLOWS_CAP - size(text, WORKFLOWS) + ADDED_V1_748 + GROWN_V1_750 == 681 >= (LATER_ROWS_V1_728 - 2) * (WORKFLOW_CAP_V1_724 + 2)
+    assert WORKFLOWS_CAP - size(text, WORKFLOWS) + GROWN_V1_750 == 203 and WORKFLOWS_CAP - size(text, WORKFLOWS) == 64 < WORKFLOW_CAP_V1_724 + 2
     one = WORKFLOW_CAP_V1_724 + 2
     assert LATER_ROWS_V1_728 * one == 1_806 <= WORKFLOWS_ROOM_V1_728 < (LATER_ROWS_V1_728 + 1) * one
     assert MOVED_EXAMPLE_V1_727 == 2_533 > WORKFLOWS_ROOM_V1_728

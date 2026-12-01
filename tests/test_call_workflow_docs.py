@@ -29,7 +29,7 @@ import test_call_workflow as plain
 import test_call_workflow_fallback as fallback
 import test_call_workflow_routes as routes
 from test_readme_production import PRODUCTION, cap_problems, link_problems, paragraphs, size
-from test_readme_trim import (ADDED_V1_737, ADDED_V1_746, ADDED_V1_748, CHECKS_LEAD_V1_748, GROWN_V1_738, GROWN_V1_739, PAIRED_LEAD_V1_746, WORKFLOWS,
+from test_readme_trim import (ADDED_V1_737, ADDED_V1_746, ADDED_V1_748, CHECKS_LEAD_V1_748, GROWN_V1_738, GROWN_V1_739, GROWN_V1_750, PAIRED_LEAD_V1_746, WORKFLOWS,
                               WORKFLOWS_CAP, WORKFLOWS_V1_727, WORKFLOW_CAP_V1_724)
 
 from model_routing import AllModelsFailed, Executor, Router, Stats, calibrate_from_results
@@ -80,10 +80,11 @@ def test_the_section_stays_under_its_cap_with_room_for_chain3_and_chain4():
     # from v1.739 (row CHAIN3a) the v1.724 paragraph's clause is restated, GROWN_V1_739 bytes (-2)
     # from v1.746 (row CHAIN4d) CHAIN4's paragraph takes ADDED_V1_746 of the room (tests/test_promote_workflow_docs.py)
     # from v1.748 (row CHAIN6b) CHAIN6's paragraph takes ADDED_V1_748 (tests/test_call_workflow_checks.py)
-    assert size(text, WORKFLOWS) - ADDED_V1_746 - ADDED_V1_748 == WORKFLOWS_V1_727 + ADDED_V1_737 + GROWN_V1_738 + GROWN_V1_739 == 3_761
+    # from v1.750 (row DEMO1) the moved sentence and select-workflow transcript take GROWN_V1_750 (tests/test_demo_workflow.py)
+    assert size(text, WORKFLOWS) - ADDED_V1_746 - ADDED_V1_748 - GROWN_V1_750 == WORKFLOWS_V1_727 + ADDED_V1_737 + GROWN_V1_738 + GROWN_V1_739 == 3_761
     assert size(text, WORKFLOWS) <= WORKFLOWS_CAP == 5_000
     assert cap_problems(text, WORKFLOWS_CAP, WORKFLOWS) == []
-    room, one = WORKFLOWS_CAP - size(text, WORKFLOWS) + ADDED_V1_746 + ADDED_V1_748, WORKFLOW_CAP_V1_724 + 2
+    room, one = WORKFLOWS_CAP - size(text, WORKFLOWS) + ADDED_V1_746 + ADDED_V1_748 + GROWN_V1_750, WORKFLOW_CAP_V1_724 + 2
     assert room == 1_239 == 1_237 - GROWN_V1_739 and 2 * one == 1_204 <= room < 3 * one  # v1.739 (row CHAIN3a)
     # the production section keeps v1.733's bytes
     assert size(text, PRODUCTION) == 26_724
@@ -222,8 +223,8 @@ def test_design_changelog_and_note_state_v1_737():
     # from v1.740 (row CHAIN3b) fourth; from v1.741 (row CHAIN3c) fifth, the last; from v1.742 (row CHAIN5) it
     # is in CHANGELOG.md alone
     assert "; v1.737, " not in status and "(row CHAIN2b)" not in status
-    # until v1.749: v1.748 (row CHAIN6b) to v1.744; from v1.749 (row CHAIN6c) v1.749 to v1.745
-    assert re.findall(r"(?:\(|; )(v1\.\d+), ", status) == ["v1.749", "v1.748", "v1.747", "v1.746", "v1.745"]
+    # until v1.750: v1.749 (row CHAIN6c) to v1.745; from v1.750 (row DEMO1) v1.750 to v1.746
+    assert re.findall(r"(?:\(|; )(v1\.\d+), ", status) == ["v1.750", "v1.749", "v1.748", "v1.747", "v1.746"]
     assert status.isascii() and len(status.encode("utf-8")) <= 6_000
     changelog = read("CHANGELOG.md").rstrip("\n").splitlines()
     [entry] = [line for line in changelog if line.startswith("- v1.737 ")]  # v1.738 (row DOC57) follows it
@@ -267,14 +268,15 @@ def test_design_changelog_and_note_state_v1_738():
     # from v1.739 (row CHAIN3a) the v1.724 paragraph's restated clause takes GROWN_V1_739 (-2) from the section
     # from v1.746 (row CHAIN4d) the paragraph on paired whole runs adds ADDED_V1_746
     # from v1.748 (row CHAIN6b) the paragraph on `checks` adds ADDED_V1_748
-    assert size(text, WORKFLOWS) - GROWN_V1_739 - ADDED_V1_746 - ADDED_V1_748 == 3_763 and WORKFLOWS_CAP - 3_763 == 1_237
+    # from v1.750 (row DEMO1) the moved sentence and select-workflow transcript add GROWN_V1_750
+    assert size(text, WORKFLOWS) - GROWN_V1_739 - ADDED_V1_746 - ADDED_V1_748 - GROWN_V1_750 == 3_763 and WORKFLOWS_CAP - 3_763 == 1_237
     status = design.splitlines()[2]
     # from v1.739 (row CHAIN3a) the v1.738 clause comes second, after v1.739's; from v1.740 (row CHAIN3b) third;
     # from v1.743 (row CHAIN4a) it has left the line, which v1.739's then ended; from v1.744 (row CHAIN4c) v1.740's
     # ends it
     assert "v1.738, docs and tests: README's paragraph on " not in status and "(row DOC57)" not in status
     # until v1.747: from v1.746 (row CHAIN4d) v1.741's clause had left the line, which v1.742's (row CHAIN5) ended
-    assert status.endswith("(row CHAIN4b); earlier versions are in CHANGELOG.md)")  # from v1.749 (row CHAIN6c) v1.745's ends it
+    assert status.endswith("(row CHAIN4d); earlier versions are in CHANGELOG.md)")  # from v1.750 (row DEMO1) v1.746's ends it
     assert status.isascii() and len(status.encode("utf-8")) <= 6_000
     changelog = read("CHANGELOG.md").rstrip("\n").splitlines()
     # from v1.739 (row CHAIN3a) v1.738's line is the one before the last; from v1.740 (row CHAIN3b) the third last;
@@ -283,12 +285,13 @@ def test_design_changelog_and_note_state_v1_738():
     [entry] = [line for line in changelog if line.startswith("- v1.738 (2026-11-30): docs and tests (5.2, row DOC57). ")]
     # from v1.746 (row CHAIN4d) each line below is one further from the end; from v1.747 (row CHAIN6a), v1.748
     # (row CHAIN6b) and v1.749 (row CHAIN6c) one more each
-    assert changelog[-12] == entry and changelog[-11].startswith("- v1.739 (2026-11-30): ")
-    assert changelog[-10].startswith("- v1.740 (2026-11-30): ")
-    assert changelog[-9].startswith("- v1.741 (2026-11-30): ")
-    assert changelog[-8].startswith("- v1.742 (2026-11-30): ")
+    # from v1.750 (row DEMO1) each changelog line below is one further from the end
+    assert changelog[-13] == entry and changelog[-12].startswith("- v1.739 (2026-11-30): ")
+    assert changelog[-11].startswith("- v1.740 (2026-11-30): ")
+    assert changelog[-10].startswith("- v1.741 (2026-11-30): ")
+    assert changelog[-9].startswith("- v1.742 (2026-11-30): ")
     assert entry.count("The paragraph is 597 bytes and the section 3,763, under its 5,000 cap ") == 1
     assert entry.isascii() and len(entry.encode("utf-8")) <= 600
-    assert changelog[-13].startswith("- v1.737 (2026-11-30): ")
+    assert changelog[-14].startswith("- v1.737 (2026-11-30): ")
     note = read("research/production-lessons.md")
     assert "how to run a pick with it." not in note

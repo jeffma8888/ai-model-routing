@@ -238,12 +238,14 @@ def test_a_check_on_a_middle_step_reads_only_its_pair():
     assert decision.chosen.routes == same_first
 
 
-def test_the_packaged_demo_workflow_names_no_check(tmp_path):
+def test_the_packaged_demo_workflow_names_its_check(tmp_path):
+    # until v1.750 it named none; from v1.750 (row DEMO1, DESIGN 11 v1.750) its verify step checks its extract step
     from model_routing import demo
     text = demo._workflow_files()["workflows.json"]  # the file `model-routing demo` writes
     (tmp_path / "workflows.json").write_text(text, encoding="utf-8")
     [(key, flow)] = load_workflows(tmp_path / "workflows.json").items()
-    assert key == "demo_review" and flow.checks == () and "checks" not in text
+    assert key == "demo_review" and flow.checks == (("demo_verify", "demo_extract"),)
+    assert json.loads(text)["workflows"][0]["checks"] == {"demo_verify": "demo_extract"}
 
 
 # the command

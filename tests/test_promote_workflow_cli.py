@@ -3,7 +3,9 @@
 The command sets a challenger combination of a workflow against the current one on the items both ran, by
 `pair_workflow_outcomes` and `paired_promotion` (4.7, 4.8 v1.743), the challenger admitted on the stats file
 and `cheaper` read from each combination's mean cost per run in the paired file. Every number below is worked
-by hand from the demo's run lines (DESIGN 11 v1.725), as tests/test_workflow_promotion.py works them.
+by hand from the demo's run lines (DESIGN 11 v1.725), as tests/test_workflow_promotion.py works them. From v1.750
+(row DEMO1) the demo's workflow names `checks`; these tests pin a workflow without them, so the fixture writes
+v1.725's workflows file over the demo's (tests/test_demo_workflow.py `without_checks`).
 """
 
 import json
@@ -13,6 +15,8 @@ from pathlib import Path
 from statistics import NormalDist
 
 import pytest
+
+from test_demo_workflow import without_checks
 
 from model_routing import load_records, run_demo
 from model_routing.cli import _build_parser, main
@@ -30,6 +34,7 @@ def demo(tmp_path_factory):
     """The demo's folder, its 180 run lines with run i of a block as item q<i>, and their stats file."""
     folder = tmp_path_factory.mktemp("demo")
     run_demo(folder)
+    without_checks(folder)  # v1.750 (row DEMO1)
     rows = load_records(folder / "workflow-runs.jsonl")
     assert len(rows) == 180
     rows = [dict(row, item=f"q{i % 60:02d}") for i, row in enumerate(rows)]
@@ -286,13 +291,13 @@ def test_promote_writes_no_file(demo, capsys):
 def test_the_spec_changelog_and_note_state_v1_745():
     design = (ROOT / "DESIGN.md").read_text(encoding="utf-8")
     status = design.splitlines()[2]
-    # from v1.746 (row CHAIN4d) the clause comes second, after v1.746's; from v1.747 (row CHAIN6a) third
-    assert status.count("(row CHAIN4d); v1.745, spec, code and tests: `promote --workflow` sets a challenger "
-                        "combination of a workflow against the current one on the items both ran, ") == 1
-    # until v1.749: v1.748 (row CHAIN6b) to v1.744; from v1.749 (row CHAIN6c) v1.749 to v1.745
-    assert re.findall(r"(?:\(|; )(v1\.\d+), ", status) == ["v1.749", "v1.748", "v1.747", "v1.746", "v1.745"]
+    # from v1.746 (row CHAIN4d) the clause came second, after v1.746's; from v1.747 (row CHAIN6a) third; from v1.750
+    # (row DEMO1) it has left the line, so it is in CHANGELOG.md alone
+    assert "; v1.745, " not in status and "(row CHAIN4b)" not in status
+    # until v1.750: v1.749 (row CHAIN6c) to v1.745; from v1.750 (row DEMO1) v1.750 to v1.746
+    assert re.findall(r"(?:\(|; )(v1\.\d+), ", status) == ["v1.750", "v1.749", "v1.748", "v1.747", "v1.746"]
     # until v1.747: from v1.746 (row CHAIN4d) v1.741's clause had left the line, which v1.742's (row CHAIN5) ended
-    assert status.endswith("(row CHAIN4b); earlier versions are in CHANGELOG.md)")  # from v1.749 (row CHAIN6c) v1.745's ends it
+    assert status.endswith("(row CHAIN4d); earlier versions are in CHANGELOG.md)")  # from v1.750 (row DEMO1) v1.746's ends it
     ten = design[design.index("\n## 10. CLI"):design.index("\n## 11. Demo")]
     start = ten.index("\n- v1.745 `promote --workflow W --workflows FILE --results RESULTS --current STEP=ROUTE,... "
                       "--challenger STEP=ROUTE,... --margin M [--alpha A] [--tasks PATH] [--stats PATH] [--json]` "
@@ -324,11 +329,12 @@ def test_the_spec_changelog_and_note_state_v1_745():
     changelog = (ROOT / "CHANGELOG.md").read_text(encoding="utf-8").rstrip("\n").splitlines()
     # from v1.746 (row CHAIN4d) each line below is one further from the end; from v1.747 (row CHAIN6a), v1.748
     # (row CHAIN6b) and v1.749 (row CHAIN6c) one more each
-    assert changelog[-5].startswith("- v1.745 (2026-11-30): spec, code and tests (10, row CHAIN4b). `promote "
+    # from v1.750 (row DEMO1) each changelog line below is one further from the end
+    assert changelog[-6].startswith("- v1.745 (2026-11-30): spec, code and tests (10, row CHAIN4b). `promote "
                                     "--workflow W --workflows FILE --results RESULTS --current PAIRS --challenger PAIRS --margin M`, each "
                                     "PAIRS `STEP=ROUTE` pairs joined by commas, prints ")  # no `...`: test_changelog_file.py counts each `. ` as a sentence end
-    assert changelog[-5].isascii() and len(changelog[-5].encode("utf-8")) <= 600
-    assert changelog[-6].startswith("- v1.744 (2026-11-30): ")
+    assert changelog[-6].isascii() and len(changelog[-6].encode("utf-8")) <= 600
+    assert changelog[-7].startswith("- v1.744 (2026-11-30): ")
     note = (ROOT / "research" / "production-lessons.md").read_text(encoding="utf-8")
     assert note.count("so a challenger combination is checked against the pick on paired whole runs, and from "
                       "v1.745 `model-routing promote --workflow` runs that check from the command line. "

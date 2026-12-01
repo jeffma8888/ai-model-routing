@@ -20,7 +20,7 @@ import pytest
 from model_routing import (Cascade, Completion, Executor, FakeProvider, Model, Monitor, NoModelClearsBar, Procedure,
                            ProcedureResult, ProviderError, Registry, Router, Stats, Task, Workflow,
                            calibrate_from_results)
-from test_readme_trim import PAIRED_LEAD_V1_746, WORKFLOWS, WORKFLOWS_CAP, size
+from test_readme_trim import GROWN_V1_750, PAIRED_LEAD_V1_746, WORKFLOWS, WORKFLOWS_CAP, size
 
 ROOT = Path(__file__).resolve().parents[1]
 TS = "2026-11-30T00:00:00Z"
@@ -313,7 +313,8 @@ def test_readme_ends_its_workflow_section_with_the_paragraph_on_checks():
     section = section[:section.index("\n## ", 1)]
     paragraphs = [p for p in section.strip("\n").split("\n\n")]
     assert paragraphs[-1] == PARAGRAPH and paragraphs[-2].startswith(PAIRED_LEAD_V1_746)
-    assert size(text, WORKFLOWS) == 4_319 + 476 + 2 == 4_797 <= WORKFLOWS_CAP == 5_000
+    # v1.750 (row DEMO1): the moved sentence and select-workflow transcript grow by GROWN_V1_750 (tests/test_demo_workflow.py)
+    assert size(text, WORKFLOWS) - GROWN_V1_750 == 4_319 + 476 + 2 == 4_797 and size(text, WORKFLOWS) <= WORKFLOWS_CAP == 5_000
     assert "\u2014" not in PARAGRAPH and "\u2013" not in PARAGRAPH and PARAGRAPH.isascii()
     # each claim on the library: the field, the flag's default, the keyword and the reasons
     assert [f.name for f in dataclasses.fields(Workflow)][-1] == "checks"
@@ -324,9 +325,10 @@ def test_readme_ends_its_workflow_section_with_the_paragraph_on_checks():
 def test_design_changelog_and_note_state_v1_748():
     design = read("DESIGN.md")
     status = design.splitlines()[2]
-    # until v1.749 it led; from v1.749 (row CHAIN6c) it comes second and v1.745's ends the line
+    # until v1.749 it led; from v1.749 (row CHAIN6c) it comes second and v1.745's ends the line; from v1.750 (row
+    # DEMO1) third, and v1.746's ends the line
     assert status.count("(row CHAIN6c); v1.748, spec, code, docs and tests: `Executor.call_workflow` ") == 1
-    assert status.endswith("(row CHAIN4b); earlier versions are in CHANGELOG.md)") and "; v1.744, " not in status
+    assert status.endswith("(row CHAIN4d); earlier versions are in CHANGELOG.md)") and "; v1.744, " not in status
     assert status.isascii() and len(status.encode("utf-8")) <= 6_000
     seven = design[design.index("\n## 7. "):design.index("\n## 8. ")]
     mine = seven[seven.index("\n- v1.748 "):]
@@ -350,9 +352,10 @@ def test_design_changelog_and_note_state_v1_748():
         assert "\u2014" not in line and "\u2013" not in line
     changelog = read("CHANGELOG.md").rstrip("\n").splitlines()
     # from v1.749 (row CHAIN6c) each line below is one further from the end
-    assert changelog[-2].startswith("- v1.748 (2026-11-30): spec, code, docs and tests (5.2, 7, row CHAIN6b). ")
-    assert changelog[-2].isascii() and len(changelog[-2].encode("utf-8")) <= 600
-    assert changelog[-3].startswith("- v1.747 (2026-11-30): ")
+    # from v1.750 (row DEMO1) each changelog line below is one further from the end
+    assert changelog[-3].startswith("- v1.748 (2026-11-30): spec, code, docs and tests (5.2, 7, row CHAIN6b). ")
+    assert changelog[-3].isascii() and len(changelog[-3].encode("utf-8")) <= 600
+    assert changelog[-4].startswith("- v1.747 (2026-11-30): ")
     note = read("research/production-lessons.md")
     assert note.count("and from v1.745 `model-routing promote --workflow` runs that check from the command line. "
                       "From v1.747 a workflow names the earlier step each step checks, and `Router.select_workflow` "

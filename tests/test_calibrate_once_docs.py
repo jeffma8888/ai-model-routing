@@ -89,9 +89,10 @@ def test_a_second_workflow_calibrate_counts_each_run_twice(tmp_path):
         ["demo_review", "demo_extract=demo/birch-nano, demo_verify=demo/birch-nano", "84", "120", "0.6128",
          "0.000400"]]
     assert [f"{wilson_lower_bound(s, 120):.4f}" for s in (118, 114, 84)] == ["0.9413", "0.8952", "0.6128"]
+    # v1.750 (row DEMO1): the demo's workflow names `checks`, so the command names the demo's registry, as README's
     code, shown = run(["select-workflow", "demo_review", "--workflows", str(tmp_path / "workflows.json"),
                        "--tasks", str(tmp_path / "workflow-tasks.json"), "--stats",
-                       str(tmp_path / "workflow-stats.json")])
+                       str(tmp_path / "workflow-stats.json"), "--registry", str(tmp_path / "models.json")])
     head = shown.splitlines()[:6]
     assert code == 0 and head[2:5] == ["chosen:    demo_extract=demo/birch-nano, demo_verify=demo/atlas-mid",
                                        "runs:      114/120", "bound:     0.895"]
