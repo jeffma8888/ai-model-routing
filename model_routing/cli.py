@@ -1091,7 +1091,7 @@ def _cmd_plan(args) -> int:
     return EXIT_OK
 
 
-_PROMOTE_TASK_ONLY = ("outcomes", "slice", "flavor", "dataset_sha256", "registry", "priors")
+_PROMOTE_TASK_ONLY = ("outcomes", "slice", "flavor", "dataset_sha256", "priors")  # v1.749: --registry is shared
 _PROMOTE_WORKFLOW_ONLY = ("workflows", "results", "current")
 
 
@@ -1113,7 +1113,8 @@ def _combination_text(option: str, text: str) -> tuple:
 
 def _promote_workflow(args) -> int:
     """DESIGN 10 v1.745: a challenger combination against the current one on the items both ran; advisory,
-    it writes no file; every check in the spec's order."""
+    it writes no file; every check in the spec's order. From v1.749 the registry is read after RESULTS and
+    4.8 v1.747's rule on the workflow's ``checks`` refuses the challenger before its admission."""
     for dest in _PROMOTE_TASK_ONLY:
         if getattr(args, dest) is not None:
             raise _BadInput(f"--workflow pairs whole runs, so it takes no {_flag(dest)}")
@@ -1133,9 +1134,15 @@ def _promote_workflow(args) -> int:
         raise ValueError(f"current and challenger must differ, both are {list(current)!r}")
     stats = Stats.load(args.stats) if Path(args.stats).exists() else Stats()
     rows = load_records(args.results)
+    registry = Registry.load(str(DATA_DIR / "models.json") if args.registry is None else args.registry)  # v1.749
+    # v1.749: the rule first, whatever the challenger's runs, with no procedures, as select-workflow passes none
+    refused = Router(registry, tasks, stats)._check_rule(workflow, dict(challenger), {})
     candidate = next((c for c in workflow_candidates(workflow, stats) if c.routes == challenger), None)
-    if candidate is None or not candidate.admitted:
-        reason = "insufficient_samples" if candidate is None else candidate.reason  # 0 runs < min_samples
+    if refused is not None or candidate is None or not candidate.admitted:
+        if refused is not None:
+            reason = refused[2]
+        else:
+            reason = "insufficient_samples" if candidate is None else candidate.reason  # 0 runs < min_samples
         print(f"error: challenger {_steps_shown(challenger)} is not admitted on workflow {workflow.id}: "
               f"{reason}", file=sys.stderr)
         return EXIT_NO_MODEL
