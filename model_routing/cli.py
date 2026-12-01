@@ -1135,7 +1135,7 @@ def _promote_workflow(args) -> int:
     stats = Stats.load(args.stats) if Path(args.stats).exists() else Stats()
     rows = load_records(args.results)
     registry = Registry.load(str(DATA_DIR / "models.json") if args.registry is None else args.registry)  # v1.749
-    # v1.749: the rule first, whatever the challenger's runs, with no procedures, as select-workflow passes none
+    # v1.749: the rule first, whatever the challenger's runs; {} as select-workflow passes (4.8 v1.747)
     refused = Router(registry, tasks, stats)._check_rule(workflow, dict(challenger), {})
     candidate = next((c for c in workflow_candidates(workflow, stats) if c.routes == challenger), None)
     if refused is not None or candidate is None or not candidate.admitted:
