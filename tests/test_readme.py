@@ -36,6 +36,91 @@ def test_readme_transcripts_match_a_fresh_run(tmp_path, monkeypatch, capsys):
         assert out.rstrip("\n").split("\n") == lines[1:], lines[0]
 
 
+
+# DESIGN 12.5 v1.751 (row DOC59a): a transcript may end with `$ echo $?` and the exit code the command must give;
+# its lines are then stdout followed by stderr, and a block without the two lines keeps v1.5's rule.
+
+REFUSAL = "$ model-routing select no_such_task\nerror: unknown task: 'no_such_task'\n$ echo $?\n2\n"
+
+
+def fake(code, out="", err=""):
+    """A stated runner: every command gives ``code``, ``out`` on stdout and ``err`` on stderr."""
+    return lambda argv: (code, out, err)
+
+
+def test_block_parts_reads_the_command_the_code_and_the_lines():
+    assert block_parts("$ model-routing plan --bar 0.8\na\nb\n") == (["plan", "--bar", "0.8"], None, ["a", "b"])
+    assert block_parts(REFUSAL) == (["select", "no_such_task"], 2, ["error: unknown task: 'no_such_task'"])
+    assert block_parts("$ model-routing x\n$ echo $?\n3\n") == (["x"], 3, [])
+    assert block_parts("$ model-routing x\n") == (["x"], None, [])
+
+
+@pytest.mark.parametrize("block", [
+    "$ model-routing x\n$ echo $?\na\n3\n",          # not the second last line
+    "$ model-routing x\na\n$ echo $?\n",              # no code after it
+    "$ model-routing x\na\n$ echo $?\nthree\n",
+    "$ model-routing x\na\n$ echo $?\n-1\n",
+    "$ model-routing x\na\n$ echo $?\n3 \n",
+    "$ model-routing x\na\n$ echo $?\n\u0663\n",      # a digit int() reads that is not ASCII
+    "$ model-routing x\n$ echo $?\n3\n$ echo $?\n3\n",
+])
+def test_a_misplaced_or_malformed_echo_line_is_refused_naming_the_command(block):
+    with pytest.raises(ValueError, match=r"^\$ model-routing x: "):
+        block_parts(block)
+
+
+def test_a_block_without_the_echo_line_needs_exit_0_and_stdout_alone():
+    block = "$ model-routing x\na\nb\n"
+    assert block_problems(block, fake(0, "a\nb\n", "warning\n")) == []
+    assert block_problems(block, fake(3, "a\nb\n")) == ["exit code 3, not 0"]
+    [problem] = block_problems(block, fake(0, "a\n", "b\n"))
+    assert problem.startswith("output ")
+    [problem] = block_problems(block, fake(0, "a\nb\nc\n"))
+    assert problem.startswith("output ")
+
+
+def test_a_block_with_the_echo_line_needs_its_code_and_stdout_then_stderr():
+    block = "$ model-routing x\nout\nerror: y\n$ echo $?\n3\n"
+    assert block_problems(block, fake(3, "out\n", "error: y\n")) == []
+    assert block_problems(block, fake(0, "out\n", "error: y\n")) == ["exit code 0, not 3"]
+    for out, err in (("error: y\n", "out\n"), ("", "error: y\n"), ("out\n", "")):
+        [problem] = block_problems(block, fake(3, out, err))
+        assert problem.startswith("output "), (out, err)
+    exit_code, output = block_problems(block, fake(2))
+    assert exit_code == "exit code 2, not 3" and output.startswith("output ")
+
+
+def test_empty_output_is_no_lines():
+    assert block_problems("$ model-routing x\n", fake(0, "", "noise\n")) == []
+    assert block_problems("$ model-routing x\n", fake(0, "\n\n")) == []
+    assert block_problems("$ model-routing x\n$ echo $?\n3\n", fake(3)) == []
+    [problem] = block_problems("$ model-routing x\n$ echo $?\n3\n", fake(3, "", "e\n"))
+    assert problem.startswith("output ")
+
+
+def test_a_real_refusal_passes_with_its_code_and_fails_with_another(tmp_path, monkeypatch, capsys):
+    monkeypatch.chdir(tmp_path)
+    run = runner(capsys)
+    assert block_problems(REFUSAL, run) == []
+    assert block_problems(REFUSAL.replace("\n2\n", "\n3\n"), run) == ["exit code 2, not 3"]
+    exit_code, output = block_problems(REFUSAL.replace("\n$ echo $?\n2\n", "\n"), run)
+    assert exit_code == "exit code 2, not 0" and output.startswith("output ")
+
+
+def test_design_and_changelog_state_v1_751():
+    design = (ROOT / "DESIGN.md").read_text(encoding="utf-8")
+    section = design.split("\n### 12.5 Exports and test status\n", 1)[1].split("\n### ", 1)[0]
+    [bullet] = [line for line in section.splitlines() if line.startswith("- v1.751 (row DOC59a, ")]
+    for words in ("`$ echo $?`", "stdout followed by its stderr", "exit code 0 and stdout alone", "ASCII digits",
+                  "`block_parts` and `block_problems`", "`model-routing select no_such_task` (exit 2", "row DOC59b"):
+        assert words in bullet, words
+    assert int(re.match(r"Status: v1\.(\d+), ", design.splitlines()[2])[1]) >= 751
+    changelog = (ROOT / "CHANGELOG.md").read_text(encoding="utf-8")
+    [line] = [line for line in changelog.splitlines()
+              if line.startswith("- v1.751 (2026-11-30): spec and tests (12.5, row DOC59a). ")]
+    assert "`$ echo $?`" in line and "stdout followed by its stderr" in line
+
+
 # DESIGN 3, v1.13: the README's claims about the package match the repo.
 
 ROOT = Path(__file__).resolve().parent.parent
