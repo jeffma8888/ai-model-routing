@@ -20,8 +20,8 @@ import pytest
 from model_routing import (Cascade, Completion, Executor, FakeProvider, Model, Monitor, NoModelClearsBar, Procedure,
                            ProcedureResult, ProviderError, Registry, Router, Stats, Task, Workflow,
                            calibrate_from_results)
-from test_readme_trim import (ADDED_V1_752, ADDED_V1_753, GROWN_V1_750, PAIRED_LEAD_V1_746, WORKFLOWS, WORKFLOWS_CAP, size,
-                              without_v1_752)
+from test_readme_trim import (ADDED_V1_752, ADDED_V1_753, GROWN_V1_750, GROWN_V1_754, PAIRED_LEAD_V1_746, WORKFLOWS,
+                              WORKFLOWS_CAP, size, without_v1_752, without_v1_754)
 
 ROOT = Path(__file__).resolve().parents[1]
 TS = "2026-11-30T00:00:00Z"
@@ -309,7 +309,8 @@ def read(name):
 
 def test_readme_ends_its_workflow_section_with_the_paragraph_on_checks():
     text = read("README.md")
-    assert len(PARAGRAPH.encode("utf-8")) == 476 and text.count(PARAGRAPH) == 1
+    # v1.754 (row DOC61): the paragraph grows in place, so it is read as v1.753 left it (without_v1_754)
+    assert len(PARAGRAPH.encode("utf-8")) == 476 and without_v1_754(text).count(PARAGRAPH) == 1 and text.count(PARAGRAPH) == 0
     # v1.752 (row DOC59b): a sentence and its transcript follow it and end the section, so it is the last of the rest
     v1_751 = without_v1_752(text)
     section = v1_751[v1_751.index("\n" + WORKFLOWS + "\n"):]
@@ -319,7 +320,8 @@ def test_readme_ends_its_workflow_section_with_the_paragraph_on_checks():
     # v1.750 (row DEMO1): the moved sentence and select-workflow transcript grow by GROWN_V1_750 (tests/test_demo_workflow.py)
     # v1.752 (row DOC59b): the sentence and transcript after it add ADDED_V1_752 under the cap 5.2 v1.752 raises
     # v1.753 (row DOC60): the paragraph after them adds ADDED_V1_753 (tests/test_call_workflow_rules_docs.py)
-    assert size(text, WORKFLOWS) - GROWN_V1_750 - ADDED_V1_752 - ADDED_V1_753 == 4_319 + 476 + 2 == 4_797 and size(text, WORKFLOWS) <= WORKFLOWS_CAP == 9_000
+    # v1.754 (row DOC61): v1.748's paragraph on `checks` grows in place by GROWN_V1_754 (tests/test_promote_workflow_checks_docs.py)
+    assert size(text, WORKFLOWS) - GROWN_V1_750 - ADDED_V1_752 - ADDED_V1_753 - GROWN_V1_754 == 4_319 + 476 + 2 == 4_797 and size(text, WORKFLOWS) <= WORKFLOWS_CAP == 9_000
     assert "\u2014" not in PARAGRAPH and "\u2013" not in PARAGRAPH and PARAGRAPH.isascii()
     # each claim on the library: the field, the flag's default, the keyword and the reasons
     assert [f.name for f in dataclasses.fields(Workflow)][-1] == "checks"
@@ -334,7 +336,7 @@ def test_design_changelog_and_note_state_v1_748():
     # DEMO1) third, and v1.746's ends the line
     # from v1.753 (row DOC60) its clause has left the line, so it is in CHANGELOG.md alone and v1.749's ends it
     assert "; v1.748, spec, code, docs and tests: `Executor.call_workflow` " not in status
-    assert status.endswith("(row CHAIN6c); earlier versions are in CHANGELOG.md)") and "; v1.744, " not in status
+    assert status.endswith("(row DEMO1); earlier versions are in CHANGELOG.md)") and "; v1.744, " not in status
     assert status.isascii() and len(status.encode("utf-8")) <= 6_000
     seven = design[design.index("\n## 7. "):design.index("\n## 8. ")]
     mine = seven[seven.index("\n- v1.748 "):]
@@ -360,9 +362,9 @@ def test_design_changelog_and_note_state_v1_748():
     # from v1.749 (row CHAIN6c) each line below is one further from the end
     # from v1.750 (row DEMO1) each changelog line below is one further from the end
     # from v1.751 (row DOC59a) each changelog line below is one further from the end
-    assert changelog[-6].startswith("- v1.748 (2026-11-30): spec, code, docs and tests (5.2, 7, row CHAIN6b). ")
-    assert changelog[-6].isascii() and len(changelog[-6].encode("utf-8")) <= 600
-    assert changelog[-7].startswith("- v1.747 (2026-11-30): ")
+    assert changelog[-7].startswith("- v1.748 (2026-11-30): spec, code, docs and tests (5.2, 7, row CHAIN6b). ")
+    assert changelog[-7].isascii() and len(changelog[-7].encode("utf-8")) <= 600
+    assert changelog[-8].startswith("- v1.747 (2026-11-30): ")
     note = read("research/production-lessons.md")
     assert note.count("and from v1.745 `model-routing promote --workflow` runs that check from the command line. "
                       "From v1.747 a workflow names the earlier step each step checks, and `Router.select_workflow` "

@@ -13,10 +13,11 @@ from pathlib import Path
 import pytest
 from test_call_workflow_policy import FAMILY, LATER, MESSAGES, NAMED, PICK, WF, executor, router, rows
 from test_readme_production import cap_problems, paragraphs
-from test_readme_trim import (ADDED_V1_752, ADDED_V1_753, EXCLUDE_COMMAND_V1_752, PRODUCTION, README_SHA256_V1_751,
+from test_readme_trim import (ADDED_V1_752, ADDED_V1_753, EXCLUDE_COMMAND_V1_752, GROWN_V1_754, PRODUCTION,
+                              README_SHA256_V1_751,
                               README_SHA256_V1_752, RULES_BYTES_V1_753, RULES_LEAD_V1_753, WORKFLOWS, WORKFLOWS_CAP,
                               WORKFLOW_CAP_V1_724, size, subsection, without_v1_752, without_v1_753,
-                              workflow_paragraphs)
+                              without_v1_754, workflow_paragraphs)
 
 from model_routing import Executor, Policy, Router
 
@@ -45,14 +46,16 @@ def test_the_paragraph_ends_the_section_right_after_v1_752_s_transcript():
     found = paragraphs(text, WORKFLOWS)
     assert found[-1] == PARAGRAPH and found[-2].startswith("```text\n" + EXCLUDE_COMMAND_V1_752 + "\n")
     assert found[-2].endswith("\n$ echo $?\n3\n```") and PARAGRAPH.startswith(RULES_LEAD_V1_753)
-    assert text.count(PARAGRAPH) == 1
+    assert text.count(PARAGRAPH) == 1 and without_v1_754(text).count(PARAGRAPH) == 1
     assert text.count("\n$ echo $?\n3\n```\n\n" + PARAGRAPH + "\n\n## Evidence: held-out results on public data\n") == 1
     assert len(PARAGRAPH.encode("utf-8")) == RULES_BYTES_V1_753 == 438 <= WORKFLOW_CAP_V1_724 == 600
     assert ADDED_V1_753 == 438 + 2 == 440
     assert PARAGRAPH.isascii() and "\u2014" not in PARAGRAPH and "\u2013" not in PARAGRAPH and "\n" not in PARAGRAPH
     assert "v1." not in PARAGRAPH and PARAGRAPH.count("`DESIGN.md`") == 1 and PARAGRAPH.endswith("(`DESIGN.md` 7).")
     # the helpers that read the section's last paragraphs still end with v1.748's paragraph on `checks`
-    assert workflow_paragraphs(text) == paragraphs(text, WORKFLOWS)[:-3]
+    # from v1.754 (row DOC61) v1.748's paragraph, their last, is read as v1.753 left it (without_v1_754)
+    assert workflow_paragraphs(text) == paragraphs(without_v1_754(text), WORKFLOWS)[:-3]
+    assert workflow_paragraphs(text)[:-1] == paragraphs(text, WORKFLOWS)[:-4]
 
 
 def test_the_clause_appended_to_v1_737_s_paragraph_would_not_fit_its_cap():
@@ -137,10 +140,12 @@ def test_a_policy_s_label_when_it_has_one_tags_every_record_of_the_run():
 
 def test_the_section_is_under_its_cap_with_the_room_v1_752_states_for_doc61_and_demo2():
     text = read("README.md")
-    assert size(text, WORKFLOWS) == 6_539 == 6_099 + ADDED_V1_753 <= WORKFLOWS_CAP == 9_000
+    # v1.754 (row DOC61): v1.748's paragraph on `checks` grows in place by GROWN_V1_754 (tests/test_promote_workflow_checks_docs.py)
+    assert size(text, WORKFLOWS) == 6_662 == 6_099 + ADDED_V1_753 + GROWN_V1_754 <= WORKFLOWS_CAP == 9_000
     assert cap_problems(text, WORKFLOWS_CAP, WORKFLOWS) == []
     room = WORKFLOWS_CAP - size(text, WORKFLOWS)
-    assert room == 2_461 >= DOC61_V1_752 + DEMO2_V1_752 == 2_200
+    # from v1.754 (row DOC61) its clause takes GROWN_V1_754 of the 2,461, under the 200 v1.752 states for it
+    assert room == 2_338 == 2_461 - GROWN_V1_754 >= DEMO2_V1_752 and GROWN_V1_754 <= DOC61_V1_752
     assert ADDED_V1_753 <= WORKFLOW_CAP_V1_724 + 2 == 602
     assert size(text, PRODUCTION) == 26_724
 
@@ -148,10 +153,10 @@ def test_the_section_is_under_its_cap_with_the_room_v1_752_states_for_doc61_and_
 def test_every_other_readme_byte_keeps_v1_752_s():
     text = read("README.md")
     v1_752 = without_v1_753(text)
-    assert len(text.encode("utf-8")) - len(v1_752.encode("utf-8")) == ADDED_V1_753
+    assert len(text.encode("utf-8")) - len(v1_752.encode("utf-8")) == ADDED_V1_753 + GROWN_V1_754
     assert hashlib.sha256(v1_752.encode("utf-8")).hexdigest() == README_SHA256_V1_752
     v1_751 = without_v1_752(text)
-    assert len(text.encode("utf-8")) - len(v1_751.encode("utf-8")) == ADDED_V1_752 + ADDED_V1_753
+    assert len(text.encode("utf-8")) - len(v1_751.encode("utf-8")) == ADDED_V1_752 + ADDED_V1_753 + GROWN_V1_754
     assert hashlib.sha256(v1_751.encode("utf-8")).hexdigest() == README_SHA256_V1_751
 
 
@@ -185,14 +190,16 @@ def test_the_spec_changelog_and_status_state_v1_753():
                        "of its own after it says (row DOC60, 5.2 v1.753).") == 1
     assert "(row DOC60: the paragraph is 597 " not in design
     status = design.splitlines()[2]
-    assert status.startswith("Status: v1.753, 2026-12-01 (v1.753, docs and tests: README's workflow section ends with "
-                             "a paragraph saying `Executor.call_workflow` takes the `policy` and `exclude_models` ")
+    # from v1.754 (row DOC61) its clause comes second
+    assert status.startswith("Status: v1.754, 2026-12-01 (v1.754, ")
+    assert status.count("(row DOC61); v1.753, docs and tests: README's workflow section ends with "
+                        "a paragraph saying `Executor.call_workflow` takes the `policy` and `exclude_models` ") == 1
     assert status.count("which until now it did not say (row DOC60); v1.752, docs and tests: ") == 1
-    assert re.findall(r"(?:\(|; )(v1\.\d+), ", status) == ["v1.753", "v1.752", "v1.751", "v1.750", "v1.749"]
-    assert status.endswith("(row CHAIN6c); earlier versions are in CHANGELOG.md)") and "(row CHAIN6b)" not in status
+    assert re.findall(r"(?:\(|; )(v1\.\d+), ", status) == ["v1.754", "v1.753", "v1.752", "v1.751", "v1.750"]
+    assert status.endswith("(row DEMO1); earlier versions are in CHANGELOG.md)") and "(row CHAIN6b)" not in status
     assert status.isascii() and len(status.encode("utf-8")) <= 6_000
     changelog = read("CHANGELOG.md").rstrip("\n").splitlines()
-    assert changelog[-1].startswith("- v1.753 (2026-12-01): docs and tests (5.2, row DOC60). ")
-    assert changelog[-1].count("The section is 6,539 of its 9,000 bytes; every other README byte keeps v1.752's.") == 1
-    assert changelog[-1].isascii() and len(changelog[-1].encode("utf-8")) <= 600
-    assert changelog[-2].startswith("- v1.752 (2026-11-30): ")
+    assert changelog[-2].startswith("- v1.753 (2026-12-01): docs and tests (5.2, row DOC60). ")
+    assert changelog[-2].count("The section is 6,539 of its 9,000 bytes; every other README byte keeps v1.752's.") == 1
+    assert changelog[-2].isascii() and len(changelog[-2].encode("utf-8")) <= 600
+    assert changelog[-3].startswith("- v1.752 (2026-11-30): ")

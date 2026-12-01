@@ -1,0 +1,171 @@
+"""DESIGN 5.2 v1.754 (row DOC61, review iter-619 nit 2): v1.748's paragraph on `checks` in README's `## Route each
+step of a workflow` names `promote --workflow` among what the checks refuse (10 v1.749), right after
+`select-workflow`'s refusal, and says each of the two commands reads the families from its `--registry` and refuses
+one on a model that registry lacks (4.8 v1.747's `generator_unknown`); its pointer names 10 too. The clause fits under
+the paragraph's 600-byte cap, in the room 5.2 v1.752 states for row DOC61. Every other README byte keeps v1.753's.
+"""
+
+import hashlib
+import re
+from pathlib import Path
+
+from test_readme import runner
+from test_readme_production import cap_problems, paragraphs
+from test_readme_trim import (CHECKS_LEAD_V1_748, CLAUSE_AFTER_V1_754, CLAUSE_V1_754, GROWN_V1_754, POINTER_V1_748,
+                              POINTER_V1_754, PRODUCTION, README_SHA256_V1_752, README_SHA256_V1_753, WORKFLOWS,
+                              WORKFLOWS_CAP, WORKFLOW_CAP_V1_724, size, subsection, without_v1_753, without_v1_754,
+                              workflow_paragraphs)
+
+ROOT = Path(__file__).resolve().parents[1]
+CALIBRATE = ("calibrate --results demo-run/workflow-runs.jsonl --stats demo-run/workflow-stats.json "
+             "--workflows demo-run/workflows.json")
+PROMOTE = ("promote --workflow demo_review --workflows demo-run/workflows.json --tasks demo-run/workflow-tasks.json "
+           "--stats demo-run/workflow-stats.json --results demo-run/workflow-runs.jsonl --margin 0")
+REGISTRY = ["--registry", "demo-run/models.json"]
+PICK = "demo_extract=demo/birch-nano,demo_verify=demo/atlas-mid"
+MID = "demo_extract=demo/atlas-mid,demo_verify=demo/atlas-mid"
+FAMILY = "demo_extract=demo/atlas-max,demo_verify=demo/atlas-mid"
+# 5.2 v1.752's room for this row's clause and for row DEMO2's sentence and transcript
+DOC61_V1_752, DEMO2_V1_752 = 200, 2_000
+
+
+def read(name):
+    return (ROOT / name).read_text(encoding="utf-8")
+
+
+def checks_paragraph(text):
+    [found] = [p for p in paragraphs(text, WORKFLOWS) if p.startswith(CHECKS_LEAD_V1_748)]
+    return found
+
+
+def says(words):
+    assert checks_paragraph(read("README.md")).count(words) == 1, words
+
+
+def refusal(challenger):
+    return f"error: challenger {challenger.replace(',', ', ')} is not admitted on workflow demo_review: "
+
+
+# ---- the clause, its place and its bytes ---------------------------------------------------------------------------
+
+def test_the_clause_follows_select_workflow_s_refusal_in_v1_748_s_paragraph():
+    text = read("README.md")
+    paragraph = checks_paragraph(text)
+    assert paragraph.count(CLAUSE_AFTER_V1_754 + CLAUSE_V1_754 + " and `Executor.call_workflow(") == 1
+    assert text.count(CLAUSE_V1_754) == 1 and paragraph.endswith(" and its fallbacks skip them " + POINTER_V1_754)
+    assert text.count(POINTER_V1_754) == 1 and POINTER_V1_748 not in paragraph
+    assert len(CLAUSE_V1_754.encode("utf-8")) == 119 <= DOC61_V1_752 and GROWN_V1_754 == 119 + 4 == 123
+    assert len(paragraph.encode("utf-8")) == 476 + GROWN_V1_754 == 599 <= WORKFLOW_CAP_V1_724 == 600
+    assert paragraph.isascii() and "\u2014" not in paragraph and "\u2013" not in paragraph and "\n" not in paragraph
+    assert "v1." not in paragraph and paragraph.count("`DESIGN.md`") == 1
+    # it stays where v1.748 put it, the fourth paragraph from the section's end, after v1.746's on `promote --workflow`
+    found = paragraphs(text, WORKFLOWS)
+    assert found[-4] == paragraph and found[-5].startswith("Before a cheaper combination replaces the pick, ")
+    assert found[-5].count("it exits 3 when the workflow does not admit the challenger") == 1
+    # the helpers read it as v1.753 left it, at its 476 bytes
+    assert len(workflow_paragraphs(text)[-1].encode("utf-8")) == 476 and CLAUSE_V1_754 not in without_v1_754(text)
+
+
+# ---- each claim on a fresh demo run --------------------------------------------------------------------------------
+
+def test_promote_workflow_refuses_such_a_challenger_whatever_its_runs(tmp_path, monkeypatch, capsys):
+    says("`promote --workflow` such a challenger")
+    monkeypatch.chdir(tmp_path)
+    run = runner(capsys)
+    assert run(["demo", "--out", "./demo-run"])[0] == 0 and run(CALIBRATE.split())[0] == 0
+    before = sorted(p.name for p in (tmp_path / "demo-run").iterdir())
+    # `demo/atlas-mid` at both steps passes 59 of 60 runs, over the bar, and is refused as one model at both steps
+    assert run(PROMOTE.split() + ["--current", PICK, "--challenger", MID] + REGISTRY) == (
+        3, "", refusal(MID) + "generator\n")
+    # one family at both steps, a combination with no run in the demo: the reason is the rule's, not insufficient_samples
+    assert run(PROMOTE.split() + ["--current", PICK, "--challenger", FAMILY] + REGISTRY) == (
+        3, "", refusal(FAMILY) + "generator_family\n")
+    # the current combination is not checked: the pick as challenger against `demo/atlas-mid` at both steps passes
+    # the rule and the admission, then stops at the pairing, since the demo's runs carry no `item` (row DEMO2)
+    code, out, err = run(PROMOTE.split() + ["--current", MID, "--challenger", PICK] + REGISTRY)
+    assert (code, out) == (2, "") and "with no 'item', so it cannot be paired" in err
+    assert sorted(p.name for p in (tmp_path / "demo-run").iterdir()) == before
+
+
+def test_each_reads_families_from_its_registry_and_refuses_one_on_a_model_it_lacks(tmp_path, monkeypatch, capsys):
+    says("(each reading families from `--registry` and refusing one on a model it lacks)")
+    monkeypatch.chdir(tmp_path)
+    run = runner(capsys)
+    assert run(["demo", "--out", "./demo-run"])[0] == 0 and run(CALIBRATE.split())[0] == 0
+    # without `--registry` the packaged registry lacks the demo's models: the pick the rule passes is refused too
+    assert run(PROMOTE.split() + ["--current", MID, "--challenger", PICK]) == (
+        3, "", refusal(PICK) + "generator_unknown\n")
+    assert run(PROMOTE.split() + ["--current", PICK, "--challenger", MID]) == (
+        3, "", refusal(MID) + "generator_unknown\n")
+    # and `select-workflow` without it marks all three combinations so, where its README transcript passes it
+    select = ("select-workflow demo_review --workflows demo-run/workflows.json --tasks demo-run/workflow-tasks.json "
+              "--stats demo-run/workflow-stats.json")
+    code, out, err = run(select.split())
+    assert (code, out) == (3, "") and len(re.findall(r"  generator_unknown\n", err)) == 3
+    code, out, err = run(select.split() + REGISTRY)
+    assert (code, err) == (0, "") and "chosen:    demo_extract=demo/birch-nano, demo_verify=demo/atlas-mid\n" in out
+    assert read("README.md").count("$ model-routing " + select + " --registry demo-run/models.json\n") == 1
+
+
+# ---- the cap and its room, and every other byte ---------------------------------------------------------------------
+
+def test_the_section_is_under_its_cap_with_the_room_v1_752_states_for_demo2():
+    text = read("README.md")
+    assert size(text, WORKFLOWS) == 6_662 == 6_539 + GROWN_V1_754 <= WORKFLOWS_CAP == 9_000
+    assert cap_problems(text, WORKFLOWS_CAP, WORKFLOWS) == []
+    assert WORKFLOWS_CAP - size(text, WORKFLOWS) == 2_338 >= DEMO2_V1_752
+    assert size(text, PRODUCTION) == 26_724
+
+
+def test_every_other_readme_byte_keeps_v1_753_s():
+    text = read("README.md")
+    v1_753 = without_v1_754(text)
+    assert len(text.encode("utf-8")) - len(v1_753.encode("utf-8")) == GROWN_V1_754
+    assert hashlib.sha256(v1_753.encode("utf-8")).hexdigest() == README_SHA256_V1_753
+    assert hashlib.sha256(without_v1_753(text).encode("utf-8")).hexdigest() == README_SHA256_V1_752
+    # every README transcript keeps its bytes: the clause is in no fenced block
+    assert text.split("```")[1::2] == v1_753.split("```")[1::2]
+
+
+# ---- the spec, the changelog and the Status line --------------------------------------------------------------------
+
+def test_the_spec_changelog_and_status_state_v1_754():
+    design = read("DESIGN.md")
+    five2 = subsection(design, "### 5.2 ")
+    [mine] = [line for line in five2.splitlines() if line.startswith("- v1.754 README promote checks (row DOC61, ")]
+    lines = five2.splitlines()
+    assert lines[lines.index(mine) - 1].startswith("- v1.753 README workflow run rules (row DOC60, ")
+    for kept in ("v1.748's paragraph on `checks` in `## Route each step of a workflow` gains one clause, in the room "
+                 "v1.752 states for row DOC61",
+                 "that `promote --workflow` refuses such a challenger (10 v1.749: before its admission and whatever "
+                 "its runs",
+                 "refuses one on a model that registry lacks (4.8 v1.747's `generator_unknown`",
+                 "It says challenger, since the command checks no current combination (10 v1.749).",
+                 "Why in v1.748's paragraph and not a paragraph of its own",
+                 "The clause is 119 bytes and the pointer grows by 4, so the paragraph goes from 476 to 599 bytes, "
+                 "under v1.724's 600, and the section from 6,539 to 6,662 of its 9,000-byte cap (v1.752), 2,338 of "
+                 "room, which still holds the 2,000 v1.752 states for row DEMO2",
+                 "the README with v1.748's paragraph back at its 476 bytes has v1.753's sha256",
+                 "Tests (tests/test_promote_workflow_checks_docs.py)",
+                 "No package module, evidence file or README transcript changes."):
+        assert mine.count(kept) == 1, kept
+    assert mine.isascii() and "\u2014" not in mine and "\u2013" not in mine and len(mine.encode("utf-8")) <= 6_000
+    ten = design[design.index("\n## 10. CLI"):design.index("\n## 11. Demo")]
+    assert ten.count("so README was unchanged at this version; from v1.754 v1.748's paragraph names the command, with "
+                     "its `--registry`, among what the checks refuse (row DOC61, 5.2 v1.754).") == 1
+    assert "so README is unchanged, and so is `research/production-lessons.md`." not in design
+    assert design.count("and which README shows in no transcript (row DEMO2), though from v1.754 it says the command "
+                        "reads `--registry` for the rule (row DOC61, 5.2 v1.754)") == 1
+    status = design.splitlines()[2]
+    assert status.startswith("Status: v1.754, 2026-12-01 (v1.754, docs and tests: README's paragraph on a workflow's "
+                             "`checks` names `promote --workflow` among what they refuse, ")
+    assert status.count("(row DOC61); v1.753, docs and tests: ") == 1
+    assert re.findall(r"(?:\(|; )(v1\.\d+), ", status) == ["v1.754", "v1.753", "v1.752", "v1.751", "v1.750"]
+    assert status.endswith("(row DEMO1); earlier versions are in CHANGELOG.md)") and "(row CHAIN6c)" not in status
+    assert status.isascii() and len(status.encode("utf-8")) <= 6_000
+    changelog = read("CHANGELOG.md").rstrip("\n").splitlines()
+    assert changelog[-1].startswith("- v1.754 (2026-12-01): docs and tests (5.2, 10, row DOC61). ")
+    assert changelog[-1].count("The paragraph is 599 bytes and the section 6,662 of its 9,000; every other README "
+                               "byte keeps v1.753's.") == 1
+    assert changelog[-1].isascii() and len(changelog[-1].encode("utf-8")) <= 600
+    assert changelog[-2].startswith("- v1.753 (2026-12-01): ")
