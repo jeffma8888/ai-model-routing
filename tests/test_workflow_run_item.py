@@ -183,12 +183,12 @@ def test_item_is_keyword_only_after_correct_with_default_none():
 def test_the_spec_changelog_and_docstring_state_v1_744():
     design = (ROOT / "DESIGN.md").read_text(encoding="utf-8")
     status = design.splitlines()[2]
-    assert status.count("(row CHAIN4b); v1.744, spec, code and tests: `WorkflowRun.run_line` "  # from v1.745 second
-                             "takes keyword-only `item`, None or a non-empty string, written as the line's last key") == 1
-    # until v1.748: v1.747 (row CHAIN6a) to v1.743; from v1.748 (row CHAIN6b) v1.748 to v1.744
-    assert re.findall(r"(?:\(|; )(v1\.\d+), ", status) == ["v1.748", "v1.747", "v1.746", "v1.745", "v1.744"]
+    # from v1.745 (row CHAIN4b) second; from v1.749 (row CHAIN6c) it has left the line, so it is in CHANGELOG.md alone
+    assert "; v1.744, " not in status and "(row CHAIN4c)" not in status
+    # until v1.749: v1.748 (row CHAIN6b) to v1.744; from v1.749 (row CHAIN6c) v1.749 to v1.745
+    assert re.findall(r"(?:\(|; )(v1\.\d+), ", status) == ["v1.749", "v1.748", "v1.747", "v1.746", "v1.745"]
     # until v1.747: from v1.746 (row CHAIN4d) v1.741's clause had left the line, which v1.742's (row CHAIN5) ended
-    assert status.endswith("(row CHAIN4c); earlier versions are in CHANGELOG.md)")  # from v1.748 (row CHAIN6b) v1.744's ends it
+    assert status.endswith("(row CHAIN4b); earlier versions are in CHANGELOG.md)")  # from v1.749 (row CHAIN6c) v1.745's ends it
     assert status.isascii() and len(status.encode("utf-8")) <= 6_000
     seven = design[design.index("\n## 7. "):design.index("\n## 8. ")]
     start = seven.index("\n- v1.744 a run line with its item (row CHAIN4c, the second part of row CHAIN4, 7 v1.732, "
@@ -211,10 +211,11 @@ def test_the_spec_changelog_and_docstring_state_v1_744():
     assert four.count("keeps its v1.742 bytes (from v1.744 `WorkflowRun.run_line` writes one the caller gives, "
                       "7 v1.744).") == 1
     changelog = (ROOT / "CHANGELOG.md").read_text(encoding="utf-8").rstrip("\n").splitlines()
-    # from v1.746 (row CHAIN4d) each line below is one further from the end; from v1.747 (row CHAIN6a) one more
-    assert changelog[-5].startswith("- v1.744 (2026-11-30): spec, code and tests (7, row CHAIN4c). "
+    # from v1.746 (row CHAIN4d) each line below is one further from the end; from v1.747 (row CHAIN6a), v1.748
+    # (row CHAIN6b) and v1.749 (row CHAIN6c) one more each
+    assert changelog[-6].startswith("- v1.744 (2026-11-30): spec, code and tests (7, row CHAIN4c). "
                                     "`WorkflowRun.run_line` takes keyword-only `item`")
-    assert changelog[-5].isascii() and len(changelog[-5].encode("utf-8")) <= 600
-    assert changelog[-6].startswith("- v1.743 (2026-11-30): ")
+    assert changelog[-6].isascii() and len(changelog[-6].encode("utf-8")) <= 600
+    assert changelog[-7].startswith("- v1.743 (2026-11-30): ")
     doc = inspect.getdoc(WorkflowRun.run_line)
     assert "``item``" in doc and "(DESIGN 7 v1.744)" in doc

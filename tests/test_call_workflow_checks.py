@@ -324,8 +324,9 @@ def test_readme_ends_its_workflow_section_with_the_paragraph_on_checks():
 def test_design_changelog_and_note_state_v1_748():
     design = read("DESIGN.md")
     status = design.splitlines()[2]
-    assert status.startswith("Status: v1.748, 2026-11-30 (v1.748, spec, code, docs and tests: `Executor.call_workflow` ")
-    assert status.endswith("(row CHAIN4c); earlier versions are in CHANGELOG.md)") and "; v1.743, " not in status
+    # until v1.749 it led; from v1.749 (row CHAIN6c) it comes second and v1.745's ends the line
+    assert status.count("(row CHAIN6c); v1.748, spec, code, docs and tests: `Executor.call_workflow` ") == 1
+    assert status.endswith("(row CHAIN4b); earlier versions are in CHANGELOG.md)") and "; v1.744, " not in status
     assert status.isascii() and len(status.encode("utf-8")) <= 6_000
     seven = design[design.index("\n## 7. "):design.index("\n## 8. ")]
     mine = seven[seven.index("\n- v1.748 "):]
@@ -348,9 +349,10 @@ def test_design_changelog_and_note_state_v1_748():
     for line in (status, mine, five[five.index("\n- v1.748 "):]):
         assert "\u2014" not in line and "\u2013" not in line
     changelog = read("CHANGELOG.md").rstrip("\n").splitlines()
-    assert changelog[-1].startswith("- v1.748 (2026-11-30): spec, code, docs and tests (5.2, 7, row CHAIN6b). ")
-    assert changelog[-1].isascii() and len(changelog[-1].encode("utf-8")) <= 600
-    assert changelog[-2].startswith("- v1.747 (2026-11-30): ")
+    # from v1.749 (row CHAIN6c) each line below is one further from the end
+    assert changelog[-2].startswith("- v1.748 (2026-11-30): spec, code, docs and tests (5.2, 7, row CHAIN6b). ")
+    assert changelog[-2].isascii() and len(changelog[-2].encode("utf-8")) <= 600
+    assert changelog[-3].startswith("- v1.747 (2026-11-30): ")
     note = read("research/production-lessons.md")
     assert note.count("and from v1.745 `model-routing promote --workflow` runs that check from the command line. "
                       "From v1.747 a workflow names the earlier step each step checks, and `Router.select_workflow` "

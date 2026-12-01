@@ -240,10 +240,10 @@ def test_the_spec_changelog_and_note_state_v1_742():
     status = design.splitlines()[2]
     # from v1.743 (row CHAIN4a) second; from v1.747 (row CHAIN6a) it has left the line, so it is in CHANGELOG.md alone
     assert "; v1.742, " not in status and "(row CHAIN5)" not in status
-    # until v1.748: v1.747 (row CHAIN6a) to v1.743; from v1.748 (row CHAIN6b) v1.748 to v1.744
-    assert re.findall(r"(?:\(|; )(v1\.\d+), ", status) == ["v1.748", "v1.747", "v1.746", "v1.745", "v1.744"]
+    # until v1.749: v1.748 (row CHAIN6b) to v1.744; from v1.749 (row CHAIN6c) v1.749 to v1.745
+    assert re.findall(r"(?:\(|; )(v1\.\d+), ", status) == ["v1.749", "v1.748", "v1.747", "v1.746", "v1.745"]
     # until v1.747: from v1.746 (row CHAIN4d) v1.741's clause had left the line, which v1.742's (row CHAIN5) ended
-    assert status.endswith("(row CHAIN4c); earlier versions are in CHANGELOG.md)")  # from v1.748 (row CHAIN6b) v1.744's ends it
+    assert status.endswith("(row CHAIN4b); earlier versions are in CHANGELOG.md)")  # from v1.749 (row CHAIN6c) v1.745's ends it
     seven = design[design.index("\n## 7. "):design.index("\n## 8. ")]
     assert seven.count("\n- v1.742 a workflow run under a tenant's rules (row CHAIN5, 7 v1.734 and v1.735, 4.8 "
                        "v1.739): `.call_workflow(decision, step_messages, *, tags=None, validate=None, "
@@ -263,11 +263,12 @@ def test_the_spec_changelog_and_note_state_v1_742():
     for line in [status] + mine.splitlines():
         assert line.isascii() and len(line.encode("utf-8")) <= 6_000
     changelog = (ROOT / "CHANGELOG.md").read_text(encoding="utf-8").rstrip("\n").splitlines()
-    # from v1.746 (row CHAIN4d) each line below is one further from the end; from v1.747 (row CHAIN6a) one more
-    assert changelog[-7].startswith("- v1.742 (2026-11-30): spec, code and tests (7, row CHAIN5). "
+    # from v1.746 (row CHAIN4d) each line below is one further from the end; from v1.747 (row CHAIN6a), v1.748
+    # (row CHAIN6b) and v1.749 (row CHAIN6c) one more each
+    assert changelog[-8].startswith("- v1.742 (2026-11-30): spec, code and tests (7, row CHAIN5). "
                                     "`Executor.call_workflow` takes keyword-only `policy` and `exclude_models`")
-    assert changelog[-7].isascii() and len(changelog[-7].encode("utf-8")) <= 600
-    assert changelog[-8].startswith("- v1.741 (2026-11-30): ")
+    assert changelog[-8].isascii() and len(changelog[-8].encode("utf-8")) <= 600
+    assert changelog[-9].startswith("- v1.741 (2026-11-30): ")
     note = (ROOT / "research" / "production-lessons.md").read_text(encoding="utf-8")
     assert note.count("so a pick obeys a tenant's rules as `select` does. From v1.742 `Executor.call_workflow` "
                       "takes them too, so a step whose route fails falls back only onto routes they allow. From "

@@ -342,10 +342,10 @@ def test_the_spec_changelog_and_note_state_v1_743():
     design = (ROOT / "DESIGN.md").read_text(encoding="utf-8")
     status = design.splitlines()[2]
     # from v1.744 (row CHAIN4c) its clause came second; from v1.748 (row CHAIN6b) it has left the line, so it is in
-    # CHANGELOG.md alone and v1.744's ends the line
-    assert "; v1.743, " not in status and status.endswith("(row CHAIN4c); earlier versions are in CHANGELOG.md)")
-    # until v1.748: v1.747 (row CHAIN6a) to v1.743; from v1.748 (row CHAIN6b) v1.748 to v1.744
-    assert re.findall(r"(?:\(|; )(v1\.\d+), ", status) == ["v1.748", "v1.747", "v1.746", "v1.745", "v1.744"]
+    # CHANGELOG.md alone and v1.744's ends the line, from v1.749 (row CHAIN6c) v1.745's
+    assert "; v1.743, " not in status and status.endswith("(row CHAIN4b); earlier versions are in CHANGELOG.md)")
+    # until v1.749: v1.748 (row CHAIN6b) to v1.744; from v1.749 (row CHAIN6c) v1.749 to v1.745
+    assert re.findall(r"(?:\(|; )(v1\.\d+), ", status) == ["v1.749", "v1.748", "v1.747", "v1.746", "v1.745"]
     four_seven = design[design.index("\n### 4.7 "):design.index("\n### 4.8 ")]
     assert four_seven.count("\n- v1.743 (row CHAIN4a, 4.8 v1.743): `pair_workflow_outcomes` reads ") == 1
     four = design[design.index("\n### 4.8 "):design.index("\n## 5. Routing")]
@@ -363,11 +363,12 @@ def test_the_spec_changelog_and_note_state_v1_743():
     for line in [status] + mine.splitlines():
         assert line.isascii() and len(line.encode("utf-8")) <= 6_000
     changelog = (ROOT / "CHANGELOG.md").read_text(encoding="utf-8").rstrip("\n").splitlines()
-    # from v1.746 (row CHAIN4d) each line below is one further from the end; from v1.747 (row CHAIN6a) one more
-    assert changelog[-6].startswith("- v1.743 (2026-11-30): spec, code and tests (4.7, 4.8, row CHAIN4a). "
+    # from v1.746 (row CHAIN4d) each line below is one further from the end; from v1.747 (row CHAIN6a), v1.748
+    # (row CHAIN6b) and v1.749 (row CHAIN6c) one more each
+    assert changelog[-7].startswith("- v1.743 (2026-11-30): spec, code and tests (4.7, 4.8, row CHAIN4a). "
                                     "A run line may carry an `item`")
-    assert changelog[-6].isascii() and len(changelog[-6].encode("utf-8")) <= 600
-    assert changelog[-7].startswith("- v1.742 (2026-11-30): ")
+    assert changelog[-7].isascii() and len(changelog[-7].encode("utf-8")) <= 600
+    assert changelog[-8].startswith("- v1.742 (2026-11-30): ")
     note = (ROOT / "research" / "production-lessons.md").read_text(encoding="utf-8")
     assert note.count("From v1.743 `pair_workflow_outcomes` reads two combinations' outcomes on the items both ran, "
                       "for `paired_promotion`, so a challenger combination is checked against the pick on paired "

@@ -167,7 +167,6 @@ def test_the_task_form_refuses_the_workflow_options_before_any_file(tmp_path, ca
     (["--slice", "s"], "error: --workflow pairs whole runs, so it takes no --slice\n"),
     (["--flavor", "cost_blind"], "error: --workflow pairs whole runs, so it takes no --flavor\n"),
     (["--dataset-sha256", "0" * 64], "error: --workflow pairs whole runs, so it takes no --dataset-sha256\n"),
-    (["--registry", "m.json"], "error: --workflow pairs whole runs, so it takes no --registry\n"),
     (["--priors", "p.json"], "error: --workflow pairs whole runs, so it takes no --priors\n"),
 ])
 def test_the_workflow_form_refuses_the_task_options_before_any_file(tmp_path, capsys, extra, line):
@@ -290,15 +289,15 @@ def test_the_spec_changelog_and_note_state_v1_745():
     # from v1.746 (row CHAIN4d) the clause comes second, after v1.746's; from v1.747 (row CHAIN6a) third
     assert status.count("(row CHAIN4d); v1.745, spec, code and tests: `promote --workflow` sets a challenger "
                         "combination of a workflow against the current one on the items both ran, ") == 1
-    # until v1.748: v1.747 (row CHAIN6a) to v1.743; from v1.748 (row CHAIN6b) v1.748 to v1.744
-    assert re.findall(r"(?:\(|; )(v1\.\d+), ", status) == ["v1.748", "v1.747", "v1.746", "v1.745", "v1.744"]
+    # until v1.749: v1.748 (row CHAIN6b) to v1.744; from v1.749 (row CHAIN6c) v1.749 to v1.745
+    assert re.findall(r"(?:\(|; )(v1\.\d+), ", status) == ["v1.749", "v1.748", "v1.747", "v1.746", "v1.745"]
     # until v1.747: from v1.746 (row CHAIN4d) v1.741's clause had left the line, which v1.742's (row CHAIN5) ended
-    assert status.endswith("(row CHAIN4c); earlier versions are in CHANGELOG.md)")  # from v1.748 (row CHAIN6b) v1.744's ends it
+    assert status.endswith("(row CHAIN4b); earlier versions are in CHANGELOG.md)")  # from v1.749 (row CHAIN6c) v1.745's ends it
     ten = design[design.index("\n## 10. CLI"):design.index("\n## 11. Demo")]
     start = ten.index("\n- v1.745 `promote --workflow W --workflows FILE --results RESULTS --current STEP=ROUTE,... "
                       "--challenger STEP=ROUTE,... --margin M [--alpha A] [--tasks PATH] [--stats PATH] [--json]` "
                       "(row CHAIN4b, the command part of row CHAIN4, ")
-    mine = ten[start:ten.index("\n- `report --log PATH [--by KEY]")]
+    mine = ten[start:ten.index("\n- v1.749 `promote --workflow W ")]  # from v1.749 (row CHAIN6c) its block follows
     assert ten.index("\n- v1.603 `promote --task T ") < start
     for kept in ("`error: --task pairs a task's routes, so it takes no FLAG`", "`error: --task needs --outcomes FILE`",
                  "`error: --workflow pairs whole runs, so it takes no FLAG`",
@@ -323,12 +322,13 @@ def test_the_spec_changelog_and_note_state_v1_745():
     assert seven.count("(row CHAIN4b, whose command v1.745 adds in 10; the README sentence and paragraph are row "
                        "CHAIN4d, which v1.746 adds in 5.2).") == 1   # from v1.746 (row CHAIN4d)
     changelog = (ROOT / "CHANGELOG.md").read_text(encoding="utf-8").rstrip("\n").splitlines()
-    # from v1.746 (row CHAIN4d) each line below is one further from the end; from v1.747 (row CHAIN6a) one more
-    assert changelog[-4].startswith("- v1.745 (2026-11-30): spec, code and tests (10, row CHAIN4b). `promote "
+    # from v1.746 (row CHAIN4d) each line below is one further from the end; from v1.747 (row CHAIN6a), v1.748
+    # (row CHAIN6b) and v1.749 (row CHAIN6c) one more each
+    assert changelog[-5].startswith("- v1.745 (2026-11-30): spec, code and tests (10, row CHAIN4b). `promote "
                                     "--workflow W --workflows FILE --results RESULTS --current PAIRS --challenger PAIRS --margin M`, each "
                                     "PAIRS `STEP=ROUTE` pairs joined by commas, prints ")  # no `...`: test_changelog_file.py counts each `. ` as a sentence end
-    assert changelog[-4].isascii() and len(changelog[-4].encode("utf-8")) <= 600
-    assert changelog[-5].startswith("- v1.744 (2026-11-30): ")
+    assert changelog[-5].isascii() and len(changelog[-5].encode("utf-8")) <= 600
+    assert changelog[-6].startswith("- v1.744 (2026-11-30): ")
     note = (ROOT / "research" / "production-lessons.md").read_text(encoding="utf-8")
     assert note.count("so a challenger combination is checked against the pick on paired whole runs, and from "
                       "v1.745 `model-routing promote --workflow` runs that check from the command line. "
