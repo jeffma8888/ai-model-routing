@@ -1121,7 +1121,9 @@ def _promote_workflow(args) -> int:
     """DESIGN 10 v1.745: a challenger combination against the current one on the items both ran; advisory,
     it writes no file; every check in the spec's order. From v1.749 the registry is read after RESULTS and
     4.8 v1.747's rule on the workflow's ``checks`` refuses the challenger before its admission; from v1.755 the
-    policy is read after the registry and 4.8 v1.739's screen refuses the challenger before that rule."""
+    policy is read after the registry and 4.8 v1.739's screen refuses the challenger before that rule. From v1.760
+    the screen and the rule run on the current after the pairing, and their first reason is printed as
+    ``current_refused`` right after ``current``, refusing nothing."""
     for dest in _PROMOTE_TASK_ONLY:
         if getattr(args, dest) is not None:
             raise _BadInput(f"--workflow pairs whole runs, so it takes no {_flag(dest)}")
@@ -1167,8 +1169,15 @@ def _promote_workflow(args) -> int:
     current_cost, challenger_cost = (runs[c][2] / runs[c][1] for c in (current, challenger))
     check = paired_promotion(mine, theirs, margin=args.margin, cheaper=challenger_cost < current_cost,
                              alpha=args.alpha, min_pairs=workflow.min_samples)
+    # v1.760: the same screen and rule on the current, after the pairing; a line, never a refusal
+    current_refused = router._screen_rule(current, policy, excluded, {}) \
+        if policy is not None or excluded else None
+    if current_refused is None:
+        ruled = router._check_rule(workflow, dict(current), {})
+        current_refused = None if ruled is None else ruled[2]
     data = {"workflow": workflow.id,
             "current": [{"step": step, "route": route} for step, route in current],
+            **({} if current_refused is None else {"current_refused": current_refused}),
             "challenger": [{"step": step, "route": route} for step, route in challenger],
             "current_mean_cost": current_cost, "challenger_mean_cost": challenger_cost, **asdict(check)}
     if args.json:
