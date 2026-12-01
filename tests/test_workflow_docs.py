@@ -130,7 +130,8 @@ def test_it_exits_3_and_a_missing_stats_file_weighs_none(tmp_path):
     assert run(["calibrate", "--results", str(results), "--stats", str(stats), "--workflows", str(workflows)])[0] == 0
     # one run is short of min_samples 3, so none is admitted
     code, out, err = run(["select-workflow", "triage", "--workflows", str(workflows), "--stats", str(stats)])
-    assert (code, out) == (3, "") and "(1 weighed)" in err.splitlines()[0]
+    # 4.8 v1.759 (row CHAIN8): with none below_bar the line names the reason and its count
+    assert (code, out) == (3, "") and "(1 weighed: 1 insufficient_samples)" in err.splitlines()[0]
     # a mistyped path reads as empty stats: no combination, and a table of its header alone (review iter-585 nit 1)
     code, out, err = run(["select-workflow", "triage", "--workflows", str(workflows),
                           "--stats", str(tmp_path / "stats.jsno")])

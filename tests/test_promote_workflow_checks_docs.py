@@ -11,7 +11,7 @@ from pathlib import Path
 
 from test_readme import runner
 from test_readme_production import cap_problems, paragraphs
-from test_readme_trim import (ADDED_V1_757, ADDED_V1_758, DEMO_PROMOTE_COMMAND_V1_758, CHECKS_LEAD_V1_748, CLAUSE_AFTER_V1_754, CLAUSE_V1_754, GROWN_V1_754, POINTER_V1_748,
+from test_readme_trim import (without_v1_759, ADDED_V1_757, ADDED_V1_758, DEMO_PROMOTE_COMMAND_V1_758, CHECKS_LEAD_V1_748, CLAUSE_AFTER_V1_754, CLAUSE_V1_754, GROWN_V1_754, POINTER_V1_748,
                               POINTER_V1_754, PRODUCTION, README_SHA256_V1_752, README_SHA256_V1_753, WORKFLOWS,
                               WORKFLOWS_CAP, WORKFLOW_CAP_V1_724, size, subsection, without_v1_753, without_v1_754,
                               workflow_paragraphs)
@@ -135,8 +135,9 @@ def test_every_other_readme_byte_keeps_v1_753_s():
     assert hashlib.sha256(without_v1_753(text).encode("utf-8")).hexdigest() == README_SHA256_V1_752
     # every README transcript keeps its bytes: the clause is in no fenced block
     # but v1.758's `promote --workflow` transcript (row DEMO2), which v1_753 is read without
-    assert [b for b in text.split("```")[1::2] if not b.startswith("text\n" + DEMO_PROMOTE_COMMAND_V1_758 + "\n")] == \
-        v1_753.split("```")[1::2]
+    # and from v1.759 (row CHAIN8) v1.752's error line, restated in place, which without_v1_759 puts back
+    assert [b for b in without_v1_759(text).split("```")[1::2]
+            if not b.startswith("text\n" + DEMO_PROMOTE_COMMAND_V1_758 + "\n")] == v1_753.split("```")[1::2]
 
 
 # ---- the spec, the changelog and the Status line --------------------------------------------------------------------

@@ -662,11 +662,11 @@ Before a cheaper combination replaces the pick, give each run its input's ID as 
 
 A workflows file may name, as `checks`, the earlier step each step checks. Unless the checking task sets `independent_of_generator` false, `select-workflow` then refuses a combination whose two routes share a model or family, `promote --workflow` such a challenger (each reading families from `--registry` and refusing one on a model it lacks), and `Executor.call_workflow(decision, step_messages, workflow=W)` refuses such a chosen combination before any call, then a checking route on the model that answered the checked step or its family, and its fallbacks skip them (`DESIGN.md` 4.8, 7 and 10).
 
-With `--exclude demo/birch-nano` the same `select-workflow` command admits no combination: the two with that model show `excluded_model` and the third `generator`, so it exits 3 with nothing on stdout and its error line and table on stderr, the line naming the bar though the exclusion and the check refused all three:
+With `--exclude demo/birch-nano` the same `select-workflow` command admits no combination: the two with that model show `excluded_model` and the third `generator`, so it exits 3 with nothing on stdout and its error line and table on stderr, the line counting the reasons that refused all three:
 
 ```text
 $ model-routing select-workflow demo_review --workflows demo-run/workflows.json --tasks demo-run/workflow-tasks.json --stats demo-run/workflow-stats.json --registry demo-run/models.json --exclude demo/birch-nano
-error: no combination of workflow 'demo_review' clears its bar 0.8 (3 weighed)
+error: no combination of workflow 'demo_review' is admitted (3 weighed: 2 excluded_model, 1 generator)
 routes                                                     runs   quality_lb  mean_cost_usd  reason
 ---------------------------------------------------------  -----  ----------  -------------  --------------
 demo_extract=demo/atlas-mid, demo_verify=demo/atlas-mid    59/60  0.911       0.008000       generator

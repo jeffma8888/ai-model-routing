@@ -363,6 +363,19 @@ def _candidate_dict(candidate: Candidate, timed: bool = False) -> dict:
     return data
 
 
+def _workflow_refusal(workflow: Workflow, candidates: Sequence[WorkflowCandidate]) -> str:
+    """``select_workflow``'s message when it admits none (DESIGN 4.8 v1.759): v1.711's, naming the bar, when a
+    candidate is ``below_bar`` or there is none; else each reason with its count, the most first, then by name."""
+    head = f"no combination of workflow {workflow.id!r}"
+    if not candidates or any(c.reason == BELOW_BAR for c in candidates):
+        return f"{head} clears its bar {workflow.bar} ({len(candidates)} weighed)"
+    counts: Dict[str, int] = {}
+    for c in candidates:
+        counts[c.reason] = counts.get(c.reason, 0) + 1
+    named = ", ".join(f"{n} {reason}" for reason, n in sorted(counts.items(), key=lambda kv: (-kv[1], kv[0])))
+    return f"{head} is admitted ({len(candidates)} weighed: {named})"
+
+
 class NoModelClearsBar(Exception):
     """No model can be routed to; ``.candidates`` explains why for each model, or for each
     combination as ``WorkflowCandidate``s when ``select_workflow`` raises it (DESIGN 5.1 v1.711)."""
@@ -619,7 +632,8 @@ class Router:
         least 1, a ``policy`` that is not None or a ``Policy``, ``procedures`` that is not a list or
         tuple of ``Procedure``, two of them with one ``id`` or a registry ID equal to one's ``id``, or
         more combinations than the cap; ``KeyError`` for a step that is not a task;
-        :class:`NoModelClearsBar` when none is admitted.
+        :class:`NoModelClearsBar` when none is admitted, naming the bar only when one is ``below_bar`` or none
+        is weighed, else each reason with its count (v1.759).
         """
         if not isinstance(workflow, Workflow):
             raise ValueError(f"workflow must be a Workflow, got {workflow!r}")
@@ -658,8 +672,7 @@ class Router:
         products = tuple(self._step_bound_product(c) for c in candidates)
         admitted = [c for c in candidates if c.admitted]
         if not admitted:
-            raise NoModelClearsBar(f"no combination of workflow {workflow.id!r} clears its bar "
-                                   f"{workflow.bar} ({len(candidates)} weighed)", candidates)
+            raise NoModelClearsBar(_workflow_refusal(workflow, candidates), candidates)
         if flavor == "cost_effective":  # min keeps the first of equal keys: the first in order
             chosen = min(admitted, key=lambda c: (c.mean_cost_usd, -c.quality_lb))
         else:

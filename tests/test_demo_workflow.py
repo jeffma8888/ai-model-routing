@@ -221,7 +221,7 @@ def test_the_commands_run_on_the_demo_output(out, tmp_path):
     # 4.8 v1.759 (row CHAIN8): no combination is below_bar, so the line names the reason and not the bar
     assert errors.getvalue().startswith("error: no combination of workflow 'demo_review' is admitted "
                                         "(3 weighed: 3 generator_unknown)\n")
-    assert errors.getvalue().count("generator_unknown") == 3
+    assert errors.getvalue().count("generator_unknown") == 4   # the line and each of the table's three rows
     buffer = io.StringIO()
     with contextlib.redirect_stdout(buffer):
         code = main(argv + ["--registry", str(out / "models.json"), "--json"])
