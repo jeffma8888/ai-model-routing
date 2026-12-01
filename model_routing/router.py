@@ -675,11 +675,20 @@ class Router:
         """
         if candidate.reason == "steps_changed":
             return candidate
-        for step, route in candidate.routes:
+        reason = self._screen_rule(candidate.routes, policy, excluded, procedures)
+        if reason is not None:
+            return replace(candidate, admitted=False, reason=reason)
+        return candidate
+
+    def _screen_rule(self, routes: Sequence[Tuple[str, str]], policy: Optional[Policy], excluded: set,
+                     procedures: Mapping[str, Procedure]) -> Optional[str]:
+        """The reason of the first of ``routes``, ``(step, route)`` pairs in step order, that a rule bars, else
+        None (DESIGN 4.8 v1.739; ``promote --workflow`` reads it for its challenger from 10 v1.755)."""
+        for step, route in routes:
             reason = self._step_route_rule(self.tasks[step], route, policy, excluded, procedures)
             if reason is not None:
-                return replace(candidate, admitted=False, reason=reason)
-        return candidate
+                return reason
+        return None
 
     def _checked(self, workflow: Workflow, candidate: WorkflowCandidate,
                  procedures: Mapping[str, Procedure]) -> WorkflowCandidate:

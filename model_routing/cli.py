@@ -321,6 +321,12 @@ def _build_parser() -> argparse.ArgumentParser:
     pr.add_argument("--dataset-sha256", default=None, metavar="HEX",
                     help="pair on the outcomes of this labeled file only")
     pr.add_argument("--alpha", type=float, default=0.05, metavar="A")
+    # DESIGN 10 v1.755: None, so the task form sees them given and refuses them until row GATE2
+    pr.add_argument("--exclude", nargs="+", action="extend", default=None, metavar="MODEL",
+                    help="with --workflow: a step route to refuse; give one or more")
+    pr.add_argument("--policy", default=None, metavar="FILE",
+                    help="with --workflow: a tenant's Policy as a JSON object of allowed_routes, "
+                    "allowed_families, region, require_zdr and name")
     pr.add_argument("--registry", default=None)  # v1.745: None so --workflow sees it given; --task's default below
     pr.add_argument("--tasks", default=str(DATA_DIR / "example_tasks.json"))
     pr.add_argument("--stats", default="stats.json")
@@ -1092,7 +1098,7 @@ def _cmd_plan(args) -> int:
 
 
 _PROMOTE_TASK_ONLY = ("outcomes", "slice", "flavor", "dataset_sha256", "priors")  # v1.749: --registry is shared
-_PROMOTE_WORKFLOW_ONLY = ("workflows", "results", "current")
+_PROMOTE_WORKFLOW_ONLY = ("workflows", "results", "current", "exclude", "policy")  # v1.755: the last two until GATE2
 
 
 def _flag(dest: str) -> str:
@@ -1114,7 +1120,8 @@ def _combination_text(option: str, text: str) -> tuple:
 def _promote_workflow(args) -> int:
     """DESIGN 10 v1.745: a challenger combination against the current one on the items both ran; advisory,
     it writes no file; every check in the spec's order. From v1.749 the registry is read after RESULTS and
-    4.8 v1.747's rule on the workflow's ``checks`` refuses the challenger before its admission."""
+    4.8 v1.747's rule on the workflow's ``checks`` refuses the challenger before its admission; from v1.755 the
+    policy is read after the registry and 4.8 v1.739's screen refuses the challenger before that rule."""
     for dest in _PROMOTE_TASK_ONLY:
         if getattr(args, dest) is not None:
             raise _BadInput(f"--workflow pairs whole runs, so it takes no {_flag(dest)}")
@@ -1135,11 +1142,19 @@ def _promote_workflow(args) -> int:
     stats = Stats.load(args.stats) if Path(args.stats).exists() else Stats()
     rows = load_records(args.results)
     registry = Registry.load(str(DATA_DIR / "models.json") if args.registry is None else args.registry)  # v1.749
-    # v1.749: the rule first, whatever the challenger's runs; {} as select-workflow passes (4.8 v1.747)
-    refused = Router(registry, tasks, stats)._check_rule(workflow, dict(challenger), {})
+    policy = _load_policy(args.policy)  # v1.755: select's reader, after the registry, as select-workflow reads it
+    excluded = set(args.exclude or ())
+    router = Router(registry, tasks, stats)
+    # v1.755: the screen, given a policy or an exclusion, then v1.749's rule, both whatever the challenger's runs;
+    # {} as select-workflow passes (4.8 v1.739 and v1.747)
+    screened = router._screen_rule(challenger, policy, excluded, {}) \
+        if policy is not None or excluded else None
+    refused = None if screened is not None else router._check_rule(workflow, dict(challenger), {})
     candidate = next((c for c in workflow_candidates(workflow, stats) if c.routes == challenger), None)
-    if refused is not None or candidate is None or not candidate.admitted:
-        if refused is not None:
+    if screened is not None or refused is not None or candidate is None or not candidate.admitted:
+        if screened is not None:
+            reason = screened
+        elif refused is not None:
             reason = refused[2]
         else:
             reason = "insufficient_samples" if candidate is None else candidate.reason  # 0 runs < min_samples
