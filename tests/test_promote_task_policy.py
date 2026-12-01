@@ -202,10 +202,11 @@ def test_the_workflow_options_are_still_refused_before_any_file(tmp_path, capsys
 
 def test_the_options_alone_are_read_and_not_refused(tmp_path, capsys):
     argv = ["promote", "--task", "t", "--challenger", "x/y", "--margin", "0.1",
-            "--registry", str(tmp_path / "missing.json"), "--exclude", "a/b", "--policy", "p.json"]
+            "--registry", str(tmp_path / "missing.json"), "--exclude", "a/b", "--policy", "p.json",
+            "--outcomes", str(tmp_path / "o.jsonl")]
     assert main(argv, today=TODAY) == 2
-    out = capsys.readouterr()
-    assert out.out == "" and "missing.json" in out.err and "takes no" not in out.err
+    out = capsys.readouterr()  # past the form checks, the registry is the first file read
+    assert out.out == "" and "missing.json" in out.err and "takes no" not in out.err and out.err.count("\n") == 1
 
 
 # ---- the help and the files -------------------------------------------------------------------------------------

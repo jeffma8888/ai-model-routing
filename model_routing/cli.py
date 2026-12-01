@@ -321,11 +321,11 @@ def _build_parser() -> argparse.ArgumentParser:
     pr.add_argument("--dataset-sha256", default=None, metavar="HEX",
                     help="pair on the outcomes of this labeled file only")
     pr.add_argument("--alpha", type=float, default=0.05, metavar="A")
-    # DESIGN 10 v1.755: None, so the task form sees them given and refuses them until row GATE2
+    # DESIGN 10 v1.755 and v1.756: both forms read them, the task form as select reads its own
     pr.add_argument("--exclude", nargs="+", action="extend", default=None, metavar="MODEL",
-                    help="with --workflow: a step route to refuse; give one or more")
+                    help="a model to refuse, with --workflow a step route; give one or more")
     pr.add_argument("--policy", default=None, metavar="FILE",
-                    help="with --workflow: a tenant's Policy as a JSON object of allowed_routes, "
+                    help="a tenant's Policy as a JSON object of allowed_routes, "
                     "allowed_families, region, require_zdr and name")
     pr.add_argument("--registry", default=None)  # v1.745: None so --workflow sees it given; --task's default below
     pr.add_argument("--tasks", default=str(DATA_DIR / "example_tasks.json"))
@@ -1098,7 +1098,7 @@ def _cmd_plan(args) -> int:
 
 
 _PROMOTE_TASK_ONLY = ("outcomes", "slice", "flavor", "dataset_sha256", "priors")  # v1.749: --registry is shared
-_PROMOTE_WORKFLOW_ONLY = ("workflows", "results", "current", "exclude", "policy")  # v1.755: the last two until GATE2
+_PROMOTE_WORKFLOW_ONLY = ("workflows", "results", "current")  # v1.756: --exclude and --policy are both forms'
 
 
 def _flag(dest: str) -> str:
@@ -1193,7 +1193,9 @@ def _promote_workflow(args) -> int:
 
 def _cmd_promote(args) -> int:
     """DESIGN 10 v1.603: advisory, it writes no file; every check in the spec's order. From v1.745 the
-    ``--workflow`` form is ``_promote_workflow``'s, and the task form refuses its options first."""
+    ``--workflow`` form is ``_promote_workflow``'s, and the task form refuses its options first. From v1.756
+    ``--exclude`` and ``--policy`` are read as ``select`` reads them and passed to the ``select`` that gives
+    the current route, so a challenger they bar is refused with ``select``'s reason."""
     if args.workflow is not None:
         return _promote_workflow(args)
     for dest in _PROMOTE_WORKFLOW_ONLY:
@@ -1215,11 +1217,15 @@ def _cmd_promote(args) -> int:
     if args.task not in tasks:
         raise _BadInput(f"unknown task: {args.task!r}")
     registry.get(args.challenger)
+    excluded = tuple(args.exclude or ())
+    for model_id in excluded:  # v1.756: as select checks its IDs, after ROUTE
+        registry.get(model_id)
+    policy = _load_policy(args.policy)  # v1.756: select's reader, after the IDs and before FILE
     records = load_records(args.outcomes)
     where = f"task {args.task}" + ("" if args.slice is None else f" slice {args.slice}")
     try:
         decision = Router(registry, tasks, stats, priors).select(
-            args.task, flavor=args.flavor, slice=args.slice)
+            args.task, flavor=args.flavor, exclude_models=excluded, slice=args.slice, policy=policy)
         candidates = decision.candidates
     except NoModelClearsBar as exc:
         decision, candidates = None, exc.candidates
