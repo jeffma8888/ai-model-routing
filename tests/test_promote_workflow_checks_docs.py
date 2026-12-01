@@ -164,18 +164,19 @@ def test_the_spec_changelog_and_status_state_v1_754():
     assert design.count("and which README shows in no transcript (row DEMO2), though from v1.754 it says the command "
                         "reads `--registry` for the rule (row DOC61, 5.2 v1.754)") == 1
     status = design.splitlines()[2]
-    # until v1.755 it led; from v1.755 (row CHAIN7) it comes second
-    assert status.startswith("Status: v1.755, 2026-12-01 (v1.755, ")
+    # until v1.755 it led; from v1.755 (row CHAIN7) it came second, and from v1.756 (row GATE2) third
+    assert status.startswith("Status: v1.756, 2026-12-01 (v1.756, ")
     assert status.count("(row CHAIN7); v1.754, docs and tests: README's paragraph on a workflow's "
                         "`checks` names `promote --workflow` among what they refuse, ") == 1
     assert status.count("(row DOC61); v1.753, docs and tests: ") == 1
-    assert re.findall(r"(?:\(|; )(v1\.\d+), ", status) == ["v1.755", "v1.754", "v1.753", "v1.752", "v1.751"]
-    assert status.endswith("(row DOC59a); earlier versions are in CHANGELOG.md)") and "(row CHAIN6c)" not in status  # v1.751's from v1.755 (row CHAIN7)
+    assert re.findall(r"(?:\(|; )(v1\.\d+), ", status) == ["v1.756", "v1.755", "v1.754", "v1.753", "v1.752"]
+    assert status.endswith("(row DOC59b); earlier versions are in CHANGELOG.md)") and "(row CHAIN6c)" not in status  # v1.751's from v1.755 (row CHAIN7), v1.752's from v1.756 (row GATE2)
     assert status.isascii() and len(status.encode("utf-8")) <= 6_000
     changelog = read("CHANGELOG.md").rstrip("\n").splitlines()
     # from v1.755 (row CHAIN7) each changelog line below is one further from the end
-    assert changelog[-2].startswith("- v1.754 (2026-12-01): docs and tests (5.2, 10, row DOC61). ")
-    assert changelog[-2].count("The paragraph is 599 bytes and the section 6,662 of its 9,000; every other README "
+    # from v1.756 (row GATE2) each changelog line below is one further from the end
+    assert changelog[-3].startswith("- v1.754 (2026-12-01): docs and tests (5.2, 10, row DOC61). ")
+    assert changelog[-3].count("The paragraph is 599 bytes and the section 6,662 of its 9,000; every other README "
                                "byte keeps v1.753's.") == 1
-    assert changelog[-2].isascii() and len(changelog[-2].encode("utf-8")) <= 600
-    assert changelog[-3].startswith("- v1.753 (2026-12-01): ")
+    assert changelog[-3].isascii() and len(changelog[-3].encode("utf-8")) <= 600
+    assert changelog[-4].startswith("- v1.753 (2026-12-01): ")

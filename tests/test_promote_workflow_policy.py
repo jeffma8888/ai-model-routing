@@ -3,7 +3,8 @@
 From v1.740 `select-workflow` screens each step route by `--policy` and `--exclude` (4.8 v1.739), and from v1.755
 `promote --workflow` passes them to that screen of the challenger, before v1.749's rule on the workflow's `checks`
 and v1.745's admission, exiting 3 with the reason `select-workflow` shows, so it no longer advises promoting a
-combination `select-workflow` refuses under the same rules. The task form refuses both options until row GATE2.
+combination `select-workflow` refuses under the same rules. The task form refused both options until row GATE2
+(v1.756, tests/test_promote_task_policy.py), which reads them as `select` does.
 The demo's run lines, items, stats file and a workflows file whose `demo_verify` checks `demo_extract` are built as
 tests/test_promote_workflow_checks.py builds them. Committed ahead of the code (v1.755 red commit).
 """
@@ -164,9 +165,9 @@ def test_a_bad_policy_file_exits_2_after_the_registry_and_before_the_screen(demo
     assert (code, out) == (2, "") and "no-results.jsonl" in err and "policy-bad" not in err
 
 
-@pytest.mark.parametrize("extra, flag", [(["--exclude", "a/b"], "--exclude"), (["--policy", "p.json"], "--policy"),
-                                         (["--policy", "p.json", "--exclude", "a/b"], "--exclude"),
-                                         (["--exclude", "a/b", "--current", "s=r"], "--current")])
+# until v1.756 the task form refused `--exclude` and `--policy` too; from v1.756 (row GATE2) it reads them, so
+# only the workflow options are refused, tests/test_promote_task_policy.py holding the rest
+@pytest.mark.parametrize("extra, flag", [(["--exclude", "a/b", "--current", "s=r"], "--current")])
 def test_the_task_form_refuses_each_option_before_any_file(tmp_path, capsys, extra, flag):
     argv = ["promote", "--task", "t", "--challenger", "x/y", "--margin", "0.1",
             "--registry", str(tmp_path / "missing.json")] + extra
@@ -180,8 +181,9 @@ def test_the_options_are_in_the_parser_and_the_help():
     by_flag = {flag: action for action in promote._actions for flag in action.option_strings}
     assert by_flag["--exclude"].default is None and by_flag["--exclude"].nargs == "+"
     assert by_flag["--policy"].default is None and by_flag["--policy"].metavar == "FILE"
-    assert by_flag["--exclude"].help == "with --workflow: a step route to refuse; give one or more"
-    assert by_flag["--policy"].help == ("with --workflow: a tenant's Policy as a JSON object of allowed_routes, "
+    # v1.755's help until v1.756 (row GATE2), which gives both forms the options
+    assert by_flag["--exclude"].help == "a model to refuse, with --workflow a step route; give one or more"
+    assert by_flag["--policy"].help == ("a tenant's Policy as a JSON object of allowed_routes, "
                                         "allowed_families, region, require_zdr and name")
     args = promote.parse_args(["--workflow", "w", "--challenger", "a=b", "--margin", "0.1",
                                "--exclude", "x", "y", "--exclude", "z"])
@@ -203,18 +205,22 @@ def test_promote_with_the_options_writes_no_file(demo, capsys):
 def test_the_spec_and_changelog_state_v1_755():
     design = (ROOT / "DESIGN.md").read_text(encoding="utf-8")
     status = design.splitlines()[2]
-    assert status.startswith("Status: v1.755, 2026-12-01 (v1.755, spec, code and tests: `promote --workflow` takes "
-                             "`--policy FILE` and `--exclude MODEL`, as `select-workflow` does, ")
+    # it led until v1.756 (row GATE2), whose clause comes first
+    assert status.startswith("Status: v1.756, 2026-12-01 (v1.756, ")
+    assert status.count("(row GATE2); v1.755, spec, code and tests: `promote --workflow` takes "
+                        "`--policy FILE` and `--exclude MODEL`, as `select-workflow` does, ") == 1
     assert status.count("(row CHAIN7); v1.754, ") == 1 and "; v1.750, " not in status
-    assert status.endswith("(row DOC59a); earlier versions are in CHANGELOG.md)")
+    assert status.endswith("(row DOC59b); earlier versions are in CHANGELOG.md)")
     ten = design[design.index("\n## 10. CLI"):design.index("\n## 11. Demo")]
     start = ten.index("\n- v1.755 `promote --workflow W --workflows FILE --results RESULTS --current STEP=ROUTE,... "
                       "--challenger STEP=ROUTE,... --margin M [--alpha A] [--exclude MODEL ...] [--policy FILE] "
                       "[--registry PATH] [--tasks PATH] [--stats PATH] [--json]` (row CHAIN7, SCOUT iter 620; ")
     assert ten.index("\n- v1.749 `promote --workflow W ") < start
-    mine = ten[start:ten.index("\n- `report --log PATH [--by KEY]")]
+    mine = ten[start:ten.index("\n- v1.756 `promote --task T ")]  # v1.756 (row GATE2) follows it
     for kept in ("read as `select-workflow` reads them (v1.740)", "no ID is checked against the registry",
-                 "`error: --task pairs a task's routes, so it takes no FLAG`", "until row GATE2",
+                 "`error: --task pairs a task's routes, so it takes no FLAG`",
+                 "until row GATE2 gives the task form a policy and exclusions (v1.756).",
+                 "until v1.756 gives both forms the options and restates both lines.",
                  "v1.749's up to and including the registry, then the `--policy` file",
                  "then the screen, then v1.749's rule, then v1.745's admission, then the pairing",
                  "`Router._screen_rule`", "`excluded_model`, `policy_excluded`, `region_unavailable` or `zdr_required`",
@@ -224,13 +230,14 @@ def test_the_spec_and_changelog_state_v1_755():
                  "the first step's reason given when both steps are barred",  # review iter-626 should-fix 2
                  "`--policy` without `--registry` reads the packaged registry", "so README is unchanged",
                  "  - Tests (tests/test_promote_workflow_policy.py): ",
-                 "  - Not in this version: `promote --task --policy FILE --exclude MODEL` (row GATE2)."):
+                 "  - Not in this version: `promote --task --policy FILE --exclude MODEL` (row GATE2, which v1.756 "
+                 "adds)."):
         assert mine.count(kept) == 1, kept
     for line in [status] + mine.splitlines():
         assert line.isascii() and len(line.encode("utf-8")) <= 6_000
     v745 = ten[ten.index("\n- v1.745 `promote --workflow W "):ten.index("\n- v1.749 `promote --workflow W ")]
     for restated in ("a given `--workflows`, `--results` or `--current` (then `--exclude` and `--policy`, from "
-                     "v1.755), the first in that order",  # review iter-626 nit 1: v1.755 named once
+                     "v1.755 until v1.756), the first in that order",  # review iter-626 nit 1; row GATE2
                      "until v1.755 passes `--policy` and `--exclude` to 4.8 v1.739's screen of it; "):
         assert v745.count(restated) == 1, restated
     v749 = ten[ten.index("\n- v1.749 `promote --workflow W "):start]
@@ -240,7 +247,8 @@ def test_the_spec_and_changelog_state_v1_755():
     assert five.count("that no policy or exclusion screens the challenger (10 v1.745's stated limits; from 10 v1.755 "
                       "`--policy` and `--exclude` do)") == 1
     changelog = (ROOT / "CHANGELOG.md").read_text(encoding="utf-8").rstrip("\n").splitlines()
-    assert changelog[-1].startswith("- v1.755 (2026-12-01): spec, code and tests (10, row CHAIN7). `promote "
+    # from v1.756 (row GATE2) each changelog line below is one further from the end
+    assert changelog[-2].startswith("- v1.755 (2026-12-01): spec, code and tests (10, row CHAIN7). `promote "
                                     "--workflow` takes `--policy FILE` and `--exclude MODEL`, ")
-    assert changelog[-1].isascii() and len(changelog[-1].encode("utf-8")) <= 600
-    assert changelog[-2].startswith("- v1.754 (2026-12-01): ")
+    assert changelog[-2].isascii() and len(changelog[-2].encode("utf-8")) <= 600
+    assert changelog[-3].startswith("- v1.754 (2026-12-01): ")
