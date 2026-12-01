@@ -21,8 +21,8 @@ from .procedures import Procedure
 from .providers import Provider, ProviderError
 from .router import (NoModelClearsBar, Policy, RouteDecision, Router, WorkflowDecision, _check_pin,
                      _check_prompt_tokens)
-from .tasks import Workflow
 from .stats import _SIDE_TOTALS
+from .tasks import Workflow
 
 
 @dataclass(frozen=True)

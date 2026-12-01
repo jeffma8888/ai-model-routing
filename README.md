@@ -660,7 +660,7 @@ step_bound_product multiplies each step's own bound: a diagnostic of independenc
 
 Before a cheaper combination replaces the pick, give each run its input's ID as `run.run_line(correct, item=ID)`. Then `promote --workflow WORKFLOW --workflows FILE --results RESULTS --current STEP=ROUTE,... --challenger STEP=ROUTE,... --margin M` sets the challenger against the current combination on the items both ran, reads `cheaper` from each one's mean cost per run in RESULTS, and prints `promote`, `hold` or `insufficient_overlap`, writing no file; it exits 3 when the workflow does not admit the challenger on the `--stats` file (`DESIGN.md` 10).
 
-A workflows file may name, as `checks`, the earlier step each step checks. Unless the checking task sets `independent_of_generator` false, `select-workflow` then refuses a combination whose two routes share a model or family, and `Executor.call_workflow(decision, step_messages, workflow=W)` refuses a checking route on the model that answered the checked step or its family, and its fallbacks skip them (`DESIGN.md` 4.8 and 7).
+A workflows file may name, as `checks`, the earlier step each step checks. Unless the checking task sets `independent_of_generator` false, `select-workflow` then refuses a combination whose two routes share a model or family, and `Executor.call_workflow(decision, step_messages, workflow=W)` refuses such a chosen combination before any call, then a checking route on the model that answered the checked step or its family, and its fallbacks skip them (`DESIGN.md` 4.8 and 7).
 
 ## Evidence: held-out results on public data
 

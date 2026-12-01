@@ -293,7 +293,7 @@ def test_the_spec_changelog_and_note_state_v1_745():
     # until v1.748: v1.747 (row CHAIN6a) to v1.743; from v1.748 (row CHAIN6b) v1.748 to v1.744
     assert re.findall(r"(?:\(|; )(v1\.\d+), ", status) == ["v1.748", "v1.747", "v1.746", "v1.745", "v1.744"]
     # until v1.747: from v1.746 (row CHAIN4d) v1.741's clause had left the line, which v1.742's (row CHAIN5) ended
-    assert status.endswith("(row CHAIN4c); earlier versions are in CHANGELOG.md)")  # from v1.747 (row CHAIN6a) v1.743's ends it
+    assert status.endswith("(row CHAIN4c); earlier versions are in CHANGELOG.md)")  # from v1.748 (row CHAIN6b) v1.744's ends it
     ten = design[design.index("\n## 10. CLI"):design.index("\n## 11. Demo")]
     start = ten.index("\n- v1.745 `promote --workflow W --workflows FILE --results RESULTS --current STEP=ROUTE,... "
                       "--challenger STEP=ROUTE,... --margin M [--alpha A] [--tasks PATH] [--stats PATH] [--json]` "

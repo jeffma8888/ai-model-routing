@@ -274,7 +274,7 @@ def test_design_changelog_and_note_state_v1_738():
     # ends it
     assert "v1.738, docs and tests: README's paragraph on " not in status and "(row DOC57)" not in status
     # until v1.747: from v1.746 (row CHAIN4d) v1.741's clause had left the line, which v1.742's (row CHAIN5) ended
-    assert status.endswith("(row CHAIN4c); earlier versions are in CHANGELOG.md)")  # from v1.747 (row CHAIN6a) v1.743's ends it
+    assert status.endswith("(row CHAIN4c); earlier versions are in CHANGELOG.md)")  # from v1.748 (row CHAIN6b) v1.744's ends it
     assert status.isascii() and len(status.encode("utf-8")) <= 6_000
     changelog = read("CHANGELOG.md").rstrip("\n").splitlines()
     # from v1.739 (row CHAIN3a) v1.738's line is the one before the last; from v1.740 (row CHAIN3b) the third last;

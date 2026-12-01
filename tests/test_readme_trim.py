@@ -571,7 +571,7 @@ ADDED_V1_746 = 556 + 2
 # v1.748 (row CHAIN6b): the paragraph on `checks` follows v1.746's and ends WORKFLOWS, so each byte pin of WORKFLOWS
 # takes it out too (tests/test_call_workflow_checks.py checks its claims)
 CHECKS_LEAD_V1_748 = "A workflows file may name, as `checks`, the earlier step each step checks. "
-ADDED_V1_748 = 428 + 2
+ADDED_V1_748 = 476 + 2  # 428 + 2 until review iter-618 should-fix 2
 CLAUSE_V1_724 = "and no policy, region, exclusion or registry screens a combination ("
 CLAUSE_V1_739 = "and only `Router.select_workflow` screens by policy or exclusion ("
 # v1.740 (row CHAIN3b): the command takes `--policy` and `--exclude`, and the clause is restated in as many bytes,
@@ -3095,7 +3095,7 @@ def test_the_v1_727_move_leaves_the_section_within_26000_bytes():
     # v1.746 (row CHAIN4d): the paragraph on paired whole runs follows, ADDED_V1_746 bytes
     # v1.748 (row CHAIN6b): the paragraph on `checks` follows that one, ADDED_V1_748 bytes
     assert size(text, WORKFLOWS) - ADDED_V1_737 - GROWN_V1_738 - GROWN_V1_739 - ADDED_V1_746 - ADDED_V1_748 == WORKFLOWS_V1_727 == len(WORKFLOWS) + 2 + MOVED_V1_727
-    assert size(text, WORKFLOWS) == 4_749 <= WORKFLOWS_CAP == 5_000  # 4,319 from v1.746 to v1.747
+    assert size(text, WORKFLOWS) == 4_797 <= WORKFLOWS_CAP == 5_000  # 4,319 from v1.746 to v1.747
 
 
 def test_the_v1_727_text_moved_byte_for_byte_right_after_the_section():
@@ -3193,12 +3193,12 @@ def test_the_v1_728_room_holds_three_paragraphs_and_no_second_example():
     # from v1.739 (row CHAIN3a) the v1.724 clause restated gives back 2 bytes (GROWN_V1_739)
     # from v1.746 (row CHAIN4d) CHAIN4's paragraph takes ADDED_V1_746, and one more of 602 still fits (CHAIN3 wrote
     # no paragraph), but no transcript: row DOC59's states a higher cap in 5.2 first
-    # from v1.748 (row CHAIN6b) CHAIN6's paragraph takes ADDED_V1_748 of the 681, so 251 are left: no paragraph
+    # from v1.748 (row CHAIN6b) CHAIN6's paragraph takes ADDED_V1_748 of the 681, so 203 are left: no paragraph
     # of 602 and no transcript (5.2 v1.748)
     assert (WORKFLOWS_CAP - size(text, WORKFLOWS) + ADDED_V1_737 + GROWN_V1_738 + GROWN_V1_739 + ADDED_V1_746
             + ADDED_V1_748 == WORKFLOWS_CAP - WORKFLOWS_V1_727 == WORKFLOWS_ROOM_V1_728)
     assert WORKFLOWS_CAP - size(text, WORKFLOWS) + ADDED_V1_748 == 681 >= (LATER_ROWS_V1_728 - 2) * (WORKFLOW_CAP_V1_724 + 2)
-    assert WORKFLOWS_CAP - size(text, WORKFLOWS) == 251 < WORKFLOW_CAP_V1_724 + 2
+    assert WORKFLOWS_CAP - size(text, WORKFLOWS) == 203 < WORKFLOW_CAP_V1_724 + 2
     one = WORKFLOW_CAP_V1_724 + 2
     assert LATER_ROWS_V1_728 * one == 1_806 <= WORKFLOWS_ROOM_V1_728 < (LATER_ROWS_V1_728 + 1) * one
     assert MOVED_EXAMPLE_V1_727 == 2_533 > WORKFLOWS_ROOM_V1_728

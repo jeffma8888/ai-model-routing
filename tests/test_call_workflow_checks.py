@@ -217,6 +217,66 @@ def test_a_bad_workflow_is_refused_before_any_id(workflow, message):
     assert drawn == [] and provider.calls == [] and monitor.records == []
 
 
+# ---- three steps: the third checks the first, the second checks none (review iter-618 should-fix 1) ---------
+
+WF3 = Workflow("triple", ["extract", "summarize", "check"], 0.5, checks={"check": "extract"})
+MESSAGES3 = dict(MESSAGES, summarize=[{"role": "user", "content": "sum the fields"}])
+
+
+def router3():
+    r = router()
+    r.stats.add_workflow_runs("triple", (("extract", "f/a"), ("summarize", "f/d"), ("check", "f/c")), 40, 40, 0.4)
+    for model in ("f/a", "f/d", "f/c"):
+        r.stats.add("summarize", model, 40, 40)
+    r.tasks["summarize"] = Task("summarize", bar=0.8, min_samples=30, max_fallbacks=1)
+    return r
+
+
+def decision3(r, routes):
+    d = r.select_workflow(WF3)
+    return dataclasses.replace(d, chosen=dataclasses.replace(d.chosen, routes=routes))
+
+
+def test_in_three_steps_the_checking_step_gets_the_checked_steps_answer_not_the_one_before_it():
+    r = router3()
+    ex, provider, _, _ = executor(r)
+    run = ex.call_workflow(decision3(r, (("extract", "f/a"), ("summarize", "f/d"), ("check", "f/c"))), MESSAGES3,
+                           workflow=WF3)
+    # the generator is extract's f/a, so f/a and f/a-mini are left out; summarize's f/d would leave f/d out instead
+    assert [model for model, _ in provider.calls] == ["f/a", "f/d", "f/c", "f/d"]
+    assert run.results[2].decision.fallbacks == ("f/d",) and run.routes[2] == ("check", "f/d")
+
+
+def test_in_three_steps_a_step_that_checks_none_gets_no_generator():
+    def fc_both(messages):
+        raise ProviderError("f/c cannot serve this step")
+
+    r = router3()
+    ex, provider, _, _ = executor(r, dict(SCRIPT, **{"f/c": fc_both}))
+    run = ex.call_workflow(decision3(r, (("extract", "f/a"), ("summarize", "f/c"), ("check", "f/c"))), MESSAGES3,
+                           workflow=WF3)
+    # summarize checks none, so its fallback is its cheapest ranked route, f/a, the model extract answered on
+    assert run.results[1].decision.fallbacks == ("f/a",) and run.routes[1] == ("summarize", "f/a")
+    assert [model for model, _ in provider.calls] == ["f/a", "f/c", "f/a", "f/c", "f/d"]
+    assert run.results[2].decision.fallbacks == ("f/d",) and run.failed_step is None
+
+
+def test_the_four_checks_run_in_their_order_and_the_pair_after_the_policy_screen():
+    r = router()
+    ex, provider, monitor, drawn = executor(r)
+    shared = decision(router(), (("extract", "f/a"), ("check", "f/a")))   # the pair refuses it with generator
+    with pytest.raises(ValueError, match="under this run's policy or exclusions"):  # review iter-618 nit 3
+        ex.call_workflow(shared, MESSAGES, exclude_models=["f/a"], workflow=WF)
+    with pytest.raises(ValueError, match="is not the decision's workflow"):   # the id before the steps
+        ex.call_workflow(shared, MESSAGES, workflow=Workflow("other", ["check", "extract"], 0.5))
+    with pytest.raises(ValueError, match="has the steps"):                    # the steps before the pair
+        ex.call_workflow(shared, MESSAGES,
+                         workflow=Workflow("review", ["extract", "check", "x"], 0.5, checks={"check": "extract"}))
+    with pytest.raises(ValueError, match="is generator for step 'extract'"):
+        ex.call_workflow(shared, MESSAGES, workflow=WF)
+    assert drawn == [] and provider.calls == [] and monitor.records == []
+
+
 def test_the_workflow_checks_come_after_v1_742s_and_before_the_step_messages_check():
     r = router()
     ex, *_ = executor(r)
@@ -234,11 +294,12 @@ def test_the_signature_gains_keyword_only_workflow_last():
 
 # ---- the spec, CHANGELOG line, README paragraph and note ----------------------------------------------------
 
+# review iter-618 should-fix 2: it names both refusals, the chosen combination's before any call and a pin's after
 PARAGRAPH = ("A workflows file may name, as `checks`, the earlier step each step checks. Unless the checking task sets "
              "`independent_of_generator` false, `select-workflow` then refuses a combination whose two routes share a "
-             "model or family, and `Executor.call_workflow(decision, step_messages, workflow=W)` refuses a checking "
-             "route on the model that answered the checked step or its family, and its fallbacks skip them "
-             "(`DESIGN.md` 4.8 and 7).")
+             "model or family, and `Executor.call_workflow(decision, step_messages, workflow=W)` refuses such a "
+             "chosen combination before any call, then a checking route on the model that answered the checked step "
+             "or its family, and its fallbacks skip them (`DESIGN.md` 4.8 and 7).")
 
 
 def read(name):
@@ -247,12 +308,12 @@ def read(name):
 
 def test_readme_ends_its_workflow_section_with_the_paragraph_on_checks():
     text = read("README.md")
-    assert len(PARAGRAPH.encode("utf-8")) == 428 and text.count(PARAGRAPH) == 1
+    assert len(PARAGRAPH.encode("utf-8")) == 476 and text.count(PARAGRAPH) == 1
     section = text[text.index("\n" + WORKFLOWS + "\n"):]
     section = section[:section.index("\n## ", 1)]
     paragraphs = [p for p in section.strip("\n").split("\n\n")]
     assert paragraphs[-1] == PARAGRAPH and paragraphs[-2].startswith(PAIRED_LEAD_V1_746)
-    assert size(text, WORKFLOWS) == 4_319 + 428 + 2 == 4_749 <= WORKFLOWS_CAP == 5_000
+    assert size(text, WORKFLOWS) == 4_319 + 476 + 2 == 4_797 <= WORKFLOWS_CAP == 5_000
     assert "\u2014" not in PARAGRAPH and "\u2013" not in PARAGRAPH and PARAGRAPH.isascii()
     # each claim on the library: the field, the flag's default, the keyword and the reasons
     assert [f.name for f in dataclasses.fields(Workflow)][-1] == "checks"
@@ -282,7 +343,7 @@ def test_design_changelog_and_note_state_v1_748():
                       "v1.748).") == 1
     five = design[design.index("\n### 5.2 "):design.index("\n### 5.3 ")]
     assert five.count("\n- v1.748 README checks (row CHAIN6b, ") == 1
-    assert five.count("The paragraph is 428 bytes, so with its blank line the section is 4,749 bytes, 251 under its "
+    assert five.count("The paragraph is 476 bytes, so with its blank line the section is 4,797 bytes, 203 under its "
                       "5,000-byte cap") == 1
     for line in (status, mine, five[five.index("\n- v1.748 "):]):
         assert "\u2014" not in line and "\u2013" not in line

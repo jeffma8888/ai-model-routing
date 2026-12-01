@@ -253,8 +253,9 @@ def test_the_spec_changelog_and_note_state_v1_741():
     status = design.splitlines()[2]
     # from v1.742 (row CHAIN5) its clause comes second, after v1.742's, and v1.738's ends the line
     # from v1.743 (row CHAIN4a) third; v1.744 (row CHAIN4c) fourth; v1.745 (row CHAIN4b) fifth, the last; from
-    # v1.746 (row CHAIN4d) it is in CHANGELOG.md alone, and v1.742's (row CHAIN5) ends the line
-    assert status.startswith("Status: v1.748, 2026-11-30 (v1.748, ")  # v1.747 (row CHAIN6a) leads
+    # v1.746 (row CHAIN4d) it is in CHANGELOG.md alone, and v1.742's (row CHAIN5) ends the line; from v1.747 (row
+    # CHAIN6a) v1.743's ends it, and from v1.748 (row CHAIN6b) v1.744's
+    assert status.startswith("Status: v1.748, 2026-11-30 (v1.748, ")  # v1.748 (row CHAIN6b) leads
     assert "; v1.741, " not in status and "(row CHAIN3c)" not in status
     assert status.endswith("(row CHAIN4c); earlier versions are in CHANGELOG.md)")  # from v1.747 (row CHAIN6a) v1.743's
     four = design[design.index("\n### 4.8 "):design.index("\n## 5. Routing")]

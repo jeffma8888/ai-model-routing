@@ -72,14 +72,14 @@ def test_the_section_stays_under_its_cap_with_room_for_one_paragraph_but_no_tran
     assert ADDED_V1_746 == PARAGRAPH_BYTES + 2 == 558
     # from v1.748 (row CHAIN6b) the paragraph on `checks` adds ADDED_V1_748
     assert (size(text, WORKFLOWS) == WORKFLOWS_V1_727 + ADDED_V1_737 + GROWN_V1_738 + GROWN_V1_739 + ADDED_V1_746
-            + ADDED_V1_748 == 3_761 + 558 + 430 == 4_749 <= WORKFLOWS_CAP == 5_000)
+            + ADDED_V1_748 == 3_761 + 558 + 478 == 4_797 <= WORKFLOWS_CAP == 5_000)
     assert cap_problems(text, WORKFLOWS_CAP, WORKFLOWS) == []
     room, one = WORKFLOWS_CAP - size(text, WORKFLOWS), WORKFLOW_CAP_V1_724 + 2
     # one more paragraph fits, but no transcript of the v1.725 `select-workflow` one's size (row DOC59's)
     start = text.index("```text\n$ model-routing select-workflow ")
     transcript = len(text[start:text.index("\n```\n", start) + 5].encode("utf-8")) + 1   # with its blank line
-    # until v1.748 one more paragraph fit in the 681; from v1.748 (row CHAIN6b) CHAIN6's took 430 of them
-    assert room + ADDED_V1_748 == 681 and room == 251 < one == 602 <= 681 < transcript == 1_136
+    # until v1.748 one more paragraph fit in the 681; from v1.748 (row CHAIN6b) CHAIN6's took 478 of them
+    assert room + ADDED_V1_748 == 681 and room == 203 < one == 602 <= 681 < transcript == 1_136
     # the production section keeps v1.733's bytes
     assert size(text, PRODUCTION) == 26_724
 
