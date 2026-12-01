@@ -128,12 +128,15 @@ def test_options_that_bar_no_step_route_keep_v1_749_s_bytes(demo, capsys, extra,
 
 def test_the_current_combination_is_not_screened(demo, capsys):
     """atlas-mid at both steps against a current that runs birch-nano: on the workflow without checks it is
-    admitted, and excluding the current's model changes nothing."""
+    admitted, and excluding the current's model refuses nothing; from v1.760 (row CHAIN9) the output names the
+    screen's reason as `current_refused`, every other key kept (tests/test_promote_current_refused.py)."""
     argv = base(demo, BOTH_MID, current=NANO_MID, workflows="workflows.json")
     code, out, err = run(capsys, argv + ["--json"])
-    assert (code, err) == (0, "") and json.loads(out)["pairs"] == 60
-    assert run(capsys, argv + ["--json", "--exclude", NANO]) == (0, out, "")
-    assert run(capsys, argv + ["--json"] + policy(demo, "birch-out")) == (0, out, "")
+    assert (code, err) == (0, "") and json.loads(out)["pairs"] == 60 and "current_refused" not in json.loads(out)
+    for rules, reason in ((["--exclude", NANO], "excluded_model"), (policy(demo, "birch-out"), "policy_excluded")):
+        code, refused_out, err = run(capsys, argv + ["--json"] + rules)
+        shown = json.loads(refused_out)
+        assert (code, err) == (0, "") and shown.pop("current_refused") == reason and shown == json.loads(out)
 
 
 def test_policy_without_registry_fails_closed_on_the_packaged_registry(demo, capsys):
@@ -206,12 +209,12 @@ def test_the_spec_and_changelog_state_v1_755():
     design = (ROOT / "DESIGN.md").read_text(encoding="utf-8")
     status = design.splitlines()[2]
     # it led until v1.756 (row GATE2), whose clause came first, and from v1.757 (row DOC62) it is third
-    assert status.startswith("Status: v1.759, 2026-12-01 (v1.759, ")
-    assert status.count("(row GATE2); v1.755, spec, code and tests: `promote --workflow` takes "
-                        "`--policy FILE` and `--exclude MODEL`, as `select-workflow` does, ") == 1
+    assert status.startswith("Status: v1.760, 2026-12-01 (v1.760, ")
+    # from v1.760 (row CHAIN9) its clause has left the line for CHANGELOG.md alone
+    assert "; v1.755, " not in status and "(row CHAIN7)" not in status
     assert status.count("(row DOC62); v1.756, ") == 1
     assert "; v1.754, " not in status and "; v1.750, " not in status  # v1.754's left at v1.759 (row CHAIN8)
-    assert status.endswith("(row CHAIN7); earlier versions are in CHANGELOG.md)")
+    assert status.endswith("(row GATE2); earlier versions are in CHANGELOG.md)")
     ten = design[design.index("\n## 10. CLI"):design.index("\n## 11. Demo")]
     start = ten.index("\n- v1.755 `promote --workflow W --workflows FILE --results RESULTS --current STEP=ROUTE,... "
                       "--challenger STEP=ROUTE,... --margin M [--alpha A] [--exclude MODEL ...] [--policy FILE] "
@@ -254,7 +257,7 @@ def test_the_spec_and_changelog_state_v1_755():
     # from v1.757 (row DOC62) each changelog line below is one further from the end
     # from v1.758 (row DEMO2) each changelog line below is one further from the end
     # from v1.759 (row CHAIN8) each changelog line below is one further from the end
-    assert changelog[-5].startswith("- v1.755 (2026-12-01): spec, code and tests (10, row CHAIN7). `promote "
+    assert changelog[-6].startswith("- v1.755 (2026-12-01): spec, code and tests (10, row CHAIN7). `promote "
                                     "--workflow` takes `--policy FILE` and `--exclude MODEL`, ")
-    assert changelog[-5].isascii() and len(changelog[-5].encode("utf-8")) <= 600
-    assert changelog[-6].startswith("- v1.754 (2026-12-01): ")
+    assert changelog[-6].isascii() and len(changelog[-6].encode("utf-8")) <= 600
+    assert changelog[-7].startswith("- v1.754 (2026-12-01): ")

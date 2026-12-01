@@ -240,11 +240,11 @@ def test_the_spec_and_changelog_state_v1_756():
     design = (ROOT / "DESIGN.md").read_text(encoding="utf-8")
     status = design.splitlines()[2]
     # it led until v1.757 (row DOC62), whose clause comes first
-    assert status.startswith("Status: v1.759, 2026-12-01 (v1.759, ")
+    assert status.startswith("Status: v1.760, 2026-12-01 (v1.760, ")
     assert status.count("(row DOC62); v1.756, spec, code and tests: `promote --task` takes "
                         "`--policy FILE` and `--exclude MODEL`, as `select` does, ") == 1
-    assert status.count("(row GATE2); v1.755, ") == 1 and "; v1.751, " not in status
-    assert status.endswith("(row CHAIN7); earlier versions are in CHANGELOG.md)")
+    assert "; v1.755, " not in status and "; v1.751, " not in status  # v1.755's left at v1.760 (row CHAIN9)
+    assert status.endswith("(row GATE2); earlier versions are in CHANGELOG.md)")
     assert status.isascii() and len(status.encode("utf-8")) <= 6_000
     ten = design[design.index("\n## 10. CLI"):design.index("\n## 11. Demo")]
     start = ten.index("\n- v1.756 `promote --task T --challenger ROUTE --margin M --outcomes FILE [--slice S] "
@@ -252,7 +252,8 @@ def test_the_spec_and_changelog_state_v1_756():
                       "[--policy FILE] [--registry PATH] [--tasks PATH] [--stats PATH] [--priors PATH] [--json]` "
                       "(row GATE2, SCOUT iter 620; ")
     assert ten.index("\n- v1.755 `promote --workflow W ") < start
-    mine = ten[start:ten.index("\n- `report --log PATH [--by KEY]")]
+    mine = ten[start:ten.index("\n- v1.760 `promote --workflow`'s `current_refused` line")]  # v1.760 (row CHAIN9) follows
+    assert ten.index("\n- v1.760 `promote --workflow`'s") < ten.index("\n- `report --log PATH [--by KEY]")
     for kept in ("read by the task form as `select` reads its own (v1.625)", "`error: unknown model: 'ID'`",
                  "covers `--workflows`, `--results` and `--current` alone",
                  "then each `--exclude` ID in the order given, then the `--policy` file",
@@ -282,7 +283,7 @@ def test_the_spec_and_changelog_state_v1_756():
     # from v1.757 (row DOC62) each changelog line below is one further from the end
     # from v1.758 (row DEMO2) each changelog line below is one further from the end
     # from v1.759 (row CHAIN8) each changelog line below is one further from the end
-    assert changelog[-4].startswith("- v1.756 (2026-12-01): spec, code and tests (10, row GATE2). `promote --task` "
+    assert changelog[-5].startswith("- v1.756 (2026-12-01): spec, code and tests (10, row GATE2). `promote --task` "
                                     "takes `--policy FILE` and `--exclude MODEL`, read as `select` reads them, ")
-    assert changelog[-4].isascii() and len(changelog[-4].encode("utf-8")) <= 600
-    assert changelog[-5].startswith("- v1.755 (2026-12-01): ")
+    assert changelog[-5].isascii() and len(changelog[-5].encode("utf-8")) <= 600
+    assert changelog[-6].startswith("- v1.755 (2026-12-01): ")

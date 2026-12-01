@@ -295,9 +295,9 @@ def test_the_spec_changelog_and_note_state_v1_745():
     # (row DEMO1) it has left the line, so it is in CHANGELOG.md alone
     assert "; v1.745, " not in status and "(row CHAIN4b)" not in status
     # until v1.750: v1.749 (row CHAIN6c) to v1.745; v1.750 (row DEMO1) to v1.746 until v1.751; from v1.751 (row DOC59a) v1.751 to v1.747; from v1.752 (row DOC59b) v1.752 to v1.748, from v1.753 (row DOC60) v1.753 to v1.749, from v1.754 (row DOC61) v1.754 to v1.750, from v1.755 (row CHAIN7) v1.755 to v1.751 and from v1.756 (row GATE2) v1.756 to v1.752
-    assert re.findall(r"(?:\(|; )(v1\.\d+), ", status) == ["v1.759", "v1.758", "v1.757", "v1.756", "v1.755"]
+    assert re.findall(r"(?:\(|; )(v1\.\d+), ", status) == ["v1.760", "v1.759", "v1.758", "v1.757", "v1.756"]
     # until v1.747: from v1.746 (row CHAIN4d) v1.741's clause had left the line, which v1.742's (row CHAIN5) ended
-    assert status.endswith("(row CHAIN7); earlier versions are in CHANGELOG.md)")  # v1.746's from v1.750 (row DEMO1), v1.747's from v1.751, v1.748's from v1.752 (row DOC59b), v1.749's from v1.753 (row DOC60), v1.750's from v1.754 (row DOC61), v1.751's from v1.755 (row CHAIN7), v1.752's from v1.756 (row GATE2), v1.753's from v1.757 (row DOC62), v1.754's from v1.758 (row DEMO2), v1.755's from v1.759 (row CHAIN8)
+    assert status.endswith("(row GATE2); earlier versions are in CHANGELOG.md)")  # v1.746's from v1.750 (row DEMO1), v1.747's from v1.751, v1.748's from v1.752 (row DOC59b), v1.749's from v1.753 (row DOC60), v1.750's from v1.754 (row DOC61), v1.751's from v1.755 (row CHAIN7), v1.752's from v1.756 (row GATE2), v1.753's from v1.757 (row DOC62), v1.754's from v1.758 (row DEMO2), v1.755's from v1.759 (row CHAIN8)
     ten = design[design.index("\n## 10. CLI"):design.index("\n## 11. Demo")]
     start = ten.index("\n- v1.745 `promote --workflow W --workflows FILE --results RESULTS --current STEP=ROUTE,... "
                       "--challenger STEP=ROUTE,... --margin M [--alpha A] [--tasks PATH] [--stats PATH] [--json]` "
@@ -336,11 +336,11 @@ def test_the_spec_changelog_and_note_state_v1_745():
     # from v1.757 (row DOC62) each changelog line below is one further from the end
     # from v1.758 (row DEMO2) each changelog line below is one further from the end
     # from v1.759 (row CHAIN8) each changelog line below is one further from the end
-    assert changelog[-15].startswith("- v1.745 (2026-11-30): spec, code and tests (10, row CHAIN4b). `promote "
+    assert changelog[-16].startswith("- v1.745 (2026-11-30): spec, code and tests (10, row CHAIN4b). `promote "
                                     "--workflow W --workflows FILE --results RESULTS --current PAIRS --challenger PAIRS --margin M`, each "
                                     "PAIRS `STEP=ROUTE` pairs joined by commas, prints ")  # no `...`: test_changelog_file.py counts each `. ` as a sentence end
-    assert changelog[-15].isascii() and len(changelog[-15].encode("utf-8")) <= 600
-    assert changelog[-16].startswith("- v1.744 (2026-11-30): ")
+    assert changelog[-16].isascii() and len(changelog[-16].encode("utf-8")) <= 600
+    assert changelog[-17].startswith("- v1.744 (2026-11-30): ")
     note = (ROOT / "research" / "production-lessons.md").read_text(encoding="utf-8")
     assert note.count("so a challenger combination is checked against the pick on paired whole runs, and from "
                       "v1.745 `model-routing promote --workflow` runs that check from the command line. "

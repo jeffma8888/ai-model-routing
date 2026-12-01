@@ -142,8 +142,9 @@ def test_the_spec_states_v1_759():
     assert "the section keeps its 8,518 bytes of its 9,000" in readme
     assert design.index("### 5.2 ") < design.index(readme) < design.index("## 6. ")
     status = design.splitlines()[2]
-    assert status.startswith("Status: v1.759, 2026-12-01 (v1.759, spec, code, docs and tests: ")
+    # from v1.760 (row CHAIN9) its clause comes second, right after v1.760's
+    assert status.count("(row CHAIN9); v1.759, spec, code, docs and tests: ") == 1
     changelog = (ROOT / "CHANGELOG.md").read_text(encoding="utf-8").rstrip("\n").splitlines()
-    assert changelog[-1].startswith("- v1.759 (2026-12-01): spec, code, docs and tests (4.8, 5.2, row CHAIN8). ")
-    for text in (mine, readme, status, changelog[-1]):
+    assert changelog[-2].startswith("- v1.759 (2026-12-01): spec, code, docs and tests (4.8, 5.2, row CHAIN8). ")
+    for text in (mine, readme, status, changelog[-2]):
         assert text.isascii() and "\u2014" not in text and "\u2013" not in text

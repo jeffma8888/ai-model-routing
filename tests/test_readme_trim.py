@@ -660,12 +660,37 @@ EXCLUDE_ERROR_V1_759 = ("error: no combination of workflow 'demo_review' is admi
 GROWN_V1_759 = (len(EXCLUDE_CLAUSE_V1_759) - len(EXCLUDE_CLAUSE_V1_752) + len(EXCLUDE_ERROR_V1_759)
                 - len(EXCLUDE_ERROR_V1_752))
 README_SHA256_V1_758 = "b2a1605c5f38058d3ba4bc8446c667b50346c80ebc43394177b05289a5b8ce1c"  # 59d0f3a's README.md
+# v1.760 (row CHAIN9): `promote --workflow` names the rules' first reason for a refused current (10 v1.760), so
+# v1.758's transcript gains CURRENT_REFUSED_LINE_V1_760 right after its `current` line, 32 bytes, and its sentence's
+# clause on the unchecked current is restated 32 bytes shorter, both in place; the section keeps its bytes, so no
+# byte pin of WORKFLOWS changes (GROWN_V1_760 is 0), and without_v1_759 reads through without_v1_760, which puts
+# v1.758's two back (tests/test_promote_current_refused.py checks the restated sentence and transcript)
+DEMO_PROMOTE_CLAUSE_V1_758 = ": `promote` does not check the current, though `select-workflow` refuses it as `generator`."
+DEMO_PROMOTE_CLAUSE_V1_760 = "; `current_refused` names why `select-workflow` refuses it."
+CURRENT_REFUSED_LINE_V1_760 = "current_refused:      generator\n"
+DEMO_PROMOTE_CURRENT_V1_758 = "current:              demo_extract=demo/atlas-mid, demo_verify=demo/atlas-mid\n"
+GROWN_V1_760 = len(DEMO_PROMOTE_CLAUSE_V1_760) - len(DEMO_PROMOTE_CLAUSE_V1_758) + len(CURRENT_REFUSED_LINE_V1_760)
+README_SHA256_V1_759 = "7e3b29c8343937b785bd5c16465495f4ac179ac9b671b93b4c3ec6d970aad3d5"  # 86155f2's README.md
+
+
+def without_v1_760(text):
+    """`text` with v1.758's sentence and transcript as v1.759 left them (row CHAIN9): the sentence's clause back to
+    DEMO_PROMOTE_CLAUSE_V1_758 and the transcript less CURRENT_REFUSED_LINE_V1_760; on the README, v1.759's bytes
+    (README_SHA256_V1_759)."""
+    new = DEMO_PROMOTE_COMMAND_V1_758 + "\nworkflow:             demo_review\n" + DEMO_PROMOTE_CURRENT_V1_758 + \
+        CURRENT_REFUSED_LINE_V1_760
+    assert text.count(DEMO_PROMOTE_CLAUSE_V1_760) == 1 and text.count(new) == 1
+    assert DEMO_PROMOTE_CLAUSE_V1_758 not in text and text.count(CURRENT_REFUSED_LINE_V1_760) == 1
+    text = text.replace(DEMO_PROMOTE_CLAUSE_V1_760, DEMO_PROMOTE_CLAUSE_V1_758, 1)
+    return text.replace(new, new[:-len(CURRENT_REFUSED_LINE_V1_760)], 1)
 
 
 def without_v1_759(text):
     """`text` with v1.752's sentence and transcript as v1.758 left them (row CHAIN8): its last clause back to
     EXCLUDE_CLAUSE_V1_752 and its error line back to EXCLUDE_ERROR_V1_752; on the README, v1.758's bytes
-    (README_SHA256_V1_758)."""
+    (README_SHA256_V1_758); from v1.760 with v1.758's sentence and transcript as v1.759 left them too
+    (without_v1_760, row CHAIN9)."""
+    text = without_v1_760(text)
     new = ", " + EXCLUDE_CLAUSE_V1_759 + "\n\n```text\n" + EXCLUDE_COMMAND_V1_752 + "\n" + EXCLUDE_ERROR_V1_759 + "\n"
     old = ", " + EXCLUDE_CLAUSE_V1_752 + "\n\n```text\n" + EXCLUDE_COMMAND_V1_752 + "\n" + EXCLUDE_ERROR_V1_752 + "\n"
     assert text.count(new) == 1 and text.count(EXCLUDE_ERROR_V1_759) == 1 and EXCLUDE_ERROR_V1_752 not in text

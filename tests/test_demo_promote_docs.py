@@ -2,7 +2,9 @@
 `item`, run i of every combination answering `doc-<i + 1>`, so `promote --workflow` pairs the demo's combinations on
 all 60 items, where on the demo's files it exited 2; README's `## Route each step of a workflow` ends, right after
 v1.757's paragraph, with a sentence and a transcript of `promote --workflow` setting the pick against `demo/atlas-mid`
-at both steps, `promote` at a margin of 0.1. Every other README byte keeps v1.757's.
+at both steps, `promote` at a margin of 0.1. Every other README byte keeps v1.757's. From v1.760 (row CHAIN9) the
+transcript names the current's refusal and the sentence's clause on it is restated, so the tests here read
+README.md through without_v1_760 (tests/test_promote_current_refused.py checks the restated two).
 """
 
 import hashlib
@@ -17,7 +19,7 @@ from test_readme_production import cap_problems, paragraphs
 from test_readme_trim import (ADDED_V1_757, ADDED_V1_758, DEMO_PROMOTE_BLOCK_V1_758, DEMO_PROMOTE_BYTES_V1_758,
                               DEMO_PROMOTE_COMMAND_V1_758, DEMO_PROMOTE_LEAD_V1_758, PRODUCTION,
                               PROMOTE_RULES_LEAD_V1_757, README_SHA256_V1_754, README_SHA256_V1_757, WORKFLOWS,
-                              WORKFLOWS_CAP, size, subsection, without_v1_757, without_v1_758)
+                              WORKFLOWS_CAP, size, subsection, without_v1_757, without_v1_758, without_v1_760)
 
 from model_routing.cli import main
 from model_routing.demo import run_demo
@@ -81,13 +83,14 @@ def calibrated(capsys, monkeypatch, base):
 # ---- the sentence and the transcript, their place and their bytes --------------------------------------------------
 
 def test_the_sentence_and_its_transcript_end_the_section_right_after_v1_757_s_paragraph():
-    text = read("README.md")
+    raw = read("README.md")
+    text = without_v1_760(raw)  # v1.758's sentence and block as v1.759 left them (row CHAIN9)
     found = paragraphs(text, WORKFLOWS)
     [mine] = [p for p in found if p.startswith(DEMO_PROMOTE_LEAD_V1_758)]
     assert mine == SENTENCE and text.count(SENTENCE) == 1
     shown = block(text)
     assert text.count("\n\n" + SENTENCE + "\n\n" + shown + "\n\n## Evidence: held-out results on public data\n") == 1
-    before = paragraphs(without_v1_758(text), WORKFLOWS)
+    before = paragraphs(without_v1_758(raw), WORKFLOWS)
     assert before[-1].startswith(PROMOTE_RULES_LEAD_V1_757) and found.index(mine) == len(before)
     assert len(SENTENCE.encode("utf-8")) == DEMO_PROMOTE_BYTES_V1_758 == 454
     assert len(shown.encode("utf-8")) == DEMO_PROMOTE_BLOCK_V1_758 == 1_063
@@ -101,10 +104,12 @@ def test_the_sentence_and_its_transcript_end_the_section_right_after_v1_757_s_pa
 
 def test_the_transcript_matches_a_fresh_run_byte_for_byte(demo_dir, capsys, monkeypatch):
     base = calibrated(capsys, monkeypatch, demo_dir)
-    shown = block(read("README.md"))
+    shown = block(without_v1_760(read("README.md")))
     body = shown[len("```text\n" + DEMO_PROMOTE_COMMAND_V1_758 + "\n"):-len("```")]
     code, out, err = run(capsys, monkeypatch, base, DEMO_PROMOTE_COMMAND_V1_758[len("$ model-routing "):])
-    assert (code, out, err) == (0, body, "")
+    # from v1.760 (row CHAIN9) a fresh run names the current's refusal right after `current`; v1.758's block lacks it
+    assert out.count("\ncurrent_refused:      generator\n") == 1
+    assert (code, out.replace("\ncurrent_refused:      generator\n", "\n", 1), err) == (0, body, "")
 
 
 # ---- each claim of the sentence, on a fresh demo run ----------------------------------------------------------------
@@ -144,6 +149,7 @@ def test_the_current_is_not_checked_and_at_0_05_it_holds(demo_dir, capsys, monke
     code, out, err = run(capsys, monkeypatch, base, line)
     shown = json.loads(out)
     assert (code, err, shown["decision"], shown["basis"], shown["pairs"]) == (0, "", "hold", None, 60)  # `n/a` in the text form
+    assert shown["current_refused"] == "generator"  # from v1.760 (row CHAIN9) named, still not acted on
     # the same refused combination as challenger exits 3, so the current alone goes unchecked
     swapped = (DEMO_PROMOTE_COMMAND_V1_758[len("$ model-routing "):]
                .replace("--current demo_extract=demo/atlas-mid,demo_verify=demo/atlas-mid", "--current X")
@@ -222,15 +228,15 @@ def test_the_spec_changelog_and_status_state_v1_758():
     assert eleven.count("(row DOC61, 5.2 v1.754); 11 and 5.2 v1.758 add both (row DEMO2)\n") == 1
     status = design.splitlines()[2]
     # from v1.759 (row CHAIN8) its clause comes second, right after v1.759's
-    assert status.startswith("Status: v1.759, 2026-12-01 (v1.759, ")
+    assert status.startswith("Status: v1.760, 2026-12-01 (v1.760, ")
     assert status.count("(row CHAIN8); v1.758, code, docs and tests: the demo's workflow run lines carry an `item`, ") == 1
     assert status.count("where on the demo's files it exited 2 (row DEMO2); v1.757, docs and tests: ") == 1
-    assert re.findall(r"(?:\(|; )(v1\.\d+), ", status) == ["v1.759", "v1.758", "v1.757", "v1.756", "v1.755"]
-    assert status.endswith("(row CHAIN7); earlier versions are in CHANGELOG.md)") and "(row DOC60); " not in status
+    assert re.findall(r"(?:\(|; )(v1\.\d+), ", status) == ["v1.760", "v1.759", "v1.758", "v1.757", "v1.756"]
+    assert status.endswith("(row GATE2); earlier versions are in CHANGELOG.md)") and "(row DOC60); " not in status
     assert status.isascii() and len(status.encode("utf-8")) <= 6_000
     changelog = read("CHANGELOG.md").rstrip("\n").splitlines()
-    assert changelog[-2].startswith("- v1.758 (2026-12-01): code, docs and tests (11, 5.2, row DEMO2). ")
-    assert changelog[-2].count("The section is 8,518 of its 9,000 bytes; every other README byte, the stats file and "
+    assert changelog[-3].startswith("- v1.758 (2026-12-01): code, docs and tests (11, 5.2, row DEMO2). ")
+    assert changelog[-3].count("The section is 8,518 of its 9,000 bytes; every other README byte, the stats file and "
                                "every other demo file keep v1.757's.") == 1
-    assert changelog[-2].isascii() and len(changelog[-2].encode("utf-8")) <= 600
-    assert changelog[-3].startswith("- v1.757 (2026-12-01): ")
+    assert changelog[-3].isascii() and len(changelog[-3].encode("utf-8")) <= 600
+    assert changelog[-4].startswith("- v1.757 (2026-12-01): ")

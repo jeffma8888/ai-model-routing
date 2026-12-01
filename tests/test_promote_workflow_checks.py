@@ -93,10 +93,19 @@ def test_a_challenger_of_the_checked_step_s_family_is_refused_with_generator_fam
 @pytest.mark.parametrize("extra", [[], ["--json"]])
 def test_an_admitted_challenger_is_paired_as_at_v1_745(demo, capsys, extra):
     """birch-nano then atlas-mid: two families, so admitted and paired against atlas-mid at both steps, a current
-    the rule would refuse, with the bytes of a run on the workflows file without checks."""
+    the rule refuses, with the bytes of a run on the workflows file without checks; from v1.760 (row CHAIN9) plus the
+    `current_refused` line or key that names the rule's reason, every other byte kept."""
     code, out, err = run(capsys, base(demo) + extra)
     assert (code, err) == (0, "")
-    assert run(capsys, base(demo, workflows="workflows.json", registry=None) + extra) == (0, out, "")
+    code, plain, err = run(capsys, base(demo, workflows="workflows.json", registry=None) + extra)
+    assert (code, err) == (0, "") and "current_refused" not in plain
+    if extra:
+        shown = json.loads(out)
+        assert shown.pop("current_refused") == "generator" and shown == json.loads(plain)
+    else:
+        line = "current_refused:      generator\n"
+        assert out.count(line) == 1 and out.replace(line, "", 1) == plain
+        assert out.splitlines()[2] == line[:-1] and out.splitlines()[1].startswith("current:              ")
     if not extra:
         assert "decision:             promote\n" in out and "pairs:                60\n" in out
 
@@ -177,11 +186,11 @@ def test_the_spec_and_changelog_state_v1_749():
     # until v1.750 it led; from v1.750 (row DEMO1) it comes second
     # from v1.754 (row DOC61) its clause has left the line, so it is in CHANGELOG.md alone and v1.750's ends it
     # (v1.751's from v1.755, row CHAIN7, and v1.752's from v1.756, row GATE2)
-    assert status.startswith("Status: v1.759, 2026-12-01 (v1.759, ")
+    assert status.startswith("Status: v1.760, 2026-12-01 (v1.760, ")
     assert "; v1.749, spec, code and tests: `promote --workflow` takes " not in status and "(row CHAIN6c)" not in status
     # from v1.753 (row DOC60) v1.748's clause has left the line, so v1.749's ended it until v1.754 (row DOC61)
     assert "; v1.748, " not in status and "(row CHAIN6b)" not in status
-    assert status.endswith("(row CHAIN7); earlier versions are in CHANGELOG.md)")  # v1.751's from v1.755 (row CHAIN7), v1.752's from v1.756 (row GATE2), v1.753's from v1.757 (row DOC62), v1.754's from v1.758 (row DEMO2), v1.755's from v1.759 (row CHAIN8)
+    assert status.endswith("(row GATE2); earlier versions are in CHANGELOG.md)")  # v1.751's from v1.755 (row CHAIN7), v1.752's from v1.756 (row GATE2), v1.753's from v1.757 (row DOC62), v1.754's from v1.758 (row DEMO2), v1.755's from v1.759 (row CHAIN8)
     ten = design[design.index("\n## 10. CLI"):design.index("\n## 11. Demo")]
     start = ten.index("\n- v1.749 `promote --workflow W --workflows FILE --results RESULTS --current STEP=ROUTE,... "
                       "--challenger STEP=ROUTE,... --margin M [--alpha A] [--registry PATH] [--tasks PATH] "
@@ -219,8 +228,8 @@ def test_the_spec_and_changelog_state_v1_749():
     # from v1.757 (row DOC62) each changelog line below is one further from the end
     # from v1.758 (row DEMO2) each changelog line below is one further from the end
     # from v1.759 (row CHAIN8) each changelog line below is one further from the end
-    assert changelog[-11].startswith("- v1.749 (2026-11-30): spec, code and tests (4.8, 10, row CHAIN6c, review "
+    assert changelog[-12].startswith("- v1.749 (2026-11-30): spec, code and tests (4.8, 10, row CHAIN6c, review "
                                     "iter-617 should-fix 1). `promote --workflow` applies 4.8 v1.747's rule to the "
                                     "challenger before its admission, ")
-    assert changelog[-11].isascii() and len(changelog[-11].encode("utf-8")) <= 600
-    assert changelog[-12].startswith("- v1.748 (2026-11-30): ")
+    assert changelog[-12].isascii() and len(changelog[-12].encode("utf-8")) <= 600
+    assert changelog[-13].startswith("- v1.748 (2026-11-30): ")
