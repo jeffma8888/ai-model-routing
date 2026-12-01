@@ -1095,6 +1095,11 @@ def _cmd_delegate(args) -> int:
     print(f"delegate_quality_lb: {fmt(decision.delegate_quality_lb, 3)}")
     if decision.depth is not None:  # DESIGN 13.7 v1.762: a ninth line only for a stated depth
         print(f"depth:               {decision.depth}")
+    # DESIGN 13.7 v1.763: the measured cache counts that priced each path, each only when the decision holds it
+    if decision.inline_cache_counts is not None:
+        print("inline_cache_counts: %d %d" % decision.inline_cache_counts)
+    if decision.delegate_cache_counts is not None:
+        print("delegate_cache_counts: %d %d" % decision.delegate_cache_counts)
     _warn_expired_prices(registry, args.today, used)
     return EXIT_OK
 
