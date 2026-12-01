@@ -11,7 +11,7 @@ from typing import Dict, Iterable, List, Mapping, Optional, Sequence, Tuple, Uni
 
 from .priors import Priors
 from .procedures import Procedure
-from .registry import Registry, _tier_prices
+from .registry import Model, Registry, _tier_prices
 from .stats import Stats, WorkflowCandidate, wilson_lower_bound, workflow_candidates
 from .tasks import Cascade, Task, Workflow, is_slice_name
 
@@ -708,7 +708,8 @@ class Router:
             return replace(candidate, admitted=False, reason=reason)
         return candidate
 
-    def _route_models(self, task: Task, route: str, procedures: Mapping[str, Procedure]):
+    def _route_models(self, task: Task, route: str,
+                      procedures: Mapping[str, Procedure]) -> Optional[Tuple[Model, ...]]:
         """The registry models a step route may call, or None when they cannot be read (DESIGN 4.8
         v1.747): a model itself, a cascade of ``task`` its cheap and strong models, a procedure its
         named model or none."""

@@ -114,6 +114,11 @@ def test_a_mapping_and_its_pairs_are_one_workflow_stored_in_step_order():
     ({"a": "b"}, "is not an earlier step"),
     ({"b": "b"}, "is not an earlier step"),
     ([("c", "a"), ("c", "b")], "names step 'c' twice"),
+    ([("c", "a"), ("c", "z")], "'z' is not a step"),  # two faults: the earlier check's words (review iter-617 nit 2)
+    ([("a", "b"), ("x",)], "pair of a checking step and the step it checks"),
+    ([("a", "b"), ("c", "z")], "'z' is not a step"),
+    ([("c", "a"), ("b", "c")], "is not an earlier step"),
+    ([("a", "c"), ("c", "a"), ("c", "b")], "is not an earlier step"),
 ])
 def test_a_bad_check_is_refused_naming_the_workflow(checks, says):
     with pytest.raises(ValueError, match="workflow 'w'") as caught:
@@ -133,6 +138,10 @@ def test_a_workflows_file_reads_checks_and_one_without_them_reads_as_at_v1_709(t
         {"id": "plain", "steps": ["extract", "verify"], "bar": 0.5}]}), encoding="utf-8")
     loaded = load_workflows(path)
     assert loaded["review"] == wf() and loaded["review"].checks == (("verify", "extract"),)
+    path.write_text(json.dumps({"workflows": [  # a list of pairs too (review iter-617 nit 5)
+        {"id": "review", "steps": ["extract", "verify"], "bar": 0.5, "checks": [["verify", "extract"]]}]}),
+        encoding="utf-8")
+    assert load_workflows(path)["review"] == wf()
     assert loaded["plain"] == Workflow("plain", ("extract", "verify"), 0.5) and loaded["plain"].checks == ()
 
 
@@ -186,11 +195,27 @@ def test_a_checking_task_that_need_not_be_independent_is_unaffected():
 
 
 def test_the_screen_comes_first_and_the_rule_before_the_runs():
-    few = dict(COMBOS, S=(COMBOS["S"][0], 3, 5, 0.002), X=(COMBOS["X"][0], 4, 5, 0.004))
+    few = dict(COMBOS, S=(COMBOS["S"][0], 3, 5, 0.002), X=(COMBOS["X"][0], 4, 5, 0.004),
+               K=(COMBOS["K"][0], 10, 40, 0.0035), L=(COMBOS["L"][0], 10, 40, 0.02))
     found = reasons(weighed(router(combos=few), exclude_models=("x/ghost", "f/mid-2"), procedures=PROCS))
     assert found["U"] == found["F"] == "excluded_model"  # v1.739's screen before this rule
     assert found["S"] == GENERATOR  # this rule before insufficient_samples
     assert found["X"] == "insufficient_samples"
+    assert found["K"] == GENERATOR and found["L"] == "below_bar"  # and before below_bar (review iter-617 nit 1)
+
+
+def test_steps_changed_stays_first_and_the_pick_stands():
+    held = Stats()  # review iter-617 should-fix 2: a combination of other steps under a workflow with checks
+    for routes, successes, trials, mean in COMBOS.values():
+        held.add_workflow_runs("review", routes, successes, trials, mean * trials)
+    older = (("extract", "f/small"), ("check", "f/small"))  # the same model at both steps, other step names
+    held.add_workflow_runs("review", older, 40, 40, 0.0001 * 40)
+    tasks = {"extract": Task("extract", bar=0.8, min_samples=30),
+             "verify": Task("verify", bar=0.8, min_samples=30, cascades=(TWIN,))}
+    decision = Router(Registry(list(MODELS)), tasks, held).select_workflow(wf(), procedures=PROCS)
+    [stale] = [c for c in decision.candidates if c.routes == older]
+    assert stale.reason == "steps_changed" and not stale.admitted
+    assert name_of(decision.chosen) == "N"
 
 
 def test_none_admitted_raises_with_every_reason():
