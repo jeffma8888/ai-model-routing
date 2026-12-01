@@ -20,6 +20,7 @@ _DEPLOYMENTS = ("api", "self_hosted")
 _HOUR_KEYS = ("usd_per_hour", "tokens_per_hour_in", "tokens_per_hour_out", "utilization",
               "input_cost_share")
 _CACHE_PRICES = ("price_cached_in", "price_cache_write")
+_BATCH_PRICES = ("batch_price_in", "batch_price_out")  # DESIGN 4.1 v1.765
 
 
 def _as_day(today) -> date:
@@ -217,6 +218,8 @@ class Model:
     stated: what the registry's owner states, never a certification, read only by a ``Policy`` (4.1 v1.622).
     ``cache_ttl_s`` is how many seconds the provider keeps a prompt cache of it alive after a call reads it,
     ``None`` meaning unknown, read only by the executor's sessions (4.1 v1.697).
+    ``batch_price_in`` and ``batch_price_out`` are USD per 1M tokens its vendor charges a call sent to its batch
+    endpoint, both set or neither, ``None`` meaning not stated, read only by ``cost(..., batch=True)`` (4.1 v1.765).
     """
 
     id: str
@@ -238,6 +241,8 @@ class Model:
     zero_data_retention: Optional[bool] = None
     cache_ttl_s: Optional[float] = None
     price_as_of: Optional[str] = None  # DESIGN 4.1 v1.716
+    batch_price_in: Optional[float] = None  # DESIGN 4.1 v1.765
+    batch_price_out: Optional[float] = None
 
     def __post_init__(self):
         if not isinstance(self.pricing_basis, str) or self.pricing_basis not in _PRICING_BASES:
@@ -290,6 +295,29 @@ class Model:
             if self.pricing_basis == "self_hosted":
                 raise ValueError(f"a self_hosted model takes no {name}: its hour's throughputs already "
                                  "hold whatever its serving cached")
+            object.__setattr__(self, name, float(value))
+        if (self.batch_price_in is None) != (self.batch_price_out is None):  # DESIGN 4.1 v1.765
+            raise ValueError("batch_price_in and batch_price_out are set together or not at all, got "
+                             f"{self.batch_price_in!r} and {self.batch_price_out!r}")
+        for name in _BATCH_PRICES:
+            value = getattr(self, name)
+            if value is None:
+                continue
+            try:
+                finite = _is_price(value)
+            except OverflowError:  # an int too large for a float
+                finite = False
+            if not finite:
+                raise ValueError(f"{name} must be None or a finite number >= 0, got {value!r}")
+            if self.price_tiers:
+                raise ValueError(f"a model with price_tiers takes no {name} in this version: one pair of rates "
+                                 "cannot state a long prompt's batch price")
+            if self.price_cached_in is not None or self.price_cache_write is not None:
+                raise ValueError(f"a model with a cache price takes no {name} in this version: how a batch "
+                                 "call's cached reads and writes are priced is not stated")
+            if self.pricing_basis == "self_hosted":
+                raise ValueError(f"a self_hosted model takes no {name}: its hour costs the same whenever a "
+                                 "call is answered")
             object.__setattr__(self, name, float(value))
         variant = self.variant
         if variant is not None:  # DESIGN 4.1 v1.572; an id without a variant is v1.571's
@@ -356,7 +384,7 @@ class Model:
         return (today - date.fromisoformat(self.price_as_of)).days
 
     def cost(self, input_tokens: int, output_tokens: int, *, cached_input_tokens: int = 0,
-             cache_write_tokens: int = 0) -> float:
+             cache_write_tokens: int = 0, batch: bool = False) -> float:
         """Return the list-price cost in USD of one call with these token counts.
 
         The call pays the prices of the last tier whose threshold its input is over, on all
@@ -364,8 +392,15 @@ class Model:
         counts every input token, the call's cached reads and cache writes included; those are
         priced at ``price_cached_in`` and ``price_cache_write``, each the input price when
         ``None``, and with both counts 0 the cost is v1.586's bit for bit (DESIGN 4.1 v1.587).
+        With ``batch=True`` a model with batch rates pays them on every token, its cached reads and
+        writes at ``batch_price_in``, and one without keeps its standard rates (DESIGN 4.1 v1.765).
         """
-        price_in, price_out = _tier_prices(self, input_tokens)
+        if type(batch) is not bool:
+            raise ValueError(f"batch must be a bool, got {batch!r}")
+        if batch and self.batch_price_in is not None:  # such a model holds no tier and no cache price
+            price_in, price_out = self.batch_price_in, self.batch_price_out
+        else:
+            price_in, price_out = _tier_prices(self, input_tokens)
         if (type(cached_input_tokens) is int and type(cache_write_tokens) is int
                 and not cached_input_tokens and not cache_write_tokens):  # no bool: False is refused
             return (input_tokens * price_in + output_tokens * price_out) / 1_000_000
@@ -443,6 +478,10 @@ def _load_prices(row) -> Tuple[str, float, float]:
     if cache:
         raise ValueError(f"a self_hosted row takes no {', '.join(cache)}: its hour's throughputs already "
                          "hold whatever its serving cached")
+    batch = [key for key in _BATCH_PRICES if key in row]  # DESIGN 4.1 v1.765, its presence whatever its value
+    if batch:
+        raise ValueError(f"a self_hosted row takes no {', '.join(batch)}: its hour costs the same whenever "
+                         "a call is answered")
     missing = [key for key in _HOUR_KEYS if row.get(key) is None]
     if missing:
         raise ValueError(f"a self_hosted row needs {', '.join(missing)}")
@@ -578,6 +617,8 @@ class Registry:
                     cache_ttl_s=row.get("cache_ttl_s"),  # DESIGN 4.1 v1.697: as is, so "300" raises
                     # DESIGN 4.1 v1.716: a present key as is (null is no date), an absent one the file's day
                     price_as_of=row["price_as_of"] if "price_as_of" in row else file_day,
+                    batch_price_in=row.get("batch_price_in"),  # DESIGN 4.1 v1.765: as is, so "0.5" raises
+                    batch_price_out=row.get("batch_price_out"),
                 )
                 if "@" in base.id:
                     raise ValueError("a row id must not hold '@', which joins a model and "
