@@ -644,7 +644,7 @@ DEMO_PROMOTE_COMMAND_V1_758 = ("$ model-routing promote --workflow demo_review -
                                "demo-run/workflow-runs.jsonl --registry demo-run/models.json --current "
                                "demo_extract=demo/atlas-mid,demo_verify=demo/atlas-mid --challenger "
                                "demo_extract=demo/birch-nano,demo_verify=demo/atlas-mid --margin 0.1")
-DEMO_PROMOTE_BYTES_V1_758, DEMO_PROMOTE_BLOCK_V1_758 = 349, 1_063   # the sentence; the block from its first fence to its last
+DEMO_PROMOTE_BYTES_V1_758, DEMO_PROMOTE_BLOCK_V1_758 = 454, 1_063   # the sentence; the block from its first fence to its last
 ADDED_V1_758 = DEMO_PROMOTE_BYTES_V1_758 + 2 + DEMO_PROMOTE_BLOCK_V1_758 + 2
 README_SHA256_V1_757 = "eb2792693a85de5c9042d3010da8da06ef64ed7a2f5372b1f1365bfe1a3b961c"  # 674c7da's README.md
 

@@ -27,9 +27,11 @@ from model_routing.tasks import load_workflows
 
 ROOT = Path(__file__).resolve().parents[1]
 SENTENCE = ("The demo's run lines carry an `item`, run i of each combination answering the same input, so "
-            "`promote --workflow` sets the pick against `demo/atlas-mid` at both steps, a current it does not check, "
-            "on all 60 items. With a margin of 0.1 it promotes the pick as `non_inferior`, since the paired lower "
-            "bound, -0.094971, is over -0.1; with 0.05 it holds:")
+            "`promote --workflow` can set the pick against `demo/atlas-mid` at both steps on all 60 items, as "
+            "if that combination ran today: `promote` does not check the current, though `select-workflow` "
+            "refuses it as `generator`. With a margin of 0.05 it prints `hold`; with 0.1 it promotes the pick "
+            "as `non_inferior`, since the paired lower bound, -0.094971, is over -0.1:")
+# review iter-629 must-fix 1 and should-fix 1: `hold` named as the decision, and what refuses the current
 PICK = "demo_extract=demo/birch-nano, demo_verify=demo/atlas-mid"
 MID = "demo_extract=demo/atlas-mid, demo_verify=demo/atlas-mid"
 DEMO2_V1_752 = 2_000  # 5.2 v1.752's room for this row's sentence and transcript
@@ -87,14 +89,14 @@ def test_the_sentence_and_its_transcript_end_the_section_right_after_v1_757_s_pa
     assert text.count("\n\n" + SENTENCE + "\n\n" + shown + "\n\n## Evidence: held-out results on public data\n") == 1
     before = paragraphs(without_v1_758(text), WORKFLOWS)
     assert before[-1].startswith(PROMOTE_RULES_LEAD_V1_757) and found.index(mine) == len(before)
-    assert len(SENTENCE.encode("utf-8")) == DEMO_PROMOTE_BYTES_V1_758 == 349
+    assert len(SENTENCE.encode("utf-8")) == DEMO_PROMOTE_BYTES_V1_758 == 454
     assert len(shown.encode("utf-8")) == DEMO_PROMOTE_BLOCK_V1_758 == 1_063
-    assert ADDED_V1_758 == 349 + 2 + 1_063 + 2 == 1_416 <= DEMO2_V1_752
+    assert ADDED_V1_758 == 454 + 2 + 1_063 + 2 == 1_521 <= DEMO2_V1_752
     assert shown.startswith("```text\n" + DEMO_PROMOTE_COMMAND_V1_758 + "\n") and shown.count("```") == 2
     assert len(shown.splitlines()) == 1 + 1 + 20 + 1  # the fences, the command and its 20 output lines
     for words in (SENTENCE, shown):
         assert words.isascii() and "\u2014" not in words and "\u2013" not in words
-    assert "v1." not in SENTENCE and "DESIGN.md" not in SENTENCE and SENTENCE.endswith(" it holds:")
+    assert "v1." not in SENTENCE and "DESIGN.md" not in SENTENCE and SENTENCE.endswith(" is over -0.1:")
 
 
 def test_the_transcript_matches_a_fresh_run_byte_for_byte(demo_dir, capsys, monkeypatch):
@@ -116,9 +118,9 @@ def test_run_i_of_each_combination_answers_the_same_input(demo_dir):
 
 
 def test_promote_pairs_the_pick_against_atlas_mid_on_all_60_and_promotes_it_at_0_1(demo_dir, capsys, monkeypatch):
-    says("`promote --workflow` sets the pick against `demo/atlas-mid` at both steps")
-    says("on all 60 items. With a margin of 0.1 it promotes the pick as `non_inferior`, since the paired lower "
-         "bound, -0.094971, is over -0.1")
+    says("`promote --workflow` can set the pick against `demo/atlas-mid` at both steps on all 60 items")
+    says("with 0.1 it promotes the pick as `non_inferior`, since the paired lower bound, -0.094971, is over -0.1:")
+    says("though `select-workflow` refuses it as `generator`.")
     base = calibrated(capsys, monkeypatch, demo_dir)
     line = DEMO_PROMOTE_COMMAND_V1_758[len("$ model-routing "):] + " --json"
     code, out, err = run(capsys, monkeypatch, base, line)
@@ -135,8 +137,8 @@ def test_promote_pairs_the_pick_against_atlas_mid_on_all_60_and_promotes_it_at_0
 
 
 def test_the_current_is_not_checked_and_at_0_05_it_holds(demo_dir, capsys, monkeypatch):
-    says("a current it does not check")
-    says("with 0.05 it holds:")
+    says("`promote` does not check the current")
+    says("With a margin of 0.05 it prints `hold`;")
     base = calibrated(capsys, monkeypatch, demo_dir)
     line = DEMO_PROMOTE_COMMAND_V1_758[len("$ model-routing "):].replace("--margin 0.1", "--margin 0.05") + " --json"
     code, out, err = run(capsys, monkeypatch, base, line)
@@ -149,7 +151,7 @@ def test_the_current_is_not_checked_and_at_0_05_it_holds(demo_dir, capsys, monke
                         "--challenger demo_extract=demo/atlas-mid,demo_verify=demo/atlas-mid")
                .replace("--current X", "--current demo_extract=demo/birch-nano,demo_verify=demo/atlas-mid"))
     code, out, err = run(capsys, monkeypatch, base, swapped)
-    assert code == 3 and out == "" and "generator" in err
+    assert code == 3 and out == "" and err.endswith(" generator\n")  # review iter-629 nit 4
 
 
 def test_without_items_the_demo_runs_cannot_be_paired_and_calibrate_counts_them_the_same(demo_dir, tmp_path, capsys,
@@ -157,8 +159,10 @@ def test_without_items_the_demo_runs_cannot_be_paired_and_calibrate_counts_them_
     base = calibrated(capsys, monkeypatch, demo_dir)
     rows = load_records(base / "demo-run" / "workflow-runs.jsonl")
     plain = [{k: v for k, v in row.items() if k != "item"} for row in rows]
-    (base / "demo-run" / "plain-runs.jsonl").write_text("".join(json.dumps(r) + "\n" for r in plain), encoding="utf-8")
-    line = DEMO_PROMOTE_COMMAND_V1_758[len("$ model-routing "):].replace("workflow-runs.jsonl", "plain-runs.jsonl")
+    # the plain lines go under tmp_path, so the shared demo folder keeps its files (review iter-629 nit 5)
+    (tmp_path / "plain-runs.jsonl").write_text("".join(json.dumps(r) + "\n" for r in plain), encoding="utf-8")
+    line = DEMO_PROMOTE_COMMAND_V1_758[len("$ model-routing "):].replace("demo-run/workflow-runs.jsonl",
+                                                                         str(tmp_path / "plain-runs.jsonl"))
     code, out, err = run(capsys, monkeypatch, base, line)
     assert (code, out) == (2, "") and "with no 'item', so it cannot be paired" in err
     workflows = load_workflows(base / "demo-run" / "workflows.json")
@@ -171,9 +175,9 @@ def test_without_items_the_demo_runs_cannot_be_paired_and_calibrate_counts_them_
 
 def test_the_section_is_under_its_cap():
     text = read("README.md")
-    assert size(text, WORKFLOWS) == 8_413 == 6_997 + ADDED_V1_758 <= WORKFLOWS_CAP == 9_000
+    assert size(text, WORKFLOWS) == 8_518 == 6_997 + ADDED_V1_758 <= WORKFLOWS_CAP == 9_000
     assert cap_problems(text, WORKFLOWS_CAP, WORKFLOWS) == []
-    assert WORKFLOWS_CAP - size(text, WORKFLOWS) == 587
+    assert WORKFLOWS_CAP - size(text, WORKFLOWS) == 482
     assert size(text, PRODUCTION) == 26_724
 
 
@@ -196,14 +200,15 @@ def test_the_spec_changelog_and_status_state_v1_758():
     assert lines[lines.index(mine) - 1].startswith("- v1.757 README promote rules (row DOC62, ")
     for kept in ("ends with one sentence and one transcript that gates.py checks byte for byte, right after v1.757's "
                  "paragraph",
-                 "that with a margin of 0.1 it promotes the pick as `non_inferior`",
-                 "and that with 0.05 it holds",
-                 "a current it does not check (10 v1.749)",
+                 "that with a margin of 0.05 it prints `hold`",
+                 "and that with 0.1 it promotes the pick as `non_inferior`",
+                 "that `promote` does not check the current (10 v1.749), though `select-workflow` refuses it as "
+                 "`generator`",
                  "--challenger demo_extract=demo/birch-nano,demo_verify=demo/atlas-mid --margin 0.1` and its 20 "
                  "output lines",
-                 "The sentence is 349 bytes and the block, from its first fence to its last, 1,063",
-                 "they add 1,416 (tests/test_readme_trim.py `ADDED_V1_758`)",
-                 "the section is 8,413 of its 9,000-byte cap (v1.752), 587 of room",
+                 "The sentence is 454 bytes and the block, from its first fence to its last, 1,063",
+                 "they add 1,521 (tests/test_readme_trim.py `ADDED_V1_758`)",
+                 "the section is 8,518 of its 9,000-byte cap (v1.752), 482 of room",
                  "the README less the sentence, the block and their blank lines has v1.757's sha256",
                  "Tests (tests/test_demo_promote_docs.py)"):
         assert mine.count(kept) == 1, kept
@@ -224,7 +229,7 @@ def test_the_spec_changelog_and_status_state_v1_758():
     assert status.isascii() and len(status.encode("utf-8")) <= 6_000
     changelog = read("CHANGELOG.md").rstrip("\n").splitlines()
     assert changelog[-1].startswith("- v1.758 (2026-12-01): demo, docs and tests (11, 5.2, row DEMO2). ")
-    assert changelog[-1].count("The section is 8,413 of its 9,000 bytes; every other README byte, the stats file and "
+    assert changelog[-1].count("The section is 8,518 of its 9,000 bytes; every other README byte, the stats file and "
                                "every other demo file keep v1.757's.") == 1
     assert changelog[-1].isascii() and len(changelog[-1].encode("utf-8")) <= 600
     assert changelog[-2].startswith("- v1.757 (2026-12-01): ")

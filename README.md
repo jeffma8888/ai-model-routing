@@ -680,7 +680,7 @@ $ echo $?
 
 Both forms of `promote` take `--policy FILE` and `--exclude MODEL`, `--workflow` as `select-workflow` reads them and `--task` as `select` does: each exits 3 on a challenger they bar, with the reason `select-workflow` or `select` shows, and `--task` pairs the challenger against the primary `select` picks under them (`DESIGN.md` 10).
 
-The demo's run lines carry an `item`, run i of each combination answering the same input, so `promote --workflow` sets the pick against `demo/atlas-mid` at both steps, a current it does not check, on all 60 items. With a margin of 0.1 it promotes the pick as `non_inferior`, since the paired lower bound, -0.094971, is over -0.1; with 0.05 it holds:
+The demo's run lines carry an `item`, run i of each combination answering the same input, so `promote --workflow` can set the pick against `demo/atlas-mid` at both steps on all 60 items, as if that combination ran today: `promote` does not check the current, though `select-workflow` refuses it as `generator`. With a margin of 0.05 it prints `hold`; with 0.1 it promotes the pick as `non_inferior`, since the paired lower bound, -0.094971, is over -0.1:
 
 ```text
 $ model-routing promote --workflow demo_review --workflows demo-run/workflows.json --tasks demo-run/workflow-tasks.json --stats demo-run/workflow-stats.json --results demo-run/workflow-runs.jsonl --registry demo-run/models.json --current demo_extract=demo/atlas-mid,demo_verify=demo/atlas-mid --challenger demo_extract=demo/birch-nano,demo_verify=demo/atlas-mid --margin 0.1
