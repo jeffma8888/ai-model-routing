@@ -676,11 +676,27 @@ README_SHA256_V1_759 = "7e3b29c8343937b785bd5c16465495f4ac179ac9b671b93b4c3ec6d9
 # ones of the production section, so without_v1_760 reads through without_v1_762, which takes it out; v1.761 changed
 # no README byte, so its README is v1.760's
 README_SHA256_V1_761 = "7d0ad4f2bd4c4f94a8acb73c9f824c2b855d5b68cb73ade500f25f2e49793ef5"  # 09d38b9's and c516eba's README.md
+# v1.765 (row BATCH1a): model_routing/*.py passes the 11,111 lines `about 10,000` allows, so the package line says
+# `about 11,000`, in place and the same length (GROWN_V1_765 is 0), and without_v1_762 reads through without_v1_765,
+# which puts v1.764's back; v1.763 and v1.764 changed no README byte, so v1.764's README is v1.762's
+PACKAGE_LINE_V1_764 = "- Python 3.10+, standard library only, about 10,000 lines you can read in an afternoon\n"
+PACKAGE_LINE_V1_765 = "- Python 3.10+, standard library only, about 11,000 lines you can read in an afternoon\n"
+GROWN_V1_765 = len(PACKAGE_LINE_V1_765) - len(PACKAGE_LINE_V1_764)
+README_SHA256_V1_764 = "2658b76d75c66f93e9d433104d8650702cd950d2e0172027a050264f21298ea9"  # 960b950's to da57d50's README.md
+
+
+def without_v1_765(text):
+    """`text` with v1.764's package line (row BATCH1a): `about 11,000 lines` back to `about 10,000 lines`; on the
+    README, v1.764's bytes (README_SHA256_V1_764)."""
+    assert text.count(PACKAGE_LINE_V1_765) == 1 and PACKAGE_LINE_V1_764 not in text
+    return text.replace(PACKAGE_LINE_V1_765, PACKAGE_LINE_V1_764, 1)
 
 
 def without_v1_762(text):
     """`text` less v1.762's paragraph on the depth cap and its blank line (row DEL3a), between the pair and
-    delegation-follow paragraphs of the production section; on the README, v1.761's bytes (README_SHA256_V1_761)."""
+    delegation-follow paragraphs of the production section; on the README, v1.761's bytes (README_SHA256_V1_761);
+    from v1.765 with v1.764's package line too (without_v1_765, row BATCH1a)."""
+    text = without_v1_765(text)
     [depth] = [p for p in paragraphs(text, PRODUCTION) if p.startswith(DEPTH_LEAD)]
     assert len(depth.encode("utf-8")) + 2 == ADDED_V1_762 and text.count("\n\n" + depth + "\n\n") == 1
     return text.replace("\n\n" + depth + "\n\n", "\n\n", 1)

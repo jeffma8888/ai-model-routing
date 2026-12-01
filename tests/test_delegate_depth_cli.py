@@ -26,7 +26,7 @@ from test_output_reread_share import TASK, decide, plain_router
 from test_output_reread_share_cli import TEXT_KEYS, delegate_args, delegate_files  # noqa: F401  (a fixture)
 from test_readme_production import PRODUCTION, PRODUCTION_CAP, cap_problems, paragraphs, size
 from test_readme_trim import (ADDED_V1_762, DEPTH_LEAD, FOLLOW_LEAD, LATER, PAIR_LEAD, README_SHA256_V1_761,
-                              without_later, without_v1_762)
+                              without_later, without_v1_762, without_v1_765)
 
 ROOT = Path(__file__).resolve().parents[1]
 SENTENCE = ("A task's `\"max_delegation_depth\"` caps how deep hand-offs go: at `depth=N` (`delegate --depth N`) at or past "
@@ -186,7 +186,8 @@ def test_readme_states_the_cap_once_between_the_pair_and_follow_paragraphs():
 
 def test_the_section_takes_the_paragraph_under_its_cap_and_less_later_keeps_its_bytes():
     text = (ROOT / "README.md").read_text(encoding="utf-8")
-    before = text.replace(SENTENCE + "\n\n", "", 1)
+    # from v1.765 (row BATCH1a) with v1.764's package line, which without_v1_762 puts back too
+    before = without_v1_765(text).replace(SENTENCE + "\n\n", "", 1)
     assert before != text
     assert size(text, PRODUCTION) == SECTION_V1_761 + ADDED_V1_762 == 26_969 <= PRODUCTION_CAP == 30_000
     assert size(before, PRODUCTION) == SECTION_V1_761

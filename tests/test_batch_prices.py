@@ -9,6 +9,7 @@ a task `batchable`.
 """
 
 import dataclasses
+import hashlib
 import json
 import re
 from pathlib import Path
@@ -16,6 +17,7 @@ from pathlib import Path
 import pytest
 
 from model_routing import DATA_DIR, Model, PriceTier, Registry
+from test_readme_trim import GROWN_V1_765, README_SHA256_V1_764, without_v1_765
 
 ROOT = Path(__file__).resolve().parents[1]
 PACKAGE = ROOT / "model_routing"
@@ -186,6 +188,14 @@ def test_no_package_module_but_the_registry_names_a_batch_rate_or_passes_batch()
             assert not re.search(r"batch\s*=\s*True", path.read_text(encoding="utf-8")), path.name
 
 
+def test_the_readme_less_the_package_line_has_v1_764s_bytes():
+    text = (ROOT / "README.md").read_text(encoding="utf-8")
+    lines = sum(len(p.read_bytes().split(b"\n")) - 1 for p in PACKAGE.glob("*.py"))
+    assert lines > 11_111  # past the band `about 10,000` allows, so the package line says `about 11,000`
+    assert GROWN_V1_765 == 0 and text.count("about 11,000 lines") == 1
+    assert hashlib.sha256(without_v1_765(text).encode("utf-8")).hexdigest() == README_SHA256_V1_764
+
+
 # --- the spec -----------------------------------------------------------------------------------------------------
 
 def _section(text, head, nxt):
@@ -202,6 +212,7 @@ def test_design_4_1_states_v1_765():
                    "cache_write_tokens=0, batch=False)`", "`batch_price_in` on every input token", "`Model.base_cost` stays",
                    "Nothing in this version passes `batch=True`", "row BATCH1b", "`Registry.load` reads the optional "
                    "`batch_price_in` and `batch_price_out` keys", "whatever its value, raises", "row BATCH1c",
+                   "Docs: README's package line says `about 11,000 lines`, since model_routing/*.py is 11,133 lines",
                    "Tests: tests/test_batch_prices.py."]:
         assert four_one.count(phrase) == 1, phrase
     assert four_one.rstrip().endswith("Tests: tests/test_batch_prices.py.")
@@ -209,11 +220,15 @@ def test_design_4_1_states_v1_765():
 
 def test_the_changelog_ends_with_v1_765_and_the_status_line_leads_with_it():
     changelog = CHANGELOG.read_text(encoding="utf-8").splitlines()
-    assert changelog[-1].startswith("- v1.765 (2026-12-01): spec, code and tests (4.1, row BATCH1a, the first part of "
-                                    "BATCH1). ")
+    assert changelog[-1].startswith("- v1.765 (2026-12-01): spec, code, docs and tests (4.1, row BATCH1a, the first "
+                                    "part of BATCH1). ")
+    assert changelog[-1].endswith("README's package line says `about 11,000 lines`.")
+    assert len(changelog[-1].encode("utf-8")) <= 600
     assert sum(line.startswith("- v1.765 ") for line in changelog) == 1
     status = DESIGN.read_text(encoding="utf-8").splitlines()[2]
-    assert status.startswith("Status: v1.765, 2026-12-01 (v1.765, spec, code and tests: `Model` gains `batch_price_in` "
-                             "and `batch_price_out`")
+    assert status.startswith("Status: v1.765, 2026-12-01 (v1.765, spec, code, docs and tests: `Model` gains "
+                             "`batch_price_in` and `batch_price_out`")
+    assert status.count("and README's package line says `about 11,000 lines` (row BATCH1a); ") == 1
+    assert "about 11,000 lines you can read" in (ROOT / "README.md").read_text(encoding="utf-8")
     assert status.count("(row BATCH1a); v1.764, spec and tests: ") == 1
     assert status.endswith("(row T64); earlier versions are in CHANGELOG.md)") and "(row CHAIN9)" not in status
