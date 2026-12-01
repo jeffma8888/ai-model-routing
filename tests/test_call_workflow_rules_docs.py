@@ -55,12 +55,14 @@ def test_the_paragraph_ends_the_section_right_after_v1_752_s_transcript():
     assert workflow_paragraphs(text) == paragraphs(text, WORKFLOWS)[:-3]
 
 
-def test_v1_737_s_paragraph_has_no_room_for_the_clause():
+def test_the_clause_appended_to_v1_737_s_paragraph_would_not_fit_its_cap():
     text = read("README.md")
     [executor_paragraph] = [p for p in workflow_paragraphs(text) if p.startswith("`Executor.call_workflow(decision, "
                                                                                  "step_messages)` runs the pick of ")]
     assert len(executor_paragraph.encode("utf-8")) == 597 and "policy" not in executor_paragraph
-    assert WORKFLOW_CAP_V1_724 - 597 == 3 < len("`policy` and `exclude_models`")
+    # review iter-624 nit 1: appended, the keywords alone are over the 3 bytes left; a reworded paragraph of
+    # 600 bytes was the row's other option, and 5.2 v1.752 had already stated the room for a paragraph of 602
+    assert WORKFLOW_CAP_V1_724 - 597 == 3 < len("`policy` and `exclude_models`") == 29
 
 
 # ---- each claim on the library -------------------------------------------------------------------------------------
@@ -166,7 +168,9 @@ def test_the_spec_changelog_and_status_state_v1_753():
                  "which a pick made under the same rules never meets, since its chosen combination passed that screen",
                  "that a step whose route fails falls back only onto routes they allow",
                  "`Policy()` has none, and exclusions alone add no key",
-                 "that paragraph is 597 of its 600 bytes (v1.738), so the clause does not fit it",
+                 "that paragraph is 597 of its 600 bytes (v1.738), so no clause naming the two keywords fits by "
+                 "appending to it (review iter-624 nit 1), while the room v1.752 states for this row holds a "
+                 "paragraph of 602",
                  "The paragraph is 438 bytes, so with its blank line it adds 440",
                  "the section is 6,539 of its 9,000-byte cap (v1.752), 2,461 of room, which still holds the 200 bytes "
                  "v1.752 states for row DOC61 and the 2,000 for row DEMO2, 2,200 in all",
