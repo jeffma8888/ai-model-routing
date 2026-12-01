@@ -227,18 +227,17 @@ def test_the_spec_changelog_and_status_state_v1_758():
         assert demo.count(kept) == 1, kept
     assert eleven.count("(row DOC61, 5.2 v1.754); 11 and 5.2 v1.758 add both (row DEMO2)\n") == 1
     status = design.splitlines()[2]
-    # from v1.759 (row CHAIN8) its clause comes second, right after v1.759's; from v1.762 (row DEL3a) it ends the
-    # line, v1.757's having left it for CHANGELOG.md alone
-    assert status.startswith("Status: v1.762, 2026-12-01 (v1.762, ")
-    assert status.count("(row CHAIN8); v1.758, code, docs and tests: the demo's workflow run lines carry an `item`, ") == 1
-    assert status.count("where on the demo's files it exited 2 (row DEMO2); earlier versions are in CHANGELOG.md)") == 1
-    assert "; v1.757, " not in status
-    assert re.findall(r"(?:\(|; )(v1\.\d+), ", status) == ["v1.762", "v1.761", "v1.760", "v1.759", "v1.758"]
-    assert status.endswith("(row DEMO2); earlier versions are in CHANGELOG.md)") and "(row DOC60); " not in status
+    # from v1.759 (row CHAIN8) its clause came second, right after v1.759's, and at v1.762 (row DEL3a) it ended
+    # the line; from v1.763 (row DEL4) it is in CHANGELOG.md alone, as v1.757's has been since v1.762
+    assert status.startswith("Status: v1.763, 2026-12-01 (v1.763, ")
+    assert "; v1.758, " not in status and "the demo's workflow run lines carry an `item`, " not in status
+    assert "where on the demo's files it exited 2" not in status and "; v1.757, " not in status
+    assert re.findall(r"(?:\(|; )(v1\.\d+), ", status) == ["v1.763", "v1.762", "v1.761", "v1.760", "v1.759"]
+    assert status.endswith("(row CHAIN8); earlier versions are in CHANGELOG.md)") and "(row DOC60); " not in status
     assert status.isascii() and len(status.encode("utf-8")) <= 6_000
     changelog = read("CHANGELOG.md").rstrip("\n").splitlines()
-    assert changelog[-5].startswith("- v1.758 (2026-12-01): code, docs and tests (11, 5.2, row DEMO2). ")
-    assert changelog[-5].count("The section is 8,518 of its 9,000 bytes; every other README byte, the stats file and "
+    assert changelog[-6].startswith("- v1.758 (2026-12-01): code, docs and tests (11, 5.2, row DEMO2). ")
+    assert changelog[-6].count("The section is 8,518 of its 9,000 bytes; every other README byte, the stats file and "
                                "every other demo file keep v1.757's.") == 1
-    assert changelog[-5].isascii() and len(changelog[-5].encode("utf-8")) <= 600
-    assert changelog[-6].startswith("- v1.757 (2026-12-01): ")
+    assert changelog[-6].isascii() and len(changelog[-6].encode("utf-8")) <= 600
+    assert changelog[-7].startswith("- v1.757 (2026-12-01): ")
