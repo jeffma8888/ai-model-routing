@@ -15,6 +15,13 @@ call's re-read of the work's 10,500 tokens, 0.219000 USD at list price; its 8,00
 500 writes add 0.75, so 0.219 - 0.0216 + 0.000375 = 0.197775. Delegating pays the brief written (400 out at 15) and
 re-read with the result (460 in at 3), 0.00738, and the delegate's call on the brief and the work, 10,400 in and 500
 out: `fiction/cheap` 0.0258, so 0.033180, or `fiction/cached` with its 9,000 reads 0.0144, so 0.021780.
+
+From v1.764 (row T65), review iter-635 should-fix 1: those means fit inside the 10,000 mean input whole, so a CLI
+that printed a stats file's raw means would pass them all. `OVER` holds 8,000 mean cached reads on half the trials and
+4,000 mean writes on all of them, 12,000 together; fitted with the write first (5.2 v1.588) that is 4,000 written and
+min(8,000, 10,000 - 4,000) = 6,000 read, so both keys print `6000 4000`, inline 0.219 - 0.0162 + 0.003 = 0.205800,
+and the delegate `fiction/cached` ((10,400 - 10,000) * 3 + 6,000 * 0.3 + 4,000 * 3.75 + 500 * 15) / 1M = 0.0255 on
+the work, under `fiction/cheap`'s 0.0258, so 0.032880.
 """
 
 import dataclasses
@@ -206,6 +213,53 @@ def test_the_depth_line_comes_before_the_counts_as_in_to_dict(files, capsys):
     assert got == decide(PARENT_COUNTS, DELEGATE_COUNTS, depth=1).to_dict()
 
 
+# --- v1.764 (row T65): the lines state the fitted counts, not the raw means -----------------------------------------
+
+# reads on half the trials, writes on all of them: means 8,000 and 4,000, 12,000 together, past the 10,000 mean input
+OVER = {"cached_input_tokens": 8_000 * (N // 2), "cached_trials": N // 2,
+        "cache_write_tokens": 4_000 * N, "cache_write_trials": N}
+
+
+def test_the_lines_state_the_counts_fitted_write_first_not_the_raw_means(files, capsys):
+    paths = files(OVER, OVER)
+    saved = Stats.load(paths["stats"])
+    for model_id in (PARENT, CACHED):  # the raw means the file holds, over the mean input together
+        assert saved.mean_cache_tokens("t", model_id) == (8_000, 4_000), model_id
+        assert saved.mean_tokens("t", model_id) == (10_000, 500), model_id
+    code, out, err = run(capsys, args(paths))
+    assert (code, err) == (0, "")
+    # fitted with the write first (5.2 v1.588): 4,000 written, then min(8,000, 10,000 - 4,000) = 6,000 read
+    write = min(4_000, 10_000)
+    read = min(8_000, 10_000 - write)
+    assert (read, write) == (6_000, 4_000)
+    inline = (((60_000 - read - write) * 3.0 + read * 0.3 + write * 3.75 + 500 * 15.0) + 10_500 * 3.0) / 1e6
+    work = ((10_400 - read - write) * 3.0 + read * 0.3 + write * 3.75 + 500 * 15.0) / 1e6
+    assert f"{work:.6f}" == "0.025500" and work < (10_400 * 2.0 + 500 * 10.0) / 1e6  # under `fiction/cheap`'s 0.0258
+    delegate = (400 * 15.0 + 460 * 3.0) / 1e6 + work
+    assert (f"{inline:.6f}", f"{delegate:.6f}") == ("0.205800", "0.032880")
+    assert out == ("mode:                delegate\n"
+                   "model:               fiction/cached\n"
+                   "reason:              delegate_cheaper\n"
+                   "below_bar:           false\n"
+                   "inline_cost_usd:     0.205800\n"
+                   "delegate_cost_usd:   0.032880\n"
+                   "parent_quality_lb:   0.839\n"
+                   "delegate_quality_lb: 0.839\n"
+                   "inline_cache_counts: 6000 4000\n"
+                   "delegate_cache_counts: 6000 4000\n")
+    # the raw means would state 8000 4000 and price the inline work 0.0054 lower
+    raw = 0.219 - 8_000 * 2.7 / 1e6 + 4_000 * 0.75 / 1e6
+    assert f"{raw:.6f}" == "0.200400" != values(out)["inline_cost_usd"]
+    assert "8000 4000" not in out
+    code, text, _ = run(capsys, args(paths, "--json"))
+    got = json.loads(text)
+    assert code == 0 and (got["inline_cache_counts"], got["delegate_cache_counts"]) == ([6_000, 4_000], [6_000, 4_000])
+    assert (got["mode"], got["model"], got["reason"]) == ("delegate", CACHED, "delegate_cheaper")
+    assert got["inline_cost_usd"] == pytest.approx(inline, rel=1e-12)
+    assert got["delegate_cost_usd"] == pytest.approx(delegate, rel=1e-12)
+    assert got == decide(OVER, OVER).to_dict()
+
+
 # --- what stays (pass on v1.762 and after) --------------------------------------------------------------------------
 
 def test_with_no_count_the_eight_lines_keep_v1_762s_bytes(files, capsys):
@@ -265,8 +319,36 @@ def test_design_states_v1_763_in_13_7_and_13_6_and_the_changelog_once():
     assert entry.endswith("every README transcript and evidence file among them, keeps its bytes.")
     assert len(entry.encode("utf-8")) <= 600
     status = design.splitlines()[2]
-    assert status.startswith("Status: v1.763, 2026-12-01 (v1.763, spec, code and tests: `model-routing delegate` "
-                             "prints `inline_cache_counts: R W` and `delegate_cache_counts: R W`, ")
+    # from v1.764 (row T65) its clause is second, right after v1.764's
+    assert status.startswith("Status: v1.764, 2026-12-01 (v1.764, ")
+    assert status.count("(row T65); v1.763, spec, code and tests: `model-routing delegate` "
+                        "prints `inline_cache_counts: R W` and `delegate_cache_counts: R W`, ") == 1
     assert "where only `--json` named them (row DEL4); v1.762, " in status
     # README's delegate transcripts run on stats with no cache count, so they print no such line
     assert "cache_counts" not in (ROOT / "README.md").read_text(encoding="utf-8")
+
+
+def test_design_states_v1_764_in_13_7s_tests_sub_bullet_and_the_changelog_once():
+    design = (ROOT / "DESIGN.md").read_text(encoding="utf-8")
+    seven = design[design.index("\n### 13.7 CLI\n"):design.index("\n### 13.8 ")]
+    tests = seven.rstrip("\n").splitlines()[-1]
+    assert tests.startswith("  - Tests (tests/test_delegate_cache_counts_cli.py, committed ahead of the code ")
+    assert tests.endswith("; exit 2 and exit 3 unchanged. From v1.764 (row T65) also: on both keys 8,000 mean cached "
+                          "reads on half the trials and 4,000 mean writes on all of them, together past the 10,000 "
+                          "mean input, print both lines as `6000 4000`, the counts fitted with the write first (5.2 "
+                          "v1.588), not the raw means `8000 4000`, with the two costs, 0.205800 and 0.032880, and "
+                          "`--json`'s values, each by hand.")
+    assert design.count("From v1.764 (row T65) also: ") == 1
+    changelog = (ROOT / "CHANGELOG.md").read_text(encoding="utf-8").rstrip("\n").splitlines()
+    [entry] = [line for line in changelog if line.startswith("- v1.764 (")]
+    assert entry.startswith("- v1.764 (2026-12-01): spec and tests (13, row T65). tests/test_delegate_cache_counts_cli.py")
+    assert "both lines print `6000 4000`, the counts fitted with the write first (5.2 v1.588), not the raw means" in entry
+    assert entry.endswith("Every package module, README byte and evidence file keeps its bytes.")
+    assert len(entry.encode("utf-8")) <= 600
+    status = design.splitlines()[2]
+    assert status.startswith("Status: v1.764, 2026-12-01 (v1.764, spec and tests: the tests of `model-routing "
+                             "delegate`'s cache-count lines check counts whose rounded-down means pass the mean input "
+                             "together, which print as the counts fitted with the write first, `6000 4000`, not the "
+                             "raw means, `8000 4000`, where every case's means fitted whole (row T65); v1.763, ")
+    for text in (tests, entry, status):
+        assert text.isascii() and "\u2014" not in text and "\u2013" not in text

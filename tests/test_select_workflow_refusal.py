@@ -142,9 +142,10 @@ def test_the_spec_states_v1_759():
     assert "the section keeps its 8,518 bytes of its 9,000" in readme
     assert design.index("### 5.2 ") < design.index(readme) < design.index("## 6. ")
     status = design.splitlines()[2]
-    # from v1.760 (row CHAIN9) its clause comes second, right after v1.760's
-    assert status.count("(row CHAIN9); v1.759, spec, code, docs and tests: ") == 1
+    # from v1.760 (row CHAIN9) its clause came second, right after v1.760's, and at v1.763 (row DEL4) it ended the
+    # line; from v1.764 (row T65) it is in CHANGELOG.md alone
+    assert "; v1.759, " not in status and "(row CHAIN8)" not in status
     changelog = (ROOT / "CHANGELOG.md").read_text(encoding="utf-8").rstrip("\n").splitlines()
-    assert changelog[-5].startswith("- v1.759 (2026-12-01): spec, code, docs and tests (4.8, 5.2, row CHAIN8). ")
-    for text in (mine, readme, status, changelog[-5]):
+    assert changelog[-6].startswith("- v1.759 (2026-12-01): spec, code, docs and tests (4.8, 5.2, row CHAIN8). ")
+    for text in (mine, readme, status, changelog[-6]):
         assert text.isascii() and "\u2014" not in text and "\u2013" not in text

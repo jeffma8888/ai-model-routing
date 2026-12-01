@@ -186,11 +186,11 @@ def test_the_spec_and_changelog_state_v1_749():
     # until v1.750 it led; from v1.750 (row DEMO1) it comes second
     # from v1.754 (row DOC61) its clause has left the line, so it is in CHANGELOG.md alone and v1.750's ends it
     # (v1.751's from v1.755, row CHAIN7, and v1.752's from v1.756, row GATE2)
-    assert status.startswith("Status: v1.763, 2026-12-01 (v1.763, ")
+    assert status.startswith("Status: v1.764, 2026-12-01 (v1.764, ")
     assert "; v1.749, spec, code and tests: `promote --workflow` takes " not in status and "(row CHAIN6c)" not in status
     # from v1.753 (row DOC60) v1.748's clause has left the line, so v1.749's ended it until v1.754 (row DOC61)
     assert "; v1.748, " not in status and "(row CHAIN6b)" not in status
-    assert status.endswith("(row CHAIN8); earlier versions are in CHANGELOG.md)")  # v1.751's from v1.755 (row CHAIN7), v1.752's from v1.756 (row GATE2), v1.753's from v1.757 (row DOC62), v1.754's from v1.758 (row DEMO2), v1.755's from v1.759 (row CHAIN8), v1.756's from v1.760 (row CHAIN9), v1.757's from v1.761 (row T64), v1.758's from v1.762 (row DEL3a), v1.759's from v1.763 (row DEL4)
+    assert status.endswith("(row CHAIN9); earlier versions are in CHANGELOG.md)")  # v1.751's from v1.755 (row CHAIN7), v1.752's from v1.756 (row GATE2), v1.753's from v1.757 (row DOC62), v1.754's from v1.758 (row DEMO2), v1.755's from v1.759 (row CHAIN8), v1.756's from v1.760 (row CHAIN9), v1.757's from v1.761 (row T64), v1.758's from v1.762 (row DEL3a), v1.759's from v1.763 (row DEL4), v1.760's from v1.764 (row T65)
     ten = design[design.index("\n## 10. CLI"):design.index("\n## 11. Demo")]
     start = ten.index("\n- v1.749 `promote --workflow W --workflows FILE --results RESULTS --current STEP=ROUTE,... "
                       "--challenger STEP=ROUTE,... --margin M [--alpha A] [--registry PATH] [--tasks PATH] "
@@ -232,8 +232,9 @@ def test_the_spec_and_changelog_state_v1_749():
     # from v1.761 (row T64) each changelog line below is one further from the end
     # from v1.762 (row DEL3a) each changelog line below is one further from the end
     # from v1.763 (row DEL4) each changelog line below is one further from the end
-    assert changelog[-15].startswith("- v1.749 (2026-11-30): spec, code and tests (4.8, 10, row CHAIN6c, review "
+    # from v1.764 (row T65) each changelog line below is one further from the end
+    assert changelog[-16].startswith("- v1.749 (2026-11-30): spec, code and tests (4.8, 10, row CHAIN6c, review "
                                     "iter-617 should-fix 1). `promote --workflow` applies 4.8 v1.747's rule to the "
                                     "challenger before its admission, ")
-    assert changelog[-15].isascii() and len(changelog[-15].encode("utf-8")) <= 600
-    assert changelog[-16].startswith("- v1.748 (2026-11-30): ")
+    assert changelog[-16].isascii() and len(changelog[-16].encode("utf-8")) <= 600
+    assert changelog[-17].startswith("- v1.748 (2026-11-30): ")

@@ -390,15 +390,17 @@ def test_the_spec_changelog_and_status_state_v1_760():
     # from v1.761 (row T64) its clause comes second, right after v1.761's
     assert status.count("(row T64); v1.760, spec, code, docs and tests: `promote --workflow` "
                         "prints one `current_refused` line") == 1
-    assert status.count("(row CHAIN9); v1.759, spec, code, docs and tests: ") == 1
-    assert status.endswith("(row CHAIN8); earlier versions are in CHANGELOG.md)") and "(row CHAIN7)" not in status
+    # from v1.764 (row T65) its clause ends the line, v1.759's having left it for CHANGELOG.md alone
+    assert "; v1.759, " not in status
+    assert status.endswith("(row CHAIN9); earlier versions are in CHANGELOG.md)") and "(row CHAIN7)" not in status
     changelog = read("CHANGELOG.md").rstrip("\n").splitlines()
     # from v1.761 (row T64) each changelog line below is one further from the end
     # from v1.762 (row DEL3a) each changelog line below is one further from the end
     # from v1.763 (row DEL4) each changelog line below is one further from the end
-    assert changelog[-4].startswith("- v1.760 (2026-12-01): spec, code, docs and tests (10, 5.2, row CHAIN9). ")
-    assert len(changelog[-4].encode("utf-8")) <= 600
-    for text in (body, readme, status, changelog[-4]):
+    # from v1.764 (row T65) each changelog line below is one further from the end
+    assert changelog[-5].startswith("- v1.760 (2026-12-01): spec, code, docs and tests (10, 5.2, row CHAIN9). ")
+    assert len(changelog[-5].encode("utf-8")) <= 600
+    for text in (body, readme, status, changelog[-5]):
         assert text.isascii() and "\u2014" not in text and "\u2013" not in text
 
 
@@ -427,16 +429,16 @@ def test_the_spec_changelog_and_status_state_v1_761():
     assert added.endswith("on the workflow without checks.") and tests.count("v1.761") == 1
     status = design.splitlines()[2]
     # from v1.762 (row DEL3a) its clause is second, right after v1.762's
-    assert status.startswith("Status: v1.763, 2026-12-01 (v1.763, ")
+    assert status.startswith("Status: v1.764, 2026-12-01 (v1.764, ")
     assert status.count("(row DEL3a); v1.761, spec and tests: the tests of `promote --workflow`'s "
                         "`current_refused` line check a current refused as `region_unavailable`, ") == 1
     assert status.count("the five cases 10 names that no test checked (row T64); v1.760, ") == 1
-    assert re.findall(r"(?:\(|; )(v1\.\d+), ", status) == ["v1.763", "v1.762", "v1.761", "v1.760", "v1.759"]
-    assert status.endswith("(row CHAIN8); earlier versions are in CHANGELOG.md)") and "(row GATE2)" not in status
+    assert re.findall(r"(?:\(|; )(v1\.\d+), ", status) == ["v1.764", "v1.763", "v1.762", "v1.761", "v1.760"]
+    assert status.endswith("(row CHAIN9); earlier versions are in CHANGELOG.md)") and "(row GATE2)" not in status
     assert len(status.encode("utf-8")) <= 6_000
     changelog = read("CHANGELOG.md").rstrip("\n").splitlines()
-    assert changelog[-3].startswith("- v1.761 (2026-12-01): spec and tests (10, row T64). ")
-    assert changelog[-3].endswith("Every package module, README byte and evidence file keeps its bytes.")
-    assert len(changelog[-3].encode("utf-8")) <= 600
-    for text in (added, status, changelog[-3]):
+    assert changelog[-4].startswith("- v1.761 (2026-12-01): spec and tests (10, row T64). ")
+    assert changelog[-4].endswith("Every package module, README byte and evidence file keeps its bytes.")
+    assert len(changelog[-4].encode("utf-8")) <= 600
+    for text in (added, status, changelog[-4]):
         assert text.isascii() and "\u2014" not in text and "\u2013" not in text

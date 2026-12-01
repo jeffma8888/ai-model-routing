@@ -234,6 +234,6 @@ def test_design_states_v1_762_in_13_5_13_7_and_5_2_and_the_changelog_once():
     assert len(entry.encode("utf-8")) <= 600
     status = design.splitlines()[2]
     # from v1.763 (row DEL4) its clause is second, right after v1.763's
-    assert status.startswith("Status: v1.763, 2026-12-01 (v1.763, ")
+    assert status.startswith("Status: v1.764, 2026-12-01 (v1.764, ")
     assert status.count("; v1.762, spec, code, docs and tests: ") == 1
     assert "(row DEL3a); v1.761, " in status
