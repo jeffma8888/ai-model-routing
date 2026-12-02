@@ -307,7 +307,7 @@ def test_design_4_1_states_v1_765():
     assert four_one.rstrip().endswith("Tests: tests/test_batch_prices.py.")
 
 
-def test_the_changelog_holds_v1_765_before_v1_766_and_the_status_line_its_clause_after_v1_766s():
+def test_the_changelog_holds_v1_765_before_v1_766_and_the_status_line_no_clause_of_it():
     changelog = CHANGELOG.read_text(encoding="utf-8").splitlines()
     # from v1.766 (row DOC63) each changelog line below is one further from the end
     # from v1.767 (row BATCH1b) each changelog line below is one further from the end
@@ -332,7 +332,7 @@ def test_the_changelog_holds_v1_765_before_v1_766_and_the_status_line_its_clause
     assert status.endswith("(row DOC63); earlier versions are in CHANGELOG.md)") and "; v1.763, " not in status
 
 
-def test_the_changelog_holds_v1_766_before_v1_767_and_the_status_line_its_clause_second():
+def test_the_changelog_holds_v1_766_before_v1_767_and_the_status_line_its_clause_last():
     changelog = CHANGELOG.read_text(encoding="utf-8").splitlines()
     # from v1.767 (row BATCH1b) each changelog line below is one further from the end
     # from v1.768 (row BATCH1d) each changelog line below is one further from the end
@@ -345,7 +345,8 @@ def test_the_changelog_holds_v1_766_before_v1_767_and_the_status_line_its_clause
     assert changelog[-5].isascii() and len(changelog[-5].encode("utf-8")) <= 600
     assert sum(line.startswith("- v1.766 ") for line in changelog) == 1
     status = DESIGN.read_text(encoding="utf-8").splitlines()[2]
-    # from v1.767 (row BATCH1b) its clause is second, right after v1.767's, and from v1.768 (row BATCH1d) third
+    # from v1.767 (row BATCH1b) its clause is second, right after v1.767's, from v1.768 (row BATCH1d) third, from
+    # v1.769 (row BATCH1e) fourth and from v1.770 (row BATCH1c) fifth, the last
     assert status.startswith("Status: v1.770, 2026-12-02 (v1.770, ")
     assert status.count("(row BATCH1b); v1.766, spec, code and tests: a fine-tune row takes no "
                         "batch rate from its base row, ") == 1

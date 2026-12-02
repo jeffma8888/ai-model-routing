@@ -82,7 +82,16 @@ def test_a_bundled_rows_cost_at_batch_rates_by_hand():
     assert opus.cost(1000, 200) == pytest.approx((1000 * 4 + 200 * 20) / 1_000_000, rel=1e-12)  # 0.008
     assert opus.cost(1000, 200, batch=True) == pytest.approx((1000 * 2 + 200 * 10) / 1_000_000, rel=1e-12)  # 0.004
     terra = _bundled().get("openai/gpt-5.6-terra")
-    assert terra.cost(1000, 200, batch=True) == terra.cost(1000, 200)  # no batch rate: its standard 0.0044
+    assert terra.cost(1000, 200, batch=True) == terra.cost(1000, 200)  # no batch rate, so its standard rates
+    assert terra.cost(1000, 200) == pytest.approx((1000 * 2 + 200 * 12) / 1_000_000, rel=1e-12)  # 0.0044
+
+
+def test_the_stated_limit_a_one_sided_ranking_across_vendors_by_hand():
+    # both rows are 2 and 10 standard, and both pages put batch at half that, but only the Anthropic row carries it
+    sonnet, sol = _bundled().get("anthropic/claude-sonnet-5.5"), _bundled().get("openai/gpt-6-sol")
+    assert (sonnet.price_in, sonnet.price_out) == (sol.price_in, sol.price_out) == (2.0, 10.0)
+    assert sonnet.cost(1000, 200, batch=True) == pytest.approx((1000 * 1 + 200 * 5) / 1_000_000, rel=1e-12)  # 0.002
+    assert sol.cost(1000, 200, batch=True) == pytest.approx((1000 * 2 + 200 * 10) / 1_000_000, rel=1e-12)  # 0.004
 
 
 # --- a batchable task on two bundled rows -------------------------------------------------------------------------
@@ -126,7 +135,8 @@ def _nine(text):
 def test_design_9_states_v1_770():
     nine = _nine(DESIGN.read_text(encoding="utf-8"))
     assert nine.count("\n- v1.770 batch rates in the bundled registry (row BATCH1c, the data part of BATCH1): amends "
-                      "4.1 v1.765's sentence that the bundled models.json gains no batch rate in this version.") == 1
+                      "4.1 v1.765's sentence that the bundled models.json gains no batch rate in this version, and "
+                      "5.2 v1.767's that the bundled registry states none until row BATCH1c.") == 1
     for phrase in (f"(each row's `source`, {PAGE})", "beside its standard prices, read on 2026-12-02: ",
                    "`anthropic/claude-opus-5.5` 2 and 10, `anthropic/claude-sonnet-5.5` 1 and 5 and "
                    "`anthropic/claude-fable-5.1` 5 and 25, each half the row's standard rates",
@@ -137,7 +147,14 @@ def test_design_9_states_v1_770():
                    "give no batch rate in their text and state the same tier",
                    "`as_of` stay `2026.10.29` and `2026-10-29`, as v1.212 and v1.455 kept them on adding a tier",
                    "which row P2c refreshes",
-                   "No packaged task is batchable", "README's sentence on a batchable task is row BATCH1g.",
+                   "No packaged task is batchable",
+                   "that same Anthropic page lists Haiku 5.5's batch rate for each of its two tiers",
+                   "Stated limit: until the other rows carry batch rates, `cost_effective` weighs a batchable "
+                   "task's three Anthropic rows at batch rates against every other row at standard rates",
+                   "`anthropic/claude-sonnet-5.5` is ranked at 0.002 and `openai/gpt-6-sol` at 0.004",
+                   "Each candidate's `price_kind` (5.1 v1.767) names the rate it was ranked at",
+                   "are row BATCH1h.", "README's sentence on a batchable task, which states this limit too, is "
+                   "row BATCH1g.",
                    "Tests: tests/test_bundled_batch_rates.py\n"):
         assert nine.count(phrase) == 1, phrase
     [line] = [x for x in nine.splitlines() if x.startswith("- v1.770 ")]
@@ -148,18 +165,22 @@ def test_design_9_states_v1_770():
     assert lines[at - 1].startswith("- v1.428 ") and lines[at + 1].startswith("- `model_routing/data/priors.json`")
 
 
-def test_the_4_1_sentence_v1_770_amends_stays_as_written():
-    four_one = DESIGN.read_text(encoding="utf-8")
-    four_one = four_one[four_one.index("### 4.1 Model and Registry"):four_one.index("### 4.2 Task")]
+def test_the_4_1_and_5_2_sentences_v1_770_amends_stay_as_written():
+    text = DESIGN.read_text(encoding="utf-8")
+    four_one = text[text.index("### 4.1 Model and Registry"):text.index("### 4.2 Task")]
     assert four_one.count("The bundled models.json gains no batch rate in this version (row BATCH1c reads the vendor "
                           "pages).") == 1
+    five_two = text[text.index("### 5.2 "):text.index("### 5.3 Choosing")]
+    assert five_two.count("The bundled registry states no batch rate until row BATCH1c, so every packaged model keeps "
+                          "its standard rates under `batch=True`.") == 1
 
 
 def test_the_changelog_ends_with_v1_770_and_the_status_line_leads_with_it():
     changelog = CHANGELOG.read_text(encoding="utf-8").splitlines()
     assert changelog[-1].startswith("- v1.770 (2026-12-02): spec, data and tests (9, row BATCH1c). ")
     for words in ("`anthropic/claude-opus-5.5` (2, 10), `anthropic/claude-sonnet-5.5` (1, 5) and "
-                  "`anthropic/claude-fable-5.1` (5, 25)", "(row PRICE2)"):
+                  "`anthropic/claude-fable-5.1` (5, 25)", "(row PRICE2)",
+                  "so across vendors a batchable task's ranking is one-sided, a stated limit (row BATCH1h)."):
         assert changelog[-1].count(words) == 1, words
     assert changelog[-1].endswith("`version` and `as_of` stay; every README transcript, decision and evidence file "
                                   "keeps its bytes.")

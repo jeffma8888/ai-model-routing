@@ -503,10 +503,10 @@ def test_design_states_v1_767():
                           "its work can wait.\n- v1.768 batch rates on a cascade, a procedure and a pair ") == 1
 
 
-def test_the_changelog_holds_v1_767_before_v1_768_and_the_status_line_its_clause_third():
+def test_the_changelog_holds_v1_767_before_v1_768_and_the_status_line_its_clause_fourth():
     changelog = CHANGELOG.read_text(encoding="utf-8").splitlines()
     # from v1.768 (row BATCH1d) the line is one further from the end, and its Status clause second; from v1.769
-    # (row BATCH1e) two further, and its clause third
+    # (row BATCH1e) two further, and its clause third; from v1.770 (row BATCH1c) three further, and its clause fourth
     assert changelog[-4].startswith("- v1.767 (2026-12-01): spec, code and tests (4.2, 5.1, 5.2, row BATCH1b). ")
     assert changelog[-4].endswith("Without `batchable`, or under `cost_blind`, every decision keeps its bytes.")
     assert changelog[-4].isascii() and len(changelog[-4].encode("utf-8")) <= 600
@@ -536,9 +536,10 @@ def test_design_states_v1_768():
                           "the other paths ") == 1
 
 
-def test_the_changelog_holds_v1_768_before_v1_769_and_the_status_line_its_clause_second():
+def test_the_changelog_holds_v1_768_before_v1_769_and_the_status_line_its_clause_third():
     changelog = CHANGELOG.read_text(encoding="utf-8").splitlines()
-    # from v1.769 (row BATCH1e) the line is one further from the end, and its Status clause second
+    # from v1.769 (row BATCH1e) the line is one further from the end, and its Status clause second; from v1.770
+    # (row BATCH1c) two further, and its clause third
     assert changelog[-3].startswith("- v1.768 (2026-12-02): spec, code and tests (5.1, 5.2, row BATCH1d). ")
     assert changelog[-3].endswith("Without `batchable`, or under `cost_blind`, every decision keeps its bytes.")
     assert changelog[-3].isascii() and len(changelog[-3].encode("utf-8")) <= 600
