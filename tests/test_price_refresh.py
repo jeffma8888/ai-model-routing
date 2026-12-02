@@ -7,11 +7,13 @@ no cache price (row PRICE2 tiers it, and 4.1 v1.587 refuses a cache price beside
 `as_of` stay. Every other row keeps its bytes against tests/pinned_models.json, the packaged file before v1.773.
 """
 
+import hashlib
 import json
 from datetime import date
 from pathlib import Path
 
 from pinned_registry import PINNED_MODELS
+from test_readme_trim import CUT_V1_773, README_SHA256_V1_772, without_v1_773
 
 from model_routing import DATA_DIR, Registry
 
@@ -134,9 +136,24 @@ def test_the_changelog_line_and_the_status_line_state_v1_773():
     assert entry.startswith("- v1.773 (2026-12-02): spec, data, docs and tests (4.1, 5.2, 9, 10, row P2c, part P2c3, "
                             "review iter-653 should-fix 1 and 2). ")
     assert entry.count("drops `price_valid_until` and its dated `notes`, since the page states no end date") == 1
+    # review iter-656 nit 1 (row T74): the clause and the transcript's day are restated, so their bytes change and
+    # their byte counts stay (tests/test_prices_check_docs.py checks both lengths)
+    assert entry.count("the `prices --check` clause and transcript keep their byte counts; ") == 1
+    assert "keep their bytes" not in entry
     assert entry.isascii() and len(entry.encode("utf-8")) <= 600
     assert changelog.index(entry) == changelog.index(next(x for x in changelog if x.startswith("- v1.772 "))) + 1
     status = design().splitlines()[2]
     assert status.count("(v1.773, spec, data, docs and tests: the bundled `openai/gpt-5.6-sol` row holds its page's 5 "
                         "and 30, read on 2026-12-02 with no end date, ") == 1
     assert status.count("(row P2c3); v1.772, ") == 1 and status.isascii() and len(status.encode("utf-8")) <= 6_000
+
+
+# --- the README before v1.773 ---------------------------------------------------------------------------------------
+
+def test_the_readme_less_v1_773_is_v1_772s_byte_for_byte():
+    # review iter-656 nit 2 (row T74): without_v1_773 puts back the bytes of 044f2d5's to d1fae32's README.md
+    text = (ROOT / "README.md").read_text(encoding="utf-8")
+    old = without_v1_773(text)
+    assert hashlib.sha256(old.encode("utf-8")).hexdigest() == README_SHA256_V1_772
+    assert hashlib.sha256(text.encode("utf-8")).hexdigest() != README_SHA256_V1_772
+    assert len(old.encode("utf-8")) - len(text.encode("utf-8")) == CUT_V1_773 == 163

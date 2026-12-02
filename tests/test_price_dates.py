@@ -204,9 +204,17 @@ def test_the_price_drift_lesson_says_what_ships_and_what_is_planned():
     text = NOTE.read_text(encoding="utf-8")
     lesson = text[text.index("\n### The price of a given score falls fast and unevenly"):]
     line = [x for x in lesson.splitlines() if x.startswith("- In this library: ")][0]
+    # review iter-656 should-fix 1 (row T74): from v1.773 the shipped `openai/gpt-5.6-sol` row states its own date, so
+    # the file's `as_of` is the fallback for a row with none, no longer the one date of every shipped price
     assert ("From v1.716 a registry row may state `price_as_of`, the day its price was read, and a row that leaves it "
-            "out takes the file's top-level `as_of`, the one date the shipped registry gives for all its prices, so "
-            "`Registry.stale_prices` lists the models whose price was read longer ago than a set number of days.") in line
+            "out takes the file's top-level `as_of`, the fallback date for a row with no date of its own (in the shipped "
+            "registry a row whose price was read on a later day states its own), so `Registry.stale_prices` lists the "
+            "models whose price was read longer ago than a set number of days.") in line
+    assert "gives for all its prices" not in text  # v1.716's clause, which said the file's `as_of` dated every price
+    raw = json.loads((DATA_DIR / "models.json").read_text(encoding="utf-8"))
+    own = [r["price_as_of"] for r in raw["models"] if "price_as_of" in r]
+    assert own and all(date.fromisoformat(day) > date.fromisoformat(raw["as_of"]) for day in own)
+    assert len(own) < len(raw["models"])  # and the rest fall back to the file's date
     assert "which no code reads" not in text
     assert "a date per registry row" not in line
     # v1.729 (row PRICE1b) ships the report column and v1.730 (row PRICE1c) the command; tests/test_report_current_prices.py
