@@ -11,6 +11,11 @@ From DESIGN 5.1 and 5.2 v1.768 (row BATCH1d, the third part of BATCH1) a batchab
 where it has them, each candidate naming `price_kind`, `batch` when one of its models has batch rates, while a
 procedure whose key holds a recorded cost keeps that mean, `standard`. Workflows, the delegation decision (its
 pairs too) and the executor stay at standard rates (row BATCH1e).
+
+From DESIGN 5.2 v1.769 (row BATCH1e, the fourth part of BATCH1) those stay at standard rates as a rule, each for
+a stated reason: `select_workflow` reads recorded run costs, the delegation decision's parent waits on each call,
+the executor (its records, ledger estimate, settled cost and `billing_bound`) calls the provider at once, the
+monitor reprices records made at standard rates, and the evaluator prices dataset calls made at them.
 """
 
 import dataclasses
@@ -20,9 +25,14 @@ from pathlib import Path
 
 import pytest
 
-from model_routing import Cascade, Model, Procedure, ProcedureResult, Registry, Router, Stats, Task, load_tasks
+from model_routing import (Budget, BudgetExceeded, BudgetLedger, Cascade, Completion, Executor, FakeProvider, Model,
+                           Monitor, Procedure, ProcedureResult, Registry, Router, Stats, Task, Variant, Workflow,
+                           load_tasks, report)
+from model_routing.budget import billing_bound
 from model_routing.cli import main
 from model_routing.delegation import decide_delegation
+from model_routing.evaluate import _row_to_outcome
+from model_routing.executor import estimate_prompt_tokens
 from model_routing.demo import _tasks_json
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -427,7 +437,7 @@ def test_a_pair_whose_root_has_batch_rates_wins_on_batchable_alone():
 @pytest.mark.parametrize("work_calls", [1, 2, 3])
 def test_the_delegation_decision_stays_at_standard_rates(work_calls):
     # one work call is priced by the per-call delegate router, two or more by the work-calls one (13.3), each of
-    # whose _at_batch_rates is False in this version (row T70)
+    # whose _at_batch_rates is False (row T70), as a rule from 5.2 v1.769: the parent waits on each call
     kwargs = dict(context_tokens=20_000, brief_tokens=2_000, result_tokens=300, work_calls=work_calls)
     plain = decide_delegation(_router(False), "t", "f/a", **kwargs)
     batch = decide_delegation(_router(True), "t", "f/a", **kwargs)
@@ -438,7 +448,7 @@ def test_the_delegation_decision_stays_at_standard_rates(work_calls):
 @pytest.mark.parametrize("sides", [False, True])
 @pytest.mark.parametrize("work_calls", [1, 2])
 def test_the_delegation_decision_s_pairs_stay_at_standard_rates(work_calls, sides):
-    # the delegate routers' select_pair reads their _at_batch_rates, False in this version (5.2 v1.768, row BATCH1e);
+    # the delegate routers' select_pair reads their _at_batch_rates, False (5.2 v1.768, a rule from v1.769);
     # with side tokens one work call reaches Router._pair_cost through _PerCallRouter's override, whose _side_cost
     # takes no batch keyword (review iter-647-fallback should-fix 1)
     kwargs = dict(context_tokens=20_000, brief_tokens=2_000, result_tokens=300, work_calls=work_calls,
@@ -490,12 +500,13 @@ def test_design_states_v1_767():
                           "its work can wait.\n- v1.768 batch rates on a cascade, a procedure and a pair ") == 1
 
 
-def test_the_changelog_holds_v1_767_before_v1_768_and_the_status_line_its_clause_second():
+def test_the_changelog_holds_v1_767_before_v1_768_and_the_status_line_its_clause_third():
     changelog = CHANGELOG.read_text(encoding="utf-8").splitlines()
-    # from v1.768 (row BATCH1d) the line is one further from the end, and its Status clause second
-    assert changelog[-2].startswith("- v1.767 (2026-12-01): spec, code and tests (4.2, 5.1, 5.2, row BATCH1b). ")
-    assert changelog[-2].endswith("Without `batchable`, or under `cost_blind`, every decision keeps its bytes.")
-    assert changelog[-2].isascii() and len(changelog[-2].encode("utf-8")) <= 600
+    # from v1.768 (row BATCH1d) the line is one further from the end, and its Status clause second; from v1.769
+    # (row BATCH1e) two further, and its clause third
+    assert changelog[-3].startswith("- v1.767 (2026-12-01): spec, code and tests (4.2, 5.1, 5.2, row BATCH1b). ")
+    assert changelog[-3].endswith("Without `batchable`, or under `cost_blind`, every decision keeps its bytes.")
+    assert changelog[-3].isascii() and len(changelog[-3].encode("utf-8")) <= 600
     assert sum(line.startswith("- v1.767 ") for line in changelog) == 1
     status = DESIGN.read_text(encoding="utf-8").splitlines()[2]
     assert status.count("(row BATCH1d); v1.767, spec, code and tests: a task gains `batchable`, ") == 1
@@ -517,16 +528,132 @@ def test_design_states_v1_768():
                    "The delegate routers (13.3) price their pairs at standard rates whatever `batchable`",
                    "  - Why: a cascade's legs, a procedure's call and a pair's sides are calls of registry models"):
         assert five_two.count(phrase) == 1, phrase
-    assert five_two.rstrip().endswith("single model that it beats at the rates the work would pay.")
+    # the v1.768 block's last line until v1.769 (row BATCH1e) adds its bullet after it
+    assert five_two.count("single model that it beats at the rates the work would pay.\n- v1.769 standard rates on "
+                          "the other paths ") == 1
 
 
-def test_the_changelog_ends_with_v1_768_and_the_status_line_leads_with_it():
+def test_the_changelog_holds_v1_768_before_v1_769_and_the_status_line_its_clause_second():
     changelog = CHANGELOG.read_text(encoding="utf-8").splitlines()
-    assert changelog[-1].startswith("- v1.768 (2026-12-02): spec, code and tests (5.1, 5.2, row BATCH1d). ")
-    assert changelog[-1].endswith("Without `batchable`, or under `cost_blind`, every decision keeps its bytes.")
-    assert changelog[-1].isascii() and len(changelog[-1].encode("utf-8")) <= 600
+    # from v1.769 (row BATCH1e) the line is one further from the end, and its Status clause second
+    assert changelog[-2].startswith("- v1.768 (2026-12-02): spec, code and tests (5.1, 5.2, row BATCH1d). ")
+    assert changelog[-2].endswith("Without `batchable`, or under `cost_blind`, every decision keeps its bytes.")
+    assert changelog[-2].isascii() and len(changelog[-2].encode("utf-8")) <= 600
     assert sum(line.startswith("- v1.768 ") for line in changelog) == 1
     status = DESIGN.read_text(encoding="utf-8").splitlines()[2]
-    assert status.startswith("Status: v1.768, 2026-12-02 (v1.768, spec, code and tests: under `cost_effective` a "
-                             "batchable task's cascades, procedures and `select_pair`'s pairs ")
+    assert status.count("(row BATCH1e); v1.768, spec, code and tests: under `cost_effective` a "
+                        "batchable task's cascades, procedures and `select_pair`'s pairs ") == 1
     assert status.count("keeps its recorded mean (row BATCH1d); v1.767, ") == 1
+
+
+# --- 5.2 v1.769 (row BATCH1e): the paths that keep standard rates as a rule -----------------------------------------
+
+def _workflow_router(batchable):
+    # step s1's task is batchable or not; f/a is the cheaper model of s1 at batch rates, f/b at standard ones
+    tasks = {"s1": Task("s1", 0.8, batchable=batchable), "s2": Task("s2", 0.8)}
+    stats = Stats()
+    # 40 whole runs of each combination, all passing; the f/a combination recorded 0.4 in all (0.01 a run), the f/b
+    # one 0.2 (0.005 a run)
+    stats.add_workflow_runs("w", (("s1", "f/a"), ("s2", "f/b")), 40, 40, 0.4)
+    stats.add_workflow_runs("w", (("s1", "f/b"), ("s2", "f/b")), 40, 40, 0.2)
+    return Router(Registry([A, B]), tasks, stats)
+
+
+def test_select_workflow_weighs_recorded_run_costs_whatever_a_step_s_batchable():
+    workflow = Workflow("w", ["s1", "s2"], 0.5)
+    plain = _workflow_router(False).select_workflow(workflow, "cost_effective")
+    batch = _workflow_router(True).select_workflow(workflow, "cost_effective")
+    assert plain == batch
+    assert batch.chosen.routes == (("s1", "f/b"), ("s2", "f/b"))
+    # at batch rates s1 on f/a (0.0009) is cheaper than on f/b (0.002), but no step is priced again
+    assert A.cost(1000, 200, batch=True) < B.cost(1000, 200)
+    assert sorted(c.mean_cost_usd for c in batch.candidates) == [0.005, 0.01]
+
+
+def _provider():
+    return FakeProvider({"f/a": lambda messages: Completion("ok", 1000, 200),
+                         "f/b": lambda messages: Completion("ok", 1000, 200)})
+
+
+def test_the_executor_records_a_batchable_call_at_standard_rates():
+    # select routes the batchable task to f/a at its batch rates (0.0009 against f/b's 0.002), and the executor makes
+    # the call at once: its attempt, record cost and record routing cost are f/a's standard 0.006, not 0.0009
+    monitor = Monitor()
+    executor = Executor(_router(True), _provider(), monitor=monitor, now=lambda: "2026-01-02T03:04:05Z",
+                        id_factory=lambda: "c1")
+    result = executor.call("t", [{"role": "user", "content": "x"}])
+    assert result.decision.primary == "f/a" and result.model == "f/a"
+    assert [a.cost_usd for a in result.attempts] == [A_STANDARD]
+    assert [(r["cost_usd"], r["routing_cost_usd"]) for r in monitor.records] == [(A_STANDARD, A_STANDARD)]
+
+
+def test_the_ledger_holds_a_batchable_call_s_estimate_at_standard_rates():
+    # the estimate is f/a's standard cost of the prompt's estimated tokens and the task's 200 output tokens, over the
+    # 0.002 limit, where the same tokens at f/a's batch rates are under it
+    messages = [{"role": "user", "content": "x"}]
+    size_in = estimate_prompt_tokens(messages)
+    executor = Executor(_router(True), _provider(), ledger=BudgetLedger([Budget("b", 0.002, "refuse")]))
+    with pytest.raises(BudgetExceeded) as caught:
+        executor.call("t", messages)
+    assert caught.value.estimate_usd == A.cost(size_in, 200) == (size_in * 3.0 + 200 * 15.0) / 1_000_000
+    assert A.cost(size_in, 200, batch=True) < 0.002 < caught.value.estimate_usd
+
+
+def test_billing_bound_is_at_standard_rates():
+    capped = Variant("capped", provider_options={"max_tokens": 1000})
+    with_batch = Model("f/a@capped", "fa", 3.0, 15.0, 100_000, variant=capped, batch_price_in=0.5,
+                       batch_price_out=2.0)
+    without = dataclasses.replace(with_batch, batch_price_in=None, batch_price_out=None)
+    # 99,000 input tokens uncached at 3.0 and 1,000 output at 15.0
+    assert billing_bound(with_batch) == billing_bound(without) == (99_000 * 3.0 + 1000 * 15.0) / 1_000_000
+
+
+def test_the_monitor_reprices_a_record_at_standard_rates():
+    rec = {"ts": "2026-11-29T10:00:00Z", "call_id": "c1", "task": "t", "flavor": "cost_effective", "model": "f/a",
+           "family": "fa", "attempt": 0, "final": True, "outcome": "ok", "error": None, "latency_ms": 5.0,
+           "input_tokens": 1000, "output_tokens": 200, "cost_usd": A_STANDARD, "routing_cost_usd": A_STANDARD,
+           "below_bar": False, "basis": "measured", "tags": {}}
+    rows = report([rec], registry=Registry([A, B]))
+    assert [row["cost_at_current_prices_usd"] for row in rows] == [A_STANDARD]
+
+
+def test_the_evaluator_prices_a_token_row_at_standard_rates():
+    row = {"task": "t", "item": "i1", "model": "f/a", "correct": True, "input_tokens": 1000, "output_tokens": 200}
+    assert _row_to_outcome(row, Registry([A, B])).cost_usd == A_STANDARD
+
+
+def test_design_states_v1_769():
+    text = DESIGN.read_text(encoding="utf-8")
+    five_two = text[text.index("### 5.2 "):text.index("### 5.3 Choosing")]
+    assert five_two.count("- v1.769 standard rates on the other paths (row BATCH1e, the fourth part of BATCH1): amends "
+                          "v1.767's and v1.768's Stated limits") == 1
+    for phrase in ("each keeps them as a rule of the library, for the reason given here, and no code path changes.",
+                   "`select_workflow` (4.8 v1.711) weighs a combination at the mean cost per run its whole runs "
+                   "recorded",
+                   "so the parent waits on each call of either path and none of them can wait for a batch endpoint",
+                   "The executor (7) sends each attempt to the provider at once, never to a batch endpoint "
+                   "(4.2 v1.767)",
+                   "a strict budget's `billing_bound` (4.6 v1.597) and a pair's hold (7 v1.681).",
+                   "budgeted at standard ones (row BATCH1f).",
+                   "The monitor's `cost_at_current_prices_usd` (8.3 v1.729) reprices the executor's records",
+                   "The evaluator (12.3) prices a token-form dataset row at standard rates",
+                   "  - Unchanged: every package module but two docstrings of model_routing/delegation.py",
+                   "  - Why: a batch rate is the price of work a caller submits to a batch endpoint and collects "
+                   "later"):
+        assert five_two.count(phrase) == 1, phrase
+    assert five_two.rstrip().endswith("a call a waiting parent depends on are each paid at standard rates.")
+    assert all(line.isascii() for line in five_two.splitlines() if "v1.769" in line)
+
+
+def test_the_changelog_ends_with_v1_769_and_the_status_line_leads_with_it():
+    changelog = CHANGELOG.read_text(encoding="utf-8").splitlines()
+    assert changelog[-1].startswith("- v1.769 (2026-12-02): spec, code and tests (5.2, row BATCH1e). ")
+    assert changelog[-1].endswith("the code change is two docstrings. Every decision, record, transcript and evidence "
+                                  "file keeps its bytes.")
+    assert changelog[-1].isascii() and len(changelog[-1].encode("utf-8")) <= 600
+    assert sum(line.startswith("- v1.769 ") for line in changelog) == 1
+    status = DESIGN.read_text(encoding="utf-8").splitlines()[2]
+    assert status.startswith("Status: v1.769, 2026-12-02 (v1.769, spec, code and tests: `select_workflow`, the "
+                             "delegation decision, the executor, the budget ledger, the monitor and the evaluator keep "
+                             "standard rates for a batchable task as a rule, ")
+    assert status.endswith("(row BATCH1a); earlier versions are in CHANGELOG.md)") and "; v1.764, " not in status

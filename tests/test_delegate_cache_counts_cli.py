@@ -320,10 +320,11 @@ def test_design_states_v1_763_in_13_7_and_13_6_and_the_changelog_once():
     assert len(entry.encode("utf-8")) <= 600
     status = design.splitlines()[2]
     # from v1.764 (row T65) its clause is second, right after v1.764's; from v1.767 (row BATCH1b) it ends the line;
-    # from v1.768 (row BATCH1d) it has left the line for CHANGELOG.md alone
-    assert status.startswith("Status: v1.768, 2026-12-02 (v1.768, ")
+    # from v1.768 (row BATCH1d) it has left the line for CHANGELOG.md alone, and from v1.769 (row BATCH1e) v1.765's
+    # clause (row BATCH1a) ends the line
+    assert status.startswith("Status: v1.769, 2026-12-02 (v1.769, ")
     assert "; v1.763, " not in status and "`delegate_cache_counts: R W`" not in status
-    assert status.endswith("where every case's means fitted whole (row T65); earlier versions are in CHANGELOG.md)")
+    assert status.endswith("(row BATCH1a); earlier versions are in CHANGELOG.md)")
     # README's delegate transcripts run on stats with no cache count, so they print no such line
     assert "cache_counts" not in (ROOT / "README.md").read_text(encoding="utf-8")
 
@@ -346,12 +347,10 @@ def test_design_states_v1_764_in_13_7s_tests_sub_bullet_and_the_changelog_once()
     assert entry.endswith("Every package module, README byte and evidence file keeps its bytes.")
     assert len(entry.encode("utf-8")) <= 600
     status = design.splitlines()[2]
-    # from v1.765 (row BATCH1a) its clause is second, right after v1.765's; from v1.768 (row BATCH1d) it ends the line
-    assert status.startswith("Status: v1.768, 2026-12-02 (v1.768, ")
-    assert status.count("(row BATCH1a); v1.764, spec and tests: the tests of `model-routing "
-                        "delegate`'s cache-count lines check counts whose rounded-down means pass the mean input "
-                        "together, which print as the counts fitted with the write first, `6000 4000`, not the "
-                        "raw means, `8000 4000`, where every case's means fitted whole (row T65); earlier versions "
-                        "are in CHANGELOG.md)") == 1
+    # from v1.765 (row BATCH1a) its clause is second, right after v1.765's; from v1.768 (row BATCH1d) it ended the
+    # line, and from v1.769 (row BATCH1e) it has left the line for CHANGELOG.md alone
+    assert status.startswith("Status: v1.769, 2026-12-02 (v1.769, ")
+    assert "; v1.764, " not in status and "(row T65)" not in status and "`6000 4000`" not in status
+    assert status.endswith("(row BATCH1a); earlier versions are in CHANGELOG.md)")
     for text in (tests, entry, status):
         assert text.isascii() and "\u2014" not in text and "\u2013" not in text

@@ -225,8 +225,8 @@ class _PerCallRouter(Router):
         return model.cost(*tokens)
 
     def _at_batch_rates(self, task: Task, flavor: str) -> bool:
-        """False (DESIGN 5.2 v1.767): the delegation decision prices each call at standard rates whatever
-        ``batchable``, in this version (row BATCH1e)."""
+        """False (DESIGN 5.2 v1.767 and v1.769): the delegation decision prices each call at standard rates
+        whatever ``batchable``, since the parent waits on each call of either path."""
         return False
 
     def _cache_counts(self, task: Task, model) -> None:
@@ -284,7 +284,7 @@ class _WorkCallsRouter(Router):
                 + _work_cost(leaf, k, 0, leaf_in, leaf_out, 0, 0, share))
 
     def _at_batch_rates(self, task: Task, flavor: str) -> bool:
-        """False, as ``_PerCallRouter``'s (DESIGN 5.2 v1.767, row BATCH1e)."""
+        """False, as ``_PerCallRouter``'s (DESIGN 5.2 v1.767 and v1.769)."""
         return False
 
     def _cache_counts(self, task: Task, model) -> None:

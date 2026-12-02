@@ -310,40 +310,41 @@ def test_the_changelog_holds_v1_765_before_v1_766_and_the_status_line_its_clause
     # from v1.766 (row DOC63) each changelog line below is one further from the end
     # from v1.767 (row BATCH1b) each changelog line below is one further from the end
     # from v1.768 (row BATCH1d) each changelog line below is one further from the end
-    assert changelog[-4].startswith("- v1.765 (2026-12-01): spec, code, docs and tests (4.1, row BATCH1a, the first "
+    assert changelog[-5].startswith("- v1.765 (2026-12-01): spec, code, docs and tests (4.1, row BATCH1a, the first "
                                     "part of BATCH1). ")
-    assert changelog[-4].endswith("README's package line says `about 11,000 lines`.")
-    assert len(changelog[-4].encode("utf-8")) <= 600
+    assert changelog[-5].endswith("README's package line says `about 11,000 lines`.")
+    assert len(changelog[-5].encode("utf-8")) <= 600
     assert sum(line.startswith("- v1.765 ") for line in changelog) == 1
     status = DESIGN.read_text(encoding="utf-8").splitlines()[2]
-    # from v1.766 (row DOC63) its clause is second, right after v1.766's, from v1.767 (row BATCH1b) third, and from
-    # v1.768 (row BATCH1d) fourth
+    # from v1.766 (row DOC63) its clause is second, right after v1.766's, from v1.767 (row BATCH1b) third, from
+    # v1.768 (row BATCH1d) fourth, and from v1.769 (row BATCH1e) fifth, the last
     assert status.count("(row DOC63); v1.765, spec, code, docs and tests: `Model` gains `batch_price_in` and "
                         "`batch_price_out`") == 1
     assert status.count("and README's package line says `about 11,000 lines` (row BATCH1a); ") == 1
     assert "about 11,000 lines you can read" in (ROOT / "README.md").read_text(encoding="utf-8")
-    assert status.count("(row BATCH1a); v1.764, spec and tests: ") == 1
+    assert "; v1.764, " not in status
     # from v1.766 (row DOC63) v1.762's clause ended the line, v1.761's (row T64) having left it for CHANGELOG.md
     # alone; from v1.767 (row BATCH1b) v1.763's ended it, v1.762's (row DEL3a) having left it too; from v1.768
-    # (row BATCH1d) v1.764's ends it, v1.763's (row DEL4) having left it too
-    assert status.endswith("(row T65); earlier versions are in CHANGELOG.md)") and "; v1.763, " not in status
+    # (row BATCH1d) v1.764's ended it, v1.763's (row DEL4) having left it too; from v1.769 (row BATCH1e) v1.765's
+    # ends it, v1.764's (row T65) having left it too
+    assert status.endswith("(row BATCH1a); earlier versions are in CHANGELOG.md)") and "; v1.763, " not in status
 
 
 def test_the_changelog_holds_v1_766_before_v1_767_and_the_status_line_its_clause_second():
     changelog = CHANGELOG.read_text(encoding="utf-8").splitlines()
     # from v1.767 (row BATCH1b) each changelog line below is one further from the end
     # from v1.768 (row BATCH1d) each changelog line below is one further from the end
-    assert changelog[-3].startswith("- v1.766 (2026-12-01): spec, code and tests (4.1, row DOC63). A fine-tune row "
+    assert changelog[-4].startswith("- v1.766 (2026-12-01): spec, code and tests (4.1, row DOC63). A fine-tune row "
                                     "takes no batch rate from its base row, ")
     for words in ("batch rates on a `self_hosted` model leave `Not in this version`",
                   f"the cache-price refusal's reason becomes `{CACHE_REASON}`, in DESIGN and the message"):
-        assert changelog[-3].count(words) == 1, words
-    assert changelog[-3].endswith("Every decision, README byte and evidence file keeps its bytes.")
-    assert changelog[-3].isascii() and len(changelog[-3].encode("utf-8")) <= 600
+        assert changelog[-4].count(words) == 1, words
+    assert changelog[-4].endswith("Every decision, README byte and evidence file keeps its bytes.")
+    assert changelog[-4].isascii() and len(changelog[-4].encode("utf-8")) <= 600
     assert sum(line.startswith("- v1.766 ") for line in changelog) == 1
     status = DESIGN.read_text(encoding="utf-8").splitlines()[2]
     # from v1.767 (row BATCH1b) its clause is second, right after v1.767's, and from v1.768 (row BATCH1d) third
-    assert status.startswith("Status: v1.768, 2026-12-02 (v1.768, ")
+    assert status.startswith("Status: v1.769, 2026-12-02 (v1.769, ")
     assert status.count("(row BATCH1b); v1.766, spec, code and tests: a fine-tune row takes no "
                         "batch rate from its base row, ") == 1
     assert status.count(f"the cache-price refusal's reason is `{CACHE_REASON}`, where 4.1 was silent on a "
