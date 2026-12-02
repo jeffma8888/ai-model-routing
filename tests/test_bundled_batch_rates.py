@@ -1,0 +1,178 @@
+"""DESIGN 9 v1.770 (row BATCH1c, the data part of BATCH1): batch rates in the bundled registry.
+
+Three rows of model_routing/data/models.json carry `batch_price_in` and `batch_price_out`, the batch rates their page
+(each row's `source`) lists beside its standard prices, read on 2026-12-02, each half the row's standard rates. Every
+other row carries none: a row with `price_tiers` may not (4.1 v1.765), the OpenAI pages price a prompt over 272K input
+tokens higher, a tier their rows lack (row PRICE2), and the GPT-5.6 pages give no batch rate in their text. `version`
+and `as_of` stay, so no price date moves; no packaged task is batchable, so every README transcript and decision keeps
+its bytes. README's sentence on a batchable task is row BATCH1g.
+"""
+
+import json
+from pathlib import Path
+
+import pytest
+
+from model_routing import DATA_DIR, Registry, Router, Stats, Task, load_tasks
+
+ROOT = Path(__file__).resolve().parents[1]
+DESIGN = ROOT / "DESIGN.md"
+CHANGELOG = ROOT / "CHANGELOG.md"
+MODELS = DATA_DIR / "models.json"
+PAGE = "https://platform.claude.com/docs/en/about-claude/pricing"
+
+# the page's Batch processing table, USD per 1M input and output tokens
+BATCH_RATES = {"anthropic/claude-opus-5.5": (2.0, 10.0),
+               "anthropic/claude-sonnet-5.5": (1.0, 5.0),
+               "anthropic/claude-fable-5.1": (5.0, 25.0)}
+
+
+def _bundled():
+    return Registry.load(MODELS)
+
+
+# --- the data -------------------------------------------------------------------------------------------------------
+
+def test_exactly_the_three_rows_carry_batch_rates_at_their_pages_values():
+    found = {m.id: (m.batch_price_in, m.batch_price_out) for m in _bundled().models}
+    assert {k: v for k, v in found.items() if v != (None, None)} == BATCH_RATES
+    assert all(isinstance(rate, float) for pair in BATCH_RATES for rate in found[pair])
+    assert sum(v == (None, None) for v in found.values()) == len(found) - 3 == 9
+
+
+def test_each_batch_rate_is_half_the_rows_standard_rate_and_its_source_the_page():
+    for model in _bundled().models:
+        if model.id in BATCH_RATES:
+            assert (model.batch_price_in, model.batch_price_out) == (model.price_in / 2, model.price_out / 2)
+            assert model.family == "anthropic" and not model.price_tiers
+            assert model.price_cached_in is None and model.price_cache_write is None
+    rows = json.loads(MODELS.read_text(encoding="utf-8"))["models"]  # `source` is a row key Registry.load ignores
+    assert {row["id"]: row["source"] for row in rows if row["id"] in BATCH_RATES} == dict.fromkeys(BATCH_RATES, PAGE)
+
+
+def test_the_standard_rates_the_page_lists_are_the_rows():
+    standard = {m.id: (m.price_in, m.price_out) for m in _bundled().models if m.id in BATCH_RATES}
+    assert standard == {"anthropic/claude-opus-5.5": (4.0, 20.0), "anthropic/claude-sonnet-5.5": (2.0, 10.0),
+                        "anthropic/claude-fable-5.1": (10.0, 50.0)}
+
+
+def test_no_tiered_row_and_no_openai_or_xai_row_carries_one():
+    for model in _bundled().models:
+        if model.price_tiers or not model.id.startswith("anthropic/"):
+            assert (model.batch_price_in, model.batch_price_out) == (None, None), model.id
+    tiered = sorted(m.id for m in _bundled().models if m.price_tiers)
+    assert tiered == ["anthropic/claude-haiku-5.5", "openai/gpt-6-astra", "xai/grok-4.7"]
+
+
+def test_the_file_keeps_its_version_and_as_of_and_its_note_names_the_batch_rates():
+    data = json.loads(MODELS.read_text(encoding="utf-8"))
+    assert (data["version"], data["as_of"]) == ("2026.10.29", "2026-10-29")
+    assert data["note"].count("a row's batch_price_in and batch_price_out are the batch rates its page lists, read "
+                              "on 2026-12-02.") == 1
+    assert all("price_as_of" not in row for row in data["models"])
+    for row in data["models"]:
+        if row["id"] in BATCH_RATES:  # the two keys right after price_out
+            keys = list(row)
+            assert keys[keys.index("price_out") + 1:keys.index("price_out") + 3] == ["batch_price_in",
+                                                                                   "batch_price_out"]
+
+
+def test_a_bundled_rows_cost_at_batch_rates_by_hand():
+    opus = _bundled().get("anthropic/claude-opus-5.5")
+    assert opus.cost(1000, 200) == pytest.approx((1000 * 4 + 200 * 20) / 1_000_000, rel=1e-12)  # 0.008
+    assert opus.cost(1000, 200, batch=True) == pytest.approx((1000 * 2 + 200 * 10) / 1_000_000, rel=1e-12)  # 0.004
+    terra = _bundled().get("openai/gpt-5.6-terra")
+    assert terra.cost(1000, 200, batch=True) == terra.cost(1000, 200)  # no batch rate: its standard 0.0044
+
+
+# --- a batchable task on two bundled rows -------------------------------------------------------------------------
+
+def _router(batchable):
+    bundled = _bundled()
+    registry = Registry([bundled.get("anthropic/claude-opus-5.5"), bundled.get("openai/gpt-5.6-terra")])
+    stats = Stats()
+    stats.add("t", "anthropic/claude-opus-5.5", 98, 100)  # Wilson lower bound about 0.930, so cost_blind picks it
+    stats.add("t", "openai/gpt-5.6-terra", 95, 100)  # about 0.888
+    return Router(registry, {"t": Task("t", 0.8, batchable=batchable)}, stats)
+
+
+def test_the_cost_effective_primary_flips_between_two_bundled_rows_on_batchable():
+    # at the task's expected 1,000 input and 200 output tokens: Opus 5.5 0.008 standard and 0.004 at its batch
+    # rates, GPT-5.6 Terra 0.0044 either way
+    plain = _router(False).select("t", "cost_effective")
+    batch = _router(True).select("t", "cost_effective")
+    assert plain.primary == "openai/gpt-5.6-terra" and batch.primary == "anthropic/claude-opus-5.5"
+    by_id = {c.model_id: c for c in batch.candidates}
+    assert by_id["anthropic/claude-opus-5.5"].list_cost == pytest.approx(0.004, rel=1e-12)
+    assert by_id["anthropic/claude-opus-5.5"].price_kind == "batch"
+    assert by_id["openai/gpt-5.6-terra"].list_cost == pytest.approx(0.0044, rel=1e-12)
+    assert by_id["openai/gpt-5.6-terra"].price_kind == "standard"
+    assert all(c.price_kind is None for c in plain.candidates)
+    blind = [_router(b).select("t", "cost_blind") for b in (False, True)]
+    assert [d.primary for d in blind] == ["anthropic/claude-opus-5.5"] * 2
+    assert json.dumps(blind[0].to_dict()) == json.dumps(blind[1].to_dict())
+
+
+def test_no_packaged_task_is_batchable():
+    assert not any(t.batchable for t in load_tasks(DATA_DIR / "example_tasks.json").values())
+
+
+# --- the spec -------------------------------------------------------------------------------------------------------
+
+def _nine(text):
+    return text[text.index("## 9. Data files"):text.index("## 10. ")]
+
+
+def test_design_9_states_v1_770():
+    nine = _nine(DESIGN.read_text(encoding="utf-8"))
+    assert nine.count("\n- v1.770 batch rates in the bundled registry (row BATCH1c, the data part of BATCH1): amends "
+                      "4.1 v1.765's sentence that the bundled models.json gains no batch rate in this version.") == 1
+    for phrase in (f"(each row's `source`, {PAGE})", "beside its standard prices, read on 2026-12-02: ",
+                   "`anthropic/claude-opus-5.5` 2 and 10, `anthropic/claude-sonnet-5.5` 1 and 5 and "
+                   "`anthropic/claude-fable-5.1` 5 and 25, each half the row's standard rates",
+                   "(`a 50 percent discount on both input and output tokens`)",
+                   "rows' 4 and 20, 2 and 10 and 10 and 50",
+                   "`anthropic/claude-haiku-5.5`, `openai/gpt-6-astra` and `xai/grok-4.7` carry `price_tiers`",
+                   "a tier their rows do not carry (row PRICE2)", "v1.765's reason for that refusal",
+                   "give no batch rate in their text and state the same tier",
+                   "`as_of` stay `2026.10.29` and `2026-10-29`, as v1.212 and v1.455 kept them on adding a tier",
+                   "which row P2c refreshes",
+                   "No packaged task is batchable", "README's sentence on a batchable task is row BATCH1g.",
+                   "Tests: tests/test_bundled_batch_rates.py\n"):
+        assert nine.count(phrase) == 1, phrase
+    [line] = [x for x in nine.splitlines() if x.startswith("- v1.770 ")]
+    assert line.isascii() and len(line.encode("utf-8")) <= 6000
+    # right after the v1.428 bullet, the last of the models.json bullets, and before priors.json's line
+    lines = nine.splitlines()
+    at = lines.index(line)
+    assert lines[at - 1].startswith("- v1.428 ") and lines[at + 1].startswith("- `model_routing/data/priors.json`")
+
+
+def test_the_4_1_sentence_v1_770_amends_stays_as_written():
+    four_one = DESIGN.read_text(encoding="utf-8")
+    four_one = four_one[four_one.index("### 4.1 Model and Registry"):four_one.index("### 4.2 Task")]
+    assert four_one.count("The bundled models.json gains no batch rate in this version (row BATCH1c reads the vendor "
+                          "pages).") == 1
+
+
+def test_the_changelog_ends_with_v1_770_and_the_status_line_leads_with_it():
+    changelog = CHANGELOG.read_text(encoding="utf-8").splitlines()
+    assert changelog[-1].startswith("- v1.770 (2026-12-02): spec, data and tests (9, row BATCH1c). ")
+    for words in ("`anthropic/claude-opus-5.5` (2, 10), `anthropic/claude-sonnet-5.5` (1, 5) and "
+                  "`anthropic/claude-fable-5.1` (5, 25)", "(row PRICE2)"):
+        assert changelog[-1].count(words) == 1, words
+    assert changelog[-1].endswith("`version` and `as_of` stay; every README transcript, decision and evidence file "
+                                  "keeps its bytes.")
+    assert changelog[-1].isascii() and len(changelog[-1].encode("utf-8")) <= 600
+    assert sum(line.startswith("- v1.770 ") for line in changelog) == 1
+    status = DESIGN.read_text(encoding="utf-8").splitlines()[2]
+    assert status.startswith("Status: v1.770, 2026-12-02 (v1.770, spec, data and tests: the bundled models.json gains "
+                             "batch rates on `anthropic/claude-opus-5.5`, ")
+    assert status.count("for a reason 9 states (row BATCH1c); v1.769, ") == 1
+    # v1.765's clause (row BATCH1a) leaves the line for CHANGELOG.md alone, so v1.766's ends it
+    assert status.endswith("(row DOC63); earlier versions are in CHANGELOG.md)") and "; v1.765, " not in status
+    assert status.isascii()
+
+
+def test_the_readme_names_no_batchable_task_yet():
+    assert "batchable" not in (ROOT / "README.md").read_text(encoding="utf-8")  # row BATCH1g

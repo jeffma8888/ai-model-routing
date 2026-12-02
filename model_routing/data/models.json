@@ -2,13 +2,15 @@
   "version": "2026.10.29",
   "as_of": "2026-10-29",
   "currency": "USD",
-  "note": "Vendor API list prices per 1M tokens, standard tier, read from the vendor pages on the as_of date. Models whose price or context window could not be verified are left out rather than guessed.",
+  "note": "Vendor API list prices per 1M tokens, standard tier, read from the vendor pages on the as_of date; a row's batch_price_in and batch_price_out are the batch rates its page lists, read on 2026-12-02. Models whose price or context window could not be verified are left out rather than guessed.",
   "models": [
     {
       "id": "anthropic/claude-opus-5.5",
       "family": "anthropic",
       "price_in": 4,
       "price_out": 20,
+      "batch_price_in": 2,
+      "batch_price_out": 10,
       "context_window": 1000000,
       "source": "https://platform.claude.com/docs/en/about-claude/pricing"
     },
@@ -17,6 +19,8 @@
       "family": "anthropic",
       "price_in": 2,
       "price_out": 10,
+      "batch_price_in": 1,
+      "batch_price_out": 5,
       "context_window": 1000000,
       "source": "https://platform.claude.com/docs/en/about-claude/pricing"
     },
@@ -35,6 +39,8 @@
       "family": "anthropic",
       "price_in": 10,
       "price_out": 50,
+      "batch_price_in": 5,
+      "batch_price_out": 25,
       "context_window": 1000000,
       "source": "https://platform.claude.com/docs/en/about-claude/pricing"
     },

@@ -262,9 +262,11 @@ def test_a_model_written_by_asdict_loads_back_as_itself(tmp_path):
     assert list(back.models) == made
 
 
-def test_the_bundled_registry_states_no_batch_rate_in_this_version():
-    for model in Registry.load(DATA_DIR / "models.json").models:  # row BATCH1c reads the vendor pages
-        assert (model.batch_price_in, model.batch_price_out) == (None, None)
+def test_the_bundled_registry_states_batch_rates_only_on_the_rows_9_v1_770_names():
+    # to v1.769 no bundled row held a batch rate; from 9 v1.770 (row BATCH1c) three Anthropic rows do, the rates their
+    # page lists (tests/test_bundled_batch_rates.py checks the values)
+    held = sorted(m.id for m in Registry.load(DATA_DIR / "models.json").models if m.batch_price_in is not None)
+    assert held == ["anthropic/claude-fable-5.1", "anthropic/claude-opus-5.5", "anthropic/claude-sonnet-5.5"]
 
 
 def test_no_package_module_but_the_registry_and_the_router_names_a_batch_rate_or_passes_batch():
@@ -310,45 +312,47 @@ def test_the_changelog_holds_v1_765_before_v1_766_and_the_status_line_its_clause
     # from v1.766 (row DOC63) each changelog line below is one further from the end
     # from v1.767 (row BATCH1b) each changelog line below is one further from the end
     # from v1.768 (row BATCH1d) each changelog line below is one further from the end
-    assert changelog[-5].startswith("- v1.765 (2026-12-01): spec, code, docs and tests (4.1, row BATCH1a, the first "
+    assert changelog[-6].startswith("- v1.765 (2026-12-01): spec, code, docs and tests (4.1, row BATCH1a, the first "
                                     "part of BATCH1). ")
-    assert changelog[-5].endswith("README's package line says `about 11,000 lines`.")
-    assert len(changelog[-5].encode("utf-8")) <= 600
+    assert changelog[-6].endswith("README's package line says `about 11,000 lines`.")
+    assert len(changelog[-6].encode("utf-8")) <= 600
     assert sum(line.startswith("- v1.765 ") for line in changelog) == 1
     status = DESIGN.read_text(encoding="utf-8").splitlines()[2]
-    # from v1.766 (row DOC63) its clause is second, right after v1.766's, from v1.767 (row BATCH1b) third, from
-    # v1.768 (row BATCH1d) fourth, and from v1.769 (row BATCH1e) fifth, the last
-    assert status.count("(row DOC63); v1.765, spec, code, docs and tests: `Model` gains `batch_price_in` and "
-                        "`batch_price_out`") == 1
-    assert status.count("and README's package line says `about 11,000 lines` (row BATCH1a); ") == 1
+    # from v1.766 (row DOC63) its clause was second, right after v1.766's, from v1.767 (row BATCH1b) third, from
+    # v1.768 (row BATCH1d) fourth, and from v1.769 (row BATCH1e) fifth, the last; from v1.770 (row BATCH1c) it has
+    # left the line for CHANGELOG.md alone
+    assert "; v1.765, " not in status and "`Model` gains `batch_price_in`" not in status
     assert "about 11,000 lines you can read" in (ROOT / "README.md").read_text(encoding="utf-8")
     assert "; v1.764, " not in status
     # from v1.766 (row DOC63) v1.762's clause ended the line, v1.761's (row T64) having left it for CHANGELOG.md
     # alone; from v1.767 (row BATCH1b) v1.763's ended it, v1.762's (row DEL3a) having left it too; from v1.768
     # (row BATCH1d) v1.764's ended it, v1.763's (row DEL4) having left it too; from v1.769 (row BATCH1e) v1.765's
-    # ends it, v1.764's (row T65) having left it too
-    assert status.endswith("(row BATCH1a); earlier versions are in CHANGELOG.md)") and "; v1.763, " not in status
+    # ended it, v1.764's (row T65) having left it too; from v1.770 (row BATCH1c) v1.766's ends it, v1.765's having
+    # left it too
+    assert status.endswith("(row DOC63); earlier versions are in CHANGELOG.md)") and "; v1.763, " not in status
 
 
 def test_the_changelog_holds_v1_766_before_v1_767_and_the_status_line_its_clause_second():
     changelog = CHANGELOG.read_text(encoding="utf-8").splitlines()
     # from v1.767 (row BATCH1b) each changelog line below is one further from the end
     # from v1.768 (row BATCH1d) each changelog line below is one further from the end
-    assert changelog[-4].startswith("- v1.766 (2026-12-01): spec, code and tests (4.1, row DOC63). A fine-tune row "
+    assert changelog[-5].startswith("- v1.766 (2026-12-01): spec, code and tests (4.1, row DOC63). A fine-tune row "
                                     "takes no batch rate from its base row, ")
     for words in ("batch rates on a `self_hosted` model leave `Not in this version`",
                   f"the cache-price refusal's reason becomes `{CACHE_REASON}`, in DESIGN and the message"):
-        assert changelog[-4].count(words) == 1, words
-    assert changelog[-4].endswith("Every decision, README byte and evidence file keeps its bytes.")
-    assert changelog[-4].isascii() and len(changelog[-4].encode("utf-8")) <= 600
+        assert changelog[-5].count(words) == 1, words
+    assert changelog[-5].endswith("Every decision, README byte and evidence file keeps its bytes.")
+    assert changelog[-5].isascii() and len(changelog[-5].encode("utf-8")) <= 600
     assert sum(line.startswith("- v1.766 ") for line in changelog) == 1
     status = DESIGN.read_text(encoding="utf-8").splitlines()[2]
     # from v1.767 (row BATCH1b) its clause is second, right after v1.767's, and from v1.768 (row BATCH1d) third
-    assert status.startswith("Status: v1.769, 2026-12-02 (v1.769, ")
+    assert status.startswith("Status: v1.770, 2026-12-02 (v1.770, ")
     assert status.count("(row BATCH1b); v1.766, spec, code and tests: a fine-tune row takes no "
                         "batch rate from its base row, ") == 1
+    # from v1.770 (row BATCH1c) its clause ends the line, v1.765's having left it for CHANGELOG.md alone
     assert status.count(f"the cache-price refusal's reason is `{CACHE_REASON}`, where 4.1 was silent on a "
-                        "fine-tune row and that reason read against the next bullet (row DOC63); v1.765, ") == 1
+                        "fine-tune row and that reason read against the next bullet (row DOC63); earlier versions "
+                        "are in CHANGELOG.md)") == 1
 
 
 def test_design_4_1_states_v1_766_on_a_fine_tune_row():

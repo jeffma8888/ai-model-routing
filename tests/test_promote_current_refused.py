@@ -390,7 +390,7 @@ def test_the_spec_changelog_and_status_state_v1_760():
     # from v1.761 (row T64) its clause came second, right after v1.761's, and from v1.764 (row T65) it ended the
     # line, v1.759's having left it; from v1.765 (row BATCH1a) it is in CHANGELOG.md alone
     assert "; v1.760, " not in status and "; v1.759, " not in status and "(row CHAIN9)" not in status
-    assert status.endswith("(row BATCH1a); earlier versions are in CHANGELOG.md)") and "(row CHAIN7)" not in status
+    assert status.endswith("(row DOC63); earlier versions are in CHANGELOG.md)") and "(row CHAIN7)" not in status
     changelog = read("CHANGELOG.md").rstrip("\n").splitlines()
     # from v1.761 (row T64) each changelog line below is one further from the end
     # from v1.762 (row DEL3a) each changelog line below is one further from the end
@@ -400,9 +400,9 @@ def test_the_spec_changelog_and_status_state_v1_760():
     # from v1.766 (row DOC63) each changelog line below is one further from the end
     # from v1.767 (row BATCH1b) each changelog line below is one further from the end
     # from v1.768 (row BATCH1d) each changelog line below is one further from the end
-    assert changelog[-10].startswith("- v1.760 (2026-12-01): spec, code, docs and tests (10, 5.2, row CHAIN9). ")
-    assert len(changelog[-10].encode("utf-8")) <= 600
-    for text in (body, readme, status, changelog[-10]):
+    assert changelog[-11].startswith("- v1.760 (2026-12-01): spec, code, docs and tests (10, 5.2, row CHAIN9). ")
+    assert len(changelog[-11].encode("utf-8")) <= 600
+    for text in (body, readme, status, changelog[-11]):
         assert text.isascii() and "\u2014" not in text and "\u2013" not in text
 
 
@@ -432,14 +432,14 @@ def test_the_spec_changelog_and_status_state_v1_761():
     status = design.splitlines()[2]
     # from v1.762 (row DEL3a) its clause was second, right after v1.762's, and from v1.765 (row BATCH1a) it ended
     # the line, v1.760's having left it; from v1.766 (row DOC63) it is in CHANGELOG.md alone
-    assert status.startswith("Status: v1.769, 2026-12-02 (v1.769, ")
+    assert status.startswith("Status: v1.770, 2026-12-02 (v1.770, ")
     assert "; v1.761, " not in status and "(row T64)" not in status
-    assert re.findall(r"(?:\(|; )(v1\.\d+), ", status) == ["v1.769", "v1.768", "v1.767", "v1.766", "v1.765"]
-    assert status.endswith("(row BATCH1a); earlier versions are in CHANGELOG.md)") and "(row GATE2)" not in status
+    assert re.findall(r"(?:\(|; )(v1\.\d+), ", status) == ["v1.770", "v1.769", "v1.768", "v1.767", "v1.766"]
+    assert status.endswith("(row DOC63); earlier versions are in CHANGELOG.md)") and "(row GATE2)" not in status
     assert len(status.encode("utf-8")) <= 6_000
     changelog = read("CHANGELOG.md").rstrip("\n").splitlines()
-    assert changelog[-9].startswith("- v1.761 (2026-12-01): spec and tests (10, row T64). ")
-    assert changelog[-9].endswith("Every package module, README byte and evidence file keeps its bytes.")
-    assert len(changelog[-9].encode("utf-8")) <= 600
-    for text in (added, status, changelog[-9]):
+    assert changelog[-10].startswith("- v1.761 (2026-12-01): spec and tests (10, row T64). ")
+    assert changelog[-10].endswith("Every package module, README byte and evidence file keeps its bytes.")
+    assert len(changelog[-10].encode("utf-8")) <= 600
+    for text in (added, status, changelog[-10]):
         assert text.isascii() and "\u2014" not in text and "\u2013" not in text

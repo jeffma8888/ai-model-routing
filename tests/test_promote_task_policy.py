@@ -240,11 +240,11 @@ def test_the_spec_and_changelog_state_v1_756():
     design = (ROOT / "DESIGN.md").read_text(encoding="utf-8")
     status = design.splitlines()[2]
     # it led until v1.757 (row DOC62), whose clause comes first
-    assert status.startswith("Status: v1.769, 2026-12-02 (v1.769, ")
+    assert status.startswith("Status: v1.770, 2026-12-02 (v1.770, ")
     # from v1.761 (row T64) its clause has left the line for CHANGELOG.md alone
     assert "; v1.756, " not in status and "(row GATE2)" not in status
     assert "; v1.755, " not in status and "; v1.751, " not in status  # v1.755's left at v1.760 (row CHAIN9)
-    assert status.endswith("(row BATCH1a); earlier versions are in CHANGELOG.md)")
+    assert status.endswith("(row DOC63); earlier versions are in CHANGELOG.md)")
     assert status.isascii() and len(status.encode("utf-8")) <= 6_000
     ten = design[design.index("\n## 10. CLI"):design.index("\n## 11. Demo")]
     start = ten.index("\n- v1.756 `promote --task T --challenger ROUTE --margin M --outcomes FILE [--slice S] "
@@ -292,7 +292,7 @@ def test_the_spec_and_changelog_state_v1_756():
     # from v1.766 (row DOC63) each changelog line below is one further from the end
     # from v1.767 (row BATCH1b) each changelog line below is one further from the end
     # from v1.768 (row BATCH1d) each changelog line below is one further from the end
-    assert changelog[-14].startswith("- v1.756 (2026-12-01): spec, code and tests (10, row GATE2). `promote --task` "
+    assert changelog[-15].startswith("- v1.756 (2026-12-01): spec, code and tests (10, row GATE2). `promote --task` "
                                     "takes `--policy FILE` and `--exclude MODEL`, read as `select` reads them, ")
-    assert changelog[-14].isascii() and len(changelog[-14].encode("utf-8")) <= 600
-    assert changelog[-15].startswith("- v1.755 (2026-12-01): ")
+    assert changelog[-15].isascii() and len(changelog[-15].encode("utf-8")) <= 600
+    assert changelog[-16].startswith("- v1.755 (2026-12-01): ")
