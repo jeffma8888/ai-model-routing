@@ -11,6 +11,9 @@ DESIGN 4.1 v1.766 (row DOC63, review iter-637 should-fix 3, nits 1 and 2): a fin
 from its base row, as it takes no `price_in` or `price_out` from it; the `self_hosted` refusal stands outside `Not in
 this version` and its message holds no `in this version`; the cache refusal's reason is that whether a cache price
 applies on top of a batch rate is not stated, in the spec and the message.
+
+From DESIGN 5.2 v1.767 (row BATCH1b) `select` passes `batch=True` for a batchable task under `cost_effective`
+(tests/test_batchable_tasks.py), so the router is the one module beside the registry that names a batch rate.
 """
 
 import dataclasses
@@ -264,12 +267,12 @@ def test_the_bundled_registry_states_no_batch_rate_in_this_version():
         assert (model.batch_price_in, model.batch_price_out) == (None, None)
 
 
-def test_no_package_module_but_the_registry_names_a_batch_rate_or_passes_batch():
+def test_no_package_module_but_the_registry_and_the_router_names_a_batch_rate_or_passes_batch():
     named = sorted(p.name for p in PACKAGE.glob("*.py") if "batch_price" in p.read_text(encoding="utf-8"))
-    assert named == ["registry.py"]
-    for path in PACKAGE.glob("*.py"):  # the registry's docstrings name the keyword; no other module passes it
-        if path.name != "registry.py":
-            assert not re.search(r"batch\s*=\s*True", path.read_text(encoding="utf-8")), path.name
+    assert named == ["registry.py", "router.py"]  # the router from v1.767 (row BATCH1b), 5.2
+    for path in PACKAGE.glob("*.py"):  # the registry's docstrings name the keyword; only the router passes it
+        if path.name not in ("registry.py", "router.py"):
+            assert not re.search(r"\bbatch\s*=\s*(True|batch)\b", path.read_text(encoding="utf-8")), path.name
 
 
 def test_the_readme_less_the_package_line_has_v1_764s_bytes():
@@ -302,38 +305,43 @@ def test_design_4_1_states_v1_765():
     assert four_one.rstrip().endswith("Tests: tests/test_batch_prices.py.")
 
 
-def test_the_changelog_holds_v1_765_before_v1_766_and_the_status_line_its_clause_second():
+def test_the_changelog_holds_v1_765_before_v1_766_and_the_status_line_its_clause_after_v1_766s():
     changelog = CHANGELOG.read_text(encoding="utf-8").splitlines()
     # from v1.766 (row DOC63) each changelog line below is one further from the end
-    assert changelog[-2].startswith("- v1.765 (2026-12-01): spec, code, docs and tests (4.1, row BATCH1a, the first "
+    # from v1.767 (row BATCH1b) each changelog line below is one further from the end
+    assert changelog[-3].startswith("- v1.765 (2026-12-01): spec, code, docs and tests (4.1, row BATCH1a, the first "
                                     "part of BATCH1). ")
-    assert changelog[-2].endswith("README's package line says `about 11,000 lines`.")
-    assert len(changelog[-2].encode("utf-8")) <= 600
+    assert changelog[-3].endswith("README's package line says `about 11,000 lines`.")
+    assert len(changelog[-3].encode("utf-8")) <= 600
     assert sum(line.startswith("- v1.765 ") for line in changelog) == 1
     status = DESIGN.read_text(encoding="utf-8").splitlines()[2]
-    # from v1.766 (row DOC63) its clause is second, right after v1.766's
+    # from v1.766 (row DOC63) its clause is second, right after v1.766's, and from v1.767 (row BATCH1b) third
     assert status.count("(row DOC63); v1.765, spec, code, docs and tests: `Model` gains `batch_price_in` and "
                         "`batch_price_out`") == 1
     assert status.count("and README's package line says `about 11,000 lines` (row BATCH1a); ") == 1
     assert "about 11,000 lines you can read" in (ROOT / "README.md").read_text(encoding="utf-8")
     assert status.count("(row BATCH1a); v1.764, spec and tests: ") == 1
-    # from v1.766 (row DOC63) v1.762's clause ends the line, v1.761's (row T64) having left it for CHANGELOG.md alone
-    assert status.endswith("(row DEL3a); earlier versions are in CHANGELOG.md)") and "(row T64)" not in status
+    # from v1.766 (row DOC63) v1.762's clause ended the line, v1.761's (row T64) having left it for CHANGELOG.md
+    # alone; from v1.767 (row BATCH1b) v1.763's ends it, v1.762's (row DEL3a) having left it too
+    assert status.endswith("(row DEL4); earlier versions are in CHANGELOG.md)") and "; v1.762, " not in status
 
 
-def test_the_changelog_ends_with_v1_766_and_the_status_line_leads_with_it():
+def test_the_changelog_holds_v1_766_before_v1_767_and_the_status_line_its_clause_second():
     changelog = CHANGELOG.read_text(encoding="utf-8").splitlines()
-    assert changelog[-1].startswith("- v1.766 (2026-12-01): spec, code and tests (4.1, row DOC63). A fine-tune row "
+    # from v1.767 (row BATCH1b) each changelog line below is one further from the end
+    assert changelog[-2].startswith("- v1.766 (2026-12-01): spec, code and tests (4.1, row DOC63). A fine-tune row "
                                     "takes no batch rate from its base row, ")
     for words in ("batch rates on a `self_hosted` model leave `Not in this version`",
                   f"the cache-price refusal's reason becomes `{CACHE_REASON}`, in DESIGN and the message"):
-        assert changelog[-1].count(words) == 1, words
-    assert changelog[-1].endswith("Every decision, README byte and evidence file keeps its bytes.")
-    assert changelog[-1].isascii() and len(changelog[-1].encode("utf-8")) <= 600
+        assert changelog[-2].count(words) == 1, words
+    assert changelog[-2].endswith("Every decision, README byte and evidence file keeps its bytes.")
+    assert changelog[-2].isascii() and len(changelog[-2].encode("utf-8")) <= 600
     assert sum(line.startswith("- v1.766 ") for line in changelog) == 1
     status = DESIGN.read_text(encoding="utf-8").splitlines()[2]
-    assert status.startswith("Status: v1.766, 2026-12-01 (v1.766, spec, code and tests: a fine-tune row takes no "
-                             "batch rate from its base row, ")
+    # from v1.767 (row BATCH1b) its clause is second, right after v1.767's
+    assert status.startswith("Status: v1.767, 2026-12-01 (v1.767, ")
+    assert status.count("(row BATCH1b); v1.766, spec, code and tests: a fine-tune row takes no "
+                        "batch rate from its base row, ") == 1
     assert status.count(f"the cache-price refusal's reason is `{CACHE_REASON}`, where 4.1 was silent on a "
                         "fine-tune row and that reason read against the next bullet (row DOC63); v1.765, ") == 1
 

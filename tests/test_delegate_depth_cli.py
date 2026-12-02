@@ -234,8 +234,8 @@ def test_design_states_v1_762_in_13_5_13_7_and_5_2_and_the_changelog_once():
     assert entry.startswith("- v1.762 (2026-12-01): spec, code, docs and tests (5.2, 13, row DEL3a). ")
     assert len(entry.encode("utf-8")) <= 600
     status = design.splitlines()[2]
-    # at v1.763 (row DEL4) its clause was second, right after v1.763's; v1.764, v1.765 and v1.766 each put theirs above it
-    assert status.startswith("Status: v1.766, 2026-12-01 (v1.766, ")
-    assert status.count("; v1.762, spec, code, docs and tests: ") == 1
-    # from v1.766 (row DOC63) its clause ends the line, v1.761's having left it for CHANGELOG.md alone
-    assert status.endswith("(row DEL3a); earlier versions are in CHANGELOG.md)") and "; v1.761, " not in status
+    # at v1.763 (row DEL4) its clause was second, right after v1.763's; v1.764, v1.765 and v1.766 each put theirs above it;
+    # at v1.766 (row DOC63) it ended the line, and from v1.767 (row BATCH1b) it has left it for CHANGELOG.md alone
+    assert status.startswith("Status: v1.767, 2026-12-01 (v1.767, ")
+    assert "v1.762, spec, code, docs and tests: " not in status and "; v1.761, " not in status
+    assert status.endswith("(row DEL4); earlier versions are in CHANGELOG.md)")

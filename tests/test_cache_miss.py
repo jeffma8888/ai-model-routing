@@ -71,7 +71,8 @@ def expected(rec, rate, cached, counted, floor=0.5, calls=10, model="x/a", task=
 
 def test_the_two_fields_are_the_last_with_their_defaults():
     names = [f.name for f in dataclasses.fields(Task)]
-    assert names[-3:] == ["max_delegation_depth", "min_cache_hit_rate", "cache_miss_calls"]
+    # the last two until v1.767 (row BATCH1b) adds `batchable` after them, tests/test_batchable_tasks.py
+    assert names[-4:-1] == ["max_delegation_depth", "min_cache_hit_rate", "cache_miss_calls"]
     task = Task("t", 0.5)
     assert (task.min_cache_hit_rate, task.cache_miss_calls) == (None, 10)
     for value in (0, 1, 0.0, 0.7, 1.0):
