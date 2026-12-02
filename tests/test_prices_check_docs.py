@@ -14,7 +14,7 @@ from pathlib import Path
 from test_prices_check import DAY, files, routes, run  # noqa: F401  (files is a fixture)
 from test_readme_production import PRODUCTION, PRODUCTION_CAP, cap_problems, paragraphs, size
 from test_prices_check import current_registry, listed, old_registry, write
-from test_readme_trim import (ADDED_V1_762, ADDED_V1_731, FOLLOW_LEAD, GROWN_V1_733, PRICES_BLOCK_GROWN_V1_733, PRICES_BLOCK_V1_731,
+from test_readme_trim import (ADDED_V1_762, ADDED_V1_771, ADDED_V1_731, FOLLOW_LEAD, GROWN_V1_733, PRICES_BLOCK_GROWN_V1_733, PRICES_BLOCK_V1_731,
                               PRICES_BYTES_V1_731, PRICES_COMMAND_V1_733, PRICES_GROWN_V1_733, PRICES_LEAD_V1_731,
                               SECTION_V1_727, ends_with_the_prices_check, subsection, without_later)
 
@@ -96,9 +96,9 @@ def test_the_section_takes_the_two_and_stays_under_its_cap():
     assert ADDED_V1_731 == 562 + 2 + 162 + 2 == 728 and GROWN_V1_733 == 136 + 9 == 145
     assert size(text, PRODUCTION) - size(before, PRODUCTION) == ADDED_V1_731 + GROWN_V1_733 == 873
     # from v1.762 (row DEL3a) the section holds the paragraph on the depth cap too, which the pins take out
-    assert size(before, PRODUCTION) - ADDED_V1_762 == SECTION_V1_727 == 25_851
+    assert size(before, PRODUCTION) - ADDED_V1_762 - ADDED_V1_771 == SECTION_V1_727 == 25_851
     assert SECTION_V1_731 == SECTION_V1_727 + ADDED_V1_731
-    assert size(text, PRODUCTION) - ADDED_V1_762 == SECTION_V1_733 == SECTION_V1_731 + GROWN_V1_733 <= PRODUCTION_CAP
+    assert size(text, PRODUCTION) - ADDED_V1_762 - ADDED_V1_771 == SECTION_V1_733 == SECTION_V1_731 + GROWN_V1_733 <= PRODUCTION_CAP
     assert PRODUCTION_CAP - SECTION_V1_733 == 3_276 and cap_problems(text, PRODUCTION_CAP, PRODUCTION) == []
     # review iter-598 nit 3: the section less LATER, which 5.2 v1.731 and v1.733 state, by `without_later`
     assert WITHOUT_LATER_V1_731 + GROWN_V1_733 == WITHOUT_LATER_V1_733
@@ -281,7 +281,7 @@ def test_design_states_v1_731_in_5_2_and_10_and_the_changelog_the_version():
     # v1.742 to v1.738, so v1.737's left too
     clauses = re.findall(r"(?:\(|; )(v1\.\d+), ", status)
     # until v1.750: v1.749 (row CHAIN6c) to v1.745; v1.750 (row DEMO1) to v1.746 until v1.751; from v1.751 (row DOC59a) v1.751 to v1.747; from v1.752 (row DOC59b) v1.752 to v1.748, from v1.753 (row DOC60) v1.753 to v1.749, from v1.754 (row DOC61) v1.754 to v1.750, from v1.755 (row CHAIN7) v1.755 to v1.751 and from v1.756 (row GATE2) v1.756 to v1.752
-    assert clauses == ["v1.770", "v1.769", "v1.768", "v1.767", "v1.766"]
+    assert clauses == ["v1.771", "v1.770", "v1.769", "v1.768", "v1.767"]
 
 
 def test_design_states_v1_733_in_5_2_and_the_section_bytes():

@@ -72,7 +72,10 @@ def test_the_paragraph_follows_the_scope_paragraph_and_ends_the_part():
     assert paragraphs[at + 3].startswith("A budget tracks what the executor spends ")
     assert paragraphs[at + 2].startswith("A switch mid-session starts cold: ")
     assert paragraphs[at + 1].startswith("A `Monitor(path, tasks=..., on_anomaly=...)` writes a `cache_miss` anomaly record ")
-    assert paragraphs[at - 1].startswith("A model built for some tasks can be kept to them. ")
+    # from v1.771 (row BATCH1g) the paragraph on a batchable task comes between the scope paragraph and it
+    # (tests/test_batchable_readme.py)
+    assert paragraphs[at - 1].startswith("A task whose work can wait may set `\"batchable\": true`: ")
+    assert paragraphs[at - 2].startswith("A model built for some tasks can be kept to them. ")
 
 
 def test_the_paragraph_names_each_field_option_and_section():

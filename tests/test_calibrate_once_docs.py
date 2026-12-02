@@ -16,7 +16,7 @@ import json
 from pathlib import Path
 
 from test_readme_production import PRODUCTION, PRODUCTION_CAP, paragraphs, size
-from test_readme_trim import (ADDED_V1_762, ADDED_V1_731, GROWN_V1_733, GROWN_V1_726, MOVED_V1_727, PROMOTE_GROWN_V1_726, SECTION_V1_725, WORKFLOW_GROWN_V1_726,
+from test_readme_trim import (ADDED_V1_762, ADDED_V1_771, ADDED_V1_731, GROWN_V1_733, GROWN_V1_726, MOVED_V1_727, PROMOTE_GROWN_V1_726, SECTION_V1_725, WORKFLOW_GROWN_V1_726,
                               WORKFLOWS)
 
 from model_routing import demo, run_demo
@@ -161,7 +161,7 @@ def test_the_section_at_its_bytes():
     # v1.727 (row DOC55) moves the workflow example and the paragraph before it out of the section, so add them back
     # and v1.731 (row PRICE1d) adds the sentence on `prices --check` and its transcript, so take them out
     # and from v1.762 (row DEL3a) the paragraph on the depth cap, so take it out too
-    section = size(read("README.md"), PRODUCTION) + MOVED_V1_727 - ADDED_V1_731 - GROWN_V1_733 - ADDED_V1_762
+    section = size(read("README.md"), PRODUCTION) + MOVED_V1_727 - ADDED_V1_731 - GROWN_V1_733 - ADDED_V1_762 - ADDED_V1_771
     assert section == SECTION_V1_725 + GROWN_V1_726 == 28_981 < PRODUCTION_CAP == 30_000
     assert PRODUCTION_CAP - section == 1_019
 

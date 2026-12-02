@@ -230,7 +230,10 @@ def test_the_new_section_follows_monitoring_and_precedes_the_workflow_section():
 
 
 def test_the_new_section_is_the_lead_and_the_seven_paragraphs_word_for_word():
-    found = paragraphs(read("README.md"), PRODUCTION)
+    # v1.771 (row BATCH1g): the paragraph on a batchable task comes between the fourth and the fifth (the one on
+    # the prompt cache), so the seven are read less it (tests/test_batchable_readme.py checks where it is)
+    found = [p for p in paragraphs(read("README.md"), PRODUCTION)
+             if not p.startswith("A task whose work can wait may set `\"batchable\": true`: ")]
     assert found[0] == LEAD
     # v1.659 (row PROD1): the walk-through's sentence and its list of steps come between the lead and the
     # seven (tests/test_readme_walkthrough.py), so the seven start at the paragraph after the list

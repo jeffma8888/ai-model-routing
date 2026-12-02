@@ -16,7 +16,7 @@ from test_promote_cli import CHEAP, STRONG, TODAY, WEAK, setup
 from test_promote_task_policy import state_rules, three_rows
 from test_promote_workflow_policy import BOTH_MID, MID, NANO, NANO_MID, base, demo  # noqa: F401 (demo is a fixture)
 from test_readme_production import cap_problems, paragraphs
-from test_readme_trim import (ADDED_V1_762, ADDED_V1_753, ADDED_V1_757, ADDED_V1_758, GROWN_V1_754, PAIRED_LEAD_V1_746, PRODUCTION,
+from test_readme_trim import (ADDED_V1_762, ADDED_V1_771, ADDED_V1_753, ADDED_V1_757, ADDED_V1_758, GROWN_V1_754, PAIRED_LEAD_V1_746, PRODUCTION,
                               PROMOTE_RULES_BYTES_V1_757, PROMOTE_RULES_LEAD_V1_757, README_SHA256_V1_753,
                               README_SHA256_V1_754, RULES_LEAD_V1_753, WORKFLOWS, WORKFLOWS_CAP, WORKFLOW_CAP_V1_724,
                               size, subsection, without_v1_754, without_v1_757, without_v1_758, workflow_paragraphs)
@@ -218,16 +218,16 @@ def test_the_section_is_under_its_cap_with_the_room_v1_752_states_for_demo2():
     assert cap_problems(text, WORKFLOWS_CAP, WORKFLOWS) == []
     room = WORKFLOWS_CAP - size(text, WORKFLOWS) + ADDED_V1_758
     assert room == 2_003 == 2_338 - ADDED_V1_757 >= DEMO2_V1_752
-    assert size(text, PRODUCTION) == 26_724 + ADDED_V1_762  # v1.762 (row DEL3a): the paragraph on the depth cap
+    assert size(text, PRODUCTION) == 26_724 + ADDED_V1_762 + ADDED_V1_771  # v1.762 (row DEL3a): the paragraph on the depth cap
 
 
 def test_every_other_readme_byte_keeps_v1_756_s():
     text = read("README.md")
     v1_754 = without_v1_757(text)
-    assert len(text.encode("utf-8")) - len(v1_754.encode("utf-8")) == ADDED_V1_757 + ADDED_V1_758 + ADDED_V1_762  # v1.758 (row DEMO2) too
+    assert len(text.encode("utf-8")) - len(v1_754.encode("utf-8")) == ADDED_V1_757 + ADDED_V1_758 + ADDED_V1_762 + ADDED_V1_771  # v1.758 (row DEMO2) too
     assert hashlib.sha256(v1_754.encode("utf-8")).hexdigest() == README_SHA256_V1_754
     v1_753 = without_v1_754(text)
-    assert len(text.encode("utf-8")) - len(v1_753.encode("utf-8")) == ADDED_V1_757 + ADDED_V1_758 + ADDED_V1_762 + GROWN_V1_754
+    assert len(text.encode("utf-8")) - len(v1_753.encode("utf-8")) == ADDED_V1_757 + ADDED_V1_758 + ADDED_V1_762 + ADDED_V1_771 + GROWN_V1_754
     assert hashlib.sha256(v1_753.encode("utf-8")).hexdigest() == README_SHA256_V1_753
 
 
@@ -265,15 +265,15 @@ def test_the_spec_changelog_and_status_state_v1_757():
     assert "so README is unchanged; every other" not in ten and "README is unchanged (row DOC62" not in ten
     status = design.splitlines()[2]
     # v1.758 (row DEMO2) leads, so v1.757's clause is second; from v1.762 (row DEL3a) it is in CHANGELOG.md alone
-    assert status.startswith("Status: v1.770, 2026-12-02 (v1.770, ")
+    assert status.startswith("Status: v1.771, 2026-12-02 (v1.771, ")
     assert status.count("; v1.757, docs and tests: README's workflow section ends with a paragraph saying both "
                         "forms of `promote` take `--policy FILE` and `--exclude MODEL`, ") == 0
     # from v1.761 (row T64) its clause ended the line, v1.756's having left it for CHANGELOG.md alone, then
     # v1.758's at v1.762 (row DEL3a), and from v1.763 (row DEL4) v1.759's ends it
-    assert status.endswith("(row DOC63); earlier versions are in CHANGELOG.md)") and "(row DOC62)" not in status
+    assert status.endswith("(row BATCH1b); earlier versions are in CHANGELOG.md)") and "(row DOC62)" not in status
     assert "; v1.756, " not in status
-    assert re.findall(r"(?:\(|; )(v1\.\d+), ", status) == ["v1.770", "v1.769", "v1.768", "v1.767", "v1.766"]
-    assert status.endswith("(row DOC63); earlier versions are in CHANGELOG.md)") and "(row DOC60); " not in status
+    assert re.findall(r"(?:\(|; )(v1\.\d+), ", status) == ["v1.771", "v1.770", "v1.769", "v1.768", "v1.767"]
+    assert status.endswith("(row BATCH1b); earlier versions are in CHANGELOG.md)") and "(row DOC60); " not in status
     assert status.isascii() and len(status.encode("utf-8")) <= 6_000
     changelog = read("CHANGELOG.md").rstrip("\n").splitlines()
     # from v1.758 (row DEMO2) each changelog line below is one further from the end
@@ -287,7 +287,10 @@ def test_the_spec_changelog_and_status_state_v1_757():
     # from v1.766 (row DOC63) each changelog line below is one further from the end
     # from v1.767 (row BATCH1b) each changelog line below is one further from the end
     # from v1.768 (row BATCH1d) each changelog line below is one further from the end
-    assert changelog[-14].startswith("- v1.757 (2026-12-01): docs and tests (5.2, 10, row DOC62). ")
-    assert changelog[-14].count("The section is 6,997 of its 9,000 bytes; every other README byte keeps v1.756's.") == 1
-    assert changelog[-14].isascii() and len(changelog[-14].encode("utf-8")) <= 600
-    assert changelog[-15].startswith("- v1.756 (2026-12-01): ")
+    # from v1.769 (row BATCH1e) each changelog line below is one further from the end
+    # from v1.770 (row BATCH1c) each changelog line below is one further from the end
+    # from v1.771 (row BATCH1g) each changelog line below is one further from the end
+    assert changelog[-15].startswith("- v1.757 (2026-12-01): docs and tests (5.2, 10, row DOC62). ")
+    assert changelog[-15].count("The section is 6,997 of its 9,000 bytes; every other README byte keeps v1.756's.") == 1
+    assert changelog[-15].isascii() and len(changelog[-15].encode("utf-8")) <= 600
+    assert changelog[-16].startswith("- v1.756 (2026-12-01): ")

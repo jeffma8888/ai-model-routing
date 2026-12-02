@@ -116,7 +116,10 @@ def test_it_names_each_part_of_the_pair_route():
         says(name)
     # README.md named neither the method nor the command before v1.680 (row PROD1j)
     text = read("README.md")
-    assert text.count("select_pair") == 1 and text.count("call_pair") == 1
+    # from v1.771 (row BATCH1g) the paragraph on a batchable task names `select_pair` too, so it is named twice
+    assert text.count("select_pair") == 2 and text.count("call_pair") == 1
+    assert [p for p in text.split("\n\n") if "select_pair" in p and PARAGRAPH not in p][0].startswith(
+        "A task whose work can wait may set `\"batchable\": true`: ")
     assert text.count("`model-routing select-pair") == 1
 
 
