@@ -5,6 +5,12 @@ prices a batchable task's registry models with `Model.cost(..., batch=True)` (4.
 rates is ranked at them and one without keeps its standard rates, and each candidate names `price_kind`. Under
 `cost_blind`, or on a task that is not batchable, every decision keeps its v1.766 bytes. Cascades, procedures, pairs,
 workflows, the delegation decision and the executor stay at standard rates in this version (rows BATCH1d, BATCH1e).
+
+From DESIGN 5.1 and 5.2 v1.768 (row BATCH1d, the third part of BATCH1) a batchable task's cascades, procedures and
+`select_pair`'s pairs leave that list under `cost_effective`: each model they call is priced at its own batch rates
+where it has them, each candidate naming `price_kind`, `batch` when one of its models has batch rates, while a
+procedure whose key holds a recorded cost keeps that mean, `standard`. Workflows, the delegation decision (its
+pairs too) and the executor stay at standard rates (row BATCH1e).
 """
 
 import dataclasses
@@ -170,16 +176,24 @@ def test_a_cold_session_price_is_at_the_batch_rates_too():
     assert a.price_kind == "batch" and decision.session_pricing == "conservative"
 
 
-# --- 5.2 v1.767: the paths kept at standard rates ---------------------------------------------------------------------
+# --- 5.2 v1.768: cascades, procedures and pairs at batch rates (row BATCH1d) ------------------------------------------
 
 def _poll(call, item):
     return ProcedureResult(output="ok")
 
 
 PROC = Procedure("poll", "v1", _poll, max_model_calls=1, max_tool_calls=0, model="f/a")
+C = Model("f/c", "fc", 2.0, 8.0, 100_000)  # fiction too, and like f/b without batch rates
 
 
-def test_a_procedure_candidate_stays_at_standard_rates_and_says_so():
+def _flip_stats():
+    stats = Stats()
+    stats.add("t", "f/a", 50, 100)  # below the 0.8 bar alone, so f/a is priced only inside the route under test
+    stats.add("t", "f/b", 98, 100)  # about 0.930
+    return stats
+
+
+def test_a_procedure_with_a_recorded_cost_keeps_its_mean_and_says_standard():
     def run(batchable):
         stats = _stats()
         stats.add("t", PROC.id, 99, 100, cost_usd=0.5)
@@ -189,30 +203,47 @@ def test_a_procedure_candidate_stays_at_standard_rates_and_says_so():
     assert (plain.price_kind, batch.price_kind) == (None, "standard")
 
 
-def test_an_unmeasured_procedure_is_one_call_of_its_model_at_standard_rates():
+def test_an_unmeasured_procedure_is_one_call_of_its_model_at_its_batch_rates():
     # no trials and so no mean cost on its key, so its cost is one call of f/a at the task's 1,000 input and 200
-    # output tokens (5.2 v1.577): 0.006 at standard rates, where f/a's batch rates would give 0.0009 (row T70)
+    # output tokens (5.2 v1.577): 0.0009 at f/a's batch rates, where its standard rates give 0.006 (v1.768)
     def run(batchable):
         return _by_id(_router(batchable).select("t", "cost_effective", procedures=[PROC]))[PROC.id]
     plain, batch = run(False), run(True)
     assert batch.trials == 0
-    assert batch.list_cost == batch.routing_cost == plain.list_cost == pytest.approx(0.006, rel=1e-12)
-    assert (plain.price_kind, batch.price_kind) == (None, "standard")
+    assert batch.list_cost == batch.routing_cost == pytest.approx(A_BATCH, rel=1e-12)
+    assert plain.list_cost == plain.routing_cost == pytest.approx(A_STANDARD, rel=1e-12)
+    assert (plain.price_kind, batch.price_kind) == (None, "batch")
 
 
-# f/a on one leg each, so a batch rate passed to either leg moves the cost; 20 of the cascade's 100 trials escalated,
-# and the strong leg reads the 1,000 input and the cheap leg's 200 output tokens and writes 200 (DESIGN 7 v1.536)
+def test_a_procedure_on_a_model_with_batch_rates_wins_on_batchable_alone():
+    def run(batchable, flavor):
+        stats = _flip_stats()
+        stats.add("t", PROC.id, 99, 100)  # no recorded cost, so one call of f/a at the task's sizes (5.2 v1.577)
+        return _router(batchable, stats).select("t", flavor, procedures=[PROC])
+    plain, batch = run(False, "cost_effective"), run(True, "cost_effective")
+    # f/b's 0.002 under poll's 0.006 at standard rates, and over its 0.0009 at f/a's batch rates
+    assert (plain.primary, batch.primary) == ("f/b", PROC.id)
+    assert _by_id(plain)[PROC.id].list_cost == pytest.approx(A_STANDARD, rel=1e-12)
+    assert _by_id(batch)[PROC.id].list_cost == pytest.approx(A_BATCH, rel=1e-12)
+    blind_plain, blind_batch = run(False, "cost_blind"), run(True, "cost_blind")
+    assert blind_plain.primary == blind_batch.primary == PROC.id  # 99 of 100 over f/b's 98
+    assert _bytes(blind_plain) == _bytes(blind_batch)
+    assert all(c.price_kind is None for c in blind_batch.candidates)
+
+
+# f/a on one leg each, so a batch rate on either leg moves the cost; 20 of the cascade's 100 trials escalated, and the
+# strong leg reads the 1,000 input and the cheap leg's 200 output tokens and writes 200 (DESIGN 7 v1.536)
 CASCADES = {
-    # 0.006 + 0.2 * (1200 * 1.0 + 200 * 5.0) / 1e6; f/a's batch rates would give 0.0009 + 0.00044 = 0.00134
-    "cheap": (Cascade("f/a", "f/b", "low"), 0.00644),
-    # 0.002 + 0.2 * (1200 * 3.0 + 200 * 15.0) / 1e6; f/a's batch rates would give 0.002 + 0.0002 = 0.0022
-    "strong": (Cascade("f/b", "f/a", "low"), 0.00332),
+    # 0.006 + 0.2 * (1200 * 1.0 + 200 * 5.0) / 1e6 at standard rates; 0.0009 + 0.00044 at f/a's batch rates
+    "cheap": (Cascade("f/a", "f/b", "low"), 0.00644, 0.00134),
+    # 0.002 + 0.2 * (1200 * 3.0 + 200 * 15.0) / 1e6 at standard rates; 0.002 + 0.2 * (1200 * 0.5 + 200 * 2.0) / 1e6
+    "strong": (Cascade("f/b", "f/a", "low"), 0.00332, 0.0022),
 }
 
 
 @pytest.mark.parametrize("leg", ["cheap", "strong"])
-def test_a_batchable_task_s_cascade_stays_at_standard_rates_on_each_leg(leg):
-    cascade, expected = CASCADES[leg]
+def test_a_batchable_task_s_cascade_is_at_batch_rates_on_each_leg(leg):
+    cascade, standard, batch_cost = CASCADES[leg]
 
     def run(batchable):
         stats = _stats()
@@ -220,19 +251,76 @@ def test_a_batchable_task_s_cascade_stays_at_standard_rates_on_each_leg(leg):
         router = _router(batchable, stats, cascades=(cascade,))
         return _by_id(router.select("t", "cost_effective", cascades=True))[cascade.id]
     plain, batch = run(False), run(True)
-    assert batch.list_cost == batch.routing_cost == plain.list_cost == pytest.approx(expected, rel=1e-12)
-    assert (plain.price_kind, batch.price_kind) == (None, "standard")
+    assert plain.list_cost == plain.routing_cost == pytest.approx(standard, rel=1e-12)
+    assert batch.list_cost == batch.routing_cost == pytest.approx(batch_cost, rel=1e-12)
+    assert (plain.price_kind, batch.price_kind) == (None, "batch")
 
 
-# a session rebuilds each cascade and procedure candidate (5.2 v1.700) and names it standard a second time (v1.767);
-# with no cache count on any key the session moves no price, so each is its by-hand cost of the tests above (row T71)
-SESSION_ROUTES = {"cheap": CASCADES["cheap"], "strong": CASCADES["strong"], "procedure": (PROC, 0.006)}
+def test_a_cascade_whose_cheap_leg_has_batch_rates_wins_on_batchable_alone():
+    cascade = CASCADES["cheap"][0]
+
+    def run(batchable, flavor):
+        stats = _flip_stats()
+        stats.add("t", cascade.id, 99, 100, escalated=20)
+        return _router(batchable, stats, cascades=(cascade,)).select("t", flavor, cascades=True)
+    plain, batch = run(False, "cost_effective"), run(True, "cost_effective")
+    # f/b's 0.002 under the cascade's 0.00644 at standard rates, and over its 0.00134 at f/a's batch rates
+    assert (plain.primary, batch.primary) == ("f/b", cascade.id)
+    assert _by_id(batch)[cascade.id].list_cost == pytest.approx(0.00134, rel=1e-12)
+    blind_plain, blind_batch = run(False, "cost_blind"), run(True, "cost_blind")
+    assert blind_plain.primary == blind_batch.primary == cascade.id  # 99 of 100 over f/b's 98
+    assert _bytes(blind_plain) == _bytes(blind_batch)
+
+
+def test_a_cascade_s_and_a_procedure_s_breakdown_hold_their_parts_at_the_batch_rates():
+    # f/a's mean call is 2,000 input and 100 output tokens, 1,500 of the input read from the cache (_cached_stats)
+    cascade = CASCADES["cheap"][0]
+    stats = _cached_stats()
+    stats.add("t", cascade.id, 99, 100, escalated=20)
+    decision = _router(True, stats, cascades=(cascade,)).select("t", "cost_effective", cascades=True,
+                                                                procedures=[PROC])
+    c, proc = _by_id(decision)[cascade.id], _by_id(decision)[PROC.id]
+    # the cheap leg (2000 * 0.5 + 100 * 2.0) / 1e6 = 0.0012, every input token at batch_price_in; the strong leg f/b
+    # reads 2,100 and writes 100 at its standard rates, 0.0026, on 20 of 100 trials
+    assert c.list_cost == pytest.approx(0.0012 + 0.2 * 0.0026, rel=1e-12)
+    assert c.cost_breakdown == pytest.approx((500 * 0.5 / 1e6 + 0.2 * 2100 / 1e6, 1500 * 0.5 / 1e6, 0.0,
+                                              100 * 2.0 / 1e6 + 0.2 * 100 * 5.0 / 1e6), rel=1e-12)
+    assert math.fsum(c.cost_breakdown) == pytest.approx(c.list_cost, rel=1e-12)
+    assert c.cache_price_unknown == ("price_cached_in",) and c.price_kind == "batch"
+    # one call of f/a at the task's 1,000 input and 200 output tokens, its 1,500 cached reads fitted to 1,000 (v1.591)
+    assert proc.list_cost == pytest.approx((1000 * 0.5 + 200 * 2.0) / 1e6, rel=1e-12)
+    assert proc.cost_breakdown == pytest.approx((0.0, 1000 * 0.5 / 1e6, 0.0, 200 * 2.0 / 1e6), rel=1e-12)
+    assert proc.price_kind == "batch"
+
+
+def test_routes_none_of_whose_models_has_batch_rates_say_standard():
+    plain_cascade, unknown = Cascade("f/b", "f/c", "low"), Cascade("f/a", "f/x", "low")
+    on_b = Procedure("poll-b", "v1", _poll, max_model_calls=1, max_tool_calls=0, model="f/b")
+    bare = Procedure("tool", "v1", _poll, max_model_calls=0, max_tool_calls=1)
+
+    def run(batchable):
+        task = Task("t", 0.8, batchable=batchable, cascades=(plain_cascade, unknown))
+        return Router(Registry([A, B, C]), {"t": task}, _stats()).select("t", "cost_effective", cascades=True,
+                                                                          procedures=[on_b, bare])
+    plain, batch = run(False), run(True)
+    assert {c.model_id: c.price_kind for c in batch.candidates} == {
+        "f/a": "batch", "f/b": "standard", "f/c": "standard", plain_cascade.id: "standard", unknown.id: "standard",
+        on_b.id: "standard", bare.id: "standard"}
+    for route in (plain_cascade.id, unknown.id, on_b.id, bare.id):
+        assert _by_id(batch)[route].list_cost == _by_id(plain)[route].list_cost
+    assert _by_id(batch)[unknown.id].reason == "cascade_unknown_model"
+    assert all(c.price_kind is None for c in plain.candidates)
+
+
+# a session rebuilds each cascade and procedure candidate (5.2 v1.700) at the batch rates too (v1.768); with no cache
+# count on any key the session moves no price, so each is its by-hand cost of the tests above (row T71)
+SESSION_ROUTES = {"cheap": CASCADES["cheap"], "strong": CASCADES["strong"], "procedure": (PROC, 0.006, 0.0009)}
 
 
 @pytest.mark.parametrize("warm", [False, True])
 @pytest.mark.parametrize("route", ["cheap", "strong", "procedure"])
-def test_a_batchable_task_s_cascade_and_procedure_under_a_session_stay_at_standard_rates(route, warm):
-    item, expected = SESSION_ROUTES[route]
+def test_a_batchable_task_s_cascade_and_procedure_under_a_session_are_at_batch_rates(route, warm):
+    item, standard, batch_cost = SESSION_ROUTES[route]
 
     def run(batchable):
         stats = _stats()
@@ -244,28 +332,30 @@ def test_a_batchable_task_s_cascade_and_procedure_under_a_session_stay_at_standa
         return router.select("t", "cost_effective", session_route="f/b", session_warm=warm, **routes)
     plain, batch = run(False), run(True)
     p, b = _by_id(plain)[item.id], _by_id(batch)[item.id]
-    assert b.list_cost == b.routing_cost == p.list_cost == pytest.approx(expected, rel=1e-12)
-    assert (p.price_kind, b.price_kind) == (None, "standard")
+    assert p.list_cost == p.routing_cost == pytest.approx(standard, rel=1e-12)
+    assert b.list_cost == b.routing_cost == pytest.approx(batch_cost, rel=1e-12)
+    assert (p.price_kind, b.price_kind) == (None, "batch")
     assert batch.session_pricing == plain.session_pricing == ("warm" if warm else "conservative")
     assert (_by_id(batch)["f/a"].price_kind, _by_id(batch)["f/b"].price_kind) == ("batch", "standard")
 
 
-# select_pair prices each side at its standard rates (5.2 v1.670 and v1.671, its Stated limits v1.767, row BATCH1d):
-# at the task's 1,000 input and 200 output tokens 0.006 + 0.002 either way round, where f/a's batch rates would give
-# 0.0029; at the pair key's mean side tokens, the root 3,000 in and 500 out, the leaf 1,000 in and 200 out,
-# f/a+f/b is (3000 * 3.0 + 500 * 15.0 + 1000 * 1.0 + 200 * 5.0) / 1e6 = 0.0185 (0.0045 with f/a's batch rates) and
-# f/b+f/a is (3000 * 1.0 + 500 * 5.0 + 1000 * 3.0 + 200 * 15.0) / 1e6 = 0.0115 (0.0064)
+# select_pair prices each side at its own rates (5.2 v1.670 and v1.671), at batch rates for a batchable task (v1.768):
+# at the task's 1,000 input and 200 output tokens 0.006 + 0.002 either way round at standard rates and 0.0009 + 0.002
+# at f/a's batch rates; at the pair key's mean side tokens, the root 3,000 in and 500 out, the leaf 1,000 in and 200
+# out, f/a+f/b is (3000 * 3.0 + 500 * 15.0 + 1000 * 1.0 + 200 * 5.0) / 1e6 = 0.0185, and 0.0045 with f/a's batch
+# rates, and f/b+f/a is (3000 * 1.0 + 500 * 5.0 + 1000 * 3.0 + 200 * 15.0) / 1e6 = 0.0115, and 0.0064
 PAIRS = {
-    ("f/a", "f/b", False): 0.008,
-    ("f/b", "f/a", False): 0.008,
-    ("f/a", "f/b", True): 0.0185,
-    ("f/b", "f/a", True): 0.0115,
+    ("f/a", "f/b", False): (0.008, 0.0029),
+    ("f/b", "f/a", False): (0.008, 0.0029),
+    ("f/a", "f/b", True): (0.0185, 0.0045),
+    ("f/b", "f/a", True): (0.0115, 0.0064),
 }
 
 
 @pytest.mark.parametrize("root, leaf, sides", list(PAIRS))
-def test_a_batchable_task_s_pairs_stay_at_standard_rates(root, leaf, sides):
+def test_a_batchable_task_s_pairs_are_at_batch_rates_on_each_side(root, leaf, sides):
     pair_id = f"{root}+{leaf}"
+    standard, batch_cost = PAIRS[root, leaf, sides]
 
     def run(batchable):
         stats = _stats()
@@ -274,11 +364,32 @@ def test_a_batchable_task_s_pairs_stay_at_standard_rates(root, leaf, sides):
         stats.add("t", pair_id, 99, 100, **side_tokens)
         return _router(batchable, stats).select_pair("t", [root], [leaf], "cost_effective")
     plain, batch = run(False), run(True)
-    assert plain == batch and _bytes(plain) == _bytes(batch)
-    (c,) = batch.candidates
-    assert batch.primary == c.model_id == pair_id
-    assert c.list_cost == c.routing_cost == pytest.approx(PAIRS[root, leaf, sides], rel=1e-12)
-    assert c.price_kind is None
+    (p,), (b,) = plain.candidates, batch.candidates
+    assert plain.primary == batch.primary == pair_id
+    assert p.list_cost == p.routing_cost == pytest.approx(standard, rel=1e-12)
+    assert b.list_cost == b.routing_cost == pytest.approx(batch_cost, rel=1e-12)
+    assert (p.price_kind, b.price_kind) == (None, "batch")
+
+
+def test_a_pair_whose_root_has_batch_rates_wins_on_batchable_alone():
+    def run(batchable, flavor):
+        stats = _flip_stats()
+        stats.add("t", "f/a+f/b", 99, 100)
+        stats.add("t", "f/b+f/b", 98, 100)
+        return _router(batchable, stats).select_pair("t", ["f/a", "f/b"], ["f/b"], flavor)
+    plain, batch = run(False, "cost_effective"), run(True, "cost_effective")
+    # f/b+f/b's 0.004 under f/a+f/b's 0.008 at standard rates, and over its 0.0029 at f/a's batch rates
+    assert (plain.primary, batch.primary) == ("f/b+f/b", "f/a+f/b")
+    pairs = _by_id(batch)
+    assert pairs["f/a+f/b"].list_cost == pytest.approx(A_BATCH + B_STANDARD, rel=1e-12)
+    assert pairs["f/b+f/b"].list_cost == pytest.approx(2 * B_STANDARD, rel=1e-12)
+    assert (pairs["f/a+f/b"].price_kind, pairs["f/b+f/b"].price_kind) == ("batch", "standard")
+    assert all(c.price_kind is None for c in plain.candidates)
+    blind_plain, blind_batch = run(False, "cost_blind"), run(True, "cost_blind")
+    assert blind_plain.primary == blind_batch.primary == "f/a+f/b"  # 99 of 100 over 98
+    assert _bytes(blind_plain) == _bytes(blind_batch)
+    assert all("price_kind" not in c for c in blind_batch.to_dict()["candidates"])
+    assert all("price_kind" not in c for c in plain.to_dict()["candidates"])
 
 
 @pytest.mark.parametrize("work_calls", [1, 2, 3])
@@ -290,6 +401,21 @@ def test_the_delegation_decision_stays_at_standard_rates(work_calls):
     batch = decide_delegation(_router(True), "t", "f/a", **kwargs)
     assert plain == batch
     assert batch.route is not None and [c.price_kind for c in batch.route.candidates] == [None, None]
+
+
+@pytest.mark.parametrize("work_calls", [1, 2])
+def test_the_delegation_decision_s_pairs_stay_at_standard_rates(work_calls):
+    # the delegate routers' select_pair reads their _at_batch_rates, False in this version (5.2 v1.768, row BATCH1e)
+    kwargs = dict(context_tokens=20_000, brief_tokens=2_000, result_tokens=300, work_calls=work_calls,
+                  delegate_roots=["f/a"], delegate_leaves=["f/b"])
+
+    def run(batchable):
+        stats = _stats()
+        stats.add("t", "f/a+f/b", 99, 100)
+        return decide_delegation(_router(batchable, stats), "t", "f/a", **kwargs)
+    plain, batch = run(False), run(True)
+    assert plain == batch
+    assert batch.route is not None and [c.price_kind for c in batch.route.candidates] == [None]
 
 
 def test_select_json_names_price_kind(tmp_path, capsys):
@@ -317,19 +443,51 @@ def test_design_states_v1_767():
     assert five_one.count("- v1.767 price kind (row BATCH1b): `Candidate` gains a last field, after "
                           "`p95_latency_ms`, `price_kind: str | None = None`") == 1
     assert five_two.count("- v1.767 batch rates in `select` (row BATCH1b, the second part of BATCH1)") == 1
+    v1_767 = five_two[:five_two.index("- v1.768 batch rates ")]  # the bullet v1.768 (row BATCH1d) adds after it
     for phrase in ("  - Unchanged: under `cost_blind`, or on a task that is not batchable,",
                    "  - Stated limits, each at standard rates in this version:",
                    "(row BATCH1d)", "(row BATCH1e)", "`select` is the first caller that passes `batch=True`"):
-        assert five_two.count(phrase) == 1, phrase
-    assert five_two.rstrip().endswith("only the caller knows whether its work can wait.")
+        assert v1_767.count(phrase) == 1, phrase
+    # the v1.767 block's last line until v1.768 (row BATCH1d) adds its bullet after it
+    assert five_two.count("can be cheaper on a route that loses at standard rates, and only the caller knows whether "
+                          "its work can wait.\n- v1.768 batch rates on a cascade, a procedure and a pair ") == 1
 
 
-def test_the_changelog_ends_with_v1_767_and_the_status_line_leads_with_it():
+def test_the_changelog_holds_v1_767_before_v1_768_and_the_status_line_its_clause_second():
     changelog = CHANGELOG.read_text(encoding="utf-8").splitlines()
-    assert changelog[-1].startswith("- v1.767 (2026-12-01): spec, code and tests (4.2, 5.1, 5.2, row BATCH1b). ")
-    assert changelog[-1].endswith("Without `batchable`, or under `cost_blind`, every decision keeps its bytes.")
-    assert changelog[-1].isascii() and len(changelog[-1].encode("utf-8")) <= 600
+    # from v1.768 (row BATCH1d) the line is one further from the end, and its Status clause second
+    assert changelog[-2].startswith("- v1.767 (2026-12-01): spec, code and tests (4.2, 5.1, 5.2, row BATCH1b). ")
+    assert changelog[-2].endswith("Without `batchable`, or under `cost_blind`, every decision keeps its bytes.")
+    assert changelog[-2].isascii() and len(changelog[-2].encode("utf-8")) <= 600
     assert sum(line.startswith("- v1.767 ") for line in changelog) == 1
     status = DESIGN.read_text(encoding="utf-8").splitlines()[2]
-    assert status.startswith("Status: v1.767, 2026-12-01 (v1.767, spec, code and tests: a task gains `batchable`, ")
+    assert status.count("(row BATCH1d); v1.767, spec, code and tests: a task gains `batchable`, ") == 1
     assert status.count("stay at standard rates in this version (row BATCH1b); v1.766, ") == 1
+
+
+def test_design_states_v1_768():
+    text = DESIGN.read_text(encoding="utf-8")
+    five_one = text[text.index("### 5.1 Types"):text.index("### 5.2 ")]
+    five_two = text[text.index("### 5.2 "):text.index("### 5.3 Choosing")]
+    assert five_one.count("- v1.768 price kind of a cascade, a procedure and a pair (row BATCH1d, the third part of "
+                          "BATCH1): amends v1.767's `price_kind`.") == 1
+    assert five_two.count("- v1.768 batch rates on a cascade, a procedure and a pair (row BATCH1d, the third part of "
+                          "BATCH1): on v1.767's terms") == 1
+    for phrase in ("This amends v1.767's Stated limits: a cascade, a procedure and `select_pair`'s pairs leave them.",
+                   "  - Unchanged: a procedure whose key holds a recorded cost is priced at the mean its trials ",
+                   "The delegate routers (13.3) price their pairs at standard rates whatever `batchable`",
+                   "  - Why: a cascade's legs, a procedure's call and a pair's sides are calls of registry models"):
+        assert five_two.count(phrase) == 1, phrase
+    assert five_two.rstrip().endswith("single model that it beats at the rates the work would pay.")
+
+
+def test_the_changelog_ends_with_v1_768_and_the_status_line_leads_with_it():
+    changelog = CHANGELOG.read_text(encoding="utf-8").splitlines()
+    assert changelog[-1].startswith("- v1.768 (2026-12-02): spec, code and tests (5.1, 5.2, row BATCH1d). ")
+    assert changelog[-1].endswith("Without `batchable`, or under `cost_blind`, every decision keeps its bytes.")
+    assert changelog[-1].isascii() and len(changelog[-1].encode("utf-8")) <= 600
+    assert sum(line.startswith("- v1.768 ") for line in changelog) == 1
+    status = DESIGN.read_text(encoding="utf-8").splitlines()[2]
+    assert status.startswith("Status: v1.768, 2026-12-02 (v1.768, spec, code and tests: under `cost_effective` a "
+                             "batchable task's cascades, procedures and `select_pair`'s pairs ")
+    assert status.count("keeps its recorded mean (row BATCH1d); v1.767, ") == 1
