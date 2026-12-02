@@ -39,6 +39,12 @@ def _row(model_id, **extra):
     return dict({"id": model_id, "family": "v", "price_in": 2.0, "price_out": 8.0, "context_window": 100_000}, **extra)
 
 
+# The reasons each refusal gives, the parenthetical of DESIGN 4.1 v1.765's batch-rates bullet word for word (row T66)
+TIERS_REASON = "one pair of rates cannot state a long prompt's batch price"
+CACHE_REASON = "how a batch call's cached reads and writes are priced is not stated"
+SELF_HOSTED_REASON = "its hour costs the same whenever a call is answered"
+
+
 # --- the fields -----------------------------------------------------------------------------------------------
 
 def test_the_two_rates_are_the_last_fields_and_default_to_not_stated():
@@ -56,9 +62,12 @@ def test_a_batch_rate_is_stored_as_a_float():
     assert batched().batch_price_in == 1.25
 
 
-@pytest.mark.parametrize("given", [{"batch_price_in": 1.0}, {"batch_price_out": 4.0}])
+@pytest.mark.parametrize("given", [{"batch_price_in": 1.0}, {"batch_price_out": 4.0}, {"batch_price_in": "0.5"},
+                                   {"batch_price_out": True}, {"batch_price_in": -0.5}])
 def test_one_rate_without_the_other_names_both(given):
-    with pytest.raises(ValueError, match="batch_price_in and batch_price_out"):
+    # "one without the other raises ValueError naming both", whatever the lone value: so the pair check runs before
+    # each value's, and an invalid lone value gets the message naming both, which names its field too (row T66)
+    with pytest.raises(ValueError, match="batch_price_in and batch_price_out are set together or not at all"):
         Model("v/m", "v", 2.0, 8.0, 100_000, **given)
 
 
@@ -71,19 +80,29 @@ def test_an_invalid_rate_names_its_field(name, value):
         Model("v/m", "v", 2.0, 8.0, 100_000, **rates)
 
 
-@pytest.mark.parametrize("extra,phrase", [
-    ({"price_tiers": (PriceTier(50_000, 4.0, 16.0),)}, "price_tiers"),
-    ({"price_cached_in": 0.2}, "cache price"),
-    ({"price_cache_write": 2.5}, "cache price"),
+@pytest.mark.parametrize("extra,head,reason", [
+    ({"price_tiers": (PriceTier(50_000, 4.0, 16.0),)}, "a model with price_tiers", TIERS_REASON),
+    ({"price_cached_in": 0.2}, "a model with a cache price", CACHE_REASON),
+    ({"price_cache_write": 2.5}, "a model with a cache price", CACHE_REASON),
 ])
-def test_batch_rates_beside_tiers_or_a_cache_price_are_not_in_this_version(extra, phrase):
-    with pytest.raises(ValueError, match=f"batch_price_in.*{phrase}|{phrase}.*batch_price_in"):
+def test_batch_rates_beside_tiers_or_a_cache_price_are_not_in_this_version(extra, head, reason):
+    with pytest.raises(ValueError) as caught:
         batched(**extra)
+    assert str(caught.value) == f"{head} takes no batch_price_in in this version: {reason}"
 
 
 def test_a_self_hosted_model_takes_no_batch_rate():
-    with pytest.raises(ValueError, match="self_hosted model takes no batch_price_in"):
+    with pytest.raises(ValueError, match="self_hosted model takes no batch_price_in") as caught:
         Model("v/s", "v", 2.0, 8.0, 100_000, pricing_basis="self_hosted", batch_price_in=1.0, batch_price_out=4.0)
+    assert str(caught.value).endswith(f": {SELF_HOSTED_REASON}")
+
+
+def test_each_refusal_reason_is_the_specs():
+    text = DESIGN.read_text(encoding="utf-8")
+    bullet = next(line for line in text.splitlines() if line.startswith("- v1.765 batch rates "))
+    for field, reason in [("`price_tiers`", TIERS_REASON), ("`price_cached_in` or `price_cache_write`", CACHE_REASON),
+                          ("`self_hosted` model", SELF_HOSTED_REASON)]:
+        assert bullet.count(f"{field} ({reason})") == 1, reason
 
 
 # --- Model.cost -------------------------------------------------------------------------------------------------
@@ -93,6 +112,20 @@ def test_cost_with_batch_true_pays_the_batch_rates():
     assert model.cost(1000, 200) == (1000 * 2.0 + 200 * 8.0) / 1_000_000 == 3600 / 1_000_000
     assert model.cost(1000, 200, batch=False) == 3600 / 1_000_000
     assert model.cost(1000, 200, batch=True) == (1000 * 1.25 + 200 * 5.0) / 1_000_000 == 2250 / 1_000_000
+
+
+@pytest.mark.parametrize("rates,want", [
+    ({"batch_price_in": 0, "batch_price_out": 5.0}, 1000),  # 1000 * 0 + 200 * 5.0
+    ({"batch_price_in": 1.25, "batch_price_out": 0}, 1250),  # 1000 * 1.25 + 200 * 0
+    ({"batch_price_in": 0.0, "batch_price_out": 0.0}, 0),
+], ids=["in-zero", "out-zero", "both-zero"])
+def test_a_batch_rate_of_zero_is_a_rate(rates, want):
+    # 4.1 v1.765 allows a rate of 0 (`>= 0`); it is stated, so batch=True pays it, never the standard 2.0 and 8.0
+    # (3600 per 1M here), as a truthiness test in place of `is not None` would (row T66)
+    model = Model("v/z", "v", 2.0, 8.0, 100_000, **rates)
+    assert model.cost(1000, 200, batch=True) == want / 1_000_000
+    assert model.cost(1000, 200, cached_input_tokens=400, cache_write_tokens=100, batch=True) == want / 1_000_000
+    assert model.cost(1000, 200) == 3600 / 1_000_000
 
 
 def test_a_batch_calls_cached_reads_and_writes_pay_the_batch_input_rate():
@@ -146,6 +179,7 @@ def test_load_reads_both_rates(tmp_path):
     ({"batch_price_in": 1.0, "batch_price_out": True}, "batch_price_out"),
     ({"batch_price_in": 1.0}, "batch_price_in and batch_price_out"),
     ({"batch_price_out": 4.0, "batch_price_in": None}, "batch_price_in and batch_price_out"),
+    ({"batch_price_in": "0.5"}, "batch_price_in and batch_price_out"),
 ])
 def test_load_passes_each_value_as_it_is_and_names_the_file(tmp_path, extra, phrase):
     with pytest.raises(ValueError, match=phrase) as caught:
