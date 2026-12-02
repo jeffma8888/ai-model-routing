@@ -12,6 +12,7 @@ import json
 
 import pytest
 from decision_hash import PLATFORM_Z, FixedZ, candidate_fields, decision_sha256
+from pinned_registry import PINNED_MODELS
 
 import model_routing
 import model_routing.stats as stats_module
@@ -379,7 +380,7 @@ V1_621_DIGEST = "b7dc07064bb7b0508ae45915d6a79fff020a096104e58320ac4cba309d60ea0
 
 def _decisions(extra):
     """Every example task, both flavors, five call shapes, measured and on priors (one value each)."""
-    registry = Registry.load(DATA_DIR / "models.json")
+    registry = Registry.load(PINNED_MODELS)
     tasks = load_tasks(DATA_DIR / "example_tasks.json")
     first = registry.models[0].id
     proc = Procedure("p", "1", _fn, max_model_calls=1, max_tool_calls=0, model=first)

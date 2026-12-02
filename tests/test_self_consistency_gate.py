@@ -16,6 +16,7 @@ from pathlib import Path
 
 import pytest
 from decision_hash import candidate_fields, decision_sha256
+from pinned_registry import PINNED_MODELS
 
 import model_routing
 from model_routing import (DATA_DIR, Cascade, Model, NoModelClearsBar, Policy, Priors, Procedure,
@@ -278,7 +279,7 @@ V1_627_DIGEST = "3327786ae6b71285f7e94f5c47e194a5ce78be9a9b7d7b05c4db57ed748a4d4
 
 def _shipped(**task_fields):
     """tests/test_latency_bar.py's 448 values, on stats that also hold rerun counts on most keys."""
-    reg = Registry.load(DATA_DIR / "models.json")
+    reg = Registry.load(PINNED_MODELS)
     ids = [m.id for m in reg.models]
     tasks = {n: dataclasses.replace(t, **task_fields) for n, t in load_tasks(DATA_DIR / "example_tasks.json").items()}
     proc = Procedure("p", "1", _fn, max_model_calls=1, max_tool_calls=0, model=ids[0])

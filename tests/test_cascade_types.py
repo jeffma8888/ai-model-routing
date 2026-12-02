@@ -18,6 +18,7 @@ import re
 import pytest
 
 from decision_hash import decision_sha256
+from pinned_registry import PINNED_MODELS
 import model_routing
 from model_routing import (
     DATA_DIR, NoModelClearsBar, Priors, Registry, Router, Stats, Task, calibrate_from_results,
@@ -359,7 +360,7 @@ def test_with_no_cascade_the_demo_writes_v1_534_bytes(tmp_path):
 
 
 def test_with_no_cascade_the_example_tasks_route_as_in_v1_534():
-    registry = Registry.load(DATA_DIR / "models.json")
+    registry = Registry.load(PINNED_MODELS)
     tasks = load_tasks(DATA_DIR / "example_tasks.json")
     priors = Priors.load(DATA_DIR / "priors.json")
     out = []

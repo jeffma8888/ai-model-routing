@@ -18,6 +18,7 @@ from pathlib import Path
 import pytest
 
 from decision_hash import PLATFORM_Z, FixedZ, decision_sha256
+from pinned_registry import PINNED_MODELS
 import model_routing
 from model_routing import (
     DATA_DIR, Cascade, Completion, Executor, FakeProvider, Model, NoModelClearsBar, Priors,
@@ -121,7 +122,7 @@ def demo_files():
 
 
 def example_files():
-    return (Registry.load(DATA_DIR / "models.json"), load_tasks(DATA_DIR / "example_tasks.json"),
+    return (Registry.load(PINNED_MODELS), load_tasks(DATA_DIR / "example_tasks.json"),
             Priors.load(DATA_DIR / "priors.json"))
 
 

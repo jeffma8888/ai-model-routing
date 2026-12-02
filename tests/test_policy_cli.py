@@ -24,6 +24,7 @@ from pathlib import Path
 
 import pytest
 from decision_hash import bounds_in
+from pinned_registry import PINNED_MODELS
 
 from model_routing import DATA_DIR, Policy, Registry, Router, Stats, load_tasks
 from model_routing.cli import main
@@ -278,7 +279,7 @@ def shipped_digest(extra=()):
                          ["delegate", task, "--parent", "anthropic/claude-opus-5.5", "--context-tokens", "60000",
                           "--brief-tokens", "2000", "--result-tokens", "1000", "--flavor", flavor]):
                 for json_flag in ([], ["--json"]):
-                    code, out, err = run(argv + json_flag + list(extra))
+                    code, out, err = run(argv + ["--registry", str(PINNED_MODELS)] + json_flag + list(extra))
                     digest.update(f"{code}\n{out}\n{err}\n".encode("utf-8"))
                     bounds += bounds_in(json.loads(out)) if json_flag and out else []
     # DESIGN 4.3 v1.714 (row CI35): with no stats file every bound printed is 0.0 at 0 trials, none from `z`,

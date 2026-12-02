@@ -1,0 +1,99 @@
+"""Row P2c1: the registry the pins on the shipped data route on, and how it differs from the packaged one.
+
+tests/pinned_models.json (tests/pinned_registry.py) is model_routing/data/models.json as 128b204 left
+it. It keeps its bytes; how the packaged file has moved from it since is stated here row by row, so
+a price refresh restates that statement where it once restated every pin's digest; and
+tests/moved_price.py, which tests/test_price_moved_gate.py loads, moves the packaged prices and no
+other file's.
+"""
+
+import hashlib
+import json
+
+from pinned_registry import PINNED_MODELS, PINNED_MODELS_SHA256
+
+import moved_price
+from model_routing import DATA_DIR, NoModelClearsBar, Priors, Registry, Router, Stats, load_tasks
+
+# how the packaged models.json differs from tests/pinned_models.json: the file's own keys under "file", a row's
+# keys under its id ("row" for a row only one of them holds), and "order" when they hold their ids in another
+# order; none while the packaged file is the copy's bytes (rows P2c3, P3 and PRICE2 restate it when they ship)
+DIFFERS = {}
+
+
+def rows(path):
+    return json.loads(path.read_text(encoding="utf-8"))
+
+
+def differences(pinned, packaged):
+    """Each key in which ``packaged`` differs from ``pinned``, as ``DIFFERS`` states them."""
+    out = {}
+    top = sorted(key for key in set(pinned) | set(packaged) if key != "models" and pinned.get(key) != packaged.get(key))
+    if top:
+        out["file"] = top
+    old, new = ({row["id"]: row for row in data["models"]} for data in (pinned, packaged))
+    for model_id in sorted(set(old) | set(new)):
+        if model_id not in old or model_id not in new:
+            out[model_id] = ["row"]
+            continue
+        keys = sorted(key for key in set(old[model_id]) | set(new[model_id])
+                      if old[model_id].get(key) != new[model_id].get(key))
+        if keys:
+            out[model_id] = keys
+    if set(old) == set(new) and list(old) != list(new):
+        out["order"] = list(new)
+    return out
+
+
+def routes(registry):
+    """tests/test_cascade_types.py's 16 `select` outputs, every example task in both flavors, a refusal with its list costs."""
+    tasks, priors = load_tasks(DATA_DIR / "example_tasks.json"), Priors.load(DATA_DIR / "priors.json")
+    out = []
+    for name in tasks:
+        for flavor in ("cost_effective", "cost_blind"):
+            try:
+                out.append(Router(registry, tasks, Stats(), priors).select(name, flavor).to_dict())
+            except NoModelClearsBar as exc:
+                out.append({"error": str(exc), "list_cost": [candidate.list_cost for candidate in exc.candidates]})
+    return out
+
+
+def test_the_pinned_copy_keeps_its_bytes():
+    assert hashlib.sha256(PINNED_MODELS.read_bytes()).hexdigest() == PINNED_MODELS_SHA256
+    assert PINNED_MODELS.name == "pinned_models.json" and PINNED_MODELS.parent.name == "tests"
+
+
+def test_the_packaged_file_differs_from_the_pinned_copy_as_stated():
+    assert differences(rows(PINNED_MODELS), rows(DATA_DIR / "models.json")) == DIFFERS
+
+
+def test_differences_names_each_kind_of_change():
+    pinned = {"version": 1, "models": [{"id": "a/x", "price_in": 1}, {"id": "a/y", "price_in": 2}]}
+    moved = {"version": 2, "models": [{"id": "a/y", "price_in": 3, "notes": "n"}, {"id": "a/x", "price_in": 1}]}
+    assert differences(pinned, pinned) == {}
+    assert differences(pinned, moved) == {"file": ["version"], "a/y": ["notes", "price_in"], "order": ["a/y", "a/x"]}
+    assert differences(pinned, {"models": [{"id": "a/x", "price_in": 1}]}) == {"file": ["version"], "a/y": ["row"]}
+
+
+def test_the_plugin_doubles_every_packaged_price_and_loads_any_other_file_as_it_is(monkeypatch):
+    monkeypatch.setattr(Registry, "load", Registry.__dict__["load"])  # restored after the hooks' change
+    unmoved = Registry.load(DATA_DIR / "models.json")
+    pinned = Registry.load(PINNED_MODELS)
+    moved_price.pytest_configure(None)
+    try:
+        moved, pinned_moved = Registry.load(DATA_DIR / "models.json"), Registry.load(PINNED_MODELS)
+    finally:
+        moved_price.pytest_unconfigure(None)
+    assert Registry.load(DATA_DIR / "models.json").models == unmoved.models  # unconfigure undoes it
+    assert pinned_moved.models == pinned.models  # any other file loads as it is
+    assert [m.id for m in moved.models] == [m.id for m in unmoved.models]
+    tiers = 0
+    for a, b in zip(moved.models, unmoved.models):
+        assert (a.price_in, a.price_out) == (2 * b.price_in, 2 * b.price_out)
+        assert (a.batch_price_in, a.batch_price_out) == ((None, None) if b.batch_price_in is None
+                                                          else (2 * b.batch_price_in, 2 * b.batch_price_out))
+        assert [(t.above_input_tokens, t.price_in, t.price_out) for t in a.price_tiers] == [
+            (t.above_input_tokens, 2 * t.price_in, 2 * t.price_out) for t in b.price_tiers]
+        tiers += len(a.price_tiers)
+    assert tiers and any(m.batch_price_in is not None for m in moved.models)  # both kinds were moved
+    assert routes(moved) != routes(unmoved)  # so a pin that routed the packaged file would move

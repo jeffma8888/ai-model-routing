@@ -15,6 +15,7 @@ import itertools
 import pytest
 
 from decision_hash import candidate_fields, decision_sha256
+from pinned_registry import PINNED_MODELS
 from model_routing import (AllModelsFailed, Budget, BudgetExceeded, BudgetLedger, Cascade, Completion,
                            DATA_DIR, Executor, FakeProvider, Model, Monitor, NoModelClearsBar, Policy,
                            Procedure, ProcedureResult, ProviderError, Registry, Router, Stats, Task,
@@ -308,7 +309,7 @@ def _shape_fn(value, call):
 
 def _outcomes(extra):
     """Every example task, both flavors, six call shapes, half of the calls shadowed."""
-    registry = Registry.load(DATA_DIR / "models.json")
+    registry = Registry.load(PINNED_MODELS)
     ids = [m.id for m in registry.models]
     cascade = Cascade(ids[2], ids[1], "sig")
     proc = Procedure("shape", "1", _shape_fn, max_model_calls=1, max_tool_calls=1, model=ids[1])

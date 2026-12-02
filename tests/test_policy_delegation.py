@@ -17,6 +17,7 @@ from pathlib import Path
 import pytest
 
 from decision_hash import candidate_fields, decision_sha256
+from pinned_registry import PINNED_MODELS
 from model_routing import (AllModelsFailed, Completion, DATA_DIR, Executor, FakeProvider, Model,
                            NoModelClearsBar, Policy, ProviderError, Registry, Router, Stats, Task,
                            load_tasks)
@@ -238,7 +239,7 @@ V1_623_DIGEST = "88298845c3e9beae4bbbe87fe24773ae8a7b49ad92045f4bb92c9fa9d24cefd
 
 def _decisions(extra):
     """Every example task, both flavors, every shipped model as the parent, five work shapes."""
-    registry = Registry.load(DATA_DIR / "models.json")
+    registry = Registry.load(PINNED_MODELS)
     ids = [m.id for m in registry.models]
     tasks = load_tasks(DATA_DIR / "example_tasks.json")
     stats = Stats()

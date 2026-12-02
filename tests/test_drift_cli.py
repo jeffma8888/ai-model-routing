@@ -20,6 +20,7 @@ from pathlib import Path
 
 import pytest
 from decision_hash import bounds_in
+from pinned_registry import PINNED_MODELS
 
 from model_routing import DATA_DIR, Stats, drift_check, load_tasks
 from model_routing.cli import main
@@ -337,7 +338,7 @@ def test_no_window_keeps_every_shipped_select_output_of_v1_633(tmp_path, monkeyp
     for task in tasks:
         for flavor in ("cost_effective", "cost_blind"):
             for json_flag in ([], ["--json"]):
-                code, out, err = run(["select", task, "--flavor", flavor] + json_flag)
+                code, out, err = run(["select", task, "--flavor", flavor, "--registry", str(PINNED_MODELS)] + json_flag)
                 digest.update(f"{code}\n{out}\n{err}\n".encode("utf-8"))
                 bounds += bounds_in(json.loads(out)) if json_flag and out else []
     assert len(tasks) == 8 and digest.hexdigest() == SHIPPED_SHA256
