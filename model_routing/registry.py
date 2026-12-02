@@ -313,8 +313,8 @@ class Model:
                 raise ValueError(f"a model with price_tiers takes no {name} in this version: one pair of rates "
                                  "cannot state a long prompt's batch price")
             if self.price_cached_in is not None or self.price_cache_write is not None:
-                raise ValueError(f"a model with a cache price takes no {name} in this version: how a batch "
-                                 "call's cached reads and writes are priced is not stated")
+                raise ValueError(f"a model with a cache price takes no {name} in this version: whether a "
+                                 "cache price applies on top of a batch rate is not stated")  # DESIGN 4.1 v1.766
             if self.pricing_basis == "self_hosted":
                 raise ValueError(f"a self_hosted model takes no {name}: its hour costs the same whenever a "
                                  "call is answered")
