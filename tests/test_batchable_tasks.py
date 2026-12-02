@@ -215,9 +215,10 @@ def test_an_unmeasured_procedure_is_one_call_of_its_model_at_its_batch_rates():
     assert (plain.price_kind, batch.price_kind) == (None, "batch")
 
 
-def test_no_procedure_s_choice_turns_on_batchable():
+def test_a_procedure_s_own_price_moves_only_while_it_has_no_trial():
     # a procedure key with trials holds a recorded cost (4.3 v1.577), so the one priced at f/a's batch rates has no
-    # trial and 5.3 never chooses it, while a measured one keeps its recorded mean (5.2 v1.768's Unchanged)
+    # trial and 5.3 never chooses it, while a measured one keeps its recorded mean (5.2 v1.768's Unchanged); with
+    # f/a below the bar no route it is weighed against moves either (review iter-647-fallback must-fix 1)
     with pytest.raises(ValueError, match="cost_usd must be a finite number >= 0 on procedure"):
         Stats().add("t", PROC.id, 99, 100)
 
@@ -239,6 +240,27 @@ def test_no_procedure_s_choice_turns_on_batchable():
     decision = _router(True, stats, on_no_model="best_available").select("t", "cost_effective", procedures=[PROC])
     assert decision.below_bar and PROC.id not in (decision.primary,) + decision.fallbacks
     assert _by_id(decision)[PROC.id].list_cost == pytest.approx(A_BATCH, rel=1e-12)
+
+
+def test_a_measured_procedure_loses_to_a_cascade_at_batch_rates_on_batchable_alone():
+    # its recorded mean stays, but a route it is weighed against moves (review iter-647-fallback must-fix 1)
+    cascade = CASCADES["cheap"][0]
+
+    def run(batchable, flavor):
+        stats = _flip_stats()
+        stats.add("t", cascade.id, 99, 100, escalated=20)
+        stats.add("t", PROC.id, 99, 100, cost_usd=0.15)  # 0.0015 a trial at either rate
+        router = _router(batchable, stats, cascades=(cascade,))
+        return router.select("t", flavor, cascades=True, procedures=[PROC])
+    plain, batch = run(False, "cost_effective"), run(True, "cost_effective")
+    # poll's 0.0015 under f/b's 0.002 and the cascade's 0.00644 at standard rates, over the cascade's 0.00134
+    assert (plain.primary, batch.primary) == (PROC.id, cascade.id)
+    proc = _by_id(batch)[PROC.id]
+    assert proc.list_cost == _by_id(plain)[PROC.id].list_cost == pytest.approx(0.0015, rel=1e-12)
+    assert proc.price_kind == "standard"
+    assert _by_id(batch)[cascade.id].list_cost == pytest.approx(0.00134, rel=1e-12)
+    blind_plain, blind_batch = run(False, "cost_blind"), run(True, "cost_blind")
+    assert blind_plain.primary == blind_batch.primary and _bytes(blind_plain) == _bytes(blind_batch)
 
 
 # f/a on one leg each, so a batch rate on either leg moves the cost; 20 of the cascade's 100 trials escalated, and the
@@ -413,15 +435,20 @@ def test_the_delegation_decision_stays_at_standard_rates(work_calls):
     assert batch.route is not None and [c.price_kind for c in batch.route.candidates] == [None, None]
 
 
+@pytest.mark.parametrize("sides", [False, True])
 @pytest.mark.parametrize("work_calls", [1, 2])
-def test_the_delegation_decision_s_pairs_stay_at_standard_rates(work_calls):
-    # the delegate routers' select_pair reads their _at_batch_rates, False in this version (5.2 v1.768, row BATCH1e)
+def test_the_delegation_decision_s_pairs_stay_at_standard_rates(work_calls, sides):
+    # the delegate routers' select_pair reads their _at_batch_rates, False in this version (5.2 v1.768, row BATCH1e);
+    # with side tokens one work call reaches Router._pair_cost through _PerCallRouter's override, whose _side_cost
+    # takes no batch keyword (review iter-647-fallback should-fix 1)
     kwargs = dict(context_tokens=20_000, brief_tokens=2_000, result_tokens=300, work_calls=work_calls,
                   delegate_roots=["f/a"], delegate_leaves=["f/b"])
 
     def run(batchable):
         stats = _stats()
-        stats.add("t", "f/a+f/b", 99, 100)
+        side_tokens = dict(root_input_tokens=300_000, root_output_tokens=50_000, leaf_input_tokens=100_000,
+                           leaf_output_tokens=20_000, side_trials=100) if sides else {}
+        stats.add("t", "f/a+f/b", 99, 100, **side_tokens)
         return decide_delegation(_router(batchable, stats), "t", "f/a", **kwargs)
     plain, batch = run(False), run(True)
     assert plain == batch
@@ -484,7 +511,8 @@ def test_design_states_v1_768():
     assert five_two.count("- v1.768 batch rates on a cascade, a procedure and a pair (row BATCH1d, the third part of "
                           "BATCH1): on v1.767's terms") == 1
     for phrase in ("This amends v1.767's Stated limits: a cascade, a procedure and `select_pair`'s pairs leave them.",
-                   "no procedure's choice turns on `batchable` in this version.",
+                   "a measured procedure's choice still turns on `batchable` through the routes it is weighed "
+                   "against, which may be priced at batch rates.",
                    "  - Unchanged: a procedure whose key holds a recorded cost is priced at the mean its trials ",
                    "The delegate routers (13.3) price their pairs at standard rates whatever `batchable`",
                    "  - Why: a cascade's legs, a procedure's call and a pair's sides are calls of registry models"):
