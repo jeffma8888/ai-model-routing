@@ -105,7 +105,8 @@ def test_the_codes_are_exported_after_latency_unknown():
     names = model_routing.__all__
     at = names.index("LATENCY_UNKNOWN")
     assert names[at + 1:at + 3] == ["INCONSISTENT", "CONSISTENCY_UNKNOWN"]
-    assert [f.name for f in dataclasses.fields(model_routing.Candidate)][-1] == "p95_latency_ms"
+    # the last field until v1.767 (row BATCH1b) adds `price_kind` after it, tests/test_batchable_tasks.py
+    assert [f.name for f in dataclasses.fields(model_routing.Candidate)][-2] == "p95_latency_ms"
     # v1.695 (row CACHE3a): session_pricing comes right after max_p95_ms
     assert [f.name for f in dataclasses.fields(model_routing.RouteDecision)][-2:] == ["max_p95_ms",
                                                                                       "session_pricing"]

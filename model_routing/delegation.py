@@ -224,6 +224,11 @@ class _PerCallRouter(Router):
         """A pair's side per call too, whatever its ``items_per_call`` (13.2 v1.684)."""
         return model.cost(*tokens)
 
+    def _at_batch_rates(self, task: Task, flavor: str) -> bool:
+        """False (DESIGN 5.2 v1.767): the delegation decision prices each call at standard rates whatever
+        ``batchable``, in this version (row BATCH1e)."""
+        return False
+
     def _cache_counts(self, task: Task, model) -> None:
         """None (13.3 v1.707): ``Router._candidate`` states no ``cost_breakdown`` or
         ``cache_price_unknown`` from the counts (and ``Router``'s other readers of them, on routes
@@ -277,6 +282,10 @@ class _WorkCallsRouter(Router):
         (root_in, root_out), (leaf_in, leaf_out) = sides
         return (_work_cost(root, k, k * b, root_in, root_out, b, b, share)
                 + _work_cost(leaf, k, 0, leaf_in, leaf_out, 0, 0, share))
+
+    def _at_batch_rates(self, task: Task, flavor: str) -> bool:
+        """False, as ``_PerCallRouter``'s (DESIGN 5.2 v1.767, row BATCH1e)."""
+        return False
 
     def _cache_counts(self, task: Task, model) -> None:
         """None, as ``_PerCallRouter``'s (13.3 v1.707): no ``cost_breakdown`` or

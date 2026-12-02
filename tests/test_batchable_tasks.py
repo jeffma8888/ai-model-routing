@@ -1,4 +1,4 @@
-"""DESIGN 4.2, 5.1 and 5.2 v1.767 (row BATCH1b, the second part of BATCH1): a task's `batchable` and `select` at batch rates.
+"""DESIGN 4.2, 5.1 and 5.2 v1.767 (row BATCH1b, the second part of BATCH1): `batchable` and `select` at batch rates.
 
 `Task.batchable` (default False) says the task's work need not be answered at once. Under `cost_effective`, `select`
 prices a batchable task's registry models with `Model.cost(..., batch=True)` (4.1 v1.765), so a model with batch
@@ -52,7 +52,7 @@ def _bytes(decision):
     return json.dumps(decision.to_dict(), sort_keys=False)
 
 
-# --- 4.2 v1.767: the field ---------------------------------------------------------------------------------------------
+# --- 4.2 v1.767: the field --------------------------------------------------------------------------------------------
 
 def test_batchable_is_the_last_field_and_defaults_to_false():
     names = [f.name for f in dataclasses.fields(Task)]
@@ -88,7 +88,7 @@ def test_the_demo_tasks_file_holds_the_key_only_when_true():
     assert json.loads(_tasks_json(Task("t", 0.5, batchable=True)))["tasks"][0]["batchable"] is True
 
 
-# --- 5.2 v1.767: the cost_effective primary flips on batchable alone ---------------------------------------------------
+# --- 5.2 v1.767: the cost_effective primary flips on batchable alone --------------------------------------------------
 
 def test_the_cost_effective_primary_flips_on_batchable_alone():
     plain = _router(False).select("t", "cost_effective")
@@ -140,7 +140,7 @@ def test_cost_per_success_is_at_the_batch_rate():
     assert decision.expected_cost_per_success_usd == pytest.approx(A_BATCH / a.quality_lb, rel=1e-12)
 
 
-# --- 5.2 v1.767: measured sizes and cache counts at batch rates --------------------------------------------------------
+# --- 5.2 v1.767: measured sizes and cache counts at batch rates -------------------------------------------------------
 
 def _cached_stats():
     stats = Stats()  # mean 2,000 input and 100 output tokens a call, 1,500 of the input read from the cache
@@ -170,7 +170,7 @@ def test_a_cold_session_price_is_at_the_batch_rates_too():
     assert a.price_kind == "batch" and decision.session_pricing == "conservative"
 
 
-# --- 5.2 v1.767: the paths kept at standard rates ----------------------------------------------------------------------
+# --- 5.2 v1.767: the paths kept at standard rates ---------------------------------------------------------------------
 
 def _poll(call, item):
     return ProcedureResult(output="ok")
@@ -209,7 +209,7 @@ def test_select_json_names_price_kind(tmp_path, capsys):
     assert [c["price_kind"] for c in data["candidates"]] == ["batch", "standard"]
 
 
-# --- the spec ----------------------------------------------------------------------------------------------------------
+# --- the spec ---------------------------------------------------------------------------------------------------------
 
 def test_design_states_v1_767():
     text = DESIGN.read_text(encoding="utf-8")

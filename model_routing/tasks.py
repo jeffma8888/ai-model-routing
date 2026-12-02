@@ -130,7 +130,9 @@ class Task:
     is the deepest a sub-agent doing the task's work may sit in a tree of hand-offs, the root at 0, None for no
     cap (DESIGN 4.2 and 13.5 v1.691). ``min_cache_hit_rate`` is the lowest prompt-cache hit rate a route's last
     ``cache_miss_calls`` attempts with a cached-token count may have before a ``Monitor`` given the task writes
-    an anomaly record, None for no floor; they route nothing (DESIGN 4.2 and 8.2 v1.692).
+    an anomaly record, None for no floor; they route nothing (DESIGN 4.2 and 8.2 v1.692). ``batchable`` is True when
+    the task's work need not be answered at once, so ``select`` prices it at batch rates under ``cost_effective``
+    (DESIGN 4.2 and 5.2 v1.767).
     Invalid values raise ``ValueError`` at construction.
     """
 
@@ -159,6 +161,7 @@ class Task:
     max_delegation_depth: Optional[int] = None
     min_cache_hit_rate: Optional[float] = None
     cache_miss_calls: int = 10
+    batchable: bool = False
 
     def __post_init__(self) -> None:
         if not isinstance(self.exclude_families, tuple):
@@ -243,6 +246,8 @@ class Task:
         if isinstance(calls, bool) or not isinstance(calls, int) or calls < 1:
             raise ValueError(f"task {self.name!r}: cache_miss_calls must be an int >= 1 that is not a bool, "
                              f"got {calls!r}")
+        if type(self.batchable) is not bool:  # DESIGN 4.2 v1.767
+            raise ValueError(f"task {self.name!r}: batchable must be a bool, got {self.batchable!r}")
 
 
 _TASK_FIELDS = {f.name for f in fields(Task)}

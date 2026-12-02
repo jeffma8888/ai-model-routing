@@ -50,14 +50,18 @@ def bounds_in(value):
 
 
 def candidate_fields(candidate):
-    """``dataclasses.asdict(candidate)`` less ``p95_latency_ms`` when it is None (DESIGN 5.1 v1.628).
+    """``dataclasses.asdict(candidate)`` less ``p95_latency_ms`` when it is None (DESIGN 5.1 v1.628), and less
+    ``price_kind`` when it is None (5.1 v1.767).
 
     A pin computed before v1.628 hashed a candidate's fields when `Candidate` had none for a time; a
-    call whose task sets no bar leaves that field None, so dropping it keeps such a pin's meaning.
+    call whose task sets no bar leaves that field None, so dropping it keeps such a pin's meaning. So with
+    ``price_kind``, None on every candidate but a batchable task's under ``cost_effective``.
     """
     data = dataclasses.asdict(candidate)
     if data.get("p95_latency_ms", 0) is None:
         del data["p95_latency_ms"]
+    if data.get("price_kind", 0) is None:
+        del data["price_kind"]
     return data
 
 

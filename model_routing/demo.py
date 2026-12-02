@@ -142,6 +142,8 @@ def _tasks_json(task: Task) -> str:
         del row["min_cache_hit_rate"]
     if row["cache_miss_calls"] == 10:
         del row["cache_miss_calls"]
+    if row["batchable"] is False:  # DESIGN 4.2 v1.767
+        del row["batchable"]
     return json.dumps({"tasks": [row]}, indent=2) + "\n"
 
 
