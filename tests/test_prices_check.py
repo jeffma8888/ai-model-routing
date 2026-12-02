@@ -88,6 +88,14 @@ STALE_TABLE = ("model  price_as_of  age_days  price_valid_until  flag\n"
 NONE_LINE = "no stale, undated or expired price\n"
 
 
+# row T67: the model IDs the price table lists, read from its rows alone, the block after the header block (with
+# `--current` the task table follows in a block of its own), since the header's first line, `registry: <path>`, holds
+# a model ID such as `v/b` whenever a directory of the path ends in `v` and the next one starts with `b`, so a test
+# asserts a model is not listed on this list, never on the whole output
+def listed(out):
+    return [line.split()[0] for line in out.split("\n\n")[1].splitlines()[2:]]
+
+
 # --- the parser ---------------------------------------------------------------------------------------------
 
 def test_the_help_names_the_command_and_its_options():
@@ -134,7 +142,7 @@ def test_today_comes_from_the_option_then_from_main(files):
     assert run(argv, today=date(2026, 12, 31)) == stated
     assert run(argv + ["--today", DAY], today=date(2026, 10, 2)) == stated
     code, out, _ = run(argv, today=date(2026, 12, 30))
-    assert "today:    2026-12-30\n" in out and "v/a    2026-10-01   90" not in out and code == 3
+    assert "today:    2026-12-30\n" in out and listed(out) == ["v/c"] and code == 3
 
 
 def test_the_packaged_registry_fresh_on_2026_11_21_and_stale_on_2027_01_28():

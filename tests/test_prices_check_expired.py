@@ -18,6 +18,7 @@ import pytest
 
 from model_routing import DATA_DIR, Registry
 from model_routing.cli import main
+from test_prices_check import listed
 
 ROOT = Path(__file__).resolve().parents[1]
 DAY = "2026-12-31"
@@ -73,11 +74,22 @@ def test_an_ended_price_is_listed_expired_with_the_stale_and_undated_ones_in_fil
 
 def test_a_price_valid_through_the_day_itself_is_not_listed(ends):
     _, out, _ = run(["prices", "--check", "--registry", ends, "--today", DAY])
-    assert "v/b" not in out and "v/e" not in out
+    assert "v/b" not in listed(out) and "v/e" not in listed(out)
     # on its end day v/a is not listed either; the day after, it is
     _, out, _ = run(["prices", "--check", "--registry", ends, "--today", "2026-12-30"])
-    assert "v/a" not in out.split("\n\n", 1)[1]
+    assert "v/a" not in listed(out) and listed(out) == ["v/c", "v/d"]
     assert not Registry.load(ends).get("v/b").price_expired(date(2026, 12, 31))
+
+
+def test_a_registry_path_holding_the_model_ids_lists_the_same_rows(tmp_path):
+    # row T67: the `registry:` line holds `v/b` and `v/e` here, neither of which the table lists
+    path = tmp_path / "v" / "b" / "v" / "e" / "ends.json"
+    path.parent.mkdir(parents=True)
+    path.write_text(json.dumps(ENDS), encoding="utf-8")
+    code, out, err = run(["prices", "--check", "--registry", str(path), "--today", DAY])
+    assert (code, err, out) == (3, "", head(str(path)) + TABLE)
+    assert "v/b" in out and "v/e" in out
+    assert listed(out) == ["v/a", "v/c", "v/d"]
 
 
 def test_an_expired_price_alone_exits_3_at_an_age_no_model_passes(ends, tmp_path):

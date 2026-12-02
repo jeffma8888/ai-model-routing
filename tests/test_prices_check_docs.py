@@ -13,7 +13,7 @@ from pathlib import Path
 
 from test_prices_check import DAY, files, routes, run  # noqa: F401  (files is a fixture)
 from test_readme_production import PRODUCTION, PRODUCTION_CAP, cap_problems, paragraphs, size
-from test_prices_check import current_registry, write
+from test_prices_check import current_registry, listed, old_registry, write
 from test_readme_trim import (ADDED_V1_762, ADDED_V1_731, FOLLOW_LEAD, GROWN_V1_733, PRICES_BLOCK_GROWN_V1_733, PRICES_BLOCK_V1_731,
                               PRICES_BYTES_V1_731, PRICES_COMMAND_V1_733, PRICES_GROWN_V1_733, PRICES_LEAD_V1_731,
                               SECTION_V1_727, ends_with_the_prices_check, subsection, without_later)
@@ -140,10 +140,21 @@ def test_a_row_takes_its_own_date_else_the_files_and_more_than_the_age_is_stale(
     _, out, _ = run(["prices", "--check", "--registry", files["old"], "--today", DAY, "--max-age-days", "35"])
     assert "v/b    2026-11-25   36        -                  stale" in out
     _, out, _ = run(["prices", "--check", "--registry", files["old"], "--today", DAY, "--max-age-days", "36"])
-    assert "v/b" not in out
+    assert "v/b" not in listed(out)
     # more than the age, not as old as it: v/a at 91 days is not stale at an age of 91
     _, out, _ = run(["prices", "--check", "--registry", files["old"], "--today", DAY, "--max-age-days", "91"])
-    assert "v/a" not in out and "v/c" in out
+    assert "v/a" not in listed(out) and "v/c" in listed(out)
+
+
+def test_a_registry_path_holding_the_model_ids_lists_the_same_rows(tmp_path):
+    # row T67: the `registry:` line holds `v/a` and `v/b` here, which the table lists by the age alone
+    path = tmp_path / "v" / "a" / "v" / "b" / "old.json"
+    path.parent.mkdir(parents=True)
+    write(path, old_registry())
+    for age, ids in (("35", ["v/a", "v/b", "v/c"]), ("36", ["v/a", "v/c"]), ("91", ["v/c"])):
+        code, out, _ = run(["prices", "--check", "--registry", str(path), "--today", DAY, "--max-age-days", age])
+        assert code == 3 and out.startswith(f"registry: {path}\n") and "v/a" in out and "v/b" in out
+        assert listed(out) == ids, age
 
 
 def test_or_whose_price_valid_until_has_passed(files):
