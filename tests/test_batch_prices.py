@@ -208,24 +208,37 @@ def test_a_self_hosted_row_holding_either_key_raises(tmp_path, extra):
     row = {"id": "v/s", "family": "v", "context_window": 100_000, "pricing_basis": "self_hosted", "usd_per_hour": 10,
            "tokens_per_hour_in": 36_000_000, "tokens_per_hour_out": 2_000_000, "utilization": 0.5,
            "input_cost_share": 0.5, **extra}
-    with pytest.raises(ValueError, match="self_hosted row takes no batch_price"):
+    with pytest.raises(ValueError, match="self_hosted row takes no batch_price") as caught:
         _load(tmp_path, [row])
+    # v1.766 (row DOC63), as the construction message: its basis refuses it, so the row-level message ends with the
+    # basis's reason and holds no `in this version` (row T69, review iter-641 nit 1)
+    [key] = extra
+    assert str(caught.value).endswith(f": a self_hosted row takes no {key}: {SELF_HOSTED_REASON}")
+    assert "in this version" not in str(caught.value)
 
 
 def test_a_fine_tune_row_takes_no_batch_rate_from_its_base_row(tmp_path):
-    # 4.1 v1.766 (row DOC63): as it takes no price_in or price_out from it; the base row comes after, as v1.582 allows
+    # 4.1 v1.766 (row DOC63): as it takes no price_in or price_out from it; v/ft's base row comes after it, as v1.582
+    # allows, and v/late's before it, so a load that defaulted a fine-tune row's rates to an already-built base model's
+    # fails on v/late, and one that took them from the rows_by_id pre-pass fails on both (row T69, review iter-641
+    # should-fix 1)
     registry = _load(tmp_path, [
         {"id": "v/ft", "base_model": "v/b", "price_in": 3.0, "price_out": 12.0, "context_window": 100_000,
          "variants": {"lean": {"harness": "agent 2"}}},
         _row("v/b", batch_price_in=1.25, batch_price_out=5.0),
+        {"id": "v/late", "base_model": "v/b", "price_in": 3.0, "price_out": 12.0, "context_window": 100_000,
+         "variants": {"lean": {"harness": "agent 2"}}},
         _row("v/own", base_model="v/b", price_in=3.0, price_out=12.0, batch_price_in=1.5, batch_price_out=6.0,
              variants={"lean": {"harness": "agent 2"}}),
     ])
-    base, ft, own = registry.get("v/b"), registry.get("v/ft"), registry.get("v/own")
-    assert (ft.family, ft.base_model, own.base_model) == ("v", "v/b", "v/b")  # fine-tunes of the base, its family
+    base, ft, late, own = (registry.get(name) for name in ("v/b", "v/ft", "v/late", "v/own"))
+    ids = [model.id for model in registry.models]
+    assert ids.index("v/ft") < ids.index("v/b") < ids.index("v/late")  # the two row orders, in file order
+    assert (ft.family, late.family) == ("v", "v")  # each takes its base row's family, v1.582
+    assert (ft.base_model, late.base_model, own.base_model) == ("v/b", "v/b", "v/b")  # fine-tunes of the base
     assert (base.batch_price_in, base.batch_price_out) == (1.25, 5.0)
-    for model in (ft, registry.get("v/ft@lean")):  # states none, so it keeps its own standard rates
-        assert (model.batch_price_in, model.batch_price_out) == (None, None)
+    for model in (ft, registry.get("v/ft@lean"), late, registry.get("v/late@lean")):  # each states none, so it keeps
+        assert (model.batch_price_in, model.batch_price_out) == (None, None)  # its own standard rates
         assert model.cost(1000, 200, batch=True) == model.cost(1000, 200) == 0.0054  # (1000 * 3 + 200 * 12) / 1M
     for model in (own, registry.get("v/own@lean")):  # its own rates, not its base row's 1.25 and 5.0
         assert (model.batch_price_in, model.batch_price_out) == (1.5, 6.0)
