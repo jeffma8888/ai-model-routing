@@ -25,10 +25,10 @@ ROOT = Path(__file__).resolve().parents[1]
 EVIDENCE = ROOT / "evidence"
 # row T58 (review iter-612 should-fix 2): every committed evidence/ file at d57b1bc, by `evidence_digest`; a slice
 # that changes a byte of evidence/ restates both and the version in the pin test's docstring
-# (review iter-613 nit 5)
+# (review iter-613 nit 5); restated at v1.772 (row P2c2, review iter-655-fallback must-fix 1)
 LOCAL_ONLY = ("__pycache__", ".DS_Store")   # what importing a script and a file browser write; never committed
-EVIDENCE_FILES = 86
-EVIDENCE_SHA256 = "b6ddd37cc0312be36efe9d320f6e73d1ff07b18596cddc30fd7511003cfde2be"
+EVIDENCE_FILES = 87  # 86 until v1.772 (row P2c2) added evidence/longtail-swe/registry.json
+EVIDENCE_SHA256 = "96d2908766e4f101f5546e53f10eeb1bdbfe96847ca83a8888d10085ba87251c"  # v1.772
 RUN_LINE_KEY = re.compile(r'"workflow"\s*:')
 NANO, MID = "demo/birch-nano", "demo/atlas-mid"
 STEPS = ("demo_extract", "demo_verify")
@@ -269,7 +269,8 @@ def evidence_digest(root):
 
 def test_every_committed_evidence_file_keeps_its_bytes():
     """DESIGN 4.8 v1.743's unchanged clause: every evidence file keeps its v1.742 bytes, results, notes and
-    scripts alike, pinned by one sha256 over the tree (row T58)."""
+    scripts alike, pinned by one sha256 over the tree (row T58); from v1.772 (row P2c2) the pin is of v1.772's
+    tree, which adds evidence/longtail-swe/registry.json and restates the lines naming the Longtail-SWE price source."""
     assert evidence_digest(EVIDENCE) == (EVIDENCE_FILES, EVIDENCE_SHA256), (
         "a file under evidence/ changed, was added or went: `git status --short evidence` names it; restate the pin "
         "only in a slice that changes evidence/")
