@@ -91,10 +91,14 @@ def test_the_pool_labels_the_four_rows_registry_json():
     note = (ROOT / "research" / "longtail-pool.md").read_text(encoding="utf-8")
     own = [line for line in note.split("\n") if line.endswith("  registry.json")]
     assert [line.split()[0] for line in own] == sorted(r["id"] for r in ROWS)
-    assert "models.json" not in note
+    # the one mention left is the package's file, where a cache price would have to land first, never a price source
+    assert note.count("models.json") == 1
+    assert note.count("needs a cache price in `models.json` for the registry models first, a package change") == 1
 
 
 DOC_LINES = [
+    (FOLDER / "README.md", "This folder holds the converter, `convert.py`, and the prices it reads, "
+     "[registry.json](registry.json); "),
     (FOLDER / "README.md", "with their prices in USD per million input and output tokens from `registry.json`, "
      "as their vendors' pages stated them on 2026-10-29, and the issues each resolves at run 0"),
     (FOLDER / "RESULTS.md", "USD per million input and output tokens in `registry.json`, as their vendors' pages "

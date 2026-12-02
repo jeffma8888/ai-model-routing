@@ -3,7 +3,7 @@
 evidence/longtail-swe/convert.py (12.25) reads only the four registry models' files. This script reads all eleven
 parquet files of the release at the pinned revision from `--cache` (default: the converter's), each checked by size
 and sha256 (an absent one is downloaded), prices each run of a model `LIST_PRICES` names from its tokens at the list
-prices its vendor's page stated when read (the four registry models at `models.json`'s), leaves out the model
+prices its vendor's page stated when read (the four registry models at the converter's `registry.json`'s), leaves out the model
 `UNPRICED` names, builds the 12.25 matrix at run 0 on that pool, evaluates it with the 12.26 config and prints it beside
 the committed four-model file evidence/longtail-swe/results.json. It loads the converter as a module of its own and
 widens that module's `FILES` and `VENDORS`, so the converter's file is unchanged. Needs `pyarrow` as the converter does.
@@ -88,7 +88,7 @@ def model_id(canonical) -> str:
 
 
 def registry() -> dict:
-    """`models.json` with a row per `LIST_PRICES` model; a vendor price never replaces a registry row."""
+    """The converter's `registry.json` with a row per `LIST_PRICES` model; a vendor price never replaces a registry row."""
     reg = json.loads(CONVERT.REGISTRY.read_text(encoding="utf-8"))
     ids = {m.get("id") for m in reg["models"]}
     clash = sorted(ids & set(LIST_PRICES))
@@ -165,7 +165,7 @@ def price_of(model, reg) -> tuple:
     if model in LIST_PRICES:
         return LIST_PRICES[model]
     entry = next(m for m in reg["models"] if m.get("id") == model)
-    return (entry["price_in"], entry["price_out"], "models.json")
+    return (entry["price_in"], entry["price_out"], "registry.json")
 
 
 def same(a, b, keys) -> bool:
@@ -286,8 +286,8 @@ def _and(words) -> str:
 
 def reading(f) -> str:
     """The note's `## Reading it` bullets, every number and comparison from `facts_from_block`."""
-    added = [m for m, p in f["prices"].items() if p[2] != "models.json"]
-    own = [m for m, p in f["prices"].items() if p[2] == "models.json"]
+    added = [m for m, p in f["prices"].items() if p[2] != "registry.json"]
+    own = [m for m, p in f["prices"].items() if p[2] == "registry.json"]
     equal, n, picks_equal, n2 = f["equal"]
     routed = sorted({m for picks in f["picks"].values() for m in picks if m in added})
     out = [f"- Routed rows: on {equal} of {n} (bar, flavor) rows the pool's routed success, cost and rates equal the "
@@ -324,7 +324,7 @@ def reading(f) -> str:
                "the page's cache-hit input price the cost would be "
                + _and(f"{f['cache'][m][1]} of the list-price cost for `{m}`" if k == 0 else f"{f['cache'][m][1]} for `{m}`"
                       for k, m in enumerate(hits))
-               + "; `models.json` holds no cache price for the registry models, so the routed rows above price every "
+               + "; `registry.json` holds no cache price for the registry models, so the routed rows above price every "
                "input token at the list input price, as 12.25 does, and their match holds at list prices only.")
     o = f["base"]["oracle"]
     word = "above" if float(o[0]) > float(o[2]) else "below" if float(o[0]) < float(o[2]) else "level with"

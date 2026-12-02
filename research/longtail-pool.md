@@ -11,7 +11,7 @@
 
 ## Method
 
-The script loads `evidence/longtail-swe/convert.py` (12.25) as a module of its own and widens that module's `FILES` by the release's other seven files and its `VENDORS` by four regexes over the canonical name (`deepseek-` to `deepseek/`, `kimi-` to `moonshotai/`, `qwen` and a digit to `qwen/`, `glm-` to `z-ai/`), so the converter's own file is unchanged. Each file is checked by size and sha256 (an absent one is downloaded). Each run of a priced model is priced from its tokens by the 12.25 rule, every input token at the input price, cached ones included, and every output token at the output price, an estimate and not a bill; the four registry models keep the `models.json` prices, and a vendor price for a model `models.json` already holds stops the script. The left-out model's file is checked and its runs counted, the ones the converter's `tokens` refuses among them, but none is priced; a run of a priced model that `tokens` refuses stops the script, so no run's tokens are guessed. The converter then builds its matrix at run 0 on the ten models (an issue whose statement changed for any model is dropped for all), and `model_routing.evaluate` scores it with the 12.26 config: bars 0.6, 0.7, 0.8 and 0.9, 50 seeds, both flavors, `evidence/routerbench/results.py` reducing the result. The block is the script's output.
+The script loads `evidence/longtail-swe/convert.py` (12.25) as a module of its own and widens that module's `FILES` by the release's other seven files and its `VENDORS` by four regexes over the canonical name (`deepseek-` to `deepseek/`, `kimi-` to `moonshotai/`, `qwen` and a digit to `qwen/`, `glm-` to `z-ai/`), so the converter's own file is unchanged. Each file is checked by size and sha256 (an absent one is downloaded). Each run of a priced model is priced from its tokens by the 12.25 rule, every input token at the input price, cached ones included, and every output token at the output price, an estimate and not a bill; the four registry models keep the prices of the converter's `registry.json` (DESIGN 12.25 v1.772), and a vendor price for a model it already holds stops the script. The left-out model's file is checked and its runs counted, the ones the converter's `tokens` refuses among them, but none is priced; a run of a priced model that `tokens` refuses stops the script, so no run's tokens are guessed. The converter then builds its matrix at run 0 on the ten models (an issue whose statement changed for any model is dropped for all), and `model_routing.evaluate` scores it with the 12.26 config: bars 0.6, 0.7, 0.8 and 0.9, 50 seeds, both flavors, `evidence/routerbench/results.py` reducing the result. The block is the script's output.
 
 ## Results
 
@@ -20,13 +20,13 @@ Pool: 10 models, the 12.25 matrix at run 0 (194 items, 1940 rows, 8 dropped for 
 
 List prices, USD per 1M tokens, and their source (pages read 2026-11-19)
 model                          input  output  source
-anthropic/claude-opus-5.5          4      20  models.json
+anthropic/claude-opus-5.5          4      20  registry.json
 deepseek/deepseek-v4.1-flash     0.3     1.2  https://api-docs.deepseek.com/quick_start/pricing
 moonshotai/kimi-k3                 3      15  https://platform.moonshot.ai/docs/pricing/chat
 moonshotai/kimi-k3.1-pro           2      10  https://platform.moonshot.ai/docs/pricing/chat
-openai/gpt-5.6-luna              0.2     1.2  models.json
-openai/gpt-5.6-sol                 4      20  models.json
-openai/gpt-6.1-sol                 2      10  models.json
+openai/gpt-5.6-luna              0.2     1.2  registry.json
+openai/gpt-5.6-sol                 4      20  registry.json
+openai/gpt-6.1-sol                 2      10  registry.json
 qwen/qwen3.6-27b                 0.6     3.6  https://www.alibabacloud.com/help/en/model-studio/model-pricing
 qwen/qwen3.8-27b                 0.5       3  https://www.alibabacloud.com/help/en/model-studio/model-pricing
 z-ai/glm-5.3-flash              0.15     0.5  https://docs.z.ai/guides/overview/pricing
@@ -101,7 +101,7 @@ Routed models of the pool, seeds of 50 per model
 - Routed rows: on 8 of 8 (bar, flavor) rows the pool's routed success, cost and rates equal the committed four-model file's exactly, and on 8 of 8 its per-task routed models do; no added model is routed on any seed at any bar or flavor.
 - Each added model alone: held-out success 0.154 (`qwen/qwen3.6-27b`) to 0.723 (`moonshotai/kimi-k3.1-pro`), held-out cost 414.32 (`qwen/qwen3.6-27b`) to 5055.78 (`moonshotai/kimi-k3`) USD; `openai/gpt-5.6-luna` (0.726 for 252.57) and `openai/gpt-6.1-sol` (0.804 for 357.50) each have at least the held-out success of every added model for no more held-out cost.
 - A list price is not a cost: `z-ai/glm-5.3-flash` has the pool's lowest input and output prices (0.15 and 0.5) but a held-out cost of 577.26, 2.29 times that of `openai/gpt-5.6-luna` (252.57 at 0.2 and 1.2), the least held-out cost of the pool.
-- Cache reads: the share of input tokens read from a cache runs from 0.03 (`z-ai/glm-5.3-flash`) to 0.98 (`moonshotai/kimi-k3`), and from 0.94 to 0.97 on the 4 registry models. At the page's cache-hit input price the cost would be 0.13 of the list-price cost for `deepseek/deepseek-v4.1-flash`, 0.14 for `moonshotai/kimi-k3`, 0.18 for `moonshotai/kimi-k3.1-pro` and 0.97 for `z-ai/glm-5.3-flash`; `models.json` holds no cache price for the registry models, so the routed rows above price every input token at the list input price, as 12.25 does, and their match holds at list prices only.
+- Cache reads: the share of input tokens read from a cache runs from 0.03 (`z-ai/glm-5.3-flash`) to 0.98 (`moonshotai/kimi-k3`), and from 0.94 to 0.97 on the 4 registry models. At the page's cache-hit input price the cost would be 0.13 of the list-price cost for `deepseek/deepseek-v4.1-flash`, 0.14 for `moonshotai/kimi-k3`, 0.18 for `moonshotai/kimi-k3.1-pro` and 0.97 for `z-ai/glm-5.3-flash`; `registry.json` holds no cache price for the registry models, so the routed rows above price every input token at the list input price, as 12.25 does, and their match holds at list prices only.
 - The 12.3 oracle is at 0.959 for 303.76 on the pool, above the four-model file's 0.953 for 379.50: an added model resolves some held-out issue that no registry model does, but the router, which sends the one task to one model per seed, does not take it.
 - Left out: `deepseek/deepseek-v4-flash`, 606 runs, 49 of them with no token counts; no matrix holds a run of it.
 
@@ -111,6 +111,6 @@ Nothing for the README or a results file now. A second results file on the pool 
 
 ## Limits
 
-- The prices are one day's read of four vendor pages, and the registry's four are `models.json`'s. A run's cost is its tokens at list prices with no cache discount (12.25), while 0.78 to 0.98 of every model's input but `z-ai/glm-5.3-flash`'s is read from a cache (the block's cache table); at their pages' cache-hit prices three added models would cost 0.13 to 0.18 of their list-price cost, and `models.json` holds no cache price to set the registry models beside them, so the answer is for list prices only
+- The prices are one day's read of four vendor pages, and the registry's four are the converter's `registry.json`'s, read on 2026-10-29. A run's cost is its tokens at list prices with no cache discount (12.25), while 0.78 to 0.98 of every model's input but `z-ai/glm-5.3-flash`'s is read from a cache (the block's cache table); at their pages' cache-hit prices three added models would cost 0.13 to 0.18 of their list-price cost, and `registry.json` holds no cache price to set the registry models beside them, so the answer is for list prices only
 - Run 0 alone, one task, and the 8 issues dropped for a changed statement, as in the committed file
 - `deepseek-v4-flash` is out of the pool, so the oracle and the routed rows above never see its runs

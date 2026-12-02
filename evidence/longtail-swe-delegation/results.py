@@ -10,7 +10,7 @@ patch is kept), and whose ``matrix`` gives the 12.26 matrix at run 0. The releas
 totals only, so ``PC.per_call`` splits each run into its model calls by the rule of 13.16 v1.496, an
 assumption the release cannot check. ``evaluate_delegation`` (13.9, per-call mode) runs once on the split
 rows at BARS, the four points of research/longtail-delegation.md and the seeds, flavors, calibration
-fraction, ``min_samples`` and confidence of evidence/longtail-swe/results.json, on this checkout's registry;
+fraction, ``min_samples`` and confidence of evidence/longtail-swe/results.json, on the converter's registry;
 the file keeps the config, tasks and summary (no cells) and the split's counts. Print its tables with
 ``python evidence/delegation/results.py --table results.json``. Needs ``pyarrow``, the ``evidence`` extra.
 """
@@ -30,7 +30,7 @@ from model_routing import Registry, evaluate_delegation  # noqa: E402
 
 BARS = (0.7, 0.8)
 KEYS = ("config", "tasks", "summary")
-REGISTRY = ROOT / "model_routing" / "data" / "models.json"
+REGISTRY = ROOT / "evidence" / "longtail-swe" / "registry.json"  # the converter's, DESIGN 12.25 v1.772
 _PER_CALL_SCRIPT = ROOT / "research" / "longtail_per_call.py"
 _DELEGATION_SCRIPT = ROOT / "evidence" / "delegation" / "results.py"
 

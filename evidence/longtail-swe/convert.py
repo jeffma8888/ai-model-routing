@@ -6,10 +6,10 @@ Standard library only but for the parquet reader `pyarrow` (the `evidence` extra
 `read_rows` imports, when called. The four pinned parquet files of the release's registry models are
 downloaded into a cache outside the repo and checked by size and sha256. Of each run only its task,
 language, model, run index, `resolved`, statement flag and the `usage.tokens` record of its trajectory
-are kept, and each run is priced from its tokens at the registry's list prices, an estimate and not a
-bill: no prompt, message, tool call or patch is kept. One routing task, `issue_resolution`; an item is
-a task at one run index (run 0 by default), and a task whose statement changed for any model is
-dropped for every model.
+are kept, and each run is priced from its tokens at the list prices of `registry.json` beside this script,
+as read on 2026-10-29, an estimate and not a bill: no prompt, message, tool call or patch is kept. One
+routing task, `issue_resolution`; an item is a task at one run index (run 0 by default), and a task whose
+statement changed for any model is dropped for every model.
 """
 
 import argparse
@@ -35,7 +35,7 @@ COLUMNS = ("instance_id", "programming_language", "canonical_model", "run_index"
            "initial_statement_matches_release", "trajectory")
 TASK = "issue_resolution"
 VENDORS = (("anthropic", re.compile(r"claude-[a-z0-9.-]+")), ("openai", re.compile(r"gpt-[a-z0-9.-]+")))
-REGISTRY = Path(__file__).resolve().parents[2] / "model_routing" / "data" / "models.json"
+REGISTRY = Path(__file__).resolve().parent / "registry.json"  # dated prices, DESIGN 12.25 v1.772
 TIMEOUT = 60
 ATTEMPTS = 3  # tries per missing file, at once (DESIGN.md 12.13 v1.406)
 

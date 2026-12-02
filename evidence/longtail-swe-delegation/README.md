@@ -2,7 +2,7 @@
 
 The inline-or-sub-agent decision (`Router.decide_delegation`, `DESIGN.md` 13.5), next to always working inline and always delegating, scored by `evaluate_delegation` (`DESIGN.md` 13.9) on held-out issues of nebius/Longtail-SWE-trajectories' one task, each item one agent run on an issue of an open-source repository, split into its model calls by a stated rule, with each of the four registry models as the parent (`DESIGN.md` 13.18).
 
-This folder holds the script, `results.py`; the committed output, [results.json](results.json); and what it says, with the split stated as an assumption and the commands that regenerate it, [RESULTS.md](RESULTS.md). It holds no registry: the script prices the four models at this checkout's `model_routing/data/models.json`, whose rows the converter prices the runs with.
+This folder holds the script, `results.py`; the committed output, [results.json](results.json); and what it says, with the split stated as an assumption and the commands that regenerate it, [RESULTS.md](RESULTS.md). It holds no registry: the script prices the four models at the converter's [registry.json](../longtail-swe/registry.json), as their vendors' pages stated them on 2026-10-29, whose rows the converter prices the runs with.
 
 ## Inputs
 

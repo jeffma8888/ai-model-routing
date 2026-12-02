@@ -2,7 +2,7 @@
 
 nebius/Longtail-SWE-trajectories, published by Nebius, holds coding-agent runs on issues of open-source repositories in 13 languages, three runs per issue and model under one scaffold, each with the saved `resolved` label of the task's own tests and the run's token counts. Four of its models are the registry's, so routing per task between them can be tested offline with no API key: `convert.py` turns their four parquet files into the outcome matrix that `model-routing evaluate` reads (DESIGN 12.1 and 12.25).
 
-This folder holds the converter, `convert.py`; the committed results of `model-routing evaluate` on its default matrix at bars 0.6 to 0.9 over 50 seeds in both flavors, [results.json](results.json); and what they say, with the commands that regenerate them, [RESULTS.md](RESULTS.md).
+This folder holds the converter, `convert.py`, and the prices it reads, [registry.json](registry.json); the committed results of `model-routing evaluate` on its default matrix at bars 0.6 to 0.9 over 50 seeds in both flavors, [results.json](results.json); and what they say, with the commands that regenerate them, [RESULTS.md](RESULTS.md).
 
 ## Source
 
@@ -17,7 +17,7 @@ This folder holds the converter, `convert.py`; the committed results of `model-r
 
 ## The models
 
-The four registry models, each at the one reasoning setting of its file, with their prices in USD per million input and output tokens from `model_routing/data/models.json` and the issues each resolves at run 0, of the 194 kept:
+The four registry models, each at the one reasoning setting of its file, with their prices in USD per million input and output tokens from `registry.json`, as their vendors' pages stated them on 2026-10-29, and the issues each resolves at run 0, of the 194 kept:
 
 | model | input | output | resolved |
 | --- | ---: | ---: | ---: |
