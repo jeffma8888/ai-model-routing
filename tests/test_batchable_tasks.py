@@ -16,6 +16,9 @@ From DESIGN 5.2 v1.769 (row BATCH1e, the fourth part of BATCH1) those stay at st
 a stated reason: `select_workflow` reads recorded run costs, the delegation decision's parent waits on each call,
 the executor (its records, ledger estimate, settled cost and `billing_bound`) calls the provider at once, the
 monitor reprices records made at standard rates, and the evaluator prices dataset calls made at them.
+Review iter-648 must-fix 1 and should-fix 1 restate three reasons: the delegation decision models a live parent
+that waits on each call, an assumption of 13.2; `select_workflow` and the evaluator read a recorded cost as given; and
+the monitor and the evaluator price tokens at standard rates since a record or a row names no endpoint.
 """
 
 import dataclasses
@@ -31,7 +34,7 @@ from model_routing import (Budget, BudgetExceeded, BudgetLedger, Cascade, Comple
 from model_routing.budget import billing_bound
 from model_routing.cli import main
 from model_routing.delegation import decide_delegation
-from model_routing.evaluate import _row_to_outcome
+from model_routing.evaluate import _routed_router, _row_to_outcome
 from model_routing.executor import estimate_prompt_tokens
 from model_routing.demo import _tasks_json
 
@@ -599,6 +602,43 @@ def test_the_ledger_holds_a_batchable_call_s_estimate_at_standard_rates():
     assert A.cost(size_in, 200, batch=True) < 0.002 < caught.value.estimate_usd
 
 
+def test_the_ledger_settles_a_batchable_call_at_standard_rates():
+    # review iter-648 must-fix 2: the call goes through, and the ledger settles f/a's standard 0.006, not 0.0009
+    ledger = BudgetLedger([Budget("b", 1.0, "refuse")])
+    result = Executor(_router(True), _provider(), ledger=ledger).call("t", [{"role": "user", "content": "x"}])
+    assert result.model == "f/a"
+    assert ledger.spent_usd("b") == A_STANDARD and ledger.held_usd("b") == 0.0
+
+
+def _pair_router():
+    stats = _stats()
+    stats.add("t", "f/a+f/b", 99, 100)  # no side tokens, so the hold is at the task's sizes
+    return _router(True, stats)
+
+
+def _pair_harness(root, leaf, messages):
+    return {"text": "answer", "root_input_tokens": 1000, "root_output_tokens": 200, "leaf_input_tokens": 1000,
+            "leaf_output_tokens": 200}
+
+
+def test_a_batchable_pair_s_hold_is_at_standard_rates():
+    # review iter-648 must-fix 2: the hold is f/a's 0.006 plus f/b's 0.002 at the task's 1,000 and 200 tokens, over a
+    # 0.005 limit, where at f/a's batch rates it would be 0.0009 + 0.002 = 0.0029, under it
+    executor = Executor(_pair_router(), FakeProvider({}), ledger=BudgetLedger([Budget("b", 0.005, "refuse")]))
+    with pytest.raises(BudgetExceeded) as caught:
+        executor.call_pair("t", ["f/a"], ["f/b"], [{"role": "user", "content": "x"}], _pair_harness)
+    assert caught.value.estimate_usd == A_STANDARD + B_STANDARD
+    assert A_BATCH + B_STANDARD < 0.005 < caught.value.estimate_usd
+
+
+def test_a_batchable_pair_settles_its_side_cost_at_standard_rates():
+    ledger = BudgetLedger([Budget("b", 1.0, "refuse")])
+    result = Executor(_pair_router(), FakeProvider({}), ledger=ledger).call_pair(
+        "t", ["f/a"], ["f/b"], [{"role": "user", "content": "x"}], _pair_harness)
+    assert result.model == "f/a+f/b"
+    assert ledger.spent_usd("b") == A_STANDARD + B_STANDARD and ledger.held_usd("b") == 0.0
+
+
 def test_billing_bound_is_at_standard_rates():
     capped = Variant("capped", provider_options={"max_tokens": 1000})
     with_batch = Model("f/a@capped", "fa", 3.0, 15.0, 100_000, variant=capped, batch_price_in=0.5,
@@ -622,26 +662,45 @@ def test_the_evaluator_prices_a_token_row_at_standard_rates():
     assert _row_to_outcome(row, Registry([A, B])).cost_usd == A_STANDARD
 
 
+def test_the_evaluator_routes_a_cell_over_a_task_that_is_not_batchable():
+    # review iter-648 should-fix 2: the cell's own task, built by _routed_router, is never batchable
+    split = {"succ": {"f/a": 9, "f/b": 8}, "n_cal": 10, "mean_cost": {"f/a": 0.006, "f/b": 0.002},
+             "cal_escalated": {}}
+    router, cascades = _routed_router(split, ["f/a", "f/b"], "t", "t", 0.5, 5, 0.95)
+    assert cascades == () and router.tasks["t"].batchable is False
+
+
 def test_design_states_v1_769():
     text = DESIGN.read_text(encoding="utf-8")
     five_two = text[text.index("### 5.2 "):text.index("### 5.3 Choosing")]
     assert five_two.count("- v1.769 standard rates on the other paths (row BATCH1e, the fourth part of BATCH1): amends "
                           "v1.767's and v1.768's Stated limits") == 1
-    for phrase in ("each keeps them as a rule of the library, for the reason given here, and no code path changes.",
+    for phrase in ("each keeps standard rates, or a cost recorded before it, as this version's contract, for the "
+                   "reason given here, and no code path changes.",
                    "`select_workflow` (4.8 v1.711) weighs a combination at the mean cost per run its whole runs "
                    "recorded",
-                   "so the parent waits on each call of either path and none of them can wait for a batch endpoint",
+                   "The delegation decision (13.2) models one live parent turn that waits on each call of either "
+                   "path, an assumption of its model",
+                   "and the parent reads the result in its next call and in the `carry_turns` calls after it (13.1)",
+                   "A caller that sends delegated work to a batch endpoint and resumes the parent when the batch "
+                   "returns is outside that model",
+                   "so it reads that cost as given, at whatever rates those runs paid,",
+                   "under `cost_effective`, its record's `routing_cost_usd` (0.0 under `cost_blind`, 8.1)",
+                   "since a record names no endpoint.",
+                   "The evaluator (12.3) takes a row's `cost_usd` as given and prices a token-form row at standard "
+                   "rates, which assumes the dataset's calls paid them",
                    "The executor (7) sends each attempt to the provider at once, never to a batch endpoint "
                    "(4.2 v1.767)",
-                   "a strict budget's `billing_bound` (4.6 v1.597) and a pair's hold (7 v1.681).",
+                   "a strict budget's `billing_bound` (4.6 v1.597), and a pair's hold and settled side cost "
+                   "(7 v1.681).",
                    "budgeted at standard ones (row BATCH1f).",
-                   "The monitor's `cost_at_current_prices_usd` (8.3 v1.729) reprices the executor's records",
-                   "The evaluator (12.3) prices a token-form dataset row at standard rates",
+                   "The monitor's `cost_at_current_prices_usd` (8.3 v1.729) reprices a record's tokens at standard "
+                   "rates",
                    "  - Unchanged: every package module but two docstrings of model_routing/delegation.py",
                    "  - Why: a batch rate is the price of work a caller submits to a batch endpoint and collects "
                    "later"):
         assert five_two.count(phrase) == 1, phrase
-    assert five_two.rstrip().endswith("a call a waiting parent depends on are each paid at standard rates.")
+    assert five_two.rstrip().endswith("so none of these paths has a call it can price at batch rates.")
     assert all(line.isascii() for line in five_two.splitlines() if "v1.769" in line)
 
 
@@ -650,10 +709,11 @@ def test_the_changelog_ends_with_v1_769_and_the_status_line_leads_with_it():
     assert changelog[-1].startswith("- v1.769 (2026-12-02): spec, code and tests (5.2, row BATCH1e). ")
     assert changelog[-1].endswith("the code change is two docstrings. Every decision, record, transcript and evidence "
                                   "file keeps its bytes.")
+    assert changelog[-1].count("a live parent assumed to wait on each call") == 1
     assert changelog[-1].isascii() and len(changelog[-1].encode("utf-8")) <= 600
     assert sum(line.startswith("- v1.769 ") for line in changelog) == 1
     status = DESIGN.read_text(encoding="utf-8").splitlines()[2]
     assert status.startswith("Status: v1.769, 2026-12-02 (v1.769, spec, code and tests: `select_workflow`, the "
                              "delegation decision, the executor, the budget ledger, the monitor and the evaluator keep "
-                             "standard rates for a batchable task as a rule, ")
+                             "standard rates, or read a recorded cost as given, for a batchable task, ")
     assert status.endswith("(row BATCH1a); earlier versions are in CHANGELOG.md)") and "; v1.764, " not in status

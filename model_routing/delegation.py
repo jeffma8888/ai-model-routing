@@ -226,7 +226,7 @@ class _PerCallRouter(Router):
 
     def _at_batch_rates(self, task: Task, flavor: str) -> bool:
         """False (DESIGN 5.2 v1.767 and v1.769): the delegation decision prices each call at standard rates
-        whatever ``batchable``, since the parent waits on each call of either path."""
+        whatever ``batchable``, since 13.2 models a live parent that waits on each call of either path."""
         return False
 
     def _cache_counts(self, task: Task, model) -> None:
