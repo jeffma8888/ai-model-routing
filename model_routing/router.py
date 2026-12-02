@@ -219,8 +219,8 @@ BATCH, STANDARD = "batch", "standard"  # a candidate's price_kind (DESIGN 5.1 v1
 
 
 def _standard_kind(candidates: Tuple["Candidate", ...], batch: bool) -> Tuple["Candidate", ...]:
-    """With ``batch``, each candidate that names no ``price_kind``, a cascade or a procedure, at standard rates
-    in this version (DESIGN 5.2 v1.767, row BATCH1d)."""
+    """With ``batch``, each candidate that names no ``price_kind`` at standard rates (DESIGN 5.2 v1.767): from
+    v1.768 (row BATCH1d) only a cascade or a procedure whose model the registry lacks, priced at 0.0."""
     if not batch:
         return candidates
     return tuple(c if c.price_kind is not None else replace(c, price_kind=STANDARD) for c in candidates)
@@ -244,13 +244,25 @@ def _session_counts(counts: Optional[Tuple[int, int]], model_id: str, session: b
     return 0, counts[1]
 
 
-def _call_cost(model, size_in: int, size_out: int, counts: Optional[Tuple[int, int]]) -> float:
+def _call_cost(model, size_in: int, size_out: int, counts: Optional[Tuple[int, int]],
+               batch: bool = False) -> float:
     """``model.cost`` given the counts only when there are any (DESIGN 5.2 v1.591), so a leg or a
-    model without them is priced as before, the evaluator's calibration-priced models (12.3) too."""
+    model without them is priced as before, the evaluator's calibration-priced models (12.3) too.
+    With ``batch`` at the model's batch rates when it has them (5.2 v1.768); without it no ``batch``
+    keyword is passed, so a stand-in model whose ``cost`` takes none is priced as before."""
+    kind = {"batch": True} if batch else {}
     if counts is None:
-        return model.cost(size_in, size_out)
+        return model.cost(size_in, size_out, **kind)
     return model.cost(size_in, size_out, cached_input_tokens=counts[0],
-                      cache_write_tokens=counts[1])
+                      cache_write_tokens=counts[1], **kind)
+
+
+def _route_kind(batch: bool, *models) -> Optional[str]:
+    """A cascade's, a procedure's or a pair's ``price_kind`` (DESIGN 5.1 v1.768): None without ``batch``,
+    else ``"batch"`` when one of ``models`` has batch rates and ``"standard"`` when none does."""
+    if not batch:
+        return None
+    return BATCH if any(model.batch_price_in is not None for model in models) else STANDARD
 
 
 def _unknown_cache_prices(model, cached: int, write: int) -> Tuple[str, ...]:
@@ -276,7 +288,9 @@ class Candidate:
     ``p95_latency_ms`` is, under the task's ``max_p95_ms``, the route's time that rule 5e reads, None
     when it is unknown or the task sets no bar (5.1 and 5.2 v1.628). ``price_kind`` is, on a ``select`` decision
     under ``cost_effective`` for a ``batchable`` task, ``"batch"`` for a registry model priced at its batch rates
-    and ``"standard"`` for any other route, else None (5.1 and 5.2 v1.767).
+    and ``"standard"`` for any other route, else None (5.1 and 5.2 v1.767); from v1.768 a cascade's, a procedure's
+    and, on a ``select_pair`` decision, a pair's is ``"batch"`` when one of the models it prices at a call has
+    batch rates (5.1 v1.768).
     """
 
     model_id: str
@@ -481,7 +495,8 @@ class Router:
         called no model (5.2 v1.702); the executor passes no session with ``procedures`` (7
         v1.697). Under ``cost_effective`` on a ``batchable`` task each registry model is priced with
         ``Model.cost(..., batch=True)``, at its batch rates when it has them, and each candidate names its
-        ``price_kind``, a cascade's and a procedure's ``"standard"`` in this version (5.2 v1.767). Raises
+        ``price_kind`` (5.2 v1.767), and so is each model a cascade's leg or a procedure's call prices, a
+        procedure whose key holds a recorded cost keeping that mean (5.2 v1.768). Raises
         ``KeyError`` for an unknown task or generator, ``ValueError`` for an unknown flavor, a
         ``prompt_tokens`` that is not an integer >= 0, a ``slice`` that is not a non-empty
         string without '@', a sliced task whose name holds '@' or whose slice key is
@@ -549,11 +564,11 @@ class Router:
                            for model in self.registry.models)
         candidates += tuple(self._cascade_candidate(task, cascade, flavor, excluded,
                                                     generator_base, generator_family, fit_input,
-                                                    names, policy)
+                                                    names, policy, batch=batch)  # 5.2 v1.768
                             for cascade in routed)
         candidates += tuple(self._procedure_candidate(task, proc, flavor, excluded,
                                                       generator_base, generator_family, fit_input,
-                                                      names, policy)
+                                                      names, policy, batch=batch)
                             for proc in procedures)
         candidates = _standard_kind(candidates, batch)
 
@@ -570,11 +585,13 @@ class Router:
                            for model, c in zip(models, blind[:len(models)]))
         candidates += tuple(self._cascade_candidate(task, cascade, flavor, excluded,
                                                     generator_base, generator_family, fit_input,
-                                                    names, policy, session=True, warm=warm)
+                                                    names, policy, session=True, warm=warm,
+                                                    batch=batch)
                             for cascade in routed)
         candidates += tuple(self._procedure_candidate(task, proc, flavor, excluded,
                                                       generator_base, generator_family, fit_input,
-                                                      names, policy, session=True, warm=warm)
+                                                      names, policy, session=True, warm=warm,
+                                                      batch=batch)
                             for proc in procedures)
         candidates = _standard_kind(candidates, batch)
         if pin_route is not None:
@@ -601,7 +618,9 @@ class Router:
         the pair's own key, so a pair is admitted only on runs of the two together. Its cost is the
         root's list cost plus the leaf's, each at its own prices and its mean tokens inside the pair
         when the pair's key holds side tokens (v1.671), else at its 5.2 sizes on the task, and the
-        decision is chosen by 5.3 with no prior. Raises ``ValueError`` for an unknown flavor, a
+        decision is chosen by 5.3 with no prior. Under ``cost_effective`` on a ``batchable`` task each side is
+        priced at its model's batch rates when it has them and each pair names its ``price_kind`` (5.2
+        v1.768), the delegate routers' pairs staying at standard rates (13.3). Raises ``ValueError`` for an unknown flavor, a
         ``policy`` that is not None or a ``Policy``, ``roots`` or ``leaves`` that is not a non-empty
         list or tuple of ``str`` with no ID twice, or a registry ID equal to a pair's; ``KeyError``
         for an unknown task, root, leaf or generator; :class:`NoModelClearsBar` as ``select`` does.
@@ -631,8 +650,9 @@ class Router:
             pair_id = f"{root.id}+{leaf.id}"
             if pair_id in self.registry:
                 raise ValueError(f"registry model {pair_id!r} has the id of a pair")
+        batch = self._at_batch_rates(task, flavor)  # DESIGN 5.2 v1.768
         candidates = tuple(self._pair_candidate(task, root, leaf, flavor, excluded, generator_base,
-                                                generator_family, policy)
+                                                generator_family, policy, batch)
                            for root, leaf in pairs)
         return self._choose(task, flavor, candidates, task.name, None,
                             {c.model_id for c in candidates})
@@ -830,9 +850,10 @@ class Router:
 
     def _pair_candidate(self, task: Task, root, leaf, flavor: str, excluded: set,
                         generator_base: Optional[str], generator_family: Optional[str],
-                        policy: Optional[Policy]) -> Candidate:
+                        policy: Optional[Policy], batch: bool = False) -> Candidate:
         """A root and leaf pair as one candidate (DESIGN 5.2 v1.670), each side priced at its mean
-        side tokens with no cache count when the pair's key holds them (v1.671)."""
+        side tokens with no cache count when the pair's key holds them (v1.671), with ``batch`` at its
+        model's batch rates when it has them (v1.768)."""
         pair_id = f"{root.id}+{leaf.id}"
         names = (task.name, None)
         successes, trials = self.stats.get(task.name, pair_id)
@@ -843,7 +864,9 @@ class Router:
                                       task.expected_input_tokens, names, policy)
                   or slow or self._consistency_rule(task, pair_id)
                   or self._measured_rule(task, successes, trials))
-        list_cost = self._pair_cost(task, root, leaf, self.stats.mean_side_tokens(task.name, pair_id))
+        # the delegate routers' ``_pair_cost`` takes no ``batch``, and their ``_at_batch_rates`` is False (v1.768)
+        list_cost = self._pair_cost(task, root, leaf, self.stats.mean_side_tokens(task.name, pair_id),
+                                    **({"batch": True} if batch else {}))
         return Candidate(
             model_id=pair_id,
             family=root.family,
@@ -856,21 +879,26 @@ class Router:
             passes=reason == PASSES,
             reason=reason,
             p95_latency_ms=p95,
+            price_kind=_route_kind(batch, root, leaf),
         )
 
-    def _pair_cost(self, task: Task, root, leaf, sides) -> float:
+    def _pair_cost(self, task: Task, root, leaf, sides, batch: bool = False) -> float:
         """A pair's list cost, the root's plus the leaf's (DESIGN 5.2 v1.670): each at its 5.2 sizes on
         the task, or with ``sides``, the pair key's mean side tokens, one call of each (v1.671). The
-        delegate's ``select_pair`` for K > 1 work calls prices each side's K calls (13.2 v1.686)."""
+        delegate's ``select_pair`` for K > 1 work calls prices each side's K calls (13.2 v1.686). With
+        ``batch`` each side is at its model's batch rates when it has them (5.2 v1.768); without it no
+        ``batch`` keyword is passed, as the delegate routers' ``_side_cost`` takes none."""
+        kind = {"batch": True} if batch else {}
         if sides is None:
-            return self._list_cost(task, root) + self._list_cost(task, leaf)
+            return self._list_cost(task, root, **kind) + self._list_cost(task, leaf, **kind)
         # DESIGN 5.2 v1.671: one call of each side, over its items_per_call (v1.573)
-        return self._side_cost(root, sides[0]) + self._side_cost(leaf, sides[1])
+        return self._side_cost(root, sides[0], **kind) + self._side_cost(leaf, sides[1], **kind)
 
     @staticmethod
-    def _side_cost(model, tokens: Tuple[int, int]) -> float:
-        """One side of a pair at its mean side tokens, over its items_per_call (5.2 v1.671)."""
-        return model.cost(*tokens) / model.items_per_call
+    def _side_cost(model, tokens: Tuple[int, int], batch: bool = False) -> float:
+        """One side of a pair at its mean side tokens, over its items_per_call (5.2 v1.671), with
+        ``batch`` at its batch rates when it has them (v1.768)."""
+        return model.cost(*tokens, **({"batch": True} if batch else {})) / model.items_per_call
 
     def _choose(self, task: Task, flavor: str, candidates: Tuple[Candidate, ...], name: str,
                 slice_name: Optional[str], no_prior: set) -> RouteDecision:
@@ -1104,7 +1132,7 @@ class Router:
                            generator_family: Optional[str], fit_input: int,
                            names: Tuple[str, Optional[str]],
                            policy: Optional[Policy] = None, session: bool = False,
-                           warm: Optional[str] = None) -> Candidate:
+                           warm: Optional[str] = None, batch: bool = False) -> Candidate:
         """A cascade as one candidate (DESIGN 7 v1.532 and v1.536).
 
         ``cascade_unknown_model`` when the registry lacks either model; else rule 1 on its
@@ -1115,7 +1143,8 @@ class Router:
         model's measured cache counts, the strong model's fitted inside the hand-up read, never
         the cheap model's share, with the breakdown and unknown prices of both (5.2 v1.591).
         With ``session`` each leg's cached reads are at its input price unless its model is
-        ``warm``, the warm session route (5.2 v1.700).
+        ``warm``, the warm session route (5.2 v1.700). With ``batch`` each leg is at its model's batch
+        rates when it has them (5.2 v1.768).
         """
         successes, trials = self.stats.get(task.name, cascade.id)
         quality_lb = wilson_lower_bound(successes, trials, task.confidence)
@@ -1143,14 +1172,14 @@ class Router:
         high = None if high is None else _fit(high, read)
         low = _session_counts(low, cheap.id, session, warm)  # DESIGN 5.2 v1.700
         high = _session_counts(high, strong.id, session, warm)
-        list_cost = (_call_cost(cheap, size_in, size_out, low)
-                     + p * _call_cost(strong, read, size_out, high))
+        list_cost = (_call_cost(cheap, size_in, size_out, low, batch)
+                     + p * _call_cost(strong, read, size_out, high, batch))
         breakdown, unknown = None, ()
         if low is not None or high is not None:  # DESIGN 5.2 v1.591
             low_counts = (0, 0) if low is None else low
             high_counts = (0, 0) if high is None else high
-            parts = zip(_breakdown(cheap, size_in, size_out, *low_counts, per_item=False),
-                        _breakdown(strong, read, size_out, *high_counts, per_item=False))
+            parts = zip(_breakdown(cheap, size_in, size_out, *low_counts, per_item=False, batch=batch),
+                        _breakdown(strong, read, size_out, *high_counts, per_item=False, batch=batch))
             breakdown = tuple(mine + p * theirs for mine, theirs in parts)
             needed = (set(_unknown_cache_prices(cheap, *low_counts))
                       | set(_unknown_cache_prices(strong, *high_counts)))
@@ -1158,6 +1187,7 @@ class Router:
         return Candidate(
             model_id=cascade.id,
             family=strong.family,
+            price_kind=_route_kind(batch, cheap, strong),  # DESIGN 5.1 v1.768
             successes=successes,
             trials=trials,
             quality_lb=quality_lb,
@@ -1176,7 +1206,7 @@ class Router:
                              generator_family: Optional[str], fit_input: int,
                              names: Tuple[str, Optional[str]],
                              policy: Optional[Policy] = None, session: bool = False,
-                             warm: Optional[str] = None) -> Candidate:
+                             warm: Optional[str] = None, batch: bool = False) -> Candidate:
         """A procedure as one candidate (DESIGN 5.2 v1.577).
 
         ``procedure_unknown_model`` when the registry lacks its named model; else rule 1 on its
@@ -1185,7 +1215,8 @@ class Router:
         model at the task's sizes, or 0.0 without a model. That one call is priced at its model's
         measured cache counts fitted inside the task's input, undivided, with their breakdown and
         unknown prices (5.2 v1.591). With ``session`` that call's cached reads are at the input
-        price unless its model is ``warm``, the warm session route (5.2 v1.700).
+        price unless its model is ``warm``, the warm session route (5.2 v1.700). With ``batch`` that call
+        is at its model's batch rates when it has them; a recorded mean cost is read as it is (5.2 v1.768).
         """
         successes, trials = self.stats.get(task.name, proc.id)
         quality_lb = wilson_lower_bound(successes, trials, task.confidence)
@@ -1207,6 +1238,7 @@ class Router:
                       or self._measured_rule(task, successes, trials))
         list_cost = self.stats.mean_cost(task.name, proc.id)
         breakdown, unknown = None, ()
+        kind = _route_kind(batch)  # "standard" unless its one call is priced here (5.1 v1.768)
         if list_cost is None and model is None:
             list_cost = 0.0
         elif list_cost is None:
@@ -1214,13 +1246,15 @@ class Router:
             counts = self._cache_counts(task, model)
             counts = None if counts is None else _fit(counts, size_in)  # DESIGN 5.2 v1.591
             counts = _session_counts(counts, model.id, session, warm)  # 5.2 v1.700
-            list_cost = _call_cost(model, size_in, size_out, counts)
+            list_cost = _call_cost(model, size_in, size_out, counts, batch)
+            kind = _route_kind(batch, model)
             if counts is not None:
-                breakdown = _breakdown(model, size_in, size_out, *counts, per_item=False)
+                breakdown = _breakdown(model, size_in, size_out, *counts, per_item=False, batch=batch)
                 unknown = _unknown_cache_prices(model, *counts)
         return Candidate(
             model_id=proc.id,
             family="" if model is None else model.family,
+            price_kind=kind,
             successes=successes,
             trials=trials,
             quality_lb=quality_lb,

@@ -215,20 +215,30 @@ def test_an_unmeasured_procedure_is_one_call_of_its_model_at_its_batch_rates():
     assert (plain.price_kind, batch.price_kind) == (None, "batch")
 
 
-def test_a_procedure_on_a_model_with_batch_rates_wins_on_batchable_alone():
-    def run(batchable, flavor):
+def test_no_procedure_s_choice_turns_on_batchable():
+    # a procedure key with trials holds a recorded cost (4.3 v1.577), so the one priced at f/a's batch rates has no
+    # trial and 5.3 never chooses it, while a measured one keeps its recorded mean (5.2 v1.768's Unchanged)
+    with pytest.raises(ValueError, match="cost_usd must be a finite number >= 0 on procedure"):
+        Stats().add("t", PROC.id, 99, 100)
+
+    def run(batchable, flavor, measured, on_no_model="refuse"):
         stats = _flip_stats()
-        stats.add("t", PROC.id, 99, 100)  # no recorded cost, so one call of f/a at the task's sizes (5.2 v1.577)
-        return _router(batchable, stats).select("t", flavor, procedures=[PROC])
-    plain, batch = run(False, "cost_effective"), run(True, "cost_effective")
-    # f/b's 0.002 under poll's 0.006 at standard rates, and over its 0.0009 at f/a's batch rates
-    assert (plain.primary, batch.primary) == ("f/b", PROC.id)
-    assert _by_id(plain)[PROC.id].list_cost == pytest.approx(A_STANDARD, rel=1e-12)
-    assert _by_id(batch)[PROC.id].list_cost == pytest.approx(A_BATCH, rel=1e-12)
-    blind_plain, blind_batch = run(False, "cost_blind"), run(True, "cost_blind")
-    assert blind_plain.primary == blind_batch.primary == PROC.id  # 99 of 100 over f/b's 98
-    assert _bytes(blind_plain) == _bytes(blind_batch)
-    assert all(c.price_kind is None for c in blind_batch.candidates)
+        if measured:
+            stats.add("t", PROC.id, 99, 100, cost_usd=0.1)  # 0.001 a trial, under f/b's 0.002
+        return _router(batchable, stats, on_no_model=on_no_model).select("t", flavor, procedures=[PROC])
+    for flavor in ("cost_effective", "cost_blind"):
+        plain, batch = run(False, flavor, False), run(True, flavor, False)
+        assert (plain.primary, plain.fallbacks) == (batch.primary, batch.fallbacks) == ("f/b", ())
+        plain, batch = run(False, flavor, True), run(True, flavor, True)
+        assert plain.primary == batch.primary == PROC.id and plain.fallbacks == batch.fallbacks == ("f/b",)
+        assert _by_id(batch)[PROC.id].list_cost == _by_id(plain)[PROC.id].list_cost == pytest.approx(0.001)
+    # with no route passing, best_available reads only routes with trials: f/a's 50 of 100 over f/b's 40
+    stats = Stats()
+    stats.add("t", "f/a", 50, 100)
+    stats.add("t", "f/b", 40, 100)
+    decision = _router(True, stats, on_no_model="best_available").select("t", "cost_effective", procedures=[PROC])
+    assert decision.below_bar and PROC.id not in (decision.primary,) + decision.fallbacks
+    assert _by_id(decision)[PROC.id].list_cost == pytest.approx(A_BATCH, rel=1e-12)
 
 
 # f/a on one leg each, so a batch rate on either leg moves the cost; 20 of the cascade's 100 trials escalated, and the
@@ -474,6 +484,7 @@ def test_design_states_v1_768():
     assert five_two.count("- v1.768 batch rates on a cascade, a procedure and a pair (row BATCH1d, the third part of "
                           "BATCH1): on v1.767's terms") == 1
     for phrase in ("This amends v1.767's Stated limits: a cascade, a procedure and `select_pair`'s pairs leave them.",
+                   "no procedure's choice turns on `batchable` in this version.",
                    "  - Unchanged: a procedure whose key holds a recorded cost is priced at the mean its trials ",
                    "The delegate routers (13.3) price their pairs at standard rates whatever `batchable`",
                    "  - Why: a cascade's legs, a procedure's call and a pair's sides are calls of registry models"):
