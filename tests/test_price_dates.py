@@ -156,14 +156,20 @@ def test_models_with_and_without_a_date_round_trip_through_asdict(tmp_path):
 
 
 def test_the_shipped_registry_dates_every_model_by_its_as_of():
+    # from v1.773 (row P2c3, 4.1 v1.773) every model but `openai/gpt-5.6-sol`, whose row states 2026-12-02
     raw = json.loads((DATA_DIR / "models.json").read_text(encoding="utf-8"))
     assert raw["as_of"] == "2026-10-29"
-    assert not any("price_as_of" in r for r in raw["models"])
+    assert [(r["id"], r["price_as_of"]) for r in raw["models"] if "price_as_of" in r] == [
+        ("openai/gpt-5.6-sol", "2026-12-02")]
     registry = Registry.load(DATA_DIR / "models.json")
-    assert {m.price_as_of for m in registry.models} == {"2026-10-29"}
+    assert {m.price_as_of for m in registry.models if m.id != "openai/gpt-5.6-sol"} == {"2026-10-29"}
+    assert registry.get("openai/gpt-5.6-sol").price_as_of == "2026-12-02"
     assert len(registry.models) == len(raw["models"])
     assert registry.stale_prices(READ, 0) == ()
-    assert [m.id for m in registry.stale_prices(date(2027, 1, 28), 90)] == [m.id for m in registry.models]
+    others = [m.id for m in registry.models if m.id != "openai/gpt-5.6-sol"]
+    assert [m.id for m in registry.stale_prices(date(2027, 1, 28), 90)] == others
+    assert [m.id for m in registry.stale_prices(date(2027, 3, 2), 90)] == others
+    assert [m.id for m in registry.stale_prices(date(2027, 3, 3), 90)] == [m.id for m in registry.models]
 
 
 # --- defaults unchanged -------------------------------------------------------------------------------------

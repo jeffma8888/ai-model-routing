@@ -154,8 +154,14 @@ def test_the_packaged_registry_fresh_on_2026_11_21_and_stale_on_2027_01_28():
     assert (code, err) == (3, "")
     rows = out.split("\n\n", 1)[1].splitlines()[2:]
     packaged = Registry.load(DATA_DIR / "models.json").models
-    assert [row.split()[0] for row in rows] == [m.id for m in packaged]
+    # from v1.773 (row P2c3, 10 v1.773) every model but `openai/gpt-5.6-sol`, read on 2026-12-02 and 57 days old,
+    # which is stale from 2027-03-03
+    assert [row.split()[0] for row in rows] == [m.id for m in packaged if m.id != "openai/gpt-5.6-sol"]
     assert all(row.split()[1:3] == ["2026-10-29", "91"] and row.split()[-1].startswith("stale") for row in rows)
+    code, out, err = run(["prices", "--check", "--today", "2027-03-03"])
+    rows = [row.split() for row in out.split("\n\n", 1)[1].splitlines()[2:]]
+    assert (code, err) == (3, "") and [row[0] for row in rows] == [m.id for m in packaged]
+    assert [row[1:3] for row in rows if row[0] == "openai/gpt-5.6-sol"] == [["2026-12-02", "91"]]
 
 
 # --- the routes a newer price file changes -----------------------------------------------------------------
@@ -306,7 +312,9 @@ def test_design_states_v1_730_in_10_and_the_changelog_the_version():
     names = [line.split(":", 1)[0].split(",")[0].split(" (")[0] for line in subs]
     assert names == ["  - Order of checks", "  - The day", "  - Output on stdout", "  - Exit", "  - Tests",
                      "  - Not in this version", "  - v1.733 expired prices"]
-    assert lines[at + 8].startswith("- `demo [--out DIR] [--budgets FILE]`")
+    # from v1.773 (row P2c3) 10 v1.773's sub-bullet comes before the demo command
+    assert lines[at + 8].startswith("  - v1.773 the refreshed packaged price (row P2c, part P2c3; ")
+    assert lines[at + 9].startswith("- `demo [--out DIR] [--budgets FILE]`")
     for kept in (NEEDS_CURRENT[len("error: "):], "`no stale or undated price`", "`no task's primary changes`",
                  "row PRICE1d", "`model_routing.__all__` is unchanged", "the first command that reads a price's date"):
         assert sum(line.count(kept) for line in [mine] + subs) >= 1, kept

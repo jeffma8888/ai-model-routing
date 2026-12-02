@@ -690,11 +690,11 @@ README_SHA256_V1_764 = "2658b76d75c66f93e9d433104d8650702cd950d2e0172027a050264f
 BATCH_LEAD = "A task whose work can wait may set `\"batchable\": true`: "
 ADDED_V1_771 = 632 + 2
 README_SHA256_V1_770 = "69ec3ed247fdc8ae2d40930a98690f3542a014a82f4c8a02412e916e340a4779"  # b4f08d9's to f5cca99's README.md
-
-
 def without_v1_771(text):
     """`text` less v1.771's paragraph on a batchable task and its blank line (row BATCH1g), between the scope_tasks
-    and prompt-cache paragraphs of the production section; on the README, v1.770's bytes (README_SHA256_V1_770)."""
+    and prompt-cache paragraphs of the production section; on the README, v1.770's bytes (README_SHA256_V1_770); from
+    v1.773 with v1.772's bytes first (without_v1_773, row P2c3)."""
+    text = without_v1_773(text)  # v1.773 (row P2c3): v1.772's bytes first
     [batch] = [p for p in paragraphs(text, PRODUCTION) if p.startswith(BATCH_LEAD)]
     assert len(batch.encode("utf-8")) + 2 == ADDED_V1_771 and text.count("\n\n" + batch + "\n\n") == 1
     return text.replace("\n\n" + batch + "\n\n", "\n\n", 1)
@@ -824,6 +824,48 @@ ADDED_V1_731 = PRICES_BYTES_V1_731 + 2 + PRICES_BLOCK_V1_731 + 2
 PRICES_COMMAND_V1_733 = "$ model-routing prices --check --today 2026-11-21"
 PRICES_GROWN_V1_733, PRICES_BLOCK_GROWN_V1_733 = 136, 9
 GROWN_V1_733 = PRICES_GROWN_V1_733 + PRICES_BLOCK_GROWN_V1_733
+# v1.773 (row P2c3, 5.2 v1.773): the `openai/gpt-5.6-sol` row at its page's 5 and 30, read on 2026-12-02 with no end
+# date (9 v1.773). The `prices --check` sentence's last clause is restated in the same bytes and its transcript's day
+# moves to 2026-12-02, the same length, so the production section keeps its bytes (GROWN_V1_773 is 0); in `## What the
+# public evidence says (October 2026)` the cost table gives that model a row of its own, its capability cell is 5 / 30,
+# the two sentences that date the tables' prices name its day, and its pricing note is dropped, so the README is
+# CUT_V1_773 bytes shorter; without_v1_771 reads through without_v1_773, which puts v1.772's README back, so every
+# older pin reads v1.772's bytes; v1.772 changed no README byte, so v1.772's README is v1.771's
+PRICES_COMMAND_V1_773 = "$ model-routing prices --check --today 2026-12-02"
+PRICES_CLAUSE_V1_733 = "`openai/gpt-5.6-sol`, stated valid through 2026-11-21, is listed from 2026-11-22 ("
+PRICES_CLAUSE_V1_773 = "`openai/gpt-5.6-sol`, read on 2026-12-02, which has no end date, from 2027-03-03 ("
+GROWN_V1_773 = (len(PRICES_CLAUSE_V1_773) - len(PRICES_CLAUSE_V1_733)
+                + len(PRICES_COMMAND_V1_773) - len(PRICES_COMMAND_V1_733))
+SWAPS_V1_773 = (  # (v1.772's bytes, v1.773's), in README order
+    (PRICES_CLAUSE_V1_733, PRICES_CLAUSE_V1_773),
+    ("```text\n" + PRICES_COMMAND_V1_733 + "\nregistry: the packaged models.json\ntoday:    2026-11-21\n",
+     "```text\n" + PRICES_COMMAND_V1_773 + "\nregistry: the packaged models.json\ntoday:    2026-12-02\n"),
+    ("(vendor list prices, 2026-10-29):\n",
+     "(vendor list prices, read on 2026-10-29 and, for `openai/gpt-5.6-sol`, on 2026-12-02):\n"),
+    ("| anthropic/claude-opus-5.5, openai/gpt-5.6-sol | 0.015000 | 150.00 |\n",
+     "| anthropic/claude-opus-5.5 | 0.015000 | 150.00 |\n| openai/gpt-5.6-sol | 0.019500 | 195.00 |\n"),
+    ("from `models.json` (2026-10-29), and the three",
+     "from `models.json` (2026-10-29, and 2026-12-02 for the `openai/gpt-5.6-sol` price), and the three"),
+    ("| openai/gpt-5.6-sol | openai | 4 / 20 | 1.05M |", "| openai/gpt-5.6-sol | openai | 5 / 30 | 1.05M |"),
+    ("at 20 in and 75 out\n\n- gpt-5.6-sol: promotional price, stated through at least 2026-11-21; its `models.json` "
+     "row sets `price_valid_until`, so from 2026-11-22, until the row is refreshed, a `select` or `delegate` that can "
+     "use its price, or an `evaluate` that prices its token counts, prints a warning on stderr\n\n- grok-4.7: ",
+     "at 20 in and 75 out\n\n- grok-4.7: "),
+)
+CUT_V1_773 = 163
+README_SHA256_V1_772 = "ba29da1d77ad473a080615e2f8ed97c28abccdff3ee89d58f51cfafd2382867d"  # 044f2d5's to d1fae32's README.md
+
+
+def without_v1_773(text):
+    """`text` with v1.772's bytes where v1.773 restated them (row P2c3, SWAPS_V1_773): the `prices --check` clause and
+    transcript day, the cost table's shared row, the capability cell, the two dating sentences and the gpt-5.6-sol
+    pricing note; on the README, v1.772's bytes (README_SHA256_V1_772)."""
+    for old, new in SWAPS_V1_773:
+        assert text.count(new) == 1 and old not in text, new
+        text = text.replace(new, old, 1)
+    return text
+
+
 # v1.762 (row DEL3a): one paragraph on the depth cap, between the pair (v1.680) and delegation-follow (v1.690) ones, a
 # LATER entry, so the section less LATER keeps its bytes and each pin of the whole section adds it back
 ADDED_V1_762 = 243 + 2
@@ -837,7 +879,7 @@ def ends_with_the_prices_check(found):
         return False
     tail = "\n\n".join(found[at[0] + 1:])
     return (found[at[0] - 1].startswith(FOLLOW_LEAD) and found[at[0]].endswith(":")
-            and tail.startswith("```text\n" + PRICES_COMMAND_V1_733 + "\n") and tail.endswith("\n```")
+            and tail.startswith("```text\n" + PRICES_COMMAND_V1_773 + "\n") and tail.endswith("\n```")  # _V1_733 until v1.773
             and tail.count("```") == 2)
 
 
@@ -3384,7 +3426,7 @@ def test_the_v1_727_text_moved_byte_for_byte_right_after_the_section():
     assert len(body.encode("utf-8")) == MOVED_V1_727 + GROWN_V1_739 and body.startswith(WORKFLOW_LEAD) and body.endswith("```\n\n")
     # v1.731 (row PRICE1d): the sentence on `prices --check` and its transcript come between them
     assert text.count("\n\n" + paragraph(FOLLOW_LEAD) + "\n\n" + paragraph(PRICES_LEAD_V1_731) + "\n\n```text\n"
-                      + PRICES_COMMAND_V1_733 + "\n") == 1
+                      + PRICES_COMMAND_V1_773 + "\n") == 1  # PRICES_COMMAND_V1_733 until v1.773 (row P2c3)
     # v1.737 (row CHAIN2b): the paragraph on `Executor.call_workflow` comes between it and the next heading
     # v1.746 (row CHAIN4d): and the paragraph on paired whole runs after that one
     # v1.748 (row CHAIN6b): and the paragraph on `checks` after that one
@@ -3404,7 +3446,7 @@ def test_the_v1_727_text_moved_byte_for_byte_right_after_the_section():
     assert len(firsts) == 17 and [f for f in firsts if f in body] == firsts[13:15]
     assert firsts[15] == "```text\n" + EXCLUDE_COMMAND_V1_752
     assert firsts[16] == "```text\n" + DEMO_PROMOTE_COMMAND_V1_758
-    assert firsts[12] == "```text\n" + PRICES_COMMAND_V1_733
+    assert firsts[12] == "```text\n" + PRICES_COMMAND_V1_773  # PRICES_COMMAND_V1_733 until v1.773 (row P2c3)
     # the Quickstart links the new section for the demo's workflow files
     assert text.count("(used in [Route each step of a workflow](#route-each-step-of-a-workflow)).") == 1
     assert slug(WORKFLOWS[3:]) == "route-each-step-of-a-workflow"

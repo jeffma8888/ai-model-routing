@@ -283,8 +283,9 @@ def test_no_packaged_row_or_evidence_file_names_a_scope():
 def test_explicit_empty_scopes_load_as_the_packaged_models(tmp_path):
     raw = json.loads((DATA_DIR / "models.json").read_text(encoding="utf-8"))
     for value in ([], None):
-        # from v1.716 each packaged row takes the file's `as_of`, so the rebuilt rows state it (review iter-579 must-fix 1)
-        explicit = [dict(r, scope_tasks=value, price_as_of=raw["as_of"]) for r in raw["models"]]
+        # from v1.716 each packaged row takes the file's `as_of`, so the rebuilt rows state it (review iter-579 must-fix 1);
+        # from v1.773 (row P2c3) a row that states its own `price_as_of` keeps it
+        explicit = [dict(r, scope_tasks=value, price_as_of=r.get("price_as_of", raw["as_of"])) for r in raw["models"]]
         assert _load(tmp_path, explicit).models == Registry.load(DATA_DIR / "models.json").models
 
 

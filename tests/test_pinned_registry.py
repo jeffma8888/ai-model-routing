@@ -17,8 +17,9 @@ from model_routing import DATA_DIR, NoModelClearsBar, Priors, Registry, Router, 
 
 # how the packaged models.json differs from tests/pinned_models.json: the file's own keys under "file", a row's
 # keys under its id ("row" for a row only one of them holds), and "order" when they hold their ids in another
-# order; none while the packaged file is the copy's bytes (rows P2c3, P3 and PRICE2 restate it when they ship)
-DIFFERS = {}
+# order; none while the packaged file is the copy's bytes (rows P2c3, P3 and PRICE2 restate it when they ship);
+# from v1.773 (row P2c3) the `openai/gpt-5.6-sol` row at its page's 5 and 30, read on 2026-12-02 (9 v1.773)
+DIFFERS = {"openai/gpt-5.6-sol": ["notes", "price_as_of", "price_in", "price_out", "price_valid_until"]}
 
 
 def rows(path):

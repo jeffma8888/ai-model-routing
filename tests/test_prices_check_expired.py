@@ -18,6 +18,7 @@ import pytest
 
 from model_routing import DATA_DIR, Registry
 from model_routing.cli import main
+from pinned_registry import PINNED_MODELS
 from test_prices_check import listed
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -139,33 +140,47 @@ def test_a_registry_with_nothing_to_list_prints_the_new_line_and_exits_0(tmp_pat
 PACKAGED = "registry: the packaged models.json\ntoday:    {day}\nmax_age:  90 days\n\n"
 
 
-def test_the_packaged_registry_lists_its_ended_price_on_2026_11_29():
-    code, out, err = run(["prices", "--check", "--today", "2026-11-29"])
-    assert (code, err) == (3, "")
-    assert out == (PACKAGED.format(day="2026-11-29")
-                   + "model               price_as_of  age_days  price_valid_until  flag\n"
-                     "------------------  -----------  --------  -----------------  -------\n"
-                     "openai/gpt-5.6-sol  2026-10-29   31        2026-11-21         expired\n")
-    assert Registry.load(DATA_DIR / "models.json").get("openai/gpt-5.6-sol").price_valid_until == "2026-11-21"
+def test_the_packaged_registry_lists_no_ended_price_from_v1_773():
+    # until v1.773 (row P2c3) it listed `openai/gpt-5.6-sol  2026-10-29   31        2026-11-21         expired` on
+    # 2026-11-29 with exit 3; its row now states no end date (9 v1.773), so no packaged price ends on any day
+    for day in ("2026-11-22", "2026-11-29", "2026-12-02"):
+        assert run(["prices", "--check", "--today", day]) == (0, PACKAGED.format(day=day) + NONE_LINE, ""), day
+    registry = Registry.load(DATA_DIR / "models.json")
+    assert registry.get("openai/gpt-5.6-sol").price_valid_until is None
+    assert not any(m.price_valid_until for m in registry.models)
+    assert registry.expired_prices(date(2100, 1, 1)) == ()
 
 
 def test_the_packaged_registry_lists_none_on_2026_11_21_and_every_model_on_2027_01_28():
+    # from v1.773 (row P2c3, 10 v1.773): on 2027-01-28 every model but `openai/gpt-5.6-sol`, whose row states its
+    # own `price_as_of`, 2026-12-02, and no end date, so it is listed from 2027-03-03, `stale` alone; until v1.773
+    # 2026-11-22 exited 3 and that model was `stale,expired` on 2027-01-28
     assert run(["prices", "--check", "--today", "2026-11-21"]) == (0, PACKAGED.format(day="2026-11-21") + NONE_LINE, "")
-    assert run(["prices", "--check", "--today", "2026-11-22"])[0] == 3
-    code, out, _ = run(["prices", "--check", "--today", "2027-01-28"])
-    rows = [line.split() for line in out.split("\n\n", 1)[1].splitlines()[2:]]
+    assert run(["prices", "--check", "--today", "2026-11-22"])[0] == 0
     packaged = Registry.load(DATA_DIR / "models.json").models
-    assert code == 3 and [r[0] for r in rows] == [m.id for m in packaged]
-    for r, m in zip(rows, packaged):
-        want = ["2026-11-21", "stale,expired"] if m.id == "openai/gpt-5.6-sol" else ["-", "stale"]
-        assert r[1:] == ["2026-10-29", "91"] + want, r
+    for day, ids in (("2027-01-28", [m.id for m in packaged if m.id != "openai/gpt-5.6-sol"]),
+                     ("2027-03-02", [m.id for m in packaged if m.id != "openai/gpt-5.6-sol"]),
+                     ("2027-03-03", [m.id for m in packaged])):
+        code, out, _ = run(["prices", "--check", "--today", day])
+        rows = [line.split() for line in out.split("\n\n", 1)[1].splitlines()[2:]]
+        assert code == 3 and [r[0] for r in rows] == ids, day
+        for r in rows:
+            read = "2026-12-02" if r[0] == "openai/gpt-5.6-sol" else "2026-10-29"
+            age = (date.fromisoformat(day) - date.fromisoformat(read)).days
+            assert r[1:] == [read, str(age), "-", "stale"] and age > 90, r
+    assert date(2027, 3, 3) - date(2026, 12, 2) == date(2027, 1, 28) - date(2026, 10, 29)  # both 91 days
 
 
 def test_selects_warning_is_unchanged(tmp_path, monkeypatch):
+    # from v1.773 (row P2c3, 10 v1.773) on tests/pinned_models.json, the packaged bytes before v1.773, whose
+    # `openai/gpt-5.6-sol` row still states 2026-11-21; the packaged registry warns on no day
     monkeypatch.chdir(tmp_path)
-    _, _, err = run(["select", "faithfulness_judge"], today=date(2026, 11, 29))
+    _, _, err = run(["select", "faithfulness_judge", "--registry", str(PINNED_MODELS)], today=date(2026, 11, 29))
     assert ("warning: list price of openai/gpt-5.6-sol was stated valid through 2026-11-21; check the vendor page "
             "and update the registry") in err.splitlines()
+    for day in (date(2026, 11, 29), date(2026, 12, 2)):
+        _, _, err = run(["select", "faithfulness_judge"], today=day)
+        assert not any(line.startswith("warning:") for line in err.splitlines()), day
 
 
 # --- the spec and the note ---------------------------------------------------------------------------------
@@ -175,7 +190,9 @@ def test_design_states_v1_733_in_10_and_the_changelog_the_version():
     ten = design[design.index("\n## 10. "):design.index("\n## 11. ")].splitlines()
     [mine] = [line for line in ten if line.startswith("  - v1.733 expired prices (row PRICE1e): ")]
     assert ten[ten.index(mine) - 1].startswith("  - Not in this version: `--json`; README's sentence and transcript, ")
-    assert ten[ten.index(mine) + 1].startswith("- `demo [--out DIR] [--budgets FILE]`")
+    # from v1.773 (row P2c3) 10 v1.773's sub-bullet follows it, then the demo command
+    assert ten[ten.index(mine) + 1].startswith("  - v1.773 the refreshed packaged price (row P2c, part P2c3; ")
+    assert ten[ten.index(mine) + 2].startswith("- `demo [--out DIR] [--budgets FILE]`")
     for kept in ("`Registry.expired_prices(day)`", "`price_valid_until` (`-` when the row states none)",
                  "`stale`, `undated`, `expired`, `stale,expired` or `undated,expired`",
                  "the line is `no stale, undated or expired price`, where v1.730 printed `no stale or undated price`",

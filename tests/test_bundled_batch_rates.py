@@ -70,7 +70,9 @@ def test_the_file_keeps_its_version_and_as_of_and_its_note_names_the_batch_rates
     assert (data["version"], data["as_of"]) == ("2026.10.29", "2026-10-29")
     assert data["note"].count("a row's batch_price_in and batch_price_out are the batch rates its page lists, read "
                               "on 2026-12-02.") == 1
-    assert all("price_as_of" not in row for row in data["models"])
+    # from v1.773 (row P2c3) the `openai/gpt-5.6-sol` row states its own, the day its page was read (9 v1.773)
+    assert [(row["id"], row["price_as_of"]) for row in data["models"] if "price_as_of" in row] == [
+        ("openai/gpt-5.6-sol", "2026-12-02")]
     for row in data["models"]:
         if row["id"] in BATCH_RATES:  # the two keys right after price_out
             keys = list(row)
@@ -147,7 +149,7 @@ def test_design_9_states_v1_770():
                    "a tier their rows do not carry (row PRICE2)", "v1.765's reason for that refusal",
                    "give no batch rate in their text and state the same tier",
                    "`as_of` stay `2026.10.29` and `2026-10-29`, as v1.212 and v1.455 kept them on adding a tier",
-                   "which row P2c refreshes",
+                   "and the row holds them from v1.773, below",  # `which row P2c refreshes` until v1.773 (row P2c3)
                    "No packaged task is batchable",
                    "that same Anthropic page lists Haiku 5.5's batch rate for each of its two tiers",
                    "Stated limit: until the other rows carry batch rates, `cost_effective` weighs a batchable "
@@ -160,10 +162,12 @@ def test_design_9_states_v1_770():
         assert nine.count(phrase) == 1, phrase
     [line] = [x for x in nine.splitlines() if x.startswith("- v1.770 ")]
     assert line.isascii() and len(line.encode("utf-8")) <= 6000
-    # right after the v1.428 bullet, the last of the models.json bullets, and before priors.json's line
+    # right after the v1.428 bullet, the last of the models.json bullets, and before priors.json's line; from v1.773
+    # (row P2c3) before 9 v1.773's bullet, the last of them
     lines = nine.splitlines()
     at = lines.index(line)
-    assert lines[at - 1].startswith("- v1.428 ") and lines[at + 1].startswith("- `model_routing/data/priors.json`")
+    assert lines[at - 1].startswith("- v1.428 ") and lines[at + 1].startswith("- v1.773 the `openai/gpt-5.6-sol` price ")
+    assert lines[at + 2].startswith("- `model_routing/data/priors.json`")
 
 
 def test_the_4_1_and_5_2_sentences_v1_770_amends_stay_as_written():
@@ -178,24 +182,24 @@ def test_the_4_1_and_5_2_sentences_v1_770_amends_stay_as_written():
 
 def test_the_changelog_ends_with_v1_770_and_the_status_line_leads_with_it():
     changelog = CHANGELOG.read_text(encoding="utf-8").splitlines()[:-1]  # from v1.771 (row BATCH1g) one line before the end
-    assert changelog[-2].startswith("- v1.770 (2026-12-02): spec, data and tests (9, row BATCH1c). ")
+    assert changelog[-3].startswith("- v1.770 (2026-12-02): spec, data and tests (9, row BATCH1c). ")
     for words in ("`anthropic/claude-opus-5.5` (2, 10), `anthropic/claude-sonnet-5.5` (1, 5) and "
                   "`anthropic/claude-fable-5.1` (5, 25)", "(row PRICE2)",
                   "so across vendors a batchable task's ranking is one-sided, a stated limit (row BATCH1h)."):
-        assert changelog[-2].count(words) == 1, words
-    assert changelog[-2].endswith("`version` and `as_of` stay; every README transcript, decision and evidence file "
+        assert changelog[-3].count(words) == 1, words
+    assert changelog[-3].endswith("`version` and `as_of` stay; every README transcript, decision and evidence file "
                                   "keeps its bytes.")
-    assert changelog[-2].isascii() and len(changelog[-2].encode("utf-8")) <= 600
+    assert changelog[-3].isascii() and len(changelog[-3].encode("utf-8")) <= 600
     assert sum(line.startswith("- v1.770 ") for line in changelog) == 1
     status = DESIGN.read_text(encoding="utf-8").splitlines()[2]
     # from v1.771 (row BATCH1g) its clause is second, right after v1.771's
-    assert status.startswith("Status: v1.772, 2026-12-02 (v1.772, ")
+    assert status.startswith("Status: v1.773, 2026-12-02 (v1.773, ")
     assert status.count("(row BATCH1g); v1.770, spec, data and tests: the bundled models.json gains "
                         "batch rates on `anthropic/claude-opus-5.5`, ") == 1
     assert status.count("for a reason 9 states (row BATCH1c); v1.769, ") == 1
     # v1.765's clause (row BATCH1a) leaves the line for CHANGELOG.md alone, so v1.766's ended it, and from v1.771
     # (row BATCH1g) v1.766's has left it too, so v1.767's ends it
-    assert status.endswith("(row BATCH1d); earlier versions are in CHANGELOG.md)") and "; v1.766, " not in status
+    assert status.endswith("(row BATCH1e); earlier versions are in CHANGELOG.md)") and "; v1.766, " not in status
     assert status.isascii()
 
 

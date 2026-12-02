@@ -89,12 +89,11 @@
     {
       "id": "openai/gpt-5.6-sol",
       "family": "openai",
-      "price_in": 4,
-      "price_out": 20,
+      "price_in": 5,
+      "price_out": 30,
       "context_window": 1050000,
       "source": "https://platform.openai.com/docs/models/gpt-5.6-sol",
-      "price_valid_until": "2026-11-21",
-      "notes": "promotional price, stated through at least 2026-11-21"
+      "price_as_of": "2026-12-02"
     },
     {
       "id": "openai/gpt-5.6-luna",

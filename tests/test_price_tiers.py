@@ -340,7 +340,8 @@ def test_readme_pricing_notes_and_limitation():
     assert lines.count(README_HEADER) == 1
     notes = [line for line in lines[lines.index(README_HEADER) + 1:][:12]
              if line.startswith("- ")]
-    assert [notes[0], notes[1], notes[3]] == README_NOTES
+    # from v1.773 (row P2c3) no gpt-5.6-sol note sits between the gpt-6-astra and grok-4.7 ones (5.2 v1.773)
+    assert notes[:3] == README_NOTES and not any(note.startswith("- gpt-5.6-sol: ") for note in notes)
     limitations = section(text, "## Limitations and non-goals (v1)")
     assert limitations.count(README_LIMITATION) == 1
     assert not any("Cost is linear" in line or "is not modelled, so long-context" in line

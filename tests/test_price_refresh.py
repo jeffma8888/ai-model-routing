@@ -1,0 +1,142 @@
+"""DESIGN 9 v1.773 (row P2c3, the last part of row P2c): the bundled `openai/gpt-5.6-sol` row at its page's price.
+
+The row's page (its `source`), read on 2026-12-02 from its HTML, lists 5 and 30 USD per 1M input and output tokens and
+states no end date, where the row held a promotional 4 and 20 stated through at least 2026-11-21. The row now holds
+`price_in` 5, `price_out` 30 and `price_as_of` 2026-12-02 and drops `price_valid_until` and its dated `notes`; it gains
+no cache price (row PRICE2 tiers it, and 4.1 v1.587 refuses a cache price beside a tier), and the file's `version` and
+`as_of` stay. Every other row keeps its bytes against tests/pinned_models.json, the packaged file before v1.773.
+"""
+
+import json
+from datetime import date
+from pathlib import Path
+
+from pinned_registry import PINNED_MODELS
+
+from model_routing import DATA_DIR, Registry
+
+ROOT = Path(__file__).resolve().parents[1]
+DESIGN = ROOT / "DESIGN.md"
+CHANGELOG = ROOT / "CHANGELOG.md"
+MODELS = DATA_DIR / "models.json"
+PAGE = "https://platform.openai.com/docs/models/gpt-5.6-sol"
+ROW = {"id": "openai/gpt-5.6-sol", "family": "openai", "price_in": 5, "price_out": 30, "context_window": 1050000,
+       "source": PAGE, "price_as_of": "2026-12-02"}
+
+
+def raw(path):
+    return json.loads(path.read_text(encoding="utf-8"))
+
+
+def design():
+    return DESIGN.read_text(encoding="utf-8")
+
+
+def subsection(text, heading, end):
+    return text[text.index(heading):text.index(end)]
+
+
+# --- the data ------------------------------------------------------------------------------------------------------
+
+def test_the_row_holds_its_pages_price_read_on_2026_12_02():
+    [row] = [r for r in raw(MODELS)["models"] if r["id"] == "openai/gpt-5.6-sol"]
+    assert row == ROW and list(row) == list(ROW)
+    model = Registry.load(MODELS).get("openai/gpt-5.6-sol")
+    assert (model.price_in, model.price_out, model.price_as_of, model.price_valid_until) == (5.0, 30.0, "2026-12-02", None)
+    assert (model.price_cached_in, model.price_cache_write, model.price_tiers) == (None, None, ())
+    assert model.cost(3_000, 150) == (3_000 * 5 + 150 * 30) / 1_000_000 == 0.0195
+    assert model.price_age_days(date(2027, 3, 2)) == 90 and model.price_age_days(date(2027, 3, 3)) == 91
+
+
+def test_the_file_keeps_its_version_as_of_and_note_and_every_other_row():
+    now, before = raw(MODELS), raw(PINNED_MODELS)
+    assert {k: v for k, v in now.items() if k != "models"} == {k: v for k, v in before.items() if k != "models"}
+    assert (now["version"], now["as_of"]) == ("2026.10.29", "2026-10-29")
+    assert [r["id"] for r in now["models"]] == [r["id"] for r in before["models"]]
+    for new, old in zip(now["models"], before["models"]):
+        if new["id"] != "openai/gpt-5.6-sol":
+            assert new == old, new["id"]
+    [old] = [r for r in before["models"] if r["id"] == "openai/gpt-5.6-sol"]
+    assert (old["price_in"], old["price_out"], old["price_valid_until"]) == (4, 20, "2026-11-21")
+    assert old["notes"] == "promotional price, stated through at least 2026-11-21"
+
+
+def test_no_packaged_row_states_an_end_date_so_none_warns():
+    registry = Registry.load(MODELS)
+    assert not any("price_valid_until" in r for r in raw(MODELS)["models"])
+    assert not any("notes" in r for r in raw(MODELS)["models"] if r["id"] == "openai/gpt-5.6-sol")
+    assert all(registry.expired_prices(day) == () for day in (date(2026, 11, 22), date(2026, 12, 2), date(2100, 1, 1)))
+    assert [m.id for m in Registry.load(PINNED_MODELS).expired_prices(date(2026, 11, 22))] == ["openai/gpt-5.6-sol"]
+
+
+# --- the spec ------------------------------------------------------------------------------------------------------
+
+def test_design_9_states_v1_773_after_v1_770():
+    nine = subsection(design(), "## 9. Data files", "## 10. ")
+    lines = nine.splitlines()
+    [mine] = [line for line in lines if line.startswith("- v1.773 the `openai/gpt-5.6-sol` price (row P2c, part P2c3, "
+                                                        "review iter-653 should-fix 1): ")]
+    assert lines[lines.index(mine) - 1].startswith("- v1.770 batch rates in the bundled registry (row BATCH1c, ")
+    assert lines[lines.index(mine) + 1].startswith("- `model_routing/data/priors.json`")
+    for kept in (f"(its `source`, {PAGE})", "read on 2026-12-02 from its HTML, since its text is rendered by script",
+                 "lists `Input $5.00`, `Cached input $0.50`, `Cache writes $6.25` and `Output $30.00` per 1M tokens and "
+                 "states no end date for them",
+                 "a promotional price stated through at least 2026-11-21 (v1.15)",
+                 "The row now holds `price_in` 5, `price_out` 30 and `price_as_of` `2026-12-02`",
+                 "drops `price_valid_until` and its dated `notes`",
+                 "It gains no cache price: its page also prices a prompt of more than 272K input tokens at 2x input and "
+                 "1.5x output, a tier row PRICE2 adds, and 4.1 v1.587 refuses a cache price beside a tier",
+                 "`version` and `as_of` stay `2026.10.29` and `2026-10-29`, the day the other eleven rows were read",
+                 "so no evidence file or pinned decision moves",
+                 "the model costs 0.0195 a call, where it cost 0.015",
+                 "Tests: tests/test_price_refresh.py"):
+        assert mine.count(kept) == 1, kept
+    assert mine.isascii() and len(mine.encode("utf-8")) <= 6_000
+    # the 9 format line's example and v1.770's aside, restated (review iter-653 should-fix 1)
+    assert nine.count("(the packaged `openai/gpt-5.6-sol` row set `2026-11-21` through v1.772, and from v1.773 no "
+                      "packaged row sets it, below)") == 1
+    assert "which row P2c refreshes" not in nine and "(the packaged `openai/gpt-5.6-sol` row: `2026-11-21`)" not in nine
+
+
+def test_design_4_1_and_10_state_v1_773():
+    text = design()
+    four1 = subsection(text, "### 4.1 Model and Registry", "### 4.2 Task")
+    lines = four1.splitlines()
+    [mine] = [line for line in lines if line.startswith("- v1.773 the packaged `openai/gpt-5.6-sol` price (row P2c, "
+                                                        "part P2c3; 9 v1.773): ")]
+    assert lines[lines.index(mine) - 1].startswith("- v1.765 `Registry.load` reads the optional `batch_price_in`")
+    for kept in ("amends v1.716's sentence that the shipped models.json states no `price_as_of`",
+                 "lists those eleven from 2027-01-28 and that row from 2027-03-03, its 91st day",
+                 "`Registry.expired_prices` on the packaged file is empty on every day",
+                 "whose `openai/gpt-5.6-sol` row still sets `2026-11-21`", "No code changes."):
+        assert mine.count(kept) == 1, kept
+    # v1.716's sentence stays as written; v1.773 amends it
+    assert four1.count("The shipped models.json states no `price_as_of`, so every packaged model takes its `as_of`") == 1
+    ten = subsection(text, "\n## 10. ", "\n## 11. ").splitlines()
+    [sub] = [line for line in ten if line.startswith("  - v1.773 the refreshed packaged price (row P2c, part P2c3; "
+                                                     "4.1 and 9 v1.773): ")]
+    assert ten[ten.index(sub) - 1].startswith("  - v1.733 expired prices (row PRICE1e): ")
+    for kept in ("lists `openai/gpt-5.6-sol` as `expired` on no day",
+                 "on 2027-01-28 the command lists the other eleven `stale` at age 91 and not that row (age 57)",
+                 "the packaged registry lists none on 2026-11-21, 2026-11-22, 2026-11-29 and 2026-12-02, each with exit 0",
+                 "on 2027-03-02 the same eleven, and on 2027-03-03 all twelve, that row `stale` at `2026-12-02` and 91 days",
+                 "while on tests/pinned_models.json, which still sets that row's `2026-11-21`, v1.15's warning keeps "
+                 "its bytes."):
+        assert sub.count(kept) == 1, kept
+    for line in (mine, sub):
+        assert line.isascii() and len(line.encode("utf-8")) <= 6_000
+    assert (date(2027, 1, 28) - date(2026, 12, 2)).days == 57
+
+
+def test_the_changelog_line_and_the_status_line_state_v1_773():
+    changelog = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").splitlines()
+    [entry] = [line for line in changelog if line.startswith("- v1.773 ")]
+    assert entry.startswith("- v1.773 (2026-12-02): spec, data, docs and tests (4.1, 5.2, 9, 10, row P2c, part P2c3, "
+                            "review iter-653 should-fix 1 and 2). ")
+    assert entry.count("drops `price_valid_until` and its dated `notes`, since the page states no end date") == 1
+    assert entry.isascii() and len(entry.encode("utf-8")) <= 600
+    assert changelog.index(entry) == changelog.index(next(x for x in changelog if x.startswith("- v1.772 "))) + 1
+    status = design().splitlines()[2]
+    assert status.count("(v1.773, spec, data, docs and tests: the bundled `openai/gpt-5.6-sol` row holds its page's 5 "
+                        "and 30, read on 2026-12-02 with no end date, ") == 1
+    assert status.count("(row P2c3); v1.772, ") == 1 and status.isascii() and len(status.encode("utf-8")) <= 6_000

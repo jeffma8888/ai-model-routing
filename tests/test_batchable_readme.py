@@ -21,8 +21,9 @@ import pytest
 from model_routing import (Completion, DATA_DIR, Executor, FakeProvider, Monitor, Registry, Router, Stats, Task,
                            load_tasks)
 from test_readme_production import PRODUCTION, PRODUCTION_CAP, cap_problems, link_problems, paragraphs, size
-from test_readme_trim import (ADDED_V1_762, ADDED_V1_771, BATCH_LEAD, CACHE_LEAD, LATER, README_SHA256_V1_764,
-                              README_SHA256_V1_770, SCOPE_LEAD, without_later, without_v1_765, without_v1_771)
+from test_readme_trim import (ADDED_V1_762, ADDED_V1_771, CUT_V1_773, BATCH_LEAD, CACHE_LEAD, LATER, README_SHA256_V1_764,
+                              README_SHA256_V1_770, SCOPE_LEAD, without_later, without_v1_765, without_v1_771,
+                              without_v1_773)
 
 ROOT = Path(__file__).resolve().parents[1]
 PARAGRAPH = ("A task whose work can wait may set `\"batchable\": true`: under `cost_effective`, `select` and "
@@ -71,7 +72,8 @@ def test_the_paragraph_is_one_sentence_once_between_the_scope_and_cache_paragrap
 def test_the_section_takes_it_under_its_cap_and_the_readme_less_it_is_v1_770s():
     text = read("README.md")
     v1_770 = without_v1_771(text)
-    assert v1_770 == text.replace(PARAGRAPH + "\n\n", "", 1) != text
+    # from v1.773 (row P2c3) on v1.772's bytes, which without_v1_773 puts back first
+    assert v1_770 == without_v1_773(text).replace(PARAGRAPH + "\n\n", "", 1) != text
     assert hashlib.sha256(v1_770.encode("utf-8")).hexdigest() == README_SHA256_V1_770
     assert hashlib.sha256(without_v1_765(text).encode("utf-8")).hexdigest() == README_SHA256_V1_764
     assert size(v1_770, PRODUCTION) == SECTION_V1_770 == 26_724 + ADDED_V1_762
@@ -79,7 +81,7 @@ def test_the_section_takes_it_under_its_cap_and_the_readme_less_it_is_v1_770s():
     assert PRODUCTION_CAP - size(text, PRODUCTION) == 2_397 and cap_problems(text, PRODUCTION_CAP, PRODUCTION) == []
     assert size(without_later(text), PRODUCTION) == WITHOUT_LATER_V1_770  # the section less LATER keeps its bytes
     # the transcripts keep their bytes: the paragraph is the README's only change, and it holds no ```text block
-    assert "```" not in PARAGRAPH and len(text.encode("utf-8")) - len(v1_770.encode("utf-8")) == ADDED_V1_771
+    assert "```" not in PARAGRAPH and len(text.encode("utf-8")) - len(v1_770.encode("utf-8")) == ADDED_V1_771 - CUT_V1_773  # v1.773 (row P2c3) less its cut
 
 
 # --- each claim against the clause that states it -------------------------------------------------------------------
@@ -211,14 +213,14 @@ def test_design_5_2_states_v1_771_after_v1_762s_readme_bullet_and_the_changelog_
         assert mine.count(kept) == 1, kept
     assert mine.isascii() and len(mine.encode("utf-8")) <= 6_000
     changelog = read("CHANGELOG.md").rstrip("\n").splitlines()
-    assert changelog[-2].startswith("- v1.771 (2026-12-02): spec, docs and tests (5.2, row BATCH1g, the last part of "
+    assert changelog[-3].startswith("- v1.771 (2026-12-02): spec, docs and tests (5.2, row BATCH1g, the last part of "
                                     "BATCH1). README's production section gains one paragraph, ")
-    assert changelog[-2].endswith(" Every README transcript and evidence file keeps its bytes.")
-    assert changelog[-2].isascii() and len(changelog[-2].encode("utf-8")) <= 600
+    assert changelog[-3].endswith(" Every README transcript and evidence file keeps its bytes.")
+    assert changelog[-3].isascii() and len(changelog[-3].encode("utf-8")) <= 600
     assert sum(line.startswith("- v1.771 ") for line in changelog) == 1
     status = design.splitlines()[2]
     # from v1.772 (row P2c2) its clause is second, right after v1.772's
-    assert status.startswith("Status: v1.772, 2026-12-02 (v1.772, ")
+    assert status.startswith("Status: v1.773, 2026-12-02 (v1.773, ")
     assert status.count("(row P2c2); v1.771, spec, docs and tests: README's production section "
                         "gains one paragraph on a batchable task, ") == 1
     assert status.count("one-sided ranking across vendors (row BATCH1g); v1.770, ") == 1 and status.isascii()

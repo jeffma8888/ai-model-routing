@@ -612,12 +612,12 @@ A task's `"max_delegation_depth"` caps how deep hand-offs go: at `depth=N` (`del
 
 An agent's hand-offs can be checked against the advice: `Executor.record_mode` logs the mode `decide_delegation` advised beside the mode the agent took and the work's input size, and `model-routing report --log PATH --delegation [--tasks PATH]` gives per task and parent the share of advised hand-offs taken and the correlation of handing off with input size, flagging a share under a task's `"min_delegation_follow"` (`DESIGN.md` 4.2, 7, 8.3 and 10). For Harvey [under-delegation can be measured](research/production-lessons.md#under-delegation-is-a-failure-you-can-measure-and-depth-needs-a-cap).
 
-A scheduled job can check the prices themselves: `model-routing prices --check --registry PATH` lists, at `--today DAY` or the clock, each row of that `models.json`, the packaged one by default, whose `price_as_of`, else the file's `as_of`, is more than `--max-age-days` (default 90) days old, that has no date, or whose `price_valid_until` has passed, and with `--current FILE` each task whose `select` primary differs at that file's prices, exiting 3 when it lists any and 0 otherwise; at the default age the packaged prices, read on 2026-10-29, are stale from 2027-01-28, and the price of `openai/gpt-5.6-sol`, stated valid through 2026-11-21, is listed from 2026-11-22 (`DESIGN.md` 4.1 and 10):
+A scheduled job can check the prices themselves: `model-routing prices --check --registry PATH` lists, at `--today DAY` or the clock, each row of that `models.json`, the packaged one by default, whose `price_as_of`, else the file's `as_of`, is more than `--max-age-days` (default 90) days old, that has no date, or whose `price_valid_until` has passed, and with `--current FILE` each task whose `select` primary differs at that file's prices, exiting 3 when it lists any and 0 otherwise; at the default age the packaged prices, read on 2026-10-29, are stale from 2027-01-28, and the price of `openai/gpt-5.6-sol`, read on 2026-12-02, which has no end date, from 2027-03-03 (`DESIGN.md` 4.1 and 10):
 
 ```text
-$ model-routing prices --check --today 2026-11-21
+$ model-routing prices --check --today 2026-12-02
 registry: the packaged models.json
-today:    2026-11-21
+today:    2026-12-02
 max_age:  90 days
 
 no stale, undated or expired price
@@ -1282,7 +1282,7 @@ python evidence/delegation/results.py --table evidence/response-bank-delegation/
 
 ## What the public evidence says (October 2026)
 
-Expected list cost per call for the `faithfulness_judge` example task (3,000 input and 150 output tokens), from `model_routing/data/models.json` (vendor list prices, 2026-10-29):
+Expected list cost per call for the `faithfulness_judge` example task (3,000 input and 150 output tokens), from `model_routing/data/models.json` (vendor list prices, read on 2026-10-29 and, for `openai/gpt-5.6-sol`, on 2026-12-02):
 
 | Model | USD per call | USD per 10,000 calls |
 |---|---|---|
@@ -1292,12 +1292,13 @@ Expected list cost per call for the `faithfulness_judge` example task (3,000 inp
 | xai/grok-4.7 | 0.006900 | 69.00 |
 | anthropic/claude-sonnet-5.5, openai/gpt-6.1-sol, openai/gpt-6-sol | 0.007500 | 75.00 |
 | openai/gpt-5.6-terra | 0.007800 | 78.00 |
-| anthropic/claude-opus-5.5, openai/gpt-5.6-sol | 0.015000 | 150.00 |
+| anthropic/claude-opus-5.5 | 0.015000 | 150.00 |
+| openai/gpt-5.6-sol | 0.019500 | 195.00 |
 | anthropic/claude-fable-5.1, openai/gpt-6-astra | 0.037500 | 375.00 |
 
 ### Default capability table
 
-What ships in `model_routing/data/`: vendor list prices and context windows from `models.json` (2026-10-29), and the three public leaderboards in `priors.json` that order candidates at cold start. Ranks are within each leaderboard; "not listed" means the model has no row there. None of these columns can admit a model for a task; only your calibration counts can.
+What ships in `model_routing/data/`: vendor list prices and context windows from `models.json` (2026-10-29, and 2026-12-02 for the `openai/gpt-5.6-sol` price), and the three public leaderboards in `priors.json` that order candidates at cold start. Ranks are within each leaderboard; "not listed" means the model has no row there. None of these columns can admit a model for a task; only your calibration counts can.
 
 
 
@@ -1312,7 +1313,7 @@ What ships in `model_routing/data/`: vendor list prices and context windows from
 | openai/gpt-6-astra | openai | 10 / 50 | 1.05M | 59.6 (#3 of 12) | 1584 (#8 of 12) | 62.7 (#1 of 10) |
 | openai/gpt-6-luna | openai | 0.1 / 0.5 | 1.05M | 13.64 (#11 of 12) | 1445 (#12 of 12) | 0.1 (#10 of 10) |
 | openai/gpt-5.6-terra | openai | 2 / 12 | 1.05M | 22.73 (#10 of 12) | 1462 (#11 of 12) | 0.8 (#7 of 10) |
-| openai/gpt-5.6-sol | openai | 4 / 20 | 1.05M | 37.88 (#7 of 12) | 1618 (#6 of 12) | 7.8 (#4 of 10) |
+| openai/gpt-5.6-sol | openai | 5 / 30 | 1.05M | 37.88 (#7 of 12) | 1618 (#6 of 12) | 7.8 (#4 of 10) |
 | openai/gpt-5.6-luna | openai | 0.2 / 1.2 | 1.05M | 11.62 (#12 of 12) | 1469 (#10 of 12) | 0.2 (#9 of 10) |
 | xai/grok-4.7 | xai | 2 / 6 | 500K | 28.79 (#9 of 12) | 1722 (#4 of 12) | 1.8 (#6 of 10) |
 
@@ -1327,8 +1328,6 @@ Pricing notes (a row's `price_tiers` in `models.json` prices a long-prompt tier 
 - claude-haiku-5.5: short-prompt tier, prompts up to 100K tokens; longer prompts cost 0.50 in and 2.50 out, and its `models.json` row prices them as a tier over 100,000 input tokens
 
 - gpt-6-astra: prompts over 272K input tokens are billed at 2x input and 1.5x output, and its `models.json` row prices them as a tier over 272,000 input tokens at 20 in and 75 out
-
-- gpt-5.6-sol: promotional price, stated through at least 2026-11-21; its `models.json` row sets `price_valid_until`, so from 2026-11-22, until the row is refreshed, a `select` or `delegate` that can use its price, or an `evaluate` that prices its token counts, prints a warning on stderr
 
 - grok-4.7: price for context up to 200K tokens; longer prompts cost 4.00 in and 12.00 out, rates its page gives in its embedded price data but not in its text, and its `models.json` row prices them as a tier over 200,000 input tokens
 
