@@ -13,6 +13,7 @@ import json
 from pinned_registry import PINNED_MODELS, PINNED_MODELS_SHA256
 
 import moved_price
+from test_price_moved_gate import by_cost
 from model_routing import DATA_DIR, NoModelClearsBar, Priors, Registry, Router, Stats, load_tasks
 
 # how the packaged models.json differs from tests/pinned_models.json: the file's own keys under "file", a row's
@@ -76,7 +77,7 @@ def test_differences_names_each_kind_of_change():
     assert differences(pinned, {"models": [{"id": "a/x", "price_in": 1}]}) == {"file": ["version"], "a/y": ["row"]}
 
 
-def test_the_plugin_doubles_every_packaged_price_and_loads_any_other_file_as_it_is(monkeypatch):
+def test_the_plugin_moves_each_packaged_row_by_its_factor_and_loads_any_other_file_as_it_is(monkeypatch):
     monkeypatch.setattr(Registry, "load", Registry.__dict__["load"])  # restored after the hooks' change
     unmoved = Registry.load(DATA_DIR / "models.json")
     pinned = Registry.load(PINNED_MODELS)
@@ -88,13 +89,19 @@ def test_the_plugin_doubles_every_packaged_price_and_loads_any_other_file_as_it_
     assert Registry.load(DATA_DIR / "models.json").models == unmoved.models  # unconfigure undoes it
     assert pinned_moved.models == pinned.models  # any other file loads as it is
     assert [m.id for m in moved.models] == [m.id for m in unmoved.models]
+    assert {moved_price.factor(i) for i in range(len(moved.models))} == {2, 0.5}  # rows move apart
     tiers = 0
-    for a, b in zip(moved.models, unmoved.models):
-        assert (a.price_in, a.price_out) == (2 * b.price_in, 2 * b.price_out)
+    for index, (a, b) in enumerate(zip(moved.models, unmoved.models)):
+        by = moved_price.factor(index)
+        assert (a.price_in, a.price_out) == (by * b.price_in, by * b.price_out)
         assert (a.batch_price_in, a.batch_price_out) == ((None, None) if b.batch_price_in is None
-                                                          else (2 * b.batch_price_in, 2 * b.batch_price_out))
+                                                          else (by * b.batch_price_in, by * b.batch_price_out))
         assert [(t.above_input_tokens, t.price_in, t.price_out) for t in a.price_tiers] == [
-            (t.above_input_tokens, 2 * t.price_in, 2 * t.price_out) for t in b.price_tiers]
+            (t.above_input_tokens, by * t.price_in, by * t.price_out) for t in b.price_tiers]
         tiers += len(a.price_tiers)
     assert tiers and any(m.batch_price_in is not None for m in moved.models)  # both kinds were moved
-    assert routes(moved) != routes(unmoved)  # so a pin that routed the packaged file would move
+    moved_routes, unmoved_routes = routes(moved), routes(unmoved)
+    assert len(moved_routes) == len(unmoved_routes) == 16
+    for k, (a, b) in enumerate(zip(moved_routes, unmoved_routes)):
+        assert a != b, k  # so each pin that routed the packaged file would move
+    assert by_cost(moved) != by_cost(unmoved)  # and one that recorded only an order by price too
