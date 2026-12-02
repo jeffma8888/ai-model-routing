@@ -224,6 +224,63 @@ def test_a_batchable_task_s_cascade_stays_at_standard_rates_on_each_leg(leg):
     assert (plain.price_kind, batch.price_kind) == (None, "standard")
 
 
+# a session rebuilds each cascade and procedure candidate (5.2 v1.700) and names it standard a second time (v1.767);
+# with no cache count on any key the session moves no price, so each is its by-hand cost of the tests above (row T71)
+SESSION_ROUTES = {"cheap": CASCADES["cheap"], "strong": CASCADES["strong"], "procedure": (PROC, 0.006)}
+
+
+@pytest.mark.parametrize("warm", [False, True])
+@pytest.mark.parametrize("route", ["cheap", "strong", "procedure"])
+def test_a_batchable_task_s_cascade_and_procedure_under_a_session_stay_at_standard_rates(route, warm):
+    item, expected = SESSION_ROUTES[route]
+
+    def run(batchable):
+        stats = _stats()
+        if route == "procedure":
+            router, routes = _router(batchable, stats), {"procedures": [PROC]}
+        else:
+            stats.add("t", item.id, 99, 100, escalated=20)
+            router, routes = _router(batchable, stats, cascades=(item,)), {"cascades": True}
+        return router.select("t", "cost_effective", session_route="f/b", session_warm=warm, **routes)
+    plain, batch = run(False), run(True)
+    p, b = _by_id(plain)[item.id], _by_id(batch)[item.id]
+    assert b.list_cost == b.routing_cost == p.list_cost == pytest.approx(expected, rel=1e-12)
+    assert (p.price_kind, b.price_kind) == (None, "standard")
+    assert batch.session_pricing == plain.session_pricing == ("warm" if warm else "conservative")
+    assert (_by_id(batch)["f/a"].price_kind, _by_id(batch)["f/b"].price_kind) == ("batch", "standard")
+
+
+# select_pair prices each side at its standard rates (5.2 v1.670 and v1.671, its Stated limits v1.767, row BATCH1d):
+# at the task's 1,000 input and 200 output tokens 0.006 + 0.002 either way round, where f/a's batch rates would give
+# 0.0029; at the pair key's mean side tokens, the root 3,000 in and 500 out, the leaf 1,000 in and 200 out,
+# f/a+f/b is (3000 * 3.0 + 500 * 15.0 + 1000 * 1.0 + 200 * 5.0) / 1e6 = 0.0185 (0.0045 with f/a's batch rates) and
+# f/b+f/a is (3000 * 1.0 + 500 * 5.0 + 1000 * 3.0 + 200 * 15.0) / 1e6 = 0.0115 (0.0064)
+PAIRS = {
+    ("f/a", "f/b", False): 0.008,
+    ("f/b", "f/a", False): 0.008,
+    ("f/a", "f/b", True): 0.0185,
+    ("f/b", "f/a", True): 0.0115,
+}
+
+
+@pytest.mark.parametrize("root, leaf, sides", list(PAIRS))
+def test_a_batchable_task_s_pairs_stay_at_standard_rates(root, leaf, sides):
+    pair_id = f"{root}+{leaf}"
+
+    def run(batchable):
+        stats = _stats()
+        side_tokens = dict(root_input_tokens=300_000, root_output_tokens=50_000, leaf_input_tokens=100_000,
+                           leaf_output_tokens=20_000, side_trials=100) if sides else {}
+        stats.add("t", pair_id, 99, 100, **side_tokens)
+        return _router(batchable, stats).select_pair("t", [root], [leaf], "cost_effective")
+    plain, batch = run(False), run(True)
+    assert plain == batch and _bytes(plain) == _bytes(batch)
+    (c,) = batch.candidates
+    assert batch.primary == c.model_id == pair_id
+    assert c.list_cost == c.routing_cost == pytest.approx(PAIRS[root, leaf, sides], rel=1e-12)
+    assert c.price_kind is None
+
+
 @pytest.mark.parametrize("work_calls", [1, 2, 3])
 def test_the_delegation_decision_stays_at_standard_rates(work_calls):
     # one work call is priced by the per-call delegate router, two or more by the work-calls one (13.3), each of
@@ -232,7 +289,7 @@ def test_the_delegation_decision_stays_at_standard_rates(work_calls):
     plain = decide_delegation(_router(False), "t", "f/a", **kwargs)
     batch = decide_delegation(_router(True), "t", "f/a", **kwargs)
     assert plain == batch
-    assert batch.route is not None and all(c.price_kind is None for c in batch.route.candidates)
+    assert batch.route is not None and [c.price_kind for c in batch.route.candidates] == [None, None]
 
 
 def test_select_json_names_price_kind(tmp_path, capsys):
