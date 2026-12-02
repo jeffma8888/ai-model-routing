@@ -2,10 +2,15 @@
 
 `Model.batch_price_in` and `Model.batch_price_out` are USD per 1M input and output tokens that a vendor charges a call
 sent to its batch endpoint, answered later rather than at once, both set or neither, `None` meaning no batch rate is
-stated. Not in this version: batch rates beside `price_tiers`, a cache price or a `self_hosted` basis. `Model.cost(...,
-batch=True)` prices a call at them, and a model without them keeps its standard rates. Nothing in the package passes
-`batch=True` yet, so every route, record, report, evidence file and README transcript keeps its bytes; row BATCH1b gives
-a task `batchable`.
+stated. Not in this version: batch rates beside `price_tiers` or a cache price. Batch rates on a `self_hosted` basis
+are refused by the basis, not deferred (v1.766). `Model.cost(..., batch=True)` prices a call at them, and a model
+without them keeps its standard rates. Nothing in the package passes `batch=True` yet, so every route, record, report,
+evidence file and README transcript keeps its bytes; row BATCH1b gives a task `batchable`.
+
+DESIGN 4.1 v1.766 (row DOC63, review iter-637 should-fix 3, nits 1 and 2): a fine-tune row takes neither batch rate
+from its base row, as it takes no `price_in` or `price_out` from it; the `self_hosted` refusal stands outside `Not in
+this version` and its message holds no `in this version`; the cache refusal's reason is that whether a cache price
+applies on top of a batch rate is not stated, in the spec and the message.
 """
 
 import dataclasses
@@ -39,9 +44,10 @@ def _row(model_id, **extra):
     return dict({"id": model_id, "family": "v", "price_in": 2.0, "price_out": 8.0, "context_window": 100_000}, **extra)
 
 
-# The reasons each refusal gives, the parenthetical of DESIGN 4.1 v1.765's batch-rates bullet word for word (row T66)
+# The reasons each refusal gives, the parenthetical of DESIGN 4.1 v1.765's batch-rates bullet word for word (row T66;
+# the cache reason reworded at v1.766, row DOC63)
 TIERS_REASON = "one pair of rates cannot state a long prompt's batch price"
-CACHE_REASON = "how a batch call's cached reads and writes are priced is not stated"
+CACHE_REASON = "whether a cache price applies on top of a batch rate is not stated"
 SELF_HOSTED_REASON = "its hour costs the same whenever a call is answered"
 
 
@@ -95,6 +101,7 @@ def test_a_self_hosted_model_takes_no_batch_rate():
     with pytest.raises(ValueError, match="self_hosted model takes no batch_price_in") as caught:
         Model("v/s", "v", 2.0, 8.0, 100_000, pricing_basis="self_hosted", batch_price_in=1.0, batch_price_out=4.0)
     assert str(caught.value).endswith(f": {SELF_HOSTED_REASON}")
+    assert "in this version" not in str(caught.value)  # v1.766 (row DOC63): its basis refuses it, no version defers it
 
 
 def test_each_refusal_reason_is_the_specs():
@@ -103,6 +110,15 @@ def test_each_refusal_reason_is_the_specs():
     for field, reason in [("`price_tiers`", TIERS_REASON), ("`price_cached_in` or `price_cache_write`", CACHE_REASON),
                           ("`self_hosted` model", SELF_HOSTED_REASON)]:
         assert bullet.count(f"{field} ({reason})") == 1, reason
+    # v1.766 (row DOC63): the deferred refusals are the sentence that opens `Not in this version`; the self_hosted one
+    # is the next sentence, which says no version defers it
+    [deferred] = [part for part in bullet.split(". ") if part.startswith("Not in this version")]
+    assert TIERS_REASON in deferred and CACHE_REASON in deferred and "self_hosted" not in deferred
+    after = bullet.split(deferred + ". ", 1)[1]
+    assert after.startswith(f"Batch rates on a `self_hosted` model ({SELF_HOSTED_REASON}) raise `ValueError` at "
+                            "construction naming the field as well, a refusal its basis makes rather than one this "
+                            "version defers, so its message holds no `in this version` (v1.766, row DOC63). ")
+    assert bullet.count("in this version") == 2 and "how a batch call's cached reads" not in text
 
 
 # --- Model.cost -------------------------------------------------------------------------------------------------
@@ -196,6 +212,27 @@ def test_a_self_hosted_row_holding_either_key_raises(tmp_path, extra):
         _load(tmp_path, [row])
 
 
+def test_a_fine_tune_row_takes_no_batch_rate_from_its_base_row(tmp_path):
+    # 4.1 v1.766 (row DOC63): as it takes no price_in or price_out from it; the base row comes after, as v1.582 allows
+    registry = _load(tmp_path, [
+        {"id": "v/ft", "base_model": "v/b", "price_in": 3.0, "price_out": 12.0, "context_window": 100_000,
+         "variants": {"lean": {"harness": "agent 2"}}},
+        _row("v/b", batch_price_in=1.25, batch_price_out=5.0),
+        _row("v/own", base_model="v/b", price_in=3.0, price_out=12.0, batch_price_in=1.5, batch_price_out=6.0,
+             variants={"lean": {"harness": "agent 2"}}),
+    ])
+    base, ft, own = registry.get("v/b"), registry.get("v/ft"), registry.get("v/own")
+    assert (ft.family, ft.base_model, own.base_model) == ("v", "v/b", "v/b")  # fine-tunes of the base, its family
+    assert (base.batch_price_in, base.batch_price_out) == (1.25, 5.0)
+    for model in (ft, registry.get("v/ft@lean")):  # states none, so it keeps its own standard rates
+        assert (model.batch_price_in, model.batch_price_out) == (None, None)
+        assert model.cost(1000, 200, batch=True) == model.cost(1000, 200) == 0.0054  # (1000 * 3 + 200 * 12) / 1M
+    for model in (own, registry.get("v/own@lean")):  # its own rates, not its base row's 1.25 and 5.0
+        assert (model.batch_price_in, model.batch_price_out) == (1.5, 6.0)
+        assert model.cost(1000, 200, batch=True) == 0.0027  # (1000 * 1.5 + 200 * 6) / 1M
+    assert base.cost(1000, 200, batch=True) == 0.00225  # (1000 * 1.25 + 200 * 5) / 1M
+
+
 def test_a_rows_variants_keep_both_rates(tmp_path):
     registry = _load(tmp_path, [_row("v/b", batch_price_in=1.25, batch_price_out=5.0,
                                      variants={"lean": {"harness": "agent 2"}})])
@@ -242,7 +279,7 @@ def test_design_4_1_states_v1_765():
     assert four_one.count("\n- v1.765 ") == 3
     for phrase in ["`Model` gains two last fields after `price_as_of`, `batch_price_in: float | None = None` and then "
                    "`batch_price_out: float | None = None`", "Both are set or neither", "`self_hosted` model (its hour",
-                   "`price_tiers` (one pair of rates", "`price_cached_in` or `price_cache_write` (how a batch call's",
+                   "`price_tiers` (one pair of rates", "`price_cached_in` or `price_cache_write` (whether a cache",
                    "cache_write_tokens=0, batch=False)`", "`batch_price_in` on every input token", "`Model.base_cost` stays",
                    "Nothing in this version passes `batch=True`", "row BATCH1b", "`Registry.load` reads the optional "
                    "`batch_price_in` and `batch_price_out` keys", "whatever its value, raises", "row BATCH1c",
@@ -252,17 +289,48 @@ def test_design_4_1_states_v1_765():
     assert four_one.rstrip().endswith("Tests: tests/test_batch_prices.py.")
 
 
-def test_the_changelog_ends_with_v1_765_and_the_status_line_leads_with_it():
+def test_the_changelog_holds_v1_765_before_v1_766_and_the_status_line_its_clause_second():
     changelog = CHANGELOG.read_text(encoding="utf-8").splitlines()
-    assert changelog[-1].startswith("- v1.765 (2026-12-01): spec, code, docs and tests (4.1, row BATCH1a, the first "
+    # from v1.766 (row DOC63) each changelog line below is one further from the end
+    assert changelog[-2].startswith("- v1.765 (2026-12-01): spec, code, docs and tests (4.1, row BATCH1a, the first "
                                     "part of BATCH1). ")
-    assert changelog[-1].endswith("README's package line says `about 11,000 lines`.")
-    assert len(changelog[-1].encode("utf-8")) <= 600
+    assert changelog[-2].endswith("README's package line says `about 11,000 lines`.")
+    assert len(changelog[-2].encode("utf-8")) <= 600
     assert sum(line.startswith("- v1.765 ") for line in changelog) == 1
     status = DESIGN.read_text(encoding="utf-8").splitlines()[2]
-    assert status.startswith("Status: v1.765, 2026-12-01 (v1.765, spec, code, docs and tests: `Model` gains "
-                             "`batch_price_in` and `batch_price_out`")
+    # from v1.766 (row DOC63) its clause is second, right after v1.766's
+    assert status.count("(row DOC63); v1.765, spec, code, docs and tests: `Model` gains `batch_price_in` and "
+                        "`batch_price_out`") == 1
     assert status.count("and README's package line says `about 11,000 lines` (row BATCH1a); ") == 1
     assert "about 11,000 lines you can read" in (ROOT / "README.md").read_text(encoding="utf-8")
     assert status.count("(row BATCH1a); v1.764, spec and tests: ") == 1
-    assert status.endswith("(row T64); earlier versions are in CHANGELOG.md)") and "(row CHAIN9)" not in status
+    # from v1.766 (row DOC63) v1.762's clause ends the line, v1.761's (row T64) having left it for CHANGELOG.md alone
+    assert status.endswith("(row DEL3a); earlier versions are in CHANGELOG.md)") and "(row T64)" not in status
+
+
+def test_the_changelog_ends_with_v1_766_and_the_status_line_leads_with_it():
+    changelog = CHANGELOG.read_text(encoding="utf-8").splitlines()
+    assert changelog[-1].startswith("- v1.766 (2026-12-01): spec, code and tests (4.1, row DOC63). A fine-tune row "
+                                    "takes no batch rate from its base row, ")
+    for words in ("batch rates on a `self_hosted` model leave `Not in this version`",
+                  f"the cache-price refusal's reason becomes `{CACHE_REASON}`, in DESIGN and the message"):
+        assert changelog[-1].count(words) == 1, words
+    assert changelog[-1].endswith("Every decision, README byte and evidence file keeps its bytes.")
+    assert changelog[-1].isascii() and len(changelog[-1].encode("utf-8")) <= 600
+    assert sum(line.startswith("- v1.766 ") for line in changelog) == 1
+    status = DESIGN.read_text(encoding="utf-8").splitlines()[2]
+    assert status.startswith("Status: v1.766, 2026-12-01 (v1.766, spec, code and tests: a fine-tune row takes no "
+                             "batch rate from its base row, ")
+    assert status.count(f"the cache-price refusal's reason is `{CACHE_REASON}`, where 4.1 was silent on a "
+                        "fine-tune row and that reason read against the next bullet (row DOC63); v1.765, ") == 1
+
+
+def test_design_4_1_states_v1_766_on_a_fine_tune_row():
+    text = DESIGN.read_text(encoding="utf-8")
+    four_one = _section(text, "### 4.1 Model and Registry", "### 4.2 Task")
+    [load] = [line for line in four_one.splitlines() if line.startswith("- v1.765 `Registry.load` reads ")]
+    assert load.count("A row's variants keep both. A fine-tune row (v1.582) takes neither from its base row, as it "
+                      "takes no `price_in` or `price_out` from it, so one that leaves both out states none and is "
+                      "priced at its own standard rates under `batch=True` whatever its base row states, and its "
+                      "variants keep its own (v1.766, row DOC63). ") == 1
+    assert four_one.count("v1.766") == 2 and four_one.count("row DOC63") == 2
