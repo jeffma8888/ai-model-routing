@@ -14,7 +14,7 @@ from pathlib import Path
 
 import pytest
 
-from model_routing import Model, Procedure, ProcedureResult, Registry, Router, Stats, Task, load_tasks
+from model_routing import Cascade, Model, Procedure, ProcedureResult, Registry, Router, Stats, Task, load_tasks
 from model_routing.cli import main
 from model_routing.delegation import decide_delegation
 from model_routing.demo import _tasks_json
@@ -189,11 +189,50 @@ def test_a_procedure_candidate_stays_at_standard_rates_and_says_so():
     assert (plain.price_kind, batch.price_kind) == (None, "standard")
 
 
-def test_the_delegation_decision_stays_at_standard_rates():
-    kwargs = dict(context_tokens=20_000, brief_tokens=2_000, result_tokens=300)
+def test_an_unmeasured_procedure_is_one_call_of_its_model_at_standard_rates():
+    # no trials and so no mean cost on its key, so its cost is one call of f/a at the task's 1,000 input and 200
+    # output tokens (5.2 v1.577): 0.006 at standard rates, where f/a's batch rates would give 0.0009 (row T70)
+    def run(batchable):
+        return _by_id(_router(batchable).select("t", "cost_effective", procedures=[PROC]))[PROC.id]
+    plain, batch = run(False), run(True)
+    assert batch.trials == 0
+    assert batch.list_cost == batch.routing_cost == plain.list_cost == pytest.approx(0.006, rel=1e-12)
+    assert (plain.price_kind, batch.price_kind) == (None, "standard")
+
+
+# f/a on one leg each, so a batch rate passed to either leg moves the cost; 20 of the cascade's 100 trials escalated,
+# and the strong leg reads the 1,000 input and the cheap leg's 200 output tokens and writes 200 (DESIGN 7 v1.536)
+CASCADES = {
+    # 0.006 + 0.2 * (1200 * 1.0 + 200 * 5.0) / 1e6; f/a's batch rates would give 0.0009 + 0.00044 = 0.00134
+    "cheap": (Cascade("f/a", "f/b", "low"), 0.00644),
+    # 0.002 + 0.2 * (1200 * 3.0 + 200 * 15.0) / 1e6; f/a's batch rates would give 0.002 + 0.0002 = 0.0022
+    "strong": (Cascade("f/b", "f/a", "low"), 0.00332),
+}
+
+
+@pytest.mark.parametrize("leg", ["cheap", "strong"])
+def test_a_batchable_task_s_cascade_stays_at_standard_rates_on_each_leg(leg):
+    cascade, expected = CASCADES[leg]
+
+    def run(batchable):
+        stats = _stats()
+        stats.add("t", cascade.id, 99, 100, escalated=20)
+        router = _router(batchable, stats, cascades=(cascade,))
+        return _by_id(router.select("t", "cost_effective", cascades=True))[cascade.id]
+    plain, batch = run(False), run(True)
+    assert batch.list_cost == batch.routing_cost == plain.list_cost == pytest.approx(expected, rel=1e-12)
+    assert (plain.price_kind, batch.price_kind) == (None, "standard")
+
+
+@pytest.mark.parametrize("work_calls", [1, 2, 3])
+def test_the_delegation_decision_stays_at_standard_rates(work_calls):
+    # one work call is priced by the per-call delegate router, two or more by the work-calls one (13.3), each of
+    # whose _at_batch_rates is False in this version (row T70)
+    kwargs = dict(context_tokens=20_000, brief_tokens=2_000, result_tokens=300, work_calls=work_calls)
     plain = decide_delegation(_router(False), "t", "f/a", **kwargs)
     batch = decide_delegation(_router(True), "t", "f/a", **kwargs)
     assert plain == batch
+    assert batch.route is not None and all(c.price_kind is None for c in batch.route.candidates)
 
 
 def test_select_json_names_price_kind(tmp_path, capsys):
