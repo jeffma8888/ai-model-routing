@@ -64,7 +64,7 @@ def test_design_12_22_specifies_the_note():
     assert design.index("\n### 12.22 ") < design.index(lines[0]) < design.index("\n### 12.23 ")
     for phrase in ("`research/longtail-pool.md` and its script `research/longtail_pool.py`", "601,005,089 bytes",
                    "read on 2026-11-19", "`UNPRICED` leaves out `deepseek/deepseek-v4-flash`", "(the 49 with no token counts)",
-                   "a `LIST_PRICES` ID already in `models.json` exits 2", "a bad option exits 2 with one `error:` line",
+                   "a `LIST_PRICES` ID already in the converter's registry, `registry.json` from v1.772 (12.25), exits 2", "a bad option exits 2 with one `error:` line",
                    "`research/README.md` lists the note", "No results file, package, README or workflow change"):
         assert phrase in lines[0], phrase
     assert "\u2013" not in lines[0] and "\u2014" not in lines[0] and len(lines[0].encode()) < 6000

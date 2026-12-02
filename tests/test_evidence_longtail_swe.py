@@ -144,8 +144,8 @@ def test_standard_library_only_but_pyarrow_in_read_rows(cv):
     assert inside == {"read_rows": {"pyarrow"}}
 
 
-def test_registry_is_this_checkouts(cv):
-    assert cv.REGISTRY == ROOT / "model_routing" / "data" / "models.json"
+def test_registry_is_the_folders_dated_file(cv):  # 12.25 v1.772 (row P2c2), this checkout's models.json until then
+    assert cv.REGISTRY == ROOT / "evidence" / "longtail-swe" / "registry.json"
 
 
 def test_check_out_is_the_shared_check(cv):
@@ -296,7 +296,7 @@ def test_run_records_registry_refusals(cv, case, over):
 
 
 def test_run_records_on_the_committed_registry(cv):
-    reg = json.loads((ROOT / "model_routing" / "data" / "models.json").read_text(encoding="utf-8"))
+    reg = json.loads((ROOT / "evidence" / "longtail-swe" / "registry.json").read_text(encoding="utf-8"))  # v1.772
     got = cv.run_records([prow(canonical=c, input=1_000_000, output=1_000_000, cached=0)
                           for c in ("claude-opus-5.5", "gpt-5.6-luna", "gpt-5.6-sol", "gpt-6.1-sol")], reg)
     by_id = {m["id"]: m for m in reg["models"]}

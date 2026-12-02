@@ -30,7 +30,7 @@ FOLDER = ROOT / "evidence" / "longtail-swe-delegation"
 SCRIPT = FOLDER / "results.py"
 RESULTS = FOLDER / "results.json"
 CONFIG = ROOT / "evidence" / "longtail-swe" / "results.json"
-REGISTRY = ROOT / "model_routing" / "data" / "models.json"
+REGISTRY = ROOT / "evidence" / "longtail-swe" / "registry.json"  # 12.25 v1.772 (row P2c2), models.json until then
 NOTE = ROOT / "research" / "longtail-per-call.md"
 DESIGN = ROOT / "DESIGN.md"
 MODELS = ["anthropic/claude-opus-5.5", "openai/gpt-5.6-luna", "openai/gpt-5.6-sol", "openai/gpt-6.1-sol"]
@@ -388,7 +388,7 @@ def test_results_md_structure():
                    "https://creativecommons.org/licenses/by/4.0/", "Changes made:", "https://arxiv.org/abs/2611.10304",
                    "(results.json)", "(../longtail-swe/README.md)", "(../longtail-swe/RESULTS.md)",
                    "(../../research/longtail-per-call.md)", "(../../research/longtail-delegation.md)",
-                   "`model_routing/data/models.json`"):
+                   "`evidence/longtail-swe/registry.json`"):  # v1.772 (row P2c2)
         assert needle in text, needle
     assert [line for line in text.split("\n") if line.startswith("## ")] == HEADINGS
     method = section(text, "## Method")

@@ -15,7 +15,7 @@ cleared-seed and tie tests read only DESIGN.md and the pinned files.
 
 From v1.483 (row E26g) the module also builds ``evidence/longtail-swe/RESULTS.md`` and checks the
 folder README: the opening, Results, Reading it and Regenerate sections are built whole from the
-committed file, ``models.json``, ``FILES`` and the 12.25 report's counts, which the cached-file test
+committed file, ``registry.json`` (``models.json`` until v1.772), ``FILES`` and the 12.25 report's counts, which the cached-file test
 pins. The tests that read the two files were committed before them under strict xfail
 (``FileNotFoundError``), removed by the commit that adds them (v1.484).
 """
@@ -298,7 +298,7 @@ def test_real_tie_seeds_split_cost_blind_from_best_on_calibration(real_rows, rea
 
 RESULTS_MD = FOLDER / "RESULTS.md"
 EVIDENCE_README = FOLDER / "README.md"
-REGISTRY = ROOT / "model_routing" / "data" / "models.json"
+REGISTRY = FOLDER / "registry.json"  # 12.25 v1.772 (row P2c2), models.json until then
 DATASET = "nebius/Longtail-SWE-trajectories"
 DATASET_URL = "https://huggingface.co/datasets/" + DATASET
 REVISION = "dfd6075c56b7841b9c254cc70a57e39c1df0076c"
@@ -603,7 +603,8 @@ def reading_bullets(results):
         f"list prices and not a bill, since the vendors' cache rates, which the registry does not hold, would "
         f"lower it wherever cache reads outweigh a cache-write premium. The prices are "
         + join(f"`{m}` {price[m][0]:g} and {price[m][1]:g}" for m in MODELS)
-        + " USD per million input and output tokens in `models.json`",
+        + " USD per million input and output tokens in `registry.json`, as their vendors' pages stated them on "
+        "2026-10-29",  # v1.772 (row P2c2)
         f"One task of {items} issues in {len(LANGUAGES)} languages at run 0 alone, of the release's three runs "
         f"per issue and model (DESIGN 12.26 leaves runs 1 and 2 out of this file); the {DROPPED} issues whose "
         f"initial statement differs from the release's are dropped for every model, and the "
