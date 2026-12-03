@@ -3,9 +3,9 @@
 The pages of `openai/gpt-6-sol`, `openai/gpt-5.6-terra`, `openai/gpt-5.6-sol` and `openai/gpt-5.6-luna`, read on
 2026-12-02, price a prompt of more than 272K input tokens at 2x input and 1.5x output for the full request, so each
 row carries one tier over 272,000 input tokens at those rates, as `openai/gpt-6-astra` has since v1.212. The
-`openai/gpt-6.1-sol` and `openai/gpt-6-luna` rows, whose pages state the same tier, stay untiered: the registry-pair
-delegation results and research note refuse a tiered model and read them from the bundled file through v1.774, and
-from v1.775 (12.23, row P2d) from `evidence/registry-pair/registry.json`, so row PRICE2b may tier the bundled rows.
+`openai/gpt-6.1-sol` and `openai/gpt-6-luna` rows, whose pages state the same tier, stayed untiered through v1.775: the
+registry-pair delegation results and research note refuse a tiered model and read them from the bundled file through
+v1.774, and from v1.775 (12.23, row P2d) from `evidence/registry-pair/registry.json`, so row PRICE2b could tier them.
 From v1.776 (row PRICE2b) they carry the same tier by their pages' words, read on 2026-12-02, while the dated registry's
 two rows stay untiered, so the pair's checks still pass and no registry-pair number moves.
 """
