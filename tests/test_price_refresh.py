@@ -49,26 +49,31 @@ def subsection(text, heading, end):
 
 def test_the_row_holds_its_pages_price_read_on_2026_12_02():
     [row] = [r for r in raw(MODELS)["models"] if r["id"] == "openai/gpt-5.6-sol"]
-    assert row == ROW_V1_774 and list(row) == list(ROW_V1_774)  # ROW until v1.774 (row PRICE2a)
-    assert {k: v for k, v in row.items() if k not in ("price_tiers", "notes")} == ROW
+    # from v1.777 (row P3d, 9 v1.777) its page, read again on 2026-12-03, lists the same prices, so only its date moves
+    assert row == dict(ROW_V1_774, price_as_of="2026-12-03") and list(row) == list(ROW_V1_774)  # ROW until v1.774
+    assert {k: v for k, v in row.items() if k not in ("price_tiers", "notes")} == dict(ROW, price_as_of="2026-12-03")
     model = Registry.load(MODELS).get("openai/gpt-5.6-sol")
-    assert (model.price_in, model.price_out, model.price_as_of, model.price_valid_until) == (5.0, 30.0, "2026-12-02", None)
+    assert (model.price_in, model.price_out, model.price_as_of, model.price_valid_until) == (5.0, 30.0, "2026-12-03", None)
     assert (model.price_cached_in, model.price_cache_write) == (None, None)
     assert [(t.above_input_tokens, t.price_in, t.price_out) for t in model.price_tiers] == [(272_000, 10, 45)]
     assert model.cost(3_000, 150) == (3_000 * 5 + 150 * 30) / 1_000_000 == 0.0195
-    assert model.price_age_days(date(2027, 3, 2)) == 90 and model.price_age_days(date(2027, 3, 3)) == 91
+    assert model.price_age_days(date(2027, 3, 3)) == 90 and model.price_age_days(date(2027, 3, 4)) == 91  # v1.777
 
 
 def test_the_file_keeps_its_version_as_of_and_note_and_every_other_row():
     now, before = raw(MODELS), raw(PINNED_MODELS)
-    assert {k: v for k, v in now.items() if k != "models"} == {k: v for k, v in before.items() if k != "models"}
+    # from v1.777 (row P3d) the note dates a row by its `price_as_of`, and every row states one
+    assert {k: v for k, v in now.items() if k not in ("models", "note")} == {
+        k: v for k, v in before.items() if k not in ("models", "note")}
+    assert now["note"] == before["note"].replace("on the as_of date;", "on a row's price_as_of date, else on the as_of date;")
+    now["models"] = [{k: v for k, v in r.items() if k != "price_as_of"} for r in now["models"]]
     assert (now["version"], now["as_of"]) == ("2026.10.29", "2026-10-29")
     assert [r["id"] for r in now["models"]] == [r["id"] for r in before["models"]]
     for new, old in zip(now["models"], before["models"]):
         if new["id"] in TIERED_V1_774 + TIERED_V1_776:  # from v1.774 (row PRICE2a) and v1.776 (PRICE2b) with a tier and notes
             assert {k: v for k, v in new.items() if k not in ("price_tiers", "notes")} == old, new["id"]
         elif new["id"] != "openai/gpt-5.6-sol":
-            assert new == old, new["id"]
+            assert new == old, new["id"]  # the v1.777 `price_as_of` taken out above
     [old] = [r for r in before["models"] if r["id"] == "openai/gpt-5.6-sol"]
     assert (old["price_in"], old["price_out"], old["price_valid_until"]) == (4, 20, "2026-11-21")
     assert old["notes"] == "promotional price, stated through at least 2026-11-21"
@@ -159,7 +164,9 @@ def test_the_changelog_line_and_the_status_line_state_v1_773():
     # from v1.774 (row PRICE2a) its clause is second, right after v1.774's
     assert status.count("; v1.773, spec, data, docs and tests: the bundled `openai/gpt-5.6-sol` row holds its page's 5 "
                         "and 30, read on 2026-12-02 with no end date, ") == 1
-    assert status.count("(row P2c3); v1.772, ") == 1 and status.isascii() and len(status.encode("utf-8")) <= 6_000
+    # from v1.777 (row P3d) its clause ends the line, v1.772's being dropped to CHANGELOG.md
+    assert status.count("(row P2c3); earlier versions are in CHANGELOG.md)") == 1 and status.isascii()
+    assert len(status.encode("utf-8")) <= 6_000
 
 
 # --- the README before v1.773 ---------------------------------------------------------------------------------------

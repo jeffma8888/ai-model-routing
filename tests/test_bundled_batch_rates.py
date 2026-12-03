@@ -72,9 +72,10 @@ def test_the_file_keeps_its_version_and_as_of_and_its_note_names_the_batch_rates
     assert (data["version"], data["as_of"]) == ("2026.10.29", "2026-10-29")
     assert data["note"].count("a row's batch_price_in and batch_price_out are the batch rates its page lists, read "
                               "on 2026-12-02.") == 1
-    # from v1.773 (row P2c3) the `openai/gpt-5.6-sol` row states its own, the day its page was read (9 v1.773)
+    # from v1.773 (row P2c3) the `openai/gpt-5.6-sol` row states its own, the day its page was read (9 v1.773), and
+    # from v1.777 (row P3d, 9 v1.777) every row states 2026-12-03, the day its page was read again
     assert [(row["id"], row["price_as_of"]) for row in data["models"] if "price_as_of" in row] == [
-        ("openai/gpt-5.6-sol", "2026-12-02")]
+        (row["id"], "2026-12-03") for row in data["models"]]
     for row in data["models"]:
         if row["id"] in BATCH_RATES:  # the two keys right after price_out
             keys = list(row)
@@ -175,7 +176,8 @@ def test_design_9_states_v1_770():
     # from v1.774 (row PRICE2a) v1.774's bullet follows v1.773's, and from v1.776 (row PRICE2b) v1.776's follows it
     assert lines[at + 2].startswith("- v1.774 the 272K tier on four OpenAI rows ")
     assert lines[at + 3].startswith("- v1.776 the 272K tier on the registry pair's two rows ")
-    assert lines[at + 4].startswith("- `model_routing/data/priors.json`")
+    assert lines[at + 4].startswith("- v1.777 the bundled rows re-read ")  # from v1.777 (row P3d)
+    assert lines[at + 5].startswith("- `model_routing/data/priors.json`")
 
 
 def test_the_4_1_and_5_2_sentences_v1_770_amends_stay_as_written():
@@ -190,24 +192,24 @@ def test_the_4_1_and_5_2_sentences_v1_770_amends_stay_as_written():
 
 def test_the_changelog_ends_with_v1_770_and_the_status_line_leads_with_it():
     changelog = CHANGELOG.read_text(encoding="utf-8").splitlines()[:-1]  # from v1.771 (row BATCH1g) one line before the end
-    assert changelog[-6].startswith("- v1.770 (2026-12-02): spec, data and tests (9, row BATCH1c). ")
+    assert changelog[-7].startswith("- v1.770 (2026-12-02): spec, data and tests (9, row BATCH1c). ")
     for words in ("`anthropic/claude-opus-5.5` (2, 10), `anthropic/claude-sonnet-5.5` (1, 5) and "
                   "`anthropic/claude-fable-5.1` (5, 25)", "(row PRICE2)",
                   "so across vendors a batchable task's ranking is one-sided, a stated limit (row BATCH1h)."):
-        assert changelog[-6].count(words) == 1, words
-    assert changelog[-6].endswith("`version` and `as_of` stay; every README transcript, decision and evidence file "
+        assert changelog[-7].count(words) == 1, words
+    assert changelog[-7].endswith("`version` and `as_of` stay; every README transcript, decision and evidence file "
                                   "keeps its bytes.")
-    assert changelog[-6].isascii() and len(changelog[-6].encode("utf-8")) <= 600
+    assert changelog[-7].isascii() and len(changelog[-7].encode("utf-8")) <= 600
     assert sum(line.startswith("- v1.770 ") for line in changelog) == 1
     status = DESIGN.read_text(encoding="utf-8").splitlines()[2]
     # from v1.771 (row BATCH1g) its clause was second, right after v1.771's; from v1.774 (row PRICE2a) it ended the
     # line, and from v1.775 (row P2d) it has left it, so it is in CHANGELOG.md alone and v1.771's ends the line
-    assert status.startswith("Status: v1.776, 2026-12-02 (v1.776, ")
+    assert status.startswith("Status: v1.777, 2026-12-03 (v1.777, ")
     assert "; v1.770, " not in status and "(row BATCH1c)" not in status
-    assert status.endswith("(row P2c2); earlier versions are in CHANGELOG.md)")
+    assert status.endswith("(row P2c3); earlier versions are in CHANGELOG.md)")
     # v1.765's clause (row BATCH1a) leaves the line for CHANGELOG.md alone, so v1.766's ended it, and from v1.771
     # (row BATCH1g) v1.766's has left it too, so v1.767's ends it
-    assert status.endswith("(row P2c2); earlier versions are in CHANGELOG.md)") and "; v1.766, " not in status
+    assert status.endswith("(row P2c3); earlier versions are in CHANGELOG.md)") and "; v1.766, " not in status
     assert status.isascii()
 
 

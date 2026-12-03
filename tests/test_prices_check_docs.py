@@ -17,7 +17,7 @@ from test_prices_check import DAY, files, routes, run  # noqa: F401  (files is a
 from test_readme_production import PRODUCTION, PRODUCTION_CAP, cap_problems, paragraphs, size
 from test_prices_check import current_registry, listed, old_registry, write
 from test_readme_trim import (GROWN_V1_773, PRICES_CLAUSE_V1_733, PRICES_CLAUSE_V1_773, PRICES_COMMAND_V1_773,
-                              without_v1_773)
+                              PRICES_COMMAND_V1_777, SWAPS_V1_777, without_v1_773)
 from test_readme_trim import (ADDED_V1_762, ADDED_V1_771, ADDED_V1_731, FOLLOW_LEAD, GROWN_V1_733, PRICES_BLOCK_GROWN_V1_733, PRICES_BLOCK_V1_731,
                               PRICES_BYTES_V1_731, PRICES_COMMAND_V1_733, PRICES_GROWN_V1_733, PRICES_LEAD_V1_731,
                               SECTION_V1_727, ends_with_the_prices_check, subsection, without_later)
@@ -35,12 +35,12 @@ SENTENCE = (
     "`--today DAY` or the clock, each row of that `models.json`, the packaged one by default, whose `price_as_of`, "
     "else the file's `as_of`, is more than `--max-age-days` (default 90) days old, that has no date, or whose "
     "`price_valid_until` has passed, and with `--current FILE` each task whose `select` primary differs at that "
-    "file's prices, exiting 3 when it lists any and 0 otherwise; at the default age the packaged prices, read on "
-    "2026-10-29, are stale from 2027-01-28, and the price of `openai/gpt-5.6-sol`, read on 2026-12-02, which has no "
-    "end date, from 2027-03-03 (`DESIGN.md` 4.1 and 10):")
-TRANSCRIPT = (PRICES_COMMAND_V1_773 + "\n"  # PRICES_COMMAND_V1_733 and 2026-11-21 until v1.773 (row P2c3)
+    "file's prices, exiting 3 when it lists any and 0 otherwise; at the default age the packaged prices, each row read "
+    "from its own page on 2026-12-03 and none with an end date, are stale from 2027-03-04, their 91st day, and before "
+    "it none is listed (`DESIGN.md` 4.1 and 10):")  # v1.777 (row P3d, SWAPS_V1_777): v1.773's clause in its bytes
+TRANSCRIPT = (PRICES_COMMAND_V1_777 + "\n"  # _V1_733 and 2026-11-21 until v1.773, _V1_773 and 2026-12-02 until v1.777
               "registry: the packaged models.json\n"
-              "today:    2026-12-02\n"
+              "today:    2026-12-03\n"
               "max_age:  90 days\n"
               "\n"
               "no stale, undated or expired price\n")
@@ -81,7 +81,7 @@ def test_the_transcript_follows_it_and_ends_the_section():
 
 
 def test_the_transcript_is_a_fresh_run_that_exits_0_whatever_the_clock_says():
-    argv = PRICES_COMMAND_V1_773.split()[2:]  # PRICES_COMMAND_V1_733 until v1.773 (row P2c3)
+    argv = PRICES_COMMAND_V1_777.split()[2:]  # _V1_733 until v1.773 (row P2c3), _V1_773 until v1.777 (row P3d)
     want = TRANSCRIPT.split("\n", 1)[1]
     # DESIGN 12.5 v1.5: every README transcript exits 0; `--today` holds the day, so no clock moves its bytes
     for clock in (None, date(2026, 11, 29), date(2027, 1, 28), date(2030, 1, 1)):
@@ -89,11 +89,12 @@ def test_the_transcript_is_a_fresh_run_that_exits_0_whatever_the_clock_says():
     # the same command on a day 91 days after the packaged date would list every model and exit 3, and from v1.733
     # (row PRICE1e) on 2026-11-29, as on any day after 2026-11-21, the price that ended that day; from v1.773 (row
     # P2c3) no packaged price ends, so 2026-11-22 and 2026-11-29 list none, and from 2027-03-03 the eleven rows read on
-    # 2026-10-29 and the one read on 2026-12-02 are all stale
-    for day in ("2027-01-28", "2027-03-03"):
+    # 2026-10-29 and the one read on 2026-12-02 were all stale; from v1.777 (row P3d) every row is read on 2026-12-03,
+    # so 2027-01-28 and 2027-03-03 list none and 2027-03-04, the 91st day, all twelve
+    for day in ("2027-03-04",):
         code, out, _ = run(["prices", "--check", "--today", day])
         assert code == 3 and "no stale, undated or expired price" not in out, day
-    for day in ("2026-11-22", "2026-11-29", "2027-01-27"):
+    for day in ("2026-11-22", "2026-11-29", "2027-01-27", "2027-01-28", "2027-03-03"):
         assert run(["prices", "--check", "--today", day])[0] == 0, day
 
 
@@ -198,39 +199,33 @@ def test_it_exits_3_when_it_lists_any_and_0_otherwise(files):
     assert code == 3 and "no stale, undated or expired price\n" in out and out.endswith("t1    v/a      v/b\n")
 
 
-def test_the_packaged_prices_were_read_on_2026_10_29():
-    # "as for the packaged prices, read on 2026-10-29": every packaged model takes the file's `as_of`; from v1.773
-    # (row P2c3) every one but `openai/gpt-5.6-sol`, whose row states its own (next test)
+def test_the_packaged_prices_were_each_read_on_2026_12_03():
+    # "the packaged prices, each row read from its own page on 2026-12-03": until v1.773 every packaged model took the
+    # file's `as_of`, 2026-10-29, and until v1.777 every one but `openai/gpt-5.6-sol`, whose row stated 2026-12-02;
+    # from v1.777 (row P3d, 9 v1.777) every row states its own `price_as_of`, the day its page was read again
     registry = Registry.load(DATA_DIR / "models.json")
-    others = [m for m in registry.models if m.id != "openai/gpt-5.6-sol"]
-    assert {m.price_as_of for m in others} == {"2026-10-29"} and len(others) == len(registry.models) - 1
+    assert {m.price_as_of for m in registry.models} == {"2026-12-03"} and len(registry.models) == 12
     assert '"as_of": "2026-10-29"' in (DATA_DIR / "models.json").read_text(encoding="utf-8")
-    assert (DATA_DIR / "models.json").read_text(encoding="utf-8").count("price_as_of") == 1
-    # "at the default age the packaged prices ... are stale from 2027-01-28" (review iter-598 should-fix 2; "are
-    # listed" until v1.733): their 90th day lists none stale, their 91st every one of them, variants included; until
-    # v1.773 the 90th day listed the price that ended on 2026-11-21, `expired`
-    code, out, err = run(["prices", "--check", "--today", "2027-01-27"])
-    assert (code, err) == (0, "") and out.endswith("\n\nno stale, undated or expired price\n")
-    code, out, _ = run(["prices", "--check", "--today", "2027-01-28"])
+    assert (DATA_DIR / "models.json").read_text(encoding="utf-8").count('"price_as_of": "2026-12-03"') == 12
+    # "and none with an end date": no packaged row states `price_valid_until`, so none is `expired` on any day
+    assert not any(m.price_valid_until for m in registry.models) and registry.expired_prices(date(2100, 1, 1)) == ()
+
+
+def test_the_packaged_prices_are_stale_from_2027_03_04_and_none_before():
+    # "are stale from 2027-03-04, their 91st day, and before it none is listed" (v1.777, row P3d), where v1.773's
+    # clause said the prices read on 2026-10-29 are stale from 2027-01-28 and that model's from 2027-03-03
+    assert (date(2027, 3, 4) - date(2026, 12, 3)).days == 91
+    for day in ("2026-12-03", "2027-01-28", "2027-03-03"):
+        code, out, err = run(["prices", "--check", "--today", day])
+        assert (code, err) == (0, "") and out.endswith("\n\nno stale, undated or expired price\n"), day
+    code, out, _ = run(["prices", "--check", "--today", "2027-03-04"])
     rows = out.split("\n\n", 1)[1].splitlines()[2:]
-    assert code == 3 and [row.split()[0] for row in rows] == [m.id for m in others]
-    assert all(row.split()[1:3] == ["2026-10-29", "91"] and row.split()[-1].startswith("stale") for row in rows)
-
-
-def test_the_packaged_price_read_on_2026_12_02_is_stale_from_2027_03_03():
-    # "and the price of `openai/gpt-5.6-sol`, read on 2026-12-02, which has no end date, from 2027-03-03" (v1.773, row
-    # P2c3), where v1.733's clause said "stated valid through 2026-11-21, is listed from 2026-11-22"
     registry = Registry.load(DATA_DIR / "models.json")
-    model = registry.get("openai/gpt-5.6-sol")
-    assert (model.price_as_of, model.price_valid_until) == ("2026-12-02", None)
-    assert not any(m.price_valid_until for m in registry.models)
-    for day in ("2027-01-28", "2027-03-02"):
-        code, out, _ = run(["prices", "--check", "--today", day])
-        assert code == 3 and "openai/gpt-5.6-sol" not in listed(out), day
-    code, out, _ = run(["prices", "--check", "--today", "2027-03-03"])
-    rows = out.split("\n\n", 1)[1].splitlines()[2:]
-    assert code == 3 and [row for row in rows if row.startswith("openai/gpt-5.6-sol ")] == [
-        "openai/gpt-5.6-sol           2026-12-02   91        -                  stale"]
+    assert code == 3 and [row.split()[0] for row in rows] == [m.id for m in registry.models]
+    assert all(row.split()[1:] == ["2026-12-03", "91", "-", "stale"] for row in rows)
+    # the clause keeps v1.773's 165 bytes (SWAPS_V1_777), so the sentence keeps its 698
+    old, new = SWAPS_V1_777[0]
+    assert len(old.encode("utf-8")) == len(new.encode("utf-8")) and new in SENTENCE
 
 
 def test_the_pointer_names_the_subsections_that_state_it():
@@ -298,7 +293,7 @@ def test_design_states_v1_731_in_5_2_and_10_and_the_changelog_the_version():
     # v1.742 to v1.738, so v1.737's left too
     clauses = re.findall(r"(?:\(|; )(v1\.\d+), ", status)
     # until v1.750: v1.749 (row CHAIN6c) to v1.745; v1.750 (row DEMO1) to v1.746 until v1.751; from v1.751 (row DOC59a) v1.751 to v1.747; from v1.752 (row DOC59b) v1.752 to v1.748, from v1.753 (row DOC60) v1.753 to v1.749, from v1.754 (row DOC61) v1.754 to v1.750, from v1.755 (row CHAIN7) v1.755 to v1.751 and from v1.756 (row GATE2) v1.756 to v1.752
-    assert clauses == ["v1.776", "v1.775", "v1.774", "v1.773", "v1.772"]
+    assert clauses == ["v1.777", "v1.776", "v1.775", "v1.774", "v1.773"]
 
 
 def test_design_states_v1_733_in_5_2_and_the_section_bytes():
@@ -345,10 +340,12 @@ def test_design_states_v1_773_in_5_2_and_the_section_keeps_its_bytes():
         assert mine.count(kept) == 1, kept
     assert len(mine.encode("utf-8")) <= 6_000 and mine.isascii()
     assert len(PRICES_CLAUSE_V1_773.encode("utf-8")) == len(PRICES_CLAUSE_V1_733.encode("utf-8")) and GROWN_V1_773 == 0
-    assert SENTENCE.count(PRICES_CLAUSE_V1_773) == 1 and len(SENTENCE.encode("utf-8")) == 698
+    # from v1.777 (row P3d) the clause is restated in its bytes once more (SWAPS_V1_777), so v1.773's is in v1.776's
+    v1_776 = SENTENCE.replace(SWAPS_V1_777[0][1], SWAPS_V1_777[0][0])
+    assert v1_776.count(PRICES_CLAUSE_V1_773) == 1 and len(SENTENCE.encode("utf-8")) == len(v1_776.encode("utf-8")) == 698
     text = read("README.md")
     old = without_v1_773(text)
-    assert old.count(SENTENCE.replace(PRICES_CLAUSE_V1_773, PRICES_CLAUSE_V1_733)) == 1
+    assert old.count(v1_776.replace(PRICES_CLAUSE_V1_773, PRICES_CLAUSE_V1_733)) == 1  # SENTENCE until v1.777
     assert size(text, PRODUCTION) == size(old, PRODUCTION) and size(without_later(text), PRODUCTION) == size(
         without_later(old), PRODUCTION)
     # the clause's two days: 2026-12-02 is 34 days after 2026-10-29, and each day it names is the 91st of its price

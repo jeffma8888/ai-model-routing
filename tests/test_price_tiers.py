@@ -283,7 +283,8 @@ def test_the_packaged_grok_row_is_its_v1_455_text():
         ("id", "xai/grok-4.7"), ("family", "xai"), ("price_in", 2), ("price_out", 6),
         ("context_window", 500000),
         ("price_tiers", [{"above_input_tokens": 200000, "price_in": 4, "price_out": 12}]),
-        ("source", "https://docs.x.ai/docs/models/grok-4.7"), ("notes", GROK_NOTES)]
+        ("source", "https://docs.x.ai/docs/models/grok-4.7"), ("price_as_of", "2026-12-03"),  # v1.777 (row P3d)
+        ("notes", GROK_NOTES)]
     haiku = next(r for r in raw["models"] if r["id"] == "anthropic/claude-haiku-5.5")
     assert list(haiku)[:7] == list(rows[0])[:7]
 

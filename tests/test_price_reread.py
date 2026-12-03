@@ -1,0 +1,141 @@
+"""Every bundled row re-read and dated (DESIGN 4.1, 9 and 10 v1.777, row P3, part P3d).
+
+Each row's page (its `source`) was read again on 2026-12-03 and lists the row's prices, tier and context window as
+models.json holds them, so each of the twelve rows states `price_as_of` 2026-12-03 and no price, tier, window or batch
+rate moves; `version` and `as_of` stay 2026.10.29 and 2026-10-29, the date of a row with none. By hand: 2026-12-03 to
+2027-01-28 is 28 + 28 = 56 days, to 2027-03-03 is 28 + 31 + 28 + 3 = 90 days, the default age, so neither day lists a
+price, and 2027-03-04 is the 91st day, when all twelve are stale.
+"""
+
+import contextlib
+import io
+import json
+from datetime import date
+from pathlib import Path
+
+from model_routing import DATA_DIR, Registry
+from model_routing.cli import main
+
+ROOT = Path(__file__).resolve().parents[1]
+READ = "2026-12-03"
+# (price_in, price_out, context_window, tiers as (above, in, out), batch (in, out) or None), as the pages list them
+PAGES = {
+    "anthropic/claude-opus-5.5": (4, 20, 1_000_000, [], (2, 10)),
+    "anthropic/claude-sonnet-5.5": (2, 10, 1_000_000, [], (1, 5)),
+    "anthropic/claude-haiku-5.5": (0.1, 0.5, 1_000_000, [(100_000, 0.5, 2.5)], None),
+    "anthropic/claude-fable-5.1": (10, 50, 1_000_000, [], (5, 25)),
+    "openai/gpt-6.1-sol": (2, 10, 1_050_000, [(272_000, 4, 15)], None),
+    "openai/gpt-6-sol": (2, 10, 1_050_000, [(272_000, 4, 15)], None),
+    "openai/gpt-6-astra": (10, 50, 1_050_000, [(272_000, 20, 75)], None),
+    "openai/gpt-6-luna": (0.1, 0.5, 1_050_000, [(272_000, 0.2, 0.75)], None),
+    "openai/gpt-5.6-terra": (2, 12, 1_050_000, [(272_000, 4, 18)], None),
+    "openai/gpt-5.6-sol": (5, 30, 1_050_000, [(272_000, 10, 45)], None),
+    "openai/gpt-5.6-luna": (0.2, 1.2, 1_050_000, [(272_000, 0.4, 1.8)], None),
+    "xai/grok-4.7": (2, 6, 500_000, [(200_000, 4, 12)], None),
+}
+
+
+def run(argv):
+    out, err = io.StringIO(), io.StringIO()
+    with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
+        code = main(argv)
+    return code, out.getvalue(), err.getvalue()
+
+
+def raw():
+    return json.loads((DATA_DIR / "models.json").read_text(encoding="utf-8"))
+
+
+def test_every_row_states_the_day_its_page_was_read_again():
+    data = raw()
+    assert (data["version"], data["as_of"]) == ("2026.10.29", "2026-10-29")
+    assert [(r["id"], r["price_as_of"]) for r in data["models"]] == [(model_id, READ) for model_id in PAGES]
+    assert data["note"].count("read from the vendor pages on a row's price_as_of date, else on the as_of date;") == 1
+    assert "on the as_of date;" not in data["note"].replace("else on the as_of date;", "")
+    registry = Registry.load(DATA_DIR / "models.json")
+    assert {m.price_as_of for m in registry.models} == {READ}
+
+
+def test_every_row_holds_what_its_page_lists():
+    registry = Registry.load(DATA_DIR / "models.json")
+    assert [m.id for m in registry.models] == list(PAGES)
+    for m in registry.models:
+        price_in, price_out, window, tiers, batch = PAGES[m.id]
+        assert (m.price_in, m.price_out, m.context_window) == (price_in, price_out, window), m.id
+        assert [(t.above_input_tokens, t.price_in, t.price_out) for t in m.price_tiers] == tiers, m.id
+        assert (None if m.batch_price_in is None else (m.batch_price_in, m.batch_price_out)) == batch, m.id
+
+
+def test_no_packaged_price_is_stale_before_the_91st_day():
+    registry = Registry.load(DATA_DIR / "models.json")
+    for day, age in ((date(2027, 1, 28), 56), (date(2027, 3, 3), 90)):
+        assert registry.stale_prices(day, 90) == ()
+        assert {m.price_age_days(day) for m in registry.models} == {age}
+    assert [m.id for m in registry.stale_prices(date(2027, 3, 4), 90)] == list(PAGES)
+    assert registry.expired_prices(date(2027, 3, 4)) == ()
+
+
+def test_prices_check_lists_none_until_2027_03_04_and_then_all_twelve():
+    for day in ("2026-12-03", "2027-01-28", "2027-03-03"):
+        assert run(["prices", "--check", "--today", day]) == (
+            0, f"registry: the packaged models.json\ntoday:    {day}\nmax_age:  90 days\n\n"
+               "no stale, undated or expired price\n", "")
+    code, out, err = run(["prices", "--check", "--today", "2027-03-04"])
+    assert (code, err) == (3, "")
+    rows = out.split("\n\n", 1)[1].splitlines()
+    assert rows[0].split() == ["model", "price_as_of", "age_days", "price_valid_until", "flag"]
+    assert rows[2] == "anthropic/claude-opus-5.5    2026-12-03   91        -                  stale"
+    assert [row.split() for row in rows[2:]] == [[model_id, READ, "91", "-", "stale"] for model_id in PAGES]
+
+
+def test_readme_dates_every_row_by_its_re_read_day_in_the_same_bytes():
+    text = (ROOT / "README.md").read_text(encoding="utf-8")
+    swaps = (
+        ("the packaged prices, read on 2026-10-29, are stale from 2027-01-28, and the price of `openai/gpt-5.6-sol`, "
+         "read on 2026-12-02, which has no end date, from 2027-03-03",
+         "the packaged prices, each row read from its own page on 2026-12-03 and none with an end date, are stale from "
+         "2027-03-04, their 91st day, and before it none is listed"),
+        ("$ model-routing prices --check --today 2026-12-02\n", "$ model-routing prices --check --today 2026-12-03\n"),
+        ("(vendor list prices, read on 2026-10-29 and, for `openai/gpt-5.6-sol`, on 2026-12-02):",
+         "(vendor list prices, each of the twelve rows read from its vendor page on 2026-12-03):"),
+        ("(2026-10-29, and 2026-12-02 for the `openai/gpt-5.6-sol` price)",
+         "(all twelve rows, each read from its vendor page on 2026-12-03)"),
+    )
+    for old, new in swaps:
+        assert len(old.encode()) == len(new.encode())
+        assert text.count(new) == 1 and old not in text, new
+    assert "today:    2026-12-03\nmax_age:  90 days\n\nno stale, undated or expired price\n```" in text
+    assert "2026-12-02" not in text.split("## What the public evidence says")[1].split("### Default capability")[0]
+
+
+def test_design_and_changelog_state_v1_777():
+    design = (ROOT / "DESIGN.md").read_text(encoding="utf-8")
+    status = design.splitlines()[2]
+    assert status.startswith("Status: v1.777, 2026-12-03 (v1.777, data, docs and tests: every bundled row states "
+                             "`price_as_of` `2026-12-03`, ")
+    assert "(row P3d); v1.776, " in status
+    four1 = design.split("\n### 4.1 ")[1].split("\n### 4.2 ")[0]
+    assert four1.count("\n- v1.777 every packaged row dated (row P3, part P3d; 9 v1.777): amends v1.773's sentence") == 1
+    assert "lists none of them before 2027-03-04, their 91st day, and all twelve from then. No code changes." in four1
+    nine = design.split("\n## 9. ")[1].split("\n## 10. ")[0]
+    lines = [line for line in nine.splitlines() if line.startswith("- v1.777 the bundled rows re-read (row P3, part P3d): ")]
+    assert len(lines) == 1
+    for phrase in ("read again on 2026-12-03 from its HTML", "a Fable 5.2 row is row P3f, not this version",
+                   "so they wait for row BATCH1h", "`maxPromptLength` of 500000",
+                   "https://platform.claude.com/docs/en/about-claude/models/overview"):
+        assert lines[0].count(phrase) == 1, phrase
+    ten = design.split("\n## 10. ")[1].split("\n## 11. ")[0]
+    assert ten.count("\n  - v1.777 every packaged row dated (row P3, part P3d; 4.1 and 9 v1.777): ") == 1
+    assert "all twelve `stale` at `2026-12-03` and 91 days on 2027-03-04, exit 3" in ten
+    changelog = (ROOT / "CHANGELOG.md").read_text(encoding="utf-8").splitlines()
+    assert changelog[-1].startswith("- v1.777 (2026-12-03): data, docs and tests (4.1, 9, 10, row P3, part P3d). ")
+
+
+def test_without_v1_777_puts_v1_776_s_readme_back():
+    import hashlib
+
+    from test_readme_trim import README_SHA256_V1_776, SWAPS_V1_777, without_v1_777
+    text = (ROOT / "README.md").read_text(encoding="utf-8")
+    old = without_v1_777(text)
+    assert hashlib.sha256(old.encode("utf-8")).hexdigest() == README_SHA256_V1_776
+    assert len(old.encode("utf-8")) == len(text.encode("utf-8")) and len(SWAPS_V1_777) == 4

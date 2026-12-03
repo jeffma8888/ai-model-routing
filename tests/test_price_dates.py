@@ -156,20 +156,18 @@ def test_models_with_and_without_a_date_round_trip_through_asdict(tmp_path):
 
 
 def test_the_shipped_registry_dates_every_model_by_its_as_of():
-    # from v1.773 (row P2c3, 4.1 v1.773) every model but `openai/gpt-5.6-sol`, whose row states 2026-12-02
+    # from v1.773 (row P2c3, 4.1 v1.773) every model but `openai/gpt-5.6-sol`, whose row states 2026-12-02; from
+    # v1.777 (row P3d, 4.1 v1.777) every row states 2026-12-03, the day its page was read again, so the file's
+    # `as_of` dates none of them
     raw = json.loads((DATA_DIR / "models.json").read_text(encoding="utf-8"))
     assert raw["as_of"] == "2026-10-29"
-    assert [(r["id"], r["price_as_of"]) for r in raw["models"] if "price_as_of" in r] == [
-        ("openai/gpt-5.6-sol", "2026-12-02")]
+    assert [(r["id"], r["price_as_of"]) for r in raw["models"]] == [(r["id"], "2026-12-03") for r in raw["models"]]
     registry = Registry.load(DATA_DIR / "models.json")
-    assert {m.price_as_of for m in registry.models if m.id != "openai/gpt-5.6-sol"} == {"2026-10-29"}
-    assert registry.get("openai/gpt-5.6-sol").price_as_of == "2026-12-02"
+    assert {m.price_as_of for m in registry.models} == {"2026-12-03"}
     assert len(registry.models) == len(raw["models"])
-    assert registry.stale_prices(READ, 0) == ()
-    others = [m.id for m in registry.models if m.id != "openai/gpt-5.6-sol"]
-    assert [m.id for m in registry.stale_prices(date(2027, 1, 28), 90)] == others
-    assert [m.id for m in registry.stale_prices(date(2027, 3, 2), 90)] == others
-    assert [m.id for m in registry.stale_prices(date(2027, 3, 3), 90)] == [m.id for m in registry.models]
+    assert registry.stale_prices(date(2026, 12, 3), 0) == ()
+    assert registry.stale_prices(date(2027, 1, 28), 90) == registry.stale_prices(date(2027, 3, 3), 90) == ()
+    assert [m.id for m in registry.stale_prices(date(2027, 3, 4), 90)] == [m.id for m in registry.models]
 
 
 # --- defaults unchanged -------------------------------------------------------------------------------------
@@ -214,7 +212,9 @@ def test_the_price_drift_lesson_says_what_ships_and_what_is_planned():
     raw = json.loads((DATA_DIR / "models.json").read_text(encoding="utf-8"))
     own = [r["price_as_of"] for r in raw["models"] if "price_as_of" in r]
     assert own and all(date.fromisoformat(day) > date.fromisoformat(raw["as_of"]) for day in own)
-    assert len(own) < len(raw["models"])  # and the rest fall back to the file's date
+    # until v1.777 (row P3d) some rows fell back to the file's date (`len(own) < len(raw["models"])`); from v1.777
+    # every row was read on a later day and states its own
+    assert len(own) == len(raw["models"])
     assert "which no code reads" not in text
     assert "a date per registry row" not in line
     # v1.729 (row PRICE1b) ships the report column and v1.730 (row PRICE1c) the command; tests/test_report_current_prices.py

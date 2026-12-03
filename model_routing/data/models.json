@@ -2,7 +2,7 @@
   "version": "2026.10.29",
   "as_of": "2026-10-29",
   "currency": "USD",
-  "note": "Vendor API list prices per 1M tokens, standard tier, read from the vendor pages on the as_of date; a row's batch_price_in and batch_price_out are the batch rates its page lists, read on 2026-12-02. Models whose price or context window could not be verified are left out rather than guessed.",
+  "note": "Vendor API list prices per 1M tokens, standard tier, read from the vendor pages on a row's price_as_of date, else on the as_of date; a row's batch_price_in and batch_price_out are the batch rates its page lists, read on 2026-12-02. Models whose price or context window could not be verified are left out rather than guessed.",
   "models": [
     {
       "id": "anthropic/claude-opus-5.5",
@@ -12,7 +12,8 @@
       "batch_price_in": 2,
       "batch_price_out": 10,
       "context_window": 1000000,
-      "source": "https://platform.claude.com/docs/en/about-claude/pricing"
+      "source": "https://platform.claude.com/docs/en/about-claude/pricing",
+      "price_as_of": "2026-12-03"
     },
     {
       "id": "anthropic/claude-sonnet-5.5",
@@ -22,7 +23,8 @@
       "batch_price_in": 1,
       "batch_price_out": 5,
       "context_window": 1000000,
-      "source": "https://platform.claude.com/docs/en/about-claude/pricing"
+      "source": "https://platform.claude.com/docs/en/about-claude/pricing",
+      "price_as_of": "2026-12-03"
     },
     {
       "id": "anthropic/claude-haiku-5.5",
@@ -32,6 +34,7 @@
       "context_window": 1000000,
       "price_tiers": [{"above_input_tokens": 100000, "price_in": 0.5, "price_out": 2.5}],
       "source": "https://platform.claude.com/docs/en/about-claude/pricing",
+      "price_as_of": "2026-12-03",
       "notes": "short-prompt tier (prompt up to 100K tokens); longer prompts cost 0.50 in and 2.50 out"
     },
     {
@@ -42,7 +45,8 @@
       "batch_price_in": 5,
       "batch_price_out": 25,
       "context_window": 1000000,
-      "source": "https://platform.claude.com/docs/en/about-claude/pricing"
+      "source": "https://platform.claude.com/docs/en/about-claude/pricing",
+      "price_as_of": "2026-12-03"
     },
     {
       "id": "openai/gpt-6.1-sol",
@@ -52,6 +56,7 @@
       "context_window": 1050000,
       "price_tiers": [{"above_input_tokens": 272000, "price_in": 4, "price_out": 15}],
       "source": "https://platform.openai.com/docs/models/gpt-6.1-sol",
+      "price_as_of": "2026-12-03",
       "notes": "prompts over 272K input tokens are billed at 2x input and 1.5x output"
     },
     {
@@ -62,6 +67,7 @@
       "context_window": 1050000,
       "price_tiers": [{"above_input_tokens": 272000, "price_in": 4, "price_out": 15}],
       "source": "https://platform.openai.com/docs/models/gpt-6-sol",
+      "price_as_of": "2026-12-03",
       "notes": "prompts over 272K input tokens are billed at 2x input and 1.5x output"
     },
     {
@@ -72,6 +78,7 @@
       "context_window": 1050000,
       "price_tiers": [{"above_input_tokens": 272000, "price_in": 20, "price_out": 75}],
       "source": "https://platform.openai.com/docs/models/gpt-6-astra",
+      "price_as_of": "2026-12-03",
       "notes": "prompts over 272K input tokens are billed at 2x input and 1.5x output"
     },
     {
@@ -82,6 +89,7 @@
       "context_window": 1050000,
       "price_tiers": [{"above_input_tokens": 272000, "price_in": 0.2, "price_out": 0.75}],
       "source": "https://platform.openai.com/docs/models/gpt-6-luna",
+      "price_as_of": "2026-12-03",
       "notes": "prompts over 272K input tokens are billed at 2x input and 1.5x output"
     },
     {
@@ -92,6 +100,7 @@
       "context_window": 1050000,
       "price_tiers": [{"above_input_tokens": 272000, "price_in": 4, "price_out": 18}],
       "source": "https://platform.openai.com/docs/models/gpt-5.6-terra",
+      "price_as_of": "2026-12-03",
       "notes": "prompts over 272K input tokens are billed at 2x input and 1.5x output"
     },
     {
@@ -102,7 +111,7 @@
       "context_window": 1050000,
       "price_tiers": [{"above_input_tokens": 272000, "price_in": 10, "price_out": 45}],
       "source": "https://platform.openai.com/docs/models/gpt-5.6-sol",
-      "price_as_of": "2026-12-02",
+      "price_as_of": "2026-12-03",
       "notes": "prompts over 272K input tokens are billed at 2x input and 1.5x output"
     },
     {
@@ -113,6 +122,7 @@
       "context_window": 1050000,
       "price_tiers": [{"above_input_tokens": 272000, "price_in": 0.4, "price_out": 1.8}],
       "source": "https://platform.openai.com/docs/models/gpt-5.6-luna",
+      "price_as_of": "2026-12-03",
       "notes": "prompts over 272K input tokens are billed at 2x input and 1.5x output"
     },
     {
@@ -123,6 +133,7 @@
       "context_window": 500000,
       "price_tiers": [{"above_input_tokens": 200000, "price_in": 4, "price_out": 12}],
       "source": "https://docs.x.ai/docs/models/grok-4.7",
+      "price_as_of": "2026-12-03",
       "notes": "price for context up to 200K tokens; longer prompts cost 4.00 in and 12.00 out, from the price data its page embeds (read 2026-11-17)"
     }
   ]

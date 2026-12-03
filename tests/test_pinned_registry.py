@@ -22,10 +22,16 @@ from model_routing import DATA_DIR, NoModelClearsBar, Priors, Registry, Router, 
 # from v1.773 (row P2c3) the `openai/gpt-5.6-sol` row at its page's 5 and 30, read on 2026-12-02 (9 v1.773)
 # from v1.774 (row PRICE2a) four OpenAI rows with their pages' 272K tier and gpt-6-astra's notes (9 v1.774)
 # from v1.776 (row PRICE2b) the registry pair's two rows with the same (9 v1.776)
-DIFFERS = {"openai/gpt-5.6-luna": ["notes", "price_tiers"],
+# from v1.777 (row P3d) every row states `price_as_of` and the file's `note` dates a row by it
+DIFFERS = {"openai/gpt-5.6-luna": ["notes", "price_as_of", "price_tiers"],
            "openai/gpt-5.6-sol": ["notes", "price_as_of", "price_in", "price_out", "price_tiers", "price_valid_until"],
-           "openai/gpt-5.6-terra": ["notes", "price_tiers"], "openai/gpt-6-luna": ["notes", "price_tiers"],
-           "openai/gpt-6-sol": ["notes", "price_tiers"], "openai/gpt-6.1-sol": ["notes", "price_tiers"]}
+           "openai/gpt-5.6-terra": ["notes", "price_as_of", "price_tiers"],
+           "openai/gpt-6-luna": ["notes", "price_as_of", "price_tiers"],
+           "openai/gpt-6-sol": ["notes", "price_as_of", "price_tiers"],
+           "openai/gpt-6.1-sol": ["notes", "price_as_of", "price_tiers"],
+           "anthropic/claude-opus-5.5": ["price_as_of"], "anthropic/claude-sonnet-5.5": ["price_as_of"],
+           "anthropic/claude-haiku-5.5": ["price_as_of"], "anthropic/claude-fable-5.1": ["price_as_of"],
+           "openai/gpt-6-astra": ["price_as_of"], "xai/grok-4.7": ["price_as_of"], "file": ["note"]}
 
 
 def rows(path):

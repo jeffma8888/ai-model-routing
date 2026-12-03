@@ -150,18 +150,16 @@ def test_the_packaged_registry_fresh_on_2026_11_21_and_stale_on_2027_01_28():
     code, out, err = run(["prices", "--check", "--today", "2026-11-21"])
     assert (code, err) == (0, "")
     assert out == "registry: the packaged models.json\ntoday:    2026-11-21\nmax_age:  90 days\n\n" + NONE_LINE
-    code, out, err = run(["prices", "--check", "--today", "2027-01-28"])
-    assert (code, err) == (3, "")
-    rows = out.split("\n\n", 1)[1].splitlines()[2:]
     packaged = Registry.load(DATA_DIR / "models.json").models
-    # from v1.773 (row P2c3, 10 v1.773) every model but `openai/gpt-5.6-sol`, read on 2026-12-02 and 57 days old,
-    # which is stale from 2027-03-03
-    assert [row.split()[0] for row in rows] == [m.id for m in packaged if m.id != "openai/gpt-5.6-sol"]
-    assert all(row.split()[1:3] == ["2026-10-29", "91"] and row.split()[-1].startswith("stale") for row in rows)
-    code, out, err = run(["prices", "--check", "--today", "2027-03-03"])
+    # from v1.773 (row P2c3, 10 v1.773) 2027-01-28 listed every model but `openai/gpt-5.6-sol`, and 2027-03-03 all
+    # twelve; from v1.777 (row P3d, 10 v1.777) every row states 2026-12-03, so both days list none (ages 56 and 90)
+    for day in ("2027-01-28", "2027-03-03"):
+        code, out, err = run(["prices", "--check", "--today", day])
+        assert (code, err) == (0, "") and out.endswith("\n\n" + NONE_LINE), day
+    code, out, err = run(["prices", "--check", "--today", "2027-03-04"])
     rows = [row.split() for row in out.split("\n\n", 1)[1].splitlines()[2:]]
     assert (code, err) == (3, "") and [row[0] for row in rows] == [m.id for m in packaged]
-    assert [row[1:3] for row in rows if row[0] == "openai/gpt-5.6-sol"] == [["2026-12-02", "91"]]
+    assert all(row[1:] == ["2026-12-03", "91", "-", "stale"] for row in rows)
 
 
 # --- the routes a newer price file changes -----------------------------------------------------------------
@@ -314,7 +312,8 @@ def test_design_states_v1_730_in_10_and_the_changelog_the_version():
                      "  - Not in this version", "  - v1.733 expired prices"]
     # from v1.773 (row P2c3) 10 v1.773's sub-bullet comes before the demo command
     assert lines[at + 8].startswith("  - v1.773 the refreshed packaged price (row P2c, part P2c3; ")
-    assert lines[at + 9].startswith("- `demo [--out DIR] [--budgets FILE]`")
+    assert lines[at + 9].startswith("  - v1.777 every packaged row dated (row P3, part P3d; ")  # from v1.777
+    assert lines[at + 10].startswith("- `demo [--out DIR] [--budgets FILE]`")
     for kept in (NEEDS_CURRENT[len("error: "):], "`no stale or undated price`", "`no task's primary changes`",
                  "row PRICE1d", "`model_routing.__all__` is unchanged", "the first command that reads a price's date"):
         assert sum(line.count(kept) for line in [mine] + subs) >= 1, kept

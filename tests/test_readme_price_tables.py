@@ -99,12 +99,12 @@ def test_the_capability_table_states_each_models_family_prices_and_context():
 
 def test_the_dating_sentences_name_both_days():
     text = section()
-    assert text.count("(vendor list prices, read on 2026-10-29 and, for `openai/gpt-5.6-sol`, on 2026-12-02):") == 1
-    assert text.count("context windows from `models.json` (2026-10-29, and 2026-12-02 for the `openai/gpt-5.6-sol` "
-                      "price), and") == 1
+    # v1.773's two days until v1.777 (row P3d, 10 v1.777), which reads every row again on 2026-12-03
+    assert text.count("(vendor list prices, each of the twelve rows read from its vendor page on 2026-12-03):") == 1
+    assert text.count("context windows from `models.json` (all twelve rows, each read from its vendor page on "
+                      "2026-12-03), and") == 1
     registry = packaged()
-    assert {m.price_as_of for m in registry.models} == {"2026-10-29", "2026-12-02"}
-    assert [m.id for m in registry.models if m.price_as_of == "2026-12-02"] == ["openai/gpt-5.6-sol"]
+    assert {m.price_as_of for m in registry.models} == {"2026-12-03"} and len(registry.models) == 12
 
 
 def test_the_helpers_read_the_formats_the_tables_use():

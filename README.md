@@ -612,12 +612,12 @@ A task's `"max_delegation_depth"` caps how deep hand-offs go: at `depth=N` (`del
 
 An agent's hand-offs can be checked against the advice: `Executor.record_mode` logs the mode `decide_delegation` advised beside the mode the agent took and the work's input size, and `model-routing report --log PATH --delegation [--tasks PATH]` gives per task and parent the share of advised hand-offs taken and the correlation of handing off with input size, flagging a share under a task's `"min_delegation_follow"` (`DESIGN.md` 4.2, 7, 8.3 and 10). For Harvey [under-delegation can be measured](research/production-lessons.md#under-delegation-is-a-failure-you-can-measure-and-depth-needs-a-cap).
 
-A scheduled job can check the prices themselves: `model-routing prices --check --registry PATH` lists, at `--today DAY` or the clock, each row of that `models.json`, the packaged one by default, whose `price_as_of`, else the file's `as_of`, is more than `--max-age-days` (default 90) days old, that has no date, or whose `price_valid_until` has passed, and with `--current FILE` each task whose `select` primary differs at that file's prices, exiting 3 when it lists any and 0 otherwise; at the default age the packaged prices, read on 2026-10-29, are stale from 2027-01-28, and the price of `openai/gpt-5.6-sol`, read on 2026-12-02, which has no end date, from 2027-03-03 (`DESIGN.md` 4.1 and 10):
+A scheduled job can check the prices themselves: `model-routing prices --check --registry PATH` lists, at `--today DAY` or the clock, each row of that `models.json`, the packaged one by default, whose `price_as_of`, else the file's `as_of`, is more than `--max-age-days` (default 90) days old, that has no date, or whose `price_valid_until` has passed, and with `--current FILE` each task whose `select` primary differs at that file's prices, exiting 3 when it lists any and 0 otherwise; at the default age the packaged prices, each row read from its own page on 2026-12-03 and none with an end date, are stale from 2027-03-04, their 91st day, and before it none is listed (`DESIGN.md` 4.1 and 10):
 
 ```text
-$ model-routing prices --check --today 2026-12-02
+$ model-routing prices --check --today 2026-12-03
 registry: the packaged models.json
-today:    2026-12-02
+today:    2026-12-03
 max_age:  90 days
 
 no stale, undated or expired price
@@ -1282,7 +1282,7 @@ python evidence/delegation/results.py --table evidence/response-bank-delegation/
 
 ## What the public evidence says (October 2026)
 
-Expected list cost per call for the `faithfulness_judge` example task (3,000 input and 150 output tokens), from `model_routing/data/models.json` (vendor list prices, read on 2026-10-29 and, for `openai/gpt-5.6-sol`, on 2026-12-02):
+Expected list cost per call for the `faithfulness_judge` example task (3,000 input and 150 output tokens), from `model_routing/data/models.json` (vendor list prices, each of the twelve rows read from its vendor page on 2026-12-03):
 
 | Model | USD per call | USD per 10,000 calls |
 |---|---|---|
@@ -1298,7 +1298,7 @@ Expected list cost per call for the `faithfulness_judge` example task (3,000 inp
 
 ### Default capability table
 
-What ships in `model_routing/data/`: vendor list prices and context windows from `models.json` (2026-10-29, and 2026-12-02 for the `openai/gpt-5.6-sol` price), and the three public leaderboards in `priors.json` that order candidates at cold start. Ranks are within each leaderboard; "not listed" means the model has no row there. None of these columns can admit a model for a task; only your calibration counts can.
+What ships in `model_routing/data/`: vendor list prices and context windows from `models.json` (all twelve rows, each read from its vendor page on 2026-12-03), and the three public leaderboards in `priors.json` that order candidates at cold start. Ranks are within each leaderboard; "not listed" means the model has no row there. None of these columns can admit a model for a task; only your calibration counts can.
 
 
 

@@ -887,9 +887,39 @@ ADDED_V1_776 = sum(len(new) - len(old) for old, new in SWAPS_V1_776)
 README_SHA256_V1_775 = "9f73dc3be9f04e6bc1be48e3ea4a37f08a296e96fb6aa49830d68ebe7e4d00ff"  # f379f18's to eec0427's README.md
 
 
+# v1.777 (row P3, part P3d, 9 and 10 v1.777): every bundled row states `price_as_of` 2026-12-03, the day its page was
+# read again, so the `prices --check` clause, its transcript's day and the two sentences that date the tables' prices
+# are restated, each in its bytes, and the README keeps its length; without_v1_776 reads through without_v1_777, which
+# puts v1.776's README back
+PRICES_COMMAND_V1_777 = "$ model-routing prices --check --today 2026-12-03"
+SWAPS_V1_777 = (  # (v1.776's bytes, v1.777's), in README order
+    ("the packaged prices, read on 2026-10-29, are stale from 2027-01-28, and the price of " + PRICES_CLAUSE_V1_773,
+     "the packaged prices, each row read from its own page on 2026-12-03 and none with an end date, are stale from "
+     "2027-03-04, their 91st day, and before it none is listed ("),
+    ("```text\n" + PRICES_COMMAND_V1_773 + "\nregistry: the packaged models.json\ntoday:    2026-12-02\n",
+     "```text\n" + PRICES_COMMAND_V1_777 + "\nregistry: the packaged models.json\ntoday:    2026-12-03\n"),
+    ("(vendor list prices, read on 2026-10-29 and, for `openai/gpt-5.6-sol`, on 2026-12-02):\n",
+     "(vendor list prices, each of the twelve rows read from its vendor page on 2026-12-03):\n"),
+    ("from `models.json` (2026-10-29, and 2026-12-02 for the `openai/gpt-5.6-sol` price), and the three",
+     "from `models.json` (all twelve rows, each read from its vendor page on 2026-12-03), and the three"),
+)
+README_SHA256_V1_776 = "834c2c191c1d9954fe9f1a654a29b3fc72ec5baab47d6377d25a20719beabdb9"  # 3877609's to 9f9bdd5's README.md
+
+
+def without_v1_777(text):
+    """`text` with v1.776's bytes where v1.777 restated them in their bytes (row P3d, SWAPS_V1_777); on the README,
+    v1.776's bytes (README_SHA256_V1_776)."""
+    for old, new in SWAPS_V1_777:
+        assert len(old.encode("utf-8")) == len(new.encode("utf-8")), new
+        assert text.count(new) == 1 and old not in text, new
+        text = text.replace(new, old, 1)
+    return text
+
+
 def without_v1_776(text):
     """`text` with v1.775's bytes where v1.776 added the two pricing notes (row PRICE2b, SWAPS_V1_776); on the README,
-    v1.775's bytes (README_SHA256_V1_775)."""
+    v1.775's bytes (README_SHA256_V1_775); from v1.777 with v1.776's bytes first (without_v1_777, row P3d)."""
+    text = without_v1_777(text)  # v1.777 (row P3d): v1.776's bytes first
     for old, new in SWAPS_V1_776:
         assert text.count(new) == 1 and old not in text, new
         text = text.replace(new, old, 1)
@@ -931,7 +961,7 @@ def ends_with_the_prices_check(found):
         return False
     tail = "\n\n".join(found[at[0] + 1:])
     return (found[at[0] - 1].startswith(FOLLOW_LEAD) and found[at[0]].endswith(":")
-            and tail.startswith("```text\n" + PRICES_COMMAND_V1_773 + "\n") and tail.endswith("\n```")  # _V1_733 until v1.773
+            and tail.startswith("```text\n" + PRICES_COMMAND_V1_777 + "\n") and tail.endswith("\n```")  # _V1_773 until v1.777
             and tail.count("```") == 2)
 
 
@@ -3478,7 +3508,7 @@ def test_the_v1_727_text_moved_byte_for_byte_right_after_the_section():
     assert len(body.encode("utf-8")) == MOVED_V1_727 + GROWN_V1_739 and body.startswith(WORKFLOW_LEAD) and body.endswith("```\n\n")
     # v1.731 (row PRICE1d): the sentence on `prices --check` and its transcript come between them
     assert text.count("\n\n" + paragraph(FOLLOW_LEAD) + "\n\n" + paragraph(PRICES_LEAD_V1_731) + "\n\n```text\n"
-                      + PRICES_COMMAND_V1_773 + "\n") == 1  # PRICES_COMMAND_V1_733 until v1.773 (row P2c3)
+                      + PRICES_COMMAND_V1_777 + "\n") == 1  # _V1_733 until v1.773 (row P2c3), _V1_773 until v1.777
     # v1.737 (row CHAIN2b): the paragraph on `Executor.call_workflow` comes between it and the next heading
     # v1.746 (row CHAIN4d): and the paragraph on paired whole runs after that one
     # v1.748 (row CHAIN6b): and the paragraph on `checks` after that one
@@ -3498,7 +3528,7 @@ def test_the_v1_727_text_moved_byte_for_byte_right_after_the_section():
     assert len(firsts) == 17 and [f for f in firsts if f in body] == firsts[13:15]
     assert firsts[15] == "```text\n" + EXCLUDE_COMMAND_V1_752
     assert firsts[16] == "```text\n" + DEMO_PROMOTE_COMMAND_V1_758
-    assert firsts[12] == "```text\n" + PRICES_COMMAND_V1_773  # PRICES_COMMAND_V1_733 until v1.773 (row P2c3)
+    assert firsts[12] == "```text\n" + PRICES_COMMAND_V1_777  # _V1_733 until v1.773 (row P2c3), _V1_773 until v1.777
     # the Quickstart links the new section for the demo's workflow files
     assert text.count("(used in [Route each step of a workflow](#route-each-step-of-a-workflow)).") == 1
     assert slug(WORKFLOWS[3:]) == "route-each-step-of-a-workflow"

@@ -209,12 +209,12 @@ def test_the_spec_and_changelog_state_v1_755():
     design = (ROOT / "DESIGN.md").read_text(encoding="utf-8")
     status = design.splitlines()[2]
     # it led until v1.756 (row GATE2), whose clause came first, and from v1.757 (row DOC62) it is third
-    assert status.startswith("Status: v1.776, 2026-12-02 (v1.776, ")
+    assert status.startswith("Status: v1.777, 2026-12-03 (v1.777, ")
     # from v1.760 (row CHAIN9) its clause has left the line for CHANGELOG.md alone
     assert "; v1.755, " not in status and "(row CHAIN7)" not in status
     assert "; v1.756, " not in status  # v1.756's left at v1.761 (row T64)
     assert "; v1.754, " not in status and "; v1.750, " not in status  # v1.754's left at v1.759 (row CHAIN8)
-    assert status.endswith("(row P2c2); earlier versions are in CHANGELOG.md)")
+    assert status.endswith("(row P2c3); earlier versions are in CHANGELOG.md)")
     ten = design[design.index("\n## 10. CLI"):design.index("\n## 11. Demo")]
     start = ten.index("\n- v1.755 `promote --workflow W --workflows FILE --results RESULTS --current STEP=ROUTE,... "
                       "--challenger STEP=ROUTE,... --margin M [--alpha A] [--exclude MODEL ...] [--policy FILE] "
@@ -269,7 +269,7 @@ def test_the_spec_and_changelog_state_v1_755():
     # from v1.769 (row BATCH1e) each changelog line below is one further from the end
     # from v1.770 (row BATCH1c) each changelog line below is one further from the end
     # from v1.771 (row BATCH1g) each changelog line below is one further from the end
-    assert changelog[-22].startswith("- v1.755 (2026-12-01): spec, code and tests (10, row CHAIN7). `promote "
+    assert changelog[-23].startswith("- v1.755 (2026-12-01): spec, code and tests (10, row CHAIN7). `promote "
                                     "--workflow` takes `--policy FILE` and `--exclude MODEL`, ")
-    assert changelog[-22].isascii() and len(changelog[-22].encode("utf-8")) <= 600
-    assert changelog[-23].startswith("- v1.754 (2026-12-01): ")
+    assert changelog[-23].isascii() and len(changelog[-23].encode("utf-8")) <= 600
+    assert changelog[-24].startswith("- v1.754 (2026-12-01): ")

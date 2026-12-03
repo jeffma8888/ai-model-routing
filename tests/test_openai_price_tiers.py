@@ -47,9 +47,10 @@ def test_the_six_rows_carry_their_pages_tier_and_gpt_6_astras_notes():
         assert tin == pytest.approx(2 * pin, rel=1e-12) and tout == pytest.approx(1.5 * pout, rel=1e-12)
         assert row["notes"] == NOTE == rows["openai/gpt-6-astra"]["notes"], model_id
         assert row["source"] == "https://platform.openai.com/docs/models/" + model_id.split("/")[1]
-        # the keys in gpt-6-astra's order, gpt-5.6-sol's v1.773 `price_as_of` before its notes
-        keys = ["id", "family", "price_in", "price_out", "context_window", "price_tiers", "source"]
-        assert list(row) == keys + (["price_as_of"] if model_id == "openai/gpt-5.6-sol" else []) + ["notes"]
+        # the keys in gpt-6-astra's order, gpt-5.6-sol's v1.773 `price_as_of` before its notes; from v1.777 (row
+        # P3d) every row states `price_as_of`, before its notes
+        keys = ["id", "family", "price_in", "price_out", "context_window", "price_tiers", "source", "price_as_of"]
+        assert list(row) == keys + ["notes"]
     assert list(rows["openai/gpt-6-astra"]) == keys + ["notes"]
 
 
@@ -177,13 +178,15 @@ def test_design_and_changelog_state_v1_776():
         assert bullet.count(words) == 1, words
     assert bullet.isascii() and "\u2014" not in bullet and "\u2013" not in bullet
     status = lines[2]
-    assert status.startswith("Status: v1.776, 2026-12-02 (v1.776, data, docs and tests: the bundled "
-                             "`openai/gpt-6.1-sol` and `openai/gpt-6-luna` rows price a prompt over 272,000 input tokens")
+    # from v1.777 (row P3d) its clause is second, right after v1.777's
+    assert status.startswith("Status: v1.777, 2026-12-03 (v1.777, ")
+    assert status.count("(row P3d); v1.776, data, docs and tests: the bundled "
+                        "`openai/gpt-6.1-sol` and `openai/gpt-6-luna` rows price a prompt over 272,000 input tokens") == 1
     assert status.count("(row PRICE2b); v1.775, ") == 1 and len(status.encode("utf-8")) <= 6_000
     changelog = (ROOT / "CHANGELOG.md").read_text(encoding="utf-8").splitlines()
-    assert changelog[-1].startswith("- v1.776 (2026-12-02): data, docs and tests (9, row PRICE2, part PRICE2b, the last "
+    assert changelog[-2].startswith("- v1.776 (2026-12-02): data, docs and tests (9, row PRICE2, part PRICE2b, the last "
                                     "part of PRICE2). ")
-    assert changelog[-2].startswith("- v1.775 (") and sum(x.startswith("- v1.776 (") for x in changelog) == 1
+    assert changelog[-3].startswith("- v1.775 (") and sum(x.startswith("- v1.776 (") for x in changelog) == 1
     for words in ("(4 and 15, 0.2 and 0.75)", "read on 2026-12-02", "so no registry-pair number moves"):
-        assert changelog[-1].count(words) == 1, words
-    assert changelog[-1].isascii() and len(changelog[-1].encode("utf-8")) <= 600
+        assert changelog[-2].count(words) == 1, words
+    assert changelog[-2].isascii() and len(changelog[-2].encode("utf-8")) <= 600
