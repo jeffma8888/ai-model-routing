@@ -82,7 +82,8 @@ def test_the_cost_table_gives_gpt_5_6_sol_its_own_row_from_v1_773():
     at = [row[0] for row in rows].index("openai/gpt-5.6-sol")
     assert rows[at] == ["openai/gpt-5.6-sol", "0.019500", "195.00"]  # 3,000 x 5 + 150 x 30 per 1M
     assert rows[at - 1] == ["anthropic/claude-opus-5.5", "0.015000", "150.00"]
-    assert rows[at + 1] == ["anthropic/claude-fable-5.2", "0.030000", "300.00"]  # from v1.781 (row P3f): 3,000 x 8 + 150 x 40
+    assert rows[at + 1] == ["anthropic/claude-fable-5.2, openai/gpt-6.2-astra", "0.030000", "300.00"]  # from v1.781
+    # (row P3f): 3,000 x 8 + 150 x 40; from v1.783 (row P3h) with GPT-6.2 Astra, at the same prices
     assert rows[at + 2][1] == "0.037500"
     assert (3_000 * 5 + 150 * 30) / 1_000_000 == 0.0195
 
@@ -102,12 +103,13 @@ def test_the_dating_sentences_name_both_days():
     text = section()
     # v1.773's two days until v1.777 (row P3d, 10 v1.777), which reads every row again on 2026-12-03
     # from v1.781 (row P3f) the two sentences count thirteen rows, the Fable 5.2 row read on 2026-12-03 too, and from
-    # v1.782 (row P3g) fourteen, the GPT-6.2 Sol row read that day as well
-    assert text.count("(vendor list prices, each of the fourteen rows read from its vendor page on 2026-12-03):") == 1
-    assert text.count("context windows from `models.json` (all fourteen rows, each read from its vendor page on "
+    # v1.782 (row P3g) fourteen, the GPT-6.2 Sol row read that day as well, and from v1.783 (row P3h) sixteen, its
+    # two rows read that day too
+    assert text.count("(vendor list prices, each of the sixteen rows read from its vendor page on 2026-12-03):") == 1
+    assert text.count("context windows from `models.json` (all sixteen rows, each read from its vendor page on "
                       "2026-12-03), and") == 1
     registry = packaged()
-    assert {m.price_as_of for m in registry.models} == {"2026-12-03"} and len(registry.models) == 14
+    assert {m.price_as_of for m in registry.models} == {"2026-12-03"} and len(registry.models) == 16
 
 
 def test_the_helpers_read_the_formats_the_tables_use():

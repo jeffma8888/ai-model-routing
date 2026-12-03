@@ -38,7 +38,8 @@ DIFFERS = {"openai/gpt-5.6-luna": ["notes", "price_as_of", "price_tiers"],
            "xai/grok-4.7": ["batch_price_in", "batch_price_out", "price_as_of", "price_tiers"],
            # from v1.781 (row P3f) the Fable 5.2 row, which the pinned copy lacks
            "anthropic/claude-fable-5.2": ["row"],
-           "openai/gpt-6.2-sol": ["row"]}  # appended from v1.782 (row P3g)
+           "openai/gpt-6.2-sol": ["row"],  # appended from v1.782 (row P3g)
+           "openai/gpt-6.2-astra": ["row"], "openai/gpt-6.1-terra": ["row"]}  # appended from v1.783 (row P3h)
 
 
 def rows(path):

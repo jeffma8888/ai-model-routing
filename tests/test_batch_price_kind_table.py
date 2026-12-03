@@ -48,11 +48,14 @@ openai/gpt-5.6-luna          openai     0/0       0.000       standard    0.0007
 xai/grok-4.7                 xai        0/0       0.000       batch       0.005520   0.005520      insufficient_samples
 anthropic/claude-fable-5.2   anthropic  0/0       0.000       batch       0.015000   0.015000      insufficient_samples
 openai/gpt-6.2-sol           openai     0/0       0.000       standard    0.007500   0.007500      insufficient_samples
+openai/gpt-6.2-astra         openai     0/0       0.000       standard    0.030000   0.030000      insufficient_samples
+openai/gpt-6.1-terra         openai     0/0       0.000       standard    0.003750   0.003750      insufficient_samples
 """
 
 # the bytes `select probe_std` printed at 9caf8fa (v1.777), before the column existed, with from v1.781 (row P3f) the
 # Fable 5.2 row's line, 3000 * 8 / 1e6 + 150 * 40 / 1e6 = 0.03, and from v1.782 (row P3g) the GPT-6.2 Sol row's,
-# 3000 * 2 / 1e6 + 150 * 10 / 1e6 = 0.0075
+# 3000 * 2 / 1e6 + 150 * 10 / 1e6 = 0.0075, and from v1.783 (row P3h) the GPT-6.2 Astra and GPT-6.1 Terra rows',
+# 3000 * 8 / 1e6 + 150 * 40 / 1e6 = 0.03 and 3000 * 1 / 1e6 + 150 * 5 / 1e6 = 0.00375, standard in both tables
 STANDARD_REFUSED = """\
 error: no model clears the bar 0.85 for task 'probe_std'
 model                        family     measured  quality_lb  list_cost  routing_cost  reason
@@ -71,6 +74,8 @@ openai/gpt-5.6-luna          openai     0/0       0.000       0.000780   0.00078
 xai/grok-4.7                 xai        0/0       0.000       0.006900   0.006900      insufficient_samples
 anthropic/claude-fable-5.2   anthropic  0/0       0.000       0.030000   0.030000      insufficient_samples
 openai/gpt-6.2-sol           openai     0/0       0.000       0.007500   0.007500      insufficient_samples
+openai/gpt-6.2-astra         openai     0/0       0.000       0.030000   0.030000      insufficient_samples
+openai/gpt-6.1-terra         openai     0/0       0.000       0.003750   0.003750      insufficient_samples
 """
 
 # sha256 of what each printed at 9caf8fa (v1.777): `select probe_std` chosen (stdout), `select probe --json`
@@ -81,10 +86,13 @@ openai/gpt-6.2-sol           openai     0/0       0.000       0.007500   0.00750
 # 28c8bdef...)
 # From v1.782 (row P3g) each ends them with the GPT-6.2 Sol row, now the file's last, and nothing else moves: on
 # 148123e's models.json each output still gives v1.781's pin (f247546e..., 4005966f..., 88541e6a..., dfc6675e...)
-STANDARD_CHOSEN_SHA256 = "7fcbc57573dc0b21b5e38fda37154e5a7b2df8db516a1f4a944fcdafc4e1a069"
-BATCH_JSON_SHA256 = "9e5c1a268cc62c5ed5e5ed6d79220d0f6b0447015a3efbce76cec5a85870c1f4"  # Haiku 5.5 from v1.779, grok from v1.780
-BLIND_REFUSED_SHA256 = "28ce936a10824a98ee5d0aeaaf66054c8c4d229d229a6d358acec20cf2d40bb5"
-DELEGATE_REFUSED_SHA256 = "0b4bebfb8a28e0e7bf22f33151352197ead3041f03c46fb1c0bccfac3512a895"
+# From v1.783 (row P3h) each ends them with the GPT-6.2 Astra and GPT-6.1 Terra rows, now the file's last two, and
+# nothing else moves: on 257d080's models.json each output still gives v1.782's pin (7fcbc575..., 9e5c1a26...,
+# 28ce936a..., 0b4bebfb...)
+STANDARD_CHOSEN_SHA256 = "c047cedb6a919f3f43ee9ddfe0f8abf4e020b9c781ed7e22bbd43e9ecd10bf06"
+BATCH_JSON_SHA256 = "916cbc5242bfa897fdb4b37df2b229e48973446d36e25a7ce26bd5412598878a"  # Haiku 5.5 from v1.779, grok from v1.780
+BLIND_REFUSED_SHA256 = "5436c98e5281edf1bdc651a58ef848e97cf16ead5e6033435a7bde24c8e19ed2"
+DELEGATE_REFUSED_SHA256 = "7016f80ff48ca044eed80223111765e4f56e9e0508c1e6544d310b529a2dcd07"
 
 
 @pytest.fixture
@@ -128,7 +136,8 @@ def test_a_batchable_refusal_names_batch_on_the_five_rows_and_standard_on_the_ot
     code, out, err = _run(capsys, ["select", "probe", *files["tasks"], *files["empty"]])
     assert (code, out, err) == (3, "", BATCH_REFUSED)
     kinds = _kinds(err)
-    assert len(kinds) == 14 and [m for m, k in kinds.items() if k == "batch"] == list(BATCH_ROWS)  # 14 from v1.782
+    assert len(kinds) == 16 and [m for m, k in kinds.items() if k == "batch"] == list(BATCH_ROWS)  # 14 from v1.782,
+    # 16 from v1.783 (row P3h)
     assert set(kinds.values()) == {"batch", "standard"}
 
 
@@ -265,8 +274,9 @@ def test_design_9_restates_v1_770s_no_cli_clause_right_after_v1_777():
 def test_the_status_line_and_changelog_lead_with_v1_778():
     status = DESIGN.read_text(encoding="utf-8").split("\n")[2]
     # from v1.779 (row BATCH1h) its clause is second, right after v1.779's
-    assert status.startswith("Status: v1.782, 2026-12-03 (v1.782, ")
-    assert status.count("; v1.778, spec, code and tests: ") == 1  # review iter-666 should-fix 2
-    assert status.endswith("(row BATCH1i); earlier versions are in CHANGELOG.md)")  # v1.773's clause dropped
-    assert CHANGELOG.read_text(encoding="utf-8").split("\n")[-6].startswith(  # from v1.781 (row P3f) and v1.782 (row P3g) one further each
+    assert status.startswith("Status: v1.783, 2026-12-03 (v1.783, ")
+    assert "; v1.778, " not in status and "(row BATCH1i)" not in status  # it left the line at v1.783 (row P3h), the sixth
+    assert status.endswith("(row BATCH1h); earlier versions are in CHANGELOG.md)")  # from v1.783 v1.779's clause is last
+    assert CHANGELOG.read_text(encoding="utf-8").split("\n")[-7].startswith(  # one further each from v1.781 (row P3f),
+        # v1.782 (row P3g) and v1.783 (row P3h)
         "- v1.778 (2026-12-03): spec, code and tests (9, 10, row BATCH1i). On a `batchable` task under `cost_effective`, ")

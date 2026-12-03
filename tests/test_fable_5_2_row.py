@@ -38,8 +38,9 @@ def test_the_row_holds_its_pages_prices_batch_rates_and_window():
 
 def test_the_row_is_the_files_last_and_fable_5_1_stays_unchanged():
     ids = [r["id"] for r in _rows()["models"]]
-    assert len(ids) == 14 and len(set(ids)) == 14  # from v1.782 (row P3g) `openai/gpt-6.2-sol` follows it, last
-    assert ids[-3:] == ["xai/grok-4.7", NEW, "openai/gpt-6.2-sol"] and ids.index(OLD) == 3  # every other row keeps its place
+    assert len(ids) == 16 and len(set(ids)) == 16  # from v1.782 (row P3g) `openai/gpt-6.2-sol` follows it; 16 from
+    # v1.783 (row P3h), whose `openai/gpt-6.2-astra` and `openai/gpt-6.1-terra` follow that, last
+    assert ids[-5:-2] == ["xai/grok-4.7", NEW, "openai/gpt-6.2-sol"] and ids.index(OLD) == 3  # every other row keeps its place
     [old] = [r for r in _rows()["models"] if r["id"] == OLD]
     assert (old["price_in"], old["price_out"], old["batch_price_in"], old["batch_price_out"]) == (10, 50, 5, 25)
 
@@ -85,7 +86,8 @@ def test_no_leaderboard_scores_the_new_row_so_a_prior_never_orders_it():
 def test_the_readme_tables_and_sentences_name_the_row():
     from test_readme_trim import without_v1_782
     readme = without_v1_782(README.read_text(encoding="utf-8"))  # v1.782 (row P3g) restated two counts and a sentence
-    assert "| anthropic/claude-fable-5.2 | 0.030000 | 300.00 |\n" in README.read_text(encoding="utf-8")
+    assert "| anthropic/claude-fable-5.2, openai/gpt-6.2-astra | 0.030000 | 300.00 |\n" in README.read_text(
+        encoding="utf-8")  # from v1.783 (row P3h), which names GPT-6.2 Astra beside it at the same cost
     assert readme.count("| openai/gpt-5.6-sol | 0.019500 | 195.00 |\n| anthropic/claude-fable-5.2 | 0.030000 | 300.00 |\n"
                         "| anthropic/claude-fable-5.1, openai/gpt-6-astra | 0.037500 | 375.00 |\n") == 1
     assert readme.count("| 1.8 (#6 of 10) |\n| anthropic/claude-fable-5.2 | anthropic | 8 / 40 | 1M | not listed | "
@@ -114,8 +116,8 @@ def test_design_and_changelog_state_v1_781():
     assert data.isascii()
     assert nine.index("- v1.780 batch rates on the ") < nine.index("- v1.781 the `anthropic/claude-fable-5.2` row ")
     changelog = CHANGELOG.read_text(encoding="utf-8").splitlines()
-    assert changelog[-2].startswith("- v1.781 (2026-12-03): data, docs and tests (9, row P3f). ")  # v1.782 follows
-    assert changelog[-2].isascii() and len(changelog[-2].encode("utf-8")) <= 600
+    assert changelog[-3].startswith("- v1.781 (2026-12-03): data, docs and tests (9, row P3f). ")  # v1.782 follows
+    assert changelog[-3].isascii() and len(changelog[-3].encode("utf-8")) <= 600
 
 
 def test_the_readme_is_v1_780s_but_for_the_v1_781_swaps():

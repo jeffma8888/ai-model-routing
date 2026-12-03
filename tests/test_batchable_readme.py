@@ -21,7 +21,7 @@ import pytest
 from model_routing import (Completion, DATA_DIR, Executor, FakeProvider, Monitor, Registry, Router, Stats, Task,
                            load_tasks)
 from test_readme_production import PRODUCTION, PRODUCTION_CAP, cap_problems, link_problems, paragraphs, size
-from test_readme_trim import (ADDED_V1_762, ADDED_V1_771, CUT_V1_773, ADDED_V1_774, ADDED_V1_776, ADDED_V1_781, ADDED_V1_782, BATCH_LEAD, CACHE_LEAD, LATER, README_SHA256_V1_764,
+from test_readme_trim import (ADDED_V1_762, ADDED_V1_771, CUT_V1_773, ADDED_V1_774, ADDED_V1_776, ADDED_V1_781, ADDED_V1_782, ADDED_V1_783, BATCH_LEAD, CACHE_LEAD, LATER, README_SHA256_V1_764,
                               README_SHA256_V1_770, SCOPE_LEAD, without_later, without_v1_765, without_v1_771,
                               without_v1_773, without_v1_779)
 
@@ -31,8 +31,9 @@ PARAGRAPH = ("A task whose work can wait may set `\"batchable\": true`: under `c
              "its standard ones, each candidate's `price_kind` naming which, while submitting the batch stays yours, "
              "as the executor calls each model at once and records and budgets each attempt at standard rates; the "
              "bundled file gives batch rates on five Anthropic rows and grok-4.7, so until OpenAI rows carry them a "
-             "batchable task weighs the six at batch rates, the eight others at standard, one-sided across vendors "
-             "(`DESIGN.md` 4.2, 5.2 and 9).")  # v1.780 (row BATCH1j), v1.781 (row P3f) and v1.782 (row P3g) restated it in its bytes
+             "batchable task weighs those six at batch rates, the ten others at standard, one-sided across vendors "
+             "(`DESIGN.md` 4.2, 5.2 and 9).")  # v1.780 (row BATCH1j), v1.781 (row P3f), v1.782 (row P3g) and v1.783
+# (row P3h) restated it in its bytes
 SECTION_V1_770, WITHOUT_LATER_V1_770 = 26_969, 18_426
 BATCH_ROWS = ["anthropic/claude-fable-5.1", "anthropic/claude-fable-5.2", "anthropic/claude-haiku-5.5",
               "anthropic/claude-opus-5.5", "anthropic/claude-sonnet-5.5",
@@ -84,7 +85,7 @@ def test_the_section_takes_it_under_its_cap_and_the_readme_less_it_is_v1_770s():
     assert PRODUCTION_CAP - size(text, PRODUCTION) == 2_397 and cap_problems(text, PRODUCTION_CAP, PRODUCTION) == []
     assert size(without_later(text), PRODUCTION) == WITHOUT_LATER_V1_770  # the section less LATER keeps its bytes
     # the transcripts keep their bytes: the paragraph is the README's only change, and it holds no ```text block
-    assert "```" not in PARAGRAPH and len(text.encode("utf-8")) - len(v1_770.encode("utf-8")) == ADDED_V1_771 - CUT_V1_773 + ADDED_V1_774 + ADDED_V1_776 + ADDED_V1_781 + ADDED_V1_782  # v1.773 (row P2c3) less its cut
+    assert "```" not in PARAGRAPH and len(text.encode("utf-8")) - len(v1_770.encode("utf-8")) == ADDED_V1_771 - CUT_V1_773 + ADDED_V1_774 + ADDED_V1_776 + ADDED_V1_781 + ADDED_V1_782 + ADDED_V1_783  # v1.773 (row P2c3) less its cut
 
 
 # --- each claim against the clause that states it -------------------------------------------------------------------
@@ -112,16 +113,16 @@ CLAIMS = [
       "records, holds and budgets each attempt at the standard rates that call pays"]),
     # from v1.780 (row BATCH1j) the two claims below were 9 v1.780's, and from v1.781 (row P3f) they are 9 v1.781's,
     # each time restated in their bytes (SWAPS_V1_780, SWAPS_V1_781); from v1.782 (row P3g) the second is 9 v1.782's
-    # (SWAPS_V1_782)
+    # (SWAPS_V1_782), and from v1.783 (row P3h) 9 v1.783's (SWAPS_V1_783)
     ("the bundled file gives batch rates on five Anthropic rows and grok-4.7", "## 9. Data files", "## 10. CLI",
      "- v1.781 the `anthropic/claude-fable-5.2` row (row P3f, ",
      ["`batch_price_in` 4, `batch_price_out` 20", "`anthropic/claude-fable-5.1` stays"]),
-    ("so until OpenAI rows carry them a batchable task weighs the six at batch rates, the eight others at standard, "
+    ("so until OpenAI rows carry them a batchable task weighs those six at batch rates, the ten others at standard, "
      "one-sided across vendors", "## 9. Data files", "## 10. CLI",
-     "- v1.782 the `openai/gpt-6.2-sol` row (row P3g, ",
-     ["a batchable task's five Anthropic rows and `xai/grok-4.7` are weighed at batch rates against the eight OpenAI "
-      "rows at standard rates", "so across vendors the comparison stays one-sided", "no batch rate, since the page "
-      "does not say how batch meets the 272K tier"]),
+     "- v1.783 the `openai/gpt-6.2-astra` and `openai/gpt-6.1-terra` rows (row P3h, ",
+     ["a batchable task's five Anthropic rows and `xai/grok-4.7` are weighed at batch rates against the ten OpenAI "
+      "rows at standard rates", "so across vendors the comparison stays one-sided", "no batch rate, since neither "
+      "page says how batch meets the 272K tier"]),
     ("(`DESIGN.md` 4.2, 5.2 and 9)", "### 5.2 ", "### 5.3 ", "- v1.771 README batchable task (row BATCH1g, ",
      ["and its one pointer to this file (4.2, 5.2 and 9)"]),
 ]
@@ -157,7 +158,8 @@ def test_select_prices_the_five_rows_at_batch_rates_and_every_other_at_standard(
     by_id = {c.model_id: c for c in for_batch.candidates}
     assert sorted(i for i, c in by_id.items() if c.price_kind == "batch") == BATCH_ROWS
     assert all(c.price_kind == "standard" for i, c in by_id.items() if i not in BATCH_ROWS)
-    assert len(by_id) == len(registry.models) == 14  # 13 from v1.781 (row P3f), 14 from v1.782 (row P3g)
+    assert len(by_id) == len(registry.models) == 16  # 13 from v1.781 (row P3f), 14 from v1.782 (row P3g), 16 from
+    # v1.783 (row P3h)
     for model in registry.models:  # the task's default 1,000 input and 200 output tokens
         batch = model.id in BATCH_ROWS
         assert by_id[model.id].list_cost == pytest.approx(model.cost(1000, 200, batch=batch), rel=1e-12), model.id
@@ -218,15 +220,15 @@ def test_design_5_2_states_v1_771_after_v1_762s_readme_bullet_and_the_changelog_
         assert mine.count(kept) == 1, kept
     assert mine.isascii() and len(mine.encode("utf-8")) <= 6_000
     changelog = read("CHANGELOG.md").rstrip("\n").splitlines()
-    assert changelog[-12].startswith("- v1.771 (2026-12-02): spec, docs and tests (5.2, row BATCH1g, the last part of "
+    assert changelog[-13].startswith("- v1.771 (2026-12-02): spec, docs and tests (5.2, row BATCH1g, the last part of "
                                     "BATCH1). README's production section gains one paragraph, ")
-    assert changelog[-12].endswith(" Every README transcript and evidence file keeps its bytes.")
-    assert changelog[-12].isascii() and len(changelog[-12].encode("utf-8")) <= 600
+    assert changelog[-13].endswith(" Every README transcript and evidence file keeps its bytes.")
+    assert changelog[-13].isascii() and len(changelog[-13].encode("utf-8")) <= 600
     assert sum(line.startswith("- v1.771 ") for line in changelog) == 1
     status = design.splitlines()[2]
     # from v1.772 (row P2c2) its clause was second, right after v1.772's, and from v1.775 (row P2d) it ended the line,
     # v1.770's having left it; from v1.776 (row PRICE2b) it is in CHANGELOG.md alone, so v1.772's ends the line
-    assert status.startswith("Status: v1.782, 2026-12-03 (v1.782, ")
+    assert status.startswith("Status: v1.783, 2026-12-03 (v1.783, ")
     assert "; v1.771, " not in status and "(row BATCH1g)" not in status
-    assert status.endswith("(row BATCH1i); earlier versions are in CHANGELOG.md)")
+    assert status.endswith("(row BATCH1h); earlier versions are in CHANGELOG.md)")
     assert status.isascii()

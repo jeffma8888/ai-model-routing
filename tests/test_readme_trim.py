@@ -966,10 +966,54 @@ ADDED_V1_782 = sum(len(new) - len(old) for old, new in SWAPS_V1_782)  # the cost
 README_SHA256_V1_781 = "f91ff63ca11e298a0682f33661290183961a86830ee31aaa0c96011ed70af46d"  # 148123e's README.md
 
 
+SWAPS_V1_783 = (  # (v1.782's bytes, v1.783's), in README order (row P3h)
+    ("the bundled file gives batch rates on five Anthropic rows and grok-4.7, so until OpenAI rows carry them a "
+     "batchable task weighs the six at batch rates, the eight others at standard",
+     "the bundled file gives batch rates on five Anthropic rows and grok-4.7, so until OpenAI rows carry them a "
+     "batchable task weighs those six at batch rates, the ten others at standard"),
+    ("(vendor list prices, each of the fourteen rows read from its vendor page on 2026-12-03):\n",
+     "(vendor list prices, each of the sixteen rows read from its vendor page on 2026-12-03):\n"),
+    ("| openai/gpt-5.6-luna | 0.000780 | 7.80 |\n",
+     "| openai/gpt-5.6-luna | 0.000780 | 7.80 |\n| openai/gpt-6.1-terra | 0.003750 | 37.50 |\n"),
+    ("| anthropic/claude-fable-5.2 | 0.030000 | 300.00 |\n",
+     "| anthropic/claude-fable-5.2, openai/gpt-6.2-astra | 0.030000 | 300.00 |\n"),
+    ("from `models.json` (all fourteen rows, each read from its vendor page on 2026-12-03), and the three",
+     "from `models.json` (all sixteen rows, each read from its vendor page on 2026-12-03), and the three"),
+    ("| openai/gpt-6.2-sol | openai | 2 / 10 | 1.05M | not listed | not listed | not listed |\n",
+     "| openai/gpt-6.2-sol | openai | 2 / 10 | 1.05M | not listed | not listed | not listed |\n"
+     "| openai/gpt-6.2-astra | openai | 8 / 40 | 1.05M | not listed | not listed | not listed |\n"
+     "| openai/gpt-6.1-terra | openai | 1 / 5 | 1.05M | not listed | not listed | not listed |\n"),
+    ("tier over 272,000 input tokens at 4 in and 15 out\n\nWhat this does and does not tell you:\n",
+     "tier over 272,000 input tokens at 4 in and 15 out\n\n"
+     "- gpt-6.2-astra: prompts over 272K input tokens are billed at 2x input and 1.5x output, and its `models.json` row "
+     "prices them as a tier over 272,000 input tokens at 16 in and 60 out\n\n"
+     "- gpt-6.1-terra: prompts over 272K input tokens are billed at 2x input and 1.5x output, and its `models.json` row "
+     "prices them as a tier over 272,000 input tokens at 2 in and 7.5 out\n\n"
+     "What this does and does not tell you:\n"),
+)
+ADDED_V1_783 = sum(len(new) - len(old) for old, new in SWAPS_V1_783)  # two cost-table names, two rows and two notes
+README_SHA256_V1_782 = "3c0e9ba28df639dbd9ee71f08f26fa486e8dbb6765bd9709c8bfac15a043635c"  # 257d080's README.md
+
+
+def without_v1_783(text):
+    """`text` with v1.782's bytes where v1.783 restated them or added the GPT-6.2 Astra and GPT-6.1 Terra rows (row
+    P3h, SWAPS_V1_783); on the README, v1.782's bytes (README_SHA256_V1_782). A part of the README, such as one
+    paragraph, holds only some of the swaps, so each is undone where it is found, once at most; on the whole README the
+    hash shows all seven were."""
+    for old, new in SWAPS_V1_783:
+        assert text.count(new) <= 1, new
+        if new in text:
+            assert text.count(old) == (1 if new.startswith(old) else 0), new
+            text = text.replace(new, old, 1)
+    return text
+
+
 def without_v1_782(text):
     """`text` with v1.781's bytes where v1.782 restated them or added the GPT-6.2 Sol rows (row P3g, SWAPS_V1_782); on
     the README, v1.781's bytes (README_SHA256_V1_781). A part of the README, such as one paragraph, holds only some of
-    the swaps, so each is undone where it is found, once at most; on the whole README the hash shows all six were."""
+    the swaps, so each is undone where it is found, once at most; on the whole README the hash shows all six were.
+    From v1.783 with v1.782's bytes first (without_v1_783, row P3h)."""
+    text = without_v1_783(text)  # v1.783 (row P3h): v1.782's bytes first
     for old, new in SWAPS_V1_782:
         assert text.count(new) <= 1, new
         if new in text:

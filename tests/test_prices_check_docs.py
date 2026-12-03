@@ -205,10 +205,10 @@ def test_the_packaged_prices_were_each_read_on_2026_12_03():
     # from v1.777 (row P3d, 9 v1.777) every row states its own `price_as_of`, the day its page was read again
     registry = Registry.load(DATA_DIR / "models.json")
     # from v1.781 (row P3f) thirteen rows, the Fable 5.2 row read on 2026-12-03 too, and from v1.782 (row P3g)
-    # fourteen, the GPT-6.2 Sol row read that day as well
-    assert {m.price_as_of for m in registry.models} == {"2026-12-03"} and len(registry.models) == 14
+    # fourteen, the GPT-6.2 Sol row read that day as well, and from v1.783 (row P3h) sixteen, its two rows too
+    assert {m.price_as_of for m in registry.models} == {"2026-12-03"} and len(registry.models) == 16
     assert '"as_of": "2026-10-29"' in (DATA_DIR / "models.json").read_text(encoding="utf-8")
-    assert (DATA_DIR / "models.json").read_text(encoding="utf-8").count('"price_as_of": "2026-12-03"') == 14
+    assert (DATA_DIR / "models.json").read_text(encoding="utf-8").count('"price_as_of": "2026-12-03"') == 16
     # "and none with an end date": no packaged row states `price_valid_until`, so none is `expired` on any day
     assert not any(m.price_valid_until for m in registry.models) and registry.expired_prices(date(2100, 1, 1)) == ()
 
@@ -295,7 +295,7 @@ def test_design_states_v1_731_in_5_2_and_10_and_the_changelog_the_version():
     # v1.742 to v1.738, so v1.737's left too
     clauses = re.findall(r"(?:\(|; )(v1\.\d+), ", status)
     # until v1.750: v1.749 (row CHAIN6c) to v1.745; v1.750 (row DEMO1) to v1.746 until v1.751; from v1.751 (row DOC59a) v1.751 to v1.747; from v1.752 (row DOC59b) v1.752 to v1.748, from v1.753 (row DOC60) v1.753 to v1.749, from v1.754 (row DOC61) v1.754 to v1.750, from v1.755 (row CHAIN7) v1.755 to v1.751 and from v1.756 (row GATE2) v1.756 to v1.752
-    assert clauses == ["v1.782", "v1.781", "v1.780", "v1.779", "v1.778"]
+    assert clauses == ["v1.783", "v1.782", "v1.781", "v1.780", "v1.779"]
 
 
 def test_design_states_v1_733_in_5_2_and_the_section_bytes():

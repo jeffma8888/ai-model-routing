@@ -13,7 +13,7 @@ from datetime import date
 from pathlib import Path
 
 from pinned_registry import PINNED_MODELS
-from test_readme_trim import CUT_V1_773, ADDED_V1_774, ADDED_V1_776, ADDED_V1_781, ADDED_V1_782, README_SHA256_V1_772, without_v1_773
+from test_readme_trim import CUT_V1_773, ADDED_V1_774, ADDED_V1_776, ADDED_V1_781, ADDED_V1_782, ADDED_V1_783, README_SHA256_V1_772, without_v1_773
 
 from model_routing import DATA_DIR, Registry
 
@@ -71,9 +71,11 @@ def test_the_file_keeps_its_version_and_as_of_and_every_other_row_but_its_date()
         "multiplier its page embeds); a tier's batch_price_in and batch_price_out are the batch rates its "
         "page lists for that tier, read on 2026-12-03. ")  # from v1.779 (row BATCH1h), grok's clause from v1.780
     # and fable-5.2's from v1.781 (row P3f), which appends that row, so every row before it is the pinned copy's;
-    # v1.782 (row P3g) appends `openai/gpt-6.2-sol` after it and leaves the note as it was
-    assert [r["id"] for r in now["models"][-2:]] == ["anthropic/claude-fable-5.2", "openai/gpt-6.2-sol"]
-    now["models"] = [{k: v for k, v in r.items() if k != "price_as_of"} for r in now["models"][:-2]]
+    # v1.782 (row P3g) appends `openai/gpt-6.2-sol` after it and leaves the note as it was, and so does v1.783 (row
+    # P3h) with `openai/gpt-6.2-astra` and `openai/gpt-6.1-terra`
+    assert [r["id"] for r in now["models"][-4:]] == ["anthropic/claude-fable-5.2", "openai/gpt-6.2-sol",
+                                                    "openai/gpt-6.2-astra", "openai/gpt-6.1-terra"]
+    now["models"] = [{k: v for k, v in r.items() if k != "price_as_of"} for r in now["models"][:-4]]
     assert (now["version"], now["as_of"]) == ("2026.10.29", "2026-10-29")
     assert [r["id"] for r in now["models"]] == [r["id"] for r in before["models"]]
     for new, old in zip(now["models"], before["models"]):
@@ -179,7 +181,7 @@ def test_the_changelog_line_and_the_status_line_state_v1_773():
     # from v1.774 (row PRICE2a) its clause was second, right after v1.774's, and from v1.777 (row P3d) it ended the
     # line; from v1.778 (row BATCH1i) the Status line keeps five versions and drops it, which CHANGELOG.md keeps
     assert "; v1.773, " not in status
-    assert status.count("(row BATCH1i); earlier versions are in CHANGELOG.md)") == 1 and status.isascii()
+    assert status.count("(row BATCH1h); earlier versions are in CHANGELOG.md)") == 1 and status.isascii()
     assert len(status.encode("utf-8")) <= 6_000
 
 
@@ -192,4 +194,4 @@ def test_the_readme_less_v1_773_is_v1_772s_byte_for_byte():
     assert hashlib.sha256(old.encode("utf-8")).hexdigest() == README_SHA256_V1_772
     assert hashlib.sha256(text.encode("utf-8")).hexdigest() != README_SHA256_V1_772
     # from v1.774 (row PRICE2a) the README holds its four pricing notes, which without_v1_773 takes out first
-    assert len(old.encode("utf-8")) - len(text.encode("utf-8")) == CUT_V1_773 - ADDED_V1_774 - ADDED_V1_776 - ADDED_V1_781 - ADDED_V1_782 and CUT_V1_773 == 163
+    assert len(old.encode("utf-8")) - len(text.encode("utf-8")) == CUT_V1_773 - ADDED_V1_774 - ADDED_V1_776 - ADDED_V1_781 - ADDED_V1_782 - ADDED_V1_783 and CUT_V1_773 == 163

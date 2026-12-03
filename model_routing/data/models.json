@@ -161,6 +161,28 @@
       "source": "https://platform.openai.com/docs/models/gpt-6.2-sol",
       "price_as_of": "2026-12-03",
       "notes": "prompts over 272K input tokens are billed at 2x input and 1.5x output"
+    },
+    {
+      "id": "openai/gpt-6.2-astra",
+      "family": "openai",
+      "price_in": 8,
+      "price_out": 40,
+      "context_window": 1050000,
+      "price_tiers": [{"above_input_tokens": 272000, "price_in": 16, "price_out": 60}],
+      "source": "https://platform.openai.com/docs/models/gpt-6.2-astra",
+      "price_as_of": "2026-12-03",
+      "notes": "prompts over 272K input tokens are billed at 2x input and 1.5x output"
+    },
+    {
+      "id": "openai/gpt-6.1-terra",
+      "family": "openai",
+      "price_in": 1,
+      "price_out": 5,
+      "context_window": 1050000,
+      "price_tiers": [{"above_input_tokens": 272000, "price_in": 2, "price_out": 7.5}],
+      "source": "https://platform.openai.com/docs/models/gpt-6.1-terra",
+      "price_as_of": "2026-12-03",
+      "notes": "prompts over 272K input tokens are billed at 2x input and 1.5x output"
     }
   ]
 }

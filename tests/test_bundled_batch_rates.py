@@ -41,7 +41,8 @@ def test_exactly_the_three_rows_and_from_v1_779_haiku_5_5_carry_batch_rates_at_t
         "anthropic/claude-haiku-5.5": (0.05, 0.25), "xai/grok-4.7": (1.6, 4.8),  # grok from 9 v1.780 (row BATCH1j)
         "anthropic/claude-fable-5.2": (4.0, 20.0)})  # the new row from 9 v1.781 (row P3f, tests/test_fable_5_2_row.py)
     assert all(isinstance(rate, float) for pair in BATCH_RATES for rate in found[pair])
-    assert sum(v == (None, None) for v in found.values()) == len(found) - 6 == 8  # 8 from v1.782 (row P3g), gpt-6.2-sol
+    assert sum(v == (None, None) for v in found.values()) == len(found) - 6 == 10  # 8 from v1.782 (row P3g), gpt-6.2-sol;
+    # 10 from v1.783 (row P3h), gpt-6.2-astra and gpt-6.1-terra
 
 
 def test_each_batch_rate_is_half_the_rows_standard_rate_and_its_source_the_page():
@@ -64,10 +65,11 @@ def test_no_openai_row_carries_one():
     for model in _bundled().models:  # a tiered row may from 4.1 v1.779 (row BATCH1h), and Haiku 5.5's does
         if not model.id.startswith(("anthropic/", "xai/")):  # grok-4.7's does from 9 v1.780 (row BATCH1j)
             assert (model.batch_price_in, model.batch_price_out) == (None, None), model.id
-    assert sum(m.id.startswith("openai/") for m in _bundled().models) == 8  # 8 from v1.782 (row P3g)
+    assert sum(m.id.startswith("openai/") for m in _bundled().models) == 10  # 8 from v1.782 (row P3g), 10 from v1.783
     tiered = sorted(m.id for m in _bundled().models if m.price_tiers)
     assert tiered == ["anthropic/claude-haiku-5.5", "openai/gpt-5.6-luna", "openai/gpt-5.6-sol", "openai/gpt-5.6-terra",
                       "openai/gpt-6-astra", "openai/gpt-6-luna", "openai/gpt-6-sol", "openai/gpt-6.1-sol",
+                      "openai/gpt-6.1-terra", "openai/gpt-6.2-astra",  # the two rows from 9 v1.783 (row P3h)
                       "openai/gpt-6.2-sol",  # the new row from 9 v1.782 (row P3g), with the 272K tier
                       "xai/grok-4.7"]  # four OpenAI rows from v1.774 (row PRICE2a), two more from v1.776 (row PRICE2b)
 
@@ -189,7 +191,8 @@ def test_design_9_states_v1_770():
     assert lines[at + 7].startswith("- v1.780 batch rates on the `xai/grok-4.7` row ")  # from v1.780 (row BATCH1j)
     assert lines[at + 8].startswith("- v1.781 the `anthropic/claude-fable-5.2` row ")  # from v1.781 (row P3f)
     assert lines[at + 9].startswith("- v1.782 the `openai/gpt-6.2-sol` row ")  # from v1.782 (row P3g)
-    assert lines[at + 10].startswith("- `model_routing/data/priors.json`")
+    assert lines[at + 10].startswith("- v1.783 the `openai/gpt-6.2-astra` and `openai/gpt-6.1-terra` rows ")  # v1.783
+    assert lines[at + 11].startswith("- `model_routing/data/priors.json`")
 
 
 def test_the_4_1_and_5_2_sentences_v1_770_amends_stay_as_written():
@@ -204,24 +207,24 @@ def test_the_4_1_and_5_2_sentences_v1_770_amends_stay_as_written():
 
 def test_the_changelog_ends_with_v1_770_and_the_status_line_leads_with_it():
     changelog = CHANGELOG.read_text(encoding="utf-8").splitlines()[:-1]  # from v1.771 (row BATCH1g) one line before the end
-    assert changelog[-12].startswith("- v1.770 (2026-12-02): spec, data and tests (9, row BATCH1c). ")
+    assert changelog[-13].startswith("- v1.770 (2026-12-02): spec, data and tests (9, row BATCH1c). ")
     for words in ("`anthropic/claude-opus-5.5` (2, 10), `anthropic/claude-sonnet-5.5` (1, 5) and "
                   "`anthropic/claude-fable-5.1` (5, 25)", "(row PRICE2)",
                   "so across vendors a batchable task's ranking is one-sided, a stated limit (row BATCH1h)."):
-        assert changelog[-12].count(words) == 1, words
-    assert changelog[-12].endswith("`version` and `as_of` stay; every README transcript, decision and evidence file "
+        assert changelog[-13].count(words) == 1, words
+    assert changelog[-13].endswith("`version` and `as_of` stay; every README transcript, decision and evidence file "
                                   "keeps its bytes.")
-    assert changelog[-12].isascii() and len(changelog[-12].encode("utf-8")) <= 600
+    assert changelog[-13].isascii() and len(changelog[-13].encode("utf-8")) <= 600
     assert sum(line.startswith("- v1.770 ") for line in changelog) == 1
     status = DESIGN.read_text(encoding="utf-8").splitlines()[2]
     # from v1.771 (row BATCH1g) its clause was second, right after v1.771's; from v1.774 (row PRICE2a) it ended the
     # line, and from v1.775 (row P2d) it has left it, so it is in CHANGELOG.md alone and v1.771's ends the line
-    assert status.startswith("Status: v1.782, 2026-12-03 (v1.782, ")
+    assert status.startswith("Status: v1.783, 2026-12-03 (v1.783, ")
     assert "; v1.770, " not in status and "(row BATCH1c)" not in status
-    assert status.endswith("(row BATCH1i); earlier versions are in CHANGELOG.md)")
+    assert status.endswith("(row BATCH1h); earlier versions are in CHANGELOG.md)")
     # v1.765's clause (row BATCH1a) leaves the line for CHANGELOG.md alone, so v1.766's ended it, and from v1.771
     # (row BATCH1g) v1.766's has left it too, so v1.767's ends it
-    assert status.endswith("(row BATCH1i); earlier versions are in CHANGELOG.md)") and "; v1.766, " not in status
+    assert status.endswith("(row BATCH1h); earlier versions are in CHANGELOG.md)") and "; v1.766, " not in status
     assert status.isascii()
 
 

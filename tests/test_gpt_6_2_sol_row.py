@@ -44,8 +44,9 @@ def test_the_row_holds_its_pages_prices_tier_and_window_and_no_batch_rate():
 
 def test_the_row_is_the_files_last_and_gpt_6_1_sol_stays_unchanged():
     ids = [r["id"] for r in _rows()["models"]]
-    assert len(ids) == 14 and len(set(ids)) == 14
-    assert ids[-2:] == ["anthropic/claude-fable-5.2", NEW] and ids.index(OLD) == 4  # every other row keeps its place
+    assert len(ids) == 16 and len(set(ids)) == 16  # from v1.783 (row P3h) GPT-6.2 Astra and GPT-6.1 Terra follow it
+    assert ids[-4:-2] == ["anthropic/claude-fable-5.2", NEW] and ids.index(OLD) == 4  # every other row keeps its place
+    assert ids[-2:] == ["openai/gpt-6.2-astra", "openai/gpt-6.1-terra"]  # v1.783 (row P3h)
     [old] = [r for r in _rows()["models"] if r["id"] == OLD]
     assert (old["price_in"], old["price_out"], old["price_tiers"], old["context_window"]) == (2, 10, [TIER], 1050000)
     assert "batch_price_in" not in old and old["price_as_of"] == "2026-12-03"
@@ -107,11 +108,15 @@ def test_prices_check_lists_no_row_on_the_read_day_and_all_fourteen_after_ninety
         assert code == 0 and out.endswith("\nno stale, undated or expired price\n"), today
     code, out = _prices_check("2027-03-04")
     stale = [line.split()[0] for line in out.splitlines() if line.endswith(" stale")]
-    assert code == 3 and stale == [r["id"] for r in _rows()["models"]] and stale[-1] == NEW and len(stale) == 14
+    assert code == 3 and stale == [r["id"] for r in _rows()["models"]] and stale[-3] == NEW
+    assert len(stale) == 16  # 16 from v1.783 (row P3h), whose two rows follow it
 
 
 def test_the_readme_tables_and_sentences_name_the_row():
-    readme = README.read_text(encoding="utf-8")
+    from test_readme_trim import without_v1_783
+    readme = without_v1_783(README.read_text(encoding="utf-8"))  # v1.783 (row P3h) restated three sentences, two rows
+    assert "| openai/gpt-6.2-sol | openai | 2 / 10 | 1.05M | not listed | not listed | not listed |\n" in README.read_text(
+        encoding="utf-8")
     assert readme.count("| xai/grok-4.7 | 0.006900 | 69.00 |\n| anthropic/claude-sonnet-5.5, openai/gpt-6.1-sol, "
                         "openai/gpt-6-sol, openai/gpt-6.2-sol | 0.007500 | 75.00 |\n| openai/gpt-5.6-terra |") == 1
     assert readme.count("| not listed |\n| openai/gpt-6.2-sol | openai | 2 / 10 | 1.05M | not listed | not listed | "
@@ -129,10 +134,11 @@ def test_the_readme_tables_and_sentences_name_the_row():
 def test_design_and_changelog_state_v1_782():
     design = DESIGN.read_text(encoding="utf-8")
     status = design.splitlines()[2]
-    assert status.startswith("Status: v1.782, 2026-12-03 (v1.782, data, docs and tests: the bundled registry gains "
-                             "`openai/gpt-6.2-sol`, ")
+    assert status.count("(row P3h); v1.782, data, docs and tests: the bundled registry gains "
+                        "`openai/gpt-6.2-sol`, ") == 1  # second from v1.783 (row P3h)
     assert status.count("(row P3g); v1.781, ") == 1 and status.isascii()
-    assert status.endswith("(row BATCH1i); earlier versions are in CHANGELOG.md)") and "; v1.777, " not in status
+    assert status.endswith("(row BATCH1h); earlier versions are in CHANGELOG.md)") and "; v1.777, " not in status
+    # from v1.783 (row P3h) v1.778's clause (row BATCH1i) left it too
     nine = design[design.index("\n## 9. "):design.index("\n## 10. ")]
     [data] = [x for x in nine.splitlines() if x.startswith("- v1.782 the `openai/gpt-6.2-sol` row ")]
     for words in ("marks GPT-6.2 Sol `Latest`", "`Input $2.00`, `Cached input $0.10` and `Output $10.00`",
@@ -150,13 +156,13 @@ def test_design_and_changelog_state_v1_782():
     assert nine.index("- v1.781 the `anthropic/claude-fable-5.2` row ") < nine.index("- v1.782 the `openai/gpt-6.2-sol` row ")
     assert nine.index("- v1.782 the `openai/gpt-6.2-sol` row ") < nine.index("- `model_routing/data/priors.json`: ")
     changelog = CHANGELOG.read_text(encoding="utf-8").splitlines()
-    assert changelog[-1].startswith("- v1.782 (2026-12-03): data, docs and tests (9, row P3g). ")
-    assert changelog[-1].isascii() and len(changelog[-1].encode("utf-8")) <= 600
+    assert changelog[-2].startswith("- v1.782 (2026-12-03): data, docs and tests (9, row P3g). ")  # v1.783 follows
+    assert changelog[-2].isascii() and len(changelog[-2].encode("utf-8")) <= 600
 
 
 def test_the_readme_is_v1_781s_but_for_the_v1_782_swaps():
-    from test_readme_trim import ADDED_V1_782, README_SHA256_V1_781, SWAPS_V1_782, without_v1_782
-    text = README.read_text(encoding="utf-8")
+    from test_readme_trim import ADDED_V1_782, README_SHA256_V1_781, SWAPS_V1_782, without_v1_782, without_v1_783
+    text = without_v1_783(README.read_text(encoding="utf-8"))  # from v1.783 (row P3h): v1.782's README first
     old = without_v1_782(text)
     assert hashlib.sha256(old.encode("utf-8")).hexdigest() == README_SHA256_V1_781
     assert hashlib.sha256(text.encode("utf-8")).hexdigest() != README_SHA256_V1_781

@@ -1,0 +1,210 @@
+"""DESIGN 9 v1.783 (row P3h): the bundled ``openai/gpt-6.2-astra`` and ``openai/gpt-6.1-terra`` rows.
+
+The models' OpenAI pages, read on 2026-12-03, mark GPT-6.2 Astra and GPT-6.1 Terra latest and list 8.00 and 40.00,
+and 1.00 and 5.00, USD per 1M input and output tokens, a 1,050,000-token window each, and input at double and output
+at 1.5 times those rates for a request over 272K input tokens; each batch sentence stands apart from that one. So the
+bundled file gains the two rows as its last, Astra then Terra, after ``openai/gpt-6.2-sol``, so every other row keeps
+its place, each with the tier every other 6.x row carries and no batch rate; ``openai/gpt-6-astra`` and
+``openai/gpt-5.6-terra``, which their pages still price, stay. Hand values for the README cost table's
+``faithfulness_judge`` call (3,000 input and 150 output tokens): Astra 3000 * 8 / 1e6 + 150 * 40 / 1e6 = 0.024 + 0.006
+= 0.03 USD, 300.00 per 10,000 calls, the cost of claude-fable-5.2; Terra 3000 * 1 / 1e6 + 150 * 5 / 1e6 = 0.003 +
+0.00075 = 0.00375, 37.50 per 10,000 calls. Over the tier, 300,000 input and 1,000 output tokens: Astra 300000 * 16 / 1e6
++ 1000 * 60 / 1e6 = 4.8 + 0.06 = 4.86; Terra 300000 * 2 / 1e6 + 1000 * 7.5 / 1e6 = 0.6 + 0.0075 = 0.6075. At 272,000
+input tokens, the tier's bound, the base rates: Astra 272000 * 8 / 1e6 + 1000 * 40 / 1e6 = 2.176 + 0.04 = 2.216; Terra
+272000 * 1 / 1e6 + 1000 * 5 / 1e6 = 0.272 + 0.005 = 0.277.
+"""
+import contextlib
+import hashlib
+import io
+import json
+from pathlib import Path
+
+import pytest
+
+from model_routing import DATA_DIR, Priors, Registry, Router, Stats, Task
+from model_routing.cli import main
+
+ROOT = Path(__file__).resolve().parents[1]
+DESIGN = ROOT / "DESIGN.md"
+CHANGELOG = ROOT / "CHANGELOG.md"
+README = ROOT / "README.md"
+ASTRA = "openai/gpt-6.2-astra"
+TERRA = "openai/gpt-6.1-terra"
+OLD_ASTRA = "openai/gpt-6-astra"
+OLD_TERRA = "openai/gpt-5.6-terra"
+NOTE = "prompts over 272K input tokens are billed at 2x input and 1.5x output"
+
+
+def _rows():
+    return json.loads((DATA_DIR / "models.json").read_text(encoding="utf-8"))
+
+
+def test_each_row_holds_its_pages_prices_tier_and_window_and_no_batch_rate():
+    rows = {r["id"]: r for r in _rows()["models"]}
+    assert rows[ASTRA] == {"id": ASTRA, "family": "openai", "price_in": 8, "price_out": 40, "context_window": 1050000,
+                           "price_tiers": [{"above_input_tokens": 272000, "price_in": 16, "price_out": 60}],
+                           "source": "https://platform.openai.com/docs/models/gpt-6.2-astra",
+                           "price_as_of": "2026-12-03", "notes": NOTE}
+    assert rows[TERRA] == {"id": TERRA, "family": "openai", "price_in": 1, "price_out": 5, "context_window": 1050000,
+                           "price_tiers": [{"above_input_tokens": 272000, "price_in": 2, "price_out": 7.5}],
+                           "source": "https://platform.openai.com/docs/models/gpt-6.1-terra",
+                           "price_as_of": "2026-12-03", "notes": NOTE}
+
+
+def test_the_rows_are_the_files_last_two_and_the_older_astra_and_terra_stay_unchanged():
+    ids = [r["id"] for r in _rows()["models"]]
+    assert len(ids) == 16 and len(set(ids)) == 16
+    assert ids[-3:] == ["openai/gpt-6.2-sol", ASTRA, TERRA]  # every other row keeps its place
+    assert ids.index(OLD_ASTRA) == 6 and ids.index(OLD_TERRA) == 8
+    rows = {r["id"]: r for r in _rows()["models"]}
+    assert (rows[OLD_ASTRA]["price_in"], rows[OLD_ASTRA]["price_out"], rows[OLD_ASTRA]["price_tiers"]) == (
+        10, 50, [{"above_input_tokens": 272000, "price_in": 20, "price_out": 75}])
+    assert (rows[OLD_TERRA]["price_in"], rows[OLD_TERRA]["price_out"], rows[OLD_TERRA]["price_tiers"]) == (
+        2, 12, [{"above_input_tokens": 272000, "price_in": 4, "price_out": 18}])
+    for model_id in (OLD_ASTRA, OLD_TERRA):
+        assert "batch_price_in" not in rows[model_id] and rows[model_id]["price_as_of"] == "2026-12-03"
+        assert rows[model_id]["context_window"] == 1050000
+
+
+def test_the_file_keeps_its_version_dates_and_note():
+    data = _rows()
+    assert (data["version"], data["as_of"]) == ("2026.10.29", "2026-10-29")
+    assert "gpt-6.2" not in data["note"] and "gpt-6.1-terra" not in data["note"]  # neither row has a batch rate
+
+
+def test_each_model_costs_its_hand_values_below_at_and_above_the_tier():
+    registry = Registry.load(DATA_DIR / "models.json")
+    astra, terra = registry.get(ASTRA), registry.get(TERRA)
+    for model in (astra, terra):
+        assert model.context_window == 1_050_000 and model.batch_price_in is None and model.batch_price_out is None
+    assert astra.cost(3000, 150) == pytest.approx(0.03, rel=1e-12) == registry.get("anthropic/claude-fable-5.2").cost(
+        3000, 150)
+    assert terra.cost(3000, 150) == pytest.approx(0.00375, rel=1e-12)
+    assert astra.cost(3000, 150, batch=True) == pytest.approx(0.03, rel=1e-12)  # no batch rate: standard
+    assert terra.cost(3000, 150, batch=True) == pytest.approx(0.00375, rel=1e-12)
+    assert astra.cost(272000, 1000) == pytest.approx(2.216, rel=1e-12)
+    assert terra.cost(272000, 1000) == pytest.approx(0.277, rel=1e-12)
+    assert astra.cost(300000, 1000) == pytest.approx(4.86, rel=1e-12)
+    assert terra.cost(300000, 1000) == pytest.approx(0.6075, rel=1e-12)
+
+
+def _router(counts):
+    stats = Stats()
+    for model_id, successes in counts.items():
+        stats.add("t", model_id, successes, 100)
+    task = Task("t", 0.8, expected_input_tokens=3000, expected_output_tokens=150)
+    return Router(Registry.load(DATA_DIR / "models.json"), {"t": task}, stats)
+
+
+def test_astra_ties_fable_5_2_on_price_so_equal_counts_take_the_lower_id_and_better_counts_take_astra():
+    router = _router({ASTRA: 98, "anthropic/claude-fable-5.2": 98})
+    for flavor in ("cost_effective", "cost_blind"):
+        decision = router.select("t", flavor)
+        assert (decision.primary, *decision.fallbacks) == ("anthropic/claude-fable-5.2", ASTRA), flavor  # 5.3
+    [c] = [c for c in router.select("t", "cost_effective").candidates if c.model_id == ASTRA]
+    assert c.list_cost == pytest.approx(0.03, rel=1e-12)
+    router = _router({ASTRA: 99, "anthropic/claude-fable-5.2": 98})
+    for flavor in ("cost_effective", "cost_blind"):
+        assert router.select("t", flavor).primary == ASTRA, flavor
+
+
+def test_terra_undercuts_the_older_terra_so_only_cost_effective_prefers_it_on_equal_counts():
+    router = _router({TERRA: 98, OLD_TERRA: 98})
+    assert router.select("t", "cost_effective").primary == TERRA  # 0.00375 against 0.0078
+    assert router.select("t", "cost_blind").primary == OLD_TERRA  # cost is zero: the lower ID first (5.3)
+    [c] = [c for c in router.select("t", "cost_effective").candidates if c.model_id == TERRA]
+    assert c.list_cost == pytest.approx(0.00375, rel=1e-12)
+
+
+def test_no_leaderboard_scores_either_new_row_so_a_prior_never_orders_it():
+    priors = Priors.load(DATA_DIR / "priors.json")
+    for category in ("code", "professional_writing", "abstract_reasoning"):
+        assert priors.score(category, ASTRA) is None and priors.score(category, TERRA) is None
+    assert (priors.score("code", OLD_ASTRA), priors.score("code", OLD_TERRA)) == (59.6, 22.73)
+
+
+def _prices_check(today):
+    out = io.StringIO()
+    with contextlib.redirect_stdout(out), contextlib.redirect_stderr(io.StringIO()):
+        code = main(["prices", "--check", "--today", today])
+    return code, out.getvalue()
+
+
+def test_prices_check_lists_no_row_on_the_read_day_and_all_sixteen_after_ninety_days():
+    for today in ("2026-12-03", "2027-03-03"):
+        code, out = _prices_check(today)
+        assert code == 0 and out.endswith("\nno stale, undated or expired price\n"), today
+    code, out = _prices_check("2027-03-04")
+    stale = [line.split()[0] for line in out.splitlines() if line.endswith(" stale")]
+    assert code == 3 and stale == [r["id"] for r in _rows()["models"]] and stale[-2:] == [ASTRA, TERRA]
+    assert len(stale) == 16
+
+
+def test_the_readme_tables_and_sentences_name_the_rows():
+    readme = README.read_text(encoding="utf-8")
+    assert readme.count("| openai/gpt-5.6-luna | 0.000780 | 7.80 |\n| openai/gpt-6.1-terra | 0.003750 | 37.50 |\n"
+                        "| xai/grok-4.7 | 0.006900 | 69.00 |\n") == 1
+    assert readme.count("| openai/gpt-5.6-sol | 0.019500 | 195.00 |\n| anthropic/claude-fable-5.2, openai/gpt-6.2-astra "
+                        "| 0.030000 | 300.00 |\n| anthropic/claude-fable-5.1, openai/gpt-6-astra |") == 1
+    assert readme.count("| not listed |\n| openai/gpt-6.2-astra | openai | 8 / 40 | 1.05M | not listed | not listed | "
+                        "not listed |\n| openai/gpt-6.1-terra | openai | 1 / 5 | 1.05M | not listed | not listed | "
+                        "not listed |\n\n") == 1  # the capability table's last two rows, in file order
+    assert readme.count("each of the sixteen rows read from its vendor page on 2026-12-03") == 1
+    assert readme.count("(all sixteen rows, each read from its vendor page on 2026-12-03)") == 1
+    assert "fourteen rows" not in readme and "thirteen rows" not in readme and "fifteen rows" not in readme
+    assert readme.count("at 4 in and 15 out\n\n- gpt-6.2-astra: prompts over 272K input tokens are billed at 2x input "
+                        "and 1.5x output, and its `models.json` row prices them as a tier over 272,000 input tokens at "
+                        "16 in and 60 out\n\n- gpt-6.1-terra: prompts over 272K input tokens are billed at 2x input and "
+                        "1.5x output, and its `models.json` row prices them as a tier over 272,000 input tokens at 2 in "
+                        "and 7.5 out\n\nWhat this does and does not tell you:\n") == 1  # the last two notes, row order
+    assert readme.count("the bundled file gives batch rates on five Anthropic rows and grok-4.7, so until OpenAI rows "
+                        "carry them a batchable task weighs those six at batch rates, the ten others at standard") == 1
+
+
+def test_design_and_changelog_state_v1_783():
+    design = DESIGN.read_text(encoding="utf-8")
+    status = design.splitlines()[2]
+    assert status.startswith("Status: v1.783, 2026-12-03 (v1.783, data, docs and tests: the bundled registry gains "
+                             "`openai/gpt-6.2-astra` at 8 and 40 and `openai/gpt-6.1-terra` at 1 and 5, ")
+    assert status.count("so it has sixteen rows (row P3h); v1.782, ") == 1 and status.isascii()
+    assert status.endswith("(row BATCH1h); earlier versions are in CHANGELOG.md)") and "; v1.778, " not in status
+    nine = design[design.index("\n## 9. "):design.index("\n## 10. ")]
+    [data] = [x for x in nine.splitlines() if x.startswith("- v1.783 the `openai/gpt-6.2-astra` and "
+                                                           "`openai/gpt-6.1-terra` rows ")]
+    for words in ("read on 2026-12-03, marks its model `Latest`",
+                  "`Input $8.00`, `Cached input $0.40` and `Output $40.00` per 1M tokens",
+                  "`1,050,000 context window`, `922,000 max input tokens` and `128,000 max output tokens`",
+                  "input and cache rates double and output costs 1.5 times the short-context rate for the full request.",
+                  "`Batch costs 50% of Standard rates`",
+                  "`Fast mode costs twice the Standard rate for the same context length.`",
+                  "`Input $1.00`, `Cached input $0.05` and `Output $5.00`",
+                  "`Prompts with more than 272K input tokens are priced at 2x input and cache rates and 1.5x output "
+                  "for the full request.`", "`Batch and Flex prices are 50% lower than Standard`",
+                  "`above_input_tokens` 272000 at 16 and 60 and at 2 and 7.5",
+                  "the fit rule reads the window alone, so the 922,000 of input the Astra page allows is a stated "
+                  "limit, row DOC64", "all sixteen from then, where v1.782 says fourteen",
+                  "`openai/gpt-6-astra` and `openai/gpt-5.6-terra` stay",
+                  "a stated limit until row P3e re-reads the three leaderboards",
+                  "on equal counts both flavors take the lower ID first (5.3), `anthropic/claude-fable-5.2`",
+                  "is priced below every other OpenAI row but the two Luna rows",
+                  "its capability table and its pricing notes gain both last",
+                  "a batchable task's five Anthropic rows and `xai/grok-4.7` are weighed at batch rates against the "
+                  "ten OpenAI rows at standard rates", "Tests: tests/test_gpt_6_2_astra_6_1_terra_rows.py."):
+        assert data.count(words) == 1, words
+    assert data.isascii()
+    assert nine.index("- v1.782 the `openai/gpt-6.2-sol` row ") < nine.index("- v1.783 the `openai/gpt-6.2-astra` ")
+    assert nine.index("- v1.783 the `openai/gpt-6.2-astra` ") < nine.index("- `model_routing/data/priors.json`: ")
+    changelog = CHANGELOG.read_text(encoding="utf-8").splitlines()
+    assert changelog[-1].startswith("- v1.783 (2026-12-03): data, docs and tests (9, row P3h). ")
+    assert changelog[-1].isascii() and len(changelog[-1].encode("utf-8")) <= 600
+
+
+def test_the_readme_is_v1_782s_but_for_the_v1_783_swaps():
+    from test_readme_trim import ADDED_V1_783, README_SHA256_V1_782, SWAPS_V1_783, without_v1_783
+    text = README.read_text(encoding="utf-8")
+    old = without_v1_783(text)
+    assert hashlib.sha256(old.encode("utf-8")).hexdigest() == README_SHA256_V1_782
+    assert hashlib.sha256(text.encode("utf-8")).hexdigest() != README_SHA256_V1_782
+    assert len(text.encode("utf-8")) - len(old.encode("utf-8")) == ADDED_V1_783 == 609 and len(SWAPS_V1_783) == 7
+    for _, new in SWAPS_V1_783:
+        assert text.count(new) == 1, new
