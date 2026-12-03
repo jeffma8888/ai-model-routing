@@ -89,7 +89,8 @@ def test_the_pair_scripts_read_the_dated_registry_whose_rows_stay_untiered():
         with pytest.raises(ValueError, match="or the model has price tiers"):
             note.check_ratio(registry, {"arm": model_id})
     tiered = sorted(m.id for m in registry.models if m.price_tiers)
-    assert tiered == sorted(["anthropic/claude-haiku-5.5", "openai/gpt-6-astra", "xai/grok-4.7", *TIERED, *PAIR])
+    assert tiered == sorted(["anthropic/claude-haiku-5.5", "openai/gpt-6-astra", "xai/grok-4.7", *TIERED, *PAIR,
+                             "openai/gpt-6.2-sol"])  # from v1.782 (row P3g, tests/test_gpt_6_2_sol_row.py)
 
 
 def test_readme_gives_each_tiered_row_a_pricing_note_in_row_order():
@@ -99,10 +100,10 @@ def test_readme_gives_each_tiered_row_a_pricing_note_in_row_order():
     notes = [line.split(":")[0][2:] for line in lines[start + 1:end] if line.startswith("- ")]
     # from v1.776 (row PRICE2b) gpt-6.1-sol and gpt-6-luna too, in the file's row order
     assert notes == ["claude-haiku-5.5", "gpt-6.1-sol", "gpt-6-sol", "gpt-6-astra", "gpt-6-luna", "gpt-5.6-terra",
-                     "gpt-5.6-sol", "gpt-5.6-luna", "grok-4.7"]
+                     "gpt-5.6-sol", "gpt-5.6-luna", "grok-4.7", "gpt-6.2-sol"]  # gpt-6.2-sol from v1.782 (row P3g)
     order = [m.id.split("/")[1] for m in Registry.load(DATA_DIR / "models.json").models if m.price_tiers]
     assert notes == order
-    for model_id, (_, _, tin, tout) in {**TIERED, **PAIR}.items():
+    for model_id, (_, _, tin, tout) in {**TIERED, **PAIR, "openai/gpt-6.2-sol": (2, 10, 4, 15)}.items():
         name = model_id.split("/")[1]
         line = (f"- {name}: {NOTE}, and its `models.json` row prices them as a tier over 272,000 input tokens at "
                 f"{tin} in and {tout} out")
@@ -139,25 +140,25 @@ def test_design_and_changelog_state_v1_774():
 def test_without_v1_774_puts_back_v1_773s_readme():
     import hashlib
 
-    from test_readme_trim import ADDED_V1_774, ADDED_V1_776, ADDED_V1_781, README_SHA256_V1_773, without_v1_774
+    from test_readme_trim import ADDED_V1_774, ADDED_V1_776, ADDED_V1_781, ADDED_V1_782, README_SHA256_V1_773, without_v1_774
     text = (ROOT / "README.md").read_text(encoding="utf-8")
     old = without_v1_774(text)
     assert hashlib.sha256(old.encode("utf-8")).hexdigest() == README_SHA256_V1_773
     # from v1.776 (row PRICE2b) without_v1_774 takes out v1.776's two notes first
-    assert len(text.encode("utf-8")) - len(old.encode("utf-8")) == ADDED_V1_774 + ADDED_V1_776 + ADDED_V1_781 and ADDED_V1_774 > 0
+    assert len(text.encode("utf-8")) - len(old.encode("utf-8")) == ADDED_V1_774 + ADDED_V1_776 + ADDED_V1_781 + ADDED_V1_782 and ADDED_V1_774 > 0
 
 
 def test_without_v1_776_puts_back_v1_775s_readme():
     import hashlib
 
-    from test_readme_trim import ADDED_V1_776, ADDED_V1_781, NOTE_V1_774, README_SHA256_V1_775, without_v1_776
+    from test_readme_trim import ADDED_V1_776, ADDED_V1_781, ADDED_V1_782, NOTE_V1_774, README_SHA256_V1_775, without_v1_776
     text = (ROOT / "README.md").read_text(encoding="utf-8")
     old = without_v1_776(text)
     assert hashlib.sha256(old.encode("utf-8")).hexdigest() == README_SHA256_V1_775
     # two notes, each a line and a blank line: "- gpt-6.1-sol: " and "- gpt-6-luna: ", the shared words, the rates
     by_hand = (len("- gpt-6.1-sol: ") + len(NOTE_V1_774) + len("4 in and 15 out") + 2
                + len("- gpt-6-luna: ") + len(NOTE_V1_774) + len("0.2 in and 0.75 out") + 2)
-    assert len(text.encode("utf-8")) - len(old.encode("utf-8")) - ADDED_V1_781 == ADDED_V1_776 == by_hand  # v1.781 (row P3f)
+    assert len(text.encode("utf-8")) - len(old.encode("utf-8")) - ADDED_V1_781 - ADDED_V1_782 == ADDED_V1_776 == by_hand  # v1.781 (row P3f)
 
 
 def test_design_and_changelog_state_v1_776():
@@ -179,14 +180,14 @@ def test_design_and_changelog_state_v1_776():
     assert bullet.isascii() and "\u2014" not in bullet and "\u2013" not in bullet
     status = lines[2]
     # from v1.777 (row P3d) its clause is second, right after v1.777's
-    assert status.startswith("Status: v1.781, 2026-12-03 (v1.781, ")
+    assert status.startswith("Status: v1.782, 2026-12-03 (v1.782, ")
     assert "; v1.776, " not in status  # its clause left the line at v1.781 (row P3f), five later versions before it
-    assert status.endswith("(row P3d); earlier versions are in CHANGELOG.md)")  # v1.775's left it at v1.780
+    assert status.endswith("(row BATCH1i); earlier versions are in CHANGELOG.md)")  # v1.775's left it at v1.780
     assert "; v1.775, " not in status and len(status.encode("utf-8")) <= 6_000
     changelog = (ROOT / "CHANGELOG.md").read_text(encoding="utf-8").splitlines()
-    assert changelog[-6].startswith("- v1.776 (2026-12-02): data, docs and tests (9, row PRICE2, part PRICE2b, the last "
+    assert changelog[-7].startswith("- v1.776 (2026-12-02): data, docs and tests (9, row PRICE2, part PRICE2b, the last "
                                     "part of PRICE2). ")
-    assert changelog[-7].startswith("- v1.775 (") and sum(x.startswith("- v1.776 (") for x in changelog) == 1
+    assert changelog[-8].startswith("- v1.775 (") and sum(x.startswith("- v1.776 (") for x in changelog) == 1
     for words in ("(4 and 15, 0.2 and 0.75)", "read on 2026-12-02", "so no registry-pair number moves"):
-        assert changelog[-6].count(words) == 1, words
-    assert changelog[-6].isascii() and len(changelog[-6].encode("utf-8")) <= 600
+        assert changelog[-7].count(words) == 1, words
+    assert changelog[-7].isascii() and len(changelog[-7].encode("utf-8")) <= 600

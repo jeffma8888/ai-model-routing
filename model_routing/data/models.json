@@ -150,6 +150,17 @@
       "context_window": 1000000,
       "source": "https://platform.claude.com/docs/en/about-claude/pricing",
       "price_as_of": "2026-12-03"
+    },
+    {
+      "id": "openai/gpt-6.2-sol",
+      "family": "openai",
+      "price_in": 2,
+      "price_out": 10,
+      "context_window": 1050000,
+      "price_tiers": [{"above_input_tokens": 272000, "price_in": 4, "price_out": 15}],
+      "source": "https://platform.openai.com/docs/models/gpt-6.2-sol",
+      "price_as_of": "2026-12-03",
+      "notes": "prompts over 272K input tokens are billed at 2x input and 1.5x output"
     }
   ]
 }

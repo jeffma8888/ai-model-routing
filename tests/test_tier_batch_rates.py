@@ -183,7 +183,8 @@ def test_the_five_anthropic_rows_and_grok_carry_batch_rates_and_no_openai_row_do
     assert sorted(i for i, has in found.items() if has) == [
         "anthropic/claude-fable-5.1", "anthropic/claude-fable-5.2", HAIKU, "anthropic/claude-opus-5.5",
         "anthropic/claude-sonnet-5.5", GROK]
-    assert len(found) == 13 and sum(found.values()) == 6  # v1.781 (row P3f): the Fable 5.2 row, batch rates and all
+    assert len(found) == 14 and sum(found.values()) == 6  # v1.781 (row P3f): the Fable 5.2 row, batch rates and all;
+    # v1.782 (row P3g): the GPT-6.2 Sol row, without
     assert not [i for i, has in found.items() if has and i.startswith("openai/")]
 
 
@@ -226,9 +227,9 @@ def test_select_prices_grok_at_its_batch_rates_at_and_over_its_threshold():  # 9
 def test_design_and_changelog_state_v1_779():
     design = DESIGN.read_text(encoding="utf-8")
     lines = design.splitlines()
-    assert lines[2].startswith("Status: v1.781, 2026-12-03 (v1.781, ")  # from v1.780 (row BATCH1j) v1.779's is second
+    assert lines[2].startswith("Status: v1.782, 2026-12-03 (v1.782, ")  # from v1.780 (row BATCH1j) v1.779's is second
     assert lines[2].count("; v1.779, spec, code, data, docs and tests: ") == 1 and lines[2].isascii()
-    assert lines[2].endswith("(row P3d); earlier versions are in CHANGELOG.md)")  # v1.776's ends it from v1.780
+    assert lines[2].endswith("(row BATCH1i); earlier versions are in CHANGELOG.md)")  # v1.776's ends it from v1.780
     four_one = design[design.index("\n### 4.1 "):design.index("\n### 4.2 ")]
     [bullet] = [x for x in four_one.splitlines() if x.startswith("- v1.779 batch rates beside a price tier ")]
     for words in ("`batch_price_in: float | None = None` and then `batch_price_out: float | None = None`",
@@ -246,8 +247,8 @@ def test_design_and_changelog_state_v1_779():
         assert data.count(words) == 1, words
     assert bullet.isascii() and data.isascii()
     changelog = CHANGELOG.read_text(encoding="utf-8").splitlines()
-    assert changelog[-3].startswith("- v1.779 (2026-12-03): spec, code, data, docs and tests (4.1, 9, row BATCH1h). ")
-    assert changelog[-3].isascii() and len(changelog[-3].encode("utf-8")) <= 600  # from v1.780 one from the end
+    assert changelog[-4].startswith("- v1.779 (2026-12-03): spec, code, data, docs and tests (4.1, 9, row BATCH1h). ")
+    assert changelog[-4].isascii() and len(changelog[-4].encode("utf-8")) <= 600  # from v1.780 one from the end
 
 
 def test_design_and_changelog_state_v1_780():  # row BATCH1j
@@ -271,5 +272,5 @@ def test_design_and_changelog_state_v1_780():  # row BATCH1j
     assert data.isascii()
     assert nine.index("- v1.779 batch rates on a tiered row ") < nine.index("- v1.780 batch rates on the ")
     changelog = CHANGELOG.read_text(encoding="utf-8").splitlines()
-    assert changelog[-2].startswith("- v1.780 (2026-12-03): data, docs and tests (9, row BATCH1j). ")
-    assert changelog[-2].isascii() and len(changelog[-2].encode("utf-8")) <= 600
+    assert changelog[-3].startswith("- v1.780 (2026-12-03): data, docs and tests (9, row BATCH1j). ")
+    assert changelog[-3].isascii() and len(changelog[-3].encode("utf-8")) <= 600

@@ -47,10 +47,12 @@ openai/gpt-5.6-sol           openai     0/0       0.000       standard    0.0195
 openai/gpt-5.6-luna          openai     0/0       0.000       standard    0.000780   0.000780      insufficient_samples
 xai/grok-4.7                 xai        0/0       0.000       batch       0.005520   0.005520      insufficient_samples
 anthropic/claude-fable-5.2   anthropic  0/0       0.000       batch       0.015000   0.015000      insufficient_samples
+openai/gpt-6.2-sol           openai     0/0       0.000       standard    0.007500   0.007500      insufficient_samples
 """
 
 # the bytes `select probe_std` printed at 9caf8fa (v1.777), before the column existed, with from v1.781 (row P3f) the
-# Fable 5.2 row's line, 3000 * 8 / 1e6 + 150 * 40 / 1e6 = 0.03
+# Fable 5.2 row's line, 3000 * 8 / 1e6 + 150 * 40 / 1e6 = 0.03, and from v1.782 (row P3g) the GPT-6.2 Sol row's,
+# 3000 * 2 / 1e6 + 150 * 10 / 1e6 = 0.0075
 STANDARD_REFUSED = """\
 error: no model clears the bar 0.85 for task 'probe_std'
 model                        family     measured  quality_lb  list_cost  routing_cost  reason
@@ -68,6 +70,7 @@ openai/gpt-5.6-sol           openai     0/0       0.000       0.019500   0.01950
 openai/gpt-5.6-luna          openai     0/0       0.000       0.000780   0.000780      insufficient_samples
 xai/grok-4.7                 xai        0/0       0.000       0.006900   0.006900      insufficient_samples
 anthropic/claude-fable-5.2   anthropic  0/0       0.000       0.030000   0.030000      insufficient_samples
+openai/gpt-6.2-sol           openai     0/0       0.000       0.007500   0.007500      insufficient_samples
 """
 
 # sha256 of what each printed at 9caf8fa (v1.777): `select probe_std` chosen (stdout), `select probe --json`
@@ -76,10 +79,12 @@ anthropic/claude-fable-5.2   anthropic  0/0       0.000       0.030000   0.03000
 # From v1.781 (row P3f) each output ends its candidates with the Fable 5.2 row, the file's last, and nothing else
 # moves: on 0a7510f's models.json each output still gives v1.780's pin (282bf74b..., 8148b7ec..., 582162a2...,
 # 28c8bdef...)
-STANDARD_CHOSEN_SHA256 = "f247546ecfa310ad1edb845610fbf60ed1ae93c1efb26b09d0d236d5f7e3f6de"
-BATCH_JSON_SHA256 = "4005966f8efe291e686960d751cb8f7cb1826f3f654eef54fdc3303d911d9738"  # Haiku 5.5 from v1.779, grok from v1.780
-BLIND_REFUSED_SHA256 = "88541e6aa15bd299f6bba77776d15dba58ab76308b29369bea43e3f2c692cacf"
-DELEGATE_REFUSED_SHA256 = "dfc6675e88996d5804de996de777a307c2ea16994cd971b5fdf772a5b87043ef"
+# From v1.782 (row P3g) each ends them with the GPT-6.2 Sol row, now the file's last, and nothing else moves: on
+# 148123e's models.json each output still gives v1.781's pin (f247546e..., 4005966f..., 88541e6a..., dfc6675e...)
+STANDARD_CHOSEN_SHA256 = "7fcbc57573dc0b21b5e38fda37154e5a7b2df8db516a1f4a944fcdafc4e1a069"
+BATCH_JSON_SHA256 = "9e5c1a268cc62c5ed5e5ed6d79220d0f6b0447015a3efbce76cec5a85870c1f4"  # Haiku 5.5 from v1.779, grok from v1.780
+BLIND_REFUSED_SHA256 = "28ce936a10824a98ee5d0aeaaf66054c8c4d229d229a6d358acec20cf2d40bb5"
+DELEGATE_REFUSED_SHA256 = "0b4bebfb8a28e0e7bf22f33151352197ead3041f03c46fb1c0bccfac3512a895"
 
 
 @pytest.fixture
@@ -123,7 +128,7 @@ def test_a_batchable_refusal_names_batch_on_the_five_rows_and_standard_on_the_ot
     code, out, err = _run(capsys, ["select", "probe", *files["tasks"], *files["empty"]])
     assert (code, out, err) == (3, "", BATCH_REFUSED)
     kinds = _kinds(err)
-    assert len(kinds) == 13 and [m for m, k in kinds.items() if k == "batch"] == list(BATCH_ROWS)  # 13 from v1.781
+    assert len(kinds) == 14 and [m for m, k in kinds.items() if k == "batch"] == list(BATCH_ROWS)  # 14 from v1.782
     assert set(kinds.values()) == {"batch", "standard"}
 
 
@@ -260,8 +265,8 @@ def test_design_9_restates_v1_770s_no_cli_clause_right_after_v1_777():
 def test_the_status_line_and_changelog_lead_with_v1_778():
     status = DESIGN.read_text(encoding="utf-8").split("\n")[2]
     # from v1.779 (row BATCH1h) its clause is second, right after v1.779's
-    assert status.startswith("Status: v1.781, 2026-12-03 (v1.781, ")
+    assert status.startswith("Status: v1.782, 2026-12-03 (v1.782, ")
     assert status.count("; v1.778, spec, code and tests: ") == 1  # review iter-666 should-fix 2
-    assert status.endswith("(row P3d); earlier versions are in CHANGELOG.md)")  # v1.773's clause dropped
-    assert CHANGELOG.read_text(encoding="utf-8").split("\n")[-5].startswith(  # from v1.781 (row P3f) one further
+    assert status.endswith("(row BATCH1i); earlier versions are in CHANGELOG.md)")  # v1.773's clause dropped
+    assert CHANGELOG.read_text(encoding="utf-8").split("\n")[-6].startswith(  # from v1.781 (row P3f) and v1.782 (row P3g) one further each
         "- v1.778 (2026-12-03): spec, code and tests (9, 10, row BATCH1i). On a `batchable` task under `cost_effective`, ")

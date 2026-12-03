@@ -101,12 +101,13 @@ def test_the_capability_table_states_each_models_family_prices_and_context():
 def test_the_dating_sentences_name_both_days():
     text = section()
     # v1.773's two days until v1.777 (row P3d, 10 v1.777), which reads every row again on 2026-12-03
-    # from v1.781 (row P3f) the two sentences count thirteen rows, the Fable 5.2 row read on 2026-12-03 too
-    assert text.count("(vendor list prices, each of the thirteen rows read from its vendor page on 2026-12-03):") == 1
-    assert text.count("context windows from `models.json` (all thirteen rows, each read from its vendor page on "
+    # from v1.781 (row P3f) the two sentences count thirteen rows, the Fable 5.2 row read on 2026-12-03 too, and from
+    # v1.782 (row P3g) fourteen, the GPT-6.2 Sol row read that day as well
+    assert text.count("(vendor list prices, each of the fourteen rows read from its vendor page on 2026-12-03):") == 1
+    assert text.count("context windows from `models.json` (all fourteen rows, each read from its vendor page on "
                       "2026-12-03), and") == 1
     registry = packaged()
-    assert {m.price_as_of for m in registry.models} == {"2026-12-03"} and len(registry.models) == 13
+    assert {m.price_as_of for m in registry.models} == {"2026-12-03"} and len(registry.models) == 14
 
 
 def test_the_helpers_read_the_formats_the_tables_use():

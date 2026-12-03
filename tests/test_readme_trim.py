@@ -943,10 +943,47 @@ ADDED_V1_781 = sum(len(new) - len(old) for old, new in SWAPS_V1_781)  # the two 
 README_SHA256_V1_780 = "5c200ac44a7117444cc70a4d1d11e75cde1064ccd352be2fcdf64399acdcdb71"  # 0a7510f's README.md
 
 
+SWAPS_V1_782 = (  # (v1.781's bytes, v1.782's), in README order (row P3g)
+    ("the bundled file gives batch rates on five Anthropic rows and grok-4.7, so until OpenAI rows carry them a "
+     "batchable task weighs the six at batch rates, the seven others at standard",
+     "the bundled file gives batch rates on five Anthropic rows and grok-4.7, so until OpenAI rows carry them a "
+     "batchable task weighs the six at batch rates, the eight others at standard"),
+    ("(vendor list prices, each of the thirteen rows read from its vendor page on 2026-12-03):\n",
+     "(vendor list prices, each of the fourteen rows read from its vendor page on 2026-12-03):\n"),
+    ("| anthropic/claude-sonnet-5.5, openai/gpt-6.1-sol, openai/gpt-6-sol | 0.007500 | 75.00 |\n",
+     "| anthropic/claude-sonnet-5.5, openai/gpt-6.1-sol, openai/gpt-6-sol, openai/gpt-6.2-sol | 0.007500 | 75.00 |\n"),
+    ("from `models.json` (all thirteen rows, each read from its vendor page on 2026-12-03), and the three",
+     "from `models.json` (all fourteen rows, each read from its vendor page on 2026-12-03), and the three"),
+    ("| anthropic/claude-fable-5.2 | anthropic | 8 / 40 | 1M | not listed | not listed | not listed |\n",
+     "| anthropic/claude-fable-5.2 | anthropic | 8 / 40 | 1M | not listed | not listed | not listed |\n"
+     "| openai/gpt-6.2-sol | openai | 2 / 10 | 1.05M | not listed | not listed | not listed |\n"),
+    ("input tokens\n\nWhat this does and does not tell you:\n",
+     "input tokens\n\n- gpt-6.2-sol: prompts over 272K input tokens are billed at 2x input and 1.5x output, and its "
+     "`models.json` row prices them as a tier over 272,000 input tokens at 4 in and 15 out\n\n"
+     "What this does and does not tell you:\n"),
+)
+ADDED_V1_782 = sum(len(new) - len(old) for old, new in SWAPS_V1_782)  # the cost-table name, two rows and a note
+README_SHA256_V1_781 = "f91ff63ca11e298a0682f33661290183961a86830ee31aaa0c96011ed70af46d"  # 148123e's README.md
+
+
+def without_v1_782(text):
+    """`text` with v1.781's bytes where v1.782 restated them or added the GPT-6.2 Sol rows (row P3g, SWAPS_V1_782); on
+    the README, v1.781's bytes (README_SHA256_V1_781). A part of the README, such as one paragraph, holds only some of
+    the swaps, so each is undone where it is found, once at most; on the whole README the hash shows all six were."""
+    for old, new in SWAPS_V1_782:
+        assert text.count(new) <= 1, new
+        if new in text:
+            assert text.count(old) == (1 if new.startswith(old) else 0), new
+            text = text.replace(new, old, 1)
+    return text
+
+
 def without_v1_781(text):
     """`text` with v1.780's bytes where v1.781 restated them or added the Fable 5.2 rows (row P3f, SWAPS_V1_781); on
     the README, v1.780's bytes (README_SHA256_V1_780). A part of the README, such as one paragraph, holds only some of
-    the swaps, so each is undone where it is found, once at most; on the whole README the hash shows all five were."""
+    the swaps, so each is undone where it is found, once at most; on the whole README the hash shows all five were.
+    From v1.782 with v1.781's bytes first (without_v1_782, row P3g)."""
+    text = without_v1_782(text)  # v1.782 (row P3g): v1.781's bytes first
     for old, new in SWAPS_V1_781:
         assert text.count(new) <= 1, new
         if new in text:
