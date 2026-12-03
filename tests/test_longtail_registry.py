@@ -131,9 +131,9 @@ def test_the_spec_states_it():
         assert phrase in bullets[0], phrase
     changelog = CHANGELOG.read_text(encoding="utf-8").splitlines()
     assert sum(line.startswith("- v1.772 ") for line in changelog) == 1
-    assert changelog[-4].startswith("- v1.772 (2026-12-02): spec, data, code, docs and tests (12.22, 12.25, 12.26, "
+    assert changelog[-5].startswith("- v1.772 (2026-12-02): spec, data, code, docs and tests (12.22, 12.25, 12.26, "
                                     "13.18, row P2c, part P2c2). ")
     # from v1.773 (row P2c3) its clause is second, right after v1.773's
-    assert design.splitlines()[2].startswith("Status: v1.775, 2026-12-02 (v1.775, ")
+    assert design.splitlines()[2].startswith("Status: v1.776, 2026-12-02 (v1.776, ")
     assert design.splitlines()[2].count("(row P2c3); v1.772, spec, data, code, docs and tests: "
                                         "the Longtail-SWE converter and its delegation results read ") == 1

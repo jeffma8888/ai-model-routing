@@ -50,7 +50,9 @@
       "price_in": 2,
       "price_out": 10,
       "context_window": 1050000,
-      "source": "https://platform.openai.com/docs/models/gpt-6.1-sol"
+      "price_tiers": [{"above_input_tokens": 272000, "price_in": 4, "price_out": 15}],
+      "source": "https://platform.openai.com/docs/models/gpt-6.1-sol",
+      "notes": "prompts over 272K input tokens are billed at 2x input and 1.5x output"
     },
     {
       "id": "openai/gpt-6-sol",
@@ -78,7 +80,9 @@
       "price_in": 0.1,
       "price_out": 0.5,
       "context_window": 1050000,
-      "source": "https://platform.openai.com/docs/models/gpt-6-luna"
+      "price_tiers": [{"above_input_tokens": 272000, "price_in": 0.2, "price_out": 0.75}],
+      "source": "https://platform.openai.com/docs/models/gpt-6-luna",
+      "notes": "prompts over 272K input tokens are billed at 2x input and 1.5x output"
     },
     {
       "id": "openai/gpt-5.6-terra",

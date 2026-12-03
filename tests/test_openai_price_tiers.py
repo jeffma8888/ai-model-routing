@@ -1,4 +1,4 @@
-"""DESIGN 9 v1.774 (row PRICE2, part PRICE2a): the 272K tier on four bundled OpenAI rows.
+"""DESIGN 9 v1.774 and v1.776 (row PRICE2, parts PRICE2a and PRICE2b): the 272K tier on the six bundled OpenAI rows.
 
 The pages of `openai/gpt-6-sol`, `openai/gpt-5.6-terra`, `openai/gpt-5.6-sol` and `openai/gpt-5.6-luna`, read on
 2026-12-02, price a prompt of more than 272K input tokens at 2x input and 1.5x output for the full request, so each
@@ -6,6 +6,8 @@ row carries one tier over 272,000 input tokens at those rates, as `openai/gpt-6-
 `openai/gpt-6.1-sol` and `openai/gpt-6-luna` rows, whose pages state the same tier, stay untiered: the registry-pair
 delegation results and research note refuse a tiered model and read them from the bundled file through v1.774, and
 from v1.775 (12.23, row P2d) from `evidence/registry-pair/registry.json`, so row PRICE2b may tier the bundled rows.
+From v1.776 (row PRICE2b) they carry the same tier by their pages' words, read on 2026-12-02, while the dated registry's
+two rows stay untiered, so the pair's checks still pass and no registry-pair number moves.
 """
 
 import importlib.util
@@ -26,16 +28,19 @@ BY_HAND = {"openai/gpt-6-sol": (0.554, 1.103004),          # (544,000 + 10,000) 
            "openai/gpt-5.6-terra": (0.556, 1.106004),      # (544,000 + 12,000) / 1e6; (1,088,004 + 18,000) / 1e6
            "openai/gpt-5.6-sol": (1.39, 2.76501),          # (1,360,000 + 30,000) / 1e6; (2,720,010 + 45,000) / 1e6
            "openai/gpt-5.6-luna": (0.0556, 0.1106004)}     # (54,400 + 1,200) / 1e6; (108,800.4 + 1,800) / 1e6
-UNTIERED_PAIR = ("openai/gpt-6.1-sol", "openai/gpt-6-luna")
+# v1.776 (row PRICE2b): the registry pair's two rows, the same 2x and 1.5x over 272K
+PAIR = {"openai/gpt-6.1-sol": (2, 10, 4, 15), "openai/gpt-6-luna": (0.1, 0.5, 0.2, 0.75)}
+PAIR_BY_HAND = {"openai/gpt-6.1-sol": (0.554, 1.103004),     # (544,000 + 10,000) / 1e6; (1,088,004 + 15,000) / 1e6
+                "openai/gpt-6-luna": (0.0277, 0.0551502)}    # (27,200 + 500) / 1e6; (54,400.2 + 750) / 1e6
 
 
 def raw_rows():
     return {row["id"]: row for row in json.loads((DATA_DIR / "models.json").read_text(encoding="utf-8"))["models"]}
 
 
-def test_the_four_rows_carry_their_pages_tier_and_gpt_6_astras_notes():
+def test_the_six_rows_carry_their_pages_tier_and_gpt_6_astras_notes():
     rows = raw_rows()
-    for model_id, (pin, pout, tin, tout) in TIERED.items():
+    for model_id, (pin, pout, tin, tout) in {**TIERED, **PAIR}.items():
         row = rows[model_id]
         assert (row["price_in"], row["price_out"]) == (pin, pout), model_id
         assert row["price_tiers"] == [{"above_input_tokens": 272000, "price_in": tin, "price_out": tout}], model_id
@@ -50,31 +55,40 @@ def test_the_four_rows_carry_their_pages_tier_and_gpt_6_astras_notes():
 
 def test_each_tier_by_hand_at_272000_and_272001_input_tokens():
     registry = Registry.load(DATA_DIR / "models.json")
-    for model_id, (at, over) in BY_HAND.items():
+    for model_id, (at, over) in {**BY_HAND, **PAIR_BY_HAND}.items():
         model = registry.get(model_id)
         assert model.cost(272_000, 1_000) == pytest.approx(at, rel=1e-12), model_id
         assert model.cost(272_001, 1_000) == pytest.approx(over, rel=1e-12), model_id
         # the base cost stays linear at the base prices over the threshold (4.1 v1.212)
-        pin, pout = TIERED[model_id][:2]
+        pin, pout = {**TIERED, **PAIR}[model_id][:2]
         assert model.base_cost(272_001, 1_000) == pytest.approx((272_001 * pin + 1_000 * pout) / 1e6, rel=1e-12)
         assert model.batch_price_in is None and model.batch_price_out is None  # 4.1 v1.765: none beside a tier
 
 
-def test_the_registry_pair_rows_stay_untiered_and_the_pair_scripts_read_the_dated_registry():
+def test_the_pair_scripts_read_the_dated_registry_whose_rows_stay_untiered():
     """Why PRICE2b waited for P2d: both pair scripts refuse a tiered model and read these rows from the bundled file
-    through v1.774; from v1.775 (row P2d) they read `evidence/registry-pair/registry.json`, whose rows pass."""
-    rows = raw_rows()
+    through v1.774; from v1.775 (row P2d) they read `evidence/registry-pair/registry.json`, whose rows pass, so from
+    v1.776 (row PRICE2b) the bundled rows carry their tier, which both checks would refuse."""
     registry = Registry.load(DATA_DIR / "models.json")
     spec = importlib.util.spec_from_file_location("rpd_results", ROOT / "evidence" / "registry-pair-delegation" / "results.py")
     results = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(results)
     assert results.REGISTRY.resolve() == (ROOT / "evidence" / "registry-pair" / "registry.json").resolve()
     dated = Registry.load(results.REGISTRY)
-    for model_id in UNTIERED_PAIR:  # untiered in the bundled file until row PRICE2b
-        assert "price_tiers" not in rows[model_id] and "notes" not in rows[model_id], model_id
+    spec = importlib.util.spec_from_file_location("rpd_note", ROOT / "research" / "registry_pair_delegation.py")
+    note = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(note)
+    ids = {"cheap": "openai/gpt-6-luna", "strong": "openai/gpt-6.1-sol"}
+    note.check_ratio(dated, ids)
+    for model_id in PAIR:
+        assert not dated.get(model_id).price_tiers, model_id
         results._check_ratio(dated.get(model_id))
+        with pytest.raises(ValueError, match="or the model has price tiers"):
+            results._check_ratio(registry.get(model_id))
+        with pytest.raises(ValueError, match="or the model has price tiers"):
+            note.check_ratio(registry, {"arm": model_id})
     tiered = sorted(m.id for m in registry.models if m.price_tiers)
-    assert tiered == sorted(["anthropic/claude-haiku-5.5", "openai/gpt-6-astra", "xai/grok-4.7", *TIERED])
+    assert tiered == sorted(["anthropic/claude-haiku-5.5", "openai/gpt-6-astra", "xai/grok-4.7", *TIERED, *PAIR])
 
 
 def test_readme_gives_each_tiered_row_a_pricing_note_in_row_order():
@@ -82,11 +96,12 @@ def test_readme_gives_each_tiered_row_a_pricing_note_in_row_order():
     start = next(i for i, line in enumerate(lines) if line.startswith("Pricing notes (a row's `price_tiers`"))
     end = lines.index("What this does and does not tell you:", start)
     notes = [line.split(":")[0][2:] for line in lines[start + 1:end] if line.startswith("- ")]
-    assert notes == ["claude-haiku-5.5", "gpt-6-sol", "gpt-6-astra", "gpt-5.6-terra", "gpt-5.6-sol", "gpt-5.6-luna",
-                     "grok-4.7"]
+    # from v1.776 (row PRICE2b) gpt-6.1-sol and gpt-6-luna too, in the file's row order
+    assert notes == ["claude-haiku-5.5", "gpt-6.1-sol", "gpt-6-sol", "gpt-6-astra", "gpt-6-luna", "gpt-5.6-terra",
+                     "gpt-5.6-sol", "gpt-5.6-luna", "grok-4.7"]
     order = [m.id.split("/")[1] for m in Registry.load(DATA_DIR / "models.json").models if m.price_tiers]
     assert notes == order
-    for model_id, (_, _, tin, tout) in TIERED.items():
+    for model_id, (_, _, tin, tout) in {**TIERED, **PAIR}.items():
         name = model_id.split("/")[1]
         line = (f"- {name}: {NOTE}, and its `models.json` row prices them as a tier over 272,000 input tokens at "
                 f"{tin} in and {tout} out")
@@ -101,14 +116,19 @@ def test_design_and_changelog_state_v1_774():
                   "for the full request` (gpt-6-sol)",
                   "`Prompts with >272K input tokens are priced at 2x input and 1.5x output for the full request` (the "
                   "three GPT-5.6 pages)", "4 and 15, 4 and 18, 10 and 45, and 0.4 and 1.8",
-                  f"with gpt-6-astra's `notes`, `{NOTE}`", "(rows P2d and PRICE2b)",
+                  f"with gpt-6-astra's `notes`, `{NOTE}`",
+                  # `so their tier waits for ... (rows P2d and PRICE2b)` until v1.776 (row PRICE2b)
+                  "so their tier waited for the pair's own dated registry (rows P2d and PRICE2b; their tier from "
+                  "v1.776, below)",
                   "every README transcript, decision and results file keeps its bytes",
                   "Tests: tests/test_openai_price_tiers.py"):
         assert bullet.count(words) == 1, words
     assert bullet.isascii()
-    assert design.count("a tier their rows did not carry to v1.773 (row PRICE2; `openai/gpt-6-sol`'s from v1.774, "
-                        "below)") == 1
+    # from v1.776 (row PRICE2b) 9 v1.770 names the other two rows' tier too
+    assert design.count("a tier their rows did not carry to v1.773 (row PRICE2; `openai/gpt-6-sol`'s from v1.774 and "
+                        "the other two's from v1.776, below)") == 1
     assert "a tier their rows do not carry (row PRICE2)" not in design
+    assert "so their tier waits for" not in design
     changelog = (ROOT / "CHANGELOG.md").read_text(encoding="utf-8").splitlines()
     [line] = [x for x in changelog if x.startswith("- v1.774 (")]
     assert line.startswith("- v1.774 (2026-12-02): data, docs and tests (9, row PRICE2, part PRICE2a). ")
@@ -118,8 +138,52 @@ def test_design_and_changelog_state_v1_774():
 def test_without_v1_774_puts_back_v1_773s_readme():
     import hashlib
 
-    from test_readme_trim import ADDED_V1_774, README_SHA256_V1_773, without_v1_774
+    from test_readme_trim import ADDED_V1_774, ADDED_V1_776, README_SHA256_V1_773, without_v1_774
     text = (ROOT / "README.md").read_text(encoding="utf-8")
     old = without_v1_774(text)
     assert hashlib.sha256(old.encode("utf-8")).hexdigest() == README_SHA256_V1_773
-    assert len(text.encode("utf-8")) - len(old.encode("utf-8")) == ADDED_V1_774 > 0
+    # from v1.776 (row PRICE2b) without_v1_774 takes out v1.776's two notes first
+    assert len(text.encode("utf-8")) - len(old.encode("utf-8")) == ADDED_V1_774 + ADDED_V1_776 and ADDED_V1_774 > 0
+
+
+def test_without_v1_776_puts_back_v1_775s_readme():
+    import hashlib
+
+    from test_readme_trim import ADDED_V1_776, NOTE_V1_774, README_SHA256_V1_775, without_v1_776
+    text = (ROOT / "README.md").read_text(encoding="utf-8")
+    old = without_v1_776(text)
+    assert hashlib.sha256(old.encode("utf-8")).hexdigest() == README_SHA256_V1_775
+    # two notes, each a line and a blank line: "- gpt-6.1-sol: " and "- gpt-6-luna: ", the shared words, the rates
+    by_hand = (len("- gpt-6.1-sol: ") + len(NOTE_V1_774) + len("4 in and 15 out") + 2
+               + len("- gpt-6-luna: ") + len(NOTE_V1_774) + len("0.2 in and 0.75 out") + 2)
+    assert len(text.encode("utf-8")) - len(old.encode("utf-8")) == ADDED_V1_776 == by_hand
+
+
+def test_design_and_changelog_state_v1_776():
+    design = (ROOT / "DESIGN.md").read_text(encoding="utf-8")
+    lines = design.split("\n")
+    [bullet] = [line for line in lines if line.startswith("- v1.776 the 272K tier on the registry pair's two rows")]
+    # it follows the v1.774 bullet in 9
+    assert lines[lines.index(bullet) - 1].startswith("- v1.774 the 272K tier on four OpenAI rows")
+    for words in ("(row PRICE2, part PRICE2b, the last part of PRICE2)", "read on 2026-12-02 from their HTML",
+                  "(`Input $2.00` and `Output $10.00`, and $0.10 and $0.50 per 1M tokens)",
+                  "`API prompts with more than 272K input tokens are priced at 2x input and cache rates and 1.5x output "
+                  "for the full request` (gpt-6.1-sol)",
+                  "`Prompts with more than 272K input tokens are priced at 2x input and cache rates and 1.5x output for "
+                  "the full request` (gpt-6-luna)", "4 and 15, and 0.2 and 0.75",
+                  f"with gpt-6-astra's `notes`, `{NOTE}`", "(12.23 v1.775), whose rows stay untiered",
+                  "every README transcript, decision and results file keeps its bytes",
+                  "Tests: tests/test_openai_price_tiers.py"):
+        assert bullet.count(words) == 1, words
+    assert bullet.isascii() and "\u2014" not in bullet and "\u2013" not in bullet
+    status = lines[2]
+    assert status.startswith("Status: v1.776, 2026-12-02 (v1.776, data, docs and tests: the bundled "
+                             "`openai/gpt-6.1-sol` and `openai/gpt-6-luna` rows price a prompt over 272,000 input tokens")
+    assert status.count("(row PRICE2b); v1.775, ") == 1 and len(status.encode("utf-8")) <= 6_000
+    changelog = (ROOT / "CHANGELOG.md").read_text(encoding="utf-8").splitlines()
+    assert changelog[-1].startswith("- v1.776 (2026-12-02): data, docs and tests (9, row PRICE2, part PRICE2b, the last "
+                                    "part of PRICE2). ")
+    assert changelog[-2].startswith("- v1.775 (") and sum(x.startswith("- v1.776 (") for x in changelog) == 1
+    for words in ("(4 and 15, 0.2 and 0.75)", "read on 2026-12-02", "so no registry-pair number moves"):
+        assert changelog[-1].count(words) == 1, words
+    assert changelog[-1].isascii() and len(changelog[-1].encode("utf-8")) <= 600

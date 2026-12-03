@@ -873,9 +873,33 @@ ADDED_V1_774 = sum(len(new) - len(old) for old, new in SWAPS_V1_774)
 README_SHA256_V1_773 = "a4ad7f4a7e3d449cabcb93bf8a9ac7c6d55d76c7aed8f5b79f087822a6ae3631"  # d9111e7's to 1369b13's README.md
 
 
+# v1.776 (row PRICE2, part PRICE2b, 9 v1.776): `openai/gpt-6.1-sol` and `openai/gpt-6-luna`, the registry pair's two
+# rows, carry their pages' 272K tier too, and the pricing notes gain one note each, worded as v1.774's, in the file's
+# row order (gpt-6.1-sol before gpt-6-sol, gpt-6-luna between gpt-6-astra and gpt-5.6-terra), so the README is
+# ADDED_V1_776 bytes longer; without_v1_774 reads through without_v1_776, which puts v1.775's README back
+SWAPS_V1_776 = (  # (v1.775's bytes, v1.776's), in README order
+    ("a tier over 100,000 input tokens\n\n- gpt-6-sol: ",
+     "a tier over 100,000 input tokens\n\n- gpt-6.1-sol: " + NOTE_V1_774 + "4 in and 15 out\n\n- gpt-6-sol: "),
+    ("at 20 in and 75 out\n\n- gpt-5.6-terra: ",
+     "at 20 in and 75 out\n\n- gpt-6-luna: " + NOTE_V1_774 + "0.2 in and 0.75 out\n\n- gpt-5.6-terra: "),
+)
+ADDED_V1_776 = sum(len(new) - len(old) for old, new in SWAPS_V1_776)
+README_SHA256_V1_775 = "9f73dc3be9f04e6bc1be48e3ea4a37f08a296e96fb6aa49830d68ebe7e4d00ff"  # f379f18's to eec0427's README.md
+
+
+def without_v1_776(text):
+    """`text` with v1.775's bytes where v1.776 added the two pricing notes (row PRICE2b, SWAPS_V1_776); on the README,
+    v1.775's bytes (README_SHA256_V1_775)."""
+    for old, new in SWAPS_V1_776:
+        assert text.count(new) == 1 and old not in text, new
+        text = text.replace(new, old, 1)
+    return text
+
+
 def without_v1_774(text):
     """`text` with v1.773's bytes where v1.774 added the four pricing notes (row PRICE2a, SWAPS_V1_774); on the README,
-    v1.773's bytes (README_SHA256_V1_773)."""
+    v1.773's bytes (README_SHA256_V1_773); from v1.776 with v1.775's bytes first (without_v1_776, row PRICE2b)."""
+    text = without_v1_776(text)  # v1.776 (row PRICE2b): v1.775's bytes first
     for old, new in SWAPS_V1_774:
         assert text.count(new) == 1 and old not in text, new
         text = text.replace(new, old, 1)

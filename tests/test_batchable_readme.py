@@ -21,7 +21,7 @@ import pytest
 from model_routing import (Completion, DATA_DIR, Executor, FakeProvider, Monitor, Registry, Router, Stats, Task,
                            load_tasks)
 from test_readme_production import PRODUCTION, PRODUCTION_CAP, cap_problems, link_problems, paragraphs, size
-from test_readme_trim import (ADDED_V1_762, ADDED_V1_771, CUT_V1_773, ADDED_V1_774, BATCH_LEAD, CACHE_LEAD, LATER, README_SHA256_V1_764,
+from test_readme_trim import (ADDED_V1_762, ADDED_V1_771, CUT_V1_773, ADDED_V1_774, ADDED_V1_776, BATCH_LEAD, CACHE_LEAD, LATER, README_SHA256_V1_764,
                               README_SHA256_V1_770, SCOPE_LEAD, without_later, without_v1_765, without_v1_771,
                               without_v1_773)
 
@@ -81,7 +81,7 @@ def test_the_section_takes_it_under_its_cap_and_the_readme_less_it_is_v1_770s():
     assert PRODUCTION_CAP - size(text, PRODUCTION) == 2_397 and cap_problems(text, PRODUCTION_CAP, PRODUCTION) == []
     assert size(without_later(text), PRODUCTION) == WITHOUT_LATER_V1_770  # the section less LATER keeps its bytes
     # the transcripts keep their bytes: the paragraph is the README's only change, and it holds no ```text block
-    assert "```" not in PARAGRAPH and len(text.encode("utf-8")) - len(v1_770.encode("utf-8")) == ADDED_V1_771 - CUT_V1_773 + ADDED_V1_774  # v1.773 (row P2c3) less its cut
+    assert "```" not in PARAGRAPH and len(text.encode("utf-8")) - len(v1_770.encode("utf-8")) == ADDED_V1_771 - CUT_V1_773 + ADDED_V1_774 + ADDED_V1_776  # v1.773 (row P2c3) less its cut
 
 
 # --- each claim against the clause that states it -------------------------------------------------------------------
@@ -213,16 +213,15 @@ def test_design_5_2_states_v1_771_after_v1_762s_readme_bullet_and_the_changelog_
         assert mine.count(kept) == 1, kept
     assert mine.isascii() and len(mine.encode("utf-8")) <= 6_000
     changelog = read("CHANGELOG.md").rstrip("\n").splitlines()
-    assert changelog[-5].startswith("- v1.771 (2026-12-02): spec, docs and tests (5.2, row BATCH1g, the last part of "
+    assert changelog[-6].startswith("- v1.771 (2026-12-02): spec, docs and tests (5.2, row BATCH1g, the last part of "
                                     "BATCH1). README's production section gains one paragraph, ")
-    assert changelog[-5].endswith(" Every README transcript and evidence file keeps its bytes.")
-    assert changelog[-5].isascii() and len(changelog[-5].encode("utf-8")) <= 600
+    assert changelog[-6].endswith(" Every README transcript and evidence file keeps its bytes.")
+    assert changelog[-6].isascii() and len(changelog[-6].encode("utf-8")) <= 600
     assert sum(line.startswith("- v1.771 ") for line in changelog) == 1
     status = design.splitlines()[2]
-    # from v1.772 (row P2c2) its clause is second, right after v1.772's
-    assert status.startswith("Status: v1.775, 2026-12-02 (v1.775, ")
-    assert status.count("(row P2c2); v1.771, spec, docs and tests: README's production section "
-                        "gains one paragraph on a batchable task, ") == 1
-    # from v1.775 (row P2d) v1.770's clause has left the line, so v1.771's ends it
-    assert status.count("one-sided ranking across vendors (row BATCH1g); earlier versions are in CHANGELOG.md)") == 1
+    # from v1.772 (row P2c2) its clause was second, right after v1.772's, and from v1.775 (row P2d) it ended the line,
+    # v1.770's having left it; from v1.776 (row PRICE2b) it is in CHANGELOG.md alone, so v1.772's ends the line
+    assert status.startswith("Status: v1.776, 2026-12-02 (v1.776, ")
+    assert "; v1.771, " not in status and "(row BATCH1g)" not in status
+    assert status.endswith("(row P2c2); earlier versions are in CHANGELOG.md)")
     assert status.isascii()

@@ -253,7 +253,9 @@ def test_packaged_registry_tiers():
                 "xai/grok-4.7": (tier(200_000, 4.0, 12.0),),  # v1.455 (row P4)
                 # v1.774 (row PRICE2a): four OpenAI rows at their pages' 2x input and 1.5x output over 272K
                 "openai/gpt-6-sol": (tier(272_000, 4.0, 15.0),), "openai/gpt-5.6-terra": (tier(272_000, 4.0, 18.0),),
-                "openai/gpt-5.6-sol": (tier(272_000, 10.0, 45.0),), "openai/gpt-5.6-luna": (tier(272_000, 0.4, 1.8),)}
+                "openai/gpt-5.6-sol": (tier(272_000, 10.0, 45.0),), "openai/gpt-5.6-luna": (tier(272_000, 0.4, 1.8),),
+                # v1.776 (row PRICE2b): the registry pair's two rows, the same 2x and 1.5x over 272K
+                "openai/gpt-6.1-sol": (tier(272_000, 4.0, 15.0),), "openai/gpt-6-luna": (tier(272_000, 0.2, 0.75),)}
     assert len(registry) == 12 and "xai/grok-4.7" in registry
     for model in registry.models:
         assert model.price_tiers == expected.get(model.id, ()), model.id
@@ -345,8 +347,9 @@ def test_readme_pricing_notes_and_limitation():
     notes = [line for line in lines[start:lines.index("What this does and does not tell you:", start)]
              if line.startswith("- ")]
     # from v1.773 (row P2c3) no gpt-5.6-sol promotional note (5.2 v1.773); from v1.774 (row PRICE2a) a note for each of
-    # four OpenAI rows sits beside these three, in the file's row order (tests/test_openai_price_tiers.py)
-    assert [note for note in notes if note in README_NOTES] == README_NOTES and len(notes) == 7
+    # four OpenAI rows sits beside these three, in the file's row order (tests/test_openai_price_tiers.py), and from
+    # v1.776 (row PRICE2b) one for each of two more
+    assert [note for note in notes if note in README_NOTES] == README_NOTES and len(notes) == 9
     assert not any(note.startswith("- gpt-5.6-sol: promotional") for note in notes)
     limitations = section(text, "## Limitations and non-goals (v1)")
     assert limitations.count(README_LIMITATION) == 1

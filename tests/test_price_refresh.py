@@ -13,7 +13,7 @@ from datetime import date
 from pathlib import Path
 
 from pinned_registry import PINNED_MODELS
-from test_readme_trim import CUT_V1_773, ADDED_V1_774, README_SHA256_V1_772, without_v1_773
+from test_readme_trim import CUT_V1_773, ADDED_V1_774, ADDED_V1_776, README_SHA256_V1_772, without_v1_773
 
 from model_routing import DATA_DIR, Registry
 
@@ -30,6 +30,7 @@ ROW_V1_774 = {"id": "openai/gpt-5.6-sol", "family": "openai", "price_in": 5, "pr
               "price_tiers": [{"above_input_tokens": 272000, "price_in": 10, "price_out": 45}], "source": PAGE,
               "price_as_of": "2026-12-02", "notes": TIER_NOTES}
 TIERED_V1_774 = ("openai/gpt-6-sol", "openai/gpt-5.6-terra", "openai/gpt-5.6-luna")  # its three other rows
+TIERED_V1_776 = ("openai/gpt-6.1-sol", "openai/gpt-6-luna")  # the registry pair's two rows (row PRICE2b)
 
 
 def raw(path):
@@ -64,7 +65,7 @@ def test_the_file_keeps_its_version_as_of_and_note_and_every_other_row():
     assert (now["version"], now["as_of"]) == ("2026.10.29", "2026-10-29")
     assert [r["id"] for r in now["models"]] == [r["id"] for r in before["models"]]
     for new, old in zip(now["models"], before["models"]):
-        if new["id"] in TIERED_V1_774:  # from v1.774 (row PRICE2a) with its tier and notes
+        if new["id"] in TIERED_V1_774 + TIERED_V1_776:  # from v1.774 (row PRICE2a) and v1.776 (PRICE2b) with a tier and notes
             assert {k: v for k, v in new.items() if k not in ("price_tiers", "notes")} == old, new["id"]
         elif new["id"] != "openai/gpt-5.6-sol":
             assert new == old, new["id"]
@@ -170,4 +171,4 @@ def test_the_readme_less_v1_773_is_v1_772s_byte_for_byte():
     assert hashlib.sha256(old.encode("utf-8")).hexdigest() == README_SHA256_V1_772
     assert hashlib.sha256(text.encode("utf-8")).hexdigest() != README_SHA256_V1_772
     # from v1.774 (row PRICE2a) the README holds its four pricing notes, which without_v1_773 takes out first
-    assert len(old.encode("utf-8")) - len(text.encode("utf-8")) == CUT_V1_773 - ADDED_V1_774 and CUT_V1_773 == 163
+    assert len(old.encode("utf-8")) - len(text.encode("utf-8")) == CUT_V1_773 - ADDED_V1_774 - ADDED_V1_776 and CUT_V1_773 == 163
