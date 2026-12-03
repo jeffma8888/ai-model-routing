@@ -156,12 +156,13 @@ def test_the_spec_states_it():
     assert "and parsed `models.json`:" not in section
     changelog = CHANGELOG.read_text(encoding="utf-8").splitlines()
     assert sum(line.startswith("- v1.775 ") for line in changelog) == 1
-    assert changelog[-4].startswith("- v1.775 (2026-12-02): spec, data, code, docs and tests (12.22, 12.23, 12.24, "
+    assert changelog[-5].startswith("- v1.775 (2026-12-02): spec, data, code, docs and tests (12.22, 12.23, 12.24, "
                                     "13.17, row P2d). ")
     status = design.splitlines()[2]
     # from v1.776 (row PRICE2b) its clause is second, right after v1.776's
-    assert status.startswith("Status: v1.778, 2026-12-03 (v1.778, ")
+    assert status.startswith("Status: v1.779, 2026-12-03 (v1.779, ")
     assert status.count("(row PRICE2b); v1.775, spec, data, code, docs and tests: the registry-pair "
                         "converter, its delegation results and the two registry-pair notes read "
                         "`evidence/registry-pair/registry.json`, ") == 1
-    assert status.count("(row P2d); v1.774, ") == 1
+    # from v1.779 (row BATCH1h) the Status line keeps five versions and drops v1.774's, so v1.775's ends it
+    assert "; v1.774, " not in status and status.endswith("(row P2d); earlier versions are in CHANGELOG.md)")

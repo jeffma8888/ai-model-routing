@@ -250,7 +250,9 @@ def test_design_9_restates_v1_770s_no_cli_clause_right_after_v1_777():
 
 def test_the_status_line_and_changelog_lead_with_v1_778():
     status = DESIGN.read_text(encoding="utf-8").split("\n")[2]
-    assert status.startswith("Status: v1.778, 2026-12-03 (v1.778, spec, code and tests: ")  # review iter-666 should-fix 2
-    assert status.endswith("(row PRICE2a); earlier versions are in CHANGELOG.md)")  # v1.773's clause dropped
-    assert CHANGELOG.read_text(encoding="utf-8").split("\n")[-2].startswith(
+    # from v1.779 (row BATCH1h) its clause is second, right after v1.779's
+    assert status.startswith("Status: v1.779, 2026-12-03 (v1.779, ")
+    assert status.count("; v1.778, spec, code and tests: ") == 1  # review iter-666 should-fix 2
+    assert status.endswith("(row P2d); earlier versions are in CHANGELOG.md)")  # v1.773's clause dropped
+    assert CHANGELOG.read_text(encoding="utf-8").split("\n")[-3].startswith(  # from v1.779 (row BATCH1h) one further
         "- v1.778 (2026-12-03): spec, code and tests (9, 10, row BATCH1i). On a `batchable` task under `cost_effective`, ")
