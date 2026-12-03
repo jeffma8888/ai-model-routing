@@ -132,8 +132,9 @@ def test_standard_library_only_and_no_package_import(cv):
     assert names <= STDLIB and "model_routing" not in names
 
 
-def test_registry_is_this_checkouts(cv):
-    assert cv.REGISTRY == ROOT / "model_routing" / "data" / "models.json"
+def test_registry_is_the_folder_s(cv):
+    # this checkout's model_routing/data/models.json through v1.774 (12.23 v1.775, row P2d)
+    assert cv.REGISTRY == ROOT / "evidence" / "registry-pair" / "registry.json"
 
 
 def test_check_out_is_the_shared_check(cv):
@@ -154,7 +155,7 @@ def test_check_pair_takes_number_prices(cv):
 
 
 def test_check_pair_on_the_committed_registry(cv):
-    reg = json.loads((ROOT / "model_routing" / "data" / "models.json").read_text(encoding="utf-8"))
+    reg = json.loads((ROOT / "evidence" / "registry-pair" / "registry.json").read_text(encoding="utf-8"))  # v1.775
     assert cv.check_pair(pair(), reg) == IDS
 
 

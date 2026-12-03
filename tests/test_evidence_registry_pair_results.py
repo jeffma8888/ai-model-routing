@@ -255,7 +255,7 @@ def test_real_calibration_halves_are_the_design_sizes(real_rows):
 RESULTS_MD = FOLDER / "RESULTS.md"
 EVIDENCE_README = FOLDER / "README.md"
 NOTE = ROOT / "research" / "registry-pair.md"
-REGISTRY = ROOT / "model_routing" / "data" / "models.json"
+REGISTRY = FOLDER / "registry.json"  # the bundled models.json until v1.775 (12.23, row P2d)
 DATASET_URL = "https://huggingface.co/datasets/superlinked/train-a-router-reasoning"
 REVISION = "63336f25fc54597a8e161a7245613f91bd60177e"
 TABLE_COMMAND = "$ python evidence/routerbench/results.py --table evidence/registry-pair/results.json"
@@ -516,7 +516,8 @@ def reading_bullets(results):
         f"Each cost is the release's estimate from the call's token counts at the list prices its "
         f"`pair.json` names, which the converter checks are the registry's (DESIGN 12.23): `{LUNA}` "
         f"{price[LUNA][0]:g} and {price[LUNA][1]:g}, `{SOL}` {price[SOL][0]:g} and {price[SOL][1]:g} USD "
-        f"per million input and output tokens in `models.json`",
+        f"per million input and output tokens in `registry.json`, as their vendor's pages stated them on "
+        f"2026-10-29",  # `in `models.json`` until v1.775 (12.23, row P2d)
         f"Two models from one vendor, so each task has one choice, the cheaper or the stronger; `mmlupro` "
         f"holds {share_mmlupro:,} of the {total:,} items in {len(mmlupro)} tasks, so the pooled rows mostly "
         f"measure it",

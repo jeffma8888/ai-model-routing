@@ -198,7 +198,7 @@ def test_script_imports_only_the_standard_library_and_named_model_routing_parts(
 # --- hand-made rows, every number worked out by hand ---
 
 def registry():
-    return Registry.load(ROOT / "model_routing" / "data" / "models.json")
+    return Registry.load(ROOT / "evidence" / "registry-pair" / "registry.json")  # the bundled models.json until v1.775
 
 
 def test_the_two_ends_by_hand(rpd):

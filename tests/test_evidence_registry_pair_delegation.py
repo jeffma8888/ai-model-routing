@@ -40,7 +40,7 @@ RESULTS = FOLDER / "results.json"
 CONVERTER = ROOT / "evidence" / "registry-pair" / "convert.py"
 NOTE_SCRIPT = ROOT / "research" / "registry_pair_delegation.py"
 DELEGATION_SCRIPT = ROOT / "evidence" / "delegation" / "results.py"
-MODELS_JSON = ROOT / "model_routing" / "data" / "models.json"
+REGISTRY_JSON = ROOT / "evidence" / "registry-pair" / "registry.json"  # the bundled models.json until v1.775 (row P2d)
 CHEAP, STRONG = "openai/gpt-6-luna", "openai/gpt-6.1-sol"
 BARS = [0.8, 0.9]
 FLAVORS = ["cost_effective", "cost_blind"]
@@ -144,7 +144,7 @@ def test_the_token_rule_refuses_a_bad_cost(rpd, cost):
 
 def test_the_constants(rpd):
     assert (rpd.RATIO, rpd.BARS, rpd.SEEDS, rpd.KEYS) == (5, (0.8, 0.9), 50, ("config", "tasks", "summary"))
-    assert Path(rpd.REGISTRY).resolve() == MODELS_JSON
+    assert Path(rpd.REGISTRY).resolve() == REGISTRY_JSON
 
 
 # --- matrix (13.17 Matrix and Refused) -------------------------------------------------------------------
@@ -445,7 +445,7 @@ def test_results_md_structure():
     for needle in (DATASET, REVISION, "2026-10-21", "license: other", "mixed-mit-and-apache-2.0",
                    "not a relicensing of its components", "(results.json)", "(../registry-pair/README.md)",
                    "(../registry-pair/RESULTS.md)", "(../../research/registry-pair-delegation.md)",
-                   "`model_routing/data/models.json`"):
+                   "`evidence/registry-pair/registry.json`"):  # `model_routing/data/models.json` until v1.775
         assert needle in text, needle
     assert [line for line in text.split("\n") if line.startswith("## ")] == HEADINGS
     method = section(text, "## Method")

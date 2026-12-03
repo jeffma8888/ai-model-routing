@@ -267,7 +267,7 @@ def test_report_on_a_hand_made_pair(rp):
 
 
 def test_check_pair_against_the_registry(rp):
-    registry = Registry.load(ROOT / "model_routing" / "data" / "models.json")
+    registry = Registry.load(ROOT / rp.REGISTRY)  # evidence/registry-pair/registry.json from v1.775 (row P2d)
     assert rp.check_pair(_pair(), registry) == {"cheap": CHEAP, "strong": STRONG}
     with pytest.raises(ValueError, match="not the registry's"):
         rp.check_pair(_pair(cheap_in="0.20"), registry)
