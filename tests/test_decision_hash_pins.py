@@ -274,12 +274,19 @@ def test_each_listed_site_is_still_there_once():
     assert {site: sites.count(site) for site in NO_BOUND} == dict.fromkeys(NO_BOUND, 1)
 
 
-def test_every_two_step_json_hash_goes_through_the_helper_or_holds_no_bound():
-    assert [site for site in two_step_hash_sites() if site not in TWO_STEP_NO_BOUND] == []
+@pytest.fixture(scope="module")
+def tests_two_step_sites():
+    """`two_step_hash_sites()` over the tests directory, scanned once for the two tests that read it: each
+    scan takes about 2 s, and the moved-z gate reruns this file too (row T78)."""
+    return tuple(two_step_hash_sites())
 
 
-def test_each_listed_two_step_site_is_still_there_as_often():
-    sites = two_step_hash_sites()
+def test_every_two_step_json_hash_goes_through_the_helper_or_holds_no_bound(tests_two_step_sites):
+    assert [site for site in tests_two_step_sites if site not in TWO_STEP_NO_BOUND] == []
+
+
+def test_each_listed_two_step_site_is_still_there_as_often(tests_two_step_sites):
+    sites = tests_two_step_sites
     assert {site: sites.count(site) for site in TWO_STEP_NO_BOUND} == {
         site: count for site, (count, _) in TWO_STEP_NO_BOUND.items()}
 
