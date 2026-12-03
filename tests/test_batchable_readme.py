@@ -30,12 +30,12 @@ PARAGRAPH = ("A task whose work can wait may set `\"batchable\": true`: under `c
              "`select_pair` then price each model they weigh at the batch rates its `models.json` row gives, else at "
              "its standard ones, each candidate's `price_kind` naming which, while submitting the batch stays yours, "
              "as the executor calls each model at once and records and budgets each attempt at standard rates; the "
-             "bundled file gives batch rates on four Anthropic rows only, so until other rows carry them a batchable "
-             "task weighs those four at batch rates against the others at standard ones, one-sided across vendors "
-             "(`DESIGN.md` 4.2, 5.2 and 9).")
+             "bundled file gives batch rates on four Anthropic rows and grok-4.7, so until OpenAI rows carry them a "
+             "batchable task weighs the five at batch rates, the other seven at standard, one-sided across vendors "
+             "(`DESIGN.md` 4.2, 5.2 and 9).")  # v1.780 (row BATCH1j) restated it in its bytes (SWAPS_V1_780)
 SECTION_V1_770, WITHOUT_LATER_V1_770 = 26_969, 18_426
 BATCH_ROWS = ["anthropic/claude-fable-5.1", "anthropic/claude-haiku-5.5", "anthropic/claude-opus-5.5",
-              "anthropic/claude-sonnet-5.5"]  # Haiku 5.5 from v1.779 (row BATCH1h)
+              "anthropic/claude-sonnet-5.5", "xai/grok-4.7"]  # Haiku 5.5 from v1.779 (row BATCH1h), grok from v1.780
 
 
 def read(name):
@@ -109,16 +109,16 @@ CLAIMS = [
      "### 5.3 ", "- v1.769 standard rates on the other paths (row BATCH1e, ",
      ["The executor (7) sends each attempt to the provider at once, never to a batch endpoint (4.2 v1.767), so it "
       "records, holds and budgets each attempt at the standard rates that call pays"]),
-    # from v1.779 (row BATCH1h) the two claims below are 9 v1.779's, restated in their bytes (SWAPS_V1_779)
-    ("the bundled file gives batch rates on four Anthropic rows only", "## 9. Data files", "## 10. CLI",
-     "- v1.779 batch rates on a tiered row (row BATCH1h; ",
-     ["so the row gains `batch_price_in` 0.05 and `batch_price_out` 0.25 and its one tier 0.25 and 1.25",
+    # from v1.780 (row BATCH1j) the two claims below are 9 v1.780's, restated in their bytes (SWAPS_V1_780)
+    ("the bundled file gives batch rates on four Anthropic rows and grok-4.7", "## 9. Data files", "## 10. CLI",
+     "- v1.780 batch rates on the `xai/grok-4.7` row (row BATCH1j; ",
+     ["the row gains `batch_price_in` 1.6 and `batch_price_out` 4.8 and its one tier 3.2 and 9.6",
       "No OpenAI row gains them"]),
-    ("so until other rows carry them a batchable task weighs those four at batch rates against the others at standard "
-     "ones, one-sided across vendors", "## 9. Data files", "## 10. CLI",
-     "- v1.779 batch rates on a tiered row (row BATCH1h; ",
-     ["Stated limit, narrowed: a batchable task's four Anthropic rows are weighed at batch rates against the seven "
-      "OpenAI rows and `xai/grok-4.7` at standard rates", "so across vendors the comparison stays one-sided"]),
+    ("so until OpenAI rows carry them a batchable task weighs the five at batch rates, the other seven at standard, "
+     "one-sided across vendors", "## 9. Data files", "## 10. CLI",
+     "- v1.780 batch rates on the `xai/grok-4.7` row (row BATCH1j; ",
+     ["Stated limit, narrowed: a batchable task's four Anthropic rows and `xai/grok-4.7` are weighed at batch rates "
+      "against the seven OpenAI rows at standard rates", "so across vendors the comparison stays one-sided"]),
     ("(`DESIGN.md` 4.2, 5.2 and 9)", "### 5.2 ", "### 5.3 ", "- v1.771 README batchable task (row BATCH1g, ",
      ["and its one pointer to this file (4.2, 5.2 and 9)"]),
 ]
@@ -144,7 +144,7 @@ def test_a_tasks_file_row_with_batchable_true_loads_as_batchable(tmp_path):
     assert load_tasks(path)["t"].batchable is True
 
 
-def test_select_prices_the_four_rows_at_batch_rates_and_every_other_at_standard():
+def test_select_prices_the_five_rows_at_batch_rates_and_every_other_at_standard():
     registry = _bundled()
     stats = Stats()
     for model in registry.models:
@@ -215,15 +215,15 @@ def test_design_5_2_states_v1_771_after_v1_762s_readme_bullet_and_the_changelog_
         assert mine.count(kept) == 1, kept
     assert mine.isascii() and len(mine.encode("utf-8")) <= 6_000
     changelog = read("CHANGELOG.md").rstrip("\n").splitlines()
-    assert changelog[-9].startswith("- v1.771 (2026-12-02): spec, docs and tests (5.2, row BATCH1g, the last part of "
+    assert changelog[-10].startswith("- v1.771 (2026-12-02): spec, docs and tests (5.2, row BATCH1g, the last part of "
                                     "BATCH1). README's production section gains one paragraph, ")
-    assert changelog[-9].endswith(" Every README transcript and evidence file keeps its bytes.")
-    assert changelog[-9].isascii() and len(changelog[-9].encode("utf-8")) <= 600
+    assert changelog[-10].endswith(" Every README transcript and evidence file keeps its bytes.")
+    assert changelog[-10].isascii() and len(changelog[-10].encode("utf-8")) <= 600
     assert sum(line.startswith("- v1.771 ") for line in changelog) == 1
     status = design.splitlines()[2]
     # from v1.772 (row P2c2) its clause was second, right after v1.772's, and from v1.775 (row P2d) it ended the line,
     # v1.770's having left it; from v1.776 (row PRICE2b) it is in CHANGELOG.md alone, so v1.772's ends the line
-    assert status.startswith("Status: v1.779, 2026-12-03 (v1.779, ")
+    assert status.startswith("Status: v1.780, 2026-12-03 (v1.780, ")
     assert "; v1.771, " not in status and "(row BATCH1g)" not in status
-    assert status.endswith("(row P2d); earlier versions are in CHANGELOG.md)")
+    assert status.endswith("(row PRICE2b); earlier versions are in CHANGELOG.md)")
     assert status.isascii()

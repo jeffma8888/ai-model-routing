@@ -38,9 +38,9 @@ def test_exactly_the_three_rows_and_from_v1_779_haiku_5_5_carry_batch_rates_at_t
     found = {m.id: (m.batch_price_in, m.batch_price_out) for m in _bundled().models}
     # 9 v1.779 (row BATCH1h): Haiku 5.5's base batch rates, its tier's in tests/test_tier_batch_rates.py
     assert {k: v for k, v in found.items() if v != (None, None)} == dict(BATCH_RATES, **{
-        "anthropic/claude-haiku-5.5": (0.05, 0.25)})
+        "anthropic/claude-haiku-5.5": (0.05, 0.25), "xai/grok-4.7": (1.6, 4.8)})  # grok from 9 v1.780 (row BATCH1j)
     assert all(isinstance(rate, float) for pair in BATCH_RATES for rate in found[pair])
-    assert sum(v == (None, None) for v in found.values()) == len(found) - 4 == 8
+    assert sum(v == (None, None) for v in found.values()) == len(found) - 5 == 7
 
 
 def test_each_batch_rate_is_half_the_rows_standard_rate_and_its_source_the_page():
@@ -59,10 +59,11 @@ def test_the_standard_rates_the_page_lists_are_the_rows():
                         "anthropic/claude-fable-5.1": (10.0, 50.0)}
 
 
-def test_no_openai_or_xai_row_carries_one():
+def test_no_openai_row_carries_one():
     for model in _bundled().models:  # a tiered row may from 4.1 v1.779 (row BATCH1h), and Haiku 5.5's does
-        if not model.id.startswith("anthropic/"):
+        if not model.id.startswith(("anthropic/", "xai/")):  # grok-4.7's does from 9 v1.780 (row BATCH1j)
             assert (model.batch_price_in, model.batch_price_out) == (None, None), model.id
+    assert sum(m.id.startswith("openai/") for m in _bundled().models) == 7
     tiered = sorted(m.id for m in _bundled().models if m.price_tiers)
     assert tiered == ["anthropic/claude-haiku-5.5", "openai/gpt-5.6-luna", "openai/gpt-5.6-sol", "openai/gpt-5.6-terra",
                       "openai/gpt-6-astra", "openai/gpt-6-luna", "openai/gpt-6-sol", "openai/gpt-6.1-sol",
@@ -73,7 +74,8 @@ def test_the_file_keeps_its_version_and_as_of_and_its_note_names_the_batch_rates
     data = json.loads(MODELS.read_text(encoding="utf-8"))
     assert (data["version"], data["as_of"]) == ("2026.10.29", "2026-10-29")
     assert data["note"].count("a row's batch_price_in and batch_price_out are the batch rates its page lists, read "
-                              "on 2026-12-02; ") == 1  # from v1.779 (row BATCH1h) a tier's follow
+                              "on 2026-12-02 (xai/grok-4.7's and its tier's on 2026-12-03, from the batch multiplier "
+                              "its page embeds); ") == 1  # from v1.779 (row BATCH1h) a tier's follow, grok's from v1.780
     # from v1.773 (row P2c3) the `openai/gpt-5.6-sol` row states its own, the day its page was read (9 v1.773), and
     # from v1.777 (row P3d, 9 v1.777) every row states 2026-12-03, the day its page was read again
     assert [(row["id"], row["price_as_of"]) for row in data["models"] if "price_as_of" in row] == [
@@ -181,7 +183,8 @@ def test_design_9_states_v1_770():
     assert lines[at + 4].startswith("- v1.777 the bundled rows re-read ")  # from v1.777 (row P3d)
     assert lines[at + 5].startswith("- v1.778 a batch rate in the CLI ")  # from v1.778 (row BATCH1i)
     assert lines[at + 6].startswith("- v1.779 batch rates on a tiered row ")  # from v1.779 (row BATCH1h)
-    assert lines[at + 7].startswith("- `model_routing/data/priors.json`")
+    assert lines[at + 7].startswith("- v1.780 batch rates on the `xai/grok-4.7` row ")  # from v1.780 (row BATCH1j)
+    assert lines[at + 8].startswith("- `model_routing/data/priors.json`")
 
 
 def test_the_4_1_and_5_2_sentences_v1_770_amends_stay_as_written():
@@ -196,24 +199,24 @@ def test_the_4_1_and_5_2_sentences_v1_770_amends_stay_as_written():
 
 def test_the_changelog_ends_with_v1_770_and_the_status_line_leads_with_it():
     changelog = CHANGELOG.read_text(encoding="utf-8").splitlines()[:-1]  # from v1.771 (row BATCH1g) one line before the end
-    assert changelog[-9].startswith("- v1.770 (2026-12-02): spec, data and tests (9, row BATCH1c). ")
+    assert changelog[-10].startswith("- v1.770 (2026-12-02): spec, data and tests (9, row BATCH1c). ")
     for words in ("`anthropic/claude-opus-5.5` (2, 10), `anthropic/claude-sonnet-5.5` (1, 5) and "
                   "`anthropic/claude-fable-5.1` (5, 25)", "(row PRICE2)",
                   "so across vendors a batchable task's ranking is one-sided, a stated limit (row BATCH1h)."):
-        assert changelog[-9].count(words) == 1, words
-    assert changelog[-9].endswith("`version` and `as_of` stay; every README transcript, decision and evidence file "
+        assert changelog[-10].count(words) == 1, words
+    assert changelog[-10].endswith("`version` and `as_of` stay; every README transcript, decision and evidence file "
                                   "keeps its bytes.")
-    assert changelog[-9].isascii() and len(changelog[-9].encode("utf-8")) <= 600
+    assert changelog[-10].isascii() and len(changelog[-10].encode("utf-8")) <= 600
     assert sum(line.startswith("- v1.770 ") for line in changelog) == 1
     status = DESIGN.read_text(encoding="utf-8").splitlines()[2]
     # from v1.771 (row BATCH1g) its clause was second, right after v1.771's; from v1.774 (row PRICE2a) it ended the
     # line, and from v1.775 (row P2d) it has left it, so it is in CHANGELOG.md alone and v1.771's ends the line
-    assert status.startswith("Status: v1.779, 2026-12-03 (v1.779, ")
+    assert status.startswith("Status: v1.780, 2026-12-03 (v1.780, ")
     assert "; v1.770, " not in status and "(row BATCH1c)" not in status
-    assert status.endswith("(row P2d); earlier versions are in CHANGELOG.md)")
+    assert status.endswith("(row PRICE2b); earlier versions are in CHANGELOG.md)")
     # v1.765's clause (row BATCH1a) leaves the line for CHANGELOG.md alone, so v1.766's ended it, and from v1.771
     # (row BATCH1g) v1.766's has left it too, so v1.767's ends it
-    assert status.endswith("(row P2d); earlier versions are in CHANGELOG.md)") and "; v1.766, " not in status
+    assert status.endswith("(row PRICE2b); earlier versions are in CHANGELOG.md)") and "; v1.766, " not in status
     assert status.isascii()
 
 

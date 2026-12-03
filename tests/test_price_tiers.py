@@ -251,7 +251,7 @@ def test_packaged_registry_tiers():
     registry = Registry.load(DATA_DIR / "models.json")
     expected = {"anthropic/claude-haiku-5.5": (model_routing.PriceTier(100_000, 0.5, 2.5, 0.25, 1.25),),  # batch from v1.779 (BATCH1h)
                 "openai/gpt-6-astra": (tier(272_000, 20.0, 75.0),),
-                "xai/grok-4.7": (tier(200_000, 4.0, 12.0),),  # v1.455 (row P4)
+                "xai/grok-4.7": (model_routing.PriceTier(200_000, 4.0, 12.0, 3.2, 9.6),),  # v1.455 (row P4), batch from v1.780 (BATCH1j)
                 # v1.774 (row PRICE2a): four OpenAI rows at their pages' 2x input and 1.5x output over 272K
                 "openai/gpt-6-sol": (tier(272_000, 4.0, 15.0),), "openai/gpt-5.6-terra": (tier(272_000, 4.0, 18.0),),
                 "openai/gpt-5.6-sol": (tier(272_000, 10.0, 45.0),), "openai/gpt-5.6-luna": (tier(272_000, 0.4, 1.8),),
@@ -282,13 +282,16 @@ def test_the_packaged_grok_row_is_its_v1_455_text():
     assert len(rows) == 1
     assert list(rows[0].items()) == [
         ("id", "xai/grok-4.7"), ("family", "xai"), ("price_in", 2), ("price_out", 6),
+        ("batch_price_in", 1.6), ("batch_price_out", 4.8),  # from v1.780 (row BATCH1j), after price_out as Haiku 5.5's
         ("context_window", 500000),
-        ("price_tiers", [{"above_input_tokens": 200000, "price_in": 4, "price_out": 12}]),
+        ("price_tiers", [{"above_input_tokens": 200000, "price_in": 4, "price_out": 12,
+                          "batch_price_in": 3.2, "batch_price_out": 9.6}]),
         ("source", "https://docs.x.ai/docs/models/grok-4.7"), ("price_as_of", "2026-12-03"),  # v1.777 (row P3d)
         ("notes", GROK_NOTES)]
     haiku = next(r for r in raw["models"] if r["id"] == "anthropic/claude-haiku-5.5")
-    # from v1.779 (row BATCH1h) its batch rates follow price_out, as the other Anthropic rows' do
-    assert [k for k in haiku if not k.startswith("batch_")][:7] == list(rows[0])[:7]
+    # from v1.779 (row BATCH1h) its batch rates follow price_out, as the other Anthropic rows' do, and from v1.780
+    # (row BATCH1j) grok's do too, so the two rows hold the same keys in the same order
+    assert list(haiku) == list(rows[0])
 
 
 def test_router_prices_one_call_of_the_task_sizes_at_its_tier():

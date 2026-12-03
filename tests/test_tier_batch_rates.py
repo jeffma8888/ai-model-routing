@@ -1,4 +1,4 @@
-"""DESIGN 4.1 and 9 v1.779 (row BATCH1h): batch rates beside a price tier.
+"""DESIGN 4.1 and 9 v1.779 (row BATCH1h) and 9 v1.780 (row BATCH1j): batch rates beside a price tier.
 
 A ``PriceTier`` may carry ``batch_price_in`` and ``batch_price_out``, both or neither, checked and stored as its
 ``price_in`` and ``price_out``. A tiered model takes batch rates only when its base and every tier state them, so a
@@ -8,6 +8,12 @@ page's batch rates, 0.05 and 0.25 up to 100,000 input tokens and 0.25 and 1.25 o
 row gains any. Hand values: at 100,000 input and 200 output tokens Haiku 5.5 is 100000 * 0.05 / 1e6 + 200 * 0.25 / 1e6
 = 0.00505 at batch and 0.0101 standard; at 100,001 it is 100001 * 0.25 / 1e6 + 200 * 1.25 / 1e6 = 0.02525025 at
 batch and 100001 * 0.5 / 1e6 + 200 * 2.5 / 1e6 = 0.0505005 standard.
+
+From 9 v1.780 (row BATCH1j) the bundled ``xai/grok-4.7`` row gains 80% of its standard rates, the multiplier its page
+embeds for its batch pricing control: 1.6 and 4.8 up to 200,000 input tokens and 3.2 and 9.6 over. Hand values: at
+200,000 input and 200 output tokens it is 200000 * 1.6 / 1e6 + 200 * 4.8 / 1e6 = 0.32096 at batch and 200000 * 2 / 1e6
++ 200 * 6 / 1e6 = 0.4012 standard; at 200,001 it is 200001 * 3.2 / 1e6 + 200 * 9.6 / 1e6 = 0.6419232 at batch and
+200001 * 4 / 1e6 + 200 * 12 / 1e6 = 0.802404 standard. No OpenAI row gains any.
 """
 import dataclasses
 import json
@@ -21,6 +27,7 @@ ROOT = Path(__file__).resolve().parents[1]
 DESIGN = ROOT / "DESIGN.md"
 CHANGELOG = ROOT / "CHANGELOG.md"
 HAIKU = "anthropic/claude-haiku-5.5"
+GROK = "xai/grok-4.7"
 
 
 def tiered(base=(0.5, 2.0), tiers=((1_000, 2.0, 8.0, 1.0, 4.0), (2_000, 4.0, 16.0, 2.0, 8.0))):
@@ -161,11 +168,22 @@ def test_the_haiku_row_holds_its_pages_batch_rates_on_its_base_and_its_tier():
     assert haiku.cost(100_001, 200) == pytest.approx(0.0505005, rel=1e-12)
 
 
-def test_the_four_anthropic_rows_carry_batch_rates_and_no_openai_or_xai_row_does():
+def test_the_grok_row_holds_its_pages_batch_multiplier_on_its_base_and_its_tier():  # 9 v1.780 (row BATCH1j)
+    [grok] = [m for m in _bundled().models if m.id == GROK]
+    assert (grok.price_in, grok.price_out, grok.batch_price_in, grok.batch_price_out) == (2, 6, 1.6, 4.8)
+    assert grok.price_tiers == (PriceTier(200_000, 4, 12, 3.2, 9.6),)
+    assert grok.cost(200_000, 200, batch=True) == pytest.approx(0.32096, rel=1e-12)
+    assert grok.cost(200_000, 200) == pytest.approx(0.4012, rel=1e-12)
+    assert grok.cost(200_001, 200, batch=True) == pytest.approx(0.6419232, rel=1e-12)
+    assert grok.cost(200_001, 200) == pytest.approx(0.802404, rel=1e-12)
+
+
+def test_the_four_anthropic_rows_and_grok_carry_batch_rates_and_no_openai_row_does():  # grok from 9 v1.780
     found = {m.id: m.batch_price_in is not None for m in _bundled().models}
     assert sorted(i for i, has in found.items() if has) == [
-        "anthropic/claude-fable-5.1", HAIKU, "anthropic/claude-opus-5.5", "anthropic/claude-sonnet-5.5"]
-    assert len(found) == 12 and sum(found.values()) == 4
+        "anthropic/claude-fable-5.1", HAIKU, "anthropic/claude-opus-5.5", "anthropic/claude-sonnet-5.5", GROK]
+    assert len(found) == 12 and sum(found.values()) == 5
+    assert not [i for i, has in found.items() if has and i.startswith("openai/")]
 
 
 def test_the_note_names_a_tiers_batch_rates():
@@ -188,13 +206,28 @@ def test_select_prices_haiku_at_its_tiers_batch_rates_for_a_batchable_task():
         assert haiku.list_cost == pytest.approx(expected, rel=1e-12)
 
 
+def test_select_prices_grok_at_its_batch_rates_at_and_over_its_threshold():  # 9 v1.780 (row BATCH1j)
+    registry = _bundled()
+    stats = Stats()
+    for model in registry.models:
+        stats.add("t", model.id, 98, 100)
+    for tokens_in, batchable, kind, expected in [(200_000, True, "batch", 0.32096), (200_001, True, "batch", 0.6419232),
+                                                 (200_000, False, None, 0.4012), (200_001, False, None, 0.802404)]:
+        task = Task("t", 0.8, expected_input_tokens=tokens_in, expected_output_tokens=200, batchable=batchable)
+        decision = Router(registry, {"t": task}, stats).select("t", "cost_effective")
+        [grok] = [c for c in decision.candidates if c.model_id == GROK]
+        assert grok.price_kind == kind
+        assert grok.list_cost == pytest.approx(expected, rel=1e-12)
+
+
 # --- the spec ----------------------------------------------------------------------------------------------------------
 
 def test_design_and_changelog_state_v1_779():
     design = DESIGN.read_text(encoding="utf-8")
     lines = design.splitlines()
-    assert lines[2].startswith("Status: v1.779, 2026-12-03 (v1.779, spec, code, data, docs and tests: ")
-    assert lines[2].endswith("(row P2d); earlier versions are in CHANGELOG.md)") and lines[2].isascii()
+    assert lines[2].startswith("Status: v1.780, 2026-12-03 (v1.780, ")  # from v1.780 (row BATCH1j) v1.779's is second
+    assert lines[2].count("; v1.779, spec, code, data, docs and tests: ") == 1 and lines[2].isascii()
+    assert lines[2].endswith("(row PRICE2b); earlier versions are in CHANGELOG.md)")  # v1.776's ends it from v1.780
     four_one = design[design.index("\n### 4.1 "):design.index("\n### 4.2 ")]
     [bullet] = [x for x in four_one.splitlines() if x.startswith("- v1.779 batch rates beside a price tier ")]
     for words in ("`batch_price_in: float | None = None` and then `batch_price_out: float | None = None`",
@@ -212,5 +245,30 @@ def test_design_and_changelog_state_v1_779():
         assert data.count(words) == 1, words
     assert bullet.isascii() and data.isascii()
     changelog = CHANGELOG.read_text(encoding="utf-8").splitlines()
-    assert changelog[-1].startswith("- v1.779 (2026-12-03): spec, code, data, docs and tests (4.1, 9, row BATCH1h). ")
+    assert changelog[-2].startswith("- v1.779 (2026-12-03): spec, code, data, docs and tests (4.1, 9, row BATCH1h). ")
+    assert changelog[-2].isascii() and len(changelog[-2].encode("utf-8")) <= 600  # from v1.780 one from the end
+
+
+def test_design_and_changelog_state_v1_780():  # row BATCH1j
+    design = DESIGN.read_text(encoding="utf-8")
+    status = design.splitlines()[2]
+    assert status.startswith("Status: v1.780, 2026-12-03 (v1.780, data, docs and tests: the bundled `xai/grok-4.7` row "
+                             "prices a batch call at 1.6 and 4.8, and 3.2 and 9.6 over 200,000 input tokens, ")
+    assert status.count("(row BATCH1j); v1.779, ") == 1
+    nine = design[design.index("\n## 9. "):design.index("\n## 10. ")]
+    [data] = [x for x in nine.splitlines() if x.startswith("- v1.780 batch rates on the `xai/grok-4.7` row ")]
+    for words in ('`"batchPriceConfig":{"priceMultiplier":0.8,"label":"Show batch API pricing"}`',
+                  '`"batchDiscountPercent":20`', "`Higher context pricing`",
+                  "1.60 and 4.80 USD per 1M input and output tokens at the base and 3.20 and 9.60 over 200K",
+                  "`batch_price_in` 1.6 and `batch_price_out` 4.8 and its one tier 3.2 and 9.6",
+                  "`Batch and Flex prices are 50% lower than Standard`",
+                  "`Batch and Flex are priced at 50% of Standard rates`",
+                  "lists in its Batch table base batch rates only",
+                  "a batchable task's four Anthropic rows and `xai/grok-4.7` are weighed at batch rates against the "
+                  "seven OpenAI rows at standard rates", "Tests: tests/test_tier_batch_rates.py."):
+        assert data.count(words) == 1, words
+    assert data.isascii()
+    assert nine.index("- v1.779 batch rates on a tiered row ") < nine.index("- v1.780 batch rates on the ")
+    changelog = CHANGELOG.read_text(encoding="utf-8").splitlines()
+    assert changelog[-1].startswith("- v1.780 (2026-12-03): data, docs and tests (9, row BATCH1j). ")
     assert changelog[-1].isascii() and len(changelog[-1].encode("utf-8")) <= 600

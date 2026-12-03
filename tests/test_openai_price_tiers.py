@@ -179,14 +179,15 @@ def test_design_and_changelog_state_v1_776():
     assert bullet.isascii() and "\u2014" not in bullet and "\u2013" not in bullet
     status = lines[2]
     # from v1.777 (row P3d) its clause is second, right after v1.777's
-    assert status.startswith("Status: v1.779, 2026-12-03 (v1.779, ")
+    assert status.startswith("Status: v1.780, 2026-12-03 (v1.780, ")
     assert status.count("(row P3d); v1.776, data, docs and tests: the bundled "
                         "`openai/gpt-6.1-sol` and `openai/gpt-6-luna` rows price a prompt over 272,000 input tokens") == 1
-    assert status.count("(row PRICE2b); v1.775, ") == 1 and len(status.encode("utf-8")) <= 6_000
+    assert status.endswith("(row PRICE2b); earlier versions are in CHANGELOG.md)")  # v1.775's left it at v1.780
+    assert "; v1.775, " not in status and len(status.encode("utf-8")) <= 6_000
     changelog = (ROOT / "CHANGELOG.md").read_text(encoding="utf-8").splitlines()
-    assert changelog[-4].startswith("- v1.776 (2026-12-02): data, docs and tests (9, row PRICE2, part PRICE2b, the last "
+    assert changelog[-5].startswith("- v1.776 (2026-12-02): data, docs and tests (9, row PRICE2, part PRICE2b, the last "
                                     "part of PRICE2). ")
-    assert changelog[-5].startswith("- v1.775 (") and sum(x.startswith("- v1.776 (") for x in changelog) == 1
+    assert changelog[-6].startswith("- v1.775 (") and sum(x.startswith("- v1.776 (") for x in changelog) == 1
     for words in ("(4 and 15, 0.2 and 0.75)", "read on 2026-12-02", "so no registry-pair number moves"):
-        assert changelog[-4].count(words) == 1, words
-    assert changelog[-4].isascii() and len(changelog[-4].encode("utf-8")) <= 600
+        assert changelog[-5].count(words) == 1, words
+    assert changelog[-5].isascii() and len(changelog[-5].encode("utf-8")) <= 600

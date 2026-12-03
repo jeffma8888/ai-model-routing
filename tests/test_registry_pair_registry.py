@@ -156,13 +156,12 @@ def test_the_spec_states_it():
     assert "and parsed `models.json`:" not in section
     changelog = CHANGELOG.read_text(encoding="utf-8").splitlines()
     assert sum(line.startswith("- v1.775 ") for line in changelog) == 1
-    assert changelog[-5].startswith("- v1.775 (2026-12-02): spec, data, code, docs and tests (12.22, 12.23, 12.24, "
+    assert changelog[-6].startswith("- v1.775 (2026-12-02): spec, data, code, docs and tests (12.22, 12.23, 12.24, "
                                     "13.17, row P2d). ")
     status = design.splitlines()[2]
-    # from v1.776 (row PRICE2b) its clause is second, right after v1.776's
-    assert status.startswith("Status: v1.779, 2026-12-03 (v1.779, ")
-    assert status.count("(row PRICE2b); v1.775, spec, data, code, docs and tests: the registry-pair "
-                        "converter, its delegation results and the two registry-pair notes read "
-                        "`evidence/registry-pair/registry.json`, ") == 1
-    # from v1.779 (row BATCH1h) the Status line keeps five versions and drops v1.774's, so v1.775's ends it
-    assert "; v1.774, " not in status and status.endswith("(row P2d); earlier versions are in CHANGELOG.md)")
+    # from v1.776 (row PRICE2b) its clause was second, right after v1.776's, and from v1.779 (row BATCH1h) it ended
+    # the line; from v1.780 (row BATCH1j) the Status line keeps five versions and drops v1.775's, so it is in
+    # CHANGELOG.md alone and v1.776's ends the line
+    assert status.startswith("Status: v1.780, 2026-12-03 (v1.780, ")
+    assert "; v1.775, " not in status and "; v1.774, " not in status
+    assert status.endswith("(row PRICE2b); earlier versions are in CHANGELOG.md)")

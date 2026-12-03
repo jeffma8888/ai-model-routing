@@ -2,7 +2,7 @@
   "version": "2026.10.29",
   "as_of": "2026-10-29",
   "currency": "USD",
-  "note": "Vendor API list prices per 1M tokens, standard tier, read from the vendor pages on a row's price_as_of date, else on the as_of date; a row's batch_price_in and batch_price_out are the batch rates its page lists, read on 2026-12-02; a tier's batch_price_in and batch_price_out are the batch rates its page lists for that tier, read on 2026-12-03. Models whose price or context window could not be verified are left out rather than guessed.",
+  "note": "Vendor API list prices per 1M tokens, standard tier, read from the vendor pages on a row's price_as_of date, else on the as_of date; a row's batch_price_in and batch_price_out are the batch rates its page lists, read on 2026-12-02 (xai/grok-4.7's and its tier's on 2026-12-03, from the batch multiplier its page embeds); a tier's batch_price_in and batch_price_out are the batch rates its page lists for that tier, read on 2026-12-03. Models whose price or context window could not be verified are left out rather than guessed.",
   "models": [
     {
       "id": "anthropic/claude-opus-5.5",
@@ -132,8 +132,10 @@
       "family": "xai",
       "price_in": 2,
       "price_out": 6,
+      "batch_price_in": 1.6,
+      "batch_price_out": 4.8,
       "context_window": 500000,
-      "price_tiers": [{"above_input_tokens": 200000, "price_in": 4, "price_out": 12}],
+      "price_tiers": [{"above_input_tokens": 200000, "price_in": 4, "price_out": 12, "batch_price_in": 3.2, "batch_price_out": 9.6}],
       "source": "https://docs.x.ai/docs/models/grok-4.7",
       "price_as_of": "2026-12-03",
       "notes": "price for context up to 200K tokens; longer prompts cost 4.00 in and 12.00 out, from the price data its page embeds (read 2026-11-17)"
