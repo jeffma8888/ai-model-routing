@@ -15,9 +15,11 @@ from pathlib import Path
 
 import pytest
 
+from model_routing import Model
 from model_routing.cli import _candidate_table, main
+from model_routing.registry import Registry, Variant
 from model_routing.router import Candidate
-from model_routing.stats import Stats
+from model_routing.stats import Stats, wilson_lower_bound
 
 ROOT = Path(__file__).resolve().parents[1]
 DESIGN = ROOT / "DESIGN.md"
@@ -63,9 +65,10 @@ xai/grok-4.7                 xai        0/0       0.000       0.006900   0.00690
 """
 
 # sha256 of what each printed at 9caf8fa (v1.777): `select probe_std` chosen (stdout), `select probe --json`
-# chosen (stdout), `select probe --flavor cost_blind` refused (stderr) and `delegate probe` refused (stderr)
+# chosen (stdout) with its two bounds of 100/100 written `<bound>`, so the pin holds with `z` moved (4.3 v1.715),
+# `select probe --flavor cost_blind` refused (stderr) and `delegate probe` refused (stderr)
 STANDARD_CHOSEN_SHA256 = "282bf74b69ed3e0ca4c032d6e37b20ce1d0b1f3278fcd554f715de7b88696a36"
-BATCH_JSON_SHA256 = "0a22db1235d1842c2579630ba82cb67a6248970fb0edc37091191960e29f2e73"
+BATCH_JSON_SHA256 = "e1d3fa32caa010107afc97ca937ccf5b8dfa5ed6e6a72bd992ab4ec826706566"
 BLIND_REFUSED_SHA256 = "582162a2fd968cbac360f35d59dcc8783b83e0e04c2c7c4fc276dd6c0a795f60"
 DELEGATE_REFUSED_SHA256 = "28c8bdefe70c702f62eee6360c9ac049e1ebfdca77c07253413f62b064ff0553"
 
@@ -115,11 +118,6 @@ def test_a_batchable_refusal_names_batch_on_the_three_rows_and_standard_on_the_o
     assert set(kinds.values()) == {"batch", "standard"}
 
 
-def test_the_column_stands_right_before_list_cost():
-    header = BATCH_REFUSED.split("\n")[1].split()
-    assert header == ["model", "family", "measured", "quality_lb", "price_kind", "list_cost", "routing_cost", "reason"]
-
-
 def test_json_on_a_refusal_prints_the_same_stderr(files, capsys):
     text = _run(capsys, ["select", "probe", *files["tasks"], *files["empty"]])
     assert _run(capsys, ["select", "probe", "--json", *files["tasks"], *files["empty"]]) == text
@@ -148,7 +146,8 @@ def test_a_chosen_batchable_decision_prints_the_column_on_stdout(files, capsys):
 
 def test_json_keeps_its_bytes_and_names_the_same_kinds(files, capsys):
     code, out, err = _run(capsys, ["select", "probe", "--json", *files["tasks"], *files["measured"]])
-    assert (code, err, _sha(out)) == (0, "", BATCH_JSON_SHA256)
+    bound = repr(wilson_lower_bound(100, 100))  # Sonnet 5.5's and gpt-6-luna's, 0.963 to three places
+    assert out.count(bound) == 2 and (code, err, _sha(out.replace(bound, "<bound>"))) == (0, "", BATCH_JSON_SHA256)
     table = _run(capsys, ["select", "probe", *files["tasks"], *files["measured"]])[1].split("\n\n")[1]
     assert {c["model_id"]: c["price_kind"] for c in json.loads(out)["candidates"]} == _kinds(table)
 
@@ -191,8 +190,9 @@ def test_delegate_on_a_batchable_task_prints_the_bytes_it_printed_before(files, 
 
 # --- the table alone ---------------------------------------------------------------------------------------------------
 
-def _candidate(model_id, kind):
-    return Candidate(model_id, "f", 0, 0, 0.0, 0.001, 0.001, False, False, "insufficient_samples", price_kind=kind)
+def _candidate(model_id, kind, basis=None):
+    return Candidate(model_id, "f", 0, 0, 0.0, 0.001, 0.001, False, False, "insufficient_samples", pricing_basis=basis,
+                     price_kind=kind)
 
 
 @pytest.mark.parametrize("kinds", [(None, None), ("standard", "standard"), ("standard", None)])
@@ -205,6 +205,26 @@ def test_no_batch_candidate_means_no_column(kinds):
 def test_one_batch_candidate_shows_the_column_and_a_dash_for_none():
     table = _candidate_table([_candidate("f/a", "batch"), _candidate("f/b", "standard"), _candidate("f/c", None)])
     assert _kinds(table) == {"f/a": "batch", "f/b": "standard", "f/c": "-"}
+
+
+def test_the_column_stands_after_items_and_pricing_basis_and_right_before_list_cost():
+    # review iter-666 should-fix 1: a route of four items a call (v1.573) and a self-hosted candidate (v1.584) show
+    # both earlier columns, so the table pins the order 10 v1.778 states
+    registry = Registry([Model("f/a@four", "f", 1.0, 2.0, 100_000, variant=Variant("four", items_per_call=4)),
+                         Model("f/b", "f", 1.0, 2.0, 100_000)])
+    table = _candidate_table([_candidate("f/a@four", "batch", "list"), _candidate("f/b", "standard", "self_hosted"),
+                              _candidate("f/c", None)], registry)
+    assert table == (
+        "model     family  measured  quality_lb  items  pricing_basis  price_kind  list_cost  routing_cost  reason\n"
+        "--------  ------  --------  ----------  -----  -------------  ----------  ---------  ------------  "
+        "--------------------\n"
+        "f/a@four  f       0/0       0.000       4      list           batch       0.001000   0.001000      "
+        "insufficient_samples\n"
+        "f/b       f       0/0       0.000       1      self_hosted    standard    0.001000   0.001000      "
+        "insufficient_samples\n"
+        "f/c       f       0/0       0.000       1      -              -           0.001000   0.001000      "
+        "insufficient_samples\n"
+        "list_cost and routing_cost are per item; items is how many items one call of the route handles")
 
 
 # --- docs --------------------------------------------------------------------------------------------------------------
@@ -230,7 +250,7 @@ def test_design_9_restates_v1_770s_no_cli_clause_right_after_v1_777():
 
 def test_the_status_line_and_changelog_lead_with_v1_778():
     status = DESIGN.read_text(encoding="utf-8").split("\n")[2]
-    assert status.startswith("Status: v1.778, 2026-12-03 (v1.778, spec, code, docs and tests: ")
+    assert status.startswith("Status: v1.778, 2026-12-03 (v1.778, spec, code and tests: ")  # review iter-666 should-fix 2
     assert status.endswith("(row PRICE2a); earlier versions are in CHANGELOG.md)")  # v1.773's clause dropped
     assert CHANGELOG.read_text(encoding="utf-8").split("\n")[-2].startswith(
-        "- v1.778 (2026-12-03): spec, code, docs and tests (9, 10, row BATCH1i). ")
+        "- v1.778 (2026-12-03): spec, code and tests (9, 10, row BATCH1i). On a `batchable` task under `cost_effective`, ")
