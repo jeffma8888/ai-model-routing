@@ -62,7 +62,8 @@ def test_no_tiered_row_and_no_openai_or_xai_row_carries_one():
         if model.price_tiers or not model.id.startswith("anthropic/"):
             assert (model.batch_price_in, model.batch_price_out) == (None, None), model.id
     tiered = sorted(m.id for m in _bundled().models if m.price_tiers)
-    assert tiered == ["anthropic/claude-haiku-5.5", "openai/gpt-6-astra", "xai/grok-4.7"]
+    assert tiered == ["anthropic/claude-haiku-5.5", "openai/gpt-5.6-luna", "openai/gpt-5.6-sol", "openai/gpt-5.6-terra",
+                      "openai/gpt-6-astra", "openai/gpt-6-sol", "xai/grok-4.7"]  # four OpenAI rows from v1.774 (row PRICE2a)
 
 
 def test_the_file_keeps_its_version_and_as_of_and_its_note_names_the_batch_rates():
@@ -146,7 +147,8 @@ def test_design_9_states_v1_770():
                    "(`a 50 percent discount on both input and output tokens`)",
                    "rows' 4 and 20, 2 and 10 and 10 and 50",
                    "`anthropic/claude-haiku-5.5`, `openai/gpt-6-astra` and `xai/grok-4.7` carry `price_tiers`",
-                   "a tier their rows do not carry (row PRICE2)", "v1.765's reason for that refusal",
+                   "a tier their rows did not carry to v1.773 (row PRICE2; `openai/gpt-6-sol`'s from v1.774, below)",
+                   "v1.765's reason for that refusal",  # `do not carry (row PRICE2)` until v1.774 (row PRICE2a)
                    "give no batch rate in their text and state the same tier",
                    "`as_of` stay `2026.10.29` and `2026-10-29`, as v1.212 and v1.455 kept them on adding a tier",
                    "and the row holds them from v1.773, below",  # `which row P2c refreshes` until v1.773 (row P2c3)
@@ -167,7 +169,9 @@ def test_design_9_states_v1_770():
     lines = nine.splitlines()
     at = lines.index(line)
     assert lines[at - 1].startswith("- v1.428 ") and lines[at + 1].startswith("- v1.773 the `openai/gpt-5.6-sol` price ")
-    assert lines[at + 2].startswith("- `model_routing/data/priors.json`")
+    # from v1.774 (row PRICE2a) v1.774's bullet follows v1.773's
+    assert lines[at + 2].startswith("- v1.774 the 272K tier on four OpenAI rows ")
+    assert lines[at + 3].startswith("- `model_routing/data/priors.json`")
 
 
 def test_the_4_1_and_5_2_sentences_v1_770_amends_stay_as_written():
@@ -182,24 +186,25 @@ def test_the_4_1_and_5_2_sentences_v1_770_amends_stay_as_written():
 
 def test_the_changelog_ends_with_v1_770_and_the_status_line_leads_with_it():
     changelog = CHANGELOG.read_text(encoding="utf-8").splitlines()[:-1]  # from v1.771 (row BATCH1g) one line before the end
-    assert changelog[-3].startswith("- v1.770 (2026-12-02): spec, data and tests (9, row BATCH1c). ")
+    assert changelog[-4].startswith("- v1.770 (2026-12-02): spec, data and tests (9, row BATCH1c). ")
     for words in ("`anthropic/claude-opus-5.5` (2, 10), `anthropic/claude-sonnet-5.5` (1, 5) and "
                   "`anthropic/claude-fable-5.1` (5, 25)", "(row PRICE2)",
                   "so across vendors a batchable task's ranking is one-sided, a stated limit (row BATCH1h)."):
-        assert changelog[-3].count(words) == 1, words
-    assert changelog[-3].endswith("`version` and `as_of` stay; every README transcript, decision and evidence file "
+        assert changelog[-4].count(words) == 1, words
+    assert changelog[-4].endswith("`version` and `as_of` stay; every README transcript, decision and evidence file "
                                   "keeps its bytes.")
-    assert changelog[-3].isascii() and len(changelog[-3].encode("utf-8")) <= 600
+    assert changelog[-4].isascii() and len(changelog[-4].encode("utf-8")) <= 600
     assert sum(line.startswith("- v1.770 ") for line in changelog) == 1
     status = DESIGN.read_text(encoding="utf-8").splitlines()[2]
     # from v1.771 (row BATCH1g) its clause is second, right after v1.771's
-    assert status.startswith("Status: v1.773, 2026-12-02 (v1.773, ")
+    assert status.startswith("Status: v1.774, 2026-12-02 (v1.774, ")
     assert status.count("(row BATCH1g); v1.770, spec, data and tests: the bundled models.json gains "
                         "batch rates on `anthropic/claude-opus-5.5`, ") == 1
-    assert status.count("for a reason 9 states (row BATCH1c); v1.769, ") == 1
+    # from v1.774 (row PRICE2a) v1.769's clause has left the line, so v1.770's ends it
+    assert status.count("for a reason 9 states (row BATCH1c); earlier versions are in CHANGELOG.md)") == 1
     # v1.765's clause (row BATCH1a) leaves the line for CHANGELOG.md alone, so v1.766's ended it, and from v1.771
     # (row BATCH1g) v1.766's has left it too, so v1.767's ends it
-    assert status.endswith("(row BATCH1e); earlier versions are in CHANGELOG.md)") and "; v1.766, " not in status
+    assert status.endswith("(row BATCH1c); earlier versions are in CHANGELOG.md)") and "; v1.766, " not in status
     assert status.isascii()
 
 

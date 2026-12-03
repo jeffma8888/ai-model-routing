@@ -856,10 +856,38 @@ CUT_V1_773 = 163
 README_SHA256_V1_772 = "ba29da1d77ad473a080615e2f8ed97c28abccdff3ee89d58f51cfafd2382867d"  # 044f2d5's to d1fae32's README.md
 
 
+# v1.774 (row PRICE2, part PRICE2a, 9 v1.774): `openai/gpt-6-sol`, `openai/gpt-5.6-terra`, `openai/gpt-5.6-sol` and
+# `openai/gpt-5.6-luna` carry their pages' 272K tier, and the pricing notes gain one note each, the gpt-6-astra note's
+# words at the row's tier, in the file's row order (gpt-6-sol before gpt-6-astra, the three GPT-5.6 rows after it), so
+# the README is ADDED_V1_774 bytes longer; without_v1_773 reads through without_v1_774, which puts v1.773's README back
+NOTE_V1_774 = ("prompts over 272K input tokens are billed at 2x input and 1.5x output, and its `models.json` row prices "
+               "them as a tier over 272,000 input tokens at ")
+SWAPS_V1_774 = (  # (v1.773's bytes, v1.774's), in README order
+    ("a tier over 100,000 input tokens\n\n- gpt-6-astra: ",
+     "a tier over 100,000 input tokens\n\n- gpt-6-sol: " + NOTE_V1_774 + "4 in and 15 out\n\n- gpt-6-astra: "),
+    ("at 20 in and 75 out\n\n- grok-4.7: ",
+     "at 20 in and 75 out\n\n- gpt-5.6-terra: " + NOTE_V1_774 + "4 in and 18 out\n\n- gpt-5.6-sol: " + NOTE_V1_774
+     + "10 in and 45 out\n\n- gpt-5.6-luna: " + NOTE_V1_774 + "0.4 in and 1.8 out\n\n- grok-4.7: "),
+)
+ADDED_V1_774 = sum(len(new) - len(old) for old, new in SWAPS_V1_774)
+README_SHA256_V1_773 = "a4ad7f4a7e3d449cabcb93bf8a9ac7c6d55d76c7aed8f5b79f087822a6ae3631"  # d9111e7's to 1369b13's README.md
+
+
+def without_v1_774(text):
+    """`text` with v1.773's bytes where v1.774 added the four pricing notes (row PRICE2a, SWAPS_V1_774); on the README,
+    v1.773's bytes (README_SHA256_V1_773)."""
+    for old, new in SWAPS_V1_774:
+        assert text.count(new) == 1 and old not in text, new
+        text = text.replace(new, old, 1)
+    return text
+
+
 def without_v1_773(text):
     """`text` with v1.772's bytes where v1.773 restated them (row P2c3, SWAPS_V1_773): the `prices --check` clause and
     transcript day, the cost table's shared row, the capability cell, the two dating sentences and the gpt-5.6-sol
-    pricing note; on the README, v1.772's bytes (README_SHA256_V1_772)."""
+    pricing note; on the README, v1.772's bytes (README_SHA256_V1_772); from v1.774 with v1.773's bytes first
+    (without_v1_774, row PRICE2a)."""
+    text = without_v1_774(text)  # v1.774 (row PRICE2a): v1.773's bytes first
     for old, new in SWAPS_V1_773:
         assert text.count(new) == 1 and old not in text, new
         text = text.replace(new, old, 1)

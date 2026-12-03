@@ -1327,7 +1327,15 @@ Pricing notes (a row's `price_tiers` in `models.json` prices a long-prompt tier 
 
 - claude-haiku-5.5: short-prompt tier, prompts up to 100K tokens; longer prompts cost 0.50 in and 2.50 out, and its `models.json` row prices them as a tier over 100,000 input tokens
 
+- gpt-6-sol: prompts over 272K input tokens are billed at 2x input and 1.5x output, and its `models.json` row prices them as a tier over 272,000 input tokens at 4 in and 15 out
+
 - gpt-6-astra: prompts over 272K input tokens are billed at 2x input and 1.5x output, and its `models.json` row prices them as a tier over 272,000 input tokens at 20 in and 75 out
+
+- gpt-5.6-terra: prompts over 272K input tokens are billed at 2x input and 1.5x output, and its `models.json` row prices them as a tier over 272,000 input tokens at 4 in and 18 out
+
+- gpt-5.6-sol: prompts over 272K input tokens are billed at 2x input and 1.5x output, and its `models.json` row prices them as a tier over 272,000 input tokens at 10 in and 45 out
+
+- gpt-5.6-luna: prompts over 272K input tokens are billed at 2x input and 1.5x output, and its `models.json` row prices them as a tier over 272,000 input tokens at 0.4 in and 1.8 out
 
 - grok-4.7: price for context up to 200K tokens; longer prompts cost 4.00 in and 12.00 out, rates its page gives in its embedded price data but not in its text, and its `models.json` row prices them as a tier over 200,000 input tokens
 

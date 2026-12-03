@@ -13,7 +13,7 @@ from datetime import date
 from pathlib import Path
 
 from pinned_registry import PINNED_MODELS
-from test_readme_trim import CUT_V1_773, README_SHA256_V1_772, without_v1_773
+from test_readme_trim import CUT_V1_773, ADDED_V1_774, README_SHA256_V1_772, without_v1_773
 
 from model_routing import DATA_DIR, Registry
 
@@ -24,6 +24,12 @@ MODELS = DATA_DIR / "models.json"
 PAGE = "https://platform.openai.com/docs/models/gpt-5.6-sol"
 ROW = {"id": "openai/gpt-5.6-sol", "family": "openai", "price_in": 5, "price_out": 30, "context_window": 1050000,
        "source": PAGE, "price_as_of": "2026-12-02"}
+# from v1.774 (row PRICE2a, 9 v1.774) the row also carries its page's 272K tier and gpt-6-astra's notes
+TIER_NOTES = "prompts over 272K input tokens are billed at 2x input and 1.5x output"
+ROW_V1_774 = {"id": "openai/gpt-5.6-sol", "family": "openai", "price_in": 5, "price_out": 30, "context_window": 1050000,
+              "price_tiers": [{"above_input_tokens": 272000, "price_in": 10, "price_out": 45}], "source": PAGE,
+              "price_as_of": "2026-12-02", "notes": TIER_NOTES}
+TIERED_V1_774 = ("openai/gpt-6-sol", "openai/gpt-5.6-terra", "openai/gpt-5.6-luna")  # its three other rows
 
 
 def raw(path):
@@ -42,10 +48,12 @@ def subsection(text, heading, end):
 
 def test_the_row_holds_its_pages_price_read_on_2026_12_02():
     [row] = [r for r in raw(MODELS)["models"] if r["id"] == "openai/gpt-5.6-sol"]
-    assert row == ROW and list(row) == list(ROW)
+    assert row == ROW_V1_774 and list(row) == list(ROW_V1_774)  # ROW until v1.774 (row PRICE2a)
+    assert {k: v for k, v in row.items() if k not in ("price_tiers", "notes")} == ROW
     model = Registry.load(MODELS).get("openai/gpt-5.6-sol")
     assert (model.price_in, model.price_out, model.price_as_of, model.price_valid_until) == (5.0, 30.0, "2026-12-02", None)
-    assert (model.price_cached_in, model.price_cache_write, model.price_tiers) == (None, None, ())
+    assert (model.price_cached_in, model.price_cache_write) == (None, None)
+    assert [(t.above_input_tokens, t.price_in, t.price_out) for t in model.price_tiers] == [(272_000, 10, 45)]
     assert model.cost(3_000, 150) == (3_000 * 5 + 150 * 30) / 1_000_000 == 0.0195
     assert model.price_age_days(date(2027, 3, 2)) == 90 and model.price_age_days(date(2027, 3, 3)) == 91
 
@@ -56,7 +64,9 @@ def test_the_file_keeps_its_version_as_of_and_note_and_every_other_row():
     assert (now["version"], now["as_of"]) == ("2026.10.29", "2026-10-29")
     assert [r["id"] for r in now["models"]] == [r["id"] for r in before["models"]]
     for new, old in zip(now["models"], before["models"]):
-        if new["id"] != "openai/gpt-5.6-sol":
+        if new["id"] in TIERED_V1_774:  # from v1.774 (row PRICE2a) with its tier and notes
+            assert {k: v for k, v in new.items() if k not in ("price_tiers", "notes")} == old, new["id"]
+        elif new["id"] != "openai/gpt-5.6-sol":
             assert new == old, new["id"]
     [old] = [r for r in before["models"] if r["id"] == "openai/gpt-5.6-sol"]
     assert (old["price_in"], old["price_out"], old["price_valid_until"]) == (4, 20, "2026-11-21")
@@ -66,7 +76,8 @@ def test_the_file_keeps_its_version_as_of_and_note_and_every_other_row():
 def test_no_packaged_row_states_an_end_date_so_none_warns():
     registry = Registry.load(MODELS)
     assert not any("price_valid_until" in r for r in raw(MODELS)["models"])
-    assert not any("notes" in r for r in raw(MODELS)["models"] if r["id"] == "openai/gpt-5.6-sol")
+    # its dated notes are gone; from v1.774 (row PRICE2a) its notes are the tier's, which state no date
+    assert [r["notes"] for r in raw(MODELS)["models"] if r["id"] == "openai/gpt-5.6-sol"] == [TIER_NOTES]
     assert all(registry.expired_prices(day) == () for day in (date(2026, 11, 22), date(2026, 12, 2), date(2100, 1, 1)))
     assert [m.id for m in Registry.load(PINNED_MODELS).expired_prices(date(2026, 11, 22))] == ["openai/gpt-5.6-sol"]
 
@@ -79,7 +90,8 @@ def test_design_9_states_v1_773_after_v1_770():
     [mine] = [line for line in lines if line.startswith("- v1.773 the `openai/gpt-5.6-sol` price (row P2c, part P2c3, "
                                                         "review iter-653 should-fix 1): ")]
     assert lines[lines.index(mine) - 1].startswith("- v1.770 batch rates in the bundled registry (row BATCH1c, ")
-    assert lines[lines.index(mine) + 1].startswith("- `model_routing/data/priors.json`")
+    # from v1.774 (row PRICE2a) v1.774's bullet follows it; `model_routing/data/priors.json`'s line did until then
+    assert lines[lines.index(mine) + 1].startswith("- v1.774 the 272K tier on four OpenAI rows (row PRICE2, part PRICE2a): ")
     for kept in (f"(its `source`, {PAGE})", "read on 2026-12-02 from its HTML, since its text is rendered by script",
                  "lists `Input $5.00`, `Cached input $0.50`, `Cache writes $6.25` and `Output $30.00` per 1M tokens and "
                  "states no end date for them",
@@ -143,7 +155,8 @@ def test_the_changelog_line_and_the_status_line_state_v1_773():
     assert entry.isascii() and len(entry.encode("utf-8")) <= 600
     assert changelog.index(entry) == changelog.index(next(x for x in changelog if x.startswith("- v1.772 "))) + 1
     status = design().splitlines()[2]
-    assert status.count("(v1.773, spec, data, docs and tests: the bundled `openai/gpt-5.6-sol` row holds its page's 5 "
+    # from v1.774 (row PRICE2a) its clause is second, right after v1.774's
+    assert status.count("; v1.773, spec, data, docs and tests: the bundled `openai/gpt-5.6-sol` row holds its page's 5 "
                         "and 30, read on 2026-12-02 with no end date, ") == 1
     assert status.count("(row P2c3); v1.772, ") == 1 and status.isascii() and len(status.encode("utf-8")) <= 6_000
 
@@ -156,4 +169,5 @@ def test_the_readme_less_v1_773_is_v1_772s_byte_for_byte():
     old = without_v1_773(text)
     assert hashlib.sha256(old.encode("utf-8")).hexdigest() == README_SHA256_V1_772
     assert hashlib.sha256(text.encode("utf-8")).hexdigest() != README_SHA256_V1_772
-    assert len(old.encode("utf-8")) - len(text.encode("utf-8")) == CUT_V1_773 == 163
+    # from v1.774 (row PRICE2a) the README holds its four pricing notes, which without_v1_773 takes out first
+    assert len(old.encode("utf-8")) - len(text.encode("utf-8")) == CUT_V1_773 - ADDED_V1_774 and CUT_V1_773 == 163
