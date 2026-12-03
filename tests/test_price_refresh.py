@@ -47,7 +47,7 @@ def subsection(text, heading, end):
 
 # --- the data ------------------------------------------------------------------------------------------------------
 
-def test_the_row_holds_its_pages_price_read_on_2026_12_02():
+def test_the_row_holds_its_pages_price_read_again_on_2026_12_03():  # `..._read_on_2026_12_02` until v1.777
     [row] = [r for r in raw(MODELS)["models"] if r["id"] == "openai/gpt-5.6-sol"]
     # from v1.777 (row P3d, 9 v1.777) its page, read again on 2026-12-03, lists the same prices, so only its date moves
     assert row == dict(ROW_V1_774, price_as_of="2026-12-03") and list(row) == list(ROW_V1_774)  # ROW until v1.774
@@ -60,7 +60,7 @@ def test_the_row_holds_its_pages_price_read_on_2026_12_02():
     assert model.price_age_days(date(2027, 3, 3)) == 90 and model.price_age_days(date(2027, 3, 4)) == 91  # v1.777
 
 
-def test_the_file_keeps_its_version_as_of_and_note_and_every_other_row():
+def test_the_file_keeps_its_version_and_as_of_and_every_other_row_but_its_date():  # and note, until v1.777
     now, before = raw(MODELS), raw(PINNED_MODELS)
     # from v1.777 (row P3d) the note dates a row by its `price_as_of`, and every row states one
     assert {k: v for k, v in now.items() if k not in ("models", "note")} == {

@@ -18,7 +18,8 @@ from model_routing.cli import main
 
 ROOT = Path(__file__).resolve().parents[1]
 READ = "2026-12-03"
-# (price_in, price_out, context_window, tiers as (above, in, out), batch (in, out) or None), as the pages list them
+# (price_in, price_out, context_window, tiers as (above, in, out), batch (in, out) or None): the prices, windows and
+# tiers the pages list, and the batch rates a row holds, none on a tiered row (4.1 v1.765, row BATCH1h)
 PAGES = {
     "anthropic/claude-opus-5.5": (4, 20, 1_000_000, [], (2, 10)),
     "anthropic/claude-sonnet-5.5": (2, 10, 1_000_000, [], (1, 5)),

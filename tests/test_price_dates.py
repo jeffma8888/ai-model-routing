@@ -155,7 +155,7 @@ def test_models_with_and_without_a_date_round_trip_through_asdict(tmp_path):
     assert back.models == tuple(made)
 
 
-def test_the_shipped_registry_dates_every_model_by_its_as_of():
+def test_the_shipped_registry_dates_every_model_by_its_own_price_as_of():  # `..._by_its_as_of` until v1.777
     # from v1.773 (row P2c3, 4.1 v1.773) every model but `openai/gpt-5.6-sol`, whose row states 2026-12-02; from
     # v1.777 (row P3d, 4.1 v1.777) every row states 2026-12-03, the day its page was read again, so the file's
     # `as_of` dates none of them
