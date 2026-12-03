@@ -1,0 +1,22 @@
+{
+  "as_of": "2026-10-29",
+  "note": "List prices and context windows of the registry pair's two models, their rows as model_routing/data/models.json held them at v1.774, its prices read from the vendor pages on 2026-10-29, the prices the release's pair.json names; the registry-pair converter, its delegation results script and both registry-pair research scripts read them here, so a later price refresh of the bundled file moves no committed registry-pair number (DESIGN 12.23).",
+  "models": [
+    {
+      "id": "openai/gpt-6.1-sol",
+      "family": "openai",
+      "price_in": 2,
+      "price_out": 10,
+      "context_window": 1050000,
+      "source": "https://platform.openai.com/docs/models/gpt-6.1-sol"
+    },
+    {
+      "id": "openai/gpt-6-luna",
+      "family": "openai",
+      "price_in": 0.1,
+      "price_out": 0.5,
+      "context_window": 1050000,
+      "source": "https://platform.openai.com/docs/models/gpt-6-luna"
+    }
+  ]
+}

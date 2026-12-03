@@ -4,7 +4,8 @@ The pages of `openai/gpt-6-sol`, `openai/gpt-5.6-terra`, `openai/gpt-5.6-sol` an
 2026-12-02, price a prompt of more than 272K input tokens at 2x input and 1.5x output for the full request, so each
 row carries one tier over 272,000 input tokens at those rates, as `openai/gpt-6-astra` has since v1.212. The
 `openai/gpt-6.1-sol` and `openai/gpt-6-luna` rows, whose pages state the same tier, stay untiered: the registry-pair
-delegation results and research note read them from the bundled file and refuse a tiered model (rows P2d, PRICE2b).
+delegation results and research note refuse a tiered model and read them from the bundled file through v1.774, and
+from v1.775 (12.23, row P2d) from `evidence/registry-pair/registry.json`, so row PRICE2b may tier the bundled rows.
 """
 
 import importlib.util
@@ -59,17 +60,19 @@ def test_each_tier_by_hand_at_272000_and_272001_input_tokens():
         assert model.batch_price_in is None and model.batch_price_out is None  # 4.1 v1.765: none beside a tier
 
 
-def test_the_registry_pair_rows_stay_untiered_and_pass_the_pair_scripts_checks():
-    """Why PRICE2b waits for P2d: both pair scripts refuse a tiered model and read these rows from the bundled file."""
+def test_the_registry_pair_rows_stay_untiered_and_the_pair_scripts_read_the_dated_registry():
+    """Why PRICE2b waited for P2d: both pair scripts refuse a tiered model and read these rows from the bundled file
+    through v1.774; from v1.775 (row P2d) they read `evidence/registry-pair/registry.json`, whose rows pass."""
     rows = raw_rows()
     registry = Registry.load(DATA_DIR / "models.json")
     spec = importlib.util.spec_from_file_location("rpd_results", ROOT / "evidence" / "registry-pair-delegation" / "results.py")
     results = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(results)
-    assert results.REGISTRY.resolve() == (DATA_DIR / "models.json").resolve()
-    for model_id in UNTIERED_PAIR:
+    assert results.REGISTRY.resolve() == (ROOT / "evidence" / "registry-pair" / "registry.json").resolve()
+    dated = Registry.load(results.REGISTRY)
+    for model_id in UNTIERED_PAIR:  # untiered in the bundled file until row PRICE2b
         assert "price_tiers" not in rows[model_id] and "notes" not in rows[model_id], model_id
-        results._check_ratio(registry.get(model_id))
+        results._check_ratio(dated.get(model_id))
     tiered = sorted(m.id for m in registry.models if m.price_tiers)
     assert tiered == sorted(["anthropic/claude-haiku-5.5", "openai/gpt-6-astra", "xai/grok-4.7", *TIERED])
 

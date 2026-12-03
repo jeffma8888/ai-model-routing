@@ -27,8 +27,8 @@ EVIDENCE = ROOT / "evidence"
 # that changes a byte of evidence/ restates both and the version in the pin test's docstring
 # (review iter-613 nit 5); restated at v1.772 (row P2c2, review iter-655-fallback must-fix 1)
 LOCAL_ONLY = ("__pycache__", ".DS_Store")   # what importing a script and a file browser write; never committed
-EVIDENCE_FILES = 87  # 86 until v1.772 (row P2c2) added evidence/longtail-swe/registry.json
-EVIDENCE_SHA256 = "96d2908766e4f101f5546e53f10eeb1bdbfe96847ca83a8888d10085ba87251c"  # v1.772
+EVIDENCE_FILES = 88  # 86 until v1.772 (row P2c2) added evidence/longtail-swe/registry.json, 87 until v1.775 (row P2d)
+EVIDENCE_SHA256 = "dace551a3c1e68bd1c3eb74ced82777554956584dd2704a1b7216302b6855958"  # v1.775: evidence/registry-pair/registry.json and the four docs naming it
 RUN_LINE_KEY = re.compile(r'"workflow"\s*:')
 NANO, MID = "demo/birch-nano", "demo/atlas-mid"
 STEPS = ("demo_extract", "demo_verify")

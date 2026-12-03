@@ -1,10 +1,10 @@
 """superlinked/train-a-router-reasoning to an outcome matrix (DESIGN 12.23, v1.431).
 
-Standard library only; the package never imports this script. It reads the release's pair.json and its two
-graded splits at one pinned revision, checks that the pair's two models and their input and output list prices
-are the registry's own (model_routing/data/models.json, read as JSON), and writes one 12.1 row per (task, item,
-model), both splits joined, so that 12.2 draws its halves by seed. The release is a collection of MIT and
-Apache-2.0 components (its card's `license_name` at REVISION); no question or answer text is read or written.
+Standard library only; the package never imports this script. It reads the release's pair.json and its two graded
+splits at one pinned revision, checks that the pair's two models and their input and output list prices are the
+registry's own (REGISTRY, the folder's registry.json, read as JSON; 12.23 v1.775), and writes one 12.1 row per
+(task, item, model), both splits joined, so that 12.2 draws its halves by seed. The release is a collection of MIT
+and Apache-2.0 components (its card's `license_name` at REVISION); no question or answer text is read or written.
 """
 
 import argparse
@@ -29,7 +29,7 @@ ARMS = ("cheap", "strong")
 VENDOR = "openai/"
 PAIR_FORMAT = "routerbench-openai-pair-v1"
 GRADES_FORMAT = "routerbench-paired-grades-v1"
-REGISTRY = Path(__file__).resolve().parents[2] / "model_routing" / "data" / "models.json"
+REGISTRY = Path(__file__).resolve().parent / "registry.json"  # the pair's two rows at their 2026-10-29 prices (v1.775)
 TIMEOUT = 60
 ATTEMPTS = 3  # tries per missing file, at once (DESIGN.md 12.13 v1.406)
 
@@ -62,13 +62,13 @@ def _price(value, what):
 
 def check_pair(pair, registry) -> dict:
     """`{arm: registry ID}` for the two arms of `pair` (parsed pair.json), after each arm's model is checked to be
-    in `registry` (parsed models.json) as `openai/<model>` at the pair's input and output prices."""
+    in `registry` (the parsed REGISTRY) as `openai/<model>` at the pair's input and output prices."""
     if not isinstance(pair, dict) or pair.get("format") != PAIR_FORMAT:
         found = pair.get("format") if isinstance(pair, dict) else pair
         raise ValueError(f"pair format {found!r}, expected {PAIR_FORMAT!r}")
     models = registry.get("models") if isinstance(registry, dict) else None
     if not isinstance(models, list) or not all(isinstance(m, dict) for m in models):
-        raise ValueError("registry: not a models.json registry")
+        raise ValueError("registry: not a registry of model rows")
     listed = {m.get("id"): m for m in models}
     ids = {}
     for arm in ARMS:
@@ -297,7 +297,7 @@ def _check_out(value, option="--out"):
 
 def _read_all(paths) -> tuple:
     """The two splits' `grade_rows` records, calibration first, after the pair is checked against REGISTRY."""
-    ids = check_pair(read_json(paths["pair.json"], "pair.json"), read_json(REGISTRY, "models.json"))
+    ids = check_pair(read_json(paths["pair.json"], "pair.json"), read_json(REGISTRY, "registry.json"))
     return tuple(grade_rows(read_json(paths[f"recordings/grades-{s}.json"], f"grades-{s}.json"), s, ids)
                  for s in SPLITS)
 

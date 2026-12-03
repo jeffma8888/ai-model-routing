@@ -172,7 +172,7 @@ def main(argv=None):
         read = {name: json.loads(path.read_text(encoding="utf-8")) for name, path in paths.items()}
         with open(args.root / CONFIG, encoding="utf-8") as fh:
             config = json.load(fh)["config"]
-        registry = Registry.load(args.root / "model_routing" / "data" / "models.json")
+        registry = Registry.load(args.root / RP.REGISTRY)  # the converter's registry.json (12.23 v1.775)
         ids = RP.check_pair(read["pair.json"], registry)
         lines = report(read["pair.json"], ids, read["recordings/grades-calibration.json"],
                        read["recordings/grades-final.json"], registry, config)

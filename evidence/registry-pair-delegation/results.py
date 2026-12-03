@@ -6,15 +6,15 @@ Usage:
 Runs ``evaluate_delegation`` (DESIGN 13.9) on the registry-pair converter's default matrix (12.23:
 one task per (dataset, task) pair, each row one of the registry's own two models on one question,
 with the release's cost estimate and no token counts). ``matrix`` gives each row tokens at the
-``low`` end of 13.16 v1.466: both models list output at RATIO times input, so a row's cost fixes
-E = cost_usd * 10^6 / price_in = in + RATIO * out, rounded here to the nearest whole token (a half
-to the even one), and the row takes in = E % RATIO and out = E // RATIO, the fewest tokens that
-cost E, which under-states the inline path's re-read. It runs at the bars and seeds named below
-and the four base grid points of evidence/delegation/results.py (read by file path, with its
-``clashing_input``), on this checkout's registry, and keeps the config, tasks and summary (no
-cells, so the file stays small). Print its tables with
-``python evidence/delegation/results.py --table results.json``. Standard library and the
-model_routing package.
+``low`` end of 13.16 v1.466: both models list output at RATIO times input, so a row's cost fixes E =
+cost_usd * 10^6 / price_in = in + RATIO * out, rounded here to the nearest whole token (a half to
+the even one), and the row takes in = E % RATIO and out = E // RATIO, the fewest tokens that cost E,
+which under-states the inline path's re-read. It runs at the bars and seeds named below and the four
+base grid points of evidence/delegation/results.py (read by file path, with its ``clashing_input``),
+on the converter's registry, evidence/registry-pair/registry.json (12.23 v1.775), and keeps the
+config, tasks and summary (no cells, so the file stays small). Print its tables with ``python
+evidence/delegation/results.py --table results.json``. Standard library and the model_routing
+package.
 """
 
 from __future__ import annotations
@@ -34,7 +34,7 @@ BARS = (0.8, 0.9)
 SEEDS = 50
 KEYS = ("config", "tasks", "summary")
 _EVIDENCE = Path(__file__).resolve().parents[1]
-REGISTRY = _EVIDENCE.parent / "model_routing" / "data" / "models.json"
+REGISTRY = _EVIDENCE / "registry-pair" / "registry.json"  # the converter's, dated 2026-10-29 (12.23 v1.775)
 _DELEGATION_SCRIPT = _EVIDENCE / "delegation" / "results.py"
 
 

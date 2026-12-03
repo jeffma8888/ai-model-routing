@@ -3,16 +3,16 @@
 Reads the release's `pair.json` and its two graded splits, `recordings/grades-calibration.json` and
 `recordings/grades-final.json`, at the pinned revision, each checked against its pinned size and
 sha256 and downloaded into `--cache` when absent. Checks that the pair's two models and their input
-and output list prices are the registry's own (model_routing/data/models.json), then calibrates on
-the calibration split and scores on the final split, the release's own held-out protocol, with the
-evaluator's own cell (`_split_sums`, `_cell`, `_strategies` and `_summary` of
-model_routing/evaluate.py, private names this script may use as research/response_bank_split.py
-does), one task per (dataset, task) pair, at the bars, `min_samples` and confidence of the committed
-evidence/routerbench/results.json, both flavors. With `--train` (v1.467, row R41) it also reads the
-release's training split, `recordings/grades-train.json`, pinned as `TRAIN` and `TRAIN_PIN` apart
-from FILES, and prints the final split scored after calibrating on the calibration split, on the
-training split and on the two joined. Standard library and `model_routing` only. Exit 0, or 2 with
-one `error: ...` line, a carriage return or newline escaped.
+and output list prices are the registry's own (REGISTRY, the converter's registry.json; 12.23
+v1.775), then calibrates on the calibration split and scores on the final split, the release's own
+held-out protocol, with the evaluator's own cell (`_split_sums`, `_cell`, `_strategies` and
+`_summary` of model_routing/evaluate.py, private names this script may use as
+research/response_bank_split.py does), one task per (dataset, task) pair, at the bars, `min_samples`
+and confidence of the committed evidence/routerbench/results.json, both flavors. With `--train`
+(v1.467, row R41) it also reads the release's training split, `recordings/grades-train.json`, pinned
+as `TRAIN` and `TRAIN_PIN` apart from FILES, and prints the final split scored after calibrating on
+the calibration split, on the training split and on the two joined. Standard library and
+`model_routing` only. Exit 0, or 2 with one `error: ...` line, a carriage return or newline escaped.
 
   python research/registry_pair.py [--cache DIR] [--root PATH] [--train]
 """
@@ -30,6 +30,7 @@ from model_routing.evaluate import _cell, _split_sums, _strategies, _summary
 from model_routing.stats import wilson_lower_bound
 
 ROOT = Path(__file__).resolve().parents[1]
+REGISTRY = "evidence/registry-pair/registry.json"  # under --root; the converter's (12.23 v1.775)
 REPO = "superlinked/train-a-router-reasoning"
 REVISION = "63336f25fc54597a8e161a7245613f91bd60177e"
 FILES = {
@@ -324,7 +325,7 @@ def main(argv=None):
         read = {name: json.loads(path.read_text(encoding="utf-8")) for name, path in paths.items()}
         with open(args.root / CONFIG, encoding="utf-8") as fh:
             config = json.load(fh)["config"]
-        registry = Registry.load(args.root / "model_routing" / "data" / "models.json")
+        registry = Registry.load(args.root / REGISTRY)
         pair = read["pair.json"]
         ids = check_pair(pair, registry)
         if args.train:

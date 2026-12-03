@@ -2,7 +2,7 @@
 
 superlinked/train-a-router-reasoning graded the same 6,099 questions of MMLU-Pro, BIG-Bench Hard and KOR-Bench with two models, the registry's `openai/gpt-6-luna` and `openai/gpt-6.1-sol`, each answer marked right or wrong by strict declared-label equality, with the cost of each call estimated from its token counts at list prices that are the registry's own. So routing per task between the registry's own pair can be tested offline with no API key: `convert.py` turns the graded files into the outcome matrix that `model-routing evaluate` reads (DESIGN 12.1 and 12.23).
 
-This folder holds the converter, `convert.py`; the committed results of `model-routing evaluate` on its default matrix at bars 0.6 to 0.9 over 50 seeds in both flavors, [results.json](results.json); and what they say, with the commands that regenerate them, [RESULTS.md](RESULTS.md).
+This folder holds the converter, `convert.py`, and the prices it checks the pair against, [registry.json](registry.json); the committed results of `model-routing evaluate` on its default matrix at bars 0.6 to 0.9 over 50 seeds in both flavors, [results.json](results.json); and what they say, with the commands that regenerate them, [RESULTS.md](RESULTS.md).
 
 ## Source
 
@@ -16,7 +16,7 @@ This folder holds the converter, `convert.py`; the committed results of `model-r
 
 ## The pair
 
-The release's `pair.json` names a cheap and a strong arm and their list prices per million input and output tokens; the converter refuses the files unless each arm is in `model_routing/data/models.json` as `openai/<model>` at those prices (DESIGN 12.23). In USD per million tokens:
+The release's `pair.json` names a cheap and a strong arm and their list prices per million input and output tokens; the converter refuses the files unless each arm is in `registry.json` as `openai/<model>` at those prices (DESIGN 12.23), the two rows as their vendor's pages stated them on 2026-10-29. In USD per million tokens:
 
 | arm | model | input | output |
 | --- | --- | ---: | ---: |

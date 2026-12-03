@@ -119,10 +119,12 @@ DOC_LINES = [
     (ROOT / "evidence" / "registry-pair-delegation" / "README.md", "It holds no registry: the script prices both "
      "models at the converter's [registry.json](../registry-pair/registry.json), as their vendor's pages stated them "
      "on 2026-10-29, whose two rows the converter requires to carry the release's prices."),
+    # the notes' date in a code span, since tests/test_research_registry_pair_delegation.py finds a prose number
+    # outside the Results block and every span stray
     (ROOT / "research" / "registry-pair.md", "the script checks that each is in `evidence/registry-pair/registry.json`, "
-     "the two rows at their 2026-10-29 prices, as `openai/<model>` at the pair's input and output prices"),
+     "the two rows at their `2026-10-29` prices, as `openai/<model>` at the pair's input and output prices"),
     (ROOT / "research" / "registry-pair-delegation.md", "that script's `check_pair` checks that each arm is in "
-     "`evidence/registry-pair/registry.json`, the two rows at their 2026-10-29 prices, as `openai/<model>` at the "
+     "`evidence/registry-pair/registry.json`, the two rows at their `2026-10-29` prices, as `openai/<model>` at the "
      "pair's input and output prices"),
 ]
 

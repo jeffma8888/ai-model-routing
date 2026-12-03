@@ -84,7 +84,7 @@ def rpd():
 
 @pytest.fixture(scope="module")
 def registry():
-    return Registry.load(MODELS_JSON)
+    return Registry.load(REGISTRY_JSON)
 
 
 def points():
@@ -163,7 +163,7 @@ def test_matrix_by_hand(rpd, registry):
 
 
 def edited_registry(tmp_path, change):
-    data = json.loads(MODELS_JSON.read_text(encoding="utf-8"))
+    data = json.loads(REGISTRY_JSON.read_text(encoding="utf-8"))
     for m in data["models"]:
         if m["id"] == CHEAP:
             change(m)
@@ -223,11 +223,11 @@ def test_the_cli_refuses_an_out_that_names_an_input(rpd, tmp_path, monkeypatch):
     assert code == 2 and stderr.startswith("error: --out") and part.read_bytes() == before
     assert not (tmp_path / "r.json").exists()
     copy = tmp_path / "models.json"
-    copy.write_bytes(MODELS_JSON.read_bytes())
+    copy.write_bytes(REGISTRY_JSON.read_bytes())
     monkeypatch.setattr(rpd, "REGISTRY", copy)
     code, _, stderr = run_main(rpd, ["--matrix", str(matrix), "--out", str(copy)])
     assert code == 2 and stderr.startswith("error: --out") and stderr.count("\n") == 1
-    assert copy.read_bytes() == MODELS_JSON.read_bytes()
+    assert copy.read_bytes() == REGISTRY_JSON.read_bytes()
 
 
 def test_the_cli_names_an_invalid_line(rpd, tmp_path):
