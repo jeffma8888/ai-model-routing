@@ -23,7 +23,7 @@ from .monitor import (audited_results, budget_report, delegation_follow, drift_c
 from .priors import Priors
 from .promotion import _combination, pair_outcomes, pair_workflow_outcomes, paired_promotion
 from .registry import Registry
-from .router import FLAVORS, NoModelClearsBar, Policy, Router
+from .router import BATCH, FLAVORS, NoModelClearsBar, Policy, Router
 from .stats import (Stats, _planned_successes, calibrate_from_results, consensus_labels, item_outcomes,
                     items_needed, wilson_lower_bound, workflow_candidates)
 from .tasks import is_slice_name, load_tasks, load_workflows
@@ -487,19 +487,23 @@ PER_ITEM_LINE = ("list_cost and routing_cost are per item; items is how many ite
 
 def _candidate_table(candidates, registry=None) -> str:
     """The candidate table; with an ``items`` column and the per-item line when some route of
-    ``registry`` handles more than one item a call (DESIGN 10 v1.573), and a ``pricing_basis``
-    column when some candidate is self-hosted (v1.584)."""
+    ``registry`` handles more than one item a call (DESIGN 10 v1.573), a ``pricing_basis``
+    column when some candidate is self-hosted (v1.584), and a ``price_kind`` column when some
+    candidate is priced at batch rates (v1.778)."""
     items = {} if registry is None else {
         c.model_id: registry.get(c.model_id).items_per_call
         for c in candidates if c.model_id in registry}
     per_item = any(k > 1 for k in items.values())
     hosted = any(c.pricing_basis == "self_hosted" for c in candidates)
+    batch = any(c.price_kind == BATCH for c in candidates)
     rows = [[c.model_id, c.family, f"{c.successes}/{c.trials}", f"{c.quality_lb:.3f}"]
             + ([items.get(c.model_id, 1)] if per_item else [])
             + ([c.pricing_basis or "-"] if hosted else [])
+            + ([c.price_kind or "-"] if batch else [])
             + [f"{c.list_cost:.6f}", f"{c.routing_cost:.6f}", c.reason] for c in candidates]
     table = _table(["model", "family", "measured", "quality_lb"]
                    + (["items"] if per_item else []) + (["pricing_basis"] if hosted else [])
+                   + (["price_kind"] if batch else [])
                    + ["list_cost", "routing_cost", "reason"], rows)
     return table + "\n" + PER_ITEM_LINE if per_item else table
 
