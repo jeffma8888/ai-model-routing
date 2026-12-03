@@ -2,7 +2,7 @@
   "version": "2026.10.29",
   "as_of": "2026-10-29",
   "currency": "USD",
-  "note": "Vendor API list prices per 1M tokens, standard tier, read from the vendor pages on a row's price_as_of date, else on the as_of date; a row's batch_price_in and batch_price_out are the batch rates its page lists, read on 2026-12-02. Models whose price or context window could not be verified are left out rather than guessed.",
+  "note": "Vendor API list prices per 1M tokens, standard tier, read from the vendor pages on a row's price_as_of date, else on the as_of date; a row's batch_price_in and batch_price_out are the batch rates its page lists, read on 2026-12-02; a tier's batch_price_in and batch_price_out are the batch rates its page lists for that tier, read on 2026-12-03. Models whose price or context window could not be verified are left out rather than guessed.",
   "models": [
     {
       "id": "anthropic/claude-opus-5.5",
@@ -31,8 +31,10 @@
       "family": "anthropic",
       "price_in": 0.1,
       "price_out": 0.5,
+      "batch_price_in": 0.05,
+      "batch_price_out": 0.25,
       "context_window": 1000000,
-      "price_tiers": [{"above_input_tokens": 100000, "price_in": 0.5, "price_out": 2.5}],
+      "price_tiers": [{"above_input_tokens": 100000, "price_in": 0.5, "price_out": 2.5, "batch_price_in": 0.25, "batch_price_out": 1.25}],
       "source": "https://platform.claude.com/docs/en/about-claude/pricing",
       "price_as_of": "2026-12-03",
       "notes": "short-prompt tier (prompt up to 100K tokens); longer prompts cost 0.50 in and 2.50 out"

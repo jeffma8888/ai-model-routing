@@ -25,7 +25,8 @@ ROOT = Path(__file__).resolve().parents[1]
 DESIGN = ROOT / "DESIGN.md"
 CHANGELOG = ROOT / "CHANGELOG.md"
 TODAY = date(2026, 12, 3)
-BATCH_ROWS = ("anthropic/claude-opus-5.5", "anthropic/claude-sonnet-5.5", "anthropic/claude-fable-5.1")
+BATCH_ROWS = ("anthropic/claude-opus-5.5", "anthropic/claude-sonnet-5.5", "anthropic/claude-haiku-5.5",
+              "anthropic/claude-fable-5.1")  # Haiku 5.5 from 9 v1.779 (row BATCH1h), 3000 * 0.05 / 1e6 + 150 * 0.25 / 1e6
 
 BATCH_REFUSED = """\
 error: no model clears the bar 0.85 for task 'probe'
@@ -33,7 +34,7 @@ model                        family     measured  quality_lb  price_kind  list_c
 ---------------------------  ---------  --------  ----------  ----------  ---------  ------------  --------------------
 anthropic/claude-opus-5.5    anthropic  0/0       0.000       batch       0.007500   0.007500      insufficient_samples
 anthropic/claude-sonnet-5.5  anthropic  0/0       0.000       batch       0.003750   0.003750      insufficient_samples
-anthropic/claude-haiku-5.5   anthropic  0/0       0.000       standard    0.000375   0.000375      insufficient_samples
+anthropic/claude-haiku-5.5   anthropic  0/0       0.000       batch       0.000188   0.000188      insufficient_samples
 anthropic/claude-fable-5.1   anthropic  0/0       0.000       batch       0.018750   0.018750      insufficient_samples
 openai/gpt-6.1-sol           openai     0/0       0.000       standard    0.007500   0.007500      insufficient_samples
 openai/gpt-6-sol             openai     0/0       0.000       standard    0.007500   0.007500      insufficient_samples
@@ -68,7 +69,7 @@ xai/grok-4.7                 xai        0/0       0.000       0.006900   0.00690
 # chosen (stdout) with its two bounds of 100/100 written `<bound>`, so the pin holds with `z` moved (4.3 v1.715),
 # `select probe --flavor cost_blind` refused (stderr) and `delegate probe` refused (stderr)
 STANDARD_CHOSEN_SHA256 = "282bf74b69ed3e0ca4c032d6e37b20ce1d0b1f3278fcd554f715de7b88696a36"
-BATCH_JSON_SHA256 = "e1d3fa32caa010107afc97ca937ccf5b8dfa5ed6e6a72bd992ab4ec826706566"
+BATCH_JSON_SHA256 = "52624703aa6829b8d08e693757004c36d709aa25bbd75702cca50d4e183e897a"  # Haiku 5.5 batch from v1.779
 BLIND_REFUSED_SHA256 = "582162a2fd968cbac360f35d59dcc8783b83e0e04c2c7c4fc276dd6c0a795f60"
 DELEGATE_REFUSED_SHA256 = "28c8bdefe70c702f62eee6360c9ac049e1ebfdca77c07253413f62b064ff0553"
 
@@ -110,7 +111,7 @@ def _kinds(table):
 
 # --- select ------------------------------------------------------------------------------------------------------------
 
-def test_a_batchable_refusal_names_batch_on_the_three_rows_and_standard_on_the_other_nine(files, capsys):
+def test_a_batchable_refusal_names_batch_on_the_four_rows_and_standard_on_the_other_eight(files, capsys):
     code, out, err = _run(capsys, ["select", "probe", *files["tasks"], *files["empty"]])
     assert (code, out, err) == (3, "", BATCH_REFUSED)
     kinds = _kinds(err)

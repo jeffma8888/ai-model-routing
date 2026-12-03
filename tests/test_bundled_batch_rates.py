@@ -34,11 +34,13 @@ def _bundled():
 
 # --- the data -------------------------------------------------------------------------------------------------------
 
-def test_exactly_the_three_rows_carry_batch_rates_at_their_pages_values():
+def test_exactly_the_three_rows_and_from_v1_779_haiku_5_5_carry_batch_rates_at_their_pages_values():
     found = {m.id: (m.batch_price_in, m.batch_price_out) for m in _bundled().models}
-    assert {k: v for k, v in found.items() if v != (None, None)} == BATCH_RATES
+    # 9 v1.779 (row BATCH1h): Haiku 5.5's base batch rates, its tier's in tests/test_tier_batch_rates.py
+    assert {k: v for k, v in found.items() if v != (None, None)} == dict(BATCH_RATES, **{
+        "anthropic/claude-haiku-5.5": (0.05, 0.25)})
     assert all(isinstance(rate, float) for pair in BATCH_RATES for rate in found[pair])
-    assert sum(v == (None, None) for v in found.values()) == len(found) - 3 == 9
+    assert sum(v == (None, None) for v in found.values()) == len(found) - 4 == 8
 
 
 def test_each_batch_rate_is_half_the_rows_standard_rate_and_its_source_the_page():
@@ -57,9 +59,9 @@ def test_the_standard_rates_the_page_lists_are_the_rows():
                         "anthropic/claude-fable-5.1": (10.0, 50.0)}
 
 
-def test_no_tiered_row_and_no_openai_or_xai_row_carries_one():
-    for model in _bundled().models:
-        if model.price_tiers or not model.id.startswith("anthropic/"):
+def test_no_openai_or_xai_row_carries_one():
+    for model in _bundled().models:  # a tiered row may from 4.1 v1.779 (row BATCH1h), and Haiku 5.5's does
+        if not model.id.startswith("anthropic/"):
             assert (model.batch_price_in, model.batch_price_out) == (None, None), model.id
     tiered = sorted(m.id for m in _bundled().models if m.price_tiers)
     assert tiered == ["anthropic/claude-haiku-5.5", "openai/gpt-5.6-luna", "openai/gpt-5.6-sol", "openai/gpt-5.6-terra",
@@ -71,7 +73,7 @@ def test_the_file_keeps_its_version_and_as_of_and_its_note_names_the_batch_rates
     data = json.loads(MODELS.read_text(encoding="utf-8"))
     assert (data["version"], data["as_of"]) == ("2026.10.29", "2026-10-29")
     assert data["note"].count("a row's batch_price_in and batch_price_out are the batch rates its page lists, read "
-                              "on 2026-12-02.") == 1
+                              "on 2026-12-02; ") == 1  # from v1.779 (row BATCH1h) a tier's follow
     # from v1.773 (row P2c3) the `openai/gpt-5.6-sol` row states its own, the day its page was read (9 v1.773), and
     # from v1.777 (row P3d, 9 v1.777) every row states 2026-12-03, the day its page was read again
     assert [(row["id"], row["price_as_of"]) for row in data["models"] if "price_as_of" in row] == [

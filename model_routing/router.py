@@ -11,7 +11,7 @@ from typing import Dict, Iterable, List, Mapping, Optional, Sequence, Tuple, Uni
 
 from .priors import Priors
 from .procedures import Procedure
-from .registry import Model, Registry, _tier_prices
+from .registry import Model, Registry, _batch_prices, _tier_prices
 from .stats import Stats, WorkflowCandidate, wilson_lower_bound, workflow_candidates
 from .tasks import Cascade, Task, Workflow, is_slice_name
 
@@ -204,8 +204,8 @@ def _breakdown(model, size_in: int, size_out: int, cached: int, write: int,
     call's parts, as a cascade's legs and a procedure's model call are priced (5.2 v1.591). ``batch`` True gives
     a model with batch rates its parts at them, every input part at ``batch_price_in`` (5.2 v1.767).
     """
-    if batch and model.batch_price_in is not None:  # such a model holds no tier and no cache price
-        price_in, price_out = model.batch_price_in, model.batch_price_out
+    if batch and model.batch_price_in is not None:  # such a model holds no cache price
+        price_in, price_out = _batch_prices(model, size_in)  # its tier's from 4.1 v1.779
     else:
         price_in, price_out = _tier_prices(model, size_in)
     read = price_in if model.price_cached_in is None else model.price_cached_in

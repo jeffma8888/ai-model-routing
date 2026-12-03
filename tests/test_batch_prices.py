@@ -90,7 +90,6 @@ def test_an_invalid_rate_names_its_field(name, value):
 
 
 @pytest.mark.parametrize("extra,head,reason", [
-    ({"price_tiers": (PriceTier(50_000, 4.0, 16.0),)}, "a model with price_tiers", TIERS_REASON),
     ({"price_cached_in": 0.2}, "a model with a cache price", CACHE_REASON),
     ({"price_cache_write": 2.5}, "a model with a cache price", CACHE_REASON),
 ])
@@ -98,6 +97,15 @@ def test_batch_rates_beside_tiers_or_a_cache_price_are_not_in_this_version(extra
     with pytest.raises(ValueError) as caught:
         batched(**extra)
     assert str(caught.value) == f"{head} takes no batch_price_in in this version: {reason}"
+
+
+def test_from_v1_779_batch_rates_beside_a_tier_with_none_name_the_tier():
+    # 4.1 v1.779 (row BATCH1h) lifts v1.765's tiers refusal: a tiered model takes batch rates on its base and every
+    # tier (tests/test_tier_batch_rates.py), so base rates beside a tier with none raise naming that tier
+    with pytest.raises(ValueError) as caught:
+        batched(price_tiers=(PriceTier(50_000, 4.0, 16.0),))
+    assert str(caught.value) == ("the model states batch_price_in and the tier above 50000 states none: a batch call "
+                                 "over that threshold would have no stated rate")
 
 
 def test_a_self_hosted_model_takes_no_batch_rate():
@@ -266,7 +274,9 @@ def test_the_bundled_registry_states_batch_rates_only_on_the_rows_9_v1_770_names
     # to v1.769 no bundled row held a batch rate; from 9 v1.770 (row BATCH1c) three Anthropic rows do, the rates their
     # page lists (tests/test_bundled_batch_rates.py checks the values)
     held = sorted(m.id for m in Registry.load(DATA_DIR / "models.json").models if m.batch_price_in is not None)
-    assert held == ["anthropic/claude-fable-5.1", "anthropic/claude-opus-5.5", "anthropic/claude-sonnet-5.5"]
+    # and from 9 v1.779 (row BATCH1h) Haiku 5.5's, on its base and its tier
+    assert held == ["anthropic/claude-fable-5.1", "anthropic/claude-haiku-5.5", "anthropic/claude-opus-5.5",
+                    "anthropic/claude-sonnet-5.5"]
 
 
 def test_no_package_module_but_the_registry_and_the_router_names_a_batch_rate_or_passes_batch():

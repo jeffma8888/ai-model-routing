@@ -65,13 +65,20 @@ def test_the_file_keeps_its_version_and_as_of_and_every_other_row_but_its_date()
     # from v1.777 (row P3d) the note dates a row by its `price_as_of`, and every row states one
     assert {k: v for k, v in now.items() if k not in ("models", "note")} == {
         k: v for k, v in before.items() if k not in ("models", "note")}
-    assert now["note"] == before["note"].replace("on the as_of date;", "on a row's price_as_of date, else on the as_of date;")
+    assert now["note"] == before["note"].replace("on the as_of date;", "on a row's price_as_of date, else on the as_of date;").replace(
+        "read on 2026-12-02. ", "read on 2026-12-02; a tier's batch_price_in and batch_price_out are the batch rates its "
+        "page lists for that tier, read on 2026-12-03. ")  # from v1.779 (row BATCH1h)
     now["models"] = [{k: v for k, v in r.items() if k != "price_as_of"} for r in now["models"]]
     assert (now["version"], now["as_of"]) == ("2026.10.29", "2026-10-29")
     assert [r["id"] for r in now["models"]] == [r["id"] for r in before["models"]]
     for new, old in zip(now["models"], before["models"]):
         if new["id"] in TIERED_V1_774 + TIERED_V1_776:  # from v1.774 (row PRICE2a) and v1.776 (PRICE2b) with a tier and notes
             assert {k: v for k, v in new.items() if k not in ("price_tiers", "notes")} == old, new["id"]
+        elif new["id"] == "anthropic/claude-haiku-5.5":  # from v1.779 (row BATCH1h) with batch rates on base and tier
+            plain = {k: v for k, v in new.items() if not k.startswith("batch_")}
+            plain["price_tiers"] = [{k: v for k, v in t.items() if not k.startswith("batch_")} for t in new["price_tiers"]]
+            assert plain == old != new
+            assert old["price_tiers"] == [{"above_input_tokens": 100000, "price_in": 0.5, "price_out": 2.5}]
         elif new["id"] != "openai/gpt-5.6-sol":
             assert new == old, new["id"]  # the v1.777 `price_as_of` taken out above
     [old] = [r for r in before["models"] if r["id"] == "openai/gpt-5.6-sol"]

@@ -906,9 +906,29 @@ SWAPS_V1_777 = (  # (v1.776's bytes, v1.777's), in README order
 README_SHA256_V1_776 = "834c2c191c1d9954fe9f1a654a29b3fc72ec5baab47d6377d25a20719beabdb9"  # 3877609's to 9f9bdd5's README.md
 
 
+SWAPS_V1_779 = (  # (v1.778's bytes, v1.779's), in README order (row BATCH1h)
+    ("the bundled file gives batch rates on three Anthropic rows only, so until other rows carry them a batchable task "
+     "weighs those three at batch rates against the rest at standard ones",
+     "the bundled file gives batch rates on four Anthropic rows only, so until other rows carry them a batchable task "
+     "weighs those four at batch rates against the others at standard ones"),
+)
+README_SHA256_V1_778 = "aec745c1544acb99f3b052f93e28b3596d2cbed5e8a56340a82032cd6ddb2845"  # baaf937's to fdfff15's README.md
+
+
+def without_v1_779(text):
+    """`text` with v1.778's bytes where v1.779 restated them in their bytes (row BATCH1h, SWAPS_V1_779); on the README,
+    v1.778's bytes (README_SHA256_V1_778)."""
+    for old, new in SWAPS_V1_779:
+        assert len(old.encode("utf-8")) == len(new.encode("utf-8")), new
+        assert text.count(new) == 1 and old not in text, new
+        text = text.replace(new, old, 1)
+    return text
+
+
 def without_v1_777(text):
     """`text` with v1.776's bytes where v1.777 restated them in their bytes (row P3d, SWAPS_V1_777); on the README,
-    v1.776's bytes (README_SHA256_V1_776)."""
+    v1.776's bytes (README_SHA256_V1_776); from v1.779 with v1.778's bytes first (without_v1_779, row BATCH1h)."""
+    text = without_v1_779(text)  # v1.779 (row BATCH1h): v1.778's bytes first
     for old, new in SWAPS_V1_777:
         assert len(old.encode("utf-8")) == len(new.encode("utf-8")), new
         assert text.count(new) == 1 and old not in text, new

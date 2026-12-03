@@ -23,18 +23,19 @@ from model_routing import (Completion, DATA_DIR, Executor, FakeProvider, Monitor
 from test_readme_production import PRODUCTION, PRODUCTION_CAP, cap_problems, link_problems, paragraphs, size
 from test_readme_trim import (ADDED_V1_762, ADDED_V1_771, CUT_V1_773, ADDED_V1_774, ADDED_V1_776, BATCH_LEAD, CACHE_LEAD, LATER, README_SHA256_V1_764,
                               README_SHA256_V1_770, SCOPE_LEAD, without_later, without_v1_765, without_v1_771,
-                              without_v1_773)
+                              without_v1_773, without_v1_779)
 
 ROOT = Path(__file__).resolve().parents[1]
 PARAGRAPH = ("A task whose work can wait may set `\"batchable\": true`: under `cost_effective`, `select` and "
              "`select_pair` then price each model they weigh at the batch rates its `models.json` row gives, else at "
              "its standard ones, each candidate's `price_kind` naming which, while submitting the batch stays yours, "
              "as the executor calls each model at once and records and budgets each attempt at standard rates; the "
-             "bundled file gives batch rates on three Anthropic rows only, so until other rows carry them a batchable "
-             "task weighs those three at batch rates against the rest at standard ones, one-sided across vendors "
+             "bundled file gives batch rates on four Anthropic rows only, so until other rows carry them a batchable "
+             "task weighs those four at batch rates against the others at standard ones, one-sided across vendors "
              "(`DESIGN.md` 4.2, 5.2 and 9).")
 SECTION_V1_770, WITHOUT_LATER_V1_770 = 26_969, 18_426
-BATCH_ROWS = ["anthropic/claude-fable-5.1", "anthropic/claude-opus-5.5", "anthropic/claude-sonnet-5.5"]
+BATCH_ROWS = ["anthropic/claude-fable-5.1", "anthropic/claude-haiku-5.5", "anthropic/claude-opus-5.5",
+              "anthropic/claude-sonnet-5.5"]  # Haiku 5.5 from v1.779 (row BATCH1h)
 
 
 def read(name):
@@ -73,7 +74,8 @@ def test_the_section_takes_it_under_its_cap_and_the_readme_less_it_is_v1_770s():
     text = read("README.md")
     v1_770 = without_v1_771(text)
     # from v1.773 (row P2c3) on v1.772's bytes, which without_v1_773 puts back first
-    assert v1_770 == without_v1_773(text).replace(PARAGRAPH + "\n\n", "", 1) != text
+    # from v1.779 (row BATCH1h) the paragraph in v1.772's bytes is v1.778's, which without_v1_779 gives
+    assert v1_770 == without_v1_773(text).replace(without_v1_779(PARAGRAPH) + "\n\n", "", 1) != text
     assert hashlib.sha256(v1_770.encode("utf-8")).hexdigest() == README_SHA256_V1_770
     assert hashlib.sha256(without_v1_765(text).encode("utf-8")).hexdigest() == README_SHA256_V1_764
     assert size(v1_770, PRODUCTION) == SECTION_V1_770 == 26_724 + ADDED_V1_762
@@ -107,16 +109,16 @@ CLAIMS = [
      "### 5.3 ", "- v1.769 standard rates on the other paths (row BATCH1e, ",
      ["The executor (7) sends each attempt to the provider at once, never to a batch endpoint (4.2 v1.767), so it "
       "records, holds and budgets each attempt at the standard rates that call pays"]),
-    ("the bundled file gives batch rates on three Anthropic rows only", "## 9. Data files", "## 10. CLI",
-     "- v1.770 batch rates in the bundled registry (row BATCH1c, ",
-     ["Three rows gain `batch_price_in` and `batch_price_out`", "`anthropic/claude-opus-5.5` 2 and 10, "
-      "`anthropic/claude-sonnet-5.5` 1 and 5 and `anthropic/claude-fable-5.1` 5 and 25", "No other row gains them"]),
-    ("so until other rows carry them a batchable task weighs those three at batch rates against the rest at standard "
+    # from v1.779 (row BATCH1h) the two claims below are 9 v1.779's, restated in their bytes (SWAPS_V1_779)
+    ("the bundled file gives batch rates on four Anthropic rows only", "## 9. Data files", "## 10. CLI",
+     "- v1.779 batch rates on a tiered row (row BATCH1h; ",
+     ["so the row gains `batch_price_in` 0.05 and `batch_price_out` 0.25 and its one tier 0.25 and 1.25",
+      "No OpenAI row gains them"]),
+    ("so until other rows carry them a batchable task weighs those four at batch rates against the others at standard "
      "ones, one-sided across vendors", "## 9. Data files", "## 10. CLI",
-     "- v1.770 batch rates in the bundled registry (row BATCH1c, ",
-     ["Stated limit: until the other rows carry batch rates, `cost_effective` weighs a batchable task's three "
-      "Anthropic rows at batch rates against every other row at standard rates",
-      "so across vendors the comparison is one-sided"]),
+     "- v1.779 batch rates on a tiered row (row BATCH1h; ",
+     ["Stated limit, narrowed: a batchable task's four Anthropic rows are weighed at batch rates against the seven "
+      "OpenAI rows and `xai/grok-4.7` at standard rates", "so across vendors the comparison stays one-sided"]),
     ("(`DESIGN.md` 4.2, 5.2 and 9)", "### 5.2 ", "### 5.3 ", "- v1.771 README batchable task (row BATCH1g, ",
      ["and its one pointer to this file (4.2, 5.2 and 9)"]),
 ]
@@ -142,7 +144,7 @@ def test_a_tasks_file_row_with_batchable_true_loads_as_batchable(tmp_path):
     assert load_tasks(path)["t"].batchable is True
 
 
-def test_select_prices_the_three_rows_at_batch_rates_and_every_other_at_standard():
+def test_select_prices_the_four_rows_at_batch_rates_and_every_other_at_standard():
     registry = _bundled()
     stats = Stats()
     for model in registry.models:

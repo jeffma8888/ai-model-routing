@@ -121,7 +121,8 @@ def test_price_tier_fields_and_float_prices():
     assert (t.above_input_tokens, t.price_in, t.price_out) == (100_000, 1.0, 2.0)
     assert type(t.price_in) is float and type(t.price_out) is float
     assert dataclasses.asdict(t) == {"above_input_tokens": 100_000, "price_in": 1.0,
-                                     "price_out": 2.0}
+                                     "price_out": 2.0, "batch_price_in": None,
+                                     "batch_price_out": None}  # the two last from v1.779 (row BATCH1h)
     assert "PriceTier" in model_routing.__all__
     assert model_routing.PriceTier is model_routing.registry.PriceTier
 
@@ -248,7 +249,7 @@ def test_packaged_registry_tiers():
     raw = json.loads((DATA_DIR / "models.json").read_text(encoding="utf-8"))
     assert (raw["version"], raw["as_of"]) == ("2026.10.29", "2026-10-29")
     registry = Registry.load(DATA_DIR / "models.json")
-    expected = {"anthropic/claude-haiku-5.5": (tier(100_000, 0.5, 2.5),),
+    expected = {"anthropic/claude-haiku-5.5": (model_routing.PriceTier(100_000, 0.5, 2.5, 0.25, 1.25),),  # batch from v1.779 (BATCH1h)
                 "openai/gpt-6-astra": (tier(272_000, 20.0, 75.0),),
                 "xai/grok-4.7": (tier(200_000, 4.0, 12.0),),  # v1.455 (row P4)
                 # v1.774 (row PRICE2a): four OpenAI rows at their pages' 2x input and 1.5x output over 272K
@@ -286,7 +287,8 @@ def test_the_packaged_grok_row_is_its_v1_455_text():
         ("source", "https://docs.x.ai/docs/models/grok-4.7"), ("price_as_of", "2026-12-03"),  # v1.777 (row P3d)
         ("notes", GROK_NOTES)]
     haiku = next(r for r in raw["models"] if r["id"] == "anthropic/claude-haiku-5.5")
-    assert list(haiku)[:7] == list(rows[0])[:7]
+    # from v1.779 (row BATCH1h) its batch rates follow price_out, as the other Anthropic rows' do
+    assert [k for k in haiku if not k.startswith("batch_")][:7] == list(rows[0])[:7]
 
 
 def test_router_prices_one_call_of_the_task_sizes_at_its_tier():

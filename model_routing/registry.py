@@ -125,17 +125,30 @@ def _tier_prices(model, input_tokens) -> Tuple[float, float]:
     return price_in, price_out
 
 
+def _batch_prices(model, input_tokens) -> Tuple[float, float]:
+    """The batch rates of one call that reads ``input_tokens``, on a model with batch rates: those of the tier
+    ``_tier_prices`` picks, else the base's (DESIGN 4.1 v1.779). ``Model.cost`` and the router's breakdown read them."""
+    price_in, price_out = model.batch_price_in, model.batch_price_out
+    for tier in model.price_tiers:
+        if input_tokens > tier.above_input_tokens:
+            price_in, price_out = tier.batch_price_in, tier.batch_price_out
+    return price_in, price_out
+
+
 @dataclass(frozen=True)
 class PriceTier:
     """The prices, in USD per 1M tokens, of a call whose input is over ``above_input_tokens``.
 
     Such a call pays ``price_in`` on all of its input tokens and ``price_out`` on all of its
-    output tokens (DESIGN 4.1, v1.212).
+    output tokens (DESIGN 4.1, v1.212). ``batch_price_in`` and ``batch_price_out`` are what such a call pays
+    sent to its vendor's batch endpoint, both set or neither, ``None`` meaning not stated (4.1 v1.779).
     """
 
     above_input_tokens: int
     price_in: float
     price_out: float
+    batch_price_in: Optional[float] = None  # DESIGN 4.1 v1.779
+    batch_price_out: Optional[float] = None
 
     def __post_init__(self):
         above = self.above_input_tokens
@@ -144,6 +157,20 @@ class PriceTier:
         for name in ("price_in", "price_out"):
             value = getattr(self, name)
             if not _is_price(value):
+                raise ValueError(f"{name} must be a finite number >= 0, got {value!r}")
+            object.__setattr__(self, name, float(value))
+        if (self.batch_price_in is None) != (self.batch_price_out is None):  # DESIGN 4.1 v1.779
+            raise ValueError("batch_price_in and batch_price_out are set together or not at all, got "
+                             f"{self.batch_price_in!r} and {self.batch_price_out!r}")
+        for name in _BATCH_PRICES:
+            value = getattr(self, name)
+            if value is None:
+                continue
+            try:
+                finite = _is_price(value)
+            except OverflowError:  # an int too large for a float
+                finite = False
+            if not finite:
                 raise ValueError(f"{name} must be a finite number >= 0, got {value!r}")
             object.__setattr__(self, name, float(value))
 
@@ -309,9 +336,6 @@ class Model:
                 finite = False
             if not finite:
                 raise ValueError(f"{name} must be None or a finite number >= 0, got {value!r}")
-            if self.price_tiers:
-                raise ValueError(f"a model with price_tiers takes no {name} in this version: one pair of rates "
-                                 "cannot state a long prompt's batch price")
             if self.price_cached_in is not None or self.price_cache_write is not None:
                 raise ValueError(f"a model with a cache price takes no {name} in this version: whether a "
                                  "cache price applies on top of a batch rate is not stated")  # DESIGN 4.1 v1.766
@@ -351,6 +375,14 @@ class Model:
         if tiers and previous >= self.context_window:
             raise ValueError(f"price tier threshold {previous} is not below the context window "
                              f"{self.context_window}")
+        for tier in tiers:  # DESIGN 4.1 v1.779: batch rates on the base and every tier, or on none
+            if (tier.batch_price_in is None) != (self.batch_price_in is None):
+                if self.batch_price_in is None:
+                    raise ValueError(f"the tier above {tier.above_input_tokens} states batch rates and the model's "
+                                     "batch_price_in is None: a batch call under the first threshold would have no "
+                                     "stated rate")
+                raise ValueError(f"the model states batch_price_in and the tier above {tier.above_input_tokens} "
+                                 "states none: a batch call over that threshold would have no stated rate")
 
     @property
     def base_id(self) -> str:
@@ -393,12 +425,13 @@ class Model:
         priced at ``price_cached_in`` and ``price_cache_write``, each the input price when
         ``None``, and with both counts 0 the cost is v1.586's bit for bit (DESIGN 4.1 v1.587).
         With ``batch=True`` a model with batch rates pays them on every token, its cached reads and
-        writes at ``batch_price_in``, and one without keeps its standard rates (DESIGN 4.1 v1.765).
+        writes at ``batch_price_in``, and one without keeps its standard rates (DESIGN 4.1 v1.765); a tiered
+        model pays the batch rates of the call's tier (4.1 v1.779).
         """
         if type(batch) is not bool:
             raise ValueError(f"batch must be a bool, got {batch!r}")
-        if batch and self.batch_price_in is not None:  # such a model holds no tier and no cache price
-            price_in, price_out = self.batch_price_in, self.batch_price_out
+        if batch and self.batch_price_in is not None:  # such a model holds no cache price
+            price_in, price_out = _batch_prices(self, input_tokens)  # its tier's from v1.779
         else:
             price_in, price_out = _tier_prices(self, input_tokens)
         if (type(cached_input_tokens) is int and type(cache_write_tokens) is int
@@ -437,7 +470,8 @@ def _load_tiers(value) -> Tuple[PriceTier, ...]:
     for item in value:
         if not isinstance(item, dict):
             raise ValueError(f"a price tier must be an object, got {item!r}")
-        tiers.append(PriceTier(item["above_input_tokens"], item["price_in"], item["price_out"]))
+        tiers.append(PriceTier(item["above_input_tokens"], item["price_in"], item["price_out"],
+                               item.get("batch_price_in"), item.get("batch_price_out")))  # DESIGN 4.1 v1.779
     return tuple(tiers)
 
 

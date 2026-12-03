@@ -30,7 +30,9 @@ DIFFERS = {"openai/gpt-5.6-luna": ["notes", "price_as_of", "price_tiers"],
            "openai/gpt-6-sol": ["notes", "price_as_of", "price_tiers"],
            "openai/gpt-6.1-sol": ["notes", "price_as_of", "price_tiers"],
            "anthropic/claude-opus-5.5": ["price_as_of"], "anthropic/claude-sonnet-5.5": ["price_as_of"],
-           "anthropic/claude-haiku-5.5": ["price_as_of"], "anthropic/claude-fable-5.1": ["price_as_of"],
+           # from v1.779 (row BATCH1h) Haiku 5.5's batch rates on its base and its tier
+           "anthropic/claude-haiku-5.5": ["batch_price_in", "batch_price_out", "price_as_of", "price_tiers"],
+           "anthropic/claude-fable-5.1": ["price_as_of"],
            "openai/gpt-6-astra": ["price_as_of"], "xai/grok-4.7": ["price_as_of"], "file": ["note"]}
 
 

@@ -23,7 +23,7 @@ READ = "2026-12-03"
 PAGES = {
     "anthropic/claude-opus-5.5": (4, 20, 1_000_000, [], (2, 10)),
     "anthropic/claude-sonnet-5.5": (2, 10, 1_000_000, [], (1, 5)),
-    "anthropic/claude-haiku-5.5": (0.1, 0.5, 1_000_000, [(100_000, 0.5, 2.5)], None),
+    "anthropic/claude-haiku-5.5": (0.1, 0.5, 1_000_000, [(100_000, 0.5, 2.5)], (0.05, 0.25)),  # batch from v1.779
     "anthropic/claude-fable-5.1": (10, 50, 1_000_000, [], (5, 25)),
     "openai/gpt-6.1-sol": (2, 10, 1_050_000, [(272_000, 4, 15)], None),
     "openai/gpt-6-sol": (2, 10, 1_050_000, [(272_000, 4, 15)], None),
