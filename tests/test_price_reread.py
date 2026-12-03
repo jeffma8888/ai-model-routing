@@ -33,6 +33,7 @@ PAGES = {
     "openai/gpt-5.6-sol": (5, 30, 1_050_000, [(272_000, 10, 45)], None),
     "openai/gpt-5.6-luna": (0.2, 1.2, 1_050_000, [(272_000, 0.4, 1.8)], None),
     "xai/grok-4.7": (2, 6, 500_000, [(200_000, 4, 12)], (1.6, 4.8)),  # batch from v1.780 (row BATCH1j)
+    "anthropic/claude-fable-5.2": (8, 40, 1_000_000, [], (4, 20)),  # the file's last row from v1.781 (row P3f)
 }
 
 
@@ -90,7 +91,9 @@ def test_prices_check_lists_none_until_2027_03_04_and_then_all_twelve():
 
 
 def test_readme_dates_every_row_by_its_re_read_day_in_the_same_bytes():
-    text = (ROOT / "README.md").read_text(encoding="utf-8")
+    from test_readme_trim import without_v1_781
+
+    text = without_v1_781((ROOT / "README.md").read_text(encoding="utf-8"))  # v1.781 (row P3f) counts thirteen rows
     swaps = (
         ("the packaged prices, read on 2026-10-29, are stale from 2027-01-28, and the price of `openai/gpt-5.6-sol`, "
          "read on 2026-12-02, which has no end date, from 2027-03-03",
@@ -112,9 +115,9 @@ def test_readme_dates_every_row_by_its_re_read_day_in_the_same_bytes():
 def test_design_and_changelog_state_v1_777():
     design = (ROOT / "DESIGN.md").read_text(encoding="utf-8")
     status = design.splitlines()[2]
-    assert status.startswith("Status: v1.780, 2026-12-03 (v1.780, ")  # from v1.778 (row BATCH1i) its clause is second
+    assert status.startswith("Status: v1.781, 2026-12-03 (v1.781, ")  # from v1.778 (row BATCH1i) its clause is second
     assert status.count("; v1.777, data, docs and tests: every bundled row states `price_as_of` `2026-12-03`, ") == 1
-    assert "(row P3d); v1.776, " in status
+    assert status.endswith("(row P3d); earlier versions are in CHANGELOG.md)")  # v1.776's left it at v1.781 (row P3f)
     four1 = design.split("\n### 4.1 ")[1].split("\n### 4.2 ")[0]
     assert four1.count("\n- v1.777 every packaged row dated (row P3, part P3d; 9 v1.777): amends v1.773's sentence") == 1
     assert "lists none of them before 2027-03-04, their 91st day, and all twelve from then. No code changes." in four1
@@ -129,14 +132,15 @@ def test_design_and_changelog_state_v1_777():
     assert ten.count("\n  - v1.777 every packaged row dated (row P3, part P3d; 4.1 and 9 v1.777): ") == 1
     assert "all twelve `stale` at `2026-12-03` and 91 days on 2027-03-04, exit 3" in ten
     changelog = (ROOT / "CHANGELOG.md").read_text(encoding="utf-8").splitlines()
-    assert changelog[-4].startswith("- v1.777 (2026-12-03): data, docs and tests (4.1, 9, 10, row P3, part P3d). ")
+    assert changelog[-5].startswith("- v1.777 (2026-12-03): data, docs and tests (4.1, 9, 10, row P3, part P3d). ")
 
 
 def test_without_v1_777_puts_v1_776_s_readme_back():
     import hashlib
 
-    from test_readme_trim import README_SHA256_V1_776, SWAPS_V1_777, without_v1_777
+    from test_readme_trim import ADDED_V1_781, README_SHA256_V1_776, SWAPS_V1_777, without_v1_777
     text = (ROOT / "README.md").read_text(encoding="utf-8")
     old = without_v1_777(text)
     assert hashlib.sha256(old.encode("utf-8")).hexdigest() == README_SHA256_V1_776
-    assert len(old.encode("utf-8")) == len(text.encode("utf-8")) and len(SWAPS_V1_777) == 4
+    # from v1.781 (row P3f) less the Fable 5.2 rows and the two `thirteen`s, which without_v1_777 takes out first
+    assert len(old.encode("utf-8")) == len(text.encode("utf-8")) - ADDED_V1_781 and len(SWAPS_V1_777) == 4

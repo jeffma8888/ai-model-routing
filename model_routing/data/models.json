@@ -2,7 +2,7 @@
   "version": "2026.10.29",
   "as_of": "2026-10-29",
   "currency": "USD",
-  "note": "Vendor API list prices per 1M tokens, standard tier, read from the vendor pages on a row's price_as_of date, else on the as_of date; a row's batch_price_in and batch_price_out are the batch rates its page lists, read on 2026-12-02 (xai/grok-4.7's and its tier's on 2026-12-03, from the batch multiplier its page embeds); a tier's batch_price_in and batch_price_out are the batch rates its page lists for that tier, read on 2026-12-03. Models whose price or context window could not be verified are left out rather than guessed.",
+  "note": "Vendor API list prices per 1M tokens, standard tier, read from the vendor pages on a row's price_as_of date, else on the as_of date; a row's batch_price_in and batch_price_out are the batch rates its page lists, read on 2026-12-02 (anthropic/claude-fable-5.2's on 2026-12-03, and xai/grok-4.7's and its tier's on 2026-12-03, from the batch multiplier its page embeds); a tier's batch_price_in and batch_price_out are the batch rates its page lists for that tier, read on 2026-12-03. Models whose price or context window could not be verified are left out rather than guessed.",
   "models": [
     {
       "id": "anthropic/claude-opus-5.5",
@@ -139,6 +139,17 @@
       "source": "https://docs.x.ai/docs/models/grok-4.7",
       "price_as_of": "2026-12-03",
       "notes": "price for context up to 200K tokens; longer prompts cost 4.00 in and 12.00 out, from the price data its page embeds (read 2026-11-17)"
+    },
+    {
+      "id": "anthropic/claude-fable-5.2",
+      "family": "anthropic",
+      "price_in": 8,
+      "price_out": 40,
+      "batch_price_in": 4,
+      "batch_price_out": 20,
+      "context_window": 1000000,
+      "source": "https://platform.claude.com/docs/en/about-claude/pricing",
+      "price_as_of": "2026-12-03"
     }
   ]
 }

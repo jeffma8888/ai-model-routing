@@ -523,7 +523,7 @@ A model you train or serve yourself is a row priced from its hour. A `models.jso
 
 A model built for some tasks can be kept to them. A `models.json` row's `"scope_tasks"`, a list of task names or glob patterns such as `["review_*"]`, makes the model a candidate only on a task one of them matches; on a sliced call a pattern with `@` is matched against the call's `<task>@<slice>` key. On a task none of them matches, its candidate is `out_of_scope` and not eligible, so it gets no calls there. On a task in its scope it is admitted only by its own measured success there. A cascade or a procedure that names it follows its scope (`DESIGN.md` 4.1 and 5.2). Harvey builds its trained models for single jobs: "These capabilities are each trained separately and can be deployed as tools and sub-agents that our model can route to in order to tackle specific tasks." ([production lessons](research/production-lessons.md#your-own-trained-model-is-a-candidate-kept-to-the-tasks-it-was-measured-on))
 
-A task whose work can wait may set `"batchable": true`: under `cost_effective`, `select` and `select_pair` then price each model they weigh at the batch rates its `models.json` row gives, else at its standard ones, each candidate's `price_kind` naming which, while submitting the batch stays yours, as the executor calls each model at once and records and budgets each attempt at standard rates; the bundled file gives batch rates on four Anthropic rows and grok-4.7, so until OpenAI rows carry them a batchable task weighs the five at batch rates, the other seven at standard, one-sided across vendors (`DESIGN.md` 4.2, 5.2 and 9).
+A task whose work can wait may set `"batchable": true`: under `cost_effective`, `select` and `select_pair` then price each model they weigh at the batch rates its `models.json` row gives, else at its standard ones, each candidate's `price_kind` naming which, while submitting the batch stays yours, as the executor calls each model at once and records and budgets each attempt at standard rates; the bundled file gives batch rates on five Anthropic rows and grok-4.7, so until OpenAI rows carry them a batchable task weighs the six at batch rates, the seven others at standard, one-sided across vendors (`DESIGN.md` 4.2, 5.2 and 9).
 
 A prompt cache changes what a call costs, so a route is priced at the cache hits it measured. A `models.json` row may give `price_cached_in` and `price_cache_write`, and a results line its `cached_input_tokens` and `cache_write_tokens` (`DESIGN.md` 4.1, 4.3, 5.1, 5.2, 6, 7, 8.3 and 10). [The cache hit rate is a cost number](research/production-lessons.md#the-cache-hit-rate-is-a-cost-number).
 
@@ -1282,7 +1282,7 @@ python evidence/delegation/results.py --table evidence/response-bank-delegation/
 
 ## What the public evidence says (October 2026)
 
-Expected list cost per call for the `faithfulness_judge` example task (3,000 input and 150 output tokens), from `model_routing/data/models.json` (vendor list prices, each of the twelve rows read from its vendor page on 2026-12-03):
+Expected list cost per call for the `faithfulness_judge` example task (3,000 input and 150 output tokens), from `model_routing/data/models.json` (vendor list prices, each of the thirteen rows read from its vendor page on 2026-12-03):
 
 | Model | USD per call | USD per 10,000 calls |
 |---|---|---|
@@ -1294,11 +1294,12 @@ Expected list cost per call for the `faithfulness_judge` example task (3,000 inp
 | openai/gpt-5.6-terra | 0.007800 | 78.00 |
 | anthropic/claude-opus-5.5 | 0.015000 | 150.00 |
 | openai/gpt-5.6-sol | 0.019500 | 195.00 |
+| anthropic/claude-fable-5.2 | 0.030000 | 300.00 |
 | anthropic/claude-fable-5.1, openai/gpt-6-astra | 0.037500 | 375.00 |
 
 ### Default capability table
 
-What ships in `model_routing/data/`: vendor list prices and context windows from `models.json` (all twelve rows, each read from its vendor page on 2026-12-03), and the three public leaderboards in `priors.json` that order candidates at cold start. Ranks are within each leaderboard; "not listed" means the model has no row there. None of these columns can admit a model for a task; only your calibration counts can.
+What ships in `model_routing/data/`: vendor list prices and context windows from `models.json` (all thirteen rows, each read from its vendor page on 2026-12-03), and the three public leaderboards in `priors.json` that order candidates at cold start. Ranks are within each leaderboard; "not listed" means the model has no row there. None of these columns can admit a model for a task; only your calibration counts can.
 
 
 
@@ -1316,6 +1317,7 @@ What ships in `model_routing/data/`: vendor list prices and context windows from
 | openai/gpt-5.6-sol | openai | 5 / 30 | 1.05M | 37.88 (#7 of 12) | 1618 (#6 of 12) | 7.8 (#4 of 10) |
 | openai/gpt-5.6-luna | openai | 0.2 / 1.2 | 1.05M | 11.62 (#12 of 12) | 1469 (#10 of 12) | 0.2 (#9 of 10) |
 | xai/grok-4.7 | xai | 2 / 6 | 500K | 28.79 (#9 of 12) | 1722 (#4 of 12) | 1.8 (#6 of 10) |
+| anthropic/claude-fable-5.2 | anthropic | 8 / 40 | 1M | not listed | not listed | not listed |
 
 Sources: [Terminal-Bench 4.0 on Vals](https://www.vals.ai/benchmarks/terminal-bench-4) (2026-10-27, one harness for every model), [GDPval-AA](https://artificialanalysis.ai/evaluations/gdpval-aa) (2026-10-28), [ARC-AGI-3 via BenchLM](https://benchlm.ai/benchmarks/arcagi3) (2026-10-29). Each price row in `models.json` cites its vendor page.
 

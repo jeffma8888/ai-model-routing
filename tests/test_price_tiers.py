@@ -257,7 +257,7 @@ def test_packaged_registry_tiers():
                 "openai/gpt-5.6-sol": (tier(272_000, 10.0, 45.0),), "openai/gpt-5.6-luna": (tier(272_000, 0.4, 1.8),),
                 # v1.776 (row PRICE2b): the registry pair's two rows, the same 2x and 1.5x over 272K
                 "openai/gpt-6.1-sol": (tier(272_000, 4.0, 15.0),), "openai/gpt-6-luna": (tier(272_000, 0.2, 0.75),)}
-    assert len(registry) == 12 and "xai/grok-4.7" in registry
+    assert len(registry) == 13 and "xai/grok-4.7" in registry  # 13 from v1.781 (row P3f), the untiered Fable 5.2 row
     for model in registry.models:
         assert model.price_tiers == expected.get(model.id, ()), model.id
     haiku = registry.get("anthropic/claude-haiku-5.5")

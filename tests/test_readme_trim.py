@@ -924,9 +924,41 @@ SWAPS_V1_780 = (  # (v1.779's bytes, v1.780's), in README order (row BATCH1j)
 README_SHA256_V1_779 = "a8cdcf9a5631030141fbca213ce03360880f6446662a7c32e6c3f9378d7321bd"  # ff8e176's to a715ba3's README.md
 
 
+SWAPS_V1_781 = (  # (v1.780's bytes, v1.781's), in README order (row P3f)
+    ("the bundled file gives batch rates on four Anthropic rows and grok-4.7, so until OpenAI rows carry them a "
+     "batchable task weighs the five at batch rates, the other seven at standard",
+     "the bundled file gives batch rates on five Anthropic rows and grok-4.7, so until OpenAI rows carry them a "
+     "batchable task weighs the six at batch rates, the seven others at standard"),
+    ("(vendor list prices, each of the twelve rows read from its vendor page on 2026-12-03):\n",
+     "(vendor list prices, each of the thirteen rows read from its vendor page on 2026-12-03):\n"),
+    ("| openai/gpt-5.6-sol | 0.019500 | 195.00 |\n",
+     "| openai/gpt-5.6-sol | 0.019500 | 195.00 |\n| anthropic/claude-fable-5.2 | 0.030000 | 300.00 |\n"),
+    ("from `models.json` (all twelve rows, each read from its vendor page on 2026-12-03), and the three",
+     "from `models.json` (all thirteen rows, each read from its vendor page on 2026-12-03), and the three"),
+    ("| xai/grok-4.7 | xai | 2 / 6 | 500K | 28.79 (#9 of 12) | 1722 (#4 of 12) | 1.8 (#6 of 10) |\n",
+     "| xai/grok-4.7 | xai | 2 / 6 | 500K | 28.79 (#9 of 12) | 1722 (#4 of 12) | 1.8 (#6 of 10) |\n"
+     "| anthropic/claude-fable-5.2 | anthropic | 8 / 40 | 1M | not listed | not listed | not listed |\n"),
+)
+ADDED_V1_781 = sum(len(new) - len(old) for old, new in SWAPS_V1_781)  # the two table rows and the two `thirteen`s
+README_SHA256_V1_780 = "5c200ac44a7117444cc70a4d1d11e75cde1064ccd352be2fcdf64399acdcdb71"  # 0a7510f's README.md
+
+
+def without_v1_781(text):
+    """`text` with v1.780's bytes where v1.781 restated them or added the Fable 5.2 rows (row P3f, SWAPS_V1_781); on
+    the README, v1.780's bytes (README_SHA256_V1_780). A part of the README, such as one paragraph, holds only some of
+    the swaps, so each is undone where it is found, once at most; on the whole README the hash shows all five were."""
+    for old, new in SWAPS_V1_781:
+        assert text.count(new) <= 1, new
+        if new in text:
+            assert text.count(old) == (1 if new.startswith(old) else 0), new
+            text = text.replace(new, old, 1)
+    return text
+
+
 def without_v1_780(text):
     """`text` with v1.779's bytes where v1.780 restated them in their bytes (row BATCH1j, SWAPS_V1_780); on the README,
-    v1.779's bytes (README_SHA256_V1_779)."""
+    v1.779's bytes (README_SHA256_V1_779); from v1.781 with v1.780's bytes first (without_v1_781, row P3f)."""
+    text = without_v1_781(text)  # v1.781 (row P3f): v1.780's bytes first
     for old, new in SWAPS_V1_780:
         assert len(old.encode("utf-8")) == len(new.encode("utf-8")), new
         assert text.count(new) == 1 and old not in text, new
