@@ -161,11 +161,10 @@ def test_the_changelog_line_and_the_status_line_state_v1_773():
     assert entry.isascii() and len(entry.encode("utf-8")) <= 600
     assert changelog.index(entry) == changelog.index(next(x for x in changelog if x.startswith("- v1.772 "))) + 1
     status = design().splitlines()[2]
-    # from v1.774 (row PRICE2a) its clause is second, right after v1.774's
-    assert status.count("; v1.773, spec, data, docs and tests: the bundled `openai/gpt-5.6-sol` row holds its page's 5 "
-                        "and 30, read on 2026-12-02 with no end date, ") == 1
-    # from v1.777 (row P3d) its clause ends the line, v1.772's being dropped to CHANGELOG.md
-    assert status.count("(row P2c3); earlier versions are in CHANGELOG.md)") == 1 and status.isascii()
+    # from v1.774 (row PRICE2a) its clause was second, right after v1.774's, and from v1.777 (row P3d) it ended the
+    # line; from v1.778 (row BATCH1i) the Status line keeps five versions and drops it, which CHANGELOG.md keeps
+    assert "; v1.773, " not in status
+    assert status.count("(row PRICE2a); earlier versions are in CHANGELOG.md)") == 1 and status.isascii()
     assert len(status.encode("utf-8")) <= 6_000
 
 

@@ -156,11 +156,11 @@ def test_the_spec_states_it():
     assert "and parsed `models.json`:" not in section
     changelog = CHANGELOG.read_text(encoding="utf-8").splitlines()
     assert sum(line.startswith("- v1.775 ") for line in changelog) == 1
-    assert changelog[-3].startswith("- v1.775 (2026-12-02): spec, data, code, docs and tests (12.22, 12.23, 12.24, "
+    assert changelog[-4].startswith("- v1.775 (2026-12-02): spec, data, code, docs and tests (12.22, 12.23, 12.24, "
                                     "13.17, row P2d). ")
     status = design.splitlines()[2]
     # from v1.776 (row PRICE2b) its clause is second, right after v1.776's
-    assert status.startswith("Status: v1.777, 2026-12-03 (v1.777, ")
+    assert status.startswith("Status: v1.778, 2026-12-03 (v1.778, ")
     assert status.count("(row PRICE2b); v1.775, spec, data, code, docs and tests: the registry-pair "
                         "converter, its delegation results and the two registry-pair notes read "
                         "`evidence/registry-pair/registry.json`, ") == 1
