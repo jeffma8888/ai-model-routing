@@ -19,7 +19,7 @@ from pathlib import Path
 import moved_price
 from pinned_registry import PINNED_MODELS
 
-from model_routing import Registry
+from model_routing import DATA_DIR, Priors, Registry, Router, Stats, load_tasks
 from model_routing.cli import main
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -31,6 +31,9 @@ PIN_FILES = ("test_briefed_procedure.py", "test_cascade_candidates.py", "test_ca
              "test_policy_delegation.py", "test_policy_executor.py", "test_procedure_routing.py",
              "test_self_consistency_gate.py")
 SHARDS = 2  # pytests at once, the files dealt in turn
+# two packaged rows of different factors (rows 0 and 9) whose order by faithfulness_judge's cost the plugin
+# reverses: unmoved 0.015 against 0.0195, moved 0.03 against 0.00975
+PICK_PAIR = ("anthropic/claude-opus-5.5", "openai/gpt-5.6-sol")
 
 
 def pytest_run(paths, basetemp, moved):
@@ -51,6 +54,7 @@ def finished(child, timeout=900):
     except subprocess.TimeoutExpired:
         child.kill()
         out, err = child.communicate()
+        err += f"\ntimed out after {timeout} s, so it was killed\n"  # so a failing assert's tail names the cause
     return child.returncode, out, err
 
 
@@ -59,11 +63,19 @@ def by_cost(registry):
     return [model.id for model in sorted(registry.models, key=lambda model: model.cost(1000, 200))]
 
 
+def pick(registry):
+    """The model `select` picks for faithfulness_judge under cost_effective when the two of ``PICK_PAIR`` alone clear it."""
+    stats = Stats()
+    for model_id in PICK_PAIR:
+        stats.add("faithfulness_judge", model_id, 100, 100)
+    tasks, priors = load_tasks(DATA_DIR / "example_tasks.json"), Priors.load(DATA_DIR / "priors.json")
+    return Router(registry, tasks, stats, priors).select("faithfulness_judge", "cost_effective").primary
+
+
 def moved_line():
     """The line the plugin prints: the packaged row, read unmoved, times its row's factor."""
-    registry = Registry.load(moved_price.PACKAGED)
-    model, by = registry.get("openai/gpt-5.6-sol"), moved_price.factor(
-        [row.id for row in registry.models].index("openai/gpt-5.6-sol"))
+    model = Registry.load(moved_price.PACKAGED).get("openai/gpt-5.6-sol")
+    by = moved_price.factor_of(model)
     return f"moved price: openai/gpt-5.6-sol {model.price_in * by!r} {model.price_out * by!r}"
 
 
@@ -95,27 +107,32 @@ def test_the_gate_fails_a_pin_that_routes_the_packaged_file_and_passes_unmoved(t
     monkeypatch.chdir(tmp_path)  # no stats.json, as in each pin's own run
     (tmp_path / "pin").mkdir()
     pin = tmp_path / "pin" / "test_packaged_pin.py"
-    price = Registry.load(moved_price.PACKAGED).get("openai/gpt-5.6-sol").price_in
+    registry = Registry.load(moved_price.PACKAGED)
+    assert len({moved_price.factor_of(registry.get(model_id)) for model_id in PICK_PAIR}) == 2
+    assert pick(registry) == "anthropic/claude-opus-5.5"  # the cheaper of the two unmoved
     pin.write_text("from model_routing import DATA_DIR, Registry\n"
-                   "from test_price_moved_gate import by_cost, select_output\n\n"
-                   f"PRICE = {price!r}\n"
+                   "from test_price_moved_gate import by_cost, pick, select_output\n\n"
+                   f"PRICE = {registry.get('openai/gpt-5.6-sol').price_in!r}\n"
                    f"EXPECTED = {select_output()!r}\n"
-                   f"ORDER = {by_cost(Registry.load(moved_price.PACKAGED))!r}\n\n\n"
+                   f"ORDER = {by_cost(registry)!r}\n"
+                   f"PICK = {pick(registry)!r}\n\n\n"
                    "def test_the_packaged_row_keeps_its_price():\n"
                    "    assert Registry.load(DATA_DIR / 'models.json').get('openai/gpt-5.6-sol').price_in == PRICE\n\n\n"
                    "def test_the_default_select_keeps_its_bytes(tmp_path, monkeypatch):\n"
                    "    monkeypatch.chdir(tmp_path)\n"
                    "    assert select_output() == EXPECTED\n\n\n"
                    "def test_the_packaged_order_by_cost_holds():\n"
-                   "    assert by_cost(Registry.load(DATA_DIR / 'models.json')) == ORDER\n", encoding="utf-8")
+                   "    assert by_cost(Registry.load(DATA_DIR / 'models.json')) == ORDER\n\n\n"
+                   "def test_the_packaged_pick_holds():\n"
+                   "    assert pick(Registry.load(DATA_DIR / 'models.json')) == PICK\n", encoding="utf-8")
     code, out, err = finished(pytest_run([pin], tmp_path / "unmoved", moved=False))
-    assert code == 0 and "3 passed" in out, out[-2000:] + err[-2000:]
+    assert code == 0 and "4 passed" in out, out[-2000:] + err[-2000:]
     code, out, err = finished(pytest_run([pin], tmp_path / "moved", moved=True))
-    assert code == 1 and "3 failed" in out and moved_line() in out, out[-2000:] + err[-2000:]
+    assert code == 1 and "4 failed" in out and moved_line() in out, out[-2000:] + err[-2000:]
 
 
 def test_finished_kills_a_child_that_outlives_its_timeout():
     child = subprocess.Popen([sys.executable, "-c", "import time; time.sleep(60)"], stdout=subprocess.PIPE,
                              stderr=subprocess.PIPE, text=True)
     code, out, err = finished(child, timeout=0.5)
-    assert child.poll() is not None and code != 0 and (out, err) == ("", "")
+    assert child.poll() is not None and code != 0 and (out, err) == ("", "\ntimed out after 0.5 s, so it was killed\n")

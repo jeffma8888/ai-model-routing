@@ -13,7 +13,7 @@ import json
 from pinned_registry import PINNED_MODELS, PINNED_MODELS_SHA256
 
 import moved_price
-from test_price_moved_gate import by_cost
+from test_price_moved_gate import by_cost, pick
 from model_routing import DATA_DIR, NoModelClearsBar, Priors, Registry, Router, Stats, load_tasks
 
 # how the packaged models.json differs from tests/pinned_models.json: the file's own keys under "file", a row's
@@ -89,10 +89,10 @@ def test_the_plugin_moves_each_packaged_row_by_its_factor_and_loads_any_other_fi
     assert Registry.load(DATA_DIR / "models.json").models == unmoved.models  # unconfigure undoes it
     assert pinned_moved.models == pinned.models  # any other file loads as it is
     assert [m.id for m in moved.models] == [m.id for m in unmoved.models]
-    assert {moved_price.factor(i) for i in range(len(moved.models))} == {2, 0.5}  # rows move apart
+    assert set(moved_price.factors(rows(DATA_DIR / "models.json")).values()) == {2, 0.5}  # rows move apart
     tiers = 0
-    for index, (a, b) in enumerate(zip(moved.models, unmoved.models)):
-        by = moved_price.factor(index)
+    for a, b in zip(moved.models, unmoved.models):
+        by = moved_price.factor_of(b)  # by its row's id among the file's rows
         assert (a.price_in, a.price_out) == (by * b.price_in, by * b.price_out)
         assert (a.batch_price_in, a.batch_price_out) == ((None, None) if b.batch_price_in is None
                                                           else (by * b.batch_price_in, by * b.batch_price_out))
@@ -105,3 +105,18 @@ def test_the_plugin_moves_each_packaged_row_by_its_factor_and_loads_any_other_fi
     for k, (a, b) in enumerate(zip(moved_routes, unmoved_routes)):
         assert a != b, k  # so each pin that routed the packaged file would move
     assert by_cost(moved) != by_cost(unmoved)  # and one that recorded only an order by price too
+    assert pick(moved) != pick(unmoved)  # or only a pick
+
+
+def test_a_variant_takes_its_rows_factor_and_the_rows_after_it_keep_theirs(tmp_path):
+    data = rows(DATA_DIR / "models.json")
+    data["models"][0] = dict(data["models"][0], variants={"high": {"reasoning_effort": "high"}})
+    (tmp_path / "unmoved.json").write_text(json.dumps(data), encoding="utf-8")
+    (tmp_path / "moved.json").write_text(json.dumps(moved_price.moved(data)), encoding="utf-8")
+    unmoved, moved = (Registry.load(tmp_path / name).models for name in ("unmoved.json", "moved.json"))
+    assert [m.id for m in unmoved][:3] == ["anthropic/claude-opus-5.5", "anthropic/claude-opus-5.5@high",
+                                           "anthropic/claude-sonnet-5.5"]
+    by = [moved_price.factor_of(m, data) for m in unmoved]
+    assert by[:3] == [2, 2, 0.5] and by != [moved_price.factor(i) for i in range(len(unmoved))]  # not by .models place
+    for a, b, k in zip(moved, unmoved, by):
+        assert (a.id, a.price_in, a.price_out) == (b.id, k * b.price_in, k * b.price_out)
