@@ -271,12 +271,13 @@ def test_design_9_restates_v1_770s_no_cli_clause_right_after_v1_777():
     assert sum("no CLI prints one" in line for line in lines) == 1  # v1.770's own words stay, as amends keep them
 
 
-def test_the_status_line_and_changelog_lead_with_v1_778():
+def test_v1_778s_clause_left_the_status_line_and_its_changelog_line_stays():
+    # named test_the_status_line_and_changelog_lead_with_v1_778 until v1.784 (row DOC64, review iter-674 nit 2): the
+    # clause led the line at v1.778, was second from v1.779 (row BATCH1h) and left it at v1.783 (row P3h), the sixth
     status = DESIGN.read_text(encoding="utf-8").split("\n")[2]
-    # from v1.779 (row BATCH1h) its clause is second, right after v1.779's
-    assert status.startswith("Status: v1.783, 2026-12-03 (v1.783, ")
-    assert "; v1.778, " not in status and "(row BATCH1i)" not in status  # it left the line at v1.783 (row P3h), the sixth
-    assert status.endswith("(row BATCH1h); earlier versions are in CHANGELOG.md)")  # from v1.783 v1.779's clause is last
-    assert CHANGELOG.read_text(encoding="utf-8").split("\n")[-7].startswith(  # one further each from v1.781 (row P3f),
-        # v1.782 (row P3g) and v1.783 (row P3h)
+    assert status.startswith("Status: v1.784, 2026-12-03 (v1.784, ")
+    assert "; v1.778, " not in status and "(row BATCH1i)" not in status
+    assert status.endswith("(row BATCH1j); earlier versions are in CHANGELOG.md)")  # from v1.784 v1.780's clause is last
+    assert CHANGELOG.read_text(encoding="utf-8").split("\n")[-8].startswith(  # one further each from v1.781 (row P3f),
+        # v1.782 (row P3g), v1.783 (row P3h) and v1.784 (row DOC64)
         "- v1.778 (2026-12-03): spec, code and tests (9, 10, row BATCH1i). On a `batchable` task under `cost_effective`, ")

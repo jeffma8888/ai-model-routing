@@ -116,8 +116,8 @@ def test_design_and_changelog_state_v1_781():
     assert data.isascii()
     assert nine.index("- v1.780 batch rates on the ") < nine.index("- v1.781 the `anthropic/claude-fable-5.2` row ")
     changelog = CHANGELOG.read_text(encoding="utf-8").splitlines()
-    assert changelog[-3].startswith("- v1.781 (2026-12-03): data, docs and tests (9, row P3f). ")  # v1.782 follows
-    assert changelog[-3].isascii() and len(changelog[-3].encode("utf-8")) <= 600
+    assert changelog[-4].startswith("- v1.781 (2026-12-03): data, docs and tests (9, row P3f). ")  # v1.782 follows
+    assert changelog[-4].isascii() and len(changelog[-4].encode("utf-8")) <= 600
 
 
 def test_the_readme_is_v1_780s_but_for_the_v1_781_swaps():

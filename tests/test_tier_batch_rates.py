@@ -228,9 +228,9 @@ def test_select_prices_grok_at_its_batch_rates_at_and_over_its_threshold():  # 9
 def test_design_and_changelog_state_v1_779():
     design = DESIGN.read_text(encoding="utf-8")
     lines = design.splitlines()
-    assert lines[2].startswith("Status: v1.783, 2026-12-03 (v1.783, ")  # from v1.780 (row BATCH1j) v1.779's is second
-    assert lines[2].count("; v1.779, spec, code, data, docs and tests: ") == 1 and lines[2].isascii()
-    assert lines[2].endswith("(row BATCH1h); earlier versions are in CHANGELOG.md)")  # v1.776's ends it from v1.780
+    assert lines[2].startswith("Status: v1.784, 2026-12-03 (v1.784, ")  # v1.779's was second from v1.780 (row BATCH1j)
+    assert "; v1.779, " not in lines[2] and lines[2].isascii()  # it left the line at v1.784 (row DOC64), the sixth
+    assert lines[2].endswith("(row BATCH1j); earlier versions are in CHANGELOG.md)")  # v1.776's ends it from v1.780
     four_one = design[design.index("\n### 4.1 "):design.index("\n### 4.2 ")]
     [bullet] = [x for x in four_one.splitlines() if x.startswith("- v1.779 batch rates beside a price tier ")]
     for words in ("`batch_price_in: float | None = None` and then `batch_price_out: float | None = None`",
@@ -248,8 +248,8 @@ def test_design_and_changelog_state_v1_779():
         assert data.count(words) == 1, words
     assert bullet.isascii() and data.isascii()
     changelog = CHANGELOG.read_text(encoding="utf-8").splitlines()
-    assert changelog[-5].startswith("- v1.779 (2026-12-03): spec, code, data, docs and tests (4.1, 9, row BATCH1h). ")
-    assert changelog[-5].isascii() and len(changelog[-5].encode("utf-8")) <= 600  # from v1.780 one from the end
+    assert changelog[-6].startswith("- v1.779 (2026-12-03): spec, code, data, docs and tests (4.1, 9, row BATCH1h). ")
+    assert changelog[-6].isascii() and len(changelog[-6].encode("utf-8")) <= 600  # from v1.780 one from the end
 
 
 def test_design_and_changelog_state_v1_780():  # row BATCH1j
@@ -257,7 +257,7 @@ def test_design_and_changelog_state_v1_780():  # row BATCH1j
     status = design.splitlines()[2]
     assert status.count("; v1.780, data, docs and tests: the bundled `xai/grok-4.7` row "  # second from v1.781 (row P3f)
                         "prices a batch call at 1.6 and 4.8, and 3.2 and 9.6 over 200,000 input tokens, ") == 1
-    assert status.count("(row BATCH1j); v1.779, ") == 1
+    assert status.endswith("(row BATCH1j); earlier versions are in CHANGELOG.md)")  # last from v1.784 (row DOC64)
     nine = design[design.index("\n## 9. "):design.index("\n## 10. ")]
     [data] = [x for x in nine.splitlines() if x.startswith("- v1.780 batch rates on the `xai/grok-4.7` row ")]
     for words in ('`"batchPriceConfig":{"priceMultiplier":0.8,"label":"Show batch API pricing"}`',
@@ -273,5 +273,5 @@ def test_design_and_changelog_state_v1_780():  # row BATCH1j
     assert data.isascii()
     assert nine.index("- v1.779 batch rates on a tiered row ") < nine.index("- v1.780 batch rates on the ")
     changelog = CHANGELOG.read_text(encoding="utf-8").splitlines()
-    assert changelog[-4].startswith("- v1.780 (2026-12-03): data, docs and tests (9, row BATCH1j). ")
-    assert changelog[-4].isascii() and len(changelog[-4].encode("utf-8")) <= 600
+    assert changelog[-5].startswith("- v1.780 (2026-12-03): data, docs and tests (9, row BATCH1j). ")
+    assert changelog[-5].isascii() and len(changelog[-5].encode("utf-8")) <= 600
