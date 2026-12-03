@@ -31,11 +31,16 @@ ROWS = [  # the bundled file's order
     {"id": LUNA, "family": "openai", "price_in": 0.1, "price_out": 0.5, "context_window": 1050000,
      "source": "https://platform.openai.com/docs/models/gpt-6-luna"},
 ]
-# a script names the bundled file when it holds one of these; each that does is in NAMED with its reason
-BUNDLED = re.compile(r"models\.json|\"data\"\s*/\s*\"models|model_routing/data|DATA_DIR")
+# a script names the bundled file when it holds one of these, the file's name, a path to it, the package's DATA_DIR,
+# the CLI module (whose `--registry` defaults to the bundled file) or a read of the package's resources (review
+# iter-662 should-fix 1); each that does is in NAMED with its reason and its number of such lines (nit 2)
+BUNDLED = re.compile(r"models\.json|\"data\"\s*/\s*\"models|model_routing/data|DATA_DIR|model_routing\.cli|"
+                     r"importlib\.resources")
+READS = re.compile(r"\"data\"|model_routing/data|DATA_DIR|model_routing\.cli|importlib\.resources")
 NAMED = {
-    "evidence/autobench-2026/convert.py": "its docstring and `--registry` help name the format of the registry it writes",
-    "evidence/autobench-2026/judges.py": "its `--registry` help names the format of the registry convert.py writes",
+    "evidence/autobench-2026/convert.py": ("its docstring and `--registry` help name the format of the registry it "
+                                           "writes", 2),
+    "evidence/autobench-2026/judges.py": ("its `--registry` help names the format of the registry convert.py writes", 1),
 }
 
 
@@ -103,8 +108,9 @@ def test_no_evidence_or_research_script_reads_the_bundled_file_for_a_price():
                 named[path.relative_to(ROOT).as_posix()] = lines
     assert sorted(named) == sorted(NAMED), sorted(named)
     for name, lines in named.items():  # each mention names a registry the script writes, never one it reads
+        assert len(lines) == NAMED[name][1], (name, lines)
         for line in lines:
-            assert "write" in line and not re.search(r"\"data\"|model_routing/data|DATA_DIR", line), (name, line)
+            assert "write" in line and not READS.search(line), (name, line)
 
 
 DOC_LINES = [
