@@ -245,19 +245,20 @@ def test_a_throttle_of_the_last_entry_after_a_downgrade_move_raises_rate_limited
     assert [(r["budget_event"], r["model"]) for r in log.records] == [("refused", "f/q")]
 
 
-# --- 7 v1.794: procedures stay refused ---------------------------------------------------------------------------------
+# --- 7 v1.794: procedures stay refused, restated at v1.795 ----------------------------------------------------------
 
-def test_procedures_stay_refused_under_a_limiter_with_or_without_signals():
+def test_procedures_run_under_a_limiter_with_or_without_signals():
+    # restated at v1.795 (row BUDGET2c2b): procedures run under a limiter (tests/test_procedure_rate_limits.py); this
+    # one has no counts, so no route holds it and each call routes as with no procedures
     proc = Procedure("poll", "v1", lambda call, item: ProcedureResult(output="ok"), max_model_calls=1,
                      max_tool_calls=0, model="f/c")
     limiter = _roomy()
     executor, provider, log = _executor(limiter)
-    for kwargs in ({"procedures": [proc]}, {"procedures": [proc], "signals": {"sig": lambda text: False}}):
-        with pytest.raises(ValueError) as caught:
-            executor.call("t", MESSAGES, prompt_tokens=SIZE, **kwargs)
-        assert str(caught.value) == "a rate_limiter cannot run with procedures in this version"
-    assert provider.calls == [] and log.records == []
-    assert all(limiter.counts(m.id)["requests"] == 0 for m in MODELS)
+    assert executor.call("t", MESSAGES, prompt_tokens=SIZE, procedures=[proc]).model == "f/p"
+    assert executor.call("t", MESSAGES, prompt_tokens=SIZE, procedures=[proc],
+                         signals={"sig": lambda text: False}).model == "f/c"
+    assert [model for model, _ in provider.calls] == ["f/p", "f/c"]
+    assert [limiter.counts(m.id)["requests"] for m in MODELS] == [1, 0, 1]
 
 
 # --- 7 v1.794: unchanged without a limiter -----------------------------------------------------------------------------
@@ -300,7 +301,7 @@ def test_the_bound_and_the_expected_output_are_each_written_once_in_the_executor
 def test_design_changelog_and_status_state_v1_794():
     design = DESIGN.read_text(encoding="utf-8")
     seven = design[design.index("## 7. Execution with fallback"):design.index("## 8. Monitoring")]
-    last = seven.rstrip("\n").split("\n")[-1]
+    last = seven.rstrip("\n").split("\n")[-2]  # from v1.795 (row BUDGET2c2b) v1.795's sub-bullet ends 7
     assert last.startswith("  - v1.794 a cascade under a rate limiter (row BUDGET2c2a, the first part of row "
                            "BUDGET2c2; "
                            "review iter-685 nits 2, 3, 4 and 7): ")
@@ -319,18 +320,20 @@ def test_design_changelog_and_status_state_v1_794():
                  "Tests (tests/test_cascade_rate_limits.py)"):
         assert last.count(said) == 1, said
     [refused] = [x for x in seven.split("\n") if x.startswith("  - Refused before any `select`, ID or call, ")]
-    assert refused.count("given any `procedures`, `a rate_limiter cannot run with procedures in this version` "
-                         "(row BUDGET2c2b: a procedure's model calls), restated at v1.794") == 1
+    # restated at v1.795 (row BUDGET2c2b), which lifts the refusal of `procedures`
+    assert refused.count("and `procedures` alone at v1.794 (`a rate_limiter cannot run with procedures in this "
+                         "version`), and refuses neither from v1.795") == 1
     status = design.split("\n")[2]
-    assert status.startswith("Status: v1.794, 2026-12-04 (v1.794, spec, code and tests: under a `rate_limiter`, "
-                             "`.call` takes `signals`, ")
+    assert status.startswith("Status: v1.795, 2026-12-04 (v1.795, ")  # from v1.795 (row BUDGET2c2b) its clause second
+    assert status.count("(row BUDGET2c2b); v1.794, spec, code and tests: under a `rate_limiter`, `.call` takes "
+                        "`signals`, ") == 1
     assert status.count("(row BUDGET2c2a); v1.793, spec, code and tests: ") == 1
-    assert status.endswith("(row T83); earlier versions are in CHANGELOG.md)") and status.isascii()
+    assert status.endswith("(row T84); earlier versions are in CHANGELOG.md)") and status.isascii()
     assert "(row BUDGET2b); earlier versions" not in status  # v1.789's clause dropped
     changelog = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")
-    assert changelog[-1].startswith("- v1.794 (2026-12-04): spec, code and tests (7, row BUDGET2c, part BUDGET2c2a). "
+    assert changelog[-2].startswith("- v1.794 (2026-12-04): spec, code and tests (7, row BUDGET2c, part BUDGET2c2a). "
                                     "Under a `rate_limiter`, `.call` takes `signals`: ")
-    assert changelog[-1].endswith(" Without a limiter no route, decision, record, README transcript or evidence file "
+    assert changelog[-2].endswith(" Without a limiter no route, decision, record, README transcript or evidence file "
                                   "changes.")
-    assert len(changelog[-1].encode("utf-8")) <= 600 and changelog[-1].isascii()
-    assert changelog[-2].startswith("- v1.793 (2026-12-04): ")
+    assert len(changelog[-2].encode("utf-8")) <= 600 and changelog[-2].isascii()
+    assert changelog[-3].startswith("- v1.793 (2026-12-04): ")

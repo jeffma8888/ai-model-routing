@@ -148,14 +148,13 @@ def test_the_code_s_words_follow_the_spec():
     assert budget.count("as the library assumes its provider counts both as one model's calls") == 1
 
 
-def test_the_status_line_holds_v1_790_second_and_the_changelog_its_line():
-    # named test_the_status_line_and_changelog_lead_with_v1_790 until v1.791 (row T84), whose clause leads the line
+def test_v1_790s_clause_left_the_status_line_and_its_changelog_line_stays():
+    # named test_the_status_line_and_changelog_lead_with_v1_790 until v1.791 (row T84), whose clause led the line,
+    # and test_the_status_line_holds_v1_790_second_and_the_changelog_its_line until v1.795 (row BUDGET2c2b): the
+    # clause was second from v1.791, ended the line from v1.794 (row BUDGET2c2a) and left it at v1.795
     status = _design().splitlines()[2]
-    assert status.count("(row T84); v1.790, spec, code and tests: `RateLimiter.from_registry` "
-                        "refuses a model that states no limit beside one of its `base_id` that states one, ") == 1
-    # from v1.794 (row BUDGET2c2a) the clause is the oldest kept, so it ends the line and v1.789's has left it
-    assert status.endswith("as what the library assumes (row T83); earlier versions are in CHANGELOG.md)")
-    assert "; v1.789, " not in status
+    assert "; v1.790, " not in status and "(row T83)" not in status and "; v1.789, " not in status
+    assert status.endswith("(row T84); earlier versions are in CHANGELOG.md)")  # the oldest clause kept ends it
     assert len(status.encode("utf-8")) <= 6_000
     changelog = (ROOT / "CHANGELOG.md").read_text(encoding="utf-8").rstrip("\n").splitlines()
     [line] = [x for x in changelog if x.startswith("- v1.790 (")]
