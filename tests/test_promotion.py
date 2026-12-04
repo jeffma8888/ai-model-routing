@@ -295,7 +295,8 @@ def test_the_two_routes_are_positional_and_the_rest_keyword_only():
 def test_the_exports_follow_billing_bound():
     names = model_routing.__all__
     at = names.index("billing_bound")
-    assert names[at + 1:at + 3] == ["paired_promotion", "PromotionCheck"]
+    # RateLimiter and RateLimited come between from v1.786 (row BUDGET2a)
+    assert names[at + 1:at + 5] == ["RateLimiter", "RateLimited", "paired_promotion", "PromotionCheck"]
     assert model_routing.promotion.__file__ == str(ROOT / "model_routing" / "promotion.py")
     assert model_routing.paired_promotion is model_routing.promotion.paired_promotion
 

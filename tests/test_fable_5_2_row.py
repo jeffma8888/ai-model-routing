@@ -102,9 +102,9 @@ def test_the_readme_tables_and_sentences_name_the_row():
 def test_design_and_changelog_state_v1_781():
     design = DESIGN.read_text(encoding="utf-8")
     status = design.splitlines()[2]
-    assert status.count("(row P3g); v1.781, data, docs and tests: the bundled registry gains "
-                        "`anthropic/claude-fable-5.2`, ") == 1  # second from v1.782 (row P3g)
-    assert status.endswith("(row P3g); earlier versions are in CHANGELOG.md)") and status.isascii()  # last from v1.785
+    # v1.781's clause was second from v1.782 (row P3g), last from v1.785 (row BATCH1f) and left it at v1.786 (row BUDGET2a)
+    assert "; v1.781, " not in status and "(row P3f)" not in status
+    assert status.endswith("(row P3g); earlier versions are in CHANGELOG.md)") and status.isascii()  # v1.782's clause
     nine = design[design.index("\n## 9. "):design.index("\n## 10. ")]
     [data] = [x for x in nine.splitlines() if x.startswith("- v1.781 the `anthropic/claude-fable-5.2` row ")]
     for words in ("`$8 / MTok` base input and `$40 / MTok` output", "`$4 / MTok` and `$20 / MTok`",

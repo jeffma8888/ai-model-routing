@@ -36,7 +36,8 @@ from .evaluate import Outcome, evaluate, load_outcomes, outcomes_from_rows, spli
 from .delegation import DelegationDecision  # noqa: E402
 from .delegation_eval import evaluate_delegation  # noqa: E402
 from .procedures import Procedure, ProcedureLimitError, ProcedureResult, ProcedureRun  # noqa: E402
-from .budget import Budget, BudgetExceeded, BudgetLedger, billing_bound, load_budgets  # noqa: E402
+from .budget import (Budget, BudgetExceeded, BudgetLedger, RateLimited, RateLimiter, billing_bound,  # noqa: E402
+                     load_budgets)
 from .promotion import PromotionCheck, pair_outcomes, pair_workflow_outcomes, paired_promotion  # noqa: E402
 
 __version__ = "0.1.0"
@@ -56,7 +57,7 @@ __all__ = [
     "main", "Outcome", "outcomes_from_rows", "load_outcomes", "split_items", "evaluate",
     "DelegationDecision", "evaluate_delegation",
     "Procedure", "ProcedureResult", "ProcedureRun", "ProcedureLimitError",
-    "Budget", "BudgetLedger", "BudgetExceeded", "load_budgets", "billing_bound",
+    "Budget", "BudgetLedger", "BudgetExceeded", "load_budgets", "billing_bound", "RateLimiter", "RateLimited",
     "paired_promotion", "PromotionCheck", "item_outcomes", "pair_outcomes", "consensus_labels",
     "Workflow", "load_workflows", "WorkflowCandidate", "workflow_candidates", "WorkflowDecision",
     "WorkflowRun", "pair_workflow_outcomes",

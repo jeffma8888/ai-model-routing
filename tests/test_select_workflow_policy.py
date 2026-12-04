@@ -217,7 +217,7 @@ def test_the_spec_changelog_and_readme_state_v1_739():
     assert "\n- v1.739 a tenant's rules on a combination (row CHAIN3a, the library part of row CHAIN3): " in design
     assert design.index("\n- v1.739 a tenant's rules") < design.index("\n## 5. Routing")
     assert "step's task key enters it (a policy and exclusions from v1.739, which refuse a combination " in design
-    assert CHANGELOG.read_text(encoding="utf-8").splitlines()[-47].startswith(  # v1.740 to v1.785 follow (row BATCH1f)
+    assert CHANGELOG.read_text(encoding="utf-8").splitlines()[-48].startswith(  # v1.740 to v1.786 follow (row BUDGET2a)
         "- v1.739 (2026-11-30): spec, code and tests (4.8, row CHAIN3a). `Router.select_workflow` takes "
         "keyword-only `policy` and `exclude_models`")
     readme = README.read_text(encoding="utf-8")

@@ -1,4 +1,5 @@
-"""In-process budgets: a USD limit per scope, held before each provider call (DESIGN 4.6)."""
+"""In-process budgets: a USD limit per scope, held before each provider call (DESIGN 4.6), and request and
+token limits per route over a sliding window, batch work held to a share of each (4.6 v1.786)."""
 
 from __future__ import annotations
 
@@ -6,11 +7,13 @@ import itertools
 import json
 import math
 import threading
+import time
+from collections import deque
 from collections.abc import Mapping
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import Dict, List, Optional, Sequence, Tuple, Union
+from typing import Deque, Dict, List, Optional, Sequence, Tuple, Union
 
 BUDGET_MODES = ("warn", "refuse", "downgrade")
 BUDGET_WINDOWS = ("total", "day", "month")
@@ -339,3 +342,116 @@ def load_budgets(path: Union[str, Path]) -> Tuple[Budget, ...]:
         budgets.append(Budget(**row))
     BudgetLedger(budgets)  # a repeated name raises ValueError
     return tuple(budgets)
+
+
+RATE_LIMIT_KEYS = ("rpm_limit", "tpm_limit")
+
+
+class RateLimited(Exception):
+    """A reservation would pass a route's request or token limit, or batch work's share of one (4.6 v1.786).
+
+    ``limit`` is ``"rpm_limit"`` or ``"tpm_limit"``; ``batch`` is True when the batch share refused it;
+    ``used`` is the window's count the check read and ``allowed`` the limit, or the share of it, it passes.
+    """
+
+    def __init__(self, model: str, limit: str, batch: bool, used: int, allowed: float):
+        scope = "batch share of its " if batch else ""
+        super().__init__(f"{model!r} would pass the {scope}{limit}: {used!r} used of {allowed!r} in the window")
+        self.model = model
+        self.limit = limit
+        self.batch = batch
+        self.used = used
+        self.allowed = allowed
+
+
+def _count(value) -> bool:
+    return isinstance(value, int) and not isinstance(value, bool)
+
+
+def _real(value) -> bool:
+    return isinstance(value, (int, float)) and not isinstance(value, bool) and math.isfinite(float(value))
+
+
+class RateLimiter:
+    """Each route's reservations over a sliding window, under one lock; it never sleeps (DESIGN 4.6 v1.786).
+
+    A reservation that would pass a route's ``rpm_limit`` or ``tpm_limit``, or with ``batch`` True
+    ``batch_share`` of either, raises ``RateLimited`` and counts nothing, so batch work never takes more
+    than its share of a limit in a window and online work keeps the rest.
+    """
+
+    def __init__(self, limits: Mapping[str, Mapping[str, int]], batch_share: float = 0.5,
+                 window_s: float = 60.0, clock=None):
+        if not isinstance(limits, Mapping):
+            raise ValueError(f"limits must be a mapping of model ID to its limits, got {type(limits).__name__}")
+        copied: Dict[str, Dict[str, int]] = {}
+        for model, row in limits.items():
+            if not isinstance(model, str) or not model:
+                raise ValueError(f"a limits key must be a non-empty model ID, got {model!r}")
+            if not isinstance(row, Mapping) or not row:
+                raise ValueError(f"the limits of {model!r} must be a non-empty mapping, got {row!r}")
+            for key, value in row.items():
+                if key not in RATE_LIMIT_KEYS:
+                    raise ValueError(f"the limits of {model!r} hold an unknown key {key!r}")
+                if not _count(value) or value < 1:
+                    raise ValueError(f"{key} of {model!r} must be an int >= 1, got {value!r}")
+            copied[model] = dict(row)
+        if not _real(batch_share) or not 0 <= batch_share <= 1:
+            raise ValueError(f"batch_share must be a number from 0 to 1, got {batch_share!r}")
+        if not _real(window_s) or window_s <= 0:
+            raise ValueError(f"window_s must be a finite number above 0, got {window_s!r}")
+        if clock is not None and not callable(clock):
+            raise ValueError(f"clock must be None or a callable that returns seconds, got {clock!r}")
+        self._limits = copied
+        self._batch_share = batch_share
+        self._window_s = window_s
+        self._clock = time.monotonic if clock is None else clock
+        self._lock = threading.Lock()
+        self._window: Dict[str, Deque[Tuple[float, int, bool]]] = {model: deque() for model in copied}
+
+    def _current(self, model: str, now: float) -> Deque[Tuple[float, int, bool]]:
+        window = self._window[model]
+        while window and not now - window[0][0] < self._window_s:
+            window.popleft()
+        return window
+
+    @staticmethod
+    def _totals(window) -> Tuple[int, int, int, int]:
+        n = len(window)
+        k = sum(tokens for _, tokens, _ in window)
+        nb = sum(1 for _, _, batch in window if batch)
+        kb = sum(tokens for _, tokens, batch in window if batch)
+        return n, k, nb, kb
+
+    def reserve(self, model: str, tokens: int, *, batch: bool = False) -> None:
+        if not isinstance(model, str):
+            raise ValueError(f"model must be a str, got {model!r}")
+        if not _count(tokens) or tokens < 0:
+            raise ValueError(f"tokens must be an int >= 0, got {tokens!r}")
+        if not isinstance(batch, bool):
+            raise ValueError(f"batch must be a bool, got {batch!r}")
+        if model not in self._limits:
+            return None
+        row = self._limits[model]
+        rpm, tpm = row.get("rpm_limit"), row.get("tpm_limit")
+        share = self._batch_share
+        with self._lock:
+            now = self._clock()
+            window = self._current(model, now)
+            n, k, nb, kb = self._totals(window)
+            checks = [("rpm_limit", False, n, 1, rpm), ("tpm_limit", False, k, tokens, tpm)]
+            if batch:
+                checks += [("rpm_limit", True, nb, 1, None if rpm is None else share * rpm),
+                           ("tpm_limit", True, kb, tokens, None if tpm is None else share * tpm)]
+            for limit, by_share, used, adding, allowed in checks:
+                if allowed is not None and used + adding > allowed:
+                    raise RateLimited(model, limit, by_share, used, float(allowed))
+            window.append((now, tokens, batch))
+        return None
+
+    def counts(self, model: str) -> Dict[str, int]:
+        if model not in self._limits:
+            raise ValueError(f"no limits for model {model!r}")
+        with self._lock:
+            n, k, nb, kb = self._totals(self._current(model, self._clock()))
+        return {"requests": n, "tokens": k, "batch_requests": nb, "batch_tokens": kb}

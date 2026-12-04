@@ -285,7 +285,8 @@ def test_no_package_module_but_the_registry_and_the_router_names_a_batch_rate_or
     assert named == ["registry.py", "router.py"]  # the router from v1.767 (row BATCH1b), 5.2
     for path in PACKAGE.glob("*.py"):  # the registry's docstrings name the keyword; only the router passes it
         if path.name not in ("registry.py", "router.py"):
-            assert not re.search(r"\bbatch\s*=\s*(True|batch)\b", path.read_text(encoding="utf-8")), path.name
+            # an attribute set, as RateLimited's `self.batch = batch` (4.6 v1.786, row BUDGET2a), passes no keyword
+            assert not re.search(r"(?<!\.)\bbatch\s*=\s*(True|batch)\b", path.read_text(encoding="utf-8")), path.name
 
 
 def test_the_readme_less_the_package_line_has_v1_764s_bytes():

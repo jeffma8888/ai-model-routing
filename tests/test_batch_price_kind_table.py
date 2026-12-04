@@ -278,6 +278,6 @@ def test_v1_778s_clause_left_the_status_line_and_its_changelog_line_stays():
     assert status.startswith("Status: v1.786, 2026-12-03 (v1.786, ")
     assert "; v1.778, " not in status and "(row BATCH1i)" not in status
     assert status.endswith("(row P3g); earlier versions are in CHANGELOG.md)")  # from v1.785 v1.781's clause is last
-    assert CHANGELOG.read_text(encoding="utf-8").split("\n")[-9].startswith(  # one further each from v1.781 (row P3f),
-        # v1.782 (row P3g), v1.783 (row P3h), v1.784 (row DOC64) and v1.785 (row BATCH1f)
+    assert CHANGELOG.read_text(encoding="utf-8").split("\n")[-10].startswith(  # one further each from v1.781 (row P3f),
+        # v1.782 (row P3g), v1.783 (row P3h), v1.784 (row DOC64), v1.785 (row BATCH1f) and v1.786 (row BUDGET2a)
         "- v1.778 (2026-12-03): spec, code and tests (9, 10, row BATCH1i). On a `batchable` task under `cost_effective`, ")

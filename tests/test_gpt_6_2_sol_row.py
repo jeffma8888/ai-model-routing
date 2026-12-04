@@ -136,7 +136,7 @@ def test_design_and_changelog_state_v1_782():
     status = design.splitlines()[2]
     assert status.count("(row P3h); v1.782, data, docs and tests: the bundled registry gains "
                         "`openai/gpt-6.2-sol`, ") == 1  # second from v1.783 (row P3h)
-    assert status.count("(row P3g); v1.781, ") == 1 and status.isascii()
+    assert "; v1.781, " not in status and status.isascii()  # v1.781's clause left it at v1.786 (row BUDGET2a)
     assert status.endswith("(row P3g); earlier versions are in CHANGELOG.md)") and "; v1.777, " not in status
     # from v1.783 (row P3h) v1.778's clause (row BATCH1i) left it too
     nine = design[design.index("\n## 9. "):design.index("\n## 10. ")]
