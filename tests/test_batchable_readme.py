@@ -180,7 +180,11 @@ def test_select_pair_prices_a_side_with_batch_rates_at_them():
     assert pair.list_cost == pytest.approx((1000 * 1 + 200 * 5 + 1000 * 2 + 200 * 10) / 1_000_000, rel=1e-12)
 
 
-def test_the_executor_routes_at_batch_rates_and_records_the_call_at_standard_ones():
+def test_the_executor_routes_and_records_a_batchable_call_at_standard_rates():
+    # named test_the_executor_routes_at_batch_rates_and_records_the_call_at_standard_ones until v1.785 (row
+    # BATCH1f): from 7 v1.785 the executor routes a batchable task at the standard rates its call pays, so the two
+    # rows tie at 0.004 and GPT-6 Sol's higher bound wins, where select alone still routes Sonnet 5.5 at its batch
+    # 0.002; with GPT-6 Sol excluded Sonnet 5.5 is called at once at its standard 0.004, as the paragraph says
     bundled = _bundled()
     registry = Registry([bundled.get("anthropic/claude-sonnet-5.5"), bundled.get("openai/gpt-6-sol")])
     stats = Stats()
@@ -188,15 +192,16 @@ def test_the_executor_routes_at_batch_rates_and_records_the_call_at_standard_one
     stats.add("t", "openai/gpt-6-sol", 98, 100)
     router = Router(registry, {"t": Task("t", 0.8, batchable=True)}, stats)
     reply = lambda messages: Completion("ok", 1000, 200)  # noqa: E731
-    monitor = Monitor()
-    executor = Executor(router, FakeProvider({"anthropic/claude-sonnet-5.5": reply, "openai/gpt-6-sol": reply}),
-                        monitor=monitor, now=lambda: "2026-01-02T03:04:05Z", id_factory=lambda: "c1")
-    result = executor.call("t", [{"role": "user", "content": "x"}])
-    # routed at Sonnet 5.5's batch 0.002 against GPT-6 Sol's 0.004, and called at once at its standard 0.004
-    assert result.decision.primary == result.model == "anthropic/claude-sonnet-5.5"
     standard = (1000 * 2 + 200 * 10) / 1_000_000
-    assert [a.cost_usd for a in result.attempts] == [pytest.approx(standard, rel=1e-12)]
-    assert [r["cost_usd"] for r in monitor.records] == [pytest.approx(standard, rel=1e-12)]
+    assert router.select("t").primary == "anthropic/claude-sonnet-5.5"
+    for excluded, model in (((), "openai/gpt-6-sol"), (("openai/gpt-6-sol",), "anthropic/claude-sonnet-5.5")):
+        monitor = Monitor()
+        executor = Executor(router, FakeProvider({"anthropic/claude-sonnet-5.5": reply, "openai/gpt-6-sol": reply}),
+                            monitor=monitor, now=lambda: "2026-01-02T03:04:05Z", id_factory=lambda: "c1")
+        result = executor.call("t", [{"role": "user", "content": "x"}], exclude_models=excluded)
+        assert result.decision.primary == result.model == model
+        assert [a.cost_usd for a in result.attempts] == [pytest.approx(standard, rel=1e-12)]
+        assert [r["cost_usd"] for r in monitor.records] == [pytest.approx(standard, rel=1e-12)]
 
 
 # --- the spec and the changelog -------------------------------------------------------------------------------------

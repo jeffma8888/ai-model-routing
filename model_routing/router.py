@@ -296,7 +296,8 @@ class Candidate:
     under ``cost_effective`` for a ``batchable`` task, ``"batch"`` for a registry model priced at its batch rates
     and ``"standard"`` for any other route, else None (5.1 and 5.2 v1.767); from v1.768 a cascade's, a procedure's
     and, on a ``select_pair`` decision, a pair's is ``"batch"`` when one of the models it prices at a call has
-    batch rates (5.1 v1.768).
+    batch rates (5.1 v1.768); from v1.785 every candidate's is None on a decision made with ``live`` True, as the
+    executor's are (5.2 and 7 v1.785, review iter-676 nit 1).
     """
 
     model_id: str
