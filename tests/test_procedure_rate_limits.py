@@ -168,11 +168,13 @@ def test_a_call_refused_after_an_admitted_one_is_named_on_the_later_records_only
             return ProcedureResult(first + " alone")
         return ProcedureResult("both")
 
-    limiter = _limiter({"f/m": {"rpm_limit": 1}, "f/b": {"rpm_limit": 100}})
+    # a batch share of 0.5 of 2 requests admits the first call and refuses the second, a refusal by the share
+    limiter = _limiter({"f/m": {"rpm_limit": 2}, "f/b": {"rpm_limit": 100}})
     executor, provider, log = _executor(limiter)
     result = _call(executor, "tb", [_proc(twice)])
     assert (result.model, result.text) == (PID, "ok alone")
-    assert [(r["model"], r.get("throttle_moves")) for r in log.records] == [("f/m", None), (PID, [_move()])]
+    assert [(r["model"], r.get("throttle_moves")) for r in log.records] == [("f/m", None),
+                                                                          (PID, [_move(batch=True)])]
     assert log.records[1]["model_calls"] == 1
     assert [model for model, _ in provider.calls] == ["f/m"]
     assert limiter.counts("f/m") == {"requests": 1, "tokens": 300, "batch_requests": 1, "batch_tokens": 300}

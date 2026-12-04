@@ -163,9 +163,11 @@ class Executor:
     first call does (DESIGN 7 v1.704). ``rate_limiter``, keyword-only, None or a :class:`RateLimiter`,
     reserves each attempt of a plain route entry of ``.call``, and from v1.794 each leg of a cascade entry, the strong
     leg only on a hand-up, at the call's prompt tokens plus its expected output tokens, batch when the task is
-    ``batchable``, and moves a refused entry's call to the next entry; a shadow
-    reserves as batch and is shed when refused (DESIGN 7 v1.792), and a call whose last entry tried is refused raises
-    that :class:`RateLimited`, its ``.throttle_moves`` naming every entry the limiter refused in the call (v1.793).
+    ``batchable``, and moves a refused entry's call to the next entry; from v1.795 each model call of a
+    procedure's handle reserves at that call's own messages plus the expected output, a refused one raised
+    into ``fn``; a shadow reserves as batch and is shed when refused (DESIGN 7 v1.792), and a call whose last entry
+    tried is refused raises that :class:`RateLimited`, its ``.throttle_moves`` naming every entry the limiter
+    refused in the call (v1.793).
 
     One executor, with its router, a :class:`Monitor` and a :class:`BudgetLedger`, may serve many
     threads at once: a call keeps its state in its own locals and sets no attribute of the executor
@@ -272,8 +274,10 @@ class Executor:
         Under a ``rate_limiter``, a call whose last entry tried is refused raises that
         :class:`RateLimited`, with ``.attempts``, ``.decision`` and ``.throttle_moves``, every entry
         the limiter refused in the call, in order (DESIGN 7 v1.792 and v1.793). A cascade entry reserves its
-        cheap leg before the cheap call and its strong leg only on a hand-up, a refused leg moving the call on,
-        and ``procedures`` raise ``ValueError`` under a limiter (DESIGN 7 v1.794).
+        cheap leg before the cheap call and its strong leg only on a hand-up, a refused leg moving the call on
+        (DESIGN 7 v1.794). Each model call of a procedure's handle reserves its model at that call's own bound, a
+        refused one raised into ``fn`` as ``RateLimited`` with no hold, call or record, and a procedure entry is
+        never refused whole (DESIGN 7 v1.795).
         """
         _check_pin(pin_route, allow_below_bar)  # DESIGN 7 v1.639: before select, any ID or call
         if pinned_by is not None and (not isinstance(pinned_by, str) or not pinned_by):
@@ -290,8 +294,6 @@ class Executor:
             _check_session_id(session_id)
             if signals is not None or procedures:
                 raise ValueError("a session_id cannot run with signals or procedures in this version")
-        if self.rate_limiter is not None and procedures:  # DESIGN 7 v1.792, restated at v1.794: signals run
-            raise ValueError("a rate_limiter cannot run with procedures in this version")
         estimated = prompt_tokens is None
         size = estimate_prompt_tokens(messages) if estimated else prompt_tokens
         decision = self.router.select(task_name, flavor=flavor,
@@ -966,7 +968,7 @@ class Executor:
                     continue
             if proc is not None:  # a downgrade refusal inside the run ends the call (7 v1.596)
                 text = self._procedure(proc, messages, task, registry, validate, log, last,
-                                       scope)
+                                       scope, decision, throttle)
                 if text is not None:
                     if answered is not None:  # DESIGN 7 v1.735: the entry that answered
                         answered.append(entry)
@@ -1040,12 +1042,12 @@ class Executor:
             return CallResult(call_id, text, cascade.strong, tuple(attempts), decision)
         return None
 
-    def _reserve(self, entry: str, model: str, throttle) -> Optional[RateLimited]:
-        """Reserve ``model`` for route entry ``entry`` at the call's bound and batch flag: None when
-        admitted, else the refusal, with no hold, call or attempt, its move appended to the call's
-        ``throttle_moves`` (DESIGN 7 v1.792 and v1.794)."""
+    def _reserve(self, entry: str, model: str, throttle, tokens: Optional[int] = None) -> Optional[RateLimited]:
+        """Reserve ``model`` for route entry ``entry`` at the call's bound, or ``tokens`` when given, and its
+        batch flag: None when admitted, else the refusal, with no hold, call or attempt, its move appended to
+        the call's ``throttle_moves`` (DESIGN 7 v1.792, v1.794 and v1.795)."""
         try:
-            self.rate_limiter.reserve(model, throttle[0], batch=throttle[1])
+            self.rate_limiter.reserve(model, throttle[0] if tokens is None else tokens, batch=throttle[1])
         except RateLimited as exc:
             throttle[2].append({"entry": entry, "model": exc.model, "limit": exc.limit,
                                 "batch": exc.batch})
@@ -1075,11 +1077,13 @@ class Executor:
         return {}
 
     def _procedure(self, proc: Procedure, messages: List[dict], task, registry, validate, log,
-                   last: bool, scope=None) -> Optional[str]:
+                   last: bool, scope=None, decision=None, throttle=None) -> Optional[str]:
         """Run one procedure entry (DESIGN 7 v1.578): its accepted output, or None to move on.
 
         Each model call of the handle is an attempt of the procedure's model, a ``ProviderError``
         raised into ``fn`` after its record; then one closing attempt under the procedure's ID.
+        Under a rate limiter each model call first reserves the model at its own messages' bound, a
+        refusal raised into ``fn`` with no hold, call or record (DESIGN 7 v1.795).
         A provider exception other than ``ProviderError`` propagates once the run has ended, and a
         later call of the handle within its bound raises it again without reaching the provider.
         """
@@ -1089,6 +1093,11 @@ class Executor:
         def call(call_messages: List[dict]) -> str:
             if state["bug"] is not None:
                 raise state["bug"]
+            if throttle is not None:  # DESIGN 7 v1.795: at this call's own bound, before its hold and call
+                refused = self._reserve(proc.id, proc.model, throttle,
+                                        _bound(task, decision, call_messages, None))
+                if refused is not None:
+                    raise refused  # into fn, as the RateLimited itself: no attempt, no record
             try:
                 attempt, completion, exc = self._attempt(
                     proc.model, call_messages, task, registry,
