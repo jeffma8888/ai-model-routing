@@ -190,12 +190,14 @@ def test_design_and_changelog_state_v1_796():
         assert phrase in bullet, phrase
     assert "\u2014" not in bullet and "\u2013" not in bullet
     changelog = (ROOT / "CHANGELOG.md").read_text(encoding="utf-8").rstrip("\n").split("\n")
-    assert changelog[-7].startswith("- v1.796 (2026-12-04): spec, code and tests (4.6, row BUDGET2c, part BUDGET2c2c). ")
-    assert "`batch_share=0.29` of `rpm_limit=100` admitting 28" in changelog[-7]
+    assert changelog[-8].startswith("- v1.796 (2026-12-04): spec, code and tests (4.6, row BUDGET2c, part BUDGET2c2c). ")
+    assert "`batch_share=0.29` of `rpm_limit=100` admitting 28" in changelog[-8]
     status = next(line for line in design.split("\n") if line.startswith("Status:"))
-    assert status.startswith("Status: v1.802, 2026-12-04 (v1.802, ")  # the newest version leads (each version moves this pin)
+    assert status.startswith("Status: v1.803, 2026-12-04 (v1.803, ")  # the newest version leads (each version moves this pin)
     # v1.796's clause led the line at v1.796, was second from v1.797 (row BUDGET2c3a) and left it at v1.801
-    # (row DOC65), its CHANGELOG line staying, and v1.797's left it at v1.802 (row BUDGET2d1), so v1.798's ends it
+    # (row DOC65), its CHANGELOG line staying, v1.797's left it at v1.802 (row BUDGET2d1) and v1.798's at v1.803
+    # (row DOC66), so v1.799's ends it
     assert status.count("(row BUDGET2c3a); v1.796, spec, code and tests: `RateLimiter` reads ") == 0
     assert "admitting 28 (row BUDGET2c2c)" not in status
-    assert status.endswith("with the run so far as `.run` (row BUDGET2c3b); earlier versions are in CHANGELOG.md)")
+    assert status.endswith("so no call method is refused under a limiter (row BUDGET2c3c); earlier versions are in "
+                           "CHANGELOG.md)")
