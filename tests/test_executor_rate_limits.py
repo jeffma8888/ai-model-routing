@@ -236,10 +236,13 @@ def test_a_shadow_reserves_as_batch_and_is_shed_when_refused():
 
 def test_the_other_call_methods_are_refused_under_a_limiter_before_any_call():
     # restated at v1.794 (row BUDGET2c2a), when `signals` ran under a limiter (tests/test_cascade_rate_limits.py), and
-    # at v1.795 (row BUDGET2c2b), when `procedures` did (tests/test_procedure_rate_limits.py): `.call` refuses neither
+    # at v1.795 (row BUDGET2c2b), when `procedures` did (tests/test_procedure_rate_limits.py): `.call` refuses neither;
+    # and at v1.797 (row BUDGET2c3a), when `.call_delegated` ran a decision given no harness
+    # (tests/test_delegated_rate_limits.py): with a harness it is refused under its own name
     executor, provider, log = _executor(_limiter({"f/a": {"rpm_limit": 1}}))
     runs = {"call_pair": lambda: executor.call_pair("o", ["f/a"], ["f/b"], MESSAGES, lambda r, l, m: {}),
-            "call_delegated": lambda: executor.call_delegated(None, MESSAGES),
+            "call_delegated with a harness": lambda: executor.call_delegated(None, MESSAGES,
+                                                                             harness=lambda r, l, m: {}),
             "call_workflow": lambda: executor.call_workflow(None, [])}
     for method, run in runs.items():
         with pytest.raises(ValueError) as caught:
@@ -290,13 +293,13 @@ def test_the_records_with_a_shadow_sent_are_equal_with_no_limiter_and_with_one_t
 
 def test_design_changelog_and_status_state_v1_792():
     # from v1.793 (row T86) its seventh sub-bullet is v1.793's, from v1.794 (row BUDGET2c2a) its eighth v1.794's, and
-    # from v1.795 (row BUDGET2c2b) its ninth, v1.795's, ends 7, its Status clause is fourth and its CHANGELOG line
-    # fourth from last
+    # from v1.795 (row BUDGET2c2b) its ninth v1.795's, and from v1.797 (row BUDGET2c3a) its tenth, v1.797's, ends 7;
+    # its Status clause left the line at v1.797 and its CHANGELOG line is sixth from last
     design = DESIGN.read_text(encoding="utf-8")
     seven = design[design.index("## 7. Execution with fallback"):design.index("## 8. Monitoring")]
     lines = seven.rstrip("\n").split("\n")
     [head] = [x for x in lines if x.startswith("- v1.792 a rate limiter on `.call` (row BUDGET2c1, ")]
-    assert lines.index(head) == len(lines) - 10  # its nine sub-bullets end 7, v1.795's last
+    assert lines.index(head) == len(lines) - 11  # its ten sub-bullets end 7, v1.797's last
     for said in ("`rate_limiter=None`, None or a `RateLimiter`",
                  "`rate_limiter.reserve(entry, tokens, batch=task.batchable)`, before the ledger's hold"):
         assert head.count(said) == 1, said
@@ -311,7 +314,8 @@ def test_design_changelog_and_status_state_v1_792():
                  "`.call` refused `signals` or `procedures` under a limiter at v1.792 (`a rate_limiter cannot run "
                  "with signals or procedures in this version`) and `procedures` alone at v1.794 (`a rate_limiter "
                  "cannot run with procedures in this version`), and refuses neither from v1.795",
-                 "`<method> cannot run under a rate_limiter in this version` (row BUDGET2c3)",
+                 # restated at v1.797 (row BUDGET2c3a)
+                 "`<method> cannot run under a rate_limiter in this version` (rows BUDGET2c3b and BUDGET2c3c)",
                  "a reservation the ledger then refuses stays in its window",
                  "Tests (tests/test_executor_rate_limits.py)"):
         assert body.count(said) == 1, said
@@ -328,8 +332,9 @@ def test_design_changelog_and_status_state_v1_792():
     assert [r.split(" | ")[0] for r in rows[at + 1:at + 4]] == ["| `throttled`", "| `throttle_moves`",
                                                                 "| `prompt_tokens`"]
     status = design.split("\n")[2]
-    assert status.startswith("Status: v1.796, 2026-12-04 (v1.796, ")
-    assert status.count("(row T86); v1.792, spec, code and tests: `Executor` gains a keyword-only `rate_limiter`, ") == 1
-    assert status.endswith("(row BUDGET2c1); earlier versions are in CHANGELOG.md)")  # the oldest clause kept ends it
-    last = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")[-5]
+    assert status.startswith("Status: v1.797, 2026-12-04 (v1.797, ")
+    # v1.792's clause left the line at v1.797 (row BUDGET2c3a), its CHANGELOG line staying
+    assert status.count("v1.792, spec, code and tests: `Executor` gains a keyword-only `rate_limiter`, ") == 0
+    assert status.endswith("(row T86); earlier versions are in CHANGELOG.md)")  # the oldest clause kept ends it
+    last = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")[-6]
     assert last.startswith("- v1.792 (2026-12-04): spec, code and tests (7, 8.1, row BUDGET2c, part BUDGET2c1). ")
