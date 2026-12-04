@@ -345,6 +345,7 @@ def load_budgets(path: Union[str, Path]) -> Tuple[Budget, ...]:
 
 
 RATE_LIMIT_KEYS = ("rpm_limit", "tpm_limit")
+MAX_RATE_LIMIT = 2 ** 53  # a limit, and batch_share times it, is a float with no overflow and no lost digit (v1.787)
 
 
 class RateLimited(Exception):
@@ -369,7 +370,9 @@ def _count(value) -> bool:
 
 
 def _real(value) -> bool:
-    return isinstance(value, (int, float)) and not isinstance(value, bool) and math.isfinite(float(value))
+    # an int is compared as it is: float(10**400) would raise OverflowError (v1.787, row T80)
+    return (isinstance(value, (int, float)) and not isinstance(value, bool)
+            and (isinstance(value, int) or math.isfinite(value)))
 
 
 class RateLimiter:
@@ -393,8 +396,8 @@ class RateLimiter:
             for key, value in row.items():
                 if key not in RATE_LIMIT_KEYS:
                     raise ValueError(f"the limits of {model!r} hold an unknown key {key!r}")
-                if not _count(value) or value < 1:
-                    raise ValueError(f"{key} of {model!r} must be an int >= 1, got {value!r}")
+                if not _count(value) or not 1 <= value <= MAX_RATE_LIMIT:
+                    raise ValueError(f"{key} of {model!r} must be an int from 1 to 2**53, got {value!r}")
             copied[model] = dict(row)
         if not _real(batch_share) or not 0 <= batch_share <= 1:
             raise ValueError(f"batch_share must be a number from 0 to 1, got {batch_share!r}")
@@ -450,6 +453,8 @@ class RateLimiter:
         return None
 
     def counts(self, model: str) -> Dict[str, int]:
+        if not isinstance(model, str):
+            raise ValueError(f"model must be a str, got {model!r}")
         if model not in self._limits:
             raise ValueError(f"no limits for model {model!r}")
         with self._lock:
