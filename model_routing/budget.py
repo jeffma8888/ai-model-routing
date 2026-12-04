@@ -15,6 +15,8 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Deque, Dict, List, Optional, Sequence, Tuple, Union
 
+from .registry import Registry
+
 BUDGET_MODES = ("warn", "refuse", "downgrade")
 BUDGET_WINDOWS = ("total", "day", "month")
 WARN_SHARES = (0.5, 0.8, 1.0)
@@ -380,7 +382,9 @@ class RateLimiter:
 
     A reservation that would pass a route's ``rpm_limit`` or ``tpm_limit``, or with ``batch`` True
     ``batch_share`` of either, raises ``RateLimited`` and counts nothing, so batch work never takes more
-    than its share of a limit in a window and online work keeps the rest.
+    than its share of a limit in a window and online work keeps the rest. ``from_registry`` builds one from
+    the models of a ``Registry`` that state ``rpm_limit`` or ``tpm_limit``, a variant counting in its base's
+    window (4.6 v1.789).
     """
 
     def __init__(self, limits: Mapping[str, Mapping[str, int]], batch_share: float = 0.5,
@@ -411,6 +415,32 @@ class RateLimiter:
         self._clock = time.monotonic if clock is None else clock
         self._lock = threading.Lock()
         self._window: Dict[str, Deque[Tuple[float, int, bool]]] = {model: deque() for model in copied}
+        self._keys: Dict[str, str] = {model: model for model in copied}  # a route ID to its window (v1.789)
+
+    @classmethod
+    def from_registry(cls, registry: Registry, batch_share: float = 0.5, window_s: float = 60.0,
+                      clock=None) -> "RateLimiter":
+        """A limiter at the limits of each model of ``registry`` that states either, a variant counting in
+        the one window of its ``base_id``, since its provider counts both as one model's calls (4.6 v1.789)."""
+        if not isinstance(registry, Registry):
+            raise ValueError(f"registry must be a Registry, got {type(registry).__name__}")
+        limits: Dict[str, Dict[str, int]] = {}
+        first: Dict[str, str] = {}
+        keys: Dict[str, str] = {}
+        for model in registry.models:
+            row = {name: getattr(model, name) for name in RATE_LIMIT_KEYS if getattr(model, name) is not None}
+            if not row:
+                continue
+            key = model.base_id
+            if key in limits and limits[key] != row:
+                raise ValueError(f"{first[key]!r} and {model.id!r} count in the one window of {key!r} but state "
+                                 f"different limits, {limits[key]!r} and {row!r}")
+            limits.setdefault(key, row)
+            first.setdefault(key, model.id)
+            keys[model.id] = key
+        limiter = cls(limits, batch_share=batch_share, window_s=window_s, clock=clock)
+        limiter._keys = keys
+        return limiter
 
     def _current(self, model: str, now: float) -> Deque[Tuple[float, int, bool]]:
         window = self._window[model]
@@ -433,14 +463,15 @@ class RateLimiter:
             raise ValueError(f"tokens must be an int >= 0, got {tokens!r}")
         if not isinstance(batch, bool):
             raise ValueError(f"batch must be a bool, got {batch!r}")
-        if model not in self._limits:
+        key = self._keys.get(model)
+        if key is None:
             return None
-        row = self._limits[model]
+        row = self._limits[key]
         rpm, tpm = row.get("rpm_limit"), row.get("tpm_limit")
         share = self._batch_share
         with self._lock:
             now = self._clock()
-            window = self._current(model, now)
+            window = self._current(key, now)
             n, k, nb, kb = self._totals(window)
             checks = [("rpm_limit", False, n, 1, rpm), ("tpm_limit", False, k, tokens, tpm)]
             if batch:
@@ -455,8 +486,9 @@ class RateLimiter:
     def counts(self, model: str) -> Dict[str, int]:
         if not isinstance(model, str):
             raise ValueError(f"model must be a str, got {model!r}")
-        if model not in self._limits:
+        key = self._keys.get(model)
+        if key is None:
             raise ValueError(f"no limits for model {model!r}")
         with self._lock:
-            n, k, nb, kb = self._totals(self._current(model, self._clock()))
+            n, k, nb, kb = self._totals(self._current(key, self._clock()))
         return {"requests": n, "tokens": k, "batch_requests": nb, "batch_tokens": kb}

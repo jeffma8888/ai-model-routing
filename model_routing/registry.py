@@ -21,6 +21,8 @@ _HOUR_KEYS = ("usd_per_hour", "tokens_per_hour_in", "tokens_per_hour_out", "util
               "input_cost_share")
 _CACHE_PRICES = ("price_cached_in", "price_cache_write")
 _BATCH_PRICES = ("batch_price_in", "batch_price_out")  # DESIGN 4.1 v1.765
+_RATE_LIMITS = ("rpm_limit", "tpm_limit")  # DESIGN 4.1 v1.789
+_MAX_RATE_LIMIT = 2 ** 53  # budget.MAX_RATE_LIMIT, so a limiter built from a model never refuses it (4.6 v1.787)
 
 
 def _as_day(today) -> date:
@@ -247,6 +249,8 @@ class Model:
     ``None`` meaning unknown, read only by the executor's sessions (4.1 v1.697).
     ``batch_price_in`` and ``batch_price_out`` are USD per 1M tokens its vendor charges a call sent to its batch
     endpoint, both set or neither, ``None`` meaning not stated, read only by ``cost(..., batch=True)`` (4.1 v1.765).
+    ``rpm_limit`` and ``tpm_limit`` are the requests and tokens per window the caller's account may send it,
+    each ``None`` or an int from 1 to 2**53, read only by ``RateLimiter.from_registry`` (4.1 v1.789).
     """
 
     id: str
@@ -270,6 +274,8 @@ class Model:
     price_as_of: Optional[str] = None  # DESIGN 4.1 v1.716
     batch_price_in: Optional[float] = None  # DESIGN 4.1 v1.765
     batch_price_out: Optional[float] = None
+    rpm_limit: Optional[int] = None  # DESIGN 4.1 v1.789
+    tpm_limit: Optional[int] = None
 
     def __post_init__(self):
         if not isinstance(self.pricing_basis, str) or self.pricing_basis not in _PRICING_BASES:
@@ -383,6 +389,11 @@ class Model:
                                      "stated rate")
                 raise ValueError(f"the model states batch_price_in and the tier above {tier.above_input_tokens} "
                                  "states none: a batch call over that threshold would have no stated rate")
+        for name in _RATE_LIMITS:  # DESIGN 4.1 v1.789: as is, so 100.0, "100" and True raise
+            value = getattr(self, name)
+            if value is not None and (not isinstance(value, int) or isinstance(value, bool)
+                                      or not 1 <= value <= _MAX_RATE_LIMIT):
+                raise ValueError(f"{name} must be None or an int from 1 to 2**53, got {value!r}")
 
     @property
     def base_id(self) -> str:
@@ -570,6 +581,11 @@ def _check_variant(model: "Model", by_id: Mapping[str, "Model"]) -> None:
         raise ValueError(f"variant {model.id!r} differs from its base model {base.id!r} in "
                          f"{', '.join(differ)}; a variant has its base's family, pricing_basis, "
                          "deployment and base_model")
+    limits = [f"{name} {getattr(model, name)!r} (its base's {getattr(base, name)!r})"
+              for name in _RATE_LIMITS if getattr(model, name) != getattr(base, name)]
+    if limits:  # DESIGN 4.1 v1.789: its provider counts a variant's calls as its base model's
+        raise ValueError(f"variant {model.id!r} differs from its base model {base.id!r} in "
+                         f"{', '.join(limits)}; a variant has its base's rate limits")
 
 
 def _load_variants(value) -> Tuple[Variant, ...]:
@@ -653,6 +669,8 @@ class Registry:
                     price_as_of=row["price_as_of"] if "price_as_of" in row else file_day,
                     batch_price_in=row.get("batch_price_in"),  # DESIGN 4.1 v1.765: as is, so "0.5" raises
                     batch_price_out=row.get("batch_price_out"),
+                    rpm_limit=row.get("rpm_limit"),  # DESIGN 4.1 v1.789: as is, so "100" raises
+                    tpm_limit=row.get("tpm_limit"),
                 )
                 if "@" in base.id:
                     raise ValueError("a row id must not hold '@', which joins a model and "
