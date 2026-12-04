@@ -250,8 +250,8 @@ class Model:
     ``batch_price_in`` and ``batch_price_out`` are USD per 1M tokens its vendor charges a call sent to its batch
     endpoint, both set or neither, ``None`` meaning not stated, read only by ``cost(..., batch=True)`` (4.1 v1.765).
     ``rpm_limit`` and ``tpm_limit`` are the requests and tokens per window the caller's account may send it,
-    each ``None`` or an int from 1 to 2**53, and read,
-    beside the checks of ``Model`` and ``Registry``, only by ``RateLimiter.from_registry`` (4.1 v1.789).
+    each ``None`` or an int from 1 to 2**53,
+    and read, beside the checks of ``Model`` and ``Registry``, only by ``RateLimiter.from_registry`` (4.1 v1.789).
     """
 
     id: str

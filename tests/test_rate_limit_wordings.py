@@ -1,0 +1,79 @@
+"""DESIGN 4.1 and 4.6 v1.791 (row T84, review iter-682 should-fix 1, nits 1 to 7): 4.6 v1.789's model that states
+no limit is admitted and counted nowhere only where no model of its `base_id` states one, 4.1 v1.789's route that
+its provider limits apart from its base takes an `id` of its own, and `from_registry`'s docstring states a rule."""
+
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+
+
+def _design():
+    return (ROOT / "DESIGN.md").read_text(encoding="utf-8")
+
+
+def _section(design, start, end):
+    return design[design.index(start):design.index(end)]
+
+
+def test_design_4_6_ends_with_v1_791():
+    four6 = _section(_design(), "### 4.6 ", "### 4.7 ")
+    head = "  - v1.791 wordings (row T84, review iter-682 nits 3, 5, 6 and 7): "
+    [sub] = [x for x in four6.split("\n") if x.startswith(head)]
+    assert four6.rstrip("\n").endswith(sub)
+    for said in ("only where no model of its `base_id` states either, the one case v1.790's comparison leaves",
+                 "takes an `id` of its own, its `aliases` giving its provider's ID for the call, a row with no "
+                 "`variant` being its own `base_id` and so its own window",
+                 "every model of a `base_id` must state the limits of its first, `{}` for none, else it raises "
+                 "`ValueError`",
+                 "4.1 v1.789's list of what reads the limits stays as it is: `Registry.load` copies them to each "
+                 "variant of a row by `dataclasses.replace`, as it copies every field",
+                 "No code behaviour, route, decision, record, README transcript or evidence file changes."):
+        assert sub.count(said) == 1, said
+    assert sub.isascii() and len(sub.encode("utf-8")) <= 2_000
+
+
+def test_design_4_6_v1_789_qualifies_a_model_that_states_neither():
+    four6 = _section(_design(), "### 4.6 ", "### 4.7 ")
+    [sub] = [x for x in four6.split("\n") if x.startswith("  - v1.789 limits from a registry (row BUDGET2b; ")]
+    assert sub.count("A model that states neither, where no model of its `base_id` states either (else v1.790's "
+                     "comparison, below, raises; restated at v1.791, row T84), is admitted and counted nowhere by "
+                     "`.reserve`, and `.counts` raises `ValueError` for it, as for a model `limits` lacks.") == 1
+    assert "A model that states neither is admitted" not in sub
+
+
+def test_design_4_1_v1_789_gives_a_row_of_its_own_an_id_of_its_own():
+    four1 = _section(_design(), "### 4.1 ", "### 4.2 ")
+    [b41] = [x for x in four1.split("\n") if x.startswith("- v1.789 rate limits (row BUDGET2b; 4.6 v1.789): ")]
+    assert b41.count("is written as a row of its own, under an `id` of its own whose `aliases` give its provider's ID "
+                     "for the call (v1.791, row T84), not as a variant)") == 1
+    assert "is written as a row of its own, not as a variant" not in b41
+    assert len(b41.encode("utf-8")) <= 6_000
+
+
+def test_the_code_s_docstrings_state_the_rule_and_keep_their_clause_on_one_line():
+    budget = (ROOT / "model_routing" / "budget.py").read_text(encoding="utf-8")
+    registry = (ROOT / "model_routing" / "registry.py").read_text(encoding="utf-8")
+    assert budget.count("Every model of a ``base_id`` must state the limits of its first, ``{}`` for none, else this\n"
+                        "        raises ``ValueError`` (4.6 v1.790 and v1.791).") == 1
+    assert "states the limits of its first" not in budget
+    lines = registry.split("\n")
+    assert lines.count("    and read, beside the checks of ``Model`` and ``Registry``, only by "
+                       "``RateLimiter.from_registry`` (4.1 v1.789).") == 1
+    assert "    each ``None`` or an int from 1 to 2**53, and read," not in lines
+
+
+def test_the_status_line_and_changelog_lead_with_v1_791():
+    status = _design().splitlines()[2]
+    assert status.startswith("Status: v1.791, 2026-12-03 (v1.791, docs and tests: DESIGN 4.6 v1.789 states that a "
+                             "model with no limit is admitted and counted nowhere only where no model of its "
+                             "`base_id` states one, and 4.1 v1.789 that a route its provider limits apart from its "
+                             "base takes a row under an `id` of its own (row T84); v1.790, ")
+    assert status.endswith("(row T80); earlier versions are in CHANGELOG.md)") and "; v1.786, " not in status
+    assert len(status.encode("utf-8")) <= 6_000
+    changelog = (ROOT / "CHANGELOG.md").read_text(encoding="utf-8").rstrip("\n").splitlines()
+    [line] = [x for x in changelog if x.startswith("- v1.791 (")]
+    assert line.startswith("- v1.791 (2026-12-03): docs and tests (4.1, 4.6, row T84). ")
+    assert line.endswith("No code behaviour, route, decision, record, README transcript or evidence file changes.")
+    assert len(line.encode("utf-8")) <= 600
+    for text in (status, line):
+        assert text.isascii() and "\u2014" not in text and "\u2013" not in text

@@ -422,7 +422,8 @@ class RateLimiter:
                       clock=None) -> "RateLimiter":
         """A limiter at the limits of each model of ``registry`` that states either, a variant counting in
         the one window of its ``base_id``, as the library assumes its provider counts both as one model's calls
-        (4.6 v1.789). Every model of a ``base_id`` states the limits of its first, ``{}`` for none (4.6 v1.790)."""
+        (4.6 v1.789). Every model of a ``base_id`` must state the limits of its first, ``{}`` for none, else this
+        raises ``ValueError`` (4.6 v1.790 and v1.791)."""
         if not isinstance(registry, Registry):
             raise ValueError(f"registry must be a Registry, got {type(registry).__name__}")
         limits: Dict[str, Dict[str, int]] = {}

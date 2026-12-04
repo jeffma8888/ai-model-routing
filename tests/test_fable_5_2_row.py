@@ -104,7 +104,7 @@ def test_design_and_changelog_state_v1_781():
     status = design.splitlines()[2]
     # v1.781's clause was second from v1.782 (row P3g), last from v1.785 (row BATCH1f) and left it at v1.786 (row BUDGET2a)
     assert "; v1.781, " not in status and "(row P3f)" not in status
-    assert status.endswith("(row BUDGET2a); earlier versions are in CHANGELOG.md)") and status.isascii()  # v1.782's clause
+    assert status.endswith("(row T80); earlier versions are in CHANGELOG.md)") and status.isascii()  # v1.782's clause
     nine = design[design.index("\n## 9. "):design.index("\n## 10. ")]
     [data] = [x for x in nine.splitlines() if x.startswith("- v1.781 the `anthropic/claude-fable-5.2` row ")]
     for words in ("`$8 / MTok` base input and `$40 / MTok` output", "`$4 / MTok` and `$20 / MTok`",
@@ -116,8 +116,8 @@ def test_design_and_changelog_state_v1_781():
     assert data.isascii()
     assert nine.index("- v1.780 batch rates on the ") < nine.index("- v1.781 the `anthropic/claude-fable-5.2` row ")
     changelog = CHANGELOG.read_text(encoding="utf-8").splitlines()
-    assert changelog[-10].startswith("- v1.781 (2026-12-03): data, docs and tests (9, row P3f). ")  # v1.782 follows
-    assert changelog[-10].isascii() and len(changelog[-10].encode("utf-8")) <= 600
+    assert changelog[-11].startswith("- v1.781 (2026-12-03): data, docs and tests (9, row P3f). ")  # v1.782 follows
+    assert changelog[-11].isascii() and len(changelog[-11].encode("utf-8")) <= 600
 
 
 def test_the_readme_is_v1_780s_but_for_the_v1_781_swaps():

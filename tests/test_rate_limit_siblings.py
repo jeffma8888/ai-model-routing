@@ -98,13 +98,15 @@ def _design():
     return (ROOT / "DESIGN.md").read_text(encoding="utf-8")
 
 
-def test_design_4_6_states_v1_790_last():
+def test_design_4_6_states_v1_790_before_v1_791():
+    # named test_design_4_6_states_v1_790_last until v1.791 (row T84), whose sub-bullet follows it and ends 4.6
     design = _design()
     four6 = design[design.index("### 4.6 "):design.index("### 4.7 ")]
     head = ("  - v1.790 a model of a `base_id` that states no limit (row T83, review iter-681 should-fix 1 to 3, "
             "nits 1 and 2; 4.1 v1.789): ")
-    [sub] = [x for x in four6.split("\n") if x.startswith(head)]
-    assert four6.rstrip("\n").endswith(sub)
+    lines = four6.split("\n")
+    [sub] = [x for x in lines if x.startswith(head)]
+    assert lines[lines.index(sub) + 1].startswith("  - v1.791 wordings (row T84, ")
     for said in ("a model that states neither included, its limits then `{}`",
                  "`'v/a@one' and 'v/a@two' count in the one window of 'v/a' but state different limits, "
                  "{'rpm_limit': 2} and {}`",
@@ -125,7 +127,8 @@ def test_design_4_1_v1_789_states_what_reads_the_limits_and_its_assumptions():
     for said in ("Beside that check, the variant check below and the dataclass's `==`, `repr` and `asdict`, only "
                  "`RateLimiter.from_registry` (4.6 v1.789) reads them (restated at v1.790, row T83): routing,",
                  "since the library assumes that its provider counts the variant's calls as its base model's (v1.790: "
-                 "a route that its provider limits apart from its base is written as a row of its own, not as a variant)",
+                 "a route that its provider limits apart from its base is written as a row of its own, under an `id` "
+                 "of its own whose `aliases` give its provider's ID for the call (v1.791, row T84), not as a variant)",
                  "the library assuming that its provider limits a fine-tune as a model of its own (v1.790: a fine-tune "
                  "that its provider counts in its base model's window cannot be stated in this version)"):
         assert b41.count(said) == 1, said
@@ -145,10 +148,11 @@ def test_the_code_s_words_follow_the_spec():
     assert budget.count("as the library assumes its provider counts both as one model's calls") == 1
 
 
-def test_the_status_line_and_changelog_lead_with_v1_790():
+def test_the_status_line_holds_v1_790_second_and_the_changelog_its_line():
+    # named test_the_status_line_and_changelog_lead_with_v1_790 until v1.791 (row T84), whose clause leads the line
     status = _design().splitlines()[2]
-    assert status.startswith("Status: v1.790, 2026-12-03 (v1.790, spec, code and tests: `RateLimiter.from_registry` "
-                             "refuses a model that states no limit beside one of its `base_id` that states one, ")
+    assert status.count("(row T84); v1.790, spec, code and tests: `RateLimiter.from_registry` "
+                        "refuses a model that states no limit beside one of its `base_id` that states one, ") == 1
     assert status.count("as what the library assumes (row T83); v1.789, ") == 1
     assert len(status.encode("utf-8")) <= 6_000
     changelog = (ROOT / "CHANGELOG.md").read_text(encoding="utf-8").rstrip("\n").splitlines()

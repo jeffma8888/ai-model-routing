@@ -140,18 +140,24 @@ def test_limits_on_every_packaged_row_change_no_select_output(tmp_path, monkeypa
     assert {(m.rpm_limit, m.tpm_limit) for m in Registry.load(limited).models} == {(50, 400_000)}
     tasks = [t["name"] for t in json.loads((DATA_DIR / "example_tasks.json").read_text(encoding="utf-8"))["tasks"]]
     assert len(tasks) == 8
-    exits = []
+    runs = []
     for task in tasks:
         for flavor in ("cost_effective", "cost_blind"):
             for extra in ([], ["--json"]):
                 argv = ["select", task, "--flavor", flavor, *extra]
                 code, out, err = _run(argv + ["--registry", str(limited)])
                 # review iter-681 nit 1 (v1.790, row T83): two equal failures would pass the next line, so each run
-                # prints and exits 0, or 3 with select's refusal of a task no model clears
-                assert (out or err) and (code == 0 or (code == 3 and err.startswith("error: no model clears the bar ")))
+                # prints and exits 0, or 3 with select's refusal of a task no model clears (review iter-682 nit 1,
+                # row T84: a run that exits 0 prints to stdout)
+                assert (code == 0 and out) or (code == 3 and err.startswith("error: no model clears the bar "))
                 assert (code, out, err) == _run(argv + ["--registry", str(MODELS)])
-                exits.append(code)
-    assert len(exits) == 32 and 0 in exits  # 12 of the 32 route at v1.790; with no stats.json the rest refuse at the bar
+                runs.append((task, flavor, tuple(extra), code))
+    # review iter-682 should-fix 1 (row T84): with no stats.json, the 12 runs of the three tasks whose `on_no_model`
+    # is `best_available` route and the 20 others refuse at the bar, so refusing more of them on both registries fails
+    routed = {(task, flavor, extra) for task, flavor, extra, code in runs if code == 0}
+    assert len(runs) == 32 and routed == {
+        (task, flavor, extra) for task in ("math_final_answer", "pairwise_preference_judge", "support_ticket_triage")
+        for flavor in ("cost_effective", "cost_blind") for extra in ((), ("--json",))}
 
 
 # --- RateLimiter.from_registry ---------------------------------------------------------------------
