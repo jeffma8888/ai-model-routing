@@ -124,10 +124,10 @@ def test_only_the_registry_and_the_limiter_name_the_limits():
 
 
 def _run(argv):
-    out = io.StringIO()
-    with contextlib.redirect_stdout(out):
+    out, err = io.StringIO(), io.StringIO()
+    with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
         code = main(argv)
-    return code, out.getvalue()
+    return code, out.getvalue(), err.getvalue()
 
 
 def test_limits_on_every_packaged_row_change_no_select_output(tmp_path, monkeypatch):
@@ -140,11 +140,18 @@ def test_limits_on_every_packaged_row_change_no_select_output(tmp_path, monkeypa
     assert {(m.rpm_limit, m.tpm_limit) for m in Registry.load(limited).models} == {(50, 400_000)}
     tasks = [t["name"] for t in json.loads((DATA_DIR / "example_tasks.json").read_text(encoding="utf-8"))["tasks"]]
     assert len(tasks) == 8
+    exits = []
     for task in tasks:
         for flavor in ("cost_effective", "cost_blind"):
             for extra in ([], ["--json"]):
                 argv = ["select", task, "--flavor", flavor, *extra]
-                assert _run(argv + ["--registry", str(limited)]) == _run(argv + ["--registry", str(MODELS)])
+                code, out, err = _run(argv + ["--registry", str(limited)])
+                # review iter-681 nit 1 (v1.790, row T83): two equal failures would pass the next line, so each run
+                # prints and exits 0, or 3 with select's refusal of a task no model clears
+                assert (out or err) and (code == 0 or (code == 3 and err.startswith("error: no model clears the bar ")))
+                assert (code, out, err) == _run(argv + ["--registry", str(MODELS)])
+                exits.append(code)
+    assert len(exits) == 32 and 0 in exits  # 12 of the 32 route at v1.790; with no stats.json the rest refuse at the bar
 
 
 # --- RateLimiter.from_registry ---------------------------------------------------------------------
@@ -188,10 +195,12 @@ def test_from_registry_passes_the_share_window_and_clock():
                                     {"window_s": float("inf")}, {"clock": 3}])
 def test_from_registry_checks_its_arguments_as_the_constructor_does(kwargs):
     reg = Registry([Model("v/a", "v", 1.0, 2.0, 100_000, rpm_limit=4)])
-    with pytest.raises(ValueError):
+    with pytest.raises(ValueError) as built:
         RateLimiter.from_registry(reg, **kwargs)
-    with pytest.raises(ValueError):
+    with pytest.raises(ValueError) as made:
         RateLimiter({"v/a": {"rpm_limit": 4}}, **kwargs)
+    [name] = kwargs  # review iter-681 nit 2: the constructor's check fired, with its message
+    assert str(built.value) == str(made.value) and str(made.value).startswith(f"{name} must be ")
 
 
 @pytest.mark.parametrize("registry", [None, [], {"v/a": {"rpm_limit": 1}}, (Model("v/a", "v", 1.0, 2.0, 1000),)])
@@ -266,12 +275,12 @@ def test_design_and_the_changelog_state_v1_789():
     [b41] = [x for x in four1.split("\n") if x.startswith("- v1.789 rate limits (row BUDGET2b; 4.6 v1.789): ")]
     for said in ("`rpm_limit: int | None = None` and then `tpm_limit: int | None = None`",
                  "Each is `None` or an `int` from 1 to 2**53 that is not a `bool`",
-                 "Only `RateLimiter.from_registry` (4.6 v1.789) reads them",
+                 "only `RateLimiter.from_registry` (4.6 v1.789) reads them (restated at v1.790, row T83)",
                  "a variant routed without its base keeps its own",
                  "The bundled models.json states neither on any row"):
         assert b41.count(said) == 1, said
     [b46] = [x for x in four6.split("\n") if x.startswith("  - v1.789 limits from a registry (row BUDGET2b; 4.1 v1.789): ")]
-    assert four6.rstrip("\n").endswith(b46)
+    assert four6.count(b46 + "\n  - v1.790 a model of a `base_id` that states no limit (row T83, ") == 1  # last until v1.790
     for said in ("`RateLimiter.from_registry(registry, batch_share=0.5, window_s=60.0, clock=None)`, a class method",
                  "A variant counts in one window with its base model, the window of its `base_id`",
                  "raise `ValueError` naming both",
