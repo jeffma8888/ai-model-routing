@@ -241,8 +241,10 @@ class NoLock:
 
 def run_threads(rl):
     admitted = []
+    start = threading.Barrier(8)  # the threads start together (review iter-689 nit 3)
 
     def work():
+        start.wait(timeout=30)
         for _ in range(100):
             try:
                 rl.reserve("v/a", 1)
@@ -261,7 +263,7 @@ def test_threads_never_pass_the_limit(monkeypatch):
     monkeypatch.setattr(budget_module, "deque", YieldingWindow)
     rl, _ = limiter({"v/a": {"rpm_limit": 50}})
     assert run_threads(rl) == 50
-    assert rl.counts("v/a")["requests"] == 50
+    assert rl.counts("v/a") == {"requests": 50, "tokens": 50, "batch_requests": 0, "batch_tokens": 0}
 
 
 def test_the_thread_test_fails_without_the_lock(monkeypatch):

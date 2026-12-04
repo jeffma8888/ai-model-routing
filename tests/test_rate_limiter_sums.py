@@ -139,7 +139,7 @@ def test_neither_reserve_nor_counts_walks_a_window(monkeypatch):
 @pytest.mark.parametrize("share, admitted", [(0.29, 28), (0.57, 56)])
 def test_a_share_whose_product_rounds_under_a_whole_number_admits_one_fewer(share, admitted):
     assert admitted < share * 100 < admitted + 1  # the product lands just under the whole number
-    assert repr(0.29 * 100) == "28.999999999999996" and repr(0.57 * 100) == "56.99999999999999"
+    assert repr(share * 100) == {0.29: "28.999999999999996", 0.57: "56.99999999999999"}[share]
     rl = RateLimiter({"v/a": {"rpm_limit": 100}}, batch_share=share, clock=Clock())
     for _ in range(admitted):
         rl.reserve("v/a", 1, batch=True)
@@ -182,7 +182,9 @@ def test_design_and_changelog_state_v1_796():
                    "Tests (tests/test_rate_limiter_sums.py)",
                    "a stand-in window whose append yields to the other threads before it counts",
                    "20 of 20 runs of 8 threads making 100 reservations each at `rpm_limit=50` admitted 50 with a "
-                   "yielding clock and 57 with the yielding append",
+                   "yielding clock and 57 with the yielding append, the most 8 threads can reach",
+                   "its 8 threads starting together at a barrier and the whole `.counts` checked",
+                   "which under the GIL another thread almost never interrupts",
                    "patches `budget.py`'s `time` with a stand-in, not the global `time.monotonic`",
                    "No route, decision, record, README transcript or evidence file changes."):
         assert phrase in bullet, phrase

@@ -422,7 +422,8 @@ class RateLimiter:
         self._clock = time.monotonic if clock is None else clock
         self._lock = threading.Lock()
         self._window: Dict[str, Deque[Tuple[float, int, bool]]] = {model: deque() for model in copied}
-        self._sums: Dict[str, List[int]] = {model: [0, 0, 0] for model in copied}  # tokens, batch requests, batch tokens
+        # each window's tokens, batch requests and batch tokens (v1.796)
+        self._sums: Dict[str, List[int]] = {model: [0, 0, 0] for model in copied}
         self._keys: Dict[str, str] = {model: model for model in copied}  # a route ID to its window (v1.789)
 
     @classmethod
