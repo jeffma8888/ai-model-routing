@@ -331,7 +331,7 @@ def test_the_docstrings_name_a_workflow_under_a_limiter():
     assert _doc(RateLimited).count(
         "``run``, None, is what ``Executor.call_workflow`` sets on the one it raises when a step's last entry tried "
         "is refused: the run so far (7 v1.798).") == 1
-    assert "call_workflow" not in _doc(Executor._unlimited).split("refuse")[0]
+    assert not hasattr(Executor, "_unlimited")  # removed at v1.799 (row BUDGET2c3c), no method left refused
 
 
 # --- the spec, CHANGELOG and Status lines ------------------------------------------------------------------------------
@@ -340,10 +340,10 @@ def test_design_changelog_and_status_state_v1_798():
     design = DESIGN.read_text(encoding="utf-8")
     seven = design[design.index("## 7. Execution with fallback"):design.index("## 8. Monitoring")]
     lines = seven.rstrip("\n").split("\n")
-    last = lines[-1]
+    last = lines[-2]  # from v1.799 (row BUDGET2c3c) v1.799's sub-bullet ends 7
     assert last.startswith("  - v1.798 workflow steps under a rate limiter (row BUDGET2c3b, the second part of row "
                            "BUDGET2c3): `.call_workflow` on an executor with a limiter runs, ")
-    assert lines[-2].startswith("  - v1.797 a hand-off under a rate limiter (row BUDGET2c3a, ")
+    assert lines[-3].startswith("  - v1.797 a hand-off under a rate limiter (row BUDGET2c3a, ")
     for said in ("`rate_limiter.reserve(entry, tokens, batch=task.batchable)` before the entry's hold and its "
                  "provider call, `task` the step's own task and `tokens` that step's bound",
                  "its messages' estimated prompt tokens (v1.507), the `prompt_tokens` its `select` and its records "
@@ -368,31 +368,31 @@ def test_design_changelog_and_status_state_v1_798():
         assert last.count(said) == 1, said
     assert len(last.encode("utf-8")) <= 6_000 and last.isascii()
     [refused] = [x for x in lines if x.startswith("  - Refused before any `select`, ID or call, ")]
-    assert refused.startswith("  - Refused before any `select`, ID or call, each `ValueError`: `.call_pair` and "
-                              "`.call_delegated` with a `harness` on an executor with a limiter, before any other "
-                              "check, `<method> cannot run under a rate_limiter in this version` (row BUDGET2c3c), "
-                              "`<method>` being `call_delegated with a harness` for the second, ")
+    assert refused.startswith("  - Refused before any `select`, ID or call, each `ValueError`: from v1.799 no call "
+                              "method (row BUDGET2c3c). `.call_pair` and `.call_delegated` with a `harness` were "
+                              "refused on an executor with a limiter from v1.792 to v1.798, ")  # restated at v1.799
     assert refused.count("`.call_workflow` was refused at v1.792 (`call_workflow cannot run under a rate_limiter in "
                          "this version`) and runs from v1.798 (below; row BUDGET2c3b). ") == 1
     assert design.count("which `.call` sets on the one it raises (row T86). From 7 v1.798 it also has `.run`, None, "
                         "which `.call_workflow` sets on the one it raises to the run so far (row BUDGET2c3b).") == 1
     eight1 = design[design.index("### 8.1 "):design.index("### 8.2 ")]
     assert eight1.count("on every attempt record of a `.call`, from 7 v1.797 of a `.call_delegated` hand-off (row "
-                        "BUDGET2c3a), or from 7 v1.798 of a `.call_workflow` step (row BUDGET2c3b), written after a "
-                        "`rate_limiter` first refused one of its route entries") == 1
+                        "BUDGET2c3a), from 7 v1.798 of a `.call_workflow` step (row BUDGET2c3b), or from 7 v1.799 "
+                        "of a `.call_pair` call") == 1  # restated at v1.799 (row BUDGET2c3c)
     for key in ("throttled", "throttle_moves"):
         assert eight1.count(f"| `{key}` | {'boolean' if key == 'throttled' else 'array'} | a `.call`'s, a "
-                            f"`.call_delegated` hand-off's or a `.call_workflow` step's attempt records once a "
-                            f"`rate_limiter` has refused one of its entries | v1.792 |") == 1
+                            f"`.call_pair`'s, a `.call_delegated` hand-off's or a `.call_workflow` step's attempt "
+                            f"records once a `rate_limiter` has refused one of its entries | v1.792 |") == 1
     status = design.split("\n")[2]
-    assert status.startswith("Status: v1.798, 2026-12-04 (v1.798, spec, code and tests: under a `rate_limiter`, "
-                             "`.call_workflow` runs, ")
+    assert status.startswith("Status: v1.799, 2026-12-04 (v1.799, ")  # from v1.799 (row BUDGET2c3c) its clause second
+    assert status.count("(row BUDGET2c3c); v1.798, spec, code and tests: under a `rate_limiter`, "
+                        "`.call_workflow` runs, ") == 1
     assert status.count("raising `RateLimited` with the run so far as `.run` (row BUDGET2c3b); v1.797, spec, code and "
                         "tests: ") == 1
-    assert status.endswith("(row BUDGET2c2a); earlier versions are in CHANGELOG.md)") and status.isascii()
+    assert status.endswith("(row BUDGET2c2b); earlier versions are in CHANGELOG.md)") and status.isascii()
     assert "v1.793, spec, code and tests: " not in status  # v1.793's clause left the line at v1.798
     changelog = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")
-    assert changelog[-1].startswith("- v1.798 (2026-12-04): spec, code and tests (4.6, 7, 8.1, row BUDGET2c, part "
+    assert changelog[-2].startswith("- v1.798 (2026-12-04): spec, code and tests (4.6, 7, 8.1, row BUDGET2c, part "
                                     "BUDGET2c3b). Under a `rate_limiter`, `.call_workflow` runs: ")
-    assert changelog[-1].endswith(" Without a limiter no route, decision, record, README transcript or evidence file "
+    assert changelog[-2].endswith(" Without a limiter no route, decision, record, README transcript or evidence file "
                                   "changes.")

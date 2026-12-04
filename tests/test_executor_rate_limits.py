@@ -234,20 +234,19 @@ def test_a_shadow_reserves_as_batch_and_is_shed_when_refused():
 
 # --- 7 v1.792: refused before any call ---------------------------------------------------------------------------------
 
-def test_the_other_call_methods_are_refused_under_a_limiter_before_any_call():
+def test_no_other_call_method_is_refused_under_a_limiter_from_v1_799():
+    # named test_the_other_call_methods_are_refused_under_a_limiter_before_any_call until v1.799 (row BUDGET2c3c);
     # restated at v1.794 (row BUDGET2c2a), when `signals` ran under a limiter (tests/test_cascade_rate_limits.py), and
     # at v1.795 (row BUDGET2c2b), when `procedures` did (tests/test_procedure_rate_limits.py): `.call` refuses neither;
     # and at v1.797 (row BUDGET2c3a), when `.call_delegated` ran a decision given no harness
     # (tests/test_delegated_rate_limits.py): with a harness it is refused under its own name; and at v1.798 (row
-    # BUDGET2c3b), when `.call_workflow` ran (tests/test_workflow_rate_limits.py)
+    # BUDGET2c3b), when `.call_workflow` ran (tests/test_workflow_rate_limits.py); and at v1.799 (row BUDGET2c3c),
+    # when `.call_pair` and `.call_delegated` with a harness ran (tests/test_pair_rate_limits.py): none is refused,
+    # so `.call_pair` meets its own first check
     executor, provider, log = _executor(_limiter({"f/a": {"rpm_limit": 1}}))
-    runs = {"call_pair": lambda: executor.call_pair("o", ["f/a"], ["f/b"], MESSAGES, lambda r, l, m: {}),
-            "call_delegated with a harness": lambda: executor.call_delegated(None, MESSAGES,
-                                                                             harness=lambda r, l, m: {})}
-    for method, run in runs.items():
-        with pytest.raises(ValueError) as caught:
-            run()
-        assert str(caught.value) == f"{method} cannot run under a rate_limiter in this version"
+    assert not hasattr(executor, "_unlimited")
+    with pytest.raises(ValueError, match="harness must be a callable, got str"):
+        executor.call_pair("o", ["f/a"], ["f/b"], MESSAGES, "not callable")
     assert provider.calls == [] and log.records == []
     assert executor.rate_limiter.counts("f/a")["requests"] == 0
 
@@ -295,12 +294,12 @@ def test_design_changelog_and_status_state_v1_792():
     # from v1.793 (row T86) its seventh sub-bullet is v1.793's, from v1.794 (row BUDGET2c2a) its eighth v1.794's, and
     # from v1.795 (row BUDGET2c2b) its ninth v1.795's, from v1.797 (row BUDGET2c3a) its tenth v1.797's, and from
     # v1.798 (row BUDGET2c3b) its eleventh, v1.798's, ends 7; its Status clause left the line at v1.797 and its
-    # CHANGELOG line is seventh from last
+    # CHANGELOG line is seventh from last, eighth from v1.799 (row BUDGET2c3c)
     design = DESIGN.read_text(encoding="utf-8")
     seven = design[design.index("## 7. Execution with fallback"):design.index("## 8. Monitoring")]
     lines = seven.rstrip("\n").split("\n")
     [head] = [x for x in lines if x.startswith("- v1.792 a rate limiter on `.call` (row BUDGET2c1, ")]
-    assert lines.index(head) == len(lines) - 12  # its eleven sub-bullets end 7, v1.798's last
+    assert lines.index(head) == len(lines) - 13  # its twelve sub-bullets end 7, v1.799's last
     for said in ("`rate_limiter=None`, None or a `RateLimiter`",
                  "`rate_limiter.reserve(entry, tokens, batch=task.batchable)`, before the ledger's hold"):
         assert head.count(said) == 1, said
@@ -315,8 +314,9 @@ def test_design_changelog_and_status_state_v1_792():
                  "`.call` refused `signals` or `procedures` under a limiter at v1.792 (`a rate_limiter cannot run "
                  "with signals or procedures in this version`) and `procedures` alone at v1.794 (`a rate_limiter "
                  "cannot run with procedures in this version`), and refuses neither from v1.795",
-                 # restated at v1.797 (row BUDGET2c3a) and at v1.798 (row BUDGET2c3b)
-                 "`<method> cannot run under a rate_limiter in this version` (row BUDGET2c3c)",
+                 # restated at v1.797 (row BUDGET2c3a), at v1.798 (row BUDGET2c3b) and at v1.799 (row BUDGET2c3c)
+                 "`<method> cannot run under a rate_limiter in this version`, `<method>` being `call_pair` for "
+                 "the first",
                  "a reservation the ledger then refuses stays in its window",
                  "Tests (tests/test_executor_rate_limits.py)"):
         assert body.count(said) == 1, said
@@ -333,9 +333,9 @@ def test_design_changelog_and_status_state_v1_792():
     assert [r.split(" | ")[0] for r in rows[at + 1:at + 4]] == ["| `throttled`", "| `throttle_moves`",
                                                                 "| `prompt_tokens`"]
     status = design.split("\n")[2]
-    assert status.startswith("Status: v1.798, 2026-12-04 (v1.798, ")
+    assert status.startswith("Status: v1.799, 2026-12-04 (v1.799, ")
     # v1.792's clause left the line at v1.797 (row BUDGET2c3a), its CHANGELOG line staying
     assert status.count("v1.792, spec, code and tests: `Executor` gains a keyword-only `rate_limiter`, ") == 0
-    assert status.endswith("(row BUDGET2c2a); earlier versions are in CHANGELOG.md)")  # the oldest clause kept ends it
-    last = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")[-7]
+    assert status.endswith("(row BUDGET2c2b); earlier versions are in CHANGELOG.md)")  # the oldest clause kept ends it
+    last = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")[-8]
     assert last.startswith("- v1.792 (2026-12-04): spec, code and tests (7, 8.1, row BUDGET2c, part BUDGET2c1). ")

@@ -310,10 +310,10 @@ def test_design_changelog_and_status_state_v1_795():
     design = DESIGN.read_text(encoding="utf-8")
     seven = design[design.index("## 7. Execution with fallback"):design.index("## 8. Monitoring")]
     lines = seven.rstrip("\n").split("\n")
-    last = lines[-3]  # from v1.797 (row BUDGET2c3a) v1.797's sub-bullet follows it, and from v1.798 v1.798's ends 7
+    last = lines[-4]  # v1.797's (row BUDGET2c3a) and v1.798's sub-bullets follow it, and from v1.799 v1.799's ends 7
     assert last.startswith("  - v1.795 procedures under a rate limiter (row BUDGET2c2b, the second part of row "
                            "BUDGET2c2): ")
-    assert lines[-4].startswith("  - v1.794 a cascade under a rate limiter (row BUDGET2c2a, ")
+    assert lines[-5].startswith("  - v1.794 a cascade under a rate limiter (row BUDGET2c2a, ")
     for said in ("`.call` on an executor with a limiter takes `procedures`",
                  "`rate_limiter.reserve(model, tokens, batch=task.batchable)`, before its hold and its provider call, "
                  "`tokens` that call's own bound",
@@ -335,22 +335,22 @@ def test_design_changelog_and_status_state_v1_795():
     assert len(last.encode("utf-8")) <= 6_000 and last.isascii()
     assert "refuses each call until its window moves" not in design  # review iter-688 must-fix 1
     [refused] = [x for x in lines if x.startswith("  - Refused before any `select`, ID or call, ")]
-    assert refused.startswith("  - Refused before any `select`, ID or call, each `ValueError`: `.call_pair` and "
-                              "`.call_delegated` with a `harness` on an executor with a limiter, ")  # restated at
-    # v1.797 (row BUDGET2c3a) and at v1.798 (row BUDGET2c3b)
+    assert refused.startswith("  - Refused before any `select`, ID or call, each `ValueError`: from v1.799 no call "
+                              "method (row BUDGET2c3c). `.call_pair` and `.call_delegated` with a `harness` were "
+                              "refused on an executor with a limiter from v1.792 to v1.798, ")  # restated at v1.799
     assert refused.count("and refuses neither from v1.795 (below, restated; row BUDGET2c2b)") == 1
     status = design.split("\n")[2]
-    assert status.startswith("Status: v1.798, 2026-12-04 (v1.798, ")  # the newest version leads (each version moves this pin)
+    assert status.startswith("Status: v1.799, 2026-12-04 (v1.799, ")  # the newest version leads (each version moves this pin)
     # v1.795's clause led the line at v1.795 and is second from v1.796 (row BUDGET2c2c)
     assert status.count("(row BUDGET2c2c); v1.795, spec, code and tests: under a `rate_limiter`, "
                         "`.call` takes `procedures`, ") == 1
-    assert status.count("(row BUDGET2c2b); v1.794, spec, code and tests: ") == 1
-    assert status.endswith("(row BUDGET2c2a); earlier versions are in CHANGELOG.md)") and status.isascii()
+    assert status.count("(row BUDGET2c2b); v1.794, spec, code and tests: ") == 0  # v1.794's left at v1.799
+    assert status.endswith("(row BUDGET2c2b); earlier versions are in CHANGELOG.md)") and status.isascii()
     assert "(row T83); earlier versions" not in status  # v1.790's clause dropped
     changelog = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")
-    assert changelog[-4].startswith("- v1.795 (2026-12-04): spec, code and tests (7, row BUDGET2c, part BUDGET2c2b). "
+    assert changelog[-5].startswith("- v1.795 (2026-12-04): spec, code and tests (7, row BUDGET2c, part BUDGET2c2b). "
                                     "Under a `rate_limiter`, `.call` takes `procedures`: ")
-    assert changelog[-4].endswith(" Without a limiter no route, decision, record, README transcript or evidence file "
+    assert changelog[-5].endswith(" Without a limiter no route, decision, record, README transcript or evidence file "
                                   "changes.")
-    assert len(changelog[-4].encode("utf-8")) <= 600 and changelog[-4].isascii()
-    assert changelog[-5].startswith("- v1.794 (2026-12-04): ")
+    assert len(changelog[-5].encode("utf-8")) <= 600 and changelog[-5].isascii()
+    assert changelog[-6].startswith("- v1.794 (2026-12-04): ")
