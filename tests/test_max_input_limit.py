@@ -116,5 +116,5 @@ def test_the_status_line_holds_v1_784_second_and_the_changelog_its_line():
     assert status.count("(row BATCH1f); v1.784, docs and tests: ") == 1
     assert status.count("(row DOC64); v1.783, ") == 1 and "; v1.779, " not in status and status.isascii()
     changelog = CHANGELOG.read_text(encoding="utf-8").splitlines()
-    assert changelog[-2].startswith("- v1.784 (2026-12-03): docs and tests (9, row DOC64). ")
-    assert changelog[-2].isascii() and len(changelog[-2].encode("utf-8")) <= 600
+    assert changelog[-3].startswith("- v1.784 (2026-12-03): docs and tests (9, row DOC64). ")
+    assert changelog[-3].isascii() and len(changelog[-3].encode("utf-8")) <= 600

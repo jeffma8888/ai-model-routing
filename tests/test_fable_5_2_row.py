@@ -104,7 +104,7 @@ def test_design_and_changelog_state_v1_781():
     status = design.splitlines()[2]
     assert status.count("(row P3g); v1.781, data, docs and tests: the bundled registry gains "
                         "`anthropic/claude-fable-5.2`, ") == 1  # second from v1.782 (row P3g)
-    assert status.endswith("(row P3f); earlier versions are in CHANGELOG.md)") and status.isascii()  # last from v1.785
+    assert status.endswith("(row P3g); earlier versions are in CHANGELOG.md)") and status.isascii()  # last from v1.785
     nine = design[design.index("\n## 9. "):design.index("\n## 10. ")]
     [data] = [x for x in nine.splitlines() if x.startswith("- v1.781 the `anthropic/claude-fable-5.2` row ")]
     for words in ("`$8 / MTok` base input and `$40 / MTok` output", "`$4 / MTok` and `$20 / MTok`",
@@ -116,8 +116,8 @@ def test_design_and_changelog_state_v1_781():
     assert data.isascii()
     assert nine.index("- v1.780 batch rates on the ") < nine.index("- v1.781 the `anthropic/claude-fable-5.2` row ")
     changelog = CHANGELOG.read_text(encoding="utf-8").splitlines()
-    assert changelog[-5].startswith("- v1.781 (2026-12-03): data, docs and tests (9, row P3f). ")  # v1.782 follows
-    assert changelog[-5].isascii() and len(changelog[-5].encode("utf-8")) <= 600
+    assert changelog[-6].startswith("- v1.781 (2026-12-03): data, docs and tests (9, row P3f). ")  # v1.782 follows
+    assert changelog[-6].isascii() and len(changelog[-6].encode("utf-8")) <= 600
 
 
 def test_the_readme_is_v1_780s_but_for_the_v1_781_swaps():
