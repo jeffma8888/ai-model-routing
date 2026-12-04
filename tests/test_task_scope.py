@@ -64,14 +64,14 @@ def test_out_of_scope_is_exported_after_procedure_unknown_model():
 
 def test_scope_tasks_is_the_last_field_and_defaults_to_every_task():
     # the last field until v1.587 adds the two cache prices after it, and v1.622 `regions` and
-    # `zero_data_retention`, v1.697 `cache_ttl_s`, v1.716 `price_as_of` and v1.765 the two batch rates (DESIGN 4.1)
-    assert [f.name for f in dataclasses.fields(Model)][-12:-2] == ["pricing_basis", "deployment", "base_model",
+    # `zero_data_retention`, v1.697 `cache_ttl_s`, v1.716 `price_as_of`, v1.765 the two batch rates and v1.789 the two rate limits (DESIGN 4.1)
+    assert [f.name for f in dataclasses.fields(Model)][-14:-4] == ["pricing_basis", "deployment", "base_model",
                                                                  "scope_tasks", "price_cached_in", "price_cache_write",
                                                                  "regions", "zero_data_retention", "cache_ttl_s",
                                                                  "price_as_of"]
     plain = strong()
     assert plain.scope_tasks == ()
-    assert list(dataclasses.asdict(plain))[-9] == "scope_tasks"
+    assert list(dataclasses.asdict(plain))[-11] == "scope_tasks"
     assert dataclasses.asdict(fine_tune(("a", "b*")))["scope_tasks"] == ("a", "b*")
     assert fine_tune(("a", "a")).scope_tasks == ("a", "a")  # a repeated pattern is kept
 

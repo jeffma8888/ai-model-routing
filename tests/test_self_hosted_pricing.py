@@ -125,12 +125,12 @@ def test_a_model_is_list_priced_by_default_and_the_field_follows_variant():
     assert model.pricing_basis == "list"
     # the last field until v1.582 adds `deployment` and `base_model` after it, v1.586
     # `scope_tasks`, v1.587 the two cache prices, v1.622 `regions` and `zero_data_retention` and v1.697
-    # `cache_ttl_s`, v1.716 `price_as_of` and v1.765 the two batch rates (DESIGN 4.1)
-    assert [f.name for f in dataclasses.fields(Model)][-13:-2] == ["variant", "pricing_basis", "deployment",
+    # `cache_ttl_s`, v1.716 `price_as_of`, v1.765 the two batch rates and v1.789 the two rate limits (DESIGN 4.1)
+    assert [f.name for f in dataclasses.fields(Model)][-15:-4] == ["variant", "pricing_basis", "deployment",
                                                                  "base_model", "scope_tasks", "price_cached_in", "price_cache_write",
                                                                  "regions", "zero_data_retention", "cache_ttl_s",
                                                                  "price_as_of"]
-    assert list(dataclasses.asdict(model))[-12] == "pricing_basis"
+    assert list(dataclasses.asdict(model))[-14] == "pricing_basis"
     assert dataclasses.asdict(model)["pricing_basis"] == "list"
 
 

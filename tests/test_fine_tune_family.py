@@ -54,10 +54,10 @@ def test_the_two_fields_follow_pricing_basis():
     names = [f.name for f in dataclasses.fields(Model)]
     # the last two fields until v1.586 adds `scope_tasks` after them, v1.587 the two cache prices and v1.622
     # `regions` and `zero_data_retention`, v1.697 `cache_ttl_s`, v1.716 `price_as_of` and v1.765 the two batch rates
-    # (DESIGN 4.1)
-    assert names[-12:-2] == ["pricing_basis", "deployment", "base_model", "scope_tasks", "price_cached_in", "price_cache_write",
+    # and v1.789 the two rate limits (DESIGN 4.1)
+    assert names[-14:-4] == ["pricing_basis", "deployment", "base_model", "scope_tasks", "price_cached_in", "price_cache_write",
                            "regions", "zero_data_retention", "cache_ttl_s", "price_as_of"]
-    assert list(dataclasses.asdict(base()))[-11:-9] == ["deployment", "base_model"]
+    assert list(dataclasses.asdict(base()))[-13:-11] == ["deployment", "base_model"]
 
 
 def test_a_list_model_runs_at_an_api_and_a_self_hosted_one_where_its_owner_serves_it():
