@@ -167,7 +167,8 @@ class Executor:
     procedure's handle reserves at that call's own messages plus the expected output, a refused one raised
     into ``fn``; a shadow reserves as batch and is shed when refused (DESIGN 7 v1.792), and a call whose last entry
     tried is refused raises that :class:`RateLimited`, its ``.throttle_moves`` naming every entry the limiter
-    refused in the call (v1.793).
+    refused in the call (v1.793), and from v1.797 each route entry of a ``.call_delegated`` hand-off given no
+    ``harness`` reserves as a plain entry does.
 
     One executor, with its router, a :class:`Monitor` and a :class:`BudgetLedger`, may serve many
     threads at once: a call keeps its state in its own locals and sets no attribute of the executor
@@ -329,8 +330,8 @@ class Executor:
             return self._sessions.pop(session_id, None) is not None
 
     def _unlimited(self, method: str) -> None:
-        """Refuse a call method that reserves nothing under a rate limiter (DESIGN 7 v1.792, rows BUDGET2c2
-        and BUDGET2c3), so no provider call of the executor passes a limit uncounted."""
+        """Refuse a call method that reserves nothing under a rate limiter (DESIGN 7 v1.792 and v1.797, rows
+        BUDGET2c3b and BUDGET2c3c), so no provider call of the executor passes a limit uncounted."""
         if self.rate_limiter is not None:
             raise ValueError(f"{method} cannot run under a rate_limiter in this version")
 
@@ -531,9 +532,13 @@ class Executor:
         decision with no ``harness``, a ``harness`` on any other, and a route entry that does not
         split one way into a registry root and leaf raise ``ValueError`` before any ID. A decision whose
         ``depth`` is not None tags each record ``depth``, the sub-agent's depth ``decision.depth + 1``, and a
-        caller tag of that name then raises ``ValueError`` (7 v1.691).
+        caller tag of that name then raises ``ValueError`` (7 v1.691). Under a ``rate_limiter`` each route entry
+        reserves its model at the brief's estimated prompt tokens plus the task's expected output, batch when the
+        task is ``batchable``, a refused entry moving the hand-off on and the last refused raising
+        :class:`RateLimited`, while a ``harness`` raises ``ValueError`` before any other check (7 v1.797).
         """
-        self._unlimited("call_delegated")  # DESIGN 7 v1.792: before any other check
+        if harness is not None:  # DESIGN 7 v1.797: a pair hand-off reserves nothing yet, so before any check
+            self._unlimited("call_delegated with a harness")
         if decision.mode != DELEGATE:
             raise ValueError(f"decision mode is {decision.mode!r}: inline work happens in the "
                              f"parent's own call, so there is no hand-off to run")
