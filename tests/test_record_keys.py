@@ -14,8 +14,8 @@ from pathlib import Path
 import pytest
 
 from model_routing import (Budget, BudgetExceeded, BudgetLedger, Cascade, Completion, Executor, FakeProvider, Model,
-                           Monitor, Policy, Procedure, ProcedureResult, ProviderError, Registry, Router, Stats, Task,
-                           load_records)
+                           Monitor, Policy, Procedure, ProcedureResult, ProviderError, RateLimiter, Registry, Router,
+                           Stats, Task, load_records)
 from model_routing.demo import run_demo
 from model_routing.monitor import BUDGET_RECORD_KEYS, RECORD_KEYS
 
@@ -209,6 +209,13 @@ def scenarios(tmp):
     r.ex.call("t", MESSAGES, session_id="conversation-1")
     r.ex.call("t", MESSAGES, session_id="conversation-1")
     out["session"] = r.records
+
+    # v1.792 (row BUDGET2c, part BUDGET2c1): a rate limiter refuses x/small, routed first, so x/mid's record is throttled
+    limiter = RateLimiter({"x/small": {"rpm_limit": 1}})
+    limiter.reserve("x/small", 0)
+    r = run(router(), rate_limiter=limiter)
+    r.ex.call("t", MESSAGES)
+    out["throttled"] = r.records
     return out
 
 
@@ -233,7 +240,7 @@ def test_each_scenario_writes_records(logs):
 @pytest.mark.parametrize("name", [
     "plain", "fallback", "below-bar fallback", "cascade", "procedure", "procedure that raised", "pinned",
     "named policy", "shadowed", "warn budget", "refused budget", "downgrade budget", "shadow's refused budget",
-    "delegated", "self-hosted", "cached", "retry_same", "pair", "session"])
+    "delegated", "self-hosted", "cached", "retry_same", "pair", "session", "throttled"])
 def test_every_record_of_the_scenario_holds_listed_keys_in_order_with_listed_types(logs, name):
     for record in logs[name]:
         assert problems(record) == [], (name, record)
@@ -260,6 +267,10 @@ def test_the_scenarios_carry_the_keys_they_exist_for(logs):
     assert "expected_cost_per_success_usd" in keys("retry_same")
     assert {"root_input_tokens", "root_output_tokens", "leaf_input_tokens", "leaf_output_tokens"} <= keys("pair")
     assert [r["session_id"] for r in logs["session"]] == ["conversation-1"] * 4
+    [throttled] = logs["throttled"]
+    assert (throttled["model"], throttled["throttled"]) == ("x/mid", True)
+    assert throttled["throttle_moves"] == [{"entry": "x/small", "model": "x/small", "limit": "rpm_limit",
+                                            "batch": False}]
 
 
 def test_the_scenarios_together_carry_every_key_of_both_lists(logs):

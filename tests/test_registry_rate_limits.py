@@ -290,7 +290,8 @@ def test_design_and_the_changelog_state_v1_789():
     for said in ("`RateLimiter.from_registry(registry, batch_share=0.5, window_s=60.0, clock=None)`, a class method",
                  "A variant counts in one window with its base model, the window of its `base_id`",
                  "raise `ValueError` naming both",
-                 "Not in this version: the executor reserving each attempt (row BUDGET2c)."):
+                 "Not in this version: the executor reserving each attempt (row BUDGET2c), which 7 v1.792 begins "
+                 "for `.call`'s plain route entries and its shadow (rows BUDGET2c2 and BUDGET2c3 the rest)."):
         assert b46.count(said) == 1, said
     assert four6.count("  - Not in this version: the registry's `rpm_limit` and `tpm_limit` (row BUDGET2b), "
                        "which v1.789 adds (below); the executor reserving") == 1

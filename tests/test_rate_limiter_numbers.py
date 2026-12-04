@@ -181,33 +181,34 @@ def test_design_states_v1_787_and_the_v1_600_line_names_the_limiter():
     assert mine.isascii() and "\u2014" not in mine and "\u2013" not in mine
 
 
-def test_the_changelog_holds_v1_787_and_the_status_line_keeps_its_clause():
+def test_the_changelog_holds_v1_787_and_its_clause_left_the_status_line():
+    # named test_the_changelog_holds_v1_787_and_the_status_line_keeps_its_clause until v1.792 (row BUDGET2c, part
+    # BUDGET2c1), when its clause left the line; its CHANGELOG line stays
     changelog = (ROOT / "CHANGELOG.md").read_text(encoding="utf-8").rstrip("\n").split("\n")
-    assert changelog[-5].startswith("- v1.787 (2026-12-03): spec, code and tests (4.6, row T80). ")  # later ones follow
-    assert changelog[-6].startswith("- v1.786 (2026-12-03): spec, code and tests (4.6, row BUDGET2a). ")
+    assert changelog[-6].startswith("- v1.787 (2026-12-03): spec, code and tests (4.6, row T80). ")  # later ones follow
+    assert changelog[-7].startswith("- v1.786 (2026-12-03): spec, code and tests (4.6, row BUDGET2a). ")
+    assert len(changelog[-6].encode("utf-8")) <= 600 and changelog[-6].isascii()
+    status = (ROOT / "DESIGN.md").read_text(encoding="utf-8").split("\n")[2]
+    assert "; v1.787, " not in status and "; v1.786, " not in status  # v1.786's left at v1.791 (row T84)
+    assert status.endswith("(row T81); earlier versions are in CHANGELOG.md)")  # v1.788's clause ends it
+
+
+def test_the_changelog_holds_v1_788_and_the_status_line_holds_it_last():
+    # named test_the_changelog_ends_with_v1_788_and_the_status_line_leads_with_it until v1.789 (row BUDGET2b),
+    # test_the_changelog_holds_v1_788_and_the_status_line_holds_it_second until v1.790 (row T83), and
+    # test_the_changelog_holds_v1_788_and_the_status_line_holds_it_third until v1.792 (row BUDGET2c, part BUDGET2c1)
+    changelog = (ROOT / "CHANGELOG.md").read_text(encoding="utf-8").rstrip("\n").split("\n")
+    assert changelog[-5].startswith("- v1.788 (2026-12-03): docs and tests (4.6, row T81). DESIGN 4.6's v1.787 "
+                                    "sub-bullet states that a limit above 2**53, which v1.786 accepted, is refused; ")
+    assert changelog[-5].endswith(" No code behaviour, route, decision, record, README transcript or evidence file "
+                                  "changes.")
     assert len(changelog[-5].encode("utf-8")) <= 600 and changelog[-5].isascii()
     status = (ROOT / "DESIGN.md").read_text(encoding="utf-8").split("\n")[2]
-    assert status.count("(row T81); v1.787, spec, code and tests: `RateLimiter` takes an `int` ") == 1
-    # v1.786's clause left the line at v1.791 (row T84), so v1.787's ends it
-    assert status.endswith("(row T80); earlier versions are in CHANGELOG.md)") and "; v1.786, " not in status
-
-
-def test_the_changelog_holds_v1_788_and_the_status_line_holds_it_third():
-    # named test_the_changelog_ends_with_v1_788_and_the_status_line_leads_with_it until v1.789 (row BUDGET2b), and
-    # test_the_changelog_holds_v1_788_and_the_status_line_holds_it_second until v1.790 (row T83)
-    changelog = (ROOT / "CHANGELOG.md").read_text(encoding="utf-8").rstrip("\n").split("\n")
-    assert changelog[-4].startswith("- v1.788 (2026-12-03): docs and tests (4.6, row T81). DESIGN 4.6's v1.787 "
-                                    "sub-bullet states that a limit above 2**53, which v1.786 accepted, is refused; ")
-    assert changelog[-4].endswith(" No code behaviour, route, decision, record, README transcript or evidence file "
-                                  "changes.")
-    assert len(changelog[-4].encode("utf-8")) <= 600 and changelog[-4].isascii()
-    status = (ROOT / "DESIGN.md").read_text(encoding="utf-8").split("\n")[2]
-    assert status.startswith("Status: v1.791, 2026-12-03 (v1.791, ")  # the newest version leads (each version moves this pin)
+    assert status.startswith("Status: v1.792, 2026-12-04 (v1.792, ")  # the newest version leads (each version moves this pin)
     assert status.count("(row BUDGET2b); v1.788, docs and tests: DESIGN 4.6 states that a limit "
                         "above 2**53, which v1.786 accepted, is refused, ") == 1
-    assert status.count("(row T81); v1.787, ") == 1
     # v1.783's clause left the line at v1.788 (row T81), v1.784's at v1.789 (row BUDGET2b), v1.785's at v1.790
-    # (row T83) and v1.786's at v1.791 (row T84), so v1.787's ends it
-    assert status.endswith("refuses a model that is not a `str` with `ValueError` (row T80); earlier versions "
-                           "are in CHANGELOG.md)") and "; v1.785, " not in status and "; v1.786, " not in status
+    # (row T83), v1.786's at v1.791 (row T84) and v1.787's at v1.792 (row BUDGET2c1), so v1.788's ends it
+    assert status.endswith("a clock that goes back may also omit a reservation (row T81); earlier versions are in "
+                           "CHANGELOG.md)") and "; v1.786, " not in status and "; v1.787, " not in status
     assert "; v1.783, " not in status and "(row P3h)" not in status and "; v1.784, " not in status and status.isascii()
