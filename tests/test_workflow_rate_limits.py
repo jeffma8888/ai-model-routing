@@ -9,8 +9,14 @@ last entry tried is refused raises its `RateLimited`, whose new `.run` is the `W
 every record keeps its bytes. Committed ahead of the code (v1.798 red commit): every run under a limiter fails on
 v1.797, where `.call_workflow` raises `call_workflow cannot run under a rate_limiter in this version` before any
 other check, and `RateLimited` has no `.run`.
+
+From row T88 (review iter-692 should-fix 1, test-only) it also runs inside a step the paths `.call`'s own tests cover:
+a cascade's strong leg refused after its paid cheap leg, a procedure handle's call reserved at its own bound and
+refused, a sliced task's step, callable `step_messages`, a refusal at the first step and a budget refusal, each test
+failing on a hand-made mutant of the path it covers.
 """
 
+import dataclasses
 import inspect
 import itertools
 import json
@@ -19,9 +25,10 @@ from pathlib import Path
 
 import pytest
 
-from model_routing import (AllModelsFailed, Budget, BudgetLedger, Cascade, Completion, Executor, FakeProvider, Model,
-                           ProviderError, RateLimited, RateLimiter, Registry, Router, Task, Workflow, WorkflowRun,
-                           calibrate_from_results, estimate_prompt_tokens)
+from model_routing import (AllModelsFailed, Budget, BudgetExceeded, BudgetLedger, Cascade, Completion, Executor,
+                           FakeProvider, Model, Procedure, ProcedureResult, ProviderError, RateLimited, RateLimiter,
+                           Registry, Router, Task, Workflow, WorkflowRun, calibrate_from_results,
+                           estimate_prompt_tokens)
 
 ROOT = Path(__file__).resolve().parents[1]
 DESIGN = ROOT / "DESIGN.md"
@@ -284,6 +291,150 @@ def test_run_is_none_on_a_refusal_that_reserve_or_call_raises():
     with pytest.raises(RateLimited) as called:
         executor.call("check", MESSAGES["check"])
     assert called.value.run is None and len(called.value.throttle_moves) == 2 and provider.calls == []
+
+
+# --- row T88 (review iter-692 should-fix 1): .call's paths inside a step -----------------------------------------------
+
+def _pinned(executor, routes):
+    # the chosen combination with its routes replaced, as tests/test_call_workflow_routes.py pins a cascade or a
+    # procedure
+    decision = executor.router.select_workflow(WF, "cost_effective")
+    return dataclasses.replace(decision, chosen=dataclasses.replace(decision.chosen, routes=routes))
+
+
+def _poll(value, call):
+    # 406 characters at 4 per token round up to 102, so a handle call reserves 102 plus the check task's 50
+    text = call([{"role": "user", "content": "poll: " + "q" * 400}])
+    return ProcedureResult("shaped " + text, tool_calls=2, tool_cost_usd=0.0005)
+
+
+POLL = Procedure("poll", "v1", _poll, max_model_calls=1, max_tool_calls=3, model="f/large")
+POLL_ID, POLL_BOUND = "proc:poll@v1+f/large", 102 + 50
+
+
+def test_a_cascade_steps_strong_leg_refused_after_its_paid_cheap_leg_counts_that_leg_in_the_runs_cost():
+    # mutant: the strong leg reserves the cheap model, so it is admitted and the step answers
+    limiter = _limiter({"f/large": {"rpm_limit": 1}, "f/small": {"rpm_limit": 100}})
+    limiter.reserve("f/large", 0)
+    executor, provider, log = _executor(limiter, router=_router(cascades=(CASCADE,), max_fallbacks=0))
+    routes = (("extract", "f/small"), ("check", CASCADE_ID))
+    with pytest.raises(RateLimited) as caught:
+        executor.call_workflow(_pinned(executor, routes), MESSAGES, signals={"sig": lambda text: True})
+    refused = caught.value
+    assert (refused.model, refused.decision.primary, refused.decision.fallbacks) == ("f/large", CASCADE_ID, ())
+    assert refused.throttle_moves == ({"entry": CASCADE_ID, "model": "f/large", "limit": "rpm_limit", "batch": False},)
+    [cheap] = refused.attempts  # the cheap leg answered and was paid before its hand-up was refused
+    assert (cheap.model, cheap.outcome, cheap.cost_usd) == ("f/small", "ok", (1000 * 0.2 + 100 * 0.6) / 1e6)
+    run = refused.run
+    assert (run.routes, run.failed_step, [r.model for r in run.results]) == (routes, "check", ["f/small"])
+    assert run.cost_usd == math.fsum([run.results[0].attempts[0].cost_usd, cheap.cost_usd])
+    assert run.cost_usd == math.fsum(r["cost_usd"] for r in log.records) and cheap.cost_usd > 0.0
+    assert [model for model, _ in provider.calls] == ["f/small", "f/small"]  # f/large never called
+    # the cheap leg's record is written before the refusal, so it carries no throttle keys
+    assert [(r["task"], r["model"], r.get("escalated"), r["final"], "throttled" in r) for r in log.records] == [
+        ("extract", "f/small", None, True, False), ("check", "f/small", True, False, False)]
+    assert limiter.counts("f/small")["tokens"] == EXTRACT_BOUND + CHECK_BOUND
+    assert limiter.counts("f/large")["requests"] == 1  # the reservation made before the run, no other
+
+
+def test_a_procedure_steps_handle_call_reserves_at_its_own_bound_and_a_refused_one_fails_its_run():
+    # mutants: the handle call reserves at the step's bound, or reserves nothing
+    limiter = _limiter({"f/large": {"rpm_limit": 2}})
+    executor, provider, log = _executor(limiter, router=_router(batchable=True, max_fallbacks=0))
+    routes = (("extract", "f/small"), ("check", POLL_ID))
+    run = executor.call_workflow(_pinned(executor, routes), MESSAGES, procedures=[POLL])
+    assert (run.routes, run.error, run.results[1].text) == (routes, None, "shaped C")
+    assert POLL_BOUND != CHECK_BOUND
+    assert limiter.counts("f/large") == {"requests": 1, "tokens": POLL_BOUND, "batch_requests": 1,
+                                         "batch_tokens": POLL_BOUND}
+    # the batch share, 0.5 of rpm_limit 2, admits one batch request a window: the next handle call is refused
+    executor, provider, log = _executor(limiter, router=_router(batchable=True, max_fallbacks=0))
+    run = executor.call_workflow(_pinned(executor, routes), MESSAGES, procedures=[POLL])
+    # the refusal is raised into fn, which lets it out, so the procedure's run fails and the step ends as before
+    assert (run.routes, run.failed_step, [r.model for r in run.results]) == (routes, "check", ["f/small"])
+    assert isinstance(run.error, AllModelsFailed) and not isinstance(run.error, RateLimited)
+    [closing] = run.error.attempts
+    assert (closing.model, closing.outcome, closing.cost_usd) == (POLL_ID, "error", 0.0)
+    assert closing.error == ("RateLimited: 'f/large' would pass the batch share of its rpm_limit: 1 used of 1.0 in "
+                             "the window")
+    assert [model for model, _ in provider.calls] == ["f/small"]
+    last = log.records[-1]
+    assert (last["task"], last["model"], last["final"], last["model_calls"], last["throttled"]) == (
+        "check", POLL_ID, True, 0, True)
+    assert last["throttle_moves"] == [{"entry": POLL_ID, "model": "f/large", "limit": "rpm_limit", "batch": True}]
+    assert limiter.counts("f/large")["requests"] == 1
+
+
+def test_a_sliced_tasks_step_reserves_at_its_tasks_own_expected_output_since_a_step_routes_no_slice():
+    # `.call_workflow`'s select names no slice, so a step's decision has none and its bound reads the task's own
+    # expected output tokens, 50, never a slice's 500; mutant: the bound reads the task's first slice
+    limiter = _limiter({"f/small": {"rpm_limit": 10}, "f/large": {"rpm_limit": 10}})
+    router = _router(slices={"long": {"expected_output_tokens": 500}})
+    executor, provider, log = _executor(limiter, router=router)
+    run = _run(executor)
+    assert run.routes == PICK and [result.decision.slice for result in run.results] == [None, None]
+    assert router.tasks["check"].slices == {"long": {"expected_output_tokens": 500}}
+    assert limiter.counts("f/large")["tokens"] == CHECK_BOUND == 3 + 50
+    assert limiter.counts("f/small")["tokens"] == EXTRACT_BOUND
+    assert [r["slice"] for r in log.records] == [None, None]
+
+
+def test_callable_step_messages_give_each_step_the_bound_of_the_messages_it_returns():
+    # mutant: the callable is given no results, so the check step's messages and bound change
+    seen = []
+
+    def step_messages(step, results):
+        seen.append((step, tuple(result.text for result in results)))
+        if step == "extract":
+            return [{"role": "user", "content": "a" * 400}]  # 100 tokens
+        return [{"role": "user", "content": "".join(result.text for result in results) * 800}]  # 800 "E"s, 200
+
+    limiter = _limiter({"f/small": {"rpm_limit": 10}, "f/large": {"rpm_limit": 10}})
+    executor, provider, log = _executor(limiter, router=_router(batchable=True))
+    run = executor.call_workflow(executor.router.select_workflow(WF, "cost_effective"), step_messages)
+    assert run.routes == PICK and seen == [("extract", ()), ("check", ("E",))]
+    assert [len(messages[0]["content"]) for _, messages in provider.calls] == [400, 800]
+    assert limiter.counts("f/small") == {"requests": 1, "tokens": 100 + 200, "batch_requests": 0, "batch_tokens": 0}
+    assert limiter.counts("f/large") == {"requests": 1, "tokens": 200 + 50, "batch_requests": 1,
+                                         "batch_tokens": 200 + 50}
+
+
+def test_a_refusal_at_the_first_step_raises_a_run_with_no_results_and_the_whole_combination():
+    # mutant: a refusal before any step returned gains no run
+    limiter = _limiter({"f/small": {"rpm_limit": 1}, "f/large": {"rpm_limit": 1}})
+    limiter.reserve("f/small", 0)
+    limiter.reserve("f/large", 0)
+    executor, provider, log = _executor(limiter)
+    with pytest.raises(RateLimited) as caught:
+        _run(executor)
+    refused = caught.value
+    assert (refused.model, refused.decision.task, refused.attempts) == ("f/large", "extract", ())
+    assert refused.throttle_moves == (_move("f/small"), _move("f/large"))
+    run = refused.run
+    assert isinstance(run, WorkflowRun)
+    assert (run.routes, run.results, run.failed_step, run.cost_usd, run.error) == (PICK, (), "extract", 0.0, refused)
+    assert provider.calls == [] and log.records == []
+
+
+def test_a_budget_refusal_from_a_step_propagates_unchanged_with_no_run():
+    # a refuse budget of 0.001 USD: extract's hold fits and it spends 0.00026, then check's hold on f/large, its 3
+    # prompt and 50 output tokens priced at 5 and 15 per 1M, is 0.000765, which with the spend passes the limit;
+    # mutant: call_workflow's RateLimited handler also takes BudgetExceeded, whose .decision is the step's too
+    limiter = _limiter({"f/small": {"rpm_limit": 10}, "f/large": {"rpm_limit": 10}})
+    ledger = BudgetLedger([Budget("cap", 0.001, "refuse")])
+    executor, provider, log = _executor(limiter, ledger=ledger)
+    with pytest.raises(BudgetExceeded) as caught:
+        _run(executor)
+    refused = caught.value
+    assert not isinstance(refused, RateLimited) and not hasattr(refused, "run")
+    assert (refused.model, refused.decision.task, refused.decision.basis, refused.attempts) == (
+        "f/large", "check", "workflow", ())
+    assert [model for model, _ in provider.calls] == ["f/small"]
+    assert [(r["task"], r["model"], r.get("budget_event")) for r in log.records] == [
+        ("extract", "f/small", None), ("check", "f/large", "refused")]
+    assert ledger.spent_usd("cap") == (1000 * 0.2 + 100 * 0.6) / 1e6 and ledger.held_usd("cap") == 0.0
+    # the limiter reserves before the ledger's hold and has no release, so the refused hold's request stays counted
+    assert limiter.counts("f/large") == {"requests": 1, "tokens": CHECK_BOUND, "batch_requests": 0, "batch_tokens": 0}
 
 
 # --- 7 v1.798: unchanged without a limiter -----------------------------------------------------------------------------
