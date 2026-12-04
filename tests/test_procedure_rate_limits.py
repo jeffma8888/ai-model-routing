@@ -180,6 +180,34 @@ def test_a_call_refused_after_an_admitted_one_is_named_on_the_later_records_only
     assert limiter.counts("f/m") == {"requests": 1, "tokens": 300, "batch_requests": 1, "batch_tokens": 300}
 
 
+def test_a_caught_token_refusal_and_a_smaller_call_admitted_in_the_same_window():
+    # review iter-688 must-fix 1: at one clock reading a tpm_limit of 600 admits SMALL (300), refuses LARGE (300 + 400
+    # passes 600) and admits SMALL again (300 + 300), so a refusal does not hold for every later call of the window
+    refused = []
+
+    def shrinking(value, call):
+        first = call(SMALL)
+        try:
+            call(LARGE)
+        except RateLimited as exc:
+            refused.append(exc)
+            return ProcedureResult(first + call(SMALL))
+        return ProcedureResult("both")
+
+    limiter = _limiter({"f/m": {"tpm_limit": 600}, "f/b": {"rpm_limit": 100}})
+    executor, provider, log = _executor(limiter)
+    result = _call(executor, "t", [_proc(shrinking, max_model_calls=3)])
+    assert (result.model, result.text) == (PID, "okok")
+    [exc] = refused
+    assert (exc.model, exc.limit, exc.batch, exc.used, exc.allowed) == ("f/m", "tpm_limit", False, 300, 600.0)
+    move = {"entry": PID, "model": "f/m", "limit": "tpm_limit", "batch": False}
+    assert [(r["model"], r.get("throttle_moves")) for r in log.records] == [("f/m", None), ("f/m", [move]),
+                                                                          (PID, [move])]
+    assert log.records[-1]["model_calls"] == 2 and log.records[-1]["throttled"] is True
+    assert [model for model, _ in provider.calls] == ["f/m", "f/m"]
+    assert limiter.counts("f/m") == {"requests": 2, "tokens": 600, "batch_requests": 0, "batch_tokens": 0}
+
+
 def test_a_run_that_lets_the_refusal_out_ends_error_and_the_call_falls_back():
     limiter = _refusing()
     executor, provider, log = _executor(limiter)
@@ -292,6 +320,8 @@ def test_design_changelog_and_status_state_v1_795():
                  "and not the call's prompt tokens, which size the call's messages and not the ones `fn` sends",
                  "appends a `throttle_moves` object naming the procedure's ID as `entry` and its model as `model`, and "
                  "is raised into `fn` as the `RateLimited` itself",
+                 "a retry at the same bound is refused again until the window drops older reservations, while one "
+                 "at a smaller bound may pass the `tpm_limit` that refused the larger (review iter-688 must-fix 1)",
                  "The handle counts a refused call toward `max_model_calls`",
                  "`model_calls` counts only the calls that reached the provider",
                  "The entry is never refused whole before its run",
@@ -303,6 +333,7 @@ def test_design_changelog_and_status_state_v1_795():
                  "Tests (tests/test_procedure_rate_limits.py)"):
         assert last.count(said) == 1, said
     assert len(last.encode("utf-8")) <= 6_000 and last.isascii()
+    assert "refuses each call until its window moves" not in design  # review iter-688 must-fix 1
     [refused] = [x for x in lines if x.startswith("  - Refused before any `select`, ID or call, ")]
     assert refused.startswith("  - Refused before any `select`, ID or call, each `ValueError`: `.call_pair`, "
                               "`.call_delegated` and `.call_workflow` on an executor with a limiter, ")
