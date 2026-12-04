@@ -318,5 +318,5 @@ def test_design_and_changelog_state_v1_786():
     mine = [line for line in changelog if line.startswith("- v1.786 ")]
     assert len(mine) == 1 and mine[0].startswith("- v1.786 (2026-12-03): spec, code and tests (4.6, row BUDGET2a). ")
     status = next(line for line in design.split("\n") if line.startswith("Status:"))
-    assert status.startswith("Status: v1.788, 2026-12-03 (v1.788, ")  # v1.787 (row T80) leads
+    assert status.startswith("Status: v1.788, 2026-12-03 (v1.788, ")  # the newest version leads (each version moves this pin)
     assert status.count("(row T80); v1.786, spec, code and tests: `RateLimiter` ") == 1

@@ -258,7 +258,7 @@ def test_the_changelog_holds_v1_785_and_the_status_line_holds_it_second():
     assert changelog[-4].isascii() and len(changelog[-4].encode("utf-8")) <= 600
     assert sum(line.startswith("- v1.785 ") for line in changelog) == 1
     status = DESIGN.read_text(encoding="utf-8").splitlines()[2]
-    assert status.startswith("Status: v1.788, 2026-12-03 (v1.788, ")  # v1.786 (row BUDGET2a) leads
+    assert status.startswith("Status: v1.788, 2026-12-03 (v1.788, ")  # the newest version leads (each version moves this pin)
     assert status.count("(row BUDGET2a); v1.785, spec, code and tests: the executor routes a "
                         "batchable task at the standard rates its call pays") == 1
     assert "(row BATCH1f); v1.784, " in status and "(row BATCH1j)" not in status
