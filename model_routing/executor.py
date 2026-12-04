@@ -163,7 +163,8 @@ class Executor:
     first call does (DESIGN 7 v1.704). ``rate_limiter``, keyword-only, None or a :class:`RateLimiter`,
     reserves each attempt of a plain route entry of ``.call`` at the call's prompt tokens plus its expected output
     tokens, batch when the task is ``batchable``, and moves a refused entry's call to the next entry; a shadow
-    reserves as batch and is shed when refused (DESIGN 7 v1.792).
+    reserves as batch and is shed when refused (DESIGN 7 v1.792), and a call whose last entry tried is refused raises
+    that :class:`RateLimited`, its ``.throttle_moves`` naming every entry the limiter refused in the call (v1.793).
 
     One executor, with its router, a :class:`Monitor` and a :class:`BudgetLedger`, may serve many
     threads at once: a call keeps its state in its own locals and sets no attribute of the executor
@@ -267,6 +268,9 @@ class Executor:
         them, and less than its model's ``cache_ttl_s`` has passed since; each attempt record
         carries it, and a session with ``signals`` or ``procedures`` raises ``ValueError``
         before any call (DESIGN 7 v1.697).
+        Under a ``rate_limiter``, a call whose last entry tried is refused raises that
+        :class:`RateLimited`, with ``.attempts``, ``.decision`` and ``.throttle_moves``, every entry
+        the limiter refused in the call, in order (DESIGN 7 v1.792 and v1.793).
         """
         _check_pin(pin_route, allow_below_bar)  # DESIGN 7 v1.639: before select, any ID or call
         if pinned_by is not None and (not isinstance(pinned_by, str) or not pinned_by):
@@ -998,6 +1002,7 @@ class Executor:
             raise moving
         if limited is not None:  # DESIGN 7 v1.792: the last entry tried was refused
             limited.attempts, limited.decision = tuple(attempts), decision
+            limited.throttle_moves = tuple(dict(move) for move in throttle[2])  # DESIGN 7 v1.793: each refused entry
             raise limited
         raise AllModelsFailed(
             f"all {len(attempts)} routed models failed for task {task_name!r}",

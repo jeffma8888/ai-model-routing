@@ -355,6 +355,9 @@ class RateLimited(Exception):
 
     ``limit`` is ``"rpm_limit"`` or ``"tpm_limit"``; ``batch`` is True when the batch share refused it;
     ``used`` is the window's count the check read and ``allowed`` the limit, or the share of it, it passes.
+    ``attempts``, ``()``, ``decision``, None, and ``throttle_moves``, ``()``, are what ``Executor.call`` sets on
+    the one it raises when its last entry tried is refused: the call's attempts, its decision, and a copy of each
+    entry the limiter refused in the call, in order (7 v1.793).
     """
 
     def __init__(self, model: str, limit: str, batch: bool, used: int, allowed: float):
@@ -365,6 +368,9 @@ class RateLimited(Exception):
         self.batch = batch
         self.used = used
         self.allowed = allowed
+        self.attempts: tuple = ()  # 7 v1.793: as BudgetExceeded has them, until .call sets them
+        self.decision = None
+        self.throttle_moves: tuple = ()
 
 
 def _count(value) -> bool:
