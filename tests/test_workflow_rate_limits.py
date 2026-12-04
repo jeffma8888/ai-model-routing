@@ -200,6 +200,14 @@ def test_a_refusal_after_an_error_raises_and_an_error_after_a_refusal_ends_the_r
     assert run.cost_usd == math.fsum(r["cost_usd"] for r in log.records)
     assert [(r["task"], r["model"], r["final"]) for r in log.records] == [("extract", "f/small", True),
                                                                            ("check", "f/large", False)]
+    # a paid answer that fails its check before the refusal counts in the run's cost
+    executor, provider, log = _executor(_limiter({"f/small": {"rpm_limit": 1}}))
+    with pytest.raises(RateLimited) as caught:
+        _run(executor, validate={"check": lambda text: text != "C"})
+    assert [(a.model, a.outcome) for a in caught.value.attempts] == [("f/large", "invalid")]
+    paid = caught.value.run.results[0].attempts[0].cost_usd + caught.value.attempts[0].cost_usd
+    assert caught.value.run.cost_usd == math.fsum(r["cost_usd"] for r in log.records) == paid
+    assert caught.value.attempts[0].cost_usd > 0.0
 
     limiter = _limiter({"f/large": {"rpm_limit": 1}})
     limiter.reserve("f/large", 0)
@@ -280,8 +288,8 @@ def _doc(obj):
 
 def test_the_docstrings_name_a_workflow_under_a_limiter():
     assert _doc(Executor).count("and from v1.798 each step of a ``.call_workflow`` run reserves at that step's own "
-                                "bound, a step whose last entry tried is refused raising its :class:`RateLimited` "
-                                "with the run so far as ``.run``.") == 1
+                                "bound, a step whose last entry tried is refused raising its ``RateLimited`` with "
+                                "the run so far as ``.run``.") == 1
     assert _doc(Executor.call_workflow).count(
         "From v1.798, under a ``rate_limiter``, each step's route entries reserve at the step's own bound, its "
         "messages' estimated prompt tokens plus its task's expected output, batch when its task is ``batchable``, a "
@@ -293,7 +301,7 @@ def test_the_docstrings_name_a_workflow_under_a_limiter():
         "``.call_workflow`` raises it with as its ``.run`` (DESIGN 7 v1.798), else None.") == 1
     assert _doc(RateLimited).count(
         "``run``, None, is what ``Executor.call_workflow`` sets on the one it raises when a step's last entry tried "
-        "is refused: the :class:`WorkflowRun` so far (7 v1.798).") == 1
+        "is refused: the run so far (7 v1.798).") == 1
     assert "call_workflow" not in _doc(Executor._unlimited).split("refuse")[0]
 
 

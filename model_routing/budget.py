@@ -357,7 +357,8 @@ class RateLimited(Exception):
     ``used`` is the window's count the check read and ``allowed`` the limit, or the share of it, it passes.
     ``attempts``, ``()``, ``decision``, None, and ``throttle_moves``, ``()``, are what ``Executor.call`` sets on
     the one it raises when its last entry tried is refused: the call's attempts, its decision, and a copy of each
-    entry the limiter refused in the call, in order (7 v1.793).
+    entry the limiter refused in the call, in order (7 v1.793). ``run``, None, is what ``Executor.call_workflow``
+    sets on the one it raises when a step's last entry tried is refused: the run so far (7 v1.798).
     """
 
     def __init__(self, model: str, limit: str, batch: bool, used: int, allowed: float):
@@ -371,6 +372,7 @@ class RateLimited(Exception):
         self.attempts: tuple = ()  # 7 v1.793: as BudgetExceeded has them, until .call sets them
         self.decision = None
         self.throttle_moves: tuple = ()
+        self.run = None  # 7 v1.798: the run so far, which .call_workflow sets
 
 
 def _count(value) -> bool:

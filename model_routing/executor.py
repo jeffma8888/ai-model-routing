@@ -72,7 +72,9 @@ class WorkflowRun:
     that returned names the route that answered it, its own or a fallback (DESIGN 7 v1.735); ``results`` the
     :class:`CallResult` of each step that returned, in order; ``cost_usd`` the ``math.fsum`` of every
     attempt's cost, a failed step's included; ``failed_step`` and ``error`` the step whose
-    :class:`AllModelsFailed` ended the run and that exception, else None.
+    :class:`AllModelsFailed` ended the run and that exception, or from v1.798 the step a rate limiter refused and
+    its :class:`RateLimited`, on the run that ``.call_workflow`` raises it with as its ``.run`` (DESIGN 7 v1.798),
+    else None.
     """
 
     workflow: str
@@ -81,7 +83,7 @@ class WorkflowRun:
     results: Tuple[CallResult, ...]
     cost_usd: float
     failed_step: Optional[str] = None
-    error: Optional[AllModelsFailed] = None
+    error: Optional[Exception] = None  # DESIGN 7 v1.798: an AllModelsFailed, or a RateLimited on its .run
 
     def run_line(self, correct: bool, *, item: Optional[str] = None) -> dict:
         """The v1.710 run line for the caller's end-to-end check ``correct``, a new dict each call.
@@ -167,8 +169,10 @@ class Executor:
     procedure's handle reserves at that call's own messages plus the expected output, a refused one raised
     into ``fn``; a shadow reserves as batch and is shed when refused (DESIGN 7 v1.792), and a call whose last entry
     tried is refused raises that :class:`RateLimited`, its ``.throttle_moves`` naming every entry the limiter
-    refused in the call (v1.793), and from v1.797 each route entry of a ``.call_delegated`` hand-off given no
-    ``harness`` reserves as a plain entry does.
+    refused in the call (v1.793), from v1.797 each route entry of a ``.call_delegated`` hand-off given no
+    ``harness`` reserves as a plain entry does, and from v1.798 each step of a ``.call_workflow`` run reserves at
+    that step's own bound, a step whose last entry tried is refused raising its ``RateLimited`` with the run so
+    far as ``.run``.
 
     One executor, with its router, a :class:`Monitor` and a :class:`BudgetLedger`, may serve many
     threads at once: a call keeps its state in its own locals and sets no attribute of the executor
@@ -330,8 +334,8 @@ class Executor:
             return self._sessions.pop(session_id, None) is not None
 
     def _unlimited(self, method: str) -> None:
-        """Refuse a call method that reserves nothing under a rate limiter (DESIGN 7 v1.792 and v1.797, rows
-        BUDGET2c3b and BUDGET2c3c), so no provider call of the executor passes a limit uncounted."""
+        """Refuse a call method that reserves nothing under a rate limiter (DESIGN 7 v1.792, v1.797 and v1.798, row
+        BUDGET2c3c), so no provider call of the executor passes a limit uncounted."""
         if self.rate_limiter is not None:
             raise ValueError(f"{method} cannot run under a rate_limiter in this version")
 
@@ -607,8 +611,12 @@ class Executor:
         From v1.748, given the ``workflow`` the decision was picked for, a chosen combination its ``checks`` bar
         is refused before any ID, and a step that checks an earlier step gives its pinned and fallback ``select``
         the model that answered that step as ``generator_model`` (DESIGN 7 v1.748).
+        From v1.798, under a ``rate_limiter``, each step's route entries reserve at the step's own bound, its
+        messages' estimated prompt tokens plus its task's expected output, batch when its task is ``batchable``, a
+        refused entry moving the step on; a step whose last entry tried is refused raises that
+        :class:`RateLimited`, its ``.run`` the :class:`WorkflowRun` so far, with the step as ``failed_step`` and the
+        refusal as ``error`` (DESIGN 7 v1.798).
         """
-        self._unlimited("call_workflow")  # DESIGN 7 v1.792: before any other check
         if not isinstance(decision, WorkflowDecision):
             raise ValueError(f"decision must be a WorkflowDecision, got {type(decision).__name__}")
         chosen = decision.chosen
@@ -747,6 +755,11 @@ class Executor:
                 costs.extend(attempt.cost_usd for attempt in exc.attempts)
                 return WorkflowRun(decision.workflow, run_id, tuple(ran) + routes[len(ran):], tuple(results),
                                    math.fsum(costs), step, exc)
+            except RateLimited as exc:  # DESIGN 7 v1.798: raised, not returned, with the run so far
+                costs.extend(attempt.cost_usd for attempt in exc.attempts)
+                exc.run = WorkflowRun(decision.workflow, run_id, tuple(ran) + routes[len(ran):], tuple(results),
+                                      math.fsum(costs), step, exc)
+                raise
             costs.extend(attempt.cost_usd for attempt in result.attempts)
             results.append(result)
             ran.append((step, answered[-1]))  # DESIGN 7 v1.735: the route that answered the step
