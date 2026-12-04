@@ -316,9 +316,10 @@ def _doc(obj):
 
 
 def test_the_docstrings_name_a_workflow_under_a_limiter():
-    assert _doc(Executor).count("and from v1.798 each step of a ``.call_workflow`` run reserves at that step's own "
+    # restated at v1.799 (row BUDGET2c3c), whose pair clause follows it
+    assert _doc(Executor).count("from v1.798 each step of a ``.call_workflow`` run reserves at that step's own "
                                 "bound, a step whose last entry tried is refused raising its ``RateLimited`` with "
-                                "the run so far as ``.run``.") == 1
+                                "the run so far as ``.run``, and from v1.799 ") == 1
     assert _doc(Executor.call_workflow).count(
         "From v1.798, under a ``rate_limiter``, each step's route entries reserve at the step's own bound, its "
         "messages' estimated prompt tokens plus its task's expected output, batch when its task is ``batchable``, a "

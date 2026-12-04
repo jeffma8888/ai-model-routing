@@ -170,9 +170,10 @@ class Executor:
     into ``fn``; a shadow reserves as batch and is shed when refused (DESIGN 7 v1.792), and a call whose last entry
     tried is refused raises that :class:`RateLimited`, its ``.throttle_moves`` naming every entry the limiter
     refused in the call (v1.793), from v1.797 each route entry of a ``.call_delegated`` hand-off given no
-    ``harness`` reserves as a plain entry does, and from v1.798 each step of a ``.call_workflow`` run reserves at
+    ``harness`` reserves as a plain entry does, from v1.798 each step of a ``.call_workflow`` run reserves at
     that step's own bound, a step whose last entry tried is refused raising its ``RateLimited`` with the run so
-    far as ``.run``.
+    far as ``.run``, and from v1.799 each pair of a ``.call_pair`` call, or of a ``.call_delegated`` hand-off
+    given a ``harness``, reserves its root and then its leaf at the side sizes its ledger hold reads.
 
     One executor, with its router, a :class:`Monitor` and a :class:`BudgetLedger`, may serve many
     threads at once: a call keeps its state in its own locals and sets no attribute of the executor
@@ -333,12 +334,6 @@ class Executor:
         with self._session_lock:
             return self._sessions.pop(session_id, None) is not None
 
-    def _unlimited(self, method: str) -> None:
-        """Refuse a call method that reserves nothing under a rate limiter (DESIGN 7 v1.792, v1.797 and v1.798, row
-        BUDGET2c3c), so no provider call of the executor passes a limit uncounted."""
-        if self.rate_limiter is not None:
-            raise ValueError(f"{method} cannot run under a rate_limiter in this version")
-
     def _session(self, session_id: Optional[str]) -> dict:
         """``select``'s session keywords: none on a call without a last attempt (DESIGN 7 v1.697)."""
         if session_id is None:
@@ -387,9 +382,11 @@ class Executor:
         meet ``.call``, with budget records and ``budget_moves`` (DESIGN 7 v1.681). Raises
         ``ValueError`` for a ``harness`` that is not callable, before ``select_pair``; for two pairs
         with one ID; and for a return value that is not a mapping of a ``str`` ``text`` and the four
-        counts, each an int >= 0 that is not a bool.
+        counts, each an int >= 0 that is not a bool. Under a ``rate_limiter`` each pair reserves its root and then
+        its leaf, each at that side's input and output tokens in the hold's estimate, batch when the task is
+        ``batchable``, before its hold and its harness call, a refused side moving the call to the next pair and
+        the last pair tried refused raising :class:`RateLimited` (DESIGN 7 v1.799).
         """
-        self._unlimited("call_pair")  # DESIGN 7 v1.792: before any other check
         if not callable(harness):
             raise ValueError(f"harness must be a callable, got {type(harness).__name__}")
         decision = self.router.select_pair(task_name, roots, leaves, flavor,
@@ -411,6 +408,9 @@ class Executor:
         task = self.router.tasks[task_name]
         registry, call_id, call_tags = self.router.registry, self.id_factory(), dict(tags or {})
         order, attempts, moves = (decision.primary, *decision.fallbacks), [], []
+        throttle = None  # DESIGN 7 v1.799: the batch flag and each side refused so far, as .call's (v1.792)
+        if self.rate_limiter is not None:
+            throttle = (None, task.batchable, [])
 
         def note(fields: dict) -> None:  # DESIGN 7 v1.681: a budget record, as 8.1 v1.598
             if self.monitor is not None:
@@ -418,17 +418,27 @@ class Executor:
                                      **_policy_key(label), "tags": dict(call_tags), **fields})
 
         moving = None  # DESIGN 7 v1.681: the last downgrade refusal while the call is moving
+        limited = None  # DESIGN 7 v1.799: the rate limiter's refusal of the last pair tried, or None
         for position, entry in enumerate(order):
             if moving is not None:
                 if decision.below_bar or entry in decision.below_bar_fallbacks:
                     break  # a move never lands under the bar (7 v1.596)
                 moving = None
+            limited = None  # DESIGN 7 v1.799: each pair tried clears it, as each entry of .call does (v1.794)
             root, leaf = sides[entry]
+            sizes = self._pair_sizes(task, entry)
+            if throttle is not None:  # DESIGN 7 v1.799: the root, then the leaf, before the hold and the harness
+                for side, (tokens_in, tokens_out) in zip((root, leaf), sizes):
+                    limited = self._reserve(entry, side, throttle, tokens_in + tokens_out)
+                    if limited is not None:
+                        break  # a leaf refused after its root leaves the root's reservation counted
+                if limited is not None:
+                    continue
             hold = None
             if self.ledger is not None:
                 try:
                     hold = self._pair_hold(task, entry, registry.get(root), registry.get(leaf),
-                                           call_tags)
+                                           call_tags, sizes)
                 except BudgetExceeded as exc:  # only this call's own reservation is caught here
                     note(_refused(exc))
                     if exc.budget.mode != "downgrade":
@@ -470,22 +480,32 @@ class Executor:
                     call_id, decision, registry, len(attempts) - 1,
                     text is not None or position == len(order) - 1, attempt, call_tags, entry=entry,
                     keys=dict(zip(_SIDE_TOTALS, counts)), family=registry.get(root).family,
-                    moves=moves, policy_label=label))
+                    moves=moves, policy_label=label, throttles=None if throttle is None else throttle[2]))
             if text is not None:
                 return CallResult(call_id, text, entry, tuple(attempts), decision)
         if moving is not None:
             moving.attempts, moving.decision = tuple(attempts), decision
             raise moving
+        if limited is not None:  # DESIGN 7 v1.799: the last pair tried was refused
+            limited.attempts, limited.decision = tuple(attempts), decision
+            limited.throttle_moves = tuple(dict(move) for move in throttle[2])  # each refused side (v1.793)
+            raise limited
         raise AllModelsFailed(f"all {len(attempts)} routed pairs failed for task {task_name!r}",
                               tuple(attempts), decision)
 
-    def _pair_hold(self, task, entry: str, root, leaf, tags: Dict[str, str]):
-        """Hold a pair's list-price estimate, one whole run (DESIGN 7 v1.681): each side at its mean
-        tokens inside the pair when the pair's key holds them (4.3 v1.671), else at the task's
-        expected sizes, with no cache count; a strict budget meets no billing bound (v1.597)."""
+    def _pair_sizes(self, task, entry: str) -> Tuple[Tuple[int, int], Tuple[int, int]]:
+        """Each side's input and output tokens for a pair's hold and its reservations: its mean tokens inside
+        the pair when the pair's key holds them (4.3 v1.671), else the task's expected sizes (DESIGN 7 v1.681
+        and v1.799)."""
         side_tokens = self.router.stats.mean_side_tokens(task.name, entry)
         if side_tokens is None:
             side_tokens = ((task.expected_input_tokens, task.expected_output_tokens),) * 2
+        return side_tokens
+
+    def _pair_hold(self, task, entry: str, root, leaf, tags: Dict[str, str], side_tokens):
+        """Hold a pair's list-price estimate, one whole run (DESIGN 7 v1.681): each side at ``side_tokens``,
+        its mean tokens inside the pair when the pair's key holds them (4.3 v1.671), else the task's
+        expected sizes, with no cache count; a strict budget meets no billing bound (v1.597)."""
         estimate = float(root.cost(*side_tokens[0]) + leaf.cost(*side_tokens[1]))
         extra = self._at()
         if self._strict:  # a harness may call either side any number of times
@@ -539,10 +559,9 @@ class Executor:
         caller tag of that name then raises ``ValueError`` (7 v1.691). Under a ``rate_limiter`` each route entry
         reserves its model at the brief's estimated prompt tokens plus the task's expected output, batch when the
         task is ``batchable``, a refused entry moving the hand-off on and the last refused raising
-        :class:`RateLimited`, while a ``harness`` raises ``ValueError`` before any other check (7 v1.797).
+        :class:`RateLimited`, and a decision given a ``harness`` reserves each pair as :meth:`call_pair` does (7 v1.797
+        and v1.799).
         """
-        if harness is not None:  # DESIGN 7 v1.797: a pair hand-off reserves nothing yet, so before any check
-            self._unlimited("call_delegated with a harness")
         if decision.mode != DELEGATE:
             raise ValueError(f"decision mode is {decision.mode!r}: inline work happens in the "
                              f"parent's own call, so there is no hand-off to run")
