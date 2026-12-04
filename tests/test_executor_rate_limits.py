@@ -328,8 +328,8 @@ def test_design_changelog_and_status_state_v1_792():
     assert [r.split(" | ")[0] for r in rows[at + 1:at + 4]] == ["| `throttled`", "| `throttle_moves`",
                                                                 "| `prompt_tokens`"]
     status = design.split("\n")[2]
-    assert status.startswith("Status: v1.795, 2026-12-04 (v1.795, ")
+    assert status.startswith("Status: v1.796, 2026-12-04 (v1.796, ")
     assert status.count("(row T86); v1.792, spec, code and tests: `Executor` gains a keyword-only `rate_limiter`, ") == 1
-    assert status.endswith("(row T84); earlier versions are in CHANGELOG.md)")  # the oldest clause kept ends it
-    last = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")[-4]
+    assert status.endswith("(row BUDGET2c1); earlier versions are in CHANGELOG.md)")  # the oldest clause kept ends it
+    last = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")[-5]
     assert last.startswith("- v1.792 (2026-12-04): spec, code and tests (7, 8.1, row BUDGET2c, part BUDGET2c1). ")

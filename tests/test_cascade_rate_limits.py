@@ -324,16 +324,16 @@ def test_design_changelog_and_status_state_v1_794():
     assert refused.count("and `procedures` alone at v1.794 (`a rate_limiter cannot run with procedures in this "
                          "version`), and refuses neither from v1.795") == 1
     status = design.split("\n")[2]
-    assert status.startswith("Status: v1.795, 2026-12-04 (v1.795, ")  # from v1.795 (row BUDGET2c2b) its clause second
+    assert status.startswith("Status: v1.796, 2026-12-04 (v1.796, ")  # from v1.795 (row BUDGET2c2b) its clause second
     assert status.count("(row BUDGET2c2b); v1.794, spec, code and tests: under a `rate_limiter`, `.call` takes "
                         "`signals`, ") == 1
     assert status.count("(row BUDGET2c2a); v1.793, spec, code and tests: ") == 1
-    assert status.endswith("(row T84); earlier versions are in CHANGELOG.md)") and status.isascii()
+    assert status.endswith("(row BUDGET2c1); earlier versions are in CHANGELOG.md)") and status.isascii()
     assert "(row BUDGET2b); earlier versions" not in status  # v1.789's clause dropped
     changelog = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")
-    assert changelog[-2].startswith("- v1.794 (2026-12-04): spec, code and tests (7, row BUDGET2c, part BUDGET2c2a). "
+    assert changelog[-3].startswith("- v1.794 (2026-12-04): spec, code and tests (7, row BUDGET2c, part BUDGET2c2a). "
                                     "Under a `rate_limiter`, `.call` takes `signals`: ")
-    assert changelog[-2].endswith(" Without a limiter no route, decision, record, README transcript or evidence file "
+    assert changelog[-3].endswith(" Without a limiter no route, decision, record, README transcript or evidence file "
                                   "changes.")
-    assert len(changelog[-2].encode("utf-8")) <= 600 and changelog[-2].isascii()
-    assert changelog[-3].startswith("- v1.793 (2026-12-04): ")
+    assert len(changelog[-3].encode("utf-8")) <= 600 and changelog[-3].isascii()
+    assert changelog[-4].startswith("- v1.793 (2026-12-04): ")

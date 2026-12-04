@@ -4,6 +4,8 @@ refused reservation would pass. Every test runs on a fake clock, and the limiter
 
 import threading
 import time
+import types
+from collections import deque
 from pathlib import Path
 
 import pytest
@@ -195,7 +197,9 @@ def test_the_limiter_keeps_its_own_copy_of_limits():
 
 def test_the_default_clock_is_monotonic(monkeypatch):
     now = [100.0]
-    monkeypatch.setattr(budget_module.time, "monotonic", lambda: now[0])
+    # budget.py's own view of `time` (v1.796, review iter-677 nit 6), so the global time.monotonic is untouched
+    monkeypatch.setattr(budget_module, "time", types.SimpleNamespace(monotonic=lambda: now[0]))
+    assert time.monotonic is not budget_module.time.monotonic
     rl = RateLimiter({"v/a": {"rpm_limit": 1}})
     rl.reserve("v/a", 1)
     with pytest.raises(RateLimited):
@@ -217,8 +221,25 @@ def test_the_clock_is_read_once_per_reservation():
     assert len(reads) == 2
 
 
-def test_threads_never_pass_the_limit():
-    rl, _ = limiter({"v/a": {"rpm_limit": 50}})
+class YieldingWindow(deque):
+    """A window whose append lets the other threads run before it counts (v1.796, review iter-677 nit 5), so
+    a reservation that read the counts and passed its checks outside the lock would let others read the same
+    counts. A clock that yields would not: the clock is read before the counts."""
+
+    def append(self, item):
+        threading.Event().wait(0.001)  # the test's stand-in waits, never the limiter
+        super().append(item)
+
+
+class NoLock:
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *exc):
+        return False
+
+
+def run_threads(rl):
     admitted = []
 
     def work():
@@ -233,7 +254,21 @@ def test_threads_never_pass_the_limit():
         thread.start()
     for thread in threads:
         thread.join()
-    assert len(admitted) == 50
+    return len(admitted)
+
+
+def test_threads_never_pass_the_limit(monkeypatch):
+    monkeypatch.setattr(budget_module, "deque", YieldingWindow)
+    rl, _ = limiter({"v/a": {"rpm_limit": 50}})
+    assert run_threads(rl) == 50
+    assert rl.counts("v/a")["requests"] == 50
+
+
+def test_the_thread_test_fails_without_the_lock(monkeypatch):
+    monkeypatch.setattr(budget_module, "deque", YieldingWindow)
+    rl, _ = limiter({"v/a": {"rpm_limit": 50}})
+    rl._lock = NoLock()  # a lock that holds nothing: the test must see the limit passed
+    assert run_threads(rl) > 50
 
 
 @pytest.mark.parametrize("args, kwargs", [
@@ -318,5 +353,5 @@ def test_design_and_changelog_state_v1_786():
     mine = [line for line in changelog if line.startswith("- v1.786 ")]
     assert len(mine) == 1 and mine[0].startswith("- v1.786 (2026-12-03): spec, code and tests (4.6, row BUDGET2a). ")
     status = next(line for line in design.split("\n") if line.startswith("Status:"))
-    assert status.startswith("Status: v1.795, 2026-12-04 (v1.795, ")  # the newest version leads (each version moves this pin)
+    assert status.startswith("Status: v1.796, 2026-12-04 (v1.796, ")  # the newest version leads (each version moves this pin)
     assert "; v1.786, " not in status  # v1.786's clause left the line at v1.791 (row T84); its CHANGELOG line stays
