@@ -149,12 +149,14 @@ def test_the_executor_and_call_docstrings_name_the_rate_limited_a_call_raises():
 # --- the spec, CHANGELOG and Status lines ---------------------------------------------------------------------------
 
 def test_design_changelog_and_status_state_v1_793():
+    # from v1.794 (row BUDGET2c2a) its sub-bullet is second to last in 7, before v1.794's, its Status clause second
     design = DESIGN.read_text(encoding="utf-8")
     seven = design[design.index("## 7. Execution with fallback"):design.index("## 8. Monitoring")]
     lines = seven.rstrip("\n").split("\n")
-    last = lines[-1]
+    last = lines[-2]
     assert last.startswith("  - v1.793 a call refused whole (row T86, review iter-685 should-fix 4 and nit 5): ")
-    assert lines[-2].startswith("  - Tests (tests/test_executor_rate_limits.py): ")  # v1.792's sub-bullets end before it
+    assert lines[-3].startswith("  - Tests (tests/test_executor_rate_limits.py): ")  # v1.792's sub-bullets end before it
+    assert lines[-1].startswith("  - v1.794 a cascade under a rate limiter (row BUDGET2c2a, ")
     for said in ("also carries `.throttle_moves`, a tuple of `{\"entry\", \"model\", \"limit\", \"batch\"}` dicts, one "
                  "per entry the limiter refused in the call, in order, the raised refusal's own last",
                  "Each dict is a copy, so changing one changes no record's `throttle_moves` (8.1 v1.792).",
@@ -172,13 +174,14 @@ def test_design_changelog_and_status_state_v1_793():
     assert design.count("From 7 v1.793 it also has `.attempts`, `()`, `.decision`, None, and `.throttle_moves`, `()`, "
                         "which `.call` sets on the one it raises (row T86).") == 1  # 4.6's class RateLimited bullet
     status = design.split("\n")[2]
-    assert status.startswith("Status: v1.793, 2026-12-04 (v1.793, spec, code and tests: the `RateLimited` that `.call` "
-                             "raises when the limiter refuses its last entry tried carries `.throttle_moves`, ")
+    assert status.startswith("Status: v1.794, 2026-12-04 (v1.794, ")
+    assert status.count("(row BUDGET2c2a); v1.793, spec, code and tests: the `RateLimited` that `.call` raises when the "
+                        "limiter refuses its last entry tried carries `.throttle_moves`, ") == 1
     assert status.count("(row T86); v1.792, spec, code and tests: ") == 1 and status.isascii()
     changelog = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")
-    assert changelog[-1].startswith("- v1.793 (2026-12-04): spec, code and tests (4.6, 7, row T86). The `RateLimited` "
+    assert changelog[-2].startswith("- v1.793 (2026-12-04): spec, code and tests (4.6, 7, row T86). The `RateLimited` "
                                     "that `.call` raises when the limiter refuses its last entry tried carries "
                                     "`.throttle_moves`, ")
-    assert changelog[-1].endswith(" No route, decision, record, README transcript or evidence file changes.")
-    assert len(changelog[-1].encode("utf-8")) <= 600 and changelog[-1].isascii()
-    assert changelog[-2].startswith("- v1.792 (2026-12-04): ")
+    assert changelog[-2].endswith(" No route, decision, record, README transcript or evidence file changes.")
+    assert len(changelog[-2].encode("utf-8")) <= 600 and changelog[-2].isascii()
+    assert changelog[-3].startswith("- v1.792 (2026-12-04): ")

@@ -66,12 +66,12 @@ def test_the_status_line_holds_v1_791_second_and_the_changelog_its_line():
     # named test_the_status_line_and_changelog_lead_with_v1_791 until v1.792 (row BUDGET2c, part BUDGET2c1), whose
     # clause leads the line
     status = _design().splitlines()[2]
-    assert status.startswith("Status: v1.793, 2026-12-04 (v1.793, ")
+    assert status.startswith("Status: v1.794, 2026-12-04 (v1.794, ")
     assert status.count("(row BUDGET2c1); v1.791, docs and tests: DESIGN 4.6 v1.789 states that a "
                              "model with no limit is admitted and counted nowhere only where no model of its "
                              "`base_id` states one, and 4.1 v1.789 that a route its provider limits apart from its "
                              "base takes a row under an `id` of its own (row T84); v1.790, ") == 1
-    assert status.endswith("(row BUDGET2b); earlier versions are in CHANGELOG.md)") and "; v1.787, " not in status
+    assert status.endswith("(row T83); earlier versions are in CHANGELOG.md)") and "; v1.787, " not in status
     assert len(status.encode("utf-8")) <= 6_000
     changelog = (ROOT / "CHANGELOG.md").read_text(encoding="utf-8").rstrip("\n").splitlines()
     [line] = [x for x in changelog if x.startswith("- v1.791 (")]

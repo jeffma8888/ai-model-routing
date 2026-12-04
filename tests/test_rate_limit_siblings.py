@@ -153,7 +153,9 @@ def test_the_status_line_holds_v1_790_second_and_the_changelog_its_line():
     status = _design().splitlines()[2]
     assert status.count("(row T84); v1.790, spec, code and tests: `RateLimiter.from_registry` "
                         "refuses a model that states no limit beside one of its `base_id` that states one, ") == 1
-    assert status.count("as what the library assumes (row T83); v1.789, ") == 1
+    # from v1.794 (row BUDGET2c2a) the clause is the oldest kept, so it ends the line and v1.789's has left it
+    assert status.endswith("as what the library assumes (row T83); earlier versions are in CHANGELOG.md)")
+    assert "; v1.789, " not in status
     assert len(status.encode("utf-8")) <= 6_000
     changelog = (ROOT / "CHANGELOG.md").read_text(encoding="utf-8").rstrip("\n").splitlines()
     [line] = [x for x in changelog if x.startswith("- v1.790 (")]
