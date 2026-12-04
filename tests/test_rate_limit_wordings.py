@@ -16,13 +16,15 @@ def _section(design, start, end):
 
 
 def test_design_4_6_holds_v1_791_before_v1_796():
-    # named test_design_4_6_ends_with_v1_791 until v1.796 (row BUDGET2c2c), whose sub-bullet follows it and ends 4.6
+    # named test_design_4_6_ends_with_v1_791 until v1.796 (row BUDGET2c2c), whose sub-bullet follows it and ended
+    # 4.6 until v1.802 (row BUDGET2d1), whose sub-bullet follows v1.796's and ends it
     four6 = _section(_design(), "### 4.6 ", "### 4.7 ")
     head = "  - v1.791 wordings (row T84, review iter-682 nits 3, 5, 6 and 7): "
     [sub] = [x for x in four6.split("\n") if x.startswith(head)]
     rows = four6.rstrip("\n").split("\n")
     at = rows.index(sub)
-    assert rows[at + 1].startswith("  - v1.796 share, sums and tests (row BUDGET2c2c, ") and at + 2 == len(rows)
+    assert rows[at + 1].startswith("  - v1.796 share, sums and tests (row BUDGET2c2c, ") and at + 3 == len(rows)
+    assert rows[at + 2].startswith("  - v1.802 the note (row BUDGET2d1, ")
     for said in ("only where no model of its `base_id` states either, the one case v1.790's comparison leaves",
                  "takes an `id` of its own, its `aliases` giving its provider's ID for the call, a row with no "
                  "`variant` being its own `base_id` and so its own window",
@@ -70,9 +72,9 @@ def test_v1_791s_clause_left_the_status_line_and_its_changelog_line_stays():
     # clause leads the line, and test_the_status_line_holds_v1_791_second_and_the_changelog_its_line until v1.796
     # (row BUDGET2c2c): from v1.795 (row BUDGET2c2b) the clause was the oldest kept, and v1.796 dropped it
     status = _design().splitlines()[2]
-    assert status.startswith("Status: v1.801, 2026-12-04 (v1.801, ")
+    assert status.startswith("Status: v1.802, 2026-12-04 (v1.802, ")
     assert "; v1.791, " not in status and "(row T84)" not in status
-    assert status.endswith("(row BUDGET2c3a); earlier versions are in CHANGELOG.md)") and "; v1.787, " not in status
+    assert status.endswith("(row BUDGET2c3b); earlier versions are in CHANGELOG.md)") and "; v1.787, " not in status
     assert len(status.encode("utf-8")) <= 6_000
     changelog = (ROOT / "CHANGELOG.md").read_text(encoding="utf-8").rstrip("\n").splitlines()
     [line] = [x for x in changelog if x.startswith("- v1.791 (")]

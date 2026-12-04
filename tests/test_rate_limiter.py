@@ -349,11 +349,12 @@ def test_design_and_changelog_state_v1_786():
     assert "`n + 1 > rpm_limit`, `k + tokens > tpm_limit`, then with `batch` True `nb + 1 > batch_share * rpm_limit` and `kb + tokens > batch_share * tpm_limit`" in four6
     assert "  - `class RateLimited(Exception)`: " in four6
     assert "  - `model_routing.__all__` gains `RateLimiter` and `RateLimited`, after `billing_bound`.\n" in four6
-    assert "(row BUDGET2b)" in four6 and "(row BUDGET2c)" in four6 and "(row BUDGET2d)" in four6
+    # v1.802 (row BUDGET2d1) names BUDGET2d's two parts where the clause named row BUDGET2d
+    assert "(row BUDGET2b)" in four6 and "(row BUDGET2c)" in four6 and "README (row BUDGET2d2)" in four6
     assert "  budget.py       Budget, BudgetLedger, BudgetExceeded, load_budgets (v1.595, 4.6), billing_bound (v1.597), RateLimiter, RateLimited (v1.786)\n" in design
     changelog = (ROOT / "CHANGELOG.md").read_text(encoding="utf-8").rstrip("\n").split("\n")
     mine = [line for line in changelog if line.startswith("- v1.786 ")]
     assert len(mine) == 1 and mine[0].startswith("- v1.786 (2026-12-03): spec, code and tests (4.6, row BUDGET2a). ")
     status = next(line for line in design.split("\n") if line.startswith("Status:"))
-    assert status.startswith("Status: v1.801, 2026-12-04 (v1.801, ")  # the newest version leads (each version moves this pin)
+    assert status.startswith("Status: v1.802, 2026-12-04 (v1.802, ")  # the newest version leads (each version moves this pin)
     assert "; v1.786, " not in status  # v1.786's clause left the line at v1.791 (row T84); its CHANGELOG line stays

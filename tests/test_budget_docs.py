@@ -210,12 +210,12 @@ def test_design_states_the_docs_and_the_changelog_the_version():
                  "No note line planned a shipped budget change",
                  "No package module changes in v1.600"):
         assert mine.count(kept) == 1, kept
-    # the row BUDGET2 parenthesis names v1.786's limiter from v1.787 (row T80, review iter-677 should-fix 2)
-    assert four6.count("- Not in this version: request and token limits per route (row BUDGET2, which v1.786's "
-                       "`RateLimiter`, below, begins; rows BUDGET2b and BUDGET2c add the registry fields and the "
-                       "executor's use) and a limit "
-                       "shared across processes (14); the README paragraph and its code block are v1.600's "
-                       "(row B1d); ") == 1
+    # the row BUDGET2 parenthesis named v1.786's limiter from v1.787 (row T80, review iter-677 should-fix 2), and from
+    # v1.802 (row BUDGET2d1) the clause states the limits as shipped
+    assert four6.count("- Not in this version: a limit shared across processes (14), request and token limits per "
+                       "route being v1.786's `RateLimiter` and v1.789's registry fields, below, and the executor's "
+                       "use of them from 7 v1.792 to v1.799 (row BUDGET2; restated at v1.802, row BUDGET2d1); the "
+                       "README paragraph and its code block are v1.600's (row B1d); ") == 1
     assert "the README paragraph (row B1d)" not in four6
     three = design[design.index("## 3. "):design.index("## 4. ")]
     assert three.count("  - v1.600 (row B1d): a fourth block, at the end of `## Monitoring and cost "
@@ -251,8 +251,6 @@ def test_no_note_line_plans_a_shipped_budget_change():
                     with_budget.append(planned)
         for sentence in re.findall(r"[^.]*\bplanned\b[^.]*\.", line):
             assert "budget" not in sentence.lower(), sentence
-    # the one planned change that names a budget is the rate limits' (row BUDGET2), and only to
-    # say that both hold inside one process
-    [grab] = with_budget
-    assert grab.startswith("request and token limits per route in the registry")
-    assert grab.lower().count("budget") == 1 and "The budget and those limits hold inside one process" in grab
+    # the one planned change that named a budget was the rate limits' (row BUDGET2), only to say that both hold
+    # inside one process; from v1.802 (row BUDGET2d1) the Grab line states them as shipped, so none is left
+    assert with_budget == []

@@ -485,5 +485,6 @@ def test_the_note_states_windows_and_downgrade_as_shipped():
     [spend] = [line for line in lines if "`BudgetExceeded`" in line]
     assert "From v1.596 a budget's window can also be a UTC day or month, and a `downgrade` " \
         "budget" in spend
-    assert sum("with the day and month windows of the Uber lesson on spend tiers (v1.596) but "
-               "no rate limit." in line for line in lines) == 1
+    # v1.802 (row BUDGET2d1) restates the Grab line's "but no rate limit." as the shipped rate limiter
+    assert sum("with the day and month windows of the Uber lesson on spend tiers (v1.596), and from "
+               "v1.786 a rate limiter, `RateLimiter`, " in line for line in lines) == 1

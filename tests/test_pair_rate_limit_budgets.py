@@ -167,16 +167,16 @@ def test_design_changelog_and_status_state_v1_800():
         assert last.count(said) == 1, said
     assert len(last.encode("utf-8")) <= 3_000 and last.isascii()
     status = design.split("\n")[2]
-    assert status.startswith("Status: v1.801, 2026-12-04 (v1.801, ")  # from v1.801 (row DOC65) its clause second
+    assert status.startswith("Status: v1.802, 2026-12-04 (v1.802, ")  # from v1.801 (row DOC65) its clause second
     assert status.count("(row DOC65); v1.800, docs and tests: DESIGN 7 states that under a `rate_limiter` a pair "
                         "route meets a budget as `.call` does, ") == 1
     assert status.count("(row T89); v1.799, spec, code and tests: ") == 1
-    assert status.endswith("(row BUDGET2c3a); earlier versions are in CHANGELOG.md)") and status.isascii()
+    assert status.endswith("(row BUDGET2c3b); earlier versions are in CHANGELOG.md)") and status.isascii()
     assert "(row BUDGET2c2b)" not in status  # v1.795's clause left the line at v1.800
     changelog = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")
-    assert changelog[-2].startswith("- v1.800 (2026-12-04): docs and tests (7, row T89). DESIGN 7 states for a pair "
+    assert changelog[-3].startswith("- v1.800 (2026-12-04): docs and tests (7, row T89). DESIGN 7 states for a pair "
                                     "route under a `rate_limiter` and a budget what v1.799 does: ")
-    assert changelog[-2].endswith(" No code behaviour, route, decision, record, README transcript or evidence file "
+    assert changelog[-3].endswith(" No code behaviour, route, decision, record, README transcript or evidence file "
                                   "changes.")
-    assert len(changelog[-2].encode("utf-8")) <= 600 and changelog[-2].isascii()
-    assert changelog[-3].startswith("- v1.799 (2026-12-04): ")
+    assert len(changelog[-3].encode("utf-8")) <= 600 and changelog[-3].isascii()
+    assert changelog[-4].startswith("- v1.799 (2026-12-04): ")

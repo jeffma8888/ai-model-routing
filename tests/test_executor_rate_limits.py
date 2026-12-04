@@ -325,7 +325,8 @@ def test_design_changelog_and_status_state_v1_792():
                         "shed (7 v1.792).") == 1  # 8.1 v1.609, review iter-685 must-fix 1
     assert design.count("(7 v1.609: the routed answer came from the shadow route's model; 7 v1.792: a rate limiter shed "
                         "it)") == 1
-    assert design.count("(row BUDGET2c), which 7 v1.792 begins for `.call`; ") == 1  # 4.6 v1.786, review nit 1
+    # 4.6 v1.786, review nit 1; from v1.802 (row BUDGET2d1) the clause says v1.799 ends it
+    assert design.count("(row BUDGET2c), which 7 v1.792 begins for `.call` and v1.799 ends, ") == 1
     eight1 = design[design.index("### 8.1 "):design.index("### 8.2 ")]
     assert eight1.count("- v1.792 `throttled` (bool) and `throttle_moves` (array), in that order right after any "
                         "`budget_moves` and before `prompt_tokens` (row BUDGET2c1, 7 v1.792): ") == 1
@@ -334,9 +335,9 @@ def test_design_changelog_and_status_state_v1_792():
     assert [r.split(" | ")[0] for r in rows[at + 1:at + 4]] == ["| `throttled`", "| `throttle_moves`",
                                                                 "| `prompt_tokens`"]
     status = design.split("\n")[2]
-    assert status.startswith("Status: v1.801, 2026-12-04 (v1.801, ")
+    assert status.startswith("Status: v1.802, 2026-12-04 (v1.802, ")
     # v1.792's clause left the line at v1.797 (row BUDGET2c3a), its CHANGELOG line staying
     assert status.count("v1.792, spec, code and tests: `Executor` gains a keyword-only `rate_limiter`, ") == 0
-    assert status.endswith("(row BUDGET2c3a); earlier versions are in CHANGELOG.md)")  # the oldest clause kept ends it
-    last = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")[-10]  # v1.793 to v1.801 follow
+    assert status.endswith("(row BUDGET2c3b); earlier versions are in CHANGELOG.md)")  # the oldest clause kept ends it
+    last = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")[-11]  # v1.793 to v1.802 follow
     assert last.startswith("- v1.792 (2026-12-04): spec, code and tests (7, 8.1, row BUDGET2c, part BUDGET2c1). ")
