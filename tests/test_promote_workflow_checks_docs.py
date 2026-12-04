@@ -171,12 +171,12 @@ def test_the_spec_changelog_and_status_state_v1_754():
                         "reads `--registry` for the rule (row DOC61, 5.2 v1.754)") == 1
     status = design.splitlines()[2]
     # until v1.755 it led; from v1.755 (row CHAIN7) it came second, and from v1.756 (row GATE2) third
-    assert status.startswith("Status: v1.786, 2026-12-03 (v1.786, ")
+    assert status.startswith("Status: v1.787, 2026-12-03 (v1.787, ")
     # from v1.759 (row CHAIN8) its clause is in CHANGELOG.md alone, v1.755's ending the line
     assert "v1.754, docs and tests: README's paragraph on a workflow's `checks` names " not in status
     assert "; v1.753, docs and tests: " not in status  # from v1.758 (row DEMO2) this clause ends the line
-    assert re.findall(r"(?:\(|; )(v1\.\d+), ", status) == ["v1.786", "v1.785", "v1.784", "v1.783", "v1.782"]
-    assert status.endswith("(row P3g); earlier versions are in CHANGELOG.md)") and "(row CHAIN6c)" not in status  # v1.751's from v1.755 (row CHAIN7), v1.752's from v1.756 (row GATE2), v1.753's from v1.757 (row DOC62), v1.754's from v1.758 (row DEMO2), v1.755's from v1.759 (row CHAIN8), v1.756's from v1.760 (row CHAIN9), v1.757's from v1.761 (row T64), v1.758's from v1.762 (row DEL3a), v1.759's from v1.763 (row DEL4), v1.760's from v1.764 (row T65), v1.761's from v1.765 (row BATCH1a), v1.762's from v1.766 (row DOC63), v1.763's from v1.767 (row BATCH1b), v1.764's from v1.768 (row BATCH1d), v1.765's from v1.769 (row BATCH1e), v1.766's from v1.770 (row BATCH1c), v1.767's from v1.771 (row BATCH1g)
+    assert re.findall(r"(?:\(|; )(v1\.\d+), ", status) == ["v1.787", "v1.786", "v1.785", "v1.784", "v1.783"]
+    assert status.endswith("(row P3h); earlier versions are in CHANGELOG.md)") and "(row CHAIN6c)" not in status  # v1.751's from v1.755 (row CHAIN7), v1.752's from v1.756 (row GATE2), v1.753's from v1.757 (row DOC62), v1.754's from v1.758 (row DEMO2), v1.755's from v1.759 (row CHAIN8), v1.756's from v1.760 (row CHAIN9), v1.757's from v1.761 (row T64), v1.758's from v1.762 (row DEL3a), v1.759's from v1.763 (row DEL4), v1.760's from v1.764 (row T65), v1.761's from v1.765 (row BATCH1a), v1.762's from v1.766 (row DOC63), v1.763's from v1.767 (row BATCH1b), v1.764's from v1.768 (row BATCH1d), v1.765's from v1.769 (row BATCH1e), v1.766's from v1.770 (row BATCH1c), v1.767's from v1.771 (row BATCH1g)
     assert status.isascii() and len(status.encode("utf-8")) <= 6_000
     changelog = read("CHANGELOG.md").rstrip("\n").splitlines()
     # from v1.755 (row CHAIN7) each changelog line below is one further from the end
@@ -196,8 +196,8 @@ def test_the_spec_changelog_and_status_state_v1_754():
     # from v1.769 (row BATCH1e) each changelog line below is one further from the end
     # from v1.770 (row BATCH1c) each changelog line below is one further from the end
     # from v1.771 (row BATCH1g) each changelog line below is one further from the end
-    assert changelog[-33].startswith("- v1.754 (2026-12-01): docs and tests (5.2, 10, row DOC61). ")
-    assert changelog[-33].count("The paragraph is 599 bytes and the section 6,662 of its 9,000; every other README "
+    assert changelog[-34].startswith("- v1.754 (2026-12-01): docs and tests (5.2, 10, row DOC61). ")
+    assert changelog[-34].count("The paragraph is 599 bytes and the section 6,662 of its 9,000; every other README "
                                "byte keeps v1.753's.") == 1
-    assert changelog[-33].isascii() and len(changelog[-33].encode("utf-8")) <= 600
-    assert changelog[-34].startswith("- v1.753 (2026-12-01): ")
+    assert changelog[-34].isascii() and len(changelog[-34].encode("utf-8")) <= 600
+    assert changelog[-35].startswith("- v1.753 (2026-12-01): ")

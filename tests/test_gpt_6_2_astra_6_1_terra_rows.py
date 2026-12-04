@@ -166,9 +166,10 @@ def test_design_and_changelog_state_v1_783():
     status = design.splitlines()[2]
     assert status.count("(row DOC64); v1.783, data, docs and tests: the bundled registry gains "
                         "`openai/gpt-6.2-astra` at 8 and 40 and `openai/gpt-6.1-terra` at 1 and 5, ") == 1
-    # second from v1.784 (row DOC64)
-    assert status.count("so it has sixteen rows (row P3h); v1.782, ") == 1 and status.isascii()
-    assert status.endswith("(row P3g); earlier versions are in CHANGELOG.md)") and "; v1.778, " not in status
+    # second from v1.784 (row DOC64), last from v1.787 (row T80), when v1.782's clause left the line
+    assert status.count("so it has sixteen rows (row P3h); earlier versions are in CHANGELOG.md)") == 1
+    assert "; v1.782, " not in status and status.isascii()
+    assert status.endswith("(row P3h); earlier versions are in CHANGELOG.md)") and "; v1.778, " not in status
     nine = design[design.index("\n## 9. "):design.index("\n## 10. ")]
     [data] = [x for x in nine.splitlines() if x.startswith("- v1.783 the `openai/gpt-6.2-astra` and "
                                                            "`openai/gpt-6.1-terra` rows ")]
@@ -196,8 +197,8 @@ def test_design_and_changelog_state_v1_783():
     assert nine.index("- v1.782 the `openai/gpt-6.2-sol` row ") < nine.index("- v1.783 the `openai/gpt-6.2-astra` ")
     assert nine.index("- v1.783 the `openai/gpt-6.2-astra` ") < nine.index("- `model_routing/data/priors.json`: ")
     changelog = CHANGELOG.read_text(encoding="utf-8").splitlines()
-    assert changelog[-4].startswith("- v1.783 (2026-12-03): data, docs and tests (9, row P3h). ")
-    assert changelog[-4].isascii() and len(changelog[-4].encode("utf-8")) <= 600
+    assert changelog[-5].startswith("- v1.783 (2026-12-03): data, docs and tests (9, row P3h). ")
+    assert changelog[-5].isascii() and len(changelog[-5].encode("utf-8")) <= 600
 
 
 def test_the_readme_is_v1_782s_but_for_the_v1_783_swaps():

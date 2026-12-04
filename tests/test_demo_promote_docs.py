@@ -229,15 +229,15 @@ def test_the_spec_changelog_and_status_state_v1_758():
     status = design.splitlines()[2]
     # from v1.759 (row CHAIN8) its clause came second, right after v1.759's, and at v1.762 (row DEL3a) it ended
     # the line; from v1.763 (row DEL4) it is in CHANGELOG.md alone, as v1.757's has been since v1.762
-    assert status.startswith("Status: v1.786, 2026-12-03 (v1.786, ")
+    assert status.startswith("Status: v1.787, 2026-12-03 (v1.787, ")
     assert "; v1.758, " not in status and "the demo's workflow run lines carry an `item`, " not in status
     assert "where on the demo's files it exited 2" not in status and "; v1.757, " not in status
-    assert re.findall(r"(?:\(|; )(v1\.\d+), ", status) == ["v1.786", "v1.785", "v1.784", "v1.783", "v1.782"]
-    assert status.endswith("(row P3g); earlier versions are in CHANGELOG.md)") and "(row DOC60); " not in status
+    assert re.findall(r"(?:\(|; )(v1\.\d+), ", status) == ["v1.787", "v1.786", "v1.785", "v1.784", "v1.783"]
+    assert status.endswith("(row P3h); earlier versions are in CHANGELOG.md)") and "(row DOC60); " not in status
     assert status.isascii() and len(status.encode("utf-8")) <= 6_000
     changelog = read("CHANGELOG.md").rstrip("\n").splitlines()
-    assert changelog[-29].startswith("- v1.758 (2026-12-01): code, docs and tests (11, 5.2, row DEMO2). ")
-    assert changelog[-29].count("The section is 8,518 of its 9,000 bytes; every other README byte, the stats file and "
+    assert changelog[-30].startswith("- v1.758 (2026-12-01): code, docs and tests (11, 5.2, row DEMO2). ")
+    assert changelog[-30].count("The section is 8,518 of its 9,000 bytes; every other README byte, the stats file and "
                                "every other demo file keep v1.757's.") == 1
-    assert changelog[-29].isascii() and len(changelog[-29].encode("utf-8")) <= 600
-    assert changelog[-30].startswith("- v1.757 (2026-12-01): ")
+    assert changelog[-30].isascii() and len(changelog[-30].encode("utf-8")) <= 600
+    assert changelog[-31].startswith("- v1.757 (2026-12-01): ")

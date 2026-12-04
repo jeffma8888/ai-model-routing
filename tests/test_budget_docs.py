@@ -210,7 +210,10 @@ def test_design_states_the_docs_and_the_changelog_the_version():
                  "No note line planned a shipped budget change",
                  "No package module changes in v1.600"):
         assert mine.count(kept) == 1, kept
-    assert four6.count("- Not in this version: request and token limits per route (row BUDGET2) and a limit "
+    # the row BUDGET2 parenthesis names v1.786's limiter from v1.787 (row T80, review iter-677 should-fix 2)
+    assert four6.count("- Not in this version: request and token limits per route (row BUDGET2, which v1.786's "
+                       "`RateLimiter`, below, begins; rows BUDGET2b and BUDGET2c add the registry fields and the "
+                       "executor's use) and a limit "
                        "shared across processes (14); the README paragraph and its code block are v1.600's "
                        "(row B1d); ") == 1
     assert "the README paragraph (row B1d)" not in four6
