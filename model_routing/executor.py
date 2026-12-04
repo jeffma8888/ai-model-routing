@@ -15,7 +15,7 @@ from dataclasses import dataclass, replace
 from datetime import datetime, timezone
 from typing import Callable, Dict, Iterable, List, Optional, Sequence, Tuple
 
-from .budget import BudgetExceeded, BudgetLedger, billing_bound
+from .budget import BudgetExceeded, BudgetLedger, RateLimited, RateLimiter, billing_bound
 from .delegation import DELEGATE, INLINE, DelegationDecision
 from .procedures import Procedure
 from .providers import Provider, ProviderError
@@ -160,7 +160,10 @@ class Executor:
     should-fix 1). ``max_sessions``, keyword-only, None for no cap or an ``int`` >= 1, bounds the
     sessions whose last attempt the executor keeps: when storing a new session's attempt would pass
     it, the entry stored least recently is dropped, so the dropped session's next call routes as a
-    first call does (DESIGN 7 v1.704).
+    first call does (DESIGN 7 v1.704). ``rate_limiter``, keyword-only, None or a :class:`RateLimiter`,
+    reserves each attempt of a plain route entry of ``.call`` at the call's prompt tokens plus its expected output
+    tokens, batch when the task is ``batchable``, and moves a refused entry's call to the next entry; a shadow
+    reserves as batch and is shed when refused (DESIGN 7 v1.792).
 
     One executor, with its router, a :class:`Monitor` and a :class:`BudgetLedger`, may serve many
     threads at once: a call keeps its state in its own locals and sets no attribute of the executor
@@ -177,7 +180,8 @@ class Executor:
                  ledger: Optional[BudgetLedger] = None,
                  random: Optional[Callable[[], float]] = None,
                  shadow_runner: Optional[Callable[[Callable[[], None]], object]] = None, *,
-                 max_sessions: Optional[int] = None):
+                 max_sessions: Optional[int] = None,
+                 rate_limiter: Optional[RateLimiter] = None):
         if ledger is not None and not isinstance(ledger, BudgetLedger):
             raise ValueError(f"ledger must be None or a BudgetLedger, got {type(ledger).__name__}")
         if random is not None and not callable(random):
@@ -188,6 +192,8 @@ class Executor:
         if max_sessions is not None and (isinstance(max_sessions, bool) or not isinstance(max_sessions, int)
                                          or max_sessions < 1):  # DESIGN 7 v1.704
             raise ValueError(f"max_sessions must be None or an int >= 1, got {max_sessions!r}")
+        if rate_limiter is not None and not isinstance(rate_limiter, RateLimiter):  # DESIGN 7 v1.792
+            raise ValueError(f"rate_limiter must be None or a RateLimiter, got {type(rate_limiter).__name__}")
         self.router = router
         self.provider = provider
         self.monitor = monitor
@@ -201,6 +207,7 @@ class Executor:
         self._sessions: OrderedDict[str, Tuple[str, float, bool]] = OrderedDict()  # v1.704: in store order
         self._session_lock = threading.Lock()
         self._max_sessions = max_sessions  # DESIGN 7 v1.704: None, no cap; checked above
+        self.rate_limiter = rate_limiter  # DESIGN 7 v1.792: None, no limits; checked above
         # DESIGN 7 v1.597: a strict budget reads each call's billing bound
         self._strict = ledger is not None and any(budget.strict for budget in ledger.budgets)
 
@@ -276,6 +283,8 @@ class Executor:
             _check_session_id(session_id)
             if signals is not None or procedures:
                 raise ValueError("a session_id cannot run with signals or procedures in this version")
+        if self.rate_limiter is not None and (signals is not None or procedures):  # DESIGN 7 v1.792
+            raise ValueError("a rate_limiter cannot run with signals or procedures in this version")
         estimated = prompt_tokens is None
         size = estimate_prompt_tokens(messages) if estimated else prompt_tokens
         decision = self.router.select(task_name, flavor=flavor,
@@ -309,6 +318,12 @@ class Executor:
         _check_session_id(session_id)
         with self._session_lock:
             return self._sessions.pop(session_id, None) is not None
+
+    def _unlimited(self, method: str) -> None:
+        """Refuse a call method that reserves nothing under a rate limiter (DESIGN 7 v1.792, rows BUDGET2c2
+        and BUDGET2c3), so no provider call of the executor passes a limit uncounted."""
+        if self.rate_limiter is not None:
+            raise ValueError(f"{method} cannot run under a rate_limiter in this version")
 
     def _session(self, session_id: Optional[str]) -> dict:
         """``select``'s session keywords: none on a call without a last attempt (DESIGN 7 v1.697)."""
@@ -360,6 +375,7 @@ class Executor:
         with one ID; and for a return value that is not a mapping of a ``str`` ``text`` and the four
         counts, each an int >= 0 that is not a bool.
         """
+        self._unlimited("call_pair")  # DESIGN 7 v1.792: before any other check
         if not callable(harness):
             raise ValueError(f"harness must be a callable, got {type(harness).__name__}")
         decision = self.router.select_pair(task_name, roots, leaves, flavor,
@@ -508,6 +524,7 @@ class Executor:
         ``depth`` is not None tags each record ``depth``, the sub-agent's depth ``decision.depth + 1``, and a
         caller tag of that name then raises ``ValueError`` (7 v1.691).
         """
+        self._unlimited("call_delegated")  # DESIGN 7 v1.792: before any other check
         if decision.mode != DELEGATE:
             raise ValueError(f"decision mode is {decision.mode!r}: inline work happens in the "
                              f"parent's own call, so there is no hand-off to run")
@@ -577,6 +594,7 @@ class Executor:
         is refused before any ID, and a step that checks an earlier step gives its pinned and fallback ``select``
         the model that answered that step as ``generator_model`` (DESIGN 7 v1.748).
         """
+        self._unlimited("call_workflow")  # DESIGN 7 v1.792: before any other check
         if not isinstance(decision, WorkflowDecision):
             raise ValueError(f"decision must be a WorkflowDecision, got {type(decision).__name__}")
         chosen = decision.chosen
@@ -811,6 +829,12 @@ class Executor:
         order = (decision.primary, *decision.fallbacks)
         attempts: List[Attempt] = []
         moves: List[dict] = []  # DESIGN 7 v1.596: each downgrade move so far, in order
+        throttle = None
+        if self.rate_limiter is not None:  # DESIGN 7 v1.792: the bound, the batch flag and the moves so far
+            prompt = estimate_prompt_tokens(messages) if size is None else size[0]
+            bound = prompt + dict(task.slices.get(decision.slice) or {}).get(
+                "expected_output_tokens", task.expected_output_tokens)
+            throttle = (bound, task.batchable, [])
         scope = None
         if self.ledger is not None:  # DESIGN 7 v1.595: the hold's task, tags and sizes
             out = dict(task.slices.get(decision.slice) or {}).get(
@@ -834,12 +858,13 @@ class Executor:
                 self.monitor.record(self._record(call_id, decision, registry, len(attempts) - 1,
                                                  final, attempt, call_tags, size, entry,
                                                  cascade, escalated, keys, family, moves, pair,
-                                                 pinned_by, policy_label, session_id))
+                                                 pinned_by, policy_label, session_id,
+                                                 None if throttle is None else throttle[2]))
 
         try:
             result = self._entries(task_name, decision, messages, validate, cascades, signals,
                                    procedures, task, registry, call_id, order, attempts, log,
-                                   scope, moves, answered)
+                                   scope, moves, answered, throttle)
         except BudgetExceeded as exc:
             exc.attempts, exc.decision = tuple(attempts), decision
             raise
@@ -898,6 +923,14 @@ class Executor:
                     refused.append(fields)
 
             scope = (task_name, tags, None if size is None else size[0], out, None, note)
+        if self.rate_limiter is not None:  # DESIGN 7 v1.792: as batch, before its hold; shed when refused
+            prompt = estimate_prompt_tokens(messages) if size is None else size[0]
+            bound = prompt + dict(task.slices.get(decision.slice) or {}).get(
+                "expected_output_tokens", task.expected_output_tokens)
+            try:
+                self.rate_limiter.reserve(model_id, bound, batch=True)
+            except RateLimited:
+                return
         try:
             attempt, completion, _ = self._attempt(model_id, messages, task, registry, scope)
         except BudgetExceeded:
@@ -911,8 +944,9 @@ class Executor:
 
     def _entries(self, task_name, decision, messages, validate, cascades, signals, procedures,
                  task, registry, call_id, order, attempts, log, scope, moves,
-                 answered: Optional[List[str]] = None) -> CallResult:
+                 answered: Optional[List[str]] = None, throttle=None) -> CallResult:
         moving = None  # DESIGN 7 v1.596: the last downgrade refusal while the call is moving
+        limited = None  # DESIGN 7 v1.792: the rate limiter's refusal of the last entry tried, or None
         for position, entry in enumerate(order):
             last = position == len(order) - 1
             if moving is not None:
@@ -938,6 +972,15 @@ class Executor:
                         answered.append(entry)
                     return CallResult(call_id, text, entry, tuple(attempts), decision)
                 continue
+            if throttle is not None and entry not in (cascades or {}):  # DESIGN 7 v1.792
+                try:
+                    self.rate_limiter.reserve(entry, throttle[0], batch=throttle[1])
+                except RateLimited as exc:  # no hold, no call, no attempt: move on as after an error
+                    throttle[2].append({"entry": entry, "model": exc.model, "limit": exc.limit,
+                                        "batch": exc.batch})
+                    limited = exc
+                    continue
+                limited = None
             try:
                 result = self._entry(entry, cascades, signals, messages, task, registry, scope,
                                      validate, log, last, call_id, attempts, decision)
@@ -953,6 +996,9 @@ class Executor:
                 return result
         if moving is not None:
             raise moving
+        if limited is not None:  # DESIGN 7 v1.792: the last entry tried was refused
+            limited.attempts, limited.decision = tuple(attempts), decision
+            raise limited
         raise AllModelsFailed(
             f"all {len(attempts)} routed models failed for task {task_name!r}",
             tuple(attempts), decision)
@@ -1150,7 +1196,8 @@ class Executor:
                 cascade=None, escalated: Optional[bool] = None, keys: Optional[dict] = None,
                 family: Optional[str] = None, moves: Optional[List[dict]] = None,
                 pair: Optional[dict] = None, pinned_by: Optional[str] = None,
-                policy_label: Optional[str] = None, session_id: Optional[str] = None) -> dict:
+                policy_label: Optional[str] = None, session_id: Optional[str] = None,
+                throttles: Optional[List[dict]] = None) -> dict:
         model = registry.get(attempt.model) if family is None else None  # None: a closing record
         record = {
             "ts": self.now(),
@@ -1197,6 +1244,9 @@ class Executor:
             record.update(keys)
         if moves:  # DESIGN 8.1 v1.596: the downgrade moves before this record
             record["budget_moves"] = [dict(move) for move in moves]
+        if throttles:  # DESIGN 8.1 v1.792: the rate limiter's refusals before this record
+            record["throttled"] = True
+            record["throttle_moves"] = [dict(move) for move in throttles]
         if size is not None:
             record["prompt_tokens"], record["prompt_tokens_estimated"] = size
         if decision.failure_policy != "none":  # DESIGN 8.1 v1.567: the last key
