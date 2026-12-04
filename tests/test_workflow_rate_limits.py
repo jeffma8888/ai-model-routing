@@ -14,6 +14,10 @@ From row T88 (review iter-692 should-fix 1, test-only) it also runs inside a ste
 a cascade's strong leg refused after its paid cheap leg, a procedure handle's call reserved at its own bound and
 refused, a sliced task's step, callable `step_messages`, a refusal at the first step and a budget refusal, each test
 failing on a hand-made mutant of the path it covers.
+
+From v1.801 (row DOC65, review iter-694 should-fix 1, docs and tests) DESIGN 7's v1.798 sub-bullet states a step's
+bound with its task's own expected output tokens, a step being routed with no slice, where it named a routed
+slice's, which the sliced task's test shows `.call_workflow` never meets.
 """
 
 import dataclasses
@@ -502,7 +506,10 @@ def test_design_changelog_and_status_state_v1_798():
     for said in ("`rate_limiter.reserve(entry, tokens, batch=task.batchable)` before the entry's hold and its "
                  "provider call, `task` the step's own task and `tokens` that step's bound",
                  "its messages' estimated prompt tokens (v1.507), the `prompt_tokens` its `select` and its records "
-                 "read, plus the step task's expected output tokens, its routed slice's when the slice states them",
+                 "read, plus the step task's own expected output tokens, a step being routed with no slice "
+                 "(restated at v1.801, row DOC65, review iter-694 should-fix 1: its `select` and its fallbacks' "
+                 "`select` name none, so its decision's `slice` is None and a slice's `expected_output_tokens` "
+                 "never enters the bound), the size the ledger's hold of the step reads (v1.595)",
                  "a `batchable` step's entries take the batch share while the run's other steps stay online",
                  "A step's cascade entry reserves its legs (v1.794) and its procedure entry each model call of its "
                  "handle (v1.795)",
@@ -539,15 +546,48 @@ def test_design_changelog_and_status_state_v1_798():
                             f"`.call_pair`'s, a `.call_delegated` hand-off's or a `.call_workflow` step's attempt "
                             f"records once a `rate_limiter` has refused one of its entries | v1.792 |") == 1
     status = design.split("\n")[2]
-    assert status.startswith("Status: v1.800, 2026-12-04 (v1.800, ")  # from v1.799 (row BUDGET2c3c) its clause second
+    # v1.798's clause second from v1.799 (row BUDGET2c3c), third from v1.800 (row T89), fourth from v1.801 (row DOC65)
+    assert status.startswith("Status: v1.801, 2026-12-04 (v1.801, ")
     assert status.count("(row BUDGET2c3c); v1.798, spec, code and tests: under a `rate_limiter`, "
                         "`.call_workflow` runs, ") == 1
     assert status.count("raising `RateLimited` with the run so far as `.run` (row BUDGET2c3b); v1.797, spec, code and "
                         "tests: ") == 1
-    assert status.endswith("(row BUDGET2c2c); earlier versions are in CHANGELOG.md)") and status.isascii()
+    assert status.endswith("(row BUDGET2c3a); earlier versions are in CHANGELOG.md)") and status.isascii()
     assert "v1.793, spec, code and tests: " not in status  # v1.793's clause left the line at v1.798
     changelog = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")
-    assert changelog[-3].startswith("- v1.798 (2026-12-04): spec, code and tests (4.6, 7, 8.1, row BUDGET2c, part "
+    assert changelog[-4].startswith("- v1.798 (2026-12-04): spec, code and tests (4.6, 7, 8.1, row BUDGET2c, part "
                                     "BUDGET2c3b). Under a `rate_limiter`, `.call_workflow` runs: ")
-    assert changelog[-3].endswith(" Without a limiter no route, decision, record, README transcript or evidence file "
+    assert changelog[-4].endswith(" Without a limiter no route, decision, record, README transcript or evidence file "
                                   "changes.")
+
+
+def test_design_changelog_and_status_state_v1_801():
+    design = DESIGN.read_text(encoding="utf-8")
+    seven = design[design.index("## 7. Execution with fallback"):design.index("## 8. Monitoring")]
+    [bullet] = [x for x in seven.split("\n") if x.startswith("  - v1.798 workflow steps under a rate limiter (row ")]
+    assert bullet.count("its messages' estimated prompt tokens (v1.507), the `prompt_tokens` its `select` and its "
+                        "records read, plus the step task's own expected output tokens, a step being routed with no "
+                        "slice (restated at v1.801, row DOC65, review iter-694 should-fix 1: its `select` and its "
+                        "fallbacks' `select` name none, so its decision's `slice` is None and a slice's "
+                        "`expected_output_tokens` never enters the bound), the size the ledger's hold of the step reads "
+                        "(v1.595). So each step reserves at its own size and priority: ") == 1
+    assert "routed slice" not in design and "when the slice states them" not in bullet  # the v1.798 words left
+    # `.call_workflow`'s docstring already said its task's expected output at v1.798 (row DOC65 checked it)
+    assert _doc(Executor.call_workflow).count("its messages' estimated prompt tokens plus its task's expected "
+                                              "output, batch when its task is ``batchable``") == 1
+    status = design.split("\n")[2]
+    assert status.startswith("Status: v1.801, 2026-12-04 (v1.801, docs and tests: DESIGN 7's v1.798 sub-bullet states "
+                             "a workflow step's bound as its messages' estimated prompt tokens plus its task's own "
+                             "expected output tokens, a step being routed with no slice (row DOC65); v1.800, docs and "
+                             "tests: ")
+    # v1.796's clause left the line at v1.801, so v1.797's ends it
+    assert "v1.796, spec, code and tests: " not in status and status.isascii()
+    assert status.endswith("a `harness` stays refused (row BUDGET2c3a); earlier versions are in CHANGELOG.md)")
+    changelog = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")
+    assert changelog[-1].startswith("- v1.801 (2026-12-04): docs and tests (7, row DOC65, review iter-694 should-fix "
+                                    "1). DESIGN 7's v1.798 sub-bullet states a workflow step's bound as its messages' "
+                                    "estimated prompt tokens plus its task's own expected output tokens, a step being "
+                                    "routed with no slice, ")
+    assert changelog[-1].endswith(" No code behaviour, route, decision, record, README transcript or evidence file "
+                                  "changes.")
+    assert len(changelog[-1].encode("utf-8")) <= 600 and changelog[-1].isascii()

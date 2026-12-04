@@ -184,17 +184,18 @@ def test_design_changelog_and_status_state_v1_793():
     assert design.count("From 7 v1.793 it also has `.attempts`, `()`, `.decision`, None, and `.throttle_moves`, `()`, "
                         "which `.call` sets on the one it raises (row T86).") == 1  # 4.6's class RateLimited bullet
     status = design.split("\n")[2]
-    assert status.startswith("Status: v1.800, 2026-12-04 (v1.800, ")
+    assert status.startswith("Status: v1.801, 2026-12-04 (v1.801, ")
     assert status.count("(row BUDGET2c2a); v1.793, spec, code and tests: the `RateLimited` that `.call` raises when the "
                         "limiter refuses its last entry tried carries `.throttle_moves`, ") == 0  # left at v1.798
     # v1.792's clause left the line at v1.797 (row BUDGET2c3a), v1.793's at v1.798 (row BUDGET2c3b), v1.794's at
-    # v1.799 (row BUDGET2c3c) and v1.795's at v1.800 (row T89), so v1.796's ends it (review iter-692 nit 1)
+    # v1.799 (row BUDGET2c3c), v1.795's at v1.800 (row T89) and v1.796's at v1.801 (row DOC65), so v1.797's ends it
+    # (review iter-692 nit 1)
     assert "v1.792, spec, code and tests: " not in status and status.isascii()
-    assert status.endswith("(row BUDGET2c2c); earlier versions are in CHANGELOG.md)")
+    assert status.endswith("(row BUDGET2c3a); earlier versions are in CHANGELOG.md)")
     changelog = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")
-    assert changelog[-8].startswith("- v1.793 (2026-12-04): spec, code and tests (4.6, 7, row T86). The `RateLimited` "
+    assert changelog[-9].startswith("- v1.793 (2026-12-04): spec, code and tests (4.6, 7, row T86). The `RateLimited` "
                                     "that `.call` raises when the limiter refuses its last entry tried carries "
                                     "`.throttle_moves`, ")
-    assert changelog[-8].endswith(" No route, decision, record, README transcript or evidence file changes.")
-    assert len(changelog[-8].encode("utf-8")) <= 600 and changelog[-8].isascii()
-    assert changelog[-9].startswith("- v1.792 (2026-12-04): ")
+    assert changelog[-9].endswith(" No route, decision, record, README transcript or evidence file changes.")
+    assert len(changelog[-9].encode("utf-8")) <= 600 and changelog[-9].isascii()
+    assert changelog[-10].startswith("- v1.792 (2026-12-04): ")
