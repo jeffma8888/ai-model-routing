@@ -1084,7 +1084,8 @@ class Executor:
     def _reserve(self, entry: str, model: str, throttle, tokens: Optional[int] = None) -> Optional[RateLimited]:
         """Reserve ``model`` for route entry ``entry`` at the call's bound, or ``tokens`` when given, and its
         batch flag: None when admitted, else the refusal, with no hold, call or attempt, its move appended to
-        the call's ``throttle_moves`` (DESIGN 7 v1.792, v1.794 and v1.795)."""
+        the call's ``throttle_moves`` (DESIGN 7 v1.792, v1.794 and v1.795); from v1.799 a pair's root or leaf
+        for the pair's ID, at that side's tokens."""
         try:
             self.rate_limiter.reserve(model, throttle[0] if tokens is None else tokens, batch=throttle[1])
         except RateLimited as exc:

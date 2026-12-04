@@ -179,7 +179,7 @@ def test_a_refusal_after_an_error_raises_it_and_an_error_after_a_refusal_raises_
     assert (record["model"], record["final"], record["throttled"]) == ("f/b", True, True)
 
 
-# --- 7 v1.797: a harness stays refused ---------------------------------------------------------------------------------
+# --- 7 v1.797, restated at v1.799: a harness meets its own checks ------------------------------------------------------
 
 def test_a_harness_meets_its_own_checks_under_a_limiter_from_v1_799():
     # named test_a_harness_is_refused_under_a_limiter_before_any_other_check until v1.799 (row BUDGET2c3c): from
