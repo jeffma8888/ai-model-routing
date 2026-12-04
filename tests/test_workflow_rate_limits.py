@@ -387,16 +387,19 @@ def test_callable_step_messages_give_each_step_the_bound_of_the_messages_it_retu
         seen.append((step, tuple(result.text for result in results)))
         if step == "extract":
             return [{"role": "user", "content": "a" * 400}]  # 100 tokens
-        return [{"role": "user", "content": "".join(result.text for result in results) * 800}]  # 800 "E"s, 200
+        # extract's text "E" 800 times: 800 characters, 200 tokens
+        return [{"role": "user", "content": "".join(result.text for result in results) * 800}]
 
     limiter = _limiter({"f/small": {"rpm_limit": 10}, "f/large": {"rpm_limit": 10}})
     executor, provider, log = _executor(limiter, router=_router(batchable=True))
     run = executor.call_workflow(executor.router.select_workflow(WF, "cost_effective"), step_messages)
     assert run.routes == PICK and seen == [("extract", ()), ("check", ("E",))]
     assert [len(messages[0]["content"]) for _, messages in provider.calls] == [400, 800]
-    assert limiter.counts("f/small") == {"requests": 1, "tokens": 100 + 200, "batch_requests": 0, "batch_tokens": 0}
-    assert limiter.counts("f/large") == {"requests": 1, "tokens": 200 + 50, "batch_requests": 1,
-                                         "batch_tokens": 200 + 50}
+    extract_bound, check_bound = 100 + 200, 200 + 50  # each step's prompt tokens plus its task's expected output
+    assert limiter.counts("f/small") == {"requests": 1, "tokens": extract_bound, "batch_requests": 0,
+                                         "batch_tokens": 0}
+    assert limiter.counts("f/large") == {"requests": 1, "tokens": check_bound, "batch_requests": 1,
+                                         "batch_tokens": check_bound}
 
 
 def test_a_refusal_at_the_first_step_raises_a_run_with_no_results_and_the_whole_combination():
@@ -418,7 +421,7 @@ def test_a_refusal_at_the_first_step_raises_a_run_with_no_results_and_the_whole_
 
 def test_a_budget_refusal_from_a_step_propagates_unchanged_with_no_run():
     # a refuse budget of 0.001 USD: extract's hold fits and it spends 0.00026, then check's hold on f/large, its 3
-    # prompt and 50 output tokens priced at 5 and 15 per 1M, is 0.000765, which with the spend passes the limit;
+    # prompt and 50 output tokens priced at 5 and 15 per 1M, is 0.000765, and 0.00026 + 0.000765 = 0.001025 > 0.001;
     # mutant: call_workflow's RateLimited handler also takes BudgetExceeded, whose .decision is the step's too
     limiter = _limiter({"f/small": {"rpm_limit": 10}, "f/large": {"rpm_limit": 10}})
     ledger = BudgetLedger([Budget("cap", 0.001, "refuse")])
