@@ -390,7 +390,8 @@ class RateLimiter:
     ``batch_share`` of either, raises ``RateLimited`` and counts nothing, so batch work never takes more
     than its share of a limit in a window and online work keeps the rest. ``from_registry`` builds one from
     the models of a ``Registry`` that state ``rpm_limit`` or ``tpm_limit``, a variant counting in its base's
-    window (4.6 v1.789).
+    window (4.6 v1.789). Each window's tokens, batch requests and batch tokens are running sums, added to as a
+    reservation is counted and taken from as the window prunes it, so no read walks a window (4.6 v1.796).
     """
 
     def __init__(self, limits: Mapping[str, Mapping[str, int]], batch_share: float = 0.5,
@@ -421,6 +422,7 @@ class RateLimiter:
         self._clock = time.monotonic if clock is None else clock
         self._lock = threading.Lock()
         self._window: Dict[str, Deque[Tuple[float, int, bool]]] = {model: deque() for model in copied}
+        self._sums: Dict[str, List[int]] = {model: [0, 0, 0] for model in copied}  # tokens, batch requests, batch tokens
         self._keys: Dict[str, str] = {model: model for model in copied}  # a route ID to its window (v1.789)
 
     @classmethod
@@ -449,19 +451,17 @@ class RateLimiter:
         limiter._keys = keys
         return limiter
 
-    def _current(self, model: str, now: float) -> Deque[Tuple[float, int, bool]]:
-        window = self._window[model]
+    def _totals(self, model: str, now: float) -> Tuple[int, int, int, int]:
+        """The window's requests, tokens, batch requests and batch tokens at ``now``, once it has pruned from its
+        oldest end each reservation that ``now - t < window_s`` leaves out (4.6 v1.786, sums v1.796)."""
+        window, sums = self._window[model], self._sums[model]
         while window and not now - window[0][0] < self._window_s:
-            window.popleft()
-        return window
-
-    @staticmethod
-    def _totals(window) -> Tuple[int, int, int, int]:
-        n = len(window)
-        k = sum(tokens for _, tokens, _ in window)
-        nb = sum(1 for _, _, batch in window if batch)
-        kb = sum(tokens for _, tokens, batch in window if batch)
-        return n, k, nb, kb
+            _, tokens, batch = window.popleft()
+            sums[0] -= tokens
+            if batch:
+                sums[1] -= 1
+                sums[2] -= tokens
+        return len(window), sums[0], sums[1], sums[2]
 
     def reserve(self, model: str, tokens: int, *, batch: bool = False) -> None:
         if not isinstance(model, str):
@@ -478,8 +478,7 @@ class RateLimiter:
         share = self._batch_share
         with self._lock:
             now = self._clock()
-            window = self._current(key, now)
-            n, k, nb, kb = self._totals(window)
+            n, k, nb, kb = self._totals(key, now)
             checks = [("rpm_limit", False, n, 1, rpm), ("tpm_limit", False, k, tokens, tpm)]
             if batch:
                 checks += [("rpm_limit", True, nb, 1, None if rpm is None else share * rpm),
@@ -487,7 +486,12 @@ class RateLimiter:
             for limit, by_share, used, adding, allowed in checks:
                 if allowed is not None and used + adding > allowed:
                     raise RateLimited(model, limit, by_share, used, float(allowed))
-            window.append((now, tokens, batch))
+            self._window[key].append((now, tokens, batch))
+            sums = self._sums[key]
+            sums[0] += tokens
+            if batch:
+                sums[1] += 1
+                sums[2] += tokens
         return None
 
     def counts(self, model: str) -> Dict[str, int]:
@@ -497,5 +501,5 @@ class RateLimiter:
         if key is None:
             raise ValueError(f"no limits for model {model!r}")
         with self._lock:
-            n, k, nb, kb = self._totals(self._current(key, self._clock()))
+            n, k, nb, kb = self._totals(key, self._clock())
         return {"requests": n, "tokens": k, "batch_requests": nb, "batch_tokens": kb}
