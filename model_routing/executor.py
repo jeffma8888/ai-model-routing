@@ -615,7 +615,7 @@ class Executor:
         messages' estimated prompt tokens plus its task's expected output, batch when its task is ``batchable``, a
         refused entry moving the step on; a step whose last entry tried is refused raises that
         :class:`RateLimited`, its ``.run`` the :class:`WorkflowRun` so far, with the step as ``failed_step`` and the
-        refusal as ``error`` (DESIGN 7 v1.798).
+        refusal as ``error`` (DESIGN 7 v1.798), while any other ``RateLimited`` propagates unchanged.
         """
         if not isinstance(decision, WorkflowDecision):
             raise ValueError(f"decision must be a WorkflowDecision, got {type(decision).__name__}")
@@ -756,6 +756,8 @@ class Executor:
                 return WorkflowRun(decision.workflow, run_id, tuple(ran) + routes[len(ran):], tuple(results),
                                    math.fsum(costs), step, exc)
             except RateLimited as exc:  # DESIGN 7 v1.798: raised, not returned, with the run so far
+                if exc.decision is not routed:  # not the step's own refusal: unchanged (review iter-692 must-fix 1)
+                    raise
                 costs.extend(attempt.cost_usd for attempt in exc.attempts)
                 exc.run = WorkflowRun(decision.workflow, run_id, tuple(ran) + routes[len(ran):], tuple(results),
                                       math.fsum(costs), step, exc)

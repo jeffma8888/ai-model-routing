@@ -189,6 +189,35 @@ def test_a_step_whose_every_entry_is_refused_raises_rate_limited_with_the_run_so
         run.run_line(True)
 
 
+@pytest.mark.parametrize("limited", [False, True], ids=["no-limiter", "limiter"])
+def test_a_rate_limited_that_is_not_the_steps_own_refusal_propagates_unchanged(limited):
+    # review iter-692 must-fix 1: one a provider raises, and one a nested run raised with its own run so far
+    roomy = {"f/small": {"rpm_limit": 100}, "f/large": {"rpm_limit": 100}}
+    foreign = RateLimited("x/y", "rpm_limit", False, 1, 1.0)
+
+    def raises(messages):
+        raise foreign
+
+    executor, _, _ = _executor(_limiter(roomy) if limited else None,
+                               {"f/small": SCRIPT["f/small"], "f/large": raises})
+    with pytest.raises(RateLimited) as caught:
+        _run(executor)
+    assert caught.value is foreign
+    assert (foreign.run, foreign.attempts, foreign.decision, foreign.throttle_moves) == (None, (), None, ())
+
+    full = _limiter({"f/small": {"rpm_limit": 1}, "f/large": {"rpm_limit": 1}})
+    full.reserve("f/small", 0)
+    full.reserve("f/large", 0)
+    inner, _, _ = _executor(full)
+    executor, _, _ = _executor(_limiter(roomy) if limited else None,
+                               {"f/small": SCRIPT["f/small"], "f/large": lambda messages: _run(inner)})
+    with pytest.raises(RateLimited) as caught:
+        _run(executor)
+    run = caught.value.run  # the inner run's, refused at its first step, and not the outer run's
+    assert (run.failed_step, run.results, run.cost_usd, run.error) == ("extract", (), 0.0, caught.value)
+    assert caught.value.decision.task == "extract" and caught.value.attempts == ()
+
+
 def test_a_refusal_after_an_error_raises_and_an_error_after_a_refusal_ends_the_run_as_before():
     limiter = _limiter({"f/small": {"rpm_limit": 1}})
     executor, provider, log = _executor(limiter, LARGE_DOWN)
@@ -295,7 +324,7 @@ def test_the_docstrings_name_a_workflow_under_a_limiter():
         "messages' estimated prompt tokens plus its task's expected output, batch when its task is ``batchable``, a "
         "refused entry moving the step on; a step whose last entry tried is refused raises that :class:`RateLimited`, "
         "its ``.run`` the :class:`WorkflowRun` so far, with the step as ``failed_step`` and the refusal as ``error`` "
-        "(DESIGN 7 v1.798).") == 1
+        "(DESIGN 7 v1.798), while any other ``RateLimited`` propagates unchanged.") == 1
     assert _doc(WorkflowRun).count(
         "or from v1.798 the step a rate limiter refused and its :class:`RateLimited`, on the run that "
         "``.call_workflow`` raises it with as its ``.run`` (DESIGN 7 v1.798), else None.") == 1
@@ -327,6 +356,9 @@ def test_design_changelog_and_status_state_v1_798():
                  "`.decision`, the step's routed decision",
                  "and with `.run`, the `WorkflowRun` so far",
                  "`failed_step` the refused step and `error` the `RateLimited` itself",
+                 "Only the step's own refusal gains `.run`, the one whose `.decision` is the step's routed decision: "
+                 "any other `RateLimited` that leaves a step, one a provider, a check, a signal or a monitor raises, "
+                 "a nested `.call_workflow`'s included, propagates unchanged",
                  "The run is raised and not returned",
                  "a caller that writes a run line (v1.710) for each returned run writes none for a throttled one",
                  "`WorkflowRun.error` is annotated `Optional[Exception]`",
