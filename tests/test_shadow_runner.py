@@ -97,10 +97,10 @@ def attempts(records):
 
 def test_shadow_runner_is_the_last_positional_parameter_and_defaults_to_none():
     params = list(inspect.signature(Executor).parameters.values())
-    # 7 v1.704: then the keyword-only max_sessions (review iter-565 nit 3)
-    assert [p.name for p in params[-4:-1]] == ["ledger", "random", "shadow_runner"]
-    assert params[-2].kind is inspect.Parameter.POSITIONAL_OR_KEYWORD and params[-2].default is None
-    assert params[-1].name == "max_sessions"
+    # 7 v1.704 and v1.792: then the keyword-only max_sessions (review iter-565 nit 3) and rate_limiter
+    assert [p.name for p in params[-5:-2]] == ["ledger", "random", "shadow_runner"]
+    assert params[-3].kind is inspect.Parameter.POSITIONAL_OR_KEYWORD and params[-3].default is None
+    assert [p.name for p in params[-2:]] == ["max_sessions", "rate_limiter"]
 
 
 @pytest.mark.parametrize("value", [0.5, "submit", object(), [print]])
