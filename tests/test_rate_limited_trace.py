@@ -153,18 +153,20 @@ def test_design_changelog_and_status_state_v1_793():
     # from v1.795 (row BUDGET2c2b) third from last, before v1.794's and v1.795's, its Status clause third; from v1.797
     # (row BUDGET2c3a) fourth from last, before v1.797's too, its Status clause last on the line; from v1.798 (row
     # BUDGET2c3b) fifth from last, before v1.798's too, its Status clause off the line, its CHANGELOG line staying;
-    # from v1.799 (row BUDGET2c3c) sixth from last, before v1.799's too
+    # from v1.799 (row BUDGET2c3c) sixth from last, before v1.799's too; from v1.800 (row T89) seventh, before
+    # v1.800's too
     design = DESIGN.read_text(encoding="utf-8")
     seven = design[design.index("## 7. Execution with fallback"):design.index("## 8. Monitoring")]
     lines = seven.rstrip("\n").split("\n")
-    last = lines[-6]
+    last = lines[-7]
     assert last.startswith("  - v1.793 a call refused whole (row T86, review iter-685 should-fix 4 and nit 5): ")
-    assert lines[-7].startswith("  - Tests (tests/test_executor_rate_limits.py): ")  # v1.792's sub-bullets end before it
-    assert lines[-5].startswith("  - v1.794 a cascade under a rate limiter (row BUDGET2c2a, ")
-    assert lines[-4].startswith("  - v1.795 procedures under a rate limiter (row BUDGET2c2b, ")
-    assert lines[-3].startswith("  - v1.797 a hand-off under a rate limiter (row BUDGET2c3a, ")
-    assert lines[-2].startswith("  - v1.798 workflow steps under a rate limiter (row BUDGET2c3b, ")
-    assert lines[-1].startswith("  - v1.799 pairs under a rate limiter (row BUDGET2c3c, ")
+    assert lines[-8].startswith("  - Tests (tests/test_executor_rate_limits.py): ")  # v1.792's sub-bullets end before it
+    assert lines[-6].startswith("  - v1.794 a cascade under a rate limiter (row BUDGET2c2a, ")
+    assert lines[-5].startswith("  - v1.795 procedures under a rate limiter (row BUDGET2c2b, ")
+    assert lines[-4].startswith("  - v1.797 a hand-off under a rate limiter (row BUDGET2c3a, ")
+    assert lines[-3].startswith("  - v1.798 workflow steps under a rate limiter (row BUDGET2c3b, ")
+    assert lines[-2].startswith("  - v1.799 pairs under a rate limiter (row BUDGET2c3c, ")
+    assert lines[-1].startswith("  - v1.800 a pair route under a limiter and a budget (row T89, ")
     for said in ("also carries `.throttle_moves`, a tuple of `{\"entry\", \"model\", \"limit\", \"batch\"}` dicts, one "
                  "per entry the limiter refused in the call, in order, the raised refusal's own last",
                  "Each dict is a copy, so changing one changes no record's `throttle_moves` (8.1 v1.792).",
@@ -182,17 +184,17 @@ def test_design_changelog_and_status_state_v1_793():
     assert design.count("From 7 v1.793 it also has `.attempts`, `()`, `.decision`, None, and `.throttle_moves`, `()`, "
                         "which `.call` sets on the one it raises (row T86).") == 1  # 4.6's class RateLimited bullet
     status = design.split("\n")[2]
-    assert status.startswith("Status: v1.799, 2026-12-04 (v1.799, ")
+    assert status.startswith("Status: v1.800, 2026-12-04 (v1.800, ")
     assert status.count("(row BUDGET2c2a); v1.793, spec, code and tests: the `RateLimited` that `.call` raises when the "
                         "limiter refuses its last entry tried carries `.throttle_moves`, ") == 0  # left at v1.798
     # v1.792's clause left the line at v1.797 (row BUDGET2c3a), v1.793's at v1.798 (row BUDGET2c3b) and v1.794's at
     # v1.799 (row BUDGET2c3c), so v1.795's ends it (review iter-692 nit 1)
     assert "v1.792, spec, code and tests: " not in status and status.isascii()
-    assert status.endswith("(row BUDGET2c2b); earlier versions are in CHANGELOG.md)")
+    assert status.endswith("(row BUDGET2c2c); earlier versions are in CHANGELOG.md)")
     changelog = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")
-    assert changelog[-7].startswith("- v1.793 (2026-12-04): spec, code and tests (4.6, 7, row T86). The `RateLimited` "
+    assert changelog[-8].startswith("- v1.793 (2026-12-04): spec, code and tests (4.6, 7, row T86). The `RateLimited` "
                                     "that `.call` raises when the limiter refuses its last entry tried carries "
                                     "`.throttle_moves`, ")
-    assert changelog[-7].endswith(" No route, decision, record, README transcript or evidence file changes.")
-    assert len(changelog[-7].encode("utf-8")) <= 600 and changelog[-7].isascii()
-    assert changelog[-8].startswith("- v1.792 (2026-12-04): ")
+    assert changelog[-8].endswith(" No route, decision, record, README transcript or evidence file changes.")
+    assert len(changelog[-8].encode("utf-8")) <= 600 and changelog[-8].isascii()
+    assert changelog[-9].startswith("- v1.792 (2026-12-04): ")

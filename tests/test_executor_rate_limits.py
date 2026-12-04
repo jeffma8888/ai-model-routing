@@ -294,12 +294,13 @@ def test_design_changelog_and_status_state_v1_792():
     # from v1.793 (row T86) its seventh sub-bullet is v1.793's, from v1.794 (row BUDGET2c2a) its eighth v1.794's, and
     # from v1.795 (row BUDGET2c2b) its ninth v1.795's, from v1.797 (row BUDGET2c3a) its tenth v1.797's, and from
     # v1.798 (row BUDGET2c3b) its eleventh, v1.798's, ends 7; its Status clause left the line at v1.797 and its
-    # CHANGELOG line is seventh from last, eighth from v1.799 (row BUDGET2c3c)
+    # CHANGELOG line is seventh from last, eighth from v1.799 (row BUDGET2c3c); from v1.800 (row T89) its thirteenth,
+    # v1.800's, ends 7 and its CHANGELOG line is ninth from last
     design = DESIGN.read_text(encoding="utf-8")
     seven = design[design.index("## 7. Execution with fallback"):design.index("## 8. Monitoring")]
     lines = seven.rstrip("\n").split("\n")
     [head] = [x for x in lines if x.startswith("- v1.792 a rate limiter on `.call` (row BUDGET2c1, ")]
-    assert lines.index(head) == len(lines) - 13  # its twelve sub-bullets end 7, v1.799's last
+    assert lines.index(head) == len(lines) - 14  # its thirteen sub-bullets end 7, v1.800's last
     for said in ("`rate_limiter=None`, None or a `RateLimiter`",
                  "`rate_limiter.reserve(entry, tokens, batch=task.batchable)`, before the ledger's hold"):
         assert head.count(said) == 1, said
@@ -333,9 +334,9 @@ def test_design_changelog_and_status_state_v1_792():
     assert [r.split(" | ")[0] for r in rows[at + 1:at + 4]] == ["| `throttled`", "| `throttle_moves`",
                                                                 "| `prompt_tokens`"]
     status = design.split("\n")[2]
-    assert status.startswith("Status: v1.799, 2026-12-04 (v1.799, ")
+    assert status.startswith("Status: v1.800, 2026-12-04 (v1.800, ")
     # v1.792's clause left the line at v1.797 (row BUDGET2c3a), its CHANGELOG line staying
     assert status.count("v1.792, spec, code and tests: `Executor` gains a keyword-only `rate_limiter`, ") == 0
-    assert status.endswith("(row BUDGET2c2b); earlier versions are in CHANGELOG.md)")  # the oldest clause kept ends it
-    last = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")[-8]
+    assert status.endswith("(row BUDGET2c2c); earlier versions are in CHANGELOG.md)")  # the oldest clause kept ends it
+    last = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")[-9]
     assert last.startswith("- v1.792 (2026-12-04): spec, code and tests (7, 8.1, row BUDGET2c, part BUDGET2c1). ")

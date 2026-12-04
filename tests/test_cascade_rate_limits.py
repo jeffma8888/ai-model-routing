@@ -302,8 +302,9 @@ def test_design_changelog_and_status_state_v1_794():
     design = DESIGN.read_text(encoding="utf-8")
     seven = design[design.index("## 7. Execution with fallback"):design.index("## 8. Monitoring")]
     # from v1.795 (row BUDGET2c2b) v1.795's sub-bullet follows it, from v1.797 (row BUDGET2c3a) v1.797's, from
-    # v1.798 (row BUDGET2c3b) v1.798's, and from v1.799 (row BUDGET2c3c) v1.799's ends 7
-    last = seven.rstrip("\n").split("\n")[-5]
+    # v1.798 (row BUDGET2c3b) v1.798's, from v1.799 (row BUDGET2c3c) v1.799's, and from v1.800 (row T89) v1.800's
+    # ends 7
+    last = seven.rstrip("\n").split("\n")[-6]
     assert last.startswith("  - v1.794 a cascade under a rate limiter (row BUDGET2c2a, the first part of row "
                            "BUDGET2c2; "
                            "review iter-685 nits 2, 3, 4 and 7): ")
@@ -326,18 +327,19 @@ def test_design_changelog_and_status_state_v1_794():
     assert refused.count("and `procedures` alone at v1.794 (`a rate_limiter cannot run with procedures in this "
                          "version`), and refuses neither from v1.795") == 1
     status = design.split("\n")[2]
-    assert status.startswith("Status: v1.799, 2026-12-04 (v1.799, ")  # from v1.795 (row BUDGET2c2b) its clause second
+    assert status.startswith("Status: v1.800, 2026-12-04 (v1.800, ")  # from v1.795 (row BUDGET2c2b) its clause second
     # v1.794's clause left the line at v1.799 (row BUDGET2c3c), its CHANGELOG line staying
     assert status.count("(row BUDGET2c2b); v1.794, spec, code and tests: under a `rate_limiter`, `.call` takes "
                         "`signals`, ") == 0
-    # v1.793's clause left the line at v1.798 (row BUDGET2c3b), and v1.794's at v1.799, so v1.795's ends it
+    # v1.793's clause left the line at v1.798 (row BUDGET2c3b), v1.794's at v1.799 and v1.795's at v1.800 (row T89),
+    # so v1.796's ends it
     assert status.count("(row BUDGET2c2a); v1.793, spec, code and tests: ") == 0
-    assert status.endswith("(row BUDGET2c2b); earlier versions are in CHANGELOG.md)") and status.isascii()
+    assert status.endswith("(row BUDGET2c2c); earlier versions are in CHANGELOG.md)") and status.isascii()
     assert "(row BUDGET2b); earlier versions" not in status  # v1.789's clause dropped
     changelog = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")
-    assert changelog[-6].startswith("- v1.794 (2026-12-04): spec, code and tests (7, row BUDGET2c, part BUDGET2c2a). "
+    assert changelog[-7].startswith("- v1.794 (2026-12-04): spec, code and tests (7, row BUDGET2c, part BUDGET2c2a). "
                                     "Under a `rate_limiter`, `.call` takes `signals`: ")
-    assert changelog[-6].endswith(" Without a limiter no route, decision, record, README transcript or evidence file "
+    assert changelog[-7].endswith(" Without a limiter no route, decision, record, README transcript or evidence file "
                                   "changes.")
-    assert len(changelog[-6].encode("utf-8")) <= 600 and changelog[-6].isascii()
-    assert changelog[-7].startswith("- v1.793 (2026-12-04): ")
+    assert len(changelog[-7].encode("utf-8")) <= 600 and changelog[-7].isascii()
+    assert changelog[-8].startswith("- v1.793 (2026-12-04): ")

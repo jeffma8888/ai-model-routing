@@ -247,7 +247,8 @@ def test_design_changelog_and_status_state_v1_797():
     design = DESIGN.read_text(encoding="utf-8")
     seven = design[design.index("## 7. Execution with fallback"):design.index("## 8. Monitoring")]
     lines = seven.rstrip("\n").split("\n")
-    last = lines[-3]  # v1.798's sub-bullet (row BUDGET2c3b) follows it, and from v1.799 (row BUDGET2c3c) v1.799's ends 7
+    last = lines[-4]  # v1.798's (row BUDGET2c3b) and v1.799's (row BUDGET2c3c) sub-bullets follow it, and from
+    # v1.800 (row T89) v1.800's ends 7
     assert last.startswith("  - v1.797 a hand-off under a rate limiter (row BUDGET2c3a, the first part of row "
                            "BUDGET2c3): `.call_delegated` on an executor with a limiter runs a decision given no "
                            "`harness`, ")
@@ -283,15 +284,15 @@ def test_design_changelog_and_status_state_v1_797():
                             f"`.call_pair`'s, a `.call_delegated` hand-off's or a `.call_workflow` step's attempt "
                             f"records once a `rate_limiter` has refused one of its entries | v1.792 |") == 1
     status = design.split("\n")[2]
-    assert status.startswith("Status: v1.799, 2026-12-04 (v1.799, ")  # from v1.798 (row BUDGET2c3b) its clause second
+    assert status.startswith("Status: v1.800, 2026-12-04 (v1.800, ")  # from v1.798 (row BUDGET2c3b) its clause second
     assert status.count("(row BUDGET2c3b); v1.797, spec, code and tests: under a `rate_limiter`, "
                         "`.call_delegated` runs a decision given no `harness`, ") == 1
     assert status.count("a `harness` stays refused (row BUDGET2c3a); v1.796, spec, code and tests: ") == 1
-    assert status.endswith("(row BUDGET2c2b); earlier versions are in CHANGELOG.md)") and status.isascii()
+    assert status.endswith("(row BUDGET2c2c); earlier versions are in CHANGELOG.md)") and status.isascii()
     assert "v1.792, spec, code and tests: " not in status  # v1.792's clause left the line at v1.797
     changelog = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")
-    assert changelog[-3].startswith("- v1.797 (2026-12-04): spec, code and tests (7, 8.1, row BUDGET2c, part "
+    assert changelog[-4].startswith("- v1.797 (2026-12-04): spec, code and tests (7, 8.1, row BUDGET2c, part "
                                     "BUDGET2c3a). Under a `rate_limiter`, `.call_delegated` runs a decision given no "
                                     "`harness`: ")
-    assert changelog[-3].endswith(" Without a limiter no route, decision, record, README transcript or evidence file "
+    assert changelog[-4].endswith(" Without a limiter no route, decision, record, README transcript or evidence file "
                                   "changes.")
