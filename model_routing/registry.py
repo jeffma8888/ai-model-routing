@@ -250,7 +250,8 @@ class Model:
     ``batch_price_in`` and ``batch_price_out`` are USD per 1M tokens its vendor charges a call sent to its batch
     endpoint, both set or neither, ``None`` meaning not stated, read only by ``cost(..., batch=True)`` (4.1 v1.765).
     ``rpm_limit`` and ``tpm_limit`` are the requests and tokens per window the caller's account may send it,
-    each ``None`` or an int from 1 to 2**53, read only by ``RateLimiter.from_registry`` (4.1 v1.789).
+    each ``None`` or an int from 1 to 2**53, and read,
+    beside the checks of ``Model`` and ``Registry``, only by ``RateLimiter.from_registry`` (4.1 v1.789).
     """
 
     id: str
@@ -583,7 +584,7 @@ def _check_variant(model: "Model", by_id: Mapping[str, "Model"]) -> None:
                          "deployment and base_model")
     limits = [f"{name} {getattr(model, name)!r} (its base's {getattr(base, name)!r})"
               for name in _RATE_LIMITS if getattr(model, name) != getattr(base, name)]
-    if limits:  # DESIGN 4.1 v1.789: its provider counts a variant's calls as its base model's
+    if limits:  # DESIGN 4.1 v1.789: the library assumes its provider counts a variant's calls as its base model's
         raise ValueError(f"variant {model.id!r} differs from its base model {base.id!r} in "
                          f"{', '.join(limits)}; a variant has its base's rate limits")
 

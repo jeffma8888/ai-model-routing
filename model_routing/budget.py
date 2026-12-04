@@ -421,23 +421,23 @@ class RateLimiter:
     def from_registry(cls, registry: Registry, batch_share: float = 0.5, window_s: float = 60.0,
                       clock=None) -> "RateLimiter":
         """A limiter at the limits of each model of ``registry`` that states either, a variant counting in
-        the one window of its ``base_id``, since its provider counts both as one model's calls (4.6 v1.789)."""
+        the one window of its ``base_id``, as the library assumes its provider counts both as one model's calls
+        (4.6 v1.789). Every model of a ``base_id`` states the limits of its first, ``{}`` for none (4.6 v1.790)."""
         if not isinstance(registry, Registry):
             raise ValueError(f"registry must be a Registry, got {type(registry).__name__}")
         limits: Dict[str, Dict[str, int]] = {}
-        first: Dict[str, str] = {}
+        first: Dict[str, Tuple[str, Dict[str, int]]] = {}  # a base_id to its first model and that model's limits
         keys: Dict[str, str] = {}
         for model in registry.models:
             row = {name: getattr(model, name) for name in RATE_LIMIT_KEYS if getattr(model, name) is not None}
-            if not row:
-                continue
             key = model.base_id
-            if key in limits and limits[key] != row:
-                raise ValueError(f"{first[key]!r} and {model.id!r} count in the one window of {key!r} but state "
-                                 f"different limits, {limits[key]!r} and {row!r}")
-            limits.setdefault(key, row)
-            first.setdefault(key, model.id)
-            keys[model.id] = key
+            first_id, first_row = first.setdefault(key, (model.id, row))
+            if first_row != row:  # one that states neither, `{}`, differs from one that states either (v1.790)
+                raise ValueError(f"{first_id!r} and {model.id!r} count in the one window of {key!r} but state "
+                                 f"different limits, {first_row!r} and {row!r}")
+            if row:
+                limits[key] = row
+                keys[model.id] = key
         limiter = cls(limits, batch_share=batch_share, window_s=window_s, clock=clock)
         limiter._keys = keys
         return limiter
