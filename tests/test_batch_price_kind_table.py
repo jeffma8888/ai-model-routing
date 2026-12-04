@@ -275,10 +275,10 @@ def test_v1_778s_clause_left_the_status_line_and_its_changelog_line_stays():
     # named test_the_status_line_and_changelog_lead_with_v1_778 until v1.784 (row DOC64, review iter-674 nit 2): the
     # clause led the line at v1.778, was second from v1.779 (row BATCH1h) and left it at v1.783 (row P3h), the sixth
     status = DESIGN.read_text(encoding="utf-8").split("\n")[2]
-    assert status.startswith("Status: v1.787, 2026-12-03 (v1.787, ")
+    assert status.startswith("Status: v1.788, 2026-12-03 (v1.788, ")
     assert "; v1.778, " not in status and "(row BATCH1i)" not in status
-    assert status.endswith("(row P3h); earlier versions are in CHANGELOG.md)")  # from v1.787 v1.783's clause is last
-    assert CHANGELOG.read_text(encoding="utf-8").split("\n")[-11].startswith(  # one further each from v1.781 (row P3f),
-        # v1.782 (row P3g), v1.783 (row P3h), v1.784 (row DOC64), v1.785 (row BATCH1f), v1.786 (row BUDGET2a) and
-        # v1.787 (row T80)
+    assert status.endswith("(row DOC64); earlier versions are in CHANGELOG.md)")  # from v1.788 v1.784's clause is last
+    assert CHANGELOG.read_text(encoding="utf-8").split("\n")[-12].startswith(  # one further each from v1.781 (row P3f),
+        # v1.782 (row P3g), v1.783 (row P3h), v1.784 (row DOC64), v1.785 (row BATCH1f), v1.786 (row BUDGET2a),
+        # v1.787 (row T80) and v1.788 (row T81)
         "- v1.778 (2026-12-03): spec, code and tests (9, 10, row BATCH1i). On a `batchable` task under `cost_effective`, ")

@@ -1,6 +1,8 @@
 """DESIGN 4.6 v1.787 (row T80, review iter-677 should-fix 1 and 2, nits 1, 2 and 9): `RateLimiter` compares an
 `int` share or window as it is, holds each limit to 2**53, reads no clock for a model it has no limits for, and
-`.counts` refuses a model that is not a `str` with `ValueError`. Every test runs on a fake clock."""
+`.counts` refuses a model that is not a `str` with `ValueError`. v1.788 (row T81, review iter-678 should-fix 1 and 2,
+nits 1, 2 and 4) restates the sub-bullet: the narrowing, v1.786's overflow, a batch `.allowed` and the clock.
+Every test that reserves or counts runs on a fake clock; the construction and document tests read none."""
 
 import time
 from pathlib import Path
@@ -75,6 +77,19 @@ def test_a_limit_of_2_53_refuses_with_an_exact_float_allowed():
     assert info.value.allowed == 2.0**53 and int(info.value.allowed) == 2**53
 
 
+def test_a_batch_refusal_allowed_is_the_rounded_share_of_the_limit():
+    # review iter-678 nit 1: only an online refusal's `.allowed` is the limit exactly
+    rl = RateLimiter({"v/a": {"tpm_limit": 3}}, batch_share=0.1, clock=Clock())
+    with pytest.raises(RateLimited) as info:
+        rl.reserve("v/a", 1, batch=True)
+    assert (info.value.limit, info.value.batch, info.value.used) == ("tpm_limit", True, 0)
+    assert info.value.allowed == 0.1 * 3 and info.value.allowed != 0.3 and isinstance(info.value.allowed, float)
+    rl.reserve("v/a", 3)
+    with pytest.raises(RateLimited) as info:
+        rl.reserve("v/a", 1)
+    assert (info.value.batch, info.value.used, info.value.allowed) == (False, 3, 3.0)
+
+
 def test_a_reservation_far_past_a_limit_refuses_without_overflow():
     rl = RateLimiter({"v/a": {"tpm_limit": 10}}, clock=Clock())
     with pytest.raises(RateLimited) as info:
@@ -120,6 +135,17 @@ def test_a_clock_that_goes_back_may_count_what_the_window_leaves_out():
     assert rl.counts("v/a")["requests"] == 2  # `now - t < window_s` holds only the reservation at 100
 
 
+def test_a_clock_that_goes_back_may_omit_what_the_window_holds():
+    # review iter-678 nit 2: a reservation pruned at a later read stays gone when the clock returns
+    clock = Clock(20.0)
+    rl = RateLimiter({"v/a": {"rpm_limit": 10}}, window_s=60, clock=clock)
+    rl.reserve("v/a", 1)
+    clock.t = 100.0
+    assert rl.counts("v/a")["requests"] == 0
+    clock.t = 30.0
+    assert rl.counts("v/a")["requests"] == 0  # `now - t < window_s` holds the reservation at 20
+
+
 def test_design_states_v1_787_and_the_v1_600_line_names_the_limiter():
     design = (ROOT / "DESIGN.md").read_text(encoding="utf-8")
     four6 = design.split("### 4.6 Budgets", 1)[1].split("\n### ", 1)[0]
@@ -131,6 +157,22 @@ def test_design_states_v1_787_and_the_v1_600_line_names_the_limiter():
                  "without the lock or a clock read",
                  "`.counts(model)` raises `ValueError` for a `model` that is not a `str`"):
         assert mine.count(said) == 1, said
+    assert mine.startswith("  - v1.787 number checks (row T80, review iter-677 should-fix 1, nits 1, 2 and 9; restated "
+                           "at v1.788, row T81, review iter-678 should-fix 1 and 2, nits 1 and 2): ")
+    for said in ("else `ValueError`, so a limit above 2**53, which v1.786 accepted, is refused; ",  # should-fix 1
+                 "at v1.786 a limit of 10**400 raised `OverflowError` at any refusal and, with a `float` "
+                 "`batch_share`, at every batch reservation, admitted or not.",  # should-fix 2
+                 "so an online refusal's `.allowed` is the limit exactly, while a batch one's is "
+                 "`batch_share * limit` as a `float` rounds it (`batch_share=0.1` and `tpm_limit=3` give "
+                 "`0.1 * 3`, 0.30000000000000004)",  # nit 1
+                 "it may count a reservation that `now - t < window_s` leaves out, or omit one it holds that a later "
+                 "read pruned"):  # nit 2
+        assert mine.count(said) == 1, said
+    for gone in ("`.allowed` holds the limit exactly", "raised `OverflowError` at a refusal."):
+        assert gone not in four6, gone
+    assert repr(0.1 * 3) == "0.30000000000000004"
+    [ctor] = [x for x in lines if x.startswith("  - `class RateLimiter(limits, batch_share=0.5, window_s=60.0, ")]
+    assert ctor.count("each an `int` >= 1 that is not a `bool` (from v1.787 at most 2**53, below); ") == 1
     at = lines.index(mine)
     assert lines[at - 1].startswith("  - Not in this version: the registry's `rpm_limit` and `tpm_limit` (row BUDGET2b)")
     assert four6.count("- Not in this version: request and token limits per route (row BUDGET2, which v1.786's "
@@ -139,12 +181,27 @@ def test_design_states_v1_787_and_the_v1_600_line_names_the_limiter():
     assert mine.isascii() and "\u2014" not in mine and "\u2013" not in mine
 
 
-def test_the_changelog_ends_with_v1_787_and_the_status_line_leads_with_it():
+def test_the_changelog_holds_v1_787_and_the_status_line_keeps_its_clause():
     changelog = (ROOT / "CHANGELOG.md").read_text(encoding="utf-8").rstrip("\n").split("\n")
-    assert changelog[-1].startswith("- v1.787 (2026-12-03): spec, code and tests (4.6, row T80). ")
-    assert changelog[-2].startswith("- v1.786 (2026-12-03): spec, code and tests (4.6, row BUDGET2a). ")
+    assert changelog[-2].startswith("- v1.787 (2026-12-03): spec, code and tests (4.6, row T80). ")  # v1.788 follows
+    assert changelog[-3].startswith("- v1.786 (2026-12-03): spec, code and tests (4.6, row BUDGET2a). ")
+    assert len(changelog[-2].encode("utf-8")) <= 600 and changelog[-2].isascii()
+    status = (ROOT / "DESIGN.md").read_text(encoding="utf-8").split("\n")[2]
+    assert status.count("(row T81); v1.787, spec, code and tests: `RateLimiter` takes an `int` ") == 1
+    assert status.count("(row T80); v1.786, spec, code and tests: `RateLimiter` holds each route ") == 1
+
+
+def test_the_changelog_ends_with_v1_788_and_the_status_line_leads_with_it():
+    changelog = (ROOT / "CHANGELOG.md").read_text(encoding="utf-8").rstrip("\n").split("\n")
+    assert changelog[-1].startswith("- v1.788 (2026-12-03): docs and tests (4.6, row T81). DESIGN 4.6's v1.787 "
+                                    "sub-bullet states that a limit above 2**53, which v1.786 accepted, is refused; ")
+    assert changelog[-1].endswith(" No code behaviour, route, decision, record, README transcript or evidence file "
+                                  "changes.")
     assert len(changelog[-1].encode("utf-8")) <= 600 and changelog[-1].isascii()
     status = (ROOT / "DESIGN.md").read_text(encoding="utf-8").split("\n")[2]
-    assert status.startswith("Status: v1.787, 2026-12-03 (v1.787, spec, code and tests: `RateLimiter` takes an `int` ")
-    assert status.count("(row T80); v1.786, spec, code and tests: `RateLimiter` holds each route ") == 1
-    assert status.endswith("(row P3h); earlier versions are in CHANGELOG.md)") and "; v1.782, " not in status
+    assert status.startswith("Status: v1.788, 2026-12-03 (v1.788, docs and tests: DESIGN 4.6 states that a limit "
+                             "above 2**53, which v1.786 accepted, is refused, ")
+    assert status.count("(row T81); v1.787, ") == 1
+    # v1.783's clause left the line at v1.788 (row T81), so v1.784's ends it
+    assert status.endswith("fixes three wordings of v1.782 (row DOC64); earlier versions are in CHANGELOG.md)")
+    assert "; v1.783, " not in status and "(row P3h)" not in status and status.isascii()

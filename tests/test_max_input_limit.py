@@ -114,7 +114,9 @@ def test_the_status_line_holds_v1_784_second_and_the_changelog_its_line():
     # named test_the_status_line_and_changelog_lead_with_v1_784 until v1.785 (row BATCH1f), whose clause leads
     status = DESIGN.read_text(encoding="utf-8").split("\n")[2]
     assert status.count("(row BATCH1f); v1.784, docs and tests: ") == 1
-    assert status.count("(row DOC64); v1.783, ") == 1 and "; v1.779, " not in status and status.isascii()
+    # v1.784's clause is last from v1.788 (row T81), when v1.783's left the line
+    assert status.endswith("(row DOC64); earlier versions are in CHANGELOG.md)") and "; v1.783, " not in status
+    assert "; v1.779, " not in status and status.isascii()
     changelog = CHANGELOG.read_text(encoding="utf-8").splitlines()
-    assert changelog[-4].startswith("- v1.784 (2026-12-03): docs and tests (9, row DOC64). ")
-    assert changelog[-4].isascii() and len(changelog[-4].encode("utf-8")) <= 600
+    assert changelog[-5].startswith("- v1.784 (2026-12-03): docs and tests (9, row DOC64). ")
+    assert changelog[-5].isascii() and len(changelog[-5].encode("utf-8")) <= 600

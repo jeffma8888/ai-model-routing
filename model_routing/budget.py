@@ -345,7 +345,7 @@ def load_budgets(path: Union[str, Path]) -> Tuple[Budget, ...]:
 
 
 RATE_LIMIT_KEYS = ("rpm_limit", "tpm_limit")
-MAX_RATE_LIMIT = 2 ** 53  # a limit, and batch_share times it, is a float with no overflow and no lost digit (v1.787)
+MAX_RATE_LIMIT = 2 ** 53  # a limit is a float with no lost digit, and batch_share times it cannot overflow (v1.787)
 
 
 class RateLimited(Exception):
