@@ -16,8 +16,8 @@ from pathlib import Path
 
 import pytest
 
-from model_routing import (AllModelsFailed, Budget, BudgetLedger, Completion, Executor, FakeProvider, Model,
-                           Procedure, ProcedureResult, ProviderError, RateLimited, RateLimiter, Registry, Router,
+from model_routing import (AllModelsFailed, Budget, BudgetExceeded, BudgetLedger, Completion, Executor, FakeProvider,
+                           Model, Procedure, ProcedureResult, ProviderError, RateLimited, RateLimiter, Registry, Router,
                            Stats, Task, estimate_prompt_tokens)
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -176,6 +176,47 @@ def test_a_refused_entry_holds_nothing_on_the_ledger():
     assert [model for model, _ in provider.calls] == ["f/b"]
 
 
+def test_a_reservation_the_ledger_then_refuses_stays_in_its_window():
+    # review iter-685 should-fix 3: the limiter reserves before the ledger's hold and has no release
+    limiter = _limiter({"f/a": {"rpm_limit": 100}})
+    ledger = BudgetLedger([Budget("none", 1e-9, "refuse")])
+    executor, provider, _ = _executor(limiter, ledger=ledger)
+    with pytest.raises(BudgetExceeded) as caught:
+        _call(executor)
+    assert caught.value.model == "f/a" and provider.calls == []
+    assert limiter.counts("f/a") == {"requests": 1, "tokens": BOUND, "batch_requests": 0, "batch_tokens": 0}
+
+
+def test_a_throttle_after_a_downgrade_move_ends_the_move_as_a_provider_error_does():
+    # review iter-685 should-fix 1: g/p and g/f clear the bar, g/w is a fallback under it; under cost_blind they route
+    # in that order, and a downgrade budget of 0.001 refuses g/p's hold (0.02) and g/f's (0.01) but not g/w's (0.0002)
+    models = [Model("g/p", "gp", 10.0, 50.0, 100_000), Model("g/f", "gf", 5.0, 25.0, 100_000),
+              Model("g/w", "gw", 0.1, 0.5, 100_000)]
+    stats = Stats()
+    for model, wins in (("g/p", 98), ("g/f", 95), ("g/w", 60)):
+        stats.add("m", model, wins, 100)
+    router = Router(Registry(models), {"m": Task("m", 0.8, fallback_below_bar=True)}, stats)
+
+    def run(limiter):
+        log = Log()
+        provider = FakeProvider({m.id: _ok for m in models})
+        executor = Executor(router, provider, monitor=log, ledger=BudgetLedger([Budget("d", 0.001, "downgrade")]),
+                            rate_limiter=limiter)
+        return executor.call("m", MESSAGES, flavor="cost_blind", prompt_tokens=SIZE), log, provider
+
+    with pytest.raises(BudgetExceeded) as caught:  # the ledger alone: the move never lands under the bar
+        run(None)
+    assert caught.value.model == "g/f"
+    limiter = _limiter({"g/f": {"rpm_limit": 1}})
+    limiter.reserve("g/f", 0)
+    result, log, provider = run(limiter)
+    assert result.model == "g/w" and [m for m, _ in provider.calls] == ["g/w"]
+    record = log.records[-1]
+    assert (record["model"], record["below_bar_fallback"]) == ("g/w", True)
+    assert record["budget_moves"] == [{"entry": "g/p", "model": "g/p", "budget": "d"}]
+    assert record["throttle_moves"] == [{"entry": "g/f", "model": "g/f", "limit": "rpm_limit", "batch": False}]
+
+
 # --- 7 v1.792: shadows reserve as batch and are shed -------------------------------------------------------------------
 
 def test_a_shadow_reserves_as_batch_and_is_shed_when_refused():
@@ -215,23 +256,39 @@ def test_signals_procedures_and_the_other_call_methods_are_refused_under_a_limit
 
 # --- 7 v1.792: unchanged without a limiter -----------------------------------------------------------------------------
 
-def _run(limiter):
+def _run(limiter, script):
     ledger = BudgetLedger([Budget("w", 1.0, "warn")])
-    executor, provider, log = _executor(limiter, {"f/a": _fail, "f/b": _ok}, ledger=ledger)
+    executor, provider, log = _executor(limiter, dict(script), ledger=ledger)
     results = [_call(executor, task) for task in ("o", "b", "s")]
     executor.call("o", MESSAGES)
     return (json.dumps(log.records), [r.model for r in results], [m for m, _ in provider.calls],
             [json.dumps(r.decision.to_dict()) for r in results], ledger.spent_usd("w"))
 
 
+def _roomy():
+    return _limiter({"f/a": {"rpm_limit": 100, "tpm_limit": 10 ** 6}, "f/b": {"rpm_limit": 100}})
+
+
 def test_the_records_of_a_call_with_no_limiter_and_with_one_that_refuses_nothing_are_equal():
-    without = _run(None)
-    roomy = _limiter({"f/a": {"rpm_limit": 100, "tpm_limit": 10 ** 6}, "f/b": {"rpm_limit": 100}})
-    assert _run(roomy) == without
+    without = _run(None, {"f/a": _fail, "f/b": _ok})
+    roomy = _roomy()
+    assert _run(roomy, {"f/a": _fail, "f/b": _ok}) == without
     assert "throttled" not in without[0] and without[2] == ["f/a", "f/b", "f/a", "f/b", "f/a", "f/b", "f/a", "f/b"]
     # each model once per call; a batch request only for the batchable call, task "s" answering on its shadow route
     assert roomy.counts("f/a")["requests"] == roomy.counts("f/b")["requests"] == 4
     assert roomy.counts("f/a")["batch_requests"] == roomy.counts("f/b")["batch_requests"] == 1
+
+
+def test_the_records_with_a_shadow_sent_are_equal_with_no_limiter_and_with_one_that_refuses_nothing():
+    # review iter-685 should-fix 2: f/a answers each call, so task "s" sends its shadow on f/b
+    without = _run(None, {"f/a": _ok, "f/b": _ok})
+    roomy = _roomy()
+    assert _run(roomy, {"f/a": _ok, "f/b": _ok}) == without
+    assert without[2] == ["f/a", "f/a", "f/a", "f/b", "f/a"]
+    assert [json.loads(without[0])[i]["shadow"] for i in (2, 3)] == [False, True]
+    assert roomy.counts("f/a") == {"requests": 4, "tokens": 3 * BOUND + estimate_prompt_tokens(MESSAGES) + 200,
+                                   "batch_requests": 1, "batch_tokens": BOUND}
+    assert roomy.counts("f/b") == {"requests": 1, "tokens": BOUND, "batch_requests": 1, "batch_tokens": BOUND}
 
 
 # --- the spec, CHANGELOG and Status lines ------------------------------------------------------------------------------
@@ -247,12 +304,21 @@ def test_design_changelog_and_status_state_v1_792():
         assert head.count(said) == 1, said
     body = "\n".join(lines[lines.index(head):])
     for said in ("`throttled: true` and `throttle_moves`", "a refused shadow is shed",
-                 "so a `pair_id` with no shadow record is a shed or refused shadow",
+                 "so under a limiter a `pair_id` with no shadow record is a skipped pair (8.1 v1.609) or a shadow the "
+                 "limiter shed, which the records alone do not tell apart",
+                 "A refusal after a `downgrade` move (v1.596) ends the move as a provider error does",
+                 "and a call whose every entry is refused writes no record and raises a `RateLimited` that names only "
+                 "the last",
                  "`a rate_limiter cannot run with signals or procedures in this version` (row BUDGET2c2",
                  "`<method> cannot run under a rate_limiter in this version` (row BUDGET2c3)",
                  "a reservation the ledger then refuses stays in its window",
                  "Tests (tests/test_executor_rate_limits.py)"):
         assert body.count(said) == 1, said
+    assert design.count("a skipped pair, whose answer is the shadow route's own, or, under a rate limiter, a shadow it "
+                        "shed (7 v1.792).") == 1  # 8.1 v1.609, review iter-685 must-fix 1
+    assert design.count("(7 v1.609: the routed answer came from the shadow route's model; 7 v1.792: a rate limiter shed "
+                        "it)") == 1
+    assert design.count("(row BUDGET2c), which 7 v1.792 begins for `.call`; ") == 1  # 4.6 v1.786, review nit 1
     eight1 = design[design.index("### 8.1 "):design.index("### 8.2 ")]
     assert eight1.count("- v1.792 `throttled` (bool) and `throttle_moves` (array), in that order right after any "
                         "`budget_moves` and before `prompt_tokens` (row BUDGET2c1, 7 v1.792): ") == 1
