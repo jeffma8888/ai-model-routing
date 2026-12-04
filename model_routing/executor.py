@@ -161,8 +161,9 @@ class Executor:
     sessions whose last attempt the executor keeps: when storing a new session's attempt would pass
     it, the entry stored least recently is dropped, so the dropped session's next call routes as a
     first call does (DESIGN 7 v1.704). ``rate_limiter``, keyword-only, None or a :class:`RateLimiter`,
-    reserves each attempt of a plain route entry of ``.call`` at the call's prompt tokens plus its expected output
-    tokens, batch when the task is ``batchable``, and moves a refused entry's call to the next entry; a shadow
+    reserves each attempt of a plain route entry of ``.call``, and from v1.794 each leg of a cascade entry, the strong
+    leg only on a hand-up, at the call's prompt tokens plus its expected output tokens, batch when the task is
+    ``batchable``, and moves a refused entry's call to the next entry; a shadow
     reserves as batch and is shed when refused (DESIGN 7 v1.792), and a call whose last entry tried is refused raises
     that :class:`RateLimited`, its ``.throttle_moves`` naming every entry the limiter refused in the call (v1.793).
 
@@ -270,7 +271,9 @@ class Executor:
         before any call (DESIGN 7 v1.697).
         Under a ``rate_limiter``, a call whose last entry tried is refused raises that
         :class:`RateLimited`, with ``.attempts``, ``.decision`` and ``.throttle_moves``, every entry
-        the limiter refused in the call, in order (DESIGN 7 v1.792 and v1.793).
+        the limiter refused in the call, in order (DESIGN 7 v1.792 and v1.793). A cascade entry reserves its
+        cheap leg before the cheap call and its strong leg only on a hand-up, a refused leg moving the call on,
+        and ``procedures`` raise ``ValueError`` under a limiter (DESIGN 7 v1.794).
         """
         _check_pin(pin_route, allow_below_bar)  # DESIGN 7 v1.639: before select, any ID or call
         if pinned_by is not None and (not isinstance(pinned_by, str) or not pinned_by):
@@ -287,8 +290,8 @@ class Executor:
             _check_session_id(session_id)
             if signals is not None or procedures:
                 raise ValueError("a session_id cannot run with signals or procedures in this version")
-        if self.rate_limiter is not None and (signals is not None or procedures):  # DESIGN 7 v1.792
-            raise ValueError("a rate_limiter cannot run with signals or procedures in this version")
+        if self.rate_limiter is not None and procedures:  # DESIGN 7 v1.792, restated at v1.794: signals run
+            raise ValueError("a rate_limiter cannot run with procedures in this version")
         estimated = prompt_tokens is None
         size = estimate_prompt_tokens(messages) if estimated else prompt_tokens
         decision = self.router.select(task_name, flavor=flavor,
@@ -835,14 +838,10 @@ class Executor:
         moves: List[dict] = []  # DESIGN 7 v1.596: each downgrade move so far, in order
         throttle = None
         if self.rate_limiter is not None:  # DESIGN 7 v1.792: the bound, the batch flag and the moves so far
-            prompt = estimate_prompt_tokens(messages) if size is None else size[0]
-            bound = prompt + dict(task.slices.get(decision.slice) or {}).get(
-                "expected_output_tokens", task.expected_output_tokens)
-            throttle = (bound, task.batchable, [])
+            throttle = (_bound(task, decision, messages, size), task.batchable, [])
         scope = None
         if self.ledger is not None:  # DESIGN 7 v1.595: the hold's task, tags and sizes
-            out = dict(task.slices.get(decision.slice) or {}).get(
-                "expected_output_tokens", task.expected_output_tokens)
+            out = _expected_output(task, decision)
 
             def note(fields: dict) -> None:  # DESIGN 7 and 8.1 v1.598: a budget record
                 if self.monitor is not None:
@@ -913,8 +912,7 @@ class Executor:
         pair = {"pair_id": pair_id, "shadow": True, "checked": validate is not None}  # 8.1 v1.618
         scope, refused = None, []
         if self.ledger is not None:
-            out = dict(task.slices.get(decision.slice) or {}).get(
-                "expected_output_tokens", task.expected_output_tokens)
+            out = _expected_output(task, decision)
 
             def note(fields: dict) -> None:
                 if self.monitor is not None:
@@ -928,11 +926,8 @@ class Executor:
 
             scope = (task_name, tags, None if size is None else size[0], out, None, note)
         if self.rate_limiter is not None:  # DESIGN 7 v1.792: as batch, before its hold; shed when refused
-            prompt = estimate_prompt_tokens(messages) if size is None else size[0]
-            bound = prompt + dict(task.slices.get(decision.slice) or {}).get(
-                "expected_output_tokens", task.expected_output_tokens)
             try:
-                self.rate_limiter.reserve(model_id, bound, batch=True)
+                self.rate_limiter.reserve(model_id, _bound(task, decision, messages, size), batch=True)
             except RateLimited:
                 return
         try:
@@ -957,6 +952,7 @@ class Executor:
                 if decision.below_bar or entry in decision.below_bar_fallbacks:
                     raise moving  # a move never lands under the bar
                 moving = None
+            limited = None  # DESIGN 7 v1.794: each entry tried clears the limiter's last refusal (iter-685 nit 2)
             proc = (procedures or {}).get(entry)
             if proc is not None and scope is not None and self._strict:
                 refusal = self._strict_refusal(scope, proc.id)  # DESIGN 7 v1.597
@@ -976,23 +972,17 @@ class Executor:
                         answered.append(entry)
                     return CallResult(call_id, text, entry, tuple(attempts), decision)
                 continue
-            if throttle is not None and entry not in (cascades or {}):  # DESIGN 7 v1.792
-                try:
-                    self.rate_limiter.reserve(entry, throttle[0], batch=throttle[1])
-                except RateLimited as exc:  # no hold, no call, no attempt: move on as after an error
-                    throttle[2].append({"entry": entry, "model": exc.model, "limit": exc.limit,
-                                        "batch": exc.batch})
-                    limited = exc
-                    continue
-                limited = None
             try:
                 result = self._entry(entry, cascades, signals, messages, task, registry, scope,
-                                     validate, log, last, call_id, attempts, decision)
+                                     validate, log, last, call_id, attempts, decision, throttle)
             except BudgetExceeded as exc:
                 if scope is None or not any(own is exc for own in scope[4]):
                     raise  # not this call's own downgrade refusal (review iter-444 must-fix 1)
                 moving = exc  # DESIGN 7 v1.596: no call was made; move on along the route
                 moves.append({"entry": entry, "model": exc.model, "budget": exc.budget.name})
+                continue
+            if isinstance(result, RateLimited):  # DESIGN 7 v1.792 and v1.794: the entry or a leg refused
+                limited = result
                 continue
             if result is not None:
                 if answered is not None:  # DESIGN 7 v1.735: the entry that answered
@@ -1009,10 +999,16 @@ class Executor:
             tuple(attempts), decision)
 
     def _entry(self, entry, cascades, signals, messages, task, registry, scope, validate, log,
-               last, call_id, attempts, decision) -> Optional[CallResult]:
-        """Run one plain or cascade route entry: its result, or None to move on."""
+               last, call_id, attempts, decision, throttle=None):
+        """Run one plain or cascade route entry: its result, None to move on, or the rate limiter's
+        refusal of the entry or of a cascade leg, its move appended, to move on with (DESIGN 7 v1.792
+        and v1.794)."""
         cascade = (cascades or {}).get(entry)
         if cascade is None:
+            if throttle is not None:  # DESIGN 7 v1.792: before the ledger's hold and the call
+                refused = self._reserve(entry, entry, throttle)
+                if refused is not None:
+                    return refused
             attempt, text = self._checked(*self._run(entry, messages, task, registry,
                                                      scope), validate)
             log(attempt, text is not None or last, entry)
@@ -1021,6 +1017,10 @@ class Executor:
             return None
         # DESIGN 7 v1.537: the cheap model first; a ProviderError or a truthy signal
         # hands the call up to a fresh call of the strong model on the same messages
+        if throttle is not None:  # DESIGN 7 v1.794: the cheap leg before the cheap call
+            refused = self._reserve(entry, cascade.cheap, throttle)
+            if refused is not None:
+                return refused
         attempt, completion = self._run(cascade.cheap, messages, task, registry, scope)
         if completion is not None and not signals[cascade.signal](completion.text):
             attempt, text = self._checked(attempt, completion, validate)
@@ -1029,11 +1029,27 @@ class Executor:
                 return CallResult(call_id, text, cascade.cheap, tuple(attempts), decision)
             return None
         log(attempt, False, entry, cascade, True)
+        if throttle is not None:  # DESIGN 7 v1.794: the strong leg only on a hand-up, after the cheap leg's record
+            refused = self._reserve(entry, cascade.strong, throttle)
+            if refused is not None:
+                return refused
         attempt, text = self._checked(*self._run(cascade.strong, messages, task, registry,
                                                  scope), validate)
         log(attempt, text is not None or last, entry, cascade, True)
         if text is not None:
             return CallResult(call_id, text, cascade.strong, tuple(attempts), decision)
+        return None
+
+    def _reserve(self, entry: str, model: str, throttle) -> Optional[RateLimited]:
+        """Reserve ``model`` for route entry ``entry`` at the call's bound and batch flag: None when
+        admitted, else the refusal, with no hold, call or attempt, its move appended to the call's
+        ``throttle_moves`` (DESIGN 7 v1.792 and v1.794)."""
+        try:
+            self.rate_limiter.reserve(model, throttle[0], batch=throttle[1])
+        except RateLimited as exc:
+            throttle[2].append({"entry": entry, "model": exc.model, "limit": exc.limit,
+                                "batch": exc.batch})
+            return exc
         return None
 
     def _strict_refusal(self, scope, model: str) -> Optional[BudgetExceeded]:
@@ -1276,6 +1292,17 @@ def _pair_run(run) -> Tuple[int, int, int, int]:
         raise ValueError(f"harness must return a mapping of a str text and {', '.join(_SIDE_TOTALS)}, "
                          f"each an int >= 0, got {run!r}")
     return tuple(run[key] for key in _SIDE_TOTALS)
+
+
+def _expected_output(task, decision) -> int:
+    """The task's expected output tokens, its slice's when the slice states them (DESIGN 7 v1.595)."""
+    return dict(task.slices.get(decision.slice) or {}).get("expected_output_tokens", task.expected_output_tokens)
+
+
+def _bound(task, decision, messages, size) -> int:
+    """A reservation's token bound, the call's prompt tokens, given in ``size`` or estimated, plus the expected
+    output: one bound for plain entries, cascade legs and shadows (DESIGN 7 v1.792 and v1.794)."""
+    return (estimate_prompt_tokens(messages) if size is None else size[0]) + _expected_output(task, decision)
 
 
 def _check_session_id(session_id) -> None:

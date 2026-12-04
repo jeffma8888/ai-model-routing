@@ -24,7 +24,8 @@ MESSAGES = [{"role": "user", "content": "x"}]
 SIZE = 1000  # every call below passes prompt_tokens=SIZE, so with the default 200 output tokens its bound is 1,200
 BOUND = SIZE + 200
 
-# fiction prices, USD per 1M tokens; with the counts below `cost_effective` routes (CID, f/p, f/s) for tasks "t" and "tb"
+# fiction prices, USD per 1M tokens; with the counts below `cost_effective` routes (CID, f/p, f/s) for tasks "t"
+# and "tb"
 C = Cascade("f/c", "f/s", "sig")
 CID = "f/c>f/s@sig"
 MODELS = [Model("f/c", "fc", 1.0, 2.0, 100_000), Model("f/s", "fs", 10.0, 30.0, 100_000),
@@ -300,12 +301,14 @@ def test_design_changelog_and_status_state_v1_794():
     design = DESIGN.read_text(encoding="utf-8")
     seven = design[design.index("## 7. Execution with fallback"):design.index("## 8. Monitoring")]
     last = seven.rstrip("\n").split("\n")[-1]
-    assert last.startswith("  - v1.794 a cascade under a rate limiter (row BUDGET2c2a, the first part of row BUDGET2c2; "
+    assert last.startswith("  - v1.794 a cascade under a rate limiter (row BUDGET2c2a, the first part of row "
+                           "BUDGET2c2; "
                            "review iter-685 nits 2, 3, 4 and 7): ")
     for said in ("`.call` on an executor with a limiter takes `signals`",
                  "its cheap leg before the cheap call, and its strong leg only when the call is handed up, by a truthy "
                  "signal or a `ProviderError`, after the cheap leg's record and before the strong call",
-                 "its `throttle_moves` object naming the cascade's ID as `entry` and the refused leg's model as `model`",
+                 "its `throttle_moves` object naming the cascade's ID as `entry` and the refused leg's model as "
+                 "`model`",
                  "A strong leg refused after a hand-up keeps the cheap leg's attempt and its record, `escalated: true` "
                  "and `final: false`",
                  "a cascade pinned (v1.639) runs alone, so a refused leg of it raises",
