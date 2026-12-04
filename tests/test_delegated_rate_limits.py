@@ -26,7 +26,7 @@ ROOT = Path(__file__).resolve().parents[1]
 DESIGN = ROOT / "DESIGN.md"
 CHANGELOG = ROOT / "CHANGELOG.md"
 BRIEF = [{"role": "user", "content": "Brief: judge whether this one answer is faithful."}]
-# 50 characters at 4 per token round up to 13, and the tasks' default expected output is 200 tokens
+# 49 characters at 4 per token round up to 13, and the tasks' default expected output is 200 tokens
 BOUND = 13 + 200
 
 # fiction prices, USD per 1M tokens: a parent on f/b delegates to the cheaper f/a, with f/b its fallback
