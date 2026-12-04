@@ -72,6 +72,12 @@ def _check_session(session_route, session_warm) -> None:
         raise ValueError("session_warm=True needs a session_route")
 
 
+def _check_live(live) -> None:
+    """A call's ``live`` keyword (DESIGN 5.2 v1.785): a bool, True for a call sent to the provider at once."""
+    if not isinstance(live, bool):
+        raise ValueError(f"live must be a bool, got {live!r}")
+
+
 def _in_scope(patterns: Tuple[str, ...], name: str, key: Optional[str]) -> bool:
     """Rule 5a (DESIGN 5.2 v1.586): on a sliced call a pattern with '@' reads the key, any other the name."""
     return any(fnmatchcase(key if key is not None and "@" in pattern else name, pattern)
@@ -453,7 +459,7 @@ class Router:
                pin_route: Optional[str] = None,
                allow_below_bar: bool = False,
                session_route: Optional[str] = None,
-               session_warm: bool = False) -> RouteDecision:
+               session_warm: bool = False, live: bool = False) -> RouteDecision:
         """Route ``task_name`` and return a :class:`RouteDecision`.
 
         ``prompt_tokens`` is the size of the one request being routed: when given, the
@@ -496,7 +502,9 @@ class Router:
         v1.697). Under ``cost_effective`` on a ``batchable`` task each registry model is priced with
         ``Model.cost(..., batch=True)``, at its batch rates when it has them, and each candidate names its
         ``price_kind`` (5.2 v1.767), and so is each model a cascade's leg or a procedure's call prices, a
-        procedure whose key holds a recorded cost keeping that mean (5.2 v1.768). Raises
+        procedure whose key holds a recorded cost keeping that mean (5.2 v1.768), except with ``live`` True, a
+        call sent to the provider at once, which prices every route at standard rates and names no
+        ``price_kind``, as for a task that is not batchable (5.2 v1.785). Raises
         ``KeyError`` for an unknown task or generator, ``ValueError`` for an unknown flavor, a
         ``prompt_tokens`` that is not an integer >= 0, a ``slice`` that is not a non-empty
         string without '@', a sliced task whose name holds '@' or whose slice key is
@@ -504,7 +512,7 @@ class Router:
         registry ID equal to a cascade's ``id``, ``procedures`` that is not a list or tuple of
         ``Procedure``, two of them with one ``id`` or a registry ID equal to one's ``id``,
         a ``policy`` that is not None or a ``Policy``, a ``session_route`` that is a routed
-        cascade's or a procedure's ``id``, and :class:`NoModelClearsBar` when nothing
+        cascade's or a procedure's ``id``, a ``live`` that is not a bool, and :class:`NoModelClearsBar` when nothing
         can be chosen under the task's ``on_no_model`` policy.
         """
         if flavor not in FLAVORS:
@@ -522,6 +530,7 @@ class Router:
             raise ValueError(f"policy must be None or a Policy, got {type(policy).__name__}")
         _check_pin(pin_route, allow_below_bar)  # DESIGN 5.2 v1.639
         _check_session(session_route, session_warm)  # DESIGN 5.2 v1.695
+        _check_live(live)  # DESIGN 5.2 v1.785
         if task_name not in self.tasks:
             raise KeyError(f"unknown task: {task_name!r}")
         base = self.tasks[task_name]
@@ -557,7 +566,7 @@ class Router:
 
         fit_input = task.expected_input_tokens if prompt_tokens is None else prompt_tokens
         names = (base.name, None if slice is None else task.name)  # DESIGN 5.2 v1.586
-        batch = self._at_batch_rates(task, flavor)  # DESIGN 5.2 v1.767
+        batch = not live and self._at_batch_rates(task, flavor)  # DESIGN 5.2 v1.767 and v1.785
         candidates = tuple(self._candidate(task, model, flavor, excluded,
                                            generator_base, generator_family, fit_input, names,
                                            policy, batch)
@@ -610,7 +619,7 @@ class Router:
     def select_pair(self, task_name: str, roots: Sequence[str], leaves: Sequence[str],
                     flavor: str = "cost_effective", *, generator_model: Optional[str] = None,
                     exclude_models: Iterable[str] = (),
-                    policy: Optional[Policy] = None) -> RouteDecision:
+                    policy: Optional[Policy] = None, live: bool = False) -> RouteDecision:
         """Route a delegating harness's root and leaf models as a pair (DESIGN 5.2 v1.670).
 
         One candidate per pair, every leaf of the first root, then of the next, with the ID
@@ -620,8 +629,9 @@ class Router:
         when the pair's key holds side tokens (v1.671), else at its 5.2 sizes on the task, and the
         decision is chosen by 5.3 with no prior. Under ``cost_effective`` on a ``batchable`` task each side is
         priced at its model's batch rates when it has them and each pair names its ``price_kind`` (5.2
-        v1.768), the delegate routers' pairs staying at standard rates (13.3). Raises ``ValueError`` for an unknown flavor, a
-        ``policy`` that is not None or a ``Policy``, ``roots`` or ``leaves`` that is not a non-empty
+        v1.768), the delegate routers' pairs staying at standard rates (13.3), and with ``live`` True every pair is at
+        standard rates with no ``price_kind`` (5.2 v1.785). Raises ``ValueError`` for an unknown flavor, a
+        ``policy`` that is not None or a ``Policy``, a ``live`` that is not a bool, ``roots`` or ``leaves`` that is not a non-empty
         list or tuple of ``str`` with no ID twice, or a registry ID equal to a pair's; ``KeyError``
         for an unknown task, root, leaf or generator; :class:`NoModelClearsBar` as ``select`` does.
         """
@@ -629,6 +639,7 @@ class Router:
             raise ValueError(f"unknown flavor {flavor!r}; expected one of {FLAVORS}")
         if policy is not None and not isinstance(policy, Policy):
             raise ValueError(f"policy must be None or a Policy, got {type(policy).__name__}")
+        _check_live(live)  # DESIGN 5.2 v1.785
         if task_name not in self.tasks:
             raise KeyError(f"unknown task: {task_name!r}")
         task = self.tasks[task_name]
@@ -650,7 +661,7 @@ class Router:
             pair_id = f"{root.id}+{leaf.id}"
             if pair_id in self.registry:
                 raise ValueError(f"registry model {pair_id!r} has the id of a pair")
-        batch = self._at_batch_rates(task, flavor)  # DESIGN 5.2 v1.768
+        batch = not live and self._at_batch_rates(task, flavor)  # DESIGN 5.2 v1.768 and v1.785
         candidates = tuple(self._pair_candidate(task, root, leaf, flavor, excluded, generator_base,
                                                 generator_family, policy, batch)
                            for root, leaf in pairs)

@@ -284,7 +284,7 @@ class Executor:
                                       slice=slice, cascades=signals is not None,
                                       procedures=procedures, policy=policy,
                                       pin_route=pin_route, allow_below_bar=allow_below_bar,
-                                      **self._session(session_id))
+                                      live=True, **self._session(session_id))  # DESIGN 7 v1.785
         cascades = {}
         if signals is not None:
             by_id = {cascade.id: cascade for cascade in self.router.tasks[task_name].cascades}
@@ -364,7 +364,8 @@ class Executor:
             raise ValueError(f"harness must be a callable, got {type(harness).__name__}")
         decision = self.router.select_pair(task_name, roots, leaves, flavor,
                                            generator_model=generator_model,
-                                           exclude_models=exclude_models, policy=policy)
+                                           exclude_models=exclude_models, policy=policy,
+                                           live=True)  # DESIGN 7 v1.785
         sides = {f"{root}+{leaf}": (root, leaf) for root in roots for leaf in leaves}
         if len(sides) != len(roots) * len(leaves):  # an ID may hold "+", so never split one
             raise ValueError("two pairs have one ID, so a pair's root and leaf cannot be told apart")
@@ -690,7 +691,8 @@ class Executor:
             # DESIGN 7 v1.742: and with the run's exclusions and policy, as .call passes them
             routed = self.router.select(step, flavor=decision.flavor, exclude_models=excluded, prompt_tokens=size,
                                         pin_route=route, allow_below_bar=True, cascades=signals is not None,
-                                        procedures=procedures, policy=policy, generator_model=generator)
+                                        procedures=procedures, policy=policy, generator_model=generator,
+                                        live=True)  # DESIGN 7 v1.785
             routed = replace(routed, basis="workflow",
                              **self._step_fallbacks(step, route, decision.flavor, size, signals, procedures,
                                                     policy, excluded, generator))
@@ -745,7 +747,7 @@ class Executor:
         try:
             own = self.router.select(step, flavor=flavor, exclude_models=excluded, prompt_tokens=size,
                                      cascades=signals is not None, procedures=procedures, policy=policy,
-                                     generator_model=generator)
+                                     generator_model=generator, live=True)  # DESIGN 7 v1.785
         except NoModelClearsBar:
             return {}
         if own.below_bar:
