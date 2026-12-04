@@ -245,7 +245,7 @@ def test_design_changelog_and_status_state_v1_797():
     design = DESIGN.read_text(encoding="utf-8")
     seven = design[design.index("## 7. Execution with fallback"):design.index("## 8. Monitoring")]
     lines = seven.rstrip("\n").split("\n")
-    last = lines[-1]
+    last = lines[-2]  # from v1.798 (row BUDGET2c3b) v1.798's sub-bullet ends 7
     assert last.startswith("  - v1.797 a hand-off under a rate limiter (row BUDGET2c3a, the first part of row "
                            "BUDGET2c3): `.call_delegated` on an executor with a limiter runs a decision given no "
                            "`harness`, ")
@@ -266,30 +266,33 @@ def test_design_changelog_and_status_state_v1_797():
         assert last.count(said) == 1, said
     assert len(last.encode("utf-8")) <= 6_000 and last.isascii()
     [refused] = [x for x in lines if x.startswith("  - Refused before any `select`, ID or call, ")]
-    assert refused.startswith("  - Refused before any `select`, ID or call, each `ValueError`: `.call_pair`, "
-                              "`.call_delegated` with a `harness` and `.call_workflow` on an executor with a limiter, "
-                              "before any other check, `<method> cannot run under a rate_limiter in this version` "
-                              "(rows BUDGET2c3b and BUDGET2c3c), `<method>` being `call_delegated with a harness` for "
-                              "the second, ")
+    # restated at v1.798 (row BUDGET2c3b), which lifts the refusal of `.call_workflow`
+    assert refused.startswith("  - Refused before any `select`, ID or call, each `ValueError`: `.call_pair` and "
+                              "`.call_delegated` with a `harness` on an executor with a limiter, before any other "
+                              "check, `<method> cannot run under a rate_limiter in this version` (row BUDGET2c3c), "
+                              "`<method>` being `call_delegated with a harness` for the second, ")
     assert refused.count("`.call_delegated` was refused with or without a `harness` at v1.792 (`call_delegated cannot "
                          "run under a rate_limiter in this version`) and runs a decision given none from v1.797 "
                          "(below; row BUDGET2c3a). ") == 1
     eight1 = design[design.index("### 8.1 "):design.index("### 8.2 ")]
-    assert eight1.count("on every attempt record of a `.call`, or from 7 v1.797 of a `.call_delegated` hand-off "
-                        "(row BUDGET2c3a), written after a `rate_limiter` first refused one of its route entries") == 1
+    # restated at v1.798 (row BUDGET2c3b), which names a `.call_workflow` step's records too
+    assert eight1.count("on every attempt record of a `.call`, from 7 v1.797 of a `.call_delegated` hand-off "
+                        "(row BUDGET2c3a), or from 7 v1.798 of a `.call_workflow` step (row BUDGET2c3b), written "
+                        "after a `rate_limiter` first refused one of its route entries") == 1
     for key in ("throttled", "throttle_moves"):
-        assert eight1.count(f"| `{key}` | {'boolean' if key == 'throttled' else 'array'} | a `.call`'s or a "
-                            f"`.call_delegated` hand-off's attempt records once a `rate_limiter` has refused one of "
-                            f"its entries | v1.792 |") == 1
+        assert eight1.count(f"| `{key}` | {'boolean' if key == 'throttled' else 'array'} | a `.call`'s, a "
+                            f"`.call_delegated` hand-off's or a `.call_workflow` step's attempt records once a "
+                            f"`rate_limiter` has refused one of its entries | v1.792 |") == 1
     status = design.split("\n")[2]
-    assert status.startswith("Status: v1.797, 2026-12-04 (v1.797, spec, code and tests: under a `rate_limiter`, "
-                             "`.call_delegated` runs a decision given no `harness`, ")
+    assert status.startswith("Status: v1.798, 2026-12-04 (v1.798, ")  # from v1.798 (row BUDGET2c3b) its clause second
+    assert status.count("(row BUDGET2c3b); v1.797, spec, code and tests: under a `rate_limiter`, "
+                        "`.call_delegated` runs a decision given no `harness`, ") == 1
     assert status.count("a `harness` stays refused (row BUDGET2c3a); v1.796, spec, code and tests: ") == 1
-    assert status.endswith("(row T86); earlier versions are in CHANGELOG.md)") and status.isascii()
+    assert status.endswith("(row BUDGET2c2a); earlier versions are in CHANGELOG.md)") and status.isascii()
     assert "v1.792, spec, code and tests: " not in status  # v1.792's clause left the line at v1.797
     changelog = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")
-    assert changelog[-1].startswith("- v1.797 (2026-12-04): spec, code and tests (7, 8.1, row BUDGET2c, part "
+    assert changelog[-2].startswith("- v1.797 (2026-12-04): spec, code and tests (7, 8.1, row BUDGET2c, part "
                                     "BUDGET2c3a). Under a `rate_limiter`, `.call_delegated` runs a decision given no "
                                     "`harness`: ")
-    assert changelog[-1].endswith(" Without a limiter no route, decision, record, README transcript or evidence file "
+    assert changelog[-2].endswith(" Without a limiter no route, decision, record, README transcript or evidence file "
                                   "changes.")

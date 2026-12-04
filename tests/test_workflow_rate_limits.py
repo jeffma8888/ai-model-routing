@@ -1,0 +1,358 @@
+"""DESIGN 4.6, 7 and 8.1 v1.798 (row BUDGET2c3b, the second part of row BUDGET2c3): `.call_workflow` under a limiter.
+
+On an executor with a `RateLimiter`, `.call_workflow` runs: each step runs its route with its fallbacks through
+`.call`'s entries, so each attempt of a route entry reserves its model at that step's own bound, its messages'
+estimated prompt tokens plus its task's expected output tokens, batch when the step's task is `batchable`, before
+the entry's hold and its provider call. A refused entry makes no hold, no call and no attempt and moves the step on,
+every later record of that step carrying `throttled` and `throttle_moves` beside the run's tags, and a step whose
+last entry tried is refused raises its `RateLimited`, whose new `.run` is the `WorkflowRun` so far. Without a limiter
+every record keeps its bytes. Committed ahead of the code (v1.798 red commit): every run under a limiter fails on
+v1.797, where `.call_workflow` raises `call_workflow cannot run under a rate_limiter in this version` before any
+other check, and `RateLimited` has no `.run`.
+"""
+
+import inspect
+import itertools
+import json
+import math
+from pathlib import Path
+
+import pytest
+
+from model_routing import (AllModelsFailed, Budget, BudgetLedger, Cascade, Completion, Executor, FakeProvider, Model,
+                           ProviderError, RateLimited, RateLimiter, Registry, Router, Task, Workflow, WorkflowRun,
+                           calibrate_from_results, estimate_prompt_tokens)
+
+ROOT = Path(__file__).resolve().parents[1]
+DESIGN = ROOT / "DESIGN.md"
+CHANGELOG = ROOT / "CHANGELOG.md"
+TS = "2026-12-04T00:00:00Z"
+# fiction prices, USD per 1M tokens
+PRICES = {"f/small": (0.2, 0.6), "f/large": (5.0, 15.0)}
+WF = Workflow("intake", ["extract", "check"], 0.5)
+PICK = (("extract", "f/small"), ("check", "f/large"))  # the only combination with runs: 40 of 40
+MESSAGES = {"extract": [{"role": "user", "content": "pull the fields from the form"}],
+            "check": [{"role": "user", "content": "check them"}]}
+# 29 characters at 4 per token round up to 8, plus the default 200 expected output tokens; 10 round up to 3, plus
+# the check task's own 50
+EXTRACT_BOUND, CHECK_BOUND = 8 + 200, 3 + 50
+SCRIPT = {"f/small": lambda messages: Completion("E", 1000, 100),
+          "f/large": lambda messages: Completion("C", 2000, 300)}
+OVER, UNDER = (40, 40), (10, 40)  # Wilson lower bounds of about 0.912 and 0.14 at 0.95, over and under the 0.8 bar
+CASCADE = Cascade("f/small", "f/large", "sig")
+CASCADE_ID = "f/small>f/large@sig"
+
+
+class Log:
+    def __init__(self):
+        self.records = []
+
+    def record(self, record):
+        self.records.append(record)
+
+
+def _fail(messages):
+    raise ProviderError("down")
+
+
+LARGE_DOWN = {"f/small": SCRIPT["f/small"], "f/large": _fail}
+
+
+def _router(batchable=False, trials=None, **check):
+    rows = [{"workflow": "intake", "routes": [{"step": s, "route": r} for s, r in PICK], "correct": True,
+             "cost_usd": 0.01} for _ in range(40)]
+    stats = calibrate_from_results(rows, workflows={"intake": WF})
+    every = {(task, model): OVER for task in ("extract", "check") for model in PRICES}
+    for (task, model), (successes, n) in {**every, **(trials or {})}.items():
+        # a cascade key needs its escalation count; this cascade never handed up
+        stats.add(task, model, successes, n, **({"escalated": 0} if model == CASCADE_ID else {}))
+    tasks = {"extract": Task("extract", bar=0.8, min_samples=30),
+             "check": Task("check", bar=0.8, min_samples=30, expected_output_tokens=50, batchable=batchable,
+                           **check)}
+    registry = Registry([Model(m, m.split("/")[1], *PRICES[m], 100_000) for m in PRICES])
+    return Router(registry, tasks, stats)
+
+
+def _executor(limiter, script=SCRIPT, ledger=None, router=None):
+    log, counter = Log(), itertools.count()
+    provider = FakeProvider(dict(script))
+    executor = Executor(router or _router(), provider, monitor=log, clock=lambda: 0.0, now=lambda: TS,
+                        id_factory=lambda: f"id{next(counter)}", ledger=ledger, rate_limiter=limiter)
+    return executor, provider, log
+
+
+def _limiter(limits, batch_share=0.5, now=None):
+    now = [0.0] if now is None else now
+    return RateLimiter(limits, batch_share=batch_share, clock=lambda: now[0])
+
+
+def _run(executor, **kwargs):
+    decision = executor.router.select_workflow(WF, "cost_effective")
+    assert decision.chosen.routes == PICK
+    return executor.call_workflow(decision, MESSAGES, **kwargs)
+
+
+def _move(model, batch=False):
+    return {"entry": model, "model": model, "limit": "rpm_limit", "batch": batch}
+
+
+def test_the_bounds_are_each_steps_estimated_prompt_tokens_plus_its_tasks_expected_output():
+    assert estimate_prompt_tokens(MESSAGES["extract"]) + 200 == EXTRACT_BOUND == 208
+    assert estimate_prompt_tokens(MESSAGES["check"]) + 50 == CHECK_BOUND == 53
+
+
+# --- 7 v1.798: each step reserves at its own bound ---------------------------------------------------------------------
+
+def test_each_step_reserves_at_its_own_bound_batch_for_a_batchable_steps_task_alone():
+    limiter = _limiter({"f/small": {"rpm_limit": 100}, "f/large": {"rpm_limit": 100}})
+    executor, provider, _ = _executor(limiter, router=_router(batchable=True))
+    run = _run(executor)
+    assert run.routes == PICK and run.error is None
+    assert limiter.counts("f/small") == {"requests": 1, "tokens": EXTRACT_BOUND, "batch_requests": 0,
+                                         "batch_tokens": 0}
+    assert limiter.counts("f/large") == {"requests": 1, "tokens": CHECK_BOUND, "batch_requests": 1,
+                                         "batch_tokens": CHECK_BOUND}
+    # a step that falls back reserves its fallback at the step's bound and batch flag
+    executor, provider, _ = _executor(limiter, LARGE_DOWN, router=_router(batchable=True))
+    run = _run(executor)
+    assert run.routes == (("extract", "f/small"), ("check", "f/small"))
+    assert [model for model, _ in provider.calls] == ["f/small", "f/large", "f/small"]
+    assert limiter.counts("f/small") == {"requests": 3, "tokens": 2 * EXTRACT_BOUND + CHECK_BOUND,
+                                         "batch_requests": 1, "batch_tokens": CHECK_BOUND}
+    assert limiter.counts("f/large") == {"requests": 2, "tokens": 2 * CHECK_BOUND, "batch_requests": 2,
+                                         "batch_tokens": 2 * CHECK_BOUND}
+
+
+def test_batch_steps_take_their_share_and_online_steps_the_rest_of_the_limit():
+    now = [0.0]
+    limiter = _limiter({"f/large": {"rpm_limit": 4}}, now=now)
+    batch, _, log = _executor(limiter, router=_router(batchable=True))
+    assert [_run(batch).routes[1][1] for _ in range(3)] == ["f/large", "f/large", "f/small"]
+    checks = [r for r in log.records if r["task"] == "check"]
+    assert ["throttled" in r for r in checks] == [False, False, True]
+    assert (checks[2]["model"], checks[2]["final"], checks[2]["throttle_moves"]) == (
+        "f/small", True, [_move("f/large", batch=True)])
+    assert not any("throttled" in r for r in log.records if r["task"] == "extract")
+    # online steps are never throttled by the batch share: they take the two requests left, then move
+    online, _, online_log = _executor(limiter)
+    assert [_run(online).routes[1][1] for _ in range(3)] == ["f/large", "f/large", "f/small"]
+    assert online_log.records[-1]["throttle_moves"] == [_move("f/large")]
+    assert limiter.counts("f/large") == {"requests": 4, "tokens": 4 * CHECK_BOUND, "batch_requests": 2,
+                                         "batch_tokens": 2 * CHECK_BOUND}
+    now[0] = 60.0  # the window has passed: f/large admits the batch step again
+    assert _run(batch).routes[1][1] == "f/large" and "throttled" not in log.records[-1]
+
+
+# --- 7 v1.798: a refused entry -----------------------------------------------------------------------------------------
+
+def test_a_refused_entry_holds_nothing_and_its_move_is_on_that_steps_later_records_alone():
+    limiter = _limiter({"f/small": {"rpm_limit": 1}})
+    limiter.reserve("f/small", 0)
+    ledger = BudgetLedger([Budget("w", 1.0, "warn")])
+    executor, provider, log = _executor(limiter, ledger=ledger)
+    run = _run(executor, tags={"suite": "t"})
+    assert run.routes == (("extract", "f/large"), ("check", "f/large")) and run.error is None
+    assert [model for model, _ in provider.calls] == ["f/large", "f/large"]
+    assert run.cost_usd == math.fsum(r["cost_usd"] for r in log.records)
+    assert abs(ledger.spent_usd("w") - run.cost_usd) < 1e-15 and ledger.held_usd("w") == 0.0
+    first, second = log.records
+    assert (first["task"], first["model"], first["final"], first["throttled"]) == ("extract", "f/large", True, True)
+    assert first["throttle_moves"] == [_move("f/small")]
+    assert first["basis"] == "workflow"
+    assert first["tags"] == second["tags"] == {"suite": "t", "workflow": "intake", "workflow_run": "id0"}
+    # the check step is its own call: none of the extract step's moves reach its records
+    assert second["task"] == "check" and "throttled" not in second and "throttle_moves" not in second
+    assert first["call_id"] != second["call_id"]
+
+
+def test_a_step_whose_every_entry_is_refused_raises_rate_limited_with_the_run_so_far():
+    limiter = _limiter({"f/small": {"rpm_limit": 1}, "f/large": {"rpm_limit": 1}})
+    limiter.reserve("f/large", 0)
+    executor, provider, log = _executor(limiter)
+    with pytest.raises(RateLimited) as caught:
+        _run(executor)
+    refused = caught.value
+    assert (refused.model, refused.limit, refused.batch) == ("f/small", "rpm_limit", False)
+    assert refused.attempts == () and refused.throttle_moves == (_move("f/large"), _move("f/small"))
+    step = refused.decision
+    assert (step.task, step.primary, step.fallbacks, step.basis) == ("check", "f/large", ("f/small",), "workflow")
+    run = refused.run
+    assert isinstance(run, WorkflowRun)
+    assert (run.workflow, run.run_id, run.routes, run.failed_step) == ("intake", "id0", PICK, "check")
+    assert run.error is refused
+    [extract] = run.results
+    assert (extract.model, extract.text) == ("f/small", "E")
+    assert run.cost_usd == math.fsum(r["cost_usd"] for r in log.records) == extract.attempts[0].cost_usd
+    assert [model for model, _ in provider.calls] == ["f/small"]
+    assert [r["task"] for r in log.records] == ["extract"]  # the refused step writes no record
+    with pytest.raises(ValueError, match="failed at step 'check', so it cannot pass"):
+        run.run_line(True)
+
+
+def test_a_refusal_after_an_error_raises_and_an_error_after_a_refusal_ends_the_run_as_before():
+    limiter = _limiter({"f/small": {"rpm_limit": 1}})
+    executor, provider, log = _executor(limiter, LARGE_DOWN)
+    with pytest.raises(RateLimited) as caught:
+        _run(executor)
+    assert [(a.model, a.outcome) for a in caught.value.attempts] == [("f/large", "error")]
+    run = caught.value.run
+    assert ([r.model for r in run.results], run.failed_step) == (["f/small"], "check")
+    assert run.cost_usd == math.fsum(r["cost_usd"] for r in log.records)
+    assert [(r["task"], r["model"], r["final"]) for r in log.records] == [("extract", "f/small", True),
+                                                                           ("check", "f/large", False)]
+
+    limiter = _limiter({"f/large": {"rpm_limit": 1}})
+    limiter.reserve("f/large", 0)
+    executor, provider, log = _executor(limiter)
+    run = _run(executor, validate={"check": lambda text: False})
+    assert run.failed_step == "check" and isinstance(run.error, AllModelsFailed)
+    assert [(a.model, a.outcome) for a in run.error.attempts] == [("f/small", "invalid")]
+    last = log.records[-1]
+    assert (last["task"], last["model"], last["outcome"], last["final"], last["throttled"]) == (
+        "check", "f/small", "invalid", True, True)
+
+
+def test_a_cascade_steps_legs_reserve_as_calls_do():
+    trials = {("check", "f/small"): UNDER, ("check", CASCADE_ID): OVER}
+    limiter = _limiter({"f/large": {"rpm_limit": 1}, "f/small": {"rpm_limit": 100}})
+    limiter.reserve("f/large", 0)
+    executor, provider, log = _executor(limiter, router=_router(trials=trials, cascades=(CASCADE,)))
+    run = _run(executor, signals={"sig": lambda text: False})
+    assert run.routes == (("extract", "f/small"), ("check", CASCADE_ID))
+    assert [model for model, _ in provider.calls] == ["f/small", "f/small"]
+    assert limiter.counts("f/small") == {"requests": 2, "tokens": EXTRACT_BOUND + CHECK_BOUND, "batch_requests": 0,
+                                         "batch_tokens": 0}
+    last = log.records[-1]
+    assert (last["model"], last["cascade"], last["escalated"], last["throttled"]) == ("f/small", CASCADE_ID, False,
+                                                                                      True)
+    assert last["throttle_moves"] == [_move("f/large")]
+
+
+def test_a_bad_run_is_still_refused_before_any_reservation():
+    executor, provider, log = _executor(_limiter({"f/small": {"rpm_limit": 1}}))
+    with pytest.raises(ValueError, match="decision must be a WorkflowDecision"):
+        executor.call_workflow(None, MESSAGES)
+    assert provider.calls == [] and log.records == []
+    assert executor.rate_limiter.counts("f/small")["requests"] == 0
+
+
+def test_run_is_none_on_a_refusal_that_reserve_or_call_raises():
+    limiter = _limiter({"f/small": {"rpm_limit": 1}, "f/large": {"rpm_limit": 1}})
+    limiter.reserve("f/small", 0)
+    with pytest.raises(RateLimited) as reserved:
+        limiter.reserve("f/small", 0)
+    assert reserved.value.run is None
+    limiter.reserve("f/large", 0)
+    executor, provider, _ = _executor(limiter)
+    with pytest.raises(RateLimited) as called:
+        executor.call("check", MESSAGES["check"])
+    assert called.value.run is None and len(called.value.throttle_moves) == 2 and provider.calls == []
+
+
+# --- 7 v1.798: unchanged without a limiter -----------------------------------------------------------------------------
+
+def _records(limiter, script):
+    ledger = BudgetLedger([Budget("w", 1.0, "warn")])
+    executor, provider, log = _executor(limiter, script, ledger=ledger, router=_router(batchable=True))
+    runs = [_run(executor, tags={"k": "v"}) for _ in range(2)]
+    return (json.dumps(log.records), [run.routes for run in runs], [run.cost_usd for run in runs],
+            [model for model, _ in provider.calls],
+            [json.dumps(result.decision.to_dict()) for run in runs for result in run.results], ledger.spent_usd("w"))
+
+
+@pytest.mark.parametrize("script", [SCRIPT, LARGE_DOWN], ids=["first", "fallback"])
+def test_the_records_of_runs_with_no_limiter_and_with_one_that_refuses_nothing_are_equal(script):
+    without = _records(None, script)
+    roomy = _limiter({"f/small": {"rpm_limit": 100, "tpm_limit": 10 ** 6}, "f/large": {"rpm_limit": 100}})
+    assert _records(roomy, script) == without
+    assert "throttled" not in without[0] and '"workflow": "intake"' in without[0]
+    assert roomy.counts("f/large") == {"requests": 2, "tokens": 2 * CHECK_BOUND, "batch_requests": 2,
+                                       "batch_tokens": 2 * CHECK_BOUND}
+    # f/small answers each extract step, and each check step that falls back to it
+    assert roomy.counts("f/small")["requests"] == (4 if script is LARGE_DOWN else 2)
+
+
+# --- 4.6 and 7 v1.798: the docstrings ----------------------------------------------------------------------------------
+
+def _doc(obj):
+    return " ".join(inspect.getdoc(obj).split())
+
+
+def test_the_docstrings_name_a_workflow_under_a_limiter():
+    assert _doc(Executor).count("and from v1.798 each step of a ``.call_workflow`` run reserves at that step's own "
+                                "bound, a step whose last entry tried is refused raising its :class:`RateLimited` "
+                                "with the run so far as ``.run``.") == 1
+    assert _doc(Executor.call_workflow).count(
+        "From v1.798, under a ``rate_limiter``, each step's route entries reserve at the step's own bound, its "
+        "messages' estimated prompt tokens plus its task's expected output, batch when its task is ``batchable``, a "
+        "refused entry moving the step on; a step whose last entry tried is refused raises that :class:`RateLimited`, "
+        "its ``.run`` the :class:`WorkflowRun` so far, with the step as ``failed_step`` and the refusal as ``error`` "
+        "(DESIGN 7 v1.798).") == 1
+    assert _doc(WorkflowRun).count(
+        "or from v1.798 the step a rate limiter refused and its :class:`RateLimited`, on the run that "
+        "``.call_workflow`` raises it with as its ``.run`` (DESIGN 7 v1.798), else None.") == 1
+    assert _doc(RateLimited).count(
+        "``run``, None, is what ``Executor.call_workflow`` sets on the one it raises when a step's last entry tried "
+        "is refused: the :class:`WorkflowRun` so far (7 v1.798).") == 1
+    assert "call_workflow" not in _doc(Executor._unlimited).split("refuse")[0]
+
+
+# --- the spec, CHANGELOG and Status lines ------------------------------------------------------------------------------
+
+def test_design_changelog_and_status_state_v1_798():
+    design = DESIGN.read_text(encoding="utf-8")
+    seven = design[design.index("## 7. Execution with fallback"):design.index("## 8. Monitoring")]
+    lines = seven.rstrip("\n").split("\n")
+    last = lines[-1]
+    assert last.startswith("  - v1.798 workflow steps under a rate limiter (row BUDGET2c3b, the second part of row "
+                           "BUDGET2c3): `.call_workflow` on an executor with a limiter runs, ")
+    assert lines[-2].startswith("  - v1.797 a hand-off under a rate limiter (row BUDGET2c3a, ")
+    for said in ("`rate_limiter.reserve(entry, tokens, batch=task.batchable)` before the entry's hold and its "
+                 "provider call, `task` the step's own task and `tokens` that step's bound",
+                 "its messages' estimated prompt tokens (v1.507), the `prompt_tokens` its `select` and its records "
+                 "read, plus the step task's expected output tokens, its routed slice's when the slice states them",
+                 "a `batchable` step's entries take the batch share while the run's other steps stay online",
+                 "A step's cascade entry reserves its legs (v1.794) and its procedure entry each model call of its "
+                 "handle (v1.795)",
+                 "beside its `basis` `\"workflow\"` and its `workflow` and `workflow_run` tags",
+                 "so its moves are its own and no record of a later step carries an earlier step's",
+                 "`.decision`, the step's routed decision",
+                 "and with `.run`, the `WorkflowRun` so far",
+                 "`failed_step` the refused step and `error` the `RateLimited` itself",
+                 "The run is raised and not returned",
+                 "a caller that writes a run line (v1.710) for each returned run writes none for a throttled one",
+                 "`WorkflowRun.error` is annotated `Optional[Exception]`",
+                 "A step runs no shadow (v1.732)",
+                 "Without a limiter every decision, record, budget record and exception keeps its v1.797 bytes",
+                 "Tests (tests/test_workflow_rate_limits.py)"):
+        assert last.count(said) == 1, said
+    assert len(last.encode("utf-8")) <= 6_000 and last.isascii()
+    [refused] = [x for x in lines if x.startswith("  - Refused before any `select`, ID or call, ")]
+    assert refused.startswith("  - Refused before any `select`, ID or call, each `ValueError`: `.call_pair` and "
+                              "`.call_delegated` with a `harness` on an executor with a limiter, before any other "
+                              "check, `<method> cannot run under a rate_limiter in this version` (row BUDGET2c3c), "
+                              "`<method>` being `call_delegated with a harness` for the second, ")
+    assert refused.count("`.call_workflow` was refused at v1.792 (`call_workflow cannot run under a rate_limiter in "
+                         "this version`) and runs from v1.798 (below; row BUDGET2c3b). ") == 1
+    assert design.count("which `.call` sets on the one it raises (row T86). From 7 v1.798 it also has `.run`, None, "
+                        "which `.call_workflow` sets on the one it raises to the run so far (row BUDGET2c3b).") == 1
+    eight1 = design[design.index("### 8.1 "):design.index("### 8.2 ")]
+    assert eight1.count("on every attempt record of a `.call`, from 7 v1.797 of a `.call_delegated` hand-off (row "
+                        "BUDGET2c3a), or from 7 v1.798 of a `.call_workflow` step (row BUDGET2c3b), written after a "
+                        "`rate_limiter` first refused one of its route entries") == 1
+    for key in ("throttled", "throttle_moves"):
+        assert eight1.count(f"| `{key}` | {'boolean' if key == 'throttled' else 'array'} | a `.call`'s, a "
+                            f"`.call_delegated` hand-off's or a `.call_workflow` step's attempt records once a "
+                            f"`rate_limiter` has refused one of its entries | v1.792 |") == 1
+    status = design.split("\n")[2]
+    assert status.startswith("Status: v1.798, 2026-12-04 (v1.798, spec, code and tests: under a `rate_limiter`, "
+                             "`.call_workflow` runs, ")
+    assert status.count("raising `RateLimited` with the run so far as `.run` (row BUDGET2c3b); v1.797, spec, code and "
+                        "tests: ") == 1
+    assert status.endswith("(row BUDGET2c2a); earlier versions are in CHANGELOG.md)") and status.isascii()
+    assert "v1.793, spec, code and tests: " not in status  # v1.793's clause left the line at v1.798
+    changelog = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")
+    assert changelog[-1].startswith("- v1.798 (2026-12-04): spec, code and tests (4.6, 7, 8.1, row BUDGET2c, part "
+                                    "BUDGET2c3b). Under a `rate_limiter`, `.call_workflow` runs: ")
+    assert changelog[-1].endswith(" Without a limiter no route, decision, record, README transcript or evidence file "
+                                  "changes.")
