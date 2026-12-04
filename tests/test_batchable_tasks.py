@@ -509,14 +509,14 @@ def test_the_changelog_holds_v1_767_before_v1_768_and_the_status_line_its_clause
     # (row BATCH1e) two further, and its clause third; from v1.770 (row BATCH1c) three further, and its clause fourth;
     # from v1.771 (row BATCH1g) four further, and its clause fifth, the last; from v1.772 (row P2c2) five further,
     # and its clause has left the Status line, which ends with v1.768's
-    assert changelog[-18].startswith("- v1.767 (2026-12-01): spec, code and tests (4.2, 5.1, 5.2, row BATCH1b). ")
-    assert changelog[-18].endswith("Without `batchable`, or under `cost_blind`, every decision keeps its bytes.")
-    assert changelog[-18].isascii() and len(changelog[-18].encode("utf-8")) <= 600
+    assert changelog[-19].startswith("- v1.767 (2026-12-01): spec, code and tests (4.2, 5.1, 5.2, row BATCH1b). ")
+    assert changelog[-19].endswith("Without `batchable`, or under `cost_blind`, every decision keeps its bytes.")
+    assert changelog[-19].isascii() and len(changelog[-19].encode("utf-8")) <= 600
     assert sum(line.startswith("- v1.767 ") for line in changelog) == 1
     status = DESIGN.read_text(encoding="utf-8").splitlines()[2]
     assert "; v1.767, " not in status and "(row BATCH1b)" not in status
     # from v1.773 (row P2c3) v1.768's clause has left the line too, which v1.769's ends
-    assert status.endswith("(row BATCH1j); earlier versions are in CHANGELOG.md)") and "(row BATCH1d)" not in status
+    assert status.endswith("(row P3f); earlier versions are in CHANGELOG.md)") and "(row BATCH1d)" not in status
 
 
 def test_design_states_v1_768():
@@ -543,14 +543,14 @@ def test_the_changelog_holds_v1_768_before_v1_769_and_the_status_line_its_clause
     changelog = CHANGELOG.read_text(encoding="utf-8").splitlines()
     # from v1.769 (row BATCH1e) the line is one further from the end, and its Status clause second; from v1.770
     # (row BATCH1c) two further, and its clause third
-    assert changelog[-17].startswith("- v1.768 (2026-12-02): spec, code and tests (5.1, 5.2, row BATCH1d). ")
-    assert changelog[-17].endswith("Without `batchable`, or under `cost_blind`, every decision keeps its bytes.")
-    assert changelog[-17].isascii() and len(changelog[-17].encode("utf-8")) <= 600
+    assert changelog[-18].startswith("- v1.768 (2026-12-02): spec, code and tests (5.1, 5.2, row BATCH1d). ")
+    assert changelog[-18].endswith("Without `batchable`, or under `cost_blind`, every decision keeps its bytes.")
+    assert changelog[-18].isascii() and len(changelog[-18].encode("utf-8")) <= 600
     assert sum(line.startswith("- v1.768 ") for line in changelog) == 1
     status = DESIGN.read_text(encoding="utf-8").splitlines()[2]
     # from v1.773 (row P2c3) the line holds v1.773 to v1.769, so v1.768's clause is in CHANGELOG.md alone
     assert "; v1.768, " not in status and "(row BATCH1d)" not in status
-    assert status.endswith("(row BATCH1j); earlier versions are in CHANGELOG.md)")
+    assert status.endswith("(row P3f); earlier versions are in CHANGELOG.md)")
 
 
 # --- 5.2 v1.769 (row BATCH1e): the paths that keep standard rates as a rule -----------------------------------------
@@ -583,12 +583,13 @@ def _provider():
 
 
 def test_the_executor_records_a_batchable_call_at_standard_rates():
-    # select routes the batchable task to f/a at its batch rates (0.0009 against f/b's 0.002), and the executor makes
-    # the call at once: its attempt, record cost and record routing cost are f/a's standard 0.006, not 0.0009
+    # from 7 v1.785 (row BATCH1f) the executor routes the batchable task at standard rates, so f/b (tests/
+    # test_live_rates.py); with f/b excluded it routes f/a and makes the call at once: its attempt, record cost and
+    # record routing cost are f/a's standard 0.006, not 0.0009
     monitor = Monitor()
     executor = Executor(_router(True), _provider(), monitor=monitor, now=lambda: "2026-01-02T03:04:05Z",
                         id_factory=lambda: "c1")
-    result = executor.call("t", [{"role": "user", "content": "x"}])
+    result = executor.call("t", [{"role": "user", "content": "x"}], exclude_models=("f/b",))
     assert result.decision.primary == "f/a" and result.model == "f/a"
     assert [a.cost_usd for a in result.attempts] == [A_STANDARD]
     assert [(r["cost_usd"], r["routing_cost_usd"]) for r in monitor.records] == [(A_STANDARD, A_STANDARD)]
@@ -600,8 +601,8 @@ def test_the_ledger_holds_a_batchable_call_s_estimate_at_standard_rates():
     messages = [{"role": "user", "content": "x"}]
     size_in = estimate_prompt_tokens(messages)
     executor = Executor(_router(True), _provider(), ledger=BudgetLedger([Budget("b", 0.002, "refuse")]))
-    with pytest.raises(BudgetExceeded) as caught:
-        executor.call("t", messages)
+    with pytest.raises(BudgetExceeded) as caught:  # f/b excluded, as above (7 v1.785)
+        executor.call("t", messages, exclude_models=("f/b",))
     assert caught.value.estimate_usd == A.cost(size_in, 200) == (size_in * 3.0 + 200 * 15.0) / 1_000_000
     assert A.cost(size_in, 200, batch=True) < 0.002 < caught.value.estimate_usd
 
@@ -609,7 +610,8 @@ def test_the_ledger_holds_a_batchable_call_s_estimate_at_standard_rates():
 def test_the_ledger_settles_a_batchable_call_at_standard_rates():
     # review iter-648 must-fix 2: the call goes through, and the ledger settles f/a's standard 0.006, not 0.0009
     ledger = BudgetLedger([Budget("b", 1.0, "refuse")])
-    result = Executor(_router(True), _provider(), ledger=ledger).call("t", [{"role": "user", "content": "x"}])
+    result = Executor(_router(True), _provider(), ledger=ledger).call("t", [{"role": "user", "content": "x"}],
+                                                                      exclude_models=("f/b",))  # 7 v1.785
     assert result.model == "f/a"
     assert ledger.spent_usd("b") == A_STANDARD and ledger.held_usd("b") == 0.0
 
@@ -704,21 +706,23 @@ def test_design_states_v1_769():
                    "  - Why: a batch rate is the price of work a caller submits to a batch endpoint and collects "
                    "later"):
         assert five_two.count(phrase) == 1, phrase
-    assert five_two.rstrip().endswith("so none of these paths has a call it can price at batch rates.")
+    # from v1.785 (row BATCH1f) v1.785's bullet follows this one and ends the section
+    assert five_two.count("so none of these paths has a call it can price at batch rates.\n- v1.785 a live call "
+                          "(row BATCH1f") == 1
     assert all(line.isascii() for line in five_two.splitlines() if "v1.769" in line)
 
 
 def test_the_changelog_holds_v1_769_before_v1_770_and_the_status_line_its_clause_second():
     changelog = CHANGELOG.read_text(encoding="utf-8").splitlines()
-    assert changelog[-16].startswith("- v1.769 (2026-12-02): spec, code and tests (5.2, row BATCH1e). ")
-    assert changelog[-16].endswith("the code change is two docstrings. Every decision, record, transcript and evidence "
+    assert changelog[-17].startswith("- v1.769 (2026-12-02): spec, code and tests (5.2, row BATCH1e). ")
+    assert changelog[-17].endswith("the code change is two docstrings. Every decision, record, transcript and evidence "
                                   "file keeps its bytes.")
-    assert changelog[-16].count("a live parent assumed to wait on each call") == 1
-    assert changelog[-16].isascii() and len(changelog[-16].encode("utf-8")) <= 600
+    assert changelog[-17].count("a live parent assumed to wait on each call") == 1
+    assert changelog[-17].isascii() and len(changelog[-17].encode("utf-8")) <= 600
     assert sum(line.startswith("- v1.769 ") for line in changelog) == 1
     status = DESIGN.read_text(encoding="utf-8").splitlines()[2]
     # from v1.770 (row BATCH1c) the line is one further from the end, and its Status clause second
-    assert status.startswith("Status: v1.784, 2026-12-03 (v1.784, ")
+    assert status.startswith("Status: v1.785, 2026-12-03 (v1.785, ")
     # from v1.774 (row PRICE2a) its clause has left the line for CHANGELOG.md alone, so v1.770's ends it
     assert "; v1.769, " not in status and "(row BATCH1e)" not in status
-    assert status.endswith("(row BATCH1j); earlier versions are in CHANGELOG.md)") and "; v1.764, " not in status
+    assert status.endswith("(row P3f); earlier versions are in CHANGELOG.md)") and "; v1.764, " not in status
