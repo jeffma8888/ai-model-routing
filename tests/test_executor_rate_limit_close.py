@@ -21,6 +21,8 @@ from model_routing import (Cascade, Completion, Executor, FakeProvider, Model, P
 from test_call_pair import FIRST, MESSAGES as PAIR_MESSAGES, SIDES, TS
 from test_call_pair_budget import SECOND
 from test_select_pair import LEAVES, ROOTS, router as pair_router
+from test_workflow_rate_limits import MESSAGES as STEP_MESSAGES, SCRIPT as STEP_SCRIPT, _executor as step_executor
+from test_workflow_rate_limits import _run as run_workflow
 
 ROOT = Path(__file__).resolve().parents[1]
 DESIGN = ROOT / "DESIGN.md"
@@ -182,8 +184,8 @@ def test_a_429_naming_0_s_closes_nothing():
     assert _called(provider) == ["f/a", "f/b", "f/a"]
 
 
-@pytest.mark.parametrize("status", [500, 503, 400, None, "429", 429.5], ids=["500", "503", "400", "none", "str",
-                                                                             "float"])
+@pytest.mark.parametrize("status", [500, 503, 400, None, "429", 429.5, 429.0],
+                         ids=["500", "503", "400", "none", "str", "float", "float-equal"])  # review iter-713 should-fix 2
 def test_any_other_status_closes_nothing(status):
     limiter, clock = _limiter()
     executor, provider, log = _executor(limiter, {"f/a": Flaky(30, status), "f/b": _ok})
@@ -206,6 +208,56 @@ def test_a_provider_error_with_no_status_attribute_closes_nothing():
     _call(executor)
     _call(executor)
     assert _called(provider) == ["f/a", "f/b", "f/a", "f/b"]
+
+
+def test_a_429_with_no_retry_after_attribute_closes_for_the_default():
+    class NoRetry(ProviderError):  # review iter-713 nit 3: the getattr default of retry_after
+        def __init__(self):
+            Exception.__init__(self, "too many requests")
+            self.status = 429
+
+    def run(messages):
+        raise NoRetry()
+
+    limiter, clock = _limiter()
+    executor, provider, log = _executor(limiter, {"f/a": run, "f/b": _ok})
+    _call(executor)
+    with pytest.raises(RateLimited) as caught:
+        limiter.reserve("f/a", 0)
+    assert caught.value.until == 60.0
+
+
+class Loud(ProviderError):
+    """A provider error whose status and retry_after raise when read (review iter-713 nits 2 and 4)."""
+
+    def __init__(self):
+        Exception.__init__(self, "loud")
+
+    @property
+    def status(self):
+        raise LookupError("status read")
+
+    @property
+    def retry_after(self):
+        raise LookupError("retry_after read")
+
+
+def _loud(messages):
+    raise Loud()
+
+
+def test_with_no_limiter_neither_attribute_is_read():
+    executor, provider, log = _executor(None, {"f/a": _loud, "f/b": _ok})
+    result = _call(executor)
+    assert (result.model, result.attempts[0].error) == ("f/b", "Loud: loud")
+
+
+def test_under_a_limiter_an_attribute_that_raises_leaves_the_call_with_no_record():
+    limiter, clock = _limiter()
+    executor, provider, log = _executor(limiter, {"f/a": _loud, "f/b": _ok})
+    with pytest.raises(LookupError, match="status read"):
+        _call(executor)
+    assert (_called(provider), log.records) == (["f/a"], [])
 
 
 @pytest.mark.parametrize("value", ["30", -1.0, float("nan"), float("inf"), True, 10 ** 400],
@@ -298,6 +350,28 @@ def test_a_cascades_cheap_leg_429_closes_the_cheap_model():
     assert log.records[-1]["throttle_moves"] == [{"entry": cid, "model": "f/c", "limit": "closed", "batch": False}]
 
 
+def test_a_cascades_strong_leg_429_closes_the_strong_model():
+    # review iter-713 nit 5: the strong leg's call takes the same path
+    cascade = Cascade("f/c", "f/s", "sig")
+    cid = "f/c>f/s@sig"
+    models = [Model("f/c", "fc", 1.0, 2.0, 100_000), Model("f/s", "fs", 10.0, 30.0, 100_000),
+              Model("f/p", "fp", 8.0, 24.0, 100_000)]
+    stats = Stats()
+    stats.add("t", "f/c", 60, 100)
+    stats.add("t", "f/s", 98, 100)
+    stats.add("t", "f/p", 90, 100)
+    stats.add("t", cid, 95, 100, escalated=20)
+    router = Router(Registry(models), {"t": Task("t", 0.8, cascades=(cascade,))}, stats)
+    limiter = RateLimiter({}, clock=Clock())
+    executor, provider, log = _executor(limiter, {"f/c": _ok, "f/s": _busy(30), "f/p": _ok}, router)
+    signals = {"sig": lambda text: True}  # every cheap answer hands the call up
+    assert _call(executor, "t", signals=signals).model == "f/p"
+    assert _called(provider) == ["f/c", "f/s", "f/p"]
+    assert _call(executor, "t", signals=signals).model == "f/p"
+    assert _called(provider)[3:] == ["f/c", "f/p"]  # the strong leg refused after the hand-up
+    assert log.records[-1]["throttle_moves"] == [{"entry": cid, "model": "f/s", "limit": "closed", "batch": False}]
+
+
 def test_a_procedures_429_closes_its_model_and_its_retry_is_refused_into_fn():
     pid = "proc:poll@v1+f/m"
     models = [Model("f/m", "fm", 1.0, 2.0, 100_000), Model("f/b", "fb", 10.0, 30.0, 100_000)]
@@ -350,6 +424,24 @@ def test_a_hand_offs_429_closes_its_entry():
     assert hand_off().model == "f/b"
     assert _called(provider) == ["f/a", "f/b", "f/b"]
     assert log.records[-1]["throttle_moves"] == [CLOSED]
+
+
+def test_a_workflow_steps_429_closes_its_model():
+    # review iter-713 should-fix 3: a step runs its entries through .call's, so its provider call closes too
+    limiter = RateLimiter({}, clock=Clock())
+    script = {"f/small": STEP_SCRIPT["f/small"], "f/large": _busy(30)}
+    executor, provider, log = step_executor(limiter, script)
+    run_workflow(executor)
+    assert _called(provider).count("f/large") == 1
+    with pytest.raises(RateLimited) as caught:
+        limiter.reserve("f/large", 0)
+    assert (caught.value.limit, caught.value.until) == ("closed", 30.0)
+    before = len(provider.calls)
+    run_workflow(executor)
+    assert "f/large" not in _called(provider)[before:]
+    assert {"entry": "f/large", "model": "f/large", "limit": "closed", "batch": False} in \
+        log.records[-1]["throttle_moves"]
+    assert STEP_MESSAGES["check"][0]["content"] == "check them"
 
 
 def test_a_pairs_harness_429_closes_nothing():
