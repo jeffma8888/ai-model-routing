@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import math
 import os
 import re
 import urllib.error
@@ -34,12 +35,39 @@ class ProviderError(Exception):
     """A failure that a fallback should handle: timeout, rate limit, 5xx, bad response.
 
     ``status`` is the HTTP status code when the failure was an HTTP error,
-    else ``None``.
+    else ``None``. ``retry_after`` is the seconds the provider asked the caller to wait
+    before its next request, a float of at least 0, or ``None`` when it named none; any
+    value but ``None`` or an int or a float (never a bool) of at least 0 that is finite as
+    a float raises ``ValueError`` (DESIGN 6 v1.810).
     """
 
-    def __init__(self, message: str = "", status: Optional[int] = None):
+    def __init__(self, message: str = "", status: Optional[int] = None, *,
+                 retry_after: Optional[float] = None):
         super().__init__(message)
         self.status = status
+        seconds = None if retry_after is None else _seconds(retry_after)
+        if retry_after is not None and seconds is None:
+            try:
+                shown = repr(retry_after)
+            except Exception:  # an int with more digits than repr() writes (3.11 and later)
+                shown = f"an {type(retry_after).__name__} too large to show"
+            raise ValueError(f"retry_after must be None or a finite number of seconds of at least 0, "
+                             f"got {shown}")
+        self.retry_after = seconds
+
+
+def _seconds(value) -> Optional[float]:
+    """``value`` as a float of at least 0 when it is an int or a float, never a bool, finite as a
+    float, else ``None``; ``-0.0`` gives ``0.0`` (DESIGN 6 v1.810)."""
+    if isinstance(value, bool) or not isinstance(value, (int, float)):
+        return None
+    try:
+        seconds = float(value)
+    except OverflowError:
+        return None
+    if not math.isfinite(seconds) or seconds < 0:
+        return None
+    return seconds + 0.0
 
 
 class Provider(Protocol):
@@ -175,10 +203,11 @@ class OpenAICompatibleProvider:
             failure = ProviderError(
                 self._clean(f"request to {self.display_url} failed: HTTPError {exc.code}: "
                             + _describe(exc.reason) + (f": {snippet}" if snippet else ""), key),
-                status=exc.code)
+                status=exc.code, retry_after=_retry_after(exc))
         except ProviderError as exc:
             failure = ProviderError(self._clean(_describe(exc, type(exc).__name__), key),
-                                    status=getattr(exc, "status", None))
+                                    status=getattr(exc, "status", None),
+                                    retry_after=_seconds(getattr(exc, "retry_after", None)))
         except Exception as exc:
             failure = ProviderError(self._clean(f"request to {self.display_url} failed: "
                                                 + _name_and_detail(exc), key))
@@ -218,6 +247,34 @@ RESERVED_OPTIONS = ("model", "messages", "stream")
 REDACTED = "[redacted]"
 # Shorter base_url query values (v=1, beta=true) cannot carry a credential.
 MIN_QUERY_SECRET_CHARS = 8
+
+
+def _retry_after(error: "urllib.error.HTTPError") -> Optional[float]:
+    """The seconds of an HTTP error's one ``Retry-After`` field when it is RFC 9110's delay-seconds
+    (``delay-seconds = 1*DIGIT``), its spaces and tabs at both ends trimmed, else ``None``:
+    absent or sent more than once, empty, an HTTP-date or any other text, too large for a float,
+    or headers that are missing or raise when read (DESIGN 6 v1.810)."""
+    try:
+        headers = error.headers
+        if headers is None:
+            return None
+        get_all = getattr(headers, "get_all", None)
+        if get_all is not None:  # an http.client.HTTPMessage, which matches the name in any case
+            values = list(get_all("Retry-After") or ())
+        else:
+            value = headers.get("Retry-After")
+            values = [] if value is None else [value]
+    except Exception:
+        return None
+    if len(values) != 1 or not isinstance(values[0], str):
+        return None
+    text = values[0].strip(" \t")
+    if not text or not text.isascii() or not text.isdigit():
+        return None
+    try:
+        return _seconds(int(text))
+    except ValueError:  # more digits than int() reads from a str (3.11 and later)
+        return None
 
 
 def _read_body(error: "urllib.error.HTTPError") -> str:
