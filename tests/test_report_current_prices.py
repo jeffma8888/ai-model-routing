@@ -65,8 +65,9 @@ def by_group(rows):
 
 def test_the_keyword_defaults_to_none_after_anomalies():
     params = list(inspect.signature(report).parameters.values())
-    assert [p.name for p in params][-2:] == ["anomalies", "registry"]
-    assert params[-1].default is None
+    # v1.815 (row BUDGET4c) adds `rate_limited` after it, tests/test_report_rate_limited.py
+    assert [p.name for p in params][-3:] == ["anomalies", "registry", "rate_limited"]
+    assert params[-2].default is None
 
 
 def test_without_a_registry_every_row_keeps_its_v1_728_keys():

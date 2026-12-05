@@ -823,7 +823,8 @@ def _cmd_report(args) -> int:
     # DESIGN 10 v1.729: the registry is read before any log
     current = None if args.current_prices is None else Registry.load(args.current_prices)
     audits = None if args.audits is None else load_audits(args.audits)
-    rows = report(load_logs(args.log), by=args.by, audits=audits, cache=args.cache,
+    records = load_logs(args.log)
+    rows = report(records, by=args.by, audits=audits, cache=args.cache,
                   shadow=args.shadow, anomalies=args.anomalies, registry=current)
     if args.json:
         print(json.dumps(rows, indent=2))
@@ -868,6 +869,11 @@ def _cmd_report(args) -> int:
                  + (["cache_miss_anomalies"] if args.anomalies else [])
                  + (["cost_at_current_prices_usd", "unpriced_attempts", "unpriced_models"]
                     if current is not None else []), table))
+    # DESIGN 10 v1.815: the calls the rate limiter ended, per task, on a line of their own after the table
+    ended = sorted((r["group"], r["rate_limited_calls"]) for r in report(records, by="task", rate_limited=True)
+                   if r["rate_limited_calls"] > 0)
+    if ended:
+        print("rate_limited_calls by task: " + ", ".join(f"{task} {n}" for task, n in ended))
     return EXIT_OK
 
 

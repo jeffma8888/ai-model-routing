@@ -310,7 +310,7 @@ def _nearest_rank(sorted_values: List[float], q: float) -> Optional[float]:
 def report(records: Iterable[dict], by: str = "model",
            audits: Optional[Mapping[str, bool]] = None, cache: bool = False,
            shadow: bool = False, anomalies: bool = False,
-           registry: Optional[Registry] = None) -> List[dict]:
+           registry: Optional[Registry] = None, rate_limited: bool = False) -> List[dict]:
     """Aggregate attempt records by ``by``.
 
     ``by`` is ``model``, ``task``, ``flavor``, ``family``, ``pricing_basis``, ``basis``,
@@ -362,24 +362,39 @@ def report(records: Iterable[dict], by: str = "model",
     when any record of the group has a ``model`` the registry lacks, those records counted and their
     models named, never priced at zero. A ``registry`` that is not a ``Registry`` raises ``TypeError``
     before any record is read.
+
+    With ``rate_limited=True`` (DESIGN 8.3, v1.815) each row gains ``rate_limited_calls``, right before
+    the three ``registry`` keys, the group's throttle records whose ``throttle_event`` is ``"refused"``
+    (8.1 v1.814), each a call a ``RateLimited`` ended, which enter no other key; a group that only they
+    reach has a row of zeros. Only ``by`` ``task``, ``flavor``, ``policy`` or ``tag:<key>`` is allowed,
+    since a throttle record holds no other group key, and a ``rate_limited`` that is not a ``bool`` raises
+    ``ValueError``, each before any record is read.
     """
     if not isinstance(shadow, bool):
         raise ValueError(f"shadow must be True or False, got {shadow!r}")
     if not isinstance(anomalies, bool):
         raise ValueError(f"anomalies must be True or False, got {anomalies!r}")
+    if not isinstance(rate_limited, bool):   # DESIGN 8.3 v1.815: after the anomalies check
+        raise ValueError(f"rate_limited must be True or False, got {rate_limited!r}")
     if registry is not None and not isinstance(registry, Registry):   # DESIGN 8.3 v1.729
         raise TypeError(f"registry must be a Registry or None, got {type(registry).__name__}")
     group_of = _grouper(by)
     if anomalies and by not in ("model", "task"):
         raise ValueError("anomalies=True groups by model or task alone, since an anomaly record holds no other "
                          f"key report groups by, got by={by!r}")
+    if rate_limited and by not in ("task", "flavor", "policy") and not by.startswith("tag:"):   # v1.815
+        raise ValueError("rate_limited=True groups by task, flavor, policy or tag:<key> alone, since a throttle "
+                         f"record holds no other key report groups by, got by={by!r}")
     kept: List[dict] = []
     flagged: List[dict] = []
+    refused: List[dict] = []
     for rec in records:  # DESIGN 8.3 v1.598, v1.687 and v1.692; v1.693 keeps the cache_miss records apart
         if _logged_call(rec):
             kept.append(rec)
         elif anomalies and rec.get("anomaly") == "cache_miss":
             flagged.append(rec)
+        elif rate_limited and rec.get("throttle_event") == "refused":   # v1.815: kept apart, as v1.693's
+            refused.append(rec)
     records = kept
     shadows: List[dict] = []
     if shadow:  # DESIGN 8.3 v1.611: only a JSON true marks a shadow record
@@ -434,6 +449,8 @@ def report(records: Iterable[dict], by: str = "model",
         row_of(group_of(rec))
     for rec in flagged:  # v1.693: so does a group that only anomaly records reach
         row_of(group_of(rec))
+    for rec in refused:  # v1.815: and one that only throttle records reach
+        row_of(group_of(rec))
     rows = []
     for group, row in groups.items():
         row["cost_usd"] = round(row["cost_usd"], 6)
@@ -455,6 +472,11 @@ def report(records: Iterable[dict], by: str = "model",
             row["cache_miss_anomalies"] = 0
         for rec in flagged:
             groups[group_of(rec)]["cache_miss_anomalies"] += 1
+    if rate_limited:  # DESIGN 8.3 v1.815: right before v1.729's three
+        for row in groups.values():
+            row["rate_limited_calls"] = 0
+        for rec in refused:
+            groups[group_of(rec)]["rate_limited_calls"] += 1
     if registry is not None:  # DESIGN 8.3 v1.729: after every other key
         _add_current_price_keys(records, groups, group_of, registry)
     rows.sort(key=lambda r: (-r["cost_usd"], r["group"]))
