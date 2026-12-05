@@ -40,10 +40,11 @@ def row(model_id="v/a", **extra):
 def test_the_two_limits_are_the_last_fields_and_default_to_none():
     names = [f.name for f in dataclasses.fields(Model)]
     # each index below one further from v1.805 (row FIT2), which adds max_input_tokens as the last field
-    assert names[-5:-1] == ["batch_price_in", "batch_price_out", "rpm_limit", "tpm_limit"]
+    # each index from the end two further from v1.806 (row CACHE6a), which adds two last fields
+    assert names[-7:-3] == ["batch_price_in", "batch_price_out", "rpm_limit", "tpm_limit"]
     plain = Model("v/a", "v", 1.0, 2.0, 100_000)
     assert (plain.rpm_limit, plain.tpm_limit) == (None, None)
-    assert list(dataclasses.asdict(plain))[-3:-1] == ["rpm_limit", "tpm_limit"]
+    assert list(dataclasses.asdict(plain))[-5:-3] == ["rpm_limit", "tpm_limit"]
 
 
 @pytest.mark.parametrize("value", [1, 500, 2 ** 53])

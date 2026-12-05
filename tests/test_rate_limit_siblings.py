@@ -154,7 +154,7 @@ def test_v1_790s_clause_left_the_status_line_and_its_changelog_line_stays():
     # clause was second from v1.791, ended the line from v1.794 (row BUDGET2c2a) and left it at v1.795
     status = _design().splitlines()[2]
     assert "; v1.790, " not in status and "(row T83)" not in status and "; v1.789, " not in status
-    assert status.endswith("(row DOC65); earlier versions are in CHANGELOG.md)")  # the oldest clause kept ends it
+    assert status.endswith("(row BUDGET2d1); earlier versions are in CHANGELOG.md)")  # the oldest clause kept ends it
     assert len(status.encode("utf-8")) <= 6_000
     changelog = (ROOT / "CHANGELOG.md").read_text(encoding="utf-8").rstrip("\n").splitlines()
     [line] = [x for x in changelog if x.startswith("- v1.790 (")]

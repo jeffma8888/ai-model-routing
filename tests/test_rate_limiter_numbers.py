@@ -186,12 +186,12 @@ def test_the_changelog_holds_v1_787_and_its_clause_left_the_status_line():
     # named test_the_changelog_holds_v1_787_and_the_status_line_keeps_its_clause until v1.792 (row BUDGET2c, part
     # BUDGET2c1), when its clause left the line; its CHANGELOG line stays
     changelog = (ROOT / "CHANGELOG.md").read_text(encoding="utf-8").rstrip("\n").split("\n")
-    assert changelog[-19].startswith("- v1.787 (2026-12-03): spec, code and tests (4.6, row T80). ")  # later ones follow
-    assert changelog[-20].startswith("- v1.786 (2026-12-03): spec, code and tests (4.6, row BUDGET2a). ")
-    assert len(changelog[-19].encode("utf-8")) <= 600 and changelog[-19].isascii()
+    assert changelog[-20].startswith("- v1.787 (2026-12-03): spec, code and tests (4.6, row T80). ")  # later ones follow
+    assert changelog[-21].startswith("- v1.786 (2026-12-03): spec, code and tests (4.6, row BUDGET2a). ")
+    assert len(changelog[-20].encode("utf-8")) <= 600 and changelog[-20].isascii()
     status = (ROOT / "DESIGN.md").read_text(encoding="utf-8").split("\n")[2]
     assert "; v1.787, " not in status and "; v1.786, " not in status  # v1.786's left at v1.791 (row T84)
-    assert status.endswith("(row DOC65); earlier versions are in CHANGELOG.md)")  # the oldest clause kept ends it
+    assert status.endswith("(row BUDGET2d1); earlier versions are in CHANGELOG.md)")  # the oldest clause kept ends it
 
 
 def test_the_changelog_holds_v1_788_and_the_status_line_no_longer_holds_it():
@@ -200,16 +200,16 @@ def test_the_changelog_holds_v1_788_and_the_status_line_no_longer_holds_it():
     # test_the_changelog_holds_v1_788_and_the_status_line_holds_it_third until v1.792 (row BUDGET2c, part BUDGET2c1),
     # and test_the_changelog_holds_v1_788_and_the_status_line_holds_it_last until v1.793 (row T86)
     changelog = (ROOT / "CHANGELOG.md").read_text(encoding="utf-8").rstrip("\n").split("\n")
-    assert changelog[-18].startswith("- v1.788 (2026-12-03): docs and tests (4.6, row T81). DESIGN 4.6's v1.787 "
+    assert changelog[-19].startswith("- v1.788 (2026-12-03): docs and tests (4.6, row T81). DESIGN 4.6's v1.787 "
                                     "sub-bullet states that a limit above 2**53, which v1.786 accepted, is refused; ")
-    assert changelog[-18].endswith(" No code behaviour, route, decision, record, README transcript or evidence file "
+    assert changelog[-19].endswith(" No code behaviour, route, decision, record, README transcript or evidence file "
                                   "changes.")
-    assert len(changelog[-18].encode("utf-8")) <= 600 and changelog[-18].isascii()
+    assert len(changelog[-19].encode("utf-8")) <= 600 and changelog[-19].isascii()
     status = (ROOT / "DESIGN.md").read_text(encoding="utf-8").split("\n")[2]
-    assert status.startswith("Status: v1.805, 2026-12-04 (v1.805, ")  # the newest version leads (each version moves this pin)
+    assert status.startswith("Status: v1.806, 2026-12-04 (v1.806, ")  # the newest version leads (each version moves this pin)
     # v1.783's clause left the line at v1.788 (row T81), v1.784's at v1.789 (row BUDGET2b), v1.785's at v1.790
     # (row T83), v1.786's at v1.791 (row T84), v1.787's at v1.792 (row BUDGET2c1) and v1.788's at v1.793 (row T86)
     assert "; v1.788, " not in status and "a clock that goes back may also omit a reservation" not in status
     assert "(row T81)" not in status and "; v1.786, " not in status and "; v1.787, " not in status
-    assert status.endswith("(row DOC65); earlier versions are in CHANGELOG.md)")  # the oldest clause kept ends it
+    assert status.endswith("(row BUDGET2d1); earlier versions are in CHANGELOG.md)")  # the oldest clause kept ends it
     assert "; v1.783, " not in status and "(row P3h)" not in status and "; v1.784, " not in status and status.isascii()

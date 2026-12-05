@@ -56,9 +56,10 @@ def test_the_two_fields_follow_pricing_basis():
     # `regions` and `zero_data_retention`, v1.697 `cache_ttl_s`, v1.716 `price_as_of` and v1.765 the two batch rates
     # and v1.789 the two rate limits (DESIGN 4.1)
     # each index below one further from v1.805 (row FIT2), which adds max_input_tokens as the last field
-    assert names[-15:-5] == ["pricing_basis", "deployment", "base_model", "scope_tasks", "price_cached_in", "price_cache_write",
+    # each index from the end two further from v1.806 (row CACHE6a), which adds two last fields
+    assert names[-17:-7] == ["pricing_basis", "deployment", "base_model", "scope_tasks", "price_cached_in", "price_cache_write",
                            "regions", "zero_data_retention", "cache_ttl_s", "price_as_of"]
-    assert list(dataclasses.asdict(base()))[-14:-12] == ["deployment", "base_model"]
+    assert list(dataclasses.asdict(base()))[-16:-14] == ["deployment", "base_model"]
 
 
 def test_a_list_model_runs_at_an_api_and_a_self_hosted_one_where_its_owner_serves_it():

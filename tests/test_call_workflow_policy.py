@@ -241,9 +241,9 @@ def test_the_spec_changelog_and_note_state_v1_742():
     # from v1.743 (row CHAIN4a) second; from v1.747 (row CHAIN6a) it has left the line, so it is in CHANGELOG.md alone
     assert "; v1.742, " not in status and "(row CHAIN5)" not in status
     # until v1.750: v1.749 (row CHAIN6c) to v1.745; v1.750 (row DEMO1) to v1.746 until v1.751; from v1.751 (row DOC59a) v1.751 to v1.747; from v1.752 (row DOC59b) v1.752 to v1.748, from v1.753 (row DOC60) v1.753 to v1.749, from v1.754 (row DOC61) v1.754 to v1.750, from v1.755 (row CHAIN7) v1.755 to v1.751 and from v1.756 (row GATE2) v1.756 to v1.752
-    assert re.findall(r"(?:\(|; )(v1\.\d+), ", status) == ["v1.805", "v1.804", "v1.803", "v1.802", "v1.801"]
+    assert re.findall(r"(?:\(|; )(v1\.\d+), ", status) == ["v1.806", "v1.805", "v1.804", "v1.803", "v1.802"]
     # until v1.747: from v1.746 (row CHAIN4d) v1.741's clause had left the line, which v1.742's (row CHAIN5) ended
-    assert status.endswith("(row DOC65); earlier versions are in CHANGELOG.md)")  # v1.746's from v1.750 (row DEMO1), v1.747's from v1.751, v1.748's from v1.752 (row DOC59b), v1.749's from v1.753 (row DOC60), v1.750's from v1.754 (row DOC61), v1.751's from v1.755 (row CHAIN7), v1.752's from v1.756 (row GATE2), v1.753's from v1.757 (row DOC62), v1.754's from v1.758 (row DEMO2), v1.755's from v1.759 (row CHAIN8), v1.756's from v1.760 (row CHAIN9), v1.757's from v1.761 (row T64), v1.758's from v1.762 (row DEL3a), v1.759's from v1.763 (row DEL4), v1.760's from v1.764 (row T65), v1.761's from v1.765 (row BATCH1a), v1.762's from v1.766 (row DOC63), v1.763's from v1.767 (row BATCH1b), v1.764's from v1.768 (row BATCH1d), v1.765's from v1.769 (row BATCH1e), v1.766's from v1.770 (row BATCH1c), v1.767's from v1.771 (row BATCH1g)
+    assert status.endswith("(row BUDGET2d1); earlier versions are in CHANGELOG.md)")  # v1.746's from v1.750 (row DEMO1), v1.747's from v1.751, v1.748's from v1.752 (row DOC59b), v1.749's from v1.753 (row DOC60), v1.750's from v1.754 (row DOC61), v1.751's from v1.755 (row CHAIN7), v1.752's from v1.756 (row GATE2), v1.753's from v1.757 (row DOC62), v1.754's from v1.758 (row DEMO2), v1.755's from v1.759 (row CHAIN8), v1.756's from v1.760 (row CHAIN9), v1.757's from v1.761 (row T64), v1.758's from v1.762 (row DEL3a), v1.759's from v1.763 (row DEL4), v1.760's from v1.764 (row T65), v1.761's from v1.765 (row BATCH1a), v1.762's from v1.766 (row DOC63), v1.763's from v1.767 (row BATCH1b), v1.764's from v1.768 (row BATCH1d), v1.765's from v1.769 (row BATCH1e), v1.766's from v1.770 (row BATCH1c), v1.767's from v1.771 (row BATCH1g)
     seven = design[design.index("\n## 7. "):design.index("\n## 8. ")]
     assert seven.count("\n- v1.742 a workflow run under a tenant's rules (row CHAIN5, 7 v1.734 and v1.735, 4.8 "
                        "v1.739): `.call_workflow(decision, step_messages, *, tags=None, validate=None, "
@@ -287,10 +287,10 @@ def test_the_spec_changelog_and_note_state_v1_742():
     # from v1.769 (row BATCH1e) each changelog line below is one further from the end
     # from v1.770 (row BATCH1c) each changelog line below is one further from the end
     # from v1.771 (row BATCH1g) each changelog line below is one further from the end
-    assert changelog[-64].startswith("- v1.742 (2026-11-30): spec, code and tests (7, row CHAIN5). "
+    assert changelog[-65].startswith("- v1.742 (2026-11-30): spec, code and tests (7, row CHAIN5). "
                                     "`Executor.call_workflow` takes keyword-only `policy` and `exclude_models`")
-    assert changelog[-64].isascii() and len(changelog[-64].encode("utf-8")) <= 600
-    assert changelog[-65].startswith("- v1.741 (2026-11-30): ")
+    assert changelog[-65].isascii() and len(changelog[-65].encode("utf-8")) <= 600
+    assert changelog[-66].startswith("- v1.741 (2026-11-30): ")
     note = (ROOT / "research" / "production-lessons.md").read_text(encoding="utf-8")
     assert note.count("so a pick obeys a tenant's rules as `select` does. From v1.742 `Executor.call_workflow` "
                       "takes them too, so a step whose route fails falls back only onto routes they allow. From "

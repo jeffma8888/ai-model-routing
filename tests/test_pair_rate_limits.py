@@ -327,18 +327,18 @@ def test_design_changelog_and_status_state_v1_799():
                             f"`.call_pair`'s, a `.call_delegated` hand-off's or a `.call_workflow` step's attempt "
                             f"records once a `rate_limiter` has refused one of its entries | v1.792 |") == 1
     status = design.split("\n")[2]
-    assert status.startswith("Status: v1.805, 2026-12-04 (v1.805, ")  # from v1.800 (row T89) its clause second
+    assert status.startswith("Status: v1.806, 2026-12-04 (v1.806, ")  # from v1.800 (row T89) its clause second
     assert status.count("(row T89); v1.799, spec, code and tests: under a `rate_limiter`, `.call_pair` and "
                         "`.call_delegated` given a `harness` run, ") == 0
     # v1.798's clause left the line at v1.803 (row DOC66) and v1.799's ended it until it left at v1.804 (row
     # BUDGET2d2), its CHANGELOG line staying, so v1.800's ends it
     assert "(row BUDGET2c3c); v1.798, " not in status
     assert "so no call method is refused under a limiter (row BUDGET2c3c)" not in status
-    assert status.endswith("(row DOC65); earlier versions are in CHANGELOG.md)") and status.isascii()
+    assert status.endswith("(row BUDGET2d1); earlier versions are in CHANGELOG.md)") and status.isascii()
     assert "; v1.794, spec, code and tests: " not in status  # v1.794's clause left the line at v1.799
     changelog = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")
-    assert changelog[-7].startswith("- v1.799 (2026-12-04): spec, code and tests (7, 8.1, row BUDGET2c, part "
+    assert changelog[-8].startswith("- v1.799 (2026-12-04): spec, code and tests (7, 8.1, row BUDGET2c, part "
                                     "BUDGET2c3c). Under a `rate_limiter`, `.call_pair` and `.call_delegated` given a "
                                     "`harness` run: ")
-    assert changelog[-7].endswith(" Without a limiter no route, decision, record, README transcript or evidence file "
+    assert changelog[-8].endswith(" Without a limiter no route, decision, record, README transcript or evidence file "
                                   "changes.")

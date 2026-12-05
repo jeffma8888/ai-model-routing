@@ -122,10 +122,11 @@ def test_cache_ttl_s_is_the_last_field_and_defaults_to_unknown():
     names = [f.name for f in dataclasses.fields(Model)]
     # the last field until v1.716 adds `price_as_of` after it, v1.765 the two batch rates and v1.789 the two rate limits (DESIGN 4.1)
     # each index below one further from v1.805 (row FIT2), which adds max_input_tokens as the last field
-    assert names[-9:-5] == ["regions", "zero_data_retention", "cache_ttl_s", "price_as_of"]
+    # each index from the end two further from v1.806 (row CACHE6a), which adds two last fields
+    assert names[-11:-7] == ["regions", "zero_data_retention", "cache_ttl_s", "price_as_of"]
     plain = Model("v/m", "v", 1.0, 2.0, 100_000)
     assert plain.cache_ttl_s is None
-    assert list(dataclasses.asdict(plain))[-7] == "cache_ttl_s"
+    assert list(dataclasses.asdict(plain))[-9] == "cache_ttl_s"
 
 
 @pytest.mark.parametrize("value,stored", [(300, 300.0), (0.5, 0.5), (3600.0, 3600.0)])

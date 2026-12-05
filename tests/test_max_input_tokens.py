@@ -56,10 +56,11 @@ def _router(models, input_tokens, output_tokens=100, stats=None):
 
 def test_the_field_is_last_and_defaults_to_none():
     names = [f.name for f in dataclasses.fields(Model)]
-    assert names[-3:] == ["rpm_limit", "tpm_limit", "max_input_tokens"]
+    # each index from the end two further from v1.806 (row CACHE6a), which adds two last fields
+    assert names[-5:-2] == ["rpm_limit", "tpm_limit", "max_input_tokens"]
     plain = Model("f/a", "f", 1.0, 2.0, 1000)
     assert plain.max_input_tokens is None
-    assert list(dataclasses.asdict(plain))[-1] == "max_input_tokens"
+    assert list(dataclasses.asdict(plain))[-3] == "max_input_tokens"
 
 
 @pytest.mark.parametrize("cap", [1, 600, 1000])

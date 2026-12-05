@@ -59,10 +59,11 @@ SELF_HOSTED_REASON = "its hour costs the same whenever a call is answered"
 def test_the_two_rates_are_the_last_fields_and_default_to_not_stated():
     names = [f.name for f in dataclasses.fields(Model)]
     # each index below one further from v1.805 (row FIT2), which adds max_input_tokens as the last field
-    assert names[-6:-3] == ["price_as_of", "batch_price_in", "batch_price_out"]  # v1.789 adds the two rate limits after them
+    # each index from the end two further from v1.806 (row CACHE6a), which adds two last fields
+    assert names[-8:-5] == ["price_as_of", "batch_price_in", "batch_price_out"]  # v1.789 adds the two rate limits after them
     plain = Model("v/m", "v", 1.0, 2.0, 100_000)
     assert (plain.batch_price_in, plain.batch_price_out) == (None, None)
-    assert list(dataclasses.asdict(plain))[-5:-3] == ["batch_price_in", "batch_price_out"]
+    assert list(dataclasses.asdict(plain))[-7:-5] == ["batch_price_in", "batch_price_out"]
 
 
 def test_a_batch_rate_is_stored_as_a_float():
@@ -90,14 +91,18 @@ def test_an_invalid_rate_names_its_field(name, value):
         Model("v/m", "v", 2.0, 8.0, 100_000, **rates)
 
 
-@pytest.mark.parametrize("extra,head,reason", [
-    ({"price_cached_in": 0.2}, "a model with a cache price", CACHE_REASON),
-    ({"price_cache_write": 2.5}, "a model with a cache price", CACHE_REASON),
+@pytest.mark.parametrize("extra,name,kind", [
+    ({"price_cached_in": 0.2}, "batch_price_cached_in", "cached reads"),
+    ({"price_cache_write": 2.5}, "batch_price_cache_write", "cache writes"),
 ])
-def test_batch_rates_beside_tiers_or_a_cache_price_are_not_in_this_version(extra, head, reason):
+def test_batch_rates_beside_a_cache_price_alone_raise_naming_its_batch_price(extra, name, kind):
+    # until v1.806 the message was f"a model with a cache price takes no batch_price_in in this version: {CACHE_REASON}";
+    # 4.1 v1.806 (row CACHE6a) lets such a model state its batch cache price (tests/test_batch_cache_prices.py)
+    [cache] = extra
     with pytest.raises(ValueError) as caught:
         batched(**extra)
-    assert str(caught.value) == f"{head} takes no batch_price_in in this version: {reason}"
+    assert str(caught.value) == (f"a model with batch rates and {cache} states {name} too: what a batch call pays for "
+                                 f"its {kind} is not otherwise stated")
 
 
 def test_from_v1_779_batch_rates_beside_a_tier_with_none_name_the_tier():
@@ -325,12 +330,13 @@ def test_design_4_1_states_v1_765():
     last = four_one.rstrip().splitlines()
     # and from v1.777 (row P3d) 4.1 v1.777's follows it and ends the subsection
     # and from v1.779 (row BATCH1h) 4.1 v1.779's follows that, then from v1.789 (row BUDGET2b) 4.1 v1.789's,
-    # and from v1.805 (row FIT2) 4.1 v1.805's ends it
-    assert last[-6].endswith("Tests: tests/test_batch_prices.py.") and last[-5].startswith("- v1.773 the packaged ")
-    assert last[-4].startswith("- v1.777 every packaged row dated ")
-    assert last[-3].startswith("- v1.779 batch rates beside a price tier ")
-    assert last[-2].startswith("- v1.789 rate limits (row BUDGET2b; 4.6 v1.789): ")
-    assert last[-1].startswith("- v1.805 max input (row FIT2; 5.2, 9 and 13.4 v1.805): ")
+    # and from v1.805 (row FIT2) 4.1 v1.805's, and from v1.806 (row CACHE6a) 4.1 v1.806's ends it
+    assert last[-7].endswith("Tests: tests/test_batch_prices.py.") and last[-6].startswith("- v1.773 the packaged ")
+    assert last[-5].startswith("- v1.777 every packaged row dated ")
+    assert last[-4].startswith("- v1.779 batch rates beside a price tier ")
+    assert last[-3].startswith("- v1.789 rate limits (row BUDGET2b; 4.6 v1.789): ")
+    assert last[-2].startswith("- v1.805 max input (row FIT2; 5.2, 9 and 13.4 v1.805): ")
+    assert last[-1].startswith("- v1.806 batch cache prices (row CACHE6, part CACHE6a; 5.2 v1.806): ")
 
 
 def test_the_changelog_holds_v1_765_before_v1_766_and_the_status_line_no_clause_of_it():
@@ -341,10 +347,10 @@ def test_the_changelog_holds_v1_765_before_v1_766_and_the_status_line_no_clause_
     # from v1.769 (row BATCH1e) each changelog line below is one further from the end
     # from v1.770 (row BATCH1c) each changelog line below is one further from the end
     # from v1.771 (row BATCH1g) each changelog line below is one further from the end
-    assert changelog[-41].startswith("- v1.765 (2026-12-01): spec, code, docs and tests (4.1, row BATCH1a, the first "
+    assert changelog[-42].startswith("- v1.765 (2026-12-01): spec, code, docs and tests (4.1, row BATCH1a, the first "
                                     "part of BATCH1). ")
-    assert changelog[-41].endswith("README's package line says `about 11,000 lines`.")
-    assert len(changelog[-41].encode("utf-8")) <= 600
+    assert changelog[-42].endswith("README's package line says `about 11,000 lines`.")
+    assert len(changelog[-42].encode("utf-8")) <= 600
     assert sum(line.startswith("- v1.765 ") for line in changelog) == 1
     status = DESIGN.read_text(encoding="utf-8").splitlines()[2]
     # from v1.766 (row DOC63) its clause was second, right after v1.766's, from v1.767 (row BATCH1b) third, from
@@ -358,7 +364,7 @@ def test_the_changelog_holds_v1_765_before_v1_766_and_the_status_line_no_clause_
     # (row BATCH1d) v1.764's ended it, v1.763's (row DEL4) having left it too; from v1.769 (row BATCH1e) v1.765's
     # ended it, v1.764's (row T65) having left it too; from v1.770 (row BATCH1c) v1.766's ends it, v1.765's having
     # left it too
-    assert status.endswith("(row DOC65); earlier versions are in CHANGELOG.md)") and "; v1.763, " not in status
+    assert status.endswith("(row BUDGET2d1); earlier versions are in CHANGELOG.md)") and "; v1.763, " not in status
 
 
 def test_the_changelog_holds_v1_766_before_v1_767_and_the_status_line_its_clause_last():
@@ -368,21 +374,21 @@ def test_the_changelog_holds_v1_766_before_v1_767_and_the_status_line_its_clause
     # from v1.769 (row BATCH1e) each changelog line below is one further from the end
     # from v1.770 (row BATCH1c) each changelog line below is one further from the end
     # from v1.771 (row BATCH1g) each changelog line below is one further from the end
-    assert changelog[-40].startswith("- v1.766 (2026-12-01): spec, code and tests (4.1, row DOC63). A fine-tune row "
+    assert changelog[-41].startswith("- v1.766 (2026-12-01): spec, code and tests (4.1, row DOC63). A fine-tune row "
                                     "takes no batch rate from its base row, ")
     for words in ("batch rates on a `self_hosted` model leave `Not in this version`",
                   f"the cache-price refusal's reason becomes `{CACHE_REASON}`, in DESIGN and the message"):
-        assert changelog[-40].count(words) == 1, words
-    assert changelog[-40].endswith("Every decision, README byte and evidence file keeps its bytes.")
-    assert changelog[-40].isascii() and len(changelog[-40].encode("utf-8")) <= 600
+        assert changelog[-41].count(words) == 1, words
+    assert changelog[-41].endswith("Every decision, README byte and evidence file keeps its bytes.")
+    assert changelog[-41].isascii() and len(changelog[-41].encode("utf-8")) <= 600
     assert sum(line.startswith("- v1.766 ") for line in changelog) == 1
     status = DESIGN.read_text(encoding="utf-8").splitlines()[2]
     # from v1.767 (row BATCH1b) its clause was second, right after v1.767's, from v1.768 (row BATCH1d) third, from
     # v1.769 (row BATCH1e) fourth and from v1.770 (row BATCH1c) fifth, the last; from v1.771 (row BATCH1g) it has left
     # the line for CHANGELOG.md alone, so v1.767's ends it
-    assert status.startswith("Status: v1.805, 2026-12-04 (v1.805, ")
+    assert status.startswith("Status: v1.806, 2026-12-04 (v1.806, ")
     assert "; v1.766, " not in status and "(row DOC63)" not in status
-    assert status.endswith("(row DOC65); earlier versions are in CHANGELOG.md)")
+    assert status.endswith("(row BUDGET2d1); earlier versions are in CHANGELOG.md)")
 
 
 def test_design_4_1_states_v1_766_on_a_fine_tune_row():
