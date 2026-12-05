@@ -70,6 +70,12 @@ class Spy(RateLimiter):
         self.events.append(("reserve", model, tokens, batch, self.held()))
         return super().reserve(model, tokens, batch=batch)
 
+    def reserve_all(self, reservations, *, batch=False):
+        # from v1.816 (row BUDGET5) a pair's two sides reach the limiter in one reserve_all, logged a side each
+        for model, tokens in reservations:
+            self.events.append(("reserve", model, tokens, batch, self.held()))
+        return super().reserve_all(reservations, batch=batch)
+
 
 def test_the_side_bound_by_hand_and_the_route():
     task = router().tasks["t"]
@@ -144,7 +150,9 @@ def test_batch_pairs_take_their_share_of_a_roots_limit_and_online_ones_the_rest(
 
 # --- 7 v1.799: a refused pair ------------------------------------------------------------------------------------------
 
-def test_a_refused_leaf_leaves_its_roots_reservation_and_makes_no_hold_or_harness_call():
+def test_a_refused_leaf_makes_no_hold_or_harness_call():
+    # named test_a_refused_leaf_leaves_its_roots_reservation_and_makes_no_hold_or_harness_call until v1.816 (row
+    # BUDGET5), from which a refused pair counts nothing in either window (tests/test_pair_reserve_all.py)
     lim = limiter({"r/strong": {"rpm_limit": 100}, "l/cheap": {"rpm_limit": 1}})
     lim.reserve("l/cheap", 0)
     ledger = BudgetLedger([Budget("cap", 10.0, "warn")])
@@ -160,8 +168,8 @@ def test_a_refused_leaf_leaves_its_roots_reservation_and_makes_no_hold_or_harnes
     assert result.model == SECOND and calls == [("r/strong", "l/mid", MESSAGES)]
     assert held == [EST[SECOND]]  # the refused pair held nothing
     assert ledger.spent_usd("cap") == side_cost("r/strong", "l/mid") and ledger.held_usd("cap") == 0.0
-    # the refused pair's root stays in its window, the limiter having no release
-    assert lim.counts("r/strong")["requests"] == 2 and lim.counts("l/cheap")["requests"] == 1
+    # to v1.815 the refused pair's root stayed in its window, 2 requests here; from v1.816 it is not counted
+    assert lim.counts("r/strong")["requests"] == 1 and lim.counts("l/cheap")["requests"] == 1
     [record] = monitor.records
     assert list(record) == [*KEYS, "throttled", "throttle_moves"] and in_order(record)
     assert (record["model"], record["attempt"], record["final"], record["tags"]) == (SECOND, 0, True,
@@ -297,17 +305,18 @@ def test_the_docstrings_of_executor_call_pair_and_call_delegated_name_pairs_unde
 # --- the spec, CHANGELOG and Status lines ------------------------------------------------------------------------------
 
 def test_design_and_changelog_state_v1_799_and_the_status_line_no_longer_holds_it():
+    # one further from the end from v1.816 (row BUDGET5), whose sub-bullet ends 7
     # named test_design_changelog_and_status_state_v1_799 until row T90 (at v1.808, review iter-697 nit 9's siblings):
     # v1.799's clause left the Status line at v1.804 (row BUDGET2d2), its CHANGELOG line staying
     design = DESIGN.read_text(encoding="utf-8")
     seven = design[design.index("## 7. Execution with fallback"):design.index("## 8. Monitoring")]
     lines = seven.rstrip("\n").split("\n")
-    last = lines[-5]  # from v1.800 (row T89) v1.800's sub-bullet follows it, from v1.812 (row BUDGET3c) v1.812's,
+    last = lines[-6]  # from v1.800 (row T89) v1.800's sub-bullet follows it, from v1.812 (row BUDGET3c) v1.812's,
     # from v1.813 (row BUDGET4a) v1.813's, and from v1.814 (row BUDGET4b) v1.814's ends 7
-    assert lines[-4].startswith("  - v1.800 a pair route under a limiter and a budget (row T89, ")
-    assert lines[-3].startswith("  - v1.812 a 429 closes its model (row BUDGET3, part BUDGET3c, ")
-    assert lines[-2].startswith("  - v1.813 a refused call's ID (row BUDGET4, part BUDGET4a): ")
-    assert lines[-1].startswith("  - v1.814 a call refused whole leaves a record (row BUDGET4, part BUDGET4b): ")
+    assert lines[-5].startswith("  - v1.800 a pair route under a limiter and a budget (row T89, ")
+    assert lines[-4].startswith("  - v1.812 a 429 closes its model (row BUDGET3, part BUDGET3c, ")
+    assert lines[-3].startswith("  - v1.813 a refused call's ID (row BUDGET4, part BUDGET4a): ")
+    assert lines[-2].startswith("  - v1.814 a call refused whole leaves a record (row BUDGET4, part BUDGET4b): ")
     assert last.startswith("  - v1.799 pairs under a rate limiter (row BUDGET2c3c, the last part of row BUDGET2c3, "
                            "which closes it and row BUDGET2c): `.call_pair` on an executor with a limiter runs, ")
     for said in ("and so does `.call_delegated` given a `harness` (v1.685)",
@@ -338,18 +347,18 @@ def test_design_and_changelog_state_v1_799_and_the_status_line_no_longer_holds_i
                             f"`.call_pair`'s, a `.call_delegated` hand-off's or a `.call_workflow` step's attempt "
                             f"records once a `rate_limiter` has refused one of its entries | v1.792 |") == 1
     status = design.split("\n")[2]
-    assert status.startswith("Status: v1.815, 2026-12-05 (v1.815, ")  # from v1.800 (row T89) its clause was second
+    assert status.startswith("Status: v1.816, 2026-12-05 (v1.816, ")  # from v1.800 (row T89) its clause was second
     assert status.count("(row T89); v1.799, spec, code and tests: under a `rate_limiter`, `.call_pair` and "
                         "`.call_delegated` given a `harness` run, ") == 0
     # v1.798's clause left the line at v1.803 (row DOC66) and v1.799's ended it until it left at v1.804 (row
     # BUDGET2d2), its CHANGELOG line staying, so v1.800's ended it
     assert "(row BUDGET2c3c); v1.798, " not in status
     assert "so no call method is refused under a limiter (row BUDGET2c3c)" not in status
-    assert status.endswith("(row BUDGET3b); earlier versions are in CHANGELOG.md)") and status.isascii()
+    assert status.endswith("(row BUDGET3c); earlier versions are in CHANGELOG.md)") and status.isascii()
     assert "; v1.794, spec, code and tests: " not in status  # v1.794's clause left the line at v1.799
     changelog = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")
-    assert changelog[-17].startswith("- v1.799 (2026-12-04): spec, code and tests (7, 8.1, row BUDGET2c, part "
+    assert changelog[-18].startswith("- v1.799 (2026-12-04): spec, code and tests (7, 8.1, row BUDGET2c, part "
                                     "BUDGET2c3c). Under a `rate_limiter`, `.call_pair` and `.call_delegated` given a "
                                     "`harness` run: ")
-    assert changelog[-17].endswith(" Without a limiter no route, decision, record, README transcript or evidence file "
+    assert changelog[-18].endswith(" Without a limiter no route, decision, record, README transcript or evidence file "
                                   "changes.")

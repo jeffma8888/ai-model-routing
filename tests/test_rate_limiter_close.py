@@ -355,12 +355,13 @@ def test_an_executor_moves_past_a_closed_model_with_no_provider_call():
 # --- the spec -------------------------------------------------------------------------------------------------------
 
 def test_design_4_6_states_v1_811():
+    # one further from the end from v1.816 (row BUDGET5), whose sub-bullet ends 4.6
     design = (ROOT / "DESIGN.md").read_text(encoding="utf-8")
     four6 = design[design.index("### 4.6 Budgets"):design.index("### 4.7 ")]
     lines = four6.rstrip("\n").split("\n")
-    assert lines[-1].startswith("  - v1.811 a close (row BUDGET3, part BUDGET3b): ")
-    assert lines[-2].startswith("  - v1.809 wordings (row T91, ")
-    bullet = lines[-1]
+    assert lines[-2].startswith("  - v1.811 a close (row BUDGET3, part BUDGET3b): ")
+    assert lines[-3].startswith("  - v1.809 wordings (row T91, ")
+    bullet = lines[-2]
     assert bullet.isascii()
     for words in ("`RateLimiter(limits, batch_share=0.5, window_s=60.0, clock=None, *, close_s=60.0, "
                   "max_close_s=300.0)`", "`.close(model, seconds=None) -> float`", "`now + min(seconds, max_close_s)`",
@@ -380,9 +381,10 @@ def test_changelog_line_v1_811():
     assert line[0].isascii() and len(line[0].encode("utf-8")) <= 600
 
 
-def test_the_status_line_holds_v1_811():
-    # named test_the_status_line_leads_with_v1_811 until v1.812 (row BUDGET3c), whose clause leads it
+def test_v1_811s_clause_left_the_status_line():
+    # named test_the_status_line_leads_with_v1_811 until v1.812 (row BUDGET3c), whose clause led it, and
+    # test_the_status_line_holds_v1_811 until v1.816 (row BUDGET5), whose clause took the line's fifth place from it
     status = (ROOT / "DESIGN.md").read_text(encoding="utf-8").split("\n")[2]
-    assert status.startswith("Status: v1.815, 2026-12-05 (v1.815, ")
-    assert status.count("(row BUDGET3c); v1.811, spec, code and tests: `RateLimiter.close` closes ") == 1
-    assert status.endswith("(row BUDGET3b); earlier versions are in CHANGELOG.md)") and status.isascii()
+    assert status.startswith("Status: v1.816, 2026-12-05 (v1.816, ")
+    assert "; v1.811, " not in status and "`RateLimiter.close` closes " not in status
+    assert status.endswith("(row BUDGET3c); earlier versions are in CHANGELOG.md)") and status.isascii()
