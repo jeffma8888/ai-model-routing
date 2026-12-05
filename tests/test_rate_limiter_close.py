@@ -4,7 +4,8 @@
 limiter's keyword-only `close_s`, in the window the model counts in (a key of `limits` alone; under `from_registry`
 every model of the registry, one that states no limit included, in the window of its `base_id`). A reservation of a
 closed model raises `RateLimited` with `.limit` "closed" and `.until` before any window check, counting nothing, and
-the first one at or after `until` is checked as before. Nothing in the package closes a model yet (row BUDGET3c).
+the first one at or after `until` is checked as before. Nothing in the package closed a model until v1.812 (row
+BUDGET3c), from which the executor closes one on a provider's 429 (tests/test_executor_rate_limit_close.py).
 """
 
 import dataclasses
@@ -379,7 +380,9 @@ def test_changelog_line_v1_811():
     assert line[0].isascii() and len(line[0].encode("utf-8")) <= 600
 
 
-def test_the_status_line_leads_with_v1_811():
+def test_the_status_line_holds_v1_811():
+    # named test_the_status_line_leads_with_v1_811 until v1.812 (row BUDGET3c), whose clause leads it
     status = (ROOT / "DESIGN.md").read_text(encoding="utf-8").split("\n")[2]
-    assert status.startswith("Status: v1.811, 2026-12-05 (v1.811, spec, code and tests: `RateLimiter.close` closes ")
-    assert status.endswith("(row CACHE6b); earlier versions are in CHANGELOG.md)") and status.isascii()
+    assert status.startswith("Status: v1.812, 2026-12-05 (v1.812, ")
+    assert status.count("(row BUDGET3c); v1.811, spec, code and tests: `RateLimiter.close` closes ") == 1
+    assert status.endswith("(row T87); earlier versions are in CHANGELOG.md)") and status.isascii()
