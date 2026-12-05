@@ -279,10 +279,11 @@ def test_the_two_fields_are_the_last_and_default_to_unstated():
     names = [f.name for f in dataclasses.fields(Model)]
     # the last two fields until v1.697 adds `cache_ttl_s` after them, v1.716 `price_as_of` and v1.765 the two
     # batch rates and v1.789 the two rate limits (DESIGN 4.1)
-    assert names[-9:-4] == ["price_cache_write", "regions", "zero_data_retention", "cache_ttl_s", "price_as_of"]
+    # each index below one further from v1.805 (row FIT2), which adds max_input_tokens as the last field
+    assert names[-10:-5] == ["price_cache_write", "regions", "zero_data_retention", "cache_ttl_s", "price_as_of"]
     plain = Model("v/m", "v", 1.0, 2.0, 100_000)
     assert (plain.regions, plain.zero_data_retention) == ((), None)
-    assert list(dataclasses.asdict(plain))[-8:-6] == ["regions", "zero_data_retention"]
+    assert list(dataclasses.asdict(plain))[-9:-7] == ["regions", "zero_data_retention"]
     kept = Model("v/m", "v", 1.0, 2.0, 100_000, regions=("b", "a", "b"), zero_data_retention=False)
     assert (kept.regions, kept.zero_data_retention) == (("b", "a", "b"), False)
 

@@ -216,8 +216,8 @@ def test_design_states_v1_805_in_4_1_5_2_9_and_13_4():
 
 def test_changelog_and_status_state_v1_805():
     line = CHANGELOG.read_text(encoding="utf-8").splitlines()[-1]
-    assert line.startswith("- v1.805 (2026-12-04): library code, data and tests (4.1, 5.2, 9 and 13.4, row FIT2). ")
+    assert line.startswith("- v1.805 (2026-12-04): spec, code, data and tests (4.1, 5.2, 9, 13.4, row FIT2). ")
     assert line.isascii() and len(line.encode("utf-8")) <= 600
     [status] = [x for x in DESIGN.read_text(encoding="utf-8").split("\n") if x.startswith("Status: ")]
-    assert status.startswith("Status: v1.805, 2026-12-04 (v1.805, library code, data and tests: a registry row takes ")
+    assert status.startswith("Status: v1.805, 2026-12-04 (v1.805, spec, code, data and tests: a registry row takes ")
     assert "(row FIT2); v1.804, docs and tests: " in status

@@ -432,6 +432,8 @@ def decide_delegation(router: Router, task_name: str, parent_model: str,
         block = PARENT_NOT_INDEPENDENT
     elif parent.context_window < c + k * (s_in + s_out):
         block = PARENT_CONTEXT_FULL
+    elif parent.max_input_tokens is not None and parent.max_input_tokens < c + k * s_in + (k - 1) * s_out:
+        block = PARENT_CONTEXT_FULL  # DESIGN 13.4 v1.805: the last work call's input over the cap
     elif parent_rule is not None:
         block = _PARENT_POLICY_CODES[parent_rule]
     elif (latency_rule := router._latency_rule(task, parent.id)[0]) is not None:

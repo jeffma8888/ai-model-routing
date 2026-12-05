@@ -1065,6 +1065,8 @@ class Router:
             return GENERATOR_FAMILY
         if model.context_window < fit_input + task.expected_output_tokens:
             return CONTEXT_TOO_SMALL
+        if model.max_input_tokens is not None and model.max_input_tokens < fit_input:  # DESIGN 5.2 v1.805
+            return CONTEXT_TOO_SMALL
         if model.scope_tasks and not _in_scope(model.scope_tasks, *names):
             return OUT_OF_SCOPE
         return _policy_rule(policy, model)

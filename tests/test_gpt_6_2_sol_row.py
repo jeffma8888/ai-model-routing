@@ -37,7 +37,9 @@ def _rows():
 
 def test_the_row_holds_its_pages_prices_tier_and_window_and_no_batch_rate():
     [row] = [r for r in _rows()["models"] if r["id"] == NEW]
+    # from v1.805 (row FIT2) the row states its page's max input after its window
     assert row == {"id": NEW, "family": "openai", "price_in": 2, "price_out": 10, "context_window": 1050000,
+                   "max_input_tokens": 922000,
                    "price_tiers": [TIER], "source": PAGE, "price_as_of": "2026-12-03",
                    "notes": "prompts over 272K input tokens are billed at 2x input and 1.5x output"}
 

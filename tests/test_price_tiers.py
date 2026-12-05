@@ -144,7 +144,8 @@ def test_model_default_has_no_tiers_and_positional_fields_keep_their_meaning():
     # the last field until v1.572 adds `variant` after it, v1.581 `pricing_basis`, v1.582
     # `deployment` and `base_model`, v1.586 `scope_tasks`, v1.587 the two cache prices and v1.622 `regions`
     # and `zero_data_retention`, v1.697 `cache_ttl_s`, v1.716 `price_as_of`, v1.765 the two batch rates and v1.789 the two rate limits (DESIGN 4.1)
-    assert [f.name for f in dataclasses.fields(Model)][-16:-4] == [
+    # each index below one further from v1.805 (row FIT2), which adds max_input_tokens as the last field
+    assert [f.name for f in dataclasses.fields(Model)][-17:-5] == [
         "price_tiers", "variant", "pricing_basis", "deployment", "base_model", "scope_tasks", "price_cached_in", "price_cache_write",
         "regions", "zero_data_retention", "cache_ttl_s", "price_as_of"]
 

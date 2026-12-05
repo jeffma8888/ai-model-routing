@@ -58,10 +58,11 @@ SELF_HOSTED_REASON = "its hour costs the same whenever a call is answered"
 
 def test_the_two_rates_are_the_last_fields_and_default_to_not_stated():
     names = [f.name for f in dataclasses.fields(Model)]
-    assert names[-5:-2] == ["price_as_of", "batch_price_in", "batch_price_out"]  # v1.789 adds the two rate limits after them
+    # each index below one further from v1.805 (row FIT2), which adds max_input_tokens as the last field
+    assert names[-6:-3] == ["price_as_of", "batch_price_in", "batch_price_out"]  # v1.789 adds the two rate limits after them
     plain = Model("v/m", "v", 1.0, 2.0, 100_000)
     assert (plain.batch_price_in, plain.batch_price_out) == (None, None)
-    assert list(dataclasses.asdict(plain))[-4:-2] == ["batch_price_in", "batch_price_out"]
+    assert list(dataclasses.asdict(plain))[-5:-3] == ["batch_price_in", "batch_price_out"]
 
 
 def test_a_batch_rate_is_stored_as_a_float():

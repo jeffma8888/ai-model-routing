@@ -41,7 +41,9 @@ def _rows():
 
 def test_each_row_holds_its_pages_prices_tier_and_window_and_no_batch_rate():
     rows = {r["id"]: r for r in _rows()["models"]}
+    # from v1.805 (row FIT2) the Astra row states its page's max input after its window
     assert rows[ASTRA] == {"id": ASTRA, "family": "openai", "price_in": 8, "price_out": 40, "context_window": 1050000,
+                           "max_input_tokens": 922000,
                            "price_tiers": [{"above_input_tokens": 272000, "price_in": 16, "price_out": 60}],
                            "source": "https://platform.openai.com/docs/models/gpt-6.2-astra",
                            "price_as_of": "2026-12-03", "notes": NOTE}

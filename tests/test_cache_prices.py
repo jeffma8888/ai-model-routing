@@ -49,11 +49,12 @@ def test_the_two_prices_are_the_last_fields_and_default_to_unknown():
     names = [f.name for f in dataclasses.fields(Model)]
     # the last two fields until v1.622 adds `regions` and `zero_data_retention` after them, and v1.697
     # `cache_ttl_s`, v1.716 `price_as_of`, v1.765 the two batch rates and v1.789 the two rate limits (DESIGN 4.1)
-    assert names[-11:-4] == ["scope_tasks", "price_cached_in", "price_cache_write", "regions", "zero_data_retention",
+    # each index below one further from v1.805 (row FIT2), which adds max_input_tokens as the last field
+    assert names[-12:-5] == ["scope_tasks", "price_cached_in", "price_cache_write", "regions", "zero_data_retention",
                           "cache_ttl_s", "price_as_of"]
     plain = Model("v/m", "v", 1.0, 2.0, 100_000)
     assert (plain.price_cached_in, plain.price_cache_write) == (None, None)
-    assert list(dataclasses.asdict(plain))[-10:-8] == ["price_cached_in", "price_cache_write"]
+    assert list(dataclasses.asdict(plain))[-11:-9] == ["price_cached_in", "price_cache_write"]
 
 
 def test_a_cache_price_is_stored_as_a_float():

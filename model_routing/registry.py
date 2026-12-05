@@ -252,6 +252,8 @@ class Model:
     ``rpm_limit`` and ``tpm_limit`` are the requests and tokens per window the caller's account may send it,
     each ``None`` or an int from 1 to 2**53,
     and read, beside the checks of ``Model`` and ``Registry``, only by ``RateLimiter.from_registry`` (4.1 v1.789).
+    ``max_input_tokens`` is the most input tokens one request may send it, an int from 1 to ``context_window``,
+    ``None`` meaning no cap beyond the window, read by the router's fit rule and the delegation decision (4.1 v1.805).
     """
 
     id: str
@@ -277,6 +279,7 @@ class Model:
     batch_price_out: Optional[float] = None
     rpm_limit: Optional[int] = None  # DESIGN 4.1 v1.789
     tpm_limit: Optional[int] = None
+    max_input_tokens: Optional[int] = None  # DESIGN 4.1 v1.805
 
     def __post_init__(self):
         if not isinstance(self.pricing_basis, str) or self.pricing_basis not in _PRICING_BASES:
@@ -382,6 +385,15 @@ class Model:
         if tiers and previous >= self.context_window:
             raise ValueError(f"price tier threshold {previous} is not below the context window "
                              f"{self.context_window}")
+        cap = self.max_input_tokens  # DESIGN 4.1 v1.805: as is, so 922000.0, "922000" and True raise
+        if cap is not None:
+            if (not isinstance(cap, int) or isinstance(cap, bool) or not isinstance(self.context_window, int)
+                    or not 1 <= cap <= self.context_window):
+                raise ValueError(f"max_input_tokens must be None or an int from 1 to the context window "
+                                 f"{self.context_window}, got {cap!r}")
+            if tiers and previous >= cap:
+                raise ValueError(f"price tier threshold {previous} is not below max_input_tokens {cap}: no "
+                                 "request could reach that tier")
         for tier in tiers:  # DESIGN 4.1 v1.779: batch rates on the base and every tier, or on none
             if (tier.batch_price_in is None) != (self.batch_price_in is None):
                 if self.batch_price_in is None:
@@ -672,6 +684,7 @@ class Registry:
                     batch_price_out=row.get("batch_price_out"),
                     rpm_limit=row.get("rpm_limit"),  # DESIGN 4.1 v1.789: as is, so "100" raises
                     tpm_limit=row.get("tpm_limit"),
+                    max_input_tokens=row.get("max_input_tokens"),  # DESIGN 4.1 v1.805: as is, so "922000" raises
                 )
                 if "@" in base.id:
                     raise ValueError("a row id must not hold '@', which joins a model and "

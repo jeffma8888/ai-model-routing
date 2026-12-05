@@ -39,10 +39,11 @@ def load(tmp_path, rows, **top):
 
 def test_price_as_of_is_the_last_field_and_defaults_to_not_stated():
     names = [f.name for f in dataclasses.fields(Model)]
-    assert names[-6:-4] == ["cache_ttl_s", "price_as_of"]  # the last field until v1.765 adds the two batch rates, v1.789 the two rate limits
+    # each index below one further from v1.805 (row FIT2), which adds max_input_tokens as the last field
+    assert names[-7:-5] == ["cache_ttl_s", "price_as_of"]  # the last field until v1.765 adds the two batch rates, v1.789 the two rate limits
     plain = model()
     assert plain.price_as_of is None
-    assert list(dataclasses.asdict(plain))[-5] == "price_as_of"
+    assert list(dataclasses.asdict(plain))[-6] == "price_as_of"
     assert model(price_as_of="2026-10-29").price_as_of == "2026-10-29"
     assert model(price_as_of="2024-02-29").price_as_of == "2024-02-29"  # a leap day exists
 
