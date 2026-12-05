@@ -18,7 +18,7 @@ from typing import Callable, Dict, Iterable, List, Optional, Sequence, Tuple
 from .budget import BudgetExceeded, BudgetLedger, RateLimited, RateLimiter, billing_bound
 from .delegation import DELEGATE, INLINE, DelegationDecision
 from .procedures import Procedure
-from .providers import Provider, ProviderError
+from .providers import Provider, ProviderError, _seconds
 from .router import (NoModelClearsBar, Policy, RouteDecision, Router, WorkflowDecision, _check_pin,
                      _check_prompt_tokens)
 from .stats import _SIDE_TOTALS
@@ -173,7 +173,11 @@ class Executor:
     ``harness`` reserves as a plain entry does, from v1.798 each step of a ``.call_workflow`` run reserves at
     that step's own bound, a step whose last entry tried is refused raising its ``RateLimited`` with the run so
     far as ``.run``, and from v1.799 each pair of a ``.call_pair`` call, or of a ``.call_delegated`` hand-off
-    given a ``harness``, reserves its root and then its leaf at the side sizes its ledger hold reads.
+    given a ``harness``, reserves its root and then its leaf at the side sizes its ledger hold reads; and
+    from v1.812 a provider call that raises a ``ProviderError`` whose ``status`` is 429 closes the model it
+    called in the limiter for the error's ``retry_after`` or the limiter's ``close_s``, capped at its
+    ``max_close_s``, so later calls meet it as a refusal until the close ends, while a pair's harness error
+    closes nothing (DESIGN 7 v1.812).
 
     One executor, with its router, a :class:`Monitor` and a :class:`BudgetLedger`, may serve many
     threads at once: a call keeps its state in its own locals and sets no attribute of the executor
@@ -283,7 +287,9 @@ class Executor:
         cheap leg before the cheap call and its strong leg only on a hand-up, a refused leg moving the call on
         (DESIGN 7 v1.794). Each model call of a procedure's handle reserves its model at that call's own bound, a
         refused one raised into ``fn`` as ``RateLimited`` with no hold, call or record, and a procedure entry is
-        never refused whole (DESIGN 7 v1.795).
+        never refused whole (DESIGN 7 v1.795). A ``ProviderError`` whose ``status`` is 429 closes the model
+        called in the limiter for its ``retry_after`` or the limiter's ``close_s``, capped at ``max_close_s``
+        (DESIGN 7 v1.812).
         """
         _check_pin(pin_route, allow_below_bar)  # DESIGN 7 v1.639: before select, any ID or call
         if pinned_by is not None and (not isinstance(pinned_by, str) or not pinned_by):
@@ -1238,6 +1244,8 @@ class Executor:
                 completion = self.provider.complete(model_id, messages, task.timeout_s)
         except ProviderError as exc:
             latency_ms = float((self.clock() - start) * 1000.0)
+            if self.rate_limiter is not None:  # DESIGN 7 v1.812: before the settle and any record
+                self._close(model_id, exc)
             return Attempt(model_id, "error", f"{type(exc).__name__}: {exc}",
                            latency_ms, 0, 0, 0.0), None, exc
         latency_ms = float((self.clock() - start) * 1000.0)
@@ -1250,6 +1258,16 @@ class Executor:
             cache_write_tokens=0 if write is None else write))  # a refused count is a bug: raise
         return Attempt(model_id, "ok", None, latency_ms, completion.input_tokens,
                        completion.output_tokens, cost, cached, write), completion, None
+
+    def _close(self, model_id: str, exc: ProviderError) -> None:
+        """Close ``model_id`` in the rate limiter when ``exc``'s ``status`` is the int 429, for its ``retry_after``,
+        read as None when absent or when ``ProviderError``'s own check refuses it, so the limiter's ``close_s``
+        applies, either capped at its ``max_close_s``; any other ``status`` closes nothing (DESIGN 7 v1.812)."""
+        status = getattr(exc, "status", None)
+        if not isinstance(status, int) or status != 429:
+            return
+        retry_after = getattr(exc, "retry_after", None)
+        self.rate_limiter.close(model_id, None if retry_after is None else _seconds(retry_after))
 
     @staticmethod
     def _checked(attempt: Attempt, completion, validate):
