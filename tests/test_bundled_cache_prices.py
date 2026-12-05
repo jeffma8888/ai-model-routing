@@ -207,18 +207,18 @@ def test_the_sentences_v1_807_restates():
 def test_the_v1_807_changelog_line_and_its_status_clause():
     # the CHANGELOG ended with v1.807's line and the Status line led with its clause until v1.808 (row T87)
     changelog = CHANGELOG.read_text(encoding="utf-8").splitlines()
-    assert changelog[-3].startswith("- v1.807 (2026-12-04): spec, data, docs and tests (9, row CACHE6, part CACHE6b). ")
+    assert changelog[-4].startswith("- v1.807 (2026-12-04): spec, data, docs and tests (9, row CACHE6, part CACHE6b). ")
     for words in ("`price_cached_in` (0.2, 0.1, 0.25, 0.2) and `price_cache_write` (5, 2.5, 12.5, 10)",
                   "read 2026-12-04", "a 1-hour write is a stated limit", "README names the cache prices."):
-        assert changelog[-3].count(words) == 1, words
-    assert changelog[-3].isascii() and len(changelog[-3].encode("utf-8")) <= 600
+        assert changelog[-4].count(words) == 1, words
+    assert changelog[-4].isascii() and len(changelog[-4].encode("utf-8")) <= 600
     assert sum(line.startswith("- v1.807 ") for line in changelog) == 1
     status = DESIGN.read_text(encoding="utf-8").splitlines()[2]
-    assert status.startswith("Status: v1.809, 2026-12-05 (v1.809, ")
+    assert status.startswith("Status: v1.810, 2026-12-05 (v1.810, ")
     assert status.count("(row T87); v1.807, spec, data, docs and tests: the four untiered bundled Anthropic rows state "
                         "the cache prices the Anthropic pricing page lists and, at its 50 percent batch discount, "
                         "their batch cache prices, read 2026-12-04 (row CACHE6b); v1.806, ") == 1
-    assert status.endswith("(row FIT2); earlier versions are in CHANGELOG.md)") and "; v1.802, " not in status
+    assert status.endswith("(row CACHE6a); earlier versions are in CHANGELOG.md)") and "; v1.802, " not in status
     assert status.isascii()
 
 
