@@ -238,7 +238,7 @@ def test_the_changelog_line_and_the_status_clause():
     assert changelog[-3].isascii() and len(changelog[-3].encode("utf-8")) <= 600
     assert sum(line.startswith("- v1.806 ") for line in changelog) == 1
     status = DESIGN.read_text(encoding="utf-8").splitlines()[2]
-    # it led the line at v1.806 and is second from v1.807 (row CACHE6b)
+    # it led the line at v1.806, was second from v1.807 (row CACHE6b) and third from v1.808 (row T87)
     assert status.startswith("Status: v1.808, 2026-12-05 (v1.808, ")
     assert status.count("(row CACHE6b); v1.806, spec, code and tests: a model with batch rates may hold a cache price "
                         "when it states `batch_price_cached_in` or `batch_price_cache_write` beside it, the price a "

@@ -239,7 +239,8 @@ def test_changelog_and_status_state_v1_805():
     assert line.startswith("- v1.805 (2026-12-04): spec, code, data and tests (4.1, 5.2, 9, 13.4, row FIT2). ")
     assert line.isascii() and len(line.encode("utf-8")) <= 600
     [status] = [x for x in DESIGN.read_text(encoding="utf-8").split("\n") if x.startswith("Status: ")]
-    # it led the line at v1.805, is second from v1.806 (row CACHE6a) and third from v1.807 (row CACHE6b)
+    # it led the line at v1.805, was second from v1.806 (row CACHE6a), third from v1.807 (row CACHE6b) and fourth
+    # from v1.808 (row T87)
     assert status.startswith("Status: v1.808, 2026-12-05 (v1.808, ")
     assert status.count("(row CACHE6a); v1.805, spec, code, data and tests: a registry row takes ") == 1
     assert "(row FIT2); v1.804, docs and tests: " in status

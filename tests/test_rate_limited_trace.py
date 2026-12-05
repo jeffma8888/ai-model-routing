@@ -204,6 +204,27 @@ def test_a_budget_exceeded_after_a_rate_refusal_names_the_refusal_nowhere(mode):
     assert provider.calls == []
 
 
+def test_a_budget_exceeded_after_an_error_names_the_rate_refusal_on_the_error_record_alone():
+    # review iter-706 nit 3: f/a is refused, f/b's 0.006 USD hold clears a 0.008 refuse budget and its call fails, and
+    # f/c's 0.01 does not clear it, so the BudgetExceeded at f/c names f/a's refusal on f/b's error record alone
+    limiter = _limiter({"f/a": {"rpm_limit": 1}})
+    limiter.reserve("f/a", 0)
+    executor, provider, log = _executor(limiter, {"f/a": _ok, "f/b": _fail, "f/c": _ok},
+                                        ledger=BudgetLedger([Budget("cap", 0.008, "refuse")]))
+    with pytest.raises(BudgetExceeded) as caught:
+        executor.call("o", MESSAGES, prompt_tokens=SIZE)
+    exc = caught.value
+    assert exc.model == "f/c" and [(a.model, a.outcome) for a in exc.attempts] == [("f/b", "error")]
+    assert not hasattr(exc, "throttle_moves")
+    [attempt] = [r for r in log.records if "budget_event" not in r]
+    assert (attempt["model"], attempt["outcome"], attempt["throttled"]) == ("f/b", "error", True)
+    assert attempt["throttle_moves"] == [_move("f/a")]
+    [budget] = [r for r in log.records if "budget_event" in r]
+    assert (budget["budget_event"], budget["model"]) == ("refused", "f/c")
+    assert "throttled" not in budget and "throttle_moves" not in budget
+    assert [model for model, _ in provider.calls] == ["f/b"]
+
+
 # --- the spec, CHANGELOG and Status lines ---------------------------------------------------------------------------
 
 def test_design_changelog_and_status_state_v1_793():
