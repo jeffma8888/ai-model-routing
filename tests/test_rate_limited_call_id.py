@@ -212,14 +212,14 @@ def test_the_spec_says_what_v1_813_sets_and_what_it_leaves():
 
 def test_the_changelog_and_the_status_line_hold_v1_813():
     # named test_the_changelog_ends_with_v1_813_and_the_status_line_leads_with_it until v1.814 (row BUDGET4b), whose
-    # CHANGELOG line follows it and whose Status clause leads
-    line = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")[-2]
+    # CHANGELOG line follows it and whose Status clause leads, and v1.815's (row BUDGET4c)
+    line = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")[-3]
     assert line.startswith("- v1.813 (2026-12-05): spec, code and tests (4.6, 7, row BUDGET4, part BUDGET4a). ")
     assert "carries `.call_id`, that call's ID" in line and line.isascii()
     status = DESIGN.read_text(encoding="utf-8").split("\n")[2]
-    assert status.startswith("Status: v1.814, 2026-12-05 (v1.814, ")
+    assert status.startswith("Status: v1.815, 2026-12-05 (v1.815, ")
     assert status.count("(row BUDGET4b); v1.813, spec, code and tests: the `RateLimited` a call raises when its last "
                         "entry or pair tried is refused carries the call's ID as `.call_id` (row BUDGET4a); "
                         "v1.812, ") == 1
-    assert status.count("; v1.") == 4 and "; v1.809, " not in status
-    assert status.endswith("(row BUDGET3a); earlier versions are in CHANGELOG.md)")
+    assert status.count("; v1.") == 4 and "; v1.810, " not in status
+    assert status.endswith("(row BUDGET3b); earlier versions are in CHANGELOG.md)")

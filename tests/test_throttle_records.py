@@ -339,13 +339,16 @@ def test_8_1_names_the_throttle_record_its_readers_and_its_place():
     assert bullet.isascii() and "\u2014" not in bullet and "\u2013" not in bullet
 
 
-def test_the_changelog_ends_with_v1_814_and_the_status_line_leads_with_it():
-    line = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")[-1]
+def test_the_changelog_and_the_status_line_hold_v1_814():
+    # named test_the_changelog_ends_with_v1_814_and_the_status_line_leads_with_it until v1.815 (row BUDGET4c), whose
+    # CHANGELOG line follows it and whose Status clause leads
+    line = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")[-2]
     assert line.startswith("- v1.814 (2026-12-05): spec, code and tests (7, 8.1, row BUDGET4, part BUDGET4b). ")
     assert "writes one throttle record" in line and line.isascii()
     status = DESIGN.read_text(encoding="utf-8").split("\n")[2]
-    assert status.startswith("Status: v1.814, 2026-12-05 (v1.814, spec, code and tests: a call that raises its own "
-                             "`RateLimited` writes one throttle record, a fifth record kind every log reader drops "
-                             "(row BUDGET4b); v1.813, ")
-    assert status.count("; v1.") == 4 and "; v1.809, " not in status
-    assert status.endswith("(row BUDGET3a); earlier versions are in CHANGELOG.md)")
+    assert status.startswith("Status: v1.815, 2026-12-05 (v1.815, ")
+    assert status.count("(row BUDGET4c); v1.814, spec, code and tests: a call that raises its own `RateLimited` "
+                        "writes one throttle record, a fifth record kind every log reader drops (row BUDGET4b); "
+                        "v1.813, ") == 1
+    assert status.count("; v1.") == 4 and "; v1.810, " not in status
+    assert status.endswith("(row BUDGET3b); earlier versions are in CHANGELOG.md)")

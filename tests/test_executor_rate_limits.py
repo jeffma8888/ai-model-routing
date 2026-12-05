@@ -315,8 +315,9 @@ def test_design_and_changelog_state_v1_792_and_the_status_line_no_longer_holds_i
                  "so under a limiter a `pair_id` with no shadow record is a skipped pair (8.1 v1.609) or a shadow the "
                  "limiter shed, which the records alone do not tell apart",
                  "A refusal after a `downgrade` move (v1.596) ends the move as a provider error does",
-                 "and a call whose every entry is refused writes no record, so a monitor that reads the records alone "
-                 "cannot count the calls a limiter refused whole",  # restated at v1.793 (row T86)
+                 # restated at v1.793 (row T86) and at v1.815 (row BUDGET4c), when the record and the count came
+                 "and a call whose every entry is refused writes one throttle record (8.1 v1.814) and no other, so a "
+                 "monitor that reads the records counts the calls a limiter refused whole",
                  # restated at v1.794 and at v1.795 (row BUDGET2c2b)
                  "`.call` refused `signals` or `procedures` under a limiter at v1.792 (`a rate_limiter cannot run "
                  "with signals or procedures in this version`) and `procedures` alone at v1.794 (`a rate_limiter "
@@ -343,9 +344,9 @@ def test_design_and_changelog_state_v1_792_and_the_status_line_no_longer_holds_i
     assert [r.split(" | ")[0] for r in rows[at + 1:at + 4]] == ["| `throttled`", "| `throttle_moves`",
                                                                 "| `prompt_tokens`"]
     status = design.split("\n")[2]
-    assert status.startswith("Status: v1.814, 2026-12-05 (v1.814, ")
+    assert status.startswith("Status: v1.815, 2026-12-05 (v1.815, ")
     # v1.792's clause left the line at v1.797 (row BUDGET2c3a), its CHANGELOG line staying
     assert status.count("v1.792, spec, code and tests: `Executor` gains a keyword-only `rate_limiter`, ") == 0
-    assert status.endswith("(row BUDGET3a); earlier versions are in CHANGELOG.md)")  # the oldest clause kept ends it
-    last = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")[-23]  # v1.793 to v1.814 follow
+    assert status.endswith("(row BUDGET3b); earlier versions are in CHANGELOG.md)")  # the oldest clause kept ends it
+    last = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")[-24]  # v1.793 to v1.815 follow
     assert last.startswith("- v1.792 (2026-12-04): spec, code and tests (7, 8.1, row BUDGET2c, part BUDGET2c1). ")

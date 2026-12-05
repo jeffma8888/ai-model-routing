@@ -174,17 +174,17 @@ def test_design_and_changelog_state_v1_800_and_the_status_line_no_longer_holds_i
     assert len(last.encode("utf-8")) <= 3_000 and last.isascii()
     status = design.split("\n")[2]
     # its clause was second from v1.801 (row DOC65) and left the line at v1.805 (row FIT2), its CHANGELOG line staying
-    assert status.startswith("Status: v1.814, 2026-12-05 (v1.814, ")
+    assert status.startswith("Status: v1.815, 2026-12-05 (v1.815, ")
     assert status.count("v1.800, docs and tests: DESIGN 7 states that under a `rate_limiter` a pair route meets a "
                         "budget as `.call` does, ") == 0
-    assert status.endswith("(row BUDGET3a); earlier versions are in CHANGELOG.md)")
+    assert status.endswith("(row BUDGET3b); earlier versions are in CHANGELOG.md)")
     assert status.count("(row T89); v1.799, spec, code and tests: ") == 0  # v1.799's clause left the line at v1.804
-    assert status.endswith("(row BUDGET3a); earlier versions are in CHANGELOG.md)") and status.isascii()
+    assert status.endswith("(row BUDGET3b); earlier versions are in CHANGELOG.md)") and status.isascii()
     assert "(row BUDGET2c2b)" not in status  # v1.795's clause left the line at v1.800
     changelog = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")
-    assert changelog[-15].startswith("- v1.800 (2026-12-04): docs and tests (7, row T89). DESIGN 7 states for a pair "
+    assert changelog[-16].startswith("- v1.800 (2026-12-04): docs and tests (7, row T89). DESIGN 7 states for a pair "
                                     "route under a `rate_limiter` and a budget what v1.799 does: ")
-    assert changelog[-15].endswith(" No code behaviour, route, decision, record, README transcript or evidence file "
+    assert changelog[-16].endswith(" No code behaviour, route, decision, record, README transcript or evidence file "
                                   "changes.")
-    assert len(changelog[-15].encode("utf-8")) <= 600 and changelog[-15].isascii()
-    assert changelog[-16].startswith("- v1.799 (2026-12-04): ")
+    assert len(changelog[-16].encode("utf-8")) <= 600 and changelog[-16].isascii()
+    assert changelog[-17].startswith("- v1.799 (2026-12-04): ")
