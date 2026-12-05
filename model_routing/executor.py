@@ -174,7 +174,9 @@ class Executor:
     that step's own bound, a step whose last entry tried is refused raising its ``RateLimited`` with the run so
     far as ``.run``, and from v1.799 each pair of a ``.call_pair`` call, or of a ``.call_delegated`` hand-off
     given a ``harness``, reserves its root and then its leaf at the side sizes its ledger hold reads, from
-    v1.816 both or neither in one :meth:`RateLimiter.reserve_all`; and
+    v1.816 both or neither in one :meth:`RateLimiter.reserve_all`; from v1.818 a harness given
+    ``harness_reserves=True`` reserves each side call it makes through its fourth argument in place of the
+    pair's own reservation; and
     from v1.812 a provider call that raises a ``ProviderError`` whose ``status`` is 429 closes the model it
     called in the limiter for the error's ``retry_after`` or the limiter's ``close_s``, capped at its
     ``max_close_s``, so later calls meet it as a refusal until the close ends, while a pair's harness error
@@ -380,7 +382,8 @@ class Executor:
                   flavor: str = "cost_effective", *, generator_model: Optional[str] = None,
                   exclude_models: Iterable[str] = (), policy: Optional[Policy] = None,
                   tags: Optional[Dict[str, str]] = None,
-                  validate: Optional[Callable[[str], object]] = None) -> CallResult:
+                  validate: Optional[Callable[[str], object]] = None,
+                  harness_reserves: bool = False) -> CallResult:
         """Route a root and leaf pair with ``select_pair`` and run ``harness(root, leaf, messages)``
         on each pair of the route in turn, as ``.call`` runs a model, with one record per attempt
         holding the four side token counts the harness returned (DESIGN 7 and 8.1 v1.678).
@@ -395,9 +398,14 @@ class Executor:
         ``batchable``, before its hold and its harness call, a refused side moving the call to the next pair and
         the last pair tried refused raising :class:`RateLimited` (DESIGN 7 v1.799). From v1.816 both sides reserve
         in one :meth:`RateLimiter.reserve_all`, so a refused pair counts nothing in either window (DESIGN 7 v1.816).
+        From v1.818, with ``harness_reserves=True``, the harness is called as ``harness(root, leaf, messages,
+        reserve)`` and ``reserve(side, tokens)`` reserves each side call it makes, a refusal raised into it as
+        :class:`RateLimited` and one it lets out ending its pair ``error``, and the pair makes no reservation of its
+        own (DESIGN 7 v1.818).
         """
         if not callable(harness):
             raise ValueError(f"harness must be a callable, got {type(harness).__name__}")
+        _check_reserves(harness_reserves)  # DESIGN 7 v1.818: before select_pair
         decision = self.router.select_pair(task_name, roots, leaves, flavor,
                                            generator_model=generator_model,
                                            exclude_models=exclude_models, policy=policy,
@@ -406,14 +414,16 @@ class Executor:
         if len(sides) != len(roots) * len(leaves):  # an ID may hold "+", so never split one
             raise ValueError("two pairs have one ID, so a pair's root and leaf cannot be told apart")
         label = None if policy is None else policy.label  # select_pair checked it
-        return self._run_pair(task_name, decision, sides, messages, harness, tags, validate, label)
+        return self._run_pair(task_name, decision, sides, messages, harness, tags, validate, label,
+                              harness_reserves)
 
     def _run_pair(self, task_name: str, decision: RouteDecision, sides: Dict[str, Tuple[str, str]],
                   messages: List[dict], harness: Callable[[str, str, List[dict]], Mapping],
                   tags: Optional[Dict[str, str]], validate: Optional[Callable[[str], object]],
-                  label: Optional[str]) -> CallResult:
+                  label: Optional[str], reserves: bool = False) -> CallResult:
         """The attempt loop of ``.call_pair`` over a pair route, from its call ID on (DESIGN 7 v1.678
-        and v1.681); ``.call_delegated`` runs a pair decision on it too (7 v1.685)."""
+        and v1.681); ``.call_delegated`` runs a pair decision on it too (7 v1.685). With ``reserves`` the
+        harness reserves its own side calls and the pair none (7 v1.818)."""
         task = self.router.tasks[task_name]
         registry, call_id, call_tags = self.router.registry, self.id_factory(), dict(tags or {})
         order, attempts, moves = (decision.primary, *decision.fallbacks), [], []
@@ -436,7 +446,8 @@ class Executor:
             limited = None  # DESIGN 7 v1.799: each pair tried clears it, as each entry of .call does (v1.794)
             root, leaf = sides[entry]
             sizes = self._pair_sizes(task, entry)
-            if throttle is not None:  # DESIGN 7 v1.799: the root, then the leaf, before the hold and the harness
+            if throttle is not None and not reserves:  # DESIGN 7 v1.799: before the hold and the harness; from
+                # v1.818 a harness that reserves its own side calls is counted by them alone
                 limited = self._reserve_pair(entry, (root, leaf), sizes, throttle)  # both or neither (v1.816)
                 if limited is not None:
                     continue
@@ -454,11 +465,23 @@ class Executor:
                     moves.append({"entry": entry, "model": entry, "budget": exc.budget.name})
                     continue
             cost = None if self._strict else 0.0  # 7 v1.597: a raised run's cost is not known
+            refusals = ()  # DESIGN 7 v1.818: the refusals this pair's reserve handle raised
             try:
                 start = self.clock()
                 try:
-                    run, error = harness(root, leaf, messages), None
+                    if reserves:  # DESIGN 7 v1.818: harness(root, leaf, messages, reserve)
+                        reserve, refusals, end = self._side_reserve(entry, root, leaf, throttle)
+                        try:
+                            run, error = harness(root, leaf, messages, reserve), None
+                        finally:
+                            end()
+                    else:
+                        run, error = harness(root, leaf, messages), None
                 except ProviderError as exc:
+                    run, error = None, f"{type(exc).__name__}: {exc}"
+                except RateLimited as exc:  # DESIGN 7 v1.818: only a refusal of its own handle ends the pair
+                    if not any(exc is refusal for refusal in refusals):
+                        raise
                     run, error = None, f"{type(exc).__name__}: {exc}"
                 latency_ms = float((self.clock() - start) * 1000.0)
                 counts, text = (0, 0, 0, 0), None
@@ -520,6 +543,32 @@ class Executor:
             extra["bound_usd"] = None
         return self.ledger.reserve(task.name, tags, estimate, entry, **extra)
 
+    def _side_reserve(self, entry: str, root: str, leaf: str, throttle):
+        """A pair run's ``reserve(side, tokens)`` handle, the list of the refusals it raised, and a callable that
+        ends it (DESIGN 7 v1.818): each call reserves ``side``, the pair's root or leaf, at ``tokens`` with the
+        call's batch flag through :meth:`_reserve`, its move on the call's ``throttle_moves``, and raises a refusal
+        as the ``RateLimited`` itself; with no limiter it only checks its arguments, and once ended it raises."""
+        state, refusals = {"open": True}, []
+
+        def reserve(side, tokens) -> None:
+            if not state["open"]:
+                raise ValueError("reserve was called after its pair's harness call ended")
+            if not isinstance(side, str) or side not in (root, leaf):
+                raise ValueError(f"side must be the pair's root {root!r} or leaf {leaf!r}, got {side!r}")
+            RateLimiter._checked(side, tokens)  # RateLimiter.reserve's checks and messages, with no limiter too
+            if throttle is None:
+                return None
+            refused = self._reserve(entry, side, throttle, tokens)
+            if refused is not None:
+                refusals.append(refused)
+                raise refused  # into the harness, as a procedure's handle raises one into fn (v1.795)
+            return None
+
+        def end() -> None:
+            state["open"] = False
+
+        return reserve, refusals, end
+
     def _shadow_route(self, task_name: str, decision: RouteDecision,
                       tags: Optional[Dict[str, str]]) -> Optional[str]:
         """The route a call is shadowed on, or None when it is not (DESIGN 7 v1.607)."""
@@ -552,7 +601,8 @@ class Executor:
     def call_delegated(self, decision, messages: List[dict],
                        tags: Optional[Dict[str, str]] = None,
                        validate: Optional[Callable[[str], object]] = None, *,
-                       harness: Optional[Callable[[str, str, List[dict]], Mapping]] = None) -> CallResult:
+                       harness: Optional[Callable[[str, str, List[dict]], Mapping]] = None,
+                       harness_reserves: bool = False) -> CallResult:
         """Run the hand-off of a ``delegate`` :class:`DelegationDecision` on its route.
 
         ``messages`` is the brief. The route is used as decided, with fallback and
@@ -568,7 +618,8 @@ class Executor:
         reserves its model at the brief's estimated prompt tokens plus the task's expected output, batch when the
         task is ``batchable``, a refused entry moving the hand-off on and the last refused raising
         :class:`RateLimited`, and a decision given a ``harness`` reserves each pair as :meth:`call_pair` does (7 v1.797
-        and v1.799).
+        and v1.799). From v1.818 ``harness_reserves=True`` lets that harness reserve its own side calls as
+        :meth:`call_pair` states (7 v1.818).
         """
         if decision.mode != DELEGATE:
             raise ValueError(f"decision mode is {decision.mode!r}: inline work happens in the "
@@ -577,6 +628,9 @@ class Executor:
             raise ValueError("delegate decision has no route to run")
         if harness is not None and not callable(harness):  # DESIGN 7 v1.685
             raise ValueError(f"harness must be None or a callable, got {type(harness).__name__}")
+        _check_reserves(harness_reserves)  # DESIGN 7 v1.818: before any ID
+        if harness_reserves and harness is None:
+            raise ValueError("harness_reserves needs a harness")
         route, registry = decision.route, self.router.registry
         if harness is None and _pair_splits(registry, route.primary):  # DESIGN 7 v1.684
             raise ValueError(f"delegate route {route.primary!r} is a pair: a pair from delegate_roots and "
@@ -608,7 +662,7 @@ class Executor:
             call_tags["depth"] = str(depth + 1)
         if harness is not None:  # DESIGN 7 v1.685: no policy, as .call_delegated takes none
             return self._run_pair(decision.task, route, sides, messages, harness, call_tags, validate,
-                                  None)
+                                  None, harness_reserves)
         return self._execute(decision.task, decision.route, messages, call_tags, validate)
 
     def call_workflow(self, decision, step_messages, *, tags: Optional[Dict[str, str]] = None,
@@ -1404,6 +1458,11 @@ def _bound(task, decision, messages, size) -> int:
     """A reservation's token bound, the call's prompt tokens, given in ``size`` or estimated, plus the expected
     output: one bound for plain entries, cascade legs and shadows (DESIGN 7 v1.792 and v1.794)."""
     return (estimate_prompt_tokens(messages) if size is None else size[0]) + _expected_output(task, decision)
+
+
+def _check_reserves(harness_reserves) -> None:
+    if not isinstance(harness_reserves, bool):  # DESIGN 7 v1.818
+        raise ValueError(f"harness_reserves must be a bool, got {harness_reserves!r}")
 
 
 def _check_session_id(session_id) -> None:

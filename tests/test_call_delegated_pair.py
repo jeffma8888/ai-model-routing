@@ -49,9 +49,11 @@ def executor(rt=None, provider=None, **kwargs):
 
 # --- 7 v1.685: the keyword -----------------------------------------------------------------------
 
-def test_call_delegated_ends_with_a_keyword_only_harness_defaulting_to_none():
+def test_call_delegated_takes_a_keyword_only_harness_defaulting_to_none():
+    # named test_call_delegated_ends_with_a_keyword_only_harness_defaulting_to_none until v1.818 (row BUDGET6), whose
+    # harness_reserves follows it
     params = inspect.signature(Executor.call_delegated).parameters
-    assert list(params) == ["self", "decision", "messages", "tags", "validate", "harness"]
+    assert list(params) == ["self", "decision", "messages", "tags", "validate", "harness", "harness_reserves"]
     assert params["harness"].kind is inspect.Parameter.KEYWORD_ONLY
     assert params["harness"].default is None
 
