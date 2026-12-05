@@ -360,7 +360,9 @@ class RateLimited(Exception):
     entry the limiter refused in the call, in order (7 v1.793). ``run``, None, is what ``Executor.call_workflow``
     sets on the one it raises when a step's last entry tried is refused: the run so far (7 v1.798).
     ``until`` is None, or, on the one a close raises, with ``limit`` ``"closed"``, ``batch`` False and ``used``
-    and ``allowed`` None, the clock time the close ends (4.6 v1.811).
+    and ``allowed`` None, the clock time the close ends (4.6 v1.811). ``call_id``, None, is what each call method
+    sets on the one it raises when its last entry or pair tried is refused: that call's ID, the one its records
+    carry, a workflow step's own (7 v1.813).
     """
 
     def __init__(self, model: str, limit: str, batch: bool, used: Optional[int], allowed: Optional[float], *,
@@ -380,6 +382,7 @@ class RateLimited(Exception):
         self.throttle_moves: tuple = ()
         self.run = None  # 7 v1.798: the run so far, which .call_workflow sets
         self.until = until  # 4.6 v1.811
+        self.call_id: Optional[str] = None  # 7 v1.813: the refused call's ID, which a call method sets
 
 
 def _count(value) -> bool:

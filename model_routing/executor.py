@@ -283,7 +283,8 @@ class Executor:
         before any call (DESIGN 7 v1.697).
         Under a ``rate_limiter``, a call whose last entry tried is refused raises a
         :class:`RateLimited`, with ``.attempts``, ``.decision`` and ``.throttle_moves``, every entry
-        the limiter refused in the call, in order (DESIGN 7 v1.792 and v1.793). A cascade entry reserves its
+        the limiter refused in the call, in order (DESIGN 7 v1.792 and v1.793). Its ``.call_id`` is the call's ID
+        (DESIGN 7 v1.813). A cascade entry reserves its
         cheap leg before the cheap call and its strong leg only on a hand-up, a refused leg moving the call on
         (DESIGN 7 v1.794). Each model call of a procedure's handle reserves its model at that call's own bound, a
         refused one raised into ``fn`` as ``RateLimited`` with no hold, call or record, and a procedure entry is
@@ -495,6 +496,7 @@ class Executor:
         if limited is not None:  # DESIGN 7 v1.799: the last pair tried was refused
             limited.attempts, limited.decision = tuple(attempts), decision
             limited.throttle_moves = tuple(dict(move) for move in throttle[2])  # each refused side (v1.793)
+            limited.call_id = call_id  # DESIGN 7 v1.813: the pair call's ID, as its records carry it
             raise limited
         raise AllModelsFailed(f"all {len(attempts)} routed pairs failed for task {task_name!r}",
                               tuple(attempts), decision)
@@ -1040,6 +1042,7 @@ class Executor:
         if limited is not None:  # DESIGN 7 v1.792: the last entry tried was refused
             limited.attempts, limited.decision = tuple(attempts), decision
             limited.throttle_moves = tuple(dict(move) for move in throttle[2])  # DESIGN 7 v1.793: each refused entry
+            limited.call_id = call_id  # DESIGN 7 v1.813: the call's ID, a workflow step's own, as its records carry it
             raise limited
         raise AllModelsFailed(
             f"all {len(attempts)} routed models failed for task {task_name!r}",
