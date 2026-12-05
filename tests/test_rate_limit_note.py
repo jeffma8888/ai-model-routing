@@ -209,14 +209,16 @@ def test_design_4_6_states_the_limits_as_shipped():
                  "(7 v1.795), so nothing waits, each later attempt record"):  # the last until v1.809 (row T91)
         assert gone not in four6, gone
     # the v1.802 sub-bullet follows v1.796's, and v1.803's (row DOC66) follows it, ending 4.6 until v1.804's (row
-    # BUDGET2d2) followed it, which ended 4.6 until v1.809's (row T91) followed it
+    # BUDGET2d2) followed it, which ended 4.6 until v1.809's (row T91) followed it, which ended 4.6 until v1.811's
+    # (row BUDGET3b) followed it
     at = [i for i, x in enumerate(lines) if x.startswith("  - v1.802 the note (row BUDGET2d1, the first part of row ")]
     assert len(at) == 1 and lines[at[0] - 1].startswith("  - v1.796 share, sums and tests (row BUDGET2c2c")
     mine = lines[at[0]]
     assert lines[at[0] + 1].startswith("  - v1.803 each call path (row DOC66, ")
     assert lines[at[0] + 2].startswith("  - v1.804 README (row BUDGET2d2, ")
     assert lines[at[0] + 3].startswith("  - v1.809 wordings (row T91, ")
-    assert all(not x.strip() for x in lines[at[0] + 4:])
+    assert lines[at[0] + 4].startswith("  - v1.811 a close (row BUDGET3, part BUDGET3b): ")
+    assert all(not x.strip() for x in lines[at[0] + 5:])
     for said in ("drops \"but no rate limit\" and its planned change, which moved batch work \"to the next route that "
                  "clears the bar\", and states what the library does (restated at v1.803 and v1.809, below; rows "
                  "DOC66 and T91): ",
@@ -242,7 +244,7 @@ def test_design_and_changelog_state_v1_802_and_the_status_line_no_longer_holds_i
     # v1.802's clause left the Status line at v1.807 (row CACHE6b), its CHANGELOG line staying
     design = DESIGN.read_text(encoding="utf-8")
     status = design.split("\n")[2]
-    assert status.startswith("Status: v1.810, 2026-12-05 (v1.810, ")  # from v1.803 (row DOC66) its clause was second
+    assert status.startswith("Status: v1.811, 2026-12-05 (v1.811, ")  # from v1.803 (row DOC66) its clause was second
     # it ended the line from v1.806 (row CACHE6a) and left it at v1.807 (row CACHE6b), its CHANGELOG line staying
     assert "; v1.802, docs and tests: " not in status and "(row BUDGET2d1)" not in status
     # v1.797's clause left the line at v1.802, v1.798's at v1.803 (row DOC66), v1.799's at v1.804 (row
@@ -250,13 +252,13 @@ def test_design_and_changelog_state_v1_802_and_the_status_line_no_longer_holds_i
     # CACHE6b), and from v1.809 (row T91), where v1.804's left it, v1.805's ends it
     assert "v1.797, spec, code and tests: " not in status and status.isascii()
     assert "v1.798, spec, code and tests: " not in status and "v1.799, spec, code and tests: " not in status
-    assert status.endswith("(row CACHE6a); earlier versions are in CHANGELOG.md)")
+    assert status.endswith("(row CACHE6b); earlier versions are in CHANGELOG.md)")
     changelog = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")
-    assert changelog[-9].startswith("- v1.802 (2026-12-04): docs and tests (4.6, row BUDGET2d, part BUDGET2d1). "
+    assert changelog[-10].startswith("- v1.802 (2026-12-04): docs and tests (4.6, row BUDGET2d, part BUDGET2d1). "
                                     "`research/production-lessons.md`'s Grab `In this library` line drops "
                                     "\"but no rate limit\" and its planned change ")
-    assert changelog[-9].endswith(" No code behaviour, route, decision, record, README byte or evidence file changes.")
-    assert len(changelog[-9].encode("utf-8")) <= 600 and changelog[-9].isascii()
+    assert changelog[-10].endswith(" No code behaviour, route, decision, record, README byte or evidence file changes.")
+    assert len(changelog[-10].encode("utf-8")) <= 600 and changelog[-10].isascii()
 
 
 # --- 4.6 v1.803 (row DOC66): each fact the restated words state, checked by a run -------------------------------------
@@ -366,18 +368,18 @@ def test_design_and_changelog_state_v1_803_and_the_status_line_no_longer_holds_i
     # v1.803's clause left the Status line at v1.808 (row T87), its CHANGELOG line staying
     design = DESIGN.read_text(encoding="utf-8")
     status = design.split("\n")[2]
-    assert status.startswith("Status: v1.810, 2026-12-05 (v1.810, ")  # from v1.804 (row BUDGET2d2) its clause was second
+    assert status.startswith("Status: v1.811, 2026-12-05 (v1.811, ")  # from v1.804 (row BUDGET2d2) its clause was second
     # its clause ended the line from v1.807 (row CACHE6b), where v1.802's clause left it, and left it at v1.808 (row
     # T87), its CHANGELOG line staying
     assert "; v1.803, docs and tests: " not in status and "(row DOC66)" not in status
     assert status.count("; v1.") == 4 and status.isascii()  # five clauses, the five newest versions
     changelog = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")
-    assert changelog[-8].startswith("- v1.803 (2026-12-04): docs and tests (4.6, row DOC66, review iter-697 should-fix "
+    assert changelog[-9].startswith("- v1.803 (2026-12-04): docs and tests (4.6, row DOC66, review iter-697 should-fix "
                                     "1 and 2, nits 1, 2 and 4). `research/production-lessons.md`'s Grab line and "
                                     "DESIGN 4.6's v1.786 clause and v1.802 sub-bullet say `throttled` is on later "
                                     "attempt records alone, a workflow's per step, ")
-    assert changelog[-8].endswith(" No code behaviour, route, decision, record, README byte or evidence file changes.")
-    assert len(changelog[-8].encode("utf-8")) <= 600 and changelog[-8].isascii()
+    assert changelog[-9].endswith(" No code behaviour, route, decision, record, README byte or evidence file changes.")
+    assert len(changelog[-9].encode("utf-8")) <= 600 and changelog[-9].isascii()
 
 
 # --- 4.6 v1.809 (row T91, review iter-698 nits 1 to 5): the restated wordings -----------------------------------------
@@ -400,13 +402,16 @@ def test_this_file_reads_the_executor_tests_log_and_its_docstring_no_v1_802_word
                          "(restated at\nv1.809, row T91: ") == 1
 
 
-def test_design_4_6_v1_809_states_its_wordings_last():
+def test_design_4_6_v1_809_states_its_wordings():
+    # named test_design_4_6_v1_809_states_its_wordings_last until v1.811 (row BUDGET3b), whose sub-bullet follows it
+    # and ends 4.6
     design = DESIGN.read_text(encoding="utf-8")
     four6 = design.split("### 4.6 Budgets", 1)[1].split("\n### ", 1)[0]
     rows = [x for x in four6.split("\n") if x]
-    mine = rows[-1]
+    assert rows[-1].startswith("  - v1.811 a close (row BUDGET3, part BUDGET3b): ")
+    mine = rows[-2]
     assert mine.startswith("  - v1.809 wordings (row T91, review iter-698 nits 1, 3, 4 and 5; nit 2 is a test's): ")
-    assert rows[-2].startswith("  - v1.804 README (row BUDGET2d2, ")
+    assert rows[-3].startswith("  - v1.804 README (row BUDGET2d2, ")
     for said in ("three places above are restated, each marked. ",
                  "The v1.803 sub-bullet says a shadow's record carries no `throttled` or `throttle_moves`: it is "
                  "written under its own `call_id` after the routed call (7, Shadows), so it is no attempt record of "
@@ -432,19 +437,19 @@ def test_design_4_6_v1_809_states_its_wordings_last():
 def test_design_changelog_and_status_state_v1_809():
     design = DESIGN.read_text(encoding="utf-8")
     status = design.split("\n")[2]
-    assert status.startswith("Status: v1.810, 2026-12-05 (v1.810, ")  # second from v1.810 (row BUDGET3a)
+    assert status.startswith("Status: v1.811, 2026-12-05 (v1.811, ")  # second from v1.810 (row BUDGET3a)
     assert status.count("; v1.809, docs and tests: DESIGN 4.6's v1.803 sub-bullet says "
                         "a shadow's record carries no `throttled` and what its pair clause leaves out, and the "
                         "Grab line and the v1.802 sub-bullet say nothing waits before the procedure clause (row "
                         "T91); v1.808, ") == 1
-    assert status.endswith("(row CACHE6a); earlier versions are in CHANGELOG.md)") and status.count("; v1.") == 4
+    assert status.endswith("(row CACHE6b); earlier versions are in CHANGELOG.md)") and status.count("; v1.") == 4
     assert "; v1.804, " not in status and status.isascii()  # v1.804's clause left the line at v1.809
     assert "; v1.805, " not in status  # and v1.805's at v1.810
     changelog = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")
-    assert changelog[-2].startswith("- v1.809 (2026-12-05): docs and tests (4.6, row T91, review iter-698 nits 1 to "
+    assert changelog[-3].startswith("- v1.809 (2026-12-05): docs and tests (4.6, row T91, review iter-698 nits 1 to "
                                     "5). DESIGN 4.6's v1.803 sub-bullet says a shadow's record, written under its own "
                                     "`call_id`, carries no `throttled` even when the routed call was throttled, ")
-    assert changelog[-2].endswith(" No code behaviour, route, decision, record, README transcript or evidence file "
+    assert changelog[-3].endswith(" No code behaviour, route, decision, record, README transcript or evidence file "
                                   "changes.")
-    assert len(changelog[-2].encode("utf-8")) <= 600 and changelog[-2].isascii()
-    assert changelog[-3].startswith("- v1.808 (2026-12-05): ")
+    assert len(changelog[-3].encode("utf-8")) <= 600 and changelog[-3].isascii()
+    assert changelog[-4].startswith("- v1.808 (2026-12-05): ")
