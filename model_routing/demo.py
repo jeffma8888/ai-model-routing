@@ -12,7 +12,7 @@ from typing import Callable, Dict, List, Optional, Sequence, Union
 from .budget import Budget, BudgetLedger
 from .delegation import DELEGATE
 from .executor import AllModelsFailed, Executor, estimate_prompt_tokens, json_validator
-from .monitor import Monitor, report
+from .monitor import Monitor, _logged_call, report
 from .procedures import Procedure, ProcedureResult
 from .providers import Completion, FakeProvider, ProviderError
 from .registry import Model, Registry, self_hosted_prices
@@ -228,8 +228,9 @@ def _hand_off(router: Router, provider: FakeProvider, monitor: Monitor,
 
 
 def _attempts(records: List[dict]) -> List[dict]:
-    """The attempt records of ``records``, without the budget records (DESIGN 11 v1.599)."""
-    return [record for record in records if "budget_event" not in record]
+    """The attempt records of ``records``, without the budget records (DESIGN 11 v1.599) or any other record
+    that is no attempt's, a throttle record among them (8.1 v1.814)."""
+    return [record for record in records if _logged_call(record)]
 
 
 def run_demo(out_dir: Union[str, Path], seed: int = 7,

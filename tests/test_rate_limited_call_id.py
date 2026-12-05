@@ -85,7 +85,8 @@ def test_a_refusal_raised_into_a_procedures_fn_has_no_call_id_and_never_becomes_
 
 # --- 7 v1.813: .call ------------------------------------------------------------------------------------------------
 
-def test_a_call_refused_whole_names_its_call_id_and_still_writes_no_record():
+def test_a_call_refused_whole_names_its_call_id_and_its_throttle_record_carries_it():
+    # named test_a_call_refused_whole_names_its_call_id_and_still_writes_no_record until v1.814 (row BUDGET4b)
     limiter = _limiter({"f/a": {"rpm_limit": 1}, "f/b": {"rpm_limit": 1}, "f/c": {"tpm_limit": 10 ** 6}},
                        batch_share=0)
     executor, provider, log = _executor(limiter)
@@ -95,7 +96,8 @@ def test_a_call_refused_whole_names_its_call_id_and_still_writes_no_record():
         executor.call("b", MESSAGES, prompt_tokens=SIZE)
     assert (first.value.call_id, second.value.call_id) == ("c0", "c1")  # each call its own ID, in id_factory order
     assert len(first.value.throttle_moves) == 3 and first.value.attempts == ()
-    assert provider.calls == [] and log.records == []
+    assert provider.calls == [] and [(r["call_id"], r["throttle_event"]) for r in log.records] == [
+        ("c0", "refused"), ("c1", "refused")]  # v1.814 (row BUDGET4b): one throttle record each
 
 
 def test_a_call_refused_after_an_error_names_the_call_id_its_error_record_carries():
@@ -105,8 +107,8 @@ def test_a_call_refused_after_an_error_names_the_call_id_its_error_record_carrie
     executor, provider, log = _executor(limiter, {"f/a": _ok, "f/b": _fail, "f/c": _ok})
     with pytest.raises(RateLimited) as caught:
         executor.call("o", MESSAGES, prompt_tokens=SIZE)
-    [record] = log.records
-    assert (record["model"], record["outcome"]) == ("f/b", "error")
+    record, throttle = log.records  # v1.814 (row BUDGET4b): the call's throttle record follows
+    assert (record["model"], record["outcome"]) == ("f/b", "error") and throttle["call_id"] == "c0"
     assert caught.value.call_id == record["call_id"] == "c0"
 
 
@@ -128,7 +130,7 @@ def test_a_pair_call_refused_whole_and_one_refused_after_errors_name_their_call_
     ex, monitor = pair_executor(lim, pair_router(batchable=True))
     with pytest.raises(RateLimited) as whole:
         ex.call_pair("t", PAIR_ROOTS, PAIR_LEAVES, PAIR_MESSAGES, harness([]))
-    assert whole.value.call_id == "call-0" and monitor.records == []
+    assert whole.value.call_id == "call-0" and [r["call_id"] for r in monitor.records] == ["call-0"]  # v1.814
 
     lim = pair_limiter({"r/good": {"rpm_limit": 1}})
     lim.reserve("r/good", 0)
@@ -136,7 +138,8 @@ def test_a_pair_call_refused_whole_and_one_refused_after_errors_name_their_call_
     with pytest.raises(RateLimited) as after:
         ex.call_pair("t", PAIR_ROOTS, PAIR_LEAVES, PAIR_MESSAGES,
                      harness([], {FIRST: "outage", SECOND: "outage"}))
-    assert [r["model"] for r in monitor.records] == [FIRST, SECOND] and after.value.throttle_moves[-1]["entry"] == THIRD
+    assert [r["model"] for r in monitor.records[:-1]] == [FIRST, SECOND]  # v1.814: then its throttle record
+    assert after.value.throttle_moves[-1]["entry"] == THIRD and monitor.records[-1]["throttle_event"] == "refused"
     assert {r["call_id"] for r in monitor.records} == {after.value.call_id} == {"call-0"}
 
 
@@ -146,7 +149,8 @@ def test_a_hand_off_refused_whole_names_its_call_id_with_or_without_a_harness():
     decision = _decision(executor, "b")
     with pytest.raises(RateLimited) as plain:
         executor.call_delegated(decision, BRIEF)
-    assert plain.value.call_id == "c0" and plain.value.decision is decision.route and log.records == []
+    assert plain.value.call_id == "c0" and plain.value.decision is decision.route
+    assert [r["call_id"] for r in log.records] == ["c0"]  # v1.814 (row BUDGET4b): its throttle record alone
 
     d = decide()
     lim = pair_limiter({"r/strong": {"rpm_limit": 1}, "r/good": {"rpm_limit": 1}})
@@ -155,7 +159,8 @@ def test_a_hand_off_refused_whole_names_its_call_id_with_or_without_a_harness():
     ex, monitor = pair_executor(lim, pair_router(solo=False))
     with pytest.raises(RateLimited) as paired:
         ex.call_delegated(d, PAIR_BRIEF, harness=harness([]))
-    assert paired.value.call_id == "call-0" and paired.value.decision is d.route and monitor.records == []
+    assert paired.value.call_id == "call-0" and paired.value.decision is d.route
+    assert [r["call_id"] for r in monitor.records] == ["call-0"]  # v1.814 (row BUDGET4b): its throttle record alone
 
 
 # --- 7 v1.813: a .call_workflow step ---------------------------------------------------------------------------------
@@ -167,7 +172,9 @@ def test_a_refused_workflow_step_names_its_own_call_id_and_the_run_keeps_the_run
     with pytest.raises(RateLimited) as caught:
         _run(executor)
     refused = caught.value
-    [extract] = log.records  # the extract step's one record; the refused check step writes none
+    # the extract step's one record, and from v1.814 (row BUDGET4b) the refused check step's throttle record
+    extract, throttle = log.records
+    assert (throttle["call_id"], throttle["throttle_event"]) == ("id2", "refused")
     assert (extract["task"], extract["call_id"]) == ("extract", "id1")
     assert refused.run.run_id == "id0" and refused.call_id == "id2"
     assert refused.decision.task == "check" and refused.run.error is refused

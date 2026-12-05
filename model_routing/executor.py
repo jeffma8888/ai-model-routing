@@ -497,6 +497,7 @@ class Executor:
             limited.attempts, limited.decision = tuple(attempts), decision
             limited.throttle_moves = tuple(dict(move) for move in throttle[2])  # each refused side (v1.793)
             limited.call_id = call_id  # DESIGN 7 v1.813: the pair call's ID, as its records carry it
+            self._throttled(call_id, decision, label, call_tags, limited)  # DESIGN 7 v1.814
             raise limited
         raise AllModelsFailed(f"all {len(attempts)} routed pairs failed for task {task_name!r}",
                               tuple(attempts), decision)
@@ -913,10 +914,13 @@ class Executor:
                                                  pinned_by, policy_label, session_id,
                                                  None if throttle is None else throttle[2]))
 
+        def refused(limited: RateLimited) -> None:  # DESIGN 7 v1.814
+            self._throttled(call_id, decision, policy_label, call_tags, limited)
+
         try:
             result = self._entries(task_name, decision, messages, validate, cascades, signals,
                                    procedures, task, registry, call_id, order, attempts, log,
-                                   scope, moves, answered, throttle)
+                                   scope, moves, answered, throttle, refused)
         except BudgetExceeded as exc:
             exc.attempts, exc.decision = tuple(attempts), decision
             raise
@@ -992,7 +996,7 @@ class Executor:
 
     def _entries(self, task_name, decision, messages, validate, cascades, signals, procedures,
                  task, registry, call_id, order, attempts, log, scope, moves,
-                 answered: Optional[List[str]] = None, throttle=None) -> CallResult:
+                 answered: Optional[List[str]] = None, throttle=None, refused=None) -> CallResult:
         moving = None  # DESIGN 7 v1.596: the last downgrade refusal while the call is moving
         limited = None  # DESIGN 7 v1.792: the rate limiter's refusal of the last entry tried, or None
         for position, entry in enumerate(order):
@@ -1043,6 +1047,8 @@ class Executor:
             limited.attempts, limited.decision = tuple(attempts), decision
             limited.throttle_moves = tuple(dict(move) for move in throttle[2])  # DESIGN 7 v1.793: each refused entry
             limited.call_id = call_id  # DESIGN 7 v1.813: the call's ID, a workflow step's own, as its records carry it
+            if refused is not None:  # DESIGN 7 v1.814: its throttle record, right before it raises
+                refused(limited)
             raise limited
         raise AllModelsFailed(
             f"all {len(attempts)} routed models failed for task {task_name!r}",
@@ -1280,6 +1286,17 @@ class Executor:
         if validate is not None and not validate(completion.text):
             return replace(attempt, outcome="invalid", error="validation failed"), None
         return attempt, completion.text
+
+    def _throttled(self, call_id: str, decision, label: Optional[str], tags: Dict[str, str],
+                   limited: RateLimited) -> None:
+        """Write the throttle record of a call about to raise its own ``RateLimited``, when a monitor is set
+        (DESIGN 7 and 8.1 v1.814): the call's ID, task, flavor, any policy label and tags, then its attempts'
+        number and a copy of each refusal's move."""
+        if self.monitor is not None:
+            self.monitor.record({"ts": self.now(), "call_id": call_id, "task": decision.task,
+                                 "flavor": decision.flavor, **_policy_key(label), "tags": dict(tags),
+                                 "throttle_event": "refused", "attempts": len(limited.attempts),
+                                 "throttle_moves": [dict(move) for move in limited.throttle_moves]})
 
     def _record(self, call_id: str, decision: RouteDecision, registry, index: int,
                 final: bool, attempt: Attempt, tags: Dict[str, str],

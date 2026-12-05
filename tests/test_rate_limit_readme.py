@@ -264,7 +264,8 @@ def test_a_call_whose_last_entry_tried_is_refused_raises_rate_limited_and_sleeps
         executor.call("o", MESSAGES, prompt_tokens=1000)
     assert caught.value.model == "f/b" and caught.value.limit == "rpm_limit" and caught.value.attempts == ()
     assert [(m["entry"], m["batch"]) for m in caught.value.throttle_moves] == [("f/a", False), ("f/b", False)]
-    assert len(log.records) == 5  # a call refused whole writes no record
+    # a call refused whole wrote no record until v1.814 (row BUDGET4b), and writes its throttle record alone from it
+    assert len(log.records) == 6 and log.records[-1]["throttle_event"] == "refused"
     assert slept == []
 
 

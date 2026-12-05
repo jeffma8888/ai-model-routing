@@ -58,11 +58,20 @@ ANOMALY_RECORD_KEYS = (
     ("min_cache_hit_rate", _N), ("cache_miss_calls", _I), ("cached_input_tokens", _I),
     ("cache_counted_input_tokens", _I),
 )
+# DESIGN 8.1 v1.814 (row BUDGET4b): a record with a `throttle_event` key is a throttle record, written by an
+# executor with a rate limiter for each call that raises its own `RateLimited`; every reader of a log drops it
+# where it drops anomaly records
+THROTTLE_RECORD_KEYS = (
+    ("ts", _S), ("call_id", _S), ("task", _S), ("flavor", _S), ("policy", _S), ("tags", _O),
+    ("throttle_event", _S), ("attempts", _I), ("throttle_moves", ("array",)),
+)
 
 
 def _logged_call(rec) -> bool:
-    """Neither a budget record (8.1 v1.598), a mode record (8.1 v1.687) nor an anomaly record (8.1 v1.692)."""
-    return "budget_event" not in rec and "advised_mode" not in rec and "anomaly" not in rec
+    """Neither a budget record (8.1 v1.598), a mode record (8.1 v1.687), an anomaly record (8.1 v1.692) nor a
+    throttle record (8.1 v1.814)."""
+    return ("budget_event" not in rec and "advised_mode" not in rec and "anomaly" not in rec
+            and "throttle_event" not in rec)
 
 
 class Monitor:
@@ -739,7 +748,8 @@ def budget_report(records: Iterable[dict], budgets: Sequence[Budget]) -> List[di
         spend: Dict[Optional[str], List[float]] = {None: []} if budget.window == "total" else {}
         counts: Dict[Optional[str], Dict[str, int]] = {}
         for rec in records:
-            if "advised_mode" in rec or "anomaly" in rec:  # DESIGN 8.3 v1.687 and v1.692: no spend, no event
+            # DESIGN 8.3 v1.687 and v1.692, 8.1 v1.814: no spend, no event
+            if "advised_mode" in rec or "anomaly" in rec or "throttle_event" in rec:
                 continue
             if "budget_event" in rec:
                 label = rec.get("window")

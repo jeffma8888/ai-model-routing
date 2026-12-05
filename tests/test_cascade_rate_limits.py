@@ -155,7 +155,8 @@ def test_a_pinned_cascade_raises_the_refusal_of_its_cheap_leg_with_no_attempt():
     assert (caught.value.model, caught.value.limit, caught.value.batch) == ("f/c", "rpm_limit", False)
     assert caught.value.attempts == () and caught.value.throttle_moves == (_move("f/c"),)
     assert (caught.value.decision.primary, caught.value.decision.fallbacks) == (CID, ())
-    assert provider.calls == [] and log.records == []
+    # v1.814 (row BUDGET4b): its throttle record alone
+    assert provider.calls == [] and [r["throttle_event"] for r in log.records] == ["refused"]
 
 
 def test_a_pinned_cascade_raises_the_refusal_of_its_strong_leg_with_the_cheap_legs_attempt():
@@ -167,12 +168,14 @@ def test_a_pinned_cascade_raises_the_refusal_of_its_strong_leg_with_the_cheap_le
     assert (caught.value.model, caught.value.batch) == ("f/s", True)  # a batch share of 0 refuses all batch work
     assert [(a.model, a.outcome) for a in caught.value.attempts] == [("f/c", "ok")]
     assert caught.value.throttle_moves == (_move("f/s", batch=True),)
-    [record] = log.records
+    record, throttle = log.records  # v1.814 (row BUDGET4b): the call's throttle record follows the cheap leg's
     assert (record["model"], record["escalated"], record["final"], record["pinned_by"]) == ("f/c", True, False, "ops")
+    assert (throttle["throttle_event"], throttle["attempts"], throttle["call_id"]) == ("refused", 1, record["call_id"])
     assert [model for model, _ in provider.calls] == ["f/c"]
 
 
-def test_a_refused_plain_pin_raises_with_no_call_and_no_record():
+def test_a_refused_plain_pin_raises_with_no_call_and_its_throttle_record_alone():
+    # named test_a_refused_plain_pin_raises_with_no_call_and_no_record until v1.814 (row BUDGET4b)
     limiter = _limiter({"f/p": {"rpm_limit": 1}})
     limiter.reserve("f/p", 0)
     executor, provider, log = _executor(limiter)
@@ -181,7 +184,8 @@ def test_a_refused_plain_pin_raises_with_no_call_and_no_record():
     assert caught.value.model == "f/p" and caught.value.attempts == ()
     assert caught.value.throttle_moves == ({"entry": "f/p", "model": "f/p", "limit": "rpm_limit", "batch": False},)
     assert (caught.value.decision.primary, caught.value.decision.fallbacks) == ("f/p", ())
-    assert provider.calls == [] and log.records == []
+    # v1.814 (row BUDGET4b): its throttle record alone
+    assert provider.calls == [] and [r["throttle_event"] for r in log.records] == ["refused"]
 
 
 # --- 7 v1.794: each entry tried clears the limiter's last refusal (review iter-685 nits 2 and 3) -----------------------
@@ -242,7 +246,8 @@ def test_a_throttle_of_the_last_entry_after_a_downgrade_move_raises_rate_limited
     assert caught.value.model == "f/c" and caught.value.attempts == ()
     assert caught.value.throttle_moves == (_move("f/c"),)
     assert provider.calls == []
-    assert [(r["budget_event"], r["model"]) for r in log.records] == [("refused", "f/q")]
+    assert [(r["budget_event"], r["model"]) for r in log.records[:-1]] == [("refused", "f/q")]
+    assert log.records[-1]["throttle_event"] == "refused"  # v1.814 (row BUDGET4b): the call's throttle record
 
 
 # --- 7 v1.794: procedures stay refused, restated at v1.795 ----------------------------------------------------------

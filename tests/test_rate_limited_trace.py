@@ -113,7 +113,8 @@ def test_a_call_whose_every_entry_is_refused_names_each_refused_entry_in_order()
     assert refused.throttle_moves == (_move("f/a", batch=True), _move("f/b", batch=True),
                                       _move("f/c", "tpm_limit", batch=True))
     assert refused.attempts == () and (refused.decision.primary, refused.decision.fallbacks) == ("f/a", ("f/b", "f/c"))
-    assert provider.calls == [] and log.records == []  # still no record: the exception is the trace
+    # no record until v1.814 (row BUDGET4b), the exception being the trace; from it the call's throttle record alone
+    assert provider.calls == [] and [r["throttle_event"] for r in log.records] == ["refused"]
 
 
 def test_a_refusal_after_an_error_names_the_refusals_before_the_error_and_its_own():
@@ -126,7 +127,9 @@ def test_a_refusal_after_an_error_names_the_refusals_before_the_error_and_its_ow
     refused = caught.value
     assert refused.model == "f/c" and [(a.model, a.outcome) for a in refused.attempts] == [("f/b", "error")]
     assert refused.throttle_moves == (_move("f/a"), _move("f/c"))
-    [record] = log.records  # f/b's error record names the refusal before it, as v1.792 wrote it
+    # f/b's error record names the refusal before it, as v1.792 wrote it; v1.814's throttle record follows
+    record, throttle = log.records
+    assert throttle["throttle_moves"] == [_move("f/a"), _move("f/c")]
     assert (record["model"], record["outcome"], record["final"]) == ("f/b", "error", False)
     assert record["throttled"] is True and record["throttle_moves"] == [_move("f/a")]
     assert [model for model, _ in provider.calls] == ["f/b"]
@@ -179,7 +182,8 @@ def test_a_refusal_between_two_errors_is_on_the_raised_moves_and_each_error_reco
     assert (refused.decision.primary, refused.decision.fallbacks) == ("f/a", ("f/b", "f/c", "f/d"))
     assert refused.model == "f/d" and refused.throttle_moves == (_move("f/b"), _move("f/d"))
     assert [(a.model, a.outcome) for a in refused.attempts] == [("f/a", "error"), ("f/c", "error")]
-    first, second = log.records
+    first, second, throttle = log.records  # v1.814 (row BUDGET4b): the call's throttle record last
+    assert throttle["throttle_moves"] == [_move("f/b"), _move("f/d")] and throttle["attempts"] == 2
     assert first["model"] == "f/a" and "throttled" not in first and "throttle_moves" not in first
     assert second["model"] == "f/c" and second["throttle_moves"] == [_move("f/b")]  # not f/d, refused after it
     assert [model for model, _ in provider.calls] == ["f/a", "f/c"]

@@ -144,7 +144,9 @@ def test_a_refused_entry_holds_nothing_and_its_move_is_on_the_later_records_with
     assert record["throttle_moves"] == [{"entry": "f/a", "model": "f/a", "limit": "rpm_limit", "batch": False}]
 
 
-def test_a_hand_off_whose_every_entry_is_refused_raises_rate_limited_with_no_attempt_call_or_record():
+def test_a_hand_off_whose_every_entry_is_refused_raises_rate_limited_with_no_attempt_or_call_and_one_record():
+    # named test_a_hand_off_whose_every_entry_is_refused_raises_rate_limited_with_no_attempt_call_or_record until
+    # v1.814 (row BUDGET4b), whose throttle record is the one
     limiter = _limiter({"f/a": {"rpm_limit": 1}, "f/b": {"rpm_limit": 1}}, batch_share=0)
     ledger = BudgetLedger([Budget("w", 1.0, "warn")])
     executor, provider, log = _executor(limiter, ledger=ledger)
@@ -155,7 +157,8 @@ def test_a_hand_off_whose_every_entry_is_refused_raises_rate_limited_with_no_att
     assert caught.value.attempts == () and caught.value.decision is decision.route
     assert caught.value.throttle_moves == ({"entry": "f/a", "model": "f/a", "limit": "rpm_limit", "batch": True},
                                            {"entry": "f/b", "model": "f/b", "limit": "rpm_limit", "batch": True})
-    assert provider.calls == [] and log.records == []
+    # v1.814 (row BUDGET4b): its throttle record alone
+    assert provider.calls == [] and [r["throttle_event"] for r in log.records] == ["refused"]
     assert ledger.spent_usd("w") == 0.0 and ledger.held_usd("w") == 0.0
 
 
@@ -166,7 +169,8 @@ def test_a_refusal_after_an_error_raises_it_and_an_error_after_a_refusal_raises_
     with pytest.raises(RateLimited) as caught:
         _hand_off(executor)
     assert [(a.model, a.outcome) for a in caught.value.attempts] == [("f/a", "error")]
-    assert [(r["model"], r["final"], r["tags"]["delegated"]) for r in log.records] == [("f/a", False, "true")]
+    assert [(r["model"], r["final"], r["tags"]["delegated"]) for r in log.records[:-1]] == [("f/a", False, "true")]
+    assert (log.records[-1]["throttle_event"], log.records[-1]["tags"]["delegated"]) == ("refused", "true")  # v1.814
     assert [model for model, _ in provider.calls] == ["f/a"]
 
     limiter = _limiter({"f/a": {"rpm_limit": 1}})

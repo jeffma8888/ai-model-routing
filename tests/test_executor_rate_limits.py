@@ -140,7 +140,8 @@ def test_a_call_whose_every_entry_is_refused_raises_rate_limited_with_no_attempt
     assert (caught.value.model, caught.value.limit, caught.value.batch) == ("f/b", "rpm_limit", True)
     assert caught.value.attempts == ()
     assert (caught.value.decision.primary, caught.value.decision.fallbacks) == ("f/a", ("f/b",))
-    assert provider.calls == [] and log.records == []
+    # v1.814 (row BUDGET4b): its throttle record alone
+    assert provider.calls == [] and [r["throttle_event"] for r in log.records] == ["refused"]
     assert ledger.spent_usd("w") == 0.0 and ledger.held_usd("w") == 0.0
 
 
@@ -151,7 +152,8 @@ def test_a_refusal_after_an_error_raises_it_and_an_error_after_a_refusal_raises_
     with pytest.raises(RateLimited) as caught:
         _call(executor)
     assert [(a.model, a.outcome) for a in caught.value.attempts] == [("f/a", "error")]
-    assert [(r["model"], r["final"]) for r in log.records] == [("f/a", False)]
+    assert [(r["model"], r["final"]) for r in log.records[:-1]] == [("f/a", False)]
+    assert log.records[-1]["throttle_event"] == "refused"  # v1.814 (row BUDGET4b): the call's throttle record
     assert [model for model, _ in provider.calls] == ["f/a"]
 
     limiter = _limiter({"f/a": {"rpm_limit": 1}})

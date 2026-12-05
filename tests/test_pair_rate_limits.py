@@ -170,7 +170,9 @@ def test_a_refused_leaf_leaves_its_roots_reservation_and_makes_no_hold_or_harnes
     assert {key: record[key] for key in SIDES} == SIDES
 
 
-def test_a_call_whose_every_pair_is_refused_raises_rate_limited_with_no_attempt_harness_call_or_record():
+def test_a_call_whose_every_pair_is_refused_raises_rate_limited_with_no_attempt_or_harness_call_and_one_record():
+    # named test_a_call_whose_every_pair_is_refused_raises_rate_limited_with_no_attempt_harness_call_or_record until
+    # v1.814 (row BUDGET4b), whose throttle record is the one
     lim = limiter({"r/strong": {"rpm_limit": 1}, "r/good": {"rpm_limit": 1}}, batch_share=0)
     ledger = BudgetLedger([Budget("cap", 10.0, "warn")])
     ex, monitor = executor(lim, router(batchable=True), ledger)
@@ -183,7 +185,8 @@ def test_a_call_whose_every_pair_is_refused_raises_rate_limited_with_no_attempt_
     assert refusal.throttle_moves == (move(FIRST, "r/strong", True), move(SECOND, "r/strong", True),
                                       move(THIRD, "r/good", True))
     assert refusal.run is None
-    assert calls == [] and monitor.records == []
+    # v1.814 (row BUDGET4b): its throttle record alone
+    assert calls == [] and [r["throttle_event"] for r in monitor.records] == ["refused"]
     assert ledger.spent_usd("cap") == 0.0 and ledger.held_usd("cap") == 0.0
 
 
@@ -196,7 +199,8 @@ def test_a_refusal_after_an_error_raises_it_and_an_error_after_a_refusal_raises_
         ex.call_pair("t", ROOTS, LEAVES, MESSAGES, harness(calls, {FIRST: "outage", SECOND: "outage"}))
     assert [(a.model, a.outcome) for a in caught.value.attempts] == [(FIRST, "error"), (SECOND, "error")]
     assert caught.value.throttle_moves == (move(THIRD, "r/good"),)
-    assert [(r["model"], r["final"], "throttled" in r) for r in monitor.records] == [(FIRST, False, False),
+    assert monitor.records[-1]["throttle_event"] == "refused"  # v1.814 (row BUDGET4b): the call's throttle record
+    assert [(r["model"], r["final"], "throttled" in r) for r in monitor.records[:-1]] == [(FIRST, False, False),
                                                                                     (SECOND, False, False)]
     assert len(calls) == 2
 
@@ -233,7 +237,8 @@ def test_a_hand_off_given_a_harness_reserves_and_raises_as_call_pair_does():
         ex.call_delegated(d, BRIEF, harness=harness(calls))
     assert caught.value.decision is d.route and caught.value.attempts == ()
     assert caught.value.throttle_moves == (move(FIRST, "r/strong"), move(SECOND, "r/strong"), move(THIRD, "r/good"))
-    assert monitor.records == [] and len(calls) == 1
+    # v1.814 (row BUDGET4b): its throttle record alone
+    assert [r["throttle_event"] for r in monitor.records] == ["refused"] and len(calls) == 1
     # a harness that is no callable still raises v1.685's error, now under a limiter too
     with pytest.raises(ValueError, match="harness must be None or a callable, got str"):
         ex.call_delegated(d, BRIEF, harness="not callable")

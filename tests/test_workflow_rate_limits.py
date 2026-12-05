@@ -193,9 +193,11 @@ def test_a_step_whose_every_entry_is_refused_raises_rate_limited_with_the_run_so
     assert run.error is refused
     [extract] = run.results
     assert (extract.model, extract.text) == ("f/small", "E")
-    assert run.cost_usd == math.fsum(r["cost_usd"] for r in log.records) == extract.attempts[0].cost_usd
+    assert run.cost_usd == math.fsum(r["cost_usd"] for r in log.records if "throttle_event" not in r)
+    assert run.cost_usd == extract.attempts[0].cost_usd
     assert [model for model, _ in provider.calls] == ["f/small"]
-    assert [r["task"] for r in log.records] == ["extract"]  # the refused step writes no record
+    # the refused step wrote no record until v1.814 (row BUDGET4b), and writes its throttle record alone from it
+    assert [(r["task"], "throttle_event" in r) for r in log.records] == [("extract", False), ("check", True)]
     with pytest.raises(ValueError, match="failed at step 'check', so it cannot pass"):
         run.run_line(True)
 
@@ -237,16 +239,19 @@ def test_a_refusal_after_an_error_raises_and_an_error_after_a_refusal_ends_the_r
     assert [(a.model, a.outcome) for a in caught.value.attempts] == [("f/large", "error")]
     run = caught.value.run
     assert ([r.model for r in run.results], run.failed_step) == (["f/small"], "check")
-    assert run.cost_usd == math.fsum(r["cost_usd"] for r in log.records)
-    assert [(r["task"], r["model"], r["final"]) for r in log.records] == [("extract", "f/small", True),
-                                                                           ("check", "f/large", False)]
+    assert run.cost_usd == math.fsum(r["cost_usd"] for r in log.records if "throttle_event" not in r)
+    assert log.records[-1]["throttle_event"] == "refused"  # v1.814 (row BUDGET4b): the step's throttle record
+    assert [(r["task"], r["model"], r["final"]) for r in log.records[:-1]] == [("extract", "f/small", True),
+                                                                                ("check", "f/large", False)]
     # a paid answer that fails its check before the refusal counts in the run's cost
     executor, provider, log = _executor(_limiter({"f/small": {"rpm_limit": 1}}))
     with pytest.raises(RateLimited) as caught:
         _run(executor, validate={"check": lambda text: text != "C"})
     assert [(a.model, a.outcome) for a in caught.value.attempts] == [("f/large", "invalid")]
     paid = caught.value.run.results[0].attempts[0].cost_usd + caught.value.attempts[0].cost_usd
-    assert caught.value.run.cost_usd == math.fsum(r["cost_usd"] for r in log.records) == paid
+    # v1.814 (row BUDGET4b): the step's throttle record bills nothing
+    assert caught.value.run.cost_usd == math.fsum(r["cost_usd"] for r in log.records if "throttle_event" not in r)
+    assert caught.value.run.cost_usd == paid
     assert caught.value.attempts[0].cost_usd > 0.0
 
     limiter = _limiter({"f/large": {"rpm_limit": 1}})
@@ -332,11 +337,15 @@ def test_a_cascade_steps_strong_leg_refused_after_its_paid_cheap_leg_counts_that
     run = refused.run
     assert (run.routes, run.failed_step, [r.model for r in run.results]) == (routes, "check", ["f/small"])
     assert run.cost_usd == math.fsum([run.results[0].attempts[0].cost_usd, cheap.cost_usd])
-    assert run.cost_usd == math.fsum(r["cost_usd"] for r in log.records) and cheap.cost_usd > 0.0
+    assert run.cost_usd == math.fsum(r["cost_usd"] for r in log.records if "throttle_event" not in r)  # v1.814
+    assert cheap.cost_usd > 0.0
     assert [model for model, _ in provider.calls] == ["f/small", "f/small"]  # f/large never called
     # the cheap leg's record is written before the refusal, so it carries no throttle keys
-    assert [(r["task"], r["model"], r.get("escalated"), r["final"], "throttled" in r) for r in log.records] == [
+    # and from v1.814 (row BUDGET4b) the step's throttle record follows it
+    attempts = log.records[:-1]
+    assert [(r["task"], r["model"], r.get("escalated"), r["final"], "throttled" in r) for r in attempts] == [
         ("extract", "f/small", None, True, False), ("check", "f/small", True, False, False)]
+    assert (log.records[-1]["throttle_event"], log.records[-1]["attempts"]) == ("refused", 1)
     assert limiter.counts("f/small")["tokens"] == EXTRACT_BOUND + CHECK_BOUND
     assert limiter.counts("f/large")["requests"] == 1  # the reservation made before the run, no other
 
@@ -420,7 +429,8 @@ def test_a_refusal_at_the_first_step_raises_a_run_with_no_results_and_the_whole_
     run = refused.run
     assert isinstance(run, WorkflowRun)
     assert (run.routes, run.results, run.failed_step, run.cost_usd, run.error) == (PICK, (), "extract", 0.0, refused)
-    assert provider.calls == [] and log.records == []
+    # v1.814 (row BUDGET4b): its throttle record alone
+    assert provider.calls == [] and [r["throttle_event"] for r in log.records] == ["refused"]
 
 
 def test_a_budget_refusal_from_a_step_propagates_unchanged_with_no_run():
