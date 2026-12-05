@@ -14,8 +14,8 @@ less `LATER` keeps its 18,426 bytes, and the README less them is v1.803's byte f
 
 Row T92 (review iter-699 should-fix 1 and nit 1) adds a shadow sent after a routed refusal, whose record holds neither
 `throttled` nor `throttle_moves` while the routed call's attempt record holds both (8.1 v1.792: "No other record has
-either key"), and runs the refusal test's six calls with `time.sleep` patched to raise, so a finite sleep before the
-refusal fails.
+either key"), and runs the refusal test's six calls with `time.sleep` patched to raise and to note each call, so a
+`time.sleep` call before the refusal fails.
 """
 
 import hashlib
@@ -253,7 +253,10 @@ def test_a_shadow_sent_after_a_routed_refusal_carries_neither_key():
 
 
 def test_a_call_whose_last_entry_tried_is_refused_raises_rate_limited_and_sleeps_not(monkeypatch):
-    def no_sleep(seconds):  # review iter-699 nit 1 (row T92): a finite sleep before the refusal fails the test
+    slept = []
+
+    def no_sleep(seconds):  # review iter-699 nit 1 (row T92): a time.sleep call before the refusal fails the test
+        slept.append(seconds)  # review iter-701 nit 2: noted too, so an `except Exception` swallowing the raise fails
         raise AssertionError(f"time.sleep({seconds!r}) was called")
 
     monkeypatch.setattr(time, "sleep", no_sleep)
@@ -266,6 +269,7 @@ def test_a_call_whose_last_entry_tried_is_refused_raises_rate_limited_and_sleeps
     assert caught.value.model == "f/b" and caught.value.limit == "rpm_limit" and caught.value.attempts == ()
     assert [(m["entry"], m["batch"]) for m in caught.value.throttle_moves] == [("f/a", False), ("f/b", False)]
     assert len(log.records) == 5  # a call refused whole writes no record
+    assert slept == []
 
 
 # --- the spec and the changelog ---------------------------------------------------------------------------------------
