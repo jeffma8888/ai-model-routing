@@ -266,6 +266,8 @@ class Model:
     and read, beside the checks of ``Model`` and ``Registry``, only by ``RateLimiter.from_registry`` (4.1 v1.789).
     ``max_input_tokens`` is the most input tokens one request may send it, an int from 1 to ``context_window``,
     ``None`` meaning no cap beyond the window, read by the router's fit rule and the delegation decision (4.1 v1.805).
+    ``batch_price_cached_in`` and ``batch_price_cache_write`` are USD per 1M input tokens a batch call pays for a cached read
+    and a cache write, each set exactly when batch rates and its cache price are, ``None`` otherwise (4.1 v1.806).
     """
 
     id: str

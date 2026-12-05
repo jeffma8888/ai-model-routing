@@ -211,13 +211,14 @@ def test_design_states_v1_805_in_4_1_5_2_9_and_13_4():
     four = _section(design, "4.1", "4.2")
     assert "\n- v1.805 max input (row FIT2; 5.2, 9 and 13.4 v1.805): `Model` gains a last field after `tpm_limit`, " \
            "`max_input_tokens: int | None = None`, " in four
-    assert four.rstrip("\n").split("\n")[-1].startswith("- v1.805 max input (row FIT2; ")
+    # the last 4.1 and 5.2 bullets at v1.805, one before the last from v1.806 (row CACHE6a), whose bullets follow them
+    assert four.rstrip("\n").split("\n")[-2].startswith("- v1.805 max input (row FIT2; ")
     for words in ("an `int` from 1 to `context_window` that is not a `bool`", "highest threshold is not below the cap",
                   "a fine-tune row takes none from its base row", "may over-state the most one call can cost",
                   "Tests: tests/test_max_input_tokens.py."):
         assert words in four, words
     five = _section(design, "5.2", "5.3")
-    assert five.rstrip("\n").split("\n")[-1].startswith(
+    assert five.rstrip("\n").split("\n")[-2].startswith(
         "- v1.805 max input (row FIT2; 4.1 v1.805): rule 5 also applies when the model's `max_input_tokens` is set and ")
     assert "An input equal to the cap fits." in five and "`select_pair`'s root and leaf" in five
     nine = design.split("\n## 9. ", 1)[1].split("\n## 10. ", 1)[0].split("\n")
@@ -233,9 +234,11 @@ def test_design_states_v1_805_in_4_1_5_2_9_and_13_4():
 
 
 def test_changelog_and_status_state_v1_805():
-    line = CHANGELOG.read_text(encoding="utf-8").splitlines()[-1]
+    line = CHANGELOG.read_text(encoding="utf-8").splitlines()[-2]  # v1.806 (row CACHE6a) follows it
     assert line.startswith("- v1.805 (2026-12-04): spec, code, data and tests (4.1, 5.2, 9, 13.4, row FIT2). ")
     assert line.isascii() and len(line.encode("utf-8")) <= 600
     [status] = [x for x in DESIGN.read_text(encoding="utf-8").split("\n") if x.startswith("Status: ")]
-    assert status.startswith("Status: v1.805, 2026-12-04 (v1.805, spec, code, data and tests: a registry row takes ")
+    # it led the line at v1.805 and is second from v1.806 (row CACHE6a)
+    assert status.startswith("Status: v1.806, 2026-12-04 (v1.806, ")
+    assert status.count("(row CACHE6a); v1.805, spec, code, data and tests: a registry row takes ") == 1
     assert "(row FIT2); v1.804, docs and tests: " in status
