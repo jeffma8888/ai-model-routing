@@ -234,13 +234,13 @@ def test_design_states_v1_805_in_4_1_5_2_9_and_13_4():
 
 
 def test_changelog_and_status_state_v1_805():
-    # v1.806 (row CACHE6a), v1.807 (CACHE6b) and v1.808 (T87) follow
-    line = CHANGELOG.read_text(encoding="utf-8").splitlines()[-4]
+    # v1.806 (row CACHE6a), v1.807 (CACHE6b), v1.808 (T87) and v1.809 (T91) follow
+    line = CHANGELOG.read_text(encoding="utf-8").splitlines()[-5]
     assert line.startswith("- v1.805 (2026-12-04): spec, code, data and tests (4.1, 5.2, 9, 13.4, row FIT2). ")
     assert line.isascii() and len(line.encode("utf-8")) <= 600
     [status] = [x for x in DESIGN.read_text(encoding="utf-8").split("\n") if x.startswith("Status: ")]
-    # it led the line at v1.805, was second from v1.806 (row CACHE6a), third from v1.807 (row CACHE6b) and fourth
-    # from v1.808 (row T87)
-    assert status.startswith("Status: v1.808, 2026-12-05 (v1.808, ")
+    # it led the line at v1.805, was second from v1.806 (row CACHE6a), third from v1.807 (row CACHE6b), fourth
+    # from v1.808 (row T87) and fifth, the last, from v1.809 (row T91), where v1.804's clause left the line
+    assert status.startswith("Status: v1.809, 2026-12-05 (v1.809, ")
     assert status.count("(row CACHE6a); v1.805, spec, code, data and tests: a registry row takes ") == 1
-    assert "(row FIT2); v1.804, docs and tests: " in status
+    assert status.endswith("(row FIT2); earlier versions are in CHANGELOG.md)") and "; v1.804, " not in status

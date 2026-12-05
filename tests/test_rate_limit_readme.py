@@ -275,13 +275,16 @@ def test_a_call_whose_last_entry_tried_is_refused_raises_rate_limited_and_sleeps
 
 # --- the spec and the changelog ---------------------------------------------------------------------------------------
 
-def test_design_4_6_states_v1_804_last_and_the_v1_786_clause_names_it():
+def test_design_4_6_states_v1_804_and_the_v1_786_clause_names_it():
+    # named test_design_4_6_states_v1_804_last_and_the_v1_786_clause_names_it until row T91 (at v1.809), whose
+    # sub-bullet follows it and ends 4.6
     design = read("DESIGN.md")
     four6 = _section(design, "\n### 4.6 ", "\n### 4.7 ")
     rows = [x for x in four6.split("\n") if x]
-    assert rows[-1].startswith("  - v1.804 README (row BUDGET2d2, the last part of rows BUDGET2d and BUDGET2): ")
-    assert rows[-2].startswith("  - v1.803 each call path (row DOC66, ")
-    mine = rows[-1]
+    assert rows[-1].startswith("  - v1.809 wordings (row T91, ")
+    assert rows[-2].startswith("  - v1.804 README (row BUDGET2d2, the last part of rows BUDGET2d and BUDGET2): ")
+    assert rows[-3].startswith("  - v1.803 each call path (row DOC66, ")
+    mine = rows[-2]
     for kept in ("gains one paragraph of 1,204 bytes",
                  "right after the one on a budget's estimate (`The estimate is no bound`) and before the one on "
                  "judging a challenger route against the current one",
@@ -299,17 +302,17 @@ def test_design_4_6_states_v1_804_last_and_the_v1_786_clause_names_it():
                        "(below); ") == 1
 
 
-def test_the_changelog_and_status_lines():
+def test_the_changelog_line_and_the_status_line_no_longer_holds_its_clause():
+    # named test_the_changelog_and_status_lines until row T91 (at v1.809): v1.804's clause left the Status line at
+    # v1.809, its CHANGELOG line staying
     changelog = read("CHANGELOG.md").rstrip("\n").splitlines()
-    assert changelog[-5].startswith("- v1.804 (2026-12-04): docs and tests (4.6, row BUDGET2d, part BUDGET2d2, the "
+    assert changelog[-6].startswith("- v1.804 (2026-12-04): docs and tests (4.6, row BUDGET2d, part BUDGET2d2, the "
                                     "last part of BUDGET2d and BUDGET2). README's production section gains one "
                                     "paragraph, after the two on budgets: ")
-    assert changelog[-5].endswith(" Every README transcript and evidence file keeps its bytes.")
-    assert len(changelog[-5].encode("utf-8")) <= 600 and changelog[-5].isascii()
+    assert changelog[-6].endswith(" Every README transcript and evidence file keeps its bytes.")
+    assert len(changelog[-6].encode("utf-8")) <= 600 and changelog[-6].isascii()
     status = read("DESIGN.md").split("\n")[2]
-    assert status.startswith("Status: v1.808, 2026-12-05 (v1.808, ")  # from v1.805 (row FIT2) its clause was second
-    assert status.count("(row FIT2); v1.804, docs and tests: README's production section gains one paragraph on "
-                        "the shipped rate limits, ") == 1
-    # its clause ends the line from v1.808 (row T87), where v1.803's clause left it
-    assert status.endswith("a limit shared across processes still needing a gateway or the provider's own (row "
-                           "BUDGET2d2); earlier versions are in CHANGELOG.md)")
+    assert status.startswith("Status: v1.809, 2026-12-05 (v1.809, ")  # from v1.805 (row FIT2) its clause was second
+    # its clause ended the line from v1.808 (row T87), where v1.803's clause left it, and left it at v1.809 (row T91)
+    assert "; v1.804, docs and tests: " not in status and "(row BUDGET2d2)" not in status
+    assert status.endswith("(row FIT2); earlier versions are in CHANGELOG.md)") and status.count("; v1.") == 4

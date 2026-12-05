@@ -190,13 +190,13 @@ def test_design_and_changelog_state_v1_796():
         assert phrase in bullet, phrase
     assert "\u2014" not in bullet and "\u2013" not in bullet
     changelog = (ROOT / "CHANGELOG.md").read_text(encoding="utf-8").rstrip("\n").split("\n")
-    assert changelog[-13].startswith("- v1.796 (2026-12-04): spec, code and tests (4.6, row BUDGET2c, part BUDGET2c2c). ")
-    assert "`batch_share=0.29` of `rpm_limit=100` admitting 28" in changelog[-13]
+    assert changelog[-14].startswith("- v1.796 (2026-12-04): spec, code and tests (4.6, row BUDGET2c, part BUDGET2c2c). ")
+    assert "`batch_share=0.29` of `rpm_limit=100` admitting 28" in changelog[-14]
     status = next(line for line in design.split("\n") if line.startswith("Status:"))
-    assert status.startswith("Status: v1.808, 2026-12-05 (v1.808, ")  # the newest version leads (each version moves this pin)
+    assert status.startswith("Status: v1.809, 2026-12-05 (v1.809, ")  # the newest version leads (each version moves this pin)
     # v1.796's clause led the line at v1.796, was second from v1.797 (row BUDGET2c3a) and left it at v1.801
     # (row DOC65), its CHANGELOG line staying, v1.797's left it at v1.802 (row BUDGET2d1) and v1.798's at v1.803
     # (row DOC66) and v1.799's at v1.804 (row BUDGET2d2), so v1.800's ended it
     assert status.count("(row BUDGET2c3a); v1.796, spec, code and tests: `RateLimiter` reads ") == 0
     assert "admitting 28 (row BUDGET2c2c)" not in status
-    assert status.endswith("(row BUDGET2d2); earlier versions are in CHANGELOG.md)")
+    assert status.endswith("(row FIT2); earlier versions are in CHANGELOG.md)")

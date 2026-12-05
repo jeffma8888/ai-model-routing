@@ -3,17 +3,23 @@
 From v1.802 `research/production-lessons.md`'s Grab `In this library` line drops "but no rate limit" and its planned
 change, which moved batch work "to the next route that clears the bar", and states what the library does from v1.786 to
 v1.799 (4.6 and 7): a `RateLimiter` holding each model to its requests and tokens per window and a task's batch work to a
-share of each, its limits read from a registry row's `rpm_limit` and `tpm_limit`, and an executor that reserves each
-attempt's model before the call, moves a refused attempt on as after a provider error, a fallback under the bar included,
-or raises `RateLimited`, and sheds a refused shadow. DESIGN 4.6's v1.600 and v1.786 Not-in-this-version clauses are
-restated in place to match, and README's paragraph is row BUDGET2d2's. A docs slice: no package module or README byte
-changes, so these tests check the text, and the defaults and names the line states against the package itself.
+share of each, `RateLimiter.from_registry` building one from a registry's `rpm_limit` and `tpm_limit` (restated at
+v1.809, row T91: this said the limits were read from a registry row, v1.802's words, which v1.803 replaced), and an
+executor that reserves each attempt's model before the call, moves a refused attempt on as after a provider error, a
+fallback under the bar included, or raises `RateLimited`, and sheds a refused shadow. DESIGN 4.6's v1.600 and v1.786
+Not-in-this-version clauses are restated in place to match, and README's paragraph is row BUDGET2d2's. A docs slice: no
+package module or README byte changes, so these tests check the text, and the defaults and names the line states
+against the package itself.
 
 From v1.803 (row DOC66, review iter-697 should-fix 1 and 2, nits 1, 2 and 4) the line and 4.6's v1.802 sub-bullet say
 what each call path does: `throttled` on later attempt records alone, a workflow's per step (8.1 v1.792); a plain,
 cascade or pair entry moved on, a procedure's refused model call raised into its `fn` (7 v1.795); a row's limits read
 by `RateLimiter.from_registry` alone (4.1 v1.789); one request of each side counted per pair run whatever its harness
 sends (7 v1.799). The v1.786 clause says `throttled` is on the later attempt records. Each fact is checked by a run.
+
+From v1.809 (row T91, review iter-698 nits 1 to 5) the line and 4.6's v1.802 sub-bullet say "so nothing waits" before
+the procedure clause, and 4.6's v1.803 sub-bullet says a shadow's record carries no `throttled` and what its pair
+clause leaves out, a harness reserving each side call it makes; `Log` is tests/test_executor_rate_limits.py's.
 """
 
 import dataclasses
@@ -27,7 +33,7 @@ from model_routing import (Budget, BudgetLedger, Executor, FakeProvider, Model, 
                            RateLimiter, Registry, Router, Stats, Task)
 from test_call_pair import FIRST, SIDES
 from test_call_pair import MESSAGES as PAIR_MESSAGES
-from test_executor_rate_limits import A, B, B_COST, _call, _executor, _limiter, _ok
+from test_executor_rate_limits import A, B, B_COST, Log, _call, _executor, _limiter, _ok
 from test_pair_rate_limits import ALL, SIDE
 from test_pair_rate_limits import executor as pair_executor
 from test_pair_rate_limits import limiter as pair_limiter
@@ -44,7 +50,8 @@ NOTE = ROOT / "research" / "production-lessons.md"
 DESIGN = ROOT / "DESIGN.md"
 CHANGELOG = ROOT / "CHANGELOG.md"
 HEADING = "### Count cost per request and per service, and keep batch work off online work's limits"
-# the line's sentences from v1.803 (row DOC66), in order
+# the line's sentences from v1.803 (row DOC66), in order, the second's "so nothing waits" moved before its procedure
+# clause at v1.809 (row T91, review iter-698 nit 4)
 SAID = (
     "It has an in-process budget (v1.595) with the day and month windows of the Uber lesson on spend tiers (v1.596), "
     "and from v1.786 a rate limiter, `RateLimiter`, that holds each model to the requests and tokens it may use per "
@@ -54,8 +61,8 @@ SAID = (
     "From v1.792 an executor given the limiter reserves each attempt's model before the call, as batch work when the "
     "task is `batchable` and for every shadow call, which is shed when refused; a plain, cascade or pair entry the "
     "limiter refuses moves the call to its next route entry as a provider error does, a fallback under the bar "
-    "included, or raises `RateLimited` when the last entry tried is refused, while a procedure's refused model call is "
-    "raised into the procedure's function, so nothing waits; each later attempt record of the call, or of a "
+    "included, or raises `RateLimited` when the last entry tried is refused, so nothing waits, while a procedure's "
+    "refused model call is raised into the procedure's function; each later attempt record of the call, or of a "
     "workflow's step, carries `throttled`. ",
     "From v1.799 every call method runs under the limiter, a pair run counted as one request of each side whatever "
     "its harness sends. ",
@@ -65,6 +72,9 @@ REPLACED = ("from v1.789 it reads those limits from a registry row's `rpm_limit`
             "and an attempt the limiter refuses moves the call",
             "each later record of the call carries `throttled`.",
             "From v1.799 every call method runs under the limiter. The budget")
+# the v1.803 words v1.809 replaces (row T91, review iter-698 nit 4): "so nothing waits" read as the procedure's alone
+REPLACED_V1_809 = ("is refused, while a procedure's refused model call is raised into the procedure's function, so "
+                   "nothing waits;",)
 # the planned words v1.802 drops, as v1.786 to v1.801 kept them
 GONE = ("but no rate limit.",
         "The change: request and token limits per route in the registry, with the work a task marks as batch held to a "
@@ -91,7 +101,7 @@ def test_the_grab_line_states_the_shipped_rate_limits():
     assert line.endswith(SAID[2] + "The budget and those limits hold inside one process; a limit shared by many "
                          "services still needs a gateway or the provider's own.")
     note = NOTE.read_text(encoding="utf-8")
-    for gone in GONE + REPLACED:
+    for gone in GONE + REPLACED + REPLACED_V1_809:
         assert gone not in note, gone
     assert "no rate limit" not in note and "clears the bar instead of taking" not in note
     assert line.isascii() and "\u2014" not in line and "\u2013" not in line
@@ -144,24 +154,27 @@ def test_design_4_6_states_the_limits_as_shipped():
                         "A reservation counts the tokens it states, ") == 1
     for gone in ("whose Grab line still says", "to the next admitted route", "which v1.786's `RateLimiter`, below, "
                  "begins", "(row BUDGET2d)", "with `throttled` in its record", "each later record of the call carrying",
-                 "it reads the limits from a registry row's", "and an attempt it refuses moves"):
+                 "it reads the limits from a registry row's", "and an attempt it refuses moves",
+                 "(7 v1.795), so nothing waits, each later attempt record"):  # the last until v1.809 (row T91)
         assert gone not in four6, gone
     # the v1.802 sub-bullet follows v1.796's, and v1.803's (row DOC66) follows it, ending 4.6 until v1.804's (row
-    # BUDGET2d2) followed it
+    # BUDGET2d2) followed it, which ended 4.6 until v1.809's (row T91) followed it
     at = [i for i, x in enumerate(lines) if x.startswith("  - v1.802 the note (row BUDGET2d1, the first part of row ")]
     assert len(at) == 1 and lines[at[0] - 1].startswith("  - v1.796 share, sums and tests (row BUDGET2c2c")
     mine = lines[at[0]]
     assert lines[at[0] + 1].startswith("  - v1.803 each call path (row DOC66, ")
     assert lines[at[0] + 2].startswith("  - v1.804 README (row BUDGET2d2, ")
-    assert all(not x.strip() for x in lines[at[0] + 3:])
+    assert lines[at[0] + 3].startswith("  - v1.809 wordings (row T91, ")
+    assert all(not x.strip() for x in lines[at[0] + 4:])
     for said in ("drops \"but no rate limit\" and its planned change, which moved batch work \"to the next route that "
-                 "clears the bar\", and states what the library does (restated at v1.803, below; row DOC66): ",
+                 "clears the bar\", and states what the library does (restated at v1.803 and v1.809, below; rows "
+                 "DOC66 and T91): ",
                  "and from v1.789 `RateLimiter.from_registry` builds one from a registry's `rpm_limit` and "
                  "`tpm_limit`; ",
                  "a plain, cascade or pair entry it refuses moves the call to its next route entry as a provider error "
                  "does, a fallback under the bar included (7 v1.792), or raises `RateLimited` when the last entry "
-                 "tried is refused, a procedure's refused model call being raised into its `fn` (7 v1.795), so "
-                 "nothing waits, each later attempt record of the call, or of a workflow's step, carrying `throttled` "
+                 "tried is refused, so nothing waits, a procedure's refused model call being raised into its `fn` (7 "
+                 "v1.795) and each later attempt record of the call, or of a workflow's step, carrying `throttled` "
                  "(8.1 v1.792); from 7 v1.799 every call method runs under it, a pair run counted as one request of "
                  "each side whatever its harness sends. ",
                  "The line keeps its one-process sentence, and no other line of the note names a rate limit as "
@@ -178,21 +191,21 @@ def test_design_and_changelog_state_v1_802_and_the_status_line_no_longer_holds_i
     # v1.802's clause left the Status line at v1.807 (row CACHE6b), its CHANGELOG line staying
     design = DESIGN.read_text(encoding="utf-8")
     status = design.split("\n")[2]
-    assert status.startswith("Status: v1.808, 2026-12-05 (v1.808, ")  # from v1.803 (row DOC66) its clause was second
+    assert status.startswith("Status: v1.809, 2026-12-05 (v1.809, ")  # from v1.803 (row DOC66) its clause was second
     # it ended the line from v1.806 (row CACHE6a) and left it at v1.807 (row CACHE6b), its CHANGELOG line staying
     assert "; v1.802, docs and tests: " not in status and "(row BUDGET2d1)" not in status
     # v1.797's clause left the line at v1.802, v1.798's at v1.803 (row DOC66), v1.799's at v1.804 (row
     # BUDGET2d2), v1.800's at v1.805 (row FIT2), v1.801's at v1.806 (row CACHE6a) and v1.802's at v1.807 (row
-    # CACHE6b), so v1.803's ends it
+    # CACHE6b), and from v1.809 (row T91), where v1.804's left it, v1.805's ends it
     assert "v1.797, spec, code and tests: " not in status and status.isascii()
     assert "v1.798, spec, code and tests: " not in status and "v1.799, spec, code and tests: " not in status
-    assert status.endswith("(row BUDGET2d2); earlier versions are in CHANGELOG.md)")
+    assert status.endswith("(row FIT2); earlier versions are in CHANGELOG.md)")
     changelog = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")
-    assert changelog[-7].startswith("- v1.802 (2026-12-04): docs and tests (4.6, row BUDGET2d, part BUDGET2d1). "
+    assert changelog[-8].startswith("- v1.802 (2026-12-04): docs and tests (4.6, row BUDGET2d, part BUDGET2d1). "
                                     "`research/production-lessons.md`'s Grab `In this library` line drops "
                                     "\"but no rate limit\" and its planned change ")
-    assert changelog[-7].endswith(" No code behaviour, route, decision, record, README byte or evidence file changes.")
-    assert len(changelog[-7].encode("utf-8")) <= 600 and changelog[-7].isascii()
+    assert changelog[-8].endswith(" No code behaviour, route, decision, record, README byte or evidence file changes.")
+    assert len(changelog[-8].encode("utf-8")) <= 600 and changelog[-8].isascii()
 
 
 # --- 4.6 v1.803 (row DOC66): each fact the restated words state, checked by a run -------------------------------------
@@ -244,16 +257,11 @@ def test_a_rows_limits_limit_nothing_without_a_limiter_and_from_registry_reads_t
     stats = Stats()
     stats.add("o", "f/a", 95, 100)
     stats.add("o", "f/b", 98, 100)
-    records = []
-
-    class Log:
-        def record(self, record):
-            records.append(record)
-
+    log = Log()  # tests/test_executor_rate_limits.py's; this defined its own until row T91 (review iter-698 nit 2)
     executor = Executor(Router(registry, {"o": Task("o", 0.8)}, stats), FakeProvider({"f/a": _ok, "f/b": _ok}),
-                        monitor=Log(), clock=lambda: 0.0, now=lambda: "2026-12-04T00:00:00Z")
+                        monitor=log, clock=lambda: 0.0, now=lambda: "2026-12-04T00:00:00Z")
     assert [_call(executor).model for _ in range(3)] == ["f/a", "f/a", "f/a"]
-    assert len(records) == 3 and all("throttled" not in r for r in records)
+    assert len(log.records) == 3 and all("throttled" not in r for r in log.records)
     limiter = RateLimiter.from_registry(registry, clock=lambda: 0.0)
     limiter.reserve("f/a", 0)
     with pytest.raises(RateLimited):
@@ -282,13 +290,16 @@ def test_design_4_6_v1_803_states_each_call_path():
     [mine] = [x for x in four6.split("\n") if x.startswith("  - v1.803 each call path (row DOC66, review iter-697 "
                                                            "should-fix 1 and 2, nits 1, 2 and 4): ")]
     for said in ("`throttled` is on attempt records alone (8.1 v1.792), the executor's budget records written without "
-                 "it, and in `.call_workflow` on the later attempt records of the step whose entry was refused, never "
-                 "a later step's, ",
+                 "it, and a shadow's record, written under its own `call_id` after the routed call, without it even "
+                 "when the routed call was throttled (restated at v1.809, row T91), and in `.call_workflow` on the "
+                 "later attempt records of the step whose entry was refused, never a later step's, ",
                  "A procedure entry's refused model call is raised into its `fn` (7 v1.795), never moving the call or "
                  "raising `RateLimited` whole, ",
                  "A row's `rpm_limit` and `tpm_limit` are read by `RateLimiter.from_registry` alone (4.1 v1.789), so "
                  "an executor given no limiter routes and calls a row that states them as one that states neither, ",
-                 "one request of each side per pair run, at its hold's sizes, whatever its harness sends (row BUDGET6)",
+                 "one request of each side per pair run, at its hold's sizes, whatever its harness sends, a harness "
+                 "reserving each side call it makes not being in this version (restated at v1.809, row T91, where it "
+                 "named the row alone). ",
                  "The v1.786 Not-in-this-version clause above says `throttled` is on the call's later attempt "
                  "records, where it said in its record, since a refused attempt writes none (7 v1.792). ",
                  "No package module, README byte, route, decision, record, README transcript or evidence file "
@@ -296,6 +307,7 @@ def test_design_4_6_v1_803_states_each_call_path():
                  "Tests (tests/test_rate_limit_note.py): "):
         assert mine.count(said) == 1, said
     assert mine.isascii() and len(mine.encode("utf-8")) <= 6_000
+    assert "whatever its harness sends (row BUDGET6)" not in design  # until v1.809 (row T91, review iter-698 nit 1)
 
 
 def test_design_and_changelog_state_v1_803_and_the_status_line_no_longer_holds_it():
@@ -303,15 +315,83 @@ def test_design_and_changelog_state_v1_803_and_the_status_line_no_longer_holds_i
     # v1.803's clause left the Status line at v1.808 (row T87), its CHANGELOG line staying
     design = DESIGN.read_text(encoding="utf-8")
     status = design.split("\n")[2]
-    assert status.startswith("Status: v1.808, 2026-12-05 (v1.808, ")  # from v1.804 (row BUDGET2d2) its clause was second
+    assert status.startswith("Status: v1.809, 2026-12-05 (v1.809, ")  # from v1.804 (row BUDGET2d2) its clause was second
     # its clause ended the line from v1.807 (row CACHE6b), where v1.802's clause left it, and left it at v1.808 (row
     # T87), its CHANGELOG line staying
     assert "; v1.803, docs and tests: " not in status and "(row DOC66)" not in status
     assert status.count("; v1.") == 4 and status.isascii()  # five clauses, the five newest versions
     changelog = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")
-    assert changelog[-6].startswith("- v1.803 (2026-12-04): docs and tests (4.6, row DOC66, review iter-697 should-fix "
+    assert changelog[-7].startswith("- v1.803 (2026-12-04): docs and tests (4.6, row DOC66, review iter-697 should-fix "
                                     "1 and 2, nits 1, 2 and 4). `research/production-lessons.md`'s Grab line and "
                                     "DESIGN 4.6's v1.786 clause and v1.802 sub-bullet say `throttled` is on later "
                                     "attempt records alone, a workflow's per step, ")
-    assert changelog[-6].endswith(" No code behaviour, route, decision, record, README byte or evidence file changes.")
-    assert len(changelog[-6].encode("utf-8")) <= 600 and changelog[-6].isascii()
+    assert changelog[-7].endswith(" No code behaviour, route, decision, record, README byte or evidence file changes.")
+    assert len(changelog[-7].encode("utf-8")) <= 600 and changelog[-7].isascii()
+
+
+# --- 4.6 v1.809 (row T91, review iter-698 nits 1 to 5): the restated wordings -----------------------------------------
+
+def test_the_grab_line_says_nothing_waits_before_the_procedure_clause():
+    line = grab_line()
+    moved = line.index("tried is refused, so nothing waits, while a procedure's refused model call is raised into "
+                       "the ")
+    assert moved < line.index("procedure's function; each later attempt record of the call")
+    assert line.count("waits") == 1
+
+
+def test_this_file_reads_the_executor_tests_log_and_its_docstring_no_v1_802_words():
+    import test_executor_rate_limits
+    assert Log is test_executor_rate_limits.Log
+    source = Path(__file__).read_text(encoding="utf-8")
+    assert not [x for x in source.split("\n") if x.lstrip().startswith("class Log")]
+    assert "its limits read from a registry row's" not in __doc__
+    assert __doc__.count("`RateLimiter.from_registry` building one from a registry's `rpm_limit` and `tpm_limit` "
+                         "(restated at\nv1.809, row T91: ") == 1
+
+
+def test_design_4_6_v1_809_states_its_wordings_last():
+    design = DESIGN.read_text(encoding="utf-8")
+    four6 = design.split("### 4.6 Budgets", 1)[1].split("\n### ", 1)[0]
+    rows = [x for x in four6.split("\n") if x]
+    mine = rows[-1]
+    assert mine.startswith("  - v1.809 wordings (row T91, review iter-698 nits 1, 3, 4 and 5; nit 2 is a test's): ")
+    assert rows[-2].startswith("  - v1.804 README (row BUDGET2d2, ")
+    for said in ("three places above are restated, each marked. ",
+                 "The v1.803 sub-bullet says a shadow's record carries no `throttled` or `throttle_moves`: it is "
+                 "written under its own `call_id` after the routed call (7, Shadows), so it is no attempt record of "
+                 "that call, and 8.1 v1.792 gives either key to no other record, so it has neither even when the "
+                 "routed call was throttled, ",
+                 "tests/test_rate_limit_readme.py `test_a_shadow_sent_after_a_routed_refusal_carries_neither_key`, "
+                 "row T92, runs it). ",
+                 "Its pair clause says what it leaves out, a harness reserving each side call it makes, where it "
+                 "named a row no other text explains (nit 1). ",
+                 "The Grab line and the v1.802 sub-bullet put \"so nothing waits\" right after the `RateLimited` "
+                 "clause and before the procedure clause, to which it read as bound alone (nit 4). ",
+                 "No package module, README byte, route, decision, record, README transcript or evidence file "
+                 "changes. ",
+                 "Tests (tests/test_rate_limit_note.py): "):
+        assert mine.count(said) == 1, said
+    assert mine.isascii() and "\u2014" not in mine and "\u2013" not in mine and len(mine.encode("utf-8")) <= 6_000
+    # 8.1 v1.792, which the sub-bullet reads: no record but the attempt records named carries either key
+    [eight] = [x for x in design.split("\n") if x.startswith("- v1.792 `throttled` (bool) and `throttle_moves` ")]
+    assert eight.endswith("No other record has either key, so a call no limiter refused keeps v1.791's keys.")
+    assert design.count("shadow route under the routed call's decision, with its own `call_id`, ") == 1  # 7, Shadows
+
+
+def test_design_changelog_and_status_state_v1_809():
+    design = DESIGN.read_text(encoding="utf-8")
+    status = design.split("\n")[2]
+    assert status.startswith("Status: v1.809, 2026-12-05 (v1.809, docs and tests: DESIGN 4.6's v1.803 sub-bullet says "
+                             "a shadow's record carries no `throttled` and what its pair clause leaves out, and the "
+                             "Grab line and the v1.802 sub-bullet say nothing waits before the procedure clause (row "
+                             "T91); v1.808, ")
+    assert status.endswith("(row FIT2); earlier versions are in CHANGELOG.md)") and status.count("; v1.") == 4
+    assert "; v1.804, " not in status and status.isascii()  # v1.804's clause left the line at v1.809
+    changelog = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")
+    assert changelog[-1].startswith("- v1.809 (2026-12-05): docs and tests (4.6, row T91, review iter-698 nits 1 to "
+                                    "5). DESIGN 4.6's v1.803 sub-bullet says a shadow's record, written under its own "
+                                    "`call_id`, carries no `throttled` even when the routed call was throttled, ")
+    assert changelog[-1].endswith(" No code behaviour, route, decision, record, README transcript or evidence file "
+                                  "changes.")
+    assert len(changelog[-1].encode("utf-8")) <= 600 and changelog[-1].isascii()
+    assert changelog[-2].startswith("- v1.808 (2026-12-05): ")
