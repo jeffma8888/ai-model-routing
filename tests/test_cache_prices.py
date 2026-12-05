@@ -207,7 +207,8 @@ def test_models_with_and_without_cache_prices_round_trip_through_asdict(tmp_path
         _load(tmp_path, [dataclasses.asdict(variant)])  # its base row holds it, as before v1.587
 
 
-def test_no_packaged_row_or_evidence_file_names_a_cache_price():
+def test_only_the_four_untiered_anthropic_rows_and_no_evidence_file_name_a_cache_price():  # `test_no_packaged_row_or_
+    # evidence_file_names_a_cache_price` until v1.807 (row CACHE6b, review iter-704 nit 1)
     raw = json.loads((DATA_DIR / "models.json").read_text(encoding="utf-8"))
     # none to v1.806; from 9 v1.807 (row CACHE6b, tests/test_bundled_cache_prices.py) the four untiered Anthropic rows
     assert [r["id"] for r in raw["models"] if any(key in r for key in NAMES[:2])] == [
