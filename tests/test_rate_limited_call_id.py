@@ -184,7 +184,7 @@ def test_the_call_docstring_names_the_call_id_of_the_rate_limited_it_raises():
 def test_the_spec_says_what_v1_813_sets_and_what_it_leaves():
     design = DESIGN.read_text(encoding="utf-8")
     seven = design[design.index("## 7. Execution with fallback"):design.index("## 8. Monitoring and cost attribution")]
-    last = seven.rstrip("\n").split("\n")[-1]
+    last = seven.rstrip("\n").split("\n")[-2]  # v1.814's sub-bullet (row BUDGET4b) follows it
     assert last.startswith(BULLET) and design.count(BULLET) == 1
     for clause in ("also carries `.call_id`, the ID `id_factory` gave that call, set where `.attempts`, `.decision` "
                    "and `.throttle_moves` are set (v1.793)",
@@ -203,13 +203,16 @@ def test_the_spec_says_what_v1_813_sets_and_what_it_leaves():
     assert last.isascii() and "\u2014" not in last and "\u2013" not in last
 
 
-def test_the_changelog_ends_with_v1_813_and_the_status_line_leads_with_it():
-    line = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")[-1]
+def test_the_changelog_and_the_status_line_hold_v1_813():
+    # named test_the_changelog_ends_with_v1_813_and_the_status_line_leads_with_it until v1.814 (row BUDGET4b), whose
+    # CHANGELOG line follows it and whose Status clause leads
+    line = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")[-2]
     assert line.startswith("- v1.813 (2026-12-05): spec, code and tests (4.6, 7, row BUDGET4, part BUDGET4a). ")
     assert "carries `.call_id`, that call's ID" in line and line.isascii()
     status = DESIGN.read_text(encoding="utf-8").split("\n")[2]
-    assert status.startswith("Status: v1.813, 2026-12-05 (v1.813, spec, code and tests: the `RateLimited` a call "
-                             "raises when its last entry or pair tried is refused carries the call's ID as "
-                             "`.call_id` (row BUDGET4a); v1.812, ")
-    assert status.count("; v1.") == 4 and "; v1.808, " not in status
-    assert status.endswith("(row T91); earlier versions are in CHANGELOG.md)")
+    assert status.startswith("Status: v1.814, 2026-12-05 (v1.814, ")
+    assert status.count("(row BUDGET4b); v1.813, spec, code and tests: the `RateLimited` a call raises when its last "
+                        "entry or pair tried is refused carries the call's ID as `.call_id` (row BUDGET4a); "
+                        "v1.812, ") == 1
+    assert status.count("; v1.") == 4 and "; v1.809, " not in status
+    assert status.endswith("(row BUDGET3a); earlier versions are in CHANGELOG.md)")

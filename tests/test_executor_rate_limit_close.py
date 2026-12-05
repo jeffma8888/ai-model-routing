@@ -479,14 +479,16 @@ def test_the_docstrings_name_the_close():
 
 
 def test_design_7_states_v1_812():
-    # named test_design_7_states_v1_812_last until v1.813 (row BUDGET4a), whose sub-bullet follows it
+    # named test_design_7_states_v1_812_last until v1.813 (row BUDGET4a), whose sub-bullet follows it, and from
+    # v1.814 (row BUDGET4b) v1.814's
     design = DESIGN.read_text(encoding="utf-8")
     seven = design[design.index("## 7. Execution with fallback"):design.index("## 8. Monitoring")]
     lines = seven.rstrip("\n").split("\n")
-    assert lines[-2].startswith("  - v1.812 a 429 closes its model (row BUDGET3, part BUDGET3c, which closes it): ")
-    assert lines[-3].startswith("  - v1.800 a pair route under a limiter and a budget (row T89, ")
-    assert lines[-1].startswith("  - v1.813 a refused call's ID (row BUDGET4, part BUDGET4a): ")
-    bullet = lines[-2]
+    assert lines[-3].startswith("  - v1.812 a 429 closes its model (row BUDGET3, part BUDGET3c, which closes it): ")
+    assert lines[-4].startswith("  - v1.800 a pair route under a limiter and a budget (row T89, ")
+    assert lines[-2].startswith("  - v1.813 a refused call's ID (row BUDGET4, part BUDGET4a): ")
+    assert lines[-1].startswith("  - v1.814 a call refused whole leaves a record (row BUDGET4, part BUDGET4b): ")
+    bullet = lines[-3]
     assert bullet.isascii()
     for words in ("whose `status` is the int 429 calls `rate_limiter.close(model, seconds)` (4.6 v1.811)",
                   "`seconds` is the error's `retry_after` (6 v1.810), or None when it names none",
@@ -507,15 +509,17 @@ def test_changelog_line_v1_812():
     assert line[0].startswith("- v1.812 (2026-12-05): spec, code and tests (7, row BUDGET3, part BUDGET3c, which "
                               "closes it). ")
     assert line[0].isascii() and len(line[0].encode("utf-8")) <= 600
-    assert CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")[-2] == line[0]  # v1.813's follows (row BUDGET4a)
+    # v1.813's follows (row BUDGET4a), and v1.814's (row BUDGET4b)
+    assert CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")[-3] == line[0]
 
 
 def test_the_status_line_holds_v1_812():
-    # named test_the_status_line_leads_with_v1_812 until v1.813 (row BUDGET4a), whose clause leads it
+    # named test_the_status_line_leads_with_v1_812 until v1.813 (row BUDGET4a), whose clause leads it; third from
+    # v1.814 (row BUDGET4b)
     status = DESIGN.read_text(encoding="utf-8").split("\n")[2]
-    assert status.startswith("Status: v1.813, 2026-12-05 (v1.813, ")
+    assert status.startswith("Status: v1.814, 2026-12-05 (v1.814, ")
     assert status.count("(row BUDGET4a); v1.812, spec, code and tests: under a `rate_limiter` a provider's HTTP 429 "
                         "closes the model it called ") == 1
-    assert status.endswith("(row T91); earlier versions are in CHANGELOG.md)") and status.isascii()
-    leads = re.findall(r"(?:^Status: v1[.]813, 2026-12-05 [(]|; )(v1[.][0-9]+), (?:spec|docs)", status)
-    assert leads == ["v1.813", "v1.812", "v1.811", "v1.810", "v1.809"]
+    assert status.endswith("(row BUDGET3a); earlier versions are in CHANGELOG.md)") and status.isascii()
+    leads = re.findall(r"(?:^Status: v1[.]814, 2026-12-05 [(]|; )(v1[.][0-9]+), (?:spec|docs)", status)
+    assert leads == ["v1.814", "v1.813", "v1.812", "v1.811", "v1.810"]
