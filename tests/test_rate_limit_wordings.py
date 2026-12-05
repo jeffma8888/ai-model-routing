@@ -75,9 +75,9 @@ def test_v1_791s_clause_left_the_status_line_and_its_changelog_line_stays():
     # clause leads the line, and test_the_status_line_holds_v1_791_second_and_the_changelog_its_line until v1.796
     # (row BUDGET2c2c): from v1.795 (row BUDGET2c2b) the clause was the oldest kept, and v1.796 dropped it
     status = _design().splitlines()[2]
-    assert status.startswith("Status: v1.804, 2026-12-04 (v1.804, ")
+    assert status.startswith("Status: v1.805, 2026-12-04 (v1.805, ")
     assert "; v1.791, " not in status and "(row T84)" not in status
-    assert status.endswith("(row T89); earlier versions are in CHANGELOG.md)") and "; v1.787, " not in status
+    assert status.endswith("(row DOC65); earlier versions are in CHANGELOG.md)") and "; v1.787, " not in status
     assert len(status.encode("utf-8")) <= 6_000
     changelog = (ROOT / "CHANGELOG.md").read_text(encoding="utf-8").rstrip("\n").splitlines()
     [line] = [x for x in changelog if x.startswith("- v1.791 (")]

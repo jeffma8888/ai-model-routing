@@ -7,6 +7,10 @@ max-input field, while DESIGN 5.2 rule 5 refuses a model only when ``context_win
 output. Hand values: 1,000,000 + 10,000 = 1,010,000, not above 1,050,000, so a call of 1,000,000 input tokens fits both
 rows although their pages cap input at 922,000 (the stated limit); 1,040,001 + 10,000 = 1,050,001, above the window, so
 that call is ``context_too_small`` on all ten rows; 922,001 + 127,999 = 1,050,000, equal to the window, so it fits.
+
+From v1.805 (row FIT2) the limit is held: the two rows state ``max_input_tokens`` 922000, so a call of more than
+922,000 input tokens is ``context_too_small`` on them and fits the other eight; the four rule tests below say so,
+and the DESIGN 9 v1.784 tests still read that bullet, which states the limit as it was.
 """
 import json
 from pathlib import Path
@@ -44,19 +48,25 @@ def _reasons(input_tokens, output_tokens, flavor, **kwargs):
     return {c.model_id: c.reason for c in candidates}
 
 
-def test_the_ten_openai_rows_record_the_window_and_no_max_input_field():
+def test_the_ten_openai_rows_record_the_window_and_only_the_two_state_a_max_input():
+    # named test_the_ten_openai_rows_record_the_window_and_no_max_input_field until v1.805 (row FIT2)
     rows = [r for r in _rows() if r["id"].startswith("openai/")]
     assert sorted(r["id"] for r in rows) == sorted(CAPPED + UNSTATED)
     for row in rows:
         assert row["context_window"] == 1050000, row["id"]
-        assert not any("max" in key or "input_limit" in key for key in row), row["id"]  # 4.1 has no such field
+        keys = [key for key in row if "max" in key or "input_limit" in key]
+        assert keys == (["max_input_tokens"] if row["id"] in CAPPED else []), row["id"]
+        assert row.get("max_input_tokens") == (922000 if row["id"] in CAPPED else None), row["id"]
 
 
 @pytest.mark.parametrize("flavor", ["cost_blind", "cost_effective"])
-def test_a_call_over_the_pages_max_input_still_fits_both_capped_rows(flavor):
+def test_a_call_over_the_pages_max_input_fits_only_the_eight_uncapped_rows(flavor):
+    # named test_a_call_over_the_pages_max_input_still_fits_both_capped_rows until v1.805 (row FIT2)
     reasons = _reasons(1_000_000, 10_000, flavor)
-    for model_id in CAPPED + UNSTATED:
+    for model_id in UNSTATED:
         assert reasons[model_id] == "insufficient_samples", model_id  # rule 5 passes: 1,010,000 <= 1,050,000
+    for model_id in CAPPED:
+        assert reasons[model_id] == "context_too_small", model_id  # 922,000 < 1,000,000 (5.2 v1.805)
 
 
 @pytest.mark.parametrize("flavor", ["cost_blind", "cost_effective"])
@@ -64,12 +74,14 @@ def test_the_window_alone_bounds_input_plus_output(flavor):
     over = _reasons(1_040_001, 10_000, flavor)
     assert all(over[m] == "context_too_small" for m in CAPPED + UNSTATED)  # 1,050,001 > 1,050,000
     at = _reasons(922_001, 127_999, flavor)
-    assert all(at[m] == "insufficient_samples" for m in CAPPED + UNSTATED)  # 1,050,000 is not below the window
+    assert all(at[m] == "insufficient_samples" for m in UNSTATED)  # 1,050,000 is not below the window
+    assert all(at[m] == "context_too_small" for m in CAPPED)  # from v1.805 (row FIT2): 922,001 > 922,000
 
 
 def test_prompt_tokens_read_the_same_way_and_exclude_models_leaves_the_two_rows_out():
     reasons = _reasons(3000, 150, "cost_effective", prompt_tokens=1_000_000)
-    assert [reasons[m] for m in CAPPED] == ["insufficient_samples"] * 2
+    assert [reasons[m] for m in CAPPED] == ["context_too_small"] * 2  # from v1.805 (row FIT2)
+    assert all(reasons[m] == "insufficient_samples" for m in UNSTATED)
     reasons = _reasons(3000, 150, "cost_effective", prompt_tokens=1_000_000, exclude_models=CAPPED)
     assert [reasons[m] for m in CAPPED] == ["excluded_model"] * 2
     assert all(reasons[m] == "insufficient_samples" for m in UNSTATED)
@@ -116,8 +128,8 @@ def test_v1_784s_clause_left_the_status_line_and_its_changelog_line_stays():
     # last from v1.788 (row T81) and left the line at v1.789, the sixth version since, so CHANGELOG.md alone keeps it
     status = DESIGN.read_text(encoding="utf-8").split("\n")[2]
     assert "; v1.784, " not in status and "(row DOC64)" not in status
-    assert status.endswith("(row T89); earlier versions are in CHANGELOG.md)") and "; v1.783, " not in status
+    assert status.endswith("(row DOC65); earlier versions are in CHANGELOG.md)") and "; v1.783, " not in status
     assert "; v1.779, " not in status and status.isascii()
     changelog = CHANGELOG.read_text(encoding="utf-8").splitlines()
-    assert changelog[-21].startswith("- v1.784 (2026-12-03): docs and tests (9, row DOC64). ")
-    assert changelog[-21].isascii() and len(changelog[-21].encode("utf-8")) <= 600
+    assert changelog[-22].startswith("- v1.784 (2026-12-03): docs and tests (9, row DOC64). ")
+    assert changelog[-22].isascii() and len(changelog[-22].encode("utf-8")) <= 600

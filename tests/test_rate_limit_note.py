@@ -167,7 +167,7 @@ def test_design_4_6_states_the_limits_as_shipped():
 def test_design_changelog_and_status_state_v1_802():
     design = DESIGN.read_text(encoding="utf-8")
     status = design.split("\n")[2]
-    assert status.startswith("Status: v1.804, 2026-12-04 (v1.804, ")  # from v1.803 (row DOC66) its clause second
+    assert status.startswith("Status: v1.805, 2026-12-04 (v1.805, ")  # from v1.803 (row DOC66) its clause second
     assert status.count("(row DOC66); v1.802, docs and tests: `research/production-lessons.md`'s "
                              "Grab line states the shipped rate limits, `RateLimiter`, the registry's `rpm_limit` and "
                              "`tpm_limit` and the executor's throttled moves, where it said the library had no rate "
@@ -177,13 +177,13 @@ def test_design_changelog_and_status_state_v1_802():
     # BUDGET2d2), so v1.800's ends it
     assert "v1.797, spec, code and tests: " not in status and status.isascii()
     assert "v1.798, spec, code and tests: " not in status and "v1.799, spec, code and tests: " not in status
-    assert status.endswith("(row T89); earlier versions are in CHANGELOG.md)")
+    assert status.endswith("(row DOC65); earlier versions are in CHANGELOG.md)")
     changelog = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")
-    assert changelog[-3].startswith("- v1.802 (2026-12-04): docs and tests (4.6, row BUDGET2d, part BUDGET2d1). "
+    assert changelog[-4].startswith("- v1.802 (2026-12-04): docs and tests (4.6, row BUDGET2d, part BUDGET2d1). "
                                     "`research/production-lessons.md`'s Grab `In this library` line drops "
                                     "\"but no rate limit\" and its planned change ")
-    assert changelog[-3].endswith(" No code behaviour, route, decision, record, README byte or evidence file changes.")
-    assert len(changelog[-3].encode("utf-8")) <= 600 and changelog[-3].isascii()
+    assert changelog[-4].endswith(" No code behaviour, route, decision, record, README byte or evidence file changes.")
+    assert len(changelog[-4].encode("utf-8")) <= 600 and changelog[-4].isascii()
 
 
 # --- 4.6 v1.803 (row DOC66): each fact the restated words state, checked by a run -------------------------------------
@@ -292,7 +292,7 @@ def test_design_4_6_v1_803_states_each_call_path():
 def test_design_changelog_and_status_state_v1_803():
     design = DESIGN.read_text(encoding="utf-8")
     status = design.split("\n")[2]
-    assert status.startswith("Status: v1.804, 2026-12-04 (v1.804, ")  # from v1.804 (row BUDGET2d2) its clause second
+    assert status.startswith("Status: v1.805, 2026-12-04 (v1.805, ")  # from v1.804 (row BUDGET2d2) its clause second
     assert status.count("(row BUDGET2d2); v1.803, docs and tests: `research/production-lessons.md`'s "
                         "Grab line and DESIGN 4.6 say what each call path does under the limiter, `throttled` on "
                         "later attempt records alone, a procedure's refused model call raised into its `fn`, a "
@@ -300,9 +300,9 @@ def test_design_changelog_and_status_state_v1_803():
                         "counted per pair run (row DOC66); v1.802, docs and tests: ") == 1
     assert status.count("; v1.") == 4 and status.isascii()  # five clauses, v1.804 to v1.800
     changelog = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")
-    assert changelog[-2].startswith("- v1.803 (2026-12-04): docs and tests (4.6, row DOC66, review iter-697 should-fix "
+    assert changelog[-3].startswith("- v1.803 (2026-12-04): docs and tests (4.6, row DOC66, review iter-697 should-fix "
                                     "1 and 2, nits 1, 2 and 4). `research/production-lessons.md`'s Grab line and "
                                     "DESIGN 4.6's v1.786 clause and v1.802 sub-bullet say `throttled` is on later "
                                     "attempt records alone, a workflow's per step, ")
-    assert changelog[-2].endswith(" No code behaviour, route, decision, record, README byte or evidence file changes.")
-    assert len(changelog[-2].encode("utf-8")) <= 600 and changelog[-2].isascii()
+    assert changelog[-3].endswith(" No code behaviour, route, decision, record, README byte or evidence file changes.")
+    assert len(changelog[-3].encode("utf-8")) <= 600 and changelog[-3].isascii()

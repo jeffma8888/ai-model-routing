@@ -300,13 +300,14 @@ def test_design_4_6_states_v1_804_last_and_the_v1_786_clause_names_it():
 
 def test_the_changelog_and_status_lines():
     changelog = read("CHANGELOG.md").rstrip("\n").splitlines()
-    assert changelog[-1].startswith("- v1.804 (2026-12-04): docs and tests (4.6, row BUDGET2d, part BUDGET2d2, the "
+    assert changelog[-2].startswith("- v1.804 (2026-12-04): docs and tests (4.6, row BUDGET2d, part BUDGET2d2, the "
                                     "last part of BUDGET2d and BUDGET2). README's production section gains one "
                                     "paragraph, after the two on budgets: ")
-    assert changelog[-1].endswith(" Every README transcript and evidence file keeps its bytes.")
-    assert len(changelog[-1].encode("utf-8")) <= 600 and changelog[-1].isascii()
+    assert changelog[-2].endswith(" Every README transcript and evidence file keeps its bytes.")
+    assert len(changelog[-2].encode("utf-8")) <= 600 and changelog[-2].isascii()
     status = read("DESIGN.md").split("\n")[2]
-    assert status.startswith("Status: v1.804, 2026-12-04 (v1.804, docs and tests: README's production section gains "
-                             "one paragraph on the shipped rate limits, ")
+    assert status.startswith("Status: v1.805, 2026-12-04 (v1.805, ")  # from v1.805 (row FIT2) its clause second
+    assert status.count("(row FIT2); v1.804, docs and tests: README's production section gains one paragraph on "
+                        "the shipped rate limits, ") == 1
     assert status.count("a limit shared across processes still needing a gateway or the provider's own (row "
                         "BUDGET2d2); v1.803, ") == 1

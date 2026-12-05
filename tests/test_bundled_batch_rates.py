@@ -193,7 +193,8 @@ def test_design_9_states_v1_770():
     assert lines[at + 9].startswith("- v1.782 the `openai/gpt-6.2-sol` row ")  # from v1.782 (row P3g)
     assert lines[at + 10].startswith("- v1.783 the `openai/gpt-6.2-astra` and `openai/gpt-6.1-terra` rows ")  # v1.783
     assert lines[at + 11].startswith("- v1.784 the max input the fit rule does not hold ")  # from v1.784 (row DOC64)
-    assert lines[at + 12].startswith("- `model_routing/data/priors.json`")
+    assert lines[at + 12].startswith("- v1.805 the two max inputs (row FIT2; ")  # from v1.805 (row FIT2)
+    assert lines[at + 13].startswith("- `model_routing/data/priors.json`")
 
 
 def test_the_4_1_and_5_2_sentences_v1_770_amends_stay_as_written():
@@ -208,24 +209,24 @@ def test_the_4_1_and_5_2_sentences_v1_770_amends_stay_as_written():
 
 def test_the_changelog_ends_with_v1_770_and_the_status_line_leads_with_it():
     changelog = CHANGELOG.read_text(encoding="utf-8").splitlines()[:-1]  # from v1.771 (row BATCH1g) one line before the end
-    assert changelog[-34].startswith("- v1.770 (2026-12-02): spec, data and tests (9, row BATCH1c). ")
+    assert changelog[-35].startswith("- v1.770 (2026-12-02): spec, data and tests (9, row BATCH1c). ")
     for words in ("`anthropic/claude-opus-5.5` (2, 10), `anthropic/claude-sonnet-5.5` (1, 5) and "
                   "`anthropic/claude-fable-5.1` (5, 25)", "(row PRICE2)",
                   "so across vendors a batchable task's ranking is one-sided, a stated limit (row BATCH1h)."):
-        assert changelog[-34].count(words) == 1, words
-    assert changelog[-34].endswith("`version` and `as_of` stay; every README transcript, decision and evidence file "
+        assert changelog[-35].count(words) == 1, words
+    assert changelog[-35].endswith("`version` and `as_of` stay; every README transcript, decision and evidence file "
                                   "keeps its bytes.")
-    assert changelog[-34].isascii() and len(changelog[-34].encode("utf-8")) <= 600
+    assert changelog[-35].isascii() and len(changelog[-35].encode("utf-8")) <= 600
     assert sum(line.startswith("- v1.770 ") for line in changelog) == 1
     status = DESIGN.read_text(encoding="utf-8").splitlines()[2]
     # from v1.771 (row BATCH1g) its clause was second, right after v1.771's; from v1.774 (row PRICE2a) it ended the
     # line, and from v1.775 (row P2d) it has left it, so it is in CHANGELOG.md alone and v1.771's ends the line
-    assert status.startswith("Status: v1.804, 2026-12-04 (v1.804, ")
+    assert status.startswith("Status: v1.805, 2026-12-04 (v1.805, ")
     assert "; v1.770, " not in status and "(row BATCH1c)" not in status
-    assert status.endswith("(row T89); earlier versions are in CHANGELOG.md)")
+    assert status.endswith("(row DOC65); earlier versions are in CHANGELOG.md)")
     # v1.765's clause (row BATCH1a) leaves the line for CHANGELOG.md alone, so v1.766's ended it, and from v1.771
     # (row BATCH1g) v1.766's has left it too, so v1.767's ends it
-    assert status.endswith("(row T89); earlier versions are in CHANGELOG.md)") and "; v1.766, " not in status
+    assert status.endswith("(row DOC65); earlier versions are in CHANGELOG.md)") and "; v1.766, " not in status
     assert status.isascii()
 
 
