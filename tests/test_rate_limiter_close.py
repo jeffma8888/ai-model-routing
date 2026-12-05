@@ -383,6 +383,6 @@ def test_changelog_line_v1_811():
 def test_the_status_line_holds_v1_811():
     # named test_the_status_line_leads_with_v1_811 until v1.812 (row BUDGET3c), whose clause leads it
     status = (ROOT / "DESIGN.md").read_text(encoding="utf-8").split("\n")[2]
-    assert status.startswith("Status: v1.812, 2026-12-05 (v1.812, ")
+    assert status.startswith("Status: v1.813, 2026-12-05 (v1.813, ")
     assert status.count("(row BUDGET3c); v1.811, spec, code and tests: `RateLimiter.close` closes ") == 1
-    assert status.endswith("(row T87); earlier versions are in CHANGELOG.md)") and status.isascii()
+    assert status.endswith("(row T91); earlier versions are in CHANGELOG.md)") and status.isascii()

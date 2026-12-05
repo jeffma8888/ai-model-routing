@@ -149,9 +149,11 @@ def test_design_and_changelog_state_v1_800_and_the_status_line_no_longer_holds_i
     design = DESIGN.read_text(encoding="utf-8")
     seven = design[design.index("## 7. Execution with fallback"):design.index("## 8. Monitoring")]
     lines = seven.rstrip("\n").split("\n")
-    last = lines[-2]  # from v1.812 (row BUDGET3c) v1.812's sub-bullet ends 7
-    assert lines[-1].startswith("  - v1.812 a 429 closes its model (row BUDGET3, part BUDGET3c, ")
-    assert lines[-3].startswith("  - v1.799 pairs under a rate limiter (row BUDGET2c3c, ")
+    last = lines[-3]  # from v1.812 (row BUDGET3c) v1.812's sub-bullet follows it, from v1.813 (row BUDGET4a) v1.813's
+    # ends 7
+    assert lines[-2].startswith("  - v1.812 a 429 closes its model (row BUDGET3, part BUDGET3c, ")
+    assert lines[-1].startswith("  - v1.813 a refused call's ID (row BUDGET4, part BUDGET4a): ")
+    assert lines[-4].startswith("  - v1.799 pairs under a rate limiter (row BUDGET2c3c, ")
     assert last.startswith("  - v1.800 a pair route under a limiter and a budget (row T89, review iter-693 should-fix "
                            "1): ")
     for said in ("a pair the limiter refuses after a `downgrade` move (v1.681) ends the move, as a refused entry "
@@ -171,17 +173,17 @@ def test_design_and_changelog_state_v1_800_and_the_status_line_no_longer_holds_i
     assert len(last.encode("utf-8")) <= 3_000 and last.isascii()
     status = design.split("\n")[2]
     # its clause was second from v1.801 (row DOC65) and left the line at v1.805 (row FIT2), its CHANGELOG line staying
-    assert status.startswith("Status: v1.812, 2026-12-05 (v1.812, ")
+    assert status.startswith("Status: v1.813, 2026-12-05 (v1.813, ")
     assert status.count("v1.800, docs and tests: DESIGN 7 states that under a `rate_limiter` a pair route meets a "
                         "budget as `.call` does, ") == 0
-    assert status.endswith("(row T87); earlier versions are in CHANGELOG.md)")
+    assert status.endswith("(row T91); earlier versions are in CHANGELOG.md)")
     assert status.count("(row T89); v1.799, spec, code and tests: ") == 0  # v1.799's clause left the line at v1.804
-    assert status.endswith("(row T87); earlier versions are in CHANGELOG.md)") and status.isascii()
+    assert status.endswith("(row T91); earlier versions are in CHANGELOG.md)") and status.isascii()
     assert "(row BUDGET2c2b)" not in status  # v1.795's clause left the line at v1.800
     changelog = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")
-    assert changelog[-13].startswith("- v1.800 (2026-12-04): docs and tests (7, row T89). DESIGN 7 states for a pair "
+    assert changelog[-14].startswith("- v1.800 (2026-12-04): docs and tests (7, row T89). DESIGN 7 states for a pair "
                                     "route under a `rate_limiter` and a budget what v1.799 does: ")
-    assert changelog[-13].endswith(" No code behaviour, route, decision, record, README transcript or evidence file "
+    assert changelog[-14].endswith(" No code behaviour, route, decision, record, README transcript or evidence file "
                                   "changes.")
-    assert len(changelog[-13].encode("utf-8")) <= 600 and changelog[-13].isascii()
-    assert changelog[-14].startswith("- v1.799 (2026-12-04): ")
+    assert len(changelog[-14].encode("utf-8")) <= 600 and changelog[-14].isascii()
+    assert changelog[-15].startswith("- v1.799 (2026-12-04): ")
