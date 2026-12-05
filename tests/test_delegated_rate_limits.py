@@ -284,8 +284,8 @@ def test_design_changelog_and_status_state_v1_797():
                             f"`.call_pair`'s, a `.call_delegated` hand-off's or a `.call_workflow` step's attempt "
                             f"records once a `rate_limiter` has refused one of its entries | v1.792 |") == 1
     status = design.split("\n")[2]
-    assert status.startswith("Status: v1.807, 2026-12-04 (v1.807, ")  # from v1.798 (row BUDGET2c3b) its clause second
-    # v1.797's clause left the line at v1.802 (row BUDGET2d1), its CHANGELOG line staying, so v1.798's ends it
+    assert status.startswith("Status: v1.807, 2026-12-04 (v1.807, ")  # from v1.798 (row BUDGET2c3b) its clause was second
+    # v1.797's clause left the line at v1.802 (row BUDGET2d1), its CHANGELOG line staying, so v1.798's ended it
     assert status.count("(row BUDGET2c3b); v1.797, spec, code and tests: under a `rate_limiter`, "
                         "`.call_delegated` runs a decision given no `harness`, ") == 0
     # v1.796's clause left the line at v1.801 (row DOC65)

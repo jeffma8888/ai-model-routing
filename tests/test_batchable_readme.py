@@ -234,7 +234,7 @@ def test_design_5_2_states_v1_771_after_v1_762s_readme_bullet_and_the_changelog_
     assert sum(line.startswith("- v1.771 ") for line in changelog) == 1
     status = design.splitlines()[2]
     # from v1.772 (row P2c2) its clause was second, right after v1.772's, and from v1.775 (row P2d) it ended the line,
-    # v1.770's having left it; from v1.776 (row PRICE2b) it is in CHANGELOG.md alone, so v1.772's ends the line
+    # v1.770's having left it; from v1.776 (row PRICE2b) it is in CHANGELOG.md alone, so v1.772's ended the line
     assert status.startswith("Status: v1.807, 2026-12-04 (v1.807, ")
     assert "; v1.771, " not in status and "(row BATCH1g)" not in status
     assert status.endswith("(row DOC66); earlier versions are in CHANGELOG.md)")

@@ -319,9 +319,9 @@ def test_design_states_v1_763_in_13_7_and_13_6_and_the_changelog_once():
     assert entry.endswith("every README transcript and evidence file among them, keeps its bytes.")
     assert len(entry.encode("utf-8")) <= 600
     status = design.splitlines()[2]
-    # from v1.764 (row T65) its clause is second, right after v1.764's; from v1.767 (row BATCH1b) it ends the line;
+    # from v1.764 (row T65) its clause was second, right after v1.764's; from v1.767 (row BATCH1b) it ended the line;
     # from v1.768 (row BATCH1d) it has left the line for CHANGELOG.md alone, and from v1.769 (row BATCH1e) v1.765's
-    # clause (row BATCH1a) ends the line
+    # clause (row BATCH1a) ended the line
     assert status.startswith("Status: v1.807, 2026-12-04 (v1.807, ")
     assert "; v1.763, " not in status and "`delegate_cache_counts: R W`" not in status
     assert status.endswith("(row DOC66); earlier versions are in CHANGELOG.md)")
@@ -347,7 +347,7 @@ def test_design_states_v1_764_in_13_7s_tests_sub_bullet_and_the_changelog_once()
     assert entry.endswith("Every package module, README byte and evidence file keeps its bytes.")
     assert len(entry.encode("utf-8")) <= 600
     status = design.splitlines()[2]
-    # from v1.765 (row BATCH1a) its clause is second, right after v1.765's; from v1.768 (row BATCH1d) it ended the
+    # from v1.765 (row BATCH1a) its clause was second, right after v1.765's; from v1.768 (row BATCH1d) it ended the
     # line, and from v1.769 (row BATCH1e) it has left the line for CHANGELOG.md alone
     assert status.startswith("Status: v1.807, 2026-12-04 (v1.807, ")
     assert "; v1.764, " not in status and "(row T65)" not in status and "`6000 4000`" not in status

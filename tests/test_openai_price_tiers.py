@@ -183,7 +183,7 @@ def test_design_and_changelog_state_v1_776():
         assert bullet.count(words) == 1, words
     assert bullet.isascii() and "\u2014" not in bullet and "\u2013" not in bullet
     status = lines[2]
-    # from v1.777 (row P3d) its clause is second, right after v1.777's
+    # from v1.777 (row P3d) its clause was second, right after v1.777's
     assert status.startswith("Status: v1.807, 2026-12-04 (v1.807, ")
     assert "; v1.776, " not in status  # its clause left the line at v1.781 (row P3f), five later versions before it
     assert status.endswith("(row DOC66); earlier versions are in CHANGELOG.md)")  # v1.775's left it at v1.780

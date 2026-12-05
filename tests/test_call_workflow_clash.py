@@ -144,15 +144,15 @@ def test_design_and_changelog_state_v1_736():
     assert checks.endswith("; from v1.736, with `signals` not None, a cascade of any step's task whose `id` is a "
                            "registry model is refused before any ID too, after the `procedures` checks (7 v1.736).")
     status = design.splitlines()[2]
-    # from v1.737 (row CHAIN2b) the v1.736 clause comes second, after v1.737's, and v1.733's ends the line; from
-    # v1.738 (row DOC57) third, and v1.734's ends it; from v1.739 (row CHAIN3a) fourth, and v1.735's ends it;
+    # from v1.737 (row CHAIN2b) the v1.736 clause came second, after v1.737's, and v1.733's ended the line; from
+    # v1.738 (row DOC57) third, and v1.734's ended it; from v1.739 (row CHAIN3a) fourth, and v1.735's ended it;
     # from v1.740 (row CHAIN3b) fifth, the last; from v1.741 (row CHAIN3c) it is in CHANGELOG.md alone, and
-    # v1.737's ends the line
+    # v1.737's ended the line
     assert "; v1.736, " not in status and "(row CHAIN2d)" not in status
     # until v1.750: v1.749 (row CHAIN6c) to v1.745; v1.750 (row DEMO1) to v1.746 until v1.751; from v1.751 (row DOC59a) v1.751 to v1.747; from v1.752 (row DOC59b) v1.752 to v1.748, from v1.753 (row DOC60) v1.753 to v1.749, from v1.754 (row DOC61) v1.754 to v1.750, from v1.755 (row CHAIN7) v1.755 to v1.751 and from v1.756 (row GATE2) v1.756 to v1.752
     assert re.findall(r"(?:\(|; )(v1\.\d+), ", status) == ["v1.807", "v1.806", "v1.805", "v1.804", "v1.803"]
     # until v1.747: from v1.746 (row CHAIN4d) v1.741's clause had left the line, which v1.742's (row CHAIN5) ended
-    assert status.endswith("(row DOC66); earlier versions are in CHANGELOG.md)")  # v1.746's from v1.750 (row DEMO1), v1.747's from v1.751, v1.748's from v1.752 (row DOC59b), v1.749's from v1.753 (row DOC60), v1.750's from v1.754 (row DOC61), v1.751's from v1.755 (row CHAIN7), v1.752's from v1.756 (row GATE2), v1.753's from v1.757 (row DOC62), v1.754's from v1.758 (row DEMO2), v1.755's from v1.759 (row CHAIN8), v1.756's from v1.760 (row CHAIN9), v1.757's from v1.761 (row T64), v1.758's from v1.762 (row DEL3a), v1.759's from v1.763 (row DEL4), v1.760's from v1.764 (row T65), v1.761's from v1.765 (row BATCH1a), v1.762's from v1.766 (row DOC63), v1.763's from v1.767 (row BATCH1b), v1.764's from v1.768 (row BATCH1d), v1.765's from v1.769 (row BATCH1e), v1.766's from v1.770 (row BATCH1c), v1.767's from v1.771 (row BATCH1g)
+    assert status.endswith("(row DOC66); earlier versions are in CHANGELOG.md)")  # the oldest clause kept ends it
     changelog = (ROOT / "CHANGELOG.md").read_text(encoding="utf-8").rstrip("\n").splitlines()
     [entry] = [line for line in changelog if line.startswith("- v1.736 ")]  # v1.737 (row CHAIN2b) follows it
     assert entry.startswith("- v1.736 (2026-11-29): spec, code and tests (7, row CHAIN2d). ")

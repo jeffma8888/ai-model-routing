@@ -226,7 +226,7 @@ def test_design_changelog_and_note_state_v1_737():
     assert design.count("README's paragraph (from v1.737, 5.2 v1.737).\n") == 2
     assert "README's paragraph (row CHAIN2b)" not in design
     status = design.splitlines()[2]
-    # from v1.738 (row DOC57) the v1.737 clause comes second, after v1.738's; from v1.739 (row CHAIN3a) third;
+    # from v1.738 (row DOC57) the v1.737 clause came second, after v1.738's; from v1.739 (row CHAIN3a) third;
     # from v1.740 (row CHAIN3b) fourth; from v1.741 (row CHAIN3c) fifth, the last; from v1.742 (row CHAIN5) it
     # is in CHANGELOG.md alone
     assert "; v1.737, " not in status and "(row CHAIN2b)" not in status
@@ -281,12 +281,12 @@ def test_design_changelog_and_note_state_v1_738():
     # v1.754 (row DOC61): v1.748's paragraph on `checks` grows in place by GROWN_V1_754 (tests/test_promote_workflow_checks_docs.py)
     assert size(text, WORKFLOWS) - GROWN_V1_739 - ADDED_V1_746 - ADDED_V1_748 - GROWN_V1_750 - ADDED_V1_752 - ADDED_V1_753 - GROWN_V1_754 - ADDED_V1_757 - ADDED_V1_758 == 3_763 and WORKFLOWS_CAP_V1_727 - 3_763 == 1_237
     status = design.splitlines()[2]
-    # from v1.739 (row CHAIN3a) the v1.738 clause comes second, after v1.739's; from v1.740 (row CHAIN3b) third;
+    # from v1.739 (row CHAIN3a) the v1.738 clause came second, after v1.739's; from v1.740 (row CHAIN3b) third;
     # from v1.743 (row CHAIN4a) it has left the line, which v1.739's then ended; from v1.744 (row CHAIN4c) v1.740's
-    # ends it
+    # ended it
     assert "v1.738, docs and tests: README's paragraph on " not in status and "(row DOC57)" not in status
     # until v1.747: from v1.746 (row CHAIN4d) v1.741's clause had left the line, which v1.742's (row CHAIN5) ended
-    assert status.endswith("(row DOC66); earlier versions are in CHANGELOG.md)")  # v1.746's from v1.750 (row DEMO1), v1.747's from v1.751, v1.748's from v1.752 (row DOC59b), v1.749's from v1.753 (row DOC60), v1.750's from v1.754 (row DOC61), v1.751's from v1.755 (row CHAIN7), v1.752's from v1.756 (row GATE2), v1.753's from v1.757 (row DOC62), v1.754's from v1.758 (row DEMO2), v1.755's from v1.759 (row CHAIN8), v1.756's from v1.760 (row CHAIN9), v1.757's from v1.761 (row T64), v1.758's from v1.762 (row DEL3a), v1.759's from v1.763 (row DEL4), v1.760's from v1.764 (row T65), v1.761's from v1.765 (row BATCH1a), v1.762's from v1.766 (row DOC63), v1.763's from v1.767 (row BATCH1b), v1.764's from v1.768 (row BATCH1d), v1.765's from v1.769 (row BATCH1e), v1.766's from v1.770 (row BATCH1c), v1.767's from v1.771 (row BATCH1g)
+    assert status.endswith("(row DOC66); earlier versions are in CHANGELOG.md)")  # the oldest clause kept ends it
     assert status.isascii() and len(status.encode("utf-8")) <= 6_000
     changelog = read("CHANGELOG.md").rstrip("\n").splitlines()
     # from v1.739 (row CHAIN3a) v1.738's line is the one before the last; from v1.740 (row CHAIN3b) the third last;

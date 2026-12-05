@@ -224,12 +224,12 @@ def test_the_changelog_ends_with_v1_770_and_the_status_line_leads_with_it():
     assert sum(line.startswith("- v1.770 ") for line in changelog) == 1
     status = DESIGN.read_text(encoding="utf-8").splitlines()[2]
     # from v1.771 (row BATCH1g) its clause was second, right after v1.771's; from v1.774 (row PRICE2a) it ended the
-    # line, and from v1.775 (row P2d) it has left it, so it is in CHANGELOG.md alone and v1.771's ends the line
+    # line, and from v1.775 (row P2d) it has left it, so it is in CHANGELOG.md alone and v1.771's ended the line
     assert status.startswith("Status: v1.807, 2026-12-04 (v1.807, ")
     assert "; v1.770, " not in status and "(row BATCH1c)" not in status
     assert status.endswith("(row DOC66); earlier versions are in CHANGELOG.md)")
     # v1.765's clause (row BATCH1a) leaves the line for CHANGELOG.md alone, so v1.766's ended it, and from v1.771
-    # (row BATCH1g) v1.766's has left it too, so v1.767's ends it
+    # (row BATCH1g) v1.766's has left it too, so v1.767's ended it
     assert status.endswith("(row DOC66); earlier versions are in CHANGELOG.md)") and "; v1.766, " not in status
     assert status.isascii()
 

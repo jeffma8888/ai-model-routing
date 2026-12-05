@@ -307,7 +307,7 @@ def test_the_changelog_and_status_lines():
     assert changelog[-4].endswith(" Every README transcript and evidence file keeps its bytes.")
     assert len(changelog[-4].encode("utf-8")) <= 600 and changelog[-4].isascii()
     status = read("DESIGN.md").split("\n")[2]
-    assert status.startswith("Status: v1.807, 2026-12-04 (v1.807, ")  # from v1.805 (row FIT2) its clause second
+    assert status.startswith("Status: v1.807, 2026-12-04 (v1.807, ")  # from v1.805 (row FIT2) its clause was second
     assert status.count("(row FIT2); v1.804, docs and tests: README's production section gains one paragraph on "
                         "the shipped rate limits, ") == 1
     assert status.count("a limit shared across processes still needing a gateway or the provider's own (row "

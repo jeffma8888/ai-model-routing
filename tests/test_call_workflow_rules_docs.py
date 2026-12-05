@@ -201,13 +201,13 @@ def test_the_spec_changelog_and_status_state_v1_753():
     status = design.splitlines()[2]
     # from v1.754 (row DOC61) its clause came second, from v1.755 (row CHAIN7) third (review iter-626 nit 3), from
     # v1.756 (row GATE2) fourth and from v1.757 (row DOC62) fifth, ending the line; from v1.758 (row DEMO2) it is
-    # out of the line, which v1.754's clause ends, and in CHANGELOG.md alone
+    # out of the line, which v1.754's clause ended, and in CHANGELOG.md alone
     assert status.startswith("Status: v1.807, 2026-12-04 (v1.807, ")
-    assert "; v1.754, " not in status  # from v1.759 (row CHAIN8) v1.755's clause ends the line
+    assert "; v1.754, " not in status  # from v1.759 (row CHAIN8) v1.755's clause ended the line
     assert "; v1.753, docs and tests: " not in status and "(row DOC60)" not in status
     assert "; v1.752, docs and tests: " not in status
     assert re.findall(r"(?:\(|; )(v1\.\d+), ", status) == ["v1.807", "v1.806", "v1.805", "v1.804", "v1.803"]
-    assert status.endswith("(row DOC66); earlier versions are in CHANGELOG.md)") and "(row CHAIN6b)" not in status  # v1.751's from v1.755 (row CHAIN7), v1.752's from v1.756 (row GATE2), v1.753's from v1.757 (row DOC62), v1.754's from v1.758 (row DEMO2), v1.755's from v1.759 (row CHAIN8), v1.756's from v1.760 (row CHAIN9), v1.757's from v1.761 (row T64), v1.758's from v1.762 (row DEL3a), v1.759's from v1.763 (row DEL4), v1.760's from v1.764 (row T65), v1.761's from v1.765 (row BATCH1a), v1.762's from v1.766 (row DOC63), v1.763's from v1.767 (row BATCH1b), v1.764's from v1.768 (row BATCH1d), v1.765's from v1.769 (row BATCH1e), v1.766's from v1.770 (row BATCH1c), v1.767's from v1.771 (row BATCH1g)
+    assert status.endswith("(row DOC66); earlier versions are in CHANGELOG.md)") and "(row CHAIN6b)" not in status  # the oldest clause kept ends it
     assert status.isascii() and len(status.encode("utf-8")) <= 6_000
     changelog = read("CHANGELOG.md").rstrip("\n").splitlines()
     # from v1.755 (row CHAIN7) each changelog line below is one further from the end

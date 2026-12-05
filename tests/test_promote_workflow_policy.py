@@ -208,7 +208,7 @@ def test_promote_with_the_options_writes_no_file(demo, capsys):
 def test_the_spec_and_changelog_state_v1_755():
     design = (ROOT / "DESIGN.md").read_text(encoding="utf-8")
     status = design.splitlines()[2]
-    # it led until v1.756 (row GATE2), whose clause came first, and from v1.757 (row DOC62) it is third
+    # it led until v1.756 (row GATE2), whose clause came first, and from v1.757 (row DOC62) it was third
     assert status.startswith("Status: v1.807, 2026-12-04 (v1.807, ")
     # from v1.760 (row CHAIN9) its clause has left the line for CHANGELOG.md alone
     assert "; v1.755, " not in status and "(row CHAIN7)" not in status

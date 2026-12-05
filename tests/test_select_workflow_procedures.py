@@ -251,13 +251,13 @@ def test_the_procedures_checks_come_after_a_bad_policy_and_before_an_unknown_ste
 def test_the_spec_changelog_and_note_state_v1_741():
     design = (ROOT / "DESIGN.md").read_text(encoding="utf-8")
     status = design.splitlines()[2]
-    # from v1.742 (row CHAIN5) its clause comes second, after v1.742's, and v1.738's ends the line
+    # from v1.742 (row CHAIN5) its clause came second, after v1.742's, and v1.738's ended the line
     # from v1.743 (row CHAIN4a) third; v1.744 (row CHAIN4c) fourth; v1.745 (row CHAIN4b) fifth, the last; from
-    # v1.746 (row CHAIN4d) it is in CHANGELOG.md alone, and v1.742's (row CHAIN5) ends the line; from v1.747 (row
-    # CHAIN6a) v1.743's ends it, from v1.748 (row CHAIN6b) v1.744's and from v1.749 (row CHAIN6c) v1.745's
+    # v1.746 (row CHAIN4d) it is in CHANGELOG.md alone, and v1.742's (row CHAIN5) ended the line; from v1.747 (row
+    # CHAIN6a) v1.743's ended it, from v1.748 (row CHAIN6b) v1.744's and from v1.749 (row CHAIN6c) v1.745's
     assert status.startswith("Status: v1.807, 2026-12-04 (v1.807, ")  # the newest version leads (each version moves this pin)
     assert "; v1.741, " not in status and "(row CHAIN3c)" not in status
-    assert status.endswith("(row DOC66); earlier versions are in CHANGELOG.md)")  # v1.746's from v1.750 (row DEMO1), v1.747's from v1.751, v1.748's from v1.752 (row DOC59b), v1.749's from v1.753 (row DOC60), v1.750's from v1.754 (row DOC61), v1.751's from v1.755 (row CHAIN7), v1.752's from v1.756 (row GATE2), v1.753's from v1.757 (row DOC62), v1.754's from v1.758 (row DEMO2), v1.755's from v1.759 (row CHAIN8), v1.756's from v1.760 (row CHAIN9), v1.757's from v1.761 (row T64), v1.758's from v1.762 (row DEL3a), v1.759's from v1.763 (row DEL4), v1.760's from v1.764 (row T65), v1.761's from v1.765 (row BATCH1a), v1.762's from v1.766 (row DOC63), v1.763's from v1.767 (row BATCH1b), v1.764's from v1.768 (row BATCH1d), v1.765's from v1.769 (row BATCH1e), v1.766's from v1.770 (row BATCH1c), v1.767's from v1.771 (row BATCH1g)
+    assert status.endswith("(row DOC66); earlier versions are in CHANGELOG.md)")  # the oldest clause kept ends it
     four = design[design.index("\n### 4.8 "):design.index("\n## 5. Routing")]
     assert four.count("\n- v1.741 a procedure step route screened by its named model (row CHAIN3c, the last part "
                       "of row CHAIN3): ") == 1

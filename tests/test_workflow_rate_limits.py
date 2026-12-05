@@ -548,7 +548,7 @@ def test_design_changelog_and_status_state_v1_798():
     status = design.split("\n")[2]
     # v1.798's clause second from v1.799 (row BUDGET2c3c), third from v1.800 (row T89), fourth from v1.801 (row DOC65)
     # and fifth, the last, from v1.802 (row BUDGET2d1), when v1.797's left the line, and it left the line at v1.803
-    # (row DOC66), its CHANGELOG line staying, as v1.799's did at v1.804 (row BUDGET2d2), so v1.800's ends it
+    # (row DOC66), its CHANGELOG line staying, as v1.799's did at v1.804 (row BUDGET2d2), so v1.800's ended it
     assert status.startswith("Status: v1.807, 2026-12-04 (v1.807, ")
     assert status.count("(row BUDGET2c3c); v1.798, spec, code and tests: under a `rate_limiter`, "
                         "`.call_workflow` runs, ") == 0
@@ -579,14 +579,14 @@ def test_design_changelog_and_status_state_v1_801():
     assert _doc(Executor.call_workflow).count("its messages' estimated prompt tokens plus its task's expected "
                                               "output, batch when its task is ``batchable``") == 1
     status = design.split("\n")[2]
-    # from v1.802 (row BUDGET2d1) its clause second, third from v1.803 (row DOC66), fourth from v1.804 (row BUDGET2d2)
-    # and fifth, the last kept, from v1.805 (row FIT2)
+    # from v1.802 (row BUDGET2d1) its clause was second, third from v1.803 (row DOC66), fourth from v1.804 (row BUDGET2d2)
+    # and fifth, the last kept, at v1.805 (row FIT2)
     assert status.startswith("Status: v1.807, 2026-12-04 (v1.807, ")
     # v1.801's clause ended the line at v1.805 (row FIT2) and left it at v1.806 (row CACHE6a), its CHANGELOG line
     # staying; named with the words it held until v1.806
     assert status.count("v1.801, docs and tests: DESIGN 7's v1.798 sub-bullet states a workflow step's bound") == 0
     # v1.796's clause left the line at v1.801, v1.797's at v1.802 (row BUDGET2d1), v1.798's at v1.803 (row DOC66),
-    # v1.799's at v1.804 (row BUDGET2d2), v1.800's at v1.805 (row FIT2) and v1.801's at v1.806, so v1.802's ends it
+    # v1.799's at v1.804 (row BUDGET2d2), v1.800's at v1.805 (row FIT2) and v1.801's at v1.806, so v1.802's ended it
     assert "v1.796, spec, code and tests: " not in status and status.isascii()
     assert "v1.797, spec, code and tests: " not in status and "v1.798, spec, code and tests: " not in status
     assert "v1.799, spec, code and tests: " not in status

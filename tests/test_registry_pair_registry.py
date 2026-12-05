@@ -161,7 +161,7 @@ def test_the_spec_states_it():
     status = design.splitlines()[2]
     # from v1.776 (row PRICE2b) its clause was second, right after v1.776's, and from v1.779 (row BATCH1h) it ended
     # the line; from v1.780 (row BATCH1j) the Status line keeps five versions and drops v1.775's, so it is in
-    # CHANGELOG.md alone and v1.776's ends the line
+    # CHANGELOG.md alone and v1.776's ended the line
     assert status.startswith("Status: v1.807, 2026-12-04 (v1.807, ")
     assert "; v1.775, " not in status and "; v1.774, " not in status
     assert status.endswith("(row DOC66); earlier versions are in CHANGELOG.md)")

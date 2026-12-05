@@ -362,7 +362,7 @@ def test_the_changelog_holds_v1_765_before_v1_766_and_the_status_line_no_clause_
     # from v1.766 (row DOC63) v1.762's clause ended the line, v1.761's (row T64) having left it for CHANGELOG.md
     # alone; from v1.767 (row BATCH1b) v1.763's ended it, v1.762's (row DEL3a) having left it too; from v1.768
     # (row BATCH1d) v1.764's ended it, v1.763's (row DEL4) having left it too; from v1.769 (row BATCH1e) v1.765's
-    # ended it, v1.764's (row T65) having left it too; from v1.770 (row BATCH1c) v1.766's ends it, v1.765's having
+    # ended it, v1.764's (row T65) having left it too; from v1.770 (row BATCH1c) v1.766's ended it, v1.765's having
     # left it too
     assert status.endswith("(row DOC66); earlier versions are in CHANGELOG.md)") and "; v1.763, " not in status
 
@@ -385,7 +385,7 @@ def test_the_changelog_holds_v1_766_before_v1_767_and_the_status_line_its_clause
     status = DESIGN.read_text(encoding="utf-8").splitlines()[2]
     # from v1.767 (row BATCH1b) its clause was second, right after v1.767's, from v1.768 (row BATCH1d) third, from
     # v1.769 (row BATCH1e) fourth and from v1.770 (row BATCH1c) fifth, the last; from v1.771 (row BATCH1g) it has left
-    # the line for CHANGELOG.md alone, so v1.767's ends it
+    # the line for CHANGELOG.md alone, so v1.767's ended it
     assert status.startswith("Status: v1.807, 2026-12-04 (v1.807, ")
     assert "; v1.766, " not in status and "(row DOC63)" not in status
     assert status.endswith("(row DOC66); earlier versions are in CHANGELOG.md)")

@@ -133,7 +133,7 @@ def test_the_spec_states_it():
     assert sum(line.startswith("- v1.772 ") for line in changelog) == 1
     assert changelog[-36].startswith("- v1.772 (2026-12-02): spec, data, code, docs and tests (12.22, 12.25, 12.26, "
                                     "13.18, row P2c, part P2c2). ")
-    # from v1.773 (row P2c3) its clause is second, right after v1.773's
+    # from v1.773 (row P2c3) its clause was second, right after v1.773's
     assert design.splitlines()[2].startswith("Status: v1.807, 2026-12-04 (v1.807, ")
     # from v1.777 (row P3d) the Status line keeps five versions and drops v1.772's clause, which CHANGELOG.md keeps
     assert "; v1.772, " not in design.splitlines()[2]

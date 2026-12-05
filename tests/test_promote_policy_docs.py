@@ -264,12 +264,12 @@ def test_the_spec_changelog_and_status_state_v1_757():
                      "`--generator` on `promote --task`.") == 1
     assert "so README is unchanged; every other" not in ten and "README is unchanged (row DOC62" not in ten
     status = design.splitlines()[2]
-    # v1.758 (row DEMO2) leads, so v1.757's clause is second; from v1.762 (row DEL3a) it is in CHANGELOG.md alone
+    # v1.758 (row DEMO2) led, so v1.757's clause was second; from v1.762 (row DEL3a) it is in CHANGELOG.md alone
     assert status.startswith("Status: v1.807, 2026-12-04 (v1.807, ")
     assert status.count("; v1.757, docs and tests: README's workflow section ends with a paragraph saying both "
                         "forms of `promote` take `--policy FILE` and `--exclude MODEL`, ") == 0
     # from v1.761 (row T64) its clause ended the line, v1.756's having left it for CHANGELOG.md alone, then
-    # v1.758's at v1.762 (row DEL3a), and from v1.763 (row DEL4) v1.759's ends it
+    # v1.758's at v1.762 (row DEL3a), and from v1.763 (row DEL4) v1.759's ended it
     assert status.endswith("(row DOC66); earlier versions are in CHANGELOG.md)") and "(row DOC62)" not in status
     assert "; v1.756, " not in status
     assert re.findall(r"(?:\(|; )(v1\.\d+), ", status) == ["v1.807", "v1.806", "v1.805", "v1.804", "v1.803"]

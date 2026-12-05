@@ -209,7 +209,7 @@ def test_a_bad_policy_raises_in_select_s_words_after_max_combinations_and_before
 
 def test_the_spec_changelog_and_readme_state_v1_739():
     design = DESIGN.read_text(encoding="utf-8")
-    # from v1.740 (row CHAIN3b) the v1.739 clause comes second, after v1.740's; from v1.741 (row CHAIN3c) third;
+    # from v1.740 (row CHAIN3b) the v1.739 clause came second, after v1.740's; from v1.741 (row CHAIN3c) third;
     # from v1.742 (row CHAIN5) fourth
     assert design.splitlines()[2].startswith("Status: v1.807, 2026-12-04 (v1.807, ")  # the newest version leads (each version moves this pin)
     # from v1.744 (row CHAIN4c) the v1.739 clause has left the line, so it is in CHANGELOG.md alone

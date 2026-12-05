@@ -230,7 +230,7 @@ def test_design_and_changelog_state_v1_779():
     lines = design.splitlines()
     assert lines[2].startswith("Status: v1.807, 2026-12-04 (v1.807, ")  # v1.779's was second from v1.780 (row BATCH1j)
     assert "; v1.779, " not in lines[2] and lines[2].isascii()  # it left the line at v1.784 (row DOC64), the sixth
-    assert lines[2].endswith("(row DOC66); earlier versions are in CHANGELOG.md)")  # v1.776's ends it from v1.780
+    assert lines[2].endswith("(row DOC66); earlier versions are in CHANGELOG.md)")  # the oldest clause kept ends it
     four_one = design[design.index("\n### 4.1 "):design.index("\n### 4.2 ")]
     [bullet] = [x for x in four_one.splitlines() if x.startswith("- v1.779 batch rates beside a price tier ")]
     for words in ("`batch_price_in: float | None = None` and then `batch_price_out: float | None = None`",

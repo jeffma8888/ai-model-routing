@@ -332,12 +332,12 @@ def test_readme_ends_its_workflow_section_with_the_paragraph_on_checks():
 def test_design_changelog_and_note_state_v1_748():
     design = read("DESIGN.md")
     status = design.splitlines()[2]
-    # until v1.749 it led; from v1.749 (row CHAIN6c) it comes second and v1.745's ends the line; from v1.750 (row
-    # DEMO1) third, and v1.746's ends the line
-    # from v1.753 (row DOC60) its clause has left the line, so it is in CHANGELOG.md alone and v1.749's ends it,
+    # until v1.749 it led; from v1.749 (row CHAIN6c) it came second and v1.745's ended the line; from v1.750 (row
+    # DEMO1) third, and v1.746's ended the line
+    # from v1.753 (row DOC60) its clause has left the line, so it is in CHANGELOG.md alone and v1.749's ended it,
     # and from v1.754 (row DOC61) v1.750's
     assert "; v1.748, spec, code, docs and tests: `Executor.call_workflow` " not in status
-    assert status.endswith("(row DOC66); earlier versions are in CHANGELOG.md)") and "; v1.744, " not in status  # v1.751's from v1.755 (row CHAIN7), v1.752's from v1.756 (row GATE2), v1.753's from v1.757 (row DOC62), v1.754's from v1.758 (row DEMO2), v1.755's from v1.759 (row CHAIN8), v1.756's from v1.760 (row CHAIN9), v1.757's from v1.761 (row T64), v1.758's from v1.762 (row DEL3a), v1.759's from v1.763 (row DEL4), v1.760's from v1.764 (row T65), v1.761's from v1.765 (row BATCH1a), v1.762's from v1.766 (row DOC63), v1.763's from v1.767 (row BATCH1b), v1.764's from v1.768 (row BATCH1d), v1.765's from v1.769 (row BATCH1e), v1.766's from v1.770 (row BATCH1c), v1.767's from v1.771 (row BATCH1g)
+    assert status.endswith("(row DOC66); earlier versions are in CHANGELOG.md)") and "; v1.744, " not in status  # the oldest clause kept ends it
     assert status.isascii() and len(status.encode("utf-8")) <= 6_000
     seven = design[design.index("\n## 7. "):design.index("\n## 8. ")]
     mine = seven[seven.index("\n- v1.748 "):]

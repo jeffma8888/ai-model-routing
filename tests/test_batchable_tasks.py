@@ -515,7 +515,7 @@ def test_the_changelog_holds_v1_767_before_v1_768_and_the_status_line_its_clause
     assert sum(line.startswith("- v1.767 ") for line in changelog) == 1
     status = DESIGN.read_text(encoding="utf-8").splitlines()[2]
     assert "; v1.767, " not in status and "(row BATCH1b)" not in status
-    # from v1.773 (row P2c3) v1.768's clause has left the line too, which v1.769's ends
+    # from v1.773 (row P2c3) v1.768's clause has left the line too, which v1.769's ended
     assert status.endswith("(row DOC66); earlier versions are in CHANGELOG.md)") and "(row BATCH1d)" not in status
 
 
@@ -721,8 +721,8 @@ def test_the_changelog_holds_v1_769_before_v1_770_and_the_status_line_its_clause
     assert changelog[-39].isascii() and len(changelog[-39].encode("utf-8")) <= 600
     assert sum(line.startswith("- v1.769 ") for line in changelog) == 1
     status = DESIGN.read_text(encoding="utf-8").splitlines()[2]
-    # from v1.770 (row BATCH1c) the line is one further from the end, and its Status clause second
+    # from v1.770 (row BATCH1c) the line was one further from the end, and its Status clause was second
     assert status.startswith("Status: v1.807, 2026-12-04 (v1.807, ")
-    # from v1.774 (row PRICE2a) its clause has left the line for CHANGELOG.md alone, so v1.770's ends it
+    # from v1.774 (row PRICE2a) its clause has left the line for CHANGELOG.md alone, so v1.770's ended it
     assert "; v1.769, " not in status and "(row BATCH1e)" not in status
     assert status.endswith("(row DOC66); earlier versions are in CHANGELOG.md)") and "; v1.764, " not in status
