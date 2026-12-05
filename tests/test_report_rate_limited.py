@@ -20,10 +20,10 @@ from pathlib import Path
 
 import pytest
 
-from model_routing import RateLimited, Registry, report
+from model_routing import RateLimited, RateLimiter, Registry, report
 from model_routing.cli import main
 from test_rate_limited_trace import A, B, C, MESSAGES, SIZE, _executor, _fail, _limiter, _ok
-from test_record_keys import scenarios
+from test_record_keys import MESSAGES as SHADOW_MESSAGES, MODELS, Run, router, scenarios
 from test_throttle_records import marks, mixed
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -92,6 +92,26 @@ def test_by_task_each_task_counts_its_calls_the_limiter_ended():
     assert o["cost_usd"] == 0.002  # f/a: 1,000 x 1.0 + 200 x 5.0 per 1M
     # every call wrote a final record or a throttle record: c0 the first, c1 and c2 the second
     assert sum(row["calls"] + row["rate_limited_calls"] for row in rows) == 3
+
+
+def test_with_shadow_the_calls_add_up_once_shadow_calls_is_added(tmp_path):
+    # review iter-716 must-fix 1: call-0 answered, its shadow call-1 answered, then every model closed and call-2
+    # refused whole, so three calls wrote a final record or a throttle record
+    limiter = RateLimiter({m.id: {"rpm_limit": 10} for m in MODELS}, clock=lambda: 0.0)
+    run = Run(tmp_path / "shadowed.jsonl", router(shadow_rate=1.0), random=lambda: 0.0, rate_limiter=limiter)
+    run.ex.call("t", SHADOW_MESSAGES)
+    for m in MODELS:
+        limiter.close(m.id, 30)
+    with pytest.raises(RateLimited):
+        run.ex.call("t", SHADOW_MESSAGES)
+    records = run.records
+    ended = {r["call_id"] for r in records if r.get("final") is True or r.get("throttle_event") == "refused"}
+    assert sorted(ended) == ["call-0", "call-1", "call-2"]
+    assert [r.get("shadow") for r in records if r.get("final") is True] == [False, True]
+    [plain] = report(records, by="task", rate_limited=True)
+    assert (plain["calls"], plain["rate_limited_calls"]) == (2, 1)
+    [split] = report(records, by="task", shadow=True, rate_limited=True)
+    assert (split["calls"], split["shadow_calls"], split["rate_limited_calls"]) == (1, 1, 1)
 
 
 def test_without_the_keyword_the_rows_are_v1_814_s():
@@ -308,7 +328,8 @@ def test_8_3_ends_with_the_v1_815_bullet_and_states_the_count_and_checks():
                    "three and v1.693's one when they are asked for and before v1.729's three, which stay last",
                    "whose `throttle_event` is the string `refused` (8.1 v1.814)",
                    "over the rows `calls` plus `rate_limited_calls` counts every call that wrote a final record or a "
-                   "throttle record",
+                   "throttle record, with `shadow=True` once `shadow_calls` is added, since v1.611 moves a shadow's "
+                   "final record from `calls` to `shadow_calls` (review iter-716 must-fix 1)",
                    "a record with another `throttle_event` adds to no key and makes no row",
                    "`rate_limited must be True or False, got <value>`",
                    "`rate_limited=True groups by task, flavor, policy or tag:<key> alone, since a throttle record "
