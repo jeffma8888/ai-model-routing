@@ -359,11 +359,16 @@ class RateLimited(Exception):
     the one it raises when its last entry tried is refused: the call's attempts, its decision, and a copy of each
     entry the limiter refused in the call, in order (7 v1.793). ``run``, None, is what ``Executor.call_workflow``
     sets on the one it raises when a step's last entry tried is refused: the run so far (7 v1.798).
+    ``until`` is None, or, on the one a close raises, with ``limit`` ``"closed"``, ``batch`` False and ``used``
+    and ``allowed`` None, the clock time the close ends (4.6 v1.811).
     """
 
-    def __init__(self, model: str, limit: str, batch: bool, used: int, allowed: float):
-        scope = "batch share of its " if batch else ""
-        super().__init__(f"{model!r} would pass the {scope}{limit}: {used!r} used of {allowed!r} in the window")
+    def __init__(self, model: str, limit: str, batch: bool, used: int, allowed: float, *, until=None):
+        if until is not None:  # 4.6 v1.811: a close, not a window, refused it
+            super().__init__(f"{model!r} is closed until {until!r} on the limiter's clock")
+        else:
+            scope = "batch share of its " if batch else ""
+            super().__init__(f"{model!r} would pass the {scope}{limit}: {used!r} used of {allowed!r} in the window")
         self.model = model
         self.limit = limit
         self.batch = batch
@@ -373,6 +378,7 @@ class RateLimited(Exception):
         self.decision = None
         self.throttle_moves: tuple = ()
         self.run = None  # 7 v1.798: the run so far, which .call_workflow sets
+        self.until = until  # 4.6 v1.811
 
 
 def _count(value) -> bool:
@@ -385,6 +391,16 @@ def _real(value) -> bool:
             and (isinstance(value, int) or math.isfinite(value)))
 
 
+def _close_span(value, name: str) -> float:
+    """``close_s`` or ``max_close_s``: an int or float, never a bool, at least 0 and finite as a float (4.6 v1.811)."""
+    if _real(value) and value >= 0:
+        try:
+            return float(value)
+        except OverflowError:
+            pass
+    raise ValueError(f"{name} must be a number of at least 0 that is finite as a float, got {value!r}")
+
+
 class RateLimiter:
     """Each route's reservations over a sliding window, under one lock; it never sleeps (DESIGN 4.6 v1.786).
 
@@ -394,10 +410,12 @@ class RateLimiter:
     the models of a ``Registry`` that state ``rpm_limit`` or ``tpm_limit``, a variant counting in its base's
     window (4.6 v1.789). Each window's tokens, batch requests and batch tokens are running sums, added to as a
     reservation is counted and taken from as the window prunes it, so no read walks a window (4.6 v1.796).
+    ``close`` closes a model until a clock time, a reservation of it refused until then, as a caller does when
+    its provider answers 429 (4.6 v1.811).
     """
 
     def __init__(self, limits: Mapping[str, Mapping[str, int]], batch_share: float = 0.5,
-                 window_s: float = 60.0, clock=None):
+                 window_s: float = 60.0, clock=None, *, close_s: float = 60.0, max_close_s: float = 300.0):
         if not isinstance(limits, Mapping):
             raise ValueError(f"limits must be a mapping of model ID to its limits, got {type(limits).__name__}")
         copied: Dict[str, Dict[str, int]] = {}
@@ -418,6 +436,8 @@ class RateLimiter:
             raise ValueError(f"window_s must be a finite number above 0, got {window_s!r}")
         if clock is not None and not callable(clock):
             raise ValueError(f"clock must be None or a callable that returns seconds, got {clock!r}")
+        self._close_s = _close_span(close_s, "close_s")  # 4.6 v1.811
+        self._max_close_s = _close_span(max_close_s, "max_close_s")
         self._limits = copied
         self._batch_share = batch_share
         self._window_s = window_s
@@ -427,14 +447,17 @@ class RateLimiter:
         # each window's tokens, batch requests and batch tokens (v1.796)
         self._sums: Dict[str, List[int]] = {model: [0, 0, 0] for model in copied}
         self._keys: Dict[str, str] = {model: model for model in copied}  # a route ID to its window (v1.789)
+        self._bases: Dict[str, str] = {}  # 4.6 v1.811: under from_registry, each model ID to its base_id
+        self._closed: Dict[str, float] = {}  # 4.6 v1.811: a close key to the clock time its close ends
 
     @classmethod
     def from_registry(cls, registry: Registry, batch_share: float = 0.5, window_s: float = 60.0,
-                      clock=None) -> "RateLimiter":
+                      clock=None, *, close_s: float = 60.0, max_close_s: float = 300.0) -> "RateLimiter":
         """A limiter at the limits of each model of ``registry`` that states either, a variant counting in
         the one window of its ``base_id``, as the library assumes its provider counts both as one model's calls
         (4.6 v1.789). Every model of a ``base_id`` must state the limits of its first, ``{}`` for none, else this
-        raises ``ValueError`` (4.6 v1.790 and v1.791)."""
+        raises ``ValueError`` (4.6 v1.790 and v1.791). Every model of ``registry``, one that states no limit
+        included, closes in the window of its ``base_id`` (4.6 v1.811)."""
         if not isinstance(registry, Registry):
             raise ValueError(f"registry must be a Registry, got {type(registry).__name__}")
         limits: Dict[str, Dict[str, int]] = {}
@@ -450,8 +473,10 @@ class RateLimiter:
             if row:
                 limits[key] = row
                 keys[model.id] = key
-        limiter = cls(limits, batch_share=batch_share, window_s=window_s, clock=clock)
+        limiter = cls(limits, batch_share=batch_share, window_s=window_s, clock=clock, close_s=close_s,
+                      max_close_s=max_close_s)
         limiter._keys = keys
+        limiter._bases = {model.id: model.base_id for model in registry.models}
         return limiter
 
     def _totals(self, model: str, now: float) -> Tuple[int, int, int, int]:
@@ -466,6 +491,38 @@ class RateLimiter:
                 sums[2] -= tokens
         return len(window), sums[0], sums[1], sums[2]
 
+    def close(self, model: str, seconds=None) -> float:
+        """Close ``model`` until ``clock() + min(seconds, max_close_s)``, ``seconds`` None read as ``close_s``,
+        and return that end, or a later one a close in force already names, so a close never shortens another.
+        A model closes in the window it counts in, under ``from_registry`` its ``base_id``'s whether or not it
+        states a limit, and any other ID alone; ``reserve`` refuses it until the end (DESIGN 4.6 v1.811)."""
+        if not isinstance(model, str):
+            raise ValueError(f"model must be a str, got {model!r}")
+        if seconds is not None and (not _real(seconds) or seconds < 0):
+            raise ValueError(f"seconds must be None or a finite number of at least 0, got {seconds!r}")
+        # an int is compared as it is, so one too large for a float is capped, never converted first
+        span = float(min(self._close_s if seconds is None else seconds, self._max_close_s))
+        key = self._bases.get(model, model)
+        with self._lock:
+            until = self._clock() + span
+            held = self._closed.get(key)
+            if held is not None and held > until:
+                until = held
+            self._closed[key] = until
+        return until
+
+    def _refuse_closed(self, model: str, now: float) -> None:
+        """Under the lock: raise the ``RateLimited`` of a close while ``now`` is before its end, else end it
+        (4.6 v1.811)."""
+        key = self._bases.get(model, model)
+        until = self._closed.get(key)
+        if until is None:
+            return None
+        if now < until:
+            raise RateLimited(model, "closed", False, None, None, until=until)
+        del self._closed[key]
+        return None
+
     def reserve(self, model: str, tokens: int, *, batch: bool = False) -> None:
         if not isinstance(model, str):
             raise ValueError(f"model must be a str, got {model!r}")
@@ -475,12 +532,16 @@ class RateLimiter:
             raise ValueError(f"batch must be a bool, got {batch!r}")
         key = self._keys.get(model)
         if key is None:
+            if self._closed:  # 4.6 v1.811: with no close held, a model limits lacks reads no clock
+                with self._lock:
+                    self._refuse_closed(model, self._clock())
             return None
         row = self._limits[key]
         rpm, tpm = row.get("rpm_limit"), row.get("tpm_limit")
         share = self._batch_share
         with self._lock:
             now = self._clock()
+            self._refuse_closed(model, now)  # 4.6 v1.811: before any window check
             n, k, nb, kb = self._totals(key, now)
             checks = [("rpm_limit", False, n, 1, rpm), ("tpm_limit", False, k, tokens, tpm)]
             if batch:

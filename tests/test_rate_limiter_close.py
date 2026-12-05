@@ -199,6 +199,16 @@ def test_with_no_close_held_a_model_with_no_limits_reads_no_clock():
     assert clock.reads == 2  # the close, and the reservation that checks for one
 
 
+def test_the_first_reservation_after_the_end_drops_the_close():
+    rl, clock = limiter()
+    rl.close("f/a", 10)
+    clock.now = 10.0
+    rl.reserve("f/a", 0)
+    reads = clock.reads
+    rl.reserve("f/z", 0)
+    assert clock.reads == reads  # the limiter holds no close, so a model limits lacks reads no clock again
+
+
 def test_each_key_of_limits_closes_alone():
     rl, clock = limiter({"v/a": {"rpm_limit": 3}, "v/a@high": {"rpm_limit": 3}})
     rl.close("v/a", 30)
@@ -342,7 +352,8 @@ def test_design_4_6_states_v1_811():
                   "so a close never shortens another", "in the one window of its `base_id`",
                   "`'<model>' is closed until <until> on the limiter's clock`",
                   "`RateLimited(model, limit, batch, used, allowed, *, until=None)`",
-                  "Not in this version: the executor closing a model on a 429", "Tests (tests/test_rate_limiter_close.py): "):
+                  "Not in this version: the executor closing a model on a 429",
+                  "Tests (tests/test_rate_limiter_close.py): "):
         assert bullet.count(words) == 1, words
 
 
