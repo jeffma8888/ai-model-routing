@@ -272,14 +272,15 @@ def test_design_9_restates_v1_770s_no_cli_clause_right_after_v1_777():
 
 
 def test_v1_778s_clause_left_the_status_line_and_its_changelog_line_stays():
+    # one further from the end from v1.817 (row T97), whose CHANGELOG line ends the file
     # one further from the end from v1.816 (row BUDGET5), whose CHANGELOG line ends the file
     # named test_the_status_line_and_changelog_lead_with_v1_778 until v1.784 (row DOC64, review iter-674 nit 2): the
     # clause led the line at v1.778, was second from v1.779 (row BATCH1h) and left it at v1.783 (row P3h), the sixth
     status = DESIGN.read_text(encoding="utf-8").split("\n")[2]
-    assert status.startswith("Status: v1.816, 2026-12-05 (v1.816, ")
+    assert status.startswith("Status: v1.817, 2026-12-05 (v1.817, ")
     assert "; v1.778, " not in status and "(row BATCH1i)" not in status
-    assert status.endswith("(row BUDGET3c); earlier versions are in CHANGELOG.md)")  # the oldest clause kept ends it
-    assert CHANGELOG.read_text(encoding="utf-8").split("\n")[-40].startswith(  # one further each from v1.781 (row P3f),
+    assert status.endswith("(row BUDGET4a); earlier versions are in CHANGELOG.md)")  # the oldest clause kept ends it
+    assert CHANGELOG.read_text(encoding="utf-8").split("\n")[-41].startswith(  # one further each from v1.781 (row P3f),
         # v1.782 (row P3g), v1.783 (row P3h), v1.784 (row DOC64), v1.785 (row BATCH1f), v1.786 (row BUDGET2a),
         # v1.787 (row T80), v1.788 (row T81), v1.789 (row BUDGET2b), v1.790 (row T83), v1.791 (row T84), v1.792
         # (row BUDGET2c1), v1.793 (row T86), v1.794 (row BUDGET2c2a), v1.795 (row BUDGET2c2b), v1.796
@@ -287,5 +288,5 @@ def test_v1_778s_clause_left_the_status_line_and_its_changelog_line_stays():
         # (row T89), v1.801 (row DOC65), v1.802 (row BUDGET2d1), v1.803 (row DOC66), v1.804 (row BUDGET2d2),
         # v1.805 (row FIT2), v1.806 (row CACHE6a), v1.807 (row CACHE6b), v1.808 (row T87), v1.809 (row T91),
         # v1.810 (row BUDGET3a), v1.811 (row BUDGET3b), v1.812 (row BUDGET3c), v1.813 (row BUDGET4a), v1.814
-        # (row BUDGET4b) and v1.815 (row BUDGET4c)
+        # (row BUDGET4b), v1.815 (row BUDGET4c), v1.816 (row BUDGET5) and v1.817 (row T97)
         "- v1.778 (2026-12-03): spec, code and tests (9, 10, row BATCH1i). On a `batchable` task under `cost_effective`, ")

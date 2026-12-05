@@ -69,7 +69,7 @@ def refused(fn, *args, **kwargs):
     return caught.value
 
 
-# --- 4.6 v1.816: reserve_all -------------------------------------------------------------------------------------------
+# --- 4.6 v1.816: reserve_all ------------------------------------------------------------------------------------------
 
 def test_reserve_all_counts_every_pair_it_admits_at_one_clock_read():
     clock = Clock(5.0)
@@ -210,7 +210,7 @@ def test_reserve_keeps_its_checks_messages_and_counts():
     assert inspect.signature(RateLimiter.reserve_all).parameters["batch"].kind is inspect.Parameter.KEYWORD_ONLY
 
 
-# --- 7 v1.816: a pair reserves both sides or neither -------------------------------------------------------------------
+# --- 7 v1.816: a pair reserves both sides or neither ------------------------------------------------------------------
 
 def test_a_refused_leaf_leaves_its_roots_window_as_it_was():
     lim = limiter({"r/strong": {"rpm_limit": 100}, "l/cheap": {"rpm_limit": 1}})
@@ -296,7 +296,7 @@ def test_the_records_with_no_limiter_and_with_one_that_refuses_nothing_are_equal
     assert logs[0] == logs[1] and len(logs[0]) == 3
 
 
-# --- 7 v1.816: the docstrings ------------------------------------------------------------------------------------------
+# --- 7 v1.816: the docstrings -----------------------------------------------------------------------------------------
 
 def _doc(obj):
     return " ".join(inspect.getdoc(obj).split())
@@ -313,7 +313,7 @@ def test_the_docstrings_name_reserve_all():
     assert _doc(RateLimiter.reserve_all).startswith("Reserve each ``(model, tokens)`` pair of ``reservations``")
 
 
-# --- the spec, CHANGELOG and Status lines ------------------------------------------------------------------------------
+# --- the spec, CHANGELOG and Status lines -----------------------------------------------------------------------------
 
 def test_design_4_6_and_7_state_v1_816_and_v1_799_is_restated():
     design = DESIGN.read_text(encoding="utf-8")
@@ -340,8 +340,9 @@ def test_design_4_6_and_7_state_v1_816_and_v1_799_is_restated():
                          "2; 4.6 v1.816): ")
     for said in ("`rate_limiter.reserve_all(((root, root_tokens), (leaf, leaf_tokens)), batch=task.batchable)`",
                  "so a refused pair counts nothing in either window",
-                 "so its throttle move, every record, the raised `RateLimited` and every later move are v1.799's, "
-                 "and only the windows differ",
+                 # restated at v1.817 (row T97), where it said "and only the windows differ"
+                 "so its throttle move, every record, the raised `RateLimited` and every later move are v1.799's; "
+                 "what differs is the windows and the limiter's clock",
                  "are counted twice when admitted, as at v1.799, and refused whole when the second would pass a limit",
                  "A `RateLimiter` subclass that overrides `.reserve` alone no longer sees a pair's reservations",
                  "keeps its v1.815 bytes",
@@ -356,13 +357,18 @@ def test_design_4_6_and_7_state_v1_816_and_v1_799_is_restated():
         assert len(bullet.encode("utf-8")) <= 6_000 and bullet.isascii()
 
 
-def test_the_changelog_ends_with_v1_816_and_the_status_line_leads_with_it():
-    line = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")[-1]
+def test_the_changelog_and_the_status_line_hold_v1_816():
+    # named test_the_changelog_ends_with_v1_816_and_the_status_line_leads_with_it until v1.817 (row T97), whose
+    # CHANGELOG line follows it and whose Status clause leads
+    # one further from the end from v1.817 (row T97), whose CHANGELOG line ends the file
+    line = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")[-2]
     assert line.startswith("- v1.816 (2026-12-05): spec, code and tests (4.6, 7, row BUDGET5). "
                            "`RateLimiter.reserve_all(reservations, *, batch=False)` reserves several models")
     assert len(line.encode("utf-8")) <= 600 and line.isascii()
     status = DESIGN.read_text(encoding="utf-8").split("\n")[2]
-    assert status.startswith("Status: v1.816, 2026-12-05 (v1.816, spec, code and tests: a pair reserves its root and "
-                             "its leaf in one `RateLimiter.reserve_all`, both or neither, so a refused pair counts "
-                             "nothing in either window (row BUDGET5); v1.815, ")
-    assert status.endswith("(row BUDGET3c); earlier versions are in CHANGELOG.md)")
+    assert status.startswith("Status: v1.817, 2026-12-05 (v1.817, ")
+    assert status.count("(row T97); v1.816, spec, code and tests: a pair reserves its root and its leaf in one "
+                        "`RateLimiter.reserve_all`, both or neither, so a refused pair counts nothing in either window "
+                        "(row BUDGET5); v1.815, ") == 1
+    assert status.count("; v1.") == 4 and "; v1.812, " not in status
+    assert status.endswith("(row BUDGET4a); earlier versions are in CHANGELOG.md)")

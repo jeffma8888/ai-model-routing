@@ -234,16 +234,18 @@ def test_design_states_v1_805_in_4_1_5_2_9_and_13_4():
 
 
 def test_changelog_and_status_state_v1_805():
+    # one further from the end from v1.817 (row T97), whose CHANGELOG line ends the file
     # one further from the end from v1.816 (row BUDGET5), whose CHANGELOG line ends the file
     # v1.806 (row CACHE6a), v1.807 (CACHE6b), v1.808 (T87), v1.809 (T91), v1.810 (BUDGET3a), v1.811 (BUDGET3b),
-    # v1.812 (BUDGET3c), v1.813 (BUDGET4a), v1.814 (BUDGET4b) and v1.815 (BUDGET4c) follow
-    line = CHANGELOG.read_text(encoding="utf-8").splitlines()[-12]
+    # v1.812 (BUDGET3c), v1.813 (BUDGET4a), v1.814 (BUDGET4b), v1.815 (BUDGET4c), v1.816 (BUDGET5) and v1.817
+    # (T97) follow
+    line = CHANGELOG.read_text(encoding="utf-8").splitlines()[-13]
     assert line.startswith("- v1.805 (2026-12-04): spec, code, data and tests (4.1, 5.2, 9, 13.4, row FIT2). ")
     assert line.isascii() and len(line.encode("utf-8")) <= 600
     [status] = [x for x in DESIGN.read_text(encoding="utf-8").split("\n") if x.startswith("Status: ")]
     # it led the line at v1.805, was second from v1.806 (row CACHE6a), third from v1.807 (row CACHE6b), fourth
     # from v1.808 (row T87) and fifth, the last, from v1.809 (row T91), where v1.804's clause left the line;
     # its own clause left the line at v1.810 (row BUDGET3a), its CHANGELOG line staying
-    assert status.startswith("Status: v1.816, 2026-12-05 (v1.816, ")
+    assert status.startswith("Status: v1.817, 2026-12-05 (v1.817, ")
     assert "; v1.805, " not in status and "(row FIT2)" not in status
-    assert status.endswith("(row BUDGET3c); earlier versions are in CHANGELOG.md)") and "; v1.804, " not in status
+    assert status.endswith("(row BUDGET4a); earlier versions are in CHANGELOG.md)") and "; v1.804, " not in status
