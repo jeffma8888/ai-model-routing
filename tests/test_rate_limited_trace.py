@@ -227,7 +227,9 @@ def test_a_budget_exceeded_after_an_error_names_the_rate_refusal_on_the_error_re
 
 # --- the spec, CHANGELOG and Status lines ---------------------------------------------------------------------------
 
-def test_design_changelog_and_status_state_v1_793():
+def test_design_and_changelog_state_v1_793_and_the_status_line_no_longer_holds_it():
+    # named test_design_changelog_and_status_state_v1_793 until row T90 (at v1.808, review iter-697 nit 9's siblings):
+    # v1.793's clause left the Status line at v1.798 (row BUDGET2c3b), its CHANGELOG line staying
     # from v1.794 (row BUDGET2c2a) its sub-bullet is second to last in 7, before v1.794's, its Status clause second;
     # from v1.795 (row BUDGET2c2b) third from last, before v1.794's and v1.795's, its Status clause third; from v1.797
     # (row BUDGET2c3a) fourth from last, before v1.797's too, its Status clause last on the line; from v1.798 (row

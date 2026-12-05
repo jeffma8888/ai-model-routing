@@ -306,7 +306,9 @@ def test_the_executor_and_call_docstrings_state_procedures_under_a_limiter():
 
 # --- the spec, CHANGELOG and Status lines -----------------------------------------------------------------------------
 
-def test_design_changelog_and_status_state_v1_795():
+def test_design_and_changelog_state_v1_795_and_the_status_line_no_longer_holds_it():
+    # named test_design_changelog_and_status_state_v1_795 until row T90 (at v1.808, review iter-697 nit 9's siblings):
+    # v1.795's clause left the Status line at v1.800 (row T89), its CHANGELOG line staying
     design = DESIGN.read_text(encoding="utf-8")
     seven = design[design.index("## 7. Execution with fallback"):design.index("## 8. Monitoring")]
     lines = seven.rstrip("\n").split("\n")

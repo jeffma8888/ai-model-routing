@@ -290,7 +290,9 @@ def test_the_records_with_a_shadow_sent_are_equal_with_no_limiter_and_with_one_t
 
 # --- the spec, CHANGELOG and Status lines ------------------------------------------------------------------------------
 
-def test_design_changelog_and_status_state_v1_792():
+def test_design_and_changelog_state_v1_792_and_the_status_line_no_longer_holds_it():
+    # named test_design_changelog_and_status_state_v1_792 until row T90 (at v1.808, review iter-697 nit 9's siblings):
+    # v1.792's clause left the Status line at v1.797 (row BUDGET2c3a), its CHANGELOG line staying
     # from v1.793 (row T86) its seventh sub-bullet is v1.793's, from v1.794 (row BUDGET2c2a) its eighth v1.794's, and
     # from v1.795 (row BUDGET2c2b) its ninth v1.795's, from v1.797 (row BUDGET2c3a) its tenth v1.797's, and from
     # v1.798 (row BUDGET2c3b) its eleventh, v1.798's, ends 7; its Status clause left the line at v1.797 and its

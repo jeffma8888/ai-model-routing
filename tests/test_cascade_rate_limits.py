@@ -298,7 +298,9 @@ def test_the_bound_and_the_expected_output_are_each_written_once_in_the_executor
 
 # --- the spec, CHANGELOG and Status lines ------------------------------------------------------------------------------
 
-def test_design_changelog_and_status_state_v1_794():
+def test_design_and_changelog_state_v1_794_and_the_status_line_no_longer_holds_it():
+    # named test_design_changelog_and_status_state_v1_794 until row T90 (at v1.808, review iter-697 nit 9's siblings):
+    # v1.794's clause left the Status line at v1.799 (row BUDGET2c3c), its CHANGELOG line staying
     design = DESIGN.read_text(encoding="utf-8")
     seven = design[design.index("## 7. Execution with fallback"):design.index("## 8. Monitoring")]
     # from v1.795 (row BUDGET2c2b) v1.795's sub-bullet follows it, from v1.797 (row BUDGET2c3a) v1.797's, from

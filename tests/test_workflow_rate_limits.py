@@ -495,7 +495,9 @@ def test_the_docstrings_name_a_workflow_under_a_limiter():
 
 # --- the spec, CHANGELOG and Status lines ------------------------------------------------------------------------------
 
-def test_design_changelog_and_status_state_v1_798():
+def test_design_and_changelog_state_v1_798_and_the_status_line_no_longer_holds_it():
+    # named test_design_changelog_and_status_state_v1_798 until row T90 (at v1.808, review iter-697 nit 9's siblings):
+    # v1.798's clause left the Status line at v1.803 (row DOC66), its CHANGELOG line staying
     design = DESIGN.read_text(encoding="utf-8")
     seven = design[design.index("## 7. Execution with fallback"):design.index("## 8. Monitoring")]
     lines = seven.rstrip("\n").split("\n")
@@ -564,7 +566,9 @@ def test_design_changelog_and_status_state_v1_798():
                                   "changes.")
 
 
-def test_design_changelog_and_status_state_v1_801():
+def test_design_and_changelog_state_v1_801_and_the_status_line_no_longer_holds_it():
+    # named test_design_changelog_and_status_state_v1_801 until row T90 (at v1.808, review iter-697 nit 9's siblings):
+    # v1.801's clause left the Status line at v1.806 (row CACHE6a), its CHANGELOG line staying
     design = DESIGN.read_text(encoding="utf-8")
     seven = design[design.index("## 7. Execution with fallback"):design.index("## 8. Monitoring")]
     [bullet] = [x for x in seven.split("\n") if x.startswith("  - v1.798 workflow steps under a rate limiter (row ")]

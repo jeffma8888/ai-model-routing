@@ -243,7 +243,9 @@ def test_the_docstrings_of_executor_and_call_delegated_name_the_hand_off_under_a
 
 # --- the spec, CHANGELOG and Status lines ------------------------------------------------------------------------------
 
-def test_design_changelog_and_status_state_v1_797():
+def test_design_and_changelog_state_v1_797_and_the_status_line_no_longer_holds_it():
+    # named test_design_changelog_and_status_state_v1_797 until row T90 (at v1.808, review iter-697 nit 9):
+    # v1.797's clause left the Status line at v1.802 (row BUDGET2d1), its CHANGELOG line staying
     design = DESIGN.read_text(encoding="utf-8")
     seven = design[design.index("## 7. Execution with fallback"):design.index("## 8. Monitoring")]
     lines = seven.rstrip("\n").split("\n")

@@ -22,6 +22,7 @@ from pathlib import Path
 
 import pytest
 
+import model_routing
 from model_routing import (Budget, BudgetLedger, Executor, FakeProvider, Model, ProcedureResult, RateLimited,
                            RateLimiter, Registry, Router, Stats, Task)
 from test_call_pair import FIRST, SIDES
@@ -96,9 +97,12 @@ def test_the_grab_line_states_the_shipped_rate_limits():
     assert line.isascii() and "\u2014" not in line and "\u2013" not in line
 
 
-def test_no_other_line_of_the_note_names_a_rate_limit():
+def test_no_other_line_of_the_note_names_the_limiter():
+    # named test_no_other_line_of_the_note_names_a_rate_limit until row T90 (at v1.808, review iter-697 nit 6):
+    # the Grab section's Mechanism, Result and source lines name Grab's own rate limits, which this does not read
     lines = NOTE.read_text(encoding="utf-8").split("\n")
-    named = [x for x in lines if "RateLimiter" in x or "rpm_limit" in x or "rate limiter" in x]
+    markers = ("RateLimited", "rpm_limit", "tpm_limit")
+    named = [x for x in lines if "limiter" in x.lower() or any(m in x for m in markers)]
     assert named == [grab_line()]
 
 
@@ -109,9 +113,14 @@ def test_the_line_states_the_package_as_it_is():
         assert (params["batch_share"].default, params["window_s"].default) == (0.5, 60.0), fn
     assert {"rpm_limit", "tpm_limit"} <= {f.name for f in dataclasses.fields(Model)}
     assert inspect.signature(Executor).parameters["rate_limiter"].default is None
-    assert issubclass(RateLimited, Exception)
+    # the line names both as the package's own (review iter-697 nit 5: an issubclass check could not fail)
+    assert {"RateLimiter", "RateLimited"} <= set(model_routing.__all__)
     source = (ROOT / "model_routing" / "executor.py").read_text(encoding="utf-8")
-    assert '"throttled"' in source and "time.sleep" not in source
+    assert '"throttled"' in source
+    # "so nothing waits": no sleep in the executor or in budget.py, where `RateLimiter.reserve` lives
+    for name in ("executor.py", "budget.py"):
+        text = (ROOT / "model_routing" / name).read_text(encoding="utf-8")
+        assert "time.sleep" not in text and "sleep(" not in text and "import sleep" not in text, name
 
 
 def test_design_4_6_states_the_limits_as_shipped():
@@ -164,7 +173,9 @@ def test_design_4_6_states_the_limits_as_shipped():
     assert mine.isascii() and "\u2014" not in mine and "\u2013" not in mine
 
 
-def test_design_changelog_and_status_state_v1_802():
+def test_design_and_changelog_state_v1_802_and_the_status_line_no_longer_holds_it():
+    # named test_design_changelog_and_status_state_v1_802 until row T90 (at v1.808, review iter-697 nit 9's siblings):
+    # v1.802's clause left the Status line at v1.807 (row CACHE6b), its CHANGELOG line staying
     design = DESIGN.read_text(encoding="utf-8")
     status = design.split("\n")[2]
     assert status.startswith("Status: v1.808, 2026-12-05 (v1.808, ")  # from v1.803 (row DOC66) its clause was second
@@ -287,7 +298,9 @@ def test_design_4_6_v1_803_states_each_call_path():
     assert mine.isascii() and len(mine.encode("utf-8")) <= 6_000
 
 
-def test_design_changelog_and_status_state_v1_803():
+def test_design_and_changelog_state_v1_803_and_the_status_line_no_longer_holds_it():
+    # named test_design_changelog_and_status_state_v1_803 until row T90 (at v1.808, review iter-697 nit 9's siblings):
+    # v1.803's clause left the Status line at v1.808 (row T87), its CHANGELOG line staying
     design = DESIGN.read_text(encoding="utf-8")
     status = design.split("\n")[2]
     assert status.startswith("Status: v1.808, 2026-12-05 (v1.808, ")  # from v1.804 (row BUDGET2d2) its clause was second
