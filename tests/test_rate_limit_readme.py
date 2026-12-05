@@ -190,18 +190,23 @@ class Log:
         self.records.append(record)
 
 
-def _setup(registry, script=None):
+PASSED = {"f/a": 95, "f/b": 98, "f/c": 99}  # of 100 cases, on every task; f/c is the shadow test's
+
+
+def _setup(registry, script=None, tasks=None, random=None):
+    # review iter-701 nit 3 (row T93): the shadow test passes its tasks and `random` here, so all three build alike
     stats = Stats()
-    tasks = {"o": Task("o", 0.8), "b": Task("b", 0.8, batchable=True)}
+    tasks = tasks or {"o": Task("o", 0.8), "b": Task("b", 0.8, batchable=True)}
     for name in tasks:
-        stats.add(name, "f/a", 95, 100)
-        stats.add(name, "f/b", 98, 100)
+        for model in registry.models:
+            stats.add(name, model.id, PASSED[model.id], 100)
     limiter = RateLimiter.from_registry(registry, clock=lambda: 0.0)
     log, ids = Log(), iter(f"c{i}" for i in range(100))
     ok = lambda messages: Completion("ok", 1000, 200)  # noqa: E731
-    provider = FakeProvider(script or {"f/a": ok, "f/b": ok})
+    provider = FakeProvider(script or {model.id: ok for model in registry.models})
     executor = Executor(Router(registry, tasks, stats), provider, monitor=log, clock=lambda: 0.0,
-                        now=lambda: "2026-12-04T00:00:00Z", id_factory=lambda: next(ids), rate_limiter=limiter)
+                        now=lambda: "2026-12-04T00:00:00Z", id_factory=lambda: next(ids), random=random,
+                        rate_limiter=limiter)
     return executor, limiter, provider, log
 
 
@@ -225,18 +230,8 @@ def test_a_shadow_sent_after_a_routed_refusal_carries_neither_key():
     one = Model("f/a", "fa", 1.0, 5.0, 100_000, rpm_limit=1)
     c = Model("f/c", "fc", 10.0, 30.0, 100_000, rpm_limit=4)  # the dearest of three that clear, so it routes last
     registry = Registry([one, B, c])
-    stats = Stats()
     tasks = {"o": Task("o", 0.8), "s": Task("s", 0.8, shadow_rate=1.0, shadow_route="f/c")}
-    for name in tasks:
-        for model, passed in (("f/a", 95), ("f/b", 98), ("f/c", 99)):
-            stats.add(name, model, passed, 100)
-    limiter = RateLimiter.from_registry(registry, clock=lambda: 0.0)
-    log, ids = Log(), iter(f"c{i}" for i in range(100))
-    ok = lambda messages: Completion("ok", 1000, 200)  # noqa: E731
-    provider = FakeProvider({"f/a": ok, "f/b": ok, "f/c": ok})
-    executor = Executor(Router(registry, tasks, stats), provider, monitor=log, clock=lambda: 0.0,
-                        now=lambda: "2026-12-04T00:00:00Z", id_factory=lambda: next(ids), random=lambda: 0.0,
-                        rate_limiter=limiter)
+    executor, limiter, provider, log = _setup(registry, tasks=tasks, random=lambda: 0.0)
     decision = executor.router.select("s")
     assert (decision.primary, decision.fallbacks) == ("f/a", ("f/b", "f/c"))
     assert executor.call("o", MESSAGES, prompt_tokens=1000).model == "f/a"  # takes f/a's one request

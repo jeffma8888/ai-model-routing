@@ -20,8 +20,14 @@ sends (7 v1.799). The v1.786 clause says `throttled` is on the later attempt rec
 From v1.809 (row T91, review iter-698 nits 1 to 5) the line and 4.6's v1.802 sub-bullet say "so nothing waits" before
 the procedure clause, and 4.6's v1.803 sub-bullet says a shadow's record carries no `throttled` and what its pair
 clause leaves out, a harness reserving each side call it makes; `Log` is tests/test_executor_rate_limits.py's.
+
+Row T93 (review iter-701 nit 1) checks "so nothing waits" by the syntax tree of model_routing/executor.py and
+model_routing/budget.py too, which the string check cannot see under another name: no import of a name `sleep`, no
+call of a name or attribute `sleep` or `wait` (`threading.Event().wait(t)`, `Condition.wait(t)`), and no `acquire`
+given a timeout (`Lock.acquire(timeout=t)`); the walk is checked on each form it finds and on what it lets pass.
 """
 
+import ast
 import dataclasses
 import inspect
 from pathlib import Path
@@ -131,6 +137,51 @@ def test_the_line_states_the_package_as_it_is():
     for name in ("executor.py", "budget.py"):
         text = (ROOT / "model_routing" / name).read_text(encoding="utf-8")
         assert "time.sleep" not in text and "sleep(" not in text and "import sleep" not in text, name
+
+
+# "so nothing waits" by the syntax tree (row T93, review iter-701 nit 1): the string check above misses a wait
+# under another name, `threading.Event().wait(t)`, `Condition.wait(t)` and `Lock.acquire(timeout=t)`
+WAITS = ("sleep", "wait")
+
+
+def waits(source):
+    """The lines of `source` that import a name `sleep`, call a name or attribute `sleep` or `wait`, or call
+    `acquire` given a timeout: a `timeout` keyword, a `**` mapping, a second argument or a starred one."""
+    found = []
+    for node in ast.walk(ast.parse(source)):
+        if isinstance(node, (ast.Import, ast.ImportFrom)):
+            if any("sleep" in (alias.name.rsplit(".", 1)[-1], alias.asname) for alias in node.names):
+                found.append(node.lineno)
+        elif isinstance(node, ast.Call):
+            func = node.func
+            name = func.attr if isinstance(func, ast.Attribute) else getattr(func, "id", None)
+            timed = (len(node.args) > 1 or any(isinstance(arg, ast.Starred) for arg in node.args)
+                     or any(keyword.arg in ("timeout", None) for keyword in node.keywords))
+            if name in WAITS or (name == "acquire" and timed):
+                found.append(node.lineno)
+    return sorted(found)
+
+
+def test_nothing_in_the_executor_or_the_limiter_sleeps_or_waits():
+    for name in ("executor.py", "budget.py"):  # `.call` and `RateLimiter.reserve`
+        assert waits((ROOT / "model_routing" / name).read_text(encoding="utf-8")) == [], name
+
+
+@pytest.mark.parametrize("line", [
+    "from time import sleep", "from time import sleep as nap", "time.sleep(0)", "sleep(1)", "asyncio.sleep(1)",
+    "threading.Event().wait(0)", "self._ready.wait(timeout=1)", "self._lock.acquire(timeout=0)",
+    "self._lock.acquire(True, 1)", "self._lock.acquire(*args)", "self._lock.acquire(**kwargs)",
+])
+def test_the_walk_finds_each_wait(line):
+    assert waits(f"x = 1\n{line}\n") == [2]
+
+
+@pytest.mark.parametrize("line", [
+    "once.acquire(blocking=False)", "self._lock.acquire()", "self._lock.acquire(False)",
+    "with self._lock:\n    pass", '"""it never sleeps or waits"""', "time.monotonic()", "sleep = 0",
+])
+def test_the_walk_lets_pass_what_does_not_wait(line):
+    assert waits(f"x = 1\n{line}\n") == []
 
 
 def test_design_4_6_states_the_limits_as_shipped():
