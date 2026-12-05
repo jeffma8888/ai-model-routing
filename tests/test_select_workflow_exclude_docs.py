@@ -206,7 +206,7 @@ def test_the_spec_changelog_and_status_state_v1_752():
     # v1.757 (row DOC62) dropped it
     assert "v1.752, docs and tests: README's workflow section ends with the demo's `select-workflow` under " not in status
     # until v1.756 v1.751's clause (row DOC59a) followed it; from v1.756 (row GATE2) its clause ended the line, and
-    # from v1.757 (row DOC62) it is in CHANGELOG.md alone, v1.753's clause ending the line
+    # from v1.757 (row DOC62) it is in CHANGELOG.md alone, and v1.753's clause ended the line
     assert "so rows DOC60, DOC61 and DEMO2 fit (row DOC59b)" not in status and "; v1.752, " not in status
     assert "; v1.751, spec and tests: " not in status
     assert re.findall(r"(?:\(|; )(v1\.\d+), ", status) == ["v1.807", "v1.806", "v1.805", "v1.804", "v1.803"]

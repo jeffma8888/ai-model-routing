@@ -174,7 +174,7 @@ def test_the_spec_changelog_and_status_state_v1_754():
     assert status.startswith("Status: v1.807, 2026-12-04 (v1.807, ")
     # from v1.759 (row CHAIN8) its clause is in CHANGELOG.md alone, and v1.755's ended the line
     assert "v1.754, docs and tests: README's paragraph on a workflow's `checks` names " not in status
-    assert "; v1.753, docs and tests: " not in status  # from v1.758 (row DEMO2) this clause ended the line
+    assert "; v1.753, docs and tests: " not in status  # from v1.758 (row DEMO2) v1.754's clause ended the line
     assert re.findall(r"(?:\(|; )(v1\.\d+), ", status) == ["v1.807", "v1.806", "v1.805", "v1.804", "v1.803"]
     assert status.endswith("(row DOC66); earlier versions are in CHANGELOG.md)") and "(row CHAIN6c)" not in status  # the oldest clause kept ends it
     assert status.isascii() and len(status.encode("utf-8")) <= 6_000

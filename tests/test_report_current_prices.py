@@ -314,10 +314,10 @@ def test_design_states_v1_729_in_8_3_and_10_and_the_changelog_the_version():
                  "Without the option every output keeps its bytes"):
         assert kept in cli_line, kept
     changelog = (ROOT / "CHANGELOG.md").read_text(encoding="utf-8").rstrip("\n").splitlines()
-    # v1.730 (row PRICE1c) adds the next line and leads the Status line; tests/test_prices_check.py pins both
+    # v1.730 (row PRICE1c) added the next line and led the Status line; tests/test_prices_check.py pins both
     assert sum(line.startswith("- v1.729 (2026-11-29): spec, code and tests (8.3, 10, row PRICE1b). ")
                for line in changelog) == 1
-    # from v1.734 (row CHAIN2a) the Status line holds v1.734 to v1.730, so v1.729's clause is in CHANGELOG.md alone
+    # from v1.734 (row CHAIN2a) the Status line held v1.734 to v1.730, so v1.729's clause is in CHANGELOG.md alone
     assert "; v1.729, " not in design.splitlines()[2]
     for line in [mine, cli_line] + subs:
         assert len(line.encode("utf-8")) <= 6_000 and "\u2014" not in line and "\u2013" not in line

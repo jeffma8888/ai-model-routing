@@ -275,14 +275,14 @@ def test_design_states_v1_731_in_5_2_and_10_and_the_changelog_the_version():
     for line in (tests, later):
         assert len(line.encode("utf-8")) <= 6_000 and line.isascii()
     changelog = read("CHANGELOG.md").rstrip("\n").splitlines()
-    # v1.732 (row CHAIN2) adds the next line and leads the Status line; tests/test_call_workflow.py pins both
+    # v1.732 (row CHAIN2) added the next line and led the Status line; tests/test_call_workflow.py pins both
     [entry] = [line for line in changelog
                if line.startswith("- v1.731 (2026-11-29): docs and tests (5.2, 10, row PRICE1d, review iter-597 nit 1). ")]
     assert entry.count("728 bytes with their blank lines, so the section is 26,579 bytes, 3,421 under its "
                                "30,000-byte cap") == 1
     assert len(entry.encode("utf-8")) <= 600 and entry.isascii()
     status = design.splitlines()[2]
-    # from v1.736 (row CHAIN2d) the Status line holds v1.736 to v1.732, so v1.731's clause is in CHANGELOG.md alone
+    # from v1.736 (row CHAIN2d) the Status line held v1.736 to v1.732, so v1.731's clause is in CHANGELOG.md alone
     assert "; v1.731, " not in status and "(row PRICE1d)" not in status
     assert "(row CHAIN1i)" not in status and status.endswith("; earlier versions are in CHANGELOG.md)")
     # review iter-598 nit 4: five clauses, v1.731 to v1.727, so v1.726's left; from v1.732 (row CHAIN2) v1.732

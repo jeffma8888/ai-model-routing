@@ -126,7 +126,7 @@ def test_v1_782s_three_wordings_are_fixed():
 
 
 def test_v1_784s_clause_left_the_status_line_and_its_changelog_line_stays():
-    # named test_the_status_line_and_changelog_lead_with_v1_784 until v1.785 (row BATCH1f), whose clause leads, and
+    # named test_the_status_line_and_changelog_lead_with_v1_784 until v1.785 (row BATCH1f), whose clause led, and
     # test_the_status_line_holds_v1_784_second_and_the_changelog_its_line until v1.789 (row BUDGET2b): the clause was
     # last from v1.788 (row T81) and left the line at v1.789, the sixth version since, so CHANGELOG.md alone keeps it
     status = DESIGN.read_text(encoding="utf-8").split("\n")[2]

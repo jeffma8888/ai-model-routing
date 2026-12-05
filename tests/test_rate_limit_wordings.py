@@ -72,7 +72,7 @@ def test_the_code_s_docstrings_state_the_rule_and_keep_their_clause_on_one_line(
 
 def test_v1_791s_clause_left_the_status_line_and_its_changelog_line_stays():
     # named test_the_status_line_and_changelog_lead_with_v1_791 until v1.792 (row BUDGET2c, part BUDGET2c1), whose
-    # clause leads the line, and test_the_status_line_holds_v1_791_second_and_the_changelog_its_line until v1.796
+    # clause led the line, and test_the_status_line_holds_v1_791_second_and_the_changelog_its_line until v1.796
     # (row BUDGET2c2c): from v1.795 (row BUDGET2c2b) the clause was the oldest kept, and v1.796 dropped it
     status = _design().splitlines()[2]
     assert status.startswith("Status: v1.807, 2026-12-04 (v1.807, ")

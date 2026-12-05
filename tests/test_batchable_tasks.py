@@ -505,10 +505,10 @@ def test_design_states_v1_767():
 
 def test_the_changelog_holds_v1_767_before_v1_768_and_the_status_line_its_clause_fourth():
     changelog = CHANGELOG.read_text(encoding="utf-8").splitlines()
-    # from v1.768 (row BATCH1d) the line is one further from the end, and its Status clause second; from v1.769
+    # from v1.768 (row BATCH1d) the line was one further from the end, and its Status clause was second; from v1.769
     # (row BATCH1e) two further, and its clause third; from v1.770 (row BATCH1c) three further, and its clause fourth;
     # from v1.771 (row BATCH1g) four further, and its clause fifth, the last; from v1.772 (row P2c2) five further,
-    # and its clause has left the Status line, which ends with v1.768's
+    # and its clause has left the Status line, which v1.768's ended
     assert changelog[-41].startswith("- v1.767 (2026-12-01): spec, code and tests (4.2, 5.1, 5.2, row BATCH1b). ")
     assert changelog[-41].endswith("Without `batchable`, or under `cost_blind`, every decision keeps its bytes.")
     assert changelog[-41].isascii() and len(changelog[-41].encode("utf-8")) <= 600
@@ -541,14 +541,14 @@ def test_design_states_v1_768():
 
 def test_the_changelog_holds_v1_768_before_v1_769_and_the_status_line_its_clause_third():
     changelog = CHANGELOG.read_text(encoding="utf-8").splitlines()
-    # from v1.769 (row BATCH1e) the line is one further from the end, and its Status clause second; from v1.770
-    # (row BATCH1c) two further, and its clause third
+    # from v1.769 (row BATCH1e) the line was one further from the end, and its Status clause was second; from v1.770
+    # (row BATCH1c) two further, and its clause was third
     assert changelog[-40].startswith("- v1.768 (2026-12-02): spec, code and tests (5.1, 5.2, row BATCH1d). ")
     assert changelog[-40].endswith("Without `batchable`, or under `cost_blind`, every decision keeps its bytes.")
     assert changelog[-40].isascii() and len(changelog[-40].encode("utf-8")) <= 600
     assert sum(line.startswith("- v1.768 ") for line in changelog) == 1
     status = DESIGN.read_text(encoding="utf-8").splitlines()[2]
-    # from v1.773 (row P2c3) the line holds v1.773 to v1.769, so v1.768's clause is in CHANGELOG.md alone
+    # from v1.773 (row P2c3) the line held v1.773 to v1.769, so v1.768's clause is in CHANGELOG.md alone
     assert "; v1.768, " not in status and "(row BATCH1d)" not in status
     assert status.endswith("(row DOC66); earlier versions are in CHANGELOG.md)")
 

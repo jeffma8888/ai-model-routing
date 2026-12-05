@@ -321,10 +321,10 @@ def test_design_states_v1_730_in_10_and_the_changelog_the_version():
     assert ("(v1.140), on `prices --check` a listed stale, undated or (v1.733) expired price or a task whose primary "
             "changes (v1.730), on `promote` ") in codes
     changelog = (ROOT / "CHANGELOG.md").read_text(encoding="utf-8").rstrip("\n").splitlines()
-    # v1.731 (row PRICE1d) adds the next line and leads the Status line; tests/test_prices_check_docs.py pins both
+    # v1.731 (row PRICE1d) added the next line and led the Status line; tests/test_prices_check_docs.py pins both
     [entry] = [line for line in changelog if line.startswith("- v1.730 (2026-11-29): spec, code and tests (10, row PRICE1c). ")]
     status = design.splitlines()[2]
-    # from v1.735 (row CHAIN2c) the Status line holds v1.735 to v1.731, so v1.730's clause is in CHANGELOG.md alone
+    # from v1.735 (row CHAIN2c) the Status line held v1.735 to v1.731, so v1.730's clause is in CHANGELOG.md alone
     assert "; v1.730, " not in status
     assert "(row CHAIN1h)" not in status and status.endswith("; earlier versions are in CHANGELOG.md)")
     for line in [mine, codes, entry] + subs:
