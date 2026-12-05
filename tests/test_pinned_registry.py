@@ -23,16 +23,19 @@ from model_routing import DATA_DIR, NoModelClearsBar, Priors, Registry, Router, 
 # from v1.774 (row PRICE2a) four OpenAI rows with their pages' 272K tier and gpt-6-astra's notes (9 v1.774)
 # from v1.776 (row PRICE2b) the registry pair's two rows with the same (9 v1.776)
 # from v1.777 (row P3d) every row states `price_as_of` and the file's `note` dates a row by it
+CACHE_KEYS = ["batch_price_cache_write", "batch_price_cached_in", "price_cache_write", "price_cached_in"]
 DIFFERS = {"openai/gpt-5.6-luna": ["notes", "price_as_of", "price_tiers"],
            "openai/gpt-5.6-sol": ["notes", "price_as_of", "price_in", "price_out", "price_tiers", "price_valid_until"],
            "openai/gpt-5.6-terra": ["notes", "price_as_of", "price_tiers"],
            "openai/gpt-6-luna": ["notes", "price_as_of", "price_tiers"],
            "openai/gpt-6-sol": ["notes", "price_as_of", "price_tiers"],
            "openai/gpt-6.1-sol": ["notes", "price_as_of", "price_tiers"],
-           "anthropic/claude-opus-5.5": ["price_as_of"], "anthropic/claude-sonnet-5.5": ["price_as_of"],
+           # from v1.807 (row CACHE6b) the cache prices and batch cache prices of three of them (9 v1.807)
+           "anthropic/claude-opus-5.5": sorted([*CACHE_KEYS, "price_as_of"]),
+           "anthropic/claude-sonnet-5.5": sorted([*CACHE_KEYS, "price_as_of"]),
            # from v1.779 (row BATCH1h) Haiku 5.5's batch rates on its base and its tier
            "anthropic/claude-haiku-5.5": ["batch_price_in", "batch_price_out", "price_as_of", "price_tiers"],
-           "anthropic/claude-fable-5.1": ["price_as_of"],
+           "anthropic/claude-fable-5.1": sorted([*CACHE_KEYS, "price_as_of"]),
            "openai/gpt-6-astra": ["price_as_of"], "file": ["note"],
            # from v1.780 (row BATCH1j) grok-4.7's batch rates on its base and its tier
            "xai/grok-4.7": ["batch_price_in", "batch_price_out", "price_as_of", "price_tiers"],

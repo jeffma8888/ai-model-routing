@@ -13,7 +13,7 @@ from datetime import date
 from pathlib import Path
 
 from pinned_registry import PINNED_MODELS
-from test_readme_trim import CUT_V1_773, ADDED_V1_774, ADDED_V1_776, ADDED_V1_781, ADDED_V1_782, ADDED_V1_783, ADDED_V1_804, README_SHA256_V1_772, without_v1_773
+from test_readme_trim import CUT_V1_773, ADDED_V1_774, ADDED_V1_776, ADDED_V1_781, ADDED_V1_782, ADDED_V1_783, ADDED_V1_804, ADDED_V1_807, README_SHA256_V1_772, without_v1_773
 
 from model_routing import DATA_DIR, Registry
 
@@ -60,6 +60,13 @@ def test_the_row_holds_its_pages_price_read_again_on_2026_12_03():  # `..._read_
     assert model.price_age_days(date(2027, 3, 3)) == 90 and model.price_age_days(date(2027, 3, 4)) == 91  # v1.777
 
 
+CACHE_V1_807 = {model_id: dict(zip(("price_cached_in", "price_cache_write", "batch_price_cached_in",
+                                    "batch_price_cache_write"), prices))
+                for model_id, prices in {"anthropic/claude-opus-5.5": (0.2, 5, 0.1, 2.5),
+                                         "anthropic/claude-sonnet-5.5": (0.1, 2.5, 0.05, 1.25),
+                                         "anthropic/claude-fable-5.1": (0.25, 12.5, 0.125, 6.25)}.items()}
+
+
 def test_the_file_keeps_its_version_and_as_of_and_every_other_row_but_its_date():  # and note, until v1.777
     now, before = raw(MODELS), raw(PINNED_MODELS)
     # from v1.777 (row P3d) the note dates a row by its `price_as_of`, and every row states one
@@ -69,7 +76,11 @@ def test_the_file_keeps_its_version_and_as_of_and_every_other_row_but_its_date()
         "read on 2026-12-02. ", "read on 2026-12-02 (anthropic/claude-fable-5.2's on 2026-12-03, and xai/grok-4.7's "
         "and its tier's on 2026-12-03, from the batch "
         "multiplier its page embeds); a tier's batch_price_in and batch_price_out are the batch rates its "
-        "page lists for that tier, read on 2026-12-03. ")  # from v1.779 (row BATCH1h), grok's clause from v1.780
+        "page lists for that tier, read on 2026-12-03. ").replace(  # from v1.779 (row BATCH1h), grok's from v1.780
+        "for that tier, read on 2026-12-03. ", "for that tier, read on 2026-12-03; a row's price_cached_in and "
+        "price_cache_write are the cache hit and 5-minute cache write prices its page lists, and its "
+        "batch_price_cached_in and batch_price_cache_write half of each, the page's Batch API discount, which it "
+        "says its caching multipliers stack with, read on 2026-12-04. ")  # from v1.807 (row CACHE6b)
     # and fable-5.2's from v1.781 (row P3f), which appends that row, so every row before it is the pinned copy's;
     # v1.782 (row P3g) appends `openai/gpt-6.2-sol` after it and leaves the note as it was, and so does v1.783 (row
     # P3h) with `openai/gpt-6.2-astra` and `openai/gpt-6.1-terra`
@@ -89,6 +100,9 @@ def test_the_file_keeps_its_version_and_as_of_and_every_other_row_but_its_date()
                                                                           "price_out": 2.5}],
                                           "xai/grok-4.7": [{"above_input_tokens": 200000, "price_in": 4,
                                                             "price_out": 12}]}[new["id"]]
+        elif new["id"] in CACHE_V1_807:  # from v1.807 (row CACHE6b) four cache keys after batch_price_out
+            assert {k: v for k, v in new.items() if k not in CACHE_V1_807[new["id"]]} == old != new, new["id"]
+            assert {k: new[k] for k in CACHE_V1_807[new["id"]]} == CACHE_V1_807[new["id"]]
         elif new["id"] != "openai/gpt-5.6-sol":
             assert new == old, new["id"]  # the v1.777 `price_as_of` taken out above
     [old] = [r for r in before["models"] if r["id"] == "openai/gpt-5.6-sol"]
@@ -181,7 +195,7 @@ def test_the_changelog_line_and_the_status_line_state_v1_773():
     # from v1.774 (row PRICE2a) its clause was second, right after v1.774's, and from v1.777 (row P3d) it ended the
     # line; from v1.778 (row BATCH1i) the Status line keeps five versions and drops it, which CHANGELOG.md keeps
     assert "; v1.773, " not in status
-    assert status.count("(row BUDGET2d1); earlier versions are in CHANGELOG.md)") == 1 and status.isascii()
+    assert status.count("(row DOC66); earlier versions are in CHANGELOG.md)") == 1 and status.isascii()
     assert len(status.encode("utf-8")) <= 6_000
 
 
@@ -194,4 +208,5 @@ def test_the_readme_less_v1_773_is_v1_772s_byte_for_byte():
     assert hashlib.sha256(old.encode("utf-8")).hexdigest() == README_SHA256_V1_772
     assert hashlib.sha256(text.encode("utf-8")).hexdigest() != README_SHA256_V1_772
     # from v1.774 (row PRICE2a) the README holds its four pricing notes, which without_v1_773 takes out first
-    assert len(old.encode("utf-8")) - len(text.encode("utf-8")) == CUT_V1_773 - ADDED_V1_774 - ADDED_V1_776 - ADDED_V1_781 - ADDED_V1_782 - ADDED_V1_783 - ADDED_V1_804 and CUT_V1_773 == 163
+    # ADDED_V1_807 from v1.807 (row CACHE6b)
+    assert len(old.encode("utf-8")) - len(text.encode("utf-8")) == CUT_V1_773 - ADDED_V1_774 - ADDED_V1_776 - ADDED_V1_781 - ADDED_V1_782 - ADDED_V1_783 - ADDED_V1_804 - ADDED_V1_807 and CUT_V1_773 == 163

@@ -28,8 +28,8 @@ import pytest
 from model_routing import (Completion, Executor, FakeProvider, Model, RateLimited, RateLimiter, Registry, Router,
                            Stats, Task)
 from test_readme_production import PRODUCTION, PRODUCTION_CAP, cap_problems, link_problems, paragraphs, size
-from test_readme_trim import (ADDED_V1_804, LATER, RATE_LEAD, README_SHA256_V1_782, README_SHA256_V1_803,
-                              without_later, without_v1_783, without_v1_804)
+from test_readme_trim import (ADDED_V1_804, ADDED_V1_807, LATER, RATE_LEAD, README_SHA256_V1_782, README_SHA256_V1_803,
+                              without_later, without_v1_783, without_v1_804, without_v1_807)
 
 ROOT = Path(__file__).resolve().parents[1]
 PARAGRAPH = ("A `RateLimiter(limits, batch_share=0.5, window_s=60.0)`, or `RateLimiter.from_registry(registry)` from the "
@@ -99,7 +99,7 @@ def test_the_link_resolves_and_the_quote_is_grabs_in_the_note():
 def test_the_section_takes_it_under_its_cap_and_the_readme_less_it_is_v1_803s():
     text = read("README.md")
     v1_803 = without_v1_804(text)
-    assert v1_803 == text.replace(PARAGRAPH + "\n\n", "", 1) != text
+    assert v1_803 == without_v1_807(text).replace(PARAGRAPH + "\n\n", "", 1) != text  # v1.807's paragraph first
     assert hashlib.sha256(v1_803.encode("utf-8")).hexdigest() == README_SHA256_V1_803
     assert hashlib.sha256(without_v1_783(text).encode("utf-8")).hexdigest() == README_SHA256_V1_782  # reads through it
     assert without_v1_804(v1_803) == v1_803  # a text without the paragraph is returned as it is
@@ -108,7 +108,8 @@ def test_the_section_takes_it_under_its_cap_and_the_readme_less_it_is_v1_803s():
     assert PRODUCTION_CAP - size(text, PRODUCTION) == 1_191 and cap_problems(text, PRODUCTION_CAP, PRODUCTION) == []
     assert size(without_later(text), PRODUCTION) == WITHOUT_LATER  # the section less LATER keeps its bytes
     # the transcripts keep their bytes: the paragraph is the README's only change, and it holds no ```text block
-    assert "```" not in PARAGRAPH and len(text.encode("utf-8")) - len(v1_803.encode("utf-8")) == ADDED_V1_804
+    assert "```" not in PARAGRAPH and len(text.encode("utf-8")) - len(v1_803.encode("utf-8")) == (
+        ADDED_V1_804 + ADDED_V1_807)  # from v1.807 (row CACHE6b) less its paragraph on the cache prices too
 
 
 # --- each claim against the clause that states it ---------------------------------------------------------------------
@@ -300,13 +301,13 @@ def test_design_4_6_states_v1_804_last_and_the_v1_786_clause_names_it():
 
 def test_the_changelog_and_status_lines():
     changelog = read("CHANGELOG.md").rstrip("\n").splitlines()
-    assert changelog[-3].startswith("- v1.804 (2026-12-04): docs and tests (4.6, row BUDGET2d, part BUDGET2d2, the "
+    assert changelog[-4].startswith("- v1.804 (2026-12-04): docs and tests (4.6, row BUDGET2d, part BUDGET2d2, the "
                                     "last part of BUDGET2d and BUDGET2). README's production section gains one "
                                     "paragraph, after the two on budgets: ")
-    assert changelog[-3].endswith(" Every README transcript and evidence file keeps its bytes.")
-    assert len(changelog[-3].encode("utf-8")) <= 600 and changelog[-3].isascii()
+    assert changelog[-4].endswith(" Every README transcript and evidence file keeps its bytes.")
+    assert len(changelog[-4].encode("utf-8")) <= 600 and changelog[-4].isascii()
     status = read("DESIGN.md").split("\n")[2]
-    assert status.startswith("Status: v1.806, 2026-12-04 (v1.806, ")  # from v1.805 (row FIT2) its clause second
+    assert status.startswith("Status: v1.807, 2026-12-04 (v1.807, ")  # from v1.805 (row FIT2) its clause second
     assert status.count("(row FIT2); v1.804, docs and tests: README's production section gains one paragraph on "
                         "the shipped rate limits, ") == 1
     assert status.count("a limit shared across processes still needing a gateway or the provider's own (row "

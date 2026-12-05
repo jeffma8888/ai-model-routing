@@ -1001,13 +1001,34 @@ README_SHA256_V1_782 = "3c0e9ba28df639dbd9ee71f08f26fa486e8dbb6765bd9709c8bfac15
 RATE_LEAD = "A `RateLimiter(limits, batch_share=0.5, window_s=60.0)`, "
 ADDED_V1_804 = 1_204 + 2
 README_SHA256_V1_803 = "02cafa22f2acda2c4b5efdc8cf4157410e56592c2b9e9244421f5cccb0bacdef"  # 0b27fb3's to dee13cf's README.md
+# v1.807 (row CACHE6, part CACHE6b): one paragraph on the four untiered Anthropic rows' cache prices (CACHE_PRICES_LEAD,
+# ADDED_V1_807) right after the capability table's Sources line, outside the production section; without_v1_804 reads
+# through without_v1_807, which takes it out; v1.805 and v1.806 changed no README byte, so v1.806's README is v1.804's
+CACHE_PRICES_LEAD = "Cache prices (a row's `price_cached_in` and `price_cache_write` in `models.json`, "
+ADDED_V1_807 = 881 + 2
+README_SHA256_V1_806 = "a4626681c777c8bf6f7f80140642126685c58b65a6508ce1c8a9659d524b9f7b"  # a818174's to 450d801's README.md
+
+
+def without_v1_807(text):
+    """`text` less v1.807's paragraph on the four rows' cache prices and its blank line (row CACHE6b), right after the
+    capability table's Sources line; on the README, v1.806's bytes (README_SHA256_V1_806), which are v1.804's. A part
+    of the README that lacks the paragraph is returned as it is; on the whole README the hash shows it was taken out."""
+    found = [p for p in text.split("\n\n") if p.startswith(CACHE_PRICES_LEAD)]
+    assert len(found) <= 1
+    if not found:
+        return text
+    [cache] = found
+    assert len(cache.encode("utf-8")) + 2 == ADDED_V1_807 and text.count("\n\n" + cache + "\n\n") == 1
+    return text.replace("\n\n" + cache + "\n\n", "\n\n", 1)
 
 
 def without_v1_804(text):
     """`text` less v1.804's paragraph on the rate limits and its blank line (row BUDGET2d2), right after the
     paragraph on a budget's estimate in the production section; on the README, v1.803's bytes
     (README_SHA256_V1_803), which are v1.783's. A part of the README that lacks the paragraph is returned as it is,
-    as without_v1_783 undoes only the swaps it finds; on the whole README the hash shows it was taken out."""
+    as without_v1_783 undoes only the swaps it finds; on the whole README the hash shows it was taken out. From v1.807
+    less the paragraph on the cache prices first (without_v1_807, row CACHE6b)."""
+    text = without_v1_807(text)  # v1.807 (row CACHE6b): v1.806's bytes first
     found = [p for p in text.split("\n\n") if p.startswith(RATE_LEAD)]
     assert len(found) <= 1
     if not found:

@@ -32,8 +32,11 @@ def _rows():
 def test_the_row_holds_its_pages_prices_batch_rates_and_window():
     [row] = [r for r in _rows()["models"] if r["id"] == NEW]
     assert row == {"id": NEW, "family": "anthropic", "price_in": 8, "price_out": 40, "batch_price_in": 4,
-                   "batch_price_out": 20, "context_window": 1000000, "source": PRICING,
-                   "price_as_of": "2026-12-03"}
+                   "batch_price_out": 20,
+                   # from 9 v1.807 (row CACHE6b, tests/test_bundled_cache_prices.py) its page's cache prices
+                   "price_cached_in": 0.2, "price_cache_write": 10, "batch_price_cached_in": 0.1,
+                   "batch_price_cache_write": 5,
+                   "context_window": 1000000, "source": PRICING, "price_as_of": "2026-12-03"}
 
 
 def test_the_row_is_the_files_last_and_fable_5_1_stays_unchanged():
@@ -104,7 +107,7 @@ def test_design_and_changelog_state_v1_781():
     status = design.splitlines()[2]
     # v1.781's clause was second from v1.782 (row P3g), last from v1.785 (row BATCH1f) and left it at v1.786 (row BUDGET2a)
     assert "; v1.781, " not in status and "(row P3f)" not in status
-    assert status.endswith("(row BUDGET2d1); earlier versions are in CHANGELOG.md)") and status.isascii()  # v1.782's clause
+    assert status.endswith("(row DOC66); earlier versions are in CHANGELOG.md)") and status.isascii()  # v1.782's clause
     nine = design[design.index("\n## 9. "):design.index("\n## 10. ")]
     [data] = [x for x in nine.splitlines() if x.startswith("- v1.781 the `anthropic/claude-fable-5.2` row ")]
     for words in ("`$8 / MTok` base input and `$40 / MTok` output", "`$4 / MTok` and `$20 / MTok`",
@@ -116,8 +119,8 @@ def test_design_and_changelog_state_v1_781():
     assert data.isascii()
     assert nine.index("- v1.780 batch rates on the ") < nine.index("- v1.781 the `anthropic/claude-fable-5.2` row ")
     changelog = CHANGELOG.read_text(encoding="utf-8").splitlines()
-    assert changelog[-26].startswith("- v1.781 (2026-12-03): data, docs and tests (9, row P3f). ")  # v1.782 follows
-    assert changelog[-26].isascii() and len(changelog[-26].encode("utf-8")) <= 600
+    assert changelog[-27].startswith("- v1.781 (2026-12-03): data, docs and tests (9, row P3f). ")  # v1.782 follows
+    assert changelog[-27].isascii() and len(changelog[-27].encode("utf-8")) <= 600
 
 
 def test_the_readme_is_v1_780s_but_for_the_v1_781_swaps():

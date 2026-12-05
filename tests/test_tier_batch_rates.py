@@ -192,7 +192,7 @@ def test_the_five_anthropic_rows_and_grok_carry_batch_rates_and_no_openai_row_do
 def test_the_note_names_a_tiers_batch_rates():
     data = json.loads((DATA_DIR / "models.json").read_text(encoding="utf-8"))
     assert data["note"].count("a tier's batch_price_in and batch_price_out are the batch rates its page lists for "
-                              "that tier, read on 2026-12-03.") == 1
+                              "that tier, read on 2026-12-03; ") == 1  # `.` until v1.807 (row CACHE6b), whose clause follows
     assert (data["version"], data["as_of"]) == ("2026.10.29", "2026-10-29")
 
 
@@ -228,9 +228,9 @@ def test_select_prices_grok_at_its_batch_rates_at_and_over_its_threshold():  # 9
 def test_design_and_changelog_state_v1_779():
     design = DESIGN.read_text(encoding="utf-8")
     lines = design.splitlines()
-    assert lines[2].startswith("Status: v1.806, 2026-12-04 (v1.806, ")  # v1.779's was second from v1.780 (row BATCH1j)
+    assert lines[2].startswith("Status: v1.807, 2026-12-04 (v1.807, ")  # v1.779's was second from v1.780 (row BATCH1j)
     assert "; v1.779, " not in lines[2] and lines[2].isascii()  # it left the line at v1.784 (row DOC64), the sixth
-    assert lines[2].endswith("(row BUDGET2d1); earlier versions are in CHANGELOG.md)")  # v1.776's ends it from v1.780
+    assert lines[2].endswith("(row DOC66); earlier versions are in CHANGELOG.md)")  # v1.776's ends it from v1.780
     four_one = design[design.index("\n### 4.1 "):design.index("\n### 4.2 ")]
     [bullet] = [x for x in four_one.splitlines() if x.startswith("- v1.779 batch rates beside a price tier ")]
     for words in ("`batch_price_in: float | None = None` and then `batch_price_out: float | None = None`",
@@ -248,8 +248,8 @@ def test_design_and_changelog_state_v1_779():
         assert data.count(words) == 1, words
     assert bullet.isascii() and data.isascii()
     changelog = CHANGELOG.read_text(encoding="utf-8").splitlines()
-    assert changelog[-28].startswith("- v1.779 (2026-12-03): spec, code, data, docs and tests (4.1, 9, row BATCH1h). ")
-    assert changelog[-28].isascii() and len(changelog[-28].encode("utf-8")) <= 600  # from v1.780 one from the end
+    assert changelog[-29].startswith("- v1.779 (2026-12-03): spec, code, data, docs and tests (4.1, 9, row BATCH1h). ")
+    assert changelog[-29].isascii() and len(changelog[-29].encode("utf-8")) <= 600  # from v1.780 one from the end
 
 
 def test_design_and_changelog_state_v1_780():  # row BATCH1j
@@ -258,7 +258,7 @@ def test_design_and_changelog_state_v1_780():  # row BATCH1j
     # the clause was second from v1.781 (row P3f), last from v1.784 (row DOC64) and left the line at v1.785 (row
     # BATCH1f), so it is in CHANGELOG.md alone
     assert "; v1.780, " not in status and "(row BATCH1j)" not in status
-    assert status.endswith("(row BUDGET2d1); earlier versions are in CHANGELOG.md)")
+    assert status.endswith("(row DOC66); earlier versions are in CHANGELOG.md)")
     nine = design[design.index("\n## 9. "):design.index("\n## 10. ")]
     [data] = [x for x in nine.splitlines() if x.startswith("- v1.780 batch rates on the `xai/grok-4.7` row ")]
     for words in ('`"batchPriceConfig":{"priceMultiplier":0.8,"label":"Show batch API pricing"}`',
@@ -274,5 +274,5 @@ def test_design_and_changelog_state_v1_780():  # row BATCH1j
     assert data.isascii()
     assert nine.index("- v1.779 batch rates on a tiered row ") < nine.index("- v1.780 batch rates on the ")
     changelog = CHANGELOG.read_text(encoding="utf-8").splitlines()
-    assert changelog[-27].startswith("- v1.780 (2026-12-03): data, docs and tests (9, row BATCH1j). ")
-    assert changelog[-27].isascii() and len(changelog[-27].encode("utf-8")) <= 600
+    assert changelog[-28].startswith("- v1.780 (2026-12-03): data, docs and tests (9, row BATCH1j). ")
+    assert changelog[-28].isascii() and len(changelog[-28].encode("utf-8")) <= 600

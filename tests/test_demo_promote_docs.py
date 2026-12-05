@@ -16,7 +16,7 @@ from pathlib import Path
 import pytest
 
 from test_readme_production import cap_problems, paragraphs
-from test_readme_trim import (ADDED_V1_762, ADDED_V1_771, CUT_V1_773, ADDED_V1_774, ADDED_V1_776, ADDED_V1_781, ADDED_V1_782, ADDED_V1_783, ADDED_V1_757, ADDED_V1_758, ADDED_V1_804, DEMO_PROMOTE_BLOCK_V1_758, DEMO_PROMOTE_BYTES_V1_758,
+from test_readme_trim import (ADDED_V1_762, ADDED_V1_771, CUT_V1_773, ADDED_V1_774, ADDED_V1_776, ADDED_V1_781, ADDED_V1_782, ADDED_V1_783, ADDED_V1_757, ADDED_V1_758, ADDED_V1_804, ADDED_V1_807, DEMO_PROMOTE_BLOCK_V1_758, DEMO_PROMOTE_BYTES_V1_758,
                               DEMO_PROMOTE_COMMAND_V1_758, DEMO_PROMOTE_LEAD_V1_758, PRODUCTION,
                               PROMOTE_RULES_LEAD_V1_757, README_SHA256_V1_754, README_SHA256_V1_757, WORKFLOWS,
                               WORKFLOWS_CAP, size, subsection, without_v1_757, without_v1_758, without_v1_760)
@@ -190,7 +190,7 @@ def test_the_section_is_under_its_cap():
 def test_every_other_readme_byte_keeps_v1_757_s():
     text = read("README.md")
     v1_757 = without_v1_758(text)
-    assert len(text.encode("utf-8")) - len(v1_757.encode("utf-8")) == ADDED_V1_758 + ADDED_V1_762 + ADDED_V1_771 - CUT_V1_773 + ADDED_V1_774 + ADDED_V1_776 + ADDED_V1_781 + ADDED_V1_782 + ADDED_V1_783 + ADDED_V1_804  # from v1.773 (row P2c3) less CUT_V1_773, the bytes it took out of the evidence summary
+    assert len(text.encode("utf-8")) - len(v1_757.encode("utf-8")) == ADDED_V1_758 + ADDED_V1_762 + ADDED_V1_771 - CUT_V1_773 + ADDED_V1_774 + ADDED_V1_776 + ADDED_V1_781 + ADDED_V1_782 + ADDED_V1_783 + ADDED_V1_804 + ADDED_V1_807  # from v1.773 (row P2c3) less CUT_V1_773, the bytes it took out of the evidence summary
     assert hashlib.sha256(v1_757.encode("utf-8")).hexdigest() == README_SHA256_V1_757
     assert hashlib.sha256(without_v1_757(text).encode("utf-8")).hexdigest() == README_SHA256_V1_754
     assert len(v1_757.encode("utf-8")) - len(without_v1_757(text).encode("utf-8")) == ADDED_V1_757
@@ -229,15 +229,15 @@ def test_the_spec_changelog_and_status_state_v1_758():
     status = design.splitlines()[2]
     # from v1.759 (row CHAIN8) its clause came second, right after v1.759's, and at v1.762 (row DEL3a) it ended
     # the line; from v1.763 (row DEL4) it is in CHANGELOG.md alone, as v1.757's has been since v1.762
-    assert status.startswith("Status: v1.806, 2026-12-04 (v1.806, ")
+    assert status.startswith("Status: v1.807, 2026-12-04 (v1.807, ")
     assert "; v1.758, " not in status and "the demo's workflow run lines carry an `item`, " not in status
     assert "where on the demo's files it exited 2" not in status and "; v1.757, " not in status
-    assert re.findall(r"(?:\(|; )(v1\.\d+), ", status) == ["v1.806", "v1.805", "v1.804", "v1.803", "v1.802"]
-    assert status.endswith("(row BUDGET2d1); earlier versions are in CHANGELOG.md)") and "(row DOC60); " not in status
+    assert re.findall(r"(?:\(|; )(v1\.\d+), ", status) == ["v1.807", "v1.806", "v1.805", "v1.804", "v1.803"]
+    assert status.endswith("(row DOC66); earlier versions are in CHANGELOG.md)") and "(row DOC60); " not in status
     assert status.isascii() and len(status.encode("utf-8")) <= 6_000
     changelog = read("CHANGELOG.md").rstrip("\n").splitlines()
-    assert changelog[-49].startswith("- v1.758 (2026-12-01): code, docs and tests (11, 5.2, row DEMO2). ")
-    assert changelog[-49].count("The section is 8,518 of its 9,000 bytes; every other README byte, the stats file and "
+    assert changelog[-50].startswith("- v1.758 (2026-12-01): code, docs and tests (11, 5.2, row DEMO2). ")
+    assert changelog[-50].count("The section is 8,518 of its 9,000 bytes; every other README byte, the stats file and "
                                "every other demo file keep v1.757's.") == 1
-    assert changelog[-49].isascii() and len(changelog[-49].encode("utf-8")) <= 600
-    assert changelog[-50].startswith("- v1.757 (2026-12-01): ")
+    assert changelog[-50].isascii() and len(changelog[-50].encode("utf-8")) <= 600
+    assert changelog[-51].startswith("- v1.757 (2026-12-01): ")

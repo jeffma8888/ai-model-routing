@@ -209,7 +209,10 @@ def test_models_with_and_without_cache_prices_round_trip_through_asdict(tmp_path
 
 def test_no_packaged_row_or_evidence_file_names_a_cache_price():
     raw = json.loads((DATA_DIR / "models.json").read_text(encoding="utf-8"))
-    assert not any(key in r for r in raw["models"] for key in NAMES[:2])
+    # none to v1.806; from 9 v1.807 (row CACHE6b, tests/test_bundled_cache_prices.py) the four untiered Anthropic rows
+    assert [r["id"] for r in raw["models"] if any(key in r for key in NAMES[:2])] == [
+        "anthropic/claude-opus-5.5", "anthropic/claude-sonnet-5.5", "anthropic/claude-fable-5.1",
+        "anthropic/claude-fable-5.2"]
     named = [path for path in (ROOT / "evidence").rglob("*") if path.is_file()
              and path.suffix in (".json", ".py", ".md")
              and any(key in path.read_text(encoding="utf-8") for key in NAMES)]

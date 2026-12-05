@@ -5,8 +5,9 @@ model's batch endpoint pays for a cached read and a cache write. v1.765 refused 
 what a batch call pays for those tokens was not stated; from v1.806 a model with batch rates may hold a cache price when
 it states the batch price of each one it holds, and a batch cache price never stands alone. `Model.cost(...,
 batch=True)` and the router's breakdown pay them; a standard-rate cost, and every model without them, keep their bits.
-No bundled row holds a cache price yet (row CACHE6b), so every decision, README transcript and evidence file keeps its
-bytes.
+No bundled row held a cache price in v1.806; from v1.807 (row CACHE6b, tests/test_bundled_cache_prices.py) the four
+untiered Anthropic rows hold both kinds, and without cache counts every decision, README transcript and evidence file
+keeps its bytes.
 """
 
 import dataclasses
@@ -178,9 +179,12 @@ def test_a_model_written_by_asdict_loads_back_as_itself(tmp_path):
     assert registry.get("v/m") == m
 
 
-def test_no_bundled_row_holds_a_batch_cache_price():
+def test_only_the_four_untiered_anthropic_rows_hold_a_batch_cache_price():  # `test_no_bundled_row_...` until v1.807
     rows = json.loads((DATA_DIR / "models.json").read_text(encoding="utf-8"))["models"]
-    assert not any(key in row for row in rows for key in ("batch_price_cached_in", "batch_price_cache_write"))
+    # none to v1.806; from 9 v1.807 (row CACHE6b, tests/test_bundled_cache_prices.py) these four rows hold both
+    assert [row["id"] for row in rows if any(key in row for key in ("batch_price_cached_in", "batch_price_cache_write"))
+            ] == ["anthropic/claude-opus-5.5", "anthropic/claude-sonnet-5.5", "anthropic/claude-fable-5.1",
+                  "anthropic/claude-fable-5.2"]
 
 
 # --- 5.2 v1.806: a batch route's price ------------------------------------------------------------------------------
@@ -218,7 +222,8 @@ def test_design_4_1_and_5_2_state_v1_806():
                   "raises `ValueError` naming both fields", "so a batch cache price never stands alone",
                   "`dataclasses.asdict(model)` gains them as its last two keys",
                   "a fine-tune row takes neither from its base row",
-                  "the four untiered Anthropic rows gain both kinds in row CACHE6b"):
+                  # `gain both kinds in row CACHE6b` until v1.807 (row CACHE6b, 9 v1.807)
+                  "the four untiered Anthropic rows hold both kinds from v1.807 (9 v1.807, row CACHE6b)"):
         assert b41.count(words) == 1, words
     b52 = _bullet("- v1.806 batch cache prices (row CACHE6, part CACHE6a; 4.1 v1.806): ")
     assert b52.startswith(b52[:60]) and "amends v1.767's sentence" in b52
@@ -229,11 +234,12 @@ def test_design_4_1_and_5_2_state_v1_806():
 
 def test_the_changelog_line_and_the_status_clause():
     changelog = CHANGELOG.read_text(encoding="utf-8").splitlines()
-    assert changelog[-1].startswith("- v1.806 (2026-12-04): spec, code and tests (4.1, 5.2, row CACHE6, part CACHE6a). ")
-    assert changelog[-1].isascii() and len(changelog[-1].encode("utf-8")) <= 600
+    assert changelog[-2].startswith("- v1.806 (2026-12-04): spec, code and tests (4.1, 5.2, row CACHE6, part CACHE6a). ")
+    assert changelog[-2].isascii() and len(changelog[-2].encode("utf-8")) <= 600
     assert sum(line.startswith("- v1.806 ") for line in changelog) == 1
     status = DESIGN.read_text(encoding="utf-8").splitlines()[2]
-    assert status.startswith("Status: v1.806, 2026-12-04 (v1.806, spec, code and tests: a model with batch rates may "
-                             "hold a cache price when it states `batch_price_cached_in` or `batch_price_cache_write` "
-                             "beside it, the price a batch call's cached reads or cache writes pay (row CACHE6a); "
-                             "v1.805, ")
+    # it led the line at v1.806 and is second from v1.807 (row CACHE6b)
+    assert status.startswith("Status: v1.807, 2026-12-04 (v1.807, ")
+    assert status.count("(row CACHE6b); v1.806, spec, code and tests: a model with batch rates may hold a cache price "
+                        "when it states `batch_price_cached_in` or `batch_price_cache_write` beside it, the price a "
+                        "batch call's cached reads or cache writes pay (row CACHE6a); v1.805, ") == 1

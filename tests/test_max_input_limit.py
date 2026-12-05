@@ -104,7 +104,9 @@ def test_design_9_states_the_limit_right_after_v1_783():
                   "(`openai/gpt-6.1-terra`)",
                   "`Ultrafast costs 3 times the Standard rate through February 28, 2027, and 6 times the Standard rate "
                   "starting March 1, 2027 (Pacific time).`",
-                  "no packaged row prices a cache write (v1.587), a Fast call or an Ultrafast one",
+                  # `prices a cache write (v1.587), a Fast call` until v1.807 (row CACHE6b, 9 v1.807)
+                  "no packaged row priced a cache write until v1.807 (below), and none prices a Fast call or an "
+                  "Ultrafast one",
                   "Tests: tests/test_max_input_limit.py."):
         assert line.count(words) == 1, words
     head = line.split(" give no max-input figure", 1)[0].split("the other eight, ", 1)[1]
@@ -129,8 +131,8 @@ def test_v1_784s_clause_left_the_status_line_and_its_changelog_line_stays():
     # last from v1.788 (row T81) and left the line at v1.789, the sixth version since, so CHANGELOG.md alone keeps it
     status = DESIGN.read_text(encoding="utf-8").split("\n")[2]
     assert "; v1.784, " not in status and "(row DOC64)" not in status
-    assert status.endswith("(row BUDGET2d1); earlier versions are in CHANGELOG.md)") and "; v1.783, " not in status
+    assert status.endswith("(row DOC66); earlier versions are in CHANGELOG.md)") and "; v1.783, " not in status
     assert "; v1.779, " not in status and status.isascii()
     changelog = CHANGELOG.read_text(encoding="utf-8").splitlines()
-    assert changelog[-23].startswith("- v1.784 (2026-12-03): docs and tests (9, row DOC64). ")
-    assert changelog[-23].isascii() and len(changelog[-23].encode("utf-8")) <= 600
+    assert changelog[-24].startswith("- v1.784 (2026-12-03): docs and tests (9, row DOC64). ")
+    assert changelog[-24].isascii() and len(changelog[-24].encode("utf-8")) <= 600

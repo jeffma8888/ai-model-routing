@@ -171,7 +171,7 @@ def test_design_and_changelog_state_v1_783():
             "`openai/gpt-6.2-astra` at 8 and 40 and `openai/gpt-6.1-terra` at 1 and 5, ") not in status
     assert "so it has sixteen rows (row P3h)" not in status
     assert "; v1.782, " not in status and status.isascii()
-    assert status.endswith("(row BUDGET2d1); earlier versions are in CHANGELOG.md)") and "; v1.778, " not in status
+    assert status.endswith("(row DOC66); earlier versions are in CHANGELOG.md)") and "; v1.778, " not in status
     nine = design[design.index("\n## 9. "):design.index("\n## 10. ")]
     [data] = [x for x in nine.splitlines() if x.startswith("- v1.783 the `openai/gpt-6.2-astra` and "
                                                            "`openai/gpt-6.1-terra` rows ")]
@@ -199,18 +199,18 @@ def test_design_and_changelog_state_v1_783():
     assert nine.index("- v1.782 the `openai/gpt-6.2-sol` row ") < nine.index("- v1.783 the `openai/gpt-6.2-astra` ")
     assert nine.index("- v1.783 the `openai/gpt-6.2-astra` ") < nine.index("- `model_routing/data/priors.json`: ")
     changelog = CHANGELOG.read_text(encoding="utf-8").splitlines()
-    assert changelog[-24].startswith("- v1.783 (2026-12-03): data, docs and tests (9, row P3h). ")
-    assert changelog[-24].isascii() and len(changelog[-24].encode("utf-8")) <= 600
+    assert changelog[-25].startswith("- v1.783 (2026-12-03): data, docs and tests (9, row P3h). ")
+    assert changelog[-25].isascii() and len(changelog[-25].encode("utf-8")) <= 600
 
 
 def test_the_readme_is_v1_782s_but_for_the_v1_783_swaps():
-    from test_readme_trim import ADDED_V1_783, ADDED_V1_804, README_SHA256_V1_782, SWAPS_V1_783, without_v1_783
+    from test_readme_trim import ADDED_V1_783, ADDED_V1_804, ADDED_V1_807, README_SHA256_V1_782, SWAPS_V1_783, without_v1_783
     text = README.read_text(encoding="utf-8")
     old = without_v1_783(text)
     assert hashlib.sha256(old.encode("utf-8")).hexdigest() == README_SHA256_V1_782
     assert hashlib.sha256(text.encode("utf-8")).hexdigest() != README_SHA256_V1_782
     # from v1.804 (row BUDGET2d2) without_v1_783 takes out v1.804's paragraph on rate limits first
-    assert len(text.encode("utf-8")) - len(old.encode("utf-8")) - ADDED_V1_804 == ADDED_V1_783 == 609
+    assert len(text.encode("utf-8")) - len(old.encode("utf-8")) - ADDED_V1_804 - ADDED_V1_807 == ADDED_V1_783 == 609
     assert len(SWAPS_V1_783) == 7
     for _, new in SWAPS_V1_783:
         assert text.count(new) == 1, new

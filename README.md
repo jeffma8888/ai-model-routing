@@ -1327,6 +1327,12 @@ What ships in `model_routing/data/`: vendor list prices and context windows from
 
 Sources: [Terminal-Bench 4.0 on Vals](https://www.vals.ai/benchmarks/terminal-bench-4) (2026-10-27, one harness for every model), [GDPval-AA](https://artificialanalysis.ai/evaluations/gdpval-aa) (2026-10-28), [ARC-AGI-3 via BenchLM](https://benchlm.ai/benchmarks/arcagi3) (2026-10-29). Each price row in `models.json` cites its vendor page.
 
+Cache prices (a row's `price_cached_in` and `price_cache_write` in `models.json`, USD per 1M input tokens, price a cached read and a 5-minute cache write, and its `batch_price_cached_in` and `batch_price_cache_write` the same in a batch call; read from the Anthropic pricing page on 2026-12-04, the batch ones at its 50 percent batch discount; a call pays them only on the cache counts it reports, a 1-hour cache write, 2x the input price, is not priced, and a row with `price_tiers` holds none; see `DESIGN.md` 9):
+- claude-opus-5.5: cached reads 0.2 and cache writes 5, and in a batch call 0.1 and 2.5
+- claude-sonnet-5.5: cached reads 0.1 and cache writes 2.5, and in a batch call 0.05 and 1.25
+- claude-fable-5.1: cached reads 0.25 and cache writes 12.5, and in a batch call 0.125 and 6.25
+- claude-fable-5.2: cached reads 0.2 and cache writes 10, and in a batch call 0.1 and 5
+
 
 
 Pricing notes (a row's `price_tiers` in `models.json` prices a long-prompt tier whose page gives its rates; see Limitations):
