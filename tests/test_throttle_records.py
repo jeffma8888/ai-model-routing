@@ -8,6 +8,10 @@ raises: refused whole it writes exactly that one, refused after attempts that di
 records. Every reader of a log drops it, so each gives on a log with throttle records what it gives without them.
 Committed ahead of the code (v1.814 red commit): every test below that runs an executor under a limiter, reads
 `THROTTLE_RECORD_KEYS` or runs a reader on a log holding a throttle record fails on v1.813.
+From row T96 (review iter-715 should-fix 1, nits 1 and 2), tests only, two more of 7 v1.814's claims by behaviour: a
+monitor whose `record` raises writing the throttle record makes `.call` and `.call_pair` raise that exception in place
+of the `RateLimited`, the records it stored before kept, each `final` false; and a change to the raised refusal's
+`throttle_moves` after the raise leaves the record's moves as written, since the record holds copies.
 """
 
 from pathlib import Path
@@ -15,8 +19,8 @@ from pathlib import Path
 import pytest
 
 import model_routing
-from model_routing import (AllModelsFailed, Executor, FakeProvider, Policy, ProcedureResult, RateLimited, demo,
-                           delegation_follow, report)
+from model_routing import (AllModelsFailed, Executor, FakeProvider, Monitor, Policy, ProcedureResult, RateLimited,
+                           demo, delegation_follow, report)
 from model_routing import monitor as monitor_module
 from test_cache_miss import anomalies, run as run_monitor, stream, watched
 from test_call_delegated_pair import BRIEF as PAIR_BRIEF, decide
@@ -234,6 +238,82 @@ def test_a_refused_workflow_step_writes_its_record_under_its_own_call_id():
     assert (rec["task"], rec["call_id"], rec["attempts"]) == ("check", "id2", 0) and holds_its_keys(rec)
     assert rec["tags"]["workflow"] == extract["tags"]["workflow"] and rec["tags"]["workflow_run"] == "id0"
     assert caught.value.run.run_id == "id0" and caught.value.call_id == "id2"
+
+
+# --- 7 v1.814 by behaviour (row T96): the monitor's exception and the record's copies --------------------------------
+
+class LogDown(Exception):
+    """What `Failing` raises writing a throttle record, a type no part of the executor raises."""
+
+
+class Failing(Monitor):
+    """A monitor whose log write fails on a throttle record: it stores every other record and counts those tries."""
+
+    def __init__(self):
+        super().__init__()
+        self.tries = 0
+
+    def record(self, rec):
+        if "throttle_event" in rec:
+            self.tries += 1
+            raise LogDown("the log is full")
+        super().record(rec)
+
+
+def test_an_exception_the_monitor_raises_writing_the_record_reaches_the_caller_of_call_in_place_of_rate_limited():
+    executor, provider, log = _executor(_all_refused())
+    executor.monitor = failing = Failing()
+    with pytest.raises(LogDown):
+        executor.call("b", MESSAGES, prompt_tokens=SIZE)
+    assert (failing.tries, failing.records, provider.calls, log.records) == (1, [], [], [])
+
+    limiter = _limiter({"f/a": {"rpm_limit": 1}, "f/c": {"rpm_limit": 1}})
+    limiter.reserve("f/a", 0)
+    limiter.reserve("f/c", 0)
+    executor, provider, log = _executor(limiter, {"f/a": _ok, "f/b": _fail, "f/c": _ok})
+    executor.monitor = failing = Failing()
+    with pytest.raises(LogDown):
+        executor.call("o", MESSAGES, prompt_tokens=SIZE)
+    [error] = failing.records
+    assert (error["model"], error["outcome"], error["final"], error["call_id"]) == ("f/b", "error", False, "c0")
+    assert failing.tries == 1 and [model for model, _ in provider.calls] == ["f/b"]
+
+
+def test_an_exception_the_monitor_raises_writing_the_record_reaches_the_caller_of_call_pair_in_place_of_rate_limited():
+    lim = pair_limiter({"r/strong": {"rpm_limit": 1}, "r/good": {"rpm_limit": 1}}, batch_share=0)
+    ex, monitor = pair_executor(lim, pair_router(batchable=True))
+    ex.monitor = failing = Failing()
+    calls = []
+    with pytest.raises(LogDown):
+        ex.call_pair("t", PAIR_ROOTS, PAIR_LEAVES, PAIR_MESSAGES, harness(calls))
+    assert (failing.tries, failing.records, calls, monitor.records) == (1, [], [], [])
+
+    lim = pair_limiter({"r/good": {"rpm_limit": 1}})
+    lim.reserve("r/good", 0)
+    ex, monitor = pair_executor(lim)
+    ex.monitor = failing = Failing()
+    with pytest.raises(LogDown):
+        ex.call_pair("t", PAIR_ROOTS, PAIR_LEAVES, PAIR_MESSAGES, harness([], {FIRST: "outage", SECOND: "outage"}))
+    assert [(r["model"], r["outcome"], r["final"]) for r in failing.records] == [
+        (FIRST, "error", False), (SECOND, "error", False)]
+    assert failing.tries == 1 and {r["call_id"] for r in failing.records} == {"call-0"}
+
+
+def test_a_change_to_the_raised_refusal_s_moves_leaves_the_record_s_as_written():
+    executor, provider, log = _executor(_all_refused())
+    with pytest.raises(RateLimited) as called:
+        executor.call("b", MESSAGES, prompt_tokens=SIZE)
+    lim = pair_limiter({"r/strong": {"rpm_limit": 1}, "r/good": {"rpm_limit": 1}}, batch_share=0)
+    ex, monitor = pair_executor(lim, pair_router(batchable=True))
+    with pytest.raises(RateLimited) as paired:
+        ex.call_pair("t", PAIR_ROOTS, PAIR_LEAVES, PAIR_MESSAGES, harness([]))
+    for refusal, [rec] in ((called.value, log.records), (paired.value, monitor.records)):
+        written = [dict(move) for move in rec["throttle_moves"]]
+        assert written == [dict(move) for move in refusal.throttle_moves] and len(written) >= 2
+        for move in refusal.throttle_moves:
+            move["model"], move["limit"], move["seen"] = "x/changed", "tpm_limit", True
+        assert rec["throttle_moves"] == written
+        assert all(move["model"] == "x/changed" for move in refusal.throttle_moves)
 
 
 # --- 8.1 v1.814: every reader passes throttle records by -------------------------------------------------------------
