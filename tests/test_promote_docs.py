@@ -90,9 +90,11 @@ def bound(n, b, c, margin=0.03):
 def test_the_paragraph_follows_the_two_on_budgets_and_precedes_the_one_on_threads():
     body = production()
     at = body.index("\n\n" + OPENING)
-    assert body.index("\n\n" + LAST_BUDGET) < at
+    # from v1.804 (row BUDGET2d2) the one on rate limits comes between (tests/test_rate_limit_readme.py)
+    rate = body.index("\n\nA `RateLimiter(limits, batch_share=0.5, window_s=60.0)`, ")
+    assert body.index("\n\n" + LAST_BUDGET) < rate < at and body.count("\n\n", rate + 2, at) == 0
     # v1.673 (row PROD1ibbba): the second on budgets is a pointer paragraph that ends with its pointer
-    assert body[:at].rstrip().endswith("(`DESIGN.md` 4.6, 7, 8.1, 8.3, 10 and 11).")
+    assert body[:rate].rstrip().endswith("(`DESIGN.md` 4.6, 7, 8.1, 8.3, 10 and 11).")
     assert body.index(DEMO) > at and body.index(CALIBRATE) > body.index(DEMO)
     assert body.index(PROMOTE) > body.index(CALIBRATE) and body.index(AFTER) > body.index(PROMOTE)
     # review iter-454 should-fix 3: the last sentence says the hold is the point and nothing was switched;

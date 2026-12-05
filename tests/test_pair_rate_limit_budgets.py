@@ -167,16 +167,16 @@ def test_design_changelog_and_status_state_v1_800():
         assert last.count(said) == 1, said
     assert len(last.encode("utf-8")) <= 3_000 and last.isascii()
     status = design.split("\n")[2]
-    assert status.startswith("Status: v1.803, 2026-12-04 (v1.803, ")  # from v1.801 (row DOC65) its clause second
+    assert status.startswith("Status: v1.804, 2026-12-04 (v1.804, ")  # from v1.801 (row DOC65) its clause second
     assert status.count("(row DOC65); v1.800, docs and tests: DESIGN 7 states that under a `rate_limiter` a pair "
                         "route meets a budget as `.call` does, ") == 1
-    assert status.count("(row T89); v1.799, spec, code and tests: ") == 1
-    assert status.endswith("(row BUDGET2c3c); earlier versions are in CHANGELOG.md)") and status.isascii()
+    assert status.count("(row T89); v1.799, spec, code and tests: ") == 0  # v1.799's clause left the line at v1.804
+    assert status.endswith("(row T89); earlier versions are in CHANGELOG.md)") and status.isascii()
     assert "(row BUDGET2c2b)" not in status  # v1.795's clause left the line at v1.800
     changelog = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")
-    assert changelog[-4].startswith("- v1.800 (2026-12-04): docs and tests (7, row T89). DESIGN 7 states for a pair "
+    assert changelog[-5].startswith("- v1.800 (2026-12-04): docs and tests (7, row T89). DESIGN 7 states for a pair "
                                     "route under a `rate_limiter` and a budget what v1.799 does: ")
-    assert changelog[-4].endswith(" No code behaviour, route, decision, record, README transcript or evidence file "
+    assert changelog[-5].endswith(" No code behaviour, route, decision, record, README transcript or evidence file "
                                   "changes.")
-    assert len(changelog[-4].encode("utf-8")) <= 600 and changelog[-4].isascii()
-    assert changelog[-5].startswith("- v1.799 (2026-12-04): ")
+    assert len(changelog[-5].encode("utf-8")) <= 600 and changelog[-5].isascii()
+    assert changelog[-6].startswith("- v1.799 (2026-12-04): ")

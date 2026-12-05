@@ -337,9 +337,9 @@ def test_design_changelog_and_status_state_v1_792():
     assert [r.split(" | ")[0] for r in rows[at + 1:at + 4]] == ["| `throttled`", "| `throttle_moves`",
                                                                 "| `prompt_tokens`"]
     status = design.split("\n")[2]
-    assert status.startswith("Status: v1.803, 2026-12-04 (v1.803, ")
+    assert status.startswith("Status: v1.804, 2026-12-04 (v1.804, ")
     # v1.792's clause left the line at v1.797 (row BUDGET2c3a), its CHANGELOG line staying
     assert status.count("v1.792, spec, code and tests: `Executor` gains a keyword-only `rate_limiter`, ") == 0
-    assert status.endswith("(row BUDGET2c3c); earlier versions are in CHANGELOG.md)")  # the oldest clause kept ends it
-    last = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")[-12]  # v1.793 to v1.803 follow
+    assert status.endswith("(row T89); earlier versions are in CHANGELOG.md)")  # the oldest clause kept ends it
+    last = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")[-13]  # v1.793 to v1.804 follow
     assert last.startswith("- v1.792 (2026-12-04): spec, code and tests (7, 8.1, row BUDGET2c, part BUDGET2c1). ")

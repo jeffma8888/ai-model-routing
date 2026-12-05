@@ -25,7 +25,7 @@ from model_routing.cli import _candidate_table
 from test_output_reread_share import TASK, decide, plain_router
 from test_output_reread_share_cli import TEXT_KEYS, delegate_args, delegate_files  # noqa: F401  (a fixture)
 from test_readme_production import PRODUCTION, PRODUCTION_CAP, cap_problems, paragraphs, size
-from test_readme_trim import (ADDED_V1_762, ADDED_V1_771, BATCH_LEAD, DEPTH_LEAD, FOLLOW_LEAD, LATER, PAIR_LEAD, README_SHA256_V1_761,
+from test_readme_trim import (ADDED_V1_762, ADDED_V1_771, ADDED_V1_804, BATCH_LEAD, DEPTH_LEAD, FOLLOW_LEAD, LATER, PAIR_LEAD, README_SHA256_V1_761,
                               without_later, without_v1_762, without_v1_765)
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -181,8 +181,9 @@ def test_readme_states_the_cap_once_between_the_pair_and_follow_paragraphs():
     assert SENTENCE.isascii() and "\u2014" not in SENTENCE and "\u2013" not in SENTENCE and "v1." not in SENTENCE
     for name in ('`"max_delegation_depth"`', "`depth=N`", "`delegate --depth N`", "`decide_delegation`", "`depth_cap`"):
         assert SENTENCE.count(name) == 1, name
-    # from v1.771 (row BATCH1g) the paragraph on a batchable task is the fifteenth entry
-    assert LATER[-2] == (DEPTH_LEAD, ADDED_V1_762) and LATER[-1] == (BATCH_LEAD, ADDED_V1_771) and len(LATER) == 15
+    # from v1.771 (row BATCH1g) the paragraph on a batchable task is the fifteenth entry, and from v1.804
+    # (row BUDGET2d2) the one on rate limits the sixteenth
+    assert LATER[-3] == (DEPTH_LEAD, ADDED_V1_762) and LATER[-2] == (BATCH_LEAD, ADDED_V1_771) and len(LATER) == 16
 
 
 def test_the_section_takes_the_paragraph_under_its_cap_and_less_later_keeps_its_bytes():
@@ -191,11 +192,11 @@ def test_the_section_takes_the_paragraph_under_its_cap_and_less_later_keeps_its_
     # (row BATCH1g) less the paragraph on a batchable task, which without_v1_765 takes out
     before = without_v1_765(text).replace(SENTENCE + "\n\n", "", 1)
     assert before != text
-    assert size(text, PRODUCTION) == SECTION_V1_761 + ADDED_V1_762 + ADDED_V1_771 == 27_603 <= PRODUCTION_CAP == 30_000
+    assert size(text, PRODUCTION) == SECTION_V1_761 + ADDED_V1_762 + ADDED_V1_771 + ADDED_V1_804 == 28_809 <= PRODUCTION_CAP == 30_000
     assert size(before, PRODUCTION) == SECTION_V1_761
     assert without_v1_762(text) == before  # review iter-634 should-fix 1: v1.761's README, byte for byte
     assert hashlib.sha256(before.encode("utf-8")).hexdigest() == README_SHA256_V1_761
-    assert PRODUCTION_CAP - size(text, PRODUCTION) == 2_397 and cap_problems(text, PRODUCTION_CAP, PRODUCTION) == []  # 3,031 until v1.771
+    assert PRODUCTION_CAP - size(text, PRODUCTION) == 1_191 and cap_problems(text, PRODUCTION_CAP, PRODUCTION) == []  # 3,031 until v1.771, 2,397 until v1.804
     assert size(without_later(text), PRODUCTION) == WITHOUT_LATER_V1_761 == 18_426
 
 
@@ -239,6 +240,6 @@ def test_design_states_v1_762_in_13_5_13_7_and_5_2_and_the_changelog_once():
     # at v1.763 (row DEL4) its clause was second, right after v1.763's; v1.764, v1.765 and v1.766 each put theirs above it;
     # at v1.766 (row DOC63) it ended the line, and from v1.767 (row BATCH1b) it has left it for CHANGELOG.md alone;
     # from v1.768 (row BATCH1d) v1.764's clause (row T65) ends the line
-    assert status.startswith("Status: v1.803, 2026-12-04 (v1.803, ")
+    assert status.startswith("Status: v1.804, 2026-12-04 (v1.804, ")
     assert "v1.762, spec, code, docs and tests: " not in status and "; v1.761, " not in status
-    assert status.endswith("(row BUDGET2c3c); earlier versions are in CHANGELOG.md)")
+    assert status.endswith("(row T89); earlier versions are in CHANGELOG.md)")

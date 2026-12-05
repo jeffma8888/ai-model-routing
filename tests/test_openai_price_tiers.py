@@ -144,25 +144,25 @@ def test_design_and_changelog_state_v1_774():
 def test_without_v1_774_puts_back_v1_773s_readme():
     import hashlib
 
-    from test_readme_trim import ADDED_V1_774, ADDED_V1_776, ADDED_V1_781, ADDED_V1_782, ADDED_V1_783, README_SHA256_V1_773, without_v1_774
+    from test_readme_trim import ADDED_V1_774, ADDED_V1_776, ADDED_V1_781, ADDED_V1_782, ADDED_V1_783, ADDED_V1_804, README_SHA256_V1_773, without_v1_774
     text = (ROOT / "README.md").read_text(encoding="utf-8")
     old = without_v1_774(text)
     assert hashlib.sha256(old.encode("utf-8")).hexdigest() == README_SHA256_V1_773
     # from v1.776 (row PRICE2b) without_v1_774 takes out v1.776's two notes first
-    assert len(text.encode("utf-8")) - len(old.encode("utf-8")) == ADDED_V1_774 + ADDED_V1_776 + ADDED_V1_781 + ADDED_V1_782 + ADDED_V1_783 and ADDED_V1_774 > 0
+    assert len(text.encode("utf-8")) - len(old.encode("utf-8")) == ADDED_V1_774 + ADDED_V1_776 + ADDED_V1_781 + ADDED_V1_782 + ADDED_V1_783 + ADDED_V1_804 and ADDED_V1_774 > 0
 
 
 def test_without_v1_776_puts_back_v1_775s_readme():
     import hashlib
 
-    from test_readme_trim import ADDED_V1_776, ADDED_V1_781, ADDED_V1_782, ADDED_V1_783, NOTE_V1_774, README_SHA256_V1_775, without_v1_776
+    from test_readme_trim import ADDED_V1_776, ADDED_V1_781, ADDED_V1_782, ADDED_V1_783, ADDED_V1_804, NOTE_V1_774, README_SHA256_V1_775, without_v1_776
     text = (ROOT / "README.md").read_text(encoding="utf-8")
     old = without_v1_776(text)
     assert hashlib.sha256(old.encode("utf-8")).hexdigest() == README_SHA256_V1_775
     # two notes, each a line and a blank line: "- gpt-6.1-sol: " and "- gpt-6-luna: ", the shared words, the rates
     by_hand = (len("- gpt-6.1-sol: ") + len(NOTE_V1_774) + len("4 in and 15 out") + 2
                + len("- gpt-6-luna: ") + len(NOTE_V1_774) + len("0.2 in and 0.75 out") + 2)
-    assert len(text.encode("utf-8")) - len(old.encode("utf-8")) - ADDED_V1_781 - ADDED_V1_782 - ADDED_V1_783 == ADDED_V1_776 == by_hand  # v1.781 (row P3f)
+    assert len(text.encode("utf-8")) - len(old.encode("utf-8")) - ADDED_V1_781 - ADDED_V1_782 - ADDED_V1_783 - ADDED_V1_804 == ADDED_V1_776 == by_hand  # v1.781 (row P3f)
 
 
 def test_design_and_changelog_state_v1_776():
@@ -184,14 +184,14 @@ def test_design_and_changelog_state_v1_776():
     assert bullet.isascii() and "\u2014" not in bullet and "\u2013" not in bullet
     status = lines[2]
     # from v1.777 (row P3d) its clause is second, right after v1.777's
-    assert status.startswith("Status: v1.803, 2026-12-04 (v1.803, ")
+    assert status.startswith("Status: v1.804, 2026-12-04 (v1.804, ")
     assert "; v1.776, " not in status  # its clause left the line at v1.781 (row P3f), five later versions before it
-    assert status.endswith("(row BUDGET2c3c); earlier versions are in CHANGELOG.md)")  # v1.775's left it at v1.780
+    assert status.endswith("(row T89); earlier versions are in CHANGELOG.md)")  # v1.775's left it at v1.780
     assert "; v1.775, " not in status and len(status.encode("utf-8")) <= 6_000
     changelog = (ROOT / "CHANGELOG.md").read_text(encoding="utf-8").splitlines()
-    assert changelog[-28].startswith("- v1.776 (2026-12-02): data, docs and tests (9, row PRICE2, part PRICE2b, the last "
+    assert changelog[-29].startswith("- v1.776 (2026-12-02): data, docs and tests (9, row PRICE2, part PRICE2b, the last "
                                     "part of PRICE2). ")
-    assert changelog[-29].startswith("- v1.775 (") and sum(x.startswith("- v1.776 (") for x in changelog) == 1
+    assert changelog[-30].startswith("- v1.775 (") and sum(x.startswith("- v1.776 (") for x in changelog) == 1
     for words in ("(4 and 15, 0.2 and 0.75)", "read on 2026-12-02", "so no registry-pair number moves"):
-        assert changelog[-28].count(words) == 1, words
-    assert changelog[-28].isascii() and len(changelog[-28].encode("utf-8")) <= 600
+        assert changelog[-29].count(words) == 1, words
+    assert changelog[-29].isascii() and len(changelog[-29].encode("utf-8")) <= 600

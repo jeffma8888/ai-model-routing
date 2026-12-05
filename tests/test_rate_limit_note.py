@@ -128,7 +128,8 @@ def test_design_4_6_states_the_limits_as_shipped():
     assert v1_786.count("the executor reserving each attempt and moving a refused one to the next route entry, "
                         "`throttled` then on the call's later attempt records (row BUDGET2c; restated at v1.803, row "
                         "DOC66), which 7 v1.792 begins for `.call` and v1.799 ends, "
-                        "every call method then running under a limiter; README (row BUDGET2d2); "
+                        "every call method then running under a limiter; README (row BUDGET2d2), which v1.804 adds "
+                        "(below); "
                         "`research/production-lessons.md`'s Grab line, which said the library had no rate limit, true "
                         "of `select`, and of the executor until 7 v1.792, restated at v1.802 (below; row BUDGET2d1). "
                         "A reservation counts the tokens it states, ") == 1
@@ -136,12 +137,14 @@ def test_design_4_6_states_the_limits_as_shipped():
                  "begins", "(row BUDGET2d)", "with `throttled` in its record", "each later record of the call carrying",
                  "it reads the limits from a registry row's", "and an attempt it refuses moves"):
         assert gone not in four6, gone
-    # the v1.802 sub-bullet follows v1.796's, and v1.803's (row DOC66) follows it and ends 4.6
+    # the v1.802 sub-bullet follows v1.796's, and v1.803's (row DOC66) follows it, ending 4.6 until v1.804's (row
+    # BUDGET2d2) followed it
     at = [i for i, x in enumerate(lines) if x.startswith("  - v1.802 the note (row BUDGET2d1, the first part of row ")]
     assert len(at) == 1 and lines[at[0] - 1].startswith("  - v1.796 share, sums and tests (row BUDGET2c2c")
     mine = lines[at[0]]
     assert lines[at[0] + 1].startswith("  - v1.803 each call path (row DOC66, ")
-    assert all(not x.strip() for x in lines[at[0] + 2:])
+    assert lines[at[0] + 2].startswith("  - v1.804 README (row BUDGET2d2, ")
+    assert all(not x.strip() for x in lines[at[0] + 3:])
     for said in ("drops \"but no rate limit\" and its planned change, which moved batch work \"to the next route that "
                  "clears the bar\", and states what the library does (restated at v1.803, below; row DOC66): ",
                  "and from v1.789 `RateLimiter.from_registry` builds one from a registry's `rpm_limit` and "
@@ -164,23 +167,23 @@ def test_design_4_6_states_the_limits_as_shipped():
 def test_design_changelog_and_status_state_v1_802():
     design = DESIGN.read_text(encoding="utf-8")
     status = design.split("\n")[2]
-    assert status.startswith("Status: v1.803, 2026-12-04 (v1.803, ")  # from v1.803 (row DOC66) its clause second
+    assert status.startswith("Status: v1.804, 2026-12-04 (v1.804, ")  # from v1.803 (row DOC66) its clause second
     assert status.count("(row DOC66); v1.802, docs and tests: `research/production-lessons.md`'s "
                              "Grab line states the shipped rate limits, `RateLimiter`, the registry's `rpm_limit` and "
                              "`tpm_limit` and the executor's throttled moves, where it said the library had no rate "
                              "limit, and DESIGN 4.6's two Not-in-this-version clauses state them as shipped (row "
                              "BUDGET2d1); v1.801, docs and tests: ") == 1
-    # v1.797's clause left the line at v1.802 and v1.798's at v1.803 (row DOC66), so v1.799's ends it
+    # v1.797's clause left the line at v1.802, v1.798's at v1.803 (row DOC66) and v1.799's at v1.804 (row
+    # BUDGET2d2), so v1.800's ends it
     assert "v1.797, spec, code and tests: " not in status and status.isascii()
-    assert "v1.798, spec, code and tests: " not in status
-    assert status.endswith("so no call method is refused under a limiter (row BUDGET2c3c); earlier versions are in "
-                           "CHANGELOG.md)")
+    assert "v1.798, spec, code and tests: " not in status and "v1.799, spec, code and tests: " not in status
+    assert status.endswith("(row T89); earlier versions are in CHANGELOG.md)")
     changelog = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")
-    assert changelog[-2].startswith("- v1.802 (2026-12-04): docs and tests (4.6, row BUDGET2d, part BUDGET2d1). "
+    assert changelog[-3].startswith("- v1.802 (2026-12-04): docs and tests (4.6, row BUDGET2d, part BUDGET2d1). "
                                     "`research/production-lessons.md`'s Grab `In this library` line drops "
                                     "\"but no rate limit\" and its planned change ")
-    assert changelog[-2].endswith(" No code behaviour, route, decision, record, README byte or evidence file changes.")
-    assert len(changelog[-2].encode("utf-8")) <= 600 and changelog[-2].isascii()
+    assert changelog[-3].endswith(" No code behaviour, route, decision, record, README byte or evidence file changes.")
+    assert len(changelog[-3].encode("utf-8")) <= 600 and changelog[-3].isascii()
 
 
 # --- 4.6 v1.803 (row DOC66): each fact the restated words state, checked by a run -------------------------------------
@@ -289,16 +292,17 @@ def test_design_4_6_v1_803_states_each_call_path():
 def test_design_changelog_and_status_state_v1_803():
     design = DESIGN.read_text(encoding="utf-8")
     status = design.split("\n")[2]
-    assert status.startswith("Status: v1.803, 2026-12-04 (v1.803, docs and tests: `research/production-lessons.md`'s "
-                             "Grab line and DESIGN 4.6 say what each call path does under the limiter, `throttled` on "
-                             "later attempt records alone, a procedure's refused model call raised into its `fn`, a "
-                             "row's limits read by `RateLimiter.from_registry` alone and one request of each side "
-                             "counted per pair run (row DOC66); v1.802, docs and tests: ")
-    assert status.count("; v1.") == 4 and status.isascii()  # five clauses, v1.803 to v1.799
+    assert status.startswith("Status: v1.804, 2026-12-04 (v1.804, ")  # from v1.804 (row BUDGET2d2) its clause second
+    assert status.count("(row BUDGET2d2); v1.803, docs and tests: `research/production-lessons.md`'s "
+                        "Grab line and DESIGN 4.6 say what each call path does under the limiter, `throttled` on "
+                        "later attempt records alone, a procedure's refused model call raised into its `fn`, a "
+                        "row's limits read by `RateLimiter.from_registry` alone and one request of each side "
+                        "counted per pair run (row DOC66); v1.802, docs and tests: ") == 1
+    assert status.count("; v1.") == 4 and status.isascii()  # five clauses, v1.804 to v1.800
     changelog = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")
-    assert changelog[-1].startswith("- v1.803 (2026-12-04): docs and tests (4.6, row DOC66, review iter-697 should-fix "
+    assert changelog[-2].startswith("- v1.803 (2026-12-04): docs and tests (4.6, row DOC66, review iter-697 should-fix "
                                     "1 and 2, nits 1, 2 and 4). `research/production-lessons.md`'s Grab line and "
                                     "DESIGN 4.6's v1.786 clause and v1.802 sub-bullet say `throttled` is on later "
                                     "attempt records alone, a workflow's per step, ")
-    assert changelog[-1].endswith(" No code behaviour, route, decision, record, README byte or evidence file changes.")
-    assert len(changelog[-1].encode("utf-8")) <= 600 and changelog[-1].isascii()
+    assert changelog[-2].endswith(" No code behaviour, route, decision, record, README byte or evidence file changes.")
+    assert len(changelog[-2].encode("utf-8")) <= 600 and changelog[-2].isascii()
