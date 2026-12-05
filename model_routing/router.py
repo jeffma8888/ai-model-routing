@@ -11,7 +11,7 @@ from typing import Dict, Iterable, List, Mapping, Optional, Sequence, Tuple, Uni
 
 from .priors import Priors
 from .procedures import Procedure
-from .registry import Model, Registry, _batch_prices, _tier_prices
+from .registry import Model, Registry, _batch_prices, _cache_prices, _tier_prices
 from .stats import Stats, WorkflowCandidate, wilson_lower_bound, workflow_candidates
 from .tasks import Cascade, Task, Workflow, is_slice_name
 
@@ -208,14 +208,16 @@ def _breakdown(model, size_in: int, size_out: int, cached: int, write: int,
     an unknown cache price read as the input price, so the parts' ``math.fsum`` is the
     ``list_cost`` that 5.3 orders by within a relative 1e-12. ``per_item`` False gives a whole
     call's parts, as a cascade's legs and a procedure's model call are priced (5.2 v1.591). ``batch`` True gives
-    a model with batch rates its parts at them, every input part at ``batch_price_in`` (5.2 v1.767).
+    a model with batch rates its parts at them (5.2 v1.767), its cached reads and cache writes at its batch cache
+    prices, each ``batch_price_in`` when ``None`` (5.2 v1.806).
     """
-    if batch and model.batch_price_in is not None:  # such a model holds no cache price
+    if batch and model.batch_price_in is not None:
         price_in, price_out = _batch_prices(model, size_in)  # its tier's from 4.1 v1.779
     else:
         price_in, price_out = _tier_prices(model, size_in)
-    read = price_in if model.price_cached_in is None else model.price_cached_in
-    written = price_in if model.price_cache_write is None else model.price_cache_write
+    read, written = _cache_prices(model, batch)  # 4.1 v1.806
+    read = price_in if read is None else read
+    written = price_in if written is None else written
     per = 1_000_000 * (model.items_per_call if per_item else 1)
     return ((size_in - cached - write) * price_in / per, cached * read / per,
             write * written / per, size_out * price_out / per)

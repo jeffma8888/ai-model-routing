@@ -21,6 +21,9 @@ _HOUR_KEYS = ("usd_per_hour", "tokens_per_hour_in", "tokens_per_hour_out", "util
               "input_cost_share")
 _CACHE_PRICES = ("price_cached_in", "price_cache_write")
 _BATCH_PRICES = ("batch_price_in", "batch_price_out")  # DESIGN 4.1 v1.765
+# DESIGN 4.1 v1.806: each batch cache price, the cache price it goes with and the tokens it prices
+_BATCH_CACHE_PRICES = (("batch_price_cached_in", "price_cached_in", "cached reads"),
+                       ("batch_price_cache_write", "price_cache_write", "cache writes"))
 _RATE_LIMITS = ("rpm_limit", "tpm_limit")  # DESIGN 4.1 v1.789
 _MAX_RATE_LIMIT = 2 ** 53  # budget.MAX_RATE_LIMIT, so a limiter built from a model never refuses it (4.6 v1.787)
 
@@ -135,6 +138,15 @@ def _batch_prices(model, input_tokens) -> Tuple[float, float]:
         if input_tokens > tier.above_input_tokens:
             price_in, price_out = tier.batch_price_in, tier.batch_price_out
     return price_in, price_out
+
+
+def _cache_prices(model, batch: bool) -> Tuple[Optional[float], Optional[float]]:
+    """The cached-read and cache-write prices of one call, each None when the model states none: on a batch call of a
+    model with batch rates its batch cache prices, else its cache prices (DESIGN 4.1 v1.806). ``Model.cost`` and the
+    router's breakdown read them."""
+    if batch and model.batch_price_in is not None:
+        return model.batch_price_cached_in, model.batch_price_cache_write
+    return model.price_cached_in, model.price_cache_write
 
 
 @dataclass(frozen=True)
@@ -280,6 +292,8 @@ class Model:
     rpm_limit: Optional[int] = None  # DESIGN 4.1 v1.789
     tpm_limit: Optional[int] = None
     max_input_tokens: Optional[int] = None  # DESIGN 4.1 v1.805
+    batch_price_cached_in: Optional[float] = None  # DESIGN 4.1 v1.806
+    batch_price_cache_write: Optional[float] = None
 
     def __post_init__(self):
         if not isinstance(self.pricing_basis, str) or self.pricing_basis not in _PRICING_BASES:
@@ -346,12 +360,26 @@ class Model:
                 finite = False
             if not finite:
                 raise ValueError(f"{name} must be None or a finite number >= 0, got {value!r}")
-            if self.price_cached_in is not None or self.price_cache_write is not None:
-                raise ValueError(f"a model with a cache price takes no {name} in this version: whether a "
-                                 "cache price applies on top of a batch rate is not stated")  # DESIGN 4.1 v1.766
             if self.pricing_basis == "self_hosted":
                 raise ValueError(f"a self_hosted model takes no {name}: its hour costs the same whenever a "
                                  "call is answered")
+            object.__setattr__(self, name, float(value))
+        for name, cache, kind in _BATCH_CACHE_PRICES:  # DESIGN 4.1 v1.806
+            value = getattr(self, name)
+            if value is None:
+                if self.batch_price_in is not None and getattr(self, cache) is not None:
+                    raise ValueError(f"a model with batch rates and {cache} states {name} too: what a batch call "
+                                     f"pays for its {kind} is not otherwise stated")
+                continue
+            try:
+                finite = _is_price(value)
+            except OverflowError:  # an int too large for a float
+                finite = False
+            if not finite:
+                raise ValueError(f"{name} must be None or a finite number >= 0, got {value!r}")
+            if getattr(self, cache) is None or self.batch_price_in is None:
+                raise ValueError(f"{name} needs {cache} and batch rates, got {cache}={getattr(self, cache)!r} and "
+                                 f"batch_price_in={self.batch_price_in!r}")
             object.__setattr__(self, name, float(value))
         variant = self.variant
         if variant is not None:  # DESIGN 4.1 v1.572; an id without a variant is v1.571's
@@ -448,12 +476,13 @@ class Model:
         priced at ``price_cached_in`` and ``price_cache_write``, each the input price when
         ``None``, and with both counts 0 the cost is v1.586's bit for bit (DESIGN 4.1 v1.587).
         With ``batch=True`` a model with batch rates pays them on every token, its cached reads and
-        writes at ``batch_price_in``, and one without keeps its standard rates (DESIGN 4.1 v1.765); a tiered
-        model pays the batch rates of the call's tier (4.1 v1.779).
+        writes at ``batch_price_cached_in`` and ``batch_price_cache_write``, each ``batch_price_in`` when ``None``
+        (DESIGN 4.1 v1.806), and one without keeps its standard rates (4.1 v1.765); a tiered model pays the batch
+        rates of the call's tier (4.1 v1.779).
         """
         if type(batch) is not bool:
             raise ValueError(f"batch must be a bool, got {batch!r}")
-        if batch and self.batch_price_in is not None:  # such a model holds no cache price
+        if batch and self.batch_price_in is not None:  # its cache prices are its batch ones (4.1 v1.806)
             price_in, price_out = _batch_prices(self, input_tokens)  # its tier's from v1.779
         else:
             price_in, price_out = _tier_prices(self, input_tokens)
@@ -468,8 +497,9 @@ class Model:
             raise ValueError(f"cached_input_tokens {cached_input_tokens} plus cache_write_tokens "
                              f"{cache_write_tokens} is over input_tokens {input_tokens}, which counts "
                              "every input token of the call")
-        read = price_in if self.price_cached_in is None else self.price_cached_in
-        write = price_in if self.price_cache_write is None else self.price_cache_write
+        read, write = _cache_prices(self, batch)  # DESIGN 4.1 v1.806
+        read = price_in if read is None else read
+        write = price_in if write is None else write
         uncached = input_tokens - cached_input_tokens - cache_write_tokens
         return (uncached * price_in + cached_input_tokens * read + cache_write_tokens * write
                 + output_tokens * price_out) / 1_000_000
@@ -684,6 +714,8 @@ class Registry:
                     rpm_limit=row.get("rpm_limit"),  # DESIGN 4.1 v1.789: as is, so "100" raises
                     tpm_limit=row.get("tpm_limit"),
                     max_input_tokens=row.get("max_input_tokens"),  # DESIGN 4.1 v1.805: as is, so "922000" raises
+                    batch_price_cached_in=row.get("batch_price_cached_in"),  # DESIGN 4.1 v1.806: as is, so "0.1" raises
+                    batch_price_cache_write=row.get("batch_price_cache_write"),
                 )
                 if "@" in base.id:
                     raise ValueError("a row id must not hold '@', which joins a model and "
