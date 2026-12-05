@@ -173,7 +173,8 @@ class Executor:
     ``harness`` reserves as a plain entry does, from v1.798 each step of a ``.call_workflow`` run reserves at
     that step's own bound, a step whose last entry tried is refused raising its ``RateLimited`` with the run so
     far as ``.run``, and from v1.799 each pair of a ``.call_pair`` call, or of a ``.call_delegated`` hand-off
-    given a ``harness``, reserves its root and then its leaf at the side sizes its ledger hold reads; and
+    given a ``harness``, reserves its root and then its leaf at the side sizes its ledger hold reads, from
+    v1.816 both or neither in one :meth:`RateLimiter.reserve_all`; and
     from v1.812 a provider call that raises a ``ProviderError`` whose ``status`` is 429 closes the model it
     called in the limiter for the error's ``retry_after`` or the limiter's ``close_s``, capped at its
     ``max_close_s``, so later calls meet it as a refusal until the close ends, while a pair's harness error
@@ -392,7 +393,8 @@ class Executor:
         counts, each an int >= 0 that is not a bool. Under a ``rate_limiter`` each pair reserves its root and then
         its leaf, each at that side's input and output tokens in the hold's estimate, batch when the task is
         ``batchable``, before its hold and its harness call, a refused side moving the call to the next pair and
-        the last pair tried refused raising :class:`RateLimited` (DESIGN 7 v1.799).
+        the last pair tried refused raising :class:`RateLimited` (DESIGN 7 v1.799). From v1.816 both sides reserve
+        in one :meth:`RateLimiter.reserve_all`, so a refused pair counts nothing in either window (DESIGN 7 v1.816).
         """
         if not callable(harness):
             raise ValueError(f"harness must be a callable, got {type(harness).__name__}")
@@ -435,10 +437,7 @@ class Executor:
             root, leaf = sides[entry]
             sizes = self._pair_sizes(task, entry)
             if throttle is not None:  # DESIGN 7 v1.799: the root, then the leaf, before the hold and the harness
-                for side, (tokens_in, tokens_out) in zip((root, leaf), sizes):
-                    limited = self._reserve(entry, side, throttle, tokens_in + tokens_out)
-                    if limited is not None:
-                        break  # a leaf refused after its root leaves the root's reservation counted
+                limited = self._reserve_pair(entry, (root, leaf), sizes, throttle)  # both or neither (v1.816)
                 if limited is not None:
                     continue
             hold = None
@@ -1099,10 +1098,25 @@ class Executor:
     def _reserve(self, entry: str, model: str, throttle, tokens: Optional[int] = None) -> Optional[RateLimited]:
         """Reserve ``model`` for route entry ``entry`` at the call's bound, or ``tokens`` when given, and its
         batch flag: None when admitted, else the refusal, with no hold, call or attempt, its move appended to
-        the call's ``throttle_moves`` (DESIGN 7 v1.792, v1.794 and v1.795); from v1.799 a pair's root or leaf
-        for the pair's ID, at that side's tokens."""
+        the call's ``throttle_moves`` (DESIGN 7 v1.792, v1.794 and v1.795); from v1.799 to v1.815 a pair's root
+        or leaf for the pair's ID, at that side's tokens, which :meth:`_reserve_pair` reserves together from v1.816."""
         try:
             self.rate_limiter.reserve(model, throttle[0] if tokens is None else tokens, batch=throttle[1])
+        except RateLimited as exc:
+            throttle[2].append({"entry": entry, "model": exc.model, "limit": exc.limit,
+                                "batch": exc.batch})
+            return exc
+        return None
+
+    def _reserve_pair(self, entry: str, sides: Tuple[str, str], sizes, throttle) -> Optional[RateLimited]:
+        """Reserve a pair's root and leaf, each at its input plus output tokens, in one
+        :meth:`RateLimiter.reserve_all` with the call's batch flag: None when both are admitted, else the refusal,
+        neither counted, its move appended to the call's ``throttle_moves`` as :meth:`_reserve` appends one
+        (DESIGN 7 v1.799 and v1.816)."""
+        try:
+            self.rate_limiter.reserve_all(tuple((side, tokens_in + tokens_out)
+                                                for side, (tokens_in, tokens_out) in zip(sides, sizes)),
+                                          batch=throttle[1])
         except RateLimited as exc:
             throttle[2].append({"entry": entry, "model": exc.model, "limit": exc.limit,
                                 "batch": exc.batch})

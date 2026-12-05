@@ -114,7 +114,9 @@ def test_a_throttled_pair_then_a_downgrade_refusal_ends_the_call_in_budget_excee
     assert (exc.decision.primary, *exc.decision.fallbacks) == (BLIND, SECOND, UNDER)
     assert calls == [] and [(r["budget_event"], r["model"]) for r in monitor.records] == [("refused", SECOND)]
     assert "throttled" not in monitor.records[0]
-    assert requests(lim, "r/strong", "l/dear", "l/mid", "r/good") == [2, 1, 1, 0]
+    # from v1.816 (row BUDGET5) the throttled pair counts nothing, so r/strong holds r/strong+l/mid's reservation
+    # alone, the one the budget's refusal leaves (v1.800); to v1.815 its refused leaf left r/strong at 2
+    assert requests(lim, "r/strong", "l/dear", "l/mid", "r/good") == [1, 1, 1, 0]
 
 
 # --- 7 v1.800: a refuse budget after both sides reserved ---------------------------------------------------------------

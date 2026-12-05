@@ -415,7 +415,8 @@ class RateLimiter:
     window (4.6 v1.789). Each window's tokens, batch requests and batch tokens are running sums, added to as a
     reservation is counted and taken from as the window prunes it, so no read walks a window (4.6 v1.796).
     ``close`` closes a model until a clock time, a reservation of it refused until then, as a caller does when
-    its provider answers 429 (4.6 v1.811).
+    its provider answers 429 (4.6 v1.811). :meth:`reserve_all` reserves several models at once, all or none, as a
+    pair's root and leaf need (4.6 v1.816).
     """
 
     def __init__(self, limits: Mapping[str, Mapping[str, int]], batch_share: float = 0.5,
@@ -528,39 +529,77 @@ class RateLimiter:
         del self._closed[key]
         return None
 
-    def reserve(self, model: str, tokens: int, *, batch: bool = False) -> None:
+    @staticmethod
+    def _checked(model, tokens) -> None:
         if not isinstance(model, str):
             raise ValueError(f"model must be a str, got {model!r}")
         if not _count(tokens) or tokens < 0:
             raise ValueError(f"tokens must be an int >= 0, got {tokens!r}")
+
+    def reserve(self, model: str, tokens: int, *, batch: bool = False) -> None:
+        self._checked(model, tokens)
         if not isinstance(batch, bool):
             raise ValueError(f"batch must be a bool, got {batch!r}")
-        key = self._keys.get(model)
-        if key is None:
-            if self._closed:  # 4.6 v1.811: with no close held, a model limits lacks reads no clock
-                with self._lock:
-                    self._refuse_closed(model, self._clock())
-            return None
-        row = self._limits[key]
-        rpm, tpm = row.get("rpm_limit"), row.get("tpm_limit")
+        return self._admit(((model, tokens),), batch)
+
+    def reserve_all(self, reservations, *, batch: bool = False) -> None:
+        """Reserve each ``(model, tokens)`` pair of ``reservations``, a non-empty list or tuple, all or none: under
+        the one lock each is checked as :meth:`reserve` checks one at a single clock read, its close first and then
+        its window with the earlier pairs of the same window added, and the first check that fails raises the
+        ``RateLimited`` the calls in turn would raise and counts nothing for any pair (DESIGN 4.6 v1.816)."""
+        if not isinstance(reservations, (list, tuple)) or not reservations:
+            raise ValueError("reservations must be a non-empty list or tuple of (model, tokens) pairs, "
+                             f"got {reservations!r}")
+        pairs = []
+        for pair in reservations:
+            if not isinstance(pair, (list, tuple)) or len(pair) != 2:
+                raise ValueError(f"each reservation must be a (model, tokens) pair, got {pair!r}")
+            self._checked(*pair)
+            pairs.append((pair[0], pair[1]))
+        if not isinstance(batch, bool):
+            raise ValueError(f"batch must be a bool, got {batch!r}")
+        return self._admit(tuple(pairs), batch)
+
+    def _admit(self, pairs, batch: bool) -> None:
+        """Check every pair in order at one ``clock()`` read and count all of them, or raise the first refusal and
+        count none (4.6 v1.786, close v1.811, several pairs v1.816)."""
+        keyed = [(model, tokens, self._keys.get(model)) for model, tokens in pairs]
+        if not self._closed and all(key is None for _, _, key in keyed):
+            return None  # 4.6 v1.811: with no close held, a model limits lacks reads no clock
         share = self._batch_share
         with self._lock:
             now = self._clock()
-            self._refuse_closed(model, now)  # 4.6 v1.811: before any window check
-            n, k, nb, kb = self._totals(key, now)
-            checks = [("rpm_limit", False, n, 1, rpm), ("tpm_limit", False, k, tokens, tpm)]
-            if batch:
-                checks += [("rpm_limit", True, nb, 1, None if rpm is None else share * rpm),
-                           ("tpm_limit", True, kb, tokens, None if tpm is None else share * tpm)]
-            for limit, by_share, used, adding, allowed in checks:
-                if allowed is not None and used + adding > allowed:
-                    raise RateLimited(model, limit, by_share, used, float(allowed))
-            self._window[key].append((now, tokens, batch))
-            sums = self._sums[key]
-            sums[0] += tokens
-            if batch:
-                sums[1] += 1
-                sums[2] += tokens
+            added: Dict[str, List[int]] = {}  # 4.6 v1.816: each window's requests and tokens of the earlier pairs
+            for model, tokens, key in keyed:
+                self._refuse_closed(model, now)  # 4.6 v1.811: before any window check
+                if key is None:
+                    continue
+                row = self._limits[key]
+                rpm, tpm = row.get("rpm_limit"), row.get("tpm_limit")
+                n, k, nb, kb = self._totals(key, now)
+                more = added.setdefault(key, [0, 0, 0, 0])
+                n, k, nb, kb = n + more[0], k + more[1], nb + more[2], kb + more[3]
+                checks = [("rpm_limit", False, n, 1, rpm), ("tpm_limit", False, k, tokens, tpm)]
+                if batch:
+                    checks += [("rpm_limit", True, nb, 1, None if rpm is None else share * rpm),
+                               ("tpm_limit", True, kb, tokens, None if tpm is None else share * tpm)]
+                for limit, by_share, used, adding, allowed in checks:
+                    if allowed is not None and used + adding > allowed:
+                        raise RateLimited(model, limit, by_share, used, float(allowed))
+                more[0] += 1
+                more[1] += tokens
+                if batch:
+                    more[2] += 1
+                    more[3] += tokens
+            for _, tokens, key in keyed:
+                if key is None:
+                    continue
+                self._window[key].append((now, tokens, batch))
+                sums = self._sums[key]
+                sums[0] += tokens
+                if batch:
+                    sums[1] += 1
+                    sums[2] += tokens
         return None
 
     def counts(self, model: str) -> Dict[str, int]:
