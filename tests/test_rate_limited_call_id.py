@@ -189,10 +189,11 @@ def test_the_call_docstring_names_the_call_id_of_the_rate_limited_it_raises():
 
 
 def test_the_spec_says_what_v1_813_sets_and_what_it_leaves():
+    # one further from the end from v1.818 (row BUDGET6), whose sub-bullet ends 7
     # one further from the end from v1.816 (row BUDGET5), whose sub-bullet ends 7
     design = DESIGN.read_text(encoding="utf-8")
     seven = design[design.index("## 7. Execution with fallback"):design.index("## 8. Monitoring and cost attribution")]
-    last = seven.rstrip("\n").split("\n")[-3]  # v1.814's sub-bullet (row BUDGET4b) follows it
+    last = seven.rstrip("\n").split("\n")[-4]  # v1.814's sub-bullet (row BUDGET4b) follows it
     assert last.startswith(BULLET) and design.count(BULLET) == 1
     for clause in ("also carries `.call_id`, the ID `id_factory` gave that call, set where `.attempts`, `.decision` "
                    "and `.throttle_moves` are set (v1.793)",
@@ -211,18 +212,19 @@ def test_the_spec_says_what_v1_813_sets_and_what_it_leaves():
     assert last.isascii() and "\u2014" not in last and "\u2013" not in last
 
 
-def test_the_changelog_and_the_status_line_hold_v1_813():
+def test_the_changelog_holds_v1_813_and_its_clause_left_the_status_line():
+    # named test_the_changelog_and_the_status_line_hold_v1_813 until v1.818 (row BUDGET6), whose clause took the
+    # line's fifth place from it
+    # one further from the end from v1.818 (row BUDGET6), whose CHANGELOG line ends the file
     # one further from the end from v1.817 (row T97), whose CHANGELOG line ends the file
     # one further from the end from v1.816 (row BUDGET5), whose CHANGELOG line ends the file
     # named test_the_changelog_ends_with_v1_813_and_the_status_line_leads_with_it until v1.814 (row BUDGET4b), whose
     # CHANGELOG line follows it and whose Status clause leads, and v1.815's (row BUDGET4c)
-    line = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")[-5]
+    line = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")[-6]
     assert line.startswith("- v1.813 (2026-12-05): spec, code and tests (4.6, 7, row BUDGET4, part BUDGET4a). ")
     assert "carries `.call_id`, that call's ID" in line and line.isascii()
     status = DESIGN.read_text(encoding="utf-8").split("\n")[2]
-    assert status.startswith("Status: v1.817, 2026-12-05 (v1.817, ")
-    assert status.count("(row BUDGET4b); v1.813, spec, code and tests: the `RateLimited` a call raises when its last "
-                        "entry or pair tried is refused carries the call's ID as `.call_id` (row BUDGET4a); "
-                        "earlier versions are in CHANGELOG.md)") == 1  # the last clause from v1.817 (row T97)
+    assert status.startswith("Status: v1.818, 2026-12-05 (v1.818, ")
+    assert "; v1.813, " not in status and "carries the call's ID as `.call_id`" not in status  # from v1.818
     assert status.count("; v1.") == 4 and "; v1.810, " not in status
-    assert status.endswith("(row BUDGET4a); earlier versions are in CHANGELOG.md)")
+    assert status.endswith("(row BUDGET4b); earlier versions are in CHANGELOG.md)")

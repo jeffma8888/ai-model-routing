@@ -335,7 +335,7 @@ def test_design_4_6_and_7_state_v1_816_and_v1_799_is_restated():
         assert b46.count(said) == 1, said
     seven = design[design.index("## 7. Execution with fallback"):design.index("## 8. Monitoring")]
     lines = seven.rstrip("\n").split("\n")
-    b7 = lines[-1]  # it ends 7
+    b7 = lines[-2]  # it ended 7 until v1.818 (row BUDGET6), whose sub-bullet follows it
     assert b7.startswith("  - v1.816 a pair reserves both sides or neither (row BUDGET5, review iter-693 should-fix "
                          "2; 4.6 v1.816): ")
     for said in ("`rate_limiter.reserve_all(((root, root_tokens), (leaf, leaf_tokens)), batch=task.batchable)`",
@@ -358,17 +358,18 @@ def test_design_4_6_and_7_state_v1_816_and_v1_799_is_restated():
 
 
 def test_the_changelog_and_the_status_line_hold_v1_816():
+    # one further from the end from v1.818 (row BUDGET6), whose CHANGELOG line ends the file
     # named test_the_changelog_ends_with_v1_816_and_the_status_line_leads_with_it until v1.817 (row T97), whose
     # CHANGELOG line follows it and whose Status clause leads
     # one further from the end from v1.817 (row T97), whose CHANGELOG line ends the file
-    line = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")[-2]
+    line = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")[-3]
     assert line.startswith("- v1.816 (2026-12-05): spec, code and tests (4.6, 7, row BUDGET5). "
                            "`RateLimiter.reserve_all(reservations, *, batch=False)` reserves several models")
     assert len(line.encode("utf-8")) <= 600 and line.isascii()
     status = DESIGN.read_text(encoding="utf-8").split("\n")[2]
-    assert status.startswith("Status: v1.817, 2026-12-05 (v1.817, ")
+    assert status.startswith("Status: v1.818, 2026-12-05 (v1.818, ")
     assert status.count("(row T97); v1.816, spec, code and tests: a pair reserves its root and its leaf in one "
                         "`RateLimiter.reserve_all`, both or neither, so a refused pair counts nothing in either window "
                         "(row BUDGET5); v1.815, ") == 1
     assert status.count("; v1.") == 4 and "; v1.812, " not in status
-    assert status.endswith("(row BUDGET4a); earlier versions are in CHANGELOG.md)")
+    assert status.endswith("(row BUDGET4b); earlier versions are in CHANGELOG.md)")

@@ -385,14 +385,15 @@ def test_a_real_log_reports_the_answered_calls_alone():
 # --- the spec --------------------------------------------------------------------------------------------------------
 
 def test_design_7_holds_v1_814_and_says_what_writes_one():
+    # one further from the end from v1.818 (row BUDGET6), whose sub-bullet ends 7
     # named test_design_7_ends_with_v1_814_and_says_what_writes_one until v1.816 (row BUDGET5), whose sub-bullet
     # follows it and ends 7, so each index below is one further from the end
     design = DESIGN.read_text(encoding="utf-8")
     seven = design[design.index("## 7. Execution with fallback"):design.index("## 8. Monitoring and cost attribution")]
     lines = seven.rstrip("\n").split("\n")
-    assert lines[-2].startswith(BULLET_7) and design.count(BULLET_7) == 1
-    assert lines[-3].startswith("  - v1.813 a refused call's ID (row BUDGET4, part BUDGET4a): ")
-    last = lines[-2]
+    assert lines[-3].startswith(BULLET_7) and design.count(BULLET_7) == 1
+    assert lines[-4].startswith("  - v1.813 a refused call's ID (row BUDGET4, part BUDGET4a): ")
+    last = lines[-3]
     for clause in ("writes one throttle record (8.1 v1.814) right before it raises, after every other record of the "
                    "call, so a call refused whole, which wrote none to v1.813, writes exactly this one",
                    "writes one too, after their records and joined to them by its `call_id`, its `attempts` their "
@@ -423,17 +424,18 @@ def test_8_1_names_the_throttle_record_its_readers_and_its_place():
 
 
 def test_the_changelog_and_the_status_line_hold_v1_814():
+    # one further from the end from v1.818 (row BUDGET6), whose CHANGELOG line ends the file
     # one further from the end from v1.817 (row T97), whose CHANGELOG line ends the file
     # one further from the end from v1.816 (row BUDGET5), whose CHANGELOG line ends the file
     # named test_the_changelog_ends_with_v1_814_and_the_status_line_leads_with_it until v1.815 (row BUDGET4c), whose
     # CHANGELOG line follows it and whose Status clause leads
-    line = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")[-4]
+    line = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")[-5]
     assert line.startswith("- v1.814 (2026-12-05): spec, code and tests (7, 8.1, row BUDGET4, part BUDGET4b). ")
     assert "writes one throttle record" in line and line.isascii()
     status = DESIGN.read_text(encoding="utf-8").split("\n")[2]
-    assert status.startswith("Status: v1.817, 2026-12-05 (v1.817, ")
+    assert status.startswith("Status: v1.818, 2026-12-05 (v1.818, ")
     assert status.count("(row BUDGET4c); v1.814, spec, code and tests: a call that raises its own `RateLimited` "
                         "writes one throttle record, a fifth record kind every log reader drops (row BUDGET4b); "
-                        "v1.813, ") == 1
+                        "earlier versions are in CHANGELOG.md)") == 1  # the last clause from v1.818 (row BUDGET6)
     assert status.count("; v1.") == 4 and "; v1.810, " not in status
-    assert status.endswith("(row BUDGET4a); earlier versions are in CHANGELOG.md)")
+    assert status.endswith("(row BUDGET4b); earlier versions are in CHANGELOG.md)")

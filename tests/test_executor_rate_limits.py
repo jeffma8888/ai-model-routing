@@ -293,6 +293,7 @@ def test_the_records_with_a_shadow_sent_are_equal_with_no_limiter_and_with_one_t
 # --- the spec, CHANGELOG and Status lines ------------------------------------------------------------------------------
 
 def test_design_and_changelog_state_v1_792_and_the_status_line_no_longer_holds_it():
+    # one further from the end from v1.818 (row BUDGET6), whose sub-bullet and CHANGELOG line ends 7 and the file
     # one further from the end from v1.817 (row T97), whose CHANGELOG line ends the file
     # one further from the end from v1.816 (row BUDGET5), whose sub-bullet and CHANGELOG line ends 7 and the file
     # named test_design_changelog_and_status_state_v1_792 until row T90 (at v1.808, review iter-697 nit 9's siblings):
@@ -308,7 +309,7 @@ def test_design_and_changelog_state_v1_792_and_the_status_line_no_longer_holds_i
     seven = design[design.index("## 7. Execution with fallback"):design.index("## 8. Monitoring")]
     lines = seven.rstrip("\n").split("\n")
     [head] = [x for x in lines if x.startswith("- v1.792 a rate limiter on `.call` (row BUDGET2c1, ")]
-    assert lines.index(head) == len(lines) - 18  # its seventeen sub-bullets end 7, v1.816's last
+    assert lines.index(head) == len(lines) - 19  # its eighteen sub-bullets end 7, v1.818's last
     for said in ("`rate_limiter=None`, None or a `RateLimiter`",
                  "`rate_limiter.reserve(entry, tokens, batch=task.batchable)`, before the ledger's hold"):
         assert head.count(said) == 1, said
@@ -346,9 +347,9 @@ def test_design_and_changelog_state_v1_792_and_the_status_line_no_longer_holds_i
     assert [r.split(" | ")[0] for r in rows[at + 1:at + 4]] == ["| `throttled`", "| `throttle_moves`",
                                                                 "| `prompt_tokens`"]
     status = design.split("\n")[2]
-    assert status.startswith("Status: v1.817, 2026-12-05 (v1.817, ")
+    assert status.startswith("Status: v1.818, 2026-12-05 (v1.818, ")
     # v1.792's clause left the line at v1.797 (row BUDGET2c3a), its CHANGELOG line staying
     assert status.count("v1.792, spec, code and tests: `Executor` gains a keyword-only `rate_limiter`, ") == 0
-    assert status.endswith("(row BUDGET4a); earlier versions are in CHANGELOG.md)")  # the oldest clause kept ends it
-    last = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")[-26]  # v1.793 to v1.817 follow
+    assert status.endswith("(row BUDGET4b); earlier versions are in CHANGELOG.md)")  # the oldest clause kept ends it
+    last = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")[-27]  # v1.793 to v1.817 follow
     assert last.startswith("- v1.792 (2026-12-04): spec, code and tests (7, 8.1, row BUDGET2c, part BUDGET2c1). ")

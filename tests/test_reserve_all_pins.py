@@ -215,18 +215,22 @@ def test_design_4_6_v1_816_says_an_ended_close_is_ended_by_its_pair():
     assert b46.isascii() and len(b46.encode("utf-8")) <= 6_000
 
 
-def test_the_changelog_ends_with_v1_817_and_the_status_line_leads_with_it():
-    line = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")[-1]
+def test_the_changelog_and_the_status_line_hold_v1_817():
+    # named test_the_changelog_ends_with_v1_817_and_the_status_line_leads_with_it until v1.818 (row BUDGET6), whose
+    # CHANGELOG line follows it and whose Status clause leads
+    # one further from the end from v1.818 (row BUDGET6), whose CHANGELOG line ends the file
+    line = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")[-2]
     assert line.startswith("- v1.817 (2026-12-05): docs and tests (4.6, 7, row T97, review iter-718 should-fix 1 to "
                            "4, nits 2 and 3). ")
     assert "No code behaviour, README transcript or evidence file changes." in line
     assert len(line.encode("utf-8")) <= 600 and line.isascii()
     status = DESIGN.read_text(encoding="utf-8").split("\n")[2]
-    assert status.startswith("Status: v1.817, 2026-12-05 (v1.817, docs and tests: DESIGN 7 restates v1.799's "
-                             "refused-leaf test and says a pair reads the limiter's clock once, and 4.6 says a refused "
-                             "pair still ends an earlier pair's ended close (row T97); v1.816, ")
-    assert status.count("; v1.") == 4 and "; v1.812, " not in status
-    assert status.endswith("(row BUDGET4a); earlier versions are in CHANGELOG.md)")
+    assert status.startswith("Status: v1.818, 2026-12-05 (v1.818, ")
+    assert status.count("(row BUDGET6); v1.817, docs and tests: DESIGN 7 restates v1.799's refused-leaf test and says "
+                        "a pair reads the limiter's clock once, and 4.6 says a refused pair still ends an earlier "
+                        "pair's ended close (row T97); v1.816, ") == 1
+    assert status.count("; v1.") == 4 and "; v1.813, " not in status
+    assert status.endswith("(row BUDGET4b); earlier versions are in CHANGELOG.md)")
 
 
 def test_the_lines_of_this_file_and_the_v1_816_file_are_at_most_120_columns():
