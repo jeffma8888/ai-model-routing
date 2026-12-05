@@ -1,7 +1,8 @@
 """DESIGN 9 v1.784 (row DOC64): the max input the fit rule does not hold.
 
-The pages of the ten bundled OpenAI rows, read again on 2026-12-03, each list a 1,050,000-token window and 128,000
-max output tokens; the ``openai/gpt-6.2-sol`` and ``openai/gpt-6.2-astra`` pages also list 922,000 max input tokens,
+As v1.784 states it (review iter-702 nit 4): the pages of the ten bundled OpenAI rows, read again on 2026-12-03,
+each list a 1,050,000-token window and 128,000 max output tokens; the ``openai/gpt-6.2-sol`` and
+``openai/gpt-6.2-astra`` pages also list 922,000 max input tokens,
 and the other eight give no max-input figure. Every row records the window as ``context_window`` and no row has a
 max-input field, while DESIGN 5.2 rule 5 refuses a model only when ``context_window`` is below input plus expected
 output. Hand values: 1,000,000 + 10,000 = 1,010,000, not above 1,050,000, so a call of 1,000,000 input tokens fits both

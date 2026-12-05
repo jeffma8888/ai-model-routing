@@ -387,8 +387,7 @@ class Model:
                              f"{self.context_window}")
         cap = self.max_input_tokens  # DESIGN 4.1 v1.805: as is, so 922000.0, "922000" and True raise
         if cap is not None:
-            if (not isinstance(cap, int) or isinstance(cap, bool) or not isinstance(self.context_window, int)
-                    or not 1 <= cap <= self.context_window):
+            if not isinstance(cap, int) or isinstance(cap, bool) or not 1 <= cap <= self.context_window:
                 raise ValueError(f"max_input_tokens must be None or an int from 1 to the context window "
                                  f"{self.context_window}, got {cap!r}")
             if tiers and previous >= cap:

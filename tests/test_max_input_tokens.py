@@ -16,7 +16,7 @@ from pathlib import Path
 
 import pytest
 
-from model_routing import DATA_DIR, Model, NoModelClearsBar, PriceTier, Registry, Router, Stats, Task
+from model_routing import DATA_DIR, Model, NoModelClearsBar, PriceTier, Registry, Router, Stats, Task, Variant
 
 ROOT = Path(__file__).resolve().parents[1]
 DESIGN = ROOT / "DESIGN.md"
@@ -68,6 +68,13 @@ def test_a_cap_from_1_to_the_window_is_kept(cap):
     assert Model("f/s", "f", 1.0, 2.0, 1000, pricing_basis="self_hosted", max_input_tokens=cap).max_input_tokens == cap
 
 
+def test_a_float_window_takes_a_cap_as_an_int_window_does():
+    # review iter-702 should-fix 1: Model checks no type on context_window, so the cap reads it as rule 5 does
+    assert Model("f/a", "f", 1.0, 2.0, 1000.0, max_input_tokens=1000).max_input_tokens == 1000
+    with pytest.raises(ValueError, match="max_input_tokens must be None or an int from 1 to the context window"):
+        Model("f/a", "f", 1.0, 2.0, 1000.0, max_input_tokens=1001)
+
+
 @pytest.mark.parametrize("cap", [0, -1, 1001, 600.0, "600", True, False])
 def test_any_other_cap_raises_naming_the_field(cap):
     with pytest.raises(ValueError, match="max_input_tokens"):
@@ -90,7 +97,9 @@ def test_load_reads_the_key_and_absent_or_null_is_none(tmp_path):
 @pytest.mark.parametrize("cap", ["600", True, 600.0, 0, 1001])
 def test_load_passes_the_value_as_is_and_a_refusal_names_the_file(tmp_path, cap):
     path = _write(tmp_path, [dict(ROW, max_input_tokens=cap)])
-    with pytest.raises(ValueError, match="max_input_tokens") as refused:
+    # the inner message, not the row repr the refusal also holds (review iter-702 nit 1)
+    with pytest.raises(ValueError, match="max_input_tokens must be None or an int from 1 to the context window "
+                                         "1000, got ") as refused:
         Registry.load(path)
     assert str(path) in str(refused.value)
 
@@ -103,6 +112,14 @@ def test_variants_keep_the_cap_a_fine_tune_takes_none_and_asdict_round_trips(tmp
     model = registry.get("f/a")
     back = Registry.load(_write(tmp_path, [dataclasses.asdict(model)], "back.json")).get("f/a")
     assert back == model and back.max_input_tokens == 600
+
+
+def test_a_registry_does_not_check_a_variants_cap_against_its_bases():
+    # as with context_window (4.1 v1.805; review iter-702 nit 2)
+    base = _capped()
+    for cap in (500, None):
+        variant = dataclasses.replace(base, id="f/capped@hi", variant=Variant("hi"), max_input_tokens=cap)
+        assert Registry([base, variant]).get("f/capped@hi").max_input_tokens == cap
 
 
 @pytest.mark.parametrize("flavor", FLAVORS)
