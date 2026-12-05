@@ -7,20 +7,24 @@ v1.813 that `RateLimited` carries `.call_id`, the ID `id_factory` gave the call,
 from `.call`, `.call_pair`, `.call_delegated` with or without a `harness`, and a `.call_workflow` step (the step's own
 call ID). One that `reserve` raises, a close's included, or that a caller builds, has `.call_id` None. No record,
 decision or message changes. Committed ahead of the code (v1.813 red commit): every test below that reads
-`.call_id`, the docstrings or the 4.6 sentence fails on v1.812.
+`.call_id`, the docstrings or the 4.6 sentence fails on v1.812. The procedure test was added by the v1.813 fix
+(review iter-714 should-fix 1).
 """
 
 from pathlib import Path
 
 import pytest
 
-from model_routing import Executor, RateLimited, RateLimiter
+from model_routing import AllModelsFailed, Executor, ProcedureResult, RateLimited, RateLimiter
 from test_call_delegated_pair import BRIEF as PAIR_BRIEF, decide
 from test_call_pair import LEAVES as PAIR_LEAVES, ROOTS as PAIR_ROOTS, harness
 from test_delegated_rate_limits import BRIEF, _decision
 from test_delegated_rate_limits import _executor as delegated_executor
 from test_pair_rate_limits import FIRST, MESSAGES as PAIR_MESSAGES, SECOND, THIRD
 from test_pair_rate_limits import executor as pair_executor, limiter as pair_limiter
+from test_procedure_rate_limits import SMALL, _two_calls
+from test_procedure_rate_limits import _call as procedure_call, _executor as procedure_executor
+from test_procedure_rate_limits import _proc as procedure, _refusing as procedure_refusing
 from test_rate_limited_trace import MESSAGES, SIZE, _executor, _fail, _limiter, _ok
 from test_select_pair import router as pair_router
 from test_workflow_rate_limits import _executor as workflow_executor, _limiter as workflow_limiter, _run
@@ -53,6 +57,30 @@ def test_a_built_a_reserved_and_a_closed_refusal_have_no_call_id():
 def test_the_rate_limited_docstring_names_call_id():
     doc = RateLimited.__doc__
     assert doc.count("``call_id``") == 1 and "7 v1.813" in doc
+
+
+def test_a_refusal_raised_into_a_procedures_fn_has_no_call_id_and_never_becomes_the_calls_own():
+    # review iter-714 should-fix 1: it is the one reserve raised, so None, while the call's own records carry its ID
+    seen = []
+
+    def catching(value, call):
+        try:
+            call(SMALL)
+        except RateLimited as exc:
+            seen.append(exc)
+            return ProcedureResult("handled")
+        return ProcedureResult("called")
+
+    executor, provider, log = procedure_executor(procedure_refusing())
+    result = procedure_call(executor, "t", [procedure(catching)])
+    [refused] = seen
+    assert refused.call_id is None and (result.call_id, result.text) == ("c0", "handled")
+    assert [r["call_id"] for r in log.records] == ["c0"] and provider.calls == []
+    # a run that lets it out falls back, so a procedure tried last ends the call in AllModelsFailed, not RateLimited
+    executor, provider, log = procedure_executor(procedure_refusing())
+    with pytest.raises(AllModelsFailed) as failed:
+        procedure_call(executor, "t", [procedure(_two_calls)], exclude_models=["f/b"])
+    assert not isinstance(failed.value, RateLimited) and [r["call_id"] for r in log.records] == ["c0"]
 
 
 # --- 7 v1.813: .call ------------------------------------------------------------------------------------------------
@@ -170,8 +198,8 @@ def test_the_spec_says_what_v1_813_sets_and_what_it_leaves():
                    "Tests (tests/test_rate_limited_call_id.py)"):
         assert last.count(clause) == 1, clause
     assert design.count("(row BUDGET2c3b). From 7 v1.813 it also has `.call_id`, None, which every call method sets "
-                        "on the one it raises when its last entry or pair tried is refused to that call's ID (row "
-                        "BUDGET4a).") == 1
+                        "to that call's ID on the one it raises when its last entry or pair tried is refused (row "
+                        "BUDGET4a).") == 1  # reworded in the v1.813 fix (review iter-714 nit 1)
     assert last.isascii() and "\u2014" not in last and "\u2013" not in last
 
 
