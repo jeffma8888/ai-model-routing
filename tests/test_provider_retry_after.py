@@ -84,6 +84,17 @@ def test_retry_after_refuses_any_other_value(value):
         ProviderError("busy", status=429, retry_after=value)
 
 
+class Unshowable:
+    def __repr__(self):
+        raise RuntimeError("no repr")
+
+
+def test_a_refused_value_whose_repr_raises_is_named_by_its_type():  # review iter-711 nit 1
+    with pytest.raises(ValueError, match="^retry_after must be None or a finite number of seconds of at least 0, "
+                                         "got a value of type Unshowable whose repr raised$"):
+        ProviderError("busy", retry_after=Unshowable())
+
+
 def test_retry_after_is_keyword_only():
     with pytest.raises(TypeError):
         ProviderError("busy", 429, 30)
@@ -130,7 +141,7 @@ def test_the_name_matches_in_any_case_and_a_mapping_is_read_by_get():
     assert failure(http_error(429, headers("30", name="retry-after"))).retry_after == 30.0
     assert failure(http_error(429, headers("30", name="RETRY-AFTER"))).retry_after == 30.0
     assert failure(http_error(429, {"Retry-After": "45"})).retry_after == 45.0
-    assert failure(http_error(429, {"Retry-After": 45})).retry_after is None  # a value that is no str
+    assert failure(http_error(429, {"Retry-After": 45})).retry_after is None  # no str (review iter-711 nit 3)
 
 
 class Raising:
@@ -214,7 +225,7 @@ def test_design_6_states_v1_810():
     assert bullet.isascii()
     for words in ("`ProviderError(message=\"\", status=None, *, retry_after=None)`",
                   "https://www.rfc-editor.org/rfc/rfc9110#field.retry-after", "`delay-seconds = 1*DIGIT`",
-                  "https://www.rfc-editor.org/rfc/rfc6585#section-4", "sent more than once",
+                  "https://www.rfc-editor.org/rfc/rfc6585#section-4", "sent more than once, or is no str, ",
                   "  - Not in this version: an HTTP-date is read as `None`",
                   "  - Tests (tests/test_provider_retry_after.py): "):
         assert words in bullet, words

@@ -49,8 +49,8 @@ class ProviderError(Exception):
         if retry_after is not None and seconds is None:
             try:
                 shown = repr(retry_after)
-            except Exception:  # an int with more digits than repr() writes (3.11 and later)
-                shown = f"an {type(retry_after).__name__} too large to show"
+            except Exception:  # an int with more digits than repr() writes (3.11 and later), or a repr that raises
+                shown = f"a value of type {type(retry_after).__name__} whose repr raised"
             raise ValueError(f"retry_after must be None or a finite number of seconds of at least 0, "
                              f"got {shown}")
         self.retry_after = seconds
