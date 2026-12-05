@@ -8,10 +8,11 @@ raises: refused whole it writes exactly that one, refused after attempts that di
 records. Every reader of a log drops it, so each gives on a log with throttle records what it gives without them.
 Committed ahead of the code (v1.814 red commit): every test below that runs an executor under a limiter, reads
 `THROTTLE_RECORD_KEYS` or runs a reader on a log holding a throttle record fails on v1.813.
-From row T96 (review iter-715 should-fix 1, nits 1 and 2), tests only, two more of 7 v1.814's claims by behaviour: a
-monitor whose `record` raises writing the throttle record makes `.call` and `.call_pair` raise that exception in place
-of the `RateLimited`, the records it stored before kept, each `final` false; and a change to the raised refusal's
-`throttle_moves` after the raise leaves the record's moves as written, since the record holds copies.
+From row T96 (review iter-715 should-fix 1, nits 1 and 2), tests only, two more of 7 and 8.1 v1.814's claims by
+behaviour: a monitor whose `record` raises writing the throttle record makes `.call` and `.call_pair` raise that
+exception in place of the `RateLimited` (7), the records it stored before kept, each `final` false; and a change to
+the raised refusal's `throttle_moves` after the raise leaves the record's moves as written, since the record holds
+copies (8.1).
 """
 
 from pathlib import Path
@@ -240,14 +241,14 @@ def test_a_refused_workflow_step_writes_its_record_under_its_own_call_id():
     assert caught.value.run.run_id == "id0" and caught.value.call_id == "id2"
 
 
-# --- 7 v1.814 by behaviour (row T96): the monitor's exception and the record's copies --------------------------------
+# --- 7 and 8.1 v1.814 by behaviour (row T96): the monitor's exception and the record's copies ------------------------
 
 class LogDown(Exception):
     """What `Failing` raises writing a throttle record, a type no part of the executor raises."""
 
 
 class Failing(Monitor):
-    """A monitor whose log write fails on a throttle record: it stores every other record and counts those tries."""
+    """A monitor whose log write fails on a throttle record: `tries` counts those writes, and it stores every other."""
 
     def __init__(self):
         super().__init__()
