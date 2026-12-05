@@ -277,7 +277,7 @@ class Executor:
         them, and less than its model's ``cache_ttl_s`` has passed since; each attempt record
         carries it, and a session with ``signals`` or ``procedures`` raises ``ValueError``
         before any call (DESIGN 7 v1.697).
-        Under a ``rate_limiter``, a call whose last entry tried is refused raises that
+        Under a ``rate_limiter``, a call whose last entry tried is refused raises a
         :class:`RateLimited`, with ``.attempts``, ``.decision`` and ``.throttle_moves``, every entry
         the limiter refused in the call, in order (DESIGN 7 v1.792 and v1.793). A cascade entry reserves its
         cheap leg before the cheap call and its strong leg only on a hand-up, a refused leg moving the call on

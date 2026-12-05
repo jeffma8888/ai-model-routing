@@ -6,14 +6,19 @@ only the last entry. From v1.793 the `RateLimited` that `.call` raises when its 
 raises has `.attempts` `()`, `.decision` None and `.throttle_moves` `()`, as `BudgetExceeded` has the first two. No
 record changes. Committed ahead of the code (v1.793 red commit): every test below but the last fails on v1.792 with an
 `AttributeError` or an assertion.
+
+From v1.808 (row T87, review iter-686 nits 1 to 3, 5 and 6, docs and tests) DESIGN 7 v1.793 says a call refused after
+errors names every refusal of the call, each error's record only those before it, and 7 v1.792's Stated limits that a
+call ending in a `BudgetExceeded` after a rate refusal names it only on later attempt records; `.call`'s docstring
+raises "a" `RateLimited`, and the copies test is named for what it can pin.
 """
 
 from pathlib import Path
 
 import pytest
 
-from model_routing import (Completion, Executor, FakeProvider, Model, ProviderError, RateLimited, RateLimiter, Registry,
-                           Router, Stats, Task)
+from model_routing import (Budget, BudgetExceeded, BudgetLedger, Completion, Executor, FakeProvider, Model,
+                           ProviderError, RateLimited, RateLimiter, Registry, Router, Stats, Task)
 
 ROOT = Path(__file__).resolve().parents[1]
 DESIGN = ROOT / "DESIGN.md"
@@ -25,6 +30,7 @@ SIZE = 1000  # every call below passes prompt_tokens=SIZE, so with the default 2
 A = Model("f/a", "fa", 1.0, 5.0, 100_000)
 B = Model("f/b", "fb", 3.0, 15.0, 100_000)
 C = Model("f/c", "fc", 5.0, 25.0, 100_000)
+D = Model("f/d", "fd", 7.0, 35.0, 100_000)  # v1.808: only the two-error test routes it, on a task of its own
 
 
 class Log:
@@ -53,11 +59,12 @@ def _fail(messages):
     raise ProviderError("down")
 
 
-def _executor(limiter, script=None):
+def _executor(limiter, script=None, router=None, ledger=None):
     log, ids = Log(), iter(f"c{i}" for i in range(100))
     provider = FakeProvider(script or {"f/a": _ok, "f/b": _ok, "f/c": _ok})
-    executor = Executor(_router(), provider, monitor=log, clock=lambda: 0.0, now=lambda: "2026-12-04T00:00:00Z",
-                        id_factory=lambda: next(ids), random=lambda: 0.0, rate_limiter=limiter)
+    executor = Executor(router or _router(), provider, monitor=log, clock=lambda: 0.0,
+                        now=lambda: "2026-12-04T00:00:00Z", id_factory=lambda: next(ids), random=lambda: 0.0,
+                        rate_limiter=limiter, ledger=ledger)
     return executor, provider, log
 
 
@@ -125,7 +132,10 @@ def test_a_refusal_after_an_error_names_the_refusals_before_the_error_and_its_ow
     assert [model for model, _ in provider.calls] == ["f/b"]
 
 
-def test_the_moves_on_the_exception_are_copies():
+def test_the_moves_on_the_exception_are_dicts_and_a_write_to_one_changes_no_record():
+    # v1.808 (review iter-686 nit 1): what this pins is the type, a tuple of dicts, and that a write to a raised move
+    # reaches no record; the copy itself is not observable, since each record copies its moves when written (8.1
+    # v1.792) and the call's own list is dead once the exception is raised, so a tuple of that list's own dicts passes
     limiter = _limiter({"f/a": {"rpm_limit": 1}, "f/c": {"rpm_limit": 1}})
     limiter.reserve("f/a", 0)
     limiter.reserve("f/c", 0)
@@ -133,7 +143,7 @@ def test_the_moves_on_the_exception_are_copies():
     with pytest.raises(RateLimited) as caught:
         executor.call("o", MESSAGES, prompt_tokens=SIZE)
     moves = caught.value.throttle_moves
-    assert all(type(move) is dict for move in moves)
+    assert type(moves) is tuple and all(type(move) is dict for move in moves)
     assert moves[0] is not log.records[0]["throttle_moves"][0]
     moves[0]["entry"] = "changed"
     assert log.records[0]["throttle_moves"] == [_move("f/a")]
@@ -144,6 +154,54 @@ def test_the_executor_and_call_docstrings_name_the_rate_limited_a_call_raises():
         assert doc.count(":class:`RateLimited`") == 1
         assert doc.count("``.throttle_moves``") == 1
         assert "v1.793" in doc
+    # v1.808 (review iter-686 nit 5): `.call`'s "that" had no antecedent in its own docstring
+    words = " ".join(Executor.call.__doc__.split())
+    assert words.count("a call whose last entry tried is refused raises a :class:`RateLimited`, with "
+                       "``.attempts``") == 1
+    assert "raises that" not in words
+
+
+# --- 7 v1.808 (row T87, review iter-686 nits 2 and 3): the shapes the restated sentences name ------------------------
+
+def test_a_refusal_between_two_errors_is_on_the_raised_moves_and_each_error_record_names_only_those_before_it():
+    # route f/a, f/b, f/c, f/d: f/a fails, f/b is refused, f/c fails, f/d is refused, so the call raises at f/d
+    stats = Stats()
+    for model, wins in (("f/a", 95), ("f/b", 96), ("f/c", 97), ("f/d", 98)):
+        stats.add("w", model, wins, 100)
+    router = Router(Registry([A, B, C, D]), {"w": Task("w", 0.8, max_fallbacks=3)}, stats)
+    limiter = _limiter({"f/b": {"rpm_limit": 1}, "f/d": {"rpm_limit": 1}})
+    limiter.reserve("f/b", 0)
+    limiter.reserve("f/d", 0)
+    executor, provider, log = _executor(limiter, {"f/a": _fail, "f/b": _ok, "f/c": _fail, "f/d": _ok}, router)
+    with pytest.raises(RateLimited) as caught:
+        executor.call("w", MESSAGES, prompt_tokens=SIZE)
+    refused = caught.value
+    assert (refused.decision.primary, refused.decision.fallbacks) == ("f/a", ("f/b", "f/c", "f/d"))
+    assert refused.model == "f/d" and refused.throttle_moves == (_move("f/b"), _move("f/d"))
+    assert [(a.model, a.outcome) for a in refused.attempts] == [("f/a", "error"), ("f/c", "error")]
+    first, second = log.records
+    assert first["model"] == "f/a" and "throttled" not in first and "throttle_moves" not in first
+    assert second["model"] == "f/c" and second["throttle_moves"] == [_move("f/b")]  # not f/d, refused after it
+    assert [model for model, _ in provider.calls] == ["f/a", "f/c"]
+
+
+@pytest.mark.parametrize("mode", ["refuse", "downgrade"])
+def test_a_budget_exceeded_after_a_rate_refusal_names_the_refusal_nowhere(mode):
+    # f/a's window holds its one request; f/b's bound, 1,000 x 3 + 200 x 15 = 6,000 per 1M, so 0.006 USD, and f/c's
+    # 0.01 each pass 0.001, so a refuse budget raises at f/b and a downgrade move raises once the route ends at f/c
+    limiter = _limiter({"f/a": {"rpm_limit": 1}})
+    limiter.reserve("f/a", 0)
+    executor, provider, log = _executor(limiter, ledger=BudgetLedger([Budget("cap", 0.001, mode)]))
+    with pytest.raises(BudgetExceeded) as caught:
+        executor.call("o", MESSAGES, prompt_tokens=SIZE)
+    exc = caught.value
+    assert exc.model == ("f/b" if mode == "refuse" else "f/c") and exc.attempts == ()
+    assert not hasattr(exc, "throttle_moves")
+    budgets = [r for r in log.records if "budget_event" in r]
+    assert [r["model"] for r in budgets] == (["f/b"] if mode == "refuse" else ["f/b", "f/c"])
+    assert len(budgets) == len(log.records)  # no attempt record, so f/a's refusal is named on no record
+    assert all("throttled" not in r and "throttle_moves" not in r for r in budgets)
+    assert provider.calls == []
 
 
 # --- the spec, CHANGELOG and Status lines ---------------------------------------------------------------------------
@@ -160,7 +218,8 @@ def test_design_changelog_and_status_state_v1_793():
     lines = seven.rstrip("\n").split("\n")
     last = lines[-7]
     assert last.startswith("  - v1.793 a call refused whole (row T86, review iter-685 should-fix 4 and nit 5): ")
-    assert lines[-8].startswith("  - Tests (tests/test_executor_rate_limits.py): ")  # v1.792's sub-bullets end before it
+    # v1.792's sub-bullets end before it
+    assert lines[-8].startswith("  - Tests (tests/test_executor_rate_limits.py): ")
     assert lines[-6].startswith("  - v1.794 a cascade under a rate limiter (row BUDGET2c2a, ")
     assert lines[-5].startswith("  - v1.795 procedures under a rate limiter (row BUDGET2c2b, ")
     assert lines[-4].startswith("  - v1.797 a hand-off under a rate limiter (row BUDGET2c3a, ")
@@ -178,24 +237,61 @@ def test_design_changelog_and_status_state_v1_793():
         assert last.count(said) == 1, said
     [limits] = [x for x in lines if x.startswith("  - Stated limits: a reservation the ledger then refuses ")]
     assert limits.count("named only on the later records and, from v1.793 (below), on the raised `RateLimited`") == 1
-    assert limits.endswith("which the caller that catches the `RateLimited` may record (restated at v1.793, row T86, "
-                           "review iter-685 should-fix 4).")
+    # from v1.808 (row T87) the v1.793 clause no longer ends the line: the BudgetExceeded clause follows it
+    assert limits.count("which the caller that catches the `RateLimited` may record (restated at v1.793, row T86, "
+                        "review iter-685 should-fix 4); ") == 1
     assert "names only the last" not in design
     assert design.count("From 7 v1.793 it also has `.attempts`, `()`, `.decision`, None, and `.throttle_moves`, `()`, "
                         "which `.call` sets on the one it raises (row T86).") == 1  # 4.6's class RateLimited bullet
     status = design.split("\n")[2]
-    assert status.startswith("Status: v1.807, 2026-12-04 (v1.807, ")
-    assert status.count("(row BUDGET2c2a); v1.793, spec, code and tests: the `RateLimited` that `.call` raises when the "
-                        "limiter refuses its last entry tried carries `.throttle_moves`, ") == 0  # left at v1.798
+    assert status.startswith("Status: v1.808, 2026-12-05 (v1.808, ")
+    assert status.count("(row BUDGET2c2a); v1.793, spec, code and tests: the `RateLimited` that `.call` raises when "
+                        "the limiter refuses its last entry tried carries `.throttle_moves`, ") == 0  # left at v1.798
     # v1.792's clause left the line at v1.797 (row BUDGET2c3a), v1.793's at v1.798 (row BUDGET2c3b), v1.794's at
     # v1.799 (row BUDGET2c3c), v1.795's at v1.800 (row T89) and v1.796's at v1.801 (row DOC65), so v1.797's ended it
     # (review iter-692 nit 1)
     assert "v1.792, spec, code and tests: " not in status and status.isascii()
-    assert status.endswith("(row DOC66); earlier versions are in CHANGELOG.md)")
+    assert status.endswith("(row BUDGET2d2); earlier versions are in CHANGELOG.md)")
     changelog = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")
-    assert changelog[-15].startswith("- v1.793 (2026-12-04): spec, code and tests (4.6, 7, row T86). The `RateLimited` "
+    assert changelog[-16].startswith("- v1.793 (2026-12-04): spec, code and tests (4.6, 7, row T86). The `RateLimited` "
                                     "that `.call` raises when the limiter refuses its last entry tried carries "
                                     "`.throttle_moves`, ")
-    assert changelog[-15].endswith(" No route, decision, record, README transcript or evidence file changes.")
-    assert len(changelog[-15].encode("utf-8")) <= 600 and changelog[-15].isascii()
-    assert changelog[-16].startswith("- v1.792 (2026-12-04): ")
+    assert changelog[-16].endswith(" No route, decision, record, README transcript or evidence file changes.")
+    assert len(changelog[-16].encode("utf-8")) <= 600 and changelog[-16].isascii()
+    assert changelog[-17].startswith("- v1.792 (2026-12-04): ")
+
+
+def test_design_changelog_and_status_state_v1_808():
+    design = DESIGN.read_text(encoding="utf-8")
+    seven = design[design.index("## 7. Execution with fallback"):design.index("## 8. Monitoring")]
+    [bullet] = [x for x in seven.split("\n") if x.startswith("  - v1.793 a call refused whole (row T86, ")]
+    for said in ("so a call whose every entry is refused names each of them, and one refused after an error names "
+                 "every refusal of the call, those before an error included, while each error's record names only "
+                 "the refusals before it (restated at v1.808, row T87, review iter-686 nit 2: it described a call "
+                 "with one error). Each dict is a copy",
+                 "the moves as dicts a write to which changes no record (restated at v1.808, review iter-686 nit 1: a "
+                 "copy itself is not observable, since each record copies its moves when written); the two "
+                 "docstrings; from v1.808 (row T87) a refusal between two errors and a `BudgetExceeded` after a "
+                 "refusal; the spec, CHANGELOG and Status lines."):
+        assert bullet.count(said) == 1, said
+    assert "which the error's record names too, and its own" not in design and "the moves as copies" not in design
+    [limits] = [x for x in seven.split("\n") if x.startswith("  - Stated limits: a reservation the ledger then ")]
+    assert limits.endswith("; and a call that ends in a `BudgetExceeded` after a rate refusal, a `refuse` budget's or "
+                           "a `downgrade` move's (v1.596), names that refusal only on the attempt records written "
+                           "after it, since its budget records (8.1 v1.598) carry no `throttle_moves` and the "
+                           "exception no `.throttle_moves`, so one that wrote no attempt record after it names it "
+                           "nowhere (v1.808, row T87, review iter-686 nit 3).")
+    status = design.split("\n")[2]
+    assert status.startswith("Status: v1.808, 2026-12-05 (v1.808, docs and tests: DESIGN 7 v1.793 says a call refused "
+                             "after errors names every refusal of the call, and 7 v1.792's Stated limits that one "
+                             "ending in a `BudgetExceeded` after a rate refusal names it only on later attempt records "
+                             "(row T87); v1.807, ")
+    assert status.endswith("(row BUDGET2d2); earlier versions are in CHANGELOG.md)") and status.isascii()
+    assert "v1.803, docs and tests: " not in status  # v1.803's clause left the line at v1.808
+    changelog = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")
+    assert changelog[-1].startswith("- v1.808 (2026-12-05): docs and tests (7, row T87, review iter-686 nits 1 to 3, 5 "
+                                    "and 6). ")
+    assert changelog[-1].endswith(" No code behaviour, route, decision, record, README transcript or evidence file "
+                                  "changes.")
+    assert len(changelog[-1].encode("utf-8")) <= 600 and changelog[-1].isascii()
+    assert changelog[-2].startswith("- v1.807 (2026-12-04): ")

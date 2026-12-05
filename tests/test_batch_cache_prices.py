@@ -234,12 +234,12 @@ def test_design_4_1_and_5_2_state_v1_806():
 
 def test_the_changelog_line_and_the_status_clause():
     changelog = CHANGELOG.read_text(encoding="utf-8").splitlines()
-    assert changelog[-2].startswith("- v1.806 (2026-12-04): spec, code and tests (4.1, 5.2, row CACHE6, part CACHE6a). ")
-    assert changelog[-2].isascii() and len(changelog[-2].encode("utf-8")) <= 600
+    assert changelog[-3].startswith("- v1.806 (2026-12-04): spec, code and tests (4.1, 5.2, row CACHE6, part CACHE6a). ")
+    assert changelog[-3].isascii() and len(changelog[-3].encode("utf-8")) <= 600
     assert sum(line.startswith("- v1.806 ") for line in changelog) == 1
     status = DESIGN.read_text(encoding="utf-8").splitlines()[2]
     # it led the line at v1.806 and is second from v1.807 (row CACHE6b)
-    assert status.startswith("Status: v1.807, 2026-12-04 (v1.807, ")
+    assert status.startswith("Status: v1.808, 2026-12-05 (v1.808, ")
     assert status.count("(row CACHE6b); v1.806, spec, code and tests: a model with batch rates may hold a cache price "
                         "when it states `batch_price_cached_in` or `batch_price_cache_write` beside it, the price a "
                         "batch call's cached reads or cache writes pay (row CACHE6a); v1.805, ") == 1
