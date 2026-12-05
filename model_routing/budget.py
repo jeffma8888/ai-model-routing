@@ -363,7 +363,8 @@ class RateLimited(Exception):
     and ``allowed`` None, the clock time the close ends (4.6 v1.811).
     """
 
-    def __init__(self, model: str, limit: str, batch: bool, used: int, allowed: float, *, until=None):
+    def __init__(self, model: str, limit: str, batch: bool, used: Optional[int], allowed: Optional[float], *,
+                 until: Optional[float] = None):
         if until is not None:  # 4.6 v1.811: a close, not a window, refused it
             super().__init__(f"{model!r} is closed until {until!r} on the limiter's clock")
         else:
@@ -495,7 +496,8 @@ class RateLimiter:
         """Close ``model`` until ``clock() + min(seconds, max_close_s)``, ``seconds`` None read as ``close_s``,
         and return that end, or a later one a close in force already names, so a close never shortens another.
         A model closes in the window it counts in, under ``from_registry`` its ``base_id``'s whether or not it
-        states a limit, and any other ID alone; ``reserve`` refuses it until the end (DESIGN 4.6 v1.811)."""
+        states a limit, and any other ID under itself, which the models whose ``base_id`` it is share;
+        ``reserve`` refuses it until the end (DESIGN 4.6 v1.811)."""
         if not isinstance(model, str):
             raise ValueError(f"model must be a str, got {model!r}")
         if seconds is not None and (not _real(seconds) or seconds < 0):

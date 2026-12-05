@@ -8,6 +8,7 @@ the first one at or after `until` is checked as before. Nothing in the package c
 """
 
 import dataclasses
+import inspect
 import math
 from pathlib import Path
 
@@ -60,13 +61,22 @@ def test_a_close_of_30_s_refuses_at_29_9_s_and_admits_at_30_s():
 
 
 def test_the_close_starts_at_the_clock_read_under_the_lock():
-    rl, clock = limiter()
-    clock.now = 100.0
+    clock, held = Clock(100.0), []
+
+    def read():  # review iter-712 nit 2: each read records whether the limiter's lock is held
+        held.append(rl._lock.locked())
+        return clock()
+
+    rl = RateLimiter({"f/a": {"rpm_limit": 3}}, clock=read)
     assert rl.close("f/a", 2.5) == 102.5
+    assert held == [True]
     clock.now = 102.4
     assert refused(rl, "f/a").until == 102.5
+    rl.close("f/z", 1)
+    refused(rl, "f/z")  # a model limits lacks, closed, reads it with the lock held too
     clock.now = 102.5
     rl.reserve("f/a", 0)
+    assert held == [True] * 5
 
 
 def test_the_first_reservation_after_the_end_is_checked_as_before():
@@ -278,8 +288,12 @@ def test_close_s_and_max_close_s_refuse_any_other_value(name, value):
         RateLimiter.from_registry(Registry([Model("v/a", "v", 1.0, 2.0, 100_000)]), **{name: value})
 
 
-@pytest.mark.parametrize("name", ["close_s", "max_close_s"])
-def test_close_s_and_max_close_s_are_keyword_only(name):
+@pytest.mark.parametrize("name, default", [("close_s", 60.0), ("max_close_s", 300.0)])
+def test_close_s_and_max_close_s_are_keyword_only(name, default):
+    # review iter-712 nit 1: each name, on both constructors, where one positional call checked neither
+    for built in (RateLimiter.__init__, RateLimiter.from_registry):
+        parameter = inspect.signature(built).parameters[name]
+        assert (parameter.kind, parameter.default) == (inspect.Parameter.KEYWORD_ONLY, default)
     with pytest.raises(TypeError):
         RateLimiter({"f/a": {"rpm_limit": 1}}, 0.5, 60.0, None, 30)
 
