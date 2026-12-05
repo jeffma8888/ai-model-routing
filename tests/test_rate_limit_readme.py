@@ -11,10 +11,16 @@ reserves one request of each side whatever its harness sends (7 v1.799's stated 
 processes still needs a gateway or the provider's own. Each claim is checked against the clause that states it, and
 the executor's claims on a fake clock. The paragraph and its blank line are the sixteenth `LATER` entry, so the section
 less `LATER` keeps its 18,426 bytes, and the README less them is v1.803's byte for byte, which is v1.783's.
+
+Row T92 (review iter-699 should-fix 1 and nit 1) adds a shadow sent after a routed refusal, whose record holds neither
+`throttled` nor `throttle_moves` while the routed call's attempt record holds both (8.1 v1.792: "No other record has
+either key"), and runs the refusal test's six calls with `time.sleep` patched to raise, so a finite sleep before the
+refusal fails.
 """
 
 import hashlib
 import re
+import time
 from pathlib import Path
 
 import pytest
@@ -213,10 +219,47 @@ def test_a_registry_rows_limit_holds_batch_work_to_its_share_and_moves_the_call_
         [{"entry": "f/a", "model": "f/a", "limit": "rpm_limit", "batch": False}]]
 
 
-def test_a_call_whose_last_entry_tried_is_refused_raises_rate_limited_and_sleeps_not():
+def test_a_shadow_sent_after_a_routed_refusal_carries_neither_key():
+    # review iter-699 should-fix 1 (row T92): the routed call's attempt record carries both keys, its shadow's none
+    one = Model("f/a", "fa", 1.0, 5.0, 100_000, rpm_limit=1)
+    c = Model("f/c", "fc", 10.0, 30.0, 100_000, rpm_limit=4)  # the dearest of three that clear, so it routes last
+    registry = Registry([one, B, c])
+    stats = Stats()
+    tasks = {"o": Task("o", 0.8), "s": Task("s", 0.8, shadow_rate=1.0, shadow_route="f/c")}
+    for name in tasks:
+        for model, passed in (("f/a", 95), ("f/b", 98), ("f/c", 99)):
+            stats.add(name, model, passed, 100)
+    limiter = RateLimiter.from_registry(registry, clock=lambda: 0.0)
+    log, ids = Log(), iter(f"c{i}" for i in range(100))
+    ok = lambda messages: Completion("ok", 1000, 200)  # noqa: E731
+    provider = FakeProvider({"f/a": ok, "f/b": ok, "f/c": ok})
+    executor = Executor(Router(registry, tasks, stats), provider, monitor=log, clock=lambda: 0.0,
+                        now=lambda: "2026-12-04T00:00:00Z", id_factory=lambda: next(ids), random=lambda: 0.0,
+                        rate_limiter=limiter)
+    decision = executor.router.select("s")
+    assert (decision.primary, decision.fallbacks) == ("f/a", ("f/b", "f/c"))
+    assert executor.call("o", MESSAGES, prompt_tokens=1000).model == "f/a"  # takes f/a's one request
+    # f/a refused, so the call moves on and f/b answers; then its shadow on f/c, which reserves as batch
+    assert executor.call("s", MESSAGES, prompt_tokens=1000).model == "f/b"
+    assert [model for model, _ in provider.calls] == ["f/a", "f/b", "f/c"]
+    routed, shadow = log.records[1:]
+    assert (routed["call_id"], routed["model"], routed["shadow"]) == ("c1", "f/b", False)
+    assert (shadow["call_id"], shadow["model"], shadow["shadow"], shadow["pair_id"]) == ("c2", "f/c", True, "c1")
+    assert routed["throttled"] is True
+    assert routed["throttle_moves"] == [{"entry": "f/a", "model": "f/a", "limit": "rpm_limit", "batch": False}]
+    assert "throttled" not in shadow and "throttle_moves" not in shadow
+    assert set(routed) - set(shadow) == {"throttled", "throttle_moves"} and set(shadow) < set(routed)
+    assert limiter.counts("f/c") == {"requests": 1, "tokens": 1200, "batch_requests": 1, "batch_tokens": 1200}
+
+
+def test_a_call_whose_last_entry_tried_is_refused_raises_rate_limited_and_sleeps_not(monkeypatch):
+    def no_sleep(seconds):  # review iter-699 nit 1 (row T92): a finite sleep before the refusal fails the test
+        raise AssertionError(f"time.sleep({seconds!r}) was called")
+
+    monkeypatch.setattr(time, "sleep", no_sleep)
     one = Model("f/b", "fb", 3.0, 15.0, 100_000, rpm_limit=1)
     executor, limiter, provider, log = _setup(Registry([A, one]))
-    # f/a's four, then f/b's one, the clock never moving, so nothing frees a request and nothing waits for one
+    # f/a's four, then f/b's one, the clock never moving, so nothing frees a request; no call sleeps for one
     assert [executor.call("o", MESSAGES, prompt_tokens=1000).model for _ in range(5)] == ["f/a"] * 4 + ["f/b"]
     with pytest.raises(RateLimited) as caught:
         executor.call("o", MESSAGES, prompt_tokens=1000)
