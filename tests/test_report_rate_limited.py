@@ -400,12 +400,13 @@ def test_the_changelog_holds_v1_815_and_its_clause_left_the_status_line():
     # one further from the end from v1.833 (row CI39), whose CHANGELOG line ends the file
     # one further from the end from v1.834 (row T104), whose CHANGELOG line ends the file
     # one further from the end from v1.835 (row T105), whose CHANGELOG line ends the file
-    line = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")[-21]
+    # one further from the end from v1.836 (row HEALTH1a), whose CHANGELOG line ends the file
+    line = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")[-22]
     assert line.startswith("- v1.815 (2026-12-05): spec, code and tests (7, 8.3, 10, row BUDGET4, part BUDGET4c, "
                            "which closes it). ")
     assert "`rate_limited_calls`" in line and line.isascii() and len(line.encode("utf-8")) <= 600
     status = DESIGN.read_text(encoding="utf-8").split("\n")[2]
-    assert status.startswith("Status: v1.835, 2026-12-06 (v1.835, ")
+    assert status.startswith("Status: v1.836, 2026-12-06 (v1.836, ")
     assert "; v1.815, " not in status and "(row BUDGET4c)" not in status  # from v1.820 (row DOC67)
     assert status.count("; v1.") == 4 and "; v1.810, " not in status
-    assert status.endswith("(row T103); earlier versions are in CHANGELOG.md)")
+    assert status.endswith("(row E28d); earlier versions are in CHANGELOG.md)")

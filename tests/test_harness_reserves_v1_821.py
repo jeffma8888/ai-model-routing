@@ -51,13 +51,16 @@ def _doc(obj):
 
 def test_the_v1_821_sub_bullet_ends_7_after_v1_818s():
     seven = _seven()
-    assert seven[-1].startswith(V1_821) and seven[-2].startswith(V1_818)
-    assert seven[-3].startswith("  - v1.816 a pair reserves both sides or neither (row BUDGET5, ")
+    # one further from the end of 7 from v1.836 (row HEALTH1a), whose bullet ends it
+    assert seven[-2].startswith(V1_821) and seven[-3].startswith(V1_818)
+    # one further from the end of 7 from v1.836 (row HEALTH1a), whose bullet ends it
+    assert seven[-4].startswith("  - v1.816 a pair reserves both sides or neither (row BUDGET5, ")
     assert sum(1 for x in seven if x.startswith(V1_821)) == 1
 
 
 def test_the_tests_clause_moved_word_for_word():
-    moved, bullet = _seven()[-1], _seven()[-2]
+    # one further from the end of 7 from v1.836 (row HEALTH1a), whose bullet ends it
+    moved, bullet = _seven()[-2], _seven()[-3]
     assert moved.count(" " + TESTS_V1_819 + "; from v1.821 (row T100, tests/test_harness_reserves_v1_821.py), ") == 1
     assert "Tests (tests/test_harness_reserves.py)" not in bullet and _design().count(TESTS_V1_819) == 1
     assert moved.count("moved out of v1.818's sub-bullet (above), which held 5,914 of the 6,000 bytes its pins "
@@ -69,7 +72,8 @@ def test_the_tests_clause_moved_word_for_word():
 
 
 def test_v1_818s_sub_bullet_has_room_again():
-    bullet, moved = _seven()[-2], _seven()[-1]
+    # one further from the end of 7 from v1.836 (row HEALTH1a), whose bullet ends it
+    bullet, moved = _seven()[-3], _seven()[-2]
     assert len(bullet.encode("utf-8")) == 5_357 and 6_000 - len(bullet.encode("utf-8")) >= 600
     assert len(moved.encode("utf-8")) <= 2_000
     assert bullet.isascii() and moved.isascii()
@@ -80,7 +84,8 @@ def test_v1_818s_sub_bullet_has_room_again():
 # --- nits 2, 3 and 6: the clauses v1.821 restates in v1.818's sub-bullet ----------------------------------------------
 
 def test_a_let_out_refusals_settled_hold_cites_v1_681():
-    bullet = _seven()[-2]
+    # one further from the end of 7 from v1.836 (row HEALTH1a), whose bullet ends it
+    bullet = _seven()[-3]
     assert bullet.count("leaves, as a pair's `ProviderError` does (v1.678 and v1.681; v1.681 cited from v1.821, row "
                         "T100), an `error` attempt of zero tokens and cost 0.0, its hold settled at 0.0, ") == 1
     assert "does (v1.678), an" not in bullet
@@ -93,7 +98,8 @@ def test_a_let_out_refusals_settled_hold_cites_v1_681():
 
 
 def test_a_late_refusals_move_shows_only_on_later_records():
-    bullet = _seven()[-2]
+    # one further from the end of 7 from v1.836 (row HEALTH1a), whose bullet ends it
+    bullet = _seven()[-3]
     assert bullet.count("may be counted, and its refusal's move added to the call's `throttle_moves`, after its "
                         "pair's record is written, so a harness ends its threads first (added at v1.819, row T99); "
                         "such a move shows only on records written after it, a later pair's, never its own pair's, "
@@ -101,7 +107,8 @@ def test_a_late_refusals_move_shows_only_on_later_records():
 
 
 def test_the_docstrings_claim_says_what_they_state():
-    bullet = _seven()[-2]
+    # one further from the end of 7 from v1.836 (row HEALTH1a), whose bullet ends it
+    bullet = _seven()[-3]
     assert bullet.count("The docstrings of `Executor`, `.call_pair` and `.call_delegated` say what "
                         "`harness_reserves=True` does, and `Executor`'s that a pair's harness error closes nothing, "
                         "but none states the other limits (narrowed at v1.821, row T100). ") == 1
@@ -127,7 +134,8 @@ def test_8_3_points_to_a_call_a_reserving_harness_ends():
                       "T100). `model_routing.__all__` is unchanged.") == 1
     assert line.isascii() and len(line.encode("utf-8")) == 540
     # what it points to, in 7 v1.818
-    assert _seven()[-2].count("raises `AllModelsFailed`, never `RateLimited`, and writes no throttle record (v1.814), "
+    # one further from the end of 7 from v1.836 (row HEALTH1a), whose bullet ends it
+    assert _seven()[-3].count("raises `AllModelsFailed`, never `RateLimited`, and writes no throttle record (v1.814), "
                               "so `report(..., rate_limited=True)` counts it in no `rate_limited_calls`, which 8.3 "
                               "v1.815 reads from throttle records alone, though its attempt records carry "
                               "`throttled` (added at v1.819, row T99). ") == 1
@@ -174,18 +182,19 @@ def test_the_changelog_holds_v1_821_and_its_clause_left_the_status_line():
     # one further from the end from v1.833 (row CI39), whose CHANGELOG line ends the file
     # one further from the end from v1.834 (row T104), whose CHANGELOG line ends the file
     # one further from the end from v1.835 (row T105), whose CHANGELOG line ends the file
-    line = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")[-15]
+    # one further from the end from v1.836 (row HEALTH1a), whose CHANGELOG line ends the file
+    line = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")[-16]
     assert line.startswith("- v1.821 (2026-12-05): docs and tests (7, 8.3, row T100, review iter-722 nits 1 to 7). "
                            "DESIGN 7 v1.818 cites v1.681 beside v1.678 for a let-out refusal's settled hold, ")
     assert line.endswith("8.3 v1.815 points to a call a reserving harness's refusals end. No package module, README "
                          "transcript or evidence file changes.")
     assert len(line.encode("utf-8")) <= 600 and line.isascii()
     status = _design().split("\n")[2]
-    assert status.startswith("Status: v1.835, 2026-12-06 (v1.835, ")
+    assert status.startswith("Status: v1.836, 2026-12-06 (v1.836, ")
     # v1.825 (row E28c): v1.820's clause left the line, so v1.821's ended it; v1.826 (row DOC68): v1.821's left it,
     # so v1.822's ends it
     assert "; v1.821, " not in status and "reserving harness's refusals end (row T100)" not in status
-    assert status.endswith("(row T103); earlier versions are in CHANGELOG.md)")
+    assert status.endswith("(row E28d); earlier versions are in CHANGELOG.md)")
     assert status.count("; v1.") == 4 and "; v1.817, " not in status and "; v1.820, " not in status
 
 

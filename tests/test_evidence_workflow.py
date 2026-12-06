@@ -1495,18 +1495,19 @@ def test_the_changelog_holds_v1_825_and_its_clause_left_the_status_line():
     # one further from the end from v1.833 (row CI39), whose CHANGELOG line ends the file
     # one further from the end from v1.834 (row T104), whose CHANGELOG line ends the file
     # one further from the end from v1.835 (row T105), whose CHANGELOG line ends the file
-    last = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")[-11]
+    # one further from the end from v1.836 (row HEALTH1a), whose CHANGELOG line ends the file
+    last = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")[-12]
     assert last.startswith("- v1.825 (2026-12-05): CI, spec, code, docs and tests (12.6, 12.7, 12.13, row E28c). "
                            "The `evidence` workflow installs the `evidence` extra, runs RouterBench's ")
     assert last.endswith(" and the `### RouterBench` block stays out (row E28d). No package module, README byte or "
                          "results file changes.")
     assert "11.6 and 24.9 s on Python 3.12" in last and len(last.encode("utf-8")) <= 600
     status = next(x for x in DESIGN.read_text(encoding="utf-8").split("\n") if x.startswith("Status: "))
-    assert status.startswith("Status: v1.835, 2026-12-06 (v1.835, ")
+    assert status.startswith("Status: v1.836, 2026-12-06 (v1.836, ")
     # from v1.829 (row DOC69c) v1.825's clause ended the line; from v1.830 (row T102), whose clause leads, it has left
     # the line and v1.826's ends it
     assert "; v1.825, " not in status and "and the RouterBench `fetch` retries (row E28c)" not in status
-    assert status.endswith("(row T103); earlier versions are in CHANGELOG.md)")
+    assert status.endswith("(row E28d); earlier versions are in CHANGELOG.md)")
     assert status.count("; v1.") == 4 and "; v1.820, " not in status and "; v1.821, " not in status
 
 
@@ -2101,7 +2102,8 @@ def test_the_changelog_holds_v1_832_and_the_status_line_keeps_its_clause():
     # one further from the end from v1.833 (row CI39), whose CHANGELOG line ends the file
     # one further from the end from v1.834 (row T104), whose CHANGELOG line ends the file
     # one further from the end from v1.835 (row T105), whose CHANGELOG line ends the file
-    last = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")[-4]
+    # one further from the end from v1.836 (row HEALTH1a), whose CHANGELOG line ends the file
+    last = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")[-5]
     assert last.startswith("- v1.832 (2026-12-06): CI, docs and tests (12.8, 12.13, 12.33, 12.34, 13.15, row E28d). ")
     assert ("The `evidence` workflow reruns README's `### RouterBench` block first, whose evaluate step took 10.84 s on "
             "Python 3.12, and `Compare` adds `evidence/routerbench/results.json`, 26 files; ") in last
@@ -2109,11 +2111,12 @@ def test_the_changelog_holds_v1_832_and_the_status_line_keeps_its_clause():
     assert last.endswith(" No package module or results file changes.")
     assert len(last.encode("utf-8")) <= 600 and last.isascii()
     status = next(x for x in DESIGN.read_text(encoding="utf-8").split("\n") if x.startswith("Status: "))
-    assert status.startswith("Status: v1.835, 2026-12-06 (v1.835, ")
+    assert status.startswith("Status: v1.836, 2026-12-06 (v1.836, ")
     assert status.count("; v1.832, CI, docs and tests: the `evidence` workflow reruns README's `### RouterBench` "
                         "block too, its evaluate step 10.84 seconds, and the README sentence and the workflow "
-                        "comment give no reason for leaving it out (row E28d); v1.831, ") == 1
-    assert status.endswith("(row T103); earlier versions are in CHANGELOG.md)")
+                        "comment give no reason for leaving it out (row E28d); earlier versions are in "
+                        "CHANGELOG.md)") == 1  # from v1.836 (row HEALTH1a), whose clause pushed v1.831's off, it ends
+    assert status.endswith("(row E28d); earlier versions are in CHANGELOG.md)")
     assert status.count("; v1.") == 4 and "; v1.827, " not in status and "; v1.828, " not in status
 
 
