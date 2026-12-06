@@ -232,11 +232,12 @@ def test_the_changelog_holds_v1_813_and_its_clause_left_the_status_line():
     # one further from the end from v1.827 (row DOC69a), whose CHANGELOG line ends the file
     # one further from the end from v1.828 (row DOC69b), whose CHANGELOG line ends the file
     # one further from the end from v1.829 (row DOC69c), whose CHANGELOG line ends the file
-    line = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")[-17]
+    # one further from the end from v1.830 (row T102), whose CHANGELOG line ends the file
+    line = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")[-18]
     assert line.startswith("- v1.813 (2026-12-05): spec, code and tests (4.6, 7, row BUDGET4, part BUDGET4a). ")
     assert "carries `.call_id`, that call's ID" in line and line.isascii()
     status = DESIGN.read_text(encoding="utf-8").split("\n")[2]
-    assert status.startswith("Status: v1.829, 2026-12-06 (v1.829, ")
+    assert status.startswith("Status: v1.830, 2026-12-06 (v1.830, ")
     assert "; v1.813, " not in status and "carries the call's ID as `.call_id`" not in status  # from v1.818
     assert status.count("; v1.") == 4 and "; v1.810, " not in status
-    assert status.endswith("(row E28c); earlier versions are in CHANGELOG.md)")
+    assert status.endswith("(row DOC68); earlier versions are in CHANGELOG.md)")

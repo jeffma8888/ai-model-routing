@@ -1456,26 +1456,27 @@ def test_the_workflow_installs_the_evidence_extra_and_reruns_the_routerbench_rat
     assert "does not run" not in limit
 
 
-def test_the_changelog_holds_v1_825_and_the_status_line_keeps_its_clause():
+def test_the_changelog_holds_v1_825_and_its_clause_left_the_status_line():
     # named test_the_changelog_ends_with_v1_825_and_the_status_line_leads_with_it until v1.826 (row DOC68), whose
-    # CHANGELOG line follows it and whose Status clause leads
+    # CHANGELOG line follows it and whose Status clause leads; test_the_changelog_holds_v1_825_and_the_status_line_
+    # keeps_its_clause until v1.830 (row T102), whose clause pushed v1.825's off the line
     # v1.825 (row E28c): the CHANGELOG line under DOC24's 600 bytes, and the Status clause, which pushes v1.820's out
     # one further from the end from v1.827 (row DOC69a), whose CHANGELOG line ends the file
     # one further from the end from v1.828 (row DOC69b), whose CHANGELOG line ends the file
     # one further from the end from v1.829 (row DOC69c), whose CHANGELOG line ends the file
-    last = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")[-5]
+    # one further from the end from v1.830 (row T102), whose CHANGELOG line ends the file
+    last = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")[-6]
     assert last.startswith("- v1.825 (2026-12-05): CI, spec, code, docs and tests (12.6, 12.7, 12.13, row E28c). "
                            "The `evidence` workflow installs the `evidence` extra, runs RouterBench's ")
     assert last.endswith(" and the `### RouterBench` block stays out (row E28d). No package module, README byte or "
                          "results file changes.")
     assert "11.6 and 24.9 s on Python 3.12" in last and len(last.encode("utf-8")) <= 600
     status = next(x for x in DESIGN.read_text(encoding="utf-8").split("\n") if x.startswith("Status: "))
-    assert status.startswith("Status: v1.829, 2026-12-06 (v1.829, ")
-    assert status.count("(row DOC68); v1.825, CI, spec, code, docs and tests: the `evidence` workflow installs the "
-                        "`evidence` extra and reruns RouterBench's rate-limit replay, failing if rate-limits.json "
-                        "changes by a byte, and the RouterBench `fetch` retries (row E28c); ") == 1
-    # from v1.829 (row DOC69c), whose clause leads, v1.824's has left the line and v1.825's ends it
-    assert status.endswith("(row E28c); earlier versions are in CHANGELOG.md)")
+    assert status.startswith("Status: v1.830, 2026-12-06 (v1.830, ")
+    # from v1.829 (row DOC69c) v1.825's clause ended the line; from v1.830 (row T102), whose clause leads, it has left
+    # the line and v1.826's ends it
+    assert "; v1.825, " not in status and "and the RouterBench `fetch` retries (row E28c)" not in status
+    assert status.endswith("(row DOC68); earlier versions are in CHANGELOG.md)")
     assert status.count("; v1.") == 4 and "; v1.820, " not in status and "; v1.821, " not in status
 
 

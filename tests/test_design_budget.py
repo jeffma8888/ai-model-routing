@@ -1666,6 +1666,16 @@ RATE_LIMIT_BULLETS = (
     ("- Rate-limit table (v1.824, row E28b): ", 764,
      "f76e754910a6e109026f7c9783e806f09317813fb477ebad7984f0caf3e8fffc"),
 )
+# What a later version added at a moved bullet's end, so the word-for-word check reads the bullet as moved: v1.830
+# (row T102) ends the rate-limit bullet with its Tests clause (tests/test_evidence_routerbench_rate_limits.py pins it).
+RATE_LIMIT_ADDED = {
+    "- Rate limits (v1.822, row E28a): ": (
+        "; the same test also checks that routes with no fallback hold 2,841 of the bar 0.7 calls, a third check "
+        "that only a `ROUTERBENCH_PKL` run makes, and the workflow test finds by call node that the gated test is "
+        "the only function taking the `convert` fixture and calling `evaluate`, with `ROUTERBENCH_PKL` in its "
+        "`skipif`, and that the `Regenerate` lines naming `routerbench-matrix.jsonl`, not "
+        "`llmrouterbench-matrix.jsonl`, are the converter and replay lines alone (v1.830, row T102)"),
+}
 RATE_LIMITS_POINTER = ('- Rate limits (v1.822 to v1.826): the RouterBench replay under a request limit, `evidence/routerbench/rate_limits.py`, its committed `rate-limits.json` and its table, is 12.33 (out of 12.7 v1.827, row DOC69a)')
 # A reference to a moved bullet by its old place: `12.7` with one of the bullets' versions, or one of the forms that
 # named them without one, built here from parts so this file holds none of them.
@@ -1687,8 +1697,11 @@ def test_12_33_holds_the_two_rate_limit_bullets_of_12_7_word_for_word_and_12_7_n
     # A Purpose line, the two bullets in their 12.7 order, then the blank line before `## 13.`.
     assert len(body) == 4 and body[0].startswith("Purpose: ") and body[3] == ""
     for line, (opening, size, digest) in zip(body[1:3], RATE_LIMIT_BULLETS):
-        assert line.startswith(opening) and len(line.encode("utf-8")) == size, opening
-        assert hashlib.sha256(line.encode("utf-8")).hexdigest() == digest, opening
+        later = RATE_LIMIT_ADDED.get(opening, "")
+        assert not later or (line.endswith(later) and line.count(later) == 1), opening
+        moved = line[:len(line) - len(later)]
+        assert moved.startswith(opening) and len(moved.encode("utf-8")) == size, opening
+        assert hashlib.sha256(moved.encode("utf-8")).hexdigest() == digest, opening
         assert sum(other.startswith(opening) for other in text.splitlines()) == 1, opening
         assert not [other for other in results_body if other.startswith(opening)], opening
     for words in ("Purpose: the two 12.7 bullets on RouterBench's held-out prompts replayed through the executor under "
@@ -1750,7 +1763,8 @@ def test_the_changelog_holds_v1_827_and_the_status_line_keeps_its_clause():
     # v1.827 (row DOC69a, review iter-731 should-fix 2): the CHANGELOG line under DOC24's 600 bytes, and the Status
     # clause, which pushed v1.822's out; from v1.828 (row DOC69b) v1.828's line ends the file and its clause leads
     # one further from the end from v1.829 (row DOC69c), whose CHANGELOG line ends the file
-    last = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")[-3]
+    # one further from the end from v1.830 (row T102), whose CHANGELOG line ends the file
+    last = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")[-4]
     assert last.startswith("- v1.827 (2026-12-06): docs and tests (12, 12.7, 12.13, 12.33, row DOC69a, review iter-729 "
                            "nit 2). ")
     assert ("DESIGN 12.7's rate-limit and rate-limit table bullets (v1.822 to v1.826) move word for word to 12.33, a "
@@ -1760,10 +1774,10 @@ def test_the_changelog_holds_v1_827_and_the_status_line_keeps_its_clause():
     assert last.endswith(" No package module, results file, README byte or workflow changes.")
     assert len(last.encode("utf-8")) <= 600 and last.isascii()
     status = next(x for x in DESIGN.read_text(encoding="utf-8").split("\n") if x.startswith("Status: "))
-    assert status.startswith("Status: v1.829, 2026-12-06 (v1.829, ")
+    assert status.startswith("Status: v1.830, 2026-12-06 (v1.830, ")
     assert status.count("; v1.827, docs and tests: DESIGN 12.7's two RouterBench rate-limit bullets move word for "
                         "word to a new routing results subsection, 12.33, so 12.7 has room (row DOC69a); v1.826, ") == 1
-    assert status.endswith("(row E28c); earlier versions are in CHANGELOG.md)")
+    assert status.endswith("(row DOC68); earlier versions are in CHANGELOG.md)")
     assert status.count("; v1.") == 4 and "; v1.822, " not in status
 
 
@@ -1858,7 +1872,8 @@ def test_the_repeated_line_stale_forms_catch_each_old_reference():
 def test_the_changelog_holds_v1_828_and_the_status_line_keeps_its_clause():
     # v1.828 (row DOC69b): the CHANGELOG line under DOC24's 600 bytes, and the Status clause, which pushed v1.823's
     # out; from v1.829 (row DOC69c) v1.829's line ends the file and its clause leads
-    last = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")[-2]
+    # one further from the end from v1.830 (row T102), whose CHANGELOG line ends the file
+    last = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")[-3]
     assert last.startswith("- v1.828 (2026-12-06): docs and tests (12, 12.13, 12.34, row DOC69b, review iter-729 "
                            "nit 2). ")
     assert ("DESIGN 12.13's repeated-line bullet (v1.215 to v1.827) moves to 12.34, a workflow subsection with 12.13's "
@@ -1868,11 +1883,11 @@ def test_the_changelog_holds_v1_828_and_the_status_line_keeps_its_clause():
     assert last.endswith(" No package module, results file or README byte changes.")
     assert len(last.encode("utf-8")) <= 600 and last.isascii()
     status = next(x for x in DESIGN.read_text(encoding="utf-8").split("\n") if x.startswith("Status: "))
-    assert status.startswith("Status: v1.829, 2026-12-06 (v1.829, ")
+    assert status.startswith("Status: v1.830, 2026-12-06 (v1.830, ")
     assert status.count("; v1.828, docs and tests: DESIGN 12.13's repeated-line bullet moves to a new workflow "
                         "subsection, 12.34, word for word but for the section its quoted comment sentence names, so "
                         "12.13 has room (row DOC69b); v1.827, ") == 1
-    assert status.endswith("(row E28c); earlier versions are in CHANGELOG.md)")
+    assert status.endswith("(row DOC68); earlier versions are in CHANGELOG.md)")
     assert status.count("; v1.") == 4 and "; v1.823, " not in status
 
 
@@ -1968,9 +1983,12 @@ def test_the_glance_stale_forms_catch_each_old_reference():
         assert not [stale for stale in GLANCE_STALE if stale in kept], kept
 
 
-def test_the_changelog_ends_with_v1_829_and_the_status_line_leads_with_it():
-    # v1.829 (row DOC69c): the CHANGELOG line under DOC24's 600 bytes, and the Status clause, which pushes v1.824's out
-    last = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")[-1]
+def test_the_changelog_holds_v1_829_and_the_status_line_keeps_its_clause():
+    # v1.829 (row DOC69c): the CHANGELOG line under DOC24's 600 bytes, and the Status clause, which pushed v1.824's
+    # out; named test_the_changelog_ends_with_v1_829_and_the_status_line_leads_with_it until v1.830 (row T102), whose
+    # CHANGELOG line follows it and whose Status clause leads
+    # one further from the end from v1.830 (row T102), whose CHANGELOG line ends the file
+    last = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")[-2]
     assert last.startswith("- v1.829 (2026-12-06): docs and tests (12, 12.8, 12.35, row DOC69c, review iter-729 "
                            "nit 2). ")
     assert ("DESIGN 12.8's Results at a glance bullet (v1.23 to v1.828) moves word for word to 12.35, a README evidence "
@@ -1981,8 +1999,8 @@ def test_the_changelog_ends_with_v1_829_and_the_status_line_leads_with_it():
     assert last.endswith(" No package module, results file or README byte changes.")
     assert len(last.encode("utf-8")) <= 600 and last.isascii()
     status = next(x for x in text.split("\n") if x.startswith("Status: "))
-    assert status.startswith("Status: v1.829, 2026-12-06 (v1.829, docs and tests: DESIGN 12.8's Results at a glance "
-                             "bullet moves word for word to a new README evidence subsection, 12.35, so 12.8 has room "
-                             "(row DOC69c); v1.828, ")
-    assert status.endswith("(row E28c); earlier versions are in CHANGELOG.md)")
+    assert status.startswith("Status: v1.830, 2026-12-06 (v1.830, ")
+    assert status.count("; v1.829, docs and tests: DESIGN 12.8's Results at a glance bullet moves word for word to a "
+                        "new README evidence subsection, 12.35, so 12.8 has room (row DOC69c); v1.828, ") == 1
+    assert status.endswith("(row DOC68); earlier versions are in CHANGELOG.md)")
     assert status.count("; v1.") == 4 and "; v1.824, " not in status

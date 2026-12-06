@@ -18,6 +18,10 @@ shows it, and the test builds its numbers and README's one sentence from the com
 DESIGN 12.33 v1.826 (row DOC68, review iter-728 should-fix 1): CI skips both `ROUTERBENCH_PKL` checks, and the
 `evidence` workflow makes the committed file's byte-for-byte regeneration and not the gated test's `evaluate`
 cross-check, which runs here alone.
+
+DESIGN 12.33 v1.830 (row T102, review iter-729 should-fix 1 and 2, nits 1 and 5): the cross-check is found by call
+node, not by one spelling, and no `Regenerate` line but the converter and the replay reads the converted matrix;
+the gated test's count of 2,841 calls with no fallback is a third check under `ROUTERBENCH_PKL` alone.
 """
 
 import ast
@@ -422,7 +426,7 @@ def test_the_changelog_holds_v1_822_and_its_clause_left_the_status_line():
     assert lines[k + 1].startswith("- v1.823 ")
     status = next(x for x in DESIGN.read_text(encoding="utf-8").split("\n") if x.startswith("Status: "))
     assert "; v1.822, " not in status and "and evidence/routerbench/rate-limits.json holds what that costs (row E28a)" not in status
-    assert status.endswith("(row E28c); earlier versions are in CHANGELOG.md)")
+    assert status.endswith("(row DOC68); earlier versions are in CHANGELOG.md)")
 
 
 def test_the_changelog_and_the_status_line_hold_v1_823():
@@ -440,7 +444,7 @@ def test_the_changelog_and_the_status_line_hold_v1_823():
     # from v1.828 (row DOC69b), whose clause leads the line, v1.823's has left it; from v1.829 (row DOC69c) v1.825's
     # ends it
     assert "; v1.823, " not in status and "says where a refused call of the RouterBench replay has no fallback" not in status
-    assert status.endswith("(row E28c); earlier versions are in CHANGELOG.md)")
+    assert status.endswith("(row DOC68); earlier versions are in CHANGELOG.md)")
 
 
 # --- the table, RESULTS.md and README (v1.824, row E28b) -------------------------------------------------------------
@@ -644,15 +648,16 @@ def test_the_changelog_holds_v1_824_and_its_clause_left_the_status_line():
     # one further from the end from v1.827 (row DOC69a), whose CHANGELOG line ends the file
     # one further from the end from v1.828 (row DOC69b), whose CHANGELOG line ends the file
     # one further from the end from v1.829 (row DOC69c), whose CHANGELOG line ends the file
-    line = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")[-6]
+    # one further from the end from v1.830 (row T102), whose CHANGELOG line ends the file
+    line = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")[-7]
     assert line.startswith("- v1.824 (2026-12-05): spec, code, docs and tests (12.7, 12.8, row E28b, review iter-725 "
                            "should-fix 5b and 6, nits 4 and 7). ")
     assert line.endswith(" No package module, README transcript or results file changes.")
     status = next(x for x in DESIGN.read_text(encoding="utf-8").split("\n") if x.startswith("Status: "))
-    assert status.startswith("Status: v1.829, 2026-12-06 (v1.829, ")
+    assert status.startswith("Status: v1.830, 2026-12-06 (v1.830, ")
     # from v1.829 (row DOC69c), whose clause leads the line, v1.824's has left it and v1.825's ends it
     assert "; v1.824, " not in status and "prints the replay's table" not in status
-    assert status.endswith("(row E28c); earlier versions are in CHANGELOG.md)")
+    assert status.endswith("(row DOC68); earlier versions are in CHANGELOG.md)")
     assert status.count("; v1.") == 4
 
 
@@ -694,7 +699,8 @@ def test_the_changelog_holds_v1_826_and_the_status_line_keeps_its_clause():
     # one further from the end from v1.827 (row DOC69a), whose CHANGELOG line ends the file
     # one further from the end from v1.828 (row DOC69b), whose CHANGELOG line ends the file
     # one further from the end from v1.829 (row DOC69c), whose CHANGELOG line ends the file
-    last = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")[-4]
+    # one further from the end from v1.830 (row T102), whose CHANGELOG line ends the file
+    last = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")[-5]
     assert last.startswith("- v1.826 (2026-12-05): docs and tests (12.7, row DOC68, review iter-728 should-fix 1). ")
     assert ("says CI skips both `ROUTERBENCH_PKL` checks and the `evidence` workflow makes only the byte-for-byte "
             "regeneration of rate-limits.json, so the `evaluate` cross-check of its 8 unlimited rows runs in the gated "
@@ -702,9 +708,78 @@ def test_the_changelog_holds_v1_826_and_the_status_line_keeps_its_clause():
     assert last.endswith(" No package module, script, workflow, README byte or results file changes.")
     assert len(last.encode("utf-8")) <= 600
     status = next(x for x in DESIGN.read_text(encoding="utf-8").split("\n") if x.startswith("Status: "))
-    assert status.startswith("Status: v1.829, 2026-12-06 (v1.829, ")
-    assert status.count("(row DOC69a); v1.826, docs and tests: DESIGN 12.7 says the `evidence` workflow makes the "
-                        "RouterBench replay's byte-for-byte regeneration and not the `ROUTERBENCH_PKL` test's "
-                        "`evaluate` cross-check (row DOC68); v1.825, ") == 1
-    assert status.endswith("(row E28c); earlier versions are in CHANGELOG.md)")
+    assert status.startswith("Status: v1.830, 2026-12-06 (v1.830, ")
+    # from v1.830 (row T102), whose clause pushed v1.825's off the line, v1.826's ends it
+    assert status.endswith("(row DOC69a); v1.826, docs and tests: DESIGN 12.7 says the `evidence` workflow makes "
+                           "the RouterBench replay's byte-for-byte regeneration and not the `ROUTERBENCH_PKL` "
+                           "test's `evaluate` cross-check (row DOC68); earlier versions are in CHANGELOG.md)")
     assert status.count("; v1.") == 4 and "; v1.821, " not in status
+
+
+# --- the cross-check by call node and the matrix's readers (v1.830, row T102, review iter-729 should-fix 1 and 2) ----
+
+GATED = "test_the_pinned_file_regenerates_the_committed_file_and_its_unlimited_rows_are_evaluates"
+
+
+def _calls_evaluate(function):
+    return any(isinstance(node, ast.Call) and isinstance(node.func, ast.Name) and node.func.id == "evaluate"
+               for node in ast.walk(function))
+
+
+def test_the_only_function_taking_convert_and_calling_evaluate_is_the_gated_test():
+    # should-fix 1: by call node, so a second cross-check spelled otherwise, as `evaluate(table, rl.BARS,
+    # seeds=[rl.SEED])`, fails; the `convert` fixture is this module's only way to the pinned pickle
+    source = Path(__file__).read_text(encoding="utf-8")
+    functions = [f for f in ast.parse(source).body if isinstance(f, ast.FunctionDef)]
+    takers = [f for f in functions if "convert" in [a.arg for a in f.args.args]]
+    assert len(takers) == 2  # the committed config test reads `convert`'s constants and calls no `evaluate`
+    gated = [f for f in takers if _calls_evaluate(f)]
+    assert [f.name for f in gated] == [GATED]
+    [decorator] = gated[0].decorator_list
+    text = ast.get_source_segment(source, decorator)
+    assert text.startswith("pytest.mark.skipif(not os.environ.get(\"ROUTERBENCH_PKL\"),")
+    assert [f.name for f in functions if _calls_evaluate(f) and f.name != GATED]  # the hand-matrix calls stay
+
+
+def test_the_regenerate_lines_reading_routerbench_matrix_are_the_converter_and_the_replay():
+    # should-fix 2: no other line, such as `model-routing evaluate --outcomes routerbench-matrix.jsonl`, reads the
+    # converted matrix; the lookbehind leaves `llmrouterbench-matrix.jsonl`, which holds the name
+    _, regenerate, _ = _evidence_steps()
+    name = re.compile(r"(?<![\w-])routerbench-matrix[.]jsonl")
+    readers = [line.strip() for line in regenerate.split("\n") if name.search(line)]
+    assert readers == ["python evidence/routerbench/convert.py --out routerbench-matrix.jsonl",
+                       "python evidence/routerbench/rate_limits.py --matrix routerbench-matrix.jsonl "
+                       "--out evidence/routerbench/rate-limits.json"]
+    assert [line for line in regenerate.split("\n") if "llmrouterbench-matrix.jsonl" in line]
+    assert not [line for line in regenerate.split("\n") if "llmrouterbench-matrix.jsonl" in line and name.search(line)]
+
+
+def test_design_12_33_states_v1_830s_clause():
+    # nit 1: the 2,841 check is the gated test's third, and the Tests sentence names the two checks above
+    [bullet] = [x for x in _design_12_33() if x.startswith("- Rate limits (v1.822, row E28a): ")]
+    assert bullet.endswith(
+        "CI skips both, and the `evidence` workflow makes only the regeneration (v1.826, row DOC68); the same test "
+        "also checks that routes with no fallback hold 2,841 of the bar 0.7 calls, a third check that only a "
+        "`ROUTERBENCH_PKL` run makes, and the workflow test finds by call node that the gated test is the only "
+        "function taking the `convert` fixture and calling `evaluate`, with `ROUTERBENCH_PKL` in its `skipif`, and "
+        "that the `Regenerate` lines naming `routerbench-matrix.jsonl`, not `llmrouterbench-matrix.jsonl`, are the "
+        "converter and replay lines alone (v1.830, row T102)")
+    assert len(bullet.encode("utf-8")) <= 6_000
+
+
+def test_the_changelog_ends_with_v1_830_and_the_status_line_leads_with_it():
+    # v1.830 (row T102): the CHANGELOG line under DOC24's 600 bytes, and the Status clause, which pushes v1.825's out
+    last = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")[-1]
+    assert last.startswith("- v1.830 (2026-12-06): docs and tests (12.33, row T102, review iter-729 should-fix 1 and "
+                           "2, nits 1 and 5). ")
+    assert ("the workflow test finds the `evaluate` cross-check by call node in the gated test alone and RouterBench's "
+            "matrix read in `Regenerate` by the converter and replay lines alone. ") in last
+    assert last.endswith(" No package module, script, workflow, README byte or results file changes.")
+    assert len(last.encode("utf-8")) <= 600 and last.isascii()
+    status = next(x for x in DESIGN.read_text(encoding="utf-8").split("\n") if x.startswith("Status: "))
+    assert status.startswith("Status: v1.830, 2026-12-06 (v1.830, docs and tests: DESIGN 12.33 says the RouterBench "
+                             "test's 2,841 count is a third `ROUTERBENCH_PKL` check, and the workflow test finds the "
+                             "`evaluate` cross-check by call node and the matrix's readers in `Regenerate` (row T102); "
+                             "v1.829, ")
+    assert status.endswith("(row DOC68); earlier versions are in CHANGELOG.md)")
+    assert status.count("; v1.") == 4 and "; v1.825, " not in status
