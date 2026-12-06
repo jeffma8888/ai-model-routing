@@ -40,6 +40,7 @@ ALLOWED_GLOBALS = frozenset({
     ("pandas.core.indexes.range", "RangeIndex"),
     ("pandas.core.internals.managers", "BlockManager"),
 })
+NUMPY_CORE, NUMPY_MOVED_CORE = "numpy.core.", "numpy._core."  # the old and the NumPy 2.0 prefix (v1.833)
 META_COLUMNS = ("sample_id", "prompt", "eval_name", "oracle_model_to_route_to")
 VENDOR_PREFIXES = (("claude-", "anthropic"), ("gpt-", "openai"))
 COST_SUFFIX = "|total_cost"
@@ -96,11 +97,17 @@ def fetch(cache_dir=None) -> Path:
 
 
 class RestrictedUnpickler(pickle.Unpickler):
-    """Resolves only the exact (module, name) pairs in ALLOWED_GLOBALS."""
+    """Resolves only the exact (module, name) pairs in ALLOWED_GLOBALS, a numpy.core one through numpy._core."""
 
     def find_class(self, module, name):
         if (module, name) not in ALLOWED_GLOBALS:
             raise pickle.UnpicklingError(f"refused global {module}.{name}")
+        if module.startswith(NUMPY_CORE):
+            # NumPy 2.0 renamed numpy.core to numpy._core and warns on the old name (DESIGN.md 12.6 v1.833)
+            try:
+                return super().find_class(NUMPY_MOVED_CORE + module[len(NUMPY_CORE):], name)
+            except ModuleNotFoundError:
+                pass  # a NumPy before 2.0 has no numpy._core: read the name as the file writes it
         return super().find_class(module, name)
 
     def persistent_load(self, pid):
