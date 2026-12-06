@@ -174,28 +174,28 @@ def test_design_7_v1_818_says_what_v1_819_restates():
     assert len(bullet.encode("utf-8")) <= 6_000 and bullet.isascii()
 
 
-def test_the_changelog_and_the_status_line_hold_v1_819():
+def test_the_changelog_holds_v1_819_and_its_clause_left_the_status_line():
+    # named test_the_changelog_and_the_status_line_hold_v1_819 until v1.824 (row E28b), whose clause pushed
+    # v1.819's out of the line
     # named test_the_changelog_ends_with_v1_819_and_the_status_line_leads_with_it until v1.820 (row DOC67), whose
     # CHANGELOG line follows it and whose Status clause leads
     # one further from the end from v1.820 (row DOC67), whose CHANGELOG line ends the file
     # one further from the end from v1.821 (row T100), whose CHANGELOG line ends the file
     # one further from the end from v1.822 (row E28a), whose CHANGELOG line ends the file
     # one further from the end from v1.823 (row T101), whose CHANGELOG line ends the file
-    line = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")[-5]
+    # one further from the end from v1.824 (row E28b), whose CHANGELOG line ends the file
+    line = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")[-6]
     assert line.startswith("- v1.819 (2026-12-05): docs, code and tests (7, row T99, review iter-721 should-fix 1 to "
                            "3, nits 1 to 5). DESIGN 7 v1.818 says a call its reserving harness's refusals end is in no "
                            "`rate_limited_calls` count, ")
     assert line.endswith("; no behaviour, README transcript or evidence file changes.")
     assert len(line.encode("utf-8")) <= 600 and line.isascii()
     status = DESIGN.read_text(encoding="utf-8").split("\n")[2]
-    assert status.startswith("Status: v1.823, 2026-12-05 (v1.823, ")
-    assert status.count("(row DOC67); v1.819, docs, code and tests: DESIGN 7 v1.818 says a call its reserving "
-                        "harness's refusals end is in no `rate_limited_calls` count and what a let-out refusal "
-                        "leaves, and tests pin the identity check after a caught refusal and a reserving pair under a "
-                        "ledger (row T99); earlier versions are in CHANGELOG.md)") == 1
-    # its clause is the line's last from v1.823 (row T101)
+    assert status.startswith("Status: v1.824, 2026-12-05 (v1.824, ")
+    # its clause was the line's last from v1.823 (row T101) and left it at v1.824 (row E28b)
+    assert "; v1.819, " not in status and "(row T99)" not in status
     assert status.count("; v1.") == 4 and "; v1.818, " not in status
-    assert status.endswith("(row T99); earlier versions are in CHANGELOG.md)")
+    assert status.endswith("(row DOC67); earlier versions are in CHANGELOG.md)")
 
 
 def test_the_lines_of_this_file_and_the_v1_818_file_are_at_most_120_columns():

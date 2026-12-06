@@ -10,6 +10,10 @@ DESIGN 12.7 v1.823 (row T101, review iter-725 should-fix 1 to 4, nits 3, 5 and 6
 prompt, so the `evaluate` cross-check reads recorded held-out costs, not calibration means; one stream is slowed
 so it spans more than one window; the moved and refused counts are pinned; `main`'s exit codes and the share-1.0
 guard are tested; and with `ROUTERBENCH_PKL` set the committed file is regenerated from the pinned pickle.
+
+DESIGN 12.7 and 12.8 v1.824 (row E28b, review iter-725 should-fix 5b and 6, nits 4 and 7): `--table` prints the
+replay's table, with success over the answered calls beside the floor; RESULTS.md's `## Under a request limit`
+shows it, and the test builds its numbers and README's one sentence from the committed file.
 """
 
 import importlib.util
@@ -17,6 +21,7 @@ import json
 import math
 import os
 import random
+import re
 import sys
 from pathlib import Path
 
@@ -29,6 +34,10 @@ SCRIPT = ROOT / "evidence" / "routerbench" / "rate_limits.py"
 COMMITTED = ROOT / "evidence" / "routerbench" / "rate-limits.json"
 DESIGN = ROOT / "DESIGN.md"
 CHANGELOG = ROOT / "CHANGELOG.md"
+RESULTS_MD = ROOT / "evidence" / "routerbench" / "RESULTS.md"
+README = ROOT / "README.md"
+ROUTED = ROOT / "evidence" / "routerbench" / "results.json"
+TABLE_COMMAND = "$ python evidence/routerbench/rate_limits.py --table evidence/routerbench/rate-limits.json"
 
 
 def _load(name, path):
@@ -404,14 +413,220 @@ def test_the_changelog_and_the_status_line_hold_v1_822():
     assert status.count("(row T101); v1.822, spec, code, data and tests: ") == 1
 
 
-def test_the_changelog_ends_with_v1_823_and_the_status_line_leads_with_it():
-    last = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")[-1]
+def test_the_changelog_and_the_status_line_hold_v1_823():
+    # named test_the_changelog_ends_with_v1_823_and_the_status_line_leads_with_it until v1.824 (row E28b), whose
+    # line follows it
+    lines = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")
+    [k] = [i for i, x in enumerate(lines) if x.startswith("- v1.823 ")]
+    last = lines[k]
+    assert lines[k + 1].startswith("- v1.824 ")
     assert last.startswith("- v1.823 (2026-12-05): docs and tests (12.7, row T101, review iter-725 should-fix 1 to 5, "
                            "nits 1 to 3, 5 and 6). ")  # nit 4 is not done (review iter-726 should-fix 1)
     assert last.endswith(" No package module, script, README transcript or evidence file changes, so nit 4's import "
                          "order waits for row E28b.")
     status = next(x for x in DESIGN.read_text(encoding="utf-8").split("\n") if x.startswith("Status: "))
-    assert status.startswith("Status: v1.823, 2026-12-05 (v1.823, docs and tests: DESIGN 12.7 says where a refused "
-                             "call of the RouterBench replay has no fallback, ")
-    assert status.endswith("(row T99); earlier versions are in CHANGELOG.md)")
-    assert status.count("; v1.") == 4 and "; v1.818, " not in status
+    assert status.count("(row E28b); v1.823, docs and tests: DESIGN 12.7 says where a refused call of the "
+                        "RouterBench replay has no fallback, ") == 1
+
+
+# --- the table, RESULTS.md and README (v1.824, row E28b) -------------------------------------------------------------
+
+
+def test_the_table_has_a_row_per_file_row_and_answered_success_beside_the_floor(rl, small):
+    lines = rl.table(small).split("\n")
+    assert lines[0].split() == list(rl.TABLE_COLUMNS)
+    assert set(lines[1].replace(" ", "")) == {"-"} and len(lines) == 2 + len(small["rows"]) == 18
+    assert all(line == line.rstrip() for line in lines)
+    cells = [line.split() for line in lines[2:]]
+    assert [c[:3] for c in cells] == [[str(r["bar"]), r["flavor"], "-" if r["limit_share"] is None
+                                       else str(r["limit_share"])] for r in small["rows"]]
+    # bar 0.8, share 0.5: 64 right of 130, 65 refused, so 64 of the 65 answered (the refusal test above)
+    row = small["rows"][2 * 4 + 2]
+    assert (row["bar"], row["flavor"], row["limit_share"]) == (0.8, "cost_effective", 0.5)
+    assert cells[2 * 4 + 2] == ["0.8", "cost_effective", "0.5", "0.492", "0.985", f"{row['cost_usd']:.4f}",
+                                "0.000", "0.500"]
+    for c, r in zip(cells, small["rows"]):
+        answered = small["held_out_calls"] - r["calls_refused"]
+        assert c[3:] == [f"{r['success']:.3f}", f"{round(r['success'] * small['held_out_calls']) / answered:.3f}",
+                         f"{r['cost_usd']:.4f}", f"{r['moved_share']:.3f}", f"{r['refused_share']:.3f}"]
+        if r["calls_refused"] == 0:
+            assert c[4] == c[3]
+
+
+def test_the_table_prints_a_dash_when_every_call_is_refused_and_names_a_missing_key(rl):
+    row = {"bar": 0.8, "flavor": "cost_blind", "limit_share": 0.25, "success": 0.0, "cost_usd": 0.0,
+           "calls_moved": 0, "calls_refused": 4, "moved_share": 0.0, "refused_share": 1.0}
+    assert rl.table({"held_out_calls": 4, "rows": [row]}).split("\n")[2].split() == [
+        "0.8", "cost_blind", "0.25", "0.000", "-", "0.0000", "0.000", "1.000"]
+    for bad, message in (([], "expected a JSON object, got list"), ({"rows": []}, "no 'held_out_calls' key"),
+                         ({"held_out_calls": 4}, "no 'rows' key")):
+        with pytest.raises(ValueError, match=re.escape(message)):
+            rl.table(bad)
+
+
+def test_the_cli_table_prints_the_table_and_takes_no_other_mode(rl, tmp_path, capsys):
+    path = tmp_path / "rl.json"
+    path.write_text(COMMITTED.read_text(encoding="utf-8"), encoding="utf-8")
+    assert rl.main(["--table", str(path)]) == 0
+    assert capsys.readouterr().out == rl.table(json.loads(COMMITTED.read_text(encoding="utf-8"))) + "\n"
+    for argv in (["--table", str(path), "--out", str(tmp_path / "o.json")], ["--table", str(path), "--matrix", "m"],
+                 ["--matrix", "m"], ["--out", "o"], []):
+        with pytest.raises(SystemExit) as exc:
+            rl.main(argv)
+        assert exc.value.code == 2
+        assert "usage: rate_limits.py" in capsys.readouterr().err
+    listed = tmp_path / "list.json"
+    listed.write_text("[]\n", encoding="utf-8")
+    for bad in (tmp_path / "missing.json", listed):
+        assert rl.main(["--table", str(bad)]) == 2
+        captured = capsys.readouterr()
+        err = captured.err.strip().splitlines()
+        assert captured.out == "" and len(err) == 1 and err[0].startswith("error: ")
+
+
+def test_the_dataclass_import_is_in_the_standard_library_block(rl):
+    # review iter-725 nit 4, left by row T101 to this row
+    source = SCRIPT.read_text(encoding="utf-8")
+    assert "from collections import deque\nfrom dataclasses import dataclass\nfrom pathlib import Path\n\n" in source
+    assert source.count("from dataclasses import dataclass") == 1
+
+
+def _section(text, heading):
+    start = text.index(f"\n{heading}\n") + 1
+    nxt = text.find("\n## ", start + len(heading))
+    return text[start:] if nxt == -1 else text[start:nxt + 1]
+
+
+def _pct(share):
+    return f"{100 * share:.1f}%"
+
+
+def _row(result, bar, flavor, share):
+    [row] = [r for r in result["rows"] if (r["bar"], r["flavor"], r["limit_share"]) == (bar, flavor, share)]
+    return row
+
+
+def _answered(result, row):
+    return round(row["success"] * result["held_out_calls"]) / (result["held_out_calls"] - row["calls_refused"])
+
+
+def results_md_lines(result, routed):
+    """The lines of RESULTS.md's `## Under a request limit` that hold numbers, built from rate-limits.json and,
+    for the 50-seed mean, results.json (v1.824)."""
+    config = result["config"]
+    shares = [f"{round(100 * s)}%" for s in config["shares"]]
+    intro = (f"[rate-limits.json](rate-limits.json) replays one seed ({config['seed']}) of the held-out prompts, "
+             f"{result['held_out_calls']:,} calls over the {result['tasks']} evals, through the library's executor "
+             "(`Executor.call`, DESIGN 12.7): each eval is routed on its calibration half as above, with up to "
+             f"{config['max_fallbacks']} fallbacks, and the calls go in one shuffled order, one every "
+             f"{1 / config['rate_per_s']:g} seconds on a fake clock, through one rate limiter with a "
+             f"{config['window_s']:g}-second window that every eval shares. Every answer is accepted, so only the "
+             "limiter moves a call down its route. The unlimited replay runs first; then every model's "
+             f"requests-per-minute limit (`rpm_limit`) is set to {', '.join(shares[:-1])} and {shares[-1]} of the "
+             "most calls the unlimited replay sent it in any window, rounded down and at least 1.")
+    blind = {round(r["success"], 3) for r in result["rows"] if r["flavor"] == "cost_blind" and r["limit_share"] is None}
+    mean = {round(r["success"], 3) for r in routed["summary"]
+            if (r["flavor"], r["strategy"]) == ("cost_blind", "routed")}
+    assert len(blind) == len(mean) == 1, "cost_blind's success is no longer one number at every bar"
+    full = ("- The 100% rows are the unlimited ones: a limit at each model's peak moves no call, and the script raises "
+            "an error if one does. The unlimited rows are `evaluate`'s routed success and cost at seed "
+            f"{config['seed']}, so they differ from the 50-seed means above (`cost_blind` {blind.pop():.3f} here, "
+            f"{mean.pop():.3f} there)")
+    free, half = _row(result, 0.8, "cost_effective", None), _row(result, 0.8, "cost_effective", 0.5)
+    quarter = [r for r in result["rows"] if r["limit_share"] == 0.25]
+    low = min(quarter, key=lambda r: r["success"])
+    half_line = (f"- At 50%, bar 0.8 `cost_effective` falls from {free['success']:.3f} to {half['success']:.3f}, with "
+                 f"{_pct(half['moved_share'])} of calls moved and {_pct(half['refused_share'])} refused whole; the "
+                 f"lowest `success` at 25% is {low['success']:.3f} (bar {low['bar']} `{low['flavor']}`, "
+                 f"{_pct(low['refused_share'])} refused whole)")
+    limited = [r for r in result["rows"] if r["limit_share"] not in (None, 1.0)]
+    floor = min(limited, key=lambda r: _answered(result, r))
+    floor_line = ("- `success` is a floor, since a caller would queue or retry a refused call; over the answered calls "
+                  f"alone the lowest is {_answered(result, floor):.3f} (bar {floor['bar']} `{floor['flavor']}` at "
+                  f"{round(100 * floor['limit_share'])}%)")
+    blind_peaks = [r["peak_requests"] for r in result["rows"]
+                   if r["flavor"] == "cost_blind" and r["limit_share"] is None]
+    assert all(p == blind_peaks[0] for p in blind_peaks), "cost_blind's peaks are no longer the same at every bar"
+    peaks = blind_peaks[0]
+    top = max(peaks, key=peaks.get)
+    few = min(peaks, key=peaks.get)
+    window = round(config["rate_per_s"] * config["window_s"])
+    steady = ("- Each limit is sized to the calls the unlimited replay sent the model, the first entries of its "
+              "routes, with no room for calls moved to it. The shuffled stream makes each peak nearly steady load: a "
+              f"{config['window_s']:g}-second window holds {window} calls and `{top}`'s peak under `cost_blind` is "
+              f"{peaks[top]}, so the 50% rows halve steady demand rather than clip a burst")
+    limits = [_row(result, 0.8, "cost_blind", s)["rpm_limits"][few] for s in (0.5, 0.25)]
+    handful = ("- A model the unlimited replay never called gets no limit, while one that led only a few calls gets "
+               f"almost none: under `cost_blind`, `{few}` has a peak of {peaks[few]}, so limits of {limits[0]} and "
+               f"{limits[1]}")
+    return [intro, full, half_line, floor_line, steady, handful]
+
+
+def test_results_md_shows_the_replays_table_as_the_files_last_section(rl, committed):
+    text = RESULTS_MD.read_text(encoding="utf-8")
+    section = _section(text, "## Under a request limit")
+    assert text.endswith(section) and text.count("\n## Under a request limit\n") == 1
+    block = "```text\n" + TABLE_COMMAND + "\n" + rl.table(json.loads(committed)) + "\n```\n"
+    assert section.count(block) == 1
+
+
+def test_results_md_numbers_are_the_committed_files(committed):
+    result, routed = json.loads(committed), json.loads(ROUTED.read_text(encoding="utf-8"))
+    lines = _section(RESULTS_MD.read_text(encoding="utf-8"), "## Under a request limit").split("\n")
+    for line in results_md_lines(result, routed):
+        assert lines.count(line) == 1, line[:80]
+    assert "- One seed gives both the split and the order, so no row has a spread across seeds" in lines
+    assert lines.count("Regenerate (the `evidence` workflow does not run this replay yet):") == 1
+    commands = [c for c in result["source"]["regenerate"]] + [TABLE_COMMAND[2:]]
+    assert "```bash\npython -m pip install -e \".[evidence]\"\n" + "\n".join(commands) + "\n```\n" in "\n".join(lines)
+    assert not any(line.startswith("- ") and line.endswith(".") for line in lines)
+
+
+def readme_sentence(result):
+    free, half = _row(result, 0.8, "cost_effective", None), _row(result, 0.8, "cost_effective", 0.5)
+    return ("Under a request limit, one seed's replay through the executor at half of each model's peak drops bar 0.8 "
+            f"`cost_effective` from {free['success']:.3f} to {half['success']:.3f} held-out success, with "
+            f"{_pct(half['refused_share'])} of calls refused whole "
+            "([RESULTS.md](evidence/routerbench/RESULTS.md#under-a-request-limit)).")
+
+
+def test_readme_routerbench_holds_one_sentence_between_the_tables_and_reading_it(committed):
+    text = README.read_text(encoding="utf-8")
+    start = text.index("\n### RouterBench\n") + 1
+    subsection = text[start:text.index("\n### ", start) + 1]
+    sentence = readme_sentence(json.loads(committed))
+    assert subsection.count(sentence) == 1 and text.count(sentence) == 1
+    assert ("| Cheapest model on the calibration half, per eval | 0.276 | 0.4662 |\n\n" + sentence
+            + "\n\nReading it:\n") in subsection
+    assert len(subsection.encode("utf-8")) <= 4_600
+    # the anchor is RESULTS.md's heading, as GitHub writes it
+    assert "## Under a request limit" in RESULTS_MD.read_text(encoding="utf-8")
+
+
+def test_design_12_7_and_12_8_state_v1_824s_bullets():
+    [bullet] = [x for x in _design_12_7() if x.startswith("- Rate-limit table (v1.824, row E28b): ")]
+    for phrase in ("`rate_limits.py --table PATH` prints `table(result)` in `results.py`'s layout (12.7 v1.7)",
+                   "`answered_success` (`round(success * held_out_calls)` over the calls not refused, `-` if none)",
+                   "`--table` with `--matrix` or `--out`, or one of those alone, is a usage error",
+                   "a file that is no JSON object or lacks `held_out_calls` or `rows` returns 2 with one `error:` line",
+                   "RESULTS.md's `## Under a request limit`, the file's last section"):
+        assert phrase in bullet, phrase
+    lines = DESIGN.read_text(encoding="utf-8").split("\n")
+    [start] = [i for i, x in enumerate(lines) if x.startswith("### 12.8 ")]
+    end = next(i for i in range(start + 1, len(lines)) if lines[i].startswith("### "))
+    [b128] = [x for x in lines[start:end] if x.startswith("- RouterBench rate limits (v1.824, row E28b): ")]
+    for phrase in ("one sentence between the tables and `Reading it:`",
+                   "builds it from rate-limits.json and requires it once"):
+        assert phrase in b128, phrase
+
+
+def test_the_changelog_ends_with_v1_824_and_the_status_line_leads_with_it():
+    last = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")[-1]
+    assert last.startswith("- v1.824 (2026-12-05): spec, code, docs and tests (12.7, 12.8, row E28b, review iter-725 "
+                           "should-fix 5b and 6, nits 4 and 7). ")
+    assert last.endswith(" No package module, README transcript or results file changes.")
+    status = next(x for x in DESIGN.read_text(encoding="utf-8").split("\n") if x.startswith("Status: "))
+    assert status.startswith("Status: v1.824, 2026-12-05 (v1.824, spec, code, docs and tests: "
+                             "`evidence/routerbench/rate_limits.py --table` prints the replay's table, ")
+    assert status.endswith("(row DOC67); earlier versions are in CHANGELOG.md)")
+    assert status.count("; v1.") == 4 and "; v1.819, " not in status

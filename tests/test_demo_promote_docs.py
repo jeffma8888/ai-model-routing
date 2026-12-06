@@ -17,6 +17,7 @@ import pytest
 
 from test_readme_production import cap_problems, paragraphs
 from test_readme_trim import GROWN_V1_820  # v1.820 (row DOC67)
+from test_readme_trim import ADDED_V1_824  # v1.824 (row E28b)
 from test_readme_trim import (ADDED_V1_762, ADDED_V1_771, CUT_V1_773, ADDED_V1_774, ADDED_V1_776, ADDED_V1_781, ADDED_V1_782, ADDED_V1_783, ADDED_V1_757, ADDED_V1_758, ADDED_V1_804, ADDED_V1_807, DEMO_PROMOTE_BLOCK_V1_758, DEMO_PROMOTE_BYTES_V1_758,
                               DEMO_PROMOTE_COMMAND_V1_758, DEMO_PROMOTE_LEAD_V1_758, PRODUCTION,
                               PROMOTE_RULES_LEAD_V1_757, README_SHA256_V1_754, README_SHA256_V1_757, WORKFLOWS,
@@ -193,7 +194,8 @@ def test_every_other_readme_byte_keeps_v1_757_s():
     text = read("README.md")
     v1_757 = without_v1_758(text)
     # v1.820 (row DOC67): GROWN_V1_820, its restated rate-limit paragraph (tests/test_rate_limit_readme_v1_820.py)
-    assert len(text.encode("utf-8")) - len(v1_757.encode("utf-8")) == ADDED_V1_758 + ADDED_V1_762 + ADDED_V1_771 - CUT_V1_773 + ADDED_V1_774 + ADDED_V1_776 + ADDED_V1_781 + ADDED_V1_782 + ADDED_V1_783 + ADDED_V1_804 + GROWN_V1_820 + ADDED_V1_807  # from v1.773 (row P2c3) less CUT_V1_773, the bytes it took out of the evidence summary
+    # v1.824 (row E28b): ADDED_V1_824, its RouterBench sentence (tests/test_evidence_routerbench_rate_limits.py)
+    assert len(text.encode("utf-8")) - len(v1_757.encode("utf-8")) == ADDED_V1_758 + ADDED_V1_762 + ADDED_V1_771 - CUT_V1_773 + ADDED_V1_774 + ADDED_V1_776 + ADDED_V1_781 + ADDED_V1_782 + ADDED_V1_783 + ADDED_V1_804 + GROWN_V1_820 + ADDED_V1_807 + ADDED_V1_824  # from v1.773 (row P2c3) less CUT_V1_773, the bytes it took out of the evidence summary
     assert hashlib.sha256(v1_757.encode("utf-8")).hexdigest() == README_SHA256_V1_757
     assert hashlib.sha256(without_v1_757(text).encode("utf-8")).hexdigest() == README_SHA256_V1_754
     assert len(v1_757.encode("utf-8")) - len(without_v1_757(text).encode("utf-8")) == ADDED_V1_757
@@ -232,15 +234,15 @@ def test_the_spec_changelog_and_status_state_v1_758():
     status = design.splitlines()[2]
     # from v1.759 (row CHAIN8) its clause came second, right after v1.759's, and at v1.762 (row DEL3a) it ended
     # the line; from v1.763 (row DEL4) it is in CHANGELOG.md alone, as v1.757's has been since v1.762
-    assert status.startswith("Status: v1.823, 2026-12-05 (v1.823, ")
+    assert status.startswith("Status: v1.824, 2026-12-05 (v1.824, ")
     assert "; v1.758, " not in status and "the demo's workflow run lines carry an `item`, " not in status
     assert "where on the demo's files it exited 2" not in status and "; v1.757, " not in status
-    assert re.findall(r"(?:\(|; )(v1\.\d+), ", status) == ["v1.823", "v1.822", "v1.821", "v1.820", "v1.819"]
-    assert status.endswith("(row T99); earlier versions are in CHANGELOG.md)") and "(row DOC60); " not in status
+    assert re.findall(r"(?:\(|; )(v1\.\d+), ", status) == ["v1.824", "v1.823", "v1.822", "v1.821", "v1.820"]
+    assert status.endswith("(row DOC67); earlier versions are in CHANGELOG.md)") and "(row DOC60); " not in status
     assert status.isascii() and len(status.encode("utf-8")) <= 6_000
     changelog = read("CHANGELOG.md").rstrip("\n").splitlines()
-    assert changelog[-66].startswith("- v1.758 (2026-12-01): code, docs and tests (11, 5.2, row DEMO2). ")
-    assert changelog[-66].count("The section is 8,518 of its 9,000 bytes; every other README byte, the stats file and "
+    assert changelog[-67].startswith("- v1.758 (2026-12-01): code, docs and tests (11, 5.2, row DEMO2). ")
+    assert changelog[-67].count("The section is 8,518 of its 9,000 bytes; every other README byte, the stats file and "
                                "every other demo file keep v1.757's.") == 1
-    assert changelog[-66].isascii() and len(changelog[-66].encode("utf-8")) <= 600
-    assert changelog[-67].startswith("- v1.757 (2026-12-01): ")
+    assert changelog[-67].isascii() and len(changelog[-67].encode("utf-8")) <= 600
+    assert changelog[-68].startswith("- v1.757 (2026-12-01): ")

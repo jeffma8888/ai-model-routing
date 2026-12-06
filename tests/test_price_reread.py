@@ -16,6 +16,7 @@ from pathlib import Path
 from model_routing import DATA_DIR, Registry
 from model_routing.cli import main
 from test_readme_trim import GROWN_V1_820  # v1.820 (row DOC67)
+from test_readme_trim import ADDED_V1_824  # v1.824 (row E28b)
 
 ROOT = Path(__file__).resolve().parents[1]
 READ = "2026-12-03"
@@ -119,9 +120,9 @@ def test_readme_dates_every_row_by_its_re_read_day_in_the_same_bytes():
 def test_design_and_changelog_state_v1_777():
     design = (ROOT / "DESIGN.md").read_text(encoding="utf-8")
     status = design.splitlines()[2]
-    assert status.startswith("Status: v1.823, 2026-12-05 (v1.823, ")  # from v1.778 (row BATCH1i) its clause was second
+    assert status.startswith("Status: v1.824, 2026-12-05 (v1.824, ")  # from v1.778 (row BATCH1i) its clause was second
     assert "; v1.777, " not in status and "(row P3d)" not in status  # it left the line at v1.782 (row P3g), the sixth
-    assert status.endswith("(row T99); earlier versions are in CHANGELOG.md)")  # v1.776's left it at v1.781 (row P3f)
+    assert status.endswith("(row DOC67); earlier versions are in CHANGELOG.md)")  # v1.776's left it at v1.781 (row P3f)
     four1 = design.split("\n### 4.1 ")[1].split("\n### 4.2 ")[0]
     assert four1.count("\n- v1.777 every packaged row dated (row P3, part P3d; 9 v1.777): amends v1.773's sentence") == 1
     assert "lists none of them before 2027-03-04, their 91st day, and all twelve from then. No code changes." in four1
@@ -136,7 +137,7 @@ def test_design_and_changelog_state_v1_777():
     assert ten.count("\n  - v1.777 every packaged row dated (row P3, part P3d; 4.1 and 9 v1.777): ") == 1
     assert "all twelve `stale` at `2026-12-03` and 91 days on 2027-03-04, exit 3" in ten
     changelog = (ROOT / "CHANGELOG.md").read_text(encoding="utf-8").splitlines()
-    assert changelog[-47].startswith("- v1.777 (2026-12-03): data, docs and tests (4.1, 9, 10, row P3, part P3d). ")
+    assert changelog[-48].startswith("- v1.777 (2026-12-03): data, docs and tests (4.1, 9, 10, row P3, part P3d). ")
 
 
 def test_without_v1_777_puts_v1_776_s_readme_back():
@@ -148,4 +149,5 @@ def test_without_v1_777_puts_v1_776_s_readme_back():
     assert hashlib.sha256(old.encode("utf-8")).hexdigest() == README_SHA256_V1_776
     # from v1.781 (row P3f) less the Fable 5.2 rows and the two `thirteen`s, which without_v1_777 takes out first
     # v1.820 (row DOC67): GROWN_V1_820, its restated rate-limit paragraph (tests/test_rate_limit_readme_v1_820.py)
-    assert len(old.encode("utf-8")) == len(text.encode("utf-8")) - ADDED_V1_781 - ADDED_V1_782 - ADDED_V1_783 - ADDED_V1_804 - GROWN_V1_820 - ADDED_V1_807 and len(SWAPS_V1_777) == 4
+    # v1.824 (row E28b): ADDED_V1_824, its RouterBench sentence (tests/test_evidence_routerbench_rate_limits.py)
+    assert len(old.encode("utf-8")) == len(text.encode("utf-8")) - ADDED_V1_781 - ADDED_V1_782 - ADDED_V1_783 - ADDED_V1_804 - GROWN_V1_820 - ADDED_V1_807 - ADDED_V1_824 and len(SWAPS_V1_777) == 4

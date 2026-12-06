@@ -1027,12 +1027,33 @@ SWAP_V1_820 = (
      "gateway or the provider's own (`DESIGN.md` 4.6, 6, 7, 8.1, 8.3 and 10)."))
 GROWN_V1_820 = len(SWAP_V1_820[1].encode("utf-8")) - len(SWAP_V1_820[0].encode("utf-8"))
 README_SHA256_V1_819 = "587ea25155a534e269f19a2e3199b97bdc1a153125c388edaaa7741321056468"  # 9140dbc's to b97e528's README.md
+# v1.824 (row E28b): one sentence on the RouterBench replay under a request limit (ROUTERBENCH_LIMIT_LEAD,
+# ADDED_V1_824) between `### RouterBench`'s baselines table and its `Reading it:`, in the evidence section;
+# without_v1_820 reads through without_v1_824, which takes it out; v1.821 to v1.823 changed no README byte, so
+# v1.823's README is v1.820's
+ROUTERBENCH_LIMIT_LEAD = "Under a request limit, one seed's replay through the executor "
+ADDED_V1_824 = 264 + 2
+README_SHA256_V1_823 = "abd766c1fe38f4d10ad4d9a43d07ede599da94a3e63c735a49a8dac435b8ed93"  # b5a05c9's to ec1f39f's README.md
+
+
+def without_v1_824(text):
+    """`text` less v1.824's sentence on the RouterBench replay under a request limit and its blank line (row E28b),
+    right after `### RouterBench`'s baselines table; on the README, v1.823's bytes (README_SHA256_V1_823), which
+    are v1.820's. A text without the sentence is returned as it is."""
+    found = [p for p in text.split("\n\n") if p.startswith(ROUTERBENCH_LIMIT_LEAD)]
+    assert len(found) <= 1
+    if not found:
+        return text
+    [line] = found
+    assert len(line.encode("utf-8")) + 2 == ADDED_V1_824 and text.count("\n\n" + line + "\n\n") == 1
+    return text.replace("\n\n" + line + "\n\n", "\n\n", 1)
 
 
 def without_v1_820(text):
     """`text` with v1.804's words where v1.820 restated the paragraph on the rate limits (row DOC67,
     SWAP_V1_820); on the README, v1.819's bytes (README_SHA256_V1_819). A text without the restated words is
-    returned as it is."""
+    returned as it is. From v1.824 less the RouterBench sentence first (without_v1_824, row E28b)."""
+    text = without_v1_824(text)  # v1.824 (row E28b): v1.823's bytes first
     old, new = SWAP_V1_820
     assert text.count(new) <= 1
     if new not in text:

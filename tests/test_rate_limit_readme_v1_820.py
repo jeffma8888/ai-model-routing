@@ -19,6 +19,7 @@ from test_rate_limit_readme import CHALLENGER_LEAD, ESTIMATE_LEAD, PARAGRAPH, WI
 from test_readme_production import PRODUCTION, PRODUCTION_CAP, cap_problems, link_problems, paragraphs, size
 from test_readme_trim import (ADDED_V1_804, GROWN_V1_820, LATER, RATE_LEAD, README_SHA256_V1_803, README_SHA256_V1_819,
                               SWAP_V1_820, without_later, without_v1_804, without_v1_820)
+from test_readme_trim import ADDED_V1_824  # v1.824 (row E28b)
 
 ROOT = Path(__file__).resolve().parents[1]
 OLD, NEW = SWAP_V1_820
@@ -152,7 +153,8 @@ def test_the_section_keeps_its_room_and_the_readme_less_the_restatement_is_v1_81
     v1_819 = without_v1_820(text)
     assert hashlib.sha256(v1_819.encode("utf-8")).hexdigest() == README_SHA256_V1_819 and v1_819 != text
     assert without_v1_820(v1_819) == v1_819  # a text without the restated words is returned as it is
-    assert len(text.encode("utf-8")) - len(v1_819.encode("utf-8")) == GROWN_V1_820
+    # v1.824 (row E28b): ADDED_V1_824, its RouterBench sentence (tests/test_evidence_routerbench_rate_limits.py)
+    assert len(text.encode("utf-8")) - len(v1_819.encode("utf-8")) == GROWN_V1_820 + ADDED_V1_824
     assert hashlib.sha256(without_v1_804(text).encode("utf-8")).hexdigest() == README_SHA256_V1_803  # reads through it
     # LATER keeps v1.804's bytes as the record of what was added, so the section less LATER keeps its bytes
     assert LATER[-1] == (RATE_LEAD, ADDED_V1_804) and size(without_later(text), PRODUCTION) == WITHOUT_LATER == 18_426
@@ -188,16 +190,18 @@ def test_the_changelog_and_the_status_line_hold_v1_820():
     # named test_the_changelog_ends_with_v1_820_and_the_status_line_leads_with_it until v1.821 (row T100), whose
     # CHANGELOG line follows it and whose Status clause leads
     changelog = read("CHANGELOG.md").rstrip("\n").splitlines()
-    assert changelog[-4].startswith("- v1.820 (2026-12-05): docs and tests (4.6, row DOC67). README's paragraph on "
+    assert changelog[-5].startswith("- v1.820 (2026-12-05): docs and tests (4.6, row DOC67). README's paragraph on "
                                     "rate limits is restated in place for v1.810 to v1.818: ")
-    assert changelog[-4].endswith(" The production section is 29,487 of its 30,000 bytes; no package module, README "
+    assert changelog[-5].endswith(" The production section is 29,487 of its 30,000 bytes; no package module, README "
                                   "transcript or evidence file changes.")
-    assert len(changelog[-4].encode("utf-8")) <= 600 and changelog[-4].isascii()
+    assert len(changelog[-5].encode("utf-8")) <= 600 and changelog[-5].isascii()
     status = read("DESIGN.md").split("\n")[2]
-    assert status.startswith("Status: v1.823, 2026-12-05 (v1.823, ")
+    assert status.startswith("Status: v1.824, 2026-12-05 (v1.824, ")
     assert status.count("(row T100); v1.820, docs and tests: README's paragraph on rate limits "
                         "says that a call refused whole carries its `.call_id` and leaves a throttle record "
                         "`report` counts, that a 429 closes its model, and that a pair reserves both sides or "
-                        "neither, or with `harness_reserves` its harness each side call (row DOC67); v1.819, ") == 1
-    assert status.count("; v1.") == 4 and "; v1.816, " not in status
-    assert status.endswith("(row T99); earlier versions are in CHANGELOG.md)")
+                        "neither, or with `harness_reserves` its harness each side call (row DOC67); earlier "
+                        "versions are in CHANGELOG.md)") == 1
+    # its clause is the line's last from v1.824 (row E28b), whose clause pushed v1.819's out
+    assert status.count("; v1.") == 4 and "; v1.819, " not in status
+    assert status.endswith("(row DOC67); earlier versions are in CHANGELOG.md)")
