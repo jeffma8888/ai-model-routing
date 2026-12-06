@@ -23,6 +23,7 @@ from test_readme_trim import (ADDED_V1_762, ADDED_V1_771, ADDED_V1_731, ADDED_V1
                               SECTION_V1_727, ends_with_the_prices_check, subsection, without_later)
 
 from model_routing import DATA_DIR, Registry
+from test_readme_trim import GROWN_V1_820  # v1.820 (row DOC67)
 
 ROOT = Path(__file__).resolve().parents[1]
 BLOCK = re.compile(r"```text\n(\$ model-routing [^\n]*\n.*?)```", re.S)
@@ -106,9 +107,11 @@ def test_the_section_takes_the_two_and_stays_under_its_cap():
     assert ADDED_V1_731 == 562 + 2 + 162 + 2 == 728 and GROWN_V1_733 == 136 + 9 == 145
     assert size(text, PRODUCTION) - size(before, PRODUCTION) == ADDED_V1_731 + GROWN_V1_733 == 873
     # from v1.762 (row DEL3a) the section holds the paragraph on the depth cap too, which the pins take out
-    assert size(before, PRODUCTION) - ADDED_V1_762 - ADDED_V1_771 - ADDED_V1_804 == SECTION_V1_727 == 25_851
+    # v1.820 (row DOC67): GROWN_V1_820, its restated rate-limit paragraph (tests/test_rate_limit_readme_v1_820.py)
+    assert size(before, PRODUCTION) - ADDED_V1_762 - ADDED_V1_771 - ADDED_V1_804 - GROWN_V1_820 == SECTION_V1_727 == 25_851
     assert SECTION_V1_731 == SECTION_V1_727 + ADDED_V1_731
-    assert size(text, PRODUCTION) - ADDED_V1_762 - ADDED_V1_771 - ADDED_V1_804 == SECTION_V1_733 == SECTION_V1_731 + GROWN_V1_733 <= PRODUCTION_CAP
+    # v1.820 (row DOC67): GROWN_V1_820, its restated rate-limit paragraph (tests/test_rate_limit_readme_v1_820.py)
+    assert size(text, PRODUCTION) - ADDED_V1_762 - ADDED_V1_771 - ADDED_V1_804 - GROWN_V1_820 == SECTION_V1_733 == SECTION_V1_731 + GROWN_V1_733 <= PRODUCTION_CAP
     assert PRODUCTION_CAP - SECTION_V1_733 == 3_276 and cap_problems(text, PRODUCTION_CAP, PRODUCTION) == []
     # review iter-598 nit 3: the section less LATER, which 5.2 v1.731 and v1.733 state, by `without_later`
     assert WITHOUT_LATER_V1_731 + GROWN_V1_733 == WITHOUT_LATER_V1_733
@@ -295,7 +298,7 @@ def test_design_states_v1_731_in_5_2_and_10_and_the_changelog_the_version():
     # v1.742 to v1.738, so v1.737's left too
     clauses = re.findall(r"(?:\(|; )(v1\.\d+), ", status)
     # until v1.750: v1.749 (row CHAIN6c) to v1.745; v1.750 (row DEMO1) to v1.746 until v1.751; from v1.751 (row DOC59a) v1.751 to v1.747; from v1.752 (row DOC59b) v1.752 to v1.748, from v1.753 (row DOC60) v1.753 to v1.749, from v1.754 (row DOC61) v1.754 to v1.750, from v1.755 (row CHAIN7) v1.755 to v1.751 and from v1.756 (row GATE2) v1.756 to v1.752 until v1.757
-    assert clauses == ["v1.819", "v1.818", "v1.817", "v1.816", "v1.815"]
+    assert clauses == ["v1.820", "v1.819", "v1.818", "v1.817", "v1.816"]
 
 
 def test_design_states_v1_733_in_5_2_and_the_section_bytes():
@@ -350,7 +353,8 @@ def test_design_states_v1_773_in_5_2_and_the_section_keeps_its_bytes():
     assert old.count(v1_776.replace(PRICES_CLAUSE_V1_773, PRICES_CLAUSE_V1_733)) == 1  # SENTENCE until v1.777
     # from v1.804 (row BUDGET2d2) without_v1_773 takes out v1.804's paragraph on rate limits too, LATER's last entry,
     # which without_later asks for, so the section less LATER is held to its pin rather than to v1.772's
-    assert size(text, PRODUCTION) == size(old, PRODUCTION) + ADDED_V1_804
+    # v1.820 (row DOC67): GROWN_V1_820, its restated rate-limit paragraph (tests/test_rate_limit_readme_v1_820.py)
+    assert size(text, PRODUCTION) == size(old, PRODUCTION) + ADDED_V1_804 + GROWN_V1_820
     assert size(without_later(text), PRODUCTION) == WITHOUT_LATER_V1_733 == 18_426
     # the clause's two days: 2026-12-02 is 34 days after 2026-10-29, and each day it names is the 91st of its price
     assert (date(2026, 12, 2) - date(2026, 10, 29)).days == 34

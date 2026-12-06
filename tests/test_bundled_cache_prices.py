@@ -208,16 +208,16 @@ def test_the_v1_807_changelog_line_and_its_status_clause():
     # the CHANGELOG ended with v1.807's line and the Status line led with its clause until v1.808 (row T87); its
     # clause left the line at v1.812 (row BUDGET3c), its CHANGELOG line staying
     changelog = CHANGELOG.read_text(encoding="utf-8").splitlines()
-    assert changelog[-13].startswith("- v1.807 (2026-12-04): spec, data, docs and tests (9, row CACHE6, part CACHE6b). ")
+    assert changelog[-14].startswith("- v1.807 (2026-12-04): spec, data, docs and tests (9, row CACHE6, part CACHE6b). ")
     for words in ("`price_cached_in` (0.2, 0.1, 0.25, 0.2) and `price_cache_write` (5, 2.5, 12.5, 10)",
                   "read 2026-12-04", "a 1-hour write is a stated limit", "README names the cache prices."):
-        assert changelog[-13].count(words) == 1, words
-    assert changelog[-13].isascii() and len(changelog[-13].encode("utf-8")) <= 600
+        assert changelog[-14].count(words) == 1, words
+    assert changelog[-14].isascii() and len(changelog[-14].encode("utf-8")) <= 600
     assert sum(line.startswith("- v1.807 ") for line in changelog) == 1
     status = DESIGN.read_text(encoding="utf-8").splitlines()[2]
-    assert status.startswith("Status: v1.819, 2026-12-05 (v1.819, ")
+    assert status.startswith("Status: v1.820, 2026-12-05 (v1.820, ")
     assert "; v1.807, " not in status and "(row CACHE6b)" not in status
-    assert status.endswith("(row BUDGET4c); earlier versions are in CHANGELOG.md)") and "; v1.802, " not in status
+    assert status.endswith("(row BUDGET5); earlier versions are in CHANGELOG.md)") and "; v1.802, " not in status
     assert status.isascii()
 
 
@@ -247,11 +247,13 @@ def test_the_readme_names_each_rows_cache_prices_after_the_capability_tables_sou
 
 
 def test_the_readme_less_the_paragraph_is_v1_806s_and_the_hash_chain_reads_through_it():
+    from test_readme_trim import GROWN_V1_820  # v1.820 (row DOC67)
     from test_readme_trim import (ADDED_V1_807, README_SHA256_V1_803, README_SHA256_V1_806, without_v1_804,
                                   without_v1_807)
     text = README.read_text(encoding="utf-8")
     v1_806 = without_v1_807(text)
-    assert len(text.encode("utf-8")) - len(v1_806.encode("utf-8")) == ADDED_V1_807 == 881 + 2
+    # v1.820 (row DOC67): GROWN_V1_820, its restated rate-limit paragraph (tests/test_rate_limit_readme_v1_820.py)
+    assert len(text.encode("utf-8")) - len(v1_806.encode("utf-8")) - GROWN_V1_820 == ADDED_V1_807 == 881 + 2
     assert hashlib.sha256(v1_806.encode("utf-8")).hexdigest() == README_SHA256_V1_806
     assert hashlib.sha256(without_v1_804(text).encode("utf-8")).hexdigest() == README_SHA256_V1_803
     assert without_v1_807(v1_806) == v1_806  # a text without the paragraph is returned as it is

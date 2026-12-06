@@ -16,6 +16,9 @@ Row T92 (review iter-699 should-fix 1 and nit 1) adds a shadow sent after a rout
 `throttled` nor `throttle_moves` while the routed call's attempt record holds both (8.1 v1.792: "No other record has
 either key"), and runs the refusal test's six calls with `time.sleep` patched to raise and to note each call, so a
 `time.sleep` call before the refusal fails.
+
+DESIGN 4.6 v1.820 (row DOC67) restates the paragraph in place (tests/test_rate_limit_readme_v1_820.py), so the tests
+here that read it from the README read v1.819's, with v1.804's words put back by `without_v1_820`.
 """
 
 import hashlib
@@ -29,7 +32,7 @@ from model_routing import (Completion, Executor, FakeProvider, Model, RateLimite
                            Stats, Task)
 from test_readme_production import PRODUCTION, PRODUCTION_CAP, cap_problems, link_problems, paragraphs, size
 from test_readme_trim import (ADDED_V1_804, ADDED_V1_807, LATER, RATE_LEAD, README_SHA256_V1_782, README_SHA256_V1_803,
-                              without_later, without_v1_783, without_v1_804, without_v1_807)
+                              without_later, without_v1_783, without_v1_804, without_v1_807, without_v1_820)
 
 ROOT = Path(__file__).resolve().parents[1]
 PARAGRAPH = ("A `RateLimiter(limits, batch_share=0.5, window_s=60.0)`, or `RateLimiter.from_registry(registry)` from the "
@@ -66,7 +69,7 @@ def _bullet(design, head, nxt, opening):
 # --- the paragraph ----------------------------------------------------------------------------------------------------
 
 def test_the_paragraph_is_once_between_the_estimate_and_challenger_paragraphs():
-    text = read("README.md")
+    text = without_v1_820(read("README.md"))  # v1.820 (row DOC67): v1.819's README, v1.804's words in place
     found = paragraphs(text, PRODUCTION)
     assert text.count(PARAGRAPH) == 1 and found.count(PARAGRAPH) == 1 and PARAGRAPH.startswith(RATE_LEAD)
     at = found.index(PARAGRAPH)
@@ -97,7 +100,7 @@ def test_the_link_resolves_and_the_quote_is_grabs_in_the_note():
 
 
 def test_the_section_takes_it_under_its_cap_and_the_readme_less_it_is_v1_803s():
-    text = read("README.md")
+    text = without_v1_820(read("README.md"))  # v1.820 (row DOC67): v1.819's README, v1.804's words in place
     v1_803 = without_v1_804(text)
     assert v1_803 == without_v1_807(text).replace(PARAGRAPH + "\n\n", "", 1) != text  # v1.807's paragraph first
     assert hashlib.sha256(v1_803.encode("utf-8")).hexdigest() == README_SHA256_V1_803
@@ -280,9 +283,11 @@ def test_design_4_6_states_v1_804_and_the_v1_786_clause_names_it():
     rows = [x for x in four6.split("\n") if x]
     assert rows[-2].startswith("  - v1.811 a close (row BUDGET3, part BUDGET3b): ")
     assert rows[-3].startswith("  - v1.809 wordings (row T91, ")
-    assert rows[-4].startswith("  - v1.804 README (row BUDGET2d2, the last part of rows BUDGET2d and BUDGET2): ")
-    assert rows[-5].startswith("  - v1.803 each call path (row DOC66, ")
-    mine = rows[-4]
+    # v1.820's sub-bullet (row DOC67) follows it, so it and v1.803's are one further from the end
+    assert rows[-4].startswith("  - v1.820 README restated (row DOC67): ")
+    assert rows[-5].startswith("  - v1.804 README (row BUDGET2d2, the last part of rows BUDGET2d and BUDGET2): ")
+    assert rows[-6].startswith("  - v1.803 each call path (row DOC66, ")
+    mine = rows[-5]
     for kept in ("gains one paragraph of 1,204 bytes",
                  "right after the one on a budget's estimate (`The estimate is no bound`) and before the one on "
                  "judging a challenger route against the current one",
@@ -304,13 +309,13 @@ def test_the_changelog_line_and_the_status_line_no_longer_holds_its_clause():
     # named test_the_changelog_and_status_lines until row T91 (at v1.809): v1.804's clause left the Status line at
     # v1.809, its CHANGELOG line staying
     changelog = read("CHANGELOG.md").rstrip("\n").splitlines()
-    assert changelog[-16].startswith("- v1.804 (2026-12-04): docs and tests (4.6, row BUDGET2d, part BUDGET2d2, the "
+    assert changelog[-17].startswith("- v1.804 (2026-12-04): docs and tests (4.6, row BUDGET2d, part BUDGET2d2, the "
                                     "last part of BUDGET2d and BUDGET2). README's production section gains one "
                                     "paragraph, after the two on budgets: ")
-    assert changelog[-16].endswith(" Every README transcript and evidence file keeps its bytes.")
-    assert len(changelog[-16].encode("utf-8")) <= 600 and changelog[-16].isascii()
+    assert changelog[-17].endswith(" Every README transcript and evidence file keeps its bytes.")
+    assert len(changelog[-17].encode("utf-8")) <= 600 and changelog[-17].isascii()
     status = read("DESIGN.md").split("\n")[2]
-    assert status.startswith("Status: v1.819, 2026-12-05 (v1.819, ")  # from v1.805 (row FIT2) its clause was second
+    assert status.startswith("Status: v1.820, 2026-12-05 (v1.820, ")  # from v1.805 (row FIT2) its clause was second
     # its clause ended the line from v1.808 (row T87), where v1.803's clause left it, and left it at v1.809 (row T91)
     assert "; v1.804, docs and tests: " not in status and "(row BUDGET2d2)" not in status
-    assert status.endswith("(row BUDGET4c); earlier versions are in CHANGELOG.md)") and status.count("; v1.") == 4
+    assert status.endswith("(row BUDGET5); earlier versions are in CHANGELOG.md)") and status.count("; v1.") == 4

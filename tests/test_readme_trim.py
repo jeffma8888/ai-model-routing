@@ -1007,12 +1007,46 @@ README_SHA256_V1_803 = "02cafa22f2acda2c4b5efdc8cf4157410e56592c2b9e9244421f5ccc
 CACHE_PRICES_LEAD = "Cache prices (a row's `price_cached_in` and `price_cache_write` in `models.json`, "
 ADDED_V1_807 = 881 + 2
 README_SHA256_V1_806 = "a4626681c777c8bf6f7f80140642126685c58b65a6508ce1c8a9659d524b9f7b"  # a818174's to 450d801's README.md
+# v1.820 (row DOC67): v1.804's paragraph on the rate limits restated in place for v1.810 to v1.818, its words
+# from "raises `RateLimited`" through its pointer (SWAP_V1_820, GROWN_V1_820); without_v1_807 and without_later
+# read through without_v1_820, which puts v1.804's words back, so LATER's sixteenth entry keeps v1.804's bytes as
+# the record of what was added; v1.808 to v1.819 changed no README byte, so v1.819's README is v1.807's
+SWAP_V1_820 = (
+    ('raises `RateLimited`. `.call_pair`, and `.call_delegated` given a `harness`, reserve one request of '
+     'each side per pair run whatever the harness sends. A limit shared by many processes still needs a '
+     "gateway or the provider's own (`DESIGN.md` 4.6, 7 and 8.1)."),
+    ("raises `RateLimited` with the call's `.call_id`; under a monitor it writes a throttle record, which "
+     '`report(..., rate_limited=True)` counts as `rate_limited_calls`, per task after `model-routing '
+     "report`'s table too. A `ProviderError` with `status` 429 from a provider call the executor makes "
+     'closes that model in the limiter for its `retry_after` seconds, else `close_s`, at most '
+     '`max_close_s`, so later calls move past it until then. `.call_pair`, and `.call_delegated` given a '
+     '`harness`, reserve one request of each side per pair run, both or neither, whatever the harness '
+     'sends; with `harness_reserves=True` the harness instead gets `reserve(side, tokens)` to reserve '
+     'each side call it makes; a refusal is raised into it, and one it lets out moves the call on as a '
+     'provider error does, in no `rate_limited_calls`. A limit shared by many processes still needs a '
+     "gateway or the provider's own (`DESIGN.md` 4.6, 6, 7, 8.1, 8.3 and 10)."))
+GROWN_V1_820 = len(SWAP_V1_820[1].encode("utf-8")) - len(SWAP_V1_820[0].encode("utf-8"))
+README_SHA256_V1_819 = "587ea25155a534e269f19a2e3199b97bdc1a153125c388edaaa7741321056468"  # 9140dbc's to b97e528's README.md
+
+
+def without_v1_820(text):
+    """`text` with v1.804's words where v1.820 restated the paragraph on the rate limits (row DOC67,
+    SWAP_V1_820); on the README, v1.819's bytes (README_SHA256_V1_819). A text without the restated words is
+    returned as it is."""
+    old, new = SWAP_V1_820
+    assert text.count(new) <= 1
+    if new not in text:
+        return text
+    assert old not in text
+    return text.replace(new, old, 1)
 
 
 def without_v1_807(text):
     """`text` less v1.807's paragraph on the four rows' cache prices and its blank line (row CACHE6b), right after the
     capability table's Sources line; on the README, v1.806's bytes (README_SHA256_V1_806), which are v1.804's. A part
-    of the README that lacks the paragraph is returned as it is; on the whole README the hash shows it was taken out."""
+    of the README that lacks the paragraph is returned as it is; on the whole README the hash shows it was taken out.
+    From v1.820 with v1.804's words on the rate limits first (without_v1_820, row DOC67)."""
+    text = without_v1_820(text)  # v1.820 (row DOC67): v1.819's bytes first
     found = [p for p in text.split("\n\n") if p.startswith(CACHE_PRICES_LEAD)]
     assert len(found) <= 1
     if not found:
@@ -1185,7 +1219,9 @@ LATER = [
 
 def without_later(text):
     """`text` less each LATER paragraph and its blank line, wherever in the section it sits (row T30), less the
-    ones v1.727 moved out of the section (row DOC55)."""
+    ones v1.727 moved out of the section (row DOC55). From v1.820 with v1.804's words on the rate limits first
+    (without_v1_820, row DOC67), so each entry keeps the bytes it was added with."""
+    text = without_v1_820(text)
     for lead, size_with_blank in LATER:
         if lead in MOVED_LEADS_V1_727:
             continue
@@ -1689,7 +1725,8 @@ def test_the_v1_653_seven_and_the_section_at_most_24000_bytes():
             == 23_976 - CUT_V1_665 - CUT_V1_666 - CUT_V1_673 - CUT_V1_674 + sum(GROWN_V1_675.values()) - CUT_V1_717
             - CUT_V1_719 == WITHOUT_LATER_V1_719 == WITHOUT_LATER_V1_717 - CUT_V1_719 == 20_343 - CUT_V1_717 - CUT_V1_719
             <= TARGET < PRODUCTION_CAP == 30_000)
-    assert size(text, PRODUCTION) - size(without_later(text), PRODUCTION) == sum(b for l, b in LATER if l not in MOVED_LEADS_V1_727)
+    # v1.820 (row DOC67): GROWN_V1_820, its restated rate-limit paragraph (tests/test_rate_limit_readme_v1_820.py)
+    assert size(text, PRODUCTION) - GROWN_V1_820 - size(without_later(text), PRODUCTION) == sum(b for l, b in LATER if l not in MOVED_LEADS_V1_727)
     assert LATER[0] == (SAVINGS_LEAD, 714)  # v1.654's paragraph, its own 712 bytes and the blank line
 
 
@@ -2014,7 +2051,8 @@ def test_the_v1_665_two_are_shorter_and_the_section_under_its_cap():
     found = {lead: len(paragraph(lead).encode("utf-8")) for lead in OLD_BYTES_V1_665}
     assert found == NEW_BYTES_V1_665
     assert sum(OLD_BYTES_V1_665.values()) - sum(found.values()) == CUT_V1_665 == SECTION_V1_664 - SECTION_V1_665
-    assert size(read("README.md"), PRODUCTION) <= SECTION_V1_665 < PRODUCTION_CAP == 30_000
+    # v1.820 (row DOC67): GROWN_V1_820, its restated rate-limit paragraph (tests/test_rate_limit_readme_v1_820.py)
+    assert size(read("README.md"), PRODUCTION) - GROWN_V1_820 <= SECTION_V1_665 < PRODUCTION_CAP == 30_000
 
 
 def test_the_v1_665_two_keep_their_leads_names_quote_and_links():
@@ -2119,7 +2157,8 @@ def test_the_v1_666_two_are_shorter_and_the_section_under_its_cap():
     found = {lead: n - GROWN_V1_675.get(lead, 0) for lead, n in found.items()}
     assert found == NEW_BYTES_V1_666
     assert sum(OLD_BYTES_V1_666.values()) - sum(found.values()) == CUT_V1_666 == SECTION_V1_665 - SECTION_V1_666
-    assert size(read("README.md"), PRODUCTION) <= SECTION_V1_666 < PRODUCTION_CAP == 30_000
+    # v1.820 (row DOC67): GROWN_V1_820, its restated rate-limit paragraph (tests/test_rate_limit_readme_v1_820.py)
+    assert size(read("README.md"), PRODUCTION) - GROWN_V1_820 <= SECTION_V1_666 < PRODUCTION_CAP == 30_000
 
 
 def test_the_v1_666_two_keep_their_leads_names_quote_and_links():
@@ -2484,7 +2523,8 @@ def test_the_v1_674_one_is_a_pointer_paragraph_and_the_section_at_most_26000_byt
     assert SECTION_V1_675 + ADDED_V1_680 == SECTION_V1_680
     assert SECTION_V1_680 + GROWN_V1_682 == SECTION_V1_682
     assert SECTION_V1_682 + ADDED_V1_690 == SECTION_V1_690
-    assert size(read("README.md"), PRODUCTION) - ADDED_V1_731 - GROWN_V1_733 - ADDED_V1_762 - ADDED_V1_771 - ADDED_V1_804 + MOVED_V1_727 - ADDED_V1_725 - GROWN_V1_726 - ADDED_V1_724 + CUT_V1_717 + CUT_V1_719 == SECTION_V1_690 + ADDED_V1_694 + ADDED_V1_703 == SECTION_V1_703
+    # v1.820 (row DOC67): GROWN_V1_820, its restated rate-limit paragraph (tests/test_rate_limit_readme_v1_820.py)
+    assert size(read("README.md"), PRODUCTION) - ADDED_V1_731 - GROWN_V1_733 - ADDED_V1_762 - ADDED_V1_771 - ADDED_V1_804 - GROWN_V1_820 + MOVED_V1_727 - ADDED_V1_725 - GROWN_V1_726 - ADDED_V1_724 + CUT_V1_717 + CUT_V1_719 == SECTION_V1_690 + ADDED_V1_694 + ADDED_V1_703 == SECTION_V1_703
 
 
 def test_the_v1_674_one_keeps_its_lead_its_names_and_its_pointer():
@@ -2617,7 +2657,8 @@ def test_the_v1_675_paragraph_and_clause_and_the_section_at_its_bytes():
     assert PRODUCTION_CAP - SECTION_V1_675 == 3_156
     assert SECTION_V1_675 + ADDED_V1_680 + GROWN_V1_682 == SECTION_V1_682
     assert SECTION_V1_682 + ADDED_V1_690 == SECTION_V1_690
-    assert size(text, PRODUCTION) - ADDED_V1_731 - GROWN_V1_733 - ADDED_V1_762 - ADDED_V1_771 - ADDED_V1_804 + MOVED_V1_727 - ADDED_V1_725 - GROWN_V1_726 - ADDED_V1_724 + CUT_V1_717 + CUT_V1_719 == SECTION_V1_690 + ADDED_V1_694 + ADDED_V1_703 == SECTION_V1_703
+    # v1.820 (row DOC67): GROWN_V1_820, its restated rate-limit paragraph (tests/test_rate_limit_readme_v1_820.py)
+    assert size(text, PRODUCTION) - ADDED_V1_731 - GROWN_V1_733 - ADDED_V1_762 - ADDED_V1_771 - ADDED_V1_804 - GROWN_V1_820 + MOVED_V1_727 - ADDED_V1_725 - GROWN_V1_726 - ADDED_V1_724 + CUT_V1_717 + CUT_V1_719 == SECTION_V1_690 + ADDED_V1_694 + ADDED_V1_703 == SECTION_V1_703
     assert size(without_later(text), PRODUCTION) - ADDED_V1_731 - GROWN_V1_733 + MOVED_EXAMPLE_V1_727 - ADDED_V1_725 - GROWN_V1_726 + CUT_V1_717 + CUT_V1_719 == 20_343
 
 
@@ -2663,7 +2704,8 @@ def test_the_v1_680_paragraph_and_the_section_at_its_bytes():
     assert PRODUCTION_CAP - SECTION_V1_680 == 2_567
     assert SECTION_V1_680 + GROWN_V1_682 == SECTION_V1_682
     assert SECTION_V1_682 + ADDED_V1_690 == SECTION_V1_690
-    assert size(text, PRODUCTION) - ADDED_V1_731 - GROWN_V1_733 - ADDED_V1_762 - ADDED_V1_771 - ADDED_V1_804 + MOVED_V1_727 - ADDED_V1_725 - GROWN_V1_726 - ADDED_V1_724 + CUT_V1_717 + CUT_V1_719 == SECTION_V1_690 + ADDED_V1_694 + ADDED_V1_703 == SECTION_V1_703
+    # v1.820 (row DOC67): GROWN_V1_820, its restated rate-limit paragraph (tests/test_rate_limit_readme_v1_820.py)
+    assert size(text, PRODUCTION) - ADDED_V1_731 - GROWN_V1_733 - ADDED_V1_762 - ADDED_V1_771 - ADDED_V1_804 - GROWN_V1_820 + MOVED_V1_727 - ADDED_V1_725 - GROWN_V1_726 - ADDED_V1_724 + CUT_V1_717 + CUT_V1_719 == SECTION_V1_690 + ADDED_V1_694 + ADDED_V1_703 == SECTION_V1_703
     # the paragraph is in LATER, so the section less LATER keeps v1.675's bytes
     assert size(without_later(text), PRODUCTION) - ADDED_V1_731 - GROWN_V1_733 + MOVED_EXAMPLE_V1_727 - ADDED_V1_725 - GROWN_V1_726 + CUT_V1_717 + CUT_V1_719 == 20_343
 
@@ -2714,7 +2756,8 @@ def test_the_v1_682_paragraph_and_the_section_at_its_bytes():
     assert SECTION_V1_682 == SECTION_V1_680 + GROWN_V1_682 < PRODUCTION_CAP == 30_000
     assert PRODUCTION_CAP - SECTION_V1_682 == 2_554
     assert SECTION_V1_682 + ADDED_V1_690 == SECTION_V1_690
-    assert size(text, PRODUCTION) - ADDED_V1_731 - GROWN_V1_733 - ADDED_V1_762 - ADDED_V1_771 - ADDED_V1_804 + MOVED_V1_727 - ADDED_V1_725 - GROWN_V1_726 - ADDED_V1_724 + CUT_V1_717 + CUT_V1_719 == SECTION_V1_690 + ADDED_V1_694 + ADDED_V1_703 == SECTION_V1_703
+    # v1.820 (row DOC67): GROWN_V1_820, its restated rate-limit paragraph (tests/test_rate_limit_readme_v1_820.py)
+    assert size(text, PRODUCTION) - ADDED_V1_731 - GROWN_V1_733 - ADDED_V1_762 - ADDED_V1_771 - ADDED_V1_804 - GROWN_V1_820 + MOVED_V1_727 - ADDED_V1_725 - GROWN_V1_726 - ADDED_V1_724 + CUT_V1_717 + CUT_V1_719 == SECTION_V1_690 + ADDED_V1_694 + ADDED_V1_703 == SECTION_V1_703
     # the paragraph is in LATER, so the section less LATER keeps v1.675's bytes
     assert size(without_later(text), PRODUCTION) - ADDED_V1_731 - GROWN_V1_733 + MOVED_EXAMPLE_V1_727 - ADDED_V1_725 - GROWN_V1_726 + CUT_V1_717 + CUT_V1_719 == 20_343
     # README names no DESIGN version, so the clause names none either
@@ -2767,7 +2810,8 @@ def test_the_v1_690_paragraph_and_the_section_at_its_bytes():
     # the section is pinned to its bytes, so a later change to it restates this test (review iter-531 nit 2):
     # v1.694 (row CACHE2c) adds its paragraph after the prompt-cache one
     assert SECTION_V1_690 == SECTION_V1_682 + ADDED_V1_690 < PRODUCTION_CAP == 30_000
-    assert size(text, PRODUCTION) - ADDED_V1_731 - GROWN_V1_733 - ADDED_V1_762 - ADDED_V1_771 - ADDED_V1_804 + MOVED_V1_727 - ADDED_V1_725 - GROWN_V1_726 - ADDED_V1_724 + CUT_V1_717 + CUT_V1_719 == SECTION_V1_690 + ADDED_V1_694 + ADDED_V1_703 == SECTION_V1_703
+    # v1.820 (row DOC67): GROWN_V1_820, its restated rate-limit paragraph (tests/test_rate_limit_readme_v1_820.py)
+    assert size(text, PRODUCTION) - ADDED_V1_731 - GROWN_V1_733 - ADDED_V1_762 - ADDED_V1_771 - ADDED_V1_804 - GROWN_V1_820 + MOVED_V1_727 - ADDED_V1_725 - GROWN_V1_726 - ADDED_V1_724 + CUT_V1_717 + CUT_V1_719 == SECTION_V1_690 + ADDED_V1_694 + ADDED_V1_703 == SECTION_V1_703
     assert PRODUCTION_CAP - SECTION_V1_690 == 1_954
     # the paragraph is in LATER, so the section less LATER keeps v1.675's bytes
     assert size(without_later(text), PRODUCTION) - ADDED_V1_731 - GROWN_V1_733 + MOVED_EXAMPLE_V1_727 - ADDED_V1_725 - GROWN_V1_726 + CUT_V1_717 + CUT_V1_719 == 20_343
@@ -2818,7 +2862,8 @@ def test_the_v1_694_paragraph_and_the_section_at_its_bytes():
     assert found[at - 1].startswith(CACHE_LEAD) and ends_with_the_prices_check(found)   # v1.731 (row PRICE1d)
     # the section is pinned to its bytes, so a later change to it restates this test (review iter-531 nit 2):
     # v1.703 (row CACHE3d) adds its paragraph after this one
-    assert size(text, PRODUCTION) - ADDED_V1_731 - GROWN_V1_733 - ADDED_V1_762 - ADDED_V1_771 - ADDED_V1_804 + MOVED_V1_727 - ADDED_V1_725 - GROWN_V1_726 - ADDED_V1_724 + CUT_V1_717 + CUT_V1_719 - ADDED_V1_703 == SECTION_V1_694 == SECTION_V1_690 + ADDED_V1_694 < PRODUCTION_CAP
+    # v1.820 (row DOC67): GROWN_V1_820, its restated rate-limit paragraph (tests/test_rate_limit_readme_v1_820.py)
+    assert size(text, PRODUCTION) - ADDED_V1_731 - GROWN_V1_733 - ADDED_V1_762 - ADDED_V1_771 - ADDED_V1_804 - GROWN_V1_820 + MOVED_V1_727 - ADDED_V1_725 - GROWN_V1_726 - ADDED_V1_724 + CUT_V1_717 + CUT_V1_719 - ADDED_V1_703 == SECTION_V1_694 == SECTION_V1_690 + ADDED_V1_694 < PRODUCTION_CAP
     assert PRODUCTION_CAP - SECTION_V1_694 == 1_657
     # the paragraph is in LATER, so the section less LATER keeps v1.675's bytes
     assert size(without_later(text), PRODUCTION) - ADDED_V1_731 - GROWN_V1_733 + MOVED_EXAMPLE_V1_727 - ADDED_V1_725 - GROWN_V1_726 + CUT_V1_717 + CUT_V1_719 == 20_343
@@ -2870,7 +2915,8 @@ def test_the_v1_703_paragraph_and_the_section_at_its_bytes():
     # sentence on `prices --check` and its transcript follow it
     assert ends_with_the_prices_check(found)
     # the section is pinned to its bytes, so a later change to it restates this test (review iter-531 nit 2)
-    assert size(text, PRODUCTION) - ADDED_V1_731 - GROWN_V1_733 - ADDED_V1_762 - ADDED_V1_771 - ADDED_V1_804 + MOVED_V1_727 - ADDED_V1_725 - GROWN_V1_726 - ADDED_V1_724 + CUT_V1_717 + CUT_V1_719 == SECTION_V1_703 == SECTION_V1_694 + ADDED_V1_703 < PRODUCTION_CAP == 30_000
+    # v1.820 (row DOC67): GROWN_V1_820, its restated rate-limit paragraph (tests/test_rate_limit_readme_v1_820.py)
+    assert size(text, PRODUCTION) - ADDED_V1_731 - GROWN_V1_733 - ADDED_V1_762 - ADDED_V1_771 - ADDED_V1_804 - GROWN_V1_820 + MOVED_V1_727 - ADDED_V1_725 - GROWN_V1_726 - ADDED_V1_724 + CUT_V1_717 + CUT_V1_719 == SECTION_V1_703 == SECTION_V1_694 + ADDED_V1_703 < PRODUCTION_CAP == 30_000
     assert PRODUCTION_CAP - SECTION_V1_703 == 1_359
     # the paragraph is in LATER, so the section less LATER keeps v1.675's bytes
     assert size(without_later(text), PRODUCTION) - ADDED_V1_731 - GROWN_V1_733 + MOVED_EXAMPLE_V1_727 - ADDED_V1_725 - GROWN_V1_726 + CUT_V1_717 + CUT_V1_719 == 20_343
@@ -3016,13 +3062,15 @@ def test_the_v1_717_one_is_a_pointer_paragraph_and_the_section_at_its_bytes():
     assert sum(OLD_BYTES_V1_717.values()) - sum(found.values()) == CUT_V1_717 == SECTION_V1_703 - SECTION_V1_717
     # the section is pinned to its bytes, so a later change to it restates this test (review iter-531 nit 2); row
     # DOC53's done line asks for 26,000 or less, so row DOC53b makes the rest, which v1.719 cuts
-    assert size(text, PRODUCTION) - ADDED_V1_731 - GROWN_V1_733 - ADDED_V1_762 - ADDED_V1_771 - ADDED_V1_804 + MOVED_V1_727 - ADDED_V1_725 - GROWN_V1_726 - ADDED_V1_724 + CUT_V1_719 == SECTION_V1_717 < PRODUCTION_CAP == 30_000
+    # v1.820 (row DOC67): GROWN_V1_820, its restated rate-limit paragraph (tests/test_rate_limit_readme_v1_820.py)
+    assert size(text, PRODUCTION) - ADDED_V1_731 - GROWN_V1_733 - ADDED_V1_762 - ADDED_V1_771 - ADDED_V1_804 - GROWN_V1_820 + MOVED_V1_727 - ADDED_V1_725 - GROWN_V1_726 - ADDED_V1_724 + CUT_V1_719 == SECTION_V1_717 < PRODUCTION_CAP == 30_000
     assert PRODUCTION_CAP - SECTION_V1_717 == 2_388 and SECTION_V1_717 - 26_000 == 1_612
     assert size(without_later(text), PRODUCTION) - ADDED_V1_731 - GROWN_V1_733 + MOVED_EXAMPLE_V1_727 - ADDED_V1_725 - GROWN_V1_726 + CUT_V1_719 == WITHOUT_LATER_V1_717
     # the paragraph is not in LATER, so LATER keeps its twelve entries and their bytes (thirteen from v1.724)
     # (fourteen from v1.762, row DEL3a)
     assert len(LATER) == 16 and PROC_LEAD not in [lead for lead, _ in LATER]
-    assert size(text, PRODUCTION) - size(without_later(text), PRODUCTION) == sum(b for l, b in LATER if l not in MOVED_LEADS_V1_727)
+    # v1.820 (row DOC67): GROWN_V1_820, its restated rate-limit paragraph (tests/test_rate_limit_readme_v1_820.py)
+    assert size(text, PRODUCTION) - GROWN_V1_820 - size(without_later(text), PRODUCTION) == sum(b for l, b in LATER if l not in MOVED_LEADS_V1_727)
 
 
 def test_the_v1_717_one_keeps_its_lead_its_names_and_its_pointer():
@@ -3328,13 +3376,15 @@ def test_the_v1_719_two_are_pointer_paragraphs_and_the_section_at_most_26000_byt
     assert OLD_BYTES_V1_719 == {LAT_LEAD: NEW_BYTES_V1_653[LAT_LEAD], BUDGET_LEAD: NEW_BYTES_V1_650[BUDGET_LEAD]}
     # the section is pinned to its bytes, so a later change to it restates this test (review iter-531 nit 2); row
     # DOC53's done line: at least 4,000 bytes under the cap, which stays 30,000
-    assert size(text, PRODUCTION) - ADDED_V1_731 - GROWN_V1_733 - ADDED_V1_762 - ADDED_V1_771 - ADDED_V1_804 + MOVED_V1_727 - ADDED_V1_725 - GROWN_V1_726 - ADDED_V1_724 == SECTION_V1_719 <= DOC53_TARGET < PRODUCTION_CAP == 30_000
+    # v1.820 (row DOC67): GROWN_V1_820, its restated rate-limit paragraph (tests/test_rate_limit_readme_v1_820.py)
+    assert size(text, PRODUCTION) - ADDED_V1_731 - GROWN_V1_733 - ADDED_V1_762 - ADDED_V1_771 - ADDED_V1_804 - GROWN_V1_820 + MOVED_V1_727 - ADDED_V1_725 - GROWN_V1_726 - ADDED_V1_724 == SECTION_V1_719 <= DOC53_TARGET < PRODUCTION_CAP == 30_000
     assert PRODUCTION_CAP - SECTION_V1_719 == 4_277 and DOC53_TARGET - SECTION_V1_719 == 277
     assert size(without_later(text), PRODUCTION) - ADDED_V1_731 - GROWN_V1_733 + MOVED_EXAMPLE_V1_727 - ADDED_V1_725 - GROWN_V1_726 == WITHOUT_LATER_V1_719 == WITHOUT_LATER_V1_717 - CUT_V1_719
     # neither is in LATER, so LATER keeps its twelve entries and their bytes (thirteen from v1.724)
     # (fourteen from v1.762, row DEL3a)
     assert len(LATER) == 16 and not set(OLD_BYTES_V1_719) & {lead for lead, _ in LATER}
-    assert size(text, PRODUCTION) - size(without_later(text), PRODUCTION) == sum(b for l, b in LATER if l not in MOVED_LEADS_V1_727)
+    # v1.820 (row DOC67): GROWN_V1_820, its restated rate-limit paragraph (tests/test_rate_limit_readme_v1_820.py)
+    assert size(text, PRODUCTION) - GROWN_V1_820 - size(without_later(text), PRODUCTION) == sum(b for l, b in LATER if l not in MOVED_LEADS_V1_727)
     assert "v1." not in paragraph(LAT_LEAD) + paragraph(BUDGET_LEAD)
 
 
@@ -3529,7 +3579,8 @@ def test_the_v1_720_pointers_keep_the_v1_719_bytes_so_every_byte_pin_holds():
     assert {lead: len(SAID_V1_720[lead].encode("utf-8")) - len(OLD_V1_720[lead].encode("utf-8"))
             for lead in SAID_V1_720} == {LAT_LEAD: 12, BUDGET_LEAD: 0}
     assert len("95th-percentile") - len("p95") == 12
-    assert size(text, PRODUCTION) - ADDED_V1_731 - GROWN_V1_733 - ADDED_V1_762 - ADDED_V1_771 - ADDED_V1_804 + MOVED_V1_727 - ADDED_V1_725 - GROWN_V1_726 - ADDED_V1_724 == SECTION_V1_719 == 25_723 <= DOC53_TARGET < PRODUCTION_CAP == 30_000
+    # v1.820 (row DOC67): GROWN_V1_820, its restated rate-limit paragraph (tests/test_rate_limit_readme_v1_820.py)
+    assert size(text, PRODUCTION) - ADDED_V1_731 - GROWN_V1_733 - ADDED_V1_762 - ADDED_V1_771 - ADDED_V1_804 - GROWN_V1_820 + MOVED_V1_727 - ADDED_V1_725 - GROWN_V1_726 - ADDED_V1_724 == SECTION_V1_719 == 25_723 <= DOC53_TARGET < PRODUCTION_CAP == 30_000
     assert size(without_later(text), PRODUCTION) - ADDED_V1_731 - GROWN_V1_733 + MOVED_EXAMPLE_V1_727 - ADDED_V1_725 - GROWN_V1_726 == WITHOUT_LATER_V1_719
     for lead, (first, names, pointer) in POINTERS_V1_719.items():
         assert pointer_problems(paragraph(lead), first, names, pointer) == [], lead
@@ -3573,7 +3624,8 @@ def test_the_v1_724_paragraph_and_the_section_at_its_bytes():
     assert found - GROWN_V1_739 == WORKFLOW_BYTES_V1_724 and found <= WORKFLOW_CAP_V1_724  # v1.739 (row CHAIN3a)
     # the section is pinned to its bytes, so a later change to it restates this test (review iter-531 nit 2); row
     # DOC53's 26,000 was its done line, and the cap stays 30,000
-    assert size(text, PRODUCTION) - ADDED_V1_731 - GROWN_V1_733 - ADDED_V1_762 - ADDED_V1_771 - ADDED_V1_804 + MOVED_V1_727 - ADDED_V1_725 - GROWN_V1_726 == SECTION_V1_724 == SECTION_V1_719 + ADDED_V1_724 < PRODUCTION_CAP == 30_000
+    # v1.820 (row DOC67): GROWN_V1_820, its restated rate-limit paragraph (tests/test_rate_limit_readme_v1_820.py)
+    assert size(text, PRODUCTION) - ADDED_V1_731 - GROWN_V1_733 - ADDED_V1_762 - ADDED_V1_771 - ADDED_V1_804 - GROWN_V1_820 + MOVED_V1_727 - ADDED_V1_725 - GROWN_V1_726 == SECTION_V1_724 == SECTION_V1_719 + ADDED_V1_724 < PRODUCTION_CAP == 30_000
     assert PRODUCTION_CAP - SECTION_V1_724 == 3_680
     # the paragraph is in LATER, so the section less LATER keeps v1.719's bytes
     assert size(without_later(text), PRODUCTION) - ADDED_V1_731 - GROWN_V1_733 + MOVED_EXAMPLE_V1_727 - ADDED_V1_725 - GROWN_V1_726 == WITHOUT_LATER_V1_719 == 17_425
@@ -3607,7 +3659,8 @@ def test_the_v1_725_example_at_its_bytes_then_the_v1_737_paragraph_end_the_workf
     # v1.752 (row DOC59b): a sentence and its transcript follow `checks`
     # v1.753 (row DOC60): the paragraph on the rules a run takes follows them and ends the section
     assert without_v1_752(text).count("\n\n" + lead + "\n\n" + tail + "\n\n" + last + "\n\n" + paired + "\n\n" + checks + "\n\n## ") == 1
-    assert size(text, PRODUCTION) - ADDED_V1_731 - GROWN_V1_733 - ADDED_V1_762 - ADDED_V1_771 - ADDED_V1_804 + MOVED_V1_727 - GROWN_V1_726 == SECTION_V1_725 == SECTION_V1_724 + ADDED_V1_725 < PRODUCTION_CAP == 30_000
+    # v1.820 (row DOC67): GROWN_V1_820, its restated rate-limit paragraph (tests/test_rate_limit_readme_v1_820.py)
+    assert size(text, PRODUCTION) - ADDED_V1_731 - GROWN_V1_733 - ADDED_V1_762 - ADDED_V1_771 - ADDED_V1_804 - GROWN_V1_820 + MOVED_V1_727 - GROWN_V1_726 == SECTION_V1_725 == SECTION_V1_724 + ADDED_V1_725 < PRODUCTION_CAP == 30_000
     assert PRODUCTION_CAP - SECTION_V1_725 == 1_254
     # no LATER entry, so the section less LATER is v1.719's bytes and this example
     assert size(without_later(text), PRODUCTION) - ADDED_V1_731 - GROWN_V1_733 + MOVED_EXAMPLE_V1_727 - GROWN_V1_726 == WITHOUT_LATER_V1_719 + ADDED_V1_725 == 19_851
@@ -3670,7 +3723,8 @@ def paired_paragraph(text):
 
 def test_the_v1_727_move_leaves_the_section_within_26000_bytes():
     text = read("README.md")
-    assert size(text, PRODUCTION) - ADDED_V1_731 - GROWN_V1_733 - ADDED_V1_762 - ADDED_V1_771 - ADDED_V1_804 == SECTION_V1_727 == SECTION_V1_719 + PROMOTE_GROWN_V1_726 <= DOC53_TARGET
+    # v1.820 (row DOC67): GROWN_V1_820, its restated rate-limit paragraph (tests/test_rate_limit_readme_v1_820.py)
+    assert size(text, PRODUCTION) - ADDED_V1_731 - GROWN_V1_733 - ADDED_V1_762 - ADDED_V1_771 - ADDED_V1_804 - GROWN_V1_820 == SECTION_V1_727 == SECTION_V1_719 + PROMOTE_GROWN_V1_726 <= DOC53_TARGET
     assert SECTION_V1_725 + GROWN_V1_726 - MOVED_V1_727 == SECTION_V1_727 and MOVED_V1_727 == 3_130
     assert PRODUCTION_CAP - SECTION_V1_727 == 4_149 and DOC53_TARGET - SECTION_V1_727 == 149 and PRODUCTION_CAP == 30_000
     # v1.737 (row CHAIN2b): the paragraph on `Executor.call_workflow` comes after the moved text
@@ -3737,7 +3791,8 @@ def test_the_v1_727_checks_fail_on_the_v1_726_readme():
     text = read("README.md")
     old = text.replace(WORKFLOWS + "\n\n", "", 1)
     # from v1.737 (row CHAIN2b) the folded-back section holds the paragraph on `Executor.call_workflow` too
-    assert old != text and size(old, PRODUCTION) - ADDED_V1_731 - GROWN_V1_733 - ADDED_V1_762 - ADDED_V1_771 - ADDED_V1_804 - ADDED_V1_737 - GROWN_V1_738 - GROWN_V1_739 - ADDED_V1_746 - ADDED_V1_748 - GROWN_V1_750 - ADDED_V1_752 - ADDED_V1_753 - GROWN_V1_754 - ADDED_V1_757 - ADDED_V1_758 == SECTION_V1_725 + GROWN_V1_726 == 28_981
+    # v1.820 (row DOC67): GROWN_V1_820, its restated rate-limit paragraph (tests/test_rate_limit_readme_v1_820.py)
+    assert old != text and size(old, PRODUCTION) - ADDED_V1_731 - GROWN_V1_733 - ADDED_V1_762 - ADDED_V1_771 - ADDED_V1_804 - GROWN_V1_820 - ADDED_V1_737 - GROWN_V1_738 - GROWN_V1_739 - ADDED_V1_746 - ADDED_V1_748 - GROWN_V1_750 - ADDED_V1_752 - ADDED_V1_753 - GROWN_V1_754 - ADDED_V1_757 - ADDED_V1_758 == SECTION_V1_725 + GROWN_V1_726 == 28_981
     with pytest.raises(ValueError):
         section_lines(old, WORKFLOWS)
     # the Quickstart's new link is checked against its heading (review iter-593 nit 4)
@@ -3815,7 +3870,8 @@ def test_the_v1_728_room_holds_three_paragraphs_and_no_second_example():
     assert MOVED_EXAMPLE_V1_727 == 2_533 > WORKFLOWS_ROOM_V1_728
     # review iter-593 nit 6: the example alone would have left the production section over row DOC53's target
     assert SECTION_V1_725 + GROWN_V1_726 - MOVED_EXAMPLE_V1_727 == 26_448 > DOC53_TARGET
-    assert size(text, PRODUCTION) - ADDED_V1_731 - GROWN_V1_733 - ADDED_V1_762 - ADDED_V1_771 - ADDED_V1_804 == SECTION_V1_727 == 25_851
+    # v1.820 (row DOC67): GROWN_V1_820, its restated rate-limit paragraph (tests/test_rate_limit_readme_v1_820.py)
+    assert size(text, PRODUCTION) - ADDED_V1_731 - GROWN_V1_733 - ADDED_V1_762 - ADDED_V1_771 - ADDED_V1_804 - GROWN_V1_820 == SECTION_V1_727 == 25_851
 
 
 def test_the_workflow_cap_fails_one_byte_over():

@@ -24,6 +24,7 @@ from test_readme_production import PRODUCTION, PRODUCTION_CAP, cap_problems, lin
 from test_readme_trim import (ADDED_V1_762, ADDED_V1_771, CUT_V1_773, ADDED_V1_774, ADDED_V1_776, ADDED_V1_781, ADDED_V1_782, ADDED_V1_783, ADDED_V1_804, ADDED_V1_807, BATCH_LEAD, CACHE_LEAD, LATER, README_SHA256_V1_764,
                               README_SHA256_V1_770, SCOPE_LEAD, without_later, without_v1_765, without_v1_771,
                               without_v1_773, without_v1_779)
+from test_readme_trim import GROWN_V1_820  # v1.820 (row DOC67)
 
 ROOT = Path(__file__).resolve().parents[1]
 PARAGRAPH = ("A task whose work can wait may set `\"batchable\": true`: under `cost_effective`, `select` and "
@@ -83,11 +84,14 @@ def test_the_section_takes_it_under_its_cap_and_the_readme_less_it_is_v1_770s():
     assert hashlib.sha256(without_v1_765(text).encode("utf-8")).hexdigest() == README_SHA256_V1_764
     assert size(v1_770, PRODUCTION) == SECTION_V1_770 == 26_724 + ADDED_V1_762
     # 27,603 bytes and 2,397 to spare until v1.804 (row BUDGET2d2) adds the paragraph on rate limits
-    assert size(text, PRODUCTION) == SECTION_V1_770 + ADDED_V1_771 + ADDED_V1_804 == 28_809 <= PRODUCTION_CAP == 30_000
-    assert PRODUCTION_CAP - size(text, PRODUCTION) == 1_191 and cap_problems(text, PRODUCTION_CAP, PRODUCTION) == []
+    # v1.820 (row DOC67): GROWN_V1_820, its restated rate-limit paragraph (tests/test_rate_limit_readme_v1_820.py)
+    assert size(text, PRODUCTION) - GROWN_V1_820 == SECTION_V1_770 + ADDED_V1_771 + ADDED_V1_804 == 28_809 <= PRODUCTION_CAP == 30_000
+    # v1.820 (row DOC67): GROWN_V1_820, its restated rate-limit paragraph (tests/test_rate_limit_readme_v1_820.py)
+    assert PRODUCTION_CAP - size(text, PRODUCTION) + GROWN_V1_820 == 1_191 and cap_problems(text, PRODUCTION_CAP, PRODUCTION) == []
     assert size(without_later(text), PRODUCTION) == WITHOUT_LATER_V1_770  # the section less LATER keeps its bytes
     # the transcripts keep their bytes: the paragraph is the README's only change, and it holds no ```text block
-    assert "```" not in PARAGRAPH and len(text.encode("utf-8")) - len(v1_770.encode("utf-8")) == ADDED_V1_771 - CUT_V1_773 + ADDED_V1_774 + ADDED_V1_776 + ADDED_V1_781 + ADDED_V1_782 + ADDED_V1_783 + ADDED_V1_804 + ADDED_V1_807  # v1.773 (row P2c3) less its cut
+    # v1.820 (row DOC67): GROWN_V1_820, its restated rate-limit paragraph (tests/test_rate_limit_readme_v1_820.py)
+    assert "```" not in PARAGRAPH and len(text.encode("utf-8")) - len(v1_770.encode("utf-8")) == ADDED_V1_771 - CUT_V1_773 + ADDED_V1_774 + ADDED_V1_776 + ADDED_V1_781 + ADDED_V1_782 + ADDED_V1_783 + ADDED_V1_804 + GROWN_V1_820 + ADDED_V1_807  # v1.773 (row P2c3) less its cut
 
 
 # --- each claim against the clause that states it -------------------------------------------------------------------
@@ -227,15 +231,15 @@ def test_design_5_2_states_v1_771_after_v1_762s_readme_bullet_and_the_changelog_
         assert mine.count(kept) == 1, kept
     assert mine.isascii() and len(mine.encode("utf-8")) <= 6_000
     changelog = read("CHANGELOG.md").rstrip("\n").splitlines()
-    assert changelog[-49].startswith("- v1.771 (2026-12-02): spec, docs and tests (5.2, row BATCH1g, the last part of "
+    assert changelog[-50].startswith("- v1.771 (2026-12-02): spec, docs and tests (5.2, row BATCH1g, the last part of "
                                     "BATCH1). README's production section gains one paragraph, ")
-    assert changelog[-49].endswith(" Every README transcript and evidence file keeps its bytes.")
-    assert changelog[-49].isascii() and len(changelog[-49].encode("utf-8")) <= 600
+    assert changelog[-50].endswith(" Every README transcript and evidence file keeps its bytes.")
+    assert changelog[-50].isascii() and len(changelog[-50].encode("utf-8")) <= 600
     assert sum(line.startswith("- v1.771 ") for line in changelog) == 1
     status = design.splitlines()[2]
     # from v1.772 (row P2c2) its clause was second, right after v1.772's, and from v1.775 (row P2d) it ended the line,
     # v1.770's having left it; from v1.776 (row PRICE2b) it is in CHANGELOG.md alone, so v1.772's ended the line
-    assert status.startswith("Status: v1.819, 2026-12-05 (v1.819, ")
+    assert status.startswith("Status: v1.820, 2026-12-05 (v1.820, ")
     assert "; v1.771, " not in status and "(row BATCH1g)" not in status
-    assert status.endswith("(row BUDGET4c); earlier versions are in CHANGELOG.md)")
+    assert status.endswith("(row BUDGET5); earlier versions are in CHANGELOG.md)")
     assert status.isascii()

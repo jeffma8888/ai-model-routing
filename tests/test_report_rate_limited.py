@@ -375,22 +375,22 @@ def test_7_restates_v1_792_s_stated_limit_and_v1_793_s_choice():
         assert seven.count(said) == 1, said
 
 
-def test_the_changelog_and_the_status_line_hold_v1_815():
+def test_the_changelog_holds_v1_815_and_its_clause_left_the_status_line():
+    # named test_the_changelog_and_the_status_line_hold_v1_815 until v1.820 (row DOC67), whose clause pushed
+    # v1.815's out of the line
+    # one further from the end from v1.820 (row DOC67), whose CHANGELOG line ends the file
     # one further from the end from v1.819 (row T99), whose CHANGELOG line ends the file
     # one further from the end from v1.818 (row BUDGET6), whose CHANGELOG line ends the file
     # one further from the end from v1.817 (row T97), whose CHANGELOG line ends the file
     # named test_the_changelog_ends_with_v1_815_and_the_status_line_leads_with_it until v1.816 (row BUDGET5), whose
     # CHANGELOG line follows it and whose Status clause leads
     # one further from the end from v1.816 (row BUDGET5), whose CHANGELOG line ends the file
-    line = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")[-5]
+    line = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")[-6]
     assert line.startswith("- v1.815 (2026-12-05): spec, code and tests (7, 8.3, 10, row BUDGET4, part BUDGET4c, "
                            "which closes it). ")
     assert "`rate_limited_calls`" in line and line.isascii() and len(line.encode("utf-8")) <= 600
     status = DESIGN.read_text(encoding="utf-8").split("\n")[2]
-    assert status.startswith("Status: v1.819, 2026-12-05 (v1.819, ")
-    assert status.count("(row BUDGET5); v1.815, spec, code and tests: `report(..., rate_limited=True)` counts each "
-                        "group's calls a `RateLimited` ended, from their throttle records, and the CLI's `report` table "
-                        "ends with their count per task on a line a log without them never prints (row BUDGET4c); "
-                        "earlier versions are in CHANGELOG.md)") == 1  # the last clause from v1.819 (row T99)
+    assert status.startswith("Status: v1.820, 2026-12-05 (v1.820, ")
+    assert "; v1.815, " not in status and "(row BUDGET4c)" not in status  # from v1.820 (row DOC67)
     assert status.count("; v1.") == 4 and "; v1.810, " not in status
-    assert status.endswith("(row BUDGET4c); earlier versions are in CHANGELOG.md)")
+    assert status.endswith("(row BUDGET5); earlier versions are in CHANGELOG.md)")

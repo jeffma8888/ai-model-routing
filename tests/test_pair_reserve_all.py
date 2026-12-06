@@ -358,19 +358,20 @@ def test_design_4_6_and_7_state_v1_816_and_v1_799_is_restated():
 
 
 def test_the_changelog_and_the_status_line_hold_v1_816():
+    # one further from the end from v1.820 (row DOC67), whose CHANGELOG line ends the file
     # one further from the end from v1.819 (row T99), whose CHANGELOG line ends the file
     # one further from the end from v1.818 (row BUDGET6), whose CHANGELOG line ends the file
     # named test_the_changelog_ends_with_v1_816_and_the_status_line_leads_with_it until v1.817 (row T97), whose
     # CHANGELOG line follows it and whose Status clause leads
     # one further from the end from v1.817 (row T97), whose CHANGELOG line ends the file
-    line = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")[-4]
+    line = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")[-5]
     assert line.startswith("- v1.816 (2026-12-05): spec, code and tests (4.6, 7, row BUDGET5). "
                            "`RateLimiter.reserve_all(reservations, *, batch=False)` reserves several models")
     assert len(line.encode("utf-8")) <= 600 and line.isascii()
     status = DESIGN.read_text(encoding="utf-8").split("\n")[2]
-    assert status.startswith("Status: v1.819, 2026-12-05 (v1.819, ")
+    assert status.startswith("Status: v1.820, 2026-12-05 (v1.820, ")
     assert status.count("(row T97); v1.816, spec, code and tests: a pair reserves its root and its leaf in one "
                         "`RateLimiter.reserve_all`, both or neither, so a refused pair counts nothing in either window "
-                        "(row BUDGET5); v1.815, ") == 1
+                        "(row BUDGET5); earlier versions are in CHANGELOG.md)") == 1  # the last clause from v1.820
     assert status.count("; v1.") == 4 and "; v1.812, " not in status
-    assert status.endswith("(row BUDGET4c); earlier versions are in CHANGELOG.md)")
+    assert status.endswith("(row BUDGET5); earlier versions are in CHANGELOG.md)")

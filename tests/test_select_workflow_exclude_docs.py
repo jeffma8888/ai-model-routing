@@ -26,6 +26,7 @@ from test_readme_trim import (ADDED_V1_762, ADDED_V1_771, CUT_V1_773, ADDED_V1_7
 
 from model_routing import NoModelClearsBar, Registry, Router, calibrate_from_results, load_records, load_tasks
 from model_routing import load_workflows, run_demo
+from test_readme_trim import GROWN_V1_820  # v1.820 (row DOC67)
 
 ROOT = Path(__file__).resolve().parents[1]
 NANO, MID = "demo/birch-nano", "demo/atlas-mid"
@@ -158,20 +159,23 @@ def test_the_section_is_under_the_cap_5_2_v1_752_raises_with_the_room_it_states(
     room = WORKFLOWS_CAP - size(v1_752, WORKFLOWS)
     assert room == 2_901 >= DOC60_V1_752 + DOC61_V1_752 + DEMO2_V1_752 == 602 + 200 + 2_000 == 2_802
     assert ADDED_V1_753 <= DOC60_V1_752 and WORKFLOWS_CAP - size(text, WORKFLOWS) + ADDED_V1_757 + ADDED_V1_758 == 2_338
-    assert size(text, PRODUCTION) == 26_724 + ADDED_V1_762 + ADDED_V1_771 + ADDED_V1_804  # v1.762 (row DEL3a): the paragraph on the depth cap
+    # v1.820 (row DOC67): GROWN_V1_820, its restated rate-limit paragraph (tests/test_rate_limit_readme_v1_820.py)
+    assert size(text, PRODUCTION) == 26_724 + ADDED_V1_762 + ADDED_V1_771 + ADDED_V1_804 + GROWN_V1_820  # v1.762 (row DEL3a): the paragraph on the depth cap
 
 
 def test_every_other_readme_byte_keeps_v1_751s():
     text = read("README.md")
     # from v1.753 (row DOC60) without_v1_752 reads through without_v1_753, so the paragraph it added is out too
     v1_751 = without_v1_752(text)
-    assert len(text.encode("utf-8")) - len(v1_751.encode("utf-8")) == ADDED_V1_752 + ADDED_V1_753 + GROWN_V1_754 + ADDED_V1_757 + ADDED_V1_758 + ADDED_V1_762 + ADDED_V1_771 - CUT_V1_773 + ADDED_V1_774 + ADDED_V1_776 + ADDED_V1_781 + ADDED_V1_782 + ADDED_V1_783 + ADDED_V1_804 + ADDED_V1_807  # from v1.773 (row P2c3) less CUT_V1_773, the bytes it took out of the evidence summary
+    # v1.820 (row DOC67): GROWN_V1_820, its restated rate-limit paragraph (tests/test_rate_limit_readme_v1_820.py)
+    assert len(text.encode("utf-8")) - len(v1_751.encode("utf-8")) == ADDED_V1_752 + ADDED_V1_753 + GROWN_V1_754 + ADDED_V1_757 + ADDED_V1_758 + ADDED_V1_762 + ADDED_V1_771 - CUT_V1_773 + ADDED_V1_774 + ADDED_V1_776 + ADDED_V1_781 + ADDED_V1_782 + ADDED_V1_783 + ADDED_V1_804 + GROWN_V1_820 + ADDED_V1_807  # from v1.773 (row P2c3) less CUT_V1_773, the bytes it took out of the evidence summary
     assert hashlib.sha256(v1_751.encode("utf-8")).hexdigest() == README_SHA256_V1_751
     assert hashlib.sha256(without_v1_753(text).encode("utf-8")).hexdigest() == README_SHA256_V1_752
     # v1.759 (row CHAIN8): the README less its restated clause and error line has v1.758's bytes
     assert hashlib.sha256(without_v1_759(text).encode("utf-8")).hexdigest() == README_SHA256_V1_758
     # from v1.762 (row DEL3a) without_v1_759 takes out the paragraph on the depth cap too
-    assert len(without_v1_759(text).encode("utf-8")) == len(text.encode("utf-8")) - ADDED_V1_762 - ADDED_V1_771 + CUT_V1_773 - ADDED_V1_774 - ADDED_V1_776 - ADDED_V1_781 - ADDED_V1_782 - ADDED_V1_783 - ADDED_V1_804 - ADDED_V1_807  # it puts back v1.773's cut
+    # v1.820 (row DOC67): GROWN_V1_820, its restated rate-limit paragraph (tests/test_rate_limit_readme_v1_820.py)
+    assert len(without_v1_759(text).encode("utf-8")) == len(text.encode("utf-8")) - ADDED_V1_762 - ADDED_V1_771 + CUT_V1_773 - ADDED_V1_774 - ADDED_V1_776 - ADDED_V1_781 - ADDED_V1_782 - ADDED_V1_783 - ADDED_V1_804 - GROWN_V1_820 - ADDED_V1_807  # it puts back v1.773's cut
 
 
 # ---- the spec, the changelog and the Status line --------------------------------------------------------------------
@@ -209,8 +213,8 @@ def test_the_spec_changelog_and_status_state_v1_752():
     # from v1.757 (row DOC62) it is in CHANGELOG.md alone, and v1.753's clause ended the line
     assert "so rows DOC60, DOC61 and DEMO2 fit (row DOC59b)" not in status and "; v1.752, " not in status
     assert "; v1.751, spec and tests: " not in status
-    assert re.findall(r"(?:\(|; )(v1\.\d+), ", status) == ["v1.819", "v1.818", "v1.817", "v1.816", "v1.815"]
-    assert status.endswith("(row BUDGET4c); earlier versions are in CHANGELOG.md)") and "(row CHAIN6b)" not in status  # the oldest clause kept ends it
+    assert re.findall(r"(?:\(|; )(v1\.\d+), ", status) == ["v1.820", "v1.819", "v1.818", "v1.817", "v1.816"]
+    assert status.endswith("(row BUDGET5); earlier versions are in CHANGELOG.md)") and "(row CHAIN6b)" not in status  # the oldest clause kept ends it
     assert status.isascii() and len(status.encode("utf-8")) <= 6_000
     changelog = read("CHANGELOG.md").rstrip("\n").splitlines()
     # from v1.755 (row CHAIN7) each changelog line below is one further from the end
@@ -230,8 +234,8 @@ def test_the_spec_changelog_and_status_state_v1_752():
     # from v1.769 (row BATCH1e) each changelog line below is one further from the end
     # from v1.770 (row BATCH1c) each changelog line below is one further from the end
     # from v1.771 (row BATCH1g) each changelog line below is one further from the end
-    assert changelog[-68].startswith("- v1.752 (2026-11-30): docs and tests (5.2, row DOC59b). ")
-    assert changelog[-68].count("The section's cap goes from 5,000 to 9,000 bytes, its room holding rows DOC60, "
+    assert changelog[-69].startswith("- v1.752 (2026-11-30): docs and tests (5.2, row DOC59b). ")
+    assert changelog[-69].count("The section's cap goes from 5,000 to 9,000 bytes, its room holding rows DOC60, "
                                "DOC61 and DEMO2; every other README byte keeps v1.751's.") == 1
-    assert changelog[-68].isascii() and len(changelog[-68].encode("utf-8")) <= 600
-    assert changelog[-69].startswith("- v1.751 (2026-11-30): ")
+    assert changelog[-69].isascii() and len(changelog[-69].encode("utf-8")) <= 600
+    assert changelog[-70].startswith("- v1.751 (2026-11-30): ")

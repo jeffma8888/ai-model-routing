@@ -17,6 +17,7 @@ from pathlib import Path
 import pytest
 
 from model_routing import DATA_DIR, Registry
+from test_readme_trim import GROWN_V1_820  # v1.820 (row DOC67)
 
 ROOT = Path(__file__).resolve().parents[1]
 NOTE = "prompts over 272K input tokens are billed at 2x input and 1.5x output"
@@ -149,7 +150,8 @@ def test_without_v1_774_puts_back_v1_773s_readme():
     old = without_v1_774(text)
     assert hashlib.sha256(old.encode("utf-8")).hexdigest() == README_SHA256_V1_773
     # from v1.776 (row PRICE2b) without_v1_774 takes out v1.776's two notes first
-    assert len(text.encode("utf-8")) - len(old.encode("utf-8")) == ADDED_V1_774 + ADDED_V1_776 + ADDED_V1_781 + ADDED_V1_782 + ADDED_V1_783 + ADDED_V1_804 + ADDED_V1_807 and ADDED_V1_774 > 0
+    # v1.820 (row DOC67): GROWN_V1_820, its restated rate-limit paragraph (tests/test_rate_limit_readme_v1_820.py)
+    assert len(text.encode("utf-8")) - len(old.encode("utf-8")) == ADDED_V1_774 + ADDED_V1_776 + ADDED_V1_781 + ADDED_V1_782 + ADDED_V1_783 + ADDED_V1_804 + GROWN_V1_820 + ADDED_V1_807 and ADDED_V1_774 > 0
 
 
 def test_without_v1_776_puts_back_v1_775s_readme():
@@ -162,7 +164,8 @@ def test_without_v1_776_puts_back_v1_775s_readme():
     # two notes, each a line and a blank line: "- gpt-6.1-sol: " and "- gpt-6-luna: ", the shared words, the rates
     by_hand = (len("- gpt-6.1-sol: ") + len(NOTE_V1_774) + len("4 in and 15 out") + 2
                + len("- gpt-6-luna: ") + len(NOTE_V1_774) + len("0.2 in and 0.75 out") + 2)
-    assert len(text.encode("utf-8")) - len(old.encode("utf-8")) - ADDED_V1_781 - ADDED_V1_782 - ADDED_V1_783 - ADDED_V1_804 - ADDED_V1_807 == ADDED_V1_776 == by_hand  # v1.781 (row P3f)
+    # v1.820 (row DOC67): GROWN_V1_820, its restated rate-limit paragraph (tests/test_rate_limit_readme_v1_820.py)
+    assert len(text.encode("utf-8")) - len(old.encode("utf-8")) - ADDED_V1_781 - ADDED_V1_782 - ADDED_V1_783 - ADDED_V1_804 - GROWN_V1_820 - ADDED_V1_807 == ADDED_V1_776 == by_hand  # v1.781 (row P3f)
 
 
 def test_design_and_changelog_state_v1_776():
@@ -184,14 +187,14 @@ def test_design_and_changelog_state_v1_776():
     assert bullet.isascii() and "\u2014" not in bullet and "\u2013" not in bullet
     status = lines[2]
     # from v1.777 (row P3d) its clause was second, right after v1.777's
-    assert status.startswith("Status: v1.819, 2026-12-05 (v1.819, ")
+    assert status.startswith("Status: v1.820, 2026-12-05 (v1.820, ")
     assert "; v1.776, " not in status  # its clause left the line at v1.781 (row P3f), five later versions before it
-    assert status.endswith("(row BUDGET4c); earlier versions are in CHANGELOG.md)")  # v1.775's left it at v1.780
+    assert status.endswith("(row BUDGET5); earlier versions are in CHANGELOG.md)")  # v1.775's left it at v1.780
     assert "; v1.775, " not in status and len(status.encode("utf-8")) <= 6_000
     changelog = (ROOT / "CHANGELOG.md").read_text(encoding="utf-8").splitlines()
-    assert changelog[-44].startswith("- v1.776 (2026-12-02): data, docs and tests (9, row PRICE2, part PRICE2b, the last "
+    assert changelog[-45].startswith("- v1.776 (2026-12-02): data, docs and tests (9, row PRICE2, part PRICE2b, the last "
                                     "part of PRICE2). ")
-    assert changelog[-45].startswith("- v1.775 (") and sum(x.startswith("- v1.776 (") for x in changelog) == 1
+    assert changelog[-46].startswith("- v1.775 (") and sum(x.startswith("- v1.776 (") for x in changelog) == 1
     for words in ("(4 and 15, 0.2 and 0.75)", "read on 2026-12-02", "so no registry-pair number moves"):
-        assert changelog[-44].count(words) == 1, words
-    assert changelog[-44].isascii() and len(changelog[-44].encode("utf-8")) <= 600
+        assert changelog[-45].count(words) == 1, words
+    assert changelog[-45].isascii() and len(changelog[-45].encode("utf-8")) <= 600
