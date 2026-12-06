@@ -135,7 +135,7 @@ def autobench_bullet(results):
 
 
 def tau2_bullet(results):
-    """v1.55 (DESIGN 12.8): no routed row beats a single agent on both counts at trial 0, and at
+    """v1.55 (DESIGN 12.35): no routed row beats a single agent on both counts at trial 0, and at
     the lowest bar cost_effective costs more than the cheapest agent for no more success."""
     config = results["config"]
     first = (config["bars"][0], config["flavors"][0])
@@ -160,7 +160,7 @@ def tau2_bullet(results):
 
 
 def livecodebench_bullet(results):
-    """v1.65 (DESIGN 12.8): no cost recorded, so cost_blind only; one held-out success at every
+    """v1.65 (DESIGN 12.35): no cost recorded, so cost_blind only; one held-out success at every
     bar, below always calling the best single model of 12.7."""
     config = results["config"]
     assert config["flavors"] == ["cost_blind"], "a flavor other than cost_blind"
@@ -266,7 +266,7 @@ def delegation_bullet(results):
     parents = config["parents"]
     bar, flavor = 0.8, "cost_effective"
     assert bar in config["bars"] and flavor in config["flavors"]
-    # v1.40 (DESIGN 12.8): the claim is made on the points with inline work in a call of its own
+    # v1.40 (DESIGN 12.35): the claim is made on the points with inline work in a call of its own
     points = [i for i, p in enumerate(config["points"]) if p["inline_separate_call"]]
     assert points, "no point with inline work in a call of its own"
     sizes = [f"{config['points'][i]['context_tokens']:,}" for i in points]

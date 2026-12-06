@@ -1887,12 +1887,18 @@ GLANCE_BULLET = ("- Results at a glance (v1.23): ", 4636,
 GLANCE_POINTER = ('- Results at a glance (v1.23 to v1.828): the rule for what follows the opening paragraph before the first `###`, with its tests, is 12.35 (out of 12.8 v1.829, row DOC69c)')
 OLD_PLACE_8 = "12" + ".8"
 # A reference to the moved bullet by its old place, built here from parts so this file holds none of them: the
-# docstrings that cited it by its old place, with v1.23 or before `written before`, the split by which the two
-# tests that read its sentence took 12.8's text (no other test reads 12.8 in that form), and 13.15's place of its
-# README paragraph in the order the bullet sets.
+# docstrings and comments that cited it or a clause only it holds (tau2-bench v1.55, LiveCodeBench v1.65, the v1.40
+# claim) by its old place, 13.15's place of its README paragraph in the order the bullet sets, and the 12.15, 12.17
+# and 12.24 lines that named the glance bullet of tau2-bench, LiveCodeBench or the registry pair as 12.8's (review
+# iter-733 must-fix 1 and should-fix 1). A test that reads the bullet's sentence from 12.8 fails on its own, as 12.8
+# no longer holds it, so the bare 12.8 section read is no stale form (review iter-733 should-fix 2).
 GLANCE_STALE = ("(DESIGN " + OLD_PLACE_8 + ", v1.23)", "(DESIGN " + OLD_PLACE_8 + "), written before",
-                'text.split("\\n### ' + OLD_PLACE_8 + ' ", 1)[1].split("\\n### ", 1)[0]',
-                "the sixth and last before the first `###` (" + OLD_PLACE_8 + ")")
+                "the sixth and last before the first `###` (" + OLD_PLACE_8 + ")",
+                '"""v1.55 (DESIGN ' + OLD_PLACE_8 + '): no routed row', '"""v1.65 (DESIGN ' + OLD_PLACE_8 + '): no cost recorded',
+                "# v1.40 (DESIGN " + OLD_PLACE_8 + "): the claim", "its at-a-glance bullet (" + OLD_PLACE_8 + ")",
+                "Its Results at a glance bullet, its label in the opening and the workflow sentence are "
+                + OLD_PLACE_8 + "'s", "its at-a-glance bullet and the 12.13 workflow lines, specified in " + OLD_PLACE_8
+                + " and 12.13")
 
 
 def test_12_35_holds_the_glance_bullet_of_12_8_and_12_8_a_pointer_in_its_place():
@@ -1910,8 +1916,8 @@ def test_12_35_holds_the_glance_bullet_of_12_8_and_12_8_a_pointer_in_its_place()
                   "its first `###`, the Results at a glance list and the paragraphs after it (12 v1.829, row DOC69c), "
                   "word for word, so 12.8 has room under its v1.344 ceiling for the rows that edit it.",
                   "Its class is README evidence, with 12.8's cap (the 12 Caps bullet).",
-                  "A reference to the bullet as 12.8 in this file or a test names it here; each subsection's own glance "
-                  "bullet, under its 12.8 bullet, stays 12.8's."):
+                  "A reference to the bullet as 12.8 in this file or a test names it here; a subsection's own glance "
+                  "bullet, where its 12.8 bullet has one, stays 12.8's."):  # review iter-733 nit 2
         assert words in body[0], words
     # 12.8 points to it in one bullet, in its place, after the source-lines bullet and before the RouterBench tables.
     assert readme_body.count(GLANCE_POINTER) == 1
@@ -1940,13 +1946,25 @@ def test_the_glance_stale_forms_catch_each_old_reference():
     # Each stale form matches a reference it replaced, as it read at v1.828, and none a 12.8 reference that stays.
     for old in ('    """GitHub\'s anchor for a heading (DESIGN ' + OLD_PLACE_8 + ', v1.23)."""',
                 '"""v1.23 README evidence at a glance (DESIGN ' + OLD_PLACE_8 + '), written before the README list.',
-                '    section = text.split("\\n### ' + OLD_PLACE_8 + ' ", 1)[1].split("\\n### ", 1)[0]\n'
-                '    assert "then (v1.396) a blank line and the 13.15 README paragraph, and by nothing else." in section',
-                "with one more paragraph, the sixth and last before the first `###` (" + OLD_PLACE_8 + "), built from"):
+                "with one more paragraph, the sixth and last before the first `###` (" + OLD_PLACE_8 + "), built from",
+                '    """v1.55 (DESIGN ' + OLD_PLACE_8 + '): no routed row beats a single agent on both counts',
+                '    """v1.65 (DESIGN ' + OLD_PLACE_8 + '): no cost recorded, so cost_blind only;',
+                "    # v1.40 (DESIGN " + OLD_PLACE_8 + "): the claim is made on the points with inline work",
+                "the README `### tau2-bench` subsection and its at-a-glance bullet (" + OLD_PLACE_8 + "), and the",
+                "Its Results at a glance bullet, its label in the opening and the workflow sentence are " + OLD_PLACE_8
+                + "'s.",
+                "its at-a-glance bullet and the 12.13 workflow lines, specified in " + OLD_PLACE_8 + " and 12.13 by v1.65 "
+                "and added by v1.66;"):
         assert [stale for stale in GLANCE_STALE if stale in old], old
     for kept in ("its at-a-glance bullet (" + OLD_PLACE_8 + ", v1.164)",
+                 "the README subsection and its at-a-glance bullet (" + OLD_PLACE_8 + ", row E20e)",
                  "(1) The " + OLD_PLACE_8 + " Results at a glance bullet ends",
-                 '    [start] = [i for i, x in enumerate(lines) if x.startswith("### ' + OLD_PLACE_8 + ' ")]'):
+                 "From v1.65 (DESIGN " + OLD_PLACE_8 + ") the README `### LiveCodeBench` subsection is checked against",
+                 "the README subsection and the 12.13 workflow lines, specified in " + OLD_PLACE_8 + " and 12.13 by v1.65",
+                 '    """v1.164 (DESIGN ' + OLD_PLACE_8 + '): cost_blind has one held-out success at every bar',
+                 '    """v1.296 (DESIGN ' + OLD_PLACE_8 + '): at the lowest bar cost_effective reaches',
+                 '    [start] = [i for i, x in enumerate(lines) if x.startswith("### ' + OLD_PLACE_8 + ' ")]',
+                 '    section = text.split("\\n### ' + OLD_PLACE_8 + ' ", 1)[1].split("\\n### ", 1)[0]'):
         assert not [stale for stale in GLANCE_STALE if stale in kept], kept
 
 
