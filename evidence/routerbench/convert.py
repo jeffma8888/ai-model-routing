@@ -107,7 +107,7 @@ class RestrictedUnpickler(pickle.Unpickler):
             try:
                 return super().find_class(NUMPY_MOVED_CORE + module[len(NUMPY_CORE):], name)
             except ModuleNotFoundError:
-                pass  # a NumPy before 2.0 has no numpy._core: read the name as the file writes it
+                pass  # no such numpy._core.<m> (none before 1.26.1; 1.26's stubs have no numeric): read as written
         return super().find_class(module, name)
 
     def persistent_load(self, pid):

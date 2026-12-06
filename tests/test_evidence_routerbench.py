@@ -285,8 +285,9 @@ def test_design_12_6_states_the_moved_core():
     bullets = [line for line in section.split("\n") if line.startswith("- NumPy's moved core (v1.833, row CI39): ")]
     assert len(bullets) == 1
     bullet = bullets[0]
+    # from v1.834 (row T104) the first phrase ends at its comma, where the clause on which listed name warns begins
     for phrase in ("NumPy 2.0.0 renamed `numpy.core` to `numpy._core`, and reading a name through `numpy.core` gives a "
-                   "`DeprecationWarning` (https://numpy.org/doc/stable/release/2.0.0-notes.html, gh-24634);",
+                   "`DeprecationWarning` (https://numpy.org/doc/stable/release/2.0.0-notes.html, gh-24634),",
                    "https://numpy.org/doc/stable/release/2.5.0-notes.html",
                    "So, after the list check, `find_class` resolves a `numpy.core.<m>` pair through `numpy._core.<m>`, "
                    "the same name, and as written only when that import raises `ModuleNotFoundError`",
@@ -299,21 +300,101 @@ def test_design_12_6_states_the_moved_core():
     assert lines[lines.index(bullet) - 1].startswith("- `RestrictedUnpickler(pickle.Unpickler)`, ")
 
 
-def test_the_changelog_ends_with_v1_833_and_the_status_line_leads_with_it():
-    # v1.833 (row CI39): the CHANGELOG line under DOC24's 600 bytes, and the Status clause, which pushes v1.828's out
+def test_the_changelog_holds_v1_833_and_the_status_line_keeps_its_clause():
+    # v1.833 (row CI39): the CHANGELOG line under DOC24's 600 bytes, and the Status clause, which pushed v1.828's out;
+    # named test_the_changelog_ends_with_v1_833_and_the_status_line_leads_with_it until v1.834 (row T104), whose
+    # CHANGELOG line follows it and whose Status clause leads
     root = Path(__file__).resolve().parents[1]
-    last = (root / "CHANGELOG.md").read_text(encoding="utf-8").rstrip("\n").split("\n")[-1]
+    last = (root / "CHANGELOG.md").read_text(encoding="utf-8").rstrip("\n").split("\n")[-2]
     assert last.startswith("- v1.833 (2026-12-06): spec, code and tests (12.6, row CI39). ")
     assert ("The RouterBench converter's `find_class` resolves a listed `numpy.core.<m>` global through "
             "`numpy._core.<m>`, NumPy 2.0's name for it, and as written only on a `ModuleNotFoundError`,") in last
     assert last.endswith(" No package module, workflow, README byte or results file changes.")
     assert len(last.encode("utf-8")) <= 600 and last.isascii()
     status = next(x for x in (root / "DESIGN.md").read_text(encoding="utf-8").split("\n") if x.startswith("Status: "))
-    assert status.startswith("Status: v1.833, 2026-12-06 (v1.833, spec, code and tests: the RouterBench converter's "
-                             "restricted unpickler resolves a listed `numpy.core` global through `numpy._core`, so a "
-                             "NumPy without `numpy.core` still reads the pinned file (row CI39); v1.832, ")
-    assert status.endswith("(row DOC69c); earlier versions are in CHANGELOG.md)")
-    assert status.count("; v1.") == 4 and "; v1.828, " not in status
+    assert status.startswith("Status: v1.834, 2026-12-06 (v1.834, ")
+    assert status.count("; v1.833, spec, code and tests: the RouterBench converter's restricted unpickler resolves a "
+                        "listed `numpy.core` global through `numpy._core`, so a NumPy without `numpy.core` still reads "
+                        "the pinned file (row CI39); v1.832, ") == 1
+    # from v1.834 (row T104), whose clause pushed v1.829's off the line, v1.830's ends it
+    assert status.endswith("(row T102); earlier versions are in CHANGELOG.md)")
+    assert status.count("; v1.") == 4 and "; v1.828, " not in status and "; v1.829, " not in status
+
+
+# NumPy 1.26's stubs and the one error that falls back (DESIGN 12.6 v1.834, row T104) -------------------
+
+def test_a_numpy_1_26_stub_gives_reconstruct_through_it_and_frombuffer_as_written(cv, monkeypatch):
+    # v1.834 (row T104, review iter-737 should-fix 2): NumPy 1.26.1 to 1.26.4 ship numpy._core stubs with multiarray
+    # and no numeric (https://numpy.org/doc/stable/release/1.26.1-notes.html), so the fallback is per module, not per
+    # NumPy: _reconstruct is read through the stub and _frombuffer, on its ModuleNotFoundError, as the file writes it
+    fake_numpy(monkeypatch, moved=True, old=True)
+    monkeypatch.setitem(sys.modules, "numpy._core.numeric", None)
+    assert sys.modules["numpy._core"] is not None and sys.modules["numpy._core.multiarray"] is not None
+    blob = global_blob("numpy.core.multiarray", "_reconstruct")
+    assert cv.restricted_load(io.BytesIO(blob)) == "numpy._core.multiarray._reconstruct"
+    blob = global_blob("numpy.core.numeric", "_frombuffer")
+    assert cv.restricted_load(io.BytesIO(blob)) == "numpy.core.numeric._frombuffer"
+
+
+@pytest.mark.parametrize("module,name", CORE_PAIRS)
+def test_a_moved_module_without_the_name_raises_and_is_not_read_as_written(cv, monkeypatch, tmp_path, module, name):
+    # v1.834 (row T104, review iter-737 should-fix 2): only a ModuleNotFoundError falls back, so a numpy._core.<m>
+    # that imports but lacks the listed name raises AttributeError though numpy.core.<m> holds it (an
+    # `except Exception:` mutant would read it as written), and load_frame gives its ValueError naming the file
+    fake_numpy(monkeypatch, moved=True, old=True)
+    moved = "numpy._core." + module[len("numpy.core."):]
+    monkeypatch.delattr(sys.modules[moved], name)
+    assert getattr(sys.modules[module], name) == f"{module}.{name}"
+    with pytest.raises(AttributeError):
+        cv.restricted_load(io.BytesIO(global_blob(module, name)))
+    path = tmp_path / "core.pkl"
+    path.write_bytes(global_blob(module, name))
+    with pytest.raises(ValueError, match="core.pkl does not unpickle: AttributeError"):
+        cv.load_frame(path)
+
+
+def test_design_12_6_and_the_converter_comment_say_what_numpy_1_26_holds():
+    # v1.834 (row T104, review iter-737 should-fix 1, nits 1 and 2): the gloss of the fallback, which listed name
+    # warns, and the redirect's reach, restated in the 12.6 bullet; the converter's comment restated beside it
+    root = Path(__file__).resolve().parents[1]
+    section = (root / "DESIGN.md").read_text(encoding="utf-8").split("\n### 12.6 ", 1)[1].split("\n### ", 1)[0]
+    bullet = next(line for line in section.split("\n") if line.startswith("- NumPy's moved core (v1.833, row CI39): "))
+    for phrase in ("gh-24634), though of the two listed names only `_frombuffer` does, as `numpy.core.multiarray` keeps "
+                   "`_reconstruct` without one for old pickles (from v1.834, row T104, measured on numpy 2.2.6 and "
+                   "2.5.5);",
+                   "as written only when that import raises `ModuleNotFoundError` (from v1.834, row T104: a NumPy whose "
+                   "`numpy._core` lacks that module; 1.26.0 and earlier have no `numpy._core`, and 1.26.1 to 1.26.4 "
+                   "ship stubs of it with `multiarray` and no `numeric`, "
+                   "https://numpy.org/doc/stable/release/1.26.1-notes.html, so there `_reconstruct` is read through "
+                   "the stub, the same object, and `_frombuffer` as written);",
+                   "an `AttributeError` or any other error of that import is not caught, so `load_frame` gives its "
+                   "`ValueError` naming the file.",
+                   "the redirect reaches no global but the two listed ones, under the moved module."):
+        assert bullet.count(phrase) == 1, phrase
+    for stale in ("(a NumPy with no `numpy._core`)", "reaches no name the list lacks"):
+        assert stale not in bullet, stale
+    source = SCRIPT.read_text(encoding="utf-8")
+    assert source.count("# no such numpy._core.<m> (none before 1.26.1; 1.26's stubs have no numeric): read as written") == 1
+    assert "a NumPy before 2.0 has no numpy._core" not in source
+
+
+def test_the_changelog_ends_with_v1_834_and_the_status_line_leads_with_it():
+    # v1.834 (row T104): the CHANGELOG line under DOC24's 600 bytes, and the Status clause, which pushes v1.829's out
+    root = Path(__file__).resolve().parents[1]
+    last = (root / "CHANGELOG.md").read_text(encoding="utf-8").rstrip("\n").split("\n")[-1]
+    assert last.startswith("- v1.834 (2026-12-06): docs and tests (12.6, row T104, review iter-737 should-fix 1 and 2, "
+                           "nits 1 and 2). ")
+    assert ("NumPy 1.26.1 to 1.26.4 ship `numpy._core` stubs with `multiarray` and no `numeric`, so there "
+            "`_reconstruct` is read through the stub and `_frombuffer` as written,") in last
+    assert last.endswith(" No package module, workflow, README byte or results file changes.")
+    assert len(last.encode("utf-8")) <= 600 and last.isascii()
+    status = next(x for x in (root / "DESIGN.md").read_text(encoding="utf-8").split("\n") if x.startswith("Status: "))
+    assert status.startswith("Status: v1.834, 2026-12-06 (v1.834, docs and tests: DESIGN 12.6 and the RouterBench "
+                             "converter's comment say NumPy 1.26's `numpy._core` stubs hold `multiarray` and no "
+                             "`numeric`, and a test pins that only a `ModuleNotFoundError` reads a listed name as "
+                             "written (row T104); v1.833, ")
+    assert status.endswith("(row T102); earlier versions are in CHANGELOG.md)")
+    assert status.count("; v1.") == 4 and "; v1.829, " not in status
 
 
 # Model IDs ---------------------------------------------------------------
