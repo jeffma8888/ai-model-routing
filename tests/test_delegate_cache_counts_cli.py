@@ -322,9 +322,9 @@ def test_design_states_v1_763_in_13_7_and_13_6_and_the_changelog_once():
     # from v1.764 (row T65) its clause was second, right after v1.764's; from v1.767 (row BATCH1b) it ended the line;
     # from v1.768 (row BATCH1d) it has left the line for CHANGELOG.md alone, and from v1.769 (row BATCH1e) v1.765's
     # clause (row BATCH1a) ended the line
-    assert status.startswith("Status: v1.826, 2026-12-05 (v1.826, ")
+    assert status.startswith("Status: v1.827, 2026-12-06 (v1.827, ")
     assert "; v1.763, " not in status and "`delegate_cache_counts: R W`" not in status
-    assert status.endswith("(row E28a); earlier versions are in CHANGELOG.md)")
+    assert status.endswith("(row T101); earlier versions are in CHANGELOG.md)")
     # README's delegate transcripts run on stats with no cache count, so they print no such line
     assert "cache_counts" not in (ROOT / "README.md").read_text(encoding="utf-8")
 
@@ -349,8 +349,8 @@ def test_design_states_v1_764_in_13_7s_tests_sub_bullet_and_the_changelog_once()
     status = design.splitlines()[2]
     # from v1.765 (row BATCH1a) its clause was second, right after v1.765's; from v1.768 (row BATCH1d) it ended the
     # line, and from v1.769 (row BATCH1e) it has left the line for CHANGELOG.md alone
-    assert status.startswith("Status: v1.826, 2026-12-05 (v1.826, ")
+    assert status.startswith("Status: v1.827, 2026-12-06 (v1.827, ")
     assert "; v1.764, " not in status and "(row T65)" not in status and "`6000 4000`" not in status
-    assert status.endswith("(row E28a); earlier versions are in CHANGELOG.md)")
+    assert status.endswith("(row T101); earlier versions are in CHANGELOG.md)")
     for text in (tests, entry, status):
         assert text.isascii() and "\u2014" not in text and "\u2013" not in text

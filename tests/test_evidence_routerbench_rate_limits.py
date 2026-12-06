@@ -1,4 +1,4 @@
-"""DESIGN 12.7 v1.822 (row E28a): RouterBench's held-out prompts replayed through the executor under a request limit.
+"""DESIGN 12.33 v1.822 (row E28a): RouterBench's held-out prompts replayed through the executor under a request limit.
 
 `evidence/routerbench/rate_limits.py` routes each eval on its calibration half as 12.3 does, with two fallbacks,
 sends every held-out prompt of one seed through `Executor.call` on a fake clock under one shared `RateLimiter`, and
@@ -6,16 +6,16 @@ reports, per bar and flavor, the unlimited replay and one replay at each share o
 tests run it on a small hand-made matrix (the share-1.0 replay is the unlimited one, the unlimited one is
 `evaluate`'s routed success and cost at that seed, a low share moves calls) and check the committed file's shape.
 
-DESIGN 12.7 v1.823 (row T101, review iter-725 should-fix 1 to 4, nits 3, 5 and 6): the hand matrix's costs vary by
+DESIGN 12.33 v1.823 (row T101, review iter-725 should-fix 1 to 4, nits 3, 5 and 6): the hand matrix's costs vary by
 prompt, so the `evaluate` cross-check reads recorded held-out costs, not calibration means; one stream is slowed
 so it spans more than one window; the moved and refused counts are pinned; `main`'s exit codes and the share-1.0
 guard are tested; and with `ROUTERBENCH_PKL` set the committed file is regenerated from the pinned pickle.
 
-DESIGN 12.7 and 12.8 v1.824 (row E28b, review iter-725 should-fix 5b and 6, nits 4 and 7): `--table` prints the
+DESIGN 12.33 and 12.8 v1.824 (row E28b, review iter-725 should-fix 5b and 6, nits 4 and 7): `--table` prints the
 replay's table, with success over the answered calls beside the floor; RESULTS.md's `## Under a request limit`
 shows it, and the test builds its numbers and README's one sentence from the committed file.
 
-DESIGN 12.7 v1.826 (row DOC68, review iter-728 should-fix 1): CI skips both `ROUTERBENCH_PKL` checks, and the
+DESIGN 12.33 v1.826 (row DOC68, review iter-728 should-fix 1): CI skips both `ROUTERBENCH_PKL` checks, and the
 `evidence` workflow makes the committed file's byte-for-byte regeneration and not the gated test's `evaluate`
 cross-check, which runs here alone.
 """
@@ -102,7 +102,7 @@ def test_the_full_limit_moves_no_call_and_gives_the_unlimited_success_and_cost_e
             assert {k: full[k] for k in SUMMARY} == {k: free[k] for k in SUMMARY}
             assert full["calls_moved"] == full["calls_refused"] == 0
             assert full["rpm_limits"] == free["peak_requests"]
-            # the empty fields 12.7 names (v1.823, review iter-726 should-fix 3)
+            # the empty fields 12.33 names (v1.823, review iter-726 should-fix 3)
             limited = _block(small, bar, flavor)[1:]
             assert free["rpm_limits"] is None and all(r["peak_requests"] is None for r in limited)
 
@@ -331,15 +331,16 @@ def test_the_committed_limits_and_shares_follow_from_the_peaks(rl, committed):
 # --- the spec ---------------------------------------------------------------------------------------------------------
 
 
-def _design_12_7():
+def _design_12_33():
+    # v1.827 (row DOC69a): the bullets are 12.33's, the last subsection of 12, so it ends at `## 13.`
     lines = DESIGN.read_text(encoding="utf-8").split("\n")
-    [start] = [i for i, x in enumerate(lines) if x.startswith("### 12.7 ")]
-    end = next(i for i in range(start + 1, len(lines)) if lines[i].startswith("### "))
+    [start] = [i for i, x in enumerate(lines) if x.startswith("### 12.33 ")]
+    end = next(i for i in range(start + 1, len(lines)) if lines[i].startswith(("### ", "## ")))
     return lines[start:end]
 
 
-def test_design_12_7_holds_the_rate_limits_bullet():
-    [bullet] = [x for x in _design_12_7() if x.startswith("- Rate limits (v1.822, row E28a): ")]
+def test_design_12_33_holds_the_rate_limits_bullet():
+    [bullet] = [x for x in _design_12_33() if x.startswith("- Rate limits (v1.822, row E28a): ")]
     for phrase in ("`max_fallbacks` 2, the `Task` default", "`random.Random(SEED).shuffle`",
                    "call `i` at `i / RATE_PER_S` seconds", "one `RateLimiter` shared by every eval's executor",
                    "rounded down and at least 1, a model it never called left with no limit",
@@ -373,7 +374,7 @@ def test_the_pinned_file_regenerates_the_committed_file_and_its_unlimited_rows_a
     routed = {(r["bar"], r["flavor"]): (r["success"], r["cost_usd"]) for r in summary if r["strategy"] == "routed"}
     free = {(r["bar"], r["flavor"]): (r["success"], r["cost_usd"]) for r in result["rows"] if r["limit_share"] is None}
     assert len(free) == 8 and free == routed
-    # 12.7 v1.823's bar 0.7 clause: routes with no fallback hold 2,841 of the held-out calls (review iter-726 sf 4)
+    # 12.33 v1.823's bar 0.7 clause: routes with no fallback hold 2,841 of the held-out calls (review iter-726 sf 4)
     table, models = rl._table(load_outcomes(str(matrix)))
     block = rl.routers(table, models, 0.7)
     bare = sum(len(held) for t, (router, held) in block.items()
@@ -381,8 +382,8 @@ def test_the_pinned_file_regenerates_the_committed_file_and_its_unlimited_rows_a
     assert bare == 2841
 
 
-def test_design_12_7_states_v1_823s_clauses():
-    [bullet] = [x for x in _design_12_7() if x.startswith("- Rate limits (v1.822, row E28a): ")]
+def test_design_12_33_states_v1_823s_clauses():
+    [bullet] = [x for x in _design_12_33() if x.startswith("- Rate limits (v1.822, row E28a): ")]
     for phrase in ("so a refused call can move to a fallback where its route has one: up to 2 of the route's other "
                    "models that clear the bar (`fallback_below_bar` False), or, where none clears it, the others by "
                    "lower bound (`best_available`). A route whose primary is the only model to clear the bar has none",
@@ -411,14 +412,17 @@ def test_the_committed_bar_0_7_row_refuses_what_12_7_says(committed):
     assert row["calls_refused"] == 4714
 
 
-def test_the_changelog_and_the_status_line_hold_v1_822():
-    # named test_the_changelog_ends_with_v1_822 until v1.823 (row T101), whose line follows it
+def test_the_changelog_holds_v1_822_and_its_clause_left_the_status_line():
+    # named test_the_changelog_ends_with_v1_822 until v1.823 (row T101), whose line follows it;
+    # test_the_changelog_and_the_status_line_hold_v1_822 until v1.827 (row DOC69a), whose clause pushed v1.822's off
+    # the line
     lines = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")
     [k] = [i for i, x in enumerate(lines) if x.startswith("- v1.822 ")]
     assert lines[k].startswith("- v1.822 (2026-12-05): spec, code, data and tests (12.7, row E28a). ")
     assert lines[k + 1].startswith("- v1.823 ")
     status = next(x for x in DESIGN.read_text(encoding="utf-8").split("\n") if x.startswith("Status: "))
-    assert status.count("(row T101); v1.822, spec, code, data and tests: ") == 1
+    assert "; v1.822, " not in status and "and evidence/routerbench/rate-limits.json holds what that costs (row E28a)" not in status
+    assert status.endswith("(row T101); earlier versions are in CHANGELOG.md)")
 
 
 def test_the_changelog_and_the_status_line_hold_v1_823():
@@ -525,7 +529,7 @@ def results_md_lines(result, routed):
     shares = [f"{round(100 * s)}%" for s in config["shares"]]
     intro = (f"[rate-limits.json](rate-limits.json) replays one seed ({config['seed']}) of the held-out prompts, "
              f"{result['held_out_calls']:,} calls over the {result['tasks']} evals, through the library's executor "
-             "(`Executor.call`, DESIGN 12.7): each eval is routed on its calibration half as above, with up to "
+             "(`Executor.call`, DESIGN 12.33): each eval is routed on its calibration half as above, with up to "
              f"{config['max_fallbacks']} fallbacks, and the calls go in one shuffled order, one every "
              f"{1 / config['rate_per_s']:g} seconds on a fake clock, through one rate limiter with a "
              f"{config['window_s']:g}-second window that every eval shares. Every answer is accepted, so only the "
@@ -613,8 +617,8 @@ def test_readme_routerbench_holds_one_sentence_between_the_tables_and_reading_it
     assert "## Under a request limit" in RESULTS_MD.read_text(encoding="utf-8")
 
 
-def test_design_12_7_and_12_8_state_v1_824s_bullets():
-    [bullet] = [x for x in _design_12_7() if x.startswith("- Rate-limit table (v1.824, row E28b): ")]
+def test_design_12_33_and_12_8_state_v1_824s_bullets():
+    [bullet] = [x for x in _design_12_33() if x.startswith("- Rate-limit table (v1.824, row E28b): ")]
     for phrase in ("`rate_limits.py --table PATH` prints `table(result)` in `results.py`'s layout (12.7 v1.7)",
                    "`answered_success` (`round(success * held_out_calls)` over the calls not refused, `-` if none)",
                    "`--table` with `--matrix` or `--out`, or one of those alone, is a usage error",
@@ -634,15 +638,16 @@ def test_the_changelog_holds_v1_824_and_the_status_line_keeps_its_clause():
     # named test_the_changelog_ends_with_v1_824_and_the_status_line_leads_with_it until v1.825 (row E28c), whose
     # CHANGELOG line follows it and whose Status clause leads
     # one further from the end from v1.826 (row DOC68), whose CHANGELOG line ends the file
-    line = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")[-3]
+    # one further from the end from v1.827 (row DOC69a), whose CHANGELOG line ends the file
+    line = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")[-4]
     assert line.startswith("- v1.824 (2026-12-05): spec, code, docs and tests (12.7, 12.8, row E28b, review iter-725 "
                            "should-fix 5b and 6, nits 4 and 7). ")
     assert line.endswith(" No package module, README transcript or results file changes.")
     status = next(x for x in DESIGN.read_text(encoding="utf-8").split("\n") if x.startswith("Status: "))
-    assert status.startswith("Status: v1.826, 2026-12-05 (v1.826, ")
+    assert status.startswith("Status: v1.827, 2026-12-06 (v1.827, ")
     assert status.count("(row E28c); v1.824, spec, code, docs and tests: "
                         "`evidence/routerbench/rate_limits.py --table` prints the replay's table, ") == 1
-    assert status.endswith("(row E28a); earlier versions are in CHANGELOG.md)")
+    assert status.endswith("(row T101); earlier versions are in CHANGELOG.md)")
     assert status.count("; v1.") == 4 and "; v1.819, " not in status
 
 
@@ -657,7 +662,7 @@ def _evidence_steps():
 
 
 def test_the_workflow_regenerates_rate_limits_json_and_makes_no_evaluate_cross_check():
-    # 12.7 v1.826: the `evidence` workflow makes the byte-for-byte regeneration and only that, so the gated test's
+    # 12.33 v1.826: the `evidence` workflow makes the byte-for-byte regeneration and only that, so the gated test's
     # `evaluate` cross-check of the 8 unlimited rows runs nowhere on GitHub; CI sets no ROUTERBENCH_PKL, so it skips both
     workflow, regenerate, compare = _evidence_steps()
     out = "--out evidence/routerbench/rate-limits.json"
@@ -677,9 +682,12 @@ def test_the_workflow_regenerates_rate_limits_json_and_makes_no_evaluate_cross_c
     assert calls == ["test_the_pinned_file_regenerates_the_committed_file_and_its_unlimited_rows_are_evaluates"]
 
 
-def test_the_changelog_ends_with_v1_826_and_the_status_line_leads_with_it():
-    # v1.826 (row DOC68): the CHANGELOG line under DOC24's 600 bytes, and the Status clause, which pushes v1.821's out
-    last = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")[-1]
+def test_the_changelog_holds_v1_826_and_the_status_line_keeps_its_clause():
+    # v1.826 (row DOC68): the CHANGELOG line under DOC24's 600 bytes, and the Status clause, which pushes v1.821's out;
+    # named test_the_changelog_ends_with_v1_826_and_the_status_line_leads_with_it until v1.827 (row DOC69a), whose
+    # CHANGELOG line follows it and whose Status clause leads
+    # one further from the end from v1.827 (row DOC69a), whose CHANGELOG line ends the file
+    last = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")[-2]
     assert last.startswith("- v1.826 (2026-12-05): docs and tests (12.7, row DOC68, review iter-728 should-fix 1). ")
     assert ("says CI skips both `ROUTERBENCH_PKL` checks and the `evidence` workflow makes only the byte-for-byte "
             "regeneration of rate-limits.json, so the `evaluate` cross-check of its 8 unlimited rows runs in the gated "
@@ -687,8 +695,9 @@ def test_the_changelog_ends_with_v1_826_and_the_status_line_leads_with_it():
     assert last.endswith(" No package module, script, workflow, README byte or results file changes.")
     assert len(last.encode("utf-8")) <= 600
     status = next(x for x in DESIGN.read_text(encoding="utf-8").split("\n") if x.startswith("Status: "))
-    assert status.startswith("Status: v1.826, 2026-12-05 (v1.826, docs and tests: DESIGN 12.7 says the `evidence` "
-                             "workflow makes the RouterBench replay's byte-for-byte regeneration and not the "
-                             "`ROUTERBENCH_PKL` test's `evaluate` cross-check (row DOC68); v1.825, ")
-    assert status.endswith("(row E28a); earlier versions are in CHANGELOG.md)")
+    assert status.startswith("Status: v1.827, 2026-12-06 (v1.827, ")
+    assert status.count("(row DOC69a); v1.826, docs and tests: DESIGN 12.7 says the `evidence` workflow makes the "
+                        "RouterBench replay's byte-for-byte regeneration and not the `ROUTERBENCH_PKL` test's "
+                        "`evaluate` cross-check (row DOC68); v1.825, ") == 1
+    assert status.endswith("(row T101); earlier versions are in CHANGELOG.md)")
     assert status.count("; v1.") == 4 and "; v1.821, " not in status

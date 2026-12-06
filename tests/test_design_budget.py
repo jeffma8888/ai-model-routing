@@ -29,7 +29,7 @@ Research notes out of 12.8 (v1.390, row DOC21o): the seven research-note bullets
 sub-bullet of the first, are 12.22, a research-notes spec with a cap of 40,000 bytes, in the same order
 (RESEARCH_NOTES); 12.8 holds none of them and leaves PENDING, and the `## 12.` total is 300,000 bytes
 (330,000 from v1.456, 345,000 from v1.478, 360,000 from v1.481, 375,000 from v1.523, 390,000 from v1.528, 405,000 from v1.541,
-420,000 from v1.553, 445,000 from v1.558, 460,000 from v1.575).
+420,000 from v1.553, 445,000 from v1.558, 460,000 from v1.575, 475,000 from v1.827).
 
 The time-limit line (v1.391, row DOC26): the 12.13 time-limit bullet keeps its contract and puts its earlier
 bases behind one history pointer (POINTERS), so it is at most LINE_CAP and PENDING_LINES is empty; 12.13
@@ -73,7 +73,8 @@ slice results (v1.528, row STRAT3h), is a routing results subsection, which rais
 subsection, which raises it by 15,000 to 420,000; 12.31, the token permissions and Python versions of both
 workflows (v1.558, row DOC47), is a workflow subsection, which raises it by 25,000 to 445,000; 12.32, the
 LiveCodeBench variant results (v1.575, row VAR1b), is a routing results subsection, which raises it by 15,000
-to 460,000.
+to 460,000; 12.33, the RouterBench rate-limit results (v1.827, row DOC69a), is a routing results subsection, which
+raises it by 15,000 to 475,000.
 Longtail-SWE delegation (v1.498, row E27a): 13.18, the Longtail-SWE delegation results, is a delegation results
 subsection, which raises the `## 13.` total by 22,000 to 284,000.
 
@@ -117,18 +118,24 @@ v1.219, the v1.33 bullet's on the 12.3 evaluator and the 13.9 harness, the v1.68
 v1.706 bullet's closing sentence, none a cost, are 13.19's after a v1.708 bullet, in their 13.2 order, word for word,
 each under a bullet naming its 13.2 bullet, but for the v1.212 one's full stop (COST_NOTES_V1_707), and 13.2's
 pointer names them, so 13.2 is at least 1,000 bytes under its cap with no class, cap or total raised.
+The RouterBench rate limits out of 12.7 (v1.827, row DOC69a): the 12.7 rate-limit and rate-limit table bullets
+(v1.822 to v1.826) are 12.33, in the same order, word for word (RATE_LIMIT_BULLETS), a routing results subsection
+with 12.7's cap, which raises the `## 12.` total by 15,000 to 475,000, so 12.7 is at least 1,500 bytes under its
+cap; 12.7 points to them in one bullet, and no file but CHANGELOG.md names either by its old place
+(RATE_LIMIT_STALE).
 
 The section totals (v1.456, row DOC37): each total is the one last set with the subsections it counted,
 `## 12.` 300,000 at v1.390 with 12.1 to 12.22 and `## 13.` 185,000 at v1.386 with 13.1 to 13.14
 (TOTAL_BASES), raised by the cap of each subsection added after them (12.23 and 12.24, 13.15, from v1.461,
 13.16, from v1.468, 13.17, from v1.478, 12.25, from v1.481, 12.26, from v1.498, 13.18, from v1.523, 12.27,
-from v1.528, 12.28, from v1.541, 12.29, from v1.553, 12.30, from v1.558, 12.31, from v1.575, 12.32 and, from
-v1.683, 13.19), so 460,000 and
+from v1.528, 12.28, from v1.541, 12.29, from v1.553, 12.30, from v1.558, 12.31, from v1.575, 12.32, from
+v1.683, 13.19 and, from v1.827, 12.33), so 475,000 and
 300,000. While PENDING is not empty, each section with every PENDING subsection cut to its cap
 (`projected`) must fit its total; the DESIGN 12 Caps bullet names each subsection of GROUPS in its class,
 with that class's cap, and states the totals (CAPS_CLAUSES, `caps_bullet_problems`). So a subsection
 added without a class, a Caps clause or a raised total fails in its own slice, not at the last trim.
 """
+import hashlib
 import re
 from pathlib import Path
 
@@ -139,7 +146,7 @@ from test_readme_evidence_budget import design_12_8
 ROOT = Path(__file__).resolve().parents[1]
 DESIGN = ROOT / "DESIGN.md"
 SECTIONS = ("12", "13")
-SECTION_CAPS = {"12": 460_000, "13": 300_000}  # v1.456, 12 v1.575 (445,000 at v1.558, 420,000 at v1.553, 405,000 at v1.541, 390,000 at v1.528, 375,000 at v1.523, 360,000 at v1.481, 345,000 at v1.478, 330,000 at v1.456), 13 v1.683 (284,000 at v1.498, 262,000 at v1.468, 240,000 at v1.461); 12 300,000 at v1.390 and 260,000 at v1.386, 13 185,000
+SECTION_CAPS = {"12": 475_000, "13": 300_000}  # v1.456, 12 v1.827 (460,000 at v1.575, 445,000 at v1.558, 420,000 at v1.553, 405,000 at v1.541, 390,000 at v1.528, 375,000 at v1.523, 360,000 at v1.481, 345,000 at v1.478, 330,000 at v1.456), 13 v1.683 (284,000 at v1.498, 262,000 at v1.468, 240,000 at v1.461); 12 300,000 at v1.390 and 260,000 at v1.386, 13 185,000
 # The total each section had when it last counted its subsections, the version that set it, and the last
 # subsection number it counted (12 v1.390 with 12.1 to 12.22, 13 v1.386 with 13.1 to 13.14); each
 # subsection numbered after it raises its section's total by the cap of its class (v1.456, row DOC37).
@@ -151,7 +158,7 @@ GROUPS = {
                  "13.19"),
     "converter": ("12.6", "12.9", "12.11", "12.14", "12.16", "12.18", "12.20", "12.23", "12.25", "13.11", "13.15"),
     "routing results": ("12.7", "12.10", "12.12", "12.15", "12.17", "12.19", "12.21", "12.24", "12.26", "12.27",
-                        "12.28", "12.29", "12.30", "12.32"),
+                        "12.28", "12.29", "12.30", "12.32", "12.33"),
     "delegation results": ("13.10", "13.12", "13.13", "13.14", "13.17", "13.18"),
     "README evidence": ("12.8",),
     "workflow": ("12.13", "12.31"),
@@ -304,7 +311,7 @@ def test_the_class_table_names_every_heading_once_in_order():
     numbers = [number for number, _ in subsections]
     by_number = sorted(CLASS, key=lambda n: tuple(int(part) for part in n.split(".")))
     assert numbers == by_number
-    assert len(CLASS) == sum(len(group) for group in GROUPS.values()) == 51  # 36 before 13.15 (v1.394), 37 before 12.23 (v1.431), 38 before 12.24 (v1.433), 39 before 13.16 (v1.461), 40 before 13.17 (v1.468), 41 before 12.25 (v1.478), 42 before 12.26 (v1.481), 43 before 13.18 (v1.498), 44 before 12.27 (v1.523), 45 before 12.28 (v1.528), 46 before 12.29 (v1.541), 47 before 12.30 (v1.553), 48 before 12.31 (v1.558), 49 before 12.32 (v1.575), 50 before 13.19 (v1.683)
+    assert len(CLASS) == sum(len(group) for group in GROUPS.values()) == 52  # 51 before 12.33 (v1.827), 36 before 13.15 (v1.394), 37 before 12.23 (v1.431), 38 before 12.24 (v1.433), 39 before 13.16 (v1.461), 40 before 13.17 (v1.468), 41 before 12.25 (v1.478), 42 before 12.26 (v1.481), 43 before 13.18 (v1.498), 44 before 12.27 (v1.523), 45 before 12.28 (v1.528), 46 before 12.29 (v1.541), 47 before 12.30 (v1.553), 48 before 12.31 (v1.558), 49 before 12.32 (v1.575), 50 before 13.19 (v1.683)
     assert set(GROUPS) == set(CAPS)
     assert strays == []
 
@@ -791,11 +798,12 @@ def test_the_12_opening_gives_the_research_notes_cap_and_the_12_total():
     caps = [line for line in opening if line.startswith("- Caps, each a ceiling ")]
     assert len(caps) == 1
     assert "; the research notes 12.22 (v1.390, row DOC21o) and 13.16 (v1.461, row DOC38c), 40,000 each;" in caps[0]
-    assert ("; and the totals `## 12.` 460,000 and `## 13.` 300,000 (v1.456, row DOC37, v1.461, row DOC38c, v1.468, "
+    assert ("; and the totals `## 12.` 475,000 and `## 13.` 300,000 (v1.456, row DOC37, v1.461, row DOC38c, v1.468, "
             "row E25a, v1.478, row E26a, v1.481, row E26c, v1.498, row E27a, v1.523, row STRAT3f, v1.528, row "
-            "STRAT3h, v1.541, row ESC3c, v1.553, row ESC3m, v1.558, row DOC47, v1.575, row VAR1b, and v1.683, row DOC51), "
+            "STRAT3h, v1.541, row ESC3c, v1.553, row ESC3m, v1.558, row DOC47, v1.575, row VAR1b, v1.683, row DOC51, and v1.827, "
+            "row DOC69a), "
             in caps[0])
-    assert (CAPS["research notes"], SECTION_CAPS["12"], SECTION_CAPS["13"]) == (40_000, 460_000, 300_000)
+    assert (CAPS["research notes"], SECTION_CAPS["12"], SECTION_CAPS["13"]) == (40_000, 475_000, 300_000)
     moved = [line for line in opening if line.startswith("- Research notes out of 12.8 (v1.390, row DOC21o): ")]
     assert len(moved) == 1
     for words in ("are 12.22, a research-notes spec with a cap of 40,000 bytes, in the same order",
@@ -889,15 +897,16 @@ def test_the_caps_bullet_names_each_subsection_in_its_class_and_the_totals():
     (" and the ledger hand-off converter 13.15 (v1.394)", "", ["the converter clause lacks 13.15"]),
     ("12.21, the registry-pair results 12.24 (v1.433), the Longtail-SWE results 12.26 (v1.481), the AutoBench slice "
      "results 12.27 (v1.523), the LiveCodeBench slice results 12.28 (v1.528), the tau2-bench cascade results 12.29 "
-     "(v1.541), the LiveCodeBench cascade results 12.30 (v1.553) and the LiveCodeBench variant results 12.32 (v1.575)",
-     "12.21, 12.24, 12.25, 12.26, 12.27, 12.28, 12.29, 12.30 and 12.32",
+     "(v1.541), the LiveCodeBench cascade results 12.30 (v1.553), the LiveCodeBench variant results 12.32 (v1.575) and "
+     "the RouterBench rate-limit results 12.33 (v1.827)",
+     "12.21, 12.24, 12.25, 12.26, 12.27, 12.28, 12.29, 12.30, 12.32 and 12.33",
      ["the routing results clause names 12.25, not of its class"]),
     ("the contract, 12.1 to 12.5,", "the contract, 12.1 to 12.4,",
      ["the contract clause lacks 12.5"]),
     ("16,000 bytes each", "15,000 bytes each", ["the contract clause gives 15,000, not its cap 16,000"]),
     ("; the workflow 12.13 and the token permissions and Python versions of both workflows 12.31 (v1.558, row DOC47), "
      "25,000 each", "", ["the Caps bullet has 0 clauses opening `the workflow`, not one"]),
-    ("`## 12.` 460,000", "`## 12.` 445,000", ["the Caps bullet gives `## 12.` 445,000, not 460,000"]),
+    ("`## 12.` 475,000", "`## 12.` 460,000", ["the Caps bullet gives `## 12.` 460,000, not 475,000"]),
     # v1.558 (row DOC47)
     (" and the token permissions and Python versions of both workflows 12.31 (v1.558, row DOC47)", "",
      ["the workflow clause lacks 12.31"]),
@@ -916,7 +925,9 @@ def test_the_caps_bullet_names_each_subsection_in_its_class_and_the_totals():
     # v1.553 (row ESC3m)
     (", the LiveCodeBench cascade results 12.30 (v1.553)", "", ["the routing results clause lacks 12.30"]),
     # v1.575 (row VAR1b)
-    (" and the LiveCodeBench variant results 12.32 (v1.575)", "", ["the routing results clause lacks 12.32"]),
+    (", the LiveCodeBench variant results 12.32 (v1.575)", "", ["the routing results clause lacks 12.32"]),
+    # v1.827 (row DOC69a)
+    (" and the RouterBench rate-limit results 12.33 (v1.827)", "", ["the routing results clause lacks 12.33"]),
     ("`## 13.` 300,000", "`## 13.` 284,000", ["the Caps bullet gives `## 13.` 284,000, not 300,000"]),
     (" and `## 13.` 300,000", "", ["the Caps bullet gives `## 13.` 0 times, not once"]),
     # v1.683 (row DOC51)
@@ -945,8 +956,8 @@ def test_each_total_is_its_base_raised_by_the_cap_of_each_subsection_added_after
         added += later
         raised[section] = base + sum(CAPS[CLASS[number]] for number in later)
     assert sorted(added, key=by_number) == ["12.23", "12.24", "12.25", "12.26", "12.27", "12.28", "12.29", "12.30", "12.31",
-                                                "12.32", "13.15", "13.16", "13.17", "13.18", "13.19"]
-    assert raised == SECTION_CAPS == {"12": 460_000, "13": 300_000}
+                                                "12.32", "12.33", "13.15", "13.16", "13.17", "13.18", "13.19"]
+    assert raised == SECTION_CAPS == {"12": 475_000, "13": 300_000}
 
 
 def test_the_projected_totals_fit_the_totals_the_caps_bullet_states():
@@ -967,7 +978,8 @@ def test_the_section_totals_bullet_gives_each_base_and_each_raise():
     (base12, set12, last12), (base13, set13, last13) = TOTAL_BASES["12"], TOTAL_BASES["13"]
     for words in (f"`## 12.` the {base12:,} of {set12}, which counts 12.1 to 12.{last12}, plus 15,000 for each of "
                   f"12.23 (v1.431), 12.24 (v1.433), 12.25 (v1.478), 12.26 (v1.481), 12.27 (v1.523), 12.28 (v1.528), "
-                  f"12.29 (v1.541), 12.30 (v1.553) and 12.32 (v1.575), and {CAPS['workflow']:,} for 12.31 (v1.558), "
+                  f"12.29 (v1.541), 12.30 (v1.553), 12.32 (v1.575) and 12.33 (v1.827), and {CAPS['workflow']:,} for "
+                  f"12.31 (v1.558), "
                   f"so {SECTION_CAPS['12']:,}",
                   f"`## 13.` the {base13:,} of {set13}, which counts 13.1 to 13.{last13}, plus 15,000 for 13.15 "
                   f"(v1.394), 40,000 for 13.16 (v1.461), 22,000 for each of 13.17 (v1.468) and 13.18 (v1.498) and "
@@ -1504,7 +1516,7 @@ def test_13_19_holds_the_four_13_2_items_of_v1_705_word_for_word_and_13_2_none()
     assert len(spent) == 2
     unspent = text.replace(spent[0] + "\n", "", 1).replace(spent[1] + "\n", "", 1)
     assert dict(measure(unspent)[1])["13.2"] <= CAPS["contract"] - 1_500
-    assert SECTION_CAPS["13"] == 300_000 and len(CLASS) == 51
+    assert SECTION_CAPS["13"] == 300_000 and len(CLASS) == 52  # 51 before 12.33 (v1.827)
 
 
 # --- five more notes out of 13.2 (DESIGN 13 v1.708, row DOC54) ---------------------------------------
@@ -1618,4 +1630,87 @@ def test_13_19_holds_the_five_13_2_items_of_v1_708_word_for_word_and_13_2_none()
     sizes = dict(measure(text)[1])
     assert CLASS["13.19"] == CLASS["13.2"] == "contract" and CAPS["contract"] == 16_000
     assert sizes["13.2"] <= CAPS["contract"] - 1_000 and sizes["13.19"] <= CAPS["contract"]
-    assert SECTION_CAPS["13"] == 300_000 and len(CLASS) == 51
+    assert SECTION_CAPS["13"] == 300_000 and len(CLASS) == 52  # 51 before 12.33 (v1.827)
+
+
+# --- the RouterBench rate limits out of 12.7 (DESIGN 12 v1.827, row DOC69a) ----------------------------------
+
+RATE_LIMITS_HEADING = ("### 12.33 RouterBench rate-limit results (`evidence/routerbench/rate-limits.json`, v1.822; "
+                       "table v1.824; out of 12.7 v1.827)")
+# The two bullets as 12.7 held them at v1.826 (bc5148c), in their 12.7 order: the opening, the UTF-8 bytes and the
+# sha256 of the line, so a word changed in the move fails.
+RATE_LIMIT_BULLETS = (
+    ("- Rate limits (v1.822, row E28a): ", 3952, "049b14a8cfa5c3307f2098aa180c9ab811b27441709b1eb87bb88c3deef0d1e4"),
+    ("- Rate-limit table (v1.824, row E28b): ", 764,
+     "f76e754910a6e109026f7c9783e806f09317813fb477ebad7984f0caf3e8fffc"),
+)
+RATE_LIMITS_POINTER = ('- Rate limits (v1.822 to v1.826): the RouterBench replay under a request limit, `evidence/routerbench/rate_limits.py`, its committed `rate-limits.json` and its table, is 12.33 (out of 12.7 v1.827, row DOC69a)')
+# A reference to a moved bullet by its old place: `12.7` with one of the bullets' versions, or one of the forms that
+# named them without one, built here from parts so this file holds none of them.
+OLD_PLACE = "12" + ".7"
+RATE_LIMIT_VERSIONS = ("v1.822", "v1.823", "v1.824", "v1.825", "v1.826")
+RATE_LIMIT_STALE = ([OLD_PLACE + " " + v for v in RATE_LIMIT_VERSIONS] + [OLD_PLACE + ", " + v for v in RATE_LIMIT_VERSIONS]
+                    + ["DESIGN " + OLD_PLACE + " and 12.8 v1.824", OLD_PLACE + " Rate limits bullet",
+                       OLD_PLACE + " block", "and " + OLD_PLACE + " blocks", "DESIGN " + OLD_PLACE + "): each eval",
+                       "RESULTS.md` (" + OLD_PLACE + ") without", "under a request limit (DESIGN " + OLD_PLACE])
+
+
+def test_12_33_holds_the_two_rate_limit_bullets_of_12_7_word_for_word_and_12_7_neither():
+    text = DESIGN.read_text(encoding="utf-8")
+    body, results_body = subsection_body(text, "12.33"), subsection_body(text, "12.7")
+    assert [line for line in text.splitlines() if line.startswith("### 12.33 ")] == [RATE_LIMITS_HEADING]
+    # A Purpose line, the two bullets in their 12.7 order, then the blank line before `## 13.`.
+    assert len(body) == 4 and body[0].startswith("Purpose: ") and body[3] == ""
+    for line, (opening, size, digest) in zip(body[1:3], RATE_LIMIT_BULLETS):
+        assert line.startswith(opening) and len(line.encode("utf-8")) == size, opening
+        assert hashlib.sha256(line.encode("utf-8")).hexdigest() == digest, opening
+        assert sum(other.startswith(opening) for other in text.splitlines()) == 1, opening
+        assert not [other for other in results_body if other.startswith(opening)], opening
+    for words in ("Purpose: the two 12.7 bullets on RouterBench's held-out prompts replayed through the executor under "
+                  "a request limit, the script with its committed file and its table, in the same order (12 v1.827, "
+                  "row DOC69a), word for word, so 12.7 has room for the rows that edit them.",
+                  "Its class is routing results, with 12.7's cap (the 12 Caps bullet).",
+                  "A reference to one of them as 12.7, with or without a version, in this file, a test, a script or a "
+                  "results note, names its bullet here; `results.py`'s layout (12.7 v1.7) stays 12.7's."):
+        assert words in body[0], words
+    # 12.7 points to them in one bullet, its last, and is at least 1,500 bytes under its cap.
+    assert [line for line in results_body if line.startswith("- Rate limit")] == [RATE_LIMITS_POINTER]
+    assert results_body[-2:] == [RATE_LIMITS_POINTER, ""]
+    sizes = dict(measure(text)[1])
+    assert CLASS["12.33"] == CLASS["12.7"] == "routing results"
+    assert sizes["12.7"] <= CAPS["routing results"] - 1_500 and sizes["12.33"] <= CAPS["routing results"]
+    # No script, test, note, workflow, README or DESIGN.md line names a moved bullet by its old place (CHANGELOG.md
+    # lines and the Status line's clauses are history and stay).
+    files = [ROOT / "DESIGN.md", ROOT / "README.md"] + sorted((ROOT / ".github" / "workflows").glob("*.yml"))
+    for folder in ("evidence", "model_routing", "research", "tests"):
+        files += sorted(path for path in (ROOT / folder).rglob("*") if path.suffix in (".py", ".md"))
+    texts = {path.relative_to(ROOT).as_posix(): path.read_text(encoding="utf-8") for path in files}
+    assert "evidence/routerbench/RESULTS.md" in texts and "tests/test_evidence_workflow.py" in texts and len(texts) > 100
+    texts["DESIGN.md"] = text  # the text read above, so the check reads the DESIGN the rest of the test reads
+    for stale in RATE_LIMIT_STALE:
+        assert not [name for name, body_text in texts.items() if stale in body_text], stale
+    # The places that named them now name 12.33.
+    for name, words in (("evidence/routerbench/rate_limits.py", "under a request limit (DESIGN 12.33 v1.822)."),
+                        ("evidence/routerbench/RESULTS.md", "(`Executor.call`, DESIGN 12.33): each eval"),
+                        ("tests/test_evidence_routerbench_rate_limits.py", '"""DESIGN 12.33 v1.822 (row E28a): '),
+                        ("DESIGN.md", "`Regenerate` runs the 12.33 block's three lines after the Longtail-SWE ones"),
+                        ("DESIGN.md", "from v1.825 the 12.26 and 12.33 blocks' install line"),
+                        ("DESIGN.md", "of `evidence/routerbench/RESULTS.md` (12.33) without its install line"),
+                        ("DESIGN.md", "the 12.24, 13.17, 12.26 and 12.33 blocks and the 12.27 to 12.30 ones")):
+        assert texts[name].count(words) == 1, (name, words)
+
+
+def test_the_stale_forms_catch_each_old_reference():
+    # Each stale form matches the reference it replaced, as it read at v1.826 (review the move, not the words).
+    for old in ("(DESIGN " + OLD_PLACE + " v1.822).", "DESIGN " + OLD_PLACE + " v1.823 (row T101,",
+                "DESIGN " + OLD_PLACE + " and 12.8 v1.824 (row E28b,", "DESIGN " + OLD_PLACE + " v1.826 (row DOC68,",
+                "the " + OLD_PLACE + " block's three lines", "12.26 and " + OLD_PLACE + " blocks' install line",
+                "12.26 and " + OLD_PLACE + " blocks and the 12.27", "(`Executor.call`, DESIGN " + OLD_PLACE + "): each eval",
+                "RESULTS.md` (" + OLD_PLACE + ") without its install line",
+                "bullet, " + OLD_PLACE + " Rate limits bullet): the three"):
+        assert [stale for stale in RATE_LIMIT_STALE if stale in old], old
+    # and none matches a reference that stays 12.7's
+    for kept in ("`results.py`'s layout (" + OLD_PLACE + " v1.7)", "best single model (" + OLD_PLACE + "):",
+                 "evidence/routerbench/results.py` (" + OLD_PLACE + ") is reused unchanged",
+                 "(DESIGN " + OLD_PLACE + "), written before the script existed"):
+        assert not [stale for stale in RATE_LIMIT_STALE if stale in kept], kept

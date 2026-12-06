@@ -88,7 +88,7 @@ LONGTAIL_LINES = [
     "python evidence/routerbench/results.py --evaluate longtail-swe-evaluate.json "
     "--out evidence/longtail-swe/results.json",
     "python evidence/routerbench/results.py --table evidence/longtail-swe/results.json"]
-# v1.825 (row E28c): the RouterBench rate-limit block (DESIGN 12.7), the one `bash` block of `## Under a request
+# v1.825 (row E28c): the RouterBench rate-limit block (DESIGN 12.33), the one `bash` block of `## Under a request
 # limit` in RouterBench's RESULTS.md, runs after the Longtail-SWE one; it opens with the `evidence` extra's install
 # line too, and from v1.825 the `Install` step is that line, so the 12.6 converter has its pandas. The README sentence
 # does not count its file, and `### RouterBench`'s own block stays out (row E28d).
@@ -410,7 +410,7 @@ def slices_commands(notes=SLICES_NOTES, heading="Slices"):
 
 
 def routerbench_limit_commands():
-    """The lines of the one `bash` block of RouterBench's RESULTS.md `## Under a request limit` (v1.825, DESIGN 12.7),
+    """The lines of the one `bash` block of RouterBench's RESULTS.md `## Under a request limit` (v1.825, DESIGN 12.33),
     without its install line, the `evidence` extra's, which the `Install` step runs from v1.825 (row E28c)."""
     text = (ROOT / ROUTERBENCH_NOTES).read_text(encoding="utf-8")
     assert text.count(f"\n## {ROUTERBENCH_LIMIT_HEADING}\n") == 1
@@ -1388,7 +1388,7 @@ def test_the_workflow_installs_pyarrow_and_reruns_the_longtail_swe_block_before_
 
 
 def test_the_workflow_installs_the_evidence_extra_and_reruns_the_routerbench_rate_limit_block_after_longtail_swe():
-    # v1.825 (row E28c, DESIGN 12.13 RouterBench rate-limit bullet, 12.7 Rate limits bullet): the three lines of the
+    # v1.825 (row E28c, DESIGN 12.13 RouterBench rate-limit bullet, 12.33 Rate limits bullet): the three lines of the
     # RouterBench `## Under a request limit` block after the Longtail-SWE lines and before the slices, none a repeat,
     # its file after the Longtail-SWE one in Compare, and `Install` the `evidence` extra's line, so the converter has
     # pandas; the README sentence does not count the file, and `### RouterBench`'s own block stays out (row E28d).
@@ -1427,22 +1427,22 @@ def test_the_workflow_installs_the_evidence_extra_and_reruns_the_routerbench_rat
     bullets = [line for line in section.split("\n")
                if line.startswith("- RouterBench rate limits are rerun (v1.825, row E28c): ")]
     assert len(bullets) == 1
-    for phrase in ("`Regenerate` runs the 12.7 block's three lines after the Longtail-SWE ones, none a repeat, "
+    for phrase in ("`Regenerate` runs the 12.33 block's three lines after the Longtail-SWE ones, none a repeat, "
                    "about 40 seconds on Python 3.12",
                    "the `### RouterBench` block alone, by its 70 seconds (row E28d)",
                    "the 12.7 RESULTS.md line before the block says the workflow reruns it"):
         assert phrase in bullets[0], phrase
     assert section.split("\n").index(bullets[0]) == 1 + [line.startswith("- Longtail-SWE is rerun (v1.489, ")
                                                           for line in section.split("\n")].index(True)
-    assert ("then (v1.825) that of `## Under a request limit` of `evidence/routerbench/RESULTS.md` (12.7) without its "
+    assert ("then (v1.825) that of `## Under a request limit` of `evidence/routerbench/RESULTS.md` (12.33) without its "
             "install line, then (v1.525)") in section
-    assert ("`Install` (`python -m pip install -e \".[evidence]\"`, from v1.825 the 12.26 and 12.7 blocks' install "
+    assert ("`Install` (`python -m pip install -e \".[evidence]\"`, from v1.825 the 12.26 and 12.33 blocks' install "
             "line, ") in section
     # the downloads: the v1.559 total and the 12.6 pickle (v1.825), each source's pinned size
     nocache = [line for line in section.split("\n") if line.startswith("- No cache between runs (v1.251, row CI9): ")]
     assert len(nocache) == 1 and f"{7_883_018_161 + routerbench_size():,} bytes in all" in nocache[0]
     assert "its ten sources (" in nocache[0] and "from v1.825 the 12.6 pickle)" in nocache[0]
-    spec = design.split("\n### 12.7 ", 1)[1].split("\n### ", 1)[0]
+    spec = design.split("\n### 12.33 ", 1)[1].split("\n## ", 1)[0]  # 12.7's rate-limit bullet is 12.33's from v1.827
     assert spec.count("the `evidence` workflow reruns it from v1.825 (12.13)") == 1
     assert "does not run it yet" not in spec and "until row E28c" not in spec
     # The RESULTS.md line before the block says the workflow reruns it (12.13, 12.7).
@@ -1458,18 +1458,19 @@ def test_the_changelog_holds_v1_825_and_the_status_line_keeps_its_clause():
     # named test_the_changelog_ends_with_v1_825_and_the_status_line_leads_with_it until v1.826 (row DOC68), whose
     # CHANGELOG line follows it and whose Status clause leads
     # v1.825 (row E28c): the CHANGELOG line under DOC24's 600 bytes, and the Status clause, which pushes v1.820's out
-    last = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")[-2]
+    # one further from the end from v1.827 (row DOC69a), whose CHANGELOG line ends the file
+    last = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")[-3]
     assert last.startswith("- v1.825 (2026-12-05): CI, spec, code, docs and tests (12.6, 12.7, 12.13, row E28c). "
                            "The `evidence` workflow installs the `evidence` extra, runs RouterBench's ")
     assert last.endswith(" and the `### RouterBench` block stays out (row E28d). No package module, README byte or "
                          "results file changes.")
     assert "11.6 and 24.9 s on Python 3.12" in last and len(last.encode("utf-8")) <= 600
     status = next(x for x in DESIGN.read_text(encoding="utf-8").split("\n") if x.startswith("Status: "))
-    assert status.startswith("Status: v1.826, 2026-12-05 (v1.826, ")
+    assert status.startswith("Status: v1.827, 2026-12-06 (v1.827, ")
     assert status.count("(row DOC68); v1.825, CI, spec, code, docs and tests: the `evidence` workflow installs the "
                         "`evidence` extra and reruns RouterBench's rate-limit replay, failing if rate-limits.json "
                         "changes by a byte, and the RouterBench `fetch` retries (row E28c); v1.824, ") == 1
-    assert status.endswith("(row E28a); earlier versions are in CHANGELOG.md)")
+    assert status.endswith("(row T101); earlier versions are in CHANGELOG.md)")
     assert status.count("; v1.") == 4 and "; v1.820, " not in status and "; v1.821, " not in status
 
 

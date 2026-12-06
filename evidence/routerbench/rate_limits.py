@@ -1,4 +1,4 @@
-"""Replay RouterBench's held-out prompts through the executor under a request limit (DESIGN 12.7 v1.822).
+"""Replay RouterBench's held-out prompts through the executor under a request limit (DESIGN 12.33 v1.822).
 
 Usage:
   python evidence/routerbench/rate_limits.py --matrix routerbench-matrix.jsonl --out rate-limits.json
