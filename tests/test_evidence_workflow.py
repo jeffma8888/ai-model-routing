@@ -738,7 +738,8 @@ def test_regenerate_leaves_out_the_three_repeated_converter_lines():
         left_out.append(second)
     assert run == ([c for k, c in enumerate(commands) if k not in left_out] + [ledger_command()]
                    + REGISTRY_LINES + REGISTRY_DELEGATION_RUN + LONGTAIL_LINES)
-    # The 12.13 count of the lines it takes from `## Regenerate` blocks, and how many it runs
+    # The 12.34 count of the lines it takes from `## Regenerate` blocks, and how many it runs (12.13's until v1.828,
+    # row DOC69b, review iter-732 must-fix 1)
     taken = results_md_commands()
     assert len(taken) == 13 and sum(run.count(line) for line in set(taken)) == 12
 

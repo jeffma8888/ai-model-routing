@@ -1771,7 +1771,9 @@ REPEATED_LINE_POINTER = ('- Repeated lines (v1.215 to v1.827): the rule by which
 # lines that called it the bullet below or the rule above, the workflow comment sentence and its test copies, and the
 # workflow test comment that named it as 12.13.
 REPEATED_LINE_STALE = ("repeated-line " + "bullet below", "repeated-line " + "rule above",
-                       "except to read it (DESIGN.md " + OLD_SECTION + ")", "already ran (DESIGN " + OLD_SECTION + ",")
+                       "except to read it (DESIGN.md " + OLD_SECTION + ")", "already ran (DESIGN " + OLD_SECTION + ",",
+                       # review iter-732 must-fix 1: the workflow test's comment on the bullet's counts
+                       "The " + OLD_SECTION + " count of the lines")
 
 
 def test_12_34_holds_the_repeated_line_bullet_of_12_13_and_12_13_a_pointer_in_its_place():
@@ -1831,7 +1833,8 @@ def test_the_repeated_line_stale_forms_catch_each_old_reference():
                 "whose converter line, the 12.23 one, the repeated-line " + "bullet below leaves out;",
                 "(v1.397 to v1.561, v1.825; by the repeated-line " + "rule above; one `bash` block",
                 "# between them names one of its files except to read it (DESIGN.md " + OLD_SECTION + ").",
-                "the 12.23 converter line those lines already ran (DESIGN " + OLD_SECTION + ","):
+                "the 12.23 converter line those lines already ran (DESIGN " + OLD_SECTION + ",",
+                "# The " + OLD_SECTION + " count of the lines it takes from `## Regenerate` blocks, and how many it runs"):
         assert [stale for stale in REPEATED_LINE_STALE if stale in old], old
     for kept in ("# (DESIGN.md " + OLD_SECTION + ").", "# evidence extra (DESIGN.md " + OLD_SECTION + ").",
                  "# download is retried by rerunning the job (DESIGN.md " + OLD_SECTION + ").",
