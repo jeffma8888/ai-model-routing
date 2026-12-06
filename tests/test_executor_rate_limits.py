@@ -312,7 +312,7 @@ def test_design_and_changelog_state_v1_792_and_the_status_line_no_longer_holds_i
     lines = seven.rstrip("\n").split("\n")
     [head] = [x for x in lines if x.startswith("- v1.792 a rate limiter on `.call` (row BUDGET2c1, ")]
     # one further from the end of 7 from v1.821 (row T100), whose sub-bullet of v1.818's tests ends it
-    assert lines.index(head) == len(lines) - 20  # its eighteen sub-bullets end 7, v1.818's last
+    assert lines.index(head) == len(lines) - 20  # its nineteen sub-bullets end 7, v1.821's last
     for said in ("`rate_limiter=None`, None or a `RateLimiter`",
                  "`rate_limiter.reserve(entry, tokens, batch=task.batchable)`, before the ledger's hold"):
         assert head.count(said) == 1, said
