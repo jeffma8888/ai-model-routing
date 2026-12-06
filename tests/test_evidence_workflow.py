@@ -1454,21 +1454,23 @@ def test_the_workflow_installs_the_evidence_extra_and_reruns_the_routerbench_rat
     assert "does not run" not in limit
 
 
-def test_the_changelog_ends_with_v1_825_and_the_status_line_leads_with_it():
+def test_the_changelog_holds_v1_825_and_the_status_line_keeps_its_clause():
+    # named test_the_changelog_ends_with_v1_825_and_the_status_line_leads_with_it until v1.826 (row DOC68), whose
+    # CHANGELOG line follows it and whose Status clause leads
     # v1.825 (row E28c): the CHANGELOG line under DOC24's 600 bytes, and the Status clause, which pushes v1.820's out
-    last = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")[-1]
+    last = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")[-2]
     assert last.startswith("- v1.825 (2026-12-05): CI, spec, code, docs and tests (12.6, 12.7, 12.13, row E28c). "
                            "The `evidence` workflow installs the `evidence` extra, runs RouterBench's ")
     assert last.endswith(" and the `### RouterBench` block stays out (row E28d). No package module, README byte or "
                          "results file changes.")
     assert "11.6 and 24.9 s on Python 3.12" in last and len(last.encode("utf-8")) <= 600
     status = next(x for x in DESIGN.read_text(encoding="utf-8").split("\n") if x.startswith("Status: "))
-    assert status.startswith("Status: v1.825, 2026-12-05 (v1.825, CI, spec, code, docs and tests: the `evidence` workflow "
-                             "installs the `evidence` extra and reruns RouterBench's rate-limit replay, failing if "
-                             "rate-limits.json changes by a byte, and the RouterBench `fetch` retries (row E28c); "
-                             "v1.824, ")
-    assert status.endswith("(row T100); earlier versions are in CHANGELOG.md)")
-    assert status.count("; v1.") == 4 and "; v1.820, " not in status
+    assert status.startswith("Status: v1.826, 2026-12-05 (v1.826, ")
+    assert status.count("(row DOC68); v1.825, CI, spec, code, docs and tests: the `evidence` workflow installs the "
+                        "`evidence` extra and reruns RouterBench's rate-limit replay, failing if rate-limits.json "
+                        "changes by a byte, and the RouterBench `fetch` retries (row E28c); v1.824, ") == 1
+    assert status.endswith("(row E28a); earlier versions are in CHANGELOG.md)")
+    assert status.count("; v1.") == 4 and "; v1.820, " not in status and "; v1.821, " not in status
 
 
 def test_the_workflow_reruns_the_autobench_slices_block_before_the_livecodebench_one():

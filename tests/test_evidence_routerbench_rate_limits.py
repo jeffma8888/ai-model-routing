@@ -14,8 +14,13 @@ guard are tested; and with `ROUTERBENCH_PKL` set the committed file is regenerat
 DESIGN 12.7 and 12.8 v1.824 (row E28b, review iter-725 should-fix 5b and 6, nits 4 and 7): `--table` prints the
 replay's table, with success over the answered calls beside the floor; RESULTS.md's `## Under a request limit`
 shows it, and the test builds its numbers and README's one sentence from the committed file.
+
+DESIGN 12.7 v1.826 (row DOC68, review iter-728 should-fix 1): CI skips both `ROUTERBENCH_PKL` checks, and the
+`evidence` workflow makes the committed file's byte-for-byte regeneration and not the gated test's `evaluate`
+cross-check, which runs here alone.
 """
 
+import ast
 import importlib.util
 import json
 import math
@@ -391,10 +396,12 @@ def test_design_12_7_states_v1_823s_clauses():
                    "`main` lets it through and returns 2 with one `error:` line on stderr for a `ValueError`, "
                    "`KeyError` or `OSError` (v1.823)",
                    "with `ROUTERBENCH_PKL` set they regenerate the committed file from the pinned pickle byte for byte",
-                   # v1.825 (row E28c): the workflow makes it
-                   "a check CI skips and the `evidence` workflow makes from v1.825 (added at v1.823, row T101)"):
+                   # v1.826 (row DOC68, review iter-728 should-fix 1): the workflow makes the regeneration alone
+                   "against `evaluate(matrix, BARS, seeds=[0])` (added at v1.823, row T101); CI skips both, and the "
+                   "`evidence` workflow makes only the regeneration (v1.826, row DOC68)"):
         assert phrase in bullet, phrase
     assert "so a refused call has entries to move to" not in bullet
+    assert "a check CI skips and the `evidence` workflow makes" not in bullet  # v1.825's, until v1.826
     assert len(bullet.encode("utf-8")) <= 6_000
 
 
@@ -626,13 +633,62 @@ def test_design_12_7_and_12_8_state_v1_824s_bullets():
 def test_the_changelog_holds_v1_824_and_the_status_line_keeps_its_clause():
     # named test_the_changelog_ends_with_v1_824_and_the_status_line_leads_with_it until v1.825 (row E28c), whose
     # CHANGELOG line follows it and whose Status clause leads
-    line = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")[-2]
+    # one further from the end from v1.826 (row DOC68), whose CHANGELOG line ends the file
+    line = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")[-3]
     assert line.startswith("- v1.824 (2026-12-05): spec, code, docs and tests (12.7, 12.8, row E28b, review iter-725 "
                            "should-fix 5b and 6, nits 4 and 7). ")
     assert line.endswith(" No package module, README transcript or results file changes.")
     status = next(x for x in DESIGN.read_text(encoding="utf-8").split("\n") if x.startswith("Status: "))
-    assert status.startswith("Status: v1.825, 2026-12-05 (v1.825, ")
+    assert status.startswith("Status: v1.826, 2026-12-05 (v1.826, ")
     assert status.count("(row E28c); v1.824, spec, code, docs and tests: "
                         "`evidence/routerbench/rate_limits.py --table` prints the replay's table, ") == 1
-    assert status.endswith("(row T100); earlier versions are in CHANGELOG.md)")
+    assert status.endswith("(row E28a); earlier versions are in CHANGELOG.md)")
     assert status.count("; v1.") == 4 and "; v1.819, " not in status
+
+
+# --- what the workflow makes of the ROUTERBENCH_PKL checks (v1.826, row DOC68, review iter-728 should-fix 1) ----------
+
+
+def _evidence_steps():
+    workflow = (ROOT / ".github" / "workflows" / "evidence.yml").read_text(encoding="utf-8")
+    regenerate = workflow.split("- name: Regenerate", 1)[1].split("- name: ", 1)[0]
+    compare = workflow.split("- name: Compare", 1)[1].split("- name: ", 1)[0]
+    return workflow, regenerate, compare
+
+
+def test_the_workflow_regenerates_rate_limits_json_and_makes_no_evaluate_cross_check():
+    # 12.7 v1.826: the `evidence` workflow makes the byte-for-byte regeneration and only that, so the gated test's
+    # `evaluate` cross-check of the 8 unlimited rows runs nowhere on GitHub; CI sets no ROUTERBENCH_PKL, so it skips both
+    workflow, regenerate, compare = _evidence_steps()
+    out = "--out evidence/routerbench/rate-limits.json"
+    run = [line.strip() for line in regenerate.split("\n") if "routerbench/rate_limits.py" in line]
+    assert run == ["python evidence/routerbench/rate_limits.py --matrix routerbench-matrix.jsonl " + out,
+                   "python evidence/routerbench/rate_limits.py --table evidence/routerbench/rate-limits.json"]
+    assert "evidence/routerbench/rate-limits.json" in compare
+    for text in (workflow, (ROOT / ".github" / "workflows" / "ci.yml").read_text(encoding="utf-8")):
+        assert "ROUTERBENCH_PKL" not in text
+    assert "pytest" not in regenerate and "pytest" not in compare
+    assert "test_evidence_routerbench_rate_limits" not in workflow
+    # the cross-check is this file's gated test alone: the only function that calls `evaluate` on the pinned matrix
+    source = Path(__file__).read_text(encoding="utf-8")
+    needle = "evaluate(load_outcomes(str(matrix)), " + "list(rl.BARS), seeds=[0])"
+    calls = [f.name for f in ast.parse(source).body
+             if isinstance(f, ast.FunctionDef) and needle in ast.get_source_segment(source, f)]
+    assert calls == ["test_the_pinned_file_regenerates_the_committed_file_and_its_unlimited_rows_are_evaluates"]
+
+
+def test_the_changelog_ends_with_v1_826_and_the_status_line_leads_with_it():
+    # v1.826 (row DOC68): the CHANGELOG line under DOC24's 600 bytes, and the Status clause, which pushes v1.821's out
+    last = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")[-1]
+    assert last.startswith("- v1.826 (2026-12-05): docs and tests (12.7, row DOC68, review iter-728 should-fix 1). ")
+    assert ("says CI skips both `ROUTERBENCH_PKL` checks and the `evidence` workflow makes only the byte-for-byte "
+            "regeneration of rate-limits.json, so the `evaluate` cross-check of its 8 unlimited rows runs in the gated "
+            "test alone.") in last
+    assert last.endswith(" No package module, script, workflow, README byte or results file changes.")
+    assert len(last.encode("utf-8")) <= 600
+    status = next(x for x in DESIGN.read_text(encoding="utf-8").split("\n") if x.startswith("Status: "))
+    assert status.startswith("Status: v1.826, 2026-12-05 (v1.826, docs and tests: DESIGN 12.7 says the `evidence` "
+                             "workflow makes the RouterBench replay's byte-for-byte regeneration and not the "
+                             "`ROUTERBENCH_PKL` test's `evaluate` cross-check (row DOC68); v1.825, ")
+    assert status.endswith("(row E28a); earlier versions are in CHANGELOG.md)")
+    assert status.count("; v1.") == 4 and "; v1.821, " not in status

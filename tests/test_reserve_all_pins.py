@@ -228,17 +228,18 @@ def test_the_changelog_holds_v1_817_and_its_clause_left_the_status_line():
     # one further from the end from v1.823 (row T101), whose CHANGELOG line ends the file
     # one further from the end from v1.824 (row E28b), whose CHANGELOG line ends the file
     # one further from the end from v1.825 (row E28c), whose CHANGELOG line ends the file
-    line = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")[-9]
+    # one further from the end from v1.826 (row DOC68), whose CHANGELOG line ends the file
+    line = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")[-10]
     assert line.startswith("- v1.817 (2026-12-05): docs and tests (4.6, 7, row T97, review iter-718 should-fix 1 to "
                            "4, nits 2 and 3). ")
     assert "No code behaviour, README transcript or evidence file changes." in line
     assert len(line.encode("utf-8")) <= 600 and line.isascii()
     status = DESIGN.read_text(encoding="utf-8").split("\n")[2]
-    assert status.startswith("Status: v1.825, 2026-12-05 (v1.825, ")
+    assert status.startswith("Status: v1.826, 2026-12-05 (v1.826, ")
     # its clause was the line's last from v1.821 (row T100) and left it at v1.822 (row E28a)
     assert "; v1.817, " not in status and "(row T97)" not in status
     assert status.count("; v1.") == 4 and "; v1.813, " not in status
-    assert status.endswith("(row T100); earlier versions are in CHANGELOG.md)")
+    assert status.endswith("(row E28a); earlier versions are in CHANGELOG.md)")
 
 
 def test_the_lines_of_this_file_and_the_v1_816_file_are_at_most_120_columns():
