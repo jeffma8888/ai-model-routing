@@ -509,14 +509,14 @@ def test_the_changelog_holds_v1_767_before_v1_768_and_the_status_line_its_clause
     # (row BATCH1e) two further, and its clause third; from v1.770 (row BATCH1c) three further, and its clause fourth;
     # from v1.771 (row BATCH1g) four further, and its clause fifth, the last; from v1.772 (row P2c2) five further,
     # and its clause has left the Status line, which v1.768's ended
-    assert changelog[-64].startswith("- v1.767 (2026-12-01): spec, code and tests (4.2, 5.1, 5.2, row BATCH1b). ")
-    assert changelog[-64].endswith("Without `batchable`, or under `cost_blind`, every decision keeps its bytes.")
-    assert changelog[-64].isascii() and len(changelog[-64].encode("utf-8")) <= 600
+    assert changelog[-65].startswith("- v1.767 (2026-12-01): spec, code and tests (4.2, 5.1, 5.2, row BATCH1b). ")
+    assert changelog[-65].endswith("Without `batchable`, or under `cost_blind`, every decision keeps its bytes.")
+    assert changelog[-65].isascii() and len(changelog[-65].encode("utf-8")) <= 600
     assert sum(line.startswith("- v1.767 ") for line in changelog) == 1
     status = DESIGN.read_text(encoding="utf-8").splitlines()[2]
     assert "; v1.767, " not in status and "(row BATCH1b)" not in status
     # from v1.773 (row P2c3) v1.768's clause has left the line too, which v1.769's ended
-    assert status.endswith("(row DOC68); earlier versions are in CHANGELOG.md)") and "(row BATCH1d)" not in status
+    assert status.endswith("(row DOC69a); earlier versions are in CHANGELOG.md)") and "(row BATCH1d)" not in status
 
 
 def test_design_states_v1_768():
@@ -543,14 +543,14 @@ def test_the_changelog_holds_v1_768_before_v1_769_and_the_status_line_its_clause
     changelog = CHANGELOG.read_text(encoding="utf-8").splitlines()
     # from v1.769 (row BATCH1e) the line was one further from the end, and its Status clause was second; from v1.770
     # (row BATCH1c) two further, and its clause was third
-    assert changelog[-63].startswith("- v1.768 (2026-12-02): spec, code and tests (5.1, 5.2, row BATCH1d). ")
-    assert changelog[-63].endswith("Without `batchable`, or under `cost_blind`, every decision keeps its bytes.")
-    assert changelog[-63].isascii() and len(changelog[-63].encode("utf-8")) <= 600
+    assert changelog[-64].startswith("- v1.768 (2026-12-02): spec, code and tests (5.1, 5.2, row BATCH1d). ")
+    assert changelog[-64].endswith("Without `batchable`, or under `cost_blind`, every decision keeps its bytes.")
+    assert changelog[-64].isascii() and len(changelog[-64].encode("utf-8")) <= 600
     assert sum(line.startswith("- v1.768 ") for line in changelog) == 1
     status = DESIGN.read_text(encoding="utf-8").splitlines()[2]
     # from v1.773 (row P2c3) the line held v1.773 to v1.769, so v1.768's clause is in CHANGELOG.md alone
     assert "; v1.768, " not in status and "(row BATCH1d)" not in status
-    assert status.endswith("(row DOC68); earlier versions are in CHANGELOG.md)")
+    assert status.endswith("(row DOC69a); earlier versions are in CHANGELOG.md)")
 
 
 # --- 5.2 v1.769 (row BATCH1e): the paths that keep standard rates as a rule -----------------------------------------
@@ -714,15 +714,15 @@ def test_design_states_v1_769():
 
 def test_the_changelog_holds_v1_769_before_v1_770_and_the_status_line_its_clause_second():
     changelog = CHANGELOG.read_text(encoding="utf-8").splitlines()
-    assert changelog[-62].startswith("- v1.769 (2026-12-02): spec, code and tests (5.2, row BATCH1e). ")
-    assert changelog[-62].endswith("the code change is two docstrings. Every decision, record, transcript and evidence "
+    assert changelog[-63].startswith("- v1.769 (2026-12-02): spec, code and tests (5.2, row BATCH1e). ")
+    assert changelog[-63].endswith("the code change is two docstrings. Every decision, record, transcript and evidence "
                                   "file keeps its bytes.")
-    assert changelog[-62].count("a live parent assumed to wait on each call") == 1
-    assert changelog[-62].isascii() and len(changelog[-62].encode("utf-8")) <= 600
+    assert changelog[-63].count("a live parent assumed to wait on each call") == 1
+    assert changelog[-63].isascii() and len(changelog[-63].encode("utf-8")) <= 600
     assert sum(line.startswith("- v1.769 ") for line in changelog) == 1
     status = DESIGN.read_text(encoding="utf-8").splitlines()[2]
     # from v1.770 (row BATCH1c) the line was one further from the end, and its Status clause was second
-    assert status.startswith("Status: v1.830, 2026-12-06 (v1.830, ")
+    assert status.startswith("Status: v1.831, 2026-12-06 (v1.831, ")
     # from v1.774 (row PRICE2a) its clause has left the line for CHANGELOG.md alone, so v1.770's ended it
     assert "; v1.769, " not in status and "(row BATCH1e)" not in status
-    assert status.endswith("(row DOC68); earlier versions are in CHANGELOG.md)") and "; v1.764, " not in status
+    assert status.endswith("(row DOC69a); earlier versions are in CHANGELOG.md)") and "; v1.764, " not in status
