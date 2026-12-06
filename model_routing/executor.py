@@ -378,7 +378,7 @@ class Executor:
             self._sessions[session_id] = (attempt.model, at, touched)
 
     def call_pair(self, task_name: str, roots: Sequence[str], leaves: Sequence[str],
-                  messages: List[dict], harness: Callable[[str, str, List[dict]], Mapping],
+                  messages: List[dict], harness: Callable[..., Mapping],
                   flavor: str = "cost_effective", *, generator_model: Optional[str] = None,
                   exclude_models: Iterable[str] = (), policy: Optional[Policy] = None,
                   tags: Optional[Dict[str, str]] = None,
@@ -418,7 +418,7 @@ class Executor:
                               harness_reserves)
 
     def _run_pair(self, task_name: str, decision: RouteDecision, sides: Dict[str, Tuple[str, str]],
-                  messages: List[dict], harness: Callable[[str, str, List[dict]], Mapping],
+                  messages: List[dict], harness: Callable[..., Mapping],
                   tags: Optional[Dict[str, str]], validate: Optional[Callable[[str], object]],
                   label: Optional[str], reserves: bool = False) -> CallResult:
         """The attempt loop of ``.call_pair`` over a pair route, from its call ID on (DESIGN 7 v1.678
@@ -601,7 +601,7 @@ class Executor:
     def call_delegated(self, decision, messages: List[dict],
                        tags: Optional[Dict[str, str]] = None,
                        validate: Optional[Callable[[str], object]] = None, *,
-                       harness: Optional[Callable[[str, str, List[dict]], Mapping]] = None,
+                       harness: Optional[Callable[..., Mapping]] = None,
                        harness_reserves: bool = False) -> CallResult:
         """Run the hand-off of a ``delegate`` :class:`DelegationDecision` on its route.
 
