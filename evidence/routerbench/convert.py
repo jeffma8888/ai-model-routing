@@ -103,7 +103,8 @@ class RestrictedUnpickler(pickle.Unpickler):
         if (module, name) not in ALLOWED_GLOBALS:
             raise pickle.UnpicklingError(f"refused global {module}.{name}")
         if module.startswith(NUMPY_CORE):
-            # NumPy 2.0 renamed numpy.core to numpy._core and warns on the old name (DESIGN.md 12.6 v1.833)
+            # NumPy 2.0 renamed numpy.core to numpy._core; of the two listed names only _frombuffer warns when read
+            # through numpy.core (DESIGN.md 12.6 v1.833)
             try:
                 return super().find_class(NUMPY_MOVED_CORE + module[len(NUMPY_CORE):], name)
             except ModuleNotFoundError:

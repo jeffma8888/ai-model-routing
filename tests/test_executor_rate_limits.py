@@ -350,10 +350,10 @@ def test_design_and_changelog_state_v1_792_and_the_status_line_no_longer_holds_i
     assert [r.split(" | ")[0] for r in rows[at + 1:at + 4]] == ["| `throttled`", "| `throttle_moves`",
                                                                 "| `prompt_tokens`"]
     status = design.split("\n")[2]
-    assert status.startswith("Status: v1.834, 2026-12-06 (v1.834, ")
+    assert status.startswith("Status: v1.835, 2026-12-06 (v1.835, ")
     # v1.792's clause left the line at v1.797 (row BUDGET2c3a), its CHANGELOG line staying
     assert status.count("v1.792, spec, code and tests: `Executor` gains a keyword-only `rate_limiter`, ") == 0
-    assert status.endswith("(row T102); earlier versions are in CHANGELOG.md)")  # the oldest clause kept ends it
+    assert status.endswith("(row T103); earlier versions are in CHANGELOG.md)")  # the oldest clause kept ends it
     # one further from the end from v1.821 (row T100), whose CHANGELOG line ends the file
     # one further from the end from v1.822 (row E28a), whose CHANGELOG line ends the file
     # one further from the end from v1.823 (row T101), whose CHANGELOG line ends the file
@@ -368,5 +368,6 @@ def test_design_and_changelog_state_v1_792_and_the_status_line_no_longer_holds_i
     # one further from the end from v1.832 (row E28d), whose CHANGELOG line ends the file
     # one further from the end from v1.833 (row CI39), whose CHANGELOG line ends the file
     # one further from the end from v1.834 (row T104), whose CHANGELOG line ends the file
-    last = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")[-43]  # v1.793 to v1.820 follow
+    # one further from the end from v1.835 (row T105), whose CHANGELOG line ends the file
+    last = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")[-44]  # v1.793 to v1.820 follow
     assert last.startswith("- v1.792 (2026-12-04): spec, code and tests (7, 8.1, row BUDGET2c, part BUDGET2c1). ")

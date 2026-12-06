@@ -430,7 +430,7 @@ def test_the_changelog_holds_v1_822_and_its_clause_left_the_status_line():
     assert lines[k + 1].startswith("- v1.823 ")
     status = next(x for x in DESIGN.read_text(encoding="utf-8").split("\n") if x.startswith("Status: "))
     assert "; v1.822, " not in status and "and evidence/routerbench/rate-limits.json holds what that costs (row E28a)" not in status
-    assert status.endswith("(row T102); earlier versions are in CHANGELOG.md)")
+    assert status.endswith("(row T103); earlier versions are in CHANGELOG.md)")
 
 
 def test_the_changelog_and_the_status_line_hold_v1_823():
@@ -448,7 +448,7 @@ def test_the_changelog_and_the_status_line_hold_v1_823():
     # from v1.828 (row DOC69b), whose clause leads the line, v1.823's has left it; from v1.829 (row DOC69c) v1.825's
     # ends it
     assert "; v1.823, " not in status and "says where a refused call of the RouterBench replay has no fallback" not in status
-    assert status.endswith("(row T102); earlier versions are in CHANGELOG.md)")
+    assert status.endswith("(row T103); earlier versions are in CHANGELOG.md)")
 
 
 # --- the table, RESULTS.md and README (v1.824, row E28b) -------------------------------------------------------------
@@ -657,15 +657,16 @@ def test_the_changelog_holds_v1_824_and_its_clause_left_the_status_line():
     # one further from the end from v1.832 (row E28d), whose CHANGELOG line ends the file
     # one further from the end from v1.833 (row CI39), whose CHANGELOG line ends the file
     # one further from the end from v1.834 (row T104), whose CHANGELOG line ends the file
-    line = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")[-11]
+    # one further from the end from v1.835 (row T105), whose CHANGELOG line ends the file
+    line = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")[-12]
     assert line.startswith("- v1.824 (2026-12-05): spec, code, docs and tests (12.7, 12.8, row E28b, review iter-725 "
                            "should-fix 5b and 6, nits 4 and 7). ")
     assert line.endswith(" No package module, README transcript or results file changes.")
     status = next(x for x in DESIGN.read_text(encoding="utf-8").split("\n") if x.startswith("Status: "))
-    assert status.startswith("Status: v1.834, 2026-12-06 (v1.834, ")
+    assert status.startswith("Status: v1.835, 2026-12-06 (v1.835, ")
     # from v1.829 (row DOC69c), whose clause leads the line, v1.824's has left it and v1.825's ends it
     assert "; v1.824, " not in status and "prints the replay's table" not in status
-    assert status.endswith("(row T102); earlier versions are in CHANGELOG.md)")
+    assert status.endswith("(row T103); earlier versions are in CHANGELOG.md)")
     assert status.count("; v1.") == 4
 
 
@@ -713,7 +714,8 @@ def test_the_changelog_holds_v1_826_and_its_clause_left_the_status_line():
     # one further from the end from v1.832 (row E28d), whose CHANGELOG line ends the file
     # one further from the end from v1.833 (row CI39), whose CHANGELOG line ends the file
     # one further from the end from v1.834 (row T104), whose CHANGELOG line ends the file
-    last = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")[-9]
+    # one further from the end from v1.835 (row T105), whose CHANGELOG line ends the file
+    last = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")[-10]
     assert last.startswith("- v1.826 (2026-12-05): docs and tests (12.7, row DOC68, review iter-728 should-fix 1). ")
     assert ("says CI skips both `ROUTERBENCH_PKL` checks and the `evidence` workflow makes only the byte-for-byte "
             "regeneration of rate-limits.json, so the `evaluate` cross-check of its 8 unlimited rows runs in the gated "
@@ -721,10 +723,10 @@ def test_the_changelog_holds_v1_826_and_its_clause_left_the_status_line():
     assert last.endswith(" No package module, script, workflow, README byte or results file changes.")
     assert len(last.encode("utf-8")) <= 600
     status = next(x for x in DESIGN.read_text(encoding="utf-8").split("\n") if x.startswith("Status: "))
-    assert status.startswith("Status: v1.834, 2026-12-06 (v1.834, ")
+    assert status.startswith("Status: v1.835, 2026-12-06 (v1.835, ")
     # from v1.831 (row T103), whose clause leads the line, v1.826's has left it and v1.827's ends it
     assert "; v1.826, " not in status and "byte-for-byte regeneration and not the `ROUTERBENCH_PKL`" not in status
-    assert status.endswith("(row T102); earlier versions are in CHANGELOG.md)")
+    assert status.endswith("(row T103); earlier versions are in CHANGELOG.md)")
     assert status.count("; v1.") == 4 and "; v1.821, " not in status
 
 
@@ -813,15 +815,18 @@ def test_design_12_33_states_v1_830s_and_v1_831s_clauses():
     assert len(bullet.encode("utf-8")) <= 6_000
 
 
-def test_the_changelog_holds_v1_830_and_the_status_line_keeps_its_clause():
+def test_the_changelog_holds_v1_830_and_its_clause_left_the_status_line():
     # v1.830 (row T102): the CHANGELOG line under DOC24's 600 bytes, and the Status clause, which pushed v1.825's out;
     # named test_the_changelog_ends_with_v1_830_and_the_status_line_leads_with_it until v1.831 (row T103), whose
-    # CHANGELOG line follows it and whose Status clause leads
+    # CHANGELOG line follows it and whose Status clause leads; named
+    # test_the_changelog_holds_v1_830_and_the_status_line_keeps_its_clause until v1.835 (row T105), whose clause
+    # pushed v1.830's out of the line
     # one further from the end from v1.831 (row T103), whose CHANGELOG line ends the file
     # one further from the end from v1.832 (row E28d), whose CHANGELOG line ends the file
     # one further from the end from v1.833 (row CI39), whose CHANGELOG line ends the file
     # one further from the end from v1.834 (row T104), whose CHANGELOG line ends the file
-    last = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")[-5]
+    # one further from the end from v1.835 (row T105), whose CHANGELOG line ends the file
+    last = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")[-6]
     assert last.startswith("- v1.830 (2026-12-06): docs and tests (12.33, row T102, review iter-729 should-fix 1 and "
                            "2, nits 1 and 5). ")
     assert ("the workflow test finds the `evaluate` cross-check by call node in the gated test alone and RouterBench's "
@@ -829,12 +834,11 @@ def test_the_changelog_holds_v1_830_and_the_status_line_keeps_its_clause():
     assert last.endswith(" No package module, script, workflow, README byte or results file changes.")
     assert len(last.encode("utf-8")) <= 600 and last.isascii()
     status = next(x for x in DESIGN.read_text(encoding="utf-8").split("\n") if x.startswith("Status: "))
-    assert status.startswith("Status: v1.834, 2026-12-06 (v1.834, ")
-    assert ("; v1.830, docs and tests: DESIGN 12.33 says the RouterBench test's 2,841 count is a third "
-            "`ROUTERBENCH_PKL` check, and the workflow test finds the `evaluate` cross-check by call node and the "
-            "matrix's readers in `Regenerate` (row T102); earlier versions are in CHANGELOG.md)") in status
-    # from v1.834 (row T104), whose clause pushed v1.829's off the line, v1.830's clause ends it
-    assert status.endswith("(row T102); earlier versions are in CHANGELOG.md)")
+    assert status.startswith("Status: v1.835, 2026-12-06 (v1.835, ")
+    # from v1.834 (row T104), whose clause pushed v1.829's off the line, v1.830's clause ended it; from v1.835 (row
+    # T105), whose clause pushed v1.830's off, v1.831's ends it
+    assert "; v1.830, " not in status and "matrix's readers in `Regenerate` (row T102)" not in status
+    assert status.endswith("(row T103); earlier versions are in CHANGELOG.md)")
     assert status.count("; v1.") == 4 and "; v1.826, " not in status and "; v1.829, " not in status
 
 
@@ -845,7 +849,8 @@ def test_the_changelog_holds_v1_831_and_the_status_line_keeps_its_clause():
     # one further from the end from v1.832 (row E28d), whose CHANGELOG line ends the file
     # one further from the end from v1.833 (row CI39), whose CHANGELOG line ends the file
     # one further from the end from v1.834 (row T104), whose CHANGELOG line ends the file
-    last = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")[-4]
+    # one further from the end from v1.835 (row T105), whose CHANGELOG line ends the file
+    last = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")[-5]
     assert last.startswith("- v1.831 (2026-12-06): docs and tests (12.33, row T103, review iter-734 should-fix 1 and "
                            "2, nits 1 to 3). ")
     assert ("DESIGN 12.33's rate-limit bullet says the gated test makes the 2,841 check and a test, not the workflow "
@@ -855,9 +860,10 @@ def test_the_changelog_holds_v1_831_and_the_status_line_keeps_its_clause():
     assert last.endswith(" No package module, script, workflow, README byte or results file changes.")
     assert len(last.encode("utf-8")) <= 600 and last.isascii()
     status = next(x for x in DESIGN.read_text(encoding="utf-8").split("\n") if x.startswith("Status: "))
-    assert status.startswith("Status: v1.834, 2026-12-06 (v1.834, ")
+    assert status.startswith("Status: v1.835, 2026-12-06 (v1.835, ")
     assert ("; v1.831, docs and tests: DESIGN 12.33 says the call-node test also counts a function naming "
             "`ROUTERBENCH_PKL` and an `evaluate` call by import alias or attribute, and names a second such "
-            "function (row T103); v1.830, ") in status
-    assert status.endswith("(row T102); earlier versions are in CHANGELOG.md)")
-    assert status.count("; v1.") == 4 and "; v1.827, " not in status
+            "function (row T103); earlier versions are in CHANGELOG.md)") in status
+    # from v1.835 (row T105), whose clause pushed v1.830's off the line, v1.831's clause ends it
+    assert status.endswith("(row T103); earlier versions are in CHANGELOG.md)")
+    assert status.count("; v1.") == 4 and "; v1.827, " not in status and "; v1.830, " not in status
