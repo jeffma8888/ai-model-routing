@@ -65,7 +65,7 @@ REGISTRY_LINES = [
     "python evidence/routerbench/results.py --table evidence/registry-pair/results.json"]
 # v1.472 (row E25c): the registry-pair delegation results have no README subsection yet (row E25e);
 # their `## Regenerate` block, read from their RESULTS.md, runs after the registry-pair lines, and the
-# v1.215 rule leaves out its first line, the 12.23 converter line those lines already ran (DESIGN 12.13,
+# v1.215 rule leaves out its first line, the 12.23 converter line those lines already ran (DESIGN 12.34,
 # 13.17 Workflow bullet).
 REGISTRY_DELEGATION_NOTES = "evidence/registry-pair-delegation/RESULTS.md"
 REGISTRY_DELEGATION_LINES = [
@@ -321,8 +321,9 @@ DATA_FILE = re.compile(r"[^\s=<>|;&'\"]+\.jsonl?(?![\w.])")
 REPEATED = "python evidence/llmrouterbench/convert.py --out llmrouterbench-matrix.jsonl"
 # v1.316: the response-bank converter line, repeated in the response-bank delegation block
 RB_REPEATED = "python evidence/response-bank/convert.py --out response-bank-matrix.jsonl"
+# v1.828 (row DOC69b): the sentence names the rule's own subsection, 12.34, out of 12.13
 REPEAT_SENTENCE = ("A README line identical to one already run in the step is not run again when no line "
-                   "between them names one of its files except to read it (DESIGN.md 12.13).")
+                   "between them names one of its files except to read it (DESIGN.md 12.34).")
 REPEAT_PROBLEM = "the top comment does not give the repeated-line rule"
 # v1.278 (row T4): the top comment names the rerun subsections in README heading order, and every
 # line above `on:` is under 100 columns; the comment checks join its lines, so a reflow is safe.
@@ -911,7 +912,7 @@ MUTANTS = {
     "the repeated converter line kept": lambda t: with_lines(t, with_repeat),
     "the repeated-line sentence dropped": lambda t: t.replace(
         "# A README line identical to one already run in the step is not run again when no line\n"
-        "# between them names one of its files except to read it (DESIGN.md 12.13).\n", "", 1),
+        "# between them names one of its files except to read it (DESIGN.md 12.34).\n", "", 1),
     # v1.251: no cache between runs, so each run checks that the sources still serve the pinned files
     "a cache step before Install": lambda t: t.replace(
         "      - name: Install\n",
@@ -1459,18 +1460,19 @@ def test_the_changelog_holds_v1_825_and_the_status_line_keeps_its_clause():
     # CHANGELOG line follows it and whose Status clause leads
     # v1.825 (row E28c): the CHANGELOG line under DOC24's 600 bytes, and the Status clause, which pushes v1.820's out
     # one further from the end from v1.827 (row DOC69a), whose CHANGELOG line ends the file
-    last = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")[-3]
+    # one further from the end from v1.828 (row DOC69b), whose CHANGELOG line ends the file
+    last = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")[-4]
     assert last.startswith("- v1.825 (2026-12-05): CI, spec, code, docs and tests (12.6, 12.7, 12.13, row E28c). "
                            "The `evidence` workflow installs the `evidence` extra, runs RouterBench's ")
     assert last.endswith(" and the `### RouterBench` block stays out (row E28d). No package module, README byte or "
                          "results file changes.")
     assert "11.6 and 24.9 s on Python 3.12" in last and len(last.encode("utf-8")) <= 600
     status = next(x for x in DESIGN.read_text(encoding="utf-8").split("\n") if x.startswith("Status: "))
-    assert status.startswith("Status: v1.827, 2026-12-06 (v1.827, ")
+    assert status.startswith("Status: v1.828, 2026-12-06 (v1.828, ")
     assert status.count("(row DOC68); v1.825, CI, spec, code, docs and tests: the `evidence` workflow installs the "
                         "`evidence` extra and reruns RouterBench's rate-limit replay, failing if rate-limits.json "
                         "changes by a byte, and the RouterBench `fetch` retries (row E28c); v1.824, ") == 1
-    assert status.endswith("(row T101); earlier versions are in CHANGELOG.md)")
+    assert status.endswith("(row E28b); earlier versions are in CHANGELOG.md)")
     assert status.count("; v1.") == 4 and "; v1.820, " not in status and "; v1.821, " not in status
 
 

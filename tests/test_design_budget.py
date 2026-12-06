@@ -29,7 +29,7 @@ Research notes out of 12.8 (v1.390, row DOC21o): the seven research-note bullets
 sub-bullet of the first, are 12.22, a research-notes spec with a cap of 40,000 bytes, in the same order
 (RESEARCH_NOTES); 12.8 holds none of them and leaves PENDING, and the `## 12.` total is 300,000 bytes
 (330,000 from v1.456, 345,000 from v1.478, 360,000 from v1.481, 375,000 from v1.523, 390,000 from v1.528, 405,000 from v1.541,
-420,000 from v1.553, 445,000 from v1.558, 460,000 from v1.575, 475,000 from v1.827).
+420,000 from v1.553, 445,000 from v1.558, 460,000 from v1.575, 475,000 from v1.827, 500,000 from v1.828).
 
 The time-limit line (v1.391, row DOC26): the 12.13 time-limit bullet keeps its contract and puts its earlier
 bases behind one history pointer (POINTERS), so it is at most LINE_CAP and PENDING_LINES is empty; 12.13
@@ -74,7 +74,8 @@ subsection, which raises it by 15,000 to 420,000; 12.31, the token permissions a
 workflows (v1.558, row DOC47), is a workflow subsection, which raises it by 25,000 to 445,000; 12.32, the
 LiveCodeBench variant results (v1.575, row VAR1b), is a routing results subsection, which raises it by 15,000
 to 460,000; 12.33, the RouterBench rate-limit results (v1.827, row DOC69a), is a routing results subsection, which
-raises it by 15,000 to 475,000.
+raises it by 15,000 to 475,000; 12.34, the repeated-line rule of the `evidence` workflow (v1.828, row DOC69b), is a
+workflow subsection, which raises it by 25,000 to 500,000.
 Longtail-SWE delegation (v1.498, row E27a): 13.18, the Longtail-SWE delegation results, is a delegation results
 subsection, which raises the `## 13.` total by 22,000 to 284,000.
 
@@ -123,13 +124,18 @@ The RouterBench rate limits out of 12.7 (v1.827, row DOC69a): the 12.7 rate-limi
 with 12.7's cap, which raises the `## 12.` total by 15,000 to 475,000, so 12.7 is at least 1,500 bytes under its
 cap; 12.7 points to them in one bullet, and no file but CHANGELOG.md names either by its old place
 (RATE_LIMIT_STALE).
+The repeated-line rule out of 12.13 (v1.828, row DOC69b): the 12.13 bullet on one run of a repeated line (v1.215)
+is 12.34, word for word but for the section its quoted comment sentence names, now 12.34 in that sentence of the
+workflow's top comment too (REPEATED_LINE_BULLET), a workflow subsection with 12.13's cap, which raises the `## 12.`
+total by 25,000 to 500,000, so 12.13 is at least 1,500 bytes under its cap; 12.13 points to it in one bullet in its
+place, and no file but CHANGELOG.md names it by its old place (REPEATED_LINE_STALE).
 
 The section totals (v1.456, row DOC37): each total is the one last set with the subsections it counted,
 `## 12.` 300,000 at v1.390 with 12.1 to 12.22 and `## 13.` 185,000 at v1.386 with 13.1 to 13.14
 (TOTAL_BASES), raised by the cap of each subsection added after them (12.23 and 12.24, 13.15, from v1.461,
 13.16, from v1.468, 13.17, from v1.478, 12.25, from v1.481, 12.26, from v1.498, 13.18, from v1.523, 12.27,
 from v1.528, 12.28, from v1.541, 12.29, from v1.553, 12.30, from v1.558, 12.31, from v1.575, 12.32, from
-v1.683, 13.19 and, from v1.827, 12.33), so 475,000 and
+v1.683, 13.19, from v1.827, 12.33 and, from v1.828, 12.34), so 500,000 and
 300,000. While PENDING is not empty, each section with every PENDING subsection cut to its cap
 (`projected`) must fit its total; the DESIGN 12 Caps bullet names each subsection of GROUPS in its class,
 with that class's cap, and states the totals (CAPS_CLAUSES, `caps_bullet_problems`). So a subsection
@@ -146,7 +152,7 @@ from test_readme_evidence_budget import design_12_8
 ROOT = Path(__file__).resolve().parents[1]
 DESIGN = ROOT / "DESIGN.md"
 SECTIONS = ("12", "13")
-SECTION_CAPS = {"12": 475_000, "13": 300_000}  # v1.456, 12 v1.827 (460,000 at v1.575, 445,000 at v1.558, 420,000 at v1.553, 405,000 at v1.541, 390,000 at v1.528, 375,000 at v1.523, 360,000 at v1.481, 345,000 at v1.478, 330,000 at v1.456), 13 v1.683 (284,000 at v1.498, 262,000 at v1.468, 240,000 at v1.461); 12 300,000 at v1.390 and 260,000 at v1.386, 13 185,000
+SECTION_CAPS = {"12": 500_000, "13": 300_000}  # v1.456, 12 v1.828 (475,000 at v1.827, 460,000 at v1.575, 445,000 at v1.558, 420,000 at v1.553, 405,000 at v1.541, 390,000 at v1.528, 375,000 at v1.523, 360,000 at v1.481, 345,000 at v1.478, 330,000 at v1.456), 13 v1.683 (284,000 at v1.498, 262,000 at v1.468, 240,000 at v1.461); 12 300,000 at v1.390 and 260,000 at v1.386, 13 185,000
 # The total each section had when it last counted its subsections, the version that set it, and the last
 # subsection number it counted (12 v1.390 with 12.1 to 12.22, 13 v1.386 with 13.1 to 13.14); each
 # subsection numbered after it raises its section's total by the cap of its class (v1.456, row DOC37).
@@ -161,7 +167,7 @@ GROUPS = {
                         "12.28", "12.29", "12.30", "12.32", "12.33"),
     "delegation results": ("13.10", "13.12", "13.13", "13.14", "13.17", "13.18"),
     "README evidence": ("12.8",),
-    "workflow": ("12.13", "12.31"),
+    "workflow": ("12.13", "12.31", "12.34"),
     "limits and test status": ("13.8",),
     "delegation evaluator": ("13.9",),
     "research notes": ("12.22", "13.16"),
@@ -311,7 +317,7 @@ def test_the_class_table_names_every_heading_once_in_order():
     numbers = [number for number, _ in subsections]
     by_number = sorted(CLASS, key=lambda n: tuple(int(part) for part in n.split(".")))
     assert numbers == by_number
-    assert len(CLASS) == sum(len(group) for group in GROUPS.values()) == 52  # 51 before 12.33 (v1.827), 36 before 13.15 (v1.394), 37 before 12.23 (v1.431), 38 before 12.24 (v1.433), 39 before 13.16 (v1.461), 40 before 13.17 (v1.468), 41 before 12.25 (v1.478), 42 before 12.26 (v1.481), 43 before 13.18 (v1.498), 44 before 12.27 (v1.523), 45 before 12.28 (v1.528), 46 before 12.29 (v1.541), 47 before 12.30 (v1.553), 48 before 12.31 (v1.558), 49 before 12.32 (v1.575), 50 before 13.19 (v1.683)
+    assert len(CLASS) == sum(len(group) for group in GROUPS.values()) == 53  # 52 before 12.34 (v1.828), 51 before 12.33 (v1.827), 36 before 13.15 (v1.394), 37 before 12.23 (v1.431), 38 before 12.24 (v1.433), 39 before 13.16 (v1.461), 40 before 13.17 (v1.468), 41 before 12.25 (v1.478), 42 before 12.26 (v1.481), 43 before 13.18 (v1.498), 44 before 12.27 (v1.523), 45 before 12.28 (v1.528), 46 before 12.29 (v1.541), 47 before 12.30 (v1.553), 48 before 12.31 (v1.558), 49 before 12.32 (v1.575), 50 before 13.19 (v1.683)
     assert set(GROUPS) == set(CAPS)
     assert strays == []
 
@@ -798,12 +804,12 @@ def test_the_12_opening_gives_the_research_notes_cap_and_the_12_total():
     caps = [line for line in opening if line.startswith("- Caps, each a ceiling ")]
     assert len(caps) == 1
     assert "; the research notes 12.22 (v1.390, row DOC21o) and 13.16 (v1.461, row DOC38c), 40,000 each;" in caps[0]
-    assert ("; and the totals `## 12.` 475,000 and `## 13.` 300,000 (v1.456, row DOC37, v1.461, row DOC38c, v1.468, "
+    assert ("; and the totals `## 12.` 500,000 and `## 13.` 300,000 (v1.456, row DOC37, v1.461, row DOC38c, v1.468, "
             "row E25a, v1.478, row E26a, v1.481, row E26c, v1.498, row E27a, v1.523, row STRAT3f, v1.528, row "
-            "STRAT3h, v1.541, row ESC3c, v1.553, row ESC3m, v1.558, row DOC47, v1.575, row VAR1b, v1.683, row DOC51, and v1.827, "
-            "row DOC69a), "
+            "STRAT3h, v1.541, row ESC3c, v1.553, row ESC3m, v1.558, row DOC47, v1.575, row VAR1b, v1.683, row DOC51, v1.827, "
+            "row DOC69a, and v1.828, row DOC69b), "
             in caps[0])
-    assert (CAPS["research notes"], SECTION_CAPS["12"], SECTION_CAPS["13"]) == (40_000, 475_000, 300_000)
+    assert (CAPS["research notes"], SECTION_CAPS["12"], SECTION_CAPS["13"]) == (40_000, 500_000, 300_000)
     moved = [line for line in opening if line.startswith("- Research notes out of 12.8 (v1.390, row DOC21o): ")]
     assert len(moved) == 1
     for words in ("are 12.22, a research-notes spec with a cap of 40,000 bytes, in the same order",
@@ -904,13 +910,16 @@ def test_the_caps_bullet_names_each_subsection_in_its_class_and_the_totals():
     ("the contract, 12.1 to 12.5,", "the contract, 12.1 to 12.4,",
      ["the contract clause lacks 12.5"]),
     ("16,000 bytes each", "15,000 bytes each", ["the contract clause gives 15,000, not its cap 16,000"]),
-    ("; the workflow 12.13 and the token permissions and Python versions of both workflows 12.31 (v1.558, row DOC47), "
-     "25,000 each", "", ["the Caps bullet has 0 clauses opening `the workflow`, not one"]),
-    ("`## 12.` 475,000", "`## 12.` 460,000", ["the Caps bullet gives `## 12.` 460,000, not 475,000"]),
+    ("; the workflow 12.13, the token permissions and Python versions of both workflows 12.31 (v1.558, row DOC47) "
+     "and the repeated-line rule 12.34 (v1.828, row DOC69b), 25,000 each", "",
+     ["the Caps bullet has 0 clauses opening `the workflow`, not one"]),
+    ("`## 12.` 500,000", "`## 12.` 475,000", ["the Caps bullet gives `## 12.` 475,000, not 500,000"]),
     # v1.558 (row DOC47)
-    (" and the token permissions and Python versions of both workflows 12.31 (v1.558, row DOC47)", "",
+    (", the token permissions and Python versions of both workflows 12.31 (v1.558, row DOC47)", "",
      ["the workflow clause lacks 12.31"]),
-    ("12.31 (v1.558, row DOC47), 25,000 each", "12.31 (v1.558, row DOC47), 22,000 each",
+    # v1.828 (row DOC69b)
+    (" and the repeated-line rule 12.34 (v1.828, row DOC69b)", "", ["the workflow clause lacks 12.34"]),
+    ("12.34 (v1.828, row DOC69b), 25,000 each", "12.34 (v1.828, row DOC69b), 22,000 each",
      ["the workflow clause gives 22,000, not its cap 25,000"]),
     # v1.478 (row E26a)
     (", the Longtail-SWE converter 12.25 (v1.478)", "", ["the converter clause lacks 12.25"]),
@@ -956,8 +965,9 @@ def test_each_total_is_its_base_raised_by_the_cap_of_each_subsection_added_after
         added += later
         raised[section] = base + sum(CAPS[CLASS[number]] for number in later)
     assert sorted(added, key=by_number) == ["12.23", "12.24", "12.25", "12.26", "12.27", "12.28", "12.29", "12.30", "12.31",
-                                                "12.32", "12.33", "13.15", "13.16", "13.17", "13.18", "13.19"]
-    assert raised == SECTION_CAPS == {"12": 475_000, "13": 300_000}
+                                                "12.32", "12.33", "12.34", "13.15", "13.16", "13.17", "13.18",
+                                                "13.19"]
+    assert raised == SECTION_CAPS == {"12": 500_000, "13": 300_000}
 
 
 def test_the_projected_totals_fit_the_totals_the_caps_bullet_states():
@@ -979,7 +989,7 @@ def test_the_section_totals_bullet_gives_each_base_and_each_raise():
     for words in (f"`## 12.` the {base12:,} of {set12}, which counts 12.1 to 12.{last12}, plus 15,000 for each of "
                   f"12.23 (v1.431), 12.24 (v1.433), 12.25 (v1.478), 12.26 (v1.481), 12.27 (v1.523), 12.28 (v1.528), "
                   f"12.29 (v1.541), 12.30 (v1.553), 12.32 (v1.575) and 12.33 (v1.827), and {CAPS['workflow']:,} for "
-                  f"12.31 (v1.558), "
+                  f"each of 12.31 (v1.558) and 12.34 (v1.828), "
                   f"so {SECTION_CAPS['12']:,}",
                   f"`## 13.` the {base13:,} of {set13}, which counts 13.1 to 13.{last13}, plus 15,000 for 13.15 "
                   f"(v1.394), 40,000 for 13.16 (v1.461), 22,000 for each of 13.17 (v1.468) and 13.18 (v1.498) and "
@@ -1157,6 +1167,7 @@ def test_12_13_states_its_contract_as_it_is_and_holds_no_growth_history():
     text = DESIGN.read_text(encoding="utf-8")
     body = subsection_body(text, "12.13")
     joined = "\n".join(body)
+    rule = "\n".join(subsection_body(text, "12.34"))  # v1.828 (row DOC69b): the repeated-line bullet is 12.34's
     assert "12.13" not in PENDING and dict(measure(text)[1])["12.13"] <= CAPS["workflow"]
     # The counts are the ones the workflow and its tests hold now.
     compare = [line for line in workflow.workflow_text().splitlines() if "git diff --exit-code --" in line]
@@ -1189,7 +1200,7 @@ def test_12_13_states_its_contract_as_it_is_and_holds_no_growth_history():
     assert not set(taken + limits + slices) & set(commands)
     readme_run = len(run) - len(kept) - len(limits) - len(slices)
     assert f"so the README holds {len(commands)} rerun commands and `Regenerate` runs {readme_run} of them, " \
-           f"and of the {len(taken)} lines it takes from `## Regenerate` blocks, {len(kept)}." in joined
+           f"and of the {len(taken)} lines it takes from `## Regenerate` blocks, {len(kept)}." in rule
     # Review iter-251 should-fix 2: the other counts, each from the list or file it counts.
     import test_ci_permissions as permissions
     import test_ci_pythons as pythons
@@ -1200,9 +1211,9 @@ def test_12_13_states_its_contract_as_it_is_and_holds_no_growth_history():
                   f"names the {words[len(workflow.SUBSECTIONS)]} subsections whose commands it reruns",
                   f"then the {words[len(workflow.SUBSECTIONS)]} names in README heading order",
                   f"the README holds those {words[len(workflow.SUBSECTIONS)]} `### ` headings in that order",
-                  f"check it on {words[len(workflow.RUN_ONCE_CASES)]} hand-built lists",
                   f"each of {words[len(workflow.RUNNER_MUTANTS)]} broken pairs fails it"):
         assert shown in joined, shown
+    assert f"check it on {words[len(workflow.RUN_ONCE_CASES)]} hand-built lists" in rule  # 12.34's from v1.828
     # v1.558 (row DOC47): the two bullets that bind `ci.yml` as much as the workflow are 12.31.
     shared = "\n".join(subsection_body(text, "12.31"))
     for shown in (f"each of {words[len(pythons.MUTANTS)]} broken variants of those four files fails the check",
@@ -1516,7 +1527,7 @@ def test_13_19_holds_the_four_13_2_items_of_v1_705_word_for_word_and_13_2_none()
     assert len(spent) == 2
     unspent = text.replace(spent[0] + "\n", "", 1).replace(spent[1] + "\n", "", 1)
     assert dict(measure(unspent)[1])["13.2"] <= CAPS["contract"] - 1_500
-    assert SECTION_CAPS["13"] == 300_000 and len(CLASS) == 52  # 51 before 12.33 (v1.827)
+    assert SECTION_CAPS["13"] == 300_000 and len(CLASS) == 53  # 52 before 12.34 (v1.828), 51 before 12.33 (v1.827)
 
 
 # --- five more notes out of 13.2 (DESIGN 13 v1.708, row DOC54) ---------------------------------------
@@ -1630,7 +1641,7 @@ def test_13_19_holds_the_five_13_2_items_of_v1_708_word_for_word_and_13_2_none()
     sizes = dict(measure(text)[1])
     assert CLASS["13.19"] == CLASS["13.2"] == "contract" and CAPS["contract"] == 16_000
     assert sizes["13.2"] <= CAPS["contract"] - 1_000 and sizes["13.19"] <= CAPS["contract"]
-    assert SECTION_CAPS["13"] == 300_000 and len(CLASS) == 52  # 51 before 12.33 (v1.827)
+    assert SECTION_CAPS["13"] == 300_000 and len(CLASS) == 53  # 52 before 12.34 (v1.828), 51 before 12.33 (v1.827)
 
 
 # --- the RouterBench rate limits out of 12.7 (DESIGN 12 v1.827, row DOC69a) ----------------------------------
@@ -1724,10 +1735,10 @@ def test_the_stale_forms_catch_each_old_reference():
         assert not [stale for stale in RATE_LIMIT_STALE if stale in kept], kept
 
 
-def test_the_changelog_ends_with_v1_827_and_the_status_line_leads_with_it():
+def test_the_changelog_holds_v1_827_and_the_status_line_keeps_its_clause():
     # v1.827 (row DOC69a, review iter-731 should-fix 2): the CHANGELOG line under DOC24's 600 bytes, and the Status
-    # clause, which pushes v1.822's out
-    last = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")[-1]
+    # clause, which pushed v1.822's out; from v1.828 (row DOC69b) v1.828's line ends the file and its clause leads
+    last = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")[-2]
     assert last.startswith("- v1.827 (2026-12-06): docs and tests (12, 12.7, 12.13, 12.33, row DOC69a, review iter-729 "
                            "nit 2). ")
     assert ("DESIGN 12.7's rate-limit and rate-limit table bullets (v1.822 to v1.826) move word for word to 12.33, a "
@@ -1737,8 +1748,112 @@ def test_the_changelog_ends_with_v1_827_and_the_status_line_leads_with_it():
     assert last.endswith(" No package module, results file, README byte or workflow changes.")
     assert len(last.encode("utf-8")) <= 600 and last.isascii()
     status = next(x for x in DESIGN.read_text(encoding="utf-8").split("\n") if x.startswith("Status: "))
-    assert status.startswith("Status: v1.827, 2026-12-06 (v1.827, docs and tests: DESIGN 12.7's two RouterBench "
-                             "rate-limit bullets move word for word to a new routing results subsection, 12.33, so "
-                             "12.7 has room (row DOC69a); v1.826, ")
-    assert status.endswith("(row T101); earlier versions are in CHANGELOG.md)")
+    assert status.startswith("Status: v1.828, 2026-12-06 (v1.828, ")
+    assert status.count("; v1.827, docs and tests: DESIGN 12.7's two RouterBench rate-limit bullets move word for "
+                        "word to a new routing results subsection, 12.33, so 12.7 has room (row DOC69a); v1.826, ") == 1
+    assert status.endswith("(row E28b); earlier versions are in CHANGELOG.md)")
     assert status.count("; v1.") == 4 and "; v1.822, " not in status
+
+
+# --- the repeated-line rule out of 12.13 (DESIGN 12 v1.828, row DOC69b) --------------------------------------
+
+REPEATED_LINE_HEADING = ("### 12.34 One run of a repeated line in the `evidence` workflow "
+                         "(`.github/workflows/evidence.yml`, v1.215; out of 12.13 v1.828)")
+# The bullet as 12.13 held it at v1.827 (fbe79bc): its opening, UTF-8 bytes and sha256, so a word changed in the move
+# fails. 12.34 holds it with the one `12.13` it named, in its quoted comment sentence, as `12.34`.
+REPEATED_LINE_BULLET = ("- One run of a repeated line (v1.215, row CI8): ", 2631,
+                        "8554bf72f618bf6b5927334099a03051ae0b0c7e854eec4e7ea1d172314deaaf")
+OLD_SECTION = "12" + ".13"
+REPEATED_LINE_SENTENCE = ("A README line identical to one already run in the step is not run again when no line between "
+                          "them names one of its files except to read it (DESIGN.md {}).")
+REPEATED_LINE_POINTER = ('- Repeated lines (v1.215 to v1.827): the rule by which `Regenerate` runs a repeated README line once, with its comment sentence and its tests, is 12.34 (out of 12.13 v1.828, row DOC69b)')
+# A reference to the moved bullet by its old place, built here from parts so this file holds none of them: the 12.13
+# lines that called it the bullet below or the rule above, the workflow comment sentence and its test copies, and the
+# workflow test comment that named it as 12.13.
+REPEATED_LINE_STALE = ("repeated-line " + "bullet below", "repeated-line " + "rule above",
+                       "except to read it (DESIGN.md " + OLD_SECTION + ")", "already ran (DESIGN " + OLD_SECTION + ",")
+
+
+def test_12_34_holds_the_repeated_line_bullet_of_12_13_and_12_13_a_pointer_in_its_place():
+    text = DESIGN.read_text(encoding="utf-8")
+    body, workflow_body = subsection_body(text, "12.34"), subsection_body(text, "12.13")
+    assert [line for line in text.splitlines() if line.startswith("### 12.34 ")] == [REPEATED_LINE_HEADING]
+    # A Purpose line, the bullet, then the blank line before `## 13.`.
+    assert len(body) == 3 and body[0].startswith("Purpose: ") and body[2] == ""
+    opening, size, digest = REPEATED_LINE_BULLET
+    new, old = REPEATED_LINE_SENTENCE.format("12.34"), REPEATED_LINE_SENTENCE.format(OLD_SECTION)
+    assert body[1].count(new) == 1 and OLD_SECTION not in body[1]
+    was = body[1].replace(new, old)
+    assert was.startswith(opening) and len(was.encode("utf-8")) == size
+    assert hashlib.sha256(was.encode("utf-8")).hexdigest() == digest
+    assert sum(line.startswith(opening) for line in text.splitlines()) == 1
+    for words in ("Purpose: the 12.13 bullet on the rule by which `Regenerate` leaves out a README line it has already "
+                  "run (12 v1.828, row DOC69b), word for word but for its quoted comment sentence's `DESIGN.md "
+                  + OLD_SECTION + "`, now `DESIGN.md 12.34` as in the workflow's top comment, so 12.13 has room for the "
+                  "rows that edit it.",
+                  "Its class is workflow, with 12.13's cap (the 12 Caps bullet).",
+                  "A reference to the rule as 12.13 in this file, a test or the workflow names it here; the rest of "
+                  "`Regenerate` stays 12.13's."):
+        assert words in body[0], words
+    # 12.13 points to it in one bullet, in its place, after the LiveCodeBench cascades bullet and before README's.
+    assert workflow_body.count(REPEATED_LINE_POINTER) == 1
+    at = workflow_body.index(REPEATED_LINE_POINTER)
+    assert workflow_body[at - 1].startswith("- LiveCodeBench cascades are rerun (v1.559, row ESC3i): ")
+    assert workflow_body[at + 1].startswith("- README: the evidence section's opening paragraph (12.8) ")
+    # Each 12.13 reference to it names 12.34.
+    joined = "\n".join(workflow_body)
+    for words, times in (("each block without its install line and without a line the 12.34 rule leaves out (v1.215)", 1),
+                         ("(13.17) without its install line or the line the 12.34 rule leaves out, then (v1.489)", 1),
+                         ("whose converter line the 12.34 rule leaves out (history: CHANGELOG.md v1.", 2),
+                         ("whose converter line, the 12.23 one, the 12.34 rule leaves out;", 1),
+                         ("(v1.397 to v1.561, v1.825; by the 12.34 rule; one `bash` block", 1)):
+        assert joined.count(words) == times, words
+    workflow = (ROOT / ".github" / "workflows" / "evidence.yml").read_text(encoding="utf-8")
+    assert workflow.count("# between them names one of its files except to read it (DESIGN.md 12.34).\n") == 1
+    # 12.13 is at least 1,500 bytes under its cap, 12.34 under the same cap, a workflow subsection.
+    sizes = dict(measure(text)[1])
+    assert CLASS["12.34"] == CLASS["12.13"] == "workflow"
+    assert sizes["12.13"] <= CAPS["workflow"] - 1_500 and sizes["12.34"] <= CAPS["workflow"]
+    # No script, test, note, workflow, README or DESIGN.md line names the rule by its old place (CHANGELOG.md lines
+    # are history and stay).
+    files = [ROOT / "DESIGN.md", ROOT / "README.md"] + sorted((ROOT / ".github" / "workflows").glob("*.yml"))
+    for folder in ("evidence", "model_routing", "research", "tests"):
+        files += sorted(path for path in (ROOT / folder).rglob("*") if path.suffix in (".py", ".md"))
+    texts = {path.relative_to(ROOT).as_posix(): path.read_text(encoding="utf-8") for path in files}
+    assert "tests/test_evidence_workflow.py" in texts and ".github/workflows/evidence.yml" in texts and len(texts) > 100
+    for stale in REPEATED_LINE_STALE:
+        assert not [name for name, content in texts.items() if stale in content], stale
+
+
+def test_the_repeated_line_stale_forms_catch_each_old_reference():
+    # Each stale form matches a reference it replaced, as it read at v1.827, and none a 12.13 reference that stays.
+    for old in ("and without a line the repeated-line " + "bullet below leaves out (v1.215), then",
+                "whose converter line, the 12.23 one, the repeated-line " + "bullet below leaves out;",
+                "(v1.397 to v1.561, v1.825; by the repeated-line " + "rule above; one `bash` block",
+                "# between them names one of its files except to read it (DESIGN.md " + OLD_SECTION + ").",
+                "the 12.23 converter line those lines already ran (DESIGN " + OLD_SECTION + ","):
+        assert [stale for stale in REPEATED_LINE_STALE if stale in old], old
+    for kept in ("# (DESIGN.md " + OLD_SECTION + ").", "# evidence extra (DESIGN.md " + OLD_SECTION + ").",
+                 "# download is retried by rerunning the job (DESIGN.md " + OLD_SECTION + ").",
+                 "# The runner is pinned to the ubuntu-24.04 image (2026-11-06, DESIGN.md " + OLD_SECTION + "): GitHub",
+                 "by the retry rule above (v1.560, row ESC3t)"):
+        assert not [stale for stale in REPEATED_LINE_STALE if stale in kept], kept
+
+
+def test_the_changelog_ends_with_v1_828_and_the_status_line_leads_with_it():
+    # v1.828 (row DOC69b): the CHANGELOG line under DOC24's 600 bytes, and the Status clause, which pushes v1.823's out
+    last = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")[-1]
+    assert last.startswith("- v1.828 (2026-12-06): docs and tests (12, 12.13, 12.34, row DOC69b, review iter-729 "
+                           "nit 2). ")
+    assert ("DESIGN 12.13's repeated-line bullet (v1.215 to v1.827) moves to 12.34, a workflow subsection with 12.13's "
+            "cap, which raises the `## 12.` total by 25,000 to 500,000, word for word but for its quoted comment "
+            "sentence, whose `DESIGN.md " + OLD_SECTION + "` the workflow's top comment now gives as `DESIGN.md "
+            "12.34`;") in last
+    assert last.endswith(" No package module, results file or README byte changes.")
+    assert len(last.encode("utf-8")) <= 600 and last.isascii()
+    status = next(x for x in DESIGN.read_text(encoding="utf-8").split("\n") if x.startswith("Status: "))
+    assert status.startswith("Status: v1.828, 2026-12-06 (v1.828, docs and tests: DESIGN 12.13's repeated-line bullet "
+                             "moves to a new workflow subsection, 12.34, word for word but for the section its quoted "
+                             "comment sentence names, so 12.13 has room (row DOC69b); v1.827, ")
+    assert status.endswith("(row E28b); earlier versions are in CHANGELOG.md)")
+    assert status.count("; v1.") == 4 and "; v1.823, " not in status

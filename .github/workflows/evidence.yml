@@ -16,7 +16,7 @@ name: evidence
 # That is its README block: its rate-limit replay, named above, is rerun with pandas from the
 # evidence extra (DESIGN.md 12.13).
 # A README line identical to one already run in the step is not run again when no line
-# between them names one of its files except to read it (DESIGN.md 12.13).
+# between them names one of its files except to read it (DESIGN.md 12.34).
 
 on:
   workflow_dispatch:
