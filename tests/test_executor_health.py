@@ -220,6 +220,25 @@ def test_open_after_one_error_with_the_default_open_for_s():
     assert _called(provider) == ["f/a", "f/b"]
 
 
+def test_an_opening_found_ended_is_not_read_again_when_no_answer_or_error_follows():
+    def bug(messages):
+        raise KeyError("bug")
+
+    script = {"f/a": _down, "f/b": _ok, "f/c": _ok}
+    executor, provider, log, clock = _executor(script, open_after_errors=1, open_for_s=10)
+    executor.call("o", MESSAGES)
+    clock.now = 10.0
+    script["f/a"] = bug  # a bug counts nothing and clears nothing, so only the drop at the read ends the opening
+    reads = clock.reads
+    with pytest.raises(KeyError):
+        executor.call("o", MESSAGES)
+    assert clock.reads - reads == 2  # the read that finds the opening ended, then the call's start
+    reads = clock.reads
+    with pytest.raises(KeyError):
+        executor.call("o", MESSAGES)
+    assert clock.reads - reads == 1  # the call's start alone: the opening was dropped
+
+
 # --- what a call raises and records ----------------------------------------------------------------------------
 
 def test_every_entry_skipped_raises_all_models_failed_with_no_provider_call():

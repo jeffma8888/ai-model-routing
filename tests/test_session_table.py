@@ -31,10 +31,11 @@ def _again(run, session, **kwargs):
 
 def test_max_sessions_follows_shadow_runner_keyword_only_and_defaults_to_none():
     # named test_max_sessions_is_the_last_parameter_keyword_only_and_defaults_to_none until v1.792 (row BUDGET2c,
-    # part BUDGET2c1), whose keyword-only `rate_limiter` follows it
+    # part BUDGET2c1), whose keyword-only `rate_limiter` follows it; two further from the end from v1.836 (row
+    # HEALTH1a), whose `open_after_errors` and `open_for_s` follow it
     params = list(inspect.signature(Executor).parameters.values())
-    assert [p.name for p in params[-3:]] == ["shadow_runner", "max_sessions", "rate_limiter"]
-    assert params[-2].kind is inspect.Parameter.KEYWORD_ONLY and params[-2].default is None
+    assert [p.name for p in params[-5:-2]] == ["shadow_runner", "max_sessions", "rate_limiter"]
+    assert params[-4].kind is inspect.Parameter.KEYWORD_ONLY and params[-4].default is None
 
 
 @pytest.mark.parametrize("value", [0, -1, 1.5, 2.0, True, False, "2", [2]])

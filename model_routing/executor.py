@@ -56,12 +56,14 @@ class CallResult:
 
 
 class AllModelsFailed(Exception):
-    """Every routed model errored or failed validation; see ``.attempts``."""
+    """Every routed model errored or failed validation; see ``.attempts``. ``.health_moves`` holds each route entry
+    a health rule skipped, ``()`` with none (DESIGN 7 v1.836)."""
 
     def __init__(self, message: str, attempts: Tuple[Attempt, ...], decision: RouteDecision):
         super().__init__(message)
         self.attempts = attempts
         self.decision = decision
+        self.health_moves: tuple = ()  # DESIGN 7 v1.836: set by the route loop that skipped them
 
 
 @dataclass(frozen=True)
@@ -180,7 +182,12 @@ class Executor:
     from v1.812 a provider call that raises a ``ProviderError`` whose ``status`` is 429 closes the model it
     called in the limiter for the error's ``retry_after`` or the limiter's ``close_s``, capped at its
     ``max_close_s``, so later calls meet it as a refusal until the close ends, while a pair's harness error
-    closes nothing (DESIGN 7 v1.812).
+    closes nothing (DESIGN 7 v1.812). ``open_after_errors``, keyword-only, None for no health rule or an int >= 1,
+    and ``open_for_s``, a finite number above 0, 60.0 by default: under a rule, that many ``ProviderError``s on a
+    model with no completion between open it for ``open_for_s`` seconds on ``clock``, in which a route loop skips
+    it as a plain entry with no provider call, each skip in ``health_moves`` on the call's later records, and the
+    first call at or after the end tries it, a completion closing it and an error opening it again; an invalid
+    output is no provider error (DESIGN 7 v1.836).
 
     One executor, with its router, a :class:`Monitor` and a :class:`BudgetLedger`, may serve many
     threads at once: a call keeps its state in its own locals and sets no attribute of the executor
@@ -198,7 +205,9 @@ class Executor:
                  random: Optional[Callable[[], float]] = None,
                  shadow_runner: Optional[Callable[[Callable[[], None]], object]] = None, *,
                  max_sessions: Optional[int] = None,
-                 rate_limiter: Optional[RateLimiter] = None):
+                 rate_limiter: Optional[RateLimiter] = None,
+                 open_after_errors: Optional[int] = None,
+                 open_for_s: float = 60.0):
         if ledger is not None and not isinstance(ledger, BudgetLedger):
             raise ValueError(f"ledger must be None or a BudgetLedger, got {type(ledger).__name__}")
         if random is not None and not callable(random):
@@ -211,6 +220,11 @@ class Executor:
             raise ValueError(f"max_sessions must be None or an int >= 1, got {max_sessions!r}")
         if rate_limiter is not None and not isinstance(rate_limiter, RateLimiter):  # DESIGN 7 v1.792
             raise ValueError(f"rate_limiter must be None or a RateLimiter, got {type(rate_limiter).__name__}")
+        if open_after_errors is not None and (isinstance(open_after_errors, bool)
+                                              or not isinstance(open_after_errors, int)
+                                              or open_after_errors < 1):  # DESIGN 7 v1.836
+            raise ValueError(f"open_after_errors must be None or an int >= 1, got {open_after_errors!r}")
+        open_seconds = _open_seconds(open_for_s)  # DESIGN 7 v1.836: checked whether or not a rule is set
         self.router = router
         self.provider = provider
         self.monitor = monitor
@@ -225,6 +239,11 @@ class Executor:
         self._session_lock = threading.Lock()
         self._max_sessions = max_sessions  # DESIGN 7 v1.704: None, no cap; checked above
         self.rate_limiter = rate_limiter  # DESIGN 7 v1.792: None, no limits; checked above
+        self.open_after_errors = open_after_errors  # DESIGN 7 v1.836: None, no health rule; checked above
+        self.open_for_s = open_seconds
+        # DESIGN 7 v1.836: each model's run of provider errors and the clock time its opening ends, or None
+        self._health: Dict[str, List] = {}
+        self._health_lock = threading.Lock()
         # DESIGN 7 v1.597: a strict budget reads each call's billing bound
         self._strict = ledger is not None and any(budget.strict for budget in ledger.budgets)
 
@@ -293,7 +312,9 @@ class Executor:
         refused one raised into ``fn`` as ``RateLimited`` with no hold, call or record, and a procedure entry is
         never refused whole (DESIGN 7 v1.795). A ``ProviderError`` whose ``status`` is 429 closes the model
         called in the limiter for its ``retry_after`` or the limiter's ``close_s``, capped at ``max_close_s``
-        (DESIGN 7 v1.812).
+        (DESIGN 7 v1.812). Under a health rule (``open_after_errors``) a plain route entry whose model is open is
+        skipped with no provider call, each skip in ``health_moves`` on the call's later records and on the
+        ``AllModelsFailed`` it may raise (DESIGN 7 v1.836).
         """
         _check_pin(pin_route, allow_below_bar)  # DESIGN 7 v1.639: before select, any ID or call
         if pinned_by is not None and (not isinstance(pinned_by, str) or not pinned_by):
@@ -942,6 +963,7 @@ class Executor:
         throttle = None
         if self.rate_limiter is not None:  # DESIGN 7 v1.792: the bound, the batch flag and the moves so far
             throttle = (_bound(task, decision, messages, size), task.batchable, [])
+        health = None if self.open_after_errors is None else []  # DESIGN 7 v1.836: each skip so far
         scope = None
         if self.ledger is not None:  # DESIGN 7 v1.595: the hold's task, tags and sizes
             out = _expected_output(task, decision)
@@ -965,7 +987,7 @@ class Executor:
                                                  final, attempt, call_tags, size, entry,
                                                  cascade, escalated, keys, family, moves, pair,
                                                  pinned_by, policy_label, session_id,
-                                                 None if throttle is None else throttle[2]))
+                                                 None if throttle is None else throttle[2], health))
 
         def refused(limited: RateLimited) -> None:  # DESIGN 7 v1.814
             self._throttled(call_id, decision, policy_label, call_tags, limited)
@@ -973,7 +995,7 @@ class Executor:
         try:
             result = self._entries(task_name, decision, messages, validate, cascades, signals,
                                    procedures, task, registry, call_id, order, attempts, log,
-                                   scope, moves, answered, throttle, refused)
+                                   scope, moves, answered, throttle, refused, health)
         except BudgetExceeded as exc:
             exc.attempts, exc.decision = tuple(attempts), decision
             raise
@@ -1049,11 +1071,18 @@ class Executor:
 
     def _entries(self, task_name, decision, messages, validate, cascades, signals, procedures,
                  task, registry, call_id, order, attempts, log, scope, moves,
-                 answered: Optional[List[str]] = None, throttle=None, refused=None) -> CallResult:
+                 answered: Optional[List[str]] = None, throttle=None, refused=None,
+                 health: Optional[List[dict]] = None) -> CallResult:
         moving = None  # DESIGN 7 v1.596: the last downgrade refusal while the call is moving
         limited = None  # DESIGN 7 v1.792: the rate limiter's refusal of the last entry tried, or None
+        # DESIGN 7 v1.836: the plain entries open at one clock read, each with its opening's end
+        skips = self._open_entries(order, cascades, procedures) if health is not None else {}
+        final = max((i for i, entry in enumerate(order) if entry not in skips), default=-1)
         for position, entry in enumerate(order):
-            last = position == len(order) - 1
+            if entry in skips:  # DESIGN 7 v1.836: before the move and refusal checks, which it leaves as they are
+                health.append({"entry": entry, "model": entry, "until": skips[entry]})
+                continue
+            last = position == final
             if moving is not None:
                 if decision.below_bar or entry in decision.below_bar_fallbacks:
                     raise moving  # a move never lands under the bar
@@ -1103,9 +1132,42 @@ class Executor:
             if refused is not None:  # DESIGN 7 v1.814: its throttle record, right before it raises
                 refused(limited)
             raise limited
-        raise AllModelsFailed(
-            f"all {len(attempts)} routed models failed for task {task_name!r}",
-            tuple(attempts), decision)
+        message = f"all {len(attempts)} routed models failed for task {task_name!r}"
+        if health:  # DESIGN 7 v1.836: only after a skip
+            message += f"; {len(health)} skipped while open"
+        failed = AllModelsFailed(message, tuple(attempts), decision)
+        failed.health_moves = tuple(dict(move) for move in health or ())
+        raise failed
+
+    def _open_entries(self, order, cascades, procedures) -> Dict[str, float]:
+        """Each plain entry of ``order`` whose model is open at one clock read, read only when one of them holds an
+        opening, with the clock time that opening ends; an opening found ended is dropped, its run kept, so the
+        model's next error opens it again (DESIGN 7 v1.836)."""
+        plain = [entry for entry in order if entry not in (cascades or {}) and entry not in (procedures or {})]
+        with self._health_lock:
+            ends = {entry: self._health[entry][1] for entry in plain
+                    if entry in self._health and self._health[entry][1] is not None}
+            if not ends:
+                return {}
+            now = self.clock()
+            for entry, until in ends.items():
+                if not now < until:
+                    self._health[entry][1] = None
+        return {entry: until for entry, until in ends.items() if now < until}
+
+    def _health_error(self, model_id: str, at: float) -> None:
+        """One more provider error in ``model_id``'s run; at the count it opens the model until ``at`` plus
+        ``open_for_s`` (DESIGN 7 v1.836)."""
+        with self._health_lock:
+            state = self._health.setdefault(model_id, [0, None])
+            state[0] += 1
+            if state[0] >= self.open_after_errors:
+                state[1] = at + self.open_for_s
+
+    def _health_answer(self, model_id: str) -> None:
+        """A completion ends ``model_id``'s run and any opening (DESIGN 7 v1.836)."""
+        with self._health_lock:
+            self._health.pop(model_id, None)
 
     def _entry(self, entry, cascades, signals, messages, task, registry, scope, validate, log,
                last, call_id, attempts, decision, throttle=None):
@@ -1320,12 +1382,17 @@ class Executor:
             else:
                 completion = self.provider.complete(model_id, messages, task.timeout_s)
         except ProviderError as exc:
-            latency_ms = float((self.clock() - start) * 1000.0)
+            end = self.clock()
+            latency_ms = float((end - start) * 1000.0)
             if self.rate_limiter is not None:  # DESIGN 7 v1.812: before the settle and any record
                 self._close(model_id, exc)
+            if self.open_after_errors is not None:  # DESIGN 7 v1.836: the latency read, so no added clock read
+                self._health_error(model_id, end)
             return Attempt(model_id, "error", f"{type(exc).__name__}: {exc}",
                            latency_ms, 0, 0, 0.0), None, exc
         latency_ms = float((self.clock() - start) * 1000.0)
+        if self.open_after_errors is not None:  # DESIGN 7 v1.836: the provider answered
+            self._health_answer(model_id)
         # DESIGN 7 v1.589: a provider's own completion type may hold only the three v1.588 fields
         cached = getattr(completion, "cached_input_tokens", None)
         write = getattr(completion, "cache_write_tokens", None)
@@ -1373,7 +1440,7 @@ class Executor:
                 family: Optional[str] = None, moves: Optional[List[dict]] = None,
                 pair: Optional[dict] = None, pinned_by: Optional[str] = None,
                 policy_label: Optional[str] = None, session_id: Optional[str] = None,
-                throttles: Optional[List[dict]] = None) -> dict:
+                throttles: Optional[List[dict]] = None, health: Optional[List[dict]] = None) -> dict:
         model = registry.get(attempt.model) if family is None else None  # None: a closing record
         record = {
             "ts": self.now(),
@@ -1423,6 +1490,8 @@ class Executor:
         if throttles:  # DESIGN 8.1 v1.792: the rate limiter's refusals before this record
             record["throttled"] = True
             record["throttle_moves"] = [dict(move) for move in throttles]
+        if health:  # DESIGN 8.1 v1.836: the health rule's skips before this record
+            record["health_moves"] = [dict(move) for move in health]
         if size is not None:
             record["prompt_tokens"], record["prompt_tokens_estimated"] = size
         if decision.failure_policy != "none":  # DESIGN 8.1 v1.567: the last key
@@ -1458,6 +1527,18 @@ def _bound(task, decision, messages, size) -> int:
     """A reservation's token bound, the call's prompt tokens, given in ``size`` or estimated, plus the expected
     output: one bound for plain entries, cascade legs and shadows (DESIGN 7 v1.792 and v1.794)."""
     return (estimate_prompt_tokens(messages) if size is None else size[0]) + _expected_output(task, decision)
+
+
+def _open_seconds(value) -> float:
+    """``open_for_s`` as a float: an int or float, never a bool, above 0 and finite as a float (DESIGN 7 v1.836)."""
+    if isinstance(value, (int, float)) and not isinstance(value, bool):
+        try:
+            seconds = float(value)
+        except OverflowError:  # an int too large for a float
+            seconds = math.inf
+        if math.isfinite(seconds) and seconds > 0:
+            return seconds
+    raise ValueError(f"open_for_s must be a finite number above 0, got {value!r}")
 
 
 def _check_reserves(harness_reserves) -> None:

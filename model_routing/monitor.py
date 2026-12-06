@@ -37,6 +37,7 @@ RECORD_KEYS = (
     ("tool_calls", ("integer", "null")), ("tool_cost_usd", ("number", "null")), ("root_input_tokens", _I),
     ("root_output_tokens", _I), ("leaf_input_tokens", _I), ("leaf_output_tokens", _I), ("budget_moves", ("array",)),
     ("throttled", _B), ("throttle_moves", ("array",)),  # DESIGN 8.1 v1.792
+    ("health_moves", ("array",)),  # DESIGN 8.1 v1.836
     ("prompt_tokens", _I), ("prompt_tokens_estimated", _B), ("expected_cost_per_success_usd", ("number", "null")),
 )
 BUDGET_RECORD_KEYS = (

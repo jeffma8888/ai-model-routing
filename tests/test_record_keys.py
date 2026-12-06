@@ -216,6 +216,12 @@ def scenarios(tmp):
     r = run(router(), rate_limiter=limiter)
     r.ex.call("t", MESSAGES)
     out["throttled"] = r.records
+
+    # v1.836 (row HEALTH1a): x/small's error opens it under a health rule, so the second call skips it
+    r = run(router(), {"x/small": outage, "x/mid": ok, "x/big": ok}, open_after_errors=1)
+    r.ex.call("t", MESSAGES)
+    r.ex.call("t", MESSAGES)
+    out["health"] = r.records
     return out
 
 
@@ -271,6 +277,8 @@ def test_the_scenarios_carry_the_keys_they_exist_for(logs):
     assert (throttled["model"], throttled["throttled"]) == ("x/mid", True)
     assert throttled["throttle_moves"] == [{"entry": "x/small", "model": "x/small", "limit": "rpm_limit",
                                             "batch": False}]
+    [skipped] = [r for r in logs["health"] if "health_moves" in r]
+    assert (skipped["model"], [move["entry"] for move in skipped["health_moves"]]) == ("x/mid", ["x/small"])
 
 
 def test_the_scenarios_together_carry_every_key_of_both_lists(logs):

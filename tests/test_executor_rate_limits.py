@@ -78,9 +78,11 @@ def _call(executor, task="o", **kwargs):
 
 # --- 7 v1.792: the parameter -------------------------------------------------------------------------------------------
 
-def test_rate_limiter_is_the_last_keyword_only_parameter_none_by_default_and_checked():
+def test_rate_limiter_is_a_keyword_only_parameter_after_max_sessions_none_by_default_and_checked():
+    # named test_rate_limiter_is_the_last_keyword_only_parameter_none_by_default_and_checked until v1.836 (row
+    # HEALTH1a), whose open_after_errors and open_for_s follow it
     params = inspect.signature(Executor.__init__).parameters
-    assert list(params)[-2:] == ["max_sessions", "rate_limiter"]
+    assert list(params)[-4:] == ["max_sessions", "rate_limiter", "open_after_errors", "open_for_s"]
     assert params["rate_limiter"].kind is inspect.Parameter.KEYWORD_ONLY
     assert params["rate_limiter"].default is None
     assert Executor(_router(), FakeProvider({})).rate_limiter is None

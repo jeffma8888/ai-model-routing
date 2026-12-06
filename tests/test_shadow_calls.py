@@ -137,9 +137,10 @@ def test_a_slice_takes_the_task_s_shadow_fields():
 
 def test_random_follows_ledger_and_defaults_to_none():
     params = list(inspect.signature(Executor).parameters.values())
-    # 7 v1.617, v1.704 and v1.792: then shadow_runner, max_sessions and rate_limiter
-    assert [p.name for p in params[-5:-3]] == ["ledger", "random"]
-    assert params[-4].default is None
+    # 7 v1.617, v1.704, v1.792 and v1.836: then shadow_runner, max_sessions, rate_limiter, open_after_errors and
+    # open_for_s
+    assert [p.name for p in params[-7:-5]] == ["ledger", "random"]
+    assert params[-6].default is None
 
 
 @pytest.mark.parametrize("value", [0.5, "random", 1])
