@@ -335,7 +335,8 @@ def test_design_4_6_and_7_state_v1_816_and_v1_799_is_restated():
         assert b46.count(said) == 1, said
     seven = design[design.index("## 7. Execution with fallback"):design.index("## 8. Monitoring")]
     lines = seven.rstrip("\n").split("\n")
-    b7 = lines[-2]  # it ended 7 until v1.818 (row BUDGET6), whose sub-bullet follows it
+    # one further from the end of 7 from v1.821 (row T100), whose sub-bullet of v1.818's tests ends it
+    b7 = lines[-3]  # it ended 7 until v1.818 (row BUDGET6), whose sub-bullet follows it
     assert b7.startswith("  - v1.816 a pair reserves both sides or neither (row BUDGET5, review iter-693 should-fix "
                          "2; 4.6 v1.816): ")
     for said in ("`rate_limiter.reserve_all(((root, root_tokens), (leaf, leaf_tokens)), batch=task.batchable)`",
@@ -357,21 +358,23 @@ def test_design_4_6_and_7_state_v1_816_and_v1_799_is_restated():
         assert len(bullet.encode("utf-8")) <= 6_000 and bullet.isascii()
 
 
-def test_the_changelog_and_the_status_line_hold_v1_816():
+def test_the_changelog_holds_v1_816_and_its_clause_left_the_status_line():
+    # named test_the_changelog_and_the_status_line_hold_v1_816 until v1.821 (row T100), whose clause pushed
+    # v1.816's out of the line
     # one further from the end from v1.820 (row DOC67), whose CHANGELOG line ends the file
     # one further from the end from v1.819 (row T99), whose CHANGELOG line ends the file
     # one further from the end from v1.818 (row BUDGET6), whose CHANGELOG line ends the file
     # named test_the_changelog_ends_with_v1_816_and_the_status_line_leads_with_it until v1.817 (row T97), whose
     # CHANGELOG line follows it and whose Status clause leads
     # one further from the end from v1.817 (row T97), whose CHANGELOG line ends the file
-    line = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")[-5]
+    # one further from the end from v1.821 (row T100), whose CHANGELOG line ends the file
+    line = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")[-6]
     assert line.startswith("- v1.816 (2026-12-05): spec, code and tests (4.6, 7, row BUDGET5). "
                            "`RateLimiter.reserve_all(reservations, *, batch=False)` reserves several models")
     assert len(line.encode("utf-8")) <= 600 and line.isascii()
     status = DESIGN.read_text(encoding="utf-8").split("\n")[2]
-    assert status.startswith("Status: v1.820, 2026-12-05 (v1.820, ")
-    assert status.count("(row T97); v1.816, spec, code and tests: a pair reserves its root and its leaf in one "
-                        "`RateLimiter.reserve_all`, both or neither, so a refused pair counts nothing in either window "
-                        "(row BUDGET5); earlier versions are in CHANGELOG.md)") == 1  # the last clause from v1.820
+    assert status.startswith("Status: v1.821, 2026-12-05 (v1.821, ")
+    # its clause was the line's last from v1.820 (row DOC67) and left it at v1.821 (row T100)
+    assert "; v1.816, " not in status and "(row BUDGET5)" not in status
     assert status.count("; v1.") == 4 and "; v1.812, " not in status
-    assert status.endswith("(row BUDGET5); earlier versions are in CHANGELOG.md)")
+    assert status.endswith("(row T97); earlier versions are in CHANGELOG.md)")

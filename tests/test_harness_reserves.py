@@ -316,14 +316,17 @@ def test_the_docstrings_name_harness_reserves():
 
 # --- the spec, CHANGELOG and Status lines -----------------------------------------------------------------------------
 
-def test_design_7_ends_with_v1_818_and_v1_799_points_to_it():
+def test_design_7_holds_v1_818_and_v1_799_points_to_it():
+    # named test_design_7_ends_with_v1_818_and_v1_799_points_to_it until v1.821 (row T100), whose sub-bullet of
+    # v1.818's tests, its Tests clause moved word for word, follows v1.818's and ends 7
     design = DESIGN.read_text(encoding="utf-8")
     seven = design[design.index("## 7. Execution with fallback"):design.index("## 8. Monitoring")]
     lines = seven.rstrip("\n").split("\n")
-    bullet = lines[-1]  # it ends 7
+    bullet = lines[-2]
+    assert lines[-1].startswith("  - v1.821 the tests of v1.818's reserving harness (row T100, ")
     assert bullet.startswith("  - v1.818 a harness reserves its own side calls (row BUDGET6, review iter-693 "
                              "should-fix 3): ")
-    assert lines[-2].startswith("  - v1.816 a pair reserves both sides or neither (row BUDGET5, ")
+    assert lines[-3].startswith("  - v1.816 a pair reserves both sides or neither (row BUDGET5, ")
     for said in ("`.call_pair` gains a last keyword-only parameter `harness_reserves=False`, and `.call_delegated` "
                  "one after `harness`",
                  "(`harness_reserves must be a bool, got ...`) before `select_pair` and before any ID",
@@ -339,9 +342,9 @@ def test_design_7_ends_with_v1_818_and_v1_799_points_to_it():
                  "a side it never calls counts nothing and no call counts twice",
                  "raises `AllModelsFailed`, never `RateLimited`, and writes no throttle record (v1.814)",
                  "so an existing harness runs as at v1.817",
-                 "keeps its v1.817 bytes, with `harness_reserves` False or True",
-                 "Tests (tests/test_harness_reserves.py)"):
+                 "keeps its v1.817 bytes, with `harness_reserves` False or True"):
         assert bullet.count(said) == 1, said
+    assert lines[-1].count(" Tests (tests/test_harness_reserves.py): ") == 1  # moved there at v1.821 (row T100)
     [b799] = [x for x in lines if x.startswith("  - v1.799 pairs under a rate limiter ")]
     assert b799.count("and its caller states that side's limits lower (from v1.818 a harness given "
                       "`harness_reserves=True` reserves each side call it makes, below; restated at v1.818, row "
@@ -354,18 +357,19 @@ def test_the_changelog_and_the_status_line_hold_v1_818():
     # named test_the_changelog_ends_with_v1_818_and_the_status_line_leads_with_it until v1.819 (row T99), whose
     # CHANGELOG line follows it and whose Status clause leads
     # one further from the end from v1.819 (row T99), whose CHANGELOG line ends the file
-    line = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")[-3]
+    # one further from the end from v1.821 (row T100), whose CHANGELOG line ends the file
+    line = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")[-4]
     assert line.startswith("- v1.818 (2026-12-05): spec, code and tests (7, row BUDGET6, review iter-693 should-fix "
                            "3). With a keyword-only `harness_reserves=True`, ")
     assert "in place of the pair's own `reserve_all`" in line
     assert len(line.encode("utf-8")) <= 600 and line.isascii()
     status = DESIGN.read_text(encoding="utf-8").split("\n")[2]
-    assert status.startswith("Status: v1.820, 2026-12-05 (v1.820, ")
+    assert status.startswith("Status: v1.821, 2026-12-05 (v1.821, ")
     assert status.count("(row T99); v1.818, spec, code and tests: `.call_pair` and `.call_delegated` take "
                         "`harness_reserves`, and with it True the harness reserves each side call it makes through a "
                         "fourth argument in place of the pair's own reservation (row BUDGET6); v1.817, ") == 1
     assert status.count("; v1.") == 4 and "; v1.814, " not in status
-    assert status.endswith("(row BUDGET5); earlier versions are in CHANGELOG.md)")
+    assert status.endswith("(row T97); earlier versions are in CHANGELOG.md)")
 
 
 def test_the_lines_of_this_file_are_at_most_120_columns():

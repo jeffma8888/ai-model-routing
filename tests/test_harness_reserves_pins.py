@@ -11,7 +11,6 @@ that hold at 0.0 as a `ProviderError` does. A late `reserve` is refused as late 
 
 import inspect
 import itertools
-import re
 from pathlib import Path
 
 import pytest
@@ -137,8 +136,10 @@ def _bullet():
     design = DESIGN.read_text(encoding="utf-8")
     seven = design[design.index("## 7. Execution with fallback"):design.index("## 8. Monitoring")]
     lines = seven.rstrip("\n").split("\n")
-    assert lines[-1].startswith("  - v1.818 a harness reserves its own side calls ")  # it still ends 7
-    return lines[-1]
+    # it ended 7 until v1.821 (row T100), whose sub-bullet of v1.818's tests follows it
+    assert lines[-2].startswith("  - v1.818 a harness reserves its own side calls ")
+    assert lines[-1].startswith("  - v1.821 the tests of v1.818's reserving harness (row T100, ")
+    return lines[-2]
 
 
 def test_design_7_v1_818_says_what_v1_819_restates():
@@ -148,7 +149,7 @@ def test_design_7_v1_818_says_what_v1_819_restates():
                  "A harness may call `reserve` from threads it starts, as the limiter takes its lock, but a call "
                  "still running when the harness call ends may be counted, and its refusal's move added to the "
                  "call's `throttle_moves`, after its pair's record is written, so a harness ends its threads first "
-                 "(added at v1.819, row T99). ",
+                 "(added at v1.819, row T99); ",  # v1.821 (row T100) goes on: where such a move shows
                  "So such a pair is never refused by the limiter before its run (a ledger may still refuse its hold; "
                  "restated at v1.819, row T99): it holds its estimate (v1.681)",
                  "writes no throttle record (v1.814), so `report(..., rate_limited=True)` counts it in no "
@@ -158,14 +159,18 @@ def test_design_7_v1_818_says_what_v1_819_restates():
                  "annotated `Callable[..., Mapping]` (`Optional` on `.call_delegated`), as it takes three arguments "
                  "or four. ",
                  "a strict budget still meets a pair with no billing bound (v1.681); a refusal let out after side "
-                 "calls its handle admitted leaves, as a pair's `ProviderError` does (v1.678), an `error` attempt of "
+                 "calls its handle admitted leaves, as a pair's `ProviderError` does (v1.678 and v1.681; v1.681 cited "
+                 "from v1.821, row T100), an `error` attempt of "
                  "zero tokens and cost 0.0, its hold settled at 0.0, while those calls stay counted in their windows "
-                 "and their provider may have billed them (added at v1.819, row T99). ",
-                 "; the docstrings; the spec, CHANGELOG and Status lines; from v1.819 (row T99, "
-                 "tests/test_harness_reserves_pins.py), another `RateLimited` raised after a caught refusal"):
+                 "and their provider may have billed them (added at v1.819, row T99). "):
         assert bullet.count(said) == 1, said
     assert "never refused before its run" not in bullet
-    assert bullet.endswith(", a late call's check order and the annotation.")
+    # the Tests clause, and with it the words below, moved to v1.821's sub-bullet (row T100)
+    moved = DESIGN.read_text(encoding="utf-8").split("\n## 8. Monitoring")[0].rstrip("\n").split("\n")[-1]
+    assert moved.count("; the docstrings; the spec, CHANGELOG and Status lines; from v1.819 (row T99, "
+                       "tests/test_harness_reserves_pins.py), another `RateLimited` raised after a caught "
+                       "refusal") == 1
+    assert ", a late call's check order and the annotation; from v1.821 (row T100, " in moved
     assert len(bullet.encode("utf-8")) <= 6_000 and bullet.isascii()
 
 
@@ -173,20 +178,21 @@ def test_the_changelog_and_the_status_line_hold_v1_819():
     # named test_the_changelog_ends_with_v1_819_and_the_status_line_leads_with_it until v1.820 (row DOC67), whose
     # CHANGELOG line follows it and whose Status clause leads
     # one further from the end from v1.820 (row DOC67), whose CHANGELOG line ends the file
-    line = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")[-2]
+    # one further from the end from v1.821 (row T100), whose CHANGELOG line ends the file
+    line = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")[-3]
     assert line.startswith("- v1.819 (2026-12-05): docs, code and tests (7, row T99, review iter-721 should-fix 1 to "
                            "3, nits 1 to 5). DESIGN 7 v1.818 says a call its reserving harness's refusals end is in no "
                            "`rate_limited_calls` count, ")
     assert line.endswith("; no behaviour, README transcript or evidence file changes.")
     assert len(line.encode("utf-8")) <= 600 and line.isascii()
     status = DESIGN.read_text(encoding="utf-8").split("\n")[2]
-    assert status.startswith("Status: v1.820, 2026-12-05 (v1.820, ")
+    assert status.startswith("Status: v1.821, 2026-12-05 (v1.821, ")
     assert status.count("(row DOC67); v1.819, docs, code and tests: DESIGN 7 v1.818 says a call its reserving "
                         "harness's refusals end is in no `rate_limited_calls` count and what a let-out refusal "
                         "leaves, and tests pin the identity check after a caught refusal and a reserving pair under a "
                         "ledger (row T99); v1.818, ") == 1
     assert status.count("; v1.") == 4 and "; v1.815, " not in status
-    assert status.endswith("(row BUDGET5); earlier versions are in CHANGELOG.md)")
+    assert status.endswith("(row T97); earlier versions are in CHANGELOG.md)")
 
 
 def test_the_lines_of_this_file_and_the_v1_818_file_are_at_most_120_columns():
