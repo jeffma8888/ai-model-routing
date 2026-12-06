@@ -29,7 +29,9 @@ EVIDENCE = ROOT / "evidence"
 LOCAL_ONLY = ("__pycache__", ".DS_Store")   # what importing a script and a file browser write; never committed
 EVIDENCE_FILES = 90  # 86 until v1.772 (row P2c2) added evidence/longtail-swe/registry.json, 87 until v1.775 (row P2d)
 # 88 until v1.822 (row E28a) added evidence/routerbench/rate_limits.py and rate-limits.json
-EVIDENCE_SHA256 = "f92e8102bd8426724f6d2385c4cf6d64201f21fb4f8368320ac56909db8e31ff"  # v1.832: about 11 seconds
+EVIDENCE_SHA256 = "0b28484c76fdae4a08fb235b342a57c21641508a2833ed9333fb6fd1571d3ec3"  # v1.833: numpy._core
+# f92e8102bd8426724f6d2385c4cf6d64201f21fb4f8368320ac56909db8e31ff from v1.832 until v1.833 (row CI39: the RouterBench
+# converter's find_class reads a listed numpy.core global through numpy._core);
 # aaecaf836d7b90e8ef10986f589da3219ce33f3fd7d10863d842b67d86feb6f8 from v1.827 until v1.832 (row E28d: RouterBench's
 # RESULTS.md gives its evaluate step about 11 seconds, as the `evidence` workflow reruns it);
 # 8e17ba76a3c72bf5a0983f7907c09754aa649af9d908e87f15e939de3698ddd2 from v1.825 until v1.827 (row DOC69a: rate_limits.py's
