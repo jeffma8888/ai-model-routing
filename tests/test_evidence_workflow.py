@@ -1430,7 +1430,7 @@ def test_the_workflow_installs_the_evidence_extra_and_reruns_the_routerbench_rat
     for phrase in ("`Regenerate` runs the 12.33 block's three lines after the Longtail-SWE ones, none a repeat, "
                    "about 40 seconds on Python 3.12",
                    "the `### RouterBench` block alone, by its 70 seconds (row E28d)",
-                   "the 12.7 RESULTS.md line before the block says the workflow reruns it"):
+                   "the 12.33 RESULTS.md line before the block says the workflow reruns it"):
         assert phrase in bullets[0], phrase
     assert section.split("\n").index(bullets[0]) == 1 + [line.startswith("- Longtail-SWE is rerun (v1.489, ")
                                                           for line in section.split("\n")].index(True)
@@ -1445,7 +1445,7 @@ def test_the_workflow_installs_the_evidence_extra_and_reruns_the_routerbench_rat
     spec = design.split("\n### 12.33 ", 1)[1].split("\n## ", 1)[0]  # 12.7's rate-limit bullet is 12.33's from v1.827
     assert spec.count("the `evidence` workflow reruns it from v1.825 (12.13)") == 1
     assert "does not run it yet" not in spec and "until row E28c" not in spec
-    # The RESULTS.md line before the block says the workflow reruns it (12.13, 12.7).
+    # The RESULTS.md line before the block says the workflow reruns it (12.13, 12.33).
     notes = (ROOT / ROUTERBENCH_NOTES).read_text(encoding="utf-8")
     limit = notes.split(f"\n## {ROUTERBENCH_LIMIT_HEADING}\n", 1)[1]
     before = limit.split("```bash", 1)[0].rstrip("\n").split("\n")[-1]

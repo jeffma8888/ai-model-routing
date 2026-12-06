@@ -1652,7 +1652,10 @@ RATE_LIMIT_VERSIONS = ("v1.822", "v1.823", "v1.824", "v1.825", "v1.826")
 RATE_LIMIT_STALE = ([OLD_PLACE + " " + v for v in RATE_LIMIT_VERSIONS] + [OLD_PLACE + ", " + v for v in RATE_LIMIT_VERSIONS]
                     + ["DESIGN " + OLD_PLACE + " and 12.8 v1.824", OLD_PLACE + " Rate limits bullet",
                        OLD_PLACE + " block", "and " + OLD_PLACE + " blocks", "DESIGN " + OLD_PLACE + "): each eval",
-                       "RESULTS.md` (" + OLD_PLACE + ") without", "under a request limit (DESIGN " + OLD_PLACE])
+                       "RESULTS.md` (" + OLD_PLACE + ") without", "under a request limit (DESIGN " + OLD_PLACE,
+                       # review iter-731 should-fix 1 and nit 2
+                       "rate-limit block (DESIGN " + OLD_PLACE + ")", "request limit` (v1.825, DESIGN " + OLD_PLACE + ")",
+                       "the " + OLD_PLACE + " RESULTS.md line", "reruns it (12.13, " + OLD_PLACE + ")"])
 
 
 def test_12_33_holds_the_two_rate_limit_bullets_of_12_7_word_for_word_and_12_7_neither():
@@ -1707,10 +1710,35 @@ def test_the_stale_forms_catch_each_old_reference():
                 "the " + OLD_PLACE + " block's three lines", "12.26 and " + OLD_PLACE + " blocks' install line",
                 "12.26 and " + OLD_PLACE + " blocks and the 12.27", "(`Executor.call`, DESIGN " + OLD_PLACE + "): each eval",
                 "RESULTS.md` (" + OLD_PLACE + ") without its install line",
-                "bullet, " + OLD_PLACE + " Rate limits bullet): the three"):
+                "bullet, " + OLD_PLACE + " Rate limits bullet): the three",
+                # review iter-731 should-fix 1 and nit 2
+                "the RouterBench rate-limit block (DESIGN " + OLD_PLACE + "), the one",
+                "`## Under a request limit` (v1.825, DESIGN " + OLD_PLACE + "),",
+                "and the " + OLD_PLACE + " RESULTS.md line before the block",
+                "says the workflow reruns it (12.13, " + OLD_PLACE + ")."):
         assert [stale for stale in RATE_LIMIT_STALE if stale in old], old
     # and none matches a reference that stays 12.7's
     for kept in ("`results.py`'s layout (" + OLD_PLACE + " v1.7)", "best single model (" + OLD_PLACE + "):",
                  "evidence/routerbench/results.py` (" + OLD_PLACE + ") is reused unchanged",
                  "(DESIGN " + OLD_PLACE + "), written before the script existed"):
         assert not [stale for stale in RATE_LIMIT_STALE if stale in kept], kept
+
+
+def test_the_changelog_ends_with_v1_827_and_the_status_line_leads_with_it():
+    # v1.827 (row DOC69a, review iter-731 should-fix 2): the CHANGELOG line under DOC24's 600 bytes, and the Status
+    # clause, which pushes v1.822's out
+    last = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")[-1]
+    assert last.startswith("- v1.827 (2026-12-06): docs and tests (12, 12.7, 12.13, 12.33, row DOC69a, review iter-729 "
+                           "nit 2). ")
+    assert ("DESIGN 12.7's rate-limit and rate-limit table bullets (v1.822 to v1.826) move word for word to 12.33, a "
+            "routing results subsection with 12.7's cap, which raises the `## 12.` total by 15,000 to 475,000;") in last
+    sizes = dict(measure(DESIGN.read_text(encoding="utf-8"))[1])
+    assert f"and is {sizes['12.7']:,} of its 15,000 bytes" in last
+    assert last.endswith(" No package module, results file, README byte or workflow changes.")
+    assert len(last.encode("utf-8")) <= 600 and last.isascii()
+    status = next(x for x in DESIGN.read_text(encoding="utf-8").split("\n") if x.startswith("Status: "))
+    assert status.startswith("Status: v1.827, 2026-12-06 (v1.827, docs and tests: DESIGN 12.7's two RouterBench "
+                             "rate-limit bullets move word for word to a new routing results subsection, 12.33, so "
+                             "12.7 has room (row DOC69a); v1.826, ")
+    assert status.endswith("(row T101); earlier versions are in CHANGELOG.md)")
+    assert status.count("; v1.") == 4 and "; v1.822, " not in status
