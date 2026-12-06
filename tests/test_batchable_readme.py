@@ -235,15 +235,15 @@ def test_design_5_2_states_v1_771_after_v1_762s_readme_bullet_and_the_changelog_
         assert mine.count(kept) == 1, kept
     assert mine.isascii() and len(mine.encode("utf-8")) <= 6_000
     changelog = read("CHANGELOG.md").rstrip("\n").splitlines()
-    assert changelog[-62].startswith("- v1.771 (2026-12-02): spec, docs and tests (5.2, row BATCH1g, the last part of "
+    assert changelog[-63].startswith("- v1.771 (2026-12-02): spec, docs and tests (5.2, row BATCH1g, the last part of "
                                     "BATCH1). README's production section gains one paragraph, ")
-    assert changelog[-62].endswith(" Every README transcript and evidence file keeps its bytes.")
-    assert changelog[-62].isascii() and len(changelog[-62].encode("utf-8")) <= 600
+    assert changelog[-63].endswith(" Every README transcript and evidence file keeps its bytes.")
+    assert changelog[-63].isascii() and len(changelog[-63].encode("utf-8")) <= 600
     assert sum(line.startswith("- v1.771 ") for line in changelog) == 1
     status = design.splitlines()[2]
     # from v1.772 (row P2c2) its clause was second, right after v1.772's, and from v1.775 (row P2d) it ended the line,
     # v1.770's having left it; from v1.776 (row PRICE2b) it is in CHANGELOG.md alone, so v1.772's ended the line
-    assert status.startswith("Status: v1.832, 2026-12-06 (v1.832, ")
+    assert status.startswith("Status: v1.833, 2026-12-06 (v1.833, ")
     assert "; v1.771, " not in status and "(row BATCH1g)" not in status
-    assert status.endswith("(row DOC69b); earlier versions are in CHANGELOG.md)")
+    assert status.endswith("(row DOC69c); earlier versions are in CHANGELOG.md)")
     assert status.isascii()

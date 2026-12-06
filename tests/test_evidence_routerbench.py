@@ -15,6 +15,8 @@ import math
 import os
 import pickle
 import pickletools
+import sys
+import types
 from pathlib import Path
 
 import pytest
@@ -198,6 +200,120 @@ def test_persistent_ids_are_refused(cv):
     pickletools.dis(blob, out=io.StringIO())
     with pytest.raises(pickle.UnpicklingError):
         cv.restricted_load(io.BytesIO(blob))
+
+
+# NumPy's moved core (DESIGN 12.6 v1.833, row CI39) ---------------------------
+
+CORE_PAIRS = [("numpy.core.multiarray", "_reconstruct"), ("numpy.core.numeric", "_frombuffer")]
+
+
+def global_blob(module, name):
+    """A protocol 2 pickle that is just one GLOBAL opcode: loading it returns what find_class resolves."""
+    return b"\x80\x02c" + f"{module}\n{name}\n".encode() + b"."
+
+
+def fake_numpy(monkeypatch, moved=True, old=True):
+    """Fake numpy modules in sys.modules (monkeypatch restores the real ones): `numpy._core.<m>` and `numpy.core.<m>`
+    each hold, for every listed pair and for `scalar`, a distinct marker naming its own path, and a module left out is
+    None, which makes its import raise ModuleNotFoundError, as a NumPy without it does."""
+    package = types.ModuleType("numpy")
+    package.__path__ = []
+    monkeypatch.setitem(sys.modules, "numpy", package)
+    for root, present in (("numpy._core", moved), ("numpy.core", old)):
+        if not present:
+            monkeypatch.setitem(sys.modules, root, None)
+            for sub in ("multiarray", "numeric"):
+                monkeypatch.setitem(sys.modules, f"{root}.{sub}", None)
+            continue
+        parent = types.ModuleType(root)
+        parent.__path__ = []
+        monkeypatch.setitem(sys.modules, root, parent)
+        for sub in ("multiarray", "numeric"):
+            module = types.ModuleType(f"{root}.{sub}")
+            for name in ("_reconstruct", "_frombuffer", "scalar"):
+                setattr(module, name, f"{root}.{sub}.{name}")
+            monkeypatch.setitem(sys.modules, f"{root}.{sub}", module)
+
+
+@pytest.mark.parametrize("module,name", CORE_PAIRS)
+def test_a_listed_numpy_core_global_resolves_through_numpy_core_moved(cv, monkeypatch, module, name):
+    # v1.833 (row CI39): with no numpy.core at all, the listed name is read through numpy._core
+    fake_numpy(monkeypatch, moved=True, old=False)
+    moved = "numpy._core." + module[len("numpy.core."):]
+    assert cv.restricted_load(io.BytesIO(global_blob(module, name))) == f"{moved}.{name}"
+
+
+@pytest.mark.parametrize("module,name", CORE_PAIRS)
+def test_numpy_core_moved_wins_when_both_import(cv, monkeypatch, module, name):
+    # v1.833: a NumPy 2 keeps the deprecated numpy.core beside numpy._core; the moved name is read, not the old one
+    fake_numpy(monkeypatch, moved=True, old=True)
+    moved = "numpy._core." + module[len("numpy.core."):]
+    assert cv.restricted_load(io.BytesIO(global_blob(module, name))) == f"{moved}.{name}"
+
+
+@pytest.mark.parametrize("module,name", CORE_PAIRS)
+def test_a_numpy_with_no_moved_core_reads_the_name_as_written(cv, monkeypatch, module, name):
+    # v1.833: only a ModuleNotFoundError for numpy._core.<m> falls back to the name as the file writes it
+    fake_numpy(monkeypatch, moved=False, old=True)
+    assert cv.restricted_load(io.BytesIO(global_blob(module, name))) == f"{module}.{name}"
+
+
+def test_neither_core_is_a_value_error_naming_the_file(cv, monkeypatch, tmp_path):
+    fake_numpy(monkeypatch, moved=False, old=False)
+    path = tmp_path / "core.pkl"
+    path.write_bytes(global_blob("numpy.core.numeric", "_frombuffer"))
+    with pytest.raises(ValueError, match="core.pkl does not unpickle: ModuleNotFoundError"):
+        cv.load_frame(path)
+
+
+@pytest.mark.parametrize("module,name", [
+    ("numpy._core.numeric", "_frombuffer"), ("numpy._core.multiarray", "_reconstruct"),
+    ("numpy._core.multiarray", "scalar"), ("numpy.core.multiarray", "scalar")])
+def test_the_redirect_reaches_no_name_the_list_lacks(cv, monkeypatch, module, name):
+    # v1.833: the list is checked as the file writes the name, before any redirect, so a numpy._core name in a pickle
+    # and a numpy.core name off the list are refused even when the fake modules hold them
+    fake_numpy(monkeypatch, moved=True, old=True)
+    with pytest.raises(pickle.UnpicklingError, match=f"refused global {module}.{name}".replace(".", r"\.")):
+        cv.restricted_load(io.BytesIO(global_blob(module, name)))
+    assert set(cv.ALLOWED_GLOBALS) == PINNED_GLOBALS
+
+
+def test_design_12_6_states_the_moved_core():
+    # v1.833 (row CI39): the bullet, its two release-note pages, the choice and the measured matrix
+    design = (Path(__file__).resolve().parents[1] / "DESIGN.md").read_text(encoding="utf-8")
+    section = design.split("\n### 12.6 ", 1)[1].split("\n### ", 1)[0]
+    bullets = [line for line in section.split("\n") if line.startswith("- NumPy's moved core (v1.833, row CI39): ")]
+    assert len(bullets) == 1
+    bullet = bullets[0]
+    for phrase in ("NumPy 2.0.0 renamed `numpy.core` to `numpy._core`, and reading a name through `numpy.core` gives a "
+                   "`DeprecationWarning` (https://numpy.org/doc/stable/release/2.0.0-notes.html, gh-24634);",
+                   "https://numpy.org/doc/stable/release/2.5.0-notes.html",
+                   "So, after the list check, `find_class` resolves a `numpy.core.<m>` pair through `numpy._core.<m>`, "
+                   "the same name, and as written only when that import raises `ModuleNotFoundError`",
+                   "`ALLOWED_GLOBALS` keeps the 11 pairs as the file references them, so a `numpy._core.<m>` name in a "
+                   "pickle is still refused",
+                   "(sha256 `d76ab44ea67f630f985809eb7c539f7fa276176c15a23874ea70b95afffff8b9`)",
+                   "Bounding numpy in the `evidence` extra was the other way; it is not taken,"):
+        assert bullet.count(phrase) == 1, phrase
+    lines = section.split("\n")
+    assert lines[lines.index(bullet) - 1].startswith("- `RestrictedUnpickler(pickle.Unpickler)`, ")
+
+
+def test_the_changelog_ends_with_v1_833_and_the_status_line_leads_with_it():
+    # v1.833 (row CI39): the CHANGELOG line under DOC24's 600 bytes, and the Status clause, which pushes v1.828's out
+    root = Path(__file__).resolve().parents[1]
+    last = (root / "CHANGELOG.md").read_text(encoding="utf-8").rstrip("\n").split("\n")[-1]
+    assert last.startswith("- v1.833 (2026-12-06): spec, code and tests (12.6, row CI39). ")
+    assert ("The RouterBench converter's `find_class` resolves a listed `numpy.core.<m>` global through "
+            "`numpy._core.<m>`, NumPy 2.0's name for it, and as written only on a `ModuleNotFoundError`,") in last
+    assert last.endswith(" No package module, workflow, README byte or results file changes.")
+    assert len(last.encode("utf-8")) <= 600 and last.isascii()
+    status = next(x for x in (root / "DESIGN.md").read_text(encoding="utf-8").split("\n") if x.startswith("Status: "))
+    assert status.startswith("Status: v1.833, 2026-12-06 (v1.833, spec, code and tests: the RouterBench converter's "
+                             "restricted unpickler resolves a listed `numpy.core` global through `numpy._core`, so a "
+                             "NumPy without `numpy.core` still reads the pinned file (row CI39); v1.832, ")
+    assert status.endswith("(row DOC69c); earlier versions are in CHANGELOG.md)")
+    assert status.count("; v1.") == 4 and "; v1.828, " not in status
 
 
 # Model IDs ---------------------------------------------------------------

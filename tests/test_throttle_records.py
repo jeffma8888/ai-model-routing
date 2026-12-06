@@ -448,11 +448,12 @@ def test_the_changelog_holds_v1_814_and_its_clause_left_the_status_line():
     # one further from the end from v1.830 (row T102), whose CHANGELOG line ends the file
     # one further from the end from v1.831 (row T103), whose CHANGELOG line ends the file
     # one further from the end from v1.832 (row E28d), whose CHANGELOG line ends the file
-    line = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")[-19]
+    # one further from the end from v1.833 (row CI39), whose CHANGELOG line ends the file
+    line = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")[-20]
     assert line.startswith("- v1.814 (2026-12-05): spec, code and tests (7, 8.1, row BUDGET4, part BUDGET4b). ")
     assert "writes one throttle record" in line and line.isascii()
     status = DESIGN.read_text(encoding="utf-8").split("\n")[2]
-    assert status.startswith("Status: v1.832, 2026-12-06 (v1.832, ")
+    assert status.startswith("Status: v1.833, 2026-12-06 (v1.833, ")
     assert "; v1.814, " not in status and "a fifth record kind every log reader drops" not in status  # from v1.819
     assert status.count("; v1.") == 4 and "; v1.810, " not in status
-    assert status.endswith("(row DOC69b); earlier versions are in CHANGELOG.md)")
+    assert status.endswith("(row DOC69c); earlier versions are in CHANGELOG.md)")

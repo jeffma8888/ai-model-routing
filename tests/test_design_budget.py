@@ -1779,7 +1779,8 @@ def test_the_changelog_holds_v1_827_and_its_clause_left_the_status_line():
     # one further from the end from v1.830 (row T102), whose CHANGELOG line ends the file
     # one further from the end from v1.831 (row T103), whose CHANGELOG line ends the file
     # one further from the end from v1.832 (row E28d), whose CHANGELOG line ends the file
-    last = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")[-6]
+    # one further from the end from v1.833 (row CI39), whose CHANGELOG line ends the file
+    last = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")[-7]
     assert last.startswith("- v1.827 (2026-12-06): docs and tests (12, 12.7, 12.13, 12.33, row DOC69a, review iter-729 "
                            "nit 2). ")
     assert ("DESIGN 12.7's rate-limit and rate-limit table bullets (v1.822 to v1.826) move word for word to 12.33, a "
@@ -1789,10 +1790,10 @@ def test_the_changelog_holds_v1_827_and_its_clause_left_the_status_line():
     assert last.endswith(" No package module, results file, README byte or workflow changes.")
     assert len(last.encode("utf-8")) <= 600 and last.isascii()
     status = next(x for x in DESIGN.read_text(encoding="utf-8").split("\n") if x.startswith("Status: "))
-    assert status.startswith("Status: v1.832, 2026-12-06 (v1.832, ")
+    assert status.startswith("Status: v1.833, 2026-12-06 (v1.833, ")
     # from v1.832 (row E28d), whose clause leads the line, v1.827's has left it and v1.828's ends it
     assert "; v1.827, " not in status and "two RouterBench rate-limit bullets move word for word" not in status
-    assert status.endswith("(row DOC69b); earlier versions are in CHANGELOG.md)")
+    assert status.endswith("(row DOC69c); earlier versions are in CHANGELOG.md)")
     assert status.count("; v1.") == 4 and "; v1.822, " not in status and "; v1.826, " not in status
 
 
@@ -1904,13 +1905,16 @@ def test_the_repeated_line_stale_forms_catch_each_old_reference():
         assert not [stale for stale in REPEATED_LINE_STALE if stale in kept], kept
 
 
-def test_the_changelog_holds_v1_828_and_the_status_line_keeps_its_clause():
+def test_the_changelog_holds_v1_828_and_its_clause_left_the_status_line():
     # v1.828 (row DOC69b): the CHANGELOG line under DOC24's 600 bytes, and the Status clause, which pushed v1.823's
-    # out; from v1.829 (row DOC69c) v1.829's line ends the file and its clause leads
+    # out; from v1.829 (row DOC69c) v1.829's line ends the file and its clause leads; named
+    # test_the_changelog_holds_v1_828_and_the_status_line_keeps_its_clause until v1.833 (row CI39), whose clause
+    # pushed v1.828's out of the line
     # one further from the end from v1.830 (row T102), whose CHANGELOG line ends the file
     # one further from the end from v1.831 (row T103), whose CHANGELOG line ends the file
     # one further from the end from v1.832 (row E28d), whose CHANGELOG line ends the file
-    last = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")[-5]
+    # one further from the end from v1.833 (row CI39), whose CHANGELOG line ends the file
+    last = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")[-6]
     assert last.startswith("- v1.828 (2026-12-06): docs and tests (12, 12.13, 12.34, row DOC69b, review iter-729 "
                            "nit 2). ")
     assert ("DESIGN 12.13's repeated-line bullet (v1.215 to v1.827) moves to 12.34, a workflow subsection with 12.13's "
@@ -1920,12 +1924,10 @@ def test_the_changelog_holds_v1_828_and_the_status_line_keeps_its_clause():
     assert last.endswith(" No package module, results file or README byte changes.")
     assert len(last.encode("utf-8")) <= 600 and last.isascii()
     status = next(x for x in DESIGN.read_text(encoding="utf-8").split("\n") if x.startswith("Status: "))
-    assert status.startswith("Status: v1.832, 2026-12-06 (v1.832, ")
-    assert status.count("; v1.828, docs and tests: DESIGN 12.13's repeated-line bullet moves to a new workflow "
-                        "subsection, 12.34, word for word but for the section its quoted comment sentence names, so "
-                        "12.13 has room (row DOC69b); earlier versions are in CHANGELOG.md)") == 1
-    # from v1.832 (row E28d), whose clause pushed v1.827's off the line, v1.828's ends it
-    assert status.endswith("(row DOC69b); earlier versions are in CHANGELOG.md)")
+    assert status.startswith("Status: v1.833, 2026-12-06 (v1.833, ")
+    # from v1.833 (row CI39), whose clause pushed v1.828's off the line, v1.829's ends it
+    assert "; v1.828, " not in status and "12.13 has room (row DOC69b)" not in status
+    assert status.endswith("12.8 has room (row DOC69c); earlier versions are in CHANGELOG.md)")
     assert status.count("; v1.") == 4 and "; v1.823, " not in status
 
 
@@ -2033,7 +2035,8 @@ def test_the_changelog_holds_v1_829_and_the_status_line_keeps_its_clause():
     # one further from the end from v1.830 (row T102), whose CHANGELOG line ends the file
     # one further from the end from v1.831 (row T103), whose CHANGELOG line ends the file
     # one further from the end from v1.832 (row E28d), whose CHANGELOG line ends the file
-    last = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")[-4]
+    # one further from the end from v1.833 (row CI39), whose CHANGELOG line ends the file
+    last = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")[-5]
     assert last.startswith("- v1.829 (2026-12-06): docs and tests (12, 12.8, 12.35, row DOC69c, review iter-729 "
                            "nit 2). ")
     assert ("DESIGN 12.8's Results at a glance bullet (v1.23 to v1.828) moves word for word to 12.35, a README evidence "
@@ -2047,8 +2050,10 @@ def test_the_changelog_holds_v1_829_and_the_status_line_keeps_its_clause():
     assert last.endswith(" No package module, results file or README byte changes.")
     assert len(last.encode("utf-8")) <= 600 and last.isascii()
     status = next(x for x in text.split("\n") if x.startswith("Status: "))
-    assert status.startswith("Status: v1.832, 2026-12-06 (v1.832, ")
+    assert status.startswith("Status: v1.833, 2026-12-06 (v1.833, ")
+    # from v1.833 (row CI39), whose clause pushed v1.828's off the line, v1.829's clause ends it
     assert status.count("; v1.829, docs and tests: DESIGN 12.8's Results at a glance bullet moves word for word to a "
-                        "new README evidence subsection, 12.35, so 12.8 has room (row DOC69c); v1.828, ") == 1
-    assert status.endswith("(row DOC69b); earlier versions are in CHANGELOG.md)")
-    assert status.count("; v1.") == 4 and "; v1.824, " not in status
+                        "new README evidence subsection, 12.35, so 12.8 has room (row DOC69c); earlier versions are "
+                        "in CHANGELOG.md)") == 1
+    assert status.endswith("(row DOC69c); earlier versions are in CHANGELOG.md)")
+    assert status.count("; v1.") == 4 and "; v1.824, " not in status and "; v1.828, " not in status
