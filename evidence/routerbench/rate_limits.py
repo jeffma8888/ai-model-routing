@@ -2,6 +2,7 @@
 
 Usage:
   python evidence/routerbench/rate_limits.py --matrix routerbench-matrix.jsonl --out rate-limits.json
+  python evidence/routerbench/rate_limits.py --table rate-limits.json
 
 ``--matrix`` is the outcome matrix that ``evidence/routerbench/convert.py`` writes (DESIGN 12.6). For each
 bar and flavor of ``results.json`` and the one seed ``SEED``, each eval is routed on its calibration half as
@@ -10,8 +11,8 @@ through ``Executor.call`` in one shuffled order, call ``i`` at ``i / RATE_PER_S`
 provider answers every call and no check rejects an answer, so only the limiter moves a call down its route; each
 answer is scored afterwards by the matrix's recorded correctness and cost of the model that gave it. The
 unlimited replay is run first, and then one replay with every model's ``rpm_limit`` at each share of
-``SHARES`` of the most requests the unlimited replay sent it in any ``WINDOW_S`` window. Standard library and
-the ``model_routing`` package only.
+``SHARES`` of the most requests the unlimited replay sent it in any ``WINDOW_S`` window; ``--table`` prints
+the table RESULTS.md shows (v1.824). Standard library and the ``model_routing`` package only.
 """
 
 from __future__ import annotations
@@ -22,9 +23,8 @@ import math
 import random
 import sys
 from collections import deque
-from pathlib import Path
-
 from dataclasses import dataclass
+from pathlib import Path
 
 from model_routing import (Completion, Executor, Model, RateLimited, RateLimiter, Registry, Router, Stats, Task,
                            load_outcomes, split_items)
@@ -39,6 +39,8 @@ MAX_FALLBACKS = 2
 RATE_PER_S = 10
 WINDOW_S = 60.0
 SHARES = (1.0, 0.5, 0.25)
+TABLE_COLUMNS = ("bar", "flavor", "limit_share", "success", "answered_success", "cost_usd", "moved_share",
+                 "refused_share")
 SOURCE = {
     "dataset": "https://huggingface.co/datasets/withmartian/routerbench",
     "file": "routerbench_0shot.pkl",
@@ -187,12 +189,51 @@ def run(outcomes, bars=BARS, flavors=FLAVORS, shares=SHARES, seed=SEED) -> dict:
             "held_out_calls": held_total, "rows": rows}
 
 
+def _layout(headers, rows) -> list:
+    """``results.py``'s layout (12.7 v1.7): a header, a dash row, columns two spaces apart, trailing spaces
+    stripped."""
+    cells = [[str(c) for c in row] for row in [headers] + rows]
+    widths = [max(len(row[i]) for row in cells) for i in range(len(headers))]
+    lines = ["  ".join(cell.ljust(w) for cell, w in zip(row, widths)).rstrip() for row in cells]
+    lines.insert(1, "  ".join("-" * w for w in widths))
+    return lines
+
+
+def table(result) -> str:
+    """The replay's table (v1.824): one row per entry of ``result["rows"]`` in file order. ``answered_success`` is
+    the row's correct answers, ``round(success * held_out_calls)``, over the calls not refused whole (``-`` when
+    every call was refused), beside ``success``, which counts a refused call wrong; rates to 3 decimals, cost to
+    4, ``-`` for a ``null`` ``limit_share``. ``ValueError`` when ``result`` is no object or lacks a key."""
+    if not isinstance(result, dict):
+        raise ValueError(f"expected a JSON object, got {type(result).__name__}")
+    for key in ("held_out_calls", "rows"):
+        if key not in result:
+            raise ValueError(f"result has no {key!r} key")
+    calls, out = result["held_out_calls"], []
+    for row in result["rows"]:
+        answered = calls - row["calls_refused"]
+        share = "-" if row["limit_share"] is None else str(row["limit_share"])
+        kept = "-" if answered == 0 else f"{round(row['success'] * calls) / answered:.3f}"
+        out.append([str(row["bar"]), row["flavor"], share, f"{row['success']:.3f}", kept, f"{row['cost_usd']:.4f}",
+                    f"{row['moved_share']:.3f}", f"{row['refused_share']:.3f}"])
+    return "\n".join(_layout(list(TABLE_COLUMNS), out))
+
+
 def main(argv=None) -> int:
     parser = argparse.ArgumentParser(prog="rate_limits.py", description="RouterBench under a request limit")
-    parser.add_argument("--matrix", required=True, help="the outcome matrix convert.py writes")
-    parser.add_argument("--out", required=True, help="results file to write")
+    parser.add_argument("--matrix", help="the outcome matrix convert.py writes")
+    parser.add_argument("--out", help="results file to write")
+    parser.add_argument("--table", help="a results file to print the table of (v1.824)")
     args = parser.parse_args(argv)
+    if args.table is not None and (args.matrix is not None or args.out is not None):
+        parser.error("--table takes no --matrix or --out")
+    if args.table is None and (args.matrix is None or args.out is None):
+        parser.error("--matrix and --out are both needed, or --table alone")
     try:
+        if args.table is not None:
+            text = table(json.loads(Path(args.table).read_text(encoding="utf-8")))
+            print(text)
+            return 0
         text = json.dumps(run(load_outcomes(args.matrix)), indent=2) + "\n"
         out = Path(args.out)
         part = out.with_name(out.name + ".part")

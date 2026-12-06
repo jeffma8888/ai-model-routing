@@ -765,6 +765,8 @@ Held-out success is the share of held-out prompts answered correctly over all ev
 | Best model on the calibration half, per eval | 0.819 | 25.0029 |
 | Cheapest model on the calibration half, per eval | 0.276 | 0.4662 |
 
+Under a request limit, one seed's replay through the executor at half of each model's peak drops bar 0.8 `cost_effective` from 0.814 to 0.549 held-out success, with 27.6% of calls refused whole ([RESULTS.md](evidence/routerbench/RESULTS.md#under-a-request-limit)).
+
 Reading it:
 
 - `cost_effective` buys the cheapest model that clears the bar on each eval, not the best answer. At the lower bars it gives up held-out success for a large cut in cost; as the bar rises, fewer evals clear it, the router falls back to the best available model on the rest, and its cost approaches that of the best single model

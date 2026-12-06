@@ -72,3 +72,63 @@ The evaluate step takes about 70 seconds on one laptop core and its output is ab
 python evidence/routerbench/convert.py --out routerbench-matrix-p075.jsonl --pass-score 0.75
 model-routing evaluate --outcomes routerbench-matrix-p075.jsonl --bar 0.8 --seeds 50
 ```
+
+## Under a request limit
+
+[rate-limits.json](rate-limits.json) replays one seed (0) of the held-out prompts, 13,992 calls over the 65 evals, through the library's executor (`Executor.call`, DESIGN 12.7): each eval is routed on its calibration half as above, with up to 2 fallbacks, and the calls go in one shuffled order, one every 0.1 seconds on a fake clock, through one rate limiter with a 60-second window that every eval shares. Every answer is accepted, so only the limiter moves a call down its route. The unlimited replay runs first; then every model's requests-per-minute limit (`rpm_limit`) is set to 100%, 50% and 25% of the most calls the unlimited replay sent it in any window, rounded down and at least 1.
+
+`limit_share` is that share (`-` for the unlimited replay); `success` is the share of all calls answered right, a call refused whole (every entry of its route refused) counted wrong at no cost; `answered_success` is the share right among the calls answered; `cost_usd` is the recorded cost of the answered calls; `moved_share` is the share answered by a fallback and `refused_share` the share refused whole.
+
+```text
+$ python evidence/routerbench/rate_limits.py --table evidence/routerbench/rate-limits.json
+bar  flavor          limit_share  success  answered_success  cost_usd  moved_share  refused_share
+---  --------------  -----------  -------  ----------------  --------  -----------  -------------
+0.6  cost_effective  -            0.733    0.733             7.8755    0.000        0.000
+0.6  cost_effective  1.0          0.733    0.733             7.8755    0.000        0.000
+0.6  cost_effective  0.5          0.631    0.706             10.3408   0.367        0.107
+0.6  cost_effective  0.25         0.534    0.685             10.1614   0.526        0.220
+0.6  cost_blind      -            0.824    0.824             25.4002   0.000        0.000
+0.6  cost_blind      1.0          0.824    0.824             25.4002   0.000        0.000
+0.6  cost_blind      0.5          0.709    0.783             15.0090   0.401        0.094
+0.6  cost_blind      0.25         0.649    0.758             9.7722    0.599        0.145
+0.7  cost_effective  -            0.760    0.760             12.0435   0.000        0.000
+0.7  cost_effective  1.0          0.760    0.760             12.0435   0.000        0.000
+0.7  cost_effective  0.5          0.495    0.746             7.8283    0.227        0.337
+0.7  cost_effective  0.25         0.316    0.736             4.9648    0.218        0.570
+0.7  cost_blind      -            0.824    0.824             25.4002   0.000        0.000
+0.7  cost_blind      1.0          0.824    0.824             25.4002   0.000        0.000
+0.7  cost_blind      0.5          0.688    0.769             15.4080   0.389        0.105
+0.7  cost_blind      0.25         0.618    0.735             10.4888   0.584        0.160
+0.8  cost_effective  -            0.814    0.814             24.0217   0.000        0.000
+0.8  cost_effective  1.0          0.814    0.814             24.0217   0.000        0.000
+0.8  cost_effective  0.5          0.549    0.757             15.4531   0.231        0.276
+0.8  cost_effective  0.25         0.395    0.712             11.1349   0.306        0.445
+0.8  cost_blind      -            0.824    0.824             25.4002   0.000        0.000
+0.8  cost_blind      1.0          0.824    0.824             25.4002   0.000        0.000
+0.8  cost_blind      0.5          0.587    0.764             15.2324   0.264        0.232
+0.8  cost_blind      0.25         0.463    0.719             10.1284   0.388        0.356
+0.9  cost_effective  -            0.824    0.824             25.3705   0.000        0.000
+0.9  cost_effective  1.0          0.824    0.824             25.3705   0.000        0.000
+0.9  cost_effective  0.5          0.704    0.751             15.1055   0.430        0.062
+0.9  cost_effective  0.25         0.644    0.709             10.0593   0.650        0.092
+0.9  cost_blind      -            0.824    0.824             25.4002   0.000        0.000
+0.9  cost_blind      1.0          0.824    0.824             25.4002   0.000        0.000
+0.9  cost_blind      0.5          0.701    0.751             15.4640   0.429        0.067
+0.9  cost_blind      0.25         0.638    0.711             10.5597   0.641        0.103
+```
+
+- The 100% rows are the unlimited ones: a limit at each model's peak moves no call, and the script raises an error if one does. The unlimited rows are `evaluate`'s routed success and cost at seed 0, so they differ from the 50-seed means above (`cost_blind` 0.824 here, 0.819 there)
+- At 50%, bar 0.8 `cost_effective` falls from 0.814 to 0.549, with 23.1% of calls moved and 27.6% refused whole; the lowest `success` at 25% is 0.316 (bar 0.7 `cost_effective`, 57.0% refused whole)
+- `success` is a floor, since a caller would queue or retry a refused call; over the answered calls alone the lowest is 0.685 (bar 0.6 `cost_effective` at 25%)
+- Each limit is sized to the calls the unlimited replay sent the model, the first entries of its routes, with no room for calls moved to it. The shuffled stream makes each peak nearly steady load: a 60-second window holds 600 calls and `openai/gpt-4-1106-preview`'s peak under `cost_blind` is 597, so the 50% rows halve steady demand rather than clip a burst
+- A model the unlimited replay never called gets no limit, while one that led only a few calls gets almost none: under `cost_blind`, `openai/gpt-3.5-turbo-1106` has a peak of 7, so limits of 3 and 1
+- One seed gives both the split and the order, so no row has a spread across seeds
+
+Regenerate (the `evidence` workflow does not run this replay yet):
+
+```bash
+python -m pip install -e ".[evidence]"
+python evidence/routerbench/convert.py --out routerbench-matrix.jsonl
+python evidence/routerbench/rate_limits.py --matrix routerbench-matrix.jsonl --out evidence/routerbench/rate-limits.json
+python evidence/routerbench/rate_limits.py --table evidence/routerbench/rate-limits.json
+```
