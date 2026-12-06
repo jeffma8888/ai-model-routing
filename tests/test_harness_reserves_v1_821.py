@@ -160,20 +160,21 @@ def test_the_changelog_and_the_status_line_hold_v1_821():
     # named test_the_changelog_ends_with_v1_821_and_the_status_line_leads_with_it until v1.822 (row E28a), whose
     # CHANGELOG line follows it and whose Status clause leads
     # one further from the end from v1.822 (row E28a), whose CHANGELOG line ends the file
-    line = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")[-2]
+    # one further from the end from v1.823 (row T101), whose CHANGELOG line ends the file
+    line = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")[-3]
     assert line.startswith("- v1.821 (2026-12-05): docs and tests (7, 8.3, row T100, review iter-722 nits 1 to 7). "
                            "DESIGN 7 v1.818 cites v1.681 beside v1.678 for a let-out refusal's settled hold, ")
     assert line.endswith("8.3 v1.815 points to a call a reserving harness's refusals end. No package module, README "
                          "transcript or evidence file changes.")
     assert len(line.encode("utf-8")) <= 600 and line.isascii()
     status = _design().split("\n")[2]
-    assert status.startswith("Status: v1.822, 2026-12-05 (v1.822, ")
+    assert status.startswith("Status: v1.823, 2026-12-05 (v1.823, ")
     assert status.count("(row E28a); v1.821, docs and tests: DESIGN 7 v1.818 cites v1.681 for a "
                              "let-out refusal's hold, says where a late refusal's move shows and what the docstrings "
                              "say, and moves its tests to a sub-bullet of their own, and 8.3 points to a call a "
                              "reserving harness's refusals end (row T100); v1.820, ") == 1
     assert status.count("; v1.") == 4 and "; v1.817, " not in status
-    assert status.endswith("(row BUDGET6); earlier versions are in CHANGELOG.md)")
+    assert status.endswith("(row T99); earlier versions are in CHANGELOG.md)")
 
 
 def test_the_lines_of_this_file_are_at_most_120_columns():

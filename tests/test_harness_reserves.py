@@ -352,26 +352,27 @@ def test_design_7_holds_v1_818_and_v1_799_points_to_it():
     assert len(bullet.encode("utf-8")) <= 6_000 and bullet.isascii() and b799.isascii()
 
 
-def test_the_changelog_and_the_status_line_hold_v1_818():
+def test_the_changelog_holds_v1_818_and_its_clause_left_the_status_line():
+    # named test_the_changelog_and_the_status_line_hold_v1_818 until v1.823 (row T101), whose clause pushed
+    # v1.818's out of the line
     # one further from the end from v1.820 (row DOC67), whose CHANGELOG line ends the file
     # named test_the_changelog_ends_with_v1_818_and_the_status_line_leads_with_it until v1.819 (row T99), whose
     # CHANGELOG line follows it and whose Status clause leads
     # one further from the end from v1.819 (row T99), whose CHANGELOG line ends the file
     # one further from the end from v1.821 (row T100), whose CHANGELOG line ends the file
     # one further from the end from v1.822 (row E28a), whose CHANGELOG line ends the file
-    line = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")[-5]
+    # one further from the end from v1.823 (row T101), whose CHANGELOG line ends the file
+    line = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")[-6]
     assert line.startswith("- v1.818 (2026-12-05): spec, code and tests (7, row BUDGET6, review iter-693 should-fix "
                            "3). With a keyword-only `harness_reserves=True`, ")
     assert "in place of the pair's own `reserve_all`" in line
     assert len(line.encode("utf-8")) <= 600 and line.isascii()
     status = DESIGN.read_text(encoding="utf-8").split("\n")[2]
-    assert status.startswith("Status: v1.822, 2026-12-05 (v1.822, ")
-    assert status.count("(row T99); v1.818, spec, code and tests: `.call_pair` and `.call_delegated` take "
-                        "`harness_reserves`, and with it True the harness reserves each side call it makes through a "
-                        "fourth argument in place of the pair's own reservation (row BUDGET6); earlier versions are "
-                        "in CHANGELOG.md)") == 1  # the line's last from v1.822 (row E28a)
+    assert status.startswith("Status: v1.823, 2026-12-05 (v1.823, ")
+    # its clause was the line's last from v1.822 (row E28a) and left it at v1.823 (row T101)
+    assert "; v1.818, " not in status and "(row BUDGET6)" not in status
     assert status.count("; v1.") == 4 and "; v1.817, " not in status
-    assert status.endswith("(row BUDGET6); earlier versions are in CHANGELOG.md)")
+    assert status.endswith("(row T99); earlier versions are in CHANGELOG.md)")
 
 
 def test_the_lines_of_this_file_are_at_most_120_columns():
