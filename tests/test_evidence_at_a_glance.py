@@ -1,4 +1,4 @@
-"""v1.23 README evidence at a glance (DESIGN 12.8), written before the README list.
+"""v1.23 README evidence at a glance (DESIGN 12.35), written before the README list.
 
 The README evidence section opens with a short list, one bullet per subsection. Every
 number and model ID in it is built here from the committed results files (four since v1.28,
@@ -60,7 +60,7 @@ def committed():
 
 
 def anchor(heading):
-    """GitHub's anchor for a heading (DESIGN 12.8, v1.23)."""
+    """GitHub's anchor for a heading (DESIGN 12.35, v1.23)."""
     return "#" + re.sub(r"[^\w\- ]", "", heading.lower()).replace(" ", "-")
 
 
@@ -402,7 +402,7 @@ BULLETS = {"RouterBench": routerbench_bullet, "AutoBench": autobench_bullet,
 
 
 def glance(files):
-    """The list the README evidence section opens with (DESIGN 12.8, v1.23)."""
+    """The list the README evidence section opens with (DESIGN 12.35, v1.23)."""
     return "\n".join([LEAD, ""] + [BULLETS[name](files[name]) for name in FILES]) + "\n"
 
 
@@ -989,7 +989,8 @@ def notes():
 
 def test_design_specifies_the_delegation_pointer():
     text = DESIGN.read_text(encoding="utf-8")
-    section = text.split("\n### 12.8 ", 1)[1].split("\n### ", 1)[0]
+    # v1.829 (row DOC69c): the Results at a glance bullet is 12.35's, the last subsection of 12
+    section = text.split("\n### 12.35 ", 1)[1].split("\n## ", 1)[0].split("\n### ", 1)[0]
     # v1.390 (row DOC21o): the research-note bullets, this one among them, are 12.22; from v1.461
     # (row DOC38c) this one is 13.16.
     notes = text.split("\n### 13.16 ", 1)[1].split("\n## ", 1)[0].split("\n### ", 1)[0]

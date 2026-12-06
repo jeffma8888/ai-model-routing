@@ -29,7 +29,7 @@ Research notes out of 12.8 (v1.390, row DOC21o): the seven research-note bullets
 sub-bullet of the first, are 12.22, a research-notes spec with a cap of 40,000 bytes, in the same order
 (RESEARCH_NOTES); 12.8 holds none of them and leaves PENDING, and the `## 12.` total is 300,000 bytes
 (330,000 from v1.456, 345,000 from v1.478, 360,000 from v1.481, 375,000 from v1.523, 390,000 from v1.528, 405,000 from v1.541,
-420,000 from v1.553, 445,000 from v1.558, 460,000 from v1.575, 475,000 from v1.827, 500,000 from v1.828).
+420,000 from v1.553, 445,000 from v1.558, 460,000 from v1.575, 475,000 from v1.827, 500,000 from v1.828, 550,000 from v1.829).
 
 The time-limit line (v1.391, row DOC26): the 12.13 time-limit bullet keeps its contract and puts its earlier
 bases behind one history pointer (POINTERS), so it is at most LINE_CAP and PENDING_LINES is empty; 12.13
@@ -75,7 +75,8 @@ workflows (v1.558, row DOC47), is a workflow subsection, which raises it by 25,0
 LiveCodeBench variant results (v1.575, row VAR1b), is a routing results subsection, which raises it by 15,000
 to 460,000; 12.33, the RouterBench rate-limit results (v1.827, row DOC69a), is a routing results subsection, which
 raises it by 15,000 to 475,000; 12.34, the repeated-line rule of the `evidence` workflow (v1.828, row DOC69b), is a
-workflow subsection, which raises it by 25,000 to 500,000.
+workflow subsection, which raises it by 25,000 to 500,000; 12.35, the Results at a glance rule of the README
+evidence section (v1.829, row DOC69c), is a README evidence subsection, which raises it by 50,000 to 550,000.
 Longtail-SWE delegation (v1.498, row E27a): 13.18, the Longtail-SWE delegation results, is a delegation results
 subsection, which raises the `## 13.` total by 22,000 to 284,000.
 
@@ -129,13 +130,18 @@ is 12.34, word for word but for the section its quoted comment sentence names, n
 workflow's top comment too (REPEATED_LINE_BULLET), a workflow subsection with 12.13's cap, which raises the `## 12.`
 total by 25,000 to 500,000, so 12.13 is at least 1,500 bytes under its cap; 12.13 points to it in one bullet in its
 place, and no file but CHANGELOG.md names it by its old place (REPEATED_LINE_STALE).
+The Results at a glance rule out of 12.8 (v1.829, row DOC69c): the 12.8 bullet on what follows the README evidence
+section's opening paragraph before its first `###` (v1.23) is 12.35, word for word (GLANCE_BULLET), a README
+evidence subsection with 12.8's cap, which raises the `## 12.` total by 50,000 to 550,000, so 12.8 is at least
+1,000 bytes under its v1.344 ceiling, which stays; 12.8 points to it in one bullet in its place, and no file but
+CHANGELOG.md names it by its old place (GLANCE_STALE).
 
 The section totals (v1.456, row DOC37): each total is the one last set with the subsections it counted,
 `## 12.` 300,000 at v1.390 with 12.1 to 12.22 and `## 13.` 185,000 at v1.386 with 13.1 to 13.14
 (TOTAL_BASES), raised by the cap of each subsection added after them (12.23 and 12.24, 13.15, from v1.461,
 13.16, from v1.468, 13.17, from v1.478, 12.25, from v1.481, 12.26, from v1.498, 13.18, from v1.523, 12.27,
 from v1.528, 12.28, from v1.541, 12.29, from v1.553, 12.30, from v1.558, 12.31, from v1.575, 12.32, from
-v1.683, 13.19, from v1.827, 12.33 and, from v1.828, 12.34), so 500,000 and
+v1.683, 13.19, from v1.827, 12.33, from v1.828, 12.34 and, from v1.829, 12.35), so 550,000 and
 300,000. While PENDING is not empty, each section with every PENDING subsection cut to its cap
 (`projected`) must fit its total; the DESIGN 12 Caps bullet names each subsection of GROUPS in its class,
 with that class's cap, and states the totals (CAPS_CLAUSES, `caps_bullet_problems`). So a subsection
@@ -147,12 +153,12 @@ from pathlib import Path
 
 import pytest
 
-from test_readme_evidence_budget import design_12_8
+from test_readme_evidence_budget import DESIGN_12_8_CEILINGS, PENDING as PENDING_12_8, design_12_8
 
 ROOT = Path(__file__).resolve().parents[1]
 DESIGN = ROOT / "DESIGN.md"
 SECTIONS = ("12", "13")
-SECTION_CAPS = {"12": 500_000, "13": 300_000}  # v1.456, 12 v1.828 (475,000 at v1.827, 460,000 at v1.575, 445,000 at v1.558, 420,000 at v1.553, 405,000 at v1.541, 390,000 at v1.528, 375,000 at v1.523, 360,000 at v1.481, 345,000 at v1.478, 330,000 at v1.456), 13 v1.683 (284,000 at v1.498, 262,000 at v1.468, 240,000 at v1.461); 12 300,000 at v1.390 and 260,000 at v1.386, 13 185,000
+SECTION_CAPS = {"12": 550_000, "13": 300_000}  # v1.456, 12 v1.829 (500,000 at v1.828, 475,000 at v1.827, 460,000 at v1.575, 445,000 at v1.558, 420,000 at v1.553, 405,000 at v1.541, 390,000 at v1.528, 375,000 at v1.523, 360,000 at v1.481, 345,000 at v1.478, 330,000 at v1.456), 13 v1.683 (284,000 at v1.498, 262,000 at v1.468, 240,000 at v1.461); 12 300,000 at v1.390 and 260,000 at v1.386, 13 185,000
 # The total each section had when it last counted its subsections, the version that set it, and the last
 # subsection number it counted (12 v1.390 with 12.1 to 12.22, 13 v1.386 with 13.1 to 13.14); each
 # subsection numbered after it raises its section's total by the cap of its class (v1.456, row DOC37).
@@ -166,7 +172,7 @@ GROUPS = {
     "routing results": ("12.7", "12.10", "12.12", "12.15", "12.17", "12.19", "12.21", "12.24", "12.26", "12.27",
                         "12.28", "12.29", "12.30", "12.32", "12.33"),
     "delegation results": ("13.10", "13.12", "13.13", "13.14", "13.17", "13.18"),
-    "README evidence": ("12.8",),
+    "README evidence": ("12.8", "12.35"),
     "workflow": ("12.13", "12.31", "12.34"),
     "limits and test status": ("13.8",),
     "delegation evaluator": ("13.9",),
@@ -317,7 +323,7 @@ def test_the_class_table_names_every_heading_once_in_order():
     numbers = [number for number, _ in subsections]
     by_number = sorted(CLASS, key=lambda n: tuple(int(part) for part in n.split(".")))
     assert numbers == by_number
-    assert len(CLASS) == sum(len(group) for group in GROUPS.values()) == 53  # 52 before 12.34 (v1.828), 51 before 12.33 (v1.827), 36 before 13.15 (v1.394), 37 before 12.23 (v1.431), 38 before 12.24 (v1.433), 39 before 13.16 (v1.461), 40 before 13.17 (v1.468), 41 before 12.25 (v1.478), 42 before 12.26 (v1.481), 43 before 13.18 (v1.498), 44 before 12.27 (v1.523), 45 before 12.28 (v1.528), 46 before 12.29 (v1.541), 47 before 12.30 (v1.553), 48 before 12.31 (v1.558), 49 before 12.32 (v1.575), 50 before 13.19 (v1.683)
+    assert len(CLASS) == sum(len(group) for group in GROUPS.values()) == 54  # 53 before 12.35 (v1.829), 52 before 12.34 (v1.828), 51 before 12.33 (v1.827), 36 before 13.15 (v1.394), 37 before 12.23 (v1.431), 38 before 12.24 (v1.433), 39 before 13.16 (v1.461), 40 before 13.17 (v1.468), 41 before 12.25 (v1.478), 42 before 12.26 (v1.481), 43 before 13.18 (v1.498), 44 before 12.27 (v1.523), 45 before 12.28 (v1.528), 46 before 12.29 (v1.541), 47 before 12.30 (v1.553), 48 before 12.31 (v1.558), 49 before 12.32 (v1.575), 50 before 13.19 (v1.683)
     assert set(GROUPS) == set(CAPS)
     assert strays == []
 
@@ -744,7 +750,8 @@ def test_the_research_notes_are_12_22_and_12_8_holds_none():
         assert line.startswith(opening), (line[:60], opening)
     twelve_eight = subsection_body(text, "12.8")
     assert [line[:60] for line in twelve_eight if line.startswith(RESEARCH_NOTES)] == []
-    glance = [line for line in twelve_eight if line.startswith("- Results at a glance (v1.23): ")]
+    # v1.829 (row DOC69c): the glance bullet is 12.35's
+    glance = [line for line in subsection_body(text, "12.35") if line.startswith("- Results at a glance (v1.23): ")]
     assert len(glance) == 1
     assert ("then (v1.124) a blank line and the one paragraph of the where-routing-pays bullet of 12.22, then "
             "(v1.258) a blank line and the one paragraph of the where-delegation-pays-at-a-glance bullet of 13.16, "
@@ -804,12 +811,12 @@ def test_the_12_opening_gives_the_research_notes_cap_and_the_12_total():
     caps = [line for line in opening if line.startswith("- Caps, each a ceiling ")]
     assert len(caps) == 1
     assert "; the research notes 12.22 (v1.390, row DOC21o) and 13.16 (v1.461, row DOC38c), 40,000 each;" in caps[0]
-    assert ("; and the totals `## 12.` 500,000 and `## 13.` 300,000 (v1.456, row DOC37, v1.461, row DOC38c, v1.468, "
+    assert ("; and the totals `## 12.` 550,000 and `## 13.` 300,000 (v1.456, row DOC37, v1.461, row DOC38c, v1.468, "
             "row E25a, v1.478, row E26a, v1.481, row E26c, v1.498, row E27a, v1.523, row STRAT3f, v1.528, row "
             "STRAT3h, v1.541, row ESC3c, v1.553, row ESC3m, v1.558, row DOC47, v1.575, row VAR1b, v1.683, row DOC51, v1.827, "
-            "row DOC69a, and v1.828, row DOC69b), "
+            "row DOC69a, v1.828, row DOC69b, and v1.829, row DOC69c), "
             in caps[0])
-    assert (CAPS["research notes"], SECTION_CAPS["12"], SECTION_CAPS["13"]) == (40_000, 500_000, 300_000)
+    assert (CAPS["research notes"], SECTION_CAPS["12"], SECTION_CAPS["13"]) == (40_000, 550_000, 300_000)
     moved = [line for line in opening if line.startswith("- Research notes out of 12.8 (v1.390, row DOC21o): ")]
     assert len(moved) == 1
     for words in ("are 12.22, a research-notes spec with a cap of 40,000 bytes, in the same order",
@@ -913,7 +920,11 @@ def test_the_caps_bullet_names_each_subsection_in_its_class_and_the_totals():
     ("; the workflow 12.13, the token permissions and Python versions of both workflows 12.31 (v1.558, row DOC47) "
      "and the repeated-line rule 12.34 (v1.828, row DOC69b), 25,000 each", "",
      ["the Caps bullet has 0 clauses opening `the workflow`, not one"]),
-    ("`## 12.` 500,000", "`## 12.` 475,000", ["the Caps bullet gives `## 12.` 475,000, not 500,000"]),
+    ("`## 12.` 550,000", "`## 12.` 500,000", ["the Caps bullet gives `## 12.` 500,000, not 550,000"]),
+    # v1.829 (row DOC69c)
+    (" and the Results at a glance rule 12.35 (v1.829, row DOC69c)", "", ["the README evidence clause lacks 12.35"]),
+    ("12.35 (v1.829, row DOC69c), 50,000 each", "12.35 (v1.829, row DOC69c), 40,000 each",
+     ["the README evidence clause gives 40,000, not its cap 50,000"]),
     # v1.558 (row DOC47)
     (", the token permissions and Python versions of both workflows 12.31 (v1.558, row DOC47)", "",
      ["the workflow clause lacks 12.31"]),
@@ -965,9 +976,9 @@ def test_each_total_is_its_base_raised_by_the_cap_of_each_subsection_added_after
         added += later
         raised[section] = base + sum(CAPS[CLASS[number]] for number in later)
     assert sorted(added, key=by_number) == ["12.23", "12.24", "12.25", "12.26", "12.27", "12.28", "12.29", "12.30", "12.31",
-                                                "12.32", "12.33", "12.34", "13.15", "13.16", "13.17", "13.18",
-                                                "13.19"]
-    assert raised == SECTION_CAPS == {"12": 500_000, "13": 300_000}
+                                                "12.32", "12.33", "12.34", "12.35", "13.15", "13.16", "13.17",
+                                                "13.18", "13.19"]
+    assert raised == SECTION_CAPS == {"12": 550_000, "13": 300_000}
 
 
 def test_the_projected_totals_fit_the_totals_the_caps_bullet_states():
@@ -988,8 +999,8 @@ def test_the_section_totals_bullet_gives_each_base_and_each_raise():
     (base12, set12, last12), (base13, set13, last13) = TOTAL_BASES["12"], TOTAL_BASES["13"]
     for words in (f"`## 12.` the {base12:,} of {set12}, which counts 12.1 to 12.{last12}, plus 15,000 for each of "
                   f"12.23 (v1.431), 12.24 (v1.433), 12.25 (v1.478), 12.26 (v1.481), 12.27 (v1.523), 12.28 (v1.528), "
-                  f"12.29 (v1.541), 12.30 (v1.553), 12.32 (v1.575) and 12.33 (v1.827), and {CAPS['workflow']:,} for "
-                  f"each of 12.31 (v1.558) and 12.34 (v1.828), "
+                  f"12.29 (v1.541), 12.30 (v1.553), 12.32 (v1.575) and 12.33 (v1.827), {CAPS['workflow']:,} for "
+                  f"each of 12.31 (v1.558) and 12.34 (v1.828) and {CAPS['README evidence']:,} for 12.35 (v1.829), "
                   f"so {SECTION_CAPS['12']:,}",
                   f"`## 13.` the {base13:,} of {set13}, which counts 13.1 to 13.{last13}, plus 15,000 for 13.15 "
                   f"(v1.394), 40,000 for 13.16 (v1.461), 22,000 for each of 13.17 (v1.468) and 13.18 (v1.498) and "
@@ -1527,7 +1538,7 @@ def test_13_19_holds_the_four_13_2_items_of_v1_705_word_for_word_and_13_2_none()
     assert len(spent) == 2
     unspent = text.replace(spent[0] + "\n", "", 1).replace(spent[1] + "\n", "", 1)
     assert dict(measure(unspent)[1])["13.2"] <= CAPS["contract"] - 1_500
-    assert SECTION_CAPS["13"] == 300_000 and len(CLASS) == 53  # 52 before 12.34 (v1.828), 51 before 12.33 (v1.827)
+    assert SECTION_CAPS["13"] == 300_000 and len(CLASS) == 54  # 53 before 12.35 (v1.829), 52 before 12.34 (v1.828), 51 before 12.33 (v1.827)
 
 
 # --- five more notes out of 13.2 (DESIGN 13 v1.708, row DOC54) ---------------------------------------
@@ -1641,7 +1652,7 @@ def test_13_19_holds_the_five_13_2_items_of_v1_708_word_for_word_and_13_2_none()
     sizes = dict(measure(text)[1])
     assert CLASS["13.19"] == CLASS["13.2"] == "contract" and CAPS["contract"] == 16_000
     assert sizes["13.2"] <= CAPS["contract"] - 1_000 and sizes["13.19"] <= CAPS["contract"]
-    assert SECTION_CAPS["13"] == 300_000 and len(CLASS) == 53  # 52 before 12.34 (v1.828), 51 before 12.33 (v1.827)
+    assert SECTION_CAPS["13"] == 300_000 and len(CLASS) == 54  # 53 before 12.35 (v1.829), 52 before 12.34 (v1.828), 51 before 12.33 (v1.827)
 
 
 # --- the RouterBench rate limits out of 12.7 (DESIGN 12 v1.827, row DOC69a) ----------------------------------
@@ -1738,7 +1749,8 @@ def test_the_stale_forms_catch_each_old_reference():
 def test_the_changelog_holds_v1_827_and_the_status_line_keeps_its_clause():
     # v1.827 (row DOC69a, review iter-731 should-fix 2): the CHANGELOG line under DOC24's 600 bytes, and the Status
     # clause, which pushed v1.822's out; from v1.828 (row DOC69b) v1.828's line ends the file and its clause leads
-    last = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")[-2]
+    # one further from the end from v1.829 (row DOC69c), whose CHANGELOG line ends the file
+    last = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")[-3]
     assert last.startswith("- v1.827 (2026-12-06): docs and tests (12, 12.7, 12.13, 12.33, row DOC69a, review iter-729 "
                            "nit 2). ")
     assert ("DESIGN 12.7's rate-limit and rate-limit table bullets (v1.822 to v1.826) move word for word to 12.33, a "
@@ -1748,10 +1760,10 @@ def test_the_changelog_holds_v1_827_and_the_status_line_keeps_its_clause():
     assert last.endswith(" No package module, results file, README byte or workflow changes.")
     assert len(last.encode("utf-8")) <= 600 and last.isascii()
     status = next(x for x in DESIGN.read_text(encoding="utf-8").split("\n") if x.startswith("Status: "))
-    assert status.startswith("Status: v1.828, 2026-12-06 (v1.828, ")
+    assert status.startswith("Status: v1.829, 2026-12-06 (v1.829, ")
     assert status.count("; v1.827, docs and tests: DESIGN 12.7's two RouterBench rate-limit bullets move word for "
                         "word to a new routing results subsection, 12.33, so 12.7 has room (row DOC69a); v1.826, ") == 1
-    assert status.endswith("(row E28b); earlier versions are in CHANGELOG.md)")
+    assert status.endswith("(row E28c); earlier versions are in CHANGELOG.md)")
     assert status.count("; v1.") == 4 and "; v1.822, " not in status
 
 
@@ -1843,9 +1855,10 @@ def test_the_repeated_line_stale_forms_catch_each_old_reference():
         assert not [stale for stale in REPEATED_LINE_STALE if stale in kept], kept
 
 
-def test_the_changelog_ends_with_v1_828_and_the_status_line_leads_with_it():
-    # v1.828 (row DOC69b): the CHANGELOG line under DOC24's 600 bytes, and the Status clause, which pushes v1.823's out
-    last = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")[-1]
+def test_the_changelog_holds_v1_828_and_the_status_line_keeps_its_clause():
+    # v1.828 (row DOC69b): the CHANGELOG line under DOC24's 600 bytes, and the Status clause, which pushed v1.823's
+    # out; from v1.829 (row DOC69c) v1.829's line ends the file and its clause leads
+    last = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")[-2]
     assert last.startswith("- v1.828 (2026-12-06): docs and tests (12, 12.13, 12.34, row DOC69b, review iter-729 "
                            "nit 2). ")
     assert ("DESIGN 12.13's repeated-line bullet (v1.215 to v1.827) moves to 12.34, a workflow subsection with 12.13's "
@@ -1855,8 +1868,103 @@ def test_the_changelog_ends_with_v1_828_and_the_status_line_leads_with_it():
     assert last.endswith(" No package module, results file or README byte changes.")
     assert len(last.encode("utf-8")) <= 600 and last.isascii()
     status = next(x for x in DESIGN.read_text(encoding="utf-8").split("\n") if x.startswith("Status: "))
-    assert status.startswith("Status: v1.828, 2026-12-06 (v1.828, docs and tests: DESIGN 12.13's repeated-line bullet "
-                             "moves to a new workflow subsection, 12.34, word for word but for the section its quoted "
-                             "comment sentence names, so 12.13 has room (row DOC69b); v1.827, ")
-    assert status.endswith("(row E28b); earlier versions are in CHANGELOG.md)")
+    assert status.startswith("Status: v1.829, 2026-12-06 (v1.829, ")
+    assert status.count("; v1.828, docs and tests: DESIGN 12.13's repeated-line bullet moves to a new workflow "
+                        "subsection, 12.34, word for word but for the section its quoted comment sentence names, so "
+                        "12.13 has room (row DOC69b); v1.827, ") == 1
+    assert status.endswith("(row E28c); earlier versions are in CHANGELOG.md)")
     assert status.count("; v1.") == 4 and "; v1.823, " not in status
+
+
+# --- the Results at a glance rule out of 12.8 (DESIGN 12 v1.829, row DOC69c) ----------------------------------
+
+GLANCE_HEADING = ("### 12.35 Results at a glance in the README evidence section (`README.md`, v1.23; out of 12.8 "
+                  "v1.829)")
+# The bullet as 12.8 held it at v1.828 (1ddc891): its opening, UTF-8 bytes and sha256, so a word changed in the move
+# fails.
+GLANCE_BULLET = ("- Results at a glance (v1.23): ", 4636,
+                 "56d718cb482d01dfaa5a70090bf71f9ca2be3eca8953a688f246fc04f5770ba6")
+GLANCE_POINTER = ('- Results at a glance (v1.23 to v1.828): the rule for what follows the opening paragraph before the first `###`, with its tests, is 12.35 (out of 12.8 v1.829, row DOC69c)')
+OLD_PLACE_8 = "12" + ".8"
+# A reference to the moved bullet by its old place, built here from parts so this file holds none of them: the
+# docstrings that cited it by its old place, with v1.23 or before `written before`, the split by which the two
+# tests that read its sentence took 12.8's text (no other test reads 12.8 in that form), and 13.15's place of its
+# README paragraph in the order the bullet sets.
+GLANCE_STALE = ("(DESIGN " + OLD_PLACE_8 + ", v1.23)", "(DESIGN " + OLD_PLACE_8 + "), written before",
+                'text.split("\\n### ' + OLD_PLACE_8 + ' ", 1)[1].split("\\n### ", 1)[0]',
+                "the sixth and last before the first `###` (" + OLD_PLACE_8 + ")")
+
+
+def test_12_35_holds_the_glance_bullet_of_12_8_and_12_8_a_pointer_in_its_place():
+    text = DESIGN.read_text(encoding="utf-8")
+    body, readme_body = subsection_body(text, "12.35"), subsection_body(text, "12.8")
+    assert [line for line in text.splitlines() if line.startswith("### 12.35 ")] == [GLANCE_HEADING]
+    # A Purpose line, the bullet, then the blank line before `## 13.`; 12.35 is the last subsection of 12.
+    assert len(body) == 3 and body[0].startswith("Purpose: ") and body[2] == ""
+    assert text.split("\n### 12.35 ", 1)[1].split("\n", 4)[4].startswith("## 13. ")
+    opening, size, digest = GLANCE_BULLET
+    assert body[1].startswith(opening) and len(body[1].encode("utf-8")) == size
+    assert hashlib.sha256(body[1].encode("utf-8")).hexdigest() == digest
+    assert sum(line.startswith(opening) for line in text.splitlines()) == 1
+    for words in ("Purpose: the 12.8 bullet on what follows the README evidence section's opening paragraph before "
+                  "its first `###`, the Results at a glance list and the paragraphs after it (12 v1.829, row DOC69c), "
+                  "word for word, so 12.8 has room under its v1.344 ceiling for the rows that edit it.",
+                  "Its class is README evidence, with 12.8's cap (the 12 Caps bullet).",
+                  "A reference to the bullet as 12.8 in this file or a test names it here; each subsection's own glance "
+                  "bullet, under its 12.8 bullet, stays 12.8's."):
+        assert words in body[0], words
+    # 12.8 points to it in one bullet, in its place, after the source-lines bullet and before the RouterBench tables.
+    assert readme_body.count(GLANCE_POINTER) == 1
+    at = readme_body.index(GLANCE_POINTER)
+    assert readme_body[at - 1].startswith("- Each subsection links the dataset page ")
+    assert readme_body[at + 1].startswith("- RouterBench tables, from the committed ")
+    assert not [line for line in readme_body if "(v1.23)" in line]
+    # 12.8 is at least 1,000 bytes under its v1.344 ceiling for 0 PENDING names, the ceiling unchanged; 12.35 is
+    # under the README evidence cap, 12.8's class.
+    assert PENDING_12_8 == {} and DESIGN_12_8_CEILINGS[0] == 49_097
+    assert design_12_8(text) <= DESIGN_12_8_CEILINGS[0] - 1_000
+    sizes = dict(measure(text)[1])
+    assert CLASS["12.35"] == CLASS["12.8"] == "README evidence" and sizes["12.35"] <= CAPS["README evidence"]
+    # No script, test, note, workflow, README or DESIGN.md line names the bullet by its old place (CHANGELOG.md lines
+    # are history and stay).
+    files = [ROOT / "DESIGN.md", ROOT / "README.md"] + sorted((ROOT / ".github" / "workflows").glob("*.yml"))
+    for folder in ("evidence", "model_routing", "research", "tests"):
+        files += sorted(path for path in (ROOT / folder).rglob("*") if path.suffix in (".py", ".md"))
+    texts = {path.relative_to(ROOT).as_posix(): path.read_text(encoding="utf-8") for path in files}
+    assert "tests/test_evidence_at_a_glance.py" in texts and len(texts) > 100
+    for stale in GLANCE_STALE:
+        assert not [name for name, content in texts.items() if stale in content], stale
+
+
+def test_the_glance_stale_forms_catch_each_old_reference():
+    # Each stale form matches a reference it replaced, as it read at v1.828, and none a 12.8 reference that stays.
+    for old in ('    """GitHub\'s anchor for a heading (DESIGN ' + OLD_PLACE_8 + ', v1.23)."""',
+                '"""v1.23 README evidence at a glance (DESIGN ' + OLD_PLACE_8 + '), written before the README list.',
+                '    section = text.split("\\n### ' + OLD_PLACE_8 + ' ", 1)[1].split("\\n### ", 1)[0]\n'
+                '    assert "then (v1.396) a blank line and the 13.15 README paragraph, and by nothing else." in section',
+                "with one more paragraph, the sixth and last before the first `###` (" + OLD_PLACE_8 + "), built from"):
+        assert [stale for stale in GLANCE_STALE if stale in old], old
+    for kept in ("its at-a-glance bullet (" + OLD_PLACE_8 + ", v1.164)",
+                 "(1) The " + OLD_PLACE_8 + " Results at a glance bullet ends",
+                 '    [start] = [i for i, x in enumerate(lines) if x.startswith("### ' + OLD_PLACE_8 + ' ")]'):
+        assert not [stale for stale in GLANCE_STALE if stale in kept], kept
+
+
+def test_the_changelog_ends_with_v1_829_and_the_status_line_leads_with_it():
+    # v1.829 (row DOC69c): the CHANGELOG line under DOC24's 600 bytes, and the Status clause, which pushes v1.824's out
+    last = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")[-1]
+    assert last.startswith("- v1.829 (2026-12-06): docs and tests (12, 12.8, 12.35, row DOC69c, review iter-729 "
+                           "nit 2). ")
+    assert ("DESIGN 12.8's Results at a glance bullet (v1.23 to v1.828) moves word for word to 12.35, a README evidence "
+            "subsection with 12.8's cap, which raises the `## 12.` total by 50,000 to 550,000, so 12.8 is ") in last
+    text = DESIGN.read_text(encoding="utf-8")
+    assert (f"so 12.8 is {design_12_8(text):,} bytes, {DESIGN_12_8_CEILINGS[0] - design_12_8(text):,} under its v1.344 "
+            f"ceiling of {DESIGN_12_8_CEILINGS[0]:,}; ") in last
+    assert last.endswith(" No package module, results file or README byte changes.")
+    assert len(last.encode("utf-8")) <= 600 and last.isascii()
+    status = next(x for x in text.split("\n") if x.startswith("Status: "))
+    assert status.startswith("Status: v1.829, 2026-12-06 (v1.829, docs and tests: DESIGN 12.8's Results at a glance "
+                             "bullet moves word for word to a new README evidence subsection, 12.35, so 12.8 has room "
+                             "(row DOC69c); v1.828, ")
+    assert status.endswith("(row E28c); earlier versions are in CHANGELOG.md)")
+    assert status.count("; v1.") == 4 and "; v1.824, " not in status

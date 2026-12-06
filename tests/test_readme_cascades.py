@@ -252,7 +252,7 @@ def evidence_bullets():
 
 
 def _anchor(heading):
-    """GitHub's anchor for a heading, as tests/test_research_check_fallback.py builds it (DESIGN 12.8, v1.23)."""
+    """GitHub's anchor for a heading, as tests/test_research_check_fallback.py builds it (DESIGN 12.35, v1.23)."""
     return "#" + re.sub(r"[^\w\- ]", "", heading.lower()).replace(" ", "-")
 
 

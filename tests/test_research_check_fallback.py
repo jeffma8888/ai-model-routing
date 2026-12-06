@@ -434,7 +434,7 @@ def limitations_first_bullet():
 
 
 def _anchor(heading):
-    """GitHub's anchor for a heading, as tests/test_evidence_at_a_glance.py builds it (DESIGN 12.8, v1.23)."""
+    """GitHub's anchor for a heading, as tests/test_evidence_at_a_glance.py builds it (DESIGN 12.35, v1.23)."""
     return "#" + re.sub(r"[^\w\- ]", "", heading.lower()).replace(" ", "-")
 
 

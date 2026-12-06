@@ -1462,18 +1462,20 @@ def test_the_changelog_holds_v1_825_and_the_status_line_keeps_its_clause():
     # v1.825 (row E28c): the CHANGELOG line under DOC24's 600 bytes, and the Status clause, which pushes v1.820's out
     # one further from the end from v1.827 (row DOC69a), whose CHANGELOG line ends the file
     # one further from the end from v1.828 (row DOC69b), whose CHANGELOG line ends the file
-    last = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")[-4]
+    # one further from the end from v1.829 (row DOC69c), whose CHANGELOG line ends the file
+    last = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")[-5]
     assert last.startswith("- v1.825 (2026-12-05): CI, spec, code, docs and tests (12.6, 12.7, 12.13, row E28c). "
                            "The `evidence` workflow installs the `evidence` extra, runs RouterBench's ")
     assert last.endswith(" and the `### RouterBench` block stays out (row E28d). No package module, README byte or "
                          "results file changes.")
     assert "11.6 and 24.9 s on Python 3.12" in last and len(last.encode("utf-8")) <= 600
     status = next(x for x in DESIGN.read_text(encoding="utf-8").split("\n") if x.startswith("Status: "))
-    assert status.startswith("Status: v1.828, 2026-12-06 (v1.828, ")
+    assert status.startswith("Status: v1.829, 2026-12-06 (v1.829, ")
     assert status.count("(row DOC68); v1.825, CI, spec, code, docs and tests: the `evidence` workflow installs the "
                         "`evidence` extra and reruns RouterBench's rate-limit replay, failing if rate-limits.json "
-                        "changes by a byte, and the RouterBench `fetch` retries (row E28c); v1.824, ") == 1
-    assert status.endswith("(row E28b); earlier versions are in CHANGELOG.md)")
+                        "changes by a byte, and the RouterBench `fetch` retries (row E28c); ") == 1
+    # from v1.829 (row DOC69c), whose clause leads, v1.824's has left the line and v1.825's ends it
+    assert status.endswith("(row E28c); earlier versions are in CHANGELOG.md)")
     assert status.count("; v1.") == 4 and "; v1.820, " not in status and "; v1.821, " not in status
 
 
