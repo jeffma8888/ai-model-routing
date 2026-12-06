@@ -29,7 +29,9 @@ EVIDENCE = ROOT / "evidence"
 LOCAL_ONLY = ("__pycache__", ".DS_Store")   # what importing a script and a file browser write; never committed
 EVIDENCE_FILES = 90  # 86 until v1.772 (row P2c2) added evidence/longtail-swe/registry.json, 87 until v1.775 (row P2d)
 # 88 until v1.822 (row E28a) added evidence/routerbench/rate_limits.py and rate-limits.json
-EVIDENCE_SHA256 = "aaecaf836d7b90e8ef10986f589da3219ce33f3fd7d10863d842b67d86feb6f8"  # v1.827: DESIGN 12.33
+EVIDENCE_SHA256 = "f92e8102bd8426724f6d2385c4cf6d64201f21fb4f8368320ac56909db8e31ff"  # v1.832: about 11 seconds
+# aaecaf836d7b90e8ef10986f589da3219ce33f3fd7d10863d842b67d86feb6f8 from v1.827 until v1.832 (row E28d: RouterBench's
+# RESULTS.md gives its evaluate step about 11 seconds, as the `evidence` workflow reruns it);
 # 8e17ba76a3c72bf5a0983f7907c09754aa649af9d908e87f15e939de3698ddd2 from v1.825 until v1.827 (row DOC69a: rate_limits.py's
 # docstring and RouterBench's RESULTS.md name the replay's spec as 12.33, out of 12.7);
 # b8ec9eb1dc0cc2ce3635ac45bdc080e274699359b42f399d48e1b6ec8327896d from v1.824 until v1.825 (row E28c: the RouterBench
@@ -356,9 +358,9 @@ def test_the_spec_changelog_and_note_state_v1_743():
     # from v1.744 (row CHAIN4c) its clause came second; from v1.748 (row CHAIN6b) it has left the line, so it is in
     # CHANGELOG.md alone and v1.744's ended the line, from v1.749 (row CHAIN6c) v1.745's, from v1.750 (row DEMO1) v1.746's
     # from v1.751 (row DOC59a) v1.747's and from v1.752 (row DOC59b) v1.748's
-    assert "; v1.743, " not in status and status.endswith("(row DOC69a); earlier versions are in CHANGELOG.md)")  # the oldest clause kept ends it
+    assert "; v1.743, " not in status and status.endswith("(row DOC69b); earlier versions are in CHANGELOG.md)")  # the oldest clause kept ends it
     # until v1.750: v1.749 (row CHAIN6c) to v1.745; v1.750 (row DEMO1) to v1.746 until v1.751; from v1.751 (row DOC59a) v1.751 to v1.747; from v1.752 (row DOC59b) v1.752 to v1.748, from v1.753 (row DOC60) v1.753 to v1.749, from v1.754 (row DOC61) v1.754 to v1.750, from v1.755 (row CHAIN7) v1.755 to v1.751 and from v1.756 (row GATE2) v1.756 to v1.752 until v1.757
-    assert re.findall(r"(?:\(|; )(v1\.\d+), ", status) == ["v1.831", "v1.830", "v1.829", "v1.828", "v1.827"]
+    assert re.findall(r"(?:\(|; )(v1\.\d+), ", status) == ["v1.832", "v1.831", "v1.830", "v1.829", "v1.828"]
     four_seven = design[design.index("\n### 4.7 "):design.index("\n### 4.8 ")]
     assert four_seven.count("\n- v1.743 (row CHAIN4a, 4.8 v1.743): `pair_workflow_outcomes` reads ") == 1
     four = design[design.index("\n### 4.8 "):design.index("\n## 5. Routing")]
@@ -397,10 +399,10 @@ def test_the_spec_changelog_and_note_state_v1_743():
     # from v1.769 (row BATCH1e) each changelog line below is one further from the end
     # from v1.770 (row BATCH1c) each changelog line below is one further from the end
     # from v1.771 (row BATCH1g) each changelog line below is one further from the end
-    assert changelog[-89].startswith("- v1.743 (2026-11-30): spec, code and tests (4.7, 4.8, row CHAIN4a). "
+    assert changelog[-90].startswith("- v1.743 (2026-11-30): spec, code and tests (4.7, 4.8, row CHAIN4a). "
                                     "A run line may carry an `item`")
-    assert changelog[-89].isascii() and len(changelog[-89].encode("utf-8")) <= 600
-    assert changelog[-90].startswith("- v1.742 (2026-11-30): ")
+    assert changelog[-90].isascii() and len(changelog[-90].encode("utf-8")) <= 600
+    assert changelog[-91].startswith("- v1.742 (2026-11-30): ")
     note = (ROOT / "research" / "production-lessons.md").read_text(encoding="utf-8")
     assert note.count("From v1.743 `pair_workflow_outcomes` reads two combinations' outcomes on the items both ran, "
                       "for `paired_promotion`, so a challenger combination is checked against the pick on paired "

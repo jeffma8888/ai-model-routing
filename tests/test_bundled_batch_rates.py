@@ -213,24 +213,24 @@ def test_the_4_1_and_5_2_sentences_v1_770_amends_stay_as_written():
 
 def test_the_changelog_ends_with_v1_770_and_the_status_line_leads_with_it():
     changelog = CHANGELOG.read_text(encoding="utf-8").splitlines()[:-1]  # from v1.771 (row BATCH1g) one line before the end
-    assert changelog[-61].startswith("- v1.770 (2026-12-02): spec, data and tests (9, row BATCH1c). ")
+    assert changelog[-62].startswith("- v1.770 (2026-12-02): spec, data and tests (9, row BATCH1c). ")
     for words in ("`anthropic/claude-opus-5.5` (2, 10), `anthropic/claude-sonnet-5.5` (1, 5) and "
                   "`anthropic/claude-fable-5.1` (5, 25)", "(row PRICE2)",
                   "so across vendors a batchable task's ranking is one-sided, a stated limit (row BATCH1h)."):
-        assert changelog[-61].count(words) == 1, words
-    assert changelog[-61].endswith("`version` and `as_of` stay; every README transcript, decision and evidence file "
+        assert changelog[-62].count(words) == 1, words
+    assert changelog[-62].endswith("`version` and `as_of` stay; every README transcript, decision and evidence file "
                                   "keeps its bytes.")
-    assert changelog[-61].isascii() and len(changelog[-61].encode("utf-8")) <= 600
+    assert changelog[-62].isascii() and len(changelog[-62].encode("utf-8")) <= 600
     assert sum(line.startswith("- v1.770 ") for line in changelog) == 1
     status = DESIGN.read_text(encoding="utf-8").splitlines()[2]
     # from v1.771 (row BATCH1g) its clause was second, right after v1.771's; from v1.774 (row PRICE2a) it ended the
     # line, and from v1.775 (row P2d) it has left it, so it is in CHANGELOG.md alone and v1.771's ended the line
-    assert status.startswith("Status: v1.831, 2026-12-06 (v1.831, ")
+    assert status.startswith("Status: v1.832, 2026-12-06 (v1.832, ")
     assert "; v1.770, " not in status and "(row BATCH1c)" not in status
-    assert status.endswith("(row DOC69a); earlier versions are in CHANGELOG.md)")
+    assert status.endswith("(row DOC69b); earlier versions are in CHANGELOG.md)")
     # v1.765's clause (row BATCH1a) leaves the line for CHANGELOG.md alone, so v1.766's ended it, and from v1.771
     # (row BATCH1g) v1.766's has left it too, so v1.767's ended it
-    assert status.endswith("(row DOC69a); earlier versions are in CHANGELOG.md)") and "; v1.766, " not in status
+    assert status.endswith("(row DOC69b); earlier versions are in CHANGELOG.md)") and "; v1.766, " not in status
     assert status.isascii()
 
 

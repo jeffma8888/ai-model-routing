@@ -177,4 +177,6 @@ def test_design_names_the_part():
                   "still counts 14 files"):
         assert words in bullets[0], words
     readme = readme_text()
-    assert "fails if one of the 14 results files those commands write changes by a byte" in readme
+    # 15 from v1.832 (row E28d), whose `evidence` workflow compares RouterBench's results file too; the bullet's 14
+    # is the count when it was written
+    assert "fails if one of the 15 results files those commands write changes by a byte" in readme

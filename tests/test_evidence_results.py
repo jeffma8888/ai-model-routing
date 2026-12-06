@@ -48,7 +48,8 @@ LINK_LINE = ("The other limits are in [RESULTS.md](evidence/routerbench/RESULTS.
              "(routing per task, the MMLU share, what the converter drops) and its `## Sensitivity: graded "
              "evals` (the graded evals at a pass score), and the other Reading it bullets in its "
              "`## Reading it` (the bar-violation rate, the per-prompt oracle).")
-REGENERATE_LINE = ("Regenerate (about 70 seconds for the evaluate step on one laptop core; the dataset "
+# v1.832 (row E28d): about 11 seconds, as measured on Python 3.12 (DESIGN 12.13)
+REGENERATE_LINE = ("Regenerate (about 11 seconds for the evaluate step on one laptop core; the dataset "
                    "downloads into a cache folder outside the repo):")
 # v1.373: the starts of the README lines the trim drops and of the RESULTS.md bullets never in the README.
 DROPPED_STARTS = ("- The bar-violation rate is", "- The per-prompt oracle", "- Routing here is per task",

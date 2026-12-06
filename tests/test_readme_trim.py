@@ -1034,12 +1034,40 @@ README_SHA256_V1_819 = "587ea25155a534e269f19a2e3199b97bdc1a153125c388edaaa77413
 ROUTERBENCH_LIMIT_LEAD = "Under a request limit, one seed's replay through the executor "
 ADDED_V1_824 = 264 + 2
 README_SHA256_V1_823 = "abd766c1fe38f4d10ad4d9a43d07ede599da94a3e63c735a49a8dac435b8ed93"  # b5a05c9's to ec1f39f's README.md
+# v1.832 (row E28d): the evidence section's sentence on the `evidence` workflow names RouterBench among its reruns,
+# counts 15 results files and drops its reason for leaving RouterBench out, and `### RouterBench`'s Regenerate line
+# gives about 11 seconds (SWAPS_V1_832, GROWN_V1_832); without_v1_824 reads through without_v1_832, which puts
+# v1.831's words back; v1.825 to v1.831 changed no README byte, so v1.831's README is v1.824's
+SWAPS_V1_832 = (
+    ("reruns the regenerate commands of the AutoBench, ",
+     "reruns the regenerate commands of the RouterBench, AutoBench, "),
+    ("fails if one of the 14 results files those commands write changes by a byte; RouterBench is left out of it, "
+     "since its source is a 99,567,659-byte pickle that needs pandas and its evaluate step takes about 70 seconds.",
+     "fails if one of the 15 results files those commands write changes by a byte."),
+    ("Regenerate (about 70 seconds for the evaluate step on one laptop core; ",
+     "Regenerate (about 11 seconds for the evaluate step on one laptop core; "))
+GROWN_V1_832 = sum(len(new.encode("utf-8")) - len(old.encode("utf-8")) for old, new in SWAPS_V1_832)
+README_SHA256_V1_831 = "f628bda3e84e91564f77b878235f9cb5a1f9239d639ef0dc26cc954e7ae91ae4"  # 65aefbe's to 253dd57's README.md
+
+
+def without_v1_832(text):
+    """`text` with v1.831's words where v1.832 named RouterBench among the `evidence` workflow's reruns and gave its
+    evaluate step about 11 seconds (row E28d, SWAPS_V1_832); on the README, v1.831's bytes (README_SHA256_V1_831),
+    which are v1.824's. A text without the new words is returned as it is."""
+    for old, new in SWAPS_V1_832:
+        assert text.count(new) <= 1
+        if new in text:
+            assert old not in text
+            text = text.replace(new, old, 1)
+    return text
 
 
 def without_v1_824(text):
     """`text` less v1.824's sentence on the RouterBench replay under a request limit and its blank line (row E28b),
     right after `### RouterBench`'s baselines table; on the README, v1.823's bytes (README_SHA256_V1_823), which
-    are v1.820's. A text without the sentence is returned as it is."""
+    are v1.820's. A text without the sentence is returned as it is. From v1.832 with v1.831's words first
+    (without_v1_832, row E28d)."""
+    text = without_v1_832(text)  # v1.832 (row E28d): v1.831's bytes first
     found = [p for p in text.split("\n\n") if p.startswith(ROUTERBENCH_LIMIT_LEAD)]
     assert len(found) <= 1
     if not found:

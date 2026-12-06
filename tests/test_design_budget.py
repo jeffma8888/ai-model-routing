@@ -554,7 +554,7 @@ POINTERS = {
     "- Time limit and retries (v1.152, ": ("v1.152, v1.168, v1.170, v1.215, v1.217, v1.218, v1.225, v1.226, v1.268, "
                                            "v1.299, v1.301, v1.302, v1.317, v1.321, v1.374, v1.395, v1.398, "
                                            "v1.399, v1.401, v1.407, v1.442"),
-    "Purpose: a reader can see the twenty-five results files of the `Compare` step below ":
+    "Purpose: a reader can see the twenty-six results files of the `Compare` step below ":  # twenty-six from v1.832
         "v1.55, v1.65, v1.80, v1.84, v1.168, v1.200, v1.299",
     "- The workflow `.github/workflows/evidence.yml`, `name: evidence`, ":
         "v1.54, v1.55, v1.65, v1.80, v1.84, v1.168, v1.200, v1.299",
@@ -563,7 +563,8 @@ POINTERS = {
     "- Token permissions (v1.137): ": "v1.138, v1.139",
     "- Python versions (v1.118): ": "v1.117, v1.118, v1.119",
     "- Steps, in this order: ": "v1.48, v1.54, v1.55, v1.64, v1.65, v1.80, v1.84, v1.168, v1.200, v1.299",
-    "- RouterBench stays out: ": "v1.55, v1.65, v1.80, v1.168, v1.200, v1.299",  # review iter-251 must-fix 1
+    # review iter-251 must-fix 1; `- RouterBench stays out: ` until v1.832 (row E28d), whose bullet says it is rerun
+    "- RouterBench is rerun (v1.832, row E28d; ": "v1.55, v1.65, v1.80, v1.168, v1.200, v1.299",
     "- LiveCodeBench is rerun (v1.65) ": "v1.65",
     "- LLMRouterBench is rerun (v1.168, row E16d): ": "v1.152, v1.167, v1.168, v1.169, v1.170",
     "- LLMRouterBench delegation is rerun (v1.200, row E17d): ": (
@@ -1185,9 +1186,9 @@ def test_12_13_states_its_contract_as_it_is_and_holds_no_growth_history():
     # ledger v1.397, registry pair v1.443, its delegation v1.472, Longtail-SWE v1.489, AutoBench slices v1.525,
     # LiveCodeBench slices v1.530, tau2-bench cascades v1.544, LiveCodeBench cascades v1.559, tau2-bench cascades by
     # domain v1.561
-    # v1.825 (row E28c): the RouterBench rate-limit file
-    assert len(compare) == 1 and compare[0].count(" evidence/") == 25
-    assert body[0].startswith("Purpose: a reader can see the twenty-five results files of the `Compare` step below ")
+    # v1.825 (row E28c): the RouterBench rate-limit file; v1.832 (row E28d): the RouterBench results file
+    assert len(compare) == 1 and compare[0].count(" evidence/") == 26
+    assert body[0].startswith("Purpose: a reader can see the twenty-six results files of the `Compare` step below ")
     assert f"each of {len(workflow.MUTANTS)} broken workflows fails the check" in joined
     commands, run = workflow.expected_commands(workflow.readme()), workflow.regenerate_commands(workflow.readme())
     # v1.397 (row E23c): after the README commands it runs, the ledger RESULTS.md line, from v1.443
@@ -1205,20 +1206,23 @@ def test_12_13_states_its_contract_as_it_is_and_holds_no_growth_history():
     # three of the 12.30 one, run last
     slices = (workflow.slices_commands() + workflow.slices_commands(workflow.LCB_SLICES_NOTES)
               + workflow.cascade_commands() + workflow.domain_commands() + workflow.lcb_cascade_commands())
-    # v1.825 (row E28c): the RouterBench rate-limit block's three lines between the Longtail-SWE ones and the slices
-    limits = workflow.routerbench_limit_commands()
-    assert run[-len(kept) - len(limits) - len(slices):] == kept + limits + slices
-    assert not set(taken + limits + slices) & set(commands)
+    # v1.825 (row E28c): the RouterBench rate-limit block's three lines between the Longtail-SWE ones and the slices;
+    # from v1.832 (row E28d) less its converter line, which the `### RouterBench` block runs first
+    block, limits = workflow.routerbench_limit_commands(), workflow.ROUTERBENCH_LIMIT_RUN
+    assert run[-len(kept) - len(limits) - len(slices):] == kept + limits + slices and block[1:] == limits
+    assert not set(taken + limits + slices) & set(commands) and block[0] in commands
     readme_run = len(run) - len(kept) - len(limits) - len(slices)
     assert f"so the README holds {len(commands)} rerun commands and `Regenerate` runs {readme_run} of them, " \
-           f"and of the {len(taken)} lines it takes from `## Regenerate` blocks, {len(kept)}." in rule
+           f"of the {len(taken)} lines it takes from `## Regenerate` blocks, {len(kept)}, and of the {len(block)} of " \
+           f"the 12.33 block, {len(limits)}." in rule
     # Review iter-251 should-fix 2: the other counts, each from the list or file it counts.
     import test_ci_permissions as permissions
     import test_ci_pythons as pythons
     words = {6: "6", 10: "ten", 11: "eleven", 12: "12", 14: "14"}
     blocks = sum(workflow.BLOCKS.get(name, 1) for name in workflow.SUBSECTIONS)
     assert blocks == len(workflow.SUBSECTIONS) + 1  # two blocks in `### Delegation on tau2-bench`
-    for shown in (f"a command in one of the {words[blocks]} README regenerate blocks the workflow reruns",
+    # v1.832 (row E28d): twelve blocks, though 12.34 counts its 12 hand-built lists in digits
+    for shown in (f"a command in one of the {({**words, 12: 'twelve'})[blocks]} README regenerate blocks the workflow reruns",
                   f"names the {words[len(workflow.SUBSECTIONS)]} subsections whose commands it reruns",
                   f"then the {words[len(workflow.SUBSECTIONS)]} names in README heading order",
                   f"the README holds those {words[len(workflow.SUBSECTIONS)]} `### ` headings in that order",
@@ -1247,7 +1251,8 @@ def test_12_13_states_its_contract_as_it_is_and_holds_no_growth_history():
         "; ledger hand-off v1.397; registry pair v1.443; registry-pair delegation v1.472; Longtail-SWE v1.489"
         "; AutoBench slices v1.525; LiveCodeBench slices v1.530; tau2-bench cascades v1.544"
         "; LiveCodeBench cascades v1.559; tau2-bench cascades by domain v1.561"
-        "; RouterBench rate limits v1.825)")  # v1.559 (row ESC3i), v1.561 (ESC3s), v1.825 (E28c)
+        "; RouterBench rate limits v1.825; RouterBench v1.832)")  # v1.559 (row ESC3i), v1.561 (ESC3s), v1.825 (E28c),
+    # v1.832 (E28d)
     # v1.544 (row ESC3e): the reason and the aside two lines dropped stay out
     for words in ("which GitHub moves to Ubuntu 26.04", "so leaving it out changes only the log",
                   "which a reflow keeps", "the same manifest lists 3.15.2", "would go unseen until a run missed"):
@@ -1675,7 +1680,9 @@ RATE_LIMIT_ADDED = {
         "that only a `ROUTERBENCH_PKL` run makes, a test finds by call node that the gated test is the only function "
         "taking the `convert` fixture and calling `evaluate`, with `ROUTERBENCH_PKL` in its `skipif`, and another "
         "that the `Regenerate` lines naming `routerbench-matrix.jsonl`, not `llmrouterbench-matrix.jsonl`, are the "
-        "converter and replay lines alone (v1.830, row T102); the call-node test also counts a function whose source "
+        "converter and replay lines alone (v1.830, row T102) and from v1.832 the `### RouterBench` evaluate line, "
+        "whose 50 seeds feed `results.json` and no check of this file (row E28d); the call-node test also counts a "
+        "function whose source "
         "names `ROUTERBENCH_PKL` as one taking that path, and a call of `evaluate` by an import alias or as an "
         "attribute, such as `mr.evaluate(...)`, and its failure names a second such function (v1.831, row T103)"),
 }
@@ -1734,7 +1741,8 @@ def test_12_33_holds_the_two_rate_limit_bullets_of_12_7_word_for_word_and_12_7_n
     for name, words in (("evidence/routerbench/rate_limits.py", "under a request limit (DESIGN 12.33 v1.822)."),
                         ("evidence/routerbench/RESULTS.md", "(`Executor.call`, DESIGN 12.33): each eval"),
                         ("tests/test_evidence_routerbench_rate_limits.py", '"""DESIGN 12.33 v1.822 (row E28a): '),
-                        ("DESIGN.md", "`Regenerate` runs the 12.33 block's three lines after the Longtail-SWE ones"),
+                        # v1.832 (row E28d): its lines, as the `### RouterBench` block runs its converter line
+                        ("DESIGN.md", "`Regenerate` runs the 12.33 block's lines after the Longtail-SWE ones"),
                         ("DESIGN.md", "from v1.825 the 12.26 and 12.33 blocks' install line"),
                         ("DESIGN.md", "of `evidence/routerbench/RESULTS.md` (12.33) without its install line"),
                         ("DESIGN.md", "the 12.24, 13.17, 12.26 and 12.33 blocks and the 12.27 to 12.30 ones")):
@@ -1762,13 +1770,16 @@ def test_the_stale_forms_catch_each_old_reference():
         assert not [stale for stale in RATE_LIMIT_STALE if stale in kept], kept
 
 
-def test_the_changelog_holds_v1_827_and_the_status_line_keeps_its_clause():
+def test_the_changelog_holds_v1_827_and_its_clause_left_the_status_line():
     # v1.827 (row DOC69a, review iter-731 should-fix 2): the CHANGELOG line under DOC24's 600 bytes, and the Status
-    # clause, which pushed v1.822's out; from v1.828 (row DOC69b) v1.828's line ends the file and its clause leads
+    # clause, which pushed v1.822's out; from v1.828 (row DOC69b) v1.828's line ends the file and its clause leads;
+    # named test_the_changelog_holds_v1_827_and_the_status_line_keeps_its_clause until v1.832 (row E28d), whose
+    # clause pushed v1.827's out of the line
     # one further from the end from v1.829 (row DOC69c), whose CHANGELOG line ends the file
     # one further from the end from v1.830 (row T102), whose CHANGELOG line ends the file
     # one further from the end from v1.831 (row T103), whose CHANGELOG line ends the file
-    last = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")[-5]
+    # one further from the end from v1.832 (row E28d), whose CHANGELOG line ends the file
+    last = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")[-6]
     assert last.startswith("- v1.827 (2026-12-06): docs and tests (12, 12.7, 12.13, 12.33, row DOC69a, review iter-729 "
                            "nit 2). ")
     assert ("DESIGN 12.7's rate-limit and rate-limit table bullets (v1.822 to v1.826) move word for word to 12.33, a "
@@ -1778,12 +1789,10 @@ def test_the_changelog_holds_v1_827_and_the_status_line_keeps_its_clause():
     assert last.endswith(" No package module, results file, README byte or workflow changes.")
     assert len(last.encode("utf-8")) <= 600 and last.isascii()
     status = next(x for x in DESIGN.read_text(encoding="utf-8").split("\n") if x.startswith("Status: "))
-    assert status.startswith("Status: v1.831, 2026-12-06 (v1.831, ")
-    # from v1.831 (row T103), whose clause pushed v1.826's off the line, v1.827's ends it
-    assert status.count("; v1.827, docs and tests: DESIGN 12.7's two RouterBench rate-limit bullets move word for "
-                        "word to a new routing results subsection, 12.33, so 12.7 has room (row DOC69a); earlier "
-                        "versions are in CHANGELOG.md)") == 1
-    assert status.endswith("(row DOC69a); earlier versions are in CHANGELOG.md)")
+    assert status.startswith("Status: v1.832, 2026-12-06 (v1.832, ")
+    # from v1.832 (row E28d), whose clause leads the line, v1.827's has left it and v1.828's ends it
+    assert "; v1.827, " not in status and "two RouterBench rate-limit bullets move word for word" not in status
+    assert status.endswith("(row DOC69b); earlier versions are in CHANGELOG.md)")
     assert status.count("; v1.") == 4 and "; v1.822, " not in status and "; v1.826, " not in status
 
 
@@ -1795,6 +1804,23 @@ REPEATED_LINE_HEADING = ("### 12.34 One run of a repeated line in the `evidence`
 # fails. 12.34 holds it with the one `12.13` it named, in its quoted comment sentence, as `12.34`.
 REPEATED_LINE_BULLET = ("- One run of a repeated line (v1.215, row CI8): ", 2631,
                         "8554bf72f618bf6b5927334099a03051ae0b0c7e854eec4e7ea1d172314deaaf")
+# v1.832 (row E28d): the words 12.34's bullet gained when the `### RouterBench` block joined `Regenerate`, each (v1.827's,
+# v1.832's), so the test puts v1.827's back before it counts the bytes
+REPEATED_LINE_V1_832 = (
+    ("It leaves out three lines, ", "It leaves out four lines, "),
+    ("`### Delegation on the LLM Routing Response Bank` and (v1.472) `evidence/registry-pair-delegation/RESULTS.md`, "
+     "byte", "`### Delegation on the LLM Routing Response Bank`, (v1.472) `evidence/registry-pair-delegation/RESULTS.md` "
+     "and (v1.832) the `## Under a request limit` block of `evidence/routerbench/RESULTS.md` (12.33), byte"),
+    ("`### LLM Routing Response Bank` and `evidence/registry-pair/RESULTS.md`, so the README holds 45 rerun commands "
+     "and `Regenerate` runs 43 of them, and of the 13 lines it takes from `## Regenerate` blocks, 12.",
+     "`### LLM Routing Response Bank`, `evidence/registry-pair/RESULTS.md` and `### RouterBench`, so the README holds "
+     "49 rerun commands and `Regenerate` runs 47 of them, of the 13 lines it takes from `## Regenerate` blocks, 12, "
+     "and of the 3 of the 12.33 block, 2."),
+    ("gives the rule, after the RouterBench reason, in the sentence",
+     "gives the rule, after the sentences naming what it reruns (and to v1.831 the RouterBench reason), in the sentence"),
+    ("each directly before its delegation script line, and require",
+     "each directly before its delegation script line, and (v1.832) the 12.33 block the fourth, directly before its "
+     "replay line, and require"))
 OLD_SECTION = "12" + ".13"
 REPEATED_LINE_SENTENCE = ("A README line identical to one already run in the step is not run again when no line between "
                           "them names one of its files except to read it (DESIGN.md {}).")
@@ -1818,6 +1844,9 @@ def test_12_34_holds_the_repeated_line_bullet_of_12_13_and_12_13_a_pointer_in_it
     new, old = REPEATED_LINE_SENTENCE.format("12.34"), REPEATED_LINE_SENTENCE.format(OLD_SECTION)
     assert body[1].count(new) == 1 and OLD_SECTION not in body[1]
     was = body[1].replace(new, old)
+    for before, after in REPEATED_LINE_V1_832:  # v1.832 (row E28d): v1.827's words back
+        assert was.count(after) == 1 and before not in was, after
+        was = was.replace(after, before, 1)
     assert was.startswith(opening) and len(was.encode("utf-8")) == size
     assert hashlib.sha256(was.encode("utf-8")).hexdigest() == digest
     assert sum(line.startswith(opening) for line in text.splitlines()) == 1
@@ -1880,7 +1909,8 @@ def test_the_changelog_holds_v1_828_and_the_status_line_keeps_its_clause():
     # out; from v1.829 (row DOC69c) v1.829's line ends the file and its clause leads
     # one further from the end from v1.830 (row T102), whose CHANGELOG line ends the file
     # one further from the end from v1.831 (row T103), whose CHANGELOG line ends the file
-    last = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")[-4]
+    # one further from the end from v1.832 (row E28d), whose CHANGELOG line ends the file
+    last = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")[-5]
     assert last.startswith("- v1.828 (2026-12-06): docs and tests (12, 12.13, 12.34, row DOC69b, review iter-729 "
                            "nit 2). ")
     assert ("DESIGN 12.13's repeated-line bullet (v1.215 to v1.827) moves to 12.34, a workflow subsection with 12.13's "
@@ -1890,11 +1920,12 @@ def test_the_changelog_holds_v1_828_and_the_status_line_keeps_its_clause():
     assert last.endswith(" No package module, results file or README byte changes.")
     assert len(last.encode("utf-8")) <= 600 and last.isascii()
     status = next(x for x in DESIGN.read_text(encoding="utf-8").split("\n") if x.startswith("Status: "))
-    assert status.startswith("Status: v1.831, 2026-12-06 (v1.831, ")
+    assert status.startswith("Status: v1.832, 2026-12-06 (v1.832, ")
     assert status.count("; v1.828, docs and tests: DESIGN 12.13's repeated-line bullet moves to a new workflow "
                         "subsection, 12.34, word for word but for the section its quoted comment sentence names, so "
-                        "12.13 has room (row DOC69b); v1.827, ") == 1
-    assert status.endswith("(row DOC69a); earlier versions are in CHANGELOG.md)")
+                        "12.13 has room (row DOC69b); earlier versions are in CHANGELOG.md)") == 1
+    # from v1.832 (row E28d), whose clause pushed v1.827's off the line, v1.828's ends it
+    assert status.endswith("(row DOC69b); earlier versions are in CHANGELOG.md)")
     assert status.count("; v1.") == 4 and "; v1.823, " not in status
 
 
@@ -1990,25 +2021,34 @@ def test_the_glance_stale_forms_catch_each_old_reference():
         assert not [stale for stale in GLANCE_STALE if stale in kept], kept
 
 
+CUT_12_8_V1_832 = len("all but RouterBench, and the count of results files those commands write (12.13), and says "
+                      "why RouterBench is left out") - len("RouterBench too from v1.832 (row E28d), and the count of "
+                      "results files those commands write (12.13)")  # v1.832 (row E28d)
+
+
 def test_the_changelog_holds_v1_829_and_the_status_line_keeps_its_clause():
     # v1.829 (row DOC69c): the CHANGELOG line under DOC24's 600 bytes, and the Status clause, which pushed v1.824's
     # out; named test_the_changelog_ends_with_v1_829_and_the_status_line_leads_with_it until v1.830 (row T102), whose
     # CHANGELOG line follows it and whose Status clause leads
     # one further from the end from v1.830 (row T102), whose CHANGELOG line ends the file
     # one further from the end from v1.831 (row T103), whose CHANGELOG line ends the file
-    last = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")[-3]
+    # one further from the end from v1.832 (row E28d), whose CHANGELOG line ends the file
+    last = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")[-4]
     assert last.startswith("- v1.829 (2026-12-06): docs and tests (12, 12.8, 12.35, row DOC69c, review iter-729 "
                            "nit 2). ")
     assert ("DESIGN 12.8's Results at a glance bullet (v1.23 to v1.828) moves word for word to 12.35, a README evidence "
             "subsection with 12.8's cap, which raises the `## 12.` total by 50,000 to 550,000, so 12.8 is ") in last
     text = DESIGN.read_text(encoding="utf-8")
-    assert (f"so 12.8 is {design_12_8(text):,} bytes, {DESIGN_12_8_CEILINGS[0] - design_12_8(text):,} under its v1.344 "
+    # from v1.832 (row E28d), whose README bullet names RouterBench among the reruns and drops why it was left out,
+    # CUT_12_8_V1_832 bytes fewer than v1.829's 12.8
+    was = design_12_8(text) + CUT_12_8_V1_832
+    assert (f"so 12.8 is {was:,} bytes, {DESIGN_12_8_CEILINGS[0] - was:,} under its v1.344 "
             f"ceiling of {DESIGN_12_8_CEILINGS[0]:,}; ") in last
     assert last.endswith(" No package module, results file or README byte changes.")
     assert len(last.encode("utf-8")) <= 600 and last.isascii()
     status = next(x for x in text.split("\n") if x.startswith("Status: "))
-    assert status.startswith("Status: v1.831, 2026-12-06 (v1.831, ")
+    assert status.startswith("Status: v1.832, 2026-12-06 (v1.832, ")
     assert status.count("; v1.829, docs and tests: DESIGN 12.8's Results at a glance bullet moves word for word to a "
                         "new README evidence subsection, 12.35, so 12.8 has room (row DOC69c); v1.828, ") == 1
-    assert status.endswith("(row DOC69a); earlier versions are in CHANGELOG.md)")
+    assert status.endswith("(row DOC69b); earlier versions are in CHANGELOG.md)")
     assert status.count("; v1.") == 4 and "; v1.824, " not in status

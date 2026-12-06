@@ -66,7 +66,7 @@ python evidence/routerbench/results.py --evaluate routerbench-evaluate.json --ou
 python evidence/routerbench/results.py --table evidence/routerbench/results.json
 ```
 
-The evaluate step takes about 70 seconds on one laptop core and its output is about 2.7 MB, which is why only the summary and the routed per-task rows are committed. Two runs give byte-identical files. The sensitivity numbers come from:
+The evaluate step takes about 11 seconds on one laptop core and its output is about 2.7 MB, which is why only the summary and the routed per-task rows are committed. Two runs give byte-identical files. The sensitivity numbers come from:
 
 ```bash
 python evidence/routerbench/convert.py --out routerbench-matrix-p075.jsonl --pass-score 0.75
