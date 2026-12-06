@@ -88,6 +88,9 @@ def test_the_full_limit_moves_no_call_and_gives_the_unlimited_success_and_cost_e
             assert {k: full[k] for k in SUMMARY} == {k: free[k] for k in SUMMARY}
             assert full["calls_moved"] == full["calls_refused"] == 0
             assert full["rpm_limits"] == free["peak_requests"]
+            # the empty fields 12.7 names (v1.823, review iter-726 should-fix 3)
+            limited = _block(small, bar, flavor)[1:]
+            assert free["rpm_limits"] is None and all(r["peak_requests"] is None for r in limited)
 
 
 def test_the_unlimited_replay_is_evaluates_routed_success_and_cost_at_the_seed(small):
@@ -136,9 +139,12 @@ def test_a_call_refused_whole_is_scored_wrong_at_no_cost(rl, small):
     assert row["success"] == sum(table[t][i]["v/b"][0] for t, i in answered) / 130 == 64 / 130
 
 
-def test_a_refused_call_moves_where_its_route_has_a_fallback(small):
+def test_a_refused_call_moves_where_its_route_has_a_fallback(rl, small):
     # v1.823 (row T101): at bar 0.6 `cost_blind` every route leads with v/b and has v/c next, so half its peak
     # moves 65 calls and refuses none
+    _, block, _ = _held_out(rl, 0.6)
+    routes = [router.select(t, flavor="cost_blind") for t, (router, _) in sorted(block.items())]
+    assert [(d.primary, d.fallbacks[:1]) for d in routes] == [("v/b", ("v/c",))] * 3  # review iter-726 nit 2
     row = _block(small, 0.6, "cost_blind")[2]
     assert (row["limit_share"], row["rpm_limits"]) == (0.5, {"v/b": 65})
     assert (row["calls_moved"], row["calls_refused"]) == (65, 0)
@@ -149,8 +155,13 @@ def test_a_stream_over_more_than_one_window_peaks_below_each_total_and_its_full_
     # a window's count, below the model's total, and the limit at each peak still admits every call
     monkeypatch.setattr(rl, "RATE_PER_S", 1)
     slow = rl.run(_matrix(), bars=(0.6,), shares=(1.0,))
+    table, block, order = _held_out(rl, 0.6)
+    assert len(order) / rl.RATE_PER_S > rl.WINDOW_S  # review iter-726 should-fix 5
     for flavor in ("cost_effective", "cost_blind"):
         free, full = _block(slow, 0.6, flavor)
+        _, times = rl.replay(table, block, flavor, order)
+        assert free["peak_requests"] == rl.peaks(times)
+        assert all(free["peak_requests"][m] < len(times[m]) for m in times)
         assert max(free["peak_requests"].values()) <= 60
         assert {k: full[k] for k in SUMMARY} == {k: free[k] for k in SUMMARY}
         assert full["calls_moved"] == full["calls_refused"] == 0
@@ -192,10 +203,10 @@ def _admitted(limit, times):
 
 def test_a_real_limiter_admits_every_call_at_the_peak_and_refuses_one_below_it(rl):
     # v1.823 (row T101, review iter-725 nit 6): the peak `peaks` gives is the limit a `RateLimiter` admits a stream
-    # at; the window at 61.0 holds 30.0, 59.9, 60.0 and 61.0 (0.0 left it at 60.0), the most any window holds
-    times = [0.0, 30.0, 59.9, 60.0, 61.0, 119.9]
+    # at; 0.0 leaves the window at 60.0, so no window holds more than 3 (4 if it stayed, review iter-726 nit 1)
+    times = [0.0, 30.0, 59.9, 60.0]
     peak = rl.peaks({"v/a": times})["v/a"]
-    assert peak == 4
+    assert peak == 3
     assert _admitted(peak, times) == len(times)
     assert _admitted(peak - 1, times) == len(times) - 1
 
@@ -215,10 +226,15 @@ def test_the_cli_writes_the_file_and_leaves_no_part_file(rl, tmp_path):
 
 
 def test_main_returns_2_with_one_error_line_on_a_missing_or_broken_matrix(rl, tmp_path, capsys):
-    # v1.823 (row T101, review iter-725 nit 3): an `OSError` and a `ValueError` each give 2 and one `error:` line
+    # v1.823 (row T101, review iter-725 nit 3): an `OSError`, a `ValueError` and a `KeyError` (a prompt with no row
+    # for one model, review iter-726 should-fix 2) each give 2 and one `error:` line
     broken = tmp_path / "broken.jsonl"
     broken.write_text("{not json\n", encoding="utf-8")
-    for matrix in (tmp_path / "missing.jsonl", broken):
+    gap = tmp_path / "gap.jsonl"
+    gap.write_text("".join(json.dumps({"task": o.task, "item": o.item, "model": o.model, "correct": o.correct,
+                                       "cost_usd": o.cost_usd}) + "\n" for o in _matrix()
+                           if (o.item, o.model) != ("t1-01", "v/b")), encoding="utf-8")
+    for matrix in (tmp_path / "missing.jsonl", broken, gap):
         out = tmp_path / "out.json"
         assert rl.main(["--matrix", str(matrix), "--out", str(out)]) == 2
         err = capsys.readouterr().err.strip().splitlines()
@@ -280,6 +296,7 @@ def test_the_committed_full_limit_rows_are_the_unlimited_ones(committed):
         assert {k: full[k] for k in SUMMARY} == {k: free[k] for k in SUMMARY}
         assert free["calls_moved"] == free["calls_refused"] == full["calls_moved"] == full["calls_refused"] == 0
         assert full["rpm_limits"] == free["peak_requests"]
+        assert free["rpm_limits"] is None and all(r["peak_requests"] is None for r in rows[i + 1:i + 4])
 
 
 def test_the_committed_limits_and_shares_follow_from_the_peaks(rl, committed):
@@ -342,14 +359,23 @@ def test_the_pinned_file_regenerates_the_committed_file_and_its_unlimited_rows_a
     routed = {(r["bar"], r["flavor"]): (r["success"], r["cost_usd"]) for r in summary if r["strategy"] == "routed"}
     free = {(r["bar"], r["flavor"]): (r["success"], r["cost_usd"]) for r in result["rows"] if r["limit_share"] is None}
     assert len(free) == 8 and free == routed
+    # 12.7 v1.823's bar 0.7 clause: routes with no fallback hold 2,841 of the held-out calls (review iter-726 sf 4)
+    table, models = rl._table(load_outcomes(str(matrix)))
+    block = rl.routers(table, models, 0.7)
+    bare = sum(len(held) for t, (router, held) in block.items()
+               if not router.select(t, flavor="cost_effective").fallbacks)
+    assert bare == 2841
 
 
 def test_design_12_7_states_v1_823s_clauses():
     [bullet] = [x for x in _design_12_7() if x.startswith("- Rate limits (v1.822, row E28a): ")]
-    for phrase in ("so a refused call can move to a fallback where its route has one: the route's other models that "
-                   "clear the bar (`fallback_below_bar` False), or, where none clears it, the others by lower bound "
-                   "(`best_available`). A route whose primary is the only model to clear the bar has none",
-                   "as 4,714 of the 13,992 are at bar 0.7, `cost_effective`, share 0.5 (restated at v1.823, row T101)",
+    for phrase in ("so a refused call can move to a fallback where its route has one: up to 2 of the route's other "
+                   "models that clear the bar (`fallback_below_bar` False), or, where none clears it, the others by "
+                   "lower bound (`best_available`). A route whose primary is the only model to clear the bar has none",
+                   "so at bar 0.7, `cost_effective`, share 0.5, where routes with no fallback hold 2,841 of the 13,992 "
+                   "calls, 4,714 are refused whole, at least 1,873 of them on a route with a fallback (restated at "
+                   "v1.823, row T101)",
+                   "with the replay slowed to 1 call a second so its stream spans more than one window",
                    "(evals by name, each eval's held-out IDs in `split_items` order; v1.823)",
                    "`limit_share` (JSON `null` for the unlimited replay), `rpm_limits` (`null` on the unlimited row), "
                    "`peak_requests` (`null` on the others; v1.823)",
@@ -381,8 +407,9 @@ def test_the_changelog_and_the_status_line_hold_v1_822():
 def test_the_changelog_ends_with_v1_823_and_the_status_line_leads_with_it():
     last = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")[-1]
     assert last.startswith("- v1.823 (2026-12-05): docs and tests (12.7, row T101, review iter-725 should-fix 1 to 5, "
-                           "nits 1 to 6). ")
-    assert last.endswith(" No package module, script, README transcript or evidence file changes.")
+                           "nits 1 to 3, 5 and 6). ")  # nit 4 is not done (review iter-726 should-fix 1)
+    assert last.endswith(" No package module, script, README transcript or evidence file changes, so nit 4's import "
+                         "order waits for row E28b.")
     status = next(x for x in DESIGN.read_text(encoding="utf-8").split("\n") if x.startswith("Status: "))
     assert status.startswith("Status: v1.823, 2026-12-05 (v1.823, docs and tests: DESIGN 12.7 says where a refused "
                              "call of the RouterBench replay has no fallback, ")
