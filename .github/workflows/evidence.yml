@@ -7,11 +7,14 @@ name: evidence
 # evidence/registry-pair/RESULTS.md, evidence/registry-pair-delegation/RESULTS.md,
 # evidence/longtail-swe/RESULTS.md, the Slices sections of evidence/autobench-2026/RESULTS.md
 # and evidence/livecodebench/RESULTS.md, the Cascades and Cascades by domain sections of
-# evidence/tau2-bench/RESULTS.md and the Cascades section of evidence/livecodebench/RESULTS.md,
-# which download the pinned dataset files and check their sha256, then fails if a committed
-# results file changed (DESIGN.md 12.13).
+# evidence/tau2-bench/RESULTS.md, the Cascades section of evidence/livecodebench/RESULTS.md and
+# the Under a request limit section of evidence/routerbench/RESULTS.md, which download the
+# pinned dataset files and check their sha256, then fails if a committed results file changed
+# (DESIGN.md 12.13).
 # RouterBench is left out of it, since its source is a 99,567,659-byte pickle that needs
 # pandas and its evaluate step takes about 70 seconds.
+# That is its README block: its rate-limit replay, named above, is rerun with pandas from the
+# evidence extra (DESIGN.md 12.13).
 # A README line identical to one already run in the step is not run again when no line
 # between them names one of its files except to read it (DESIGN.md 12.13).
 
@@ -54,7 +57,7 @@ jobs:
         with:
           python-version: "3.12"
       - name: Install
-        run: python -m pip install -e . "pyarrow>=14"
+        run: python -m pip install -e ".[evidence]"
       - name: Regenerate
         run: |
           python evidence/autobench-2026/convert.py --out autobench-matrix.jsonl --task-by all
@@ -112,6 +115,9 @@ jobs:
           model-routing evaluate --outcomes longtail-swe-matrix.jsonl --bar 0.6 0.7 0.8 0.9 --seeds 50 --json > longtail-swe-evaluate.json
           python evidence/routerbench/results.py --evaluate longtail-swe-evaluate.json --out evidence/longtail-swe/results.json
           python evidence/routerbench/results.py --table evidence/longtail-swe/results.json
+          python evidence/routerbench/convert.py --out routerbench-matrix.jsonl
+          python evidence/routerbench/rate_limits.py --matrix routerbench-matrix.jsonl --out evidence/routerbench/rate-limits.json
+          python evidence/routerbench/rate_limits.py --table evidence/routerbench/rate-limits.json
           python evidence/autobench-2026/convert.py --out autobench-labels.jsonl --task-by all --labels
           model-routing evaluate --outcomes autobench-labels.jsonl --bar 0.6 0.7 0.8 0.9 --seeds 50 --slice-by difficulty --json > autobench-slices-difficulty.json
           python evidence/routerbench/results.py --evaluate autobench-slices-difficulty.json --out evidence/autobench-2026/slices-difficulty.json
@@ -132,4 +138,4 @@ jobs:
           model-routing evaluate --outcomes livecodebench-cascades.jsonl --bar 0.1 0.2 0.3 0.4 0.5 0.6 0.7 0.8 0.9 --seeds 50 --flavor cost_blind --json > livecodebench-cascades-evaluate.json
           python evidence/routerbench/results.py --evaluate livecodebench-cascades-evaluate.json --out evidence/livecodebench/cascades.json
       - name: Compare
-        run: git diff --exit-code -- evidence/autobench-2026/results.json evidence/autobench-judges/results.json evidence/tau2-bench/results.json evidence/livecodebench/results.json evidence/llmrouterbench/results.json evidence/response-bank/results.json evidence/delegation/results.json evidence/delegation/variants.json evidence/tau2-bench-delegation/results.json evidence/tau2-bench-delegation/pooled.json evidence/llmrouterbench-delegation/results.json evidence/response-bank-delegation/results.json evidence/ledger-handoff/results.json evidence/registry-pair/results.json evidence/registry-pair-delegation/results.json evidence/longtail-swe/results.json evidence/autobench-2026/slices-difficulty.json evidence/autobench-2026/slices-skill.json evidence/autobench-2026/slices-difficulty-min10.json evidence/autobench-2026/slices-skill-min10.json evidence/livecodebench/slices-difficulty.json evidence/tau2-bench/cascades.json evidence/tau2-bench/cascades-domains.json evidence/livecodebench/cascades.json
+        run: git diff --exit-code -- evidence/autobench-2026/results.json evidence/autobench-judges/results.json evidence/tau2-bench/results.json evidence/livecodebench/results.json evidence/llmrouterbench/results.json evidence/response-bank/results.json evidence/delegation/results.json evidence/delegation/variants.json evidence/tau2-bench-delegation/results.json evidence/tau2-bench-delegation/pooled.json evidence/llmrouterbench-delegation/results.json evidence/response-bank-delegation/results.json evidence/ledger-handoff/results.json evidence/registry-pair/results.json evidence/registry-pair-delegation/results.json evidence/longtail-swe/results.json evidence/routerbench/rate-limits.json evidence/autobench-2026/slices-difficulty.json evidence/autobench-2026/slices-skill.json evidence/autobench-2026/slices-difficulty-min10.json evidence/autobench-2026/slices-skill-min10.json evidence/livecodebench/slices-difficulty.json evidence/tau2-bench/cascades.json evidence/tau2-bench/cascades-domains.json evidence/livecodebench/cascades.json

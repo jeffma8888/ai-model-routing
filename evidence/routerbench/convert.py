@@ -24,6 +24,7 @@ FILENAME = "routerbench_0shot.pkl"
 SIZE = 99567659
 SHA256 = "ba4f77f19517610a707c374e99322d7750c30fc4ae7ff5527888595a1e65d36d"
 URL = f"https://huggingface.co/datasets/withmartian/routerbench/resolve/{REVISION}/{FILENAME}"
+ATTEMPTS = 3  # tries per missing file, at once (DESIGN.md 12.13 v1.406, here from v1.825)
 
 # Exactly the globals the pinned file references (static pickletools scan, no code run).
 ALLOWED_GLOBALS = frozenset({
@@ -75,9 +76,17 @@ def fetch(cache_dir=None) -> Path:
     cache.mkdir(parents=True, exist_ok=True)
     part = cache / (FILENAME + ".part")
     try:
-        with urllib.request.urlopen(URL, timeout=60) as response, part.open("wb") as out:
-            for chunk in iter(lambda: response.read(1 << 20), b""):
-                out.write(chunk)
+        for attempt in range(1, ATTEMPTS + 1):
+            try:
+                with urllib.request.urlopen(URL, timeout=60) as response, part.open("wb") as out:
+                    for chunk in iter(lambda: response.read(1 << 20), b""):
+                        out.write(chunk)
+                break
+            except ValueError:
+                raise
+            except Exception as exc:
+                if attempt == ATTEMPTS:
+                    raise OSError(f"{FILENAME}: download failed: {exc}") from exc
         verify(part, SIZE, SHA256)
     except BaseException:
         part.unlink(missing_ok=True)

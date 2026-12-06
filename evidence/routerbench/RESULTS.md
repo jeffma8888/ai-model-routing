@@ -124,7 +124,7 @@ bar  flavor          limit_share  success  answered_success  cost_usd  moved_sha
 - A model the unlimited replay never called gets no limit, while one that led only a few calls gets almost none: under `cost_blind`, `openai/gpt-3.5-turbo-1106` has a peak of 7, so limits of 3 and 1
 - One seed gives both the split and the order, so no row has a spread across seeds
 
-Regenerate (the `evidence` workflow does not run this replay yet):
+Regenerate (the `evidence` workflow reruns these commands on GitHub and fails if `rate-limits.json` changes by a byte, `DESIGN.md` 12.13, v1.825):
 
 ```bash
 python -m pip install -e ".[evidence]"
