@@ -184,18 +184,19 @@ def test_the_changelog_holds_v1_819_and_its_clause_left_the_status_line():
     # one further from the end from v1.822 (row E28a), whose CHANGELOG line ends the file
     # one further from the end from v1.823 (row T101), whose CHANGELOG line ends the file
     # one further from the end from v1.824 (row E28b), whose CHANGELOG line ends the file
-    line = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")[-6]
+    # one further from the end from v1.825 (row E28c), whose CHANGELOG line ends the file
+    line = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")[-7]
     assert line.startswith("- v1.819 (2026-12-05): docs, code and tests (7, row T99, review iter-721 should-fix 1 to "
                            "3, nits 1 to 5). DESIGN 7 v1.818 says a call its reserving harness's refusals end is in no "
                            "`rate_limited_calls` count, ")
     assert line.endswith("; no behaviour, README transcript or evidence file changes.")
     assert len(line.encode("utf-8")) <= 600 and line.isascii()
     status = DESIGN.read_text(encoding="utf-8").split("\n")[2]
-    assert status.startswith("Status: v1.824, 2026-12-05 (v1.824, ")
+    assert status.startswith("Status: v1.825, 2026-12-05 (v1.825, ")
     # its clause was the line's last from v1.823 (row T101) and left it at v1.824 (row E28b)
     assert "; v1.819, " not in status and "(row T99)" not in status
     assert status.count("; v1.") == 4 and "; v1.818, " not in status
-    assert status.endswith("(row DOC67); earlier versions are in CHANGELOG.md)")
+    assert status.endswith("(row T100); earlier versions are in CHANGELOG.md)")
 
 
 def test_the_lines_of_this_file_and_the_v1_818_file_are_at_most_120_columns():

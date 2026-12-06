@@ -138,6 +138,15 @@ def test_fetch_downloads_to_part_then_renames_only_after_verify(cv, tmp_path, mo
     assert not (tmp_path / "second" / (cv.FILENAME + ".part")).exists()
 
 
+def test_fetch_states_its_retries_in_12_6():
+    # v1.825 (row E28c): the job calls it, so it follows the 12.13 retry rule (tests/test_evidence_download_retries.py)
+    design = (Path(__file__).resolve().parents[1] / "DESIGN.md").read_text(encoding="utf-8")
+    section = design.split("\n### 12.6 ", 1)[1].split("\n### ", 1)[0]
+    assert section.count("from v1.825 (row E28c) a failed download is tried up to `ATTEMPTS = 3` times, the last "
+                         "error raised as an `OSError` naming the file, by the 12.13 retry rule, since the "
+                         "`evidence` job calls it") == 1
+
+
 def test_fetch_refuses_a_present_file_that_fails_verify(cv, tmp_path, monkeypatch):
     (tmp_path / cv.FILENAME).write_bytes(b"tampered")
     monkeypatch.setattr(cv.urllib.request, "urlopen", lambda *a, **k: io.BytesIO(b"x"))

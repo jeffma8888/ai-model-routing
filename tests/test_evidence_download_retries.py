@@ -14,6 +14,9 @@ evidence/tau2-bench/cascades.py for the three `tools.py` files; until v1.545 it 
 v1.560 (row ESC3t): the functions are ten, with `fetch_release` in research/escalation_public_tests.py,
 which the job calls through evidence/livecodebench/cascades.py for the four `release_v4` files from
 v1.559; until v1.560 it tried each once.
+
+v1.825 (row E28c): the functions are eleven, with the `fetch` of 12.6, which the job calls from v1.825 for
+the RouterBench pickle; until v1.825 it tried once and raised the error as it was.
 """
 
 import functools
@@ -31,6 +34,7 @@ import pytest
 ROOT = Path(__file__).resolve().parents[1]
 DESIGN = ROOT / "DESIGN.md"
 SCRIPTS = {
+    "routerbench": "evidence/routerbench/convert.py",  # v1.825 (row E28c)
     "autobench": "evidence/autobench-2026/convert.py",
     "tau2": "evidence/tau2-bench/convert.py",
     "livecodebench": "evidence/livecodebench/convert.py",
@@ -42,7 +46,8 @@ SCRIPTS = {
     "tools": "research/escalation_signals.py",  # fetch_tools, called through evidence/tau2-bench/cascades.py
     "release": "research/escalation_public_tests.py",  # fetch_release, through evidence/livecodebench/cascades.py
 }
-SECTIONS = ("12.9", "12.14", "12.16", "12.18", "12.20", "12.23", "12.25", "13.15")  # each `fetch` of SCRIPTS
+SECTIONS = ("12.6", "12.9", "12.14", "12.16", "12.18", "12.20", "12.23", "12.25", "13.15")  # each `fetch` of
+# SCRIPTS
 WRAPS_NONE = {"autobench"}  # 12.9 raises a download error as it is, not as an OSError naming the file
 # 13.15, fetch_tools and fetch_release report every download error, a ValueError included, as one
 WRAPS_VALUE_ERROR = {"ledger", "tools", "release"}
@@ -70,6 +75,10 @@ def pin(key, mod, monkeypatch, cache):
         monkeypatch.setattr(mod, "SIZE", entry[0])
         monkeypatch.setattr(mod, "SHA256", entry[1])
         return {mod.URL: BODY}, cache / mod.FILE
+    if key == "routerbench":  # v1.825 (row E28c): one pinned file, named FILENAME
+        monkeypatch.setattr(mod, "SIZE", entry[0])
+        monkeypatch.setattr(mod, "SHA256", entry[1])
+        return {mod.URL: BODY}, cache / mod.FILENAME
     if key == "autobench":
         sums = f"{entry[1]}  m.csv\n".encode()
         monkeypatch.setattr(mod, "FILES", {"m.csv": entry, mod.SUMS: (len(sums), hashlib.sha256(sums).hexdigest())})
@@ -305,12 +314,13 @@ def test_design_states_the_retry_rule():
     bullets = [line for line in DESIGN.read_text(encoding="utf-8").splitlines()
                if line.startswith("- Time limit and retries (")]
     assert len(bullets) == 1
-    for phrase in ("Retries (v1.406, row CI23; `fetch_tools` v1.545, `fetch_release` v1.560): each of them "
+    for phrase in ("Retries (v1.406, row CI23; `fetch_tools` v1.545, `fetch_release` v1.560, 12.6 v1.825): each of them "
                    "tries a missing file up to "
                    "`ATTEMPTS = 3` times, at once",
                    # v1.545 (row ESC3h): the list names every function SCRIPTS tests
                    # v1.559 (row ESC3i): and `fetch_release`, which SCRIPTS tests from v1.560 (row ESC3t)
-                   "the ten download functions the job calls (the `fetch` of " + ", ".join(SECTIONS[:-1])
+                   # v1.825 (row E28c): and the `fetch` of 12.6
+                   "the eleven download functions the job calls (the `fetch` of " + ", ".join(SECTIONS[:-1])
                    + f" and {SECTIONS[-1]}, `fetch_tools` and `fetch_release`) each open a file with "
                    "`urlopen(..., timeout=60)`",
                    "(in 13.15, `fetch_tools` and `fetch_release` any `Exception`, since they report each as a "
@@ -323,7 +333,8 @@ def test_design_states_the_retry_rule():
                    "Why: the run on `937399a` (2026-11-15), the first of the "):
         assert phrase in bullets[0], phrase
     assert "Retries: none in the converters" not in bullets[0]
-    assert "six `fetch` functions" not in bullets[0] and len(SECTIONS) + 2 == len(SCRIPTS) == 10
+    assert "six `fetch` functions" not in bullets[0] and len(SECTIONS) + 2 == len(SCRIPTS) == 11
+    assert "`fetch_release` v1.560, 12.6 v1.825): " in bullets[0] and "the ten download functions" not in bullets[0]
     assert "but `fetch_release`" not in bullets[0]
     assert "43751236072" not in bullets[0]
     # Review iter-266 must-fix 1: 12.18 and 12.20 said their fetch had no retry.

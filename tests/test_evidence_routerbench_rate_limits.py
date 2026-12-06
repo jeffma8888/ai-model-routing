@@ -341,7 +341,7 @@ def test_design_12_7_holds_the_rate_limits_bullet():
                    "counts as a wrong answer that cost nothing",
                    "`evaluate`'s routed success and cost at that seed with no fallback",
                    "A share-1.0 replay whose summary differs from the unlimited one raises `RuntimeError`",
-                   "the `evidence` workflow does not run it yet (row E28c)",
+                   "the `evidence` workflow reruns it from v1.825 (12.13)",  # v1.825 (row E28c)
                    "`tests/test_evidence_routerbench_rate_limits.py`"):
         assert phrase in bullet, phrase
 
@@ -391,7 +391,8 @@ def test_design_12_7_states_v1_823s_clauses():
                    "`main` lets it through and returns 2 with one `error:` line on stderr for a `ValueError`, "
                    "`KeyError` or `OSError` (v1.823)",
                    "with `ROUTERBENCH_PKL` set they regenerate the committed file from the pinned pickle byte for byte",
-                   "a check CI skips until row E28c (added at v1.823, row T101)"):
+                   # v1.825 (row E28c): the workflow makes it
+                   "a check CI skips and the `evidence` workflow makes from v1.825 (added at v1.823, row T101)"):
         assert phrase in bullet, phrase
     assert "so a refused call has entries to move to" not in bullet
     assert len(bullet.encode("utf-8")) <= 6_000
@@ -576,7 +577,9 @@ def test_results_md_numbers_are_the_committed_files(committed):
     for line in results_md_lines(result, routed):
         assert lines.count(line) == 1, line[:80]
     assert "- One seed gives both the split and the order, so no row has a spread across seeds" in lines
-    assert lines.count("Regenerate (the `evidence` workflow does not run this replay yet):") == 1
+    # v1.825 (row E28c): the workflow reruns the block (12.13)
+    assert lines.count("Regenerate (the `evidence` workflow reruns these commands on GitHub and fails if "
+                       "`rate-limits.json` changes by a byte, `DESIGN.md` 12.13, v1.825):") == 1
     commands = [c for c in result["source"]["regenerate"]] + [TABLE_COMMAND[2:]]
     assert "```bash\npython -m pip install -e \".[evidence]\"\n" + "\n".join(commands) + "\n```\n" in "\n".join(lines)
     assert not any(line.startswith("- ") and line.endswith(".") for line in lines)
@@ -620,13 +623,16 @@ def test_design_12_7_and_12_8_state_v1_824s_bullets():
         assert phrase in b128, phrase
 
 
-def test_the_changelog_ends_with_v1_824_and_the_status_line_leads_with_it():
-    last = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")[-1]
-    assert last.startswith("- v1.824 (2026-12-05): spec, code, docs and tests (12.7, 12.8, row E28b, review iter-725 "
+def test_the_changelog_holds_v1_824_and_the_status_line_keeps_its_clause():
+    # named test_the_changelog_ends_with_v1_824_and_the_status_line_leads_with_it until v1.825 (row E28c), whose
+    # CHANGELOG line follows it and whose Status clause leads
+    line = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")[-2]
+    assert line.startswith("- v1.824 (2026-12-05): spec, code, docs and tests (12.7, 12.8, row E28b, review iter-725 "
                            "should-fix 5b and 6, nits 4 and 7). ")
-    assert last.endswith(" No package module, README transcript or results file changes.")
+    assert line.endswith(" No package module, README transcript or results file changes.")
     status = next(x for x in DESIGN.read_text(encoding="utf-8").split("\n") if x.startswith("Status: "))
-    assert status.startswith("Status: v1.824, 2026-12-05 (v1.824, spec, code, docs and tests: "
-                             "`evidence/routerbench/rate_limits.py --table` prints the replay's table, ")
-    assert status.endswith("(row DOC67); earlier versions are in CHANGELOG.md)")
+    assert status.startswith("Status: v1.825, 2026-12-05 (v1.825, ")
+    assert status.count("(row E28c); v1.824, spec, code, docs and tests: "
+                        "`evidence/routerbench/rate_limits.py --table` prints the replay's table, ") == 1
+    assert status.endswith("(row T100); earlier versions are in CHANGELOG.md)")
     assert status.count("; v1.") == 4 and "; v1.819, " not in status

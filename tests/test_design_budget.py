@@ -535,7 +535,7 @@ POINTERS = {
     "- Time limit and retries (v1.152, ": ("v1.152, v1.168, v1.170, v1.215, v1.217, v1.218, v1.225, v1.226, v1.268, "
                                            "v1.299, v1.301, v1.302, v1.317, v1.321, v1.374, v1.395, v1.398, "
                                            "v1.399, v1.401, v1.407, v1.442"),
-    "Purpose: a reader can see the twenty-four results files of the `Compare` step below ":
+    "Purpose: a reader can see the twenty-five results files of the `Compare` step below ":
         "v1.55, v1.65, v1.80, v1.84, v1.168, v1.200, v1.299",
     "- The workflow `.github/workflows/evidence.yml`, `name: evidence`, ":
         "v1.54, v1.55, v1.65, v1.80, v1.84, v1.168, v1.200, v1.299",
@@ -1151,8 +1151,9 @@ def test_12_13_states_its_contract_as_it_is_and_holds_no_growth_history():
     # ledger v1.397, registry pair v1.443, its delegation v1.472, Longtail-SWE v1.489, AutoBench slices v1.525,
     # LiveCodeBench slices v1.530, tau2-bench cascades v1.544, LiveCodeBench cascades v1.559, tau2-bench cascades by
     # domain v1.561
-    assert len(compare) == 1 and compare[0].count(" evidence/") == 24
-    assert body[0].startswith("Purpose: a reader can see the twenty-four results files of the `Compare` step below ")
+    # v1.825 (row E28c): the RouterBench rate-limit file
+    assert len(compare) == 1 and compare[0].count(" evidence/") == 25
+    assert body[0].startswith("Purpose: a reader can see the twenty-five results files of the `Compare` step below ")
     assert f"each of {len(workflow.MUTANTS)} broken workflows fails the check" in joined
     commands, run = workflow.expected_commands(workflow.readme()), workflow.regenerate_commands(workflow.readme())
     # v1.397 (row E23c): after the README commands it runs, the ledger RESULTS.md line, from v1.443
@@ -1170,8 +1171,11 @@ def test_12_13_states_its_contract_as_it_is_and_holds_no_growth_history():
     # three of the 12.30 one, run last
     slices = (workflow.slices_commands() + workflow.slices_commands(workflow.LCB_SLICES_NOTES)
               + workflow.cascade_commands() + workflow.domain_commands() + workflow.lcb_cascade_commands())
-    assert run[-len(kept) - len(slices):] == kept + slices and not set(taken + slices) & set(commands)
-    readme_run = len(run) - len(kept) - len(slices)
+    # v1.825 (row E28c): the RouterBench rate-limit block's three lines between the Longtail-SWE ones and the slices
+    limits = workflow.routerbench_limit_commands()
+    assert run[-len(kept) - len(limits) - len(slices):] == kept + limits + slices
+    assert not set(taken + limits + slices) & set(commands)
+    readme_run = len(run) - len(kept) - len(limits) - len(slices)
     assert f"so the README holds {len(commands)} rerun commands and `Regenerate` runs {readme_run} of them, " \
            f"and of the {len(taken)} lines it takes from `## Regenerate` blocks, {len(kept)}." in joined
     # Review iter-251 should-fix 2: the other counts, each from the list or file it counts.
@@ -1208,7 +1212,8 @@ def test_12_13_states_its_contract_as_it_is_and_holds_no_growth_history():
     assert len(heading) == 1 and heading[0].endswith(
         "; ledger hand-off v1.397; registry pair v1.443; registry-pair delegation v1.472; Longtail-SWE v1.489"
         "; AutoBench slices v1.525; LiveCodeBench slices v1.530; tau2-bench cascades v1.544"
-        "; LiveCodeBench cascades v1.559; tau2-bench cascades by domain v1.561)")  # v1.559 (row ESC3i), v1.561 (ESC3s)
+        "; LiveCodeBench cascades v1.559; tau2-bench cascades by domain v1.561"
+        "; RouterBench rate limits v1.825)")  # v1.559 (row ESC3i), v1.561 (ESC3s), v1.825 (E28c)
     # v1.544 (row ESC3e): the reason and the aside two lines dropped stay out
     for words in ("which GitHub moves to Ubuntu 26.04", "so leaving it out changes only the log",
                   "which a reflow keeps", "the same manifest lists 3.15.2", "would go unseen until a run missed"):
