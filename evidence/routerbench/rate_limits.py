@@ -1,0 +1,211 @@
+"""Replay RouterBench's held-out prompts through the executor under a request limit (DESIGN 12.7 v1.822).
+
+Usage:
+  python evidence/routerbench/rate_limits.py --matrix routerbench-matrix.jsonl --out rate-limits.json
+
+``--matrix`` is the outcome matrix that ``evidence/routerbench/convert.py`` writes (DESIGN 12.6). For each
+bar and flavor of ``results.json`` and the one seed ``SEED``, each eval is routed on its calibration half as
+``evaluate`` routes it (12.3), with ``MAX_FALLBACKS`` fallbacks, and every held-out prompt of every eval is sent
+through ``Executor.call`` in one shuffled order, call ``i`` at ``i / RATE_PER_S`` seconds on a fake clock. The
+provider answers every call and no check rejects an answer, so only the limiter moves a call down its route; each
+answer is scored afterwards by the matrix's recorded correctness and cost of the model that gave it. The
+unlimited replay is run first, and then one replay with every model's ``rpm_limit`` at each share of
+``SHARES`` of the most requests the unlimited replay sent it in any ``WINDOW_S`` window. Standard library and
+the ``model_routing`` package only.
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import math
+import random
+import sys
+from collections import deque
+from pathlib import Path
+
+from dataclasses import dataclass
+
+from model_routing import (Completion, Executor, Model, RateLimited, RateLimiter, Registry, Router, Stats, Task,
+                           load_outcomes, split_items)
+
+BARS = (0.6, 0.7, 0.8, 0.9)
+FLAVORS = ("cost_effective", "cost_blind")
+SEED = 0
+CALIBRATION_FRACTION = 0.5
+MIN_SAMPLES = 30
+CONFIDENCE = 0.95
+MAX_FALLBACKS = 2
+RATE_PER_S = 10
+WINDOW_S = 60.0
+SHARES = (1.0, 0.5, 0.25)
+SOURCE = {
+    "dataset": "https://huggingface.co/datasets/withmartian/routerbench",
+    "file": "routerbench_0shot.pkl",
+    "revision": "784021482c3f320c6619ed4b3bb3b41a21424fcb",
+    "licence": "RouterBench code MIT (https://github.com/withmartian/routerbench); the dataset card states no "
+               "data licence",
+    "regenerate": [
+        "python evidence/routerbench/convert.py --out routerbench-matrix.jsonl",
+        "python evidence/routerbench/rate_limits.py --matrix routerbench-matrix.jsonl "
+        "--out evidence/routerbench/rate-limits.json",
+    ],
+}
+
+
+@dataclass(frozen=True)
+class _Priced(Model):
+    """A model of 12.3's routed registry: any call costs its mean calibration cost, as the evaluator's
+    ``_CalibrationPriced`` does, and ``cost`` also takes the cache keywords the executor passes."""
+
+    mean_cost: float = 0.0
+
+    def cost(self, input_tokens, output_tokens, **counts) -> float:
+        return self.mean_cost
+
+    def base_cost(self, input_tokens, output_tokens) -> float:
+        return self.mean_cost
+
+
+def _registry(models, mean_cost) -> Registry:
+    """12.3's routed registry (``evaluate._routed_registry``), each model at its mean calibration cost."""
+    return Registry([_Priced(m, m, mean_cost[m] * 1_000_000, 0.0, 2 ** 62, mean_cost=mean_cost[m])
+                     for m in models])
+
+
+class _Answering:
+    """A provider that answers every call, so only the limiter moves a call."""
+
+    def complete(self, model_id, messages, timeout_s, **options):
+        return Completion("", 1, 0)
+
+
+def _table(outcomes):
+    table, models = {}, set()
+    for o in outcomes:
+        table.setdefault(o.task, {}).setdefault(o.item, {})[o.model] = (o.correct, o.cost_usd)
+        models.add(o.model)
+    return table, sorted(models)
+
+
+def routers(table, models, bar, seed=SEED):
+    """Each task's router over its calibration half at ``bar`` (12.3's, with ``MAX_FALLBACKS``) and its
+    held-out items."""
+    out = {}
+    for task in sorted(table):
+        cal, held = split_items(table[task], seed, CALIBRATION_FRACTION)
+        stats = Stats()
+        mean_cost = {}
+        for m in models:
+            stats.add(task, m, sum(table[task][i][m][0] for i in cal), len(cal))
+            mean_cost[m] = math.fsum(table[task][i][m][1] for i in cal) / len(cal)
+        spec = Task(name=task, bar=bar, min_samples=MIN_SAMPLES, confidence=CONFIDENCE,
+                    independent_of_generator=False, expected_input_tokens=1, expected_output_tokens=0,
+                    on_no_model="best_available", max_fallbacks=MAX_FALLBACKS)
+        out[task] = (Router(_registry(models, mean_cost), {task: spec}, stats), held)
+    return out
+
+
+def replay(table, block, flavor, order, limits=None):
+    """Send ``order``'s (task, item) calls through one executor per task, sharing one limiter when ``limits``
+    is not None; return the summary and each model's call times."""
+    now = [0.0]
+    limiter = None if limits is None else RateLimiter(limits, batch_share=0.0, window_s=WINDOW_S,
+                                                       clock=lambda: now[0])
+    ids = iter(range(len(order)))
+    executors = {task: Executor(router, _Answering(), clock=lambda: now[0], now=lambda: "2026-12-05T00:00:00Z",
+                                id_factory=lambda: f"c{next(ids)}", rate_limiter=limiter)
+                 for task, (router, _) in block.items()}
+    correct, costs, times = 0, {task: [] for task in block}, {}
+    moved = refused = 0
+    for i, (task, item) in enumerate(order):
+        now[0] = i / RATE_PER_S
+        try:
+            result = executors[task].call(task, [{"role": "user", "content": item}], flavor=flavor,
+                                          prompt_tokens=1)
+        except RateLimited:
+            refused += 1
+            continue
+        model = result.model
+        moved += model != result.decision.primary
+        times.setdefault(model, []).append(now[0])
+        ok, cost = table[task][item][model]
+        correct += ok
+        costs[task].append(cost)
+    total = len(order)
+    return ({"success": correct / total, "cost_usd": math.fsum(math.fsum(costs[t]) for t in sorted(costs)),
+             "calls_moved": moved, "calls_refused": refused, "moved_share": moved / total,
+             "refused_share": refused / total}, times)
+
+
+def peaks(times):
+    """Each model's most calls in any ``WINDOW_S`` window, the window the limiter prunes by."""
+    out = {}
+    for model, ts in sorted(times.items()):
+        window, most = deque(), 0
+        for t in ts:
+            while window and not t - window[0] < WINDOW_S:
+                window.popleft()
+            window.append(t)
+            most = max(most, len(window))
+        out[model] = most
+    return out
+
+
+def limits_at(peak, share):
+    """``rpm_limit`` at ``share`` of each model's peak, rounded down and at least 1; a model the unlimited replay
+    never called has no limit."""
+    return {m: {"rpm_limit": max(1, math.floor(share * n))} for m, n in sorted(peak.items()) if n > 0}
+
+
+def run(outcomes, bars=BARS, flavors=FLAVORS, shares=SHARES, seed=SEED) -> dict:
+    table, models = _table(outcomes)
+    rows, held_total = [], None
+    for bar in bars:
+        block = routers(table, models, bar, seed)
+        order = [(task, item) for task, (_, held) in block.items() for item in held]
+        random.Random(seed).shuffle(order)
+        held_total = len(order)
+        for flavor in flavors:
+            base, times = replay(table, block, flavor, order)
+            peak = peaks(times)
+            rows.append({"bar": bar, "flavor": flavor, "limit_share": None, "rpm_limits": None,
+                         "peak_requests": peak, **base})
+            for share in shares:
+                limits = limits_at(peak, share)
+                summary, _ = replay(table, block, flavor, order, limits)
+                if share == 1.0 and summary != base:
+                    raise RuntimeError(f"bar {bar}, {flavor}: the limit at each peak moved a call")
+                rows.append({"bar": bar, "flavor": flavor, "limit_share": share,
+                             "rpm_limits": {m: row["rpm_limit"] for m, row in limits.items()},
+                             "peak_requests": None, **summary})
+    config = {"bars": list(bars), "flavors": list(flavors), "seed": seed,
+              "calibration_fraction": CALIBRATION_FRACTION, "min_samples": MIN_SAMPLES, "confidence": CONFIDENCE,
+              "max_fallbacks": MAX_FALLBACKS, "rate_per_s": RATE_PER_S, "window_s": WINDOW_S,
+              "batch_share": 0.0, "shares": list(shares)}
+    return {"source": SOURCE, "config": config, "tasks": len(table), "models": models,
+            "held_out_calls": held_total, "rows": rows}
+
+
+def main(argv=None) -> int:
+    parser = argparse.ArgumentParser(prog="rate_limits.py", description="RouterBench under a request limit")
+    parser.add_argument("--matrix", required=True, help="the outcome matrix convert.py writes")
+    parser.add_argument("--out", required=True, help="results file to write")
+    args = parser.parse_args(argv)
+    try:
+        text = json.dumps(run(load_outcomes(args.matrix)), indent=2) + "\n"
+        out = Path(args.out)
+        part = out.with_name(out.name + ".part")
+        try:
+            part.write_text(text, encoding="utf-8")
+            part.replace(out)
+        finally:
+            part.unlink(missing_ok=True)
+    except (ValueError, KeyError, OSError) as exc:
+        print(f"error: {exc}", file=sys.stderr)
+        return 2
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

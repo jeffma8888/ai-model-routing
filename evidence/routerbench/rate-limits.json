@@ -1,0 +1,634 @@
+{
+  "source": {
+    "dataset": "https://huggingface.co/datasets/withmartian/routerbench",
+    "file": "routerbench_0shot.pkl",
+    "revision": "784021482c3f320c6619ed4b3bb3b41a21424fcb",
+    "licence": "RouterBench code MIT (https://github.com/withmartian/routerbench); the dataset card states no data licence",
+    "regenerate": [
+      "python evidence/routerbench/convert.py --out routerbench-matrix.jsonl",
+      "python evidence/routerbench/rate_limits.py --matrix routerbench-matrix.jsonl --out evidence/routerbench/rate-limits.json"
+    ]
+  },
+  "config": {
+    "bars": [
+      0.6,
+      0.7,
+      0.8,
+      0.9
+    ],
+    "flavors": [
+      "cost_effective",
+      "cost_blind"
+    ],
+    "seed": 0,
+    "calibration_fraction": 0.5,
+    "min_samples": 30,
+    "confidence": 0.95,
+    "max_fallbacks": 2,
+    "rate_per_s": 10,
+    "window_s": 60.0,
+    "batch_share": 0.0,
+    "shares": [
+      1.0,
+      0.5,
+      0.25
+    ]
+  },
+  "tasks": 65,
+  "models": [
+    "WizardLM/WizardLM-13B-V1.2",
+    "anthropic/claude-instant-v1",
+    "anthropic/claude-v1",
+    "anthropic/claude-v2",
+    "meta/code-llama-instruct-34b-chat",
+    "meta/llama-2-70b-chat",
+    "mistralai/mistral-7b-chat",
+    "mistralai/mixtral-8x7b-chat",
+    "openai/gpt-3.5-turbo-1106",
+    "openai/gpt-4-1106-preview",
+    "zero-one-ai/Yi-34B-Chat"
+  ],
+  "held_out_calls": 13992,
+  "rows": [
+    {
+      "bar": 0.6,
+      "flavor": "cost_effective",
+      "limit_share": null,
+      "rpm_limits": null,
+      "peak_requests": {
+        "WizardLM/WizardLM-13B-V1.2": 9,
+        "anthropic/claude-v1": 40,
+        "mistralai/mistral-7b-chat": 12,
+        "mistralai/mixtral-8x7b-chat": 228,
+        "openai/gpt-3.5-turbo-1106": 23,
+        "openai/gpt-4-1106-preview": 158,
+        "zero-one-ai/Yi-34B-Chat": 268
+      },
+      "success": 0.7332761578044596,
+      "cost_usd": 7.8754744,
+      "calls_moved": 0,
+      "calls_refused": 0,
+      "moved_share": 0.0,
+      "refused_share": 0.0
+    },
+    {
+      "bar": 0.6,
+      "flavor": "cost_effective",
+      "limit_share": 1.0,
+      "rpm_limits": {
+        "WizardLM/WizardLM-13B-V1.2": 9,
+        "anthropic/claude-v1": 40,
+        "mistralai/mistral-7b-chat": 12,
+        "mistralai/mixtral-8x7b-chat": 228,
+        "openai/gpt-3.5-turbo-1106": 23,
+        "openai/gpt-4-1106-preview": 158,
+        "zero-one-ai/Yi-34B-Chat": 268
+      },
+      "peak_requests": null,
+      "success": 0.7332761578044596,
+      "cost_usd": 7.8754744,
+      "calls_moved": 0,
+      "calls_refused": 0,
+      "moved_share": 0.0,
+      "refused_share": 0.0
+    },
+    {
+      "bar": 0.6,
+      "flavor": "cost_effective",
+      "limit_share": 0.5,
+      "rpm_limits": {
+        "WizardLM/WizardLM-13B-V1.2": 4,
+        "anthropic/claude-v1": 20,
+        "mistralai/mistral-7b-chat": 6,
+        "mistralai/mixtral-8x7b-chat": 114,
+        "openai/gpt-3.5-turbo-1106": 11,
+        "openai/gpt-4-1106-preview": 79,
+        "zero-one-ai/Yi-34B-Chat": 134
+      },
+      "peak_requests": null,
+      "success": 0.6310748999428245,
+      "cost_usd": 10.3407633,
+      "calls_moved": 5130,
+      "calls_refused": 1493,
+      "moved_share": 0.3666380789022298,
+      "refused_share": 0.10670383076043453
+    },
+    {
+      "bar": 0.6,
+      "flavor": "cost_effective",
+      "limit_share": 0.25,
+      "rpm_limits": {
+        "WizardLM/WizardLM-13B-V1.2": 2,
+        "anthropic/claude-v1": 10,
+        "mistralai/mistral-7b-chat": 3,
+        "mistralai/mixtral-8x7b-chat": 57,
+        "openai/gpt-3.5-turbo-1106": 5,
+        "openai/gpt-4-1106-preview": 39,
+        "zero-one-ai/Yi-34B-Chat": 67
+      },
+      "peak_requests": null,
+      "success": 0.5341623785020011,
+      "cost_usd": 10.1613523,
+      "calls_moved": 7361,
+      "calls_refused": 3080,
+      "moved_share": 0.5260863350485993,
+      "refused_share": 0.22012578616352202
+    },
+    {
+      "bar": 0.6,
+      "flavor": "cost_blind",
+      "limit_share": null,
+      "rpm_limits": null,
+      "peak_requests": {
+        "anthropic/claude-instant-v1": 12,
+        "openai/gpt-3.5-turbo-1106": 7,
+        "openai/gpt-4-1106-preview": 597
+      },
+      "success": 0.8243996569468267,
+      "cost_usd": 25.4001626,
+      "calls_moved": 0,
+      "calls_refused": 0,
+      "moved_share": 0.0,
+      "refused_share": 0.0
+    },
+    {
+      "bar": 0.6,
+      "flavor": "cost_blind",
+      "limit_share": 1.0,
+      "rpm_limits": {
+        "anthropic/claude-instant-v1": 12,
+        "openai/gpt-3.5-turbo-1106": 7,
+        "openai/gpt-4-1106-preview": 597
+      },
+      "peak_requests": null,
+      "success": 0.8243996569468267,
+      "cost_usd": 25.4001626,
+      "calls_moved": 0,
+      "calls_refused": 0,
+      "moved_share": 0.0,
+      "refused_share": 0.0
+    },
+    {
+      "bar": 0.6,
+      "flavor": "cost_blind",
+      "limit_share": 0.5,
+      "rpm_limits": {
+        "anthropic/claude-instant-v1": 6,
+        "openai/gpt-3.5-turbo-1106": 3,
+        "openai/gpt-4-1106-preview": 298
+      },
+      "peak_requests": null,
+      "success": 0.7087621497998856,
+      "cost_usd": 15.009035,
+      "calls_moved": 5606,
+      "calls_refused": 1319,
+      "moved_share": 0.4006575185820469,
+      "refused_share": 0.09426815323041739
+    },
+    {
+      "bar": 0.6,
+      "flavor": "cost_blind",
+      "limit_share": 0.25,
+      "rpm_limits": {
+        "anthropic/claude-instant-v1": 3,
+        "openai/gpt-3.5-turbo-1106": 1,
+        "openai/gpt-4-1106-preview": 149
+      },
+      "peak_requests": null,
+      "success": 0.6485134362492853,
+      "cost_usd": 9.772216400000001,
+      "calls_moved": 8387,
+      "calls_refused": 2022,
+      "moved_share": 0.5994139508290451,
+      "refused_share": 0.14451114922813035
+    },
+    {
+      "bar": 0.7,
+      "flavor": "cost_effective",
+      "limit_share": null,
+      "rpm_limits": null,
+      "peak_requests": {
+        "anthropic/claude-v1": 10,
+        "mistralai/mistral-7b-chat": 12,
+        "mistralai/mixtral-8x7b-chat": 124,
+        "openai/gpt-3.5-turbo-1106": 26,
+        "openai/gpt-4-1106-preview": 276,
+        "zero-one-ai/Yi-34B-Chat": 258
+      },
+      "success": 0.7600771869639794,
+      "cost_usd": 12.0434734,
+      "calls_moved": 0,
+      "calls_refused": 0,
+      "moved_share": 0.0,
+      "refused_share": 0.0
+    },
+    {
+      "bar": 0.7,
+      "flavor": "cost_effective",
+      "limit_share": 1.0,
+      "rpm_limits": {
+        "anthropic/claude-v1": 10,
+        "mistralai/mistral-7b-chat": 12,
+        "mistralai/mixtral-8x7b-chat": 124,
+        "openai/gpt-3.5-turbo-1106": 26,
+        "openai/gpt-4-1106-preview": 276,
+        "zero-one-ai/Yi-34B-Chat": 258
+      },
+      "peak_requests": null,
+      "success": 0.7600771869639794,
+      "cost_usd": 12.0434734,
+      "calls_moved": 0,
+      "calls_refused": 0,
+      "moved_share": 0.0,
+      "refused_share": 0.0
+    },
+    {
+      "bar": 0.7,
+      "flavor": "cost_effective",
+      "limit_share": 0.5,
+      "rpm_limits": {
+        "anthropic/claude-v1": 5,
+        "mistralai/mistral-7b-chat": 6,
+        "mistralai/mixtral-8x7b-chat": 62,
+        "openai/gpt-3.5-turbo-1106": 13,
+        "openai/gpt-4-1106-preview": 138,
+        "zero-one-ai/Yi-34B-Chat": 129
+      },
+      "peak_requests": null,
+      "success": 0.4947112635791881,
+      "cost_usd": 7.8282762,
+      "calls_moved": 3172,
+      "calls_refused": 4714,
+      "moved_share": 0.22670097198399086,
+      "refused_share": 0.336906803887936
+    },
+    {
+      "bar": 0.7,
+      "flavor": "cost_effective",
+      "limit_share": 0.25,
+      "rpm_limits": {
+        "anthropic/claude-v1": 2,
+        "mistralai/mistral-7b-chat": 3,
+        "mistralai/mixtral-8x7b-chat": 31,
+        "openai/gpt-3.5-turbo-1106": 6,
+        "openai/gpt-4-1106-preview": 69,
+        "zero-one-ai/Yi-34B-Chat": 64
+      },
+      "peak_requests": null,
+      "success": 0.31646655231560894,
+      "cost_usd": 4.9647543,
+      "calls_moved": 3054,
+      "calls_refused": 7974,
+      "moved_share": 0.21826758147512865,
+      "refused_share": 0.5698970840480274
+    },
+    {
+      "bar": 0.7,
+      "flavor": "cost_blind",
+      "limit_share": null,
+      "rpm_limits": null,
+      "peak_requests": {
+        "anthropic/claude-instant-v1": 12,
+        "openai/gpt-3.5-turbo-1106": 7,
+        "openai/gpt-4-1106-preview": 597
+      },
+      "success": 0.8243996569468267,
+      "cost_usd": 25.4001626,
+      "calls_moved": 0,
+      "calls_refused": 0,
+      "moved_share": 0.0,
+      "refused_share": 0.0
+    },
+    {
+      "bar": 0.7,
+      "flavor": "cost_blind",
+      "limit_share": 1.0,
+      "rpm_limits": {
+        "anthropic/claude-instant-v1": 12,
+        "openai/gpt-3.5-turbo-1106": 7,
+        "openai/gpt-4-1106-preview": 597
+      },
+      "peak_requests": null,
+      "success": 0.8243996569468267,
+      "cost_usd": 25.4001626,
+      "calls_moved": 0,
+      "calls_refused": 0,
+      "moved_share": 0.0,
+      "refused_share": 0.0
+    },
+    {
+      "bar": 0.7,
+      "flavor": "cost_blind",
+      "limit_share": 0.5,
+      "rpm_limits": {
+        "anthropic/claude-instant-v1": 6,
+        "openai/gpt-3.5-turbo-1106": 3,
+        "openai/gpt-4-1106-preview": 298
+      },
+      "peak_requests": null,
+      "success": 0.6884648370497427,
+      "cost_usd": 15.4079964,
+      "calls_moved": 5444,
+      "calls_refused": 1472,
+      "moved_share": 0.38907947398513437,
+      "refused_share": 0.10520297312750143
+    },
+    {
+      "bar": 0.7,
+      "flavor": "cost_blind",
+      "limit_share": 0.25,
+      "rpm_limits": {
+        "anthropic/claude-instant-v1": 3,
+        "openai/gpt-3.5-turbo-1106": 1,
+        "openai/gpt-4-1106-preview": 149
+      },
+      "peak_requests": null,
+      "success": 0.6177101200686106,
+      "cost_usd": 10.488791,
+      "calls_moved": 8167,
+      "calls_refused": 2233,
+      "moved_share": 0.5836906803887936,
+      "refused_share": 0.15959119496855345
+    },
+    {
+      "bar": 0.8,
+      "flavor": "cost_effective",
+      "limit_share": null,
+      "rpm_limits": null,
+      "peak_requests": {
+        "mistralai/mistral-7b-chat": 12,
+        "mistralai/mixtral-8x7b-chat": 37,
+        "openai/gpt-3.5-turbo-1106": 7,
+        "openai/gpt-4-1106-preview": 541,
+        "zero-one-ai/Yi-34B-Chat": 63
+      },
+      "success": 0.8136077758719268,
+      "cost_usd": 24.0217154,
+      "calls_moved": 0,
+      "calls_refused": 0,
+      "moved_share": 0.0,
+      "refused_share": 0.0
+    },
+    {
+      "bar": 0.8,
+      "flavor": "cost_effective",
+      "limit_share": 1.0,
+      "rpm_limits": {
+        "mistralai/mistral-7b-chat": 12,
+        "mistralai/mixtral-8x7b-chat": 37,
+        "openai/gpt-3.5-turbo-1106": 7,
+        "openai/gpt-4-1106-preview": 541,
+        "zero-one-ai/Yi-34B-Chat": 63
+      },
+      "peak_requests": null,
+      "success": 0.8136077758719268,
+      "cost_usd": 24.0217154,
+      "calls_moved": 0,
+      "calls_refused": 0,
+      "moved_share": 0.0,
+      "refused_share": 0.0
+    },
+    {
+      "bar": 0.8,
+      "flavor": "cost_effective",
+      "limit_share": 0.5,
+      "rpm_limits": {
+        "mistralai/mistral-7b-chat": 6,
+        "mistralai/mixtral-8x7b-chat": 18,
+        "openai/gpt-3.5-turbo-1106": 3,
+        "openai/gpt-4-1106-preview": 270,
+        "zero-one-ai/Yi-34B-Chat": 31
+      },
+      "peak_requests": null,
+      "success": 0.5485991995425957,
+      "cost_usd": 15.4530822,
+      "calls_moved": 3235,
+      "calls_refused": 3855,
+      "moved_share": 0.23120354488279016,
+      "refused_share": 0.27551457975986277
+    },
+    {
+      "bar": 0.8,
+      "flavor": "cost_effective",
+      "limit_share": 0.25,
+      "rpm_limits": {
+        "mistralai/mistral-7b-chat": 3,
+        "mistralai/mixtral-8x7b-chat": 9,
+        "openai/gpt-3.5-turbo-1106": 1,
+        "openai/gpt-4-1106-preview": 135,
+        "zero-one-ai/Yi-34B-Chat": 15
+      },
+      "peak_requests": null,
+      "success": 0.3951543739279588,
+      "cost_usd": 11.1348733,
+      "calls_moved": 4283,
+      "calls_refused": 6222,
+      "moved_share": 0.3061034877072613,
+      "refused_share": 0.4446826758147513
+    },
+    {
+      "bar": 0.8,
+      "flavor": "cost_blind",
+      "limit_share": null,
+      "rpm_limits": null,
+      "peak_requests": {
+        "anthropic/claude-instant-v1": 12,
+        "openai/gpt-3.5-turbo-1106": 7,
+        "openai/gpt-4-1106-preview": 597
+      },
+      "success": 0.8243996569468267,
+      "cost_usd": 25.4001626,
+      "calls_moved": 0,
+      "calls_refused": 0,
+      "moved_share": 0.0,
+      "refused_share": 0.0
+    },
+    {
+      "bar": 0.8,
+      "flavor": "cost_blind",
+      "limit_share": 1.0,
+      "rpm_limits": {
+        "anthropic/claude-instant-v1": 12,
+        "openai/gpt-3.5-turbo-1106": 7,
+        "openai/gpt-4-1106-preview": 597
+      },
+      "peak_requests": null,
+      "success": 0.8243996569468267,
+      "cost_usd": 25.4001626,
+      "calls_moved": 0,
+      "calls_refused": 0,
+      "moved_share": 0.0,
+      "refused_share": 0.0
+    },
+    {
+      "bar": 0.8,
+      "flavor": "cost_blind",
+      "limit_share": 0.5,
+      "rpm_limits": {
+        "anthropic/claude-instant-v1": 6,
+        "openai/gpt-3.5-turbo-1106": 3,
+        "openai/gpt-4-1106-preview": 298
+      },
+      "peak_requests": null,
+      "success": 0.5871926815323042,
+      "cost_usd": 15.232436,
+      "calls_moved": 3690,
+      "calls_refused": 3241,
+      "moved_share": 0.2637221269296741,
+      "refused_share": 0.23163236134934248
+    },
+    {
+      "bar": 0.8,
+      "flavor": "cost_blind",
+      "limit_share": 0.25,
+      "rpm_limits": {
+        "anthropic/claude-instant-v1": 3,
+        "openai/gpt-3.5-turbo-1106": 1,
+        "openai/gpt-4-1106-preview": 149
+      },
+      "peak_requests": null,
+      "success": 0.4630503144654088,
+      "cost_usd": 10.1284472,
+      "calls_moved": 5431,
+      "calls_refused": 4983,
+      "moved_share": 0.3881503716409377,
+      "refused_share": 0.3561320754716981
+    },
+    {
+      "bar": 0.9,
+      "flavor": "cost_effective",
+      "limit_share": null,
+      "rpm_limits": null,
+      "peak_requests": {
+        "mistralai/mistral-7b-chat": 12,
+        "openai/gpt-3.5-turbo-1106": 7,
+        "openai/gpt-4-1106-preview": 597
+      },
+      "success": 0.8243996569468267,
+      "cost_usd": 25.370454,
+      "calls_moved": 0,
+      "calls_refused": 0,
+      "moved_share": 0.0,
+      "refused_share": 0.0
+    },
+    {
+      "bar": 0.9,
+      "flavor": "cost_effective",
+      "limit_share": 1.0,
+      "rpm_limits": {
+        "mistralai/mistral-7b-chat": 12,
+        "openai/gpt-3.5-turbo-1106": 7,
+        "openai/gpt-4-1106-preview": 597
+      },
+      "peak_requests": null,
+      "success": 0.8243996569468267,
+      "cost_usd": 25.370454,
+      "calls_moved": 0,
+      "calls_refused": 0,
+      "moved_share": 0.0,
+      "refused_share": 0.0
+    },
+    {
+      "bar": 0.9,
+      "flavor": "cost_effective",
+      "limit_share": 0.5,
+      "rpm_limits": {
+        "mistralai/mistral-7b-chat": 6,
+        "openai/gpt-3.5-turbo-1106": 3,
+        "openai/gpt-4-1106-preview": 298
+      },
+      "peak_requests": null,
+      "success": 0.7041166380789022,
+      "cost_usd": 15.1054528,
+      "calls_moved": 6016,
+      "calls_refused": 868,
+      "moved_share": 0.42995997712978845,
+      "refused_share": 0.06203544882790166
+    },
+    {
+      "bar": 0.9,
+      "flavor": "cost_effective",
+      "limit_share": 0.25,
+      "rpm_limits": {
+        "mistralai/mistral-7b-chat": 3,
+        "openai/gpt-3.5-turbo-1106": 1,
+        "openai/gpt-4-1106-preview": 149
+      },
+      "peak_requests": null,
+      "success": 0.6437249857061178,
+      "cost_usd": 10.059275900000001,
+      "calls_moved": 9091,
+      "calls_refused": 1283,
+      "moved_share": 0.6497284162378502,
+      "refused_share": 0.09169525443110349
+    },
+    {
+      "bar": 0.9,
+      "flavor": "cost_blind",
+      "limit_share": null,
+      "rpm_limits": null,
+      "peak_requests": {
+        "anthropic/claude-instant-v1": 12,
+        "openai/gpt-3.5-turbo-1106": 7,
+        "openai/gpt-4-1106-preview": 597
+      },
+      "success": 0.8243996569468267,
+      "cost_usd": 25.4001626,
+      "calls_moved": 0,
+      "calls_refused": 0,
+      "moved_share": 0.0,
+      "refused_share": 0.0
+    },
+    {
+      "bar": 0.9,
+      "flavor": "cost_blind",
+      "limit_share": 1.0,
+      "rpm_limits": {
+        "anthropic/claude-instant-v1": 12,
+        "openai/gpt-3.5-turbo-1106": 7,
+        "openai/gpt-4-1106-preview": 597
+      },
+      "peak_requests": null,
+      "success": 0.8243996569468267,
+      "cost_usd": 25.4001626,
+      "calls_moved": 0,
+      "calls_refused": 0,
+      "moved_share": 0.0,
+      "refused_share": 0.0
+    },
+    {
+      "bar": 0.9,
+      "flavor": "cost_blind",
+      "limit_share": 0.5,
+      "rpm_limits": {
+        "anthropic/claude-instant-v1": 6,
+        "openai/gpt-3.5-turbo-1106": 3,
+        "openai/gpt-4-1106-preview": 298
+      },
+      "peak_requests": null,
+      "success": 0.7012578616352201,
+      "cost_usd": 15.4640334,
+      "calls_moved": 6000,
+      "calls_refused": 931,
+      "moved_share": 0.4288164665523156,
+      "refused_share": 0.06653802172670097
+    },
+    {
+      "bar": 0.9,
+      "flavor": "cost_blind",
+      "limit_share": 0.25,
+      "rpm_limits": {
+        "anthropic/claude-instant-v1": 3,
+        "openai/gpt-3.5-turbo-1106": 1,
+        "openai/gpt-4-1106-preview": 149
+      },
+      "peak_requests": null,
+      "success": 0.6377215551743853,
+      "cost_usd": 10.5596754,
+      "calls_moved": 8974,
+      "calls_refused": 1440,
+      "moved_share": 0.64136649514008,
+      "refused_share": 0.10291595197255575
+    }
+  ]
+}
