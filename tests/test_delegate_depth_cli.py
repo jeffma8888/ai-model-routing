@@ -243,6 +243,6 @@ def test_design_states_v1_762_in_13_5_13_7_and_5_2_and_the_changelog_once():
     # at v1.763 (row DEL4) its clause was second, right after v1.763's; v1.764, v1.765 and v1.766 each put theirs above it;
     # at v1.766 (row DOC63) it ended the line, and from v1.767 (row BATCH1b) it has left it for CHANGELOG.md alone;
     # from v1.768 (row BATCH1d) v1.764's clause (row T65) ended the line
-    assert status.startswith("Status: v1.821, 2026-12-05 (v1.821, ")
+    assert status.startswith("Status: v1.822, 2026-12-05 (v1.822, ")
     assert "v1.762, spec, code, docs and tests: " not in status and "; v1.761, " not in status
-    assert status.endswith("(row T97); earlier versions are in CHANGELOG.md)")
+    assert status.endswith("(row BUDGET6); earlier versions are in CHANGELOG.md)")

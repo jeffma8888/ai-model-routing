@@ -188,16 +188,16 @@ def test_the_changelog_and_the_status_line_hold_v1_820():
     # named test_the_changelog_ends_with_v1_820_and_the_status_line_leads_with_it until v1.821 (row T100), whose
     # CHANGELOG line follows it and whose Status clause leads
     changelog = read("CHANGELOG.md").rstrip("\n").splitlines()
-    assert changelog[-2].startswith("- v1.820 (2026-12-05): docs and tests (4.6, row DOC67). README's paragraph on "
+    assert changelog[-3].startswith("- v1.820 (2026-12-05): docs and tests (4.6, row DOC67). README's paragraph on "
                                     "rate limits is restated in place for v1.810 to v1.818: ")
-    assert changelog[-2].endswith(" The production section is 29,487 of its 30,000 bytes; no package module, README "
+    assert changelog[-3].endswith(" The production section is 29,487 of its 30,000 bytes; no package module, README "
                                   "transcript or evidence file changes.")
-    assert len(changelog[-2].encode("utf-8")) <= 600 and changelog[-2].isascii()
+    assert len(changelog[-3].encode("utf-8")) <= 600 and changelog[-3].isascii()
     status = read("DESIGN.md").split("\n")[2]
-    assert status.startswith("Status: v1.821, 2026-12-05 (v1.821, ")
+    assert status.startswith("Status: v1.822, 2026-12-05 (v1.822, ")
     assert status.count("(row T100); v1.820, docs and tests: README's paragraph on rate limits "
                         "says that a call refused whole carries its `.call_id` and leaves a throttle record "
                         "`report` counts, that a 429 closes its model, and that a pair reserves both sides or "
                         "neither, or with `harness_reserves` its harness each side call (row DOC67); v1.819, ") == 1
     assert status.count("; v1.") == 4 and "; v1.816, " not in status
-    assert status.endswith("(row T97); earlier versions are in CHANGELOG.md)")
+    assert status.endswith("(row BUDGET6); earlier versions are in CHANGELOG.md)")
