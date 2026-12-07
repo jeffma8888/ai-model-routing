@@ -659,10 +659,14 @@ def problems(text, readme_text, ci_text):
     timer, run = (run[0], run[1:]) if run and not run[0].startswith(TIMED) else ("", run)
     if timer != TIMER:
         found.append(TIMER_PROBLEM)
-    if not all(line.startswith(TIMED) for line in run):
+    # v1.843 (row T110, review iter-747 should-fix 1 and 2): a comment line is the README-order check's alone, and a
+    # stderr redirect, which would take a line's seconds out of the log, fails a check of its own
+    if not all(line.startswith(TIMED) or line.lstrip().startswith("#") for line in run):
         found.append(TIMED_PROBLEM)
+    if any(STDERR_REDIRECT.search(line) for line in run):
+        found.append(STDERR_PROBLEM)
     if [line.removeprefix(TIMED) for line in run] != commands or "uses" in regenerate:
-        found.append("Regenerate is not the README commands in order")
+        found.append(ORDER_PROBLEM)
     diff = "git diff --exit-code -- " + " ".join(out_paths(commands))
     if compare["run"] != [diff] or "uses" in compare:
         found.append("Compare is not the diff of the committed results")
