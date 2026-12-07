@@ -339,11 +339,14 @@ def test_design_states_the_retry_rule():
                    "download, "):
         assert phrase in bullets[0], phrase
     # v1.848 (row T113, review iter-753 should-fix 1): why the retries run at once, and how a download stalls under
-    # the socket timeout, both cut at v1.847; the opening that said the timeout bounds no run left, as this says it
-    assert ("`ATTEMPTS = 3` times, at once (a timed-out attempt has waited 60 seconds), each attempt rewriting "
-            "`<name>.part`") in bullets[0]
+    # the socket timeout, both cut at v1.847; the opening that said the timeout bounds no run left, as this says it.
+    # v1.849 (row T114, review iter-754 nits 1 and 2): `holds it` named no clear noun, so it is the attempt the
+    # server keeps open, and a trickling server can hold an attempt past 60 seconds before its read times out
+    assert ("`ATTEMPTS = 3` times, at once (a timed-out attempt has waited at least 60 seconds), each attempt "
+            "rewriting `<name>.part`") in bullets[0]
     assert ("`urlopen(..., timeout=60)` on each attempt, which bounds each blocking socket read, not the download, so "
-            "a server sending a few bytes a minute holds it. Retries (") in bullets[0]
+            "a server sending a few bytes a minute keeps the attempt open. Retries (") in bullets[0]
+    assert "a minute holds it." not in bullets[0] and "attempt has waited 60 seconds" not in bullets[0]
     assert "The converters' socket timeout does not bound a run" not in bullets[0]
     assert "Retries: none in the converters" not in bullets[0]
     assert "six `fetch` functions" not in bullets[0] and len(SECTIONS) + 2 == len(SCRIPTS) == 11

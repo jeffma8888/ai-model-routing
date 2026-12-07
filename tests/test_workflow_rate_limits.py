@@ -573,18 +573,18 @@ def test_design_and_changelog_state_v1_798_and_the_status_line_no_longer_holds_i
     # v1.798's clause second from v1.799 (row BUDGET2c3c), third from v1.800 (row T89), fourth from v1.801 (row DOC65)
     # and fifth, the last, from v1.802 (row BUDGET2d1), when v1.797's left the line, and it left the line at v1.803
     # (row DOC66), its CHANGELOG line staying, as v1.799's did at v1.804 (row BUDGET2d2), so v1.800's ended it
-    assert status.startswith("Status: v1.848, 2026-12-07 (v1.848, ")
+    assert status.startswith("Status: v1.849, 2026-12-07 (v1.849, ")
     assert status.count("(row BUDGET2c3c); v1.798, spec, code and tests: under a `rate_limiter`, "
                         "`.call_workflow` runs, ") == 0
     assert status.count("raising `RateLimited` with the run so far as `.run` (row BUDGET2c3b); v1.797, spec, code and "
                         "tests: ") == 0
     assert "with the run so far as `.run` (row BUDGET2c3b)" not in status
-    assert status.endswith("(row E28e); earlier versions are in CHANGELOG.md)") and status.isascii()
+    assert status.endswith("(row T111); earlier versions are in CHANGELOG.md)") and status.isascii()
     assert "v1.793, spec, code and tests: " not in status  # v1.793's clause left the line at v1.798
     changelog = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")
-    assert changelog[-51].startswith("- v1.798 (2026-12-04): spec, code and tests (4.6, 7, 8.1, row BUDGET2c, part "
+    assert changelog[-52].startswith("- v1.798 (2026-12-04): spec, code and tests (4.6, 7, 8.1, row BUDGET2c, part "
                                     "BUDGET2c3b). Under a `rate_limiter`, `.call_workflow` runs: ")
-    assert changelog[-51].endswith(" Without a limiter no route, decision, record, README transcript or evidence file "
+    assert changelog[-52].endswith(" Without a limiter no route, decision, record, README transcript or evidence file "
                                   "changes.")
 
 
@@ -607,7 +607,7 @@ def test_design_and_changelog_state_v1_801_and_the_status_line_no_longer_holds_i
     status = design.split("\n")[2]
     # from v1.802 (row BUDGET2d1) its clause was second, third from v1.803 (row DOC66), fourth from v1.804 (row BUDGET2d2)
     # and fifth, the last kept, at v1.805 (row FIT2)
-    assert status.startswith("Status: v1.848, 2026-12-07 (v1.848, ")
+    assert status.startswith("Status: v1.849, 2026-12-07 (v1.849, ")
     # v1.801's clause ended the line at v1.805 (row FIT2) and left it at v1.806 (row CACHE6a), its CHANGELOG line
     # staying; named with the words it held until v1.806
     assert status.count("v1.801, docs and tests: DESIGN 7's v1.798 sub-bullet states a workflow step's bound") == 0
@@ -616,12 +616,12 @@ def test_design_and_changelog_state_v1_801_and_the_status_line_no_longer_holds_i
     assert "v1.796, spec, code and tests: " not in status and status.isascii()
     assert "v1.797, spec, code and tests: " not in status and "v1.798, spec, code and tests: " not in status
     assert "v1.799, spec, code and tests: " not in status
-    assert status.endswith("(row E28e); earlier versions are in CHANGELOG.md)")
+    assert status.endswith("(row T111); earlier versions are in CHANGELOG.md)")
     changelog = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")
-    assert changelog[-48].startswith("- v1.801 (2026-12-04): docs and tests (7, row DOC65, review iter-694 should-fix "
+    assert changelog[-49].startswith("- v1.801 (2026-12-04): docs and tests (7, row DOC65, review iter-694 should-fix "
                                     "1). DESIGN 7's v1.798 sub-bullet states a workflow step's bound as its messages' "
                                     "estimated prompt tokens plus its task's own expected output tokens, a step being "
                                     "routed with no slice, ")
-    assert changelog[-48].endswith(" No code behaviour, route, decision, record, README transcript or evidence file "
+    assert changelog[-49].endswith(" No code behaviour, route, decision, record, README transcript or evidence file "
                                   "changes.")
-    assert len(changelog[-48].encode("utf-8")) <= 600 and changelog[-48].isascii()
+    assert len(changelog[-49].encode("utf-8")) <= 600 and changelog[-49].isascii()
