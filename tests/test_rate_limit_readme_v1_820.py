@@ -21,6 +21,7 @@ from test_readme_trim import (ADDED_V1_804, GROWN_V1_820, LATER, RATE_LEAD, READ
                               SWAP_V1_820, without_later, without_v1_804, without_v1_820)
 from test_readme_trim import ADDED_V1_824  # v1.824 (row E28b)
 from test_readme_trim import GROWN_V1_832  # v1.832 (row E28d)
+from test_readme_trim import ADDED_V1_850  # v1.850 (row DOC70)
 
 ROOT = Path(__file__).resolve().parents[1]
 OLD, NEW = SWAP_V1_820
@@ -60,7 +61,9 @@ def test_the_restated_paragraph_is_once_between_the_estimate_and_challenger_para
     found = paragraphs(text, PRODUCTION)
     assert PARAGRAPH.count(OLD) == 1 and text.count(RESTATED) == 1 and found.count(RESTATED) == 1
     at = found.index(RESTATED)
-    assert found[at - 1].startswith(ESTIMATE_LEAD) and found[at + 1].startswith(CHALLENGER_LEAD)
+    # from v1.850 (row DOC70) the one on the health rule comes between it and the challenger one
+    assert found[at - 1].startswith(ESTIMATE_LEAD) and found[at + 2].startswith(CHALLENGER_LEAD)
+    assert found[at + 1].startswith("`Executor(..., open_after_errors=N, open_for_s=60.0)` skips a model ")
     assert RESTATED.startswith(RATE_LEAD) and RESTATED.endswith(PARAGRAPH[PARAGRAPH.index(" Grab found that "):])
     assert len(RESTATED.encode("utf-8")) == 1_204 + GROWN_V1_820 == 1_882
     assert RESTATED.isascii() and "v1." not in RESTATED and "```" not in RESTATED
@@ -149,14 +152,18 @@ def test_each_new_claim_is_the_clause_that_states_it(words, head, nxt, opening, 
 def test_the_section_keeps_its_room_and_the_readme_less_the_restatement_is_v1_819s():
     text = read("README.md")
     assert GROWN_V1_820 == 678
-    assert size(text, PRODUCTION) == 28_809 + GROWN_V1_820 == 29_487 <= PRODUCTION_CAP - ROOM
-    assert PRODUCTION_CAP - size(text, PRODUCTION) == 513 and cap_problems(text, PRODUCTION_CAP, PRODUCTION) == []
+    # v1.850 (row DOC70): ADDED_V1_850, its health-rule paragraph (tests/test_health_readme.py)
+    # (HEALTH1's sentence, which takes 478 of ROOM's 500 bytes, so 35 are left under the cap)
+    assert size(text, PRODUCTION) - ADDED_V1_850 == 28_809 + GROWN_V1_820 == 29_487 <= PRODUCTION_CAP - ROOM
+    assert PRODUCTION_CAP - size(text, PRODUCTION) + ADDED_V1_850 == 513 and ADDED_V1_850 <= ROOM
+    assert PRODUCTION_CAP - size(text, PRODUCTION) == 35 and cap_problems(text, PRODUCTION_CAP, PRODUCTION) == []
     v1_819 = without_v1_820(text)
     assert hashlib.sha256(v1_819.encode("utf-8")).hexdigest() == README_SHA256_V1_819 and v1_819 != text
     assert without_v1_820(v1_819) == v1_819  # a text without the restated words is returned as it is
     # v1.824 (row E28b): ADDED_V1_824, its RouterBench sentence (tests/test_evidence_routerbench_rate_limits.py)
     # v1.832 (row E28d): GROWN_V1_832, its evidence sentence and RouterBench Regenerate line (tests/test_evidence_workflow.py)
-    assert len(text.encode("utf-8")) - len(v1_819.encode("utf-8")) == GROWN_V1_820 + ADDED_V1_824 + GROWN_V1_832
+    # from v1.850 (row DOC70) without_v1_820 takes out the health-rule paragraph too (ADDED_V1_850)
+    assert len(text.encode("utf-8")) - len(v1_819.encode("utf-8")) == GROWN_V1_820 + ADDED_V1_824 + GROWN_V1_832 + ADDED_V1_850
     assert hashlib.sha256(without_v1_804(text).encode("utf-8")).hexdigest() == README_SHA256_V1_803  # reads through it
     # LATER keeps v1.804's bytes as the record of what was added, so the section less LATER keeps its bytes
     assert LATER[-1] == (RATE_LEAD, ADDED_V1_804) and size(without_later(text), PRODUCTION) == WITHOUT_LATER == 18_426
@@ -193,14 +200,14 @@ def test_the_changelog_holds_v1_820_and_its_clause_left_the_status_line():
     # CHANGELOG line follows it and whose Status clause leads; test_the_changelog_and_the_status_line_hold_v1_820
     # until v1.825 (row E28c), whose clause pushed v1.820's out of the line
     changelog = read("CHANGELOG.md").rstrip("\n").splitlines()
-    assert changelog[-30].startswith("- v1.820 (2026-12-05): docs and tests (4.6, row DOC67). README's paragraph on "
+    assert changelog[-31].startswith("- v1.820 (2026-12-05): docs and tests (4.6, row DOC67). README's paragraph on "
                                     "rate limits is restated in place for v1.810 to v1.818: ")
-    assert changelog[-30].endswith(" The production section is 29,487 of its 30,000 bytes; no package module, README "
+    assert changelog[-31].endswith(" The production section is 29,487 of its 30,000 bytes; no package module, README "
                                   "transcript or evidence file changes.")
-    assert len(changelog[-30].encode("utf-8")) <= 600 and changelog[-30].isascii()
+    assert len(changelog[-31].encode("utf-8")) <= 600 and changelog[-31].isascii()
     status = read("DESIGN.md").split("\n")[2]
-    assert status.startswith("Status: v1.849, 2026-12-07 (v1.849, ")
+    assert status.startswith("Status: v1.850, 2026-12-07 (v1.850, ")
     # its clause was the line's last from v1.824 (row E28b) until v1.825 (row E28c), whose clause pushed it out
     assert "; v1.820, " not in status and "(row DOC67)" not in status
     assert status.count("; v1.") == 4 and "; v1.819, " not in status
-    assert status.endswith("(row T111); earlier versions are in CHANGELOG.md)")
+    assert status.endswith("(row CI25); earlier versions are in CHANGELOG.md)")

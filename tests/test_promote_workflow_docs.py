@@ -29,6 +29,7 @@ from test_readme_trim import (ADDED_V1_762, ADDED_V1_771, ADDED_V1_757, ADDED_V1
 from model_routing import WorkflowRun, pair_workflow_outcomes
 from model_routing.cli import _build_parser
 from test_readme_trim import GROWN_V1_820  # v1.820 (row DOC67)
+from test_readme_trim import ADDED_V1_850  # v1.850 (row DOC70)
 
 ROOT = Path(__file__).resolve().parents[1]
 PARAGRAPH = (
@@ -90,7 +91,8 @@ def test_the_section_stays_under_its_cap_with_room_for_one_paragraph_but_no_tran
     assert room + ADDED_V1_748 + GROWN_V1_750 == 681 and room == 64 < one == 602 <= 681 < transcript == 1_136 + SELECT_GROWN_V1_750 == 1_169
     # the production section keeps v1.733's bytes
     # v1.820 (row DOC67): GROWN_V1_820, its restated rate-limit paragraph (tests/test_rate_limit_readme_v1_820.py)
-    assert size(text, PRODUCTION) == 26_724 + ADDED_V1_762 + ADDED_V1_771 + ADDED_V1_804 + GROWN_V1_820  # v1.762 (row DEL3a): the paragraph on the depth cap
+    # v1.850 (row DOC70): ADDED_V1_850, its health-rule paragraph (tests/test_health_readme.py)
+    assert size(text, PRODUCTION) == 26_724 + ADDED_V1_762 + ADDED_V1_771 + ADDED_V1_804 + GROWN_V1_820 + ADDED_V1_850  # v1.762 (row DEL3a): the paragraph on the depth cap
 
 
 # ---- each claim on the library and the command line -------------------------------------------------------
@@ -266,12 +268,12 @@ def test_design_changelog_and_note_state_v1_746():
     assert "602 bytes held since v1.728 (row CHAIN4d)" not in design
     status = design.splitlines()[2]
     # until v1.747 it led; from v1.747 (row CHAIN6a) it came second, and its line was the one before the last
-    assert status.startswith("Status: v1.849, 2026-12-07 (v1.849, ")  # the newest version leads (each version moves this pin)
+    assert status.startswith("Status: v1.850, 2026-12-07 (v1.850, ")  # the newest version leads (each version moves this pin)
     # until v1.751 its clause was the line's last; from v1.751 (row DOC59a) it has left the line, so it is in
     # CHANGELOG.md alone and v1.747's (row CHAIN6a) ended the line, from v1.752 (row DOC59b) v1.748's (row CHAIN6b)
     assert "; v1.746, " not in status and "(row CHAIN4d)" not in status
     assert "; v1.745, " not in status  # from v1.750 (row DEMO1) v1.745's clause has left the line
-    assert status.endswith("(row T111); earlier versions are in CHANGELOG.md)")  # the oldest clause kept ends it
+    assert status.endswith("(row CI25); earlier versions are in CHANGELOG.md)")  # the oldest clause kept ends it
     assert status.isascii() and len(status.encode("utf-8")) <= 6_000
     changelog = read("CHANGELOG.md").rstrip("\n").splitlines()
     # from v1.749 (row CHAIN6c) each line below is one further from the end
@@ -294,10 +296,10 @@ def test_design_changelog_and_note_state_v1_746():
     # from v1.769 (row BATCH1e) each changelog line below is one further from the end
     # from v1.770 (row BATCH1c) each changelog line below is one further from the end
     # from v1.771 (row BATCH1g) each changelog line below is one further from the end
-    assert changelog[-104].startswith("- v1.746 (2026-11-30): docs and tests (5.2, row CHAIN4d). ")
-    assert changelog[-104].count("The paragraph is 556 bytes and the section 4,319, under its 5,000 cap; ") == 1
-    assert changelog[-104].isascii() and len(changelog[-104].encode("utf-8")) <= 600
-    assert changelog[-105].startswith("- v1.745 (2026-11-30): ")
+    assert changelog[-105].startswith("- v1.746 (2026-11-30): docs and tests (5.2, row CHAIN4d). ")
+    assert changelog[-105].count("The paragraph is 556 bytes and the section 4,319, under its 5,000 cap; ") == 1
+    assert changelog[-105].isascii() and len(changelog[-105].encode("utf-8")) <= 600
+    assert changelog[-106].startswith("- v1.745 (2026-11-30): ")
     # the Harvey line keeps its v1.745 words and its change (row CHAIN6), until v1.748 (row CHAIN6b) names the checks
     note = read("research/production-lessons.md")
     assert note.count("and from v1.745 `model-routing promote --workflow` runs that check from the command line. "

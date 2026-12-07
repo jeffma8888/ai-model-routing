@@ -72,7 +72,9 @@ def test_the_paragraphs_follow_the_cache_paragraph_and_end_the_part():
     # v1.605 (row GATE1d): the paragraph on `promote` follows them (tests/test_promote_docs.py)
     # and from v1.804 (row BUDGET2d2) the one on rate limits comes between (tests/test_rate_limit_readme.py)
     assert paragraphs[at + 2].startswith("A `RateLimiter(limits, batch_share=0.5, window_s=60.0)`, ")
-    assert paragraphs[at + 3].startswith("Judge a challenger route against the current one only on the items ")
+    # and from v1.850 (row DOC70) the one on the health rule after that (tests/test_health_readme.py)
+    assert paragraphs[at + 3].startswith("`Executor(..., open_after_errors=N, open_for_s=60.0)` skips a model ")
+    assert paragraphs[at + 4].startswith("Judge a challenger route against the current one only on the items ")
     # v1.694 (row CACHE2c): the paragraph on the cache-miss check comes between the prompt-cache paragraph
     # and this one (tests/test_cache_miss_docs.py), and from v1.703 (row CACHE3d) the one on a session's switch
     # between it and this one (tests/test_session_cli.py)

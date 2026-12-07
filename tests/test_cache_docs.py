@@ -69,7 +69,9 @@ def test_the_paragraph_follows_the_scope_paragraph_and_ends_the_part():
     # comes between it and them (tests/test_cache_miss_docs.py), and from v1.703 (row CACHE3d) the one on a
     # session's switch right after that (tests/test_session_cli.py), and from v1.804 (row BUDGET2d2) the one on rate
     # limits between the second budget paragraph and the part on `promote` (tests/test_rate_limit_readme.py)
-    assert paragraphs[at + 6].startswith("Judge a challenger route against the current one only on the items ")
+    # and from v1.850 (row DOC70) the one on the health rule after it (tests/test_health_readme.py)
+    assert paragraphs[at + 7].startswith("Judge a challenger route against the current one only on the items ")
+    assert paragraphs[at + 6].startswith("`Executor(..., open_after_errors=N, open_for_s=60.0)` skips a model ")
     assert paragraphs[at + 5].startswith("A `RateLimiter(limits, batch_share=0.5, window_s=60.0)`, ")
     assert paragraphs[at + 3].startswith("A budget tracks what the executor spends ")
     assert paragraphs[at + 2].startswith("A switch mid-session starts cold: ")
