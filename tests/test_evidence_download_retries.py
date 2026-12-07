@@ -179,7 +179,8 @@ def test_each_module_tries_three_times(key):
 def test_each_script_the_job_runs_that_downloads_is_tested_here():
     # v1.545 (row ESC3h): a downloader the workflow runs outside SCRIPTS would be outside the rule's tests,
     # as fetch_tools was, through cascades.py, until v1.545 (cascades.py itself holds no urlopen).
-    run = sorted(set(re.findall(r"^\s+python (\S+\.py)\b", WORKFLOW.read_text(encoding="utf-8"), re.M)))
+    # v1.842 (row CI40): each `Regenerate` command runs behind `timed `
+    run = sorted(set(re.findall(r"^\s+timed python (\S+\.py)\b", WORKFLOW.read_text(encoding="utf-8"), re.M)))
     assert "evidence/tau2-bench/cascades.py" in run and len(run) > 10
     downloading = {path for path in run if "urlopen" in (ROOT / path).read_text(encoding="utf-8")}
     assert downloading == set(SCRIPTS.values()) - {SCRIPTS["tools"], SCRIPTS["release"]}

@@ -37,6 +37,8 @@ import json
 import math
 import os
 import re
+import shutil
+import subprocess
 from pathlib import Path
 
 import pytest
@@ -216,6 +218,15 @@ ON = (
     "      - \"pyproject.toml\"\n"
     "      - \".github/workflows/evidence.yml\"\n")
 STEP_NAMES = [None, None, "Install", "Regenerate", "Compare"]
+# v1.842 (row CI40): `Regenerate` opens with the timer line, and each later line is `timed ` and one command, so
+# the step's log holds `seconds: <s> <command>` after each command (DESIGN 12.13 seconds bullet). STEP_SHELL is
+# GitHub's command for `shell: bash`, which runs the step's script file.
+TIMED = "timed "
+TIMER = 'timed() { local TIMEFORMAT="seconds: %R ${*//%/%%}" status=0; time "$@" || status=$?; return "$status"; }'
+TIMER_PROBLEM = "Regenerate does not open with the timer line"
+TIMED_PROBLEM = "a Regenerate command does not run through timed"
+STEP_SHELL = ["bash", "--noprofile", "--norc", "-eo", "pipefail"]
+SECONDS_LINE = re.compile(r"^seconds: ([0-9]+[.][0-9]{3}) (.+)$")
 # The job's time limit, by the v1.152 rule: ten times the slowest run, rounded up to a whole
 # five minutes. The v1.442 value (row CI24): the slowest successful run of the workflow on main,
 # whatever its Regenerate lines, a run that was rerun counting by its latest attempt from that
@@ -636,7 +647,15 @@ def problems(text, readme_text, ci_text):
     if install["run"] != [WORKFLOW_INSTALL] or "uses" in install:
         found.append("install line differs")
     commands = regenerate_commands(readme_text)
-    if regenerate["run"] != commands or "uses" in regenerate:
+    # v1.842 (row CI40): the first line is read as the timer unless it is a command behind `timed `, so the timer
+    # line, each command's `timed ` and the commands are three checks, each failing alone
+    run = regenerate["run"]
+    timer, run = (run[0], run[1:]) if run and not run[0].startswith(TIMED) else ("", run)
+    if timer != TIMER:
+        found.append(TIMER_PROBLEM)
+    if not all(line.startswith(TIMED) for line in run):
+        found.append(TIMED_PROBLEM)
+    if [line.removeprefix(TIMED) for line in run] != commands or "uses" in regenerate:
         found.append("Regenerate is not the README commands in order")
     diff = "git diff --exit-code -- " + " ".join(out_paths(commands))
     if compare["run"] != [diff] or "uses" in compare:
@@ -791,6 +810,14 @@ def regenerate_lines(text):
     return head, body[0].rstrip("\n").split("\n"), body[1]
 
 
+def run_commands(text):
+    """The commands `Regenerate` runs, in order, each stripped and without its `timed `, the timer line left out
+    (v1.842, row CI40)."""
+    lines = [raw.strip() for raw in regenerate_lines(text)[1]]
+    assert lines[0] == TIMER and all(line.startswith(TIMED) for line in lines[1:])
+    return [line[len(TIMED):] for line in lines[1:]]
+
+
 def with_lines(text, change):
     head, lines, tail = regenerate_lines(text)
     return head + "        run: |\n" + "\n".join(change(lines)) + "\n      - name: Compare\n" + tail
@@ -807,12 +834,12 @@ def with_repeat(lines):
     """The Regenerate lines with the repeated converter line run again before the 13.13 script."""
     at = [k for k, line in enumerate(lines) if "llmrouterbench-delegation/results.py --matrix" in line]
     assert len(at) == 1
-    return lines[:at[0]] + ["          " + REPEATED] + lines[at[0]:]
+    return lines[:at[0]] + ["          " + TIMED + REPEATED] + lines[at[0]:]  # behind `timed ` from v1.842
 
 
 MUTANTS = {
     "a command dropped": lambda t: with_lines(t, lambda ls: ls[:3] + ls[4:]),
-    "two commands swapped": lambda t: with_lines(t, lambda ls: swap(ls, 0, 4)),
+    "two commands swapped": lambda t: with_lines(t, lambda ls: swap(ls, 1, 5)),  # the timer line kept (v1.842)
     "an extra command": lambda t: with_lines(t, lambda ls: ls + ["          echo extra"]),
     "a path filter dropped": lambda t: t.replace('      - "pyproject.toml"\n', "", 1),
     "a write permission": lambda t: t.replace("  contents: read\n", "  contents: write\n", 1),
@@ -840,32 +867,32 @@ MUTANTS = {
     "the compare step without the ledger hand-off": lambda t: t.replace(
         "evidence/response-bank-delegation/results.json evidence/ledger-handoff/results.json ",
         "evidence/response-bank-delegation/results.json ", 1),
-    "the ledger line dropped": lambda t: with_lines(t, lambda ls: [line for line in ls if line.strip() != LEDGER_LINE]),
+    "the ledger line dropped": lambda t: with_lines(t, lambda ls: [line for line in ls if line.strip() != TIMED + LEDGER_LINE]),
     # v1.443: the registry-pair file and its evaluate line
     "the compare step without the registry pair": lambda t: t.replace(
         " evidence/ledger-handoff/results.json evidence/registry-pair/results.json ",
         " evidence/ledger-handoff/results.json ", 1),
     "a registry-pair line dropped": lambda t: with_lines(
-        t, lambda ls: [line for line in ls if line.strip() != REGISTRY_LINES[1]]),
+        t, lambda ls: [line for line in ls if line.strip() != TIMED + REGISTRY_LINES[1]]),
     # v1.472: the registry-pair delegation file, last in command order, and its script line
     "the compare step without the registry-pair delegation": lambda t: t.replace(
         " evidence/registry-pair/results.json evidence/registry-pair-delegation/results.json ",
         " evidence/registry-pair/results.json ", 1),
     "a registry-pair delegation line dropped": lambda t: with_lines(
-        t, lambda ls: [line for line in ls if line.strip() != REGISTRY_DELEGATION_RUN[0]]),
+        t, lambda ls: [line for line in ls if line.strip() != TIMED + REGISTRY_DELEGATION_RUN[0]]),
     # v1.489: the Longtail-SWE file, last in command order, its converter line and the `pyarrow` install
     "the compare step without the Longtail-SWE file": lambda t: t.replace(
         " evidence/registry-pair-delegation/results.json evidence/longtail-swe/results.json ",
         " evidence/registry-pair-delegation/results.json ", 1),
     "a Longtail-SWE line dropped": lambda t: with_lines(
-        t, lambda ls: [line for line in ls if line.strip() != LONGTAIL_LINES[0]]),
+        t, lambda ls: [line for line in ls if line.strip() != TIMED + LONGTAIL_LINES[0]]),
     "the install line without pyarrow": lambda t: t.replace(f"run: {WORKFLOW_INSTALL}\n", f"run: {INSTALL}\n", 1),
     # v1.825: the RouterBench rate-limit file, after the Longtail-SWE one, its replay line and the extra's pandas
     "the compare step without the RouterBench rate-limit file": lambda t: t.replace(
         " evidence/longtail-swe/results.json evidence/routerbench/rate-limits.json ",
         " evidence/longtail-swe/results.json ", 1),
     "a RouterBench rate-limit line dropped": lambda t: with_lines(
-        t, lambda ls: [line for line in ls if line.strip() != ROUTERBENCH_LIMIT_LINES[1]]),
+        t, lambda ls: [line for line in ls if line.strip() != TIMED + ROUTERBENCH_LIMIT_LINES[1]]),
     "the install line without pandas": lambda t: t.replace(f"run: {WORKFLOW_INSTALL}\n", f"run: {PYARROW_INSTALL}\n", 1),
     # v1.832 (row E28d): the RouterBench results file, first in command order, and its evaluate line
     "the compare step without the RouterBench results file": lambda t: t.replace(
@@ -877,19 +904,19 @@ MUTANTS = {
         "evidence/autobench-2026/slices-skill-min10.json ",
         " evidence/autobench-2026/slices-skill.json evidence/autobench-2026/slices-difficulty-min10.json ", 1),
     "the slices converter line dropped": lambda t: with_lines(
-        t, lambda ls: [line for line in ls if line.strip() != SLICES_LINES[0]]),
+        t, lambda ls: [line for line in ls if line.strip() != TIMED + SLICES_LINES[0]]),
     # v1.530: the LiveCodeBench slice file, last in command order, and its converter line
     "the compare step without the LiveCodeBench slice file": lambda t: t.replace(
         " evidence/autobench-2026/slices-skill-min10.json evidence/livecodebench/slices-difficulty.json ",
         " evidence/autobench-2026/slices-skill-min10.json ", 1),
     "the LiveCodeBench slices converter line dropped": lambda t: with_lines(
-        t, lambda ls: [line for line in ls if line.strip() != LCB_SLICES_LINES[0]]),
+        t, lambda ls: [line for line in ls if line.strip() != TIMED + LCB_SLICES_LINES[0]]),
     # v1.544: the cascades file, last in command order, and the replay line
     "the compare step without the cascades file": lambda t: t.replace(
         " evidence/livecodebench/slices-difficulty.json evidence/tau2-bench/cascades.json ",
         " evidence/livecodebench/slices-difficulty.json ", 1),
     "the cascade replay line dropped": lambda t: with_lines(
-        t, lambda ls: [line for line in ls if line.strip() != CASCADE_LINES[0]]),
+        t, lambda ls: [line for line in ls if line.strip() != TIMED + CASCADE_LINES[0]]),
     # v1.559: the LiveCodeBench cascades file, last in command order, and its replay line
     "the compare step without the LiveCodeBench cascades file": lambda t: t.replace(
         " evidence/tau2-bench/cascades-domains.json evidence/livecodebench/cascades.json\n",
@@ -899,9 +926,9 @@ MUTANTS = {
         " evidence/tau2-bench/cascades.json evidence/tau2-bench/cascades-domains.json ",
         " evidence/tau2-bench/cascades.json ", 1),
     "the tau2-bench per-domain line dropped": lambda t: with_lines(
-        t, lambda ls: [line for line in ls if line.strip() != DOMAIN_LINES[0]]),
+        t, lambda ls: [line for line in ls if line.strip() != TIMED + DOMAIN_LINES[0]]),
     "the LiveCodeBench cascade replay line dropped": lambda t: with_lines(
-        t, lambda ls: [line for line in ls if line.strip() != LCB_CASCADE_LINES[0]]),
+        t, lambda ls: [line for line in ls if line.strip() != TIMED + LCB_CASCADE_LINES[0]]),
     # v1.299: the response-bank file, directly after the LLMRouterBench one
     "the compare step without the response bank": lambda t: t.replace(
         "evidence/llmrouterbench/results.json evidence/response-bank/results.json ",
@@ -951,6 +978,16 @@ MUTANTS = {
         "# AutoBench judges, tau2-bench, LiveCodeBench,", "# AutoBench judges, tau2-bench,", 1),
     "two top comment lines joined": lambda t: t.replace(
         "RouterBench, AutoBench,\n# AutoBench judges,", "RouterBench, AutoBench, AutoBench judges,", 1),
+    # v1.842 (row CI40): the timer line, a command behind it, and the failing status it returns
+    "the timer line dropped": lambda t: with_lines(t, lambda ls: ls[1:]),
+    "a command not behind the timer": lambda t: with_lines(
+        t, lambda ls: ls[:2] + [ls[2].replace(TIMED, "", 1)] + ls[3:]),
+    "a timer that drops a failing status": lambda t: t.replace(' return "$status"; }\n', " return 0; }\n", 1),
+}
+TIMER_MUTANTS = {
+    "the timer line dropped": TIMER_PROBLEM,
+    "a command not behind the timer": TIMED_PROBLEM,
+    "a timer that drops a failing status": TIMER_PROBLEM,
 }
 CACHE_MUTANTS = {
     "a cache step before Install": f"step names {[None, None, None] + STEP_NAMES[2:]}",
@@ -974,7 +1011,8 @@ TIME_LIMIT_MUTANTS = {
 
 
 def test_the_mutant_count_is_the_one_design_states():
-    assert len(MUTANTS) == 54  # v1.489: the Longtail-SWE Compare file, its converter line and the pyarrow pin;
+    assert len(MUTANTS) == 57  # v1.842 (row CI40): the three timer mutants, 54 before;
+    # v1.489: the Longtail-SWE Compare file, its converter line and the pyarrow pin;
     # v1.525: a slice file in Compare and the slices converter line; v1.530: the LiveCodeBench ones; v1.544: the
     # cascades file and the replay line; v1.559: the LiveCodeBench ones; v1.561: the per-domain file and its line;
     # v1.825: the RouterBench rate-limit file, its replay line and the extra's pandas; v1.832: the RouterBench
@@ -983,6 +1021,7 @@ def test_the_mutant_count_is_the_one_design_states():
     assert len(TIME_LIMIT_MUTANTS) == 5 and set(TIME_LIMIT_MUTANTS) <= set(MUTANTS)
     assert len(REPEAT_MUTANTS) == 2 and set(REPEAT_MUTANTS) <= set(MUTANTS)
     assert len(COMMENT_MUTANTS) == 2 and set(COMMENT_MUTANTS) <= set(MUTANTS)
+    assert len(TIMER_MUTANTS) == 3 and set(TIMER_MUTANTS) <= set(MUTANTS)
 
 
 @pytest.mark.parametrize("name", sorted(REPEAT_MUTANTS))
@@ -1244,7 +1283,7 @@ RB_TABLES = ["python evidence/delegation/results.py --table evidence/response-ba
 def test_the_workflow_reruns_the_response_bank_delegation_block():
     assert SUBSECTIONS[-1] == "Delegation on the LLM Routing Response Bank"
     text = workflow_text()
-    run = [line.strip() for line in regenerate_lines(text)[1]]
+    run = run_commands(text)
     assert RB_DELEGATION_LINE in run
     at = run.index(RB_DELEGATION_LINE)
     assert run[at - 1] == ("python evidence/delegation/results.py --table "
@@ -1263,7 +1302,7 @@ def test_the_workflow_reruns_the_ledger_handoff_line_after_the_readme_commands()
     # v1.397 (row E23c, DESIGN 13.15 Workflow bullet); from v1.443 the registry-pair block follows it
     assert ledger_command() == LEDGER_LINE
     text = workflow_text()
-    run = before_slices([line.strip() for line in regenerate_lines(text)[1]])  # v1.525, v1.530
+    run = before_slices(run_commands(text))  # v1.525, v1.530
     assert run[-12] == LEDGER_LINE and run[-14:-12] == RB_TABLES and run.count(LEDGER_LINE) == 1
     compare = text.split("      - name: Compare\n", 1)[1].split("\n", 1)[0]
     assert compare.endswith(" evidence/response-bank-delegation/results.json evidence/ledger-handoff/results.json "
@@ -1305,7 +1344,7 @@ def test_the_workflow_reruns_the_registry_pair_block_after_the_ledger_line():
     # the ledger line; from v1.472 the registry-pair delegation block follows them.
     assert registry_commands() == REGISTRY_LINES
     text = workflow_text()
-    run = before_slices([line.strip() for line in regenerate_lines(text)[1]])  # v1.525, v1.530
+    run = before_slices(run_commands(text))  # v1.525, v1.530
     assert run[-11:-7] == REGISTRY_LINES and run[-12] == LEDGER_LINE
     assert all(run.count(line) == 1 for line in REGISTRY_LINES)
     compare = text.split("      - name: Compare\n", 1)[1].split("\n", 1)[0]
@@ -1335,7 +1374,7 @@ def test_the_workflow_reruns_the_registry_pair_delegation_block_after_the_regist
     assert registry_delegation_commands() == REGISTRY_DELEGATION_LINES
     assert REGISTRY_DELEGATION_LINES[0] == REGISTRY_LINES[0]  # the 12.23 converter line, left out
     text = workflow_text()
-    run = before_slices([line.strip() for line in regenerate_lines(text)[1]])  # v1.525, v1.530
+    run = before_slices(run_commands(text))  # v1.525, v1.530
     assert run[-7:-4] == REGISTRY_DELEGATION_RUN and run[-8] == REGISTRY_LINES[-1]
     assert all(run.count(line) == 1 for line in REGISTRY_DELEGATION_RUN)
     assert run.count(REGISTRY_LINES[0]) == 1
@@ -1384,7 +1423,7 @@ def test_the_workflow_installs_pyarrow_and_reruns_the_longtail_swe_block_before_
     assert PYARROW_INSTALL == 'python -m pip install -e . "pyarrow>=14"' and WORKFLOW_INSTALL == LONGTAIL_INSTALL
     text = workflow_text()
     assert text.count(f"        run: {WORKFLOW_INSTALL}\n") == 1 and PYARROW_INSTALL not in text
-    run = before_slices([line.strip() for line in regenerate_lines(text)[1]])  # v1.525, v1.530
+    run = before_slices(run_commands(text))  # v1.525, v1.530
     assert run[-4:] == LONGTAIL_LINES and run[-5] == REGISTRY_DELEGATION_RUN[-1]
     assert all(run.count(line) == 1 for line in LONGTAIL_LINES)
     compare = text.split("      - name: Compare\n", 1)[1].split("\n", 1)[0]
@@ -1430,7 +1469,7 @@ def test_the_workflow_installs_the_evidence_extra_and_reruns_the_routerbench_rat
     assert re.findall(r'"([^"]+)"', extra) == ["pandas>=2,<3", pyarrow_pin()]
     text = workflow_text()
     assert WORKFLOW_INSTALL == LONGTAIL_INSTALL and text.count(f"        run: {WORKFLOW_INSTALL}\n") == 1
-    run = [line.strip() for line in regenerate_lines(text)[1]]
+    run = run_commands(text)
     at = run.index(ROUTERBENCH_LIMIT_RUN[0])
     assert run[at:at + 2] == ROUTERBENCH_LIMIT_RUN and run[at - 1] == LONGTAIL_LINES[-1]
     assert run[at + 2] == SLICES_LINES[0] and all(run.count(line) == 1 for line in ROUTERBENCH_LIMIT_LINES)
@@ -1501,18 +1540,19 @@ def test_the_changelog_holds_v1_825_and_its_clause_left_the_status_line():
     # one further from the end from v1.839 (row HEALTH1b), whose CHANGELOG line ends the file
     # one further from the end from v1.840 (row HEALTH1c), whose CHANGELOG line ends the file
     # one further from the end from v1.841 (row T109), whose CHANGELOG line ends the file
-    last = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")[-17]
+    # one further from the end from v1.842 (row CI40), whose CHANGELOG line ends the file
+    last = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")[-18]
     assert last.startswith("- v1.825 (2026-12-05): CI, spec, code, docs and tests (12.6, 12.7, 12.13, row E28c). "
                            "The `evidence` workflow installs the `evidence` extra, runs RouterBench's ")
     assert last.endswith(" and the `### RouterBench` block stays out (row E28d). No package module, README byte or "
                          "results file changes.")
     assert "11.6 and 24.9 s on Python 3.12" in last and len(last.encode("utf-8")) <= 600
     status = next(x for x in DESIGN.read_text(encoding="utf-8").split("\n") if x.startswith("Status: "))
-    assert status.startswith("Status: v1.841, 2026-12-06 (v1.841, ")
+    assert status.startswith("Status: v1.842, 2026-12-06 (v1.842, ")
     # from v1.829 (row DOC69c) v1.825's clause ended the line; from v1.830 (row T102), whose clause leads, it has left
     # the line and v1.826's ends it
     assert "; v1.825, " not in status and "and the RouterBench `fetch` retries (row E28c)" not in status
-    assert status.endswith("(row T107); earlier versions are in CHANGELOG.md)")
+    assert status.endswith("(row T108); earlier versions are in CHANGELOG.md)")
     assert status.count("; v1.") == 4 and "; v1.820, " not in status and "; v1.821, " not in status
 
 
@@ -1523,7 +1563,7 @@ def test_the_workflow_reruns_the_autobench_slices_block_before_the_livecodebench
     assert slices_commands() == SLICES_LINES
     assert out_paths(SLICES_LINES) == SLICE_FILES
     text = workflow_text()
-    run = [line.strip() for line in regenerate_lines(text)[1]]
+    run = run_commands(text)
     lcb = len(LCB_SLICES_LINES) + len(CASCADE_LINES) + len(DOMAIN_LINES) + len(LCB_CASCADE_LINES)  # v1.544, v1.559,
     # v1.561: the cascade lines follow the LiveCodeBench ones
     # v1.825 (row E28c): the RouterBench rate-limit block comes between the Longtail-SWE one and the slices
@@ -1571,7 +1611,7 @@ def test_the_workflow_reruns_the_livecodebench_slices_block_before_the_cascades_
     assert slices_commands(LCB_SLICES_NOTES) == LCB_SLICES_LINES
     assert out_paths(LCB_SLICES_LINES) == [LCB_SLICE_FILE]
     text = workflow_text()
-    run = [line.strip() for line in regenerate_lines(text)[1]]
+    run = run_commands(text)
     tail = len(CASCADE_LINES) + len(DOMAIN_LINES) + len(LCB_CASCADE_LINES)  # v1.544, v1.559, v1.561: the cascade
     # lines follow it
     assert run[-3 - tail:-tail] == LCB_SLICES_LINES and run[-4 - tail] == SLICES_LINES[-1]
@@ -1610,7 +1650,7 @@ def test_the_workflow_reruns_the_tau2_cascades_block_before_the_livecodebench_on
     assert cascade_commands() == CASCADE_LINES
     assert out_paths(CASCADE_LINES) == [CASCADE_FILE]
     text = workflow_text()
-    run = [line.strip() for line in regenerate_lines(text)[1]]
+    run = run_commands(text)
     tail = len(DOMAIN_LINES) + len(LCB_CASCADE_LINES)  # v1.559, v1.561: the per-domain line and the LiveCodeBench
     # cascade lines follow it
     assert run[-3 - tail:-tail] == CASCADE_LINES and run[-4 - tail] == LCB_SLICES_LINES[-1]
@@ -1672,7 +1712,7 @@ def test_the_workflow_reruns_the_livecodebench_cascades_block_last():
     assert lcb_cascade_commands() == LCB_CASCADE_LINES
     assert out_paths(LCB_CASCADE_LINES) == [LCB_CASCADE_FILE]
     text = workflow_text()
-    run = [line.strip() for line in regenerate_lines(text)[1]]
+    run = run_commands(text)
     assert run[-3:] == LCB_CASCADE_LINES and run[-4] == DOMAIN_LINES[-1]  # v1.561: the per-domain line before it
     assert all(run.count(line) == 1 for line in LCB_CASCADE_LINES)
     assert run.count("python evidence/livecodebench/convert.py --out livecodebench-matrix.jsonl") == 1
@@ -1749,7 +1789,7 @@ def test_the_workflow_reruns_the_tau2_domain_line_between_the_cascades_blocks():
     written = CASCADE_LINES[1].split(" > ", 1)[1]
     assert written == "tau2-cascades-evaluate.json" and f" --evaluate {written} " in DOMAIN_LINES[0]
     text = workflow_text()
-    run = [line.strip() for line in regenerate_lines(text)[1]]
+    run = run_commands(text)
     tail = len(LCB_CASCADE_LINES)
     assert run[-1 - tail:-tail] == DOMAIN_LINES and run[-2 - tail] == CASCADE_LINES[-1]
     assert run.count(DOMAIN_LINES[0]) == 1 and not any(written in line for line in run[-tail:])
@@ -1769,8 +1809,8 @@ def test_the_workflow_reruns_the_tau2_domain_line_between_the_cascades_blocks():
         "Compare is not the diff of the committed results"]
     # review iter-406 should-fix 1: the line moved after the LiveCodeBench cascade lines, or its file moved to the end
     # of Compare, each fails on its one check
-    moved_line = with_lines(text, lambda ls: [line for line in ls if line.strip() != DOMAIN_LINES[0]]
-                            + [line for line in ls if line.strip() == DOMAIN_LINES[0]])
+    moved_line = with_lines(text, lambda ls: [line for line in ls if line.strip() != TIMED + DOMAIN_LINES[0]]
+                            + [line for line in ls if line.strip() == TIMED + DOMAIN_LINES[0]])
     assert moved_line != text and problems(moved_line, readme(), ci_text) == [
         "Regenerate is not the README commands in order"]
     moved_file = text.replace(f" {DOMAIN_FILE} {LCB_CASCADE_FILE}\n", f" {LCB_CASCADE_FILE} {DOMAIN_FILE}\n", 1)
@@ -1962,7 +2002,7 @@ def load_closure(seeds):
 
 
 def job_seeds(text):
-    scripts = [line.split()[1] for line in (l.strip() for l in regenerate_lines(text)[1]) if line.startswith("python ")]
+    scripts = [line.split()[1] for line in run_commands(text) if line.startswith("python ")]  # v1.842: past `timed `
     package = sorted(p.relative_to(ROOT).as_posix() for p in (ROOT / "model_routing").rglob("*.py"))
     return sorted(set(scripts)) + package
 
@@ -2045,7 +2085,7 @@ def test_the_workflow_reruns_the_routerbench_readme_block_first_and_compares_its
     found = re.findall(r"```bash\n(.*?)```", section, re.S)
     assert len(found) == 1 and found[0].rstrip("\n").split("\n") == [LONGTAIL_INSTALL] + ROUTERBENCH_LINES
     text = workflow_text()
-    run = [line.strip() for line in regenerate_lines(text)[1]]
+    run = run_commands(text)
     assert run[:4] == ROUTERBENCH_LINES and run[4] == "python evidence/autobench-2026/convert.py --out " \
         "autobench-matrix.jsonl --task-by all"
     compare = text.split("      - name: Compare\n", 1)[1].split("\n", 1)[0]
@@ -2064,8 +2104,8 @@ def test_the_workflow_reruns_the_routerbench_readme_block_first_and_compares_its
     ci_text = CI.read_text(encoding="utf-8")
     assert problems(MUTANTS["the compare step without the RouterBench results file"](text), readme(), ci_text) == [
         "Compare is not the diff of the committed results"]
-    assert problems(with_lines(text, lambda ls: ls[:1] + ls[2:]), readme(), ci_text) == [
-        "Regenerate is not the README commands in order"]  # its evaluate line dropped
+    assert problems(with_lines(text, lambda ls: ls[:2] + ls[3:]), readme(), ci_text) == [
+        "Regenerate is not the README commands in order"]  # its evaluate line dropped, the timer line first (v1.842)
     design = DESIGN.read_text(encoding="utf-8").split("\n### 12.13 ", 1)[1].split("\n### ", 1)[0]
     [bullet] = [x for x in design.split("\n") if x.startswith("- RouterBench is rerun (v1.832, row E28d; ")]
     for phrase in ("left out to v1.831, as its source is a 99,567,659-byte pickle, the 12.6 `SIZE`, that needs pandas, "
@@ -2114,7 +2154,8 @@ def test_the_changelog_holds_v1_832_and_its_clause_left_the_status_line():
     # one further from the end from v1.839 (row HEALTH1b), whose CHANGELOG line ends the file
     # one further from the end from v1.840 (row HEALTH1c), whose CHANGELOG line ends the file
     # one further from the end from v1.841 (row T109), whose CHANGELOG line ends the file
-    last = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")[-10]
+    # one further from the end from v1.842 (row CI40), whose CHANGELOG line ends the file
+    last = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")[-11]
     assert last.startswith("- v1.832 (2026-12-06): CI, docs and tests (12.8, 12.13, 12.33, 12.34, 13.15, row E28d). ")
     assert ("The `evidence` workflow reruns README's `### RouterBench` block first, whose evaluate step took 10.84 s on "
             "Python 3.12, and `Compare` adds `evidence/routerbench/results.json`, 26 files; ") in last
@@ -2122,15 +2163,16 @@ def test_the_changelog_holds_v1_832_and_its_clause_left_the_status_line():
     assert last.endswith(" No package module or results file changes.")
     assert len(last.encode("utf-8")) <= 600 and last.isascii()
     status = next(x for x in DESIGN.read_text(encoding="utf-8").split("\n") if x.startswith("Status: "))
-    assert status.startswith("Status: v1.841, 2026-12-06 (v1.841, ")
+    assert status.startswith("Status: v1.842, 2026-12-06 (v1.842, ")
     # its clause ended the line from v1.836 (row HEALTH1a) and left it at v1.837 (row T107), so v1.833's ended it;
     # from v1.838 (row T108), whose clause pushed v1.833's off, v1.834's ended it; from v1.839 (row HEALTH1b), whose
     # clause pushed v1.834's off, v1.835's ended it; from v1.840 (row HEALTH1c), whose clause pushed v1.835's off,
     # v1.836's ends it
     assert "; v1.832, " not in status and "comment give no reason for leaving it out (row E28d)" not in status
     # from v1.841 (row T109), whose clause pushed v1.836's off, v1.837's ends it
-    assert status.endswith("is on no record and on no exception but `AllModelsFailed` (row T107); earlier versions "
-                           "are in CHANGELOG.md)")
+    # from v1.842 (row CI40), whose clause pushed v1.837's off, v1.838's ends it
+    assert status.endswith("the route loop's clock read under the health lock and an error after an opening ended "
+                           "opening it again (row T108); earlier versions are in CHANGELOG.md)")
     assert status.count("; v1.") == 4 and "; v1.827, " not in status and "; v1.828, " not in status
 
 
@@ -2146,3 +2188,97 @@ def test_the_readme_less_v1_832_s_words_is_v1_831_s():
     assert len(text.encode("utf-8")) - len(old.encode("utf-8")) == GROWN_V1_832 == -127
     assert without_v1_832(old) == old and old.count("RouterBench is left out of it") == 1
     assert hashlib.sha256(without_v1_824(text).encode("utf-8")).hexdigest() == README_SHA256_V1_823
+
+
+# --- v1.842 (row CI40): each `Regenerate` command runs through `timed`, which prints its seconds ----------------------
+
+@pytest.mark.parametrize("name", sorted(TIMER_MUTANTS))
+def test_a_timer_mutant_fails_on_the_one_check_it_names(name):
+    text = workflow_text()
+    mutant = MUTANTS[name](text)
+    assert mutant != text, name
+    assert problems(mutant, readme(), CI.read_text(encoding="utf-8")) == [TIMER_MUTANTS[name]], name
+
+
+def test_every_regenerate_command_runs_through_the_timer():
+    text = workflow_text()
+    lines = [line.strip() for line in regenerate_lines(text)[1]]
+    commands = regenerate_commands(readme())
+    assert lines[0] == TIMER and len(lines) == len(commands) + 1 == 81
+    assert all(line.startswith(TIMED) and not line[len(TIMED):].startswith(TIMED) for line in lines[1:])
+    assert [line[len(TIMED):] for line in lines[1:]] == commands == run_commands(text)
+    # the name is the timer's and its commands' alone: no other step and no comment names it
+    assert text.count("timed") == len(lines) and "TIMEFORMAT" not in text.replace(TIMER, "")
+
+
+def test_the_workflows_timer_prints_each_commands_seconds_and_keeps_its_output_and_failing_status(tmp_path):
+    # The workflow's own first `Regenerate` line, run as GitHub runs a `shell: bash` step: a redirect takes the
+    # command's stdout alone, a `%` in a command is printed as written, and a failing command ends the script with its
+    # status after its seconds line, so no later line runs
+    bash = shutil.which("bash")
+    if bash is None:
+        pytest.skip("no bash on this machine")
+    timer = regenerate_lines(workflow_text())[1][0].strip()
+    assert timer == TIMER
+    script = tmp_path / "step.sh"
+    script.write_text("\n".join([timer, "timed echo out > out.txt", "timed printf '%s\\n' 'a%b' > percent.txt",
+                                 "timed sh -c 'echo err >&2; exit 3'", "echo after > after.txt", ""]),
+                      encoding="utf-8")
+    done = subprocess.run([bash, *STEP_SHELL[1:], str(script)], cwd=tmp_path,
+                          capture_output=True, text=True, timeout=60, env={**os.environ, "LC_ALL": "C"})
+    assert done.returncode == 3 and done.stdout == ""
+    assert (tmp_path / "out.txt").read_text(encoding="utf-8") == "out\n"
+    assert (tmp_path / "percent.txt").read_text(encoding="utf-8") == "a%b\n"
+    assert not (tmp_path / "after.txt").exists()
+    err = done.stderr.splitlines()
+    found = [SECONDS_LINE.match(line) for line in err]
+    assert [m[2] for m in found if m] == ["echo out", "printf %s\\n a%b", "sh -c echo err >&2; exit 3"]
+    assert [line for line, m in zip(err, found) if not m] == ["err"]
+    assert all(float(m[1]) < 30 for m in found if m)
+
+
+def test_design_12_13_states_the_timer_in_a_bullet_after_the_steps_one():
+    section = DESIGN.read_text(encoding="utf-8").split("\n### 12.13 ", 1)[1].split("\n### ", 1)[0].split("\n")
+    [at] = [n for n, line in enumerate(section) if line.startswith("- Steps, in this order: ")]
+    assert ("`Regenerate` (one `run` block whose first line is the timer of the next bullet (v1.842) and whose other "
+            "lines are, in order, each behind `timed `, the README regenerate commands of ") in section[at]
+    bullet = section[at + 1]
+    assert bullet.startswith("- Seconds per command (v1.842, row CI40): the first `Regenerate` line defines the bash "
+                             "function `timed`, and each later line runs one command through it. ")
+    for phrase in ("`timed` runs its arguments under bash's `time` keyword with `TIMEFORMAT` set to `seconds: %R` and "
+                   "the command, a `%` in it doubled,",
+                   "so when the command ends the step's log holds `seconds: <s> <command>` on stderr, `<s>` the wall "
+                   "seconds to three decimals;",
+                   "a redirect on the line still takes the command's stdout alone, and `timed` returns the command's "
+                   "exit status,",
+                   f"under the step's shell, `{' '.join(STEP_SHELL)} {{0}}` for `shell: bash` "
+                   "(https://docs.github.com/en/actions/reference/workflows-and-actions/workflow-syntax, read "
+                   "2026-12-06), a failing command still ends the step with its status, after its seconds line.",
+                   "A slice that adds or changes `Regenerate` lines states their seconds from those lines of the first "
+                   "`evidence` run on them"):
+        assert bullet.count(phrase) == 1, phrase
+    assert bullet.isascii() and section[at + 2].startswith("- RouterBench is rerun (v1.832, row E28d; ")
+    [tests] = [line for line in section if line.startswith("- Tests, in `tests/test_evidence_workflow.py` ")]
+    assert tests.count("and the `Compare` line rebuilt from their `--out` paths, the timer line and each command "
+                       "behind `timed ` (v1.842), with the workflow's timer line run under the step's shell to check a "
+                       "command's output, seconds line and failing status, ") == 1
+    assert tests.count(" on the `Compare` check alone and (v1.842) the three timer mutants (the timer line dropped, a "
+                       "command not behind it, a timer that drops a failing status) each on the one timer check it "
+                       "names. ") == 1
+    assert f"each of {len(MUTANTS)} broken workflows fails the check" in tests
+
+
+def test_the_changelog_ends_with_v1_842_and_the_status_line_leads_with_it():
+    changelog = CHANGELOG.read_text(encoding="utf-8").splitlines()
+    assert changelog[-1].startswith("- v1.842 (2026-12-06): CI, docs and tests (12.13, row CI40). The `evidence` "
+                                    "workflow's `Regenerate` step opens with a bash function `timed` and runs each "
+                                    "command through it, which prints `seconds: <s> <command>` to the step's log ")
+    assert changelog[-1].endswith(" `Compare`, the commands and every results file are unchanged.")
+    assert changelog[-1].isascii() and len(changelog[-1].encode("utf-8")) <= 600
+    assert sum(line.startswith("- v1.842 ") for line in changelog) == 1
+    status = next(line for line in DESIGN.read_text(encoding="utf-8").splitlines() if line.startswith("Status: "))
+    assert status.startswith("Status: v1.842, 2026-12-06 (v1.842, CI, docs and tests: each `Regenerate` command of "
+                             "the `evidence` workflow runs through `timed`, which prints its seconds to the step's "
+                             "log and keeps its output and exit status (row CI40); v1.841, ")
+    assert status.endswith("(row T108); earlier versions are in CHANGELOG.md)") and status.count("; v1.") == 4
+    assert "; v1.837, " not in status and status.isascii()
