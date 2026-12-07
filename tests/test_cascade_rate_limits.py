@@ -316,7 +316,8 @@ def test_design_and_changelog_state_v1_794_and_the_status_line_no_longer_holds_i
     # v1.814's ends 7
     # one further from the end of 7 from v1.821 (row T100), whose sub-bullet of v1.818's tests ends it
     # one further from the end of 7 from v1.836 (row HEALTH1a), whose bullet ends it
-    last = seven.rstrip("\n").split("\n")[-13]
+    # one further from the end of 7 from v1.837 (row T107), whose sub-bullet ends it
+    last = seven.rstrip("\n").split("\n")[-14]
     assert last.startswith("  - v1.794 a cascade under a rate limiter (row BUDGET2c2a, the first part of row "
                            "BUDGET2c2; "
                            "review iter-685 nits 2, 3, 4 and 7): ")
@@ -339,19 +340,19 @@ def test_design_and_changelog_state_v1_794_and_the_status_line_no_longer_holds_i
     assert refused.count("and `procedures` alone at v1.794 (`a rate_limiter cannot run with procedures in this "
                          "version`), and refuses neither from v1.795") == 1
     status = design.split("\n")[2]
-    assert status.startswith("Status: v1.836, 2026-12-06 (v1.836, ")  # from v1.795 (row BUDGET2c2b) its clause was second
+    assert status.startswith("Status: v1.837, 2026-12-06 (v1.837, ")  # from v1.795 (row BUDGET2c2b) its clause was second
     # v1.794's clause left the line at v1.799 (row BUDGET2c3c), its CHANGELOG line staying
     assert status.count("(row BUDGET2c2b); v1.794, spec, code and tests: under a `rate_limiter`, `.call` takes "
                         "`signals`, ") == 0
     # v1.793's clause left the line at v1.798 (row BUDGET2c3b), v1.794's at v1.799, v1.795's at v1.800 (row T89)
     # and v1.796's at v1.801 (row DOC65), so v1.797's ended it
     assert status.count("(row BUDGET2c2a); v1.793, spec, code and tests: ") == 0
-    assert status.endswith("(row E28d); earlier versions are in CHANGELOG.md)") and status.isascii()
+    assert status.endswith("(row CI39); earlier versions are in CHANGELOG.md)") and status.isascii()
     assert "(row BUDGET2b); earlier versions" not in status  # v1.789's clause dropped
     changelog = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")
-    assert changelog[-43].startswith("- v1.794 (2026-12-04): spec, code and tests (7, row BUDGET2c, part BUDGET2c2a). "
+    assert changelog[-44].startswith("- v1.794 (2026-12-04): spec, code and tests (7, row BUDGET2c, part BUDGET2c2a). "
                                     "Under a `rate_limiter`, `.call` takes `signals`: ")
-    assert changelog[-43].endswith(" Without a limiter no route, decision, record, README transcript or evidence file "
+    assert changelog[-44].endswith(" Without a limiter no route, decision, record, README transcript or evidence file "
                                   "changes.")
-    assert len(changelog[-43].encode("utf-8")) <= 600 and changelog[-43].isascii()
-    assert changelog[-44].startswith("- v1.793 (2026-12-04): ")
+    assert len(changelog[-44].encode("utf-8")) <= 600 and changelog[-44].isascii()
+    assert changelog[-45].startswith("- v1.793 (2026-12-04): ")

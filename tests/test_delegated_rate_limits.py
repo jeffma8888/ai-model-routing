@@ -257,7 +257,8 @@ def test_design_and_changelog_state_v1_797_and_the_status_line_no_longer_holds_i
     lines = seven.rstrip("\n").split("\n")
     # one further from the end of 7 from v1.821 (row T100), whose sub-bullet of v1.818's tests ends it
     # one further from the end of 7 from v1.836 (row HEALTH1a), whose bullet ends it
-    last = lines[-11]  # v1.798's (row BUDGET2c3b) and v1.799's (row BUDGET2c3c) sub-bullets follow it, from
+    # one further from the end of 7 from v1.837 (row T107), whose sub-bullet ends it
+    last = lines[-12]  # v1.798's (row BUDGET2c3b) and v1.799's (row BUDGET2c3c) sub-bullets follow it, from
     # v1.800 (row T89) v1.800's, from v1.812 (row BUDGET3c) v1.812's, from v1.813 (row BUDGET4a) v1.813's, and
     # from v1.814 (row BUDGET4b) v1.814's ends 7
     assert last.startswith("  - v1.797 a hand-off under a rate limiter (row BUDGET2c3a, the first part of row "
@@ -295,17 +296,17 @@ def test_design_and_changelog_state_v1_797_and_the_status_line_no_longer_holds_i
                             f"`.call_pair`'s, a `.call_delegated` hand-off's or a `.call_workflow` step's attempt "
                             f"records once a `rate_limiter` has refused one of its entries | v1.792 |") == 1
     status = design.split("\n")[2]
-    assert status.startswith("Status: v1.836, 2026-12-06 (v1.836, ")  # from v1.798 (row BUDGET2c3b) its clause was second
+    assert status.startswith("Status: v1.837, 2026-12-06 (v1.837, ")  # from v1.798 (row BUDGET2c3b) its clause was second
     # v1.797's clause left the line at v1.802 (row BUDGET2d1), its CHANGELOG line staying, so v1.798's ended it
     assert status.count("(row BUDGET2c3b); v1.797, spec, code and tests: under a `rate_limiter`, "
                         "`.call_delegated` runs a decision given no `harness`, ") == 0
     # v1.796's clause left the line at v1.801 (row DOC65)
     assert status.count("a `harness` stays refused (row BUDGET2c3a); v1.796, spec, code and tests: ") == 0
-    assert status.endswith("(row E28d); earlier versions are in CHANGELOG.md)") and status.isascii()
+    assert status.endswith("(row CI39); earlier versions are in CHANGELOG.md)") and status.isascii()
     assert "v1.792, spec, code and tests: " not in status  # v1.792's clause left the line at v1.797
     changelog = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")
-    assert changelog[-40].startswith("- v1.797 (2026-12-04): spec, code and tests (7, 8.1, row BUDGET2c, part "
+    assert changelog[-41].startswith("- v1.797 (2026-12-04): spec, code and tests (7, 8.1, row BUDGET2c, part "
                                     "BUDGET2c3a). Under a `rate_limiter`, `.call_delegated` runs a decision given no "
                                     "`harness`: ")
-    assert changelog[-40].endswith(" Without a limiter no route, decision, record, README transcript or evidence file "
+    assert changelog[-41].endswith(" Without a limiter no route, decision, record, README transcript or evidence file "
                                   "changes.")

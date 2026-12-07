@@ -307,20 +307,22 @@ def test_the_changelog_holds_v1_833_and_the_status_line_keeps_its_clause():
     root = Path(__file__).resolve().parents[1]
     # one further from the end from v1.835 (row T105), whose CHANGELOG line ends the file
     # one further from the end from v1.836 (row HEALTH1a), whose CHANGELOG line ends the file
-    last = (root / "CHANGELOG.md").read_text(encoding="utf-8").rstrip("\n").split("\n")[-4]
+    # one further from the end from v1.837 (row T107), whose CHANGELOG line ends the file
+    last = (root / "CHANGELOG.md").read_text(encoding="utf-8").rstrip("\n").split("\n")[-5]
     assert last.startswith("- v1.833 (2026-12-06): spec, code and tests (12.6, row CI39). ")
     assert ("The RouterBench converter's `find_class` resolves a listed `numpy.core.<m>` global through "
             "`numpy._core.<m>`, NumPy 2.0's name for it, and as written only on a `ModuleNotFoundError`,") in last
     assert last.endswith(" No package module, workflow, README byte or results file changes.")
     assert len(last.encode("utf-8")) <= 600 and last.isascii()
     status = next(x for x in (root / "DESIGN.md").read_text(encoding="utf-8").split("\n") if x.startswith("Status: "))
-    assert status.startswith("Status: v1.836, 2026-12-06 (v1.836, ")
+    assert status.startswith("Status: v1.837, 2026-12-06 (v1.837, ")
     assert status.count("; v1.833, spec, code and tests: the RouterBench converter's restricted unpickler resolves a "
                         "listed `numpy.core` global through `numpy._core`, so a NumPy without `numpy.core` still reads "
-                        "the pinned file (row CI39); v1.832, ") == 1
+                        "the pinned file (row CI39); earlier versions are in CHANGELOG.md)") == 1
     # from v1.834 (row T104), whose clause pushed v1.829's off the line, v1.830's ended it; from v1.835 (row T105),
-    # whose clause pushed v1.830's off, v1.831's ends it
-    assert status.endswith("(row E28d); earlier versions are in CHANGELOG.md)")
+    # whose clause pushed v1.830's off, v1.831's ended it; from v1.837 (row T107), whose clause pushed v1.832's off,
+    # v1.833's ends it
+    assert status.endswith("(row CI39); earlier versions are in CHANGELOG.md)")
     assert status.count("; v1.") == 4 and "; v1.829, " not in status and "; v1.830, " not in status
 
 
@@ -387,7 +389,8 @@ def test_the_changelog_holds_v1_834_and_the_status_line_keeps_its_clause():
     # CHANGELOG line follows it and whose Status clause leads
     root = Path(__file__).resolve().parents[1]
     # one further from the end from v1.836 (row HEALTH1a), whose CHANGELOG line ends the file
-    last = (root / "CHANGELOG.md").read_text(encoding="utf-8").rstrip("\n").split("\n")[-3]
+    # one further from the end from v1.837 (row T107), whose CHANGELOG line ends the file
+    last = (root / "CHANGELOG.md").read_text(encoding="utf-8").rstrip("\n").split("\n")[-4]
     assert last.startswith("- v1.834 (2026-12-06): docs and tests (12.6, row T104, review iter-737 should-fix 1 and 2, "
                            "nits 1 and 2). ")
     assert ("NumPy 1.26.1 to 1.26.4 ship `numpy._core` stubs with `multiarray` and no `numeric`, so there "
@@ -395,12 +398,12 @@ def test_the_changelog_holds_v1_834_and_the_status_line_keeps_its_clause():
     assert last.endswith(" No package module, workflow, README byte or results file changes.")
     assert len(last.encode("utf-8")) <= 600 and last.isascii()
     status = next(x for x in (root / "DESIGN.md").read_text(encoding="utf-8").split("\n") if x.startswith("Status: "))
-    assert status.startswith("Status: v1.836, 2026-12-06 (v1.836, ")
+    assert status.startswith("Status: v1.837, 2026-12-06 (v1.837, ")
     assert status.count("; v1.834, docs and tests: DESIGN 12.6 and the RouterBench converter's comment say NumPy "
                         "1.26's `numpy._core` stubs hold `multiarray` and no `numeric`, and a test pins that only a "
                         "`ModuleNotFoundError` reads a listed name as written (row T104); v1.833, ") == 1
     # from v1.835 (row T105), whose clause pushed v1.830's off the line, v1.831's ends it
-    assert status.endswith("(row E28d); earlier versions are in CHANGELOG.md)")
+    assert status.endswith("(row CI39); earlier versions are in CHANGELOG.md)")
     assert status.count("; v1.") == 4 and "; v1.829, " not in status and "; v1.830, " not in status
 
 
@@ -471,7 +474,8 @@ def test_the_changelog_holds_v1_835_and_the_status_line_keeps_its_clause():
     # CHANGELOG line follows it and whose Status clause leads
     root = Path(__file__).resolve().parents[1]
     # one further from the end from v1.836 (row HEALTH1a), whose CHANGELOG line ends the file
-    last = (root / "CHANGELOG.md").read_text(encoding="utf-8").rstrip("\n").split("\n")[-2]
+    # one further from the end from v1.837 (row T107), whose CHANGELOG line ends the file
+    last = (root / "CHANGELOG.md").read_text(encoding="utf-8").rstrip("\n").split("\n")[-3]
     assert last.startswith("- v1.835 (2026-12-06): docs and tests (12.6, row T105, review iter-738 nits 1 and 2). ")
     assert ("an `AttributeError` or any other error of that resolution, a plain `ImportError` from the import or the "
             "name's lookup among them, is not caught,") in last
@@ -479,11 +483,11 @@ def test_the_changelog_holds_v1_835_and_the_status_line_keeps_its_clause():
     assert last.endswith(" No package module, workflow, README byte or results file changes.")
     assert len(last.encode("utf-8")) <= 600 and last.isascii()
     status = next(x for x in (root / "DESIGN.md").read_text(encoding="utf-8").split("\n") if x.startswith("Status: "))
-    assert status.startswith("Status: v1.836, 2026-12-06 (v1.836, ")
+    assert status.startswith("Status: v1.837, 2026-12-06 (v1.837, ")
     assert status.count("; v1.835, docs and tests: DESIGN 12.6 says a plain `ImportError` of the moved module is not "
                         "caught either, and a test pins it; the RouterBench converter's comment says only "
                         "`_frombuffer` warns (row T105); v1.834, ") == 1
-    assert status.endswith("(row E28d); earlier versions are in CHANGELOG.md)")
+    assert status.endswith("(row CI39); earlier versions are in CHANGELOG.md)")
     # from v1.836 (row HEALTH1a), whose clause pushed v1.831's off the line
     assert status.count("; v1.") == 4 and "; v1.830, " not in status and "; v1.831, " not in status
 

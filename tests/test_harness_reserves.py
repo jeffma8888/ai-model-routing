@@ -323,13 +323,16 @@ def test_design_7_holds_v1_818_and_v1_799_points_to_it():
     seven = design[design.index("## 7. Execution with fallback"):design.index("## 8. Monitoring")]
     lines = seven.rstrip("\n").split("\n")
     # one further from the end of 7 from v1.836 (row HEALTH1a), whose bullet ends it
-    bullet = lines[-3]
+    # one further from the end of 7 from v1.837 (row T107), whose sub-bullet ends it
+    bullet = lines[-4]
     # one further from the end of 7 from v1.836 (row HEALTH1a), whose bullet ends it
-    assert lines[-2].startswith("  - v1.821 the tests of v1.818's reserving harness (row T100, ")
+    # one further from the end of 7 from v1.837 (row T107), whose sub-bullet ends it
+    assert lines[-3].startswith("  - v1.821 the tests of v1.818's reserving harness (row T100, ")
     assert bullet.startswith("  - v1.818 a harness reserves its own side calls (row BUDGET6, review iter-693 "
                              "should-fix 3): ")
     # one further from the end of 7 from v1.836 (row HEALTH1a), whose bullet ends it
-    assert lines[-4].startswith("  - v1.816 a pair reserves both sides or neither (row BUDGET5, ")
+    # one further from the end of 7 from v1.837 (row T107), whose sub-bullet ends it
+    assert lines[-5].startswith("  - v1.816 a pair reserves both sides or neither (row BUDGET5, ")
     for said in ("`.call_pair` gains a last keyword-only parameter `harness_reserves=False`, and `.call_delegated` "
                  "one after `harness`",
                  "(`harness_reserves must be a bool, got ...`) before `select_pair` and before any ID",
@@ -348,7 +351,8 @@ def test_design_7_holds_v1_818_and_v1_799_points_to_it():
                  "keeps its v1.817 bytes, with `harness_reserves` False or True"):
         assert bullet.count(said) == 1, said
     # one further from the end of 7 from v1.836 (row HEALTH1a), whose bullet ends it
-    assert lines[-2].count(" Tests (tests/test_harness_reserves.py): ") == 1  # moved there at v1.821 (row T100)
+    # one further from the end of 7 from v1.837 (row T107), whose sub-bullet ends it
+    assert lines[-3].count(" Tests (tests/test_harness_reserves.py): ") == 1  # moved there at v1.821 (row T100)
     [b799] = [x for x in lines if x.startswith("  - v1.799 pairs under a rate limiter ")]
     assert b799.count("and its caller states that side's limits lower (from v1.818 a harness given "
                       "`harness_reserves=True` reserves each side call it makes, below; restated at v1.818, row "
@@ -379,17 +383,18 @@ def test_the_changelog_holds_v1_818_and_its_clause_left_the_status_line():
     # one further from the end from v1.834 (row T104), whose CHANGELOG line ends the file
     # one further from the end from v1.835 (row T105), whose CHANGELOG line ends the file
     # one further from the end from v1.836 (row HEALTH1a), whose CHANGELOG line ends the file
-    line = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")[-19]
+    # one further from the end from v1.837 (row T107), whose CHANGELOG line ends the file
+    line = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")[-20]
     assert line.startswith("- v1.818 (2026-12-05): spec, code and tests (7, row BUDGET6, review iter-693 should-fix "
                            "3). With a keyword-only `harness_reserves=True`, ")
     assert "in place of the pair's own `reserve_all`" in line
     assert len(line.encode("utf-8")) <= 600 and line.isascii()
     status = DESIGN.read_text(encoding="utf-8").split("\n")[2]
-    assert status.startswith("Status: v1.836, 2026-12-06 (v1.836, ")
+    assert status.startswith("Status: v1.837, 2026-12-06 (v1.837, ")
     # its clause was the line's last from v1.822 (row E28a) and left it at v1.823 (row T101)
     assert "; v1.818, " not in status and "(row BUDGET6)" not in status
     assert status.count("; v1.") == 4 and "; v1.817, " not in status
-    assert status.endswith("(row E28d); earlier versions are in CHANGELOG.md)")
+    assert status.endswith("(row CI39); earlier versions are in CHANGELOG.md)")
 
 
 def test_the_lines_of_this_file_are_at_most_120_columns():

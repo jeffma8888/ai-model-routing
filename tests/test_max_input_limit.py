@@ -131,8 +131,8 @@ def test_v1_784s_clause_left_the_status_line_and_its_changelog_line_stays():
     # last from v1.788 (row T81) and left the line at v1.789, the sixth version since, so CHANGELOG.md alone keeps it
     status = DESIGN.read_text(encoding="utf-8").split("\n")[2]
     assert "; v1.784, " not in status and "(row DOC64)" not in status
-    assert status.endswith("(row E28d); earlier versions are in CHANGELOG.md)") and "; v1.783, " not in status
+    assert status.endswith("(row CI39); earlier versions are in CHANGELOG.md)") and "; v1.783, " not in status
     assert "; v1.779, " not in status and status.isascii()
     changelog = CHANGELOG.read_text(encoding="utf-8").splitlines()
-    assert changelog[-53].startswith("- v1.784 (2026-12-03): docs and tests (9, row DOC64). ")
-    assert changelog[-53].isascii() and len(changelog[-53].encode("utf-8")) <= 600
+    assert changelog[-54].startswith("- v1.784 (2026-12-03): docs and tests (9, row DOC64). ")
+    assert changelog[-54].isascii() and len(changelog[-54].encode("utf-8")) <= 600
