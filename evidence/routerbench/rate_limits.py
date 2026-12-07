@@ -5,14 +5,15 @@ Usage:
   python evidence/routerbench/rate_limits.py --table rate-limits.json
 
 ``--matrix`` is the outcome matrix that ``evidence/routerbench/convert.py`` writes (DESIGN 12.6). For each
-bar and flavor of ``results.json`` and the one seed ``SEED``, each eval is routed on its calibration half as
+bar and flavor of ``results.json`` and each seed of ``SEEDS``, each eval is routed on its calibration half as
 ``evaluate`` routes it (12.3), with ``MAX_FALLBACKS`` fallbacks, and every held-out prompt of every eval is sent
 through ``Executor.call`` in one shuffled order, call ``i`` at ``i / RATE_PER_S`` seconds on a fake clock. The
 provider answers every call and no check rejects an answer, so only the limiter moves a call down its route; each
 answer is scored afterwards by the matrix's recorded correctness and cost of the model that gave it. The
 unlimited replay is run first, and then one replay with every model's ``rpm_limit`` at each share of
-``SHARES`` of the most requests the unlimited replay sent it in any ``WINDOW_S`` window; ``--table`` prints
-the table RESULTS.md shows (v1.824). Standard library and the ``model_routing`` package only.
+``SHARES`` of the most requests the unlimited replay sent it in any ``WINDOW_S`` window. A row holds the first
+seed's (``SEED``) fields and, under ``spread``, each measure's minimum and maximum over the seeds (v1.844);
+``--table`` prints the table RESULTS.md shows (v1.824). Standard library and the ``model_routing`` package only.
 """
 
 from __future__ import annotations
@@ -32,6 +33,8 @@ from model_routing import (Completion, Executor, Model, RateLimited, RateLimiter
 BARS = (0.6, 0.7, 0.8, 0.9)
 FLAVORS = ("cost_effective", "cost_blind")
 SEED = 0
+SEEDS = (0, 1, 2, 3, 4)
+SPREAD = ("success", "cost_usd", "moved_share", "refused_share")
 CALIBRATION_FRACTION = 0.5
 MIN_SAMPLES = 30
 CONFIDENCE = 0.95
@@ -39,8 +42,8 @@ MAX_FALLBACKS = 2
 RATE_PER_S = 10
 WINDOW_S = 60.0
 SHARES = (1.0, 0.5, 0.25)
-TABLE_COLUMNS = ("bar", "flavor", "limit_share", "success", "answered_success", "cost_usd", "moved_share",
-                 "refused_share")
+TABLE_COLUMNS = ("bar", "flavor", "limit_share", "success", "success_range", "answered_success", "cost_usd",
+                 "moved_share", "refused_share", "refused_range")
 SOURCE = {
     "dataset": "https://huggingface.co/datasets/withmartian/routerbench",
     "file": "routerbench_0shot.pkl",
@@ -160,8 +163,8 @@ def limits_at(peak, share):
     return {m: {"rpm_limit": max(1, math.floor(share * n))} for m, n in sorted(peak.items()) if n > 0}
 
 
-def run(outcomes, bars=BARS, flavors=FLAVORS, shares=SHARES, seed=SEED) -> dict:
-    table, models = _table(outcomes)
+def _seed_rows(table, models, bars, flavors, shares, seed):
+    """One seed's rows, unlimited first then each share per (bar, flavor), and its held-out call count."""
     rows, held_total = [], None
     for bar in bars:
         block = routers(table, models, bar, seed)
@@ -181,12 +184,28 @@ def run(outcomes, bars=BARS, flavors=FLAVORS, shares=SHARES, seed=SEED) -> dict:
                 rows.append({"bar": bar, "flavor": flavor, "limit_share": share,
                              "rpm_limits": {m: row["rpm_limit"] for m, row in limits.items()},
                              "peak_requests": None, **summary})
-    config = {"bars": list(bars), "flavors": list(flavors), "seed": seed,
+    return rows, held_total
+
+
+def run(outcomes, bars=BARS, flavors=FLAVORS, shares=SHARES, seeds=SEEDS) -> dict:
+    """Every seed's replays; each row is the first seed's with its ``spread`` over the seeds (v1.844)."""
+    seeds = list(seeds)
+    if not seeds or len(set(seeds)) != len(seeds):
+        raise ValueError(f"seeds must be one or more distinct integers, got {seeds}")
+    table, models = _table(outcomes)
+    runs = [_seed_rows(table, models, bars, flavors, shares, seed) for seed in seeds]
+    rows, held_total = runs[0]
+    for i, row in enumerate(rows):
+        same = [seed_rows[i] for seed_rows, _ in runs]
+        assert all((r["bar"], r["flavor"], r["limit_share"]) == (row["bar"], row["flavor"], row["limit_share"])
+                   for r in same)
+        row["spread"] = {key: [min(r[key] for r in same), max(r[key] for r in same)] for key in SPREAD}
+    config = {"bars": list(bars), "flavors": list(flavors), "seed": seeds[0], "seeds": seeds,
               "calibration_fraction": CALIBRATION_FRACTION, "min_samples": MIN_SAMPLES, "confidence": CONFIDENCE,
               "max_fallbacks": MAX_FALLBACKS, "rate_per_s": RATE_PER_S, "window_s": WINDOW_S,
               "batch_share": 0.0, "shares": list(shares)}
     return {"source": SOURCE, "config": config, "tasks": len(table), "models": models,
-            "held_out_calls": held_total, "rows": rows}
+            "held_out_calls": held_total, "held_out_calls_by_seed": [calls for _, calls in runs], "rows": rows}
 
 
 def _layout(headers, rows) -> list:
@@ -199,11 +218,21 @@ def _layout(headers, rows) -> list:
     return lines
 
 
+def _span(row, key) -> str:
+    """A row's ``spread`` of ``key`` as ``min..max`` to 3 decimals, ``-`` for a row with no ``spread`` (v1.844)."""
+    if "spread" not in row:
+        return "-"
+    low, high = row["spread"][key]
+    return f"{low:.3f}..{high:.3f}"
+
+
 def table(result) -> str:
     """The replay's table (v1.824): one row per entry of ``result["rows"]`` in file order. ``answered_success`` is
     the row's correct answers, ``round(success * held_out_calls)``, over the calls not refused whole (``-`` when
     every call was refused), beside ``success``, which counts a refused call wrong; rates to 3 decimals, cost to
-    4, ``-`` for a ``null`` ``limit_share``. ``ValueError`` when ``result`` is no object or lacks a key."""
+    4, ``-`` for a ``null`` ``limit_share``. ``success_range`` and ``refused_range`` are the row's ``spread``,
+    ``min..max`` to 3 decimals, ``-`` for a row with none (v1.844). ``ValueError`` when ``result`` is no object or
+    lacks a key."""
     if not isinstance(result, dict):
         raise ValueError(f"expected a JSON object, got {type(result).__name__}")
     for key in ("held_out_calls", "rows"):
@@ -214,8 +243,9 @@ def table(result) -> str:
         answered = calls - row["calls_refused"]
         share = "-" if row["limit_share"] is None else str(row["limit_share"])
         kept = "-" if answered == 0 else f"{round(row['success'] * calls) / answered:.3f}"
-        out.append([str(row["bar"]), row["flavor"], share, f"{row['success']:.3f}", kept, f"{row['cost_usd']:.4f}",
-                    f"{row['moved_share']:.3f}", f"{row['refused_share']:.3f}"])
+        out.append([str(row["bar"]), row["flavor"], share, f"{row['success']:.3f}", _span(row, "success"), kept,
+                    f"{row['cost_usd']:.4f}", f"{row['moved_share']:.3f}", f"{row['refused_share']:.3f}",
+                    _span(row, "refused_share")])
     return "\n".join(_layout(list(TABLE_COLUMNS), out))
 
 

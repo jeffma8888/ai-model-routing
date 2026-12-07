@@ -985,10 +985,14 @@ def test_a_full_limit_rows_spread_is_its_unlimited_rows(small):
         assert rows[i]["spread"]["refused_share"] == rows[i]["spread"]["moved_share"] == [0.0, 0.0]
 
 
-def test_seeds_that_do_not_start_with_seed_or_repeat_raise(rl):
-    for seeds in ((1, 0), (), (0, 1, 1)):
-        with pytest.raises(ValueError, match=re.escape("seeds must be distinct and start with SEED (0), got ")):
+def test_empty_or_repeated_seeds_raise_and_the_first_seed_gives_the_fields(rl, singles):
+    for seeds in ((), (0, 1, 1)):
+        with pytest.raises(ValueError, match=re.escape(f"seeds must be one or more distinct integers, got {list(seeds)}")):
             rl.run(_matrix(), bars=(0.6,), shares=(1.0,), seeds=seeds)
+    swapped = rl.run(_matrix(), bars=(0.6, 0.8), shares=(1.0, 0.5, 0.25), seeds=(1, 0))
+    assert swapped["config"]["seed"] == 1 and swapped["held_out_calls"] == singles[1]["held_out_calls"]
+    assert [{k: v for k, v in r.items() if k != "spread"} for r in swapped["rows"]] == [
+        {k: v for k, v in r.items() if k != "spread"} for r in singles[1]["rows"]]
 
 
 def test_the_table_prints_each_range_to_3_decimals(rl):
@@ -1031,7 +1035,8 @@ def test_design_12_33_states_v1_844s_seeds_bullet():
                    "the `[minimum, maximum]` over the seeds",
                    "the file gains `held_out_calls_by_seed`, each seed's count in `SEEDS` order, after "
                    "`held_out_calls`, and `config` gains `seeds` after `seed`",
-                   "a `SEEDS` that does not start with `SEED` raises `ValueError`",
+                   "`run(seeds=...)` takes any non-empty list of distinct seeds, its first giving the fields, and "
+                   "raises `ValueError` on an empty or repeated one",
                    "42.996 s by the replay's `seconds:` line in `evidence` run 47768243744",
                    "`--table` gains `success_range` after `success` and `refused_range` after `refused_share`, each "
                    "`min..max` to 3 decimals, `-` for a row with no `spread`"):
