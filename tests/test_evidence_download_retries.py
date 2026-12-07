@@ -333,8 +333,10 @@ def test_design_states_the_retry_rule():
                    "a download that fails `verify` (bytes unlike the pin mean the source moved, while a short read "
                    "raises and is retried) or a `BaseException` is never retried",
                    # v1.442 (row CI24): run 43751236072 is now an earlier basis run, which the
-                   # bullet no longer names (v1.391), so the Why sentence names its commit.
-                   "Why: the run on `937399a` (2026-11-15), the first of the "):
+                   # bullet no longer names (v1.391), so the Why sentence names its commit; from v1.846
+                   # (row CI25), which reads the newest 60 runs, it names no count of runs
+                   "Why: the run on `937399a` (2026-11-15), the first of this workflow's runs to fail on a "
+                   "download, "):
         assert phrase in bullets[0], phrase
     assert "Retries: none in the converters" not in bullets[0]
     assert "six `fetch` functions" not in bullets[0] and len(SECTIONS) + 2 == len(SCRIPTS) == 11

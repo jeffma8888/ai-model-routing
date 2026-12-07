@@ -234,7 +234,13 @@ ORDER_PROBLEM = "Regenerate is not the README commands in order"
 STEP_SHELL = ["bash", "--noprofile", "--norc", "-eo", "pipefail"]
 SECONDS_LINE = re.compile(r"^seconds: ([0-9]+[.][0-9]{3}) (.+)$")
 # The job's time limit, by the v1.152 rule: ten times the slowest run, rounded up to a whole
-# five minutes. The v1.442 value (row CI24): the slowest successful run of the workflow on main,
+# five minutes. The v1.846 value (row CI25): the slowest of the newest 60 runs (BASIS_WINDOW), all
+# on main and all successful by their latest attempt, is run 47807206366 on ecc6697, 709 s on attempt
+# 1, so 120; by its
+# `seconds:` lines (v1.842) its 80 timed commands took 680.248 s, 352.508 s of them the RouterBench
+# rate-limit replay (12.33). Older runs took up to 3,097 s (44989232878 on 3c073e7, row CI30), ten
+# times which is 520 minutes by the rule, over GitHub's 360. The v1.442 value (row CI24): the
+# slowest successful run of the workflow on main,
 # whatever its Regenerate lines, a run that was rerun counting by its latest attempt from that
 # attempt's start, is run 43988047634 on 73538b7 among the 105 to 2026-11-17 (all on main, all
 # successful by their latest attempt, 43751236072 the one rerun), 601 s on attempt 1, so 105; by
@@ -276,26 +282,31 @@ SECONDS_LINE = re.compile(r"^seconds: ([0-9]+[.][0-9]{3}) (.+)$")
 # 42904515973), so 50, its extra time most likely the same download. At v1.217, the one such run
 # then, 213 s, so 40; the four runs of v1.200 to v1.214 (up to 278 s) also ran the converter
 # line twice. At v1.170, 158 s over 45 runs, so 30; at v1.152, 140 s over 40 runs, so 25.
-SLOWEST_RUN_SECONDS = 601
-SLOWEST_RUN_ID = 43988047634
-SLOWEST_RUN_SHA = "73538b7"  # review iter-254 nit 3
+SLOWEST_RUN_SECONDS = 709
+SLOWEST_RUN_ID = 47807206366
+SLOWEST_RUN_SHA = "ecc6697"  # review iter-254 nit 3
+# v1.846 (row CI25): the runs the basis reads, the newest that `gh run list --limit N` returns, and the
+# older run whose tenfold passes GitHub's 360 minutes
+BASIS_WINDOW = 60
+OLDER_SLOWEST_SECONDS = 3_097
 # v1.407 (row CI22): the attempt of the basis run whose time counts, its latest; above 1, a rerun.
 SLOWEST_RUN_ATTEMPT = 1
 # v1.391 (row DOC26): the versions of the DESIGN 12.13 time-limit bullet's history pointer, whose
 # CHANGELOG.md lines hold the earlier bases, and those bases' runs, which the bullet no longer names.
 TIME_LIMIT_HISTORY = ("v1.152, v1.168, v1.170, v1.215, v1.217, v1.218, v1.225, v1.226, v1.268, v1.299, v1.301, "
-                      "v1.302, v1.317, v1.321, v1.374, v1.395, v1.398, v1.399, v1.401, v1.407, v1.442")
+                      "v1.302, v1.317, v1.321, v1.374, v1.395, v1.398, v1.399, v1.401, v1.407, v1.442, v1.846")
 # v1.401 (row CI21): 43689201551, the v1.395 basis, was the basis again and left this list; v1.407
-# (row CI22) replaces it, so it comes back; v1.442 (row CI24) replaces 43751236072, now first.
-EARLIER_BASIS_RUNS = ("43751236072", "43689201551", "43707930726", "43702821166", "43608998651", "43439800863",
+# (row CI22) replaces it, so it comes back; v1.442 (row CI24) replaces 43751236072, and v1.846 (row
+# CI25) 43988047634, now first.
+EARLIER_BASIS_RUNS = ("43988047634", "43751236072", "43689201551", "43707930726", "43702821166", "43608998651", "43439800863",
                       "43433217023", "43363202337", "43357001972", "43054947572", "42904515973",
                       "42883099079", "42717985363", "42445989566")
 # Review iter-249 nit 4 (v1.395, row CI16): the CHANGELOG.md half of the v1.391 rule. The restating
 # version ends the history pointer, and its line names the new basis run and the one it replaces,
 # each with its seconds; the replaced run is the first of EARLIER_BASIS_RUNS.
-RESTATING_VERSION = "v1.442"
-REPLACED_BASIS = ("v1.407", 43751236072, 371, "937399a")
-TIMEOUT_MINUTES = 105
+RESTATING_VERSION = "v1.846"
+REPLACED_BASIS = ("v1.442", 43988047634, 601, "73538b7")
+TIMEOUT_MINUTES = 120
 LIMIT_LINE = f"    timeout-minutes: {TIMEOUT_MINUTES}"
 LIMIT_SENTENCE = (f"The job's time limit of {TIMEOUT_MINUTES} minutes is about ten times its slowest run, "
                   "and a failed download is retried by rerunning the job (DESIGN.md 12.13).")
@@ -1112,7 +1123,7 @@ def test_the_design_time_limit_bullet_gives_the_value_and_its_basis_run():
     _, marker, rest = bullet.partition(
         "Basis (v1.217, row E17h; restated v1.225, row E17i, v1.268, row CI10, v1.301, row CI11, "
         "v1.302, row CI12, v1.321, row CI14, v1.374, row CI15, v1.395, row CI16, v1.398, row CI18, "
-        "v1.399, row CI19, v1.401, row CI21, v1.407, row CI22, and v1.442, row CI24): ")
+        "v1.399, row CI19, v1.401, row CI21, v1.407, row CI22, v1.442, row CI24, and v1.846, row CI25): ")
     assert marker
     # v1.391 (row DOC26): the basis ends at the one history pointer; the earlier bases, their runs and
     # where their time went are in CHANGELOG.md, so the bullet holds no history sentence and none of
@@ -1143,6 +1154,15 @@ def test_the_design_time_limit_bullet_gives_the_value_and_its_basis_run():
             "reports, from that attempt's start, since a rerun downloads every file again (v1.407, row CI22). "
             ) in basis
     assert "all on `main` and all successful by their latest attempt, the slowest is " in basis
+    # v1.846 (row CI25): the basis reads the newest BASIS_WINDOW runs, since ten times an older one passes
+    # GitHub's 360 minutes; the Why sentence names no count, as its run is older
+    assert (f"(v1.407, row CI22). From v1.846 (row CI25) the basis is the slowest of the {BASIS_WINDOW} runs that "
+            f"`gh run list --limit {BASIS_WINDOW}` returns, since ten times an older one, "
+            f"{OLDER_SLOWEST_SECONDS:,} seconds (row CI30), passes 360 minutes. Every such run counts, ") in basis
+    assert 5 * math.ceil(10 * OLDER_SLOWEST_SECONDS / 60 / 5) == 520 > 360
+    assert OLDER_SLOWEST_SECONDS > SLOWEST_RUN_SECONDS
+    assert f"Of the {BASIS_WINDOW} runs of this workflow that `gh run list --limit {BASIS_WINDOW}` returned at " in basis
+    assert "the first of this workflow's runs to fail on a download" in bullet and " runs above" not in bullet
     rerun = f"to its last update (attempt {SLOWEST_RUN_ATTEMPT}, a rerun; its `regenerate` job "
     assert (rerun in basis) == (SLOWEST_RUN_ATTEMPT > 1), rerun
     assert SLOWEST_RUN_ATTEMPT > 1 or "a rerun; its" not in basis
@@ -1169,10 +1189,11 @@ def test_the_design_time_limit_bullet_gives_the_value_and_its_basis_run():
                    f"raised by a minute (to {TIMEOUT_MINUTES + 1}), set to 360,",
                    "(v1.401, row CI21) the rule to name no line set, a line change to keep the value and the "
                    "replaced basis run to be the faster, and (v1.407, row CI22) a rerun to count by its latest "
-                   "attempt;"):
+                   "attempt, and (v1.846, row CI25) the basis to read the newest 60 runs;"):
         assert pinned in tests, pinned
     counts = re.findall(r"\b[Oo]f the ([\d,]+) runs\b", bullet)
-    assert len(counts) == 2 and counts[0] == counts[1], counts
+    assert len(counts) == 2 and counts[0] == counts[1] == str(BASIS_WINDOW), counts
+    assert f"(v1.846, row CI25) the basis to read the newest {BASIS_WINDOW} runs" in tests
 
 
 def test_the_restating_changelog_line_names_the_new_basis_and_the_one_it_replaces():
@@ -1370,9 +1391,10 @@ def test_the_workflow_reruns_the_ledger_handoff_line_after_the_readme_commands()
     # Review iter-257 must-fix 1: the sentence states the rule in force, in the present tense (v1.401).
     assert ("The line keeps the time limit and its basis, the slowest successful run of the workflow on `main` "
             "whatever its lines (12.13, v1.401)") in bullets[0]
+    # v1.846 (row CI25): of the newest 60
     # Review iter-267 nit (v1.442, row CI24): the sentence also names the v1.407 rerun rule.
     assert bullets[0].endswith("whatever its lines (12.13, v1.401), a run that was rerun counting by its latest "
-                               "attempt from that attempt's start (12.13, v1.407)")
+                               "attempt from that attempt's start (12.13, v1.407), of the newest 60 (12.13, v1.846)")
 
 
 def test_the_workflow_reruns_the_registry_pair_block_after_the_ledger_line():
@@ -1578,18 +1600,18 @@ def test_the_changelog_holds_v1_825_and_its_clause_left_the_status_line():
     # one further from the end from v1.841 (row T109), whose CHANGELOG line ends the file
     # one further from the end from v1.842 (row CI40), whose CHANGELOG line ends the file
     # one further from the end from v1.843 (row T110), whose CHANGELOG line ends the file
-    last = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")[-21]
+    last = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")[-22]
     assert last.startswith("- v1.825 (2026-12-05): CI, spec, code, docs and tests (12.6, 12.7, 12.13, row E28c). "
                            "The `evidence` workflow installs the `evidence` extra, runs RouterBench's ")
     assert last.endswith(" and the `### RouterBench` block stays out (row E28d). No package module, README byte or "
                          "results file changes.")
     assert "11.6 and 24.9 s on Python 3.12" in last and len(last.encode("utf-8")) <= 600
     status = next(x for x in DESIGN.read_text(encoding="utf-8").split("\n") if x.startswith("Status: "))
-    assert status.startswith("Status: v1.845, 2026-12-07 (v1.845, ")
+    assert status.startswith("Status: v1.846, 2026-12-07 (v1.846, ")
     # from v1.829 (row DOC69c) v1.825's clause ended the line; from v1.830 (row T102), whose clause leads, it has left
     # the line and v1.826's ends it
     assert "; v1.825, " not in status and "and the RouterBench `fetch` retries (row E28c)" not in status
-    assert status.endswith("(row T109); earlier versions are in CHANGELOG.md)")
+    assert status.endswith("(row CI40); earlier versions are in CHANGELOG.md)")
     assert status.count("; v1.") == 4 and "; v1.820, " not in status and "; v1.821, " not in status
 
 
@@ -1789,8 +1811,8 @@ def test_the_workflow_reruns_the_livecodebench_cascades_block_last():
     # the seconds against the limit: the release bytes at the LLMRouterBench line's rate in the stated run
     assert "run 44903881279 took 256 seconds" in bullets[0] and "the 1,283,503,080-byte 12.18 file" in bullets[0]
     assert round(size / (1_283_503_080 / 42.3)) == 125 and "the release files add about 125 seconds" in bullets[0]
-    limit = int(re.search(r"^    timeout-minutes: (\d+)$", text, re.M).group(1))  # 105: 630 restates it (v1.225)
-    # review iter-404 should-fix 1: the whole run, not the added seconds, is what the 630 s threshold reads
+    limit = int(re.search(r"^    timeout-minutes: (\d+)$", text, re.M).group(1))  # 120: 720 restates it (v1.225)
+    # review iter-404 should-fix 1: the whole run, not the added seconds, is what the 720 s threshold reads
     added = 125 + 15
     assert round(256 + added, -2) == 400 and "a run of about 400 seconds, " in bullets[0]
     assert f"under the {limit * 6} that restate the limit and far under its {limit * 60:,}, " in bullets[0]
@@ -2194,7 +2216,7 @@ def test_the_changelog_holds_v1_832_and_its_clause_left_the_status_line():
     # one further from the end from v1.841 (row T109), whose CHANGELOG line ends the file
     # one further from the end from v1.842 (row CI40), whose CHANGELOG line ends the file
     # one further from the end from v1.843 (row T110), whose CHANGELOG line ends the file
-    last = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")[-14]
+    last = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")[-15]
     assert last.startswith("- v1.832 (2026-12-06): CI, docs and tests (12.8, 12.13, 12.33, 12.34, 13.15, row E28d). ")
     assert ("The `evidence` workflow reruns README's `### RouterBench` block first, whose evaluate step took 10.84 s on "
             "Python 3.12, and `Compare` adds `evidence/routerbench/results.json`, 26 files; ") in last
@@ -2202,7 +2224,7 @@ def test_the_changelog_holds_v1_832_and_its_clause_left_the_status_line():
     assert last.endswith(" No package module or results file changes.")
     assert len(last.encode("utf-8")) <= 600 and last.isascii()
     status = next(x for x in DESIGN.read_text(encoding="utf-8").split("\n") if x.startswith("Status: "))
-    assert status.startswith("Status: v1.845, 2026-12-07 (v1.845, ")
+    assert status.startswith("Status: v1.846, 2026-12-07 (v1.846, ")
     # its clause ended the line from v1.836 (row HEALTH1a) and left it at v1.837 (row T107), so v1.833's ended it;
     # from v1.838 (row T108), whose clause pushed v1.833's off, v1.834's ended it; from v1.839 (row HEALTH1b), whose
     # clause pushed v1.834's off, v1.835's ended it; from v1.840 (row HEALTH1c), whose clause pushed v1.835's off,
@@ -2210,9 +2232,10 @@ def test_the_changelog_holds_v1_832_and_its_clause_left_the_status_line():
     assert "; v1.832, " not in status and "comment give no reason for leaving it out (row E28d)" not in status
     # from v1.841 (row T109), whose clause pushed v1.836's off, v1.837's ends it
     # from v1.843 (row T110), whose clause pushed v1.838's off, v1.839's ends it
-    # from v1.844 (row E28e), whose clause pushed v1.839's off, v1.840's ends it; from v1.845 (row T111) v1.841's
-    assert status.endswith("an ended end counts as held, and a shed shadow and a read that raises give their trial "
-                           "back (row T109); earlier versions are in CHANGELOG.md)")
+    # from v1.844 (row E28e), whose clause pushed v1.839's off, v1.840's ends it; from v1.845 (row T111) v1.841's;
+    # from v1.846 (row CI25) v1.842's
+    assert status.endswith("which prints its seconds to the step's log and keeps its output and exit status "
+                           "(row CI40); earlier versions are in CHANGELOG.md)")
     assert status.count("; v1.") == 4 and "; v1.827, " not in status and "; v1.828, " not in status
 
 
@@ -2300,18 +2323,19 @@ def test_the_changelog_holds_v1_842_and_its_clause_comes_second_in_the_status_li
     # named test_the_changelog_ends_with_v1_842_and_the_status_line_leads_with_it until v1.843 (row T110), whose
     # CHANGELOG line ends the file and whose clause leads the Status line
     changelog = CHANGELOG.read_text(encoding="utf-8").splitlines()
-    assert changelog[-4].startswith("- v1.842 (2026-12-06): CI, docs and tests (12.13, row CI40). The `evidence` "
+    assert changelog[-5].startswith("- v1.842 (2026-12-06): CI, docs and tests (12.13, row CI40). The `evidence` "
                                     "workflow's `Regenerate` step opens with a bash function `timed` and runs each "
                                     "command through it, which prints `seconds: <s> <command>` to the step's log ")
-    assert changelog[-4].endswith(" `Compare`, the commands and every results file are unchanged.")
-    assert changelog[-4].isascii() and len(changelog[-4].encode("utf-8")) <= 600
+    assert changelog[-5].endswith(" `Compare`, the commands and every results file are unchanged.")
+    assert changelog[-5].isascii() and len(changelog[-5].encode("utf-8")) <= 600
     assert sum(line.startswith("- v1.842 ") for line in changelog) == 1
     status = next(line for line in DESIGN.read_text(encoding="utf-8").splitlines() if line.startswith("Status: "))
-    assert status.startswith("Status: v1.845, 2026-12-07 (v1.845, ")
+    assert status.startswith("Status: v1.846, 2026-12-07 (v1.846, ")
     assert status.count("(row T110); v1.842, CI, docs and tests: each `Regenerate` command of "
                         "the `evidence` workflow runs through `timed`, which prints its seconds to the step's "
-                        "log and keeps its output and exit status (row CI40); v1.841, ") == 1
-    assert status.endswith("(row T109); earlier versions are in CHANGELOG.md)") and status.count("; v1.") == 4
+                        "log and keeps its output and exit status (row CI40); earlier versions are in "
+                        "CHANGELOG.md)") == 1  # ends the line from v1.846 (row CI25)
+    assert status.endswith("(row CI40); earlier versions are in CHANGELOG.md)") and status.count("; v1.") == 4
     assert "; v1.837, " not in status and status.isascii()
 
 
@@ -2372,17 +2396,17 @@ def test_the_changelog_holds_v1_843_and_the_status_line_keeps_its_clause():
     # named test_the_changelog_ends_with_v1_843_and_the_status_line_leads_with_it until v1.844 (row E28e), whose
     # CHANGELOG line follows it and whose Status clause leads
     changelog = CHANGELOG.read_text(encoding="utf-8").splitlines()
-    assert changelog[-3].startswith("- v1.843 (2026-12-06): docs and tests (12.13, row T110, review iter-747 "
+    assert changelog[-4].startswith("- v1.843 (2026-12-06): docs and tests (12.13, row T110, review iter-747 "
                                     "should-fix 1 and 2, nits 1 and 2). No `Regenerate` line may hold `2>`, `&>` or "
                                     "`>&`, ")
-    assert changelog[-3].endswith("; 12.13 drops a LiveCodeBench cascades clause that DESIGN 7 states. The workflow is "
+    assert changelog[-4].endswith("; 12.13 drops a LiveCodeBench cascades clause that DESIGN 7 states. The workflow is "
                                   "unchanged.")
-    assert changelog[-3].isascii() and len(changelog[-3].encode("utf-8")) <= 600
+    assert changelog[-4].isascii() and len(changelog[-4].encode("utf-8")) <= 600
     assert sum(line.startswith("- v1.843 ") for line in changelog) == 1
     status = next(line for line in DESIGN.read_text(encoding="utf-8").splitlines() if line.startswith("Status: "))
-    assert status.startswith("Status: v1.845, 2026-12-07 (v1.845, ")
+    assert status.startswith("Status: v1.846, 2026-12-07 (v1.846, ")
     assert status.count("; v1.843, docs and tests: no `Regenerate` line holds a stderr redirect, which would take its "
                         "seconds line, and a comment or an extra command in the step fails the README-order check "
                         "alone (row T110); v1.842, ") == 1
-    assert status.endswith("(row T109); earlier versions are in CHANGELOG.md)") and status.count("; v1.") == 4
+    assert status.endswith("(row CI40); earlier versions are in CHANGELOG.md)") and status.count("; v1.") == 4
     assert "; v1.838, " not in status and status.isascii()
