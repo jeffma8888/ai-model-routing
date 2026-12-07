@@ -212,12 +212,12 @@ def test_the_spec_changelog_and_status_state_v1_753():
     # from v1.754 (row DOC61) its clause came second, from v1.755 (row CHAIN7) third (review iter-626 nit 3), from
     # v1.756 (row GATE2) fourth and from v1.757 (row DOC62) fifth, ending the line; from v1.758 (row DEMO2) it is
     # out of the line, which v1.754's clause ended, and in CHANGELOG.md alone
-    assert status.startswith("Status: v1.842, 2026-12-06 (v1.842, ")
+    assert status.startswith("Status: v1.843, 2026-12-06 (v1.843, ")
     assert "; v1.754, " not in status  # from v1.759 (row CHAIN8) v1.755's clause ended the line
     assert "; v1.753, docs and tests: " not in status and "(row DOC60)" not in status
     assert "; v1.752, docs and tests: " not in status
-    assert re.findall(r"(?:\(|; )(v1\.\d+), ", status) == ["v1.842", "v1.841", "v1.840", "v1.839", "v1.838"]
-    assert status.endswith("(row T108); earlier versions are in CHANGELOG.md)") and "(row CHAIN6b)" not in status  # the oldest clause kept ends it
+    assert re.findall(r"(?:\(|; )(v1\.\d+), ", status) == ["v1.843", "v1.842", "v1.841", "v1.840", "v1.839"]
+    assert status.endswith("(row HEALTH1b); earlier versions are in CHANGELOG.md)") and "(row CHAIN6b)" not in status  # the oldest clause kept ends it
     assert status.isascii() and len(status.encode("utf-8")) <= 6_000
     changelog = read("CHANGELOG.md").rstrip("\n").splitlines()
     # from v1.755 (row CHAIN7) each changelog line below is one further from the end
@@ -237,7 +237,7 @@ def test_the_spec_changelog_and_status_state_v1_753():
     # from v1.769 (row BATCH1e) each changelog line below is one further from the end
     # from v1.770 (row BATCH1c) each changelog line below is one further from the end
     # from v1.771 (row BATCH1g) each changelog line below is one further from the end
-    assert changelog[-90].startswith("- v1.753 (2026-12-01): docs and tests (5.2, row DOC60). ")
-    assert changelog[-90].count("The section is 6,539 of its 9,000 bytes; every other README byte keeps v1.752's.") == 1
-    assert changelog[-90].isascii() and len(changelog[-90].encode("utf-8")) <= 600
-    assert changelog[-91].startswith("- v1.752 (2026-11-30): ")
+    assert changelog[-91].startswith("- v1.753 (2026-12-01): docs and tests (5.2, row DOC60). ")
+    assert changelog[-91].count("The section is 6,539 of its 9,000 bytes; every other README byte keeps v1.752's.") == 1
+    assert changelog[-91].isascii() and len(changelog[-91].encode("utf-8")) <= 600
+    assert changelog[-92].startswith("- v1.752 (2026-11-30): ")

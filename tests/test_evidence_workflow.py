@@ -226,6 +226,11 @@ TIMED = "timed "
 TIMER = 'timed() { local TIMEFORMAT="seconds: %R ${*//%/%%}" status=0; time "$@" || status=$?; return "$status"; }'
 TIMER_PROBLEM = "Regenerate does not open with the timer line"
 TIMED_PROBLEM = "a Regenerate command does not run through timed"
+# v1.843 (row T110, review iter-747 should-fix 2): a `2>`, `&>` or `>&` on a `timed` line redirects the function
+# call, so bash's `time` writes the seconds line into that file, not the log; no line may hold one
+STDERR_PROBLEM = "a Regenerate line redirects stderr"
+STDERR_REDIRECT = re.compile(r"2>|&>|>&")
+ORDER_PROBLEM = "Regenerate is not the README commands in order"
 STEP_SHELL = ["bash", "--noprofile", "--norc", "-eo", "pipefail"]
 SECONDS_LINE = re.compile(r"^seconds: ([0-9]+[.][0-9]{3}) (.+)$")
 # The job's time limit, by the v1.152 rule: ten times the slowest run, rounded up to a whole
@@ -841,7 +846,8 @@ def with_repeat(lines):
 MUTANTS = {
     "a command dropped": lambda t: with_lines(t, lambda ls: ls[:3] + ls[4:]),
     "two commands swapped": lambda t: with_lines(t, lambda ls: swap(ls, 1, 5)),  # the timer line kept (v1.842)
-    "an extra command": lambda t: with_lines(t, lambda ls: ls + ["          echo extra"]),
+    # behind `timed ` from v1.843 (row T110, review iter-747 should-fix 1), so it fails the README-order check alone
+    "an extra command": lambda t: with_lines(t, lambda ls: ls + ["          timed echo extra"]),
     "a path filter dropped": lambda t: t.replace('      - "pyproject.toml"\n', "", 1),
     "a write permission": lambda t: t.replace("  contents: read\n", "  contents: write\n", 1),
     "a secret": lambda t: t.replace(f"run: {WORKFLOW_INSTALL}\n",
@@ -984,6 +990,28 @@ MUTANTS = {
     "a command not behind the timer": lambda t: with_lines(
         t, lambda ls: ls[:2] + [ls[2].replace(TIMED, "", 1)] + ls[3:]),
     "a timer that drops a failing status": lambda t: t.replace(' return "$status"; }\n', " return 0; }\n", 1),
+    # v1.843 (row T110): a command's stderr redirected, which takes its seconds line out of the log
+    "a command's stderr redirected": lambda t: with_lines(t, lambda ls: ls[:1] + [ls[1] + " 2> err.txt"] + ls[2:]),
+}
+# v1.843 (row T110, review iter-747 should-fix 1): each mutant that edits only `Regenerate` command lines, with its
+# full problem list, so a comment line or an extra command fails the README-order check alone and the timer checks
+# fire on no mutant but their own (the timer mutants are TIMER_MUTANTS, the repeated line REPEAT_MUTANTS)
+REGENERATE_MUTANTS = {
+    "a command dropped": [ORDER_PROBLEM],
+    "two commands swapped": [ORDER_PROBLEM],
+    "an extra command": [ORDER_PROBLEM],
+    "a comment in Regenerate": [ORDER_PROBLEM],
+    "the ledger line dropped": [ORDER_PROBLEM],
+    "a registry-pair line dropped": [ORDER_PROBLEM],
+    "a registry-pair delegation line dropped": [ORDER_PROBLEM],
+    "a Longtail-SWE line dropped": [ORDER_PROBLEM],
+    "a RouterBench rate-limit line dropped": [ORDER_PROBLEM],
+    "the slices converter line dropped": [ORDER_PROBLEM],
+    "the LiveCodeBench slices converter line dropped": [ORDER_PROBLEM],
+    "the cascade replay line dropped": [ORDER_PROBLEM],
+    "the tau2-bench per-domain line dropped": [ORDER_PROBLEM],
+    "the LiveCodeBench cascade replay line dropped": [ORDER_PROBLEM],
+    "a command's stderr redirected": [STDERR_PROBLEM, ORDER_PROBLEM],
 }
 TIMER_MUTANTS = {
     "the timer line dropped": TIMER_PROBLEM,
@@ -1012,7 +1040,8 @@ TIME_LIMIT_MUTANTS = {
 
 
 def test_the_mutant_count_is_the_one_design_states():
-    assert len(MUTANTS) == 57  # v1.842 (row CI40): the three timer mutants, 54 before;
+    assert len(MUTANTS) == 58  # v1.843 (row T110): the stderr mutant, 57 before;
+    # v1.842 (row CI40): the three timer mutants, 54 before;
     # v1.489: the Longtail-SWE Compare file, its converter line and the pyarrow pin;
     # v1.525: a slice file in Compare and the slices converter line; v1.530: the LiveCodeBench ones; v1.544: the
     # cascades file and the replay line; v1.559: the LiveCodeBench ones; v1.561: the per-domain file and its line;
@@ -1023,6 +1052,8 @@ def test_the_mutant_count_is_the_one_design_states():
     assert len(REPEAT_MUTANTS) == 2 and set(REPEAT_MUTANTS) <= set(MUTANTS)
     assert len(COMMENT_MUTANTS) == 2 and set(COMMENT_MUTANTS) <= set(MUTANTS)
     assert len(TIMER_MUTANTS) == 3 and set(TIMER_MUTANTS) <= set(MUTANTS)
+    assert len(REGENERATE_MUTANTS) == 15 and set(REGENERATE_MUTANTS) <= set(MUTANTS)  # v1.843 (row T110)
+    assert not set(REGENERATE_MUTANTS) & (set(TIMER_MUTANTS) | set(REPEAT_MUTANTS))
 
 
 @pytest.mark.parametrize("name", sorted(REPEAT_MUTANTS))
@@ -1542,18 +1573,19 @@ def test_the_changelog_holds_v1_825_and_its_clause_left_the_status_line():
     # one further from the end from v1.840 (row HEALTH1c), whose CHANGELOG line ends the file
     # one further from the end from v1.841 (row T109), whose CHANGELOG line ends the file
     # one further from the end from v1.842 (row CI40), whose CHANGELOG line ends the file
-    last = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")[-18]
+    # one further from the end from v1.843 (row T110), whose CHANGELOG line ends the file
+    last = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")[-19]
     assert last.startswith("- v1.825 (2026-12-05): CI, spec, code, docs and tests (12.6, 12.7, 12.13, row E28c). "
                            "The `evidence` workflow installs the `evidence` extra, runs RouterBench's ")
     assert last.endswith(" and the `### RouterBench` block stays out (row E28d). No package module, README byte or "
                          "results file changes.")
     assert "11.6 and 24.9 s on Python 3.12" in last and len(last.encode("utf-8")) <= 600
     status = next(x for x in DESIGN.read_text(encoding="utf-8").split("\n") if x.startswith("Status: "))
-    assert status.startswith("Status: v1.842, 2026-12-06 (v1.842, ")
+    assert status.startswith("Status: v1.843, 2026-12-06 (v1.843, ")
     # from v1.829 (row DOC69c) v1.825's clause ended the line; from v1.830 (row T102), whose clause leads, it has left
     # the line and v1.826's ends it
     assert "; v1.825, " not in status and "and the RouterBench `fetch` retries (row E28c)" not in status
-    assert status.endswith("(row T108); earlier versions are in CHANGELOG.md)")
+    assert status.endswith("(row HEALTH1b); earlier versions are in CHANGELOG.md)")
     assert status.count("; v1.") == 4 and "; v1.820, " not in status and "; v1.821, " not in status
 
 
@@ -1745,7 +1777,8 @@ def test_the_workflow_reruns_the_livecodebench_cascades_block_last():
     assert f"\nRELEASE = {names!r}\n".replace("'", '"') in lcb
     size = sum(public_tests.RELEASE_FILES[name][0] for name in names)
     assert size == 3_793_992_284
-    assert f"downloads the four `release_v4` files of the problem release (7 v1.551), {size:,} bytes, " in bullets[0]
+    # v1.843 (row T110): the size ends its sentence, as the clause after it, which DESIGN 7 states, left 12.13
+    assert f"downloads the four `release_v4` files of the problem release (7 v1.551), {size:,} bytes. " in bullets[0]
     assert public_tests.ATTEMPTS == 3
     assert ("`fetch_release` tries each missing file up to three times by the retry rule above (v1.560, "
             "row ESC3t). ") in bullets[0]
@@ -2156,7 +2189,8 @@ def test_the_changelog_holds_v1_832_and_its_clause_left_the_status_line():
     # one further from the end from v1.840 (row HEALTH1c), whose CHANGELOG line ends the file
     # one further from the end from v1.841 (row T109), whose CHANGELOG line ends the file
     # one further from the end from v1.842 (row CI40), whose CHANGELOG line ends the file
-    last = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")[-11]
+    # one further from the end from v1.843 (row T110), whose CHANGELOG line ends the file
+    last = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")[-12]
     assert last.startswith("- v1.832 (2026-12-06): CI, docs and tests (12.8, 12.13, 12.33, 12.34, 13.15, row E28d). ")
     assert ("The `evidence` workflow reruns README's `### RouterBench` block first, whose evaluate step took 10.84 s on "
             "Python 3.12, and `Compare` adds `evidence/routerbench/results.json`, 26 files; ") in last
@@ -2164,16 +2198,17 @@ def test_the_changelog_holds_v1_832_and_its_clause_left_the_status_line():
     assert last.endswith(" No package module or results file changes.")
     assert len(last.encode("utf-8")) <= 600 and last.isascii()
     status = next(x for x in DESIGN.read_text(encoding="utf-8").split("\n") if x.startswith("Status: "))
-    assert status.startswith("Status: v1.842, 2026-12-06 (v1.842, ")
+    assert status.startswith("Status: v1.843, 2026-12-06 (v1.843, ")
     # its clause ended the line from v1.836 (row HEALTH1a) and left it at v1.837 (row T107), so v1.833's ended it;
     # from v1.838 (row T108), whose clause pushed v1.833's off, v1.834's ended it; from v1.839 (row HEALTH1b), whose
     # clause pushed v1.834's off, v1.835's ended it; from v1.840 (row HEALTH1c), whose clause pushed v1.835's off,
     # v1.836's ends it
     assert "; v1.832, " not in status and "comment give no reason for leaving it out (row E28d)" not in status
     # from v1.841 (row T109), whose clause pushed v1.836's off, v1.837's ends it
-    # from v1.842 (row CI40), whose clause pushed v1.837's off, v1.838's ends it
-    assert status.endswith("the route loop's clock read under the health lock and an error after an opening ended "
-                           "opening it again (row T108); earlier versions are in CHANGELOG.md)")
+    # from v1.843 (row T110), whose clause pushed v1.838's off, v1.839's ends it
+    assert status.endswith("procedure handle's call on an open model raises a `ProviderError` into `fn` and a "
+                           "shadow on an open model is shed, each with no provider call (row HEALTH1b); earlier "
+                           "versions are in CHANGELOG.md)")
     assert status.count("; v1.") == 4 and "; v1.827, " not in status and "; v1.828, " not in status
 
 
@@ -2246,26 +2281,101 @@ def test_design_12_13_states_the_timer_in_a_bullet_after_the_steps_one():
     [at] = [n for n, line in enumerate(section) if line.startswith("- Steps, in this order: ")]
     assert ("`Regenerate` (one `run` block whose commands are, in order, the README regenerate commands of "
             "`### RouterBench` (v1.832), ") in section[at]
+    # v1.843 (row T110): the bullet's opening shortened and the stderr sentence added
     assert section[at + 1] == (
-        "- Seconds per command (v1.842, row CI40): `Regenerate` opens with a line defining the bash function `timed`, "
-        "and each later line is `timed ` and one command, which prints `seconds: <s> <command>` to stderr when it "
-        "ends and keeps its output and exit status. A slice adding `Regenerate` lines states their seconds from it")
+        "- Seconds per command (v1.842, row CI40): `Regenerate` opens by defining the bash function `timed`; each "
+        "later line is `timed ` and one command, which prints `seconds: <s> <command>` to stderr when it ends and "
+        "keeps its output and exit status. No line holds `2>`, `&>` or `>&`, as a stderr redirect would take its "
+        "seconds (v1.843, row T110). A slice adding `Regenerate` lines states their seconds from it")
     assert section[at + 2].startswith("- RouterBench is rerun (v1.832, row E28d; ")
     [tests] = [line for line in section if line.startswith("- Tests, in `tests/test_evidence_workflow.py` ")]
     assert f"and each of {len(MUTANTS)} broken workflows fails the check, the seventeen `Compare` mutants" in tests
     assert "timed" not in tests and "timer" not in tests
 
-def test_the_changelog_ends_with_v1_842_and_the_status_line_leads_with_it():
+def test_the_changelog_holds_v1_842_and_its_clause_comes_second_in_the_status_line():
+    # named test_the_changelog_ends_with_v1_842_and_the_status_line_leads_with_it until v1.843 (row T110), whose
+    # CHANGELOG line ends the file and whose clause leads the Status line
     changelog = CHANGELOG.read_text(encoding="utf-8").splitlines()
-    assert changelog[-1].startswith("- v1.842 (2026-12-06): CI, docs and tests (12.13, row CI40). The `evidence` "
+    assert changelog[-2].startswith("- v1.842 (2026-12-06): CI, docs and tests (12.13, row CI40). The `evidence` "
                                     "workflow's `Regenerate` step opens with a bash function `timed` and runs each "
                                     "command through it, which prints `seconds: <s> <command>` to the step's log ")
-    assert changelog[-1].endswith(" `Compare`, the commands and every results file are unchanged.")
-    assert changelog[-1].isascii() and len(changelog[-1].encode("utf-8")) <= 600
+    assert changelog[-2].endswith(" `Compare`, the commands and every results file are unchanged.")
+    assert changelog[-2].isascii() and len(changelog[-2].encode("utf-8")) <= 600
     assert sum(line.startswith("- v1.842 ") for line in changelog) == 1
     status = next(line for line in DESIGN.read_text(encoding="utf-8").splitlines() if line.startswith("Status: "))
-    assert status.startswith("Status: v1.842, 2026-12-06 (v1.842, CI, docs and tests: each `Regenerate` command of "
-                             "the `evidence` workflow runs through `timed`, which prints its seconds to the step's "
-                             "log and keeps its output and exit status (row CI40); v1.841, ")
-    assert status.endswith("(row T108); earlier versions are in CHANGELOG.md)") and status.count("; v1.") == 4
+    assert status.startswith("Status: v1.843, 2026-12-06 (v1.843, ")
+    assert status.count("(row T110); v1.842, CI, docs and tests: each `Regenerate` command of "
+                        "the `evidence` workflow runs through `timed`, which prints its seconds to the step's "
+                        "log and keeps its output and exit status (row CI40); v1.841, ") == 1
+    assert status.endswith("(row HEALTH1b); earlier versions are in CHANGELOG.md)") and status.count("; v1.") == 4
     assert "; v1.837, " not in status and status.isascii()
+
+
+# --- v1.843 (row T110): the timer checks fire on their own mutants alone, and no line redirects stderr ----------------
+
+@pytest.mark.parametrize("name", sorted(REGENERATE_MUTANTS))
+def test_a_regenerate_line_mutant_fails_on_its_full_problem_list(name):
+    # review iter-747 should-fix 1: at 1fc8435 the extra command (a bare `echo extra`) and the comment (`# x`) also
+    # failed the prefix check
+    text = workflow_text()
+    mutant = MUTANTS[name](text)
+    assert mutant != text, name
+    assert problems(mutant, readme(), CI.read_text(encoding="utf-8")) == REGENERATE_MUTANTS[name], name
+
+
+def test_no_regenerate_line_redirects_stderr_and_each_redirect_is_a_plain_one_of_stdout():
+    lines = [line.strip() for line in regenerate_lines(workflow_text())[1]]
+    assert not [line for line in lines if STDERR_REDIRECT.search(line)]
+    redirects = [line for line in lines if ">" in line]
+    assert len(redirects) == 16 and all(line.count(">") == 1 and " > " in line for line in redirects)
+    for probe in ("x 2> e", "x 2>&1", "x &> e", "x &>> e", "x >& e", "x > o 2>> e"):
+        assert STDERR_REDIRECT.search(probe), probe
+    for probe in ("x > o", "x >> o", "x --out a.json"):
+        assert not STDERR_REDIRECT.search(probe), probe
+
+
+def test_a_stderr_redirect_on_a_timed_line_takes_its_seconds_line_out_of_the_log(tmp_path):
+    # review iter-747 should-fix 2, the reason for the rule: the redirect is the function call's, so `time` writes
+    # into the file
+    bash = shutil.which("bash")
+    if bash is None:
+        pytest.skip("no bash on this machine")
+    timer = regenerate_lines(workflow_text())[1][0].strip()
+    assert timer == TIMER
+    script = tmp_path / "step.sh"
+    script.write_text("\n".join([timer, "timed echo out > out.txt 2> err.txt", "timed echo kept > kept.txt", ""]),
+                      encoding="utf-8")
+    done = subprocess.run([bash, *STEP_SHELL[1:], str(script)], cwd=tmp_path,
+                          capture_output=True, text=True, timeout=60, env={**os.environ, "LC_ALL": "C"})
+    assert done.returncode == 0 and done.stdout == ""
+    assert [SECONDS_LINE.match(line)[2] for line in done.stderr.splitlines()] == ["echo kept"]
+    err = (tmp_path / "err.txt").read_text(encoding="utf-8").splitlines()
+    assert len(err) == 1 and SECONDS_LINE.match(err[0])[2] == "echo out"
+    assert (tmp_path / "out.txt").read_text(encoding="utf-8") == "out\n"
+
+
+def test_design_12_13_drops_the_cascades_clause_design_7_states():
+    text = DESIGN.read_text(encoding="utf-8")
+    section = text.split("\n### 12.13 ", 1)[1].split("\n### ", 1)[0]
+    assert "all of which the committed file needs, its 713 problems being those of the four together" not in section
+    assert ("downloads the four `release_v4` files of the problem release (7 v1.551), 3,793,992,284 bytes. "
+            "`fetch_release` tries each missing file up to three times") in section
+    seven = text.split("\n## 7. ", 1)[1].split("\n## 8. ", 1)[0]  # its v1.550 Items sub-bullet
+    assert seven.count("the files of the dataset's `release_v4`, which hold the 713 kept problems of 12.16 ") == 1
+
+
+def test_the_changelog_ends_with_v1_843_and_the_status_line_leads_with_it():
+    changelog = CHANGELOG.read_text(encoding="utf-8").splitlines()
+    assert changelog[-1].startswith("- v1.843 (2026-12-06): docs and tests (12.13, row T110, review iter-747 "
+                                    "should-fix 1 and 2, nits 1 and 2). No `Regenerate` line may hold `2>`, `&>` or "
+                                    "`>&`, ")
+    assert changelog[-1].endswith("; 12.13 drops a LiveCodeBench cascades clause that DESIGN 7 states. The workflow is "
+                                  "unchanged.")
+    assert changelog[-1].isascii() and len(changelog[-1].encode("utf-8")) <= 600
+    assert sum(line.startswith("- v1.843 ") for line in changelog) == 1
+    status = next(line for line in DESIGN.read_text(encoding="utf-8").splitlines() if line.startswith("Status: "))
+    assert status.startswith("Status: v1.843, 2026-12-06 (v1.843, docs and tests: no `Regenerate` line holds a stderr "
+                             "redirect, which would take its seconds line, and a comment or an extra command in the "
+                             "step fails the README-order check alone (row T110); v1.842, ")
+    assert status.endswith("(row HEALTH1b); earlier versions are in CHANGELOG.md)") and status.count("; v1.") == 4
+    assert "; v1.838, " not in status and status.isascii()
