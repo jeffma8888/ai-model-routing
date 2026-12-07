@@ -280,9 +280,9 @@ def test_v1_778s_clause_left_the_status_line_and_its_changelog_line_stays():
     # named test_the_status_line_and_changelog_lead_with_v1_778 until v1.784 (row DOC64, review iter-674 nit 2): the
     # clause led the line at v1.778, was second from v1.779 (row BATCH1h) and left it at v1.783 (row P3h), the sixth
     status = DESIGN.read_text(encoding="utf-8").split("\n")[2]
-    assert status.startswith("Status: v1.838, 2026-12-06 (v1.838, ")
+    assert status.startswith("Status: v1.839, 2026-12-06 (v1.839, ")
     assert "; v1.778, " not in status and "(row BATCH1i)" not in status
-    assert status.endswith("(row T104); earlier versions are in CHANGELOG.md)")  # the oldest clause kept ends it
+    assert status.endswith("(row T105); earlier versions are in CHANGELOG.md)")  # the oldest clause kept ends it
     # one further from the end from v1.821 (row T100), whose CHANGELOG line ends the file
     # one further from the end from v1.822 (row E28a), whose CHANGELOG line ends the file
     # one further from the end from v1.823 (row T101), whose CHANGELOG line ends the file
@@ -301,7 +301,8 @@ def test_v1_778s_clause_left_the_status_line_and_its_changelog_line_stays():
     # one further from the end from v1.836 (row HEALTH1a), whose CHANGELOG line ends the file
     # one further from the end from v1.837 (row T107), whose CHANGELOG line ends the file
     # one further from the end from v1.838 (row T108), whose CHANGELOG line ends the file
-    assert CHANGELOG.read_text(encoding="utf-8").split("\n")[-62].startswith(  # one further each from v1.781 (row P3f),
+    # one further from the end from v1.839 (row HEALTH1b), whose CHANGELOG line ends the file
+    assert CHANGELOG.read_text(encoding="utf-8").split("\n")[-63].startswith(  # one further each from v1.781 (row P3f),
         # v1.782 (row P3g), v1.783 (row P3h), v1.784 (row DOC64), v1.785 (row BATCH1f), v1.786 (row BUDGET2a),
         # v1.787 (row T80), v1.788 (row T81), v1.789 (row BUDGET2b), v1.790 (row T83), v1.791 (row T84), v1.792
         # (row BUDGET2c1), v1.793 (row T86), v1.794 (row BUDGET2c2a), v1.795 (row BUDGET2c2b), v1.796
