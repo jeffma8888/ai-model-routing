@@ -191,7 +191,9 @@ class Executor:
 
     One executor, with its router, a :class:`Monitor` and a :class:`BudgetLedger`, may serve many
     threads at once: a call keeps its state in its own locals and sets no attribute of the executor
-    or its router, except a session's last attempt, kept under a lock (DESIGN 7 v1.697). The provider, an injected ``clock``, ``now``, ``id_factory`` or ``random``, a
+    or its router, except a session's last attempt, kept under a lock (DESIGN 7 v1.697), and under a health rule
+    each model's run of provider errors and its opening, kept under a lock of its own that a route loop holds while
+    it reads ``clock`` (DESIGN 7 v1.837). The provider, an injected ``clock``, ``now``, ``id_factory`` or ``random``, a
     ``monitor`` that is no :class:`Monitor`, ``validate``, the ``signals`` callables and a
     procedure's ``fn``, and a change to the router's registry, tasks, stats or priors while calls
     run are the caller's to guard (DESIGN 7 v1.616, review iter-467 nit 1).
@@ -1157,12 +1159,13 @@ class Executor:
 
     def _health_error(self, model_id: str, at: float) -> None:
         """One more provider error in ``model_id``'s run; at the count it opens the model until ``at`` plus
-        ``open_for_s`` (DESIGN 7 v1.836)."""
+        ``open_for_s`` (DESIGN 7 v1.836), never shortening an opening it holds (v1.837)."""
         with self._health_lock:
             state = self._health.setdefault(model_id, [0, None])
             state[0] += 1
             if state[0] >= self.open_after_errors:
-                state[1] = at + self.open_for_s
+                end = at + self.open_for_s  # DESIGN 7 v1.837: the later end, as RateLimiter.close keeps it
+                state[1] = end if state[1] is None else max(state[1], end)
 
     def _health_answer(self, model_id: str) -> None:
         """A completion ends ``model_id``'s run and any opening (DESIGN 7 v1.836)."""
