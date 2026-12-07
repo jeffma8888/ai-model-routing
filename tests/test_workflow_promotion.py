@@ -29,7 +29,9 @@ EVIDENCE = ROOT / "evidence"
 LOCAL_ONLY = ("__pycache__", ".DS_Store")   # what importing a script and a file browser write; never committed
 EVIDENCE_FILES = 90  # 86 until v1.772 (row P2c2) added evidence/longtail-swe/registry.json, 87 until v1.775 (row P2d)
 # 88 until v1.822 (row E28a) added evidence/routerbench/rate_limits.py and rate-limits.json
-EVIDENCE_SHA256 = "51ee76811558e585d5574eebc126b65adb86c97ed3f24d6b3386459add068c26"  # v1.835: which name warns
+EVIDENCE_SHA256 = "fde767200a1331d77f3d481c34b8f7985a0d2cf8f53429851981e79999848bdd"  # v1.844: five seeds
+# 51ee76811558e585d5574eebc126b65adb86c97ed3f24d6b3386459add068c26 from v1.835 until v1.844 (row E28e: the RouterBench
+# rate-limit replay runs seeds 0 to 4 and each row of rate-limits.json gains its spread);
 # 89e7a78b74c1ee12c4a0a3014ede9aa9e336d9b6cb7749b47ea6b64e983986ed from v1.834 until v1.835 (row T105: the RouterBench
 # converter's comment says only _frombuffer of the two listed names warns when read through numpy.core);
 # 0b28484c76fdae4a08fb235b342a57c21641508a2833ed9333fb6fd1571d3ec3 from v1.833 until v1.834 (row T104: the RouterBench
