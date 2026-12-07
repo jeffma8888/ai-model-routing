@@ -1,0 +1,198 @@
+"""DESIGN 5.2 v1.852 (row T116, review iter-757 should-fix 1 and 2, nits 1, 2 and 4): README's pair sentence and a
+routed call's trial given back.
+
+v1.851's pair sentence said a harness given `harness_reserves=True` reserves each side call by `reserve(side,
+tokens)`; with it the pair's own `reserve_all` is not made (7 v1.818), so a harness that never calls `reserve` makes
+side calls the limiter does not count. The sentence now says the harness is given `reserve(side, tokens)` and must
+call it before each side call, and the health paragraph puts its give-back clause in parentheses. The section is
+then 29,769 of its 30,000-byte cap, 231 bytes of room for rows HEALTH2 and BUDGET7, and the README less v1.852's
+words is v1.851's byte for byte (without_v1_852). A routed call whose read takes a model's trial and whose entry on
+that model the rate limiter or a refuse budget refuses gives the trial back with no provider call on the model
+(`_entries`' `finally`, 7 v1.840 and v1.841, which state it for a shed shadow). A docs slice: no package module
+changes.
+"""
+
+import hashlib
+import re
+from pathlib import Path
+
+import pytest
+
+from model_routing import Budget, BudgetExceeded, BudgetLedger, RateLimiter
+from test_executor_health import MESSAGES, _called, _executor, _ok
+from test_health_readme_v1_851 import HEALTH as HEALTH_V1_851, PAIR as PAIR_V1_851, SECTION_V1_851
+from test_readme_production import PRODUCTION, PRODUCTION_CAP, link_problems, paragraphs, size
+from test_readme_trim import (GROWN_V1_852, HEALTH_LEAD, RATE_LEAD, README_SHA256_V1_851, SWAPS_V1_852,
+                              without_v1_851, without_v1_852)
+
+ROOT = Path(__file__).resolve().parents[1]
+README = ROOT / "README.md"
+DESIGN = ROOT / "DESIGN.md"
+CHANGELOG = ROOT / "CHANGELOG.md"
+PAIR = ("A pair run reserves one request of each side, both or neither, or with `harness_reserves=True` its harness "
+        "is given `reserve(side, tokens)` and must call it before each side call.")
+HEALTH = ("Off by default, `Executor(..., open_after_errors=N, open_for_s=60.0)` opens a model after N "
+          "`ProviderError`s in a row, for that executor alone: a route starting in the next `open_for_s` seconds "
+          "passes it with no provider call, each skip in `health_moves`, and a shadow on it is shed; then one call at a "
+          "time takes its trial (given back if no provider call on it follows): an answer closes it, an error reopens "
+          "it. Pair harnesses ignore it ([DESIGN 7](DESIGN.md#7-execution-with-fallback-executorpy), "
+          "[Harvey](research/production-lessons.md#tenant-policy-and-provider-health-are-routing-inputs)).")
+SECTION_V1_852 = 29_769
+ROOM_V1_852 = 231
+
+
+def _found():
+    found = paragraphs(README.read_text(encoding="utf-8"), PRODUCTION)
+    [at] = [i for i, p in enumerate(found) if p.startswith(RATE_LEAD)]
+    return found[at], found[at + 1]
+
+
+def test_the_pair_sentence_says_the_harness_is_given_reserve_and_must_call_it():
+    rate, _ = _found()
+    assert rate.count(PAIR) == 1 and rate.isascii()
+    assert "its harness reserves each side call by" not in rate
+    assert without_v1_852(rate).count(PAIR_V1_851) == 1 and PAIR_V1_851 not in rate
+    assert len(rate.encode("utf-8")) == 1_567 and len(without_v1_852(rate).encode("utf-8")) == 1_546
+    # 7 v1.818: what the sentence now says, that the pair's own reservation is not made and reserve is the harness's
+    seven = DESIGN.read_text(encoding="utf-8").split("\n## 7. ", 1)[1].split("\n## ", 1)[0]
+    for words in ("with `harness_reserves=True` the pair's `reserve_all` (v1.816) is not made, so the harness's calls "
+                  "alone are counted",
+                  "`reserve(side, tokens)` reserves one provider call the harness is about to make"):
+        assert seven.count(words) == 1, words
+
+
+def test_the_health_paragraph_puts_the_give_back_in_parentheses():
+    _, health = _found()
+    assert health == HEALTH and HEALTH.startswith(HEALTH_LEAD) and HEALTH.isascii()
+    assert HEALTH.count("takes its trial (given back if no provider call on it follows): an answer closes it, ") == 1
+    assert without_v1_852(HEALTH) == HEALTH_V1_851 and len(HEALTH.encode("utf-8")) == 595
+
+
+def test_the_section_has_the_stated_room_and_its_links_resolve():
+    text = README.read_text(encoding="utf-8")
+    assert GROWN_V1_852 == 1_567 - 1_546 + 595 - 594 == 22
+    assert size(text, PRODUCTION) == SECTION_V1_851 + GROWN_V1_852 == SECTION_V1_852
+    assert PRODUCTION_CAP - SECTION_V1_852 == ROOM_V1_852 and PRODUCTION_CAP == 30_000
+    assert link_problems(text) == []
+
+
+def test_the_readme_less_v1_852_has_v1_851s_bytes():
+    text = README.read_text(encoding="utf-8")
+    assert hashlib.sha256(without_v1_852(text).encode("utf-8")).hexdigest() == README_SHA256_V1_851
+    assert without_v1_852(without_v1_852(text)) == without_v1_852(text)
+    assert without_v1_851(text) == without_v1_851(without_v1_852(text))  # the older chain reads through it
+    assert len(SWAPS_V1_852) == 2 and all(text.count(new) == 1 for _, new in SWAPS_V1_852)
+
+
+class _LimiterClock:
+    def __init__(self):
+        self.now = 0.0
+
+    def __call__(self):
+        return self.now
+
+
+def test_a_routed_call_whose_trial_entry_the_limiter_refuses_gives_the_trial_back():
+    # review iter-757 should-fix 2: f/a's one request a minute went to the first call, so after f/a's opening ends the
+    # next call's read takes its trial and the limiter refuses that entry; the call moves on, and the trial goes back
+    limiter_clock = _LimiterClock()
+    limiter = RateLimiter({"f/a": {"rpm_limit": 1}}, clock=limiter_clock)
+    executor, provider, log, clock = _executor({"f/a": _ok, "f/b": _ok, "f/c": _ok}, open_after_errors=1,
+                                               open_for_s=10, rate_limiter=limiter)
+    assert executor.call("o", MESSAGES).model == "f/a"  # f/a's one request of this window
+    executor._health["f/a"] = [1, 5.0]  # f/a opened and its opening ended at 5.0
+    clock.now = 10.0
+    taken = []
+    real = executor._open_models
+
+    def read(models, token, took):
+        opened = real(models, token, took)
+        taken.append(list(took))
+        return opened
+
+    executor._open_models = read
+    result = executor.call("o", MESSAGES)
+    assert result.model == "f/b" and taken == [["f/a"]]  # the read took f/a's trial, then the limiter refused f/a
+    assert _called(provider) == ["f/a", "f/b"]  # no provider call on f/a
+    assert executor._trials == {} and executor._health["f/a"] == [1, 5.0]  # given back, its run and end kept
+    assert log.records[-1]["throttle_moves"] == [{"entry": "f/a", "model": "f/a", "limit": "rpm_limit",
+                                                  "batch": False}]
+    limiter_clock.now = 60.0  # the limiter's next window admits f/a
+    assert executor.call("o", MESSAGES).model == "f/a"  # the next read takes the trial given back
+    assert _called(provider) == ["f/a", "f/b", "f/a"] and taken[-1] == ["f/a"]
+    assert "f/a" not in executor._health and executor._trials == {}  # its answer closes it
+
+
+def test_a_routed_call_whose_trial_entry_a_refuse_budget_refuses_gives_the_trial_back():
+    # review iter-757 should-fix 2: a refuse budget of 0.0005 refuses f/a's hold of 0.001 at 0 prompt tokens, so the
+    # call raises on its first entry, after its read took f/a's trial
+    ledger = BudgetLedger([Budget("r", 0.0005, "refuse")])
+    executor, provider, log, clock = _executor({"f/a": _ok, "f/b": _ok, "f/c": _ok}, open_after_errors=1,
+                                               open_for_s=10, ledger=ledger)
+    executor._health["f/a"] = [1, 5.0]  # f/a opened and its opening ended at 5.0
+    clock.now = 10.0
+    taken = []
+    real = executor._open_models
+
+    def read(models, token, took):
+        opened = real(models, token, took)
+        taken.append(list(took))
+        return opened
+
+    executor._open_models = read
+    with pytest.raises(BudgetExceeded) as raised:
+        executor.call("o", MESSAGES, prompt_tokens=0)
+    assert raised.value.model == "f/a" and taken == [["f/a"]]  # the read took f/a's trial, then the budget refused it
+    assert _called(provider) == []
+    assert executor._trials == {} and executor._health["f/a"] == [1, 5.0]  # given back, its run and end kept
+    assert [record.get("budget_event") for record in log.records] == ["refused"]
+
+
+def test_design_5_2_states_v1_852_after_v1_851():
+    five_two = DESIGN.read_text(encoding="utf-8").split("\n### 5.2 ", 1)[1].split("\n### 5.3 ", 1)[0]
+    lines = five_two.split("\n")
+    [mine] = [line for line in lines if line.startswith("- v1.852 ")]
+    at = lines.index(mine)
+    assert lines[at - 1].startswith("- v1.851 README room and the health rule's scope (row T115, ")
+    assert lines[at + 1].startswith("- v1.668 self-consistency minimum (row JUDGE2b, ")
+    assert mine.startswith("- v1.852 README pair sentence and a routed call's trial give-back (row T116, review "
+                           "iter-757 should-fix 1 and 2, nits 1, 2 and 4; ")
+    for words in ("so the harness's calls alone are counted and a harness that never calls `reserve` makes side calls "
+                  "the limiter does not count (7 v1.818).",
+                  "The sentence now says its harness is given `reserve(side, tokens)` and must call it before each "
+                  "side call,",
+                  "puts its give-back clause in parentheses,",
+                  "goes from 1,546 to 1,567 bytes and the one on the health rule from 594 to 595,",
+                  "So the section is 29,769 of its 30,000-byte cap (v1.629), 231 bytes of room, which the README "
+                  "words of rows HEALTH2 and BUDGET7 share."[3:],
+                  "This amends v1.851's room above, and with it v1.850's closing clause above",
+                  "the rate limiter or a refuse budget refuses makes no provider call on it and gives the trial back,",
+                  "`_entries`' `finally` gives back every trial its read took that no provider call answered",
+                  "No package module, README transcript or evidence file changes."):
+        assert mine.count(words) == 1, words
+    assert mine.endswith(" Tests: tests/test_health_readme_v1_852.py.") and mine.isascii() and "``" not in mine
+    assert len(mine.encode("utf-8")) <= 5_000
+
+
+def test_the_changelog_ends_with_v1_852_and_the_status_line_leads_with_it():
+    changelog = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")
+    last = changelog[-1]
+    assert last.startswith("- v1.852 (2026-12-07): docs and tests (5.2, row T116, review iter-757 should-fix 1 and 2, "
+                           "nits 1, 2 and 4). README's pair sentence says again that with `harness_reserves=True` ")
+    for words in ("the harness is given `reserve(side, tokens)` and must call it before each side call,",
+                  "puts its give-back clause in parentheses.",
+                  "A test holds a routed call's trial given back when the rate limiter or a refuse budget refuses its "
+                  "entry;"):
+        assert last.count(words) == 1, words
+    assert last.endswith("; no package module, README transcript or evidence file changes.")
+    assert "bytes" not in last and last.isascii() and len(last.encode("utf-8")) <= 600
+    assert sum(line.startswith("- v1.852 ") for line in changelog) == 1
+    status = next(line for line in DESIGN.read_text(encoding="utf-8").splitlines() if line.startswith("Status: "))
+    assert status.startswith("Status: v1.852, 2026-12-07 (v1.852, docs and tests: README's pair sentence says the "
+                             "harness is given `reserve(side, tokens)` and must call it before each side call, and a "
+                             "test holds a routed call's trial given back when the rate limiter or a budget refuses its "
+                             "entry (row T116); v1.851, ")
+    assert status.count("; v1.") == 4 and status.isascii() and "; v1.847, " not in status
+    assert status.endswith(" (row T113); earlier versions are in CHANGELOG.md)")
+    assert re.search(r"\(row T112\)", status) is None
+

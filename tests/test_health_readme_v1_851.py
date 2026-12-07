@@ -22,6 +22,7 @@ from test_health_readme import HEALTH as HEALTH_V1_850, SECTION_V1_849
 from test_readme_production import PRODUCTION, PRODUCTION_CAP, link_problems, paragraphs, size
 from test_readme_trim import (ADDED_V1_850, GROWN_V1_851, HEALTH_LEAD, RATE_LEAD, README_SHA256_V1_850, SWAPS_V1_851,
                               without_v1_851)
+from test_readme_trim import GROWN_V1_852, without_v1_852  # v1.852 (row T116)
 
 ROOT = Path(__file__).resolve().parents[1]
 README = ROOT / "README.md"
@@ -69,7 +70,8 @@ def _rate(text):
 
 def test_the_rate_paragraph_drops_three_clauses_and_keeps_its_pointer():
     text = README.read_text(encoding="utf-8")
-    rate, old = _rate(text), _rate(without_v1_851(text))
+    # v1.852 (row T116) restates the pair sentence, so this reads v1.851's words (tests/test_health_readme_v1_852.py)
+    rate, old = _rate(without_v1_852(text)), _rate(without_v1_851(text))
     assert len(old.encode("utf-8")) == 1_882 and len(rate.encode("utf-8")) == 1_546
     assert rate.count(PAIR) == 1 and rate.isascii()
     for clause, _, _ in DROPPED_V1_851:
@@ -96,7 +98,8 @@ def test_each_dropped_clause_is_stated_where_the_pointer_sends_a_reader():
 def test_the_health_paragraph_says_per_executor_and_when_a_trial_goes_back():
     found = paragraphs(README.read_text(encoding="utf-8"), PRODUCTION)
     [at] = [i for i, p in enumerate(found) if p.startswith(RATE_LEAD)]
-    assert found[at + 1] == HEALTH and HEALTH.startswith(HEALTH_LEAD)
+    # v1.852 (row T116) puts the give-back clause in parentheses, so this reads v1.851's words
+    assert without_v1_852(found[at + 1]) == HEALTH and HEALTH.startswith(HEALTH_LEAD)
     assert found[at + 2].startswith("Judge a challenger route against the current one only on the items ")
     for words in ("after N `ProviderError`s in a row, for that executor alone: ",
                   "then one call at a time takes its trial, given back if no provider call on it follows: "
@@ -134,7 +137,8 @@ def test_the_trial_clause_is_the_one_the_executor_tests_hold():
 def test_the_section_has_the_stated_room_and_its_links_resolve():
     text = README.read_text(encoding="utf-8")
     assert GROWN_V1_851 == 594 - 508 + 1_546 - 1_882 == -250
-    assert size(text, PRODUCTION) == SECTION_V1_849 + ADDED_V1_850 + GROWN_V1_851 == SECTION_V1_851
+    # v1.852 (row T116): GROWN_V1_852, its two restated clauses (tests/test_health_readme_v1_852.py)
+    assert size(text, PRODUCTION) - GROWN_V1_852 == SECTION_V1_849 + ADDED_V1_850 + GROWN_V1_851 == SECTION_V1_851
     assert PRODUCTION_CAP - SECTION_V1_851 == ROOM_V1_851 and PRODUCTION_CAP == 30_000
     assert link_problems(text) == []
 
@@ -143,7 +147,8 @@ def test_the_readme_less_v1_851_has_v1_850s_bytes():
     text = README.read_text(encoding="utf-8")
     assert hashlib.sha256(without_v1_851(text).encode("utf-8")).hexdigest() == README_SHA256_V1_850
     assert without_v1_851(without_v1_851(text)) == without_v1_851(text)
-    assert len(SWAPS_V1_851) == 5 and all(text.count(new) == 1 for _, new in SWAPS_V1_851)
+    # v1.852 (row T116) restates two of the new strings, so they are counted on v1.851's words
+    assert len(SWAPS_V1_851) == 5 and all(without_v1_852(text).count(new) == 1 for _, new in SWAPS_V1_851)
 
 
 def test_design_5_2_states_v1_851_after_v1_850():
@@ -152,7 +157,9 @@ def test_design_5_2_states_v1_851_after_v1_850():
     [mine] = [line for line in lines if line.startswith("- v1.851 ")]
     at = lines.index(mine)
     assert lines[at - 1].startswith("- v1.850 README health rule (row DOC70, ")
-    assert lines[at + 1].startswith("- v1.668 self-consistency minimum (row JUDGE2b, ")
+    # v1.852 (row T116): its bullet comes right after this one (tests/test_health_readme_v1_852.py)
+    assert lines[at + 1].startswith("- v1.852 README pair sentence and a routed call's trial give-back (row T116, ")
+    assert lines[at + 2].startswith("- v1.668 self-consistency minimum (row JUDGE2b, ")
     assert mine.startswith("- v1.851 README room and the health rule's scope (row T115, review iter-756 should-fix 1 "
                            "and 2; ")
     for words in ("paragraph on rate limits (4.6 v1.820) goes from 1,882 to 1,546 bytes.",
@@ -169,9 +176,11 @@ def test_design_5_2_states_v1_851_after_v1_850():
     assert len(mine.encode("utf-8")) <= 5_000
 
 
-def test_the_changelog_ends_with_v1_851_and_the_status_line_leads_with_it():
+def test_the_changelog_holds_v1_851_and_its_clause_comes_second_in_the_status_line():
+    # named test_the_changelog_ends_with_v1_851_and_the_status_line_leads_with_it until v1.852 (row T116), whose line
+    # follows it and whose clause leads
     changelog = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")
-    last = changelog[-1]
+    last = changelog[-2]
     assert last.startswith("- v1.851 (2026-12-07): docs and tests (5.2, row T115, review iter-756 should-fix 1 and 2). "
                            "For room, README's paragraph on rate limits drops three clauses that DESIGN 7 and 10 state")
     for words in ("holds for that executor alone", "a call's trial goes back if no provider call on the model follows"):
@@ -180,10 +189,12 @@ def test_the_changelog_ends_with_v1_851_and_the_status_line_leads_with_it():
     assert "bytes" not in last and last.isascii() and len(last.encode("utf-8")) <= 600
     assert sum(line.startswith("- v1.851 ") for line in changelog) == 1
     status = next(line for line in DESIGN.read_text(encoding="utf-8").splitlines() if line.startswith("Status: "))
-    assert status.startswith("Status: v1.851, 2026-12-07 (v1.851, docs and tests: README's paragraph on rate limits "
-                             "drops three clauses DESIGN states, for room, and the one on the health rule says the rule "
-                             "holds for that executor alone and that a call's trial goes back if no provider call on "
-                             "the model follows (row T115); v1.850, ")
-    assert status.count("; v1.") == 4 and status.isascii() and "; v1.846, " not in status
-    assert status.endswith(" (row T112); earlier versions are in CHANGELOG.md)")
+    # v1.852 (row T116) leads the Status line and v1.851 comes second (tests/test_health_readme_v1_852.py)
+    assert status.startswith("Status: v1.852, 2026-12-07 (v1.852, ")
+    assert status.count("; v1.851, docs and tests: README's paragraph on rate limits drops three clauses DESIGN "
+                        "states, for room, and the one on the health rule says the rule holds for that executor alone "
+                        "and that a call's trial goes back if no provider call on the model follows (row T115); "
+                        "v1.850, ") == 1
+    assert status.count("; v1.") == 4 and status.isascii() and "; v1.847, " not in status
+    assert status.endswith(" (row T113); earlier versions are in CHANGELOG.md)")
     assert re.search(r"\(row CI25\)", status) is None
