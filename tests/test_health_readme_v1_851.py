@@ -1,0 +1,189 @@
+"""DESIGN 5.2 v1.851 (row T115, review iter-756 should-fix 1 and 2): room in README's production section, then the
+health rule's scope.
+
+For room, the paragraph on rate limits (4.6 v1.820) goes from 1,882 to 1,546 bytes: it drops that a procedure's
+refused model call is raised into its function (7 v1.795), the per-task line `model-routing report` prints after its
+table (10 v1.815), and from its pair sentence the names `.call_pair` and `.call_delegated`, `whatever the harness
+sends` and what a refusal does inside the harness (7 v1.818); each dropped clause is pinned to a phrase of the DESIGN
+subsection that states it (DROPPED_V1_851), which the paragraph's pointer still names. The paragraph on the health
+rule (v1.850) goes from 508 to 594 bytes: the rule holds for that executor alone, and one call at a time takes a
+model's trial, given back if no provider call on the model follows (7 v1.840 and v1.841). The section is then 29,747
+of its 30,000-byte cap, 253 bytes of room for rows HEALTH2 and BUDGET7. The README less v1.851's words is v1.850's
+byte for byte (without_v1_851). A docs slice: no package module changes.
+"""
+
+import hashlib
+import re
+from pathlib import Path
+
+import test_executor_health
+from test_executor_health import MESSAGES, _called, _down, _executor, _health, _ok, _router
+from test_health_readme import HEALTH as HEALTH_V1_850, SECTION_V1_849
+from test_readme_production import PRODUCTION, PRODUCTION_CAP, link_problems, paragraphs, size
+from test_readme_trim import (ADDED_V1_850, GROWN_V1_851, HEALTH_LEAD, RATE_LEAD, README_SHA256_V1_850, SWAPS_V1_851,
+                              without_v1_851)
+
+ROOT = Path(__file__).resolve().parents[1]
+README = ROOT / "README.md"
+DESIGN = ROOT / "DESIGN.md"
+CHANGELOG = ROOT / "CHANGELOG.md"
+HEALTH = ("Off by default, `Executor(..., open_after_errors=N, open_for_s=60.0)` opens a model after N "
+          "`ProviderError`s in a row, for that executor alone: a route starting in the next `open_for_s` seconds "
+          "passes it with no provider call, each skip in `health_moves`, and a shadow on it is shed; then one call at a "
+          "time takes its trial, given back if no provider call on it follows: an answer closes it, an error reopens "
+          "it. Pair harnesses ignore it ([DESIGN 7](DESIGN.md#7-execution-with-fallback-executorpy), "
+          "[Harvey](research/production-lessons.md#tenant-policy-and-provider-health-are-routing-inputs)).")
+PAIR = ("A pair run reserves one request of each side, both or neither, or with `harness_reserves=True` its harness "
+        "reserves each side call by `reserve(side, tokens)`.")
+# each clause v1.851 drops from the paragraph on rate limits, the DESIGN section that states it and a phrase there
+DROPPED_V1_851 = (
+    ("a procedure's refused model call is raised into its function", "7",
+     "is raised into `fn` as the `RateLimited` itself"),
+    ("per task after `model-routing report`'s table too", "10",
+     "the text table is followed by one line, `rate_limited_calls by task: <task> <n>, <task> <n>`"),
+    ("`.call_pair`, and `.call_delegated` given a `harness`", "7",
+     "`.call_pair` gains a last keyword-only parameter `harness_reserves=False`, and `.call_delegated` one after "
+     "`harness`"),
+    ("whatever the harness sends", "7",
+     "one request of each side per pair run at the hold's sizes while a harness may call either side any number of "
+     "times at any size"),
+    ("a refusal is raised into it", "7", "is raised into the harness as the `RateLimited` itself"),
+    ("one it lets out moves the call on as a provider error does, in no `rate_limited_calls`", "7",
+     "a call whose last pair tried lets one out raises `AllModelsFailed`, never `RateLimited`"),
+    ("one it lets out moves the call on as a provider error does, in no `rate_limited_calls`", "7",
+     "counts it in no `rate_limited_calls`"),
+)
+SECTION_V1_851 = 29_747
+ROOM_V1_851 = 253
+
+
+def _section(number):
+    design = DESIGN.read_text(encoding="utf-8")
+    return design.split(f"\n## {number}. ", 1)[1].split("\n## ", 1)[0]
+
+
+def _rate(text):
+    [rate] = [p for p in paragraphs(text, PRODUCTION) if p.startswith(RATE_LEAD)]
+    return rate
+
+
+def test_the_rate_paragraph_drops_three_clauses_and_keeps_its_pointer():
+    text = README.read_text(encoding="utf-8")
+    rate, old = _rate(text), _rate(without_v1_851(text))
+    assert len(old.encode("utf-8")) == 1_882 and len(rate.encode("utf-8")) == 1_546
+    assert rate.count(PAIR) == 1 and rate.isascii()
+    for clause, _, _ in DROPPED_V1_851:
+        assert clause in old and clause not in rate, clause
+    # what it keeps: every name of v1.820's lead claims, its 429 sentence, its pointer and Grab's quote
+    for words in ("`RateLimiter.from_registry(registry)`", "`batch_share`", "`throttled` and `throttle_moves`",
+                  "a refused shadow is shed", "raises `RateLimited` with the call's `.call_id`",
+                  "`report(..., rate_limited=True)` counts as `rate_limited_calls`.",
+                  "for its `retry_after` seconds, else `close_s`, at most `max_close_s`",
+                  "A limit shared by many processes still needs a gateway or the provider's own "
+                  "(`DESIGN.md` 4.6, 6, 7, 8.1, 8.3 and 10).",
+                  "\"batch usage interfered with the uptime of online services\""):
+        assert rate.count(words) == 1, words
+
+
+def test_each_dropped_clause_is_stated_where_the_pointer_sends_a_reader():
+    pointer = "(`DESIGN.md` 4.6, 6, 7, 8.1, 8.3 and 10)"
+    assert pointer in _rate(README.read_text(encoding="utf-8"))
+    for clause, number, phrase in DROPPED_V1_851:
+        assert number in ("7", "10") and f" {number} " in pointer.replace(",", " ").replace(")", " ")
+        assert _section(number).count(phrase) >= 1, (clause, phrase)
+
+
+def test_the_health_paragraph_says_per_executor_and_when_a_trial_goes_back():
+    found = paragraphs(README.read_text(encoding="utf-8"), PRODUCTION)
+    [at] = [i for i, p in enumerate(found) if p.startswith(RATE_LEAD)]
+    assert found[at + 1] == HEALTH and HEALTH.startswith(HEALTH_LEAD)
+    assert found[at + 2].startswith("Judge a challenger route against the current one only on the items ")
+    for words in ("after N `ProviderError`s in a row, for that executor alone: ",
+                  "then one call at a time takes its trial, given back if no provider call on it follows: "
+                  "an answer closes it, an error reopens it."):
+        assert HEALTH.count(words) == 1, words
+    # v1.850's words stay, the two clauses added in place
+    assert "then one trial at a time" not in HEALTH and without_v1_851(HEALTH) == HEALTH_V1_850
+    assert len(HEALTH.encode("utf-8")) == 594 and len(HEALTH_V1_850.encode("utf-8")) + 2 == ADDED_V1_850
+    assert HEALTH.isascii()
+
+
+def test_two_executors_keep_their_own_health():
+    # review iter-756 should-fix 2: an opening in one executor leaves another on the same router calling the model
+    router = _router()
+    first, first_provider, first_log, _ = _executor({"f/a": _down, "f/b": _ok}, router=router, open_after_errors=1)
+    second, second_provider, second_log, _ = _executor({"f/a": _down, "f/b": _ok}, router=router, open_after_errors=1)
+    assert first.call("o", MESSAGES).text == "ok"  # f/a's error opens it in the first executor
+    assert first.call("o", MESSAGES).text == "ok"
+    assert _called(first_provider) == ["f/a", "f/b", "f/b"]
+    assert _health(first_log.records)[-1] == [{"entry": "f/a", "model": "f/a", "until": 60.0}]
+    assert second.call("o", MESSAGES).text == "ok"  # the second executor still calls it
+    assert _called(second_provider) == ["f/a", "f/b"]
+    assert all(moves is None for moves in _health(second_log.records))
+
+
+def test_the_trial_clause_is_the_one_the_executor_tests_hold():
+    # 7 v1.840 and v1.841: a trial goes back when its call answers before it, and a shed shadow's too
+    for name in ("test_a_call_that_answers_before_it_reaches_its_trial_gives_the_trial_back",
+                 "test_a_loop_gives_back_only_the_trial_it_still_holds",
+                 "test_a_shadow_shed_by_the_rate_limiter_gives_back_the_trial_its_read_took",
+                 "test_a_shadow_shed_by_its_own_budget_gives_back_the_trial_its_read_took"):
+        assert callable(getattr(test_executor_health, name)), name
+
+
+def test_the_section_has_the_stated_room_and_its_links_resolve():
+    text = README.read_text(encoding="utf-8")
+    assert GROWN_V1_851 == 594 - 508 + 1_546 - 1_882 == -250
+    assert size(text, PRODUCTION) == SECTION_V1_849 + ADDED_V1_850 + GROWN_V1_851 == SECTION_V1_851
+    assert PRODUCTION_CAP - SECTION_V1_851 == ROOM_V1_851 and PRODUCTION_CAP == 30_000
+    assert link_problems(text) == []
+
+
+def test_the_readme_less_v1_851_has_v1_850s_bytes():
+    text = README.read_text(encoding="utf-8")
+    assert hashlib.sha256(without_v1_851(text).encode("utf-8")).hexdigest() == README_SHA256_V1_850
+    assert without_v1_851(without_v1_851(text)) == without_v1_851(text)
+    assert len(SWAPS_V1_851) == 5 and all(text.count(new) == 1 for _, new in SWAPS_V1_851)
+
+
+def test_design_5_2_states_v1_851_after_v1_850():
+    five_two = DESIGN.read_text(encoding="utf-8").split("\n### 5.2 ", 1)[1].split("\n### 5.3 ", 1)[0]
+    lines = five_two.split("\n")
+    [mine] = [line for line in lines if line.startswith("- v1.851 ")]
+    at = lines.index(mine)
+    assert lines[at - 1].startswith("- v1.850 README health rule (row DOC70, ")
+    assert lines[at + 1].startswith("- v1.668 self-consistency minimum (row JUDGE2b, ")
+    assert mine.startswith("- v1.851 README room and the health rule's scope (row T115, review iter-756 should-fix 1 "
+                           "and 2; ")
+    for words in ("paragraph on rate limits (4.6 v1.820) goes from 1,882 to 1,546 bytes.",
+                  "that a procedure's refused model call is raised into its function (7 v1.795)",
+                  "after its table (10 v1.815)", "`DROPPED_V1_851` pins each to a phrase there.",
+                  "goes from 508 to 594 bytes", "`for that executor alone`",
+                  "so other executors and processes share none of it",
+                  "given back if no provider call on the model follows",
+                  "So the section is 29,747 of its 30,000-byte cap (v1.629), 253 bytes of room, which the README words "
+                  "of rows HEALTH2 and BUDGET7 share;",
+                  "No package module, README transcript or evidence file changes."):
+        assert mine.count(words) == 1, words
+    assert mine.endswith(" Tests: tests/test_health_readme_v1_851.py.") and mine.isascii()
+    assert len(mine.encode("utf-8")) <= 5_000
+
+
+def test_the_changelog_ends_with_v1_851_and_the_status_line_leads_with_it():
+    changelog = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")
+    last = changelog[-1]
+    assert last.startswith("- v1.851 (2026-12-07): docs and tests (5.2, row T115, review iter-756 should-fix 1 and 2). "
+                           "For room, README's paragraph on rate limits drops three clauses that DESIGN 7 and 10 state")
+    for words in ("holds for that executor alone", "a call's trial goes back if no provider call on the model follows"):
+        assert last.count(words) == 1, words
+    assert last.endswith("; no package module, README transcript or evidence file changes.")
+    assert "bytes" not in last and last.isascii() and len(last.encode("utf-8")) <= 600
+    assert sum(line.startswith("- v1.851 ") for line in changelog) == 1
+    status = next(line for line in DESIGN.read_text(encoding="utf-8").splitlines() if line.startswith("Status: "))
+    assert status.startswith("Status: v1.851, 2026-12-07 (v1.851, docs and tests: README's paragraph on rate limits "
+                             "drops three clauses DESIGN states, for room, and the one on the health rule says the rule "
+                             "holds for that executor alone and that a call's trial goes back if no provider call on "
+                             "the model follows (row T115); v1.850, ")
+    assert status.count("; v1.") == 4 and status.isascii() and "; v1.846, " not in status
+    assert status.endswith(" (row T112); earlier versions are in CHANGELOG.md)")
+    assert re.search(r"\(row CI25\)", status) is None

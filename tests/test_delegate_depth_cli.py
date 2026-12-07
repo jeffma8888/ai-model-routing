@@ -29,6 +29,7 @@ from test_readme_trim import GROWN_V1_820  # v1.820 (row DOC67)
 from test_readme_trim import (ADDED_V1_762, ADDED_V1_771, ADDED_V1_804, BATCH_LEAD, DEPTH_LEAD, FOLLOW_LEAD, LATER, PAIR_LEAD, README_SHA256_V1_761,
                               without_later, without_v1_762, without_v1_765)
 from test_readme_trim import ADDED_V1_850  # v1.850 (row DOC70)
+from test_readme_trim import GROWN_V1_851  # v1.851 (row T115)
 
 ROOT = Path(__file__).resolve().parents[1]
 SENTENCE = ("A task's `\"max_delegation_depth\"` caps how deep hand-offs go: at `depth=N` (`delegate --depth N`) at or past "
@@ -196,13 +197,15 @@ def test_the_section_takes_the_paragraph_under_its_cap_and_less_later_keeps_its_
     assert before != text
     # v1.820 (row DOC67): GROWN_V1_820, its restated rate-limit paragraph (tests/test_rate_limit_readme_v1_820.py)
     # v1.850 (row DOC70): ADDED_V1_850, its health-rule paragraph (tests/test_health_readme.py)
-    assert size(text, PRODUCTION) - GROWN_V1_820 - ADDED_V1_850 == SECTION_V1_761 + ADDED_V1_762 + ADDED_V1_771 + ADDED_V1_804 == 28_809 <= PRODUCTION_CAP == 30_000
+    # v1.851 (row T115): GROWN_V1_851, its two restated paragraphs (tests/test_health_readme_v1_851.py)
+    assert size(text, PRODUCTION) - GROWN_V1_820 - ADDED_V1_850 - GROWN_V1_851 == SECTION_V1_761 + ADDED_V1_762 + ADDED_V1_771 + ADDED_V1_804 == 28_809 <= PRODUCTION_CAP == 30_000
     assert size(before, PRODUCTION) == SECTION_V1_761
     assert without_v1_762(text) == before  # review iter-634 should-fix 1: v1.761's README, byte for byte
     assert hashlib.sha256(before.encode("utf-8")).hexdigest() == README_SHA256_V1_761
     # v1.820 (row DOC67): GROWN_V1_820, its restated rate-limit paragraph (tests/test_rate_limit_readme_v1_820.py)
     # v1.850 (row DOC70): ADDED_V1_850, its health-rule paragraph (tests/test_health_readme.py)
-    assert PRODUCTION_CAP - size(text, PRODUCTION) + GROWN_V1_820 + ADDED_V1_850 == 1_191 and cap_problems(text, PRODUCTION_CAP, PRODUCTION) == []  # 3,031 until v1.771, 2,397 until v1.804
+    # v1.851 (row T115): GROWN_V1_851, its two restated paragraphs (tests/test_health_readme_v1_851.py)
+    assert PRODUCTION_CAP - size(text, PRODUCTION) + GROWN_V1_820 + ADDED_V1_850 + GROWN_V1_851 == 1_191 and cap_problems(text, PRODUCTION_CAP, PRODUCTION) == []  # 3,031 until v1.771, 2,397 until v1.804
     assert size(without_later(text), PRODUCTION) == WITHOUT_LATER_V1_761 == 18_426
 
 
@@ -246,6 +249,6 @@ def test_design_states_v1_762_in_13_5_13_7_and_5_2_and_the_changelog_once():
     # at v1.763 (row DEL4) its clause was second, right after v1.763's; v1.764, v1.765 and v1.766 each put theirs above it;
     # at v1.766 (row DOC63) it ended the line, and from v1.767 (row BATCH1b) it has left it for CHANGELOG.md alone;
     # from v1.768 (row BATCH1d) v1.764's clause (row T65) ended the line
-    assert status.startswith("Status: v1.850, 2026-12-07 (v1.850, ")
+    assert status.startswith("Status: v1.851, 2026-12-07 (v1.851, ")
     assert "v1.762, spec, code, docs and tests: " not in status and "; v1.761, " not in status
-    assert status.endswith("(row CI25); earlier versions are in CHANGELOG.md)")
+    assert status.endswith("(row T112); earlier versions are in CHANGELOG.md)")

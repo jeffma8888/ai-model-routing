@@ -24,6 +24,7 @@ import pytest
 from model_routing import DATA_DIR, Priors, Registry, Router, Stats, Task
 from model_routing.cli import main
 from test_readme_trim import ADDED_V1_850  # v1.850 (row DOC70)
+from test_readme_trim import GROWN_V1_851  # v1.851 (row T115)
 
 ROOT = Path(__file__).resolve().parents[1]
 DESIGN = ROOT / "DESIGN.md"
@@ -172,7 +173,7 @@ def test_design_and_changelog_state_v1_783():
             "`openai/gpt-6.2-astra` at 8 and 40 and `openai/gpt-6.1-terra` at 1 and 5, ") not in status
     assert "so it has sixteen rows (row P3h)" not in status
     assert "; v1.782, " not in status and status.isascii()
-    assert status.endswith("(row CI25); earlier versions are in CHANGELOG.md)") and "; v1.778, " not in status
+    assert status.endswith("(row T112); earlier versions are in CHANGELOG.md)") and "; v1.778, " not in status
     nine = design[design.index("\n## 9. "):design.index("\n## 10. ")]
     [data] = [x for x in nine.splitlines() if x.startswith("- v1.783 the `openai/gpt-6.2-astra` and "
                                                            "`openai/gpt-6.1-terra` rows ")]
@@ -200,8 +201,8 @@ def test_design_and_changelog_state_v1_783():
     assert nine.index("- v1.782 the `openai/gpt-6.2-sol` row ") < nine.index("- v1.783 the `openai/gpt-6.2-astra` ")
     assert nine.index("- v1.783 the `openai/gpt-6.2-astra` ") < nine.index("- `model_routing/data/priors.json`: ")
     changelog = CHANGELOG.read_text(encoding="utf-8").splitlines()
-    assert changelog[-68].startswith("- v1.783 (2026-12-03): data, docs and tests (9, row P3h). ")
-    assert changelog[-68].isascii() and len(changelog[-68].encode("utf-8")) <= 600
+    assert changelog[-69].startswith("- v1.783 (2026-12-03): data, docs and tests (9, row P3h). ")
+    assert changelog[-69].isascii() and len(changelog[-69].encode("utf-8")) <= 600
 
 
 def test_the_readme_is_v1_782s_but_for_the_v1_783_swaps():
@@ -218,7 +219,8 @@ def test_the_readme_is_v1_782s_but_for_the_v1_783_swaps():
     # v1.824 (row E28b): ADDED_V1_824, its RouterBench sentence (tests/test_evidence_routerbench_rate_limits.py)
     # v1.832 (row E28d): GROWN_V1_832, its evidence sentence and RouterBench Regenerate line (tests/test_evidence_workflow.py)
     # v1.850 (row DOC70): ADDED_V1_850, its health-rule paragraph (tests/test_health_readme.py)
-    assert len(text.encode("utf-8")) - len(old.encode("utf-8")) - ADDED_V1_804 - GROWN_V1_820 - ADDED_V1_850 - ADDED_V1_807 - ADDED_V1_824 - GROWN_V1_832 == ADDED_V1_783 == 609
+    # v1.851 (row T115): GROWN_V1_851, its two restated paragraphs (tests/test_health_readme_v1_851.py)
+    assert len(text.encode("utf-8")) - len(old.encode("utf-8")) - ADDED_V1_804 - GROWN_V1_820 - ADDED_V1_850 - GROWN_V1_851 - ADDED_V1_807 - ADDED_V1_824 - GROWN_V1_832 == ADDED_V1_783 == 609
     assert len(SWAPS_V1_783) == 7
     for _, new in SWAPS_V1_783:
         assert text.count(new) == 1, new

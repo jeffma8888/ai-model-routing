@@ -23,7 +23,7 @@ from model_routing.monitor import RECORD_KEYS
 from test_readme import package_lines
 from test_readme_production import PRODUCTION, PRODUCTION_CAP, link_problems, paragraphs, size
 from test_readme_trim import (ADDED_V1_850, HEALTH_LEAD, PACKAGE_LINE_V1_850, RATE_LEAD, README_SHA256_V1_849,
-                              without_v1_850)
+                              without_v1_850, without_v1_851)
 
 ROOT = Path(__file__).resolve().parents[1]
 README = ROOT / "README.md"
@@ -45,7 +45,8 @@ def nearest_thousand(lines):
 
 
 def test_the_health_paragraph_follows_the_one_on_rate_limits():
-    found = paragraphs(README.read_text(encoding="utf-8"), PRODUCTION)
+    # v1.851 (row T115): v1.850's words, read through without_v1_851 (tests/test_health_readme_v1_851.py)
+    found = paragraphs(without_v1_851(README.read_text(encoding="utf-8")), PRODUCTION)
     [at] = [i for i, p in enumerate(found) if p.startswith(RATE_LEAD)]
     assert found[at + 1] == HEALTH and HEALTH.startswith(HEALTH_LEAD)
     assert found[at + 2].startswith("Judge a challenger route against the current one only on the items ")
@@ -71,7 +72,9 @@ def test_it_names_both_parameters_the_skip_record_and_the_trial():
 
 def test_the_section_stays_under_its_cap_and_its_links_resolve():
     text = README.read_text(encoding="utf-8")
-    assert size(text, PRODUCTION) == SECTION_V1_849 + ADDED_V1_850 == 29_997 <= PRODUCTION_CAP == 30_000
+    # v1.851 (row T115): v1.850's section read through without_v1_851; v1.851's own is 29,747
+    # (tests/test_health_readme_v1_851.py)
+    assert size(without_v1_851(text), PRODUCTION) == SECTION_V1_849 + ADDED_V1_850 == 29_997 <= PRODUCTION_CAP == 30_000
     assert "\n## 7. Execution with fallback (`executor.py`)\n" in DESIGN.read_text(encoding="utf-8")
     assert link_problems(text) == []
     # the lesson it links holds Harvey's outage quote
@@ -109,7 +112,9 @@ def test_design_5_2_states_v1_850_after_v1_773s_readme_bullet():
     [mine] = [line for line in lines if line.startswith("- v1.850 ")]
     at = lines.index(mine)
     assert lines[at - 1].startswith("- v1.773 README refreshed price (row P2c, part P2c3; ")
-    assert lines[at + 1].startswith("- v1.668 self-consistency minimum (row JUDGE2b, ")
+    # v1.851 (row T115): its bullet comes right after this one (tests/test_health_readme_v1_851.py)
+    assert lines[at + 1].startswith("- v1.851 README room and the health rule's scope (row T115, ")
+    assert lines[at + 2].startswith("- v1.668 self-consistency minimum (row JUDGE2b, ")
     assert mine.startswith("- v1.850 README health rule (row DOC70, review iter-756 must-fix 1 and 2; 7 v1.836 to "
                            "v1.841): `## Running it in production` gains one paragraph of 508 bytes, right after the "
                            "one on rate limits (4.6 v1.804, restated at v1.820) ")
@@ -131,9 +136,11 @@ def test_design_5_2_states_v1_850_after_v1_773s_readme_bullet():
     assert "v1.850" not in seven
 
 
-def test_the_changelog_ends_with_v1_850_and_the_status_line_leads_with_it():
+def test_the_changelog_holds_v1_850_and_its_clause_comes_second_in_the_status_line():
+    # named test_the_changelog_ends_with_v1_850_and_the_status_line_leads_with_it until v1.851 (row T115), whose line
+    # follows it and whose clause leads
     changelog = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")
-    last = changelog[-1]
+    last = changelog[-2]
     assert last.startswith("- v1.850 (2026-12-07): docs and tests (5.2, row DOC70). README's production section "
                            "gains one paragraph after the one on rate limits: the health rule, off by default, ")
     for words in ("opens a model after `open_after_errors` errors in a row,",
@@ -148,7 +155,9 @@ def test_the_changelog_ends_with_v1_850_and_the_status_line_leads_with_it():
     assert last.isascii() and len(last.encode("utf-8")) <= 600
     assert sum(line.startswith("- v1.850 ") for line in changelog) == 1
     status = next(line for line in DESIGN.read_text(encoding="utf-8").splitlines() if line.startswith("Status: "))
-    assert status.startswith("Status: v1.850, 2026-12-07 (v1.850, docs and tests: README's production section says "
-                             "how the executor skips a model whose calls keep failing, by `open_after_errors` and "
-                             "`open_for_s`, and its package line says about 12,000 lines (row DOC70); v1.849, ")
+    # v1.851 (row T115) leads the Status line and v1.850 comes second (tests/test_health_readme_v1_851.py)
+    assert status.startswith("Status: v1.851, 2026-12-07 (v1.851, ")
+    assert status.count("; v1.850, docs and tests: README's production section says how the executor skips a model "
+                        "whose calls keep failing, by `open_after_errors` and `open_for_s`, and its package line says "
+                        "about 12,000 lines (row DOC70); v1.849, ") == 1
     assert status.count("; v1.") == 4 and status.isascii() and "; v1.845, " not in status
