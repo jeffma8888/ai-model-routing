@@ -26,6 +26,10 @@ the gated test's count of 2,841 calls with no fallback is a third check under `R
 DESIGN 12.33 v1.831 (row T103, review iter-734 should-fix 1 and 2, nits 1 to 3): the call-node test also
 counts a function naming `ROUTERBENCH_PKL` as one taking the pinned pickle's path, and a call of `evaluate`
 by an import alias or as an attribute, and its first assert names a second such function.
+
+DESIGN 12.33 v1.844 (row E28e, review iter-725 nit 7): the replay runs once per seed of `SEEDS`, 0 to 4, each seed
+with its own split, order, peaks and limits; a row keeps seed 0's fields and gains `spread`, each measure's minimum
+and maximum over the seeds, and the table prints the `success` and `refused_share` ranges.
 """
 
 import ast
@@ -293,7 +297,7 @@ def test_the_committed_file_is_small_and_written_as_the_script_writes(committed)
 def test_the_committed_config_and_source_are_the_scripts(rl, convert, committed):
     result = json.loads(committed)
     assert result["config"] == {
-        "bars": list(rl.BARS), "flavors": list(rl.FLAVORS), "seed": rl.SEED,
+        "bars": list(rl.BARS), "flavors": list(rl.FLAVORS), "seed": rl.SEED, "seeds": list(rl.SEEDS),
         "calibration_fraction": rl.CALIBRATION_FRACTION, "min_samples": rl.MIN_SAMPLES,
         "confidence": rl.CONFIDENCE, "max_fallbacks": rl.MAX_FALLBACKS, "rate_per_s": rl.RATE_PER_S,
         "window_s": rl.WINDOW_S, "batch_share": 0.0, "shares": list(rl.SHARES)}
@@ -430,7 +434,7 @@ def test_the_changelog_holds_v1_822_and_its_clause_left_the_status_line():
     assert lines[k + 1].startswith("- v1.823 ")
     status = next(x for x in DESIGN.read_text(encoding="utf-8").split("\n") if x.startswith("Status: "))
     assert "; v1.822, " not in status and "and evidence/routerbench/rate-limits.json holds what that costs (row E28a)" not in status
-    assert status.endswith("(row HEALTH1b); earlier versions are in CHANGELOG.md)")
+    assert status.endswith("(row HEALTH1c); earlier versions are in CHANGELOG.md)")
 
 
 def test_the_changelog_and_the_status_line_hold_v1_823():
@@ -448,7 +452,7 @@ def test_the_changelog_and_the_status_line_hold_v1_823():
     # from v1.828 (row DOC69b), whose clause leads the line, v1.823's has left it; from v1.829 (row DOC69c) v1.825's
     # ends it
     assert "; v1.823, " not in status and "says where a refused call of the RouterBench replay has no fallback" not in status
-    assert status.endswith("(row HEALTH1b); earlier versions are in CHANGELOG.md)")
+    assert status.endswith("(row HEALTH1c); earlier versions are in CHANGELOG.md)")
 
 
 # --- the table, RESULTS.md and README (v1.824, row E28b) -------------------------------------------------------------
@@ -465,21 +469,25 @@ def test_the_table_has_a_row_per_file_row_and_answered_success_beside_the_floor(
     # bar 0.8, share 0.5: 64 right of 130, 65 refused, so 64 of the 65 answered (the refusal test above)
     row = small["rows"][2 * 4 + 2]
     assert (row["bar"], row["flavor"], row["limit_share"]) == (0.8, "cost_effective", 0.5)
-    assert cells[2 * 4 + 2] == ["0.8", "cost_effective", "0.5", "0.492", "0.985", f"{row['cost_usd']:.4f}",
-                                "0.000", "0.500"]
+    # v1.844 (row E28e): `success_range` after `success`, `refused_range` after `refused_share`
+    assert cells[2 * 4 + 2] == ["0.8", "cost_effective", "0.5", "0.492", _range(row, "success"), "0.985",
+                                f"{row['cost_usd']:.4f}", "0.000", "0.500", _range(row, "refused_share")]
     for c, r in zip(cells, small["rows"]):
         answered = small["held_out_calls"] - r["calls_refused"]
-        assert c[3:] == [f"{r['success']:.3f}", f"{round(r['success'] * small['held_out_calls']) / answered:.3f}",
-                         f"{r['cost_usd']:.4f}", f"{r['moved_share']:.3f}", f"{r['refused_share']:.3f}"]
+        assert c[3:] == [f"{r['success']:.3f}", _range(r, "success"),
+                         f"{round(r['success'] * small['held_out_calls']) / answered:.3f}",
+                         f"{r['cost_usd']:.4f}", f"{r['moved_share']:.3f}", f"{r['refused_share']:.3f}",
+                         _range(r, "refused_share")]
         if r["calls_refused"] == 0:
-            assert c[4] == c[3]
+            assert c[5] == c[3]
 
 
 def test_the_table_prints_a_dash_when_every_call_is_refused_and_names_a_missing_key(rl):
     row = {"bar": 0.8, "flavor": "cost_blind", "limit_share": 0.25, "success": 0.0, "cost_usd": 0.0,
            "calls_moved": 0, "calls_refused": 4, "moved_share": 0.0, "refused_share": 1.0}
+    # v1.844 (row E28e): a row with no `spread` prints `-` in both range columns
     assert rl.table({"held_out_calls": 4, "rows": [row]}).split("\n")[2].split() == [
-        "0.8", "cost_blind", "0.25", "0.000", "-", "0.0000", "0.000", "1.000"]
+        "0.8", "cost_blind", "0.25", "0.000", "-", "-", "0.0000", "0.000", "1.000", "-"]
     for bad, message in (([], "expected a JSON object, got list"), ({"rows": []}, "no 'held_out_calls' key"),
                          ({"held_out_calls": 4}, "no 'rows' key")):
         with pytest.raises(ValueError, match=re.escape(message)):
@@ -537,7 +545,7 @@ def results_md_lines(result, routed):
     for the 50-seed mean, results.json (v1.824)."""
     config = result["config"]
     shares = [f"{round(100 * s)}%" for s in config["shares"]]
-    intro = (f"[rate-limits.json](rate-limits.json) replays one seed ({config['seed']}) of the held-out prompts, "
+    intro = (f"[rate-limits.json](rate-limits.json) replays the held-out prompts of seed {config['seed']}, "
              f"{result['held_out_calls']:,} calls over the {result['tasks']} evals, through the library's executor "
              "(`Executor.call`, DESIGN 12.33): each eval is routed on its calibration half as above, with up to "
              f"{config['max_fallbacks']} fallbacks, and the calls go in one shuffled order, one every "
@@ -581,7 +589,20 @@ def results_md_lines(result, routed):
     handful = ("- A model the unlimited replay never called gets no limit, while one that led only a few calls gets "
                f"almost none: under `cost_blind`, `{few}` has a peak of {peaks[few]}, so limits of {limits[0]} and "
                f"{limits[1]}")
-    return [intro, full, half_line, floor_line, steady, handful]
+    # v1.844 (row E28e): each row's range over the seeds
+    seeds, counts = config["seeds"], result["held_out_calls_by_seed"]
+    low_quarter = low["spread"]["success"]
+    widest = max(result["rows"], key=lambda r: r["spread"]["success"][1] - r["spread"]["success"][0])
+    where = ("unlimited" if widest["limit_share"] is None else f"at {round(100 * widest['limit_share'])}%")
+    seeds_line = (f"- Over the {len(seeds)} seeds {seeds[0]} to {seeds[-1]}, each with its own split, order and limits "
+                  f"({min(counts):,} to {max(counts):,} held-out calls), bar 0.8 `cost_effective` at 50% ranges "
+                  f"{half['spread']['success'][0]:.3f} to {half['spread']['success'][1]:.3f} in `success`, with "
+                  f"{_pct(half['spread']['refused_share'][0])} to {_pct(half['spread']['refused_share'][1])} refused "
+                  f"whole, and bar {low['bar']} `{low['flavor']}` at 25% {low_quarter[0]:.3f} to {low_quarter[1]:.3f}; "
+                  "the widest `success` range of any row is "
+                  f"{widest['spread']['success'][1] - widest['spread']['success'][0]:.3f} (bar {widest['bar']} "
+                  f"`{widest['flavor']}` {where})")
+    return [intro, full, half_line, floor_line, steady, handful, seeds_line]
 
 
 def test_results_md_shows_the_replays_table_as_the_files_last_section(rl, committed):
@@ -597,7 +618,8 @@ def test_results_md_numbers_are_the_committed_files(committed):
     lines = _section(RESULTS_MD.read_text(encoding="utf-8"), "## Under a request limit").split("\n")
     for line in results_md_lines(result, routed):
         assert lines.count(line) == 1, line[:80]
-    assert "- One seed gives both the split and the order, so no row has a spread across seeds" in lines
+    # v1.844 (row E28e): the one-seed line gives way to the seeds line, which results_md_lines builds
+    assert "- One seed gives both the split and the order, so no row has a spread across seeds" not in lines
     # v1.825 (row E28c): the workflow reruns the block (12.13)
     assert lines.count("Regenerate (the `evidence` workflow reruns these commands on GitHub and fails if "
                        "`rate-limits.json` changes by a byte, `DESIGN.md` 12.13, v1.825):") == 1
@@ -666,15 +688,16 @@ def test_the_changelog_holds_v1_824_and_its_clause_left_the_status_line():
     # one further from the end from v1.841 (row T109), whose CHANGELOG line ends the file
     # one further from the end from v1.842 (row CI40), whose CHANGELOG line ends the file
     # one further from the end from v1.843 (row T110), whose CHANGELOG line ends the file
-    line = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")[-20]
+    # one further from the end from v1.844 (row E28e), whose CHANGELOG line ends the file
+    line = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")[-21]
     assert line.startswith("- v1.824 (2026-12-05): spec, code, docs and tests (12.7, 12.8, row E28b, review iter-725 "
                            "should-fix 5b and 6, nits 4 and 7). ")
     assert line.endswith(" No package module, README transcript or results file changes.")
     status = next(x for x in DESIGN.read_text(encoding="utf-8").split("\n") if x.startswith("Status: "))
-    assert status.startswith("Status: v1.843, 2026-12-06 (v1.843, ")
+    assert status.startswith("Status: v1.844, 2026-12-07 (v1.844, ")
     # from v1.829 (row DOC69c), whose clause leads the line, v1.824's has left it and v1.825's ends it
     assert "; v1.824, " not in status and "prints the replay's table" not in status
-    assert status.endswith("(row HEALTH1b); earlier versions are in CHANGELOG.md)")
+    assert status.endswith("(row HEALTH1c); earlier versions are in CHANGELOG.md)")
     assert status.count("; v1.") == 4
 
 
@@ -732,7 +755,7 @@ def test_the_changelog_holds_v1_826_and_its_clause_left_the_status_line():
     # one further from the end from v1.841 (row T109), whose CHANGELOG line ends the file
     # one further from the end from v1.842 (row CI40), whose CHANGELOG line ends the file
     # one further from the end from v1.843 (row T110), whose CHANGELOG line ends the file
-    last = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")[-18]
+    last = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")[-19]
     assert last.startswith("- v1.826 (2026-12-05): docs and tests (12.7, row DOC68, review iter-728 should-fix 1). ")
     assert ("says CI skips both `ROUTERBENCH_PKL` checks and the `evidence` workflow makes only the byte-for-byte "
             "regeneration of rate-limits.json, so the `evaluate` cross-check of its 8 unlimited rows runs in the gated "
@@ -740,10 +763,10 @@ def test_the_changelog_holds_v1_826_and_its_clause_left_the_status_line():
     assert last.endswith(" No package module, script, workflow, README byte or results file changes.")
     assert len(last.encode("utf-8")) <= 600
     status = next(x for x in DESIGN.read_text(encoding="utf-8").split("\n") if x.startswith("Status: "))
-    assert status.startswith("Status: v1.843, 2026-12-06 (v1.843, ")
+    assert status.startswith("Status: v1.844, 2026-12-07 (v1.844, ")
     # from v1.831 (row T103), whose clause leads the line, v1.826's has left it and v1.827's ends it
     assert "; v1.826, " not in status and "byte-for-byte regeneration and not the `ROUTERBENCH_PKL`" not in status
-    assert status.endswith("(row HEALTH1b); earlier versions are in CHANGELOG.md)")
+    assert status.endswith("(row HEALTH1c); earlier versions are in CHANGELOG.md)")
     assert status.count("; v1.") == 4 and "; v1.821, " not in status
 
 
@@ -851,7 +874,7 @@ def test_the_changelog_holds_v1_830_and_its_clause_left_the_status_line():
     # one further from the end from v1.841 (row T109), whose CHANGELOG line ends the file
     # one further from the end from v1.842 (row CI40), whose CHANGELOG line ends the file
     # one further from the end from v1.843 (row T110), whose CHANGELOG line ends the file
-    last = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")[-14]
+    last = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")[-15]
     assert last.startswith("- v1.830 (2026-12-06): docs and tests (12.33, row T102, review iter-729 should-fix 1 and "
                            "2, nits 1 and 5). ")
     assert ("the workflow test finds the `evaluate` cross-check by call node in the gated test alone and RouterBench's "
@@ -859,11 +882,11 @@ def test_the_changelog_holds_v1_830_and_its_clause_left_the_status_line():
     assert last.endswith(" No package module, script, workflow, README byte or results file changes.")
     assert len(last.encode("utf-8")) <= 600 and last.isascii()
     status = next(x for x in DESIGN.read_text(encoding="utf-8").split("\n") if x.startswith("Status: "))
-    assert status.startswith("Status: v1.843, 2026-12-06 (v1.843, ")
+    assert status.startswith("Status: v1.844, 2026-12-07 (v1.844, ")
     # from v1.834 (row T104), whose clause pushed v1.829's off the line, v1.830's clause ended it; from v1.835 (row
     # T105), whose clause pushed v1.830's off, v1.831's ends it
     assert "; v1.830, " not in status and "matrix's readers in `Regenerate` (row T102)" not in status
-    assert status.endswith("(row HEALTH1b); earlier versions are in CHANGELOG.md)")
+    assert status.endswith("(row HEALTH1c); earlier versions are in CHANGELOG.md)")
     assert status.count("; v1.") == 4 and "; v1.826, " not in status and "; v1.829, " not in status
 
 
@@ -885,7 +908,7 @@ def test_the_changelog_holds_v1_831_and_its_clause_left_the_status_line():
     # one further from the end from v1.841 (row T109), whose CHANGELOG line ends the file
     # one further from the end from v1.842 (row CI40), whose CHANGELOG line ends the file
     # one further from the end from v1.843 (row T110), whose CHANGELOG line ends the file
-    last = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")[-13]
+    last = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")[-14]
     assert last.startswith("- v1.831 (2026-12-06): docs and tests (12.33, row T103, review iter-734 should-fix 1 and "
                            "2, nits 1 to 3). ")
     assert ("DESIGN 12.33's rate-limit bullet says the gated test makes the 2,841 check and a test, not the workflow "
@@ -895,9 +918,157 @@ def test_the_changelog_holds_v1_831_and_its_clause_left_the_status_line():
     assert last.endswith(" No package module, script, workflow, README byte or results file changes.")
     assert len(last.encode("utf-8")) <= 600 and last.isascii()
     status = next(x for x in DESIGN.read_text(encoding="utf-8").split("\n") if x.startswith("Status: "))
-    assert status.startswith("Status: v1.843, 2026-12-06 (v1.843, ")
+    assert status.startswith("Status: v1.844, 2026-12-07 (v1.844, ")
     # from v1.835 (row T105), whose clause pushed v1.830's off the line, v1.831's clause ended it; from v1.836 (row
     # HEALTH1a), whose clause pushed v1.831's off, v1.832's ends it
     assert "; v1.831, " not in status and "names a second such function (row T103)" not in status
-    assert status.endswith("(row HEALTH1b); earlier versions are in CHANGELOG.md)")
+    assert status.endswith("(row HEALTH1c); earlier versions are in CHANGELOG.md)")
     assert status.count("; v1.") == 4 and "; v1.827, " not in status and "; v1.830, " not in status
+
+
+# --- the seeds (v1.844, row E28e, review iter-725 nit 7) -------------------------------------------------------------
+
+SPREAD = ("success", "cost_usd", "moved_share", "refused_share")
+
+
+def _range(row, key):
+    lo, hi = row["spread"][key]
+    return f"{lo:.3f}..{hi:.3f}"
+
+
+@pytest.fixture(scope="module")
+def singles(rl):
+    """One run per seed of `SEEDS` on the hand matrix, at `small`'s bars and shares."""
+    return {s: rl.run(_matrix(), bars=(0.6, 0.8), shares=(1.0, 0.5, 0.25), seeds=(s,)) for s in rl.SEEDS}
+
+
+def test_the_seeds_are_five_and_start_with_seed(rl):
+    assert rl.SEEDS == (0, 1, 2, 3, 4) and rl.SEEDS[0] == rl.SEED == 0
+
+
+def test_each_rows_spread_is_the_minimum_and_maximum_of_one_seed_runs(rl, small, singles):
+    assert len(small["rows"]) == 16
+    for i, row in enumerate(small["rows"]):
+        assert list(row)[-1] == "spread" and list(row["spread"]) == list(SPREAD), i
+        for s in rl.SEEDS:
+            assert [(r["bar"], r["flavor"], r["limit_share"]) for r in singles[s]["rows"]] == [
+                (r["bar"], r["flavor"], r["limit_share"]) for r in small["rows"]]
+        for key in SPREAD:
+            values = [singles[s]["rows"][i][key] for s in rl.SEEDS]
+            assert row["spread"][key] == [min(values), max(values)], (i, key)
+    assert small["held_out_calls_by_seed"] == [singles[s]["held_out_calls"] for s in rl.SEEDS]
+    assert small["held_out_calls"] == small["held_out_calls_by_seed"][0]
+    assert list(small) == ["source", "config", "tasks", "models", "held_out_calls", "held_out_calls_by_seed", "rows"]
+    assert list(small["config"])[2:4] == ["seed", "seeds"] and small["config"]["seeds"] == list(rl.SEEDS)
+
+
+def test_a_one_seed_runs_rows_are_the_five_seed_runs_less_spread(rl, small, singles):
+    def strip(rows):
+        return [{k: v for k, v in r.items() if k != "spread"} for r in rows]
+    one = singles[rl.SEED]
+    assert strip(one["rows"]) == strip(small["rows"])
+    assert all(r["spread"] == {k: [r[k], r[k]] for k in SPREAD} for r in one["rows"])
+    assert one["held_out_calls_by_seed"] == [one["held_out_calls"]] and one["config"]["seeds"] == [rl.SEED]
+
+
+def test_the_hand_matrixs_seeds_give_different_rows(small):
+    assert len(set(small["held_out_calls_by_seed"])) > 1
+    assert any(r["spread"]["success"][0] < r["spread"]["success"][1] for r in small["rows"])
+    assert any(r["spread"]["refused_share"][0] < r["spread"]["refused_share"][1] for r in small["rows"])
+    assert any(r["spread"]["cost_usd"][0] < r["spread"]["cost_usd"][1] for r in small["rows"])
+
+
+def test_a_full_limit_rows_spread_is_its_unlimited_rows(small):
+    rows = small["rows"]
+    for i in range(0, len(rows), 4):
+        assert rows[i + 1]["limit_share"] == 1.0 and rows[i + 1]["spread"] == rows[i]["spread"]
+        assert rows[i]["spread"]["refused_share"] == rows[i]["spread"]["moved_share"] == [0.0, 0.0]
+
+
+def test_seeds_that_do_not_start_with_seed_or_repeat_raise(rl):
+    for seeds in ((1, 0), (), (0, 1, 1)):
+        with pytest.raises(ValueError, match=re.escape("seeds must be distinct and start with SEED (0), got ")):
+            rl.run(_matrix(), bars=(0.6,), shares=(1.0,), seeds=seeds)
+
+
+def test_the_table_prints_each_range_to_3_decimals(rl):
+    row = {"bar": 0.7, "flavor": "cost_effective", "limit_share": 0.5, "success": 0.25, "cost_usd": 1.5,
+           "calls_moved": 1, "calls_refused": 2, "moved_share": 0.25, "refused_share": 0.5,
+           "spread": {"success": [0.12345, 0.5], "cost_usd": [1.0, 2.0], "moved_share": [0.0, 0.25],
+                      "refused_share": [0.0, 1.0]}}
+    lines = rl.table({"held_out_calls": 4, "rows": [row]}).split("\n")
+    assert lines[0].split() == ["bar", "flavor", "limit_share", "success", "success_range", "answered_success",
+                                "cost_usd", "moved_share", "refused_share", "refused_range"]
+    assert lines[2].split() == ["0.7", "cost_effective", "0.5", "0.250", "0.123..0.500", "0.500", "1.5000",
+                                "0.250", "0.500", "0.000..1.000"]
+
+
+def test_the_committed_rows_hold_their_spread_over_the_five_seeds(rl, committed):
+    result = json.loads(committed)
+    assert list(result) == ["source", "config", "tasks", "models", "held_out_calls", "held_out_calls_by_seed", "rows"]
+    assert list(result["config"])[2:4] == ["seed", "seeds"] and result["config"]["seeds"] == [0, 1, 2, 3, 4]
+    counts = result["held_out_calls_by_seed"]
+    assert len(counts) == 5 and counts[0] == result["held_out_calls"] == 13992
+    for i, row in enumerate(result["rows"]):
+        assert list(row)[-1] == "spread" and list(row["spread"]) == list(SPREAD), i
+        for key in SPREAD:
+            lo, hi = row["spread"][key]
+            assert lo <= row[key] <= hi, (i, key)
+        if row["limit_share"] == 1.0:
+            assert row["spread"] == result["rows"][i - 1]["spread"], i
+    assert all(r["spread"]["success"][0] < r["spread"]["success"][1] for r in result["rows"])
+
+
+def test_design_12_33_states_v1_844s_seeds_bullet():
+    body = _design_12_33()
+    [bullet] = [x for x in body if x.startswith("- Rate-limit seeds (v1.844, row E28e, review iter-725 nit 7): ")]
+    assert body.index(bullet) == 4 and body[5] == ""  # the heading, Purpose, the two bullets moved from 12.7
+    for phrase in ("`run` replays each (bar, flavor) block once per seed of `SEEDS`, 0, 1, 2, 3 and 4",
+                   "each seed with its own split, its own `random.Random(seed).shuffle` order, its own unlimited "
+                   "peaks and limits and its own share-1.0 check",
+                   "A row's fields are those of `SEEDS[0]`, which is `SEED`, so every seed-0 value of the file is "
+                   "unchanged, and each row gains `spread`, its last key",
+                   "the `[minimum, maximum]` over the seeds",
+                   "the file gains `held_out_calls_by_seed`, each seed's count in `SEEDS` order, after "
+                   "`held_out_calls`, and `config` gains `seeds` after `seed`",
+                   "a `SEEDS` that does not start with `SEED` raises `ValueError`",
+                   "42.996 s by the replay's `seconds:` line in `evidence` run 47768243744",
+                   "`--table` gains `success_range` after `success` and `refused_range` after `refused_share`, each "
+                   "`min..max` to 3 decimals, `-` for a row with no `spread`"):
+        assert phrase in bullet, phrase
+
+
+def test_the_changelog_ends_with_v1_844_and_the_status_line_leads_with_it():
+    last = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")[-1]
+    assert last.startswith("- v1.844 (2026-12-07): spec, code, data, docs and tests (12.33, row E28e, review "
+                           "iter-725 nit 7). ")
+    assert last.endswith(" Every seed-0 value is unchanged; no package module or README transcript changes.")
+    status = next(x for x in DESIGN.read_text(encoding="utf-8").split("\n") if x.startswith("Status: "))
+    assert status.startswith("Status: v1.844, 2026-12-07 (v1.844, spec, code, data and tests: the RouterBench "
+                             "rate-limit replay runs five seeds, and each row of `rate-limits.json` keeps seed 0's "
+                             "values and gains its range over them (row E28e); v1.843, ")
+
+
+
+# rate-limits.json at v1.843 (2bc947c), before the seeds: each row's correct answers, calls moved, calls refused
+# and cost to 4 decimals, and each unlimited row's peaks summed, so a seed-0 value that moves fails
+V1_843_ROWS = (
+    (10260, 0, 0, 7.8755), (10260, 0, 0, 7.8755), (8830, 5130, 1493, 10.3408), (7474, 7361, 3080, 10.1614),
+    (11535, 0, 0, 25.4002), (11535, 0, 0, 25.4002), (9917, 5606, 1319, 15.009), (9074, 8387, 2022, 9.7722),
+    (10635, 0, 0, 12.0435), (10635, 0, 0, 12.0435), (6922, 3172, 4714, 7.8283), (4428, 3054, 7974, 4.9648),
+    (11535, 0, 0, 25.4002), (11535, 0, 0, 25.4002), (9633, 5444, 1472, 15.408), (8643, 8167, 2233, 10.4888),
+    (11384, 0, 0, 24.0217), (11384, 0, 0, 24.0217), (7676, 3235, 3855, 15.4531), (5529, 4283, 6222, 11.1349),
+    (11535, 0, 0, 25.4002), (11535, 0, 0, 25.4002), (8216, 3690, 3241, 15.2324), (6479, 5431, 4983, 10.1284),
+    (11535, 0, 0, 25.3705), (11535, 0, 0, 25.3705), (9852, 6016, 868, 15.1055), (9007, 9091, 1283, 10.0593),
+    (11535, 0, 0, 25.4002), (11535, 0, 0, 25.4002), (9812, 6000, 931, 15.464), (8923, 8974, 1440, 10.5597),
+)
+V1_843_PEAK_SUMS = [738, 616, 706, 616, 660, 616, 616, 616]
+
+
+def test_every_committed_seed_0_value_is_v1_843s(committed):
+    result = json.loads(committed)
+    calls = result["held_out_calls"]
+    assert calls == 13992 and len(result["rows"]) == len(V1_843_ROWS) == 32
+    assert [(round(r["success"] * calls), r["calls_moved"], r["calls_refused"], round(r["cost_usd"], 4))
+            for r in result["rows"]] == list(V1_843_ROWS)
+    assert [sum(r["peak_requests"].values()) for r in result["rows"] if r["limit_share"] is None] == V1_843_PEAK_SUMS
