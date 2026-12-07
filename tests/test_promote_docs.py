@@ -93,7 +93,7 @@ def test_the_paragraph_follows_the_two_on_budgets_and_precedes_the_one_on_thread
     # from v1.804 (row BUDGET2d2) the one on rate limits comes between (tests/test_rate_limit_readme.py)
     rate = body.index("\n\nA `RateLimiter(limits, batch_share=0.5, window_s=60.0)`, ")
     # and from v1.850 (row DOC70) the one on the health rule after it (tests/test_health_readme.py)
-    health = body.index("\n\n`Executor(..., open_after_errors=N, open_for_s=60.0)` skips a model ")
+    health = body.index("\n\nOff by default, `Executor(..., open_after_errors=N, open_for_s=60.0)` opens a model ")
     assert body.index("\n\n" + LAST_BUDGET) < rate < health < at and body.count("\n\n", rate + 2, at) == 1
     assert body.count("\n\n", health + 2, at) == 0
     # v1.673 (row PROD1ibbba): the second on budgets is a pointer paragraph that ends with its pointer

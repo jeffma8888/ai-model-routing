@@ -1052,8 +1052,8 @@ README_SHA256_V1_831 = "f628bda3e84e91564f77b878235f9cb5a1f9239d639ef0dc26cc954e
 # in the production section, and the package line says `about 12,000` (PACKAGE_LINE_V1_850, in place and the same
 # length); without_v1_832 reads through without_v1_850, which puts v1.849's bytes back; v1.833 to v1.849 changed no
 # README byte, so v1.849's README is v1.832's
-HEALTH_LEAD = "`Executor(..., open_after_errors=N, open_for_s=60.0)` skips a model "
-ADDED_V1_850 = 476 + 2
+HEALTH_LEAD = "Off by default, `Executor(..., open_after_errors=N, open_for_s=60.0)` opens a model "
+ADDED_V1_850 = 508 + 2
 PACKAGE_LINE_V1_850 = "- Python 3.10+, standard library only, about 12,000 lines you can read in an afternoon\n"
 README_SHA256_V1_849 = "4d3307f7658cca72e1a364be45f36ba0df0c0c99cca3ceb8e286b26ec6642d33"  # 351b2ac's to 4ac130e's README.md
 

@@ -71,7 +71,7 @@ def test_the_paragraph_follows_the_scope_paragraph_and_ends_the_part():
     # limits between the second budget paragraph and the part on `promote` (tests/test_rate_limit_readme.py)
     # and from v1.850 (row DOC70) the one on the health rule after it (tests/test_health_readme.py)
     assert paragraphs[at + 7].startswith("Judge a challenger route against the current one only on the items ")
-    assert paragraphs[at + 6].startswith("`Executor(..., open_after_errors=N, open_for_s=60.0)` skips a model ")
+    assert paragraphs[at + 6].startswith("Off by default, `Executor(..., open_after_errors=N, open_for_s=60.0)` opens a model ")
     assert paragraphs[at + 5].startswith("A `RateLimiter(limits, batch_share=0.5, window_s=60.0)`, ")
     assert paragraphs[at + 3].startswith("A budget tracks what the executor spends ")
     assert paragraphs[at + 2].startswith("A switch mid-session starts cold: ")

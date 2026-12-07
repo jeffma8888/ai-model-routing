@@ -63,7 +63,7 @@ def test_the_restated_paragraph_is_once_between_the_estimate_and_challenger_para
     at = found.index(RESTATED)
     # from v1.850 (row DOC70) the one on the health rule comes between it and the challenger one
     assert found[at - 1].startswith(ESTIMATE_LEAD) and found[at + 2].startswith(CHALLENGER_LEAD)
-    assert found[at + 1].startswith("`Executor(..., open_after_errors=N, open_for_s=60.0)` skips a model ")
+    assert found[at + 1].startswith("Off by default, `Executor(..., open_after_errors=N, open_for_s=60.0)` opens a model ")
     assert RESTATED.startswith(RATE_LEAD) and RESTATED.endswith(PARAGRAPH[PARAGRAPH.index(" Grab found that "):])
     assert len(RESTATED.encode("utf-8")) == 1_204 + GROWN_V1_820 == 1_882
     assert RESTATED.isascii() and "v1." not in RESTATED and "```" not in RESTATED
@@ -153,10 +153,11 @@ def test_the_section_keeps_its_room_and_the_readme_less_the_restatement_is_v1_81
     text = read("README.md")
     assert GROWN_V1_820 == 678
     # v1.850 (row DOC70): ADDED_V1_850, its health-rule paragraph (tests/test_health_readme.py)
-    # (HEALTH1's sentence, which takes 478 of ROOM's 500 bytes, so 35 are left under the cap)
+    # (HEALTH1's paragraph, 510 bytes with its blank line, takes more than ROOM's 500 and all but 3 of the 513 bytes
+    # under the cap, so the sentence row HEALTH2 or BUDGET7 adds needs room made first; DESIGN 5.2 v1.850)
     assert size(text, PRODUCTION) - ADDED_V1_850 == 28_809 + GROWN_V1_820 == 29_487 <= PRODUCTION_CAP - ROOM
-    assert PRODUCTION_CAP - size(text, PRODUCTION) + ADDED_V1_850 == 513 and ADDED_V1_850 <= ROOM
-    assert PRODUCTION_CAP - size(text, PRODUCTION) == 35 and cap_problems(text, PRODUCTION_CAP, PRODUCTION) == []
+    assert PRODUCTION_CAP - size(text, PRODUCTION) + ADDED_V1_850 == 513 and ADDED_V1_850 == 510 > ROOM
+    assert PRODUCTION_CAP - size(text, PRODUCTION) == 3 and cap_problems(text, PRODUCTION_CAP, PRODUCTION) == []
     v1_819 = without_v1_820(text)
     assert hashlib.sha256(v1_819.encode("utf-8")).hexdigest() == README_SHA256_V1_819 and v1_819 != text
     assert without_v1_820(v1_819) == v1_819  # a text without the restated words is returned as it is

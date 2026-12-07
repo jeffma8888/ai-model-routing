@@ -1,13 +1,14 @@
-"""DESIGN 5.2 v1.850 (row DOC70): README says how the executor skips a model whose calls keep failing.
+"""DESIGN 5.2 v1.850 (row DOC70, review iter-756 must-fix 1 and 2): README says how the executor skips a failing model.
 
 From v1.850 `## Running it in production` holds, right after its paragraph on rate limits (4.6 v1.804, restated at
-v1.820) and before the one on judging a challenger route, one paragraph of 476 bytes on the health rule of 7 v1.836
-to v1.841: `Executor(..., open_after_errors=N, open_for_s=60.0)`, what opens a model (N `ProviderError`s with no
-answer between), that calls pass an open model with no provider call, each skip in `health_moves`, and the one trial
-once an opening ends, with a pointer to DESIGN 7 and a link to Harvey's lesson. The section stays under its
-PRODUCTION_CAP (5.2 v1.629), and every link resolves. README.md:5's package line gives model_routing/*.py's line count
-rounded to the nearest thousand, a half rounding up, which tests/test_readme.py's 10 percent band also allows. The
-README less v1.850's two changes is v1.849's byte for byte (without_v1_850). A docs slice: no package module changes.
+v1.820) and before the one on judging a challenger route, one paragraph of 508 bytes on the health rule of 7 v1.836
+to v1.841: off by default, `Executor(..., open_after_errors=N, open_for_s=60.0)` opens a model after N
+`ProviderError`s in a row; a route starting while it is open passes it with no provider call, each skip in
+`health_moves`, and a shadow on it is shed; then one trial at a time; pair harnesses ignore it; with a link to DESIGN 7
+and one to Harvey's lesson. The section stays under its PRODUCTION_CAP (5.2 v1.629), 3 bytes to spare, and every link
+resolves. README.md:5's package line gives model_routing/*.py's line count rounded to the nearest thousand, a half
+rounding up, which tests/test_readme.py's 10 percent band also allows. The README less v1.850's two changes is
+v1.849's byte for byte (without_v1_850). A docs slice: no package module changes.
 """
 
 import hashlib
@@ -28,11 +29,11 @@ ROOT = Path(__file__).resolve().parents[1]
 README = ROOT / "README.md"
 DESIGN = ROOT / "DESIGN.md"
 CHANGELOG = ROOT / "CHANGELOG.md"
-HEALTH = ("`Executor(..., open_after_errors=N, open_for_s=60.0)` skips a model whose calls keep failing: N "
-          "`ProviderError`s on it with no answer between open it for `open_for_s` seconds, in which calls pass it "
-          "with no provider call, each skip in `health_moves` on their later records; then one call tries it, an "
-          "answer closing it and an error opening it again (`DESIGN.md` 7; Harvey's [outage lesson]"
-          "(research/production-lessons.md#tenant-policy-and-provider-health-are-routing-inputs)).")
+HEALTH = ("Off by default, `Executor(..., open_after_errors=N, open_for_s=60.0)` opens a model after N "
+          "`ProviderError`s in a row: a route starting in the next `open_for_s` seconds passes it with no provider "
+          "call, each skip in `health_moves`, and a shadow on it is shed; then one trial at a time: an answer closes "
+          "it, an error reopens it. Pair harnesses ignore it ([DESIGN 7](DESIGN.md#7-execution-with-fallback-"
+          "executorpy), [Harvey](research/production-lessons.md#tenant-policy-and-provider-health-are-routing-inputs)).")
 SECTION_V1_849 = 29_487  # the production section at v1.820 to v1.849 (CHANGELOG v1.820)
 PACKAGE_LINE = re.compile(r"- Python 3[.]10[+], standard library only, about ([0-9]{1,3}(?:,[0-9]{3})*) lines you can "
                           r"read in an afternoon")
@@ -52,11 +53,15 @@ def test_the_health_paragraph_follows_the_one_on_rate_limits():
 
 
 def test_it_names_both_parameters_the_skip_record_and_the_trial():
-    for words in ("open_after_errors=N", "open_for_s=60.0", "open it for `open_for_s` seconds",
-                  "with no provider call", "each skip in `health_moves`", "then one call tries it",
-                  "an answer closing it and an error opening it again", "(`DESIGN.md` 7; "):
+    # review iter-756 must-fix 1: the rule's scope (a route's one read, a shed shadow, pair harnesses), should-fix 1
+    # and 2 in part (one trial at a time, off by default); must-fix 2: a link to DESIGN 7
+    for words in ("Off by default, ", "open_after_errors=N", "open_for_s=60.0", "after N `ProviderError`s in a row",
+                  "a route starting in the next `open_for_s` seconds passes it with no provider call",
+                  "each skip in `health_moves`", "a shadow on it is shed", "then one trial at a time",
+                  "an answer closes it, an error reopens it", "Pair harnesses ignore it",
+                  "[DESIGN 7](DESIGN.md#7-execution-with-fallback-executorpy)"):
         assert HEALTH.count(words) == 1, words
-    assert HEALTH.isascii() and len(HEALTH.encode("utf-8")) + 2 == ADDED_V1_850 == 478
+    assert HEALTH.isascii() and len(HEALTH.encode("utf-8")) + 2 == ADDED_V1_850 == 510
     # the names and the default it shows are the executor's and the record schema's
     parameters = inspect.signature(Executor.__init__).parameters
     assert parameters["open_after_errors"].default is None and parameters["open_after_errors"].kind.name == "KEYWORD_ONLY"
@@ -66,11 +71,13 @@ def test_it_names_both_parameters_the_skip_record_and_the_trial():
 
 def test_the_section_stays_under_its_cap_and_its_links_resolve():
     text = README.read_text(encoding="utf-8")
-    assert size(text, PRODUCTION) == SECTION_V1_849 + ADDED_V1_850 == 29_965 <= PRODUCTION_CAP == 30_000
+    assert size(text, PRODUCTION) == SECTION_V1_849 + ADDED_V1_850 == 29_997 <= PRODUCTION_CAP == 30_000
+    assert "\n## 7. Execution with fallback (`executor.py`)\n" in DESIGN.read_text(encoding="utf-8")
     assert link_problems(text) == []
     # the lesson it links holds Harvey's outage quote
     lessons = (ROOT / "research" / "production-lessons.md").read_text(encoding="utf-8")
-    lesson = lessons.split("\n### Tenant policy and provider health are routing inputs\n", 1)[1].split("\n## ", 1)[0]
+    # review iter-756 nit 1: bounded by the next heading of either level
+    lesson = lessons.split("\n### Tenant policy and provider health are routing inputs\n", 1)[1].split("\n#", 1)[0]
     assert "or an outage, Harvey can route work to an alternative model without disrupting" in lesson
 
 
@@ -103,13 +110,17 @@ def test_design_5_2_states_v1_850_after_v1_773s_readme_bullet():
     at = lines.index(mine)
     assert lines[at - 1].startswith("- v1.773 README refreshed price (row P2c, part P2c3; ")
     assert lines[at + 1].startswith("- v1.668 self-consistency minimum (row JUDGE2b, ")
-    assert mine.startswith("- v1.850 README health rule (row DOC70; 7 v1.836 to v1.841): `## Running it in production` "
-                           "gains one paragraph of 476 bytes, right after the one on rate limits (4.6 v1.804, restated "
-                           "at v1.820) ")
-    for words in ("N `ProviderError`s on it with no answer between open it for `open_for_s` seconds (7 v1.836)",
-                  "each skip in `health_moves` on their later records",
-                  "then one call tries it, an answer closing it and an error opening it again (7 v1.840)",
-                  "The section is then 29,965 of its 30,000-byte cap (v1.629).",
+    assert mine.startswith("- v1.850 README health rule (row DOC70, review iter-756 must-fix 1 and 2; 7 v1.836 to "
+                           "v1.841): `## Running it in production` gains one paragraph of 508 bytes, right after the "
+                           "one on rate limits (4.6 v1.804, restated at v1.820) ")
+    for words in ("that the rule is off by default;",
+                  "opens a model after N `ProviderError`s in a row, with no answer between (7 v1.836)",
+                  "each skip in `health_moves`, since a route reads its open models once (7 v1.841)",
+                  "and that a shadow on it is shed (7 v1.839)",
+                  "then one trial at a time may call it, an answer closing it and an error opening it again (7 v1.840)",
+                  "a pair's harness calls neither read nor feed the rule;",
+                  "The section is then 29,997 of its 30,000-byte cap (v1.629), so the README sentence row HEALTH2 or "
+                  "BUDGET7 adds needs room made first.",
                   "README's package line says `about 12,000 lines`, since model_routing/*.py is 12,146 lines",
                   "rounded to the nearest thousand, a half rounding up",
                   "No package module, README transcript or evidence file changes."):
@@ -124,13 +135,16 @@ def test_the_changelog_ends_with_v1_850_and_the_status_line_leads_with_it():
     changelog = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")
     last = changelog[-1]
     assert last.startswith("- v1.850 (2026-12-07): docs and tests (5.2, row DOC70). README's production section "
-                           "gains one paragraph after the one on rate limits: ")
-    for words in ("`Executor(..., open_after_errors=N, open_for_s=60.0)` skips a model",
-                  "each skip in `health_moves`, then one call tries it, and the section is 29,965 of its 30,000 bytes.",
+                           "gains one paragraph after the one on rate limits: the health rule, off by default, ")
+    for words in ("opens a model after `open_after_errors` errors in a row,",
+                  "a route starting while it is open passes it, each skip in `health_moves`,",
+                  "a shadow on it is shed, pair harnesses ignore it and one trial at a time may call it.",
                   " The package line says `about 12,000 lines`, model_routing/*.py being 12,146,",
                   "rounded to the nearest thousand;"):
         assert last.count(words) == 1, words
     assert last.endswith("; no package module, README transcript or evidence file changes.")
+    # review iter-756 should-fix 3: byte counts stay in DESIGN, the tests and the commit message (CHANGELOG.md:5)
+    assert "bytes" not in last and "29,99" not in last
     assert last.isascii() and len(last.encode("utf-8")) <= 600
     assert sum(line.startswith("- v1.850 ") for line in changelog) == 1
     status = next(line for line in DESIGN.read_text(encoding="utf-8").splitlines() if line.startswith("Status: "))

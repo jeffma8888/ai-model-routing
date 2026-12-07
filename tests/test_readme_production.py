@@ -252,7 +252,7 @@ def test_the_new_section_is_the_lead_and_the_seven_paragraphs_word_for_word():
     # budgets (tests/test_rate_limit_readme.py)
     assert found[start + 9].startswith("A `RateLimiter(limits, batch_share=0.5, window_s=60.0)`, ")
     # v1.850 (row DOC70): the one on the health rule comes right after it (tests/test_health_readme.py)
-    assert found[start + 10].startswith("`Executor(..., open_after_errors=N, open_for_s=60.0)` skips a model ")
+    assert found[start + 10].startswith("Off by default, `Executor(..., open_after_errors=N, open_for_s=60.0)` opens a model ")
     assert found[start + 11].startswith("Judge a challenger route against the current one only on the items ")
     assert [opening for opening, _, _ in MOVED if opening in TRIMMED] == list(TRIMMED)
     for paragraph, (opening, length, digest) in zip(moved, MOVED):
