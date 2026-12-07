@@ -1497,18 +1497,19 @@ def test_the_changelog_holds_v1_825_and_its_clause_left_the_status_line():
     # one further from the end from v1.835 (row T105), whose CHANGELOG line ends the file
     # one further from the end from v1.836 (row HEALTH1a), whose CHANGELOG line ends the file
     # one further from the end from v1.837 (row T107), whose CHANGELOG line ends the file
-    last = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")[-13]
+    # one further from the end from v1.838 (row T108), whose CHANGELOG line ends the file
+    last = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")[-14]
     assert last.startswith("- v1.825 (2026-12-05): CI, spec, code, docs and tests (12.6, 12.7, 12.13, row E28c). "
                            "The `evidence` workflow installs the `evidence` extra, runs RouterBench's ")
     assert last.endswith(" and the `### RouterBench` block stays out (row E28d). No package module, README byte or "
                          "results file changes.")
     assert "11.6 and 24.9 s on Python 3.12" in last and len(last.encode("utf-8")) <= 600
     status = next(x for x in DESIGN.read_text(encoding="utf-8").split("\n") if x.startswith("Status: "))
-    assert status.startswith("Status: v1.837, 2026-12-06 (v1.837, ")
+    assert status.startswith("Status: v1.838, 2026-12-06 (v1.838, ")
     # from v1.829 (row DOC69c) v1.825's clause ended the line; from v1.830 (row T102), whose clause leads, it has left
     # the line and v1.826's ends it
     assert "; v1.825, " not in status and "and the RouterBench `fetch` retries (row E28c)" not in status
-    assert status.endswith("(row CI39); earlier versions are in CHANGELOG.md)")
+    assert status.endswith("(row T104); earlier versions are in CHANGELOG.md)")
     assert status.count("; v1.") == 4 and "; v1.820, " not in status and "; v1.821, " not in status
 
 
@@ -2106,7 +2107,8 @@ def test_the_changelog_holds_v1_832_and_its_clause_left_the_status_line():
     # one further from the end from v1.835 (row T105), whose CHANGELOG line ends the file
     # one further from the end from v1.836 (row HEALTH1a), whose CHANGELOG line ends the file
     # one further from the end from v1.837 (row T107), whose CHANGELOG line ends the file
-    last = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")[-6]
+    # one further from the end from v1.838 (row T108), whose CHANGELOG line ends the file
+    last = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")[-7]
     assert last.startswith("- v1.832 (2026-12-06): CI, docs and tests (12.8, 12.13, 12.33, 12.34, 13.15, row E28d). ")
     assert ("The `evidence` workflow reruns README's `### RouterBench` block first, whose evaluate step took 10.84 s on "
             "Python 3.12, and `Compare` adds `evidence/routerbench/results.json`, 26 files; ") in last
@@ -2114,10 +2116,11 @@ def test_the_changelog_holds_v1_832_and_its_clause_left_the_status_line():
     assert last.endswith(" No package module or results file changes.")
     assert len(last.encode("utf-8")) <= 600 and last.isascii()
     status = next(x for x in DESIGN.read_text(encoding="utf-8").split("\n") if x.startswith("Status: "))
-    assert status.startswith("Status: v1.837, 2026-12-06 (v1.837, ")
-    # its clause ended the line from v1.836 (row HEALTH1a) and left it at v1.837 (row T107), so v1.833's ends it
+    assert status.startswith("Status: v1.838, 2026-12-06 (v1.838, ")
+    # its clause ended the line from v1.836 (row HEALTH1a) and left it at v1.837 (row T107), so v1.833's ended it;
+    # from v1.838 (row T108), whose clause pushed v1.833's off, v1.834's ends it
     assert "; v1.832, " not in status and "comment give no reason for leaving it out (row E28d)" not in status
-    assert status.endswith("still reads the pinned file (row CI39); earlier versions are in CHANGELOG.md)")
+    assert status.endswith("reads a listed name as written (row T104); earlier versions are in CHANGELOG.md)")
     assert status.count("; v1.") == 4 and "; v1.827, " not in status and "; v1.828, " not in status
 
 

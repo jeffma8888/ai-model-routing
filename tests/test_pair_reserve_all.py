@@ -386,13 +386,14 @@ def test_the_changelog_holds_v1_816_and_its_clause_left_the_status_line():
     # one further from the end from v1.835 (row T105), whose CHANGELOG line ends the file
     # one further from the end from v1.836 (row HEALTH1a), whose CHANGELOG line ends the file
     # one further from the end from v1.837 (row T107), whose CHANGELOG line ends the file
-    line = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")[-22]
+    # one further from the end from v1.838 (row T108), whose CHANGELOG line ends the file
+    line = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")[-23]
     assert line.startswith("- v1.816 (2026-12-05): spec, code and tests (4.6, 7, row BUDGET5). "
                            "`RateLimiter.reserve_all(reservations, *, batch=False)` reserves several models")
     assert len(line.encode("utf-8")) <= 600 and line.isascii()
     status = DESIGN.read_text(encoding="utf-8").split("\n")[2]
-    assert status.startswith("Status: v1.837, 2026-12-06 (v1.837, ")
+    assert status.startswith("Status: v1.838, 2026-12-06 (v1.838, ")
     # its clause was the line's last from v1.820 (row DOC67) and left it at v1.821 (row T100)
     assert "; v1.816, " not in status and "(row BUDGET5)" not in status
     assert status.count("; v1.") == 4 and "; v1.812, " not in status
-    assert status.endswith("(row CI39); earlier versions are in CHANGELOG.md)")
+    assert status.endswith("(row T104); earlier versions are in CHANGELOG.md)")

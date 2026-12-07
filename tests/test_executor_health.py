@@ -13,6 +13,11 @@ workflow step skip an open model with `health_moves` on their records; a cascade
 plain skip carry it and a shadow's never does; a skip after a call's last record is on no record or exception; and
 `open_for_s` is kept as a float. The v1.837 red commit fails two tests on v1.836: an error that would shorten an
 opening (v1.836 keeps the latest error's end, not the later one) and the `Executor` docstring's thread paragraph.
+
+From v1.838 (row T108, review iter-742 should-fix 1 and 2, nits 1 to 3), a docs-and-tests version, it pins v1.837's
+CHANGELOG line and Status clause restated (a skip after a call's last record is on no record and on no exception but
+`AllModelsFailed`), a shadow's record with and without a `shadow_runner`, an error after an opening ended opening it
+from that error with the ended end still held, and the route loop's clock read under the health lock.
 """
 
 import inspect
@@ -375,12 +380,13 @@ def test_the_spec_changelog_and_status_lines_hold_v1_836():
     assert ("| `health_moves` | array | a `.call`'s, a `.call_delegated` hand-off's or a `.call_workflow` step's "
             "attempt records once a health rule has skipped one of its entries | v1.836 |") in design
     status = next(line for line in design.splitlines() if line.startswith("Status: "))
-    assert status.startswith("Status: v1.837, 2026-12-06 (v1.837, ")
+    assert status.startswith("Status: v1.838, 2026-12-06 (v1.838, ")
     assert "(row T107); v1.836, spec, code and tests: `Executor` takes `open_after_errors` and `open_for_s`" in status
     changelog = CHANGELOG.read_text(encoding="utf-8").splitlines()
-    # from v1.837 (row T107) the v1.836 line is one further from the end, and v1.837's clause leads the Status line
-    assert changelog[-2].startswith("- v1.836 (2026-12-06): spec, code and tests (7, 8.1, row HEALTH1, part HEALTH1a). ")
-    assert len(changelog[-2].encode("utf-8")) <= 600
+    # from v1.837 (row T107) the v1.836 line is one further from the end, and v1.837's clause leads the Status line;
+    # from v1.838 (row T108) one further again, and v1.838's leads
+    assert changelog[-3].startswith("- v1.836 (2026-12-06): spec, code and tests (7, 8.1, row HEALTH1, part HEALTH1a). ")
+    assert len(changelog[-3].encode("utf-8")) <= 600
 
 
 # --- v1.837 (row T107, review iter-741 should-fix 1 to 3, nits 1 to 7) ----------------------------------------------
@@ -479,13 +485,22 @@ def test_a_procedure_record_after_a_plain_skip_carries_health_moves():
     assert _health(log.records) == [[{"entry": "f/b", "model": "f/b", "until": 60.0}]] * 2
 
 
-def test_a_shadows_record_never_carries_health_moves():
-    # should-fix 2: the shadow runs no route loop, so its record has no `health_moves` even after its call's skip
-    executor, provider, log, clock = _executor({"f/a": _down, "f/b": _ok, "f/c": _ok}, open_after_errors=1)
+@pytest.mark.parametrize("by_runner", [False, True], ids=["inline", "shadow_runner"])
+def test_a_shadows_record_never_carries_health_moves(by_runner):
+    # should-fix 2: the shadow runs no route loop, so its record has no `health_moves` even after its call's skip;
+    # from v1.838 (row T108, review iter-742 should-fix 2) inline and by a `shadow_runner` that queues the job, run
+    # once the call has returned, as DESIGN 7 v1.837's "run by a `shadow_runner` or not" says
+    jobs = []
+    executor, provider, log, clock = _executor({"f/a": _down, "f/b": _ok, "f/c": _ok}, open_after_errors=1,
+                                               shadow_runner=jobs.append if by_runner else None)
     executor.call("o", MESSAGES)  # f/a's error opens it
     del provider.calls[:]
     del log.records[:]
     assert executor.call("s", MESSAGES).model == "f/b"
+    assert _called(provider) == (["f/b"] if by_runner else ["f/b", "f/c"])
+    assert len(jobs) == (1 if by_runner else 0)
+    for job in jobs:
+        job()
     assert _called(provider) == ["f/b", "f/c"]
     routed, shadow = log.records
     assert routed["shadow"] is False and routed["health_moves"] == [{"entry": "f/a", "model": "f/a", "until": 60.0}]
@@ -494,8 +509,8 @@ def test_a_shadows_record_never_carries_health_moves():
 
 def test_an_error_never_shortens_an_opening_the_model_holds():
     # nit 1: two threads' latency reads may reach the lock out of order; a clock set back stands in for the later one
-    executor, provider, log, clock = _executor({"f/a": _ok, "f/b": _ok, "f/c": _down}, open_after_errors=1,
-                                               open_for_s=10)
+    script = {"f/a": _ok, "f/b": _ok, "f/c": _down}
+    executor, provider, log, clock = _executor(script, open_after_errors=1, open_for_s=10)
     clock.now = 100.0
     executor.call("s", MESSAGES)  # the shadow's error on f/c opens it until 110
     clock.now = 50.0
@@ -507,6 +522,45 @@ def test_an_error_never_shortens_an_opening_the_model_holds():
         executor.call("o", MESSAGES, exclude_models=["f/a", "f/b"])
     assert provider.calls == []
     assert raised.value.health_moves == ({"entry": "f/c", "model": "f/c", "until": 110.0},)
+    # v1.838 (row T108, review iter-742 nit 3): an error after the opening ended opens it from that error with the
+    # ended end still held: the route loop reads 105, before 110, so it keeps the end, and f/a's call moves the clock
+    # to 120 before the shadow's error on f/c, so `max` meets 110 and keeps 130, holding no stale end
+
+    def ok_at_120(messages):
+        clock.now = 120.0
+        return _ok(messages)
+
+    script["f/a"] = ok_at_120
+    clock.now = 105.0
+    del provider.calls[:]
+    executor.call("s", MESSAGES)
+    assert _called(provider) == ["f/a", "f/c"] and clock.now == 120.0
+    clock.now = 129.5
+    del provider.calls[:]
+    with pytest.raises(AllModelsFailed) as raised:
+        executor.call("o", MESSAGES, exclude_models=["f/a", "f/b"])
+    assert provider.calls == []
+    assert raised.value.health_moves == ({"entry": "f/c", "model": "f/c", "until": 130.0},)
+
+
+def test_the_route_loops_clock_read_holds_the_health_lock():
+    # v1.838 (row T108, review iter-742 nit 2): DESIGN 7 v1.837 says the health lock is held while the route loop
+    # reads the clock; a clock that records whether the lock is held shows it at that read and at no latency read
+    held = []
+
+    class LockClock(Clock):
+        def __call__(self):
+            held.append(executor._health_lock.locked())
+            return super().__call__()
+
+    executor, provider, log, clock = _executor({"f/a": _down, "f/b": _ok, "f/c": _ok}, clock=LockClock(),
+                                               open_after_errors=1)
+    executor.call("o", MESSAGES)  # no opening held at the loop's start, so no read there; f/a's error opens it
+    assert held == [False] * 4  # f/a's and f/b's latency reads
+    del held[:]
+    executor.call("o", MESSAGES)
+    assert _called(provider) == ["f/a", "f/b", "f/b"]
+    assert held == [True, False, False]  # the route loop's read under the lock, then f/b's latency reads
 
 
 def test_the_executor_docstring_names_the_health_table_among_what_a_call_sets():
@@ -547,12 +601,56 @@ def test_design_7_states_v1_837_in_the_v1_836_bullet_and_a_sub_bullet_after_it()
 
 def test_the_changelog_and_status_lines_hold_v1_837():
     changelog = CHANGELOG.read_text(encoding="utf-8").splitlines()
-    assert changelog[-1].startswith("- v1.837 (2026-12-06): spec, code and tests (7, row T107, review iter-741 "
+    assert changelog[-2].startswith("- v1.837 (2026-12-06): spec, code and tests (7, row T107, review iter-741 "
                                     "should-fix 1 to 3, nits 1 to 7). An error never shortens an opening ")
-    assert changelog[-1].isascii() and len(changelog[-1].encode("utf-8")) <= 600
+    assert changelog[-2].isascii() and len(changelog[-2].encode("utf-8")) <= 600
     assert sum(line.startswith("- v1.837 ") for line in changelog) == 1
     status = next(line for line in DESIGN.read_text(encoding="utf-8").splitlines() if line.startswith("Status: "))
-    assert status.startswith("Status: v1.837, 2026-12-06 (v1.837, ")
+    assert status.startswith("Status: v1.838, 2026-12-06 (v1.838, ")
+    # from v1.838 (row T108, review iter-742 should-fix 1) its CHANGELOG line and Status clause keep DESIGN 7's
+    # qualifier: a call that ends in `AllModelsFailed` carries a skip after its last record on the exception
     assert ("v1.837, spec, code and tests: an error never shortens a model's opening, the `Executor` docstring names "
             "the health table, and DESIGN 7 says a shadow's record never carries `health_moves` and a skip after a "
-            "call's last record is on none (row T107); ") in status
+            "call's last record is on no record and on no exception but `AllModelsFailed` (row T107); ") in status
+    assert ("a skip after a call's last record is on no record and on no exception but `AllModelsFailed`, and an "
+            "opening found ended is no longer skipped. ") in changelog[-2]
+    assert "is on none" not in status and "is on no record or exception" not in changelog[-2]
+
+
+# --- v1.838 (row T108, review iter-742 should-fix 1 and 2, nits 1 to 3) ---------------------------------------------
+
+def test_design_7_states_v1_838_in_the_v1_837_sub_bullet_which_still_ends_7():
+    lines = DESIGN.read_text(encoding="utf-8").splitlines()
+    [at] = [n for n, line in enumerate(lines) if line.startswith("  - v1.837 the health rule's edges (row T107, ")]
+    sub = lines[at]
+    assert lines[at + 1].startswith("## 8. ")
+    for words in ("with a clock that runs forward the new end is the later when the reads reach the lock in the order "
+                  "they were taken (v1.838), so v1.836's \"opens the model again from that error\" holds then, and an "
+                  "error after an opening has ended opens it from that error whether or not a route loop has dropped "
+                  "the ended end (v1.838). ",
+                  "and a shadow's never, with or without a `shadow_runner` (v1.838); ",
+                  "a skip after the last record before a `RateLimited` on no record or exception (qualified at "
+                  "v1.838); ",
+                  "and one after an opening ended opening it from that error with the ended end still held (v1.838); "
+                  "the route loop's clock read under the health lock (v1.838); "):
+        assert sub.count(words) == 1, words
+    assert sub.endswith(" v1.838 (row T108, review iter-742 should-fix 1 and 2, nits 1 to 3) restates v1.837's "
+                        "CHANGELOG line and Status clause, which dropped this sub-bullet's qualifier, so each says a "
+                        "skip after a call's last record is on no record and on no exception but `AllModelsFailed`, "
+                        "as a call that ends in `AllModelsFailed` carries it there; no package module changes.")
+    assert "with a clock that runs forward the new end is the later, so " not in sub
+    assert sub.isascii() and len(sub.encode("utf-8")) <= 6_000
+
+
+def test_the_changelog_and_status_lines_hold_v1_838():
+    changelog = CHANGELOG.read_text(encoding="utf-8").splitlines()
+    assert changelog[-1].startswith("- v1.838 (2026-12-06): docs and tests (7, row T108, review iter-742 should-fix 1 "
+                                    "and 2, nits 1 to 3). The v1.837 CHANGELOG line and Status clause say a skip ")
+    assert changelog[-1].isascii() and len(changelog[-1].encode("utf-8")) <= 600
+    assert sum(line.startswith("- v1.838 ") for line in changelog) == 1
+    status = next(line for line in DESIGN.read_text(encoding="utf-8").splitlines() if line.startswith("Status: "))
+    assert status.startswith("Status: v1.838, 2026-12-06 (v1.838, docs and tests: the v1.837 CHANGELOG line and "
+                             "Status clause say a skip after a call's last record is on no record and on no exception "
+                             "but `AllModelsFailed`, and tests pin a shadow's record under a `shadow_runner`, the "
+                             "route loop's clock read under the health lock and an error after an opening ended "
+                             "opening it again (row T108); v1.837, ")
