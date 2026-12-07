@@ -159,7 +159,9 @@ def test_design_5_2_states_v1_851_after_v1_850():
     assert lines[at - 1].startswith("- v1.850 README health rule (row DOC70, ")
     # v1.852 (row T116): its bullet comes right after this one (tests/test_health_readme_v1_852.py)
     assert lines[at + 1].startswith("- v1.852 README pair sentence and a routed call's trial give-back (row T116, ")
-    assert lines[at + 2].startswith("- v1.668 self-consistency minimum (row JUDGE2b, ")
+    # v1.853 (row T117): its bullet comes after v1.852's (tests/test_design_5_2_v1_853.py)
+    assert lines[at + 2].startswith("- v1.853 v1.852's amended clauses and its test tidy-ups (row T117, ")
+    assert lines[at + 3].startswith("- v1.668 self-consistency minimum (row JUDGE2b, ")
     assert mine.startswith("- v1.851 README room and the health rule's scope (row T115, review iter-756 should-fix 1 "
                            "and 2; ")
     for words in ("paragraph on rate limits (4.6 v1.820) goes from 1,882 to 1,546 bytes.",
@@ -176,11 +178,11 @@ def test_design_5_2_states_v1_851_after_v1_850():
     assert len(mine.encode("utf-8")) <= 5_000
 
 
-def test_the_changelog_holds_v1_851_and_its_clause_comes_second_in_the_status_line():
+def test_the_changelog_holds_v1_851_and_its_clause_comes_third_in_the_status_line():
     # named test_the_changelog_ends_with_v1_851_and_the_status_line_leads_with_it until v1.852 (row T116), whose line
-    # follows it and whose clause leads
+    # follows it and whose clause leads, then ..._comes_second_in_the_status_line until v1.853 (row T117)
     changelog = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")
-    last = changelog[-2]
+    last = changelog[-3]
     assert last.startswith("- v1.851 (2026-12-07): docs and tests (5.2, row T115, review iter-756 should-fix 1 and 2). "
                            "For room, README's paragraph on rate limits drops three clauses that DESIGN 7 and 10 state")
     for words in ("holds for that executor alone", "a call's trial goes back if no provider call on the model follows"):
@@ -189,12 +191,12 @@ def test_the_changelog_holds_v1_851_and_its_clause_comes_second_in_the_status_li
     assert "bytes" not in last and last.isascii() and len(last.encode("utf-8")) <= 600
     assert sum(line.startswith("- v1.851 ") for line in changelog) == 1
     status = next(line for line in DESIGN.read_text(encoding="utf-8").splitlines() if line.startswith("Status: "))
-    # v1.852 (row T116) leads the Status line and v1.851 comes second (tests/test_health_readme_v1_852.py)
-    assert status.startswith("Status: v1.852, 2026-12-07 (v1.852, ")
+    # v1.853 (row T117) leads the Status line, v1.852 comes second and v1.851 third (tests/test_design_5_2_v1_853.py)
+    assert status.startswith("Status: v1.853, 2026-12-07 (v1.853, ")
     assert status.count("; v1.851, docs and tests: README's paragraph on rate limits drops three clauses DESIGN "
                         "states, for room, and the one on the health rule says the rule holds for that executor alone "
                         "and that a call's trial goes back if no provider call on the model follows (row T115); "
                         "v1.850, ") == 1
     assert status.count("; v1.") == 4 and status.isascii() and "; v1.847, " not in status
-    assert status.endswith(" (row T113); earlier versions are in CHANGELOG.md)")
+    assert status.endswith(" (row T114); earlier versions are in CHANGELOG.md)")
     assert re.search(r"\(row CI25\)", status) is None

@@ -403,14 +403,14 @@ def test_the_spec_and_changelog_hold_v1_836_and_its_clause_left_the_status_line(
     assert ("| `health_moves` | array | a `.call`'s, a `.call_delegated` hand-off's or a `.call_workflow` step's "
             "attempt records once a health rule has skipped one of its entries | v1.836 |") in design
     status = next(line for line in design.splitlines() if line.startswith("Status: "))
-    assert status.startswith("Status: v1.852, 2026-12-07 (v1.852, ")
+    assert status.startswith("Status: v1.853, 2026-12-07 (v1.853, ")
     # its clause ended the line from v1.840 (row HEALTH1c) and left it at v1.841 (row T109), so v1.837's ends it
-    assert "; v1.836, " not in status and status.endswith("(row T113); earlier versions are in CHANGELOG.md)")
+    assert "; v1.836, " not in status and status.endswith("(row T114); earlier versions are in CHANGELOG.md)")
     changelog = CHANGELOG.read_text(encoding="utf-8").splitlines()
     # from v1.837 (row T107) the v1.836 line is one further from the end, and v1.837's clause leads the Status line;
     # from v1.838 (row T108) one further again, and v1.838's leads
-    assert changelog[-17].startswith("- v1.836 (2026-12-06): spec, code and tests (7, 8.1, row HEALTH1, part HEALTH1a). ")
-    assert len(changelog[-17].encode("utf-8")) <= 600
+    assert changelog[-18].startswith("- v1.836 (2026-12-06): spec, code and tests (7, 8.1, row HEALTH1, part HEALTH1a). ")
+    assert len(changelog[-18].encode("utf-8")) <= 600
 
 
 # --- v1.837 (row T107, review iter-741 should-fix 1 to 3, nits 1 to 7) ----------------------------------------------
@@ -640,12 +640,12 @@ def test_the_changelog_holds_v1_837_and_its_clause_left_the_status_line():
     # named test_the_changelog_and_status_lines_hold_v1_837 until v1.842 (row CI40), whose clause pushed v1.837's out
     # of the Status line
     changelog = CHANGELOG.read_text(encoding="utf-8").splitlines()
-    assert changelog[-16].startswith("- v1.837 (2026-12-06): spec, code and tests (7, row T107, review iter-741 "
+    assert changelog[-17].startswith("- v1.837 (2026-12-06): spec, code and tests (7, row T107, review iter-741 "
                                     "should-fix 1 to 3, nits 1 to 7). An error never shortens an opening ")
-    assert changelog[-16].isascii() and len(changelog[-16].encode("utf-8")) <= 600
+    assert changelog[-17].isascii() and len(changelog[-17].encode("utf-8")) <= 600
     assert sum(line.startswith("- v1.837 ") for line in changelog) == 1
     status = next(line for line in DESIGN.read_text(encoding="utf-8").splitlines() if line.startswith("Status: "))
-    assert status.startswith("Status: v1.852, 2026-12-07 (v1.852, ")
+    assert status.startswith("Status: v1.853, 2026-12-07 (v1.853, ")
     # from v1.838 (row T108, review iter-742 should-fix 1) its CHANGELOG line and Status clause keep DESIGN 7's
     # qualifier: a call that ends in `AllModelsFailed` carries a skip after its last record on the exception
     assert ("v1.837, spec, code and tests: an error never shortens a model's opening, the `Executor` docstring names "
@@ -653,8 +653,8 @@ def test_the_changelog_holds_v1_837_and_its_clause_left_the_status_line():
             "call's last record is on no record and on no exception but `AllModelsFailed` (row T107); ") not in status
     assert "; v1.837, " not in status and "(row T107)" not in status  # out of the line from v1.842 (row CI40)
     assert ("a skip after a call's last record is on no record and on no exception but `AllModelsFailed`, and an "
-            "opening found ended is no longer skipped. ") in changelog[-16]
-    assert "is on none" not in status and "is on no record or exception" not in changelog[-16]
+            "opening found ended is no longer skipped. ") in changelog[-17]
+    assert "is on none" not in status and "is on no record or exception" not in changelog[-17]
 
 
 # --- v1.838 (row T108, review iter-742 should-fix 1 and 2, nits 1 to 3) ---------------------------------------------
@@ -689,9 +689,9 @@ def test_the_changelog_holds_v1_838_and_its_clause_left_the_status_line():
     # named test_the_changelog_and_status_lines_hold_v1_838 until v1.843 (row T110), whose clause pushed v1.838's out
     # of the Status line
     changelog = CHANGELOG.read_text(encoding="utf-8").splitlines()
-    assert changelog[-15].startswith("- v1.838 (2026-12-06): docs and tests (7, row T108, review iter-742 should-fix 1 "
+    assert changelog[-16].startswith("- v1.838 (2026-12-06): docs and tests (7, row T108, review iter-742 should-fix 1 "
                                     "and 2, nits 1 to 3). The v1.837 CHANGELOG line and Status clause say a skip ")
-    assert changelog[-15].isascii() and len(changelog[-15].encode("utf-8")) <= 600
+    assert changelog[-16].isascii() and len(changelog[-16].encode("utf-8")) <= 600
     assert sum(line.startswith("- v1.838 ") for line in changelog) == 1
     status = next(line for line in DESIGN.read_text(encoding="utf-8").splitlines() if line.startswith("Status: "))
     # from v1.839 (row HEALTH1b) v1.839's clause leads the Status line and v1.838's comes second
@@ -1006,16 +1006,16 @@ def test_design_7_states_v1_839_at_the_end_of_the_v1_837_sub_bullet_and_8_1_name
 
 def test_the_changelog_status_and_docstrings_hold_v1_839():
     changelog = CHANGELOG.read_text(encoding="utf-8").splitlines()
-    assert changelog[-14].startswith("- v1.839 (2026-12-06): spec, code and tests (7, 8.1, row HEALTH1, part HEALTH1b). "
+    assert changelog[-15].startswith("- v1.839 (2026-12-06): spec, code and tests (7, 8.1, row HEALTH1, part HEALTH1b). "
                                     "Under a health rule an open cheap leg of a cascade hands up, an open strong leg "
                                     "ends its entry, ")
-    assert changelog[-14].endswith(" Without the rule no byte changes.")
-    assert changelog[-14].isascii() and len(changelog[-14].encode("utf-8")) <= 600
+    assert changelog[-15].endswith(" Without the rule no byte changes.")
+    assert changelog[-15].isascii() and len(changelog[-15].encode("utf-8")) <= 600
     assert sum(line.startswith("- v1.839 ") for line in changelog) == 1
     status = next(line for line in DESIGN.read_text(encoding="utf-8").splitlines() if line.startswith("Status: "))
     # from v1.840 (row HEALTH1c) v1.840's clause leads the Status line and v1.839's comes second; it ends the line
     # from v1.843 (row T110) and leaves it from v1.844 (row E28e)
-    assert status.startswith("Status: v1.852, 2026-12-07 (v1.852, ")
+    assert status.startswith("Status: v1.853, 2026-12-07 (v1.853, ")
     assert "; v1.839, " not in status and "an open strong leg ends its entry" not in status
     assert "DESIGN 7 v1.839" in Executor.__doc__ and "DESIGN 7 v1.839" in Executor.call.__doc__
 
@@ -1277,18 +1277,18 @@ def test_design_7_states_v1_840_at_the_end_of_the_v1_837_sub_bullet_and_8_1_name
 
 def test_the_changelog_status_and_docstrings_hold_v1_840():
     changelog = CHANGELOG.read_text(encoding="utf-8").splitlines()
-    assert changelog[-13].startswith("- v1.840 (2026-12-06): spec, code and tests (7, 8.1, row HEALTH1, part HEALTH1c). "
+    assert changelog[-14].startswith("- v1.840 (2026-12-06): spec, code and tests (7, 8.1, row HEALTH1, part HEALTH1c). "
                                     "Under a health rule the first route loop or shadow to find a model's opening "
                                     "ended takes its one trial, ")
-    assert changelog[-13].endswith(" or the loop that took it ends with the trial unanswered and gives it back. "
+    assert changelog[-14].endswith(" or the loop that took it ends with the trial unanswered and gives it back. "
                                   "Without the rule no byte changes.")
-    assert changelog[-13].isascii() and len(changelog[-13].encode("utf-8")) <= 600
+    assert changelog[-14].isascii() and len(changelog[-14].encode("utf-8")) <= 600
     assert sum(line.startswith("- v1.840 ") for line in changelog) == 1
     status = next(line for line in DESIGN.read_text(encoding="utf-8").splitlines() if line.startswith("Status: "))
-    assert status.startswith("Status: v1.852, 2026-12-07 (v1.852, ")  # its clause is second from v1.841 (row T109)
+    assert status.startswith("Status: v1.853, 2026-12-07 (v1.853, ")  # its clause is second from v1.841 (row T109)
     # its clause ended the line from v1.844 (row E28e) and leaves it from v1.845 (row T111)
     assert "; v1.840, " not in status and "the first read to find a model's opening ended" not in status
-    assert status.endswith("(row T113); earlier versions are in CHANGELOG.md)") and status.count("; v1.") == 4
+    assert status.endswith("(row T114); earlier versions are in CHANGELOG.md)") and status.count("; v1.") == 4
     assert "; v1.835, " not in status
     doc = " ".join(Executor.__doc__.split())
     assert ("From v1.840 the first read to find a model's opening ended takes its one trial, and other reads skip it "
@@ -1480,15 +1480,15 @@ def test_design_7_states_v1_841_in_a_sub_bullet_of_its_own_that_ends_7():
 
 def test_the_changelog_and_status_lines_hold_v1_841():
     changelog = CHANGELOG.read_text(encoding="utf-8").splitlines()
-    assert changelog[-12].startswith("- v1.841 (2026-12-06): spec, code and tests (7, row T109, review iter-745 "
+    assert changelog[-13].startswith("- v1.841 (2026-12-06): spec, code and tests (7, row T109, review iter-745 "
                                     "should-fix 1 and 2, nits 1 to 5). DESIGN 7 states two limits of v1.840's trial: ")
-    assert changelog[-12].endswith(" Without the rule no byte changes.")
-    assert changelog[-12].isascii() and len(changelog[-12].encode("utf-8")) <= 600
+    assert changelog[-13].endswith(" Without the rule no byte changes.")
+    assert changelog[-13].isascii() and len(changelog[-13].encode("utf-8")) <= 600
     assert sum(line.startswith("- v1.841 ") for line in changelog) == 1
     status = next(line for line in DESIGN.read_text(encoding="utf-8").splitlines() if line.startswith("Status: "))
     # from v1.842 (row CI40), whose clause leads the line, v1.841's comes second; it ends the line from v1.845
     # (row T111) and leaves it from v1.846 (row CI25)
-    assert status.startswith("Status: v1.852, 2026-12-07 (v1.852, ")
+    assert status.startswith("Status: v1.853, 2026-12-07 (v1.853, ")
     assert "; v1.841, " not in status and "a route loop holds the trials its read took" not in status
-    assert status.endswith("(row T113); earlier versions are in CHANGELOG.md)") and status.count("; v1.") == 4
+    assert status.endswith("(row T114); earlier versions are in CHANGELOG.md)") and status.count("; v1.") == 4
     assert "; v1.836, " not in status and status.isascii()

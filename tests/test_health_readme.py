@@ -116,7 +116,9 @@ def test_design_5_2_states_v1_850_after_v1_773s_readme_bullet():
     assert lines[at + 1].startswith("- v1.851 README room and the health rule's scope (row T115, ")
     # v1.852 (row T116): its bullet comes after v1.851's (tests/test_health_readme_v1_852.py)
     assert lines[at + 2].startswith("- v1.852 README pair sentence and a routed call's trial give-back (row T116, ")
-    assert lines[at + 3].startswith("- v1.668 self-consistency minimum (row JUDGE2b, ")
+    # v1.853 (row T117): its bullet comes after v1.852's (tests/test_design_5_2_v1_853.py)
+    assert lines[at + 3].startswith("- v1.853 v1.852's amended clauses and its test tidy-ups (row T117, ")
+    assert lines[at + 4].startswith("- v1.668 self-consistency minimum (row JUDGE2b, ")
     assert mine.startswith("- v1.850 README health rule (row DOC70, review iter-756 must-fix 1 and 2; 7 v1.836 to "
                            "v1.841): `## Running it in production` gains one paragraph of 508 bytes, right after the "
                            "one on rate limits (4.6 v1.804, restated at v1.820) ")
@@ -138,11 +140,12 @@ def test_design_5_2_states_v1_850_after_v1_773s_readme_bullet():
     assert "v1.850" not in seven
 
 
-def test_the_changelog_holds_v1_850_and_its_clause_comes_third_in_the_status_line():
+def test_the_changelog_holds_v1_850_and_its_clause_comes_fourth_in_the_status_line():
     # named test_the_changelog_ends_with_v1_850_and_the_status_line_leads_with_it until v1.851 (row T115), whose line
-    # follows it and whose clause leads, then ..._comes_second_in_the_status_line until v1.852 (row T116)
+    # follows it and whose clause leads, then ..._comes_second_in_the_status_line until v1.852 (row T116), then
+    # ..._comes_third_in_the_status_line until v1.853 (row T117)
     changelog = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")
-    last = changelog[-3]
+    last = changelog[-4]
     assert last.startswith("- v1.850 (2026-12-07): docs and tests (5.2, row DOC70). README's production section "
                            "gains one paragraph after the one on rate limits: the health rule, off by default, ")
     for words in ("opens a model after `open_after_errors` errors in a row,",
@@ -158,7 +161,7 @@ def test_the_changelog_holds_v1_850_and_its_clause_comes_third_in_the_status_lin
     assert sum(line.startswith("- v1.850 ") for line in changelog) == 1
     status = next(line for line in DESIGN.read_text(encoding="utf-8").splitlines() if line.startswith("Status: "))
     # v1.851 (row T115) leads the Status line and v1.850 comes second (tests/test_health_readme_v1_851.py)
-    assert status.startswith("Status: v1.852, 2026-12-07 (v1.852, ")
+    assert status.startswith("Status: v1.853, 2026-12-07 (v1.853, ")
     assert status.count("; v1.850, docs and tests: README's production section says how the executor skips a model "
                         "whose calls keep failing, by `open_after_errors` and `open_for_s`, and its package line says "
                         "about 12,000 lines (row DOC70); v1.849, ") == 1
