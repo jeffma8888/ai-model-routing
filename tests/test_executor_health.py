@@ -24,12 +24,19 @@ an open cheap leg hands up and an open strong leg ends its entry, a cascade whos
 a handle call on an open model raises a `ProviderError` into `fn`, each skip a `health_moves` move, and a shadow on an
 open model is shed, all with no provider call. The v1.839 red commit fails each of those tests on v1.838, which calls
 the open model, and the document and docstring tests.
+
+From v1.840 (row HEALTH1, part HEALTH1c) an opening found ended is held for one trial: the first read to find it ended
+takes the model's trial and every other read skips the model as open, its move's `until` null, until a provider call on
+the model answers or the taking call ends and gives the trial back. The v1.840 red commit fails the thread test, the
+nested call's skip, each give-back test and the document and docstring tests on v1.839, which drops an ended opening at
+the first read and keeps no trial.
 """
 
 import inspect
 import json
 import math
 import re
+import threading
 from pathlib import Path
 
 import pytest
@@ -245,7 +252,10 @@ def test_open_after_one_error_with_the_default_open_for_s():
     assert _called(provider) == ["f/a", "f/b"]
 
 
-def test_an_opening_found_ended_is_not_read_again_when_no_answer_or_error_follows():
+def test_an_opening_found_ended_is_read_again_by_each_call_until_an_answer_or_error_follows():
+    # named test_an_opening_found_ended_is_not_read_again_when_no_answer_or_error_follows until v1.840 (row HEALTH1c):
+    # from v1.840 the read that finds the opening ended takes the model's trial, and a call that raises before its
+    # trial answers gives the trial back with the ended end held, so the next call's read finds it ended again
     def bug(messages):
         raise KeyError("bug")
 
@@ -253,15 +263,13 @@ def test_an_opening_found_ended_is_not_read_again_when_no_answer_or_error_follow
     executor, provider, log, clock = _executor(script, open_after_errors=1, open_for_s=10)
     executor.call("o", MESSAGES)
     clock.now = 10.0
-    script["f/a"] = bug  # a bug counts nothing and clears nothing, so only the drop at the read ends the opening
-    reads = clock.reads
-    with pytest.raises(KeyError):
-        executor.call("o", MESSAGES)
-    assert clock.reads - reads == 2  # the read that finds the opening ended, then the call's start
-    reads = clock.reads
-    with pytest.raises(KeyError):
-        executor.call("o", MESSAGES)
-    assert clock.reads - reads == 1  # the call's start alone: the opening was dropped
+    script["f/a"] = bug  # a bug counts nothing and answers no trial
+    for _ in range(2):
+        reads = clock.reads
+        with pytest.raises(KeyError):
+            executor.call("o", MESSAGES)
+        assert clock.reads - reads == 2  # the read that finds the opening ended and takes the trial, then the start
+        assert executor._trials == {} and executor._health["f/a"] == [1, 10.0]
 
 
 # --- what a call raises and records ----------------------------------------------------------------------------
@@ -386,13 +394,13 @@ def test_the_spec_changelog_and_status_lines_hold_v1_836():
     assert ("| `health_moves` | array | a `.call`'s, a `.call_delegated` hand-off's or a `.call_workflow` step's "
             "attempt records once a health rule has skipped one of its entries | v1.836 |") in design
     status = next(line for line in design.splitlines() if line.startswith("Status: "))
-    assert status.startswith("Status: v1.839, 2026-12-06 (v1.839, ")
+    assert status.startswith("Status: v1.840, 2026-12-06 (v1.840, ")
     assert "(row T107); v1.836, spec, code and tests: `Executor` takes `open_after_errors` and `open_for_s`" in status
     changelog = CHANGELOG.read_text(encoding="utf-8").splitlines()
     # from v1.837 (row T107) the v1.836 line is one further from the end, and v1.837's clause leads the Status line;
     # from v1.838 (row T108) one further again, and v1.838's leads
-    assert changelog[-4].startswith("- v1.836 (2026-12-06): spec, code and tests (7, 8.1, row HEALTH1, part HEALTH1a). ")
-    assert len(changelog[-4].encode("utf-8")) <= 600
+    assert changelog[-5].startswith("- v1.836 (2026-12-06): spec, code and tests (7, 8.1, row HEALTH1, part HEALTH1a). ")
+    assert len(changelog[-5].encode("utf-8")) <= 600
 
 
 # --- v1.837 (row T107, review iter-741 should-fix 1 to 3, nits 1 to 7) ----------------------------------------------
@@ -619,20 +627,20 @@ def test_design_7_states_v1_837_in_the_v1_836_bullet_and_a_sub_bullet_after_it()
 
 def test_the_changelog_and_status_lines_hold_v1_837():
     changelog = CHANGELOG.read_text(encoding="utf-8").splitlines()
-    assert changelog[-3].startswith("- v1.837 (2026-12-06): spec, code and tests (7, row T107, review iter-741 "
+    assert changelog[-4].startswith("- v1.837 (2026-12-06): spec, code and tests (7, row T107, review iter-741 "
                                     "should-fix 1 to 3, nits 1 to 7). An error never shortens an opening ")
-    assert changelog[-3].isascii() and len(changelog[-3].encode("utf-8")) <= 600
+    assert changelog[-4].isascii() and len(changelog[-4].encode("utf-8")) <= 600
     assert sum(line.startswith("- v1.837 ") for line in changelog) == 1
     status = next(line for line in DESIGN.read_text(encoding="utf-8").splitlines() if line.startswith("Status: "))
-    assert status.startswith("Status: v1.839, 2026-12-06 (v1.839, ")
+    assert status.startswith("Status: v1.840, 2026-12-06 (v1.840, ")
     # from v1.838 (row T108, review iter-742 should-fix 1) its CHANGELOG line and Status clause keep DESIGN 7's
     # qualifier: a call that ends in `AllModelsFailed` carries a skip after its last record on the exception
     assert ("v1.837, spec, code and tests: an error never shortens a model's opening, the `Executor` docstring names "
             "the health table, and DESIGN 7 says a shadow's record never carries `health_moves` and a skip after a "
             "call's last record is on no record and on no exception but `AllModelsFailed` (row T107); ") in status
     assert ("a skip after a call's last record is on no record and on no exception but `AllModelsFailed`, and an "
-            "opening found ended is no longer skipped. ") in changelog[-3]
-    assert "is on none" not in status and "is on no record or exception" not in changelog[-3]
+            "opening found ended is no longer skipped. ") in changelog[-4]
+    assert "is on none" not in status and "is on no record or exception" not in changelog[-4]
 
 
 # --- v1.838 (row T108, review iter-742 should-fix 1 and 2, nits 1 to 3) ---------------------------------------------
@@ -664,9 +672,9 @@ def test_design_7_states_v1_838_in_the_v1_837_sub_bullet_which_still_ends_7():
 
 def test_the_changelog_and_status_lines_hold_v1_838():
     changelog = CHANGELOG.read_text(encoding="utf-8").splitlines()
-    assert changelog[-2].startswith("- v1.838 (2026-12-06): docs and tests (7, row T108, review iter-742 should-fix 1 "
+    assert changelog[-3].startswith("- v1.838 (2026-12-06): docs and tests (7, row T108, review iter-742 should-fix 1 "
                                     "and 2, nits 1 to 3). The v1.837 CHANGELOG line and Status clause say a skip ")
-    assert changelog[-2].isascii() and len(changelog[-2].encode("utf-8")) <= 600
+    assert changelog[-3].isascii() and len(changelog[-3].encode("utf-8")) <= 600
     assert sum(line.startswith("- v1.838 ") for line in changelog) == 1
     status = next(line for line in DESIGN.read_text(encoding="utf-8").splitlines() if line.startswith("Status: "))
     # from v1.839 (row HEALTH1b) v1.839's clause leads the Status line and v1.838's comes second
@@ -966,26 +974,255 @@ def test_design_7_states_v1_839_at_the_end_of_the_v1_837_sub_bullet_and_8_1_name
                   "v1.837's never-shortens test moved onto a procedure handle's second call, as a shadow on an open "
                   "model is now shed, "):
         assert v1839.count(words) == 1, words
-    assert v1839.endswith(" and without a rule each called as before.")
+    # from v1.840 (row HEALTH1c) v1.840's sentences follow v1.839's, so 7 keeps its line count
+    assert v1839.count(" and without a rule each called as before. v1.840 one trial at a time (row HEALTH1, part "
+                       "HEALTH1c): ") == 1
     [eight] = [line for line in lines if line.startswith("- v1.836 `health_moves` (array), right after any ")]
-    assert eight.endswith("; with no skip the key is absent, so a record keeps its v1.835 bytes. From 7 v1.839 a move "
-                          "may be a cascade leg's or a procedure handle call's, `entry` the cascade's or procedure's "
-                          "route ID and `model` the leg's or the procedure's model.")
+    assert eight.count("; with no skip the key is absent, so a record keeps its v1.835 bytes. From 7 v1.839 a move "
+                       "may be a cascade leg's or a procedure handle call's, `entry` the cascade's or procedure's "
+                       "route ID and `model` the leg's or the procedure's model. ") == 1
     for line in (bullet, sub):
         assert line.isascii() and len(line.encode("utf-8")) <= 6_000
 
 
 def test_the_changelog_status_and_docstrings_hold_v1_839():
     changelog = CHANGELOG.read_text(encoding="utf-8").splitlines()
-    assert changelog[-1].startswith("- v1.839 (2026-12-06): spec, code and tests (7, 8.1, row HEALTH1, part HEALTH1b). "
+    assert changelog[-2].startswith("- v1.839 (2026-12-06): spec, code and tests (7, 8.1, row HEALTH1, part HEALTH1b). "
                                     "Under a health rule an open cheap leg of a cascade hands up, an open strong leg "
                                     "ends its entry, ")
-    assert changelog[-1].endswith(" Without the rule no byte changes.")
-    assert changelog[-1].isascii() and len(changelog[-1].encode("utf-8")) <= 600
+    assert changelog[-2].endswith(" Without the rule no byte changes.")
+    assert changelog[-2].isascii() and len(changelog[-2].encode("utf-8")) <= 600
     assert sum(line.startswith("- v1.839 ") for line in changelog) == 1
     status = next(line for line in DESIGN.read_text(encoding="utf-8").splitlines() if line.startswith("Status: "))
-    assert status.startswith("Status: v1.839, 2026-12-06 (v1.839, spec, code and tests: under a health rule an open "
-                             "cheap leg of a cascade hands up, an open strong leg ends its entry, a procedure handle's "
-                             "call on an open model raises a `ProviderError` into `fn` and a shadow on an open model "
-                             "is shed, each with no provider call (row HEALTH1b); v1.838, ")
+    # from v1.840 (row HEALTH1c) v1.840's clause leads the Status line and v1.839's comes second
+    assert status.startswith("Status: v1.840, 2026-12-06 (v1.840, ")
+    assert status.count("(row HEALTH1c); v1.839, spec, code and tests: under a health rule an open cheap leg of a "
+                        "cascade hands up, an open strong leg ends its entry, a procedure handle's call on an open "
+                        "model raises a `ProviderError` into `fn` and a shadow on an open model is shed, each with no "
+                        "provider call (row HEALTH1b); v1.838, ") == 1
     assert "DESIGN 7 v1.839" in Executor.__doc__ and "DESIGN 7 v1.839" in Executor.call.__doc__
+
+
+# --- v1.840 (row HEALTH1, part HEALTH1c): one trial at a time once an opening ends ------------------------------
+
+def _open_f_a():
+    # f/a's error opens it until 10.0 on the fake clock, and f/b answers
+    script = {"f/a": _down, "f/b": _ok, "f/c": _ok}
+    executor, provider, log, clock = _executor(script, open_after_errors=1, open_for_s=10)
+    assert executor.call("o", MESSAGES).model == "f/b"
+    del provider.calls[:]
+    del log.records[:]
+    return executor, provider, log, clock, script
+
+
+def test_threads_that_find_an_opening_ended_make_one_trial_and_the_others_skip_the_model():
+    executor, provider, log, clock, script = _open_f_a()
+    clock.now = 10.0  # the opening has ended
+    n, release, answered, others = 8, threading.Event(), threading.Condition(), []
+
+    def trial(messages):  # the one trial of f/a waits until every other caller has answered
+        release.wait(5)
+        return Completion("trial", 1000, 200)
+
+    def other(messages):
+        with answered:
+            others.append(1)
+            answered.notify_all()
+        return Completion("ok", 1000, 200)
+
+    script["f/a"], script["f/b"] = trial, other
+    results, errors = [], []
+
+    def caller():
+        try:
+            results.append(executor.call("o", MESSAGES))
+        except Exception as exc:  # reported by the assertions below
+            errors.append(exc)
+
+    threads = [threading.Thread(target=caller) for _ in range(n)]
+    for thread in threads:
+        thread.start()
+    with answered:
+        answered.wait_for(lambda: len(others) == n - 1, timeout=5)
+    release.set()
+    for thread in threads:
+        thread.join(10)
+    assert errors == [] and not any(thread.is_alive() for thread in threads)
+    assert sorted(_called(provider)) == ["f/a"] + ["f/b"] * (n - 1)
+    assert sorted(result.text for result in results) == ["ok"] * (n - 1) + ["trial"]
+    skipped = [record for record in log.records if record["model"] == "f/b"]
+    assert len(skipped) == n - 1
+    assert all(record["health_moves"] == [{"entry": "f/a", "model": "f/a", "until": None}] for record in skipped)
+    [tried] = [record for record in log.records if record["model"] == "f/a"]
+    assert tried["outcome"] == "ok" and "health_moves" not in tried
+    assert "f/a" not in executor._health and executor._trials == {}  # the trial's completion closed f/a
+    del provider.calls[:]
+    script["f/a"] = _ok
+    reads = clock.reads
+    assert executor.call("o", MESSAGES).model == "f/a"
+    assert clock.reads - reads == 2  # no opening held: f/a's two latency reads alone
+
+
+def test_a_call_made_while_another_holds_the_trial_skips_the_model_and_the_trials_error_opens_it_again():
+    executor, provider, log, clock, script = _open_f_a()
+    clock.now = 10.0
+    inner, depth = [], []
+
+    def trial(messages):  # the outer call's trial of f/a: a call made in it meets the trial held
+        if depth:  # only where a nested call reaches f/a too
+            raise ProviderError("nested")
+        depth.append(1)
+        inner.append(executor.call("o", MESSAGES))
+        raise ProviderError("still down")
+
+    script["f/a"] = trial
+    assert executor.call("o", MESSAGES).model == "f/b"
+    assert [result.model for result in inner] == ["f/b"]
+    assert _called(provider) == ["f/a", "f/b", "f/b"]
+    nested, tried, fallback = log.records  # the nested call's record is written inside the trial
+    assert (nested["model"], nested["health_moves"]) == ("f/b", [{"entry": "f/a", "model": "f/a", "until": None}])
+    assert (tried["model"], tried["outcome"], "health_moves" in tried) == ("f/a", "error", False)
+    assert (fallback["model"], "health_moves" in fallback) == ("f/b", False)
+    assert executor._health["f/a"] == [2, 20.0] and executor._trials == {}  # the trial's error opened it from 10.0
+    del provider.calls[:]
+    del log.records[:]
+    clock.now = 19.0
+    assert executor.call("o", MESSAGES).model == "f/b"
+    assert _called(provider) == ["f/b"]
+    assert log.records[0]["health_moves"] == [{"entry": "f/a", "model": "f/a", "until": 20.0}]
+
+
+def test_a_call_that_answers_before_it_reaches_its_trial_gives_the_trial_back():
+    script = {"f/a": _ok, "f/b": _down, "f/c": _ok}
+    executor, provider, log, clock = _executor(script, open_after_errors=1, open_for_s=10)
+    assert executor.call("o", MESSAGES, exclude_models=["f/a"]).model == "f/c"  # f/b's error opens it until 10.0
+    clock.now = 10.0
+    del provider.calls[:]
+    reads = clock.reads
+    assert executor.call("o", MESSAGES).model == "f/a"  # its read takes f/b's trial; f/a answers first
+    assert clock.reads - reads == 3  # the read, then f/a's two latency reads
+    assert executor._trials == {} and executor._health["f/b"] == [1, 10.0]
+    script["f/a"], script["f/b"] = _down, _ok
+    assert executor.call("o", MESSAGES).model == "f/b"  # the next read takes the trial given back
+    assert _called(provider) == ["f/a", "f/a", "f/b"]
+    assert "f/b" not in executor._health and executor._trials == {}
+
+
+def test_a_handle_call_on_a_model_whose_trial_another_call_holds_raises_into_fn_with_a_null_until():
+    caught = []
+
+    def fn(value, call):
+        try:
+            return ProcedureResult(call(SMALL))
+        except ProviderError as exc:
+            caught.append(exc)
+            return ProcedureResult("shaped without the model")
+
+    procedures = [_proc(fn, max_model_calls=1)]
+    executor, provider, log, clock = _executor({"f/m": _down, "f/b": _ok}, router=procedure_router(),
+                                               open_after_errors=1, open_for_s=10)
+    _procedure_call(executor, procedures)  # the handle call's error opens f/m until 10.0
+    clock.now = 10.0
+    holder = object()
+    executor._trials["f/m"] = holder  # another call holds f/m's trial
+    del provider.calls[:]
+    del log.records[:]
+    result = _procedure_call(executor, procedures)
+    assert (result.model, result.text, provider.calls) == (PID, "shaped without the model", [])
+    assert type(caught[1]) is ProviderError and (caught[1].status, caught[1].retry_after) == (None, None)
+    assert str(caught[1]) == "model 'f/m' has a trial in another call: no provider call"
+    [record] = log.records
+    assert record["health_moves"] == [{"entry": PID, "model": "f/m", "until": None}]
+    assert executor._trials == {"f/m": holder}  # a call gives back only a trial it took
+
+
+def test_a_cascade_leg_whose_trial_another_call_holds_hands_up_with_a_null_until():
+    executor, provider, log, clock = _executor({"f/c": _down, "f/s": _ok, "f/p": _ok}, router=cascade_router(),
+                                               open_after_errors=1, open_for_s=10)
+    assert _cascade_call(executor, False).model == "f/s"  # f/c's error as the cheap leg opens it until 10.0
+    clock.now = 10.0
+    executor._trials["f/c"] = object()
+    del provider.calls[:]
+    del log.records[:]
+    assert _cascade_call(executor, True).model == "f/s"
+    assert _called(provider) == ["f/s"]
+    [record] = log.records
+    assert record["health_moves"] == [{"entry": CID, "model": "f/c", "until": None}]
+
+
+def test_a_shadow_meets_a_trial_another_call_holds_as_open_and_gives_back_one_it_takes():
+    def bug(messages):
+        raise KeyError("bug")
+
+    script = {"f/a": _ok, "f/b": _ok, "f/c": _down}
+    executor, provider, log, clock = _executor(script, open_after_errors=1, open_for_s=10)
+    with pytest.raises(AllModelsFailed):
+        executor.call("o", MESSAGES, exclude_models=["f/a", "f/b"])  # f/c's error opens it until 10.0
+    clock.now = 10.0
+    holder = object()
+    executor._trials["f/c"] = holder  # another call holds f/c's trial
+    del provider.calls[:]
+    del log.records[:]
+    assert executor.call("s", MESSAGES).model == "f/a"
+    assert _called(provider) == ["f/a"] and len(log.records) == 1  # the shadow is shed: no call, no record
+    assert executor._trials == {"f/c": holder}
+    del executor._trials["f/c"]
+    script["f/c"] = bug  # a bug answers no trial, so the shadow gives back the trial it took
+    with pytest.raises(KeyError):
+        executor.call("s", MESSAGES)
+    assert _called(provider) == ["f/a", "f/a", "f/c"]
+    assert executor._trials == {} and executor._health["f/c"] == [1, 10.0]
+
+
+def test_design_7_states_v1_840_at_the_end_of_the_v1_837_sub_bullet_and_8_1_names_the_null_until():
+    lines = DESIGN.read_text(encoding="utf-8").splitlines()
+    [at] = [n for n, line in enumerate(lines)
+            if line.startswith("- v1.836 a model whose provider calls keep failing is skipped for a time ")]
+    bullet, sub = lines[at], lines[at + 1]
+    assert lines[at + 2].startswith("## 8. ")  # 7 keeps its line count: v1.840 ends the v1.837 sub-bullet
+    for words in ("an opening found ended at the read is dropped (held for one trial from v1.840), the model's run "
+                  "kept, so the entry is no longer skipped (v1.837), ",
+                  "under threads every call that starts after an opening ends and before its trial answers may try "
+                  "the model until v1.840 (row HEALTH1c); "):
+        assert bullet.count(words) == 1, words
+    v1840 = sub[sub.index(" v1.840 one trial at a time (row HEALTH1, part HEALTH1c): "):]
+    for words in ("a route loop's or a shadow's read that finds a model's opening ended takes the model's trial "
+                  "unless another call holds it, and while one holds it every other read skips the model as open, ",
+                  "the move's `until` null and a handle call's message `model '<id>' has a trial in another call: no "
+                  "provider call`. ",
+                  "The ended end is held until a provider call on the model answers, whichever call made it: a "
+                  "completion closes the model and a `ProviderError` opens it again. ",
+                  "A call that ends with its trial unanswered, having answered before it reached the model or raised, "
+                  "gives the trial back, so the next read takes it. ",
+                  "Without a rule every byte is as at v1.839. "):
+        assert v1840.count(words) == 1, words
+    assert v1840.endswith(" Tests: threads making one trial, a nested call's skip, a trial given back, the null "
+                          "`until`.")
+    [eight] = [line for line in lines if line.startswith("- v1.836 `health_moves` (array), right after any ")]
+    assert eight.endswith(" From 7 v1.840 `until` is null when the model's opening has ended and another call holds "
+                          "its trial.")
+    for line in (bullet, sub):
+        assert line.isascii() and len(line.encode("utf-8")) <= 6_000
+
+
+def test_the_changelog_status_and_docstrings_hold_v1_840():
+    changelog = CHANGELOG.read_text(encoding="utf-8").splitlines()
+    assert changelog[-1].startswith("- v1.840 (2026-12-06): spec, code and tests (7, 8.1, row HEALTH1, part HEALTH1c). "
+                                    "Under a health rule the first route loop or shadow to find a model's opening "
+                                    "ended takes its one trial, ")
+    assert changelog[-1].endswith(" Without the rule no byte changes.")
+    assert changelog[-1].isascii() and len(changelog[-1].encode("utf-8")) <= 600
+    assert sum(line.startswith("- v1.840 ") for line in changelog) == 1
+    status = next(line for line in DESIGN.read_text(encoding="utf-8").splitlines() if line.startswith("Status: "))
+    assert status.startswith("Status: v1.840, 2026-12-06 (v1.840, spec, code and tests: under a health rule the first "
+                             "read to find a model's opening ended takes its one trial, and other reads skip the model "
+                             "until a provider call on it answers or the taking call ends (row HEALTH1c); v1.839, ")
+    assert status.endswith("(row HEALTH1a); earlier versions are in CHANGELOG.md)") and status.count("; v1.") == 4
+    assert "; v1.835, " not in status
+    doc = " ".join(Executor.__doc__.split())
+    assert ("From v1.840 the first read to find a model's opening ended takes its one trial, and other reads skip it "
+            "until a provider call on it answers or the taking call ends (DESIGN 7 v1.840).") in doc
+    assert ("its opening, kept under a lock of its own that a route loop holds while it reads ``clock`` (DESIGN 7 "
+            "v1.837), and the trial a call holds of a model whose opening ended, under the same lock (DESIGN 7 "
+            "v1.840)") in doc
+    assert "DESIGN 7 v1.840" in Executor.call.__doc__
