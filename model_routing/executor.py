@@ -189,13 +189,16 @@ class Executor:
     first call at or after the end tries it, a completion closing it and an error opening it again; an invalid
     output is no provider error (DESIGN 7 v1.836). From v1.839 an open cheap leg of a cascade hands up, an open
     strong leg ends its entry, a procedure handle's call on an open model raises a ``ProviderError`` into ``fn``
-    and a shadow on an open model is shed, each with no provider call (DESIGN 7 v1.839).
+    and a shadow on an open model is shed, each with no provider call (DESIGN 7 v1.839). From v1.840 the first read
+    to find a model's opening ended takes its one trial, and other reads skip it until a provider call on it answers
+    or the loop that took it ends (DESIGN 7 v1.840).
 
     One executor, with its router, a :class:`Monitor` and a :class:`BudgetLedger`, may serve many
     threads at once: a call keeps its state in its own locals and sets no attribute of the executor
     or its router, except a session's last attempt, kept under a lock (DESIGN 7 v1.697), and under a health rule
     each model's run of provider errors and its opening, kept under a lock of its own that a route loop holds while
-    it reads ``clock`` (DESIGN 7 v1.837). The provider, an injected ``clock``, ``now``, ``id_factory`` or ``random``, a
+    it reads ``clock`` (DESIGN 7 v1.837), and the trial a call holds of a model whose opening ended, under the same
+    lock (DESIGN 7 v1.840). The provider, an injected ``clock``, ``now``, ``id_factory`` or ``random``, a
     ``monitor`` that is no :class:`Monitor`, ``validate``, the ``signals`` callables and a
     procedure's ``fn``, and a change to the router's registry, tasks, stats or priors while calls
     run are the caller's to guard (DESIGN 7 v1.616, review iter-467 nit 1).
@@ -248,6 +251,8 @@ class Executor:
         # DESIGN 7 v1.836: each model's run of provider errors and the clock time its opening ends, or None
         self._health: Dict[str, List] = {}
         self._health_lock = threading.Lock()
+        # DESIGN 7 v1.840: the token of the read holding each model's trial once its opening ended, under that lock
+        self._trials: Dict[str, object] = {}
         # DESIGN 7 v1.597: a strict budget reads each call's billing bound
         self._strict = ledger is not None and any(budget.strict for budget in ledger.budgets)
 
@@ -320,7 +325,9 @@ class Executor:
         skipped with no provider call, each skip in ``health_moves`` on the call's later records and on the
         ``AllModelsFailed`` it may raise (DESIGN 7 v1.836); from v1.839 a cascade's open cheap leg hands up and its
         open strong leg ends the entry, a procedure handle's call on an open model raises a ``ProviderError`` into
-        ``fn``, each skip a move too, and a shadow on an open model is shed (DESIGN 7 v1.839).
+        ``fn``, each skip a move too, and a shadow on an open model is shed (DESIGN 7 v1.839). From v1.840 one read at
+        a time takes the trial of a model whose opening ended, the others skipping it, their moves' ``until`` None
+        (DESIGN 7 v1.840).
         """
         _check_pin(pin_route, allow_below_bar)  # DESIGN 7 v1.639: before select, any ID or call
         if pinned_by is not None and (not isinstance(pinned_by, str) or not pinned_by):
@@ -1059,32 +1066,53 @@ class Executor:
                     refused.append(fields)
 
             scope = (task_name, tags, None if size is None else size[0], out, None, note)
-        if self.open_after_errors is not None and self._open_models((model_id,)):
+        token, taken = object(), []  # DESIGN 7 v1.840: the shadow's read takes a trial as a route loop's does
+        if self.open_after_errors is not None and self._open_models((model_id,), token, taken):
             return  # DESIGN 7 v1.839: shed when its model is open, before its reservation, as a refusal sheds it
-        if self.rate_limiter is not None:  # DESIGN 7 v1.792: as batch, before its hold; shed when refused
-            try:
-                self.rate_limiter.reserve(model_id, _bound(task, decision, messages, size), batch=True)
-            except RateLimited:
-                return
         try:
-            attempt, completion, _ = self._attempt(model_id, messages, task, registry, scope)
-        except BudgetExceeded:
-            if refused:
-                return
-            raise
-        attempt, _ = self._checked(attempt, completion, validate)
-        if self.monitor is not None:
-            self.monitor.record(self._record(call_id, decision, registry, 0, True, attempt, tags,
-                                             size, model_id, pair=pair, policy_label=policy_label))
+            if self.rate_limiter is not None:  # DESIGN 7 v1.792: as batch, before its hold; shed when refused
+                try:
+                    self.rate_limiter.reserve(model_id, _bound(task, decision, messages, size), batch=True)
+                except RateLimited:
+                    return
+            try:
+                attempt, completion, _ = self._attempt(model_id, messages, task, registry, scope)
+            except BudgetExceeded:
+                if refused:
+                    return
+                raise
+            attempt, _ = self._checked(attempt, completion, validate)
+            if self.monitor is not None:
+                self.monitor.record(self._record(call_id, decision, registry, 0, True, attempt, tags,
+                                                 size, model_id, pair=pair, policy_label=policy_label))
+        finally:
+            if taken:  # DESIGN 7 v1.840: a trial no provider call answered goes back
+                self._give_back(taken, token)
 
     def _entries(self, task_name, decision, messages, validate, cascades, signals, procedures,
                  task, registry, call_id, order, attempts, log, scope, moves,
                  answered: Optional[List[str]] = None, throttle=None, refused=None,
                  health: Optional[List[dict]] = None) -> CallResult:
+        # DESIGN 7 v1.836 and v1.839: the route's models open at one clock read, each with its opening's end;
+        # v1.840: and the trial of each one found ended that no other read holds, taken under this loop's token
+        token, taken = object(), []
+        opened = {} if health is None else self._open_models(_route_models(order, cascades, procedures), token,
+                                                             taken)
+        try:
+            return self._route_loop(task_name, decision, messages, validate, cascades, signals, procedures, task,
+                                    registry, call_id, order, attempts, log, scope, moves, answered, throttle,
+                                    refused, health, opened)
+        finally:
+            if taken:  # DESIGN 7 v1.840: a trial this loop took and no provider call answered goes back
+                self._give_back(taken, token)
+
+    def _route_loop(self, task_name, decision, messages, validate, cascades, signals, procedures, task,
+                    registry, call_id, order, attempts, log, scope, moves, answered, throttle, refused,
+                    health, opened) -> CallResult:
+        """The route loop of :meth:`_entries` over ``opened``, the route's open models at its read (DESIGN 7
+        v1.836, v1.839; from v1.840 an ended opening whose trial another read holds maps to None)."""
         moving = None  # DESIGN 7 v1.596: the last downgrade refusal while the call is moving
         limited = None  # DESIGN 7 v1.792: the rate limiter's refusal of the last entry tried, or None
-        # DESIGN 7 v1.836 and v1.839: the route's models open at one clock read, each with its opening's end
-        opened = self._open_models(_route_models(order, cascades, procedures)) if health is not None else {}
         skips = _skipped(order, cascades, procedures, opened)
         final = max((i for i, entry in enumerate(order) if entry not in skips), default=-1)
         for position, entry in enumerate(order):
@@ -1149,20 +1177,35 @@ class Executor:
         failed.health_moves = tuple(dict(move) for move in health or ())
         raise failed
 
-    def _open_models(self, models) -> Dict[str, float]:
+    def _open_models(self, models, token, taken) -> Dict[str, Optional[float]]:
         """Each of ``models`` that is open at one clock read, read only when one of them holds an opening, with the
-        clock time that opening ends; an opening found ended is dropped, its run kept, so the model's next error
-        opens it again (DESIGN 7 v1.836; from v1.839 a route's cascade legs and procedure models, and a shadow's)."""
+        clock time that opening ends (DESIGN 7 v1.836; from v1.839 a route's cascade legs and procedure models, and a
+        shadow's). From v1.840 an opening found ended is held for one trial, its run kept: a read that finds no other
+        read's trial of the model takes it under ``token`` and appends the model to ``taken``, leaving it out, so the
+        caller tries it; one that finds another's maps the model to None, so the caller skips it (DESIGN 7 v1.840)."""
         with self._health_lock:
             ends = {model: self._health[model][1] for model in models
                     if model in self._health and self._health[model][1] is not None}
             if not ends:
                 return {}
             now = self.clock()
+            opened: Dict[str, Optional[float]] = {}
             for model, until in ends.items():
-                if not now < until:
-                    self._health[model][1] = None
-        return {model: until for model, until in ends.items() if now < until}
+                if now < until:
+                    opened[model] = until
+                elif self._trials.setdefault(model, token) is token:  # DESIGN 7 v1.840: this read takes the trial
+                    taken.append(model)
+                else:  # DESIGN 7 v1.840: another read's trial of the model has not answered
+                    opened[model] = None
+        return opened
+
+    def _give_back(self, taken, token) -> None:
+        """Each trial of ``taken`` still held under ``token``, which no provider call answered, given back with its
+        ended end held, so the next read takes it (DESIGN 7 v1.840)."""
+        with self._health_lock:
+            for model in taken:
+                if self._trials.get(model) is token:
+                    del self._trials[model]
 
     def _health_error(self, model_id: str, at: float) -> None:
         """One more provider error in ``model_id``'s run; at the count it opens the model until ``at`` plus
@@ -1170,6 +1213,7 @@ class Executor:
         with self._health_lock:
             state = self._health.setdefault(model_id, [0, None])
             state[0] += 1
+            self._trials.pop(model_id, None)  # DESIGN 7 v1.840: an error answers any trial, whichever call made it
             if state[0] >= self.open_after_errors:
                 end = at + self.open_for_s  # DESIGN 7 v1.837: the later end, as RateLimiter.close keeps it
                 state[1] = end if state[1] is None else max(state[1], end)
@@ -1178,6 +1222,7 @@ class Executor:
         """A completion ends ``model_id``'s run and any opening (DESIGN 7 v1.836)."""
         with self._health_lock:
             self._health.pop(model_id, None)
+            self._trials.pop(model_id, None)  # DESIGN 7 v1.840: and any trial, whichever call made it
 
     def _entry(self, entry, cascades, signals, messages, task, registry, scope, validate, log,
                last, call_id, attempts, decision, throttle=None, opened=None, health=None):
@@ -1303,6 +1348,8 @@ class Executor:
             if opened and proc.model in opened:  # DESIGN 7 v1.839: before its reservation, as a plain skip is
                 until = opened[proc.model]
                 health.append({"entry": proc.id, "model": proc.model, "until": until})
+                if until is None:  # DESIGN 7 v1.840: another call holds the model's trial
+                    raise ProviderError(f"model {proc.model!r} has a trial in another call: no provider call")
                 raise ProviderError(f"model {proc.model!r} is open until {until!r}: no provider call")
             if throttle is not None:  # DESIGN 7 v1.795: at this call's own bound, before its hold and call
                 refused = self._reserve(proc.id, proc.model, throttle,

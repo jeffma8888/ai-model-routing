@@ -27,9 +27,11 @@ the open model, and the document and docstring tests.
 
 From v1.840 (row HEALTH1, part HEALTH1c) an opening found ended is held for one trial: the first read to find it ended
 takes the model's trial and every other read skips the model as open, its move's `until` null, until a provider call on
-the model answers or the taking call ends and gives the trial back. The v1.840 red commit fails the thread test, the
-nested call's skip, each give-back test and the document and docstring tests on v1.839, which drops an ended opening at
-the first read and keeps no trial.
+the model answers or the route loop or shadow that took it ends and gives the trial back. The v1.840 red commit fails
+the thread test, the nested call's skip, each give-back test and the document and docstring tests on v1.839, which
+drops an ended opening at the first read and keeps no trial; the green commit adds the tests of another call's
+provider call answering a trial and of a give-back keyed by its loop's token, and restates "the taking call" as the
+loop that took it.
 """
 
 import inspect
@@ -1174,6 +1176,56 @@ def test_a_shadow_meets_a_trial_another_call_holds_as_open_and_gives_back_one_it
     assert executor._trials == {} and executor._health["f/c"] == [1, 10.0]
 
 
+@pytest.mark.parametrize("answer", ["completion", "error"])
+def test_another_calls_provider_call_answers_a_trial_whichever_call_made_it(answer):
+    # a procedure's route loop read f/m with no opening held, so its second handle call reaches the provider while
+    # another read holds f/m's trial: a completion closes f/m and an error opens it again, either one answering it
+    def second(messages):
+        if answer == "error":
+            raise ProviderError("outage")
+        return Completion("ok", 1000, 200)
+
+    def fn(value, call):
+        call(SMALL)
+        executor._health["f/m"] = [1, 5.0]  # f/m opened and its opening ended at 5.0
+        clock.now = 10.0
+        executor._trials["f/m"] = object()  # another read holds its trial
+        script["f/m"] = second
+        try:
+            call(SMALL)
+        except ProviderError:
+            pass
+        return ProcedureResult("done")
+
+    script = {"f/m": _ok, "f/b": _ok}
+    procedures = [_proc(fn, max_model_calls=2)]
+    executor, provider, log, clock = _executor(script, router=procedure_router(), open_after_errors=1, open_for_s=10)
+    assert _procedure_call(executor, procedures).model == PID
+    assert _called(provider) == ["f/m", "f/m"] and executor._trials == {}
+    if answer == "error":
+        assert executor._health["f/m"] == [2, 20.0]  # opened again from the error read at 10.0
+    else:
+        assert "f/m" not in executor._health
+
+
+def test_a_loop_gives_back_only_the_trial_it_still_holds():
+    # the loop takes f/a's trial at 10.0 and f/a's error answers it (opening it until 20.0); while f/b answers, another
+    # read holds a new trial of f/a, which the loop's give-back, keyed by its own token, leaves in place
+    executor, provider, log, clock, script = _open_f_a()
+    clock.now = 10.0
+    holder = object()
+
+    def fallback(messages):
+        assert executor._trials == {}  # f/a's error answered the loop's trial
+        executor._trials["f/a"] = holder
+        return Completion("ok", 1000, 200)
+
+    script["f/b"] = fallback
+    assert executor.call("o", MESSAGES).model == "f/b"
+    assert _called(provider) == ["f/a", "f/b"]
+    assert executor._trials == {"f/a": holder} and executor._health["f/a"] == [2, 20.0]
+
+
 def test_design_7_states_v1_840_at_the_end_of_the_v1_837_sub_bullet_and_8_1_names_the_null_until():
     lines = DESIGN.read_text(encoding="utf-8").splitlines()
     [at] = [n for n, line in enumerate(lines)
@@ -1187,17 +1239,18 @@ def test_design_7_states_v1_840_at_the_end_of_the_v1_837_sub_bullet_and_8_1_name
         assert bullet.count(words) == 1, words
     v1840 = sub[sub.index(" v1.840 one trial at a time (row HEALTH1, part HEALTH1c): "):]
     for words in ("a route loop's or a shadow's read that finds a model's opening ended takes the model's trial "
-                  "unless another call holds it, and while one holds it every other read skips the model as open, ",
+                  "unless another read holds it, and while one holds it every other read skips the model as open, ",
                   "the move's `until` null and a handle call's message `model '<id>' has a trial in another call: no "
                   "provider call`. ",
                   "The ended end is held until a provider call on the model answers, whichever call made it: a "
                   "completion closes the model and a `ProviderError` opens it again. ",
-                  "A call that ends with its trial unanswered, having answered before it reached the model or raised, "
-                  "gives the trial back, so the next read takes it. ",
+                  "A route loop or shadow that ends with its trial unanswered, having answered first or raised, "
+                  "gives the trial back, so the next read takes it, and one that reaches the model late holds other "
+                  "reads off it until then. ",
                   "Without a rule every byte is as at v1.839. "):
         assert v1840.count(words) == 1, words
-    assert v1840.endswith(" Tests: threads making one trial, a nested call's skip, a trial given back, the null "
-                          "`until`.")
+    assert v1840.endswith(" Tests: threads making one trial, a nested call's skip, a trial given back or answered "
+                          "by another call, the null `until`.")
     [eight] = [line for line in lines if line.startswith("- v1.836 `health_moves` (array), right after any ")]
     assert eight.endswith(" From 7 v1.840 `until` is null when the model's opening has ended and another call holds "
                           "its trial.")
@@ -1210,18 +1263,20 @@ def test_the_changelog_status_and_docstrings_hold_v1_840():
     assert changelog[-1].startswith("- v1.840 (2026-12-06): spec, code and tests (7, 8.1, row HEALTH1, part HEALTH1c). "
                                     "Under a health rule the first route loop or shadow to find a model's opening "
                                     "ended takes its one trial, ")
-    assert changelog[-1].endswith(" Without the rule no byte changes.")
+    assert changelog[-1].endswith(" or the loop that took it ends with the trial unanswered and gives it back. "
+                                  "Without the rule no byte changes.")
     assert changelog[-1].isascii() and len(changelog[-1].encode("utf-8")) <= 600
     assert sum(line.startswith("- v1.840 ") for line in changelog) == 1
     status = next(line for line in DESIGN.read_text(encoding="utf-8").splitlines() if line.startswith("Status: "))
     assert status.startswith("Status: v1.840, 2026-12-06 (v1.840, spec, code and tests: under a health rule the first "
                              "read to find a model's opening ended takes its one trial, and other reads skip the model "
-                             "until a provider call on it answers or the taking call ends (row HEALTH1c); v1.839, ")
+                             "until a provider call on it answers or the loop that took it ends (row HEALTH1c); "
+                             "v1.839, ")
     assert status.endswith("(row HEALTH1a); earlier versions are in CHANGELOG.md)") and status.count("; v1.") == 4
     assert "; v1.835, " not in status
     doc = " ".join(Executor.__doc__.split())
     assert ("From v1.840 the first read to find a model's opening ended takes its one trial, and other reads skip it "
-            "until a provider call on it answers or the taking call ends (DESIGN 7 v1.840).") in doc
+            "until a provider call on it answers or the loop that took it ends (DESIGN 7 v1.840).") in doc
     assert ("its opening, kept under a lock of its own that a route loop holds while it reads ``clock`` (DESIGN 7 "
             "v1.837), and the trial a call holds of a model whose opening ended, under the same lock (DESIGN 7 "
             "v1.840)") in doc
