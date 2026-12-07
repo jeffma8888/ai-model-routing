@@ -220,7 +220,8 @@ ON = (
 STEP_NAMES = [None, None, "Install", "Regenerate", "Compare"]
 # v1.842 (row CI40): `Regenerate` opens with the timer line, and each later line is `timed ` and one command, so
 # the step's log holds `seconds: <s> <command>` after each command (DESIGN 12.13 seconds bullet). STEP_SHELL is
-# GitHub's command for `shell: bash`, which runs the step's script file.
+# GitHub's command for `shell: bash`, `bash --noprofile --norc -eo pipefail {0}` with `{0}` the step's script file
+# (https://docs.github.com/en/actions/reference/workflows-and-actions/workflow-syntax, read 2026-12-06).
 TIMED = "timed "
 TIMER = 'timed() { local TIMEFORMAT="seconds: %R ${*//%/%%}" status=0; time "$@" || status=$?; return "$status"; }'
 TIMER_PROBLEM = "Regenerate does not open with the timer line"
@@ -2238,35 +2239,21 @@ def test_the_workflows_timer_prints_each_commands_seconds_and_keeps_its_output_a
 
 
 def test_design_12_13_states_the_timer_in_a_bullet_after_the_steps_one():
+    # review iter-747 must-fix 1: the bullet is short, so 12.13 stays at least 1,500 bytes under its cap
+    # (tests/test_design_budget.py); the Steps bullet keeps its words but `commands` for `lines`, and the Tests
+    # bullet only its count
     section = DESIGN.read_text(encoding="utf-8").split("\n### 12.13 ", 1)[1].split("\n### ", 1)[0].split("\n")
     [at] = [n for n, line in enumerate(section) if line.startswith("- Steps, in this order: ")]
-    assert ("`Regenerate` (one `run` block whose first line is the timer of the next bullet (v1.842) and whose other "
-            "lines are, in order, each behind `timed `, the README regenerate commands of ") in section[at]
-    bullet = section[at + 1]
-    assert bullet.startswith("- Seconds per command (v1.842, row CI40): the first `Regenerate` line defines the bash "
-                             "function `timed`, and each later line runs one command through it. ")
-    for phrase in ("`timed` runs its arguments under bash's `time` keyword with `TIMEFORMAT` set to `seconds: %R` and "
-                   "the command, a `%` in it doubled,",
-                   "so when the command ends the step's log holds `seconds: <s> <command>` on stderr, `<s>` the wall "
-                   "seconds to three decimals;",
-                   "a redirect on the line still takes the command's stdout alone, and `timed` returns the command's "
-                   "exit status,",
-                   f"under the step's shell, `{' '.join(STEP_SHELL)} {{0}}` for `shell: bash` "
-                   "(https://docs.github.com/en/actions/reference/workflows-and-actions/workflow-syntax, read "
-                   "2026-12-06), a failing command still ends the step with its status, after its seconds line.",
-                   "A slice that adds or changes `Regenerate` lines states their seconds from those lines of the first "
-                   "`evidence` run on them"):
-        assert bullet.count(phrase) == 1, phrase
-    assert bullet.isascii() and section[at + 2].startswith("- RouterBench is rerun (v1.832, row E28d; ")
+    assert ("`Regenerate` (one `run` block whose commands are, in order, the README regenerate commands of "
+            "`### RouterBench` (v1.832), ") in section[at]
+    assert section[at + 1] == (
+        "- Seconds per command (v1.842, row CI40): `Regenerate` opens with a line defining the bash function `timed`, "
+        "and each later line is `timed ` and one command, which prints `seconds: <s> <command>` to stderr when it "
+        "ends and keeps its output and exit status. A slice adding `Regenerate` lines states their seconds from it")
+    assert section[at + 2].startswith("- RouterBench is rerun (v1.832, row E28d; ")
     [tests] = [line for line in section if line.startswith("- Tests, in `tests/test_evidence_workflow.py` ")]
-    assert tests.count("and the `Compare` line rebuilt from their `--out` paths, the timer line and each command "
-                       "behind `timed ` (v1.842), with the workflow's timer line run under the step's shell to check a "
-                       "command's output, seconds line and failing status, ") == 1
-    assert tests.count(" on the `Compare` check alone and (v1.842) the three timer mutants (the timer line dropped, a "
-                       "command not behind it, a timer that drops a failing status) each on the one timer check it "
-                       "names. ") == 1
-    assert f"each of {len(MUTANTS)} broken workflows fails the check" in tests
-
+    assert f"and each of {len(MUTANTS)} broken workflows fails the check, the seventeen `Compare` mutants" in tests
+    assert "timed" not in tests and "timer" not in tests
 
 def test_the_changelog_ends_with_v1_842_and_the_status_line_leads_with_it():
     changelog = CHANGELOG.read_text(encoding="utf-8").splitlines()

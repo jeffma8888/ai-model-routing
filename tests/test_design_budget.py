@@ -1883,12 +1883,10 @@ def test_12_34_holds_the_repeated_line_bullet_of_12_13_and_12_13_a_pointer_in_it
         assert joined.count(words) == times, words
     workflow = (ROOT / ".github" / "workflows" / "evidence.yml").read_text(encoding="utf-8")
     assert workflow.count("# between them names one of its files except to read it (DESIGN.md 12.34).\n") == 1
-    # 12.13 was at least 1,500 bytes under its cap, 12.34 under the same cap, a workflow subsection. From v1.842
-    # (row CI40) the timer bullet spends part of that room, which 12.34's Purpose keeps for the rows that edit 12.13,
-    # so 12.13 is held to its cap.
+    # 12.13 is at least 1,500 bytes under its cap, 12.34 under the same cap, a workflow subsection.
     sizes = dict(measure(text)[1])
     assert CLASS["12.34"] == CLASS["12.13"] == "workflow"
-    assert sizes["12.13"] <= CAPS["workflow"] and sizes["12.34"] <= CAPS["workflow"]
+    assert sizes["12.13"] <= CAPS["workflow"] - 1_500 and sizes["12.34"] <= CAPS["workflow"]
     # No script, test, note, workflow, README or DESIGN.md line names the rule by its old place (CHANGELOG.md lines
     # are history and stay).
     files = [ROOT / "DESIGN.md", ROOT / "README.md"] + sorted((ROOT / ".github" / "workflows").glob("*.yml"))
