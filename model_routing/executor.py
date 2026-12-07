@@ -187,7 +187,9 @@ class Executor:
     model with no completion between open it for ``open_for_s`` seconds on ``clock``, in which a route loop skips
     it as a plain entry with no provider call, each skip in ``health_moves`` on the call's later records, and the
     first call at or after the end tries it, a completion closing it and an error opening it again; an invalid
-    output is no provider error (DESIGN 7 v1.836).
+    output is no provider error (DESIGN 7 v1.836). From v1.839 an open cheap leg of a cascade hands up, an open
+    strong leg ends its entry, a procedure handle's call on an open model raises a ``ProviderError`` into ``fn``
+    and a shadow on an open model is shed, each with no provider call (DESIGN 7 v1.839).
 
     One executor, with its router, a :class:`Monitor` and a :class:`BudgetLedger`, may serve many
     threads at once: a call keeps its state in its own locals and sets no attribute of the executor
@@ -316,7 +318,9 @@ class Executor:
         called in the limiter for its ``retry_after`` or the limiter's ``close_s``, capped at ``max_close_s``
         (DESIGN 7 v1.812). Under a health rule (``open_after_errors``) a plain route entry whose model is open is
         skipped with no provider call, each skip in ``health_moves`` on the call's later records and on the
-        ``AllModelsFailed`` it may raise (DESIGN 7 v1.836).
+        ``AllModelsFailed`` it may raise (DESIGN 7 v1.836); from v1.839 a cascade's open cheap leg hands up and its
+        open strong leg ends the entry, a procedure handle's call on an open model raises a ``ProviderError`` into
+        ``fn``, each skip a move too, and a shadow on an open model is shed (DESIGN 7 v1.839).
         """
         _check_pin(pin_route, allow_below_bar)  # DESIGN 7 v1.639: before select, any ID or call
         if pinned_by is not None and (not isinstance(pinned_by, str) or not pinned_by):
@@ -1055,6 +1059,8 @@ class Executor:
                     refused.append(fields)
 
             scope = (task_name, tags, None if size is None else size[0], out, None, note)
+        if self.open_after_errors is not None and self._open_models((model_id,)):
+            return  # DESIGN 7 v1.839: shed when its model is open, before its reservation, as a refusal sheds it
         if self.rate_limiter is not None:  # DESIGN 7 v1.792: as batch, before its hold; shed when refused
             try:
                 self.rate_limiter.reserve(model_id, _bound(task, decision, messages, size), batch=True)
@@ -1077,12 +1083,13 @@ class Executor:
                  health: Optional[List[dict]] = None) -> CallResult:
         moving = None  # DESIGN 7 v1.596: the last downgrade refusal while the call is moving
         limited = None  # DESIGN 7 v1.792: the rate limiter's refusal of the last entry tried, or None
-        # DESIGN 7 v1.836: the plain entries open at one clock read, each with its opening's end
-        skips = self._open_entries(order, cascades, procedures) if health is not None else {}
+        # DESIGN 7 v1.836 and v1.839: the route's models open at one clock read, each with its opening's end
+        opened = self._open_models(_route_models(order, cascades, procedures)) if health is not None else {}
+        skips = _skipped(order, cascades, procedures, opened)
         final = max((i for i, entry in enumerate(order) if entry not in skips), default=-1)
         for position, entry in enumerate(order):
             if entry in skips:  # DESIGN 7 v1.836: before the move and refusal checks, which it leaves as they are
-                health.append({"entry": entry, "model": entry, "until": skips[entry]})
+                health.extend(dict(move) for move in skips[entry])  # v1.839: a cascade's two open legs, in order
                 continue
             last = position == final
             if moving is not None:
@@ -1103,7 +1110,7 @@ class Executor:
                     continue
             if proc is not None:  # a downgrade refusal inside the run ends the call (7 v1.596)
                 text = self._procedure(proc, messages, task, registry, validate, log, last,
-                                       scope, decision, throttle)
+                                       scope, decision, throttle, opened, health)
                 if text is not None:
                     if answered is not None:  # DESIGN 7 v1.735: the entry that answered
                         answered.append(entry)
@@ -1111,7 +1118,8 @@ class Executor:
                 continue
             try:
                 result = self._entry(entry, cascades, signals, messages, task, registry, scope,
-                                     validate, log, last, call_id, attempts, decision, throttle)
+                                     validate, log, last, call_id, attempts, decision, throttle,
+                                     opened, health)
             except BudgetExceeded as exc:
                 if scope is None or not any(own is exc for own in scope[4]):
                     raise  # not this call's own downgrade refusal (review iter-444 must-fix 1)
@@ -1141,21 +1149,20 @@ class Executor:
         failed.health_moves = tuple(dict(move) for move in health or ())
         raise failed
 
-    def _open_entries(self, order, cascades, procedures) -> Dict[str, float]:
-        """Each plain entry of ``order`` whose model is open at one clock read, read only when one of them holds an
-        opening, with the clock time that opening ends; an opening found ended is dropped, its run kept, so the
-        model's next error opens it again (DESIGN 7 v1.836)."""
-        plain = [entry for entry in order if entry not in (cascades or {}) and entry not in (procedures or {})]
+    def _open_models(self, models) -> Dict[str, float]:
+        """Each of ``models`` that is open at one clock read, read only when one of them holds an opening, with the
+        clock time that opening ends; an opening found ended is dropped, its run kept, so the model's next error
+        opens it again (DESIGN 7 v1.836; from v1.839 a route's cascade legs and procedure models, and a shadow's)."""
         with self._health_lock:
-            ends = {entry: self._health[entry][1] for entry in plain
-                    if entry in self._health and self._health[entry][1] is not None}
+            ends = {model: self._health[model][1] for model in models
+                    if model in self._health and self._health[model][1] is not None}
             if not ends:
                 return {}
             now = self.clock()
-            for entry, until in ends.items():
+            for model, until in ends.items():
                 if not now < until:
-                    self._health[entry][1] = None
-        return {entry: until for entry, until in ends.items() if now < until}
+                    self._health[model][1] = None
+        return {model: until for model, until in ends.items() if now < until}
 
     def _health_error(self, model_id: str, at: float) -> None:
         """One more provider error in ``model_id``'s run; at the count it opens the model until ``at`` plus
@@ -1173,10 +1180,12 @@ class Executor:
             self._health.pop(model_id, None)
 
     def _entry(self, entry, cascades, signals, messages, task, registry, scope, validate, log,
-               last, call_id, attempts, decision, throttle=None):
+               last, call_id, attempts, decision, throttle=None, opened=None, health=None):
         """Run one plain or cascade route entry: its result, None to move on, or the rate limiter's
         refusal of the entry or of a cascade leg, its move appended, to move on with (DESIGN 7 v1.792
-        and v1.794)."""
+        and v1.794); under a health rule an open cheap leg hands up and an open strong leg ends the
+        entry, each skip appended to ``health`` (DESIGN 7 v1.839)."""
+        opened = opened or {}
         cascade = (cascades or {}).get(entry)
         if cascade is None:
             if throttle is not None:  # DESIGN 7 v1.792: before the ledger's hold and the call
@@ -1191,18 +1200,25 @@ class Executor:
             return None
         # DESIGN 7 v1.537: the cheap model first; a ProviderError or a truthy signal
         # hands the call up to a fresh call of the strong model on the same messages
-        if throttle is not None:  # DESIGN 7 v1.794: the cheap leg before the cheap call
-            refused = self._reserve(entry, cascade.cheap, throttle)
-            if refused is not None:
-                return refused
-        attempt, completion = self._run(cascade.cheap, messages, task, registry, scope)
-        if completion is not None and not signals[cascade.signal](completion.text):
-            attempt, text = self._checked(attempt, completion, validate)
-            log(attempt, text is not None or last, entry, cascade, False)
-            if text is not None:
-                return CallResult(call_id, text, cascade.cheap, tuple(attempts), decision)
+        if cascade.cheap in opened:  # DESIGN 7 v1.839: an open cheap leg hands up, with no reservation or record
+            health.append({"entry": entry, "model": cascade.cheap, "until": opened[cascade.cheap]})
+        else:
+            if throttle is not None:  # DESIGN 7 v1.794: the cheap leg before the cheap call
+                refused = self._reserve(entry, cascade.cheap, throttle)
+                if refused is not None:
+                    return refused
+            attempt, completion = self._run(cascade.cheap, messages, task, registry, scope)
+            if completion is not None and not signals[cascade.signal](completion.text):
+                attempt, text = self._checked(attempt, completion, validate)
+                log(attempt, text is not None or last, entry, cascade, False)
+                if text is not None:
+                    return CallResult(call_id, text, cascade.cheap, tuple(attempts), decision)
+                return None
+            # DESIGN 7 v1.839: the last record of the entry, so `final` on the last one, when the strong leg is open
+            log(attempt, cascade.strong in opened and last, entry, cascade, True)
+        if cascade.strong in opened:  # DESIGN 7 v1.839: an open strong leg ends the entry, with no reservation or call
+            health.append({"entry": entry, "model": cascade.strong, "until": opened[cascade.strong]})
             return None
-        log(attempt, False, entry, cascade, True)
         if throttle is not None:  # DESIGN 7 v1.794: the strong leg only on a hand-up, after the cheap leg's record
             refused = self._reserve(entry, cascade.strong, throttle)
             if refused is not None:
@@ -1265,7 +1281,8 @@ class Executor:
         return {}
 
     def _procedure(self, proc: Procedure, messages: List[dict], task, registry, validate, log,
-                   last: bool, scope=None, decision=None, throttle=None) -> Optional[str]:
+                   last: bool, scope=None, decision=None, throttle=None, opened=None,
+                   health=None) -> Optional[str]:
         """Run one procedure entry (DESIGN 7 v1.578): its accepted output, or None to move on.
 
         Each model call of the handle is an attempt of the procedure's model, a ``ProviderError``
@@ -1274,6 +1291,8 @@ class Executor:
         refusal raised into ``fn`` with no hold, call or record (DESIGN 7 v1.795).
         A provider exception other than ``ProviderError`` propagates once the run has ended, and a
         later call of the handle within its bound raises it again without reaching the provider.
+        Under a health rule a call on an open model raises a ``ProviderError`` into ``fn`` with no
+        reservation, hold, call or record, its skip appended to ``health`` (DESIGN 7 v1.839).
         """
         names = {"procedure": proc.name, "procedure_version": proc.version}
         state = {"calls": 0, "bug": None}
@@ -1281,6 +1300,10 @@ class Executor:
         def call(call_messages: List[dict]) -> str:
             if state["bug"] is not None:
                 raise state["bug"]
+            if opened and proc.model in opened:  # DESIGN 7 v1.839: before its reservation, as a plain skip is
+                until = opened[proc.model]
+                health.append({"entry": proc.id, "model": proc.model, "until": until})
+                raise ProviderError(f"model {proc.model!r} is open until {until!r}: no provider call")
             if throttle is not None:  # DESIGN 7 v1.795: at this call's own bound, before its hold and call
                 refused = self._reserve(proc.id, proc.model, throttle,
                                         _bound(task, decision, call_messages, None))
@@ -1500,6 +1523,38 @@ class Executor:
         if decision.failure_policy != "none":  # DESIGN 8.1 v1.567: the last key
             record["expected_cost_per_success_usd"] = decision.expected_cost_per_success_usd
         return record
+
+
+def _route_models(order, cascades, procedures) -> List[str]:
+    """Each model a route loop may call: a plain entry, a cascade's cheap and strong legs, and a procedure's model
+    when it names one (DESIGN 7 v1.839)."""
+    models = []
+    for entry in order:
+        if entry in (cascades or {}):
+            models += [cascades[entry].cheap, cascades[entry].strong]
+        elif entry in (procedures or {}):
+            if procedures[entry].model is not None:
+                models.append(procedures[entry].model)
+        else:
+            models.append(entry)
+    return models
+
+
+def _skipped(order, cascades, procedures, opened: Dict[str, float]) -> Dict[str, List[dict]]:
+    """Each entry skipped whole, with its moves: a plain entry whose model is open (DESIGN 7 v1.836) and a cascade
+    whose two legs are open, its cheap leg's move first (v1.839)."""
+    skips = {}
+    for entry in order:
+        if not opened or entry in skips or entry in (procedures or {}):
+            continue
+        cascade = (cascades or {}).get(entry)
+        if cascade is None:
+            if entry in opened:
+                skips[entry] = [{"entry": entry, "model": entry, "until": opened[entry]}]
+        elif cascade.cheap in opened and cascade.strong in opened:
+            skips[entry] = [{"entry": entry, "model": leg, "until": opened[leg]}
+                            for leg in (cascade.cheap, cascade.strong)]
+    return skips
 
 
 def _pair_splits(registry, entry: str) -> List[Tuple[str, str]]:
