@@ -191,7 +191,8 @@ class Executor:
     strong leg ends its entry, a procedure handle's call on an open model raises a ``ProviderError`` into ``fn``
     and a shadow on an open model is shed, each with no provider call (DESIGN 7 v1.839). From v1.840 the first read
     to find a model's opening ended takes its one trial, and other reads skip it until a provider call on it answers
-    or the loop that took it ends (DESIGN 7 v1.840).
+    or the loop that took it ends (DESIGN 7 v1.840). A loop takes those trials at its read and holds them until it
+    ends, so other reads skip a model it may never reach (DESIGN 7 v1.841).
 
     One executor, with its router, a :class:`Monitor` and a :class:`BudgetLedger`, may serve many
     threads at once: a call keeps its state in its own locals and sets no attribute of the executor
@@ -327,7 +328,8 @@ class Executor:
         open strong leg ends the entry, a procedure handle's call on an open model raises a ``ProviderError`` into
         ``fn``, each skip a move too, and a shadow on an open model is shed (DESIGN 7 v1.839). From v1.840 one read at
         a time takes the trial of a model whose opening ended, the others skipping it, their moves' ``until`` None
-        (DESIGN 7 v1.840).
+        (DESIGN 7 v1.840). A loop holds each trial its read took until it ends, even of a model it never reaches
+        (DESIGN 7 v1.841).
         """
         _check_pin(pin_route, allow_below_bar)  # DESIGN 7 v1.639: before select, any ID or call
         if pinned_by is not None and (not isinstance(pinned_by, str) or not pinned_by):
@@ -1067,9 +1069,9 @@ class Executor:
 
             scope = (task_name, tags, None if size is None else size[0], out, None, note)
         token, taken = object(), []  # DESIGN 7 v1.840: the shadow's read takes a trial as a route loop's does
-        if self.open_after_errors is not None and self._open_models((model_id,), token, taken):
-            return  # DESIGN 7 v1.839: shed when its model is open, before its reservation, as a refusal sheds it
-        try:
+        try:  # DESIGN 7 v1.841: the read inside the try, so a trial it takes goes back whatever follows
+            if self.open_after_errors is not None and self._open_models((model_id,), token, taken):
+                return  # DESIGN 7 v1.839: shed when its model is open, before its reservation, as a refusal sheds it
             if self.rate_limiter is not None:  # DESIGN 7 v1.792: as batch, before its hold; shed when refused
                 try:
                     self.rate_limiter.reserve(model_id, _bound(task, decision, messages, size), batch=True)
@@ -1086,7 +1088,7 @@ class Executor:
                 self.monitor.record(self._record(call_id, decision, registry, 0, True, attempt, tags,
                                                  size, model_id, pair=pair, policy_label=policy_label))
         finally:
-            if taken:  # DESIGN 7 v1.840: a trial no provider call answered goes back
+            if taken:  # DESIGN 7 v1.840: a trial no provider call answered goes back, v1.841: a shed shadow's too
                 self._give_back(taken, token)
 
     def _entries(self, task_name, decision, messages, validate, cascades, signals, procedures,
@@ -1096,9 +1098,9 @@ class Executor:
         # DESIGN 7 v1.836 and v1.839: the route's models open at one clock read, each with its opening's end;
         # v1.840: and the trial of each one found ended that no other read holds, taken under this loop's token
         token, taken = object(), []
-        opened = {} if health is None else self._open_models(_route_models(order, cascades, procedures), token,
-                                                             taken)
-        try:
+        try:  # DESIGN 7 v1.841: the read inside the try, so a trial it takes goes back whatever follows
+            opened = {} if health is None else self._open_models(_route_models(order, cascades, procedures), token,
+                                                                 taken)
             return self._route_loop(task_name, decision, messages, validate, cascades, signals, procedures, task,
                                     registry, call_id, order, attempts, log, scope, moves, answered, throttle,
                                     refused, health, opened)
@@ -1208,8 +1210,9 @@ class Executor:
                     del self._trials[model]
 
     def _health_error(self, model_id: str, at: float) -> None:
-        """One more provider error in ``model_id``'s run; at the count it opens the model until ``at`` plus
-        ``open_for_s`` (DESIGN 7 v1.836), never shortening an opening it holds (v1.837)."""
+        """One more provider error in ``model_id``'s run, which answers any trial of the model, whichever call made it
+        (DESIGN 7 v1.840); at the count it opens the model until ``at`` plus ``open_for_s`` (DESIGN 7 v1.836), never
+        shortening an opening it holds (v1.837)."""
         with self._health_lock:
             state = self._health.setdefault(model_id, [0, None])
             state[0] += 1
@@ -1219,7 +1222,8 @@ class Executor:
                 state[1] = end if state[1] is None else max(state[1], end)
 
     def _health_answer(self, model_id: str) -> None:
-        """A completion ends ``model_id``'s run and any opening (DESIGN 7 v1.836)."""
+        """A completion ends ``model_id``'s run and any opening (DESIGN 7 v1.836), and answers any trial of the
+        model, whichever call made it (DESIGN 7 v1.840)."""
         with self._health_lock:
             self._health.pop(model_id, None)
             self._trials.pop(model_id, None)  # DESIGN 7 v1.840: and any trial, whichever call made it
@@ -1587,7 +1591,7 @@ def _route_models(order, cascades, procedures) -> List[str]:
     return models
 
 
-def _skipped(order, cascades, procedures, opened: Dict[str, float]) -> Dict[str, List[dict]]:
+def _skipped(order, cascades, procedures, opened: Dict[str, Optional[float]]) -> Dict[str, List[dict]]:
     """Each entry skipped whole, with its moves: a plain entry whose model is open (DESIGN 7 v1.836) and a cascade
     whose two legs are open, its cheap leg's move first (v1.839)."""
     skips = {}
