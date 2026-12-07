@@ -64,6 +64,9 @@ TWO_STEP_NO_BOUND = {
     ("test_evidence_livecodebench.py",
      'monkeypatch.setattr(cv, "FILES", dict(cv.FILES, **{"O3 (High)/S.json": (len(bad), '
      'hashlib.sha256(bad).hexdigest())}))'): (2, FIXTURE_BODY),
+    ("test_evidence_routerbench_rate_limits.py",
+     'assert hashlib.sha256(text.encode("utf-8")).hexdigest() == V1_843_SHA256'):
+        (1, "rate-limits.json's seed-0 part as the script writes it: counts, shares, costs, peaks and limits (v1.845)"),
     ("test_evidence_tau2_calls.py",
      'assert hashlib.sha256(plain).hexdigest() == '
      '"db5ef48f498c5924c13d14718e74f525ef9fa292114eb008d9a51b4b9623c53f"'):
@@ -424,7 +427,7 @@ def test_design_and_the_changelog_state_v1_713():
     assert four.count("\n  - v1.713 (row CI34): the guard finds the two-step form too: a `sha256(` call whose "
                       "argument carries JSON text ") == 1
     assert "recomputed through `decision_sha256` at its stated version (2caa7ee, 8235c66, 9c392d2 and 0c8233a)" in four
-    assert sum(count for count, _ in TWO_STEP_NO_BOUND.values()) == 6  # the bullet's "six"
+    assert sum(count for count, _ in TWO_STEP_NO_BOUND.values()) == 7  # the bullet's "six", "seven" from v1.845
     changelog = (ROOT / "CHANGELOG.md").read_text(encoding="utf-8")
     assert changelog.count("\n- v1.713 (2026-11-28): spec and tests (4.3, row CI34).") == 1
 

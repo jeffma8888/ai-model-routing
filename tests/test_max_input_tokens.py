@@ -266,13 +266,14 @@ def test_changelog_and_status_state_v1_805():
     # one further from the end from v1.842 (row CI40), whose CHANGELOG line ends the file
     # one further from the end from v1.843 (row T110), whose CHANGELOG line ends the file
     # one further from the end from v1.844 (row E28e), whose CHANGELOG line ends the file
-    line = CHANGELOG.read_text(encoding="utf-8").splitlines()[-40]
+    # one further from the end from v1.845 (row T111), whose CHANGELOG line ends the file
+    line = CHANGELOG.read_text(encoding="utf-8").splitlines()[-41]
     assert line.startswith("- v1.805 (2026-12-04): spec, code, data and tests (4.1, 5.2, 9, 13.4, row FIT2). ")
     assert line.isascii() and len(line.encode("utf-8")) <= 600
     [status] = [x for x in DESIGN.read_text(encoding="utf-8").split("\n") if x.startswith("Status: ")]
     # it led the line at v1.805, was second from v1.806 (row CACHE6a), third from v1.807 (row CACHE6b), fourth
     # from v1.808 (row T87) and fifth, the last, from v1.809 (row T91), where v1.804's clause left the line;
     # its own clause left the line at v1.810 (row BUDGET3a), its CHANGELOG line staying
-    assert status.startswith("Status: v1.844, 2026-12-07 (v1.844, ")
+    assert status.startswith("Status: v1.845, 2026-12-07 (v1.845, ")
     assert "; v1.805, " not in status and "(row FIT2)" not in status
-    assert status.endswith("(row HEALTH1c); earlier versions are in CHANGELOG.md)") and "; v1.804, " not in status
+    assert status.endswith("(row T109); earlier versions are in CHANGELOG.md)") and "; v1.804, " not in status
