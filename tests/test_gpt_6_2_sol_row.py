@@ -138,9 +138,9 @@ def test_design_and_changelog_state_v1_782():
     status = design.splitlines()[2]
     # v1.782's clause was second from v1.783 (row P3h) and left the line at v1.787 (row T80)
     assert "; v1.782, data, docs and tests: the bundled registry gains `openai/gpt-6.2-sol`, " not in status
-    assert status.startswith("Status: v1.847, 2026-12-07 (v1.847, ")
+    assert status.startswith("Status: v1.848, 2026-12-07 (v1.848, ")
     assert "; v1.781, " not in status and status.isascii()  # v1.781's clause left it at v1.786 (row BUDGET2a)
-    assert status.endswith("(row T110); earlier versions are in CHANGELOG.md)") and "; v1.777, " not in status
+    assert status.endswith("(row E28e); earlier versions are in CHANGELOG.md)") and "; v1.777, " not in status
     # from v1.783 (row P3h) v1.778's clause (row BATCH1i) left it too
     nine = design[design.index("\n## 9. "):design.index("\n## 10. ")]
     [data] = [x for x in nine.splitlines() if x.startswith("- v1.782 the `openai/gpt-6.2-sol` row ")]
@@ -159,8 +159,8 @@ def test_design_and_changelog_state_v1_782():
     assert nine.index("- v1.781 the `anthropic/claude-fable-5.2` row ") < nine.index("- v1.782 the `openai/gpt-6.2-sol` row ")
     assert nine.index("- v1.782 the `openai/gpt-6.2-sol` row ") < nine.index("- `model_routing/data/priors.json`: ")
     changelog = CHANGELOG.read_text(encoding="utf-8").splitlines()
-    assert changelog[-66].startswith("- v1.782 (2026-12-03): data, docs and tests (9, row P3g). ")  # v1.783 follows
-    assert changelog[-66].isascii() and len(changelog[-66].encode("utf-8")) <= 600
+    assert changelog[-67].startswith("- v1.782 (2026-12-03): data, docs and tests (9, row P3g). ")  # v1.783 follows
+    assert changelog[-67].isascii() and len(changelog[-67].encode("utf-8")) <= 600
 
 
 def test_the_readme_is_v1_781s_but_for_the_v1_782_swaps():

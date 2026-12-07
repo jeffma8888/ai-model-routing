@@ -323,8 +323,8 @@ def test_design_states_the_retry_rule():
                    "`ATTEMPTS = 3` times, at once",
                    # v1.545 (row ESC3h): the list names every function SCRIPTS tests
                    # v1.559 (row ESC3i): and `fetch_release`, which SCRIPTS tests from v1.560 (row ESC3t)
-                   # v1.825 (row E28c): and the `fetch` of 12.6
-                   "the eleven download functions the job calls (the `fetch` of " + ", ".join(SECTIONS[:-1])
+                   # v1.825 (row E28c): and the `fetch` of 12.6; from v1.848 (row T113) it opens the sentence
+                   ". The eleven download functions the job calls (the `fetch` of " + ", ".join(SECTIONS[:-1])
                    + f" and {SECTIONS[-1]}, `fetch_tools` and `fetch_release`) each open a file with "
                    "`urlopen(..., timeout=60)`",
                    "(in 13.15, `fetch_tools` and `fetch_release` any `Exception`, since they report each as a "
@@ -338,6 +338,13 @@ def test_design_states_the_retry_rule():
                    "Why: the run on `937399a` (2026-11-15), the first of this workflow's runs to fail on a "
                    "download, "):
         assert phrase in bullets[0], phrase
+    # v1.848 (row T113, review iter-753 should-fix 1): why the retries run at once, and how a download stalls under
+    # the socket timeout, both cut at v1.847; the opening that said the timeout bounds no run left, as this says it
+    assert ("`ATTEMPTS = 3` times, at once (a timed-out attempt has waited 60 seconds), each attempt rewriting "
+            "`<name>.part`") in bullets[0]
+    assert ("`urlopen(..., timeout=60)` on each attempt, which bounds each blocking socket read, not the download, so "
+            "a server sending a few bytes a minute holds it. Retries (") in bullets[0]
+    assert "The converters' socket timeout does not bound a run" not in bullets[0]
     assert "Retries: none in the converters" not in bullets[0]
     assert "six `fetch` functions" not in bullets[0] and len(SECTIONS) + 2 == len(SCRIPTS) == 11
     assert "`fetch_release` v1.560, 12.6 v1.825): " in bullets[0] and "the ten download functions" not in bullets[0]
