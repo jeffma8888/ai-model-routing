@@ -178,12 +178,13 @@ def test_design_5_2_states_v1_851_after_v1_850():
     assert len(mine.encode("utf-8")) <= 5_000
 
 
-def test_the_changelog_holds_v1_851_and_its_clause_comes_fourth_in_the_status_line():
+def test_the_changelog_holds_v1_851_and_its_clause_comes_fifth_in_the_status_line():
     # named test_the_changelog_ends_with_v1_851_and_the_status_line_leads_with_it until v1.852 (row T116), whose line
     # follows it and whose clause leads, then ..._comes_second_in_the_status_line until v1.853 (row T117), then
-    # ..._comes_third_in_the_status_line until v1.854 (row E28f)
+    # ..._comes_third_in_the_status_line until v1.854 (row E28f), then ..._comes_fourth_in_the_status_line until
+    # v1.855 (row T119)
     changelog = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")
-    last = changelog[-4]
+    last = changelog[-5]
     assert last.startswith("- v1.851 (2026-12-07): docs and tests (5.2, row T115, review iter-756 should-fix 1 and 2). "
                            "For room, README's paragraph on rate limits drops three clauses that DESIGN 7 and 10 state")
     for words in ("holds for that executor alone", "a call's trial goes back if no provider call on the model follows"):
@@ -192,13 +193,13 @@ def test_the_changelog_holds_v1_851_and_its_clause_comes_fourth_in_the_status_li
     assert "bytes" not in last and last.isascii() and len(last.encode("utf-8")) <= 600
     assert sum(line.startswith("- v1.851 ") for line in changelog) == 1
     status = next(line for line in DESIGN.read_text(encoding="utf-8").splitlines() if line.startswith("Status: "))
-    # v1.854 (row E28f) leads the Status line, v1.853 comes second, v1.852 third and v1.851 fourth
-    # (tests/test_evidence_routerbench_rate_limits.py)
-    assert status.startswith("Status: v1.854, 2026-12-07 (v1.854, ")
+    # v1.855 (row T119) leads the Status line, v1.854 comes second, v1.853 third, v1.852 fourth and v1.851 fifth,
+    # ending it (tests/test_evidence_routerbench_rate_limits.py)
+    assert status.startswith("Status: v1.855, 2026-12-07 (v1.855, ")
     assert status.count("; v1.851, docs and tests: README's paragraph on rate limits drops three clauses DESIGN "
                         "states, for room, and the one on the health rule says the rule holds for that executor alone "
                         "and that a call's trial goes back if no provider call on the model follows (row T115); "
-                        "v1.850, ") == 1
+                        "earlier versions are in CHANGELOG.md)") == 1  # from v1.855 (row T119) it ends the line
     assert status.count("; v1.") == 4 and status.isascii() and "; v1.847, " not in status
-    assert status.endswith(" (row DOC70); earlier versions are in CHANGELOG.md)")
+    assert status.endswith(" (row T115); earlier versions are in CHANGELOG.md)")
     assert re.search(r"\(row CI25\)", status) is None

@@ -140,13 +140,13 @@ def test_design_5_2_states_v1_850_after_v1_773s_readme_bullet():
     assert "v1.850" not in seven
 
 
-def test_the_changelog_holds_v1_850_and_its_clause_comes_fifth_in_the_status_line():
+def test_the_changelog_holds_v1_850_and_its_clause_left_the_status_line():
     # named test_the_changelog_ends_with_v1_850_and_the_status_line_leads_with_it until v1.851 (row T115), whose line
     # follows it and whose clause leads, then ..._comes_second_in_the_status_line until v1.852 (row T116), then
     # ..._comes_third_in_the_status_line until v1.853 (row T117), then ..._comes_fourth_in_the_status_line until
-    # v1.854 (row E28f)
+    # v1.854 (row E28f), then ..._comes_fifth_in_the_status_line until v1.855 (row T119), whose clause pushed it off
     changelog = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")
-    last = changelog[-5]
+    last = changelog[-6]
     assert last.startswith("- v1.850 (2026-12-07): docs and tests (5.2, row DOC70). README's production section "
                            "gains one paragraph after the one on rate limits: the health rule, off by default, ")
     for words in ("opens a model after `open_after_errors` errors in a row,",
@@ -162,8 +162,10 @@ def test_the_changelog_holds_v1_850_and_its_clause_comes_fifth_in_the_status_lin
     assert sum(line.startswith("- v1.850 ") for line in changelog) == 1
     status = next(line for line in DESIGN.read_text(encoding="utf-8").splitlines() if line.startswith("Status: "))
     # v1.851 (row T115) leads the Status line and v1.850 comes second (tests/test_health_readme_v1_851.py)
-    assert status.startswith("Status: v1.854, 2026-12-07 (v1.854, ")
-    assert status.count("; v1.850, docs and tests: README's production section says how the executor skips a model "
-                        "whose calls keep failing, by `open_after_errors` and `open_for_s`, and its package line says "
-                        "about 12,000 lines (row DOC70); earlier versions are in CHANGELOG.md)") == 1  # from v1.854
+    assert status.startswith("Status: v1.855, 2026-12-07 (v1.855, ")
+    # from v1.854 (row E28f) its clause ended the Status line; from v1.855 (row T119) it has left it, and v1.851's
+    # ends it
+    assert "; v1.850, " not in status and "and its package line says about 12,000 lines (row DOC70)" not in status
+    assert status.endswith("if no provider call on the model follows (row T115); earlier versions are in "
+                           "CHANGELOG.md)")
     assert status.count("; v1.") == 4 and status.isascii() and "; v1.845, " not in status

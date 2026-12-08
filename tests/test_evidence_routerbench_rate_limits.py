@@ -39,6 +39,10 @@ DESIGN 12.33 v1.854 (row E28f, review iter-751 nit 1): `run(workers=...)` hands 
 process pool of the lesser of `workers` and the seed count and takes their rows back in seed order, so its dict is
 the serial one; one worker, one seed or no `fork` start method runs them here, and `main` passes `WORKERS`, one per
 seed, so the committed file is v1.844's byte for byte. The readings bullet's `cost_usd` ceiling reads 1.12%.
+
+DESIGN 12.33 v1.855 (row T119, review iter-761 nits 1, 2 and 6): the workers bullet names seed 0 as the profiled
+seed and its 59.42 s under `cProfile`, says why the replay keeps calling `Router.select` for every call, and a
+stand-in pool whose futures finish last-submitted first holds the seed-order merge by construction.
 """
 
 import ast
@@ -52,6 +56,8 @@ import os
 import random
 import re
 import sys
+import threading
+import time
 from pathlib import Path
 
 import pytest
@@ -446,7 +452,7 @@ def test_the_changelog_holds_v1_822_and_its_clause_left_the_status_line():
     assert lines[k + 1].startswith("- v1.823 ")
     status = next(x for x in DESIGN.read_text(encoding="utf-8").split("\n") if x.startswith("Status: "))
     assert "; v1.822, " not in status and "and evidence/routerbench/rate-limits.json holds what that costs (row E28a)" not in status
-    assert status.endswith("(row DOC70); earlier versions are in CHANGELOG.md)")
+    assert status.endswith("(row T115); earlier versions are in CHANGELOG.md)")
 
 
 def test_the_changelog_and_the_status_line_hold_v1_823():
@@ -464,7 +470,7 @@ def test_the_changelog_and_the_status_line_hold_v1_823():
     # from v1.828 (row DOC69b), whose clause leads the line, v1.823's has left it; from v1.829 (row DOC69c) v1.825's
     # ends it
     assert "; v1.823, " not in status and "says where a refused call of the RouterBench replay has no fallback" not in status
-    assert status.endswith("(row DOC70); earlier versions are in CHANGELOG.md)")
+    assert status.endswith("(row T115); earlier versions are in CHANGELOG.md)")
 
 
 # --- the table, RESULTS.md and README (v1.824, row E28b) -------------------------------------------------------------
@@ -723,15 +729,15 @@ def test_the_changelog_holds_v1_824_and_its_clause_left_the_status_line():
     # one further from the end from v1.842 (row CI40), whose CHANGELOG line ends the file
     # one further from the end from v1.843 (row T110), whose CHANGELOG line ends the file
     # one further from the end from v1.844 (row E28e), whose CHANGELOG line ends the file
-    line = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")[-31]
+    line = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")[-32]
     assert line.startswith("- v1.824 (2026-12-05): spec, code, docs and tests (12.7, 12.8, row E28b, review iter-725 "
                            "should-fix 5b and 6, nits 4 and 7). ")
     assert line.endswith(" No package module, README transcript or results file changes.")
     status = next(x for x in DESIGN.read_text(encoding="utf-8").split("\n") if x.startswith("Status: "))
-    assert status.startswith("Status: v1.854, 2026-12-07 (v1.854, ")
+    assert status.startswith("Status: v1.855, 2026-12-07 (v1.855, ")
     # from v1.829 (row DOC69c), whose clause leads the line, v1.824's has left it and v1.825's ends it
     assert "; v1.824, " not in status and "prints the replay's table" not in status
-    assert status.endswith("(row DOC70); earlier versions are in CHANGELOG.md)")
+    assert status.endswith("(row T115); earlier versions are in CHANGELOG.md)")
     assert status.count("; v1.") == 4
 
 
@@ -789,7 +795,7 @@ def test_the_changelog_holds_v1_826_and_its_clause_left_the_status_line():
     # one further from the end from v1.841 (row T109), whose CHANGELOG line ends the file
     # one further from the end from v1.842 (row CI40), whose CHANGELOG line ends the file
     # one further from the end from v1.843 (row T110), whose CHANGELOG line ends the file
-    last = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")[-29]
+    last = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")[-30]
     assert last.startswith("- v1.826 (2026-12-05): docs and tests (12.7, row DOC68, review iter-728 should-fix 1). ")
     assert ("says CI skips both `ROUTERBENCH_PKL` checks and the `evidence` workflow makes only the byte-for-byte "
             "regeneration of rate-limits.json, so the `evaluate` cross-check of its 8 unlimited rows runs in the gated "
@@ -797,10 +803,10 @@ def test_the_changelog_holds_v1_826_and_its_clause_left_the_status_line():
     assert last.endswith(" No package module, script, workflow, README byte or results file changes.")
     assert len(last.encode("utf-8")) <= 600
     status = next(x for x in DESIGN.read_text(encoding="utf-8").split("\n") if x.startswith("Status: "))
-    assert status.startswith("Status: v1.854, 2026-12-07 (v1.854, ")
+    assert status.startswith("Status: v1.855, 2026-12-07 (v1.855, ")
     # from v1.831 (row T103), whose clause leads the line, v1.826's has left it and v1.827's ends it
     assert "; v1.826, " not in status and "byte-for-byte regeneration and not the `ROUTERBENCH_PKL`" not in status
-    assert status.endswith("(row DOC70); earlier versions are in CHANGELOG.md)")
+    assert status.endswith("(row T115); earlier versions are in CHANGELOG.md)")
     assert status.count("; v1.") == 4 and "; v1.821, " not in status
 
 
@@ -908,7 +914,7 @@ def test_the_changelog_holds_v1_830_and_its_clause_left_the_status_line():
     # one further from the end from v1.841 (row T109), whose CHANGELOG line ends the file
     # one further from the end from v1.842 (row CI40), whose CHANGELOG line ends the file
     # one further from the end from v1.843 (row T110), whose CHANGELOG line ends the file
-    last = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")[-25]
+    last = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")[-26]
     assert last.startswith("- v1.830 (2026-12-06): docs and tests (12.33, row T102, review iter-729 should-fix 1 and "
                            "2, nits 1 and 5). ")
     assert ("the workflow test finds the `evaluate` cross-check by call node in the gated test alone and RouterBench's "
@@ -916,11 +922,11 @@ def test_the_changelog_holds_v1_830_and_its_clause_left_the_status_line():
     assert last.endswith(" No package module, script, workflow, README byte or results file changes.")
     assert len(last.encode("utf-8")) <= 600 and last.isascii()
     status = next(x for x in DESIGN.read_text(encoding="utf-8").split("\n") if x.startswith("Status: "))
-    assert status.startswith("Status: v1.854, 2026-12-07 (v1.854, ")
+    assert status.startswith("Status: v1.855, 2026-12-07 (v1.855, ")
     # from v1.834 (row T104), whose clause pushed v1.829's off the line, v1.830's clause ended it; from v1.835 (row
     # T105), whose clause pushed v1.830's off, v1.831's ends it
     assert "; v1.830, " not in status and "matrix's readers in `Regenerate` (row T102)" not in status
-    assert status.endswith("(row DOC70); earlier versions are in CHANGELOG.md)")
+    assert status.endswith("(row T115); earlier versions are in CHANGELOG.md)")
     assert status.count("; v1.") == 4 and "; v1.826, " not in status and "; v1.829, " not in status
 
 
@@ -942,7 +948,7 @@ def test_the_changelog_holds_v1_831_and_its_clause_left_the_status_line():
     # one further from the end from v1.841 (row T109), whose CHANGELOG line ends the file
     # one further from the end from v1.842 (row CI40), whose CHANGELOG line ends the file
     # one further from the end from v1.843 (row T110), whose CHANGELOG line ends the file
-    last = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")[-24]
+    last = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")[-25]
     assert last.startswith("- v1.831 (2026-12-06): docs and tests (12.33, row T103, review iter-734 should-fix 1 and "
                            "2, nits 1 to 3). ")
     assert ("DESIGN 12.33's rate-limit bullet says the gated test makes the 2,841 check and a test, not the workflow "
@@ -952,11 +958,11 @@ def test_the_changelog_holds_v1_831_and_its_clause_left_the_status_line():
     assert last.endswith(" No package module, script, workflow, README byte or results file changes.")
     assert len(last.encode("utf-8")) <= 600 and last.isascii()
     status = next(x for x in DESIGN.read_text(encoding="utf-8").split("\n") if x.startswith("Status: "))
-    assert status.startswith("Status: v1.854, 2026-12-07 (v1.854, ")
+    assert status.startswith("Status: v1.855, 2026-12-07 (v1.855, ")
     # from v1.835 (row T105), whose clause pushed v1.830's off the line, v1.831's clause ended it; from v1.836 (row
     # HEALTH1a), whose clause pushed v1.831's off, v1.832's ends it
     assert "; v1.831, " not in status and "names a second such function (row T103)" not in status
-    assert status.endswith("(row DOC70); earlier versions are in CHANGELOG.md)")
+    assert status.endswith("(row T115); earlier versions are in CHANGELOG.md)")
     assert status.count("; v1.") == 4 and "; v1.827, " not in status and "; v1.830, " not in status
 
 
@@ -1082,12 +1088,12 @@ def test_the_changelog_holds_v1_844_and_its_clause_leaves_the_status_line():
     # named test_the_changelog_ends_with_v1_844_and_the_status_line_leads_with_it until v1.845 (row T111), whose
     # CHANGELOG line follows it and whose Status clause leads, then test_the_changelog_holds_v1_844_and_the_status_
     # line_keeps_its_clause until v1.849 (row T114), whose clause pushes v1.844's off the line
-    last = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")[-11]
+    last = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")[-12]
     assert last.startswith("- v1.844 (2026-12-07): spec, code, data, docs and tests (12.33, row E28e, review "
                            "iter-725 nit 7). ")
     assert last.endswith(" Every seed-0 value is unchanged; no package module or README transcript changes.")
     status = next(x for x in DESIGN.read_text(encoding="utf-8").split("\n") if x.startswith("Status: "))
-    assert status.startswith("Status: v1.854, 2026-12-07 (v1.854, ")
+    assert status.startswith("Status: v1.855, 2026-12-07 (v1.855, ")
     # its clause ended the line from v1.848 (row T113) and leaves it from v1.849 (row T114)
     assert "; v1.844, " not in status and "the RouterBench rate-limit replay runs five seeds" not in status
 
@@ -1194,16 +1200,16 @@ def test_the_changelog_holds_v1_845_and_its_clause_leaves_the_status_line():
     # named test_the_changelog_ends_with_v1_845_and_the_status_line_leads_with_it until v1.846 (row CI25), whose
     # CHANGELOG line follows it and whose Status clause leads, then test_the_changelog_holds_v1_845_and_the_status_
     # line_keeps_its_clause until v1.850 (row DOC70), whose clause pushes v1.845's off the line
-    last = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")[-10]
+    last = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")[-11]
     assert last.startswith("- v1.845 (2026-12-07): docs and tests (4.3, 12.33, row T111, review iter-749 should-fix 1 "
                            "to 3, nits 1, 2, 4, 6 and 7). ")
     assert last.endswith(" v1.844's Status clause lacks its CHANGELOG line's docs; no code, data or README change.")
     assert len(last.encode("utf-8")) <= 600
     status = next(x for x in DESIGN.read_text(encoding="utf-8").split("\n") if x.startswith("Status: "))
-    assert status.startswith("Status: v1.854, 2026-12-07 (v1.854, ")
+    assert status.startswith("Status: v1.855, 2026-12-07 (v1.855, ")
     # its clause ended the line from v1.849 (row T114) and leaves it from v1.850 (row DOC70)
     assert "; v1.845, " not in status and "say where seed 0 sits in each range and why" not in status
-    assert status.endswith("(row DOC70); earlier versions are in CHANGELOG.md)") and status.count("; v1.") == 4
+    assert status.endswith("(row T115); earlier versions are in CHANGELOG.md)") and status.count("; v1.") == 4
 
 
 # --- the seeds in worker processes (v1.854, row E28f, review iter-751 nit 1) --------------------------------------
@@ -1239,6 +1245,54 @@ class _NoPool:
         raise AssertionError("no pool should be made")
 
 
+class _LastFirstPool(_Pool):
+    """A stand-in for `ProcessPoolExecutor` whose futures finish last-submitted first (v1.855, row T119, review
+    iter-761 nit 6). `submit` hands back a pending future; once the caller waits on one (its `result`, or the waiter
+    that `concurrent.futures.as_completed` and `wait` put on each pending future), a thread runs the calls submitted
+    so far from the last to the first, each future done before the next call starts, so a merge in completion order
+    takes seed 4's rows first. `__exit__` joins the thread, so no thread outlives the pool."""
+
+    finished = []
+
+    def __init__(self, max_workers=None, mp_context=None):
+        super().__init__(max_workers, mp_context)
+        self.calls, self.waited, self.closed = [], threading.Event(), threading.Event()
+        self.thread = threading.Thread(target=self._finish, daemon=True)
+        self.thread.start()
+
+    def __exit__(self, *exc):
+        self.closed.set()
+        self.thread.join()
+        return False
+
+    def submit(self, fn, *args, **kwargs):
+        pool = self
+
+        class _Future(concurrent.futures.Future):
+            def result(self, timeout=None):
+                pool.waited.set()
+                return super().result(timeout)
+
+        future = _Future()
+        self.calls.append((future, fn, args, kwargs))
+        return future
+
+    def _finish(self):
+        while True:
+            pending = [call for call in self.calls if not call[0].done()]
+            if pending and (self.waited.is_set() or any(call[0]._waiters for call in pending)):
+                for future, fn, args, kwargs in reversed(pending):
+                    try:
+                        future.set_result(fn(*args, **kwargs))
+                    except BaseException as error:  # the caller sees it, as a pool's future would show it
+                        future.set_exception(error)
+                    _LastFirstPool.finished.append(args[-1])
+                self.waited.clear()
+            elif self.closed.is_set():
+                return
+            time.sleep(0.001)
+
+
 def test_workers_is_one_per_seed(rl):
     assert rl.WORKERS == len(rl.SEEDS) == 5
 
@@ -1256,6 +1310,25 @@ def test_the_pool_is_a_fork_pool_of_the_lesser_of_workers_and_seeds(rl, small, m
     assert rl.run(_matrix(), bars=(0.6, 0.8), shares=(1.0, 0.5, 0.25), workers=8) == small
     assert rl.run(_matrix(), bars=(0.6, 0.8), shares=(1.0, 0.5, 0.25), workers=3) == small
     assert _Pool.made == [(5, "fork"), (3, "fork")]
+
+
+def test_the_rows_come_back_in_seed_order_when_the_seeds_finish_last_first(rl, small, singles, monkeypatch):
+    # v1.855 (row T119, review iter-761 nit 6): a merge in completion order fails here by construction, not by luck
+    monkeypatch.setattr(rl, "ProcessPoolExecutor", _LastFirstPool)
+    monkeypatch.setattr(_Pool, "made", [])
+    monkeypatch.setattr(_LastFirstPool, "finished", [])
+    assert rl.run(_matrix(), bars=(0.6, 0.8), shares=(1.0, 0.5, 0.25), workers=5) == small
+    assert _LastFirstPool.finished == [4, 3, 2, 1, 0] and _Pool.made == [(5, "fork")]
+    # and that order would show: the seeds' first rows and held-out counts differ, so taking seed 4's first would not
+    # give `small`
+    assert singles[4]["rows"][0] != singles[0]["rows"][0]
+    assert small["held_out_calls_by_seed"] != small["held_out_calls_by_seed"][::-1]
+    # the stand-in itself: a caller that takes results as they finish sees seed 4 first, then 3 to 0
+    monkeypatch.setattr(_LastFirstPool, "finished", [])
+    with _LastFirstPool() as pool:
+        futures = [pool.submit(lambda seed: seed * 10, seed) for seed in rl.SEEDS]
+        assert [future.result() for future in concurrent.futures.as_completed(futures)] == [40, 30, 20, 10, 0]
+    assert _LastFirstPool.finished == [4, 3, 2, 1, 0] and not pool.thread.is_alive()
 
 
 def test_one_worker_one_seed_or_no_fork_runs_no_pool(rl, small, singles, monkeypatch):
@@ -1300,7 +1373,9 @@ def test_the_script_docstring_names_the_workers():
 
 def test_design_12_33_states_v1_854s_workers_bullet():
     body = _design_12_33()
-    head = "- Rate-limit workers (v1.854, row E28f, review iter-751 nit 1): "
+    # the head names v1.855 too from v1.855 (row T119), which rewrites the profile sentence (its own test below)
+    head = ("- Rate-limit workers (v1.854, row E28f, review iter-751 nit 1; v1.855, row T119, review iter-761 nits 1, 2 "
+            "and 6): ")
     [bullet] = [x for x in body if x.startswith(head)]
     assert body.index(bullet) == 6 and body[7] == "" and len(body) == 8
     for phrase in ("`run` takes `workers`, 1 by default, which replays the seeds one after another in this process "
@@ -1313,9 +1388,6 @@ def test_design_12_33_states_v1_854s_workers_bullet():
                    "A `workers` that is a bool, no `int` or below 1 raises `ValueError`.",
                    "`main` passes `WORKERS`, 5, one process per seed of `SEEDS`, and `config` names no worker count,",
                    f"rate-limits.json is v1.844's byte for byte, sha256 `{V1_844_FILE_SHA256}`.",
-                   "one seed took 29.84 s, and under `cProfile` 47.44 of the 57.48 s inside `Executor.call` were "
-                   "`Router.select`, which ranks the 11 models afresh for each of the seed's 447,744 calls (32 "
-                   "replays of 13,992)",
                    "this row changes no package module.",
                    "the five seeds took 153.40 s one after another, 41.54 s in a pool of 5 and 64.39 s in a pool of 4,",
                    "which GitHub gives 4 CPUs for a public repository "
@@ -1332,9 +1404,60 @@ def test_design_12_33_states_v1_854s_workers_bullet():
     assert len(section.encode("utf-8")) <= 15_000 - 1_500  # 12.33's cap, with 1,500 bytes of room left
 
 
-def test_the_changelog_ends_with_v1_854_and_the_status_line_leads_with_it():
+def test_design_12_33_s_workers_bullet_states_v1_855s_seed_0_and_why_select_runs_per_call(committed):
+    # v1.855 (row T119, review iter-761 nits 1 and 2)
+    [bullet] = [x for x in _design_12_33() if x.startswith("- Rate-limit workers (v1.854, ")]
+    assert bullet.startswith("- Rate-limit workers (v1.854, row E28f, review iter-751 nit 1; v1.855, row T119, review "
+                             "iter-761 nits 1, 2 and 6): ")
+    for phrase in ("Why processes and not less work per seed: on the cached pickle's matrix seed 0 took 29.84 s, and "
+                   "59.42 s under `cProfile`, where 47.44 of the 57.48 s inside `Executor.call` were `Router.select`, "
+                   "which ranks the 11 models afresh for each of seed 0's 447,744 calls (32 replays of its 13,992 "
+                   "held-out prompts; the other seeds hold 14,019 to 14,149), though no call changes the stats.",
+                   # nit 1: a memo in the script would cut it too; the reason is what the replay is for
+                   "A memo of `select` per task and flavor in the script would cut that with no package change, but "
+                   "then the replay would no longer run the package's `Router.select` for every call as the executor "
+                   "does; a decision cached in the package would, and this row changes no package module.",
+                   "a stand-in pool records `fork` and the lesser of `workers` and the seed count; another, whose "
+                   "futures finish last-submitted first, seed 4 first, once the caller waits, still gives the serial "
+                   "dict;"):
+        assert bullet.count(phrase) == 1, phrase
+    for gone in ("only a package change", "one seed took 29.84 s", "the seed's 447,744 calls", "(32 replays of 13,992)"):
+        assert gone not in bullet, gone
+    # the counts it names are the committed file's
+    calls = json.loads(committed)["held_out_calls_by_seed"]
+    assert calls[0] == 13_992 and (min(calls[1:]), max(calls[1:])) == (14_019, 14_149)
+    assert 447_744 == 32 * calls[0]
+    assert bullet.isascii() and not bullet.endswith(".") and len(bullet.encode("utf-8")) <= 5_000
+
+
+def test_the_changelog_ends_with_v1_855_and_the_status_line_leads_with_it():
     changelog = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")
     last = changelog[-1]
+    assert last.startswith("- v1.855 (2026-12-07): docs and tests (12.33, row T119, review iter-761 nits 1, 2 and 6). ")
+    for words in ("12.33's workers bullet names seed 0 as the profiled seed, gives its 59.42 s under `cProfile` beside "
+                  "the 57.48 s inside `Executor.call`,",
+                  "and says a memo of `select` in the script would cut that time but the replay would then no longer "
+                  "run the package's `Router.select` for every call.",
+                  "A test's stand-in pool finishes the seeds last-submitted first and `run` still returns the serial "
+                  "dict;"):
+        assert last.count(words) == 1, words
+    assert last.endswith("; no package module, script, README or evidence file changes.")
+    assert last.isascii() and len(last.encode("utf-8")) <= 600
+    assert sum(line.startswith("- v1.855 ") for line in changelog) == 1
+    status = next(line for line in DESIGN.read_text(encoding="utf-8").splitlines() if line.startswith("Status: "))
+    assert status.startswith("Status: v1.855, 2026-12-07 (v1.855, docs and tests: 12.33's workers bullet names seed 0 "
+                             "and its profiled 59.42 s and says why the replay keeps calling `Router.select`, and a "
+                             "stand-in pool whose seeds finish last first holds the seed-order merge (row T119); "
+                             "v1.854, ")
+    assert status.count("; v1.") == 4 and status.isascii() and "; v1.850, " not in status
+    assert status.endswith(" (row T115); earlier versions are in CHANGELOG.md)")
+
+
+def test_the_changelog_holds_v1_854_and_its_clause_comes_second_in_the_status_line():
+    # named test_the_changelog_ends_with_v1_854_and_the_status_line_leads_with_it until v1.855 (row T119), whose line
+    # follows it and whose clause leads
+    changelog = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")
+    last = changelog[-2]
     assert last.startswith("- v1.854 (2026-12-07): spec, code and tests (12.33, row E28f, review iter-751 nit 1). ")
     for words in ("`rate_limits.py`'s `run` takes `workers`, and `main` runs the five seeds in five worker processes "
                   "started by `fork`, their rows taken back in seed order, so rate-limits.json is unchanged byte for "
@@ -1347,8 +1470,9 @@ def test_the_changelog_ends_with_v1_854_and_the_status_line_leads_with_it():
     assert last.isascii() and len(last.encode("utf-8")) <= 600
     assert sum(line.startswith("- v1.854 ") for line in changelog) == 1
     status = next(line for line in DESIGN.read_text(encoding="utf-8").splitlines() if line.startswith("Status: "))
-    assert status.startswith("Status: v1.854, 2026-12-07 (v1.854, spec, code and tests: the RouterBench "
-                             "rate-limit replay runs its five seeds in five worker processes, its file unchanged byte "
-                             "for byte, and 12.33 says why from a profile of one seed (row E28f); v1.853, ")
-    assert status.count("; v1.") == 4 and status.isascii() and "; v1.849, " not in status
-    assert status.endswith(" (row DOC70); earlier versions are in CHANGELOG.md)")
+    assert status.startswith("Status: v1.855, 2026-12-07 (v1.855, ")
+    assert status.count("; v1.854, spec, code and tests: the RouterBench rate-limit replay runs its five seeds in five "
+                        "worker processes, its file unchanged byte for byte, and 12.33 says why from a profile of one "
+                        "seed (row E28f); v1.853, ") == 1
+    assert status.count("; v1.") == 4 and status.isascii() and "; v1.850, " not in status
+    assert status.endswith(" (row T115); earlier versions are in CHANGELOG.md)")
