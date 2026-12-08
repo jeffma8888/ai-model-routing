@@ -1293,7 +1293,7 @@ def test_the_committed_file_is_v1_844s_byte_for_byte(committed):
 
 
 def test_the_script_docstring_names_the_workers():
-    doc = ast.get_docstring(ast.parse(SCRIPT.read_text(encoding="utf-8")))
+    doc = " ".join(ast.get_docstring(ast.parse(SCRIPT.read_text(encoding="utf-8"))).split())
     assert ("``main`` runs the seeds in ``WORKERS`` worker processes, one per seed, started by ``fork``, and takes "
             "their rows back in seed order, so the file is the serial run's (v1.854).") in doc
 

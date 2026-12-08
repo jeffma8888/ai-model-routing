@@ -29,7 +29,9 @@ EVIDENCE = ROOT / "evidence"
 LOCAL_ONLY = ("__pycache__", ".DS_Store")   # what importing a script and a file browser write; never committed
 EVIDENCE_FILES = 90  # 86 until v1.772 (row P2c2) added evidence/longtail-swe/registry.json, 87 until v1.775 (row P2d)
 # 88 until v1.822 (row E28a) added evidence/routerbench/rate_limits.py and rate-limits.json
-EVIDENCE_SHA256 = "ca9fd7c2ba60e43a11ce5967532ca709303951ab9ac3842d234f1bd18298c474"  # v1.845: seed 0's place
+EVIDENCE_SHA256 = "2f3e7e0d8c1ae328b21b2b7defd03003fc3b903b7175aa211d6ded4e2cbd444f"  # v1.854: seeds in workers
+# ca9fd7c2ba60e43a11ce5967532ca709303951ab9ac3842d234f1bd18298c474 from v1.845 until v1.854 (row E28f: rate_limits.py
+# runs the five seeds in five fork worker processes, rate-limits.json unchanged);
 # fde767200a1331d77f3d481c34b8f7985a0d2cf8f53429851981e79999848bdd from v1.844 until v1.845 (row T111: RouterBench's
 # RESULTS.md names the seeds, says which readings are seed 0's and counts the rows where seed 0 is its range's mild end);
 # 51ee76811558e585d5574eebc126b65adb86c97ed3f24d6b3386459add068c26 from v1.835 until v1.844 (row E28e: the RouterBench

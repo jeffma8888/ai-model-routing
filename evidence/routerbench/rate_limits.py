@@ -13,7 +13,9 @@ answer is scored afterwards by the matrix's recorded correctness and cost of the
 unlimited replay is run first, and then one replay with every model's ``rpm_limit`` at each share of
 ``SHARES`` of the most requests the unlimited replay sent it in any ``WINDOW_S`` window. A row holds the first
 seed's (``SEED``) fields and, under ``spread``, each measure's minimum and maximum over the seeds (v1.844);
-``--table`` prints the table RESULTS.md shows (v1.824). Standard library and the ``model_routing`` package only.
+``--table`` prints the table RESULTS.md shows (v1.824). ``main`` runs the seeds in ``WORKERS`` worker processes,
+one per seed, started by ``fork``, and takes their rows back in seed order, so the file is the serial run's (v1.854).
+Standard library and the ``model_routing`` package only.
 """
 
 from __future__ import annotations
@@ -21,9 +23,11 @@ from __future__ import annotations
 import argparse
 import json
 import math
+import multiprocessing
 import random
 import sys
 from collections import deque
+from concurrent.futures import ProcessPoolExecutor
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -34,6 +38,7 @@ BARS = (0.6, 0.7, 0.8, 0.9)
 FLAVORS = ("cost_effective", "cost_blind")
 SEED = 0
 SEEDS = (0, 1, 2, 3, 4)
+WORKERS = len(SEEDS)  # one process per seed (v1.854)
 SPREAD = ("success", "cost_usd", "moved_share", "refused_share")
 CALIBRATION_FRACTION = 0.5
 MIN_SAMPLES = 30
@@ -187,13 +192,28 @@ def _seed_rows(table, models, bars, flavors, shares, seed):
     return rows, held_total
 
 
-def run(outcomes, bars=BARS, flavors=FLAVORS, shares=SHARES, seeds=SEEDS) -> dict:
-    """Every seed's replays; each row is the first seed's with its ``spread`` over the seeds (v1.844)."""
+def _seed_runs(table, models, bars, flavors, shares, seeds, workers):
+    """Each seed's ``_seed_rows`` in seed order: here one after another, or with ``workers`` above 1 and two or more
+    seeds in a ``fork`` process pool of ``min(workers, len(seeds))`` (v1.854); here too where ``fork`` is no start
+    method."""
+    if workers == 1 or len(seeds) == 1 or "fork" not in multiprocessing.get_all_start_methods():
+        return [_seed_rows(table, models, bars, flavors, shares, seed) for seed in seeds]
+    with ProcessPoolExecutor(max_workers=min(workers, len(seeds)),
+                             mp_context=multiprocessing.get_context("fork")) as pool:
+        futures = [pool.submit(_seed_rows, table, models, bars, flavors, shares, seed) for seed in seeds]
+        return [future.result() for future in futures]
+
+
+def run(outcomes, bars=BARS, flavors=FLAVORS, shares=SHARES, seeds=SEEDS, workers=1) -> dict:
+    """Every seed's replays; each row is the first seed's with its ``spread`` over the seeds (v1.844). ``workers``
+    above 1 runs the seeds in that many processes at most, with the same result (v1.854)."""
     seeds = list(seeds)
     if not seeds or len(set(seeds)) != len(seeds):
         raise ValueError(f"seeds must be one or more distinct integers, got {seeds}")
+    if not isinstance(workers, int) or isinstance(workers, bool) or workers < 1:
+        raise ValueError(f"workers must be a positive integer, got {workers!r}")
     table, models = _table(outcomes)
-    runs = [_seed_rows(table, models, bars, flavors, shares, seed) for seed in seeds]
+    runs = _seed_runs(table, models, bars, flavors, shares, seeds, workers)
     rows, held_total = runs[0]
     for i, row in enumerate(rows):
         same = [seed_rows[i] for seed_rows, _ in runs]
@@ -264,7 +284,7 @@ def main(argv=None) -> int:
             text = table(json.loads(Path(args.table).read_text(encoding="utf-8")))
             print(text)
             return 0
-        text = json.dumps(run(load_outcomes(args.matrix)), indent=2) + "\n"
+        text = json.dumps(run(load_outcomes(args.matrix), workers=WORKERS), indent=2) + "\n"
         out = Path(args.out)
         part = out.with_name(out.name + ".part")
         try:
