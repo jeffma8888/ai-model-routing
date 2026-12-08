@@ -808,8 +808,9 @@ def test_the_hand_built_list_count_is_the_one_design_states():
     assert len(RUN_ONCE_CASES) == 12
 
 
-def test_regenerate_leaves_out_the_four_repeated_converter_lines():
-    # named test_regenerate_leaves_out_the_three_repeated_converter_lines until v1.832 (row E28d)
+def test_regenerate_leaves_out_the_five_repeated_converter_lines():
+    # named test_regenerate_leaves_out_the_three_repeated_converter_lines until v1.832 (row E28d), then
+    # ..._the_four_repeated_converter_lines until v1.861 (row E29c, review iter-768 nit 2)
     commands = expected_commands(readme())
     full = regenerate_commands(readme())
     run = before_slices(full)  # v1.525, v1.530, v1.544, v1.559, v1.561: the twelve slices lines and the seven cascade
@@ -1924,7 +1925,7 @@ def test_the_workflow_reruns_the_livecodebench_cascades_block_last():
     # the downloads
     assert "44903881279" not in bullets[0] and "about 125 seconds" not in bullets[0] and "Seconds: " not in bullets[0]
     assert "a run of about 400 seconds" not in bullets[0] and "that restate the limit" not in bullets[0]
-    assert "(v1.560, row ESC3t). the job downloads " in bullets[0]
+    assert "(v1.560, row ESC3t). The job downloads " in bullets[0]  # review iter-768 nit 1
     limit = int(re.search(r"^    timeout-minutes: (\d+)$", text, re.M).group(1))  # 120: 720 restates it (v1.225)
     # v1.848 (row T113): the clause that a run as slow as the basis would pass 720 left
     assert SLOWEST_RUN_SECONDS < limit * 6 and "would pass" not in bullets[0] and "-second basis" not in bullets[0]
@@ -1932,7 +1933,7 @@ def test_the_workflow_reruns_the_livecodebench_cascades_block_last():
     total = re.search(r"(\d[\d,]+) bytes in all", nocache[0]).group(1)
     # review iter-404 nit 1: the total is the v1.544 one plus the release files, and from v1.825 (row E28c) the 12.6
     # pickle
-    assert f"the job downloads {total} bytes" in bullets[0] and total == f"{4_089_025_877 + size + routerbench_size():,}"
+    assert f"The job downloads {total} bytes" in bullets[0] and total == f"{4_089_025_877 + size + routerbench_size():,}"
     assert "does not count its file" in bullets[0] and "(7 v1.543)" in bullets[0]
     assert ("then (v1.544) that of `## Cascades` of `evidence/tau2-bench/RESULTS.md` (12.29) and (v1.561) that of its "
             "`## Cascades by domain` (12.29), then (v1.559) that of `## Cascades` of `evidence/livecodebench/RESULTS.md` "
