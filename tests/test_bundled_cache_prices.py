@@ -211,16 +211,16 @@ def test_the_v1_807_changelog_line_and_its_status_clause():
     # the CHANGELOG ended with v1.807's line and the Status line led with its clause until v1.808 (row T87); its
     # clause left the line at v1.812 (row BUDGET3c), its CHANGELOG line staying
     changelog = CHANGELOG.read_text(encoding="utf-8").splitlines()
-    assert changelog[-51].startswith("- v1.807 (2026-12-04): spec, data, docs and tests (9, row CACHE6, part CACHE6b). ")
+    assert changelog[-52].startswith("- v1.807 (2026-12-04): spec, data, docs and tests (9, row CACHE6, part CACHE6b). ")
     for words in ("`price_cached_in` (0.2, 0.1, 0.25, 0.2) and `price_cache_write` (5, 2.5, 12.5, 10)",
                   "read 2026-12-04", "a 1-hour write is a stated limit", "README names the cache prices."):
-        assert changelog[-51].count(words) == 1, words
-    assert changelog[-51].isascii() and len(changelog[-51].encode("utf-8")) <= 600
+        assert changelog[-52].count(words) == 1, words
+    assert changelog[-52].isascii() and len(changelog[-52].encode("utf-8")) <= 600
     assert sum(line.startswith("- v1.807 ") for line in changelog) == 1
     status = DESIGN.read_text(encoding="utf-8").splitlines()[2]
-    assert status.startswith("Status: v1.857, 2026-12-07 (v1.857, ")
+    assert status.startswith("Status: v1.858, 2026-12-07 (v1.858, ")
     assert "; v1.807, " not in status and "(row CACHE6b)" not in status
-    assert status.endswith("(row T117); earlier versions are in CHANGELOG.md)") and "; v1.802, " not in status
+    assert status.endswith("(row E28f); earlier versions are in CHANGELOG.md)") and "; v1.802, " not in status
     assert status.isascii()
 
 

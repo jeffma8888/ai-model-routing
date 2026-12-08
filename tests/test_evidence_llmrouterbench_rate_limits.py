@@ -12,6 +12,7 @@ import json
 import math
 import os
 import random
+import re
 import sys
 from pathlib import Path
 
@@ -282,8 +283,9 @@ def test_design_12_7_holds_the_llmrouterbench_rate_limits_bullet_before_the_poin
     section = _design_12_7()
     opening = "- LLMRouterBench rate limits (v1.857, row E29a): "
     [bullet] = [line for line in section if line.startswith(opening)]
-    # the pointer to 12.33 stays 12.7's last bullet (tests/test_design_budget.py, v1.827)
-    assert section[-2] == bullet
+    # the pointer to 12.33 stays 12.7's last bullet (tests/test_design_budget.py, v1.827); from v1.858 (row E29b)
+    # the table bullet sits between them
+    assert section[-3] == bullet and section[-2].startswith("- LLMRouterBench rate-limit table (v1.858, row E29b): ")
     assert section[-1].startswith("- Rate limits (v1.822 to v1.826): ")
     for phrase in ("`python evidence/llmrouterbench/rate_limits.py --matrix PATH --out PATH`",
                    "It is a sibling script, not a dataset-neutral one, so RouterBench's script, commands and "
@@ -317,6 +319,252 @@ def test_the_changelog_and_the_status_line_hold_v1_857():
                    "RouterBench's script and file are unchanged"):
         assert phrase in line, phrase
     status = next(x for x in DESIGN.read_text(encoding="utf-8").split("\n") if x.startswith("Status: "))
-    assert status.startswith("Status: v1.857, 2026-12-07 (v1.857, spec, code and tests: the RouterBench rate-limit "
-                             "replay runs on LLMRouterBench by a sibling script at the eight bars of its results file "
-                             "(row E29a); v1.856, ")
+    # from v1.858 (row E29b), whose clause leads, it comes second
+    assert status.startswith("Status: v1.858, 2026-12-07 (v1.858, ")
+    assert status.count("; v1.857, spec, code and tests: the RouterBench rate-limit replay runs on LLMRouterBench by "
+                        "a sibling script at the eight bars of its results file (row E29a); v1.856, ") == 1
+
+
+# --- RESULTS.md `## Under a request limit` (v1.858, row E29b) ----------------------------------------------------
+
+RESULTS_MD = ROOT / "evidence" / "llmrouterbench" / "RESULTS.md"
+ROUTERBENCH_COMMITTED = ROOT / "evidence" / "routerbench" / "rate-limits.json"
+TABLE_COMMAND = "$ python evidence/llmrouterbench/rate_limits.py --table evidence/llmrouterbench/rate-limits.json"
+HEADING = "## Under a request limit"
+REGENERATE_LEAD = ("Regenerate (the `evidence` workflow does not rerun these commands yet; with the pinned file cached "
+                   "and `LLMROUTERBENCH_RATE_LIMITS` set, a test regenerates `rate-limits.json` byte for byte, "
+                   "`DESIGN.md` 12.7, v1.857):")
+# the `aime` line holds the calibration-half sizes of seeds 0 to 4, which only the pinned file gives; the test below
+# rebuilds it from that file when it is cached
+AIME_LINE = ("- At seed 0 the `aime` calibration half holds 29 of its 60 items, under `min_samples` 30, so no model "
+             "clears `aime` at any bar and the router takes the best model available on that half (`on_no_model` "
+             "`best_available`, DESIGN 12.3); at seeds 1 to 4 it holds 22, 25, 30 and 28 items")
+
+
+def _section(text, heading):
+    start = text.index(f"\n{heading}\n") + 1
+    nxt = text.find("\n## ", start + len(heading))
+    return text[start:] if nxt == -1 else text[start:nxt + 1]
+
+
+def _pct(share):
+    return f"{100 * share:.1f}%"
+
+
+def _row(result, bar, flavor, share):
+    [row] = [r for r in result["rows"] if (r["bar"], r["flavor"], r["limit_share"]) == (bar, flavor, share)]
+    return row
+
+
+def _answered(result, row):
+    return round(row["success"] * result["held_out_calls"]) / (result["held_out_calls"] - row["calls_refused"])
+
+
+def _limited(result):
+    return [r for r in result["rows"] if r["limit_share"] not in (None, 1.0)]
+
+
+def _span_pct(result, share, key):
+    rows = [r for r in result["rows"] if r["limit_share"] == share]
+    return _pct(min(r[key] for r in rows)), _pct(max(r[key] for r in rows)), len(rows)
+
+
+def results_md_lines(result, routed, other):
+    """The lines of RESULTS.md's `## Under a request limit` that hold numbers, built from rate-limits.json, the
+    50-seed mean of results.json and RouterBench's rate-limits.json (`other`), in the section's order (v1.858)."""
+    config = result["config"]
+    shares = [f"{round(100 * s)}%" for s in config["shares"]]
+    intro = (f"[rate-limits.json](rate-limits.json) replays the held-out items of seed {config['seed']}, "
+             f"{result['held_out_calls']:,} calls over the {result['tasks']} tasks, through the library's executor "
+             "with RouterBench's replay (`evidence/routerbench/rate_limits.py`, DESIGN 12.33), run here by "
+             f"`rate_limits.py` at the {len(config['bars'])} bars of the table above (DESIGN 12.7): each task is "
+             f"routed on its calibration half as above, with up to {config['max_fallbacks']} fallbacks, and the calls "
+             f"go in one shuffled order, one every {1 / config['rate_per_s']:g} seconds on a fake clock, through one "
+             f"rate limiter with a {config['window_s']:g}-second window that every task shares. Every answer is "
+             "accepted, so only the limiter moves a call down its route. The unlimited replay runs first; then every "
+             f"model's requests-per-minute limit (`rpm_limit`) is set to {', '.join(shares[:-1])} and {shares[-1]} of "
+             "the most calls the unlimited replay sent it in any window, rounded down and at least 1. Each call's "
+             "outcome and cost are the dataset's records, replayed in a shuffled order: the limiter is the "
+             "library's, not throttling seen from a live provider.")
+    seeds = config["seeds"]
+    columns = ("`limit_share` is that share (`-` for the unlimited replay); `success` is the share of all calls "
+               "answered right, a record scored 0.5 counted a miss as above and a call refused whole (every entry of "
+               "its route refused) counted wrong at no cost; `success_range` is the lowest and highest `success` of "
+               f"the row over seeds {seeds[0]} to {seeds[-1]}; `answered_success` is the share right among the calls "
+               "answered; `cost_usd` is the recorded cost of the answered calls; `moved_share` is the share answered "
+               "by a fallback, `refused_share` the share refused whole and `refused_range` its lowest and highest "
+               f"over the same seeds. Every other column is seed {config['seed']}'s.")
+    blind = {round(r["success"], 3) for r in result["rows"] if r["flavor"] == "cost_blind" and r["limit_share"] is None}
+    mean = {round(r["success"], 3) for r in routed["summary"]
+            if (r["flavor"], r["strategy"]) == ("cost_blind", "routed")}
+    assert len(blind) == len(mean) == 1, "cost_blind's success is no longer one number at every bar"
+    full = ("- The 100% rows are the unlimited ones: a limit at each model's peak moves no call, and the script raises "
+            "an error if one does. The unlimited rows are `evaluate`'s routed success and cost at seed "
+            f"{config['seed']}, so they differ from the 50-seed means above (`cost_blind` {blind.pop():.3f} here, "
+            f"{mean.pop():.3f} there)")
+    half, quarter = config["shares"][1], config["shares"][2]
+    lo50, hi50, n50 = _span_pct(result, half, "refused_share")
+    olo50, ohi50, on50 = _span_pct(other, half, "refused_share")
+    lo25, hi25, _ = _span_pct(result, quarter, "refused_share")
+    olo25, ohi25, _ = _span_pct(other, quarter, "refused_share")
+    low = min((r for r in result["rows"] if r["limit_share"] == quarter), key=lambda r: r["success"])
+    olow = min((r for r in other["rows"] if r["limit_share"] == quarter), key=lambda r: r["success"])
+    refuse = (f"- How much a limit refuses: at 50% of each peak, {lo50} to {hi50} of the calls are refused whole at "
+              f"seed {config['seed']} over the {n50} rows here, against {olo50} to {ohi50} over RouterBench's {on50}; "
+              f"at 25%, {lo25} to {hi25} here, against {olo25} to {ohi25}. The lowest `success` at 25% at seed "
+              f"{config['seed']} is {low['success']:.3f} here (bar {low['bar']} `{low['flavor']}`, "
+              f"{_pct(low['refused_share'])} refused whole), against {olow['success']:.3f} there (bar {olow['bar']} "
+              f"`{olow['flavor']}`)")
+    m50, n50m, _ = _span_pct(result, half, "moved_share")
+    om50, on50m, _ = _span_pct(other, half, "moved_share")
+    m25, n25m, _ = _span_pct(result, quarter, "moved_share")
+    om25, on25m, _ = _span_pct(other, quarter, "moved_share")
+
+    def blind_peaks(res):
+        peaks = [r["peak_requests"] for r in res["rows"] if r["flavor"] == "cost_blind" and r["limit_share"] is None]
+        assert all(p == peaks[0] for p in peaks), "cost_blind's peaks are no longer the same at every bar"
+        [named] = {len(r["rpm_limits"]) for r in res["rows"] if r["flavor"] == "cost_blind" and r["rpm_limits"]}
+        assert named == sum(1 for n in peaks[0].values() if n > 0)
+        return peaks[0], named
+
+    peaks, named = blind_peaks(result)
+    opeaks, onamed = blind_peaks(other)
+    order = sorted((m for m in peaks if peaks[m] > 0), key=lambda m: (-peaks[m], m))
+    window = round(config["rate_per_s"] * config["window_s"])
+    listed = [f"`{order[0]}`, peak {peaks[order[0]]} of the {window} calls a {config['window_s']:g}-second window "
+              "holds"] + [f"`{m}` {peaks[m]}" for m in order[1:]]
+    move = ("- Where the refused calls move: a call whose first entry is refused goes to the next entry of its route, "
+            f"and one refused at every entry is refused whole. At 50% a fallback answers {m50} to {n50m} of the calls "
+            f"here, against {om50} to {on50m} on RouterBench, and at 25% {m25} to {n25m}, against {om25} to "
+            f"{on25m}. A model the unlimited replay never called gets no limit and takes every call moved to it: "
+            f"seed {config['seed']}'s `cost_blind` limits name {named} of the {len(result['models'])} models here ("
+            + ", ".join(listed[:-1]) + f" and {listed[-1]}), against {onamed} of {len(other['models'])} on "
+            f"RouterBench, whose largest peak, {max(opeaks.values())}, is nearly all of a window")
+    clear = [r for r in _limited(result) if r["calls_refused"] == 0]
+    assert {(r["bar"], r["flavor"]) for r in clear} == {(0.6, "cost_effective")} and len(clear) == 2
+    free = _row(result, 0.6, "cost_effective", None)
+    a, b = _row(result, 0.6, "cost_effective", half), _row(result, 0.6, "cost_effective", quarter)
+    assert len(a["rpm_limits"]) == len(b["rpm_limits"])
+    zero = (f"- Bar 0.6 `cost_effective` refuses no call whole at 50% or 25% at seed {config['seed']}: its limits "
+            f"name {len(a['rpm_limits'])} models, a fallback answers {_pct(a['moved_share'])} and "
+            f"{_pct(b['moved_share'])} of the calls, and `success` is {a['success']:.3f} and {b['success']:.3f} "
+            f"against {free['success']:.3f} unlimited; over the seeds those rows reach {a['spread']['success'][0]:.3f} "
+            f"and {b['spread']['success'][0]:.3f}, with up to {_pct(a['spread']['refused_share'][1])} and "
+            f"{_pct(b['spread']['refused_share'][1])} refused whole")
+    floor = min(_limited(result), key=lambda r: _answered(result, r))
+    ofloor = min(_limited(other), key=lambda r: _answered(other, r))
+    floor_free = _row(result, floor["bar"], floor["flavor"], None)
+    floor_line = ("- `success` is a floor, since a caller would queue or retry a refused call; over the answered calls "
+                  f"alone the lowest at seed {config['seed']} is {_answered(result, floor):.3f} (bar {floor['bar']} "
+                  f"`{floor['flavor']}` at {round(100 * floor['limit_share'])}%, {floor_free['success']:.3f} "
+                  f"unlimited), against RouterBench's {_answered(other, ofloor):.3f}")
+    counts = result["held_out_calls_by_seed"]
+    widest = max(result["rows"], key=lambda r: r["spread"]["success"][1] - r["spread"]["success"][0])
+    where = "unlimited" if widest["limit_share"] is None else f"at {round(100 * widest['limit_share'])}%"
+    limited = _limited(result)
+    harsh = [r for r in limited if r["success"] == r["spread"]["success"][0]
+             and r["refused_share"] == r["spread"]["refused_share"][1]]
+    assert all(r in harsh for r in limited if r["flavor"] == "cost_blind"), "a cost_blind row's seed 0 is not harsh"
+    olimited = _limited(other)
+    mild = [r for r in olimited if r["success"] == r["spread"]["success"][1]
+            and r["refused_share"] == r["spread"]["refused_share"][0]]
+    seeds_line = (f"- Over the {len(seeds)} seeds {seeds[0]} to {seeds[-1]}, each with its own split, order and limits "
+                  f"({min(counts):,} to {max(counts):,} held-out calls), the widest `success` range of any row is "
+                  f"{widest['spread']['success'][1] - widest['spread']['success'][0]:.3f} (bar {widest['bar']} "
+                  f"`{widest['flavor']}` {where}); seed {seeds[0]}'s `success` is the lowest of its range, and its "
+                  f"`refused_share` the highest, in {len(harsh)} of the {len(limited)} limited rows, every "
+                  f"`cost_blind` one among them, while on RouterBench seed {seeds[0]}'s `success` is the highest of its "
+                  f"range, and its `refused_share` the lowest, in {len(mild)} of its {len(olimited)}, so read each "
+                  f"seed-{seeds[0]} number with its range")
+    return [intro, columns, full, refuse, move, zero, floor_line, seeds_line]
+
+
+def test_results_md_ends_with_the_request_limit_section_and_its_table(lrl, committed):
+    text = RESULTS_MD.read_text(encoding="utf-8")
+    section = _section(text, HEADING)
+    assert text.endswith(section) and text.count(f"\n{HEADING}\n") == 1
+    assert text.index("\n## Regenerate\n") < text.index(f"\n{HEADING}\n")
+    block = "```text\n" + TABLE_COMMAND + "\n" + lrl.table(committed) + "\n```\n"
+    assert section.count(block) == 1
+    assert section.isascii() and not re.search(r"(?m)(^|[\s(])/(Users|home)/", section)
+
+
+def test_results_md_lines_are_built_from_the_two_rate_limit_files_and_the_results_file(committed):
+    routed = json.loads(ROUTED.read_text(encoding="utf-8"))
+    other = json.loads(ROUTERBENCH_COMMITTED.read_text(encoding="utf-8"))
+    lines = _section(RESULTS_MD.read_text(encoding="utf-8"), HEADING).split("\n")
+    built = results_md_lines(committed, routed, other)
+    for line in built:
+        assert lines.count(line) == 1, line[:80]
+    # in order: the intro, the columns, the table, then the bullets with the aime line second
+    places = [lines.index(line) for line in built]
+    assert places == sorted(places)
+    assert lines.count(AIME_LINE) == 1 and places[2] < lines.index(AIME_LINE) < places[3]
+    assert [x for x in lines if x.startswith("- ")] == [built[2], AIME_LINE] + built[3:]
+    assert not any(x.startswith("- ") and x.endswith(".") for x in lines)
+
+
+def test_results_md_regenerate_block_is_the_files_commands_and_the_table_line(committed):
+    lines = _section(RESULTS_MD.read_text(encoding="utf-8"), HEADING).split("\n")
+    assert lines.count(REGENERATE_LEAD) == 1
+    commands = ["python -m pip install -e ."] + list(committed["source"]["regenerate"]) + [TABLE_COMMAND[2:]]
+    text = "\n".join(lines)
+    assert text.count("```bash\n") == 1
+    assert ("\n" + REGENERATE_LEAD + "\n\n```bash\n" + "\n".join(commands) + "\n```\n") in text
+    # the script's two lines, which the `## Regenerate` block above does not hold
+    regenerate = _section(RESULTS_MD.read_text(encoding="utf-8"), "## Regenerate")
+    assert "rate_limits.py" not in regenerate
+
+
+def test_the_aime_line_is_the_pinned_split_at_each_seed(lrl, llmrouterbench_pinned):
+    code, _report, path = llmrouterbench_pinned
+    assert code == 0
+    rb = lrl.RB
+    table, _models = rb._table(load_outcomes(path))
+    items = table["aime"]
+    sizes = [len(rb.split_items(items, seed, rb.CALIBRATION_FRACTION)[0]) for seed in lrl.SEEDS]
+    line = (f"- At seed 0 the `aime` calibration half holds {sizes[0]} of its {len(items)} items, under `min_samples` "
+            f"{rb.MIN_SAMPLES}, so no model clears `aime` at any bar and the router takes the best model available on "
+            "that half (`on_no_model` `best_available`, DESIGN 12.3); at seeds 1 to 4 it holds "
+            + ", ".join(str(s) for s in sizes[1:-1]) + f" and {sizes[-1]} items")
+    assert sizes[0] < rb.MIN_SAMPLES and line == AIME_LINE
+
+
+def test_design_12_7_holds_the_v1_858_table_bullet_before_the_pointer_to_12_33():
+    section = _design_12_7()
+    [bullet] = [line for line in section if line.startswith("- LLMRouterBench rate-limit table (v1.858, row E29b): ")]
+    assert section[-2] == bullet and section[-1].startswith("- Rate limits (v1.822 to v1.826): ")
+    for phrase in ("`evidence/llmrouterbench/RESULTS.md` ends with `## Under a request limit`, after `## Regenerate`, "
+                   "in the shape of RouterBench's (12.33)",
+                   "the `--table` block of `rate-limits.json`, seven readings beside RouterBench's file",
+                   "a regenerate block of its own (install, convert and the script's two lines, which the `evidence` "
+                   "workflow does not rerun yet: row E29c)",
+                   "builds each line that holds a number from the two `rate-limits.json` files and `results.json`, "
+                   "and the `aime` split sizes from the pinned file when it is cached"):
+        assert phrase in bullet, phrase
+    assert bullet.isascii() and len(bullet.encode("utf-8")) <= 700
+    # the seven readings are the section's bullets
+    text = _section(RESULTS_MD.read_text(encoding="utf-8"), HEADING)
+    assert sum(line.startswith("- ") for line in text.split("\n")) == 7
+
+
+def test_the_changelog_ends_with_v1_858_and_the_status_line_leads_with_it(committed):
+    other = json.loads(ROUTERBENCH_COMMITTED.read_text(encoding="utf-8"))
+    last = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")[-1]
+    assert last == _changelog_line("v1.858")
+    assert last.startswith("- v1.858 (2026-12-07): docs and tests (12.7, row E29b). ")
+    lo, hi, _ = _span_pct(committed, 0.5, "refused_share")
+    olo, ohi, _ = _span_pct(other, 0.5, "refused_share")
+    assert (lo, hi, olo, ohi) == ("0.0%", "34.5%", "6.2%", "33.7%")
+    for phrase in ("evidence/llmrouterbench/RESULTS.md ends with `## Under a request limit`",
+                   f"at 50% of each peak, {lo} to {hi} of seed 0's calls are refused whole here, against {olo} to "
+                   f"{ohi} on RouterBench",
+                   "a regenerate block with the script's two lines",
+                   "No package module, script, README or results file changes."):
+        assert phrase in last, phrase
+    assert last.isascii()
+    status = next(x for x in DESIGN.read_text(encoding="utf-8").split("\n") if x.startswith("Status: "))
+    assert status.startswith("Status: v1.858, 2026-12-07 (v1.858, docs and tests: LLMRouterBench's RESULTS.md gains "
+                             "the rate-limit replay's table and its reading beside RouterBench's (row E29b); v1.857, ")
+    assert status.count("; v1.") == 4 and "; v1.853, " not in status
+    assert status.endswith(" (row E28f); earlier versions are in CHANGELOG.md)")

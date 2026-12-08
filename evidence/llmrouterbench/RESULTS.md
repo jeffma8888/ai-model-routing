@@ -79,3 +79,96 @@ python evidence/routerbench/results.py --table evidence/llmrouterbench/results.j
 ```
 
 The converter downloads the pinned file (about 1.28 GB) into `~/.cache/ai-model-routing-evidence/llmrouterbench/` on its first run and checks it against its pinned size and sha256; verifying, reading and converting it takes about 13 seconds once it is cached.
+
+## Under a request limit
+
+[rate-limits.json](rate-limits.json) replays the held-out items of seed 0, 5,973 calls over the 9 tasks, through the library's executor with RouterBench's replay (`evidence/routerbench/rate_limits.py`, DESIGN 12.33), run here by `rate_limits.py` at the 8 bars of the table above (DESIGN 12.7): each task is routed on its calibration half as above, with up to 2 fallbacks, and the calls go in one shuffled order, one every 0.1 seconds on a fake clock, through one rate limiter with a 60-second window that every task shares. Every answer is accepted, so only the limiter moves a call down its route. The unlimited replay runs first; then every model's requests-per-minute limit (`rpm_limit`) is set to 100%, 50% and 25% of the most calls the unlimited replay sent it in any window, rounded down and at least 1. Each call's outcome and cost are the dataset's records, replayed in a shuffled order: the limiter is the library's, not throttling seen from a live provider.
+
+`limit_share` is that share (`-` for the unlimited replay); `success` is the share of all calls answered right, a record scored 0.5 counted a miss as above and a call refused whole (every entry of its route refused) counted wrong at no cost; `success_range` is the lowest and highest `success` of the row over seeds 0 to 4; `answered_success` is the share right among the calls answered; `cost_usd` is the recorded cost of the answered calls; `moved_share` is the share answered by a fallback, `refused_share` the share refused whole and `refused_range` its lowest and highest over the same seeds. Every other column is seed 0's.
+
+```text
+$ python evidence/llmrouterbench/rate_limits.py --table evidence/llmrouterbench/rate-limits.json
+bar  flavor          limit_share  success  success_range  answered_success  cost_usd  moved_share  refused_share  refused_range
+---  --------------  -----------  -------  -------------  ----------------  --------  -----------  -------------  -------------
+0.1  cost_effective  -            0.542    0.542..0.556   0.542             39.7977   0.000        0.000          0.000..0.000
+0.1  cost_effective  1.0          0.542    0.542..0.556   0.542             39.7977   0.000        0.000          0.000..0.000
+0.1  cost_effective  0.5          0.380    0.370..0.383   0.451             49.7063   0.342        0.158          0.158..0.174
+0.1  cost_effective  0.25         0.260    0.251..0.264   0.365             56.0380   0.464        0.288          0.288..0.302
+0.1  cost_blind      -            0.605    0.605..0.617   0.605             172.1430  0.000        0.000          0.000..0.000
+0.1  cost_blind      1.0          0.605    0.605..0.617   0.605             172.1430  0.000        0.000          0.000..0.000
+0.1  cost_blind      0.5          0.477    0.477..0.588   0.590             108.2172  0.301        0.192          0.000..0.192
+0.1  cost_blind      0.25         0.390    0.390..0.566   0.584             63.3105   0.418        0.332          0.000..0.332
+0.2  cost_effective  -            0.571    0.567..0.582   0.571             95.9019   0.000        0.000          0.000..0.000
+0.2  cost_effective  1.0          0.571    0.567..0.582   0.571             95.9019   0.000        0.000          0.000..0.000
+0.2  cost_effective  0.5          0.401    0.378..0.401   0.476             133.1010  0.337        0.158          0.158..0.250
+0.2  cost_effective  0.25         0.282    0.247..0.282   0.396             159.1416  0.464        0.287          0.287..0.427
+0.2  cost_blind      -            0.605    0.605..0.617   0.605             172.1430  0.000        0.000          0.000..0.000
+0.2  cost_blind      1.0          0.605    0.605..0.617   0.605             172.1430  0.000        0.000          0.000..0.000
+0.2  cost_blind      0.5          0.477    0.477..0.578   0.595             107.2233  0.292        0.197          0.074..0.197
+0.2  cost_blind      0.25         0.391    0.391..0.547   0.587             62.6905   0.413        0.335          0.147..0.335
+0.3  cost_effective  -            0.571    0.571..0.582   0.571             95.9019   0.000        0.000          0.000..0.000
+0.3  cost_effective  1.0          0.571    0.571..0.582   0.571             95.9019   0.000        0.000          0.000..0.000
+0.3  cost_effective  0.5          0.417    0.417..0.435   0.504             115.4741  0.322        0.173          0.162..0.173
+0.3  cost_effective  0.25         0.301    0.301..0.328   0.437             131.9360  0.441        0.310          0.290..0.310
+0.3  cost_blind      -            0.605    0.605..0.617   0.605             172.1430  0.000        0.000          0.000..0.000
+0.3  cost_blind      1.0          0.605    0.605..0.617   0.605             172.1430  0.000        0.000          0.000..0.000
+0.3  cost_blind      0.5          0.477    0.477..0.584   0.594             106.3494  0.292        0.197          0.014..0.197
+0.3  cost_blind      0.25         0.390    0.390..0.562   0.586             62.4407   0.413        0.335          0.024..0.335
+0.4  cost_effective  -            0.571    0.571..0.582   0.571             95.9019   0.000        0.000          0.000..0.000
+0.4  cost_effective  1.0          0.571    0.571..0.582   0.571             95.9019   0.000        0.000          0.000..0.000
+0.4  cost_effective  0.5          0.444    0.430..0.444   0.536             127.9033  0.326        0.173          0.173..0.187
+0.4  cost_effective  0.25         0.339    0.321..0.339   0.492             148.2682  0.443        0.310          0.310..0.325
+0.4  cost_blind      -            0.605    0.605..0.617   0.605             172.1430  0.000        0.000          0.000..0.000
+0.4  cost_blind      1.0          0.605    0.605..0.617   0.605             172.1430  0.000        0.000          0.000..0.000
+0.4  cost_blind      0.5          0.477    0.477..0.582   0.594             106.3494  0.292        0.197          0.015..0.197
+0.4  cost_blind      0.25         0.390    0.390..0.561   0.586             62.4407   0.413        0.335          0.025..0.335
+0.5  cost_effective  -            0.574    0.574..0.582   0.574             95.9787   0.000        0.000          0.000..0.000
+0.5  cost_effective  1.0          0.574    0.574..0.582   0.574             95.9787   0.000        0.000          0.000..0.000
+0.5  cost_effective  0.5          0.478    0.478..0.572   0.541             144.1686  0.373        0.116          0.000..0.124
+0.5  cost_effective  0.25         0.388    0.388..0.564   0.502             175.4321  0.520        0.227          0.000..0.230
+0.5  cost_blind      -            0.605    0.605..0.617   0.605             172.1430  0.000        0.000          0.000..0.000
+0.5  cost_blind      1.0          0.605    0.605..0.617   0.605             172.1430  0.000        0.000          0.000..0.000
+0.5  cost_blind      0.5          0.404    0.404..0.588   0.617             105.6922  0.149        0.345          0.010..0.345
+0.5  cost_blind      0.25         0.268    0.268..0.564   0.650             59.1338   0.162        0.588          0.029..0.588
+0.6  cost_effective  -            0.577    0.577..0.584   0.577             99.5693   0.000        0.000          0.000..0.000
+0.6  cost_effective  1.0          0.577    0.577..0.584   0.577             99.5693   0.000        0.000          0.000..0.000
+0.6  cost_effective  0.5          0.569    0.468..0.572   0.569             152.7689  0.443        0.000          0.000..0.170
+0.6  cost_effective  0.25         0.562    0.385..0.562   0.562             188.5409  0.722        0.000          0.000..0.312
+0.6  cost_blind      -            0.605    0.605..0.617   0.605             172.1430  0.000        0.000          0.000..0.000
+0.6  cost_blind      1.0          0.605    0.605..0.617   0.605             172.1430  0.000        0.000          0.000..0.000
+0.6  cost_blind      0.5          0.477    0.477..0.588   0.590             108.2172  0.301        0.192          0.000..0.192
+0.6  cost_blind      0.25         0.390    0.390..0.566   0.584             63.3105   0.418        0.332          0.000..0.332
+0.7  cost_effective  -            0.591    0.591..0.598   0.591             123.0128  0.000        0.000          0.000..0.000
+0.7  cost_effective  1.0          0.591    0.591..0.598   0.591             123.0128  0.000        0.000          0.000..0.000
+0.7  cost_effective  0.5          0.440    0.440..0.530   0.612             78.1122   0.230        0.281          0.118..0.281
+0.7  cost_effective  0.25         0.334    0.334..0.461   0.653             37.9281   0.275        0.489          0.238..0.489
+0.7  cost_blind      -            0.605    0.605..0.617   0.605             172.1430  0.000        0.000          0.000..0.000
+0.7  cost_blind      1.0          0.605    0.605..0.617   0.605             172.1430  0.000        0.000          0.000..0.000
+0.7  cost_blind      0.5          0.477    0.477..0.588   0.590             108.2172  0.301        0.192          0.000..0.192
+0.7  cost_blind      0.25         0.390    0.390..0.566   0.584             63.3105   0.418        0.332          0.000..0.332
+0.8  cost_effective  -            0.600    0.600..0.606   0.600             145.6427  0.000        0.000          0.000..0.000
+0.8  cost_effective  1.0          0.600    0.600..0.606   0.600             145.6427  0.000        0.000          0.000..0.000
+0.8  cost_effective  0.5          0.442    0.438..0.546   0.624             97.5393   0.189        0.291          0.053..0.291
+0.8  cost_effective  0.25         0.340    0.334..0.502   0.671             56.2269   0.252        0.493          0.086..0.493
+0.8  cost_blind      -            0.605    0.605..0.617   0.605             172.1430  0.000        0.000          0.000..0.000
+0.8  cost_blind      1.0          0.605    0.605..0.617   0.605             172.1430  0.000        0.000          0.000..0.000
+0.8  cost_blind      0.5          0.447    0.447..0.549   0.581             104.4540  0.262        0.231          0.047..0.231
+0.8  cost_blind      0.25         0.342    0.342..0.504   0.563             58.1842   0.356        0.394          0.077..0.394
+```
+
+- The 100% rows are the unlimited ones: a limit at each model's peak moves no call, and the script raises an error if one does. The unlimited rows are `evaluate`'s routed success and cost at seed 0, so they differ from the 50-seed means above (`cost_blind` 0.605 here, 0.615 there)
+- At seed 0 the `aime` calibration half holds 29 of its 60 items, under `min_samples` 30, so no model clears `aime` at any bar and the router takes the best model available on that half (`on_no_model` `best_available`, DESIGN 12.3); at seeds 1 to 4 it holds 22, 25, 30 and 28 items
+- How much a limit refuses: at 50% of each peak, 0.0% to 34.5% of the calls are refused whole at seed 0 over the 16 rows here, against 6.2% to 33.7% over RouterBench's 8; at 25%, 0.0% to 58.8% here, against 9.2% to 57.0%. The lowest `success` at 25% at seed 0 is 0.260 here (bar 0.1 `cost_effective`, 28.8% refused whole), against 0.316 there (bar 0.7 `cost_effective`)
+- Where the refused calls move: a call whose first entry is refused goes to the next entry of its route, and one refused at every entry is refused whole. At 50% a fallback answers 14.9% to 44.3% of the calls here, against 22.7% to 43.0% on RouterBench, and at 25% 16.2% to 72.2%, against 21.8% to 65.0%. A model the unlimited replay never called gets no limit and takes every call moved to it: seed 0's `cost_blind` limits name 4 of the 13 models here (`openai/gpt-5`, peak 360 of the 600 calls a 60-second window holds, `qwen/qwen3-235b-a22b-2507` 235, `google/gemini-2.5-pro` 65 and `deepseek/deepseek-r1-0528` 12), against 3 of 11 on RouterBench, whose largest peak, 597, is nearly all of a window
+- Bar 0.6 `cost_effective` refuses no call whole at 50% or 25% at seed 0: its limits name 4 models, a fallback answers 44.3% and 72.2% of the calls, and `success` is 0.569 and 0.562 against 0.577 unlimited; over the seeds those rows reach 0.468 and 0.385, with up to 17.0% and 31.2% refused whole
+- `success` is a floor, since a caller would queue or retry a refused call; over the answered calls alone the lowest at seed 0 is 0.365 (bar 0.1 `cost_effective` at 25%, 0.542 unlimited), against RouterBench's 0.685
+- Over the 5 seeds 0 to 4, each with its own split, order and limits (5,945 to 6,027 held-out calls), the widest `success` range of any row is 0.296 (bar 0.5 `cost_blind` at 25%); seed 0's `success` is the lowest of its range, and its `refused_share` the highest, in 20 of the 32 limited rows, every `cost_blind` one among them, while on RouterBench seed 0's `success` is the highest of its range, and its `refused_share` the lowest, in 12 of its 16, so read each seed-0 number with its range
+
+Regenerate (the `evidence` workflow does not rerun these commands yet; with the pinned file cached and `LLMROUTERBENCH_RATE_LIMITS` set, a test regenerates `rate-limits.json` byte for byte, `DESIGN.md` 12.7, v1.857):
+
+```bash
+python -m pip install -e .
+python evidence/llmrouterbench/convert.py --out llmrouterbench-matrix.jsonl
+python evidence/llmrouterbench/rate_limits.py --matrix llmrouterbench-matrix.jsonl --out evidence/llmrouterbench/rate-limits.json
+python evidence/llmrouterbench/rate_limits.py --table evidence/llmrouterbench/rate-limits.json
+```
