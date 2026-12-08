@@ -32,7 +32,8 @@ EVIDENCE_FILES = 94  # 86 until v1.772 (row P2c2) added evidence/longtail-swe/re
 # 90 until v1.857 (row E29a) added evidence/llmrouterbench/rate_limits.py and rate-limits.json
 # 92 until v1.863 (row E30a) added evidence/routerbench/outage.py and outage.json
 # v1.860 (row T122): d06ae0fec5e6d7a0f0d26fa36a04cf2d6de9e34c15ce3043ae965e5516768aea, its non-path check
-EVIDENCE_SHA256 = "466f731cf05a786289ba55c3038a24838d3e69018bfa8e0c084e59bdae592894"  # v1.865: outage.py's docstring names 12.36
+EVIDENCE_SHA256 = "761fa2bd3869e5063d058ab7fd57ee490bfb668cb0074c5bfac5eac6e8706246"  # v1.867: outage.py --table and its RESULTS.md section
+# 466f731cf05a786289ba55c3038a24838d3e69018bfa8e0c084e59bdae592894 from v1.865 until v1.867 (row E30b: evidence/routerbench/outage.py gains --table and RESULTS.md gains ## While one model is down)
 # fd21b93820a961bc92d6d8911172b5340b8ddfb54843b7831f259113fbedd06d from v1.864 until v1.865 (row DOC75: evidence/routerbench/outage.py's docstring names its spec as 12.36, out of 12.33)
 # 234eb6c80c0002195775795c0b7fe3dacf6ece0bc6a287575452a8090f07d6b5 from v1.863 until v1.864 (row T124: evidence/routerbench/outage.py resolves the file it compares and its docstring says so)
 # e1924c611dfe21427bd6dcee0bf7baf82b4e31b68a4794de300cc3b2590d0379 from v1.861 until v1.863 (row E30a: evidence/routerbench/outage.py and outage.json added, nothing else under evidence/ changed)
