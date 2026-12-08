@@ -39,7 +39,8 @@ _MODULE = "_routerbench_rate_limits"
 
 def _rate_limits():
     """evidence/routerbench/rate_limits.py under ``_MODULE`` in ``sys.modules``, loaded once by file path; a module
-    already under that name is reused only if its ``__file__`` resolves to that script, else ``ImportError``."""
+    already under that name is reused only if its ``__file__`` resolves to that script's resolved path, so a symlink
+    to it is that file (v1.864), else ``ImportError``."""
     module = sys.modules.get(_MODULE)
     if module is not None:
         found = getattr(module, "__file__", None)
@@ -47,7 +48,7 @@ def _rate_limits():
             path = None if found is None else Path(found).resolve()
         except TypeError:
             path = None
-        if path != _RATE_LIMITS:
+        if path != _RATE_LIMITS.resolve():
             raise ImportError(f"sys.modules[{_MODULE!r}] is {found!r}, not {_RATE_LIMITS}")
         return module
     spec = importlib.util.spec_from_file_location(_MODULE, _RATE_LIMITS)
