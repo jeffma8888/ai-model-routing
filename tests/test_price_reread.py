@@ -124,9 +124,9 @@ def test_readme_dates_every_row_by_its_re_read_day_in_the_same_bytes():
 def test_design_and_changelog_state_v1_777():
     design = (ROOT / "DESIGN.md").read_text(encoding="utf-8")
     status = design.splitlines()[2]
-    assert status.startswith("Status: v1.853, 2026-12-07 (v1.853, ")  # from v1.778 (row BATCH1i) its clause was second
+    assert status.startswith("Status: v1.854, 2026-12-07 (v1.854, ")  # from v1.778 (row BATCH1i) its clause was second
     assert "; v1.777, " not in status and "(row P3d)" not in status  # it left the line at v1.782 (row P3g), the sixth
-    assert status.endswith("(row T114); earlier versions are in CHANGELOG.md)")  # v1.776's left it at v1.781 (row P3f)
+    assert status.endswith("(row DOC70); earlier versions are in CHANGELOG.md)")  # v1.776's left it at v1.781 (row P3f)
     four1 = design.split("\n### 4.1 ")[1].split("\n### 4.2 ")[0]
     assert four1.count("\n- v1.777 every packaged row dated (row P3, part P3d; 9 v1.777): amends v1.773's sentence") == 1
     assert "lists none of them before 2027-03-04, their 91st day, and all twelve from then. No code changes." in four1
@@ -141,7 +141,7 @@ def test_design_and_changelog_state_v1_777():
     assert ten.count("\n  - v1.777 every packaged row dated (row P3, part P3d; 4.1 and 9 v1.777): ") == 1
     assert "all twelve `stale` at `2026-12-03` and 91 days on 2027-03-04, exit 3" in ten
     changelog = (ROOT / "CHANGELOG.md").read_text(encoding="utf-8").splitlines()
-    assert changelog[-77].startswith("- v1.777 (2026-12-03): data, docs and tests (4.1, 9, 10, row P3, part P3d). ")
+    assert changelog[-78].startswith("- v1.777 (2026-12-03): data, docs and tests (4.1, 9, 10, row P3, part P3d). ")
 
 
 def test_without_v1_777_puts_v1_776_s_readme_back():
