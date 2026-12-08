@@ -164,7 +164,7 @@ bar  flavor          limit_share  success  success_range  answered_success  cost
 - `success` is a floor, since a caller would queue or retry a refused call; over the answered calls alone the lowest at seed 0 is 0.365 (bar 0.1 `cost_effective` at 25%, 0.542 unlimited), against RouterBench's 0.685
 - Over the 5 seeds 0 to 4, each with its own split, order and limits (5,945 to 6,027 held-out calls), the widest `success` range of any row is 0.296 (bar 0.5 `cost_blind` at 25%); seed 0's `success` is the lowest of its range, and its `refused_share` the highest, in 20 of the 32 limited rows, every `cost_blind` one among them, while on RouterBench seed 0's `success` is the highest of its range, and its `refused_share` the lowest, in 12 of its 16, so read each seed-0 number with its range
 
-Regenerate (the `evidence` workflow does not rerun these commands yet; with the pinned file cached and `LLMROUTERBENCH_RATE_LIMITS` set, a test regenerates `rate-limits.json` byte for byte, `DESIGN.md` 12.7, v1.857):
+Regenerate (the `evidence` workflow reruns these commands on GitHub and fails if `rate-limits.json` changes by a byte, `DESIGN.md` 12.13, v1.861; with the pinned file cached and `LLMROUTERBENCH_RATE_LIMITS` set, a test regenerates it byte for byte, 12.7, v1.857):
 
 ```bash
 python -m pip install -e .
