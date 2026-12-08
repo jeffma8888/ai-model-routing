@@ -1,0 +1,665 @@
+{
+  "source": {
+    "dataset": "https://huggingface.co/datasets/withmartian/routerbench",
+    "file": "routerbench_0shot.pkl",
+    "revision": "784021482c3f320c6619ed4b3bb3b41a21424fcb",
+    "licence": "RouterBench code MIT (https://github.com/withmartian/routerbench); the dataset card states no data licence",
+    "regenerate": [
+      "python evidence/routerbench/convert.py --out routerbench-matrix.jsonl",
+      "python evidence/routerbench/outage.py --matrix routerbench-matrix.jsonl --out evidence/routerbench/outage.json"
+    ]
+  },
+  "config": {
+    "bars": [
+      0.6,
+      0.7,
+      0.8,
+      0.9
+    ],
+    "flavors": [
+      "cost_effective",
+      "cost_blind"
+    ],
+    "seed": 0,
+    "seeds": [
+      0,
+      1,
+      2,
+      3,
+      4
+    ],
+    "calibration_fraction": 0.5,
+    "min_samples": 30,
+    "confidence": 0.95,
+    "max_fallbacks": 2,
+    "rate_per_s": 10,
+    "outage": [
+      0.25,
+      0.75
+    ],
+    "open_after_errors": 3,
+    "open_for_s": 60.0
+  },
+  "tasks": 65,
+  "models": [
+    "WizardLM/WizardLM-13B-V1.2",
+    "anthropic/claude-instant-v1",
+    "anthropic/claude-v1",
+    "anthropic/claude-v2",
+    "meta/code-llama-instruct-34b-chat",
+    "meta/llama-2-70b-chat",
+    "mistralai/mistral-7b-chat",
+    "mistralai/mixtral-8x7b-chat",
+    "openai/gpt-3.5-turbo-1106",
+    "openai/gpt-4-1106-preview",
+    "zero-one-ai/Yi-34B-Chat"
+  ],
+  "held_out_calls": 13992,
+  "held_out_calls_by_seed": [
+    13992,
+    14105,
+    14149,
+    14130,
+    14019
+  ],
+  "outage_calls_by_seed": [
+    [
+      3498,
+      10494
+    ],
+    [
+      3526,
+      10578
+    ],
+    [
+      3537,
+      10611
+    ],
+    [
+      3532,
+      10597
+    ],
+    [
+      3504,
+      10514
+    ]
+  ],
+  "rows": [
+    {
+      "bar": 0.6,
+      "flavor": "cost_effective",
+      "open_after_errors": null,
+      "down_model": "zero-one-ai/Yi-34B-Chat",
+      "no_outage_success": 0.7332761578044596,
+      "no_outage_cost_usd": 7.8754744,
+      "down_calls": 2696,
+      "success": 0.713264722698685,
+      "cost_usd": 11.8444652,
+      "failed_calls": 2696,
+      "calls_moved": 2696,
+      "calls_failed_whole": 0,
+      "moved_share": 0.1926815323041738,
+      "down_model_by_seed": [
+        "zero-one-ai/Yi-34B-Chat",
+        "zero-one-ai/Yi-34B-Chat",
+        "zero-one-ai/Yi-34B-Chat",
+        "zero-one-ai/Yi-34B-Chat",
+        "zero-one-ai/Yi-34B-Chat"
+      ],
+      "spread": {
+        "success": [
+          0.7061276415294367,
+          0.7203794849846636
+        ],
+        "failed_calls": [
+          2577,
+          3049
+        ],
+        "calls_moved": [
+          2577,
+          3049
+        ]
+      }
+    },
+    {
+      "bar": 0.6,
+      "flavor": "cost_effective",
+      "open_after_errors": 3,
+      "down_model": "zero-one-ai/Yi-34B-Chat",
+      "no_outage_success": 0.7332761578044596,
+      "no_outage_cost_usd": 7.8754744,
+      "down_calls": 2696,
+      "success": 0.7124070897655803,
+      "cost_usd": 11.994697200000001,
+      "failed_calls": 65,
+      "calls_moved": 2804,
+      "calls_failed_whole": 0,
+      "moved_share": 0.2004002287021155,
+      "down_model_by_seed": [
+        "zero-one-ai/Yi-34B-Chat",
+        "zero-one-ai/Yi-34B-Chat",
+        "zero-one-ai/Yi-34B-Chat",
+        "zero-one-ai/Yi-34B-Chat",
+        "zero-one-ai/Yi-34B-Chat"
+      ],
+      "spread": {
+        "success": [
+          0.706551699766768,
+          0.7193902871322226
+        ],
+        "failed_calls": [
+          28,
+          82
+        ],
+        "calls_moved": [
+          2664,
+          3145
+        ]
+      }
+    },
+    {
+      "bar": 0.6,
+      "flavor": "cost_blind",
+      "open_after_errors": null,
+      "down_model": "openai/gpt-4-1106-preview",
+      "no_outage_success": 0.8243996569468267,
+      "no_outage_cost_usd": 25.4001626,
+      "down_calls": 6908,
+      "success": 0.7195540308747856,
+      "cost_usd": 14.335197,
+      "failed_calls": 6908,
+      "calls_moved": 5785,
+      "calls_failed_whole": 1123,
+      "moved_share": 0.4134505431675243,
+      "down_model_by_seed": [
+        "openai/gpt-4-1106-preview",
+        "openai/gpt-4-1106-preview",
+        "openai/gpt-4-1106-preview",
+        "openai/gpt-4-1106-preview",
+        "openai/gpt-4-1106-preview"
+      ],
+      "spread": {
+        "success": [
+          0.7011912404593765,
+          0.7195540308747856
+        ],
+        "failed_calls": [
+          6712,
+          6908
+        ],
+        "calls_moved": [
+          5290,
+          5785
+        ]
+      }
+    },
+    {
+      "bar": 0.6,
+      "flavor": "cost_blind",
+      "open_after_errors": 3,
+      "down_model": "openai/gpt-4-1106-preview",
+      "no_outage_success": 0.8243996569468267,
+      "no_outage_cost_usd": 25.4001626,
+      "down_calls": 6908,
+      "success": 0.7142652944539737,
+      "cost_usd": 13.9032414,
+      "failed_calls": 721,
+      "calls_moved": 6049,
+      "calls_failed_whole": 1175,
+      "moved_share": 0.4323184676958262,
+      "down_model_by_seed": [
+        "openai/gpt-4-1106-preview",
+        "openai/gpt-4-1106-preview",
+        "openai/gpt-4-1106-preview",
+        "openai/gpt-4-1106-preview",
+        "openai/gpt-4-1106-preview"
+      ],
+      "spread": {
+        "success": [
+          0.6973393252015122,
+          0.7142652944539737
+        ],
+        "failed_calls": [
+          648,
+          721
+        ],
+        "calls_moved": [
+          5447,
+          6049
+        ]
+      }
+    },
+    {
+      "bar": 0.7,
+      "flavor": "cost_effective",
+      "open_after_errors": null,
+      "down_model": "openai/gpt-4-1106-preview",
+      "no_outage_success": 0.7600771869639794,
+      "no_outage_cost_usd": 12.0434734,
+      "down_calls": 2865,
+      "success": 0.657661520869068,
+      "cost_usd": 7.136406,
+      "failed_calls": 2865,
+      "calls_moved": 1447,
+      "calls_failed_whole": 1418,
+      "moved_share": 0.10341623785020011,
+      "down_model_by_seed": [
+        "openai/gpt-4-1106-preview",
+        "openai/gpt-4-1106-preview",
+        "openai/gpt-4-1106-preview",
+        "openai/gpt-4-1106-preview",
+        "openai/gpt-4-1106-preview"
+      ],
+      "spread": {
+        "success": [
+          0.651615664455382,
+          0.6667374380750177
+        ],
+        "failed_calls": [
+          2759,
+          2865
+        ],
+        "calls_moved": [
+          1302,
+          1447
+        ]
+      }
+    },
+    {
+      "bar": 0.7,
+      "flavor": "cost_effective",
+      "open_after_errors": 3,
+      "down_model": "openai/gpt-4-1106-preview",
+      "no_outage_success": 0.7600771869639794,
+      "no_outage_cost_usd": 12.0434734,
+      "down_calls": 2865,
+      "success": 0.6520154373927959,
+      "cost_usd": 6.9138672,
+      "failed_calls": 469,
+      "calls_moved": 1506,
+      "calls_failed_whole": 1508,
+      "moved_share": 0.10763293310463122,
+      "down_model_by_seed": [
+        "openai/gpt-4-1106-preview",
+        "openai/gpt-4-1106-preview",
+        "openai/gpt-4-1106-preview",
+        "openai/gpt-4-1106-preview",
+        "openai/gpt-4-1106-preview"
+      ],
+      "spread": {
+        "success": [
+          0.6474784221413795,
+          0.6634111818825195
+        ],
+        "failed_calls": [
+          427,
+          469
+        ],
+        "calls_moved": [
+          1353,
+          1506
+        ]
+      }
+    },
+    {
+      "bar": 0.7,
+      "flavor": "cost_blind",
+      "open_after_errors": null,
+      "down_model": "openai/gpt-4-1106-preview",
+      "no_outage_success": 0.8243996569468267,
+      "no_outage_cost_usd": 25.4001626,
+      "down_calls": 6908,
+      "success": 0.692967409948542,
+      "cost_usd": 14.325287,
+      "failed_calls": 6908,
+      "calls_moved": 5490,
+      "calls_failed_whole": 1418,
+      "moved_share": 0.39236706689536877,
+      "down_model_by_seed": [
+        "openai/gpt-4-1106-preview",
+        "openai/gpt-4-1106-preview",
+        "openai/gpt-4-1106-preview",
+        "openai/gpt-4-1106-preview",
+        "openai/gpt-4-1106-preview"
+      ],
+      "spread": {
+        "success": [
+          0.6795777159569156,
+          0.7004735316983532
+        ],
+        "failed_calls": [
+          6712,
+          6908
+        ],
+        "calls_moved": [
+          5176,
+          5542
+        ]
+      }
+    },
+    {
+      "bar": 0.7,
+      "flavor": "cost_blind",
+      "open_after_errors": 3,
+      "down_model": "openai/gpt-4-1106-preview",
+      "no_outage_success": 0.8243996569468267,
+      "no_outage_cost_usd": 25.4001626,
+      "down_calls": 6908,
+      "success": 0.6857489994282447,
+      "cost_usd": 13.8808244,
+      "failed_calls": 721,
+      "calls_moved": 5716,
+      "calls_failed_whole": 1508,
+      "moved_share": 0.4085191538021727,
+      "down_model_by_seed": [
+        "openai/gpt-4-1106-preview",
+        "openai/gpt-4-1106-preview",
+        "openai/gpt-4-1106-preview",
+        "openai/gpt-4-1106-preview",
+        "openai/gpt-4-1106-preview"
+      ],
+      "spread": {
+        "success": [
+          0.6742278336543263,
+          0.6965156548165948
+        ],
+        "failed_calls": [
+          648,
+          721
+        ],
+        "calls_moved": [
+          5335,
+          5716
+        ]
+      }
+    },
+    {
+      "bar": 0.8,
+      "flavor": "cost_effective",
+      "open_after_errors": null,
+      "down_model": "openai/gpt-4-1106-preview",
+      "no_outage_success": 0.8136077758719268,
+      "no_outage_cost_usd": 24.0217154,
+      "down_calls": 6149,
+      "success": 0.5790451686678102,
+      "cost_usd": 12.848015799999999,
+      "failed_calls": 6149,
+      "calls_moved": 2859,
+      "calls_failed_whole": 3290,
+      "moved_share": 0.20433104631217838,
+      "down_model_by_seed": [
+        "openai/gpt-4-1106-preview",
+        "openai/gpt-4-1106-preview",
+        "openai/gpt-4-1106-preview",
+        "openai/gpt-4-1106-preview",
+        "openai/gpt-4-1106-preview"
+      ],
+      "spread": {
+        "success": [
+          0.5645195805692275,
+          0.5790451686678102
+        ],
+        "failed_calls": [
+          5790,
+          6149
+        ],
+        "calls_moved": [
+          2379,
+          2859
+        ]
+      }
+    },
+    {
+      "bar": 0.8,
+      "flavor": "cost_effective",
+      "open_after_errors": 3,
+      "down_model": "openai/gpt-4-1106-preview",
+      "no_outage_success": 0.8136077758719268,
+      "no_outage_cost_usd": 24.0217154,
+      "down_calls": 6149,
+      "success": 0.5697541452258433,
+      "cost_usd": 12.41123,
+      "failed_calls": 658,
+      "calls_moved": 3002,
+      "calls_failed_whole": 3416,
+      "moved_share": 0.2145511720983419,
+      "down_model_by_seed": [
+        "openai/gpt-4-1106-preview",
+        "openai/gpt-4-1106-preview",
+        "openai/gpt-4-1106-preview",
+        "openai/gpt-4-1106-preview",
+        "openai/gpt-4-1106-preview"
+      ],
+      "spread": {
+        "success": [
+          0.5555317783008774,
+          0.5697541452258433
+        ],
+        "failed_calls": [
+          552,
+          658
+        ],
+        "calls_moved": [
+          2469,
+          3002
+        ]
+      }
+    },
+    {
+      "bar": 0.8,
+      "flavor": "cost_blind",
+      "open_after_errors": null,
+      "down_model": "openai/gpt-4-1106-preview",
+      "no_outage_success": 0.8243996569468267,
+      "no_outage_cost_usd": 25.4001626,
+      "down_calls": 6908,
+      "success": 0.5854774156660949,
+      "cost_usd": 13.9694006,
+      "failed_calls": 6908,
+      "calls_moved": 3618,
+      "calls_failed_whole": 3290,
+      "moved_share": 0.2585763293310463,
+      "down_model_by_seed": [
+        "openai/gpt-4-1106-preview",
+        "openai/gpt-4-1106-preview",
+        "openai/gpt-4-1106-preview",
+        "openai/gpt-4-1106-preview",
+        "openai/gpt-4-1106-preview"
+      ],
+      "spread": {
+        "success": [
+          0.5699407946358513,
+          0.5854774156660949
+        ],
+        "failed_calls": [
+          6712,
+          6908
+        ],
+        "calls_moved": [
+          3203,
+          3618
+        ]
+      }
+    },
+    {
+      "bar": 0.8,
+      "flavor": "cost_blind",
+      "open_after_errors": 3,
+      "down_model": "openai/gpt-4-1106-preview",
+      "no_outage_success": 0.8243996569468267,
+      "no_outage_cost_usd": 25.4001626,
+      "down_calls": 6908,
+      "success": 0.5758290451686678,
+      "cost_usd": 13.5184286,
+      "failed_calls": 721,
+      "calls_moved": 3808,
+      "calls_failed_whole": 3416,
+      "moved_share": 0.27215551743853633,
+      "down_model_by_seed": [
+        "openai/gpt-4-1106-preview",
+        "openai/gpt-4-1106-preview",
+        "openai/gpt-4-1106-preview",
+        "openai/gpt-4-1106-preview",
+        "openai/gpt-4-1106-preview"
+      ],
+      "spread": {
+        "success": [
+          0.5603110064911905,
+          0.5758290451686678
+        ],
+        "failed_calls": [
+          648,
+          721
+        ],
+        "calls_moved": [
+          3337,
+          3808
+        ]
+      }
+    },
+    {
+      "bar": 0.9,
+      "flavor": "cost_effective",
+      "open_after_errors": null,
+      "down_model": "openai/gpt-4-1106-preview",
+      "no_outage_success": 0.8243996569468267,
+      "no_outage_cost_usd": 25.370454,
+      "down_calls": 6908,
+      "success": 0.7096197827329903,
+      "cost_usd": 14.205842,
+      "failed_calls": 6908,
+      "calls_moved": 6096,
+      "calls_failed_whole": 812,
+      "moved_share": 0.43567753001715265,
+      "down_model_by_seed": [
+        "openai/gpt-4-1106-preview",
+        "openai/gpt-4-1106-preview",
+        "openai/gpt-4-1106-preview",
+        "openai/gpt-4-1106-preview",
+        "openai/gpt-4-1106-preview"
+      ],
+      "spread": {
+        "success": [
+          0.7004779228190313,
+          0.7120311394196744
+        ],
+        "failed_calls": [
+          6702,
+          6908
+        ],
+        "calls_moved": [
+          5845,
+          6096
+        ]
+      }
+    },
+    {
+      "bar": 0.9,
+      "flavor": "cost_effective",
+      "open_after_errors": 3,
+      "down_model": "openai/gpt-4-1106-preview",
+      "no_outage_success": 0.8243996569468267,
+      "no_outage_cost_usd": 25.370454,
+      "down_calls": 6908,
+      "success": 0.7035448827901658,
+      "cost_usd": 13.7552878,
+      "failed_calls": 721,
+      "calls_moved": 6364,
+      "calls_failed_whole": 860,
+      "moved_share": 0.45483133218982275,
+      "down_model_by_seed": [
+        "openai/gpt-4-1106-preview",
+        "openai/gpt-4-1106-preview",
+        "openai/gpt-4-1106-preview",
+        "openai/gpt-4-1106-preview",
+        "openai/gpt-4-1106-preview"
+      ],
+      "spread": {
+        "success": [
+          0.6954846993366146,
+          0.7084217975937721
+        ],
+        "failed_calls": [
+          648,
+          721
+        ],
+        "calls_moved": [
+          6053,
+          6364
+        ]
+      }
+    },
+    {
+      "bar": 0.9,
+      "flavor": "cost_blind",
+      "open_after_errors": null,
+      "down_model": "openai/gpt-4-1106-preview",
+      "no_outage_success": 0.8243996569468267,
+      "no_outage_cost_usd": 25.4001626,
+      "down_calls": 6908,
+      "success": 0.7102630074328188,
+      "cost_usd": 14.3003924,
+      "failed_calls": 6908,
+      "calls_moved": 6096,
+      "calls_failed_whole": 812,
+      "moved_share": 0.43567753001715265,
+      "down_model_by_seed": [
+        "openai/gpt-4-1106-preview",
+        "openai/gpt-4-1106-preview",
+        "openai/gpt-4-1106-preview",
+        "openai/gpt-4-1106-preview",
+        "openai/gpt-4-1106-preview"
+      ],
+      "spread": {
+        "success": [
+          0.701262572223411,
+          0.7122434536447275
+        ],
+        "failed_calls": [
+          6712,
+          6908
+        ],
+        "calls_moved": [
+          5865,
+          6096
+        ]
+      }
+    },
+    {
+      "bar": 0.9,
+      "flavor": "cost_blind",
+      "open_after_errors": 3,
+      "down_model": "openai/gpt-4-1106-preview",
+      "no_outage_success": 0.8243996569468267,
+      "no_outage_cost_usd": 25.4001626,
+      "down_calls": 6908,
+      "success": 0.7041881074899943,
+      "cost_usd": 13.8563324,
+      "failed_calls": 721,
+      "calls_moved": 6364,
+      "calls_failed_whole": 860,
+      "moved_share": 0.45483133218982275,
+      "down_model_by_seed": [
+        "openai/gpt-4-1106-preview",
+        "openai/gpt-4-1106-preview",
+        "openai/gpt-4-1106-preview",
+        "openai/gpt-4-1106-preview",
+        "openai/gpt-4-1106-preview"
+      ],
+      "spread": {
+        "success": [
+          0.6961266852129253,
+          0.7086341118188252
+        ],
+        "failed_calls": [
+          648,
+          721
+        ],
+        "calls_moved": [
+          6053,
+          6364
+        ]
+      }
+    }
+  ]
+}
