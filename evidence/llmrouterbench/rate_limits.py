@@ -7,7 +7,8 @@ Usage:
 
 ``--matrix`` is the outcome matrix that ``evidence/llmrouterbench/convert.py`` writes (DESIGN 12.18). The replay is
 RouterBench's (``evidence/routerbench/rate_limits.py``, DESIGN 12.33), loaded by file path and registered in
-``sys.modules`` as ``_routerbench_rate_limits`` so that its ``fork`` workers find ``_seed_rows``; this script runs
+``sys.modules`` as ``_routerbench_rate_limits`` so that its ``fork`` workers find ``_seed_rows`` (a module already
+there is reused only if its file is that script, v1.859); this script runs
 its ``run`` at ``BARS``, the eight bars of ``evidence/llmrouterbench/results.json``, and puts its own ``SOURCE`` in
 the result's first key. Every other constant (the seeds, the shares, the rate, the window, the fallbacks and
 ``WORKERS``) is that script's, and that script is not changed, so RouterBench's file keeps its bytes. ``--table``
@@ -31,9 +32,16 @@ _MODULE = "_routerbench_rate_limits"
 
 def _routerbench():
     """evidence/routerbench/rate_limits.py, loaded once by file path and kept in ``sys.modules`` under ``_MODULE``,
-    where a ``fork`` worker's unpickling of ``_seed_rows`` looks for it (v1.857)."""
+    where a ``fork`` worker's unpickling of ``_seed_rows`` looks for it (v1.857). A module already under that name is
+    reused only if its ``__file__`` resolves to that script; any other, or one with no file, raises ``ImportError``
+    naming both, so a long-lived interpreter that loaded another checkout's replay under that name never runs it
+    silently (v1.859)."""
     module = sys.modules.get(_MODULE)
     if module is not None:
+        found = getattr(module, "__file__", None)
+        if found is None or Path(found).resolve() != _ROUTERBENCH_SCRIPT.resolve():
+            where = "a module with no file" if found is None else str(Path(found).resolve())
+            raise ImportError(f"sys.modules[{_MODULE!r}] is {where}, not {_ROUTERBENCH_SCRIPT}")
         return module
     spec = importlib.util.spec_from_file_location(_MODULE, _ROUTERBENCH_SCRIPT)
     module = importlib.util.module_from_spec(spec)

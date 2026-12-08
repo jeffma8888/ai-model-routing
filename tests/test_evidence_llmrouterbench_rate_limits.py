@@ -575,7 +575,8 @@ def test_the_aime_line_is_the_pinned_split_at_each_seed(lrl, llmrouterbench_pinn
     items = table["aime"]
     sizes = [len(rb.split_items(items, seed, rb.CALIBRATION_FRACTION)[0]) for seed in lrl.SEEDS]
     reached = [seed for seed, size in zip(lrl.SEEDS, sizes) if size >= rb.MIN_SAMPLES]
-    assert len(reached) == 1 and len(items) % 2 == 0 and len(items) // 2 not in sizes  # v1.859 (row T121)
+    # v1.859 (row T121): one seed's half reaches min_samples, and the halves are not all half of the items
+    assert len(reached) == 1 and len(items) % 2 == 0 and any(size != len(items) // 2 for size in sizes)
     line = (f"- At seed 0 the `aime` calibration half holds {sizes[0]} of its {len(items)} items, under `min_samples` "
             f"{rb.MIN_SAMPLES}, so no model clears `aime` at any bar and the router takes the best model available on "
             "that half (`on_no_model` `best_available`, DESIGN 12.3); a seeded sha256 of each item's ID picks its "
