@@ -1252,77 +1252,104 @@ class _LastFirstPool(_Pool):
     thread runs the calls submitted so far from the last to the first, each future done before the next call starts,
     so a merge in completion order takes seed 4's rows first. A caller that never waits so, one that only polls
     `done()` or sleeps, fails rather than hangs (v1.856, row T120, review iter-762 nit 2): once calls have been pending
-    `patience_s` with no caller waiting, the thread ends each with an `AssertionError`, and when the pool closes it
-    ends so each call still pending and `__exit__` raises one, unless the block raised already. `__exit__` joins the
-    thread, so no thread outlives the pool."""
+    `patience_s` with no caller waiting, the thread ends each with an `AssertionError`, and when the pool closes,
+    `__exit__` itself ends so each call no look of the thread took and raises one, unless the block raised already.
+    Each look of the thread, each `submit` and the close hold `lock`, so a call submitted just before the close is
+    never lost between a look that found none and the close (review iter-763 must-fix 1), and a wait is a flag on its
+    own future, which no later batch clears (should-fix 1). `__exit__` waits at most `patience_s` for a call still
+    running, then raises `AssertionError`, or lets the block's own error go on (should-fix 2); the thread, a daemon,
+    ends once that call returns."""
 
     finished = []
     patience_s = 10.0  # 12.33's `its patience, 10 s` (v1.856)
 
     def __init__(self, max_workers=None, mp_context=None):
         super().__init__(max_workers, mp_context)
-        self.calls, self.waited, self.closed = [], threading.Event(), threading.Event()
-        self.left = 0  # the calls still pending when the pool closed
+        self.lock = threading.Lock()
+        self.calls, self.closed, self.since, self.left = [], False, None, 0  # calls: those no look has taken yet
         self.thread = threading.Thread(target=self._finish, daemon=True)
         self.thread.start()
 
     def __exit__(self, kind, error, trace):
-        self.closed.set()
+        with self.lock:
+            self.closed = True
         self.thread.join(self.patience_s)
+        with self.lock:  # what no look took, whether or not the thread looked again after the close
+            left, self.calls = self.calls, []
+        self.left += self._fail(left, "_LastFirstPool: the pool closed with this call pending, no caller having "
+                                      "waited on it")
+        if kind is not None:
+            return False  # the block's own error goes on (review iter-763 should-fix 2)
         if self.thread.is_alive():
             raise AssertionError(f"_LastFirstPool: a call still runs {self.patience_s} s after the pool closed")
-        if self.left and kind is None:
+        if self.left:
             raise AssertionError(f"_LastFirstPool: {self.left} of its calls were still pending when the pool closed, "
                                  "no caller having waited on them")
         return False
 
     def submit(self, fn, *args, **kwargs):
-        pool = self
-
         class _Future(concurrent.futures.Future):
+            waited = False  # set by a wait on this future alone (review iter-763 should-fix 1)
+
             def result(self, timeout=None):
-                pool.waited.set()
+                self.waited = True
                 return super().result(timeout)
 
             def exception(self, timeout=None):  # a wait as well, from v1.856 (row T120)
-                pool.waited.set()
+                self.waited = True
                 return super().exception(timeout)
 
         future = _Future()
-        self.calls.append((future, fn, args, kwargs))
+        with self.lock:
+            if self.closed:
+                raise RuntimeError("cannot schedule new futures after shutdown")
+            self.calls.append((future, fn, args, kwargs))
         return future
 
-    def _finish(self):
-        since = None  # when the thread first saw calls pending with no caller waiting (v1.856)
-        while True:
-            pending = [call for call in self.calls if not call[0].done()]
+    @staticmethod
+    def _fail(calls, message):
+        """End each call's future with an `AssertionError`, a cancelled one only told so; how many were ended."""
+        failed = 0
+        for future, *_ in calls:
+            if future.set_running_or_notify_cancel():
+                future.set_exception(AssertionError(message))
+                failed += 1
+        return failed
+
+    def _step(self):
+        """One look at the calls no look has taken, under `lock`; False once the pool has closed and no call waits."""
+        batch = expired = ()
+        with self.lock:
             # `_waiters` is a private attribute of `concurrent.futures.Future` (CPython's concurrent/futures/_base.py),
             # the list that `as_completed` and `wait` add their waiter to; read by `getattr`, so on a Python without it
             # those callers meet the patience below and fail rather than hang (v1.856, row T120, review iter-762 nit 3)
-            if pending and (self.waited.is_set() or any(getattr(call[0], "_waiters", None) for call in pending)):
-                for future, fn, args, kwargs in reversed(pending):
-                    try:
-                        future.set_result(fn(*args, **kwargs))
-                    except BaseException as error:  # the caller sees it, as a pool's future would show it
-                        future.set_exception(error)
-                    _LastFirstPool.finished.append(args[-1])
-                self.waited.clear()
-                since = None
-            elif pending:
-                since = time.monotonic() if since is None else since
-                if self.closed.is_set():
-                    for future, *_ in pending:
-                        future.set_exception(AssertionError("_LastFirstPool: the pool closed with this call pending, "
-                                                            "no caller having waited on it"))
-                    self.left += len(pending)
-                elif time.monotonic() - since >= self.patience_s:
-                    for future, *_ in pending:
-                        future.set_exception(AssertionError(f"_LastFirstPool: no caller waited on this call within "
-                                                            f"{self.patience_s} s, by result, exception, as_completed "
-                                                            "or wait"))
-                    since = None
-            elif self.closed.is_set():
-                return
+            if any(future.waited or getattr(future, "_waiters", None) for future, *_ in self.calls):
+                batch, self.calls, self.since = self.calls, [], None
+            elif self.closed:
+                return False  # `__exit__` ends what is left, under this lock, once it has joined this thread
+            elif not self.calls:
+                self.since = None
+                return True
+            else:
+                now = time.monotonic()
+                self.since = now if self.since is None else self.since
+                if now - self.since < self.patience_s:
+                    return True
+                expired, self.calls, self.since = self.calls, [], None
+        self._fail(expired, f"_LastFirstPool: no caller waited on this call within {self.patience_s} s, by result, "
+                            "exception, as_completed or wait")
+        for future, fn, args, kwargs in reversed(batch):  # outside the lock, so a call may submit or wait
+            if not future.set_running_or_notify_cancel():
+                continue
+            try:
+                future.set_result(fn(*args, **kwargs))
+            except BaseException as error:  # the caller sees it, as a pool's future would show it
+                future.set_exception(error)
+            _LastFirstPool.finished.append(args[-1])
+        return True
+
+    def _finish(self):
+        while self._step():
             time.sleep(0.001)
 
 
@@ -1415,6 +1442,84 @@ def test_the_last_first_pool_counts_exception_as_a_wait(rl, monkeypatch):
         assert [future.exception(timeout=10) for future in futures] == [None] * 5
     assert _LastFirstPool.finished == [4, 3, 2, 1, 0] and [future.result() for future in futures] == [0, 10, 20, 30, 40]
     assert pool.left == 0 and not pool.thread.is_alive()
+
+
+def test_the_last_first_pool_s_close_ends_the_calls_its_thread_never_took(rl, monkeypatch):
+    # review iter-763 must-fix 1: the thread found no call, and the caller submitted five and closed the pool before it
+    # looked again; here the thread never looks again, so only the close can end them
+    monkeypatch.setattr(_LastFirstPool, "finished", [])
+    monkeypatch.setattr(_LastFirstPool, "_finish", lambda self: None)
+    with pytest.raises(AssertionError, match=r"^_LastFirstPool: 5 of its calls were still pending when the pool "
+                                             r"closed, no caller having waited on them$"):
+        with _LastFirstPool() as pool:
+            assert pool._step() is True  # an open pool with no call: look again
+            futures = [pool.submit(lambda seed: seed * 10, seed) for seed in rl.SEEDS]
+    assert pool._step() is False and pool.left == 5 and pool.calls == [] and _LastFirstPool.finished == []
+    for future in futures:
+        with pytest.raises(AssertionError, match=r"^_LastFirstPool: the pool closed with this call pending, no "
+                                                 r"caller having waited on it$"):
+            future.result(timeout=0)
+    with pytest.raises(RuntimeError, match=r"^cannot schedule new futures after shutdown$"):
+        pool.submit(lambda seed: seed, 0)
+
+
+def test_the_last_first_pool_keeps_a_wait_that_comes_while_a_batch_runs(monkeypatch):
+    # review iter-763 should-fix 1: a wait on a call submitted while the first batch runs starts the next look's batch;
+    # a patience of 0 would end that call at once had the wait been lost
+    monkeypatch.setattr(_LastFirstPool, "finished", [])
+    monkeypatch.setattr(_LastFirstPool, "patience_s", 0.0)
+    monkeypatch.setattr(_LastFirstPool, "_finish", lambda self: None)
+    later = []
+
+    def first(seed):
+        later.append(pool.submit(lambda seed: seed * 10, 1))
+        with pytest.raises(concurrent.futures.TimeoutError):
+            later[0].exception(timeout=0)  # a wait, while this batch runs
+        return seed
+
+    with _LastFirstPool() as pool:
+        future = pool.submit(first, 0)
+        with pytest.raises(concurrent.futures.TimeoutError):
+            future.result(timeout=0)
+        assert pool._step() is True and future.result(timeout=0) == 0 and not later[0].done()
+        assert pool._step() is True and later[0].result(timeout=0) == 10
+    assert _LastFirstPool.finished == [0, 1] and pool.left == 0
+
+
+def test_the_last_first_pool_lets_the_block_s_error_go_on_while_a_call_still_runs(monkeypatch):
+    # review iter-763 should-fix 2: `__exit__` waits `patience_s` for a running call, then lets the block's own error go
+    # on, or raises its own when the block raised none
+    monkeypatch.setattr(_LastFirstPool, "finished", [])
+    monkeypatch.setattr(_LastFirstPool, "patience_s", 0.2)
+    started, release = threading.Event(), threading.Event()
+
+    def held(seed):
+        started.set()
+        release.wait(10)
+        return seed
+
+    try:
+        with pytest.raises(KeyError, match="the block's own"):
+            with _LastFirstPool() as pool:
+                future = pool.submit(held, 0)
+                with pytest.raises(concurrent.futures.TimeoutError):
+                    future.result(timeout=0.05)
+                assert started.wait(10)
+                raise KeyError("the block's own")
+        assert pool.thread.is_alive() and not future.done() and pool.left == 0
+        started.clear()
+        with pytest.raises(AssertionError, match=r"^_LastFirstPool: a call still runs 0[.]2 s after the pool closed$"):
+            with _LastFirstPool() as other:
+                held_too = other.submit(held, 1)
+                with pytest.raises(concurrent.futures.TimeoutError):
+                    held_too.result(timeout=0.05)
+                assert started.wait(10)
+    finally:
+        release.set()
+    pool.thread.join(10)
+    other.thread.join(10)
+    assert not pool.thread.is_alive() and not other.thread.is_alive()
+    assert future.result(timeout=0) == 0 and held_too.result(timeout=0) == 1 and _LastFirstPool.finished == [0, 1]
 
 
 def test_one_worker_one_seed_or_no_fork_runs_no_pool(rl, small, singles, monkeypatch):
@@ -1527,10 +1632,12 @@ def test_design_12_33_s_workers_bullet_states_v1_856s_verb_and_the_stand_in_s_pa
                    "for every call as the executor does; a decision cached in the package would cut it and keep the "
                    "replay on the package's own path, and this row changes no package module.",
                    # nit 2: after v1.855's last-first sentence
-                   "still gives the serial dict; that one counts `result`, `exception`, `as_completed` and `wait` as "
-                   "waiting, and ends with an `AssertionError` each call no caller waits on within its patience, 10 s, "
-                   "or still pending when it closes, so a merge that only polls `done()` fails rather than hangs; one "
-                   "worker, one seed or no `fork` makes no pool;"):
+                   "still gives the serial dict; that one counts `result`, `exception`, `as_completed` and `wait` on a "
+                   "future as a wait for it, and ends with an `AssertionError` each call no caller waits on within its "
+                   "patience, 10 s, or still pending when it closes, the close failing those itself under the pool's "
+                   "lock, so a merge that only polls `done()` fails rather than hangs, and a block's own error goes on "
+                   "though a call still runs (review iter-763 must-fix 1, should-fix 1 and 2); one worker, one seed or "
+                   "no `fork` makes no pool;"):
         assert bullet.count(phrase) == 1, phrase
     assert "package would, and" not in bullet
     assert _LastFirstPool.patience_s == 10.0  # the 10 s it names
