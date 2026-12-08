@@ -8,7 +8,9 @@ stretch call routed first to the down model fails once; with the rule each eval'
 least `open_for_s` apart, so an opening costs at most 3 failed calls. They check the committed file's shape and its
 seed-0 fields against rate-limits.json, and with `ROUTERBENCH_OUTAGE` set to the converted matrix regenerate it.
 v1.864 (row T124) adds the loader's symlink case and two hand-counted blocks that pin `success` and `cost_usd`.
-From v1.865 (row DOC75) the spec bullet is 12.36's, moved word for word out of 12.33.
+From v1.865 (row DOC75) the spec bullet is 12.36's, moved word for word out of 12.33. v1.867 (row E30b) adds
+`--table`, tested on a hand-built result, and RESULTS.md's `## While one model is down`, whose table and every number
+of whose reading they rebuild from the committed file.
 """
 
 import hashlib
@@ -376,13 +378,16 @@ def _changelog_line(version):
     return line
 
 
-def test_design_12_36_ends_with_the_outage_bullet():
-    # named for 12.33 until v1.865 (row DOC75) moved the bullet to 12.36, word for word
+def test_design_12_36_opens_with_the_outage_bullet():
+    # named for 12.33 until v1.865 (row DOC75) moved the bullet to 12.36, word for word, then
+    # test_design_12_36_ends_with_the_outage_bullet until v1.867 (row E30b), whose table bullet follows it
     lines = DESIGN.read_text(encoding="utf-8").split("\n")
     [start] = [i for i, line in enumerate(lines) if line.startswith("### 12.36 ")]
     end = next(i for i in range(start + 1, len(lines)) if lines[i].startswith(("### ", "## ")))
     section = [line for line in lines[start:end] if line.strip()]
-    bullet = section[-1]
+    assert section[0].startswith("### 12.36 ") and section[1].startswith("Purpose: ")
+    assert section[3].startswith("- Outage table (v1.867, row E30b): ") and len(section) == 4
+    bullet = section[2]
     assert bullet.startswith("- Outage replay (v1.863, row E30a; Harvey, "
                              "https://www.harvey.ai/blog/why-harvey-is-multi-model-by-design): ")
     for phrase in ("`python evidence/routerbench/outage.py --matrix PATH --out PATH`", "`_routerbench_rate_limits`",
@@ -394,11 +399,12 @@ def test_design_12_36_ends_with_the_outage_bullet():
     assert sum(line == bullet for line in lines) == 1 and bullet.isascii()
 
 
-def test_the_changelog_holds_v1_863_and_its_clause_comes_fourth_in_the_status_line():
+def test_the_changelog_holds_v1_863_and_its_clause_ends_the_status_line():
     # named test_the_changelog_ends_with_v1_863_and_the_status_line_leads_with_it until v1.864 (row T124), whose line
     # follows it and whose clause leads, then ..._comes_second_in_the_status_line until v1.865 (row DOC75), then
-    # ..._comes_third_in_the_status_line until v1.866 (row T125)
-    last = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")[-4]
+    # ..._comes_third_in_the_status_line until v1.866 (row T125), then ..._comes_fourth_in_the_status_line until
+    # v1.867 (row E30b), whose clause pushed v1.862's off
+    last = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")[-5]
     assert last == _changelog_line("v1.863")
     assert last.startswith("- v1.863 (2026-12-08): spec, code and tests (12.33, row E30a). ")
     for phrase in ("evidence/routerbench/outage.py", "evidence/routerbench/outage.json", "rate-limits.json",
@@ -406,14 +412,15 @@ def test_the_changelog_holds_v1_863_and_its_clause_comes_fourth_in_the_status_li
         assert phrase in last, phrase
     assert last.isascii() and len(last.encode("utf-8")) <= 600
     status = next(x for x in DESIGN.read_text(encoding="utf-8").split("\n") if x.startswith("Status: "))
-    assert status.startswith("Status: v1.866, 2026-12-08 (v1.866, ")
+    assert status.startswith("Status: v1.867, 2026-12-08 (v1.867, ")
     assert status.count("; v1.863, spec, code and tests: RouterBench's held-out prompts replayed with their most-used "
-                        "model down for the middle half, with and without the health rule (row E30a); v1.862, ") == 1
-    # v1.863's clause pushed v1.858's off, v1.864's (row T124) v1.859's, v1.865's (row DOC75) v1.860's and v1.866's
-    # (row T125) v1.861's, so v1.862's ends the line
+                        "model down for the middle half, with and without the health rule (row E30a); earlier "
+                        "versions are in CHANGELOG.md)") == 1
+    # v1.863's clause pushed v1.858's off, v1.864's (row T124) v1.859's, v1.865's (row DOC75) v1.860's, v1.866's
+    # (row T125) v1.861's and v1.867's (row E30b) v1.862's, so this one ends the line
     assert status.count("; v1.") == 4 and "; v1.858, " not in status and "; v1.859, " not in status
-    assert "; v1.860, " not in status and "; v1.861, " not in status
-    assert status.isascii() and status.endswith(" (row DOC71); earlier versions are in CHANGELOG.md)")
+    assert "; v1.860, " not in status and "; v1.861, " not in status and "; v1.862, " not in status
+    assert status.isascii() and status.endswith(" (row E30a); earlier versions are in CHANGELOG.md)")
 
 
 def _design_12_36():
@@ -439,10 +446,11 @@ def test_design_12_36_s_outage_bullet_states_v1_864s_loader_check_cost_and_hand_
     assert bullet.isascii() and len("\n".join(_design_12_36()).encode("utf-8")) <= 15_000
 
 
-def test_the_changelog_holds_v1_864_and_its_clause_comes_third_in_the_status_line():
+def test_the_changelog_holds_v1_864_and_its_clause_comes_fourth_in_the_status_line():
     # named test_the_changelog_ends_with_v1_864_and_the_status_line_leads_with_it until v1.865 (row DOC75), whose
-    # line follows it and whose clause leads, then ..._comes_second_in_the_status_line until v1.866 (row T125)
-    last = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")[-3]
+    # line follows it and whose clause leads, then ..._comes_second_in_the_status_line until v1.866 (row T125), then
+    # ..._comes_third_in_the_status_line until v1.867 (row E30b)
+    last = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")[-4]
     assert last == _changelog_line("v1.864")
     assert last.startswith("- v1.864 (2026-12-08): spec, code and tests (12.33, row T124, review iter-771 should-fix "
                            "1 to 3 and nits 1 and 2). ")
@@ -454,9 +462,228 @@ def test_the_changelog_holds_v1_864_and_its_clause_comes_third_in_the_status_lin
         assert last.count(phrase) == 1, phrase
     assert last.isascii() and len(last.encode("utf-8")) <= 600
     status = next(x for x in DESIGN.read_text(encoding="utf-8").split("\n") if x.startswith("Status: "))
-    assert status.startswith("Status: v1.866, 2026-12-08 (v1.866, ")
+    assert status.startswith("Status: v1.867, 2026-12-08 (v1.867, ")
     assert status.count("; v1.864, spec, code and tests: RouterBench's outage script reuses its rate-limit module "
                         "through a symlink, and its tests count success and cost by hand (row T124); v1.863, ") == 1
     assert status.count("; v1.") == 4 and "; v1.859, " not in status and "; v1.860, " not in status
     assert "; v1.861, " not in status  # from v1.866 (row T125)
-    assert status.isascii() and status.endswith(" (row DOC71); earlier versions are in CHANGELOG.md)")
+    assert status.isascii() and status.endswith(" (row E30a); earlier versions are in CHANGELOG.md)")
+
+
+# --- the table and RESULTS.md (v1.867, row E30b) -----------------------------------------------------------------
+
+RESULTS_MD = ROOT / "evidence" / "routerbench" / "RESULTS.md"
+TABLE_COMMAND = "$ python evidence/routerbench/outage.py --table evidence/routerbench/outage.json"
+HEADING = "## While one model is down"
+# Two hand-built rows, one with no rule and a spread, one with the rule and none; widths and digits counted by hand.
+HAND = {"held_out_calls": 16, "rows": [
+    {"bar": 0.6, "flavor": "cost_effective", "open_after_errors": None, "no_outage_success": 0.75, "success": 0.5,
+     "failed_calls": 12, "calls_moved": 10, "calls_failed_whole": 2,
+     "spread": {"success": [0.4, 0.5], "failed_calls": [9, 12], "calls_moved": [8, 10]}},
+    {"bar": 0.6, "flavor": "cost_effective", "open_after_errors": 3, "no_outage_success": 0.75, "success": 0.4372,
+     "failed_calls": 3, "calls_moved": 11, "calls_failed_whole": 3}]}
+HAND_TABLE = [
+    "bar  flavor          rule  no_outage_success  success  success_range  failed_calls  failed_range  calls_moved  "
+    "moved_range  failed_whole",
+    "---  --------------  ----  -----------------  -------  -------------  ------------  ------------  -----------  "
+    "-----------  ------------",
+    "0.6  cost_effective  -     0.750              0.500    0.400..0.500   12            9..12         10           "
+    "8..10        2",
+    "0.6  cost_effective  3     0.750              0.437    -              3             -             11           "
+    "-            3"]
+
+
+def test_the_table_of_a_hand_built_result(ro):
+    assert ro.table(HAND).split("\n") == HAND_TABLE
+    assert ro.TABLE_COLUMNS == ("bar", "flavor", "rule", "no_outage_success", "success", "success_range",
+                                "failed_calls", "failed_range", "calls_moved", "moved_range", "failed_whole")
+
+
+def test_the_table_refuses_a_file_that_is_no_object_or_lacks_rows(ro):
+    for bad, words in (([], "expected a JSON object, got list"), ({"held_out_calls": 1}, "result has no 'rows' key")):
+        with pytest.raises(ValueError) as info:
+            ro.table(bad)
+        assert str(info.value) == words
+
+
+def test_the_cli_prints_the_committed_table(ro, capsys):
+    assert ro.main(["--table", str(COMMITTED)]) == 0
+    out = capsys.readouterr().out
+    assert out == ro.table(json.loads(COMMITTED.read_text(encoding="utf-8"))) + "\n"
+    assert len(out.split("\n")) == 2 + 16 + 1
+
+
+def test_table_with_matrix_or_out_or_either_alone_is_a_usage_error(ro, tmp_path, capsys):
+    for argv in (["--table", "a.json", "--matrix", "m.jsonl"], ["--table", "a.json", "--out", "o.json"],
+                 ["--matrix", "m.jsonl"], ["--out", "o.json"], []):
+        with pytest.raises(SystemExit) as info:
+            ro.main(argv)
+        assert info.value.code == 2, argv
+        assert "usage: outage.py" in capsys.readouterr().err
+    assert not (tmp_path / "o.json").exists()
+
+
+def test_the_cli_returns_2_with_one_error_line_on_a_bad_table_file(ro, tmp_path, capsys):
+    for text in ("[]", "{}", "not json"):
+        path = tmp_path / "bad.json"
+        path.write_text(text, encoding="utf-8")
+        assert ro.main(["--table", str(path)]) == 2
+        captured = capsys.readouterr()
+        assert captured.out == "" and captured.err.startswith("error: ") and captured.err.count("\n") == 1
+    assert ro.main(["--table", str(tmp_path / "none.json")]) == 2
+    assert capsys.readouterr().err.startswith("error: ")
+
+
+def _md_section(text, heading):
+    start = text.index(f"\n{heading}\n") + 1
+    nxt = text.find("\n## ", start + len(heading))
+    return text[start:] if nxt == -1 else text[start:nxt + 1]
+
+
+def outage_md_lines(result):
+    """The lines of RESULTS.md's `## While one model is down` that hold numbers or the reading the row asks for,
+    each number built from outage.json (v1.867)."""
+    config, rows = result["config"], result["rows"]
+    seed, seeds, n, k = config["seed"], config["seeds"], result["held_out_calls"], config["open_after_errors"]
+    first, after = result["outage_calls_by_seed"][0]
+    rate, open_s = config["rate_per_s"], config["open_for_s"]
+    assert [first, after] == [int(config["outage"][0] * n), int(config["outage"][1] * n)]
+    intro = ("[outage.json](outage.json) replays the held-out prompts of seed "
+             f"{seed}, {n:,} calls over the {result['tasks']} evals, through the executor as the request-limit replay "
+             "above does, with no rate limiter, while one model is down (`evidence/routerbench/outage.py`, DESIGN "
+             "12.36): for each bar and flavor the down model is the one the unlimited replay's routed calls use most, "
+             f"and every call to it fails with a provider error from call {first:,} to call {after - 1:,}, the middle "
+             f"half of the shuffled order ({(after - first) / rate:g} seconds at one call every {1 / rate:g} "
+             "seconds), while every other model answers every call. Each eval keeps the replay's routes, fallbacks "
+             "and order, and has its own executor, as it has its own router. Each bar and flavor runs once with no "
+             f"health rule and once with the executor's rule at `open_after_errors` {k} and `open_for_s` "
+             f"{open_s:g}: after {k} failed calls to the model in a row, an eval's executor skips it for "
+             f"{open_s:g} seconds, then tries it again on the next call that reaches it.")
+    columns = ("`rule` is the health rule's `open_after_errors` (`-` for no rule); `no_outage_success` is the "
+               "unlimited row's `success` in the table above, with no model down; `success` is the share of all "
+               "calls answered right, a call no entry of its route answered counted wrong at no cost, and "
+               f"`success_range` its lowest and highest over seeds {seeds[0]} to {seeds[-1]}; `failed_calls` counts "
+               "the provider calls that failed, `calls_moved` the calls a fallback answered and `failed_whole` the "
+               "calls that failed whole, and `failed_range` and `moved_range` are the lowest and highest of the "
+               f"first two over the same seeds. Every other column is seed {seed}'s.")
+    free, ruled = rows[0::2], rows[1::2]
+    assert all(r["open_after_errors"] is None for r in free) and all(r["open_after_errors"] == k for r in ruled)
+
+    def drop(r):
+        return r["no_outage_success"] - r["success"]
+
+    most, least = max(free, key=drop), min(free, key=drop)
+    tail = ("every call to it moves to a fallback" if least["calls_failed_whole"] == 0 else
+            f"{least['calls_failed_whole']:,} calls fail whole")
+    drops = (f"- With no rule, the outage lowers `success` in every row: the most at bar {most['bar']} "
+             f"`{most['flavor']}`, from {most['no_outage_success']:.3f} to {most['success']:.3f}, with "
+             f"{most['calls_failed_whole']:,} calls failed whole, the stretch calls whose route has no fallback; the "
+             f"least at bar {least['bar']} `{least['flavor']}`, from {least['no_outage_success']:.3f} to "
+             f"{least['success']:.3f}, where `{least['down_model']}` is down and {tail}")
+    assert all(drop(r) > 0 for r in free)
+    lost = [round(f["success"] * n) - round(r["success"] * n) for f, r in zip(free, ruled)]
+    assert all(r["calls_moved"] > f["calls_moved"] for f, r in zip(free, ruled))
+    assert all(r["calls_failed_whole"] > f["calls_failed_whole"] for f, r in zip(free, ruled)
+               if f["calls_failed_whole"] or r["calls_failed_whole"])
+    rule_line = (f"- With the rule, a row's failed provider calls fall from {min(r['failed_calls'] for r in free):,} "
+                 f"to {max(r['failed_calls'] for r in free):,} to {min(r['failed_calls'] for r in ruled):,} to "
+                 f"{max(r['failed_calls'] for r in ruled):,} at seed {seed}, at most {k} for each opening, yet "
+                 f"`success` is lower than with no rule in {sum(x > 0 for x in lost)} of the {len(lost)} blocks, by "
+                 f"{min(lost):,} to {max(lost):,} right answers, `calls_moved` is higher in every block, and "
+                 "`failed_whole` in each block where any call fails whole: here a failed call costs nothing, so the "
+                 "rule saves nothing the table shows, while its openings outlast the stretch")
+    spared = max(zip(free, ruled), key=lambda p: p[0]["failed_calls"] - p[1]["failed_calls"])
+    cost = ("- A failed provider call costs nothing here and takes no time, an assumption of the replay, not evidence "
+            "that providers never charge for one or answer an error at once: the rule spares up to "
+            f"{spared[0]['failed_calls'] - spared[1]['failed_calls']:,} of a row's {spared[0]['failed_calls']:,} "
+            f"failed calls (bar {spared[0]['bar']} `{spared[0]['flavor']}`), and a real provider's charge or wait "
+            "for each would be the rule's gain")
+    table = (f"- Each eval's executor keeps its own health table, so the rule models detection per eval, "
+             f"{result['tasks']} tables each opening on its own {k} errors, not a breaker shared across a provider, "
+             f"which would open on the first {k} errors of any eval and skip the model for all of them")
+    past = (f"- An opening can last up to {open_s:g} seconds, {open_s * rate:g} calls at this rate, past the "
+            "stretch's end, moving or failing calls the recovered model would answer: the rule's cost in this replay")
+    assert all(f["calls_moved"] + f["calls_failed_whole"] == f["failed_calls"] == f["down_calls"] for f in free)
+    whole = ("- `calls_moved` and `failed_whole` count the whole replay, not the stretch alone; with no rule every "
+             "moved or whole-failed call is a stretch call routed first to the down model, so in each such row they "
+             "sum to its `failed_calls`")
+    counts = result["held_out_calls_by_seed"]
+    assert all(len(set(r["down_model_by_seed"])) == 1 for r in rows)
+    widest = max(rows, key=lambda r: r["spread"]["success"][1] - r["spread"]["success"][0])
+    which = "no rule" if widest["open_after_errors"] is None else "with the rule"
+    spread = (f"- Over seeds {seeds[0]} to {seeds[-1]} ({min(counts):,} to {max(counts):,} held-out calls, each seed "
+              "with its own split, order and stretch) each row's down model is the same at every seed, and the "
+              "widest `success` range of any row is "
+              f"{widest['spread']['success'][1] - widest['spread']['success'][0]:.3f} (bar {widest['bar']} "
+              f"`{widest['flavor']}`, {which})")
+    return [intro, columns, drops, rule_line, cost, table, past, whole, spread]
+
+
+def test_results_md_shows_the_outage_table_after_the_request_limit_section_as_its_last(ro, committed):
+    text = RESULTS_MD.read_text(encoding="utf-8")
+    section = _md_section(text, HEADING)
+    assert text.endswith(section) and text.count(f"\n{HEADING}\n") == 1
+    assert text.index("\n## Under a request limit\n") < text.index(f"\n{HEADING}\n")
+    assert text.split(f"\n{HEADING}\n")[0].rsplit("\n## ", 1)[1].startswith("Under a request limit\n")
+    block = "```text\n" + TABLE_COMMAND + "\n" + ro.table(committed) + "\n```\n"
+    assert section.count(block) == 1 and text.count(block) == 1
+
+
+def test_results_md_outage_numbers_are_the_committed_files(committed):
+    lines = _md_section(RESULTS_MD.read_text(encoding="utf-8"), HEADING).split("\n")
+    for line in outage_md_lines(committed):
+        assert lines.count(line) == 1, line[:80]
+    assert lines.count("Regenerate (the `evidence` workflow does not rerun these commands yet):") == 1
+    commands = list(committed["source"]["regenerate"]) + [TABLE_COMMAND[2:]]
+    assert "```bash\npython -m pip install -e \".[evidence]\"\n" + "\n".join(commands) + "\n```\n" in "\n".join(lines)
+    assert not any(line.startswith("- ") and line.endswith(".") for line in lines)
+    assert all(line.isascii() for line in lines)
+    # it cites the outage bullet as 12.36, never by its old place (review iter-774 nit 4)
+    assert "12" + ".33" not in "\n".join(lines)
+
+
+def test_design_12_36_states_v1_867s_table_bullet():
+    [bullet] = [x for x in _design_12_36() if x.startswith("- Outage table (v1.867, row E30b): ")]
+    for phrase in ("`outage.py --table PATH` prints `table(result)` in `results.py`'s layout (12.7 v1.7)",
+                   "columns `bar`, `flavor`, `rule` (`open_after_errors`, `-` for `null`), `no_outage_success`, "
+                   "`success`, `success_range`, `failed_calls`, `failed_range`, `calls_moved`, `moved_range` and "
+                   "`failed_whole` (`calls_failed_whole`)",
+                   "`--table` with `--matrix` or `--out`, or one of those alone, is a usage error",
+                   "a file that is no JSON object or lacks `rows` returns 2 with one `error:` line",
+                   "RESULTS.md's `## While one model is down`, after `## Under a request limit` and the file's last "
+                   "section",
+                   "which the `evidence` workflow does not rerun yet (row E30c)",
+                   "a failed provider call costs nothing here and takes no time, an assumption of the replay, not "
+                   "evidence that providers never charge for one",
+                   "so the rule models detection per eval, not a breaker shared across a provider",
+                   "an opening can last up to `open_for_s` past the stretch's end, moving or failing calls the "
+                   "recovered model would answer, the rule's cost here",
+                   "`calls_moved` and `calls_failed_whole` count the whole replay"):
+        assert bullet.count(phrase) == 1, phrase
+    assert bullet.isascii() and "12" + ".33 v1.86" not in bullet
+    assert len("\n".join(_design_12_36()).encode("utf-8")) <= 15_000
+    # 12.36 holds the Purpose line, the v1.863 bullet, then this one, then the blank line before `## 13.`
+    body = _design_12_36()
+    assert body[2].startswith("- Outage replay (v1.863, row E30a; ") and body[3] == bullet and body[4] == ""
+
+
+def test_the_changelog_ends_with_v1_867_and_the_status_line_leads_with_it():
+    changelog = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")
+    last = changelog[-1]
+    assert last == _changelog_line("v1.867")
+    assert last.startswith("- v1.867 (2026-12-08): spec, code and tests (12.33, 12.36, row E30b). ")
+    for phrase in ("evidence/routerbench/outage.py gains `--table`, and RESULTS.md's new `## While one model is down` "
+                   "shows the table with what the replay holds fixed, a reading and the script's regenerate lines, "
+                   "each number rebuilt from outage.json by a test.",
+                   "12.33's v1.824 bullet, amended in place, says its request-limit section is no longer the file's "
+                   "last;",
+                   "outage.json, rate-limits.json, every README transcript and every package module are unchanged."):
+        assert last.count(phrase) == 1, phrase
+    assert last.isascii() and len(last.encode("utf-8")) <= 600
+    status = next(x for x in DESIGN.read_text(encoding="utf-8").split("\n") if x.startswith("Status: "))
+    assert status.startswith("Status: v1.867, 2026-12-08 (v1.867, spec, code and tests: RouterBench's outage replay "
+                             "gains a table, shown in its RESULTS.md with what the replay holds fixed and a reading "
+                             "(row E30b); v1.866, ")
+    # v1.867's clause pushed v1.862's off, so v1.863's ends the line
+    assert status.count("; v1.") == 4 and "; v1.862, " not in status
+    assert status.isascii() and status.endswith(" (row E30a); earlier versions are in CHANGELOG.md)")
