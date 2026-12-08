@@ -412,7 +412,7 @@ def test_the_changelog_holds_v1_857_and_its_clause_left_the_status_line():
     status = next(x for x in DESIGN.read_text(encoding="utf-8").split("\n") if x.startswith("Status: "))
     # from v1.858 (row E29b), whose clause leads, it comes second, from v1.859 (row T121) third, from v1.860 (row
     # T122) fourth, and from v1.861 (row E29c) fifth, ending the line; from v1.862 (row DOC71) it has left it
-    assert status.startswith("Status: v1.864, 2026-12-08 (v1.864, ")
+    assert status.startswith("Status: v1.865, 2026-12-08 (v1.865, ")
     assert "; v1.857, " not in status and "at the eight bars of its results file (row E29a)" not in status
 
 
@@ -662,7 +662,7 @@ def test_the_changelog_holds_v1_858_and_its_clause_left_the_status_line(committe
     # ..._comes_third_in_the_status_line until v1.861 (row E29c), then ..._comes_fourth_in_the_status_line until
     # v1.862 (row DOC71)
     other = json.loads(ROUTERBENCH_COMMITTED.read_text(encoding="utf-8"))
-    last = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")[-7]
+    last = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")[-8]
     assert last == _changelog_line("v1.858")
     assert last.startswith("- v1.858 (2026-12-07): docs and tests (12.7, row E29b). ")
     lo, hi, _ = _span_pct(committed, 0.5, "refused_share")
@@ -676,7 +676,7 @@ def test_the_changelog_holds_v1_858_and_its_clause_left_the_status_line(committe
         assert phrase in last, phrase
     assert last.isascii()
     status = next(x for x in DESIGN.read_text(encoding="utf-8").split("\n") if x.startswith("Status: "))
-    assert status.startswith("Status: v1.864, 2026-12-08 (v1.864, ")
+    assert status.startswith("Status: v1.865, 2026-12-08 (v1.865, ")
     # `(row E29b); v1.857, ` until v1.862 (row DOC71), whose clause pushed v1.857's off, so this one ended the line
     # until v1.863 (row E30a), whose clause pushed it off
     assert "; v1.858, " not in status and "its reading beside RouterBench's (row E29b)" not in status
@@ -711,7 +711,7 @@ def test_the_changelog_holds_v1_859_and_its_clause_left_the_status_line():
     # named test_the_changelog_ends_with_v1_859_and_the_status_line_leads_with_it until v1.860 (row T122), whose line
     # follows it and whose clause leads, then ..._comes_second_in_the_status_line until v1.861 (row E29c), then
     # ..._comes_third_in_the_status_line until v1.862 (row DOC71)
-    last = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")[-6]
+    last = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")[-7]
     assert last == _changelog_line("v1.859")
     assert last.startswith("- v1.859 (2026-12-07): spec, code, docs and tests (12.7, row T121, review iter-765 "
                            "should-fix 1 and nits 1 and 3 to 5, review iter-764 nit 1). ")
@@ -722,26 +722,27 @@ def test_the_changelog_holds_v1_859_and_its_clause_left_the_status_line():
         assert phrase in last, phrase
     assert last.isascii() and len(last.encode("utf-8")) <= 600
     status = next(x for x in DESIGN.read_text(encoding="utf-8").split("\n") if x.startswith("Status: "))
-    assert status.startswith("Status: v1.864, 2026-12-08 (v1.864, ")
+    assert status.startswith("Status: v1.865, 2026-12-08 (v1.865, ")
     # its clause ended the line from v1.863 (row E30a) until v1.864 (row T124), whose clause pushed it off
     assert "; v1.859, " not in status and "read no count as a cause (row T121)" not in status
     assert status.count("; v1.") == 4 and "; v1.855, " not in status and "; v1.856, " not in status
     assert "; v1.857, " not in status and "; v1.858, " not in status  # from v1.862 (row DOC71) and v1.863 (row E30a)
     # (row T119) until v1.860 (row T122), whose clause pushed v1.855's off, then (row T120) until v1.861 (row E29c),
     # then (row E29a) until v1.862 (row DOC71), then (row E29b) until v1.863 (row E30a), then (row T121) until
-    # v1.864 (row T124)
-    assert status.endswith(" (row T122); earlier versions are in CHANGELOG.md)")
+    # v1.864 (row T124), then (row T122) until v1.865 (row DOC75)
+    assert status.endswith(" (row E29c); earlier versions are in CHANGELOG.md)")
 
 
 # --- the module check's non-path case and the CHANGELOG trace of v1.859's amendment (v1.860, row T122) -----------
 
 
-def test_the_changelog_holds_v1_860_and_its_clause_comes_fifth_in_the_status_line():
+def test_the_changelog_holds_v1_860_and_its_clause_left_the_status_line():
+    # named ..._comes_fifth_in_the_status_line until v1.865 (row DOC75), whose clause pushed it off the line
     # named ..._comes_third_in_the_status_line until v1.864 (row T124), whose clause leads; from v1.863 (row E30a),
     # whose clause led, it came fourth under that name
     # named test_the_changelog_ends_with_v1_860_and_the_status_line_leads_with_it until v1.861 (row E29c), whose line
     # follows it and whose clause leads, then ..._comes_second_in_the_status_line until v1.862 (row DOC71)
-    last = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")[-5]
+    last = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")[-6]
     assert last == _changelog_line("v1.860")
     assert last.startswith("- v1.860 (2026-12-07): spec, code and tests (12.7, row T122, review iter-766 should-fix 1 "
                            "and nits 1, 2, 4 and 5). ")
@@ -761,13 +762,11 @@ def test_the_changelog_holds_v1_860_and_its_clause_comes_fifth_in_the_status_lin
     assert "four" not in _changelog_line("v1.859") and "seven readings beside RouterBench's file" in _changelog_line(
         "v1.858")
     status = next(x for x in DESIGN.read_text(encoding="utf-8").split("\n") if x.startswith("Status: "))
-    assert status.startswith("Status: v1.864, 2026-12-08 (v1.864, ")
-    assert status.count("; v1.860, spec, code and tests: LLMRouterBench's rate-limit script refuses a registered module "
-                        "whose `__file__` is not a path with the same `ImportError`, and the CHANGELOG traces v1.859's "
-                        "amended reading count (row T122); earlier versions are in CHANGELOG.md)") == 1
-    # `(row T122); v1.859, ` until v1.864 (row T124), whose clause pushed v1.859's off, so this one ends the line
+    assert status.startswith("Status: v1.865, 2026-12-08 (v1.865, ")
+    # its clause ended the line from v1.864 (row T124), whose clause pushed v1.859's off, until v1.865 (row DOC75)
+    assert "; v1.860, " not in status and "amended reading count (row T122)" not in status
     assert status.count("; v1.") == 4 and status.isascii() and "; v1.855, " not in status and "; v1.856, " not in status
     assert "; v1.857, " not in status and "; v1.859, " not in status  # from v1.862 (row DOC71) and v1.864 (row T124)
     # (row T120) until v1.861 (row E29c), then (row E29a) until v1.862 (row DOC71), then (row E29b) until v1.863
     # (row E30a), then (row T121) until v1.864 (row T124)
-    assert status.endswith(" (row T122); earlier versions are in CHANGELOG.md)")
+    assert status.endswith(" (row E29c); earlier versions are in CHANGELOG.md)")

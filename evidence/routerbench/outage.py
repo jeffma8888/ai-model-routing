@@ -1,5 +1,5 @@
 """Replay RouterBench's held-out prompts through the executor while one model is down, with and without the
-executor's health rule (DESIGN 12.33 v1.863).
+executor's health rule (DESIGN 12.36 v1.863).
 
 Usage:
   python evidence/routerbench/outage.py --matrix routerbench-matrix.jsonl --out outage.json

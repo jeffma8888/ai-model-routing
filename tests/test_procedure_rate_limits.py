@@ -355,18 +355,18 @@ def test_design_and_changelog_state_v1_795_and_the_status_line_no_longer_holds_i
                               "refused on an executor with a limiter from v1.792 to v1.798, ")  # restated at v1.799
     assert refused.count("and refuses neither from v1.795 (below, restated; row BUDGET2c2b)") == 1
     status = design.split("\n")[2]
-    assert status.startswith("Status: v1.864, 2026-12-08 (v1.864, ")  # the newest version leads (each version moves this pin)
+    assert status.startswith("Status: v1.865, 2026-12-08 (v1.865, ")  # the newest version leads (each version moves this pin)
     # v1.795's clause led the line at v1.795, was second from v1.796 (row BUDGET2c2c) and left it at v1.800 (row T89),
     # its CHANGELOG line staying
     assert status.count("(row BUDGET2c2c); v1.795, spec, code and tests: under a `rate_limiter`, "
                         "`.call` takes `procedures`, ") == 0
     assert status.count("(row BUDGET2c2b); v1.794, spec, code and tests: ") == 0  # v1.794's left at v1.799
-    assert status.endswith("(row T122); earlier versions are in CHANGELOG.md)") and status.isascii()
+    assert status.endswith("(row E29c); earlier versions are in CHANGELOG.md)") and status.isascii()
     assert "(row T83); earlier versions" not in status  # v1.790's clause dropped
     changelog = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")
-    assert changelog[-70].startswith("- v1.795 (2026-12-04): spec, code and tests (7, row BUDGET2c, part BUDGET2c2b). "
+    assert changelog[-71].startswith("- v1.795 (2026-12-04): spec, code and tests (7, row BUDGET2c, part BUDGET2c2b). "
                                     "Under a `rate_limiter`, `.call` takes `procedures`: ")
-    assert changelog[-70].endswith(" Without a limiter no route, decision, record, README transcript or evidence file "
+    assert changelog[-71].endswith(" Without a limiter no route, decision, record, README transcript or evidence file "
                                   "changes.")
-    assert len(changelog[-70].encode("utf-8")) <= 600 and changelog[-70].isascii()
-    assert changelog[-71].startswith("- v1.794 (2026-12-04): ")
+    assert len(changelog[-71].encode("utf-8")) <= 600 and changelog[-71].isascii()
+    assert changelog[-72].startswith("- v1.794 (2026-12-04): ")

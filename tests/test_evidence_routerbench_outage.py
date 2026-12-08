@@ -1,4 +1,4 @@
-"""DESIGN 12.33 v1.863 (row E30a): RouterBench's held-out prompts replayed while one model is down.
+"""DESIGN 12.36 v1.863 (row E30a): RouterBench's held-out prompts replayed while one model is down.
 
 `evidence/routerbench/outage.py` runs `evidence/routerbench/rate_limits.py`'s replay with no rate limiter: per bar,
 flavor and seed the unlimited replay's most-used model fails every call over the middle half of the shuffled order,
@@ -8,6 +8,7 @@ stretch call routed first to the down model fails once; with the rule each eval'
 least `open_for_s` apart, so an opening costs at most 3 failed calls. They check the committed file's shape and its
 seed-0 fields against rate-limits.json, and with `ROUTERBENCH_OUTAGE` set to the converted matrix regenerate it.
 v1.864 (row T124) adds the loader's symlink case and two hand-counted blocks that pin `success` and `cost_usd`.
+From v1.865 (row DOC75) the spec bullet is 12.36's, moved word for word out of 12.33.
 """
 
 import hashlib
@@ -375,9 +376,10 @@ def _changelog_line(version):
     return line
 
 
-def test_design_12_33_ends_with_the_outage_bullet():
+def test_design_12_36_ends_with_the_outage_bullet():
+    # named for 12.33 until v1.865 (row DOC75) moved the bullet to 12.36, word for word
     lines = DESIGN.read_text(encoding="utf-8").split("\n")
-    [start] = [i for i, line in enumerate(lines) if line.startswith("### 12.33 ")]
+    [start] = [i for i, line in enumerate(lines) if line.startswith("### 12.36 ")]
     end = next(i for i in range(start + 1, len(lines)) if lines[i].startswith(("### ", "## ")))
     section = [line for line in lines[start:end] if line.strip()]
     bullet = section[-1]
@@ -392,10 +394,10 @@ def test_design_12_33_ends_with_the_outage_bullet():
     assert sum(line == bullet for line in lines) == 1 and bullet.isascii()
 
 
-def test_the_changelog_holds_v1_863_and_its_clause_comes_second_in_the_status_line():
+def test_the_changelog_holds_v1_863_and_its_clause_comes_third_in_the_status_line():
     # named test_the_changelog_ends_with_v1_863_and_the_status_line_leads_with_it until v1.864 (row T124), whose line
-    # follows it and whose clause leads
-    last = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")[-2]
+    # follows it and whose clause leads, then ..._comes_second_in_the_status_line until v1.865 (row DOC75)
+    last = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")[-3]
     assert last == _changelog_line("v1.863")
     assert last.startswith("- v1.863 (2026-12-08): spec, code and tests (12.33, row E30a). ")
     for phrase in ("evidence/routerbench/outage.py", "evidence/routerbench/outage.json", "rate-limits.json",
@@ -403,24 +405,27 @@ def test_the_changelog_holds_v1_863_and_its_clause_comes_second_in_the_status_li
         assert phrase in last, phrase
     assert last.isascii() and len(last.encode("utf-8")) <= 600
     status = next(x for x in DESIGN.read_text(encoding="utf-8").split("\n") if x.startswith("Status: "))
-    assert status.startswith("Status: v1.864, 2026-12-08 (v1.864, ")
+    assert status.startswith("Status: v1.865, 2026-12-08 (v1.865, ")
     assert status.count("; v1.863, spec, code and tests: RouterBench's held-out prompts replayed with their most-used "
                         "model down for the middle half, with and without the health rule (row E30a); v1.862, ") == 1
-    # v1.863's clause pushed v1.858's off, and v1.864's (row T124) v1.859's, so v1.860's ends the line
+    # v1.863's clause pushed v1.858's off, v1.864's (row T124) v1.859's and v1.865's (row DOC75) v1.860's, so
+    # v1.861's ends the line
     assert status.count("; v1.") == 4 and "; v1.858, " not in status and "; v1.859, " not in status
-    assert status.isascii() and status.endswith(" (row T122); earlier versions are in CHANGELOG.md)")
+    assert "; v1.860, " not in status
+    assert status.isascii() and status.endswith(" (row E29c); earlier versions are in CHANGELOG.md)")
 
 
-def _design_12_33():
+def _design_12_36():
+    # 12.33 until v1.865 (row DOC75) moved the outage bullet to 12.36, word for word
     lines = DESIGN.read_text(encoding="utf-8").split("\n")
-    [start] = [i for i, line in enumerate(lines) if line.startswith("### 12.33 ")]
+    [start] = [i for i, line in enumerate(lines) if line.startswith("### 12.36 ")]
     end = next(i for i in range(start + 1, len(lines)) if lines[i].startswith(("### ", "## ")))
     return lines[start:end]
 
 
-def test_design_12_33_s_outage_bullet_states_v1_864s_loader_check_cost_and_hand_blocks():
-    # v1.864 (row T124, review iter-771 should-fix 1 to 3), amended in place in the v1.863 bullet
-    [bullet] = [x for x in _design_12_33() if x.startswith("- Outage replay (v1.863, row E30a; ")]
+def test_design_12_36_s_outage_bullet_states_v1_864s_loader_check_cost_and_hand_blocks():
+    # v1.864 (row T124, review iter-771 should-fix 1 to 3), amended in place in the v1.863 bullet, 12.36's from v1.865
+    [bullet] = [x for x in _design_12_36() if x.startswith("- Outage replay (v1.863, row E30a; ")]
     for phrase in ("loaded as `_routerbench_rate_limits` and reused only from that file, both paths resolved so a "
                    "symlink to it is that file (v1.864), with no limiter.",
                    "`success` (`AllModelsFailed` wrong at no cost), `cost_usd` (the answering model's matrix cost "
@@ -430,11 +435,13 @@ def test_design_12_33_s_outage_bullet_states_v1_864s_loader_check_cost_and_hand_
                    "with a fallback that answers, an `AllModelsFailed` and an opening past the stretch (v1.864); "
                    "with `ROUTERBENCH_OUTAGE` set they regenerate the file"):
         assert bullet.count(phrase) == 1, phrase
-    assert bullet.isascii() and len("\n".join(_design_12_33()).encode("utf-8")) <= 15_000
+    assert bullet.isascii() and len("\n".join(_design_12_36()).encode("utf-8")) <= 15_000
 
 
-def test_the_changelog_ends_with_v1_864_and_the_status_line_leads_with_it():
-    last = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")[-1]
+def test_the_changelog_holds_v1_864_and_its_clause_comes_second_in_the_status_line():
+    # named test_the_changelog_ends_with_v1_864_and_the_status_line_leads_with_it until v1.865 (row DOC75), whose
+    # line follows it and whose clause leads
+    last = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")[-2]
     assert last == _changelog_line("v1.864")
     assert last.startswith("- v1.864 (2026-12-08): spec, code and tests (12.33, row T124, review iter-771 should-fix "
                            "1 to 3 and nits 1 and 2). ")
@@ -446,8 +453,8 @@ def test_the_changelog_ends_with_v1_864_and_the_status_line_leads_with_it():
         assert last.count(phrase) == 1, phrase
     assert last.isascii() and len(last.encode("utf-8")) <= 600
     status = next(x for x in DESIGN.read_text(encoding="utf-8").split("\n") if x.startswith("Status: "))
-    assert status.startswith("Status: v1.864, 2026-12-08 (v1.864, spec, code and tests: RouterBench's outage script "
-                             "reuses its rate-limit module through a symlink, and its tests count success and cost by "
-                             "hand (row T124); v1.863, ")
-    assert status.count("; v1.") == 4 and "; v1.859, " not in status and status.isascii()
-    assert status.endswith(" (row T122); earlier versions are in CHANGELOG.md)")
+    assert status.startswith("Status: v1.865, 2026-12-08 (v1.865, ")
+    assert status.count("; v1.864, spec, code and tests: RouterBench's outage script reuses its rate-limit module "
+                        "through a symlink, and its tests count success and cost by hand (row T124); v1.863, ") == 1
+    assert status.count("; v1.") == 4 and "; v1.859, " not in status and "; v1.860, " not in status
+    assert status.isascii() and status.endswith(" (row E29c); earlier versions are in CHANGELOG.md)")

@@ -989,7 +989,8 @@ def notes():
 
 def test_design_specifies_the_delegation_pointer():
     text = DESIGN.read_text(encoding="utf-8")
-    # v1.829 (row DOC69c): the Results at a glance bullet is 12.35's, the last subsection of 12
+    # v1.829 (row DOC69c): the Results at a glance bullet is 12.35's, the last subsection of 12 until v1.865
+    # (row DOC75)
     section = text.split("\n### 12.35 ", 1)[1].split("\n## ", 1)[0].split("\n### ", 1)[0]
     # v1.390 (row DOC21o): the research-note bullets, this one among them, are 12.22; from v1.461
     # (row DOC38c) this one is 13.16.
