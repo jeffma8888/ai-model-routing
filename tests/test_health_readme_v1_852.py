@@ -159,7 +159,7 @@ def test_the_changelog_holds_v1_852_and_its_clause_comes_fifth_in_the_status_lin
     # ..._comes_third_in_the_status_line until v1.855 (row T119), then ..._comes_fourth_in_the_status_line until
     # v1.856 (row T120)
     changelog = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")
-    last = changelog[-5]
+    last = changelog[-6]
     assert last.startswith("- v1.852 (2026-12-07): docs and tests (5.2, row T116, review iter-757 should-fix 1 and 2, "
                            "nits 1, 2 and 4). README's pair sentence says again that with `harness_reserves=True` ")
     for words in ("the harness is given `reserve(side, tokens)` and must call it before each side call,",
@@ -171,12 +171,12 @@ def test_the_changelog_holds_v1_852_and_its_clause_comes_fifth_in_the_status_lin
     assert "bytes" not in last and last.isascii() and len(last.encode("utf-8")) <= 600
     assert sum(line.startswith("- v1.852 ") for line in changelog) == 1
     status = next(line for line in DESIGN.read_text(encoding="utf-8").splitlines() if line.startswith("Status: "))
-    assert status.startswith("Status: v1.856, 2026-12-07 (v1.856, ")
+    assert status.startswith("Status: v1.857, 2026-12-07 (v1.857, ")
     assert status.count("; v1.852, docs and tests: README's pair sentence says the harness is given `reserve(side, "
                         "tokens)` and must call it before each side call, and a test holds a routed call's trial given "
                         "back when the rate limiter or a budget refuses its entry (row T116); earlier versions are "
                         "in CHANGELOG.md)") == 1  # from v1.856 (row T120) it ends the line
     assert status.count("; v1.") == 4 and status.isascii() and "; v1.848, " not in status
-    assert status.endswith(" (row T116); earlier versions are in CHANGELOG.md)")
+    assert status.endswith(" (row T117); earlier versions are in CHANGELOG.md)")
     assert re.search(r"\(row T112\)", status) is None
 
