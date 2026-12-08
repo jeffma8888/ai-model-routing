@@ -1,4 +1,5 @@
-"""The LLMRouterBench rate-limit replay (DESIGN 12.7 v1.857, row E29a; its module check v1.859, row T121).
+"""The LLMRouterBench rate-limit replay (DESIGN 12.7 v1.857, row E29a; its module check v1.859, row T121, and
+v1.860, row T122).
 
 evidence/llmrouterbench/rate_limits.py runs evidence/routerbench/rate_limits.py's replay under a request limit
 (12.33) on the LLMRouterBench matrix (12.18) at the eight bars of evidence/llmrouterbench/results.json, with its
@@ -117,6 +118,50 @@ def test_a_registered_module_from_another_file_is_refused_with_an_import_error(l
     assert (str(other.resolve()) in message) == (where == "another checkout")
     assert ("a module with no file" in message) == (where == "no file")
     assert sys.modules[MODULE] is stand_in  # the check leaves the registered module where it is
+
+
+def test_a_registered_module_whose_file_is_a_symlink_to_routerbench_s_script_is_reused(lrl, monkeypatch, tmp_path):
+    # v1.860 (row T122, review iter-766 nit 2): `Path.resolve()` follows the link, so it is the same file
+    link = tmp_path / "linked" / "rate_limits.py"
+    link.parent.mkdir()
+    try:
+        link.symlink_to(ROUTERBENCH_SCRIPT)
+    except (OSError, NotImplementedError) as exc:  # a platform or account that cannot make one
+        pytest.skip(f"no symlink here: {exc}")
+    assert link.is_symlink() and link.resolve() == ROUTERBENCH_SCRIPT.resolve()
+    stand_in = _stand_in(link)
+    monkeypatch.setitem(sys.modules, MODULE, stand_in)
+    name = "llmrouterbench_rate_limits_v1_860_symlink"
+    try:
+        again = _load(name, SCRIPT)
+    finally:
+        sys.modules.pop(name, None)
+    assert again.RB is stand_in and (again.SEEDS, again.WORKERS) == ((7,), 1)
+
+
+class _BytesPath:
+    """An ``os.PathLike`` whose ``__fspath__`` gives bytes, which ``Path`` refuses with ``TypeError`` (v1.860)."""
+
+    def __fspath__(self):
+        return os.fsencode(ROUTERBENCH_SCRIPT)
+
+
+@pytest.mark.parametrize("found", [3, os.fsencode(ROUTERBENCH_SCRIPT), _BytesPath()], ids=["int", "bytes", "pathlike"])
+def test_a_registered_module_whose_file_is_not_a_path_is_refused_with_the_same_import_error(lrl, monkeypatch, found):
+    # v1.860 (row T122, review iter-766 nit 1): `Path(found)` raised `TypeError` until v1.860, whatever the value
+    stand_in = _stand_in(None)
+    stand_in.__file__ = found
+    monkeypatch.setitem(sys.modules, MODULE, stand_in)
+    name = "llmrouterbench_rate_limits_v1_860_" + type(found).__name__.lower()
+    try:
+        with pytest.raises(ImportError) as exc:
+            _load(name, SCRIPT)
+    finally:
+        sys.modules.pop(name, None)
+    assert type(exc.value) is ImportError
+    assert str(exc.value) == (f"sys.modules[{MODULE!r}] is a module whose __file__ is {found!r}, not "
+                              f"{ROUTERBENCH_SCRIPT}")
+    assert sys.modules[MODULE] is stand_in and stand_in.__file__ is found
 
 
 def test_the_bars_are_the_eight_of_the_results_file(lrl):
@@ -364,8 +409,9 @@ def test_the_changelog_and_the_status_line_hold_v1_857():
                    "RouterBench's script and file are unchanged"):
         assert phrase in line, phrase
     status = next(x for x in DESIGN.read_text(encoding="utf-8").split("\n") if x.startswith("Status: "))
-    # from v1.858 (row E29b), whose clause leads, it comes second, and from v1.859 (row T121) third
-    assert status.startswith("Status: v1.859, 2026-12-07 (v1.859, ")
+    # from v1.858 (row E29b), whose clause leads, it comes second, from v1.859 (row T121) third, and from v1.860 (row
+    # T122) fourth
+    assert status.startswith("Status: v1.860, 2026-12-07 (v1.860, ")
     assert status.count("; v1.857, spec, code and tests: the RouterBench rate-limit replay runs on LLMRouterBench by "
                         "a sibling script at the eight bars of its results file (row E29a); v1.856, ") == 1
 
@@ -607,11 +653,11 @@ def test_design_12_7_holds_the_v1_858_table_bullet_before_the_pointer_to_12_33()
     assert len(readings) == 7 and sum("RouterBench" in line for line in readings) == 4
 
 
-def test_the_changelog_holds_v1_858_and_its_clause_comes_second_in_the_status_line(committed):
+def test_the_changelog_holds_v1_858_and_its_clause_comes_third_in_the_status_line(committed):
     # named test_the_changelog_ends_with_v1_858_and_the_status_line_leads_with_it until v1.859 (row T121), whose line
-    # follows it and whose clause leads
+    # follows it and whose clause leads, then ..._comes_second_in_the_status_line until v1.860 (row T122)
     other = json.loads(ROUTERBENCH_COMMITTED.read_text(encoding="utf-8"))
-    last = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")[-2]
+    last = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")[-3]
     assert last == _changelog_line("v1.858")
     assert last.startswith("- v1.858 (2026-12-07): docs and tests (12.7, row E29b). ")
     lo, hi, _ = _span_pct(committed, 0.5, "refused_share")
@@ -625,12 +671,12 @@ def test_the_changelog_holds_v1_858_and_its_clause_comes_second_in_the_status_li
         assert phrase in last, phrase
     assert last.isascii()
     status = next(x for x in DESIGN.read_text(encoding="utf-8").split("\n") if x.startswith("Status: "))
-    assert status.startswith("Status: v1.859, 2026-12-07 (v1.859, ")
+    assert status.startswith("Status: v1.860, 2026-12-07 (v1.860, ")
     assert status.count("; v1.858, docs and tests: LLMRouterBench's RESULTS.md gains the rate-limit replay's table and "
                         "its reading beside RouterBench's (row E29b); v1.857, ") == 1
-    assert status.count("; v1.") == 4 and "; v1.854, " not in status
-    # (row E28f) until v1.859 (row T121), whose clause pushed v1.854's off
-    assert status.endswith(" (row T119); earlier versions are in CHANGELOG.md)")
+    assert status.count("; v1.") == 4 and "; v1.854, " not in status and "; v1.855, " not in status
+    # (row E28f) until v1.859 (row T121), whose clause pushed v1.854's off, then (row T119) until v1.860 (row T122)
+    assert status.endswith(" (row T120); earlier versions are in CHANGELOG.md)")
 
 
 # --- the module check and the readings' words (v1.859, row T121) ------------------------------------------------
@@ -639,20 +685,25 @@ def test_the_changelog_holds_v1_858_and_its_clause_comes_second_in_the_status_li
 def test_the_script_s_docstrings_state_the_module_check(lrl):
     doc = " ".join(lrl._routerbench.__doc__.split())
     for phrase in ("is reused only if its ``__file__`` resolves to that script", "``ImportError``",
-                   "another checkout's replay", "(v1.859)"):
+                   "another checkout's replay", "(v1.859)",
+                   "one whose ``__file__`` is not a path (an int, bytes, or a path-like that gives bytes) raises the "
+                   "same ``ImportError``, not ``TypeError`` (v1.860)"):
         assert phrase in doc, phrase
 
 
 def test_design_12_7_holds_the_v1_859_module_check_bullet_before_the_pointer_to_12_33():
     section = _design_12_7()
-    bullet = ("- LLMRouterBench module check (v1.859, row T121): `_routerbench()` reuses a module under its name only "
-              "if its `__file__` resolves to RouterBench's script, else raises `ImportError`")
+    # `reuses a module under its name` until v1.860 (row T122, review iter-766 nit 5)
+    bullet = ("- LLMRouterBench module check (v1.859, row T121): `_routerbench()` reuses `_routerbench_rate_limits` "
+              "only if its `__file__` resolves to RouterBench's script, else raises `ImportError`")
     assert section[-2] == bullet and section[-1].startswith("- Rate limits (v1.822 to v1.826): ")
     assert sum(line == bullet for line in DESIGN.read_text(encoding="utf-8").split("\n")) == 1
 
 
-def test_the_changelog_ends_with_v1_859_and_the_status_line_leads_with_it():
-    last = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")[-1]
+def test_the_changelog_holds_v1_859_and_its_clause_comes_second_in_the_status_line():
+    # named test_the_changelog_ends_with_v1_859_and_the_status_line_leads_with_it until v1.860 (row T122), whose line
+    # follows it and whose clause leads
+    last = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")[-2]
     assert last == _changelog_line("v1.859")
     assert last.startswith("- v1.859 (2026-12-07): spec, code, docs and tests (12.7, row T121, review iter-765 "
                            "should-fix 1 and nits 1 and 3 to 5, review iter-764 nit 1). ")
@@ -663,9 +714,42 @@ def test_the_changelog_ends_with_v1_859_and_the_status_line_leads_with_it():
         assert phrase in last, phrase
     assert last.isascii() and len(last.encode("utf-8")) <= 600
     status = next(x for x in DESIGN.read_text(encoding="utf-8").split("\n") if x.startswith("Status: "))
-    assert status.startswith("Status: v1.859, 2026-12-07 (v1.859, spec, code, docs and tests: LLMRouterBench's "
-                             "rate-limit script reuses a registered RouterBench module only from RouterBench's file, "
-                             "and its RESULTS.md readings say seed 0 on the moved spans and read no count as a cause "
-                             "(row T121); v1.858, ")
-    assert status.count("; v1.") == 4 and "; v1.854, " not in status
-    assert status.endswith(" (row T119); earlier versions are in CHANGELOG.md)")
+    assert status.startswith("Status: v1.860, 2026-12-07 (v1.860, ")
+    assert status.count("; v1.859, spec, code, docs and tests: LLMRouterBench's rate-limit script reuses a registered "
+                        "RouterBench module only from RouterBench's file, and its RESULTS.md readings say seed 0 on "
+                        "the moved spans and read no count as a cause (row T121); v1.858, ") == 1
+    assert status.count("; v1.") == 4 and "; v1.855, " not in status
+    # (row T119) until v1.860 (row T122), whose clause pushed v1.855's off
+    assert status.endswith(" (row T120); earlier versions are in CHANGELOG.md)")
+
+
+# --- the module check's non-path case and the CHANGELOG trace of v1.859's amendment (v1.860, row T122) -----------
+
+
+def test_the_changelog_ends_with_v1_860_and_the_status_line_leads_with_it():
+    last = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")[-1]
+    assert last == _changelog_line("v1.860")
+    assert last.startswith("- v1.860 (2026-12-07): spec, code and tests (12.7, row T122, review iter-766 should-fix 1 "
+                           "and nits 1, 2, 4 and 5). ")
+    for phrase in ("evidence/llmrouterbench/rate_limits.py raises the same `ImportError` for a registered module "
+                   "whose `__file__` is not a path, not a `TypeError`, and reuses a symlink to RouterBench's script.",
+                   # review iter-766 should-fix 1: v1.859 amended 12.7's v1.858 bullet in place with no trace here
+                   "12.7's v1.858 bullet was amended at v1.859 to count four of its seven readings beside "
+                   "RouterBench's",
+                   "its v1.859 bullet now names `_routerbench_rate_limits`",
+                   "both rate-limits.json files are unchanged."):
+        assert phrase in last, phrase
+    assert last.isascii() and len(last.encode("utf-8")) <= 600
+    # the trace says what 12.7 holds, and v1.859's own line does not say it
+    section = _design_12_7()
+    [table] = [line for line in section if line.startswith("- LLMRouterBench rate-limit table (v1.858, row E29b): ")]
+    assert "seven readings, four beside RouterBench's file" in table
+    assert "four" not in _changelog_line("v1.859") and "seven readings beside RouterBench's file" in _changelog_line(
+        "v1.858")
+    status = next(x for x in DESIGN.read_text(encoding="utf-8").split("\n") if x.startswith("Status: "))
+    assert status.startswith("Status: v1.860, 2026-12-07 (v1.860, spec, code and tests: LLMRouterBench's rate-limit "
+                             "script refuses a registered module whose `__file__` is not a path with the same "
+                             "`ImportError`, and the CHANGELOG traces v1.859's amended reading count (row T122); "
+                             "v1.859, ")
+    assert status.count("; v1.") == 4 and status.isascii() and "; v1.855, " not in status
+    assert status.endswith(" (row T120); earlier versions are in CHANGELOG.md)")
