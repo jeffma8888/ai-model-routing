@@ -1,0 +1,2414 @@
+{
+  "source": {
+    "dataset": "https://huggingface.co/datasets/NPULH/LLMRouterBench",
+    "file": "bench-release.tar.gz",
+    "revision": "b95870f9e60c589e82f7972c91ffa8de9ca89f85",
+    "licence": "MIT, as the dataset's LICENSE file states (evidence/llmrouterbench/RESULTS.md)",
+    "regenerate": [
+      "python evidence/llmrouterbench/convert.py --out llmrouterbench-matrix.jsonl",
+      "python evidence/llmrouterbench/rate_limits.py --matrix llmrouterbench-matrix.jsonl --out evidence/llmrouterbench/rate-limits.json"
+    ]
+  },
+  "config": {
+    "bars": [
+      0.1,
+      0.2,
+      0.3,
+      0.4,
+      0.5,
+      0.6,
+      0.7,
+      0.8
+    ],
+    "flavors": [
+      "cost_effective",
+      "cost_blind"
+    ],
+    "seed": 0,
+    "seeds": [
+      0,
+      1,
+      2,
+      3,
+      4
+    ],
+    "calibration_fraction": 0.5,
+    "min_samples": 30,
+    "confidence": 0.95,
+    "max_fallbacks": 2,
+    "rate_per_s": 10,
+    "window_s": 60.0,
+    "batch_share": 0.0,
+    "shares": [
+      1.0,
+      0.5,
+      0.25
+    ]
+  },
+  "tasks": 9,
+  "models": [
+    "anthropic/claude-sonnet-4",
+    "deepseek/deepseek-r1-0528",
+    "deepseek/deepseek-v3-0324",
+    "deepseek/deepseek-v3.1-terminus",
+    "google/gemini-2.5-flash",
+    "google/gemini-2.5-pro",
+    "internlm/intern-s1",
+    "moonshotai/kimi-k2-0905",
+    "openai/gpt-5",
+    "openai/gpt-5-chat",
+    "qwen/qwen3-235b-a22b-2507",
+    "qwen/qwen3-235b-a22b-thinking-2507",
+    "z-ai/glm-4.6"
+  ],
+  "held_out_calls": 5973,
+  "held_out_calls_by_seed": [
+    5973,
+    5945,
+    6027,
+    5996,
+    6012
+  ],
+  "rows": [
+    {
+      "bar": 0.1,
+      "flavor": "cost_effective",
+      "limit_share": null,
+      "rpm_limits": null,
+      "peak_requests": {
+        "deepseek/deepseek-r1-0528": 129,
+        "deepseek/deepseek-v3-0324": 12,
+        "deepseek/deepseek-v3.1-terminus": 172,
+        "qwen/qwen3-235b-a22b-2507": 354,
+        "qwen/qwen3-235b-a22b-thinking-2507": 8
+      },
+      "success": 0.5424409844299347,
+      "cost_usd": 39.79772483,
+      "calls_moved": 0,
+      "calls_refused": 0,
+      "moved_share": 0.0,
+      "refused_share": 0.0,
+      "spread": {
+        "success": [
+          0.5424409844299347,
+          0.5560373582388258
+        ],
+        "cost_usd": [
+          37.70930604,
+          41.48108373
+        ],
+        "moved_share": [
+          0.0,
+          0.0
+        ],
+        "refused_share": [
+          0.0,
+          0.0
+        ]
+      }
+    },
+    {
+      "bar": 0.1,
+      "flavor": "cost_effective",
+      "limit_share": 1.0,
+      "rpm_limits": {
+        "deepseek/deepseek-r1-0528": 129,
+        "deepseek/deepseek-v3-0324": 12,
+        "deepseek/deepseek-v3.1-terminus": 172,
+        "qwen/qwen3-235b-a22b-2507": 354,
+        "qwen/qwen3-235b-a22b-thinking-2507": 8
+      },
+      "peak_requests": null,
+      "success": 0.5424409844299347,
+      "cost_usd": 39.79772483,
+      "calls_moved": 0,
+      "calls_refused": 0,
+      "moved_share": 0.0,
+      "refused_share": 0.0,
+      "spread": {
+        "success": [
+          0.5424409844299347,
+          0.5560373582388258
+        ],
+        "cost_usd": [
+          37.70930604,
+          41.48108373
+        ],
+        "moved_share": [
+          0.0,
+          0.0
+        ],
+        "refused_share": [
+          0.0,
+          0.0
+        ]
+      }
+    },
+    {
+      "bar": 0.1,
+      "flavor": "cost_effective",
+      "limit_share": 0.5,
+      "rpm_limits": {
+        "deepseek/deepseek-r1-0528": 64,
+        "deepseek/deepseek-v3-0324": 6,
+        "deepseek/deepseek-v3.1-terminus": 86,
+        "qwen/qwen3-235b-a22b-2507": 177,
+        "qwen/qwen3-235b-a22b-thinking-2507": 4
+      },
+      "peak_requests": null,
+      "success": 0.3798761091578771,
+      "cost_usd": 49.70625063,
+      "calls_moved": 2044,
+      "calls_refused": 941,
+      "moved_share": 0.34220659635024275,
+      "refused_share": 0.157542273564373,
+      "spread": {
+        "success": [
+          0.3695797198132088,
+          0.383441181350589
+        ],
+        "cost_usd": [
+          44.288738609999996,
+          49.70625063
+        ],
+        "moved_share": [
+          0.32867956265769555,
+          0.34220659635024275
+        ],
+        "refused_share": [
+          0.157542273564373,
+          0.17392767031118586
+        ]
+      }
+    },
+    {
+      "bar": 0.1,
+      "flavor": "cost_effective",
+      "limit_share": 0.25,
+      "rpm_limits": {
+        "deepseek/deepseek-r1-0528": 32,
+        "deepseek/deepseek-v3-0324": 3,
+        "deepseek/deepseek-v3.1-terminus": 43,
+        "qwen/qwen3-235b-a22b-2507": 88,
+        "qwen/qwen3-235b-a22b-thinking-2507": 2
+      },
+      "peak_requests": null,
+      "success": 0.26017076845806125,
+      "cost_usd": 56.03796261,
+      "calls_moved": 2769,
+      "calls_refused": 1718,
+      "moved_share": 0.4635861376192868,
+      "refused_share": 0.28762765779340366,
+      "spread": {
+        "success": [
+          0.2510006671114076,
+          0.26381284221005474
+        ],
+        "cost_usd": [
+          48.876320070000006,
+          56.03796261
+        ],
+        "moved_share": [
+          0.45146764509673115,
+          0.46557159449145513
+        ],
+        "refused_share": [
+          0.28762765779340366,
+          0.302368245496998
+        ]
+      }
+    },
+    {
+      "bar": 0.1,
+      "flavor": "cost_blind",
+      "limit_share": null,
+      "rpm_limits": null,
+      "peak_requests": {
+        "deepseek/deepseek-r1-0528": 12,
+        "google/gemini-2.5-pro": 65,
+        "openai/gpt-5": 360,
+        "qwen/qwen3-235b-a22b-2507": 235
+      },
+      "success": 0.6053909258329148,
+      "cost_usd": 172.14295097,
+      "calls_moved": 0,
+      "calls_refused": 0,
+      "moved_share": 0.0,
+      "refused_share": 0.0,
+      "spread": {
+        "success": [
+          0.6053909258329148,
+          0.6174936921783011
+        ],
+        "cost_usd": [
+          168.94877015,
+          188.9232342
+        ],
+        "moved_share": [
+          0.0,
+          0.0
+        ],
+        "refused_share": [
+          0.0,
+          0.0
+        ]
+      }
+    },
+    {
+      "bar": 0.1,
+      "flavor": "cost_blind",
+      "limit_share": 1.0,
+      "rpm_limits": {
+        "deepseek/deepseek-r1-0528": 12,
+        "google/gemini-2.5-pro": 65,
+        "openai/gpt-5": 360,
+        "qwen/qwen3-235b-a22b-2507": 235
+      },
+      "peak_requests": null,
+      "success": 0.6053909258329148,
+      "cost_usd": 172.14295097,
+      "calls_moved": 0,
+      "calls_refused": 0,
+      "moved_share": 0.0,
+      "refused_share": 0.0,
+      "spread": {
+        "success": [
+          0.6053909258329148,
+          0.6174936921783011
+        ],
+        "cost_usd": [
+          168.94877015,
+          188.9232342
+        ],
+        "moved_share": [
+          0.0,
+          0.0
+        ],
+        "refused_share": [
+          0.0,
+          0.0
+        ]
+      }
+    },
+    {
+      "bar": 0.1,
+      "flavor": "cost_blind",
+      "limit_share": 0.5,
+      "rpm_limits": {
+        "deepseek/deepseek-r1-0528": 6,
+        "google/gemini-2.5-pro": 32,
+        "openai/gpt-5": 180,
+        "qwen/qwen3-235b-a22b-2507": 117
+      },
+      "peak_requests": null,
+      "success": 0.4768123221161895,
+      "cost_usd": 108.21721542,
+      "calls_moved": 1800,
+      "calls_refused": 1149,
+      "moved_share": 0.30135610246107486,
+      "refused_share": 0.19236564540431944,
+      "spread": {
+        "success": [
+          0.4768123221161895,
+          0.5880571909167368
+        ],
+        "cost_usd": [
+          108.21721542,
+          150.22083103
+        ],
+        "moved_share": [
+          0.30135610246107486,
+          0.49099399599733157
+        ],
+        "refused_share": [
+          0.0,
+          0.19236564540431944
+        ]
+      }
+    },
+    {
+      "bar": 0.1,
+      "flavor": "cost_blind",
+      "limit_share": 0.25,
+      "rpm_limits": {
+        "deepseek/deepseek-r1-0528": 3,
+        "google/gemini-2.5-pro": 16,
+        "openai/gpt-5": 90,
+        "qwen/qwen3-235b-a22b-2507": 58
+      },
+      "peak_requests": null,
+      "success": 0.3902561526870919,
+      "cost_usd": 63.310506365,
+      "calls_moved": 2497,
+      "calls_refused": 1983,
+      "moved_share": 0.4180478821362799,
+      "refused_share": 0.3319939728779508,
+      "spread": {
+        "success": [
+          0.3902561526870919,
+          0.566044029352902
+        ],
+        "cost_usd": [
+          63.310506365,
+          119.88366494
+        ],
+        "moved_share": [
+          0.4180478821362799,
+          0.7511674449633089
+        ],
+        "refused_share": [
+          0.0,
+          0.3319939728779508
+        ]
+      }
+    },
+    {
+      "bar": 0.2,
+      "flavor": "cost_effective",
+      "limit_share": null,
+      "rpm_limits": null,
+      "peak_requests": {
+        "deepseek/deepseek-v3-0324": 12,
+        "deepseek/deepseek-v3.1-terminus": 172,
+        "openai/gpt-5": 150,
+        "qwen/qwen3-235b-a22b-2507": 334,
+        "qwen/qwen3-235b-a22b-thinking-2507": 8
+      },
+      "success": 0.5710698141637368,
+      "cost_usd": 95.90189191,
+      "calls_moved": 0,
+      "calls_refused": 0,
+      "moved_share": 0.0,
+      "refused_share": 0.0,
+      "spread": {
+        "success": [
+          0.5671993271656854,
+          0.5822214809873248
+        ],
+        "cost_usd": [
+          68.79918884,
+          96.49037639000001
+        ],
+        "moved_share": [
+          0.0,
+          0.0
+        ],
+        "refused_share": [
+          0.0,
+          0.0
+        ]
+      }
+    },
+    {
+      "bar": 0.2,
+      "flavor": "cost_effective",
+      "limit_share": 1.0,
+      "rpm_limits": {
+        "deepseek/deepseek-v3-0324": 12,
+        "deepseek/deepseek-v3.1-terminus": 172,
+        "openai/gpt-5": 150,
+        "qwen/qwen3-235b-a22b-2507": 334,
+        "qwen/qwen3-235b-a22b-thinking-2507": 8
+      },
+      "peak_requests": null,
+      "success": 0.5710698141637368,
+      "cost_usd": 95.90189191,
+      "calls_moved": 0,
+      "calls_refused": 0,
+      "moved_share": 0.0,
+      "refused_share": 0.0,
+      "spread": {
+        "success": [
+          0.5671993271656854,
+          0.5822214809873248
+        ],
+        "cost_usd": [
+          68.79918884,
+          96.49037639000001
+        ],
+        "moved_share": [
+          0.0,
+          0.0
+        ],
+        "refused_share": [
+          0.0,
+          0.0
+        ]
+      }
+    },
+    {
+      "bar": 0.2,
+      "flavor": "cost_effective",
+      "limit_share": 0.5,
+      "rpm_limits": {
+        "deepseek/deepseek-v3-0324": 6,
+        "deepseek/deepseek-v3.1-terminus": 86,
+        "openai/gpt-5": 75,
+        "qwen/qwen3-235b-a22b-2507": 167,
+        "qwen/qwen3-235b-a22b-thinking-2507": 4
+      },
+      "peak_requests": null,
+      "success": 0.40097103633015235,
+      "cost_usd": 133.10099827,
+      "calls_moved": 2011,
+      "calls_refused": 945,
+      "moved_share": 0.33668173447178973,
+      "refused_share": 0.1582119537920643,
+      "spread": {
+        "success": [
+          0.37757817697937457,
+          0.40097103633015235
+        ],
+        "cost_usd": [
+          61.33680659,
+          133.10099827
+        ],
+        "moved_share": [
+          0.25765136393878907,
+          0.33725820016820857
+        ],
+        "refused_share": [
+          0.1582119537920643,
+          0.25033266799733866
+        ]
+      }
+    },
+    {
+      "bar": 0.2,
+      "flavor": "cost_effective",
+      "limit_share": 0.25,
+      "rpm_limits": {
+        "deepseek/deepseek-v3-0324": 3,
+        "deepseek/deepseek-v3.1-terminus": 43,
+        "openai/gpt-5": 37,
+        "qwen/qwen3-235b-a22b-2507": 83,
+        "qwen/qwen3-235b-a22b-thinking-2507": 2
+      },
+      "peak_requests": null,
+      "success": 0.2822702159718734,
+      "cost_usd": 159.14164946,
+      "calls_moved": 2770,
+      "calls_refused": 1715,
+      "moved_share": 0.4637535576762096,
+      "refused_share": 0.28712539762263517,
+      "spread": {
+        "success": [
+          0.2465069860279441,
+          0.2822702159718734
+        ],
+        "cost_usd": [
+          52.982914425,
+          159.14164946
+        ],
+        "moved_share": [
+          0.3313373253493014,
+          0.4682926829268293
+        ],
+        "refused_share": [
+          0.28712539762263517,
+          0.426979374584165
+        ]
+      }
+    },
+    {
+      "bar": 0.2,
+      "flavor": "cost_blind",
+      "limit_share": null,
+      "rpm_limits": null,
+      "peak_requests": {
+        "deepseek/deepseek-r1-0528": 12,
+        "google/gemini-2.5-pro": 65,
+        "openai/gpt-5": 360,
+        "qwen/qwen3-235b-a22b-2507": 235
+      },
+      "success": 0.6053909258329148,
+      "cost_usd": 172.14295097,
+      "calls_moved": 0,
+      "calls_refused": 0,
+      "moved_share": 0.0,
+      "refused_share": 0.0,
+      "spread": {
+        "success": [
+          0.6053909258329148,
+          0.6174936921783011
+        ],
+        "cost_usd": [
+          168.94877015,
+          188.9232342
+        ],
+        "moved_share": [
+          0.0,
+          0.0
+        ],
+        "refused_share": [
+          0.0,
+          0.0
+        ]
+      }
+    },
+    {
+      "bar": 0.2,
+      "flavor": "cost_blind",
+      "limit_share": 1.0,
+      "rpm_limits": {
+        "deepseek/deepseek-r1-0528": 12,
+        "google/gemini-2.5-pro": 65,
+        "openai/gpt-5": 360,
+        "qwen/qwen3-235b-a22b-2507": 235
+      },
+      "peak_requests": null,
+      "success": 0.6053909258329148,
+      "cost_usd": 172.14295097,
+      "calls_moved": 0,
+      "calls_refused": 0,
+      "moved_share": 0.0,
+      "refused_share": 0.0,
+      "spread": {
+        "success": [
+          0.6053909258329148,
+          0.6174936921783011
+        ],
+        "cost_usd": [
+          168.94877015,
+          188.9232342
+        ],
+        "moved_share": [
+          0.0,
+          0.0
+        ],
+        "refused_share": [
+          0.0,
+          0.0
+        ]
+      }
+    },
+    {
+      "bar": 0.2,
+      "flavor": "cost_blind",
+      "limit_share": 0.5,
+      "rpm_limits": {
+        "deepseek/deepseek-r1-0528": 6,
+        "google/gemini-2.5-pro": 32,
+        "openai/gpt-5": 180,
+        "qwen/qwen3-235b-a22b-2507": 117
+      },
+      "peak_requests": null,
+      "success": 0.4774820023438808,
+      "cost_usd": 107.2232839,
+      "calls_moved": 1745,
+      "calls_refused": 1178,
+      "moved_share": 0.29214799933031976,
+      "refused_share": 0.1972208270550812,
+      "spread": {
+        "success": [
+          0.4774820023438808,
+          0.5784693019343986
+        ],
+        "cost_usd": [
+          104.21759704,
+          133.52387778
+        ],
+        "moved_share": [
+          0.29214799933031976,
+          0.42674516400336415
+        ],
+        "refused_share": [
+          0.0735071488645921,
+          0.1972208270550812
+        ]
+      }
+    },
+    {
+      "bar": 0.2,
+      "flavor": "cost_blind",
+      "limit_share": 0.25,
+      "rpm_limits": {
+        "deepseek/deepseek-r1-0528": 3,
+        "google/gemini-2.5-pro": 16,
+        "openai/gpt-5": 90,
+        "qwen/qwen3-235b-a22b-2507": 58
+      },
+      "peak_requests": null,
+      "success": 0.39059099280093756,
+      "cost_usd": 62.690546265,
+      "calls_moved": 2466,
+      "calls_refused": 2000,
+      "moved_share": 0.41285786037167255,
+      "refused_share": 0.3348401138456387,
+      "spread": {
+        "success": [
+          0.39059099280093756,
+          0.5466778805719091
+        ],
+        "cost_usd": [
+          62.690546265,
+          90.58101519
+        ],
+        "moved_share": [
+          0.41285786037167255,
+          0.6042052144659378
+        ],
+        "refused_share": [
+          0.14743162108072047,
+          0.3348401138456387
+        ]
+      }
+    },
+    {
+      "bar": 0.3,
+      "flavor": "cost_effective",
+      "limit_share": null,
+      "rpm_limits": null,
+      "peak_requests": {
+        "deepseek/deepseek-v3-0324": 12,
+        "deepseek/deepseek-v3.1-terminus": 172,
+        "openai/gpt-5": 150,
+        "qwen/qwen3-235b-a22b-2507": 334,
+        "qwen/qwen3-235b-a22b-thinking-2507": 8
+      },
+      "success": 0.5710698141637368,
+      "cost_usd": 95.90189191,
+      "calls_moved": 0,
+      "calls_refused": 0,
+      "moved_share": 0.0,
+      "refused_share": 0.0,
+      "spread": {
+        "success": [
+          0.5710698141637368,
+          0.5822214809873248
+        ],
+        "cost_usd": [
+          95.90189191,
+          100.61760804
+        ],
+        "moved_share": [
+          0.0,
+          0.0
+        ],
+        "refused_share": [
+          0.0,
+          0.0
+        ]
+      }
+    },
+    {
+      "bar": 0.3,
+      "flavor": "cost_effective",
+      "limit_share": 1.0,
+      "rpm_limits": {
+        "deepseek/deepseek-v3-0324": 12,
+        "deepseek/deepseek-v3.1-terminus": 172,
+        "openai/gpt-5": 150,
+        "qwen/qwen3-235b-a22b-2507": 334,
+        "qwen/qwen3-235b-a22b-thinking-2507": 8
+      },
+      "peak_requests": null,
+      "success": 0.5710698141637368,
+      "cost_usd": 95.90189191,
+      "calls_moved": 0,
+      "calls_refused": 0,
+      "moved_share": 0.0,
+      "refused_share": 0.0,
+      "spread": {
+        "success": [
+          0.5710698141637368,
+          0.5822214809873248
+        ],
+        "cost_usd": [
+          95.90189191,
+          100.61760804
+        ],
+        "moved_share": [
+          0.0,
+          0.0
+        ],
+        "refused_share": [
+          0.0,
+          0.0
+        ]
+      }
+    },
+    {
+      "bar": 0.3,
+      "flavor": "cost_effective",
+      "limit_share": 0.5,
+      "rpm_limits": {
+        "deepseek/deepseek-v3-0324": 6,
+        "deepseek/deepseek-v3.1-terminus": 86,
+        "openai/gpt-5": 75,
+        "qwen/qwen3-235b-a22b-2507": 167,
+        "qwen/qwen3-235b-a22b-thinking-2507": 4
+      },
+      "peak_requests": null,
+      "success": 0.4167085216808974,
+      "cost_usd": 115.474114395,
+      "calls_moved": 1925,
+      "calls_refused": 1031,
+      "moved_share": 0.32228360957642727,
+      "refused_share": 0.17261007868742675,
+      "spread": {
+        "success": [
+          0.4167085216808974,
+          0.4347898599066044
+        ],
+        "cost_usd": [
+          115.474114395,
+          135.749742725
+        ],
+        "moved_share": [
+          0.32228360957642727,
+          0.3373253493013972
+        ],
+        "refused_share": [
+          0.16177202588352413,
+          0.17261007868742675
+        ]
+      }
+    },
+    {
+      "bar": 0.3,
+      "flavor": "cost_effective",
+      "limit_share": 0.25,
+      "rpm_limits": {
+        "deepseek/deepseek-v3-0324": 3,
+        "deepseek/deepseek-v3.1-terminus": 43,
+        "openai/gpt-5": 37,
+        "qwen/qwen3-235b-a22b-2507": 83,
+        "qwen/qwen3-235b-a22b-thinking-2507": 2
+      },
+      "peak_requests": null,
+      "success": 0.30135610246107486,
+      "cost_usd": 131.9359965225,
+      "calls_moved": 2633,
+      "calls_refused": 1852,
+      "moved_share": 0.4408170098777834,
+      "refused_share": 0.31006194542106147,
+      "spread": {
+        "success": [
+          0.30135610246107486,
+          0.32771847898599066
+        ],
+        "cost_usd": [
+          131.9359965225,
+          162.32321474
+        ],
+        "moved_share": [
+          0.4408170098777834,
+          0.46706487473037994
+        ],
+        "refused_share": [
+          0.2898622863779658,
+          0.31006194542106147
+        ]
+      }
+    },
+    {
+      "bar": 0.3,
+      "flavor": "cost_blind",
+      "limit_share": null,
+      "rpm_limits": null,
+      "peak_requests": {
+        "deepseek/deepseek-r1-0528": 12,
+        "google/gemini-2.5-pro": 65,
+        "openai/gpt-5": 360,
+        "qwen/qwen3-235b-a22b-2507": 235
+      },
+      "success": 0.6053909258329148,
+      "cost_usd": 172.14295097,
+      "calls_moved": 0,
+      "calls_refused": 0,
+      "moved_share": 0.0,
+      "refused_share": 0.0,
+      "spread": {
+        "success": [
+          0.6053909258329148,
+          0.6174936921783011
+        ],
+        "cost_usd": [
+          168.94877015,
+          188.9232342
+        ],
+        "moved_share": [
+          0.0,
+          0.0
+        ],
+        "refused_share": [
+          0.0,
+          0.0
+        ]
+      }
+    },
+    {
+      "bar": 0.3,
+      "flavor": "cost_blind",
+      "limit_share": 1.0,
+      "rpm_limits": {
+        "deepseek/deepseek-r1-0528": 12,
+        "google/gemini-2.5-pro": 65,
+        "openai/gpt-5": 360,
+        "qwen/qwen3-235b-a22b-2507": 235
+      },
+      "peak_requests": null,
+      "success": 0.6053909258329148,
+      "cost_usd": 172.14295097,
+      "calls_moved": 0,
+      "calls_refused": 0,
+      "moved_share": 0.0,
+      "refused_share": 0.0,
+      "spread": {
+        "success": [
+          0.6053909258329148,
+          0.6174936921783011
+        ],
+        "cost_usd": [
+          168.94877015,
+          188.9232342
+        ],
+        "moved_share": [
+          0.0,
+          0.0
+        ],
+        "refused_share": [
+          0.0,
+          0.0
+        ]
+      }
+    },
+    {
+      "bar": 0.3,
+      "flavor": "cost_blind",
+      "limit_share": 0.5,
+      "rpm_limits": {
+        "deepseek/deepseek-r1-0528": 6,
+        "google/gemini-2.5-pro": 32,
+        "openai/gpt-5": 180,
+        "qwen/qwen3-235b-a22b-2507": 117
+      },
+      "peak_requests": null,
+      "success": 0.4768123221161895,
+      "cost_usd": 106.34937965,
+      "calls_moved": 1746,
+      "calls_refused": 1178,
+      "moved_share": 0.2923154193872426,
+      "refused_share": 0.1972208270550812,
+      "spread": {
+        "success": [
+          0.4768123221161895,
+          0.5835155592935239
+        ],
+        "cost_usd": [
+          106.34937965,
+          147.85618303
+        ],
+        "moved_share": [
+          0.2923154193872426,
+          0.4774849899933289
+        ],
+        "refused_share": [
+          0.013509006004002668,
+          0.1972208270550812
+        ]
+      }
+    },
+    {
+      "bar": 0.3,
+      "flavor": "cost_blind",
+      "limit_share": 0.25,
+      "rpm_limits": {
+        "deepseek/deepseek-r1-0528": 3,
+        "google/gemini-2.5-pro": 16,
+        "openai/gpt-5": 90,
+        "qwen/qwen3-235b-a22b-2507": 58
+      },
+      "peak_requests": null,
+      "success": 0.38992131257324625,
+      "cost_usd": 62.44068334,
+      "calls_moved": 2466,
+      "calls_refused": 2000,
+      "moved_share": 0.41285786037167255,
+      "refused_share": 0.3348401138456387,
+      "spread": {
+        "success": [
+          0.38992131257324625,
+          0.5615410273515677
+        ],
+        "cost_usd": [
+          62.44068334,
+          115.65874394
+        ],
+        "moved_share": [
+          0.41285786037167255,
+          0.7273182121414277
+        ],
+        "refused_share": [
+          0.023849232821881255,
+          0.3348401138456387
+        ]
+      }
+    },
+    {
+      "bar": 0.4,
+      "flavor": "cost_effective",
+      "limit_share": null,
+      "rpm_limits": null,
+      "peak_requests": {
+        "deepseek/deepseek-v3-0324": 12,
+        "deepseek/deepseek-v3.1-terminus": 172,
+        "openai/gpt-5": 150,
+        "qwen/qwen3-235b-a22b-2507": 334,
+        "qwen/qwen3-235b-a22b-thinking-2507": 8
+      },
+      "success": 0.5710698141637368,
+      "cost_usd": 95.90189191,
+      "calls_moved": 0,
+      "calls_refused": 0,
+      "moved_share": 0.0,
+      "refused_share": 0.0,
+      "spread": {
+        "success": [
+          0.5710698141637368,
+          0.5822214809873248
+        ],
+        "cost_usd": [
+          95.90189191,
+          100.61760804
+        ],
+        "moved_share": [
+          0.0,
+          0.0
+        ],
+        "refused_share": [
+          0.0,
+          0.0
+        ]
+      }
+    },
+    {
+      "bar": 0.4,
+      "flavor": "cost_effective",
+      "limit_share": 1.0,
+      "rpm_limits": {
+        "deepseek/deepseek-v3-0324": 12,
+        "deepseek/deepseek-v3.1-terminus": 172,
+        "openai/gpt-5": 150,
+        "qwen/qwen3-235b-a22b-2507": 334,
+        "qwen/qwen3-235b-a22b-thinking-2507": 8
+      },
+      "peak_requests": null,
+      "success": 0.5710698141637368,
+      "cost_usd": 95.90189191,
+      "calls_moved": 0,
+      "calls_refused": 0,
+      "moved_share": 0.0,
+      "refused_share": 0.0,
+      "spread": {
+        "success": [
+          0.5710698141637368,
+          0.5822214809873248
+        ],
+        "cost_usd": [
+          95.90189191,
+          100.61760804
+        ],
+        "moved_share": [
+          0.0,
+          0.0
+        ],
+        "refused_share": [
+          0.0,
+          0.0
+        ]
+      }
+    },
+    {
+      "bar": 0.4,
+      "flavor": "cost_effective",
+      "limit_share": 0.5,
+      "rpm_limits": {
+        "deepseek/deepseek-v3-0324": 6,
+        "deepseek/deepseek-v3.1-terminus": 86,
+        "openai/gpt-5": 75,
+        "qwen/qwen3-235b-a22b-2507": 167,
+        "qwen/qwen3-235b-a22b-thinking-2507": 4
+      },
+      "peak_requests": null,
+      "success": 0.4436631508454713,
+      "cost_usd": 127.90326302,
+      "calls_moved": 1946,
+      "calls_refused": 1031,
+      "moved_share": 0.32579943077180645,
+      "refused_share": 0.17261007868742675,
+      "spread": {
+        "success": [
+          0.4296407185628742,
+          0.4436631508454713
+        ],
+        "cost_usd": [
+          115.48843381,
+          127.90326302
+        ],
+        "moved_share": [
+          0.3135407905803196,
+          0.32579943077180645
+        ],
+        "refused_share": [
+          0.17261007868742675,
+          0.18687973086627419
+        ]
+      }
+    },
+    {
+      "bar": 0.4,
+      "flavor": "cost_effective",
+      "limit_share": 0.25,
+      "rpm_limits": {
+        "deepseek/deepseek-v3-0324": 3,
+        "deepseek/deepseek-v3.1-terminus": 43,
+        "openai/gpt-5": 37,
+        "qwen/qwen3-235b-a22b-2507": 83,
+        "qwen/qwen3-235b-a22b-thinking-2507": 2
+      },
+      "peak_requests": null,
+      "success": 0.339193035325632,
+      "cost_usd": 148.26820981,
+      "calls_moved": 2647,
+      "calls_refused": 1852,
+      "moved_share": 0.4431608906747028,
+      "refused_share": 0.31006194542106147,
+      "spread": {
+        "success": [
+          0.3206919494344644,
+          0.339193035325632
+        ],
+        "cost_usd": [
+          128.074962595,
+          148.26820981
+        ],
+        "moved_share": [
+          0.4312875250166778,
+          0.44333831093412973
+        ],
+        "refused_share": [
+          0.31006194542106147,
+          0.3251471825063078
+        ]
+      }
+    },
+    {
+      "bar": 0.4,
+      "flavor": "cost_blind",
+      "limit_share": null,
+      "rpm_limits": null,
+      "peak_requests": {
+        "deepseek/deepseek-r1-0528": 12,
+        "google/gemini-2.5-pro": 65,
+        "openai/gpt-5": 360,
+        "qwen/qwen3-235b-a22b-2507": 235
+      },
+      "success": 0.6053909258329148,
+      "cost_usd": 172.14295097,
+      "calls_moved": 0,
+      "calls_refused": 0,
+      "moved_share": 0.0,
+      "refused_share": 0.0,
+      "spread": {
+        "success": [
+          0.6053909258329148,
+          0.6174936921783011
+        ],
+        "cost_usd": [
+          168.94877015,
+          188.9232342
+        ],
+        "moved_share": [
+          0.0,
+          0.0
+        ],
+        "refused_share": [
+          0.0,
+          0.0
+        ]
+      }
+    },
+    {
+      "bar": 0.4,
+      "flavor": "cost_blind",
+      "limit_share": 1.0,
+      "rpm_limits": {
+        "deepseek/deepseek-r1-0528": 12,
+        "google/gemini-2.5-pro": 65,
+        "openai/gpt-5": 360,
+        "qwen/qwen3-235b-a22b-2507": 235
+      },
+      "peak_requests": null,
+      "success": 0.6053909258329148,
+      "cost_usd": 172.14295097,
+      "calls_moved": 0,
+      "calls_refused": 0,
+      "moved_share": 0.0,
+      "refused_share": 0.0,
+      "spread": {
+        "success": [
+          0.6053909258329148,
+          0.6174936921783011
+        ],
+        "cost_usd": [
+          168.94877015,
+          188.9232342
+        ],
+        "moved_share": [
+          0.0,
+          0.0
+        ],
+        "refused_share": [
+          0.0,
+          0.0
+        ]
+      }
+    },
+    {
+      "bar": 0.4,
+      "flavor": "cost_blind",
+      "limit_share": 0.5,
+      "rpm_limits": {
+        "deepseek/deepseek-r1-0528": 6,
+        "google/gemini-2.5-pro": 32,
+        "openai/gpt-5": 180,
+        "qwen/qwen3-235b-a22b-2507": 117
+      },
+      "peak_requests": null,
+      "success": 0.4768123221161895,
+      "cost_usd": 106.34937965,
+      "calls_moved": 1746,
+      "calls_refused": 1178,
+      "moved_share": 0.2923154193872426,
+      "refused_share": 0.1972208270550812,
+      "spread": {
+        "success": [
+          0.4768123221161895,
+          0.5818334735071489
+        ],
+        "cost_usd": [
+          106.34937965,
+          146.40642058
+        ],
+        "moved_share": [
+          0.2923154193872426,
+          0.4758172114743162
+        ],
+        "refused_share": [
+          0.014509673115410274,
+          0.1972208270550812
+        ]
+      }
+    },
+    {
+      "bar": 0.4,
+      "flavor": "cost_blind",
+      "limit_share": 0.25,
+      "rpm_limits": {
+        "deepseek/deepseek-r1-0528": 3,
+        "google/gemini-2.5-pro": 16,
+        "openai/gpt-5": 90,
+        "qwen/qwen3-235b-a22b-2507": 58
+      },
+      "peak_requests": null,
+      "success": 0.38992131257324625,
+      "cost_usd": 62.44068334,
+      "calls_moved": 2466,
+      "calls_refused": 2000,
+      "moved_share": 0.41285786037167255,
+      "refused_share": 0.3348401138456387,
+      "spread": {
+        "success": [
+          0.38992131257324625,
+          0.5613742494996664
+        ],
+        "cost_usd": [
+          62.44068334,
+          114.65715481
+        ],
+        "moved_share": [
+          0.41285786037167255,
+          0.7261507671781188
+        ],
+        "refused_share": [
+          0.024516344229486325,
+          0.3348401138456387
+        ]
+      }
+    },
+    {
+      "bar": 0.5,
+      "flavor": "cost_effective",
+      "limit_share": null,
+      "rpm_limits": null,
+      "peak_requests": {
+        "deepseek/deepseek-v3-0324": 12,
+        "deepseek/deepseek-v3.1-terminus": 184,
+        "openai/gpt-5": 150,
+        "qwen/qwen3-235b-a22b-2507": 327,
+        "qwen/qwen3-235b-a22b-thinking-2507": 8
+      },
+      "success": 0.5735811150175791,
+      "cost_usd": 95.97866502000001,
+      "calls_moved": 0,
+      "calls_refused": 0,
+      "moved_share": 0.0,
+      "refused_share": 0.0,
+      "spread": {
+        "success": [
+          0.5735811150175791,
+          0.5823882588392262
+        ],
+        "cost_usd": [
+          95.97866502000001,
+          100.67189948
+        ],
+        "moved_share": [
+          0.0,
+          0.0
+        ],
+        "refused_share": [
+          0.0,
+          0.0
+        ]
+      }
+    },
+    {
+      "bar": 0.5,
+      "flavor": "cost_effective",
+      "limit_share": 1.0,
+      "rpm_limits": {
+        "deepseek/deepseek-v3-0324": 12,
+        "deepseek/deepseek-v3.1-terminus": 184,
+        "openai/gpt-5": 150,
+        "qwen/qwen3-235b-a22b-2507": 327,
+        "qwen/qwen3-235b-a22b-thinking-2507": 8
+      },
+      "peak_requests": null,
+      "success": 0.5735811150175791,
+      "cost_usd": 95.97866502000001,
+      "calls_moved": 0,
+      "calls_refused": 0,
+      "moved_share": 0.0,
+      "refused_share": 0.0,
+      "spread": {
+        "success": [
+          0.5735811150175791,
+          0.5823882588392262
+        ],
+        "cost_usd": [
+          95.97866502000001,
+          100.67189948
+        ],
+        "moved_share": [
+          0.0,
+          0.0
+        ],
+        "refused_share": [
+          0.0,
+          0.0
+        ]
+      }
+    },
+    {
+      "bar": 0.5,
+      "flavor": "cost_effective",
+      "limit_share": 0.5,
+      "rpm_limits": {
+        "deepseek/deepseek-v3-0324": 6,
+        "deepseek/deepseek-v3.1-terminus": 92,
+        "openai/gpt-5": 75,
+        "qwen/qwen3-235b-a22b-2507": 163,
+        "qwen/qwen3-235b-a22b-thinking-2507": 4
+      },
+      "peak_requests": null,
+      "success": 0.4783191026284949,
+      "cost_usd": 144.16857714,
+      "calls_moved": 2225,
+      "calls_refused": 692,
+      "moved_share": 0.3725096266532731,
+      "refused_share": 0.11585467939059099,
+      "spread": {
+        "success": [
+          0.4783191026284949,
+          0.5722455845248108
+        ],
+        "cost_usd": [
+          142.726549895,
+          145.90086328
+        ],
+        "moved_share": [
+          0.36585365853658536,
+          0.46173254835996635
+        ],
+        "refused_share": [
+          0.0,
+          0.12441627751834557
+        ]
+      }
+    },
+    {
+      "bar": 0.5,
+      "flavor": "cost_effective",
+      "limit_share": 0.25,
+      "rpm_limits": {
+        "deepseek/deepseek-v3-0324": 3,
+        "deepseek/deepseek-v3.1-terminus": 46,
+        "openai/gpt-5": 37,
+        "qwen/qwen3-235b-a22b-2507": 81,
+        "qwen/qwen3-235b-a22b-thinking-2507": 2
+      },
+      "peak_requests": null,
+      "success": 0.38807969194709524,
+      "cost_usd": 175.43210562,
+      "calls_moved": 3108,
+      "calls_refused": 1356,
+      "moved_share": 0.5203415369161225,
+      "refused_share": 0.22702159718734305,
+      "spread": {
+        "success": [
+          0.38807969194709524,
+          0.5641715727502102
+        ],
+        "cost_usd": [
+          172.13202222,
+          177.99649542
+        ],
+        "moved_share": [
+          0.5203415369161225,
+          0.7332211942809084
+        ],
+        "refused_share": [
+          0.0,
+          0.23032021347565043
+        ]
+      }
+    },
+    {
+      "bar": 0.5,
+      "flavor": "cost_blind",
+      "limit_share": null,
+      "rpm_limits": null,
+      "peak_requests": {
+        "deepseek/deepseek-r1-0528": 12,
+        "google/gemini-2.5-pro": 65,
+        "openai/gpt-5": 360,
+        "qwen/qwen3-235b-a22b-2507": 235
+      },
+      "success": 0.6053909258329148,
+      "cost_usd": 172.14295097,
+      "calls_moved": 0,
+      "calls_refused": 0,
+      "moved_share": 0.0,
+      "refused_share": 0.0,
+      "spread": {
+        "success": [
+          0.6053909258329148,
+          0.6174936921783011
+        ],
+        "cost_usd": [
+          168.94877015,
+          188.9232342
+        ],
+        "moved_share": [
+          0.0,
+          0.0
+        ],
+        "refused_share": [
+          0.0,
+          0.0
+        ]
+      }
+    },
+    {
+      "bar": 0.5,
+      "flavor": "cost_blind",
+      "limit_share": 1.0,
+      "rpm_limits": {
+        "deepseek/deepseek-r1-0528": 12,
+        "google/gemini-2.5-pro": 65,
+        "openai/gpt-5": 360,
+        "qwen/qwen3-235b-a22b-2507": 235
+      },
+      "peak_requests": null,
+      "success": 0.6053909258329148,
+      "cost_usd": 172.14295097,
+      "calls_moved": 0,
+      "calls_refused": 0,
+      "moved_share": 0.0,
+      "refused_share": 0.0,
+      "spread": {
+        "success": [
+          0.6053909258329148,
+          0.6174936921783011
+        ],
+        "cost_usd": [
+          168.94877015,
+          188.9232342
+        ],
+        "moved_share": [
+          0.0,
+          0.0
+        ],
+        "refused_share": [
+          0.0,
+          0.0
+        ]
+      }
+    },
+    {
+      "bar": 0.5,
+      "flavor": "cost_blind",
+      "limit_share": 0.5,
+      "rpm_limits": {
+        "deepseek/deepseek-r1-0528": 6,
+        "google/gemini-2.5-pro": 32,
+        "openai/gpt-5": 180,
+        "qwen/qwen3-235b-a22b-2507": 117
+      },
+      "peak_requests": null,
+      "success": 0.40415201741168594,
+      "cost_usd": 105.69217927,
+      "calls_moved": 891,
+      "calls_refused": 2058,
+      "moved_share": 0.14917127071823205,
+      "refused_share": 0.34455047714716225,
+      "spread": {
+        "success": [
+          0.40415201741168594,
+          0.5880571909167368
+        ],
+        "cost_usd": [
+          105.69217927,
+          147.26631793
+        ],
+        "moved_share": [
+          0.14917127071823205,
+          0.49032800672834315
+        ],
+        "refused_share": [
+          0.00992430613961312,
+          0.34455047714716225
+        ]
+      }
+    },
+    {
+      "bar": 0.5,
+      "flavor": "cost_blind",
+      "limit_share": 0.25,
+      "rpm_limits": {
+        "deepseek/deepseek-r1-0528": 3,
+        "google/gemini-2.5-pro": 16,
+        "openai/gpt-5": 90,
+        "qwen/qwen3-235b-a22b-2507": 58
+      },
+      "peak_requests": null,
+      "success": 0.26803951113343377,
+      "cost_usd": 59.133800115,
+      "calls_moved": 970,
+      "calls_refused": 3510,
+      "moved_share": 0.16239745521513477,
+      "refused_share": 0.5876443997990959,
+      "spread": {
+        "success": [
+          0.26803951113343377,
+          0.5641715727502102
+        ],
+        "cost_usd": [
+          59.133800115,
+          115.40328638999999
+        ],
+        "moved_share": [
+          0.16239745521513477,
+          0.7268292682926829
+        ],
+        "refused_share": [
+          0.028763666947014297,
+          0.5876443997990959
+        ]
+      }
+    },
+    {
+      "bar": 0.6,
+      "flavor": "cost_effective",
+      "limit_share": null,
+      "rpm_limits": null,
+      "peak_requests": {
+        "deepseek/deepseek-v3.1-terminus": 192,
+        "openai/gpt-5": 150,
+        "qwen/qwen3-235b-a22b-2507": 291,
+        "qwen/qwen3-235b-a22b-thinking-2507": 52
+      },
+      "success": 0.577431776326804,
+      "cost_usd": 99.5693424,
+      "calls_moved": 0,
+      "calls_refused": 0,
+      "moved_share": 0.0,
+      "refused_share": 0.0,
+      "spread": {
+        "success": [
+          0.577431776326804,
+          0.5837224816544363
+        ],
+        "cost_usd": [
+          99.5693424,
+          124.93793261
+        ],
+        "moved_share": [
+          0.0,
+          0.0
+        ],
+        "refused_share": [
+          0.0,
+          0.0
+        ]
+      }
+    },
+    {
+      "bar": 0.6,
+      "flavor": "cost_effective",
+      "limit_share": 1.0,
+      "rpm_limits": {
+        "deepseek/deepseek-v3.1-terminus": 192,
+        "openai/gpt-5": 150,
+        "qwen/qwen3-235b-a22b-2507": 291,
+        "qwen/qwen3-235b-a22b-thinking-2507": 52
+      },
+      "peak_requests": null,
+      "success": 0.577431776326804,
+      "cost_usd": 99.5693424,
+      "calls_moved": 0,
+      "calls_refused": 0,
+      "moved_share": 0.0,
+      "refused_share": 0.0,
+      "spread": {
+        "success": [
+          0.577431776326804,
+          0.5837224816544363
+        ],
+        "cost_usd": [
+          99.5693424,
+          124.93793261
+        ],
+        "moved_share": [
+          0.0,
+          0.0
+        ],
+        "refused_share": [
+          0.0,
+          0.0
+        ]
+      }
+    },
+    {
+      "bar": 0.6,
+      "flavor": "cost_effective",
+      "limit_share": 0.5,
+      "rpm_limits": {
+        "deepseek/deepseek-v3.1-terminus": 96,
+        "openai/gpt-5": 75,
+        "qwen/qwen3-235b-a22b-2507": 145,
+        "qwen/qwen3-235b-a22b-thinking-2507": 26
+      },
+      "peak_requests": null,
+      "success": 0.5688933534237401,
+      "cost_usd": 152.76892628,
+      "calls_moved": 2646,
+      "calls_refused": 0,
+      "moved_share": 0.44299347061778,
+      "refused_share": 0.0,
+      "spread": {
+        "success": [
+          0.4679786524349566,
+          0.571523619427811
+        ],
+        "cost_usd": [
+          98.60494138,
+          152.76892628
+        ],
+        "moved_share": [
+          0.37073170731707317,
+          0.4494344644045243
+        ],
+        "refused_share": [
+          0.0,
+          0.17011340893929286
+        ]
+      }
+    },
+    {
+      "bar": 0.6,
+      "flavor": "cost_effective",
+      "limit_share": 0.25,
+      "rpm_limits": {
+        "deepseek/deepseek-v3.1-terminus": 48,
+        "openai/gpt-5": 37,
+        "qwen/qwen3-235b-a22b-2507": 72,
+        "qwen/qwen3-235b-a22b-thinking-2507": 13
+      },
+      "peak_requests": null,
+      "success": 0.5620291310899046,
+      "cost_usd": 188.54091551,
+      "calls_moved": 4314,
+      "calls_refused": 0,
+      "moved_share": 0.7222501255650426,
+      "refused_share": 0.0,
+      "spread": {
+        "success": [
+          0.38509006004002666,
+          0.5620291310899046
+        ],
+        "cost_usd": [
+          54.96626675,
+          188.54091551
+        ],
+        "moved_share": [
+          0.4693019343986543,
+          0.72771124417831
+        ],
+        "refused_share": [
+          0.0,
+          0.3118587047939445
+        ]
+      }
+    },
+    {
+      "bar": 0.6,
+      "flavor": "cost_blind",
+      "limit_share": null,
+      "rpm_limits": null,
+      "peak_requests": {
+        "deepseek/deepseek-r1-0528": 12,
+        "google/gemini-2.5-pro": 65,
+        "openai/gpt-5": 360,
+        "qwen/qwen3-235b-a22b-2507": 235
+      },
+      "success": 0.6053909258329148,
+      "cost_usd": 172.14295097,
+      "calls_moved": 0,
+      "calls_refused": 0,
+      "moved_share": 0.0,
+      "refused_share": 0.0,
+      "spread": {
+        "success": [
+          0.6053909258329148,
+          0.6174936921783011
+        ],
+        "cost_usd": [
+          168.94877015,
+          188.9232342
+        ],
+        "moved_share": [
+          0.0,
+          0.0
+        ],
+        "refused_share": [
+          0.0,
+          0.0
+        ]
+      }
+    },
+    {
+      "bar": 0.6,
+      "flavor": "cost_blind",
+      "limit_share": 1.0,
+      "rpm_limits": {
+        "deepseek/deepseek-r1-0528": 12,
+        "google/gemini-2.5-pro": 65,
+        "openai/gpt-5": 360,
+        "qwen/qwen3-235b-a22b-2507": 235
+      },
+      "peak_requests": null,
+      "success": 0.6053909258329148,
+      "cost_usd": 172.14295097,
+      "calls_moved": 0,
+      "calls_refused": 0,
+      "moved_share": 0.0,
+      "refused_share": 0.0,
+      "spread": {
+        "success": [
+          0.6053909258329148,
+          0.6174936921783011
+        ],
+        "cost_usd": [
+          168.94877015,
+          188.9232342
+        ],
+        "moved_share": [
+          0.0,
+          0.0
+        ],
+        "refused_share": [
+          0.0,
+          0.0
+        ]
+      }
+    },
+    {
+      "bar": 0.6,
+      "flavor": "cost_blind",
+      "limit_share": 0.5,
+      "rpm_limits": {
+        "deepseek/deepseek-r1-0528": 6,
+        "google/gemini-2.5-pro": 32,
+        "openai/gpt-5": 180,
+        "qwen/qwen3-235b-a22b-2507": 117
+      },
+      "peak_requests": null,
+      "success": 0.4768123221161895,
+      "cost_usd": 108.21721542,
+      "calls_moved": 1800,
+      "calls_refused": 1149,
+      "moved_share": 0.30135610246107486,
+      "refused_share": 0.19236564540431944,
+      "spread": {
+        "success": [
+          0.4768123221161895,
+          0.5880571909167368
+        ],
+        "cost_usd": [
+          108.21721542,
+          150.22083103
+        ],
+        "moved_share": [
+          0.30135610246107486,
+          0.49099399599733157
+        ],
+        "refused_share": [
+          0.0,
+          0.19236564540431944
+        ]
+      }
+    },
+    {
+      "bar": 0.6,
+      "flavor": "cost_blind",
+      "limit_share": 0.25,
+      "rpm_limits": {
+        "deepseek/deepseek-r1-0528": 3,
+        "google/gemini-2.5-pro": 16,
+        "openai/gpt-5": 90,
+        "qwen/qwen3-235b-a22b-2507": 58
+      },
+      "peak_requests": null,
+      "success": 0.3902561526870919,
+      "cost_usd": 63.310506365,
+      "calls_moved": 2497,
+      "calls_refused": 1983,
+      "moved_share": 0.4180478821362799,
+      "refused_share": 0.3319939728779508,
+      "spread": {
+        "success": [
+          0.3902561526870919,
+          0.566044029352902
+        ],
+        "cost_usd": [
+          63.310506365,
+          119.88366494
+        ],
+        "moved_share": [
+          0.4180478821362799,
+          0.7511674449633089
+        ],
+        "refused_share": [
+          0.0,
+          0.3319939728779508
+        ]
+      }
+    },
+    {
+      "bar": 0.7,
+      "flavor": "cost_effective",
+      "limit_share": null,
+      "rpm_limits": null,
+      "peak_requests": {
+        "deepseek/deepseek-r1-0528": 12,
+        "deepseek/deepseek-v3.1-terminus": 172,
+        "google/gemini-2.5-pro": 48,
+        "openai/gpt-5": 150,
+        "qwen/qwen3-235b-a22b-2507": 235,
+        "qwen/qwen3-235b-a22b-thinking-2507": 85
+      },
+      "success": 0.5908253808806295,
+      "cost_usd": 123.01275014,
+      "calls_moved": 0,
+      "calls_refused": 0,
+      "moved_share": 0.0,
+      "refused_share": 0.0,
+      "spread": {
+        "success": [
+          0.5908253808806295,
+          0.5978132884777123
+        ],
+        "cost_usd": [
+          123.01275014,
+          147.9110436
+        ],
+        "moved_share": [
+          0.0,
+          0.0
+        ],
+        "refused_share": [
+          0.0,
+          0.0
+        ]
+      }
+    },
+    {
+      "bar": 0.7,
+      "flavor": "cost_effective",
+      "limit_share": 1.0,
+      "rpm_limits": {
+        "deepseek/deepseek-r1-0528": 12,
+        "deepseek/deepseek-v3.1-terminus": 172,
+        "google/gemini-2.5-pro": 48,
+        "openai/gpt-5": 150,
+        "qwen/qwen3-235b-a22b-2507": 235,
+        "qwen/qwen3-235b-a22b-thinking-2507": 85
+      },
+      "peak_requests": null,
+      "success": 0.5908253808806295,
+      "cost_usd": 123.01275014,
+      "calls_moved": 0,
+      "calls_refused": 0,
+      "moved_share": 0.0,
+      "refused_share": 0.0,
+      "spread": {
+        "success": [
+          0.5908253808806295,
+          0.5978132884777123
+        ],
+        "cost_usd": [
+          123.01275014,
+          147.9110436
+        ],
+        "moved_share": [
+          0.0,
+          0.0
+        ],
+        "refused_share": [
+          0.0,
+          0.0
+        ]
+      }
+    },
+    {
+      "bar": 0.7,
+      "flavor": "cost_effective",
+      "limit_share": 0.5,
+      "rpm_limits": {
+        "deepseek/deepseek-r1-0528": 6,
+        "deepseek/deepseek-v3.1-terminus": 86,
+        "google/gemini-2.5-pro": 24,
+        "openai/gpt-5": 75,
+        "qwen/qwen3-235b-a22b-2507": 117,
+        "qwen/qwen3-235b-a22b-thinking-2507": 42
+      },
+      "peak_requests": null,
+      "success": 0.43997990959316924,
+      "cost_usd": 78.11215701500001,
+      "calls_moved": 1373,
+      "calls_refused": 1679,
+      "moved_share": 0.22986773815503098,
+      "refused_share": 0.2810982755734137,
+      "spread": {
+        "success": [
+          0.43997990959316924,
+          0.5296167247386759
+        ],
+        "cost_usd": [
+          78.11215701500001,
+          120.52905188
+        ],
+        "moved_share": [
+          0.22986773815503098,
+          0.37514518002322883
+        ],
+        "refused_share": [
+          0.11780321884851501,
+          0.2810982755734137
+        ]
+      }
+    },
+    {
+      "bar": 0.7,
+      "flavor": "cost_effective",
+      "limit_share": 0.25,
+      "rpm_limits": {
+        "deepseek/deepseek-r1-0528": 3,
+        "deepseek/deepseek-v3.1-terminus": 43,
+        "google/gemini-2.5-pro": 12,
+        "openai/gpt-5": 37,
+        "qwen/qwen3-235b-a22b-2507": 58,
+        "qwen/qwen3-235b-a22b-thinking-2507": 21
+      },
+      "peak_requests": null,
+      "success": 0.33350075339025614,
+      "cost_usd": 37.928118149999996,
+      "calls_moved": 1643,
+      "calls_refused": 2921,
+      "moved_share": 0.2750711535241922,
+      "refused_share": 0.4890339862715553,
+      "spread": {
+        "success": [
+          0.33350075339025614,
+          0.46142359382777504
+        ],
+        "cost_usd": [
+          37.928118149999996,
+          95.12808242
+        ],
+        "moved_share": [
+          0.2750711535241922,
+          0.5161772025883524
+        ],
+        "refused_share": [
+          0.23759747801559647,
+          0.4890339862715553
+        ]
+      }
+    },
+    {
+      "bar": 0.7,
+      "flavor": "cost_blind",
+      "limit_share": null,
+      "rpm_limits": null,
+      "peak_requests": {
+        "deepseek/deepseek-r1-0528": 12,
+        "google/gemini-2.5-pro": 65,
+        "openai/gpt-5": 360,
+        "qwen/qwen3-235b-a22b-2507": 235
+      },
+      "success": 0.6053909258329148,
+      "cost_usd": 172.14295097,
+      "calls_moved": 0,
+      "calls_refused": 0,
+      "moved_share": 0.0,
+      "refused_share": 0.0,
+      "spread": {
+        "success": [
+          0.6053909258329148,
+          0.6174936921783011
+        ],
+        "cost_usd": [
+          168.94877015,
+          188.9232342
+        ],
+        "moved_share": [
+          0.0,
+          0.0
+        ],
+        "refused_share": [
+          0.0,
+          0.0
+        ]
+      }
+    },
+    {
+      "bar": 0.7,
+      "flavor": "cost_blind",
+      "limit_share": 1.0,
+      "rpm_limits": {
+        "deepseek/deepseek-r1-0528": 12,
+        "google/gemini-2.5-pro": 65,
+        "openai/gpt-5": 360,
+        "qwen/qwen3-235b-a22b-2507": 235
+      },
+      "peak_requests": null,
+      "success": 0.6053909258329148,
+      "cost_usd": 172.14295097,
+      "calls_moved": 0,
+      "calls_refused": 0,
+      "moved_share": 0.0,
+      "refused_share": 0.0,
+      "spread": {
+        "success": [
+          0.6053909258329148,
+          0.6174936921783011
+        ],
+        "cost_usd": [
+          168.94877015,
+          188.9232342
+        ],
+        "moved_share": [
+          0.0,
+          0.0
+        ],
+        "refused_share": [
+          0.0,
+          0.0
+        ]
+      }
+    },
+    {
+      "bar": 0.7,
+      "flavor": "cost_blind",
+      "limit_share": 0.5,
+      "rpm_limits": {
+        "deepseek/deepseek-r1-0528": 6,
+        "google/gemini-2.5-pro": 32,
+        "openai/gpt-5": 180,
+        "qwen/qwen3-235b-a22b-2507": 117
+      },
+      "peak_requests": null,
+      "success": 0.4768123221161895,
+      "cost_usd": 108.21721542,
+      "calls_moved": 1800,
+      "calls_refused": 1149,
+      "moved_share": 0.30135610246107486,
+      "refused_share": 0.19236564540431944,
+      "spread": {
+        "success": [
+          0.4768123221161895,
+          0.5880571909167368
+        ],
+        "cost_usd": [
+          108.21721542,
+          150.22083103
+        ],
+        "moved_share": [
+          0.30135610246107486,
+          0.49099399599733157
+        ],
+        "refused_share": [
+          0.0,
+          0.19236564540431944
+        ]
+      }
+    },
+    {
+      "bar": 0.7,
+      "flavor": "cost_blind",
+      "limit_share": 0.25,
+      "rpm_limits": {
+        "deepseek/deepseek-r1-0528": 3,
+        "google/gemini-2.5-pro": 16,
+        "openai/gpt-5": 90,
+        "qwen/qwen3-235b-a22b-2507": 58
+      },
+      "peak_requests": null,
+      "success": 0.3902561526870919,
+      "cost_usd": 63.310506365,
+      "calls_moved": 2497,
+      "calls_refused": 1983,
+      "moved_share": 0.4180478821362799,
+      "refused_share": 0.3319939728779508,
+      "spread": {
+        "success": [
+          0.3902561526870919,
+          0.566044029352902
+        ],
+        "cost_usd": [
+          63.310506365,
+          119.88366494
+        ],
+        "moved_share": [
+          0.4180478821362799,
+          0.7511674449633089
+        ],
+        "refused_share": [
+          0.0,
+          0.3319939728779508
+        ]
+      }
+    },
+    {
+      "bar": 0.8,
+      "flavor": "cost_effective",
+      "limit_share": null,
+      "rpm_limits": null,
+      "peak_requests": {
+        "deepseek/deepseek-r1-0528": 12,
+        "deepseek/deepseek-v3.1-terminus": 172,
+        "google/gemini-2.5-pro": 48,
+        "openai/gpt-5": 228,
+        "qwen/qwen3-235b-a22b-2507": 235,
+        "qwen/qwen3-235b-a22b-thinking-2507": 8
+      },
+      "success": 0.5995312238406161,
+      "cost_usd": 145.64274973,
+      "calls_moved": 0,
+      "calls_refused": 0,
+      "moved_share": 0.0,
+      "refused_share": 0.0,
+      "spread": {
+        "success": [
+          0.5995312238406161,
+          0.6060555088309504
+        ],
+        "cost_usd": [
+          145.64274973,
+          171.13158349
+        ],
+        "moved_share": [
+          0.0,
+          0.0
+        ],
+        "refused_share": [
+          0.0,
+          0.0
+        ]
+      }
+    },
+    {
+      "bar": 0.8,
+      "flavor": "cost_effective",
+      "limit_share": 1.0,
+      "rpm_limits": {
+        "deepseek/deepseek-r1-0528": 12,
+        "deepseek/deepseek-v3.1-terminus": 172,
+        "google/gemini-2.5-pro": 48,
+        "openai/gpt-5": 228,
+        "qwen/qwen3-235b-a22b-2507": 235,
+        "qwen/qwen3-235b-a22b-thinking-2507": 8
+      },
+      "peak_requests": null,
+      "success": 0.5995312238406161,
+      "cost_usd": 145.64274973,
+      "calls_moved": 0,
+      "calls_refused": 0,
+      "moved_share": 0.0,
+      "refused_share": 0.0,
+      "spread": {
+        "success": [
+          0.5995312238406161,
+          0.6060555088309504
+        ],
+        "cost_usd": [
+          145.64274973,
+          171.13158349
+        ],
+        "moved_share": [
+          0.0,
+          0.0
+        ],
+        "refused_share": [
+          0.0,
+          0.0
+        ]
+      }
+    },
+    {
+      "bar": 0.8,
+      "flavor": "cost_effective",
+      "limit_share": 0.5,
+      "rpm_limits": {
+        "deepseek/deepseek-r1-0528": 6,
+        "deepseek/deepseek-v3.1-terminus": 86,
+        "google/gemini-2.5-pro": 24,
+        "openai/gpt-5": 114,
+        "qwen/qwen3-235b-a22b-2507": 117,
+        "qwen/qwen3-235b-a22b-thinking-2507": 4
+      },
+      "peak_requests": null,
+      "success": 0.44232379039008873,
+      "cost_usd": 97.539315495,
+      "calls_moved": 1130,
+      "calls_refused": 1739,
+      "moved_share": 0.18918466432278586,
+      "refused_share": 0.29114347898878284,
+      "spread": {
+        "success": [
+          0.43829219479653103,
+          0.5457109673137548
+        ],
+        "cost_usd": [
+          97.539315495,
+          125.43844429
+        ],
+        "moved_share": [
+          0.18918466432278586,
+          0.44194943446440454
+        ],
+        "refused_share": [
+          0.05289421157684631,
+          0.29114347898878284
+        ]
+      }
+    },
+    {
+      "bar": 0.8,
+      "flavor": "cost_effective",
+      "limit_share": 0.25,
+      "rpm_limits": {
+        "deepseek/deepseek-r1-0528": 3,
+        "deepseek/deepseek-v3.1-terminus": 43,
+        "google/gemini-2.5-pro": 12,
+        "openai/gpt-5": 57,
+        "qwen/qwen3-235b-a22b-2507": 58,
+        "qwen/qwen3-235b-a22b-thinking-2507": 2
+      },
+      "peak_requests": null,
+      "success": 0.3401975556671689,
+      "cost_usd": 56.226933515,
+      "calls_moved": 1508,
+      "calls_refused": 2945,
+      "moved_share": 0.25246944583961156,
+      "refused_share": 0.493052067637703,
+      "spread": {
+        "success": [
+          0.3340560373582388,
+          0.5017421602787456
+        ],
+        "cost_usd": [
+          56.226933515,
+          88.37316593
+        ],
+        "moved_share": [
+          0.25246944583961156,
+          0.6671656686626747
+        ],
+        "refused_share": [
+          0.08582834331337326,
+          0.493052067637703
+        ]
+      }
+    },
+    {
+      "bar": 0.8,
+      "flavor": "cost_blind",
+      "limit_share": null,
+      "rpm_limits": null,
+      "peak_requests": {
+        "deepseek/deepseek-r1-0528": 12,
+        "google/gemini-2.5-pro": 65,
+        "openai/gpt-5": 360,
+        "qwen/qwen3-235b-a22b-2507": 235
+      },
+      "success": 0.6053909258329148,
+      "cost_usd": 172.14295097,
+      "calls_moved": 0,
+      "calls_refused": 0,
+      "moved_share": 0.0,
+      "refused_share": 0.0,
+      "spread": {
+        "success": [
+          0.6053909258329148,
+          0.6174936921783011
+        ],
+        "cost_usd": [
+          168.94877015,
+          188.9232342
+        ],
+        "moved_share": [
+          0.0,
+          0.0
+        ],
+        "refused_share": [
+          0.0,
+          0.0
+        ]
+      }
+    },
+    {
+      "bar": 0.8,
+      "flavor": "cost_blind",
+      "limit_share": 1.0,
+      "rpm_limits": {
+        "deepseek/deepseek-r1-0528": 12,
+        "google/gemini-2.5-pro": 65,
+        "openai/gpt-5": 360,
+        "qwen/qwen3-235b-a22b-2507": 235
+      },
+      "peak_requests": null,
+      "success": 0.6053909258329148,
+      "cost_usd": 172.14295097,
+      "calls_moved": 0,
+      "calls_refused": 0,
+      "moved_share": 0.0,
+      "refused_share": 0.0,
+      "spread": {
+        "success": [
+          0.6053909258329148,
+          0.6174936921783011
+        ],
+        "cost_usd": [
+          168.94877015,
+          188.9232342
+        ],
+        "moved_share": [
+          0.0,
+          0.0
+        ],
+        "refused_share": [
+          0.0,
+          0.0
+        ]
+      }
+    },
+    {
+      "bar": 0.8,
+      "flavor": "cost_blind",
+      "limit_share": 0.5,
+      "rpm_limits": {
+        "deepseek/deepseek-r1-0528": 6,
+        "google/gemini-2.5-pro": 32,
+        "openai/gpt-5": 180,
+        "qwen/qwen3-235b-a22b-2507": 117
+      },
+      "peak_requests": null,
+      "success": 0.446676711870082,
+      "cost_usd": 104.45403062,
+      "calls_moved": 1565,
+      "calls_refused": 1381,
+      "moved_share": 0.2620123890842123,
+      "refused_share": 0.23120709861041353,
+      "spread": {
+        "success": [
+          0.446676711870082,
+          0.5487358616101131
+        ],
+        "cost_usd": [
+          104.45403062,
+          142.59572172
+        ],
+        "moved_share": [
+          0.2620123890842123,
+          0.44362908605737156
+        ],
+        "refused_share": [
+          0.0466977985323549,
+          0.23120709861041353
+        ]
+      }
+    },
+    {
+      "bar": 0.8,
+      "flavor": "cost_blind",
+      "limit_share": 0.25,
+      "rpm_limits": {
+        "deepseek/deepseek-r1-0528": 3,
+        "google/gemini-2.5-pro": 16,
+        "openai/gpt-5": 90,
+        "qwen/qwen3-235b-a22b-2507": 58
+      },
+      "peak_requests": null,
+      "success": 0.3415369161225515,
+      "cost_usd": 58.184244605,
+      "calls_moved": 2128,
+      "calls_refused": 2352,
+      "moved_share": 0.35626988113175956,
+      "refused_share": 0.3937719738824711,
+      "spread": {
+        "success": [
+          0.3415369161225515,
+          0.5043246839654025
+        ],
+        "cost_usd": [
+          58.184244605,
+          107.74468604
+        ],
+        "moved_share": [
+          0.35626988113175956,
+          0.673282188125417
+        ],
+        "refused_share": [
+          0.07721814543028686,
+          0.3937719738824711
+        ]
+      }
+    }
+  ]
+}

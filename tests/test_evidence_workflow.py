@@ -2304,7 +2304,8 @@ def test_the_changelog_holds_v1_832_and_its_clause_left_the_status_line():
     # from v1.854 (row E28f), whose clause pushed v1.849's off, v1.850's ends it
     # from v1.855 (row T119), whose clause pushed v1.850's off, v1.851's ends it
     # from v1.856 (row T120), whose clause pushed v1.851's off, v1.852's ends it
-    assert status.endswith("when the rate limiter or a budget refuses its entry "
+    # from v1.857 (row E29a), whose clause pushed v1.852's off, v1.853's ends it
+    assert status.endswith("and three tests of v1.852 change in form only "
                            "(row T117); earlier versions are in CHANGELOG.md)")
     assert status.count("; v1.") == 4 and "; v1.827, " not in status and "; v1.828, " not in status
 
@@ -2511,7 +2512,8 @@ def test_the_changelog_holds_v1_847_and_its_clause_left_the_status_line():
     # left it too, and v1.848's ends it; from v1.853 (row T117) v1.849's, and from v1.854 (row E28f) v1.850's, and
     # from v1.855 (row T119) v1.851's, and from v1.856 (row T120) v1.852's
     assert "; v1.847, " not in status and "workflow comment names the window (row T112)" not in status
-    assert status.endswith("when the rate limiter or a budget refuses its entry (row T116); earlier versions are in "
+    # from v1.857 (row E29a) v1.852's clause has left the line too, and v1.853's ends it
+    assert status.endswith("and three tests of v1.852 change in form only (row T117); earlier versions are in "
                            "CHANGELOG.md)")
     assert status.count("; v1.") == 4 and status.isascii()
 
@@ -2542,7 +2544,8 @@ def test_the_changelog_holds_v1_848_and_its_clause_left_the_status_line():
     # left it too, and v1.849's ends it; from v1.854 (row E28f) v1.850's, and from v1.855 (row T119) v1.851's, and
     # from v1.856 (row T120) v1.852's
     assert "; v1.848, " not in status and "the CHANGELOG line names what v1.847 cut (row T113)" not in status
-    assert status.endswith("when the rate limiter or a budget refuses its entry (row T116); earlier versions are in "
+    # from v1.857 (row E29a) v1.852's clause has left the line too, and v1.853's ends it
+    assert status.endswith("and three tests of v1.852 change in form only (row T117); earlier versions are in "
                            "CHANGELOG.md)")
     assert status.count("; v1.") == 4 and status.isascii()
 
@@ -2569,6 +2572,7 @@ def test_the_changelog_holds_v1_849_and_its_clause_left_the_status_line():
     # from v1.853 (row T117) its clause ended the Status line; from v1.854 (row E28f) it has left it, and v1.850's
     # ends it; from v1.855 (row T119) v1.851's, and from v1.856 (row T120) v1.852's
     assert "; v1.849, " not in status and "and drops a replay clause 12.33 states (row T114)" not in status
-    assert status.endswith("when the rate limiter or a budget refuses its entry (row T116); earlier versions are in "
+    # from v1.857 (row E29a) v1.852's clause has left the line too, and v1.853's ends it
+    assert status.endswith("and three tests of v1.852 change in form only (row T117); earlier versions are in "
                            "CHANGELOG.md)")
     assert status.count("; v1.") == 4 and status.isascii()

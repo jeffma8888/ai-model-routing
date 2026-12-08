@@ -166,6 +166,7 @@ def test_the_changelog_holds_v1_850_and_its_clause_left_the_status_line():
     # from v1.854 (row E28f) its clause ended the Status line; from v1.855 (row T119) it has left it, and v1.851's
     # ends it; from v1.856 (row T120) v1.852's
     assert "; v1.850, " not in status and "and its package line says about 12,000 lines (row DOC70)" not in status
-    assert status.endswith("when the rate limiter or a budget refuses its entry (row T116); earlier versions are in "
+    # from v1.857 (row E29a) v1.852's clause has left the line too, and v1.853's ends it
+    assert status.endswith("and three tests of v1.852 change in form only (row T117); earlier versions are in "
                            "CHANGELOG.md)")
     assert status.count("; v1.") == 4 and status.isascii() and "; v1.845, " not in status

@@ -27,9 +27,12 @@ EVIDENCE = ROOT / "evidence"
 # that changes a byte of evidence/ restates both and the version in the pin test's docstring
 # (review iter-613 nit 5); restated at v1.772 (row P2c2, review iter-655-fallback must-fix 1)
 LOCAL_ONLY = ("__pycache__", ".DS_Store")   # what importing a script and a file browser write; never committed
-EVIDENCE_FILES = 90  # 86 until v1.772 (row P2c2) added evidence/longtail-swe/registry.json, 87 until v1.775 (row P2d)
+EVIDENCE_FILES = 92  # 86 until v1.772 (row P2c2) added evidence/longtail-swe/registry.json, 87 until v1.775 (row P2d)
 # 88 until v1.822 (row E28a) added evidence/routerbench/rate_limits.py and rate-limits.json
-EVIDENCE_SHA256 = "2f3e7e0d8c1ae328b21b2b7defd03003fc3b903b7175aa211d6ded4e2cbd444f"  # v1.854: seeds in workers
+# 90 until v1.857 (row E29a) added evidence/llmrouterbench/rate_limits.py and rate-limits.json
+EVIDENCE_SHA256 = "86d4a3f6f6145f9dd29b5804a3bb210944cf45f9d51cf4672258b3535d133300"  # v1.857: LLMRouterBench rate limits
+# 2f3e7e0d8c1ae328b21b2b7defd03003fc3b903b7175aa211d6ded4e2cbd444f from v1.854 until v1.857 (row E29a: the
+# LLMRouterBench rate-limit script and its file added, nothing else under evidence/ changed);
 # ca9fd7c2ba60e43a11ce5967532ca709303951ab9ac3842d234f1bd18298c474 from v1.845 until v1.854 (row E28f: rate_limits.py
 # runs the five seeds in five fork worker processes, rate-limits.json unchanged);
 # fde767200a1331d77f3d481c34b8f7985a0d2cf8f53429851981e79999848bdd from v1.844 until v1.845 (row T111: RouterBench's

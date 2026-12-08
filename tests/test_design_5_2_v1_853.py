@@ -86,10 +86,11 @@ def test_the_v1_852_tests_carry_the_three_tidy_ups():
     assert source.count("limiter_clock = Clock()") == 1
 
 
-def test_the_changelog_holds_v1_853_and_its_clause_comes_fourth_in_the_status_line():
+def test_the_changelog_holds_v1_853_and_its_clause_comes_fifth_in_the_status_line():
     # named test_the_changelog_ends_with_v1_853_and_the_status_line_leads_with_it until v1.854 (row E28f), whose line
     # follows it and whose clause leads, then ..._comes_second_in_the_status_line until v1.855 (row T119), then
-    # ..._comes_third_in_the_status_line until v1.856 (row T120)
+    # ..._comes_third_in_the_status_line until v1.856 (row T120), then ..._comes_fourth_in_the_status_line until
+    # v1.857 (row E29a)
     changelog = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")
     last = changelog[-5]
     assert last.startswith("- v1.853 (2026-12-07): docs and tests (5.2, row T117, review iter-758 nits 1 to 4). "
@@ -105,7 +106,8 @@ def test_the_changelog_holds_v1_853_and_its_clause_comes_fourth_in_the_status_li
     status = next(line for line in DESIGN.read_text(encoding="utf-8").splitlines() if line.startswith("Status: "))
     assert status.startswith("Status: v1.857, 2026-12-07 (v1.857, ")
     assert status.count("; v1.853, docs and tests: DESIGN 5.2 says v1.852 amends v1.851's pair sentence as well as "
-                        "its room, and three tests of v1.852 change in form only (row T117); v1.852, ") == 1
+                        "its room, and three tests of v1.852 change in form only (row T117); earlier versions are in "
+                        "CHANGELOG.md)") == 1  # from v1.857 (row E29a) it ends the line
     assert status.count("; v1.") == 4 and status.isascii() and "; v1.848, " not in status
     assert status.endswith(" (row T117); earlier versions are in CHANGELOG.md)")
     assert re.search(r"\(row T113\)", status) is None

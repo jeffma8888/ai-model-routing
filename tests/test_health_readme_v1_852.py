@@ -153,11 +153,11 @@ def test_design_5_2_states_v1_852_after_v1_851():
     assert len(mine.encode("utf-8")) <= 5_000
 
 
-def test_the_changelog_holds_v1_852_and_its_clause_comes_fifth_in_the_status_line():
+def test_the_changelog_holds_v1_852_and_its_clause_left_the_status_line():
     # named test_the_changelog_ends_with_v1_852_and_the_status_line_leads_with_it until v1.853 (row T117), whose line
     # follows it and whose clause leads, then ..._comes_second_in_the_status_line until v1.854 (row E28f), then
     # ..._comes_third_in_the_status_line until v1.855 (row T119), then ..._comes_fourth_in_the_status_line until
-    # v1.856 (row T120)
+    # v1.856 (row T120), then ..._comes_fifth_in_the_status_line until v1.857 (row E29a), whose clause pushed it off
     changelog = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")
     last = changelog[-6]
     assert last.startswith("- v1.852 (2026-12-07): docs and tests (5.2, row T116, review iter-757 should-fix 1 and 2, "
@@ -172,10 +172,10 @@ def test_the_changelog_holds_v1_852_and_its_clause_comes_fifth_in_the_status_lin
     assert sum(line.startswith("- v1.852 ") for line in changelog) == 1
     status = next(line for line in DESIGN.read_text(encoding="utf-8").splitlines() if line.startswith("Status: "))
     assert status.startswith("Status: v1.857, 2026-12-07 (v1.857, ")
-    assert status.count("; v1.852, docs and tests: README's pair sentence says the harness is given `reserve(side, "
-                        "tokens)` and must call it before each side call, and a test holds a routed call's trial given "
-                        "back when the rate limiter or a budget refuses its entry (row T116); earlier versions are "
-                        "in CHANGELOG.md)") == 1  # from v1.856 (row T120) it ends the line
+    # from v1.856 (row T120) its clause ended the line; from v1.857 (row E29a) it has left it, and v1.853's ends it
+    assert "; v1.852, " not in status and "when the rate limiter or a budget refuses its entry (row T116)" not in status
+    assert status.endswith("and three tests of v1.852 change in form only (row T117); earlier versions are in "
+                           "CHANGELOG.md)")
     assert status.count("; v1.") == 4 and status.isascii() and "; v1.848, " not in status
     assert status.endswith(" (row T117); earlier versions are in CHANGELOG.md)")
     assert re.search(r"\(row T112\)", status) is None

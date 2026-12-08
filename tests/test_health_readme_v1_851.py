@@ -197,7 +197,8 @@ def test_the_changelog_holds_v1_851_and_its_clause_left_the_status_line():
     # ends it (tests/test_evidence_routerbench_rate_limits.py)
     assert status.startswith("Status: v1.857, 2026-12-07 (v1.857, ")
     assert "; v1.851, " not in status and "if no provider call on the model follows (row T115)" not in status
-    assert status.endswith("when the rate limiter or a budget refuses its entry (row T116); earlier versions are in "
+    # from v1.857 (row E29a) v1.852's clause has left the line too, and v1.853's ends it
+    assert status.endswith("and three tests of v1.852 change in form only (row T117); earlier versions are in "
                            "CHANGELOG.md)")
     assert status.count("; v1.") == 4 and status.isascii() and "; v1.847, " not in status
     assert status.endswith(" (row T117); earlier versions are in CHANGELOG.md)")

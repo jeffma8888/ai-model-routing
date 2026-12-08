@@ -1801,7 +1801,13 @@ def test_the_changelog_holds_v1_827_and_its_clause_left_the_status_line():
     assert ("DESIGN 12.7's rate-limit and rate-limit table bullets (v1.822 to v1.826) move word for word to 12.33, a "
             "routing results subsection with 12.7's cap, which raises the `## 12.` total by 15,000 to 475,000;") in last
     sizes = dict(measure(DESIGN.read_text(encoding="utf-8"))[1])
-    assert f"and is {sizes['12.7']:,} of its 15,000 bytes" in last
+    # from v1.857 (row E29a) 12.7 also holds the LLMRouterBench rate-limit bullet, so v1.827's size is 12.7's less
+    # that line and its newline
+    added = [x for x in DESIGN.read_text(encoding="utf-8").split("\n")
+             if x.startswith("- LLMRouterBench rate limits (v1.857, row E29a): ")]
+    assert len(added) == 1
+    assert f"and is {sizes['12.7'] - len(added[0].encode('utf-8')) - 1:,} of its 15,000 bytes" in last
+    assert "and is 10,476 of its 15,000 bytes" in last
     assert last.endswith(" No package module, results file, README byte or workflow changes.")
     assert len(last.encode("utf-8")) <= 600 and last.isascii()
     status = next(x for x in DESIGN.read_text(encoding="utf-8").split("\n") if x.startswith("Status: "))
@@ -1968,7 +1974,8 @@ def test_the_changelog_holds_v1_828_and_its_clause_left_the_status_line():
     # from v1.854 (row E28f), whose clause pushed v1.849's off, v1.850's ends it
     # from v1.855 (row T119), whose clause pushed v1.850's off, v1.851's ends it
     # from v1.856 (row T120), whose clause pushed v1.851's off, v1.852's ends it
-    assert status.endswith("when the rate limiter or a budget refuses its entry "
+    # from v1.857 (row E29a), whose clause pushed v1.852's off, v1.853's ends it
+    assert status.endswith("and three tests of v1.852 change in form only "
                            "(row T117); earlier versions are in CHANGELOG.md)")
     assert status.count("; v1.") == 4 and "; v1.823, " not in status
 

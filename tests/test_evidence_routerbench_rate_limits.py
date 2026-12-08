@@ -1645,7 +1645,9 @@ def test_design_12_33_s_workers_bullet_states_v1_856s_verb_and_the_stand_in_s_pa
     assert bullet.isascii() and not bullet.endswith(".") and len(bullet.encode("utf-8")) <= 5_000
 
 
-def test_the_changelog_ends_with_v1_856_and_the_status_line_leads_with_it():
+def test_the_changelog_holds_v1_856_and_its_clause_comes_second_in_the_status_line():
+    # named test_the_changelog_ends_with_v1_856_and_the_status_line_leads_with_it until v1.857 (row E29a), whose line
+    # follows it and whose clause leads
     changelog = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")
     last = changelog[-2]
     assert last.startswith("- v1.856 (2026-12-07): docs and tests (12.33, row T120, review iter-762 nits 1 to 3). ")
@@ -1660,19 +1662,20 @@ def test_the_changelog_ends_with_v1_856_and_the_status_line_leads_with_it():
     assert last.isascii() and len(last.encode("utf-8")) <= 600
     assert sum(line.startswith("- v1.856 ") for line in changelog) == 1
     status = next(line for line in DESIGN.read_text(encoding="utf-8").splitlines() if line.startswith("Status: "))
-    assert status.startswith("Status: v1.857, 2026-12-07 (v1.857, docs and tests: 12.33's workers bullet spells what a "
-                             "decision cached in the package would do, and the last-first stand-in pool ends a call no "
-                             "caller waits on with an `AssertionError`, so such a merge fails rather than hangs (row "
-                             "T120); v1.855, ")
-    assert status.count("; v1.") == 4 and status.isascii() and "; v1.851, " not in status
+    assert status.startswith("Status: v1.857, 2026-12-07 (v1.857, ")
+    assert status.count("; v1.856, docs and tests: 12.33's workers bullet spells what a decision cached in the package "
+                        "would do, and the last-first stand-in pool ends a call no caller waits on with an "
+                        "`AssertionError`, so such a merge fails rather than hangs (row T120); v1.855, ") == 1
+    assert status.count("; v1.") == 4 and status.isascii() and "; v1.852, " not in status
     # v1.851's clause left the line at v1.856, so v1.852's ends it
-    assert status.endswith("when the rate limiter or a budget refuses its entry (row T116); earlier versions are in "
+    # from v1.857 (row E29a) v1.852's clause has left the line too, and v1.853's ends it
+    assert status.endswith("and three tests of v1.852 change in form only (row T117); earlier versions are in "
                            "CHANGELOG.md)")
 
 
-def test_the_changelog_holds_v1_855_and_its_clause_comes_second_in_the_status_line():
+def test_the_changelog_holds_v1_855_and_its_clause_comes_third_in_the_status_line():
     # named test_the_changelog_ends_with_v1_855_and_the_status_line_leads_with_it until v1.856 (row T120), whose line
-    # follows it and whose clause leads
+    # follows it and whose clause leads, then ..._comes_second_in_the_status_line until v1.857 (row E29a)
     changelog = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")
     last = changelog[-3]
     assert last.startswith("- v1.855 (2026-12-07): docs and tests (12.33, row T119, review iter-761 nits 1, 2 and 6). ")
@@ -1695,9 +1698,10 @@ def test_the_changelog_holds_v1_855_and_its_clause_comes_second_in_the_status_li
     assert status.endswith(" (row T117); earlier versions are in CHANGELOG.md)")
 
 
-def test_the_changelog_holds_v1_854_and_its_clause_comes_third_in_the_status_line():
+def test_the_changelog_holds_v1_854_and_its_clause_comes_fourth_in_the_status_line():
     # named test_the_changelog_ends_with_v1_854_and_the_status_line_leads_with_it until v1.855 (row T119), whose line
-    # follows it and whose clause leads, then ..._comes_second_in_the_status_line until v1.856 (row T120)
+    # follows it and whose clause leads, then ..._comes_second_in_the_status_line until v1.856 (row T120), then
+    # ..._comes_third_in_the_status_line until v1.857 (row E29a)
     changelog = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")
     last = changelog[-4]
     assert last.startswith("- v1.854 (2026-12-07): spec, code and tests (12.33, row E28f, review iter-751 nit 1). ")

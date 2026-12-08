@@ -273,15 +273,18 @@ def _design_12_7():
     lines = DESIGN.read_text(encoding="utf-8").split("\n")
     [start] = [i for i, line in enumerate(lines) if line.startswith("### 12.7 ")]
     end = next(i for i in range(start + 1, len(lines)) if lines[i].startswith(("### ", "## ")))
+    while not lines[end - 1].strip():  # the blank line before the next heading
+        end -= 1
     return lines[start:end]
 
 
-def test_design_12_7_holds_the_llmrouterbench_rate_limits_bullet_last(committed):
+def test_design_12_7_holds_the_llmrouterbench_rate_limits_bullet_before_the_pointer_to_12_33(committed):
     section = _design_12_7()
     opening = "- LLMRouterBench rate limits (v1.857, row E29a): "
     [bullet] = [line for line in section if line.startswith(opening)]
-    assert section[-1] == bullet
-    assert section[-2].startswith("- Rate limits (v1.822 to v1.826): ")
+    # the pointer to 12.33 stays 12.7's last bullet (tests/test_design_budget.py, v1.827)
+    assert section[-2] == bullet
+    assert section[-1].startswith("- Rate limits (v1.822 to v1.826): ")
     for phrase in ("`python evidence/llmrouterbench/rate_limits.py --matrix PATH --out PATH`",
                    "It is a sibling script, not a dataset-neutral one, so RouterBench's script, commands and "
                    "`rate-limits.json` keep their bytes",
@@ -308,12 +311,12 @@ def _changelog_line(version):
 
 def test_the_changelog_and_the_status_line_hold_v1_857():
     line = _changelog_line("v1.857")
-    assert line.startswith("- v1.857 (2026-12-07): spec, script and tests (12.7, row E29a). ")
+    assert line.startswith("- v1.857 (2026-12-07): spec, code and tests (12.7, row E29a). ")
     for phrase in ("evidence/llmrouterbench/rate_limits.py runs RouterBench's rate-limit replay, loaded by file path",
                    "64 rows over the five seeds, 5,973 held-out calls at seed 0",
                    "RouterBench's script and file are unchanged"):
         assert phrase in line, phrase
     status = next(x for x in DESIGN.read_text(encoding="utf-8").split("\n") if x.startswith("Status: "))
-    assert status.startswith("Status: v1.857, 2026-12-07 (v1.857, spec, script and tests: the RouterBench rate-limit "
+    assert status.startswith("Status: v1.857, 2026-12-07 (v1.857, spec, code and tests: the RouterBench rate-limit "
                              "replay runs on LLMRouterBench by a sibling script at the eight bars of its results file "
                              "(row E29a); v1.856, ")

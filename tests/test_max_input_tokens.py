@@ -278,7 +278,8 @@ def test_changelog_and_status_state_v1_805():
     # one further from the end from v1.854 (row E28f), whose CHANGELOG line ends the file
     # one further from the end from v1.855 (row T119), whose CHANGELOG line ends the file
     # one further from the end from v1.856 (row T120), whose CHANGELOG line ends the file
-    line = CHANGELOG.read_text(encoding="utf-8").splitlines()[-52]
+    # one further from the end from v1.857 (row E29a), whose CHANGELOG line ends the file
+    line = CHANGELOG.read_text(encoding="utf-8").splitlines()[-53]
     assert line.startswith("- v1.805 (2026-12-04): spec, code, data and tests (4.1, 5.2, 9, 13.4, row FIT2). ")
     assert line.isascii() and len(line.encode("utf-8")) <= 600
     [status] = [x for x in DESIGN.read_text(encoding="utf-8").split("\n") if x.startswith("Status: ")]

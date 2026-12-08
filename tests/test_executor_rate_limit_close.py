@@ -583,6 +583,6 @@ def test_v1_812s_clause_left_the_status_line():
     # and to v1.846 at v1.846 (row CI25), to v1.847 at v1.847 (row T112), to v1.848 at v1.848 (row T113), to
     # v1.849 at v1.849 (row T114) and to v1.850 at v1.850 (row DOC70) and to v1.851 at v1.851 (row T115) and to
     # v1.852 at v1.852 (row T116) and to v1.853 at v1.853 (row T117) and to v1.854 at v1.854 (row E28f) and to v1.855
-    # at v1.855 (row T119) and to v1.856 at v1.856 (row T120)
-    leads = re.findall(r"(?:^Status: v1[.]856, 2026-12-07 [(]|; )(v1[.][0-9]+), (?:spec|docs|CI)", status)
+    # at v1.855 (row T119) and to v1.856 at v1.856 (row T120) and to v1.857 at v1.857 (row E29a)
+    leads = re.findall(r"(?:^Status: v1[.]857, 2026-12-07 [(]|; )(v1[.][0-9]+), (?:spec|docs|CI)", status)
     assert leads == ["v1.857", "v1.856", "v1.855", "v1.854", "v1.853"]
