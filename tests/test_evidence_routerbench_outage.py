@@ -7,6 +7,7 @@ it on a small hand-made matrix with `open_for_s` 1.0, so each eval's stretch hol
 stretch call routed first to the down model fails once; with the rule each eval's failures after its first 3 are at
 least `open_for_s` apart, so an opening costs at most 3 failed calls. They check the committed file's shape and its
 seed-0 fields against rate-limits.json, and with `ROUTERBENCH_OUTAGE` set to the converted matrix regenerate it.
+v1.864 (row T124) adds the loader's symlink case and two hand-counted blocks that pin `success` and `cost_usd`.
 """
 
 import hashlib
@@ -21,7 +22,7 @@ from pathlib import Path
 
 import pytest
 
-from model_routing import Outcome
+from model_routing import Outcome, Router, Stats, Task
 
 ROOT = Path(__file__).resolve().parents[1]
 SCRIPT = ROOT / "evidence" / "routerbench" / "outage.py"
@@ -34,6 +35,7 @@ MODULE = "_routerbench_rate_limits"
 BARS = (0.6, 0.7, 0.8, 0.9)
 FLAVORS = ("cost_effective", "cost_blind")
 RATE_LIMITS_SHA256 = "c5f3d9ede95df3b0c58fbea8c2658207630eb23a658e56dda2f7e05408e116d9"  # v1.854's file
+OUTAGE_SHA256 = "f0d1d1af3831594622255f5f93472c4795b5adca8d27bcb71edabb0fa95c9da2"  # v1.863's file
 ROW_KEYS = ["bar", "flavor", "open_after_errors", "down_model", "no_outage_success", "no_outage_cost_usd",
             "down_calls", "success", "cost_usd", "failed_calls", "calls_moved", "calls_failed_whole", "moved_share",
             "down_model_by_seed", "spread"]
@@ -101,6 +103,29 @@ def test_a_registered_module_from_another_file_is_refused_with_an_import_error(r
         ro._rate_limits()
 
 
+def test_a_copy_beside_a_symlink_to_the_rate_limit_script_reuses_the_module_it_loaded(ro, monkeypatch, tmp_path):
+    # v1.864 (row T124, review iter-771 should-fix 1): both paths are resolved, so a `rate_limits.py` that is a
+    # symlink to the script is that file, and the module just loaded through it is reused, not refused
+    here = tmp_path / "evidence" / "routerbench"
+    here.mkdir(parents=True)
+    (here / "outage.py").write_bytes(SCRIPT.read_bytes())
+    link = here / "rate_limits.py"
+    try:
+        link.symlink_to(RATE_LIMITS)
+    except (OSError, NotImplementedError) as exc:  # a platform or account that cannot make one
+        pytest.skip(f"no symlink here: {exc}")
+    assert link.is_symlink() and link.resolve() == RATE_LIMITS.resolve()
+    monkeypatch.delitem(sys.modules, MODULE)  # restored after the test
+    name = "routerbench_outage_v1_864_symlink"
+    try:
+        copy = _load(name, here / "outage.py")
+        module = sys.modules[MODULE]
+        assert copy.RB is module and Path(module.__file__).is_symlink()  # loaded through the link
+        assert copy._rate_limits() is module  # and reused: `ImportError` until v1.864
+    finally:
+        sys.modules.pop(name, None)
+
+
 def test_the_constants_and_the_source(ro):
     assert ro.OUTAGE == (0.25, 0.75) and ro.OPEN_AFTER_ERRORS == 3 and ro.OPEN_FOR_S == 60.0
     assert ro.RULES == (None, 3) and ro.SPREAD == ("success", "failed_calls", "calls_moved")
@@ -114,7 +139,8 @@ def test_the_constants_and_the_source(ro):
 
 
 def test_the_down_model_is_the_most_used_and_the_first_by_id_on_a_tie(ro):
-    assert ro.down_model({"v/b": [0.0, 0.1], "v/a": [0.2], "v/c": [0.3, 0.4]}) == "v/b"
+    # the tied IDs in descending order, so the first inserted maximum is not the answer (review iter-771 nit 1)
+    assert ro.down_model({"v/c": [0.3, 0.4], "v/a": [0.2], "v/b": [0.0, 0.1]}) == "v/b"
     assert ro.down_model({"v/c": [0.0], "v/a": [0.1, 0.2, 0.3]}) == "v/a"
 
 
@@ -161,6 +187,71 @@ def test_with_the_rule_an_opening_costs_at_most_its_count_of_failed_calls(ro):
                 assert all(b - a >= 1.0 for a, b in zip(ts[2:], ts[3:])), (bar, flavor, task, ts)
                 met += len(ts) > 4
     assert met >= 4  # evals whose stretch holds two or more trials
+
+
+def _router(ro, task, models, costs):
+    """``task``'s router over ``models`` at bar 0.6, each right on 100 of 100 calibration calls at its cost in
+    ``costs``, built as ``rate_limits.routers`` builds one, so `cost_effective` leads with the cheapest."""
+    stats = Stats()
+    for model in models:
+        stats.add(task, model, 100, 100)
+    spec = Task(name=task, bar=0.6, min_samples=30, confidence=0.95, independent_of_generator=False,
+                expected_input_tokens=1, expected_output_tokens=0, on_no_model="best_available", max_fallbacks=2)
+    return Router(ro.RB._registry(models, dict(zip(models, costs))), {task: spec}, stats)
+
+
+def test_success_and_cost_by_hand_with_a_fallback_that_answers_and_an_all_models_failed(ro):
+    """v1.864 (row T124, review iter-771 should-fix 2 and 3): t1 routes v/a then v/b, t2 v/a alone, and v/a is down
+    over calls 2 to 5 of 8 (`span(8)` is (2, 6)), each eval meeting 2 failures, under the rule's 3:
+    call 0 t1 i0, v/a right at 0.001; 1 t2 j0, v/a right at 0.001; 2 t1 i1, v/a fails and v/b answers right at 0.06;
+    3 t2 j1, v/a fails and the call raises `AllModelsFailed`, wrong at no cost; 4 t1 i2, v/a fails and v/b answers
+    wrong at 0.09; 5 t2 j2, as call 3; 6 t1 i3, v/a right at 0.004; 7 t2 j3, v/a wrong at 0.004.
+    So 4 of 8 right at 0.16 USD, the 4 failed provider calls charged nothing."""
+    table = {"t1": {"i0": {"v/a": (True, 0.001), "v/b": (True, 0.03)},
+                    "i1": {"v/a": (False, 0.002), "v/b": (True, 0.06)},
+                    "i2": {"v/a": (True, 0.003), "v/b": (False, 0.09)},
+                    "i3": {"v/a": (True, 0.004), "v/b": (True, 0.12)}},
+             "t2": {"j0": {"v/a": (True, 0.001)}, "j1": {"v/a": (True, 0.002)},
+                    "j2": {"v/a": (True, 0.003)}, "j3": {"v/a": (False, 0.004)}}}
+    block = {"t1": (_router(ro, "t1", ["v/a", "v/b"], [0.001, 0.03]), ["i0", "i1", "i2", "i3"]),
+             "t2": (_router(ro, "t2", ["v/a"], [0.001]), ["j0", "j1", "j2", "j3"])}
+    order = [("t1", "i0"), ("t2", "j0"), ("t1", "i1"), ("t2", "j1"), ("t1", "i2"), ("t2", "j2"), ("t1", "i3"),
+             ("t2", "j3")]
+    assert ro.span(len(order)) == (2, 6)
+    cost = math.fsum([0.001, 0.001, 0.06, 0.09, 0.004, 0.004])
+    for rule in (None, 3):
+        summary, failed = ro.replay(table, block, "cost_effective", order, "v/a", rule, 1.0)
+        assert summary == {"down_calls": 4, "success": 4 / 8, "cost_usd": pytest.approx(cost, abs=1e-12),
+                           "failed_calls": 4, "calls_moved": 2, "calls_failed_whole": 2, "moved_share": 2 / 8}, rule
+        assert failed == {"t1": [0.2, 0.4], "t2": [0.3, 0.5]}, rule  # call i at i / 10 s
+    assert cost == pytest.approx(0.16, abs=1e-12)
+
+
+def test_an_opening_past_the_stretch_by_hand(ro):
+    """v1.864 (row T124, review iter-771 should-fix 2): t1 alone routes v/a then v/b over 10 calls and v/a is down
+    over calls 2 to 6 (`span(10)` is (2, 7)); item n is right on v/a when n is even, at 0.001 * (n + 1), and on v/b
+    unless n % 3 == 0, at 0.01 * (n + 1).
+    No rule: calls 2 to 6 fail on v/a and v/b answers them (right on 2, 4 and 5), v/a the rest (right on 0 and 8):
+    5 of 10 right, 5 failed calls and 5 moved.
+    The rule, 3 errors opening v/a for 60 s: calls 2 to 4 fail on it and the third opens it, so calls 5 to 9 skip it
+    with no provider call, 7 to 9 after the stretch too, where it would answer: v/b answers calls 2 to 9 (right on
+    2, 4, 5, 7 and 8), v/a calls 0 and 1 (right on 0): 6 of 10 right, 3 failed calls and 8 moved."""
+    table = {"t1": {f"i{n}": {"v/a": (n % 2 == 0, 0.001 * (n + 1)), "v/b": (n % 3 != 0, 0.01 * (n + 1))}
+                    for n in range(10)}}
+    block = {"t1": (_router(ro, "t1", ["v/a", "v/b"], [0.001, 0.03]), [f"i{n}" for n in range(10)])}
+    order = [("t1", f"i{n}") for n in range(10)]
+    assert ro.span(len(order)) == (2, 7)
+    free, free_failed = ro.replay(table, block, "cost_effective", order, "v/a", None, 60.0)
+    free_cost = math.fsum([0.001, 0.002, 0.008, 0.009, 0.010] + [0.03, 0.04, 0.05, 0.06, 0.07])
+    assert free == {"down_calls": 5, "success": 5 / 10, "cost_usd": pytest.approx(free_cost, abs=1e-12),
+                    "failed_calls": 5, "calls_moved": 5, "calls_failed_whole": 0, "moved_share": 5 / 10}
+    assert free_failed == {"t1": [0.2, 0.3, 0.4, 0.5, 0.6]}
+    ruled, ruled_failed = ro.replay(table, block, "cost_effective", order, "v/a", 3, 60.0)
+    ruled_cost = math.fsum([0.001, 0.002] + [0.03, 0.04, 0.05, 0.06, 0.07, 0.08, 0.09, 0.10])
+    assert ruled == {"down_calls": 5, "success": 6 / 10, "cost_usd": pytest.approx(ruled_cost, abs=1e-12),
+                     "failed_calls": 3, "calls_moved": 8, "calls_failed_whole": 0, "moved_share": 8 / 10}
+    assert ruled_failed == {"t1": [0.2, 0.3, 0.4]}
+    assert (free_cost, ruled_cost) == (pytest.approx(0.28, abs=1e-12), pytest.approx(0.523, abs=1e-12))
 
 
 def test_an_opening_past_the_stretch_moves_or_fails_calls_the_down_model_would_answer(small):
@@ -263,6 +354,11 @@ def test_the_rate_limit_file_beside_it_is_unchanged():
     assert hashlib.sha256(RATE_LIMITS_FILE.read_bytes()).hexdigest() == RATE_LIMITS_SHA256
 
 
+def test_the_committed_file_is_v1_863s():
+    # v1.864 (row T124) changes the loader's check and the tests alone, so the file keeps every byte
+    assert hashlib.sha256(COMMITTED.read_bytes()).hexdigest() == OUTAGE_SHA256
+
+
 @pytest.mark.skipif(not os.environ.get("ROUTERBENCH_OUTAGE"),
                     reason="set ROUTERBENCH_OUTAGE to the converted matrix to regenerate the file")
 def test_the_converted_matrix_regenerates_the_committed_file_byte_for_byte(ro, tmp_path):
@@ -296,8 +392,10 @@ def test_design_12_33_ends_with_the_outage_bullet():
     assert sum(line == bullet for line in lines) == 1 and bullet.isascii()
 
 
-def test_the_changelog_ends_with_v1_863_and_the_status_line_leads_with_it():
-    last = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")[-1]
+def test_the_changelog_holds_v1_863_and_its_clause_comes_second_in_the_status_line():
+    # named test_the_changelog_ends_with_v1_863_and_the_status_line_leads_with_it until v1.864 (row T124), whose line
+    # follows it and whose clause leads
+    last = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")[-2]
     assert last == _changelog_line("v1.863")
     assert last.startswith("- v1.863 (2026-12-08): spec, code and tests (12.33, row E30a). ")
     for phrase in ("evidence/routerbench/outage.py", "evidence/routerbench/outage.json", "rate-limits.json",
@@ -305,8 +403,51 @@ def test_the_changelog_ends_with_v1_863_and_the_status_line_leads_with_it():
         assert phrase in last, phrase
     assert last.isascii() and len(last.encode("utf-8")) <= 600
     status = next(x for x in DESIGN.read_text(encoding="utf-8").split("\n") if x.startswith("Status: "))
-    assert status.startswith("Status: v1.863, 2026-12-08 (v1.863, spec, code and tests: RouterBench's held-out "
-                             "prompts replayed with their most-used model down for the middle half, with and without "
-                             "the health rule (row E30a); v1.862, ")
-    assert status.count("; v1.") == 4 and "; v1.858, " not in status and status.isascii()
-    assert status.endswith(" (row T121); earlier versions are in CHANGELOG.md)")
+    assert status.startswith("Status: v1.864, 2026-12-08 (v1.864, ")
+    assert status.count("; v1.863, spec, code and tests: RouterBench's held-out prompts replayed with their most-used "
+                        "model down for the middle half, with and without the health rule (row E30a); v1.862, ") == 1
+    # v1.863's clause pushed v1.858's off, and v1.864's (row T124) v1.859's, so v1.860's ends the line
+    assert status.count("; v1.") == 4 and "; v1.858, " not in status and "; v1.859, " not in status
+    assert status.isascii() and status.endswith(" (row T122); earlier versions are in CHANGELOG.md)")
+
+
+def _design_12_33():
+    lines = DESIGN.read_text(encoding="utf-8").split("\n")
+    [start] = [i for i, line in enumerate(lines) if line.startswith("### 12.33 ")]
+    end = next(i for i in range(start + 1, len(lines)) if lines[i].startswith(("### ", "## ")))
+    return lines[start:end]
+
+
+def test_design_12_33_s_outage_bullet_states_v1_864s_loader_check_cost_and_hand_blocks():
+    # v1.864 (row T124, review iter-771 should-fix 1 to 3), amended in place in the v1.863 bullet
+    [bullet] = [x for x in _design_12_33() if x.startswith("- Outage replay (v1.863, row E30a; ")]
+    for phrase in ("loaded as `_routerbench_rate_limits` and reused only from that file, both paths resolved so a "
+                   "symlink to it is that file (v1.864), with no limiter.",
+                   "`success` (`AllModelsFailed` wrong at no cost), `cost_usd` (the answering model's matrix cost "
+                   "alone: a failed provider call adds nothing, also before a fallback that answers, v1.864), "
+                   "`failed_calls`,",
+                   "so an opening costs at most 3 failed calls; two hand-counted blocks pin `success` and `cost_usd` "
+                   "with a fallback that answers, an `AllModelsFailed` and an opening past the stretch (v1.864); "
+                   "with `ROUTERBENCH_OUTAGE` set they regenerate the file"):
+        assert bullet.count(phrase) == 1, phrase
+    assert bullet.isascii() and len("\n".join(_design_12_33()).encode("utf-8")) <= 15_000
+
+
+def test_the_changelog_ends_with_v1_864_and_the_status_line_leads_with_it():
+    last = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")[-1]
+    assert last == _changelog_line("v1.864")
+    assert last.startswith("- v1.864 (2026-12-08): spec, code and tests (12.33, row T124, review iter-771 should-fix "
+                           "1 to 3 and nits 1 and 2). ")
+    for phrase in ("evidence/routerbench/outage.py reuses a registered `_routerbench_rate_limits` module when its "
+                   "resolved `__file__` is rate_limits.py's resolved path, so a symlink to that script is reused, not "
+                   "refused with `ImportError`.",
+                   "12.33's v1.863 bullet, amended in place, says a failed provider call adds nothing to `cost_usd`",
+                   "outage.json, rate-limits.json, every README transcript and every package module are unchanged."):
+        assert last.count(phrase) == 1, phrase
+    assert last.isascii() and len(last.encode("utf-8")) <= 600
+    status = next(x for x in DESIGN.read_text(encoding="utf-8").split("\n") if x.startswith("Status: "))
+    assert status.startswith("Status: v1.864, 2026-12-08 (v1.864, spec, code and tests: RouterBench's outage script "
+                             "reuses its rate-limit module through a symlink, and its tests count success and cost by "
+                             "hand (row T124); v1.863, ")
+    assert status.count("; v1.") == 4 and "; v1.859, " not in status and status.isascii()
+    assert status.endswith(" (row T122); earlier versions are in CHANGELOG.md)")

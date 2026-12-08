@@ -562,7 +562,7 @@ def test_changelog_line_v1_812():
     # one further from the end from v1.841 (row T109), whose CHANGELOG line ends the file
     # one further from the end from v1.842 (row CI40), whose CHANGELOG line ends the file
     # one further from the end from v1.843 (row T110), whose CHANGELOG line ends the file
-    assert CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")[-52] == line[0]
+    assert CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")[-53] == line[0]
 
 
 def test_v1_812s_clause_left_the_status_line():
@@ -570,9 +570,9 @@ def test_v1_812s_clause_left_the_status_line():
     # v1.814 (row BUDGET4b), fourth from v1.815 (row BUDGET4c); test_the_status_line_holds_v1_812 until v1.817 (row
     # T97), whose clause took the line's fifth place from it
     status = DESIGN.read_text(encoding="utf-8").split("\n")[2]
-    assert status.startswith("Status: v1.863, 2026-12-08 (v1.863, ")
+    assert status.startswith("Status: v1.864, 2026-12-08 (v1.864, ")
     assert "; v1.812, " not in status and "a provider's HTTP 429 closes the model it called" not in status
-    assert status.endswith("(row T121); earlier versions are in CHANGELOG.md)") and status.isascii()
+    assert status.endswith("(row T122); earlier versions are in CHANGELOG.md)") and status.isascii()
     # the version the line opens with moved to v1.824 at v1.824 (row E28b), to v1.825 at v1.825 (row E28c), whose
     # clause opens with CI, to v1.826 at v1.826 (row DOC68), to v1.827 at v1.827 (row DOC69a), to v1.828 at v1.828
     # (row DOC69b), to v1.829 at v1.829 (row DOC69c), to v1.830 at v1.830 (row T102), to v1.831 at v1.831 (row
@@ -586,6 +586,7 @@ def test_v1_812s_clause_left_the_status_line():
     # v1.852 at v1.852 (row T116) and to v1.853 at v1.853 (row T117) and to v1.854 at v1.854 (row E28f) and to v1.855
     # at v1.855 (row T119) and to v1.856 at v1.856 (row T120) and to v1.857 at v1.857 (row E29a) and to v1.858 at
     # v1.858 (row E29b) and to v1.859 at v1.859 (row T121) and to v1.860 at v1.860 (row T122) and to v1.861 at
-    # v1.861 (row E29c) and to v1.862 at v1.862 (row DOC71) and to v1.863 at v1.863 (row E30a)
-    leads = re.findall(r"(?:^Status: v1[.]863, 2026-12-08 [(]|; )(v1[.][0-9]+), (?:spec|docs|CI)", status)
-    assert leads == ["v1.863", "v1.862", "v1.861", "v1.860", "v1.859"]
+    # v1.861 (row E29c) and to v1.862 at v1.862 (row DOC71) and to v1.863 at v1.863 (row E30a) and to v1.864 at
+    # v1.864 (row T124)
+    leads = re.findall(r"(?:^Status: v1[.]864, 2026-12-08 [(]|; )(v1[.][0-9]+), (?:spec|docs|CI)", status)
+    assert leads == ["v1.864", "v1.863", "v1.862", "v1.861", "v1.860"]
