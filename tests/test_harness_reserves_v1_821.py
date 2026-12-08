@@ -213,18 +213,18 @@ def test_the_changelog_holds_v1_821_and_its_clause_left_the_status_line():
     # one further from the end from v1.841 (row T109), whose CHANGELOG line ends the file
     # one further from the end from v1.842 (row CI40), whose CHANGELOG line ends the file
     # one further from the end from v1.843 (row T110), whose CHANGELOG line ends the file
-    line = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")[-45]
+    line = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")[-46]
     assert line.startswith("- v1.821 (2026-12-05): docs and tests (7, 8.3, row T100, review iter-722 nits 1 to 7). "
                            "DESIGN 7 v1.818 cites v1.681 beside v1.678 for a let-out refusal's settled hold, ")
     assert line.endswith("8.3 v1.815 points to a call a reserving harness's refusals end. No package module, README "
                          "transcript or evidence file changes.")
     assert len(line.encode("utf-8")) <= 600 and line.isascii()
     status = _design().split("\n")[2]
-    assert status.startswith("Status: v1.865, 2026-12-08 (v1.865, ")
+    assert status.startswith("Status: v1.866, 2026-12-08 (v1.866, ")
     # v1.825 (row E28c): v1.820's clause left the line, so v1.821's ended it; v1.826 (row DOC68): v1.821's left it,
     # so v1.822's ends it
     assert "; v1.821, " not in status and "reserving harness's refusals end (row T100)" not in status
-    assert status.endswith("(row E29c); earlier versions are in CHANGELOG.md)")
+    assert status.endswith("(row DOC71); earlier versions are in CHANGELOG.md)")
     assert status.count("; v1.") == 4 and "; v1.817, " not in status and "; v1.820, " not in status
 
 

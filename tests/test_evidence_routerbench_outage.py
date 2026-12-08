@@ -394,10 +394,11 @@ def test_design_12_36_ends_with_the_outage_bullet():
     assert sum(line == bullet for line in lines) == 1 and bullet.isascii()
 
 
-def test_the_changelog_holds_v1_863_and_its_clause_comes_third_in_the_status_line():
+def test_the_changelog_holds_v1_863_and_its_clause_comes_fourth_in_the_status_line():
     # named test_the_changelog_ends_with_v1_863_and_the_status_line_leads_with_it until v1.864 (row T124), whose line
-    # follows it and whose clause leads, then ..._comes_second_in_the_status_line until v1.865 (row DOC75)
-    last = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")[-3]
+    # follows it and whose clause leads, then ..._comes_second_in_the_status_line until v1.865 (row DOC75), then
+    # ..._comes_third_in_the_status_line until v1.866 (row T125)
+    last = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")[-4]
     assert last == _changelog_line("v1.863")
     assert last.startswith("- v1.863 (2026-12-08): spec, code and tests (12.33, row E30a). ")
     for phrase in ("evidence/routerbench/outage.py", "evidence/routerbench/outage.json", "rate-limits.json",
@@ -405,14 +406,14 @@ def test_the_changelog_holds_v1_863_and_its_clause_comes_third_in_the_status_lin
         assert phrase in last, phrase
     assert last.isascii() and len(last.encode("utf-8")) <= 600
     status = next(x for x in DESIGN.read_text(encoding="utf-8").split("\n") if x.startswith("Status: "))
-    assert status.startswith("Status: v1.865, 2026-12-08 (v1.865, ")
+    assert status.startswith("Status: v1.866, 2026-12-08 (v1.866, ")
     assert status.count("; v1.863, spec, code and tests: RouterBench's held-out prompts replayed with their most-used "
                         "model down for the middle half, with and without the health rule (row E30a); v1.862, ") == 1
-    # v1.863's clause pushed v1.858's off, v1.864's (row T124) v1.859's and v1.865's (row DOC75) v1.860's, so
-    # v1.861's ends the line
+    # v1.863's clause pushed v1.858's off, v1.864's (row T124) v1.859's, v1.865's (row DOC75) v1.860's and v1.866's
+    # (row T125) v1.861's, so v1.862's ends the line
     assert status.count("; v1.") == 4 and "; v1.858, " not in status and "; v1.859, " not in status
-    assert "; v1.860, " not in status
-    assert status.isascii() and status.endswith(" (row E29c); earlier versions are in CHANGELOG.md)")
+    assert "; v1.860, " not in status and "; v1.861, " not in status
+    assert status.isascii() and status.endswith(" (row DOC71); earlier versions are in CHANGELOG.md)")
 
 
 def _design_12_36():
@@ -438,10 +439,10 @@ def test_design_12_36_s_outage_bullet_states_v1_864s_loader_check_cost_and_hand_
     assert bullet.isascii() and len("\n".join(_design_12_36()).encode("utf-8")) <= 15_000
 
 
-def test_the_changelog_holds_v1_864_and_its_clause_comes_second_in_the_status_line():
+def test_the_changelog_holds_v1_864_and_its_clause_comes_third_in_the_status_line():
     # named test_the_changelog_ends_with_v1_864_and_the_status_line_leads_with_it until v1.865 (row DOC75), whose
-    # line follows it and whose clause leads
-    last = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")[-2]
+    # line follows it and whose clause leads, then ..._comes_second_in_the_status_line until v1.866 (row T125)
+    last = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")[-3]
     assert last == _changelog_line("v1.864")
     assert last.startswith("- v1.864 (2026-12-08): spec, code and tests (12.33, row T124, review iter-771 should-fix "
                            "1 to 3 and nits 1 and 2). ")
@@ -453,8 +454,9 @@ def test_the_changelog_holds_v1_864_and_its_clause_comes_second_in_the_status_li
         assert last.count(phrase) == 1, phrase
     assert last.isascii() and len(last.encode("utf-8")) <= 600
     status = next(x for x in DESIGN.read_text(encoding="utf-8").split("\n") if x.startswith("Status: "))
-    assert status.startswith("Status: v1.865, 2026-12-08 (v1.865, ")
+    assert status.startswith("Status: v1.866, 2026-12-08 (v1.866, ")
     assert status.count("; v1.864, spec, code and tests: RouterBench's outage script reuses its rate-limit module "
                         "through a symlink, and its tests count success and cost by hand (row T124); v1.863, ") == 1
     assert status.count("; v1.") == 4 and "; v1.859, " not in status and "; v1.860, " not in status
-    assert status.isascii() and status.endswith(" (row E29c); earlier versions are in CHANGELOG.md)")
+    assert "; v1.861, " not in status  # from v1.866 (row T125)
+    assert status.isascii() and status.endswith(" (row DOC71); earlier versions are in CHANGELOG.md)")
