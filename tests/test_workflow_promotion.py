@@ -30,7 +30,8 @@ LOCAL_ONLY = ("__pycache__", ".DS_Store")   # what importing a script and a file
 EVIDENCE_FILES = 92  # 86 until v1.772 (row P2c2) added evidence/longtail-swe/registry.json, 87 until v1.775 (row P2d)
 # 88 until v1.822 (row E28a) added evidence/routerbench/rate_limits.py and rate-limits.json
 # 90 until v1.857 (row E29a) added evidence/llmrouterbench/rate_limits.py and rate-limits.json
-EVIDENCE_SHA256 = "66fc63b6199be36c60bb9616537671adfc363c6170f179a89b0bbd2074b8e148"  # v1.859: its module check
+EVIDENCE_SHA256 = "d06ae0fec5e6d7a0f0d26fa36a04cf2d6de9e34c15ce3043ae965e5516768aea"  # v1.860: its non-path check
+# 66fc63b6199be36c60bb9616537671adfc363c6170f179a89b0bbd2074b8e148 from v1.859 until v1.860 (row T122: evidence/llmrouterbench/rate_limits.py refuses a non-path `__file__` with the same `ImportError` and its docstring reflows)
 # d495ca385da90d131b0573496eea33e3cdd5e187d50f9a5d7b73c870a92ee818 from v1.858 until v1.859 (row T121: evidence/llmrouterbench/rate_limits.py checks the module it reuses and its RESULTS.md readings are restated)
 # 86d4a3f6f6145f9dd29b5804a3bb210944cf45f9d51cf4672258b3535d133300 from v1.857 until v1.858 (row E29b: evidence/llmrouterbench/RESULTS.md gains `## Under a request limit`)
 # 2f3e7e0d8c1ae328b21b2b7defd03003fc3b903b7175aa211d6ded4e2cbd444f from v1.854 until v1.857 (row E29a: the

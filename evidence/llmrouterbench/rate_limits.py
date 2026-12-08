@@ -8,11 +8,11 @@ Usage:
 ``--matrix`` is the outcome matrix that ``evidence/llmrouterbench/convert.py`` writes (DESIGN 12.18). The replay is
 RouterBench's (``evidence/routerbench/rate_limits.py``, DESIGN 12.33), loaded by file path and registered in
 ``sys.modules`` as ``_routerbench_rate_limits`` so that its ``fork`` workers find ``_seed_rows`` (a module already
-there is reused only if its file is that script, v1.859); this script runs
-its ``run`` at ``BARS``, the eight bars of ``evidence/llmrouterbench/results.json``, and puts its own ``SOURCE`` in
-the result's first key. Every other constant (the seeds, the shares, the rate, the window, the fallbacks and
-``WORKERS``) is that script's, and that script is not changed, so RouterBench's file keeps its bytes. ``--table``
-prints that script's table. Standard library and the ``model_routing`` package only.
+there is reused only if its file is that script, v1.859); this script runs its ``run`` at ``BARS``, the eight bars
+of ``evidence/llmrouterbench/results.json``, and puts its own ``SOURCE`` in the result's first key. Every other
+constant (the seeds, the shares, the rate, the window, the fallbacks and ``WORKERS``) is that script's, and that
+script is not changed, so RouterBench's file keeps its bytes. ``--table`` prints that script's table. Standard
+library and the ``model_routing`` package only.
 """
 
 from __future__ import annotations
@@ -35,12 +35,22 @@ def _routerbench():
     where a ``fork`` worker's unpickling of ``_seed_rows`` looks for it (v1.857). A module already under that name is
     reused only if its ``__file__`` resolves to that script; any other, or one with no file, raises ``ImportError``
     naming both, so a long-lived interpreter that loaded another checkout's replay under that name never runs it
-    silently (v1.859)."""
+    silently (v1.859), and one whose ``__file__`` is not a path (an int, bytes, or a path-like that gives bytes)
+    raises the same ``ImportError``, not ``TypeError`` (v1.860)."""
     module = sys.modules.get(_MODULE)
     if module is not None:
         found = getattr(module, "__file__", None)
-        if found is None or Path(found).resolve() != _ROUTERBENCH_SCRIPT.resolve():
-            where = "a module with no file" if found is None else str(Path(found).resolve())
+        try:
+            path = None if found is None else Path(found).resolve()
+        except TypeError:  # `Path` takes a str, or a path-like that gives a str, and nothing else
+            path = None
+        if path is None or path != _ROUTERBENCH_SCRIPT.resolve():
+            if found is None:
+                where = "a module with no file"
+            elif path is None:
+                where = f"a module whose __file__ is {found!r}"
+            else:
+                where = str(path)
             raise ImportError(f"sys.modules[{_MODULE!r}] is {where}, not {_ROUTERBENCH_SCRIPT}")
         return module
     spec = importlib.util.spec_from_file_location(_MODULE, _ROUTERBENCH_SCRIPT)
