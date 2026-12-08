@@ -1519,7 +1519,8 @@ def test_the_last_first_pool_lets_the_block_s_error_go_on_while_a_call_still_run
     pool.thread.join(10)
     other.thread.join(10)
     assert not pool.thread.is_alive() and not other.thread.is_alive()
-    assert future.result(timeout=0) == 0 and held_too.result(timeout=0) == 1 and _LastFirstPool.finished == [0, 1]
+    assert future.result(timeout=0) == 0 and held_too.result(timeout=0) == 1
+    assert sorted(_LastFirstPool.finished) == [0, 1]  # the two held calls end in either order once `release` is set
 
 
 def test_one_worker_one_seed_or_no_fork_runs_no_pool(rl, small, singles, monkeypatch):
