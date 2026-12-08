@@ -1,4 +1,4 @@
-"""The LLMRouterBench rate-limit replay (DESIGN 12.7 v1.857, row E29a).
+"""The LLMRouterBench rate-limit replay (DESIGN 12.7 v1.857, row E29a; its module check v1.859, row T121).
 
 evidence/llmrouterbench/rate_limits.py runs evidence/routerbench/rate_limits.py's replay under a request limit
 (12.33) on the LLMRouterBench matrix (12.18) at the eight bars of evidence/llmrouterbench/results.json, with its
@@ -14,6 +14,7 @@ import os
 import random
 import re
 import sys
+import types
 from pathlib import Path
 
 import pytest
@@ -73,6 +74,49 @@ def test_the_script_loads_routerbench_s_replay_by_file_path_into_sys_modules(lrl
 def test_a_second_load_reuses_the_registered_routerbench_module(lrl):
     again = _load("llmrouterbench_rate_limits_v1_857_again", SCRIPT)
     assert again.RB is lrl.RB is sys.modules[MODULE]
+
+
+def _stand_in(file):
+    """A module under RouterBench's registered name with the three names the script reads from it (v1.859)."""
+    module = types.ModuleType(MODULE)
+    if file is not None:
+        module.__file__ = str(file)
+    module.SEEDS, module.WORKERS, module.table = (7,), 1, repr
+    return module
+
+
+def test_a_registered_module_is_reused_when_its_file_resolves_to_routerbench_s_script(lrl, monkeypatch):
+    # v1.859 (row T121): another spelling of the same path is the same file
+    stand_in = _stand_in(ROOT / "evidence" / "llmrouterbench" / ".." / "routerbench" / "rate_limits.py")
+    monkeypatch.setitem(sys.modules, MODULE, stand_in)
+    name = "llmrouterbench_rate_limits_v1_859_same_file"
+    try:
+        again = _load(name, SCRIPT)
+    finally:
+        sys.modules.pop(name, None)
+    assert again.RB is stand_in and (again.SEEDS, again.WORKERS) == ((7,), 1)
+
+
+@pytest.mark.parametrize("where", ["another checkout", "no file"])
+def test_a_registered_module_from_another_file_is_refused_with_an_import_error(lrl, monkeypatch, tmp_path, where):
+    # v1.859 (row T121, review iter-764 nit 1): a long-lived interpreter that loaded another checkout's replay under
+    # this name never runs it silently, even when its bytes are RouterBench's
+    other = tmp_path / "checkout" / "evidence" / "routerbench" / "rate_limits.py"
+    other.parent.mkdir(parents=True)
+    other.write_bytes(ROUTERBENCH_SCRIPT.read_bytes())
+    stand_in = _stand_in(other if where == "another checkout" else None)
+    monkeypatch.setitem(sys.modules, MODULE, stand_in)
+    name = "llmrouterbench_rate_limits_v1_859_" + where.replace(" ", "_")
+    try:
+        with pytest.raises(ImportError) as exc:
+            _load(name, SCRIPT)
+    finally:
+        sys.modules.pop(name, None)
+    message = str(exc.value)
+    assert message.startswith(f"sys.modules[{MODULE!r}] is ") and message.endswith(f", not {ROUTERBENCH_SCRIPT}")
+    assert (str(other.resolve()) in message) == (where == "another checkout")
+    assert ("a module with no file" in message) == (where == "no file")
+    assert sys.modules[MODULE] is stand_in  # the check leaves the registered module where it is
 
 
 def test_the_bars_are_the_eight_of_the_results_file(lrl):
@@ -284,8 +328,9 @@ def test_design_12_7_holds_the_llmrouterbench_rate_limits_bullet_before_the_poin
     opening = "- LLMRouterBench rate limits (v1.857, row E29a): "
     [bullet] = [line for line in section if line.startswith(opening)]
     # the pointer to 12.33 stays 12.7's last bullet (tests/test_design_budget.py, v1.827); from v1.858 (row E29b)
-    # the table bullet sits between them
-    assert section[-3] == bullet and section[-2].startswith("- LLMRouterBench rate-limit table (v1.858, row E29b): ")
+    # the table bullet sits between them, and from v1.859 (row T121) the module-check bullet after that
+    assert section[-4] == bullet and section[-3].startswith("- LLMRouterBench rate-limit table (v1.858, row E29b): ")
+    assert section[-2].startswith("- LLMRouterBench module check (v1.859, row T121): ")
     assert section[-1].startswith("- Rate limits (v1.822 to v1.826): ")
     for phrase in ("`python evidence/llmrouterbench/rate_limits.py --matrix PATH --out PATH`",
                    "It is a sibling script, not a dataset-neutral one, so RouterBench's script, commands and "
@@ -319,8 +364,8 @@ def test_the_changelog_and_the_status_line_hold_v1_857():
                    "RouterBench's script and file are unchanged"):
         assert phrase in line, phrase
     status = next(x for x in DESIGN.read_text(encoding="utf-8").split("\n") if x.startswith("Status: "))
-    # from v1.858 (row E29b), whose clause leads, it comes second
-    assert status.startswith("Status: v1.858, 2026-12-07 (v1.858, ")
+    # from v1.858 (row E29b), whose clause leads, it comes second, and from v1.859 (row T121) third
+    assert status.startswith("Status: v1.859, 2026-12-07 (v1.859, ")
     assert status.count("; v1.857, spec, code and tests: the RouterBench rate-limit replay runs on LLMRouterBench by "
                         "a sibling script at the eight bars of its results file (row E29a); v1.856, ") == 1
 
@@ -338,7 +383,9 @@ REGENERATE_LEAD = ("Regenerate (the `evidence` workflow does not rerun these com
 # rebuilds it from that file when it is cached
 AIME_LINE = ("- At seed 0 the `aime` calibration half holds 29 of its 60 items, under `min_samples` 30, so no model "
              "clears `aime` at any bar and the router takes the best model available on that half (`on_no_model` "
-             "`best_available`, DESIGN 12.3); at seeds 1 to 4 it holds 22, 25, 30 and 28 items")
+             "`best_available`, DESIGN 12.3); a seeded sha256 of each item's ID picks its half (DESIGN 12.2), so a "
+             "half of 60 need not hold 30, and at seeds 1 to 4 it holds 22, 25, 30 and 28 items: only seed 3's "
+             "reaches `min_samples`")
 
 
 def _section(text, heading):
@@ -400,7 +447,8 @@ def results_md_lines(result, routed, other):
     assert len(blind) == len(mean) == 1, "cost_blind's success is no longer one number at every bar"
     full = ("- The 100% rows are the unlimited ones: a limit at each model's peak moves no call, and the script raises "
             "an error if one does. The unlimited rows are `evaluate`'s routed success and cost at seed "
-            f"{config['seed']}, so they differ from the 50-seed means above (`cost_blind` {blind.pop():.3f} here, "
+            f"{config['seed']}, so they differ from the {len(routed['config']['seeds'])}-seed means above "
+            f"(`cost_blind` {blind.pop():.3f} here, "
             f"{mean.pop():.3f} there)")
     half, quarter = config["shares"][1], config["shares"][2]
     lo50, hi50, n50 = _span_pct(result, half, "refused_share")
@@ -434,8 +482,9 @@ def results_md_lines(result, routed, other):
     listed = [f"`{order[0]}`, peak {peaks[order[0]]} of the {window} calls a {config['window_s']:g}-second window "
               "holds"] + [f"`{m}` {peaks[m]}" for m in order[1:]]
     move = ("- Where the refused calls move: a call whose first entry is refused goes to the next entry of its route, "
-            f"and one refused at every entry is refused whole. At 50% a fallback answers {m50} to {n50m} of the calls "
-            f"here, against {om50} to {on50m} on RouterBench, and at 25% {m25} to {n25m}, against {om25} to "
+            f"and one refused at every entry is refused whole. At 50%, at seed {config['seed']}, a fallback answers "
+            f"{m50} to {n50m} of the calls here, against {om50} to {on50m} on RouterBench, and at 25% {m25} to {n25m}, "
+            f"against {om25} to "
             f"{on25m}. A model the unlimited replay never called gets no limit and takes every call moved to it: "
             f"seed {config['seed']}'s `cost_blind` limits name {named} of the {len(result['models'])} models here ("
             + ", ".join(listed[:-1]) + f" and {listed[-1]}), against {onamed} of {len(other['models'])} on "
@@ -444,9 +493,11 @@ def results_md_lines(result, routed, other):
     assert {(r["bar"], r["flavor"]) for r in clear} == {(0.6, "cost_effective")} and len(clear) == 2
     free = _row(result, 0.6, "cost_effective", None)
     a, b = _row(result, 0.6, "cost_effective", half), _row(result, 0.6, "cost_effective", quarter)
-    assert len(a["rpm_limits"]) == len(b["rpm_limits"])
-    zero = (f"- Bar 0.6 `cost_effective` refuses no call whole at 50% or 25% at seed {config['seed']}: its limits "
-            f"name {len(a['rpm_limits'])} models, a fallback answers {_pct(a['moved_share'])} and "
+    # v1.859 (row T121, review iter-765 nit 3): the file holds each model's limit and no route, so it cannot say why
+    assert not [key for row in result["rows"] for key in row if "route" in key]
+    zero = (f"- Bar 0.6 `cost_effective` refuses no call whole at 50% or 25% at seed {config['seed']} (the file "
+            "records each model's limit, not each route, so it does not show why); a fallback answers "
+            f"{_pct(a['moved_share'])} and "
             f"{_pct(b['moved_share'])} of the calls, and `success` is {a['success']:.3f} and {b['success']:.3f} "
             f"against {free['success']:.3f} unlimited; over the seeds those rows reach {a['spread']['success'][0]:.3f} "
             f"and {b['spread']['success'][0]:.3f}, with up to {_pct(a['spread']['refused_share'][1])} and "
@@ -523,34 +574,43 @@ def test_the_aime_line_is_the_pinned_split_at_each_seed(lrl, llmrouterbench_pinn
     table, _models = rb._table(load_outcomes(path))
     items = table["aime"]
     sizes = [len(rb.split_items(items, seed, rb.CALIBRATION_FRACTION)[0]) for seed in lrl.SEEDS]
+    reached = [seed for seed, size in zip(lrl.SEEDS, sizes) if size >= rb.MIN_SAMPLES]
+    assert len(reached) == 1 and len(items) % 2 == 0 and len(items) // 2 not in sizes  # v1.859 (row T121)
     line = (f"- At seed 0 the `aime` calibration half holds {sizes[0]} of its {len(items)} items, under `min_samples` "
             f"{rb.MIN_SAMPLES}, so no model clears `aime` at any bar and the router takes the best model available on "
-            "that half (`on_no_model` `best_available`, DESIGN 12.3); at seeds 1 to 4 it holds "
-            + ", ".join(str(s) for s in sizes[1:-1]) + f" and {sizes[-1]} items")
+            "that half (`on_no_model` `best_available`, DESIGN 12.3); a seeded sha256 of each item's ID picks its "
+            f"half (DESIGN 12.2), so a half of {len(items)} need not hold {len(items) // 2}, and at seeds 1 to 4 it "
+            "holds " + ", ".join(str(s) for s in sizes[1:-1]) + f" and {sizes[-1]} items: only seed {reached[0]}'s "
+            "reaches `min_samples`")
     assert sizes[0] < rb.MIN_SAMPLES and line == AIME_LINE
 
 
 def test_design_12_7_holds_the_v1_858_table_bullet_before_the_pointer_to_12_33():
     section = _design_12_7()
     [bullet] = [line for line in section if line.startswith("- LLMRouterBench rate-limit table (v1.858, row E29b): ")]
-    assert section[-2] == bullet and section[-1].startswith("- Rate limits (v1.822 to v1.826): ")
+    # from v1.859 (row T121) the module-check bullet sits between it and the pointer
+    assert section[-3] == bullet and section[-1].startswith("- Rate limits (v1.822 to v1.826): ")
     for phrase in ("`evidence/llmrouterbench/RESULTS.md` ends with `## Under a request limit`, after `## Regenerate`, "
                    "in the shape of RouterBench's (12.33)",
-                   "the `--table` block of `rate-limits.json`, seven readings beside RouterBench's file",
+                   # `seven readings beside RouterBench's file` until v1.859 (row T121, review iter-765 nit 1)
+                   "the `--table` block of `rate-limits.json`, seven readings, four beside RouterBench's file, and",
                    "a regenerate block of its own (install, convert and the script's two lines, which the `evidence` "
                    "workflow does not rerun yet: row E29c)",
                    "builds each line that holds a number from the two `rate-limits.json` files and `results.json`, "
                    "and the `aime` split sizes from the pinned file when it is cached"):
         assert phrase in bullet, phrase
     assert bullet.isascii() and len(bullet.encode("utf-8")) <= 700
-    # the seven readings are the section's bullets
+    # the seven readings are the section's bullets, and four of them name RouterBench (v1.859, row T121)
     text = _section(RESULTS_MD.read_text(encoding="utf-8"), HEADING)
-    assert sum(line.startswith("- ") for line in text.split("\n")) == 7
+    readings = [line for line in text.split("\n") if line.startswith("- ")]
+    assert len(readings) == 7 and sum("RouterBench" in line for line in readings) == 4
 
 
-def test_the_changelog_ends_with_v1_858_and_the_status_line_leads_with_it(committed):
+def test_the_changelog_holds_v1_858_and_its_clause_comes_second_in_the_status_line(committed):
+    # named test_the_changelog_ends_with_v1_858_and_the_status_line_leads_with_it until v1.859 (row T121), whose line
+    # follows it and whose clause leads
     other = json.loads(ROUTERBENCH_COMMITTED.read_text(encoding="utf-8"))
-    last = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")[-1]
+    last = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")[-2]
     assert last == _changelog_line("v1.858")
     assert last.startswith("- v1.858 (2026-12-07): docs and tests (12.7, row E29b). ")
     lo, hi, _ = _span_pct(committed, 0.5, "refused_share")
@@ -564,7 +624,47 @@ def test_the_changelog_ends_with_v1_858_and_the_status_line_leads_with_it(commit
         assert phrase in last, phrase
     assert last.isascii()
     status = next(x for x in DESIGN.read_text(encoding="utf-8").split("\n") if x.startswith("Status: "))
-    assert status.startswith("Status: v1.858, 2026-12-07 (v1.858, docs and tests: LLMRouterBench's RESULTS.md gains "
-                             "the rate-limit replay's table and its reading beside RouterBench's (row E29b); v1.857, ")
-    assert status.count("; v1.") == 4 and "; v1.853, " not in status
-    assert status.endswith(" (row E28f); earlier versions are in CHANGELOG.md)")
+    assert status.startswith("Status: v1.859, 2026-12-07 (v1.859, ")
+    assert status.count("; v1.858, docs and tests: LLMRouterBench's RESULTS.md gains the rate-limit replay's table and "
+                        "its reading beside RouterBench's (row E29b); v1.857, ") == 1
+    assert status.count("; v1.") == 4 and "; v1.854, " not in status
+    # (row E28f) until v1.859 (row T121), whose clause pushed v1.854's off
+    assert status.endswith(" (row T119); earlier versions are in CHANGELOG.md)")
+
+
+# --- the module check and the readings' words (v1.859, row T121) ------------------------------------------------
+
+
+def test_the_script_s_docstrings_state_the_module_check(lrl):
+    doc = " ".join(lrl._routerbench.__doc__.split())
+    for phrase in ("is reused only if its ``__file__`` resolves to that script", "``ImportError``",
+                   "another checkout's replay", "(v1.859)"):
+        assert phrase in doc, phrase
+
+
+def test_design_12_7_holds_the_v1_859_module_check_bullet_before_the_pointer_to_12_33():
+    section = _design_12_7()
+    bullet = ("- LLMRouterBench module check (v1.859, row T121): `_routerbench()` reuses a module under its name only "
+              "if its `__file__` resolves to RouterBench's script, else raises `ImportError`")
+    assert section[-2] == bullet and section[-1].startswith("- Rate limits (v1.822 to v1.826): ")
+    assert sum(line == bullet for line in DESIGN.read_text(encoding="utf-8").split("\n")) == 1
+
+
+def test_the_changelog_ends_with_v1_859_and_the_status_line_leads_with_it():
+    last = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")[-1]
+    assert last == _changelog_line("v1.859")
+    assert last.startswith("- v1.859 (2026-12-07): spec, code, docs and tests (12.7, row T121, review iter-765 "
+                           "should-fix 1 and nits 1 and 3 to 5, review iter-764 nit 1). ")
+    for phrase in ("evidence/llmrouterbench/rate_limits.py reuses a module registered as `_routerbench_rate_limits` "
+                   "only if its `__file__` resolves to RouterBench's script, else raises `ImportError`.",
+                   "RESULTS.md's moved spans say seed 0, the bar 0.6 reading gives no count as a cause",
+                   "only seed 3's reaches `min_samples`", "both rate-limits.json files are unchanged."):
+        assert phrase in last, phrase
+    assert last.isascii() and len(last.encode("utf-8")) <= 600
+    status = next(x for x in DESIGN.read_text(encoding="utf-8").split("\n") if x.startswith("Status: "))
+    assert status.startswith("Status: v1.859, 2026-12-07 (v1.859, spec, code, docs and tests: LLMRouterBench's "
+                             "rate-limit script reuses a registered RouterBench module only from RouterBench's file, "
+                             "and its RESULTS.md readings say seed 0 on the moved spans and read no count as a cause "
+                             "(row T121); v1.858, ")
+    assert status.count("; v1.") == 4 and "; v1.854, " not in status
+    assert status.endswith(" (row T119); earlier versions are in CHANGELOG.md)")

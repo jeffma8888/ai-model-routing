@@ -146,7 +146,7 @@ def test_the_changelog_holds_v1_850_and_its_clause_left_the_status_line():
     # ..._comes_third_in_the_status_line until v1.853 (row T117), then ..._comes_fourth_in_the_status_line until
     # v1.854 (row E28f), then ..._comes_fifth_in_the_status_line until v1.855 (row T119), whose clause pushed it off
     changelog = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")
-    last = changelog[-9]
+    last = changelog[-10]
     assert last.startswith("- v1.850 (2026-12-07): docs and tests (5.2, row DOC70). README's production section "
                            "gains one paragraph after the one on rate limits: the health rule, off by default, ")
     for words in ("opens a model after `open_after_errors` errors in a row,",
@@ -162,12 +162,13 @@ def test_the_changelog_holds_v1_850_and_its_clause_left_the_status_line():
     assert sum(line.startswith("- v1.850 ") for line in changelog) == 1
     status = next(line for line in DESIGN.read_text(encoding="utf-8").splitlines() if line.startswith("Status: "))
     # v1.851 (row T115) leads the Status line and v1.850 comes second (tests/test_health_readme_v1_851.py)
-    assert status.startswith("Status: v1.858, 2026-12-07 (v1.858, ")
+    assert status.startswith("Status: v1.859, 2026-12-07 (v1.859, ")
     # from v1.854 (row E28f) its clause ended the Status line; from v1.855 (row T119) it has left it, and v1.851's
     # ends it; from v1.856 (row T120) v1.852's
     assert "; v1.850, " not in status and "and its package line says about 12,000 lines (row DOC70)" not in status
     # from v1.857 (row E29a) v1.852's clause has left the line too, and v1.853's ends it
     # from v1.858 (row E29b) v1.853's clause has left the line too, and v1.854's ends it
-    assert status.endswith("and 12.33 says why from a profile of one seed (row E28f); earlier versions are in "
+    # from v1.859 (row T121) v1.854's clause has left the line too, and v1.855's ends it
+    assert status.endswith("last first holds the seed-order merge (row T119); earlier versions are in "
                            "CHANGELOG.md)")
     assert status.count("; v1.") == 4 and status.isascii() and "; v1.845, " not in status
