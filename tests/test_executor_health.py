@@ -640,7 +640,9 @@ def test_design_7_states_v1_837_in_the_v1_836_bullet_and_a_sub_bullet_after_it()
                   "The `Executor` docstring's thread paragraph names the health table and its lock ",
                   "Without a rule every byte is as at v1.836. "):
         assert sub.count(words) == 1, words
-    for line in (bullet, sub):
+    # review iter-769 should-fix 1: from v1.862 (row DOC71) the size check reads each line of the rule, as the
+    # joined text is no line of DESIGN.md
+    for line in lines[at:at + 9]:
         assert line.isascii() and len(line.encode("utf-8")) <= 6_000
 
 
@@ -690,7 +692,10 @@ def test_design_7_states_v1_838_in_the_v1_837_sub_bullet_which_still_ends_7():
                      "as a call that ends in `AllModelsFailed` carries it there; no package module changes. "
                      "v1.839 ") == 1
     assert "with a clock that runs forward the new end is the later, so " not in sub
-    assert sub.isascii() and len(sub.encode("utf-8")) <= 6_000
+    # review iter-769 should-fix 1: from v1.862 (row DOC71) the size check reads each line of the rule, as the
+    # joined text is no line of DESIGN.md
+    for line in lines[at:at + 3]:
+        assert line.isascii() and len(line.encode("utf-8")) <= 6_000
 
 
 def test_the_changelog_holds_v1_838_and_its_clause_left_the_status_line():
@@ -1011,7 +1016,9 @@ def test_design_7_states_v1_839_after_v1_837s_sentences_and_8_1_names_its_moves(
     assert eight.count("; with no skip the key is absent, so a record keeps its v1.835 bytes. From 7 v1.839 a move "
                        "may be a cascade leg's or a procedure handle call's, `entry` the cascade's or procedure's "
                        "route ID and `model` the leg's or the procedure's model. ") == 1
-    for line in (bullet, sub):
+    # review iter-769 should-fix 1: from v1.862 (row DOC71) the size check reads each line of the rule, as the
+    # joined text is no line of DESIGN.md
+    for line in lines[at:at + 9]:
         assert line.isascii() and len(line.encode("utf-8")) <= 6_000
 
 
@@ -1285,7 +1292,9 @@ def test_design_7_states_v1_840_after_v1_839s_sentences_and_8_1_names_the_null_u
     [eight] = [line for line in lines if line.startswith("- v1.836 `health_moves` (array), right after any ")]
     assert eight.endswith(" From 7 v1.840 `until` is null when the model's opening has ended and another call holds "
                           "its trial.")
-    for line in (bullet, sub):
+    # review iter-769 should-fix 1: from v1.862 (row DOC71) the size check reads each line of the rule, as the
+    # joined text is no line of DESIGN.md
+    for line in lines[at:at + 9]:
         assert line.isascii() and len(line.encode("utf-8")) <= 6_000
 
 
@@ -1489,7 +1498,9 @@ def test_design_7_states_v1_841_in_a_sub_bullet_of_its_own_that_ends_7():
     assert "dropped at the read;" not in bullet
     assert sub.count("having answered first, raised or been shed (v1.841), gives the trial back, ") == 1
     assert "having answered first or raised" not in sub
-    for line in (bullet, sub, own):
+    # review iter-769 should-fix 1: from v1.862 (row DOC71) the size check reads each line of the rule, as the
+    # joined text is no line of DESIGN.md
+    for line in lines[at:at + 10]:
         assert line.isascii() and len(line.encode("utf-8")) <= 6_000
 
 

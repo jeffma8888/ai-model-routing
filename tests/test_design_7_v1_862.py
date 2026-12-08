@@ -32,11 +32,13 @@ OPENINGS = ("  - Counting: each provider call the executor makes through its pro
 
 
 def _rule():
-    """The health rule's lines in 7: the v1.836 bullet and every line after it up to `## 8.`."""
+    """The health rule's lines in 7 as v1.862 left them: the v1.836 bullet and the nine lines after it (review
+    iter-769 should-fix 2: a later sub-bullet may follow them, before `## 8.`)."""
     lines = DESIGN.read_text(encoding="utf-8").split("\n")
     [at] = [n for n, line in enumerate(lines) if line.startswith(BULLET)]
     end = next(n for n in range(at, len(lines)) if lines[n].startswith("## 8. "))
-    return lines[at:end]
+    assert end - at >= 10
+    return lines[at:at + 10]
 
 
 def _same(text, old):
@@ -44,9 +46,9 @@ def _same(text, old):
     return len(text.encode("utf-8")) == size and hashlib.sha256(text.encode("utf-8")).hexdigest() == digest
 
 
-def test_the_rule_is_the_bullet_and_nine_sub_bullets_in_order():
+def test_the_rule_opens_with_the_bullet_and_nine_sub_bullets_in_order():
     rule = _rule()
-    assert len(rule) == 10 and rule[0].startswith(BULLET)
+    assert rule[0].startswith(BULLET)
     for line, opening in zip(rule[1:], OPENINGS):
         assert line.startswith(opening), opening
 
@@ -68,7 +70,8 @@ def test_the_old_lines_equal_the_new_lines_text_joined_in_order():
 def test_no_line_of_the_rule_is_over_5_000_bytes():
     sizes = [len(line.encode("utf-8")) for line in _rule()]
     assert max(sizes) <= 5_000 and all(line.isascii() for line in _rule())
-    assert sizes == [1_266, 987, 1_523, 423, 823, 981, 2_559, 2_523, 919, 2_245]
+    # the nine lines v1.862 wrote; v1.841's, the tenth, is no line of DOC71's (review iter-769 should-fix 2)
+    assert sizes[:9] == [1_266, 987, 1_523, 423, 823, 981, 2_559, 2_523, 919]
 
 
 def test_the_changelog_ends_with_v1_862_and_the_status_line_leads_with_it():
