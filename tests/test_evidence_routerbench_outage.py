@@ -585,18 +585,26 @@ def outage_md_lines(result):
     assert all(r["calls_moved"] > f["calls_moved"] for f, r in zip(free, ruled))
     assert all(r["calls_failed_whole"] > f["calls_failed_whole"] for f, r in zip(free, ruled)
                if f["calls_failed_whole"] or r["calls_failed_whole"])
-    rule_line = (f"- With the rule, a row's failed provider calls fall from {min(r['failed_calls'] for r in free):,} "
-                 f"to {max(r['failed_calls'] for r in free):,} to {min(r['failed_calls'] for r in ruled):,} to "
-                 f"{max(r['failed_calls'] for r in ruled):,} at seed {seed}, at most {k} for each opening, yet "
-                 f"`success` is lower than with no rule in {sum(x > 0 for x in lost)} of the {len(lost)} blocks, by "
+    lower = sum(x > 0 for x in lost)
+    where = f"all {len(lost)} blocks" if lower == len(lost) else f"{lower} of the {len(lost)} blocks"
+    rule_line = (f"- With the rule, the failed provider calls of a row fall from between "
+                 f"{min(r['failed_calls'] for r in free):,} and {max(r['failed_calls'] for r in free):,} to between "
+                 f"{min(r['failed_calls'] for r in ruled):,} and {max(r['failed_calls'] for r in ruled):,} at seed "
+                 f"{seed}, at most {k} for each opening, yet `success` is lower than with no rule in {where}, by "
                  f"{min(lost):,} to {max(lost):,} right answers, `calls_moved` is higher in every block, and "
                  "`failed_whole` in each block where any call fails whole: here a failed call costs nothing, so the "
                  "rule saves nothing the table shows, while its openings outlast the stretch")
-    spared = max(zip(free, ruled), key=lambda p: p[0]["failed_calls"] - p[1]["failed_calls"])
+    def saved(p):
+        return p[0]["failed_calls"] - p[1]["failed_calls"]
+
+    spared = max(zip(free, ruled), key=saved)
+    ties = sum(saved(p) == saved(spared) for p in zip(free, ruled))
+    blocks = (f"bar {spared[0]['bar']} `{spared[0]['flavor']}`" if ties == 1 else
+              f"in {ties} of the {len(free)} blocks, bar {spared[0]['bar']} `{spared[0]['flavor']}` the first")
     cost = ("- A failed provider call costs nothing here and takes no time, an assumption of the replay, not evidence "
             "that providers never charge for one or answer an error at once: the rule spares up to "
             f"{spared[0]['failed_calls'] - spared[1]['failed_calls']:,} of a row's {spared[0]['failed_calls']:,} "
-            f"failed calls (bar {spared[0]['bar']} `{spared[0]['flavor']}`), and a real provider's charge or wait "
+            f"failed calls ({blocks}), and a real provider's charge or wait "
             "for each would be the rule's gain")
     table = (f"- Each eval's executor keeps its own health table, so the rule models detection per eval, "
              f"{result['tasks']} tables each opening on its own {k} errors, not a breaker shared across a provider, "

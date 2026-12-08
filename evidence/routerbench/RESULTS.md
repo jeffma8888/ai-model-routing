@@ -132,3 +132,48 @@ python evidence/routerbench/convert.py --out routerbench-matrix.jsonl
 python evidence/routerbench/rate_limits.py --matrix routerbench-matrix.jsonl --out evidence/routerbench/rate-limits.json
 python evidence/routerbench/rate_limits.py --table evidence/routerbench/rate-limits.json
 ```
+
+## While one model is down
+
+[outage.json](outage.json) replays the held-out prompts of seed 0, 13,992 calls over the 65 evals, through the executor as the request-limit replay above does, with no rate limiter, while one model is down (`evidence/routerbench/outage.py`, DESIGN 12.36): for each bar and flavor the down model is the one the unlimited replay's routed calls use most, and every call to it fails with a provider error from call 3,498 to call 10,493, the middle half of the shuffled order (699.6 seconds at one call every 0.1 seconds), while every other model answers every call. Each eval keeps the replay's routes, fallbacks and order, and has its own executor, as it has its own router. Each bar and flavor runs once with no health rule and once with the executor's rule at `open_after_errors` 3 and `open_for_s` 60: after 3 failed calls to the model in a row, an eval's executor skips it for 60 seconds, then tries it again on the next call that reaches it.
+
+`rule` is the health rule's `open_after_errors` (`-` for no rule); `no_outage_success` is the unlimited row's `success` in the table above, with no model down; `success` is the share of all calls answered right, a call no entry of its route answered counted wrong at no cost, and `success_range` its lowest and highest over seeds 0 to 4; `failed_calls` counts the provider calls that failed, `calls_moved` the calls a fallback answered and `failed_whole` the calls that failed whole, and `failed_range` and `moved_range` are the lowest and highest of the first two over the same seeds. Every other column is seed 0's.
+
+```text
+$ python evidence/routerbench/outage.py --table evidence/routerbench/outage.json
+bar  flavor          rule  no_outage_success  success  success_range  failed_calls  failed_range  calls_moved  moved_range  failed_whole
+---  --------------  ----  -----------------  -------  -------------  ------------  ------------  -----------  -----------  ------------
+0.6  cost_effective  -     0.733              0.713    0.706..0.720   2696          2577..3049    2696         2577..3049   0
+0.6  cost_effective  3     0.733              0.712    0.707..0.719   65            28..82        2804         2664..3145   0
+0.6  cost_blind      -     0.824              0.720    0.701..0.720   6908          6712..6908    5785         5290..5785   1123
+0.6  cost_blind      3     0.824              0.714    0.697..0.714   721           648..721      6049         5447..6049   1175
+0.7  cost_effective  -     0.760              0.658    0.652..0.667   2865          2759..2865    1447         1302..1447   1418
+0.7  cost_effective  3     0.760              0.652    0.647..0.663   469           427..469      1506         1353..1506   1508
+0.7  cost_blind      -     0.824              0.693    0.680..0.700   6908          6712..6908    5490         5176..5542   1418
+0.7  cost_blind      3     0.824              0.686    0.674..0.697   721           648..721      5716         5335..5716   1508
+0.8  cost_effective  -     0.814              0.579    0.565..0.579   6149          5790..6149    2859         2379..2859   3290
+0.8  cost_effective  3     0.814              0.570    0.556..0.570   658           552..658      3002         2469..3002   3416
+0.8  cost_blind      -     0.824              0.585    0.570..0.585   6908          6712..6908    3618         3203..3618   3290
+0.8  cost_blind      3     0.824              0.576    0.560..0.576   721           648..721      3808         3337..3808   3416
+0.9  cost_effective  -     0.824              0.710    0.700..0.712   6908          6702..6908    6096         5845..6096   812
+0.9  cost_effective  3     0.824              0.704    0.695..0.708   721           648..721      6364         6053..6364   860
+0.9  cost_blind      -     0.824              0.710    0.701..0.712   6908          6712..6908    6096         5865..6096   812
+0.9  cost_blind      3     0.824              0.704    0.696..0.709   721           648..721      6364         6053..6364   860
+```
+
+- With no rule, the outage lowers `success` in every row: the most at bar 0.8 `cost_blind`, from 0.824 to 0.585, with 3,290 calls failed whole, the stretch calls whose route has no fallback; the least at bar 0.6 `cost_effective`, from 0.733 to 0.713, where `zero-one-ai/Yi-34B-Chat` is down and every call to it moves to a fallback
+- With the rule, the failed provider calls of a row fall from between 2,696 and 6,908 to between 65 and 721 at seed 0, at most 3 for each opening, yet `success` is lower than with no rule in all 8 blocks, by 12 to 135 right answers, `calls_moved` is higher in every block, and `failed_whole` in each block where any call fails whole: here a failed call costs nothing, so the rule saves nothing the table shows, while its openings outlast the stretch
+- A failed provider call costs nothing here and takes no time, an assumption of the replay, not evidence that providers never charge for one or answer an error at once: the rule spares up to 6,187 of a row's 6,908 failed calls (in 5 of the 8 blocks, bar 0.6 `cost_blind` the first), and a real provider's charge or wait for each would be the rule's gain
+- Each eval's executor keeps its own health table, so the rule models detection per eval, 65 tables each opening on its own 3 errors, not a breaker shared across a provider, which would open on the first 3 errors of any eval and skip the model for all of them
+- An opening can last up to 60 seconds, 600 calls at this rate, past the stretch's end, moving or failing calls the recovered model would answer: the rule's cost in this replay
+- `calls_moved` and `failed_whole` count the whole replay, not the stretch alone; with no rule every moved or whole-failed call is a stretch call routed first to the down model, so in each such row they sum to its `failed_calls`
+- Over seeds 0 to 4 (13,992 to 14,149 held-out calls, each seed with its own split, order and stretch) each row's down model is the same at every seed, and the widest `success` range of any row is 0.022 (bar 0.7 `cost_blind`, with the rule)
+
+Regenerate (the `evidence` workflow does not rerun these commands yet):
+
+```bash
+python -m pip install -e ".[evidence]"
+python evidence/routerbench/convert.py --out routerbench-matrix.jsonl
+python evidence/routerbench/outage.py --matrix routerbench-matrix.jsonl --out evidence/routerbench/outage.json
+python evidence/routerbench/outage.py --table evidence/routerbench/outage.json
+```

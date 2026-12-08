@@ -3,6 +3,7 @@ executor's health rule (DESIGN 12.36 v1.863).
 
 Usage:
   python evidence/routerbench/outage.py --matrix routerbench-matrix.jsonl --out outage.json
+  python evidence/routerbench/outage.py --table outage.json
 
 ``--matrix`` is the outcome matrix that ``evidence/routerbench/convert.py`` writes (DESIGN 12.6). The replay is
 ``evidence/routerbench/rate_limits.py``'s (DESIGN 12.33 v1.822), loaded by file path and registered in
@@ -15,7 +16,8 @@ once with no health rule and once with ``open_after_errors`` ``OPEN_AFTER_ERRORS
 Each eval has its own executor, as the replay gives each its own router, so each keeps its own health table. A row
 holds the first seed's fields and, under ``spread``, each measure's minimum and maximum over the seeds. ``main``
 runs the seeds in ``WORKERS`` ``fork`` worker processes and takes their rows back in seed order, as that script
-does. Standard library and the ``model_routing`` package only.
+does. ``--table`` prints the table RESULTS.md shows (v1.867). Standard library and the ``model_routing`` package
+only.
 """
 
 from __future__ import annotations
@@ -72,6 +74,8 @@ OPEN_AFTER_ERRORS = 3
 OPEN_FOR_S = 60.0
 RULES = (None, OPEN_AFTER_ERRORS)
 SPREAD = ("success", "failed_calls", "calls_moved")
+TABLE_COLUMNS = ("bar", "flavor", "rule", "no_outage_success", "success", "success_range", "failed_calls",
+                 "failed_range", "calls_moved", "moved_range", "failed_whole")
 SOURCE = {**copy.deepcopy(RB.SOURCE), "regenerate": [
     "python evidence/routerbench/convert.py --out routerbench-matrix.jsonl",
     "python evidence/routerbench/outage.py --matrix routerbench-matrix.jsonl --out evidence/routerbench/outage.json",
@@ -193,12 +197,47 @@ def run(outcomes, bars=BARS, flavors=FLAVORS, seeds=SEEDS, workers=1, rule=OPEN_
             "outage_calls_by_seed": [list(span(calls)) for _, calls in runs], "rows": rows}
 
 
+def _span(row, key, form) -> str:
+    """A row's ``spread`` of ``key`` as ``min..max``, each in ``form``, ``-`` for a row with no ``spread``."""
+    if "spread" not in row:
+        return "-"
+    low, high = row["spread"][key]
+    return f"{low:{form}}..{high:{form}}"
+
+
+def table(result) -> str:
+    """The replay's table (v1.867): one row per entry of ``result["rows"]`` in file order, in ``results.py``'s
+    layout. ``rule`` is ``open_after_errors``, ``-`` for ``null``; rates to 3 decimals, counts as integers; each
+    ``_range`` column is the row's ``spread`` of the column before it, ``-`` for a row with none; ``failed_whole`` is
+    ``calls_failed_whole``. ``ValueError`` when ``result`` is no object or lacks ``rows``."""
+    if not isinstance(result, dict):
+        raise ValueError(f"expected a JSON object, got {type(result).__name__}")
+    if "rows" not in result:
+        raise ValueError("result has no 'rows' key")
+    out = []
+    for row in result["rows"]:
+        rule = "-" if row["open_after_errors"] is None else str(row["open_after_errors"])
+        out.append([str(row["bar"]), row["flavor"], rule, f"{row['no_outage_success']:.3f}",
+                    f"{row['success']:.3f}", _span(row, "success", ".3f"), str(row["failed_calls"]),
+                    _span(row, "failed_calls", "d"), str(row["calls_moved"]), _span(row, "calls_moved", "d"),
+                    str(row["calls_failed_whole"])])
+    return "\n".join(RB._layout(list(TABLE_COLUMNS), out))
+
+
 def main(argv=None) -> int:
     parser = argparse.ArgumentParser(prog="outage.py", description="RouterBench while one model is down")
-    parser.add_argument("--matrix", required=True, help="the outcome matrix convert.py writes")
-    parser.add_argument("--out", required=True, help="results file to write")
+    parser.add_argument("--matrix", help="the outcome matrix convert.py writes")
+    parser.add_argument("--out", help="results file to write")
+    parser.add_argument("--table", help="a results file to print the table of (v1.867)")
     args = parser.parse_args(argv)
+    if args.table is not None and (args.matrix is not None or args.out is not None):
+        parser.error("--table takes no --matrix or --out")
+    if args.table is None and (args.matrix is None or args.out is None):
+        parser.error("--matrix and --out are both needed, or --table alone")
     try:
+        if args.table is not None:
+            print(table(json.loads(Path(args.table).read_text(encoding="utf-8"))))
+            return 0
         text = json.dumps(run(load_outcomes(args.matrix), workers=WORKERS), indent=2) + "\n"
         out = Path(args.out)
         part = out.with_name(out.name + ".part")
