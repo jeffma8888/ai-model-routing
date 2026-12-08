@@ -1,0 +1,312 @@
+"""DESIGN 12.33 v1.863 (row E30a): RouterBench's held-out prompts replayed while one model is down.
+
+`evidence/routerbench/outage.py` runs `evidence/routerbench/rate_limits.py`'s replay with no rate limiter: per bar,
+flavor and seed the unlimited replay's most-used model fails every call over the middle half of the shuffled order,
+once with no health rule and once with `open_after_errors` 3 and `open_for_s` 60.0 (DESIGN 7 v1.836). The tests run
+it on a small hand-made matrix with `open_for_s` 1.0, so each eval's stretch holds several openings: with no rule each
+stretch call routed first to the down model fails once; with the rule each eval's failures after its first 3 are at
+least `open_for_s` apart, so an opening costs at most 3 failed calls. They check the committed file's shape and its
+seed-0 fields against rate-limits.json, and with `ROUTERBENCH_OUTAGE` set to the converted matrix regenerate it.
+"""
+
+import hashlib
+import importlib.util
+import json
+import math
+import os
+import random
+import sys
+import types
+from pathlib import Path
+
+import pytest
+
+from model_routing import Outcome
+
+ROOT = Path(__file__).resolve().parents[1]
+SCRIPT = ROOT / "evidence" / "routerbench" / "outage.py"
+RATE_LIMITS = ROOT / "evidence" / "routerbench" / "rate_limits.py"
+COMMITTED = ROOT / "evidence" / "routerbench" / "outage.json"
+RATE_LIMITS_FILE = ROOT / "evidence" / "routerbench" / "rate-limits.json"
+DESIGN = ROOT / "DESIGN.md"
+CHANGELOG = ROOT / "CHANGELOG.md"
+MODULE = "_routerbench_rate_limits"
+BARS = (0.6, 0.7, 0.8, 0.9)
+FLAVORS = ("cost_effective", "cost_blind")
+RATE_LIMITS_SHA256 = "c5f3d9ede95df3b0c58fbea8c2658207630eb23a658e56dda2f7e05408e116d9"  # v1.854's file
+ROW_KEYS = ["bar", "flavor", "open_after_errors", "down_model", "no_outage_success", "no_outage_cost_usd",
+            "down_calls", "success", "cost_usd", "failed_calls", "calls_moved", "calls_failed_whole", "moved_share",
+            "down_model_by_seed", "spread"]
+
+
+def _load(name, path):
+    spec = importlib.util.spec_from_file_location(name, path)
+    module = importlib.util.module_from_spec(spec)
+    sys.modules[name] = module  # a dataclass reads its module from sys.modules
+    spec.loader.exec_module(module)
+    return module
+
+
+@pytest.fixture(scope="module")
+def ro():
+    return _load("routerbench_outage_v1_863", SCRIPT)
+
+
+def _matrix():
+    """RouterBench's rate-limit test matrix: three evals of 80 prompts and three models, v/a cheap and right on 3
+    of 4, v/b dear and right on 19 of 20, v/c in between and right on 9 of 10, each cost times 1 to 5 by prompt."""
+    rows = []
+    for task in ("t1", "t2", "t3"):
+        for n in range(80):
+            item, k = f"{task}-{n:02d}", 1 + n % 5
+            rows += [Outcome(task, item, "v/a", n % 4 != 0, 0.001 * k),
+                     Outcome(task, item, "v/b", n % 20 != 0, 0.03 * k),
+                     Outcome(task, item, "v/c", n % 10 != 0, 0.01 * k)]
+    return rows
+
+
+@pytest.fixture(scope="module")
+def small(ro):
+    return ro.run(_matrix(), bars=(0.6, 0.8), open_for_s=1.0)
+
+
+def _write_matrix(path, rows):
+    path.write_text("".join(json.dumps({"task": o.task, "item": o.item, "model": o.model, "correct": o.correct,
+                                        "cost_usd": o.cost_usd}) + "\n" for o in rows), encoding="utf-8")
+
+
+def _block(ro, bar, seed):
+    table, models = ro.RB._table(_matrix())
+    block = ro.RB.routers(table, models, bar, seed)
+    order = [(task, item) for task, (_, held) in block.items() for item in held]
+    random.Random(seed).shuffle(order)
+    return table, block, order
+
+
+# --- the script --------------------------------------------------------------------------------------------------
+
+
+def test_the_script_loads_the_rate_limit_replay_by_file_path_under_its_registered_name(ro):
+    module = sys.modules[MODULE]
+    assert ro.RB is module and Path(module.__file__).resolve() == RATE_LIMITS.resolve()
+    assert (ro.BARS, ro.FLAVORS, ro.SEEDS, ro.WORKERS) == (module.BARS, module.FLAVORS, module.SEEDS, module.WORKERS)
+    assert ro._rate_limits() is module  # a second load reuses it
+
+
+def test_a_registered_module_from_another_file_is_refused_with_an_import_error(ro, monkeypatch, tmp_path):
+    other = types.ModuleType(MODULE)
+    other.__file__ = str(tmp_path / "rate_limits.py")
+    monkeypatch.setitem(sys.modules, MODULE, other)
+    with pytest.raises(ImportError, match="not .*rate_limits.py"):
+        ro._rate_limits()
+
+
+def test_the_constants_and_the_source(ro):
+    assert ro.OUTAGE == (0.25, 0.75) and ro.OPEN_AFTER_ERRORS == 3 and ro.OPEN_FOR_S == 60.0
+    assert ro.RULES == (None, 3) and ro.SPREAD == ("success", "failed_calls", "calls_moved")
+    assert {k: v for k, v in ro.SOURCE.items() if k != "regenerate"} == {
+        k: v for k, v in ro.RB.SOURCE.items() if k != "regenerate"}
+    assert ro.SOURCE["regenerate"] == [
+        "python evidence/routerbench/convert.py --out routerbench-matrix.jsonl",
+        "python evidence/routerbench/outage.py --matrix routerbench-matrix.jsonl --out evidence/routerbench/outage.json"]
+    assert ro.RB.SOURCE["regenerate"][1].endswith("--out evidence/routerbench/rate-limits.json")  # left as it was
+    assert ro.span(13992) == (3498, 10494) and ro.span(10) == (2, 7)
+
+
+def test_the_down_model_is_the_most_used_and_the_first_by_id_on_a_tie(ro):
+    assert ro.down_model({"v/b": [0.0, 0.1], "v/a": [0.2], "v/c": [0.3, 0.4]}) == "v/b"
+    assert ro.down_model({"v/c": [0.0], "v/a": [0.1, 0.2, 0.3]}) == "v/a"
+
+
+def test_each_block_runs_no_rule_then_the_rule_and_each_row_has_the_keys(small):
+    assert [(r["bar"], r["flavor"], r["open_after_errors"]) for r in small["rows"]] == [
+        (bar, flavor, rule) for bar in (0.6, 0.8) for flavor in FLAVORS for rule in (None, 3)]
+    assert all(list(r) == ROW_KEYS for r in small["rows"])
+    assert small["config"]["open_for_s"] == 1.0 and small["config"]["outage"] == [0.25, 0.75]
+    assert small["outage_calls_by_seed"] == [[int(0.25 * n), int(0.75 * n)] for n in small["held_out_calls_by_seed"]]
+
+
+def test_the_down_model_and_the_no_outage_fields_are_the_unlimited_replays(ro, small):
+    free = ro.RB.run(_matrix(), bars=(0.6, 0.8), shares=(1.0,), seeds=[0])
+    for row in small["rows"]:
+        [base] = [r for r in free["rows"] if (r["bar"], r["flavor"], r["limit_share"]) == (row["bar"], row["flavor"],
+                                                                                            None)]
+        assert (row["no_outage_success"], row["no_outage_cost_usd"]) == (base["success"], base["cost_usd"])
+        table, block, order = _block(ro, row["bar"], 0)
+        _, times = ro.RB.replay(table, block, row["flavor"], order)
+        most = max(len(ts) for ts in times.values())
+        assert row["down_model"] == min(m for m, ts in times.items() if len(ts) == most)
+
+
+def test_without_a_rule_each_stretch_call_routed_first_to_the_down_model_fails_once(small):
+    for row in small["rows"]:
+        if row["open_after_errors"] is None:
+            assert row["failed_calls"] == row["down_calls"] > 0
+            assert row["calls_moved"] + row["calls_failed_whole"] == row["down_calls"]
+
+
+def test_with_the_rule_an_opening_costs_at_most_its_count_of_failed_calls(ro):
+    """Each eval's failures after its first 3 are at least `open_for_s` apart: the first opening costs 3 failed
+    calls and each later one, a trial that fails, 1."""
+    met = 0
+    for bar in (0.6, 0.8):
+        table, block, order = _block(ro, bar, 0)
+        for flavor in FLAVORS:
+            _, times = ro.RB.replay(table, block, flavor, order)
+            down = ro.down_model(times)
+            free, _ = ro.replay(table, block, flavor, order, down, None, 1.0)
+            ruled, failed = ro.replay(table, block, flavor, order, down, 3, 1.0)
+            assert ruled["failed_calls"] == sum(len(ts) for ts in failed.values()) < free["failed_calls"]
+            for task, ts in failed.items():
+                assert all(b - a >= 1.0 for a, b in zip(ts[2:], ts[3:])), (bar, flavor, task, ts)
+                met += len(ts) > 4
+    assert met >= 4  # evals whose stretch holds two or more trials
+
+
+def test_an_opening_past_the_stretch_moves_or_fails_calls_the_down_model_would_answer(small):
+    """The rule skips the down model until its opening ends, so a call routed to it just after the stretch moves,
+    or fails whole where its route has no fallback; with no rule no call after the stretch moves."""
+    for free, ruled in zip(small["rows"][0::2], small["rows"][1::2]):
+        assert ruled["down_calls"] == free["down_calls"]
+        assert ruled["calls_moved"] + ruled["calls_failed_whole"] > free["calls_moved"] + free["calls_failed_whole"]
+
+
+def test_spread_is_the_minimum_and_maximum_of_one_seed_runs(ro, small):
+    singles = [ro.run(_matrix(), bars=(0.6, 0.8), seeds=[seed], open_for_s=1.0) for seed in ro.SEEDS]
+    for i, row in enumerate(small["rows"]):
+        same = [single["rows"][i] for single in singles]
+        assert row["spread"] == {k: [min(r[k] for r in same), max(r[k] for r in same)] for k in ro.SPREAD}
+        assert row["down_model_by_seed"] == [r["down_model"] for r in same]
+        assert {k: v for k, v in row.items() if k not in ("spread", "down_model_by_seed")} == {
+            k: v for k, v in same[0].items() if k not in ("spread", "down_model_by_seed")}
+
+
+@pytest.mark.skipif("fork" not in __import__("multiprocessing").get_all_start_methods(),
+                    reason="no fork start method")
+def test_a_fork_pool_of_two_gives_the_one_process_dict(ro, small):
+    assert ro.run(_matrix(), bars=(0.6, 0.8), open_for_s=1.0, workers=2) == small
+
+
+def test_run_refuses_bad_seeds_and_workers(ro):
+    for seeds in ([], [0, 0]):
+        with pytest.raises(ValueError, match="seeds must be one or more distinct integers"):
+            ro.run(_matrix(), seeds=seeds)
+    for workers in (0, True, 1.5):
+        with pytest.raises(ValueError, match="workers must be a positive integer"):
+            ro.run(_matrix(), workers=workers)
+
+
+def test_the_cli_writes_the_file_and_leaves_no_part_file(ro, tmp_path, monkeypatch):
+    matrix, out = tmp_path / "m.jsonl", tmp_path / "outage.json"
+    _write_matrix(matrix, _matrix())
+    monkeypatch.setattr(ro, "BARS", (0.6, 0.8))
+    monkeypatch.setattr(ro, "run", lambda outcomes, workers: {"workers": workers, "n": len(outcomes)})
+    assert ro.main(["--matrix", str(matrix), "--out", str(out)]) == 0
+    assert out.read_text(encoding="utf-8") == json.dumps({"workers": ro.WORKERS, "n": 720}, indent=2) + "\n"
+    assert sorted(p.name for p in tmp_path.iterdir()) == ["m.jsonl", "outage.json"]
+
+
+def test_main_returns_2_with_one_error_line_on_a_missing_matrix(ro, tmp_path, capsys):
+    assert ro.main(["--matrix", str(tmp_path / "none.jsonl"), "--out", str(tmp_path / "o.json")]) == 2
+    err = capsys.readouterr().err
+    assert err.startswith("error: ") and err.count("\n") == 1 and not (tmp_path / "o.json").exists()
+
+
+# --- the committed file ------------------------------------------------------------------------------------------
+
+
+@pytest.fixture(scope="module")
+def committed():
+    return json.loads(COMMITTED.read_text(encoding="utf-8"))
+
+
+def test_the_committed_file_is_small_and_written_as_the_script_writes(committed):
+    text = COMMITTED.read_text(encoding="utf-8")
+    assert len(text.encode("utf-8")) < 300_000 and text == json.dumps(committed, indent=2) + "\n"
+
+
+def test_the_committed_source_config_and_counts(ro, committed):
+    assert committed["source"] == ro.SOURCE
+    assert committed["config"] == {"bars": list(BARS), "flavors": list(FLAVORS), "seed": 0, "seeds": [0, 1, 2, 3, 4],
+                                   "calibration_fraction": 0.5, "min_samples": 30, "confidence": 0.95,
+                                   "max_fallbacks": 2, "rate_per_s": 10, "outage": [0.25, 0.75],
+                                   "open_after_errors": 3, "open_for_s": 60.0}
+    limits = json.loads(RATE_LIMITS_FILE.read_text(encoding="utf-8"))
+    for key in ("tasks", "models", "held_out_calls", "held_out_calls_by_seed"):
+        assert committed[key] == limits[key], key
+    assert committed["outage_calls_by_seed"] == [list(ro.span(n)) for n in committed["held_out_calls_by_seed"]]
+    assert [(r["bar"], r["flavor"], r["open_after_errors"]) for r in committed["rows"]] == [
+        (bar, flavor, rule) for bar in BARS for flavor in FLAVORS for rule in (None, 3)]
+    assert all(list(r) == ROW_KEYS for r in committed["rows"])
+
+
+def test_the_committed_no_outage_fields_are_the_rate_limit_files_unlimited_rows(committed):
+    limits = json.loads(RATE_LIMITS_FILE.read_text(encoding="utf-8"))
+    for row in committed["rows"]:
+        [base] = [r for r in limits["rows"] if (r["bar"], r["flavor"], r["limit_share"]) == (
+            row["bar"], row["flavor"], None)]
+        assert (row["no_outage_success"], row["no_outage_cost_usd"]) == (base["success"], base["cost_usd"])
+        peak = base["peak_requests"]
+        assert row["down_model"] in peak and row["down_model_by_seed"][0] == row["down_model"]
+
+
+def test_the_committed_rows_hold_the_rules_bounds(committed):
+    stretch_s = (committed["outage_calls_by_seed"][0][1] - committed["outage_calls_by_seed"][0][0]) / 10
+    per_eval = 3 + math.ceil(stretch_s / 60.0)  # the first opening's 3 failed calls, then one per trial
+    for free, ruled in zip(committed["rows"][0::2], committed["rows"][1::2]):
+        assert free["failed_calls"] == free["down_calls"] == ruled["down_calls"] > 0
+        assert free["calls_moved"] + free["calls_failed_whole"] == free["down_calls"]
+        assert ruled["failed_calls"] <= committed["tasks"] * per_eval and ruled["failed_calls"] < free["failed_calls"]
+
+
+def test_the_rate_limit_file_beside_it_is_unchanged():
+    assert hashlib.sha256(RATE_LIMITS_FILE.read_bytes()).hexdigest() == RATE_LIMITS_SHA256
+
+
+@pytest.mark.skipif(not os.environ.get("ROUTERBENCH_OUTAGE"),
+                    reason="set ROUTERBENCH_OUTAGE to the converted matrix to regenerate the file")
+def test_the_converted_matrix_regenerates_the_committed_file_byte_for_byte(ro, tmp_path):
+    out = tmp_path / "outage.json"
+    assert ro.main(["--matrix", os.environ["ROUTERBENCH_OUTAGE"], "--out", str(out)]) == 0
+    assert out.read_bytes() == COMMITTED.read_bytes()
+
+
+# --- the spec ----------------------------------------------------------------------------------------------------
+
+
+def _changelog_line(version):
+    [line] = [x for x in CHANGELOG.read_text(encoding="utf-8").split("\n") if x.startswith(f"- {version} (")]
+    return line
+
+
+def test_design_12_33_ends_with_the_outage_bullet():
+    lines = DESIGN.read_text(encoding="utf-8").split("\n")
+    [start] = [i for i, line in enumerate(lines) if line.startswith("### 12.33 ")]
+    end = next(i for i in range(start + 1, len(lines)) if lines[i].startswith(("### ", "## ")))
+    section = [line for line in lines[start:end] if line.strip()]
+    bullet = section[-1]
+    assert bullet.startswith("- Outage replay (v1.863, row E30a; Harvey, "
+                             "https://www.harvey.ai/blog/why-harvey-is-multi-model-by-design): ")
+    for phrase in ("`python evidence/routerbench/outage.py --matrix PATH --out PATH`", "`_routerbench_rate_limits`",
+                   "`OUTAGE`", "`ProviderError`", "`open_after_errors` 3", "`open_for_s` 60.0",
+                   "its own health table", "`down_model_by_seed`", "`evidence/routerbench/outage.json`",
+                   "`tests/test_evidence_routerbench_outage.py`", "`ROUTERBENCH_OUTAGE`",
+                   "an opening costs at most 3 failed calls"):
+        assert phrase in bullet, phrase
+    assert sum(line == bullet for line in lines) == 1 and bullet.isascii()
+
+
+def test_the_changelog_ends_with_v1_863_and_the_status_line_leads_with_it():
+    last = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")[-1]
+    assert last == _changelog_line("v1.863")
+    assert last.startswith("- v1.863 (2026-12-08): spec, code and tests (12.33, row E30a). ")
+    for phrase in ("evidence/routerbench/outage.py", "evidence/routerbench/outage.json", "rate-limits.json",
+                   "row E30b", "row E30c"):
+        assert phrase in last, phrase
+    assert last.isascii() and len(last.encode("utf-8")) <= 600
+    status = next(x for x in DESIGN.read_text(encoding="utf-8").split("\n") if x.startswith("Status: "))
+    assert status.startswith("Status: v1.863, 2026-12-08 (v1.863, spec, code and tests: RouterBench's held-out "
+                             "prompts replayed with their most-used model down for the middle half, with and without "
+                             "the health rule (row E30a); v1.862, ")
+    assert status.count("; v1.") == 4 and "; v1.858, " not in status and status.isascii()
+    assert status.endswith(" (row T121); earlier versions are in CHANGELOG.md)")

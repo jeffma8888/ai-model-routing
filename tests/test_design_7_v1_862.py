@@ -74,9 +74,11 @@ def test_no_line_of_the_rule_is_over_5_000_bytes():
     assert sizes[:9] == [1_266, 987, 1_523, 423, 823, 981, 2_559, 2_523, 919]
 
 
-def test_the_changelog_ends_with_v1_862_and_the_status_line_leads_with_it():
+def test_the_changelog_holds_v1_862_and_its_clause_comes_second_in_the_status_line():
+    # named test_the_changelog_ends_with_v1_862_and_the_status_line_leads_with_it until v1.863 (row E30a), whose line
+    # follows it and whose clause leads
     changelog = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")
-    last = changelog[-1]
+    last = changelog[-2]
     assert last.startswith("- v1.862 (2026-12-08): docs and tests (7, row DOC71). ")
     for phrase in ("DESIGN 7's v1.836 health-rule bullet and its v1.837 sub-bullet, 5,988 and 5,995 bytes of the "
                    "6,000-byte line cap, split at sentence boundaries word for word",
@@ -88,9 +90,9 @@ def test_the_changelog_ends_with_v1_862_and_the_status_line_leads_with_it():
     assert last.isascii() and len(last.encode("utf-8")) <= 600 and sum(x.startswith("- v1.862 ") for x in changelog) == 1
     assert max(len(line.encode("utf-8")) for line in _rule()) == 2_559
     status = next(x for x in DESIGN.read_text(encoding="utf-8").split("\n") if x.startswith("Status: "))
-    assert status.startswith("Status: v1.862, 2026-12-08 (v1.862, docs and tests: DESIGN 7's two health-rule lines, "
-                             "the longest in DESIGN, split word for word at sentence boundaries, none over 5,000 bytes "
-                             "(row DOC71); v1.861, ")
-    # v1.862's clause pushed v1.857's off, so v1.858's ends the line
-    assert status.count("; v1.") == 4 and status.isascii() and "; v1.857, " not in status
-    assert status.endswith(" (row E29b); earlier versions are in CHANGELOG.md)")
+    assert status.startswith("Status: v1.863, 2026-12-08 (v1.863, ")
+    assert status.count("; v1.862, docs and tests: DESIGN 7's two health-rule lines, the longest in DESIGN, split word "
+                        "for word at sentence boundaries, none over 5,000 bytes (row DOC71); v1.861, ") == 1
+    # v1.862's clause pushed v1.857's off, so v1.858's ended the line until v1.863 (row E30a) pushed it off too
+    assert status.count("; v1.") == 4 and status.isascii() and "; v1.857, " not in status and "; v1.858, " not in status
+    assert status.endswith(" (row T121); earlier versions are in CHANGELOG.md)")
