@@ -178,9 +178,10 @@ def test_design_5_2_states_v1_870_after_v1_869_and_restates_the_room():
     assert lines[at - 1].count("Room, as of v1.872: ") == 1
 
 
-def test_the_changelog_holds_v1_870_and_its_clause_comes_second_in_the_status_line():
+def test_the_changelog_holds_v1_870_and_its_clause_comes_third_in_the_status_line():
     # named test_the_changelog_ends_with_v1_870_and_the_status_line_leads_with_it until v1.871 (row HEALTH2), whose
-    # line follows it and whose clause leads
+    # line follows it and whose clause leads, then ..._comes_second_in_the_status_line until v1.872 (row DOC76),
+    # whose clause leads before v1.871's (review iter-784 nit 1)
     changelog = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")
     last = changelog[-3]
     assert last.startswith("- v1.870 (2026-12-08): docs and tests (5.2, row DOC73). README's paragraph on rate limits "
