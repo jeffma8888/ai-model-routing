@@ -259,7 +259,8 @@ class OpenAICompatibleProvider:
                                                 + _name_and_detail(exc), key))
         else:
             if not shape_ok:
-                failure = ProviderError(f"unexpected response shape from {self.display_url}")
+                failure = ProviderError(self._clean(f"unexpected response shape from {self.display_url}",
+                                                    key))  # DESIGN 6 v1.880
         if failure is not None:
             raise failure from None
         return Completion(text, input_tokens, output_tokens, cached)
