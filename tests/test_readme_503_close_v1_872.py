@@ -149,11 +149,11 @@ def test_design_5_2_states_v1_872_after_v1_870_and_restates_the_room():
     assert b869.count("Room, as of v1.872: ") == 1
 
 
-def test_the_changelog_holds_v1_872_and_its_clause_comes_second_in_the_status_line():
+def test_the_changelog_holds_v1_872_and_its_clause_comes_third_in_the_status_line():
     # named test_the_changelog_ends_with_v1_872_and_the_status_line_leads_with_it until v1.873 (row BUDGET7a), whose
-    # line follows it and whose clause leads
+    # line follows it and whose clause leads, then ..._comes_second_in_the_status_line until v1.874 (row T126)
     changelog = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")
-    last = changelog[-2]
+    last = changelog[-3]
     assert last.startswith("- v1.872 (2026-12-09): docs and tests (5.2, 7, row DOC76, review iter-783 nit 1). "
                            "README's paragraph on rate limits adds to its sentence on a 429's close that a "
                            "`ProviderError` with `status` 503 closes the model for its `retry_after` seconds")
@@ -161,11 +161,12 @@ def test_the_changelog_holds_v1_872_and_its_clause_comes_second_in_the_status_li
     assert last.endswith("; no package module, README transcript or evidence file changes.")
     assert "bytes" not in last and last.isascii() and len(last.encode("utf-8")) <= 600
     assert sum(line.startswith("- v1.872 ") for line in changelog) == 1
-    assert changelog[-3].startswith("- v1.871 (2026-12-09): ")
+    assert changelog[-4].startswith("- v1.871 (2026-12-09): ")
     status = next(line for line in DESIGN.read_text(encoding="utf-8").splitlines() if line.startswith("Status: "))
-    assert status.startswith("Status: v1.873, 2026-12-09 (v1.873, ")
+    assert status.startswith("Status: v1.874, 2026-12-09 (v1.874, ")
     assert status.count("; v1.872, docs and tests: README's paragraph on rate limits names a 503's close, and that "
                         "one naming no time closes nothing (row DOC76); v1.871, ") == 1
     assert status.count("; v1.") == 4 and status.isascii() and "; v1.867, " not in status
     assert "; v1.868, " not in status  # from v1.873 (row BUDGET7a)
-    assert status.endswith("states its room from now on (row DOC72); earlier versions are in CHANGELOG.md)")
+    assert "; v1.869, " not in status  # from v1.874 (row T126)
+    assert status.endswith("LLMRouterBench's (row DOC73); earlier versions are in CHANGELOG.md)")

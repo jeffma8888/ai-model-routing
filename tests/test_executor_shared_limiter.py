@@ -5,6 +5,14 @@ not a class, whose `reserve`, `reserve_all` and `close` are callable, the three 
 arguments DESIGN 4.6 v1.873 states, so a limiter of the caller's own over a store several processes share can hold
 them to one limit. Committed ahead of the code (v1.873 red commit): on v1.872 the executor refuses every limiter that
 is not a `RateLimiter`, so every test below that builds one with another limiter fails.
+
+From v1.874 (row T126, review iter-785 should-fix 1 and 2, nits 3 and 4) DESIGN 4.6 v1.873 says a limiter raises a new
+`RateLimited` for each refusal and names each field the executor reads of one, `Handing` takes `batch` keyword-only
+with no default and `close`'s two arguments positional-only, so this file fails if the executor passes `batch` by
+place, drops it or passes `seconds` by keyword, a batchable task's calls show `batch=True`, the child process keeps an
+inherited `PYTHONPATH` after the repo's, and the `Executor` and `.call` docstrings say a `RateLimiter`'s `close_s`.
+Committed ahead of the docstrings (v1.874 red commit): on v1.873 they say the limiter's `close_s`, so the docstring
+test fails.
 """
 
 import inspect
@@ -20,7 +28,8 @@ from pathlib import Path
 
 import pytest
 
-from model_routing import AllModelsFailed, BudgetLedger, Executor, FakeProvider, Monitor, RateLimited, RateLimiter
+from model_routing import (AllModelsFailed, BudgetLedger, Executor, FakeProvider, Monitor, RateLimited, RateLimiter,
+                           Task)
 from test_call_pair import FIRST, MESSAGES as PAIR_MESSAGES, TS, harness
 from test_executor_rate_limit_close import MESSAGES, Clock, Flaky, _busy, _ok, _router
 from test_select_pair import LEAVES, ROOTS, router as pair_router
@@ -35,23 +44,25 @@ MESSAGE = ("rate_limiter must be None, a RateLimiter or an object with callable 
 
 class Handing:
     """A limiter of the caller's own that hands each call to a ``RateLimiter`` and lists it. Its class holds these
-    three methods and ``__slots__`` alone, so a read of any other attribute raises ``AttributeError``, and ``batch``
-    is keyword-only, as 4.6 v1.873 says the executor passes it."""
+    three methods and ``__slots__`` alone, so a read of any other attribute raises ``AttributeError``. ``batch`` is
+    keyword-only with no default and ``close``'s two arguments are positional-only (from v1.874, row T126), as 4.6
+    v1.873 says the executor passes them, so a call that passes ``batch`` by place, leaves it out or passes
+    ``seconds`` by keyword raises ``TypeError``."""
 
     __slots__ = ("inner", "calls")
 
     def __init__(self, inner, calls):
         self.inner, self.calls = inner, calls
 
-    def reserve(self, model, tokens, *, batch=False):
+    def reserve(self, model, tokens, *, batch):
         self.calls.append(("reserve", model, tokens, batch))
         return self.inner.reserve(model, tokens, batch=batch)
 
-    def reserve_all(self, reservations, *, batch=False):
+    def reserve_all(self, reservations, *, batch):
         self.calls.append(("reserve_all", reservations, batch))
         return self.inner.reserve_all(reservations, batch=batch)
 
-    def close(self, model, seconds):
+    def close(self, model, seconds, /):
         self.calls.append(("close", model, seconds))
         return self.inner.close(model, seconds)
 
@@ -89,6 +100,14 @@ def _calls_run(limiter):
     return outcomes, monitor.records
 
 
+def _batch_run(limiter):
+    """Three `.call` calls of a batchable task, each model at 2 requests and so 1 for batch work (the default
+    `batch_share`, 0.5): f/a answers; f/a refused by the batch share, f/b answers; both refused, the call whole."""
+    executor, monitor = _executor(limiter, {"f/a": _ok, "f/b": _ok}, _router(tasks={"b": Task("b", 0.8, batchable=True)}))
+    outcomes = [_outcome(lambda: executor.call("b", MESSAGES, prompt_tokens=10)) for _ in range(3)]
+    return outcomes, monitor.records
+
+
 def _pairs_run(limiter):
     """Three `.call_pair` calls whose first pair has an outage, each model at 3 requests, so the third call's first
     two pairs are refused and it lands on the third."""
@@ -112,6 +131,21 @@ def _counts(limiter, models):
 
 
 # --- 7 v1.873: what the executor takes ---------------------------------------------------------------------------------
+
+def test_the_handing_limiter_refuses_batch_by_place_or_left_out_and_seconds_by_keyword():
+    # v1.874 (row T126, review iter-785 should-fix 2): what makes the calls lists below pin how the executor passes them
+    limiter = Handing(RateLimiter({"f/a": {"rpm_limit": 9}}), [])
+    for bad in (lambda: limiter.reserve("f/a", 1, False), lambda: limiter.reserve("f/a", 1),
+                lambda: limiter.reserve_all((("f/a", 1),), False), lambda: limiter.reserve_all((("f/a", 1),)),
+                lambda: limiter.close("f/a", seconds=1.0), lambda: limiter.close(model="f/a", seconds=1.0)):
+        with pytest.raises(TypeError):
+            bad()
+    assert limiter.calls == []
+    limiter.reserve("f/a", 1, batch=True)
+    limiter.reserve_all((("f/a", 1),), batch=False)
+    limiter.close("f/a", 1.0)
+    assert limiter.calls == [("reserve", "f/a", 1, True), ("reserve_all", (("f/a", 1),), False), ("close", "f/a", 1.0)]
+
 
 def test_an_object_with_the_three_methods_is_taken_and_kept_as_it_is():
     loose = types.SimpleNamespace(reserve=_noop, reserve_all=_noop, close=_noop)
@@ -162,6 +196,23 @@ def test_calls_under_a_handing_limiter_give_the_results_records_and_exceptions_o
     # a call's prompt tokens, 10, plus the task's expected output, 200; batch by keyword, False for task o
     assert calls == [("reserve", "f/a", 210, False), ("reserve", "f/a", 210, False), ("reserve", "f/b", 210, False),
                      ("close", "f/b", 30.0), ("reserve", "f/a", 210, False), ("reserve", "f/b", 210, False)]
+
+
+def test_a_batchable_tasks_calls_pass_batch_true_and_give_what_its_rate_limiter_gives():
+    # v1.874 (row T126, review iter-785 should-fix 2): a limiter other than a RateLimiter shown `batch=True`
+    limits = {"f/a": {"rpm_limit": 2}, "f/b": {"rpm_limit": 2}}
+    plain = RateLimiter(limits, clock=Clock())
+    inner, calls = RateLimiter(limits, clock=Clock()), []
+    want, got = _batch_run(plain), _batch_run(Handing(inner, calls))
+    assert json.dumps(got[1]) == json.dumps(want[1])
+    assert got[0] == want[0]
+    assert [o[0] for o in want[0]] == ["ok", "ok", "RateLimited"]
+    assert [o[3] for o in want[0][:2]] == ["f/a", "f/b"]
+    assert want[0][2][2:7] == ("f/b", "rpm_limit", True, 1, 1.0)  # the batch share of f/b's 2 requests refused it
+    assert [move["batch"] for move in want[0][2][9]] == [True, True]
+    assert _counts(inner, limits) == _counts(plain, limits)
+    assert calls == [("reserve", "f/a", 210, True), ("reserve", "f/a", 210, True), ("reserve", "f/b", 210, True),
+                     ("reserve", "f/a", 210, True), ("reserve", "f/b", 210, True)]
 
 
 def test_pair_calls_under_a_handing_limiter_give_what_its_rate_limiter_gives_through_reserve_all():
@@ -221,13 +272,13 @@ class SqliteLimiter:
         finally:
             db.close()
 
-    def reserve(self, model, tokens, *, batch=False):
+    def reserve(self, model, tokens, *, batch):
         return self._admit([(model, tokens)])
 
-    def reserve_all(self, reservations, *, batch=False):
+    def reserve_all(self, reservations, *, batch):
         return self._admit([tuple(pair) for pair in reservations])
 
-    def close(self, model, seconds):
+    def close(self, model, seconds, /):
         until = time.time() + (60.0 if seconds is None else seconds)
         db = sqlite3.connect(self.path, timeout=30)
         try:
@@ -292,7 +343,9 @@ def test_a_child_process_on_the_same_store_is_refused_once_the_parent_took_the_l
     path = tmp_path / "limits.sqlite"
     parent, limiter, monitor = shared_executor(path, {"f/a": _ok, "f/b": _ok})
     assert [parent.call("o", MESSAGES, prompt_tokens=10).model for _ in range(2)] == ["f/a", "f/a"]
-    env = dict(os.environ, PYTHONPATH=os.pathsep.join([str(TESTS), str(ROOT)]))
+    # v1.874 (row T126, review iter-785 nit 4): an inherited PYTHONPATH is kept, after the repo's
+    inherited = [os.environ["PYTHONPATH"]] if os.environ.get("PYTHONPATH") else []
+    env = dict(os.environ, PYTHONPATH=os.pathsep.join([str(TESTS), str(ROOT)] + inherited))
     done = subprocess.run([sys.executable, "-c", CHILD, str(path), str(TESTS), str(ROOT)], capture_output=True,
                           text=True, timeout=120, cwd=str(ROOT), env=env)
     assert done.returncode == 0, done.stderr
@@ -311,6 +364,20 @@ def test_the_executor_docstring_names_the_contract():
     assert doc.count("``rate_limiter``, keyword-only, None, a :class:`RateLimiter` or from v1.873 any other object, "
                      "not a class, whose ``reserve``, ``reserve_all`` and ``close`` are callable and keep its "
                      "contract (DESIGN 4.6 v1.873),") == 1
+
+
+def test_the_docstrings_say_a_rate_limiters_close_s():
+    # v1.874 (row T126, review iter-785 nit 3): a limiter of the caller's own need not have a close_s or max_close_s
+    executor_doc = " ".join(inspect.getdoc(Executor).split())
+    call_doc = " ".join(inspect.getdoc(Executor.call).split())
+    close_doc = " ".join(inspect.getdoc(Executor._close).split())
+    assert executor_doc.count("closes the model it called in the limiter for the error's ``retry_after`` or a "
+                              ":class:`RateLimiter`'s ``close_s``, capped at its ``max_close_s``, so later calls") == 1
+    assert call_doc.count("for its ``retry_after`` or a :class:`RateLimiter`'s ``close_s``, capped at its "
+                          "``max_close_s`` (DESIGN 7 v1.812).") == 1
+    assert close_doc.count("so a :class:`RateLimiter`'s ``close_s`` applies, either capped at its ``max_close_s``") == 1
+    for doc in (executor_doc, call_doc, close_doc):
+        assert "the limiter's ``close_s``" not in doc and "capped at ``max_close_s``" not in doc
 
 
 def _lines(start, end):
@@ -333,6 +400,50 @@ def test_design_4_6_ends_with_the_contract():
     assert len(b46.encode("utf-8")) <= 6_000 and b46.isascii()
 
 
+def test_design_4_6_v1_873_says_each_refusal_is_a_new_one_and_names_each_field_read():
+    # v1.874 (row T126, review iter-785 should-fix 1): restated in place, so 4.6 still ends with v1.873's sub-bullet
+    b46 = _lines("### 4.6 Budgets", "### 4.7 Promotion checks")[-1]
+    for said in ("a refusal raises `RateLimited` (above), a new one for each refusal, which a limiter of the caller's "
+                 "own builds with that constructor (restated at v1.874, row T126): ",
+                 ": the executor reads `.model`, `.limit` and `.batch` for the move it records; ",
+                 "it sets `.attempts`, `.decision`, `.throttle_moves`, `.run` and `.call_id` on the one a call raises "
+                 "(7 v1.793, v1.798 and v1.813) and reads some back, ",
+                 "`.attempts` and `.throttle_moves` for the throttle record (7 v1.814)",
+                 "`.decision` and `.attempts` of any that reaches `.call_workflow`, the constructor's None and `()` "
+                 "until a call sets them (7 v1.798)",
+                 "takes that refusal's type name and `str()` as its attempt's error (7 v1.818)",
+                 "it tells a call's own refusal by identity, the refusal itself for a reserving harness and its "
+                 "`.decision` for a workflow step (7 v1.818 and v1.798)",
+                 "so one instance raised for several refusals would carry one call's fields into another and could "
+                 "pass for a call's own."):
+        assert b46.count(said) == 1, said
+    assert "so a limiter of the caller's own raises one it builds with that constructor." not in b46  # v1.873's
+    # what the sentence names is what the executor's source reads
+    source = inspect.getsource(Executor)
+    for read in ('"model": exc.model, "limit": exc.limit,', '"batch": exc.batch}',
+                 '"attempts": len(limited.attempts),', "[dict(move) for move in limited.throttle_moves]",
+                 "if exc.decision is not routed:", "costs.extend(attempt.cost_usd for attempt in exc.attempts)",
+                 "if not any(exc is refusal for refusal in refusals):", 'error = None, f"{type(exc).__name__}: {exc}"'):
+        assert source.count(read) >= 1, read
+    assert len(b46.encode("utf-8")) <= 6_000 and b46.isascii()
+
+
+def test_design_7_v1_873_names_the_v1_874_tests_and_docstrings():
+    seven = _lines("## 7. Execution with fallback", "## 8. Monitoring")
+    [b7] = [x for x in seven if x.startswith("  - v1.873 a limiter of the caller's own (row BUDGET7, ")]
+    for said in ("a limiter that only hands each call to a `RateLimiter`, its class holding no other attribute, "
+                 "`batch` keyword-only with no default and `close`'s two arguments positional-only (from v1.874, "
+                 "row T126), giving ",
+                 "a call refused whole, a batchable task's calls, each with `batch=True`, and pair calls, ",
+                 "which runs on every platform CI runs, an inherited `PYTHONPATH` kept after the repo's (from "
+                 "v1.874);",
+                 "The `Executor` docstring says so. From v1.874 (row T126) the `Executor` and `.call` docstrings say "
+                 "a `RateLimiter`'s `close_s` and `max_close_s` where they said the limiter's, which a limiter of the "
+                 "caller's own need not have."):
+        assert b7.count(said) == 1, said
+    assert len(b7.encode("utf-8")) <= 6_000 and b7.isascii()
+
+
 def test_design_7_states_the_check_after_v1_821s_sub_bullet():
     seven = _lines("## 7. Execution with fallback", "## 8. Monitoring")
     [b7] = [x for x in seven if x.startswith("  - v1.873 a limiter of the caller's own (row BUDGET7, ")]
@@ -349,14 +460,34 @@ def test_design_7_states_the_check_after_v1_821s_sub_bullet():
     assert len(b7.encode("utf-8")) <= 6_000 and b7.isascii()
 
 
-def test_the_changelog_ends_with_v1_873_and_the_status_line_leads_with_it():
-    line = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")[-1]
+def test_the_changelog_holds_v1_873_and_its_clause_comes_second_in_the_status_line():
+    # named test_the_changelog_ends_with_v1_873_and_the_status_line_leads_with_it until v1.874 (row T126), whose line
+    # follows it and whose clause leads
+    line = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")[-2]
     assert line.startswith("- v1.873 (2026-12-09): spec, code and tests (4.6, 7, row BUDGET7a). ")
     assert line.endswith("README's Limitations line is row BUDGET7b's.")
     assert line.isascii() and len(line.encode("utf-8")) <= 600
     status = DESIGN.read_text(encoding="utf-8").split("\n")[2]
-    assert status.startswith("Status: v1.873, 2026-12-09 (v1.873, spec, code and tests: the executor takes any "
-                             "limiter that keeps `RateLimiter`'s contract, so a limit shared across processes can "
-                             "plug in (row BUDGET7a); v1.872, ")
+    assert status.startswith("Status: v1.874, 2026-12-09 (v1.874, ")
+    assert status.count("; v1.873, spec, code and tests: the executor takes any limiter that keeps `RateLimiter`'s "
+                        "contract, so a limit shared across processes can plug in (row BUDGET7a); v1.872, ") == 1
     assert "; v1.868, " not in status and "(row E30c)" not in status
-    assert status.endswith("(row DOC72); earlier versions are in CHANGELOG.md)")
+    assert "; v1.869, " not in status and "(row DOC72)" not in status  # from v1.874 (row T126)
+    assert status.endswith("(row DOC73); earlier versions are in CHANGELOG.md)")
+
+
+def test_the_changelog_ends_with_v1_874_and_the_status_line_leads_with_it():
+    changelog = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")
+    line = changelog[-1]
+    assert line.startswith("- v1.874 (2026-12-09): spec, docs and tests (4.6, 7, row T126, review iter-785 should-fix "
+                           "1 and 2, nits 3 and 4). DESIGN 4.6 v1.873's contract says a limiter raises a new "
+                           "`RateLimited` for each refusal and names each field the executor reads of one; ")
+    assert line.endswith("; no decision, record, README byte or evidence file changes.")
+    assert line.isascii() and len(line.encode("utf-8")) <= 600
+    assert sum(x.startswith("- v1.874 ") for x in changelog) == 1
+    status = DESIGN.read_text(encoding="utf-8").split("\n")[2]
+    assert status.startswith("Status: v1.874, 2026-12-09 (v1.874, spec, docs and tests: a limiter of the caller's own "
+                             "raises a new `RateLimited` for each refusal, and the tests pin how the executor passes "
+                             "`batch` and `seconds` (row T126); v1.873, ")
+    assert status.count("; v1.") == 4 and status.isascii()
+    assert status.endswith("RouterBench's and LLMRouterBench's (row DOC73); earlier versions are in CHANGELOG.md)")
