@@ -169,7 +169,7 @@ bar  flavor          rule  no_outage_success  success  success_range  failed_cal
 - `calls_moved` and `failed_whole` count the whole replay, not the stretch alone; with no rule every moved or whole-failed call is a stretch call routed first to the down model, so in each such row they sum to its `failed_calls`
 - Over seeds 0 to 4 (13,992 to 14,149 held-out calls, each seed with its own split, order and stretch) each row's down model is the same at every seed, and the widest `success` range of any row is 0.022 (bar 0.7 `cost_blind`, with the rule)
 
-Regenerate (the `evidence` workflow does not rerun these commands yet):
+Regenerate (the `evidence` workflow reruns these commands on GitHub and fails if `outage.json` changes by a byte, `DESIGN.md` 12.13, v1.868):
 
 ```bash
 python -m pip install -e ".[evidence]"

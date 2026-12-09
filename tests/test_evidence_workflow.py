@@ -119,6 +119,17 @@ LLMROUTERBENCH_LIMIT_LINES = [
     "--out evidence/llmrouterbench/rate-limits.json",
     "python evidence/llmrouterbench/rate_limits.py --table evidence/llmrouterbench/rate-limits.json"]
 LLMROUTERBENCH_LIMIT_RUN = LLMROUTERBENCH_LIMIT_LINES[1:]
+# v1.868 (row E30c): the RouterBench outage block of DESIGN 12.36, the one `bash` block of `## While one model is down`
+# in RouterBench's RESULTS.md, runs after LLMRouterBench's rate-limit block; it opens with the `evidence` extra's install
+# line, and its converter line is the `### RouterBench` one, which the 12.34 rule leaves out, so the step runs its two
+# replay lines alone, which read the matrix that line wrote.
+OUTAGE_HEADING = "While one model is down"
+OUTAGE_FILE = "evidence/routerbench/outage.json"
+OUTAGE_LINES = [
+    "python evidence/routerbench/convert.py --out routerbench-matrix.jsonl",
+    "python evidence/routerbench/outage.py --matrix routerbench-matrix.jsonl --out evidence/routerbench/outage.json",
+    "python evidence/routerbench/outage.py --table evidence/routerbench/outage.json"]
+OUTAGE_RUN = OUTAGE_LINES[1:]
 ROUTERBENCH_FILE = "evidence/routerbench/results.json"
 ROUTERBENCH_LINES = [
     "python evidence/routerbench/convert.py --out routerbench-matrix.jsonl",
@@ -191,9 +202,9 @@ LCB_CASCADE_LINES = [
     "python evidence/routerbench/results.py --evaluate livecodebench-cascades-evaluate.json "
     "--out evidence/livecodebench/cascades.json"]
 # What follows the Longtail-SWE file in Compare: from v1.825 the RouterBench rate-limit file, from v1.861 (row E29c) the
-# LLMRouterBench one, then the four AutoBench slice files, then the LiveCodeBench one (v1.530), then the tau2-bench
+# LLMRouterBench one, from v1.868 (row E30c) the RouterBench outage one, then the four AutoBench slice files, then the LiveCodeBench one (v1.530), then the tau2-bench
 # cascades one (v1.544), its per-domain one (v1.561) and the LiveCodeBench cascades one (v1.559).
-TAIL_COMPARE = (f" {ROUTERBENCH_LIMIT_FILE} {LLMROUTERBENCH_LIMIT_FILE}" + SLICES_COMPARE
+TAIL_COMPARE = (f" {ROUTERBENCH_LIMIT_FILE} {LLMROUTERBENCH_LIMIT_FILE} {OUTAGE_FILE}" + SLICES_COMPARE
                 + f" {LCB_SLICE_FILE} {CASCADE_FILE} {DOMAIN_FILE} {LCB_CASCADE_FILE}")
 EVIDENCE = "## Evidence: held-out results on public data\n"
 # v1.832 (row E28d): RouterBench, the first heading, is rerun too
@@ -404,9 +415,11 @@ SUBSECTION_LIST = ("Reruns the regenerate commands of the README subsections "
                    + ", ".join(SUBSECTIONS[:-1]) + f" and {SUBSECTIONS[-1]}, and those of {LEDGER_NOTES}, "
                    f"{REGISTRY_NOTES}, {REGISTRY_DELEGATION_NOTES}, {LONGTAIL_NOTES}, the Slices sections of {SLICES_NOTES} "
                    f"and {LCB_SLICES_NOTES}, the Cascades and Cascades by domain sections of {CASCADE_NOTES}, the "
-                   f"Cascades section of {LCB_CASCADE_NOTES} and the {ROUTERBENCH_LIMIT_HEADING} sections of "
-                   f"{ROUTERBENCH_NOTES} and {LLMROUTERBENCH_NOTES}, which")
+                   f"Cascades section of {LCB_CASCADE_NOTES}, the {ROUTERBENCH_LIMIT_HEADING} sections of "
+                   f"{ROUTERBENCH_NOTES} and {LLMROUTERBENCH_NOTES} and the {OUTAGE_HEADING} section of "
+                   f"{ROUTERBENCH_NOTES}, which")
 # v1.489, v1.525, v1.530, v1.544, v1.559, v1.561, v1.825, v1.861 (row E29c: `sections`, RouterBench's and LLMRouterBench's)
+# v1.868 (row E30c): `, the` before the request-limit sections and RouterBench's outage section after them
 SUBSECTION_PROBLEM = "the top comment does not name the rerun subsections in README heading order"
 WIDTH = 100
 WIDTH_PROBLEM = f"a line above on: is {WIDTH} columns or wider"
@@ -483,13 +496,14 @@ def slices_commands(notes=SLICES_NOTES, heading="Slices"):
     return block
 
 
-def routerbench_limit_commands(notes=ROUTERBENCH_NOTES, install=LONGTAIL_INSTALL):
+def routerbench_limit_commands(notes=ROUTERBENCH_NOTES, install=LONGTAIL_INSTALL, heading=ROUTERBENCH_LIMIT_HEADING):
     """The lines of the one `bash` block of RouterBench's RESULTS.md `## Under a request limit` (v1.825, DESIGN 12.33),
     without its install line, the `evidence` extra's, which the `Install` step runs from v1.825 (row E28c); from v1.861
-    (row E29c) also of LLMRouterBench's (DESIGN 12.7), whose install line is the plain one."""
+    (row E29c) also of LLMRouterBench's (DESIGN 12.7), whose install line is the plain one, and from v1.868 (row E30c)
+    of RouterBench's `## While one model is down` (DESIGN 12.36)."""
     text = (ROOT / notes).read_text(encoding="utf-8")
-    assert text.count(f"\n## {ROUTERBENCH_LIMIT_HEADING}\n") == 1
-    section = text.split(f"\n## {ROUTERBENCH_LIMIT_HEADING}\n", 1)[1].split("\n## ", 1)[0]
+    assert text.count(f"\n## {heading}\n") == 1
+    section = text.split(f"\n## {heading}\n", 1)[1].split("\n## ", 1)[0]
     found = re.findall(r"```bash\n(.*?)```", section, re.S)
     assert len(found) == 1
     block = found[0].rstrip("\n").split("\n")
@@ -501,6 +515,12 @@ def llmrouterbench_limit_commands():
     """The lines of the one `bash` block of LLMRouterBench's RESULTS.md `## Under a request limit` (v1.861, DESIGN 12.7),
     without its install line, `python -m pip install -e .`, which the `Install` step's extra line covers."""
     return routerbench_limit_commands(LLMROUTERBENCH_NOTES, INSTALL)
+
+
+def outage_commands():
+    """The lines of the one `bash` block of RouterBench's RESULTS.md `## While one model is down` (v1.868, DESIGN
+    12.36), without its install line, the `evidence` extra's, which the `Install` step runs."""
+    return routerbench_limit_commands(ROUTERBENCH_NOTES, LONGTAIL_INSTALL, OUTAGE_HEADING)
 
 
 def cascade_commands():
@@ -523,8 +543,9 @@ def before_slices(run):
     one (v1.530), and the cascades blocks, the tau2-bench one (v1.544) with its per-domain line (v1.561) and the
     LiveCodeBench one (v1.559), which end them; from v1.825 (row E28c) also before the RouterBench rate-limit block,
     which comes directly before the slices, from v1.832 (row E28d) its two replay lines alone, and from v1.861 (row
-    E29c) before the LLMRouterBench one's two replay lines, which follow it."""
-    tail = (ROUTERBENCH_LIMIT_RUN + LLMROUTERBENCH_LIMIT_RUN + SLICES_LINES + LCB_SLICES_LINES + CASCADE_LINES
+    E29c) before the LLMRouterBench one's two replay lines, which follow it, and from v1.868 (row E30c) the
+    RouterBench outage block's two, which follow those."""
+    tail = (ROUTERBENCH_LIMIT_RUN + LLMROUTERBENCH_LIMIT_RUN + OUTAGE_RUN + SLICES_LINES + LCB_SLICES_LINES + CASCADE_LINES
             + DOMAIN_LINES + LCB_CASCADE_LINES)
     assert run[-len(tail):] == tail
     return run[:-len(tail)]
@@ -552,11 +573,12 @@ def regenerate_commands(text):
     LiveCodeBench one, from v1.544 (row ESC3e) the tau2-bench `## Cascades` block, from v1.561 (row ESC3s) the one
     line of its `## Cascades by domain` and from v1.559 (row ESC3i) the LiveCodeBench `## Cascades` block, run
     last, and from v1.825 (row E28c) the RouterBench `## Under a request limit` block between the Longtail-SWE and
-    slices ones, and from v1.861 (row E29c) the LLMRouterBench one after it. `readme_commands`
+    slices ones, and from v1.861 (row E29c) the LLMRouterBench one after it, and from v1.868 (row E30c) the
+    RouterBench `## While one model is down` block after that. `readme_commands`
     is the part
     the README evidence sentence speaks for (v1.464, row DOC39b, review iter-314 nit 6; again from v1.472)."""
     return run_once(expected_commands(text) + results_md_commands() + routerbench_limit_commands()
-                    + llmrouterbench_limit_commands() + slices_commands() + slices_commands(LCB_SLICES_NOTES) + cascade_commands() + domain_commands()
+                    + llmrouterbench_limit_commands() + outage_commands() + slices_commands() + slices_commands(LCB_SLICES_NOTES) + cascade_commands() + domain_commands()
                     + lcb_cascade_commands())
 
 
@@ -808,9 +830,10 @@ def test_the_hand_built_list_count_is_the_one_design_states():
     assert len(RUN_ONCE_CASES) == 12
 
 
-def test_regenerate_leaves_out_the_five_repeated_converter_lines():
+def test_regenerate_leaves_out_the_six_repeated_converter_lines():
     # named test_regenerate_leaves_out_the_three_repeated_converter_lines until v1.832 (row E28d), then
-    # ..._the_four_repeated_converter_lines until v1.861 (row E29c, review iter-768 nit 2)
+    # ..._the_four_repeated_converter_lines until v1.861 (row E29c, review iter-768 nit 2), then
+    # ..._the_five_repeated_converter_lines until v1.868 (row E30c)
     commands = expected_commands(readme())
     full = regenerate_commands(readme())
     run = before_slices(full)  # v1.525, v1.530, v1.544, v1.559, v1.561: the twelve slices lines and the seven cascade
@@ -818,7 +841,8 @@ def test_regenerate_leaves_out_the_five_repeated_converter_lines():
     assert slices_commands() == SLICES_LINES and slices_commands(LCB_SLICES_NOTES) == LCB_SLICES_LINES
     # v1.825: the RouterBench rate-limit lines before the slices, which before_slices takes off too, from v1.832 two
     # v1.861 (row E29c): and the LLMRouterBench one's two replay lines after them, so the step runs 82 lines, 80 before
-    assert cascade_commands() == CASCADE_LINES and lcb_cascade_commands() == LCB_CASCADE_LINES and len(full) == 82
+    # v1.868 (row E30c): and the RouterBench outage block's two after those, 84
+    assert cascade_commands() == CASCADE_LINES and lcb_cascade_commands() == LCB_CASCADE_LINES and len(full) == 84
     assert domain_commands() == DOMAIN_LINES  # v1.561
     assert len(commands) == 49 and len(run) == 59 and run[-12] == ledger_command()
     # v1.832 (row E28d): the fourth repeat is the 12.6 converter line, the `### RouterBench` block's first, which
@@ -834,6 +858,12 @@ def test_regenerate_leaves_out_the_five_repeated_converter_lines():
     assert other[0] == REPEATED and full.count(REPEATED) == 1 and commands.index(REPEATED) < len(commands) // 2
     assert full[len(run) + 2:len(run) + 4] == LLMROUTERBENCH_LIMIT_RUN
     assert len(other) == 3 and sum(full[len(run):].count(line) for line in set(other)) == 2
+    # v1.868 (row E30c): the sixth is the 12.6 converter line again, which opens the 12.36 block too, so of its 3 lines
+    # the step runs 2, directly after the 12.7 block's
+    outage = outage_commands()
+    assert outage[0] == ROUTERBENCH_LINES[0] and full.count(ROUTERBENCH_LINES[0]) == 1
+    assert full[len(run) + 4:len(run) + 6] == OUTAGE_RUN
+    assert len(outage) == 3 and sum(full[len(run):].count(line) for line in set(outage)) == 2
     assert run[-11:-7] == registry_commands() == REGISTRY_LINES  # v1.443
     # v1.472: the third repeat is the 12.23 converter line, which opens the 13.17 block too
     assert registry_delegation_commands() == REGISTRY_DELEGATION_LINES
@@ -973,6 +1003,12 @@ MUTANTS = {
         " evidence/routerbench/rate-limits.json ", 1),
     "an LLMRouterBench rate-limit line dropped": lambda t: with_lines(
         t, lambda ls: [line for line in ls if line.strip() != TIMED + LLMROUTERBENCH_LIMIT_LINES[1]]),
+    # v1.868 (row E30c): the RouterBench outage file, after LLMRouterBench's rate-limit one, and its replay line
+    "the compare step without the RouterBench outage file": lambda t: t.replace(
+        " evidence/llmrouterbench/rate-limits.json evidence/routerbench/outage.json ",
+        " evidence/llmrouterbench/rate-limits.json ", 1),
+    "a RouterBench outage line dropped": lambda t: with_lines(
+        t, lambda ls: [line for line in ls if line.strip() != TIMED + OUTAGE_LINES[1]]),
     # v1.832 (row E28d): the RouterBench results file, first in command order, and its evaluate line
     "the compare step without the RouterBench results file": lambda t: t.replace(
         " -- evidence/routerbench/results.json evidence/autobench-2026/results.json ",
@@ -1079,6 +1115,7 @@ REGENERATE_MUTANTS = {
     "a Longtail-SWE line dropped": [ORDER_PROBLEM],
     "a RouterBench rate-limit line dropped": [ORDER_PROBLEM],
     "an LLMRouterBench rate-limit line dropped": [ORDER_PROBLEM],  # v1.861 (row E29c)
+    "a RouterBench outage line dropped": [ORDER_PROBLEM],  # v1.868 (row E30c)
     "the slices converter line dropped": [ORDER_PROBLEM],
     "the LiveCodeBench slices converter line dropped": [ORDER_PROBLEM],
     "the cascade replay line dropped": [ORDER_PROBLEM],
@@ -1113,7 +1150,8 @@ TIME_LIMIT_MUTANTS = {
 
 
 def test_the_mutant_count_is_the_one_design_states():
-    assert len(MUTANTS) == 60  # v1.861 (row E29c): the LLMRouterBench rate-limit file and its replay line, 58 before;
+    assert len(MUTANTS) == 62  # v1.868 (row E30c): the RouterBench outage file and its replay line, 60 before;
+    # v1.861 (row E29c): the LLMRouterBench rate-limit file and its replay line, 58 before;
     # v1.843 (row T110): the stderr mutant, 57 before;
     # v1.842 (row CI40): the three timer mutants, 54 before;
     # v1.489: the Longtail-SWE Compare file, its converter line and the pyarrow pin;
@@ -1126,7 +1164,8 @@ def test_the_mutant_count_is_the_one_design_states():
     assert len(REPEAT_MUTANTS) == 2 and set(REPEAT_MUTANTS) <= set(MUTANTS)
     assert len(COMMENT_MUTANTS) == 2 and set(COMMENT_MUTANTS) <= set(MUTANTS)
     assert len(TIMER_MUTANTS) == 3 and set(TIMER_MUTANTS) <= set(MUTANTS)
-    assert len(REGENERATE_MUTANTS) == 16 and set(REGENERATE_MUTANTS) <= set(MUTANTS)  # v1.843 (row T110), 15 until v1.861
+    assert len(REGENERATE_MUTANTS) == 17 and set(REGENERATE_MUTANTS) <= set(MUTANTS)  # v1.843 (row T110), 15 until v1.861,
+    # 16 until v1.868 (row E30c)
     assert not set(REGENERATE_MUTANTS) & (set(TIMER_MUTANTS) | set(REPEAT_MUTANTS))
 
 
@@ -1331,6 +1370,7 @@ def test_a_time_limit_mutant_fails_on_the_check_it_names(name):
                                   "the compare step without the RouterBench rate-limit file",  # v1.825, row E28c
                                   "the compare step without the RouterBench results file",  # v1.832, row E28d
                                   "the compare step without the LLMRouterBench rate-limit file",  # v1.861, row E29c
+                                  "the compare step without the RouterBench outage file",  # v1.868, row E30c
                                   "the compare step without a slice file",  # v1.525, row STRAT3g
                                   "the compare step without the LiveCodeBench slice file",  # v1.530, row STRAT3i
                                   "the compare step without the cascades file",  # v1.544, row ESC3e
@@ -1471,10 +1511,11 @@ def test_the_workflow_reruns_the_ledger_handoff_line_after_the_readme_commands()
         "Regenerate is not the README commands in order"]
     design = DESIGN.read_text(encoding="utf-8")
     section = design.split("\n### 12.13 ", 1)[1].split("\n### ", 1)[0]
-    # the seventeen from v1.832 (row E28d), with the RouterBench results file; eighteen from v1.861 (row E29c)
-    assert f"each of {len(MUTANTS)} broken workflows fails the check, the eighteen `Compare` mutants" in section
+    # the seventeen from v1.832 (row E28d), with the RouterBench results file; eighteen from v1.861 (row E29c),
+    # nineteen from v1.868 (row E30c)
+    assert f"each of {len(MUTANTS)} broken workflows fails the check, the nineteen `Compare` mutants" in section
     assert "then (v1.397) the regenerate line of `evidence/ledger-handoff/RESULTS.md` (13.15)" in section
-    assert ("twenty-seven files from `evidence/routerbench/results.json` to "  # v1.832 (row E28d), v1.861 (row E29c)
+    assert ("twenty-eight files from `evidence/routerbench/results.json` to "  # v1.832 (row E28d), v1.861, v1.868
             "`evidence/livecodebench/cascades.json`") in section  # v1.544, v1.559, v1.561, v1.825
     # v1.401 (row CI21): the basis is the slowest run on main, whatever its lines; v1.407 (row CI22),
     # by its latest attempt.
@@ -1541,9 +1582,9 @@ def test_the_workflow_reruns_the_registry_pair_delegation_block_after_the_regist
                             "evidence/registry-pair-delegation/results.json evidence/longtail-swe/results.json"
                             + TAIL_COMPARE)
     assert (ROOT / "evidence" / "registry-pair-delegation" / "results.json").is_file()
-    at = -8 - len(SLICE_FILES)  # v1.525, v1.530, v1.544, v1.559, v1.561: the four AutoBench slice files, the
+    at = -9 - len(SLICE_FILES)  # v1.525, v1.530, v1.544, v1.559, v1.561: the four AutoBench slice files, the
     # LiveCodeBench one, the two cascades ones and the per-domain one follow it, and from v1.825 the RouterBench
-    # rate-limit one, and from v1.861 (row E29c) the LLMRouterBench one
+    # rate-limit one, and from v1.861 (row E29c) the LLMRouterBench one, and from v1.868 (row E30c) the outage one
     assert out_paths(regenerate_commands(readme()))[at] == "evidence/registry-pair-delegation/results.json"
     assert "evidence/registry-pair-delegation/results.json" not in out_paths(readme_commands(readme()))
     ci_text = CI.read_text(encoding="utf-8")
@@ -1553,7 +1594,9 @@ def test_the_workflow_reruns_the_registry_pair_delegation_block_after_the_regist
     section = design.split("\n### 12.13 ", 1)[1].split("\n### ", 1)[0]
     bullets = [line for line in section.split("\n")
                if line.startswith("- Registry-pair delegation is rerun (v1.472, row E25c): ")]
-    assert len(bullets) == 1 and "about 3 seconds" in bullets[0] and "row E25e" in bullets[0]
+    # `downloads nothing and takes about 3 seconds` until v1.868 (row E30c), which made 12.13's room
+    assert len(bullets) == 1 and "about 3 seconds" not in bullets[0] and "row E25e" in bullets[0]
+    assert "the script downloads nothing, and the 13.17 RESULTS.md download line says" in bullets[0]
     spec = design.split("\n### 13.17 ", 1)[1].split("\n## ", 1)[0].split("\n### ", 1)[0]
     workflow_bullets = [line for line in spec.split("\n") if line.startswith("- Workflow (v1.472, row E25c): ")]
     assert len(workflow_bullets) == 1
@@ -1587,12 +1630,12 @@ def test_the_workflow_installs_pyarrow_and_reruns_the_longtail_swe_block_before_
     compare = text.split("      - name: Compare\n", 1)[1].split("\n", 1)[0]
     assert compare.endswith(" evidence/registry-pair-delegation/results.json evidence/longtail-swe/results.json"
                             + TAIL_COMPARE)
-    assert compare.count(" evidence/") == 16 + 1 + len(SLICE_FILES) + 4 + 1 + 1  # v1.559, v1.561: the LiveCodeBench
+    assert compare.count(" evidence/") == 16 + 1 + len(SLICE_FILES) + 4 + 1 + 1 + 1  # v1.559, v1.561: the LiveCodeBench
     # cascades and the per-domain file; v1.825: the RouterBench rate-limit file; v1.832: the RouterBench results file;
-    # v1.861 (row E29c): the LLMRouterBench rate-limit file
+    # v1.861 (row E29c): the LLMRouterBench rate-limit file; v1.868 (row E30c): the RouterBench outage file
     assert (ROOT / "evidence" / "longtail-swe" / "results.json").is_file()
-    # v1.861 (row E29c): `-7`, the LLMRouterBench rate-limit file after RouterBench's
-    assert out_paths(regenerate_commands(readme()))[-7 - len(SLICE_FILES)] == "evidence/longtail-swe/results.json"
+    # v1.861 (row E29c): `-7`, the LLMRouterBench rate-limit file after RouterBench's; v1.868 (row E30c): `-8`
+    assert out_paths(regenerate_commands(readme()))[-8 - len(SLICE_FILES)] == "evidence/longtail-swe/results.json"
     assert "evidence/longtail-swe/results.json" not in out_paths(readme_commands(readme()))
     assert len(out_paths(readme_commands(readme()))) == 15  # 14 until v1.832 (row E28d)
     ci_text = CI.read_text(encoding="utf-8")
@@ -1634,15 +1677,19 @@ def test_the_workflow_installs_the_evidence_extra_and_reruns_the_routerbench_rat
     assert run[at:at + 2] == ROUTERBENCH_LIMIT_RUN and run[at - 1] == LONGTAIL_LINES[-1]
     # v1.861 (row E29c): LLMRouterBench's two replay lines come between it and the slices, `run[at + 2]` the slices'
     # first until then
-    assert run[at + 2:at + 4] == LLMROUTERBENCH_LIMIT_RUN and run[at + 4] == SLICES_LINES[0]
+    # v1.868 (row E30c): the RouterBench outage block's two after them, `run[at + 4]` the slices' first until then
+    assert run[at + 2:at + 4] == LLMROUTERBENCH_LIMIT_RUN and run[at + 4:at + 6] == OUTAGE_RUN
+    assert run[at + 6] == SLICES_LINES[0]
     assert all(run.count(line) == 1 for line in ROUTERBENCH_LIMIT_LINES)
     assert run.index(ROUTERBENCH_LIMIT_LINES[0]) == 0  # v1.832: the `### RouterBench` block's first line
     assert before_slices(run)[-4:] == LONGTAIL_LINES
     compare = text.split("      - name: Compare\n", 1)[1].split("\n", 1)[0]
-    # v1.861 (row E29c): LLMRouterBench's file between it and the slices, 27 files
+    # v1.861 (row E29c): LLMRouterBench's file between it and the slices, 27 files; v1.868 (row E30c): the outage
+    # file after that, 28
     assert (" evidence/longtail-swe/results.json evidence/routerbench/rate-limits.json "
-            "evidence/llmrouterbench/rate-limits.json evidence/autobench-2026/slices-difficulty.json ") in compare
-    assert compare.count(" evidence/") == 27
+            "evidence/llmrouterbench/rate-limits.json evidence/routerbench/outage.json "
+            "evidence/autobench-2026/slices-difficulty.json ") in compare
+    assert compare.count(" evidence/") == 28
     assert ROUTERBENCH_LIMIT_FILE not in out_paths(readme_commands(readme()))
     assert len(out_paths(readme_commands(readme()))) == 15  # 14 until v1.832 (row E28d), which adds RouterBench's
     ci_text = CI.read_text(encoding="utf-8")
@@ -1654,13 +1701,16 @@ def test_the_workflow_installs_the_evidence_extra_and_reruns_the_routerbench_rat
     design = DESIGN.read_text(encoding="utf-8")
     heading = [line for line in design.split("\n") if line.startswith("### 12.13 ")]
     assert len(heading) == 1 and heading[0].endswith("; tau2-bench cascades by domain v1.561; RouterBench rate limits "
-                                                     "v1.825; RouterBench v1.832; LLMRouterBench rate limits v1.861)")
+                                                     "v1.825; RouterBench v1.832; LLMRouterBench rate limits v1.861; "
+                                                     "RouterBench outage v1.868)")
     section = design.split("\n### 12.13 ", 1)[1].split("\n### ", 1)[0]
     bullets = [line for line in section.split("\n")
                if line.startswith("- RouterBench rate limits are rerun (v1.825, row E28c): ")]
     assert len(bullets) == 1
-    for phrase in ("`Regenerate` runs the 12.33 block's lines after the Longtail-SWE ones, about 40 seconds on "
-                   "Python 3.12, from v1.832 its two replay lines alone, as its converter line is the "
+    # `about 40 seconds on Python 3.12, ` after `the Longtail-SWE ones, ` until v1.868 (row E30c), which made 12.13's room
+    assert "40 seconds" not in bullets[0]
+    for phrase in ("`Regenerate` runs the 12.33 block's lines after the Longtail-SWE ones, "
+                   "from v1.832 its two replay lines alone, as its converter line is the "
                    "`### RouterBench` one, which the 12.34 rule leaves out (row E28d)",
                    "the 12.33 RESULTS.md line before the block says the workflow reruns it"):
         assert phrase in bullets[0], phrase
@@ -1669,7 +1719,8 @@ def test_the_workflow_installs_the_evidence_extra_and_reruns_the_routerbench_rat
     # v1.861 (row E29c): LLMRouterBench's block between it and the slices
     assert ("then (v1.825) that of `## Under a request limit` of `evidence/routerbench/RESULTS.md` (12.33) without its "
             "install line or (v1.832) the line the 12.34 rule leaves out, then (v1.861) that of "
-            "`evidence/llmrouterbench/RESULTS.md` (12.7) likewise, then (v1.525)") in section
+            "`evidence/llmrouterbench/RESULTS.md` (12.7) likewise, then (v1.868) the 12.36 block likewise, then "
+            "(v1.525)") in section  # v1.868 (row E30c): the outage block after LLMRouterBench's
     assert ("`Install` (`python -m pip install -e \".[evidence]\"`, from v1.825 the 12.26 and 12.33 blocks' install "
             "line, ") in section
     # the downloads: the v1.559 total and the 12.6 pickle (v1.825), each source's pinned size
@@ -1710,18 +1761,18 @@ def test_the_changelog_holds_v1_825_and_its_clause_left_the_status_line():
     # one further from the end from v1.841 (row T109), whose CHANGELOG line ends the file
     # one further from the end from v1.842 (row CI40), whose CHANGELOG line ends the file
     # one further from the end from v1.843 (row T110), whose CHANGELOG line ends the file
-    last = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")[-43]
+    last = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")[-44]
     assert last.startswith("- v1.825 (2026-12-05): CI, spec, code, docs and tests (12.6, 12.7, 12.13, row E28c). "
                            "The `evidence` workflow installs the `evidence` extra, runs RouterBench's ")
     assert last.endswith(" and the `### RouterBench` block stays out (row E28d). No package module, README byte or "
                          "results file changes.")
     assert "11.6 and 24.9 s on Python 3.12" in last and len(last.encode("utf-8")) <= 600
     status = next(x for x in DESIGN.read_text(encoding="utf-8").split("\n") if x.startswith("Status: "))
-    assert status.startswith("Status: v1.867, 2026-12-08 (v1.867, ")
+    assert status.startswith("Status: v1.868, 2026-12-08 (v1.868, ")
     # from v1.829 (row DOC69c) v1.825's clause ended the line; from v1.830 (row T102), whose clause leads, it has left
     # the line and v1.826's ends it
     assert "; v1.825, " not in status and "and the RouterBench `fetch` retries (row E28c)" not in status
-    assert status.endswith("(row E30a); earlier versions are in CHANGELOG.md)")
+    assert status.endswith("(row T124); earlier versions are in CHANGELOG.md)")
     assert status.count("; v1.") == 4 and "; v1.820, " not in status and "; v1.821, " not in status
 
 
@@ -1737,13 +1788,15 @@ def test_the_workflow_reruns_the_autobench_slices_block_before_the_livecodebench
     # v1.561: the cascade lines follow the LiveCodeBench ones
     # v1.825 (row E28c): the RouterBench rate-limit block comes between the Longtail-SWE one and the slices
     # v1.861 (row E29c): the LLMRouterBench one after it, so its `--table` line is the one before the slices
-    assert run[-9 - lcb:-lcb] == SLICES_LINES and run[-10 - lcb] == LLMROUTERBENCH_LIMIT_LINES[-1]
+    # v1.868 (row E30c): the RouterBench outage block after that, so its `--table` line is the one before the slices
+    assert run[-9 - lcb:-lcb] == SLICES_LINES and run[-10 - lcb] == OUTAGE_LINES[-1]
     assert all(run.count(line) == 1 for line in SLICES_LINES)
     assert regenerate_commands(readme())[-9 - lcb:-lcb] == SLICES_LINES
     compare = text.split("      - name: Compare\n", 1)[1].split("\n", 1)[0]
     assert compare.endswith(" evidence/longtail-swe/results.json" + TAIL_COMPARE)
-    # v1.825 (row E28c): the RouterBench rate-limit file too; v1.861 (row E29c): the LLMRouterBench one
-    assert compare.count(" evidence/") == 27
+    # v1.825 (row E28c): the RouterBench rate-limit file too; v1.861 (row E29c): the LLMRouterBench one; v1.868 (row
+    # E30c): the RouterBench outage one
+    assert compare.count(" evidence/") == 28
     assert all((ROOT / path).is_file() for path in SLICE_FILES)
     assert out_paths(regenerate_commands(readme()))[-8:-4] == SLICE_FILES
     assert not set(SLICE_FILES) & set(out_paths(readme_commands(readme())))
@@ -1790,8 +1843,9 @@ def test_the_workflow_reruns_the_livecodebench_slices_block_before_the_cascades_
     assert regenerate_commands(readme())[-3 - tail:-tail] == LCB_SLICES_LINES
     compare = text.split("      - name: Compare\n", 1)[1].split("\n", 1)[0]
     assert compare.endswith(SLICES_COMPARE + f" {LCB_SLICE_FILE} {CASCADE_FILE} {DOMAIN_FILE} {LCB_CASCADE_FILE}")
-    # v1.825 (row E28c): the RouterBench rate-limit file too; v1.861 (row E29c): the LLMRouterBench one
-    assert compare.count(" evidence/") == 27
+    # v1.825 (row E28c): the RouterBench rate-limit file too; v1.861 (row E29c): the LLMRouterBench one; v1.868 (row
+    # E30c): the RouterBench outage one
+    assert compare.count(" evidence/") == 28
     assert (ROOT / LCB_SLICE_FILE).is_file()
     assert out_paths(regenerate_commands(readme()))[-4] == LCB_SLICE_FILE
     assert LCB_SLICE_FILE not in out_paths(readme_commands(readme()))
@@ -1829,8 +1883,9 @@ def test_the_workflow_reruns_the_tau2_cascades_block_before_the_livecodebench_on
     assert regenerate_commands(readme())[-3 - tail:-tail] == CASCADE_LINES
     compare = text.split("      - name: Compare\n", 1)[1].split("\n", 1)[0]
     assert compare.endswith(TAIL_COMPARE) and compare.endswith(f" {CASCADE_FILE} {DOMAIN_FILE} {LCB_CASCADE_FILE}")
-    # v1.825 (row E28c): the RouterBench rate-limit file too; v1.861 (row E29c): the LLMRouterBench one
-    assert compare.count(" evidence/") == 27
+    # v1.825 (row E28c): the RouterBench rate-limit file too; v1.861 (row E29c): the LLMRouterBench one; v1.868 (row
+    # E30c): the RouterBench outage one
+    assert compare.count(" evidence/") == 28
     assert (ROOT / CASCADE_FILE).is_file()
     assert out_paths(regenerate_commands(readme()))[-3] == CASCADE_FILE
     assert CASCADE_FILE not in out_paths(readme_commands(readme()))
@@ -1843,8 +1898,9 @@ def test_the_workflow_reruns_the_tau2_cascades_block_before_the_livecodebench_on
     # The top comment names the section, on lines under 100 columns (the RouterBench bullet of 12.13).
     # v1.825 (row E28c): the RouterBench rate-limit section ends the list; v1.861 (row E29c): with LLMRouterBench's
     assert ("the Cascades and Cascades by domain sections of evidence/tau2-bench/RESULTS.md, the Cascades section "
-            "of evidence/livecodebench/RESULTS.md and the Under a request limit sections of "
-            "evidence/routerbench/RESULTS.md and evidence/llmrouterbench/RESULTS.md, which") in " ".join(  # v1.561
+            "of evidence/livecodebench/RESULTS.md, the Under a request limit sections of "
+            "evidence/routerbench/RESULTS.md and evidence/llmrouterbench/RESULTS.md and the While one model is "
+            "down section of evidence/routerbench/RESULTS.md, which") in " ".join(  # v1.561
         line[2:] for line in text.split("\non:\n", 1)[0].split("\n") if line.startswith("# "))
     design = DESIGN.read_text(encoding="utf-8")
     section = design.split("\n### 12.13 ", 1)[1].split("\n### ", 1)[0]
@@ -1888,7 +1944,7 @@ def test_the_workflow_reruns_the_livecodebench_cascades_block_last():
     assert run.count("python evidence/livecodebench/convert.py --out livecodebench-matrix.jsonl") == 1
     assert regenerate_commands(readme())[-3:] == LCB_CASCADE_LINES
     compare = text.split("      - name: Compare\n", 1)[1].split("\n", 1)[0]
-    assert compare.endswith(TAIL_COMPARE) and compare.endswith(f" {LCB_CASCADE_FILE}") and compare.count(" evidence/") == 27
+    assert compare.endswith(TAIL_COMPARE) and compare.endswith(f" {LCB_CASCADE_FILE}") and compare.count(" evidence/") == 28  # 27 until v1.868
     assert (ROOT / LCB_CASCADE_FILE).is_file()
     assert out_paths(regenerate_commands(readme()))[-1] == LCB_CASCADE_FILE
     assert LCB_CASCADE_FILE not in out_paths(readme_commands(readme()))
@@ -1966,7 +2022,7 @@ def test_the_workflow_reruns_the_tau2_domain_line_between_the_cascades_blocks():
     assert regenerate_commands(readme())[-1 - tail:-tail] == DOMAIN_LINES
     compare = text.split("      - name: Compare\n", 1)[1].split("\n", 1)[0]
     # v1.825 (row E28c): the RouterBench rate-limit file too; v1.861 (row E29c): the LLMRouterBench one
-    assert compare.endswith(f" {CASCADE_FILE} {DOMAIN_FILE} {LCB_CASCADE_FILE}") and compare.count(" evidence/") == 27
+    assert compare.endswith(f" {CASCADE_FILE} {DOMAIN_FILE} {LCB_CASCADE_FILE}") and compare.count(" evidence/") == 28  # 27 until v1.868
     assert compare.split().count(DOMAIN_FILE) == 1
     assert (ROOT / DOMAIN_FILE).is_file()
     assert out_paths(regenerate_commands(readme()))[-2] == DOMAIN_FILE
@@ -1990,13 +2046,15 @@ def test_the_workflow_reruns_the_tau2_domain_line_between_the_cascades_blocks():
     comment = " ".join(line[2:] for line in text.split("\non:\n", 1)[0].split("\n") if line.startswith("# "))
     # v1.825 (row E28c): the RouterBench rate-limit section ends the list; v1.861 (row E29c): with LLMRouterBench's
     assert ("the Cascades and Cascades by domain sections of evidence/tau2-bench/RESULTS.md, the Cascades section "
-            "of evidence/livecodebench/RESULTS.md and the Under a request limit sections of "
-            "evidence/routerbench/RESULTS.md and evidence/llmrouterbench/RESULTS.md, which") in comment
+            "of evidence/livecodebench/RESULTS.md, the Under a request limit sections of "
+            "evidence/routerbench/RESULTS.md and evidence/llmrouterbench/RESULTS.md and the While one model is "
+            "down section of evidence/routerbench/RESULTS.md, which") in comment
     design = DESIGN.read_text(encoding="utf-8")
     heading = [line for line in design.splitlines() if line.startswith("### 12.13 ")]
     # v1.825 (row E28c): the RouterBench rate limits follow it
     assert len(heading) == 1 and heading[0].endswith("; tau2-bench cascades by domain v1.561; RouterBench rate limits "
-                                                     "v1.825; RouterBench v1.832; LLMRouterBench rate limits v1.861)")
+                                                     "v1.825; RouterBench v1.832; LLMRouterBench rate limits v1.861; "
+                                                     "RouterBench outage v1.868)")
     section = design.split("\n### 12.13 ", 1)[1].split("\n### ", 1)[0]
     bullets = [line for line in section.split("\n")
                if line.startswith("- tau2-bench cascades by domain are rerun (v1.561, row ESC3s): ")]
@@ -2280,17 +2338,18 @@ def test_the_workflow_reruns_the_routerbench_readme_block_first_and_compares_its
         "Regenerate is not the README commands in order"]  # its evaluate line dropped, the timer line first (v1.842)
     design = DESIGN.read_text(encoding="utf-8").split("\n### 12.13 ", 1)[1].split("\n### ", 1)[0]
     [bullet] = [x for x in design.split("\n") if x.startswith("- RouterBench is rerun (v1.832, row E28d; ")]
-    for phrase in ("left out to v1.831, as its source is a 99,567,659-byte pickle, the 12.6 `SIZE`, that needs pandas, "
-                   "and its evaluate step took about 70 seconds)",
-                   "on Python 3.12.7 with pandas 2.3.3, numpy 2.5.5 and the pickle cached, the converter, evaluate and "
-                   "results lines of its README block took 1.22, 10.84 and 0.07 seconds and rebuilt `results.json` "
-                   "byte for byte",
+    # v1.868 (row E30c): the pre-v1.832 reason (`that needs pandas, and its evaluate step took about 70 seconds`) and
+    # the v1.832 local seconds (1.22, 10.84 and 0.07 on Python 3.12.7) left the bullet for 12.13's room
+    assert "70 seconds" not in bullet and "10.84" not in bullet and "Python 3.12.7" not in bullet
+    for phrase in ("(v1.832, row E28d; left out to v1.831): its source is a 99,567,659-byte pickle, the 12.6 "
+                   "`SIZE`, which from v1.825 the job downloads, checks and unpickles for the 12.33 block with "
+                   "the pandas `Install` adds. That block alone",
                    "the 12.33 block's converter line, the same line, is the one the 12.34 rule leaves out",
                    "names the eleven subsections whose commands it reruns and gives no reason for leaving one out",
                    "then the eleven names in README heading order"):
         assert phrase in bullet, phrase
     assert f"a {routerbench_size():,}-byte pickle" in bullet
-    assert "RouterBench stays out" not in design and "twenty-seven results files of the `Compare` step" in design  # v1.861
+    assert "RouterBench stays out" not in design and "twenty-eight results files of the `Compare` step" in design  # v1.861, v1.868
     # DESIGN 12.8's README bullet: the sentence names RouterBench among the reruns and gives no reason
     evidence_spec = DESIGN.read_text(encoding="utf-8").split("\n### 12.8 ", 1)[1].split("\n### ", 1)[0]
     assert evidence_spec.count("names the subsections the workflow reruns, RouterBench too from v1.832 (row E28d), "
@@ -2300,15 +2359,16 @@ def test_the_workflow_reruns_the_routerbench_readme_block_first_and_compares_its
     ledger = DESIGN.read_text(encoding="utf-8").split("\n### 13.15 ", 1)[1].split("\n### ", 1)[0]
     assert "the top comment names that RESULTS.md after the README subsections, " in ledger
     assert "after the ten subsections" not in ledger
-    assert "in command order, twenty-seven files from `evidence/routerbench/results.json` to " in design  # v1.861
+    assert "in command order, twenty-eight files from `evidence/routerbench/results.json` to " in design  # v1.868
     assert "with a test that the README holds those eleven `### ` headings in that order" in design
-    # eighteen from v1.861 (row E29c)
-    assert "the eighteen `Compare` mutants (" in design and "or the RouterBench (v1.832), LLMRouterBench," in design
+    # eighteen from v1.861 (row E29c), nineteen from v1.868 (row E30c)
+    assert "the nineteen `Compare` mutants (" in design and "or the RouterBench (v1.832), LLMRouterBench," in design
     rule = DESIGN.read_text(encoding="utf-8").split("\n### 12.34 ", 1)[1].split("\n### ", 1)[0]
-    # from v1.861 (row E29c) the 12.7 block's count follows
+    # from v1.861 (row E29c) the 12.7 block's count follows, and from v1.868 (row E30c) the 12.36 block's
     assert ("so the README holds 49 rerun commands and `Regenerate` runs 47 of them, of the 13 lines it takes from "
-            "`## Regenerate` blocks, 12, and of the 3 of the 12.33 block, 2, and of the 3 of the 12.7 block, 2.") in rule
-    assert len(expected_commands(readme())) == 49 and len(run) == len(regenerate_commands(readme())) == 82  # 80 to v1.860
+            "`## Regenerate` blocks, 12, and of the 3 of the 12.33 block, 2, of the 3 of the 12.7 block, 2, and of the "
+            "3 of the 12.36 block, 2.") in rule
+    assert len(expected_commands(readme())) == 49 and len(run) == len(regenerate_commands(readme())) == 84  # 82 to v1.867
     notes = (ROOT / ROUTERBENCH_NOTES).read_text(encoding="utf-8")
     assert notes.count("The evaluate step takes about 11 seconds on one laptop core and its output is about 2.7 MB,") == 1
     assert "70 seconds" not in notes
@@ -2330,7 +2390,7 @@ def test_the_changelog_holds_v1_832_and_its_clause_left_the_status_line():
     # one further from the end from v1.841 (row T109), whose CHANGELOG line ends the file
     # one further from the end from v1.842 (row CI40), whose CHANGELOG line ends the file
     # one further from the end from v1.843 (row T110), whose CHANGELOG line ends the file
-    last = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")[-36]
+    last = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")[-37]
     assert last.startswith("- v1.832 (2026-12-06): CI, docs and tests (12.8, 12.13, 12.33, 12.34, 13.15, row E28d). ")
     assert ("The `evidence` workflow reruns README's `### RouterBench` block first, whose evaluate step took 10.84 s on "
             "Python 3.12, and `Compare` adds `evidence/routerbench/results.json`, 26 files; ") in last
@@ -2338,7 +2398,7 @@ def test_the_changelog_holds_v1_832_and_its_clause_left_the_status_line():
     assert last.endswith(" No package module or results file changes.")
     assert len(last.encode("utf-8")) <= 600 and last.isascii()
     status = next(x for x in DESIGN.read_text(encoding="utf-8").split("\n") if x.startswith("Status: "))
-    assert status.startswith("Status: v1.867, 2026-12-08 (v1.867, ")
+    assert status.startswith("Status: v1.868, 2026-12-08 (v1.868, ")
     # its clause ended the line from v1.836 (row HEALTH1a) and left it at v1.837 (row T107), so v1.833's ended it;
     # from v1.838 (row T108), whose clause pushed v1.833's off, v1.834's ended it; from v1.839 (row HEALTH1b), whose
     # clause pushed v1.834's off, v1.835's ended it; from v1.840 (row HEALTH1c), whose clause pushed v1.835's off,
@@ -2366,8 +2426,9 @@ def test_the_changelog_holds_v1_832_and_its_clause_left_the_status_line():
     # from v1.865 (row DOC75), whose clause pushed v1.860's off, v1.861's ends it
     # from v1.866 (row T125), whose clause pushed v1.861's off, v1.862's ends it
     # from v1.867 (row E30b), whose clause pushed v1.862's off, v1.863's ends it
-    assert status.endswith("for the middle half, with and without the health rule "
-                           "(row E30a); earlier versions are in CHANGELOG.md)")
+    # from v1.868 (row E30c), whose clause pushed v1.863's off, v1.864's ends it
+    assert status.endswith("and its tests count success and cost by hand "
+                           "(row T124); earlier versions are in CHANGELOG.md)")
     assert status.count("; v1.") == 4 and "; v1.827, " not in status and "; v1.828, " not in status
 
 
@@ -2405,7 +2466,7 @@ def test_every_regenerate_command_runs_through_the_timer():
     text = workflow_text()
     lines = [line.strip() for line in regenerate_lines(text)[1]]
     commands = regenerate_commands(readme())
-    assert lines[0] == TIMER and len(lines) == len(commands) + 1 == 83  # 81 until v1.861 (row E29c)
+    assert lines[0] == TIMER and len(lines) == len(commands) + 1 == 85  # 81 until v1.861 (row E29c), 83 until v1.868
     assert all(line.startswith(TIMED) and not line[len(TIMED):].startswith(TIMED) for line in lines[1:])
     assert [line[len(TIMED):] for line in lines[1:]] == commands == run_commands(text)
     # the name is the timer's and its commands' alone: no other step and no comment names it
@@ -2454,25 +2515,25 @@ def test_design_12_13_states_the_timer_in_a_bullet_after_the_steps_one():
         "seconds (v1.843, row T110). A slice adding `Regenerate` lines states their seconds from it")
     assert section[at + 2].startswith("- RouterBench is rerun (v1.832, row E28d; ")
     [tests] = [line for line in section if line.startswith("- Tests, in `tests/test_evidence_workflow.py` ")]
-    # eighteen from v1.861 (row E29c)
-    assert f"and each of {len(MUTANTS)} broken workflows fails the check, the eighteen `Compare` mutants" in tests
+    # eighteen from v1.861 (row E29c), nineteen from v1.868 (row E30c)
+    assert f"and each of {len(MUTANTS)} broken workflows fails the check, the nineteen `Compare` mutants" in tests
     assert "timed" not in tests and "timer" not in tests
 
 def test_the_changelog_holds_v1_842_and_its_clause_comes_second_in_the_status_line():
     # named test_the_changelog_ends_with_v1_842_and_the_status_line_leads_with_it until v1.843 (row T110), whose
     # CHANGELOG line ends the file and whose clause leads the Status line
     changelog = CHANGELOG.read_text(encoding="utf-8").splitlines()
-    assert changelog[-26].startswith("- v1.842 (2026-12-06): CI, docs and tests (12.13, row CI40). The `evidence` "
+    assert changelog[-27].startswith("- v1.842 (2026-12-06): CI, docs and tests (12.13, row CI40). The `evidence` "
                                     "workflow's `Regenerate` step opens with a bash function `timed` and runs each "
                                     "command through it, which prints `seconds: <s> <command>` to the step's log ")
-    assert changelog[-26].endswith(" `Compare`, the commands and every results file are unchanged.")
-    assert changelog[-26].isascii() and len(changelog[-26].encode("utf-8")) <= 600
+    assert changelog[-27].endswith(" `Compare`, the commands and every results file are unchanged.")
+    assert changelog[-27].isascii() and len(changelog[-27].encode("utf-8")) <= 600
     assert sum(line.startswith("- v1.842 ") for line in changelog) == 1
     status = next(line for line in DESIGN.read_text(encoding="utf-8").splitlines() if line.startswith("Status: "))
-    assert status.startswith("Status: v1.867, 2026-12-08 (v1.867, ")
+    assert status.startswith("Status: v1.868, 2026-12-08 (v1.868, ")
     # its clause ended the line from v1.846 (row CI25) and leaves it from v1.847 (row T112)
     assert "; v1.842, " not in status and "runs through `timed`, which prints its seconds" not in status
-    assert status.endswith("(row E30a); earlier versions are in CHANGELOG.md)") and status.count("; v1.") == 4
+    assert status.endswith("(row T124); earlier versions are in CHANGELOG.md)") and status.count("; v1.") == 4
     assert "; v1.837, " not in status and status.isascii()
 
 
@@ -2534,18 +2595,18 @@ def test_the_changelog_holds_v1_843_and_its_clause_leaves_the_status_line():
     # CHANGELOG line follows it and whose Status clause leads, then test_the_changelog_holds_v1_843_and_the_status_
     # line_keeps_its_clause until v1.848 (row T113), whose clause pushes v1.843's off the line
     changelog = CHANGELOG.read_text(encoding="utf-8").splitlines()
-    assert changelog[-25].startswith("- v1.843 (2026-12-06): docs and tests (12.13, row T110, review iter-747 "
+    assert changelog[-26].startswith("- v1.843 (2026-12-06): docs and tests (12.13, row T110, review iter-747 "
                                     "should-fix 1 and 2, nits 1 and 2). No `Regenerate` line may hold `2>`, `&>` or "
                                     "`>&`, ")
-    assert changelog[-25].endswith("; 12.13 drops a LiveCodeBench cascades clause that DESIGN 7 states. The workflow is "
+    assert changelog[-26].endswith("; 12.13 drops a LiveCodeBench cascades clause that DESIGN 7 states. The workflow is "
                                   "unchanged.")
-    assert changelog[-25].isascii() and len(changelog[-25].encode("utf-8")) <= 600
+    assert changelog[-26].isascii() and len(changelog[-26].encode("utf-8")) <= 600
     assert sum(line.startswith("- v1.843 ") for line in changelog) == 1
     status = next(line for line in DESIGN.read_text(encoding="utf-8").splitlines() if line.startswith("Status: "))
-    assert status.startswith("Status: v1.867, 2026-12-08 (v1.867, ")
+    assert status.startswith("Status: v1.868, 2026-12-08 (v1.868, ")
     # its clause ended the line from v1.847 (row T112) and leaves it from v1.848 (row T113)
     assert "; v1.843, " not in status and "no `Regenerate` line holds a stderr redirect" not in status
-    assert status.endswith("(row E30a); earlier versions are in CHANGELOG.md)") and status.count("; v1.") == 4
+    assert status.endswith("(row T124); earlier versions are in CHANGELOG.md)") and status.count("; v1.") == 4
     assert "; v1.838, " not in status and status.isascii()
 
 
@@ -2556,7 +2617,7 @@ def test_the_changelog_holds_v1_847_and_its_clause_left_the_status_line():
     # then ..._comes_third_in_the_status_line until v1.850 (row DOC70), then ..._comes_fourth_in_the_status_line until
     # v1.851 (row T115), then ..._comes_fifth_in_the_status_line until v1.852 (row T116), whose clause pushed it off
     changelog = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")
-    last = changelog[-21]
+    last = changelog[-22]
     # review iter-753 nit 6: the clause on the runs it leaves out, and one line of this version
     assert "and the 904 s run 45259864392, whose longest log gap was 240 s, and that 120 minutes ends none;" in last
     assert sum(line.startswith("- v1.847 ") for line in changelog) == 1
@@ -2569,7 +2630,7 @@ def test_the_changelog_holds_v1_847_and_its_clause_left_the_status_line():
                          "and the job is unchanged.")
     assert last.isascii() and len(last.encode("utf-8")) <= 600
     status = next(line for line in DESIGN.read_text(encoding="utf-8").splitlines() if line.startswith("Status: "))
-    assert status.startswith("Status: v1.867, 2026-12-08 (v1.867, ")
+    assert status.startswith("Status: v1.868, 2026-12-08 (v1.868, ")
     # from v1.851 (row T115) its clause ended the Status line, v1.846's having left it; from v1.852 (row T116) it has
     # left it too, and v1.848's ends it; from v1.853 (row T117) v1.849's, and from v1.854 (row E28f) v1.850's, and
     # from v1.855 (row T119) v1.851's, and from v1.856 (row T120) v1.852's
@@ -2584,7 +2645,7 @@ def test_the_changelog_holds_v1_847_and_its_clause_left_the_status_line():
     # from v1.864 (row T124) v1.859's clause has left the line too, and v1.860's ends it
     # from v1.865 (row DOC75) v1.860's clause has left the line too, and v1.861's ends it
     # from v1.866 (row T125) v1.861's clause has left the line too, and v1.862's ends it
-    assert status.endswith("with and without the health rule (row E30a); earlier versions are in "
+    assert status.endswith("and its tests count success and cost by hand (row T124); earlier versions are in "
                            "CHANGELOG.md)")
     assert status.count("; v1.") == 4 and status.isascii()
 
@@ -2597,7 +2658,7 @@ def test_the_changelog_holds_v1_848_and_its_clause_left_the_status_line():
     # v1.851 (row T115), then ..._comes_fourth_in_the_status_line until v1.852 (row T116), then
     # ..._comes_fifth_in_the_status_line until v1.853 (row T117), whose clause pushed it off
     changelog = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")
-    last = changelog[-20]
+    last = changelog[-21]
     assert last.startswith("- v1.848 (2026-12-07): docs and tests (12.13, row T113, review iter-753 should-fix 1 and "
                            "2, nits 1 to 6). v1.847 cut from 12.13 ")
     for cut in ("the header-order and `workflow_dispatch` asides,", "the basis run's job and step seconds (705 and 680),",
@@ -2610,7 +2671,7 @@ def test_the_changelog_holds_v1_848_and_its_clause_left_the_status_line():
     assert last.isascii() and len(last.encode("utf-8")) <= 600
     assert sum(line.startswith("- v1.848 ") for line in changelog) == 1
     status = next(line for line in DESIGN.read_text(encoding="utf-8").splitlines() if line.startswith("Status: "))
-    assert status.startswith("Status: v1.867, 2026-12-08 (v1.867, ")
+    assert status.startswith("Status: v1.868, 2026-12-08 (v1.868, ")
     # from v1.852 (row T116) its clause ended the Status line, v1.847's having left it; from v1.853 (row T117) it has
     # left it too, and v1.849's ends it; from v1.854 (row E28f) v1.850's, and from v1.855 (row T119) v1.851's, and
     # from v1.856 (row T120) v1.852's
@@ -2625,7 +2686,7 @@ def test_the_changelog_holds_v1_848_and_its_clause_left_the_status_line():
     # from v1.864 (row T124) v1.859's clause has left the line too, and v1.860's ends it
     # from v1.865 (row DOC75) v1.860's clause has left the line too, and v1.861's ends it
     # from v1.866 (row T125) v1.861's clause has left the line too, and v1.862's ends it
-    assert status.endswith("with and without the health rule (row E30a); earlier versions are in "
+    assert status.endswith("and its tests count success and cost by hand (row T124); earlier versions are in "
                            "CHANGELOG.md)")
     assert status.count("; v1.") == 4 and status.isascii()
 
@@ -2637,7 +2698,7 @@ def test_the_changelog_holds_v1_849_and_its_clause_left_the_status_line():
     # ..._comes_third_in_the_status_line until v1.852 (row T116), then ..._comes_fourth_in_the_status_line until
     # v1.853 (row T117), then ..._comes_fifth_in_the_status_line until v1.854 (row E28f), whose clause pushed it off
     changelog = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")
-    last = changelog[-19]
+    last = changelog[-20]
     assert last.startswith("- v1.849 (2026-12-07): docs and tests (12.13, row T114, review iter-754 nits 1 to 3). "
                            "12.13 says a server sending a few bytes a minute `keeps the attempt open`, ")
     for words in ("a timed-out attempt has waited `at least` 60 seconds,",
@@ -2648,7 +2709,7 @@ def test_the_changelog_holds_v1_849_and_its_clause_left_the_status_line():
     assert last.isascii() and len(last.encode("utf-8")) <= 600
     assert sum(line.startswith("- v1.849 ") for line in changelog) == 1
     status = next(line for line in DESIGN.read_text(encoding="utf-8").splitlines() if line.startswith("Status: "))
-    assert status.startswith("Status: v1.867, 2026-12-08 (v1.867, ")
+    assert status.startswith("Status: v1.868, 2026-12-08 (v1.868, ")
     # from v1.853 (row T117) its clause ended the Status line; from v1.854 (row E28f) it has left it, and v1.850's
     # ends it; from v1.855 (row T119) v1.851's, and from v1.856 (row T120) v1.852's
     assert "; v1.849, " not in status and "and drops a replay clause 12.33 states (row T114)" not in status
@@ -2662,7 +2723,7 @@ def test_the_changelog_holds_v1_849_and_its_clause_left_the_status_line():
     # from v1.864 (row T124) v1.859's clause has left the line too, and v1.860's ends it
     # from v1.865 (row DOC75) v1.860's clause has left the line too, and v1.861's ends it
     # from v1.866 (row T125) v1.861's clause has left the line too, and v1.862's ends it
-    assert status.endswith("with and without the health rule (row E30a); earlier versions are in "
+    assert status.endswith("and its tests count success and cost by hand (row T124); earlier versions are in "
                            "CHANGELOG.md)")
     assert status.count("; v1.") == 4 and status.isascii()
 
@@ -2686,16 +2747,17 @@ def test_the_workflow_reruns_the_llmrouterbench_rate_limit_block_after_the_route
     run = run_commands(text)
     at = run.index(LLMROUTERBENCH_LIMIT_RUN[0])
     assert run[at:at + 2] == LLMROUTERBENCH_LIMIT_RUN and run[at - 2:at] == ROUTERBENCH_LIMIT_RUN
-    assert run[at + 2] == SLICES_LINES[0] and all(run.count(line) == 1 for line in LLMROUTERBENCH_LIMIT_LINES)
+    # v1.868 (row E30c): the RouterBench outage block's two replay lines follow, `run[at + 2]` the slices' first until then
+    assert run[at + 2:at + 4] == OUTAGE_RUN and all(run.count(line) == 1 for line in LLMROUTERBENCH_LIMIT_LINES)
     # the matrix is written once, by the `### LLMRouterBench` block's first line, and only read after it
     assert run.index(REPEATED) < run.index(LLMROUTERBENCH_DELEGATION_LINE) < at
     assert [line for line in run if "llmrouterbench-matrix.jsonl" in line and "--matrix llmrouterbench" not in line
             and "--outcomes llmrouterbench" not in line] == [REPEATED]
     compare = text.split("      - name: Compare\n", 1)[1].split("\n", 1)[0]
     assert (" evidence/routerbench/rate-limits.json evidence/llmrouterbench/rate-limits.json "
-            "evidence/autobench-2026/slices-difficulty.json ") in compare and compare.count(" evidence/") == 27
+            "evidence/routerbench/outage.json ") in compare and compare.count(" evidence/") == 28  # v1.868
     paths = out_paths(regenerate_commands(readme()))
-    assert paths.index(LLMROUTERBENCH_LIMIT_FILE) == paths.index(ROUTERBENCH_LIMIT_FILE) + 1 and len(paths) == 27
+    assert paths.index(LLMROUTERBENCH_LIMIT_FILE) == paths.index(ROUTERBENCH_LIMIT_FILE) + 1 and len(paths) == 28
     assert LLMROUTERBENCH_LIMIT_FILE not in out_paths(readme_commands(readme()))
     assert len(out_paths(readme_commands(readme()))) == 15
     ci_text = CI.read_text(encoding="utf-8")
@@ -2706,7 +2768,8 @@ def test_the_workflow_reruns_the_llmrouterbench_rate_limit_block_after_the_route
     head = text.split("\n\non:\n", 1)[0]
     comment = " ".join(line[2:] for line in head.split("\n") if line.startswith("# "))
     assert ("the Under a request limit sections of evidence/routerbench/RESULTS.md and "
-            "evidence/llmrouterbench/RESULTS.md, which download") in comment
+            "evidence/llmrouterbench/RESULTS.md and the While one model is down section of "
+            "evidence/routerbench/RESULTS.md, which download") in comment  # from v1.868 (row E30c) with the outage
     # DESIGN 12.13: the bullet directly after RouterBench's, the Steps clause and the Tests list
     design = DESIGN.read_text(encoding="utf-8")
     section = design.split("\n### 12.13 ", 1)[1].split("\n### ", 1)[0].split("\n")
@@ -2717,20 +2780,25 @@ def test_the_workflow_reruns_the_llmrouterbench_rate_limit_block_after_the_route
                                "it")  # by name: until v1.827 the number 12.7 named RouterBench's line
     joined = "\n".join(section)
     assert ("(v1.832) the line the 12.34 rule leaves out, then (v1.861) that of `evidence/llmrouterbench/RESULTS.md` "
-            "(12.7) likewise, then (v1.525) the one") in joined
-    assert ("the 12.24, 13.17, 12.26, 12.33 and 12.7 blocks and the 12.27 to 12.30 ones (v1.397 to v1.561, v1.825, "
-            "v1.861; ") in joined
-    assert "Longtail-SWE, RouterBench rate-limit, LLMRouterBench rate-limit, LiveCodeBench slice," in joined
-    assert "then (v1.397 to v1.561, v1.825, v1.861) `, and those of evidence/ledger-handoff/RESULTS.md," in joined
+            "(12.7) likewise, then (v1.868) the 12.36 block likewise, then (v1.525) the one") in joined
+    # from v1.868 (row E30c) with the 12.36 block
+    assert ("the 12.24, 13.17, 12.26, 12.33, 12.7 and 12.36 blocks and the 12.27 to 12.30 ones (v1.397 to v1.561, "
+            "v1.825, v1.861, v1.868; ") in joined
+    assert ("Longtail-SWE, RouterBench rate-limit, LLMRouterBench rate-limit, RouterBench outage, LiveCodeBench "
+            "slice,") in joined
+    assert ("then (v1.397 to v1.561, v1.825, v1.861, v1.868) `, and those of evidence/ledger-handoff/RESULTS.md,"
+            in joined)
     # 12.34: the fifth line it leaves out, and its place
     rule = design.split("\n### 12.34 ", 1)[1].split("\n### ", 1)[0]
-    for phrase in ("It leaves out five lines, ",
-                   "(v1.832) the `## Under a request limit` block of `evidence/routerbench/RESULTS.md` (12.33) and "
-                   "(v1.861) that of `evidence/llmrouterbench/RESULTS.md` (12.7), byte for byte those of "
+    # from v1.868 (row E30c) six, the 12.36 block's the sixth
+    for phrase in ("It leaves out six lines, ",
+                   "(v1.832) the `## Under a request limit` block of `evidence/routerbench/RESULTS.md` (12.33), "
+                   "(v1.861) that of `evidence/llmrouterbench/RESULTS.md` (12.7) and (v1.868) the `## While one "
+                   "model is down` block of `evidence/routerbench/RESULTS.md` (12.36), byte for byte those of "
                    "`### LLMRouterBench`, `### LLM Routing Response Bank`, `evidence/registry-pair/RESULTS.md`, "
-                   "`### RouterBench` and `### LLMRouterBench`, so",
-                   "and (v1.832) the 12.33 block the fourth and (v1.861) the 12.7 block the fifth, each directly before "
-                   "its replay line, and require"):
+                   "`### RouterBench`, `### LLMRouterBench` and `### RouterBench`, so",
+                   "and (v1.832) the 12.33 block the fourth, (v1.861) the 12.7 block the fifth and (v1.868) the 12.36 "
+                   "block the sixth, each directly before its replay line, and require"):
         assert phrase in rule, phrase
     # 12.7's v1.858 bullet, amended in place, and the RESULTS.md line before the block say the workflow reruns it
     spec = design.split("\n### 12.7 ", 1)[1].split("\n### ", 1)[0]
@@ -2751,7 +2819,7 @@ def test_the_changelog_holds_v1_861_and_its_clause_left_the_status_line():
     # named test_the_changelog_ends_with_v1_861_and_the_status_line_leads_with_it until v1.862 (row DOC71), whose line
     # follows it and whose clause leads
     changelog = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")
-    last = changelog[-7]
+    last = changelog[-8]
     assert last.startswith("- v1.861 (2026-12-08): CI, docs and tests (12.7, 12.13, 12.34, row E29c). ")
     for phrase in ("The `evidence` workflow runs evidence/llmrouterbench/rate_limits.py's replay and `--table` lines "
                    "after RouterBench's, the 12.34 rule leaving out their converter line, and `Compare` adds "
@@ -2769,9 +2837,65 @@ def test_the_changelog_holds_v1_861_and_its_clause_left_the_status_line():
     assert "it reads the `evaluate` output the second of them writes and downloads nothing. " in domain
     assert "0.07" not in domain
     status = next(x for x in DESIGN.read_text(encoding="utf-8").split("\n") if x.startswith("Status: "))
-    assert status.startswith("Status: v1.867, 2026-12-08 (v1.867, ")
+    assert status.startswith("Status: v1.868, 2026-12-08 (v1.868, ")
     assert "; v1.861, " not in status and "(row E29c)" not in status  # from v1.866 (row T125)
     assert "; v1.860, " not in status  # from v1.865 (row DOC75)
     # v1.861's clause pushed v1.856's off, so v1.857's ended the line; v1.862's (row DOC71) pushed v1.857's off
     assert status.count("; v1.") == 4 and status.isascii() and "; v1.856, " not in status and "; v1.857, " not in status
-    assert status.endswith(" (row E30a); earlier versions are in CHANGELOG.md)")
+    assert status.endswith(" (row T124); earlier versions are in CHANGELOG.md)")
+
+
+# --- v1.868 (row E30c): the RouterBench outage block in `Regenerate` --------------------------------------------------
+
+
+def test_the_workflow_reruns_the_routerbench_outage_block_after_the_llmrouterbench_rate_limit_one():
+    # v1.868 (row E30c, DESIGN 12.13 outage bullet, 12.34, 12.36): the 12.36 block's two replay lines directly after
+    # the 12.7 block's and before the slices, its converter line the `### RouterBench` one, which the 12.34 rule leaves
+    # out, so the replay reads the matrix that line wrote, and its file after LLMRouterBench's rate-limit one in
+    # Compare; the README sentence does not count it
+    assert outage_commands() == OUTAGE_LINES and OUTAGE_LINES[0] == ROUTERBENCH_LINES[0]
+    assert out_paths(OUTAGE_LINES) == [OUTAGE_FILE]
+    committed = json.loads((ROOT / OUTAGE_FILE).read_text(encoding="utf-8"))
+    assert committed["source"]["regenerate"] == OUTAGE_LINES[:2]
+    text = workflow_text()
+    run = run_commands(text)
+    at = run.index(OUTAGE_RUN[0])
+    assert run[at:at + 2] == OUTAGE_RUN and run[at - 2:at] == LLMROUTERBENCH_LIMIT_RUN
+    assert run[at + 2] == SLICES_LINES[0] and all(run.count(line) == 1 for line in OUTAGE_LINES)
+    # the matrix is written once, by the step's first line, and only read after it
+    assert run.index(ROUTERBENCH_LINES[0]) == 0
+    assert [line for line in run if "routerbench-matrix.jsonl" in line and "llmrouterbench-matrix" not in line
+            and "--matrix routerbench" not in line and "--outcomes routerbench" not in line] == [ROUTERBENCH_LINES[0]]
+    compare = text.split("      - name: Compare\n", 1)[1].split("\n", 1)[0]
+    assert (" evidence/llmrouterbench/rate-limits.json evidence/routerbench/outage.json "
+            "evidence/autobench-2026/slices-difficulty.json ") in compare and compare.count(" evidence/") == 28
+    paths = out_paths(regenerate_commands(readme()))
+    assert paths.index(OUTAGE_FILE) == paths.index(LLMROUTERBENCH_LIMIT_FILE) + 1 and len(paths) == 28
+    assert OUTAGE_FILE not in out_paths(readme_commands(readme()))
+    assert len(out_paths(readme_commands(readme()))) == 15
+    ci_text = CI.read_text(encoding="utf-8")
+    assert problems(MUTANTS["a RouterBench outage line dropped"](text), readme(), ci_text) == [ORDER_PROBLEM]
+    assert problems(MUTANTS["the compare step without the RouterBench outage file"](text), readme(), ci_text) == [
+        "Compare is not the diff of the committed results"]
+    # the top comment names the section after both `## Under a request limit` ones
+    head = text.split("\n\non:\n", 1)[0]
+    comment = " ".join(line[2:] for line in head.split("\n") if line.startswith("# "))
+    assert ("evidence/llmrouterbench/RESULTS.md and the While one model is down section of "
+            "evidence/routerbench/RESULTS.md, which download") in comment
+    # DESIGN 12.13: the bullet directly after LLMRouterBench's rate-limit one, and the heading names it
+    design = DESIGN.read_text(encoding="utf-8")
+    section = design.split("\n### 12.13 ", 1)[1].split("\n### ", 1)[0].split("\n")
+    [llm] = [n for n, line in enumerate(section) if line.startswith("- LLMRouterBench rate limits are rerun (v1.861, ")]
+    assert section[llm + 1] == ("- RouterBench outage is rerun (v1.868, row E30c): `Regenerate` runs the 12.36 block's "
+                                "two replay lines after the 12.7 ones, the 12.34 rule leaving out its converter line, "
+                                "and its RESULTS.md line before the block says the workflow reruns it")
+    assert section[0].endswith("; LLMRouterBench rate limits v1.861; RouterBench outage v1.868)")
+    # 12.36's v1.867 bullet, amended in place, and the RESULTS.md line before the block say the workflow reruns it
+    spec = design.split("\n### 12.36 ", 1)[1].split("\n## ", 1)[0]
+    assert spec.count("which the `evidence` workflow reruns from v1.868 (12.13)") == 1 and "not rerun yet" not in spec
+    notes = (ROOT / ROUTERBENCH_NOTES).read_text(encoding="utf-8")
+    outage = notes.split(f"\n## {OUTAGE_HEADING}\n", 1)[1]
+    before = outage.split("```bash", 1)[0].rstrip("\n").split("\n")[-1]
+    assert before == ("Regenerate (the `evidence` workflow reruns these commands on GitHub and fails if "
+                      "`outage.json` changes by a byte, `DESIGN.md` 12.13, v1.868):")
+    assert "does not rerun" not in outage
