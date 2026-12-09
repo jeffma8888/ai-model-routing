@@ -66,13 +66,20 @@ THROTTLE_RECORD_KEYS = (
     ("ts", _S), ("call_id", _S), ("task", _S), ("flavor", _S), ("policy", _S), ("tags", _O),
     ("throttle_event", _S), ("attempts", _I), ("throttle_moves", ("array",)),
 )
+# DESIGN 8.1 v1.878 (row DEADLINE1b2): a record with a `deadline_event` key is a deadline record, written by `.call`
+# under a monitor for each call whose whole-call deadline cut a route entry; every reader of a log drops it where it
+# drops throttle records
+DEADLINE_RECORD_KEYS = (
+    ("ts", _S), ("call_id", _S), ("task", _S), ("flavor", _S), ("policy", _S), ("tags", _O),
+    ("deadline_event", _S), ("deadline_s", _N), ("elapsed_s", _N), ("deadline_cut", ("array",)),
+)
 
 
 def _logged_call(rec) -> bool:
-    """Neither a budget record (8.1 v1.598), a mode record (8.1 v1.687), an anomaly record (8.1 v1.692) nor a
-    throttle record (8.1 v1.814)."""
+    """Neither a budget record (8.1 v1.598), a mode record (8.1 v1.687), an anomaly record (8.1 v1.692), a
+    throttle record (8.1 v1.814) nor a deadline record (8.1 v1.878)."""
     return ("budget_event" not in rec and "advised_mode" not in rec and "anomaly" not in rec
-            and "throttle_event" not in rec)
+            and "throttle_event" not in rec and "deadline_event" not in rec)
 
 
 class Monitor:
@@ -771,8 +778,8 @@ def budget_report(records: Iterable[dict], budgets: Sequence[Budget]) -> List[di
         spend: Dict[Optional[str], List[float]] = {None: []} if budget.window == "total" else {}
         counts: Dict[Optional[str], Dict[str, int]] = {}
         for rec in records:
-            # DESIGN 8.3 v1.687 and v1.692, 8.1 v1.814: no spend, no event
-            if "advised_mode" in rec or "anomaly" in rec or "throttle_event" in rec:
+            # DESIGN 8.3 v1.687 and v1.692, 8.1 v1.814 and v1.878: no spend, no event
+            if "advised_mode" in rec or "anomaly" in rec or "throttle_event" in rec or "deadline_event" in rec:
                 continue
             if "budget_event" in rec:
                 label = rec.get("window")

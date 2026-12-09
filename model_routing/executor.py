@@ -349,8 +349,9 @@ class Executor:
         ``RateLimited``, else an :class:`AllModelsFailed` naming the entries not started in ``.deadline_cut``
         (DESIGN 7 v1.876). It stops no entry once started: a provider call, a cascade's strong leg or a procedure
         runs on. From v1.877 a ``BudgetExceeded`` or ``RateLimited`` a cut call raises after its route loop carries
-        the cut entries in ``.deadline_cut`` too (DESIGN 7 v1.877); in this version no record names the cut and the
-        last attempt before it keeps ``final`` false.
+        the cut entries in ``.deadline_cut`` too (DESIGN 7 v1.877). From v1.878, under a monitor, a cut call writes one
+        deadline record right before it raises, after every other record of the call (DESIGN 7 and 8.1 v1.878); the
+        last attempt before a cut keeps ``final`` false.
         """
         _check_pin(pin_route, allow_below_bar)  # DESIGN 7 v1.639: before select, any ID or call
         if pinned_by is not None and (not isinstance(pinned_by, str) or not pinned_by):
@@ -1031,10 +1032,13 @@ class Executor:
         def refused(limited: RateLimited) -> None:  # DESIGN 7 v1.814
             self._throttled(call_id, decision, policy_label, call_tags, limited)
 
+        def noted(seconds: float, elapsed: float, cut: List[str]) -> None:  # DESIGN 7 v1.878
+            self._deadline_record(call_id, decision, policy_label, call_tags, seconds, elapsed, cut)
+
         try:
             result = self._entries(task_name, decision, messages, validate, cascades, signals,
                                    procedures, task, registry, call_id, order, attempts, log,
-                                   scope, moves, answered, throttle, refused, health, deadline)
+                                   scope, moves, answered, throttle, refused, health, deadline, noted)
         except BudgetExceeded as exc:
             exc.attempts, exc.decision = tuple(attempts), decision
             raise
@@ -1118,7 +1122,7 @@ class Executor:
     def _entries(self, task_name, decision, messages, validate, cascades, signals, procedures,
                  task, registry, call_id, order, attempts, log, scope, moves,
                  answered: Optional[List[str]] = None, throttle=None, refused=None,
-                 health: Optional[List[dict]] = None, deadline=None) -> CallResult:
+                 health: Optional[List[dict]] = None, deadline=None, noted=None) -> CallResult:
         # DESIGN 7 v1.836 and v1.839: the route's models open at one clock read, each with its opening's end;
         # v1.840: and the trial of each one found ended that no other read holds, taken under this loop's token
         token, taken = object(), []
@@ -1127,29 +1131,33 @@ class Executor:
                                                                  taken)
             return self._route_loop(task_name, decision, messages, validate, cascades, signals, procedures, task,
                                     registry, call_id, order, attempts, log, scope, moves, answered, throttle,
-                                    refused, health, opened, deadline)
+                                    refused, health, opened, deadline, noted)
         finally:
             if taken:  # DESIGN 7 v1.840: a trial this loop took and no provider call answered goes back
                 self._give_back(taken, token)
 
     def _route_loop(self, task_name, decision, messages, validate, cascades, signals, procedures, task,
                     registry, call_id, order, attempts, log, scope, moves, answered, throttle, refused,
-                    health, opened, deadline=None) -> CallResult:
+                    health, opened, deadline=None, noted=None) -> CallResult:
         """The route loop of :meth:`_entries` over ``opened``, the route's open models at its read (DESIGN 7
         v1.836, v1.839; from v1.840 an ended opening whose trial another read holds maps to None), and from v1.876
-        ``deadline``, None or the call's start read and ``deadline_s`` (DESIGN 7 v1.876)."""
+        ``deadline``, None or the call's start read and ``deadline_s`` (DESIGN 7 v1.876). From v1.878 ``noted``, when
+        given, writes a cut call's deadline record right before it raises (DESIGN 7 v1.878)."""
         moving = None  # DESIGN 7 v1.596: the last downgrade refusal while the call is moving
         limited = None  # DESIGN 7 v1.792: the rate limiter's refusal of the last entry tried, or None
         skips = _skipped(order, cascades, procedures, opened)
         final = max((i for i, entry in enumerate(order) if entry not in skips), default=-1)
         cut = None  # DESIGN 7 v1.876: once the deadline is reached, each entry not started, in order
+        elapsed = None  # DESIGN 7 v1.878: the time since the start read at the last deadline read
         for position, entry in enumerate(order):
             if entry in skips:  # DESIGN 7 v1.836: before the move and refusal checks, which it leaves as they are
                 health.extend(dict(move) for move in skips[entry])  # v1.839: a cascade's two open legs, in order
                 continue
             if deadline is not None:  # DESIGN 7 v1.876: after the skip check, before any start; one read each
-                if cut is None and self.clock() - deadline[0] >= deadline[1]:
-                    cut = []
+                if cut is None:
+                    elapsed = self.clock() - deadline[0]
+                    if elapsed >= deadline[1]:
+                        cut = []
                 if cut is not None:  # no read once cut; the move and the refusal are left as they are
                     cut.append(entry)
                     continue
@@ -1197,6 +1205,8 @@ class Executor:
                 return result
         if moving is not None:
             moving.deadline_cut = tuple(cut or ())  # DESIGN 7 v1.877: the entries a deadline cut, () with none
+            if cut and noted is not None:  # DESIGN 7 v1.878: its deadline record, right before it raises
+                noted(deadline[1], elapsed, cut)
             raise moving
         if limited is not None:  # DESIGN 7 v1.792: the last entry tried was refused
             limited.attempts, limited.decision = tuple(attempts), decision
@@ -1205,6 +1215,8 @@ class Executor:
             limited.deadline_cut = tuple(cut or ())  # DESIGN 7 v1.877: as on a move; its throttle record leaves it out
             if refused is not None:  # DESIGN 7 v1.814: its throttle record, right before it raises
                 refused(limited)
+            if cut and noted is not None:  # DESIGN 7 v1.878: after the throttle record
+                noted(deadline[1], elapsed, cut)
             raise limited
         message = f"all {len(attempts)} routed models failed for task {task_name!r}"
         if health:  # DESIGN 7 v1.836: only after a skip
@@ -1214,6 +1226,8 @@ class Executor:
         failed = AllModelsFailed(message, tuple(attempts), decision)
         failed.health_moves = tuple(dict(move) for move in health or ())
         failed.deadline_cut = tuple(cut or ())  # DESIGN 7 v1.876
+        if cut and noted is not None:  # DESIGN 7 v1.878
+            noted(deadline[1], elapsed, cut)
         raise failed
 
     def _open_models(self, models, token, taken) -> Dict[str, Optional[float]]:
@@ -1551,6 +1565,17 @@ class Executor:
                                  "flavor": decision.flavor, **_policy_key(label), "tags": dict(tags),
                                  "throttle_event": "refused", "attempts": len(limited.attempts),
                                  "throttle_moves": [dict(move) for move in limited.throttle_moves]})
+
+    def _deadline_record(self, call_id: str, decision, label: Optional[str], tags: Dict[str, str], seconds: float,
+                         elapsed: float, cut: List[str]) -> None:
+        """Write the deadline record of a call whose deadline cut ``cut``, about to raise, when a monitor is set
+        (DESIGN 7 and 8.1 v1.878): the call's ID, task, flavor, any policy label and tags, then ``deadline_s``, the
+        seconds from the call's start read to the read that cut and the entries not started, in route order."""
+        if self.monitor is not None:
+            self.monitor.record({"ts": self.now(), "call_id": call_id, "task": decision.task,
+                                 "flavor": decision.flavor, **_policy_key(label), "tags": dict(tags),
+                                 "deadline_event": "cut", "deadline_s": seconds, "elapsed_s": elapsed,
+                                 "deadline_cut": list(cut)})
 
     def _record(self, call_id: str, decision: RouteDecision, registry, index: int,
                 final: bool, attempt: Attempt, tags: Dict[str, str],
