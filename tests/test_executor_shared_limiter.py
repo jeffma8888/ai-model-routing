@@ -464,28 +464,28 @@ def test_design_7_states_the_check_after_v1_821s_sub_bullet():
     assert len(b7.encode("utf-8")) <= 6_000 and b7.isascii()
 
 
-def test_the_changelog_holds_v1_873_and_its_clause_ends_the_status_line():
+def test_the_changelog_holds_v1_873_and_its_clause_left_the_status_line():
+    # named ..._ends_the_status_line until v1.878 (row DEADLINE1b2), whose clause pushed it off
     # named ..._comes_fourth_in_the_status_line until v1.877 (row DEADLINE1b1), whose clause pushed v1.872's off
     # named ..._comes_second_in_the_status_line until v1.876 (row DEADLINE1a, review iter-788 nit 1), behind
     # v1.876's, v1.875's and v1.874's
     # named test_the_changelog_ends_with_v1_873_and_the_status_line_leads_with_it until v1.874 (row T126), whose line
     # follows it and whose clause leads
-    line = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")[-5]
+    line = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")[-6]
     assert line.startswith("- v1.873 (2026-12-09): spec, code and tests (4.6, 7, row BUDGET7a). ")
     assert line.endswith("README's Limitations line is row BUDGET7b's.")
     assert line.isascii() and len(line.encode("utf-8")) <= 600
     status = DESIGN.read_text(encoding="utf-8").split("\n")[2]
-    assert status.startswith("Status: v1.877, 2026-12-09 (v1.877, ")
-    assert status.count("; v1.873, spec, code and tests: the executor takes any limiter that keeps `RateLimiter`'s "
-                        "contract, so a limit shared across processes can plug in (row BUDGET7a); earlier versions "
-                        "are in CHANGELOG.md)") == 1
+    assert status.startswith("Status: v1.878, 2026-12-09 (v1.878, ")
+    assert "; v1.873, " not in status and "(row BUDGET7a)" not in status  # from v1.878 (row DEADLINE1b2)
     assert "; v1.872, " not in status and "(row DOC76)" not in status  # from v1.877 (row DEADLINE1b1)
     assert "; v1.868, " not in status and "(row E30c)" not in status
     assert "; v1.869, " not in status and "(row DOC72)" not in status  # from v1.874 (row T126)
-    assert status.endswith("(row BUDGET7a); earlier versions are in CHANGELOG.md)")
+    assert status.endswith("(row T126); earlier versions are in CHANGELOG.md)")
 
 
-def test_the_changelog_holds_v1_874_and_its_clause_comes_fourth_in_the_status_line():
+def test_the_changelog_holds_v1_874_and_its_clause_ends_the_status_line():
+    # named ..._comes_fourth_in_the_status_line until v1.878 (row DEADLINE1b2), whose clause pushed v1.873's off
     # named ..._comes_third_in_the_status_line until v1.877 (row DEADLINE1b1), behind v1.877's, v1.876's and
     # v1.875's
     # named ..._comes_second_in_the_status_line until v1.876 (row DEADLINE1a, review iter-788 nit 1), behind
@@ -493,7 +493,7 @@ def test_the_changelog_holds_v1_874_and_its_clause_comes_fourth_in_the_status_li
     # named test_the_changelog_ends_with_v1_874_and_the_status_line_leads_with_it until v1.875 (row BUDGET7b), whose
     # line follows it and whose clause leads
     changelog = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")
-    line = changelog[-4]
+    line = changelog[-5]
     assert line.startswith("- v1.874 (2026-12-09): spec, docs and tests (4.6, 7, row T126, review iter-785 should-fix "
                            "1 and 2, nits 3 and 4). DESIGN 4.6 v1.873's contract says a limiter raises a new "
                            "`RateLimited` for each refusal and names each field the executor reads of one; ")
@@ -501,11 +501,11 @@ def test_the_changelog_holds_v1_874_and_its_clause_comes_fourth_in_the_status_li
     assert line.isascii() and len(line.encode("utf-8")) <= 600
     assert sum(x.startswith("- v1.874 ") for x in changelog) == 1
     status = DESIGN.read_text(encoding="utf-8").split("\n")[2]
-    assert status.startswith("Status: v1.877, 2026-12-09 (v1.877, ")
+    assert status.startswith("Status: v1.878, 2026-12-09 (v1.878, ")
     assert status.count("; v1.874, spec, docs and tests: a limiter of the caller's own raises a new `RateLimited` for "
                         "each refusal, and the tests pin how the executor passes `batch` and `seconds` (row T126); "
-                        "v1.873, ") == 1
+                        "earlier versions are in CHANGELOG.md)") == 1
     assert status.count("; v1.") == 4 and status.isascii()
-    # from v1.877 (row DEADLINE1b1), whose clause pushed v1.872's off, v1.873's ends it
-    assert status.endswith("so a limit shared across processes can plug in (row BUDGET7a); earlier versions are in "
+    # from v1.878 (row DEADLINE1b2), whose clause pushed v1.873's off, v1.874's ends it
+    assert status.endswith("how the executor passes `batch` and `seconds` (row T126); earlier versions are in "
                            "CHANGELOG.md)")

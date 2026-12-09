@@ -66,8 +66,10 @@ def test_a_downgrade_move_pending_at_a_cut_is_raised_after_the_loop_with_the_cut
     assert (exc.model, exc.budget.name, exc.deadline_cut) == ("f/a", "cap", ("f/b", "f/c"))
     assert exc.attempts == () and exc.decision.primary == "f/a" and provider.calls == []
     assert str(exc).startswith("budget 'cap' (1e-09 USD) refuses a call of 'f/a': ") and "deadline" not in str(exc)
-    assert [(r["budget_event"], r["model"]) for r in log.records] == [("refused", "f/a")]
-    assert _keys_with_deadline(log.records) == [] and clock.reads == 3
+    # from v1.878 (row DEADLINE1b2) the call's deadline record follows its budget record
+    assert [(r["budget_event"], r["model"]) for r in log.records[:-1]] == [("refused", "f/a")]
+    assert _keys_with_deadline(log.records[:-1]) == [] and clock.reads == 3
+    assert log.records[-1]["deadline_event"] == "cut"
 
 
 def test_the_same_call_without_a_deadline_raises_the_last_move_with_an_empty_cut():
@@ -128,8 +130,11 @@ def test_a_strict_refusal_of_a_procedure_entry_pending_at_a_cut_is_raised_with_t
     assert (exc.model, exc.unbounded, exc.budget.name) == (proc.id, True, "s")
     assert exc.deadline_cut == (CAPPED, BEST_CAPPED) and exc.attempts == ()
     assert seen == [] and provider.calls == [] and clock.reads == 3  # no tool call, no provider call
-    assert [(r["budget_event"], r["model"], r["unbounded"]) for r in log.records] == [("refused", proc.id, True)]
-    assert _keys_with_deadline(log.records) == [] and "deadline" not in str(exc)
+    # from v1.878 (row DEADLINE1b2) the call's deadline record follows its budget record
+    assert [(r["budget_event"], r["model"], r["unbounded"]) for r in log.records[:-1]] == [
+        ("refused", proc.id, True)]
+    assert _keys_with_deadline(log.records[:-1]) == [] and "deadline" not in str(exc)
+    assert log.records[-1]["deadline_cut"] == [CAPPED, BEST_CAPPED]
 
 
 def test_the_same_strict_call_without_a_cut_raises_the_last_entrys_refusal_with_an_empty_cut():
@@ -169,9 +174,10 @@ def test_a_refusal_after_a_cut_carries_the_cut_and_its_throttle_record_keeps_its
     assert (uncut.value.model, uncut.value.deadline_cut) == ("f/c", ())
     [throttle] = [r for r in log.records if "throttle_event" in r]
     [plain_throttle] = [r for r in plain_log.records if "throttle_event" in r]
-    assert log.records[-1] is throttle and sorted(throttle) == sorted(plain_throttle)
+    # log.records[-1] is throttle until v1.878 (row DEADLINE1b2), whose deadline record follows it
+    assert log.records[-2] is throttle and sorted(throttle) == sorted(plain_throttle)
     assert throttle["throttle_moves"] == [dict(move) for move in cut.throttle_moves]
-    assert _keys_with_deadline(log.records) == []
+    assert _keys_with_deadline(log.records[:-1]) == [] and log.records[-1]["deadline_event"] == "cut"
 
 
 def test_a_refused_last_entry_before_a_deadline_not_reached_keeps_an_empty_cut():
@@ -258,7 +264,8 @@ def test_the_docstrings_name_the_cut_on_both_classes():
     assert "DESIGN 7 v1.877" in doc
     assert ("a ``BudgetExceeded`` or ``RateLimited`` a cut call raises after its route loop carries the cut entries "
             "in ``.deadline_cut`` too" in doc)
-    assert "no record names the cut and the last attempt before it keeps ``final`` false" in doc
+    # "no record names the cut and ..." until v1.878 (row DEADLINE1b2), whose deadline record names it
+    assert "the last attempt before a cut keeps ``final`` false" in doc
     for cls in (BudgetExceeded, RateLimited):
         text = " ".join(cls.__doc__.split())
         assert "``deadline_cut``, ``()``," in text and "(7 v1.877)" in text
@@ -273,8 +280,8 @@ def test_design_7_holds_the_v1_877_bullet_by_its_tag_after_v1_876s():
     lines = _seven()
     [at] = [i for i, line in enumerate(lines) if line.startswith("- v1.877 ")]
     assert lines[at - 1].startswith("  - Tests (tests/test_executor_deadline.py): ")
-    block = lines[at:]
-    assert len(block) == 3
+    block = lines[at:at + 3]  # lines[at:] until v1.878 (row DEADLINE1b2), whose bullet follows
+    assert lines[at + 3].startswith("- v1.878 ")
     assert block[0].startswith("- v1.877 a cut named on a `BudgetExceeded` or `RateLimited` (row DEADLINE1, part "
                                "DEADLINE1b1; review iter-788 should-fix 2): ")
     for words in ("Both classes gain `.deadline_cut`, `()` as `BudgetLedger.reserve` or a limiter builds one",
@@ -291,8 +298,10 @@ def test_design_7_holds_the_v1_877_bullet_by_its_tag_after_v1_876s():
     assert not any(d in line for line in block for d in NO_DASH)
 
 
-def test_changelog_and_status_lead_with_v1_877():
-    last = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")[-1]
+def test_changelog_and_status_hold_v1_877_second():
+    # named test_changelog_and_status_lead_with_v1_877 until v1.878 (row DEADLINE1b2), whose CHANGELOG line ends
+    # the file and whose Status clause leads
+    last = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")[-2]
     # row DEADLINE1b, part DEADLINE1b1: tests/test_changelog_file.py's form takes a row ID with one letter after
     # its number
     assert last.startswith("- v1.877 (2026-12-09): spec, code and tests (7, row DEADLINE1b, part DEADLINE1b1, "
@@ -300,7 +309,7 @@ def test_changelog_and_status_lead_with_v1_877():
     assert "`.deadline_cut`" in last and last.isascii() and len(last.encode("utf-8")) <= 600
     assert not any(d in last for d in NO_DASH)
     status = DESIGN.read_text(encoding="utf-8").split("\n")[2]
-    assert status.startswith("Status: v1.877, 2026-12-09 (v1.877, spec, code and tests: a cut call's "
-                             "`BudgetExceeded` or `RateLimited` names the entries the deadline cut in "
-                             "`.deadline_cut` (row DEADLINE1b1); v1.876, ")
-    assert status.endswith("can plug in (row BUDGET7a); earlier versions are in CHANGELOG.md)")
+    assert status.startswith("Status: v1.878, 2026-12-09 (v1.878, ")
+    assert status.count("; v1.877, spec, code and tests: a cut call's `BudgetExceeded` or `RateLimited` names the "
+                        "entries the deadline cut in `.deadline_cut` (row DEADLINE1b1); v1.876, ") == 1
+    assert status.endswith("`seconds` (row T126); earlier versions are in CHANGELOG.md)")

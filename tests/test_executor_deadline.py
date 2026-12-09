@@ -110,7 +110,9 @@ def test_a_first_entry_past_the_deadline_starts_no_second_entry():
     assert raised.value.deadline_cut == ("f/b", "f/c")
     assert str(raised.value) == "all 1 routed models failed for task 'o'; 2 not tried past the deadline"
     assert raised.value.health_moves == ()
-    assert [(r["model"], r["final"], r["outcome"]) for r in log.records] == [("f/a", False, "error")]
+    # from v1.878 (row DEADLINE1b2) the call's deadline record follows its attempt (tests/test_deadline_records.py)
+    assert [(r["model"], r["final"], r["outcome"]) for r in log.records[:-1]] == [("f/a", False, "error")]
+    assert log.records[-1]["deadline_event"] == "cut"
     # the start read, the read before f/a, f/a's two latency reads and the read before f/b, then none
     assert clock.reads == 5
 
@@ -145,7 +147,9 @@ def test_a_cut_before_the_first_entry_makes_no_attempt():
     executor, provider, log, _ = _executor({"f/a": _ok, "f/b": _ok, "f/c": _ok}, clock=clock)
     with pytest.raises(AllModelsFailed) as raised:
         executor.call("o", MESSAGES, deadline_s=1.0)
-    assert provider.calls == [] and log.records == [] and raised.value.attempts == ()
+    # log.records == [] until v1.878 (row DEADLINE1b2), whose deadline record is the call's one record
+    assert provider.calls == [] and [r["deadline_event"] for r in log.records] == ["cut"]
+    assert raised.value.attempts == ()
     assert raised.value.deadline_cut == ("f/a", "f/b", "f/c")
     assert str(raised.value) == "all 0 routed models failed for task 'o'; 3 not tried past the deadline"
     assert clock.reads == 2
@@ -261,7 +265,9 @@ def test_the_docstrings_name_the_deadline():
     assert "it starts neither that entry nor any later one" in doc  # review iter-788 must-fix 1
     # "a ``BudgetExceeded`` or ``RateLimited`` a cut call raises does not carry it" until v1.877 (row DEADLINE1b1)
     assert ("a ``BudgetExceeded`` or ``RateLimited`` a cut call raises after its route loop carries the cut "
-            "entries" in doc and "no record names the cut" in doc)  # review iter-788 should-fix 1
+            "entries" in doc)  # review iter-788 should-fix 1
+    # "no record names the cut" until v1.878 (row DEADLINE1b2), whose deadline record names it
+    assert "a cut call writes one deadline record right before it raises" in doc
     assert "``.deadline_cut``" in " ".join(AllModelsFailed.__doc__.split())
 
 
@@ -290,14 +296,15 @@ def test_design_7_holds_the_v1_876_bullet_by_its_tag():
     assert not any(d in line for line in block for d in NO_DASH)
 
 
-def test_changelog_and_status_hold_v1_876_second():
+def test_changelog_and_status_hold_v1_876_third():
     # named test_changelog_and_status_lead_with_v1_876 until v1.877 (row DEADLINE1b1), whose CHANGELOG line ends the
-    # file and whose Status clause leads
-    last = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")[-2]
+    # file and whose Status clause leads; named ..._second until v1.878 (row DEADLINE1b2), whose line and clause
+    # come after and before it
+    last = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")[-3]
     assert last.startswith("- v1.876 (2026-12-09): spec, code and tests (7, row DEADLINE1a). ")
     assert "`.deadline_cut`" in last and last.isascii()
     assert "a pending `BudgetExceeded` or `RateLimited` (neither carrying the cut in this version)" in last
     status = DESIGN.read_text(encoding="utf-8").split("\n")[2]
-    assert status.startswith("Status: v1.877, 2026-12-09 (v1.877, ")
+    assert status.startswith("Status: v1.878, 2026-12-09 (v1.878, ")
     assert ("(row DEADLINE1b1); v1.876, spec, code and tests: `.call` takes a whole-call `deadline_s`, past which its "
             "route loop starts no further entry (row DEADLINE1a); v1.875, ") in status
