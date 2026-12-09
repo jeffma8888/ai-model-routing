@@ -29,6 +29,7 @@ from test_readme_trim import GROWN_V1_852  # v1.852 (row T116)
 from test_readme_trim import GROWN_V1_869  # v1.869 (row DOC72)
 from test_readme_trim import ADDED_V1_870  # v1.870 (row DOC73)
 from test_readme_trim import ADDED_V1_872  # v1.872 (row DOC76)
+from test_readme_trim import ADDED_V1_875  # v1.875 (row BUDGET7b)
 
 ROOT = Path(__file__).resolve().parents[1]
 KEPT = ("paired-stats.json", "paired.jsonl", "workflow-stats.json")
@@ -175,7 +176,8 @@ def test_the_section_at_its_bytes():
     # v1.869 (row DOC72): GROWN_V1_869, its five trimmed paragraphs (tests/test_readme_room_v1_869.py)
     # v1.870 (row DOC73): ADDED_V1_870, its sentence on the request-limit replays (tests/test_readme_rate_limit_replays_v1_870.py)
     # v1.872 (row DOC76): ADDED_V1_872, its words on a 503's close (tests/test_readme_503_close_v1_872.py)
-    section = size(read("README.md"), PRODUCTION) + MOVED_V1_727 - ADDED_V1_731 - GROWN_V1_733 - ADDED_V1_762 - ADDED_V1_771 - ADDED_V1_804 - GROWN_V1_820 - ADDED_V1_850 - GROWN_V1_851 - GROWN_V1_852 - GROWN_V1_869 - ADDED_V1_870 - ADDED_V1_872
+    # v1.875 (row BUDGET7b): ADDED_V1_875, its words on a limiter of your own (tests/test_readme_limiter_v1_875.py)
+    section = size(read("README.md"), PRODUCTION) + MOVED_V1_727 - ADDED_V1_731 - GROWN_V1_733 - ADDED_V1_762 - ADDED_V1_771 - ADDED_V1_804 - GROWN_V1_820 - ADDED_V1_850 - GROWN_V1_851 - GROWN_V1_852 - GROWN_V1_869 - ADDED_V1_870 - ADDED_V1_872 - ADDED_V1_875
     assert section == SECTION_V1_725 + GROWN_V1_726 == 28_981 < PRODUCTION_CAP == 30_000
     assert PRODUCTION_CAP - section == 1_019
 

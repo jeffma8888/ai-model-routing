@@ -20,6 +20,7 @@ from test_readme_production import PRODUCTION, PRODUCTION_CAP, paragraphs, size
 from test_readme_trim import (ADDED_V1_870, ADDED_V1_872, CLOSE_V1_871, CLOSE_V1_872, HEALTH_LEAD, RATE_LEAD,
                               README_SHA256_V1_869, README_SHA256_V1_871, REPLAYS_V1_870, SWAPS_V1_872, without_v1_870,
                               without_v1_872)
+from test_readme_trim import ADDED_V1_875, without_v1_875  # v1.875 (row BUDGET7b)
 
 ROOT = Path(__file__).resolve().parents[1]
 README = ROOT / "README.md"
@@ -88,7 +89,9 @@ def test_the_section_holds_the_stated_room():
     text = _readme()
     assert ADDED_V1_872 == len(WORDS.encode("utf-8")) - 1 == 127 and len(SWAPS_V1_872) == 1
     assert size(without_v1_872(text), PRODUCTION) == SECTION_V1_871
-    assert size(text, PRODUCTION) == SECTION_V1_871 + ADDED_V1_872 == SECTION_V1_872 <= PRODUCTION_CAP
+    # from v1.875 (row BUDGET7b) the section also holds its 127 bytes on a limiter of your own
+    assert size(without_v1_875(text), PRODUCTION) == SECTION_V1_871 + ADDED_V1_872 == SECTION_V1_872 <= PRODUCTION_CAP
+    assert size(text, PRODUCTION) - ADDED_V1_875 == SECTION_V1_872
     assert PRODUCTION_CAP - SECTION_V1_872 == ROOM_V1_872
 
 
@@ -99,7 +102,7 @@ def test_the_readme_less_v1_872_has_v1_871s_bytes_and_every_transcript_its_own()
     assert TRANSCRIPT.findall(text) == TRANSCRIPT.findall(without_v1_872(text)) != []
     # without_v1_870 reads through without_v1_872, so it still gives v1.869's bytes
     assert hashlib.sha256(without_v1_870(text).encode("utf-8")).hexdigest() == README_SHA256_V1_869
-    assert size(text, PRODUCTION) - ADDED_V1_872 - ADDED_V1_870 == size(without_v1_870(text), PRODUCTION)
+    assert size(text, PRODUCTION) - ADDED_V1_875 - ADDED_V1_872 - ADDED_V1_870 == size(without_v1_870(text), PRODUCTION)
 
 
 def test_without_v1_872_names_a_text_without_the_words_as_it_is():
@@ -129,7 +132,8 @@ def test_design_5_2_states_v1_872_after_v1_870_and_restates_the_room():
     [mine] = [line for line in lines if line.startswith("- v1.872 ")]
     at = lines.index(mine)
     assert lines[at - 1].startswith("- v1.870 README rate-limit replays (row DOC73, ")
-    assert lines[at + 1].startswith("- v1.668 self-consistency minimum (row JUDGE2b, ")
+    assert lines[at + 1].startswith("- v1.875 README a limiter of your own (row BUDGET7b, ")  # from v1.875 (row BUDGET7b)
+    assert lines[at + 2].startswith("- v1.668 self-consistency minimum (row JUDGE2b, ")
     assert mine.startswith("- v1.872 README 503 close (row DOC76, review iter-783 nit 1; 7 v1.812 and v1.871): the "
                            "paragraph on rate limits in `## Running it in production` adds to its sentence on a 429's "
                            "close ")
@@ -142,18 +146,21 @@ def test_design_5_2_states_v1_872_after_v1_870_and_restates_the_room():
         assert mine.count(words) == 1, words
     assert mine.endswith(" Tests: tests/test_readme_503_close_v1_872.py.") and mine.isascii()
     assert design.count("Room, as of v1.") == 1
-    assert design.count(f"Room, as of v1.872: `## Running it in production` is {SECTION_V1_872:,} of its "
-                        f"{PRODUCTION_CAP:,}-byte cap (v1.629), {ROOM_V1_872:,} bytes of room, which the README words "
-                        "of row BUDGET7 have.") == 1
+    # v1.872's figures until v1.875 (row BUDGET7b) restated the sentence with its own
+    now = SECTION_V1_872 + ADDED_V1_875
+    assert "Room, as of v1.872: " not in design and ROOM_V1_872 - ADDED_V1_875 == PRODUCTION_CAP - now
+    assert design.count(f"Room, as of v1.875: `## Running it in production` is {now:,} of its "
+                        f"{PRODUCTION_CAP:,}-byte cap (v1.629), {PRODUCTION_CAP - now:,} bytes of room, which the README "
+                        "words of later rows share.") == 1
     [b869] = [line for line in lines if line.startswith("- v1.869 ")]
-    assert b869.count("Room, as of v1.872: ") == 1
+    assert b869.count("Room, as of v1.875: ") == 1
 
 
 def test_the_changelog_holds_v1_872_and_its_clause_comes_third_in_the_status_line():
     # named test_the_changelog_ends_with_v1_872_and_the_status_line_leads_with_it until v1.873 (row BUDGET7a), whose
     # line follows it and whose clause leads, then ..._comes_second_in_the_status_line until v1.874 (row T126)
     changelog = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")
-    last = changelog[-3]
+    last = changelog[-4]
     assert last.startswith("- v1.872 (2026-12-09): docs and tests (5.2, 7, row DOC76, review iter-783 nit 1). "
                            "README's paragraph on rate limits adds to its sentence on a 429's close that a "
                            "`ProviderError` with `status` 503 closes the model for its `retry_after` seconds")
@@ -161,12 +168,12 @@ def test_the_changelog_holds_v1_872_and_its_clause_comes_third_in_the_status_lin
     assert last.endswith("; no package module, README transcript or evidence file changes.")
     assert "bytes" not in last and last.isascii() and len(last.encode("utf-8")) <= 600
     assert sum(line.startswith("- v1.872 ") for line in changelog) == 1
-    assert changelog[-4].startswith("- v1.871 (2026-12-09): ")
+    assert changelog[-5].startswith("- v1.871 (2026-12-09): ")
     status = next(line for line in DESIGN.read_text(encoding="utf-8").splitlines() if line.startswith("Status: "))
-    assert status.startswith("Status: v1.874, 2026-12-09 (v1.874, ")
+    assert status.startswith("Status: v1.875, 2026-12-09 (v1.875, ")
     assert status.count("; v1.872, docs and tests: README's paragraph on rate limits names a 503's close, and that "
                         "one naming no time closes nothing (row DOC76); v1.871, ") == 1
     assert status.count("; v1.") == 4 and status.isascii() and "; v1.867, " not in status
     assert "; v1.868, " not in status  # from v1.873 (row BUDGET7a)
     assert "; v1.869, " not in status  # from v1.874 (row T126)
-    assert status.endswith("LLMRouterBench's (row DOC73); earlier versions are in CHANGELOG.md)")
+    assert status.endswith("closes nothing (row HEALTH2); earlier versions are in CHANGELOG.md)")

@@ -286,7 +286,8 @@ def test_the_links_to_the_moved_paragraphs_target_the_new_section():
     assert text.count("](#how-a-model-is-chosen)") == 1 and LEAD in text
     assert text.count("Under a [budget](#running-it-in-production) the executor logs ") == 1
     limits = "".join(section_lines(text, "## Limitations and non-goals (v1)"))
-    assert limits.count("needs a gateway or the provider's own ([Running it in production]"
+    # from v1.875 (row BUDGET7b) the link follows the words on a limiter of your own
+    assert limits.count("a limiter of your own over a store they share ([Running it in production]"
                         "(#running-it-in-production)). ") == 1
     assert slug("Running it in production") == "running-it-in-production"
 

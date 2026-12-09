@@ -189,10 +189,12 @@ def test_monitoring_ends_with_the_budget_block_and_its_bullets():
 def test_the_limitations_no_longer_say_there_are_no_budgets():
     limits = section(read("README.md"), "Limitations and non-goals (v1)")
     assert "No budgets" not in limits
+    # v1.604, row PROD1a; from v1.875 (row BUDGET7b) the line also names a limiter of your own over a shared store
     assert limits.count("- Budgets hold inside one process, and a `warn` budget writes a log record, not an "
-                        "alert: a limit shared by many processes needs a gateway or the provider's own "
+                        "alert: a limit shared by many processes needs a gateway or the provider's own, or for "
+                        "requests and tokens per window a limiter of your own over a store they share "
                         "([Running it in production](#running-it-in-production)). No async execution or "
-                        "streaming. ") == 1  # v1.604, row PROD1a
+                        "streaming. ") == 1
 
 
 def test_the_layout_names_the_three_modes():
