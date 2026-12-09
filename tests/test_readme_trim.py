@@ -1091,14 +1091,16 @@ GROWN_V1_852 = sum(len(new.encode("utf-8")) - len(old.encode("utf-8")) for old, 
 README_SHA256_V1_851 = "053d967e420616b79612f91eb87d16504f61eef33ac2b90a06992e1e7071cf67"  # d019411's README.md
 
 # v1.869 (row DOC72): for room, five paragraphs of the production section drop clauses DESIGN states, on variant
-# options, shadows and their records, pins and drift (SWAPS_V1_869, GROWN_V1_869, in place;
+# options, shadows and their records, pins and drift, and two pointers name one more subsection each (SWAPS_V1_869,
+# GROWN_V1_869, in place;
 # tests/test_readme_room_v1_869.py); without_v1_852 reads through without_v1_869, which puts v1.868's bytes back
 SWAPS_V1_869 = (
     ("when your endpoint names the model otherwise (`DESIGN.md` 4.1 and 5.2). A variant's `provider_options`, "
      "for example `{\"reasoning_effort\": \"high\"}`, are sent on each call of that route, and "
      "`OpenAICompatibleProvider` adds them to the request body after `model` and `messages` (`DESIGN.md` 6 and "
      "7). On public data,",
-     "when your endpoint names the model otherwise (`DESIGN.md` 4.1, 5.2, 6 and 7). On public data,"),
+     "when your endpoint names the model otherwise; it also sends a variant's `provider_options` with its calls "
+     "(`DESIGN.md` 4.1, 5.2, 6 and 7). On public data,"),
     ("never fails the call. The draw comes from `Executor(..., random=...)`, so a test can fix it. A call the "
      "shadow route's model answered sends none; a procedure whose `model` is that route still does. Each "
      "shadow",
@@ -1106,12 +1108,16 @@ SWAPS_V1_869 = (
     ("spend on its own. `report` counts a shadow as a call of its own, while `report --shadow` keeps shadows "
      "out of the routed columns and adds `shadow_calls`, `shadow_failed_calls` and `shadow_cost_usd`. With no",
      "spend on its own. With no"),
+    # review iter-777 should-fix 3: `report --shadow` is 10's (v1.611), so the pointer names 10
+    ("or end the process (`DESIGN.md` 4.2, 7, 8.1 and 8.3).",
+     "or end the process (`DESIGN.md` 4.2, 7, 8.1, 8.3 and 10)."),
     ("compare the two routes on the same production calls, naming the rows file's hash with `--dataset-sha256` "
      "once the outcomes file holds the two routes' outcomes from another file too, and with `--routes ROUTED "
      "SHADOW` `evaluate --outcomes` reads them as a complete outcome matrix; a cascade's rows carry "
      "`escalated` and its whole spend, which `calibrate` reads, while `evaluate` refuses them (`DESIGN.md` 8.3 "
      "and 10).",
-     "compare the two routes on the same production calls (`DESIGN.md` 8.3 and 10)."),
+     # review iter-777 must-fix 1: when `--dataset-sha256` is needed is 4.7's (v1.603), so the pointer names 4.7
+     "compare the two routes on the same production calls (`DESIGN.md` 4.7, 8.3 and 10)."),
     ("whatever `allow_below_bar` says, when it is excluded, the generator or of its family, out of scope, "
      "ruled out by the policy's allowed routes or families, its `region` or its `require_zdr`, too slow or of "
      "unknown time under `deny`, inconsistent or of unknown consistency under `min_self_consistency`, when its "

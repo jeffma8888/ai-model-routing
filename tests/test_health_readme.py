@@ -119,7 +119,7 @@ def test_design_5_2_states_v1_850_after_v1_773s_readme_bullet():
     # v1.853 (row T117): its bullet comes after v1.852's (tests/test_design_5_2_v1_853.py)
     assert lines[at + 3].startswith("- v1.853 v1.852's amended clauses and its test tidy-ups (row T117, ")
     # v1.869 (row DOC72): its bullet comes after v1.853's (tests/test_readme_room_v1_869.py)
-    assert lines[at + 4].startswith("- v1.869 README room (row DOC72; ")
+    assert lines[at + 4].startswith("- v1.869 README room (row DOC72, ")
     assert lines[at + 5].startswith("- v1.668 self-consistency minimum (row JUDGE2b, ")
     assert mine.startswith("- v1.850 README health rule (row DOC70, review iter-756 must-fix 1 and 2; 7 v1.836 to "
                            "v1.841): `## Running it in production` gains one paragraph of 508 bytes, right after the "

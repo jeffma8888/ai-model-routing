@@ -164,7 +164,7 @@ def test_design_5_2_states_v1_851_after_v1_850():
     # v1.853 (row T117): its bullet comes after v1.852's (tests/test_design_5_2_v1_853.py)
     assert lines[at + 2].startswith("- v1.853 v1.852's amended clauses and its test tidy-ups (row T117, ")
     # v1.869 (row DOC72): its bullet comes after v1.853's (tests/test_readme_room_v1_869.py)
-    assert lines[at + 3].startswith("- v1.869 README room (row DOC72; ")
+    assert lines[at + 3].startswith("- v1.869 README room (row DOC72, ")
     assert lines[at + 4].startswith("- v1.668 self-consistency minimum (row JUDGE2b, ")
     assert mine.startswith("- v1.851 README room and the health rule's scope (row T115, review iter-756 should-fix 1 "
                            "and 2; ")

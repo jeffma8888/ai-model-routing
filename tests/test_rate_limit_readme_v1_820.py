@@ -169,8 +169,8 @@ def test_the_section_keeps_its_room_and_the_readme_less_the_restatement_is_v1_81
     assert PRODUCTION_CAP - size(text, PRODUCTION) + ADDED_V1_850 + GROWN_V1_851 + GROWN_V1_852 + GROWN_V1_869 == 513 and ADDED_V1_850 == 510 > ROOM
     # v1.851 (row T115): GROWN_V1_851, -250, makes the 3 bytes left 253 (tests/test_health_readme_v1_851.py)
     # v1.852 (row T116): GROWN_V1_852, +22, makes them 231 (tests/test_health_readme_v1_852.py)
-    # v1.869 (row DOC72): GROWN_V1_869, -1,575, makes them 1,806 (tests/test_readme_room_v1_869.py)
-    assert PRODUCTION_CAP - size(text, PRODUCTION) == 3 - GROWN_V1_851 - GROWN_V1_852 - GROWN_V1_869 == 1_806
+    # v1.869 (row DOC72): GROWN_V1_869, -1,505, makes them 1,736 (tests/test_readme_room_v1_869.py)
+    assert PRODUCTION_CAP - size(text, PRODUCTION) == 3 - GROWN_V1_851 - GROWN_V1_852 - GROWN_V1_869 == 1_736
     assert cap_problems(text, PRODUCTION_CAP, PRODUCTION) == []
     v1_819 = without_v1_820(text)
     assert hashlib.sha256(v1_819.encode("utf-8")).hexdigest() == README_SHA256_V1_819 and v1_819 != text

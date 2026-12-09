@@ -30,7 +30,7 @@ def test_design_5_2_states_v1_853_after_v1_852():
     at = lines.index(mine)
     assert lines[at - 1].startswith("- v1.852 README pair sentence and a routed call's trial give-back (row T116, ")
     # v1.869 (row DOC72): its bullet comes after v1.853's (tests/test_readme_room_v1_869.py)
-    assert lines[at + 1].startswith("- v1.869 README room (row DOC72; ")
+    assert lines[at + 1].startswith("- v1.869 README room (row DOC72, ")
     assert lines[at + 2].startswith("- v1.668 self-consistency minimum (row JUDGE2b, ")
     assert mine.startswith("- v1.853 v1.852's amended clauses and its test tidy-ups (row T117, review iter-758 nits 1 "
                            "to 4; 4.6 v1.786, 7 v1.818): ")
