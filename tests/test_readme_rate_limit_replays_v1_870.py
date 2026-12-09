@@ -1,0 +1,172 @@
+"""DESIGN 5.2 v1.870 (row DOC73): README's paragraph on rate limits names the two public request-limit replays.
+
+The paragraph on `RateLimiter` in `## Running it in production` (4.6 v1.804, restated at v1.820) ends with one sentence
+that links the `## Under a request limit` section of evidence/routerbench/RESULTS.md and of
+evidence/llmrouterbench/RESULTS.md and gives one reading of each, the same row of both: at seed 0, with each model's
+`rpm_limit` at 50% of its peak in the unlimited replay, bar 0.8 `cost_effective`'s `success` unlimited and limited and
+its share of calls refused whole, and that this `success` is a floor (12.7 v1.857 and v1.858, 12.33 v1.822 and v1.824).
+The sentence is rebuilt from the committed rate-limits.json files here, so a figure that drifts from its file fails.
+It ends that paragraph, so v1.850's paragraph on the health rule still follows the one on rate limits. Its 527 bytes
+come out of the room v1.869's DESIGN 5.2 sentence stated, which is restated in place: 28,791 of the section's
+30,000-byte cap, 1,209 bytes of room for rows HEALTH2 and BUDGET7. The README less v1.870's words is v1.869's byte for
+byte (without_v1_870), and every README transcript keeps its bytes. A docs slice: no package module changes.
+"""
+
+import hashlib
+import json
+import math
+import re
+from pathlib import Path
+
+from test_readme_production import PRODUCTION, PRODUCTION_CAP, link_problems, paragraphs, size
+from test_readme_trim import (ADDED_V1_870, HEALTH_LEAD, RATE_END_V1_869, RATE_LEAD, README_SHA256_V1_869,
+                              REPLAYS_V1_870, SWAPS_V1_870, without_v1_870)
+
+ROOT = Path(__file__).resolve().parents[1]
+README = ROOT / "README.md"
+DESIGN = ROOT / "DESIGN.md"
+CHANGELOG = ROOT / "CHANGELOG.md"
+DATASETS = ("routerbench", "llmrouterbench")
+BAR, FLAVOR, SHARE = 0.8, "cost_effective", 0.5
+SECTION_V1_869, SECTION_V1_870, ROOM_V1_870 = 28_264, 28_791, 1_209
+LINKS = tuple(f"evidence/{name}/RESULTS.md#under-a-request-limit" for name in DATASETS)
+TRANSCRIPT = re.compile(r"```text\n.*?```", re.S)
+NUMBER = re.compile(r"(?<![\w.#/-])\d+(?:\.\d+)?%?")
+
+
+def _readme():
+    return README.read_text(encoding="utf-8")
+
+
+def _replay(name):
+    return json.loads((ROOT / "evidence" / name / "rate-limits.json").read_text(encoding="utf-8"))
+
+
+def _row(data, share):
+    [row] = [r for r in data["rows"] if r["bar"] == BAR and r["flavor"] == FLAVOR and r["limit_share"] == share]
+    return row
+
+
+def _reading(name):
+    """seed, unlimited success, limited success and share refused whole, as the sentence words them"""
+    data = _replay(name)
+    unlimited, limited = _row(data, None), _row(data, SHARE)
+    return (data["config"]["seed"], f"{unlimited['success']:.3f}", f"{limited['success']:.3f}",
+            f"{100 * limited['refused_share']:.1f}%")
+
+
+def _sentence():
+    """the sentence, rebuilt from the two committed files"""
+    (seed, rb_from, rb_to, rb_refused), (seed2, lr_from, lr_to, lr_refused) = map(_reading, DATASETS)
+    assert seed == seed2
+    return (f" Two public replays run the executor and this limiter over every held-out call of seed {seed} with each "
+            f"model's `rpm_limit` at {SHARE:.0%} of its unlimited peak: at bar {BAR} `{FLAVOR}`, `success` falls from "
+            f"{rb_from} to {rb_to} on RouterBench, with {rb_refused} of calls refused whole, and from {lr_from} to "
+            f"{lr_to} on LLMRouterBench, with {lr_refused}, a floor, since a caller would queue or retry a refused call "
+            f"([RouterBench]({LINKS[0]}), [LLMRouterBench]({LINKS[1]})).")
+
+
+def _rate(text):
+    [found] = [p for p in paragraphs(text, PRODUCTION) if p.startswith(RATE_LEAD)]
+    return found
+
+
+def test_the_sentence_is_the_committed_files_reading():
+    assert REPLAYS_V1_870 == _sentence()
+    assert _reading("routerbench") == (0, "0.814", "0.549", "27.6%")
+    assert _reading("llmrouterbench") == (0, "0.600", "0.442", "29.1%")
+    # every number in the sentence, outside its links, is one of the files' figures above
+    words = REPLAYS_V1_870.split(" ([RouterBench]", 1)[0]
+    assert NUMBER.findall(words) == ["0", "50%", "0.8", "0.814", "0.549", "27.6%", "0.600", "0.442", "29.1%"]
+
+
+def test_both_replays_ran_at_the_stated_bar_seed_and_limit():
+    for name in DATASETS:
+        data = _replay(name)
+        assert BAR in data["config"]["bars"] and FLAVOR in data["config"]["flavors"]
+        assert data["config"]["seed"] == 0 and data["held_out_calls"] == data["held_out_calls_by_seed"][0]
+        unlimited, limited = _row(data, None), _row(data, SHARE)
+        assert unlimited["rpm_limits"] is None and limited["refused_share"] > 0
+        # each limit is half the model's peak in the unlimited replay, rounded down and at least 1
+        assert limited["rpm_limits"] == {m: max(1, math.floor(SHARE * peak))
+                                         for m, peak in unlimited["peak_requests"].items()}
+        assert limited["success"] < unlimited["success"]
+
+
+def test_the_sentence_ends_the_paragraph_on_rate_limits_and_the_health_one_follows():
+    text = _readme()
+    assert text.count(REPLAYS_V1_870) == 1 and _rate(text).endswith(RATE_END_V1_869 + REPLAYS_V1_870)
+    found = paragraphs(text, PRODUCTION)
+    [at] = [i for i, p in enumerate(found) if p.startswith(RATE_LEAD)]
+    assert found[at + 1].startswith(HEALTH_LEAD)
+    assert len(found) == len(paragraphs(without_v1_870(text), PRODUCTION))
+    assert REPLAYS_V1_870.isascii() and "\n" not in REPLAYS_V1_870
+
+
+def test_both_links_reach_the_request_limit_sections_which_call_success_a_floor():
+    text = _readme()
+    for link in LINKS:
+        assert REPLAYS_V1_870.count(f"]({link})") == 1
+        path = ROOT / link.split("#", 1)[0]
+        results = path.read_text(encoding="utf-8")
+        assert results.count("\n## Under a request limit\n") == 1
+        section = results.split("\n## Under a request limit\n", 1)[1]
+        assert "[rate-limits.json](rate-limits.json) replays the held-out " in section
+        assert "`success` is a floor, since a caller would queue or retry a refused call" in section
+        assert "set to 100%, 50% and 25% of the most calls the unlimited replay sent it in any window" in section
+    assert link_problems(text) == []
+
+
+def test_the_section_holds_the_stated_room():
+    text = _readme()
+    assert ADDED_V1_870 == len(REPLAYS_V1_870.encode("utf-8")) == 527 and len(SWAPS_V1_870) == 1
+    assert size(without_v1_870(text), PRODUCTION) == SECTION_V1_869
+    assert size(text, PRODUCTION) == SECTION_V1_869 + ADDED_V1_870 == SECTION_V1_870 <= PRODUCTION_CAP
+    assert PRODUCTION_CAP - SECTION_V1_870 == ROOM_V1_870
+
+
+def test_the_readme_less_v1_870_has_v1_869s_bytes_and_every_transcript_its_own():
+    text = _readme()
+    assert hashlib.sha256(without_v1_870(text).encode("utf-8")).hexdigest() == README_SHA256_V1_869
+    assert without_v1_870(without_v1_870(text)) == without_v1_870(text)
+    assert TRANSCRIPT.findall(text) == TRANSCRIPT.findall(without_v1_870(text)) != []
+
+
+def test_design_5_2_states_v1_870_after_v1_869_and_restates_the_room():
+    design = DESIGN.read_text(encoding="utf-8")
+    lines = design.split("\n### 5.2 ", 1)[1].split("\n### 5.3 ", 1)[0].split("\n")
+    [mine] = [line for line in lines if line.startswith("- v1.870 ")]
+    at = lines.index(mine)
+    assert lines[at - 1].startswith("- v1.869 README room (row DOC72, ")
+    assert lines[at + 1].startswith("- v1.668 self-consistency minimum (row JUDGE2b, ")
+    assert mine.startswith("- v1.870 README rate-limit replays (row DOC73; 4.6 v1.804 and v1.820, 12.7 v1.857 and "
+                           "v1.858, 12.33 v1.822 and v1.824): the paragraph on rate limits ")
+    for words in ("`## Under a request limit` section of evidence/routerbench/RESULTS.md and of "
+                  "evidence/llmrouterbench/RESULTS.md", "bar 0.8 `cost_effective`'s `success` unlimited and limited",
+                  "so v1.850's paragraph on the health rule still comes right after the one on rate limits",
+                  "v1.869's room sentence (above) is restated in place.",
+                  "No package module, README transcript or evidence file changes."):
+        assert mine.count(words) == 1, words
+    assert mine.endswith(" Tests: tests/test_readme_rate_limit_replays_v1_870.py.") and mine.isascii()
+    # the one room sentence, restated in place in v1.869's bullet, with this version's figures
+    assert design.count("Room, as of v1.") == 1
+    assert design.count(f"Room, as of v1.870: `## Running it in production` is {SECTION_V1_870:,} of its "
+                        f"{PRODUCTION_CAP:,}-byte cap (v1.629), {ROOM_V1_870:,} bytes of room, which the README words "
+                        "of rows HEALTH2 and BUDGET7 share.") == 1
+    assert lines[at - 1].count("Room, as of v1.870: ") == 1
+
+
+def test_the_changelog_ends_with_v1_870_and_the_status_line_leads_with_it():
+    changelog = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")
+    last = changelog[-1]
+    assert last.startswith("- v1.870 (2026-12-08): docs and tests (5.2, row DOC73). README's paragraph on rate limits "
+                           "ends with one sentence that links the request-limit sections of RouterBench's and "
+                           "LLMRouterBench's RESULTS.md")
+    assert last.endswith("; no package module, README transcript or evidence file changes.")
+    assert "bytes" not in last and last.isascii() and len(last.encode("utf-8")) <= 600
+    assert sum(line.startswith("- v1.870 ") for line in changelog) == 1
+    status = next(line for line in DESIGN.read_text(encoding="utf-8").splitlines() if line.startswith("Status: "))
+    assert status.startswith("Status: v1.870, 2026-12-08 (v1.870, docs and tests: README's paragraph on rate limits "
+                             "ends with one reading of each public request-limit replay, RouterBench's and "
+                             "LLMRouterBench's (row DOC73); v1.869, ")
+    assert status.count("; v1.") == 4 and status.isascii()

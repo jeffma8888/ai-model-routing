@@ -19,6 +19,7 @@ from pathlib import Path
 from test_readme_production import PRODUCTION, PRODUCTION_CAP, link_problems, paragraphs, size
 from test_readme_trim import (DRIFT_LEAD, GROWN_V1_869, PIN_LEAD, README_SHA256_V1_868, RECORDS_LEAD, SHADOW_LEAD,
                               SWAPS_V1_869, VAR_LEAD, without_v1_869)
+from test_readme_trim import ADDED_V1_870, without_v1_870  # v1.870 (row DOC73)
 
 ROOT = Path(__file__).resolve().parents[1]
 README = ROOT / "README.md"
@@ -93,7 +94,7 @@ def _paragraph(text, lead):
 
 
 def test_the_section_is_at_most_28500_bytes_with_the_stated_room():
-    text = _readme()
+    text = without_v1_870(_readme())  # v1.870 (row DOC73): v1.869's section, before DOC73's sentence
     assert GROWN_V1_869 == -1_505 and len(SWAPS_V1_869) == 8
     assert size(without_v1_869(text), PRODUCTION) == SECTION_V1_868
     assert size(text, PRODUCTION) == SECTION_V1_868 + GROWN_V1_869 == SECTION_V1_869 <= TARGET
@@ -161,7 +162,9 @@ def test_design_5_2_states_v1_869_after_v1_853_and_its_one_room_sentence():
     [mine] = [line for line in lines if line.startswith("- v1.869 ")]
     at = lines.index(mine)
     assert lines[at - 1].startswith("- v1.853 v1.852's amended clauses and its test tidy-ups (row T117, ")
-    assert lines[at + 1].startswith("- v1.668 self-consistency minimum (row JUDGE2b, ")
+    # from v1.870 (row DOC73) its bullet comes next, then v1.668's
+    assert lines[at + 1].startswith("- v1.870 README rate-limit replays (row DOC73; ")
+    assert lines[at + 2].startswith("- v1.668 self-consistency minimum (row JUDGE2b, ")
     assert mine.startswith("- v1.869 README room (row DOC72, review iter-777 must-fix 1 and should-fix 1 to 3; 4.1, "
                            "4.7, 5.2, 6, 7, 8.3 and 10): for room, five paragraphs ")
     for words in (f"{-GROWN_V1_869:,} bytes in all", "`DROPPED_V1_869` pins each dropped clause",
@@ -177,7 +180,7 @@ def test_design_5_2_states_v1_869_after_v1_853_and_its_one_room_sentence():
 
 def test_the_changelog_ends_with_v1_869_and_the_status_line_leads_with_it():
     changelog = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")
-    last = changelog[-1]
+    last = changelog[-2]  # from v1.870 (row DOC73), whose line follows it
     assert last.startswith("- v1.869 (2026-12-08): docs and tests (5.2, row DOC72). For room, five paragraphs of "
                            "README's `## Running it in production` drop clauses that DESIGN 4.7, 5.2, 6, 7, 8.3 and 10 "
                            "state")
@@ -185,9 +188,10 @@ def test_the_changelog_ends_with_v1_869_and_the_status_line_leads_with_it():
     assert "bytes" not in last and last.isascii() and len(last.encode("utf-8")) <= 600
     assert sum(line.startswith("- v1.869 ") for line in changelog) == 1
     status = next(line for line in DESIGN.read_text(encoding="utf-8").splitlines() if line.startswith("Status: "))
-    assert status.startswith("Status: v1.869, 2026-12-08 (v1.869, docs and tests: for room, README's production "
-                             "section drops clauses DESIGN states, and one DESIGN sentence states its room from now "
-                             "on (row DOC72); v1.868, ")
+    # from v1.870 (row DOC73) its clause leads and v1.869's comes second
+    assert status.startswith("Status: v1.870, 2026-12-08 (v1.870, ")
+    assert status.count("; v1.869, docs and tests: for room, README's production section drops clauses DESIGN states, "
+                        "and one DESIGN sentence states its room from now on (row DOC72); v1.868, ") == 1
     assert status.count("; v1.") == 4 and status.isascii()
 
 
@@ -201,14 +205,16 @@ def test_the_one_room_sentence_holds_the_current_section_and_room():
     assert int(section.replace(",", "")) == size(text, PRODUCTION)
     assert int(cap.replace(",", "")) == PRODUCTION_CAP and int(room.replace(",", "")) == PRODUCTION_CAP - size(text, PRODUCTION)
     assert int(version) >= 869
-    # at v1.869 the figures are this version's
-    assert (int(version), int(section.replace(",", "")), int(room.replace(",", ""))) == (869, SECTION_V1_869, ROOM_V1_869)
+    # from v1.870 (row DOC73) the sentence is v1.870's: v1.869's figures moved by DOC73's sentence
+    assert (int(version), int(section.replace(",", "")), int(room.replace(",", ""))) == (
+        870, SECTION_V1_869 + ADDED_V1_870, ROOM_V1_869 - ADDED_V1_870)
 
 
 def test_the_room_sentence_check_fails_on_a_stale_figure():
     design = DESIGN.read_text(encoding="utf-8")
-    stale = design.replace(f"is {SECTION_V1_869:,} of its", f"is {SECTION_V1_869 - 1:,} of its", 1)
+    now = SECTION_V1_869 + ADDED_V1_870  # from v1.870 (row DOC73)
+    stale = design.replace(f"is {now:,} of its", f"is {now - 1:,} of its", 1)
     assert stale != design
     [(_, section, _, _)] = ROOM_SENTENCE.findall(stale)
     assert int(section.replace(",", "")) != size(_readme(), PRODUCTION)
-    assert ROOM_SENTENCE.findall(design.replace("Room, as of v1.869: ", "Room: ", 1)) == []
+    assert ROOM_SENTENCE.findall(design.replace("Room, as of v1.870: ", "Room: ", 1)) == []
