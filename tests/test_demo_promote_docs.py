@@ -257,15 +257,15 @@ def test_the_spec_changelog_and_status_state_v1_758():
     status = design.splitlines()[2]
     # from v1.759 (row CHAIN8) its clause came second, right after v1.759's, and at v1.762 (row DEL3a) it ended
     # the line; from v1.763 (row DEL4) it is in CHANGELOG.md alone, as v1.757's has been since v1.762
-    assert status.startswith("Status: v1.879, 2026-12-09 (v1.879, ")
+    assert status.startswith("Status: v1.880, 2026-12-09 (v1.880, ")
     assert "; v1.758, " not in status and "the demo's workflow run lines carry an `item`, " not in status
     assert "where on the demo's files it exited 2" not in status and "; v1.757, " not in status
-    assert re.findall(r"(?:\(|; )(v1\.\d+), ", status) == ["v1.879", "v1.878", "v1.877", "v1.876", "v1.875"]
-    assert status.endswith("(row BUDGET7b); earlier versions are in CHANGELOG.md)") and "(row DOC60); " not in status
+    assert re.findall(r"(?:\(|; )(v1\.\d+), ", status) == ["v1.880", "v1.879", "v1.878", "v1.877", "v1.876"]
+    assert status.endswith("(row DEADLINE1a); earlier versions are in CHANGELOG.md)") and "(row DOC60); " not in status
     assert status.isascii() and len(status.encode("utf-8")) <= 6_000
     changelog = read("CHANGELOG.md").rstrip("\n").splitlines()
-    assert changelog[-122].startswith("- v1.758 (2026-12-01): code, docs and tests (11, 5.2, row DEMO2). ")
-    assert changelog[-122].count("The section is 8,518 of its 9,000 bytes; every other README byte, the stats file and "
+    assert changelog[-123].startswith("- v1.758 (2026-12-01): code, docs and tests (11, 5.2, row DEMO2). ")
+    assert changelog[-123].count("The section is 8,518 of its 9,000 bytes; every other README byte, the stats file and "
                                "every other demo file keep v1.757's.") == 1
-    assert changelog[-122].isascii() and len(changelog[-122].encode("utf-8")) <= 600
-    assert changelog[-123].startswith("- v1.757 (2026-12-01): ")
+    assert changelog[-123].isascii() and len(changelog[-123].encode("utf-8")) <= 600
+    assert changelog[-124].startswith("- v1.757 (2026-12-01): ")

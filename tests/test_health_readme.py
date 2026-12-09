@@ -150,7 +150,7 @@ def test_the_changelog_holds_v1_850_and_its_clause_left_the_status_line():
     # ..._comes_third_in_the_status_line until v1.853 (row T117), then ..._comes_fourth_in_the_status_line until
     # v1.854 (row E28f), then ..._comes_fifth_in_the_status_line until v1.855 (row T119), whose clause pushed it off
     changelog = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")
-    last = changelog[-30]
+    last = changelog[-31]
     assert last.startswith("- v1.850 (2026-12-07): docs and tests (5.2, row DOC70). README's production section "
                            "gains one paragraph after the one on rate limits: the health rule, off by default, ")
     for words in ("opens a model after `open_after_errors` errors in a row,",
@@ -166,7 +166,7 @@ def test_the_changelog_holds_v1_850_and_its_clause_left_the_status_line():
     assert sum(line.startswith("- v1.850 ") for line in changelog) == 1
     status = next(line for line in DESIGN.read_text(encoding="utf-8").splitlines() if line.startswith("Status: "))
     # v1.851 (row T115) leads the Status line and v1.850 comes second (tests/test_health_readme_v1_851.py)
-    assert status.startswith("Status: v1.879, 2026-12-09 (v1.879, ")
+    assert status.startswith("Status: v1.880, 2026-12-09 (v1.880, ")
     # from v1.854 (row E28f) its clause ended the Status line; from v1.855 (row T119) it has left it, and v1.851's
     # ends it; from v1.856 (row T120) v1.852's
     assert "; v1.850, " not in status and "and its package line says about 12,000 lines (row DOC70)" not in status
@@ -180,6 +180,6 @@ def test_the_changelog_holds_v1_850_and_its_clause_left_the_status_line():
     # from v1.864 (row T124) v1.859's clause has left the line too, and v1.860's ends it
     # from v1.865 (row DOC75) v1.860's clause has left the line too, and v1.861's ends it
     # from v1.866 (row T125) v1.861's clause has left the line too, and v1.862's ends it
-    assert status.endswith("for a limit shared by many processes (row BUDGET7b); earlier versions are in "
+    assert status.endswith("its route loop starts no further entry (row DEADLINE1a); earlier versions are in "
                            "CHANGELOG.md)")
     assert status.count("; v1.") == 4 and status.isascii() and "; v1.845, " not in status

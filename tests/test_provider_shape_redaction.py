@@ -1,0 +1,206 @@
+"""DESIGN 6 v1.880 (row REDACT1, review iter-793 should-fix 3): the shape message is redacted.
+
+`OpenAICompatibleProvider.complete` cleans its `unexpected response shape from <url>` message by v1.1's rules, as it
+cleans every other message, so an API key whose value sits in the base URL's host or path, and a base URL query value
+v1.1 redacts, never show in it. A shape message in which none of those values occurs keeps v1.879's bytes, and every
+other message and result keeps them too. The executor's attempt `error` is built from the message, so it is cleaned
+with it.
+"""
+
+import io
+import json
+from pathlib import Path
+
+import pytest
+from model_routing import (AllModelsFailed, Completion, Executor, OpenAICompatibleProvider, ProviderError, Registry,
+                           Router, Stats)
+
+ROOT = Path(__file__).resolve().parents[1]
+KEY = "fake-key-in-path"
+MESSAGES = [{"role": "user", "content": "Judge this fictional answer."}]
+GOOD = {"choices": [{"message": {"content": "fine"}}], "usage": {"prompt_tokens": 3, "completion_tokens": 2}}
+SHAPES = {
+    "content not a str": {"choices": [{"message": {"content": None}}],
+                          "usage": {"prompt_tokens": 3, "completion_tokens": 2}},
+    "prompt count signed": {"choices": [{"message": {"content": "fine"}}],
+                            "usage": {"prompt_tokens": -1, "completion_tokens": 2}},
+    "output count a str": {"choices": [{"message": {"content": "fine"}}],
+                           "usage": {"prompt_tokens": 3, "completion_tokens": "2"}},
+    "cached above prompt": {"choices": [{"message": {"content": "fine"}}],
+                            "usage": {"prompt_tokens": 3, "completion_tokens": 2,
+                                      "prompt_tokens_details": {"cached_tokens": 4}}},
+    "details not a dict": {"choices": [{"message": {"content": "fine"}}],
+                           "usage": {"prompt_tokens": 3, "completion_tokens": 2, "prompt_tokens_details": [1]}},
+}
+
+
+@pytest.fixture(autouse=True)
+def no_network(monkeypatch):
+    def forbidden(*args, **kwargs):
+        raise AssertionError("tests inject an opener, never the network")
+    monkeypatch.setattr("urllib.request.urlopen", forbidden)
+    monkeypatch.delenv("OPENAI_API_KEY", raising=False)
+
+
+def serving(body):
+    """An opener whose response is ``body`` as JSON, read by ``read()`` or ``read1``."""
+    def opener(request, timeout):
+        return io.BytesIO(json.dumps(body).encode("utf-8"))
+    return opener
+
+
+def shape_error(base, body, time_left_s=None):
+    provider = OpenAICompatibleProvider(base, opener=serving(body))
+    with pytest.raises(ProviderError) as caught:
+        if time_left_s is None:
+            provider.complete("fiction/amber", MESSAGES, 30)
+        else:
+            provider.complete("fiction/amber", MESSAGES, 30, time_left_s=time_left_s)
+    return caught.value
+
+
+def assert_clean(error, *values):
+    for value in values:
+        assert value not in str(error) and value not in repr(error) and value not in str(error.args)
+    assert error.status is None and error.retry_after is None
+    assert error.__cause__ is None and error.__suppress_context__
+
+
+# the key in the base URL's path or host
+
+@pytest.mark.parametrize("time_left_s", [None, 5.0])
+@pytest.mark.parametrize("shape", sorted(SHAPES))
+def test_a_key_in_the_base_url_path_is_redacted_from_the_shape_message(monkeypatch, shape, time_left_s):
+    monkeypatch.setenv("OPENAI_API_KEY", KEY)
+    error = shape_error(f"https://example.org/{KEY}/v1", SHAPES[shape], time_left_s)
+    assert str(error) == "unexpected response shape from https://example.org/[redacted]/v1/chat/completions"
+    assert_clean(error, KEY)
+
+
+def test_a_key_in_the_base_url_host_is_redacted_from_the_shape_message(monkeypatch):
+    monkeypatch.setenv("OPENAI_API_KEY", "fake-key-in-host")
+    error = shape_error("https://fake-key-in-host.example.org/v1", SHAPES["content not a str"])
+    assert str(error) == "unexpected response shape from https://[redacted].example.org/v1/chat/completions"
+    assert_clean(error, "fake-key-in-host")
+
+
+def test_a_short_key_is_redacted_whatever_its_length(monkeypatch):
+    # v1.1: the API key is redacted whatever its length, as in every other message
+    monkeypatch.setenv("OPENAI_API_KEY", "k9")
+    error = shape_error("https://example.org/k9/v1", SHAPES["details not a dict"])
+    assert str(error) == "unexpected response shape from https://example.org/[redacted]/v1/chat/completions"
+
+
+def test_a_query_value_in_the_path_is_redacted_from_the_shape_message():
+    error = shape_error("https://example.org/tenant-fake1234/v1?token=tenant-fake1234", SHAPES["cached above prompt"])
+    assert str(error) == "unexpected response shape from https://example.org/[redacted]/v1/chat/completions"
+    assert_clean(error, "tenant-fake1234")
+
+
+def test_a_short_query_value_in_the_path_is_kept():
+    # v1.1: a query value under 8 characters cannot carry a credential and is never redacted
+    error = shape_error("https://example.org/v1/beta?v=v1", SHAPES["content not a str"])
+    assert str(error) == "unexpected response shape from https://example.org/v1/beta/chat/completions"
+
+
+# without such a value the message keeps v1.879's bytes
+
+@pytest.mark.parametrize("base", [
+    "https://example.org/v1", "https://EXAMPLE.org:443/v1/", "https://[2001:db8::1]:8443/v1", "http://example.org",
+    "https://user:" + "fake-pass-word" + "@example.org/v1?v=1#frag", "https://example.org/it's/v1",
+    "https://example.org./a,b;c/v1"])
+def test_without_such_a_value_the_shape_message_is_the_display_url_one(monkeypatch, base):
+    monkeypatch.setenv("OPENAI_API_KEY", "fake-key-elsewhere")
+    provider = OpenAICompatibleProvider(base)
+    error = shape_error(base, SHAPES["prompt count signed"])
+    assert str(error) == f"unexpected response shape from {provider.display_url}"
+    assert_clean(error, "fake-key-elsewhere", "fake-pass-word")
+
+
+def test_without_a_key_the_shape_message_keeps_its_bytes():
+    error = shape_error("https://example.org/v1", SHAPES["output count a str"], 5.0)
+    assert str(error) == "unexpected response shape from https://example.org/v1/chat/completions"
+
+
+# every other message and result keeps its bytes
+
+def test_the_other_messages_and_a_good_completion_keep_their_bytes(monkeypatch):
+    monkeypatch.setenv("OPENAI_API_KEY", KEY)
+    base = f"https://example.org/{KEY}/v1"
+    url = "https://example.org/[redacted]/v1/chat/completions"
+    got = OpenAICompatibleProvider(base, opener=serving(GOOD)).complete("fiction/amber", MESSAGES, 30)
+    assert got == Completion("fine", 3, 2) and got.cached_input_tokens is None
+
+    def broken(request, timeout):
+        return io.BytesIO(b"{nope")
+
+    with pytest.raises(ProviderError) as caught:
+        OpenAICompatibleProvider(base, opener=broken).complete("fiction/amber", MESSAGES, 30)
+    assert str(caught.value) == (f"unparseable response from {url}: JSONDecodeError: Expecting property name "
+                                 "enclosed in double quotes: line 1 column 2 (char 1)")
+
+    def failing(request, timeout):
+        raise OSError("boom")
+
+    with pytest.raises(ProviderError) as caught:
+        OpenAICompatibleProvider(base, opener=failing).complete("fiction/amber", MESSAGES, 30)
+    assert str(caught.value) == f"request to {url} failed: OSError: boom"
+
+
+# the executor's attempt error is built from the message
+
+def test_the_executor_attempt_error_is_cleaned_with_the_message(monkeypatch, model_factory, task_factory):
+    monkeypatch.setenv("OPENAI_API_KEY", KEY)
+    registry = Registry([model_factory("fiction/amber")])
+    stats = Stats()
+    stats.add("judge", "fiction/amber", 100, 100)
+    router = Router(registry, {"judge": task_factory(max_fallbacks=0)}, stats)
+    provider = OpenAICompatibleProvider(f"https://example.org/{KEY}/v1", opener=serving(SHAPES["content not a str"]))
+    executor = Executor(router, provider, clock=lambda: 0.0, now=lambda: "2026-12-09T00:00:00Z",
+                        id_factory=lambda: "fiction-call")
+    with pytest.raises(AllModelsFailed) as caught:
+        executor.call("judge", MESSAGES)
+    (attempt,) = caught.value.attempts
+    assert attempt.outcome == "error"
+    assert attempt.error == ("ProviderError: unexpected response shape from "
+                             "https://example.org/[redacted]/v1/chat/completions")
+    assert KEY not in str(caught.value) and KEY not in repr(caught.value.attempts)
+
+
+# the spec
+
+def test_design_6_ends_with_v1_880():
+    design = (ROOT / "DESIGN.md").read_text(encoding="utf-8")
+    six = design[design.index("## 6. Providers"):design.index("## 7. ")].rstrip("\n").split("\n")
+    assert six[-2].startswith("- v1.880 shape message redacted (row REDACT1, review iter-793 should-fix 3): "
+                              "`OpenAICompatibleProvider.complete` cleans its `unexpected response shape from <url>` "
+                              "message by v1.1's rules, as it cleans every other message")
+    assert six[-1].startswith("  - Tests (tests/test_provider_shape_redaction.py): ")
+    assert six[-3].startswith("  - Tests (tests/test_provider_time_left.py): ")
+    bullet = "\n".join(six[-2:])
+    assert bullet.isascii() and "\u2013" not in bullet and "\u2014" not in bullet
+    for words in ("the API key value and any base URL password or query value v1.1 redacts are replaced with "
+                  "`[redacted]` in it too", "v1.1 to v1.879 built that message from `display_url` alone",
+                  "a key whose value sits in the base URL's host or path showed in it",
+                  "This is a fix of v1.1's contract, numbered v1.880 as every change here is, since the versions "
+                  "carry no third number", "keeps v1.879's bytes, since cleaning leaves a `display_url` as it is",
+                  "every other message, `status`, `retry_after`, completion, request and read keeps v1.879's bytes",
+                  "`ProviderError: <message>` (7), is cleaned with it"):
+        assert bullet.count(words) == 1, words
+
+
+def test_the_changelog_ends_with_v1_880_and_the_status_line_leads_with_it():
+    changelog = (ROOT / "CHANGELOG.md").read_text(encoding="utf-8").rstrip("\n").split("\n")
+    assert changelog[-1].startswith("- v1.880 (2026-12-09): spec, code and tests (6, row REDACT1, review iter-793 "
+                                    "should-fix 3). `OpenAICompatibleProvider.complete` redacts its `unexpected "
+                                    "response shape from <url>` message by v1.1's rules")
+    assert "a fix of v1.1's contract" in changelog[-1]
+    assert changelog[-2].startswith("- v1.879 (2026-12-09): ")
+    assert len(changelog[-1].encode("utf-8")) <= 600 and changelog[-1].isascii()
+    status = (ROOT / "DESIGN.md").read_text(encoding="utf-8").split("\n")[2]
+    assert status.startswith("Status: v1.880, 2026-12-09 (v1.880, spec, code and tests: the `unexpected response "
+                             "shape` message is redacted as every other adapter message is (row REDACT1); v1.879, "
+                             "spec, code and tests: the OpenAI-compatible provider takes a `time_left_s`")
+    assert status.endswith("past which its route loop starts no further entry (row DEADLINE1a); earlier versions "
+                           "are in CHANGELOG.md)")
+    assert status.count("; v1.") == 4 and "(row BUDGET7b)" not in status and status.isascii()
