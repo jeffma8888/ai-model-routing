@@ -2,11 +2,11 @@
 
 `.call(..., deadline_s=None)`: with a deadline the call reads the executor's clock once after its checks, and its
 route loop reads it again before each entry it would start, after the health skip check; once that read less the
-first is at or above `deadline_s`, the loop starts that entry and no later one, and the call ends as a route whose
-entries ran out: a pending refusal is raised as before, else an `AllModelsFailed` whose `.deadline_cut` names the
-entries not started and whose message says how many. Committed ahead of the code (v1.876 red commit): on v1.875
-`.call` takes no `deadline_s` and `AllModelsFailed` has no `.deadline_cut`, so every test that passes one or reads
-it fails, and so do the parameter and docstring tests.
+first is at or above `deadline_s`, the loop starts neither that entry nor any later one, and the call ends as a
+route whose entries ran out: a pending refusal is raised as before, else an `AllModelsFailed` whose `.deadline_cut`
+names the entries not started and whose message says how many. Committed ahead of the code (v1.876 red commit): on
+v1.875 `.call` takes no `deadline_s` and `AllModelsFailed` has no `.deadline_cut`, so every test that passes one or
+reads it fails, and so do the parameter and docstring tests.
 """
 
 import inspect
@@ -199,7 +199,9 @@ def test_a_cut_after_a_refused_entry_raises_its_rate_limited():
     assert clock.reads == 6
 
 
-def test_a_skip_after_the_cut_keeps_its_move():
+def test_a_skip_before_the_cut_is_found_keeps_its_move():
+    # named test_a_skip_after_the_cut_keeps_its_move until review iter-788 should-fix 2: f/b is skipped before the
+    # read at f/c finds the cut, so the skip came first
     clock = Clock()
     script = {"f/a": _slow(clock, 5.0, _down), "f/b": _down, "f/c": _ok}
     executor, provider, log, _ = _executor(script, clock=clock, open_after_errors=1)
@@ -215,17 +217,40 @@ def test_a_skip_after_the_cut_keeps_its_move():
                                  "1 not tried past the deadline")
 
 
-def test_a_skip_before_the_cut_entry_is_no_start_so_the_next_entry_is_read():
+def test_a_skip_after_the_cut_keeps_its_move_with_no_deadline_read():
     clock = Clock()
-    script = {"f/a": _down, "f/b": _down, "f/c": _slow(clock, 5.0, _down)}
+    script = {"f/a": _slow(clock, 5.0, _down), "f/b": _ok, "f/c": _down}
     executor, provider, log, _ = _executor(script, clock=clock, open_after_errors=1)
     with pytest.raises(AllModelsFailed):
-        executor.call("o", MESSAGES, exclude_models=["f/b", "f/c"])  # opens f/a until 60.0
+        executor.call("o", MESSAGES, exclude_models=["f/a", "f/b"])  # opens f/c until 60.0
+    del provider.calls[:]
+    clock.reads = 0
+    with pytest.raises(AllModelsFailed) as raised:
+        executor.call("o", MESSAGES, deadline_s=3.0)
+    assert _called(provider) == ["f/a"] and raised.value.deadline_cut == ("f/b",)
+    assert [move["model"] for move in raised.value.health_moves] == ["f/c"]
+    assert str(raised.value) == ("all 1 routed models failed for task 'o'; 1 skipped while open; "
+                                 "1 not tried past the deadline")
+    # the start read, the health read, the read before f/a, f/a's two latency reads, the read before f/b: none
+    # for the skip of f/c after the cut
+    assert clock.reads == 6
+
+
+def test_a_skip_before_the_cut_entry_is_no_start_so_the_next_entry_is_read():
+    # review iter-788 should-fix 3: the read after the skip is exactly at the deadline, so f/b is cut by it
+    clock = Reads(0.0, 0.0, 0.0, 1.0, 3.0)  # f/a's two reads (opens it until 60.0); start, health, before f/b
+    executor, provider, log, _ = _executor({"f/a": _down, "f/b": _ok, "f/c": _ok}, clock=clock,
+                                           open_after_errors=1)
+    with pytest.raises(AllModelsFailed):
+        executor.call("o", MESSAGES, exclude_models=["f/b", "f/c"])
     del provider.calls[:]
     with pytest.raises(AllModelsFailed) as raised:
-        executor.call("o", MESSAGES, exclude_models=["f/c"], deadline_s=3.0)
-    assert _called(provider) == ["f/b"] and raised.value.deadline_cut == ()
+        executor.call("o", MESSAGES, deadline_s=3.0)
+    assert provider.calls == [] and raised.value.deadline_cut == ("f/b", "f/c")
     assert [move["model"] for move in raised.value.health_moves] == ["f/a"]
+    assert str(raised.value) == ("all 0 routed models failed for task 'o'; 1 skipped while open; "
+                                 "2 not tried past the deadline")
+    assert clock.reads == 5
 
 
 # --- the documents -------------------------------------------------------------------------------------------------
@@ -233,6 +258,9 @@ def test_a_skip_before_the_cut_entry_is_no_start_so_the_next_entry_is_read():
 def test_the_docstrings_name_the_deadline():
     doc = " ".join(Executor.call.__doc__.split())
     assert "``deadline_s``" in doc and "DESIGN 7 v1.876" in doc and "``.deadline_cut``" in doc
+    assert "it starts neither that entry nor any later one" in doc  # review iter-788 must-fix 1
+    assert ("a ``BudgetExceeded`` or ``RateLimited`` a cut call raises does not carry it" in doc
+            and "no record names the cut" in doc)  # review iter-788 should-fix 1
     assert "``.deadline_cut``" in " ".join(AllModelsFailed.__doc__.split())
 
 
@@ -252,6 +280,7 @@ def test_design_7_holds_the_v1_876_bullet_by_its_tag():
     assert block[1].startswith("  - The cut: with a deadline the call reads `clock` once right after its checks, ")
     assert "`; N not tried past the deadline`, after any `; M skipped while open`" in block[1]
     assert "`.deadline_cut`" in block[1]
+    assert "the loop starts neither that entry nor any later one: " in block[1]  # review iter-788 must-fix 1
     assert block[2].startswith("  - Why a `.call` keyword and not a `Task` field: ")
     assert block[3].startswith("  - Stated limits: the deadline stops no entry once started, ")
     assert "(row DEADLINE1b)" in block[3] and "row DEADLINE1c)" in block[3] and "v1.875 bytes" in block[3]
@@ -264,6 +293,7 @@ def test_changelog_and_status_lead_with_v1_876():
     last = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")[-1]
     assert last.startswith("- v1.876 (2026-12-09): spec, code and tests (7, row DEADLINE1a). ")
     assert "`.deadline_cut`" in last and last.isascii()
+    assert "a pending `BudgetExceeded` or `RateLimited` (neither carrying the cut in this version)" in last
     status = DESIGN.read_text(encoding="utf-8").split("\n")[2]
     assert status.startswith("Status: v1.876, 2026-12-09 (v1.876, spec, code and tests: `.call` takes a whole-call "
                              "`deadline_s`, past which its route loop starts no further entry (row DEADLINE1a); "

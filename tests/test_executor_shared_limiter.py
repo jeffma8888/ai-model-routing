@@ -464,7 +464,9 @@ def test_design_7_states_the_check_after_v1_821s_sub_bullet():
     assert len(b7.encode("utf-8")) <= 6_000 and b7.isascii()
 
 
-def test_the_changelog_holds_v1_873_and_its_clause_comes_second_in_the_status_line():
+def test_the_changelog_holds_v1_873_and_its_clause_comes_fourth_in_the_status_line():
+    # named ..._comes_second_in_the_status_line until v1.876 (row DEADLINE1a, review iter-788 nit 1), behind
+    # v1.876's, v1.875's and v1.874's
     # named test_the_changelog_ends_with_v1_873_and_the_status_line_leads_with_it until v1.874 (row T126), whose line
     # follows it and whose clause leads
     line = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")[-4]
@@ -480,7 +482,9 @@ def test_the_changelog_holds_v1_873_and_its_clause_comes_second_in_the_status_li
     assert status.endswith("(row DOC76); earlier versions are in CHANGELOG.md)")
 
 
-def test_the_changelog_holds_v1_874_and_its_clause_comes_second_in_the_status_line():
+def test_the_changelog_holds_v1_874_and_its_clause_comes_third_in_the_status_line():
+    # named ..._comes_second_in_the_status_line until v1.876 (row DEADLINE1a, review iter-788 nit 1), behind
+    # v1.876's and v1.875's
     # named test_the_changelog_ends_with_v1_874_and_the_status_line_leads_with_it until v1.875 (row BUDGET7b), whose
     # line follows it and whose clause leads
     changelog = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")

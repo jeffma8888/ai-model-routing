@@ -344,9 +344,12 @@ class Executor:
         ``deadline_s``, None or a finite number above 0, is a deadline for the whole call on the executor's
         ``clock``, read once after the checks: before each route entry it would start, after the health skip
         check, the route loop reads the clock, and once the time since that first read is at or above
-        ``deadline_s`` it starts that entry and no later one, so the call raises what a route whose entries ran
-        out raises, an :class:`AllModelsFailed` naming the entries not started in ``.deadline_cut`` (DESIGN 7
-        v1.876). It stops no entry once started: a provider call, a cascade's strong leg or a procedure runs on.
+        ``deadline_s`` it starts neither that entry nor any later one, so the call raises what a route whose
+        entries ran out raises: a pending downgrade move's ``BudgetExceeded``, else the last refusal's
+        ``RateLimited``, else an :class:`AllModelsFailed` naming the entries not started in ``.deadline_cut``
+        (DESIGN 7 v1.876). It stops no entry once started: a provider call, a cascade's strong leg or a procedure
+        runs on. In this version no record names the cut, the last attempt before it keeps ``final`` false, and
+        a ``BudgetExceeded`` or ``RateLimited`` a cut call raises does not carry it.
         """
         _check_pin(pin_route, allow_below_bar)  # DESIGN 7 v1.639: before select, any ID or call
         if pinned_by is not None and (not isinstance(pinned_by, str) or not pinned_by):
