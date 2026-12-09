@@ -270,14 +270,16 @@ def test_the_executor_attempt_error_is_cleaned_with_the_message(monkeypatch, mod
 
 # the spec
 
-def test_design_6_ends_with_v1_881():
+def test_design_6_states_v1_881_before_v1_882():
+    # named test_design_6_ends_with_v1_881 until v1.882 (row T128), whose two lines follow these two
     design = (ROOT / "DESIGN.md").read_text(encoding="utf-8")
     six = design[design.index("## 6. Providers"):design.index("## 7. ")].rstrip("\n").split("\n")
-    assert six[-2].startswith("- v1.881 every form of a redacted value (row REDACT2, review iter-794 nit 3): "
+    assert six[-4].startswith("- v1.881 every form of a redacted value (row REDACT2, review iter-794 nit 3): "
                               "`OpenAICompatibleProvider.complete` replaces each value v1.1 redacts")
-    assert six[-1].startswith("  - Tests (tests/test_provider_case_redaction.py): ")
-    assert six[-3].startswith("  - Tests (tests/test_provider_shape_redaction.py): ")
-    bullet = "\n".join(six[-2:])
+    assert six[-3].startswith("  - Tests (tests/test_provider_case_redaction.py): ")
+    assert six[-5].startswith("  - Tests (tests/test_provider_shape_redaction.py): ")
+    assert six[-2].startswith("- v1.882 a body cut short (row T128, ")
+    bullet = "\n".join(six[-4:-2])
     assert bullet.isascii() and "\u2013" not in bullet and "\u2014" not in bullet
     for words in ("the API key, the base URL password in both its forms and each base URL query value of at least 8 "
                   "characters in both its forms, with `[redacted]` in any letter case, matched as `re.IGNORECASE` "
@@ -295,17 +297,20 @@ def test_design_6_ends_with_v1_881():
         assert bullet.count(words) == 1, words
 
 
-def test_the_changelog_ends_with_v1_881_and_the_status_line_leads_with_it():
+def test_the_changelog_holds_v1_881_before_v1_882_and_its_clause_comes_second():
+    # named test_the_changelog_ends_with_v1_881_and_the_status_line_leads_with_it until v1.882 (row T128), whose
+    # line ends the file and whose clause leads
     changelog = (ROOT / "CHANGELOG.md").read_text(encoding="utf-8").rstrip("\n").split("\n")
-    assert changelog[-1].startswith("- v1.881 (2026-12-09): spec, code and tests (6, row REDACT2, review iter-794 "
+    assert changelog[-2].startswith("- v1.881 (2026-12-09): spec, code and tests (6, row REDACT2, review iter-794 "
                                     "nit 3). `OpenAICompatibleProvider.complete` redacts each value v1.1 redacts")
-    assert "a fix of v1.1's contract" in changelog[-1] and "keeps v1.880's bytes" in changelog[-1]
-    assert changelog[-2].startswith("- v1.880 (2026-12-09): ")
-    assert len(changelog[-1].encode("utf-8")) <= 600 and changelog[-1].isascii()
+    assert "a fix of v1.1's contract" in changelog[-2] and "keeps v1.880's bytes" in changelog[-2]
+    assert changelog[-3].startswith("- v1.880 (2026-12-09): ")
+    assert changelog[-1].startswith("- v1.882 (2026-12-09): ")
+    assert len(changelog[-2].encode("utf-8")) <= 600 and changelog[-2].isascii()
     status = (ROOT / "DESIGN.md").read_text(encoding="utf-8").split("\n")[2]
-    assert status.startswith("Status: v1.881, 2026-12-09 (v1.881, spec, code and tests: an adapter message redacts a "
-                             "value v1.1 redacts in any letter case and in each percent-encoded form the base URL "
-                             "writes it (row REDACT2); v1.880, spec, code and tests: the `unexpected response shape`")
-    assert status.endswith("names the entries the deadline cut in `.deadline_cut` (row DEADLINE1b1); earlier versions "
-                           "are in CHANGELOG.md)")
-    assert status.count("; v1.") == 4 and "(row DEADLINE1a)" not in status and status.isascii()
+    assert status.startswith("Status: v1.882, 2026-12-09 (v1.882, ")  # v1.882 (row T128) leads it
+    assert status.count("; v1.881, spec, code and tests: an adapter message redacts a value v1.1 redacts in any "
+                        "letter case and in each percent-encoded form the base URL writes it (row REDACT2); v1.880, "
+                        "spec, code and tests: the `unexpected response shape`") == 1
+    assert status.endswith("which every log reader drops (row DEADLINE1b2); earlier versions are in CHANGELOG.md)")
+    assert status.count("; v1.") == 4 and "(row DEADLINE1b1)" not in status and status.isascii()
