@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import http.client
 import json
 import math
 import os
@@ -186,7 +187,8 @@ class OpenAICompatibleProvider:
         opener's timeout is at most it, the body is read in chunks by ``read1`` when the response
         has it, else ``read``, and once the time since the clock's read before the opener reaches it
         no further chunk is read and :class:`ProviderError` is raised; without one no clock is read
-        and the body is read by one ``read()`` (DESIGN 6 v1.879).
+        and the body is read by one ``read()`` (DESIGN 6 v1.879). A body cut short of its length
+        gives the ``IncompleteRead`` failure with a time left as without (DESIGN 6 v1.882).
         """
         request_body = {"model": self.model_map.get(model_id, model_id), "messages": messages}
         if options is not None:
@@ -292,7 +294,9 @@ def _time_left(value) -> float:
 def _read_in_time(response, clock: Callable[[], float], start: float, left: float):
     """The body and None, or None and the bytes read once ``clock`` reaches ``start + left``: the clock is read once
     the opener has returned and after each chunk that is not empty, each chunk by ``read1`` when the response has it,
-    else ``read``, of at most ``BODY_CHUNK_BYTES`` (DESIGN 6 v1.879)."""
+    else ``read``, of at most ``BODY_CHUNK_BYTES`` (DESIGN 6 v1.879). An empty chunk while the response's ``length``
+    is an int above 0, a body cut short of its ``Content-Length``, raises the ``IncompleteRead`` v1.878's one
+    ``read()`` raises for it (DESIGN 6 v1.882)."""
     read = getattr(response, "read1", None)
     if read is None:
         read = response.read
@@ -303,6 +307,9 @@ def _read_in_time(response, clock: Callable[[], float], start: float, left: floa
     while True:
         chunk = read(BODY_CHUNK_BYTES)
         if not chunk:
+            owed = getattr(response, "length", None)
+            if _is_count(owed) and owed > 0:  # DESIGN 6 v1.882: the bytes still owed when the socket closed
+                raise http.client.IncompleteRead(b"".join(chunks), owed)
             return b"".join(chunks), None
         chunks.append(chunk)
         size += len(chunk)
