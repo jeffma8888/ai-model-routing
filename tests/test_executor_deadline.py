@@ -259,8 +259,9 @@ def test_the_docstrings_name_the_deadline():
     doc = " ".join(Executor.call.__doc__.split())
     assert "``deadline_s``" in doc and "DESIGN 7 v1.876" in doc and "``.deadline_cut``" in doc
     assert "it starts neither that entry nor any later one" in doc  # review iter-788 must-fix 1
-    assert ("a ``BudgetExceeded`` or ``RateLimited`` a cut call raises does not carry it" in doc
-            and "no record names the cut" in doc)  # review iter-788 should-fix 1
+    # "a ``BudgetExceeded`` or ``RateLimited`` a cut call raises does not carry it" until v1.877 (row DEADLINE1b1)
+    assert ("a ``BudgetExceeded`` or ``RateLimited`` a cut call raises after its route loop carries the cut "
+            "entries" in doc and "no record names the cut" in doc)  # review iter-788 should-fix 1
     assert "``.deadline_cut``" in " ".join(AllModelsFailed.__doc__.split())
 
 
@@ -289,12 +290,14 @@ def test_design_7_holds_the_v1_876_bullet_by_its_tag():
     assert not any(d in line for line in block for d in NO_DASH)
 
 
-def test_changelog_and_status_lead_with_v1_876():
-    last = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")[-1]
+def test_changelog_and_status_hold_v1_876_second():
+    # named test_changelog_and_status_lead_with_v1_876 until v1.877 (row DEADLINE1b1), whose CHANGELOG line ends the
+    # file and whose Status clause leads
+    last = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")[-2]
     assert last.startswith("- v1.876 (2026-12-09): spec, code and tests (7, row DEADLINE1a). ")
     assert "`.deadline_cut`" in last and last.isascii()
     assert "a pending `BudgetExceeded` or `RateLimited` (neither carrying the cut in this version)" in last
     status = DESIGN.read_text(encoding="utf-8").split("\n")[2]
-    assert status.startswith("Status: v1.876, 2026-12-09 (v1.876, spec, code and tests: `.call` takes a whole-call "
-                             "`deadline_s`, past which its route loop starts no further entry (row DEADLINE1a); "
-                             "v1.875, ")
+    assert status.startswith("Status: v1.877, 2026-12-09 (v1.877, ")
+    assert ("(row DEADLINE1b1); v1.876, spec, code and tests: `.call` takes a whole-call `deadline_s`, past which its "
+            "route loop starts no further entry (row DEADLINE1a); v1.875, ") in status

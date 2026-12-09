@@ -186,11 +186,12 @@ def test_design_5_2_states_v1_875_after_v1_872_and_restates_the_room():
     assert b869.count("Room, as of v1.875: ") == 1
 
 
-def test_the_changelog_holds_v1_875_and_its_clause_comes_second_in_the_status_line():
+def test_the_changelog_holds_v1_875_and_its_clause_comes_third_in_the_status_line():
+    # named ..._comes_second_in_the_status_line until v1.877 (row DEADLINE1b1), behind v1.877's and v1.876's
     # named test_the_changelog_ends_with_v1_875_and_the_status_line_leads_with_it until v1.876 (row DEADLINE1a),
     # whose line follows it and whose clause leads
     changelog = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")
-    last = changelog[-2]
+    last = changelog[-3]
     assert last.startswith("- v1.875 (2026-12-09): spec, docs and tests (4.6, 5.2, row BUDGET7b, review iter-786 nits "
                            "1 and 2). README's paragraph on rate limits says a limit shared by many processes needs a "
                            "gateway, the provider's own, or a limiter of your own over a store they share")
@@ -198,12 +199,12 @@ def test_the_changelog_holds_v1_875_and_its_clause_comes_second_in_the_status_li
     assert last.endswith("; no package module, README transcript or evidence file changes.")
     assert "bytes" not in last and last.isascii() and len(last.encode("utf-8")) <= 600
     assert sum(line.startswith("- v1.875 ") for line in changelog) == 1
-    assert changelog[-3].startswith("- v1.874 (2026-12-09): ")
+    assert changelog[-4].startswith("- v1.874 (2026-12-09): ")
     status = next(line for line in DESIGN.read_text(encoding="utf-8").splitlines() if line.startswith("Status: "))
-    assert status.startswith("Status: v1.876, 2026-12-09 (v1.876, ")
+    assert status.startswith("Status: v1.877, 2026-12-09 (v1.877, ")
     assert status.count("; v1.875, spec, docs and tests: README names a limiter of your own over a shared store for "
                         "a limit shared by many processes (row BUDGET7b); v1.874, ") == 1
     assert status.count("; v1.") == 4 and status.isascii() and "; v1.870, " not in status
     assert "; v1.871, " not in status  # from v1.876 (row DEADLINE1a)
-    assert status.endswith("and that one naming no time closes nothing (row DOC76); earlier versions are in "
+    assert status.endswith("so a limit shared across processes can plug in (row BUDGET7a); earlier versions are in "
                            "CHANGELOG.md)")
