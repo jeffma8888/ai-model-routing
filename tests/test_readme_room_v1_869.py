@@ -163,7 +163,7 @@ def test_design_5_2_states_v1_869_after_v1_853_and_its_one_room_sentence():
     at = lines.index(mine)
     assert lines[at - 1].startswith("- v1.853 v1.852's amended clauses and its test tidy-ups (row T117, ")
     # from v1.870 (row DOC73) its bullet comes next, then v1.668's
-    assert lines[at + 1].startswith("- v1.870 README rate-limit replays (row DOC73; ")
+    assert lines[at + 1].startswith("- v1.870 README rate-limit replays (row DOC73, ")
     assert lines[at + 2].startswith("- v1.668 self-consistency minimum (row JUDGE2b, ")
     assert mine.startswith("- v1.869 README room (row DOC72, review iter-777 must-fix 1 and should-fix 1 to 3; 4.1, "
                            "4.7, 5.2, 6, 7, 8.3 and 10): for room, five paragraphs ")

@@ -1140,10 +1140,13 @@ README_SHA256_V1_868 = "8261b0480c6bdbc2120beb123d7c3576b7d99d6ff0ec1e73c9fe1981
 # v1.870 (row DOC73): the paragraph on rate limits ends with one sentence on the two public request-limit replays
 # (SWAPS_V1_870, ADDED_V1_870; tests/test_readme_rate_limit_replays_v1_870.py); without_v1_869 reads through
 # without_v1_870, which puts v1.869's bytes back
-REPLAYS_V1_870 = (" Two public replays run the executor and this limiter over every held-out call of seed 0 with each "
-                  "model's `rpm_limit` at 50% of its unlimited peak: at bar 0.8 `cost_effective`, `success` falls from "
-                  "0.814 to 0.549 on RouterBench, with 27.6% of calls refused whole, and from 0.600 to 0.442 on "
-                  "LLMRouterBench, with 29.1%, a floor, since a caller would queue or retry a refused call "
+# review iter-778 should-fix 1 and 2: `success` is the floor, and each limited figure gives its range over the seeds
+REPLAYS_V1_870 = (" Two public replays run the executor and `RateLimiter` over every held-out call of seed 0, each "
+                  "model the unlimited replay called held to an `rpm_limit` of 50% of its peak there: at bar 0.8 "
+                  "`cost_effective`, `success` falls from 0.814 to 0.549 on RouterBench (0.481 to 0.555 over seeds 0 "
+                  "to 4), with 27.6% of calls refused whole, and from 0.600 to 0.442 on LLMRouterBench (0.438 to "
+                  "0.546), with 29.1%; a refused call counts as wrong, so `success` is a floor, since a caller would "
+                  "queue or retry it "
                   "([RouterBench](evidence/routerbench/RESULTS.md#under-a-request-limit), "
                   "[LLMRouterBench](evidence/llmrouterbench/RESULTS.md#under-a-request-limit)).")
 RATE_END_V1_869 = "service-and-keep-batch-work-off-online-works-limits))."

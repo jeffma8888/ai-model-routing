@@ -4,11 +4,13 @@ The paragraph on `RateLimiter` in `## Running it in production` (4.6 v1.804, res
 that links the `## Under a request limit` section of evidence/routerbench/RESULTS.md and of
 evidence/llmrouterbench/RESULTS.md and gives one reading of each, the same row of both: at seed 0, with each model's
 `rpm_limit` at 50% of its peak in the unlimited replay, bar 0.8 `cost_effective`'s `success` unlimited and limited and
-its share of calls refused whole, and that this `success` is a floor (12.7 v1.857 and v1.858, 12.33 v1.822 and v1.824).
+its share of calls refused whole, with the limited `success`'s range over seeds 0 to 4, and that this `success` is a
+floor, since a refused call counts as wrong (12.7 v1.857 and v1.858, 12.33 v1.822 and v1.824; review iter-778
+should-fix 1 and 2).
 The sentence is rebuilt from the committed rate-limits.json files here, so a figure that drifts from its file fails.
-It ends that paragraph, so v1.850's paragraph on the health rule still follows the one on rate limits. Its 527 bytes
-come out of the room v1.869's DESIGN 5.2 sentence stated, which is restated in place: 28,791 of the section's
-30,000-byte cap, 1,209 bytes of room for rows HEALTH2 and BUDGET7. The README less v1.870's words is v1.869's byte for
+It ends that paragraph, so v1.850's paragraph on the health rule still follows the one on rate limits. Its 645 bytes
+come out of the room v1.869's DESIGN 5.2 sentence stated, which is restated in place: 28,909 of the section's
+30,000-byte cap, 1,091 bytes of room for rows HEALTH2 and BUDGET7. The README less v1.870's words is v1.869's byte for
 byte (without_v1_870), and every README transcript keeps its bytes. A docs slice: no package module changes.
 """
 
@@ -28,7 +30,7 @@ DESIGN = ROOT / "DESIGN.md"
 CHANGELOG = ROOT / "CHANGELOG.md"
 DATASETS = ("routerbench", "llmrouterbench")
 BAR, FLAVOR, SHARE = 0.8, "cost_effective", 0.5
-SECTION_V1_869, SECTION_V1_870, ROOM_V1_870 = 28_264, 28_791, 1_209
+SECTION_V1_869, SECTION_V1_870, ROOM_V1_870 = 28_264, 28_909, 1_091
 LINKS = tuple(f"evidence/{name}/RESULTS.md#under-a-request-limit" for name in DATASETS)
 TRANSCRIPT = re.compile(r"```text\n.*?```", re.S)
 NUMBER = re.compile(r"(?<![\w.#/-])\d+(?:\.\d+)?%?")
@@ -48,22 +50,29 @@ def _row(data, share):
 
 
 def _reading(name):
-    """seed, unlimited success, limited success and share refused whole, as the sentence words them"""
+    """seed, unlimited success, limited success, its range over the seeds and share refused whole, as the sentence
+    words them"""
     data = _replay(name)
     unlimited, limited = _row(data, None), _row(data, SHARE)
-    return (data["config"]["seed"], f"{unlimited['success']:.3f}", f"{limited['success']:.3f}",
-            f"{100 * limited['refused_share']:.1f}%")
+    low, high = limited["spread"]["success"]
+    return (data["config"]["seed"], f"{unlimited['success']:.3f}", f"{limited['success']:.3f}", f"{low:.3f}",
+            f"{high:.3f}", f"{100 * limited['refused_share']:.1f}%")
 
 
 def _sentence():
     """the sentence, rebuilt from the two committed files"""
-    (seed, rb_from, rb_to, rb_refused), (seed2, lr_from, lr_to, lr_refused) = map(_reading, DATASETS)
+    (seed, rb_from, rb_to, rb_low, rb_high, rb_refused), (seed2, lr_from, lr_to, lr_low, lr_high, lr_refused) = map(
+        _reading, DATASETS)
     assert seed == seed2
-    return (f" Two public replays run the executor and this limiter over every held-out call of seed {seed} with each "
-            f"model's `rpm_limit` at {SHARE:.0%} of its unlimited peak: at bar {BAR} `{FLAVOR}`, `success` falls from "
-            f"{rb_from} to {rb_to} on RouterBench, with {rb_refused} of calls refused whole, and from {lr_from} to "
-            f"{lr_to} on LLMRouterBench, with {lr_refused}, a floor, since a caller would queue or retry a refused call "
-            f"([RouterBench]({LINKS[0]}), [LLMRouterBench]({LINKS[1]})).")
+    seeds = _replay(DATASETS[0])["config"]["seeds"]
+    assert seeds == _replay(DATASETS[1])["config"]["seeds"] == [0, 1, 2, 3, 4]
+    return (f" Two public replays run the executor and `RateLimiter` over every held-out call of seed {seed}, each "
+            f"model the unlimited replay called held to an `rpm_limit` of {SHARE:.0%} of its peak there: at bar {BAR} "
+            f"`{FLAVOR}`, `success` falls from {rb_from} to {rb_to} on RouterBench ({rb_low} to {rb_high} over seeds "
+            f"{seeds[0]} to {seeds[-1]}), with {rb_refused} of calls refused whole, and from {lr_from} to {lr_to} on "
+            f"LLMRouterBench ({lr_low} to {lr_high}), with {lr_refused}; a refused call counts as wrong, so `success` is "
+            f"a floor, since a caller would queue or retry it ([RouterBench]({LINKS[0]}), "
+            f"[LLMRouterBench]({LINKS[1]})).")
 
 
 def _rate(text):
@@ -73,11 +82,15 @@ def _rate(text):
 
 def test_the_sentence_is_the_committed_files_reading():
     assert REPLAYS_V1_870 == _sentence()
-    assert _reading("routerbench") == (0, "0.814", "0.549", "27.6%")
-    assert _reading("llmrouterbench") == (0, "0.600", "0.442", "29.1%")
-    # every number in the sentence, outside its links, is one of the files' figures above
+    assert _reading("routerbench") == (0, "0.814", "0.549", "0.481", "0.555", "27.6%")
+    assert _reading("llmrouterbench") == (0, "0.600", "0.442", "0.438", "0.546", "29.1%")
+    # every number in the sentence, outside its links, in order: the files' figures above, which the equality with
+    # _sentence() reads from the committed files, and the seeds of their config (review iter-778 nit 4)
     words = REPLAYS_V1_870.split(" ([RouterBench]", 1)[0]
-    assert NUMBER.findall(words) == ["0", "50%", "0.8", "0.814", "0.549", "27.6%", "0.600", "0.442", "29.1%"]
+    assert NUMBER.findall(words) == ["0", "50%", "0.8", "0.814", "0.549", "0.481", "0.555", "0", "4", "27.6%",
+                                     "0.600", "0.442", "0.438", "0.546", "29.1%"]
+    # review iter-778 should-fix 1: the floor is `success`, never the share refused
+    assert ", a floor" not in REPLAYS_V1_870 and REPLAYS_V1_870.count("so `success` is a floor") == 1
 
 
 def test_both_replays_ran_at_the_stated_bar_seed_and_limit():
@@ -119,7 +132,7 @@ def test_both_links_reach_the_request_limit_sections_which_call_success_a_floor(
 
 def test_the_section_holds_the_stated_room():
     text = _readme()
-    assert ADDED_V1_870 == len(REPLAYS_V1_870.encode("utf-8")) == 527 and len(SWAPS_V1_870) == 1
+    assert ADDED_V1_870 == len(REPLAYS_V1_870.encode("utf-8")) == 645 and len(SWAPS_V1_870) == 1
     assert size(without_v1_870(text), PRODUCTION) == SECTION_V1_869
     assert size(text, PRODUCTION) == SECTION_V1_869 + ADDED_V1_870 == SECTION_V1_870 <= PRODUCTION_CAP
     assert PRODUCTION_CAP - SECTION_V1_870 == ROOM_V1_870
@@ -139,10 +152,14 @@ def test_design_5_2_states_v1_870_after_v1_869_and_restates_the_room():
     at = lines.index(mine)
     assert lines[at - 1].startswith("- v1.869 README room (row DOC72, ")
     assert lines[at + 1].startswith("- v1.668 self-consistency minimum (row JUDGE2b, ")
-    assert mine.startswith("- v1.870 README rate-limit replays (row DOC73; 4.6 v1.804 and v1.820, 12.7 v1.857 and "
-                           "v1.858, 12.33 v1.822 and v1.824): the paragraph on rate limits ")
+    assert mine.startswith("- v1.870 README rate-limit replays (row DOC73, review iter-778 should-fix 1 and 2; 4.6 "
+                           "v1.804 and v1.820, 12.7 v1.857 and v1.858, 12.33 v1.822 and v1.824): the paragraph on "
+                           "rate limits ")
     for words in ("`## Under a request limit` section of evidence/routerbench/RESULTS.md and of "
                   "evidence/llmrouterbench/RESULTS.md", "bar 0.8 `cost_effective`'s `success` unlimited and limited",
+                  "the limited `success`'s range over seeds 0 to 4",
+                  "that this `success` is a floor, since a refused call counts as wrong and a caller would queue or "
+                  "retry it",
                   "so v1.850's paragraph on the health rule still comes right after the one on rate limits",
                   "v1.869's room sentence (above) is restated in place.",
                   "No package module, README transcript or evidence file changes."):
@@ -162,6 +179,7 @@ def test_the_changelog_ends_with_v1_870_and_the_status_line_leads_with_it():
     assert last.startswith("- v1.870 (2026-12-08): docs and tests (5.2, row DOC73). README's paragraph on rate limits "
                            "ends with one sentence that links the request-limit sections of RouterBench's and "
                            "LLMRouterBench's RESULTS.md")
+    assert last.count("with the limited `success`'s range over seeds 0 to 4") == 1  # review iter-778 should-fix 2
     assert last.endswith("; no package module, README transcript or evidence file changes.")
     assert "bytes" not in last and last.isascii() and len(last.encode("utf-8")) <= 600
     assert sum(line.startswith("- v1.870 ") for line in changelog) == 1
