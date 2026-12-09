@@ -714,9 +714,8 @@ def test_the_changelog_ends_with_v1_868_and_the_status_line_leads_with_it():
                    "LLMRouterBench's rate-limit ones, the 12.34 rule leaving out their converter line, and `Compare` "
                    "adds evidence/routerbench/outage.json, 28 files;",
                    "RESULTS.md's line before the block and 12.36's v1.867 bullet say so.",
-                   "For room, 12.13 drops RouterBench's pre-v1.832 reason and the seconds of four bullets (v1.832's "
-                   "1.22, 10.84 and 0.07, 40, 5.5 and 3), which `timed` logs give.",
-                   "No package module, results file or README changes."):
+                   "For room, 12.13 drops RouterBench's pre-v1.832 reason, its v1.832 run's versions and seconds "
+                   "and four more bullets' seconds (40, 5.5, 3 and the slices'), which `timed` logs and 12.6 give."):
         assert last.count(phrase) == 1, phrase
     assert last.isascii() and len(last.encode("utf-8")) <= 600 and sum(x.startswith("- v1.868 ") for x in changelog) == 1
     status = next(x for x in DESIGN.read_text(encoding="utf-8").split("\n") if x.startswith("Status: "))

@@ -2343,7 +2343,7 @@ def test_the_workflow_reruns_the_routerbench_readme_block_first_and_compares_its
     assert "70 seconds" not in bullet and "10.84" not in bullet and "Python 3.12.7" not in bullet
     for phrase in ("(v1.832, row E28d; left out to v1.831): its source is a 99,567,659-byte pickle, the 12.6 "
                    "`SIZE`, which from v1.825 the job downloads, checks and unpickles for the 12.33 block with "
-                   "the pandas `Install` adds. That block alone",
+                   "the pandas `Install` adds. Its block alone",
                    "the 12.33 block's converter line, the same line, is the one the 12.34 rule leaves out",
                    "names the eleven subsections whose commands it reruns and gives no reason for leaving one out",
                    "then the eleven names in README heading order"):
@@ -2788,7 +2788,7 @@ def test_the_workflow_reruns_the_llmrouterbench_rate_limit_block_after_the_route
             "slice,") in joined
     assert ("then (v1.397 to v1.561, v1.825, v1.861, v1.868) `, and those of evidence/ledger-handoff/RESULTS.md,"
             in joined)
-    # 12.34: the fifth line it leaves out, and its place
+    # 12.34: the lines it leaves out, and their place
     rule = design.split("\n### 12.34 ", 1)[1].split("\n### ", 1)[0]
     # from v1.868 (row E30c) six, the 12.36 block's the sixth
     for phrase in ("It leaves out six lines, ",
