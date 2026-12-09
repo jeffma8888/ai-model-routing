@@ -137,6 +137,20 @@ def test_a_chunk_that_ends_at_the_time_left_stops_the_read():
     assert str(error).endswith(f"after {len(PIECES[0])} body bytes") and len(response.reads) == 1
 
 
+
+def test_the_api_key_is_redacted_from_the_time_left_message(monkeypatch):
+    # review iter-793 should-fix 3: the message is cleaned as every v1.1 message is, so a key in the path never shows
+    monkeypatch.setenv("OPENAI_API_KEY", "fake-key-in-path")
+    clock = Clock()
+    response = Chunked(PIECES, clock, step=1.0)
+    provider = OpenAICompatibleProvider("https://example.org/fake-key-in-path/v1",
+                                        opener=lambda request, timeout: response, clock=clock)
+    error = stopped(provider, 2.5)
+    assert str(error) == ("request to https://example.org/[redacted]/v1/chat/completions ran out of its time left "
+                          "of 2.5 s after 60 body bytes")
+    assert "fake-key-in-path" not in str(error) and "fake-key-in-path" not in repr(error)
+
+
 # a body read in time
 
 def test_a_body_read_in_time_gives_the_completion_of_one_read():
@@ -360,7 +374,8 @@ def test_design_6_ends_with_v1_879():
                   "else by its `read`, until a chunk is empty",
                   "once the opener returns and after each chunk that is not empty",
                   "`request to <url> ran out of its time left of <seconds> s after <n> body bytes`",
-                  "`status` and `retry_after` None", "it never reads its clock, passes `timeout_s` as is and reads "
+                  "redacted by v1.1's rules as every message is, `status` and `retry_after` None",
+                  "it never reads its clock, passes `timeout_s` as is and reads "
                   "the body by one `read()`", "`Provider` and `FakeProvider` are unchanged", "row DEADLINE1c2"):
         assert bullet.count(words) == 1, words
 

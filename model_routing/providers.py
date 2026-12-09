@@ -233,8 +233,8 @@ class OpenAICompatibleProvider:
             failure = ProviderError(self._clean(f"request to {self.display_url} failed: "
                                                 + _name_and_detail(exc), key))
         if failure is None and stopped is not None:
-            failure = ProviderError(f"request to {self.display_url} ran out of its time left of {left!r} s "
-                                    f"after {stopped} body bytes")
+            failure = ProviderError(self._clean(f"request to {self.display_url} ran out of its time left of "
+                                                f"{left!r} s after {stopped} body bytes", key))
         if failure is not None:
             raise failure from None
         try:
