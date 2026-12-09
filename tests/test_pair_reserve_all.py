@@ -341,7 +341,8 @@ def test_design_4_6_and_7_state_v1_816_and_v1_799_is_restated():
     # one further from the end of 7 from v1.841 (row T109), whose sub-bullet ends it
     # seven further from the end of 7 from v1.862 (row DOC71), which split the health rule's two lines into nine
     # one further from the end of 7 from v1.873 (row BUDGET7a), whose sub-bullet follows v1.821's
-    # eight further from the end of 7 from v1.876 and v1.877 (rows DEADLINE1a and DEADLINE1b1), whose bullets and sub-bullets end it
+    # eight further from the end of 7 from v1.876 and v1.877 (rows DEADLINE1a and DEADLINE1b1), whose bullets
+    # and sub-bullets end it
     b7 = lines[-22]  # it ended 7 until v1.818 (row BUDGET6), whose sub-bullet follows it
     assert b7.startswith("  - v1.816 a pair reserves both sides or neither (row BUDGET5, review iter-693 should-fix "
                          "2; 4.6 v1.816): ")

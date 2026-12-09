@@ -249,10 +249,12 @@ def test_design_states_v1_785_in_5_2_and_7():
     # followed it
     assert five_two.index("\n- v1.769 standard rates on the other paths") < five_two.index("\n- v1.785 a live call")
     # one further from the end of 7 from v1.836 (row HEALTH1a), whose bullet ends it
-    # two bullets further from the end of 7 from v1.876 and v1.877 (rows DEADLINE1a and DEADLINE1b1), whose bullets end it
+    # two bullets further from the end of 7 from v1.876 and v1.877 (rows DEADLINE1a and DEADLINE1b1), whose
+    # bullets end it
     assert seven.rstrip("\n").split("\n- ")[-5].startswith("v1.785 a batchable task routed")
     # one further from the end of 7 from v1.836 (row HEALTH1a), whose bullet ends it
-    # two bullets further from the end of 7 from v1.876 and v1.877 (rows DEADLINE1a and DEADLINE1b1), whose bullets end it
+    # two bullets further from the end of 7 from v1.876 and v1.877 (rows DEADLINE1a and DEADLINE1b1), whose
+    # bullets end it
     assert seven.rstrip("\n").split("\n- ")[-4].startswith("v1.792 a rate limiter on `.call`")
     assert (A_BATCH, B_STANDARD, A_STANDARD) == (0.0009, 0.002, 0.006) and A_STANDARD == 3 * B_STANDARD
 

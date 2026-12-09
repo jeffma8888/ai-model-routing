@@ -514,7 +514,8 @@ def test_design_7_states_v1_812():
     # one further from the end of 7 from v1.837 (row T107), whose sub-bullet ends it
     # one further from the end of 7 from v1.841 (row T109), whose sub-bullet ends it
     # one further from the end of 7 from v1.871 (row HEALTH2), whose sub-bullet follows v1.812's
-    # eight further from the end of 7 from v1.876 and v1.877 (rows DEADLINE1a and DEADLINE1b1), whose bullets and sub-bullets end it
+    # eight further from the end of 7 from v1.876 and v1.877 (rows DEADLINE1a and DEADLINE1b1), whose bullets
+    # and sub-bullets end it
     bullet = lines[-26]  # one further from the end of 7 from v1.873 (row BUDGET7a), whose sub-bullet follows v1.821's
     assert bullet.isascii()
     for words in ("whose `status` is the int 429 calls `rate_limiter.close(model, seconds)` (4.6 v1.811)",

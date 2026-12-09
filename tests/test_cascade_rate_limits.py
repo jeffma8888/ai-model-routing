@@ -319,7 +319,8 @@ def test_design_and_changelog_state_v1_794_and_the_status_line_no_longer_holds_i
     # one further from the end of 7 from v1.837 (row T107), whose sub-bullet ends it
     # one further from the end of 7 from v1.841 (row T109), whose sub-bullet ends it
     # seven further from the end of 7 from v1.862 (row DOC71), which split the health rule's two lines into nine
-    # eight further from the end of 7 from v1.876 and v1.877 (rows DEADLINE1a and DEADLINE1b1), whose bullets and sub-bullets end it
+    # eight further from the end of 7 from v1.876 and v1.877 (rows DEADLINE1a and DEADLINE1b1), whose bullets
+    # and sub-bullets end it
     last = seven.rstrip("\n").split("\n")[-32]  # one further from the end of 7 from v1.873 (row BUDGET7a), whose sub-bullet follows v1.821's
     assert last.startswith("  - v1.794 a cascade under a rate limiter (row BUDGET2c2a, the first part of row "
                            "BUDGET2c2; "

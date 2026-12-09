@@ -251,7 +251,8 @@ def test_design_and_changelog_state_v1_793_and_the_status_line_no_longer_holds_i
     # one further from the end of 7 from v1.837 (row T107), whose sub-bullet ends it
     # one further from the end of 7 from v1.841 (row T109), whose sub-bullet ends it
     # seven further from the end of 7 from v1.862 (row DOC71), which split the health rule's two lines into nine
-    # eight further from the end of 7 from v1.876 and v1.877 (rows DEADLINE1a and DEADLINE1b1), whose bullets and sub-bullets end it
+    # eight further from the end of 7 from v1.876 and v1.877 (rows DEADLINE1a and DEADLINE1b1), whose bullets
+    # and sub-bullets end it
     last = lines[-33]  # one further from the end of 7 from v1.873 (row BUDGET7a), whose sub-bullet follows v1.821's
     assert last.startswith("  - v1.793 a call refused whole (row T86, review iter-685 should-fix 4 and nit 5): ")
     # v1.792's sub-bullets end before it

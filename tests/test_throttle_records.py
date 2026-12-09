@@ -397,7 +397,8 @@ def test_design_7_holds_v1_814_and_says_what_writes_one():
     # one further from the end of 7 from v1.841 (row T109), whose sub-bullet ends it
     # seven further from the end of 7 from v1.862 (row DOC71), which split the health rule's two lines into nine
     # one further from the end of 7 from v1.873 (row BUDGET7a), whose sub-bullet follows v1.821's
-    # eight further from the end of 7 from v1.876 and v1.877 (rows DEADLINE1a and DEADLINE1b1), whose bullets and sub-bullets end it
+    # eight further from the end of 7 from v1.876 and v1.877 (rows DEADLINE1a and DEADLINE1b1), whose bullets
+    # and sub-bullets end it
     assert lines[-23].startswith(BULLET_7) and design.count(BULLET_7) == 1
     # one further from the end of 7 from v1.821 (row T100), whose sub-bullet of v1.818's tests ends it
     # one further from the end of 7 from v1.836 (row HEALTH1a), whose bullet ends it

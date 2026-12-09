@@ -322,7 +322,8 @@ def test_design_and_changelog_state_v1_792_and_the_status_line_no_longer_holds_i
     # seven further from the end of 7 from v1.862 (row DOC71), which split the health rule's two lines into nine
     # one further from the end of 7 from v1.871 (row HEALTH2), whose sub-bullet follows v1.812's
     # one further from the end of 7 from v1.873 (row BUDGET7a), whose sub-bullet follows v1.821's
-    # eight further from the end of 7 from v1.876 and v1.877 (rows DEADLINE1a and DEADLINE1b1), whose bullets and sub-bullets end it
+    # eight further from the end of 7 from v1.876 and v1.877 (rows DEADLINE1a and DEADLINE1b1), whose bullets
+    # and sub-bullets end it
     assert lines.index(head) == len(lines) - 40  # its twenty-one sub-bullets, v1.873's last
     for said in ("`rate_limiter=None`, None or a `RateLimiter`",
                  "`rate_limiter.reserve(entry, tokens, batch=task.batchable)`, before the ledger's hold"):
