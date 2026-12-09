@@ -14,8 +14,10 @@ from pathlib import Path
 
 import pytest
 
-from model_routing import (AllModelsFailed, Budget, BudgetExceeded, BudgetLedger, Executor, RateLimited,
-                           RateLimiter)
+from model_routing import (AllModelsFailed, Budget, BudgetExceeded, BudgetLedger, Executor, FakeProvider, Monitor,
+                           RateLimited, RateLimiter, Router, Stats, Task)
+from test_budget_strict import BEST_CAPPED, CAPPED, REGISTRY, _poll
+from test_budget_strict import ok as _strict_ok
 from test_executor_deadline import Reads, Ticking, _slow
 from test_executor_health import MESSAGES, Clock, _called, _down, _executor, _ok
 from test_workflow_rate_limits import _executor as _workflow_executor
@@ -93,6 +95,53 @@ def test_a_refuse_budgets_refusal_inside_the_loop_keeps_an_empty_cut():
     with pytest.raises(BudgetExceeded) as raised:
         executor.call("o", MESSAGES, prompt_tokens=1000, deadline_s=100.0)
     assert (raised.value.model, raised.value.deadline_cut) == ("f/a", ()) and provider.calls == []
+
+
+# --- a strict budget's refusal of a procedure entry ------------------------------------------------------------------
+
+def _strict_procedure_call(clock, **deadline):
+    """A call routed proc, CAPPED, BEST_CAPPED (each above the bar) under one strict `downgrade` budget of TINY: the
+    procedure's tool cost has no bound, so `_strict_refusal` refuses it before its run (DESIGN 7 v1.597), and each
+    capped model's bound is past the limit, so `BudgetLedger.reserve` refuses it. Returns what the call raised."""
+    seen = []
+    proc = _poll(seen)
+    stats = Stats()
+    stats.add("t", BEST_CAPPED, 98, 100)
+    stats.add("t", CAPPED, 97, 100)
+    stats.add("t", proc.id, 95, 100, cost_usd=0.0001)
+    router = Router(REGISTRY, {"t": Task("t", bar=0.8, min_samples=10)}, stats)
+    provider, log = FakeProvider({CAPPED: _strict_ok(), BEST_CAPPED: _strict_ok()}), Monitor()
+    executor = Executor(router, provider, monitor=log, clock=clock, now=lambda: "2026-11-23T00:00:00Z",
+                        id_factory=lambda: "call-1", ledger=BudgetLedger([Budget("s", TINY, "downgrade", strict=True)]))
+    with pytest.raises(BudgetExceeded) as raised:
+        executor.call("t", MESSAGES, procedures=[proc], **deadline)
+    return raised.value, proc, seen, provider, log
+
+
+def test_a_strict_refusal_of_a_procedure_entry_pending_at_a_cut_is_raised_with_the_cut():
+    # row T127, review iter-789 should-fix 2: the strict refusal of the procedure entry, the move's second source
+    # beside an entry's own refusal, is pending when the read before CAPPED is past the deadline, so CAPPED and
+    # BEST_CAPPED are cut and that refusal is raised after the loop with them
+    clock = Reads(0.0, 0.0, 5.0)  # the start read, before the procedure entry, before CAPPED: none once cut
+    exc, proc, seen, provider, log = _strict_procedure_call(clock, deadline_s=3.0)
+    assert (exc.decision.primary, exc.decision.fallbacks) == (proc.id, (CAPPED, BEST_CAPPED))
+    assert (exc.model, exc.unbounded, exc.budget.name) == (proc.id, True, "s")
+    assert exc.deadline_cut == (CAPPED, BEST_CAPPED) and exc.attempts == ()
+    assert seen == [] and provider.calls == [] and clock.reads == 3  # no tool call, no provider call
+    assert [(r["budget_event"], r["model"], r["unbounded"]) for r in log.records] == [("refused", proc.id, True)]
+    assert _keys_with_deadline(log.records) == [] and "deadline" not in str(exc)
+
+
+def test_the_same_strict_call_without_a_cut_raises_the_last_entrys_refusal_with_an_empty_cut():
+    # with no deadline, or one not reached, the call moves past the procedure entry and CAPPED, so the last move
+    # raised is BEST_CAPPED's bounded refusal, with `()`, as before v1.877, and the deadline changes no record
+    without, _, seen, provider, log_without = _strict_procedure_call(Clock())
+    unreached, proc, _, _, log_unreached = _strict_procedure_call(Clock(), deadline_s=100.0)
+    for exc in (without, unreached):
+        assert (exc.model, exc.unbounded, exc.deadline_cut) == (BEST_CAPPED, False, ())
+    assert seen == [] and provider.calls == [] and str(without) == str(unreached)
+    assert [r["model"] for r in log_without.records] == [proc.id, CAPPED, BEST_CAPPED]
+    assert _json(log_unreached.records) == _json(log_without.records)
 
 
 # --- the last refusal ------------------------------------------------------------------------------------------------
