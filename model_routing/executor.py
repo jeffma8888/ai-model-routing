@@ -182,7 +182,9 @@ class Executor:
     from v1.812 a provider call that raises a ``ProviderError`` whose ``status`` is 429 closes the model it
     called in the limiter for the error's ``retry_after`` or the limiter's ``close_s``, capped at its
     ``max_close_s``, so later calls meet it as a refusal until the close ends, while a pair's harness error
-    closes nothing (DESIGN 7 v1.812). ``open_after_errors``, keyword-only, None for no health rule or an int >= 1,
+    closes nothing (DESIGN 7 v1.812). From v1.871 a 503 whose ``retry_after`` names a time closes its model the
+    same way for that time, and one naming none closes nothing (DESIGN 7 v1.871).
+    ``open_after_errors``, keyword-only, None for no health rule or an int >= 1,
     and ``open_for_s``, a finite number above 0, 60.0 by default: under a rule, that many ``ProviderError``s on a
     model with no completion between open it for ``open_for_s`` seconds on ``clock``, in which a route loop skips
     it as a plain entry with no provider call, each skip in ``health_moves`` on the call's later records, and the
@@ -322,7 +324,9 @@ class Executor:
         refused one raised into ``fn`` as ``RateLimited`` with no hold, call or record, and a procedure entry is
         never refused whole (DESIGN 7 v1.795). A ``ProviderError`` whose ``status`` is 429 closes the model
         called in the limiter for its ``retry_after`` or the limiter's ``close_s``, capped at ``max_close_s``
-        (DESIGN 7 v1.812). Under a health rule (``open_after_errors``) a plain route entry whose model is open is
+        (DESIGN 7 v1.812). A 503 closes it only when its ``retry_after`` names a time, for that time capped at
+        ``max_close_s`` (DESIGN 7 v1.871). Under a health rule (``open_after_errors``) a plain route entry whose
+        model is open is
         skipped with no provider call, each skip in ``health_moves`` on the call's later records and on the
         ``AllModelsFailed`` it may raise (DESIGN 7 v1.836); from v1.839 a cascade's open cheap leg hands up and its
         open strong leg ends the entry, a procedure handle's call on an open model raises a ``ProviderError`` into
@@ -1483,12 +1487,17 @@ class Executor:
     def _close(self, model_id: str, exc: ProviderError) -> None:
         """Close ``model_id`` in the rate limiter when ``exc``'s ``status`` is the int 429, for its ``retry_after``,
         read as None when absent or when ``ProviderError``'s own check refuses it, so the limiter's ``close_s``
-        applies, either capped at its ``max_close_s``; any other ``status`` closes nothing (DESIGN 7 v1.812)."""
+        applies, either capped at its ``max_close_s`` (DESIGN 7 v1.812); when it is the int 503, for that
+        ``retry_after`` alone, so a 503 whose ``retry_after`` is read as None closes nothing (DESIGN 7 v1.871);
+        any other ``status`` closes nothing."""
         status = getattr(exc, "status", None)
-        if not isinstance(status, int) or status != 429:
+        if not isinstance(status, int) or status not in (429, 503):
             return
         retry_after = getattr(exc, "retry_after", None)
-        self.rate_limiter.close(model_id, None if retry_after is None else _seconds(retry_after))
+        seconds = None if retry_after is None else _seconds(retry_after)
+        if seconds is None and status == 503:  # DESIGN 7 v1.871: a 503 that names no time closes nothing
+            return
+        self.rate_limiter.close(model_id, seconds)
 
     @staticmethod
     def _checked(attempt: Attempt, completion, validate):
