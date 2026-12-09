@@ -180,7 +180,7 @@ def test_design_5_2_states_v1_869_after_v1_853_and_its_one_room_sentence():
 
 def test_the_changelog_ends_with_v1_869_and_the_status_line_leads_with_it():
     changelog = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")
-    last = changelog[-2]  # from v1.870 (row DOC73), whose line follows it
+    last = changelog[-3]  # from v1.870 (row DOC73), whose line follows it
     assert last.startswith("- v1.869 (2026-12-08): docs and tests (5.2, row DOC72). For room, five paragraphs of "
                            "README's `## Running it in production` drop clauses that DESIGN 4.7, 5.2, 6, 7, 8.3 and 10 "
                            "state")
@@ -189,7 +189,7 @@ def test_the_changelog_ends_with_v1_869_and_the_status_line_leads_with_it():
     assert sum(line.startswith("- v1.869 ") for line in changelog) == 1
     status = next(line for line in DESIGN.read_text(encoding="utf-8").splitlines() if line.startswith("Status: "))
     # from v1.870 (row DOC73) its clause leads and v1.869's comes second
-    assert status.startswith("Status: v1.870, 2026-12-08 (v1.870, ")
+    assert status.startswith("Status: v1.871, 2026-12-09 (v1.871, ")
     assert status.count("; v1.869, docs and tests: for room, README's production section drops clauses DESIGN states, "
                         "and one DESIGN sentence states its room from now on (row DOC72); v1.868, ") == 1
     assert status.count("; v1.") == 4 and status.isascii()

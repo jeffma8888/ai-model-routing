@@ -184,8 +184,9 @@ def test_a_429_naming_0_s_closes_nothing():
     assert _called(provider) == ["f/a", "f/b", "f/a"]
 
 
-@pytest.mark.parametrize("status", [500, 503, 400, None, "429", 429.5, 429.0],
-                         ids=["500", "503", "400", "none", "str", "float", "float-equal"])  # review iter-713 should-fix 2
+# 503 left this list at v1.871 (row HEALTH2): one naming a time closes from then (tests/test_executor_503_close.py)
+@pytest.mark.parametrize("status", [500, 400, None, "429", 429.5, 429.0],
+                         ids=["500", "400", "none", "str", "float", "float-equal"])  # review iter-713 should-fix 2
 def test_any_other_status_closes_nothing(status):
     limiter, clock = _limiter()
     executor, provider, log = _executor(limiter, {"f/a": Flaky(30, status), "f/b": _ok})
@@ -491,12 +492,12 @@ def test_design_7_states_v1_812():
     # one further from the end of 7 from v1.837 (row T107), whose sub-bullet ends it
     # one further from the end of 7 from v1.841 (row T109), whose sub-bullet ends it
     # seven further from the end of 7 from v1.862 (row DOC71), which split the health rule's two lines into nine
-    assert lines[-16].startswith("  - v1.812 a 429 closes its model (row BUDGET3, part BUDGET3c, which closes it): ")
+    assert lines[-17].startswith("  - v1.812 a 429 closes its model (row BUDGET3, part BUDGET3c, which closes it): ")
     # one further from the end of 7 from v1.821 (row T100), whose sub-bullet of v1.818's tests ends it
     # one further from the end of 7 from v1.836 (row HEALTH1a), whose bullet ends it
     # one further from the end of 7 from v1.837 (row T107), whose sub-bullet ends it
     # one further from the end of 7 from v1.841 (row T109), whose sub-bullet ends it
-    assert lines[-17].startswith("  - v1.800 a pair route under a limiter and a budget (row T89, ")
+    assert lines[-18].startswith("  - v1.800 a pair route under a limiter and a budget (row T89, ")
     # one further from the end of 7 from v1.821 (row T100), whose sub-bullet of v1.818's tests ends it
     # one further from the end of 7 from v1.836 (row HEALTH1a), whose bullet ends it
     # one further from the end of 7 from v1.837 (row T107), whose sub-bullet ends it
@@ -511,7 +512,8 @@ def test_design_7_states_v1_812():
     # one further from the end of 7 from v1.836 (row HEALTH1a), whose bullet ends it
     # one further from the end of 7 from v1.837 (row T107), whose sub-bullet ends it
     # one further from the end of 7 from v1.841 (row T109), whose sub-bullet ends it
-    bullet = lines[-16]
+    # one further from the end of 7 from v1.871 (row HEALTH2), whose sub-bullet follows v1.812's
+    bullet = lines[-17]
     assert bullet.isascii()
     for words in ("whose `status` is the int 429 calls `rate_limiter.close(model, seconds)` (4.6 v1.811)",
                   "`seconds` is the error's `retry_after` (6 v1.810), or None when it names none",
@@ -562,7 +564,7 @@ def test_changelog_line_v1_812():
     # one further from the end from v1.841 (row T109), whose CHANGELOG line ends the file
     # one further from the end from v1.842 (row CI40), whose CHANGELOG line ends the file
     # one further from the end from v1.843 (row T110), whose CHANGELOG line ends the file
-    assert CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")[-59] == line[0]
+    assert CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")[-60] == line[0]
 
 
 def test_v1_812s_clause_left_the_status_line():
@@ -570,9 +572,9 @@ def test_v1_812s_clause_left_the_status_line():
     # v1.814 (row BUDGET4b), fourth from v1.815 (row BUDGET4c); test_the_status_line_holds_v1_812 until v1.817 (row
     # T97), whose clause took the line's fifth place from it
     status = DESIGN.read_text(encoding="utf-8").split("\n")[2]
-    assert status.startswith("Status: v1.870, 2026-12-08 (v1.870, ")
+    assert status.startswith("Status: v1.871, 2026-12-09 (v1.871, ")
     assert "; v1.812, " not in status and "a provider's HTTP 429 closes the model it called" not in status
-    assert status.endswith("(row T125); earlier versions are in CHANGELOG.md)") and status.isascii()
+    assert status.endswith("(row E30b); earlier versions are in CHANGELOG.md)") and status.isascii()
     # the version the line opens with moved to v1.824 at v1.824 (row E28b), to v1.825 at v1.825 (row E28c), whose
     # clause opens with CI, to v1.826 at v1.826 (row DOC68), to v1.827 at v1.827 (row DOC69a), to v1.828 at v1.828
     # (row DOC69b), to v1.829 at v1.829 (row DOC69c), to v1.830 at v1.830 (row T102), to v1.831 at v1.831 (row
@@ -590,5 +592,5 @@ def test_v1_812s_clause_left_the_status_line():
     # v1.864 (row T124) and to v1.865 at v1.865 (row DOC75) and to v1.866 at v1.866 (row T125), whose clause's kind
     # is `tests`, so the kinds read gain it, and to v1.867 at v1.867 (row E30b), and to v1.868 at v1.868 (row E30c)
     # and to v1.869 at v1.869 (row DOC72) and to v1.870 at v1.870 (row DOC73)
-    leads = re.findall(r"(?:^Status: v1[.]870, 2026-12-08 [(]|; )(v1[.][0-9]+), (?:spec|docs|CI|tests)", status)
-    assert leads == ["v1.870", "v1.869", "v1.868", "v1.867", "v1.866"]
+    leads = re.findall(r"(?:^Status: v1[.]871, 2026-12-09 [(]|; )(v1[.][0-9]+), (?:spec|docs|CI|tests)", status)
+    assert leads == ["v1.871", "v1.870", "v1.869", "v1.868", "v1.867"]

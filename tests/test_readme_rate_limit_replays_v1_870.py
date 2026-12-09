@@ -173,9 +173,11 @@ def test_design_5_2_states_v1_870_after_v1_869_and_restates_the_room():
     assert lines[at - 1].count("Room, as of v1.870: ") == 1
 
 
-def test_the_changelog_ends_with_v1_870_and_the_status_line_leads_with_it():
+def test_the_changelog_holds_v1_870_and_its_clause_comes_second_in_the_status_line():
+    # named test_the_changelog_ends_with_v1_870_and_the_status_line_leads_with_it until v1.871 (row HEALTH2), whose
+    # line follows it and whose clause leads
     changelog = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")
-    last = changelog[-1]
+    last = changelog[-2]
     assert last.startswith("- v1.870 (2026-12-08): docs and tests (5.2, row DOC73). README's paragraph on rate limits "
                            "ends with one sentence that links the request-limit sections of RouterBench's and "
                            "LLMRouterBench's RESULTS.md")
@@ -184,7 +186,7 @@ def test_the_changelog_ends_with_v1_870_and_the_status_line_leads_with_it():
     assert "bytes" not in last and last.isascii() and len(last.encode("utf-8")) <= 600
     assert sum(line.startswith("- v1.870 ") for line in changelog) == 1
     status = next(line for line in DESIGN.read_text(encoding="utf-8").splitlines() if line.startswith("Status: "))
-    assert status.startswith("Status: v1.870, 2026-12-08 (v1.870, docs and tests: README's paragraph on rate limits "
-                             "ends with one reading of each public request-limit replay, RouterBench's and "
-                             "LLMRouterBench's (row DOC73); v1.869, ")
+    assert status.startswith("Status: v1.871, 2026-12-09 (v1.871, ")
+    assert status.count("; v1.870, docs and tests: README's paragraph on rate limits ends with one reading of each "
+                        "public request-limit replay, RouterBench's and LLMRouterBench's (row DOC73); v1.869, ") == 1
     assert status.count("; v1.") == 4 and status.isascii()
