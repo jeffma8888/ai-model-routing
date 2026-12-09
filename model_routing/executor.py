@@ -348,8 +348,9 @@ class Executor:
         entries ran out raises: a pending downgrade move's ``BudgetExceeded``, else the last refusal's
         ``RateLimited``, else an :class:`AllModelsFailed` naming the entries not started in ``.deadline_cut``
         (DESIGN 7 v1.876). It stops no entry once started: a provider call, a cascade's strong leg or a procedure
-        runs on. In this version no record names the cut, the last attempt before it keeps ``final`` false, and
-        a ``BudgetExceeded`` or ``RateLimited`` a cut call raises does not carry it.
+        runs on. From v1.877 a ``BudgetExceeded`` or ``RateLimited`` a cut call raises after its route loop carries
+        the cut entries in ``.deadline_cut`` too (DESIGN 7 v1.877); in this version no record names the cut and the
+        last attempt before it keeps ``final`` false.
         """
         _check_pin(pin_route, allow_below_bar)  # DESIGN 7 v1.639: before select, any ID or call
         if pinned_by is not None and (not isinstance(pinned_by, str) or not pinned_by):
@@ -1195,11 +1196,15 @@ class Executor:
                     answered.append(entry)
                 return result
         if moving is not None:
+            if cut:  # DESIGN 7 v1.877: the entries a deadline cut, on the pending move it raises
+                moving.deadline_cut = tuple(cut)
             raise moving
         if limited is not None:  # DESIGN 7 v1.792: the last entry tried was refused
             limited.attempts, limited.decision = tuple(attempts), decision
             limited.throttle_moves = tuple(dict(move) for move in throttle[2])  # DESIGN 7 v1.793: each refused entry
             limited.call_id = call_id  # DESIGN 7 v1.813: the call's ID, a workflow step's own, as its records carry it
+            if cut:  # DESIGN 7 v1.877: the entries a deadline cut, which its throttle record leaves out
+                limited.deadline_cut = tuple(cut)
             if refused is not None:  # DESIGN 7 v1.814: its throttle record, right before it raises
                 refused(limited)
             raise limited

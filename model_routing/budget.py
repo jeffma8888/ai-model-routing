@@ -117,6 +117,8 @@ class BudgetExceeded(Exception):
     set by the executor (DESIGN 7 v1.595); ``()`` and None as ``reserve`` raises it.
     ``unbounded`` is True when a strict budget refused a call with no billing bound (4.6 v1.597).
     ``window`` is the label of the window its check read, None for a ``total`` budget (v1.598).
+    ``deadline_cut``, ``()``, is what ``Executor.call``'s route loop sets on the pending downgrade refusal it
+    raises after a whole-call deadline cut entries: the IDs of the entries not started, in route order (7 v1.877).
     """
 
     def __init__(self, budget: Budget, spent_usd: float, held_usd: float,
@@ -140,6 +142,7 @@ class BudgetExceeded(Exception):
         self.window = window
         self.attempts: tuple = ()
         self.decision = None
+        self.deadline_cut: tuple = ()  # 7 v1.877: the entries a deadline cut, which the route loop sets
 
 
 @dataclass(frozen=True)
@@ -362,7 +365,9 @@ class RateLimited(Exception):
     ``until`` is None, or, on the one a close raises, with ``limit`` ``"closed"``, ``batch`` False and ``used``
     and ``allowed`` None, the clock time the close ends (4.6 v1.811). ``call_id``, None, is what each call method
     sets on the one it raises when its last entry or pair tried is refused: that call's ID, the one its records
-    carry, a workflow step's own (7 v1.813).
+    carry, a workflow step's own (7 v1.813). ``deadline_cut``, ``()``, is what ``Executor.call``'s route loop sets
+    on the last refusal it raises after a whole-call deadline cut entries: the IDs of the entries not started, in
+    route order (7 v1.877).
     """
 
     def __init__(self, model: str, limit: str, batch: bool, used: Optional[int], allowed: Optional[float], *,
@@ -383,6 +388,7 @@ class RateLimited(Exception):
         self.run = None  # 7 v1.798: the run so far, which .call_workflow sets
         self.until = until  # 4.6 v1.811
         self.call_id: Optional[str] = None  # 7 v1.813: the refused call's ID, which a call method sets
+        self.deadline_cut: tuple = ()  # 7 v1.877: the entries a deadline cut, which the route loop sets
 
 
 def _count(value) -> bool:
