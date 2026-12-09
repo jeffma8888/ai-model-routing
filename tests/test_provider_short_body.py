@@ -4,8 +4,9 @@ With a time left, once a chunk read returns no bytes while the response's `lengt
 as an `http.client.HTTPResponse` leaves it when its socket closes before the `Content-Length` it sent has arrived,
 `OpenAICompatibleProvider.complete` raises `http.client.IncompleteRead(<the body bytes read>, <that length>)`, the
 exception v1.878's one `read()` raises for the same body, so the message is the same with a time left as without. A
-response with no such `length` ends its read as v1.879 ends it. A chunked body cut short keeps the counts http.client
-writes for the `read1` that meets the cut, which differ from those of v1.878's `read()`; the spec states them.
+response with no such `length` ends its read as v1.879 ends it. A chunked body cut short before a size line that reads
+as 0 keeps the counts http.client writes for the `read1` that meets the cut, which differ from those of v1.878's
+`read()` once a chunk was read whole; a cut at or after such a line raises on neither path. The spec states both.
 """
 
 import http.client
@@ -204,9 +205,19 @@ def test_an_int_length_above_0_at_the_empty_read_raises_the_incomplete_read(left
         None, None)
 
 
+class Unread(Fake):
+    """A ``Fake`` whose ``length`` fails the test when it is read."""
+
+    @property
+    def length(self):
+        raise AssertionError("the length is read only with a time left")
+
+
 def test_without_a_time_left_the_length_is_never_read():
-    # v1.881's one read(): a stale length on a fake changes nothing
-    assert outcome(fake(length=5)) == "fine"
+    # v1.881's one read() (review iter-796 nit 1: a length that raises when read, so a read and discard fails too)
+    for kwargs in ({}, {"time_left_s": None}):
+        provider = OpenAICompatibleProvider(BASE, opener=lambda request, timeout: Unread(pieces_of(BODY, 30)))
+        assert outcome(provider, **kwargs) == "fine"
 
 
 # a chunked body cut short: the counts differ, as stated
@@ -238,6 +249,41 @@ def test_a_whole_chunked_body_gives_the_completion_with_and_without_a_time_left(
     assert both(pieces) == ("fine", "fine")
 
 
+@pytest.mark.parametrize("where, pieces", [
+    ("before the first size line", []),
+    ("in the first size line", [b"1"]),
+    ("in the first chunk's data", [chunk(FIRST)[:-10]]),
+])
+def test_a_chunked_cut_before_any_whole_chunk_gives_one_text_on_both_paths(where, pieces):
+    # review iter-796 must-fix 1: with no chunk read whole, both counts are 0 bytes read
+    plain, timed = both([CHUNKED_HEAD] + pieces)
+    assert plain == timed == (f"request to {URL} failed: IncompleteRead: IncompleteRead(0 bytes read)", None, None), where
+
+
+WHOLE_CHUNKS = chunk(FIRST) + b"\r\n" + chunk(SECOND) + b"\r\n"
+
+
+@pytest.mark.parametrize("tail", [b"0", b"0\r", b"0\r\n", b"0\r\nX-Note: a", b"0\r\nX-Note: a\r\n"])
+def test_a_chunked_cut_at_the_last_size_line_or_in_its_trailers_gives_the_completion_on_both_paths(tail):
+    # review iter-796 must-fix 1: http.client takes a size line that reads as 0 as the last one and reads its
+    # trailer lines up to the close, so neither path raises
+    assert both([CHUNKED_HEAD, WHOLE_CHUNKS + tail]) == ("fine", "fine")
+
+
+def test_a_chunked_cut_after_a_size_lines_leading_zeros_gives_one_result_on_both_paths():
+    # a size line `0048` cut after `00` reads as 0: both paths return the first chunk alone, which does not parse
+    plain, timed = both([CHUNKED_HEAD, chunk(FIRST) + b"\r\n00"])
+    assert plain == timed and plain[0].startswith(f"unparseable response from {URL}: JSONDecodeError: ")
+
+
+def test_a_chunked_cut_before_the_last_size_line_keeps_its_counts():
+    # both chunks read whole, then the close: v1.878 counts them, the read1 that meets the cut counts none
+    plain, timed = both([CHUNKED_HEAD, WHOLE_CHUNKS])
+    failed = f"request to {URL} failed: IncompleteRead: IncompleteRead("
+    assert plain == (failed + f"{len(BODY)} bytes read)", None, None)
+    assert timed == (failed + "0 bytes read)", None, None)
+
+
 # the spec
 
 def test_design_6_ends_with_v1_882():
@@ -260,8 +306,15 @@ def test_design_6_ends_with_v1_882():
                   "ends it", "keep v1.879's results, reads and clock reads",
                   "v1.878's `read()` counts the bytes of the chunks read whole before the cut and names none "
                   "expected (`IncompleteRead(30 bytes read)`)",
-                  "`0 bytes read` when the cut falls in a chunk's data or before its size line",
+                  "A chunked body cut short before http.client has read a size line that reads as 0 gives",
+                  "but the counts in its parenthesis may differ",
+                  "`0 bytes read` when the cut falls in a chunk's data or size line or before a size line",
                   "(`0 bytes read, 2 more expected`) when the cut falls in that CRLF",
+                  "So the two texts are the same when no chunk was read whole before the cut (`0 bytes read` on "
+                  "both) and differ when one was",
+                  "(the last chunk's `0` line, whole or cut before its CRLF, or another size line cut after its "
+                  "leading zeros), or in the trailer lines after it, raises nothing on either path",
+                  "the completion when those chunks are the whole body (review iter-796 must-fix 1)",
                   "so the difference is stated, not changed", "Without a time left the adapter is v1.881's"):
         assert bullet.count(words) == 1, words
     assert all(len(line.encode("utf-8")) <= 6_000 for line in six[-2:])
@@ -278,7 +331,8 @@ def test_the_changelog_ends_with_v1_882_and_the_status_line_leads_with_it():
     assert changelog[-1].startswith("- v1.882 (2026-12-09): spec, code and tests (6, row T128, review iter-793 "
                                     "should-fix 1). With a time left, `OpenAICompatibleProvider.complete` raises "
                                     "v1.878's `IncompleteRead` failure for a body cut short of its `Content-Length`")
-    assert "a chunked body cut short is stated to differ" in changelog[-1]
+    assert "a chunked body cut short is stated: its counts may differ, and a cut at a size line that reads as 0 " \
+        "raises on neither path" in changelog[-1]
     assert changelog[-1].endswith("without a time left nothing changes.")
     assert changelog[-2].startswith("- v1.881 (2026-12-09): ")
     assert len(changelog[-1].encode("utf-8")) <= 600 and changelog[-1].isascii()
