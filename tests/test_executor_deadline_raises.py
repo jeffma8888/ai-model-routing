@@ -14,7 +14,8 @@ from pathlib import Path
 
 import pytest
 
-from model_routing import (Budget, BudgetExceeded, BudgetLedger, Executor, RateLimited, RateLimiter)
+from model_routing import (AllModelsFailed, Budget, BudgetExceeded, BudgetLedger, Executor, RateLimited,
+                           RateLimiter)
 from test_executor_deadline import Reads, Ticking, _slow
 from test_executor_health import MESSAGES, Clock, _called, _down, _executor, _ok
 from test_workflow_rate_limits import _executor as _workflow_executor
@@ -132,6 +133,40 @@ def test_a_refused_last_entry_before_a_deadline_not_reached_keeps_an_empty_cut()
     assert _called(provider) == ["f/a"] and _keys_with_deadline(log.records) == []
 
 
+class Same:
+    """A limiter of the caller's own that refuses f/b and f/c with one `RateLimited` object each, raised again on
+    each refusal, against 4.6 v1.874's "a new one for each refusal", and admits f/a."""
+
+    def __init__(self):
+        self.refusals = {model: RateLimited(model, "rpm_limit", False, 1, 1.0) for model in ("f/b", "f/c")}
+
+    def reserve(self, model, tokens, *, batch):
+        if model in self.refusals:
+            raise self.refusals[model]
+
+    def reserve_all(self, reservations, *, batch):
+        for model, tokens in reservations:
+            self.reserve(model, tokens, batch=batch)
+
+    def close(self, model, seconds, /):
+        pass
+
+
+def test_a_refusal_object_raised_again_in_an_uncut_call_carries_no_earlier_cut():
+    # review iter-789 should-fix 1: the route loop sets `.deadline_cut` whether or not it cut
+    limiter = Same()
+    clock = Ticking()  # start 0, before f/a 1, f/a's reads 2 and 3, before f/b 4, before f/c 5
+    executor, provider, log, _ = _executor({"f/a": _down, "f/b": _ok, "f/c": _ok}, clock=clock, rate_limiter=limiter)
+    with pytest.raises(RateLimited) as cut:
+        executor.call("o", MESSAGES, deadline_s=4.5)
+    assert cut.value is limiter.refusals["f/b"] and cut.value.deadline_cut == ("f/c",)
+    limiter.refusals["f/c"] = cut.value  # f/c now refused with the object that carried the cut
+    with pytest.raises(RateLimited) as again:
+        executor.call("o", MESSAGES)
+    assert again.value is cut.value and again.value.deadline_cut == ()
+    assert [move["model"] for move in again.value.throttle_moves] == ["f/b", "f/b"]
+
+
 def test_a_workflow_steps_refusal_keeps_an_empty_cut():
     # `.call_workflow` takes no deadline (DESIGN 7 v1.876), so no route loop of its steps cuts an entry
     limiter = _workflow_limiter({"f/small": {"rpm_limit": 1}, "f/large": {"rpm_limit": 1}})
@@ -151,13 +186,13 @@ def test_a_trial_a_health_read_took_for_a_cut_entry_goes_back():
     clock = Clock()
     script = {"f/a": _down, "f/b": _down, "f/c": _ok}
     executor, provider, log, _ = _executor(script, clock=clock, open_after_errors=1)
-    with pytest.raises(Exception):
+    with pytest.raises(AllModelsFailed):  # review iter-789 nit 1: the class named, as for the call below
         executor.call("o", MESSAGES, exclude_models=["f/a", "f/c"])  # opens f/b until 60.0
     assert executor._health["f/b"] == [1, 60.0]
     clock.now = 100.0
     script["f/a"] = _slow(clock, 5.0, _down)
     del provider.calls[:]
-    with pytest.raises(Exception) as raised:
+    with pytest.raises(AllModelsFailed) as raised:
         executor.call("o", MESSAGES, deadline_s=3.0)
     assert raised.value.deadline_cut == ("f/b", "f/c") and _called(provider) == ["f/a"]
     assert executor._trials == {} and executor._health["f/b"] == [1, 60.0]  # given back, its ended end held
@@ -194,7 +229,8 @@ def test_design_7_holds_the_v1_877_bullet_by_its_tag_after_v1_876s():
     assert block[0].startswith("- v1.877 a cut named on a `BudgetExceeded` or `RateLimited` (row DEADLINE1, part "
                                "DEADLINE1b1; review iter-788 should-fix 2): ")
     for words in ("Both classes gain `.deadline_cut`, `()` as `BudgetLedger.reserve` or a limiter builds one",
-                  "on the one it raises after the loop, to the IDs of the entries not started, in route order",
+                  "loop sets it on the one it raises after the loop to the IDs of the entries not started, in route "
+                  "order, the tuple `AllModelsFailed.deadline_cut` would hold, `()` when it cut none",
                   "One raised before any cut keeps `()`", "`.call_pair`, `.call_delegated` and `.call_workflow`",
                   "the throttle record written right before a `RateLimited` raises (v1.814) included"):
         assert words in block[0], words

@@ -1196,15 +1196,13 @@ class Executor:
                     answered.append(entry)
                 return result
         if moving is not None:
-            if cut:  # DESIGN 7 v1.877: the entries a deadline cut, on the pending move it raises
-                moving.deadline_cut = tuple(cut)
+            moving.deadline_cut = tuple(cut or ())  # DESIGN 7 v1.877: the entries a deadline cut, () with none
             raise moving
         if limited is not None:  # DESIGN 7 v1.792: the last entry tried was refused
             limited.attempts, limited.decision = tuple(attempts), decision
             limited.throttle_moves = tuple(dict(move) for move in throttle[2])  # DESIGN 7 v1.793: each refused entry
             limited.call_id = call_id  # DESIGN 7 v1.813: the call's ID, a workflow step's own, as its records carry it
-            if cut:  # DESIGN 7 v1.877: the entries a deadline cut, which its throttle record leaves out
-                limited.deadline_cut = tuple(cut)
+            limited.deadline_cut = tuple(cut or ())  # DESIGN 7 v1.877: as on a move; its throttle record leaves it out
             if refused is not None:  # DESIGN 7 v1.814: its throttle record, right before it raises
                 refused(limited)
             raise limited
