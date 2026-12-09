@@ -403,14 +403,14 @@ def test_the_spec_and_changelog_hold_v1_836_and_its_clause_left_the_status_line(
     assert ("| `health_moves` | array | a `.call`'s, a `.call_delegated` hand-off's or a `.call_workflow` step's "
             "attempt records once a health rule has skipped one of its entries | v1.836 |") in design
     status = next(line for line in design.splitlines() if line.startswith("Status: "))
-    assert status.startswith("Status: v1.875, 2026-12-09 (v1.875, ")
+    assert status.startswith("Status: v1.876, 2026-12-09 (v1.876, ")
     # its clause ended the line from v1.840 (row HEALTH1c) and left it at v1.841 (row T109), so v1.837's ends it
-    assert "; v1.836, " not in status and status.endswith("(row HEALTH2); earlier versions are in CHANGELOG.md)")
+    assert "; v1.836, " not in status and status.endswith("(row DOC76); earlier versions are in CHANGELOG.md)")
     changelog = CHANGELOG.read_text(encoding="utf-8").splitlines()
     # from v1.837 (row T107) the v1.836 line is one further from the end, and v1.837's clause leads the Status line;
     # from v1.838 (row T108) one further again, and v1.838's leads
-    assert changelog[-40].startswith("- v1.836 (2026-12-06): spec, code and tests (7, 8.1, row HEALTH1, part HEALTH1a). ")
-    assert len(changelog[-40].encode("utf-8")) <= 600
+    assert changelog[-41].startswith("- v1.836 (2026-12-06): spec, code and tests (7, 8.1, row HEALTH1, part HEALTH1a). ")
+    assert len(changelog[-41].encode("utf-8")) <= 600
 
 
 # --- v1.837 (row T107, review iter-741 should-fix 1 to 3, nits 1 to 7) ----------------------------------------------
@@ -619,8 +619,9 @@ def test_design_7_states_v1_837_in_the_v1_836_bullet_and_a_sub_bullet_after_it()
             if line.startswith("- v1.836 a model whose provider calls keep failing is skipped for a time ")]
     bullet, sub = _joined(lines, at, 6), _joined(lines, at + 6, 3)  # lines[at] and lines[at + 1] until v1.862
     # (row DOC71)
-    # the sub-bullet ended 7 until v1.841 (row T109), whose own sub-bullet follows it
-    assert lines[at + 9].startswith("  - v1.841 ") and lines[at + 10].startswith("## 8. ")  # +7 from v1.862
+    # the sub-bullet ended 7 until v1.841 (row T109), whose own sub-bullet follows it, and v1.876's bullet (row
+    # DEADLINE1a) follows that
+    assert lines[at + 9].startswith("  - v1.841 ") and lines[at + 10].startswith("- v1.876 ")  # +7 from v1.862
     # from v1.839 (row HEALTH1b) the Stated limits clause says until when, and v1.839 ends the sub-bullet
     for words in ("so the entry is no longer skipped (v1.837), a completion closing it",
                   "and a cascade's or a procedure's records carried `health_moves` only after a skip of a plain entry "
@@ -650,12 +651,12 @@ def test_the_changelog_holds_v1_837_and_its_clause_left_the_status_line():
     # named test_the_changelog_and_status_lines_hold_v1_837 until v1.842 (row CI40), whose clause pushed v1.837's out
     # of the Status line
     changelog = CHANGELOG.read_text(encoding="utf-8").splitlines()
-    assert changelog[-39].startswith("- v1.837 (2026-12-06): spec, code and tests (7, row T107, review iter-741 "
+    assert changelog[-40].startswith("- v1.837 (2026-12-06): spec, code and tests (7, row T107, review iter-741 "
                                     "should-fix 1 to 3, nits 1 to 7). An error never shortens an opening ")
-    assert changelog[-39].isascii() and len(changelog[-39].encode("utf-8")) <= 600
+    assert changelog[-40].isascii() and len(changelog[-40].encode("utf-8")) <= 600
     assert sum(line.startswith("- v1.837 ") for line in changelog) == 1
     status = next(line for line in DESIGN.read_text(encoding="utf-8").splitlines() if line.startswith("Status: "))
-    assert status.startswith("Status: v1.875, 2026-12-09 (v1.875, ")
+    assert status.startswith("Status: v1.876, 2026-12-09 (v1.876, ")
     # from v1.838 (row T108, review iter-742 should-fix 1) its CHANGELOG line and Status clause keep DESIGN 7's
     # qualifier: a call that ends in `AllModelsFailed` carries a skip after its last record on the exception
     assert ("v1.837, spec, code and tests: an error never shortens a model's opening, the `Executor` docstring names "
@@ -663,8 +664,8 @@ def test_the_changelog_holds_v1_837_and_its_clause_left_the_status_line():
             "call's last record is on no record and on no exception but `AllModelsFailed` (row T107); ") not in status
     assert "; v1.837, " not in status and "(row T107)" not in status  # out of the line from v1.842 (row CI40)
     assert ("a skip after a call's last record is on no record and on no exception but `AllModelsFailed`, and an "
-            "opening found ended is no longer skipped. ") in changelog[-39]
-    assert "is on none" not in status and "is on no record or exception" not in changelog[-39]
+            "opening found ended is no longer skipped. ") in changelog[-40]
+    assert "is on none" not in status and "is on no record or exception" not in changelog[-40]
 
 
 # --- v1.838 (row T108, review iter-742 should-fix 1 and 2, nits 1 to 3) ---------------------------------------------
@@ -674,7 +675,7 @@ def test_design_7_states_v1_838_in_the_v1_837_sub_bullet_which_still_ends_7():
     [at] = [n for n, line in enumerate(lines) if line.startswith("  - v1.837 the health rule's edges (row T107, ")]
     sub = _joined(lines, at, 3)  # lines[at] until v1.862 (row DOC71)
     # it ended 7 until v1.841 (row T109), whose own sub-bullet follows it, after v1.839's and v1.840's from v1.862
-    assert lines[at + 3].startswith("  - v1.841 ") and lines[at + 4].startswith("## 8. ")
+    assert lines[at + 3].startswith("  - v1.841 ") and lines[at + 4].startswith("- v1.876 ")  # from v1.876 (row DEADLINE1a)
     for words in ("with a clock that runs forward the new end is the later when the reads reach the lock in the order "
                   "they were taken (v1.838), so v1.836's \"opens the model again from that error\" holds then, and an "
                   "error after an opening has ended opens it from that error whether or not a route loop has dropped "
@@ -702,9 +703,9 @@ def test_the_changelog_holds_v1_838_and_its_clause_left_the_status_line():
     # named test_the_changelog_and_status_lines_hold_v1_838 until v1.843 (row T110), whose clause pushed v1.838's out
     # of the Status line
     changelog = CHANGELOG.read_text(encoding="utf-8").splitlines()
-    assert changelog[-38].startswith("- v1.838 (2026-12-06): docs and tests (7, row T108, review iter-742 should-fix 1 "
+    assert changelog[-39].startswith("- v1.838 (2026-12-06): docs and tests (7, row T108, review iter-742 should-fix 1 "
                                     "and 2, nits 1 to 3). The v1.837 CHANGELOG line and Status clause say a skip ")
-    assert changelog[-38].isascii() and len(changelog[-38].encode("utf-8")) <= 600
+    assert changelog[-39].isascii() and len(changelog[-39].encode("utf-8")) <= 600
     assert sum(line.startswith("- v1.838 ") for line in changelog) == 1
     status = next(line for line in DESIGN.read_text(encoding="utf-8").splitlines() if line.startswith("Status: "))
     # from v1.839 (row HEALTH1b) v1.839's clause leads the Status line and v1.838's comes second
@@ -978,8 +979,9 @@ def test_design_7_states_v1_839_after_v1_837s_sentences_and_8_1_names_its_moves(
             if line.startswith("- v1.836 a model whose provider calls keep failing is skipped for a time ")]
     bullet, sub = _joined(lines, at, 6), _joined(lines, at + 6, 3)  # lines[at] and lines[at + 1] until v1.862
     # (row DOC71)
-    # v1.839 ended the v1.837 sub-bullet, which ended 7 until v1.841 (row T109), whose own sub-bullet follows it
-    assert lines[at + 9].startswith("  - v1.841 ") and lines[at + 10].startswith("## 8. ")  # +7 from v1.862
+    # v1.839 ended the v1.837 sub-bullet, which ended 7 until v1.841 (row T109), whose own sub-bullet follows it,
+    # then v1.876's bullet (row DEADLINE1a)
+    assert lines[at + 9].startswith("  - v1.841 ") and lines[at + 10].startswith("- v1.876 ")  # +7 from v1.862
     for words in ("and some entry of the route that is a model, not a cascade or procedure ID, has an opening (from "
                   "v1.839 a cascade's leg or a procedure's model too), ",
                   "Stated limits: a cascade leg, a procedure handle's model call and a shadow on an open model called "
@@ -1024,16 +1026,16 @@ def test_design_7_states_v1_839_after_v1_837s_sentences_and_8_1_names_its_moves(
 
 def test_the_changelog_status_and_docstrings_hold_v1_839():
     changelog = CHANGELOG.read_text(encoding="utf-8").splitlines()
-    assert changelog[-37].startswith("- v1.839 (2026-12-06): spec, code and tests (7, 8.1, row HEALTH1, part HEALTH1b). "
+    assert changelog[-38].startswith("- v1.839 (2026-12-06): spec, code and tests (7, 8.1, row HEALTH1, part HEALTH1b). "
                                     "Under a health rule an open cheap leg of a cascade hands up, an open strong leg "
                                     "ends its entry, ")
-    assert changelog[-37].endswith(" Without the rule no byte changes.")
-    assert changelog[-37].isascii() and len(changelog[-37].encode("utf-8")) <= 600
+    assert changelog[-38].endswith(" Without the rule no byte changes.")
+    assert changelog[-38].isascii() and len(changelog[-38].encode("utf-8")) <= 600
     assert sum(line.startswith("- v1.839 ") for line in changelog) == 1
     status = next(line for line in DESIGN.read_text(encoding="utf-8").splitlines() if line.startswith("Status: "))
     # from v1.840 (row HEALTH1c) v1.840's clause leads the Status line and v1.839's comes second; it ends the line
     # from v1.843 (row T110) and leaves it from v1.844 (row E28e)
-    assert status.startswith("Status: v1.875, 2026-12-09 (v1.875, ")
+    assert status.startswith("Status: v1.876, 2026-12-09 (v1.876, ")
     assert "; v1.839, " not in status and "an open strong leg ends its entry" not in status
     assert "DESIGN 7 v1.839" in Executor.__doc__ and "DESIGN 7 v1.839" in Executor.call.__doc__
 
@@ -1267,8 +1269,9 @@ def test_design_7_states_v1_840_after_v1_839s_sentences_and_8_1_names_the_null_u
             if line.startswith("- v1.836 a model whose provider calls keep failing is skipped for a time ")]
     bullet, sub = _joined(lines, at, 6), _joined(lines, at + 6, 3)  # lines[at] and lines[at + 1] until v1.862
     # (row DOC71)
-    # v1.840 ends the v1.837 sub-bullet, which ended 7 until v1.841 (row T109), whose own sub-bullet follows it
-    assert lines[at + 9].startswith("  - v1.841 ") and lines[at + 10].startswith("## 8. ")  # +7 from v1.862
+    # v1.840 ends the v1.837 sub-bullet, which ended 7 until v1.841 (row T109), whose own sub-bullet follows it,
+    # then v1.876's bullet (row DEADLINE1a)
+    assert lines[at + 9].startswith("  - v1.841 ") and lines[at + 10].startswith("- v1.876 ")  # +7 from v1.862
     for words in ("an opening found ended at the read is dropped (held for one trial from v1.840), the model's run "
                   "kept, so the entry is no longer skipped (v1.837), ",
                   "under threads every call that starts after an opening ends and before its trial answers may try "
@@ -1300,18 +1303,18 @@ def test_design_7_states_v1_840_after_v1_839s_sentences_and_8_1_names_the_null_u
 
 def test_the_changelog_status_and_docstrings_hold_v1_840():
     changelog = CHANGELOG.read_text(encoding="utf-8").splitlines()
-    assert changelog[-36].startswith("- v1.840 (2026-12-06): spec, code and tests (7, 8.1, row HEALTH1, part HEALTH1c). "
+    assert changelog[-37].startswith("- v1.840 (2026-12-06): spec, code and tests (7, 8.1, row HEALTH1, part HEALTH1c). "
                                     "Under a health rule the first route loop or shadow to find a model's opening "
                                     "ended takes its one trial, ")
-    assert changelog[-36].endswith(" or the loop that took it ends with the trial unanswered and gives it back. "
+    assert changelog[-37].endswith(" or the loop that took it ends with the trial unanswered and gives it back. "
                                   "Without the rule no byte changes.")
-    assert changelog[-36].isascii() and len(changelog[-36].encode("utf-8")) <= 600
+    assert changelog[-37].isascii() and len(changelog[-37].encode("utf-8")) <= 600
     assert sum(line.startswith("- v1.840 ") for line in changelog) == 1
     status = next(line for line in DESIGN.read_text(encoding="utf-8").splitlines() if line.startswith("Status: "))
-    assert status.startswith("Status: v1.875, 2026-12-09 (v1.875, ")  # its clause is second from v1.841 (row T109)
+    assert status.startswith("Status: v1.876, 2026-12-09 (v1.876, ")  # its clause is second from v1.841 (row T109)
     # its clause ended the line from v1.844 (row E28e) and leaves it from v1.845 (row T111)
     assert "; v1.840, " not in status and "the first read to find a model's opening ended" not in status
-    assert status.endswith("(row HEALTH2); earlier versions are in CHANGELOG.md)") and status.count("; v1.") == 4
+    assert status.endswith("(row DOC76); earlier versions are in CHANGELOG.md)") and status.count("; v1.") == 4
     assert "; v1.835, " not in status
     doc = " ".join(Executor.__doc__.split())
     assert ("From v1.840 the first read to find a model's opening ended takes its one trial, and other reads skip it "
@@ -1468,13 +1471,14 @@ def test_the_health_docstrings_name_the_trial_and_the_executor_and_call_docstrin
             "v1.841).") in call
 
 
-def test_design_7_states_v1_841_in_a_sub_bullet_of_its_own_that_ends_7():
+def test_design_7_states_v1_841_in_a_sub_bullet_of_its_own_before_v1_876s_bullet():
+    # named ..._that_ends_7 until v1.876 (row DEADLINE1a), whose bullet follows it
     lines = DESIGN.read_text(encoding="utf-8").splitlines()
     [at] = [n for n, line in enumerate(lines)
             if line.startswith("- v1.836 a model whose provider calls keep failing is skipped for a time ")]
     # lines[at], lines[at + 1] and lines[at + 2] until v1.862 (row DOC71)
     bullet, sub, own = _joined(lines, at, 6), _joined(lines, at + 6, 3), lines[at + 9]
-    assert lines[at + 10].startswith("## 8. ")
+    assert lines[at + 10].startswith("- v1.876 ")
     assert own.startswith("  - v1.841 the trial's limits (row T109, review iter-745 should-fix 1 and 2, nits 1 to 5): ")
     for words in ("a route loop takes the trial of each model of its route that its one read finds ended (v1.840), "
                   "before it reaches that model's entry, leg or handle call, and holds it until the loop ends or a "
@@ -1506,15 +1510,15 @@ def test_design_7_states_v1_841_in_a_sub_bullet_of_its_own_that_ends_7():
 
 def test_the_changelog_and_status_lines_hold_v1_841():
     changelog = CHANGELOG.read_text(encoding="utf-8").splitlines()
-    assert changelog[-35].startswith("- v1.841 (2026-12-06): spec, code and tests (7, row T109, review iter-745 "
+    assert changelog[-36].startswith("- v1.841 (2026-12-06): spec, code and tests (7, row T109, review iter-745 "
                                     "should-fix 1 and 2, nits 1 to 5). DESIGN 7 states two limits of v1.840's trial: ")
-    assert changelog[-35].endswith(" Without the rule no byte changes.")
-    assert changelog[-35].isascii() and len(changelog[-35].encode("utf-8")) <= 600
+    assert changelog[-36].endswith(" Without the rule no byte changes.")
+    assert changelog[-36].isascii() and len(changelog[-36].encode("utf-8")) <= 600
     assert sum(line.startswith("- v1.841 ") for line in changelog) == 1
     status = next(line for line in DESIGN.read_text(encoding="utf-8").splitlines() if line.startswith("Status: "))
     # from v1.842 (row CI40), whose clause leads the line, v1.841's comes second; it ends the line from v1.845
     # (row T111) and leaves it from v1.846 (row CI25)
-    assert status.startswith("Status: v1.875, 2026-12-09 (v1.875, ")
+    assert status.startswith("Status: v1.876, 2026-12-09 (v1.876, ")
     assert "; v1.841, " not in status and "a route loop holds the trials its read took" not in status
-    assert status.endswith("(row HEALTH2); earlier versions are in CHANGELOG.md)") and status.count("; v1.") == 4
+    assert status.endswith("(row DOC76); earlier versions are in CHANGELOG.md)") and status.count("; v1.") == 4
     assert "; v1.836, " not in status and status.isascii()

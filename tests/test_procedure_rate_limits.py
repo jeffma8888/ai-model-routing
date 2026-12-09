@@ -319,7 +319,7 @@ def test_design_and_changelog_state_v1_795_and_the_status_line_no_longer_holds_i
     # one further from the end of 7 from v1.837 (row T107), whose sub-bullet ends it
     # one further from the end of 7 from v1.841 (row T109), whose sub-bullet ends it
     # seven further from the end of 7 from v1.862 (row DOC71), which split the health rule's two lines into nine
-    last = lines[-23]  # one further from v1.873 (row BUDGET7a); v1.797's (row BUDGET2c3a), v1.798's and v1.799's sub-bullets follow it, from v1.800
+    last = lines[-28]  # five further from v1.876 (row DEADLINE1a), one from v1.873 (row BUDGET7a); v1.797's (row BUDGET2c3a), v1.798's and v1.799's sub-bullets follow it, from v1.800
     # (row T89) v1.800's, from v1.812 (row BUDGET3c) v1.812's, from v1.813 (row BUDGET4a) v1.813's, and from
     # v1.814 (row BUDGET4b) v1.814's ends 7
     assert last.startswith("  - v1.795 procedures under a rate limiter (row BUDGET2c2b, the second part of row "
@@ -328,7 +328,7 @@ def test_design_and_changelog_state_v1_795_and_the_status_line_no_longer_holds_i
     # one further from the end of 7 from v1.836 (row HEALTH1a), whose bullet ends it
     # one further from the end of 7 from v1.837 (row T107), whose sub-bullet ends it
     # one further from the end of 7 from v1.841 (row T109), whose sub-bullet ends it
-    assert lines[-24].startswith("  - v1.794 a cascade under a rate limiter (row BUDGET2c2a, ")
+    assert lines[-29].startswith("  - v1.794 a cascade under a rate limiter (row BUDGET2c2a, ")
     for said in ("`.call` on an executor with a limiter takes `procedures`",
                  "`rate_limiter.reserve(model, tokens, batch=task.batchable)`, before its hold and its provider call, "
                  "`tokens` that call's own bound",
@@ -355,18 +355,18 @@ def test_design_and_changelog_state_v1_795_and_the_status_line_no_longer_holds_i
                               "refused on an executor with a limiter from v1.792 to v1.798, ")  # restated at v1.799
     assert refused.count("and refuses neither from v1.795 (below, restated; row BUDGET2c2b)") == 1
     status = design.split("\n")[2]
-    assert status.startswith("Status: v1.875, 2026-12-09 (v1.875, ")  # the newest version leads (each version moves this pin)
+    assert status.startswith("Status: v1.876, 2026-12-09 (v1.876, ")  # the newest version leads (each version moves this pin)
     # v1.795's clause led the line at v1.795, was second from v1.796 (row BUDGET2c2c) and left it at v1.800 (row T89),
     # its CHANGELOG line staying
     assert status.count("(row BUDGET2c2c); v1.795, spec, code and tests: under a `rate_limiter`, "
                         "`.call` takes `procedures`, ") == 0
     assert status.count("(row BUDGET2c2b); v1.794, spec, code and tests: ") == 0  # v1.794's left at v1.799
-    assert status.endswith("(row HEALTH2); earlier versions are in CHANGELOG.md)") and status.isascii()
+    assert status.endswith("(row DOC76); earlier versions are in CHANGELOG.md)") and status.isascii()
     assert "(row T83); earlier versions" not in status  # v1.790's clause dropped
     changelog = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")
-    assert changelog[-81].startswith("- v1.795 (2026-12-04): spec, code and tests (7, row BUDGET2c, part BUDGET2c2b). "
+    assert changelog[-82].startswith("- v1.795 (2026-12-04): spec, code and tests (7, row BUDGET2c, part BUDGET2c2b). "
                                     "Under a `rate_limiter`, `.call` takes `procedures`: ")
-    assert changelog[-81].endswith(" Without a limiter no route, decision, record, README transcript or evidence file "
+    assert changelog[-82].endswith(" Without a limiter no route, decision, record, README transcript or evidence file "
                                   "changes.")
-    assert len(changelog[-81].encode("utf-8")) <= 600 and changelog[-81].isascii()
-    assert changelog[-82].startswith("- v1.794 (2026-12-04): ")
+    assert len(changelog[-82].encode("utf-8")) <= 600 and changelog[-82].isascii()
+    assert changelog[-83].startswith("- v1.794 (2026-12-04): ")

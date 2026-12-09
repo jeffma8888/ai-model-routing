@@ -467,24 +467,24 @@ def test_design_7_states_the_check_after_v1_821s_sub_bullet():
 def test_the_changelog_holds_v1_873_and_its_clause_comes_second_in_the_status_line():
     # named test_the_changelog_ends_with_v1_873_and_the_status_line_leads_with_it until v1.874 (row T126), whose line
     # follows it and whose clause leads
-    line = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")[-3]
+    line = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")[-4]
     assert line.startswith("- v1.873 (2026-12-09): spec, code and tests (4.6, 7, row BUDGET7a). ")
     assert line.endswith("README's Limitations line is row BUDGET7b's.")
     assert line.isascii() and len(line.encode("utf-8")) <= 600
     status = DESIGN.read_text(encoding="utf-8").split("\n")[2]
-    assert status.startswith("Status: v1.875, 2026-12-09 (v1.875, ")
+    assert status.startswith("Status: v1.876, 2026-12-09 (v1.876, ")
     assert status.count("; v1.873, spec, code and tests: the executor takes any limiter that keeps `RateLimiter`'s "
                         "contract, so a limit shared across processes can plug in (row BUDGET7a); v1.872, ") == 1
     assert "; v1.868, " not in status and "(row E30c)" not in status
     assert "; v1.869, " not in status and "(row DOC72)" not in status  # from v1.874 (row T126)
-    assert status.endswith("(row HEALTH2); earlier versions are in CHANGELOG.md)")
+    assert status.endswith("(row DOC76); earlier versions are in CHANGELOG.md)")
 
 
 def test_the_changelog_holds_v1_874_and_its_clause_comes_second_in_the_status_line():
     # named test_the_changelog_ends_with_v1_874_and_the_status_line_leads_with_it until v1.875 (row BUDGET7b), whose
     # line follows it and whose clause leads
     changelog = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")
-    line = changelog[-2]
+    line = changelog[-3]
     assert line.startswith("- v1.874 (2026-12-09): spec, docs and tests (4.6, 7, row T126, review iter-785 should-fix "
                            "1 and 2, nits 3 and 4). DESIGN 4.6 v1.873's contract says a limiter raises a new "
                            "`RateLimited` for each refusal and names each field the executor reads of one; ")
@@ -492,9 +492,11 @@ def test_the_changelog_holds_v1_874_and_its_clause_comes_second_in_the_status_li
     assert line.isascii() and len(line.encode("utf-8")) <= 600
     assert sum(x.startswith("- v1.874 ") for x in changelog) == 1
     status = DESIGN.read_text(encoding="utf-8").split("\n")[2]
-    assert status.startswith("Status: v1.875, 2026-12-09 (v1.875, ")
+    assert status.startswith("Status: v1.876, 2026-12-09 (v1.876, ")
     assert status.count("; v1.874, spec, docs and tests: a limiter of the caller's own raises a new `RateLimited` for "
                         "each refusal, and the tests pin how the executor passes `batch` and `seconds` (row T126); "
                         "v1.873, ") == 1
     assert status.count("; v1.") == 4 and status.isascii()
-    assert status.endswith("and one naming none closes nothing (row HEALTH2); earlier versions are in CHANGELOG.md)")
+    # from v1.876 (row DEADLINE1a), whose clause pushed v1.871's off, v1.872's ends it
+    assert status.endswith("and that one naming no time closes nothing (row DOC76); earlier versions are in "
+                           "CHANGELOG.md)")
