@@ -300,11 +300,11 @@ def test_changelog_and_status_hold_v1_876_third():
     # named test_changelog_and_status_lead_with_v1_876 until v1.877 (row DEADLINE1b1), whose CHANGELOG line ends the
     # file and whose Status clause leads; named ..._second until v1.878 (row DEADLINE1b2), whose line and clause
     # come after and before it
-    last = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")[-3]
+    last = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")[-4]
     assert last.startswith("- v1.876 (2026-12-09): spec, code and tests (7, row DEADLINE1a). ")
     assert "`.deadline_cut`" in last and last.isascii()
     assert "a pending `BudgetExceeded` or `RateLimited` (neither carrying the cut in this version)" in last
     status = DESIGN.read_text(encoding="utf-8").split("\n")[2]
-    assert status.startswith("Status: v1.878, 2026-12-09 (v1.878, ")
+    assert status.startswith("Status: v1.879, 2026-12-09 (v1.879, ")
     assert ("(row DEADLINE1b1); v1.876, spec, code and tests: `.call` takes a whole-call `deadline_s`, past which its "
             "route loop starts no further entry (row DEADLINE1a); v1.875, ") in status

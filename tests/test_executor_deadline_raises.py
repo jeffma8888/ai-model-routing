@@ -301,7 +301,7 @@ def test_design_7_holds_the_v1_877_bullet_by_its_tag_after_v1_876s():
 def test_changelog_and_status_hold_v1_877_second():
     # named test_changelog_and_status_lead_with_v1_877 until v1.878 (row DEADLINE1b2), whose CHANGELOG line ends
     # the file and whose Status clause leads
-    last = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")[-2]
+    last = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")[-3]
     # row DEADLINE1b, part DEADLINE1b1: tests/test_changelog_file.py's form takes a row ID with one letter after
     # its number
     assert last.startswith("- v1.877 (2026-12-09): spec, code and tests (7, row DEADLINE1b, part DEADLINE1b1, "
@@ -309,7 +309,7 @@ def test_changelog_and_status_hold_v1_877_second():
     assert "`.deadline_cut`" in last and last.isascii() and len(last.encode("utf-8")) <= 600
     assert not any(d in last for d in NO_DASH)
     status = DESIGN.read_text(encoding="utf-8").split("\n")[2]
-    assert status.startswith("Status: v1.878, 2026-12-09 (v1.878, ")
+    assert status.startswith("Status: v1.879, 2026-12-09 (v1.879, ")
     assert status.count("; v1.877, spec, code and tests: a cut call's `BudgetExceeded` or `RateLimited` names the "
                         "entries the deadline cut in `.deadline_cut` (row DEADLINE1b1); v1.876, ") == 1
-    assert status.endswith("`seconds` (row T126); earlier versions are in CHANGELOG.md)")
+    assert status.endswith("processes (row BUDGET7b); earlier versions are in CHANGELOG.md)")
