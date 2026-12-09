@@ -281,13 +281,14 @@ def test_design_4_6_states_v1_804_and_the_v1_786_clause_names_it():
     design = read("DESIGN.md")
     four6 = _section(design, "\n### 4.6 ", "\n### 4.7 ")
     rows = [x for x in four6.split("\n") if x]
-    assert rows[-2].startswith("  - v1.811 a close (row BUDGET3, part BUDGET3b): ")
-    assert rows[-3].startswith("  - v1.809 wordings (row T91, ")
+    # one further from the end from v1.873 (row BUDGET7a), whose sub-bullet ends 4.6
+    assert rows[-3].startswith("  - v1.811 a close (row BUDGET3, part BUDGET3b): ")
+    assert rows[-4].startswith("  - v1.809 wordings (row T91, ")
     # v1.820's sub-bullet (row DOC67) follows it, so it and v1.803's are one further from the end
-    assert rows[-4].startswith("  - v1.820 README restated (row DOC67): ")
-    assert rows[-5].startswith("  - v1.804 README (row BUDGET2d2, the last part of rows BUDGET2d and BUDGET2): ")
-    assert rows[-6].startswith("  - v1.803 each call path (row DOC66, ")
-    mine = rows[-5]
+    assert rows[-5].startswith("  - v1.820 README restated (row DOC67): ")
+    assert rows[-6].startswith("  - v1.804 README (row BUDGET2d2, the last part of rows BUDGET2d and BUDGET2): ")
+    assert rows[-7].startswith("  - v1.803 each call path (row DOC66, ")
+    mine = rows[-6]
     for kept in ("gains one paragraph of 1,204 bytes",
                  "right after the one on a budget's estimate (`The estimate is no bound`) and before the one on "
                  "judging a challenger route against the current one",
@@ -309,13 +310,13 @@ def test_the_changelog_line_and_the_status_line_no_longer_holds_its_clause():
     # named test_the_changelog_and_status_lines until row T91 (at v1.809): v1.804's clause left the Status line at
     # v1.809, its CHANGELOG line staying
     changelog = read("CHANGELOG.md").rstrip("\n").splitlines()
-    assert changelog[-69].startswith("- v1.804 (2026-12-04): docs and tests (4.6, row BUDGET2d, part BUDGET2d2, the "
+    assert changelog[-70].startswith("- v1.804 (2026-12-04): docs and tests (4.6, row BUDGET2d, part BUDGET2d2, the "
                                     "last part of BUDGET2d and BUDGET2). README's production section gains one "
                                     "paragraph, after the two on budgets: ")
-    assert changelog[-69].endswith(" Every README transcript and evidence file keeps its bytes.")
-    assert len(changelog[-69].encode("utf-8")) <= 600 and changelog[-69].isascii()
+    assert changelog[-70].endswith(" Every README transcript and evidence file keeps its bytes.")
+    assert len(changelog[-70].encode("utf-8")) <= 600 and changelog[-70].isascii()
     status = read("DESIGN.md").split("\n")[2]
-    assert status.startswith("Status: v1.872, 2026-12-09 (v1.872, ")  # from v1.805 (row FIT2) its clause was second
+    assert status.startswith("Status: v1.873, 2026-12-09 (v1.873, ")  # from v1.805 (row FIT2) its clause was second
     # its clause ended the line from v1.808 (row T87), where v1.803's clause left it, and left it at v1.809 (row T91)
     assert "; v1.804, docs and tests: " not in status and "(row BUDGET2d2)" not in status
-    assert status.endswith("(row E30c); earlier versions are in CHANGELOG.md)") and status.count("; v1.") == 4
+    assert status.endswith("(row DOC72); earlier versions are in CHANGELOG.md)") and status.count("; v1.") == 4

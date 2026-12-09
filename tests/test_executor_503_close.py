@@ -352,7 +352,7 @@ def test_changelog_holds_v1_871():
     # named test_changelog_ends_with_v1_871 until v1.872 (row DOC76), whose line follows it
     lines = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")
     line = [x for x in lines if x.startswith("- v1.871 (")]
-    assert line == [lines[-2]]
+    assert line == [lines[-3]]  # from v1.873 (row BUDGET7a), whose line follows v1.872's
     assert line[0].startswith("- v1.871 (2026-12-09): spec, code and tests (7, row HEALTH2). Under a `rate_limiter`, "
                               "a `ProviderError` whose `status` is the int 503 and whose `retry_after` names a time "
                               "closes the model it called for that time, capped at `max_close_s`, as v1.812 closes "
@@ -365,9 +365,9 @@ def test_changelog_holds_v1_871():
 def test_the_status_line_holds_v1_871_second():
     # named test_the_status_line_leads_with_v1_871 until v1.872 (row DOC76), whose clause leads
     status = DESIGN.read_text(encoding="utf-8").split("\n")[2]
-    assert status.startswith("Status: v1.872, 2026-12-09 (v1.872, ")
+    assert status.startswith("Status: v1.873, 2026-12-09 (v1.873, ")
     assert status.count("; v1.871, spec, code and tests: a 503 that names a retry time closes its model in the rate "
                         "limiter as a 429 does, and one naming none closes nothing (row HEALTH2); v1.870, ") == 1
-    leads = re.findall(r"(?:^Status: v1[.]872, 2026-12-09 [(]|; )(v1[.][0-9]+), (?:spec|docs|CI|tests)", status)
-    assert leads == ["v1.872", "v1.871", "v1.870", "v1.869", "v1.868"]
-    assert status.endswith("(row E30c); earlier versions are in CHANGELOG.md)") and status.isascii()
+    leads = re.findall(r"(?:^Status: v1[.]873, 2026-12-09 [(]|; )(v1[.][0-9]+), (?:spec|docs|CI|tests)", status)
+    assert leads == ["v1.873", "v1.872", "v1.871", "v1.870", "v1.869"]
+    assert status.endswith("(row DOC72); earlier versions are in CHANGELOG.md)") and status.isascii()

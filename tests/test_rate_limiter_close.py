@@ -359,9 +359,10 @@ def test_design_4_6_states_v1_811():
     design = (ROOT / "DESIGN.md").read_text(encoding="utf-8")
     four6 = design[design.index("### 4.6 Budgets"):design.index("### 4.7 ")]
     lines = four6.rstrip("\n").split("\n")
-    assert lines[-2].startswith("  - v1.811 a close (row BUDGET3, part BUDGET3b): ")
-    assert lines[-3].startswith("  - v1.809 wordings (row T91, ")
-    bullet = lines[-2]
+    # one further from the end from v1.873 (row BUDGET7a), whose sub-bullet ends 4.6
+    assert lines[-3].startswith("  - v1.811 a close (row BUDGET3, part BUDGET3b): ")
+    assert lines[-4].startswith("  - v1.809 wordings (row T91, ")
+    bullet = lines[-3]
     assert bullet.isascii()
     for words in ("`RateLimiter(limits, batch_share=0.5, window_s=60.0, clock=None, *, close_s=60.0, "
                   "max_close_s=300.0)`", "`.close(model, seconds=None) -> float`", "`now + min(seconds, max_close_s)`",
@@ -385,6 +386,6 @@ def test_v1_811s_clause_left_the_status_line():
     # named test_the_status_line_leads_with_v1_811 until v1.812 (row BUDGET3c), whose clause led it, and
     # test_the_status_line_holds_v1_811 until v1.816 (row BUDGET5), whose clause took the line's fifth place from it
     status = (ROOT / "DESIGN.md").read_text(encoding="utf-8").split("\n")[2]
-    assert status.startswith("Status: v1.872, 2026-12-09 (v1.872, ")
+    assert status.startswith("Status: v1.873, 2026-12-09 (v1.873, ")
     assert "; v1.811, " not in status and "`RateLimiter.close` closes " not in status
-    assert status.endswith("(row E30c); earlier versions are in CHANGELOG.md)") and status.isascii()
+    assert status.endswith("(row DOC72); earlier versions are in CHANGELOG.md)") and status.isascii()

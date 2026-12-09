@@ -211,7 +211,7 @@ def test_design_4_6_v1_816_says_an_ended_close_is_ended_by_its_pair():
             "v1.811's first reservation does, even when a later pair is refused, as the calls in turn would; ending a "
             "close counts nothing (added at v1.817, row T97). `.reserve` keeps its checks")
     assert b46.count(said) == 1
-    assert [x for x in four6 if x.strip()][-1] == b46  # it still ends 4.6
+    assert [x for x in four6 if x.strip()][-2] == b46  # it ended 4.6 until v1.873 (row BUDGET7a)
     assert b46.isascii() and len(b46.encode("utf-8")) <= 6_000
 
 
@@ -246,17 +246,17 @@ def test_the_changelog_holds_v1_817_and_its_clause_left_the_status_line():
     # one further from the end from v1.841 (row T109), whose CHANGELOG line ends the file
     # one further from the end from v1.842 (row CI40), whose CHANGELOG line ends the file
     # one further from the end from v1.843 (row T110), whose CHANGELOG line ends the file
-    line = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")[-56]
+    line = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")[-57]
     assert line.startswith("- v1.817 (2026-12-05): docs and tests (4.6, 7, row T97, review iter-718 should-fix 1 to "
                            "4, nits 2 and 3). ")
     assert "No code behaviour, README transcript or evidence file changes." in line
     assert len(line.encode("utf-8")) <= 600 and line.isascii()
     status = DESIGN.read_text(encoding="utf-8").split("\n")[2]
-    assert status.startswith("Status: v1.872, 2026-12-09 (v1.872, ")
+    assert status.startswith("Status: v1.873, 2026-12-09 (v1.873, ")
     # its clause was the line's last from v1.821 (row T100) and left it at v1.822 (row E28a)
     assert "; v1.817, " not in status and "(row T97)" not in status
     assert status.count("; v1.") == 4 and "; v1.813, " not in status
-    assert status.endswith("(row E30c); earlier versions are in CHANGELOG.md)")
+    assert status.endswith("(row DOC72); earlier versions are in CHANGELOG.md)")
 
 
 def test_the_lines_of_this_file_and_the_v1_816_file_are_at_most_120_columns():

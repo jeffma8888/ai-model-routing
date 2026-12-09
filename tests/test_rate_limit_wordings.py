@@ -25,7 +25,8 @@ def test_design_4_6_holds_v1_791_before_v1_796():
     rows = four6.rstrip("\n").split("\n")
     at = rows.index(sub)
     # v1.820's sub-bullet (row DOC67) follows v1.804's, so 4.6 holds one more row after this one
-    assert rows[at + 1].startswith("  - v1.796 share, sums and tests (row BUDGET2c2c, ") and at + 9 == len(rows)
+    # and v1.873's (row BUDGET7a) ends 4.6, one more again
+    assert rows[at + 1].startswith("  - v1.796 share, sums and tests (row BUDGET2c2c, ") and at + 10 == len(rows)
     assert rows[at + 2].startswith("  - v1.802 the note (row BUDGET2d1, ")
     assert rows[at + 3].startswith("  - v1.803 each call path (row DOC66, ")
     assert rows[at + 4].startswith("  - v1.804 README (row BUDGET2d2, ")
@@ -80,9 +81,9 @@ def test_v1_791s_clause_left_the_status_line_and_its_changelog_line_stays():
     # clause led the line, and test_the_status_line_holds_v1_791_second_and_the_changelog_its_line until v1.796
     # (row BUDGET2c2c): from v1.795 (row BUDGET2c2b) the clause was the oldest kept, and v1.796 dropped it
     status = _design().splitlines()[2]
-    assert status.startswith("Status: v1.872, 2026-12-09 (v1.872, ")
+    assert status.startswith("Status: v1.873, 2026-12-09 (v1.873, ")
     assert "; v1.791, " not in status and "(row T84)" not in status
-    assert status.endswith("(row E30c); earlier versions are in CHANGELOG.md)") and "; v1.787, " not in status
+    assert status.endswith("(row DOC72); earlier versions are in CHANGELOG.md)") and "; v1.787, " not in status
     assert len(status.encode("utf-8")) <= 6_000
     changelog = (ROOT / "CHANGELOG.md").read_text(encoding="utf-8").rstrip("\n").splitlines()
     [line] = [x for x in changelog if x.startswith("- v1.791 (")]

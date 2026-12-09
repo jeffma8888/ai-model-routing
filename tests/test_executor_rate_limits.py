@@ -89,7 +89,9 @@ def test_rate_limiter_is_a_keyword_only_parameter_after_max_sessions_none_by_def
     for bad, name in (({}, "dict"), ("x", "str"), (RateLimiter, "type"), (BudgetLedger(), "BudgetLedger")):
         with pytest.raises(ValueError) as caught:
             Executor(_router(), FakeProvider({}), rate_limiter=bad)
-        assert str(caught.value) == f"rate_limiter must be None or a RateLimiter, got {name}"
+        # from v1.873 (row BUDGET7a), whose check takes any object with callable reserve, reserve_all and close
+        assert str(caught.value) == ("rate_limiter must be None, a RateLimiter or an object with callable reserve, "
+                                     f"reserve_all and close, got {name}")
 
 
 # --- 7 v1.792: batch work takes its share, online work the rest --------------------------------------------------------
@@ -319,7 +321,8 @@ def test_design_and_changelog_state_v1_792_and_the_status_line_no_longer_holds_i
     # one further from the end of 7 from v1.841 (row T109), whose sub-bullet ends it
     # seven further from the end of 7 from v1.862 (row DOC71), which split the health rule's two lines into nine
     # one further from the end of 7 from v1.871 (row HEALTH2), whose sub-bullet follows v1.812's
-    assert lines.index(head) == len(lines) - 31  # its twenty sub-bullets, v1.821's last
+    # one further from the end of 7 from v1.873 (row BUDGET7a), whose sub-bullet follows v1.821's
+    assert lines.index(head) == len(lines) - 32  # its twenty-one sub-bullets, v1.873's last
     for said in ("`rate_limiter=None`, None or a `RateLimiter`",
                  "`rate_limiter.reserve(entry, tokens, batch=task.batchable)`, before the ledger's hold"):
         assert head.count(said) == 1, said
@@ -358,10 +361,10 @@ def test_design_and_changelog_state_v1_792_and_the_status_line_no_longer_holds_i
     assert [r.split(" | ")[0] for r in rows[at + 1:at + 5]] == ["| `throttled`", "| `throttle_moves`",
                                                                 "| `health_moves`", "| `prompt_tokens`"]
     status = design.split("\n")[2]
-    assert status.startswith("Status: v1.872, 2026-12-09 (v1.872, ")
+    assert status.startswith("Status: v1.873, 2026-12-09 (v1.873, ")
     # v1.792's clause left the line at v1.797 (row BUDGET2c3a), its CHANGELOG line staying
     assert status.count("v1.792, spec, code and tests: `Executor` gains a keyword-only `rate_limiter`, ") == 0
-    assert status.endswith("(row E30c); earlier versions are in CHANGELOG.md)")  # the oldest clause kept ends it
+    assert status.endswith("(row DOC72); earlier versions are in CHANGELOG.md)")  # the oldest clause kept ends it
     # one further from the end from v1.821 (row T100), whose CHANGELOG line ends the file
     # one further from the end from v1.822 (row E28a), whose CHANGELOG line ends the file
     # one further from the end from v1.823 (row T101), whose CHANGELOG line ends the file
@@ -385,5 +388,5 @@ def test_design_and_changelog_state_v1_792_and_the_status_line_no_longer_holds_i
     # one further from the end from v1.841 (row T109), whose CHANGELOG line ends the file
     # one further from the end from v1.842 (row CI40), whose CHANGELOG line ends the file
     # one further from the end from v1.843 (row T110), whose CHANGELOG line ends the file
-    last = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")[-81]  # v1.793 to v1.820 follow
+    last = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")[-82]  # v1.793 to v1.820 follow
     assert last.startswith("- v1.792 (2026-12-04): spec, code and tests (7, 8.1, row BUDGET2c, part BUDGET2c1). ")
