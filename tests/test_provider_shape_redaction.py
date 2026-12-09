@@ -97,6 +97,14 @@ def test_a_query_value_in_the_path_is_redacted_from_the_shape_message():
     assert_clean(error, "tenant-fake1234")
 
 
+def test_the_base_url_password_in_the_path_is_redacted_from_the_shape_message():
+    # review iter-794 should-fix 2: the password v1.1 redacts, built by concatenation as below
+    base = "https://user:" + "fake-pass-word" + "@example.org/fake-pass-word/v1"
+    error = shape_error(base, SHAPES["content not a str"])
+    assert str(error) == "unexpected response shape from https://example.org/[redacted]/v1/chat/completions"
+    assert_clean(error, "fake-pass-word")
+
+
 def test_a_short_query_value_in_the_path_is_kept():
     # v1.1: a query value under 8 characters cannot carry a credential and is never redacted
     error = shape_error("https://example.org/v1/beta?v=v1", SHAPES["content not a str"])
@@ -105,16 +113,33 @@ def test_a_short_query_value_in_the_path_is_kept():
 
 # without such a value the message keeps v1.879's bytes
 
-@pytest.mark.parametrize("base", [
-    "https://example.org/v1", "https://EXAMPLE.org:443/v1/", "https://[2001:db8::1]:8443/v1", "http://example.org",
-    "https://user:" + "fake-pass-word" + "@example.org/v1?v=1#frag", "https://example.org/it's/v1",
-    "https://example.org./a,b;c/v1"])
-def test_without_such_a_value_the_shape_message_is_the_display_url_one(monkeypatch, base):
+@pytest.mark.parametrize("base, url", [
+    ("https://example.org/v1", "https://example.org/v1/chat/completions"),
+    ("https://EXAMPLE.org:443/v1/", "https://example.org:443/v1/chat/completions"),
+    ("https://[2001:db8::1]:8443/v1", "https://[2001:db8::1]:8443/v1/chat/completions"),
+    ("http://example.org", "http://example.org/chat/completions"),
+    ("https://user:" + "fake-pass-word" + "@example.org/v1?v=1#frag", "https://example.org/v1/chat/completions"),
+    ("https://example.org/it's/v1", "https://example.org/it's/v1/chat/completions"),
+    ("https://example.org./a,b;c/v1", "https://example.org./a,b;c/v1/chat/completions")])
+def test_without_such_a_value_the_shape_message_is_the_display_url_one(monkeypatch, base, url):
+    # review iter-794 nit 1: the URL is a literal, so a change in `display_url` would fail here
     monkeypatch.setenv("OPENAI_API_KEY", "fake-key-elsewhere")
-    provider = OpenAICompatibleProvider(base)
+    assert OpenAICompatibleProvider(base).display_url == url
     error = shape_error(base, SHAPES["prompt count signed"])
-    assert str(error) == f"unexpected response shape from {provider.display_url}"
+    assert str(error) == f"unexpected response shape from {url}"
     assert_clean(error, "fake-key-elsewhere", "fake-pass-word")
+
+
+@pytest.mark.parametrize("base, url", [
+    ("https://example.org/it's/x://u" + ":p@h/v1", "https://example.org/it's/x://h/v1/chat/completions"),
+    ("https://example.org/a b/x://u@h/v1", "https://example.org/a b/x://h/v1/chat/completions"),
+    ("https://example.org/it's/x://[", "https://example.org/it's/x://[redacted]")])
+def test_a_second_url_after_a_cut_character_in_the_path_is_rewritten(base, url):
+    # review iter-794 should-fix 1: v1.1 reads what follows a space or a quote as a URL of its own
+    provider = OpenAICompatibleProvider(base)
+    assert provider.display_url != url
+    error = shape_error(base, SHAPES["content not a str"])
+    assert str(error) == f"unexpected response shape from {url}"
 
 
 def test_without_a_key_the_shape_message_keeps_its_bytes():
@@ -183,8 +208,10 @@ def test_design_6_ends_with_v1_880():
                   "`[redacted]` in it too", "v1.1 to v1.879 built that message from `display_url` alone",
                   "a key whose value sits in the base URL's host or path showed in it",
                   "This is a fix of v1.1's contract, numbered v1.880 as every change here is, since the versions "
-                  "carry no third number", "keeps v1.879's bytes, since cleaning leaves a `display_url` as it is",
-                  "every other message, `status`, `retry_after`, completion, request and read keeps v1.879's bytes",
+                  "carry no third number", "keeps v1.879's bytes, since cleaning leaves a `display_url` as it is, "
+                  "but for one case: when the base URL's path holds whitespace, a quote, an angle bracket or a "
+                  "backtick and after it a second `scheme://`", "or as `scheme://[redacted]` when it does not parse",
+                  "Every other message, `status`, `retry_after`, completion, request and read keeps v1.879's bytes",
                   "`ProviderError: <message>` (7), is cleaned with it"):
         assert bullet.count(words) == 1, words
 
@@ -195,6 +222,8 @@ def test_the_changelog_ends_with_v1_880_and_the_status_line_leads_with_it():
                                     "should-fix 3). `OpenAICompatibleProvider.complete` redacts its `unexpected "
                                     "response shape from <url>` message by v1.1's rules")
     assert "a fix of v1.1's contract" in changelog[-1]
+    assert changelog[-1].count("unless the base URL's path holds a second URL after a space, quote, angle "
+                               "bracket or backtick") == 1
     assert changelog[-2].startswith("- v1.879 (2026-12-09): ")
     assert len(changelog[-1].encode("utf-8")) <= 600 and changelog[-1].isascii()
     status = (ROOT / "DESIGN.md").read_text(encoding="utf-8").split("\n")[2]
