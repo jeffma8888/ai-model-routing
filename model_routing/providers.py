@@ -120,7 +120,8 @@ class OpenAICompatibleProvider:
     constructor raises ``ValueError`` (the message never echoes the URL).
     Error messages show every URL as ``scheme://host[:port]/path`` and replace
     the API key, the base URL password and every base URL query parameter
-    value of at least 8 characters with ``[redacted]``.
+    value of at least 8 characters with ``[redacted]``, in any letter case and
+    in each percent-encoded form the base URL writes them (DESIGN 6 v1.881).
 
     ``clock``, keyword-only, returns the seconds :meth:`complete` reads a ``time_left_s`` against
     (DESIGN 6 v1.879).
@@ -156,7 +157,9 @@ class OpenAICompatibleProvider:
         decoded = [value for _, value in
                    urllib.parse.parse_qsl(parts.query, keep_blank_values=True)]
         secrets += [value for value in raw + decoded if len(value) >= MIN_QUERY_SECRET_CHARS]
-        return [x for x in secrets if x]
+        secrets = [x for x in secrets if x]
+        # DESIGN 6 v1.881: each span of the base URL that percent-decodes to a value is redacted too
+        return secrets + [span for x in secrets for span in _encoded_spans(self.base_url, x)]
 
     def _clean(self, text: str, key: str) -> str:
         return _redact_values(_strip_urls(text), self._secrets(key))
@@ -171,8 +174,9 @@ class OpenAICompatibleProvider:
         (DESIGN 6 v1.589).
 
         Every :class:`ProviderError` raised here has the API key value
-        replaced with ``[redacted]``, shows URLs without userinfo, query string
-        or fragment, and carries no exception chain.
+        replaced with ``[redacted]``, in any letter case and in each percent-encoded
+        form the base URL writes it (DESIGN 6 v1.881), shows URLs without userinfo,
+        query string or fragment, and carries no exception chain.
         ``timeout_s`` bounds each blocking socket operation, not the total call.
         ``options`` (a variant's provider options, DESIGN 6 v1.574) follow ``model`` and
         ``messages`` in the body; options that are not a mapping, or that hold a key of
@@ -346,18 +350,32 @@ def _read_body(error: "urllib.error.HTTPError") -> str:
     return str(raw)
 
 
+def _secret_pattern(secrets: List[str]) -> "Optional[re.Pattern[str]]":
+    """Return a pattern of the secrets in any letter case, longest first, else None (DESIGN 6 v1.881).
+
+    Each secret is matched as ``re.IGNORECASE`` matches it and as ``str.lower()`` writes it,
+    the form ``urllib.parse`` gives a host in."""
+    forms = set()
+    for value in secrets:
+        if value:
+            forms.update((value, value.lower()))
+    if not forms:
+        return None
+    ordered = sorted(forms, key=lambda x: (-len(x), x))
+    return re.compile("|".join(re.escape(x) for x in ordered), re.IGNORECASE)
+
+
 def _redacted_prefix(text: str, secrets: List[str], limit: int) -> str:
     """Return the first ``limit`` characters of ``text`` with every secret occurrence
     that starts inside them replaced whole, so no partial secret survives the cut."""
-    ordered = sorted(set(x for x in secrets if x), key=len, reverse=True)
+    pattern = _secret_pattern(secrets)
     out = []
     i = 0
     while i < min(limit, len(text)):
-        for secret in ordered:
-            if text.startswith(secret, i):
-                out.append(REDACTED)
-                i += len(secret)
-                break
+        found = pattern.match(text, i) if pattern is not None else None
+        if found:
+            out.append(REDACTED)
+            i = found.end()
         else:
             out.append(text[i])
             i += 1
@@ -405,10 +423,46 @@ def _strip_urls(text: str) -> str:
 
 
 def _redact_values(text: str, secrets: List[str]) -> str:
-    ordered = sorted(set(x for x in secrets if x), key=len, reverse=True)
-    if not ordered:
-        return text
-    return re.sub("|".join(re.escape(x) for x in ordered), REDACTED, text)
+    pattern = _secret_pattern(secrets)  # DESIGN 6 v1.881: in any letter case
+    return text if pattern is None else pattern.sub(REDACTED, text)
+
+
+_ESCAPE = re.compile(r"%[0-9A-Fa-f]{2}")
+
+
+def _encoded_spans(url: str, value: str) -> List[str]:
+    """Return each span of ``url`` that starts and ends outside its percent escapes, read from the left
+    as ``urllib.parse.unquote`` reads them, holds at least one and decodes, as UTF-8, to ``value``, ASCII letters
+    compared in either case (DESIGN 6 v1.881)."""
+    if "%" not in url:
+        return []
+    try:
+        target = value.encode("utf-8").lower()
+    except UnicodeEncodeError:
+        return []
+    data = bytearray()
+    raw_at = {}  # the offset in ``url`` of each decoded byte offset that starts a character or an escape
+    i = 0
+    while i < len(url):
+        raw_at[len(data)] = i
+        if _ESCAPE.match(url, i):
+            data.append(int(url[i + 1:i + 3], 16))
+            i += 3
+        else:
+            data += url[i].encode("utf-8", "surrogatepass")
+            i += 1
+    raw_at[len(data)] = len(url)
+    decoded = bytes(data).lower()
+    spans = []
+    at = decoded.find(target)
+    while at != -1:
+        end = at + len(target)
+        if at in raw_at and end in raw_at:
+            span = url[raw_at[at]:raw_at[end]]
+            if _ESCAPE.search(span):
+                spans.append(span)
+        at = decoded.find(target, at + 1)
+    return spans
 
 
 def _describe(value: object, fallback: str = "") -> str:
