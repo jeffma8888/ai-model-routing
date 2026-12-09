@@ -20,6 +20,7 @@ from datetime import date
 from pathlib import Path
 
 from test_readme_production import PRODUCTION, PRODUCTION_CAP, size
+from test_readme_trim import without_v1_869  # v1.869 (row DOC72)
 
 from model_routing import Stats
 from model_routing.cli import main
@@ -159,7 +160,8 @@ def test_without_stats_the_windows_calls_are_among_the_all_time_ones(tmp_path):
 # --- README --------------------------------------------------------------------------------------
 
 def test_the_paragraph_follows_the_latency_one_inside_the_cap():
-    text = read("README.md")
+    # v1.869 (row DOC72): v1.868's words, read through without_v1_869 (tests/test_readme_room_v1_869.py)
+    text = without_v1_869(read("README.md"))
     body = text.split(f"\n{PRODUCTION}\n", 1)[1].split("\n## ", 1)[0]
     paragraphs = body.strip().split("\n\n")
     assert text.count(DRIFT_PARAGRAPH) == 1 and DRIFT_PARAGRAPH in paragraphs

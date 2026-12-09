@@ -356,6 +356,8 @@ def test_design_and_the_changelog_state_v1_637():
 
 def test_the_readme_drift_paragraph_says_select_window_holds_a_route_to_the_bar():
     # v1.647 (row PROD1g): how a cascade's or a procedure's time is read moved to DESIGN 8.3 v1.637
-    assert read("README.md").count(
+    # v1.869 (row DOC72): v1.868's words, read through without_v1_869 (tests/test_readme_room_v1_869.py)
+    from test_readme_trim import without_v1_869
+    assert without_v1_869(read("README.md")).count(
         " On a task with `max_p95_ms`, `select --window` holds each route to the bar on the window's times, and "
         "each `drift` row") == 1

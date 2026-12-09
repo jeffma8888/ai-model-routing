@@ -371,7 +371,9 @@ def test_a_hand_built_route_of_an_unknown_model_calls_the_provider_before_the_co
 
 
 def test_the_readme_says_provider_options_are_sent():
-    text = (ROOT / "README.md").read_text(encoding="utf-8")
+    # v1.869 (row DOC72): v1.868's words, read through without_v1_869 (tests/test_readme_room_v1_869.py)
+    from test_readme_trim import without_v1_869
+    text = without_v1_869((ROOT / "README.md").read_text(encoding="utf-8"))
     part = text.split("\n## Running it in production\n", 1)[1].split("\n## ", 1)[0]  # v1.604, row PROD1a
     # v1.649 (row PROD1gbb): who passes them and the keys an option may not replace are DESIGN 6's and 7's
     # (tests/test_readme_trim.py DROPPED_V1_649)

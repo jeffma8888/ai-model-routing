@@ -23,6 +23,7 @@ from test_readme_production import PRODUCTION, PRODUCTION_CAP, link_problems, pa
 from test_readme_trim import (ADDED_V1_850, GROWN_V1_851, HEALTH_LEAD, RATE_LEAD, README_SHA256_V1_850, SWAPS_V1_851,
                               without_v1_851)
 from test_readme_trim import GROWN_V1_852, without_v1_852  # v1.852 (row T116)
+from test_readme_trim import GROWN_V1_869  # v1.869 (row DOC72)
 
 ROOT = Path(__file__).resolve().parents[1]
 README = ROOT / "README.md"
@@ -138,7 +139,8 @@ def test_the_section_has_the_stated_room_and_its_links_resolve():
     text = README.read_text(encoding="utf-8")
     assert GROWN_V1_851 == 594 - 508 + 1_546 - 1_882 == -250
     # v1.852 (row T116): GROWN_V1_852, its two restated clauses (tests/test_health_readme_v1_852.py)
-    assert size(text, PRODUCTION) - GROWN_V1_852 == SECTION_V1_849 + ADDED_V1_850 + GROWN_V1_851 == SECTION_V1_851
+    # v1.869 (row DOC72): GROWN_V1_869, its five trimmed paragraphs (tests/test_readme_room_v1_869.py)
+    assert size(text, PRODUCTION) - GROWN_V1_852 - GROWN_V1_869 == SECTION_V1_849 + ADDED_V1_850 + GROWN_V1_851 == SECTION_V1_851
     assert PRODUCTION_CAP - SECTION_V1_851 == ROOM_V1_851 and PRODUCTION_CAP == 30_000
     assert link_problems(text) == []
 
@@ -161,7 +163,9 @@ def test_design_5_2_states_v1_851_after_v1_850():
     assert lines[at + 1].startswith("- v1.852 README pair sentence and a routed call's trial give-back (row T116, ")
     # v1.853 (row T117): its bullet comes after v1.852's (tests/test_design_5_2_v1_853.py)
     assert lines[at + 2].startswith("- v1.853 v1.852's amended clauses and its test tidy-ups (row T117, ")
-    assert lines[at + 3].startswith("- v1.668 self-consistency minimum (row JUDGE2b, ")
+    # v1.869 (row DOC72): its bullet comes after v1.853's (tests/test_readme_room_v1_869.py)
+    assert lines[at + 3].startswith("- v1.869 README room (row DOC72; ")
+    assert lines[at + 4].startswith("- v1.668 self-consistency minimum (row JUDGE2b, ")
     assert mine.startswith("- v1.851 README room and the health rule's scope (row T115, review iter-756 should-fix 1 "
                            "and 2; ")
     for words in ("paragraph on rate limits (4.6 v1.820) goes from 1,882 to 1,546 bytes.",
@@ -184,7 +188,7 @@ def test_the_changelog_holds_v1_851_and_its_clause_left_the_status_line():
     # ..._comes_third_in_the_status_line until v1.854 (row E28f), then ..._comes_fourth_in_the_status_line until
     # v1.855 (row T119), then ..._comes_fifth_in_the_status_line until v1.856 (row T120), whose clause pushed it off
     changelog = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")
-    last = changelog[-18]
+    last = changelog[-19]
     assert last.startswith("- v1.851 (2026-12-07): docs and tests (5.2, row T115, review iter-756 should-fix 1 and 2). "
                            "For room, README's paragraph on rate limits drops three clauses that DESIGN 7 and 10 state")
     for words in ("holds for that executor alone", "a call's trial goes back if no provider call on the model follows"):
@@ -195,7 +199,7 @@ def test_the_changelog_holds_v1_851_and_its_clause_left_the_status_line():
     status = next(line for line in DESIGN.read_text(encoding="utf-8").splitlines() if line.startswith("Status: "))
     # from v1.855 (row T119) its clause ended the Status line; from v1.856 (row T120) it has left it, and v1.852's
     # ends it (tests/test_evidence_routerbench_rate_limits.py)
-    assert status.startswith("Status: v1.868, 2026-12-08 (v1.868, ")
+    assert status.startswith("Status: v1.869, 2026-12-08 (v1.869, ")
     assert "; v1.851, " not in status and "if no provider call on the model follows (row T115)" not in status
     # from v1.857 (row E29a) v1.852's clause has left the line too, and v1.853's ends it
     # from v1.858 (row E29b) v1.853's clause has left the line too, and v1.854's ends it
@@ -207,10 +211,10 @@ def test_the_changelog_holds_v1_851_and_its_clause_left_the_status_line():
     # from v1.864 (row T124) v1.859's clause has left the line too, and v1.860's ends it
     # from v1.865 (row DOC75) v1.860's clause has left the line too, and v1.861's ends it
     # from v1.866 (row T125) v1.861's clause has left the line too, and v1.862's ends it
-    assert status.endswith("and its tests count success and cost by hand (row T124); earlier versions are in "
+    assert status.endswith("so the outage table and reading have room (row DOC75); earlier versions are in "
                            "CHANGELOG.md)")
     assert status.count("; v1.") == 4 and status.isascii() and "; v1.847, " not in status
-    assert status.endswith(" (row T124); earlier versions are in CHANGELOG.md)")  # (row T117) until v1.858 (row E29b),
+    assert status.endswith(" (row DOC75); earlier versions are in CHANGELOG.md)")  # (row T117) until v1.858 (row E29b),
     # then (row E28f) until v1.859 (row T121), then (row T119) until v1.860 (row T122), then (row T120) until
     # v1.861 (row E29c), then (row E29a) until v1.862 (row DOC71)
     assert re.search(r"\(row CI25\)", status) is None

@@ -25,6 +25,7 @@ from model_routing import (
 )
 from model_routing.cli import main
 from model_routing.demo import run_demo
+from test_readme_trim import without_v1_869  # v1.869 (row DOC72)
 
 ROOT = Path(__file__).resolve().parents[1]
 BLOCK = re.compile(r"```text\n(\$ model-routing [^\n]*\n.*?)```", re.S)  # gates.py's and tests/test_readme.py's
@@ -76,7 +77,8 @@ def read(name):
 
 def production():
     """README `## Running it in production`, its heading line through the line before the next `## `."""
-    return read("README.md").split("\n## Running it in production\n", 1)[1].split("\n## ", 1)[0]
+    # v1.869 (row DOC72): v1.868's words, read through without_v1_869 (tests/test_readme_room_v1_869.py)
+    return without_v1_869(read("README.md")).split("\n## Running it in production\n", 1)[1].split("\n## ", 1)[0]
 
 
 def part(opening):

@@ -22,6 +22,7 @@ from model_routing import Budget, BudgetExceeded, BudgetLedger, RateLimiter
 from test_executor_health import MESSAGES, Clock, _called, _executor, _ok, _watched
 from test_health_readme_v1_851 import HEALTH as HEALTH_V1_851, PAIR as PAIR_V1_851, SECTION_V1_851
 from test_readme_production import PRODUCTION, PRODUCTION_CAP, link_problems, paragraphs, size
+from test_readme_trim import GROWN_V1_869  # v1.869 (row DOC72)
 from test_readme_trim import (GROWN_V1_852, HEALTH_LEAD, RATE_LEAD, README_SHA256_V1_851, SWAPS_V1_852,
                               without_v1_851, without_v1_852)
 
@@ -71,7 +72,8 @@ def test_the_health_paragraph_puts_the_give_back_in_parentheses():
 def test_the_section_has_the_stated_room_and_its_links_resolve():
     text = README.read_text(encoding="utf-8")
     assert GROWN_V1_852 == 1_567 - 1_546 + 595 - 594 == 22
-    assert size(text, PRODUCTION) == SECTION_V1_851 + GROWN_V1_852 == SECTION_V1_852
+    # v1.869 (row DOC72): GROWN_V1_869, its five trimmed paragraphs (tests/test_readme_room_v1_869.py)
+    assert size(text, PRODUCTION) - GROWN_V1_869 == SECTION_V1_851 + GROWN_V1_852 == SECTION_V1_852
     assert PRODUCTION_CAP - SECTION_V1_852 == ROOM_V1_852 and PRODUCTION_CAP == 30_000
     assert link_problems(text) == []
 
@@ -159,7 +161,7 @@ def test_the_changelog_holds_v1_852_and_its_clause_left_the_status_line():
     # ..._comes_third_in_the_status_line until v1.855 (row T119), then ..._comes_fourth_in_the_status_line until
     # v1.856 (row T120), then ..._comes_fifth_in_the_status_line until v1.857 (row E29a), whose clause pushed it off
     changelog = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")
-    last = changelog[-17]
+    last = changelog[-18]
     assert last.startswith("- v1.852 (2026-12-07): docs and tests (5.2, row T116, review iter-757 should-fix 1 and 2, "
                            "nits 1, 2 and 4). README's pair sentence says again that with `harness_reserves=True` ")
     for words in ("the harness is given `reserve(side, tokens)` and must call it before each side call,",
@@ -171,7 +173,7 @@ def test_the_changelog_holds_v1_852_and_its_clause_left_the_status_line():
     assert "bytes" not in last and last.isascii() and len(last.encode("utf-8")) <= 600
     assert sum(line.startswith("- v1.852 ") for line in changelog) == 1
     status = next(line for line in DESIGN.read_text(encoding="utf-8").splitlines() if line.startswith("Status: "))
-    assert status.startswith("Status: v1.868, 2026-12-08 (v1.868, ")
+    assert status.startswith("Status: v1.869, 2026-12-08 (v1.869, ")
     # from v1.856 (row T120) its clause ended the line; from v1.857 (row E29a) it has left it, and v1.853's ends it
     assert "; v1.852, " not in status and "when the rate limiter or a budget refuses its entry (row T116)" not in status
     # from v1.858 (row E29b) v1.853's clause has left the line too, and v1.854's ends it
@@ -183,10 +185,10 @@ def test_the_changelog_holds_v1_852_and_its_clause_left_the_status_line():
     # from v1.864 (row T124) v1.859's clause has left the line too, and v1.860's ends it
     # from v1.865 (row DOC75) v1.860's clause has left the line too, and v1.861's ends it
     # from v1.866 (row T125) v1.861's clause has left the line too, and v1.862's ends it
-    assert status.endswith("and its tests count success and cost by hand (row T124); earlier versions are in "
+    assert status.endswith("so the outage table and reading have room (row DOC75); earlier versions are in "
                            "CHANGELOG.md)")
     assert status.count("; v1.") == 4 and status.isascii() and "; v1.848, " not in status
-    assert status.endswith(" (row T124); earlier versions are in CHANGELOG.md)")  # (row T117) until v1.858 (row E29b),
+    assert status.endswith(" (row DOC75); earlier versions are in CHANGELOG.md)")  # (row T117) until v1.858 (row E29b),
     # then (row E28f) until v1.859 (row T121), then (row T119) until v1.860 (row T122), then (row T120) until
     # v1.861 (row E29c), then (row E29a) until v1.862 (row DOC71)
     assert re.search(r"\(row T112\)", status) is None

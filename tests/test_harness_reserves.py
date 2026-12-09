@@ -395,17 +395,17 @@ def test_the_changelog_holds_v1_818_and_its_clause_left_the_status_line():
     # one further from the end from v1.841 (row T109), whose CHANGELOG line ends the file
     # one further from the end from v1.842 (row CI40), whose CHANGELOG line ends the file
     # one further from the end from v1.843 (row T110), whose CHANGELOG line ends the file
-    line = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")[-51]
+    line = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")[-52]
     assert line.startswith("- v1.818 (2026-12-05): spec, code and tests (7, row BUDGET6, review iter-693 should-fix "
                            "3). With a keyword-only `harness_reserves=True`, ")
     assert "in place of the pair's own `reserve_all`" in line
     assert len(line.encode("utf-8")) <= 600 and line.isascii()
     status = DESIGN.read_text(encoding="utf-8").split("\n")[2]
-    assert status.startswith("Status: v1.868, 2026-12-08 (v1.868, ")
+    assert status.startswith("Status: v1.869, 2026-12-08 (v1.869, ")
     # its clause was the line's last from v1.822 (row E28a) and left it at v1.823 (row T101)
     assert "; v1.818, " not in status and "(row BUDGET6)" not in status
     assert status.count("; v1.") == 4 and "; v1.817, " not in status
-    assert status.endswith("(row T124); earlier versions are in CHANGELOG.md)")
+    assert status.endswith("(row DOC75); earlier versions are in CHANGELOG.md)")
 
 
 def test_the_lines_of_this_file_are_at_most_120_columns():

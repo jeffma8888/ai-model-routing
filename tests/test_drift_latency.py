@@ -347,7 +347,9 @@ def test_design_and_the_changelog_state_v1_638():
 
 
 def test_the_readme_drift_paragraph_names_the_latency_flag_after_the_window_times_sentence():
-    text = read("README.md")
+    # v1.869 (row DOC72): v1.868's words, read through without_v1_869 (tests/test_readme_room_v1_869.py)
+    from test_readme_trim import without_v1_869
+    text = without_v1_869(read("README.md"))
     # v1.647 (row PROD1g): the flag's rule moved to DESIGN 8.3 v1.638; the paragraph names its two values
     sentence = (" and each `drift` row also gives both sides' p95 and a `latency_flag`, `went_over` or `came_under`.")
     assert text.count(sentence) == 1

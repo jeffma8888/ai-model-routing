@@ -32,6 +32,7 @@ from pathlib import Path
 import pytest
 from test_pin import COUNTS, MESSAGES, MODELS, TAG, TS, Ids, called, everyone, make, reasons, router
 from test_readme_production import PRODUCTION, PRODUCTION_CAP, link_problems, size
+from test_readme_trim import without_v1_869  # v1.869 (row DOC72)
 
 import model_routing.router as router_module
 from model_routing import (AllModelsFailed, Budget, BudgetExceeded, BudgetLedger, Cascade, Executor, FakeProvider,
@@ -99,7 +100,8 @@ def says(words):
 # --- README --------------------------------------------------------------------------------------
 
 def test_the_paragraph_follows_the_drift_one_and_precedes_the_savings_one_inside_the_cap():
-    text = read("README.md")
+    # v1.869 (row DOC72): v1.868's words, read through without_v1_869 (tests/test_readme_room_v1_869.py)
+    text = without_v1_869(read("README.md"))
     paragraphs = production_paragraphs(text)
     # v1.654 (row OPP1c): the savings sentence follows it; v1.655 (row T30): placed by its neighbours
     assert text.count(PIN_PARAGRAPH) == 1 and paragraphs.count(PIN_PARAGRAPH) == 1

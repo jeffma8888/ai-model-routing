@@ -26,6 +26,7 @@ import pytest
 from test_opportunities_route import AUDITS, LOG, build
 from test_pin_docs import BLOCK, PIN_PARAGRAPH, TRANSCRIPTS_SHA256
 from test_readme_production import PRODUCTION, PRODUCTION_CAP, link_problems, paragraphs, size
+from test_readme_trim import without_v1_869  # v1.869 (row DOC72)
 
 from model_routing import opportunities
 from model_routing.cli import main
@@ -85,7 +86,8 @@ def subsection(design, heading):
 # --- README --------------------------------------------------------------------------------------
 
 def test_the_sentence_follows_the_pin_paragraph_inside_the_cap():
-    text = read("README.md")
+    # v1.869 (row DOC72): v1.868's words, read through without_v1_869 (tests/test_readme_room_v1_869.py)
+    text = without_v1_869(read("README.md"))
     found = paragraphs(text, PRODUCTION)
     # v1.655 (row T30): placed by its neighbour; tests/test_readme_trim.py names the last paragraph and holds
     # the section less LATER at v1.653's 23,976, so its 24,690 at v1.654 is that plus this paragraph's 714

@@ -21,6 +21,7 @@ from test_readme_trim import GROWN_V1_832  # v1.832 (row E28d)
 from test_readme_trim import ADDED_V1_850  # v1.850 (row DOC70)
 from test_readme_trim import GROWN_V1_851  # v1.851 (row T115)
 from test_readme_trim import GROWN_V1_852  # v1.852 (row T116)
+from test_readme_trim import GROWN_V1_869  # v1.869 (row DOC72)
 
 ROOT = Path(__file__).resolve().parents[1]
 READ = "2026-12-03"
@@ -124,9 +125,9 @@ def test_readme_dates_every_row_by_its_re_read_day_in_the_same_bytes():
 def test_design_and_changelog_state_v1_777():
     design = (ROOT / "DESIGN.md").read_text(encoding="utf-8")
     status = design.splitlines()[2]
-    assert status.startswith("Status: v1.868, 2026-12-08 (v1.868, ")  # from v1.778 (row BATCH1i) its clause was second
+    assert status.startswith("Status: v1.869, 2026-12-08 (v1.869, ")  # from v1.778 (row BATCH1i) its clause was second
     assert "; v1.777, " not in status and "(row P3d)" not in status  # it left the line at v1.782 (row P3g), the sixth
-    assert status.endswith("(row T124); earlier versions are in CHANGELOG.md)")  # v1.776's left it at v1.781 (row P3f)
+    assert status.endswith("(row DOC75); earlier versions are in CHANGELOG.md)")  # v1.776's left it at v1.781 (row P3f)
     four1 = design.split("\n### 4.1 ")[1].split("\n### 4.2 ")[0]
     assert four1.count("\n- v1.777 every packaged row dated (row P3, part P3d; 9 v1.777): amends v1.773's sentence") == 1
     assert "lists none of them before 2027-03-04, their 91st day, and all twelve from then. No code changes." in four1
@@ -141,7 +142,7 @@ def test_design_and_changelog_state_v1_777():
     assert ten.count("\n  - v1.777 every packaged row dated (row P3, part P3d; 4.1 and 9 v1.777): ") == 1
     assert "all twelve `stale` at `2026-12-03` and 91 days on 2027-03-04, exit 3" in ten
     changelog = (ROOT / "CHANGELOG.md").read_text(encoding="utf-8").splitlines()
-    assert changelog[-92].startswith("- v1.777 (2026-12-03): data, docs and tests (4.1, 9, 10, row P3, part P3d). ")
+    assert changelog[-93].startswith("- v1.777 (2026-12-03): data, docs and tests (4.1, 9, 10, row P3, part P3d). ")
 
 
 def test_without_v1_777_puts_v1_776_s_readme_back():
@@ -158,4 +159,5 @@ def test_without_v1_777_puts_v1_776_s_readme_back():
     # v1.850 (row DOC70): ADDED_V1_850, its health-rule paragraph (tests/test_health_readme.py)
     # v1.851 (row T115): GROWN_V1_851, its two restated paragraphs (tests/test_health_readme_v1_851.py)
     # v1.852 (row T116): GROWN_V1_852, its two restated clauses (tests/test_health_readme_v1_852.py)
-    assert len(old.encode("utf-8")) == len(text.encode("utf-8")) - ADDED_V1_781 - ADDED_V1_782 - ADDED_V1_783 - ADDED_V1_804 - GROWN_V1_820 - ADDED_V1_850 - GROWN_V1_851 - GROWN_V1_852 - ADDED_V1_807 - ADDED_V1_824 - GROWN_V1_832 and len(SWAPS_V1_777) == 4
+    # v1.869 (row DOC72): GROWN_V1_869, its five trimmed paragraphs (tests/test_readme_room_v1_869.py)
+    assert len(old.encode("utf-8")) == len(text.encode("utf-8")) - ADDED_V1_781 - ADDED_V1_782 - ADDED_V1_783 - ADDED_V1_804 - GROWN_V1_820 - ADDED_V1_850 - GROWN_V1_851 - GROWN_V1_852 - GROWN_V1_869 - ADDED_V1_807 - ADDED_V1_824 - GROWN_V1_832 and len(SWAPS_V1_777) == 4
