@@ -164,7 +164,9 @@ class Executor:
     should-fix 1). ``max_sessions``, keyword-only, None for no cap or an ``int`` >= 1, bounds the
     sessions whose last attempt the executor keeps: when storing a new session's attempt would pass
     it, the entry stored least recently is dropped, so the dropped session's next call routes as a
-    first call does (DESIGN 7 v1.704). ``rate_limiter``, keyword-only, None or a :class:`RateLimiter`,
+    first call does (DESIGN 7 v1.704). ``rate_limiter``, keyword-only, None, a :class:`RateLimiter` or from
+    v1.873 any other object, not a class, whose ``reserve``, ``reserve_all`` and ``close`` are callable and keep
+    its contract (DESIGN 4.6 v1.873),
     reserves each attempt of a plain route entry of ``.call``, and from v1.794 each leg of a cascade entry, the strong
     leg only on a hand-up, at the call's prompt tokens plus its expected output tokens, batch when the task is
     ``batchable``, and moves a refused entry's call to the next entry; from v1.795 each model call of a
@@ -228,8 +230,10 @@ class Executor:
         if max_sessions is not None and (isinstance(max_sessions, bool) or not isinstance(max_sessions, int)
                                          or max_sessions < 1):  # DESIGN 7 v1.704
             raise ValueError(f"max_sessions must be None or an int >= 1, got {max_sessions!r}")
-        if rate_limiter is not None and not isinstance(rate_limiter, RateLimiter):  # DESIGN 7 v1.792
-            raise ValueError(f"rate_limiter must be None or a RateLimiter, got {type(rate_limiter).__name__}")
+        if rate_limiter is not None and (isinstance(rate_limiter, type) or not all(
+                callable(getattr(rate_limiter, name, None)) for name in _LIMITER_METHODS)):  # DESIGN 7 v1.873
+            raise ValueError("rate_limiter must be None, a RateLimiter or an object with callable reserve, "
+                             f"reserve_all and close, got {type(rate_limiter).__name__}")
         if open_after_errors is not None and (isinstance(open_after_errors, bool)
                                               or not isinstance(open_after_errors, int)
                                               or open_after_errors < 1):  # DESIGN 7 v1.836
@@ -248,7 +252,7 @@ class Executor:
         self._sessions: OrderedDict[str, Tuple[str, float, bool]] = OrderedDict()  # v1.704: in store order
         self._session_lock = threading.Lock()
         self._max_sessions = max_sessions  # DESIGN 7 v1.704: None, no cap; checked above
-        self.rate_limiter = rate_limiter  # DESIGN 7 v1.792: None, no limits; checked above
+        self.rate_limiter = rate_limiter  # DESIGN 7 v1.792 and v1.873: None, no limits; checked above
         self.open_after_errors = open_after_errors  # DESIGN 7 v1.836: None, no health rule; checked above
         self.open_for_s = open_seconds
         # DESIGN 7 v1.836: each model's run of provider errors and the clock time its opening ends, or None
@@ -1639,6 +1643,10 @@ def _pair_run(run) -> Tuple[int, int, int, int]:
 def _expected_output(task, decision) -> int:
     """The task's expected output tokens, its slice's when the slice states them (DESIGN 7 v1.595)."""
     return dict(task.slices.get(decision.slice) or {}).get("expected_output_tokens", task.expected_output_tokens)
+
+
+# DESIGN 4.6 v1.873: the methods the executor calls on a rate limiter, and all it reads of one
+_LIMITER_METHODS = ("reserve", "reserve_all", "close")
 
 
 def _bound(task, decision, messages, size) -> int:
