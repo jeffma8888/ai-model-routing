@@ -57,13 +57,15 @@ class CallResult:
 
 class AllModelsFailed(Exception):
     """Every routed model errored or failed validation; see ``.attempts``. ``.health_moves`` holds each route entry
-    a health rule skipped, ``()`` with none (DESIGN 7 v1.836)."""
+    a health rule skipped, ``()`` with none (DESIGN 7 v1.836). ``.deadline_cut`` holds the IDs of the route entries
+    a whole-call deadline left unstarted, in route order, ``()`` with none (DESIGN 7 v1.876)."""
 
     def __init__(self, message: str, attempts: Tuple[Attempt, ...], decision: RouteDecision):
         super().__init__(message)
         self.attempts = attempts
         self.decision = decision
         self.health_moves: tuple = ()  # DESIGN 7 v1.836: set by the route loop that skipped them
+        self.deadline_cut: tuple = ()  # DESIGN 7 v1.876: set by the route loop that cut them
 
 
 @dataclass(frozen=True)
@@ -275,7 +277,8 @@ class Executor:
              pin_route: Optional[str] = None,
              pinned_by: Optional[str] = None,
              allow_below_bar: bool = False,
-             session_id: Optional[str] = None) -> CallResult:
+             session_id: Optional[str] = None,
+             deadline_s: Optional[float] = None) -> CallResult:
         """Route and execute one call; raise :class:`AllModelsFailed` if none succeeds.
 
         ``prompt_tokens`` is the request's size in tokens; when None it is estimated with
@@ -338,6 +341,12 @@ class Executor:
         a time takes the trial of a model whose opening ended, the others skipping it, their moves' ``until`` None
         (DESIGN 7 v1.840). A loop holds each trial its read took until it ends, even of a model it never reaches
         (DESIGN 7 v1.841).
+        ``deadline_s``, None or a finite number above 0, is a deadline for the whole call on the executor's
+        ``clock``, read once after the checks: before each route entry it would start, after the health skip
+        check, the route loop reads the clock, and once the time since that first read is at or above
+        ``deadline_s`` it starts that entry and no later one, so the call raises what a route whose entries ran
+        out raises, an :class:`AllModelsFailed` naming the entries not started in ``.deadline_cut`` (DESIGN 7
+        v1.876). It stops no entry once started: a provider call, a cascade's strong leg or a procedure runs on.
         """
         _check_pin(pin_route, allow_below_bar)  # DESIGN 7 v1.639: before select, any ID or call
         if pinned_by is not None and (not isinstance(pinned_by, str) or not pinned_by):
@@ -354,6 +363,8 @@ class Executor:
             _check_session_id(session_id)
             if signals is not None or procedures:
                 raise ValueError("a session_id cannot run with signals or procedures in this version")
+        seconds = _deadline_seconds(deadline_s)  # DESIGN 7 v1.876: after the checks before it, before any read
+        deadline = None if seconds is None else (self.clock(), seconds)  # the call's one start read
         estimated = prompt_tokens is None
         size = estimate_prompt_tokens(messages) if estimated else prompt_tokens
         decision = self.router.select(task_name, flavor=flavor,
@@ -380,7 +391,7 @@ class Executor:
         label = None if policy is None else policy.label  # DESIGN 7 v1.642: select checked it
         return self._execute(task_name, decision, messages, dict(tags or {}), validate,
                              (size, estimated), cascades, signals, routed, shadow, pinned_by, label,
-                             session_id)
+                             session_id, deadline=deadline)
 
     def end_session(self, session_id: str) -> bool:
         """Drop a session's last attempt; True when there was one (DESIGN 7 v1.697)."""
@@ -969,7 +980,8 @@ class Executor:
                  pinned_by: Optional[str] = None,
                  policy_label: Optional[str] = None,
                  session_id: Optional[str] = None,
-                 answered: Optional[List[str]] = None) -> CallResult:
+                 answered: Optional[List[str]] = None,
+                 deadline: Optional[Tuple[float, float]] = None) -> CallResult:
         task = self.router.tasks[task_name]
         registry = self.router.registry
         call_id = self.id_factory()
@@ -1018,7 +1030,7 @@ class Executor:
         try:
             result = self._entries(task_name, decision, messages, validate, cascades, signals,
                                    procedures, task, registry, call_id, order, attempts, log,
-                                   scope, moves, answered, throttle, refused, health)
+                                   scope, moves, answered, throttle, refused, health, deadline)
         except BudgetExceeded as exc:
             exc.attempts, exc.decision = tuple(attempts), decision
             raise
@@ -1102,7 +1114,7 @@ class Executor:
     def _entries(self, task_name, decision, messages, validate, cascades, signals, procedures,
                  task, registry, call_id, order, attempts, log, scope, moves,
                  answered: Optional[List[str]] = None, throttle=None, refused=None,
-                 health: Optional[List[dict]] = None) -> CallResult:
+                 health: Optional[List[dict]] = None, deadline=None) -> CallResult:
         # DESIGN 7 v1.836 and v1.839: the route's models open at one clock read, each with its opening's end;
         # v1.840: and the trial of each one found ended that no other read holds, taken under this loop's token
         token, taken = object(), []
@@ -1111,24 +1123,32 @@ class Executor:
                                                                  taken)
             return self._route_loop(task_name, decision, messages, validate, cascades, signals, procedures, task,
                                     registry, call_id, order, attempts, log, scope, moves, answered, throttle,
-                                    refused, health, opened)
+                                    refused, health, opened, deadline)
         finally:
             if taken:  # DESIGN 7 v1.840: a trial this loop took and no provider call answered goes back
                 self._give_back(taken, token)
 
     def _route_loop(self, task_name, decision, messages, validate, cascades, signals, procedures, task,
                     registry, call_id, order, attempts, log, scope, moves, answered, throttle, refused,
-                    health, opened) -> CallResult:
+                    health, opened, deadline=None) -> CallResult:
         """The route loop of :meth:`_entries` over ``opened``, the route's open models at its read (DESIGN 7
-        v1.836, v1.839; from v1.840 an ended opening whose trial another read holds maps to None)."""
+        v1.836, v1.839; from v1.840 an ended opening whose trial another read holds maps to None), and from v1.876
+        ``deadline``, None or the call's start read and ``deadline_s`` (DESIGN 7 v1.876)."""
         moving = None  # DESIGN 7 v1.596: the last downgrade refusal while the call is moving
         limited = None  # DESIGN 7 v1.792: the rate limiter's refusal of the last entry tried, or None
         skips = _skipped(order, cascades, procedures, opened)
         final = max((i for i, entry in enumerate(order) if entry not in skips), default=-1)
+        cut = None  # DESIGN 7 v1.876: once the deadline is reached, each entry not started, in order
         for position, entry in enumerate(order):
             if entry in skips:  # DESIGN 7 v1.836: before the move and refusal checks, which it leaves as they are
                 health.extend(dict(move) for move in skips[entry])  # v1.839: a cascade's two open legs, in order
                 continue
+            if deadline is not None:  # DESIGN 7 v1.876: after the skip check, before any start; one read each
+                if cut is None and self.clock() - deadline[0] >= deadline[1]:
+                    cut = []
+                if cut is not None:  # no read once cut; the move and the refusal are left as they are
+                    cut.append(entry)
+                    continue
             last = position == final
             if moving is not None:
                 if decision.below_bar or entry in decision.below_bar_fallbacks:
@@ -1183,8 +1203,11 @@ class Executor:
         message = f"all {len(attempts)} routed models failed for task {task_name!r}"
         if health:  # DESIGN 7 v1.836: only after a skip
             message += f"; {len(health)} skipped while open"
+        if cut:  # DESIGN 7 v1.876: only after a cut
+            message += f"; {len(cut)} not tried past the deadline"
         failed = AllModelsFailed(message, tuple(attempts), decision)
         failed.health_moves = tuple(dict(move) for move in health or ())
+        failed.deadline_cut = tuple(cut or ())  # DESIGN 7 v1.876
         raise failed
 
     def _open_models(self, models, token, taken) -> Dict[str, Optional[float]]:
@@ -1653,6 +1676,21 @@ def _bound(task, decision, messages, size) -> int:
     """A reservation's token bound, the call's prompt tokens, given in ``size`` or estimated, plus the expected
     output: one bound for plain entries, cascade legs and shadows (DESIGN 7 v1.792 and v1.794)."""
     return (estimate_prompt_tokens(messages) if size is None else size[0]) + _expected_output(task, decision)
+
+
+def _deadline_seconds(value) -> Optional[float]:
+    """``deadline_s`` as a float, or None: None, or an int or float, never a bool, above 0 and finite as a float
+    (DESIGN 7 v1.876)."""
+    if value is None:
+        return None
+    if isinstance(value, (int, float)) and not isinstance(value, bool):
+        try:
+            seconds = float(value)
+        except OverflowError:  # an int too large for a float
+            seconds = math.inf
+        if math.isfinite(seconds) and seconds > 0:
+            return seconds
+    raise ValueError(f"deadline_s must be None or a finite number above 0, got {value!r}")
 
 
 def _open_seconds(value) -> float:
