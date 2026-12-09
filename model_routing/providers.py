@@ -6,6 +6,7 @@ import json
 import math
 import os
 import re
+import time
 import urllib.error
 import urllib.parse
 import urllib.request
@@ -120,16 +121,21 @@ class OpenAICompatibleProvider:
     Error messages show every URL as ``scheme://host[:port]/path`` and replace
     the API key, the base URL password and every base URL query parameter
     value of at least 8 characters with ``[redacted]``.
+
+    ``clock``, keyword-only, returns the seconds :meth:`complete` reads a ``time_left_s`` against
+    (DESIGN 6 v1.879).
     """
 
     def __init__(self, base_url: str, api_key_env: str = "OPENAI_API_KEY",
                  model_map: Optional[Dict[str, str]] = None,
-                 opener: Optional[Callable] = None):
+                 opener: Optional[Callable] = None, *,
+                 clock: Callable[[], float] = time.monotonic):
         _validate_base_url(base_url)
         self.base_url = base_url
         self.api_key_env = api_key_env
         self.model_map = dict(model_map or {})
         self.opener = opener
+        self.clock = clock
 
     @property
     def url(self) -> str:
@@ -156,7 +162,7 @@ class OpenAICompatibleProvider:
         return _redact_values(_strip_urls(text), self._secrets(key))
 
     def complete(self, model_id: str, messages: List[dict], timeout_s: float, *,
-                 options: Optional[Mapping] = None) -> Completion:
+                 options: Optional[Mapping] = None, time_left_s: Optional[float] = None) -> Completion:
         """POST the messages and parse the first choice and the token usage.
 
         ``usage.prompt_tokens_details.cached_tokens`` is the completion's ``cached_input_tokens``,
@@ -171,6 +177,12 @@ class OpenAICompatibleProvider:
         ``options`` (a variant's provider options, DESIGN 6 v1.574) follow ``model`` and
         ``messages`` in the body; options that are not a mapping, or that hold a key of
         ``RESERVED_OPTIONS``, raise ``ValueError`` before any request, naming no value.
+        ``time_left_s``, None or a finite number above 0 (else ``ValueError`` after the options
+        checks, naming only its type), is the seconds the call may take on ``clock``: with one the
+        opener's timeout is at most it, the body is read in chunks by ``read1`` when the response
+        has it, else ``read``, and once the time since the clock's read before the opener reaches it
+        no further chunk is read and :class:`ProviderError` is raised; without one no clock is read
+        and the body is read by one ``read()`` (DESIGN 6 v1.879).
         """
         request_body = {"model": self.model_map.get(model_id, model_id), "messages": messages}
         if options is not None:
@@ -182,6 +194,7 @@ class OpenAICompatibleProvider:
                 raise ValueError(f"option {refused[0]!r} is refused: the adapter sets model and "
                                  f"messages and reads one JSON response, not a stream")
             request_body.update(options)
+        left = None if time_left_s is None else _time_left(time_left_s)  # DESIGN 6 v1.879
         body = json.dumps(request_body).encode("utf-8")
         headers = {"Content-Type": "application/json"}
         key = os.environ.get(self.api_key_env) or ""
@@ -190,10 +203,18 @@ class OpenAICompatibleProvider:
         request = urllib.request.Request(self.url, data=body, headers=headers, method="POST")
         opener = self.opener if self.opener is not None else urllib.request.urlopen
         failure: Optional[ProviderError] = None
+        stopped = None  # DESIGN 6 v1.879: the body bytes read when the time left ran out, else None
         try:
-            response = opener(request, timeout=timeout_s)
+            if left is None:
+                response = opener(request, timeout=timeout_s)
+            else:
+                start = self.clock()
+                response = opener(request, timeout=min(timeout_s, left))
             try:
-                payload = response.read()
+                if left is None:
+                    payload = response.read()
+                else:
+                    payload, stopped = _read_in_time(response, self.clock, start, left)
             finally:
                 close = getattr(response, "close", None)
                 if close is not None:
@@ -211,6 +232,9 @@ class OpenAICompatibleProvider:
         except Exception as exc:
             failure = ProviderError(self._clean(f"request to {self.display_url} failed: "
                                                 + _name_and_detail(exc), key))
+        if failure is None and stopped is not None:
+            failure = ProviderError(f"request to {self.display_url} ran out of its time left of {left!r} s "
+                                    f"after {stopped} body bytes")
         if failure is not None:
             raise failure from None
         try:
@@ -242,11 +266,43 @@ class OpenAICompatibleProvider:
 
 
 BODY_SNIPPET_CHARS = 200
+# DESIGN 6 v1.879: the most a chunk read of a body with a time left asks for
+BODY_CHUNK_BYTES = 65_536
 # DESIGN 6 v1.574: the body keys the adapter sets, and `stream`, which it does not read
 RESERVED_OPTIONS = ("model", "messages", "stream")
 REDACTED = "[redacted]"
 # Shorter base_url query values (v=1, beta=true) cannot carry a credential.
 MIN_QUERY_SECRET_CHARS = 8
+
+
+def _time_left(value) -> float:
+    """``time_left_s`` as a float above 0, else ``ValueError`` naming only its type (DESIGN 6 v1.879)."""
+    seconds = _seconds(value)
+    if seconds is None or seconds == 0:
+        raise ValueError(f"time_left_s must be None or a finite number of seconds above 0, "
+                         f"got a value of type {type(value).__name__}")
+    return seconds
+
+
+def _read_in_time(response, clock: Callable[[], float], start: float, left: float):
+    """The body and None, or None and the bytes read once ``clock`` reaches ``start + left``: the clock is read once
+    the opener has returned and after each chunk that is not empty, each chunk by ``read1`` when the response has it,
+    else ``read``, of at most ``BODY_CHUNK_BYTES`` (DESIGN 6 v1.879)."""
+    read = getattr(response, "read1", None)
+    if read is None:
+        read = response.read
+    chunks: List[bytes] = []
+    size = 0
+    if clock() - start >= left:
+        return None, size
+    while True:
+        chunk = read(BODY_CHUNK_BYTES)
+        if not chunk:
+            return b"".join(chunks), None
+        chunks.append(chunk)
+        size += len(chunk)
+        if clock() - start >= left:
+            return None, size
 
 
 def _retry_after(error: "urllib.error.HTTPError") -> Optional[float]:
