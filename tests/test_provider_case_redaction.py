@@ -196,6 +196,21 @@ def test_the_spans_found_are_those_of_a_search_of_every_span(seed):
             assert re.search("%[0-9A-Fa-f]{2}", span) and urllib.parse.unquote(span).lower() == value.lower()
 
 
+@pytest.mark.parametrize("url, value, spans", [
+    ("%%41", "A", ["%41"]),
+    ("%4%41", "a", ["%41"]),
+    ("x/%C3%A9/y", "\u00e9", ["%C3%A9"]),
+    ("x/\u00e9/%C3%A9", "\u00e9", ["%C3%A9"]),
+    ("%2F%41", "FA", []),
+    ("%2F%41", "/a", ["%2F%41"]),
+    ("%C3%89", "\u00e9", []),
+    ("%41%41", "A", ["%41", "%41"])])
+def test_the_span_rule_on_hand_examples(url, value, spans):
+    # review iter-795 nit 1: the rule pinned without the search of every span; a span never starts inside an escape
+    # (`F%41` is no span of `%2F%41`), and only ASCII letters compare in either case (`%C3%89` is no span of `\u00e9`)
+    assert providers._encoded_spans(url, value) == spans
+
+
 def test_no_span_without_a_percent_sign_or_for_a_key_utf_8_cannot_hold():
     assert providers._encoded_spans("https://example.org/a/b/v1", "a/b") == []
     assert providers._encoded_spans("https://example.org/%ED%A0%80/v1", "\ud800") == []
