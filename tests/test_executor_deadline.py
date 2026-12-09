@@ -296,17 +296,17 @@ def test_design_7_holds_the_v1_876_bullet_by_its_tag():
     assert not any(d in line for line in block for d in NO_DASH)
 
 
-def test_changelog_and_status_hold_v1_876_third():
+def test_changelog_holds_v1_876_and_the_status_line_no_longer_does():
     # named test_changelog_and_status_lead_with_v1_876 until v1.877 (row DEADLINE1b1), whose CHANGELOG line ends the
     # file and whose Status clause leads; named ..._second until v1.878 (row DEADLINE1b2), whose line and clause
-    # come after and before it
-    last = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")[-5]
+    # come after and before it; named ..._third until v1.881 (row REDACT2), whose clause pushed v1.876's off
+    last = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")[-6]
     assert last.startswith("- v1.876 (2026-12-09): spec, code and tests (7, row DEADLINE1a). ")
     assert "`.deadline_cut`" in last and last.isascii()
     assert "a pending `BudgetExceeded` or `RateLimited` (neither carrying the cut in this version)" in last
     status = DESIGN.read_text(encoding="utf-8").split("\n")[2]
-    assert status.startswith("Status: v1.880, 2026-12-09 (v1.880, ")
-    # from v1.880 (row REDACT1), whose clause pushed v1.875's off, v1.876's ends the line
-    assert status.endswith("(row DEADLINE1b1); v1.876, spec, code and tests: `.call` takes a whole-call `deadline_s`, "
-                           "past which its route loop starts no further entry (row DEADLINE1a); earlier versions are "
-                           "in CHANGELOG.md)")
+    assert status.startswith("Status: v1.881, 2026-12-09 (v1.881, ")
+    # from v1.881 (row REDACT2), whose clause pushed v1.876's off, v1.877's ends the line
+    assert status.endswith("names the entries the deadline cut in `.deadline_cut` (row DEADLINE1b1); earlier versions "
+                           "are in CHANGELOG.md)")
+    assert "(row DEADLINE1a)" not in status and "v1.876, " not in status

@@ -162,7 +162,7 @@ def test_the_changelog_holds_v1_872_and_its_clause_left_the_status_line():
     # named test_the_changelog_ends_with_v1_872_and_the_status_line_leads_with_it until v1.873 (row BUDGET7a), whose
     # line follows it and whose clause leads, then ..._comes_second_in_the_status_line until v1.874 (row T126)
     changelog = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")
-    last = changelog[-9]
+    last = changelog[-10]
     assert last.startswith("- v1.872 (2026-12-09): docs and tests (5.2, 7, row DOC76, review iter-783 nit 1). "
                            "README's paragraph on rate limits adds to its sentence on a 429's close that a "
                            "`ProviderError` with `status` 503 closes the model for its `retry_after` seconds")
@@ -170,12 +170,12 @@ def test_the_changelog_holds_v1_872_and_its_clause_left_the_status_line():
     assert last.endswith("; no package module, README transcript or evidence file changes.")
     assert "bytes" not in last and last.isascii() and len(last.encode("utf-8")) <= 600
     assert sum(line.startswith("- v1.872 ") for line in changelog) == 1
-    assert changelog[-10].startswith("- v1.871 (2026-12-09): ")
+    assert changelog[-11].startswith("- v1.871 (2026-12-09): ")
     status = next(line for line in DESIGN.read_text(encoding="utf-8").splitlines() if line.startswith("Status: "))
-    assert status.startswith("Status: v1.880, 2026-12-09 (v1.880, ")
+    assert status.startswith("Status: v1.881, 2026-12-09 (v1.881, ")
     assert "; v1.872, " not in status and "(row DOC76)" not in status  # from v1.877 (row DEADLINE1b1)
     assert "; v1.871, " not in status  # from v1.876 (row DEADLINE1a)
     assert status.count("; v1.") == 4 and status.isascii() and "; v1.867, " not in status
     assert "; v1.868, " not in status  # from v1.873 (row BUDGET7a)
     assert "; v1.869, " not in status  # from v1.874 (row T126)
-    assert status.endswith("entry (row DEADLINE1a); earlier versions are in CHANGELOG.md)")
+    assert status.endswith("`.deadline_cut` (row DEADLINE1b1); earlier versions are in CHANGELOG.md)")

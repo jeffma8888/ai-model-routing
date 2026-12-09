@@ -361,14 +361,14 @@ def test_the_executor_passes_no_time_left_yet(model_factory, task_factory):
 def test_design_6_states_v1_879_before_v1_880():
     design = (ROOT / "DESIGN.md").read_text(encoding="utf-8")
     six = design[design.index("## 6. Providers"):design.index("## 7. ")].rstrip("\n").split("\n")
-    # v1.880 (row REDACT1) adds its two lines after these four
-    assert six[-6].startswith("- v1.879 time left (row DEADLINE1c, part DEADLINE1c1): `OpenAICompatibleProvider` "
+    # v1.880 (row REDACT1) adds its two lines after these four, and v1.881 (row REDACT2) two more
+    assert six[-8].startswith("- v1.879 time left (row DEADLINE1c, part DEADLINE1c1): `OpenAICompatibleProvider` "
                               "takes a keyword-only `clock: Callable[[], float] = time.monotonic` after `opener`")
-    assert six[-5].startswith("  - Any failure of the opener or of a chunk read, an `HTTPError` among them, ")
-    assert six[-4].startswith("  - Not in this version: the executor passes no time left, ")
-    assert six[-3].startswith("  - Tests (tests/test_provider_time_left.py): ")
-    assert six[-2].startswith("- v1.880 shape message redacted (row REDACT1, ")
-    bullet = "\n".join(six[-6:-2])
+    assert six[-7].startswith("  - Any failure of the opener or of a chunk read, an `HTTPError` among them, ")
+    assert six[-6].startswith("  - Not in this version: the executor passes no time left, ")
+    assert six[-5].startswith("  - Tests (tests/test_provider_time_left.py): ")
+    assert six[-4].startswith("- v1.880 shape message redacted (row REDACT1, ")
+    bullet = "\n".join(six[-8:-4])
     assert bullet.isascii() and "\u2013" not in bullet and "\u2014" not in bullet
     for words in ("the keyword `time_left_s=None`", "naming its type and never its value",
                   "passes the opener `min(timeout_s, time_left_s)` as `timeout`",
@@ -384,15 +384,15 @@ def test_design_6_states_v1_879_before_v1_880():
 
 def test_the_changelog_holds_v1_879_before_v1_880_and_the_status_line_names_it():
     changelog = (ROOT / "CHANGELOG.md").read_text(encoding="utf-8").rstrip("\n").split("\n")
-    assert changelog[-2].startswith("- v1.879 (2026-12-09): spec, code and tests (6, row DEADLINE1c, part "
+    assert changelog[-3].startswith("- v1.879 (2026-12-09): spec, code and tests (6, row DEADLINE1c, part "
                                     "DEADLINE1c1). `OpenAICompatibleProvider` takes a keyword-only `clock`")
-    assert changelog[-3].startswith("- v1.878 (2026-12-09): ")
-    assert len(changelog[-2].encode("utf-8")) <= 600 and changelog[-2].isascii()
+    assert changelog[-4].startswith("- v1.878 (2026-12-09): ")
+    assert len(changelog[-3].encode("utf-8")) <= 600 and changelog[-3].isascii()
     status = (ROOT / "DESIGN.md").read_text(encoding="utf-8").split("\n")[2]
-    assert status.startswith("Status: v1.880, 2026-12-09 (v1.880, ")  # v1.880 (row REDACT1) leads it
+    assert status.startswith("Status: v1.881, 2026-12-09 (v1.881, ")  # v1.881 (row REDACT2) leads it
     assert status.count("; v1.879, spec, code and tests: the OpenAI-compatible "
                         "provider takes a `time_left_s`, past which it stops reading a slow body and raises "
                         "`ProviderError` (row DEADLINE1c1); v1.878, spec, code and tests: ") == 1
-    assert status.endswith("its route loop starts no further entry (row DEADLINE1a); earlier versions are in "
-                           "CHANGELOG.md)")
-    assert status.count("; v1.") == 4 and "(row BUDGET7b)" not in status and status.isascii()
+    assert status.endswith("names the entries the deadline cut in `.deadline_cut` (row DEADLINE1b1); earlier "
+                           "versions are in CHANGELOG.md)")
+    assert status.count("; v1.") == 4 and "(row DEADLINE1a)" not in status and status.isascii()

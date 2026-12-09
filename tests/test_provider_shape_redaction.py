@@ -194,15 +194,17 @@ def test_the_executor_attempt_error_is_cleaned_with_the_message(monkeypatch, mod
 
 # the spec
 
-def test_design_6_ends_with_v1_880():
+def test_design_6_states_v1_880_before_v1_881():
     design = (ROOT / "DESIGN.md").read_text(encoding="utf-8")
     six = design[design.index("## 6. Providers"):design.index("## 7. ")].rstrip("\n").split("\n")
-    assert six[-2].startswith("- v1.880 shape message redacted (row REDACT1, review iter-793 should-fix 3): "
+    # v1.881 (row REDACT2) adds its two lines after these two
+    assert six[-4].startswith("- v1.880 shape message redacted (row REDACT1, review iter-793 should-fix 3): "
                               "`OpenAICompatibleProvider.complete` cleans its `unexpected response shape from <url>` "
                               "message by v1.1's rules, as it cleans every other message")
-    assert six[-1].startswith("  - Tests (tests/test_provider_shape_redaction.py): ")
-    assert six[-3].startswith("  - Tests (tests/test_provider_time_left.py): ")
-    bullet = "\n".join(six[-2:])
+    assert six[-3].startswith("  - Tests (tests/test_provider_shape_redaction.py): ")
+    assert six[-5].startswith("  - Tests (tests/test_provider_time_left.py): ")
+    assert six[-2].startswith("- v1.881 every form of a redacted value (row REDACT2, ")
+    bullet = "\n".join(six[-4:-2])
     assert bullet.isascii() and "\u2013" not in bullet and "\u2014" not in bullet
     for words in ("the API key value and any base URL password or query value v1.1 redacts are replaced with "
                   "`[redacted]` in it too", "v1.1 to v1.879 built that message from `display_url` alone",
@@ -216,20 +218,22 @@ def test_design_6_ends_with_v1_880():
         assert bullet.count(words) == 1, words
 
 
-def test_the_changelog_ends_with_v1_880_and_the_status_line_leads_with_it():
+def test_the_changelog_holds_v1_880_before_v1_881_and_the_status_line_names_it():
     changelog = (ROOT / "CHANGELOG.md").read_text(encoding="utf-8").rstrip("\n").split("\n")
-    assert changelog[-1].startswith("- v1.880 (2026-12-09): spec, code and tests (6, row REDACT1, review iter-793 "
+    assert changelog[-2].startswith("- v1.880 (2026-12-09): spec, code and tests (6, row REDACT1, review iter-793 "
                                     "should-fix 3). `OpenAICompatibleProvider.complete` redacts its `unexpected "
                                     "response shape from <url>` message by v1.1's rules")
-    assert "a fix of v1.1's contract" in changelog[-1]
-    assert changelog[-1].count("unless the base URL's path holds a second URL after a space, quote, angle "
+    assert "a fix of v1.1's contract" in changelog[-2]
+    assert changelog[-2].count("unless the base URL's path holds a second URL after a space, quote, angle "
                                "bracket or backtick") == 1
-    assert changelog[-2].startswith("- v1.879 (2026-12-09): ")
-    assert len(changelog[-1].encode("utf-8")) <= 600 and changelog[-1].isascii()
+    assert changelog[-3].startswith("- v1.879 (2026-12-09): ")
+    assert changelog[-1].startswith("- v1.881 (2026-12-09): ")
+    assert len(changelog[-2].encode("utf-8")) <= 600 and changelog[-2].isascii()
     status = (ROOT / "DESIGN.md").read_text(encoding="utf-8").split("\n")[2]
-    assert status.startswith("Status: v1.880, 2026-12-09 (v1.880, spec, code and tests: the `unexpected response "
-                             "shape` message is redacted as every other adapter message is (row REDACT1); v1.879, "
-                             "spec, code and tests: the OpenAI-compatible provider takes a `time_left_s`")
-    assert status.endswith("past which its route loop starts no further entry (row DEADLINE1a); earlier versions "
-                           "are in CHANGELOG.md)")
-    assert status.count("; v1.") == 4 and "(row BUDGET7b)" not in status and status.isascii()
+    assert status.startswith("Status: v1.881, 2026-12-09 (v1.881, ")  # v1.881 (row REDACT2) leads it
+    assert status.count("; v1.880, spec, code and tests: the `unexpected response "
+                        "shape` message is redacted as every other adapter message is (row REDACT1); v1.879, "
+                        "spec, code and tests: the OpenAI-compatible provider takes a `time_left_s`") == 1
+    assert status.endswith("names the entries the deadline cut in `.deadline_cut` (row DEADLINE1b1); earlier "
+                           "versions are in CHANGELOG.md)")
+    assert status.count("; v1.") == 4 and "(row DEADLINE1a)" not in status and status.isascii()
