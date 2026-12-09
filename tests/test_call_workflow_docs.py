@@ -41,6 +41,7 @@ from test_readme_trim import GROWN_V1_851  # v1.851 (row T115)
 from test_readme_trim import GROWN_V1_852  # v1.852 (row T116)
 from test_readme_trim import GROWN_V1_869  # v1.869 (row DOC72)
 from test_readme_trim import ADDED_V1_870  # v1.870 (row DOC73)
+from test_readme_trim import ADDED_V1_872  # v1.872 (row DOC76)
 
 ROOT = Path(__file__).resolve().parents[1]
 PARAGRAPH = (
@@ -106,7 +107,8 @@ def test_the_section_stays_under_its_cap_with_room_for_chain3_and_chain4():
     # v1.852 (row T116): GROWN_V1_852, its two restated clauses (tests/test_health_readme_v1_852.py)
     # v1.869 (row DOC72): GROWN_V1_869, its five trimmed paragraphs (tests/test_readme_room_v1_869.py)
     # v1.870 (row DOC73): ADDED_V1_870, its sentence on the request-limit replays (tests/test_readme_rate_limit_replays_v1_870.py)
-    assert size(text, PRODUCTION) == 26_724 + ADDED_V1_762 + ADDED_V1_771 + ADDED_V1_804 + GROWN_V1_820 + ADDED_V1_850 + GROWN_V1_851 + GROWN_V1_852 + GROWN_V1_869 + ADDED_V1_870  # v1.762 (row DEL3a): the paragraph on the depth cap
+    # v1.872 (row DOC76): ADDED_V1_872, its words on a 503's close (tests/test_readme_503_close_v1_872.py)
+    assert size(text, PRODUCTION) == 26_724 + ADDED_V1_762 + ADDED_V1_771 + ADDED_V1_804 + GROWN_V1_820 + ADDED_V1_850 + GROWN_V1_851 + GROWN_V1_852 + GROWN_V1_869 + ADDED_V1_870 + ADDED_V1_872  # v1.762 (row DEL3a): the paragraph on the depth cap
 
 
 # ---- each claim on the library ----------------------------------------------------------------------------
@@ -243,7 +245,7 @@ def test_design_changelog_and_note_state_v1_737():
     # is in CHANGELOG.md alone
     assert "; v1.737, " not in status and "(row CHAIN2b)" not in status
     # until v1.750: v1.749 (row CHAIN6c) to v1.745; v1.750 (row DEMO1) to v1.746 until v1.751; from v1.751 (row DOC59a) v1.751 to v1.747; from v1.752 (row DOC59b) v1.752 to v1.748, from v1.753 (row DOC60) v1.753 to v1.749, from v1.754 (row DOC61) v1.754 to v1.750, from v1.755 (row CHAIN7) v1.755 to v1.751 and from v1.756 (row GATE2) v1.756 to v1.752 until v1.757
-    assert re.findall(r"(?:\(|; )(v1\.\d+), ", status) == ["v1.871", "v1.870", "v1.869", "v1.868", "v1.867"]
+    assert re.findall(r"(?:\(|; )(v1\.\d+), ", status) == ["v1.872", "v1.871", "v1.870", "v1.869", "v1.868"]
     assert status.isascii() and len(status.encode("utf-8")) <= 6_000
     changelog = read("CHANGELOG.md").rstrip("\n").splitlines()
     [entry] = [line for line in changelog if line.startswith("- v1.737 ")]  # v1.738 (row DOC57) follows it
@@ -298,7 +300,7 @@ def test_design_changelog_and_note_state_v1_738():
     # ended it
     assert "v1.738, docs and tests: README's paragraph on " not in status and "(row DOC57)" not in status
     # until v1.747: from v1.746 (row CHAIN4d) v1.741's clause had left the line, which v1.742's (row CHAIN5) ended
-    assert status.endswith("(row E30b); earlier versions are in CHANGELOG.md)")  # the oldest clause kept ends it
+    assert status.endswith("(row E30c); earlier versions are in CHANGELOG.md)")  # the oldest clause kept ends it
     assert status.isascii() and len(status.encode("utf-8")) <= 6_000
     changelog = read("CHANGELOG.md").rstrip("\n").splitlines()
     # from v1.739 (row CHAIN3a) v1.738's line is the one before the last; from v1.740 (row CHAIN3b) the third last;
@@ -326,12 +328,12 @@ def test_design_changelog_and_note_state_v1_738():
     # from v1.769 (row BATCH1e) each changelog line below is one further from the end
     # from v1.770 (row BATCH1c) each changelog line below is one further from the end
     # from v1.771 (row BATCH1g) each changelog line below is one further from the end
-    assert changelog[-134] == entry and changelog[-133].startswith("- v1.739 (2026-11-30): ")
-    assert changelog[-132].startswith("- v1.740 (2026-11-30): ")
-    assert changelog[-131].startswith("- v1.741 (2026-11-30): ")
-    assert changelog[-130].startswith("- v1.742 (2026-11-30): ")
+    assert changelog[-135] == entry and changelog[-134].startswith("- v1.739 (2026-11-30): ")
+    assert changelog[-133].startswith("- v1.740 (2026-11-30): ")
+    assert changelog[-132].startswith("- v1.741 (2026-11-30): ")
+    assert changelog[-131].startswith("- v1.742 (2026-11-30): ")
     assert entry.count("The paragraph is 597 bytes and the section 3,763, under its 5,000 cap ") == 1
     assert entry.isascii() and len(entry.encode("utf-8")) <= 600
-    assert changelog[-135].startswith("- v1.737 (2026-11-30): ")
+    assert changelog[-136].startswith("- v1.737 (2026-11-30): ")
     note = read("research/production-lessons.md")
     assert "how to run a pick with it." not in note

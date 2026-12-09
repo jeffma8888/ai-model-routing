@@ -25,6 +25,7 @@ from test_readme_trim import GROWN_V1_851  # v1.851 (row T115)
 from test_readme_trim import GROWN_V1_852  # v1.852 (row T116)
 from test_readme_trim import GROWN_V1_869  # v1.869 (row DOC72)
 from test_readme_trim import ADDED_V1_870  # v1.870 (row DOC73)
+from test_readme_trim import ADDED_V1_872  # v1.872 (row DOC76)
 
 ROOT = Path(__file__).resolve().parents[1]
 NOTE = "prompts over 272K input tokens are billed at 2x input and 1.5x output"
@@ -165,7 +166,8 @@ def test_without_v1_774_puts_back_v1_773s_readme():
     # v1.852 (row T116): GROWN_V1_852, its two restated clauses (tests/test_health_readme_v1_852.py)
     # v1.869 (row DOC72): GROWN_V1_869, its five trimmed paragraphs (tests/test_readme_room_v1_869.py)
     # v1.870 (row DOC73): ADDED_V1_870, its sentence on the request-limit replays (tests/test_readme_rate_limit_replays_v1_870.py)
-    assert len(text.encode("utf-8")) - len(old.encode("utf-8")) == ADDED_V1_774 + ADDED_V1_776 + ADDED_V1_781 + ADDED_V1_782 + ADDED_V1_783 + ADDED_V1_804 + GROWN_V1_820 + ADDED_V1_850 + GROWN_V1_851 + GROWN_V1_852 + GROWN_V1_869 + ADDED_V1_870 + ADDED_V1_807 + ADDED_V1_824 + GROWN_V1_832 and ADDED_V1_774 > 0
+    # v1.872 (row DOC76): ADDED_V1_872, its words on a 503's close (tests/test_readme_503_close_v1_872.py)
+    assert len(text.encode("utf-8")) - len(old.encode("utf-8")) == ADDED_V1_774 + ADDED_V1_776 + ADDED_V1_781 + ADDED_V1_782 + ADDED_V1_783 + ADDED_V1_804 + GROWN_V1_820 + ADDED_V1_850 + GROWN_V1_851 + GROWN_V1_852 + GROWN_V1_869 + ADDED_V1_870 + ADDED_V1_872 + ADDED_V1_807 + ADDED_V1_824 + GROWN_V1_832 and ADDED_V1_774 > 0
 
 
 def test_without_v1_776_puts_back_v1_775s_readme():
@@ -186,7 +188,8 @@ def test_without_v1_776_puts_back_v1_775s_readme():
     # v1.852 (row T116): GROWN_V1_852, its two restated clauses (tests/test_health_readme_v1_852.py)
     # v1.869 (row DOC72): GROWN_V1_869, its five trimmed paragraphs (tests/test_readme_room_v1_869.py)
     # v1.870 (row DOC73): ADDED_V1_870, its sentence on the request-limit replays (tests/test_readme_rate_limit_replays_v1_870.py)
-    assert len(text.encode("utf-8")) - len(old.encode("utf-8")) - ADDED_V1_781 - ADDED_V1_782 - ADDED_V1_783 - ADDED_V1_804 - GROWN_V1_820 - ADDED_V1_850 - GROWN_V1_851 - GROWN_V1_852 - GROWN_V1_869 - ADDED_V1_870 - ADDED_V1_807 - ADDED_V1_824 - GROWN_V1_832 == ADDED_V1_776 == by_hand  # v1.781 (row P3f)
+    # v1.872 (row DOC76): ADDED_V1_872, its words on a 503's close (tests/test_readme_503_close_v1_872.py)
+    assert len(text.encode("utf-8")) - len(old.encode("utf-8")) - ADDED_V1_781 - ADDED_V1_782 - ADDED_V1_783 - ADDED_V1_804 - GROWN_V1_820 - ADDED_V1_850 - GROWN_V1_851 - GROWN_V1_852 - GROWN_V1_869 - ADDED_V1_870 - ADDED_V1_872 - ADDED_V1_807 - ADDED_V1_824 - GROWN_V1_832 == ADDED_V1_776 == by_hand  # v1.781 (row P3f)
 
 
 def test_design_and_changelog_state_v1_776():
@@ -208,14 +211,14 @@ def test_design_and_changelog_state_v1_776():
     assert bullet.isascii() and "\u2014" not in bullet and "\u2013" not in bullet
     status = lines[2]
     # from v1.777 (row P3d) its clause was second, right after v1.777's
-    assert status.startswith("Status: v1.871, 2026-12-09 (v1.871, ")
+    assert status.startswith("Status: v1.872, 2026-12-09 (v1.872, ")
     assert "; v1.776, " not in status  # its clause left the line at v1.781 (row P3f), five later versions before it
-    assert status.endswith("(row E30b); earlier versions are in CHANGELOG.md)")  # v1.775's left it at v1.780
+    assert status.endswith("(row E30c); earlier versions are in CHANGELOG.md)")  # v1.775's left it at v1.780
     assert "; v1.775, " not in status and len(status.encode("utf-8")) <= 6_000
     changelog = (ROOT / "CHANGELOG.md").read_text(encoding="utf-8").splitlines()
-    assert changelog[-96].startswith("- v1.776 (2026-12-02): data, docs and tests (9, row PRICE2, part PRICE2b, the last "
+    assert changelog[-97].startswith("- v1.776 (2026-12-02): data, docs and tests (9, row PRICE2, part PRICE2b, the last "
                                     "part of PRICE2). ")
-    assert changelog[-97].startswith("- v1.775 (") and sum(x.startswith("- v1.776 (") for x in changelog) == 1
+    assert changelog[-98].startswith("- v1.775 (") and sum(x.startswith("- v1.776 (") for x in changelog) == 1
     for words in ("(4 and 15, 0.2 and 0.75)", "read on 2026-12-02", "so no registry-pair number moves"):
-        assert changelog[-96].count(words) == 1, words
-    assert changelog[-96].isascii() and len(changelog[-96].encode("utf-8")) <= 600
+        assert changelog[-97].count(words) == 1, words
+    assert changelog[-97].isascii() and len(changelog[-97].encode("utf-8")) <= 600

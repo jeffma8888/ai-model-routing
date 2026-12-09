@@ -1,0 +1,167 @@
+"""DESIGN 5.2 v1.872 (row DOC76): README's paragraph on rate limits names a 503's close beside the 429's.
+
+DESIGN 7 v1.871 (row HEALTH2) closes a model under a `rate_limiter` on a `ProviderError` whose `status` is the int 503
+when its `retry_after` names a time, for that time capped at `max_close_s`, and a 503 naming no time closes nothing.
+The paragraph on `RateLimiter` in `## Running it in production` (4.6 v1.804, restated at v1.820) said only that a 429
+closes its model; from v1.872 its sentence on that close goes on to the 503's. README names no DESIGN version, so the
+paragraph's pointer, which names 7, stays as it is. 7 v1.871's README clause is restated in place, and so is its
+sentence on a 503 naming 0 seconds, which gains what v1.812 states of a 429's (review iter-783 nit 1). The words' 127
+bytes come out of the room the one DESIGN 5.2 room sentence states, restated in place: 29,036 of the section's
+30,000-byte cap, 964 bytes of room for row BUDGET7. The README less v1.872's words is v1.871's byte for byte
+(without_v1_872), which are v1.870's, and every README transcript keeps its bytes. A docs slice: no package module
+changes.
+"""
+
+import hashlib
+import re
+from pathlib import Path
+
+from test_readme_production import PRODUCTION, PRODUCTION_CAP, paragraphs, size
+from test_readme_trim import (ADDED_V1_870, ADDED_V1_872, CLOSE_V1_871, CLOSE_V1_872, HEALTH_LEAD, RATE_LEAD,
+                              README_SHA256_V1_869, README_SHA256_V1_871, REPLAYS_V1_870, SWAPS_V1_872, without_v1_870,
+                              without_v1_872)
+
+ROOT = Path(__file__).resolve().parents[1]
+README = ROOT / "README.md"
+DESIGN = ROOT / "DESIGN.md"
+CHANGELOG = ROOT / "CHANGELOG.md"
+SECTION_V1_871, SECTION_V1_872, ROOM_V1_872 = 28_909, 29_036, 964
+WORDS = ("; one with `status` 503 closes it for its `retry_after` seconds, at most `max_close_s`, and a 503 naming no "
+         "time closes nothing.")
+POINTER = "(`DESIGN.md` 4.6, 6, 7, 8.1, 8.3 and 10)"
+TRANSCRIPT = re.compile(r"```text\n.*?```", re.S)
+
+
+def _readme():
+    return README.read_text(encoding="utf-8")
+
+
+def _rate(text):
+    [found] = [p for p in paragraphs(text, PRODUCTION) if p.startswith(RATE_LEAD)]
+    return found
+
+
+def _sentences(paragraph):
+    return [s + "." for s in paragraph.split(". ")]
+
+
+def _seven():
+    design = DESIGN.read_text(encoding="utf-8")
+    return design[design.index("## 7. Execution with fallback"):design.index("## 8. Monitoring")].split("\n")
+
+
+def _bullet_871():
+    [bullet] = [line for line in _seven() if line.startswith("  - v1.871 ")]
+    return bullet
+
+
+def test_the_429_sentence_goes_on_to_the_503s_close():
+    rate = _rate(_readme())
+    assert CLOSE_V1_872 == CLOSE_V1_871[:-1] + WORDS and SWAPS_V1_872 == ((CLOSE_V1_871, CLOSE_V1_872),)
+    assert rate.count(CLOSE_V1_872) == 1 and rate.count("503") == 2
+    [sentence] = [s for s in _sentences(rate) if "`status` 429" in s]
+    assert sentence == ("A `ProviderError` with `status` 429 from a provider call the executor makes closes that model "
+                        "in the limiter for its `retry_after` seconds, else `close_s`, at most `max_close_s`, so later "
+                        "calls move past it until then" + WORDS)
+    # a 503 names no default: `close_s` stays the 429's alone, and the cap is named for both
+    assert sentence.count("`close_s`") == 1 and sentence.count("`max_close_s`") == 2
+    assert sentence.index("`status` 429") < sentence.index("`status` 503")
+
+
+def test_the_paragraph_keeps_its_pointer_to_7_and_names_no_version():
+    rate = _rate(_readme())
+    assert rate.count(POINTER) == 1 and rate.index(CLOSE_V1_872) < rate.index(POINTER)
+    assert "v1." not in rate and "HEALTH2" not in rate and "DOC76" not in rate
+    assert WORDS.isascii() and "\n" not in WORDS and "\u2013" not in WORDS and "\u2014" not in WORDS
+
+
+def test_the_paragraph_still_ends_with_the_replays_and_the_health_one_follows():
+    text = _readme()
+    assert _rate(text).endswith(REPLAYS_V1_870)
+    found = paragraphs(text, PRODUCTION)
+    [at] = [i for i, p in enumerate(found) if p.startswith(RATE_LEAD)]
+    assert found[at + 1].startswith(HEALTH_LEAD)
+    assert len(found) == len(paragraphs(without_v1_872(text), PRODUCTION))
+
+
+def test_the_section_holds_the_stated_room():
+    text = _readme()
+    assert ADDED_V1_872 == len(WORDS.encode("utf-8")) - 1 == 127 and len(SWAPS_V1_872) == 1
+    assert size(without_v1_872(text), PRODUCTION) == SECTION_V1_871
+    assert size(text, PRODUCTION) == SECTION_V1_871 + ADDED_V1_872 == SECTION_V1_872 <= PRODUCTION_CAP
+    assert PRODUCTION_CAP - SECTION_V1_872 == ROOM_V1_872
+
+
+def test_the_readme_less_v1_872_has_v1_871s_bytes_and_every_transcript_its_own():
+    text = _readme()
+    assert hashlib.sha256(without_v1_872(text).encode("utf-8")).hexdigest() == README_SHA256_V1_871
+    assert without_v1_872(without_v1_872(text)) == without_v1_872(text)
+    assert TRANSCRIPT.findall(text) == TRANSCRIPT.findall(without_v1_872(text)) != []
+    # without_v1_870 reads through without_v1_872, so it still gives v1.869's bytes
+    assert hashlib.sha256(without_v1_870(text).encode("utf-8")).hexdigest() == README_SHA256_V1_869
+    assert size(text, PRODUCTION) - ADDED_V1_872 - ADDED_V1_870 == size(without_v1_870(text), PRODUCTION)
+
+
+def test_without_v1_872_names_a_text_without_the_words_as_it_is():
+    text = _readme()
+    assert without_v1_872(without_v1_872(text)) == without_v1_872(text) != text
+    assert without_v1_872("no such words") == "no such words"
+
+
+def test_design_7_v1_871_restates_its_readme_clause_and_its_0_second_sentence():
+    bullet = _bullet_871()
+    assert "until row DOC76 adds the 503's words" not in bullet
+    assert bullet.count("README's paragraph on rate limits names the 503 close beside the 429's from v1.872 (5.2, "
+                        "row DOC76).") == 1
+    # review iter-783 nit 1: a 503 naming 0 seconds, as v1.812 states of a 429's
+    assert bullet.count("A 503 naming 0 seconds closes nothing (4.6 v1.811), as a 429's does, and as for a 429 "
+                        "(v1.812) the limiter keeps that close until a reservation in its window ends it (v1.872, row "
+                        "DOC76, review iter-783 nit 1). ") == 1
+    [b812] = [line for line in _seven() if line.startswith("  - v1.812 ")]
+    assert b812.count("A 429 naming 0 seconds closes nothing (4.6 v1.811), though the limiter keeps that close until "
+                      "a reservation in its window ends it") == 1
+    assert bullet.isascii() and len(bullet.encode("utf-8")) <= 6_000
+
+
+def test_design_5_2_states_v1_872_after_v1_870_and_restates_the_room():
+    design = DESIGN.read_text(encoding="utf-8")
+    lines = design.split("\n### 5.2 ", 1)[1].split("\n### 5.3 ", 1)[0].split("\n")
+    [mine] = [line for line in lines if line.startswith("- v1.872 ")]
+    at = lines.index(mine)
+    assert lines[at - 1].startswith("- v1.870 README rate-limit replays (row DOC73, ")
+    assert lines[at + 1].startswith("- v1.668 self-consistency minimum (row JUDGE2b, ")
+    assert mine.startswith("- v1.872 README 503 close (row DOC76, review iter-783 nit 1; 7 v1.812 and v1.871): the "
+                           "paragraph on rate limits in `## Running it in production` adds to its sentence on a 429's "
+                           "close ")
+    for words in ("a `ProviderError` with `status` 503 closes the model for its `retry_after` seconds, at most "
+                  "`max_close_s`, and that a 503 naming no time closes nothing, as 7 v1.871 states.",
+                  "README names no DESIGN version, so the paragraph's pointer, which names 7, stays as it is.",
+                  "7 v1.871's README clause and v1.869's room sentence (above) are restated in place",
+                  "the limiter keeps that close until a reservation in its window ends it.",
+                  "No package module, README transcript or evidence file changes."):
+        assert mine.count(words) == 1, words
+    assert mine.endswith(" Tests: tests/test_readme_503_close_v1_872.py.") and mine.isascii()
+    assert design.count("Room, as of v1.") == 1
+    assert design.count(f"Room, as of v1.872: `## Running it in production` is {SECTION_V1_872:,} of its "
+                        f"{PRODUCTION_CAP:,}-byte cap (v1.629), {ROOM_V1_872:,} bytes of room, which the README words "
+                        "of row BUDGET7 have.") == 1
+    [b869] = [line for line in lines if line.startswith("- v1.869 ")]
+    assert b869.count("Room, as of v1.872: ") == 1
+
+
+def test_the_changelog_ends_with_v1_872_and_the_status_line_leads_with_it():
+    changelog = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")
+    last = changelog[-1]
+    assert last.startswith("- v1.872 (2026-12-09): docs and tests (5.2, 7, row DOC76, review iter-783 nit 1). "
+                           "README's paragraph on rate limits adds to its sentence on a 429's close that a "
+                           "`ProviderError` with `status` 503 closes the model for its `retry_after` seconds")
+    assert last.count("and that a 503 naming no time closes nothing, as DESIGN 7 v1.871 states") == 1
+    assert last.endswith("; no package module, README transcript or evidence file changes.")
+    assert "bytes" not in last and last.isascii() and len(last.encode("utf-8")) <= 600
+    assert sum(line.startswith("- v1.872 ") for line in changelog) == 1
+    assert changelog[-2].startswith("- v1.871 (2026-12-09): ")
+    status = next(line for line in DESIGN.read_text(encoding="utf-8").splitlines() if line.startswith("Status: "))
+    assert status.startswith("Status: v1.872, 2026-12-09 (v1.872, docs and tests: README's paragraph on rate limits "
+                             "names a 503's close, and that one naming no time closes nothing (row DOC76); v1.871, ")
+    assert status.count("; v1.") == 4 and status.isascii() and "; v1.867, " not in status
+    assert status.endswith("fails if its file changes by a byte (row E30c); earlier versions are in CHANGELOG.md)")
