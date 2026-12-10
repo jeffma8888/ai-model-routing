@@ -353,7 +353,7 @@ def test_changelog_holds_v1_871():
     # named test_changelog_ends_with_v1_871 until v1.872 (row DOC76), whose line follows it
     lines = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")
     line = [x for x in lines if x.startswith("- v1.871 (")]
-    assert line == [lines[-12]]  # from v1.882 (row T128), whose line follows v1.881's
+    assert line == [lines[-13]]  # from v1.883 (row T129), whose line follows v1.882's
     assert line[0].startswith("- v1.871 (2026-12-09): spec, code and tests (7, row HEALTH2). Under a `rate_limiter`, "
                               "a `ProviderError` whose `status` is the int 503 and whose `retry_after` names a time "
                               "closes the model it called for that time, capped at `max_close_s`, as v1.812 closes "
@@ -369,8 +369,8 @@ def test_the_status_line_no_longer_holds_v1_871():
     # named test_the_status_line_leads_with_v1_871 until v1.872 (row DOC76), whose clause leads, then
     # test_the_status_line_holds_v1_871_second until v1.874 (row T126), behind v1.874's, v1.873's and v1.872's
     status = DESIGN.read_text(encoding="utf-8").split("\n")[2]
-    assert status.startswith("Status: v1.882, 2026-12-09 (v1.882, ")
+    assert status.startswith("Status: v1.883, 2026-12-09 (v1.883, ")
     assert "; v1.871, " not in status and "(row HEALTH2)" not in status
-    leads = re.findall(r"(?:^Status: v1[.]882, 2026-12-09 [(]|; )(v1[.][0-9]+), (?:spec|docs|CI|tests)", status)
-    assert leads == ["v1.882", "v1.881", "v1.880", "v1.879", "v1.878"]
-    assert status.endswith("(row DEADLINE1b2); earlier versions are in CHANGELOG.md)") and status.isascii()
+    leads = re.findall(r"(?:^Status: v1[.]883, 2026-12-09 [(]|; )(v1[.][0-9]+), (?:spec|docs|CI|tests)", status)
+    assert leads == ["v1.883", "v1.882", "v1.881", "v1.880", "v1.879"]
+    assert status.endswith("(row DEADLINE1c1); earlier versions are in CHANGELOG.md)") and status.isascii()

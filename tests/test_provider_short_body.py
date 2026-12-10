@@ -286,15 +286,17 @@ def test_a_chunked_cut_before_the_last_size_line_keeps_its_counts():
 
 # the spec
 
-def test_design_6_ends_with_v1_882():
+def test_design_6_states_v1_882_before_v1_883():
+    # named test_design_6_ends_with_v1_882 until v1.883 (row T129), whose two lines follow these two
     design = (ROOT / "DESIGN.md").read_text(encoding="utf-8")
     six = design[design.index("## 6. Providers"):design.index("## 7. ")].rstrip("\n").split("\n")
-    assert six[-2].startswith("- v1.882 a body cut short (row T128, review iter-793 should-fix 1): with a time left, "
+    assert six[-4].startswith("- v1.882 a body cut short (row T128, review iter-793 should-fix 1): with a time left, "
                               "once a chunk read returns no bytes while the response's `length` is an int (never a "
                               "bool) above 0")
-    assert six[-1].startswith("  - Tests (tests/test_provider_short_body.py): ")
-    assert six[-3].startswith("  - Tests (tests/test_provider_case_redaction.py): ")
-    bullet = "\n".join(six[-2:])
+    assert six[-3].startswith("  - Tests (tests/test_provider_short_body.py): ")
+    assert six[-5].startswith("  - Tests (tests/test_provider_case_redaction.py): ")
+    assert six[-2].startswith("- v1.883 what one chunk read may wait for (row T129, ")
+    bullet = "\n".join(six[-4:-2])
     assert bullet.isascii() and not any(d in bullet for d in NO_DASH)
     for words in ("raises `http.client.IncompleteRead(<the body bytes read>, <that length>)`, the exception "
                   "v1.878's `read()` raises for the same body",
@@ -317,7 +319,7 @@ def test_design_6_ends_with_v1_882():
                   "the completion when those chunks are the whole body (review iter-796 must-fix 1)",
                   "so the difference is stated, not changed", "Without a time left the adapter is v1.881's"):
         assert bullet.count(words) == 1, words
-    assert all(len(line.encode("utf-8")) <= 6_000 for line in six[-2:])
+    assert all(len(line.encode("utf-8")) <= 6_000 for line in six[-4:-2])
     # v1.879's sub-bullet points here, so it reads true as written
     lines = design.split("\n")
     at = [line for line in lines if line.startswith("  - Any failure of the opener or of a chunk read, ")]
@@ -326,19 +328,23 @@ def test_design_6_ends_with_v1_882():
         "one cut short with the counts http.client writes for its own read, 6 v1.882), and a body read in time") == 1
 
 
-def test_the_changelog_ends_with_v1_882_and_the_status_line_leads_with_it():
+def test_the_changelog_holds_v1_882_before_v1_883_and_its_clause_comes_second():
+    # named test_the_changelog_ends_with_v1_882_and_the_status_line_leads_with_it until v1.883 (row T129), whose
+    # line ends the file and whose clause leads
     changelog = (ROOT / "CHANGELOG.md").read_text(encoding="utf-8").rstrip("\n").split("\n")
-    assert changelog[-1].startswith("- v1.882 (2026-12-09): spec, code and tests (6, row T128, review iter-793 "
+    assert changelog[-2].startswith("- v1.882 (2026-12-09): spec, code and tests (6, row T128, review iter-793 "
                                     "should-fix 1). With a time left, `OpenAICompatibleProvider.complete` raises "
                                     "v1.878's `IncompleteRead` failure for a body cut short of its `Content-Length`")
     assert "a chunked body cut short is stated: its counts may differ, and a cut at a size line that reads as 0 " \
-        "raises on neither path" in changelog[-1]
-    assert changelog[-1].endswith("without a time left nothing changes.")
-    assert changelog[-2].startswith("- v1.881 (2026-12-09): ")
-    assert len(changelog[-1].encode("utf-8")) <= 600 and changelog[-1].isascii()
+        "raises on neither path" in changelog[-2]
+    assert changelog[-2].endswith("without a time left nothing changes.")
+    assert changelog[-3].startswith("- v1.881 (2026-12-09): ")
+    assert changelog[-1].startswith("- v1.883 (2026-12-09): ")
+    assert len(changelog[-2].encode("utf-8")) <= 600 and changelog[-2].isascii()
     status = (ROOT / "DESIGN.md").read_text(encoding="utf-8").split("\n")[2]
-    assert status.startswith("Status: v1.882, 2026-12-09 (v1.882, spec, code and tests: with a time left a body cut "
-                             "short of its length gives v1.878's `IncompleteRead` message (row T128); v1.881, spec, "
-                             "code and tests: an adapter message redacts")
-    assert status.endswith("which every log reader drops (row DEADLINE1b2); earlier versions are in CHANGELOG.md)")
-    assert status.count("; v1.") == 4 and "(row DEADLINE1b1)" not in status and status.isascii()
+    assert status.startswith("Status: v1.883, 2026-12-09 (v1.883, ")  # v1.883 (row T129) leads it
+    assert status.count("; v1.882, spec, code and tests: with a time left a body cut short of its length gives "
+                        "v1.878's `IncompleteRead` message (row T128); v1.881, spec, code and tests: an adapter "
+                        "message redacts") == 1
+    assert status.endswith("and raises `ProviderError` (row DEADLINE1c1); earlier versions are in CHANGELOG.md)")
+    assert status.count("; v1.") == 4 and "(row DEADLINE1b2)" not in status and status.isascii()

@@ -197,14 +197,15 @@ def test_the_executor_attempt_error_is_cleaned_with_the_message(monkeypatch, mod
 def test_design_6_states_v1_880_before_v1_881():
     design = (ROOT / "DESIGN.md").read_text(encoding="utf-8")
     six = design[design.index("## 6. Providers"):design.index("## 7. ")].rstrip("\n").split("\n")
-    # v1.881 (row REDACT2) adds its two lines after these two, and v1.882 (row T128) two more
-    assert six[-6].startswith("- v1.880 shape message redacted (row REDACT1, review iter-793 should-fix 3): "
+    # v1.881 (row REDACT2) adds its two lines after these two, v1.882 (row T128) two more and v1.883 (row T129)
+    # two more
+    assert six[-8].startswith("- v1.880 shape message redacted (row REDACT1, review iter-793 should-fix 3): "
                               "`OpenAICompatibleProvider.complete` cleans its `unexpected response shape from <url>` "
                               "message by v1.1's rules, as it cleans every other message")
-    assert six[-5].startswith("  - Tests (tests/test_provider_shape_redaction.py): ")
-    assert six[-7].startswith("  - Tests (tests/test_provider_time_left.py): ")
-    assert six[-4].startswith("- v1.881 every form of a redacted value (row REDACT2, ")
-    bullet = "\n".join(six[-6:-4])
+    assert six[-7].startswith("  - Tests (tests/test_provider_shape_redaction.py): ")
+    assert six[-9].startswith("  - Tests (tests/test_provider_time_left.py): ")
+    assert six[-6].startswith("- v1.881 every form of a redacted value (row REDACT2, ")
+    bullet = "\n".join(six[-8:-6])
     assert bullet.isascii() and "\u2013" not in bullet and "\u2014" not in bullet
     for words in ("the API key value and any base URL password or query value v1.1 redacts are replaced with "
                   "`[redacted]` in it too", "v1.1 to v1.879 built that message from `display_url` alone",
@@ -220,20 +221,21 @@ def test_design_6_states_v1_880_before_v1_881():
 
 def test_the_changelog_holds_v1_880_before_v1_881_and_the_status_line_names_it():
     changelog = (ROOT / "CHANGELOG.md").read_text(encoding="utf-8").rstrip("\n").split("\n")
-    assert changelog[-3].startswith("- v1.880 (2026-12-09): spec, code and tests (6, row REDACT1, review iter-793 "
+    assert changelog[-4].startswith("- v1.880 (2026-12-09): spec, code and tests (6, row REDACT1, review iter-793 "
                                     "should-fix 3). `OpenAICompatibleProvider.complete` redacts its `unexpected "
                                     "response shape from <url>` message by v1.1's rules")
-    assert "a fix of v1.1's contract" in changelog[-3]
-    assert changelog[-3].count("unless the base URL's path holds a second URL after a space, quote, angle "
+    assert "a fix of v1.1's contract" in changelog[-4]
+    assert changelog[-4].count("unless the base URL's path holds a second URL after a space, quote, angle "
                                "bracket or backtick") == 1
-    assert changelog[-4].startswith("- v1.879 (2026-12-09): ")
-    assert changelog[-2].startswith("- v1.881 (2026-12-09): ")
-    assert changelog[-1].startswith("- v1.882 (2026-12-09): ")
-    assert len(changelog[-3].encode("utf-8")) <= 600 and changelog[-3].isascii()
+    assert changelog[-5].startswith("- v1.879 (2026-12-09): ")
+    assert changelog[-3].startswith("- v1.881 (2026-12-09): ")
+    assert changelog[-2].startswith("- v1.882 (2026-12-09): ")
+    assert changelog[-1].startswith("- v1.883 (2026-12-09): ")
+    assert len(changelog[-4].encode("utf-8")) <= 600 and changelog[-4].isascii()
     status = (ROOT / "DESIGN.md").read_text(encoding="utf-8").split("\n")[2]
-    assert status.startswith("Status: v1.882, 2026-12-09 (v1.882, ")  # v1.882 (row T128) leads it
+    assert status.startswith("Status: v1.883, 2026-12-09 (v1.883, ")  # v1.883 (row T129) leads it
     assert status.count("; v1.880, spec, code and tests: the `unexpected response "
                         "shape` message is redacted as every other adapter message is (row REDACT1); v1.879, "
                         "spec, code and tests: the OpenAI-compatible provider takes a `time_left_s`") == 1
-    assert status.endswith("which every log reader drops (row DEADLINE1b2); earlier versions are in CHANGELOG.md)")
-    assert status.count("; v1.") == 4 and "(row DEADLINE1b1)" not in status and status.isascii()
+    assert status.endswith("and raises `ProviderError` (row DEADLINE1c1); earlier versions are in CHANGELOG.md)")
+    assert status.count("; v1.") == 4 and "(row DEADLINE1b2)" not in status and status.isascii()

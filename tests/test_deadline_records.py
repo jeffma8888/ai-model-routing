@@ -336,17 +336,17 @@ def test_8_1_names_the_deadline_record_its_readers_and_its_place():
     assert bullet.isascii() and not any(d in bullet for d in NO_DASH)
 
 
-def test_changelog_holds_v1_878_and_its_clause_ends_the_status_line():
+def test_changelog_holds_v1_878_and_the_status_line_no_longer_does():
     # named test_changelog_and_status_lead_with_v1_878 until v1.879 (row DEADLINE1c1), whose line follows it
     # and whose clause leads; named ..._and_its_clause_comes_second_in_the_status_line until v1.882 (row T128),
-    # whose clause pushed v1.877's off, so v1.878's ends the line
-    last = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")[-5]
+    # whose clause pushed v1.877's off, so v1.878's ended the line; named
+    # test_changelog_holds_v1_878_and_its_clause_ends_the_status_line until v1.883 (row T129), whose clause
+    # pushed v1.878's off
+    last = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")[-6]
     assert last.startswith("- v1.878 (2026-12-09): spec, code and tests (7, 8.1, row DEADLINE1b, part DEADLINE1b2). ")
     assert "`deadline_event` `cut`" in last and last.isascii() and len(last.encode("utf-8")) <= 600
     assert not any(d in last for d in NO_DASH)
     status = DESIGN.read_text(encoding="utf-8").split("\n")[2]
-    assert status.startswith("Status: v1.882, 2026-12-09 (v1.882, ")
-    assert status.count("; v1.878, spec, code and tests: under a monitor a cut call writes one deadline record "
-                        "right before it raises, which every log reader drops (row DEADLINE1b2); earlier versions "
-                        "are in CHANGELOG.md)") == 1
+    assert status.startswith("Status: v1.883, 2026-12-09 (v1.883, ")
+    assert "(row DEADLINE1b2)" not in status and "; v1.878, " not in status
     assert "; v1.877, " not in status and status.count("; v1.") == 4
