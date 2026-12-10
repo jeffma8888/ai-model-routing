@@ -665,7 +665,8 @@ class Executor:
                        tags: Optional[Dict[str, str]] = None,
                        validate: Optional[Callable[[str], object]] = None, *,
                        harness: Optional[Callable[..., Mapping]] = None,
-                       harness_reserves: bool = False) -> CallResult:
+                       harness_reserves: bool = False,
+                       deadline_s: Optional[float] = None) -> CallResult:
         """Run the hand-off of a ``delegate`` :class:`DelegationDecision` on its route.
 
         ``messages`` is the brief. The route is used as decided, with fallback and
@@ -683,6 +684,11 @@ class Executor:
         :class:`RateLimited`, and a decision given a ``harness`` reserves each pair as :meth:`call_pair` does (7 v1.797
         and v1.799). From v1.818 ``harness_reserves=True`` lets that harness reserve its own side calls as
         :meth:`call_pair` states (7 v1.818).
+        From v1.893 ``deadline_s``, checked as :meth:`call`'s is, bounds a hand-off given no ``harness`` as it bounds
+        :meth:`call`: one clock read after the checks, the cut before a route entry, ``.deadline_cut`` on what the
+        hand-off raises, its deadline record under a monitor, tagged as its other records are, and the time left to a
+        provider whose ``complete`` takes it (7 v1.876 to v1.878 and v1.884); one beside a ``harness`` raises
+        ``ValueError``, as a pair takes no deadline in this version (7 v1.893).
         """
         if decision.mode != DELEGATE:
             raise ValueError(f"decision mode is {decision.mode!r}: inline work happens in the "
@@ -723,10 +729,14 @@ class Executor:
         call_tags["parent"] = decision.parent
         if depth is not None:
             call_tags["depth"] = str(depth + 1)
+        seconds = _deadline_seconds(deadline_s)  # DESIGN 7 v1.893: after the checks before it, before any read
+        if seconds is not None and harness is not None:
+            raise ValueError("a hand-off given a harness takes no deadline_s in this version")
         if harness is not None:  # DESIGN 7 v1.685: no policy, as .call_delegated takes none
             return self._run_pair(decision.task, route, sides, messages, harness, call_tags, validate,
                                   None, harness_reserves)
-        return self._execute(decision.task, decision.route, messages, call_tags, validate)
+        deadline = None if seconds is None else (self.clock(), seconds)  # the hand-off's one start read
+        return self._execute(decision.task, decision.route, messages, call_tags, validate, deadline=deadline)
 
     def call_workflow(self, decision, step_messages, *, tags: Optional[Dict[str, str]] = None,
                       validate=None, signals: Optional[Mapping] = None,
