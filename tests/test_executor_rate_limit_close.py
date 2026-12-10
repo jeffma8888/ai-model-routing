@@ -567,7 +567,7 @@ def test_changelog_line_v1_812():
     # one further from the end from v1.841 (row T109), whose CHANGELOG line ends the file
     # one further from the end from v1.842 (row CI40), whose CHANGELOG line ends the file
     # one further from the end from v1.843 (row T110), whose CHANGELOG line ends the file
-    assert CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")[-73] == line[0]
+    assert CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")[-74] == line[0]
 
 
 def test_v1_812s_clause_left_the_status_line():
@@ -575,9 +575,9 @@ def test_v1_812s_clause_left_the_status_line():
     # v1.814 (row BUDGET4b), fourth from v1.815 (row BUDGET4c); test_the_status_line_holds_v1_812 until v1.817 (row
     # T97), whose clause took the line's fifth place from it
     status = DESIGN.read_text(encoding="utf-8").split("\n")[2]
-    assert status.startswith("Status: v1.884, 2026-12-09 (v1.884, ")
+    assert status.startswith("Status: v1.885, 2026-12-09 (v1.885, ")
     assert "; v1.812, " not in status and "a provider's HTTP 429 closes the model it called" not in status
-    assert status.endswith("(row REDACT1); earlier versions are in CHANGELOG.md)") and status.isascii()
+    assert status.endswith("(row REDACT2); earlier versions are in CHANGELOG.md)") and status.isascii()
     # the version the line opens with moved to v1.824 at v1.824 (row E28b), to v1.825 at v1.825 (row E28c), whose
     # clause opens with CI, to v1.826 at v1.826 (row DOC68), to v1.827 at v1.827 (row DOC69a), to v1.828 at v1.828
     # (row DOC69b), to v1.829 at v1.829 (row DOC69c), to v1.830 at v1.830 (row T102), to v1.831 at v1.831 (row
@@ -595,5 +595,5 @@ def test_v1_812s_clause_left_the_status_line():
     # v1.864 (row T124) and to v1.865 at v1.865 (row DOC75) and to v1.866 at v1.866 (row T125), whose clause's kind
     # is `tests`, so the kinds read gain it, and to v1.867 at v1.867 (row E30b), and to v1.868 at v1.868 (row E30c)
     # and to v1.869 at v1.869 (row DOC72) and to v1.870 at v1.870 (row DOC73)
-    leads = re.findall(r"(?:^Status: v1[.]884, 2026-12-09 [(]|; )(v1[.][0-9]+), (?:spec|docs|CI|tests)", status)
-    assert leads == ["v1.884", "v1.883", "v1.882", "v1.881", "v1.880"]
+    leads = re.findall(r"(?:^Status: v1[.]885, 2026-12-09 [(]|; )(v1[.][0-9]+), (?:spec|docs|CI|tests)", status)
+    assert leads == ["v1.885", "v1.884", "v1.883", "v1.882", "v1.881"]

@@ -434,17 +434,17 @@ def test_the_changelog_holds_v1_883_before_v1_884_and_its_clause_comes_second():
     # named test_the_changelog_ends_with_v1_883_and_the_status_line_leads_with_it until v1.884 (row DEADLINE1c2),
     # whose line follows it and whose clause leads the Status line
     changelog = (ROOT / "CHANGELOG.md").read_text(encoding="utf-8").rstrip("\n").split("\n")
-    assert changelog[-2].startswith("- v1.883 (2026-12-09): spec and tests (6, row T129, review iter-793 should-fix "
+    assert changelog[-3].startswith("- v1.883 (2026-12-09): spec and tests (6, row T129, review iter-793 should-fix "
                                     "2, nits 1 and 4). v1.879's bound on how far a body read may run past its time "
                                     "left is stated for the cases it left out")
-    assert changelog[-2].endswith("a failing clock gives v1.878's `ProviderError`, and no code changes.")
-    assert changelog[-3].startswith("- v1.882 (2026-12-09): ")
-    assert len(changelog[-2].encode("utf-8")) <= 600 and changelog[-2].isascii()
+    assert changelog[-3].endswith("a failing clock gives v1.878's `ProviderError`, and no code changes.")
+    assert changelog[-4].startswith("- v1.882 (2026-12-09): ")
+    assert len(changelog[-3].encode("utf-8")) <= 600 and changelog[-3].isascii()
     status = (ROOT / "DESIGN.md").read_text(encoding="utf-8").split("\n")[2]
-    assert changelog[-1].startswith("- v1.884 (2026-12-09): ")
-    assert status.startswith("Status: v1.884, 2026-12-09 (v1.884, ")  # v1.884 (row DEADLINE1c2) leads it
+    assert changelog[-2].startswith("- v1.884 (2026-12-09): ")
+    assert status.startswith("Status: v1.885, 2026-12-09 (v1.885, ")  # v1.884 (row DEADLINE1c2) leads it
     assert status.count("(row DEADLINE1c2); v1.883, spec and tests: one chunk read of a chunked body, "
                         "the opener's own time, a response with `read` alone and a failing clock are stated "
                         "beside the length case (row T129); v1.882, spec, code and tests: ") == 1
-    assert status.endswith("adapter message is (row REDACT1); earlier versions are in CHANGELOG.md)")
+    assert status.endswith("URL writes it (row REDACT2); earlier versions are in CHANGELOG.md)")
     assert status.count("; v1.") == 4 and "(row DEADLINE1b2)" not in status and status.isascii()

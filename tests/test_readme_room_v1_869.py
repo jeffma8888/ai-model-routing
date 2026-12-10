@@ -22,6 +22,7 @@ from test_readme_trim import (DRIFT_LEAD, GROWN_V1_869, PIN_LEAD, README_SHA256_
 from test_readme_trim import ADDED_V1_870, without_v1_870  # v1.870 (row DOC73)
 from test_readme_trim import ADDED_V1_872  # v1.872 (row DOC76)
 from test_readme_trim import ADDED_V1_875  # v1.875 (row BUDGET7b)
+from test_readme_trim import ADDED_V1_885  # v1.885 (row DOC77)
 
 ROOT = Path(__file__).resolve().parents[1]
 README = ROOT / "README.md"
@@ -170,7 +171,8 @@ def test_design_5_2_states_v1_869_after_v1_853_and_its_one_room_sentence():
     assert lines[at + 1].startswith("- v1.870 README rate-limit replays (row DOC73, ")
     assert lines[at + 2].startswith("- v1.872 README 503 close (row DOC76, ")
     assert lines[at + 3].startswith("- v1.875 README a limiter of your own (row BUDGET7b, ")
-    assert lines[at + 4].startswith("- v1.668 self-consistency minimum (row JUDGE2b, ")
+    assert lines[at + 4].startswith("- v1.885 README outage replay (row DOC77; ")  # from v1.885
+    assert lines[at + 5].startswith("- v1.668 self-consistency minimum (row JUDGE2b, ")
     assert mine.startswith("- v1.869 README room (row DOC72, review iter-777 must-fix 1 and should-fix 1 to 3; 4.1, "
                            "4.7, 5.2, 6, 7, 8.3 and 10): for room, five paragraphs ")
     for words in (f"{-GROWN_V1_869:,} bytes in all", "`DROPPED_V1_869` pins each dropped clause",
@@ -193,7 +195,7 @@ def test_the_changelog_holds_v1_869_and_its_clause_left_the_status_line():
     # 1): v1.870 (row DOC73), v1.871 (row HEALTH2) and v1.872 (row DOC76) each put a line after its line and a clause
     # before its clause
     changelog = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")
-    last = changelog[-16]  # from v1.870 (row DOC73) to v1.874 (row T126), whose lines follow it
+    last = changelog[-17]  # from v1.870 (row DOC73) to v1.874 (row T126), whose lines follow it
     assert last.startswith("- v1.869 (2026-12-08): docs and tests (5.2, row DOC72). For room, five paragraphs of "
                            "README's `## Running it in production` drop clauses that DESIGN 4.7, 5.2, 6, 7, 8.3 and 10 "
                            "state")
@@ -203,9 +205,9 @@ def test_the_changelog_holds_v1_869_and_its_clause_left_the_status_line():
     status = next(line for line in DESIGN.read_text(encoding="utf-8").splitlines() if line.startswith("Status: "))
     # v1.874's clause (row T126) leads, then v1.873's (row BUDGET7a), v1.872's (row DOC76), v1.871's (row HEALTH2) and
     # v1.870's (row DOC73), which ends the line, so v1.869's is gone
-    assert status.startswith("Status: v1.884, 2026-12-09 (v1.884, ")
+    assert status.startswith("Status: v1.885, 2026-12-09 (v1.885, ")
     assert "; v1.869, " not in status and "(row DOC72)" not in status
-    assert status.endswith("is (row REDACT1); earlier versions are in CHANGELOG.md)")
+    assert status.endswith("it (row REDACT2); earlier versions are in CHANGELOG.md)")
     assert status.count("; v1.") == 4 and status.isascii()
 
 
@@ -221,18 +223,19 @@ def test_the_one_room_sentence_holds_the_current_section_and_room():
     assert int(version) >= 869
     # from v1.870 (row DOC73) the sentence is v1.870's: v1.869's figures moved by DOC73's sentence; from v1.872 (row
     # DOC76) v1.872's, moved again by its words on a 503's close, with `row BUDGET7` left alone; from v1.875 (row
-    # BUDGET7b) v1.875's, moved by its words on a limiter of your own, the room left to later rows
+    # BUDGET7b) v1.875's, moved by its words on a limiter of your own, the room left to later rows; from v1.885
+    # (row DOC77) v1.885's, moved by its sentence on the outage replay
     assert (int(version), int(section.replace(",", "")), int(room.replace(",", ""))) == (
-        875, SECTION_V1_869 + ADDED_V1_870 + ADDED_V1_872 + ADDED_V1_875,
-        ROOM_V1_869 - ADDED_V1_870 - ADDED_V1_872 - ADDED_V1_875)
+        885, SECTION_V1_869 + ADDED_V1_870 + ADDED_V1_872 + ADDED_V1_875 + ADDED_V1_885,
+        ROOM_V1_869 - ADDED_V1_870 - ADDED_V1_872 - ADDED_V1_875 - ADDED_V1_885)
 
 
 def test_the_room_sentence_check_fails_on_a_stale_figure():
     design = DESIGN.read_text(encoding="utf-8")
-    # from v1.870 (row DOC73), v1.872 (row DOC76) and v1.875 (row BUDGET7b)
-    now = SECTION_V1_869 + ADDED_V1_870 + ADDED_V1_872 + ADDED_V1_875
+    # from v1.870 (row DOC73), v1.872 (row DOC76), v1.875 (row BUDGET7b) and v1.885 (row DOC77)
+    now = SECTION_V1_869 + ADDED_V1_870 + ADDED_V1_872 + ADDED_V1_875 + ADDED_V1_885
     stale = design.replace(f"is {now:,} of its", f"is {now - 1:,} of its", 1)
     assert stale != design
     [(_, section, _, _)] = ROOM_SENTENCE.findall(stale)
     assert int(section.replace(",", "")) != size(_readme(), PRODUCTION)
-    assert ROOM_SENTENCE.findall(design.replace("Room, as of v1.875: ", "Room: ", 1)) == []
+    assert ROOM_SENTENCE.findall(design.replace("Room, as of v1.885: ", "Room: ", 1)) == []

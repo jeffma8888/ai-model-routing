@@ -186,9 +186,9 @@ def test_the_spec_changelog_and_docstring_state_v1_744():
     # from v1.745 (row CHAIN4b) second; from v1.749 (row CHAIN6c) it has left the line, so it is in CHANGELOG.md alone
     assert "; v1.744, " not in status and "(row CHAIN4c)" not in status
     # until v1.750: v1.749 (row CHAIN6c) to v1.745; v1.750 (row DEMO1) to v1.746 until v1.751; from v1.751 (row DOC59a) v1.751 to v1.747; from v1.752 (row DOC59b) v1.752 to v1.748, from v1.753 (row DOC60) v1.753 to v1.749, from v1.754 (row DOC61) v1.754 to v1.750, from v1.755 (row CHAIN7) v1.755 to v1.751 and from v1.756 (row GATE2) v1.756 to v1.752 until v1.757
-    assert re.findall(r"(?:\(|; )(v1\.\d+), ", status) == ["v1.884", "v1.883", "v1.882", "v1.881", "v1.880"]
+    assert re.findall(r"(?:\(|; )(v1\.\d+), ", status) == ["v1.885", "v1.884", "v1.883", "v1.882", "v1.881"]
     # until v1.747: from v1.746 (row CHAIN4d) v1.741's clause had left the line, which v1.742's (row CHAIN5) ended
-    assert status.endswith("(row REDACT1); earlier versions are in CHANGELOG.md)")  # the oldest clause kept ends it
+    assert status.endswith("(row REDACT2); earlier versions are in CHANGELOG.md)")  # the oldest clause kept ends it
     assert status.isascii() and len(status.encode("utf-8")) <= 6_000
     seven = design[design.index("\n## 7. "):design.index("\n## 8. ")]
     start = seven.index("\n- v1.744 a run line with its item (row CHAIN4c, the second part of row CHAIN4, 7 v1.732, "
@@ -232,9 +232,9 @@ def test_the_spec_changelog_and_docstring_state_v1_744():
     # from v1.769 (row BATCH1e) each changelog line below is one further from the end
     # from v1.770 (row BATCH1c) each changelog line below is one further from the end
     # from v1.771 (row BATCH1g) each changelog line below is one further from the end
-    assert changelog[-141].startswith("- v1.744 (2026-11-30): spec, code and tests (7, row CHAIN4c). "
+    assert changelog[-142].startswith("- v1.744 (2026-11-30): spec, code and tests (7, row CHAIN4c). "
                                     "`WorkflowRun.run_line` takes keyword-only `item`")
-    assert changelog[-141].isascii() and len(changelog[-141].encode("utf-8")) <= 600
-    assert changelog[-142].startswith("- v1.743 (2026-11-30): ")
+    assert changelog[-142].isascii() and len(changelog[-142].encode("utf-8")) <= 600
+    assert changelog[-143].startswith("- v1.743 (2026-11-30): ")
     doc = inspect.getdoc(WorkflowRun.run_line)
     assert "``item``" in doc and "(DESIGN 7 v1.744)" in doc

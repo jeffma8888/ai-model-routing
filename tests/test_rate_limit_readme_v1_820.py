@@ -29,6 +29,7 @@ from test_readme_trim import GROWN_V1_869  # v1.869 (row DOC72)
 from test_readme_trim import ADDED_V1_870  # v1.870 (row DOC73)
 from test_readme_trim import ADDED_V1_872  # v1.872 (row DOC76)
 from test_readme_trim import ADDED_V1_875, GROWN_V1_875  # v1.875 (row BUDGET7b)
+from test_readme_trim import ADDED_V1_885  # v1.885 (row DOC77)
 
 ROOT = Path(__file__).resolve().parents[1]
 OLD, NEW = SWAP_V1_820
@@ -171,15 +172,17 @@ def test_the_section_keeps_its_room_and_the_readme_less_the_restatement_is_v1_81
     # v1.870 (row DOC73): ADDED_V1_870, its sentence on the request-limit replays (tests/test_readme_rate_limit_replays_v1_870.py)
     # v1.872 (row DOC76): ADDED_V1_872, its words on a 503's close (tests/test_readme_503_close_v1_872.py)
     # v1.875 (row BUDGET7b): ADDED_V1_875, its words on a limiter of your own (tests/test_readme_limiter_v1_875.py)
-    assert size(text, PRODUCTION) - ADDED_V1_850 - GROWN_V1_851 - GROWN_V1_852 - GROWN_V1_869 - ADDED_V1_870 - ADDED_V1_872 - ADDED_V1_875 == 28_809 + GROWN_V1_820 == 29_487 <= PRODUCTION_CAP - ROOM
-    assert PRODUCTION_CAP - size(text, PRODUCTION) + ADDED_V1_850 + GROWN_V1_851 + GROWN_V1_852 + GROWN_V1_869 + ADDED_V1_870 + ADDED_V1_872 + ADDED_V1_875 == 513 and ADDED_V1_850 == 510 > ROOM
+    # v1.885 (row DOC77): ADDED_V1_885, its sentence on the outage replay (tests/test_readme_outage_replay_v1_885.py)
+    assert size(text, PRODUCTION) - ADDED_V1_850 - GROWN_V1_851 - GROWN_V1_852 - GROWN_V1_869 - ADDED_V1_870 - ADDED_V1_872 - ADDED_V1_875 - ADDED_V1_885 == 28_809 + GROWN_V1_820 == 29_487 <= PRODUCTION_CAP - ROOM
+    assert PRODUCTION_CAP - size(text, PRODUCTION) + ADDED_V1_850 + GROWN_V1_851 + GROWN_V1_852 + GROWN_V1_869 + ADDED_V1_870 + ADDED_V1_872 + ADDED_V1_875 + ADDED_V1_885 == 513 and ADDED_V1_850 == 510 > ROOM
     # v1.851 (row T115): GROWN_V1_851, -250, makes the 3 bytes left 253 (tests/test_health_readme_v1_851.py)
     # v1.852 (row T116): GROWN_V1_852, +22, makes them 231 (tests/test_health_readme_v1_852.py)
     # v1.869 (row DOC72): GROWN_V1_869, -1,505, makes them 1,736 (tests/test_readme_room_v1_869.py)
     # v1.870 (row DOC73): ADDED_V1_870, +645, makes them 1,091 (tests/test_readme_rate_limit_replays_v1_870.py)
     # v1.872 (row DOC76): ADDED_V1_872, +127, makes them 964 (tests/test_readme_503_close_v1_872.py)
     # v1.875 (row BUDGET7b): ADDED_V1_875, +127, makes them 837 (tests/test_readme_limiter_v1_875.py)
-    assert PRODUCTION_CAP - size(text, PRODUCTION) == 3 - GROWN_V1_851 - GROWN_V1_852 - GROWN_V1_869 - ADDED_V1_870 - ADDED_V1_872 - ADDED_V1_875 == 837
+    # v1.885 (row DOC77): ADDED_V1_885, +516, makes them 321 (tests/test_readme_outage_replay_v1_885.py)
+    assert PRODUCTION_CAP - size(text, PRODUCTION) == 3 - GROWN_V1_851 - GROWN_V1_852 - GROWN_V1_869 - ADDED_V1_870 - ADDED_V1_872 - ADDED_V1_875 - ADDED_V1_885 == 321
     assert cap_problems(text, PRODUCTION_CAP, PRODUCTION) == []
     v1_819 = without_v1_820(text)
     assert hashlib.sha256(v1_819.encode("utf-8")).hexdigest() == README_SHA256_V1_819 and v1_819 != text
@@ -193,7 +196,8 @@ def test_the_section_keeps_its_room_and_the_readme_less_the_restatement_is_v1_81
     # v1.870 (row DOC73): ADDED_V1_870, its sentence on the request-limit replays (tests/test_readme_rate_limit_replays_v1_870.py)
     # v1.872 (row DOC76): ADDED_V1_872, its words on a 503's close (tests/test_readme_503_close_v1_872.py)
     # v1.875 (row BUDGET7b): GROWN_V1_875, its words on a limiter of your own in the rate-limit paragraph and the Limitations line (tests/test_readme_limiter_v1_875.py)
-    assert len(text.encode("utf-8")) - len(v1_819.encode("utf-8")) == GROWN_V1_820 + ADDED_V1_824 + GROWN_V1_832 + ADDED_V1_850 + GROWN_V1_851 + GROWN_V1_852 + GROWN_V1_869 + ADDED_V1_870 + ADDED_V1_872 + GROWN_V1_875
+    # v1.885 (row DOC77): ADDED_V1_885, its sentence on the outage replay (tests/test_readme_outage_replay_v1_885.py)
+    assert len(text.encode("utf-8")) - len(v1_819.encode("utf-8")) == GROWN_V1_820 + ADDED_V1_824 + GROWN_V1_832 + ADDED_V1_850 + GROWN_V1_851 + GROWN_V1_852 + GROWN_V1_869 + ADDED_V1_870 + ADDED_V1_872 + GROWN_V1_875 + ADDED_V1_885
     assert hashlib.sha256(without_v1_804(text).encode("utf-8")).hexdigest() == README_SHA256_V1_803  # reads through it
     # LATER keeps v1.804's bytes as the record of what was added, so the section less LATER keeps its bytes
     assert LATER[-1] == (RATE_LEAD, ADDED_V1_804) and size(without_later(text), PRODUCTION) == WITHOUT_LATER == 18_426
@@ -230,14 +234,14 @@ def test_the_changelog_holds_v1_820_and_its_clause_left_the_status_line():
     # CHANGELOG line follows it and whose Status clause leads; test_the_changelog_and_the_status_line_hold_v1_820
     # until v1.825 (row E28c), whose clause pushed v1.820's out of the line
     changelog = read("CHANGELOG.md").rstrip("\n").splitlines()
-    assert changelog[-65].startswith("- v1.820 (2026-12-05): docs and tests (4.6, row DOC67). README's paragraph on "
+    assert changelog[-66].startswith("- v1.820 (2026-12-05): docs and tests (4.6, row DOC67). README's paragraph on "
                                     "rate limits is restated in place for v1.810 to v1.818: ")
-    assert changelog[-65].endswith(" The production section is 29,487 of its 30,000 bytes; no package module, README "
+    assert changelog[-66].endswith(" The production section is 29,487 of its 30,000 bytes; no package module, README "
                                   "transcript or evidence file changes.")
-    assert len(changelog[-65].encode("utf-8")) <= 600 and changelog[-65].isascii()
+    assert len(changelog[-66].encode("utf-8")) <= 600 and changelog[-66].isascii()
     status = read("DESIGN.md").split("\n")[2]
-    assert status.startswith("Status: v1.884, 2026-12-09 (v1.884, ")
+    assert status.startswith("Status: v1.885, 2026-12-09 (v1.885, ")
     # its clause was the line's last from v1.824 (row E28b) until v1.825 (row E28c), whose clause pushed it out
     assert "; v1.820, " not in status and "(row DOC67)" not in status
     assert status.count("; v1.") == 4 and "; v1.819, " not in status
-    assert status.endswith("(row REDACT1); earlier versions are in CHANGELOG.md)")
+    assert status.endswith("(row REDACT2); earlier versions are in CHANGELOG.md)")
