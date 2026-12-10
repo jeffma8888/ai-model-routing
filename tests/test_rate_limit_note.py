@@ -445,9 +445,9 @@ def test_design_4_6_v1_809_states_its_wordings():
 def test_design_changelog_and_status_state_v1_809():
     design = DESIGN.read_text(encoding="utf-8")
     status = design.split("\n")[2]
-    assert status.startswith("Status: v1.894, 2026-12-10 (v1.894, ")  # second from v1.810 (row BUDGET3a)
-    # its clause was the last from v1.813 (row BUDGET4a) and left the line at v1.814 (row BUDGET4b), its CHANGELOG
-    # line staying
+    assert status.startswith("Status: v1.894, 2026-12-10 (v1.894, ")  # the newest version leads
+    # its clause came second from v1.810 (row BUDGET3a), was the last from v1.813 (row BUDGET4a) and left the line
+    # at v1.814 (row BUDGET4b), its CHANGELOG line staying
     assert "; v1.809, " not in status and "(row T91)" not in status
     assert status.endswith("(row T133); earlier versions are in CHANGELOG.md)") and status.count("; v1.") == 4
     assert "; v1.804, " not in status and status.isascii()  # v1.804's clause left the line at v1.809

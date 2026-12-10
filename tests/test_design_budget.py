@@ -1815,7 +1815,7 @@ def test_the_stale_forms_catch_each_old_reference():
 
 def test_the_changelog_holds_v1_827_and_its_clause_left_the_status_line():
     # v1.827 (row DOC69a, review iter-731 should-fix 2): the CHANGELOG line under DOC24's 600 bytes, and the Status
-    # clause, which pushed v1.822's out; from v1.828 (row DOC69b) v1.828's line ends the file and its clause leads;
+    # clause, which pushed v1.822's out; from v1.828 (row DOC69b) v1.828's line ended the file and its clause led;
     # named test_the_changelog_holds_v1_827_and_the_status_line_keeps_its_clause until v1.832 (row E28d), whose
     # clause pushed v1.827's out of the line
     # one further from the end from v1.829 (row DOC69c), whose CHANGELOG line ends the file
@@ -2008,7 +2008,7 @@ def test_the_repeated_line_stale_forms_catch_each_old_reference():
 
 def test_the_changelog_holds_v1_828_and_its_clause_left_the_status_line():
     # v1.828 (row DOC69b): the CHANGELOG line under DOC24's 600 bytes, and the Status clause, which pushed v1.823's
-    # out; from v1.829 (row DOC69c) v1.829's line ends the file and its clause leads; named
+    # out; from v1.829 (row DOC69c) v1.829's line ended the file and its clause led; named
     # test_the_changelog_holds_v1_828_and_the_status_line_keeps_its_clause until v1.833 (row CI39), whose clause
     # pushed v1.828's out of the line
     # one further from the end from v1.830 (row T102), whose CHANGELOG line ends the file

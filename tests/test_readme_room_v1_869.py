@@ -209,8 +209,9 @@ def test_the_changelog_holds_v1_869_and_its_clause_left_the_status_line():
     assert "bytes" not in last and last.isascii() and len(last.encode("utf-8")) <= 600
     assert sum(line.startswith("- v1.869 ") for line in changelog) == 1
     status = next(line for line in DESIGN.read_text(encoding="utf-8").splitlines() if line.startswith("Status: "))
-    # v1.874's clause (row T126) leads, then v1.873's (row BUDGET7a), v1.872's (row DOC76), v1.871's (row HEALTH2) and
-    # v1.870's (row DOC73), which ends the line, so v1.869's is gone
+    # at v1.874 (row T126) v1.874's clause led, then v1.873's (row BUDGET7a), v1.872's (row DOC76), v1.871's (row
+    # HEALTH2) and v1.870's (row DOC73), which ended the line, so v1.869's was gone; the newest version leads and
+    # the oldest clause kept ends it (v1.890's at v1.894, row T133)
     assert status.startswith("Status: v1.894, 2026-12-10 (v1.894, ")
     assert "; v1.869, " not in status and "(row DOC72)" not in status
     assert status.endswith("out (row T133); earlier versions are in CHANGELOG.md)")

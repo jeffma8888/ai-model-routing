@@ -195,7 +195,7 @@ def test_the_throttle_records_comment_says_what_v1_819_did():
 
 def test_the_changelog_holds_v1_821_and_its_clause_left_the_status_line():
     # named test_the_changelog_ends_with_v1_821_and_the_status_line_leads_with_it until v1.822 (row E28a), whose
-    # CHANGELOG line follows it and whose Status clause leads; test_the_changelog_and_the_status_line_hold_v1_821
+    # CHANGELOG line followed it and whose Status clause led; test_the_changelog_and_the_status_line_hold_v1_821
     # until v1.826 (row DOC68), whose clause pushed v1.821's off the line
     # one further from the end from v1.822 (row E28a), whose CHANGELOG line ends the file
     # one further from the end from v1.823 (row T101), whose CHANGELOG line ends the file

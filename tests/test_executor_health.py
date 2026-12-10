@@ -1312,8 +1312,9 @@ def test_the_changelog_status_and_docstrings_hold_v1_840():
     assert changelog[-55].isascii() and len(changelog[-55].encode("utf-8")) <= 600
     assert sum(line.startswith("- v1.840 ") for line in changelog) == 1
     status = next(line for line in DESIGN.read_text(encoding="utf-8").splitlines() if line.startswith("Status: "))
-    assert status.startswith("Status: v1.894, 2026-12-10 (v1.894, ")  # its clause is second from v1.841 (row T109)
-    # its clause ended the line from v1.844 (row E28e) and leaves it from v1.845 (row T111)
+    assert status.startswith("Status: v1.894, 2026-12-10 (v1.894, ")  # the newest version leads
+    # v1.840's clause came second from v1.841 (row T109), ended the line from v1.844 (row E28e) and left it at
+    # v1.845 (row T111); the oldest clause kept ends it (v1.890's at v1.894, row T133)
     assert "; v1.840, " not in status and "the first read to find a model's opening ended" not in status
     assert status.endswith("(row T133); earlier versions are in CHANGELOG.md)") and status.count("; v1.") == 4
     assert "; v1.835, " not in status
