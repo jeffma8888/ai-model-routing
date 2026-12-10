@@ -683,7 +683,7 @@ def test_the_changelog_holds_v1_867_and_its_clause_left_the_status_line():
     # ..._ends_the_status_line until v1.872 (row DOC76), whose clause pushed this one off
     # named test_the_changelog_ends_with_v1_867_and_the_status_line_leads_with_it until v1.868 (row E30c), whose line
     # follows it and whose clause leads, then ..._comes_second_in_the_status_line until v1.871 (row HEALTH2), whose
-    # clause pushed v1.866's off, so this one ends the line
+    # clause pushed v1.866's off, so this one ended the line
     changelog = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")
     last = changelog[-28]
     assert last == _changelog_line("v1.867")
@@ -700,7 +700,8 @@ def test_the_changelog_holds_v1_867_and_its_clause_left_the_status_line():
     assert status.startswith("Status: v1.894, 2026-12-10 (v1.894, ")
     assert "; v1.867, " not in status and "(row E30b)" not in status  # from v1.872 (row DOC76)
     assert "; v1.866, " not in status  # from v1.871 (row HEALTH2)
-    # v1.867's clause pushed v1.862's off, and v1.868's (row E30c) v1.863's, so v1.864's ends the line
+    # v1.867's clause pushed v1.862's off, and v1.868's (row E30c) v1.863's, so v1.864's then ended the line; the
+    # oldest clause kept ends it (v1.890's at v1.894, row T133)
     assert status.count("; v1.") == 4 and "; v1.862, " not in status and "; v1.863, " not in status
     assert status.isascii() and status.endswith(" (row T133); earlier versions are in CHANGELOG.md)")
 
@@ -709,7 +710,7 @@ def test_the_changelog_holds_v1_868_and_its_clause_left_the_status_line():
     # named test_the_changelog_holds_v1_868_and_its_clause_ends_the_status_line until v1.873 (row BUDGET7a), whose
     # clause pushed v1.868's off
     # ..._comes_second_in_the_status_line until v1.872 (row DOC76), whose clause pushed v1.867's off, so this one
-    # ends the line
+    # ended the line
     # named test_the_changelog_ends_with_v1_868_and_the_status_line_leads_with_it until v1.869 (row DOC72), whose line
     # follows it and whose clause leads
     # v1.868 (row E30c): the `evidence` workflow reruns the outage replay (DESIGN 12.13, 12.34, 12.36)
@@ -729,6 +730,7 @@ def test_the_changelog_holds_v1_868_and_its_clause_left_the_status_line():
     assert status.startswith("Status: v1.894, 2026-12-10 (v1.894, ")
     assert "; v1.868, " not in status and "(row E30c)" not in status  # from v1.873 (row BUDGET7a)
     assert "; v1.867, " not in status  # from v1.872 (row DOC76)
-    # v1.868's clause pushed v1.863's off, and v1.869's (row DOC72) v1.864's, so v1.865's ends the line
+    # v1.868's clause pushed v1.863's off, and v1.869's (row DOC72) v1.864's, so v1.865's then ended the line; the
+    # oldest clause kept ends it (v1.890's at v1.894, row T133)
     assert status.count("; v1.") == 4 and "; v1.863, " not in status and "; v1.864, " not in status
     assert status.isascii() and status.endswith(" (row T133); earlier versions are in CHANGELOG.md)")

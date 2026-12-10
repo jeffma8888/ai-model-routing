@@ -410,8 +410,9 @@ def test_the_changelog_holds_v1_857_and_its_clause_left_the_status_line():
                    "RouterBench's script and file are unchanged"):
         assert phrase in line, phrase
     status = next(x for x in DESIGN.read_text(encoding="utf-8").split("\n") if x.startswith("Status: "))
-    # from v1.858 (row E29b), whose clause leads, it comes second, from v1.859 (row T121) third, from v1.860 (row
-    # T122) fourth, and from v1.861 (row E29c) fifth, ending the line; from v1.862 (row DOC71) it has left it
+    # from v1.858 (row E29b), whose clause led, it came second, from v1.859 (row T121) third, from v1.860 (row
+    # T122) fourth, and from v1.861 (row E29c) fifth, ending the line; from v1.862 (row DOC71) it has left it; the
+    # newest version leads
     assert status.startswith("Status: v1.894, 2026-12-10 (v1.894, ")
     assert "; v1.857, " not in status and "at the eight bars of its results file (row E29a)" not in status
 
@@ -707,7 +708,7 @@ def test_design_12_7_holds_the_v1_859_module_check_bullet_before_the_pointer_to_
 
 def test_the_changelog_holds_v1_859_and_its_clause_left_the_status_line():
     # named ..._comes_fifth_in_the_status_line until v1.864 (row T124), whose clause pushed it off
-    # named ..._comes_fourth_in_the_status_line until v1.863 (row E30a), whose clause leads
+    # named ..._comes_fourth_in_the_status_line until v1.863 (row E30a), whose clause led
     # named test_the_changelog_ends_with_v1_859_and_the_status_line_leads_with_it until v1.860 (row T122), whose line
     # follows it and whose clause leads, then ..._comes_second_in_the_status_line until v1.861 (row E29c), then
     # ..._comes_third_in_the_status_line until v1.862 (row DOC71)
@@ -738,7 +739,7 @@ def test_the_changelog_holds_v1_859_and_its_clause_left_the_status_line():
 
 def test_the_changelog_holds_v1_860_and_its_clause_left_the_status_line():
     # named ..._comes_fifth_in_the_status_line until v1.865 (row DOC75), whose clause pushed it off the line
-    # named ..._comes_third_in_the_status_line until v1.864 (row T124), whose clause leads; from v1.863 (row E30a),
+    # named ..._comes_third_in_the_status_line until v1.864 (row T124), whose clause led; from v1.863 (row E30a),
     # whose clause led, it came fourth under that name
     # named test_the_changelog_ends_with_v1_860_and_the_status_line_leads_with_it until v1.861 (row E29c), whose line
     # follows it and whose clause leads, then ..._comes_second_in_the_status_line until v1.862 (row DOC71)

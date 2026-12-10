@@ -113,9 +113,9 @@ def test_the_changelog_holds_v1_853_and_its_clause_left_the_status_line():
     assert sum(line.startswith("- v1.853 ") for line in changelog) == 1
     status = next(line for line in DESIGN.read_text(encoding="utf-8").splitlines() if line.startswith("Status: "))
     assert status.startswith("Status: v1.894, 2026-12-10 (v1.894, ")
-    # from v1.857 (row E29a) its clause ended the line; from v1.858 (row E29b) it has left it, and v1.854's ends it;
+    # from v1.857 (row E29a) its clause ended the line; from v1.858 (row E29b) it has left it, and v1.854's ended it;
     # from v1.859 (row T121) v1.855's; from v1.860 (row T122) v1.856's; from v1.861 (row E29c) v1.857's;
-    # from v1.862 (row DOC71) v1.858's
+    # from v1.862 (row DOC71) v1.858's; the oldest clause kept ends it (v1.890's at v1.894, row T133)
     assert "; v1.853, " not in status and "and three tests of v1.852 change in form only (row T117)" not in status
     assert status.count("; v1.") == 4 and status.isascii() and "; v1.848, " not in status
     assert status.endswith(" (row T133); earlier versions are in CHANGELOG.md)")

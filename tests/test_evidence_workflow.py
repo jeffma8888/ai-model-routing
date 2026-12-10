@@ -1778,8 +1778,8 @@ def test_the_changelog_holds_v1_825_and_its_clause_left_the_status_line():
     assert "11.6 and 24.9 s on Python 3.12" in last and len(last.encode("utf-8")) <= 600
     status = next(x for x in DESIGN.read_text(encoding="utf-8").split("\n") if x.startswith("Status: "))
     assert status.startswith("Status: v1.894, 2026-12-10 (v1.894, ")
-    # from v1.829 (row DOC69c) v1.825's clause ended the line; from v1.830 (row T102), whose clause leads, it has left
-    # the line and v1.826's ends it
+    # from v1.829 (row DOC69c) v1.825's clause ended the line; from v1.830 (row T102), whose clause led, it has left
+    # the line and v1.826's ended it; the oldest clause kept ends it (v1.890's at v1.894, row T133)
     assert "; v1.825, " not in status and "and the RouterBench `fetch` retries (row E28c)" not in status
     assert status.endswith("(row T133); earlier versions are in CHANGELOG.md)")
     assert status.count("; v1.") == 4 and "; v1.820, " not in status and "; v1.821, " not in status
@@ -2674,6 +2674,7 @@ def test_the_changelog_holds_v1_847_and_its_clause_left_the_status_line():
     # from v1.864 (row T124) v1.859's clause has left the line too, and v1.860's ends it
     # from v1.865 (row DOC75) v1.860's clause has left the line too, and v1.861's ends it
     # from v1.866 (row T125) v1.861's clause has left the line too, and v1.862's ends it
+    # later versions pushed more off; the oldest clause kept ends it (v1.890's at v1.894, row T133)
     assert status.endswith("limit the README redaction bullet leaves out (row T133); earlier versions are in "
                            "CHANGELOG.md)")
     assert status.count("; v1.") == 4 and status.isascii()
@@ -2715,6 +2716,7 @@ def test_the_changelog_holds_v1_848_and_its_clause_left_the_status_line():
     # from v1.864 (row T124) v1.859's clause has left the line too, and v1.860's ends it
     # from v1.865 (row DOC75) v1.860's clause has left the line too, and v1.861's ends it
     # from v1.866 (row T125) v1.861's clause has left the line too, and v1.862's ends it
+    # later versions pushed more off; the oldest clause kept ends it (v1.890's at v1.894, row T133)
     assert status.endswith("limit the README redaction bullet leaves out (row T133); earlier versions are in "
                            "CHANGELOG.md)")
     assert status.count("; v1.") == 4 and status.isascii()
@@ -2752,6 +2754,7 @@ def test_the_changelog_holds_v1_849_and_its_clause_left_the_status_line():
     # from v1.864 (row T124) v1.859's clause has left the line too, and v1.860's ends it
     # from v1.865 (row DOC75) v1.860's clause has left the line too, and v1.861's ends it
     # from v1.866 (row T125) v1.861's clause has left the line too, and v1.862's ends it
+    # later versions pushed more off; the oldest clause kept ends it (v1.890's at v1.894, row T133)
     assert status.endswith("limit the README redaction bullet leaves out (row T133); earlier versions are in "
                            "CHANGELOG.md)")
     assert status.count("; v1.") == 4 and status.isascii()
@@ -2844,7 +2847,7 @@ def test_the_workflow_reruns_the_llmrouterbench_rate_limit_block_after_the_route
 def test_the_changelog_holds_v1_861_and_its_clause_left_the_status_line():
     # named ..._ends_the_status_line until v1.866 (row T125), whose clause pushed this one off
     # named ..._comes_second_in_the_status_line until v1.865 (row DOC75), whose clause pushed v1.860's off, so this
-    # one ends the line
+    # one ended the line
     # named test_the_changelog_ends_with_v1_861_and_the_status_line_leads_with_it until v1.862 (row DOC71), whose line
     # follows it and whose clause leads
     changelog = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")
