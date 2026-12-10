@@ -318,7 +318,8 @@ def _nearest_rank(sorted_values: List[float], q: float) -> Optional[float]:
 def report(records: Iterable[dict], by: str = "model",
            audits: Optional[Mapping[str, bool]] = None, cache: bool = False,
            shadow: bool = False, anomalies: bool = False,
-           registry: Optional[Registry] = None, rate_limited: bool = False) -> List[dict]:
+           registry: Optional[Registry] = None, rate_limited: bool = False,
+           deadline_cut: bool = False) -> List[dict]:
     """Aggregate attempt records by ``by``.
 
     ``by`` is ``model``, ``task``, ``flavor``, ``family``, ``pricing_basis``, ``basis``,
@@ -377,6 +378,14 @@ def report(records: Iterable[dict], by: str = "model",
     reach has a row of zeros. Only ``by`` ``task``, ``flavor``, ``policy`` or ``tag:<key>`` is allowed,
     since a throttle record holds no other group key, and a ``rate_limited`` that is not a ``bool`` raises
     ``ValueError``, each before any record is read.
+
+    With ``deadline_cut=True`` (DESIGN 8.3, v1.892) each row gains ``deadline_cut_calls``, right after
+    ``rate_limited_calls`` when it is asked for and before the three ``registry`` keys: the distinct ``call_id``
+    values among the group's deadline records whose ``deadline_event`` is ``"cut"`` (8.1 v1.878), each a call
+    a whole-call deadline ended, which enter no other key; a ``call_id`` that cannot be a dict key matches no
+    other (v1.579), and a group that only they reach has a row of zeros. Only ``by`` ``task``, ``flavor``,
+    ``policy`` or ``tag:<key>`` is allowed, since a deadline record holds no other group key, and a
+    ``deadline_cut`` that is not a ``bool`` raises ``ValueError``, each before any record is read.
     """
     if not isinstance(shadow, bool):
         raise ValueError(f"shadow must be True or False, got {shadow!r}")
@@ -384,6 +393,8 @@ def report(records: Iterable[dict], by: str = "model",
         raise ValueError(f"anomalies must be True or False, got {anomalies!r}")
     if not isinstance(rate_limited, bool):   # DESIGN 8.3 v1.815: after the anomalies check
         raise ValueError(f"rate_limited must be True or False, got {rate_limited!r}")
+    if not isinstance(deadline_cut, bool):   # DESIGN 8.3 v1.892: after the rate_limited check
+        raise ValueError(f"deadline_cut must be True or False, got {deadline_cut!r}")
     if registry is not None and not isinstance(registry, Registry):   # DESIGN 8.3 v1.729
         raise TypeError(f"registry must be a Registry or None, got {type(registry).__name__}")
     group_of = _grouper(by)
@@ -393,9 +404,13 @@ def report(records: Iterable[dict], by: str = "model",
     if rate_limited and by not in ("task", "flavor", "policy") and not by.startswith("tag:"):   # v1.815
         raise ValueError("rate_limited=True groups by task, flavor, policy or tag:<key> alone, since a throttle "
                          f"record holds no other key report groups by, got by={by!r}")
+    if deadline_cut and by not in ("task", "flavor", "policy") and not by.startswith("tag:"):   # v1.892
+        raise ValueError("deadline_cut=True groups by task, flavor, policy or tag:<key> alone, since a deadline "
+                         f"record holds no other key report groups by, got by={by!r}")
     kept: List[dict] = []
     flagged: List[dict] = []
     refused: List[dict] = []
+    cuts: List[dict] = []
     for rec in records:  # DESIGN 8.3 v1.598, v1.687 and v1.692; v1.693 keeps the cache_miss records apart
         if _logged_call(rec):
             kept.append(rec)
@@ -403,6 +418,8 @@ def report(records: Iterable[dict], by: str = "model",
             flagged.append(rec)
         elif rate_limited and rec.get("throttle_event") == "refused":   # v1.815: kept apart, as v1.693's
             refused.append(rec)
+        elif deadline_cut and rec.get("deadline_event") == "cut":   # v1.892: kept apart, as v1.815's
+            cuts.append(rec)
     records = kept
     shadows: List[dict] = []
     if shadow:  # DESIGN 8.3 v1.611: only a JSON true marks a shadow record
@@ -459,6 +476,8 @@ def report(records: Iterable[dict], by: str = "model",
         row_of(group_of(rec))
     for rec in refused:  # v1.815: and one that only throttle records reach
         row_of(group_of(rec))
+    for rec in cuts:  # v1.892: and one that only deadline records reach
+        row_of(group_of(rec))
     rows = []
     for group, row in groups.items():
         row["cost_usd"] = round(row["cost_usd"], 6)
@@ -485,10 +504,28 @@ def report(records: Iterable[dict], by: str = "model",
             row["rate_limited_calls"] = 0
         for rec in refused:
             groups[group_of(rec)]["rate_limited_calls"] += 1
+    if deadline_cut:  # DESIGN 8.3 v1.892: right after v1.815's key, before v1.729's three
+        _add_deadline_cut_key(cuts, groups, group_of)
     if registry is not None:  # DESIGN 8.3 v1.729: after every other key
         _add_current_price_keys(records, groups, group_of, registry)
     rows.sort(key=lambda r: (-r["cost_usd"], r["group"]))
     return rows
+
+
+def _add_deadline_cut_key(cuts: List[dict], groups: Dict[str, dict], group_of) -> None:
+    """Add v1.892's ``deadline_cut_calls`` to each row of ``groups``: the distinct ``call_id`` values of the
+    group's deadline records, each read as ``_key`` reads one, so one that cannot be a dict key counts alone
+    (DESIGN 8.3)."""
+    seen: Dict[str, set] = {group: set() for group in groups}
+    alone: Dict[str, int] = {group: 0 for group in groups}
+    for rec in cuts:
+        group, key = group_of(rec), _key(rec)
+        if key is None:
+            alone[group] += 1
+        else:
+            seen[group].add(key)
+    for group, row in groups.items():
+        row["deadline_cut_calls"] = len(seen[group]) + alone[group]
 
 
 def _add_current_price_keys(records: List[dict], groups: Dict[str, dict], group_of,
