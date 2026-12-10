@@ -80,7 +80,7 @@ def test_the_changelog_holds_v1_862_and_its_clause_left_the_status_line():
     # named test_the_changelog_ends_with_v1_862_and_the_status_line_leads_with_it until v1.863 (row E30a), whose line
     # follows it and whose clause leads
     changelog = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")
-    last = changelog[-25]
+    last = changelog[-26]
     assert last.startswith("- v1.862 (2026-12-08): docs and tests (7, row DOC71). ")
     for phrase in ("DESIGN 7's v1.836 health-rule bullet and its v1.837 sub-bullet, 5,988 and 5,995 bytes of the "
                    "6,000-byte line cap, split at sentence boundaries word for word",
@@ -92,10 +92,10 @@ def test_the_changelog_holds_v1_862_and_its_clause_left_the_status_line():
     assert last.isascii() and len(last.encode("utf-8")) <= 600 and sum(x.startswith("- v1.862 ") for x in changelog) == 1
     assert max(len(line.encode("utf-8")) for line in _rule()) == 2_559
     status = next(x for x in DESIGN.read_text(encoding="utf-8").split("\n") if x.startswith("Status: "))
-    assert status.startswith("Status: v1.886, 2026-12-09 (v1.886, ")
+    assert status.startswith("Status: v1.887, 2026-12-09 (v1.887, ")
     # from v1.867 (row E30b) CHANGELOG.md keeps it alone
     assert "; v1.862, " not in status and "(row DOC71)" not in status
     assert "; v1.861, " not in status  # from v1.866 (row T125)
     # v1.862's clause pushed v1.857's off, so v1.858's ended the line until v1.863 (row E30a) pushed it off too
     assert status.count("; v1.") == 4 and status.isascii() and "; v1.857, " not in status and "; v1.858, " not in status
-    assert status.endswith(" (row T128); earlier versions are in CHANGELOG.md)")
+    assert status.endswith(" (row T129); earlier versions are in CHANGELOG.md)")
