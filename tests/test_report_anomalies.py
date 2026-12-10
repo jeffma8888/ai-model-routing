@@ -49,7 +49,9 @@ def rows_by_group(rows):
 
 # --- 8.3 v1.693: the keyword ---------------------------------------------------------------------
 
-def test_the_keyword_is_the_last_and_off_by_default():
+def test_the_keyword_follows_shadow_and_is_off_by_default():
+    # named test_the_keyword_is_the_last_and_off_by_default until row T135 (at v1.892, review iter-808 nit 2),
+    # though the three keywords below follow it
     params = inspect.signature(report).parameters
     # v1.729 (row PRICE1b) adds `registry` after it, tests/test_report_current_prices.py, v1.815 (row
     # BUDGET4c) `rate_limited`, tests/test_report_rate_limited.py, and v1.892 (row DEADLINE2) `deadline_cut`,

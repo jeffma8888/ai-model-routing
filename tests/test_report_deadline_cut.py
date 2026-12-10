@@ -156,6 +156,14 @@ def test_a_record_that_comes_twice_counts_once_and_a_json_array_call_id_counts_a
         "o": 1, "x": 1}
 
 
+def test_a_json_object_call_id_counts_alone_as_an_array_does():
+    # row T135 (review iter-808 nit 1): 8.3 v1.892 names a JSON array or object, and the test above probes an array
+    [cut] = [rec for rec in executor_log() if "deadline_event" in rec]
+    keyed = dict(cut, call_id={"id": "c0"})
+    assert [row["deadline_cut_calls"] for row in report([keyed, keyed], by="task", deadline_cut=True)] == [2]
+    assert [row["deadline_cut_calls"] for row in report([keyed, cut], by="task", deadline_cut=True)] == [2]
+
+
 def test_the_key_comes_after_rate_limited_calls_and_before_the_registry_s_three():
     records = executor_log()
     [row] = report(records, by="task", audits={"c1": True}, cache=True, shadow=True, anomalies=True,
