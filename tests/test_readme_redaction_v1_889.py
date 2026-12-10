@@ -7,7 +7,10 @@ raises, in any letter case and percent-encoded as the base URL writes it, so no 
 them. Each name in it is checked against the code here, and a call through `Executor.call` under a monitor, on a fake
 opener, logs an attempt `error` that holds none of those values in any of those forms. The bullet is outside `## Running
 it in production`, which keeps v1.888's bytes and room; the README less the bullet is v1.888's byte for byte
-(without_v1_889), and every README transcript keeps its bytes. A docs slice: no package module changes.
+(without_v1_889), and every README transcript keeps its bytes. A docs slice: no package module changes. From
+v1.890 (row T133, review iter-805 nits 3 to 5) the echo holds the key as written too, and the forms checked leave out
+a repeat and a text that holds no adapter message; DESIGN 6's bullet names the letter-case bound
+(tests/test_redaction_case_limit_v1_890.py).
 """
 
 import dataclasses
@@ -43,10 +46,10 @@ KEY, PASSWORD, QUERY = "Fake-Key-Host", "Fake-Pass-77", "Tenant-Fake1234"
 # query value of at least 8 characters; the userinfo literal is split as every test of the repo splits one
 BASE = "https://user:" + PASSWORD + "@FAKE-KEY-HOST.example.org/%46ake-Key-Host/v1?token=" + QUERY
 SHOWN = "https://[redacted].example.org/[redacted]/v1/chat/completions"
-# each form that must not show, compared lower-cased: the three values, the key as the message's host writes it, and
-# the key's percent-encoded span of the base URL
-FORMS = [KEY, PASSWORD, QUERY, "fake-key-host", "%46ake-Key-Host"]
-ECHO = b"rejected FAKE-KEY-HOST at /%46AKE-KEY-HOST with fake-pass-77 for TENANT-FAKE1234"
+# each form that must not show, compared lower-cased, so the key covers the lower-cased host the message writes:
+# the three values and the key's percent-encoded span of the base URL
+FORMS = [KEY, PASSWORD, QUERY, "%46ake-Key-Host"]
+ECHO = b"rejected FAKE-KEY-HOST at /%46AKE-KEY-HOST with fake-pass-77 for TENANT-FAKE1234 as Fake-Key-Host"
 
 
 @pytest.fixture(autouse=True)
@@ -62,14 +65,15 @@ def failing(request, timeout):
 
 
 def echoing(request, timeout):
-    # a gateway whose error body echoes the values back in other letter cases and the key's encoded span
+    # a gateway whose error body echoes the values back in other letter cases, the key's encoded span and the key as
+    # written
     raise urllib.error.HTTPError(request.full_url, 502, "Bad Gateway", {}, io.BytesIO(ECHO))
 
 
 OPENERS = {
     "opener failure": (failing, f"request to {SHOWN} failed: OSError: boom", 2),
     "http error": (echoing, f"request to {SHOWN} failed: HTTPError 502: Bad Gateway: rejected [redacted] at "
-                            "/[redacted] with [redacted] for [redacted]", 6),
+                            "/[redacted] with [redacted] for [redacted] as [redacted]", 7),
 }
 
 
@@ -167,20 +171,23 @@ def test_a_logged_attempt_error_holds_no_form_of_a_redacted_value(kind, tmp_path
     lines = log.read_text(encoding="utf-8").splitlines()
     assert [json.loads(line).get("error") for line in lines if json.loads(line).get("outcome") == "error"] == [
         attempt.error]
-    for text in (attempt.error, record["error"], log.read_text(encoding="utf-8"), str(failed), repr(failed),
-                 str(raised.value), repr(raised.value)):
+    # `AllModelsFailed`'s own text names only the task and the pair count, so no redaction miss could show there;
+    # it is not checked (review iter-805 nit 4)
+    for text in (attempt.error, record["error"], log.read_text(encoding="utf-8"), str(raised.value),
+                 repr(raised.value)):
         _assert_clean(text)
 
 
 def test_the_values_are_in_the_base_url_and_the_echo_in_the_stated_forms():
     # so the call above checks what the bullet says: the key in another letter case in the host and percent-encoded
-    # in the path, beside the password and a query value of at least 8 characters
+    # in the path, beside the password and a query value of at least 8 characters; the echo holds the key as written
+    # too
     assert BASE.count("FAKE-KEY-HOST.") == 1 and KEY not in BASE.split("@", 1)[1].split("/", 1)[0]
     assert "/%46ake-Key-Host/" in BASE and "%46ake-Key-Host".replace("%46", "F") == KEY
     assert len(PASSWORD) >= 8 and len(QUERY) >= providers.MIN_QUERY_SECRET_CHARS and BASE.endswith("?token=" + QUERY)
     echo = ECHO.decode("ascii")
     assert "FAKE-KEY-HOST" in echo and "%46AKE-KEY-HOST" in echo and PASSWORD.lower() in echo and QUERY.upper() in echo
-    assert KEY not in echo and PASSWORD not in echo and QUERY not in echo
+    assert echo.count(KEY) == 1 and echo.endswith(" as " + KEY) and PASSWORD not in echo and QUERY not in echo
 
 
 # --- the README's bytes ---------------------------------------------------------------------------------------------
@@ -227,7 +234,7 @@ def test_design_6_ends_with_v1_889_after_v1_883():
                   "logs an attempt `error` that holds none of them in any of those forms, for an opener failure and for "
                   "an HTTP error whose body echoes them",
                   "it leaves out v1.881's one case not covered, a value written as the base URL's port with a leading "
-                  "zero,",
+                  "zero;",  # zero, until v1.890 (row T133), whose letter-case bound follows
                   "No README test caps `## Use it in code`",
                   "which keeps the bytes and the room v1.888's room sentence states (5.2)",
                   "No package module, README transcript or evidence file changes."):
@@ -241,19 +248,25 @@ def test_design_6_ends_with_v1_889_after_v1_883():
     assert design.count("Room, as of v1.888: ") == 1
 
 
-def test_the_changelog_ends_with_v1_889_and_the_status_line_leads_with_it():
+def test_the_changelog_holds_v1_889_before_v1_890_and_its_clause_comes_second():
+    # named test_the_changelog_ends_with_v1_889_and_the_status_line_leads_with_it until v1.890 (row T133), whose
+    # line follows it and whose clause leads; from v1.890 this clause says the password and query values (nit 2)
     changelog = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")
-    last = changelog[-1]
+    last = changelog[-2]  # from v1.890 (row T133)
+    assert changelog[-1].startswith("- v1.890 (2026-12-10): ")
     assert last.startswith("- v1.889 (2026-12-09): docs and tests (6, row DOC79). README's `## Use it in code` gains "
                            "one bullet on the OpenAI-compatible adapter's redaction: ")
     assert last.count(REDACTION_V1_889[2:].rstrip("\n")) == 1
     assert last.endswith("; no package module, README transcript or evidence file changes.")
     assert "bytes" not in last and last.isascii() and len(last.encode("utf-8")) <= 600
     assert sum(line.startswith("- v1.889 ") for line in changelog) == 1
-    assert changelog[-2].startswith("- v1.888 (2026-12-09): ")
+    assert changelog[-3].startswith("- v1.888 (2026-12-09): ")
     status = _design().split("\n")[2]
-    assert status.startswith("Status: v1.889, 2026-12-09 (v1.889, docs and tests: README's `## Use it in code` says "
-                             "the OpenAI-compatible adapter redacts the API key and the base URL's credentials from "
-                             "every `ProviderError` it raises (row DOC79); v1.888, docs and tests: ")
-    assert status.count("; v1.") == 4 and status.isascii() and "(row DEADLINE1c2)" not in status
-    assert status.endswith("public outage replay (row DOC77); earlier versions are in CHANGELOG.md)")
+    assert status.startswith("Status: v1.890, 2026-12-10 (v1.890, ")  # from v1.890 (row T133), whose clause leads
+    assert status.count("(row T133); v1.889, docs and tests: README's `## Use it in code` says the OpenAI-compatible "
+                        "adapter redacts the API key and the base URL's password and query values from every "
+                        "`ProviderError` it raises (row DOC79); v1.888, docs and tests: ") == 1
+    # the base URL's credentials until v1.890: its user name is not redacted as a value (review iter-805 nit 2)
+    assert "credentials" not in status
+    assert status.count("; v1.") == 4 and status.isascii() and "(row DOC77)" not in status
+    assert status.endswith("whole-call `deadline_s` (row DOC78); earlier versions are in CHANGELOG.md)")
