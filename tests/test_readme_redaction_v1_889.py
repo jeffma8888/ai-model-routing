@@ -8,9 +8,10 @@ them. Each name in it is checked against the code here, and a call through `Exec
 opener, logs an attempt `error` that holds none of those values in any of those forms. The bullet is outside `## Running
 it in production`, which keeps v1.888's bytes and room; the README less the bullet is v1.888's byte for byte
 (without_v1_889), and every README transcript keeps its bytes. A docs slice: no package module changes. From
-v1.890 (row T133, review iter-805 nits 3 to 5) the echo holds the key as written too, and the forms checked leave out
-a repeat and a text that holds no adapter message; DESIGN 6's bullet names the letter-case bound
-(tests/test_redaction_case_limit_v1_890.py).
+v1.890 (row T133, review iter-805 nits 3 to 5) the echo holds the key as written too, the forms checked leave out a
+repeat, and the texts checked leave out `AllModelsFailed`'s own (worded so from v1.891, row T134, review iter-806
+nit 2); DESIGN 6's bullet names the letter-case bound (tests/test_redaction_case_limit_v1_890.py and, from v1.891,
+tests/test_redaction_case_limit_v1_891.py).
 """
 
 import dataclasses
@@ -248,25 +249,29 @@ def test_design_6_ends_with_v1_889_after_v1_883():
     assert design.count("Room, as of v1.888: ") == 1
 
 
-def test_the_changelog_holds_v1_889_before_v1_890_and_its_clause_comes_second():
+def test_the_changelog_holds_v1_889_before_v1_890_and_its_clause_comes_third():
+    # named ..._and_its_clause_comes_second until v1.891 (row T134), whose line follows v1.890's and whose clause
+    # leads
     # named test_the_changelog_ends_with_v1_889_and_the_status_line_leads_with_it until v1.890 (row T133), whose
     # line follows it and whose clause leads; from v1.890 this clause says the password and query values (nit 2)
     changelog = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")
-    last = changelog[-2]  # from v1.890 (row T133)
-    assert changelog[-1].startswith("- v1.890 (2026-12-10): ")
+    last = changelog[-3]  # from v1.891 (row T134)
+    assert changelog[-2].startswith("- v1.890 (2026-12-10): ")
+    assert changelog[-1].startswith("- v1.891 (2026-12-10): ")  # from v1.891 (row T134)
     assert last.startswith("- v1.889 (2026-12-09): docs and tests (6, row DOC79). README's `## Use it in code` gains "
                            "one bullet on the OpenAI-compatible adapter's redaction: ")
     assert last.count(REDACTION_V1_889[2:].rstrip("\n")) == 1
     assert last.endswith("; no package module, README transcript or evidence file changes.")
     assert "bytes" not in last and last.isascii() and len(last.encode("utf-8")) <= 600
     assert sum(line.startswith("- v1.889 ") for line in changelog) == 1
-    assert changelog[-3].startswith("- v1.888 (2026-12-09): ")
+    assert changelog[-4].startswith("- v1.888 (2026-12-09): ")
     status = _design().split("\n")[2]
-    assert status.startswith("Status: v1.890, 2026-12-10 (v1.890, ")  # from v1.890 (row T133), whose clause leads
+    assert status.startswith("Status: v1.891, 2026-12-10 (v1.891, ")  # from v1.891 (row T134), whose clause leads
+    assert status.count("(row T134); v1.890, docs and tests: ") == 1  # v1.890's second, this one third
     assert status.count("(row T133); v1.889, docs and tests: README's `## Use it in code` says the OpenAI-compatible "
                         "adapter redacts the API key and the base URL's password and query values from every "
                         "`ProviderError` it raises (row DOC79); v1.888, docs and tests: ") == 1
     # the base URL's credentials until v1.890: its user name is not redacted as a value (review iter-805 nit 2)
     assert "credentials" not in status
-    assert status.count("; v1.") == 4 and status.isascii() and "(row DOC77)" not in status
-    assert status.endswith("whole-call `deadline_s` (row DOC78); earlier versions are in CHANGELOG.md)")
+    assert status.count("; v1.") == 4 and status.isascii() and "(row DOC78)" not in status  # from v1.891
+    assert status.endswith("the deadline record (row T130); earlier versions are in CHANGELOG.md)")  # from v1.891 (row T134)

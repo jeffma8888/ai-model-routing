@@ -227,7 +227,9 @@ def test_outage_py_picks_the_down_model_per_bar_and_flavor():
     assert down[(0.6, "cost_effective")] != down[(0.6, "cost_blind")]
 
 
-def test_the_changelog_holds_v1_886_before_v1_887_and_its_clause_ends_the_status_line():
+def test_the_changelog_holds_v1_886_before_v1_887_and_its_clause_left_the_status_line():
+    # named ..._and_its_clause_ends_the_status_line until v1.891 (row T134), whose line follows v1.890's and whose
+    # clause leads, pushing this one off
     # named ..._and_its_clause_comes_fourth until v1.890 (row T133), whose line follows v1.889's and whose clause
     # leads, pushing v1.885's off
     # named ..._and_its_clause_comes_third until v1.889 (row DOC79), whose line follows v1.888's and whose clause
@@ -237,11 +239,12 @@ def test_the_changelog_holds_v1_886_before_v1_887_and_its_clause_ends_the_status
     # named test_the_changelog_ends_with_v1_886_and_the_status_line_leads_with_it until v1.887 (row T130), whose
     # line follows it and whose clause leads
     changelog = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")
-    last = changelog[-5]  # from v1.890 (row T133)
-    assert changelog[-4].startswith("- v1.887 (2026-12-09): ")
-    assert changelog[-3].startswith("- v1.888 (2026-12-09): ")  # from v1.888 (row T131)
-    assert changelog[-2].startswith("- v1.889 (2026-12-09): ")  # from v1.889 (row DOC79)
-    assert changelog[-1].startswith("- v1.890 (2026-12-10): ")  # from v1.890 (row T133)
+    last = changelog[-6]  # from v1.891 (row T134)
+    assert changelog[-5].startswith("- v1.887 (2026-12-09): ")
+    assert changelog[-4].startswith("- v1.888 (2026-12-09): ")  # from v1.888 (row T131)
+    assert changelog[-3].startswith("- v1.889 (2026-12-09): ")  # from v1.889 (row DOC79)
+    assert changelog[-2].startswith("- v1.890 (2026-12-10): ")  # from v1.890 (row T133)
+    assert changelog[-1].startswith("- v1.891 (2026-12-10): ")  # from v1.891 (row T134)
     assert last.startswith("- v1.886 (2026-12-09): docs and tests (5.2, row DOC78, review iter-799 nit 1). README's "
                            "paragraph on the health rule ends with one sentence on `.call`'s whole-call `deadline_s`")
     assert last.count("naming the entries not started in `.deadline_cut`, logs a deadline record and gives a provider "
@@ -250,13 +253,10 @@ def test_the_changelog_holds_v1_886_before_v1_887_and_its_clause_ends_the_status
     assert last.endswith("; no package module, README transcript or evidence file changes.")
     assert "bytes" not in last and last.isascii() and len(last.encode("utf-8")) <= 600
     assert sum(line.startswith("- v1.886 ") for line in changelog) == 1
-    assert changelog[-6].startswith("- v1.885 (2026-12-09): ")
+    assert changelog[-7].startswith("- v1.885 (2026-12-09): ")
     status = DESIGN.read_text(encoding="utf-8").split("\n")[2]
-    assert status.startswith("Status: v1.890, 2026-12-10 (v1.890, ")  # from v1.890 (row T133), whose clause leads
-    assert status.count("(row T133); v1.889, docs and tests: ") == 1  # v1.889's second
-    assert status.count("(row DOC79); v1.888, docs and tests: ") == 1  # v1.888's third
-    assert status.count("(row T131); v1.887, docs and tests: ") == 1  # v1.887's fourth, this one fifth and last
-    assert status.count("(row T130); v1.886, docs and tests: README's paragraph on the health rule names "
-                        "`.call`'s whole-call `deadline_s` (row DOC78); earlier versions are in CHANGELOG.md)") == 1
-    assert status.count("; v1.") == 4 and status.isascii() and "(row DOC77)" not in status  # from v1.890
-    assert status.endswith("whole-call `deadline_s` (row DOC78); earlier versions are in CHANGELOG.md)")  # from v1.890 (row T133)
+    # from v1.891 (row T134), whose clause leads the line and pushed this one off, so v1.887's ends it
+    assert status.startswith("Status: v1.891, 2026-12-10 (v1.891, ")
+    assert "; v1.886, " not in status and "(row DOC78)" not in status
+    assert status.count("; v1.") == 4 and status.isascii()
+    assert status.endswith("the deadline record (row T130); earlier versions are in CHANGELOG.md)")  # from v1.891 (row T134)

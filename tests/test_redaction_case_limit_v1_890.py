@@ -7,7 +7,9 @@ more than v1.1, v1.880 and v1.881 state; from v1.890, restated in place, it name
 what the README bullet leaves out. The probe here, a call through `Executor.call` under a monitor on a fake opener,
 shows the case, beside the same key echoed in each case that is one character and redacted. v1.889's Status clause
 says the base URL's password and query values, where it said its credentials. A docs slice: no package module or
-README byte changes.
+README byte changes. From v1.891 (row T134, review iter-806 should-fix 1) the restated sentence names a letter whose
+upper case, as `str.upper()` writes it, is more than one character, since U+0130's lower case is two characters
+and it is redacted (tests/test_redaction_case_limit_v1_891.py); the DESIGN pin finds the bullet by its start (nit 3).
 """
 
 import hashlib
@@ -29,12 +31,18 @@ MESSAGES = [{"role": "user", "content": "Judge this fictional answer."}]
 KEY = "Stra\u00dfe-Fake-Key"  # a sharp s, whose upper case is the two letters `SS`
 BASE = "https://host.example.org/v1"
 URL = "https://host.example.org/v1/chat/completions"
+# from v1.891 (row T134, review iter-806 should-fix 1) the bound names a letter whose upper case is longer, where
+# it said a letter whose other case is not one character
 RESTATED = ("The bullet claims no more than v1.1, v1.880 and v1.881 state: it leaves out v1.881's one case not covered, "
             "a value written as the base URL's port with a leading zero; the bound v1.881 sets on `in any letter "
-            "case`, what `re.IGNORECASE` matches and `str.lower()` writes, so a value holding a letter whose other "
-            "case is not one character shows in that case (a key holding a sharp s, U+00DF, shows when a body echoes "
-            "it upper-cased, with `SS`; stated from v1.890, row T133, tests/test_redaction_case_limit_v1_890.py); and "
-            "v1.1's showing of each URL without userinfo, query string or fragment.")
+            "case`, what `re.IGNORECASE` matches and `str.lower()` writes, so a value holding a letter whose upper "
+            "case, as `str.upper()` writes it, is more than one character shows when a body echoes it upper-cased "
+            "(a key holding a sharp s, U+00DF, shows with `SS`, as one holding U+0149 or U+FB01 does, while one "
+            "holding U+0130, whose lower case is two characters, is redacted echoed upper- or lower-cased; stated "
+            "from v1.890, row T133, and worded so from v1.891, row T134, where it said a letter whose other case is "
+            "not one character; tests/test_redaction_case_limit_v1_890.py and "
+            "tests/test_redaction_case_limit_v1_891.py); and v1.1's showing of each URL without userinfo, query "
+            "string or fragment.")
 
 
 @pytest.fixture(autouse=True)
@@ -93,19 +101,24 @@ def test_the_key_in_a_case_of_one_character_per_letter_is_redacted(echoed, tmp_p
 def test_design_6_s_v1_889_bullet_names_the_bound_beside_the_port_case():
     design = DESIGN.read_text(encoding="utf-8")
     six = design.split("\n## 6. Providers (`providers.py`)\n", 1)[1].split("\n## 7. ", 1)[0].rstrip("\n").split("\n")
-    bullet = six[-1]  # restated in place, so v1.890 adds no DESIGN 6 line
-    assert bullet.startswith("- v1.889 README redaction (row DOC79; ") and bullet.count(RESTATED) == 1
+    # restated in place, so v1.890 and v1.891 add no DESIGN 6 line; found by its start, where it read six[-1] until
+    # v1.891 (review iter-806 nit 3)
+    [bullet] = [line for line in six if line.startswith("- v1.889 README redaction (row DOC79; ")]
+    assert bullet.count(RESTATED) == 1
     assert bullet.isascii() and len(bullet.encode("utf-8")) <= 6_000
-    assert not any(line.startswith("- v1.890 ") for line in design.split("\n"))
+    assert not any(line.startswith(("- v1.890 ", "- v1.891 ")) for line in design.split("\n"))
     # the bound is v1.881's own words, and its one stated gap is the port
     assert design.count("with `[redacted]` in any letter case, matched as `re.IGNORECASE` matches it and as "
                         "`str.lower()` writes it") == 1
     assert design.count("Not covered: a value written as the base URL's port with a leading zero") == 1
 
 
-def test_the_changelog_ends_with_v1_890_and_the_status_line_leads_with_it():
+def test_the_changelog_holds_v1_890_before_v1_891_and_its_clause_comes_second():
+    # named test_the_changelog_ends_with_v1_890_and_the_status_line_leads_with_it until v1.891 (row T134), whose
+    # line follows it and whose clause leads
     changelog = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")
-    last = changelog[-1]
+    last = changelog[-2]  # from v1.891 (row T134)
+    assert changelog[-1].startswith("- v1.891 (2026-12-10): ")
     assert last.startswith("- v1.890 (2026-12-10): docs and tests (6, row T133, review iter-805 should-fix 1 and nits 2 "
                            "to 5). DESIGN 6's v1.889 bullet, restated in place, names among what README's redaction "
                            "bullet leaves out v1.881's bound on `in any letter case`")
@@ -114,13 +127,13 @@ def test_the_changelog_ends_with_v1_890_and_the_status_line_leads_with_it():
     assert last.endswith("; no package module, README byte or evidence file changes.")
     assert "bytes" not in last and last.isascii() and len(last.encode("utf-8")) <= 600
     assert sum(line.startswith("- v1.890 ") for line in changelog) == 1
-    assert changelog[-2].startswith("- v1.889 (2026-12-09): ")
+    assert changelog[-3].startswith("- v1.889 (2026-12-09): ")
     status = DESIGN.read_text(encoding="utf-8").split("\n")[2]
-    assert status.startswith("Status: v1.890, 2026-12-10 (v1.890, docs and tests: DESIGN 6's v1.889 bullet names the "
-                             "letter-case limit the README redaction bullet leaves out (row T133); v1.889, docs and "
-                             "tests: ")
-    assert status.count("; v1.") == 4 and status.isascii() and "(row DOC77)" not in status
-    assert status.endswith("names `.call`'s whole-call `deadline_s` (row DOC78); earlier versions are in CHANGELOG.md)")
+    assert status.startswith("Status: v1.891, 2026-12-10 (v1.891, ")  # from v1.891 (row T134), whose clause leads
+    assert status.count("(row T134); v1.890, docs and tests: DESIGN 6's v1.889 bullet names the letter-case limit the "
+                        "README redaction bullet leaves out (row T133); v1.889, docs and tests: ") == 1
+    assert status.count("; v1.") == 4 and status.isascii() and "(row DOC78)" not in status  # from v1.891
+    assert status.endswith("the deadline record (row T130); earlier versions are in CHANGELOG.md)")  # from v1.891 (row T134)
 
 
 def test_the_readme_keeps_v1_889_s_bytes():

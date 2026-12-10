@@ -202,6 +202,7 @@ def test_design_5_2_states_v1_885_after_v1_875():
 
 
 def test_the_changelog_holds_v1_885_before_v1_886_and_its_clause_left_the_status_line():
+    # every line here one further from the end from v1.891 (row T134), whose line follows v1.890's
     # named ..._and_its_clause_ends_the_status_line until v1.890 (row T133), whose line follows v1.889's and whose
     # clause leads, pushing this one off
     # named ..._and_its_clause_comes_fourth until v1.889 (row DOC79), whose line follows v1.888's and whose clause
@@ -211,11 +212,12 @@ def test_the_changelog_holds_v1_885_before_v1_886_and_its_clause_left_the_status
     # named test_the_changelog_ends_with_v1_885_and_the_status_line_leads_with_it until v1.887 (row T130), stale
     # since v1.886 (row DOC78), whose line follows it and whose clause leads (review iter-801 nit 1)
     changelog = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")
-    last = changelog[-6]  # from v1.890 (row T133)
-    assert changelog[-5].startswith("- v1.886 (2026-12-09): ") and changelog[-4].startswith("- v1.887 ")
-    assert changelog[-3].startswith("- v1.888 (2026-12-09): ")  # from v1.888 (row T131)
-    assert changelog[-2].startswith("- v1.889 (2026-12-09): ")  # from v1.889 (row DOC79)
-    assert changelog[-1].startswith("- v1.890 (2026-12-10): ")  # from v1.890 (row T133)
+    last = changelog[-7]  # from v1.891 (row T134)
+    assert changelog[-6].startswith("- v1.886 (2026-12-09): ") and changelog[-5].startswith("- v1.887 ")
+    assert changelog[-4].startswith("- v1.888 (2026-12-09): ")  # from v1.888 (row T131)
+    assert changelog[-3].startswith("- v1.889 (2026-12-09): ")  # from v1.889 (row DOC79)
+    assert changelog[-2].startswith("- v1.890 (2026-12-10): ")  # from v1.890 (row T133)
+    assert changelog[-1].startswith("- v1.891 (2026-12-10): ")  # from v1.891 (row T134)
     assert last.startswith("- v1.885 (2026-12-09): docs and tests (5.2, row DOC77). README's paragraph on the health "
                            "rule ends with one sentence that links the outage section of RouterBench's RESULTS.md")
     assert last.count("at seed 0 and bar 0.8 `cost_effective`") == 1
@@ -223,10 +225,11 @@ def test_the_changelog_holds_v1_885_before_v1_886_and_its_clause_left_the_status
     assert last.endswith("; no package module, README transcript or evidence file changes.")
     assert "bytes" not in last and last.isascii() and len(last.encode("utf-8")) <= 600
     assert sum(line.startswith("- v1.885 ") for line in changelog) == 1
-    assert changelog[-7].startswith("- v1.884 (2026-12-09): ")
+    assert changelog[-8].startswith("- v1.884 (2026-12-09): ")
     status = DESIGN.read_text(encoding="utf-8").split("\n")[2]
-    # from v1.890 (row T133), whose clause leads the line and pushed this one off, so v1.886's ends it
-    assert status.startswith("Status: v1.890, 2026-12-10 (v1.890, ")
+    # from v1.891 (row T134), whose clause leads the line; v1.890's pushed this one off, and from v1.891 v1.887's
+    # ends it
+    assert status.startswith("Status: v1.891, 2026-12-10 (v1.891, ")
     assert "; v1.885, " not in status and "(row DOC77)" not in status
     assert status.count("; v1.") == 4 and status.isascii()
-    assert status.endswith("whole-call `deadline_s` (row DOC78); earlier versions are in CHANGELOG.md)")  # from v1.890 (row T133)
+    assert status.endswith("the deadline record (row T130); earlier versions are in CHANGELOG.md)")  # from v1.891 (row T134)

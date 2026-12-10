@@ -238,15 +238,18 @@ def test_design_5_2_states_v1_888_after_v1_887_and_restates_the_room():
     assert b869.count("Room, as of v1.888: ") == 1
 
 
-def test_the_changelog_holds_v1_888_before_v1_889_and_its_clause_comes_third():
+def test_the_changelog_holds_v1_888_before_v1_889_and_its_clause_comes_fourth():
+    # named ..._and_its_clause_comes_third until v1.891 (row T134), whose line follows v1.890's and whose clause
+    # leads
     # named ..._and_its_clause_comes_second until v1.890 (row T133), whose line follows v1.889's and whose clause
     # leads
     # named test_the_changelog_ends_with_v1_888_and_the_status_line_leads_with_it until v1.889 (row DOC79), whose
     # line follows it and whose clause leads
     changelog = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")
-    last = changelog[-3]  # from v1.890 (row T133)
-    assert changelog[-2].startswith("- v1.889 (2026-12-09): ")
-    assert changelog[-1].startswith("- v1.890 (2026-12-10): ")  # from v1.890 (row T133)
+    last = changelog[-4]  # from v1.891 (row T134)
+    assert changelog[-3].startswith("- v1.889 (2026-12-09): ")
+    assert changelog[-2].startswith("- v1.890 (2026-12-10): ")  # from v1.890 (row T133)
+    assert changelog[-1].startswith("- v1.891 (2026-12-10): ")  # from v1.891 (row T134)
     assert last.startswith("- v1.888 (2026-12-09): docs and tests (5.2, row T131, review iter-801 should-fix 2 and "
                            "iter-802 nits 1 to 4). README's sentence on `.call`'s whole-call `deadline_s` says the "
                            "deadline stops no route entry started")
@@ -254,12 +257,13 @@ def test_the_changelog_holds_v1_888_before_v1_889_and_its_clause_comes_third():
     assert last.endswith("; no package module, README transcript or evidence file changes.")
     assert "bytes" not in last and last.isascii() and len(last.encode("utf-8")) <= 600
     assert sum(line.startswith("- v1.888 ") for line in changelog) == 1
-    assert changelog[-4].startswith("- v1.887 (2026-12-09): ")
+    assert changelog[-5].startswith("- v1.887 (2026-12-09): ")
     status = _design().split("\n")[2]
-    assert status.startswith("Status: v1.890, 2026-12-10 (v1.890, ")  # from v1.890 (row T133), whose clause leads
-    assert status.count("(row T133); v1.889, docs and tests: ") == 1  # v1.889's second, this one third
+    assert status.startswith("Status: v1.891, 2026-12-10 (v1.891, ")  # from v1.891 (row T134), whose clause leads
+    assert status.count("(row T134); v1.890, docs and tests: ") == 1  # v1.890's second
+    assert status.count("(row T133); v1.889, docs and tests: ") == 1  # v1.889's third, this one fourth
     assert status.count("(row DOC79); v1.888, docs and tests: README's sentence on `.call`'s whole-call "
                         "`deadline_s` says the deadline stops no route entry started (row T131); v1.887, docs and "
                         "tests: ") == 1
-    assert status.count("; v1.") == 4 and status.isascii() and "(row DOC77)" not in status  # from v1.890
-    assert status.endswith("whole-call `deadline_s` (row DOC78); earlier versions are in CHANGELOG.md)")  # from v1.890 (row T133)
+    assert status.count("; v1.") == 4 and status.isascii() and "(row DOC78)" not in status  # from v1.891
+    assert status.endswith("the deadline record (row T130); earlier versions are in CHANGELOG.md)")  # from v1.891 (row T134)
