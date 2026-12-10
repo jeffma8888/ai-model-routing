@@ -1,0 +1,168 @@
+"""DESIGN 10 v1.894 (row DEADLINE4): `model-routing report` prints the calls a whole-call deadline cut, per task.
+
+From v1.892 `report(records, ..., deadline_cut=True)` counts them (8.3 v1.892), but the CLI's `report` still dropped
+deadline records, so a team that reads its log with no Python saw nothing of them. From v1.894 the text table is
+followed, when the logs hold a deadline record whose `deadline_event` is `cut`, by one `deadline_cut_calls by task:`
+line, after v1.815's `rate_limited_calls by task:` line when both print. A log with no such record prints v1.893's
+bytes, and `--json`, `--opportunities` and `--delegation` print no such line. Committed ahead of the code (v1.894 red
+commit): every test below that reads the line fails on v1.893.
+"""
+
+import hashlib
+
+import pytest
+
+from model_routing import RateLimited
+from test_deadline_records import marks
+from test_executor_deadline import Ticking
+from test_executor_deadline_raises import _limited
+from test_executor_health import MESSAGES
+from test_report_deadline_cut import CHANGELOG, DESIGN, NO_DASH, clean, cli, executor_log, write
+from test_report_rate_limited import EXTRAS, resolved
+
+LINE = "deadline_cut_calls by task: o 1\n"
+BULLET_10 = "  - v1.894 the calls a whole-call deadline cut (row DEADLINE4, 8.3 v1.892): "
+
+
+def limited_log():
+    """One call of task o: f/a errors, f/b is refused by the limiter and the deadline cuts f/c (8.3 v1.892's test)."""
+    executor, provider, log, _ = _limited(Ticking())
+    with pytest.raises(RateLimited):
+        executor.call("o", MESSAGES, deadline_s=4.5)
+    return log.records
+
+
+@pytest.mark.parametrize("extra", EXTRAS)
+def test_the_line_follows_the_table_with_each_option(tmp_path, extra):
+    records = executor_log()
+    argv = resolved(extra, tmp_path)
+    code, out, err = cli(["report", "--log", write(tmp_path / "mixed.jsonl", records)] + argv)
+    plain = cli(["report", "--log", write(tmp_path / "clean.jsonl", clean(records))] + argv)
+    assert (code, err) == (0, "") and plain[0] == 0 and plain[2] == ""
+    assert out == plain[1] + LINE and "deadline" not in plain[1]
+
+
+def test_the_line_names_each_task_once_in_sorted_order(tmp_path):
+    code, out, err = cli(["report", "--log", write(tmp_path / "marks.jsonl", marks([]))])
+    assert (code, err) == (0, "")
+    assert out.splitlines()[-1] == "deadline_cut_calls by task: other 1, t 2"
+    assert out.count("deadline_cut_calls") == 1
+
+
+def test_two_logs_are_counted_together(tmp_path):
+    records = executor_log()
+    first, second = write(tmp_path / "one.jsonl", records[:2]), write(tmp_path / "two.jsonl", records[2:])
+    code, out, err = cli(["report", "--log", first, "--log", second])
+    assert (code, err) == (0, "") and out.endswith("\n" + LINE)
+
+
+def test_the_line_comes_after_the_rate_limited_line_and_a_call_is_on_both(tmp_path):
+    records = limited_log()
+    assert [r.get("throttle_event") or r.get("deadline_event") or r["model"] for r in records] == [
+        "f/a", "refused", "cut"]
+    neither = [rec for rec in records if "throttle_event" not in rec and "deadline_event" not in rec]
+    for extra in ([], ["--by", "task"]):
+        code, out, err = cli(["report", "--log", write(tmp_path / "both.jsonl", records)] + extra)
+        plain = cli(["report", "--log", write(tmp_path / "neither.jsonl", neither)] + extra)
+        assert (code, err) == (0, "") and plain[0] == 0
+        assert out == plain[1] + "rate_limited_calls by task: o 1\n" + LINE
+    throttle_only = [rec for rec in records if "deadline_event" not in rec]
+    code, out, err = cli(["report", "--log", write(tmp_path / "throttle.jsonl", throttle_only)])
+    assert out.endswith("\nrate_limited_calls by task: o 1\n") and "deadline" not in out
+
+
+def test_another_deadline_event_prints_no_line(tmp_path):
+    records = [dict(rec, deadline_event="lifted") if "deadline_event" in rec else rec for rec in executor_log()]
+    found = cli(["report", "--log", write(tmp_path / "other.jsonl", records)])
+    assert found == cli(["report", "--log", write(tmp_path / "clean.jsonl", clean(records))])
+    assert found[0] == 0 and "deadline" not in found[1]
+
+
+@pytest.mark.parametrize("extra", [["--json"], ["--by", "task", "--json"], ["--opportunities"],
+                                   ["--opportunities", "--json"], ["--delegation"]])
+def test_json_opportunities_and_delegation_print_no_line(tmp_path, extra):
+    records = executor_log()
+    mixed_out = cli(["report", "--log", write(tmp_path / "mixed.jsonl", records)] + extra)
+    plain_out = cli(["report", "--log", write(tmp_path / "clean.jsonl", clean(records))] + extra)
+    assert mixed_out == plain_out and mixed_out[0] == 0 and "deadline_cut_calls" not in mixed_out[1]
+
+
+# sha256 of f"{code}\n{stdout}\n{stderr}" for each run below, `cli` on the executor log with its deadline record
+# dropped (`clean`), computed with the v1.893 package (f4eaa1e) before v1.894 changed the CLI
+V1_893 = [
+    ([], "47b0a9ff3a5b11f76645d563dcc4adbd722ca6d0e00b947ec15821d1fbf0c37c"),
+    (["--json"], "947246266a5bfd87552f099006318b4ec519b13a86c9c9b420c713de0f877445"),
+    (["--by", "task"], "0d5d13e0bc68c75ff47e88406628cad1d59022d323fbc2b07a9b2c982cefb5bd"),
+    (["--by", "flavor"], "34061238a2ccac448126146edb8a635f50cc81ebff7da97dbc21be0b984eee40"),
+    (["--by", "task", "--cache", "--shadow", "--anomalies"],
+     "0b6f5b95ff376e35e14d4d21ae8a2109b4f73487a67080701e84d631a7d87733"),
+    (["--by", "family"], "e617033257ffaed0a6d61f068ba533bc3d4fa4acce508d69400c6133c3b254b5"),
+    (["--opportunities"], "92bc8837323c30cf1c7ed2e2679f0f29327d0e7a10c24e0c54b00ed2aa3f037d"),
+    (["--delegation"], "28a497d99511cdf8d64d828fb02bc9c612a9d55cd20cc6e85179303e9c01120e"),
+]
+
+
+@pytest.mark.parametrize("extra, digest", V1_893)
+def test_a_log_without_deadline_records_keeps_its_v1_893_bytes(tmp_path, extra, digest):
+    code, out, err = cli(["report", "--log", write(tmp_path / "clean.jsonl", clean(executor_log()))] + extra)
+    assert hashlib.sha256(f"{code}\n{out}\n{err}".encode()).hexdigest() == digest
+    assert "deadline_cut_calls" not in out
+
+
+# --- the docs ------------------------------------------------------------------------------------------------------
+
+def test_10_states_the_line_after_v1_815_s_sub_bullet():
+    design = DESIGN.read_text(encoding="utf-8")
+    ten = design[design.index("## 10. "):design.index("## 11. ")]
+    lines = ten.split("\n")
+    [line] = [x for x in lines if x.startswith(BULLET_10)]
+    at = lines.index(line)
+    assert lines[at - 1].startswith("  - v1.815 the calls the rate limiter ended (row BUDGET4, part BUDGET4c, ")
+    assert lines[at + 1].startswith("- v1.612 `pairs --log PATH --out FILE ")
+    for clause in ("deadline record whose `deadline_event` is `cut` (8.1 v1.878), the text table is followed by one "
+                   "line",
+                   "`deadline_cut_calls by task: <task> <n>, <task> <n>`, each task with such a record once, in "
+                   "sorted order, `<n>` its `deadline_cut_calls` in `report(records, by=\"task\", deadline_cut=True)`",
+                   "When v1.815's `rate_limited_calls by task:` line prints too, this line comes right after it",
+                   "Logs holding no such record print v1.893's bytes, so every README transcript is unchanged",
+                   "`--json`, `--opportunities` and `--delegation` print no such line",
+                   "no option is added",
+                   "Tests (tests/test_report_deadline_cut_line.py)"):
+        assert line.count(clause) == 1, clause
+    assert design.count(BULLET_10) == 1
+    assert "- `report --log PATH [--by KEY] [--json] [--audits PATH] [--cache] [--shadow] [--anomalies] " \
+           "[--current-prices REGISTRY]`\n" in design  # the synopsis keeps its options
+    assert line.isascii() and not any(d in line for d in NO_DASH)
+
+
+def test_8_3_v1_892_s_tests_and_limits_point_to_v1_894():
+    design = DESIGN.read_text(encoding="utf-8")
+    eight3 = design[design.index("### 8.3 "):design.index("## 9. ")]
+    lines = eight3.split("\n")
+    [tests] = [x for x in lines if x.startswith("  - Tests (tests/test_report_deadline_cut.py): ")]
+    assert tests.count("a record that comes twice and a `call_id` that is a JSON array or object (the object named at "
+                       "v1.894, review iter-809 nit 3); the key's place") == 1
+    assert tests.count("to the v1.891 package's (from v1.894 a text table's output is that output followed by a "
+                       "`deadline_cut_calls by task:` line, 10 v1.894; pointer added at v1.894, row DEADLINE4); and "
+                       "the spec, CHANGELOG and Status lines.") == 1
+    [limits] = [x for x in lines if x.startswith("  - Not in this version: a line in the CLI's `report` output, ")]
+    assert limits.count("so it prints v1.891's bytes for every log (from v1.894 a text table is followed by a "
+                        "`deadline_cut_calls by task:` line, 10 v1.894; pointer added at v1.894, row DEADLINE4); a "
+                        "count per entry cut") == 1
+    assert tests.isascii() and limits.isascii()
+
+
+def test_the_changelog_ends_with_v1_894_and_the_status_line_leads_with_it():
+    changelog = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")
+    last = changelog[-1]
+    assert last.startswith("- v1.894 (2026-12-10): spec, code and tests (8.3, 10, row DEADLINE4, review iter-809 nit "
+                           "3). `model-routing report` follows its text table")
+    assert last.count("after v1.815's `rate_limited_calls by task:` line when both print") == 1
+    assert last.isascii() and len(last.encode("utf-8")) <= 600 and not any(d in last for d in NO_DASH)
+    assert sum(line.startswith("- v1.894 ") for line in changelog) == 1
+    assert changelog[-2].startswith("- v1.893 (2026-12-10): ")
+    status = DESIGN.read_text(encoding="utf-8").split("\n")[2]
+    assert status.startswith("Status: v1.894, 2026-12-10 (v1.894, spec, code and tests: `model-routing report` prints "
+                             "the calls a whole-call deadline cut, per task, after its table (row DEADLINE4); v1.893, ")
+    assert status.count("; v1.") == 4 and status.isascii() and "(row DOC79)" not in status
+    assert status.endswith("the README redaction bullet leaves out (row T133); earlier versions are in CHANGELOG.md)")

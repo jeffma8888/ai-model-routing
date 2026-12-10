@@ -113,7 +113,9 @@ def test_design_6_s_v1_889_bullet_names_the_bound_beside_the_port_case():
     assert design.count("Not covered: a value written as the base URL's port with a leading zero") == 1
 
 
-def test_the_changelog_holds_v1_890_before_v1_891_and_its_clause_comes_fourth():
+def test_the_changelog_holds_v1_890_before_v1_891_and_its_clause_ends_the_status_line():
+    # named ..._and_its_clause_comes_fourth until v1.894 (row DEADLINE4), whose line follows v1.893's and whose
+    # clause leads, pushing v1.889's off
     # named ..._and_its_clause_comes_third until v1.893 (row DEADLINE3), whose line follows v1.892's and whose
     # clause leads
     # named ..._and_its_clause_comes_second until v1.892 (row DEADLINE2), whose line follows v1.891's and whose
@@ -121,10 +123,11 @@ def test_the_changelog_holds_v1_890_before_v1_891_and_its_clause_comes_fourth():
     # named test_the_changelog_ends_with_v1_890_and_the_status_line_leads_with_it until v1.891 (row T134), whose
     # line follows it and whose clause leads
     changelog = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")
-    last = changelog[-4]  # from v1.893 (row DEADLINE3)
-    assert changelog[-3].startswith("- v1.891 (2026-12-10): ")
-    assert changelog[-2].startswith("- v1.892 (2026-12-10): ")  # from v1.892 (row DEADLINE2)
-    assert changelog[-1].startswith("- v1.893 (2026-12-10): ")  # from v1.893 (row DEADLINE3)
+    last = changelog[-5]  # from v1.894 (row DEADLINE4)
+    assert changelog[-4].startswith("- v1.891 (2026-12-10): ")
+    assert changelog[-3].startswith("- v1.892 (2026-12-10): ")  # from v1.892 (row DEADLINE2)
+    assert changelog[-2].startswith("- v1.893 (2026-12-10): ")  # from v1.893 (row DEADLINE3)
+    assert changelog[-1].startswith("- v1.894 (2026-12-10): ")  # from v1.894 (row DEADLINE4)
     assert last.startswith("- v1.890 (2026-12-10): docs and tests (6, row T133, review iter-805 should-fix 1 and nits 2 "
                            "to 5). DESIGN 6's v1.889 bullet, restated in place, names among what README's redaction "
                            "bullet leaves out v1.881's bound on `in any letter case`")
@@ -133,15 +136,16 @@ def test_the_changelog_holds_v1_890_before_v1_891_and_its_clause_comes_fourth():
     assert last.endswith("; no package module, README byte or evidence file changes.")
     assert "bytes" not in last and last.isascii() and len(last.encode("utf-8")) <= 600
     assert sum(line.startswith("- v1.890 ") for line in changelog) == 1
-    assert changelog[-5].startswith("- v1.889 (2026-12-09): ")
+    assert changelog[-6].startswith("- v1.889 (2026-12-09): ")
     status = DESIGN.read_text(encoding="utf-8").split("\n")[2]
-    assert status.startswith("Status: v1.893, 2026-12-10 (v1.893, ")  # from v1.893 (row DEADLINE3), whose clause leads
-    assert status.count("(row DEADLINE3); v1.892, spec, code and tests: ") == 1  # v1.892's second
-    assert status.count("(row DEADLINE2); v1.891, docs and tests: ") == 1  # v1.891's third, this one fourth
+    assert status.startswith("Status: v1.894, 2026-12-10 (v1.894, ")  # from v1.894 (row DEADLINE4), whose clause leads
+    assert status.count("(row DEADLINE4); v1.893, spec, code and tests: ") == 1  # v1.893's second
+    assert status.count("(row DEADLINE3); v1.892, spec, code and tests: ") == 1  # v1.892's third
+    assert status.count("(row DEADLINE2); v1.891, docs and tests: ") == 1  # v1.891's fourth, this one fifth and last
     assert status.count("(row T134); v1.890, docs and tests: DESIGN 6's v1.889 bullet names the letter-case limit the "
-                        "README redaction bullet leaves out (row T133); v1.889, docs and tests: ") == 1
-    assert status.count("; v1.") == 4 and status.isascii() and "(row T131)" not in status  # from v1.893
-    assert status.endswith("`ProviderError` it raises (row DOC79); earlier versions are in CHANGELOG.md)")  # from v1.893 (row DEADLINE3)
+                        "README redaction bullet leaves out (row T133); earlier versions are in CHANGELOG.md)") == 1
+    assert status.count("; v1.") == 4 and status.isascii() and "(row DOC79)" not in status  # from v1.894
+    assert status.endswith("leaves out (row T133); earlier versions are in CHANGELOG.md)")  # from v1.894 (row DEADLINE4)
 
 
 def test_the_readme_keeps_v1_889_s_bytes():

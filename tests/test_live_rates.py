@@ -263,11 +263,11 @@ def test_the_changelog_holds_v1_785_and_its_clause_left_the_status_line():
     # named test_the_changelog_ends_with_v1_785_and_the_status_line_leads_with_it until v1.786 (row BUDGET2a), and
     # test_the_changelog_holds_v1_785_and_the_status_line_holds_it_second until v1.790 (row T83)
     changelog = CHANGELOG.read_text(encoding="utf-8").splitlines()
-    assert changelog[-109].startswith("- v1.785 (2026-12-03): spec, code and tests (5.2, 7, row BATCH1f). ")
-    assert changelog[-109].isascii() and len(changelog[-109].encode("utf-8")) <= 600
+    assert changelog[-110].startswith("- v1.785 (2026-12-03): spec, code and tests (5.2, 7, row BATCH1f). ")
+    assert changelog[-110].isascii() and len(changelog[-110].encode("utf-8")) <= 600
     assert sum(line.startswith("- v1.785 ") for line in changelog) == 1
     status = DESIGN.read_text(encoding="utf-8").splitlines()[2]
-    assert status.startswith("Status: v1.893, 2026-12-10 (v1.893, ")  # the newest version leads (each version moves this pin)
+    assert status.startswith("Status: v1.894, 2026-12-10 (v1.894, ")  # the newest version leads (each version moves this pin)
     assert "; v1.785, " not in status and "(row BATCH1f)" not in status  # v1.785's clause left the line at v1.790 (row T83)
     assert "; v1.784, " not in status and "(row BATCH1j)" not in status  # v1.784's clause left the line at v1.789 (row BUDGET2b)
-    assert status.endswith("(row DOC79); earlier versions are in CHANGELOG.md)")
+    assert status.endswith("(row T133); earlier versions are in CHANGELOG.md)")

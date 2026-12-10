@@ -260,7 +260,7 @@ def test_the_docstring_states_the_count():
         assert doc.count(words) == 1, words
 
 
-# --- the CLI's `report` is unchanged -------------------------------------------------------------------------------
+# --- the CLI's `report`: v1.891's bytes, and from v1.894 (row DEADLINE4) a text table's line after them ------------
 
 def cli(argv):
     out, err = io.StringIO(), io.StringIO()
@@ -291,12 +291,17 @@ V1_891 = [
 
 
 @pytest.mark.parametrize("extra, digest", V1_891)
-def test_the_cli_report_prints_v1_891_s_bytes_on_a_log_with_a_deadline_record(tmp_path, extra, digest):
+def test_the_cli_report_prints_v1_891_s_bytes_on_a_log_with_a_deadline_record_then_v1_894_s_line(tmp_path, extra,
+                                                                                                    digest):
+    # named test_the_cli_report_prints_v1_891_s_bytes_on_a_log_with_a_deadline_record until v1.894 (row DEADLINE4),
+    # whose line follows a text table: the output without the deadline record keeps the v1.891 digest
     records = executor_log()
     found = cli(["report", "--log", write(tmp_path / "mixed.jsonl", records)] + extra)
-    assert found == cli(["report", "--log", write(tmp_path / "clean.jsonl", clean(records))] + extra)
-    assert found[0] == 0 and found[2] == "" and "deadline" not in found[1]
-    assert hashlib.sha256(f"{found[0]}\n{found[1]}\n{found[2]}".encode()).hexdigest() == digest
+    plain = cli(["report", "--log", write(tmp_path / "clean.jsonl", clean(records))] + extra)
+    text = not {"--json", "--opportunities", "--delegation"} & set(extra)
+    assert found == (plain[0], plain[1] + ("deadline_cut_calls by task: o 1\n" if text else ""), plain[2])
+    assert plain[0] == 0 and plain[2] == "" and "deadline" not in plain[1]
+    assert hashlib.sha256(f"{plain[0]}\n{plain[1]}\n{plain[2]}".encode()).hexdigest() == digest
 
 
 # --- the docs ------------------------------------------------------------------------------------------------------
@@ -350,12 +355,15 @@ def test_7_and_8_1_v1_878_point_to_the_count():
     assert limits.isascii() and bullet.isascii()
 
 
-def test_the_changelog_holds_v1_892_before_v1_893_and_its_clause_comes_second():
+def test_the_changelog_holds_v1_892_before_v1_893_and_its_clause_comes_third():
+    # named ..._and_its_clause_comes_second until v1.894 (row DEADLINE4), whose line follows v1.893's and whose
+    # clause leads
     # named test_the_changelog_ends_with_v1_892_and_the_status_line_leads_with_it until v1.893 (row DEADLINE3),
     # whose line follows it and whose clause leads
     changelog = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")
-    last = changelog[-2]  # from v1.893 (row DEADLINE3)
-    assert changelog[-1].startswith("- v1.893 (2026-12-10): ")  # from v1.893 (row DEADLINE3)
+    last = changelog[-3]  # from v1.894 (row DEADLINE4)
+    assert changelog[-2].startswith("- v1.893 (2026-12-10): ")  # from v1.893 (row DEADLINE3)
+    assert changelog[-1].startswith("- v1.894 (2026-12-10): ")  # from v1.894 (row DEADLINE4)
     assert last.startswith("- v1.892 (2026-12-10): spec, code and tests (7, 8.1, 8.3, row DEADLINE2). "
                            "`report(..., deadline_cut=True)` gives each row `deadline_cut_calls`, the distinct calls "
                            "among its deadline records (8.1 v1.878)")
@@ -364,11 +372,11 @@ def test_the_changelog_holds_v1_892_before_v1_893_and_its_clause_comes_second():
                          "decision, record, README transcript and evidence file.")
     assert last.isascii() and len(last.encode("utf-8")) <= 600 and not any(d in last for d in NO_DASH)
     assert sum(line.startswith("- v1.892 ") for line in changelog) == 1
-    assert changelog[-3].startswith("- v1.891 (2026-12-10): ")
+    assert changelog[-4].startswith("- v1.891 (2026-12-10): ")
     status = DESIGN.read_text(encoding="utf-8").split("\n")[2]
-    assert status.startswith("Status: v1.893, 2026-12-10 (v1.893, ")  # from v1.893 (row DEADLINE3), whose clause leads
+    assert status.startswith("Status: v1.894, 2026-12-10 (v1.894, ")  # from v1.894 (row DEADLINE4), whose clause leads
+    assert status.count("(row DEADLINE4); v1.893, spec, code and tests: ") == 1  # v1.893's second
     assert status.count("(row DEADLINE3); v1.892, spec, code and tests: `report` with `deadline_cut=True` counts "
-                        "the calls a whole-call deadline cut (row DEADLINE2); v1.891, ") == 1  # this one second
-    assert status.count("; v1.") == 4 and status.isascii() and "(row T131)" not in status  # from v1.893
-    # from v1.893 (row DEADLINE3)
-    assert status.endswith("`ProviderError` it raises (row DOC79); earlier versions are in CHANGELOG.md)")
+                        "the calls a whole-call deadline cut (row DEADLINE2); v1.891, ") == 1  # this one third
+    assert status.count("; v1.") == 4 and status.isascii() and "(row DOC79)" not in status  # from v1.894
+    assert status.endswith("leaves out (row T133); earlier versions are in CHANGELOG.md)")  # from v1.894 (row DEADLINE4)

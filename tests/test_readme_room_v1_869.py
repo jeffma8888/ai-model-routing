@@ -201,7 +201,7 @@ def test_the_changelog_holds_v1_869_and_its_clause_left_the_status_line():
     # 1): v1.870 (row DOC73), v1.871 (row HEALTH2) and v1.872 (row DOC76) each put a line after its line and a clause
     # before its clause
     changelog = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")
-    last = changelog[-25]  # from v1.870 (row DOC73) to v1.874 (row T126), whose lines follow it
+    last = changelog[-26]  # from v1.870 (row DOC73) to v1.874 (row T126), whose lines follow it
     assert last.startswith("- v1.869 (2026-12-08): docs and tests (5.2, row DOC72). For room, five paragraphs of "
                            "README's `## Running it in production` drop clauses that DESIGN 4.7, 5.2, 6, 7, 8.3 and 10 "
                            "state")
@@ -211,9 +211,9 @@ def test_the_changelog_holds_v1_869_and_its_clause_left_the_status_line():
     status = next(line for line in DESIGN.read_text(encoding="utf-8").splitlines() if line.startswith("Status: "))
     # v1.874's clause (row T126) leads, then v1.873's (row BUDGET7a), v1.872's (row DOC76), v1.871's (row HEALTH2) and
     # v1.870's (row DOC73), which ends the line, so v1.869's is gone
-    assert status.startswith("Status: v1.893, 2026-12-10 (v1.893, ")
+    assert status.startswith("Status: v1.894, 2026-12-10 (v1.894, ")
     assert "; v1.869, " not in status and "(row DOC72)" not in status
-    assert status.endswith("raises (row DOC79); earlier versions are in CHANGELOG.md)")
+    assert status.endswith("out (row T133); earlier versions are in CHANGELOG.md)")
     assert status.count("; v1.") == 4 and status.isascii()
 
 
