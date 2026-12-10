@@ -276,10 +276,11 @@ def test_design_7_ends_with_the_v1_893_bullet_its_limits_and_its_tests():
         assert line.isascii() and not any(d in line for d in NO_DASH)
 
 
-def test_the_four_no_deadline_statements_point_to_v1_893():
+def test_the_five_statements_of_a_call_alone_point_to_v1_893():
+    # 8.1 v1.878's "written only by `.call`" from review iter-811 must-fix 1
     text = DESIGN.read_text(encoding="utf-8")
     pointer = "; pointer added at v1.893, row DEADLINE3)"
-    assert text.count(pointer) == 4
+    assert text.count(pointer) == 5
     for words in ("take no deadline in this version (from v1.893 a `.call_delegated` hand-off given no `harness` "
                   "takes one, v1.893" + pointer + ";",
                   "since they take no deadline (v1.876; from v1.893 a `.call_delegated` hand-off given no `harness` "
@@ -287,15 +288,17 @@ def test_the_four_no_deadline_statements_point_to_v1_893():
                   "the other call methods write none (from v1.893 a `.call_delegated` hand-off given no `harness` "
                   "writes one, v1.893" + pointer + ", and",
                   "pass none, since they take no deadline (from v1.893 a `.call_delegated` hand-off given no "
-                  "`harness` passes it, v1.893" + pointer + "."):
+                  "`harness` passes it, v1.893" + pointer + ".",
+                  "written only by `.call` under a monitor (from v1.893 also by a `.call_delegated` hand-off given "
+                  "no `harness`, 7 v1.893" + pointer + ", once for each call"):
         assert text.count(words) == 1, words
 
 
 def test_the_changelog_ends_with_v1_893_and_the_status_line_leads_with_it():
     changelog = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")
     last = changelog[-1]
-    assert last.startswith("- v1.893 (2026-12-10): spec, code and tests (7, row DEADLINE3). `.call_delegated` takes "
-                           "a keyword-only `deadline_s`, checked as `.call`'s is")
+    assert last.startswith("- v1.893 (2026-12-10): spec, code and tests (7, 8.1, row DEADLINE3). `.call_delegated` "
+                           "takes a keyword-only `deadline_s`, checked as `.call`'s is")
     assert last.count("one beside a `harness` is refused; `.call_pair` and `.call_workflow` take none") == 1
     assert last.isascii() and len(last.encode("utf-8")) <= 600 and not any(d in last for d in NO_DASH)
     assert sum(line.startswith("- v1.893 ") for line in changelog) == 1
