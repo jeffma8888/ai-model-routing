@@ -171,21 +171,24 @@ def test_8_3_v1_892_s_tests_and_limits_point_to_v1_894():
     assert tests.isascii() and limits.isascii()
 
 
-def test_the_changelog_holds_v1_894_before_v1_895_and_its_clause_comes_second():
+def test_the_changelog_holds_v1_894_before_v1_895_and_its_clause_comes_third():
+    # named ..._and_its_clause_comes_second until v1.896 (row DEADLINE5), whose line follows v1.895's and whose
+    # clause leads
     # named test_the_changelog_ends_with_v1_894_and_the_status_line_leads_with_it until v1.895 (row DOC80),
     # whose line follows it and whose clause leads
     changelog = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")
-    last = changelog[-2]  # from v1.895 (row DOC80)
+    last = changelog[-3]  # from v1.896 (row DEADLINE5)
     assert last.startswith("- v1.894 (2026-12-10): spec, code and tests (8.3, 10, row DEADLINE4, review iter-809 nit "
                            "3). `model-routing report` follows its text table")
     assert last.count("after v1.815's `rate_limited_calls by task:` line when both print") == 1
     assert last.isascii() and len(last.encode("utf-8")) <= 600 and not any(d in last for d in NO_DASH)
     assert sum(line.startswith("- v1.894 ") for line in changelog) == 1
-    assert changelog[-3].startswith("- v1.893 (2026-12-10): ")
-    assert changelog[-1].startswith("- v1.895 (2026-12-10): ")  # from v1.895 (row DOC80)
+    assert changelog[-4].startswith("- v1.893 (2026-12-10): ")
+    assert changelog[-2].startswith("- v1.895 (2026-12-10): ")  # from v1.895 (row DOC80)
+    assert changelog[-1].startswith("- v1.896 (2026-12-10): ")  # from v1.896 (row DEADLINE5)
     status = DESIGN.read_text(encoding="utf-8").split("\n")[2]
-    assert status.startswith("Status: v1.895, 2026-12-10 (v1.895, ")  # from v1.895 (row DOC80), whose clause leads
+    assert status.startswith("Status: v1.896, 2026-12-10 (v1.896, ")  # from v1.896 (row DEADLINE5), whose clause leads
     assert status.count("(row DOC80); v1.894, spec, code and tests: `model-routing report` prints the calls a "
-                        "whole-call deadline cut, per task, after its table (row DEADLINE4); v1.893, ") == 1  # second
-    assert status.count("; v1.") == 4 and status.isascii() and "(row T133)" not in status  # from v1.895
-    assert status.endswith("more than one character (row T134); earlier versions are in CHANGELOG.md)")  # from v1.895 (row DOC80)
+                        "whole-call deadline cut, per task, after its table (row DEADLINE4); v1.893, ") == 1  # third
+    assert status.count("; v1.") == 4 and status.isascii() and "(row T134)" not in status  # from v1.896
+    assert status.endswith("a whole-call deadline cut (row DEADLINE2); earlier versions are in CHANGELOG.md)")  # from v1.896 (row DEADLINE5)

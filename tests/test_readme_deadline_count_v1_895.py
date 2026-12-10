@@ -228,9 +228,11 @@ def test_design_5_2_states_v1_895_after_v1_888_and_restates_the_room():
     assert b869.count("Room, as of v1.895: ") == 1
 
 
-def test_the_changelog_ends_with_v1_895_and_the_status_line_leads_with_it():
+def test_the_changelog_holds_v1_895_before_v1_896_and_its_clause_comes_second():
+    # named test_the_changelog_ends_with_v1_895_and_the_status_line_leads_with_it until v1.896 (row DEADLINE5),
+    # whose line follows it and whose clause leads
     changelog = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")
-    last = changelog[-1]
+    last = changelog[-2]  # from v1.896 (row DEADLINE5)
     assert last.startswith("- v1.895 (2026-12-10): docs and tests (5.2, row DOC80). README's sentence on `.call`'s "
                            "whole-call `deadline_s` says the deadline record a cut call writes under a monitor is what "
                            "`report(..., deadline_cut=True)` counts as `deadline_cut_calls` (8.3 v1.892)")
@@ -240,9 +242,11 @@ def test_the_changelog_ends_with_v1_895_and_the_status_line_leads_with_it():
     assert "bytes" not in last and last.isascii() and len(last.encode("utf-8")) <= 600
     assert not any(d in last for d in NO_DASH)
     assert sum(line.startswith("- v1.895 ") for line in changelog) == 1
-    assert changelog[-2].startswith("- v1.894 (2026-12-10): ")
+    assert changelog[-3].startswith("- v1.894 (2026-12-10): ")
+    assert changelog[-1].startswith("- v1.896 (2026-12-10): ")  # from v1.896 (row DEADLINE5)
     status = _design().split("\n")[2]
-    assert status.startswith("Status: v1.895, 2026-12-10 (v1.895, docs and tests: README's deadline sentence says "
-                             "`report(..., deadline_cut=True)` counts the deadline records (row DOC80); v1.894, ")
-    assert status.count("; v1.") == 4 and status.isascii() and "(row T133)" not in status
-    assert status.endswith("more than one character (row T134); earlier versions are in CHANGELOG.md)")
+    assert status.startswith("Status: v1.896, 2026-12-10 (v1.896, ")  # from v1.896 (row DEADLINE5), whose clause leads
+    assert status.count("(row DEADLINE5); v1.895, docs and tests: README's deadline sentence says "
+                        "`report(..., deadline_cut=True)` counts the deadline records (row DOC80); v1.894, ") == 1
+    assert status.count("; v1.") == 4 and status.isascii() and "(row T134)" not in status  # from v1.896
+    assert status.endswith("a whole-call deadline cut (row DEADLINE2); earlier versions are in CHANGELOG.md)")  # from v1.896 (row DEADLINE5)

@@ -1,0 +1,320 @@
+"""DESIGN 7 v1.896 (row DEADLINE5): a whole-call deadline for a workflow run.
+
+`.call_workflow(..., deadline_s=None)` takes the deadline `.call` takes (v1.876), checked the same way after the
+checks `.call_workflow` made before v1.896, and read once at the run's start: each step runs its route under it as
+`.call` does, its time counted from the run's read, so the cut before an entry (v1.876), `.deadline_cut` on what the
+step raises (v1.877), one deadline record under a monitor with the run's tags (v1.878) and the time left to a provider
+whose `complete` takes it (v1.884). A cut step ends the run as a failed step does and no later step runs. Committed
+ahead of the code (v1.896 red commit): on v1.895 `.call_workflow` takes no `deadline_s`, so every test that passes one
+fails, and so do the parameter and docstring tests.
+"""
+
+import inspect
+import itertools
+import json
+from pathlib import Path
+
+import pytest
+
+from model_routing import AllModelsFailed, Completion, Executor, FakeProvider, Policy, RateLimited, RateLimiter
+from test_executor_deadline import Reads, Ticking, _slow
+from test_executor_health import Clock
+from test_executor_time_left import Timed
+from test_workflow_rate_limits import LARGE_DOWN, MESSAGES, PICK, SCRIPT, TS, WF, Log, _fail, _router
+
+ROOT = Path(__file__).resolve().parents[1]
+DESIGN = ROOT / "DESIGN.md"
+CHANGELOG = ROOT / "CHANGELOG.md"
+NO_DASH = ("\u2013", "\u2014")
+RUN_TAGS = {"workflow": "intake", "workflow_run": "id0"}
+
+
+def _executor(script=SCRIPT, clock=None, provider=None, **kwargs):
+    """test_workflow_rate_limits' router (extract on f/small then f/large, check on f/large then f/small) with a
+    clock that counts its reads and an ID factory that keeps each ID it draws."""
+    log, counter, drawn = Log(), itertools.count(), []
+
+    def ids():
+        drawn.append(f"id{next(counter)}")
+        return drawn[-1]
+    clock = clock or Clock()
+    provider = provider or FakeProvider(dict(script))
+    executor = Executor(_router(), provider, monitor=log, clock=clock, now=lambda: TS, id_factory=ids, **kwargs)
+    return executor, provider, log, clock, drawn
+
+
+def _decision(executor):
+    decision = executor.router.select_workflow(WF, "cost_effective")
+    assert decision.chosen.routes == PICK
+    return decision
+
+
+def _called(provider):
+    return [model for model, _ in provider.calls]
+
+
+def _json(records):
+    return [json.dumps(record, sort_keys=True) for record in records]
+
+
+def _answer(text):
+    return lambda messages: Completion(text, 1000, 100)
+
+
+# --- the parameter -----------------------------------------------------------------------------------------------
+
+def test_deadline_s_is_the_last_parameter_keyword_only_after_workflow_with_default_none():
+    params = list(inspect.signature(Executor.call_workflow).parameters.values())
+    assert [p.name for p in params[-2:]] == ["workflow", "deadline_s"]
+    assert params[-1].kind is inspect.Parameter.KEYWORD_ONLY and params[-1].default is None
+
+
+def test_call_pair_still_takes_no_deadline_and_call_delegated_takes_one():
+    assert "deadline_s" not in inspect.signature(Executor.call_pair).parameters
+    assert "deadline_s" in inspect.signature(Executor.call_delegated).parameters
+
+
+BAD = [0, 0.0, -1, float("nan"), float("inf"), 10 ** 400, True, "1", [1]]
+
+
+@pytest.mark.parametrize("value", BAD, ids=[f"bad{i}" for i in range(len(BAD))])
+def test_a_bad_deadline_is_refused_before_any_clock_read_id_select_or_call(value):
+    executor, provider, log, clock, drawn = _executor()
+    decision = _decision(executor)
+    selects = []
+    select = executor.router.select
+    executor.router.select = lambda *args, **kwargs: selects.append(args) or select(*args, **kwargs)
+    with pytest.raises(ValueError) as raised:
+        executor.call_workflow(decision, MESSAGES, deadline_s=value)
+    assert str(raised.value) == f"deadline_s must be None or a finite number above 0, got {value!r}"
+    assert (clock.reads, drawn, selects, provider.calls, log.records) == (0, [], [], [], [])
+    assert executor.call_workflow(decision, MESSAGES).run_id == "id0"  # no ID was drawn
+
+
+def test_the_checks_before_v1_896_come_first():
+    executor, provider, log, clock, drawn = _executor()
+    decision = _decision(executor)
+    with pytest.raises(ValueError) as raised:
+        executor.call_workflow(decision, MESSAGES, tags={"workflow": "x"}, deadline_s=0)
+    assert str(raised.value) == "tag names workflow are set by call_workflow; pass other names"
+    with pytest.raises(ValueError) as raised:  # the last check before v1.896
+        executor.call_workflow(decision, MESSAGES, validate="x", deadline_s=0)
+    assert str(raised.value) == "validate must be None, a callable or a mapping of step to callable, got str"
+    assert (clock.reads, drawn, provider.calls, log.records) == (0, [], [], [])
+
+
+@pytest.mark.parametrize("value", [1, 0.25, 10 ** 6])
+def test_a_good_deadline_is_taken(value):
+    executor, provider, log, clock, drawn = _executor()
+    run = executor.call_workflow(_decision(executor), MESSAGES, deadline_s=value)
+    assert run.routes == PICK and run.error is None
+
+
+# --- the cut -------------------------------------------------------------------------------------------------------
+
+def test_a_first_step_answering_past_the_deadline_leaves_the_second_step_no_entry_to_start():
+    clock = Clock()
+    executor, provider, log, _, drawn = _executor({"f/small": _slow(clock, 5.0, _answer("E")),
+                                                   "f/large": _answer("C")}, clock=clock)
+    run = executor.call_workflow(_decision(executor), MESSAGES, deadline_s=3.0)
+    assert _called(provider) == ["f/small"]
+    assert [result.text for result in run.results] == ["E"]  # the deadline stops no entry once started
+    assert run.routes == (("extract", "f/small"), ("check", "f/large")) and run.failed_step == "check"
+    error = run.error
+    assert isinstance(error, AllModelsFailed) and error.attempts == ()
+    assert error.deadline_cut == ("f/large", "f/small")
+    assert str(error) == "all 0 routed models failed for task 'check'; 2 not tried past the deadline"
+    assert run.cost_usd == run.results[0].attempts[0].cost_usd
+    assert drawn == ["id0", "id1", "id2"]  # the run, then each step's call
+    assert [(r["call_id"], r.get("model"), r.get("deadline_event")) for r in log.records] == [
+        ("id1", "f/small", None), ("id2", None, "cut")]
+    # the start read, the read before f/small, its two latency reads and the read before f/large, then none
+    assert clock.reads == 5
+
+
+def test_a_cut_inside_the_first_step_runs_no_later_step():
+    clock = Clock()
+    executor, provider, log, _, drawn = _executor({"f/small": _slow(clock, 5.0, _fail), "f/large": _answer("C")},
+                                                  clock=clock)
+    built = []
+
+    def step_messages(step, results):
+        built.append(step)
+        return MESSAGES[step]
+    run = executor.call_workflow(_decision(executor), step_messages, deadline_s=3.0)
+    assert built == ["extract"] and _called(provider) == ["f/small"]
+    assert run.results == () and run.routes == PICK and run.failed_step == "extract"
+    assert [(a.model, a.outcome) for a in run.error.attempts] == [("f/small", "error")]
+    assert run.error.deadline_cut == ("f/large",)
+    assert str(run.error) == "all 1 routed models failed for task 'extract'; 1 not tried past the deadline"
+    assert drawn == ["id0", "id1"]  # no ID for the step not run
+    assert [(r["call_id"], r.get("outcome") or r.get("deadline_event")) for r in log.records] == [
+        ("id1", "error"), ("id1", "cut")]
+    assert clock.reads == 5
+
+
+def test_elapsed_exactly_at_the_deadline_cuts_and_under_it_the_next_step_runs():
+    clock = Clock()
+    executor, provider, log, _, _ = _executor({"f/small": _slow(clock, 3.0, _answer("E")),
+                                               "f/large": _answer("C")}, clock=clock)
+    run = executor.call_workflow(_decision(executor), MESSAGES, deadline_s=3.0)
+    assert run.failed_step == "check" and run.error.deadline_cut == ("f/large", "f/small")
+    clock = Clock()
+    executor, provider, log, _, _ = _executor({"f/small": _slow(clock, 2.5, _answer("E")),
+                                               "f/large": _answer("C")}, clock=clock)
+    run = executor.call_workflow(_decision(executor), MESSAGES, deadline_s=3.0)
+    assert run.error is None and run.routes == PICK and _called(provider) == ["f/small", "f/large"]
+
+
+def test_a_cut_after_a_refused_entry_raises_its_rate_limited_with_the_run_and_the_cut():
+    limiter = RateLimiter({"f/large": {"rpm_limit": 1}}, clock=lambda: 0.0)
+    limiter.reserve("f/large", 0)  # f/large's one request in the window is used
+    clock = Ticking()  # start 0, before f/small 1, its latency 2 and 3, before f/large 4, before f/small 5
+    executor, provider, log, _, _ = _executor(clock=clock, rate_limiter=limiter)
+    with pytest.raises(RateLimited) as raised:
+        executor.call_workflow(_decision(executor), MESSAGES, deadline_s=4.5)
+    assert raised.value.model == "f/large" and raised.value.deadline_cut == ("f/small",)
+    run = raised.value.run
+    assert run.failed_step == "check" and run.error is raised.value and [r.text for r in run.results] == ["E"]
+    assert _called(provider) == ["f/small"]
+    assert [r.get("outcome") or r.get("throttle_event") or r.get("deadline_event") for r in log.records] == [
+        "ok", "refused", "cut"]
+    assert log.records[-1]["deadline_cut"] == ["f/small"] and log.records[-1]["elapsed_s"] == 5.0
+    assert clock.reads == 6
+
+
+# --- the record ----------------------------------------------------------------------------------------------------
+
+def test_the_deadline_record_holds_the_step_s_id_and_task_the_policy_label_and_the_run_s_tags():
+    clock = Clock()
+    policy = Policy(name="tenant-a")
+    assert policy.label == "tenant-a"
+    executor, provider, log, _, _ = _executor({"f/small": _slow(clock, 5.0, _answer("E")),
+                                               "f/large": _answer("C")}, clock=clock)
+    run = executor.call_workflow(_decision(executor), MESSAGES, tags={"team": "x"}, policy=policy, deadline_s=3)
+    assert run.failed_step == "check"
+    record = log.records[-1]
+    assert record == {"ts": TS, "call_id": "id2", "task": "check", "flavor": "cost_effective", "policy": "tenant-a",
+                      "tags": {"team": "x", **RUN_TAGS}, "deadline_event": "cut", "deadline_s": 3.0,
+                      "elapsed_s": 5.0, "deadline_cut": ["f/large", "f/small"]}
+    assert list(record) == ["ts", "call_id", "task", "flavor", "policy", "tags", "deadline_event", "deadline_s",
+                            "elapsed_s", "deadline_cut"]
+    assert list(record["tags"]) == ["team", "workflow", "workflow_run"] and type(record["deadline_s"]) is float
+    assert all(r["tags"] == record["tags"] and r["policy"] == "tenant-a" for r in log.records)
+
+
+# --- the time left -------------------------------------------------------------------------------------------------
+
+def test_each_step_s_provider_calls_get_the_run_s_time_left():
+    clock = Clock()
+    provider = Timed({"f/small": _slow(clock, 4.0, _answer("E")), "f/large": _answer("C")})
+    executor, _, log, _, _ = _executor(clock=clock, provider=provider)
+    run = executor.call_workflow(_decision(executor), MESSAGES, deadline_s=10.0)
+    assert run.error is None and run.routes == PICK
+    assert provider.lefts == [("f/small", 10.0), ("f/large", 6.0)]
+    assert clock.reads == 7  # the start read, then a loop read and two latency reads per step
+
+
+def test_a_provider_call_reached_with_no_time_left_is_not_made():
+    # start, before f/small, its latency start and end, before f/large, f/large's latency start, before f/small
+    clock = Reads(0.0, 0.0, 0.0, 2.0, 2.0, 3.0, 3.0)
+    provider = Timed(SCRIPT)
+    executor, _, log, _, _ = _executor(clock=clock, provider=provider)
+    run = executor.call_workflow(_decision(executor), MESSAGES, deadline_s=3.0)
+    assert provider.lefts == [("f/small", 3.0)] and _called(provider) == ["f/small"]
+    assert run.failed_step == "check"
+    [attempt] = run.error.attempts
+    assert (attempt.model, attempt.outcome) == ("f/large", "error")
+    assert attempt.error == "ProviderError: deadline of 3.0 s reached before the provider call"
+    assert run.error.deadline_cut == ("f/small",)
+    assert [r.get("outcome") or r.get("deadline_event") for r in log.records] == ["ok", "error", "cut"]
+    assert clock.reads == 7
+
+
+# --- without a deadline, or one not reached ------------------------------------------------------------------------
+
+def test_a_deadline_not_reached_leaves_the_run_and_every_record_as_without_one():
+    outcomes = []
+    for deadline in (None, 100.0):
+        clock = Clock()
+        script = {"f/small": _slow(clock, 2.0, SCRIPT["f/small"]), "f/large": LARGE_DOWN["f/large"]}
+        executor, provider, log, _, drawn = _executor(script, clock=clock)
+        run = executor.call_workflow(_decision(executor), MESSAGES, tags={"team": "x"}, deadline_s=deadline)
+        outcomes.append((run.routes, [(r.call_id, r.model, r.text) for r in run.results], run.cost_usd,
+                         run.failed_step, run.error, _called(provider), drawn, _json(log.records), clock.reads))
+    assert outcomes[0][:8] == outcomes[1][:8]
+    assert outcomes[0][0] == (("extract", "f/small"), ("check", "f/small"))  # check fell back after f/large failed
+    # two latency reads per provider call; with the deadline the start read and one loop read per entry started
+    assert outcomes[0][8] == 6 and outcomes[1][8] == 10
+
+
+def test_without_a_deadline_a_provider_that_takes_time_left_is_given_none():
+    provider = Timed(SCRIPT)
+    executor, _, _, _, _ = _executor(provider=provider)
+    executor.call_workflow(_decision(executor), MESSAGES)
+    assert [(model, repr(left)) for model, left in provider.lefts] == [("f/small", "ABSENT"), ("f/large", "ABSENT")]
+
+
+# --- the docstring and the documents -------------------------------------------------------------------------------
+
+def test_the_docstring_says_the_run_takes_one_deadline_across_its_steps():
+    doc = " ".join(Executor.call_workflow.__doc__.split())
+    assert "From v1.896 ``deadline_s``, checked as :meth:`call`'s is, bounds the whole run" in doc
+    assert "no later step runs (DESIGN 7 v1.896)" in doc
+
+
+def _seven():
+    text = DESIGN.read_text(encoding="utf-8")
+    start = text.index("\n## 7. Execution with fallback")
+    return text[start:text.index("\n## 8. Monitoring", start)].strip("\n").split("\n")
+
+
+def test_design_7_ends_with_the_v1_896_bullet_its_limits_and_its_tests():
+    lines = _seven()
+    bullet, limits, tests = lines[-3:]
+    assert lines[-4].startswith("  - Tests (tests/test_executor_deadline_delegated.py): ")
+    assert bullet.startswith("- v1.896 a deadline for a workflow run (row DEADLINE5; v1.876 to v1.878, v1.884 and "
+                             "v1.893): ")
+    for words in ("`.call_workflow` gains a last keyword-only parameter, `deadline_s=None`, after `workflow`",
+                  "any other value raises v1.876's `ValueError` after the checks `.call_workflow` made before v1.896 "
+                  "and before any clock read, ID, `select` or call",
+                  "the run reads `clock` once right after its checks, before the run's ID",
+                  "with the step's `call_id` and `task`, any `policy` label and the run's tags, `workflow` and "
+                  "`workflow_run` among them, its `elapsed_s` from the run's read (v1.878)",
+                  "and no later step runs: no `step_messages` call, `select`, ID, provider call or record."):
+        assert bullet.count(words) == 1, words
+    assert limits.startswith("  - Stated limits: the run reads the deadline only in its steps' route loops")
+    assert limits.count("`.call_pair` and a hand-off given a `harness` still take no deadline (v1.893)") == 1
+    assert tests.startswith("  - Tests (tests/test_executor_deadline_workflow.py): ")
+    for line in (bullet, limits, tests):
+        assert line.isascii() and not any(d in line for d in NO_DASH)
+
+
+def test_the_six_statements_that_call_workflow_takes_no_deadline_point_to_v1_896():
+    text = DESIGN.read_text(encoding="utf-8")
+    pointer = "; pointer added at v1.896, row DEADLINE5)"
+    assert text.count(pointer) == 6
+    after = "; pointer added at v1.893, row DEADLINE3; from v1.896 "
+    for words in (after + "`.call_workflow` takes one, v1.896" + pointer + ";",
+                  after + "`.call_workflow` takes one, v1.896" + pointer + ".",
+                  after + "a `.call_workflow` step cut writes one, v1.896" + pointer + ",",
+                  after + "`.call_workflow` passes it, v1.896" + pointer + ".",
+                  "(row DEADLINE5 takes `.call_workflow`; from v1.896 it takes one, v1.896" + pointer + ",",
+                  after + "also by a `.call_workflow` step, 7 v1.896" + pointer + ", once for each call"):
+        assert text.count(words) == 1, words
+
+
+def test_the_changelog_ends_with_v1_896_and_the_status_line_leads_with_it():
+    changelog = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")
+    last = changelog[-1]
+    assert last.startswith("- v1.896 (2026-12-10): spec, code and tests (7, 8.1, row DEADLINE5). `.call_workflow` "
+                           "takes a keyword-only `deadline_s`, checked as `.call`'s is and read once at the run's "
+                           "start")
+    assert last.count("a cut step ends the run as a failed step does, no later step run") == 1
+    assert last.isascii() and len(last.encode("utf-8")) <= 600 and not any(d in last for d in NO_DASH)
+    assert sum(line.startswith("- v1.896 ") for line in changelog) == 1
+    assert changelog[-2].startswith("- v1.895 (2026-12-10): ")
+    status = DESIGN.read_text(encoding="utf-8").split("\n")[2]
+    assert status.startswith("Status: v1.896, 2026-12-10 (v1.896, spec, code and tests: `.call_workflow` takes one "
+                             "whole-call `deadline_s` across its steps (row DEADLINE5); v1.895, ")
+    assert status.count("; v1.") == 4 and status.isascii() and "(row T134)" not in status

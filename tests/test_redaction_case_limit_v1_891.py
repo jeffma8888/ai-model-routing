@@ -121,7 +121,9 @@ def test_design_6_s_v1_889_bullet_names_the_letter_whose_upper_case_is_longer():
     assert not any(line.startswith("- v1.891 ") for line in design.split("\n"))
 
 
-def test_the_changelog_holds_v1_891_before_v1_892_and_its_clause_ends_the_status_line():
+def test_the_changelog_holds_v1_891_before_v1_892_and_its_clause_left_the_status_line():
+    # named ..._and_its_clause_ends_the_status_line until v1.896 (row DEADLINE5), whose line follows v1.895's and
+    # whose clause leads, pushing this one off
     # named ..._and_its_clause_comes_fourth until v1.895 (row DOC80), whose line follows v1.894's and whose
     # clause leads, pushing v1.890's off
     # named ..._and_its_clause_comes_third until v1.894 (row DEADLINE4), whose line follows v1.893's and whose
@@ -131,11 +133,12 @@ def test_the_changelog_holds_v1_891_before_v1_892_and_its_clause_ends_the_status
     # named test_the_changelog_ends_with_v1_891_and_the_status_line_leads_with_it until v1.892 (row DEADLINE2),
     # whose line follows it and whose clause leads
     changelog = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")
-    last = changelog[-5]  # from v1.895 (row DOC80)
-    assert changelog[-4].startswith("- v1.892 (2026-12-10): ")  # from v1.892 (row DEADLINE2)
-    assert changelog[-3].startswith("- v1.893 (2026-12-10): ")  # from v1.893 (row DEADLINE3)
-    assert changelog[-2].startswith("- v1.894 (2026-12-10): ")  # from v1.894 (row DEADLINE4)
-    assert changelog[-1].startswith("- v1.895 (2026-12-10): ")  # from v1.895 (row DOC80)
+    last = changelog[-6]  # from v1.896 (row DEADLINE5)
+    assert changelog[-5].startswith("- v1.892 (2026-12-10): ")  # from v1.892 (row DEADLINE2)
+    assert changelog[-4].startswith("- v1.893 (2026-12-10): ")  # from v1.893 (row DEADLINE3)
+    assert changelog[-3].startswith("- v1.894 (2026-12-10): ")  # from v1.894 (row DEADLINE4)
+    assert changelog[-2].startswith("- v1.895 (2026-12-10): ")  # from v1.895 (row DOC80)
+    assert changelog[-1].startswith("- v1.896 (2026-12-10): ")  # from v1.896 (row DEADLINE5)
     assert last.startswith("- v1.891 (2026-12-10): docs and tests (6, row T134, review iter-806 should-fix 1 and nits 2 "
                            "and 3). DESIGN 6's v1.889 bullet, restated in place, says the value v1.881's letter-case "
                            "bound shows holds a letter whose upper case, as `str.upper()` writes it, is more than one "
@@ -145,17 +148,13 @@ def test_the_changelog_holds_v1_891_before_v1_892_and_its_clause_ends_the_status
     assert last.endswith("; no package module, README byte or evidence file changes.")
     assert "bytes" not in last and last.isascii() and len(last.encode("utf-8")) <= 600
     assert sum(line.startswith("- v1.891 ") for line in changelog) == 1
-    assert changelog[-6].startswith("- v1.890 (2026-12-10): ")
+    assert changelog[-7].startswith("- v1.890 (2026-12-10): ")
     status = DESIGN.read_text(encoding="utf-8").split("\n")[2]
-    assert status.startswith("Status: v1.895, 2026-12-10 (v1.895, ")  # from v1.895 (row DOC80), whose clause leads
-    assert status.count("(row DOC80); v1.894, spec, code and tests: ") == 1  # v1.894's second
-    assert status.count("(row DEADLINE4); v1.893, spec, code and tests: ") == 1  # v1.893's third
-    assert status.count("(row DEADLINE3); v1.892, spec, code and tests: ") == 1  # v1.892's fourth, this one fifth and last
-    assert status.count("(row DEADLINE2); v1.891, docs and tests: DESIGN 6's letter-case limit names a letter "
-                        "whose upper case is more than one character (row T134); earlier versions are in "
-                        "CHANGELOG.md)") == 1
-    assert status.count("; v1.") == 4 and status.isascii() and "(row T133)" not in status  # from v1.895
-    assert status.endswith("more than one character (row T134); earlier versions are in CHANGELOG.md)")  # from v1.895 (row DOC80)
+    # from v1.896 (row DEADLINE5), whose clause leads the line and pushed this one off, so v1.892's ends it
+    assert status.startswith("Status: v1.896, 2026-12-10 (v1.896, ")
+    assert "; v1.891, " not in status and "(row T134)" not in status
+    assert status.count("; v1.") == 4 and status.isascii()
+    assert status.endswith("a whole-call deadline cut (row DEADLINE2); earlier versions are in CHANGELOG.md)")  # from v1.896 (row DEADLINE5)
 
 
 def test_the_readme_less_v1_895_keeps_v1_889_s_bytes():
