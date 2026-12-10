@@ -10,7 +10,9 @@ those not started in `.deadline_cut`, with a deadline record under a monitor; a 
 clock", which 7 v1.876 states and the paragraph's pointer names: 5 bytes more in all, so DESIGN 5.2's one room sentence,
 restated in place, says 29,998 of the section's 30,000-byte cap, 2 bytes of room. The README less v1.888's words is
 v1.887's byte for byte (without_v1_888), and every README transcript keeps its bytes. A docs slice: no package module
-changes.
+changes. Row T132 (review iter-803 nit 1) adds the procedure case live, beside the plain entry and the cascade strong
+leg, where 7 v1.876's stated limits had pinned it only in words: a procedure's next model call runs after one that
+passed the deadline, on a provider that takes no `time_left_s`.
 """
 
 import hashlib
@@ -20,10 +22,11 @@ from pathlib import Path
 
 import pytest
 
-from model_routing import AllModelsFailed, Executor
+from model_routing import AllModelsFailed, Executor, ProcedureResult
 from test_cascade_rate_limits import CID, _router as cascade_router
 from test_executor_health import MESSAGES, Clock, _called, _down, _executor, _ok
 from test_executor_time_left import _slow
+from test_procedure_rate_limits import PID, SMALL, _proc, _router as procedure_router
 from test_readme_outage_replay_v1_885 import PROMOTE_LEAD
 from test_readme_production import PRODUCTION, PRODUCTION_CAP, paragraphs, size
 from test_readme_trim import (DEADLINE_V1_887, DEADLINE_V1_888, GROWN_V1_888, HEALTH_END_V1_884, HEALTH_LEAD,
@@ -136,6 +139,31 @@ def test_a_cascade_s_strong_leg_runs_after_a_cheap_leg_that_passed_the_deadline(
     assert result.model == "f/s" and _called(provider) == ["f/c", "f/s"] and clock.now == 15.0
     assert [(r["model"], r["cascade"]) for r in log.records if "outcome" in r] == [("f/c", CID), ("f/s", CID)]
     assert _deadline_records(log.records) == []
+
+
+def test_a_procedure_s_next_model_call_runs_after_one_that_passed_the_deadline():
+    # under cost_effective the route is (the procedure, f/b); each model call of its handle takes 5 s on the clock, so
+    # the first ends at 5.0, past the 3.0 deadline, and the second is still made: FakeProvider takes no time_left_s, so
+    # the executor passes none (7 v1.884); a provider taking it has none left there and the call raises into fn
+    # (tests/test_executor_time_left.py `test_a_procedure_s_model_call_with_no_time_left_raises_into_fn`)
+    clock = Clock()
+    executor, provider, log, _ = _executor({"f/m": _slow(clock, 5.0, _ok), "f/b": _ok}, clock=clock,
+                                           router=procedure_router())
+    after_first = []
+
+    def run(value, call):
+        first = call(SMALL)
+        after_first.append(clock.now)
+        return ProcedureResult(first + call(SMALL))
+
+    result = executor.call("t", MESSAGES, "cost_effective", procedures=[_proc(run)], deadline_s=3.0)
+    assert (result.decision.primary, result.decision.fallbacks) == (PID, ("f/b",))
+    assert result.model == PID and result.text == "okok" and after_first == [5.0]
+    assert _called(provider) == ["f/m", "f/m"] and clock.now == 10.0
+    assert [(r["model"], r["outcome"]) for r in log.records if "outcome" in r] == [
+        ("f/m", "ok"), ("f/m", "ok"), (PID, "ok")]
+    [closing] = [r for r in log.records if r.get("model") == PID]
+    assert closing["model_calls"] == 2 and _deadline_records(log.records) == []
 
 
 def test_a_cut_call_s_deadline_record_is_its_last():
