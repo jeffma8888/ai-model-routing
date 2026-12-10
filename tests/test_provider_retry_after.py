@@ -220,8 +220,8 @@ def test_design_6_states_v1_810():
     lines = six.rstrip("\n").split("\n")
     at = [i for i, x in enumerate(lines) if x.startswith("- v1.810 retry time (row BUDGET3, part BUDGET3a): ")]
     # v1.879's four lines (row DEADLINE1c1), v1.880's two (row REDACT1), v1.881's two (row REDACT2), v1.882's
-    # two (row T128) and v1.883's two (row T129) follow it
-    assert len(at) == 1 and at[0] == len(lines) - 16
+    # two (row T128), v1.883's two (row T129) and v1.889's one (row DOC79) follow it
+    assert len(at) == 1 and at[0] == len(lines) - 17
     assert lines[at[0] - 1].startswith("  - Not in this version: the delegation costs of 13.2 read no measured cache")
     bullet = "\n".join(lines[at[0]:])
     assert bullet.isascii()

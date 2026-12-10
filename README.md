@@ -367,6 +367,7 @@ print(result.model, result.text)
 - The executor tries the primary, then each fallback in order
 - It falls back on a `ProviderError` (timeout, rate limit, 5xx, unparseable response) or when `validate` rejects the output; any other exception is a bug and propagates
 - Every attempt, including the failed ones, is logged; if all of them fail it raises `AllModelsFailed` with the attempts attached
+- `OpenAICompatibleProvider` replaces the API key, the base URL password and each base URL query value of 8 or more characters with `[redacted]` in every `ProviderError` it raises, in any letter case and percent-encoded as the base URL writes it, so no attempt `error` built from one shows them
 
 To act on an [inline or sub-agent](#inline-or-sub-agent) decision, run the hand-off with `call_delegated`. It sends the brief to the route the decision was made with, falls back and validates as `call` does, and tags every attempt `delegated` and `parent`:
 

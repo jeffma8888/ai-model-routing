@@ -227,15 +227,18 @@ def test_outage_py_picks_the_down_model_per_bar_and_flavor():
     assert down[(0.6, "cost_effective")] != down[(0.6, "cost_blind")]
 
 
-def test_the_changelog_holds_v1_886_before_v1_887_and_its_clause_comes_third():
+def test_the_changelog_holds_v1_886_before_v1_887_and_its_clause_comes_fourth():
+    # named ..._and_its_clause_comes_third until v1.889 (row DOC79), whose line follows v1.888's and whose clause
+    # leads
     # named ..._and_its_clause_comes_second until v1.888 (row T131), whose line follows v1.887's and whose clause
     # leads
     # named test_the_changelog_ends_with_v1_886_and_the_status_line_leads_with_it until v1.887 (row T130), whose
     # line follows it and whose clause leads
     changelog = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")
-    last = changelog[-3]  # from v1.888 (row T131)
-    assert changelog[-2].startswith("- v1.887 (2026-12-09): ")
-    assert changelog[-1].startswith("- v1.888 (2026-12-09): ")  # from v1.888 (row T131)
+    last = changelog[-4]  # from v1.889 (row DOC79)
+    assert changelog[-3].startswith("- v1.887 (2026-12-09): ")
+    assert changelog[-2].startswith("- v1.888 (2026-12-09): ")  # from v1.888 (row T131)
+    assert changelog[-1].startswith("- v1.889 (2026-12-09): ")  # from v1.889 (row DOC79)
     assert last.startswith("- v1.886 (2026-12-09): docs and tests (5.2, row DOC78, review iter-799 nit 1). README's "
                            "paragraph on the health rule ends with one sentence on `.call`'s whole-call `deadline_s`")
     assert last.count("naming the entries not started in `.deadline_cut`, logs a deadline record and gives a provider "
@@ -244,11 +247,12 @@ def test_the_changelog_holds_v1_886_before_v1_887_and_its_clause_comes_third():
     assert last.endswith("; no package module, README transcript or evidence file changes.")
     assert "bytes" not in last and last.isascii() and len(last.encode("utf-8")) <= 600
     assert sum(line.startswith("- v1.886 ") for line in changelog) == 1
-    assert changelog[-4].startswith("- v1.885 (2026-12-09): ")
+    assert changelog[-5].startswith("- v1.885 (2026-12-09): ")
     status = DESIGN.read_text(encoding="utf-8").split("\n")[2]
-    assert status.startswith("Status: v1.888, 2026-12-09 (v1.888, ")  # from v1.888 (row T131), whose clause leads
-    assert status.count("(row T131); v1.887, docs and tests: ") == 1  # v1.887's second, this one third
+    assert status.startswith("Status: v1.889, 2026-12-09 (v1.889, ")  # from v1.889 (row DOC79), whose clause leads
+    assert status.count("(row DOC79); v1.888, docs and tests: ") == 1  # v1.888's second
+    assert status.count("(row T131); v1.887, docs and tests: ") == 1  # v1.887's third, this one fourth
     assert status.count("(row T130); v1.886, docs and tests: README's paragraph on the health rule names "
                         "`.call`'s whole-call `deadline_s` (row DOC78); v1.885, docs and tests: ") == 1
-    assert status.count("; v1.") == 4 and status.isascii() and "(row T129)" not in status  # from v1.888 (row T131)
-    assert status.endswith("whose `complete` takes it (row DEADLINE1c2); earlier versions are in CHANGELOG.md)")
+    assert status.count("; v1.") == 4 and status.isascii() and "(row DEADLINE1c2)" not in status  # from v1.889
+    assert status.endswith("public outage replay (row DOC77); earlier versions are in CHANGELOG.md)")  # from v1.889 (row DOC79)

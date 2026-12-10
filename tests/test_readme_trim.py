@@ -1245,10 +1245,37 @@ GROWN_V1_888 = sum(len(new.encode("utf-8")) - len(old.encode("utf-8")) for old, 
 README_SHA256_V1_887 = "41bdf7906e3aa5f93f9f33b293087e68188e802b00460f4c63907bdf1288a4cf"  # f4de323's README.md (v1.887's)
 
 
+# v1.889 (row DOC79): `## Use it in code`'s list after its first snippet gains one last bullet, on the OpenAI-compatible
+# adapter's redaction (DESIGN 6 v1.889; SWAPS_V1_889, ADDED_V1_889; tests/test_readme_redaction_v1_889.py), outside
+# `## Running it in production`, so no sum over that section takes it; without_v1_888 reads through without_v1_889,
+# which puts v1.888's bytes back
+ATTEMPTS_V1_888 = ("- Every attempt, including the failed ones, is logged; if all of them fail it raises `AllModelsFailed` "
+                   "with the attempts attached\n")
+REDACTION_V1_889 = ("- `OpenAICompatibleProvider` replaces the API key, the base URL password and each base URL query "
+                    "value of 8 or more characters with `[redacted]` in every `ProviderError` it raises, in any letter "
+                    "case and percent-encoded as the base URL writes it, so no attempt `error` built from one shows "
+                    "them\n")
+SWAPS_V1_889 = ((ATTEMPTS_V1_888, ATTEMPTS_V1_888 + REDACTION_V1_889),)
+ADDED_V1_889 = sum(len(new.encode("utf-8")) - len(old.encode("utf-8")) for old, new in SWAPS_V1_889)
+README_SHA256_V1_888 = "3b1930e04c57b28da9707fbdfd33b258205e918497d57ff5e2752396d615808d"  # 0552b20's to 0ea87d5's README.md (v1.888's)
+
+
+def without_v1_889(text):
+    """`text` with v1.888's words where v1.889 added one bullet on the adapter's redaction to `## Use it in code`
+    (row DOC79, SWAPS_V1_889); on the README, v1.888's bytes (README_SHA256_V1_888). A text without the new words is
+    returned as it is."""
+    for old, new in reversed(SWAPS_V1_889):
+        assert text.count(new) <= 1
+        if new in text:
+            text = text.replace(new, old, 1)
+    return text
+
+
 def without_v1_888(text):
     """`text` with v1.887's words where v1.888 said the deadline stops none started and tied the record to the cut
     (row T131, SWAPS_V1_888); on the README, v1.887's bytes (README_SHA256_V1_887). A text without the new words is
-    returned as it is."""
+    returned as it is. From v1.889 with v1.888's words first (without_v1_889, row DOC79)."""
+    text = without_v1_889(text)  # v1.889 (row DOC79): v1.888's words first
     for old, new in reversed(SWAPS_V1_888):
         assert text.count(new) <= 1
         if new in text:

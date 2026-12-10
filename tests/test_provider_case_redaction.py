@@ -271,17 +271,18 @@ def test_the_executor_attempt_error_is_cleaned_with_the_message(monkeypatch, mod
 # the spec
 
 def test_design_6_states_v1_881_before_v1_882():
+    # from v1.889 (row DOC79), whose bullet ends DESIGN 6, each line here is one further from the end
     # named test_design_6_ends_with_v1_881 until v1.882 (row T128), whose two lines follow these two, and v1.883
     # (row T129) adds two more
     design = (ROOT / "DESIGN.md").read_text(encoding="utf-8")
     six = design[design.index("## 6. Providers"):design.index("## 7. ")].rstrip("\n").split("\n")
-    assert six[-6].startswith("- v1.881 every form of a redacted value (row REDACT2, review iter-794 nit 3): "
+    assert six[-7].startswith("- v1.881 every form of a redacted value (row REDACT2, review iter-794 nit 3): "
                               "`OpenAICompatibleProvider.complete` replaces each value v1.1 redacts")
-    assert six[-5].startswith("  - Tests (tests/test_provider_case_redaction.py): ")
-    assert six[-7].startswith("  - Tests (tests/test_provider_shape_redaction.py): ")
-    assert six[-4].startswith("- v1.882 a body cut short (row T128, ")
-    assert six[-2].startswith("- v1.883 what one chunk read may wait for (row T129, ")
-    bullet = "\n".join(six[-6:-4])
+    assert six[-6].startswith("  - Tests (tests/test_provider_case_redaction.py): ")
+    assert six[-8].startswith("  - Tests (tests/test_provider_shape_redaction.py): ")
+    assert six[-5].startswith("- v1.882 a body cut short (row T128, ")
+    assert six[-3].startswith("- v1.883 what one chunk read may wait for (row T129, ")
+    bullet = "\n".join(six[-7:-5])
     assert bullet.isascii() and "\u2013" not in bullet and "\u2014" not in bullet
     for words in ("the API key, the base URL password in both its forms and each base URL query value of at least 8 "
                   "characters in both its forms, with `[redacted]` in any letter case, matched as `re.IGNORECASE` "
@@ -305,17 +306,17 @@ def test_the_changelog_holds_v1_881_before_v1_882_and_its_clause_left_the_status
     # named test_the_changelog_ends_with_v1_881_and_the_status_line_leads_with_it until v1.882 (row T128), whose
     # line ends the file and whose clause leads
     changelog = (ROOT / "CHANGELOG.md").read_text(encoding="utf-8").rstrip("\n").split("\n")
-    assert changelog[-8].startswith("- v1.881 (2026-12-09): spec, code and tests (6, row REDACT2, review iter-794 "
+    assert changelog[-9].startswith("- v1.881 (2026-12-09): spec, code and tests (6, row REDACT2, review iter-794 "
                                     "nit 3). `OpenAICompatibleProvider.complete` redacts each value v1.1 redacts")
-    assert "a fix of v1.1's contract" in changelog[-8] and "keeps v1.880's bytes" in changelog[-8]
-    assert changelog[-9].startswith("- v1.880 (2026-12-09): ")
-    assert changelog[-7].startswith("- v1.882 (2026-12-09): ")
-    assert changelog[-6].startswith("- v1.883 (2026-12-09): ")
-    assert changelog[-5].startswith("- v1.884 (2026-12-09): ")  # from v1.887 (row T130)
-    assert len(changelog[-8].encode("utf-8")) <= 600 and changelog[-8].isascii()
+    assert "a fix of v1.1's contract" in changelog[-9] and "keeps v1.880's bytes" in changelog[-9]
+    assert changelog[-10].startswith("- v1.880 (2026-12-09): ")
+    assert changelog[-8].startswith("- v1.882 (2026-12-09): ")
+    assert changelog[-7].startswith("- v1.883 (2026-12-09): ")
+    assert changelog[-6].startswith("- v1.884 (2026-12-09): ")  # from v1.887 (row T130)
+    assert len(changelog[-9].encode("utf-8")) <= 600 and changelog[-9].isascii()
     status = (ROOT / "DESIGN.md").read_text(encoding="utf-8").split("\n")[2]
-    assert status.startswith("Status: v1.888, 2026-12-09 (v1.888, ")  # v1.888 (row T131) leads it
+    assert status.startswith("Status: v1.889, 2026-12-09 (v1.889, ")  # v1.889 (row DOC79) leads it
     assert "; v1.881, " not in status and "(row REDACT2)" not in status  # from v1.886 (row DOC78)
     assert "; v1.880, " not in status and "(row REDACT1)" not in status  # from v1.885 (row DOC77)
-    assert status.endswith("whose `complete` takes it (row DEADLINE1c2); earlier versions are in CHANGELOG.md)")
+    assert status.endswith("RouterBench's public outage replay (row DOC77); earlier versions are in CHANGELOG.md)")
     assert status.count("; v1.") == 4 and "(row DEADLINE1b2)" not in status and status.isascii()
