@@ -397,8 +397,8 @@ def test_the_changelog_holds_v1_879_before_v1_880_and_the_status_line_no_longer_
     assert len(changelog[-16].encode("utf-8")) <= 600 and changelog[-16].isascii()
     status = (ROOT / "DESIGN.md").read_text(encoding="utf-8").split("\n")[2]
     assert status.startswith("Status: v1.894, 2026-12-10 (v1.894, ")  # the newest version leads (each version moves this pin)
-    # v1.879's clause ended the line from v1.883 (row T129) until v1.884 (row DEADLINE1c2) pushed it off, so
-    # v1.880's ends it
+    # v1.879's clause ended the line from v1.883 (row T129) until v1.884 (row DEADLINE1c2) pushed it off; the
+    # oldest clause kept ends it (v1.890's at v1.894, row T133), which the end pin below names
     assert "(row DEADLINE1c1)" not in status and "; v1.879, " not in status and "`time_left_s`, past which" not in status
     assert status.endswith("bullet leaves out (row T133); earlier versions are in CHANGELOG.md)")
     assert status.count("; v1.") == 4 and "(row DEADLINE1b2)" not in status and status.isascii()

@@ -5,7 +5,8 @@ deadline records, so a team that reads its log with no Python saw nothing of the
 followed, when the logs hold a deadline record whose `deadline_event` is `cut`, by one `deadline_cut_calls by task:`
 line, after v1.815's `rate_limited_calls by task:` line when both print. A log with no such record prints v1.893's
 bytes, and `--json`, `--opportunities` and `--delegation` print no such line. Committed ahead of the code (v1.894 red
-commit): every test below that reads the line fails on v1.893.
+commit), except the sort-order test and the second half of the two-log test, which row T136 added after the code:
+every test below that reads the line fails on v1.893.
 """
 
 import hashlib
@@ -71,7 +72,7 @@ def test_two_logs_are_counted_together(tmp_path):
     again = [dict(rec, call_id="d" + rec["call_id"][1:]) for rec in executor_log()]
     both = cli(["report", "--log", write(tmp_path / "a.jsonl", records), "--log", write(tmp_path / "d.jsonl", again)])
     assert both == cli(["report", "--log", write(tmp_path / "all.jsonl", records + again)])
-    assert both[0] == 0 and both[1].endswith("\ndeadline_cut_calls by task: o 2\n")
+    assert (both[0], both[2]) == (0, "") and both[1].endswith("\ndeadline_cut_calls by task: o 2\n")
 
 
 def test_the_line_comes_after_the_rate_limited_line_and_a_call_is_on_both(tmp_path):
