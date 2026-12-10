@@ -69,9 +69,11 @@ def zeros(group):
 
 # --- 8.3 v1.815: the keyword ---------------------------------------------------------------------------------------
 
-def test_the_keyword_is_the_last_and_off_by_default():
+def test_the_keyword_follows_registry_and_is_off_by_default():
+    # named test_the_keyword_is_the_last_and_off_by_default until v1.892 (row DEADLINE2), which adds
+    # `deadline_cut` after it, tests/test_report_deadline_cut.py
     params = inspect.signature(report).parameters
-    assert list(params)[-5:] == ["cache", "shadow", "anomalies", "registry", "rate_limited"]
+    assert list(params)[-6:-1] == ["cache", "shadow", "anomalies", "registry", "rate_limited"]
     assert params["rate_limited"].default is False
 
 
@@ -315,14 +317,18 @@ def test_a_log_without_throttle_records_keeps_its_v1_814_bytes(tmp_path, extra, 
 
 # --- the docs ------------------------------------------------------------------------------------------------------
 
-def test_8_3_ends_with_the_v1_815_bullet_and_states_the_count_and_checks():
+def test_8_3_holds_the_v1_815_bullet_and_states_the_count_and_checks():
+    # named test_8_3_ends_with_the_v1_815_bullet_and_states_the_count_and_checks until v1.892 (row DEADLINE2),
+    # whose bullet follows it; the bullet's sub-bullets end at that one
     design = DESIGN.read_text(encoding="utf-8")
     eight3 = design[design.index("### 8.3 "):design.index("## 9. ")]
     lines = eight3.rstrip("\n").split("\n")
     [head] = [line for line in lines if line.startswith(BULLET_83)]
     assert design.count(BULLET_83) == 1
-    body = "\n".join(lines[lines.index(head):])
-    assert all(line.startswith("  - ") for line in lines[lines.index(head) + 1:])
+    at = lines.index(head)
+    end = next(k for k in range(at + 1, len(lines)) if not lines[k].startswith("  - "))
+    assert lines[end].startswith("- v1.892 `report(") and end == at + 6
+    body = "\n".join(lines[at:end])
     for clause in ("With `rate_limited=False`, the default, every row is v1.814's, key for key",
                    "each row gains one key, `rate_limited_calls`, after v1.569's four, v1.590's three, v1.611's "
                    "three and v1.693's one when they are asked for and before v1.729's three, which stay last",
@@ -408,12 +414,12 @@ def test_the_changelog_holds_v1_815_and_its_clause_left_the_status_line():
     # one further from the end from v1.841 (row T109), whose CHANGELOG line ends the file
     # one further from the end from v1.842 (row CI40), whose CHANGELOG line ends the file
     # one further from the end from v1.843 (row T110), whose CHANGELOG line ends the file
-    line = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")[-77]
+    line = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")[-78]
     assert line.startswith("- v1.815 (2026-12-05): spec, code and tests (7, 8.3, 10, row BUDGET4, part BUDGET4c, "
                            "which closes it). ")
     assert "`rate_limited_calls`" in line and line.isascii() and len(line.encode("utf-8")) <= 600
     status = DESIGN.read_text(encoding="utf-8").split("\n")[2]
-    assert status.startswith("Status: v1.891, 2026-12-10 (v1.891, ")
+    assert status.startswith("Status: v1.892, 2026-12-10 (v1.892, ")
     assert "; v1.815, " not in status and "(row BUDGET4c)" not in status  # from v1.820 (row DOC67)
     assert status.count("; v1.") == 4 and "; v1.810, " not in status
-    assert status.endswith("(row T130); earlier versions are in CHANGELOG.md)")
+    assert status.endswith("(row T131); earlier versions are in CHANGELOG.md)")
