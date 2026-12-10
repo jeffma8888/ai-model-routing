@@ -534,7 +534,9 @@ def test_design_7_ends_with_the_v1_884_bullet_after_v1_878_s():
         assert text.count(words) == 1, words
 
 
-def test_the_changelog_holds_v1_884_and_its_clause_comes_fourth_in_the_status_line():
+def test_the_changelog_holds_v1_884_and_its_clause_ends_the_status_line():
+    # named ..._its_clause_comes_fourth_in_the_status_line until v1.888 (row T131), whose line follows v1.887's and
+    # whose clause leads, pushing v1.883's off
     # named ..._its_clause_comes_third_in_the_status_line until v1.887 (row T130), whose line follows v1.886's and
     # whose clause leads
     # named ..._its_clause_comes_second_in_the_status_line until v1.886 (row DOC78), whose line follows v1.885's and
@@ -542,19 +544,21 @@ def test_the_changelog_holds_v1_884_and_its_clause_comes_fourth_in_the_status_li
     # named test_the_changelog_ends_with_v1_884_and_the_status_line_leads_with_it until v1.885 (row DOC77), whose
     # line follows it and whose clause leads
     last = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")
-    assert last[-4].startswith("- v1.884 (2026-12-09): spec, code and tests (7, row DEADLINE1, part DEADLINE1c2). ")
-    assert last[-5].startswith("- v1.883 (2026-12-09): ")
-    assert last[-3].startswith("- v1.885 (2026-12-09): ")
-    assert last[-2].startswith("- v1.886 (2026-12-09): ")
-    assert last[-1].startswith("- v1.887 (2026-12-09): ")  # from v1.887 (row T130)
-    assert last[-4].isascii() and len(last[-4].encode("utf-8")) <= 600 and not any(d in last[-4] for d in NO_DASH)
+    assert last[-5].startswith("- v1.884 (2026-12-09): spec, code and tests (7, row DEADLINE1, part DEADLINE1c2). ")
+    assert last[-6].startswith("- v1.883 (2026-12-09): ")
+    assert last[-4].startswith("- v1.885 (2026-12-09): ")
+    assert last[-3].startswith("- v1.886 (2026-12-09): ")
+    assert last[-2].startswith("- v1.887 (2026-12-09): ")  # from v1.887 (row T130)
+    assert last[-1].startswith("- v1.888 (2026-12-09): ")  # from v1.888 (row T131)
+    assert last[-5].isascii() and len(last[-5].encode("utf-8")) <= 600 and not any(d in last[-5] for d in NO_DASH)
     assert sum(line.startswith("- v1.884 ") for line in last) == 1
     status = DESIGN.read_text(encoding="utf-8").split("\n")[2]
-    assert status.startswith("Status: v1.887, 2026-12-09 (v1.887, ")  # from v1.887 (row T130), whose clause leads
-    assert status.count("(row T130); v1.886, docs and tests: ") == 1  # v1.886's clause second
-    assert status.count("(row DOC78); v1.885, docs and tests: ") == 1  # v1.885's clause third, this one fourth
+    assert status.startswith("Status: v1.888, 2026-12-09 (v1.888, ")  # from v1.888 (row T131), whose clause leads
+    assert status.count("(row T131); v1.887, docs and tests: ") == 1  # v1.887's clause second
+    assert status.count("(row T130); v1.886, docs and tests: ") == 1  # v1.886's clause third
+    assert status.count("(row DOC78); v1.885, docs and tests: ") == 1  # v1.885's clause fourth, this one fifth
     assert status.count("; v1.884, spec, code and tests: on a `.call` with a deadline each provider call of a route "
                         "entry passes its time left as `time_left_s` to a provider whose `complete` takes it (row "
-                        "DEADLINE1c2); v1.883, ") == 1
-    assert status.endswith("(row T129); earlier versions are in CHANGELOG.md)")
+                        "DEADLINE1c2); earlier versions are in CHANGELOG.md)") == 1  # from v1.888 (row T131)
+    assert status.endswith("(row DEADLINE1c2); earlier versions are in CHANGELOG.md)")
     assert status.count("; v1.") == 4 and status.isascii() and len(status.encode("utf-8")) <= 6_000

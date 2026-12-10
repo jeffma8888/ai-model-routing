@@ -125,7 +125,8 @@ def test_design_5_2_states_v1_850_after_v1_773s_readme_bullet():
     assert lines[at + 8].startswith("- v1.885 README outage replay (row DOC77; ")  # from v1.885
     assert lines[at + 9].startswith("- v1.886 README whole-call deadline (row DOC78, ")  # from v1.886
     assert lines[at + 10].startswith("- v1.887 README deadline record under a monitor (row T130, ")  # from v1.887
-    assert lines[at + 11].startswith("- v1.668 self-consistency minimum (row JUDGE2b, ")  # v1.872 (row DOC76), v1.875 (row BUDGET7b) and v1.885 (row DOC77): their bullets before
+    assert lines[at + 11].startswith("- v1.888 README deadline runs on (row T131, ")  # from v1.888
+    assert lines[at + 12].startswith("- v1.668 self-consistency minimum (row JUDGE2b, ")  # v1.872 (row DOC76), v1.875 (row BUDGET7b) and v1.885 (row DOC77): their bullets before
     assert mine.startswith("- v1.850 README health rule (row DOC70, review iter-756 must-fix 1 and 2; 7 v1.836 to "
                            "v1.841): `## Running it in production` gains one paragraph of 508 bytes, right after the "
                            "one on rate limits (4.6 v1.804, restated at v1.820) ")
@@ -153,7 +154,7 @@ def test_the_changelog_holds_v1_850_and_its_clause_left_the_status_line():
     # ..._comes_third_in_the_status_line until v1.853 (row T117), then ..._comes_fourth_in_the_status_line until
     # v1.854 (row E28f), then ..._comes_fifth_in_the_status_line until v1.855 (row T119), whose clause pushed it off
     changelog = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")
-    last = changelog[-38]
+    last = changelog[-39]
     assert last.startswith("- v1.850 (2026-12-07): docs and tests (5.2, row DOC70). README's production section "
                            "gains one paragraph after the one on rate limits: the health rule, off by default, ")
     for words in ("opens a model after `open_after_errors` errors in a row,",
@@ -169,7 +170,7 @@ def test_the_changelog_holds_v1_850_and_its_clause_left_the_status_line():
     assert sum(line.startswith("- v1.850 ") for line in changelog) == 1
     status = next(line for line in DESIGN.read_text(encoding="utf-8").splitlines() if line.startswith("Status: "))
     # v1.851 (row T115) leads the Status line and v1.850 comes second (tests/test_health_readme_v1_851.py)
-    assert status.startswith("Status: v1.887, 2026-12-09 (v1.887, ")
+    assert status.startswith("Status: v1.888, 2026-12-09 (v1.888, ")
     # from v1.854 (row E28f) its clause ended the Status line; from v1.855 (row T119) it has left it, and v1.851's
     # ends it; from v1.856 (row T120) v1.852's
     assert "; v1.850, " not in status and "and its package line says about 12,000 lines (row DOC70)" not in status
@@ -183,6 +184,6 @@ def test_the_changelog_holds_v1_850_and_its_clause_left_the_status_line():
     # from v1.864 (row T124) v1.859's clause has left the line too, and v1.860's ends it
     # from v1.865 (row DOC75) v1.860's clause has left the line too, and v1.861's ends it
     # from v1.866 (row T125) v1.861's clause has left the line too, and v1.862's ends it
-    assert status.endswith("clock are stated beside the length case (row T129); earlier versions are in "
+    assert status.endswith("to a provider whose `complete` takes it (row DEADLINE1c2); earlier versions are in "
                            "CHANGELOG.md)")
     assert status.count("; v1.") == 4 and status.isascii() and "; v1.845, " not in status

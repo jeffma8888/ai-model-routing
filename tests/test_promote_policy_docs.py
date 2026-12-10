@@ -35,6 +35,7 @@ from test_readme_trim import ADDED_V1_875, GROWN_V1_875  # v1.875 (row BUDGET7b)
 from test_readme_trim import ADDED_V1_885  # v1.885 (row DOC77)
 from test_readme_trim import GROWN_V1_886  # v1.886 (row DOC78)
 from test_readme_trim import GROWN_V1_887  # v1.887 (row T130)
+from test_readme_trim import GROWN_V1_888  # v1.888 (row T131)
 
 ROOT = Path(__file__).resolve().parents[1]
 PARAGRAPH = ("Both forms of `promote` take `--policy FILE` and `--exclude MODEL`, `--workflow` as `select-workflow` "
@@ -242,7 +243,8 @@ def test_the_section_is_under_its_cap_with_the_room_v1_752_states_for_demo2():
     # v1.885 (row DOC77): ADDED_V1_885, its sentence on the outage replay (tests/test_readme_outage_replay_v1_885.py)
     # v1.886 (row DOC78): GROWN_V1_886, its sentence on the whole-call deadline and the reworded outage one (tests/test_readme_deadline_v1_886.py)
     # v1.887 (row T130): GROWN_V1_887, its deadline sentence's record a monitor's (tests/test_readme_deadline_record_v1_887.py)
-    assert size(text, PRODUCTION) == 26_724 + ADDED_V1_762 + ADDED_V1_771 + ADDED_V1_804 + GROWN_V1_820 + ADDED_V1_850 + GROWN_V1_851 + GROWN_V1_852 + GROWN_V1_869 + ADDED_V1_870 + ADDED_V1_872 + ADDED_V1_875 + ADDED_V1_885 + GROWN_V1_886 + GROWN_V1_887  # v1.762 (row DEL3a): the paragraph on the depth cap
+    # v1.888 (row T131): GROWN_V1_888, its deadline sentence's started entries running on (tests/test_readme_deadline_runs_on_v1_888.py)
+    assert size(text, PRODUCTION) == 26_724 + ADDED_V1_762 + ADDED_V1_771 + ADDED_V1_804 + GROWN_V1_820 + ADDED_V1_850 + GROWN_V1_851 + GROWN_V1_852 + GROWN_V1_869 + ADDED_V1_870 + ADDED_V1_872 + ADDED_V1_875 + ADDED_V1_885 + GROWN_V1_886 + GROWN_V1_887 + GROWN_V1_888  # v1.762 (row DEL3a): the paragraph on the depth cap
 
 
 def test_every_other_readme_byte_keeps_v1_756_s():
@@ -261,7 +263,8 @@ def test_every_other_readme_byte_keeps_v1_756_s():
     # v1.885 (row DOC77): ADDED_V1_885, its sentence on the outage replay (tests/test_readme_outage_replay_v1_885.py)
     # v1.886 (row DOC78): GROWN_V1_886, its sentence on the whole-call deadline and the reworded outage one (tests/test_readme_deadline_v1_886.py)
     # v1.887 (row T130): GROWN_V1_887, its deadline sentence's record a monitor's (tests/test_readme_deadline_record_v1_887.py)
-    assert len(text.encode("utf-8")) - len(v1_754.encode("utf-8")) == ADDED_V1_757 + ADDED_V1_758 + ADDED_V1_762 + ADDED_V1_771 - CUT_V1_773 + ADDED_V1_774 + ADDED_V1_776 + ADDED_V1_781 + ADDED_V1_782 + ADDED_V1_783 + ADDED_V1_804 + GROWN_V1_820 + ADDED_V1_850 + GROWN_V1_851 + GROWN_V1_852 + GROWN_V1_869 + ADDED_V1_870 + ADDED_V1_872 + GROWN_V1_875 + ADDED_V1_885 + GROWN_V1_886 + GROWN_V1_887 + ADDED_V1_807 + ADDED_V1_824 + GROWN_V1_832  # v1.758 (row DEMO2) too; v1.773 (row P2c3) less its cut
+    # v1.888 (row T131): GROWN_V1_888, its deadline sentence's started entries running on (tests/test_readme_deadline_runs_on_v1_888.py)
+    assert len(text.encode("utf-8")) - len(v1_754.encode("utf-8")) == ADDED_V1_757 + ADDED_V1_758 + ADDED_V1_762 + ADDED_V1_771 - CUT_V1_773 + ADDED_V1_774 + ADDED_V1_776 + ADDED_V1_781 + ADDED_V1_782 + ADDED_V1_783 + ADDED_V1_804 + GROWN_V1_820 + ADDED_V1_850 + GROWN_V1_851 + GROWN_V1_852 + GROWN_V1_869 + ADDED_V1_870 + ADDED_V1_872 + GROWN_V1_875 + ADDED_V1_885 + GROWN_V1_886 + GROWN_V1_887 + GROWN_V1_888 + ADDED_V1_807 + ADDED_V1_824 + GROWN_V1_832  # v1.758 (row DEMO2) too; v1.773 (row P2c3) less its cut
     assert hashlib.sha256(v1_754.encode("utf-8")).hexdigest() == README_SHA256_V1_754
     v1_753 = without_v1_754(text)
     # v1.820 (row DOC67): GROWN_V1_820, its restated rate-limit paragraph (tests/test_rate_limit_readme_v1_820.py)
@@ -277,7 +280,8 @@ def test_every_other_readme_byte_keeps_v1_756_s():
     # v1.885 (row DOC77): ADDED_V1_885, its sentence on the outage replay (tests/test_readme_outage_replay_v1_885.py)
     # v1.886 (row DOC78): GROWN_V1_886, its sentence on the whole-call deadline and the reworded outage one (tests/test_readme_deadline_v1_886.py)
     # v1.887 (row T130): GROWN_V1_887, its deadline sentence's record a monitor's (tests/test_readme_deadline_record_v1_887.py)
-    assert len(text.encode("utf-8")) - len(v1_753.encode("utf-8")) == ADDED_V1_757 + ADDED_V1_758 + ADDED_V1_762 + ADDED_V1_771 + GROWN_V1_754 - CUT_V1_773 + ADDED_V1_774 + ADDED_V1_776 + ADDED_V1_781 + ADDED_V1_782 + ADDED_V1_783 + ADDED_V1_804 + GROWN_V1_820 + ADDED_V1_850 + GROWN_V1_851 + GROWN_V1_852 + GROWN_V1_869 + ADDED_V1_870 + ADDED_V1_872 + GROWN_V1_875 + ADDED_V1_885 + GROWN_V1_886 + GROWN_V1_887 + ADDED_V1_807 + ADDED_V1_824 + GROWN_V1_832
+    # v1.888 (row T131): GROWN_V1_888, its deadline sentence's started entries running on (tests/test_readme_deadline_runs_on_v1_888.py)
+    assert len(text.encode("utf-8")) - len(v1_753.encode("utf-8")) == ADDED_V1_757 + ADDED_V1_758 + ADDED_V1_762 + ADDED_V1_771 + GROWN_V1_754 - CUT_V1_773 + ADDED_V1_774 + ADDED_V1_776 + ADDED_V1_781 + ADDED_V1_782 + ADDED_V1_783 + ADDED_V1_804 + GROWN_V1_820 + ADDED_V1_850 + GROWN_V1_851 + GROWN_V1_852 + GROWN_V1_869 + ADDED_V1_870 + ADDED_V1_872 + GROWN_V1_875 + ADDED_V1_885 + GROWN_V1_886 + GROWN_V1_887 + GROWN_V1_888 + ADDED_V1_807 + ADDED_V1_824 + GROWN_V1_832
     assert hashlib.sha256(v1_753.encode("utf-8")).hexdigest() == README_SHA256_V1_753
 
 
@@ -315,15 +319,15 @@ def test_the_spec_changelog_and_status_state_v1_757():
     assert "so README is unchanged; every other" not in ten and "README is unchanged (row DOC62" not in ten
     status = design.splitlines()[2]
     # v1.758 (row DEMO2) led, so v1.757's clause was second; from v1.762 (row DEL3a) it is in CHANGELOG.md alone
-    assert status.startswith("Status: v1.887, 2026-12-09 (v1.887, ")
+    assert status.startswith("Status: v1.888, 2026-12-09 (v1.888, ")
     assert status.count("; v1.757, docs and tests: README's workflow section ends with a paragraph saying both "
                         "forms of `promote` take `--policy FILE` and `--exclude MODEL`, ") == 0
     # from v1.761 (row T64) its clause ended the line, v1.756's having left it for CHANGELOG.md alone, then
     # v1.758's at v1.762 (row DEL3a), and from v1.763 (row DEL4) v1.759's ended it
-    assert status.endswith("(row T129); earlier versions are in CHANGELOG.md)") and "(row DOC62)" not in status
+    assert status.endswith("(row DEADLINE1c2); earlier versions are in CHANGELOG.md)") and "(row DOC62)" not in status
     assert "; v1.756, " not in status
-    assert re.findall(r"(?:\(|; )(v1\.\d+), ", status) == ["v1.887", "v1.886", "v1.885", "v1.884", "v1.883"]
-    assert status.endswith("(row T129); earlier versions are in CHANGELOG.md)") and "(row DOC60); " not in status
+    assert re.findall(r"(?:\(|; )(v1\.\d+), ", status) == ["v1.888", "v1.887", "v1.886", "v1.885", "v1.884"]
+    assert status.endswith("(row DEADLINE1c2); earlier versions are in CHANGELOG.md)") and "(row DOC60); " not in status
     assert status.isascii() and len(status.encode("utf-8")) <= 6_000
     changelog = read("CHANGELOG.md").rstrip("\n").splitlines()
     # from v1.758 (row DEMO2) each changelog line below is one further from the end
@@ -340,7 +344,7 @@ def test_the_spec_changelog_and_status_state_v1_757():
     # from v1.769 (row BATCH1e) each changelog line below is one further from the end
     # from v1.770 (row BATCH1c) each changelog line below is one further from the end
     # from v1.771 (row BATCH1g) each changelog line below is one further from the end
-    assert changelog[-131].startswith("- v1.757 (2026-12-01): docs and tests (5.2, 10, row DOC62). ")
-    assert changelog[-131].count("The section is 6,997 of its 9,000 bytes; every other README byte keeps v1.756's.") == 1
-    assert changelog[-131].isascii() and len(changelog[-131].encode("utf-8")) <= 600
-    assert changelog[-132].startswith("- v1.756 (2026-12-01): ")
+    assert changelog[-132].startswith("- v1.757 (2026-12-01): docs and tests (5.2, 10, row DOC62). ")
+    assert changelog[-132].count("The section is 6,997 of its 9,000 bytes; every other README byte keeps v1.756's.") == 1
+    assert changelog[-132].isascii() and len(changelog[-132].encode("utf-8")) <= 600
+    assert changelog[-133].startswith("- v1.756 (2026-12-01): ")

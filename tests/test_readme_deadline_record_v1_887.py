@@ -25,7 +25,7 @@ from test_readme_outage_replay_v1_885 import PROMOTE_LEAD
 from test_readme_production import PRODUCTION, PRODUCTION_CAP, paragraphs, size
 from test_readme_trim import (DEADLINE_V1_886, DEADLINE_V1_887, GROWN_V1_887, HEALTH_END_V1_884, HEALTH_LEAD,
                               OUTAGE_V1_886, README_SHA256_V1_885, README_SHA256_V1_886, SWAPS_V1_887, without_v1_886,
-                              without_v1_887)
+                              without_v1_887, without_v1_888)
 
 ROOT = Path(__file__).resolve().parents[1]
 README = ROOT / "README.md"
@@ -55,7 +55,7 @@ def _five2():
 # --- the README words -------------------------------------------------------------------------------------------
 
 def test_the_sentence_says_a_monitor_gets_the_deadline_record():
-    text = _readme()
+    text = without_v1_888(_readme())  # from v1.888 (row T131), which rewords the sentence again
     assert DEADLINE_V1_887.count(RECORD + "the time left.") == 1 and DEADLINE_V1_887.endswith(RECORD + "the time left.")
     assert text.count(DEADLINE_V1_887) == 1 and text.count(DEADLINE_V1_886) == 0
     assert "it logs a deadline record" not in text and "naming the entries not started" not in text
@@ -76,7 +76,7 @@ def test_only_the_two_wordings_changed():
 
 
 def test_the_sentence_still_ends_the_health_paragraph_and_the_promotion_one_follows():
-    text = _readme()
+    text = without_v1_888(_readme())  # from v1.888 (row T131)
     assert _health(text).endswith(HEALTH_END_V1_884 + OUTAGE_V1_886 + DEADLINE_V1_887)
     found = paragraphs(text, PRODUCTION)
     [at] = [i for i, p in enumerate(found) if p.startswith(HEALTH_LEAD)]
@@ -104,6 +104,8 @@ def test_a_cut_call_under_a_monitor_writes_the_record_and_an_uncut_one_none():
         executor.call("o", MESSAGES, deadline_s=3.0)
     assert raised.value.deadline_cut == ("f/b", "f/c")
     assert [r["deadline_cut"] for r in log.records if "deadline_event" in r] == [["f/b", "f/c"]]
+    # the call's last record, as tests/test_readme_deadline_v1_886.py checks (review iter-802 nit 4)
+    assert log.records[-1]["deadline_event"] == "cut" and log.records[-1]["deadline_cut"] == ["f/b", "f/c"]
     clock = Clock()
     executor, provider, log, _ = _executor({"f/a": _ok, "f/b": _ok, "f/c": _ok}, clock=clock)
     assert executor.call("o", MESSAGES, deadline_s=3.0).model == "f/a"
@@ -122,8 +124,10 @@ def test_a_cut_call_without_a_monitor_still_raises_with_deadline_cut():
 
 # --- bytes and transcripts ----------------------------------------------------------------------------------------
 
-def test_the_section_holds_the_stated_room():
-    text = _readme()
+def test_the_section_less_v1_888_holds_v1_887s_room():
+    # named test_the_section_holds_the_stated_room until v1.888 (row T131), whose 5 bytes the section less
+    # v1.888's words leaves out (tests/test_readme_deadline_runs_on_v1_888.py states the room from v1.888)
+    text = without_v1_888(_readme())
     assert GROWN_V1_887 == len(DEADLINE_V1_887.encode("utf-8")) - len(DEADLINE_V1_886.encode("utf-8")) == -5
     assert size(without_v1_887(text), PRODUCTION) == SECTION_V1_886
     assert size(text, PRODUCTION) == SECTION_V1_886 + GROWN_V1_887 == SECTION_V1_887 <= PRODUCTION_CAP
@@ -146,12 +150,14 @@ def test_without_v1_887_returns_a_text_without_the_words_as_it_is():
 
 # --- DESIGN and CHANGELOG ---------------------------------------------------------------------------------------
 
-def test_design_5_2_states_v1_887_after_v1_886_and_restates_the_room():
+def test_design_5_2_states_v1_887_after_v1_886():
+    # named ..._and_restates_the_room until v1.888 (row T131), whose bullet restates the room sentence
     lines = _five2()
     [mine] = [line for line in lines if line.startswith("- v1.887 ")]
     at = lines.index(mine)
     assert lines[at - 1].startswith("- v1.886 README whole-call deadline (row DOC78, ")
-    assert lines[at + 1].startswith("- v1.668 self-consistency minimum (row JUDGE2b, ")
+    assert lines[at + 1].startswith("- v1.888 README deadline runs on (row T131, ")  # from v1.888
+    assert lines[at + 2].startswith("- v1.668 self-consistency minimum (row JUDGE2b, ")
     assert mine.startswith("- v1.887 README deadline record under a monitor (row T130, review iter-801 should-fix 1; "
                            "7 v1.878): in the sentence v1.886 ends the paragraph on the health rule with, `it logs a "
                            "deadline record and gives a provider` becomes `a monitor gets a deadline record and a "
@@ -172,16 +178,18 @@ def test_design_5_2_states_v1_887_after_v1_886_and_restates_the_room():
     assert len(mine.encode("utf-8")) <= 6_000
     design = DESIGN.read_text(encoding="utf-8")
     assert design.count("Room, as of v1.") == 1
-    assert design.count(f"Room, as of v1.887: `## Running it in production` is {SECTION_V1_887:,} of its "
-                        f"{PRODUCTION_CAP:,}-byte cap (v1.629), {ROOM_V1_887:,} bytes of room, which the README words "
-                        "of later rows share.") == 1
+    # from v1.888 (row T131) the one room sentence is restated as of v1.888 (tests/test_readme_deadline_runs_on_v1_888.py)
+    assert design.count("Room, as of v1.887: ") == 0
     [b869] = [line for line in lines if line.startswith("- v1.869 ")]
-    assert b869.count("Room, as of v1.887: ") == 1
+    assert b869.count("Room, as of v1.888: ") == 1
 
 
-def test_the_changelog_ends_with_v1_887_and_the_status_line_leads_with_it():
+def test_the_changelog_holds_v1_887_before_v1_888_and_its_clause_comes_second():
+    # named test_the_changelog_ends_with_v1_887_and_the_status_line_leads_with_it until v1.888 (row T131), whose
+    # line follows it and whose clause leads
     changelog = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")
-    last = changelog[-1]
+    last = changelog[-2]  # from v1.888 (row T131)
+    assert changelog[-1].startswith("- v1.888 (2026-12-09): ")
     assert last.startswith("- v1.887 (2026-12-09): docs and tests (5.2, row T130, review iter-801 should-fix 1). "
                            "README's sentence on `.call`'s whole-call `deadline_s` says a monitor gets the deadline "
                            "record, which only a cut call under a monitor writes, where v1.886 said the call logs one")
@@ -189,10 +197,10 @@ def test_the_changelog_ends_with_v1_887_and_the_status_line_leads_with_it():
     assert last.endswith("; no package module, README transcript or evidence file changes.")
     assert "bytes" not in last and last.isascii() and len(last.encode("utf-8")) <= 600
     assert sum(line.startswith("- v1.887 ") for line in changelog) == 1
-    assert changelog[-2].startswith("- v1.886 (2026-12-09): ")
+    assert changelog[-3].startswith("- v1.886 (2026-12-09): ")
     status = DESIGN.read_text(encoding="utf-8").split("\n")[2]
-    assert status.startswith("Status: v1.887, 2026-12-09 (v1.887, docs and tests: README's sentence on `.call`'s "
-                             "whole-call `deadline_s` says a monitor gets the deadline record (row T130); v1.886, docs "
-                             "and tests: ")
-    assert status.count("; v1.") == 4 and status.isascii() and "(row T128)" not in status
-    assert status.endswith("beside the length case (row T129); earlier versions are in CHANGELOG.md)")
+    assert status.startswith("Status: v1.888, 2026-12-09 (v1.888, ")  # from v1.888 (row T131), whose clause leads
+    assert status.count("(row T131); v1.887, docs and tests: README's sentence on `.call`'s whole-call "
+                        "`deadline_s` says a monitor gets the deadline record (row T130); v1.886, docs and tests: ") == 1
+    assert status.count("; v1.") == 4 and status.isascii() and "(row T129)" not in status
+    assert status.endswith("whose `complete` takes it (row DEADLINE1c2); earlier versions are in CHANGELOG.md)")

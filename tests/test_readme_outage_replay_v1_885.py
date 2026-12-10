@@ -175,7 +175,8 @@ def test_design_5_2_states_v1_885_after_v1_875():
     assert lines[at - 1].startswith("- v1.875 README a limiter of your own (row BUDGET7b, ")
     assert lines[at + 1].startswith("- v1.886 README whole-call deadline (row DOC78, ")  # from v1.886
     assert lines[at + 2].startswith("- v1.887 README deadline record under a monitor (row T130, ")  # from v1.887
-    assert lines[at + 3].startswith("- v1.668 self-consistency minimum (row JUDGE2b, ")
+    assert lines[at + 3].startswith("- v1.888 README deadline runs on (row T131, ")  # from v1.888
+    assert lines[at + 4].startswith("- v1.668 self-consistency minimum (row JUDGE2b, ")
     assert mine.startswith("- v1.885 README outage replay (row DOC77; 7 v1.836, 12.36 v1.863 and v1.867): the paragraph "
                            "on the health rule in `## Running it in production` ends with one sentence that links the "
                            "`## While one model is down` section of evidence/routerbench/RESULTS.md")
@@ -197,15 +198,18 @@ def test_design_5_2_states_v1_885_after_v1_875():
     # from v1.886 (row DOC78) the one room sentence is restated as of v1.886 (tests/test_readme_deadline_v1_886.py)
     assert design.count("Room, as of v1.885: ") == 0
     [b869] = [line for line in lines if line.startswith("- v1.869 ")]
-    assert b869.count("Room, as of v1.887: ") == 1  # from v1.887 (row T130)
+    assert b869.count("Room, as of v1.888: ") == 1  # from v1.888 (row T131)
 
 
-def test_the_changelog_holds_v1_885_before_v1_886_and_its_clause_comes_third():
+def test_the_changelog_holds_v1_885_before_v1_886_and_its_clause_comes_fourth():
+    # named ..._and_its_clause_comes_third until v1.888 (row T131), whose line follows v1.887's and whose clause
+    # leads
     # named test_the_changelog_ends_with_v1_885_and_the_status_line_leads_with_it until v1.887 (row T130), stale
     # since v1.886 (row DOC78), whose line follows it and whose clause leads (review iter-801 nit 1)
     changelog = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")
-    last = changelog[-3]  # from v1.887 (row T130)
-    assert changelog[-2].startswith("- v1.886 (2026-12-09): ") and changelog[-1].startswith("- v1.887 ")
+    last = changelog[-4]  # from v1.888 (row T131)
+    assert changelog[-3].startswith("- v1.886 (2026-12-09): ") and changelog[-2].startswith("- v1.887 ")
+    assert changelog[-1].startswith("- v1.888 (2026-12-09): ")  # from v1.888 (row T131)
     assert last.startswith("- v1.885 (2026-12-09): docs and tests (5.2, row DOC77). README's paragraph on the health "
                            "rule ends with one sentence that links the outage section of RouterBench's RESULTS.md")
     assert last.count("at seed 0 and bar 0.8 `cost_effective`") == 1
@@ -213,12 +217,13 @@ def test_the_changelog_holds_v1_885_before_v1_886_and_its_clause_comes_third():
     assert last.endswith("; no package module, README transcript or evidence file changes.")
     assert "bytes" not in last and last.isascii() and len(last.encode("utf-8")) <= 600
     assert sum(line.startswith("- v1.885 ") for line in changelog) == 1
-    assert changelog[-4].startswith("- v1.884 (2026-12-09): ")
+    assert changelog[-5].startswith("- v1.884 (2026-12-09): ")
     status = DESIGN.read_text(encoding="utf-8").split("\n")[2]
-    # from v1.887 (row T130), whose clause leads the line, v1.886's second, this one third
-    assert status.startswith("Status: v1.887, 2026-12-09 (v1.887, ")
+    # from v1.888 (row T131), whose clause leads the line, v1.887's second, v1.886's third, this one fourth
+    assert status.startswith("Status: v1.888, 2026-12-09 (v1.888, ")
+    assert status.count("(row T131); v1.887, docs and tests: ") == 1
     assert status.count("(row T130); v1.886, docs and tests: ") == 1
     assert status.count("; v1.885, docs and tests: README's paragraph on the health rule ends with one reading of "
                         "RouterBench's public outage replay (row DOC77); v1.884, ") == 1
     assert status.count("; v1.") == 4 and status.isascii() and "(row REDACT2)" not in status
-    assert status.endswith("beside the length case (row T129); earlier versions are in CHANGELOG.md)")
+    assert status.endswith("whose `complete` takes it (row DEADLINE1c2); earlier versions are in CHANGELOG.md)")
