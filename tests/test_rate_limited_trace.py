@@ -368,9 +368,9 @@ def test_design_changelog_and_status_state_v1_808():
                            "exception no `.throttle_moves`, so one that wrote no attempt record after it names it "
                            "nowhere (v1.808, row T87, review iter-686 nit 3).")
     status = design.split("\n")[2]
-    assert status.startswith("Status: v1.894, 2026-12-10 (v1.894, ")  # from v1.809 (row T91) its clause is second
-    # its clause was the last from v1.812 (row BUDGET3c) and left the line at v1.813 (row BUDGET4a), its CHANGELOG
-    # line staying
+    assert status.startswith("Status: v1.894, 2026-12-10 (v1.894, ")  # the newest version leads
+    # its clause came second from v1.809 (row T91), was the last from v1.812 (row BUDGET3c) and left the line at
+    # v1.813 (row BUDGET4a), its CHANGELOG line staying
     assert "; v1.808, " not in status and "(row T87)" not in status
     assert status.endswith("(row T133); earlier versions are in CHANGELOG.md)") and status.isascii()
     assert "v1.803, docs and tests: " not in status  # v1.803's clause left the line at v1.808

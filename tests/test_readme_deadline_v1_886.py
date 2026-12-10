@@ -257,9 +257,9 @@ def test_the_changelog_holds_v1_886_before_v1_887_and_its_clause_left_the_status
     assert sum(line.startswith("- v1.886 ") for line in changelog) == 1
     assert changelog[-10].startswith("- v1.885 (2026-12-09): ")
     status = DESIGN.read_text(encoding="utf-8").split("\n")[2]
-    # from v1.892 (row DEADLINE2), whose clause leads the line; v1.891's pushed this one off, and from v1.892
-    # v1.888's ends it
+    # v1.891 (row T134) pushed this one off; the newest version leads, and the oldest clause kept ends it
+    # (v1.890's at v1.894, row T133), which the end pin below names
     assert status.startswith("Status: v1.894, 2026-12-10 (v1.894, ")
     assert "; v1.886, " not in status and "(row DOC78)" not in status
     assert status.count("; v1.") == 4 and status.isascii()
-    assert status.endswith("bullet leaves out (row T133); earlier versions are in CHANGELOG.md)")  # from v1.892 (row DEADLINE2)
+    assert status.endswith("bullet leaves out (row T133); earlier versions are in CHANGELOG.md)")

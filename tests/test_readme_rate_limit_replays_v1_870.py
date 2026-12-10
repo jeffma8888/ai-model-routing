@@ -197,7 +197,7 @@ def test_the_changelog_holds_v1_870_and_its_clause_left_the_status_line():
     # whose clause pushed v1.869's off (it came fourth from v1.873, row BUDGET7a)
     # named test_the_changelog_ends_with_v1_870_and_the_status_line_leads_with_it until v1.871 (row HEALTH2), whose
     # line follows it and whose clause leads, then ..._comes_second_in_the_status_line until v1.872 (row DOC76),
-    # whose clause leads before v1.871's (review iter-784 nit 1)
+    # whose clause led before v1.871's (review iter-784 nit 1)
     changelog = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")
     last = changelog[-25]
     assert last.startswith("- v1.870 (2026-12-08): docs and tests (5.2, row DOC73). README's paragraph on rate limits "

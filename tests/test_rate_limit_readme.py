@@ -316,7 +316,8 @@ def test_the_changelog_line_and_the_status_line_no_longer_holds_its_clause():
     assert changelog[-91].endswith(" Every README transcript and evidence file keeps its bytes.")
     assert len(changelog[-91].encode("utf-8")) <= 600 and changelog[-91].isascii()
     status = read("DESIGN.md").split("\n")[2]
-    assert status.startswith("Status: v1.894, 2026-12-10 (v1.894, ")  # from v1.805 (row FIT2) its clause was second
-    # its clause ended the line from v1.808 (row T87), where v1.803's clause left it, and left it at v1.809 (row T91)
+    assert status.startswith("Status: v1.894, 2026-12-10 (v1.894, ")  # the newest version leads
+    # its clause came second from v1.805 (row FIT2), ended the line from v1.808 (row T87), where v1.803's clause
+    # left it, and left it at v1.809 (row T91)
     assert "; v1.804, docs and tests: " not in status and "(row BUDGET2d2)" not in status
     assert status.endswith("(row T133); earlier versions are in CHANGELOG.md)") and status.count("; v1.") == 4

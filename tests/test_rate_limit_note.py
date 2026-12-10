@@ -247,12 +247,14 @@ def test_design_and_changelog_state_v1_802_and_the_status_line_no_longer_holds_i
     # v1.802's clause left the Status line at v1.807 (row CACHE6b), its CHANGELOG line staying
     design = DESIGN.read_text(encoding="utf-8")
     status = design.split("\n")[2]
-    assert status.startswith("Status: v1.894, 2026-12-10 (v1.894, ")  # from v1.803 (row DOC66) its clause was second
-    # it ended the line from v1.806 (row CACHE6a) and left it at v1.807 (row CACHE6b), its CHANGELOG line staying
+    assert status.startswith("Status: v1.894, 2026-12-10 (v1.894, ")  # the newest version leads
+    # its clause came second from v1.803 (row DOC66), ended the line from v1.806 (row CACHE6a) and left it at
+    # v1.807 (row CACHE6b), its CHANGELOG line staying
     assert "; v1.802, docs and tests: " not in status and "(row BUDGET2d1)" not in status
     # v1.797's clause left the line at v1.802, v1.798's at v1.803 (row DOC66), v1.799's at v1.804 (row
     # BUDGET2d2), v1.800's at v1.805 (row FIT2), v1.801's at v1.806 (row CACHE6a) and v1.802's at v1.807 (row
-    # CACHE6b), and from v1.809 (row T91), where v1.804's left it, v1.805's ends it
+    # CACHE6b), and from v1.809 (row T91), where v1.804's left it, v1.805's ended it; the oldest clause kept ends it
+    # (v1.890's at v1.894, row T133), which the end pin below names
     assert "v1.797, spec, code and tests: " not in status and status.isascii()
     assert "v1.798, spec, code and tests: " not in status and "v1.799, spec, code and tests: " not in status
     assert status.endswith("(row T133); earlier versions are in CHANGELOG.md)")
@@ -371,9 +373,9 @@ def test_design_and_changelog_state_v1_803_and_the_status_line_no_longer_holds_i
     # v1.803's clause left the Status line at v1.808 (row T87), its CHANGELOG line staying
     design = DESIGN.read_text(encoding="utf-8")
     status = design.split("\n")[2]
-    assert status.startswith("Status: v1.894, 2026-12-10 (v1.894, ")  # from v1.804 (row BUDGET2d2) its clause was second
-    # its clause ended the line from v1.807 (row CACHE6b), where v1.802's clause left it, and left it at v1.808 (row
-    # T87), its CHANGELOG line staying
+    assert status.startswith("Status: v1.894, 2026-12-10 (v1.894, ")  # the newest version leads
+    # its clause came second from v1.804 (row BUDGET2d2), ended the line from v1.807 (row CACHE6b), where v1.802's
+    # clause left it, and left it at v1.808 (row T87), its CHANGELOG line staying
     assert "; v1.803, docs and tests: " not in status and "(row DOC66)" not in status
     assert status.count("; v1.") == 4 and status.isascii()  # five clauses, the five newest versions
     changelog = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")

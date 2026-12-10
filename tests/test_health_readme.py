@@ -169,7 +169,8 @@ def test_the_changelog_holds_v1_850_and_its_clause_left_the_status_line():
     assert last.isascii() and len(last.encode("utf-8")) <= 600
     assert sum(line.startswith("- v1.850 ") for line in changelog) == 1
     status = next(line for line in DESIGN.read_text(encoding="utf-8").splitlines() if line.startswith("Status: "))
-    # v1.851 (row T115) leads the Status line and v1.850 comes second (tests/test_health_readme_v1_851.py)
+    # v1.851 (row T115) led the Status line with v1.850 second (tests/test_health_readme_v1_851.py); the newest
+    # version leads (each version moves this pin)
     assert status.startswith("Status: v1.894, 2026-12-10 (v1.894, ")
     # from v1.854 (row E28f) its clause ended the Status line; from v1.855 (row T119) it has left it, and v1.851's
     # ends it; from v1.856 (row T120) v1.852's
@@ -184,6 +185,7 @@ def test_the_changelog_holds_v1_850_and_its_clause_left_the_status_line():
     # from v1.864 (row T124) v1.859's clause has left the line too, and v1.860's ends it
     # from v1.865 (row DOC75) v1.860's clause has left the line too, and v1.861's ends it
     # from v1.866 (row T125) v1.861's clause has left the line too, and v1.862's ends it
+    # later versions pushed more off; the oldest clause kept ends it (v1.890's at v1.894, row T133)
     assert status.endswith("limit the README redaction bullet leaves out (row T133); earlier versions are in "
                            "CHANGELOG.md)")
     assert status.count("; v1.") == 4 and status.isascii() and "; v1.845, " not in status
