@@ -232,6 +232,8 @@ def test_design_5_2_states_v1_888_after_v1_887_and_restates_the_room():
     assert len(mine.encode("utf-8")) <= 6_000
     design = _design()
     assert design.count("Room, as of v1.") == 1
+    # from v1.895 (row DOC80) the sentence is v1.895's with v1.888's figures, since its swaps net 0 bytes
+    # (GROWN_V1_895 in tests/test_readme_trim.py)
     assert design.count(f"Room, as of v1.895: `## Running it in production` is {SECTION_V1_888:,} of its "
                         f"{PRODUCTION_CAP:,}-byte cap (v1.629), {ROOM_V1_888:,} bytes of room, which the README words "
                         "of later rows share.") == 1

@@ -203,6 +203,8 @@ def test_design_5_2_states_v1_885_after_v1_875():
 
 
 def test_the_changelog_holds_v1_885_before_v1_886_and_its_clause_left_the_status_line():
+    # every line here one further from the end from v1.895 (row DOC80), whose line follows v1.894's, as from
+    # v1.894 (row DEADLINE4) and v1.893 (row DEADLINE3), each after the one before
     # every line here one further from the end from v1.892 (row DEADLINE2), whose line follows v1.891's
     # every line here one further from the end from v1.891 (row T134), whose line follows v1.890's
     # named ..._and_its_clause_ends_the_status_line until v1.890 (row T133), whose line follows v1.889's and whose

@@ -229,6 +229,8 @@ def test_outage_py_picks_the_down_model_per_bar_and_flavor():
 
 
 def test_the_changelog_holds_v1_886_before_v1_887_and_its_clause_left_the_status_line():
+    # every line here one further from the end from v1.895 (row DOC80), whose line follows v1.894's, as from
+    # v1.894 (row DEADLINE4) and v1.893 (row DEADLINE3), each after the one before
     # every line here one further from the end from v1.892 (row DEADLINE2), whose line follows v1.891's
     # named ..._and_its_clause_ends_the_status_line until v1.891 (row T134), whose line follows v1.890's and whose
     # clause leads, pushing this one off

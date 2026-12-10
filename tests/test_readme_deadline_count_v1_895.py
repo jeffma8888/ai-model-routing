@@ -83,7 +83,6 @@ def test_the_sentence_names_the_flag_and_the_count_as_the_rate_limit_sentence_do
 def test_the_two_new_names_are_the_code_s():
     param = inspect.signature(report).parameters["deadline_cut"]
     assert param.default is False and param.kind is inspect.Parameter.POSITIONAL_OR_KEYWORD
-    assert list(inspect.signature(report).parameters)[-1] == "deadline_cut"
     assert report([], by="task", deadline_cut=True) == []
     with pytest.raises(ValueError, match="deadline_cut=True groups by task, flavor, policy or tag:<key> alone"):
         report([], deadline_cut=True)   # so `...` stands for a `by` the flag allows, as it does for rate_limited

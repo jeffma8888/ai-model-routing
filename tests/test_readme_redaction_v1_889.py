@@ -261,12 +261,13 @@ def test_the_changelog_holds_v1_889_before_v1_890_and_its_clause_left_the_status
     # named test_the_changelog_ends_with_v1_889_and_the_status_line_leads_with_it until v1.890 (row T133), whose
     # line follows it and whose clause leads; from v1.890 this clause says the password and query values (nit 2)
     changelog = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")
-    last = changelog[-7]  # from v1.894 (row DEADLINE4)
+    last = changelog[-7]  # from v1.895 (row DOC80), whose line follows v1.894's
     assert changelog[-6].startswith("- v1.890 (2026-12-10): ")
     assert changelog[-5].startswith("- v1.891 (2026-12-10): ")  # from v1.891 (row T134)
     assert changelog[-4].startswith("- v1.892 (2026-12-10): ")  # from v1.892 (row DEADLINE2)
     assert changelog[-3].startswith("- v1.893 (2026-12-10): ")  # from v1.893 (row DEADLINE3)
     assert changelog[-2].startswith("- v1.894 (2026-12-10): ")  # from v1.894 (row DEADLINE4)
+    assert changelog[-1].startswith("- v1.895 (2026-12-10): ")  # from v1.895 (row DOC80)
     assert last.startswith("- v1.889 (2026-12-09): docs and tests (6, row DOC79). README's `## Use it in code` gains "
                            "one bullet on the OpenAI-compatible adapter's redaction: ")
     assert last.count(REDACTION_V1_889[2:].rstrip("\n")) == 1
@@ -275,10 +276,11 @@ def test_the_changelog_holds_v1_889_before_v1_890_and_its_clause_left_the_status
     assert sum(line.startswith("- v1.889 ") for line in changelog) == 1
     assert changelog[-8].startswith("- v1.888 (2026-12-09): ")
     status = _design().split("\n")[2]
-    # from v1.894 (row DEADLINE4), whose clause leads the line and pushed this one off, so v1.890's ends it
+    # from v1.895 (row DOC80), whose clause leads the line and pushed v1.890's off, so v1.891's ends it; this
+    # one left the line at v1.894 (row DEADLINE4)
     assert status.startswith("Status: v1.895, 2026-12-10 (v1.895, ")
     assert "; v1.889, " not in status and "(row DOC79)" not in status
     # the base URL's credentials until v1.890: its user name is not redacted as a value (review iter-805 nit 2)
     assert "credentials" not in status
-    assert status.count("; v1.") == 4 and status.isascii() and "(row DOC79)" not in status  # from v1.894
-    assert status.endswith("one character (row T134); earlier versions are in CHANGELOG.md)")  # from v1.894 (row DEADLINE4)
+    assert status.count("; v1.") == 4 and status.isascii() and "(row DOC79)" not in status  # from v1.895 (row DOC80)
+    assert status.endswith("one character (row T134); earlier versions are in CHANGELOG.md)")  # from v1.895 (row DOC80)
