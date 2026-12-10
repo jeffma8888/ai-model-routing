@@ -12,7 +12,7 @@ import hashlib
 
 import pytest
 
-from model_routing import RateLimited
+from model_routing import RateLimited, report
 from test_deadline_records import marks
 from test_executor_deadline import Ticking
 from test_executor_deadline_raises import _limited
@@ -46,6 +46,18 @@ def test_the_line_names_each_task_once_in_sorted_order(tmp_path):
     code, out, err = cli(["report", "--log", write(tmp_path / "marks.jsonl", marks([]))])
     assert (code, err) == (0, "")
     assert out.splitlines()[-1] == "deadline_cut_calls by task: other 1, t 2"
+    assert out.count("deadline_cut_calls") == 1  # marks' rows all cost 0.0, so `report` gives them in name order too
+
+
+def test_the_sort_puts_the_tasks_in_name_order_where_report_gives_the_reverse(tmp_path):
+    # task b is the executor log (cost 0.008, one cut) and task a is its call c0 twice, as a0 and a1 (cost 0.0, two
+    # cuts), so `report` gives b's row first by its cost and only the sort puts a first (review iter-812 should-fix 1)
+    records = executor_log()
+    b = [dict(rec, task="b") for rec in records]
+    a = [dict(rec, task="a", call_id=f"a{n}") for n in (0, 1) for rec in records if rec["call_id"] == "c0"]
+    assert [row["group"] for row in report(b + a, by="task", deadline_cut=True)] == ["b", "a"]
+    code, out, err = cli(["report", "--log", write(tmp_path / "reversed.jsonl", b + a)])
+    assert (code, err) == (0, "") and out.endswith("\ndeadline_cut_calls by task: a 2, b 1\n")
     assert out.count("deadline_cut_calls") == 1
 
 
@@ -54,6 +66,12 @@ def test_two_logs_are_counted_together(tmp_path):
     first, second = write(tmp_path / "one.jsonl", records[:2]), write(tmp_path / "two.jsonl", records[2:])
     code, out, err = cli(["report", "--log", first, "--log", second])
     assert (code, err) == (0, "") and out.endswith("\n" + LINE)
+    # a cut in each of two logs, the second's calls renamed d0 to d2, counts both, as one file of both does (review
+    # iter-812 nit 1: above, the one cut is in the first file)
+    again = [dict(rec, call_id="d" + rec["call_id"][1:]) for rec in executor_log()]
+    both = cli(["report", "--log", write(tmp_path / "a.jsonl", records), "--log", write(tmp_path / "d.jsonl", again)])
+    assert both == cli(["report", "--log", write(tmp_path / "all.jsonl", records + again)])
+    assert both[0] == 0 and both[1].endswith("\ndeadline_cut_calls by task: o 2\n")
 
 
 def test_the_line_comes_after_the_rate_limited_line_and_a_call_is_on_both(tmp_path):

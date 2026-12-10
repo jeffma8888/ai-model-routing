@@ -345,7 +345,7 @@ def test_the_changelog_holds_v1_882_before_v1_883_and_its_clause_left_the_status
     assert changelog[-12].startswith("- v1.883 (2026-12-09): ")
     assert len(changelog[-13].encode("utf-8")) <= 600 and changelog[-13].isascii()
     status = (ROOT / "DESIGN.md").read_text(encoding="utf-8").split("\n")[2]
-    assert status.startswith("Status: v1.894, 2026-12-10 (v1.894, ")  # v1.889 (row DOC79) leads it
+    assert status.startswith("Status: v1.894, 2026-12-10 (v1.894, ")  # the newest version leads (each version moves this pin)
     assert "; v1.882, " not in status and "(row T128)" not in status  # from v1.887 (row T130)
     assert "; v1.881, " not in status and "(row REDACT2)" not in status  # from v1.886 (row DOC78)
     assert status.endswith("redaction bullet leaves out (row T133); earlier versions are in CHANGELOG.md)")
