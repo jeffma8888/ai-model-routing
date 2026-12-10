@@ -166,7 +166,8 @@ def test_design_5_2_states_v1_870_after_v1_869_and_restates_the_room():
     assert lines[at + 4].startswith("- v1.886 README whole-call deadline (row DOC78, ")  # from v1.886
     assert lines[at + 5].startswith("- v1.887 README deadline record under a monitor (row T130, ")  # from v1.887
     assert lines[at + 6].startswith("- v1.888 README deadline runs on (row T131, ")  # from v1.888
-    assert lines[at + 7].startswith("- v1.668 self-consistency minimum (row JUDGE2b, ")
+    assert lines[at + 7].startswith("- v1.895 README deadline count (row DOC80; ")  # from v1.895
+    assert lines[at + 8].startswith("- v1.668 self-consistency minimum (row JUDGE2b, ")
     assert mine.startswith("- v1.870 README rate-limit replays (row DOC73, review iter-778 should-fix 1 and 2; 4.6 "
                            "v1.804 and v1.820, 12.7 v1.857 and v1.858, 12.33 v1.822 and v1.824): the paragraph on "
                            "rate limits ")
@@ -185,10 +186,10 @@ def test_design_5_2_states_v1_870_after_v1_869_and_restates_the_room():
     # (tests/test_readme_limiter_v1_875.py), then v1.885 (row DOC77) with its own
     assert design.count("Room, as of v1.") == 1 and "Room, as of v1.870: " not in design
     now = SECTION_V1_870 + ADDED_V1_872 + ADDED_V1_875 + ADDED_V1_885 + GROWN_V1_886 + GROWN_V1_887 + GROWN_V1_888
-    assert design.count(f"Room, as of v1.888: `## Running it in production` is {now:,} of its {PRODUCTION_CAP:,}-byte "
+    assert design.count(f"Room, as of v1.895: `## Running it in production` is {now:,} of its {PRODUCTION_CAP:,}-byte "
                         f"cap (v1.629), {PRODUCTION_CAP - now:,} bytes of room, which the README words of later rows "
                         "share.") == 1
-    assert lines[at - 1].count("Room, as of v1.888: ") == 1
+    assert lines[at - 1].count("Room, as of v1.895: ") == 1
 
 
 def test_the_changelog_holds_v1_870_and_its_clause_left_the_status_line():
@@ -199,7 +200,7 @@ def test_the_changelog_holds_v1_870_and_its_clause_left_the_status_line():
     # line follows it and whose clause leads, then ..._comes_second_in_the_status_line until v1.872 (row DOC76),
     # whose clause led before v1.871's (review iter-784 nit 1)
     changelog = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")
-    last = changelog[-25]
+    last = changelog[-26]
     assert last.startswith("- v1.870 (2026-12-08): docs and tests (5.2, row DOC73). README's paragraph on rate limits "
                            "ends with one sentence that links the request-limit sections of RouterBench's and "
                            "LLMRouterBench's RESULTS.md")
@@ -208,7 +209,7 @@ def test_the_changelog_holds_v1_870_and_its_clause_left_the_status_line():
     assert "bytes" not in last and last.isascii() and len(last.encode("utf-8")) <= 600
     assert sum(line.startswith("- v1.870 ") for line in changelog) == 1
     status = next(line for line in DESIGN.read_text(encoding="utf-8").splitlines() if line.startswith("Status: "))
-    assert status.startswith("Status: v1.894, 2026-12-10 (v1.894, ")
+    assert status.startswith("Status: v1.895, 2026-12-10 (v1.895, ")
     assert "; v1.870, " not in status and "(row DOC73)" not in status  # from v1.875 (row BUDGET7b)
     assert "; v1.869, " not in status  # from v1.874 (row T126)
     assert status.count("; v1.") == 4 and status.isascii()

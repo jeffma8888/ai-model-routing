@@ -1,0 +1,249 @@
+"""DESIGN 5.2 v1.895 (row DOC80): README's deadline sentence names the count `report(..., deadline_cut=True)` reads.
+
+From v1.892 `report(..., deadline_cut=True)` gives each row `deadline_cut_calls`, the distinct calls among its deadline
+records whose `deadline_event` is `cut` (8.3 v1.892), yet README's sentence on `.call`'s whole-call `deadline_s` ended
+"with a deadline record under a monitor", while the paragraph on rate limits says of its throttle record "which
+`report(..., rate_limited=True)` counts as `rate_limited_calls`". From v1.895 the sentence reads "with a deadline record
+under a monitor, which `report(..., deadline_cut=True)` counts as `deadline_cut_calls`", 71 bytes more. The section was
+29,998 of its 30,000-byte cap, so for room two paragraphs each drop a clause that the DESIGN place their pointer names
+states, as v1.869 did: the paragraph on `keep_records=False` drops ", as it would keep no record anywhere" (8.2 v1.656)
+and the one on the record format drops "in the order a record holds them, " (8.1 v1.658), 71 bytes fewer. The section
+keeps its 29,998 bytes and DESIGN 5.2's one room sentence is restated in place. The README less v1.895's words is
+v1.894's byte for byte (without_v1_895), and every README transcript keeps its bytes. A docs slice: no package module
+changes.
+"""
+
+import hashlib
+import inspect
+import re
+from pathlib import Path
+
+import pytest
+
+from model_routing import AllModelsFailed, Executor, FakeProvider, Monitor, load_records, report
+from test_executor_health import MESSAGES, Clock, _down, _ok, _router
+from test_executor_time_left import _slow
+from test_readme_outage_replay_v1_885 import PROMOTE_LEAD
+from test_readme_production import PRODUCTION, PRODUCTION_CAP, paragraphs, size
+from test_readme_trim import (COUNTED_V1_895, DEADLINE_V1_888, DEADLINE_V1_895, FORMAT_LEAD, FORMAT_V1_894,
+                              FORMAT_V1_895, GROWN_V1_895, HEALTH_END_V1_884, HEALTH_LEAD, KEEP_V1_894, KEEP_V1_895,
+                              MONITOR_LEAD, OUTAGE_V1_886, README_SHA256_V1_888, README_SHA256_V1_894, SWAPS_V1_895,
+                              without_v1_889, without_v1_895)
+
+ROOT = Path(__file__).resolve().parents[1]
+README = ROOT / "README.md"
+DESIGN = ROOT / "DESIGN.md"
+CHANGELOG = ROOT / "CHANGELOG.md"
+SECTION_V1_894, SECTION_V1_895, ROOM_V1_895 = 29_998, 29_998, 2
+TRANSCRIPT = re.compile(r"```text\n.*?```", re.S)
+CODE = re.compile(r"`([^`]+)`")
+COUNT = ", which `report(..., deadline_cut=True)` counts as `deadline_cut_calls`;"
+RATE = ", which `report(..., rate_limited=True)` counts as `rate_limited_calls`."
+NO_DASH = ("\u2013", "\u2014")
+
+
+def _readme():
+    return README.read_text(encoding="utf-8")
+
+
+def _paragraph(text, lead):
+    [found] = [p for p in paragraphs(text, PRODUCTION) if p.startswith(lead)]
+    return found
+
+
+def _design():
+    return DESIGN.read_text(encoding="utf-8")
+
+
+def _five2():
+    return _design().split("\n### 5.2 ", 1)[1].split("\n### 5.3 ", 1)[0].split("\n")
+
+
+def _executor(script, path, clock):
+    ids = iter(f"c{i}" for i in range(1000))
+    return Executor(_router(), FakeProvider(script), monitor=Monitor(path), clock=clock,
+                    now=lambda: "2026-12-10T00:00:00Z", id_factory=lambda: next(ids), random=lambda: 0.0)
+
+
+# --- the README words -------------------------------------------------------------------------------------------
+
+def test_the_sentence_names_the_flag_and_the_count_as_the_rate_limit_sentence_does():
+    text = _readme()
+    assert text.count(DEADLINE_V1_895) == 1 and text.count(DEADLINE_V1_888) == 0
+    assert DEADLINE_V1_895.count(COUNT) == 1 and text.count(COUNT) == 1
+    assert DEADLINE_V1_895.count("with a deadline record under a monitor" + COUNT) == 1
+    # the paragraph on rate limits says the same of its throttle record, in the same form
+    assert text.count("under a monitor it writes a throttle record" + RATE) == 1
+    assert CODE.findall(DEADLINE_V1_895) == [
+        "Executor.call(..., deadline_s=S)", ".deadline_cut", "report(..., deadline_cut=True)", "deadline_cut_calls",
+        "time_left_s", "OpenAICompatibleProvider"]
+    assert text.lower().count("deadline") == DEADLINE_V1_895.lower().count("deadline") == 5
+
+
+def test_the_two_new_names_are_the_code_s():
+    param = inspect.signature(report).parameters["deadline_cut"]
+    assert param.default is False and param.kind is inspect.Parameter.POSITIONAL_OR_KEYWORD
+    assert list(inspect.signature(report).parameters)[-1] == "deadline_cut"
+    assert report([], by="task", deadline_cut=True) == []
+    with pytest.raises(ValueError, match="deadline_cut=True groups by task, flavor, policy or tag:<key> alone"):
+        report([], deadline_cut=True)   # so `...` stands for a `by` the flag allows, as it does for rate_limited
+
+
+def test_only_the_stated_wordings_changed():
+    assert SWAPS_V1_895 == ((KEEP_V1_894, KEEP_V1_895), (FORMAT_V1_894, FORMAT_V1_895),
+                            (DEADLINE_V1_888, DEADLINE_V1_895))
+    assert DEADLINE_V1_895 == DEADLINE_V1_888.replace(
+        "with a deadline record under a monitor; a provider", "with a deadline record under a monitor" + COUNT
+        + " a provider")
+    assert KEEP_V1_895 == KEEP_V1_894.replace(", as it would keep no record anywhere", "")
+    assert FORMAT_V1_895 == FORMAT_V1_894.replace("in the order a record holds them, ", "")
+    for _, new in SWAPS_V1_895:
+        assert new.isascii() and "\n" not in new and "v1." not in new and not any(d in new for d in NO_DASH)
+
+
+def test_the_sentence_still_ends_the_health_paragraph_and_the_promotion_one_follows():
+    text = _readme()
+    assert _paragraph(text, HEALTH_LEAD).endswith(HEALTH_END_V1_884 + OUTAGE_V1_886 + DEADLINE_V1_895)
+    found = paragraphs(text, PRODUCTION)
+    [at] = [i for i, p in enumerate(found) if p.startswith(HEALTH_LEAD)]
+    assert found[at + 1].startswith(PROMOTE_LEAD)
+    assert len(found) == len(paragraphs(without_v1_895(text), PRODUCTION))
+
+
+# --- the room: two clauses DESIGN states --------------------------------------------------------------------------
+
+def test_each_dropped_clause_is_stated_where_its_paragraph_s_pointer_names():
+    text = _readme()
+    keep, record_format = _paragraph(text, MONITOR_LEAD), _paragraph(text, FORMAT_LEAD)
+    assert keep.endswith(KEEP_V1_895) and "keep no record anywhere" not in text
+    assert record_format.count(FORMAT_V1_895) == 1 and "in the order a record holds them" not in text
+    assert record_format.endswith(" (`DESIGN.md` 8.1).")
+    lines = _design().split("\n")
+    [b656] = [line for line in lines if line.startswith("- v1.656 `keep_records` (row PROD1b): ")]
+    assert b656.count("`keep_records=False` without a path would keep no record anywhere, so the constructor raises "
+                      "`ValueError`") == 1
+    [b658] = [line for line in lines if line.startswith("- v1.658 the record format (row LOG1): ")]
+    assert b658.count("Each lists, in the order a record holds them, every key") == 1
+    eight1 = _design().split("\n### 8.1 ", 1)[1].split("\n### 8.2 ", 1)[0]
+    eight2 = _design().split("\n### 8.2 ", 1)[1].split("\n### 8.3 ", 1)[0]
+    assert b656 in eight2 and b658 in eight1
+    with pytest.raises(ValueError, match="keep no record anywhere"):
+        Monitor(keep_records=False)
+
+
+def test_the_section_holds_the_stated_room():
+    text = _readme()
+    assert COUNTED_V1_895 == len(COUNT.encode("utf-8")) - 1 == 71
+    assert [len(old.encode("utf-8")) - len(new.encode("utf-8")) for old, new in SWAPS_V1_895[:2]] == [37, 34]
+    assert GROWN_V1_895 == 0
+    assert size(without_v1_895(text), PRODUCTION) == SECTION_V1_894
+    assert size(text, PRODUCTION) == SECTION_V1_894 + GROWN_V1_895 == SECTION_V1_895 <= PRODUCTION_CAP
+    assert PRODUCTION_CAP - SECTION_V1_895 == ROOM_V1_895
+
+
+def test_the_readme_less_v1_895_has_v1_894s_bytes_and_every_transcript_its_own():
+    text = _readme()
+    assert hashlib.sha256(without_v1_895(text).encode("utf-8")).hexdigest() == README_SHA256_V1_894
+    assert TRANSCRIPT.findall(text) == TRANSCRIPT.findall(without_v1_895(text)) != []
+    # without_v1_889 reads through without_v1_895, so it still gives v1.888's bytes
+    assert hashlib.sha256(without_v1_889(text).encode("utf-8")).hexdigest() == README_SHA256_V1_888
+
+
+def test_without_v1_895_returns_a_text_without_the_words_as_it_is():
+    text = _readme()
+    assert without_v1_895(without_v1_895(text)) == without_v1_895(text) != text
+    assert without_v1_895("no such words") == "no such words"
+
+
+# --- the count, read back from a monitor's log ----------------------------------------------------------------------
+
+def test_a_cut_call_s_record_in_the_log_is_the_count_the_sentence_names(tmp_path):
+    path = tmp_path / "log.jsonl"
+    clock = Clock()
+    executor = _executor({"f/a": _slow(clock, 5.0, _down), "f/b": _ok, "f/c": _ok}, path, clock)
+    with pytest.raises(AllModelsFailed) as raised:
+        executor.call("o", MESSAGES, deadline_s=3.0)
+    assert raised.value.deadline_cut == ("f/b", "f/c")
+    records = load_records(path)
+    [record] = [r for r in records if "deadline_event" in r]
+    assert record is records[-1] and record["deadline_event"] == "cut"
+    [row] = report(records, by="task", deadline_cut=True)
+    assert row["group"] == "o" and row["deadline_cut_calls"] == 1
+    assert "deadline_cut_calls" not in report(records, by="task")[0]
+
+
+def test_only_cut_calls_count_each_once(tmp_path):
+    path = tmp_path / "log.jsonl"
+    clock = Clock()
+    calls = []
+
+    def first_two_slow_and_down(messages):
+        # f/a's first two calls take 5 s and fail, past the 3 s deadline, so f/b and f/c are cut; its later ones answer
+        calls.append(clock.now)
+        return _slow(clock, 5.0, _down)(messages) if len(calls) <= 2 else _ok(messages)
+
+    executor = _executor({"f/a": first_two_slow_and_down, "f/b": _ok, "f/c": _ok}, path, clock)
+    for _ in range(2):
+        with pytest.raises(AllModelsFailed):
+            executor.call("o", MESSAGES, deadline_s=3.0)
+    assert executor.call("o", MESSAGES, deadline_s=3.0).model == "f/a"   # an answer in time: no record
+    assert executor.call("s", MESSAGES).model == "f/a"                  # no deadline: no record
+    records = load_records(path)
+    assert [r["call_id"] for r in records if "deadline_event" in r] == ["c0", "c1"]
+    rows = {row["group"]: row["deadline_cut_calls"] for row in report(records, by="task", deadline_cut=True)}
+    assert rows == {"o": 2, "s": 0}
+
+
+# --- DESIGN and CHANGELOG ---------------------------------------------------------------------------------------
+
+def test_design_5_2_states_v1_895_after_v1_888_and_restates_the_room():
+    lines = _five2()
+    [mine] = [line for line in lines if line.startswith("- v1.895 ")]
+    at = lines.index(mine)
+    assert lines[at - 1].startswith("- v1.888 README deadline runs on (row T131, ")
+    assert lines[at + 1].startswith("- v1.668 self-consistency minimum (row JUDGE2b, ")
+    assert mine.startswith("- v1.895 README deadline count (row DOC80; 8.1 v1.658 and v1.878, 8.2 v1.656, 8.3 v1.892): "
+                           "in the sentence v1.888 rewords, `with a deadline record under a monitor;` becomes `with a "
+                           "deadline record under a monitor, which` and the call and key `report(..., "
+                           "deadline_cut=True)` counts it as, `deadline_cut_calls`, then the semicolon, 71 bytes more")
+    for words in ("as the paragraph on rate limits names `report(..., rate_limited=True)` and `rate_limited_calls` for "
+                  "a throttle record",
+                  "the distinct calls among its deadline records whose `deadline_event` is `cut` (8.3 v1.892)",
+                  "only a call the deadline cut writes one, under a monitor (8.1 v1.878)",
+                  "drops `, as it would keep no record anywhere` (37 bytes)",
+                  "which 8.2 v1.656 states (`keep_records=False` without a path would keep no record anywhere)",
+                  "drops `in the order a record holds them, ` (34 bytes), which 8.1 v1.658 states of its two tables",
+                  "So the section keeps its 29,998 bytes, 71 more and 71 fewer",
+                  "v1.869's room sentence (above) is restated in place.",
+                  "The paragraph on promotion still comes right after the one on the health rule.",
+                  "No package module, README transcript or evidence file changes."):
+        assert mine.count(words) == 1, words
+    assert mine.endswith(" Tests: tests/test_readme_deadline_count_v1_895.py.") and mine.isascii()
+    assert len(mine.encode("utf-8")) <= 6_000 and not any(d in mine for d in NO_DASH)
+    design = _design()
+    assert design.count("Room, as of v1.") == 1
+    assert design.count(f"Room, as of v1.895: `## Running it in production` is {SECTION_V1_895:,} of its "
+                        f"{PRODUCTION_CAP:,}-byte cap (v1.629), {ROOM_V1_895:,} bytes of room, which the README words "
+                        "of later rows share.") == 1
+    [b869] = [line for line in lines if line.startswith("- v1.869 ")]
+    assert b869.count("Room, as of v1.895: ") == 1
+
+
+def test_the_changelog_ends_with_v1_895_and_the_status_line_leads_with_it():
+    changelog = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")
+    last = changelog[-1]
+    assert last.startswith("- v1.895 (2026-12-10): docs and tests (5.2, row DOC80). README's sentence on `.call`'s "
+                           "whole-call `deadline_s` says the deadline record a cut call writes under a monitor is what "
+                           "`report(..., deadline_cut=True)` counts as `deadline_cut_calls` (8.3 v1.892)")
+    assert last.count("for room the `keep_records` and record-format paragraphs each drop a clause DESIGN 8.2 or 8.1 "
+                      "states") == 1
+    assert last.endswith("; no package module, README transcript or evidence file changes.")
+    assert "bytes" not in last and last.isascii() and len(last.encode("utf-8")) <= 600
+    assert not any(d in last for d in NO_DASH)
+    assert sum(line.startswith("- v1.895 ") for line in changelog) == 1
+    assert changelog[-2].startswith("- v1.894 (2026-12-10): ")
+    status = _design().split("\n")[2]
+    assert status.startswith("Status: v1.895, 2026-12-10 (v1.895, docs and tests: README's deadline sentence says "
+                             "`report(..., deadline_cut=True)` counts the deadline records (row DOC80); v1.894, ")
+    assert status.count("; v1.") == 4 and status.isascii() and "(row T133)" not in status
+    assert status.endswith("more than one character (row T134); earlier versions are in CHANGELOG.md)")

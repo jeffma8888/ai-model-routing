@@ -37,7 +37,8 @@ def test_design_5_2_states_v1_853_after_v1_852():
     assert lines[at + 6].startswith("- v1.886 README whole-call deadline (row DOC78, ")  # from v1.886
     assert lines[at + 7].startswith("- v1.887 README deadline record under a monitor (row T130, ")  # from v1.887
     assert lines[at + 8].startswith("- v1.888 README deadline runs on (row T131, ")  # from v1.888
-    assert lines[at + 9].startswith("- v1.668 self-consistency minimum (row JUDGE2b, ")  # v1.872 (row DOC76), v1.875 (row BUDGET7b) and v1.885 (row DOC77): their bullets before
+    assert lines[at + 9].startswith("- v1.895 README deadline count (row DOC80; ")  # from v1.895
+    assert lines[at + 10].startswith("- v1.668 self-consistency minimum (row JUDGE2b, ")  # v1.872 (row DOC76), v1.875 (row BUDGET7b) and v1.885 (row DOC77): their bullets before
     assert mine.startswith("- v1.853 v1.852's amended clauses and its test tidy-ups (row T117, review iter-758 nits 1 "
                            "to 4; 4.6 v1.786, 7 v1.818): ")
     for words in ("v1.852's bullet (above) says it amends v1.851's room above, and with it v1.850's closing clause,",
@@ -100,7 +101,7 @@ def test_the_changelog_holds_v1_853_and_its_clause_left_the_status_line():
     # ..._comes_third_in_the_status_line until v1.856 (row T120), then ..._comes_fourth_in_the_status_line until
     # v1.857 (row E29a), then ..._comes_fifth_in_the_status_line until v1.858 (row E29b), whose clause pushed it off
     changelog = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")
-    last = changelog[-42]
+    last = changelog[-43]
     assert last.startswith("- v1.853 (2026-12-07): docs and tests (5.2, row T117, review iter-758 nits 1 to 4). "
                            "DESIGN 5.2 says v1.852 amends v1.851's pair sentence as well as its room. ")
     for words in ("tests/test_health_readme_v1_852.py's tests change in form only:",
@@ -112,11 +113,11 @@ def test_the_changelog_holds_v1_853_and_its_clause_left_the_status_line():
     assert "bytes" not in last and last.isascii() and len(last.encode("utf-8")) <= 600
     assert sum(line.startswith("- v1.853 ") for line in changelog) == 1
     status = next(line for line in DESIGN.read_text(encoding="utf-8").splitlines() if line.startswith("Status: "))
-    assert status.startswith("Status: v1.894, 2026-12-10 (v1.894, ")
+    assert status.startswith("Status: v1.895, 2026-12-10 (v1.895, ")
     # from v1.857 (row E29a) its clause ended the line; from v1.858 (row E29b) it has left it, and v1.854's ended it;
     # from v1.859 (row T121) v1.855's; from v1.860 (row T122) v1.856's; from v1.861 (row E29c) v1.857's;
-    # from v1.862 (row DOC71) v1.858's; the oldest clause kept ends it (v1.890's at v1.894, row T133)
+    # from v1.862 (row DOC71) v1.858's; the oldest clause kept ends it (v1.891's at v1.895, row T134)
     assert "; v1.853, " not in status and "and three tests of v1.852 change in form only (row T117)" not in status
     assert status.count("; v1.") == 4 and status.isascii() and "; v1.848, " not in status
-    assert status.endswith(" (row T133); earlier versions are in CHANGELOG.md)")
+    assert status.endswith(" (row T134); earlier versions are in CHANGELOG.md)")
     assert re.search(r"\(row T113\)", status) is None

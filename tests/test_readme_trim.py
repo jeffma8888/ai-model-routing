@@ -1260,10 +1260,41 @@ ADDED_V1_889 = sum(len(new.encode("utf-8")) - len(old.encode("utf-8")) for old, 
 README_SHA256_V1_888 = "3b1930e04c57b28da9707fbdfd33b258205e918497d57ff5e2752396d615808d"  # 0552b20's to 0ea87d5's README.md (v1.888's)
 
 
+# v1.895 (row DOC80): the deadline sentence names the count `report(..., deadline_cut=True)` reads from the
+# deadline record (COUNTED_V1_895), and for room the keep_records and record-format paragraphs each drop a clause
+# DESIGN 8.2 or 8.1 states (SWAPS_V1_895, GROWN_V1_895, 0 in all; tests/test_readme_deadline_count_v1_895.py);
+# without_v1_889 reads through without_v1_895, which puts v1.894's bytes back
+KEEP_V1_894 = ", and without a path it raises `ValueError`, as it would keep no record anywhere (`DESIGN.md` 8.2)."
+KEEP_V1_895 = ", and without a path it raises `ValueError` (`DESIGN.md` 8.2)."
+FORMAT_V1_894 = "a budget record may hold, in the order a record holds them, with its JSON type,"
+FORMAT_V1_895 = "a budget record may hold, with its JSON type,"
+DEADLINE_V1_895 = (" `Executor.call(..., deadline_s=S)` starts no route entry once S seconds have passed, stops "
+                   "none started, and raises as a route that ran out does, naming those not started in "
+                   "`.deadline_cut`, with a deadline record under a monitor, which `report(..., deadline_cut=True)` "
+                   "counts as `deadline_cut_calls`; a provider taking `time_left_s`, as `OpenAICompatibleProvider` "
+                   "does, gets the time left.")
+SWAPS_V1_895 = ((KEEP_V1_894, KEEP_V1_895), (FORMAT_V1_894, FORMAT_V1_895), (DEADLINE_V1_888, DEADLINE_V1_895))
+GROWN_V1_895 = sum(len(new.encode("utf-8")) - len(old.encode("utf-8")) for old, new in SWAPS_V1_895)
+COUNTED_V1_895 = len(DEADLINE_V1_895.encode("utf-8")) - len(DEADLINE_V1_888.encode("utf-8"))  # the health paragraph's
+README_SHA256_V1_894 = "7731d45c6f8b116aedf469e943b434384936d5fd552c38a27db4768e571e9df2"  # bc4933a's to 93539d9's README.md (v1.889's; v1.890 to v1.894 changed no README byte)
+
+
+def without_v1_895(text):
+    """`text` with v1.894's words where v1.895 named the count `report(..., deadline_cut=True)` reads from the
+    deadline record and dropped two clauses for room (row DOC80, SWAPS_V1_895); on the README, v1.894's bytes
+    (README_SHA256_V1_894), which are v1.889's. A text without the new words is returned as it is."""
+    for old, new in reversed(SWAPS_V1_895):
+        assert text.count(new) <= 1
+        if new in text:
+            text = text.replace(new, old, 1)
+    return text
+
+
 def without_v1_889(text):
     """`text` with v1.888's words where v1.889 added one bullet on the adapter's redaction to `## Use it in code`
     (row DOC79, SWAPS_V1_889); on the README, v1.888's bytes (README_SHA256_V1_888). A text without the new words is
-    returned as it is."""
+    returned as it is. From v1.895 with v1.894's words first (without_v1_895, row DOC80)."""
+    text = without_v1_895(text)  # v1.895 (row DOC80): v1.894's words first
     for old, new in reversed(SWAPS_V1_889):
         assert text.count(new) <= 1
         if new in text:
@@ -2272,7 +2303,8 @@ def test_the_section_ends_with_its_later_paragraphs_in_the_order_added():
     assert tail.count("```text\n") == 2 and tail.endswith("\n```")
     assert tail.count("\n```\n\n```text\n$ model-routing select-workflow demo_review ") == 1
     assert at == 1 and moved[0].startswith(WORKFLOW_LEAD)
-    found = paragraphs(read("README.md"), PRODUCTION)
+    # v1.895 (row DOC80): the README less v1.895's words, so each paragraph is as `paragraph` reads it
+    found = paragraphs(without_v1_895(read("README.md")), PRODUCTION)
     # v1.731, row PRICE1d: the sentence on `prices --check` and its transcript follow the delegation-follow one and
     # end the section
     assert ends_with_the_prices_check(found) and found[-4] == paragraph(FOLLOW_LEAD)

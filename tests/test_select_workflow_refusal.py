@@ -146,6 +146,6 @@ def test_the_spec_states_v1_759():
     # line; from v1.764 (row T65) it is in CHANGELOG.md alone
     assert "; v1.759, " not in status and "(row CHAIN8)" not in status
     changelog = (ROOT / "CHANGELOG.md").read_text(encoding="utf-8").rstrip("\n").splitlines()
-    assert changelog[-136].startswith("- v1.759 (2026-12-01): spec, code, docs and tests (4.8, 5.2, row CHAIN8). ")
-    for text in (mine, readme, status, changelog[-136]):
+    assert changelog[-137].startswith("- v1.759 (2026-12-01): spec, code, docs and tests (4.8, 5.2, row CHAIN8). ")
+    for text in (mine, readme, status, changelog[-137]):
         assert text.isascii() and "\u2014" not in text and "\u2013" not in text

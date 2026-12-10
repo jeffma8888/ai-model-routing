@@ -171,17 +171,21 @@ def test_8_3_v1_892_s_tests_and_limits_point_to_v1_894():
     assert tests.isascii() and limits.isascii()
 
 
-def test_the_changelog_ends_with_v1_894_and_the_status_line_leads_with_it():
+def test_the_changelog_holds_v1_894_before_v1_895_and_its_clause_comes_second():
+    # named test_the_changelog_ends_with_v1_894_and_the_status_line_leads_with_it until v1.895 (row DOC80),
+    # whose line follows it and whose clause leads
     changelog = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")
-    last = changelog[-1]
+    last = changelog[-2]  # from v1.895 (row DOC80)
     assert last.startswith("- v1.894 (2026-12-10): spec, code and tests (8.3, 10, row DEADLINE4, review iter-809 nit "
                            "3). `model-routing report` follows its text table")
     assert last.count("after v1.815's `rate_limited_calls by task:` line when both print") == 1
     assert last.isascii() and len(last.encode("utf-8")) <= 600 and not any(d in last for d in NO_DASH)
     assert sum(line.startswith("- v1.894 ") for line in changelog) == 1
-    assert changelog[-2].startswith("- v1.893 (2026-12-10): ")
+    assert changelog[-3].startswith("- v1.893 (2026-12-10): ")
+    assert changelog[-1].startswith("- v1.895 (2026-12-10): ")  # from v1.895 (row DOC80)
     status = DESIGN.read_text(encoding="utf-8").split("\n")[2]
-    assert status.startswith("Status: v1.894, 2026-12-10 (v1.894, spec, code and tests: `model-routing report` prints "
-                             "the calls a whole-call deadline cut, per task, after its table (row DEADLINE4); v1.893, ")
-    assert status.count("; v1.") == 4 and status.isascii() and "(row DOC79)" not in status
-    assert status.endswith("the README redaction bullet leaves out (row T133); earlier versions are in CHANGELOG.md)")
+    assert status.startswith("Status: v1.895, 2026-12-10 (v1.895, ")  # from v1.895 (row DOC80), whose clause leads
+    assert status.count("(row DOC80); v1.894, spec, code and tests: `model-routing report` prints the calls a "
+                        "whole-call deadline cut, per task, after its table (row DEADLINE4); v1.893, ") == 1  # second
+    assert status.count("; v1.") == 4 and status.isascii() and "(row T133)" not in status  # from v1.895
+    assert status.endswith("more than one character (row T134); earlier versions are in CHANGELOG.md)")  # from v1.895 (row DOC80)

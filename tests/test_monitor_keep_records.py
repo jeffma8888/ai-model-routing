@@ -19,6 +19,7 @@ from model_routing import (
     Completion, Executor, FakeProvider, Model, Monitor, Registry, Router, Stats, Task,
     load_records, report,
 )
+from test_readme_trim import without_v1_895  # v1.895 (row DOC80)
 
 ROOT = Path(__file__).resolve().parents[1]
 N = 1000
@@ -182,7 +183,8 @@ def test_design_8_2_states_v1_656_and_the_changelog_the_version():
 
 
 def test_the_production_section_ends_with_the_monitor_sentence():
-    text = read("README.md")
+    # from v1.895 (row DOC80), which drops the sentence's last clause for room (8.2 v1.656): v1.894's words
+    text = without_v1_895(read("README.md"))
     body = text.split("\n## Running it in production\n", 1)[1].split("\n## ", 1)[0]
     paragraphs = body.strip().split("\n\n")
     assert MONITOR_SENTENCE in paragraphs and text.count(MONITOR_SENTENCE) == 1

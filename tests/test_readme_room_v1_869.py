@@ -178,7 +178,8 @@ def test_design_5_2_states_v1_869_after_v1_853_and_its_one_room_sentence():
     assert lines[at + 5].startswith("- v1.886 README whole-call deadline (row DOC78, ")  # from v1.886
     assert lines[at + 6].startswith("- v1.887 README deadline record under a monitor (row T130, ")  # from v1.887
     assert lines[at + 7].startswith("- v1.888 README deadline runs on (row T131, ")  # from v1.888
-    assert lines[at + 8].startswith("- v1.668 self-consistency minimum (row JUDGE2b, ")
+    assert lines[at + 8].startswith("- v1.895 README deadline count (row DOC80; ")  # from v1.895
+    assert lines[at + 9].startswith("- v1.668 self-consistency minimum (row JUDGE2b, ")
     assert mine.startswith("- v1.869 README room (row DOC72, review iter-777 must-fix 1 and should-fix 1 to 3; 4.1, "
                            "4.7, 5.2, 6, 7, 8.3 and 10): for room, five paragraphs ")
     for words in (f"{-GROWN_V1_869:,} bytes in all", "`DROPPED_V1_869` pins each dropped clause",
@@ -201,7 +202,7 @@ def test_the_changelog_holds_v1_869_and_its_clause_left_the_status_line():
     # 1): v1.870 (row DOC73), v1.871 (row HEALTH2) and v1.872 (row DOC76) each put a line after its line and a clause
     # before its clause
     changelog = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")
-    last = changelog[-26]  # from v1.870 (row DOC73) to v1.874 (row T126), whose lines follow it
+    last = changelog[-27]  # from v1.870 (row DOC73) to v1.874 (row T126), whose lines follow it
     assert last.startswith("- v1.869 (2026-12-08): docs and tests (5.2, row DOC72). For room, five paragraphs of "
                            "README's `## Running it in production` drop clauses that DESIGN 4.7, 5.2, 6, 7, 8.3 and 10 "
                            "state")
@@ -211,10 +212,10 @@ def test_the_changelog_holds_v1_869_and_its_clause_left_the_status_line():
     status = next(line for line in DESIGN.read_text(encoding="utf-8").splitlines() if line.startswith("Status: "))
     # at v1.874 (row T126) v1.874's clause led, then v1.873's (row BUDGET7a), v1.872's (row DOC76), v1.871's (row
     # HEALTH2) and v1.870's (row DOC73), which ended the line, so v1.869's was gone; the newest version leads and
-    # the oldest clause kept ends it (v1.890's at v1.894, row T133)
-    assert status.startswith("Status: v1.894, 2026-12-10 (v1.894, ")
+    # the oldest clause kept ends it (v1.891's at v1.895, row T134)
+    assert status.startswith("Status: v1.895, 2026-12-10 (v1.895, ")
     assert "; v1.869, " not in status and "(row DOC72)" not in status
-    assert status.endswith("out (row T133); earlier versions are in CHANGELOG.md)")
+    assert status.endswith("character (row T134); earlier versions are in CHANGELOG.md)")
     assert status.count("; v1.") == 4 and status.isascii()
 
 
@@ -234,9 +235,10 @@ def test_the_one_room_sentence_holds_the_current_section_and_room():
     # (row DOC77) v1.885's, moved by its sentence on the outage replay; from v1.886 (row DOC78) v1.886's, moved by its
     # sentence on the whole-call deadline and the reworded outage one; from v1.887 (row T130) v1.887's, moved by its
     # rewording of the deadline record as a monitor's; from v1.888 (row T131) v1.888's, moved by its sentence's
-    # started entries running on
+    # started entries running on; from v1.895 (row DOC80) v1.895's, its words on the count and the two clauses it
+    # drops for room netting 0 bytes (GROWN_V1_895 in tests/test_readme_trim.py)
     assert (int(version), int(section.replace(",", "")), int(room.replace(",", ""))) == (
-        888, SECTION_V1_869 + ADDED_V1_870 + ADDED_V1_872 + ADDED_V1_875 + ADDED_V1_885 + GROWN_V1_886 + GROWN_V1_887 + GROWN_V1_888,
+        895, SECTION_V1_869 + ADDED_V1_870 + ADDED_V1_872 + ADDED_V1_875 + ADDED_V1_885 + GROWN_V1_886 + GROWN_V1_887 + GROWN_V1_888,
         ROOM_V1_869 - ADDED_V1_870 - ADDED_V1_872 - ADDED_V1_875 - ADDED_V1_885 - GROWN_V1_886 - GROWN_V1_887 - GROWN_V1_888)
 
 
@@ -248,4 +250,4 @@ def test_the_room_sentence_check_fails_on_a_stale_figure():
     assert stale != design
     [(_, section, _, _)] = ROOM_SENTENCE.findall(stale)
     assert int(section.replace(",", "")) != size(_readme(), PRODUCTION)
-    assert ROOM_SENTENCE.findall(design.replace("Room, as of v1.888: ", "Room: ", 1)) == []
+    assert ROOM_SENTENCE.findall(design.replace("Room, as of v1.895: ", "Room: ", 1)) == []

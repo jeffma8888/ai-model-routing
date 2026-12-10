@@ -294,21 +294,25 @@ def test_the_five_statements_of_a_call_alone_point_to_v1_893():
         assert text.count(words) == 1, words
 
 
-def test_the_changelog_holds_v1_893_before_v1_894_and_its_clause_comes_second():
+def test_the_changelog_holds_v1_893_before_v1_894_and_its_clause_comes_third():
+    # named ..._and_its_clause_comes_second until v1.895 (row DOC80), whose line follows v1.894's and whose
+    # clause leads
     # named test_the_changelog_ends_with_v1_893_and_the_status_line_leads_with_it until v1.894 (row DEADLINE4),
     # whose line follows it and whose clause leads
     changelog = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")
-    last = changelog[-2]  # from v1.894 (row DEADLINE4)
+    last = changelog[-3]  # from v1.895 (row DOC80)
     assert last.startswith("- v1.893 (2026-12-10): spec, code and tests (7, 8.1, row DEADLINE3). `.call_delegated` "
                            "takes a keyword-only `deadline_s`, checked as `.call`'s is")
     assert last.count("one beside a `harness` is refused; `.call_pair` and `.call_workflow` take none") == 1
     assert last.isascii() and len(last.encode("utf-8")) <= 600 and not any(d in last for d in NO_DASH)
     assert sum(line.startswith("- v1.893 ") for line in changelog) == 1
-    assert changelog[-3].startswith("- v1.892 (2026-12-10): ")
-    assert changelog[-1].startswith("- v1.894 (2026-12-10): ")  # from v1.894 (row DEADLINE4)
+    assert changelog[-4].startswith("- v1.892 (2026-12-10): ")
+    assert changelog[-2].startswith("- v1.894 (2026-12-10): ")  # from v1.894 (row DEADLINE4)
+    assert changelog[-1].startswith("- v1.895 (2026-12-10): ")  # from v1.895 (row DOC80)
     status = DESIGN.read_text(encoding="utf-8").split("\n")[2]
-    assert status.startswith("Status: v1.894, 2026-12-10 (v1.894, ")  # from v1.894 (row DEADLINE4), whose clause leads
+    assert status.startswith("Status: v1.895, 2026-12-10 (v1.895, ")  # from v1.895 (row DOC80), whose clause leads
+    assert status.count("(row DOC80); v1.894, spec, code and tests: ") == 1  # v1.894's second
     assert status.count("(row DEADLINE4); v1.893, spec, code and tests: `.call_delegated` takes the whole-call "
-                        "`deadline_s` that `.call` takes, given no `harness` (row DEADLINE3); v1.892, ") == 1  # second
-    assert status.count("; v1.") == 4 and status.isascii() and "(row DOC79)" not in status  # from v1.894
-    assert status.endswith("leaves out (row T133); earlier versions are in CHANGELOG.md)")  # from v1.894 (row DEADLINE4)
+                        "`deadline_s` that `.call` takes, given no `harness` (row DEADLINE3); v1.892, ") == 1  # third
+    assert status.count("; v1.") == 4 and status.isascii() and "(row T133)" not in status  # from v1.895
+    assert status.endswith("more than one character (row T134); earlier versions are in CHANGELOG.md)")  # from v1.895 (row DOC80)

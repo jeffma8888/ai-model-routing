@@ -31,7 +31,7 @@ from test_readme_outage_replay_v1_885 import PROMOTE_LEAD
 from test_readme_production import PRODUCTION, PRODUCTION_CAP, paragraphs, size
 from test_readme_trim import (DEADLINE_V1_887, DEADLINE_V1_888, GROWN_V1_888, HEALTH_END_V1_884, HEALTH_LEAD,
                               OUTAGE_V1_886, README_SHA256_V1_886, README_SHA256_V1_887, SWAPS_V1_888, without_v1_887,
-                              without_v1_888)
+                              without_v1_888, without_v1_895)
 
 ROOT = Path(__file__).resolve().parents[1]
 README = ROOT / "README.md"
@@ -70,7 +70,7 @@ def _deadline_records(records):
 # --- the README words -------------------------------------------------------------------------------------------
 
 def test_the_sentence_says_the_deadline_stops_none_started():
-    text = _readme()
+    text = without_v1_895(_readme())  # from v1.895 (row DOC80), which names the count here: v1.894's words
     assert DEADLINE_V1_888.count(RUNS_ON) == 1 and DEADLINE_V1_888.endswith(RECORD)
     assert text.count(DEADLINE_V1_888) == 1 and text.count(DEADLINE_V1_887) == 0
     assert "on the executor's clock" not in text and "a monitor gets a deadline record" not in text
@@ -93,7 +93,7 @@ def test_only_the_stated_wordings_changed():
 
 
 def test_the_sentence_still_ends_the_health_paragraph_and_the_promotion_one_follows():
-    text = _readme()
+    text = without_v1_895(_readme())  # from v1.895 (row DOC80), which names the count here: v1.894's words
     assert _health(text).endswith(HEALTH_END_V1_884 + OUTAGE_V1_886 + DEADLINE_V1_888)
     found = paragraphs(text, PRODUCTION)
     [at] = [i for i, p in enumerate(found) if p.startswith(HEALTH_LEAD)]
@@ -207,7 +207,8 @@ def test_design_5_2_states_v1_888_after_v1_887_and_restates_the_room():
     [mine] = [line for line in lines if line.startswith("- v1.888 ")]
     at = lines.index(mine)
     assert lines[at - 1].startswith("- v1.887 README deadline record under a monitor (row T130, ")
-    assert lines[at + 1].startswith("- v1.668 self-consistency minimum (row JUDGE2b, ")
+    assert lines[at + 1].startswith("- v1.895 README deadline count (row DOC80; ")  # from v1.895 (row DOC80)
+    assert lines[at + 2].startswith("- v1.668 self-consistency minimum (row JUDGE2b, ")
     assert mine.startswith("- v1.888 README deadline runs on (row T131, review iter-801 should-fix 2 and iter-802 nits "
                            "1 to 4; 7 v1.876, v1.878 and v1.884): in the sentence v1.887 rewords, `once S seconds have "
                            "passed on the executor's clock and raises` becomes `once S seconds have passed, stops none "
@@ -231,11 +232,11 @@ def test_design_5_2_states_v1_888_after_v1_887_and_restates_the_room():
     assert len(mine.encode("utf-8")) <= 6_000
     design = _design()
     assert design.count("Room, as of v1.") == 1
-    assert design.count(f"Room, as of v1.888: `## Running it in production` is {SECTION_V1_888:,} of its "
+    assert design.count(f"Room, as of v1.895: `## Running it in production` is {SECTION_V1_888:,} of its "
                         f"{PRODUCTION_CAP:,}-byte cap (v1.629), {ROOM_V1_888:,} bytes of room, which the README words "
                         "of later rows share.") == 1
     [b869] = [line for line in lines if line.startswith("- v1.869 ")]
-    assert b869.count("Room, as of v1.888: ") == 1
+    assert b869.count("Room, as of v1.895: ") == 1
 
 
 def test_the_changelog_holds_v1_888_before_v1_889_and_its_clause_left_the_status_line():
@@ -250,12 +251,12 @@ def test_the_changelog_holds_v1_888_before_v1_889_and_its_clause_left_the_status
     # named test_the_changelog_ends_with_v1_888_and_the_status_line_leads_with_it until v1.889 (row DOC79), whose
     # line follows it and whose clause leads
     changelog = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")
-    last = changelog[-7]  # from v1.893 (row DEADLINE3)
-    assert changelog[-6].startswith("- v1.889 (2026-12-09): ")
-    assert changelog[-5].startswith("- v1.890 (2026-12-10): ")  # from v1.890 (row T133)
-    assert changelog[-4].startswith("- v1.891 (2026-12-10): ")  # from v1.891 (row T134)
-    assert changelog[-3].startswith("- v1.892 (2026-12-10): ")  # from v1.892 (row DEADLINE2)
-    assert changelog[-2].startswith("- v1.893 (2026-12-10): ")  # from v1.893 (row DEADLINE3)
+    last = changelog[-8]  # from v1.893 (row DEADLINE3)
+    assert changelog[-7].startswith("- v1.889 (2026-12-09): ")
+    assert changelog[-6].startswith("- v1.890 (2026-12-10): ")  # from v1.890 (row T133)
+    assert changelog[-5].startswith("- v1.891 (2026-12-10): ")  # from v1.891 (row T134)
+    assert changelog[-4].startswith("- v1.892 (2026-12-10): ")  # from v1.892 (row DEADLINE2)
+    assert changelog[-3].startswith("- v1.893 (2026-12-10): ")  # from v1.893 (row DEADLINE3)
     assert last.startswith("- v1.888 (2026-12-09): docs and tests (5.2, row T131, review iter-801 should-fix 2 and "
                            "iter-802 nits 1 to 4). README's sentence on `.call`'s whole-call `deadline_s` says the "
                            "deadline stops no route entry started")
@@ -263,11 +264,11 @@ def test_the_changelog_holds_v1_888_before_v1_889_and_its_clause_left_the_status
     assert last.endswith("; no package module, README transcript or evidence file changes.")
     assert "bytes" not in last and last.isascii() and len(last.encode("utf-8")) <= 600
     assert sum(line.startswith("- v1.888 ") for line in changelog) == 1
-    assert changelog[-8].startswith("- v1.887 (2026-12-09): ")
+    assert changelog[-9].startswith("- v1.887 (2026-12-09): ")
     status = _design().split("\n")[2]
     # v1.893 (row DEADLINE3) pushed this one off; the newest version leads, and the oldest clause kept ends it
-    # (v1.890's at v1.894, row T133), which the end pin below names
-    assert status.startswith("Status: v1.894, 2026-12-10 (v1.894, ")
+    # (v1.891's at v1.895, row T134), which the end pin below names
+    assert status.startswith("Status: v1.895, 2026-12-10 (v1.895, ")
     assert "; v1.888, " not in status and "(row T131)" not in status
     assert status.count("; v1.") == 4 and status.isascii()
-    assert status.endswith("bullet leaves out (row T133); earlier versions are in CHANGELOG.md)")
+    assert status.endswith("than one character (row T134); earlier versions are in CHANGELOG.md)")

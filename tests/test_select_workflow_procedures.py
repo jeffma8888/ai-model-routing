@@ -255,9 +255,9 @@ def test_the_spec_changelog_and_note_state_v1_741():
     # from v1.743 (row CHAIN4a) third; v1.744 (row CHAIN4c) fourth; v1.745 (row CHAIN4b) fifth, the last; from
     # v1.746 (row CHAIN4d) it is in CHANGELOG.md alone, and v1.742's (row CHAIN5) ended the line; from v1.747 (row
     # CHAIN6a) v1.743's ended it, from v1.748 (row CHAIN6b) v1.744's and from v1.749 (row CHAIN6c) v1.745's
-    assert status.startswith("Status: v1.894, 2026-12-10 (v1.894, ")  # the newest version leads (each version moves this pin)
+    assert status.startswith("Status: v1.895, 2026-12-10 (v1.895, ")  # the newest version leads (each version moves this pin)
     assert "; v1.741, " not in status and "(row CHAIN3c)" not in status
-    assert status.endswith("(row T133); earlier versions are in CHANGELOG.md)")  # the oldest clause kept ends it
+    assert status.endswith("(row T134); earlier versions are in CHANGELOG.md)")  # the oldest clause kept ends it
     four = design[design.index("\n### 4.8 "):design.index("\n## 5. Routing")]
     assert four.count("\n- v1.741 a procedure step route screened by its named model (row CHAIN3c, the last part "
                       "of row CHAIN3): ") == 1
@@ -298,10 +298,10 @@ def test_the_spec_changelog_and_note_state_v1_741():
     # from v1.769 (row BATCH1e) each changelog line below is one further from the end
     # from v1.770 (row BATCH1c) each changelog line below is one further from the end
     # from v1.771 (row BATCH1g) each changelog line below is one further from the end
-    assert changelog[-154].startswith("- v1.741 (2026-11-30): spec, code and tests (4.8, row CHAIN3c). "
+    assert changelog[-155].startswith("- v1.741 (2026-11-30): spec, code and tests (4.8, row CHAIN3c). "
                                     "`Router.select_workflow` takes keyword-only `procedures`")
-    assert changelog[-154].isascii() and len(changelog[-154].encode("utf-8")) <= 600
-    assert changelog[-155].startswith("- v1.740 (2026-11-30): ")
+    assert changelog[-155].isascii() and len(changelog[-155].encode("utf-8")) <= 600
+    assert changelog[-156].startswith("- v1.740 (2026-11-30): ")
     note = (ROOT / "research" / "production-lessons.md").read_text(encoding="utf-8")
     assert note.count("and from v1.741, given `procedures`, a procedure step is screened by its named model, so a "
                       "pick obeys a tenant's rules as `select` does. From v1.742 `Executor.call_workflow` takes them "
