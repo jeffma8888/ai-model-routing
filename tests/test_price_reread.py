@@ -26,6 +26,7 @@ from test_readme_trim import ADDED_V1_870  # v1.870 (row DOC73)
 from test_readme_trim import ADDED_V1_872  # v1.872 (row DOC76)
 from test_readme_trim import GROWN_V1_875  # v1.875 (row BUDGET7b)
 from test_readme_trim import ADDED_V1_885  # v1.885 (row DOC77)
+from test_readme_trim import GROWN_V1_886  # v1.886 (row DOC78)
 
 ROOT = Path(__file__).resolve().parents[1]
 READ = "2026-12-03"
@@ -129,9 +130,9 @@ def test_readme_dates_every_row_by_its_re_read_day_in_the_same_bytes():
 def test_design_and_changelog_state_v1_777():
     design = (ROOT / "DESIGN.md").read_text(encoding="utf-8")
     status = design.splitlines()[2]
-    assert status.startswith("Status: v1.885, 2026-12-09 (v1.885, ")  # from v1.778 (row BATCH1i) its clause was second
+    assert status.startswith("Status: v1.886, 2026-12-09 (v1.886, ")  # from v1.778 (row BATCH1i) its clause was second
     assert "; v1.777, " not in status and "(row P3d)" not in status  # it left the line at v1.782 (row P3g), the sixth
-    assert status.endswith("(row REDACT2); earlier versions are in CHANGELOG.md)")  # v1.776's left it at v1.781 (row P3f)
+    assert status.endswith("(row T128); earlier versions are in CHANGELOG.md)")  # v1.776's left it at v1.781 (row P3f)
     four1 = design.split("\n### 4.1 ")[1].split("\n### 4.2 ")[0]
     assert four1.count("\n- v1.777 every packaged row dated (row P3, part P3d; 9 v1.777): amends v1.773's sentence") == 1
     assert "lists none of them before 2027-03-04, their 91st day, and all twelve from then. No code changes." in four1
@@ -146,7 +147,7 @@ def test_design_and_changelog_state_v1_777():
     assert ten.count("\n  - v1.777 every packaged row dated (row P3, part P3d; 4.1 and 9 v1.777): ") == 1
     assert "all twelve `stale` at `2026-12-03` and 91 days on 2027-03-04, exit 3" in ten
     changelog = (ROOT / "CHANGELOG.md").read_text(encoding="utf-8").splitlines()
-    assert changelog[-109].startswith("- v1.777 (2026-12-03): data, docs and tests (4.1, 9, 10, row P3, part P3d). ")
+    assert changelog[-110].startswith("- v1.777 (2026-12-03): data, docs and tests (4.1, 9, 10, row P3, part P3d). ")
 
 
 def test_without_v1_777_puts_v1_776_s_readme_back():
@@ -168,4 +169,5 @@ def test_without_v1_777_puts_v1_776_s_readme_back():
     # v1.872 (row DOC76): ADDED_V1_872, its words on a 503's close (tests/test_readme_503_close_v1_872.py)
     # v1.875 (row BUDGET7b): GROWN_V1_875, its words on a limiter of your own in the rate-limit paragraph and the Limitations line (tests/test_readme_limiter_v1_875.py)
     # v1.885 (row DOC77): ADDED_V1_885, its sentence on the outage replay (tests/test_readme_outage_replay_v1_885.py)
-    assert len(old.encode("utf-8")) == len(text.encode("utf-8")) - ADDED_V1_781 - ADDED_V1_782 - ADDED_V1_783 - ADDED_V1_804 - GROWN_V1_820 - ADDED_V1_850 - GROWN_V1_851 - GROWN_V1_852 - GROWN_V1_869 - ADDED_V1_870 - ADDED_V1_872 - GROWN_V1_875 - ADDED_V1_885 - ADDED_V1_807 - ADDED_V1_824 - GROWN_V1_832 and len(SWAPS_V1_777) == 4
+    # v1.886 (row DOC78): GROWN_V1_886, its sentence on the whole-call deadline and the reworded outage one (tests/test_readme_deadline_v1_886.py)
+    assert len(old.encode("utf-8")) == len(text.encode("utf-8")) - ADDED_V1_781 - ADDED_V1_782 - ADDED_V1_783 - ADDED_V1_804 - GROWN_V1_820 - ADDED_V1_850 - GROWN_V1_851 - GROWN_V1_852 - GROWN_V1_869 - ADDED_V1_870 - ADDED_V1_872 - GROWN_V1_875 - ADDED_V1_885 - GROWN_V1_886 - ADDED_V1_807 - ADDED_V1_824 - GROWN_V1_832 and len(SWAPS_V1_777) == 4

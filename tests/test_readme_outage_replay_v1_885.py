@@ -22,7 +22,7 @@ from pathlib import Path
 
 from test_readme_production import PRODUCTION, PRODUCTION_CAP, link_problems, paragraphs, size
 from test_readme_trim import (ADDED_V1_885, HEALTH_END_V1_884, HEALTH_LEAD, OUTAGE_V1_885, README_SHA256_V1_874,
-                              README_SHA256_V1_884, SWAPS_V1_885, without_v1_875, without_v1_885)
+                              README_SHA256_V1_884, SWAPS_V1_885, without_v1_875, without_v1_885, without_v1_886)
 
 ROOT = Path(__file__).resolve().parents[1]
 README = ROOT / "README.md"
@@ -41,6 +41,12 @@ NUMBER = re.compile(r"(?<![\w.#/-])\d{1,3}(?:,\d{3})+(?![\d.])|(?<![\w.#/,-])\d+
 
 def _readme():
     return README.read_text(encoding="utf-8")
+
+
+def _readme_v1_885():
+    """README as v1.885 left it: from v1.886 (row DOC78) the sentence names its bar and flavor beside the down model
+    and one on `.call`'s `deadline_s` follows it (tests/test_readme_deadline_v1_886.py)"""
+    return without_v1_886(_readme())
 
 
 def _replay():
@@ -113,7 +119,7 @@ def test_the_replay_ran_at_the_stated_seed_bar_rule_and_stretch():
 
 
 def test_the_sentence_ends_the_health_paragraph_and_the_promotion_one_follows():
-    text = _readme()
+    text = _readme_v1_885()  # from v1.886 (row DOC78)
     assert SWAPS_V1_885 == ((HEALTH_END_V1_884, HEALTH_END_V1_884 + OUTAGE_V1_885),)
     assert text.count(OUTAGE_V1_885) == 1 and _health(text).endswith(HEALTH_END_V1_884 + OUTAGE_V1_885)
     assert _health(text).count(HEALTH_END_V1_884) == 1
@@ -139,7 +145,7 @@ def test_the_link_reaches_the_outage_section_which_states_the_assumption():
 
 
 def test_the_section_holds_the_stated_room():
-    text = _readme()
+    text = _readme_v1_885()  # from v1.886 (row DOC78), whose words take 319 of the 321 bytes
     assert ADDED_V1_885 == len(OUTAGE_V1_885.encode("utf-8")) == 516
     assert size(without_v1_885(text), PRODUCTION) == SECTION_V1_884
     assert size(text, PRODUCTION) == SECTION_V1_884 + ADDED_V1_885 == SECTION_V1_885 <= PRODUCTION_CAP
@@ -165,7 +171,8 @@ def test_design_5_2_states_v1_885_after_v1_875_and_restates_the_room():
     [mine] = [line for line in lines if line.startswith("- v1.885 ")]
     at = lines.index(mine)
     assert lines[at - 1].startswith("- v1.875 README a limiter of your own (row BUDGET7b, ")
-    assert lines[at + 1].startswith("- v1.668 self-consistency minimum (row JUDGE2b, ")
+    assert lines[at + 1].startswith("- v1.886 README whole-call deadline (row DOC78, ")  # from v1.886
+    assert lines[at + 2].startswith("- v1.668 self-consistency minimum (row JUDGE2b, ")
     assert mine.startswith("- v1.885 README outage replay (row DOC77; 7 v1.836, 12.36 v1.863 and v1.867): the paragraph "
                            "on the health rule in `## Running it in production` ends with one sentence that links the "
                            "`## While one model is down` section of evidence/routerbench/RESULTS.md")
@@ -184,16 +191,15 @@ def test_design_5_2_states_v1_885_after_v1_875_and_restates_the_room():
     assert len(mine.encode("utf-8")) <= 6_000
     design = DESIGN.read_text(encoding="utf-8")
     assert design.count("Room, as of v1.") == 1
-    assert design.count(f"Room, as of v1.885: `## Running it in production` is {SECTION_V1_885:,} of its "
-                        f"{PRODUCTION_CAP:,}-byte cap (v1.629), {ROOM_V1_885:,} bytes of room, which the README words "
-                        "of later rows share.") == 1
+    # from v1.886 (row DOC78) the one room sentence is restated as of v1.886 (tests/test_readme_deadline_v1_886.py)
+    assert design.count("Room, as of v1.885: ") == 0
     [b869] = [line for line in lines if line.startswith("- v1.869 ")]
-    assert b869.count("Room, as of v1.885: ") == 1
+    assert b869.count("Room, as of v1.886: ") == 1
 
 
 def test_the_changelog_ends_with_v1_885_and_the_status_line_leads_with_it():
     changelog = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")
-    last = changelog[-1]
+    last = changelog[-2]  # from v1.886 (row DOC78)
     assert last.startswith("- v1.885 (2026-12-09): docs and tests (5.2, row DOC77). README's paragraph on the health "
                            "rule ends with one sentence that links the outage section of RouterBench's RESULTS.md")
     assert last.count("at seed 0 and bar 0.8 `cost_effective`") == 1
@@ -201,9 +207,11 @@ def test_the_changelog_ends_with_v1_885_and_the_status_line_leads_with_it():
     assert last.endswith("; no package module, README transcript or evidence file changes.")
     assert "bytes" not in last and last.isascii() and len(last.encode("utf-8")) <= 600
     assert sum(line.startswith("- v1.885 ") for line in changelog) == 1
-    assert changelog[-2].startswith("- v1.884 (2026-12-09): ")
+    assert changelog[-3].startswith("- v1.884 (2026-12-09): ")
     status = DESIGN.read_text(encoding="utf-8").split("\n")[2]
-    assert status.startswith("Status: v1.885, 2026-12-09 (v1.885, docs and tests: README's paragraph on the health "
-                             "rule ends with one reading of RouterBench's public outage replay (row DOC77); v1.884, ")
-    assert status.count("; v1.") == 4 and status.isascii() and "(row REDACT1)" not in status
-    assert status.endswith("the base URL writes it (row REDACT2); earlier versions are in CHANGELOG.md)")
+    # from v1.886 (row DOC78), whose clause leads the line, this one comes second
+    assert status.startswith("Status: v1.886, 2026-12-09 (v1.886, ")
+    assert status.count("; v1.885, docs and tests: README's paragraph on the health rule ends with one reading of "
+                        "RouterBench's public outage replay (row DOC77); v1.884, ") == 1
+    assert status.count("; v1.") == 4 and status.isascii() and "(row REDACT2)" not in status
+    assert status.endswith("gives v1.878's `IncompleteRead` message (row T128); earlier versions are in CHANGELOG.md)")

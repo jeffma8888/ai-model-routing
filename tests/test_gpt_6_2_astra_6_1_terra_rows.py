@@ -31,6 +31,7 @@ from test_readme_trim import ADDED_V1_870  # v1.870 (row DOC73)
 from test_readme_trim import ADDED_V1_872  # v1.872 (row DOC76)
 from test_readme_trim import GROWN_V1_875  # v1.875 (row BUDGET7b)
 from test_readme_trim import ADDED_V1_885  # v1.885 (row DOC77)
+from test_readme_trim import GROWN_V1_886  # v1.886 (row DOC78)
 
 ROOT = Path(__file__).resolve().parents[1]
 DESIGN = ROOT / "DESIGN.md"
@@ -179,7 +180,7 @@ def test_design_and_changelog_state_v1_783():
             "`openai/gpt-6.2-astra` at 8 and 40 and `openai/gpt-6.1-terra` at 1 and 5, ") not in status
     assert "so it has sixteen rows (row P3h)" not in status
     assert "; v1.782, " not in status and status.isascii()
-    assert status.endswith("(row REDACT2); earlier versions are in CHANGELOG.md)") and "; v1.778, " not in status
+    assert status.endswith("(row T128); earlier versions are in CHANGELOG.md)") and "; v1.778, " not in status
     nine = design[design.index("\n## 9. "):design.index("\n## 10. ")]
     [data] = [x for x in nine.splitlines() if x.startswith("- v1.783 the `openai/gpt-6.2-astra` and "
                                                            "`openai/gpt-6.1-terra` rows ")]
@@ -207,8 +208,8 @@ def test_design_and_changelog_state_v1_783():
     assert nine.index("- v1.782 the `openai/gpt-6.2-sol` row ") < nine.index("- v1.783 the `openai/gpt-6.2-astra` ")
     assert nine.index("- v1.783 the `openai/gpt-6.2-astra` ") < nine.index("- `model_routing/data/priors.json`: ")
     changelog = CHANGELOG.read_text(encoding="utf-8").splitlines()
-    assert changelog[-103].startswith("- v1.783 (2026-12-03): data, docs and tests (9, row P3h). ")
-    assert changelog[-103].isascii() and len(changelog[-103].encode("utf-8")) <= 600
+    assert changelog[-104].startswith("- v1.783 (2026-12-03): data, docs and tests (9, row P3h). ")
+    assert changelog[-104].isascii() and len(changelog[-104].encode("utf-8")) <= 600
 
 
 def test_the_readme_is_v1_782s_but_for_the_v1_783_swaps():
@@ -232,7 +233,8 @@ def test_the_readme_is_v1_782s_but_for_the_v1_783_swaps():
     # v1.872 (row DOC76): ADDED_V1_872, its words on a 503's close (tests/test_readme_503_close_v1_872.py)
     # v1.875 (row BUDGET7b): GROWN_V1_875, its words on a limiter of your own in the rate-limit paragraph and the Limitations line (tests/test_readme_limiter_v1_875.py)
     # v1.885 (row DOC77): ADDED_V1_885, its sentence on the outage replay (tests/test_readme_outage_replay_v1_885.py)
-    assert len(text.encode("utf-8")) - len(old.encode("utf-8")) - ADDED_V1_804 - GROWN_V1_820 - ADDED_V1_850 - GROWN_V1_851 - GROWN_V1_852 - GROWN_V1_869 - ADDED_V1_870 - ADDED_V1_872 - GROWN_V1_875 - ADDED_V1_885 - ADDED_V1_807 - ADDED_V1_824 - GROWN_V1_832 == ADDED_V1_783 == 609
+    # v1.886 (row DOC78): GROWN_V1_886, its sentence on the whole-call deadline and the reworded outage one (tests/test_readme_deadline_v1_886.py)
+    assert len(text.encode("utf-8")) - len(old.encode("utf-8")) - ADDED_V1_804 - GROWN_V1_820 - ADDED_V1_850 - GROWN_V1_851 - GROWN_V1_852 - GROWN_V1_869 - ADDED_V1_870 - ADDED_V1_872 - GROWN_V1_875 - ADDED_V1_885 - GROWN_V1_886 - ADDED_V1_807 - ADDED_V1_824 - GROWN_V1_832 == ADDED_V1_783 == 609
     assert len(SWAPS_V1_783) == 7
     for _, new in SWAPS_V1_783:
         assert text.count(new) == 1, new

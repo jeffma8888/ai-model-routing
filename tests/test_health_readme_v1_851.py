@@ -28,6 +28,7 @@ from test_readme_trim import ADDED_V1_870  # v1.870 (row DOC73)
 from test_readme_trim import ADDED_V1_872  # v1.872 (row DOC76)
 from test_readme_trim import ADDED_V1_875  # v1.875 (row BUDGET7b)
 from test_readme_trim import ADDED_V1_885  # v1.885 (row DOC77)
+from test_readme_trim import GROWN_V1_886  # v1.886 (row DOC78)
 
 ROOT = Path(__file__).resolve().parents[1]
 README = ROOT / "README.md"
@@ -148,7 +149,8 @@ def test_the_section_has_the_stated_room_and_its_links_resolve():
     # v1.872 (row DOC76): ADDED_V1_872, its words on a 503's close (tests/test_readme_503_close_v1_872.py)
     # v1.875 (row BUDGET7b): ADDED_V1_875, its words on a limiter of your own (tests/test_readme_limiter_v1_875.py)
     # v1.885 (row DOC77): ADDED_V1_885, its sentence on the outage replay (tests/test_readme_outage_replay_v1_885.py)
-    assert size(text, PRODUCTION) - GROWN_V1_852 - GROWN_V1_869 - ADDED_V1_870 - ADDED_V1_872 - ADDED_V1_875 - ADDED_V1_885 == SECTION_V1_849 + ADDED_V1_850 + GROWN_V1_851 == SECTION_V1_851
+    # v1.886 (row DOC78): GROWN_V1_886, its sentence on the whole-call deadline and the reworded outage one (tests/test_readme_deadline_v1_886.py)
+    assert size(text, PRODUCTION) - GROWN_V1_852 - GROWN_V1_869 - ADDED_V1_870 - ADDED_V1_872 - ADDED_V1_875 - ADDED_V1_885 - GROWN_V1_886 == SECTION_V1_849 + ADDED_V1_850 + GROWN_V1_851 == SECTION_V1_851
     assert PRODUCTION_CAP - SECTION_V1_851 == ROOM_V1_851 and PRODUCTION_CAP == 30_000
     assert link_problems(text) == []
 
@@ -176,7 +178,8 @@ def test_design_5_2_states_v1_851_after_v1_850():
     assert lines[at + 5].startswith("- v1.872 README 503 close (row DOC76, ")  # v1.870 (row DOC73): its bullet before
     assert lines[at + 6].startswith("- v1.875 README a limiter of your own (row BUDGET7b, ")  # from v1.875
     assert lines[at + 7].startswith("- v1.885 README outage replay (row DOC77; ")  # from v1.885
-    assert lines[at + 8].startswith("- v1.668 self-consistency minimum (row JUDGE2b, ")  # v1.872 (row DOC76), v1.875 (row BUDGET7b) and v1.885 (row DOC77): their bullets before
+    assert lines[at + 8].startswith("- v1.886 README whole-call deadline (row DOC78, ")  # from v1.886
+    assert lines[at + 9].startswith("- v1.668 self-consistency minimum (row JUDGE2b, ")  # v1.872 (row DOC76), v1.875 (row BUDGET7b) and v1.885 (row DOC77): their bullets before
     assert mine.startswith("- v1.851 README room and the health rule's scope (row T115, review iter-756 should-fix 1 "
                            "and 2; ")
     for words in ("paragraph on rate limits (4.6 v1.820) goes from 1,882 to 1,546 bytes.",
@@ -199,7 +202,7 @@ def test_the_changelog_holds_v1_851_and_its_clause_left_the_status_line():
     # ..._comes_third_in_the_status_line until v1.854 (row E28f), then ..._comes_fourth_in_the_status_line until
     # v1.855 (row T119), then ..._comes_fifth_in_the_status_line until v1.856 (row T120), whose clause pushed it off
     changelog = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")
-    last = changelog[-35]
+    last = changelog[-36]
     assert last.startswith("- v1.851 (2026-12-07): docs and tests (5.2, row T115, review iter-756 should-fix 1 and 2). "
                            "For room, README's paragraph on rate limits drops three clauses that DESIGN 7 and 10 state")
     for words in ("holds for that executor alone", "a call's trial goes back if no provider call on the model follows"):
@@ -210,7 +213,7 @@ def test_the_changelog_holds_v1_851_and_its_clause_left_the_status_line():
     status = next(line for line in DESIGN.read_text(encoding="utf-8").splitlines() if line.startswith("Status: "))
     # from v1.855 (row T119) its clause ended the Status line; from v1.856 (row T120) it has left it, and v1.852's
     # ends it (tests/test_evidence_routerbench_rate_limits.py)
-    assert status.startswith("Status: v1.885, 2026-12-09 (v1.885, ")
+    assert status.startswith("Status: v1.886, 2026-12-09 (v1.886, ")
     assert "; v1.851, " not in status and "if no provider call on the model follows (row T115)" not in status
     # from v1.857 (row E29a) v1.852's clause has left the line too, and v1.853's ends it
     # from v1.858 (row E29b) v1.853's clause has left the line too, and v1.854's ends it
@@ -222,10 +225,10 @@ def test_the_changelog_holds_v1_851_and_its_clause_left_the_status_line():
     # from v1.864 (row T124) v1.859's clause has left the line too, and v1.860's ends it
     # from v1.865 (row DOC75) v1.860's clause has left the line too, and v1.861's ends it
     # from v1.866 (row T125) v1.861's clause has left the line too, and v1.862's ends it
-    assert status.endswith("percent-encoded form the base URL writes it (row REDACT2); earlier versions are in "
+    assert status.endswith("of its length gives v1.878's `IncompleteRead` message (row T128); earlier versions are in "
                            "CHANGELOG.md)")
     assert status.count("; v1.") == 4 and status.isascii() and "; v1.847, " not in status
-    assert status.endswith(" (row REDACT2); earlier versions are in CHANGELOG.md)")  # (row T117) until v1.858 (row E29b),
+    assert status.endswith(" (row T128); earlier versions are in CHANGELOG.md)")  # (row T117) until v1.858 (row E29b),
     # then (row E28f) until v1.859 (row T121), then (row T119) until v1.860 (row T122), then (row T120) until
     # v1.861 (row E29c), then (row E29a) until v1.862 (row DOC71)
     assert re.search(r"\(row CI25\)", status) is None

@@ -390,14 +390,14 @@ def test_the_changelog_holds_v1_879_before_v1_880_and_the_status_line_no_longer_
     # named test_the_changelog_holds_v1_879_before_v1_880_and_the_status_line_names_it until v1.884
     # (row DEADLINE1c2), whose clause pushed v1.879's off
     changelog = (ROOT / "CHANGELOG.md").read_text(encoding="utf-8").rstrip("\n").split("\n")
-    assert changelog[-7].startswith("- v1.879 (2026-12-09): spec, code and tests (6, row DEADLINE1c, part "
+    assert changelog[-8].startswith("- v1.879 (2026-12-09): spec, code and tests (6, row DEADLINE1c, part "
                                     "DEADLINE1c1). `OpenAICompatibleProvider` takes a keyword-only `clock`")
-    assert changelog[-8].startswith("- v1.878 (2026-12-09): ")
-    assert len(changelog[-7].encode("utf-8")) <= 600 and changelog[-7].isascii()
+    assert changelog[-9].startswith("- v1.878 (2026-12-09): ")
+    assert len(changelog[-8].encode("utf-8")) <= 600 and changelog[-8].isascii()
     status = (ROOT / "DESIGN.md").read_text(encoding="utf-8").split("\n")[2]
-    assert status.startswith("Status: v1.885, 2026-12-09 (v1.885, ")  # v1.884 (row DEADLINE1c2) leads it
+    assert status.startswith("Status: v1.886, 2026-12-09 (v1.886, ")  # v1.884 (row DEADLINE1c2) leads it
     # v1.879's clause ended the line from v1.883 (row T129) until v1.884 (row DEADLINE1c2) pushed it off, so
     # v1.880's ends it
     assert "(row DEADLINE1c1)" not in status and "; v1.879, " not in status and "`time_left_s`, past which" not in status
-    assert status.endswith("URL writes it (row REDACT2); earlier versions are in CHANGELOG.md)")
+    assert status.endswith("v1.878's `IncompleteRead` message (row T128); earlier versions are in CHANGELOG.md)")
     assert status.count("; v1.") == 4 and "(row DEADLINE1b2)" not in status and status.isascii()

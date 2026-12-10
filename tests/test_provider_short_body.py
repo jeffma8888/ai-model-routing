@@ -328,23 +328,24 @@ def test_design_6_states_v1_882_before_v1_883():
         "one cut short with the counts http.client writes for its own read, 6 v1.882), and a body read in time") == 1
 
 
-def test_the_changelog_holds_v1_882_before_v1_883_and_its_clause_comes_second():
+def test_the_changelog_holds_v1_882_before_v1_883_and_its_clause_ends_the_status_line():
+    # named ..._and_its_clause_comes_second until v1.886 (row DOC78), whose clause pushed v1.881's off
     # named test_the_changelog_ends_with_v1_882_and_the_status_line_leads_with_it until v1.883 (row T129), whose
     # line ends the file and whose clause leads
     changelog = (ROOT / "CHANGELOG.md").read_text(encoding="utf-8").rstrip("\n").split("\n")
-    assert changelog[-4].startswith("- v1.882 (2026-12-09): spec, code and tests (6, row T128, review iter-793 "
+    assert changelog[-5].startswith("- v1.882 (2026-12-09): spec, code and tests (6, row T128, review iter-793 "
                                     "should-fix 1). With a time left, `OpenAICompatibleProvider.complete` raises "
                                     "v1.878's `IncompleteRead` failure for a body cut short of its `Content-Length`")
     assert "a chunked body cut short is stated: its counts may differ, and a cut at a size line that reads as 0 " \
-        "raises on neither path" in changelog[-4]
-    assert changelog[-4].endswith("without a time left nothing changes.")
-    assert changelog[-5].startswith("- v1.881 (2026-12-09): ")
-    assert changelog[-3].startswith("- v1.883 (2026-12-09): ")
-    assert len(changelog[-4].encode("utf-8")) <= 600 and changelog[-4].isascii()
+        "raises on neither path" in changelog[-5]
+    assert changelog[-5].endswith("without a time left nothing changes.")
+    assert changelog[-6].startswith("- v1.881 (2026-12-09): ")
+    assert changelog[-4].startswith("- v1.883 (2026-12-09): ")
+    assert len(changelog[-5].encode("utf-8")) <= 600 and changelog[-5].isascii()
     status = (ROOT / "DESIGN.md").read_text(encoding="utf-8").split("\n")[2]
-    assert status.startswith("Status: v1.885, 2026-12-09 (v1.885, ")  # v1.883 (row T129) leads it
+    assert status.startswith("Status: v1.886, 2026-12-09 (v1.886, ")  # v1.886 (row DOC78) leads it
     assert status.count("; v1.882, spec, code and tests: with a time left a body cut short of its length gives "
-                        "v1.878's `IncompleteRead` message (row T128); v1.881, spec, code and tests: an adapter "
-                        "message redacts") == 1
-    assert status.endswith("URL writes it (row REDACT2); earlier versions are in CHANGELOG.md)")
+                        "v1.878's `IncompleteRead` message (row T128); earlier versions are in CHANGELOG.md)") == 1
+    assert "; v1.881, " not in status and "(row REDACT2)" not in status  # from v1.886 (row DOC78)
+    assert status.endswith("gives v1.878's `IncompleteRead` message (row T128); earlier versions are in CHANGELOG.md)")
     assert status.count("; v1.") == 4 and "(row DEADLINE1b2)" not in status and status.isascii()
