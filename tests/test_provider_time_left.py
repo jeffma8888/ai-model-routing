@@ -392,8 +392,8 @@ def test_the_changelog_holds_v1_879_before_v1_880_and_the_status_line_names_it()
     status = (ROOT / "DESIGN.md").read_text(encoding="utf-8").split("\n")[2]
     assert status.startswith("Status: v1.883, 2026-12-09 (v1.883, ")  # v1.883 (row T129) leads it
     # from v1.883 (row T129), whose clause pushed v1.878's off, v1.879's ends the line
-    assert status.count("; v1.879, spec, code and tests: the OpenAI-compatible "
+    assert status.count("(row REDACT1); v1.879, spec, code and tests: the OpenAI-compatible "
                         "provider takes a `time_left_s`, past which it stops reading a slow body and raises "
                         "`ProviderError` (row DEADLINE1c1); earlier versions are in CHANGELOG.md)") == 1
     assert status.endswith("and raises `ProviderError` (row DEADLINE1c1); earlier versions are in CHANGELOG.md)")
-    assert status.count("; v1.") == 4 and "(row DEADLINE1b2)" not in status and status.isascii()
+    assert status.count("; v1.") == 4 and "(row DEADLINE1b2)" not in status and "(row DEADLINE1b1)" not in status and status.isascii()

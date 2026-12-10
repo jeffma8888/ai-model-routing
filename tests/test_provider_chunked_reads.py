@@ -10,8 +10,10 @@ body under 65,536 bytes at once, and a failing clock gives v1.878's `ProviderErr
 
 import http.client
 import io
+import inspect
 import json
 import math
+import socket
 from pathlib import Path
 
 import pytest
@@ -138,6 +140,13 @@ def test_a_chunked_body_comes_back_as_it_arrives_and_b_empty_at_the_last_chunk()
     assert stream.pieces == [] and response.isclosed()
 
 
+def test_a_size_line_that_arrives_in_pieces_is_read_in_as_many_socket_reads():
+    # review iter-797 nit 8: the first size line, `1e`, arrives in three pieces before the first chunk's data
+    pieces = [CHUNKED_HEAD, b"1", b"e\r", b"\n", FIRST, b"\r\n", size_line(SECOND), SECOND, b"\r\n", b"0\r\n\r\n"]
+    response, stream = response_over(pieces)
+    assert reads_of(response, stream) == [(FIRST, 4), (SECOND, 3), (b"", 2)]
+
+
 def test_one_chunk_read_of_three_socket_reads_holds_the_call_past_its_time_left():
     clock = Clock()
     # 1 s per socket read: the head ends at 1.0, the chunk reads at 3.0, 4.0 and 7.0; 4.5 s is passed in the third,
@@ -147,7 +156,8 @@ def test_one_chunk_read_of_three_socket_reads_holds_the_call_past_its_time_left(
 
 
 @pytest.mark.parametrize("left, read, now", [(2.5, 10, 3.0), (3.5, 30, 4.0)])
-def test_a_time_left_passed_in_a_one_read_chunk_read_stops_one_socket_read_past_it(left, read, now):
+def test_a_time_left_passed_in_an_early_chunk_read_stops_at_that_read_s_end(left, read, now):
+    # the first chunk read makes two socket reads (its size line at 2.0, its data at 3.0), the second one (4.0)
     clock = Clock()
     assert outcome(provider_over(PIECES, clock, 1.0), time_left_s=left) == ran_out(left, read)
     assert clock.now == now
@@ -170,13 +180,21 @@ def test_trailers_that_arrive_past_the_time_left_give_the_completion_late():
     assert clock.now == 9.0 and clock.reads == 3
 
 
-@pytest.mark.parametrize("head", [LENGTH_HEAD, CLOSE_HEAD])
-def test_a_body_not_sent_chunked_makes_at_most_one_socket_read_per_chunk_read(head):
+@pytest.mark.parametrize("head, last", [(LENGTH_HEAD, 0), (CLOSE_HEAD, 1)])
+def test_a_body_not_sent_chunked_makes_at_most_one_socket_read_per_chunk_read(head, last):
     response, stream = response_over([head] + [BODY[i:i + 20] for i in range(0, len(BODY), 20)])
     calls = reads_of(response, stream)
     assert b"".join(got for got, _ in calls) == BODY
-    assert all(reads <= 1 for _, reads in calls)
-    assert [reads for _, reads in calls][:-1] == [1] * 6
+    # one per piece; at the end none once the length is read, one to meet the close (review iter-797 nit 7)
+    assert [reads for _, reads in calls] == [1] * 6 + [last]
+
+
+def test_a_close_that_arrives_past_the_time_left_gives_the_completion_late():
+    # review iter-797 nit 5: the body is read at 2.0, within 2.5; the read that meets the close ends at 3.0 and
+    # returns b"", after which no clock is read
+    clock = Clock()
+    assert outcome(provider_over([CLOSE_HEAD, BODY], clock, 1.0), time_left_s=2.5) == "fine"
+    assert clock.now == 3.0 and clock.reads == 3
 
 
 # the opener's own time
@@ -256,26 +274,56 @@ def failing_at(read, value):
     return clock
 
 
+class Opener:
+    """An opener that counts its calls and gives a ``Whole`` response."""
+
+    def __init__(self):
+        self.calls = 0
+
+    def __call__(self, request, timeout):
+        self.calls += 1
+        return Whole()
+
+
 @pytest.mark.parametrize("read", [1, 2, 3])
 def test_a_clock_that_raises_gives_the_provider_error_of_any_failure(read):
-    provider = OpenAICompatibleProvider(BASE, opener=lambda request, timeout: Whole(),
-                                        clock=failing_at(read, RuntimeError("the clock stopped")))
+    opener = Opener()
+    provider = OpenAICompatibleProvider(BASE, opener=opener, clock=failing_at(read, RuntimeError("the clock stopped")))
     assert outcome(provider, time_left_s=5.0) == (f"request to {URL} failed: RuntimeError: the clock stopped",
                                                   None, None)
+    assert opener.calls == (0 if read == 1 else 1)  # a raise at the first read comes before the opener
+
+
+def test_a_clock_that_raises_a_provider_error_takes_v1_878_s_provider_error_branch():
+    # review iter-797 nit 2: as an opener's ProviderError does, it keeps its own message and status
+    opener = Opener()
+    provider = OpenAICompatibleProvider(BASE, opener=opener,
+                                        clock=failing_at(1, ProviderError("the clock stopped", status=503)))
+    assert outcome(provider, time_left_s=5.0) == ("the clock stopped", 503, None) and opener.calls == 0
+
+
+def test_a_clock_that_returns_a_complex_gives_a_type_error_from_the_comparison():
+    provider = OpenAICompatibleProvider(BASE, opener=Opener(), clock=failing_at(2, 1j))
+    assert outcome(provider, time_left_s=5.0) == (
+        f"request to {URL} failed: TypeError: '>=' not supported between instances of 'complex' and 'float'", None, None)
 
 
 @pytest.mark.parametrize("read, order", [(1, "'float' and 'NoneType'"), (2, "'NoneType' and 'float'"),
                                          (3, "'NoneType' and 'float'")])
 def test_a_clock_that_returns_none_gives_a_type_error_provider_error(read, order):
-    provider = OpenAICompatibleProvider(BASE, opener=lambda request, timeout: Whole(), clock=failing_at(read, None))
+    opener = Opener()
+    provider = OpenAICompatibleProvider(BASE, opener=opener, clock=failing_at(read, None))
     assert outcome(provider, time_left_s=5.0) == (
         f"request to {URL} failed: TypeError: unsupported operand type(s) for -: {order}", None, None)
+    assert opener.calls == 1  # a None at the first read is met only at the next, once the opener has returned
 
 
 def test_a_timeout_of_none_with_a_time_left_gives_a_type_error_provider_error():
-    provider = OpenAICompatibleProvider(BASE, opener=lambda request, timeout: Whole(), clock=lambda: 0.0)
-    message, status, retry_after = outcome(provider, timeout_s=None, time_left_s=5.0)
-    assert message.startswith(f"request to {URL} failed: TypeError: ") and status is None and retry_after is None
+    opener = Opener()
+    provider = OpenAICompatibleProvider(BASE, opener=opener, clock=lambda: 0.0)
+    assert outcome(provider, timeout_s=None, time_left_s=5.0) == (
+        f"request to {URL} failed: TypeError: '<' not supported between instances of 'float' and 'NoneType'", None, None)
+    assert opener.calls == 0
     # without a time left v1.878 passes it as is
     seen = []
     plain = OpenAICompatibleProvider(BASE, opener=lambda request, timeout: seen.append(timeout) or Unread())
@@ -300,6 +348,36 @@ def test_a_clock_that_returns_nan_never_reaches_the_time_left():
     assert clock.reads == 5 and stream_clock.now == 11.0
 
 
+class Parts:
+    def __init__(self, parts):
+        self.parts = list(parts)
+
+    def read1(self, n):
+        return self.parts.pop(0) if self.parts else b""
+
+    def close(self):
+        pass
+
+
+@pytest.mark.parametrize("times, expected", [
+    ([math.nan, 100.0, 100.0, 100.0], "fine"),  # nan at the first read alone: every difference is nan
+    ([0.0, math.nan, 100.0, 100.0], ran_out(5.0, 50)),  # nan once the opener returns: only that check skipped
+])
+def test_a_nan_at_one_read_skips_its_checks_as_stated(times, expected):
+    # review iter-797 nit 4
+    times = iter(times)
+    provider = OpenAICompatibleProvider(BASE, opener=lambda request, timeout: Parts([BODY[:50], BODY[50:]]),
+                                        clock=lambda: next(times))
+    assert outcome(provider, time_left_s=5.0) == expected
+
+
+def test_the_line_limit_and_the_lookup_the_bullet_names():
+    # review iter-797 nit 8: one `readline` of up to 65,537 bytes; the name lookup takes no timeout
+    assert http.client._MAXLINE == 65_536
+    assert list(inspect.signature(socket.getaddrinfo).parameters) == ["host", "port", "family", "type", "proto",
+                                                                       "flags"]
+
+
 # the spec
 
 def design_six():
@@ -317,22 +395,29 @@ def test_design_6_ends_with_v1_883():
     assert bullet.isascii() and not any(d in bullet for d in NO_DASH)
     for words in ("which holds as worded for an `http.client.HTTPResponse` not sent chunked",
                   "changes no code, so every result, read, clock read and message is v1.882's",
-                  "whose `_get_chunk_left` first reads the CRLF that closes the previous chunk, then the next size "
-                  "line (one `readline` of up to 65,537 bytes",
-                  "every trailer line up to the blank one, before its one read of chunk data",
-                  "so one chunk read may make several reads of its socket, each taking up to that `timeout`, their "
+                  "which, once the previous chunk's data is all read, has `_get_chunk_left` read the CRLF that closes "
+                  "that chunk and then the next size line (one `readline` of up to 65,537 bytes",
+                  "in as many reads as its pieces take), and then makes its one read of chunk data",
+                  "every trailer line up to the blank one or the close and returns `b\"\"` with no read of chunk data",
+                  "So one chunk read may make several reads of its socket, each taking up to that `timeout`, their "
                   "number bounded by nothing the adapter sets",
-                  "the adapter reads its clock after no empty chunk, so a body whose last chunk or trailers arrive "
-                  "past the time left still gives its completion, late",
+                  "so a body whose every chunk of data was read within the time left, but whose `0` size line or "
+                  "trailers arrive past it, still gives its completion, late (review iter-797 should-fix 1)",
+                  "so does a body read to the close whose close arrives past the time left, after one socket read",
+                  "(a connect to each address the name lookup returns, in order, until one connects)",
                   "the name lookup (`socket.getaddrinfo`, which takes no timeout) not at all",
                   "an opener that runs past the time left is stopped only then, `after 0 body bytes`, with no body read",
                   "so a body under 65,536 bytes is read by one read and the time left is checked only once all of it "
                   "has arrived",
-                  "a clock that raises, or that returns a value its subtraction or comparison refuses (None, say), "
-                  "and a `timeout_s` of None with a time left raise `request to <url> failed: <name>: <detail>`",
+                  "a clock that raises, or that returns a value its subtraction or comparison refuses (None or a "
+                  "complex, say), and a `timeout_s` of None with a time left raise what the same failure of the "
+                  "opener raises", "but an `urllib.error.HTTPError` or a `ProviderError`, which take their own "
+                  "v1.878 branches, `request to <url> failed: <name>: <detail>`",
+                  "The opener is not called when the first clock read raises or `timeout_s` is None",
                   "as the executor does (7), takes as the model's failure",
                   "The reads stay inside the `try`, not moved above it",
-                  "A clock that returns nan never compares as reached"):
+                  "A clock that returns nan at its first read, or at every read, never compares as reached",
+                  "a nan at a later read alone skips only that read's check (nit 4)"):
         assert bullet.count(words) == 1, words
     assert all(len(line.encode("utf-8")) <= 6_000 for line in six[-2:])
     # v1.879's bullet points here, so its bound reads true as written
