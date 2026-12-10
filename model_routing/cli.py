@@ -874,6 +874,11 @@ def _cmd_report(args) -> int:
                    if r["rate_limited_calls"] > 0)
     if ended:
         print("rate_limited_calls by task: " + ", ".join(f"{task} {n}" for task, n in ended))
+    # DESIGN 10 v1.894: the calls a whole-call deadline cut, per task, on a line of their own after v1.815's
+    cut = sorted((r["group"], r["deadline_cut_calls"]) for r in report(records, by="task", deadline_cut=True)
+                 if r["deadline_cut_calls"] > 0)
+    if cut:
+        print("deadline_cut_calls by task: " + ", ".join(f"{task} {n}" for task, n in cut))
     return EXIT_OK
 
 
