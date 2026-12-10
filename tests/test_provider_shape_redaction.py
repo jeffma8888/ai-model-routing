@@ -221,21 +221,23 @@ def test_design_6_states_v1_880_before_v1_881():
 
 def test_the_changelog_holds_v1_880_before_v1_881_and_the_status_line_names_it():
     changelog = (ROOT / "CHANGELOG.md").read_text(encoding="utf-8").rstrip("\n").split("\n")
-    assert changelog[-4].startswith("- v1.880 (2026-12-09): spec, code and tests (6, row REDACT1, review iter-793 "
+    assert changelog[-5].startswith("- v1.880 (2026-12-09): spec, code and tests (6, row REDACT1, review iter-793 "
                                     "should-fix 3). `OpenAICompatibleProvider.complete` redacts its `unexpected "
                                     "response shape from <url>` message by v1.1's rules")
-    assert "a fix of v1.1's contract" in changelog[-4]
-    assert changelog[-4].count("unless the base URL's path holds a second URL after a space, quote, angle "
+    assert "a fix of v1.1's contract" in changelog[-5]
+    assert changelog[-5].count("unless the base URL's path holds a second URL after a space, quote, angle "
                                "bracket or backtick") == 1
-    assert changelog[-5].startswith("- v1.879 (2026-12-09): ")
-    assert changelog[-3].startswith("- v1.881 (2026-12-09): ")
-    assert changelog[-2].startswith("- v1.882 (2026-12-09): ")
-    assert changelog[-1].startswith("- v1.883 (2026-12-09): ")
-    assert len(changelog[-4].encode("utf-8")) <= 600 and changelog[-4].isascii()
+    assert changelog[-6].startswith("- v1.879 (2026-12-09): ")
+    assert changelog[-4].startswith("- v1.881 (2026-12-09): ")
+    assert changelog[-3].startswith("- v1.882 (2026-12-09): ")
+    assert changelog[-2].startswith("- v1.883 (2026-12-09): ")
+    assert len(changelog[-5].encode("utf-8")) <= 600 and changelog[-5].isascii()
     status = (ROOT / "DESIGN.md").read_text(encoding="utf-8").split("\n")[2]
-    assert status.startswith("Status: v1.883, 2026-12-09 (v1.883, ")  # v1.883 (row T129) leads it
+    assert status.startswith("Status: v1.884, 2026-12-09 (v1.884, ")  # v1.884 (row DEADLINE1c2) leads it
+    # from v1.884 (row DEADLINE1c2), whose clause pushed v1.879's off, v1.880's ends the line
     assert status.count("; v1.880, spec, code and tests: the `unexpected response "
-                        "shape` message is redacted as every other adapter message is (row REDACT1); v1.879, "
-                        "spec, code and tests: the OpenAI-compatible provider takes a `time_left_s`") == 1
-    assert status.endswith("and raises `ProviderError` (row DEADLINE1c1); earlier versions are in CHANGELOG.md)")
+                        "shape` message is redacted as every other adapter message is (row REDACT1); earlier "
+                        "versions are in CHANGELOG.md)") == 1
+    assert "(row DEADLINE1c1)" not in status
+    assert status.endswith("adapter message is (row REDACT1); earlier versions are in CHANGELOG.md)")
     assert status.count("; v1.") == 4 and "(row DEADLINE1b2)" not in status and status.isascii()

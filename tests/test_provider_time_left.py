@@ -5,7 +5,8 @@
 the opener `min(timeout_s, time_left_s)` as its timeout, reads the body in chunks of at most `BODY_CHUNK_BYTES` by the
 response's `read1` when it has one, else its `read`, reads the clock once the opener returns and after each chunk that
 is not empty, and raises `ProviderError` once the time since its first read reaches the time left. Without one the
-adapter is v1.878's: no clock read, `timeout_s` as is, one `read()`. The executor passes no time left yet.
+adapter is v1.878's: no clock read, `timeout_s` as is, one `read()`. The executor passed no time left until v1.884
+(row DEADLINE1c2, tests/test_executor_time_left.py), and passes none on a call without a deadline.
 """
 
 import http.client
@@ -340,9 +341,11 @@ def test_a_real_http_response_read_in_time_gives_the_completion():
     assert got.text == "fine" and stream.reads == 5 and stream.pieces == []  # no read past the length
 
 
-# the executor passes no time left yet
+# the executor passes no time left without a deadline
 
-def test_the_executor_passes_no_time_left_yet(model_factory, task_factory):
+def test_the_executor_passes_no_time_left_without_a_deadline(model_factory, task_factory):
+    # named test_the_executor_passes_no_time_left_yet, with a deadline_s of 100.0, until v1.884 (row DEADLINE1c2),
+    # from which a call with a deadline passes one (tests/test_executor_time_left.py)
     registry = Registry([model_factory("fiction/amber")])
     stats = Stats()
     stats.add("judge", "fiction/amber", 100, 100)
@@ -352,7 +355,7 @@ def test_the_executor_passes_no_time_left_yet(model_factory, task_factory):
                                         clock=no_clock)
     executor = Executor(router, provider, clock=lambda: 0.0, now=lambda: "2026-12-09T00:00:00Z",
                         id_factory=lambda: "fiction-call")
-    result = executor.call("judge", MESSAGES, deadline_s=100.0)
+    result = executor.call("judge", MESSAGES)
     assert result.text == "fine" and response.reads == [("read", None)] and timeouts == [60.0]
 
 
@@ -383,17 +386,18 @@ def test_design_6_states_v1_879_before_v1_880():
         assert bullet.count(words) == 1, words
 
 
-def test_the_changelog_holds_v1_879_before_v1_880_and_the_status_line_names_it():
+def test_the_changelog_holds_v1_879_before_v1_880_and_the_status_line_no_longer_does():
+    # named test_the_changelog_holds_v1_879_before_v1_880_and_the_status_line_names_it until v1.884
+    # (row DEADLINE1c2), whose clause pushed v1.879's off
     changelog = (ROOT / "CHANGELOG.md").read_text(encoding="utf-8").rstrip("\n").split("\n")
-    assert changelog[-5].startswith("- v1.879 (2026-12-09): spec, code and tests (6, row DEADLINE1c, part "
+    assert changelog[-6].startswith("- v1.879 (2026-12-09): spec, code and tests (6, row DEADLINE1c, part "
                                     "DEADLINE1c1). `OpenAICompatibleProvider` takes a keyword-only `clock`")
-    assert changelog[-6].startswith("- v1.878 (2026-12-09): ")
-    assert len(changelog[-5].encode("utf-8")) <= 600 and changelog[-5].isascii()
+    assert changelog[-7].startswith("- v1.878 (2026-12-09): ")
+    assert len(changelog[-6].encode("utf-8")) <= 600 and changelog[-6].isascii()
     status = (ROOT / "DESIGN.md").read_text(encoding="utf-8").split("\n")[2]
-    assert status.startswith("Status: v1.883, 2026-12-09 (v1.883, ")  # v1.883 (row T129) leads it
-    # from v1.883 (row T129), whose clause pushed v1.878's off, v1.879's ends the line
-    assert status.count("(row REDACT1); v1.879, spec, code and tests: the OpenAI-compatible "
-                        "provider takes a `time_left_s`, past which it stops reading a slow body and raises "
-                        "`ProviderError` (row DEADLINE1c1); earlier versions are in CHANGELOG.md)") == 1
-    assert status.endswith("and raises `ProviderError` (row DEADLINE1c1); earlier versions are in CHANGELOG.md)")
-    assert status.count("; v1.") == 4 and "(row DEADLINE1b2)" not in status and "(row DEADLINE1b1)" not in status and status.isascii()
+    assert status.startswith("Status: v1.884, 2026-12-09 (v1.884, ")  # v1.884 (row DEADLINE1c2) leads it
+    # v1.879's clause ended the line from v1.883 (row T129) until v1.884 (row DEADLINE1c2) pushed it off, so
+    # v1.880's ends it
+    assert "(row DEADLINE1c1)" not in status and "; v1.879, " not in status and "`time_left_s`, past which" not in status
+    assert status.endswith("adapter message is (row REDACT1); earlier versions are in CHANGELOG.md)")
+    assert status.count("; v1.") == 4 and "(row DEADLINE1b2)" not in status and status.isascii()

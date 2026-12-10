@@ -290,12 +290,14 @@ def _seven():
     return text[text.index("## 7. Execution with fallback"):text.index("## 8. Monitoring")].rstrip("\n").split("\n")
 
 
-def test_design_7_ends_with_the_v1_878_bullet_after_v1_877_s():
+def test_design_7_holds_the_v1_878_bullet_after_v1_877_s():
+    # named test_design_7_ends_with_the_v1_878_bullet_after_v1_877_s, with lines[at:], until v1.884
+    # (row DEADLINE1c2), whose bullet follows it
     lines = _seven()
     [at] = [i for i, line in enumerate(lines) if line.startswith("- v1.878 ")]
     assert lines[at - 1].startswith("  - Tests (tests/test_executor_deadline_raises.py): ")
-    block = lines[at:]
-    assert len(block) == 3
+    block = lines[at:at + 3]
+    assert len(block) == 3 and lines[at + 3].startswith("- v1.884 the time left reaches the provider ")
     assert block[0].startswith("- v1.878 a cut leaves a record (row DEADLINE1, part DEADLINE1b2): ")
     for words in ("writes one deadline record (8.1 v1.878) right before it raises, after every other record of the "
                   "call, the throttle record written before a `RateLimited` raises (v1.814) included",
@@ -342,11 +344,11 @@ def test_changelog_holds_v1_878_and_the_status_line_no_longer_does():
     # whose clause pushed v1.877's off, so v1.878's ended the line; named
     # test_changelog_holds_v1_878_and_its_clause_ends_the_status_line until v1.883 (row T129), whose clause
     # pushed v1.878's off
-    last = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")[-6]
+    last = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")[-7]
     assert last.startswith("- v1.878 (2026-12-09): spec, code and tests (7, 8.1, row DEADLINE1b, part DEADLINE1b2). ")
     assert "`deadline_event` `cut`" in last and last.isascii() and len(last.encode("utf-8")) <= 600
     assert not any(d in last for d in NO_DASH)
     status = DESIGN.read_text(encoding="utf-8").split("\n")[2]
-    assert status.startswith("Status: v1.883, 2026-12-09 (v1.883, ")
+    assert status.startswith("Status: v1.884, 2026-12-09 (v1.884, ")
     assert "(row DEADLINE1b2)" not in status and "; v1.878, " not in status
     assert "; v1.877, " not in status and status.count("; v1.") == 4
