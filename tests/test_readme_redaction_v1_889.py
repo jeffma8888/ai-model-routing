@@ -249,7 +249,9 @@ def test_design_6_ends_with_v1_889_after_v1_883():
     assert design.count("Room, as of v1.888: ") == 1
 
 
-def test_the_changelog_holds_v1_889_before_v1_890_and_its_clause_comes_fourth():
+def test_the_changelog_holds_v1_889_before_v1_890_and_its_clause_ends_the_status_line():
+    # named ..._and_its_clause_comes_fourth until v1.893 (row DEADLINE3), whose line follows v1.892's and whose
+    # clause leads, pushing v1.888's off
     # named ..._and_its_clause_comes_third until v1.892 (row DEADLINE2), whose line follows v1.891's and whose
     # clause leads
     # named ..._and_its_clause_comes_second until v1.891 (row T134), whose line follows v1.890's and whose clause
@@ -257,25 +259,27 @@ def test_the_changelog_holds_v1_889_before_v1_890_and_its_clause_comes_fourth():
     # named test_the_changelog_ends_with_v1_889_and_the_status_line_leads_with_it until v1.890 (row T133), whose
     # line follows it and whose clause leads; from v1.890 this clause says the password and query values (nit 2)
     changelog = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")
-    last = changelog[-4]  # from v1.892 (row DEADLINE2)
-    assert changelog[-3].startswith("- v1.890 (2026-12-10): ")
-    assert changelog[-2].startswith("- v1.891 (2026-12-10): ")  # from v1.891 (row T134)
-    assert changelog[-1].startswith("- v1.892 (2026-12-10): ")  # from v1.892 (row DEADLINE2)
+    last = changelog[-5]  # from v1.893 (row DEADLINE3)
+    assert changelog[-4].startswith("- v1.890 (2026-12-10): ")
+    assert changelog[-3].startswith("- v1.891 (2026-12-10): ")  # from v1.891 (row T134)
+    assert changelog[-2].startswith("- v1.892 (2026-12-10): ")  # from v1.892 (row DEADLINE2)
+    assert changelog[-1].startswith("- v1.893 (2026-12-10): ")  # from v1.893 (row DEADLINE3)
     assert last.startswith("- v1.889 (2026-12-09): docs and tests (6, row DOC79). README's `## Use it in code` gains "
                            "one bullet on the OpenAI-compatible adapter's redaction: ")
     assert last.count(REDACTION_V1_889[2:].rstrip("\n")) == 1
     assert last.endswith("; no package module, README transcript or evidence file changes.")
     assert "bytes" not in last and last.isascii() and len(last.encode("utf-8")) <= 600
     assert sum(line.startswith("- v1.889 ") for line in changelog) == 1
-    assert changelog[-5].startswith("- v1.888 (2026-12-09): ")
+    assert changelog[-6].startswith("- v1.888 (2026-12-09): ")
     status = _design().split("\n")[2]
-    assert status.startswith("Status: v1.892, 2026-12-10 (v1.892, ")  # from v1.892 (row DEADLINE2), whose clause leads
-    assert status.count("(row DEADLINE2); v1.891, docs and tests: ") == 1  # v1.891's second
-    assert status.count("(row T134); v1.890, docs and tests: ") == 1  # v1.890's third, this one fourth
+    assert status.startswith("Status: v1.893, 2026-12-10 (v1.893, ")  # from v1.893 (row DEADLINE3), whose clause leads
+    assert status.count("(row DEADLINE3); v1.892, spec, code and tests: ") == 1  # v1.892's second
+    assert status.count("(row DEADLINE2); v1.891, docs and tests: ") == 1  # v1.891's third
+    assert status.count("(row T134); v1.890, docs and tests: ") == 1  # v1.890's fourth, this one fifth and last
     assert status.count("(row T133); v1.889, docs and tests: README's `## Use it in code` says the OpenAI-compatible "
                         "adapter redacts the API key and the base URL's password and query values from every "
-                        "`ProviderError` it raises (row DOC79); v1.888, docs and tests: ") == 1
+                        "`ProviderError` it raises (row DOC79); earlier versions are in CHANGELOG.md)") == 1
     # the base URL's credentials until v1.890: its user name is not redacted as a value (review iter-805 nit 2)
     assert "credentials" not in status
-    assert status.count("; v1.") == 4 and status.isascii() and "(row T130)" not in status  # from v1.892
-    assert status.endswith("route entry started (row T131); earlier versions are in CHANGELOG.md)")  # from v1.892 (row DEADLINE2)
+    assert status.count("; v1.") == 4 and status.isascii() and "(row T131)" not in status  # from v1.893
+    assert status.endswith("`ProviderError` it raises (row DOC79); earlier versions are in CHANGELOG.md)")  # from v1.893 (row DEADLINE3)

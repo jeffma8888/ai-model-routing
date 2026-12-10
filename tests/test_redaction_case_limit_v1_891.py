@@ -120,12 +120,15 @@ def test_design_6_s_v1_889_bullet_names_the_letter_whose_upper_case_is_longer():
     assert not any(line.startswith("- v1.891 ") for line in design.split("\n"))
 
 
-def test_the_changelog_holds_v1_891_before_v1_892_and_its_clause_comes_second():
+def test_the_changelog_holds_v1_891_before_v1_892_and_its_clause_comes_third():
+    # named ..._and_its_clause_comes_second until v1.893 (row DEADLINE3), whose line follows v1.892's and whose
+    # clause leads
     # named test_the_changelog_ends_with_v1_891_and_the_status_line_leads_with_it until v1.892 (row DEADLINE2),
     # whose line follows it and whose clause leads
     changelog = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")
-    last = changelog[-2]  # from v1.892 (row DEADLINE2)
-    assert changelog[-1].startswith("- v1.892 (2026-12-10): ")  # from v1.892 (row DEADLINE2)
+    last = changelog[-3]  # from v1.893 (row DEADLINE3)
+    assert changelog[-2].startswith("- v1.892 (2026-12-10): ")  # from v1.892 (row DEADLINE2)
+    assert changelog[-1].startswith("- v1.893 (2026-12-10): ")  # from v1.893 (row DEADLINE3)
     assert last.startswith("- v1.891 (2026-12-10): docs and tests (6, row T134, review iter-806 should-fix 1 and nits 2 "
                            "and 3). DESIGN 6's v1.889 bullet, restated in place, says the value v1.881's letter-case "
                            "bound shows holds a letter whose upper case, as `str.upper()` writes it, is more than one "
@@ -135,13 +138,14 @@ def test_the_changelog_holds_v1_891_before_v1_892_and_its_clause_comes_second():
     assert last.endswith("; no package module, README byte or evidence file changes.")
     assert "bytes" not in last and last.isascii() and len(last.encode("utf-8")) <= 600
     assert sum(line.startswith("- v1.891 ") for line in changelog) == 1
-    assert changelog[-3].startswith("- v1.890 (2026-12-10): ")
+    assert changelog[-4].startswith("- v1.890 (2026-12-10): ")
     status = DESIGN.read_text(encoding="utf-8").split("\n")[2]
-    assert status.startswith("Status: v1.892, 2026-12-10 (v1.892, ")  # from v1.892 (row DEADLINE2), whose clause leads
+    assert status.startswith("Status: v1.893, 2026-12-10 (v1.893, ")  # from v1.893 (row DEADLINE3), whose clause leads
+    assert status.count("(row DEADLINE3); v1.892, spec, code and tests: ") == 1  # v1.892's second, this one third
     assert status.count("(row DEADLINE2); v1.891, docs and tests: DESIGN 6's letter-case limit names a letter "
                         "whose upper case is more than one character (row T134); v1.890, docs and tests: ") == 1
-    assert status.count("; v1.") == 4 and status.isascii() and "(row T130)" not in status  # from v1.892
-    assert status.endswith("route entry started (row T131); earlier versions are in CHANGELOG.md)")  # from v1.892 (row DEADLINE2)
+    assert status.count("; v1.") == 4 and status.isascii() and "(row T131)" not in status  # from v1.893
+    assert status.endswith("`ProviderError` it raises (row DOC79); earlier versions are in CHANGELOG.md)")  # from v1.893 (row DEADLINE3)
 
 
 def test_the_readme_keeps_v1_889_s_bytes():

@@ -53,7 +53,8 @@ def test_call_delegated_takes_a_keyword_only_harness_defaulting_to_none():
     # named test_call_delegated_ends_with_a_keyword_only_harness_defaulting_to_none until v1.818 (row BUDGET6), whose
     # harness_reserves follows it
     params = inspect.signature(Executor.call_delegated).parameters
-    assert list(params) == ["self", "decision", "messages", "tags", "validate", "harness", "harness_reserves"]
+    assert list(params) == ["self", "decision", "messages", "tags", "validate", "harness", "harness_reserves",
+                            "deadline_s"]  # deadline_s from v1.893 (row DEADLINE3)
     assert params["harness"].kind is inspect.Parameter.KEYWORD_ONLY
     assert params["harness"].default is None
 

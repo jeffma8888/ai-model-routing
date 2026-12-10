@@ -501,12 +501,14 @@ def _seven():
     return text[text.index("## 7. Execution with fallback"):text.index("## 8. Monitoring")].rstrip("\n").split("\n")
 
 
-def test_design_7_ends_with_the_v1_884_bullet_after_v1_878_s():
+def test_design_7_holds_the_v1_884_bullet_after_v1_878_s():
+    # named test_design_7_ends_with_the_v1_884_bullet_after_v1_878_s until v1.893 (row DEADLINE3), whose bullet
+    # and two sub-bullets follow it
     lines = _seven()
     [at] = [i for i, line in enumerate(lines) if line.startswith("- v1.884 ")]
     assert lines[at - 1].startswith("  - Tests (tests/test_deadline_records.py): ")
-    block = lines[at:]
-    assert len(block) == 3
+    block = lines[at:at + 3]
+    assert len(block) == 3 and lines[at + 3].startswith("- v1.893 a deadline for a hand-off ")  # from v1.893
     assert block[0].startswith("- v1.884 the time left reaches the provider (row DEADLINE1, part DEADLINE1c2): ")
     assert block[1].startswith("  - Stated limits: the executor stops no provider call itself: ")
     assert block[2].startswith("  - Tests (tests/test_executor_time_left.py): ")
@@ -535,7 +537,8 @@ def test_design_7_ends_with_the_v1_884_bullet_after_v1_878_s():
 
 
 def test_the_changelog_holds_v1_884_and_its_clause_left_the_status_line():
-    # every line here one further from the end from v1.892 (row DEADLINE2), whose line follows v1.891's, as from
+    # every line here one further from the end from v1.893 (row DEADLINE3), whose line follows v1.892's, as from
+    # v1.892 (row DEADLINE2), whose line follows v1.891's, and from
     # v1.891 (row T134), whose line follows v1.890's, and from v1.890
     # (row T133), whose line follows v1.889's
     # named ..._its_clause_ends_the_status_line until v1.889 (row DOC79), whose line follows v1.888's and whose
@@ -549,20 +552,21 @@ def test_the_changelog_holds_v1_884_and_its_clause_left_the_status_line():
     # named test_the_changelog_ends_with_v1_884_and_the_status_line_leads_with_it until v1.885 (row DOC77), whose
     # line follows it and whose clause leads
     last = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")
-    assert last[-9].startswith("- v1.884 (2026-12-09): spec, code and tests (7, row DEADLINE1, part DEADLINE1c2). ")
-    assert last[-10].startswith("- v1.883 (2026-12-09): ")
-    assert last[-8].startswith("- v1.885 (2026-12-09): ")
-    assert last[-7].startswith("- v1.886 (2026-12-09): ")
-    assert last[-6].startswith("- v1.887 (2026-12-09): ")  # from v1.887 (row T130)
-    assert last[-5].startswith("- v1.888 (2026-12-09): ")  # from v1.888 (row T131)
-    assert last[-4].startswith("- v1.889 (2026-12-09): ")  # from v1.889 (row DOC79)
-    assert last[-3].startswith("- v1.890 (2026-12-10): ")  # from v1.890 (row T133)
-    assert last[-2].startswith("- v1.891 (2026-12-10): ")  # from v1.891 (row T134)
-    assert last[-1].startswith("- v1.892 (2026-12-10): ")  # from v1.892 (row DEADLINE2)
-    assert last[-9].isascii() and len(last[-9].encode("utf-8")) <= 600 and not any(d in last[-9] for d in NO_DASH)
+    assert last[-10].startswith("- v1.884 (2026-12-09): spec, code and tests (7, row DEADLINE1, part DEADLINE1c2). ")
+    assert last[-11].startswith("- v1.883 (2026-12-09): ")
+    assert last[-9].startswith("- v1.885 (2026-12-09): ")
+    assert last[-8].startswith("- v1.886 (2026-12-09): ")
+    assert last[-7].startswith("- v1.887 (2026-12-09): ")  # from v1.887 (row T130)
+    assert last[-6].startswith("- v1.888 (2026-12-09): ")  # from v1.888 (row T131)
+    assert last[-5].startswith("- v1.889 (2026-12-09): ")  # from v1.889 (row DOC79)
+    assert last[-4].startswith("- v1.890 (2026-12-10): ")  # from v1.890 (row T133)
+    assert last[-3].startswith("- v1.891 (2026-12-10): ")  # from v1.891 (row T134)
+    assert last[-2].startswith("- v1.892 (2026-12-10): ")  # from v1.892 (row DEADLINE2)
+    assert last[-1].startswith("- v1.893 (2026-12-10): ")  # from v1.893 (row DEADLINE3)
+    assert last[-10].isascii() and len(last[-10].encode("utf-8")) <= 600 and not any(d in last[-10] for d in NO_DASH)
     assert sum(line.startswith("- v1.884 ") for line in last) == 1
     status = DESIGN.read_text(encoding="utf-8").split("\n")[2]
-    assert status.startswith("Status: v1.892, 2026-12-10 (v1.892, ")  # from v1.892 (row DEADLINE2), whose clause leads
+    assert status.startswith("Status: v1.893, 2026-12-10 (v1.893, ")  # from v1.893 (row DEADLINE3), whose clause leads
     assert "; v1.884, " not in status and "(row DEADLINE1c2)" not in status  # from v1.889 (row DOC79)
-    assert status.endswith("route entry started (row T131); earlier versions are in CHANGELOG.md)")  # from v1.892 (row DEADLINE2)
+    assert status.endswith("`ProviderError` it raises (row DOC79); earlier versions are in CHANGELOG.md)")  # from v1.893 (row DEADLINE3)
     assert status.count("; v1.") == 4 and status.isascii() and len(status.encode("utf-8")) <= 6_000

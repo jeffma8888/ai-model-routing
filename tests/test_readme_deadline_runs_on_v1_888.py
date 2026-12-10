@@ -238,7 +238,9 @@ def test_design_5_2_states_v1_888_after_v1_887_and_restates_the_room():
     assert b869.count("Room, as of v1.888: ") == 1
 
 
-def test_the_changelog_holds_v1_888_before_v1_889_and_its_clause_ends_the_status_line():
+def test_the_changelog_holds_v1_888_before_v1_889_and_its_clause_left_the_status_line():
+    # named ..._and_its_clause_ends_the_status_line until v1.893 (row DEADLINE3), whose line follows v1.892's and
+    # whose clause leads, pushing this one off
     # named ..._and_its_clause_comes_fourth until v1.892 (row DEADLINE2), whose line follows v1.891's and whose
     # clause leads, pushing v1.887's off
     # named ..._and_its_clause_comes_third until v1.891 (row T134), whose line follows v1.890's and whose clause
@@ -248,11 +250,12 @@ def test_the_changelog_holds_v1_888_before_v1_889_and_its_clause_ends_the_status
     # named test_the_changelog_ends_with_v1_888_and_the_status_line_leads_with_it until v1.889 (row DOC79), whose
     # line follows it and whose clause leads
     changelog = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")
-    last = changelog[-5]  # from v1.892 (row DEADLINE2)
-    assert changelog[-4].startswith("- v1.889 (2026-12-09): ")
-    assert changelog[-3].startswith("- v1.890 (2026-12-10): ")  # from v1.890 (row T133)
-    assert changelog[-2].startswith("- v1.891 (2026-12-10): ")  # from v1.891 (row T134)
-    assert changelog[-1].startswith("- v1.892 (2026-12-10): ")  # from v1.892 (row DEADLINE2)
+    last = changelog[-6]  # from v1.893 (row DEADLINE3)
+    assert changelog[-5].startswith("- v1.889 (2026-12-09): ")
+    assert changelog[-4].startswith("- v1.890 (2026-12-10): ")  # from v1.890 (row T133)
+    assert changelog[-3].startswith("- v1.891 (2026-12-10): ")  # from v1.891 (row T134)
+    assert changelog[-2].startswith("- v1.892 (2026-12-10): ")  # from v1.892 (row DEADLINE2)
+    assert changelog[-1].startswith("- v1.893 (2026-12-10): ")  # from v1.893 (row DEADLINE3)
     assert last.startswith("- v1.888 (2026-12-09): docs and tests (5.2, row T131, review iter-801 should-fix 2 and "
                            "iter-802 nits 1 to 4). README's sentence on `.call`'s whole-call `deadline_s` says the "
                            "deadline stops no route entry started")
@@ -260,14 +263,10 @@ def test_the_changelog_holds_v1_888_before_v1_889_and_its_clause_ends_the_status
     assert last.endswith("; no package module, README transcript or evidence file changes.")
     assert "bytes" not in last and last.isascii() and len(last.encode("utf-8")) <= 600
     assert sum(line.startswith("- v1.888 ") for line in changelog) == 1
-    assert changelog[-6].startswith("- v1.887 (2026-12-09): ")
+    assert changelog[-7].startswith("- v1.887 (2026-12-09): ")
     status = _design().split("\n")[2]
-    assert status.startswith("Status: v1.892, 2026-12-10 (v1.892, ")  # from v1.892 (row DEADLINE2), whose clause leads
-    assert status.count("(row DEADLINE2); v1.891, docs and tests: ") == 1  # v1.891's second
-    assert status.count("(row T134); v1.890, docs and tests: ") == 1  # v1.890's third
-    assert status.count("(row T133); v1.889, docs and tests: ") == 1  # v1.889's fourth, this one fifth and last
-    assert status.count("(row DOC79); v1.888, docs and tests: README's sentence on `.call`'s whole-call "
-                        "`deadline_s` says the deadline stops no route entry started (row T131); earlier versions "
-                        "are in CHANGELOG.md)") == 1
-    assert status.count("; v1.") == 4 and status.isascii() and "(row T130)" not in status  # from v1.892
-    assert status.endswith("route entry started (row T131); earlier versions are in CHANGELOG.md)")  # from v1.892 (row DEADLINE2)
+    # from v1.893 (row DEADLINE3), whose clause leads the line and pushed this one off, so v1.889's ends it
+    assert status.startswith("Status: v1.893, 2026-12-10 (v1.893, ")
+    assert "; v1.888, " not in status and "(row T131)" not in status
+    assert status.count("; v1.") == 4 and status.isascii()
+    assert status.endswith("`ProviderError` it raises (row DOC79); earlier versions are in CHANGELOG.md)")  # from v1.893 (row DEADLINE3)

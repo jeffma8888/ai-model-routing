@@ -1,0 +1,307 @@
+"""DESIGN 7 v1.893 (row DEADLINE3): a whole-call deadline for a hand-off.
+
+`.call_delegated(..., deadline_s=None)` takes the deadline `.call` takes (v1.876), checked the same way after the
+checks `.call_delegated` made before v1.893, and a hand-off given no `harness` runs its route under it as `.call`
+does: the cut before an entry (v1.876), `.deadline_cut` on what it raises (v1.877), one deadline record under a
+monitor with the hand-off's tags (v1.878) and the time left to a provider whose `complete` takes it (v1.884). A
+deadline beside a `harness` is refused, since a pair takes none in this version. Committed ahead of the code (v1.893
+red commit): on v1.892 `.call_delegated` takes no `deadline_s`, so every test that passes one fails, and so do the
+parameter and docstring tests.
+"""
+
+import inspect
+import json
+from pathlib import Path
+
+import pytest
+
+from model_routing import AllModelsFailed, Executor, RateLimited, RateLimiter
+from test_call_delegated_pair import decide as pair_decide, executor as pair_executor
+from test_call_pair import harness as pair_harness
+from test_delegated_rate_limits import BRIEF, _decision, _router as delegated_router
+from test_executor_deadline import Reads, Ticking, _slow
+from test_executor_health import MESSAGES, Clock, Log, _called, _down, _executor, _ok
+from test_executor_time_left import Timed
+
+ROOT = Path(__file__).resolve().parents[1]
+DESIGN = ROOT / "DESIGN.md"
+CHANGELOG = ROOT / "CHANGELOG.md"
+NO_DASH = ("\u2013", "\u2014")
+TAGS = {"team": "x", "delegated": "true", "parent": "f/b"}
+
+
+def _hand_off_executor(script, clock=None, **kwargs):
+    """test_executor_health's executor on the hand-off fixture's router: route f/a then f/b, parent f/b."""
+    return _executor(script, clock=clock, router=delegated_router(), **kwargs)
+
+
+def _timed_executor(script, clock):
+    log, ids = Log(), iter(f"c{i}" for i in range(100))
+    provider = Timed(script)
+    executor = Executor(delegated_router(), provider, monitor=log, clock=clock,
+                        now=lambda: "2026-12-06T00:00:00Z", id_factory=lambda: next(ids), random=lambda: 0.0)
+    return executor, provider, log
+
+
+def _json(records):
+    return [json.dumps(record, sort_keys=True) for record in records]
+
+
+# --- the parameter -----------------------------------------------------------------------------------------------
+
+def test_deadline_s_is_the_last_parameter_keyword_only_after_harness_reserves_with_default_none():
+    params = list(inspect.signature(Executor.call_delegated).parameters.values())
+    assert [p.name for p in params[-2:]] == ["harness_reserves", "deadline_s"]
+    assert params[-1].kind is inspect.Parameter.KEYWORD_ONLY and params[-1].default is None
+
+
+def test_call_pair_and_call_workflow_take_no_deadline_in_this_version():
+    for method in (Executor.call_pair, Executor.call_workflow):
+        assert "deadline_s" not in inspect.signature(method).parameters
+
+
+BAD = [0, 0.0, -1, float("nan"), float("inf"), 10 ** 400, True, "1", [1]]
+
+
+@pytest.mark.parametrize("value", BAD, ids=[f"bad{i}" for i in range(len(BAD))])
+def test_a_bad_deadline_is_refused_before_any_clock_read_id_or_call(value):
+    executor, provider, log, clock = _hand_off_executor({"f/a": _ok, "f/b": _ok})
+    decision = _decision(executor)
+    with pytest.raises(ValueError) as raised:
+        executor.call_delegated(decision, BRIEF, deadline_s=value)
+    assert str(raised.value) == f"deadline_s must be None or a finite number above 0, got {value!r}"
+    assert clock.reads == 0 and provider.calls == [] and log.records == []
+    assert executor.call_delegated(decision, BRIEF).call_id == "c0"  # no ID was drawn
+
+
+def test_the_checks_before_v1_893_come_first():
+    executor, provider, log, clock = _hand_off_executor({"f/a": _ok, "f/b": _ok})
+    decision = _decision(executor)
+    with pytest.raises(ValueError) as raised:
+        executor.call_delegated(decision, BRIEF, tags={"parent": "me"}, deadline_s=0)
+    assert str(raised.value) == "tag names parent are set by call_delegated; pass other names"
+    with pytest.raises(ValueError) as raised:
+        executor.call_delegated(decision, BRIEF, harness_reserves=True, deadline_s=0)
+    assert str(raised.value) == "harness_reserves needs a harness"
+    assert clock.reads == 0 and provider.calls == [] and log.records == []
+
+
+def test_a_harness_given_a_deadline_is_refused_before_any_id_record_or_side_call():
+    ex, monitor, ids = pair_executor()
+    calls = []
+    with pytest.raises(ValueError) as raised:
+        ex.call_delegated(pair_decide(), BRIEF, harness=pair_harness(calls), deadline_s=5.0)
+    assert str(raised.value) == "a hand-off given a harness takes no deadline_s in this version"
+    with pytest.raises(ValueError) as raised:  # the value is checked first, as without a harness
+        ex.call_delegated(pair_decide(), BRIEF, harness=pair_harness(calls), deadline_s=0)
+    assert str(raised.value) == "deadline_s must be None or a finite number above 0, got 0"
+    assert ids == [] and monitor.records == [] and calls == []
+    assert ex.call_delegated(pair_decide(), BRIEF, harness=pair_harness(calls), deadline_s=None).call_id == "call-0"
+
+
+@pytest.mark.parametrize("value", [1, 0.25, 10 ** 6])
+def test_a_good_deadline_is_taken(value):
+    executor, provider, log, clock = _hand_off_executor({"f/a": _ok, "f/b": _ok})
+    assert executor.call_delegated(_decision(executor), BRIEF, deadline_s=value).model == "f/a"
+
+
+# --- the cut -------------------------------------------------------------------------------------------------------
+
+def test_a_first_entry_past_the_deadline_starts_no_second_entry():
+    clock = Clock()
+    executor, provider, log, _ = _hand_off_executor({"f/a": _slow(clock, 5.0, _down), "f/b": _ok}, clock=clock)
+    with pytest.raises(AllModelsFailed) as raised:
+        executor.call_delegated(_decision(executor), BRIEF, deadline_s=3.0)
+    assert _called(provider) == ["f/a"]
+    assert [attempt.model for attempt in raised.value.attempts] == ["f/a"]
+    assert raised.value.deadline_cut == ("f/b",)
+    assert str(raised.value) == "all 1 routed models failed for task 'o'; 1 not tried past the deadline"
+    assert [(r["model"], r["final"], r["outcome"]) for r in log.records[:-1]] == [("f/a", False, "error")]
+    assert log.records[-1]["deadline_event"] == "cut"
+    # the start read, the read before f/a, f/a's two latency reads and the read before f/b, then none
+    assert clock.reads == 5
+
+
+def test_elapsed_exactly_at_the_deadline_cuts():
+    clock = Clock()
+    executor, provider, log, _ = _hand_off_executor({"f/a": _slow(clock, 3.0, _down), "f/b": _ok}, clock=clock)
+    with pytest.raises(AllModelsFailed) as raised:
+        executor.call_delegated(_decision(executor), BRIEF, deadline_s=3.0)
+    assert _called(provider) == ["f/a"] and raised.value.deadline_cut == ("f/b",)
+
+
+def test_elapsed_under_the_deadline_starts_the_next_entry():
+    clock = Clock()
+    executor, provider, log, _ = _hand_off_executor({"f/a": _slow(clock, 2.5, _down), "f/b": _ok}, clock=clock)
+    result = executor.call_delegated(_decision(executor), BRIEF, deadline_s=3.0)
+    assert result.model == "f/b" and _called(provider) == ["f/a", "f/b"]
+    assert [(r["model"], r["final"]) for r in log.records] == [("f/a", False), ("f/b", True)]
+
+
+def test_a_cut_before_the_first_entry_makes_no_attempt_and_writes_the_record_alone():
+    clock = Reads(0.0, 10.0)
+    executor, provider, log, _ = _hand_off_executor({"f/a": _ok, "f/b": _ok}, clock=clock)
+    with pytest.raises(AllModelsFailed) as raised:
+        executor.call_delegated(_decision(executor), BRIEF, deadline_s=1.0)
+    assert provider.calls == [] and raised.value.attempts == ()
+    assert raised.value.deadline_cut == ("f/a", "f/b")
+    assert str(raised.value) == "all 0 routed models failed for task 'o'; 2 not tried past the deadline"
+    [record] = log.records
+    assert (record["elapsed_s"], record["deadline_cut"]) == (10.0, ["f/a", "f/b"])
+    assert clock.reads == 2
+
+
+def test_a_cut_after_a_refused_entry_raises_its_rate_limited_with_the_cut():
+    limiter = RateLimiter({"f/a": {"rpm_limit": 1}}, clock=lambda: 0.0)
+    limiter.reserve("f/a", 0)  # f/a's one request in the window is used
+    clock = Ticking()  # start 0, before f/a 1, before f/b 2
+    executor, provider, log, _ = _hand_off_executor({"f/a": _ok, "f/b": _ok}, clock=clock, rate_limiter=limiter)
+    with pytest.raises(RateLimited) as raised:
+        executor.call_delegated(_decision(executor), BRIEF, deadline_s=1.5)
+    assert raised.value.model == "f/a" and provider.calls == []
+    assert raised.value.deadline_cut == ("f/b",)
+    assert [r.get("throttle_event") or r.get("deadline_event") for r in log.records] == ["refused", "cut"]
+    assert log.records[-1]["deadline_cut"] == ["f/b"] and log.records[-1]["elapsed_s"] == 2.0
+    assert clock.reads == 3
+
+
+# --- the record ----------------------------------------------------------------------------------------------------
+
+def test_the_deadline_record_holds_the_hand_off_s_tags_and_is_the_one_call_writes_given_them():
+    clock = Clock()
+    executor, provider, log, _ = _hand_off_executor({"f/a": _slow(clock, 5.0, _down), "f/b": _ok}, clock=clock)
+    with pytest.raises(AllModelsFailed):
+        executor.call_delegated(_decision(executor), BRIEF, tags={"team": "x"}, deadline_s=3)
+    record = log.records[-1]
+    assert record == {"ts": "2026-12-06T00:00:00Z", "call_id": "c0", "task": "o", "flavor": "cost_effective",
+                      "tags": TAGS, "deadline_event": "cut", "deadline_s": 3.0, "elapsed_s": 5.0,
+                      "deadline_cut": ["f/b"]}
+    assert list(record) == ["ts", "call_id", "task", "flavor", "tags", "deadline_event", "deadline_s", "elapsed_s",
+                            "deadline_cut"]
+    assert list(record["tags"]) == ["team", "delegated", "parent"] and type(record["deadline_s"]) is float
+    # .call on the same route, given the hand-off's tags, writes the same deadline record byte for byte
+    clock2 = Clock()
+    same, _, by_call, _ = _hand_off_executor({"f/a": _slow(clock2, 5.0, _down), "f/b": _ok}, clock=clock2)
+    with pytest.raises(AllModelsFailed):
+        same.call("o", MESSAGES, tags=dict(TAGS), deadline_s=3)
+    assert _json(by_call.records[-1:]) == _json([record])
+
+
+def test_a_decision_with_a_depth_puts_the_sub_agent_s_depth_on_the_record():
+    clock = Clock()
+    executor, provider, log, _ = _hand_off_executor({"f/a": _slow(clock, 5.0, _down), "f/b": _ok}, clock=clock)
+    with pytest.raises(AllModelsFailed):
+        executor.call_delegated(_decision(executor, depth=0), BRIEF, deadline_s=3.0)
+    assert log.records[-1]["tags"] == {"delegated": "true", "parent": "f/b", "depth": "1"}
+    assert all(r["tags"] == log.records[-1]["tags"] for r in log.records)
+
+
+# --- the time left -------------------------------------------------------------------------------------------------
+
+def test_a_provider_that_takes_time_left_is_given_it_on_each_entry():
+    clock = Clock()
+    executor, provider, log = _timed_executor({"f/a": _slow(clock, 4.0, _down), "f/b": _ok}, clock)
+    result = executor.call_delegated(_decision(executor), BRIEF, deadline_s=10.0)
+    assert result.model == "f/b"
+    assert provider.lefts == [("f/a", 10.0), ("f/b", 6.0)]
+
+
+def test_a_provider_call_reached_with_no_time_left_is_not_made():
+    clock = Reads(0.0, 2.0, 3.0, 3.0)  # start, before f/a, f/a's latency start read, before f/b
+    executor, provider, log = _timed_executor({"f/a": _ok, "f/b": _ok}, clock)
+    with pytest.raises(AllModelsFailed) as raised:
+        executor.call_delegated(_decision(executor), BRIEF, deadline_s=3.0)
+    assert provider.lefts == [] and provider.calls == []
+    [attempt] = raised.value.attempts
+    assert (attempt.model, attempt.outcome) == ("f/a", "error")
+    assert attempt.error == "ProviderError: deadline of 3.0 s reached before the provider call"
+    assert raised.value.deadline_cut == ("f/b",)
+    assert [r.get("outcome") or r.get("deadline_event") for r in log.records] == ["error", "cut"]
+    assert clock.reads == 4
+
+
+# --- without a deadline, or one not reached ------------------------------------------------------------------------
+
+def test_a_deadline_not_reached_leaves_the_result_and_every_record_as_without_one():
+    outcomes = []
+    for deadline in (None, 100.0):
+        clock = Clock()
+        executor, provider, log, _ = _hand_off_executor({"f/a": _slow(clock, 2.0, _down), "f/b": _ok}, clock=clock)
+        result = executor.call_delegated(_decision(executor), BRIEF, tags={"team": "x"}, deadline_s=deadline)
+        outcomes.append((result.model, result.text, result.call_id, _called(provider), _json(log.records),
+                         clock.reads))
+    assert outcomes[0][:5] == outcomes[1][:5]
+    assert outcomes[0][5] == 4 and outcomes[1][5] == 7  # two latency reads per call, then the start and two loop reads
+
+
+def test_without_a_deadline_a_provider_that_takes_time_left_is_given_none():
+    clock = Clock()
+    executor, provider, log = _timed_executor({"f/a": _ok, "f/b": _ok}, clock)
+    executor.call_delegated(_decision(executor), BRIEF)
+    [(model, left)] = provider.lefts
+    assert model == "f/a" and repr(left) == "ABSENT"
+
+
+# --- the docstring and the documents -------------------------------------------------------------------------------
+
+def test_the_docstring_says_a_hand_off_takes_the_deadline_and_a_harness_does_not():
+    doc = " ".join(Executor.call_delegated.__doc__.split())
+    assert "From v1.893 ``deadline_s``, checked as :meth:`call`'s is, bounds a hand-off given no ``harness``" in doc
+    assert "one beside a ``harness`` raises ``ValueError``, as a pair takes no deadline in this version" in doc
+    assert "(7 v1.893)" in doc
+
+
+def _seven():
+    text = DESIGN.read_text(encoding="utf-8")
+    start = text.index("\n## 7. Execution with fallback")
+    return text[start:text.index("\n## 8. Monitoring", start)].strip("\n").split("\n")
+
+
+def test_design_7_ends_with_the_v1_893_bullet_its_limits_and_its_tests():
+    lines = _seven()
+    bullet, limits, tests = lines[-3:]
+    assert lines[-4].startswith("  - Tests (tests/test_executor_time_left.py): ")
+    assert bullet.startswith("- v1.893 a deadline for a hand-off (row DEADLINE3; v1.876 to v1.878 and v1.884): ")
+    for words in ("`.call_delegated` gains a last keyword-only parameter, `deadline_s=None`, after `harness_reserves`",
+                  "any other value raises v1.876's `ValueError` after the checks `.call_delegated` made before v1.893 "
+                  "and before any clock read, ID or call",
+                  "(`a hand-off given a harness takes no deadline_s in this version`), before any clock read or ID",
+                  "its `tags` the hand-off's own, `delegated`, `parent` and any `depth` among them, and no `policy` "
+                  "key"):
+        assert bullet.count(words) == 1, words
+    assert limits.startswith("  - Stated limits: `.call_pair`, a hand-off given a `harness` and `.call_workflow` "
+                             "take no deadline in this version (row DEADLINE5 takes `.call_workflow`)")
+    assert tests.startswith("  - Tests (tests/test_executor_deadline_delegated.py): ")
+    for line in (bullet, limits, tests):
+        assert line.isascii() and not any(d in line for d in NO_DASH)
+
+
+def test_the_four_no_deadline_statements_point_to_v1_893():
+    text = DESIGN.read_text(encoding="utf-8")
+    pointer = "; pointer added at v1.893, row DEADLINE3)"
+    assert text.count(pointer) == 4
+    for words in ("take no deadline in this version (from v1.893 a `.call_delegated` hand-off given no `harness` "
+                  "takes one, v1.893" + pointer + ";",
+                  "since they take no deadline (v1.876; from v1.893 a `.call_delegated` hand-off given no `harness` "
+                  "takes one, v1.893" + pointer + ".",
+                  "the other call methods write none (from v1.893 a `.call_delegated` hand-off given no `harness` "
+                  "writes one, v1.893" + pointer + ", and",
+                  "pass none, since they take no deadline (from v1.893 a `.call_delegated` hand-off given no "
+                  "`harness` passes it, v1.893" + pointer + "."):
+        assert text.count(words) == 1, words
+
+
+def test_the_changelog_ends_with_v1_893_and_the_status_line_leads_with_it():
+    changelog = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")
+    last = changelog[-1]
+    assert last.startswith("- v1.893 (2026-12-10): spec, code and tests (7, row DEADLINE3). `.call_delegated` takes "
+                           "a keyword-only `deadline_s`, checked as `.call`'s is")
+    assert last.count("one beside a `harness` is refused; `.call_pair` and `.call_workflow` take none") == 1
+    assert last.isascii() and len(last.encode("utf-8")) <= 600 and not any(d in last for d in NO_DASH)
+    assert sum(line.startswith("- v1.893 ") for line in changelog) == 1
+    assert changelog[-2].startswith("- v1.892 (2026-12-10): ")
+    status = DESIGN.read_text(encoding="utf-8").split("\n")[2]
+    assert status.startswith("Status: v1.893, 2026-12-10 (v1.893, spec, code and tests: `.call_delegated` takes the "
+                             "whole-call `deadline_s` that `.call` takes, given no `harness` (row DEADLINE3); v1.892, ")
+    assert status.count("; v1.") == 4 and status.isascii() and "(row T131)" not in status
+    assert status.endswith("from every `ProviderError` it raises (row DOC79); earlier versions are in CHANGELOG.md)")

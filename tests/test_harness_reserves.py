@@ -68,11 +68,14 @@ def saturated(*models):
 
 # --- 7 v1.818: the parameter ------------------------------------------------------------------------------------------
 
-def test_both_methods_end_with_a_keyword_only_harness_reserves_defaulting_to_false():
+def test_both_methods_take_a_keyword_only_harness_reserves_defaulting_to_false():
+    # named test_both_methods_end_with_a_keyword_only_harness_reserves_defaulting_to_false until v1.893 (row
+    # DEADLINE3), whose deadline_s follows it on .call_delegated
     pair = inspect.signature(Executor.call_pair).parameters
     assert list(pair)[-2:] == ["validate", "harness_reserves"]
     delegated = inspect.signature(Executor.call_delegated).parameters
-    assert list(delegated) == ["self", "decision", "messages", "tags", "validate", "harness", "harness_reserves"]
+    assert list(delegated) == ["self", "decision", "messages", "tags", "validate", "harness", "harness_reserves",
+                               "deadline_s"]  # from v1.893 (row DEADLINE3)
     for params in (pair, delegated):
         assert params["harness_reserves"].kind is inspect.Parameter.KEYWORD_ONLY
         assert params["harness_reserves"].default is False
@@ -326,19 +329,20 @@ def test_design_7_holds_v1_818_and_v1_799_points_to_it():
     # one further from the end of 7 from v1.837 (row T107), whose sub-bullet ends it
     # one further from the end of 7 from v1.841 (row T109), whose sub-bullet ends it
     # seven further from the end of 7 from v1.862 (row DOC71), which split the health rule's two lines into nine
-    # fourteen further from the end of 7 from v1.876 to v1.884 (rows DEADLINE1a to DEADLINE1c2), whose bullets
+    # seventeen further from the end of 7 from v1.876 to v1.893 (rows DEADLINE1a to DEADLINE1c2 and DEADLINE3), whose
+    # bullets
     # and sub-bullets end it
-    bullet = lines[-27]  # one further from the end of 7 from v1.873 (row BUDGET7a), whose sub-bullet follows v1.821's
+    bullet = lines[-30]  # one further from the end of 7 from v1.873 (row BUDGET7a), whose sub-bullet follows v1.821's
     # one further from the end of 7 from v1.836 (row HEALTH1a), whose bullet ends it
     # one further from the end of 7 from v1.837 (row T107), whose sub-bullet ends it
     # one further from the end of 7 from v1.841 (row T109), whose sub-bullet ends it
-    assert lines[-26].startswith("  - v1.821 the tests of v1.818's reserving harness (row T100, ")
+    assert lines[-29].startswith("  - v1.821 the tests of v1.818's reserving harness (row T100, ")
     assert bullet.startswith("  - v1.818 a harness reserves its own side calls (row BUDGET6, review iter-693 "
                              "should-fix 3): ")
     # one further from the end of 7 from v1.836 (row HEALTH1a), whose bullet ends it
     # one further from the end of 7 from v1.837 (row T107), whose sub-bullet ends it
     # one further from the end of 7 from v1.841 (row T109), whose sub-bullet ends it
-    assert lines[-28].startswith("  - v1.816 a pair reserves both sides or neither (row BUDGET5, ")
+    assert lines[-31].startswith("  - v1.816 a pair reserves both sides or neither (row BUDGET5, ")
     for said in ("`.call_pair` gains a last keyword-only parameter `harness_reserves=False`, and `.call_delegated` "
                  "one after `harness`",
                  "(`harness_reserves must be a bool, got ...`) before `select_pair` and before any ID",
@@ -361,8 +365,8 @@ def test_design_7_holds_v1_818_and_v1_799_points_to_it():
     # one further from the end of 7 from v1.841 (row T109), whose sub-bullet ends it
     # one further from the end of 7 from v1.873 (row BUDGET7a), whose sub-bullet follows v1.821's
     # five further from the end of 7 from v1.876 (row DEADLINE1a)
-    # fourteen further from the end of 7 from v1.876 to v1.884 (rows DEADLINE1a to DEADLINE1c2)
-    assert lines[-26].count(" Tests (tests/test_harness_reserves.py): ") == 1  # moved there at v1.821 (row T100)
+    # seventeen further from the end of 7 from v1.876 to v1.893 (rows DEADLINE1a to DEADLINE1c2 and DEADLINE3)
+    assert lines[-29].count(" Tests (tests/test_harness_reserves.py): ") == 1  # moved there at v1.821 (row T100)
     [b799] = [x for x in lines if x.startswith("  - v1.799 pairs under a rate limiter ")]
     assert b799.count("and its caller states that side's limits lower (from v1.818 a harness given "
                       "`harness_reserves=True` reserves each side call it makes, below; restated at v1.818, row "
@@ -400,17 +404,17 @@ def test_the_changelog_holds_v1_818_and_its_clause_left_the_status_line():
     # one further from the end from v1.841 (row T109), whose CHANGELOG line ends the file
     # one further from the end from v1.842 (row CI40), whose CHANGELOG line ends the file
     # one further from the end from v1.843 (row T110), whose CHANGELOG line ends the file
-    line = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")[-75]
+    line = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")[-76]
     assert line.startswith("- v1.818 (2026-12-05): spec, code and tests (7, row BUDGET6, review iter-693 should-fix "
                            "3). With a keyword-only `harness_reserves=True`, ")
     assert "in place of the pair's own `reserve_all`" in line
     assert len(line.encode("utf-8")) <= 600 and line.isascii()
     status = DESIGN.read_text(encoding="utf-8").split("\n")[2]
-    assert status.startswith("Status: v1.892, 2026-12-10 (v1.892, ")
+    assert status.startswith("Status: v1.893, 2026-12-10 (v1.893, ")
     # its clause was the line's last from v1.822 (row E28a) and left it at v1.823 (row T101)
     assert "; v1.818, " not in status and "(row BUDGET6)" not in status
     assert status.count("; v1.") == 4 and "; v1.817, " not in status
-    assert status.endswith("(row T131); earlier versions are in CHANGELOG.md)")
+    assert status.endswith("(row DOC79); earlier versions are in CHANGELOG.md)")
 
 
 def test_the_lines_of_this_file_are_at_most_120_columns():

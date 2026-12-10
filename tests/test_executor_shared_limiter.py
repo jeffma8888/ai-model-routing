@@ -471,17 +471,17 @@ def test_the_changelog_holds_v1_873_and_its_clause_left_the_status_line():
     # v1.876's, v1.875's and v1.874's
     # named test_the_changelog_ends_with_v1_873_and_the_status_line_leads_with_it until v1.874 (row T126), whose line
     # follows it and whose clause leads
-    line = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")[-20]
+    line = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")[-21]
     assert line.startswith("- v1.873 (2026-12-09): spec, code and tests (4.6, 7, row BUDGET7a). ")
     assert line.endswith("README's Limitations line is row BUDGET7b's.")
     assert line.isascii() and len(line.encode("utf-8")) <= 600
     status = DESIGN.read_text(encoding="utf-8").split("\n")[2]
-    assert status.startswith("Status: v1.892, 2026-12-10 (v1.892, ")
+    assert status.startswith("Status: v1.893, 2026-12-10 (v1.893, ")
     assert "; v1.873, " not in status and "(row BUDGET7a)" not in status  # from v1.878 (row DEADLINE1b2)
     assert "; v1.872, " not in status and "(row DOC76)" not in status  # from v1.877 (row DEADLINE1b1)
     assert "; v1.868, " not in status and "(row E30c)" not in status
     assert "; v1.869, " not in status and "(row DOC72)" not in status  # from v1.874 (row T126)
-    assert status.endswith("(row T131); earlier versions are in CHANGELOG.md)")
+    assert status.endswith("(row DOC79); earlier versions are in CHANGELOG.md)")
 
 
 def test_the_changelog_holds_v1_874_and_its_clause_left_the_status_line():
@@ -494,7 +494,7 @@ def test_the_changelog_holds_v1_874_and_its_clause_left_the_status_line():
     # named test_the_changelog_ends_with_v1_874_and_the_status_line_leads_with_it until v1.875 (row BUDGET7b), whose
     # line follows it and whose clause leads
     changelog = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")
-    line = changelog[-19]
+    line = changelog[-20]
     assert line.startswith("- v1.874 (2026-12-09): spec, docs and tests (4.6, 7, row T126, review iter-785 should-fix "
                            "1 and 2, nits 3 and 4). DESIGN 4.6 v1.873's contract says a limiter raises a new "
                            "`RateLimited` for each refusal and names each field the executor reads of one; ")
@@ -502,9 +502,9 @@ def test_the_changelog_holds_v1_874_and_its_clause_left_the_status_line():
     assert line.isascii() and len(line.encode("utf-8")) <= 600
     assert sum(x.startswith("- v1.874 ") for x in changelog) == 1
     status = DESIGN.read_text(encoding="utf-8").split("\n")[2]
-    assert status.startswith("Status: v1.892, 2026-12-10 (v1.892, ")
+    assert status.startswith("Status: v1.893, 2026-12-10 (v1.893, ")
     assert "; v1.874, " not in status and "(row T126)" not in status  # from v1.879 (row DEADLINE1c1)
     assert status.count("; v1.") == 4 and status.isascii()
-    # from v1.892 (row DEADLINE2), whose clause pushed v1.887's off, v1.888's ends it
-    assert status.endswith("the deadline stops no route entry started (row T131); earlier versions are in "
+    # from v1.893 (row DEADLINE3), whose clause pushed v1.888's off, v1.889's ends it
+    assert status.endswith("query values from every `ProviderError` it raises (row DOC79); earlier versions are in "
                            "CHANGELOG.md)")
