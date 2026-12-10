@@ -366,7 +366,7 @@ def test_changelog_holds_v1_871():
 def test_the_status_line_no_longer_holds_v1_871():
     # named test_the_status_line_ends_with_v1_871 until v1.876 (row DEADLINE1a), whose clause pushed it off
     # named test_the_status_line_holds_v1_871_fourth until v1.875 (row BUDGET7b), whose clause pushed v1.870's off
-    # named test_the_status_line_leads_with_v1_871 until v1.872 (row DOC76), whose clause leads, then
+    # named test_the_status_line_leads_with_v1_871 until v1.872 (row DOC76), whose clause led, then
     # test_the_status_line_holds_v1_871_second until v1.874 (row T126), behind v1.874's, v1.873's and v1.872's
     status = DESIGN.read_text(encoding="utf-8").split("\n")[2]
     assert status.startswith("Status: v1.894, 2026-12-10 (v1.894, ")

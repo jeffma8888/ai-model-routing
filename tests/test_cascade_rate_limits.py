@@ -345,8 +345,9 @@ def test_design_and_changelog_state_v1_794_and_the_status_line_no_longer_holds_i
     assert refused.count("and `procedures` alone at v1.794 (`a rate_limiter cannot run with procedures in this "
                          "version`), and refuses neither from v1.795") == 1
     status = design.split("\n")[2]
-    assert status.startswith("Status: v1.894, 2026-12-10 (v1.894, ")  # from v1.795 (row BUDGET2c2b) its clause was second
-    # v1.794's clause left the line at v1.799 (row BUDGET2c3c), its CHANGELOG line staying
+    assert status.startswith("Status: v1.894, 2026-12-10 (v1.894, ")  # the newest version leads
+    # v1.794's clause came second from v1.795 (row BUDGET2c2b) and left the line at v1.799 (row BUDGET2c3c),
+    # its CHANGELOG line staying
     assert status.count("(row BUDGET2c2b); v1.794, spec, code and tests: under a `rate_limiter`, `.call` takes "
                         "`signals`, ") == 0
     # v1.793's clause left the line at v1.798 (row BUDGET2c3b), v1.794's at v1.799, v1.795's at v1.800 (row T89)

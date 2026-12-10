@@ -370,7 +370,8 @@ def test_design_and_changelog_state_v1_799_and_the_status_line_no_longer_holds_i
                             f"`.call_pair`'s, a `.call_delegated` hand-off's or a `.call_workflow` step's attempt "
                             f"records once a `rate_limiter` has refused one of its entries | v1.792 |") == 1
     status = design.split("\n")[2]
-    assert status.startswith("Status: v1.894, 2026-12-10 (v1.894, ")  # from v1.800 (row T89) its clause was second
+    assert status.startswith("Status: v1.894, 2026-12-10 (v1.894, ")  # the newest version leads
+    # v1.799's clause came second from v1.800 (row T89)
     assert status.count("(row T89); v1.799, spec, code and tests: under a `rate_limiter`, `.call_pair` and "
                         "`.call_delegated` given a `harness` run, ") == 0
     # v1.798's clause left the line at v1.803 (row DOC66) and v1.799's ended it until it left at v1.804 (row

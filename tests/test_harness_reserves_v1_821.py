@@ -228,7 +228,7 @@ def test_the_changelog_holds_v1_821_and_its_clause_left_the_status_line():
     status = _design().split("\n")[2]
     assert status.startswith("Status: v1.894, 2026-12-10 (v1.894, ")
     # v1.825 (row E28c): v1.820's clause left the line, so v1.821's ended it; v1.826 (row DOC68): v1.821's left it,
-    # so v1.822's ends it
+    # so v1.822's ended it; the oldest clause kept ends it (v1.890's at v1.894, row T133)
     assert "; v1.821, " not in status and "reserving harness's refusals end (row T100)" not in status
     assert status.endswith("(row T133); earlier versions are in CHANGELOG.md)")
     assert status.count("; v1.") == 4 and "; v1.817, " not in status and "; v1.820, " not in status

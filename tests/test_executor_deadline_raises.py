@@ -302,7 +302,8 @@ def test_changelog_holds_v1_877_and_the_status_line_no_longer_does():
     # named test_changelog_and_status_lead_with_v1_877 until v1.878 (row DEADLINE1b2), whose CHANGELOG line ends
     # the file and whose Status clause leads; named ..._second until v1.881 (row REDACT2), whose clause pushed
     # v1.876's off, so v1.877's ended the line; named test_changelog_and_status_hold_v1_877 until v1.882
-    # (row T128), whose clause pushed v1.877's off, so v1.878's ends it
+    # (row T128), whose clause pushed v1.877's off, so v1.878's ended it; the oldest clause kept ends it
+    # (v1.890's at v1.894, row T133)
     last = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")[-18]
     # row DEADLINE1b, part DEADLINE1b1: tests/test_changelog_file.py's form takes a row ID with one letter after
     # its number

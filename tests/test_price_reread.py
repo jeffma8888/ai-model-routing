@@ -133,7 +133,8 @@ def test_readme_dates_every_row_by_its_re_read_day_in_the_same_bytes():
 def test_design_and_changelog_state_v1_777():
     design = (ROOT / "DESIGN.md").read_text(encoding="utf-8")
     status = design.splitlines()[2]
-    assert status.startswith("Status: v1.894, 2026-12-10 (v1.894, ")  # from v1.778 (row BATCH1i) its clause was second
+    assert status.startswith("Status: v1.894, 2026-12-10 (v1.894, ")  # the newest version leads
+    # v1.777's clause came second from v1.778 (row BATCH1i)
     assert "; v1.777, " not in status and "(row P3d)" not in status  # it left the line at v1.782 (row P3g), the sixth
     assert status.endswith("(row T133); earlier versions are in CHANGELOG.md)")  # v1.776's left it at v1.781 (row P3f)
     four1 = design.split("\n### 4.1 ")[1].split("\n### 4.2 ")[0]

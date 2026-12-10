@@ -404,11 +404,12 @@ def test_the_spec_and_changelog_hold_v1_836_and_its_clause_left_the_status_line(
             "attempt records once a health rule has skipped one of its entries | v1.836 |") in design
     status = next(line for line in design.splitlines() if line.startswith("Status: "))
     assert status.startswith("Status: v1.894, 2026-12-10 (v1.894, ")
-    # its clause ended the line from v1.840 (row HEALTH1c) and left it at v1.841 (row T109), so v1.837's ends it
+    # its clause ended the line from v1.840 (row HEALTH1c) and left it at v1.841 (row T109), so v1.837's ended
+    # it; the oldest clause kept ends it (v1.890's at v1.894, row T133)
     assert "; v1.836, " not in status and status.endswith("(row T133); earlier versions are in CHANGELOG.md)")
     changelog = CHANGELOG.read_text(encoding="utf-8").splitlines()
-    # from v1.837 (row T107) the v1.836 line is one further from the end, and v1.837's clause leads the Status line;
-    # from v1.838 (row T108) one further again, and v1.838's leads
+    # from v1.837 (row T107) the v1.836 line is one further from the end, and v1.837's clause led the Status line;
+    # from v1.838 (row T108) one further again, and v1.838's led; the newest version leads
     assert changelog[-59].startswith("- v1.836 (2026-12-06): spec, code and tests (7, 8.1, row HEALTH1, part HEALTH1a). ")
     assert len(changelog[-59].encode("utf-8")) <= 600
 
@@ -708,7 +709,7 @@ def test_the_changelog_holds_v1_838_and_its_clause_left_the_status_line():
     assert changelog[-57].isascii() and len(changelog[-57].encode("utf-8")) <= 600
     assert sum(line.startswith("- v1.838 ") for line in changelog) == 1
     status = next(line for line in DESIGN.read_text(encoding="utf-8").splitlines() if line.startswith("Status: "))
-    # from v1.839 (row HEALTH1b) v1.839's clause leads the Status line and v1.838's comes second
+    # from v1.839 (row HEALTH1b) v1.839's clause led the Status line and v1.838's came second
     assert ("(row HEALTH1b); v1.838, docs and tests: the v1.837 CHANGELOG line and "
             "Status clause say a skip after a call's last record is on no record and on no exception "
             "but `AllModelsFailed`, and tests pin a shadow's record under a `shadow_runner`, the "
@@ -1033,8 +1034,8 @@ def test_the_changelog_status_and_docstrings_hold_v1_839():
     assert changelog[-56].isascii() and len(changelog[-56].encode("utf-8")) <= 600
     assert sum(line.startswith("- v1.839 ") for line in changelog) == 1
     status = next(line for line in DESIGN.read_text(encoding="utf-8").splitlines() if line.startswith("Status: "))
-    # from v1.840 (row HEALTH1c) v1.840's clause leads the Status line and v1.839's comes second; it ends the line
-    # from v1.843 (row T110) and leaves it from v1.844 (row E28e)
+    # from v1.840 (row HEALTH1c) v1.840's clause led the Status line and v1.839's came second; it ended the line
+    # from v1.843 (row T110) and left it at v1.844 (row E28e); the newest version leads
     assert status.startswith("Status: v1.894, 2026-12-10 (v1.894, ")
     assert "; v1.839, " not in status and "an open strong leg ends its entry" not in status
     assert "DESIGN 7 v1.839" in Executor.__doc__ and "DESIGN 7 v1.839" in Executor.call.__doc__
@@ -1516,8 +1517,8 @@ def test_the_changelog_and_status_lines_hold_v1_841():
     assert changelog[-54].isascii() and len(changelog[-54].encode("utf-8")) <= 600
     assert sum(line.startswith("- v1.841 ") for line in changelog) == 1
     status = next(line for line in DESIGN.read_text(encoding="utf-8").splitlines() if line.startswith("Status: "))
-    # from v1.842 (row CI40), whose clause leads the line, v1.841's comes second; it ends the line from v1.845
-    # (row T111) and leaves it from v1.846 (row CI25)
+    # from v1.842 (row CI40), whose clause led the line, v1.841's came second; it ended the line from v1.845
+    # (row T111) and left it at v1.846 (row CI25); the oldest clause kept ends it (v1.890's at v1.894, row T133)
     assert status.startswith("Status: v1.894, 2026-12-10 (v1.894, ")
     assert "; v1.841, " not in status and "a route loop holds the trials its read took" not in status
     assert status.endswith("(row T133); earlier versions are in CHANGELOG.md)") and status.count("; v1.") == 4

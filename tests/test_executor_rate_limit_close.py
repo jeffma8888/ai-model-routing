@@ -572,7 +572,7 @@ def test_changelog_line_v1_812():
 
 
 def test_v1_812s_clause_left_the_status_line():
-    # named test_the_status_line_leads_with_v1_812 until v1.813 (row BUDGET4a), whose clause leads it; third from
+    # named test_the_status_line_leads_with_v1_812 until v1.813 (row BUDGET4a), whose clause led it; third from
     # v1.814 (row BUDGET4b), fourth from v1.815 (row BUDGET4c); test_the_status_line_holds_v1_812 until v1.817 (row
     # T97), whose clause took the line's fifth place from it
     status = DESIGN.read_text(encoding="utf-8").split("\n")[2]
