@@ -15,8 +15,8 @@ from pathlib import Path
 import pytest
 
 from model_routing import (AllModelsFailed, Budget, BudgetLedger, Completion, Executor, FakeProvider, Model,
-                           OpenAICompatibleProvider, ProcedureResult, ProviderError, Registry, Router, Stats, Task,
-                           Variant)
+                           OpenAICompatibleProvider, ProcedureResult, ProviderError, RateLimiter, Registry, Router,
+                           Stats, Task, Variant, billing_bound)
 from model_routing import executor as executor_module
 from test_cascade_rate_limits import CID, _router as cascade_router
 from test_executor_health import MESSAGES, Clock, Log, _called, _down, _ok, _router
@@ -208,6 +208,47 @@ def test_a_provider_whose_complete_takes_kwargs_alone_gets_no_keyword():
     assert result.model == "f/b" and provider.kwargs == [{}, {}]
 
 
+class Kinds(FakeProvider):
+    """``FakeProvider`` subclasses whose ``complete`` names ``time_left_s`` in each kind (review iter-798
+    should-fix 3); ``got`` holds what each call received for it, ``None`` when it received nothing."""
+
+    def __init__(self, script):
+        super().__init__(script)
+        self.got = []
+
+
+class ByKeyword(Kinds):
+    def complete(self, model_id, messages, timeout_s, time_left_s=None, options=None):
+        self.got.append(time_left_s)
+        return FakeProvider.complete(self, model_id, messages, timeout_s, options=options)
+
+
+class PositionalOnly(Kinds):
+    def complete(self, model_id, messages, timeout_s, time_left_s=None, /):
+        self.got.append(time_left_s)
+        return FakeProvider.complete(self, model_id, messages, timeout_s)
+
+
+class Star(Kinds):
+    def complete(self, model_id, messages, timeout_s, *time_left_s, options=None):
+        self.got.append(time_left_s or None)
+        return FakeProvider.complete(self, model_id, messages, timeout_s, options=options)
+
+
+class StarStar(Kinds):
+    def complete(self, model_id, messages, timeout_s, **time_left_s):
+        self.got.append(time_left_s or None)
+        return FakeProvider.complete(self, model_id, messages, timeout_s)
+
+
+@pytest.mark.parametrize("kind, got", [(ByKeyword, [10.0, 6.0]), (PositionalOnly, [None, None]),
+                                       (Star, [None, None]), (StarStar, [None, None])],
+                         ids=["positional-or-keyword", "positional-only", "star", "star-star"])
+def test_only_a_time_left_s_a_keyword_can_pass_is_given_one(kind, got):
+    provider, log, result, reads = _clock_reads(kind)
+    assert result.model == "f/b" and provider.got == got and reads == 7
+
+
 @pytest.mark.parametrize("error", [ValueError("no signature"), TypeError("not a signature")],
                          ids=["value-error", "type-error"])
 def test_a_provider_whose_signature_cannot_be_read_is_called_as_before(error):
@@ -323,19 +364,39 @@ def test_a_strict_budget_s_hold_settles_at_0_for_a_call_not_made():
     assert provider.calls == [] and ledger.spent_usd("s") == 0.0 and ledger.held_usd("s") == 0.0
 
 
-def test_a_strict_budget_adds_its_bound_for_a_provider_error_beside_it():
-    # the contrast: a provider call that raised has no known cost, so a strict budget adds the bound it held
+def test_a_strict_budget_adds_its_bound_for_a_provider_bug_beside_it():
+    # the contrast (review iter-798 should-fix 2): a provider exception other than ProviderError leaves the call
+    # with no known cost, so a strict budget adds the bound it held; a call not made settles at its 0.0 instead
+    def bug(messages):
+        raise RuntimeError("a bug, not an outage")
     ledger = BudgetLedger([Budget("s", 100.0, "refuse", strict=True)])
     clock = Clock()
-    provider = Timed({O: _down, Q: _ok})
+    provider = Timed({O: bug, Q: _ok})
     executor, log = _executor(provider, clock, router=_options_router(), ledger=ledger)
-    executor.call("o", MESSAGES, deadline_s=10.0)
-    assert ledger.spent_usd("s") > 0.0
+    with pytest.raises(RuntimeError):
+        executor.call("o", MESSAGES, deadline_s=10.0)
+    assert provider.lefts == [(O, 10.0)]
+    assert ledger.spent_usd("s") == billing_bound(OPT) > 0.0 and ledger.held_usd("s") == 0.0
+
+
+def test_a_call_not_made_keeps_its_rate_limiter_reservation():
+    # review iter-798 should-fix 1: f/a's one request in the window is reserved before the call not made, so the
+    # next call's f/a entry is refused and it moves to f/b
+    limiter = RateLimiter({"f/a": {"rpm_limit": 1}}, clock=lambda: 0.0)
+    clock = Reads(0.0, 5.0, 10.0, 10.0, 20.0, 20.0)
+    provider = Timed({"f/a": _ok, "f/b": _ok, "f/c": _ok})
+    executor, log = _executor(provider, clock, rate_limiter=limiter)
+    with pytest.raises(AllModelsFailed) as raised:
+        executor.call("o", MESSAGES, deadline_s=10.0)
+    assert provider.calls == [] and [a.error for a in raised.value.attempts] == [NONE_LEFT]
+    result = executor.call("o", MESSAGES)
+    assert result.model == "f/b" and _called(provider) == ["f/b"] and clock.reads == 6
+    assert [move["model"] for move in _attempts(log.records)[-1]["throttle_moves"]] == ["f/a"]
 
 
 # --- a time left that is not finite ----------------------------------------------------------------------------------
 
-@pytest.mark.parametrize("start", [math.nan, -math.inf], ids=["nan", "minus-inf"])
+@pytest.mark.parametrize("start", [math.nan, -math.inf], ids=["clock-nan", "clock-minus-inf"])
 def test_a_time_left_that_is_not_finite_passes_no_keyword(start):
     clock = Reads(0.0, 0.0, start, 1.0)
     provider = Timed({"f/a": _ok})
@@ -422,8 +483,9 @@ def test_the_adapter_reads_a_body_in_time_and_gives_its_completion(model_factory
     provider = OpenAICompatibleProvider(BASE, opener=opener, clock=clock)
     executor = Executor(router, provider, clock=clock, now=lambda: "2026-12-09T00:00:00Z",
                         id_factory=lambda: "fiction-call")
-    assert executor.call("judge", MESSAGES, deadline_s=100.0).text == "fine"
-    assert timeouts == [60.0]  # min(timeout_s, time left): the task's 60 s is the smaller
+    assert executor.call("judge", MESSAGES, deadline_s=30.0).text == "fine"
+    assert timeouts == [30.0]  # min(timeout_s, time left): the time left, 30 s, is the smaller (review iter-798
+    # should-fix 5: with no keyword passed the opener would get the task's 60 s)
 
 
 # --- the documents ---------------------------------------------------------------------------------------------------
@@ -459,8 +521,13 @@ def test_design_7_ends_with_the_v1_884_bullet_after_v1_878_s():
                   "`ProviderError: deadline of <seconds> s reached before the provider call`",
                   "a strict budget's hold settles at 0",
                   "its closing record's `model_calls` counting it as a model call with a record",
-                  "neither counts toward the health rule (v1.836) nor closes a rate limiter (v1.812)",
-                  "A time left that is not finite",
+                  "neither counts toward the health rule (v1.836) nor reaches the rate limiter's close (v1.812; its "
+                  "`status` is None)",
+                  "goes back at the loop's end as one no provider call answered does (v1.840)",
+                  "A time left of nan or +inf, from a clock that reads nan or -inf, passes no keyword",
+                  "a rate limiter's reservation of the model (v1.792, v1.795) stays counted in its window",
+                  "unless it sets `__wrapped__`, which `inspect.signature` follows",
+                  "so it gives it a default",
                   "`FakeProvider` is unchanged (6)",
                   "A shadow (v1.876), `.call_pair`, `.call_delegated` and `.call_workflow` pass none",
                   "Without a deadline no signature is read"):
