@@ -741,7 +741,8 @@ class Executor:
     def call_workflow(self, decision, step_messages, *, tags: Optional[Dict[str, str]] = None,
                       validate=None, signals: Optional[Mapping] = None,
                       procedures: Sequence[Procedure] = (), policy: Optional[Policy] = None,
-                      exclude_models: Iterable[str] = (), workflow: Optional[Workflow] = None) -> WorkflowRun:
+                      exclude_models: Iterable[str] = (), workflow: Optional[Workflow] = None,
+                      deadline_s: Optional[float] = None) -> WorkflowRun:
         """Run each step of a :class:`WorkflowDecision`'s chosen combination on its route (DESIGN 7 v1.732).
 
         ``step_messages`` is a mapping of each step to its messages or a callable
@@ -770,6 +771,12 @@ class Executor:
         refused entry moving the step on; a step whose last entry tried is refused raises that
         :class:`RateLimited`, its ``.run`` the :class:`WorkflowRun` so far, with the step as ``failed_step`` and the
         refusal as ``error`` (DESIGN 7 v1.798), while any other ``RateLimited`` propagates unchanged.
+        From v1.896 ``deadline_s``, checked as :meth:`call`'s is, bounds the whole run: one clock read after the checks,
+        before the run's ID, and each step runs its route under it as :meth:`call` runs its own, its time counted from
+        that read, so a step whose route loop finds it passed starts no entry and ends the run as a failed step, the
+        entries it cut as ``.deadline_cut`` on what it raises, with its deadline record under a monitor carrying the
+        run's tags, and a provider whose ``complete`` takes ``time_left_s`` gets the run's time left; no later step runs
+        (DESIGN 7 v1.896).
         """
         if not isinstance(decision, WorkflowDecision):
             raise ValueError(f"decision must be a WorkflowDecision, got {type(decision).__name__}")
@@ -863,6 +870,8 @@ class Executor:
         elif validate is not None and not callable(validate):
             raise ValueError(f"validate must be None, a callable or a mapping of step to callable, "
                              f"got {type(validate).__name__}")
+        seconds = _deadline_seconds(deadline_s)  # DESIGN 7 v1.896: after the checks before it, before any read
+        deadline = None if seconds is None else (self.clock(), seconds)  # the run's one start read
         run_id = self.id_factory()
         call_tags.update({"workflow": decision.workflow, "workflow_run": run_id})
         results: List[CallResult] = []
@@ -904,7 +913,8 @@ class Executor:
             answered: List[str] = []
             try:
                 result = self._execute(step, routed, messages, dict(call_tags), check, (size, True),
-                                       cascades, signals, by_proc, policy_label=label, answered=answered)
+                                       cascades, signals, by_proc, policy_label=label, answered=answered,
+                                       deadline=deadline)  # DESIGN 7 v1.896: the run's start read and deadline
             except AllModelsFailed as exc:
                 costs.extend(attempt.cost_usd for attempt in exc.attempts)
                 return WorkflowRun(decision.workflow, run_id, tuple(ran) + routes[len(ran):], tuple(results),
