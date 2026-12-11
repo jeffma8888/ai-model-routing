@@ -47,6 +47,7 @@ from test_readme_trim import ADDED_V1_885  # v1.885 (row DOC77)
 from test_readme_trim import GROWN_V1_886  # v1.886 (row DOC78)
 from test_readme_trim import GROWN_V1_887  # v1.887 (row T130)
 from test_readme_trim import GROWN_V1_888  # v1.888 (row T131)
+from test_readme_trim import ADDED_V1_897  # v1.897 (row DOC81)
 
 ROOT = Path(__file__).resolve().parents[1]
 PARAGRAPH = (
@@ -99,10 +100,10 @@ def test_the_section_stays_under_its_cap_with_room_for_chain3_and_chain4():
     # from v1.753 (row DOC60) the paragraph on the rules a run takes adds ADDED_V1_753 (tests/test_call_workflow_rules_docs.py)
     # the room below is v1.739's, under WORKFLOWS_CAP_V1_727
     # v1.754 (row DOC61): v1.748's paragraph on `checks` grows in place by GROWN_V1_754 (tests/test_promote_workflow_checks_docs.py)
-    assert size(text, WORKFLOWS) - ADDED_V1_746 - ADDED_V1_748 - GROWN_V1_750 - ADDED_V1_752 - ADDED_V1_753 - GROWN_V1_754 - ADDED_V1_757 - ADDED_V1_758 == WORKFLOWS_V1_727 + ADDED_V1_737 + GROWN_V1_738 + GROWN_V1_739 == 3_761
+    assert size(text, WORKFLOWS) - ADDED_V1_746 - ADDED_V1_748 - GROWN_V1_750 - ADDED_V1_752 - ADDED_V1_753 - GROWN_V1_754 - ADDED_V1_757 - ADDED_V1_758 - ADDED_V1_897 == WORKFLOWS_V1_727 + ADDED_V1_737 + GROWN_V1_738 + GROWN_V1_739 == 3_761
     assert size(text, WORKFLOWS) <= WORKFLOWS_CAP == 9_000
     assert cap_problems(text, WORKFLOWS_CAP, WORKFLOWS) == []
-    room = WORKFLOWS_CAP_V1_727 - size(text, WORKFLOWS) + ADDED_V1_746 + ADDED_V1_748 + GROWN_V1_750 + ADDED_V1_752 + ADDED_V1_753 + GROWN_V1_754 + ADDED_V1_757 + ADDED_V1_758
+    room = WORKFLOWS_CAP_V1_727 - size(text, WORKFLOWS) + ADDED_V1_746 + ADDED_V1_748 + GROWN_V1_750 + ADDED_V1_752 + ADDED_V1_753 + GROWN_V1_754 + ADDED_V1_757 + ADDED_V1_758 + ADDED_V1_897
     one = WORKFLOW_CAP_V1_724 + 2
     assert room == 1_239 == 1_237 - GROWN_V1_739 and 2 * one == 1_204 <= room < 3 * one  # v1.739 (row CHAIN3a)
     # the production section keeps v1.733's bytes
@@ -255,7 +256,7 @@ def test_design_changelog_and_note_state_v1_737():
     # is in CHANGELOG.md alone
     assert "; v1.737, " not in status and "(row CHAIN2b)" not in status
     # until v1.750: v1.749 (row CHAIN6c) to v1.745; v1.750 (row DEMO1) to v1.746 until v1.751; from v1.751 (row DOC59a) v1.751 to v1.747; from v1.752 (row DOC59b) v1.752 to v1.748, from v1.753 (row DOC60) v1.753 to v1.749, from v1.754 (row DOC61) v1.754 to v1.750, from v1.755 (row CHAIN7) v1.755 to v1.751 and from v1.756 (row GATE2) v1.756 to v1.752 until v1.757
-    assert re.findall(r"(?:\(|; )(v1\.\d+), ", status) == ["v1.896", "v1.895", "v1.894", "v1.893", "v1.892"]
+    assert re.findall(r"(?:\(|; )(v1\.\d+), ", status) == ["v1.897", "v1.896", "v1.895", "v1.894", "v1.893"]
     assert status.isascii() and len(status.encode("utf-8")) <= 6_000
     changelog = read("CHANGELOG.md").rstrip("\n").splitlines()
     [entry] = [line for line in changelog if line.startswith("- v1.737 ")]  # v1.738 (row DOC57) follows it
@@ -303,14 +304,14 @@ def test_design_changelog_and_note_state_v1_738():
     # from v1.752 (row DOC59b) a sentence and its transcript add ADDED_V1_752, under the cap 5.2 v1.752 raises
     # from v1.753 (row DOC60) the paragraph on the rules a run takes adds ADDED_V1_753
     # v1.754 (row DOC61): v1.748's paragraph on `checks` grows in place by GROWN_V1_754 (tests/test_promote_workflow_checks_docs.py)
-    assert size(text, WORKFLOWS) - GROWN_V1_739 - ADDED_V1_746 - ADDED_V1_748 - GROWN_V1_750 - ADDED_V1_752 - ADDED_V1_753 - GROWN_V1_754 - ADDED_V1_757 - ADDED_V1_758 == 3_763 and WORKFLOWS_CAP_V1_727 - 3_763 == 1_237
+    assert size(text, WORKFLOWS) - GROWN_V1_739 - ADDED_V1_746 - ADDED_V1_748 - GROWN_V1_750 - ADDED_V1_752 - ADDED_V1_753 - GROWN_V1_754 - ADDED_V1_757 - ADDED_V1_758 - ADDED_V1_897 == 3_763 and WORKFLOWS_CAP_V1_727 - 3_763 == 1_237
     status = design.splitlines()[2]
     # from v1.739 (row CHAIN3a) the v1.738 clause came second, after v1.739's; from v1.740 (row CHAIN3b) third;
     # from v1.743 (row CHAIN4a) it has left the line, which v1.739's then ended; from v1.744 (row CHAIN4c) v1.740's
     # ended it
     assert "v1.738, docs and tests: README's paragraph on " not in status and "(row DOC57)" not in status
     # until v1.747: from v1.746 (row CHAIN4d) v1.741's clause had left the line, which v1.742's (row CHAIN5) ended
-    assert status.endswith("(row DEADLINE2); earlier versions are in CHANGELOG.md)")  # the oldest clause kept ends it
+    assert status.endswith("(row DEADLINE3); earlier versions are in CHANGELOG.md)")  # the oldest clause kept ends it
     assert status.isascii() and len(status.encode("utf-8")) <= 6_000
     changelog = read("CHANGELOG.md").rstrip("\n").splitlines()
     # from v1.739 (row CHAIN3a) v1.738's line is the one before the last; from v1.740 (row CHAIN3b) the third last;
@@ -338,12 +339,12 @@ def test_design_changelog_and_note_state_v1_738():
     # from v1.769 (row BATCH1e) each changelog line below is one further from the end
     # from v1.770 (row BATCH1c) each changelog line below is one further from the end
     # from v1.771 (row BATCH1g) each changelog line below is one further from the end
-    assert changelog[-159] == entry and changelog[-158].startswith("- v1.739 (2026-11-30): ")
-    assert changelog[-157].startswith("- v1.740 (2026-11-30): ")
-    assert changelog[-156].startswith("- v1.741 (2026-11-30): ")
-    assert changelog[-155].startswith("- v1.742 (2026-11-30): ")
+    assert changelog[-160] == entry and changelog[-159].startswith("- v1.739 (2026-11-30): ")
+    assert changelog[-158].startswith("- v1.740 (2026-11-30): ")
+    assert changelog[-157].startswith("- v1.741 (2026-11-30): ")
+    assert changelog[-156].startswith("- v1.742 (2026-11-30): ")
     assert entry.count("The paragraph is 597 bytes and the section 3,763, under its 5,000 cap ") == 1
     assert entry.isascii() and len(entry.encode("utf-8")) <= 600
-    assert changelog[-160].startswith("- v1.737 (2026-11-30): ")
+    assert changelog[-161].startswith("- v1.737 (2026-11-30): ")
     note = read("research/production-lessons.md")
     assert "how to run a pick with it." not in note

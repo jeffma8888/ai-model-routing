@@ -22,6 +22,7 @@ from model_routing import (Cascade, Completion, Executor, FakeProvider, Model, M
                            calibrate_from_results)
 from test_readme_trim import (ADDED_V1_757, ADDED_V1_758, ADDED_V1_752, ADDED_V1_753, GROWN_V1_750, GROWN_V1_754, PAIRED_LEAD_V1_746, WORKFLOWS,
                               WORKFLOWS_CAP, size, without_v1_752, without_v1_754)
+from test_readme_trim import ADDED_V1_897  # v1.897 (row DOC81)
 
 ROOT = Path(__file__).resolve().parents[1]
 TS = "2026-11-30T00:00:00Z"
@@ -323,7 +324,7 @@ def test_readme_ends_its_workflow_section_with_the_paragraph_on_checks():
     # v1.752 (row DOC59b): the sentence and transcript after it add ADDED_V1_752 under the cap 5.2 v1.752 raises
     # v1.753 (row DOC60): the paragraph after them adds ADDED_V1_753 (tests/test_call_workflow_rules_docs.py)
     # v1.754 (row DOC61): v1.748's paragraph on `checks` grows in place by GROWN_V1_754 (tests/test_promote_workflow_checks_docs.py)
-    assert size(text, WORKFLOWS) - GROWN_V1_750 - ADDED_V1_752 - ADDED_V1_753 - GROWN_V1_754 - ADDED_V1_757 - ADDED_V1_758 == 4_319 + 476 + 2 == 4_797 and size(text, WORKFLOWS) <= WORKFLOWS_CAP == 9_000
+    assert size(text, WORKFLOWS) - GROWN_V1_750 - ADDED_V1_752 - ADDED_V1_753 - GROWN_V1_754 - ADDED_V1_757 - ADDED_V1_758 - ADDED_V1_897 == 4_319 + 476 + 2 == 4_797 and size(text, WORKFLOWS) <= WORKFLOWS_CAP == 9_000
     assert "\u2014" not in PARAGRAPH and "\u2013" not in PARAGRAPH and PARAGRAPH.isascii()
     # each claim on the library: the field, the flag's default, the keyword and the reasons
     assert [f.name for f in dataclasses.fields(Workflow)][-1] == "checks"
@@ -339,7 +340,7 @@ def test_design_changelog_and_note_state_v1_748():
     # from v1.753 (row DOC60) its clause has left the line, so it is in CHANGELOG.md alone and v1.749's ended it,
     # and from v1.754 (row DOC61) v1.750's
     assert "; v1.748, spec, code, docs and tests: `Executor.call_workflow` " not in status
-    assert status.endswith("(row DEADLINE2); earlier versions are in CHANGELOG.md)") and "; v1.744, " not in status  # the oldest clause kept ends it
+    assert status.endswith("(row DEADLINE3); earlier versions are in CHANGELOG.md)") and "; v1.744, " not in status  # the oldest clause kept ends it
     assert status.isascii() and len(status.encode("utf-8")) <= 6_000
     seven = design[design.index("\n## 7. "):design.index("\n## 8. ")]
     mine = seven[seven.index("\n- v1.748 "):]
@@ -382,9 +383,9 @@ def test_design_changelog_and_note_state_v1_748():
     # from v1.769 (row BATCH1e) each changelog line below is one further from the end
     # from v1.770 (row BATCH1c) each changelog line below is one further from the end
     # from v1.771 (row BATCH1g) each changelog line below is one further from the end
-    assert changelog[-149].startswith("- v1.748 (2026-11-30): spec, code, docs and tests (5.2, 7, row CHAIN6b). ")
-    assert changelog[-149].isascii() and len(changelog[-149].encode("utf-8")) <= 600
-    assert changelog[-150].startswith("- v1.747 (2026-11-30): ")
+    assert changelog[-150].startswith("- v1.748 (2026-11-30): spec, code, docs and tests (5.2, 7, row CHAIN6b). ")
+    assert changelog[-150].isascii() and len(changelog[-150].encode("utf-8")) <= 600
+    assert changelog[-151].startswith("- v1.747 (2026-11-30): ")
     note = read("research/production-lessons.md")
     assert note.count("and from v1.745 `model-routing promote --workflow` runs that check from the command line. "
                       "From v1.747 a workflow names the earlier step each step checks, and `Router.select_workflow` "

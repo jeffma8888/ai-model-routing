@@ -40,6 +40,7 @@ from test_readme_trim import ADDED_V1_885  # v1.885 (row DOC77)
 from test_readme_trim import GROWN_V1_886  # v1.886 (row DOC78)
 from test_readme_trim import GROWN_V1_887  # v1.887 (row T130)
 from test_readme_trim import GROWN_V1_888  # v1.888 (row T131)
+from test_readme_trim import ADDED_V1_897  # v1.897 (row DOC81)
 
 ROOT = Path(__file__).resolve().parents[1]
 PARAGRAPH = (
@@ -89,10 +90,10 @@ def test_the_section_stays_under_its_cap_with_room_for_one_paragraph_but_no_tran
     # for, so 5.2 v1.752 first raises the cap to WORKFLOWS_CAP; the room below is the one under WORKFLOWS_CAP_V1_727
     # from v1.753 (row DOC60) the paragraph on the rules a run takes adds ADDED_V1_753 (tests/test_call_workflow_rules_docs.py)
     # v1.754 (row DOC61): v1.748's paragraph on `checks` grows in place by GROWN_V1_754 (tests/test_promote_workflow_checks_docs.py)
-    assert (size(text, WORKFLOWS) - ADDED_V1_752 - ADDED_V1_753 - GROWN_V1_754 - ADDED_V1_757 - ADDED_V1_758 == WORKFLOWS_V1_727 + ADDED_V1_737 + GROWN_V1_738 + GROWN_V1_739 + ADDED_V1_746
+    assert (size(text, WORKFLOWS) - ADDED_V1_752 - ADDED_V1_753 - GROWN_V1_754 - ADDED_V1_757 - ADDED_V1_758 - ADDED_V1_897 == WORKFLOWS_V1_727 + ADDED_V1_737 + GROWN_V1_738 + GROWN_V1_739 + ADDED_V1_746
             + ADDED_V1_748 + GROWN_V1_750 == 3_761 + 558 + 478 + 139 == 4_936 <= WORKFLOWS_CAP_V1_727 == 5_000)
     assert cap_problems(text, WORKFLOWS_CAP, WORKFLOWS) == [] and WORKFLOWS_CAP == 9_000
-    room, one = WORKFLOWS_CAP_V1_727 - size(text, WORKFLOWS) + ADDED_V1_752 + ADDED_V1_753 + GROWN_V1_754 + ADDED_V1_757 + ADDED_V1_758, WORKFLOW_CAP_V1_724 + 2
+    room, one = WORKFLOWS_CAP_V1_727 - size(text, WORKFLOWS) + ADDED_V1_752 + ADDED_V1_753 + GROWN_V1_754 + ADDED_V1_757 + ADDED_V1_758 + ADDED_V1_897, WORKFLOW_CAP_V1_724 + 2
     # one more paragraph fits, but no transcript of the v1.725 `select-workflow` one's size (row DOC59's)
     start = text.index("```text\n$ model-routing select-workflow ")
     transcript = len(text[start:text.index("\n```\n", start) + 5].encode("utf-8")) + 1   # with its blank line
@@ -288,12 +289,12 @@ def test_design_changelog_and_note_state_v1_746():
     assert "602 bytes held since v1.728 (row CHAIN4d)" not in design
     status = design.splitlines()[2]
     # until v1.747 it led; from v1.747 (row CHAIN6a) it came second, and its line was the one before the last
-    assert status.startswith("Status: v1.896, 2026-12-10 (v1.896, ")  # the newest version leads (each version moves this pin)
+    assert status.startswith("Status: v1.897, 2026-12-10 (v1.897, ")  # the newest version leads (each version moves this pin)
     # until v1.751 its clause was the line's last; from v1.751 (row DOC59a) it has left the line, so it is in
     # CHANGELOG.md alone and v1.747's (row CHAIN6a) ended the line, from v1.752 (row DOC59b) v1.748's (row CHAIN6b)
     assert "; v1.746, " not in status and "(row CHAIN4d)" not in status
     assert "; v1.745, " not in status  # from v1.750 (row DEMO1) v1.745's clause has left the line
-    assert status.endswith("(row DEADLINE2); earlier versions are in CHANGELOG.md)")  # the oldest clause kept ends it
+    assert status.endswith("(row DEADLINE3); earlier versions are in CHANGELOG.md)")  # the oldest clause kept ends it
     assert status.isascii() and len(status.encode("utf-8")) <= 6_000
     changelog = read("CHANGELOG.md").rstrip("\n").splitlines()
     # from v1.749 (row CHAIN6c) each line below is one further from the end
@@ -316,10 +317,10 @@ def test_design_changelog_and_note_state_v1_746():
     # from v1.769 (row BATCH1e) each changelog line below is one further from the end
     # from v1.770 (row BATCH1c) each changelog line below is one further from the end
     # from v1.771 (row BATCH1g) each changelog line below is one further from the end
-    assert changelog[-151].startswith("- v1.746 (2026-11-30): docs and tests (5.2, row CHAIN4d). ")
-    assert changelog[-151].count("The paragraph is 556 bytes and the section 4,319, under its 5,000 cap; ") == 1
-    assert changelog[-151].isascii() and len(changelog[-151].encode("utf-8")) <= 600
-    assert changelog[-152].startswith("- v1.745 (2026-11-30): ")
+    assert changelog[-152].startswith("- v1.746 (2026-11-30): docs and tests (5.2, row CHAIN4d). ")
+    assert changelog[-152].count("The paragraph is 556 bytes and the section 4,319, under its 5,000 cap; ") == 1
+    assert changelog[-152].isascii() and len(changelog[-152].encode("utf-8")) <= 600
+    assert changelog[-153].startswith("- v1.745 (2026-11-30): ")
     # the Harvey line keeps its v1.745 words and its change (row CHAIN6), until v1.748 (row CHAIN6b) names the checks
     note = read("research/production-lessons.md")
     assert note.count("and from v1.745 `model-routing promote --workflow` runs that check from the command line. "

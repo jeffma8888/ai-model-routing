@@ -32,6 +32,7 @@ from test_readme_trim import GROWN_V1_886  # v1.886 (row DOC78)
 from test_readme_trim import GROWN_V1_887  # v1.887 (row T130)
 from test_readme_trim import GROWN_V1_888  # v1.888 (row T131)
 from test_readme_trim import ADDED_V1_889  # v1.889 (row DOC79)
+from test_readme_trim import ADDED_V1_897  # v1.897 (row DOC81)
 
 ROOT = Path(__file__).resolve().parents[1]
 NOTE = "prompts over 272K input tokens are billed at 2x input and 1.5x output"
@@ -179,7 +180,8 @@ def test_without_v1_774_puts_back_v1_773s_readme():
     # v1.887 (row T130): GROWN_V1_887, its deadline sentence's record a monitor's (tests/test_readme_deadline_record_v1_887.py)
     # v1.888 (row T131): GROWN_V1_888, its deadline sentence's started entries running on (tests/test_readme_deadline_runs_on_v1_888.py)
     # v1.889 (row DOC79): ADDED_V1_889, its bullet on the adapter's redaction (tests/test_readme_redaction_v1_889.py)
-    assert len(text.encode("utf-8")) - len(old.encode("utf-8")) == ADDED_V1_774 + ADDED_V1_776 + ADDED_V1_781 + ADDED_V1_782 + ADDED_V1_783 + ADDED_V1_804 + GROWN_V1_820 + ADDED_V1_850 + GROWN_V1_851 + GROWN_V1_852 + GROWN_V1_869 + ADDED_V1_870 + ADDED_V1_872 + GROWN_V1_875 + ADDED_V1_885 + GROWN_V1_886 + GROWN_V1_887 + GROWN_V1_888 + ADDED_V1_889 + ADDED_V1_807 + ADDED_V1_824 + GROWN_V1_832 and ADDED_V1_774 > 0
+    # v1.897 (row DOC81): ADDED_V1_897, its paragraph on the run's deadline (tests/test_readme_workflow_deadline_v1_897.py)
+    assert len(text.encode("utf-8")) - len(old.encode("utf-8")) == ADDED_V1_774 + ADDED_V1_776 + ADDED_V1_781 + ADDED_V1_782 + ADDED_V1_783 + ADDED_V1_804 + GROWN_V1_820 + ADDED_V1_850 + GROWN_V1_851 + GROWN_V1_852 + GROWN_V1_869 + ADDED_V1_870 + ADDED_V1_872 + GROWN_V1_875 + ADDED_V1_885 + GROWN_V1_886 + GROWN_V1_887 + GROWN_V1_888 + ADDED_V1_889 + ADDED_V1_897 + ADDED_V1_807 + ADDED_V1_824 + GROWN_V1_832 and ADDED_V1_774 > 0
 
 
 def test_without_v1_776_puts_back_v1_775s_readme():
@@ -207,7 +209,8 @@ def test_without_v1_776_puts_back_v1_775s_readme():
     # v1.887 (row T130): GROWN_V1_887, its deadline sentence's record a monitor's (tests/test_readme_deadline_record_v1_887.py)
     # v1.888 (row T131): GROWN_V1_888, its deadline sentence's started entries running on (tests/test_readme_deadline_runs_on_v1_888.py)
     # v1.889 (row DOC79): ADDED_V1_889, its bullet on the adapter's redaction (tests/test_readme_redaction_v1_889.py)
-    assert len(text.encode("utf-8")) - len(old.encode("utf-8")) - ADDED_V1_781 - ADDED_V1_782 - ADDED_V1_783 - ADDED_V1_804 - GROWN_V1_820 - ADDED_V1_850 - GROWN_V1_851 - GROWN_V1_852 - GROWN_V1_869 - ADDED_V1_870 - ADDED_V1_872 - GROWN_V1_875 - ADDED_V1_885 - GROWN_V1_886 - GROWN_V1_887 - GROWN_V1_888 - ADDED_V1_889 - ADDED_V1_807 - ADDED_V1_824 - GROWN_V1_832 == ADDED_V1_776 == by_hand  # v1.781 (row P3f)
+    # v1.897 (row DOC81): ADDED_V1_897, its paragraph on the run's deadline (tests/test_readme_workflow_deadline_v1_897.py)
+    assert len(text.encode("utf-8")) - len(old.encode("utf-8")) - ADDED_V1_781 - ADDED_V1_782 - ADDED_V1_783 - ADDED_V1_804 - GROWN_V1_820 - ADDED_V1_850 - GROWN_V1_851 - GROWN_V1_852 - GROWN_V1_869 - ADDED_V1_870 - ADDED_V1_872 - GROWN_V1_875 - ADDED_V1_885 - GROWN_V1_886 - GROWN_V1_887 - GROWN_V1_888 - ADDED_V1_889 - ADDED_V1_897 - ADDED_V1_807 - ADDED_V1_824 - GROWN_V1_832 == ADDED_V1_776 == by_hand  # v1.781 (row P3f)
 
 
 def test_design_and_changelog_state_v1_776():
@@ -229,14 +232,14 @@ def test_design_and_changelog_state_v1_776():
     assert bullet.isascii() and "\u2014" not in bullet and "\u2013" not in bullet
     status = lines[2]
     # from v1.777 (row P3d) its clause was second, right after v1.777's
-    assert status.startswith("Status: v1.896, 2026-12-10 (v1.896, ")
+    assert status.startswith("Status: v1.897, 2026-12-10 (v1.897, ")
     assert "; v1.776, " not in status  # its clause left the line at v1.781 (row P3f), five later versions before it
-    assert status.endswith("(row DEADLINE2); earlier versions are in CHANGELOG.md)")  # v1.775's left it at v1.780
+    assert status.endswith("(row DEADLINE3); earlier versions are in CHANGELOG.md)")  # v1.775's left it at v1.780
     assert "; v1.775, " not in status and len(status.encode("utf-8")) <= 6_000
     changelog = (ROOT / "CHANGELOG.md").read_text(encoding="utf-8").splitlines()
-    assert changelog[-121].startswith("- v1.776 (2026-12-02): data, docs and tests (9, row PRICE2, part PRICE2b, the last "
+    assert changelog[-122].startswith("- v1.776 (2026-12-02): data, docs and tests (9, row PRICE2, part PRICE2b, the last "
                                     "part of PRICE2). ")
-    assert changelog[-122].startswith("- v1.775 (") and sum(x.startswith("- v1.776 (") for x in changelog) == 1
+    assert changelog[-123].startswith("- v1.775 (") and sum(x.startswith("- v1.776 (") for x in changelog) == 1
     for words in ("(4 and 15, 0.2 and 0.75)", "read on 2026-12-02", "so no registry-pair number moves"):
-        assert changelog[-121].count(words) == 1, words
-    assert changelog[-121].isascii() and len(changelog[-121].encode("utf-8")) <= 600
+        assert changelog[-122].count(words) == 1, words
+    assert changelog[-122].isascii() and len(changelog[-122].encode("utf-8")) <= 600

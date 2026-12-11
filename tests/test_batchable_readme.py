@@ -39,6 +39,7 @@ from test_readme_trim import GROWN_V1_886  # v1.886 (row DOC78)
 from test_readme_trim import GROWN_V1_887  # v1.887 (row T130)
 from test_readme_trim import GROWN_V1_888  # v1.888 (row T131)
 from test_readme_trim import ADDED_V1_889  # v1.889 (row DOC79)
+from test_readme_trim import ADDED_V1_897  # v1.897 (row DOC81)
 
 ROOT = Path(__file__).resolve().parents[1]
 PARAGRAPH = ("A task whose work can wait may set `\"batchable\": true`: under `cost_effective`, `select` and "
@@ -141,7 +142,8 @@ def test_the_section_takes_it_under_its_cap_and_the_readme_less_it_is_v1_770s():
     # v1.887 (row T130): GROWN_V1_887, its deadline sentence's record a monitor's (tests/test_readme_deadline_record_v1_887.py)
     # v1.888 (row T131): GROWN_V1_888, its deadline sentence's started entries running on (tests/test_readme_deadline_runs_on_v1_888.py)
     # v1.889 (row DOC79): ADDED_V1_889, its bullet on the adapter's redaction (tests/test_readme_redaction_v1_889.py)
-    assert "```" not in PARAGRAPH and len(text.encode("utf-8")) - len(v1_770.encode("utf-8")) == ADDED_V1_771 - CUT_V1_773 + ADDED_V1_774 + ADDED_V1_776 + ADDED_V1_781 + ADDED_V1_782 + ADDED_V1_783 + ADDED_V1_804 + GROWN_V1_820 + ADDED_V1_850 + GROWN_V1_851 + GROWN_V1_852 + GROWN_V1_869 + ADDED_V1_870 + ADDED_V1_872 + GROWN_V1_875 + ADDED_V1_885 + GROWN_V1_886 + GROWN_V1_887 + GROWN_V1_888 + ADDED_V1_889 + ADDED_V1_807 + ADDED_V1_824 + GROWN_V1_832  # v1.773 (row P2c3) less its cut
+    # v1.897 (row DOC81): ADDED_V1_897, its paragraph on the run's deadline (tests/test_readme_workflow_deadline_v1_897.py)
+    assert "```" not in PARAGRAPH and len(text.encode("utf-8")) - len(v1_770.encode("utf-8")) == ADDED_V1_771 - CUT_V1_773 + ADDED_V1_774 + ADDED_V1_776 + ADDED_V1_781 + ADDED_V1_782 + ADDED_V1_783 + ADDED_V1_804 + GROWN_V1_820 + ADDED_V1_850 + GROWN_V1_851 + GROWN_V1_852 + GROWN_V1_869 + ADDED_V1_870 + ADDED_V1_872 + GROWN_V1_875 + ADDED_V1_885 + GROWN_V1_886 + GROWN_V1_887 + GROWN_V1_888 + ADDED_V1_889 + ADDED_V1_897 + ADDED_V1_807 + ADDED_V1_824 + GROWN_V1_832  # v1.773 (row P2c3) less its cut
 
 
 # --- each claim against the clause that states it -------------------------------------------------------------------
@@ -281,15 +283,15 @@ def test_design_5_2_states_v1_771_after_v1_762s_readme_bullet_and_the_changelog_
         assert mine.count(kept) == 1, kept
     assert mine.isascii() and len(mine.encode("utf-8")) <= 6_000
     changelog = read("CHANGELOG.md").rstrip("\n").splitlines()
-    assert changelog[-126].startswith("- v1.771 (2026-12-02): spec, docs and tests (5.2, row BATCH1g, the last part of "
+    assert changelog[-127].startswith("- v1.771 (2026-12-02): spec, docs and tests (5.2, row BATCH1g, the last part of "
                                     "BATCH1). README's production section gains one paragraph, ")
-    assert changelog[-126].endswith(" Every README transcript and evidence file keeps its bytes.")
-    assert changelog[-126].isascii() and len(changelog[-126].encode("utf-8")) <= 600
+    assert changelog[-127].endswith(" Every README transcript and evidence file keeps its bytes.")
+    assert changelog[-127].isascii() and len(changelog[-127].encode("utf-8")) <= 600
     assert sum(line.startswith("- v1.771 ") for line in changelog) == 1
     status = design.splitlines()[2]
     # from v1.772 (row P2c2) its clause was second, right after v1.772's, and from v1.775 (row P2d) it ended the line,
     # v1.770's having left it; from v1.776 (row PRICE2b) it is in CHANGELOG.md alone, so v1.772's ended the line
-    assert status.startswith("Status: v1.896, 2026-12-10 (v1.896, ")
+    assert status.startswith("Status: v1.897, 2026-12-10 (v1.897, ")
     assert "; v1.771, " not in status and "(row BATCH1g)" not in status
-    assert status.endswith("(row DEADLINE2); earlier versions are in CHANGELOG.md)")
+    assert status.endswith("(row DEADLINE3); earlier versions are in CHANGELOG.md)")
     assert status.isascii()

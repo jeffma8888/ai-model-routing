@@ -304,17 +304,21 @@ def test_the_six_statements_that_call_workflow_takes_no_deadline_point_to_v1_896
         assert text.count(words) == 1, words
 
 
-def test_the_changelog_ends_with_v1_896_and_the_status_line_leads_with_it():
+def test_the_changelog_holds_v1_896_before_v1_897_and_its_clause_comes_second():
+    # named test_the_changelog_ends_with_v1_896_and_the_status_line_leads_with_it until v1.897 (row DOC81),
+    # whose line follows it and whose clause leads
     changelog = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")
-    last = changelog[-1]
+    last = changelog[-2]  # from v1.897 (row DOC81)
     assert last.startswith("- v1.896 (2026-12-10): spec, code and tests (7, 8.1, row DEADLINE5). `.call_workflow` "
                            "takes a keyword-only `deadline_s`, checked as `.call`'s is and read once at the run's "
                            "start")
     assert last.count("a cut step ends the run as a failed step does, no later step run") == 1
     assert last.isascii() and len(last.encode("utf-8")) <= 600 and not any(d in last for d in NO_DASH)
     assert sum(line.startswith("- v1.896 ") for line in changelog) == 1
-    assert changelog[-2].startswith("- v1.895 (2026-12-10): ")
+    assert changelog[-3].startswith("- v1.895 (2026-12-10): ")
+    assert changelog[-1].startswith("- v1.897 (2026-12-10): ")  # from v1.897 (row DOC81)
     status = DESIGN.read_text(encoding="utf-8").split("\n")[2]
-    assert status.startswith("Status: v1.896, 2026-12-10 (v1.896, spec, code and tests: `.call_workflow` takes one "
-                             "whole-call `deadline_s` across its steps (row DEADLINE5); v1.895, ")
-    assert status.count("; v1.") == 4 and status.isascii() and "(row T134)" not in status
+    assert status.startswith("Status: v1.897, 2026-12-10 (v1.897, ")  # from v1.897 (row DOC81), whose clause leads
+    assert status.count("(row DOC81); v1.896, spec, code and tests: `.call_workflow` takes one whole-call "
+                        "`deadline_s` across its steps (row DEADLINE5); v1.895, ") == 1  # second
+    assert status.count("; v1.") == 4 and status.isascii() and "(row DEADLINE2)" not in status  # from v1.897

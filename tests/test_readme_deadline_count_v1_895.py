@@ -29,6 +29,7 @@ from test_readme_trim import (COUNTED_V1_895, DEADLINE_V1_888, DEADLINE_V1_895, 
                               FORMAT_V1_895, GROWN_V1_895, HEALTH_END_V1_884, HEALTH_LEAD, KEEP_V1_894, KEEP_V1_895,
                               MONITOR_LEAD, OUTAGE_V1_886, README_SHA256_V1_888, README_SHA256_V1_894, SWAPS_V1_895,
                               without_v1_889, without_v1_895)
+from test_readme_trim import without_v1_897  # v1.897 (row DOC81)
 
 ROOT = Path(__file__).resolve().parents[1]
 README = ROOT / "README.md"
@@ -77,7 +78,8 @@ def test_the_sentence_names_the_flag_and_the_count_as_the_rate_limit_sentence_do
     assert CODE.findall(DEADLINE_V1_895) == [
         "Executor.call(..., deadline_s=S)", ".deadline_cut", "report(..., deadline_cut=True)", "deadline_cut_calls",
         "time_left_s", "OpenAICompatibleProvider"]
-    assert text.lower().count("deadline") == DEADLINE_V1_895.lower().count("deadline") == 5
+    # from v1.897 (row DOC81) less its workflow paragraph, which names the run's deadline three times
+    assert without_v1_897(text).lower().count("deadline") == DEADLINE_V1_895.lower().count("deadline") == 5
 
 
 def test_the_two_new_names_are_the_code_s():
@@ -200,7 +202,9 @@ def test_design_5_2_states_v1_895_after_v1_888_and_restates_the_room():
     [mine] = [line for line in lines if line.startswith("- v1.895 ")]
     at = lines.index(mine)
     assert lines[at - 1].startswith("- v1.888 README deadline runs on (row T131, ")
-    assert lines[at + 1].startswith("- v1.668 self-consistency minimum (row JUDGE2b, ")
+    # from v1.897 (row DOC81) its README workflow deadline bullet sits between this one and v1.668's
+    assert lines[at + 1].startswith("- v1.897 README workflow deadline (row DOC81; ")
+    assert lines[at + 2].startswith("- v1.668 self-consistency minimum (row JUDGE2b, ")
     assert mine.startswith("- v1.895 README deadline count (row DOC80; 8.1 v1.658 and v1.878, 8.2 v1.656, 8.3 v1.892): "
                            "in the sentence v1.888 rewords, `with a deadline record under a monitor;` becomes `with a "
                            "deadline record under a monitor, which` and the call and key `report(..., "
@@ -228,11 +232,13 @@ def test_design_5_2_states_v1_895_after_v1_888_and_restates_the_room():
     assert b869.count("Room, as of v1.895: ") == 1
 
 
-def test_the_changelog_holds_v1_895_before_v1_896_and_its_clause_comes_second():
+def test_the_changelog_holds_v1_895_before_v1_896_and_its_clause_comes_third():
+    # named ..._and_its_clause_comes_second until v1.897 (row DOC81), whose line follows v1.896's and whose
+    # clause leads
     # named test_the_changelog_ends_with_v1_895_and_the_status_line_leads_with_it until v1.896 (row DEADLINE5),
     # whose line follows it and whose clause leads
     changelog = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")
-    last = changelog[-2]  # from v1.896 (row DEADLINE5)
+    last = changelog[-3]  # from v1.897 (row DOC81)
     assert last.startswith("- v1.895 (2026-12-10): docs and tests (5.2, row DOC80). README's sentence on `.call`'s "
                            "whole-call `deadline_s` says the deadline record a cut call writes under a monitor is what "
                            "`report(..., deadline_cut=True)` counts as `deadline_cut_calls` (8.3 v1.892)")
@@ -242,11 +248,13 @@ def test_the_changelog_holds_v1_895_before_v1_896_and_its_clause_comes_second():
     assert "bytes" not in last and last.isascii() and len(last.encode("utf-8")) <= 600
     assert not any(d in last for d in NO_DASH)
     assert sum(line.startswith("- v1.895 ") for line in changelog) == 1
-    assert changelog[-3].startswith("- v1.894 (2026-12-10): ")
-    assert changelog[-1].startswith("- v1.896 (2026-12-10): ")  # from v1.896 (row DEADLINE5)
+    assert changelog[-4].startswith("- v1.894 (2026-12-10): ")
+    assert changelog[-2].startswith("- v1.896 (2026-12-10): ")  # from v1.896 (row DEADLINE5)
+    assert changelog[-1].startswith("- v1.897 (2026-12-10): ")  # from v1.897 (row DOC81)
     status = _design().split("\n")[2]
-    assert status.startswith("Status: v1.896, 2026-12-10 (v1.896, ")  # from v1.896 (row DEADLINE5), whose clause leads
+    assert status.startswith("Status: v1.897, 2026-12-10 (v1.897, ")  # from v1.897 (row DOC81), whose clause leads
+    assert status.count("(row DOC81); v1.896, spec, code and tests: ") == 1  # v1.896's second
     assert status.count("(row DEADLINE5); v1.895, docs and tests: README's deadline sentence says "
-                        "`report(..., deadline_cut=True)` counts the deadline records (row DOC80); v1.894, ") == 1
-    assert status.count("; v1.") == 4 and status.isascii() and "(row T134)" not in status  # from v1.896
-    assert status.endswith("a whole-call deadline cut (row DEADLINE2); earlier versions are in CHANGELOG.md)")  # from v1.896 (row DEADLINE5)
+                        "`report(..., deadline_cut=True)` counts the deadline records (row DOC80); v1.894, ") == 1  # third
+    assert status.count("; v1.") == 4 and status.isascii() and "(row DEADLINE2)" not in status  # from v1.897
+    assert status.endswith("takes, given no `harness` (row DEADLINE3); earlier versions are in CHANGELOG.md)")  # from v1.897 (row DOC81)

@@ -1278,11 +1278,32 @@ GROWN_V1_895 = sum(len(new.encode("utf-8")) - len(old.encode("utf-8")) for old, 
 COUNTED_V1_895 = len(DEADLINE_V1_895.encode("utf-8")) - len(DEADLINE_V1_888.encode("utf-8"))  # the health paragraph's
 README_SHA256_V1_894 = "7731d45c6f8b116aedf469e943b434384936d5fd552c38a27db4768e571e9df2"  # bc4933a's to 93539d9's README.md (v1.889's; v1.890 to v1.894 changed no README byte)
 
+# v1.897 (row DOC81): a paragraph of one sentence on `.call_workflow`'s whole-run deadline follows v1.737's
+# paragraph on `Executor.call_workflow` in WORKFLOWS (ADDED_V1_897, with its blank line;
+# tests/test_readme_workflow_deadline_v1_897.py). It is no LATER entry, so each byte pin of WORKFLOWS takes it out,
+# and without_v1_895 reads through without_v1_897, which puts v1.896's bytes back
+WORKFLOW_DEADLINE_V1_897 = ("`Executor.call_workflow(..., deadline_s=S)` holds one deadline for the whole run: "
+                            "each step runs its route under it as `.call` runs its own, and a step the deadline "
+                            "cuts ends the run as a failed step does (`DESIGN.md` 7).")
+ADDED_V1_897 = len(WORKFLOW_DEADLINE_V1_897.encode("utf-8")) + 2
+README_SHA256_V1_896 = "97707f74497c432b23a0b1892a5e6201fe0f995ab35fbbcc7e57136a36dbf1c7"  # 1a089e2's to 7ecded0's README.md (v1.895's; v1.896 changed no README byte)
+
+
+def without_v1_897(text):
+    """`text` less v1.897's paragraph on `.call_workflow`'s deadline and the blank line before it (row DOC81), right
+    after v1.737's paragraph in WORKFLOWS; on the README, v1.896's bytes (README_SHA256_V1_896), which are v1.895's.
+    A text without the paragraph is returned as it is."""
+    cut = "\n\n" + WORKFLOW_DEADLINE_V1_897 + "\n\n"
+    assert text.count(cut) <= 1
+    return text.replace(cut, "\n\n", 1)
+
 
 def without_v1_895(text):
     """`text` with v1.894's words where v1.895 named the count `report(..., deadline_cut=True)` reads from the
     deadline record and dropped two clauses for room (row DOC80, SWAPS_V1_895); on the README, v1.894's bytes
-    (README_SHA256_V1_894), which are v1.889's. A text without the new words is returned as it is."""
+    (README_SHA256_V1_894), which are v1.889's. A text without the new words is returned as it is. From v1.897
+    less v1.897's paragraph first (without_v1_897, row DOC81)."""
+    text = without_v1_897(text)  # v1.897 (row DOC81): v1.896's bytes first
     for old, new in reversed(SWAPS_V1_895):
         assert text.count(new) <= 1
         if new in text:
@@ -4370,10 +4391,10 @@ def test_the_v1_727_move_leaves_the_section_within_26000_bytes():
     # v1.752 (row DOC59b): a sentence and its transcript add ADDED_V1_752, under the cap 5.2 v1.752 raises
     # v1.753 (row DOC60): the paragraph on the rules a run takes follows them and ends the section, ADDED_V1_753 bytes
     # v1.754 (row DOC61): v1.748's paragraph on `checks` grows in place by GROWN_V1_754 (tests/test_promote_workflow_checks_docs.py)
-    assert size(text, WORKFLOWS) - ADDED_V1_737 - GROWN_V1_738 - GROWN_V1_739 - ADDED_V1_746 - ADDED_V1_748 - GROWN_V1_750 - ADDED_V1_752 - ADDED_V1_753 - GROWN_V1_754 - ADDED_V1_757 - ADDED_V1_758 == WORKFLOWS_V1_727 == len(WORKFLOWS) + 2 + MOVED_V1_727
+    assert size(text, WORKFLOWS) - ADDED_V1_737 - GROWN_V1_738 - GROWN_V1_739 - ADDED_V1_746 - ADDED_V1_748 - GROWN_V1_750 - ADDED_V1_752 - ADDED_V1_753 - GROWN_V1_754 - ADDED_V1_757 - ADDED_V1_758 - ADDED_V1_897 == WORKFLOWS_V1_727 == len(WORKFLOWS) + 2 + MOVED_V1_727
     # 4,319 from v1.746 to v1.747, 4,797 to v1.749, 4,936 to v1.751, under WORKFLOWS_CAP_V1_727 to then, 6,099 at v1.752,
     # 6,539 at v1.753
-    assert size(text, WORKFLOWS) - ADDED_V1_757 - ADDED_V1_758 == 6_662 == 6_539 + GROWN_V1_754 == 6_099 + ADDED_V1_753 + GROWN_V1_754 <= WORKFLOWS_CAP == 9_000
+    assert size(text, WORKFLOWS) - ADDED_V1_757 - ADDED_V1_758 - ADDED_V1_897 == 6_662 == 6_539 + GROWN_V1_754 == 6_099 + ADDED_V1_753 + GROWN_V1_754 <= WORKFLOWS_CAP == 9_000
     assert 6_099 == 4_936 + ADDED_V1_752 and GROWN_V1_754 == 123
 
 
@@ -4437,7 +4458,8 @@ def test_the_v1_727_checks_fail_on_the_v1_726_readme():
     # v1.886 (row DOC78): GROWN_V1_886, its sentence on the whole-call deadline and the reworded outage one (tests/test_readme_deadline_v1_886.py)
     # v1.887 (row T130): GROWN_V1_887, its deadline sentence's record a monitor's (tests/test_readme_deadline_record_v1_887.py)
     # v1.888 (row T131): GROWN_V1_888, its deadline sentence's started entries running on (tests/test_readme_deadline_runs_on_v1_888.py)
-    assert old != text and size(old, PRODUCTION) - ADDED_V1_731 - GROWN_V1_733 - ADDED_V1_762 - ADDED_V1_771 - ADDED_V1_804 - GROWN_V1_820 - ADDED_V1_850 - GROWN_V1_851 - GROWN_V1_852 - GROWN_V1_869 - ADDED_V1_870 - ADDED_V1_872 - ADDED_V1_875 - ADDED_V1_885 - GROWN_V1_886 - GROWN_V1_887 - GROWN_V1_888 - ADDED_V1_737 - GROWN_V1_738 - GROWN_V1_739 - ADDED_V1_746 - ADDED_V1_748 - GROWN_V1_750 - ADDED_V1_752 - ADDED_V1_753 - GROWN_V1_754 - ADDED_V1_757 - ADDED_V1_758 == SECTION_V1_725 + GROWN_V1_726 == 28_981
+    # v1.897 (row DOC81): ADDED_V1_897, its paragraph on `.call_workflow`'s deadline (tests/test_readme_workflow_deadline_v1_897.py)
+    assert old != text and size(old, PRODUCTION) - ADDED_V1_731 - GROWN_V1_733 - ADDED_V1_762 - ADDED_V1_771 - ADDED_V1_804 - GROWN_V1_820 - ADDED_V1_850 - GROWN_V1_851 - GROWN_V1_852 - GROWN_V1_869 - ADDED_V1_870 - ADDED_V1_872 - ADDED_V1_875 - ADDED_V1_885 - GROWN_V1_886 - GROWN_V1_887 - GROWN_V1_888 - ADDED_V1_737 - GROWN_V1_738 - GROWN_V1_739 - ADDED_V1_746 - ADDED_V1_748 - GROWN_V1_750 - ADDED_V1_752 - ADDED_V1_753 - GROWN_V1_754 - ADDED_V1_757 - ADDED_V1_758 - ADDED_V1_897 == SECTION_V1_725 + GROWN_V1_726 == 28_981
     with pytest.raises(ValueError):
         section_lines(old, WORKFLOWS)
     # the Quickstart's new link is checked against its heading (review iter-593 nit 4)
@@ -4447,7 +4469,7 @@ def test_the_v1_727_checks_fail_on_the_v1_726_readme():
     # a byte more in the moved text changes its hash and its section's bytes
     more = text.replace("\n\n" + WORKFLOW_LEAD, "\n\n" + WORKFLOW_LEAD + " ", 1)
     assert hashlib.sha256(moved_text(more).encode("utf-8")).hexdigest() != MOVED_SHA256_V1_750
-    assert size(more, WORKFLOWS) == WORKFLOWS_V1_727 + ADDED_V1_737 + GROWN_V1_738 + GROWN_V1_739 + ADDED_V1_746 + ADDED_V1_748 + GROWN_V1_750 + ADDED_V1_752 + ADDED_V1_753 + GROWN_V1_754 + ADDED_V1_757 + ADDED_V1_758 + 1
+    assert size(more, WORKFLOWS) == WORKFLOWS_V1_727 + ADDED_V1_737 + GROWN_V1_738 + GROWN_V1_739 + ADDED_V1_746 + ADDED_V1_748 + GROWN_V1_750 + ADDED_V1_752 + ADDED_V1_753 + GROWN_V1_754 + ADDED_V1_757 + ADDED_V1_758 + ADDED_V1_897 + 1
 
 
 def test_design_states_v1_727_and_the_changelog_the_version():
@@ -4505,7 +4527,7 @@ def test_the_v1_728_room_holds_three_paragraphs_and_no_second_example():
     # reads the room v1.728 counted, under WORKFLOWS_CAP_V1_727, with ADDED_V1_752 put back
     # from v1.753 (row DOC60) the paragraph that ends the section takes ADDED_V1_753 more, also put back below
     # from v1.754 (row DOC61) v1.748's paragraph grows in place by GROWN_V1_754, also put back below
-    back = WORKFLOWS_CAP_V1_727 - size(text, WORKFLOWS) + ADDED_V1_752 + ADDED_V1_753 + GROWN_V1_754 + ADDED_V1_757 + ADDED_V1_758
+    back = WORKFLOWS_CAP_V1_727 - size(text, WORKFLOWS) + ADDED_V1_752 + ADDED_V1_753 + GROWN_V1_754 + ADDED_V1_757 + ADDED_V1_758 + ADDED_V1_897
     assert (back + ADDED_V1_737 + GROWN_V1_738 + GROWN_V1_739 + ADDED_V1_746
             + ADDED_V1_748 + GROWN_V1_750 == WORKFLOWS_CAP_V1_727 - WORKFLOWS_V1_727 == WORKFLOWS_ROOM_V1_728)
     assert back + ADDED_V1_748 + GROWN_V1_750 == 681 >= (LATER_ROWS_V1_728 - 2) * (WORKFLOW_CAP_V1_724 + 2)

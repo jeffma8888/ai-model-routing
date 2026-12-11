@@ -179,7 +179,8 @@ def test_design_5_2_states_v1_869_after_v1_853_and_its_one_room_sentence():
     assert lines[at + 6].startswith("- v1.887 README deadline record under a monitor (row T130, ")  # from v1.887
     assert lines[at + 7].startswith("- v1.888 README deadline runs on (row T131, ")  # from v1.888
     assert lines[at + 8].startswith("- v1.895 README deadline count (row DOC80; ")  # from v1.895
-    assert lines[at + 9].startswith("- v1.668 self-consistency minimum (row JUDGE2b, ")
+    assert lines[at + 9].startswith("- v1.897 README workflow deadline (row DOC81; ")  # from v1.897
+    assert lines[at + 10].startswith("- v1.668 self-consistency minimum (row JUDGE2b, ")
     assert mine.startswith("- v1.869 README room (row DOC72, review iter-777 must-fix 1 and should-fix 1 to 3; 4.1, "
                            "4.7, 5.2, 6, 7, 8.3 and 10): for room, five paragraphs ")
     for words in (f"{-GROWN_V1_869:,} bytes in all", "`DROPPED_V1_869` pins each dropped clause",
@@ -202,7 +203,7 @@ def test_the_changelog_holds_v1_869_and_its_clause_left_the_status_line():
     # 1): v1.870 (row DOC73), v1.871 (row HEALTH2) and v1.872 (row DOC76) each put a line after its line and a clause
     # before its clause
     changelog = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")
-    last = changelog[-28]  # from v1.870 (row DOC73) to v1.874 (row T126), whose lines follow it
+    last = changelog[-29]  # from v1.870 (row DOC73) to v1.874 (row T126), whose lines follow it
     assert last.startswith("- v1.869 (2026-12-08): docs and tests (5.2, row DOC72). For room, five paragraphs of "
                            "README's `## Running it in production` drop clauses that DESIGN 4.7, 5.2, 6, 7, 8.3 and 10 "
                            "state")
@@ -213,9 +214,9 @@ def test_the_changelog_holds_v1_869_and_its_clause_left_the_status_line():
     # at v1.874 (row T126) v1.874's clause led, then v1.873's (row BUDGET7a), v1.872's (row DOC76), v1.871's (row
     # HEALTH2) and v1.870's (row DOC73), which ended the line, so v1.869's was gone; the newest version leads and
     # the oldest clause kept ends it (v1.891's at v1.895, row T134)
-    assert status.startswith("Status: v1.896, 2026-12-10 (v1.896, ")
+    assert status.startswith("Status: v1.897, 2026-12-10 (v1.897, ")
     assert "; v1.869, " not in status and "(row DOC72)" not in status
-    assert status.endswith("cut (row DEADLINE2); earlier versions are in CHANGELOG.md)")
+    assert status.endswith("`harness` (row DEADLINE3); earlier versions are in CHANGELOG.md)")
     assert status.count("; v1.") == 4 and status.isascii()
 
 

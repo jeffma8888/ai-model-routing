@@ -1,0 +1,183 @@
+"""DESIGN 5.2 v1.897 (row DOC81): README's workflow section says `.call_workflow` holds one deadline for the run.
+
+From v1.896 `.call_workflow` takes a keyword-only `deadline_s`, read once at the run's start, and each step runs its
+route under it as `.call` runs its own; a cut step ends the run as a failed step does (DESIGN 7 v1.896). Yet
+`## Route each step of a workflow` named no deadline, and the sentence on one in `## Running it in production` names
+`Executor.call(..., deadline_s=S)` alone. From v1.897 a paragraph of one sentence follows v1.737's paragraph on
+`Executor.call_workflow`, 221 bytes and 223 with its blank line (ADDED_V1_897), so the section is 8,741 of its
+9,000-byte cap, 259 of room. The README less the paragraph is v1.896's byte for byte (without_v1_897), which are
+v1.895's, and every README transcript keeps its bytes. A docs slice: no package module changes.
+"""
+
+import hashlib
+import inspect
+import re
+from pathlib import Path
+
+from model_routing import AllModelsFailed, Executor
+from test_executor_deadline import _slow
+from test_executor_deadline_workflow import _answer, _called, _decision, _executor
+from test_executor_health import Clock
+from test_readme_production import cap_problems, paragraphs, size
+from test_readme_trim import (ADDED_V1_897, EXECUTOR_LEAD_V1_737, README_SHA256_V1_896, WORKFLOW_DEADLINE_V1_897,
+                              WORKFLOWS, WORKFLOWS_CAP, without_v1_897)
+from test_workflow_rate_limits import MESSAGES, PICK, _fail
+
+ROOT = Path(__file__).resolve().parents[1]
+README = ROOT / "README.md"
+DESIGN = ROOT / "DESIGN.md"
+CHANGELOG = ROOT / "CHANGELOG.md"
+SECTION_V1_896, SECTION_V1_897, ROOM_V1_897 = 8_518, 8_741, 259
+PROMOTE_LEAD = "Before a cheaper combination replaces the pick, give each run its input's ID as "
+TRANSCRIPT = re.compile(r"```text\n.*?```", re.S)
+CODE = re.compile(r"`([^`]+)`")
+NO_DASH = ("\u2013", "\u2014")
+
+
+def _readme():
+    return README.read_text(encoding="utf-8")
+
+
+def _design():
+    return DESIGN.read_text(encoding="utf-8")
+
+
+# --- the README words ---------------------------------------------------------------------------------------------
+
+def test_the_paragraph_follows_v1_737_s_and_the_promote_one_follows_it():
+    text = _readme()
+    assert text.count(WORKFLOW_DEADLINE_V1_897) == 1
+    found = paragraphs(text, WORKFLOWS)
+    [at] = [i for i, p in enumerate(found) if p.startswith(EXECUTOR_LEAD_V1_737)]
+    assert found[at + 1] == WORKFLOW_DEADLINE_V1_897
+    assert found[at + 2].startswith(PROMOTE_LEAD)
+    assert len(found) == len(paragraphs(without_v1_897(text), WORKFLOWS)) + 1
+
+
+def test_the_paragraph_says_what_it_states_and_points_to_7():
+    p = WORKFLOW_DEADLINE_V1_897
+    assert CODE.findall(p) == ["Executor.call_workflow(..., deadline_s=S)", ".call", "DESIGN.md"]
+    for words in ("holds one deadline for the whole run", "each step runs its route under it as `.call` runs its own",
+                  "a step the deadline cuts ends the run as a failed step does"):
+        assert p.count(words) == 1, words
+    assert p.endswith(" (`DESIGN.md` 7).") and p.isascii() and "\n" not in p and "v1." not in p
+    assert not any(d in p for d in NO_DASH)
+    assert len(p.encode("utf-8")) == 221 and ADDED_V1_897 == 223
+    # the production section's sentence names `.call`'s deadline; this one the run's, three more mentions in README
+    text = _readme()
+    assert text.lower().count("deadline") == without_v1_897(text).lower().count("deadline") + 3 == 8
+
+
+def test_the_names_are_the_code_s():
+    for method in (Executor.call_workflow, Executor.call):
+        param = inspect.signature(method).parameters["deadline_s"]
+        assert param.kind is inspect.Parameter.KEYWORD_ONLY and param.default is None
+
+
+# --- the section and the rest of README -----------------------------------------------------------------------------
+
+def test_the_section_is_under_its_cap_with_the_room_stated():
+    text = _readme()
+    assert size(text, WORKFLOWS) == SECTION_V1_897 == SECTION_V1_896 + ADDED_V1_897
+    assert size(without_v1_897(text), WORKFLOWS) == SECTION_V1_896
+    assert WORKFLOWS_CAP - size(text, WORKFLOWS) == ROOM_V1_897 and WORKFLOWS_CAP == 9_000
+    assert cap_problems(text, WORKFLOWS_CAP, WORKFLOWS) == []
+
+
+def test_the_readme_less_the_paragraph_is_v1_896_s_and_every_transcript_keeps_its_bytes():
+    text = _readme()
+    assert hashlib.sha256(without_v1_897(text).encode("utf-8")).hexdigest() == README_SHA256_V1_896
+    assert TRANSCRIPT.findall(text) == TRANSCRIPT.findall(without_v1_897(text)) != []
+    assert len(text.encode("utf-8")) - len(without_v1_897(text).encode("utf-8")) == ADDED_V1_897
+
+
+def test_without_v1_897_takes_the_paragraph_once_and_leaves_a_text_without_it():
+    text = _readme()
+    assert without_v1_897(without_v1_897(text)) == without_v1_897(text) != text
+    assert without_v1_897("no such words") == "no such words"
+
+
+# --- what the paragraph says, run through the executor -------------------------------------------------------------
+
+def test_a_run_cut_at_its_later_step_ends_as_a_run_whose_later_step_failed():
+    # cut: extract's f/small answers at 5.0 s, past the 3.0 s deadline, so check starts no entry
+    clock = Clock()
+    executor, provider, _, _, _ = _executor({"f/small": _slow(clock, 5.0, _answer("E")), "f/large": _answer("C")},
+                                            clock=clock)
+    cut = executor.call_workflow(_decision(executor), MESSAGES, deadline_s=3.0)
+    # failed: no deadline, and check's two routes both fail, f/small answering extract alone
+    def small(messages):
+        return _answer("E")(messages) if messages == MESSAGES["extract"] else _fail(messages)
+    executor, failing, _, _, _ = _executor({"f/small": small, "f/large": _fail})
+    failed = executor.call_workflow(_decision(executor), MESSAGES)
+    assert _called(failing) == ["f/small", "f/large", "f/small"]  # extract, then check's route and its fallback
+    for run in (cut, failed):
+        assert isinstance(run.error, AllModelsFailed) and run.failed_step == "check"
+        assert run.routes == PICK and [result.text for result in run.results] == ["E"]
+    assert _called(provider) == ["f/small"]  # the step the deadline cut made no provider call
+    assert cut.error.deadline_cut == ("f/large", "f/small") and failed.error.deadline_cut == ()
+
+
+def test_a_step_runs_its_route_under_the_run_s_deadline_as_call_runs_its_own():
+    # the same script and deadline: a run whose first step's route is cut after its first entry, and `.call` on
+    # that step's task, cut at the same place with the same error
+    clock = Clock()
+    executor, provider, _, _, _ = _executor({"f/small": _slow(clock, 5.0, _fail), "f/large": _answer("C")},
+                                            clock=clock)
+    built = []
+
+    def step_messages(step, results):
+        built.append(step)
+        return MESSAGES[step]
+    run = executor.call_workflow(_decision(executor), step_messages, deadline_s=3.0)
+    assert built == ["extract"] and run.results == () and run.failed_step == "extract"  # no later step runs
+    clock = Clock()
+    executor, called, _, _, _ = _executor({"f/small": _slow(clock, 5.0, _fail), "f/large": _answer("C")},
+                                          clock=clock)
+    try:
+        executor.call("extract", MESSAGES["extract"], deadline_s=3.0)
+    except AllModelsFailed as raised:
+        alone = raised
+    assert str(run.error) == str(alone) == ("all 1 routed models failed for task 'extract'; 1 not tried past the "
+                                           "deadline")
+    assert run.error.deadline_cut == alone.deadline_cut == ("f/large",)
+    assert [(a.model, a.outcome) for a in run.error.attempts] == [(a.model, a.outcome) for a in alone.attempts] == [
+        ("f/small", "error")]
+    assert _called(provider) == _called(called) == ["f/small"]
+
+
+# --- DESIGN and CHANGELOG ---------------------------------------------------------------------------------------------
+
+def test_design_5_2_states_v1_897_after_v1_895_s_bullet():
+    lines = _design().split("\n")
+    [at] = [i for i, line in enumerate(lines) if line.startswith("- v1.897 README workflow deadline (row DOC81; ")]
+    assert lines[at - 1].startswith("- v1.895 README deadline count (row DOC80; ")
+    assert lines[at + 1].startswith("- v1.668 self-consistency minimum (row JUDGE2b, ")
+    five2 = _design().split("\n### 5.2 ", 1)[1].split("\n### 5.3 ", 1)[0]
+    assert five2.count(lines[at]) == 1
+    bullet = lines[at]
+    for words in ("`Executor.call_workflow(..., deadline_s=S)` holds one deadline for the whole run",
+                  "a step the deadline cuts ends the run as a failed step does, as 7 v1.896 states",
+                  "The paragraph is 221 bytes, 223 with its blank line, so the section is 8,741 of its 9,000-byte "
+                  "cap (v1.752), 259 of room.",
+                  "Tests: tests/test_readme_workflow_deadline_v1_897.py."):
+        assert bullet.count(words) == 1, words
+    assert bullet.isascii() and not any(d in bullet for d in NO_DASH)
+
+
+def test_the_changelog_ends_with_v1_897_and_the_status_line_leads_with_it():
+    changelog = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")
+    last = changelog[-1]
+    assert last.startswith("- v1.897 (2026-12-10): docs and tests (5.2, row DOC81). README's `## Route each step of a "
+                           "workflow` says")
+    assert last.count("`.call_workflow(..., deadline_s=S)` holds one deadline for the whole run") == 1
+    assert last.count("The section is 8,741 of its 9,000 bytes") == 1
+    assert last.endswith("; no package module, README transcript or evidence file changes.")
+    assert last.isascii() and len(last.encode("utf-8")) <= 600 and not any(d in last for d in NO_DASH)
+    assert sum(line.startswith("- v1.897 ") for line in changelog) == 1
+    assert changelog[-2].startswith("- v1.896 (2026-12-10): ")
+    status = _design().split("\n")[2]
+    assert status.startswith("Status: v1.897, 2026-12-10 (v1.897, docs and tests: README's workflow section says "
+                             "`.call_workflow` holds one `deadline_s` for the whole run (row DOC81); v1.896, ")
+    assert status.count("; v1.") == 4 and status.isascii() and "(row DEADLINE2)" not in status
+    assert status.endswith("given no `harness` (row DEADLINE3); earlier versions are in CHANGELOG.md)")
