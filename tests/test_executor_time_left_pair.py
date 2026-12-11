@@ -489,7 +489,7 @@ def test_the_changelog_holds_v1_900_before_v1_901_and_its_clause_comes_fourth():
     # named test_the_changelog_ends_with_v1_900_and_the_status_line_leads_with_it until v1.901 (row DEADLINE7),
     # whose line follows it and whose clause leads
     changelog = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")
-    last = changelog[-4]  # from v1.902 (row DOC83)
+    last = changelog[-4]  # from v1.903 (row DOC49)
     assert last.startswith("- v1.900 (2026-12-10): spec, code, docs and tests (7, 5.2, row DEADLINE6b). On a "
                            "`.call_pair` with a deadline each harness call takes its time left")
     assert last.endswith(" README's package line says `about 13,000 lines` (5.2 v1.850).")

@@ -217,7 +217,7 @@ def test_the_changelog_holds_v1_898_before_v1_899_and_its_clause_left_the_status
     # named test_the_changelog_ends_with_v1_898_and_the_status_line_leads_with_it until v1.899 (row DEADLINE6),
     # whose line follows it and whose clause leads
     changelog = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")
-    last = changelog[-6]  # from v1.902 (row DOC83)
+    last = changelog[-6]  # from v1.903 (row DOC49)
     assert last.startswith("- v1.898 (2026-12-10): docs and tests (5.2, row DOC82). README's sentence on a whole-call "
                            "`deadline_s` in `## Running it in production` names `.call_delegated` with no `harness` "
                            "beside `Executor.call`")

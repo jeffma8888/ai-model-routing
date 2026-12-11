@@ -346,7 +346,7 @@ def test_the_changelog_holds_v1_896_before_v1_897_and_its_clause_left_the_status
     # named test_the_changelog_ends_with_v1_896_and_the_status_line_leads_with_it until v1.897 (row DOC81),
     # whose line follows it and whose clause leads
     changelog = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")
-    last = changelog[-8]  # from v1.902 (row DOC83)
+    last = changelog[-8]  # from v1.903 (row DOC49)
     assert last.startswith("- v1.896 (2026-12-10): spec, code and tests (7, 8.1, row DEADLINE5). `.call_workflow` "
                            "takes a keyword-only `deadline_s`, checked as `.call`'s is and read once at the run's "
                            "start")

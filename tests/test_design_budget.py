@@ -2430,13 +2430,17 @@ OLD_PLACE_3 = "12" + ".3"
 # (its label or a phrase only it holds), or that word, then the old place. Built from parts, so this file holds none.
 # The Reading the numbers bullet stays 12.3's, and so do the empty-split rule itself (12.6 cites
 # `12.3's empty-split rule`) and the v1.263 registry rule (two research tests cite `12.3's registry` beside the
-# one-ulp case), so none of those forms is stale.
-READING_WORDS = ("Granularity", "deliberately strict", "Reading them", "v1.134 code", "one-token task", "passed as 1",
-                 "raised `TypeError`", "never checked for a repeat")
-READING_STALE = re.compile(r"(?<![\d.])" + re.escape(OLD_PLACE_3) + r"(?![\d])[^\n]{0,60}?(?:"
-                           + "|".join(re.escape(w) for w in READING_WORDS) + r")|(?:"
-                           + "|".join(re.escape(w) for w in READING_WORDS) + r")[^\n]{0,60}?(?<![\d.])"
-                           + re.escape(OLD_PLACE_3) + r"(?![\d])")
+# one-ulp case), so none of those forms is stale. From row T140 (review iter-829 should-fix 1) the words also hold
+# `v1.134` bare, `looser Wilson bound`, `before it` and `rule is strict`, and the lower-case granularity forms name the
+# bullet or the note, since a bare lower-case `granularity` would match this file's docstring and the v1.903 CHANGELOG
+# words, which name the move; a word ending in a digit must not run on into a longer number (`v1.134` is not `v1.1340`).
+READING_WORDS = ("Granularity", "granularity bullet", "granularity note", "deliberately strict", "rule is strict",
+                 "Reading them", "v1.134", "one-token task", "passed as 1", "raised `TypeError`",
+                 "never checked for a repeat", "looser Wilson bound", "before it")
+READING_ALTERNATIVES = "|".join(re.escape(w) + (r"(?!\d)" if w[-1].isdigit() else "") for w in READING_WORDS)
+READING_STALE = re.compile(r"(?<![\d.])" + re.escape(OLD_PLACE_3) + r"(?![\d])[^\n]{0,60}?(?:" + READING_ALTERNATIVES
+                           + r")|(?:" + READING_ALTERNATIVES + r")[^\n]{0,60}?(?<![\d.])" + re.escape(OLD_PLACE_3)
+                           + r"(?![\d])")
 
 
 def test_12_37_holds_12_3_s_reasons_readings_and_history_word_for_word_and_12_3_a_pointer():
@@ -2472,6 +2476,10 @@ def test_12_37_holds_12_3_s_reasons_readings_and_history_word_for_word_and_12_3_
     assert [body.index(parent) for parent in READING_PARENTS] == [1, 6, 8, 12]
     assert (whole["- The empty-split rule is deliberately strict: "], whole["- Granularity: in `summary`, "],
             whole["  - Reading them: a slice is calibrated on its own items only, "]) == (5, 11, 13)
+    # and each clause by its index (row T140, review iter-829 nit 3): the three v1.261 ones under Checks in their 12.3
+    # order, the registry one under `routed` and the two v1.134 ones under v1.135, so a swap between parents fails
+    assert tuple(body.index("  - " + label + clause) for _, clause, label in READING_CLAUSES) == (2, 3, 4, 9, 10)
+    assert body.index("  - " + registry[0]) == 7
     # 12.3 keeps the rules, one pointer in the empty-split bullet's place, and its Reading the numbers bullet.
     assert contract.count(READING_POINTER) == 1
     checks = [line for line in contract if line.startswith("- Checked before any work, each a `ValueError`: ")]
@@ -2506,14 +2514,26 @@ def test_no_file_names_a_moved_item_by_its_old_place():
 def test_the_reading_stale_form_catches_an_old_reference_and_no_kept_one():
     for old in (OLD_PLACE_3 + " (Granularity) names it", "DESIGN " + OLD_PLACE_3 + ', "Reading them"',
                 "the rule " + OLD_PLACE_3 + " says is deliberately strict", "the " + OLD_PLACE_3 + " v1.134 code",
-                "Granularity, as in " + OLD_PLACE_3, "priced for a one-token task (" + OLD_PLACE_3 + " v1.263)"):
+                "Granularity, as in " + OLD_PLACE_3, "priced for a one-token task (" + OLD_PLACE_3 + " v1.263)",
+                # the five forms review iter-829 probed, which the v1.903 words missed (row T140)
+                OLD_PLACE_3 + "'s granularity bullet",
+                OLD_PLACE_3 + " (v1.135: every cell is the v1.134 one bit for bit)",
+                OLD_PLACE_3 + "'s note that a small slice gets a looser Wilson bound",
+                OLD_PLACE_3 + " explains why the empty-split rule is strict",
+                OLD_PLACE_3 + " (v1.263; before it each model was priced per token)",
+                "the granularity note of " + OLD_PLACE_3, "the v1.134 sums, as " + OLD_PLACE_3 + " had them"):
         assert READING_STALE.search(old), old
     for kept in ('(DESIGN ' + OLD_PLACE_3 + ', "Reading the numbers")', "so in practice " + OLD_PLACE_3
                  + "'s empty-split rule does not trip", "the re-split correlation that " + OLD_PLACE_3
                  + " (Reading the numbers) names", READING_HEADING, READING_POINTER,
                  "Granularity: in `summary` (" + OLD_PLACE_3 + "7)", "the 1" + OLD_PLACE_3 + " Granularity",
                  # the two fallback scripts' tests cite the registry rule, which stays, beside the case it fixed
-                 "the script rebuilds a cell's router over " + OLD_PLACE_3 + "'s registry, so of two means one ulp"):
+                 "the script rebuilds a cell's router over " + OLD_PLACE_3 + "'s registry, so of two means one ulp",
+                 # this file's docstring names the move in lower case, DESIGN 12 cites 12.3 beside a strict xfail,
+                 # and a longer version number is not v1.134 (row T140)
+                 OLD_PLACE_3 + "'s empty-split, granularity and slice-reading bullets",
+                 "(12.1, " + OLD_PLACE_3 + ", 12.4), written under strict xfail with guards",
+                 "the v1.1340 code, as " + OLD_PLACE_3 + " had it"):
         assert not READING_STALE.search(kept), kept
 
 
