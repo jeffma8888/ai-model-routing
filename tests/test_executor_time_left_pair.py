@@ -8,7 +8,10 @@ that is not finite passes no keyword. Without a deadline no signature is read an
 fixture is DEL1a's (tests/test_select_pair.py), whose cost-effective route is r/strong+l/cheap, r/strong+l/mid and
 r/good+l/dear; with a ticking clock the call's read is 0, and each pair's are its deadline read, its start read and
 its latency read. Committed ahead of the code (v1.900 red commit): on v1.899 a pair call passes no time left, so every
-test that reads one, or a harness call not made, fails, and so does the docstring test.
+test that reads one, or a harness call not made, fails, and so does the docstring test. From row T139 (review
+iter-825 should-fix 3, tests only) the file also holds, under a `RateLimiter` with each side's rpm and tpm set, that
+a pair reached with no time left keeps its reservation of both sides, as one whose harness raised `ProviderError`
+keeps it (7 v1.900's Stated limits), and that a next call meets it; those tests pass from v1.900.
 """
 
 import inspect
@@ -19,7 +22,8 @@ from pathlib import Path
 
 import pytest
 
-from model_routing import (AllModelsFailed, Budget, BudgetLedger, Executor, FakeProvider, Monitor, ProviderError)
+from model_routing import (AllModelsFailed, Budget, BudgetLedger, Executor, FakeProvider, Monitor, ProviderError,
+                           RateLimiter)
 from model_routing import executor as executor_module
 from test_call_delegated_pair import BRIEF, decide as pair_decide, executor as pair_executor
 from test_call_pair import FIRST, MESSAGES, SIDES, TS, harness
@@ -108,10 +112,10 @@ class Unreadable:
         return _answer(root, leaf, self.script)
 
 
-def _executor(clock, ledger=None):
+def _executor(clock, ledger=None, limiter=None):
     ids, monitor = itertools.count(), Monitor()
     ex = Executor(router(), FakeProvider({}), monitor=monitor, clock=clock, now=lambda: TS,
-                  id_factory=lambda: f"call-{next(ids)}", ledger=ledger)
+                  id_factory=lambda: f"call-{next(ids)}", ledger=ledger, rate_limiter=limiter)
     return ex, monitor
 
 
@@ -272,6 +276,86 @@ def test_a_clock_that_reads_plus_inf_at_the_start_read_leaves_minus_inf():
     with pytest.raises(AllModelsFailed) as raised:
         ex.call_pair("t", ROOTS, LEAVES, MESSAGES, keyword_only(got), deadline_s=2.0)
     assert got == [] and raised.value.deadline_cut == (SECOND, THIRD)
+
+
+# --- no time left under a rate limiter (row T139, review iter-825 should-fix 3) ------------------------------------
+
+# each side at the task's expected sizes, 1,000 input and 200 output tokens, the sizes the pair's hold and its
+# reservation of both sides read (v1.799, v1.816)
+SIDE = 1000 + 200
+ONE = {"requests": 1, "tokens": SIDE, "batch_requests": 0, "batch_tokens": 0}
+NOTHING = {"requests": 0, "tokens": 0, "batch_requests": 0, "batch_tokens": 0}
+# each side's rpm and tpm set, one of them with room for a single side reservation and the other for ten
+TIGHT = {"rpm_limit": {"rpm_limit": 1, "tpm_limit": 10 * SIDE}, "tpm_limit": {"rpm_limit": 10, "tpm_limit": SIDE}}
+FIRST_RUNS = {"not-called": lambda: keyword_only([]), "raised": lambda: harness([], OUTAGE)}
+
+
+def _limiter(limit):
+    # its own clock stays at 0, so no window prunes and no reservation reads the executor's clock
+    return RateLimiter({model: dict(TIGHT[limit]) for model in ROOTS + LEAVES}, clock=lambda: 0.0)
+
+
+def _move(entry, model, limit):
+    return {"entry": entry, "model": model, "limit": limit, "batch": False}
+
+
+@pytest.mark.parametrize("limit", ["rpm_limit", "tpm_limit"])
+def test_a_pair_reached_with_no_time_left_keeps_both_sides_reserved_as_one_whose_harness_raised(limit):
+    # each run: read 0 the call's; 1 the first pair's deadline read (elapsed 1.0, under 2), then its reservation of
+    # r/strong and l/cheap at SIDE each, then 2 its start read. Not called (2 - 2 = 0 left): no latency read, so 3 is
+    # the second pair's deadline read (elapsed 3.0), cutting it and the third. Called, raising ProviderError: 3 its
+    # latency read and 4 the second pair's deadline read (elapsed 4.0), cutting the same two
+    out = []
+    for name, reads, error in (("not-called", 4, NONE_LEFT), ("raised", 5, "ProviderError: outage")):
+        limiter, clock = _limiter(limit), Ticking()
+        ex, monitor = _executor(clock, limiter=limiter)
+        with pytest.raises(AllModelsFailed) as raised:
+            ex.call_pair("t", ROOTS, LEAVES, MESSAGES, FIRST_RUNS[name](), deadline_s=2)
+        [attempt] = raised.value.attempts
+        assert (attempt.model, attempt.outcome, attempt.error) == (FIRST, "error", error)
+        assert raised.value.deadline_cut == (SECOND, THIRD) and clock.reads == reads
+        assert all("throttled" not in record for record in monitor.records)  # nothing refused
+        out.append({model: limiter.counts(model) for model in ROOTS + LEAVES})
+    not_called, raised_one = out
+    # the cut pairs reserve nothing, so r/strong and l/cheap hold one request and SIDE tokens each, every other
+    # side none
+    assert raised_one == {**{model: NOTHING for model in ROOTS + LEAVES}, "r/strong": ONE, "l/cheap": ONE}
+    assert not_called == raised_one
+
+
+@pytest.mark.parametrize("first", ["not-called", "raised"])
+@pytest.mark.parametrize("limit", ["rpm_limit", "tpm_limit"])
+def test_a_next_call_meets_the_kept_reservation(limit, first):
+    # by rpm 1 r/strong's second request is refused (1 + 1 > 1); by tpm 1,200 its second SIDE (1,200 + 1,200 >
+    # 1,200), its rpm of 10 leaving room. So a next call with no deadline is refused on r/strong, its first side, at
+    # the two pairs that need it, and the third, r/good+l/dear, is admitted and answers
+    limiter = _limiter(limit)
+    ex, _ = _executor(Ticking(), limiter=limiter)
+    with pytest.raises(AllModelsFailed):
+        ex.call_pair("t", ROOTS, LEAVES, MESSAGES, FIRST_RUNS[first](), deadline_s=2)
+    ex, monitor = _executor(Ticking(), limiter=limiter)
+    got = []
+    result = ex.call_pair("t", ROOTS, LEAVES, MESSAGES, keyword_only(got))
+    assert result.model == THIRD and [a.model for a in result.attempts] == [THIRD] and got == [(THIRD, ABSENT)]
+    [record] = monitor.records
+    assert record["throttled"] is True
+    assert record["throttle_moves"] == [_move(FIRST, "r/strong", limit), _move(SECOND, "r/strong", limit)]
+    # a refused pair counts nothing (v1.816): the first call's two sides still hold ONE, the admitted pair ONE
+    assert [limiter.counts(m) for m in ("r/strong", "l/cheap", "l/mid", "r/good", "l/dear")] == [ONE, ONE, NOTHING,
+                                                                                               ONE, ONE]
+
+
+def test_under_harness_reserves_a_pair_reached_with_no_time_left_counts_nothing():
+    # the pair reserves no side when its harness reserves its own (v1.818), and none left makes no reserve handle
+    limiter = _limiter("rpm_limit")
+    ex, _ = _executor(Ticking(), limiter=limiter)
+
+    def run(root, leaf, messages, reserve, *, time_left_s=ABSENT):
+        raise AssertionError("a harness reached with no time left is not called")
+    with pytest.raises(AllModelsFailed) as raised:
+        ex.call_pair("t", ROOTS, LEAVES, MESSAGES, run, harness_reserves=True, deadline_s=2)
+    assert raised.value.attempts[0].error == NONE_LEFT and raised.value.deadline_cut == (SECOND, THIRD)
+    assert {model: limiter.counts(model) for model in ROOTS + LEAVES} == {model: NOTHING for model in ROOTS + LEAVES}
 
 
 # --- a time left that is not finite ----------------------------------------------------------------------------------
