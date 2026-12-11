@@ -29,6 +29,8 @@ from test_select_pair import router
 ROOT = Path(__file__).resolve().parents[1]
 DESIGN = ROOT / "DESIGN.md"
 CHANGELOG = ROOT / "CHANGELOG.md"
+# from v1.904 (row DEADLINE8)
+S904 = "; from v1.904 a shadow run on the caller's thread passes it, v1.904; pointer added at v1.904, row DEADLINE8"
 NO_DASH = ("\u2013", "\u2014")
 SECOND, THIRD = "r/strong+l/mid", "r/good+l/dear"
 ROUTE = (FIRST, SECOND, THIRD)
@@ -276,10 +278,13 @@ def _seven():
     return text[text.index("## 7. Execution with fallback"):text.index("## 8. Monitoring")].rstrip("\n").split("\n")
 
 
-def test_design_7_states_v1_901_last_in_the_section():
+def test_design_7_holds_v1_901_before_v1_904_s():
+    # named test_design_7_states_v1_901_last_in_the_section until v1.904 (row DEADLINE8), whose bullet and two
+    # sub-bullets follow it
     lines = _seven()
-    bullet, limits, tests = lines[-3:]
-    assert lines[-4].startswith("  - Tests (tests/test_executor_time_left_pair.py): ")
+    bullet, limits, tests = lines[-6:-3]  # from v1.904 (row DEADLINE8)
+    assert lines[-3].startswith("- v1.904 a deadline for an inline shadow ")  # from v1.904 (row DEADLINE8)
+    assert lines[-7].startswith("  - Tests (tests/test_executor_time_left_pair.py): ")
     assert bullet.startswith("- v1.901 a deadline for a hand-off given a harness (row DEADLINE7; v1.685, v1.818, "
                              "v1.893, v1.899 and v1.900): ")
     for words in ("From v1.901 a `deadline_s` beside a `harness` is checked as at v1.893",
@@ -311,7 +316,7 @@ def test_thirteen_statements_of_5_2_7_and_8_1_point_to_v1_901():
                   "row DEADLINE6; from v1.901 a cut hand-off given a `harness` writes one, v1.901" + POINTER
                   + "), and an",
                   "row DEADLINE6b; from v1.901 a hand-off given a `harness` passes it as `.call_pair` does, v1.901"
-                  + POINTER + "). The docstring of `.call` says so.",
+                  + POINTER + S904 + "). The docstring of `.call` says so.",  # from v1.904 (row DEADLINE8)
                   "before any clock read or ID (from v1.901 the hand-off runs its pairs under it, v1.901" + POINTER
                   + ").",
                   "row DEADLINE6b; from v1.901 a hand-off given a `harness` takes one as `.call_pair` does, v1.901"
@@ -330,26 +335,28 @@ def test_thirteen_statements_of_5_2_7_and_8_1_point_to_v1_901():
         assert text.count(words) == 1, words
 
 
-def test_the_changelog_holds_v1_901_before_v1_902_and_its_clause_comes_third():
+def test_the_changelog_holds_v1_901_before_v1_902_and_its_clause_comes_fourth():
+    # named ..._and_its_clause_comes_third until v1.904 (row DEADLINE8), whose clause leads
     # named ..._and_its_clause_comes_second until v1.903 (row DOC49), whose clause leads
     # named test_the_changelog_ends_with_v1_901_and_the_status_line_leads_with_it until v1.902 (row DOC83),
     # whose line follows it and whose clause leads
     changelog = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")
-    last = changelog[-3]  # from v1.903 (row DOC49)
+    last = changelog[-4]  # from v1.903 (row DOC49)
     assert last.startswith("- v1.901 (2026-12-10): spec, code and tests (7, 8.1, 5.2, row DEADLINE7). A hand-off given "
                            "a `harness` takes `deadline_s`, no longer refused (v1.893): ")
     assert last.endswith(" Without a deadline nothing changes, and README's `(refused beside one)` waits for row DOC83.")
     assert last.isascii() and len(last.encode("utf-8")) <= 600 and not any(d in last for d in NO_DASH)
     assert sum(line.startswith("- v1.901 ") for line in changelog) == 1
-    assert changelog[-4].startswith("- v1.900 (2026-12-10): ")
-    assert changelog[-2].startswith("- v1.902 (2026-12-11): ")  # from v1.902 (row DOC83)
-    assert changelog[-1].startswith("- v1.903 (2026-12-11): ")  # from v1.903 (row DOC49)
+    assert changelog[-5].startswith("- v1.900 (2026-12-10): ")
+    assert changelog[-3].startswith("- v1.902 (2026-12-11): ")  # from v1.902 (row DOC83)
+    assert changelog[-2].startswith("- v1.903 (2026-12-11): ")  # from v1.903 (row DOC49)
     status = DESIGN.read_text(encoding="utf-8").splitlines()[2]
-    assert status.startswith("Status: v1.903, 2026-12-11 (v1.903, ")  # from v1.903 (row DOC49), whose clause leads
-    assert status.count("(row DOC49); v1.902, docs and tests: ") == 1  # v1.902's second
+    assert status.startswith("Status: v1.904, 2026-12-11 (v1.904, ")  # from v1.904 (row DEADLINE8), whose clause leads
+    assert status.count("(row DEADLINE8); v1.903, docs and tests: ") == 1  # v1.903's second
+    assert status.count("(row DOC49); v1.902, docs and tests: ") == 1  # v1.902's third
     assert status.count("(row DOC83); v1.901, spec, code and tests: a hand-off given a `harness` takes "
                         "`deadline_s`, running its pairs under it as `.call_pair` does (row DEADLINE7); v1.900, ") == 1
     assert "; v1.896, " not in status and "(row DEADLINE5)" not in status
     assert "; v1.897, " not in status and "(row DOC81)" not in status  # from v1.902 (row DOC83)
-    assert status.endswith("(row DEADLINE6); earlier versions are in CHANGELOG.md)") and status.isascii()  # from v1.903 (row DOC49)
+    assert status.endswith("(row DEADLINE6b); earlier versions are in CHANGELOG.md)") and status.isascii()  # from v1.904 (row DEADLINE8)
     assert status.count("; v1.") == 4
