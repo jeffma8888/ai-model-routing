@@ -218,10 +218,13 @@ def _seven():
     return text[text.index("## 7. Execution with fallback"):text.index("## 8. Monitoring")].rstrip("\n").split("\n")
 
 
-def test_design_7_states_v1_899_last_in_the_section():
+def test_design_7_holds_v1_899_before_v1_900_s():
+    # named test_design_7_states_v1_899_last_in_the_section until v1.900 (row DEADLINE6b), whose bullet and two
+    # sub-bullets follow it
     lines = _seven()
-    bullet, limits, tests = lines[-3:]
-    assert lines[-4].startswith("  - Tests (tests/test_executor_deadline_workflow.py): ")
+    bullet, limits, tests = lines[-6:-3]  # from v1.900 (row DEADLINE6b)
+    assert lines[-7].startswith("  - Tests (tests/test_executor_deadline_workflow.py): ")
+    assert lines[-3].startswith("- v1.900 the time left reaches a harness ")  # from v1.900 (row DEADLINE6b)
     assert bullet.startswith("- v1.899 a deadline for a pair call (row DEADLINE6, part DEADLINE6a; v1.876 to v1.878, "
                              "v1.893 and v1.896): ")
     for words in ("`.call_pair` gains a last keyword-only parameter, `deadline_s=None`, after `harness_reserves`",
@@ -231,7 +234,11 @@ def test_design_7_states_v1_899_last_in_the_section():
                   "whose message, only after a cut, ends `; N not tried past the deadline`"):
         assert bullet.count(words) == 1, words
     assert limits.startswith("  - Stated limits: the deadline stops no pair once started: ")
-    for words in ("passes a harness no time left in this version (row DEADLINE6b)",
+    # from v1.900 (row DEADLINE6b) its time-left statement and its reason gain v1.900's pointer
+    for words in ("passes a harness no time left in this version (row DEADLINE6b; from v1.900 it passes one whose "
+                  "signature takes `time_left_s` the time left, v1.900; pointer added at v1.900, row DEADLINE6b), so a harness",
+                  "a change to that contract, row DEADLINE6b's (from v1.900 a keyword those arguments leave free, "
+                  "v1.900; pointer added at v1.900, row DEADLINE6b).",
                   "A hand-off given a `harness` still refuses a deadline (v1.893)", "until row DEADLINE7",
                   "keeps its v1.898 bytes and count"):
         assert limits.count(words) == 1, words
@@ -248,7 +255,8 @@ def test_seven_statements_of_7_and_8_1_point_to_v1_899():
                   "row DEADLINE5; from v1.899 a cut `.call_pair` call writes one, v1.899; pointer added at v1.899, "
                   "row DEADLINE6), and an exception the monitor raises",
                   "row DEADLINE5; from v1.899 `.call_pair` takes one but passes none, v1.899; pointer added at "
-                  "v1.899, row DEADLINE6). The docstring of `.call` says so.",
+                  "v1.899, row DEADLINE6; from v1.900 it passes a harness that takes it the time left, v1.900"
+                  "; pointer added at v1.900, row DEADLINE6b). The docstring of `.call` says so.",  # from v1.900 (row DEADLINE6b)
                   "still take no deadline (v1.893; from v1.899 `.call_pair` takes one, v1.899; pointer added at "
                   "v1.899, row DEADLINE6). Why one deadline",
                   "row DEADLINE5; from v1.899 also by a `.call_pair` call, 7 v1.899; pointer added at v1.899, row "
@@ -256,17 +264,22 @@ def test_seven_statements_of_7_and_8_1_point_to_v1_899():
         assert text.count(words) == 1, words
 
 
-def test_the_changelog_ends_with_v1_899_and_the_status_line_leads_with_it():
+def test_the_changelog_holds_v1_899_before_v1_900_and_its_clause_comes_second():
+    # named test_the_changelog_ends_with_v1_899_and_the_status_line_leads_with_it until v1.900 (row DEADLINE6b),
+    # whose line follows it and whose clause leads
     changelog = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")
-    last = changelog[-1]
+    last = changelog[-2]  # from v1.900 (row DEADLINE6b)
     assert last.startswith("- v1.899 (2026-12-10): spec, code and tests (7, 8.1, row DEADLINE6). `.call_pair` takes a "
                            "keyword-only `deadline_s`")
     assert last.count("It passes a harness no time left (row DEADLINE6b)") == 1
     assert last.isascii() and len(last.encode("utf-8")) <= 600 and not any(d in last for d in NO_DASH)
     assert sum(line.startswith("- v1.899 ") for line in changelog) == 1
-    assert changelog[-2].startswith("- v1.898 (2026-12-10): ")
+    assert changelog[-3].startswith("- v1.898 (2026-12-10): ")
+    assert changelog[-1].startswith("- v1.900 (2026-12-10): ")  # from v1.900 (row DEADLINE6b)
     status = DESIGN.read_text(encoding="utf-8").splitlines()[2]
-    assert status.startswith("Status: v1.899, 2026-12-10 (v1.899, spec, code and tests: `.call_pair` takes one "
-                             "whole-call `deadline_s` across its pairs (row DEADLINE6); v1.898, ")
+    assert status.startswith("Status: v1.900, 2026-12-10 (v1.900, ")  # from v1.900 (row DEADLINE6b), whose clause leads
+    assert status.count("(row DEADLINE6b); v1.899, spec, code and tests: `.call_pair` takes one whole-call "
+                        "`deadline_s` across its pairs (row DEADLINE6); v1.898, ") == 1
+    assert "; v1.895, " not in status and "(row DOC80)" not in status  # from v1.900 (row DEADLINE6b)
     assert "; v1.894, " not in status and "(row DEADLINE4)" not in status
-    assert status.endswith("(row DOC80); earlier versions are in CHANGELOG.md)")
+    assert status.endswith("(row DEADLINE5); earlier versions are in CHANGELOG.md)")  # from v1.900 (row DEADLINE6b)

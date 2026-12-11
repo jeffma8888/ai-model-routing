@@ -1833,7 +1833,7 @@ def test_the_changelog_holds_v1_827_and_its_clause_left_the_status_line():
     # one further from the end from v1.841 (row T109), whose CHANGELOG line ends the file
     # one further from the end from v1.842 (row CI40), whose CHANGELOG line ends the file
     # one further from the end from v1.843 (row T110), whose CHANGELOG line ends the file
-    last = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")[-73]
+    last = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")[-74]
     assert last.startswith("- v1.827 (2026-12-06): docs and tests (12, 12.7, 12.13, 12.33, row DOC69a, review iter-729 "
                            "nit 2). ")
     assert ("DESIGN 12.7's rate-limit and rate-limit table bullets (v1.822 to v1.826) move word for word to 12.33, a "
@@ -1853,11 +1853,11 @@ def test_the_changelog_holds_v1_827_and_its_clause_left_the_status_line():
     assert last.endswith(" No package module, results file, README byte or workflow changes.")
     assert len(last.encode("utf-8")) <= 600 and last.isascii()
     status = next(x for x in DESIGN.read_text(encoding="utf-8").split("\n") if x.startswith("Status: "))
-    assert status.startswith("Status: v1.899, 2026-12-10 (v1.899, ")
+    assert status.startswith("Status: v1.900, 2026-12-10 (v1.900, ")
     # from v1.832 (row E28d), whose clause led the line, v1.827's has left it and v1.828's ended it; the oldest
     # clause kept ends it (v1.891's at v1.895, row T134)
     assert "; v1.827, " not in status and "two RouterBench rate-limit bullets move word for word" not in status
-    assert status.endswith("(row DOC80); earlier versions are in CHANGELOG.md)")
+    assert status.endswith("(row DEADLINE5); earlier versions are in CHANGELOG.md)")
     assert status.count("; v1.") == 4 and "; v1.822, " not in status and "; v1.826, " not in status
 
 
@@ -2025,7 +2025,7 @@ def test_the_changelog_holds_v1_828_and_its_clause_left_the_status_line():
     # one further from the end from v1.841 (row T109), whose CHANGELOG line ends the file
     # one further from the end from v1.842 (row CI40), whose CHANGELOG line ends the file
     # one further from the end from v1.843 (row T110), whose CHANGELOG line ends the file
-    last = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")[-72]
+    last = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")[-73]
     assert last.startswith("- v1.828 (2026-12-06): docs and tests (12, 12.13, 12.34, row DOC69b, review iter-729 "
                            "nit 2). ")
     assert ("DESIGN 12.13's repeated-line bullet (v1.215 to v1.827) moves to 12.34, a workflow subsection with 12.13's "
@@ -2035,7 +2035,7 @@ def test_the_changelog_holds_v1_828_and_its_clause_left_the_status_line():
     assert last.endswith(" No package module, results file or README byte changes.")
     assert len(last.encode("utf-8")) <= 600 and last.isascii()
     status = next(x for x in DESIGN.read_text(encoding="utf-8").split("\n") if x.startswith("Status: "))
-    assert status.startswith("Status: v1.899, 2026-12-10 (v1.899, ")
+    assert status.startswith("Status: v1.900, 2026-12-10 (v1.900, ")
     # from v1.833 (row CI39), whose clause pushed v1.828's off the line, v1.829's ended it; from v1.834 (row T104),
     # whose clause pushed v1.829's off, v1.830's ended it; from v1.835 (row T105), whose clause pushed v1.830's off,
     # v1.831's ended it; from v1.836 (row HEALTH1a), whose clause pushed v1.831's off, v1.832's ended it; from v1.837
@@ -2072,9 +2072,9 @@ def test_the_changelog_holds_v1_828_and_its_clause_left_the_status_line():
     # from v1.872 (row DOC76), whose clause pushed v1.867's off, v1.868's ends it
     # from v1.873 (row BUDGET7a), whose clause pushed v1.868's off, v1.869's ends it
     # from v1.874 (row T126), whose clause pushed v1.869's off, v1.870's ends it
-    # from v1.899 (row DEADLINE6), whose clause pushed v1.894's off, v1.895's ends it
-    assert status.endswith("says `report(..., deadline_cut=True)` counts the deadline records "
-                           "(row DOC80); earlier versions are in CHANGELOG.md)")
+    # from v1.900 (row DEADLINE6b), whose clause pushed v1.895's off, v1.896's ends it
+    assert status.endswith("takes one whole-call `deadline_s` across its steps "
+                           "(row DEADLINE5); earlier versions are in CHANGELOG.md)")
     assert status.count("; v1.") == 4 and "; v1.823, " not in status
 
 
@@ -2196,7 +2196,7 @@ def test_the_changelog_holds_v1_829_and_its_clause_left_the_status_line():
     # one further from the end from v1.841 (row T109), whose CHANGELOG line ends the file
     # one further from the end from v1.842 (row CI40), whose CHANGELOG line ends the file
     # one further from the end from v1.843 (row T110), whose CHANGELOG line ends the file
-    last = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")[-71]
+    last = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")[-72]
     assert last.startswith("- v1.829 (2026-12-06): docs and tests (12, 12.8, 12.35, row DOC69c, review iter-729 "
                            "nit 2). ")
     assert ("DESIGN 12.8's Results at a glance bullet (v1.23 to v1.828) moves word for word to 12.35, a README evidence "
@@ -2210,12 +2210,12 @@ def test_the_changelog_holds_v1_829_and_its_clause_left_the_status_line():
     assert last.endswith(" No package module, results file or README byte changes.")
     assert len(last.encode("utf-8")) <= 600 and last.isascii()
     status = next(x for x in text.split("\n") if x.startswith("Status: "))
-    assert status.startswith("Status: v1.899, 2026-12-10 (v1.899, ")
+    assert status.startswith("Status: v1.900, 2026-12-10 (v1.900, ")
     # from v1.833 (row CI39), whose clause pushed v1.828's off the line, v1.829's clause ended it; from v1.834 (row
     # T104), whose clause pushed v1.829's off, v1.830's ended it; the oldest clause kept ends it (v1.891's at
     # v1.895, row T134)
     assert "; v1.829, " not in status and "12.8 has room (row DOC69c)" not in status
-    assert status.endswith("(row DOC80); earlier versions are in CHANGELOG.md)")
+    assert status.endswith("(row DEADLINE5); earlier versions are in CHANGELOG.md)")
     assert status.count("; v1.") == 4 and "; v1.824, " not in status and "; v1.828, " not in status
 
 
@@ -2331,7 +2331,7 @@ def test_the_changelog_holds_v1_866_and_its_clause_left_the_status_line():
     # follows it and whose clause leads, then ..._comes_second_in_the_status_line until v1.870 (row DOC73), whose
     # clause pushed v1.865's off, so this one ended the line
     changelog = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")
-    last = changelog[-34]
+    last = changelog[-35]
     assert last.startswith("- v1.866 (2026-12-08): tests (12.33, 12.36, row T125, review iter-773 should-fix 1 and "
                            "nits 1 to 3). ")
     for words in ("tests/test_design_budget.py's outage stale-form scan names 12.33 then v1.863 or v1.864 alone, which "
@@ -2345,14 +2345,14 @@ def test_the_changelog_holds_v1_866_and_its_clause_left_the_status_line():
     assert last.isascii() and len(last.encode("utf-8")) <= 600
     assert sum(line.startswith("- v1.866 ") for line in changelog) == 1
     status = next(line for line in DESIGN.read_text(encoding="utf-8").splitlines() if line.startswith("Status: "))
-    assert status.startswith("Status: v1.899, 2026-12-10 (v1.899, ")
+    assert status.startswith("Status: v1.900, 2026-12-10 (v1.900, ")
     assert "; v1.866, " not in status and "(row T125)" not in status  # from v1.871 (row HEALTH2)
     assert "; v1.865, " not in status  # from v1.870 (row DOC73)
     # v1.866's clause pushed v1.861's off, and v1.867's (row E30b) v1.862's, so v1.863's then ended the line; the
     # oldest clause kept ends it (v1.891's at v1.895, row T134)
     assert status.count("; v1.") == 4 and "; v1.861, " not in status and "; v1.862, " not in status
     assert status.isascii()
-    assert status.endswith(" (row DOC80); earlier versions are in CHANGELOG.md)")
+    assert status.endswith(" (row DEADLINE5); earlier versions are in CHANGELOG.md)")
 
 
 def test_the_changelog_holds_v1_865_and_its_clause_left_the_status_line():
@@ -2361,7 +2361,7 @@ def test_the_changelog_holds_v1_865_and_its_clause_left_the_status_line():
     # named test_the_changelog_ends_with_v1_865_and_the_status_line_leads_with_it until v1.866 (row T125), whose line
     # follows it and whose clause leads, then ..._comes_second_in_the_status_line until v1.867 (row E30b)
     changelog = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")
-    last = changelog[-35]
+    last = changelog[-36]
     assert last.startswith("- v1.865 (2026-12-08): docs and tests (12, 12.33, 12.36, row DOC75). ")
     for words in ("DESIGN 12.33's outage-replay bullet (v1.863 and v1.864) moves word for word to 12.36, a routing "
                   "results subsection with 12.33's cap, which raises the `## 12.` total by 15,000 to 565,000,",
@@ -2372,7 +2372,7 @@ def test_the_changelog_holds_v1_865_and_its_clause_left_the_status_line():
     assert last.isascii() and len(last.encode("utf-8")) <= 600
     assert sum(line.startswith("- v1.865 ") for line in changelog) == 1
     status = next(line for line in DESIGN.read_text(encoding="utf-8").splitlines() if line.startswith("Status: "))
-    assert status.startswith("Status: v1.899, 2026-12-10 (v1.899, ")
+    assert status.startswith("Status: v1.900, 2026-12-10 (v1.900, ")
     assert "; v1.865, " not in status and "so the outage table and reading have room (row DOC75)" not in status
     assert "; v1.864, " not in status  # from v1.869 (row DOC72)
     # v1.865's clause pushed v1.860's off, v1.866's (row T125) v1.861's and v1.867's (row E30b) v1.862's, so v1.863's
@@ -2380,4 +2380,4 @@ def test_the_changelog_holds_v1_865_and_its_clause_left_the_status_line():
     assert status.count("; v1.") == 4 and "; v1.860, " not in status and "; v1.861, " not in status
     assert "; v1.862, " not in status
     assert status.isascii()
-    assert status.endswith(" (row DOC80); earlier versions are in CHANGELOG.md)")
+    assert status.endswith(" (row DEADLINE5); earlier versions are in CHANGELOG.md)")

@@ -1,0 +1,402 @@
+"""DESIGN 7 v1.900 (row DEADLINE6, part DEADLINE6b): `.call_pair` passes a harness the time left.
+
+On a `.call_pair` with a `deadline_s` (v1.899), each harness call takes its time left, `deadline_s` less the time
+since the call's first read, at the clock read the pair already makes right before its harness call for its latency,
+and passes it as `time_left_s` only when the harness's signature names that keyword in a place its three or four
+positional arguments leave free. A time left at or below 0 makes no harness call: the attempt is `error`. A time left
+that is not finite passes no keyword. Without a deadline no signature is read and every call is as at v1.899. The
+fixture is DEL1a's (tests/test_select_pair.py), whose cost-effective route is r/strong+l/cheap, r/strong+l/mid and
+r/good+l/dear; with a ticking clock the call's read is 0, and each pair's are its deadline read, its start read and
+its latency read. Committed ahead of the code (v1.900 red commit): on v1.899 a pair call passes no time left, so every
+test that reads one, or a harness call not made, fails, and so does the docstring test.
+"""
+
+import inspect
+import itertools
+import json
+import math
+from pathlib import Path
+
+import pytest
+
+from model_routing import (AllModelsFailed, Budget, BudgetLedger, Executor, FakeProvider, Monitor, ProviderError)
+from model_routing import executor as executor_module
+from test_call_delegated_pair import BRIEF, decide as pair_decide, executor as pair_executor
+from test_call_pair import FIRST, MESSAGES, SIDES, TS, harness
+from test_executor_deadline import Reads, Ticking
+from test_select_pair import LEAVES, ROOTS, router
+
+ROOT = Path(__file__).resolve().parents[1]
+DESIGN = ROOT / "DESIGN.md"
+CHANGELOG = ROOT / "CHANGELOG.md"
+NO_DASH = ("\u2013", "\u2014")
+SECOND, THIRD = "r/strong+l/mid", "r/good+l/dear"
+ROUTE = (FIRST, SECOND, THIRD)
+NONE_LEFT = "ProviderError: deadline of 2.0 s reached before the harness call"
+POINTER = "; pointer added at v1.900, row DEADLINE6b"
+
+
+class _Absent:
+    def __repr__(self):
+        return "ABSENT"
+
+
+ABSENT = _Absent()  # the default of each harness's time_left_s: the call passed none
+
+
+def _answer(root, leaf, script):
+    step = (script or {}).get(f"{root}+{leaf}")
+    if step == "outage":
+        raise ProviderError("outage")
+    return {"text": step or "answer", **SIDES}
+
+
+def keyword_only(got, script=None):
+    def run(root, leaf, messages, *, time_left_s=ABSENT):
+        got.append((f"{root}+{leaf}", time_left_s))
+        return _answer(root, leaf, script)
+    return run
+
+
+def fourth_place(got, script=None):
+    def run(root, leaf, messages, time_left_s=ABSENT):
+        got.append((f"{root}+{leaf}", time_left_s))
+        return _answer(root, leaf, script)
+    return run
+
+
+def positional_only(got, script=None):
+    def run(root, leaf, messages, time_left_s=ABSENT, /):
+        got.append((f"{root}+{leaf}", time_left_s))
+        return _answer(root, leaf, script)
+    return run
+
+
+def star(got, script=None):
+    def run(root, leaf, messages, *time_left_s):
+        got.append((f"{root}+{leaf}", time_left_s or ABSENT))
+        return _answer(root, leaf, script)
+    return run
+
+
+def star_star(got, script=None):
+    def run(root, leaf, messages, **time_left_s):
+        got.append((f"{root}+{leaf}", time_left_s or ABSENT))
+        return _answer(root, leaf, script)
+    return run
+
+
+def kwargs_alone(got, script=None):
+    def run(root, leaf, messages, **kwargs):
+        got.append((f"{root}+{leaf}", kwargs.get("time_left_s", ABSENT)))
+        return _answer(root, leaf, script)
+    return run
+
+
+class Unreadable:
+    """A harness whose signature ``inspect.signature`` cannot read: it raises ``error``."""
+
+    def __init__(self, got, error, script=None):
+        self.got, self.error, self.script = got, error, script
+
+    @property
+    def __signature__(self):
+        raise self.error
+
+    def __call__(self, root, leaf, messages, **kwargs):
+        self.got.append((f"{root}+{leaf}", kwargs.get("time_left_s", ABSENT)))
+        return _answer(root, leaf, self.script)
+
+
+def _executor(clock, ledger=None):
+    ids, monitor = itertools.count(), Monitor()
+    ex = Executor(router(), FakeProvider({}), monitor=monitor, clock=clock, now=lambda: TS,
+                  id_factory=lambda: f"call-{next(ids)}", ledger=ledger)
+    return ex, monitor
+
+
+def _json(records):
+    return [json.dumps(record, sort_keys=True) for record in records]
+
+
+OUTAGE = {FIRST: "outage"}
+
+
+# --- the time left reaches the harness -----------------------------------------------------------------------------
+
+def test_the_first_pair_and_the_next_one_after_a_failure_get_their_time_left():
+    # reads: 0 the call's; 1, 2 and 3 the first pair's (2 its start: 10 - 2); 4, 5 and 6 the second's (10 - 5)
+    clock, got = Ticking(), []
+    ex, monitor = _executor(clock)
+    result = ex.call_pair("t", ROOTS, LEAVES, MESSAGES, keyword_only(got, OUTAGE), deadline_s=10.0)
+    assert result.model == SECOND and result.text == "answer"
+    assert got == [(FIRST, 8.0), (SECOND, 5.0)] and clock.reads == 7
+
+
+def test_an_int_deadline_passes_a_float():
+    got = []
+    ex, _ = _executor(Ticking())
+    ex.call_pair("t", ROOTS, LEAVES, MESSAGES, keyword_only(got), deadline_s=10)
+    assert got == [(FIRST, 8.0)] and type(got[0][1]) is float
+
+
+def test_under_harness_reserves_the_keyword_follows_reserve():
+    got = []
+
+    def run(root, leaf, messages, reserve, time_left_s=ABSENT):
+        got.append((f"{root}+{leaf}", callable(reserve), time_left_s))
+        reserve(root, 10)
+        return _answer(root, leaf, None)
+    ex, _ = _executor(Ticking())
+    assert ex.call_pair("t", ROOTS, LEAVES, MESSAGES, run, harness_reserves=True, deadline_s=10.0).model == FIRST
+    assert got == [(FIRST, True, 8.0)]
+
+
+# --- the signature kinds -------------------------------------------------------------------------------------------
+
+@pytest.mark.parametrize("kind, lefts", [(keyword_only, [8.0, 5.0]), (fourth_place, [8.0, 5.0]),
+                                         (positional_only, [ABSENT, ABSENT]), (star, [ABSENT, ABSENT]),
+                                         (star_star, [ABSENT, ABSENT]), (kwargs_alone, [ABSENT, ABSENT])],
+                         ids=["keyword-only", "fourth-place", "positional-only", "star", "star-star", "kwargs-alone"])
+def test_only_a_time_left_s_a_keyword_can_pass_is_given_one(kind, lefts):
+    clock, got = Ticking(), []
+    ex, _ = _executor(clock)
+    assert ex.call_pair("t", ROOTS, LEAVES, MESSAGES, kind(got, OUTAGE), deadline_s=10.0).model == SECOND
+    assert [left for _, left in got] == lefts and clock.reads == 7
+
+
+def test_a_time_left_s_the_positional_arguments_fill_is_given_none():
+    # under harness_reserves=True the fourth place is reserve's, so a time_left_s there gets the handle, no keyword
+    got = []
+
+    def run(root, leaf, messages, time_left_s, *, other=ABSENT):
+        got.append((callable(time_left_s), other))
+        return _answer(root, leaf, None)
+    ex, _ = _executor(Ticking())
+    assert ex.call_pair("t", ROOTS, LEAVES, MESSAGES, run, harness_reserves=True, deadline_s=10.0).model == FIRST
+    assert got == [(True, ABSENT)]
+
+
+@pytest.mark.parametrize("error", [ValueError("no signature"), TypeError("not a signature")],
+                         ids=["value-error", "type-error"])
+def test_a_harness_whose_signature_cannot_be_read_is_called_as_before(error):
+    got = []
+    ex, _ = _executor(Ticking())
+    assert ex.call_pair("t", ROOTS, LEAVES, MESSAGES, Unreadable(got, error, OUTAGE), deadline_s=10.0).model == SECOND
+    assert got == [(FIRST, ABSENT), (SECOND, ABSENT)]
+
+
+# --- no time left ----------------------------------------------------------------------------------------------------
+
+def test_a_pair_reached_with_no_time_left_makes_no_harness_call_and_the_next_is_cut():
+    # reads: 0 the call's; 1 the first pair's deadline read (elapsed 1.0, under 2); 2 its start read (2 - 2 = 0 left),
+    # no latency read; 3 the second pair's deadline read (elapsed 3.0), cutting it and the third
+    clock, got = Ticking(), []
+    ex, monitor = _executor(clock)
+    with pytest.raises(AllModelsFailed) as raised:
+        ex.call_pair("t", ROOTS, LEAVES, MESSAGES, keyword_only(got), deadline_s=2)
+    failed = raised.value
+    assert got == [] and clock.reads == 4
+    assert str(failed) == "all 1 routed pairs failed for task 't'; 2 not tried past the deadline"
+    [attempt] = failed.attempts
+    assert (attempt.model, attempt.outcome, attempt.error, attempt.latency_ms) == (FIRST, "error", NONE_LEFT, 0.0)
+    assert (attempt.input_tokens, attempt.output_tokens, attempt.cost_usd) == (0, 0, 0.0)
+    assert failed.deadline_cut == (SECOND, THIRD)
+    record, deadline = monitor.records
+    assert (record["model"], record["outcome"], record["error"], record["final"]) == (FIRST, "error", NONE_LEFT, False)
+    assert (record["latency_ms"], record["cost_usd"]) == (0.0, 0.0)
+    assert [record[key] for key in SIDES] == [0, 0, 0, 0]
+    assert (deadline["deadline_event"], deadline["elapsed_s"], deadline["deadline_cut"]) == ("cut", 3.0,
+                                                                                          [SECOND, THIRD])
+
+
+def test_the_attempt_record_is_a_harness_provider_errors_but_for_its_error_and_latency():
+    records = []
+    for run in (keyword_only([]), harness([], {FIRST: "outage"})):
+        ex, monitor = _executor(Ticking())
+        with pytest.raises(AllModelsFailed):
+            ex.call_pair("t", ROOTS, LEAVES, MESSAGES, run, deadline_s=2)
+        records.append(dict(monitor.records[0]))
+    made, not_made = records[1], records[0]
+    assert (made["error"], made["latency_ms"]) == ("ProviderError: outage", 1000.0)
+    assert {k: v for k, v in not_made.items() if k not in ("error", "latency_ms")} == \
+        {k: v for k, v in made.items() if k not in ("error", "latency_ms")}
+
+
+@pytest.mark.parametrize("seconds", [1.5, 1.25])
+def test_a_time_left_below_0_makes_no_harness_call_either(seconds):
+    got = []
+    ex, _ = _executor(Ticking())
+    with pytest.raises(AllModelsFailed) as raised:  # 1.5 - 2 = -0.5 and 1.25 - 2 = -0.75 left at the start read
+        ex.call_pair("t", ROOTS, LEAVES, MESSAGES, keyword_only(got), deadline_s=seconds)
+    error = raised.value.attempts[0].error
+    assert got == [] and error == f"ProviderError: deadline of {seconds!r} s reached before the harness call"
+
+
+def test_a_harness_without_the_keyword_is_called_with_no_time_left_too():
+    clock, calls = Ticking(), []
+    ex, _ = _executor(clock)
+    with pytest.raises(AllModelsFailed) as raised:
+        ex.call_pair("t", ROOTS, LEAVES, MESSAGES, harness(calls, {FIRST: "outage"}), deadline_s=2)
+    assert [(r, leaf) for r, leaf, _ in calls] == [("r/strong", "l/cheap")]
+    assert raised.value.attempts[0].error == "ProviderError: outage" and clock.reads == 5
+
+
+def test_its_hold_settles_at_0():
+    ledger = BudgetLedger([Budget("cap", 1.0, "warn")])
+    ex, monitor = _executor(Ticking(), ledger=ledger)
+    with pytest.raises(AllModelsFailed):
+        ex.call_pair("t", ROOTS, LEAVES, MESSAGES, keyword_only([]), deadline_s=2)
+    assert ledger.held_usd("cap") == 0.0 and ledger.spent_usd("cap") == 0.0
+
+
+def test_under_harness_reserves_no_reserve_handle_is_made():
+    ex, _ = _executor(Ticking())
+    made, real = [], ex._side_reserve
+    ex._side_reserve = lambda *args: made.append(args[0]) or real(*args)
+    got = []
+
+    def run(root, leaf, messages, reserve, *, time_left_s=ABSENT):
+        got.append(time_left_s)
+        return _answer(root, leaf, None)
+    with pytest.raises(AllModelsFailed):
+        ex.call_pair("t", ROOTS, LEAVES, MESSAGES, run, harness_reserves=True, deadline_s=2)
+    assert made == [] and got == []
+    ex.call_pair("t", ROOTS, LEAVES, MESSAGES, run, harness_reserves=True, deadline_s=10.0)
+    assert made == [FIRST] and got == [8.0]
+
+
+def test_a_clock_that_reads_plus_inf_at_the_start_read_leaves_minus_inf():
+    got = []
+    ex, _ = _executor(Reads(0.0, 1.0, math.inf, 5.0))
+    with pytest.raises(AllModelsFailed) as raised:
+        ex.call_pair("t", ROOTS, LEAVES, MESSAGES, keyword_only(got), deadline_s=2.0)
+    assert got == [] and raised.value.deadline_cut == (SECOND, THIRD)
+
+
+# --- a time left that is not finite ----------------------------------------------------------------------------------
+
+@pytest.mark.parametrize("start", [math.nan, -math.inf], ids=["clock-nan", "clock-minus-inf"])
+def test_a_time_left_that_is_not_finite_passes_no_keyword(start):
+    clock, got = Reads(0.0, 1.0, start, 3.0), []
+    ex, _ = _executor(clock)
+    assert ex.call_pair("t", ROOTS, LEAVES, MESSAGES, keyword_only(got), deadline_s=10.0).model == FIRST
+    assert got == [(FIRST, ABSENT)] and clock.reads == 4
+
+
+# --- without a deadline ----------------------------------------------------------------------------------------------
+
+def test_without_a_deadline_no_keyword_is_passed_and_no_signature_read(monkeypatch):
+    def forbidden(harness, positional):
+        raise AssertionError("no signature read without a deadline")
+    monkeypatch.setattr(executor_module, "_harness_takes_time_left", forbidden)
+    clock, got = Ticking(), []
+    ex, _ = _executor(clock)
+    assert ex.call_pair("t", ROOTS, LEAVES, MESSAGES, keyword_only(got, OUTAGE)).model == SECOND
+    assert got == [(FIRST, ABSENT), (SECOND, ABSENT)] and clock.reads == 4
+
+
+def test_with_a_deadline_the_signature_is_read_at_each_harness_call(monkeypatch):
+    seen = []
+    real = executor_module._harness_takes_time_left
+
+    def counted(harness, positional):
+        seen.append((harness, positional))
+        return real(harness, positional)
+    monkeypatch.setattr(executor_module, "_harness_takes_time_left", counted)
+    run = keyword_only([], OUTAGE)
+    ex, _ = _executor(Ticking())
+    ex.call_pair("t", ROOTS, LEAVES, MESSAGES, run, deadline_s=10.0)
+    assert seen == [(run, 3), (run, 3)]
+
+
+def test_the_clock_reads_and_records_are_equal_with_and_without_the_keyword():
+    out = []
+    for kind in (keyword_only, kwargs_alone):
+        clock = Ticking()
+        ex, monitor = _executor(clock)
+        result = ex.call_pair("t", ROOTS, LEAVES, MESSAGES, kind([], OUTAGE), deadline_s=10.0)
+        out.append((result.model, result.attempts, _json(monitor.records), clock.reads))
+    assert out[0] == out[1] and out[0][3] == 7
+
+
+def test_a_hand_off_given_a_harness_passes_it_no_keyword():
+    ex, monitor, ids = pair_executor()
+    got = []
+    assert ex.call_delegated(pair_decide(), BRIEF, harness=keyword_only(got)).text == "answer"
+    assert got == [(FIRST, ABSENT)]
+
+
+# --- the docstring, spec and changelog ----------------------------------------------------------------------------
+
+def test_the_docstring_of_call_pair_names_the_time_left():
+    doc = " ".join(inspect.getdoc(Executor.call_pair).split())
+    for words in ("From v1.900 a harness whose signature takes ``time_left_s``", "is passed the time left",
+                  "one reached with no time left is not called", "(DESIGN 7 v1.900)"):
+        assert words in doc, words
+    assert "passes a harness no time left in this version" not in doc
+
+
+def _seven():
+    text = DESIGN.read_text(encoding="utf-8")
+    return text[text.index("## 7. Execution with fallback"):text.index("## 8. Monitoring")].rstrip("\n").split("\n")
+
+
+def test_design_7_states_v1_900_last_in_the_section():
+    lines = _seven()
+    bullet, limits, tests = lines[-3:]
+    assert lines[-4].startswith("  - Tests (tests/test_executor_deadline_pair.py): ")
+    assert bullet.startswith("- v1.900 the time left reaches a harness (row DEADLINE6, part DEADLINE6b; v1.678, "
+                             "v1.818, v1.884 and v1.899): ")
+    for words in ("each harness call takes its time left, `deadline_s` less the time since the call's first read "
+                  "(v1.899)",
+                  "so a pair call made with a deadline reads the clock as often as at v1.899",
+                  "`inspect.signature(harness)` names a parameter `time_left_s` that a keyword can pass and those "
+                  "arguments leave free",
+                  "positional-or-keyword one at the fourth place or later (the fifth or later with "
+                  "`harness_reserves=True`)",
+                  "`ProviderError: deadline of <seconds> s reached before the harness call`",
+                  "under `harness_reserves=True` no `reserve` handle is made (v1.818)",
+                  "A time left of nan or +inf, from a clock that reads nan or -inf, passes no keyword"):
+        assert bullet.count(words) == 1, words
+    assert limits.startswith("  - Stated limits: the call stops no harness call itself: ")
+    for words in ("How it squares with v1.678's and v1.818's positional contract",
+                  "none is passed `time_left_s` twice", "A hand-off given a `harness` still refuses a deadline "
+                  "(v1.893, row DEADLINE7)", "Without a deadline no signature is read",
+                  "keeps its v1.899 bytes and count"):
+        assert limits.count(words) == 1, words
+    assert tests.startswith("  - Tests (tests/test_executor_time_left_pair.py): ")
+    for line in (bullet, limits, tests):
+        assert line.isascii() and not any(d in line for d in NO_DASH)
+
+
+def test_four_statements_of_7_point_to_v1_900():
+    text = DESIGN.read_text(encoding="utf-8")
+    assert text.count(POINTER) == 4
+    for words in ("from v1.899 `.call_pair` takes one but passes none, v1.899; pointer added at v1.899, row "
+                  "DEADLINE6; from v1.900 it passes a harness that takes it the time left, v1.900" + POINTER
+                  + "). The docstring of `.call` says so.",
+                  "but passes no time left, v1.899; pointer added at v1.899, row DEADLINE6; from v1.900 it passes a "
+                  "harness that takes it the time left, v1.900" + POINTER + "), so every",
+                  "passes a harness no time left in this version (row DEADLINE6b; from v1.900 it passes one whose "
+                  "signature takes `time_left_s` the time left, v1.900" + POINTER + "), so a harness",
+                  "a change to that contract, row DEADLINE6b's (from v1.900 a keyword those arguments leave free, "
+                  "v1.900" + POINTER + ")."):
+        assert text.count(words) == 1, words
+
+
+def test_the_changelog_ends_with_v1_900_and_the_status_line_leads_with_it():
+    changelog = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")
+    last = changelog[-1]
+    assert last.startswith("- v1.900 (2026-12-10): spec, code and tests (7, row DEADLINE6b). On a `.call_pair` with a "
+                           "deadline each harness call takes its time left")
+    assert last.count("to such a harness a time left at or below 0 makes no call") == 1
+    assert last.isascii() and len(last.encode("utf-8")) <= 600 and not any(d in last for d in NO_DASH)
+    assert sum(line.startswith("- v1.900 ") for line in changelog) == 1
+    assert changelog[-2].startswith("- v1.899 (2026-12-10): ")
+    status = DESIGN.read_text(encoding="utf-8").splitlines()[2]
+    assert status.startswith("Status: v1.900, 2026-12-10 (v1.900, spec, code and tests: `.call_pair` passes the time "
+                             "left to a harness whose signature takes `time_left_s` (row DEADLINE6b); v1.899, ")
+    assert "; v1.895, " not in status and "(row DOC80)" not in status
+    assert status.count("; v1.") == 4 and status.isascii()
+    assert status.endswith("across its steps (row DEADLINE5); earlier versions are in CHANGELOG.md)")
