@@ -21,6 +21,10 @@ limit is `5e-324`, the smallest `Budget` takes, writes its 0.5 share's record at
 share whose product is 0.0, and only at its window's first add; and a `refuse` or `downgrade` budget whose spend
 already passes its limit refuses the ID's 0.0 hold, the `downgrade` one moving the call on. From row DOC88 (review
 iter-838 nits 1 and 2) a strict `downgrade` budget's refusal of the ID for its missing bound moves the call on too.
+From row T144 (review iter-837 should-fix 2, review iter-838 nit 4) a ledger holding a strict budget that does not
+apply, another task's, holds the ID at 0.0 with the bound None and, when the provider answers it, releases the hold
+through `.settle_unpriced`, adding 0.0, and through `.settle` at 0.0 when it fails it; a warn budget already at a
+share writes no record, and one of `5e-324` its 0.5 share's record, either way.
 """
 
 import dataclasses
@@ -463,6 +467,55 @@ def test_a_strict_downgrade_budget_refuses_the_id_for_its_missing_bound_and_the_
     assert ledger.spent_usd("d") == 0.0 and ledger.held_usd("d") == 0.0
 
 
+# --- from row T144 (review iter-837 should-fix 2, review iter-838 nit 4): a strict budget that does not apply ---------
+
+OTHER = Budget("s", 1.0, "refuse", strict=True, task="other")  # strict, so the ledger is strict, but not task t's
+
+
+@IDS
+@ANSWERS
+def test_under_a_strict_budget_that_does_not_apply_an_answered_id_s_hold_is_settled_unpriced(entry, answer_id):
+    assert not OTHER.applies("t", {})
+    ledger = _Spy([OTHER, Budget("w", 1.0, "warn")])
+    # the warn budget sits at its 0.5 share, which fired at this charge; the strict one is not charged
+    assert ledger.charge("t", {}, 0.5) == ({"budget": "w", "share": 0.5, "spent_usd": 0.5, "limit_usd": 1.0},)
+    log = Log()
+    executor, decision, provider, clock = _hand_built(entry, ("f/p",), monitor=log, answer_id=answer_id,
+                                                      ledger=ledger)
+    with pytest.raises(KeyError) as raised:
+        executor.call_delegated(decision, BRIEF)
+    assert raised.value.args == (f"unknown model: {entry!r}",)
+    assert _raised_in(raised) == (["_provider_call", "get"] if answer_id else ["_record", "get"])
+    # the hold asked at 0.0 with the bound None (7 v1.597), not refused, since no strict budget applies; answered,
+    # the cost lookup's KeyError leaves the provider call before a cost is read, so `.settle_unpriced` releases the
+    # hold, adding 0.0 (4.6 v1.597); failed, the error attempt's cost 0.0 is read and `.settle` adds it
+    assert ledger.held == [(entry, 0.0, None)] and ledger.settled == (["unpriced"] if answer_id else [0.0])
+    assert ledger.leaving == ([KeyError] if answer_id else [None])
+    assert provider.calls == [(entry, BRIEF)] and log.records == []
+    assert [(ledger.spent_usd(name), ledger.held_usd(name)) for name in ("s", "w")] == [(0.0, 0.0), (0.5, 0.0)]
+    assert len(ledger.events) == 1
+
+
+@IDS
+@ANSWERS
+def test_under_a_strict_budget_that_does_not_apply_the_id_s_0_0_add_fires_a_5e_324_warn_budget(entry, answer_id):
+    ledger = _Spy([OTHER, Budget("w", 5e-324, "warn")])
+    log = Log()
+    executor, decision, provider, clock = _hand_built(entry, ("f/p",), monitor=log, answer_id=answer_id,
+                                                      ledger=ledger)
+    with pytest.raises(KeyError) as raised:
+        executor.call_delegated(decision, BRIEF)
+    assert _raised_in(raised) == (["_provider_call", "get"] if answer_id else ["_record", "get"])
+    assert ledger.held == [(entry, 0.0, None)] and ledger.settled == (["unpriced"] if answer_id else [0.0])
+    assert provider.calls == [(entry, BRIEF)]
+    # the window's first add, of 0.0, reaches the 0.5 share whichever release makes it, so its warn record is
+    # written before the KeyError
+    assert ledger.events == ({"budget": "w", "share": 0.5, "spent_usd": 0.0, "limit_usd": 5e-324},)
+    assert [(r["budget_event"], r["budget"], r["mode"], r["window"], r["share"], r["spent_usd"], r["limit_usd"])
+            for r in log.records] == [("warn", "w", "warn", None, 0.5, 0.0, 5e-324)]
+    assert [(ledger.spent_usd(name), ledger.held_usd(name)) for name in ("s", "w")] == [(0.0, 0.0), (0.0, 0.0)]
+
+
 # --- the spec ------------------------------------------------------------------------------------------------------
 
 def _v1_905():
@@ -535,8 +588,12 @@ def test_design_7_v1_905_names_these_tests_and_says_a_hand_off_runs_neither():
                        "`5e-324`, every share of `1e-323` and a second add writing none, and a `refuse` budget past "
                        "its limit refusing the ID's 0.0 hold, a `downgrade` one moving the call on to its fallback, "
                        "whose hold it refuses too; from row DOC88 a strict `downgrade` budget refusing the ID for "
-                       "its missing bound and moving the call on to its fallback, whose hold it refuses too; the "
-                       "docstring;") == 1
+                       "its missing bound and moving the call on to its fallback, whose hold it refuses too; from row "
+                       "T144 a ledger holding a strict budget that does not apply, another task's, holding the ID at "
+                       "0.0 with the bound None and releasing it through `.settle_unpriced`, adding 0.0, when the "
+                       "provider answers and through `.settle` at 0.0 when it fails the ID, a warn budget already at "
+                       "a share writing no record and one of `5e-324` its 0.5 share's record, provider failing or "
+                       "answering; the docstring;") == 1
     assert tests.endswith("; the docstring; the spec, CHANGELOG and Status lines.")
     for line in (bullet, limits, tests):
         assert line.isascii() and not any(d in line for d in NO_DASH)
