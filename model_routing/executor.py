@@ -348,8 +348,9 @@ class Executor:
         ``deadline_s`` it starts neither that entry nor any later one, so the call raises what a route whose
         entries ran out raises: a pending downgrade move's ``BudgetExceeded``, else the last refusal's
         ``RateLimited``, else an :class:`AllModelsFailed` naming the entries not started in ``.deadline_cut``
-        (DESIGN 7 v1.876). It stops no entry once started: a provider call, a cascade's strong leg or a procedure
-        runs on. From v1.877 a ``BudgetExceeded`` or ``RateLimited`` a cut call raises after its route loop carries
+        (DESIGN 7 v1.876). It stops no entry once started: a provider call runs on, and so does a cascade's strong
+        leg or a procedure's model call started with time left (DESIGN 7 v1.905). From v1.877 a ``BudgetExceeded``
+        or ``RateLimited`` a cut call raises after its route loop carries
         the cut entries in ``.deadline_cut`` too (DESIGN 7 v1.877). From v1.878, under a monitor, a cut call writes one
         deadline record right before it raises, after every other record of the call (DESIGN 7 and 8.1 v1.878); the
         last attempt before a cut keeps ``final`` false. From v1.884 each provider call of a route entry is passed the
@@ -1366,7 +1367,8 @@ class Executor:
         refusal of the entry or of a cascade leg, its move appended, to move on with (DESIGN 7 v1.792
         and v1.794); under a health rule an open cheap leg hands up and an open strong leg ends the
         entry, each skip appended to ``health`` (DESIGN 7 v1.839). Each provider call takes ``deadline``, None or
-        the call's start read and ``deadline_s`` (DESIGN 7 v1.884)."""
+        the call's start read and ``deadline_s`` (DESIGN 7 v1.884), and from v1.905 the strong leg's makes no call
+        with none left whatever the provider's signature (DESIGN 7 v1.905)."""
         opened = opened or {}
         cascade = (cascades or {}).get(entry)
         if cascade is None:
@@ -1476,7 +1478,8 @@ class Executor:
         later call of the handle within its bound raises it again without reaching the provider.
         Under a health rule a call on an open model raises a ``ProviderError`` into ``fn`` with no
         reservation, hold, call or record, its skip appended to ``health`` (DESIGN 7 v1.839).
-        Each model call takes ``deadline`` as a plain entry's provider call does (DESIGN 7 v1.884).
+        Each model call takes ``deadline`` as a plain entry's provider call does (DESIGN 7 v1.884), and from v1.905
+        makes no call with none left whatever the provider's signature (DESIGN 7 v1.905).
         """
         names = {"procedure": proc.name, "procedure_version": proc.version}
         state = {"calls": 0, "bug": None}
@@ -1503,7 +1506,7 @@ class Executor:
             except Exception as bug:  # a bug, not an outage: it leaves .call (7 step 2)
                 state["bug"] = bug
                 raise
-            state["calls"] += 1  # a call that reached the provider and has a record
+            state["calls"] += 1  # a call with a record: made, or not made with no time left (7 v1.884, v1.905)
             log(attempt, False, proc.id, keys=dict(names))
             if completion is None:
                 raise exc

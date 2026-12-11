@@ -198,6 +198,11 @@ def test_without_a_deadline_a_late_strong_leg_is_called_with_no_added_read_or_si
     executor, provider, log = _cascade(clock, 12.0)
     result = executor.call("t", MESSAGES, "cost_effective", signals=UP, prompt_tokens=1000)
     assert result.model == "f/s" and _called(provider) == ["f/c", "f/s"] and clock.reads == 4
+    # the records as at v1.904: the cheap leg's hand-up, the strong leg's answer (final), and no deadline record
+    assert [(r["model"], r["outcome"], r["latency_ms"], r["cascade"], r["escalated"], r["final"])
+            for r in _attempts(log.records)] == [("f/c", "ok", 12000.0, CID, True, False),
+                                                 ("f/s", "ok", 0.0, CID, True, True)]
+    assert len(log.records) == 2 and not any("deadline_event" in r for r in log.records)
 
 
 # --- the docstring and the spec ------------------------------------------------------------------------------------
