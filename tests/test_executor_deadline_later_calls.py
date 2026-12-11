@@ -230,14 +230,18 @@ def test_design_7_ends_with_the_v1_905_bullet_after_v1_904_s():
                   "at the clock read the executor already makes right before the provider call for its latency",
                   "`time_left_s` is still passed only to a provider that takes it",
                   "A plain entry's call and a cascade's cheap leg keep v1.884's rule.",
-                  "a `.call_delegated` hand-off given no `harness` (v1.893) and each step of `.call_workflow` (v1.896)"):
+                  # from row T142 (review iter-833 must-fix 1): a hand-off runs neither
+                  "`.call` and each step of `.call_workflow` (v1.896), a cascade or procedure step running as a "
+                  "pinned `.call` (v1.734); a `.call_delegated` hand-off given no `harness` (v1.893) runs neither"):
         assert bullet.count(words) == 1, words
     assert limits.startswith("  - Stated limits: a plain entry's call and a cascade's cheap leg keep v1.884's rule, ")
     for words in ("Why every model call of a procedure, its first among them: ",
                   "Why at the start read and not a read of its own: it adds no clock read",
                   "A shadow's provider call keeps v1.904's rule.", "The docstring of `.call` says so."):
         assert limits.count(words) == 1, words
-    assert tests.startswith("  - Tests (tests/test_executor_deadline_later_calls.py): ")
+    # from row T142 (review iter-833 must-fix 1) the sub-bullet names this file and the paths one
+    assert tests.startswith("  - Tests (tests/test_executor_deadline_later_calls.py, and "
+                            "tests/test_executor_deadline_later_calls_paths.py from row T142): ")
     for line in (bullet, limits, tests):
         assert line.isascii() and not any(d in line for d in NO_DASH)
     assert sum(x.startswith("- v1.905 ") for x in lines) == 1
