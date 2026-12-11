@@ -74,6 +74,40 @@ def test_settle_and_charge_return_the_warn_events_their_add_appended():
     assert ledger.events[0]["share"] == 0.5                       # a new dict, not the entry
 
 
+def test_settle_unpriced_returns_a_warn_event_only_at_a_5e_324_window_s_first_add():
+    # 4.6 v1.598 as row DOC88 restates it (review iter-838 should-fix 1): a warn budget is never
+    # strict, so it gains 0.0, which moves no spend; only a window's first add can then reach a
+    # share, and of every limit and share only 0.5 times 5e-324, the smallest limit, is 0.0
+    with pytest.raises(ValueError, match="strict"):
+        Budget("w", 1.0, "warn", strict=True)
+    assert 5e-324 == math.ulp(0.0) and 0.5 * 5e-324 == 0.0 and 0.8 * 5e-324 == 5e-324
+    ledger = BudgetLedger([Budget("w", 5e-324, "warn")])
+    assert ledger.settle_unpriced(ledger.reserve("t", {}, 0.0)) == (
+        {"budget": "w", "share": 0.5, "spent_usd": 0.0, "limit_usd": 5e-324},)
+    assert ledger.settle_unpriced(ledger.reserve("t", {}, 0.0)) == ()
+    assert ledger.spent_usd("w") == 0.0 and len(ledger.events) == 1
+    # every share of the next float is above 0.0, and a later 0.0 add finds each share the
+    # spend reaches fired by the add that took it there
+    later = BudgetLedger([Budget("x", 1e-323, "warn"), Budget("y", 2.0, "warn")])
+    assert later.settle_unpriced(later.reserve("t", {}, 0.0)) == ()
+    fired = later.settle(later.reserve("t", {}, 1.0), 1.0)
+    assert [(event["budget"], event["share"]) for event in fired] == [
+        ("x", 0.5), ("x", 0.8), ("x", 1.0), ("y", 0.5)]
+    assert later.settle_unpriced(later.reserve("t", {}, 0.0)) == ()
+    # beside a strict budget, which adds the bound it held (v1.597), and in each day's window
+    day = BudgetLedger([Budget("s", 1.0, "refuse", strict=True),
+                        Budget("d", 5e-324, "warn", window="day")])
+    def unpriced(at):
+        return day.settle_unpriced(day.reserve("t", {}, 0.0, bound_usd=0.25, at=at))
+    assert unpriced("2026-12-11T09:00:00Z") == ({"budget": "d", "share": 0.5, "spent_usd": 0.0,
+                                                 "limit_usd": 5e-324, "window": "2026-12-11"},)
+    assert day.spent_usd("s") == 0.25
+    assert unpriced("2026-12-11T10:00:00Z") == ()
+    assert unpriced("2026-12-12T09:00:00Z") == ({"budget": "d", "share": 0.5, "spent_usd": 0.0,
+                                                 "limit_usd": 5e-324, "window": "2026-12-12"},)
+    assert day.spent_usd("s") == 0.75 and day.held_usd("s") == 0.0
+
+
 def test_a_refusal_names_the_window_its_check_read():
     for window, label in (("total", None), ("day", "2026-11-22"), ("month", "2026-11")):
         ledger = BudgetLedger([Budget("b", 1.0, "refuse", window=window)])
@@ -417,6 +451,24 @@ def test_design_and_the_note_state_the_records_as_shipped():
     [line] = [line for line in (ROOT / "CHANGELOG.md").read_text(encoding="utf-8").splitlines()
               if line.startswith("- v1.598 (2026-11-23): ")]
     assert "row B1e" in line
+
+
+def test_design_4_6_v1_598_says_when_settle_unpriced_returns_a_warn_event():
+    # row DOC88 (review iter-838 should-fix 1): in place of `always returns ()`
+    text = (ROOT / "DESIGN.md").read_text(encoding="utf-8")
+    four6 = text[text.index("### 4.6 Budgets"):text.index("## 5. ")]
+    [line] = [line for line in four6.splitlines()
+              if line.startswith("  - v1.598 records (row B1e): ")]
+    assert line.count(
+        "`.settle_unpriced` adds 0.0 to every `warn` budget (none is strict, v1.597); a 0.0 add "
+        "leaves the spend as it was, and every add checks each share against the spend it leaves, "
+        "so `.settle_unpriced` returns a warn event only when its add is the first to a `warn` "
+        "budget's window and only for a share that times the limit gives 0.0, which only the 0.5 "
+        "share of `5e-324`, the smallest limit `Budget` takes, does (`0.5 * 5e-324 == 0.0`); "
+        "otherwise it returns `()` (review iter-446 nit 6; row DOC88, review iter-838 should-fix "
+        "1); `.reserve`, `.events` and every amount are v1.597's.") == 1
+    assert "always returns" not in text
+    assert line.isascii() and "\u2013" not in line and "\u2014" not in line
 
 
 def test_no_evidence_script_runs_a_ledger_and_the_demo_only_with_budgets():

@@ -16,10 +16,11 @@ row DOC86 (review iter-835 should-fix 1) a provider that answers the ID makes th
 or not, with no fallback tried; with a ledger the ID's hold is priced and settled at 0.0, so no budget record is
 written, not even by a warn budget already at a share, and a strict budget refuses the ID before any provider call.
 From row DOC87 (review iter-837 should-fix 1, nits 1 and 2) the hold is released before the record's `KeyError` when
-the provider fails the ID and as the cost lookup's `KeyError` leaves the call when it answers; a warn budget whose
+the provider fails the ID and as the cost lookup's `KeyError` leaves the attempt when it answers; a warn budget whose
 limit is `5e-324`, the smallest `Budget` takes, writes its 0.5 share's record at the ID's 0.0 add, the only limit and
 share whose product is 0.0, and only at its window's first add; and a `refuse` or `downgrade` budget whose spend
-already passes its limit refuses the ID's 0.0 hold, the `downgrade` one moving the call on.
+already passes its limit refuses the ID's 0.0 hold, the `downgrade` one moving the call on. From row DOC88 (review
+iter-838 nits 1 and 2) a strict `downgrade` budget's refusal of the ID for its missing bound moves the call on too.
 """
 
 import dataclasses
@@ -442,6 +443,26 @@ def test_a_downgrade_budget_past_its_limit_refuses_the_id_s_0_0_hold_and_the_cal
         ("refused", "d", "downgrade", entry, 0.0), ("refused", "d", "downgrade", "f/p", ledger.held[1][1])]
 
 
+# --- from row DOC88 (review iter-838 nit 2): a strict `downgrade` budget's refusal for the missing bound ------------
+
+@IDS
+def test_a_strict_downgrade_budget_refuses_the_id_for_its_missing_bound_and_the_call_moves_on(entry):
+    ledger = _Spy([Budget("d", 1.0, "downgrade", strict=True)])
+    log = Log()
+    executor, decision, provider, clock = _hand_built(entry, ("f/p",), monitor=log, answer_id=True, ledger=ledger)
+    with pytest.raises(BudgetExceeded) as raised:
+        executor.call_delegated(decision, BRIEF)
+    # the ID's hold asked at 0.0 with the bound None (7 v1.597) and refused; the call moved on to f/p, whose registry
+    # row holds no output maximum, so its bound is None too and the same budget refused it: no provider call
+    assert ledger.held == [(entry, 0.0, None), ("f/p", ledger.held[1][1], None)] and ledger.held[1][1] > 0.0
+    assert ledger.settled == [] and provider.calls == []
+    assert (raised.value.model, raised.value.unbounded, raised.value.estimate_usd) == ("f/p", True, ledger.held[1][1])
+    assert [(r["budget_event"], r["budget"], r["mode"], r["model"], r["estimate_usd"], r["unbounded"])
+            for r in log.records] == [("refused", "d", "downgrade", entry, 0.0, True),
+                                      ("refused", "d", "downgrade", "f/p", ledger.held[1][1], True)]
+    assert ledger.spent_usd("d") == 0.0 and ledger.held_usd("d") == 0.0
+
+
 # --- the spec ------------------------------------------------------------------------------------------------------
 
 def _v1_905():
@@ -482,16 +503,21 @@ def test_design_7_v1_905_names_these_tests_and_says_a_hand_off_runs_neither():
     # its limit
     assert limits.count("With a ledger the attempt's hold is priced at 0.0 (v1.595); a strict budget that applies "
                         "refuses the entry before the call, since the ID has no bound (v1.597), and so does a `refuse` "
-                        "or `downgrade` budget whose spend and holds already pass its limit (4.6), a `downgrade` "
-                        "refusal moving the call on along the route (v1.596). A hold taken is released when the "
-                        "attempt ends, adding 0.0 to every budget it was held on: when the provider fails the ID, "
+                        "or `downgrade` budget whose spend and holds already pass its limit (4.6); a `downgrade` "
+                        "budget's refusal moves the call on along the route either way, a strict one's for the "
+                        "missing bound and one's past its limit alike (v1.596, v1.597). A hold taken is released when "
+                        "the attempt ends, adding 0.0 to every budget it was held on: when the provider fails the ID, "
                         "before a monitor's record of the attempt raises the `KeyError`, and when it answers, as the "
-                        "cost lookup's `KeyError` leaves the call. A 0.0 add leaves each spend as it was, so it writes "
+                        "cost lookup's `KeyError` leaves the attempt. A 0.0 add leaves each spend as it was, so it "
+                        "writes "
                         "a warn record only as the first add to a warn budget's window and only for a share that times "
                         "the limit gives 0.0, and only the 0.5 share of `5e-324`, the smallest limit `Budget` takes, "
                         "does (4.6). README's production sentence") == 1
     assert "before any `KeyError`" not in limits and "a limit is above 0, 4.6" not in limits
     assert "(v1.595), so a strict budget" not in limits
+    # from row DOC88 (review iter-838 nits 1 and 2): the release's place, both kinds of `downgrade` refusal
+    assert "a `downgrade` refusal moving the call on along the route" not in limits
+    assert "`KeyError` leaves the call" not in limits and "`KeyError` leaves the call" not in tests
     assert "before the record is written or a fallback tried" not in limits
     assert tests.count("its route holding no cascade for a task whose `select` picks one; from row T143 a decision "
                        "built by hand whose route names a cascade's ID and then a procedure's, with and without a "
@@ -502,12 +528,15 @@ def test_design_7_v1_905_names_these_tests_and_says_a_hand_off_runs_neither():
                        "monitor or not, with no fallback tried, and with a ledger and a monitor the ID's hold priced "
                        "and settled at 0.0 with no budget record, a warn budget already at a share firing none, and a "
                        "strict budget refusing the ID before any provider call, with its refused budget record; from "
-                       "row DOC87 the hold released as the cost lookup's `KeyError` leaves the call when the provider "
+                       "row DOC87 the hold released as the cost lookup's `KeyError` leaves the attempt when the "
+                       "provider "
                        "answers and with none in flight when it fails the ID, a warn budget of `5e-324` writing its "
                        "0.5 share's record at the ID's 0.0 add, provider failing or answering, the other shares of "
                        "`5e-324`, every share of `1e-323` and a second add writing none, and a `refuse` budget past "
                        "its limit refusing the ID's 0.0 hold, a `downgrade` one moving the call on to its fallback, "
-                       "whose hold it refuses too; the docstring;") == 1
+                       "whose hold it refuses too; from row DOC88 a strict `downgrade` budget refusing the ID for "
+                       "its missing bound and moving the call on to its fallback, whose hold it refuses too; the "
+                       "docstring;") == 1
     assert tests.endswith("; the docstring; the spec, CHANGELOG and Status lines.")
     for line in (bullet, limits, tests):
         assert line.isascii() and not any(d in line for d in NO_DASH)
