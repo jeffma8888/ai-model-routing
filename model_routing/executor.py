@@ -354,7 +354,9 @@ class Executor:
         deadline record right before it raises, after every other record of the call (DESIGN 7 and 8.1 v1.878); the
         last attempt before a cut keeps ``final`` false. From v1.884 each provider call of a route entry is passed the
         time left as ``time_left_s`` when the provider's ``complete`` takes it, and one reached with no time left is
-        not made (DESIGN 7 v1.884).
+        not made (DESIGN 7 v1.884). From v1.904, with no ``shadow_runner``, a shadowed call reads the clock once more
+        after the routed call returned: with no time left its shadow is shed, with no provider call or record, and
+        with time left its provider call is passed the time left as a route entry's is (DESIGN 7 v1.904).
         """
         _check_pin(pin_route, allow_below_bar)  # DESIGN 7 v1.639: before select, any ID or call
         if pinned_by is not None and (not isinstance(pinned_by, str) or not pinned_by):
@@ -1117,8 +1119,11 @@ class Executor:
         # answer of the shadow route's own model, a fallback or a cascade leg onto it
         if shadow is not None and result.model != shadow:
             if self.shadow_runner is None:
-                self._shadow(shadow, task_name, task, decision, messages, call_tags, validate,
-                             size, call_id, shadow_id, policy_label)
+                # DESIGN 7 v1.904: with a deadline one read; none left sheds the shadow before its health read,
+                # reservation, hold and provider call, writing nothing; a nan elapsed lets it run, as the loop's does
+                if deadline is None or not self.clock() - deadline[0] >= deadline[1]:
+                    self._shadow(shadow, task_name, task, decision, messages, call_tags, validate,
+                                 size, call_id, shadow_id, policy_label, deadline)
             else:  # DESIGN 7 v1.617: off the caller's path, on its own copy of the messages
                 self.shadow_runner(self._job(shadow, task_name, task, decision,
                                              copy.deepcopy(messages), call_tags, validate, size,
@@ -1143,11 +1148,13 @@ class Executor:
     def _shadow(self, model_id: str, task_name: str, task, decision: RouteDecision,
                 messages: List[dict],
                 call_tags: Dict[str, str], validate, size, pair_id: str, call_id: str,
-                policy_label: Optional[str] = None) -> None:
+                policy_label: Optional[str] = None, deadline=None) -> None:
         """One provider call of the shadow route, logged under its own call ID (7 v1.607).
 
         A ``ProviderError``, an invalid output or a refusal of its own reservation never
-        reaches the caller; any other exception propagates, as in step 2.
+        reaches the caller; any other exception propagates, as in step 2. From v1.904 ``deadline``, None or the
+        call's start read and ``deadline_s``, reaches its provider call as a route entry's does; a job passes none
+        (7 v1.904).
         """
         registry = self.router.registry
         tags = dict(call_tags, shadow="true")
@@ -1177,7 +1184,7 @@ class Executor:
                 except RateLimited:
                     return
             try:
-                attempt, completion, _ = self._attempt(model_id, messages, task, registry, scope)
+                attempt, completion, _ = self._attempt(model_id, messages, task, registry, scope, deadline)
             except BudgetExceeded:
                 if refused:
                     return
