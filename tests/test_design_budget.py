@@ -30,7 +30,7 @@ sub-bullet of the first, are 12.22, a research-notes spec with a cap of 40,000 b
 (RESEARCH_NOTES); 12.8 holds none of them and leaves PENDING, and the `## 12.` total is 300,000 bytes
 (330,000 from v1.456, 345,000 from v1.478, 360,000 from v1.481, 375,000 from v1.523, 390,000 from v1.528, 405,000 from v1.541,
 420,000 from v1.553, 445,000 from v1.558, 460,000 from v1.575, 475,000 from v1.827, 500,000 from v1.828, 550,000 from v1.829,
-565,000 from v1.865).
+565,000 from v1.865, 581,000 from v1.903).
 
 The time-limit line (v1.391, row DOC26): the 12.13 time-limit bullet keeps its contract and puts its earlier
 bases behind one history pointer (POINTERS), so it is at most LINE_CAP and PENDING_LINES is empty; 12.13
@@ -79,7 +79,8 @@ raises it by 15,000 to 475,000; 12.34, the repeated-line rule of the `evidence` 
 workflow subsection, which raises it by 25,000 to 500,000; 12.35, the Results at a glance rule of the README
 evidence section (v1.829, row DOC69c), is a README evidence subsection, which raises it by 50,000 to 550,000;
 12.36, the RouterBench outage results (v1.865, row DOC75), is a routing results subsection, which raises it by
-15,000 to 565,000.
+15,000 to 565,000; 12.37, the evaluator's reasons, readings and history (v1.903, row DOC49), is a contract
+subsection, which raises it by 16,000 to 581,000.
 Longtail-SWE delegation (v1.498, row E27a): 13.18, the Longtail-SWE delegation results, is a delegation results
 subsection, which raises the `## 13.` total by 22,000 to 284,000.
 
@@ -148,13 +149,20 @@ The RouterBench outage replay out of 12.33 (v1.865, row DOC75): the 12.33 outage
 amended it) is 12.36, word for word (OUTAGE_BULLET), a routing results subsection with 12.33's cap, which raises the
 `## 12.` total by 15,000 to 565,000, so the rows that add the outage table and reading have room; 12.33 points to it
 in one bullet in its place, and no file but CHANGELOG.md names it by its old place (OUTAGE_STALE).
+The evaluator's reasons, readings and history out of 12.3 (v1.903, row DOC49): 12.3's empty-split, granularity and
+slice-reading bullets and its clauses on what a v1.261 check, the v1.263 registry and the v1.135 sums replaced are
+12.37, word for word (READING_LINES, READING_CLAUSES), a contract subsection with 12.3's cap, which raises the
+`## 12.` total by 16,000 to 581,000, so 12.3 is at least 1,500 bytes under its cap; 12.3 points to them in one
+bullet, its Reading the numbers bullet stays, and no file but CHANGELOG.md names one by its old place
+(READING_STALE).
 
 The section totals (v1.456, row DOC37): each total is the one last set with the subsections it counted,
 `## 12.` 300,000 at v1.390 with 12.1 to 12.22 and `## 13.` 185,000 at v1.386 with 13.1 to 13.14
 (TOTAL_BASES), raised by the cap of each subsection added after them (12.23 and 12.24, 13.15, from v1.461,
 13.16, from v1.468, 13.17, from v1.478, 12.25, from v1.481, 12.26, from v1.498, 13.18, from v1.523, 12.27,
 from v1.528, 12.28, from v1.541, 12.29, from v1.553, 12.30, from v1.558, 12.31, from v1.575, 12.32, from
-v1.683, 13.19, from v1.827, 12.33, from v1.828, 12.34, from v1.829, 12.35 and, from v1.865, 12.36), so 565,000 and
+v1.683, 13.19, from v1.827, 12.33, from v1.828, 12.34, from v1.829, 12.35, from v1.865, 12.36 and, from v1.903,
+12.37), so 581,000 and
 300,000. While PENDING is not empty, each section with every PENDING subsection cut to its cap
 (`projected`) must fit its total; the DESIGN 12 Caps bullet names each subsection of GROUPS in its class,
 with that class's cap, and states the totals (CAPS_CLAUSES, `caps_bullet_problems`). So a subsection
@@ -171,7 +179,7 @@ from test_readme_evidence_budget import DESIGN_12_8_CEILINGS, PENDING as PENDING
 ROOT = Path(__file__).resolve().parents[1]
 DESIGN = ROOT / "DESIGN.md"
 SECTIONS = ("12", "13")
-SECTION_CAPS = {"12": 565_000, "13": 300_000}  # v1.456, 12 v1.865 (550,000 at v1.829, 500,000 at v1.828, 475,000 at v1.827, 460,000 at v1.575, 445,000 at v1.558, 420,000 at v1.553, 405,000 at v1.541, 390,000 at v1.528, 375,000 at v1.523, 360,000 at v1.481, 345,000 at v1.478, 330,000 at v1.456), 13 v1.683 (284,000 at v1.498, 262,000 at v1.468, 240,000 at v1.461); 12 300,000 at v1.390 and 260,000 at v1.386, 13 185,000
+SECTION_CAPS = {"12": 581_000, "13": 300_000}  # v1.456, 12 v1.903 (565,000 at v1.865, 550,000 at v1.829, 500,000 at v1.828, 475,000 at v1.827, 460,000 at v1.575, 445,000 at v1.558, 420,000 at v1.553, 405,000 at v1.541, 390,000 at v1.528, 375,000 at v1.523, 360,000 at v1.481, 345,000 at v1.478, 330,000 at v1.456), 13 v1.683 (284,000 at v1.498, 262,000 at v1.468, 240,000 at v1.461); 12 300,000 at v1.390 and 260,000 at v1.386, 13 185,000
 # The total each section had when it last counted its subsections, the version that set it, and the last
 # subsection number it counted (12 v1.390 with 12.1 to 12.22, 13 v1.386 with 13.1 to 13.14); each
 # subsection numbered after it raises its section's total by the cap of its class (v1.456, row DOC37).
@@ -180,7 +188,7 @@ LINE_CAP = 6_000
 # The class of each subsection number (DESIGN 12 v1.386 Caps bullet; research notes v1.390) and the cap of each class.
 GROUPS = {
     "contract": ("12.1", "12.2", "12.3", "12.4", "12.5", "13.1", "13.2", "13.3", "13.4", "13.5", "13.6", "13.7",
-                 "13.19"),
+                 "13.19", "12.37"),
     "converter": ("12.6", "12.9", "12.11", "12.14", "12.16", "12.18", "12.20", "12.23", "12.25", "13.11", "13.15"),
     "routing results": ("12.7", "12.10", "12.12", "12.15", "12.17", "12.19", "12.21", "12.24", "12.26", "12.27",
                         "12.28", "12.29", "12.30", "12.32", "12.33", "12.36"),
@@ -336,7 +344,7 @@ def test_the_class_table_names_every_heading_once_in_order():
     numbers = [number for number, _ in subsections]
     by_number = sorted(CLASS, key=lambda n: tuple(int(part) for part in n.split(".")))
     assert numbers == by_number
-    assert len(CLASS) == sum(len(group) for group in GROUPS.values()) == 55  # 54 before 12.36 (v1.865), 53 before 12.35 (v1.829), 52 before 12.34 (v1.828), 51 before 12.33 (v1.827), 36 before 13.15 (v1.394), 37 before 12.23 (v1.431), 38 before 12.24 (v1.433), 39 before 13.16 (v1.461), 40 before 13.17 (v1.468), 41 before 12.25 (v1.478), 42 before 12.26 (v1.481), 43 before 13.18 (v1.498), 44 before 12.27 (v1.523), 45 before 12.28 (v1.528), 46 before 12.29 (v1.541), 47 before 12.30 (v1.553), 48 before 12.31 (v1.558), 49 before 12.32 (v1.575), 50 before 13.19 (v1.683)
+    assert len(CLASS) == sum(len(group) for group in GROUPS.values()) == 56  # 55 before 12.37 (v1.903), 54 before 12.36 (v1.865), 53 before 12.35 (v1.829), 52 before 12.34 (v1.828), 51 before 12.33 (v1.827), 36 before 13.15 (v1.394), 37 before 12.23 (v1.431), 38 before 12.24 (v1.433), 39 before 13.16 (v1.461), 40 before 13.17 (v1.468), 41 before 12.25 (v1.478), 42 before 12.26 (v1.481), 43 before 13.18 (v1.498), 44 before 12.27 (v1.523), 45 before 12.28 (v1.528), 46 before 12.29 (v1.541), 47 before 12.30 (v1.553), 48 before 12.31 (v1.558), 49 before 12.32 (v1.575), 50 before 13.19 (v1.683)
     assert set(GROUPS) == set(CAPS)
     assert strays == []
 
@@ -826,12 +834,12 @@ def test_the_12_opening_gives_the_research_notes_cap_and_the_12_total():
     caps = [line for line in opening if line.startswith("- Caps, each a ceiling ")]
     assert len(caps) == 1
     assert "; the research notes 12.22 (v1.390, row DOC21o) and 13.16 (v1.461, row DOC38c), 40,000 each;" in caps[0]
-    assert ("; and the totals `## 12.` 565,000 and `## 13.` 300,000 (v1.456, row DOC37, v1.461, row DOC38c, v1.468, "
+    assert ("; and the totals `## 12.` 581,000 and `## 13.` 300,000 (v1.456, row DOC37, v1.461, row DOC38c, v1.468, "
             "row E25a, v1.478, row E26a, v1.481, row E26c, v1.498, row E27a, v1.523, row STRAT3f, v1.528, row "
             "STRAT3h, v1.541, row ESC3c, v1.553, row ESC3m, v1.558, row DOC47, v1.575, row VAR1b, v1.683, row DOC51, v1.827, "
-            "row DOC69a, v1.828, row DOC69b, v1.829, row DOC69c, and v1.865, row DOC75), "
+            "row DOC69a, v1.828, row DOC69b, v1.829, row DOC69c, v1.865, row DOC75, and v1.903, row DOC49), "
             in caps[0])
-    assert (CAPS["research notes"], SECTION_CAPS["12"], SECTION_CAPS["13"]) == (40_000, 565_000, 300_000)
+    assert (CAPS["research notes"], SECTION_CAPS["12"], SECTION_CAPS["13"]) == (40_000, 581_000, 300_000)
     moved = [line for line in opening if line.startswith("- Research notes out of 12.8 (v1.390, row DOC21o): ")]
     assert len(moved) == 1
     for words in ("are 12.22, a research-notes spec with a cap of 40,000 bytes, in the same order",
@@ -935,7 +943,7 @@ def test_the_caps_bullet_names_each_subsection_in_its_class_and_the_totals():
     ("; the workflow 12.13, the token permissions and Python versions of both workflows 12.31 (v1.558, row DOC47) "
      "and the repeated-line rule 12.34 (v1.828, row DOC69b), 25,000 each", "",
      ["the Caps bullet has 0 clauses opening `the workflow`, not one"]),
-    ("`## 12.` 565,000", "`## 12.` 550,000", ["the Caps bullet gives `## 12.` 550,000, not 565,000"]),
+    ("`## 12.` 581,000", "`## 12.` 565,000", ["the Caps bullet gives `## 12.` 565,000, not 581,000"]),
     # v1.829 (row DOC69c)
     (" and the Results at a glance rule 12.35 (v1.829, row DOC69c)", "", ["the README evidence clause lacks 12.35"]),
     ("12.35 (v1.829, row DOC69c), 50,000 each", "12.35 (v1.829, row DOC69c), 40,000 each",
@@ -968,7 +976,10 @@ def test_the_caps_bullet_names_each_subsection_in_its_class_and_the_totals():
     ("`## 13.` 300,000", "`## 13.` 284,000", ["the Caps bullet gives `## 13.` 284,000, not 300,000"]),
     (" and `## 13.` 300,000", "", ["the Caps bullet gives `## 13.` 0 times, not once"]),
     # v1.683 (row DOC51)
-    (" and the notes on the cost of each path 13.19 (v1.683, row DOC51)", "", ["the contract clause lacks 13.19"]),
+    (", the notes on the cost of each path 13.19 (v1.683, row DOC51)", "", ["the contract clause lacks 13.19"]),
+    # v1.903 (row DOC49)
+    (" and the evaluator's reasons, readings and history 12.37 (v1.903, row DOC49)", "",
+     ["the contract clause lacks 12.37"]),
     # v1.468 (row E25a)
     (", the registry-pair delegation results 13.17 (v1.468)", "", ["the delegation results clause lacks 13.17"]),
     # v1.498 (row E27a)
@@ -993,9 +1004,10 @@ def test_each_total_is_its_base_raised_by_the_cap_of_each_subsection_added_after
         added += later
         raised[section] = base + sum(CAPS[CLASS[number]] for number in later)
     assert sorted(added, key=by_number) == ["12.23", "12.24", "12.25", "12.26", "12.27", "12.28", "12.29", "12.30", "12.31",
-                                                "12.32", "12.33", "12.34", "12.35", "12.36", "13.15", "13.16", "13.17",
+                                                "12.32", "12.33", "12.34", "12.35", "12.36", "12.37", "13.15", "13.16",
+                                                "13.17",
                                                 "13.18", "13.19"]
-    assert raised == SECTION_CAPS == {"12": 565_000, "13": 300_000}
+    assert raised == SECTION_CAPS == {"12": 581_000, "13": 300_000}
 
 
 def test_the_projected_totals_fit_the_totals_the_caps_bullet_states():
@@ -1018,8 +1030,8 @@ def test_the_section_totals_bullet_gives_each_base_and_each_raise():
                   f"12.23 (v1.431), 12.24 (v1.433), 12.25 (v1.478), 12.26 (v1.481), 12.27 (v1.523), 12.28 (v1.528), "
                   f"12.29 (v1.541), 12.30 (v1.553), 12.32 (v1.575), 12.33 (v1.827) and 12.36 (v1.865), "
                   f"{CAPS['workflow']:,} for "
-                  f"each of 12.31 (v1.558) and 12.34 (v1.828) and {CAPS['README evidence']:,} for 12.35 (v1.829), "
-                  f"so {SECTION_CAPS['12']:,}",
+                  f"each of 12.31 (v1.558) and 12.34 (v1.828), {CAPS['README evidence']:,} for 12.35 (v1.829) "
+                  f"and {CAPS['contract']:,} for 12.37 (v1.903), so {SECTION_CAPS['12']:,}",
                   f"`## 13.` the {base13:,} of {set13}, which counts 13.1 to 13.{last13}, plus 15,000 for 13.15 "
                   f"(v1.394), 40,000 for 13.16 (v1.461), 22,000 for each of 13.17 (v1.468) and 13.18 (v1.498) and "
                   f"{CAPS['contract']:,} for 13.19 (v1.683), "
@@ -1570,7 +1582,7 @@ def test_13_19_holds_the_four_13_2_items_of_v1_705_word_for_word_and_13_2_none()
     assert len(spent) == 2
     unspent = text.replace(spent[0] + "\n", "", 1).replace(spent[1] + "\n", "", 1)
     assert dict(measure(unspent)[1])["13.2"] <= CAPS["contract"] - 1_500
-    assert SECTION_CAPS["13"] == 300_000 and len(CLASS) == 55  # 54 before 12.36 (v1.865), 53 before 12.35 (v1.829), 52 before 12.34 (v1.828), 51 before 12.33 (v1.827)
+    assert SECTION_CAPS["13"] == 300_000 and len(CLASS) == 56  # 55 before 12.37 (v1.903), 54 before 12.36 (v1.865), 53 before 12.35 (v1.829), 52 before 12.34 (v1.828), 51 before 12.33 (v1.827)
 
 
 # --- five more notes out of 13.2 (DESIGN 13 v1.708, row DOC54) ---------------------------------------
@@ -1684,7 +1696,7 @@ def test_13_19_holds_the_five_13_2_items_of_v1_708_word_for_word_and_13_2_none()
     sizes = dict(measure(text)[1])
     assert CLASS["13.19"] == CLASS["13.2"] == "contract" and CAPS["contract"] == 16_000
     assert sizes["13.2"] <= CAPS["contract"] - 1_000 and sizes["13.19"] <= CAPS["contract"]
-    assert SECTION_CAPS["13"] == 300_000 and len(CLASS) == 55  # 54 before 12.36 (v1.865), 53 before 12.35 (v1.829), 52 before 12.34 (v1.828), 51 before 12.33 (v1.827)
+    assert SECTION_CAPS["13"] == 300_000 and len(CLASS) == 56  # 55 before 12.37 (v1.903), 54 before 12.36 (v1.865), 53 before 12.35 (v1.829), 52 before 12.34 (v1.828), 51 before 12.33 (v1.827)
 
 
 # --- the RouterBench rate limits out of 12.7 (DESIGN 12 v1.827, row DOC69a) ----------------------------------
@@ -1833,7 +1845,7 @@ def test_the_changelog_holds_v1_827_and_its_clause_left_the_status_line():
     # one further from the end from v1.841 (row T109), whose CHANGELOG line ends the file
     # one further from the end from v1.842 (row CI40), whose CHANGELOG line ends the file
     # one further from the end from v1.843 (row T110), whose CHANGELOG line ends the file
-    last = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")[-76]
+    last = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")[-77]
     assert last.startswith("- v1.827 (2026-12-06): docs and tests (12, 12.7, 12.13, 12.33, row DOC69a, review iter-729 "
                            "nit 2). ")
     assert ("DESIGN 12.7's rate-limit and rate-limit table bullets (v1.822 to v1.826) move word for word to 12.33, a "
@@ -1853,11 +1865,11 @@ def test_the_changelog_holds_v1_827_and_its_clause_left_the_status_line():
     assert last.endswith(" No package module, results file, README byte or workflow changes.")
     assert len(last.encode("utf-8")) <= 600 and last.isascii()
     status = next(x for x in DESIGN.read_text(encoding="utf-8").split("\n") if x.startswith("Status: "))
-    assert status.startswith("Status: v1.902, 2026-12-11 (v1.902, ")
+    assert status.startswith("Status: v1.903, 2026-12-11 (v1.903, ")
     # from v1.832 (row E28d), whose clause led the line, v1.827's has left it and v1.828's ended it; the oldest
     # clause kept ends it (v1.891's at v1.895, row T134)
     assert "; v1.827, " not in status and "two RouterBench rate-limit bullets move word for word" not in status
-    assert status.endswith("(row DOC82); earlier versions are in CHANGELOG.md)")
+    assert status.endswith("(row DEADLINE6); earlier versions are in CHANGELOG.md)")
     assert status.count("; v1.") == 4 and "; v1.822, " not in status and "; v1.826, " not in status
 
 
@@ -2025,7 +2037,7 @@ def test_the_changelog_holds_v1_828_and_its_clause_left_the_status_line():
     # one further from the end from v1.841 (row T109), whose CHANGELOG line ends the file
     # one further from the end from v1.842 (row CI40), whose CHANGELOG line ends the file
     # one further from the end from v1.843 (row T110), whose CHANGELOG line ends the file
-    last = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")[-75]
+    last = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")[-76]
     assert last.startswith("- v1.828 (2026-12-06): docs and tests (12, 12.13, 12.34, row DOC69b, review iter-729 "
                            "nit 2). ")
     assert ("DESIGN 12.13's repeated-line bullet (v1.215 to v1.827) moves to 12.34, a workflow subsection with 12.13's "
@@ -2035,7 +2047,7 @@ def test_the_changelog_holds_v1_828_and_its_clause_left_the_status_line():
     assert last.endswith(" No package module, results file or README byte changes.")
     assert len(last.encode("utf-8")) <= 600 and last.isascii()
     status = next(x for x in DESIGN.read_text(encoding="utf-8").split("\n") if x.startswith("Status: "))
-    assert status.startswith("Status: v1.902, 2026-12-11 (v1.902, ")
+    assert status.startswith("Status: v1.903, 2026-12-11 (v1.903, ")
     # from v1.833 (row CI39), whose clause pushed v1.828's off the line, v1.829's ended it; from v1.834 (row T104),
     # whose clause pushed v1.829's off, v1.830's ended it; from v1.835 (row T105), whose clause pushed v1.830's off,
     # v1.831's ended it; from v1.836 (row HEALTH1a), whose clause pushed v1.831's off, v1.832's ended it; from v1.837
@@ -2072,9 +2084,9 @@ def test_the_changelog_holds_v1_828_and_its_clause_left_the_status_line():
     # from v1.872 (row DOC76), whose clause pushed v1.867's off, v1.868's ends it
     # from v1.873 (row BUDGET7a), whose clause pushed v1.868's off, v1.869's ends it
     # from v1.874 (row T126), whose clause pushed v1.869's off, v1.870's ends it
-    # from v1.902 (row DOC83), whose clause pushed v1.897's off, v1.898's ends it
-    assert status.endswith("names `.call_delegated` beside `.call`, given no `harness` "
-                           "(row DOC82); earlier versions are in CHANGELOG.md)")
+    # from v1.903 (row DOC49), whose clause pushed v1.898's off, v1.899's ends it
+    assert status.endswith("takes one whole-call `deadline_s` across its pairs "
+                           "(row DEADLINE6); earlier versions are in CHANGELOG.md)")
     assert status.count("; v1.") == 4 and "; v1.823, " not in status
 
 
@@ -2196,7 +2208,7 @@ def test_the_changelog_holds_v1_829_and_its_clause_left_the_status_line():
     # one further from the end from v1.841 (row T109), whose CHANGELOG line ends the file
     # one further from the end from v1.842 (row CI40), whose CHANGELOG line ends the file
     # one further from the end from v1.843 (row T110), whose CHANGELOG line ends the file
-    last = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")[-74]
+    last = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")[-75]
     assert last.startswith("- v1.829 (2026-12-06): docs and tests (12, 12.8, 12.35, row DOC69c, review iter-729 "
                            "nit 2). ")
     assert ("DESIGN 12.8's Results at a glance bullet (v1.23 to v1.828) moves word for word to 12.35, a README evidence "
@@ -2210,12 +2222,12 @@ def test_the_changelog_holds_v1_829_and_its_clause_left_the_status_line():
     assert last.endswith(" No package module, results file or README byte changes.")
     assert len(last.encode("utf-8")) <= 600 and last.isascii()
     status = next(x for x in text.split("\n") if x.startswith("Status: "))
-    assert status.startswith("Status: v1.902, 2026-12-11 (v1.902, ")
+    assert status.startswith("Status: v1.903, 2026-12-11 (v1.903, ")
     # from v1.833 (row CI39), whose clause pushed v1.828's off the line, v1.829's clause ended it; from v1.834 (row
     # T104), whose clause pushed v1.829's off, v1.830's ended it; the oldest clause kept ends it (v1.891's at
     # v1.895, row T134)
     assert "; v1.829, " not in status and "12.8 has room (row DOC69c)" not in status
-    assert status.endswith("(row DOC82); earlier versions are in CHANGELOG.md)")
+    assert status.endswith("(row DEADLINE6); earlier versions are in CHANGELOG.md)")
     assert status.count("; v1.") == 4 and "; v1.824, " not in status and "; v1.828, " not in status
 
 
@@ -2246,11 +2258,12 @@ def test_12_36_holds_the_outage_bullet_of_12_33_word_for_word_and_12_33_a_pointe
     text = DESIGN.read_text(encoding="utf-8")
     body, rate_body = subsection_body(text, "12.36"), subsection_body(text, "12.33")
     assert [line for line in text.splitlines() if line.startswith("### 12.36 ")] == [OUTAGE_HEADING]
-    # A Purpose line, the bullet, then the blank line before `## 13.`; 12.36 is the last subsection of 12. From v1.867
-    # (row E30b) the table bullet follows the moved one, so `## 13.` is a line further on.
+    # A Purpose line, the bullet, then the blank line before the next heading; 12.36 was the last subsection of 12
+    # until v1.903 (row DOC49), whose 12.37 follows it. From v1.867 (row E30b) the table bullet follows the moved one,
+    # so the next heading is a line further on.
     assert len(body) == 4 and body[0].startswith("Purpose: ") and body[3] == ""
     assert body[2].startswith("- Outage table (v1.867, row E30b): ")
-    assert text.split("\n### 12.36 ", 1)[1].split("\n", 5)[5].startswith("## 13. ")
+    assert text.split("\n### 12.36 ", 1)[1].split("\n", 5)[5].startswith("### 12.37 ")
     opening, size, digest = OUTAGE_BULLET
     assert body[1].startswith(opening) and len(body[1].encode("utf-8")) == size
     assert hashlib.sha256(body[1].encode("utf-8")).hexdigest() == digest
@@ -2267,7 +2280,7 @@ def test_12_36_holds_the_outage_bullet_of_12_33_word_for_word_and_12_33_a_pointe
     assert rate_body[-2:] == [OUTAGE_POINTER, ""]
     assert rate_body[-3].startswith("- Rate-limit workers (v1.854, row E28f, ")
     sizes = dict(measure(text)[1])
-    assert CLASS["12.36"] == CLASS["12.33"] == "routing results" and len(CLASS) == 55  # 54 before 12.36 (v1.865)
+    assert CLASS["12.36"] == CLASS["12.33"] == "routing results" and len(CLASS) == 56  # 55 before 12.37 (v1.903), 54 before 12.36 (v1.865)
     # 12.33 was 14,903 bytes at v1.864 and is 13,573 at v1.865: it loses the bullet and its newline and gains the
     # pointer and its newline
     assert 14_903 - (size + 1) + len(OUTAGE_POINTER.encode("utf-8")) + 1 == 13_573
@@ -2331,7 +2344,7 @@ def test_the_changelog_holds_v1_866_and_its_clause_left_the_status_line():
     # follows it and whose clause leads, then ..._comes_second_in_the_status_line until v1.870 (row DOC73), whose
     # clause pushed v1.865's off, so this one ended the line
     changelog = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")
-    last = changelog[-37]
+    last = changelog[-38]
     assert last.startswith("- v1.866 (2026-12-08): tests (12.33, 12.36, row T125, review iter-773 should-fix 1 and "
                            "nits 1 to 3). ")
     for words in ("tests/test_design_budget.py's outage stale-form scan names 12.33 then v1.863 or v1.864 alone, which "
@@ -2345,14 +2358,14 @@ def test_the_changelog_holds_v1_866_and_its_clause_left_the_status_line():
     assert last.isascii() and len(last.encode("utf-8")) <= 600
     assert sum(line.startswith("- v1.866 ") for line in changelog) == 1
     status = next(line for line in DESIGN.read_text(encoding="utf-8").splitlines() if line.startswith("Status: "))
-    assert status.startswith("Status: v1.902, 2026-12-11 (v1.902, ")
+    assert status.startswith("Status: v1.903, 2026-12-11 (v1.903, ")
     assert "; v1.866, " not in status and "(row T125)" not in status  # from v1.871 (row HEALTH2)
     assert "; v1.865, " not in status  # from v1.870 (row DOC73)
     # v1.866's clause pushed v1.861's off, and v1.867's (row E30b) v1.862's, so v1.863's then ended the line; the
     # oldest clause kept ends it (v1.891's at v1.895, row T134)
     assert status.count("; v1.") == 4 and "; v1.861, " not in status and "; v1.862, " not in status
     assert status.isascii()
-    assert status.endswith(" (row DOC82); earlier versions are in CHANGELOG.md)")
+    assert status.endswith(" (row DEADLINE6); earlier versions are in CHANGELOG.md)")
 
 
 def test_the_changelog_holds_v1_865_and_its_clause_left_the_status_line():
@@ -2361,7 +2374,7 @@ def test_the_changelog_holds_v1_865_and_its_clause_left_the_status_line():
     # named test_the_changelog_ends_with_v1_865_and_the_status_line_leads_with_it until v1.866 (row T125), whose line
     # follows it and whose clause leads, then ..._comes_second_in_the_status_line until v1.867 (row E30b)
     changelog = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")
-    last = changelog[-38]
+    last = changelog[-39]
     assert last.startswith("- v1.865 (2026-12-08): docs and tests (12, 12.33, 12.36, row DOC75). ")
     for words in ("DESIGN 12.33's outage-replay bullet (v1.863 and v1.864) moves word for word to 12.36, a routing "
                   "results subsection with 12.33's cap, which raises the `## 12.` total by 15,000 to 565,000,",
@@ -2372,7 +2385,7 @@ def test_the_changelog_holds_v1_865_and_its_clause_left_the_status_line():
     assert last.isascii() and len(last.encode("utf-8")) <= 600
     assert sum(line.startswith("- v1.865 ") for line in changelog) == 1
     status = next(line for line in DESIGN.read_text(encoding="utf-8").splitlines() if line.startswith("Status: "))
-    assert status.startswith("Status: v1.902, 2026-12-11 (v1.902, ")
+    assert status.startswith("Status: v1.903, 2026-12-11 (v1.903, ")
     assert "; v1.865, " not in status and "so the outage table and reading have room (row DOC75)" not in status
     assert "; v1.864, " not in status  # from v1.869 (row DOC72)
     # v1.865's clause pushed v1.860's off, v1.866's (row T125) v1.861's and v1.867's (row E30b) v1.862's, so v1.863's
@@ -2380,4 +2393,147 @@ def test_the_changelog_holds_v1_865_and_its_clause_left_the_status_line():
     assert status.count("; v1.") == 4 and "; v1.860, " not in status and "; v1.861, " not in status
     assert "; v1.862, " not in status
     assert status.isascii()
-    assert status.endswith(" (row DOC82); earlier versions are in CHANGELOG.md)")
+    assert status.endswith(" (row DEADLINE6); earlier versions are in CHANGELOG.md)")
+
+
+# --- the evaluator's reasons, readings and history out of 12.3 (DESIGN 12 v1.903, row DOC49) -------------------------
+
+READING_HEADING = "### 12.37 Reasons, readings and history of the evaluator (`evaluate`, 12.3; out of 12.3 v1.903)"
+# The three whole lines as 12.3 held them at v1.902 (7e3a0dd): opening, UTF-8 bytes and sha256, so a word changed in
+# the move fails; each is a 12.37 line as it was.
+READING_LINES = (
+    ("- The empty-split rule is deliberately strict: ", 262,
+     "0c2a3e99eea605b8dd41cbd61e740886c028d5b598a9b47a730e1531bf3cbf61"),
+    ("- Granularity: in `summary`, ", 337, "bf84342aa1c58fe2d59c37fcbbdfe01aab68c34b6bcd5c40d18ea080a5439f3b"),
+    ("  - Reading them: a slice is calibrated on its own items only, ", 303,
+     "88bbeca8777061c7a787f20c4b66bf73b4712ae37cf90b9b3087add696c59ffe"),
+)
+# The clauses on what a rule replaced, each with the 12.3 text that led it at v1.902 and the label of its 12.37
+# sub-bullet; the v1.263 one by opening, bytes and sha256, as it is 488 bytes.
+READING_CLAUSES = (
+    ("(v1.261; ", "before it `True` passed as 1 and a float such as 2.5 was taken", "`min_samples`: "),
+    ("(v1.261; ", "before it a string or `None` raised `TypeError`", "`confidence`: "),
+    ("(v1.261; ", "before it the last of them replaced the others, so Outcomes given to `evaluate` without "
+                  "`outcomes_from_rows` were never checked for a repeat", "a repeated (task, item, model): "),
+    (", ", "where the v1.134 code made 2M + 3 and 2M + 4 per cell", ""),
+    (". ", "Every cell, summary row and per-task row is the v1.134 one bit for bit", ""),
+)
+REGISTRY_CLAUSE = ("before it each model was priced at its mean times 1,000,000 ", 488,
+                   "ed049a55ecce91c9bc70fc7e60b04518ef716e9bb772c63228ab8d4ebdf856cf")
+READING_POINTER = ("- Reasons, readings and history (v1.903, row DOC49): why the empty-split rule is strict, what "
+                   "`summary`'s rates weigh, how to read a slice, and what the v1.261 checks, the v1.263 registry and "
+                   "the v1.135 sums replaced, are 12.37")
+READING_PARENTS = ("- Checks (v1.261), what three of them replaced:", "- `routed` (v1.263), what its registry replaced:",
+                   "- v1.135, computed once per split, against the v1.134 code:", "- v1.514 slices (row STRAT2):")
+OLD_PLACE_3 = "12" + ".3"
+# A reference to a moved item by its old place: the old place, then within 60 characters a word of one moved item
+# (its label or a phrase only it holds), or that word, then the old place. Built from parts, so this file holds none.
+# The Reading the numbers bullet stays 12.3's, and so do the empty-split rule itself (12.6 cites
+# `12.3's empty-split rule`) and the v1.263 registry rule (two research tests cite `12.3's registry` beside the
+# one-ulp case), so none of those forms is stale.
+READING_WORDS = ("Granularity", "deliberately strict", "Reading them", "v1.134 code", "one-token task", "passed as 1",
+                 "raised `TypeError`", "never checked for a repeat")
+READING_STALE = re.compile(r"(?<![\d.])" + re.escape(OLD_PLACE_3) + r"(?![\d])[^\n]{0,60}?(?:"
+                           + "|".join(re.escape(w) for w in READING_WORDS) + r")|(?:"
+                           + "|".join(re.escape(w) for w in READING_WORDS) + r")[^\n]{0,60}?(?<![\d.])"
+                           + re.escape(OLD_PLACE_3) + r"(?![\d])")
+
+
+def test_12_37_holds_12_3_s_reasons_readings_and_history_word_for_word_and_12_3_a_pointer():
+    text = DESIGN.read_text(encoding="utf-8")
+    body, contract = subsection_body(text, "12.37"), subsection_body(text, "12.3")
+    assert [line for line in text.splitlines() if line.startswith("### 12.37 ")] == [READING_HEADING]
+    # A Purpose line, thirteen item lines, then the blank line before `## 13.`; 12.37 is the last subsection of 12.
+    assert len(body) == 15 and body[0].startswith("Purpose: ") and body[14] == ""
+    assert text.split("\n### 12.37 ", 1)[1].split("\n", 16)[16].startswith("## 13. ")
+    for words in ("Purpose: the items of 12.3 that state no part of `evaluate`'s contract (12 v1.903, row DOC49),",
+                  "word for word, in their 12.3 order, each clause under a bullet naming its 12.3 bullet,",
+                  "Its class is contract, with 12.3's cap (the 12 Caps bullet).",
+                  "the rules they explain, and the Reading the numbers bullet, which README and the results notes "
+                  "cite as 12.3, stay 12.3's."):
+        assert body[0].count(words) == 1, words
+    whole = {}
+    for opening, size, digest in READING_LINES:
+        found = [line for line in body if line.startswith(opening)]
+        assert len(found) == 1 and len(found[0].encode("utf-8")) == size, opening
+        assert hashlib.sha256(found[0].encode("utf-8")).hexdigest() == digest
+        assert sum(line.startswith(opening) for line in text.splitlines()) == 1
+        whole[opening] = body.index(found[0])
+    for lead, clause, label in READING_CLAUSES:
+        assert body.count("  - " + label + clause) == 1, clause
+        assert text.count(clause) == 1 and not [line for line in contract if clause in line]
+        assert lead + clause not in text
+    opening, size, digest = REGISTRY_CLAUSE
+    registry = [line[4:] for line in body if line.startswith("  - " + opening)]
+    assert len(registry) == 1 and len(registry[0].encode("utf-8")) == size
+    assert hashlib.sha256(registry[0].encode("utf-8")).hexdigest() == digest
+    assert text.count(opening) == 1
+    # In their 12.3 order, each clause under the bullet that names its 12.3 bullet
+    assert [body.index(parent) for parent in READING_PARENTS] == [1, 6, 8, 12]
+    assert (whole["- The empty-split rule is deliberately strict: "], whole["- Granularity: in `summary`, "],
+            whole["  - Reading them: a slice is calibrated on its own items only, "]) == (5, 11, 13)
+    # 12.3 keeps the rules, one pointer in the empty-split bullet's place, and its Reading the numbers bullet.
+    assert contract.count(READING_POINTER) == 1
+    checks = [line for line in contract if line.startswith("- Checked before any work, each a `ValueError`: ")]
+    assert len(checks) == 1 and checks[0].count("(v1.261)") == 3 and "(v1.261; " not in checks[0]
+    assert contract[contract.index(checks[0]) + 1] == READING_POINTER
+    assert sum(line.startswith("- Reading the numbers: ") for line in contract) == 1
+    assert [line for line in contract if line.startswith("  - `routed`: ")][0].endswith(
+        "the two scripts that import it live in this repo and change with it)")
+    assert [line for line in contract if line.startswith("  - v1.135, computed once per split: ")][0].endswith(
+        "each cell has its own `models`, `success` and `cost_usd` dicts")
+    sizes = dict(measure(text)[1])
+    assert CLASS["12.37"] == CLASS["12.3"] == "contract" and len(CLASS) == 56  # 55 before 12.37 (v1.903)
+    # 12.3 was 15,971 bytes at v1.902: it loses the three lines and their newlines and the six clauses, each with the
+    # `; `, `, ` or `. ` before it (a v1.261 tag stays as `(v1.261)`), and gains the pointer and its newline
+    lost = sum(size + 1 for _, size, _ in READING_LINES) + sum(len((lead[-2:] + clause).encode("utf-8"))
+                                                                for lead, clause, _ in READING_CLAUSES)
+    lost += len("; ".encode("utf-8")) + REGISTRY_CLAUSE[1]
+    assert 15_971 - lost + len(READING_POINTER.encode("utf-8")) + 1 == sizes["12.3"] == 14_422
+    assert sizes["12.3"] <= CAPS["contract"] - 1_500 and sizes["12.37"] <= CAPS["contract"]
+
+
+def test_no_file_names_a_moved_item_by_its_old_place():
+    files = [ROOT / "DESIGN.md", ROOT / "README.md"] + sorted((ROOT / ".github" / "workflows").glob("*.yml"))
+    for folder in ("evidence", "model_routing", "research", "tests"):
+        files += sorted(path for path in (ROOT / folder).rglob("*") if path.suffix in (".py", ".md"))
+    texts = {path.relative_to(ROOT).as_posix(): path.read_text(encoding="utf-8") for path in files}
+    assert "tests/test_design_budget.py" in texts and "evidence/routerbench/RESULTS.md" in texts
+    found = [(name, m.group(0)) for name, body in texts.items() for m in READING_STALE.finditer(body)]
+    assert found == []
+
+
+def test_the_reading_stale_form_catches_an_old_reference_and_no_kept_one():
+    for old in (OLD_PLACE_3 + " (Granularity) names it", "DESIGN " + OLD_PLACE_3 + ', "Reading them"',
+                "the rule " + OLD_PLACE_3 + " says is deliberately strict", "the " + OLD_PLACE_3 + " v1.134 code",
+                "Granularity, as in " + OLD_PLACE_3, "priced for a one-token task (" + OLD_PLACE_3 + " v1.263)"):
+        assert READING_STALE.search(old), old
+    for kept in ('(DESIGN ' + OLD_PLACE_3 + ', "Reading the numbers")', "so in practice " + OLD_PLACE_3
+                 + "'s empty-split rule does not trip", "the re-split correlation that " + OLD_PLACE_3
+                 + " (Reading the numbers) names", READING_HEADING, READING_POINTER,
+                 "Granularity: in `summary` (" + OLD_PLACE_3 + "7)", "the 1" + OLD_PLACE_3 + " Granularity",
+                 # the two fallback scripts' tests cite the registry rule, which stays, beside the case it fixed
+                 "the script rebuilds a cell's router over " + OLD_PLACE_3 + "'s registry, so of two means one ulp"):
+        assert not READING_STALE.search(kept), kept
+
+
+def test_the_changelog_ends_with_v1_903_and_the_status_line_leads_with_it():
+    changelog = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")
+    last = changelog[-1]
+    assert last.startswith("- v1.903 (2026-12-11): docs and tests (12, 12.3, 12.37, row DOC49). ")
+    for words in ("DESIGN 12.3's reason and reading bullets (the empty split, granularity, a slice) and its clauses on "
+                  "what a v1.261 check, the v1.263 registry and the v1.135 sums replaced move word for word to 12.37,",
+                  "a contract subsection with 12.3's cap, which raises the `## 12.` total by 16,000 to 581,000,",
+                  "so 12.3 is 14,422 of its 16,000 bytes;",
+                  "12.3 keeps one pointer, and its Reading the numbers bullet, which README and the results notes "
+                  "cite, stays."):
+        assert last.count(words) == 1, words
+    assert last.endswith(" No package module, results file, README byte or workflow changes.")
+    assert last.isascii() and len(last.encode("utf-8")) <= 600
+    assert sum(line.startswith("- v1.903 ") for line in changelog) == 1
+    status = next(line for line in DESIGN.read_text(encoding="utf-8").splitlines() if line.startswith("Status: "))
+    assert status.startswith("Status: v1.903, 2026-12-11 (v1.903, docs and tests: DESIGN 12.3's reason, reading and "
+                             "history items move word for word to a new subsection, 12.37, so 12.3 has room "
+                             "(row DOC49); v1.902, ")
+    assert status.count("; v1.") == 4 and "; v1.898, " not in status and status.isascii()
+    assert status.endswith("(row DEADLINE6); earlier versions are in CHANGELOG.md)")

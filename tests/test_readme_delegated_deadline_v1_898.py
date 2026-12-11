@@ -206,7 +206,8 @@ def test_design_5_2_states_v1_898_after_v1_897_and_restates_the_room():
     assert b869.count("Room, as of v1.902: ") == 1
 
 
-def test_the_changelog_holds_v1_898_before_v1_899_and_its_clause_ends_the_status_line():
+def test_the_changelog_holds_v1_898_before_v1_899_and_its_clause_left_the_status_line():
+    # named ..._and_its_clause_ends_the_status_line until v1.903 (row DOC49), whose clause leads, pushing this one off
     # named ..._and_its_clause_comes_fourth until v1.902 (row DOC83), whose line follows v1.901's and whose
     # clause leads, pushing v1.897's off
     # named ..._and_its_clause_comes_third until v1.901 (row DEADLINE7), whose line follows v1.900's and whose
@@ -216,7 +217,7 @@ def test_the_changelog_holds_v1_898_before_v1_899_and_its_clause_ends_the_status
     # named test_the_changelog_ends_with_v1_898_and_the_status_line_leads_with_it until v1.899 (row DEADLINE6),
     # whose line follows it and whose clause leads
     changelog = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")
-    last = changelog[-5]  # from v1.902 (row DOC83)
+    last = changelog[-6]  # from v1.902 (row DOC83)
     assert last.startswith("- v1.898 (2026-12-10): docs and tests (5.2, row DOC82). README's sentence on a whole-call "
                            "`deadline_s` in `## Running it in production` names `.call_delegated` with no `harness` "
                            "beside `Executor.call`")
@@ -226,19 +227,19 @@ def test_the_changelog_holds_v1_898_before_v1_899_and_its_clause_ends_the_status
     assert "bytes" not in last and last.isascii() and len(last.encode("utf-8")) <= 600
     assert not any(d in last for d in NO_DASH)
     assert sum(line.startswith("- v1.898 ") for line in changelog) == 1
-    assert changelog[-6].startswith("- v1.897 (2026-12-10): ")
-    assert changelog[-4].startswith("- v1.899 (2026-12-10): ")  # from v1.899 (row DEADLINE6)
-    assert changelog[-3].startswith("- v1.900 (2026-12-10): ")  # from v1.900 (row DEADLINE6b)
-    assert changelog[-2].startswith("- v1.901 (2026-12-10): ")  # from v1.901 (row DEADLINE7)
-    assert changelog[-1].startswith("- v1.902 (2026-12-11): ")  # from v1.902 (row DOC83)
+    assert changelog[-7].startswith("- v1.897 (2026-12-10): ")
+    assert changelog[-5].startswith("- v1.899 (2026-12-10): ")  # from v1.899 (row DEADLINE6)
+    assert changelog[-4].startswith("- v1.900 (2026-12-10): ")  # from v1.900 (row DEADLINE6b)
+    assert changelog[-3].startswith("- v1.901 (2026-12-10): ")  # from v1.901 (row DEADLINE7)
+    assert changelog[-2].startswith("- v1.902 (2026-12-11): ")  # from v1.902 (row DOC83)
     status = _design().split("\n")[2]
-    assert status.startswith("Status: v1.902, 2026-12-11 (v1.902, ")  # from v1.902 (row DOC83), whose clause leads
-    assert status.count("(row DOC83); v1.901, spec, code and tests: ") == 1  # v1.901's second
-    assert status.count("(row DEADLINE7); v1.900, spec, code, docs and tests: ") == 1  # v1.900's third
-    assert status.count("(row DEADLINE6b); v1.899, spec, code and tests: ") == 1  # v1.899's fourth
-    assert status.count("(row DEADLINE6); v1.898, docs and tests: README's production deadline sentence names "
-                        "`.call_delegated` beside `.call`, given no `harness` (row DOC82); earlier versions are in "
-                        "CHANGELOG.md)") == 1  # fifth and last, from v1.902 (row DOC83)
+    assert status.startswith("Status: v1.903, 2026-12-11 (v1.903, ")  # from v1.903 (row DOC49), whose clause leads
+    assert status.count("(row DOC49); v1.902, docs and tests: ") == 1  # v1.902's second
+    assert status.count("(row DOC83); v1.901, spec, code and tests: ") == 1  # v1.901's third
+    assert status.count("(row DEADLINE7); v1.900, spec, code, docs and tests: ") == 1  # v1.900's fourth
+    assert status.count("(row DEADLINE6b); v1.899, spec, code and tests: ") == 1  # v1.899's fifth and last
+    assert "; v1.898, " not in status and "(row DOC82)" not in status  # from v1.903 (row DOC49), whose clause leads
+    assert "`.call_delegated` beside `.call`, given no `harness`" not in status
     assert "; v1.897, " not in status and "(row DOC81)" not in status  # from v1.902 (row DOC83)
     assert status.count("; v1.") == 4 and status.isascii() and "(row DEADLINE3)" not in status
-    assert status.endswith("given no `harness` (row DOC82); earlier versions are in CHANGELOG.md)")  # from v1.902 (row DOC83)
+    assert status.endswith("across its pairs (row DEADLINE6); earlier versions are in CHANGELOG.md)")  # from v1.903 (row DOC49)
