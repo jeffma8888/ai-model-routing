@@ -215,7 +215,7 @@ def test_the_changelog_holds_v1_851_and_its_clause_left_the_status_line():
     # ..._comes_third_in_the_status_line until v1.854 (row E28f), then ..._comes_fourth_in_the_status_line until
     # v1.855 (row T119), then ..._comes_fifth_in_the_status_line until v1.856 (row T120), whose clause pushed it off
     changelog = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")
-    last = changelog[-54]
+    last = changelog[-55]
     assert last.startswith("- v1.851 (2026-12-07): docs and tests (5.2, row T115, review iter-756 should-fix 1 and 2). "
                            "For room, README's paragraph on rate limits drops three clauses that DESIGN 7 and 10 state")
     for words in ("holds for that executor alone", "a call's trial goes back if no provider call on the model follows"):
@@ -226,7 +226,7 @@ def test_the_changelog_holds_v1_851_and_its_clause_left_the_status_line():
     status = next(line for line in DESIGN.read_text(encoding="utf-8").splitlines() if line.startswith("Status: "))
     # from v1.855 (row T119) its clause ended the Status line; from v1.856 (row T120) it has left it, and v1.852's
     # ends it (tests/test_evidence_routerbench_rate_limits.py)
-    assert status.startswith("Status: v1.904, 2026-12-11 (v1.904, ")
+    assert status.startswith("Status: v1.905, 2026-12-11 (v1.905, ")
     assert "; v1.851, " not in status and "if no provider call on the model follows (row T115)" not in status
     # from v1.857 (row E29a) v1.852's clause has left the line too, and v1.853's ends it
     # from v1.858 (row E29b) v1.853's clause has left the line too, and v1.854's ends it
@@ -239,10 +239,10 @@ def test_the_changelog_holds_v1_851_and_its_clause_left_the_status_line():
     # from v1.865 (row DOC75) v1.860's clause has left the line too, and v1.861's ends it
     # from v1.866 (row T125) v1.861's clause has left the line too, and v1.862's ends it
     # later versions pushed more off; the oldest clause kept ends it (v1.891's at v1.895, row T134)
-    assert status.endswith("to a harness whose signature takes `time_left_s` (row DEADLINE6b); earlier versions are in "
+    assert status.endswith("its pairs under it as `.call_pair` does (row DEADLINE7); earlier versions are in "
                            "CHANGELOG.md)")
     assert status.count("; v1.") == 4 and status.isascii() and "; v1.847, " not in status
-    assert status.endswith(" (row DEADLINE6b); earlier versions are in CHANGELOG.md)")  # (row T117) until v1.858 (row E29b),
+    assert status.endswith(" (row DEADLINE7); earlier versions are in CHANGELOG.md)")  # (row T117) until v1.858 (row E29b),
     # then (row E28f) until v1.859 (row T121), then (row T119) until v1.860 (row T122), then (row T120) until
     # v1.861 (row E29c), then (row E29a) until v1.862 (row DOC71)
     assert re.search(r"\(row CI25\)", status) is None

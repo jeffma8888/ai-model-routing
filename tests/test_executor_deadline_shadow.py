@@ -227,10 +227,13 @@ def _seven():
     return text[text.index("## 7. Execution with fallback"):text.index("## 8. Monitoring")].rstrip("\n").split("\n")
 
 
-def test_design_7_ends_with_the_v1_904_bullet_after_v1_901_s():
+def test_design_7_holds_the_v1_904_bullet_after_v1_901_s_and_before_v1_905_s():
+    # named test_design_7_ends_with_the_v1_904_bullet_after_v1_901_s until v1.905 (row DEADLINE9), whose bullet and
+    # two sub-bullets follow it
     lines = _seven()
-    assert lines[-4].startswith("  - Tests (tests/test_executor_deadline_delegated_pair.py): ")
-    block = lines[-3:]
+    assert lines[-7].startswith("  - Tests (tests/test_executor_deadline_delegated_pair.py): ")
+    block = lines[-6:-3]  # from v1.905 (row DEADLINE9)
+    assert lines[-3].startswith("- v1.905 a deadline for a cascade's strong leg ")  # from v1.905 (row DEADLINE9)
     assert block[0].startswith("- v1.904 a deadline for an inline shadow (row DEADLINE8; v1.607, v1.617, v1.839, "
                                "v1.876 and v1.884): ")
     assert block[1].startswith("  - Stated limits: a `shadow_runner`'s job is as at v1.903, ")
@@ -271,10 +274,13 @@ def test_design_7_v1_876_and_v1_884_point_to_v1_904():
                             "v1.904, row DEADLINE8). The docstring of `.call` says so.") == 1
 
 
-def test_the_changelog_ends_with_v1_904_and_the_status_line_leads_with_it():
+def test_the_changelog_holds_v1_904_before_v1_905_and_its_clause_comes_second():
+    # named test_the_changelog_ends_with_v1_904_and_the_status_line_leads_with_it until v1.905 (row DEADLINE9),
+    # whose line follows it and whose clause leads
     last = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")
-    assert last[-2].startswith("- v1.903 (2026-12-11): ")
-    line = last[-1]
+    assert last[-3].startswith("- v1.903 (2026-12-11): ")
+    line = last[-2]
+    assert last[-1].startswith("- v1.905 (2026-12-11): ")  # from v1.905 (row DEADLINE9)
     assert line.startswith("- v1.904 (2026-12-11): spec, code and tests (7, row DEADLINE8). ")
     for words in ("a shadowed `.call` reads the clock once after its routed call returned",
                   "with no time left its shadow is shed before any health read, reservation, hold or provider call",
@@ -284,8 +290,9 @@ def test_the_changelog_ends_with_v1_904_and_the_status_line_leads_with_it():
     assert line.isascii() and len(line.encode("utf-8")) <= 600 and not any(d in line for d in NO_DASH)
     assert sum(x.startswith("- v1.904 ") for x in last) == 1
     status = DESIGN.read_text(encoding="utf-8").split("\n")[2]
-    assert status.startswith("Status: v1.904, 2026-12-11 (v1.904, spec, code and tests: with a deadline, `.call` "
-                             "sheds an inline shadow once no time is left and passes it the time left (row DEADLINE8); "
-                             "v1.903, ")
-    assert status.endswith("signature takes `time_left_s` (row DEADLINE6b); earlier versions are in CHANGELOG.md)")
+    assert status.startswith("Status: v1.905, 2026-12-11 (v1.905, ")  # from v1.905 (row DEADLINE9), whose clause leads
+    assert status.count("(row DEADLINE9); v1.904, spec, code and tests: with a deadline, `.call` sheds an inline "
+                        "shadow once no time is left and passes it the time left (row DEADLINE8); v1.903, ") == 1
+    assert status.endswith("as `.call_pair` does (row DEADLINE7); earlier versions are in CHANGELOG.md)")
     assert status.count("; v1.") == 4 and "(row DEADLINE6)" not in status
+    assert "; v1.900, " not in status and "(row DEADLINE6b)" not in status  # from v1.905 (row DEADLINE9)

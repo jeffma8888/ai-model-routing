@@ -198,8 +198,8 @@ def test_the_spec_says_what_v1_813_sets_and_what_it_leaves():
     # one further from the end of 7 from v1.837 (row T107), whose sub-bullet ends it
     # one further from the end of 7 from v1.841 (row T109), whose sub-bullet ends it
     # seven further from the end of 7 from v1.862 (row DOC71), which split the health rule's two lines into nine
-    # thirty-two further from v1.876 to v1.904 (rows DEADLINE1a to DEADLINE1c2, DEADLINE3, DEADLINE5, DEADLINE6, DEADLINE6b, DEADLINE7 and DEADLINE8), one from v1.873 (row BUDGET7a); v1.814's sub-bullet (row BUDGET4b) follows it
-    last = seven.rstrip("\n").split("\n")[-48]
+    # thirty-five further from v1.876 to v1.905 (rows DEADLINE1a to DEADLINE1c2, DEADLINE3, DEADLINE5, DEADLINE6, DEADLINE6b, DEADLINE7, DEADLINE8 and DEADLINE9), one from v1.873 (row BUDGET7a); v1.814's sub-bullet (row BUDGET4b) follows it
+    last = seven.rstrip("\n").split("\n")[-51]
     assert last.startswith(BULLET) and design.count(BULLET) == 1
     for clause in ("also carries `.call_id`, the ID `id_factory` gave that call, set where `.attempts`, `.decision` "
                    "and `.throttle_moves` are set (v1.793)",
@@ -251,11 +251,11 @@ def test_the_changelog_holds_v1_813_and_its_clause_left_the_status_line():
     # one further from the end from v1.841 (row T109), whose CHANGELOG line ends the file
     # one further from the end from v1.842 (row CI40), whose CHANGELOG line ends the file
     # one further from the end from v1.843 (row T110), whose CHANGELOG line ends the file
-    line = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")[-92]
+    line = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")[-93]
     assert line.startswith("- v1.813 (2026-12-05): spec, code and tests (4.6, 7, row BUDGET4, part BUDGET4a). ")
     assert "carries `.call_id`, that call's ID" in line and line.isascii()
     status = DESIGN.read_text(encoding="utf-8").split("\n")[2]
-    assert status.startswith("Status: v1.904, 2026-12-11 (v1.904, ")
+    assert status.startswith("Status: v1.905, 2026-12-11 (v1.905, ")
     assert "; v1.813, " not in status and "carries the call's ID as `.call_id`" not in status  # from v1.818
     assert status.count("; v1.") == 4 and "; v1.810, " not in status
-    assert status.endswith("(row DEADLINE6b); earlier versions are in CHANGELOG.md)")
+    assert status.endswith("(row DEADLINE7); earlier versions are in CHANGELOG.md)")

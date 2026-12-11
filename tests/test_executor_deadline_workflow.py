@@ -279,12 +279,13 @@ def test_design_7_holds_the_v1_896_bullet_its_limits_and_its_tests_before_v1_899
     # named test_design_7_ends_with_the_v1_896_bullet_its_limits_and_its_tests until v1.899 (row DEADLINE6),
     # whose bullet and two sub-bullets follow them
     lines = _seven()
-    bullet, limits, tests = lines[-15:-12]  # from v1.904 (row DEADLINE8)
-    assert lines[-3].startswith("- v1.904 a deadline for an inline shadow ")  # from v1.904 (row DEADLINE8)
-    assert lines[-16].startswith("  - Tests (tests/test_executor_deadline_delegated.py): ")
-    assert lines[-12].startswith("- v1.899 a deadline for a pair call ")  # from v1.899 (row DEADLINE6)
-    assert lines[-9].startswith("- v1.900 the time left reaches a harness ")  # from v1.900 (row DEADLINE6b)
-    assert lines[-6].startswith("- v1.901 a deadline for a hand-off given a harness ")  # from v1.901 (row DEADLINE7)
+    bullet, limits, tests = lines[-18:-15]  # from v1.905 (row DEADLINE9)
+    assert lines[-3].startswith("- v1.905 a deadline for a cascade's strong leg ")  # from v1.905 (row DEADLINE9)
+    assert lines[-6].startswith("- v1.904 a deadline for an inline shadow ")  # from v1.904 (row DEADLINE8)
+    assert lines[-19].startswith("  - Tests (tests/test_executor_deadline_delegated.py): ")
+    assert lines[-15].startswith("- v1.899 a deadline for a pair call ")  # from v1.899 (row DEADLINE6)
+    assert lines[-12].startswith("- v1.900 the time left reaches a harness ")  # from v1.900 (row DEADLINE6b)
+    assert lines[-9].startswith("- v1.901 a deadline for a hand-off given a harness ")  # from v1.901 (row DEADLINE7)
     assert bullet.startswith("- v1.896 a deadline for a workflow run (row DEADLINE5; v1.876 to v1.878, v1.884 and "
                              "v1.893): ")
     for words in ("`.call_workflow` gains a last keyword-only parameter, `deadline_s=None`, after `workflow`",
@@ -349,28 +350,30 @@ def test_the_changelog_holds_v1_896_before_v1_897_and_its_clause_left_the_status
     # named test_the_changelog_ends_with_v1_896_and_the_status_line_leads_with_it until v1.897 (row DOC81),
     # whose line follows it and whose clause leads
     changelog = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")
-    last = changelog[-9]  # from v1.903 (row DOC49)
+    last = changelog[-10]  # from v1.903 (row DOC49)
     assert last.startswith("- v1.896 (2026-12-10): spec, code and tests (7, 8.1, row DEADLINE5). `.call_workflow` "
                            "takes a keyword-only `deadline_s`, checked as `.call`'s is and read once at the run's "
                            "start")
     assert last.count("a cut step ends the run as a failed step does, no later step run") == 1
     assert last.isascii() and len(last.encode("utf-8")) <= 600 and not any(d in last for d in NO_DASH)
     assert sum(line.startswith("- v1.896 ") for line in changelog) == 1
-    assert changelog[-10].startswith("- v1.895 (2026-12-10): ")
-    assert changelog[-8].startswith("- v1.897 (2026-12-10): ")  # from v1.897 (row DOC81)
-    assert changelog[-7].startswith("- v1.898 (2026-12-10): ")  # from v1.898 (row DOC82)
-    assert changelog[-6].startswith("- v1.899 (2026-12-10): ")  # from v1.899 (row DEADLINE6)
-    assert changelog[-5].startswith("- v1.900 (2026-12-10): ")  # from v1.900 (row DEADLINE6b)
-    assert changelog[-4].startswith("- v1.901 (2026-12-10): ")  # from v1.901 (row DEADLINE7)
-    assert changelog[-3].startswith("- v1.902 (2026-12-11): ")  # from v1.902 (row DOC83)
+    assert changelog[-11].startswith("- v1.895 (2026-12-10): ")
+    assert changelog[-9].startswith("- v1.897 (2026-12-10): ")  # from v1.897 (row DOC81)
+    assert changelog[-8].startswith("- v1.898 (2026-12-10): ")  # from v1.898 (row DOC82)
+    assert changelog[-7].startswith("- v1.899 (2026-12-10): ")  # from v1.899 (row DEADLINE6)
+    assert changelog[-6].startswith("- v1.900 (2026-12-10): ")  # from v1.900 (row DEADLINE6b)
+    assert changelog[-5].startswith("- v1.901 (2026-12-10): ")  # from v1.901 (row DEADLINE7)
+    assert changelog[-4].startswith("- v1.902 (2026-12-11): ")  # from v1.902 (row DOC83)
     status = DESIGN.read_text(encoding="utf-8").split("\n")[2]
-    assert status.startswith("Status: v1.904, 2026-12-11 (v1.904, ")  # from v1.904 (row DEADLINE8), whose clause leads
-    assert status.count("(row DEADLINE8); v1.903, docs and tests: ") == 1  # v1.903's second
-    assert status.count("(row DOC49); v1.902, docs and tests: ") == 1  # v1.902's third
-    assert status.count("(row DOC83); v1.901, spec, code and tests: ") == 1  # v1.901's fourth
-    assert status.count("(row DEADLINE7); v1.900, spec, code, docs and tests: ") == 1  # v1.900's fifth
-    assert status.endswith("(row DEADLINE6b); earlier versions are in CHANGELOG.md)")  # and last, from v1.904 (row DEADLINE8)
+    assert status.startswith("Status: v1.905, 2026-12-11 (v1.905, ")  # from v1.905 (row DEADLINE9), whose clause leads
+    assert status.count("(row DEADLINE9); v1.904, spec, code and tests: ") == 1  # v1.904's second
+    assert status.count("(row DEADLINE8); v1.903, docs and tests: ") == 1  # v1.903's third
+    assert status.count("(row DOC49); v1.902, docs and tests: ") == 1  # v1.902's fourth
+    assert status.count("(row DOC83); v1.901, spec, code and tests: ") == 1  # v1.901's fifth
+    # and last, from v1.905 (row DEADLINE9)
+    assert status.endswith("(row DEADLINE7); earlier versions are in CHANGELOG.md)")
     assert "; v1.899, " not in status and "(row DEADLINE6)" not in status  # from v1.904 (row DEADLINE8)
+    assert "; v1.900, " not in status and "(row DEADLINE6b)" not in status  # from v1.905 (row DEADLINE9)
     assert "; v1.898, " not in status and "(row DOC82)" not in status  # from v1.903 (row DOC49)
     assert "; v1.896, " not in status and "(row DEADLINE5)" not in status  # from v1.901 (row DEADLINE7)
     assert "; v1.897, " not in status and "(row DOC81)" not in status  # from v1.902 (row DOC83)

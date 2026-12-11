@@ -1,0 +1,269 @@
+"""DESIGN 7 v1.905 (row DEADLINE9): a cascade's strong leg and a procedure's model calls start only while time is left.
+
+On a call with a `deadline_s`, a cascade's strong leg and each model call of a procedure's handle take v1.884's no-call
+check whatever the provider's signature: at the clock read the executor already makes right before the provider call,
+a time left at or below 0 makes no provider call, the `error` attempt of v1.884, while `time_left_s` is still passed
+only to a provider that takes it. A plain entry's call and a cascade's cheap leg keep v1.884's rule, and a call with no
+deadline is as at v1.904. Committed ahead of the code (v1.905 red commit): on v1.904 a provider that takes no
+`time_left_s` is called past the deadline, so every test that makes no call there fails, and so does the docstring test.
+"""
+
+import math
+from pathlib import Path
+
+import pytest
+
+from model_routing import (AllModelsFailed, Budget, Executor, FakeProvider, ProcedureResult, ProviderError,
+                           RateLimiter)
+from model_routing import executor as executor_module
+from test_cascade_rate_limits import CID, _router as cascade_router
+from test_executor_deadline_shadow import SpyLedger, SpyLimiter
+from test_executor_health import MESSAGES, Clock, _called, _ok
+from test_executor_time_left import NONE_LEFT, Reads, Timed, _attempts, _executor, _slow
+from test_procedure_rate_limits import PID, SMALL, _proc, _router as procedure_router
+
+ROOT = Path(__file__).resolve().parents[1]
+DESIGN = ROOT / "DESIGN.md"
+CHANGELOG = ROOT / "CHANGELOG.md"
+NO_DASH = ("\u2013", "\u2014")
+UP = {"sig": lambda text: True}  # a truthy signal hands the cheap leg's answer up to the strong leg
+# under cost_effective the cascade router's route is (the cascade f/c>f/s, f/p, f/s); the procedure router's, with f/b
+# excluded, is (the procedure on f/m)
+
+
+def _cascade(clock, seconds, provider_class=FakeProvider, **kwargs):
+    """A cascade call whose cheap f/c call takes ``seconds`` on ``clock`` and hands up."""
+    provider = provider_class({"f/c": _slow(clock, seconds, _ok), "f/s": _ok, "f/p": _ok})
+    executor, log = _executor(provider, clock, router=cascade_router(), **kwargs)
+    return executor, provider, log
+
+
+def _cut_cascade(provider_class):
+    clock = Clock()
+    executor, provider, log = _cascade(clock, 12.0, provider_class)
+    with pytest.raises(AllModelsFailed) as raised:
+        executor.call("t", MESSAGES, "cost_effective", signals=UP, prompt_tokens=1000, deadline_s=10.0)
+    return provider, log, raised.value, clock.reads
+
+
+# --- a cascade's strong leg ----------------------------------------------------------------------------------------
+
+def test_a_cheap_leg_that_ends_past_the_deadline_hands_up_to_no_strong_call():
+    # reads: the call's first (0.0), the loop's for the cascade (0.0), f/c's two (0.0, 12.0), f/s's start read (12.0:
+    # none left, so no call and no second read) and the loop's for f/p (12.0: cut)
+    provider, log, raised, reads = _cut_cascade(FakeProvider)
+    assert _called(provider) == ["f/c"] and reads == 6
+    assert [(a.model, a.outcome, a.error) for a in raised.attempts] == [("f/c", "ok", None), ("f/s", "error", NONE_LEFT)]
+    strong = raised.attempts[1]
+    assert (strong.latency_ms, strong.input_tokens, strong.output_tokens, strong.cost_usd) == (0.0, 0, 0, 0.0)
+    assert raised.deadline_cut == ("f/p", "f/s")
+    assert str(raised) == "all 2 routed models failed for task 't'; 2 not tried past the deadline"
+    assert [(r["model"], r["outcome"], r["error"], r["cascade"], r["escalated"], r["final"])
+            for r in _attempts(log.records)] == [("f/c", "ok", None, CID, True, False),
+                                                 ("f/s", "error", NONE_LEFT, CID, True, False)]
+    assert log.records[-1]["deadline_cut"] == ["f/p", "f/s"] and log.records[-1]["elapsed_s"] == 12.0
+
+
+def test_a_provider_that_takes_the_keyword_writes_the_same_records_as_at_v1_904():
+    # v1.884 already made no strong call to it; from v1.905 a provider without the keyword ends the same way
+    fake, fake_log, fake_raised, fake_reads = _cut_cascade(FakeProvider)
+    timed, timed_log, timed_raised, timed_reads = _cut_cascade(Timed)
+    assert timed.lefts == [("f/c", 10.0)] and _called(timed) == _called(fake) == ["f/c"]
+    assert timed_log.records == fake_log.records and timed_raised.attempts == fake_raised.attempts
+    assert timed_raised.deadline_cut == fake_raised.deadline_cut and timed_reads == fake_reads == 6
+
+
+def test_elapsed_exactly_at_the_deadline_makes_no_strong_call():
+    clock = Clock()
+    executor, provider, log = _cascade(clock, 10.0)
+    with pytest.raises(AllModelsFailed) as raised:
+        executor.call("t", MESSAGES, "cost_effective", signals=UP, prompt_tokens=1000, deadline_s=10)  # an int
+    assert _called(provider) == ["f/c"] and [a.error for a in raised.value.attempts] == [None, NONE_LEFT]
+
+
+def test_a_strong_leg_with_time_left_is_called_with_no_keyword():
+    # FakeProvider.complete takes no time_left_s, so a keyword passed to it would raise a TypeError
+    clock = Clock()
+    executor, provider, log = _cascade(clock, 3.0)
+    result = executor.call("t", MESSAGES, "cost_effective", signals=UP, prompt_tokens=1000, deadline_s=10.0)
+    assert result.model == "f/s" and _called(provider) == ["f/c", "f/s"] and clock.reads == 6
+    assert [(r["model"], r["outcome"]) for r in _attempts(log.records)] == [("f/c", "ok"), ("f/s", "ok")]
+
+
+def test_a_nan_time_left_lets_the_strong_leg_be_called():
+    clock = Reads(0.0, 0.0, 0.0, 1.0, math.nan, 2.0)  # first, loop, cheap start and end, strong start and end
+    executor, log = _executor(FakeProvider({"f/c": _ok, "f/s": _ok, "f/p": _ok}), clock, router=cascade_router())
+    result = executor.call("t", MESSAGES, "cost_effective", signals=UP, prompt_tokens=1000, deadline_s=10.0)
+    assert result.model == "f/s" and clock.reads == 6
+
+
+def test_a_strong_leg_not_made_keeps_its_reservation_settles_its_hold_at_0_and_counts_no_error():
+    clock = Clock()
+    limiter = SpyLimiter({"f/c": {"rpm_limit": 10}, "f/s": {"rpm_limit": 10}}, clock=lambda: 0.0)
+    ledger = SpyLedger([Budget("t", 100.0, "refuse")])
+    executor, provider, log = _cascade(clock, 12.0, rate_limiter=limiter, ledger=ledger, open_after_errors=1)
+    with pytest.raises(AllModelsFailed):
+        executor.call("t", MESSAGES, "cost_effective", signals=UP, prompt_tokens=1000, deadline_s=10.0)
+    assert limiter.reserved == [("f/c", False), ("f/s", False)] and ledger.reserved == [("t", {}), ("t", {})]
+    assert ledger.spent_usd("t") == pytest.approx((1000 * 1.0 + 200 * 2.0) / 1_000_000)  # f/c's call alone
+    assert ledger.held_usd("t") == 0.0
+    # with open_after_errors=1 one provider error would open f/s; the call not made counts none, so the next call,
+    # with no deadline, reaches it
+    assert executor.call("t", MESSAGES, "cost_effective", signals=UP, prompt_tokens=1000).model == "f/s"
+    assert _called(provider) == ["f/c", "f/c", "f/s"]
+
+
+# --- a procedure's model calls -------------------------------------------------------------------------------------
+
+def _procedure(clock, fn, seconds=12.0):
+    provider = FakeProvider({"f/m": _slow(clock, seconds, _ok)})
+    executor, log = _executor(provider, clock, router=procedure_router())
+    result = executor.call("t", MESSAGES, "cost_effective", procedures=[_proc(fn)], exclude_models=["f/b"],
+                           deadline_s=10.0)
+    return result, provider, log
+
+
+def test_a_procedure_s_later_model_call_with_no_time_left_raises_into_fn():
+    clock = Clock()
+    seen = []
+
+    def fn(value, call):
+        first = call(SMALL)
+        try:
+            call(SMALL)
+        except ProviderError as exc:
+            seen.append(exc)
+            return ProcedureResult(first + " then " + str(exc))
+        raise AssertionError("the second call has no time left")
+
+    result, provider, log = _procedure(clock, fn)
+    assert result.model == PID and result.text == "ok then deadline of 10.0 s reached before the provider call"
+    assert _called(provider) == ["f/m"] and type(seen[0]) is ProviderError
+    assert (seen[0].status, seen[0].retry_after) == (None, None)
+    assert [(r["model"], r["outcome"], r.get("error")) for r in _attempts(log.records)] == [
+        ("f/m", "ok", None), ("f/m", "error", NONE_LEFT), (PID, "ok", None)]
+    assert _attempts(log.records)[-1]["model_calls"] == 2  # the call not made has a record, so it counts
+
+
+def test_a_procedure_s_first_model_call_after_its_handle_spent_the_time_is_not_made_either():
+    # the handle's own code (a tool, say) takes 12 s before its first model call; that call is no nearer the route
+    # loop's read than a later one, so it takes the same check (7 v1.905's Stated limits)
+    clock = Clock()
+
+    def fn(value, call):
+        clock.now += 12.0
+        try:
+            call(SMALL)
+        except ProviderError as exc:
+            return ProcedureResult("tools ran long: " + str(exc))
+        raise AssertionError("the first call has no time left")
+
+    result, provider, log = _procedure(clock, fn)
+    assert result.text == "tools ran long: deadline of 10.0 s reached before the provider call"
+    assert _called(provider) == []
+    assert [(r["model"], r["outcome"]) for r in _attempts(log.records)] == [("f/m", "error"), (PID, "ok")]
+    assert _attempts(log.records)[-1]["model_calls"] == 1
+
+
+def test_a_procedure_s_model_calls_with_time_left_are_made_as_before():
+    clock = Clock()
+    result, provider, log = _procedure(clock, lambda value, call: ProcedureResult(call(SMALL) + call(SMALL)), 2.0)
+    assert result.text == "okok" and _called(provider) == ["f/m", "f/m"]
+
+
+# --- what keeps v1.884's rule --------------------------------------------------------------------------------------
+
+def test_a_plain_entry_reached_with_none_left_is_still_called():
+    clock = Reads(0.0, 5.0, 10.0, 11.0)  # the first read, the loop's for f/a, f/a's start read and its end read
+    provider = FakeProvider({"f/a": _ok})
+    executor, log = _executor(provider, clock)
+    assert executor.call("o", MESSAGES, deadline_s=10.0).model == "f/a"
+    assert _called(provider) == ["f/a"] and clock.reads == 4
+
+
+def test_a_cheap_leg_reached_with_none_left_is_still_called():
+    clock = Reads(0.0, 5.0, 10.0, 10.0)  # first, the loop's for the cascade, the cheap leg's start and end reads
+    provider = FakeProvider({"f/c": _ok, "f/s": _ok, "f/p": _ok})
+    executor, log = _executor(provider, clock, router=cascade_router())
+    result = executor.call("t", MESSAGES, "cost_effective", signals={"sig": lambda text: False}, prompt_tokens=1000,
+                           deadline_s=10.0)
+    assert result.model == "f/c" and _called(provider) == ["f/c"] and clock.reads == 4
+
+
+def test_without_a_deadline_a_late_strong_leg_is_called_with_no_added_read_or_signature_read(monkeypatch):
+    def forbidden(provider):
+        raise AssertionError("no signature read without a deadline")
+    monkeypatch.setattr(executor_module, "_takes_time_left", forbidden)
+    clock = Clock()
+    executor, provider, log = _cascade(clock, 12.0)
+    result = executor.call("t", MESSAGES, "cost_effective", signals=UP, prompt_tokens=1000)
+    assert result.model == "f/s" and _called(provider) == ["f/c", "f/s"] and clock.reads == 4
+
+
+# --- the docstring and the spec ------------------------------------------------------------------------------------
+
+def test_the_docstring_says_so():
+    doc = " ".join(Executor.call.__doc__.split())
+    assert doc.count("From v1.905 a cascade's strong leg and each model call of a procedure's handle reached with no "
+                     "time left are not made, whatever the provider's signature, while ``time_left_s`` still goes only "
+                     "to a provider that takes it (DESIGN 7 v1.905).") == 1
+
+
+def _seven():
+    text = DESIGN.read_text(encoding="utf-8")
+    return text[text.index("## 7. Execution with fallback"):text.index("## 8. Monitoring")].rstrip("\n").split("\n")
+
+
+def test_design_7_ends_with_the_v1_905_bullet_after_v1_904_s():
+    lines = _seven()
+    assert lines[-6].startswith("- v1.904 a deadline for an inline shadow ")
+    bullet, limits, tests = lines[-3:]
+    assert bullet.startswith("- v1.905 a deadline for a cascade's strong leg and a procedure's model calls (row "
+                             "DEADLINE9; v1.537, v1.578, v1.876 and v1.884): ")
+    for words in ("a cascade's strong leg and each model call of a procedure's handle take v1.884's no-call check "
+                  "whatever the provider's signature",
+                  "at the clock read the executor already makes right before the provider call for its latency",
+                  "`time_left_s` is still passed only to a provider that takes it",
+                  "A plain entry's call and a cascade's cheap leg keep v1.884's rule.",
+                  "a `.call_delegated` hand-off given no `harness` (v1.893) and each step of `.call_workflow` (v1.896)"):
+        assert bullet.count(words) == 1, words
+    assert limits.startswith("  - Stated limits: a plain entry's call and a cascade's cheap leg keep v1.884's rule, ")
+    for words in ("Why every model call of a procedure, its first among them: ",
+                  "Why at the start read and not a read of its own: it adds no clock read",
+                  "A shadow's provider call keeps v1.904's rule.", "The docstring of `.call` says so."):
+        assert limits.count(words) == 1, words
+    assert tests.startswith("  - Tests (tests/test_executor_deadline_later_calls.py): ")
+    for line in (bullet, limits, tests):
+        assert line.isascii() and not any(d in line for d in NO_DASH)
+    assert sum(x.startswith("- v1.905 ") for x in lines) == 1
+
+
+def test_design_7_v1_876_and_v1_884_point_to_v1_905():
+    lines = _seven()
+    [limits_876] = [x for x in lines if x.startswith("  - Stated limits: the deadline stops no entry once started, ")]
+    assert limits_876.count("a procedure's model calls run as before (from v1.905 a strong leg or a procedure's model "
+                            "call reached with no time left is not made, whatever the provider, v1.905; pointer added "
+                            "at v1.905, row DEADLINE9), and `timeout_s` still") == 1
+    [limits_884] = [x for x in lines if x.startswith("  - Stated limits: the executor stops no provider call itself: ")]
+    assert limits_884.count("and a provider without it runs as long as at v1.883 (from v1.905 a cascade's strong leg "
+                            "or a procedure's model call reached with none left is not made under it either, v1.905; "
+                            "pointer added at v1.905, row DEADLINE9). A call not made keeps") == 1
+
+
+def test_the_changelog_ends_with_v1_905_and_the_status_line_leads_with_it():
+    last = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")
+    assert last[-2].startswith("- v1.904 (2026-12-11): ")
+    line = last[-1]
+    assert line.startswith("- v1.905 (2026-12-11): spec, code and tests (7, row DEADLINE9). ")
+    for words in ("a cascade's strong leg and each model call of a procedure's handle take v1.884's no-call check "
+                  "whatever the provider's signature",
+                  "`time_left_s` still goes only to a provider that takes it"):
+        assert line.count(words) == 1, words
+    assert line.isascii() and len(line.encode("utf-8")) <= 600 and not any(d in line for d in NO_DASH)
+    assert sum(x.startswith("- v1.905 ") for x in last) == 1
+    status = DESIGN.read_text(encoding="utf-8").split("\n")[2]
+    assert status.startswith("Status: v1.905, 2026-12-11 (v1.905, spec, code and tests: with a deadline, a cascade's "
+                             "strong leg and a procedure's model calls are not made once no time is left, whatever the "
+                             "provider (row DEADLINE9); v1.904, ")
+    assert status.endswith("as `.call_pair` does (row DEADLINE7); earlier versions are in CHANGELOG.md)")
+    assert status.count("; v1.") == 4 and "(row DEADLINE6b)" not in status and status.isascii()

@@ -12,7 +12,9 @@ restated in place, says 29,998 of the section's 30,000-byte cap, 2 bytes of room
 v1.887's byte for byte (without_v1_888), and every README transcript keeps its bytes. A docs slice: no package module
 changes. Row T132 (review iter-803 nit 1) adds the procedure case live, beside the plain entry and the cascade strong
 leg, where 7 v1.876's stated limits had pinned it only in words: a procedure's next model call runs after one that
-passed the deadline, on a provider that takes no `time_left_s`.
+passed the deadline, on a provider that takes no `time_left_s`. From v1.905 (row DEADLINE9) a cascade's strong leg
+and a procedure's model call reached with no time left are not made, whatever the provider (7 v1.905), so the two
+tests of those cases pin that instead, and a plain entry's call still runs on.
 """
 
 import hashlib
@@ -130,23 +132,27 @@ def test_a_plain_entry_whose_call_passes_the_deadline_still_answers():
     assert log.records and _deadline_records(log.records) == []
 
 
-def test_a_cascade_s_strong_leg_runs_after_a_cheap_leg_that_passed_the_deadline():
+def test_a_cascade_s_strong_leg_after_a_cheap_leg_that_passed_the_deadline_is_not_made():
+    # named test_a_cascade_s_strong_leg_runs_after_a_cheap_leg_that_passed_the_deadline until v1.905 (row
+    # DEADLINE9), from which a strong leg reached with no time left is not made, whatever the provider (7 v1.905)
     # under cost_effective the route is (the cascade, f/p, f/s); a truthy signal hands the call up to f/s
     clock = Clock()
     executor, provider, log, _ = _executor({"f/c": _slow(clock, 15.0, _ok), "f/s": _ok, "f/p": _ok}, clock=clock,
                                            router=cascade_router())
-    result = executor.call("t", MESSAGES, "cost_effective", signals={"sig": lambda text: True}, prompt_tokens=1000,
-                           deadline_s=10.0)
-    assert result.model == "f/s" and _called(provider) == ["f/c", "f/s"] and clock.now == 15.0
-    assert [(r["model"], r["cascade"]) for r in log.records if "outcome" in r] == [("f/c", CID), ("f/s", CID)]
-    assert _deadline_records(log.records) == []
+    with pytest.raises(AllModelsFailed) as raised:
+        executor.call("t", MESSAGES, "cost_effective", signals={"sig": lambda text: True}, prompt_tokens=1000,
+                      deadline_s=10.0)
+    assert _called(provider) == ["f/c"] and clock.now == 15.0 and raised.value.deadline_cut == ("f/p", "f/s")
+    assert [(r["model"], r["cascade"], r["outcome"]) for r in log.records if "outcome" in r] == [
+        ("f/c", CID, "ok"), ("f/s", CID, "error")]
+    assert len(_deadline_records(log.records)) == 1
 
 
-def test_a_procedure_s_next_model_call_runs_after_one_that_passed_the_deadline():
+def test_a_procedure_s_next_model_call_after_one_that_passed_the_deadline_is_not_made():
+    # named test_a_procedure_s_next_model_call_runs_after_one_that_passed_the_deadline until v1.905 (row DEADLINE9)
     # under cost_effective the route is (the procedure, f/b); each model call of its handle takes 5 s on the clock, so
-    # the first ends at 5.0, past the 3.0 deadline, and the second is still made: FakeProvider takes no time_left_s, so
-    # the executor passes none (7 v1.884); a provider taking it has none left there and the call raises into fn
-    # (tests/test_executor_time_left.py `test_a_procedure_s_model_call_with_no_time_left_raises_into_fn`)
+    # the first ends at 5.0, past the 3.0 deadline, and from v1.905 the second is not made, though FakeProvider takes
+    # no time_left_s (7 v1.905): it raises into fn, so the procedure fails and the loop's read for f/b cuts it
     clock = Clock()
     executor, provider, log, _ = _executor({"f/m": _slow(clock, 5.0, _ok), "f/b": _ok}, clock=clock,
                                            router=procedure_router())
@@ -157,14 +163,15 @@ def test_a_procedure_s_next_model_call_runs_after_one_that_passed_the_deadline()
         after_first.append(clock.now)
         return ProcedureResult(first + call(SMALL))
 
-    result = executor.call("t", MESSAGES, "cost_effective", procedures=[_proc(run)], deadline_s=3.0)
-    assert (result.decision.primary, result.decision.fallbacks) == (PID, ("f/b",))
-    assert result.model == PID and result.text == "okok" and after_first == [5.0]
-    assert _called(provider) == ["f/m", "f/m"] and clock.now == 10.0
+    with pytest.raises(AllModelsFailed) as raised:
+        executor.call("t", MESSAGES, "cost_effective", procedures=[_proc(run)], deadline_s=3.0)
+    assert (raised.value.decision.primary, raised.value.decision.fallbacks) == (PID, ("f/b",))
+    assert after_first == [5.0] and _called(provider) == ["f/m"] and clock.now == 5.0
+    assert raised.value.deadline_cut == ("f/b",)
     assert [(r["model"], r["outcome"]) for r in log.records if "outcome" in r] == [
-        ("f/m", "ok"), ("f/m", "ok"), (PID, "ok")]
+        ("f/m", "ok"), ("f/m", "error"), (PID, "error")]
     [closing] = [r for r in log.records if r.get("model") == PID]
-    assert closing["model_calls"] == 2 and _deadline_records(log.records) == []
+    assert closing["model_calls"] == 2 and len(_deadline_records(log.records)) == 1
 
 
 def test_a_cut_call_s_deadline_record_is_its_last():
@@ -259,12 +266,12 @@ def test_the_changelog_holds_v1_888_before_v1_889_and_its_clause_left_the_status
     # named test_the_changelog_ends_with_v1_888_and_the_status_line_leads_with_it until v1.889 (row DOC79), whose
     # line follows it and whose clause leads
     changelog = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")
-    last = changelog[-17]  # from v1.893 (row DEADLINE3)
-    assert changelog[-16].startswith("- v1.889 (2026-12-09): ")
-    assert changelog[-15].startswith("- v1.890 (2026-12-10): ")  # from v1.890 (row T133)
-    assert changelog[-14].startswith("- v1.891 (2026-12-10): ")  # from v1.891 (row T134)
-    assert changelog[-13].startswith("- v1.892 (2026-12-10): ")  # from v1.892 (row DEADLINE2)
-    assert changelog[-12].startswith("- v1.893 (2026-12-10): ")  # from v1.893 (row DEADLINE3)
+    last = changelog[-18]  # from v1.893 (row DEADLINE3)
+    assert changelog[-17].startswith("- v1.889 (2026-12-09): ")
+    assert changelog[-16].startswith("- v1.890 (2026-12-10): ")  # from v1.890 (row T133)
+    assert changelog[-15].startswith("- v1.891 (2026-12-10): ")  # from v1.891 (row T134)
+    assert changelog[-14].startswith("- v1.892 (2026-12-10): ")  # from v1.892 (row DEADLINE2)
+    assert changelog[-13].startswith("- v1.893 (2026-12-10): ")  # from v1.893 (row DEADLINE3)
     assert last.startswith("- v1.888 (2026-12-09): docs and tests (5.2, row T131, review iter-801 should-fix 2 and "
                            "iter-802 nits 1 to 4). README's sentence on `.call`'s whole-call `deadline_s` says the "
                            "deadline stops no route entry started")
@@ -272,11 +279,11 @@ def test_the_changelog_holds_v1_888_before_v1_889_and_its_clause_left_the_status
     assert last.endswith("; no package module, README transcript or evidence file changes.")
     assert "bytes" not in last and last.isascii() and len(last.encode("utf-8")) <= 600
     assert sum(line.startswith("- v1.888 ") for line in changelog) == 1
-    assert changelog[-18].startswith("- v1.887 (2026-12-09): ")
+    assert changelog[-19].startswith("- v1.887 (2026-12-09): ")
     status = _design().split("\n")[2]
     # v1.893 (row DEADLINE3) pushed this one off; the newest version leads, and the oldest clause kept ends it
     # (v1.891's at v1.895, row T134), which the end pin below names
-    assert status.startswith("Status: v1.904, 2026-12-11 (v1.904, ")
+    assert status.startswith("Status: v1.905, 2026-12-11 (v1.905, ")
     assert "; v1.888, " not in status and "(row T131)" not in status
     assert status.count("; v1.") == 4 and status.isascii()
-    assert status.endswith("signature takes `time_left_s` (row DEADLINE6b); earlier versions are in CHANGELOG.md)")
+    assert status.endswith("as `.call_pair` does (row DEADLINE7); earlier versions are in CHANGELOG.md)")

@@ -197,7 +197,7 @@ def test_the_changelog_holds_v1_902_before_v1_903_and_its_clause_comes_second():
     # named test_the_changelog_ends_with_v1_902_and_the_status_line_leads_with_it until v1.903 (row DOC49),
     # whose line follows it and whose clause leads
     changelog = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")
-    last = changelog[-3]
+    last = changelog[-4]
     assert last.startswith("- v1.902 (2026-12-11): docs and tests (5.2, row DOC83). README's sentence on a whole-call "
                            "`deadline_s` in `## Running it in production` names `.call_pair` beside `Executor.call` "
                            "and `.call_delegated`")
@@ -207,11 +207,11 @@ def test_the_changelog_holds_v1_902_before_v1_903_and_its_clause_comes_second():
     assert last.endswith("; no package module, README transcript or evidence file changes.")
     assert "bytes" not in last and last.isascii() and _bytes(last) <= 600 and not any(d in last for d in NO_DASH)
     assert sum(line.startswith("- v1.902 ") for line in changelog) == 1
-    assert changelog[-4].startswith("- v1.901 (2026-12-10): ")
-    assert changelog[-2].startswith("- v1.903 (2026-12-11): ")  # from v1.903 (row DOC49)
+    assert changelog[-5].startswith("- v1.901 (2026-12-10): ")
+    assert changelog[-3].startswith("- v1.903 (2026-12-11): ")  # from v1.903 (row DOC49)
     status = _design().split("\n")[2]
-    assert status.startswith("Status: v1.904, 2026-12-11 (v1.904, ")  # from v1.903 (row DOC49), whose clause leads
+    assert status.startswith("Status: v1.905, 2026-12-11 (v1.905, ")  # from v1.903 (row DOC49), whose clause leads
     assert status.count("(row DOC49); v1.902, docs and tests: README's production deadline sentence names "
                         "`.call_pair` and a hand-off given a `harness` (row DOC83); v1.901, ") == 1
     assert status.count("; v1.") == 4 and status.isascii() and "(row DOC81)" not in status
-    assert status.endswith("signature takes `time_left_s` (row DEADLINE6b); earlier versions are in CHANGELOG.md)")
+    assert status.endswith("as `.call_pair` does (row DEADLINE7); earlier versions are in CHANGELOG.md)")
