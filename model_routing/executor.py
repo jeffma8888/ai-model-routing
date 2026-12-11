@@ -471,8 +471,8 @@ class Executor:
         whose pairs ran out raises, the pairs not started as ``.deadline_cut``, with one deadline record right before
         it raises under a monitor (DESIGN 7 v1.876 to v1.878). It stops no harness call once started (DESIGN 7
         v1.899). From v1.900 a harness whose signature takes ``time_left_s`` in a place its positional arguments
-        leave free is passed the time left as that keyword at its latency read, and one reached with no time left
-        is not called: an ``error`` attempt (DESIGN 7 v1.900).
+        leave free is passed the time left as that keyword at the start read of its latency, and one reached with
+        no time left is not called: an ``error`` attempt (DESIGN 7 v1.900).
         """
         if not callable(harness):
             raise ValueError(f"harness must be a callable, got {type(harness).__name__}")

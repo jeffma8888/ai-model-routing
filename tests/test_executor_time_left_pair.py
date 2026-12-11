@@ -332,6 +332,7 @@ def test_a_hand_off_given_a_harness_passes_it_no_keyword():
 def test_the_docstring_of_call_pair_names_the_time_left():
     doc = " ".join(inspect.getdoc(Executor.call_pair).split())
     for words in ("From v1.900 a harness whose signature takes ``time_left_s``", "is passed the time left",
+                  "at the start read of its latency",  # review iter-825 should-fix 1
                   "one reached with no time left is not called", "(DESIGN 7 v1.900)"):
         assert words in doc, words
     assert "passes a harness no time left in this version" not in doc
@@ -350,7 +351,8 @@ def test_design_7_states_v1_900_last_in_the_section():
                              "v1.818, v1.884 and v1.899): ")
     for words in ("each harness call takes its time left, `deadline_s` less the time since the call's first read "
                   "(v1.899)",
-                  "so a pair call made with a deadline reads the clock as often as at v1.899",
+                  "so a harness call made with a deadline reads the clock as often as at v1.899",
+                  # review iter-825 should-fix 2: a pair whose harness is not called reads the clock once less
                   "`inspect.signature(harness)` names a parameter `time_left_s` that a keyword can pass and those "
                   "arguments leave free",
                   "positional-or-keyword one at the fourth place or later (the fifth or later with "
@@ -366,6 +368,9 @@ def test_design_7_states_v1_900_last_in_the_section():
                   "keeps its v1.899 bytes and count"):
         assert limits.count(words) == 1, words
     assert tests.startswith("  - Tests (tests/test_executor_time_left_pair.py): ")
+    assert tests.endswith(" Docs: README's package line says `about 13,000 lines`, since model_routing/*.py is "
+                          "12,514 lines, past the 12,500 that rounds to `about 12,000` (5.2's package-line rule, "
+                          "tests/test_health_readme.py).")
     for line in (bullet, limits, tests):
         assert line.isascii() and not any(d in line for d in NO_DASH)
 
@@ -388,15 +393,34 @@ def test_four_statements_of_7_point_to_v1_900():
 def test_the_changelog_ends_with_v1_900_and_the_status_line_leads_with_it():
     changelog = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")
     last = changelog[-1]
-    assert last.startswith("- v1.900 (2026-12-10): spec, code and tests (7, row DEADLINE6b). On a `.call_pair` with a "
-                           "deadline each harness call takes its time left")
+    assert last.startswith("- v1.900 (2026-12-10): spec, code, docs and tests (7, 5.2, row DEADLINE6b). On a "
+                           "`.call_pair` with a deadline each harness call takes its time left")
+    assert last.endswith(" README's package line says `about 13,000 lines` (5.2 v1.850).")
     assert last.count("to such a harness a time left at or below 0 makes no call") == 1
+    assert last.count("at the start read the pair already makes for its latency") == 1  # review iter-825 should-fix 1
+    assert "latency read" not in last
     assert last.isascii() and len(last.encode("utf-8")) <= 600 and not any(d in last for d in NO_DASH)
     assert sum(line.startswith("- v1.900 ") for line in changelog) == 1
     assert changelog[-2].startswith("- v1.899 (2026-12-10): ")
     status = DESIGN.read_text(encoding="utf-8").splitlines()[2]
-    assert status.startswith("Status: v1.900, 2026-12-10 (v1.900, spec, code and tests: `.call_pair` passes the time "
-                             "left to a harness whose signature takes `time_left_s` (row DEADLINE6b); v1.899, ")
+    assert status.startswith("Status: v1.900, 2026-12-10 (v1.900, spec, code, docs and tests: `.call_pair` passes "
+                             "the time left to a harness whose signature takes `time_left_s` (row DEADLINE6b); "
+                             "v1.899, ")
     assert "; v1.895, " not in status and "(row DOC80)" not in status
     assert status.count("; v1.") == 4 and status.isascii()
     assert status.endswith("across its steps (row DEADLINE5); earlier versions are in CHANGELOG.md)")
+
+
+# --- README's package line (5.2 v1.850) ----------------------------------------------------------------------------
+
+def test_readme_s_package_line_says_about_13_000_lines_and_v1_899_s_bytes_are_one_step_back():
+    # the code took model_routing/*.py to 12,514 lines, past the 12,500 that rounds to 12,000
+    # (tests/test_health_readme.py)
+    import hashlib
+    from test_readme_trim import PACKAGE_LINE_V1_850, PACKAGE_LINE_V1_900, README_SHA256_V1_899, without_v1_900
+    text = (ROOT / "README.md").read_text(encoding="utf-8")
+    assert text.split("\n")[4] + "\n" == PACKAGE_LINE_V1_900 and text.count(PACKAGE_LINE_V1_900) == 1
+    back = without_v1_900(text)
+    assert back.count(PACKAGE_LINE_V1_850) == 1 and PACKAGE_LINE_V1_900 not in back
+    assert hashlib.sha256(back.encode("utf-8")).hexdigest() == README_SHA256_V1_899
+    assert without_v1_900(back) == back and without_v1_900("no such line") == "no such line"

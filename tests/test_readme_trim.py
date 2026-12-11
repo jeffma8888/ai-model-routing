@@ -1309,10 +1309,25 @@ WIDENED_V1_898 = len(DEADLINE_V1_898.encode("utf-8")) - len(DEADLINE_V1_895.enco
 README_SHA256_V1_897 = "03a89855d8f873de72e13b6b31a172b814faede4598bc87a857005d26d83efca"  # 9b12b97's README.md (v1.897's)
 
 
+# v1.900 (row DEADLINE6b): the package line says about 13,000 lines (PACKAGE_LINE_V1_900), since the code took
+# model_routing/*.py to 12,514 lines, past the 12,500 that rounds to 12,000 (tests/test_health_readme.py);
+# without_v1_898 reads through without_v1_900, which puts v1.899's bytes back (README_SHA256_V1_899)
+PACKAGE_LINE_V1_900 = "- Python 3.10+, standard library only, about 13,000 lines you can read in an afternoon\n"
+README_SHA256_V1_899 = "801ee887b14587dd1eae4e7f0d0b2ee2ffd4374c6e49c93a3c25f2bbf581c7ed"  # 6fb5ace's README.md, which is v1.898's
+
+
+def without_v1_900(text):
+    """`text` with v1.899's package line where v1.900 restated it (row DEADLINE6b); on the README, v1.899's bytes
+    (README_SHA256_V1_899). A text without the new line is returned as it is."""
+    assert text.count(PACKAGE_LINE_V1_900) <= 1
+    return text.replace(PACKAGE_LINE_V1_900, PACKAGE_LINE_V1_850, 1)
+
+
 def without_v1_898(text):
     """`text` with v1.897's words where v1.898 named `.call_delegated` in the deadline sentence and dropped two
     clauses for room (row DOC82, SWAPS_V1_898); on the README, v1.897's bytes (README_SHA256_V1_897). A text without
     the new words is returned as it is."""
+    text = without_v1_900(text)  # v1.900 (row DEADLINE6b): v1.899's package line first
     for old, new in reversed(SWAPS_V1_898):
         assert text.count(new) <= 1
         if new in text:
