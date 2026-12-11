@@ -249,12 +249,12 @@ def test_without_a_deadline_a_provider_that_takes_time_left_is_given_none():
 
 # --- the docstring and the documents -------------------------------------------------------------------------------
 
-def test_the_docstring_says_a_hand_off_takes_the_deadline_and_a_harness_does_not():
+def test_the_docstring_says_a_hand_off_takes_the_deadline_and_from_v1_901_beside_a_harness():
     doc = " ".join(Executor.call_delegated.__doc__.split())
     assert "From v1.893 ``deadline_s``, checked as :meth:`call`'s is, bounds a hand-off given no ``harness``" in doc
-    # from v1.899 (row DEADLINE6) a pair call takes one, so the reason names v1.893 and `.call_pair`'s since
-    assert "one beside a ``harness`` raises ``ValueError`` (7 v1.893), though :meth:`call_pair` takes one" in doc
-    assert "(7 v1.893)" in doc
+    # from v1.901 (row DEADLINE7) one beside a harness runs the pairs under it, so v1.893's refusal is gone
+    assert "From v1.901 one beside a ``harness`` runs its pairs under it as :meth:`call_pair` runs its own" in doc
+    assert "raises ``ValueError`` (7 v1.893)" not in doc and "(7 v1.901)" in doc
 
 
 def _seven():
