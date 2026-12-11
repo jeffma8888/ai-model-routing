@@ -390,7 +390,9 @@ DROPPED_V1_650 = [
      'one on `{"tool": "a"}` only the calls tagged so'),
     (BUDGET_LEAD, "each window's spend kept apart", "### 4.6 ", "a hold of one window never counts against another"),
     (BUDGET_LEAD, "a fallback's, a cascade leg's, a procedure's model call and a hand-off's included", "## 7. ",
-     "a cascade's cheap or strong leg or a procedure's model call, from `.call` or `.call_delegated`"),
+     # row DOC85: 7 v1.595's hold sentence names the paths each kind runs from, a hand-off running neither (7 v1.905)
+     "a plain entry's from `.call`, `.call_delegated` or a `.call_workflow` step, or a cascade's cheap or strong leg "
+     "or a procedure's model call from `.call` or a `.call_workflow` step"),
     (BUDGET_LEAD, "so tokens a provider bills for a failed call are in no budget", "## 7. ",
      "so tokens a provider bills for a failed call are in no budget"),
     (BUDGET_LEAD, "and no later route entry is tried", "## 7. ", "No later route entry is tried"),
