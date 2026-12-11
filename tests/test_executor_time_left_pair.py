@@ -343,10 +343,13 @@ def _seven():
     return text[text.index("## 7. Execution with fallback"):text.index("## 8. Monitoring")].rstrip("\n").split("\n")
 
 
-def test_design_7_states_v1_900_last_in_the_section():
+def test_design_7_holds_v1_900_before_v1_901_s():
+    # named test_design_7_states_v1_900_last_in_the_section until v1.901 (row DEADLINE7), whose bullet and two
+    # sub-bullets follow it
     lines = _seven()
-    bullet, limits, tests = lines[-3:]
-    assert lines[-4].startswith("  - Tests (tests/test_executor_deadline_pair.py): ")
+    bullet, limits, tests = lines[-6:-3]  # from v1.901 (row DEADLINE7)
+    assert lines[-7].startswith("  - Tests (tests/test_executor_deadline_pair.py): ")
+    assert lines[-3].startswith("- v1.901 a deadline for a hand-off given a harness ")  # from v1.901 (row DEADLINE7)
     assert bullet.startswith("- v1.900 the time left reaches a harness (row DEADLINE6, part DEADLINE6b; v1.678, "
                              "v1.818, v1.884 and v1.899): ")
     for words in ("each harness call takes its time left, `deadline_s` less the time since the call's first read "
@@ -365,6 +368,9 @@ def test_design_7_states_v1_900_last_in_the_section():
     for words in ("How it squares with v1.678's and v1.818's positional contract",
                   "none is passed `time_left_s` twice", "A hand-off given a `harness` still refuses a deadline "
                   "(v1.893, row DEADLINE7)", "Without a deadline no signature is read",
+                  # from v1.901 (row DEADLINE7) its hand-off statement points to v1.901
+                  "so no hand-off passes a harness the keyword (from v1.901 one does, as `.call_pair` does, "
+                  "v1.901; pointer added at v1.901, row DEADLINE7).",
                   "keeps its v1.899 bytes and count"):
         assert limits.count(words) == 1, words
     assert tests.startswith("  - Tests (tests/test_executor_time_left_pair.py): ")
@@ -380,9 +386,11 @@ def test_four_statements_of_7_point_to_v1_900():
     assert text.count(POINTER) == 4
     for words in ("from v1.899 `.call_pair` takes one but passes none, v1.899; pointer added at v1.899, row "
                   "DEADLINE6; from v1.900 it passes a harness that takes it the time left, v1.900" + POINTER
-                  + "). The docstring of `.call` says so.",
+                  + "; from v1.901 a hand-off given a `harness` passes it as `.call_pair` does, v1.901; pointer added at v1.901, row DEADLINE7). The "
+                  "docstring of `.call` says so.",  # from v1.901 (row DEADLINE7)
                   "but passes no time left, v1.899; pointer added at v1.899, row DEADLINE6; from v1.900 it passes a "
-                  "harness that takes it the time left, v1.900" + POINTER + "), so every",
+                  "harness that takes it the time left, v1.900" + POINTER + "; from v1.901 a hand-off given a "
+                  "`harness` takes one as `.call_pair` does, v1.901; pointer added at v1.901, row DEADLINE7), so every",  # from v1.901
                   "passes a harness no time left in this version (row DEADLINE6b; from v1.900 it passes one whose "
                   "signature takes `time_left_s` the time left, v1.900" + POINTER + "), so a harness",
                   "a change to that contract, row DEADLINE6b's (from v1.900 a keyword those arguments leave free, "
@@ -390,9 +398,11 @@ def test_four_statements_of_7_point_to_v1_900():
         assert text.count(words) == 1, words
 
 
-def test_the_changelog_ends_with_v1_900_and_the_status_line_leads_with_it():
+def test_the_changelog_holds_v1_900_before_v1_901_and_its_clause_comes_second():
+    # named test_the_changelog_ends_with_v1_900_and_the_status_line_leads_with_it until v1.901 (row DEADLINE7),
+    # whose line follows it and whose clause leads
     changelog = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")
-    last = changelog[-1]
+    last = changelog[-2]  # from v1.901 (row DEADLINE7)
     assert last.startswith("- v1.900 (2026-12-10): spec, code, docs and tests (7, 5.2, row DEADLINE6b). On a "
                            "`.call_pair` with a deadline each harness call takes its time left")
     assert last.endswith(" README's package line says `about 13,000 lines` (5.2 v1.850).")
@@ -401,14 +411,16 @@ def test_the_changelog_ends_with_v1_900_and_the_status_line_leads_with_it():
     assert "latency read" not in last
     assert last.isascii() and len(last.encode("utf-8")) <= 600 and not any(d in last for d in NO_DASH)
     assert sum(line.startswith("- v1.900 ") for line in changelog) == 1
-    assert changelog[-2].startswith("- v1.899 (2026-12-10): ")
+    assert changelog[-3].startswith("- v1.899 (2026-12-10): ")
+    assert changelog[-1].startswith("- v1.901 (2026-12-10): ")  # from v1.901 (row DEADLINE7)
     status = DESIGN.read_text(encoding="utf-8").splitlines()[2]
-    assert status.startswith("Status: v1.900, 2026-12-10 (v1.900, spec, code, docs and tests: `.call_pair` passes "
-                             "the time left to a harness whose signature takes `time_left_s` (row DEADLINE6b); "
-                             "v1.899, ")
+    assert status.startswith("Status: v1.901, 2026-12-10 (v1.901, ")  # from v1.901 (row DEADLINE7), whose clause leads
+    assert status.count("(row DEADLINE7); v1.900, spec, code, docs and tests: `.call_pair` passes the time left to "
+                        "a harness whose signature takes `time_left_s` (row DEADLINE6b); v1.899, ") == 1
     assert "; v1.895, " not in status and "(row DOC80)" not in status
+    assert "; v1.896, " not in status and "(row DEADLINE5)" not in status  # from v1.901 (row DEADLINE7)
     assert status.count("; v1.") == 4 and status.isascii()
-    assert status.endswith("across its steps (row DEADLINE5); earlier versions are in CHANGELOG.md)")
+    assert status.endswith("(row DOC81); earlier versions are in CHANGELOG.md)")  # from v1.901 (row DEADLINE7)
 
 
 # --- README's package line (5.2 v1.850) ----------------------------------------------------------------------------

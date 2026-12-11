@@ -161,13 +161,15 @@ def test_a_cut_hand_off_raises_as_a_route_that_ran_out_with_its_record_and_count
     assert row["deadline_cut_calls"] == 1
 
 
-def test_a_hand_off_given_a_harness_refuses_the_deadline():
+def test_a_hand_off_given_a_harness_takes_the_deadline_from_v1_901():
+    # named test_a_hand_off_given_a_harness_refuses_the_deadline until v1.901 (row DEADLINE7), from which the
+    # hand-off runs its pairs under it (DESIGN 7 v1.901); the README words `(refused beside one)` are v1.898's,
+    # which row DOC83 restates
     ex, monitor, ids = pair_executor()
     calls = []
-    with pytest.raises(ValueError) as raised:
-        ex.call_delegated(pair_decide(), BRIEF, harness=pair_harness(calls), deadline_s=5.0)
-    assert str(raised.value) == "a hand-off given a harness takes no deadline_s in this version"
-    assert ids == [] and monitor.records == [] and calls == []
+    result = ex.call_delegated(pair_decide(), BRIEF, harness=pair_harness(calls), deadline_s=5.0)
+    assert (result.call_id, result.text) == ("call-0", "answer") and ids == [0] and len(calls) == 1
+    assert [r["outcome"] for r in monitor.records] == ["ok"]
 
 
 # --- DESIGN and CHANGELOG ---------------------------------------------------------------------------------------
@@ -183,6 +185,8 @@ def test_design_5_2_states_v1_898_after_v1_897_and_restates_the_room():
     for words in ("From v1.898 the sentence's subject is `Executor.call(..., deadline_s=S)`, or `.call_delegated` with "
                   "no `harness` (refused beside one), 62 bytes more",
                   "a `deadline_s` beside a `harness` raises `ValueError` before any clock read or ID",
+                  # from v1.901 (row DEADLINE7) the hand-off runs its pairs under it
+                  "before any clock read or ID (from v1.901 the hand-off runs its pairs under it, 7 v1.901; pointer added at v1.901, row DEADLINE7)",
                   "drops ` (given back if no provider call on it follows)` (47 bytes)",
                   "drops `, writes its records and settles its budget hold` (48 bytes)",
                   "So the section is 29,965 bytes, 62 more and 95 fewer, 35 under its cap",
@@ -201,13 +205,15 @@ def test_design_5_2_states_v1_898_after_v1_897_and_restates_the_room():
     assert b869.count("Room, as of v1.898: ") == 1
 
 
-def test_the_changelog_holds_v1_898_before_v1_899_and_its_clause_comes_third():
+def test_the_changelog_holds_v1_898_before_v1_899_and_its_clause_comes_fourth():
+    # named ..._and_its_clause_comes_third until v1.901 (row DEADLINE7), whose line follows v1.900's and whose
+    # clause leads
     # named ..._and_its_clause_comes_second until v1.900 (row DEADLINE6b), whose line follows v1.899's and whose
     # clause leads
     # named test_the_changelog_ends_with_v1_898_and_the_status_line_leads_with_it until v1.899 (row DEADLINE6),
     # whose line follows it and whose clause leads
     changelog = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")
-    last = changelog[-3]  # from v1.900 (row DEADLINE6b)
+    last = changelog[-4]  # from v1.901 (row DEADLINE7)
     assert last.startswith("- v1.898 (2026-12-10): docs and tests (5.2, row DOC82). README's sentence on a whole-call "
                            "`deadline_s` in `## Running it in production` names `.call_delegated` with no `harness` "
                            "beside `Executor.call`")
@@ -217,13 +223,15 @@ def test_the_changelog_holds_v1_898_before_v1_899_and_its_clause_comes_third():
     assert "bytes" not in last and last.isascii() and len(last.encode("utf-8")) <= 600
     assert not any(d in last for d in NO_DASH)
     assert sum(line.startswith("- v1.898 ") for line in changelog) == 1
-    assert changelog[-4].startswith("- v1.897 (2026-12-10): ")
-    assert changelog[-2].startswith("- v1.899 (2026-12-10): ")  # from v1.899 (row DEADLINE6)
-    assert changelog[-1].startswith("- v1.900 (2026-12-10): ")  # from v1.900 (row DEADLINE6b)
+    assert changelog[-5].startswith("- v1.897 (2026-12-10): ")
+    assert changelog[-3].startswith("- v1.899 (2026-12-10): ")  # from v1.899 (row DEADLINE6)
+    assert changelog[-2].startswith("- v1.900 (2026-12-10): ")  # from v1.900 (row DEADLINE6b)
+    assert changelog[-1].startswith("- v1.901 (2026-12-10): ")  # from v1.901 (row DEADLINE7)
     status = _design().split("\n")[2]
-    assert status.startswith("Status: v1.900, 2026-12-10 (v1.900, ")  # from v1.900 (row DEADLINE6b), whose clause leads
-    assert status.count("(row DEADLINE6b); v1.899, spec, code and tests: ") == 1  # v1.899's second
+    assert status.startswith("Status: v1.901, 2026-12-10 (v1.901, ")  # from v1.901 (row DEADLINE7), whose clause leads
+    assert status.count("(row DEADLINE7); v1.900, spec, code, docs and tests: ") == 1  # v1.900's second
+    assert status.count("(row DEADLINE6b); v1.899, spec, code and tests: ") == 1  # v1.899's third
     assert status.count("(row DEADLINE6); v1.898, docs and tests: README's production deadline sentence names "
                         "`.call_delegated` beside `.call`, given no `harness` (row DOC82); v1.897, docs and tests: ") == 1
     assert status.count("; v1.") == 4 and status.isascii() and "(row DEADLINE3)" not in status
-    assert status.endswith("across its steps (row DEADLINE5); earlier versions are in CHANGELOG.md)")  # from v1.900 (row DEADLINE6b)
+    assert status.endswith("for the whole run (row DOC81); earlier versions are in CHANGELOG.md)")  # from v1.901 (row DEADLINE7)

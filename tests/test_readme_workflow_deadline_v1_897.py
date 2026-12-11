@@ -168,7 +168,9 @@ def test_design_5_2_states_v1_897_after_v1_895_s_bullet():
     assert bullet.isascii() and not any(d in bullet for d in NO_DASH)
 
 
-def test_the_changelog_holds_v1_897_before_v1_898_and_its_clause_comes_fourth():
+def test_the_changelog_holds_v1_897_before_v1_898_and_its_clause_ends_the_status_line():
+    # named ..._and_its_clause_comes_fourth until v1.901 (row DEADLINE7), whose line follows v1.900's and whose
+    # clause leads, pushing v1.896's off
     # named ..._and_its_clause_comes_third until v1.900 (row DEADLINE6b), whose line follows v1.899's and whose
     # clause leads
     # named ..._and_its_clause_comes_second until v1.899 (row DEADLINE6), whose line follows v1.898's and whose
@@ -176,7 +178,7 @@ def test_the_changelog_holds_v1_897_before_v1_898_and_its_clause_comes_fourth():
     # named test_the_changelog_ends_with_v1_897_and_the_status_line_leads_with_it until v1.898 (row DOC82),
     # whose line follows it and whose clause leads
     changelog = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")
-    last = changelog[-4]  # from v1.900 (row DEADLINE6b)
+    last = changelog[-5]  # from v1.901 (row DEADLINE7)
     assert last.startswith("- v1.897 (2026-12-10): docs and tests (5.2, row DOC81). README's `## Route each step of a "
                            "workflow` says")
     assert last.count("`.call_workflow(..., deadline_s=S)` holds one deadline for the whole run") == 1
@@ -184,15 +186,19 @@ def test_the_changelog_holds_v1_897_before_v1_898_and_its_clause_comes_fourth():
     assert last.endswith("; no package module, README transcript or evidence file changes.")
     assert last.isascii() and len(last.encode("utf-8")) <= 600 and not any(d in last for d in NO_DASH)
     assert sum(line.startswith("- v1.897 ") for line in changelog) == 1
-    assert changelog[-5].startswith("- v1.896 (2026-12-10): ")
-    assert changelog[-3].startswith("- v1.898 (2026-12-10): ")  # from v1.898 (row DOC82)
-    assert changelog[-2].startswith("- v1.899 (2026-12-10): ")  # from v1.899 (row DEADLINE6)
-    assert changelog[-1].startswith("- v1.900 (2026-12-10): ")  # from v1.900 (row DEADLINE6b)
+    assert changelog[-6].startswith("- v1.896 (2026-12-10): ")
+    assert changelog[-4].startswith("- v1.898 (2026-12-10): ")  # from v1.898 (row DOC82)
+    assert changelog[-3].startswith("- v1.899 (2026-12-10): ")  # from v1.899 (row DEADLINE6)
+    assert changelog[-2].startswith("- v1.900 (2026-12-10): ")  # from v1.900 (row DEADLINE6b)
+    assert changelog[-1].startswith("- v1.901 (2026-12-10): ")  # from v1.901 (row DEADLINE7)
     status = _design().split("\n")[2]
-    assert status.startswith("Status: v1.900, 2026-12-10 (v1.900, ")  # from v1.900 (row DEADLINE6b), whose clause leads
-    assert status.count("(row DEADLINE6b); v1.899, spec, code and tests: ") == 1  # v1.899's second
-    assert status.count("(row DEADLINE6); v1.898, docs and tests: ") == 1  # v1.898's third, from v1.900
+    assert status.startswith("Status: v1.901, 2026-12-10 (v1.901, ")  # from v1.901 (row DEADLINE7), whose clause leads
+    assert status.count("(row DEADLINE7); v1.900, spec, code, docs and tests: ") == 1  # v1.900's second
+    assert status.count("(row DEADLINE6b); v1.899, spec, code and tests: ") == 1  # v1.899's third
+    assert status.count("(row DEADLINE6); v1.898, docs and tests: ") == 1  # v1.898's fourth, from v1.901
     assert status.count("(row DOC82); v1.897, docs and tests: README's workflow section says "
-                        "`.call_workflow` holds one `deadline_s` for the whole run (row DOC81); v1.896, ") == 1
+                        "`.call_workflow` holds one `deadline_s` for the whole run (row DOC81); earlier versions are "
+                        "in CHANGELOG.md)") == 1  # fifth and last, from v1.901 (row DEADLINE7)
+    assert "; v1.896, " not in status and "(row DEADLINE5)" not in status  # from v1.901 (row DEADLINE7)
     assert status.count("; v1.") == 4 and status.isascii() and "(row DEADLINE3)" not in status  # from v1.898
-    assert status.endswith("across its steps (row DEADLINE5); earlier versions are in CHANGELOG.md)")  # from v1.900 (row DEADLINE6b)
+    assert status.endswith("for the whole run (row DOC81); earlier versions are in CHANGELOG.md)")  # from v1.901 (row DEADLINE7)

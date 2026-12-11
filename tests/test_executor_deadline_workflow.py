@@ -272,14 +272,16 @@ def _seven():
 
 
 def test_design_7_holds_the_v1_896_bullet_its_limits_and_its_tests_before_v1_899_s():
+    # from v1.901 (row DEADLINE7) v1.901's bullet and two sub-bullets follow v1.900's
     # from v1.900 (row DEADLINE6b) v1.900's bullet and two sub-bullets follow v1.899's
     # named test_design_7_ends_with_the_v1_896_bullet_its_limits_and_its_tests until v1.899 (row DEADLINE6),
     # whose bullet and two sub-bullets follow them
     lines = _seven()
-    bullet, limits, tests = lines[-9:-6]  # from v1.900 (row DEADLINE6b)
-    assert lines[-10].startswith("  - Tests (tests/test_executor_deadline_delegated.py): ")
-    assert lines[-6].startswith("- v1.899 a deadline for a pair call ")  # from v1.899 (row DEADLINE6)
-    assert lines[-3].startswith("- v1.900 the time left reaches a harness ")  # from v1.900 (row DEADLINE6b)
+    bullet, limits, tests = lines[-12:-9]  # from v1.901 (row DEADLINE7)
+    assert lines[-13].startswith("  - Tests (tests/test_executor_deadline_delegated.py): ")
+    assert lines[-9].startswith("- v1.899 a deadline for a pair call ")  # from v1.899 (row DEADLINE6)
+    assert lines[-6].startswith("- v1.900 the time left reaches a harness ")  # from v1.900 (row DEADLINE6b)
+    assert lines[-3].startswith("- v1.901 a deadline for a hand-off given a harness ")  # from v1.901 (row DEADLINE7)
     assert bullet.startswith("- v1.896 a deadline for a workflow run (row DEADLINE5; v1.876 to v1.878, v1.884 and "
                              "v1.893): ")
     for words in ("`.call_workflow` gains a last keyword-only parameter, `deadline_s=None`, after `workflow`",
@@ -292,7 +294,8 @@ def test_design_7_holds_the_v1_896_bullet_its_limits_and_its_tests_before_v1_899
         assert bullet.count(words) == 1, words
     assert limits.startswith("  - Stated limits: the run reads the deadline only in its steps' route loops")
     assert limits.count("`.call_pair` and a hand-off given a `harness` still take no deadline (v1.893; from v1.899 "
-                        "`.call_pair` takes one, v1.899" + "; pointer added at v1.899, row DEADLINE6)") == 1  # from v1.899 (row DEADLINE6)
+                        "`.call_pair` takes one, v1.899" + "; pointer added at v1.899, row DEADLINE6; from v1.901 a "
+                        "hand-off given a `harness` takes one, v1.901; pointer added at v1.901, row DEADLINE7)") == 1  # from v1.901 (row DEADLINE7)
     assert tests.startswith("  - Tests (tests/test_executor_deadline_workflow.py): ")
     for line in (bullet, limits, tests):
         assert line.isascii() and not any(d in line for d in NO_DASH)
@@ -304,26 +307,36 @@ def test_the_six_statements_that_call_workflow_takes_no_deadline_point_to_v1_896
     pointer = "; pointer added at v1.896, row DEADLINE5"
     assert text.count(pointer + ")") == 0 and text.count(pointer + "; from v1.899 ") == 6
     p6 = "; pointer added at v1.899, row DEADLINE6)"
+    # from v1.901 (row DEADLINE7) the hand-off given a harness gains v1.901's pointer after v1.899's or v1.900's
+    p7 = "; pointer added at v1.899, row DEADLINE6; from v1.901 a hand-off given a `harness` takes one, v1.901"
+    p7 += "; pointer added at v1.901, row DEADLINE7)"
+    p7w = "; pointer added at v1.899, row DEADLINE6; from v1.901 a cut hand-off given a `harness` writes one, "
+    p7w += "v1.901; pointer added at v1.901, row DEADLINE7)"
+    p7r = "; pointer added at v1.899, row DEADLINE6; from v1.901 also by a `.call_delegated` hand-off given a "
+    p7r += "`harness`, 7 v1.901; pointer added at v1.901, row DEADLINE7)"
     # from v1.900 (row DEADLINE6b) the time-left statement gains v1.900's pointer after v1.899's
     p6b = "; pointer added at v1.899, row DEADLINE6; from v1.900 it passes a harness that takes it the time left, v1.900; pointer added at "
-    p6b += "v1.900, row DEADLINE6b)"
+    p6b += "v1.900, row DEADLINE6b; from v1.901 a hand-off given a `harness` passes it as `.call_pair` does, "
+    p6b += "v1.901; pointer added at v1.901, row DEADLINE7)"
     after = "; pointer added at v1.893, row DEADLINE3; from v1.896 "
     for words in (after + "`.call_workflow` takes one, v1.896" + pointer + "; from v1.899 `.call_pair` takes one, "
-                  "v1.899" + p6 + ";",
+                  "v1.899" + p7 + ";",
                   after + "`.call_workflow` takes one, v1.896" + pointer + "; from v1.899 `.call_pair` takes one, "
-                  "v1.899" + p6 + ".",
+                  "v1.899" + p7 + ".",
                   after + "a `.call_workflow` step cut writes one, v1.896" + pointer + "; from v1.899 a cut "
-                  "`.call_pair` call writes one, v1.899" + p6 + ",",
+                  "`.call_pair` call writes one, v1.899" + p7w + ",",
                   after + "`.call_workflow` passes it, v1.896" + pointer + "; from v1.899 `.call_pair` takes one "
                   "but passes none, v1.899" + p6b + ".",
                   "(row DEADLINE5 takes `.call_workflow`; from v1.896 it takes one, v1.896" + pointer + "; from "
                   "v1.899 `.call_pair` takes one, its raises carrying the cut",
                   after + "also by a `.call_workflow` step, 7 v1.896" + pointer + "; from v1.899 also by a "
-                  "`.call_pair` call, 7 v1.899" + p6 + ", once for each call"):
+                  "`.call_pair` call, 7 v1.899" + p7r + ", once for each call"):
         assert text.count(words) == 1, words
 
 
-def test_the_changelog_holds_v1_896_before_v1_897_and_its_clause_ends_the_status_line():
+def test_the_changelog_holds_v1_896_before_v1_897_and_its_clause_left_the_status_line():
+    # named ..._and_its_clause_ends_the_status_line until v1.901 (row DEADLINE7), whose line follows v1.900's and
+    # whose clause leads, pushing this one off
     # named ..._and_its_clause_comes_fourth until v1.900 (row DEADLINE6b), whose line follows v1.899's and whose
     # clause leads, pushing v1.895's off
     # named ..._and_its_clause_comes_third until v1.899 (row DEADLINE6), whose line follows v1.898's and whose
@@ -333,24 +346,24 @@ def test_the_changelog_holds_v1_896_before_v1_897_and_its_clause_ends_the_status
     # named test_the_changelog_ends_with_v1_896_and_the_status_line_leads_with_it until v1.897 (row DOC81),
     # whose line follows it and whose clause leads
     changelog = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")
-    last = changelog[-5]  # from v1.900 (row DEADLINE6b)
+    last = changelog[-6]  # from v1.901 (row DEADLINE7)
     assert last.startswith("- v1.896 (2026-12-10): spec, code and tests (7, 8.1, row DEADLINE5). `.call_workflow` "
                            "takes a keyword-only `deadline_s`, checked as `.call`'s is and read once at the run's "
                            "start")
     assert last.count("a cut step ends the run as a failed step does, no later step run") == 1
     assert last.isascii() and len(last.encode("utf-8")) <= 600 and not any(d in last for d in NO_DASH)
     assert sum(line.startswith("- v1.896 ") for line in changelog) == 1
-    assert changelog[-6].startswith("- v1.895 (2026-12-10): ")
-    assert changelog[-4].startswith("- v1.897 (2026-12-10): ")  # from v1.897 (row DOC81)
-    assert changelog[-3].startswith("- v1.898 (2026-12-10): ")  # from v1.898 (row DOC82)
-    assert changelog[-2].startswith("- v1.899 (2026-12-10): ")  # from v1.899 (row DEADLINE6)
-    assert changelog[-1].startswith("- v1.900 (2026-12-10): ")  # from v1.900 (row DEADLINE6b)
+    assert changelog[-7].startswith("- v1.895 (2026-12-10): ")
+    assert changelog[-5].startswith("- v1.897 (2026-12-10): ")  # from v1.897 (row DOC81)
+    assert changelog[-4].startswith("- v1.898 (2026-12-10): ")  # from v1.898 (row DOC82)
+    assert changelog[-3].startswith("- v1.899 (2026-12-10): ")  # from v1.899 (row DEADLINE6)
+    assert changelog[-2].startswith("- v1.900 (2026-12-10): ")  # from v1.900 (row DEADLINE6b)
+    assert changelog[-1].startswith("- v1.901 (2026-12-10): ")  # from v1.901 (row DEADLINE7)
     status = DESIGN.read_text(encoding="utf-8").split("\n")[2]
-    assert status.startswith("Status: v1.900, 2026-12-10 (v1.900, ")  # from v1.900 (row DEADLINE6b), whose clause leads
-    assert status.count("(row DEADLINE6b); v1.899, spec, code and tests: ") == 1  # v1.899's second
-    assert status.count("(row DEADLINE6); v1.898, docs and tests: ") == 1  # v1.898's third
-    assert status.count("(row DOC81); v1.896, spec, code and tests: `.call_workflow` takes one whole-call "
-                        "`deadline_s` across its steps (row DEADLINE5); earlier versions are in CHANGELOG.md)") == 1
-    # fifth and last, from v1.900 (row DEADLINE6b)
+    assert status.startswith("Status: v1.901, 2026-12-10 (v1.901, ")  # from v1.901 (row DEADLINE7), whose clause leads
+    assert status.count("(row DEADLINE7); v1.900, spec, code, docs and tests: ") == 1  # v1.900's second
+    assert status.count("(row DEADLINE6b); v1.899, spec, code and tests: ") == 1  # v1.899's third
+    assert status.count("(row DEADLINE6); v1.898, docs and tests: ") == 1  # v1.898's fourth
+    assert "; v1.896, " not in status and "(row DEADLINE5)" not in status  # from v1.901 (row DEADLINE7)
     assert "; v1.895, " not in status and "(row DOC80)" not in status  # from v1.900 (row DEADLINE6b)
     assert status.count("; v1.") == 4 and status.isascii() and "(row DEADLINE3)" not in status  # from v1.898
