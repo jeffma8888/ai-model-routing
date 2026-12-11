@@ -8,13 +8,18 @@ at that step as a cut step does, and a procedure step's later model call with no
 time left calls as before. A `.call_delegated` hand-off given no `harness` runs neither: it takes no `signals` or
 `procedures`, and its decision's route, chosen with neither, holds no cascade or procedure even for a task whose
 `select` picks a cascade. Each strong-leg and procedure test fails on v1.904's model_routing/executor.py, where a
-provider that takes no `time_left_s` is called past the deadline.
+provider that takes no `time_left_s` is called past the deadline. From row T143 (review iter-834 should-fix 2) a
+decision built by hand whose route names a cascade's or a procedure's ID runs that ID as a plain entry: neither leg nor
+the procedure's model is called, the provider is sent the ID itself, and under a monitor the attempt's record raises
+`KeyError` before it is written or a fallback tried, with and without a deadline; these pin the code as it is.
 """
 
 import dataclasses
 import inspect
 import itertools
 from pathlib import Path
+
+import pytest
 
 from model_routing import (AllModelsFailed, Completion, Executor, FakeProvider, Procedure, ProcedureResult,
                            ProviderError)
@@ -170,6 +175,82 @@ def test_a_hand_off_s_route_holds_no_cascade_even_for_a_task_whose_select_picks_
     assert not any(">" in entry or entry.startswith("proc:") for entry in entries)
 
 
+# --- a hand-built decision naming a cascade's or a procedure's ID (row T143) ---------------------------------------
+
+BRIEF = [{"role": "user", "content": "the brief"}]
+NAMED = Procedure("named", "v1", lambda value, call: ProcedureResult(call(BRIEF)), max_model_calls=1,
+                  max_tool_calls=0, model="f/s")
+NAMED_ID = "proc:named@v1+f/s"  # its model is the cascade's strong leg, so a call of it would show
+IDS = pytest.mark.parametrize("entry", [CID, NAMED_ID], ids=["cascade", "procedure"])
+DEADLINES = pytest.mark.parametrize("deadline_s", [None, 10.0], ids=["no-deadline", "deadline"])
+
+
+def _hand_built(entry, fallbacks=(), monitor=None):
+    """decide_delegation's hand-off for task t (route f/p then f/s), its route's primary replaced by ``entry`` and
+    its fallbacks by ``fallbacks``; every registry model answers "ok" at once."""
+    router = cascade_router()
+    decision = router.decide_delegation("t", "f/s", "cost_effective", context_tokens=5000, brief_tokens=100,
+                                        result_tokens=20)
+    decision = dataclasses.replace(decision, route=dataclasses.replace(decision.route, primary=entry,
+                                                                        fallbacks=fallbacks))
+    clock, ok = Clock(), (lambda messages: Completion("ok", 1000, 200))
+    provider = FakeProvider({"f/c": ok, "f/s": ok, "f/p": ok})
+    executor = Executor(router, provider, monitor=monitor, clock=clock, now=lambda: TS, id_factory=lambda: "h0")
+    return executor, decision, provider, clock
+
+
+def _kwargs(deadline_s):
+    return {} if deadline_s is None else {"deadline_s": deadline_s}
+
+
+def test_the_ids_are_a_cascade_s_and_a_procedure_s_of_this_router():
+    assert NAMED.id == NAMED_ID and cascade_router().tasks["t"].cascades[0].cheap == "f/c"
+    assert all(entry not in cascade_router().registry for entry in (CID, NAMED_ID))
+
+
+@IDS
+@DEADLINES
+def test_a_hand_built_hand_off_naming_the_id_sends_the_id_itself_and_calls_no_leg(entry, deadline_s):
+    executor, decision, provider, clock = _hand_built(entry)
+    with pytest.raises(AllModelsFailed) as raised:
+        executor.call_delegated(decision, BRIEF, **_kwargs(deadline_s))
+    # the ID run as a plain entry: one provider call naming it, so neither f/c nor f/s (either leg, or the
+    # procedure's model) is called, and the fake fails it as a model it has no script for
+    assert provider.calls == [(entry, BRIEF)]
+    error = raised.value
+    assert str(error) == "all 1 routed models failed for task 't'"
+    assert [(a.model, a.outcome, a.error, a.latency_ms, a.input_tokens, a.output_tokens, a.cost_usd)
+            for a in error.attempts] == [
+        (entry, "error", f"ProviderError: no scripted response for model {entry!r}", 0.0, 0, 0, 0.0)]
+    assert error.deadline_cut == () and error.decision is decision.route
+    # the attempt's two reads; a deadline adds the hand-off's start read and the loop's read before the entry
+    assert clock.reads == (2 if deadline_s is None else 4)
+
+
+@IDS
+@DEADLINES
+def test_a_plain_fallback_after_the_id_answers_as_after_any_failed_entry(entry, deadline_s):
+    executor, decision, provider, clock = _hand_built(entry, ("f/p",))
+    result = executor.call_delegated(decision, BRIEF, **_kwargs(deadline_s))
+    assert (result.model, result.text) == ("f/p", "ok")
+    assert [model for model, _ in provider.calls] == [entry, "f/p"]
+    assert [(a.model, a.outcome) for a in result.attempts] == [(entry, "error"), ("f/p", "ok")]
+    assert clock.reads == (4 if deadline_s is None else 7)
+
+
+@IDS
+@DEADLINES
+def test_under_a_monitor_the_id_s_record_raises_key_error_before_any_record_or_fallback(entry, deadline_s):
+    log = Log()
+    executor, decision, provider, clock = _hand_built(entry, ("f/p",), monitor=log)
+    with pytest.raises(KeyError) as raised:
+        executor.call_delegated(decision, BRIEF, **_kwargs(deadline_s))
+    # the record reads the attempt's model from the registry (8.1), which has no row for the ID
+    assert raised.value.args == (f"unknown model: {entry!r}",)
+    assert provider.calls == [(entry, BRIEF)] and log.records == []
+    assert clock.reads == (2 if deadline_s is None else 4)
+
+
 # --- the spec ------------------------------------------------------------------------------------------------------
 
 def _v1_905():
@@ -194,6 +275,19 @@ def test_design_7_v1_905_names_these_tests_and_says_a_hand_off_runs_neither():
                        "call") == 1
     assert tests.count("a procedure step's later model call with none left raising into `fn`") == 1
     assert tests.count("a hand-off taking no `signals` or `procedures`") == 1
+    # from row T143 (review iter-834 should-fix 2): a decision built by hand naming a cascade's or a procedure's ID
+    assert limits.count("A `.call_delegated` decision built by hand (13.6's fields are public) whose route names a "
+                        "cascade's or a procedure's ID runs that ID as it runs any route entry, as a plain one "
+                        "(v1.11): neither leg nor the procedure's model is called, the provider is sent the ID itself "
+                        "as a model, and under a monitor that attempt's record raises `KeyError` (`unknown model`), "
+                        "the registry having no row for it, before the record is written or a fallback tried, as for "
+                        "any route entry outside the registry (row VAL2). README's production sentence") == 1
+    assert tests.count("its route holding no cascade for a task whose `select` picks one; from row T143 a decision "
+                       "built by hand whose route names a cascade's ID and then a procedure's, with and without a "
+                       "deadline, calling neither leg nor the procedure's model and sending the ID itself, failing as "
+                       "an unscripted model does, with its attempt, message and clock reads, a plain fallback after it "
+                       "answering, and under a monitor the record's `KeyError` with no record written and no fallback "
+                       "tried; the docstring;") == 1
     assert tests.endswith("; the docstring; the spec, CHANGELOG and Status lines.")
     for line in (bullet, limits, tests):
         assert line.isascii() and not any(d in line for d in NO_DASH)
