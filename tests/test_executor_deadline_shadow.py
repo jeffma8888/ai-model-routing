@@ -254,6 +254,10 @@ def test_design_7_ends_with_the_v1_904_bullet_after_v1_901_s():
                   "Without a deadline, with a `shadow_runner`, or on a call not shadowed, no read is added",
                   "keeps its v1.903 bytes and count"):
         assert block[1].count(words) == 1, words
+    assert block[1].count("since `.call` cannot tell how a runner runs it") == 1
+    assert block[1].count("a synchronous runner such as `lambda job: job()` (v1.617) runs the whole shadow on "
+                          "the caller's thread, past `deadline_s` as at v1.903") == 1
+    assert "the caller does not wait for it" not in block[1]
 
 
 def test_design_7_v1_876_and_v1_884_point_to_v1_904():
