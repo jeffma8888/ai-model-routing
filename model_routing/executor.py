@@ -446,7 +446,7 @@ class Executor:
                   exclude_models: Iterable[str] = (), policy: Optional[Policy] = None,
                   tags: Optional[Dict[str, str]] = None,
                   validate: Optional[Callable[[str], object]] = None,
-                  harness_reserves: bool = False) -> CallResult:
+                  harness_reserves: bool = False, deadline_s: Optional[float] = None) -> CallResult:
         """Route a root and leaf pair with ``select_pair`` and run ``harness(root, leaf, messages)``
         on each pair of the route in turn, as ``.call`` runs a model, with one record per attempt
         holding the four side token counts the harness returned (DESIGN 7 and 8.1 v1.678).
@@ -465,10 +465,18 @@ class Executor:
         reserve)`` and ``reserve(side, tokens)`` reserves each side call it makes, a refusal raised into it as
         :class:`RateLimited` and one it lets out ending its pair ``error``, and the pair makes no reservation of its
         own (DESIGN 7 v1.818).
+        From v1.899 ``deadline_s``, checked as :meth:`call`'s is, bounds the whole call: one clock read after the
+        checks, before ``select_pair``, and one before each pair the call would start; once the time since the first
+        is at or above ``deadline_s`` it starts neither that pair nor any later one, so the call raises what a route
+        whose pairs ran out raises, the pairs not started as ``.deadline_cut``, with one deadline record right before
+        it raises under a monitor (DESIGN 7 v1.876 to v1.878). It stops no harness call once started and passes a
+        harness no time left in this version (DESIGN 7 v1.899).
         """
         if not callable(harness):
             raise ValueError(f"harness must be a callable, got {type(harness).__name__}")
         _check_reserves(harness_reserves)  # DESIGN 7 v1.818: before select_pair
+        seconds = _deadline_seconds(deadline_s)  # DESIGN 7 v1.899: after the checks before it, before any read
+        start = None if seconds is None else self.clock()  # the call's one start read, before select_pair
         decision = self.router.select_pair(task_name, roots, leaves, flavor,
                                            generator_model=generator_model,
                                            exclude_models=exclude_models, policy=policy,
@@ -478,15 +486,18 @@ class Executor:
             raise ValueError("two pairs have one ID, so a pair's root and leaf cannot be told apart")
         label = None if policy is None else policy.label  # select_pair checked it
         return self._run_pair(task_name, decision, sides, messages, harness, tags, validate, label,
-                              harness_reserves)
+                              harness_reserves, None if seconds is None else (start, seconds))
 
     def _run_pair(self, task_name: str, decision: RouteDecision, sides: Dict[str, Tuple[str, str]],
                   messages: List[dict], harness: Callable[..., Mapping],
                   tags: Optional[Dict[str, str]], validate: Optional[Callable[[str], object]],
-                  label: Optional[str], reserves: bool = False) -> CallResult:
+                  label: Optional[str], reserves: bool = False,
+                  deadline: Optional[Tuple[float, float]] = None) -> CallResult:
         """The attempt loop of ``.call_pair`` over a pair route, from its call ID on (DESIGN 7 v1.678
         and v1.681); ``.call_delegated`` runs a pair decision on it too (7 v1.685). With ``reserves`` the
-        harness reserves its own side calls and the pair none (7 v1.818)."""
+        harness reserves its own side calls and the pair none (7 v1.818). From v1.899 ``deadline``, None or the
+        call's start read and ``deadline_s``, cuts the pairs not started once it has passed, as ``.call``'s route
+        loop cuts entries (DESIGN 7 v1.899); only ``.call_pair`` passes one."""
         task = self.router.tasks[task_name]
         registry, call_id, call_tags = self.router.registry, self.id_factory(), dict(tags or {})
         order, attempts, moves = (decision.primary, *decision.fallbacks), [], []
@@ -501,7 +512,17 @@ class Executor:
 
         moving = None  # DESIGN 7 v1.681: the last downgrade refusal while the call is moving
         limited = None  # DESIGN 7 v1.799: the rate limiter's refusal of the last pair tried, or None
+        cut = None  # DESIGN 7 v1.899: once the deadline is reached, each pair not started, in order
+        elapsed = None  # DESIGN 7 v1.899: the time since the start read at the last deadline read
         for position, entry in enumerate(order):
+            if deadline is not None:  # DESIGN 7 v1.899: before the move check and any start; one read each
+                if cut is None:
+                    elapsed = self.clock() - deadline[0]
+                    if elapsed >= deadline[1]:
+                        cut = []
+                if cut is not None:  # no read once cut; the move and the refusal are left as they are
+                    cut.append(entry)
+                    continue
             if moving is not None:
                 if decision.below_bar or entry in decision.below_bar_fallbacks:
                     break  # a move never lands under the bar (7 v1.596)
@@ -577,15 +598,27 @@ class Executor:
                 return CallResult(call_id, text, entry, tuple(attempts), decision)
         if moving is not None:
             moving.attempts, moving.decision = tuple(attempts), decision
+            moving.deadline_cut = tuple(cut or ())  # DESIGN 7 v1.899: the pairs a deadline cut, as v1.877
+            if cut:  # DESIGN 7 v1.899: its deadline record, right before it raises (v1.878)
+                self._deadline_record(call_id, decision, label, call_tags, deadline[1], elapsed, cut)
             raise moving
         if limited is not None:  # DESIGN 7 v1.799: the last pair tried was refused
             limited.attempts, limited.decision = tuple(attempts), decision
             limited.throttle_moves = tuple(dict(move) for move in throttle[2])  # each refused side (v1.793)
             limited.call_id = call_id  # DESIGN 7 v1.813: the pair call's ID, as its records carry it
+            limited.deadline_cut = tuple(cut or ())  # DESIGN 7 v1.899: as on a move
             self._throttled(call_id, decision, label, call_tags, limited)  # DESIGN 7 v1.814
+            if cut:  # DESIGN 7 v1.899: after the throttle record
+                self._deadline_record(call_id, decision, label, call_tags, deadline[1], elapsed, cut)
             raise limited
-        raise AllModelsFailed(f"all {len(attempts)} routed pairs failed for task {task_name!r}",
-                              tuple(attempts), decision)
+        message = f"all {len(attempts)} routed pairs failed for task {task_name!r}"
+        if cut:  # DESIGN 7 v1.899: only after a cut
+            message += f"; {len(cut)} not tried past the deadline"
+        failed = AllModelsFailed(message, tuple(attempts), decision)
+        failed.deadline_cut = tuple(cut or ())  # DESIGN 7 v1.899
+        if cut:  # DESIGN 7 v1.899
+            self._deadline_record(call_id, decision, label, call_tags, deadline[1], elapsed, cut)
+        raise failed
 
     def _pair_sizes(self, task, entry: str) -> Tuple[Tuple[int, int], Tuple[int, int]]:
         """Each side's input and output tokens for a pair's hold and its reservations: its mean tokens inside
@@ -688,7 +721,7 @@ class Executor:
         :meth:`call`: one clock read after the checks, the cut before a route entry, ``.deadline_cut`` on what the
         hand-off raises, its deadline record under a monitor, tagged as its other records are, and the time left to a
         provider whose ``complete`` takes it (7 v1.876 to v1.878 and v1.884); one beside a ``harness`` raises
-        ``ValueError``, as a pair takes no deadline in this version (7 v1.893).
+        ``ValueError`` (7 v1.893), though :meth:`call_pair` takes one from v1.899 (7 v1.899).
         """
         if decision.mode != DELEGATE:
             raise ValueError(f"decision mode is {decision.mode!r}: inline work happens in the "

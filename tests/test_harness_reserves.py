@@ -70,9 +70,9 @@ def saturated(*models):
 
 def test_both_methods_take_a_keyword_only_harness_reserves_defaulting_to_false():
     # named test_both_methods_end_with_a_keyword_only_harness_reserves_defaulting_to_false until v1.893 (row
-    # DEADLINE3), whose deadline_s follows it on .call_delegated
+    # DEADLINE3), whose deadline_s follows it on .call_delegated, and on .call_pair from v1.899 (row DEADLINE6)
     pair = inspect.signature(Executor.call_pair).parameters
-    assert list(pair)[-2:] == ["validate", "harness_reserves"]
+    assert list(pair)[-3:] == ["validate", "harness_reserves", "deadline_s"]  # from v1.899 (row DEADLINE6)
     delegated = inspect.signature(Executor.call_delegated).parameters
     assert list(delegated) == ["self", "decision", "messages", "tags", "validate", "harness", "harness_reserves",
                                "deadline_s"]  # from v1.893 (row DEADLINE3)
