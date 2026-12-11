@@ -469,8 +469,10 @@ class Executor:
         checks, before ``select_pair``, and one before each pair the call would start; once the time since the first
         is at or above ``deadline_s`` it starts neither that pair nor any later one, so the call raises what a route
         whose pairs ran out raises, the pairs not started as ``.deadline_cut``, with one deadline record right before
-        it raises under a monitor (DESIGN 7 v1.876 to v1.878). It stops no harness call once started and passes a
-        harness no time left in this version (DESIGN 7 v1.899).
+        it raises under a monitor (DESIGN 7 v1.876 to v1.878). It stops no harness call once started (DESIGN 7
+        v1.899). From v1.900 a harness whose signature takes ``time_left_s`` in a place its positional arguments
+        leave free is passed the time left as that keyword at its latency read, and one reached with no time left
+        is not called: an ``error`` attempt (DESIGN 7 v1.900).
         """
         if not callable(harness):
             raise ValueError(f"harness must be a callable, got {type(harness).__name__}")
@@ -497,7 +499,8 @@ class Executor:
         and v1.681); ``.call_delegated`` runs a pair decision on it too (7 v1.685). With ``reserves`` the
         harness reserves its own side calls and the pair none (7 v1.818). From v1.899 ``deadline``, None or the
         call's start read and ``deadline_s``, cuts the pairs not started once it has passed, as ``.call``'s route
-        loop cuts entries (DESIGN 7 v1.899); only ``.call_pair`` passes one."""
+        loop cuts entries (DESIGN 7 v1.899); only ``.call_pair`` passes one. From v1.900 a harness whose
+        signature takes ``time_left_s`` is passed the time left, and none left makes no harness call (7 v1.900)."""
         task = self.router.tasks[task_name]
         registry, call_id, call_tags = self.router.registry, self.id_factory(), dict(tags or {})
         order, attempts, moves = (decision.primary, *decision.fallbacks), [], []
@@ -552,22 +555,32 @@ class Executor:
             refusals = ()  # DESIGN 7 v1.818: the refusals this pair's reserve handle raised
             try:
                 start = self.clock()
-                try:
-                    if reserves:  # DESIGN 7 v1.818: harness(root, leaf, messages, reserve)
-                        reserve, refusals, end = self._side_reserve(entry, root, leaf, throttle)
-                        try:
-                            run, error = harness(root, leaf, messages, reserve), None
-                        finally:
-                            end()
-                    else:
-                        run, error = harness(root, leaf, messages), None
-                except ProviderError as exc:
-                    run, error = None, f"{type(exc).__name__}: {exc}"
-                except RateLimited as exc:  # DESIGN 7 v1.818: only a refusal of its own handle ends the pair
-                    if not any(exc is refusal for refusal in refusals):
-                        raise
-                    run, error = None, f"{type(exc).__name__}: {exc}"
-                latency_ms = float((self.clock() - start) * 1000.0)
+                extra, left = {}, None  # DESIGN 7 v1.900: no signature read without a deadline
+                if deadline is not None and _harness_takes_time_left(harness, 4 if reserves else 3):
+                    left = deadline[1] - (start - deadline[0])  # at the latency's start read, as v1.884's
+                    if math.isfinite(left):
+                        extra["time_left_s"] = left
+                if left is not None and left <= 0:  # DESIGN 7 v1.900: no harness call, no reserve handle, no
+                    # latency read; nan compares false
+                    exc = ProviderError(f"deadline of {deadline[1]!r} s reached before the harness call")
+                    run, error, latency_ms = None, f"{type(exc).__name__}: {exc}", 0.0
+                else:
+                    try:
+                        if reserves:  # DESIGN 7 v1.818: harness(root, leaf, messages, reserve)
+                            reserve, refusals, end = self._side_reserve(entry, root, leaf, throttle)
+                            try:
+                                run, error = harness(root, leaf, messages, reserve, **extra), None
+                            finally:
+                                end()
+                        else:
+                            run, error = harness(root, leaf, messages, **extra), None
+                    except ProviderError as exc:
+                        run, error = None, f"{type(exc).__name__}: {exc}"
+                    except RateLimited as exc:  # DESIGN 7 v1.818: only a refusal of its own handle ends the pair
+                        if not any(exc is refusal for refusal in refusals):
+                            raise
+                        run, error = None, f"{type(exc).__name__}: {exc}"
+                    latency_ms = float((self.clock() - start) * 1000.0)
                 counts, text = (0, 0, 0, 0), None
                 if error is not None:
                     attempt = Attempt(entry, "error", error, latency_ms, 0, 0, 0.0)
@@ -1788,6 +1801,21 @@ def _takes_time_left(provider) -> bool:
         return False
     return param is not None and param.kind in (inspect.Parameter.POSITIONAL_OR_KEYWORD,
                                                 inspect.Parameter.KEYWORD_ONLY)
+
+
+def _harness_takes_time_left(harness, positional: int) -> bool:
+    """Whether ``harness`` names a ``time_left_s`` a keyword can pass that its ``positional`` arguments leave free,
+    by its signature: keyword-only, or positional-or-keyword at index ``positional`` or later; a ``**kwargs`` alone,
+    or a signature ``inspect.signature`` cannot read, does not count (DESIGN 7 v1.900, as v1.884's)."""
+    try:
+        params = list(inspect.signature(harness).parameters.values())
+    except (TypeError, ValueError):
+        return False
+    for index, param in enumerate(params):
+        if param.name == "time_left_s":
+            return (param.kind is inspect.Parameter.KEYWORD_ONLY
+                    or (param.kind is inspect.Parameter.POSITIONAL_OR_KEYWORD and index >= positional))
+    return False
 
 
 def _deadline_seconds(value) -> Optional[float]:
