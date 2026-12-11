@@ -73,9 +73,13 @@ def test_by_task_each_cut_task_counts_its_one_cut_call_and_the_answered_step_cou
     # final record (h1, answered) and 1 cut call (h0)
     assert (o["attempts"], o["ok"], o["errors"], o["calls"], o["failed_calls"]) == (3, 1, 2, 1, 0)
     assert o["deadline_cut_calls"] == 1
+    # h1 ends on its second entry, so 1 fallback call of 1 call; h0 moved past f/a too but wrote no final record, so a
+    # cut call is no fallback call (review iter-821 nit 1)
+    assert (o["fallback_calls"], o["fallback_rate"]) == (1, 1.0)
     assert o["cost_usd"] == B_COST  # f/b once: 1,000 x 3.0 + 200 x 15.0 per 1M, 0.006; an error costs nothing
     # extract: w1's one f/small answer and no deadline record, so 0 cut calls
-    assert (extract["attempts"], extract["ok"], extract["errors"], extract["calls"]) == (1, 1, 0, 1)
+    assert (extract["attempts"], extract["ok"], extract["errors"], extract["calls"], extract["failed_calls"]) == (
+        1, 1, 0, 1, 0)  # failed_calls named as o's is (review iter-821 nit 2)
     assert extract["deadline_cut_calls"] == 0
     assert extract["cost_usd"] == 0.00026  # 1,000 x 0.2 + 100 x 0.6 per 1M
     # check: w2 cut before its first entry wrote no attempt record, so a row of zeros beside its 1 cut call
