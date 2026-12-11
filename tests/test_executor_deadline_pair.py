@@ -272,27 +272,32 @@ def test_seven_statements_of_7_and_8_1_point_to_v1_899():
         assert text.count(words) == 1, words
 
 
-def test_the_changelog_holds_v1_899_before_v1_900_and_its_clause_comes_third():
+def test_the_changelog_holds_v1_899_before_v1_900_and_its_clause_comes_fourth():
+    # named ..._and_its_clause_comes_third until v1.902 (row DOC83), whose line follows v1.901's and whose
+    # clause leads
     # named ..._and_its_clause_comes_second until v1.901 (row DEADLINE7), whose line follows v1.900's and whose
     # clause leads
     # named test_the_changelog_ends_with_v1_899_and_the_status_line_leads_with_it until v1.900 (row DEADLINE6b),
     # whose line follows it and whose clause leads
     changelog = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")
-    last = changelog[-3]  # from v1.901 (row DEADLINE7)
+    last = changelog[-4]  # from v1.902 (row DOC83)
     assert last.startswith("- v1.899 (2026-12-10): spec, code and tests (7, 8.1, row DEADLINE6). `.call_pair` takes a "
                            "keyword-only `deadline_s`")
     assert last.count("It passes a harness no time left (row DEADLINE6b)") == 1
     assert last.isascii() and len(last.encode("utf-8")) <= 600 and not any(d in last for d in NO_DASH)
     assert sum(line.startswith("- v1.899 ") for line in changelog) == 1
-    assert changelog[-4].startswith("- v1.898 (2026-12-10): ")
-    assert changelog[-2].startswith("- v1.900 (2026-12-10): ")  # from v1.900 (row DEADLINE6b)
-    assert changelog[-1].startswith("- v1.901 (2026-12-10): ")  # from v1.901 (row DEADLINE7)
+    assert changelog[-5].startswith("- v1.898 (2026-12-10): ")
+    assert changelog[-3].startswith("- v1.900 (2026-12-10): ")  # from v1.900 (row DEADLINE6b)
+    assert changelog[-2].startswith("- v1.901 (2026-12-10): ")  # from v1.901 (row DEADLINE7)
+    assert changelog[-1].startswith("- v1.902 (2026-12-11): ")  # from v1.902 (row DOC83)
     status = DESIGN.read_text(encoding="utf-8").splitlines()[2]
-    assert status.startswith("Status: v1.901, 2026-12-10 (v1.901, ")  # from v1.901 (row DEADLINE7), whose clause leads
-    assert status.count("(row DEADLINE7); v1.900, spec, code, docs and tests: ") == 1  # v1.900's second
+    assert status.startswith("Status: v1.902, 2026-12-11 (v1.902, ")  # from v1.902 (row DOC83), whose clause leads
+    assert status.count("(row DOC83); v1.901, spec, code and tests: ") == 1  # v1.901's second
+    assert status.count("(row DEADLINE7); v1.900, spec, code, docs and tests: ") == 1  # v1.900's third
     assert status.count("(row DEADLINE6b); v1.899, spec, code and tests: `.call_pair` takes one whole-call "
                         "`deadline_s` across its pairs (row DEADLINE6); v1.898, ") == 1
     assert "; v1.895, " not in status and "(row DOC80)" not in status  # from v1.900 (row DEADLINE6b)
     assert "; v1.894, " not in status and "(row DEADLINE4)" not in status
-    assert status.endswith("(row DOC81); earlier versions are in CHANGELOG.md)")  # from v1.901 (row DEADLINE7)
+    assert status.endswith("(row DOC82); earlier versions are in CHANGELOG.md)")  # from v1.902 (row DOC83)
     assert "; v1.896, " not in status and "(row DEADLINE5)" not in status  # from v1.901 (row DEADLINE7)
+    assert "; v1.897, " not in status and "(row DOC81)" not in status  # from v1.902 (row DOC83)

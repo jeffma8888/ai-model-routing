@@ -23,7 +23,7 @@ from pathlib import Path
 
 from model_routing import executor as executor_module
 from test_readme_production import PRODUCTION, PRODUCTION_CAP, paragraphs, section_lines, size
-from test_readme_trim import GROWN_V1_898  # v1.898 (row DOC82)
+from test_readme_trim import GROWN_V1_898, GROWN_V1_902  # v1.898 (row DOC82)
 from test_readme_trim import (ADDED_V1_875, HEALTH_LEAD, LIMITS_V1_874, LIMITS_V1_875, RATE_LEAD, README_SHA256_V1_871,
                               README_SHA256_V1_874, REPLAYS_V1_870, SHARED_V1_874, SHARED_V1_875, SWAPS_V1_875,
                               without_v1_872, without_v1_875)
@@ -121,7 +121,7 @@ def test_the_section_holds_the_stated_room():
     assert size(without_v1_875(text), PRODUCTION) == SECTION_V1_874
     # from v1.885 (row DOC77) the section holds its 516 bytes on the outage replay too
     # (tests/test_readme_outage_replay_v1_885.py)
-    assert size(text, PRODUCTION) - ADDED_V1_885 - GROWN_V1_886 - GROWN_V1_887 - GROWN_V1_888 - GROWN_V1_898 == SECTION_V1_874 + ADDED_V1_875 == SECTION_V1_875 <= PRODUCTION_CAP
+    assert size(text, PRODUCTION) - ADDED_V1_885 - GROWN_V1_886 - GROWN_V1_887 - GROWN_V1_888 - GROWN_V1_898 - GROWN_V1_902 == SECTION_V1_874 + ADDED_V1_875 == SECTION_V1_875 <= PRODUCTION_CAP
     assert PRODUCTION_CAP - SECTION_V1_875 == ROOM_V1_875
     found = paragraphs(text, PRODUCTION)
     assert len(found) == len(paragraphs(without_v1_875(text), PRODUCTION))
@@ -176,7 +176,8 @@ def test_design_5_2_states_v1_875_after_v1_872_and_restates_the_room():
     assert lines[at + 5].startswith("- v1.895 README deadline count (row DOC80; ")  # from v1.895
     assert lines[at + 6].startswith("- v1.897 README workflow deadline (row DOC81; ")  # from v1.897
     assert lines[at + 7].startswith("- v1.898 README hand-off deadline (row DOC82; ")  # from v1.898
-    assert lines[at + 8].startswith("- v1.668 self-consistency minimum (row JUDGE2b, ")
+    assert lines[at + 8].startswith("- v1.902 README pair deadline (row DOC83; ")  # from v1.902
+    assert lines[at + 9].startswith("- v1.668 self-consistency minimum (row JUDGE2b, ")
     assert mine.startswith("- v1.875 README a limiter of your own (row BUDGET7b, the last part of row BUDGET7, review "
                            "iter-786 nits 1 and 2; 4.6 v1.873): ")
     for words in ("said a limit shared by many processes still needs a gateway or the provider's own; from v1.875 it "
@@ -195,12 +196,12 @@ def test_design_5_2_states_v1_875_after_v1_872_and_restates_the_room():
     # the one room sentence, restated in place in v1.869's bullet: v1.875's figures until v1.885 (row DOC77) restated
     # it with its own (tests/test_readme_outage_replay_v1_885.py)
     assert design.count("Room, as of v1.") == 1 and "Room, as of v1.875: " not in design
-    now = SECTION_V1_875 + ADDED_V1_885 + GROWN_V1_886 + GROWN_V1_887 + GROWN_V1_888 + GROWN_V1_898
-    assert design.count(f"Room, as of v1.898: `## Running it in production` is {now:,} of its "
-                        f"{PRODUCTION_CAP:,}-byte cap (v1.629), {ROOM_V1_875 - ADDED_V1_885 - GROWN_V1_886 - GROWN_V1_887 - GROWN_V1_888 - GROWN_V1_898:,} bytes of room, which the "
+    now = SECTION_V1_875 + ADDED_V1_885 + GROWN_V1_886 + GROWN_V1_887 + GROWN_V1_888 + GROWN_V1_898 + GROWN_V1_902
+    assert design.count(f"Room, as of v1.902: `## Running it in production` is {now:,} of its "
+                        f"{PRODUCTION_CAP:,}-byte cap (v1.629), {ROOM_V1_875 - ADDED_V1_885 - GROWN_V1_886 - GROWN_V1_887 - GROWN_V1_888 - GROWN_V1_898 - GROWN_V1_902:,} bytes of room, which the "
                         "README words of later rows share.") == 1
     [b869] = [line for line in lines if line.startswith("- v1.869 ")]
-    assert b869.count("Room, as of v1.898: ") == 1
+    assert b869.count("Room, as of v1.902: ") == 1
 
 
 def test_the_changelog_holds_v1_875_and_the_status_line_no_longer_does():
@@ -212,7 +213,7 @@ def test_the_changelog_holds_v1_875_and_the_status_line_no_longer_does():
     # named test_the_changelog_ends_with_v1_875_and_the_status_line_leads_with_it until v1.876 (row DEADLINE1a),
     # whose line follows it and whose clause leads
     changelog = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")
-    last = changelog[-27]
+    last = changelog[-28]
     assert last.startswith("- v1.875 (2026-12-09): spec, docs and tests (4.6, 5.2, row BUDGET7b, review iter-786 nits "
                            "1 and 2). README's paragraph on rate limits says a limit shared by many processes needs a "
                            "gateway, the provider's own, or a limiter of your own over a store they share")
@@ -220,11 +221,11 @@ def test_the_changelog_holds_v1_875_and_the_status_line_no_longer_does():
     assert last.endswith("; no package module, README transcript or evidence file changes.")
     assert "bytes" not in last and last.isascii() and len(last.encode("utf-8")) <= 600
     assert sum(line.startswith("- v1.875 ") for line in changelog) == 1
-    assert changelog[-28].startswith("- v1.874 (2026-12-09): ")
+    assert changelog[-29].startswith("- v1.874 (2026-12-09): ")
     status = next(line for line in DESIGN.read_text(encoding="utf-8").splitlines() if line.startswith("Status: "))
-    assert status.startswith("Status: v1.901, 2026-12-10 (v1.901, ")
+    assert status.startswith("Status: v1.902, 2026-12-11 (v1.902, ")
     assert "; v1.875, " not in status and "(row BUDGET7b)" not in status  # from v1.880 (row REDACT1)
     assert status.count("; v1.") == 4 and status.isascii() and "; v1.870, " not in status
     assert "; v1.871, " not in status  # from v1.876 (row DEADLINE1a)
-    assert status.endswith("holds one `deadline_s` for the whole run (row DOC81); earlier versions are in "
+    assert status.endswith("names `.call_delegated` beside `.call`, given no `harness` (row DOC82); earlier versions are in "
                            "CHANGELOG.md)")

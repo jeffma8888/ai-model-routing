@@ -16,7 +16,7 @@ from pathlib import Path
 from test_prices_check import DAY, files, routes, run  # noqa: F401  (files is a fixture)
 from test_readme_production import PRODUCTION, PRODUCTION_CAP, cap_problems, paragraphs, size
 from test_prices_check import current_registry, listed, old_registry, write
-from test_readme_trim import GROWN_V1_898  # v1.898 (row DOC82)
+from test_readme_trim import GROWN_V1_898, GROWN_V1_902  # v1.898 (row DOC82)
 from test_readme_trim import (GROWN_V1_773, PRICES_CLAUSE_V1_733, PRICES_CLAUSE_V1_773, PRICES_COMMAND_V1_773,
                               PRICES_COMMAND_V1_777, SWAPS_V1_777, without_v1_773)
 from test_readme_trim import (ADDED_V1_762, ADDED_V1_771, ADDED_V1_731, ADDED_V1_804, FOLLOW_LEAD, GROWN_V1_733, PRICES_BLOCK_GROWN_V1_733, PRICES_BLOCK_V1_731,
@@ -132,7 +132,8 @@ def test_the_section_takes_the_two_and_stays_under_its_cap():
     # v1.887 (row T130): GROWN_V1_887, its deadline sentence's record a monitor's (tests/test_readme_deadline_record_v1_887.py)
     # v1.888 (row T131): GROWN_V1_888, its deadline sentence's started entries running on (tests/test_readme_deadline_runs_on_v1_888.py)
     # v1.898 (row DOC82): GROWN_V1_898, its deadline sentence naming `.call_delegated` and the two clauses it drops for room (tests/test_readme_delegated_deadline_v1_898.py)
-    assert size(before, PRODUCTION) - ADDED_V1_762 - ADDED_V1_771 - ADDED_V1_804 - GROWN_V1_820 - ADDED_V1_850 - GROWN_V1_851 - GROWN_V1_852 - GROWN_V1_869 - ADDED_V1_870 - ADDED_V1_872 - ADDED_V1_875 - ADDED_V1_885 - GROWN_V1_886 - GROWN_V1_887 - GROWN_V1_888 - GROWN_V1_898 == SECTION_V1_727 == 25_851
+    # v1.902 (row DOC83): GROWN_V1_902, its deadline sentence naming `.call_pair` and a pair harness's time left (tests/test_readme_pair_deadline_v1_902.py)
+    assert size(before, PRODUCTION) - ADDED_V1_762 - ADDED_V1_771 - ADDED_V1_804 - GROWN_V1_820 - ADDED_V1_850 - GROWN_V1_851 - GROWN_V1_852 - GROWN_V1_869 - ADDED_V1_870 - ADDED_V1_872 - ADDED_V1_875 - ADDED_V1_885 - GROWN_V1_886 - GROWN_V1_887 - GROWN_V1_888 - GROWN_V1_898 - GROWN_V1_902 == SECTION_V1_727 == 25_851
     assert SECTION_V1_731 == SECTION_V1_727 + ADDED_V1_731
     # v1.820 (row DOC67): GROWN_V1_820, its restated rate-limit paragraph (tests/test_rate_limit_readme_v1_820.py)
     # v1.850 (row DOC70): ADDED_V1_850, its health-rule paragraph (tests/test_health_readme.py)
@@ -147,7 +148,8 @@ def test_the_section_takes_the_two_and_stays_under_its_cap():
     # v1.887 (row T130): GROWN_V1_887, its deadline sentence's record a monitor's (tests/test_readme_deadline_record_v1_887.py)
     # v1.888 (row T131): GROWN_V1_888, its deadline sentence's started entries running on (tests/test_readme_deadline_runs_on_v1_888.py)
     # v1.898 (row DOC82): GROWN_V1_898, its deadline sentence naming `.call_delegated` and the two clauses it drops for room (tests/test_readme_delegated_deadline_v1_898.py)
-    assert size(text, PRODUCTION) - ADDED_V1_762 - ADDED_V1_771 - ADDED_V1_804 - GROWN_V1_820 - ADDED_V1_850 - GROWN_V1_851 - GROWN_V1_852 - GROWN_V1_869 - ADDED_V1_870 - ADDED_V1_872 - ADDED_V1_875 - ADDED_V1_885 - GROWN_V1_886 - GROWN_V1_887 - GROWN_V1_888 - GROWN_V1_898 == SECTION_V1_733 == SECTION_V1_731 + GROWN_V1_733 <= PRODUCTION_CAP
+    # v1.902 (row DOC83): GROWN_V1_902, its deadline sentence naming `.call_pair` and a pair harness's time left (tests/test_readme_pair_deadline_v1_902.py)
+    assert size(text, PRODUCTION) - ADDED_V1_762 - ADDED_V1_771 - ADDED_V1_804 - GROWN_V1_820 - ADDED_V1_850 - GROWN_V1_851 - GROWN_V1_852 - GROWN_V1_869 - ADDED_V1_870 - ADDED_V1_872 - ADDED_V1_875 - ADDED_V1_885 - GROWN_V1_886 - GROWN_V1_887 - GROWN_V1_888 - GROWN_V1_898 - GROWN_V1_902 == SECTION_V1_733 == SECTION_V1_731 + GROWN_V1_733 <= PRODUCTION_CAP
     assert PRODUCTION_CAP - SECTION_V1_733 == 3_276 and cap_problems(text, PRODUCTION_CAP, PRODUCTION) == []
     # review iter-598 nit 3: the section less LATER, which 5.2 v1.731 and v1.733 state, by `without_later`
     assert WITHOUT_LATER_V1_731 + GROWN_V1_733 == WITHOUT_LATER_V1_733
@@ -334,7 +336,7 @@ def test_design_states_v1_731_in_5_2_and_10_and_the_changelog_the_version():
     # v1.742 to v1.738, so v1.737's left too
     clauses = re.findall(r"(?:\(|; )(v1\.\d+), ", status)
     # until v1.750: v1.749 (row CHAIN6c) to v1.745; v1.750 (row DEMO1) to v1.746 until v1.751; from v1.751 (row DOC59a) v1.751 to v1.747; from v1.752 (row DOC59b) v1.752 to v1.748, from v1.753 (row DOC60) v1.753 to v1.749, from v1.754 (row DOC61) v1.754 to v1.750, from v1.755 (row CHAIN7) v1.755 to v1.751 and from v1.756 (row GATE2) v1.756 to v1.752 until v1.757
-    assert clauses == ["v1.901", "v1.900", "v1.899", "v1.898", "v1.897"]
+    assert clauses == ["v1.902", "v1.901", "v1.900", "v1.899", "v1.898"]
 
 
 def test_design_states_v1_733_in_5_2_and_the_section_bytes():
@@ -402,7 +404,8 @@ def test_design_states_v1_773_in_5_2_and_the_section_keeps_its_bytes():
     # v1.887 (row T130): GROWN_V1_887, its deadline sentence's record a monitor's (tests/test_readme_deadline_record_v1_887.py)
     # v1.888 (row T131): GROWN_V1_888, its deadline sentence's started entries running on (tests/test_readme_deadline_runs_on_v1_888.py)
     # v1.898 (row DOC82): GROWN_V1_898, its deadline sentence naming `.call_delegated` and the two clauses it drops for room (tests/test_readme_delegated_deadline_v1_898.py)
-    assert size(text, PRODUCTION) == size(old, PRODUCTION) + ADDED_V1_804 + GROWN_V1_820 + ADDED_V1_850 + GROWN_V1_851 + GROWN_V1_852 + GROWN_V1_869 + ADDED_V1_870 + ADDED_V1_872 + ADDED_V1_875 + ADDED_V1_885 + GROWN_V1_886 + GROWN_V1_887 + GROWN_V1_888 + GROWN_V1_898
+    # v1.902 (row DOC83): GROWN_V1_902, its deadline sentence naming `.call_pair` and a pair harness's time left (tests/test_readme_pair_deadline_v1_902.py)
+    assert size(text, PRODUCTION) == size(old, PRODUCTION) + ADDED_V1_804 + GROWN_V1_820 + ADDED_V1_850 + GROWN_V1_851 + GROWN_V1_852 + GROWN_V1_869 + ADDED_V1_870 + ADDED_V1_872 + ADDED_V1_875 + ADDED_V1_885 + GROWN_V1_886 + GROWN_V1_887 + GROWN_V1_888 + GROWN_V1_898 + GROWN_V1_902
     assert size(without_later(text), PRODUCTION) == WITHOUT_LATER_V1_733 == 18_426
     # the clause's two days: 2026-12-02 is 34 days after 2026-10-29, and each day it names is the 91st of its price
     assert (date(2026, 12, 2) - date(2026, 10, 29)).days == 34

@@ -30,7 +30,7 @@ from test_readme_production import PRODUCTION, PRODUCTION_CAP, paragraphs, size
 from test_readme_trim import (COROUTINE_END_V1_897, COROUTINE_END_V1_898, COROUTINE_LEAD, DEADLINE_V1_895,
                               DEADLINE_V1_898, GROWN_V1_898, HEALTH_END_V1_884, HEALTH_LEAD, OUTAGE_V1_886,
                               README_SHA256_V1_896, README_SHA256_V1_897, SWAPS_V1_898, TRIAL_V1_897, TRIAL_V1_898,
-                              WIDENED_V1_898, without_v1_897, without_v1_898)
+                              WIDENED_V1_898, without_v1_897, without_v1_898, without_v1_902)
 
 ROOT = Path(__file__).resolve().parents[1]
 README = ROOT / "README.md"
@@ -65,7 +65,7 @@ def _seven():
 # --- the README words -------------------------------------------------------------------------------------------
 
 def test_the_sentence_names_the_hand_off_beside_call_and_its_harness_refusal():
-    text = _readme()
+    text = without_v1_902(_readme())  # from v1.902 (row DOC83), whose sentence names `.call_pair`: v1.901's README
     assert text.count(DEADLINE_V1_898) == 1 and text.count(DEADLINE_V1_895) == 0
     assert DEADLINE_V1_898.startswith(SUBJECT_V1_898) and text.count(SUBJECT_V1_898) == 1
     assert CODE.findall(DEADLINE_V1_898) == [
@@ -91,7 +91,7 @@ def test_only_the_stated_wordings_changed():
 
 
 def test_the_sentence_still_ends_the_health_paragraph_and_the_promotion_one_follows():
-    text = _readme()
+    text = without_v1_902(_readme())  # from v1.902 (row DOC83), whose sentence names `.call_pair`: v1.901's README
     health = _paragraph(text, HEALTH_LEAD)
     assert health.endswith(HEALTH_END_V1_884 + OUTAGE_V1_886 + DEADLINE_V1_898)
     assert health.count(TRIAL_V1_898 + ", an error reopens it.") == 1
@@ -124,7 +124,8 @@ def test_the_section_holds_the_stated_room():
     assert [len(old.encode("utf-8")) - len(new.encode("utf-8")) for old, new in SWAPS_V1_898[:2]] == [47, 48]
     assert GROWN_V1_898 == WIDENED_V1_898 - 47 - 48 == -33
     assert size(without_v1_898(text), PRODUCTION) == SECTION_V1_897
-    assert size(text, PRODUCTION) == SECTION_V1_897 + GROWN_V1_898 == SECTION_V1_898 <= PRODUCTION_CAP
+    # from v1.902 (row DOC83) the section is v1.898's less v1.902's words (tests/test_readme_pair_deadline_v1_902.py)
+    assert size(without_v1_902(text), PRODUCTION) == SECTION_V1_897 + GROWN_V1_898 == SECTION_V1_898 <= PRODUCTION_CAP
     assert PRODUCTION_CAP - SECTION_V1_898 == ROOM_V1_898
 
 
@@ -178,7 +179,7 @@ def test_design_5_2_states_v1_898_after_v1_897_and_restates_the_room():
     lines = _design().split("\n")
     [at] = [i for i, line in enumerate(lines) if line.startswith("- v1.898 README hand-off deadline (row DOC82; ")]
     assert lines[at - 1].startswith("- v1.897 README workflow deadline (row DOC81; ")
-    assert lines[at + 1].startswith("- v1.668 self-consistency minimum (row JUDGE2b, ")
+    assert lines[at + 1].startswith("- v1.902 README pair deadline (row DOC83; ")  # from v1.902 (row DOC83)
     five2 = _design().split("\n### 5.2 ", 1)[1].split("\n### 5.3 ", 1)[0]
     bullet = lines[at]
     assert five2.count(bullet) == 1
@@ -198,14 +199,16 @@ def test_design_5_2_states_v1_898_after_v1_897_and_restates_the_room():
     assert len(bullet.encode("utf-8")) <= 6_000 and not any(d in bullet for d in NO_DASH)
     design = _design()
     assert design.count("Room, as of v1.") == 1
-    assert design.count(f"Room, as of v1.898: `## Running it in production` is {SECTION_V1_898:,} of its "
-                        f"{PRODUCTION_CAP:,}-byte cap (v1.629), {ROOM_V1_898:,} bytes of room, which the README words "
-                        "of later rows share.") == 1
+    # from v1.902 (row DOC83) v1.869's room sentence is v1.902's, restated in place again
+    # (tests/test_readme_pair_deadline_v1_902.py); v1.898's numbers stay in its own bullet
+    assert design.count("Room, as of v1.898: ") == 0
     [b869] = [line for line in lines if line.startswith("- v1.869 ")]
-    assert b869.count("Room, as of v1.898: ") == 1
+    assert b869.count("Room, as of v1.902: ") == 1
 
 
-def test_the_changelog_holds_v1_898_before_v1_899_and_its_clause_comes_fourth():
+def test_the_changelog_holds_v1_898_before_v1_899_and_its_clause_ends_the_status_line():
+    # named ..._and_its_clause_comes_fourth until v1.902 (row DOC83), whose line follows v1.901's and whose
+    # clause leads, pushing v1.897's off
     # named ..._and_its_clause_comes_third until v1.901 (row DEADLINE7), whose line follows v1.900's and whose
     # clause leads
     # named ..._and_its_clause_comes_second until v1.900 (row DEADLINE6b), whose line follows v1.899's and whose
@@ -213,7 +216,7 @@ def test_the_changelog_holds_v1_898_before_v1_899_and_its_clause_comes_fourth():
     # named test_the_changelog_ends_with_v1_898_and_the_status_line_leads_with_it until v1.899 (row DEADLINE6),
     # whose line follows it and whose clause leads
     changelog = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")
-    last = changelog[-4]  # from v1.901 (row DEADLINE7)
+    last = changelog[-5]  # from v1.902 (row DOC83)
     assert last.startswith("- v1.898 (2026-12-10): docs and tests (5.2, row DOC82). README's sentence on a whole-call "
                            "`deadline_s` in `## Running it in production` names `.call_delegated` with no `harness` "
                            "beside `Executor.call`")
@@ -223,15 +226,19 @@ def test_the_changelog_holds_v1_898_before_v1_899_and_its_clause_comes_fourth():
     assert "bytes" not in last and last.isascii() and len(last.encode("utf-8")) <= 600
     assert not any(d in last for d in NO_DASH)
     assert sum(line.startswith("- v1.898 ") for line in changelog) == 1
-    assert changelog[-5].startswith("- v1.897 (2026-12-10): ")
-    assert changelog[-3].startswith("- v1.899 (2026-12-10): ")  # from v1.899 (row DEADLINE6)
-    assert changelog[-2].startswith("- v1.900 (2026-12-10): ")  # from v1.900 (row DEADLINE6b)
-    assert changelog[-1].startswith("- v1.901 (2026-12-10): ")  # from v1.901 (row DEADLINE7)
+    assert changelog[-6].startswith("- v1.897 (2026-12-10): ")
+    assert changelog[-4].startswith("- v1.899 (2026-12-10): ")  # from v1.899 (row DEADLINE6)
+    assert changelog[-3].startswith("- v1.900 (2026-12-10): ")  # from v1.900 (row DEADLINE6b)
+    assert changelog[-2].startswith("- v1.901 (2026-12-10): ")  # from v1.901 (row DEADLINE7)
+    assert changelog[-1].startswith("- v1.902 (2026-12-11): ")  # from v1.902 (row DOC83)
     status = _design().split("\n")[2]
-    assert status.startswith("Status: v1.901, 2026-12-10 (v1.901, ")  # from v1.901 (row DEADLINE7), whose clause leads
-    assert status.count("(row DEADLINE7); v1.900, spec, code, docs and tests: ") == 1  # v1.900's second
-    assert status.count("(row DEADLINE6b); v1.899, spec, code and tests: ") == 1  # v1.899's third
+    assert status.startswith("Status: v1.902, 2026-12-11 (v1.902, ")  # from v1.902 (row DOC83), whose clause leads
+    assert status.count("(row DOC83); v1.901, spec, code and tests: ") == 1  # v1.901's second
+    assert status.count("(row DEADLINE7); v1.900, spec, code, docs and tests: ") == 1  # v1.900's third
+    assert status.count("(row DEADLINE6b); v1.899, spec, code and tests: ") == 1  # v1.899's fourth
     assert status.count("(row DEADLINE6); v1.898, docs and tests: README's production deadline sentence names "
-                        "`.call_delegated` beside `.call`, given no `harness` (row DOC82); v1.897, docs and tests: ") == 1
+                        "`.call_delegated` beside `.call`, given no `harness` (row DOC82); earlier versions are in "
+                        "CHANGELOG.md)") == 1  # fifth and last, from v1.902 (row DOC83)
+    assert "; v1.897, " not in status and "(row DOC81)" not in status  # from v1.902 (row DOC83)
     assert status.count("; v1.") == 4 and status.isascii() and "(row DEADLINE3)" not in status
-    assert status.endswith("for the whole run (row DOC81); earlier versions are in CHANGELOG.md)")  # from v1.901 (row DEADLINE7)
+    assert status.endswith("given no `harness` (row DOC82); earlier versions are in CHANGELOG.md)")  # from v1.902 (row DOC83)

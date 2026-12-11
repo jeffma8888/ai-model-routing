@@ -23,7 +23,7 @@ import pytest
 
 from model_routing import DATA_DIR, Priors, Registry, Router, Stats, Task
 from model_routing.cli import main
-from test_readme_trim import GROWN_V1_898  # v1.898 (row DOC82)
+from test_readme_trim import GROWN_V1_898, GROWN_V1_902  # v1.898 (row DOC82)
 from test_readme_trim import ADDED_V1_850  # v1.850 (row DOC70)
 from test_readme_trim import GROWN_V1_851  # v1.851 (row T115)
 from test_readme_trim import GROWN_V1_852  # v1.852 (row T116)
@@ -185,7 +185,7 @@ def test_design_and_changelog_state_v1_783():
             "`openai/gpt-6.2-astra` at 8 and 40 and `openai/gpt-6.1-terra` at 1 and 5, ") not in status
     assert "so it has sixteen rows (row P3h)" not in status
     assert "; v1.782, " not in status and status.isascii()
-    assert status.endswith("(row DOC81); earlier versions are in CHANGELOG.md)") and "; v1.778, " not in status
+    assert status.endswith("(row DOC82); earlier versions are in CHANGELOG.md)") and "; v1.778, " not in status
     nine = design[design.index("\n## 9. "):design.index("\n## 10. ")]
     [data] = [x for x in nine.splitlines() if x.startswith("- v1.783 the `openai/gpt-6.2-astra` and "
                                                            "`openai/gpt-6.1-terra` rows ")]
@@ -213,8 +213,8 @@ def test_design_and_changelog_state_v1_783():
     assert nine.index("- v1.782 the `openai/gpt-6.2-sol` row ") < nine.index("- v1.783 the `openai/gpt-6.2-astra` ")
     assert nine.index("- v1.783 the `openai/gpt-6.2-astra` ") < nine.index("- `model_routing/data/priors.json`: ")
     changelog = CHANGELOG.read_text(encoding="utf-8").splitlines()
-    assert changelog[-119].startswith("- v1.783 (2026-12-03): data, docs and tests (9, row P3h). ")
-    assert changelog[-119].isascii() and len(changelog[-119].encode("utf-8")) <= 600
+    assert changelog[-120].startswith("- v1.783 (2026-12-03): data, docs and tests (9, row P3h). ")
+    assert changelog[-120].isascii() and len(changelog[-120].encode("utf-8")) <= 600
 
 
 def test_the_readme_is_v1_782s_but_for_the_v1_783_swaps():
@@ -242,9 +242,10 @@ def test_the_readme_is_v1_782s_but_for_the_v1_783_swaps():
     # v1.887 (row T130): GROWN_V1_887, its deadline sentence's record a monitor's (tests/test_readme_deadline_record_v1_887.py)
     # v1.888 (row T131): GROWN_V1_888, its deadline sentence's started entries running on (tests/test_readme_deadline_runs_on_v1_888.py)
     # v1.898 (row DOC82): GROWN_V1_898, its deadline sentence naming `.call_delegated` and the two clauses it drops for room (tests/test_readme_delegated_deadline_v1_898.py)
+    # v1.902 (row DOC83): GROWN_V1_902, its deadline sentence naming `.call_pair` and a pair harness's time left (tests/test_readme_pair_deadline_v1_902.py)
     # v1.889 (row DOC79): ADDED_V1_889, its bullet on the adapter's redaction (tests/test_readme_redaction_v1_889.py)
     # v1.897 (row DOC81): ADDED_V1_897, its paragraph on the run's deadline (tests/test_readme_workflow_deadline_v1_897.py)
-    assert len(text.encode("utf-8")) - len(old.encode("utf-8")) - ADDED_V1_804 - GROWN_V1_820 - ADDED_V1_850 - GROWN_V1_851 - GROWN_V1_852 - GROWN_V1_869 - ADDED_V1_870 - ADDED_V1_872 - GROWN_V1_875 - ADDED_V1_885 - GROWN_V1_886 - GROWN_V1_887 - GROWN_V1_888 - GROWN_V1_898 - ADDED_V1_889 - ADDED_V1_897 - ADDED_V1_807 - ADDED_V1_824 - GROWN_V1_832 == ADDED_V1_783 == 609
+    assert len(text.encode("utf-8")) - len(old.encode("utf-8")) - ADDED_V1_804 - GROWN_V1_820 - ADDED_V1_850 - GROWN_V1_851 - GROWN_V1_852 - GROWN_V1_869 - ADDED_V1_870 - ADDED_V1_872 - GROWN_V1_875 - ADDED_V1_885 - GROWN_V1_886 - GROWN_V1_887 - GROWN_V1_888 - GROWN_V1_898 - GROWN_V1_902 - ADDED_V1_889 - ADDED_V1_897 - ADDED_V1_807 - ADDED_V1_824 - GROWN_V1_832 == ADDED_V1_783 == 609
     assert len(SWAPS_V1_783) == 7
     for _, new in SWAPS_V1_783:
         assert text.count(new) == 1, new
