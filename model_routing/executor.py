@@ -499,8 +499,9 @@ class Executor:
         and v1.681); ``.call_delegated`` runs a pair decision on it too (7 v1.685). With ``reserves`` the
         harness reserves its own side calls and the pair none (7 v1.818). From v1.899 ``deadline``, None or the
         call's start read and ``deadline_s``, cuts the pairs not started once it has passed, as ``.call``'s route
-        loop cuts entries (DESIGN 7 v1.899); only ``.call_pair`` passes one. From v1.900 a harness whose
-        signature takes ``time_left_s`` is passed the time left, and none left makes no harness call (7 v1.900)."""
+        loop cuts entries (DESIGN 7 v1.899); ``.call_pair`` passes one, and from v1.901 a hand-off given a harness
+        (7 v1.901). From v1.900 a harness whose signature takes ``time_left_s`` is passed the time left, and none
+        left makes no harness call (7 v1.900)."""
         task = self.router.tasks[task_name]
         registry, call_id, call_tags = self.router.registry, self.id_factory(), dict(tags or {})
         order, attempts, moves = (decision.primary, *decision.fallbacks), [], []
@@ -733,8 +734,10 @@ class Executor:
         From v1.893 ``deadline_s``, checked as :meth:`call`'s is, bounds a hand-off given no ``harness`` as it bounds
         :meth:`call`: one clock read after the checks, the cut before a route entry, ``.deadline_cut`` on what the
         hand-off raises, its deadline record under a monitor, tagged as its other records are, and the time left to a
-        provider whose ``complete`` takes it (7 v1.876 to v1.878 and v1.884); one beside a ``harness`` raises
-        ``ValueError`` (7 v1.893), though :meth:`call_pair` takes one from v1.899 (7 v1.899).
+        provider whose ``complete`` takes it (7 v1.876 to v1.878 and v1.884). From v1.901 one beside a ``harness``
+        runs its pairs under it as :meth:`call_pair` runs its own (7 v1.899 and v1.900): the cut before a pair,
+        ``.deadline_cut``, the deadline record with the hand-off's tags and no ``policy`` key, and the time left to
+        a harness whose signature takes ``time_left_s`` (7 v1.901).
         """
         if decision.mode != DELEGATE:
             raise ValueError(f"decision mode is {decision.mode!r}: inline work happens in the "
@@ -776,12 +779,11 @@ class Executor:
         if depth is not None:
             call_tags["depth"] = str(depth + 1)
         seconds = _deadline_seconds(deadline_s)  # DESIGN 7 v1.893: after the checks before it, before any read
-        if seconds is not None and harness is not None:
-            raise ValueError("a hand-off given a harness takes no deadline_s in this version")
-        if harness is not None:  # DESIGN 7 v1.685: no policy, as .call_delegated takes none
-            return self._run_pair(decision.task, route, sides, messages, harness, call_tags, validate,
-                                  None, harness_reserves)
         deadline = None if seconds is None else (self.clock(), seconds)  # the hand-off's one start read
+        if harness is not None:  # DESIGN 7 v1.685: no policy, as .call_delegated takes none; from v1.901 its
+            # pairs run under the hand-off's deadline as .call_pair runs its own (7 v1.901)
+            return self._run_pair(decision.task, route, sides, messages, harness, call_tags, validate,
+                                  None, harness_reserves, deadline)
         return self._execute(decision.task, decision.route, messages, call_tags, validate, deadline=deadline)
 
     def call_workflow(self, decision, step_messages, *, tags: Optional[Dict[str, str]] = None,
