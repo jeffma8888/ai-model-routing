@@ -356,7 +356,10 @@ class Executor:
         time left as ``time_left_s`` when the provider's ``complete`` takes it, and one reached with no time left is
         not made (DESIGN 7 v1.884). From v1.904, with no ``shadow_runner``, a shadowed call reads the clock once more
         after the routed call returned: with no time left its shadow is shed, with no provider call or record, and
-        with time left its provider call is passed the time left as a route entry's is (DESIGN 7 v1.904).
+        with time left its provider call is passed the time left as a route entry's is (DESIGN 7 v1.904). From
+        v1.905 a cascade's strong leg and each model call of a procedure's handle reached with no time left are not
+        made, whatever the provider's signature, while ``time_left_s`` still goes only to a provider that takes it
+        (DESIGN 7 v1.905).
         """
         _check_pin(pin_route, allow_below_bar)  # DESIGN 7 v1.639: before select, any ID or call
         if pinned_by is not None and (not isinstance(pinned_by, str) or not pinned_by):
@@ -1402,8 +1405,9 @@ class Executor:
             refused = self._reserve(entry, cascade.strong, throttle)
             if refused is not None:
                 return refused
+        # DESIGN 7 v1.905: the strong leg takes the no-call check whatever the provider's signature
         attempt, text = self._checked(*self._run(cascade.strong, messages, task, registry,
-                                                 scope, deadline), validate)
+                                                 scope, deadline, any_provider=True), validate)
         log(attempt, text is not None or last, entry, cascade, True)
         if text is not None:
             return CallResult(call_id, text, cascade.strong, tuple(attempts), decision)
@@ -1495,7 +1499,7 @@ class Executor:
                 attempt, completion, exc = self._attempt(
                     proc.model, call_messages, task, registry,
                     None if scope is None else (scope[0], scope[1], None, scope[3], None,
-                                                scope[5]), deadline)
+                                                scope[5]), deadline, any_provider=True)  # DESIGN 7 v1.905
             except Exception as bug:  # a bug, not an outage: it leaves .call (7 step 2)
                 state["bug"] = bug
                 raise
@@ -1534,16 +1538,19 @@ class Executor:
         log(attempt, text is not None or last, proc.id, keys=keys, family=family)
         return text
 
-    def _run(self, model_id: str, messages: List[dict], task, registry, scope=None, deadline=None):
+    def _run(self, model_id: str, messages: List[dict], task, registry, scope=None, deadline=None,
+             any_provider: bool = False):
         """One timed provider call: its attempt, ``ok`` or ``error``, and the completion or None.
 
         A route with provider options passes a new copy of them as ``options``; any other route
-        calls the provider as before v1.574 (DESIGN 7 v1.574). ``deadline`` is :meth:`_provider_call`'s.
+        calls the provider as before v1.574 (DESIGN 7 v1.574). ``deadline`` and ``any_provider`` are
+        :meth:`_provider_call`'s.
         """
-        attempt, completion, _ = self._attempt(model_id, messages, task, registry, scope, deadline)
+        attempt, completion, _ = self._attempt(model_id, messages, task, registry, scope, deadline, any_provider)
         return attempt, completion
 
-    def _attempt(self, model_id: str, messages: List[dict], task, registry, scope=None, deadline=None):
+    def _attempt(self, model_id: str, messages: List[dict], task, registry, scope=None, deadline=None,
+                 any_provider: bool = False):
         """``_run``'s attempt and completion, and the ``ProviderError`` caught or None.
 
         With a ``scope`` (task, tags, prompt tokens or None, output tokens, and the list of the
@@ -1551,7 +1558,7 @@ class Executor:
         before it and settles the attempt's cost after (7 v1.595 and v1.596).
         """
         if scope is None:
-            return self._provider_call(model_id, messages, task, registry, deadline)
+            return self._provider_call(model_id, messages, task, registry, deadline, any_provider)
         name, tags, prompt, out, refused, note = scope
         size_in = estimate_prompt_tokens(messages) if prompt is None else prompt
         estimate = float(registry.get(model_id).cost(size_in, out)) if model_id in registry else 0.0
@@ -1568,7 +1575,7 @@ class Executor:
             raise
         cost = None if self._strict else 0.0  # 7 v1.597: a raised call's cost is not known
         try:
-            result = self._provider_call(model_id, messages, task, registry, deadline)
+            result = self._provider_call(model_id, messages, task, registry, deadline, any_provider)
             cost = result[0].cost_usd
             return result
         finally:
@@ -1580,20 +1587,24 @@ class Executor:
                 # monitor error here propagates in place of the call's own (review iter-446 nit 4)
                 note(_warned(event))
 
-    def _provider_call(self, model_id: str, messages: List[dict], task, registry, deadline=None):
+    def _provider_call(self, model_id: str, messages: List[dict], task, registry, deadline=None,
+                       any_provider: bool = False):
         """One provider call and its attempt. With ``deadline``, the call's start read and ``deadline_s``, a
         provider whose ``complete`` takes ``time_left_s`` is passed the time left at the latency read, and none
         left makes no call: an ``error`` attempt with no second read; a time left that is not finite passes no
-        keyword (DESIGN 7 v1.884)."""
+        keyword (DESIGN 7 v1.884). From v1.905 ``any_provider``, true for a cascade's strong leg and each model
+        call of a procedure's handle, makes no call with none left whatever the provider's signature, and passes
+        ``time_left_s`` still only to a provider that takes it (DESIGN 7 v1.905)."""
         options = registry.get(model_id).provider_options if model_id in registry else {}
         start = self.clock()
         extra = {}
-        if deadline is not None and _takes_time_left(self.provider):  # DESIGN 7 v1.884: no read without one
+        takes = deadline is not None and _takes_time_left(self.provider)  # DESIGN 7 v1.884: no read without one
+        if takes or (deadline is not None and any_provider):  # DESIGN 7 v1.905: at the same start read
             left = deadline[1] - (start - deadline[0])
             if left <= 0:  # no call: no health count, no close, no second read; nan compares false
                 exc = ProviderError(f"deadline of {deadline[1]!r} s reached before the provider call")
                 return Attempt(model_id, "error", f"{type(exc).__name__}: {exc}", 0.0, 0, 0, 0.0), None, exc
-            if math.isfinite(left):
+            if takes and math.isfinite(left):  # DESIGN 7 v1.905: the keyword only to a provider that takes it
                 extra["time_left_s"] = left
         try:
             if options:
