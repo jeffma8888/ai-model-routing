@@ -236,7 +236,9 @@ def test_design_5_2_states_v1_895_after_v1_888_and_restates_the_room():
     assert b869.count("Room, as of v1.898: ") == 1
 
 
-def test_the_changelog_holds_v1_895_before_v1_896_and_its_clause_comes_fourth():
+def test_the_changelog_holds_v1_895_before_v1_896_and_its_clause_ends_the_status_line():
+    # named ..._and_its_clause_comes_fourth until v1.899 (row DEADLINE6), whose line follows v1.898's and whose
+    # clause leads, pushing v1.894's off
     # named ..._and_its_clause_comes_third until v1.898 (row DOC82), whose line follows v1.897's and whose
     # clause leads
     # named ..._and_its_clause_comes_second until v1.897 (row DOC81), whose line follows v1.896's and whose
@@ -244,7 +246,7 @@ def test_the_changelog_holds_v1_895_before_v1_896_and_its_clause_comes_fourth():
     # named test_the_changelog_ends_with_v1_895_and_the_status_line_leads_with_it until v1.896 (row DEADLINE5),
     # whose line follows it and whose clause leads
     changelog = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")
-    last = changelog[-4]  # from v1.898 (row DOC82)
+    last = changelog[-5]  # from v1.899 (row DEADLINE6)
     assert last.startswith("- v1.895 (2026-12-10): docs and tests (5.2, row DOC80). README's sentence on `.call`'s "
                            "whole-call `deadline_s` says the deadline record a cut call writes under a monitor is what "
                            "`report(..., deadline_cut=True)` counts as `deadline_cut_calls` (8.3 v1.892)")
@@ -254,15 +256,18 @@ def test_the_changelog_holds_v1_895_before_v1_896_and_its_clause_comes_fourth():
     assert "bytes" not in last and last.isascii() and len(last.encode("utf-8")) <= 600
     assert not any(d in last for d in NO_DASH)
     assert sum(line.startswith("- v1.895 ") for line in changelog) == 1
-    assert changelog[-5].startswith("- v1.894 (2026-12-10): ")
-    assert changelog[-3].startswith("- v1.896 (2026-12-10): ")  # from v1.896 (row DEADLINE5)
-    assert changelog[-2].startswith("- v1.897 (2026-12-10): ")  # from v1.897 (row DOC81)
-    assert changelog[-1].startswith("- v1.898 (2026-12-10): ")  # from v1.898 (row DOC82)
+    assert changelog[-6].startswith("- v1.894 (2026-12-10): ")
+    assert changelog[-4].startswith("- v1.896 (2026-12-10): ")  # from v1.896 (row DEADLINE5)
+    assert changelog[-3].startswith("- v1.897 (2026-12-10): ")  # from v1.897 (row DOC81)
+    assert changelog[-2].startswith("- v1.898 (2026-12-10): ")  # from v1.898 (row DOC82)
+    assert changelog[-1].startswith("- v1.899 (2026-12-10): ")  # from v1.899 (row DEADLINE6)
     status = _design().split("\n")[2]
-    assert status.startswith("Status: v1.898, 2026-12-10 (v1.898, ")  # from v1.898 (row DOC82), whose clause leads
-    assert status.count("(row DOC82); v1.897, docs and tests: ") == 1  # v1.897's second
-    assert status.count("(row DOC81); v1.896, spec, code and tests: ") == 1  # v1.896's third
+    assert status.startswith("Status: v1.899, 2026-12-10 (v1.899, ")  # from v1.899 (row DEADLINE6), whose clause leads
+    assert status.count("(row DEADLINE6); v1.898, docs and tests: ") == 1  # v1.898's second
+    assert status.count("(row DOC82); v1.897, docs and tests: ") == 1  # v1.897's third
+    assert status.count("(row DOC81); v1.896, spec, code and tests: ") == 1  # v1.896's fourth
     assert status.count("(row DEADLINE5); v1.895, docs and tests: README's deadline sentence says "
-                        "`report(..., deadline_cut=True)` counts the deadline records (row DOC80); v1.894, ") == 1  # fourth
+                        "`report(..., deadline_cut=True)` counts the deadline records (row DOC80); earlier versions "
+                        "are in CHANGELOG.md)") == 1  # fifth and last, from v1.899 (row DEADLINE6)
     assert status.count("; v1.") == 4 and status.isascii() and "(row DEADLINE3)" not in status  # from v1.898
-    assert status.endswith("per task, after its table (row DEADLINE4); earlier versions are in CHANGELOG.md)")  # from v1.898 (row DOC82)
+    assert status.endswith("counts the deadline records (row DOC80); earlier versions are in CHANGELOG.md)")  # from v1.899 (row DEADLINE6)

@@ -1,0 +1,269 @@
+"""DESIGN 7 v1.899 (row DEADLINE6, part DEADLINE6a): a whole-call deadline for a pair call.
+
+`.call_pair(..., deadline_s=None)` takes the deadline `.call` takes (v1.876), checked the same way after the checks
+`.call_pair` made before v1.899, with one clock read before `select_pair`; its pair loop reads the clock before each
+pair it would start and cuts that pair and every later one: `.deadline_cut` on what it raises (v1.877) and one
+deadline record under a monitor (v1.878). A harness gets no time left in this version (row DEADLINE6b), and a hand-off
+given a `harness` still refuses a deadline (v1.893). The fixture is DEL1a's (tests/test_select_pair.py), whose
+cost-effective route is r/strong+l/cheap, r/strong+l/mid and r/good+l/dear, each pair's harness call taking two clock
+reads. Committed ahead of the code (v1.899 red commit): on v1.898 `.call_pair` takes no `deadline_s`, so every test
+that passes one fails, and so do the parameter and docstring tests.
+"""
+
+import inspect
+import itertools
+import json
+from pathlib import Path
+
+import pytest
+
+from model_routing import (AllModelsFailed, Budget, BudgetExceeded, BudgetLedger, Executor, FakeProvider, Monitor,
+                           Policy, RateLimited, RateLimiter)
+from model_routing.monitor import DEADLINE_RECORD_KEYS
+from test_call_delegated_pair import BRIEF, decide as pair_decide, executor as pair_executor
+from test_call_pair import FIRST, MESSAGES, TS, harness
+from test_executor_deadline import Reads, Ticking
+from test_select_pair import LEAVES, ROOTS, router
+
+ROOT = Path(__file__).resolve().parents[1]
+DESIGN = ROOT / "DESIGN.md"
+CHANGELOG = ROOT / "CHANGELOG.md"
+NO_DASH = ("\u2013", "\u2014")
+SECOND, THIRD = "r/strong+l/mid", "r/good+l/dear"
+ROUTE = (FIRST, SECOND, THIRD)
+
+
+def _executor(clock, ledger=None, limiter=None):
+    ids, monitor = itertools.count(), Monitor()
+    ex = Executor(router(), FakeProvider({}), monitor=monitor, clock=clock, now=lambda: TS,
+                  id_factory=lambda: f"call-{next(ids)}", ledger=ledger, rate_limiter=limiter)
+    return ex, monitor
+
+
+def _deadline_record(seconds, elapsed, cut, tags=None, policy=None):
+    record = {"ts": TS, "call_id": "call-0", "task": "t", "flavor": "cost_effective", "policy": policy,
+              "tags": tags or {}, "deadline_event": "cut", "deadline_s": seconds, "elapsed_s": elapsed,
+              "deadline_cut": list(cut)}
+    if policy is None:
+        del record["policy"]
+    return record
+
+
+def _json(records):
+    return [json.dumps(record, sort_keys=True) for record in records]
+
+
+# --- the parameter -----------------------------------------------------------------------------------------------
+
+def test_deadline_s_is_the_last_parameter_keyword_only_after_harness_reserves_with_default_none():
+    params = list(inspect.signature(Executor.call_pair).parameters.values())
+    assert [p.name for p in params[-2:]] == ["harness_reserves", "deadline_s"]
+    assert params[-1].kind is inspect.Parameter.KEYWORD_ONLY and params[-1].default is None
+
+
+BAD = [0, 0.0, -1, float("nan"), float("inf"), 10 ** 400, True, "1", [1]]
+
+
+@pytest.mark.parametrize("value", BAD, ids=[f"bad{i}" for i in range(len(BAD))])
+def test_a_bad_deadline_is_refused_before_any_clock_read_select_pair_id_or_harness_call(value):
+    clock = Reads()
+    ex, monitor = _executor(clock)
+    selected, calls = [], []
+    real = ex.router.select_pair
+    ex.router.select_pair = lambda *a, **k: selected.append(a) or real(*a, **k)
+    with pytest.raises(ValueError) as raised:
+        ex.call_pair("t", ROOTS, LEAVES, MESSAGES, harness(calls), deadline_s=value)
+    assert str(raised.value) == f"deadline_s must be None or a finite number above 0, got {value!r}"
+    assert clock.reads == 0 and selected == [] and calls == [] and monitor.records == []
+
+
+def test_the_checks_before_it_come_first():
+    ex, monitor = _executor(Reads())
+    with pytest.raises(ValueError) as raised:
+        ex.call_pair("t", ROOTS, LEAVES, MESSAGES, "not callable", deadline_s=0)
+    assert str(raised.value) == "harness must be a callable, got str"
+    with pytest.raises(ValueError) as raised:
+        ex.call_pair("t", ROOTS, LEAVES, MESSAGES, harness([]), harness_reserves=1, deadline_s=0)
+    assert "deadline_s" not in str(raised.value)
+
+
+# --- the cut -----------------------------------------------------------------------------------------------------
+
+@pytest.mark.parametrize("seconds", [3.5, 4, 4.0])
+def test_a_first_pair_that_fails_past_the_deadline_starts_no_second_pair(seconds):
+    # reads: 0 the call's, 1 before the first pair, 2 and 3 its harness call, 4 before the second: elapsed 4.0,
+    # at (4) or past (3.5) the deadline
+    clock = Ticking()
+    ex, monitor = _executor(clock)
+    calls = []
+    with pytest.raises(AllModelsFailed) as raised:
+        ex.call_pair("t", ROOTS, LEAVES, MESSAGES, harness(calls, {FIRST: "outage"}), deadline_s=seconds)
+    failed = raised.value
+    assert str(failed) == "all 1 routed pairs failed for task 't'; 2 not tried past the deadline"
+    assert [(a.model, a.outcome, a.error) for a in failed.attempts] == [(FIRST, "error", "ProviderError: outage")]
+    assert failed.deadline_cut == (SECOND, THIRD) and (failed.decision.primary, *failed.decision.fallbacks) == ROUTE
+    assert [(root, leaf) for root, leaf, _ in calls] == [("r/strong", "l/cheap")]
+    assert clock.reads == 5
+    attempt, deadline = monitor.records
+    assert (attempt["model"], attempt["outcome"], attempt["final"]) == (FIRST, "error", False)
+    assert deadline == _deadline_record(float(seconds), 4.0, (SECOND, THIRD))
+    assert list(deadline) == [key for key, _ in DEADLINE_RECORD_KEYS if key != "policy"]
+    assert isinstance(deadline["deadline_s"], float)
+
+
+def test_a_cut_before_the_first_pair_makes_no_attempt_or_harness_call():
+    clock = Ticking()
+    ex, monitor = _executor(clock)
+    calls = []
+    with pytest.raises(AllModelsFailed) as raised:
+        ex.call_pair("t", ROOTS, LEAVES, MESSAGES, harness(calls), deadline_s=1)
+    assert str(raised.value) == "all 0 routed pairs failed for task 't'; 3 not tried past the deadline"
+    assert raised.value.attempts == () and raised.value.deadline_cut == ROUTE
+    assert calls == [] and clock.reads == 2
+    assert monitor.records == [_deadline_record(1.0, 1.0, ROUTE)]
+
+
+def test_a_deadline_not_reached_leaves_the_result_and_every_record_as_without_one():
+    results = []
+    for seconds in (None, 4.5):
+        clock = Ticking()
+        ex, monitor = _executor(clock)
+        calls = []
+        result = ex.call_pair("t", ROOTS, LEAVES, MESSAGES, harness(calls, {FIRST: "outage"}), deadline_s=seconds)
+        results.append((result.text, result.model, result.attempts, _json(monitor.records), len(calls),
+                        clock.reads))
+    (text, model, attempts, records, n, reads), (text2, model2, attempts2, records2, n2, reads2) = results
+    assert (text, model, n) == (text2, model2, n2) == ("answer", SECOND, 2)
+    assert attempts == attempts2 and records == records2
+    assert (reads, reads2) == (4, 7)  # the call's read and one before each of the two pairs it started
+
+
+def test_a_refused_pairs_rate_limited_carries_the_cut_its_throttle_record_before_the_deadline_record():
+    limiter = RateLimiter({"r/strong": {"rpm_limit": 100}, "l/cheap": {"rpm_limit": 1}}, clock=lambda: 0.0)
+    limiter.reserve("l/cheap", 0)
+    clock = Ticking()
+    ex, monitor = _executor(clock, limiter=limiter)
+    calls = []
+    with pytest.raises(RateLimited) as raised:  # reads: 0 the call's, 1 before the refused pair, 2 before the second
+        ex.call_pair("t", ROOTS, LEAVES, MESSAGES, harness(calls), tags={"suite": "t"}, deadline_s=2)
+    refusal = raised.value
+    assert (refusal.model, refusal.attempts, refusal.call_id) == ("l/cheap", (), "call-0")
+    assert refusal.deadline_cut == (SECOND, THIRD) and calls == [] and clock.reads == 3
+    throttle, deadline = monitor.records
+    assert throttle["throttle_event"] == "refused" and "deadline_cut" not in throttle
+    assert deadline == _deadline_record(2.0, 2.0, (SECOND, THIRD), tags={"suite": "t"})
+
+
+def test_a_pending_downgrade_moves_budget_exceeded_carries_the_cut():
+    ledger = BudgetLedger([Budget("cap", 0.001, "downgrade")])
+    clock = Ticking()
+    ex, monitor = _executor(clock, ledger=ledger)
+    calls = []
+    with pytest.raises(BudgetExceeded) as raised:  # reads: 0 the call's, 1 before the refused hold, 2 the cut
+        ex.call_pair("t", ROOTS, LEAVES, MESSAGES, harness(calls), deadline_s=2)
+    assert raised.value.model == FIRST and raised.value.attempts == () and calls == []
+    assert raised.value.deadline_cut == (SECOND, THIRD) and clock.reads == 3
+    refused, deadline = monitor.records
+    assert (refused["budget_event"], refused["model"]) == ("refused", FIRST)
+    assert deadline == _deadline_record(2.0, 2.0, (SECOND, THIRD))
+    assert ledger.held_usd("cap") == 0.0 and ledger.spent_usd("cap") == 0.0
+
+
+def test_the_deadline_record_carries_the_calls_tags_and_policy_label():
+    policy = Policy(name="acme")
+    clock = Ticking()
+    ex, monitor = _executor(clock)
+    with pytest.raises(AllModelsFailed):
+        ex.call_pair("t", ROOTS, LEAVES, MESSAGES, harness([]), policy=policy, tags={"team": "x"}, deadline_s=1)
+    [deadline] = monitor.records
+    assert policy.label is not None
+    assert deadline == _deadline_record(1.0, 1.0, ROUTE, tags={"team": "x"}, policy=policy.label)
+    assert list(deadline) == [key for key, _ in DEADLINE_RECORD_KEYS]
+
+
+def test_every_raise_without_a_cut_keeps_an_empty_deadline_cut():
+    for seconds in (None, 100):
+        ex, _ = _executor(Ticking())
+        with pytest.raises(AllModelsFailed) as raised:
+            ex.call_pair("t", ROOTS, LEAVES, MESSAGES, harness([], {p: "outage" for p in ROUTE}), deadline_s=seconds)
+        assert raised.value.deadline_cut == () and str(raised.value) == "all 3 routed pairs failed for task 't'"
+
+
+def test_a_hand_off_given_a_harness_still_refuses_a_deadline():
+    ex, monitor, ids = pair_executor()
+    calls = []
+    with pytest.raises(ValueError) as raised:
+        ex.call_delegated(pair_decide(), BRIEF, harness=harness(calls), deadline_s=5.0)
+    assert str(raised.value) == "a hand-off given a harness takes no deadline_s in this version"
+    assert ids == [] and monitor.records == [] and calls == []
+
+
+# --- the docstring, spec and changelog ----------------------------------------------------------------------------
+
+def test_the_docstring_of_call_pair_states_the_deadline():
+    doc = " ".join(inspect.getdoc(Executor.call_pair).split())
+    for words in ("From v1.899 ``deadline_s``, checked as :meth:`call`'s is", "before ``select_pair``",
+                  "``.deadline_cut``", "deadline record", "no time left", "(DESIGN 7 v1.899)"):
+        assert words in doc, words
+    hand_off = " ".join(inspect.getdoc(Executor.call_delegated).split())
+    assert "as a pair takes no deadline in this version" not in hand_off
+    assert "though :meth:`call_pair` takes one from v1.899 (7 v1.899)" in hand_off
+
+
+def _seven():
+    text = DESIGN.read_text(encoding="utf-8")
+    return text[text.index("## 7. Execution with fallback"):text.index("## 8. Monitoring")].rstrip("\n").split("\n")
+
+
+def test_design_7_states_v1_899_last_in_the_section():
+    lines = _seven()
+    bullet, limits, tests = lines[-3:]
+    assert lines[-4].startswith("  - Tests (tests/test_executor_deadline_workflow.py): ")
+    assert bullet.startswith("- v1.899 a deadline for a pair call (row DEADLINE6, part DEADLINE6a; v1.876 to v1.878, "
+                             "v1.893 and v1.896): ")
+    for words in ("`.call_pair` gains a last keyword-only parameter, `deadline_s=None`, after `harness_reserves`",
+                  "and before any clock read, `select_pair`, ID or harness call",
+                  "the call reads `clock` once right after those checks, before `select_pair`",
+                  "before the move check (v1.681) and any reservation (v1.799), hold or harness call",
+                  "whose message, only after a cut, ends `; N not tried past the deadline`"):
+        assert bullet.count(words) == 1, words
+    assert limits.startswith("  - Stated limits: the deadline stops no pair once started: ")
+    for words in ("passes a harness no time left in this version (row DEADLINE6b)",
+                  "A hand-off given a `harness` still refuses a deadline (v1.893)", "until row DEADLINE7",
+                  "keeps its v1.898 bytes and count"):
+        assert limits.count(words) == 1, words
+    assert tests.startswith("  - Tests (tests/test_executor_deadline_pair.py): ")
+    for line in (bullet, limits, tests):
+        assert line.isascii() and not any(d in line for d in NO_DASH)
+
+
+def test_seven_statements_of_7_and_8_1_point_to_v1_899():
+    text = DESIGN.read_text(encoding="utf-8")
+    assert text.count("; pointer added at v1.899, row DEADLINE6") == 7
+    for words in ("from v1.896 `.call_workflow` takes one, v1.896; pointer added at v1.896, row DEADLINE5; from v1.899 "
+                  "`.call_pair` takes one, v1.899; pointer added at v1.899, row DEADLINE6); the last attempt",
+                  "row DEADLINE5; from v1.899 a cut `.call_pair` call writes one, v1.899; pointer added at v1.899, "
+                  "row DEADLINE6), and an exception the monitor raises",
+                  "row DEADLINE5; from v1.899 `.call_pair` takes one but passes none, v1.899; pointer added at "
+                  "v1.899, row DEADLINE6). The docstring of `.call` says so.",
+                  "still take no deadline (v1.893; from v1.899 `.call_pair` takes one, v1.899; pointer added at "
+                  "v1.899, row DEADLINE6). Why one deadline",
+                  "row DEADLINE5; from v1.899 also by a `.call_pair` call, 7 v1.899; pointer added at v1.899, row "
+                  "DEADLINE6), once for each call"):
+        assert text.count(words) == 1, words
+
+
+def test_the_changelog_ends_with_v1_899_and_the_status_line_leads_with_it():
+    changelog = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")
+    last = changelog[-1]
+    assert last.startswith("- v1.899 (2026-12-10): spec, code and tests (7, 8.1, row DEADLINE6). `.call_pair` takes a "
+                           "keyword-only `deadline_s`")
+    assert last.count("It passes a harness no time left (row DEADLINE6b)") == 1
+    assert last.isascii() and len(last.encode("utf-8")) <= 600 and not any(d in last for d in NO_DASH)
+    assert sum(line.startswith("- v1.899 ") for line in changelog) == 1
+    assert changelog[-2].startswith("- v1.898 (2026-12-10): ")
+    status = DESIGN.read_text(encoding="utf-8").splitlines()[2]
+    assert status.startswith("Status: v1.899, 2026-12-10 (v1.899, spec, code and tests: `.call_pair` takes one "
+                             "whole-call `deadline_s` across its pairs (row DEADLINE6); v1.898, ")
+    assert "; v1.894, " not in status and "(row DEADLINE4)" not in status
+    assert status.endswith("(row DOC80); earlier versions are in CHANGELOG.md)")

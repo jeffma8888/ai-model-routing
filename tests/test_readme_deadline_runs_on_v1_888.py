@@ -258,12 +258,12 @@ def test_the_changelog_holds_v1_888_before_v1_889_and_its_clause_left_the_status
     # named test_the_changelog_ends_with_v1_888_and_the_status_line_leads_with_it until v1.889 (row DOC79), whose
     # line follows it and whose clause leads
     changelog = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")
-    last = changelog[-11]  # from v1.893 (row DEADLINE3)
-    assert changelog[-10].startswith("- v1.889 (2026-12-09): ")
-    assert changelog[-9].startswith("- v1.890 (2026-12-10): ")  # from v1.890 (row T133)
-    assert changelog[-8].startswith("- v1.891 (2026-12-10): ")  # from v1.891 (row T134)
-    assert changelog[-7].startswith("- v1.892 (2026-12-10): ")  # from v1.892 (row DEADLINE2)
-    assert changelog[-6].startswith("- v1.893 (2026-12-10): ")  # from v1.893 (row DEADLINE3)
+    last = changelog[-12]  # from v1.893 (row DEADLINE3)
+    assert changelog[-11].startswith("- v1.889 (2026-12-09): ")
+    assert changelog[-10].startswith("- v1.890 (2026-12-10): ")  # from v1.890 (row T133)
+    assert changelog[-9].startswith("- v1.891 (2026-12-10): ")  # from v1.891 (row T134)
+    assert changelog[-8].startswith("- v1.892 (2026-12-10): ")  # from v1.892 (row DEADLINE2)
+    assert changelog[-7].startswith("- v1.893 (2026-12-10): ")  # from v1.893 (row DEADLINE3)
     assert last.startswith("- v1.888 (2026-12-09): docs and tests (5.2, row T131, review iter-801 should-fix 2 and "
                            "iter-802 nits 1 to 4). README's sentence on `.call`'s whole-call `deadline_s` says the "
                            "deadline stops no route entry started")
@@ -271,11 +271,11 @@ def test_the_changelog_holds_v1_888_before_v1_889_and_its_clause_left_the_status
     assert last.endswith("; no package module, README transcript or evidence file changes.")
     assert "bytes" not in last and last.isascii() and len(last.encode("utf-8")) <= 600
     assert sum(line.startswith("- v1.888 ") for line in changelog) == 1
-    assert changelog[-12].startswith("- v1.887 (2026-12-09): ")
+    assert changelog[-13].startswith("- v1.887 (2026-12-09): ")
     status = _design().split("\n")[2]
     # v1.893 (row DEADLINE3) pushed this one off; the newest version leads, and the oldest clause kept ends it
     # (v1.891's at v1.895, row T134), which the end pin below names
-    assert status.startswith("Status: v1.898, 2026-12-10 (v1.898, ")
+    assert status.startswith("Status: v1.899, 2026-12-10 (v1.899, ")
     assert "; v1.888, " not in status and "(row T131)" not in status
     assert status.count("; v1.") == 4 and status.isascii()
-    assert status.endswith("after its table (row DEADLINE4); earlier versions are in CHANGELOG.md)")
+    assert status.endswith("the deadline records (row DOC80); earlier versions are in CHANGELOG.md)")
