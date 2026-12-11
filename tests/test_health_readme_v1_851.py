@@ -20,6 +20,7 @@ import test_executor_health
 from test_executor_health import MESSAGES, _called, _down, _executor, _health, _ok, _router
 from test_health_readme import HEALTH as HEALTH_V1_850, SECTION_V1_849
 from test_readme_production import PRODUCTION, PRODUCTION_CAP, link_problems, paragraphs, size
+from test_readme_trim import GROWN_V1_898  # v1.898 (row DOC82)
 from test_readme_trim import (ADDED_V1_850, GROWN_V1_851, HEALTH_LEAD, RATE_LEAD, README_SHA256_V1_850, SWAPS_V1_851,
                               without_v1_851)
 from test_readme_trim import GROWN_V1_852, without_v1_852  # v1.852 (row T116)
@@ -154,7 +155,8 @@ def test_the_section_has_the_stated_room_and_its_links_resolve():
     # v1.886 (row DOC78): GROWN_V1_886, its sentence on the whole-call deadline and the reworded outage one (tests/test_readme_deadline_v1_886.py)
     # v1.887 (row T130): GROWN_V1_887, its deadline sentence's record a monitor's (tests/test_readme_deadline_record_v1_887.py)
     # v1.888 (row T131): GROWN_V1_888, its deadline sentence's started entries running on (tests/test_readme_deadline_runs_on_v1_888.py)
-    assert size(text, PRODUCTION) - GROWN_V1_852 - GROWN_V1_869 - ADDED_V1_870 - ADDED_V1_872 - ADDED_V1_875 - ADDED_V1_885 - GROWN_V1_886 - GROWN_V1_887 - GROWN_V1_888 == SECTION_V1_849 + ADDED_V1_850 + GROWN_V1_851 == SECTION_V1_851
+    # v1.898 (row DOC82): GROWN_V1_898, its deadline sentence naming `.call_delegated` and the two clauses it drops for room (tests/test_readme_delegated_deadline_v1_898.py)
+    assert size(text, PRODUCTION) - GROWN_V1_852 - GROWN_V1_869 - ADDED_V1_870 - ADDED_V1_872 - ADDED_V1_875 - ADDED_V1_885 - GROWN_V1_886 - GROWN_V1_887 - GROWN_V1_888 - GROWN_V1_898 == SECTION_V1_849 + ADDED_V1_850 + GROWN_V1_851 == SECTION_V1_851
     assert PRODUCTION_CAP - SECTION_V1_851 == ROOM_V1_851 and PRODUCTION_CAP == 30_000
     assert link_problems(text) == []
 
@@ -187,7 +189,8 @@ def test_design_5_2_states_v1_851_after_v1_850():
     assert lines[at + 10].startswith("- v1.888 README deadline runs on (row T131, ")  # from v1.888
     assert lines[at + 11].startswith("- v1.895 README deadline count (row DOC80; ")  # from v1.895
     assert lines[at + 12].startswith("- v1.897 README workflow deadline (row DOC81; ")  # from v1.897
-    assert lines[at + 13].startswith("- v1.668 self-consistency minimum (row JUDGE2b, ")  # v1.872 (row DOC76), v1.875 (row BUDGET7b) and v1.885 (row DOC77): their bullets before
+    assert lines[at + 13].startswith("- v1.898 README hand-off deadline (row DOC82; ")  # from v1.898
+    assert lines[at + 14].startswith("- v1.668 self-consistency minimum (row JUDGE2b, ")  # v1.872 (row DOC76), v1.875 (row BUDGET7b) and v1.885 (row DOC77): their bullets before
     assert mine.startswith("- v1.851 README room and the health rule's scope (row T115, review iter-756 should-fix 1 "
                            "and 2; ")
     for words in ("paragraph on rate limits (4.6 v1.820) goes from 1,882 to 1,546 bytes.",
@@ -210,7 +213,7 @@ def test_the_changelog_holds_v1_851_and_its_clause_left_the_status_line():
     # ..._comes_third_in_the_status_line until v1.854 (row E28f), then ..._comes_fourth_in_the_status_line until
     # v1.855 (row T119), then ..._comes_fifth_in_the_status_line until v1.856 (row T120), whose clause pushed it off
     changelog = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")
-    last = changelog[-47]
+    last = changelog[-48]
     assert last.startswith("- v1.851 (2026-12-07): docs and tests (5.2, row T115, review iter-756 should-fix 1 and 2). "
                            "For room, README's paragraph on rate limits drops three clauses that DESIGN 7 and 10 state")
     for words in ("holds for that executor alone", "a call's trial goes back if no provider call on the model follows"):
@@ -221,7 +224,7 @@ def test_the_changelog_holds_v1_851_and_its_clause_left_the_status_line():
     status = next(line for line in DESIGN.read_text(encoding="utf-8").splitlines() if line.startswith("Status: "))
     # from v1.855 (row T119) its clause ended the Status line; from v1.856 (row T120) it has left it, and v1.852's
     # ends it (tests/test_evidence_routerbench_rate_limits.py)
-    assert status.startswith("Status: v1.897, 2026-12-10 (v1.897, ")
+    assert status.startswith("Status: v1.898, 2026-12-10 (v1.898, ")
     assert "; v1.851, " not in status and "if no provider call on the model follows (row T115)" not in status
     # from v1.857 (row E29a) v1.852's clause has left the line too, and v1.853's ends it
     # from v1.858 (row E29b) v1.853's clause has left the line too, and v1.854's ends it
@@ -234,10 +237,10 @@ def test_the_changelog_holds_v1_851_and_its_clause_left_the_status_line():
     # from v1.865 (row DOC75) v1.860's clause has left the line too, and v1.861's ends it
     # from v1.866 (row T125) v1.861's clause has left the line too, and v1.862's ends it
     # later versions pushed more off; the oldest clause kept ends it (v1.891's at v1.895, row T134)
-    assert status.endswith("`deadline_s` that `.call` takes, given no `harness` (row DEADLINE3); earlier versions are in "
+    assert status.endswith("deadline cut, per task, after its table (row DEADLINE4); earlier versions are in "
                            "CHANGELOG.md)")
     assert status.count("; v1.") == 4 and status.isascii() and "; v1.847, " not in status
-    assert status.endswith(" (row DEADLINE3); earlier versions are in CHANGELOG.md)")  # (row T117) until v1.858 (row E29b),
+    assert status.endswith(" (row DEADLINE4); earlier versions are in CHANGELOG.md)")  # (row T117) until v1.858 (row E29b),
     # then (row E28f) until v1.859 (row T121), then (row T119) until v1.860 (row T122), then (row T120) until
     # v1.861 (row E29c), then (row E29a) until v1.862 (row DOC71)
     assert re.search(r"\(row CI25\)", status) is None

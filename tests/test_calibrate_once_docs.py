@@ -16,6 +16,7 @@ import json
 from pathlib import Path
 
 from test_readme_production import PRODUCTION, PRODUCTION_CAP, paragraphs, size
+from test_readme_trim import GROWN_V1_898  # v1.898 (row DOC82)
 from test_readme_trim import GROWN_V1_820  # v1.820 (row DOC67)
 from test_readme_trim import (ADDED_V1_762, ADDED_V1_771, ADDED_V1_731, ADDED_V1_804, GROWN_V1_733, GROWN_V1_726, MOVED_V1_727, PROMOTE_GROWN_V1_726, SECTION_V1_725, WORKFLOW_GROWN_V1_726,
                               WORKFLOWS)
@@ -185,7 +186,8 @@ def test_the_section_at_its_bytes():
     # v1.886 (row DOC78): GROWN_V1_886, its sentence on the whole-call deadline and the reworded outage one (tests/test_readme_deadline_v1_886.py)
     # v1.887 (row T130): GROWN_V1_887, its deadline sentence's record a monitor's (tests/test_readme_deadline_record_v1_887.py)
     # v1.888 (row T131): GROWN_V1_888, its deadline sentence's started entries running on (tests/test_readme_deadline_runs_on_v1_888.py)
-    section = size(read("README.md"), PRODUCTION) + MOVED_V1_727 - ADDED_V1_731 - GROWN_V1_733 - ADDED_V1_762 - ADDED_V1_771 - ADDED_V1_804 - GROWN_V1_820 - ADDED_V1_850 - GROWN_V1_851 - GROWN_V1_852 - GROWN_V1_869 - ADDED_V1_870 - ADDED_V1_872 - ADDED_V1_875 - ADDED_V1_885 - GROWN_V1_886 - GROWN_V1_887 - GROWN_V1_888
+    # v1.898 (row DOC82): GROWN_V1_898, its deadline sentence naming `.call_delegated` and the two clauses it drops for room (tests/test_readme_delegated_deadline_v1_898.py)
+    section = size(read("README.md"), PRODUCTION) + MOVED_V1_727 - ADDED_V1_731 - GROWN_V1_733 - ADDED_V1_762 - ADDED_V1_771 - ADDED_V1_804 - GROWN_V1_820 - ADDED_V1_850 - GROWN_V1_851 - GROWN_V1_852 - GROWN_V1_869 - ADDED_V1_870 - ADDED_V1_872 - ADDED_V1_875 - ADDED_V1_885 - GROWN_V1_886 - GROWN_V1_887 - GROWN_V1_888 - GROWN_V1_898
     assert section == SECTION_V1_725 + GROWN_V1_726 == 28_981 < PRODUCTION_CAP == 30_000
     assert PRODUCTION_CAP - section == 1_019
 

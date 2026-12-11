@@ -23,6 +23,7 @@ from model_routing import (
     Budget, BudgetLedger, Completion, Executor, FakeProvider, Model, Monitor, Registry, Router,
     Stats, Task, report, shadow_pairs,
 )
+from test_readme_trim import COROUTINE_END_V1_897, COROUTINE_END_V1_898, without_v1_898  # v1.898 (row DOC82)
 
 ROOT = Path(__file__).resolve().parents[1]
 CALLS = 50
@@ -344,7 +345,11 @@ def test_the_changelog_names_v1_657():
 
 
 def test_the_production_section_ends_with_the_coroutine_sentence():
-    text = read("README.md")
+    # from v1.898 (row DOC82), whose room drops ", writes its records and settles its budget hold" from the
+    # sentence (7 states it), the v1.657 sentence is read from the README less v1.898's words
+    current = read("README.md")
+    assert current.count(COROUTINE_SENTENCE.replace(COROUTINE_END_V1_897, COROUTINE_END_V1_898)) == 1
+    text = without_v1_898(current)
     body = text.split("\n## Running it in production\n", 1)[1].split("\n## ", 1)[0]
     paragraphs = body.strip().split("\n\n")
     assert COROUTINE_SENTENCE in paragraphs and text.count(COROUTINE_SENTENCE) == 1

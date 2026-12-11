@@ -16,6 +16,7 @@ from test_promote_cli import CHEAP, STRONG, TODAY, WEAK, setup
 from test_promote_task_policy import state_rules, three_rows
 from test_promote_workflow_policy import BOTH_MID, MID, NANO, NANO_MID, base, demo  # noqa: F401 (demo is a fixture)
 from test_readme_production import cap_problems, paragraphs
+from test_readme_trim import GROWN_V1_898  # v1.898 (row DOC82)
 from test_readme_trim import (ADDED_V1_762, ADDED_V1_771, CUT_V1_773, ADDED_V1_774, ADDED_V1_776, ADDED_V1_781, ADDED_V1_782, ADDED_V1_783, ADDED_V1_753, ADDED_V1_757, ADDED_V1_758, ADDED_V1_804, ADDED_V1_807, GROWN_V1_754, PAIRED_LEAD_V1_746, PRODUCTION,
                               PROMOTE_RULES_BYTES_V1_757, PROMOTE_RULES_LEAD_V1_757, README_SHA256_V1_753,
                               README_SHA256_V1_754, RULES_LEAD_V1_753, WORKFLOWS, WORKFLOWS_CAP, WORKFLOW_CAP_V1_724,
@@ -246,7 +247,8 @@ def test_the_section_is_under_its_cap_with_the_room_v1_752_states_for_demo2():
     # v1.886 (row DOC78): GROWN_V1_886, its sentence on the whole-call deadline and the reworded outage one (tests/test_readme_deadline_v1_886.py)
     # v1.887 (row T130): GROWN_V1_887, its deadline sentence's record a monitor's (tests/test_readme_deadline_record_v1_887.py)
     # v1.888 (row T131): GROWN_V1_888, its deadline sentence's started entries running on (tests/test_readme_deadline_runs_on_v1_888.py)
-    assert size(text, PRODUCTION) == 26_724 + ADDED_V1_762 + ADDED_V1_771 + ADDED_V1_804 + GROWN_V1_820 + ADDED_V1_850 + GROWN_V1_851 + GROWN_V1_852 + GROWN_V1_869 + ADDED_V1_870 + ADDED_V1_872 + ADDED_V1_875 + ADDED_V1_885 + GROWN_V1_886 + GROWN_V1_887 + GROWN_V1_888  # v1.762 (row DEL3a): the paragraph on the depth cap
+    # v1.898 (row DOC82): GROWN_V1_898, its deadline sentence naming `.call_delegated` and the two clauses it drops for room (tests/test_readme_delegated_deadline_v1_898.py)
+    assert size(text, PRODUCTION) == 26_724 + ADDED_V1_762 + ADDED_V1_771 + ADDED_V1_804 + GROWN_V1_820 + ADDED_V1_850 + GROWN_V1_851 + GROWN_V1_852 + GROWN_V1_869 + ADDED_V1_870 + ADDED_V1_872 + ADDED_V1_875 + ADDED_V1_885 + GROWN_V1_886 + GROWN_V1_887 + GROWN_V1_888 + GROWN_V1_898  # v1.762 (row DEL3a): the paragraph on the depth cap
 
 
 def test_every_other_readme_byte_keeps_v1_756_s():
@@ -266,9 +268,10 @@ def test_every_other_readme_byte_keeps_v1_756_s():
     # v1.886 (row DOC78): GROWN_V1_886, its sentence on the whole-call deadline and the reworded outage one (tests/test_readme_deadline_v1_886.py)
     # v1.887 (row T130): GROWN_V1_887, its deadline sentence's record a monitor's (tests/test_readme_deadline_record_v1_887.py)
     # v1.888 (row T131): GROWN_V1_888, its deadline sentence's started entries running on (tests/test_readme_deadline_runs_on_v1_888.py)
+    # v1.898 (row DOC82): GROWN_V1_898, its deadline sentence naming `.call_delegated` and the two clauses it drops for room (tests/test_readme_delegated_deadline_v1_898.py)
     # v1.889 (row DOC79): ADDED_V1_889, its bullet on the adapter's redaction (tests/test_readme_redaction_v1_889.py)
     # v1.897 (row DOC81): ADDED_V1_897, its paragraph on the run's deadline (tests/test_readme_workflow_deadline_v1_897.py)
-    assert len(text.encode("utf-8")) - len(v1_754.encode("utf-8")) == ADDED_V1_757 + ADDED_V1_758 + ADDED_V1_762 + ADDED_V1_771 - CUT_V1_773 + ADDED_V1_774 + ADDED_V1_776 + ADDED_V1_781 + ADDED_V1_782 + ADDED_V1_783 + ADDED_V1_804 + GROWN_V1_820 + ADDED_V1_850 + GROWN_V1_851 + GROWN_V1_852 + GROWN_V1_869 + ADDED_V1_870 + ADDED_V1_872 + GROWN_V1_875 + ADDED_V1_885 + GROWN_V1_886 + GROWN_V1_887 + GROWN_V1_888 + ADDED_V1_889 + ADDED_V1_897 + ADDED_V1_807 + ADDED_V1_824 + GROWN_V1_832  # v1.758 (row DEMO2) too; v1.773 (row P2c3) less its cut
+    assert len(text.encode("utf-8")) - len(v1_754.encode("utf-8")) == ADDED_V1_757 + ADDED_V1_758 + ADDED_V1_762 + ADDED_V1_771 - CUT_V1_773 + ADDED_V1_774 + ADDED_V1_776 + ADDED_V1_781 + ADDED_V1_782 + ADDED_V1_783 + ADDED_V1_804 + GROWN_V1_820 + ADDED_V1_850 + GROWN_V1_851 + GROWN_V1_852 + GROWN_V1_869 + ADDED_V1_870 + ADDED_V1_872 + GROWN_V1_875 + ADDED_V1_885 + GROWN_V1_886 + GROWN_V1_887 + GROWN_V1_888 + GROWN_V1_898 + ADDED_V1_889 + ADDED_V1_897 + ADDED_V1_807 + ADDED_V1_824 + GROWN_V1_832  # v1.758 (row DEMO2) too; v1.773 (row P2c3) less its cut
     assert hashlib.sha256(v1_754.encode("utf-8")).hexdigest() == README_SHA256_V1_754
     v1_753 = without_v1_754(text)
     # v1.820 (row DOC67): GROWN_V1_820, its restated rate-limit paragraph (tests/test_rate_limit_readme_v1_820.py)
@@ -285,9 +288,10 @@ def test_every_other_readme_byte_keeps_v1_756_s():
     # v1.886 (row DOC78): GROWN_V1_886, its sentence on the whole-call deadline and the reworded outage one (tests/test_readme_deadline_v1_886.py)
     # v1.887 (row T130): GROWN_V1_887, its deadline sentence's record a monitor's (tests/test_readme_deadline_record_v1_887.py)
     # v1.888 (row T131): GROWN_V1_888, its deadline sentence's started entries running on (tests/test_readme_deadline_runs_on_v1_888.py)
+    # v1.898 (row DOC82): GROWN_V1_898, its deadline sentence naming `.call_delegated` and the two clauses it drops for room (tests/test_readme_delegated_deadline_v1_898.py)
     # v1.889 (row DOC79): ADDED_V1_889, its bullet on the adapter's redaction (tests/test_readme_redaction_v1_889.py)
     # v1.897 (row DOC81): ADDED_V1_897, its paragraph on the run's deadline (tests/test_readme_workflow_deadline_v1_897.py)
-    assert len(text.encode("utf-8")) - len(v1_753.encode("utf-8")) == ADDED_V1_757 + ADDED_V1_758 + ADDED_V1_762 + ADDED_V1_771 + GROWN_V1_754 - CUT_V1_773 + ADDED_V1_774 + ADDED_V1_776 + ADDED_V1_781 + ADDED_V1_782 + ADDED_V1_783 + ADDED_V1_804 + GROWN_V1_820 + ADDED_V1_850 + GROWN_V1_851 + GROWN_V1_852 + GROWN_V1_869 + ADDED_V1_870 + ADDED_V1_872 + GROWN_V1_875 + ADDED_V1_885 + GROWN_V1_886 + GROWN_V1_887 + GROWN_V1_888 + ADDED_V1_889 + ADDED_V1_897 + ADDED_V1_807 + ADDED_V1_824 + GROWN_V1_832
+    assert len(text.encode("utf-8")) - len(v1_753.encode("utf-8")) == ADDED_V1_757 + ADDED_V1_758 + ADDED_V1_762 + ADDED_V1_771 + GROWN_V1_754 - CUT_V1_773 + ADDED_V1_774 + ADDED_V1_776 + ADDED_V1_781 + ADDED_V1_782 + ADDED_V1_783 + ADDED_V1_804 + GROWN_V1_820 + ADDED_V1_850 + GROWN_V1_851 + GROWN_V1_852 + GROWN_V1_869 + ADDED_V1_870 + ADDED_V1_872 + GROWN_V1_875 + ADDED_V1_885 + GROWN_V1_886 + GROWN_V1_887 + GROWN_V1_888 + GROWN_V1_898 + ADDED_V1_889 + ADDED_V1_897 + ADDED_V1_807 + ADDED_V1_824 + GROWN_V1_832
     assert hashlib.sha256(v1_753.encode("utf-8")).hexdigest() == README_SHA256_V1_753
 
 
@@ -325,15 +329,15 @@ def test_the_spec_changelog_and_status_state_v1_757():
     assert "so README is unchanged; every other" not in ten and "README is unchanged (row DOC62" not in ten
     status = design.splitlines()[2]
     # v1.758 (row DEMO2) led, so v1.757's clause was second; from v1.762 (row DEL3a) it is in CHANGELOG.md alone
-    assert status.startswith("Status: v1.897, 2026-12-10 (v1.897, ")
+    assert status.startswith("Status: v1.898, 2026-12-10 (v1.898, ")
     assert status.count("; v1.757, docs and tests: README's workflow section ends with a paragraph saying both "
                         "forms of `promote` take `--policy FILE` and `--exclude MODEL`, ") == 0
     # from v1.761 (row T64) its clause ended the line, v1.756's having left it for CHANGELOG.md alone, then
     # v1.758's at v1.762 (row DEL3a), and from v1.763 (row DEL4) v1.759's ended it
-    assert status.endswith("(row DEADLINE3); earlier versions are in CHANGELOG.md)") and "(row DOC62)" not in status
+    assert status.endswith("(row DEADLINE4); earlier versions are in CHANGELOG.md)") and "(row DOC62)" not in status
     assert "; v1.756, " not in status
-    assert re.findall(r"(?:\(|; )(v1\.\d+), ", status) == ["v1.897", "v1.896", "v1.895", "v1.894", "v1.893"]
-    assert status.endswith("(row DEADLINE3); earlier versions are in CHANGELOG.md)") and "(row DOC60); " not in status
+    assert re.findall(r"(?:\(|; )(v1\.\d+), ", status) == ["v1.898", "v1.897", "v1.896", "v1.895", "v1.894"]
+    assert status.endswith("(row DEADLINE4); earlier versions are in CHANGELOG.md)") and "(row DOC60); " not in status
     assert status.isascii() and len(status.encode("utf-8")) <= 6_000
     changelog = read("CHANGELOG.md").rstrip("\n").splitlines()
     # from v1.758 (row DEMO2) each changelog line below is one further from the end
@@ -350,7 +354,7 @@ def test_the_spec_changelog_and_status_state_v1_757():
     # from v1.769 (row BATCH1e) each changelog line below is one further from the end
     # from v1.770 (row BATCH1c) each changelog line below is one further from the end
     # from v1.771 (row BATCH1g) each changelog line below is one further from the end
-    assert changelog[-141].startswith("- v1.757 (2026-12-01): docs and tests (5.2, 10, row DOC62). ")
-    assert changelog[-141].count("The section is 6,997 of its 9,000 bytes; every other README byte keeps v1.756's.") == 1
-    assert changelog[-141].isascii() and len(changelog[-141].encode("utf-8")) <= 600
-    assert changelog[-142].startswith("- v1.756 (2026-12-01): ")
+    assert changelog[-142].startswith("- v1.757 (2026-12-01): docs and tests (5.2, 10, row DOC62). ")
+    assert changelog[-142].count("The section is 6,997 of its 9,000 bytes; every other README byte keeps v1.756's.") == 1
+    assert changelog[-142].isascii() and len(changelog[-142].encode("utf-8")) <= 600
+    assert changelog[-143].startswith("- v1.756 (2026-12-01): ")

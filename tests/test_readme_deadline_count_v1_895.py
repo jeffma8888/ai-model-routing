@@ -30,6 +30,7 @@ from test_readme_trim import (COUNTED_V1_895, DEADLINE_V1_888, DEADLINE_V1_895, 
                               MONITOR_LEAD, OUTAGE_V1_886, README_SHA256_V1_888, README_SHA256_V1_894, SWAPS_V1_895,
                               without_v1_889, without_v1_895)
 from test_readme_trim import without_v1_897  # v1.897 (row DOC81)
+from test_readme_trim import GROWN_V1_898, without_v1_898  # v1.898 (row DOC82)
 
 ROOT = Path(__file__).resolve().parents[1]
 README = ROOT / "README.md"
@@ -69,7 +70,7 @@ def _executor(script, path, clock):
 # --- the README words -------------------------------------------------------------------------------------------
 
 def test_the_sentence_names_the_flag_and_the_count_as_the_rate_limit_sentence_does():
-    text = _readme()
+    text = without_v1_898(_readme())  # from v1.898 (row DOC82), whose subject names `.call_delegated` too
     assert text.count(DEADLINE_V1_895) == 1 and text.count(DEADLINE_V1_888) == 0
     assert DEADLINE_V1_895.count(COUNT) == 1 and text.count(COUNT) == 1
     assert DEADLINE_V1_895.count("with a deadline record under a monitor" + COUNT) == 1
@@ -103,7 +104,7 @@ def test_only_the_stated_wordings_changed():
 
 
 def test_the_sentence_still_ends_the_health_paragraph_and_the_promotion_one_follows():
-    text = _readme()
+    text = without_v1_898(_readme())  # from v1.898 (row DOC82), whose subject names `.call_delegated` too
     assert _paragraph(text, HEALTH_LEAD).endswith(HEALTH_END_V1_884 + OUTAGE_V1_886 + DEADLINE_V1_895)
     found = paragraphs(text, PRODUCTION)
     [at] = [i for i, p in enumerate(found) if p.startswith(HEALTH_LEAD)]
@@ -138,7 +139,8 @@ def test_the_section_holds_the_stated_room():
     assert [len(old.encode("utf-8")) - len(new.encode("utf-8")) for old, new in SWAPS_V1_895[:2]] == [37, 34]
     assert GROWN_V1_895 == 0
     assert size(without_v1_895(text), PRODUCTION) == SECTION_V1_894
-    assert size(text, PRODUCTION) == SECTION_V1_894 + GROWN_V1_895 == SECTION_V1_895 <= PRODUCTION_CAP
+    # from v1.898 (row DOC82), whose swaps take GROWN_V1_898 (-33) off the section
+    assert size(text, PRODUCTION) - GROWN_V1_898 == SECTION_V1_894 + GROWN_V1_895 == SECTION_V1_895 <= PRODUCTION_CAP
     assert PRODUCTION_CAP - SECTION_V1_895 == ROOM_V1_895
 
 
@@ -204,7 +206,8 @@ def test_design_5_2_states_v1_895_after_v1_888_and_restates_the_room():
     assert lines[at - 1].startswith("- v1.888 README deadline runs on (row T131, ")
     # from v1.897 (row DOC81) its README workflow deadline bullet sits between this one and v1.668's
     assert lines[at + 1].startswith("- v1.897 README workflow deadline (row DOC81; ")
-    assert lines[at + 2].startswith("- v1.668 self-consistency minimum (row JUDGE2b, ")
+    assert lines[at + 2].startswith("- v1.898 README hand-off deadline (row DOC82; ")  # from v1.898
+    assert lines[at + 3].startswith("- v1.668 self-consistency minimum (row JUDGE2b, ")
     assert mine.startswith("- v1.895 README deadline count (row DOC80; 8.1 v1.658 and v1.878, 8.2 v1.656, 8.3 v1.892): "
                            "in the sentence v1.888 rewords, `with a deadline record under a monitor;` becomes `with a "
                            "deadline record under a monitor, which` and the call and key `report(..., "
@@ -225,20 +228,23 @@ def test_design_5_2_states_v1_895_after_v1_888_and_restates_the_room():
     assert len(mine.encode("utf-8")) <= 6_000 and not any(d in mine for d in NO_DASH)
     design = _design()
     assert design.count("Room, as of v1.") == 1
-    assert design.count(f"Room, as of v1.895: `## Running it in production` is {SECTION_V1_895:,} of its "
-                        f"{PRODUCTION_CAP:,}-byte cap (v1.629), {ROOM_V1_895:,} bytes of room, which the README words "
-                        "of later rows share.") == 1
+    # from v1.898 (row DOC82) the sentence is v1.898's, its figures moved by GROWN_V1_898 (tests/test_readme_trim.py)
+    assert design.count(f"Room, as of v1.898: `## Running it in production` is {SECTION_V1_895 + GROWN_V1_898:,} of "
+                        f"its {PRODUCTION_CAP:,}-byte cap (v1.629), {ROOM_V1_895 - GROWN_V1_898:,} bytes of room, which "
+                        "the README words of later rows share.") == 1
     [b869] = [line for line in lines if line.startswith("- v1.869 ")]
-    assert b869.count("Room, as of v1.895: ") == 1
+    assert b869.count("Room, as of v1.898: ") == 1
 
 
-def test_the_changelog_holds_v1_895_before_v1_896_and_its_clause_comes_third():
+def test_the_changelog_holds_v1_895_before_v1_896_and_its_clause_comes_fourth():
+    # named ..._and_its_clause_comes_third until v1.898 (row DOC82), whose line follows v1.897's and whose
+    # clause leads
     # named ..._and_its_clause_comes_second until v1.897 (row DOC81), whose line follows v1.896's and whose
     # clause leads
     # named test_the_changelog_ends_with_v1_895_and_the_status_line_leads_with_it until v1.896 (row DEADLINE5),
     # whose line follows it and whose clause leads
     changelog = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")
-    last = changelog[-3]  # from v1.897 (row DOC81)
+    last = changelog[-4]  # from v1.898 (row DOC82)
     assert last.startswith("- v1.895 (2026-12-10): docs and tests (5.2, row DOC80). README's sentence on `.call`'s "
                            "whole-call `deadline_s` says the deadline record a cut call writes under a monitor is what "
                            "`report(..., deadline_cut=True)` counts as `deadline_cut_calls` (8.3 v1.892)")
@@ -248,13 +254,15 @@ def test_the_changelog_holds_v1_895_before_v1_896_and_its_clause_comes_third():
     assert "bytes" not in last and last.isascii() and len(last.encode("utf-8")) <= 600
     assert not any(d in last for d in NO_DASH)
     assert sum(line.startswith("- v1.895 ") for line in changelog) == 1
-    assert changelog[-4].startswith("- v1.894 (2026-12-10): ")
-    assert changelog[-2].startswith("- v1.896 (2026-12-10): ")  # from v1.896 (row DEADLINE5)
-    assert changelog[-1].startswith("- v1.897 (2026-12-10): ")  # from v1.897 (row DOC81)
+    assert changelog[-5].startswith("- v1.894 (2026-12-10): ")
+    assert changelog[-3].startswith("- v1.896 (2026-12-10): ")  # from v1.896 (row DEADLINE5)
+    assert changelog[-2].startswith("- v1.897 (2026-12-10): ")  # from v1.897 (row DOC81)
+    assert changelog[-1].startswith("- v1.898 (2026-12-10): ")  # from v1.898 (row DOC82)
     status = _design().split("\n")[2]
-    assert status.startswith("Status: v1.897, 2026-12-10 (v1.897, ")  # from v1.897 (row DOC81), whose clause leads
-    assert status.count("(row DOC81); v1.896, spec, code and tests: ") == 1  # v1.896's second
+    assert status.startswith("Status: v1.898, 2026-12-10 (v1.898, ")  # from v1.898 (row DOC82), whose clause leads
+    assert status.count("(row DOC82); v1.897, docs and tests: ") == 1  # v1.897's second
+    assert status.count("(row DOC81); v1.896, spec, code and tests: ") == 1  # v1.896's third
     assert status.count("(row DEADLINE5); v1.895, docs and tests: README's deadline sentence says "
-                        "`report(..., deadline_cut=True)` counts the deadline records (row DOC80); v1.894, ") == 1  # third
-    assert status.count("; v1.") == 4 and status.isascii() and "(row DEADLINE2)" not in status  # from v1.897
-    assert status.endswith("takes, given no `harness` (row DEADLINE3); earlier versions are in CHANGELOG.md)")  # from v1.897 (row DOC81)
+                        "`report(..., deadline_cut=True)` counts the deadline records (row DOC80); v1.894, ") == 1  # fourth
+    assert status.count("; v1.") == 4 and status.isascii() and "(row DEADLINE3)" not in status  # from v1.898
+    assert status.endswith("per task, after its table (row DEADLINE4); earlier versions are in CHANGELOG.md)")  # from v1.898 (row DOC82)

@@ -1,0 +1,222 @@
+"""DESIGN 5.2 v1.898 (row DOC82): README's production deadline sentence names `.call_delegated` beside `.call`.
+
+From v1.893 `.call_delegated` takes the whole-call `deadline_s` that `.call` takes, and a hand-off given no `harness`
+runs its route under it as `.call` does, while one beside a `harness` is refused (DESIGN 7 v1.893). Yet the sentence
+on a deadline in `## Running it in production` named `Executor.call(..., deadline_s=S)` alone. From v1.898 its subject
+is "`Executor.call(..., deadline_s=S)`, or `.call_delegated` with no `harness` (refused beside one)", 62 bytes more
+(WIDENED_V1_898). The section was 29,998 of its 30,000-byte cap, so for room two paragraphs each drop a clause that
+DESIGN 7, the place their pointer names, states, as v1.869 and v1.895 did: the paragraph on the health rule drops
+" (given back if no provider call on it follows)" (7 v1.840 and v1.841) and the one on an asyncio event loop drops
+", writes its records and settles its budget hold" (7 v1.657), 95 bytes fewer. The section is 29,965 bytes, 35 of
+room, and DESIGN 5.2's one room sentence is restated in place. The README less v1.898's words is v1.897's byte for
+byte (without_v1_898), and every README transcript keeps its bytes. A docs slice: no package module changes.
+"""
+
+import hashlib
+import inspect
+import re
+from pathlib import Path
+
+import pytest
+
+from model_routing import AllModelsFailed, Executor, FakeProvider, Monitor, load_records, report
+from test_call_delegated_pair import decide as pair_decide, executor as pair_executor
+from test_call_pair import harness as pair_harness
+from test_delegated_rate_limits import BRIEF, _decision as hand_off_decision, _router as hand_off_router
+from test_executor_deadline import _slow
+from test_executor_health import Clock, _down, _ok
+from test_readme_outage_replay_v1_885 import PROMOTE_LEAD
+from test_readme_production import PRODUCTION, PRODUCTION_CAP, paragraphs, size
+from test_readme_trim import (COROUTINE_END_V1_897, COROUTINE_END_V1_898, COROUTINE_LEAD, DEADLINE_V1_895,
+                              DEADLINE_V1_898, GROWN_V1_898, HEALTH_END_V1_884, HEALTH_LEAD, OUTAGE_V1_886,
+                              README_SHA256_V1_896, README_SHA256_V1_897, SWAPS_V1_898, TRIAL_V1_897, TRIAL_V1_898,
+                              WIDENED_V1_898, without_v1_897, without_v1_898)
+
+ROOT = Path(__file__).resolve().parents[1]
+README = ROOT / "README.md"
+DESIGN = ROOT / "DESIGN.md"
+CHANGELOG = ROOT / "CHANGELOG.md"
+SECTION_V1_897, SECTION_V1_898, ROOM_V1_898 = 29_998, 29_965, 35
+SUBJECT_V1_897 = " `Executor.call(..., deadline_s=S)` starts no route entry"
+SUBJECT_V1_898 = " `Executor.call(..., deadline_s=S)`, or `.call_delegated` with no `harness` (refused beside one), starts no route entry"
+TRANSCRIPT = re.compile(r"```text\n.*?```", re.S)
+CODE = re.compile(r"`([^`]+)`")
+NO_DASH = ("\u2013", "\u2014")
+TS = "2026-12-10T00:00:00Z"
+
+
+def _readme():
+    return README.read_text(encoding="utf-8")
+
+
+def _design():
+    return DESIGN.read_text(encoding="utf-8")
+
+
+def _paragraph(text, lead):
+    [found] = [p for p in paragraphs(text, PRODUCTION) if p.startswith(lead)]
+    return found
+
+
+def _seven():
+    return _design().split("\n## 7. ", 1)[1].split("\n## 8. ", 1)[0].split("\n")
+
+
+# --- the README words -------------------------------------------------------------------------------------------
+
+def test_the_sentence_names_the_hand_off_beside_call_and_its_harness_refusal():
+    text = _readme()
+    assert text.count(DEADLINE_V1_898) == 1 and text.count(DEADLINE_V1_895) == 0
+    assert DEADLINE_V1_898.startswith(SUBJECT_V1_898) and text.count(SUBJECT_V1_898) == 1
+    assert CODE.findall(DEADLINE_V1_898) == [
+        "Executor.call(..., deadline_s=S)", ".call_delegated", "harness", ".deadline_cut",
+        "report(..., deadline_cut=True)", "deadline_cut_calls", "time_left_s", "OpenAICompatibleProvider"]
+    assert WIDENED_V1_898 == len(SUBJECT_V1_898.encode("utf-8")) - len(SUBJECT_V1_897.encode("utf-8")) == 62
+
+
+def test_the_two_new_names_are_the_code_s():
+    params = inspect.signature(Executor.call_delegated).parameters
+    assert params["harness"].default is None and params["harness"].kind is inspect.Parameter.KEYWORD_ONLY
+    assert params["deadline_s"].default is None and params["deadline_s"].kind is inspect.Parameter.KEYWORD_ONLY
+
+
+def test_only_the_stated_wordings_changed():
+    assert SWAPS_V1_898 == ((TRIAL_V1_897, TRIAL_V1_898), (COROUTINE_END_V1_897, COROUTINE_END_V1_898),
+                            (DEADLINE_V1_895, DEADLINE_V1_898))
+    assert DEADLINE_V1_898 == DEADLINE_V1_895.replace(SUBJECT_V1_897, SUBJECT_V1_898)
+    assert TRIAL_V1_898 == TRIAL_V1_897.replace(" (given back if no provider call on it follows)", "")
+    assert COROUTINE_END_V1_898 == COROUTINE_END_V1_897.replace(", writes its records and settles its budget hold", "")
+    for _, new in SWAPS_V1_898:
+        assert new.isascii() and "\n" not in new and "v1." not in new and not any(d in new for d in NO_DASH)
+
+
+def test_the_sentence_still_ends_the_health_paragraph_and_the_promotion_one_follows():
+    text = _readme()
+    health = _paragraph(text, HEALTH_LEAD)
+    assert health.endswith(HEALTH_END_V1_884 + OUTAGE_V1_886 + DEADLINE_V1_898)
+    assert health.count(TRIAL_V1_898 + ", an error reopens it.") == 1
+    found = paragraphs(text, PRODUCTION)
+    [at] = [i for i, p in enumerate(found) if p.startswith(HEALTH_LEAD)]
+    assert found[at + 1].startswith(PROMOTE_LEAD)
+    assert len(found) == len(paragraphs(without_v1_898(text), PRODUCTION))
+
+
+# --- the room: two clauses DESIGN 7 states --------------------------------------------------------------------------
+
+def test_each_dropped_clause_is_stated_in_7_where_its_paragraph_s_pointer_names():
+    text = _readme()
+    health, coroutine = _paragraph(text, HEALTH_LEAD), _paragraph(text, COROUTINE_LEAD)
+    assert "given back" not in text and "settles its budget hold" not in text
+    assert health.count("([DESIGN 7](DESIGN.md#7-execution-with-fallback-executorpy), ") == 1
+    assert coroutine.endswith(COROUTINE_END_V1_898)
+    seven = _seven()
+    [b840] = [line for line in seven if line.startswith("  - v1.840 one trial at a time (row HEALTH1, part HEALTH1c): ")]
+    assert b840.count("A route loop or shadow that ends with its trial unanswered, having answered first, raised or "
+                      "been shed (v1.841), gives the trial back, so the next read takes it") == 1
+    [b657] = [i for i, line in enumerate(seven) if line.startswith("- v1.657 a coroutine (row PROD1e): ")]
+    [cancel] = [line for line in seven[b657:] if line.startswith("  - Timeouts and cancellation: ")][:1]
+    assert cancel.count("the call runs on to its end on its worker thread, its provider calls are made and paid, its "
+                        "records are written and its hold is settled") == 1
+
+
+def test_the_section_holds_the_stated_room():
+    text = _readme()
+    assert [len(old.encode("utf-8")) - len(new.encode("utf-8")) for old, new in SWAPS_V1_898[:2]] == [47, 48]
+    assert GROWN_V1_898 == WIDENED_V1_898 - 47 - 48 == -33
+    assert size(without_v1_898(text), PRODUCTION) == SECTION_V1_897
+    assert size(text, PRODUCTION) == SECTION_V1_897 + GROWN_V1_898 == SECTION_V1_898 <= PRODUCTION_CAP
+    assert PRODUCTION_CAP - SECTION_V1_898 == ROOM_V1_898
+
+
+def test_the_readme_less_v1_898_has_v1_897s_bytes_and_every_transcript_its_own():
+    text = _readme()
+    assert hashlib.sha256(without_v1_898(text).encode("utf-8")).hexdigest() == README_SHA256_V1_897
+    assert TRANSCRIPT.findall(text) == TRANSCRIPT.findall(without_v1_898(text)) != []
+    # without_v1_897 reads through without_v1_898, so it still gives v1.896's bytes
+    assert hashlib.sha256(without_v1_897(text).encode("utf-8")).hexdigest() == README_SHA256_V1_896
+
+
+def test_without_v1_898_returns_a_text_without_the_words_as_it_is():
+    text = _readme()
+    assert without_v1_898(without_v1_898(text)) == without_v1_898(text) != text
+    assert without_v1_898("no such words") == "no such words"
+
+
+# --- the hand-off, as the sentence says ---------------------------------------------------------------------------
+
+def test_a_cut_hand_off_raises_as_a_route_that_ran_out_with_its_record_and_count(tmp_path):
+    clock, ids = Clock(), iter(f"h{i}" for i in range(10))
+    provider = FakeProvider({"f/a": _slow(clock, 5.0, _down), "f/b": _ok})
+    monitor = Monitor(tmp_path / "log.jsonl")
+    executor = Executor(hand_off_router(), provider, monitor=monitor, clock=clock, now=lambda: TS,
+                        id_factory=lambda: next(ids), random=lambda: 0.0)
+    with pytest.raises(AllModelsFailed) as raised:   # f/a fails at 5 s, past the 3 s deadline, so f/b never starts
+        executor.call_delegated(hand_off_decision(executor), BRIEF, deadline_s=3.0)
+    assert raised.value.deadline_cut == ("f/b",)       # those not started, on what a route that ran out raises
+    records = load_records(monitor.path)
+    assert [(r.get("model"), r.get("outcome") or r.get("deadline_event")) for r in records] == [
+        ("f/a", "error"), (None, "cut")]               # f/a ran to its end: the deadline stops none started
+    assert records[-1]["tags"] == {"delegated": "true", "parent": "f/b"}
+    [row] = report(records, by="task", deadline_cut=True)
+    assert row["deadline_cut_calls"] == 1
+
+
+def test_a_hand_off_given_a_harness_refuses_the_deadline():
+    ex, monitor, ids = pair_executor()
+    calls = []
+    with pytest.raises(ValueError) as raised:
+        ex.call_delegated(pair_decide(), BRIEF, harness=pair_harness(calls), deadline_s=5.0)
+    assert str(raised.value) == "a hand-off given a harness takes no deadline_s in this version"
+    assert ids == [] and monitor.records == [] and calls == []
+
+
+# --- DESIGN and CHANGELOG ---------------------------------------------------------------------------------------
+
+def test_design_5_2_states_v1_898_after_v1_897_and_restates_the_room():
+    lines = _design().split("\n")
+    [at] = [i for i, line in enumerate(lines) if line.startswith("- v1.898 README hand-off deadline (row DOC82; ")]
+    assert lines[at - 1].startswith("- v1.897 README workflow deadline (row DOC81; ")
+    assert lines[at + 1].startswith("- v1.668 self-consistency minimum (row JUDGE2b, ")
+    five2 = _design().split("\n### 5.2 ", 1)[1].split("\n### 5.3 ", 1)[0]
+    bullet = lines[at]
+    assert five2.count(bullet) == 1
+    for words in ("From v1.898 the sentence's subject is `Executor.call(..., deadline_s=S)`, or `.call_delegated` with "
+                  "no `harness` (refused beside one), 62 bytes more",
+                  "a `deadline_s` beside a `harness` raises `ValueError` before any clock read or ID",
+                  "drops ` (given back if no provider call on it follows)` (47 bytes)",
+                  "drops `, writes its records and settles its budget hold` (48 bytes)",
+                  "So the section is 29,965 bytes, 62 more and 95 fewer, 35 under its cap",
+                  "v1.869's room sentence (above) is restated in place.",
+                  "The paragraph on promotion still comes right after the one on the health rule.",
+                  "No package module, README transcript or evidence file changes."):
+        assert bullet.count(words) == 1, words
+    assert bullet.endswith(" Tests: tests/test_readme_delegated_deadline_v1_898.py.") and bullet.isascii()
+    assert len(bullet.encode("utf-8")) <= 6_000 and not any(d in bullet for d in NO_DASH)
+    design = _design()
+    assert design.count("Room, as of v1.") == 1
+    assert design.count(f"Room, as of v1.898: `## Running it in production` is {SECTION_V1_898:,} of its "
+                        f"{PRODUCTION_CAP:,}-byte cap (v1.629), {ROOM_V1_898:,} bytes of room, which the README words "
+                        "of later rows share.") == 1
+    [b869] = [line for line in lines if line.startswith("- v1.869 ")]
+    assert b869.count("Room, as of v1.898: ") == 1
+
+
+def test_the_changelog_ends_with_v1_898_and_the_status_line_leads_with_it():
+    changelog = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")
+    last = changelog[-1]
+    assert last.startswith("- v1.898 (2026-12-10): docs and tests (5.2, row DOC82). README's sentence on a whole-call "
+                           "`deadline_s` in `## Running it in production` names `.call_delegated` with no `harness` "
+                           "beside `Executor.call`")
+    assert last.count("a deadline beside a harness being refused (7 v1.893)") == 1
+    assert last.count("for room the health-rule and asyncio paragraphs each drop a clause DESIGN 7 states") == 1
+    assert last.endswith("; no package module, README transcript or evidence file changes.")
+    assert "bytes" not in last and last.isascii() and len(last.encode("utf-8")) <= 600
+    assert not any(d in last for d in NO_DASH)
+    assert sum(line.startswith("- v1.898 ") for line in changelog) == 1
+    assert changelog[-2].startswith("- v1.897 (2026-12-10): ")
+    status = _design().split("\n")[2]
+    assert status.startswith("Status: v1.898, 2026-12-10 (v1.898, docs and tests: README's production deadline "
+                             "sentence names `.call_delegated` beside `.call`, given no `harness` (row DOC82); "
+                             "v1.897, docs and tests: ")
+    assert status.count("; v1.") == 4 and status.isascii() and "(row DEADLINE3)" not in status
+    assert status.endswith("per task, after its table (row DEADLINE4); earlier versions are in CHANGELOG.md)")
