@@ -433,13 +433,15 @@ def test_with_a_deadline_the_signature_is_read_at_each_provider_call(monkeypatch
     assert seen == [provider, provider]
 
 
-def test_a_shadow_passes_no_time_left():
+def test_a_shadow_on_the_caller_s_thread_takes_the_time_left_from_v1_904():
+    # named test_a_shadow_passes_no_time_left until v1.904 (row DEADLINE8), whose inline shadow takes the time left
+    # as a route entry does (7 v1.904; tests/test_executor_deadline_shadow.py holds the rest)
     # task s shadows each call to f/c at rate 1.0; the shadow runs after the routed call returned
     clock = Clock()
     provider = Timed({"f/a": _ok, "f/c": _ok})
     executor, log = _executor(provider, clock)
     executor.call("s", MESSAGES, deadline_s=10.0)
-    assert provider.lefts == [("f/a", 10.0), ("f/c", ABSENT)]
+    assert provider.lefts == [("f/a", 10.0), ("f/c", 10.0)]
 
 
 # --- the OpenAI-compatible adapter through .call ---------------------------------------------------------------------
