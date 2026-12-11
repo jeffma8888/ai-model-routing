@@ -24,7 +24,7 @@ from datetime import date
 from pathlib import Path
 
 from test_readme_production import PRODUCTION, PRODUCTION_CAP, link_problems, paragraphs, size
-from test_readme_trim import without_v1_851  # v1.851 (row T115)
+from test_readme_trim import without_v1_851, without_v1_902  # v1.851 (row T115), v1.902 (row DOC83)
 
 import pytest
 
@@ -120,8 +120,11 @@ def test_it_names_each_part_of_the_pair_route():
     # from v1.771 (row BATCH1g) the paragraph on a batchable task names `select_pair` too, so it is named twice, and
     # from v1.804 (row BUDGET2d2) the one on rate limits names `.call_pair`
     # and from v1.851 (row T115) that one names it no more (tests/test_health_readme_v1_851.py), so the README names
-    # it once and its v1.850 words twice
-    assert text.count("select_pair") == 2 and text.count("call_pair") == 1
+    # it once and its v1.850 words twice; from v1.902 (row DOC83) the deadline sentence in the paragraph on the
+    # health rule names `.call_pair` (tests/test_readme_pair_deadline_v1_902.py), so it is named twice and its
+    # v1.901 words once
+    assert text.count("select_pair") == 2 and text.count("call_pair") == 2
+    assert without_v1_902(text).count("call_pair") == 1
     assert without_v1_851(text).count("call_pair") == 2
     assert [p for p in text.split("\n\n") if "select_pair" in p and PARAGRAPH not in p][0].startswith(
         "A task whose work can wait may set `\"batchable\": true`: ")
