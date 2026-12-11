@@ -75,6 +75,9 @@ def test_a_bad_deadline_is_refused_before_any_clock_read_select_pair_id_or_harne
         ex.call_pair("t", ROOTS, LEAVES, MESSAGES, harness(calls), deadline_s=value)
     assert str(raised.value) == f"deadline_s must be None or a finite number above 0, got {value!r}"
     assert clock.reads == 0 and selected == [] and calls == [] and monitor.records == []
+    # no ID was drawn: the next call takes the first one (review iter-824 nit 1)
+    ex.clock = Ticking()
+    assert ex.call_pair("t", ROOTS, LEAVES, MESSAGES, harness(calls)).call_id == "call-0"
 
 
 def test_the_checks_before_it_come_first():
