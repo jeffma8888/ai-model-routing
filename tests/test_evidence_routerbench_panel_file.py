@@ -165,7 +165,7 @@ def test_design_12_4_and_the_changelog_state_v1_914():
     assert status.count("(row ENSEMBLE3b); v1.914, spec, code, docs and tests: "
                         "`evidence/routerbench/panel.py` writes RouterBench's panel bound to `panel.json`, whose "
                         "`--table` prints the blocks RESULTS.md quotes (row ENSEMBLE3a); v1.913, ") == 1
-    line = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")[-2]
+    line = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")[-3]
     assert line.startswith("- v1.914 (2026-12-12): spec, code, docs and tests (12.4, row ENSEMBLE3a, review iter-849 "
                            "should-fix 4). ")
     assert line.endswith(" No package module, README transcript or other results file changes, and its `evidence` "

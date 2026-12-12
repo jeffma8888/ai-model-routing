@@ -212,7 +212,7 @@ def test_design_12_4_and_the_changelog_state_v1_913():
     # changelog line the third last
     assert status.count("(row ENSEMBLE3a); v1.913, docs and tests: RouterBench's RESULTS.md shows the "
                         "panel bound at k 3 over 50 seeds and the research note's Fusion line quotes it (row ENSEMBLE2); ") == 1
-    line = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")[-3]
+    line = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")[-4]
     assert line.startswith("- v1.913 (2026-12-11): docs and tests (12.4, row ENSEMBLE2, review iter-848 should-fix 1). ")
     assert line.endswith(" No package module, README transcript or results file changes.")
 
