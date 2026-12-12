@@ -311,13 +311,14 @@ def test_design_4_5_and_7_v1_908_and_the_changelog_line():
                          "while its own code between model calls still runs with no deadline the executor enforces "
                          "(v1.908; pointer added at v1.908, row DEADLINE10).")
     status = design.split("\n")[2]
-    assert status.startswith("Status: v1.910, 2026-12-11 (v1.910, ")  # from v1.910 (row ENSEMBLE1a), whose clause leads
+    assert status.startswith("Status: v1.911, 2026-12-11 (v1.911, ")  # from v1.911 (row DOC90), whose clause leads
     assert status.count("(row DOC89); v1.908, spec, code and tests: with a deadline, a procedure's `fn` reads the "
                         "time left through `handle.time_left_s()` (row DEADLINE10); v1.907, ") == 1
     last = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")
-    line = last[-3]  # from v1.910 (row ENSEMBLE1a), whose line follows v1.909's, as from v1.909 (row DOC89)
-    assert last[-2].startswith("- v1.909 (2026-12-11): ")  # from v1.909 (row DOC89)
-    assert last[-1].startswith("- v1.910 (2026-12-11): ")  # from v1.910 (row ENSEMBLE1a)
+    line = last[-4]  # from v1.911 (row DOC90), whose line follows v1.910's, as from v1.910 (row ENSEMBLE1a)
+    assert last[-3].startswith("- v1.909 (2026-12-11): ")  # from v1.909 (row DOC89)
+    assert last[-2].startswith("- v1.910 (2026-12-11): ")  # from v1.910 (row ENSEMBLE1a)
+    assert last[-1].startswith("- v1.911 (2026-12-11): ")  # from v1.911 (row DOC90)
     assert line.startswith("- v1.908 (2026-12-11): spec, code and tests (4.5, 7, row DEADLINE10). ")
     assert len(line.encode("utf-8")) <= 600
     for text in (run, bullet, limits, tests, line):

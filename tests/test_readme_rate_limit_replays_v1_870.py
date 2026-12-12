@@ -206,7 +206,7 @@ def test_the_changelog_holds_v1_870_and_its_clause_left_the_status_line():
     # line follows it and whose clause leads, then ..._comes_second_in_the_status_line until v1.872 (row DOC76),
     # whose clause led before v1.871's (review iter-784 nit 1)
     changelog = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")
-    last = changelog[-41]
+    last = changelog[-42]
     assert last.startswith("- v1.870 (2026-12-08): docs and tests (5.2, row DOC73). README's paragraph on rate limits "
                            "ends with one sentence that links the request-limit sections of RouterBench's and "
                            "LLMRouterBench's RESULTS.md")
@@ -215,7 +215,7 @@ def test_the_changelog_holds_v1_870_and_its_clause_left_the_status_line():
     assert "bytes" not in last and last.isascii() and len(last.encode("utf-8")) <= 600
     assert sum(line.startswith("- v1.870 ") for line in changelog) == 1
     status = next(line for line in DESIGN.read_text(encoding="utf-8").splitlines() if line.startswith("Status: "))
-    assert status.startswith("Status: v1.910, 2026-12-11 (v1.910, ")
+    assert status.startswith("Status: v1.911, 2026-12-11 (v1.911, ")
     assert "; v1.870, " not in status and "(row DOC73)" not in status  # from v1.875 (row BUDGET7b)
     assert "; v1.869, " not in status  # from v1.874 (row T126)
     assert status.count("; v1.") == 4 and status.isascii()

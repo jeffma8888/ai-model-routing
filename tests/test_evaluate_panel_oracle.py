@@ -9,6 +9,9 @@ two items in three, ``v/top`` on all but one in ten, and ``v/refuse`` refuses ev
 is the cheapest model and never passes; on ``hard`` (40 items) only ``v/top`` is ever right, so no (bar, seed) of it
 has two passing models. The expected rows are built below from ``split_items`` and ``wilson_lower_bound`` by the
 rule as 12.3 states it, never read back from ``evaluate``'s own panel.
+
+From v1.911 (row DOC90, review iter-846 should-fix 1, 2 and 4) 12.3 says that a pair ID (12.1 v1.677) is a model
+here, so a pair and its leaf can both be members, each charged, and how a caller records a refusal; the Why is 12.37's.
 """
 from __future__ import annotations
 
@@ -267,6 +270,61 @@ def test_every_member_is_charged_its_own_held_out_item_costs():
     at_mean = fsum((fsum(table["qa", i, "v/even"].cost_usd for i in c) / len(c) + COST["v/odd"]) * len(h)
                    for c, h in zip(cal, held)) / sum(len(h) for h in held)
     assert abs(at_mean - low["cost_per_item_usd"]["panel_oracle"]) > 1e-7
+
+
+PAIR = "v/even+v/top"
+
+
+def test_a_pair_id_is_a_model_of_the_panel():
+    # v1.911 (row DOC90): a pair row, right where v/top is at v/even's and v/top's costs together (0.011), is a model
+    # here as in 12.1 v1.677. On qa the two cheapest passing models are still v/even and v/odd; on hard only v/top and
+    # the pair are ever right, so the pair and its own leaf v/top are one panel, both charged, 0.021 an item; the pair
+    # counts in the bound on k, so k 7 is more than the 6 models
+    rows = _rows()
+    for task, n in (("qa", 60), ("hard", 40)):
+        for i in range(n):
+            rows.append({"task": task, "item": f"{task[0]}{i:02d}", "model": PAIR,
+                         "correct": _right(task, "v/top", i), "cost_usd": COST["v/even"] + COST["v/top"]})
+    outcomes = outcomes_from_rows(rows)
+    result = evaluate(outcomes, **RUN, panel_oracle_k=2)
+    assert result["panel_oracle"] == _expected(outcomes, result, 2)
+    low = result["panel_oracle"][0]
+    assert low["cells"] == 8 and low["members"] == {"v/even": 4, PAIR: 4, "v/odd": 4, "v/top": 4}
+    qa = [split_items(_items(outcomes, "qa"), s)[1] for s in range(4)]
+    hard = [split_items(_items(outcomes, "hard"), s)[1] for s in range(4)]
+    n_qa, n_hard = sum(map(len, qa)), sum(map(len, hard))
+    right = sum(int(i[1:]) % 4 != 3 for h in hard for i in h)  # v/top's items, and the pair's
+    assert (n_qa, n_hard, right) == (101, 84, 63)
+    assert low["success"]["panel_oracle"] == (n_qa + right) / (n_qa + n_hard)
+    assert low["cost_per_item_usd"]["panel_oracle"] == pytest.approx((0.003 * n_qa + 0.021 * n_hard)
+                                                                     / (n_qa + n_hard), rel=1e-12)
+    with pytest.raises(ValueError, match=r"^panel_oracle_k 7 is more than the 6 models that are no cascade$"):
+        evaluate(outcomes, **RUN, panel_oracle_k=7)
+
+
+def test_design_and_changelog_state_v1_911():
+    design = (ROOT / "DESIGN.md").read_text(encoding="utf-8")
+    section = _subsection(design, "12.3")
+    bullet = next(line for line in section.split("\n") if line.startswith("- v1.910 panel bound (row ENSEMBLE1a): "))
+    assert bullet.count(" none with fewer than k. A pair ID (12.1 v1.677) is a model here, so a pair and its leaf can "
+                        "both be members (v1.911, row DOC90). On an item of H it is correct when a member is, at every "
+                        "member's cost; a refusal or a content-filter block is a row with `correct` false at its "
+                        "billed cost, and a call with no row leaves the matrix incomplete, a `ValueError` (v1.911). "
+                        "The dict gains a last key, `panel_oracle`, ") == 1
+    assert "\n  - Why: 12.37 (v1.911, row DOC90)\n  - Not in this version: " in section
+    reading = _subsection(design, "12.37")
+    assert ("\n- v1.910 panel bound (row ENSEMBLE1a):\n  - Why: OpenRouter's budget panel came within 1% of the best "
+            "single model at half its cost (research/production-lessons.md); ") in reading
+    assert ("so it is a ceiling on picking a member's own answer, which a fused answer can beat (v1.911, row DOC90), "
+            "never a panel to deploy. The matrix holds no fused answer's label, race timing or billed output\n") in reading
+    changelog = (ROOT / "CHANGELOG.md").read_text(encoding="utf-8")
+    assert changelog.count("\n- v1.911 (2026-12-11): docs and tests (12.3, 12.37, row DOC90, review iter-846 "
+                           "should-fix 1, 2 and 4). 12.3's v1.910 bullet says that a pair ID (12.1 v1.677) is a model "
+                           "in a panel, ") == 1
+    last = changelog.rstrip("\n").split("\n")[-1]
+    assert last.startswith("- v1.911 (2026-12-11): ") and last.isascii() and len(last.encode("utf-8")) <= 600
+    assert design.split("\n", 3)[2].startswith("Status: v1.911, 2026-12-11 (v1.911, docs and tests: `evaluate`'s panel "
+                                                "bound takes a pair ID as a model, ")
 
 
 @pytest.mark.parametrize("bad", [True, False, 1, 0, -2, 2.0, 2.5, "2", [2]])

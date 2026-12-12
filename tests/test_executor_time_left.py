@@ -539,7 +539,8 @@ def test_design_7_holds_the_v1_884_bullet_after_v1_878_s():
 
 
 def test_the_changelog_holds_v1_884_and_its_clause_left_the_status_line():
-    # every line here one further from the end from v1.910 (row ENSEMBLE1a), whose line follows v1.909's, as
+    # every line here one further from the end from v1.911 (row DOC90), whose line follows v1.910's, as
+    # from v1.910 (row ENSEMBLE1a), whose line follows v1.909's, as
     # from v1.909 (row DOC89), whose line follows v1.908's, as from
     # v1.908 (row DEADLINE10), whose line follows v1.907's, as
     # from v1.907 (row DOC84), whose line follows v1.906's, as from
@@ -562,39 +563,40 @@ def test_the_changelog_holds_v1_884_and_its_clause_left_the_status_line():
     # named test_the_changelog_ends_with_v1_884_and_the_status_line_leads_with_it until v1.885 (row DOC77), whose
     # line follows it and whose clause leads
     last = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")
-    assert last[-27].startswith("- v1.884 (2026-12-09): spec, code and tests (7, row DEADLINE1, part DEADLINE1c2). ")
-    assert last[-28].startswith("- v1.883 (2026-12-09): ")
-    assert last[-26].startswith("- v1.885 (2026-12-09): ")
-    assert last[-25].startswith("- v1.886 (2026-12-09): ")
-    assert last[-24].startswith("- v1.887 (2026-12-09): ")  # from v1.887 (row T130)
-    assert last[-23].startswith("- v1.888 (2026-12-09): ")  # from v1.888 (row T131)
-    assert last[-22].startswith("- v1.889 (2026-12-09): ")  # from v1.889 (row DOC79)
-    assert last[-21].startswith("- v1.890 (2026-12-10): ")  # from v1.890 (row T133)
-    assert last[-20].startswith("- v1.891 (2026-12-10): ")  # from v1.891 (row T134)
-    assert last[-19].startswith("- v1.892 (2026-12-10): ")  # from v1.892 (row DEADLINE2)
-    assert last[-18].startswith("- v1.893 (2026-12-10): ")  # from v1.893 (row DEADLINE3)
-    assert last[-17].startswith("- v1.894 (2026-12-10): ")  # from v1.894 (row DEADLINE4)
-    assert last[-16].startswith("- v1.895 (2026-12-10): ")  # from v1.895 (row DOC80)
-    assert last[-15].startswith("- v1.896 (2026-12-10): ")  # from v1.896 (row DEADLINE5)
-    assert last[-14].startswith("- v1.897 (2026-12-10): ")  # from v1.897 (row DOC81)
-    assert last[-13].startswith("- v1.898 (2026-12-10): ")  # from v1.898 (row DOC82)
-    assert last[-12].startswith("- v1.899 (2026-12-10): ")  # from v1.899 (row DEADLINE6)
-    assert last[-11].startswith("- v1.900 (2026-12-10): ")  # from v1.900 (row DEADLINE6b)
-    assert last[-10].startswith("- v1.901 (2026-12-10): ")  # from v1.901 (row DEADLINE7)
-    assert last[-9].startswith("- v1.902 (2026-12-11): ")  # from v1.902 (row DOC83)
-    assert last[-8].startswith("- v1.903 (2026-12-11): ")  # from v1.903 (row DOC49)
-    assert last[-7].startswith("- v1.904 (2026-12-11): ")  # from v1.904 (row DEADLINE8)
-    assert last[-6].startswith("- v1.905 (2026-12-11): ")  # from v1.905 (row DEADLINE9)
-    assert last[-5].startswith("- v1.906 (2026-12-11): ")  # from v1.906 (row VAL2)
-    assert last[-4].startswith("- v1.907 (2026-12-11): ")  # from v1.907 (row DOC84)
-    assert last[-3].startswith("- v1.908 (2026-12-11): ")  # from v1.908 (row DEADLINE10)
-    assert last[-2].startswith("- v1.909 (2026-12-11): ")  # from v1.909 (row DOC89)
-    assert last[-1].startswith("- v1.910 (2026-12-11): ")  # from v1.910 (row ENSEMBLE1a)
-    assert last[-27].isascii() and len(last[-27].encode("utf-8")) <= 600 and not any(d in last[-27] for d in NO_DASH)
+    assert last[-28].startswith("- v1.884 (2026-12-09): spec, code and tests (7, row DEADLINE1, part DEADLINE1c2). ")
+    assert last[-29].startswith("- v1.883 (2026-12-09): ")
+    assert last[-27].startswith("- v1.885 (2026-12-09): ")
+    assert last[-26].startswith("- v1.886 (2026-12-09): ")
+    assert last[-25].startswith("- v1.887 (2026-12-09): ")  # from v1.887 (row T130)
+    assert last[-24].startswith("- v1.888 (2026-12-09): ")  # from v1.888 (row T131)
+    assert last[-23].startswith("- v1.889 (2026-12-09): ")  # from v1.889 (row DOC79)
+    assert last[-22].startswith("- v1.890 (2026-12-10): ")  # from v1.890 (row T133)
+    assert last[-21].startswith("- v1.891 (2026-12-10): ")  # from v1.891 (row T134)
+    assert last[-20].startswith("- v1.892 (2026-12-10): ")  # from v1.892 (row DEADLINE2)
+    assert last[-19].startswith("- v1.893 (2026-12-10): ")  # from v1.893 (row DEADLINE3)
+    assert last[-18].startswith("- v1.894 (2026-12-10): ")  # from v1.894 (row DEADLINE4)
+    assert last[-17].startswith("- v1.895 (2026-12-10): ")  # from v1.895 (row DOC80)
+    assert last[-16].startswith("- v1.896 (2026-12-10): ")  # from v1.896 (row DEADLINE5)
+    assert last[-15].startswith("- v1.897 (2026-12-10): ")  # from v1.897 (row DOC81)
+    assert last[-14].startswith("- v1.898 (2026-12-10): ")  # from v1.898 (row DOC82)
+    assert last[-13].startswith("- v1.899 (2026-12-10): ")  # from v1.899 (row DEADLINE6)
+    assert last[-12].startswith("- v1.900 (2026-12-10): ")  # from v1.900 (row DEADLINE6b)
+    assert last[-11].startswith("- v1.901 (2026-12-10): ")  # from v1.901 (row DEADLINE7)
+    assert last[-10].startswith("- v1.902 (2026-12-11): ")  # from v1.902 (row DOC83)
+    assert last[-9].startswith("- v1.903 (2026-12-11): ")  # from v1.903 (row DOC49)
+    assert last[-8].startswith("- v1.904 (2026-12-11): ")  # from v1.904 (row DEADLINE8)
+    assert last[-7].startswith("- v1.905 (2026-12-11): ")  # from v1.905 (row DEADLINE9)
+    assert last[-6].startswith("- v1.906 (2026-12-11): ")  # from v1.906 (row VAL2)
+    assert last[-5].startswith("- v1.907 (2026-12-11): ")  # from v1.907 (row DOC84)
+    assert last[-4].startswith("- v1.908 (2026-12-11): ")  # from v1.908 (row DEADLINE10)
+    assert last[-3].startswith("- v1.909 (2026-12-11): ")  # from v1.909 (row DOC89)
+    assert last[-2].startswith("- v1.910 (2026-12-11): ")  # from v1.910 (row ENSEMBLE1a)
+    assert last[-1].startswith("- v1.911 (2026-12-11): ")  # from v1.911 (row DOC90)
+    assert last[-28].isascii() and len(last[-28].encode("utf-8")) <= 600 and not any(d in last[-28] for d in NO_DASH)
     assert sum(line.startswith("- v1.884 ") for line in last) == 1
     status = DESIGN.read_text(encoding="utf-8").split("\n")[2]
-    assert status.startswith("Status: v1.910, 2026-12-11 (v1.910, ")  # from v1.910 (row ENSEMBLE1a), whose clause leads
+    assert status.startswith("Status: v1.911, 2026-12-11 (v1.911, ")  # from v1.911 (row DOC90), whose clause leads
     assert "; v1.884, " not in status and "(row DEADLINE1c2)" not in status  # from v1.889 (row DOC79)
     # from v1.905 (row DEADLINE9)
-    assert status.endswith("before any call (row VAL2); earlier versions are in CHANGELOG.md)")
+    assert status.endswith("time is left (row DOC84); earlier versions are in CHANGELOG.md)")
     assert status.count("; v1.") == 4 and status.isascii() and len(status.encode("utf-8")) <= 6_000
