@@ -157,13 +157,21 @@ def test_a_changed_number_in_results_md_changes_the_bullet(old, new, count):
 
 
 def test_a_cost_blind_block_that_disagrees_is_refused():
+    """Each mutant keeps every block's layout (blocks reads all eight), so the error is built's own check: the
+    bar's two flavors disagree on the bound, or the total is not evals times seeds. Until review iter-856
+    should-fix 1 the first splice also cut the row's newline, so blocks' row check raised instead."""
     md = _read(RESULTS)
     first = md.index("bar 0.7, cost_blind, panel oracle k=3")
-    at = md.index("panel_oracle         0.941    0.000542", first)
+    old, new = "panel_oracle         0.941    0.000542", "panel_oracle         0.940    0.000542"
+    at = md.index(old, first)
+    mutant = md[:at] + new + md[at + len(old):]
+    assert len(mutant) == len(md) and len(blocks(mutant)) == 8
+    with pytest.raises(AssertionError, match=re.escape("('0.7', 'panel_oracle')")):
+        built(mutant)
+    mutant = md.replace("1,810 of the 3,250 (65 evals, 50 seeds)", "1,810 of the 3,251 (65 evals, 50 seeds)")
+    assert mutant != md and len(blocks(mutant)) == 8
     with pytest.raises(AssertionError):
-        built(md[:at] + "panel_oracle         0.940    0.000542" + md[at + 39:])
-    with pytest.raises(AssertionError):
-        built(md.replace("1,810 of the 3,250 (65 evals, 50 seeds)", "1,810 of the 3,251 (65 evals, 50 seeds)"))
+        built(mutant)
 
 
 # --- the README less the bullet, and the caps ---------------------------------------------------------------------
@@ -199,7 +207,10 @@ def test_the_capped_sections_keep_their_bytes_and_design_states_them():
     assert f"`## Running it in production`, {PRODUCTION_V1_918:,} of its {PRODUCTION_CAP:,}," in bullet[0]
     line = changelog_line("v1.919")
     gaps = (CAPS["routing"] - ROUTERBENCH_V1_918, PRODUCTION_CAP - PRODUCTION_V1_918)
-    assert gaps == (33, 30) and f"are {gaps[0]} and {gaps[1]} bytes under their caps" in line
+    assert gaps == (33, 30) and "have no room for it under their caps" in line
+    # CHANGELOG.md's header keeps byte counts in DESIGN, the tests and the commit message (review iter-856
+    # should-fix 2), so the line names no number of bytes
+    assert not re.search(r"\d+ bytes", line)
 
 
 def test_design_12_4_ends_with_the_v1_919_bullet_and_the_changelog_names_it():
