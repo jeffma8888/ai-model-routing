@@ -322,7 +322,7 @@ def test_design_and_changelog_state_v1_911():
     assert changelog.count("\n- v1.911 (2026-12-11): docs and tests (12.3, 12.37, row DOC90, review iter-846 "
                            "should-fix 1, 2 and 4). 12.3's v1.910 bullet says that a pair ID (12.1 v1.677) is a model "
                            "in a panel, ") == 1
-    last = changelog.rstrip("\n").split("\n")[-6]  # from v1.916 (row DOC92) the fifth line before the last
+    last = changelog.rstrip("\n").split("\n")[-7]  # from v1.917 (row DOC93) the sixth line before the last
     assert last.startswith("- v1.911 (2026-12-11): ") and last.isascii() and len(last.encode("utf-8")) <= 600
     # from v1.915 (row ENSEMBLE3b) v1.911's clause was the Status line's fifth and last, and from v1.916 (row DOC92) it
     # is off the line

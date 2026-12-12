@@ -13,7 +13,13 @@ date and an optional note, a kind made of KINDS words joined by `, ` and ` and `
 sections and the row in parentheses, with anything after the row (the review it answers), and
 `. `; the change after the lead is at most two sentences, a `. ` ending each but the last, which
 ends at the line's final full stop. The lines before v1.361 keep their length, so they are not
-checked."""
+checked.
+
+DESIGN 15 v1.917 (row DOC93, review iter-853 should-fix 1): the header's first paragraph ends with
+RESTATE, when a past line may be restated in place (only to correct a false statement) and what
+the new line that does so names. A line that says `vX.Y's line, restated in place, ` (RESTATED)
+names a version below its own that has a line in the file, and gives the old wording after
+`, where it said `; v1.916 is the first, for v1.915's line."""
 
 import re
 from pathlib import Path
@@ -31,7 +37,9 @@ HEADER = [
     "",
     "This file continues section 15 (Changelog) of [DESIGN.md](DESIGN.md) and keeps its version "
     "numbers, so a `DESIGN 15 vX.Y` reference names the line of version vX.Y here. One line per "
-    "change, `- vX.Y (YYYY-MM-DD...): ...`, oldest first; a new line goes at the end.",
+    "change, `- vX.Y (YYYY-MM-DD...): ...`, oldest first; a new line goes at the end. A past line is restated in "
+    "place only to correct a false statement, and the new line that does so names its version, what it said and "
+    "what it says now.",
     "",
     "From v1.361 a line is at most 600 bytes in UTF-8, without its newline, and holds, in this "
     "order: the version and the date (a note may follow the date after a comma), the kind of "
@@ -44,6 +52,10 @@ HEADER = [
     "",
 ]
 ENTRY = re.compile(r"^- v(\d+)\.(\d+) \((\d{4}-\d{2}-\d{2})[,)]")
+RESTATE = ("A past line is restated in place only to correct a false statement, and the new line that does so "
+           "names its version, what it said and what it says now.")
+RESTATED = re.compile(r"\bv(\d+)\.(\d+)'s line, restated in place, ")
+OLD_WORDING = ", where it said "
 FIRST_CAPPED = (1, 361)
 CAP = 600
 KINDS = ("spec", "code", "tests", "docs", "data", "CI")
@@ -106,6 +118,22 @@ def capped_line_problems(text):
     return problems
 
 
+def restated_problems(text):
+    """Every way a line that restates a past line breaks v1.917, one line each; [] when none."""
+    lines = [line for line in text.split("\n") if ENTRY.match(line)]
+    versions = {(int(ENTRY.match(line)[1]), int(ENTRY.match(line)[2])) for line in lines}
+    problems = []
+    for line in lines:
+        own = (int(ENTRY.match(line)[1]), int(ENTRY.match(line)[2]))
+        for found in RESTATED.finditer(line):
+            named = (int(found[1]), int(found[2]))
+            if named >= own or named not in versions:
+                problems.append(f"{shown(own)} restates {shown(named)}, which is not an earlier line of the file")
+            if OLD_WORDING not in line[found.end():]:
+                problems.append(f"{shown(own)} restates {shown(named)} but gives no old wording after {OLD_WORDING!r}")
+    return problems
+
+
 def section_problems(text):
     """Every way DESIGN.md's section 15 breaks v1.326, one line each; [] when none."""
     lines = text.split("\n")
@@ -159,6 +187,7 @@ CHANGELOG_BROKEN = {
     "the header dropped": lambda text: text.split("\n", len(HEADER))[len(HEADER)],
     "the header paragraph changed": lambda text: text.replace("keeps its version numbers", "renumbers", 1),
     "the cap paragraph changed": lambda text: text.replace("at most 600 bytes", "at most 900 bytes", 1),
+    "the restate sentence dropped": lambda text: text.replace(" " + RESTATE, "", 1),
     "no final newline": lambda text: text.rstrip("\n"),
     "two final newlines": lambda text: text + "\n",
 }
@@ -198,6 +227,29 @@ def test_minor_versions_ascend_as_numbers():
     bad = head + "- v1.10 (2026-01-03): ten\n- v1.9 (2026-01-02): nine\n"
     assert changelog_problems(bad) == [f"CHANGELOG.md line {len(HEADER) + 2} has v1.9 after v1.10"]
     assert changelog_problems(head) != []
+
+
+def test_the_header_says_when_a_past_line_is_restated_in_place():
+    # v1.917 (row DOC93, review iter-853 should-fix 1): the first paragraph's last sentence
+    assert HEADER[2].endswith("a new line goes at the end. " + RESTATE)
+    assert read(CHANGELOG).count(RESTATE) == 1 and RESTATE.isascii()
+
+
+def test_a_restated_line_names_an_earlier_version_and_its_old_wording():
+    # v1.917 (row DOC93): v1.916 restated v1.915's line, the first past line edited in place, and is the one match
+    text = read(CHANGELOG)
+    assert restated_problems(text) == []
+    named = [(line[:9], found[0]) for line in text.split("\n") if ENTRY.match(line) for found in RESTATED.finditer(line)]
+    assert named == [("- v1.916 ", "v1.915's line, restated in place, ")]
+    v1_916 = next(line for line in text.split("\n") if line.startswith("- v1.916 "))
+    assert ("v1.915's line, restated in place, says v1.251 states GitHub's 7-day cache rule, where it said v1.251 "
+            "holds the caching reference.") in v1_916
+    for broken, expected in (
+            (v1_916.replace(", where it said v1.251 holds the caching reference", "", 1), "gives no old wording"),
+            (v1_916.replace("v1.915's line, restated", "v1.918's line, restated", 1), "not an earlier line"),
+            (v1_916.replace("v1.915's line, restated", "v0.9's line, restated", 1), "not an earlier line")):
+        problems = restated_problems(text.replace(v1_916, broken, 1))
+        assert len(problems) == 1 and expected in problems[0], problems
 
 
 def test_a_good_section_15_passes():

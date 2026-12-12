@@ -300,12 +300,12 @@ def test_changelog_holds_v1_876_and_the_status_line_no_longer_does():
     # named test_changelog_and_status_lead_with_v1_876 until v1.877 (row DEADLINE1b1), whose CHANGELOG line ends the
     # file and whose Status clause leads; named ..._second until v1.878 (row DEADLINE1b2), whose line and clause
     # come after and before it; named ..._third until v1.881 (row REDACT2), whose clause pushed v1.876's off
-    last = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")[-41]
+    last = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")[-42]
     assert last.startswith("- v1.876 (2026-12-09): spec, code and tests (7, row DEADLINE1a). ")
     assert "`.deadline_cut`" in last and last.isascii()
     assert "a pending `BudgetExceeded` or `RateLimited` (neither carrying the cut in this version)" in last
     status = DESIGN.read_text(encoding="utf-8").split("\n")[2]
-    assert status.startswith("Status: v1.916, 2026-12-12 (v1.916, ")
+    assert status.startswith("Status: v1.917, 2026-12-12 (v1.917, ")
     # from v1.912 (row ENSEMBLE1b), whose clause pushed v1.907's off, v1.908's ends the line
-    assert status.endswith("each bar and flavor's table (row ENSEMBLE1b); earlier versions are in CHANGELOG.md)")
+    assert status.endswith("note's Fusion line quotes it (row ENSEMBLE2); earlier versions are in CHANGELOG.md)")
     assert "(row DEADLINE1a)" not in status and "v1.876, " not in status
