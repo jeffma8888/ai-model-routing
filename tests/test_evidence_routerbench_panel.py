@@ -1,0 +1,207 @@
+"""DESIGN 12.4 v1.913 (row ENSEMBLE2, review iter-848 should-fix 1): RouterBench's panel bound as public evidence.
+
+`evidence/routerbench/RESULTS.md` gains `## Panel bound`, between `## Sensitivity: graded evals` and `## Caveats`:
+what `model-routing evaluate --panel-oracle-k 3` (12.4 v1.912) bounds at bars 0.6 to 0.9 over 50 seeds, its scope,
+a reading per bar, the 8 panel blocks of that output verbatim and a `bash` block of the commands. No results file
+holds the blocks and the `evidence` workflow does not rerun them, so these tests check the blocks' layout and sums,
+build every number of the section's bullets and of the research note's Fusion line from them, and, with
+`ROUTERBENCH_PKL` set (a convert and an evaluate of about 15 s), rebuild them from the pinned file byte for byte.
+"""
+
+from __future__ import annotations
+
+import importlib.util
+import os
+import re
+from pathlib import Path
+
+import pytest
+
+ROOT = Path(__file__).resolve().parents[1]
+NOTES = ROOT / "evidence" / "routerbench" / "RESULTS.md"
+NOTE = ROOT / "research" / "production-lessons.md"
+DESIGN = ROOT / "DESIGN.md"
+CHANGELOG = ROOT / "CHANGELOG.md"
+HEADING = "Panel bound"
+BARS = ("0.6", "0.7", "0.8", "0.9")
+FLAVORS = ("cost_effective", "cost_blind")
+STRATEGIES = ("panel_oracle", "routed", "oracle", "best_on_calibration")
+COMMAND = ("model-routing evaluate --outcomes routerbench-matrix.jsonl --bar 0.6 0.7 0.8 0.9 --seeds 50 "
+           "--panel-oracle-k 3")
+CELLS_TEXT = ", pooled over their held-out items, not the table above's means over seeds"
+FUSION = "### A panel of models can beat the best single model: score both on the same items, at their cost\n"
+
+
+def text():
+    return NOTES.read_text(encoding="utf-8")
+
+
+def section():
+    md = text()
+    assert md.count(f"\n## {HEADING}\n") == 1
+    return md.split(f"\n## {HEADING}\n", 1)[1].split("\n## ", 1)[0]
+
+
+def text_block():
+    found = re.findall(r"```text\n(.*?)```", section(), re.S)
+    assert len(found) == 1
+    return found[0].rstrip("\n")
+
+
+def blocks():
+    """The 8 blocks, each parsed: heading parts, rows {strategy: (success, cost)}, cells, members and the raw lines."""
+    parsed = []
+    for raw in text_block().split("\n\n"):
+        lines = raw.split("\n")
+        assert len(lines) == 10, raw
+        head = re.fullmatch(r"bar (\S+), (\S+), panel oracle k=3", lines[0])
+        assert head, lines[0]
+        assert lines[1] == "strategy             success  cost_per_item_usd"
+        assert lines[2] == "-------------------  -------  -----------------"
+        rows = {}
+        for strategy, line in zip(STRATEGIES, lines[3:7]):
+            match = re.fullmatch(rf"{strategy} +(\d\.\d{{3}}) +(\d\.\d{{6}})", line)
+            assert match and line.index(match.group(1)) == 21, line
+            rows[strategy] = (match.group(1), match.group(2))
+        cells = re.fullmatch(rf"cells: (\d+){re.escape(CELLS_TEXT)}", lines[7])
+        assert cells, lines[7]
+        assert lines[8].startswith("members: ")
+        members = {}
+        for part in lines[8][len("members: "):].split(", "):
+            model, count = part.rsplit(" ", 1)
+            members[model] = int(count)
+        assert lines[9] == "real_panel: unavailable, race: unavailable"
+        parsed.append({"bar": head.group(1), "flavor": head.group(2), "rows": rows, "cells": int(cells.group(1)),
+                       "members": members, "lines": lines})
+    return parsed
+
+
+def by_bar():
+    return {b["bar"]: b for b in blocks() if b["flavor"] == "cost_effective"}
+
+
+def test_the_section_sits_between_the_sensitivity_run_and_the_caveats():
+    md = text()
+    assert md.index("\n## Sensitivity: graded evals\n") < md.index(f"\n## {HEADING}\n") < md.index("\n## Caveats\n")
+    assert md.count("\n## Caveats\n") == 1 and md.isascii()
+
+
+def test_the_blocks_are_the_eight_bar_and_flavor_pairs_in_the_cli_s_order():
+    assert [(b["bar"], b["flavor"]) for b in blocks()] == [(bar, flavor) for bar in BARS for flavor in FLAVORS]
+
+
+def test_each_members_line_sums_to_three_times_its_cells_in_id_order():
+    for b in blocks():
+        assert sum(b["members"].values()) == 3 * b["cells"], (b["bar"], b["flavor"])
+        assert list(b["members"]) == sorted(b["members"]) and all(n > 0 for n in b["members"].values())
+
+
+def test_a_bar_s_two_blocks_differ_only_in_the_routed_row():
+    parsed = blocks()
+    for effective, blind in zip(parsed[0::2], parsed[1::2]):
+        assert effective["bar"] == blind["bar"]
+        differ = [i for i, (a, b) in enumerate(zip(effective["lines"], blind["lines"])) if a != b]
+        assert set(differ) <= {0, 4}, effective["bar"]
+
+
+def test_the_bound_never_beats_the_oracle_and_the_cells_fall_as_the_bar_rises():
+    parsed = by_bar()
+    for b in parsed.values():
+        assert float(b["rows"]["panel_oracle"][0]) <= float(b["rows"]["oracle"][0])
+    cells = [parsed[bar]["cells"] for bar in BARS]
+    assert cells == sorted(cells, reverse=True) and cells[0] <= 65 * 50
+
+
+def test_the_scope_bullets_hold_the_cells_and_the_wording():
+    part = section()
+    cells = by_bar()
+    assert (f"- Only the cells with 3 passing models count (`cells`), so each bar has its own: {cells['0.6']['cells']:,} "
+            f"of the {65 * 50:,} (65 evals, 50 seeds) at bar 0.6, {cells['0.7']['cells']:,} at 0.7, "
+            f"{cells['0.8']['cells']:,} at 0.8 and {cells['0.9']['cells']:,} at 0.9\n") in part
+    for needle in ("pooled over the held-out prompts of those cells, not means over seeds, so no row here compares",
+                   "It is a bound and never a panel to deploy: it picks a member's own answer with hindsight",
+                   "so its counts sum to 3 times `cells`", "the two blocks differ only in `routed`"):
+        assert needle in part, needle
+    lines = part.split("\n")
+    assert not any(line.startswith("- ") and line.endswith(".") for line in lines)
+
+
+def test_the_reading_bullet_takes_its_numbers_from_the_blocks():
+    b = by_bar()
+    p7, c7 = b["0.7"]["rows"]["panel_oracle"], b["0.7"]["rows"]["best_on_calibration"]
+    p8, c8 = b["0.8"]["rows"]["panel_oracle"], b["0.8"]["rows"]["best_on_calibration"]
+    p6, c6 = b["0.6"]["rows"]["panel_oracle"], b["0.6"]["rows"]["best_on_calibration"]
+    gain = round(float(p7[0]) - float(c7[0]), 3)
+    assert gain == 0.001 and 2 * float(p7[1]) < float(c7[1])
+    assert float(p8[0]) < float(c8[0]) and float(p6[0]) > float(c6[0]) and float(p6[1]) > float(c6[1])
+    assert (f"- At bar 0.7 the bound is {p7[0]} at {p7[1]} USD a prompt against {c7[0]} at {c7[1]} for "
+            f"`best_on_calibration`: {gain:.3f} more success at less than half its cost. At bar 0.8 it is {p8[0]} at "
+            f"{p8[1]}, below `best_on_calibration`'s {c8[0]} at {c8[1]}, and at bar 0.6 {p6[0]} at {p6[1]}, above its "
+            f"{c6[0]} but at more cost ({c6[1]})\n") in section()
+
+
+def test_the_regenerate_block_is_install_convert_and_the_command():
+    found = re.findall(r"```bash\n(.*?)```", section(), re.S)
+    assert found == ['python -m pip install -e ".[evidence]"\n'
+                     "python evidence/routerbench/convert.py --out routerbench-matrix.jsonl\n"
+                     f"{COMMAND}\n"]
+    assert ("No results file holds these blocks and the `evidence` workflow does not rerun them; "
+            "`tests/test_evidence_routerbench_panel.py` checks their layout and sums") in section()
+
+
+def test_the_fusion_line_quotes_the_bar_0_7_and_0_8_bounds_with_their_scope():
+    note = NOTE.read_text(encoding="utf-8")
+    lesson = note.split(FUSION, 1)[1].split("\n### ", 1)[0]
+    line = next(l for l in lesson.split("\n") if l.startswith("- In this library:"))
+    b = by_bar()
+    p7, c7 = b["0.7"]["rows"]["panel_oracle"], b["0.7"]["rows"]["best_on_calibration"]
+    p8, c8 = b["0.8"]["rows"]["panel_oracle"], b["0.8"]["rows"]["best_on_calibration"]
+    assert ("On RouterBench at k 3 over 50 seeds (`evidence/routerbench/RESULTS.md`, `## Panel bound`), counting only "
+            "the cells where 3 models pass on calibration and pooling their held-out prompts, the bound is "
+            f"{p7[0]} at {p7[1]} USD a prompt against {c7[0]} at {c7[1]} for the best model on calibration at bar 0.7 "
+            f"({b['0.7']['cells']} cells), and {p8[0]} at {p8[1]} against {c8[0]} at {c8[1]} at bar 0.8 "
+            f"({b['0.8']['cells']} cells): a ceiling on picking a member's own answer, never a fused panel's score.") in line
+    # never set beside the summary's means over seeds (the 10-seed run's 0.808 and 0.820, or this file's)
+    assert "0.808" not in line and "0.820" not in line and "0.819" not in line
+
+
+def test_design_12_4_and_the_changelog_state_v1_913():
+    # in 12.4, after the v1.912 bullet: 12.7 keeps v1.827's 1,500 bytes of room (tests/test_design_budget.py)
+    design = DESIGN.read_text(encoding="utf-8")
+    sub = design.split("\n### 12.4 CLI\n", 1)[1].split("\n### ", 1)[0]
+    lines = sub.rstrip("\n").split("\n")
+    assert lines[-1].startswith("- v1.913 RouterBench panel bound (row ENSEMBLE2, review iter-848 should-fix 1): "
+                                "`evidence/routerbench/RESULTS.md` (12.7) gains `## Panel bound`, ")
+    assert lines[-2].startswith("- v1.912 `--panel-oracle-k K` (row ENSEMBLE1b, ")
+    assert "`tests/test_evidence_routerbench_panel.py` checks the blocks' layout and order" in sub
+    status = next(l for l in design.split("\n") if l.startswith("Status: "))
+    assert status.startswith("Status: v1.913, 2026-12-11 (v1.913, docs and tests: RouterBench's RESULTS.md shows the "
+                             "panel bound at k 3 over 50 seeds and the research note's Fusion line quotes it (row ENSEMBLE2); ")
+    line = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")[-1]
+    assert line.startswith("- v1.913 (2026-12-11): docs and tests (12.4, row ENSEMBLE2, review iter-848 should-fix 1). ")
+    assert line.endswith(" No package module, README transcript or results file changes.")
+
+
+@pytest.mark.skipif(not os.environ.get("ROUTERBENCH_PKL"),
+                    reason="set ROUTERBENCH_PKL to the pinned file (a convert and an evaluate of about 15 s)")
+def test_the_pinned_file_rebuilds_the_blocks_byte_for_byte(tmp_path, capsys):
+    if importlib.util.find_spec("pandas") is None:
+        pytest.fail("ROUTERBENCH_PKL is set but pandas is not installed")
+    spec = importlib.util.spec_from_file_location("_routerbench_convert_panel",
+                                                  ROOT / "evidence" / "routerbench" / "convert.py")
+    cv = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(cv)
+    path = Path(os.environ["ROUTERBENCH_PKL"])
+    cv.verify(path)
+    rows, _ = cv.convert(cv.frame_columns(cv.load_frame(path)))
+    matrix = tmp_path / "routerbench-matrix.jsonl"
+    cv.write_jsonl(rows, matrix)
+    from model_routing.cli import main
+    argv = COMMAND.split()[1:]
+    argv[argv.index("routerbench-matrix.jsonl")] = str(matrix)
+    capsys.readouterr()
+    assert main(argv) == 0
+    out = capsys.readouterr().out.split("\n")
+    starts = [i for i, line in enumerate(out) if line.endswith(", panel oracle k=3")]
+    assert len(starts) == 8
+    assert "\n\n".join("\n".join(out[i:i + 10]) for i in starts) == text_block()

@@ -322,9 +322,9 @@ def test_design_and_changelog_state_v1_911():
     assert changelog.count("\n- v1.911 (2026-12-11): docs and tests (12.3, 12.37, row DOC90, review iter-846 "
                            "should-fix 1, 2 and 4). 12.3's v1.910 bullet says that a pair ID (12.1 v1.677) is a model "
                            "in a panel, ") == 1
-    last = changelog.rstrip("\n").split("\n")[-2]  # from v1.912 (row ENSEMBLE1b) the line before the last
+    last = changelog.rstrip("\n").split("\n")[-3]  # from v1.913 (row ENSEMBLE2) the second line before the last
     assert last.startswith("- v1.911 (2026-12-11): ") and last.isascii() and len(last.encode("utf-8")) <= 600
-    # from v1.912 (row ENSEMBLE1b) v1.911's clause is the Status line's second
+    # from v1.913 (row ENSEMBLE2) v1.911's clause is the Status line's third
     assert ("; v1.911, docs and tests: `evaluate`'s panel bound takes a pair ID as a model, "
             in design.split("\n", 3)[2])
 

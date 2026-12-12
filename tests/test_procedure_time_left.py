@@ -311,7 +311,7 @@ def test_design_4_5_and_7_v1_908_and_the_changelog_line():
                          "while its own code between model calls still runs with no deadline the executor enforces "
                          "(v1.908; pointer added at v1.908, row DEADLINE10).")
     status = design.split("\n")[2]
-    assert status.startswith("Status: v1.912, 2026-12-11 (v1.912, ")  # from v1.912 (row ENSEMBLE1b), whose clause leads
+    assert status.startswith("Status: v1.913, 2026-12-11 (v1.913, ")  # from v1.913 (row ENSEMBLE2), whose clause leads
     assert status.count("(row DOC89); v1.908, spec, code and tests: with a deadline, a procedure's `fn` reads the "
                         "time left through `handle.time_left_s()` (row DEADLINE10); earlier versions are in "
                         "CHANGELOG.md)") == 1  # last from v1.912 (row ENSEMBLE1b)

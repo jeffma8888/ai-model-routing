@@ -215,7 +215,7 @@ def test_the_changelog_holds_v1_870_and_its_clause_left_the_status_line():
     assert "bytes" not in last and last.isascii() and len(last.encode("utf-8")) <= 600
     assert sum(line.startswith("- v1.870 ") for line in changelog) == 1
     status = next(line for line in DESIGN.read_text(encoding="utf-8").splitlines() if line.startswith("Status: "))
-    assert status.startswith("Status: v1.912, 2026-12-11 (v1.912, ")
+    assert status.startswith("Status: v1.913, 2026-12-11 (v1.913, ")
     assert "; v1.870, " not in status and "(row DOC73)" not in status  # from v1.875 (row BUDGET7b)
     assert "; v1.869, " not in status  # from v1.874 (row T126)
     assert status.count("; v1.") == 4 and status.isascii()

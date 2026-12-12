@@ -48,6 +48,116 @@ model:zero-one-ai/Yi-34B-Chat            0.680    1.8655
 
 By default the converter drops the six evals whose scores are not just 0 or 1 (see [README.md](README.md)). With `--pass-score 0.75` a call counts as correct when its score is at least 0.75, which brings back `grade-school-math` (7,450 prompts) and `consensus_summary` (362); the other four graded evals stay out as smaller than 100 prompts. That matrix has 67 evals, 36,093 prompts and 397,023 rows. At bar 0.8 with 50 seeds, `cost_effective` routed success is 0.796 at 0.780 of the cost of the best single model (`openai/gpt-4-1106-preview`, 0.790), cleared_rate 0.364 and bar_violation_rate 0.033; `cost_blind` reaches 0.805 at 0.815 with bar_violation_rate 0.018. The 0.75 threshold is a choice, not something the dataset defines.
 
+## Panel bound
+
+`model-routing evaluate --panel-oracle-k 3` (DESIGN 12.3 v1.910, 12.4 v1.912) prints, after each bar and flavor's table, a bound on a panel of 3 models, here at the bars and the 50 seeds of the tables above. In each (eval, seed) cell where at least 3 models pass the bar on the calibration half, the 3 cheapest of them by mean calibration cost are the panel; a held-out prompt counts as correct when any member answered it right, and every member's recorded cost is charged. `routed`, `oracle` and `best_on_calibration` are scored on the same cells and prompts.
+
+- Only the cells with 3 passing models count (`cells`), so each bar has its own: 1,810 of the 3,250 (65 evals, 50 seeds) at bar 0.6, 854 at 0.7, 288 at 0.8 and 50 at 0.9
+- `success` and `cost_per_item_usd` are per prompt, pooled over the held-out prompts of those cells, not means over seeds, so no row here compares with the tables above
+- It is a bound and never a panel to deploy: it picks a member's own answer with hindsight. A real panel's judge writes a new answer that the dataset has not scored, and a race needs its timing and every billed output, so `real_panel` and `race` are `unavailable`
+- `members` counts the cells whose panel holds each model, so its counts sum to 3 times `cells`; the panel does not depend on the flavor, so at each bar the two blocks differ only in `routed`
+- At bar 0.7 the bound is 0.941 at 0.000542 USD a prompt against 0.940 at 0.001128 for `best_on_calibration`: 0.001 more success at less than half its cost. At bar 0.8 it is 0.952 at 0.000702, below `best_on_calibration`'s 0.958 at 0.000872, and at bar 0.6 0.922 at 0.002246, above its 0.870 but at more cost (0.001616)
+
+The 8 panel blocks of that command's output, in its order, each printed after its bar and flavor's table, which is left out here:
+
+```text
+bar 0.6, cost_effective, panel oracle k=3
+strategy             success  cost_per_item_usd
+-------------------  -------  -----------------
+panel_oracle         0.922    0.002246
+routed               0.758    0.000134
+oracle               0.979    0.000112
+best_on_calibration  0.870    0.001616
+cells: 1810, pooled over their held-out items, not the table above's means over seeds
+members: WizardLM/WizardLM-13B-V1.2 128, anthropic/claude-instant-v1 733, anthropic/claude-v1 239, anthropic/claude-v2 162, mistralai/mistral-7b-chat 50, mistralai/mixtral-8x7b-chat 1558, openai/gpt-3.5-turbo-1106 783, openai/gpt-4-1106-preview 220, zero-one-ai/Yi-34B-Chat 1557
+real_panel: unavailable, race: unavailable
+
+bar 0.6, cost_blind, panel oracle k=3
+strategy             success  cost_per_item_usd
+-------------------  -------  -----------------
+panel_oracle         0.922    0.002246
+routed               0.870    0.001631
+oracle               0.979    0.000112
+best_on_calibration  0.870    0.001616
+cells: 1810, pooled over their held-out items, not the table above's means over seeds
+members: WizardLM/WizardLM-13B-V1.2 128, anthropic/claude-instant-v1 733, anthropic/claude-v1 239, anthropic/claude-v2 162, mistralai/mistral-7b-chat 50, mistralai/mixtral-8x7b-chat 1558, openai/gpt-3.5-turbo-1106 783, openai/gpt-4-1106-preview 220, zero-one-ai/Yi-34B-Chat 1557
+real_panel: unavailable, race: unavailable
+
+bar 0.7, cost_effective, panel oracle k=3
+strategy             success  cost_per_item_usd
+-------------------  -------  -----------------
+panel_oracle         0.941    0.000542
+routed               0.839    0.000082
+oracle               0.987    0.000062
+best_on_calibration  0.940    0.001128
+cells: 854, pooled over their held-out items, not the table above's means over seeds
+members: WizardLM/WizardLM-13B-V1.2 50, anthropic/claude-instant-v1 276, anthropic/claude-v1 208, anthropic/claude-v2 60, mistralai/mistral-7b-chat 50, mistralai/mixtral-8x7b-chat 716, openai/gpt-3.5-turbo-1106 412, openai/gpt-4-1106-preview 162, zero-one-ai/Yi-34B-Chat 628
+real_panel: unavailable, race: unavailable
+
+bar 0.7, cost_blind, panel oracle k=3
+strategy             success  cost_per_item_usd
+-------------------  -------  -----------------
+panel_oracle         0.941    0.000542
+routed               0.940    0.001173
+oracle               0.987    0.000062
+best_on_calibration  0.940    0.001128
+cells: 854, pooled over their held-out items, not the table above's means over seeds
+members: WizardLM/WizardLM-13B-V1.2 50, anthropic/claude-instant-v1 276, anthropic/claude-v1 208, anthropic/claude-v2 60, mistralai/mistral-7b-chat 50, mistralai/mixtral-8x7b-chat 716, openai/gpt-3.5-turbo-1106 412, openai/gpt-4-1106-preview 162, zero-one-ai/Yi-34B-Chat 628
+real_panel: unavailable, race: unavailable
+
+bar 0.8, cost_effective, panel oracle k=3
+strategy             success  cost_per_item_usd
+-------------------  -------  -----------------
+panel_oracle         0.952    0.000702
+routed               0.866    0.000062
+oracle               0.991    0.000046
+best_on_calibration  0.958    0.000872
+cells: 288, pooled over their held-out items, not the table above's means over seeds
+members: WizardLM/WizardLM-13B-V1.2 50, anthropic/claude-instant-v1 3, anthropic/claude-v1 106, anthropic/claude-v2 17, mistralai/mistral-7b-chat 50, mistralai/mixtral-8x7b-chat 231, openai/gpt-3.5-turbo-1106 185, openai/gpt-4-1106-preview 53, zero-one-ai/Yi-34B-Chat 169
+real_panel: unavailable, race: unavailable
+
+bar 0.8, cost_blind, panel oracle k=3
+strategy             success  cost_per_item_usd
+-------------------  -------  -----------------
+panel_oracle         0.952    0.000702
+routed               0.959    0.000944
+oracle               0.991    0.000046
+best_on_calibration  0.958    0.000872
+cells: 288, pooled over their held-out items, not the table above's means over seeds
+members: WizardLM/WizardLM-13B-V1.2 50, anthropic/claude-instant-v1 3, anthropic/claude-v1 106, anthropic/claude-v2 17, mistralai/mistral-7b-chat 50, mistralai/mixtral-8x7b-chat 231, openai/gpt-3.5-turbo-1106 185, openai/gpt-4-1106-preview 53, zero-one-ai/Yi-34B-Chat 169
+real_panel: unavailable, race: unavailable
+
+bar 0.9, cost_effective, panel oracle k=3
+strategy             success  cost_per_item_usd
+-------------------  -------  -----------------
+panel_oracle         1.000    0.000337
+routed               0.996    0.000059
+oracle               1.000    0.000059
+best_on_calibration  0.991    0.000111
+cells: 50, pooled over their held-out items, not the table above's means over seeds
+members: WizardLM/WizardLM-13B-V1.2 50, mistralai/mistral-7b-chat 50, mistralai/mixtral-8x7b-chat 50
+real_panel: unavailable, race: unavailable
+
+bar 0.9, cost_blind, panel oracle k=3
+strategy             success  cost_per_item_usd
+-------------------  -------  -----------------
+panel_oracle         1.000    0.000337
+routed               0.991    0.001012
+oracle               1.000    0.000059
+best_on_calibration  0.991    0.000111
+cells: 50, pooled over their held-out items, not the table above's means over seeds
+members: WizardLM/WizardLM-13B-V1.2 50, mistralai/mistral-7b-chat 50, mistralai/mixtral-8x7b-chat 50
+real_panel: unavailable, race: unavailable
+```
+
+No results file holds these blocks and the `evidence` workflow does not rerun them; `tests/test_evidence_routerbench_panel.py` checks their layout and sums, and with `ROUTERBENCH_PKL` set rebuilds them from the pinned file. They come from:
+
+```bash
+python -m pip install -e ".[evidence]"
+python evidence/routerbench/convert.py --out routerbench-matrix.jsonl
+model-routing evaluate --outcomes routerbench-matrix.jsonl --bar 0.6 0.7 0.8 0.9 --seeds 50 --panel-oracle-k 3
+```
+
 ## Caveats
 
 - The models date from 2023 and the costs are the ones the dataset recorded, at that time's prices

@@ -349,6 +349,6 @@ def test_changelog_holds_v1_878_and_the_status_line_no_longer_does():
     assert "`deadline_event` `cut`" in last and last.isascii() and len(last.encode("utf-8")) <= 600
     assert not any(d in last for d in NO_DASH)
     status = DESIGN.read_text(encoding="utf-8").split("\n")[2]
-    assert status.startswith("Status: v1.912, 2026-12-11 (v1.912, ")
+    assert status.startswith("Status: v1.913, 2026-12-11 (v1.913, ")
     assert "(row DEADLINE1b2)" not in status and "; v1.878, " not in status
     assert "; v1.877, " not in status and status.count("; v1.") == 4

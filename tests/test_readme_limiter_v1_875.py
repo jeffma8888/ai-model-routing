@@ -225,7 +225,7 @@ def test_the_changelog_holds_v1_875_and_the_status_line_no_longer_does():
     assert sum(line.startswith("- v1.875 ") for line in changelog) == 1
     assert changelog[-39].startswith("- v1.874 (2026-12-09): ")
     status = next(line for line in DESIGN.read_text(encoding="utf-8").splitlines() if line.startswith("Status: "))
-    assert status.startswith("Status: v1.912, 2026-12-11 (v1.912, ")
+    assert status.startswith("Status: v1.913, 2026-12-11 (v1.913, ")
     assert "; v1.875, " not in status and "(row BUDGET7b)" not in status  # from v1.880 (row REDACT1)
     assert status.count("; v1.") == 4 and status.isascii() and "; v1.870, " not in status
     assert "; v1.871, " not in status  # from v1.876 (row DEADLINE1a)
