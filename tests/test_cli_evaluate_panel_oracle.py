@@ -21,7 +21,7 @@ import pytest
 
 from model_routing import evaluate, outcomes_from_rows
 from model_routing.cli import main
-from test_evaluate_panel_oracle import _rows
+from test_evaluate_panel_oracle import _right, _rows
 
 ROOT = Path(__file__).resolve().parents[1]
 TODAY = date(2026, 12, 11)
@@ -155,10 +155,14 @@ def test_a_sliced_run_puts_the_panel_block_after_its_slices_table(tmp_path, caps
 
 
 def test_the_pair_tables_stay_last(tmp_path, capsys):
-    path = _write(tmp_path, _rows())
-    _, before, _ = _run(capsys, "--outcomes", str(path), *RUN, "--root", "v/mid", "--leaf", "v/top")
-    code, out, err = _run(capsys, "--outcomes", str(path), *RUN, "--root", "v/mid", "--leaf", "v/top",
-                          "--panel-oracle-k", "2")
+    # the pair row of test_evaluate_panel_oracle's pair test: right where v/top is, at v/even's and v/top's costs
+    rows = _rows() + [{"task": task, "item": f"{task[0]}{i:02d}", "model": "v/even+v/top",
+                       "correct": _right(task, "v/top", i), "cost_usd": 0.011}
+                      for task, n in (("qa", 60), ("hard", 40)) for i in range(n)]
+    path = _write(tmp_path, rows)
+    pair = ["--root", "v/even", "--leaf", "v/top"]
+    _, before, _ = _run(capsys, "--outcomes", str(path), *RUN, *pair)
+    code, out, err = _run(capsys, "--outcomes", str(path), *RUN, *pair, "--panel-oracle-k", "2")
     assert (code, err) == (0, "")
     tables, blocks = before.rstrip("\n").split("\n\n"), out.rstrip("\n").split("\n\n")
     pairs = [t for t in tables if t.startswith("pairs, ")]

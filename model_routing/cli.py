@@ -55,6 +55,17 @@ def _seed_count(text: str) -> int:
     return value
 
 
+def _panel_k(text: str) -> int:
+    """``evaluate --panel-oracle-k K`` (DESIGN 12.4, v1.912): an integer >= 2, else a usage error."""
+    try:
+        value = int(text)
+    except ValueError:
+        value = None
+    if value is None or value < 2:
+        raise argparse.ArgumentTypeError(f"must be an integer >= 2, got {text!r}")
+    return value
+
+
 def _prompt_token_count(text: str) -> int:
     """``select --prompt-tokens N`` (DESIGN 10, v1.507): an integer >= 0, else a usage error."""
     try:
@@ -260,6 +271,9 @@ def _build_parser() -> argparse.ArgumentParser:
                          "(DESIGN 12.4 v1.679)")
     ev.add_argument("--leaf", nargs="+", action="extend", default=None, metavar="MODEL",
                     help="with --root: the sub-agent models of the pair rows (DESIGN 12.4 v1.679)")
+    ev.add_argument("--panel-oracle-k", type=_panel_k, default=None, metavar="K",
+                    help="add a bound on a panel of the K cheapest models passing each bar on calibration, "
+                         "every member charged (DESIGN 12.4 v1.912)")
     ev.add_argument("--json", action="store_true")
     ev.set_defaults(parser=ev)  # v1.679: --root or --leaf alone is a usage error (review iter-537 nit 2)
 
@@ -1014,7 +1028,8 @@ def _cmd_evaluate(args) -> int:
                       calibration_fraction=args.calibration_fraction,
                       min_samples=args.min_samples, confidence=args.confidence,
                       cost_per_correct=args.cost_per_correct,
-                      pairs=None if args.root is None else (args.root, args.leaf))
+                      pairs=None if args.root is None else (args.root, args.leaf),
+                      panel_oracle_k=args.panel_oracle_k)
     result.pop("cells")
     if args.json:
         print(json.dumps(result, indent=2))
@@ -1051,6 +1066,9 @@ def _cmd_evaluate(args) -> int:
                 blocks.append(f"bar {bar}, {flavor}, slices\n" + _table(
                     ["strategy", "success", "cost_usd", "below_bar_rate", "cleared_rate",
                      "bar_violation_rate", "slice_miss_rate"], rows))
+            for row in result.get("panel_oracle", ()):
+                if row["bar"] == bar and row["flavor"] == flavor:
+                    blocks.append(_panel_block(row, fmt, fmt6))
     for row in result.get("pair_sensitivity", ()):
         # v1.679: per task, each side's spreads in the order given, its mean row last
         rows = ([["root", leaf, fmt(row["root_spread"][leaf])] for leaf in row["leaves"]]
@@ -1061,6 +1079,20 @@ def _cmd_evaluate(args) -> int:
     print("\n\n".join(blocks))
     _warn_expired_prices(registry, args.today, token_priced)
     return EXIT_OK
+
+
+def _panel_block(row, fmt, fmt6) -> str:
+    """v1.912 (12.4): a ``panel_oracle`` row's block: its heading, a table of the four strategies'
+    success and cost per item, then its cells, members, ``real_panel`` and ``race``."""
+    rows = [[s, fmt(row["success"][s]), fmt6(row["cost_per_item_usd"][s])]
+            for s in ("panel_oracle", "routed", "oracle", "best_on_calibration")]
+    members = ", ".join(f"{m} {n}" for m, n in row["members"].items()) or "none"
+    return "\n".join([f"bar {row['bar']}, {row['flavor']}, panel oracle k={row['k']}",
+                      _table(["strategy", "success", "cost_per_item_usd"], rows),
+                      f"cells: {row['cells']}, pooled over their held-out items, not the table above's "
+                      "means over seeds",
+                      f"members: {members}",
+                      f"real_panel: {row['real_panel']}, race: {row['race']}"])
 
 
 def _cmd_delegate(args) -> int:
