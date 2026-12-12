@@ -152,20 +152,21 @@ def test_design_12_4_and_the_changelog_state_v1_914():
     sub = design.split("\n### 12.4 CLI\n", 1)[1].split("\n### ", 1)[0]
     lines = sub.rstrip("\n").split("\n")
     # from v1.915 (row ENSEMBLE3b), whose bullet follows it, v1.914's was 12.4's second last, and from v1.919
-    # (row DOC91), whose bullet follows v1.915's, it is the third last
-    assert lines[-3].startswith("- v1.914 RouterBench panel file (row ENSEMBLE3a, the first part of row ENSEMBLE3, "
+    # (row DOC91), whose bullet follows v1.915's, the third last, and from v1.920 (row ENSEMBLE4a), whose bullet
+    # follows v1.919's, it is the fourth last
+    assert lines[-4].startswith("- v1.914 RouterBench panel file (row ENSEMBLE3a, the first part of row ENSEMBLE3, "
                                 "review iter-849 should-fix 4): `python evidence/routerbench/panel.py --matrix PATH "
                                 "--out PATH` calls `evaluate` (12.3) as v1.913's command does, ")
-    assert lines[-3].endswith("Its `evidence` workflow lines and Compare entry are v1.915's. The clause sits "
+    assert lines[-4].endswith("Its `evidence` workflow lines and Compare entry are v1.915's. The clause sits "
                               "here beside v1.913's, since 12.7 is 7 bytes under its 13,500-byte hold (v1.827)")
-    assert lines[-4].startswith("- v1.913 RouterBench panel bound (row ENSEMBLE2, ")
-    assert lines[-2].startswith("- v1.915 RouterBench panel rerun (row ENSEMBLE3b, ")
-    assert "`tests/test_evidence_routerbench_panel_file.py` checks the file's bytes, keys, source and config" in lines[-3]
+    assert lines[-5].startswith("- v1.913 RouterBench panel bound (row ENSEMBLE2, ")
+    assert lines[-3].startswith("- v1.915 RouterBench panel rerun (row ENSEMBLE3b, ")
+    assert "`tests/test_evidence_routerbench_panel_file.py` checks the file's bytes, keys, source and config" in lines[-4]
     status = next(l for l in design.split("\n") if l.startswith("Status: "))
     # from v1.915 (row ENSEMBLE3b) v1.914's clause was the Status line's second, from v1.918 (row DOC94) its fifth
     # and last, and from v1.919 (row DOC91) it is off the line
     assert "; v1.914, " not in status and "(row ENSEMBLE3a)" not in status
-    line = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")[-6]
+    line = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")[-7]
     assert line.startswith("- v1.914 (2026-12-12): spec, code, docs and tests (12.4, row ENSEMBLE3a, review iter-849 "
                            "should-fix 4). ")
     assert line.endswith(" No package module, README transcript or other results file changes, and its `evidence` "

@@ -199,20 +199,21 @@ def test_design_12_4_and_the_changelog_state_v1_913():
     sub = design.split("\n### 12.4 CLI\n", 1)[1].split("\n### ", 1)[0]
     lines = sub.rstrip("\n").split("\n")
     # from v1.914 (row ENSEMBLE3a) and v1.915 (row ENSEMBLE3b), whose bullets follow it, v1.913's was 12.4's third
-    # last, and from v1.919 (row DOC91), whose bullet follows v1.915's, it is the fourth last
-    assert lines[-4].startswith("- v1.913 RouterBench panel bound (row ENSEMBLE2, review iter-848 should-fix 1): "
+    # last, from v1.919 (row DOC91), whose bullet follows v1.915's, the fourth last, and from v1.920 (row ENSEMBLE4a),
+    # whose bullet follows v1.919's, it is the fifth last
+    assert lines[-5].startswith("- v1.913 RouterBench panel bound (row ENSEMBLE2, review iter-848 should-fix 1): "
                                 "`evidence/routerbench/RESULTS.md` (12.7) gains `## Panel bound`, ")
-    assert lines[-5].startswith("- v1.912 `--panel-oracle-k K` (row ENSEMBLE1b, ")
+    assert lines[-6].startswith("- v1.912 `--panel-oracle-k K` (row ENSEMBLE1b, ")
     assert "`tests/test_evidence_routerbench_panel.py` checks the blocks' layout and order" in sub
     # its v1.913 sentence that no results file holds the blocks and the workflow does not rerun them is restated
     assert ("From v1.914 `panel.json` holds the blocks' rows and from v1.915 the `evidence` workflow reruns them "
-            "(12.13). ") in lines[-4]
-    assert "does not rerun them" not in lines[-4]
+            "(12.13). ") in lines[-5]
+    assert "does not rerun them" not in lines[-5]
     status = next(l for l in design.split("\n") if l.startswith("Status: "))
     # from v1.914 (row ENSEMBLE3a) and v1.915 (row ENSEMBLE3b) v1.913's clause was the Status line's third, from
     # v1.917 (row DOC93) its fifth and last, and from v1.918 (row DOC94) it is off the line
     assert "; v1.913, " not in status and "(row ENSEMBLE2)" not in status
-    line = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")[-7]
+    line = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")[-8]
     assert line.startswith("- v1.913 (2026-12-11): docs and tests (12.4, row ENSEMBLE2, review iter-848 should-fix 1). ")
     assert line.endswith(" No package module, README transcript or results file changes.")
 

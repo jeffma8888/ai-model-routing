@@ -213,8 +213,10 @@ def test_the_capped_sections_keep_their_bytes_and_design_states_them():
     assert not re.search(r"\d+ bytes", line)
 
 
-def test_design_12_4_ends_with_the_v1_919_bullet_and_the_changelog_names_it():
-    lines = [line for line in design_12_4().strip("\n").split("\n") if line.startswith("- ")]
+def test_design_12_4_holds_the_v1_919_bullet_and_the_changelog_names_it():
+    # named test_design_12_4_ends_with_the_v1_919_bullet_and_the_changelog_names_it until v1.920 (row ENSEMBLE4a),
+    # whose bullet follows it
+    lines = [line for line in design_12_4().strip("\n").split("\n") if line.startswith("- ")][:-1]
     assert lines[-1].startswith("- v1.919 README (row DOC91, SCOUT iter 850): the Reading it list of "
                                 "`### Check the choice on items the router never saw` ends with one bullet on "
                                 "`--panel-oracle-k K` (v1.912)")
