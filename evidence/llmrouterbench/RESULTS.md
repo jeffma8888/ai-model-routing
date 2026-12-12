@@ -80,6 +80,207 @@ python evidence/routerbench/results.py --table evidence/llmrouterbench/results.j
 
 The converter downloads the pinned file (about 1.28 GB) into `~/.cache/ai-model-routing-evidence/llmrouterbench/` on its first run and checks it against its pinned size and sha256; verifying, reading and converting it takes about 13 seconds once it is cached.
 
+## Panel bound
+
+`model-routing evaluate --panel-oracle-k 3` (DESIGN 12.3 v1.910, 12.4 v1.912) prints, after each bar and flavor's table, a bound on a panel of 3 models, here at the 8 bars and the 50 seeds of the table above, as RouterBench's RESULTS.md does at its 4 bars. In each (task, seed) cell where at least 3 models pass the bar on the calibration half, the 3 cheapest of them by mean calibration cost are the panel; a held-out item counts as correct when any member's record scored 1 (a 0.5 is a miss, as above), and every member's recorded cost is charged. `routed`, `oracle` and `best_on_calibration` are scored on the same cells and items.
+
+- Only the cells with 3 passing models count (`cells`), so each bar has its own: 425 of the 450 (9 tasks, 50 seeds) at bar 0.1, 346 at 0.2, 325 at 0.3, 325 at 0.4, 275 at 0.5, 220 at 0.6, 156 at 0.7 and 51 at 0.8
+- `success` and `cost_per_item_usd` are per item, pooled over the held-out items of those cells, not means over seeds, so no row here compares with the table above
+- It is a bound and never a panel to deploy: it picks a member's own answer with hindsight, and its cost is the 3 members' recorded costs alone, with no judge's call, so a real panel of these members costs more. A real panel's judge writes a new answer that the dataset has not scored, and a race needs its timing and every billed output, so `real_panel` and `race` are `unavailable`
+- `members` counts the cells whose panel holds each model, so its counts sum to 3 times `cells`; the panel does not depend on the flavor, so at each bar the two blocks differ only in `routed`
+- Beside `best_on_calibration` on the same cells, success and USD an item: at bar 0.1 the bound is 0.680 at 0.027868 against 0.614 at 0.028308, at 0.2 0.762 at 0.006372 against 0.695 at 0.017971, at 0.3 0.791 at 0.002906 against 0.698 at 0.015906, at 0.4 0.814 at 0.006928 against 0.698 at 0.015906, at 0.5 0.866 at 0.003540 against 0.836 at 0.025750, at 0.6 0.871 at 0.005072 against 0.863 at 0.024533, at 0.7 0.905 at 0.028133 against 0.870 at 0.023756, and at 0.8 0.906 at 0.006926 against 0.875 at 0.012093. Its success is the higher at all 8 bars, by 0.008 (bar 0.6) to 0.116 (bar 0.4), and its cost the lower at all but bar 0.7
+- Beside RouterBench's bound ([its RESULTS.md](../routerbench/RESULTS.md#panel-bound)), at the three bars both files hold: at bar 0.6 the bound costs more than `best_on_calibration` there (0.002246 against 0.001616) and less here; at 0.7 less there (0.000542 against 0.001128) and more here; and at 0.8 its success is lower there (0.952 against 0.958) and higher here. So whether a panel of the 3 cheapest passing models beats the best model on calibration, and at what cost, depends on the matrix and the bar, and neither bound prices the judge a real panel needs
+
+The 16 panel blocks of that command's output, in its order, each printed after its bar and flavor's table, which is left out here:
+
+```text
+bar 0.1, cost_effective, panel oracle k=3
+strategy             success  cost_per_item_usd
+-------------------  -------  -----------------
+panel_oracle         0.680    0.027868
+routed               0.552    0.006396
+oracle               0.820    0.005575
+best_on_calibration  0.614    0.028308
+cells: 425, pooled over their held-out items, not the table above's means over seeds
+members: anthropic/claude-sonnet-4 22, deepseek/deepseek-r1-0528 59, deepseek/deepseek-v3-0324 319, deepseek/deepseek-v3.1-terminus 307, google/gemini-2.5-flash 14, moonshotai/kimi-k2-0905 50, openai/gpt-5 50, openai/gpt-5-chat 25, qwen/qwen3-235b-a22b-2507 350, qwen/qwen3-235b-a22b-thinking-2507 29, z-ai/glm-4.6 50
+real_panel: unavailable, race: unavailable
+
+bar 0.1, cost_blind, panel oracle k=3
+strategy             success  cost_per_item_usd
+-------------------  -------  -----------------
+panel_oracle         0.680    0.027868
+routed               0.614    0.028570
+oracle               0.820    0.005575
+best_on_calibration  0.614    0.028308
+cells: 425, pooled over their held-out items, not the table above's means over seeds
+members: anthropic/claude-sonnet-4 22, deepseek/deepseek-r1-0528 59, deepseek/deepseek-v3-0324 319, deepseek/deepseek-v3.1-terminus 307, google/gemini-2.5-flash 14, moonshotai/kimi-k2-0905 50, openai/gpt-5 50, openai/gpt-5-chat 25, qwen/qwen3-235b-a22b-2507 350, qwen/qwen3-235b-a22b-thinking-2507 29, z-ai/glm-4.6 50
+real_panel: unavailable, race: unavailable
+
+bar 0.2, cost_effective, panel oracle k=3
+strategy             success  cost_per_item_usd
+-------------------  -------  -----------------
+panel_oracle         0.762    0.006372
+routed               0.647    0.000475
+oracle               0.894    0.002706
+best_on_calibration  0.695    0.017971
+cells: 346, pooled over their held-out items, not the table above's means over seeds
+members: anthropic/claude-sonnet-4 2, deepseek/deepseek-r1-0528 8, deepseek/deepseek-v3-0324 309, deepseek/deepseek-v3.1-terminus 275, google/gemini-2.5-flash 14, google/gemini-2.5-pro 14, moonshotai/kimi-k2-0905 50, openai/gpt-5 19, openai/gpt-5-chat 25, qwen/qwen3-235b-a22b-2507 322
+real_panel: unavailable, race: unavailable
+
+bar 0.2, cost_blind, panel oracle k=3
+strategy             success  cost_per_item_usd
+-------------------  -------  -----------------
+panel_oracle         0.762    0.006372
+routed               0.695    0.018299
+oracle               0.894    0.002706
+best_on_calibration  0.695    0.017971
+cells: 346, pooled over their held-out items, not the table above's means over seeds
+members: anthropic/claude-sonnet-4 2, deepseek/deepseek-r1-0528 8, deepseek/deepseek-v3-0324 309, deepseek/deepseek-v3.1-terminus 275, google/gemini-2.5-flash 14, google/gemini-2.5-pro 14, moonshotai/kimi-k2-0905 50, openai/gpt-5 19, openai/gpt-5-chat 25, qwen/qwen3-235b-a22b-2507 322
+real_panel: unavailable, race: unavailable
+
+bar 0.3, cost_effective, panel oracle k=3
+strategy             success  cost_per_item_usd
+-------------------  -------  -----------------
+panel_oracle         0.791    0.002906
+routed               0.654    0.000416
+oracle               0.899    0.002138
+best_on_calibration  0.698    0.015906
+cells: 325, pooled over their held-out items, not the table above's means over seeds
+members: deepseek/deepseek-v3-0324 259, deepseek/deepseek-v3.1-terminus 273, internlm/intern-s1 1, moonshotai/kimi-k2-0905 1, openai/gpt-5-chat 75, qwen/qwen3-235b-a22b-2507 316, qwen/qwen3-235b-a22b-thinking-2507 50
+real_panel: unavailable, race: unavailable
+
+bar 0.3, cost_blind, panel oracle k=3
+strategy             success  cost_per_item_usd
+-------------------  -------  -----------------
+panel_oracle         0.791    0.002906
+routed               0.698    0.016240
+oracle               0.899    0.002138
+best_on_calibration  0.698    0.015906
+cells: 325, pooled over their held-out items, not the table above's means over seeds
+members: deepseek/deepseek-v3-0324 259, deepseek/deepseek-v3.1-terminus 273, internlm/intern-s1 1, moonshotai/kimi-k2-0905 1, openai/gpt-5-chat 75, qwen/qwen3-235b-a22b-2507 316, qwen/qwen3-235b-a22b-thinking-2507 50
+real_panel: unavailable, race: unavailable
+
+bar 0.4, cost_effective, panel oracle k=3
+strategy             success  cost_per_item_usd
+-------------------  -------  -----------------
+panel_oracle         0.814    0.006928
+routed               0.654    0.000416
+oracle               0.899    0.002138
+best_on_calibration  0.698    0.015906
+cells: 325, pooled over their held-out items, not the table above's means over seeds
+members: deepseek/deepseek-v3-0324 247, deepseek/deepseek-v3.1-terminus 263, google/gemini-2.5-pro 49, moonshotai/kimi-k2-0905 15, openai/gpt-5-chat 26, qwen/qwen3-235b-a22b-2507 325, qwen/qwen3-235b-a22b-thinking-2507 50
+real_panel: unavailable, race: unavailable
+
+bar 0.4, cost_blind, panel oracle k=3
+strategy             success  cost_per_item_usd
+-------------------  -------  -----------------
+panel_oracle         0.814    0.006928
+routed               0.698    0.016240
+oracle               0.899    0.002138
+best_on_calibration  0.698    0.015906
+cells: 325, pooled over their held-out items, not the table above's means over seeds
+members: deepseek/deepseek-v3-0324 247, deepseek/deepseek-v3.1-terminus 263, google/gemini-2.5-pro 49, moonshotai/kimi-k2-0905 15, openai/gpt-5-chat 26, qwen/qwen3-235b-a22b-2507 325, qwen/qwen3-235b-a22b-thinking-2507 50
+real_panel: unavailable, race: unavailable
+
+bar 0.5, cost_effective, panel oracle k=3
+strategy             success  cost_per_item_usd
+-------------------  -------  -----------------
+panel_oracle         0.866    0.003540
+routed               0.755    0.000751
+oracle               0.946    0.003291
+best_on_calibration  0.836    0.025750
+cells: 275, pooled over their held-out items, not the table above's means over seeds
+members: deepseek/deepseek-r1-0528 5, deepseek/deepseek-v3-0324 150, deepseek/deepseek-v3.1-terminus 217, google/gemini-2.5-flash 1, internlm/intern-s1 45, moonshotai/kimi-k2-0905 99, openai/gpt-5-chat 26, qwen/qwen3-235b-a22b-2507 243, qwen/qwen3-235b-a22b-thinking-2507 30, z-ai/glm-4.6 9
+real_panel: unavailable, race: unavailable
+
+bar 0.5, cost_blind, panel oracle k=3
+strategy             success  cost_per_item_usd
+-------------------  -------  -----------------
+panel_oracle         0.866    0.003540
+routed               0.836    0.026204
+oracle               0.946    0.003291
+best_on_calibration  0.836    0.025750
+cells: 275, pooled over their held-out items, not the table above's means over seeds
+members: deepseek/deepseek-r1-0528 5, deepseek/deepseek-v3-0324 150, deepseek/deepseek-v3.1-terminus 217, google/gemini-2.5-flash 1, internlm/intern-s1 45, moonshotai/kimi-k2-0905 99, openai/gpt-5-chat 26, qwen/qwen3-235b-a22b-2507 243, qwen/qwen3-235b-a22b-thinking-2507 30, z-ai/glm-4.6 9
+real_panel: unavailable, race: unavailable
+
+bar 0.6, cost_effective, panel oracle k=3
+strategy             success  cost_per_item_usd
+-------------------  -------  -----------------
+panel_oracle         0.871    0.005072
+routed               0.785    0.000821
+oracle               0.942    0.003428
+best_on_calibration  0.863    0.024533
+cells: 220, pooled over their held-out items, not the table above's means over seeds
+members: deepseek/deepseek-r1-0528 27, deepseek/deepseek-v3-0324 99, deepseek/deepseek-v3.1-terminus 179, google/gemini-2.5-flash 13, google/gemini-2.5-pro 5, internlm/intern-s1 13, moonshotai/kimi-k2-0905 91, openai/gpt-5 7, openai/gpt-5-chat 50, qwen/qwen3-235b-a22b-2507 127, qwen/qwen3-235b-a22b-thinking-2507 37, z-ai/glm-4.6 12
+real_panel: unavailable, race: unavailable
+
+bar 0.6, cost_blind, panel oracle k=3
+strategy             success  cost_per_item_usd
+-------------------  -------  -----------------
+panel_oracle         0.871    0.005072
+routed               0.863    0.024953
+oracle               0.942    0.003428
+best_on_calibration  0.863    0.024533
+cells: 220, pooled over their held-out items, not the table above's means over seeds
+members: deepseek/deepseek-r1-0528 27, deepseek/deepseek-v3-0324 99, deepseek/deepseek-v3.1-terminus 179, google/gemini-2.5-flash 13, google/gemini-2.5-pro 5, internlm/intern-s1 13, moonshotai/kimi-k2-0905 91, openai/gpt-5 7, openai/gpt-5-chat 50, qwen/qwen3-235b-a22b-2507 127, qwen/qwen3-235b-a22b-thinking-2507 37, z-ai/glm-4.6 12
+real_panel: unavailable, race: unavailable
+
+bar 0.7, cost_effective, panel oracle k=3
+strategy             success  cost_per_item_usd
+-------------------  -------  -----------------
+panel_oracle         0.905    0.028133
+routed               0.822    0.004257
+oracle               0.943    0.003454
+best_on_calibration  0.870    0.023756
+cells: 156, pooled over their held-out items, not the table above's means over seeds
+members: deepseek/deepseek-r1-0528 89, deepseek/deepseek-v3-0324 50, deepseek/deepseek-v3.1-terminus 61, google/gemini-2.5-pro 13, moonshotai/kimi-k2-0905 6, openai/gpt-5 87, openai/gpt-5-chat 4, qwen/qwen3-235b-a22b-2507 57, qwen/qwen3-235b-a22b-thinking-2507 97, z-ai/glm-4.6 4
+real_panel: unavailable, race: unavailable
+
+bar 0.7, cost_blind, panel oracle k=3
+strategy             success  cost_per_item_usd
+-------------------  -------  -----------------
+panel_oracle         0.905    0.028133
+routed               0.870    0.024081
+oracle               0.943    0.003454
+best_on_calibration  0.870    0.023756
+cells: 156, pooled over their held-out items, not the table above's means over seeds
+members: deepseek/deepseek-r1-0528 89, deepseek/deepseek-v3-0324 50, deepseek/deepseek-v3.1-terminus 61, google/gemini-2.5-pro 13, moonshotai/kimi-k2-0905 6, openai/gpt-5 87, openai/gpt-5-chat 4, qwen/qwen3-235b-a22b-2507 57, qwen/qwen3-235b-a22b-thinking-2507 97, z-ai/glm-4.6 4
+real_panel: unavailable, race: unavailable
+
+bar 0.8, cost_effective, panel oracle k=3
+strategy             success  cost_per_item_usd
+-------------------  -------  -----------------
+panel_oracle         0.906    0.006926
+routed               0.840    0.000561
+oracle               0.950    0.000736
+best_on_calibration  0.875    0.012093
+cells: 51, pooled over their held-out items, not the table above's means over seeds
+members: anthropic/claude-sonnet-4 22, deepseek/deepseek-r1-0528 8, deepseek/deepseek-v3.1-terminus 50, internlm/intern-s1 21, openai/gpt-5 1, openai/gpt-5-chat 2, qwen/qwen3-235b-a22b-2507 48, qwen/qwen3-235b-a22b-thinking-2507 1
+real_panel: unavailable, race: unavailable
+
+bar 0.8, cost_blind, panel oracle k=3
+strategy             success  cost_per_item_usd
+-------------------  -------  -----------------
+panel_oracle         0.906    0.006926
+routed               0.875    0.012093
+oracle               0.950    0.000736
+best_on_calibration  0.875    0.012093
+cells: 51, pooled over their held-out items, not the table above's means over seeds
+members: anthropic/claude-sonnet-4 22, deepseek/deepseek-r1-0528 8, deepseek/deepseek-v3.1-terminus 50, internlm/intern-s1 21, openai/gpt-5 1, openai/gpt-5-chat 2, qwen/qwen3-235b-a22b-2507 48, qwen/qwen3-235b-a22b-thinking-2507 1
+real_panel: unavailable, race: unavailable
+```
+
+[panel.json](panel.json) holds the 16 rows these blocks print, and its `--table` line below prints them byte for byte; the `evidence` workflow does not rerun them yet. `tests/test_evidence_llmrouterbench_panel.py` checks their layout and every number above, and with `LLMROUTERBENCH_PANEL` set and the pinned file cached rebuilds the file byte for byte (`DESIGN.md` 12.4, v1.920). They come from:
+
+```bash
+python -m pip install -e .
+python evidence/llmrouterbench/convert.py --out llmrouterbench-matrix.jsonl
+model-routing evaluate --outcomes llmrouterbench-matrix.jsonl --bar 0.1 0.2 0.3 0.4 0.5 0.6 0.7 0.8 --seeds 50 --panel-oracle-k 3
+python evidence/llmrouterbench/panel.py --matrix llmrouterbench-matrix.jsonl --out evidence/llmrouterbench/panel.json
+python evidence/llmrouterbench/panel.py --table evidence/llmrouterbench/panel.json
+```
+
 ## Under a request limit
 
 [rate-limits.json](rate-limits.json) replays the held-out items of seed 0, 5,973 calls over the 9 tasks, through the library's executor with RouterBench's replay (`evidence/routerbench/rate_limits.py`, DESIGN 12.33), run here by `rate_limits.py` at the 8 bars of the table above (DESIGN 12.7): each task is routed on its calibration half as above, with up to 2 fallbacks, and the calls go in one shuffled order, one every 0.1 seconds on a fake clock, through one rate limiter with a 60-second window that every task shares. Every answer is accepted, so only the limiter moves a call down its route. The unlimited replay runs first; then every model's requests-per-minute limit (`rpm_limit`) is set to 100%, 50% and 25% of the most calls the unlimited replay sent it in any window, rounded down and at least 1. Each call's outcome and cost are the dataset's records, replayed in a shuffled order: the limiter is the library's, not throttling seen from a live provider.

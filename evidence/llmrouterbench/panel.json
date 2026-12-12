@@ -1,0 +1,589 @@
+{
+  "source": {
+    "dataset": "https://huggingface.co/datasets/NPULH/LLMRouterBench",
+    "file": "bench-release.tar.gz",
+    "revision": "b95870f9e60c589e82f7972c91ffa8de9ca89f85",
+    "licence": "MIT, as the dataset's LICENSE file states (evidence/llmrouterbench/RESULTS.md)",
+    "command": "model-routing evaluate --outcomes llmrouterbench-matrix.jsonl --bar 0.1 0.2 0.3 0.4 0.5 0.6 0.7 0.8 --seeds 50 --panel-oracle-k 3",
+    "regenerate": [
+      "python evidence/llmrouterbench/convert.py --out llmrouterbench-matrix.jsonl",
+      "python evidence/llmrouterbench/panel.py --matrix llmrouterbench-matrix.jsonl --out evidence/llmrouterbench/panel.json"
+    ]
+  },
+  "config": {
+    "bars": [
+      0.1,
+      0.2,
+      0.3,
+      0.4,
+      0.5,
+      0.6,
+      0.7,
+      0.8
+    ],
+    "seeds": [
+      0,
+      1,
+      2,
+      3,
+      4,
+      5,
+      6,
+      7,
+      8,
+      9,
+      10,
+      11,
+      12,
+      13,
+      14,
+      15,
+      16,
+      17,
+      18,
+      19,
+      20,
+      21,
+      22,
+      23,
+      24,
+      25,
+      26,
+      27,
+      28,
+      29,
+      30,
+      31,
+      32,
+      33,
+      34,
+      35,
+      36,
+      37,
+      38,
+      39,
+      40,
+      41,
+      42,
+      43,
+      44,
+      45,
+      46,
+      47,
+      48,
+      49
+    ],
+    "flavors": [
+      "cost_effective",
+      "cost_blind"
+    ],
+    "calibration_fraction": 0.5,
+    "min_samples": 30,
+    "confidence": 0.95,
+    "panel_oracle_k": 3
+  },
+  "panel_oracle": [
+    {
+      "bar": 0.1,
+      "flavor": "cost_effective",
+      "k": 3,
+      "cells": 425,
+      "members": {
+        "anthropic/claude-sonnet-4": 22,
+        "deepseek/deepseek-r1-0528": 59,
+        "deepseek/deepseek-v3-0324": 319,
+        "deepseek/deepseek-v3.1-terminus": 307,
+        "google/gemini-2.5-flash": 14,
+        "moonshotai/kimi-k2-0905": 50,
+        "openai/gpt-5": 50,
+        "openai/gpt-5-chat": 25,
+        "qwen/qwen3-235b-a22b-2507": 350,
+        "qwen/qwen3-235b-a22b-thinking-2507": 29,
+        "z-ai/glm-4.6": 50
+      },
+      "success": {
+        "panel_oracle": 0.6796496942302579,
+        "routed": 0.5520440042541878,
+        "oracle": 0.820237303908535,
+        "best_on_calibration": 0.6139823185323052
+      },
+      "cost_per_item_usd": {
+        "panel_oracle": 0.02786823927543373,
+        "routed": 0.006395837940017615,
+        "oracle": 0.0055750412388743025,
+        "best_on_calibration": 0.028307650983415318
+      },
+      "real_panel": "unavailable",
+      "race": "unavailable"
+    },
+    {
+      "bar": 0.1,
+      "flavor": "cost_blind",
+      "k": 3,
+      "cells": 425,
+      "members": {
+        "anthropic/claude-sonnet-4": 22,
+        "deepseek/deepseek-r1-0528": 59,
+        "deepseek/deepseek-v3-0324": 319,
+        "deepseek/deepseek-v3.1-terminus": 307,
+        "google/gemini-2.5-flash": 14,
+        "moonshotai/kimi-k2-0905": 50,
+        "openai/gpt-5": 50,
+        "openai/gpt-5-chat": 25,
+        "qwen/qwen3-235b-a22b-2507": 350,
+        "qwen/qwen3-235b-a22b-thinking-2507": 29,
+        "z-ai/glm-4.6": 50
+      },
+      "success": {
+        "panel_oracle": 0.6796496942302579,
+        "routed": 0.6140454666312151,
+        "oracle": 0.820237303908535,
+        "best_on_calibration": 0.6139823185323052
+      },
+      "cost_per_item_usd": {
+        "panel_oracle": 0.02786823927543373,
+        "routed": 0.028570376003257115,
+        "oracle": 0.0055750412388743025,
+        "best_on_calibration": 0.028307650983415318
+      },
+      "real_panel": "unavailable",
+      "race": "unavailable"
+    },
+    {
+      "bar": 0.2,
+      "flavor": "cost_effective",
+      "k": 3,
+      "cells": 346,
+      "members": {
+        "anthropic/claude-sonnet-4": 2,
+        "deepseek/deepseek-r1-0528": 8,
+        "deepseek/deepseek-v3-0324": 309,
+        "deepseek/deepseek-v3.1-terminus": 275,
+        "google/gemini-2.5-flash": 14,
+        "google/gemini-2.5-pro": 14,
+        "moonshotai/kimi-k2-0905": 50,
+        "openai/gpt-5": 19,
+        "openai/gpt-5-chat": 25,
+        "qwen/qwen3-235b-a22b-2507": 322
+      },
+      "success": {
+        "panel_oracle": 0.7624781285502235,
+        "routed": 0.6467273677140085,
+        "oracle": 0.8943204716769908,
+        "best_on_calibration": 0.6950518695425032
+      },
+      "cost_per_item_usd": {
+        "panel_oracle": 0.006372362463108772,
+        "routed": 0.00047549961660696074,
+        "oracle": 0.002706180951283678,
+        "best_on_calibration": 0.01797122987884668
+      },
+      "real_panel": "unavailable",
+      "race": "unavailable"
+    },
+    {
+      "bar": 0.2,
+      "flavor": "cost_blind",
+      "k": 3,
+      "cells": 346,
+      "members": {
+        "anthropic/claude-sonnet-4": 2,
+        "deepseek/deepseek-r1-0528": 8,
+        "deepseek/deepseek-v3-0324": 309,
+        "deepseek/deepseek-v3.1-terminus": 275,
+        "google/gemini-2.5-flash": 14,
+        "google/gemini-2.5-pro": 14,
+        "moonshotai/kimi-k2-0905": 50,
+        "openai/gpt-5": 19,
+        "openai/gpt-5-chat": 25,
+        "qwen/qwen3-235b-a22b-2507": 322
+      },
+      "success": {
+        "panel_oracle": 0.7624781285502235,
+        "routed": 0.6951306482241627,
+        "oracle": 0.8943204716769908,
+        "best_on_calibration": 0.6950518695425032
+      },
+      "cost_per_item_usd": {
+        "panel_oracle": 0.006372362463108772,
+        "routed": 0.01829898528335448,
+        "oracle": 0.002706180951283678,
+        "best_on_calibration": 0.01797122987884668
+      },
+      "real_panel": "unavailable",
+      "race": "unavailable"
+    },
+    {
+      "bar": 0.3,
+      "flavor": "cost_effective",
+      "k": 3,
+      "cells": 325,
+      "members": {
+        "deepseek/deepseek-v3-0324": 259,
+        "deepseek/deepseek-v3.1-terminus": 273,
+        "internlm/intern-s1": 1,
+        "moonshotai/kimi-k2-0905": 1,
+        "openai/gpt-5-chat": 75,
+        "qwen/qwen3-235b-a22b-2507": 316,
+        "qwen/qwen3-235b-a22b-thinking-2507": 50
+      },
+      "success": {
+        "panel_oracle": 0.7913244591503406,
+        "routed": 0.6540967831790059,
+        "oracle": 0.8989837175342489,
+        "best_on_calibration": 0.6983354576225406
+      },
+      "cost_per_item_usd": {
+        "panel_oracle": 0.0029058039574136286,
+        "routed": 0.0004156782548155245,
+        "oracle": 0.0021380999020962936,
+        "best_on_calibration": 0.015906218575178734
+      },
+      "real_panel": "unavailable",
+      "race": "unavailable"
+    },
+    {
+      "bar": 0.3,
+      "flavor": "cost_blind",
+      "k": 3,
+      "cells": 325,
+      "members": {
+        "deepseek/deepseek-v3-0324": 259,
+        "deepseek/deepseek-v3.1-terminus": 273,
+        "internlm/intern-s1": 1,
+        "moonshotai/kimi-k2-0905": 1,
+        "openai/gpt-5-chat": 75,
+        "qwen/qwen3-235b-a22b-2507": 316,
+        "qwen/qwen3-235b-a22b-thinking-2507": 50
+      },
+      "success": {
+        "panel_oracle": 0.7913244591503406,
+        "routed": 0.6984156460230774,
+        "oracle": 0.8989837175342489,
+        "best_on_calibration": 0.6983354576225406
+      },
+      "cost_per_item_usd": {
+        "panel_oracle": 0.0029058039574136286,
+        "routed": 0.016239839056013707,
+        "oracle": 0.0021380999020962936,
+        "best_on_calibration": 0.015906218575178734
+      },
+      "real_panel": "unavailable",
+      "race": "unavailable"
+    },
+    {
+      "bar": 0.4,
+      "flavor": "cost_effective",
+      "k": 3,
+      "cells": 325,
+      "members": {
+        "deepseek/deepseek-v3-0324": 247,
+        "deepseek/deepseek-v3.1-terminus": 263,
+        "google/gemini-2.5-pro": 49,
+        "moonshotai/kimi-k2-0905": 15,
+        "openai/gpt-5-chat": 26,
+        "qwen/qwen3-235b-a22b-2507": 325,
+        "qwen/qwen3-235b-a22b-thinking-2507": 50
+      },
+      "success": {
+        "panel_oracle": 0.8140599809236015,
+        "routed": 0.6540967831790059,
+        "oracle": 0.8989837175342489,
+        "best_on_calibration": 0.6983354576225406
+      },
+      "cost_per_item_usd": {
+        "panel_oracle": 0.006928291606574605,
+        "routed": 0.0004156782548155245,
+        "oracle": 0.0021380999020962936,
+        "best_on_calibration": 0.015906218575178734
+      },
+      "real_panel": "unavailable",
+      "race": "unavailable"
+    },
+    {
+      "bar": 0.4,
+      "flavor": "cost_blind",
+      "k": 3,
+      "cells": 325,
+      "members": {
+        "deepseek/deepseek-v3-0324": 247,
+        "deepseek/deepseek-v3.1-terminus": 263,
+        "google/gemini-2.5-pro": 49,
+        "moonshotai/kimi-k2-0905": 15,
+        "openai/gpt-5-chat": 26,
+        "qwen/qwen3-235b-a22b-2507": 325,
+        "qwen/qwen3-235b-a22b-thinking-2507": 50
+      },
+      "success": {
+        "panel_oracle": 0.8140599809236015,
+        "routed": 0.6984156460230774,
+        "oracle": 0.8989837175342489,
+        "best_on_calibration": 0.6983354576225406
+      },
+      "cost_per_item_usd": {
+        "panel_oracle": 0.006928291606574605,
+        "routed": 0.016239839056013707,
+        "oracle": 0.0021380999020962936,
+        "best_on_calibration": 0.015906218575178734
+      },
+      "real_panel": "unavailable",
+      "race": "unavailable"
+    },
+    {
+      "bar": 0.5,
+      "flavor": "cost_effective",
+      "k": 3,
+      "cells": 275,
+      "members": {
+        "deepseek/deepseek-r1-0528": 5,
+        "deepseek/deepseek-v3-0324": 150,
+        "deepseek/deepseek-v3.1-terminus": 217,
+        "google/gemini-2.5-flash": 1,
+        "internlm/intern-s1": 45,
+        "moonshotai/kimi-k2-0905": 99,
+        "openai/gpt-5-chat": 26,
+        "qwen/qwen3-235b-a22b-2507": 243,
+        "qwen/qwen3-235b-a22b-thinking-2507": 30,
+        "z-ai/glm-4.6": 9
+      },
+      "success": {
+        "panel_oracle": 0.8662708927447491,
+        "routed": 0.7552469831303956,
+        "oracle": 0.9460343608432471,
+        "best_on_calibration": 0.8360439184726443
+      },
+      "cost_per_item_usd": {
+        "panel_oracle": 0.0035400907944488046,
+        "routed": 0.0007509745285291352,
+        "oracle": 0.0032906819807604144,
+        "best_on_calibration": 0.025750379201355166
+      },
+      "real_panel": "unavailable",
+      "race": "unavailable"
+    },
+    {
+      "bar": 0.5,
+      "flavor": "cost_blind",
+      "k": 3,
+      "cells": 275,
+      "members": {
+        "deepseek/deepseek-r1-0528": 5,
+        "deepseek/deepseek-v3-0324": 150,
+        "deepseek/deepseek-v3.1-terminus": 217,
+        "google/gemini-2.5-flash": 1,
+        "internlm/intern-s1": 45,
+        "moonshotai/kimi-k2-0905": 99,
+        "openai/gpt-5-chat": 26,
+        "qwen/qwen3-235b-a22b-2507": 243,
+        "qwen/qwen3-235b-a22b-thinking-2507": 30,
+        "z-ai/glm-4.6": 9
+      },
+      "success": {
+        "panel_oracle": 0.8662708927447491,
+        "routed": 0.8361915566503229,
+        "oracle": 0.9460343608432471,
+        "best_on_calibration": 0.8360439184726443
+      },
+      "cost_per_item_usd": {
+        "panel_oracle": 0.0035400907944488046,
+        "routed": 0.026204052048751682,
+        "oracle": 0.0032906819807604144,
+        "best_on_calibration": 0.025750379201355166
+      },
+      "real_panel": "unavailable",
+      "race": "unavailable"
+    },
+    {
+      "bar": 0.6,
+      "flavor": "cost_effective",
+      "k": 3,
+      "cells": 220,
+      "members": {
+        "deepseek/deepseek-r1-0528": 27,
+        "deepseek/deepseek-v3-0324": 99,
+        "deepseek/deepseek-v3.1-terminus": 179,
+        "google/gemini-2.5-flash": 13,
+        "google/gemini-2.5-pro": 5,
+        "internlm/intern-s1": 13,
+        "moonshotai/kimi-k2-0905": 91,
+        "openai/gpt-5": 7,
+        "openai/gpt-5-chat": 50,
+        "qwen/qwen3-235b-a22b-2507": 127,
+        "qwen/qwen3-235b-a22b-thinking-2507": 37,
+        "z-ai/glm-4.6": 12
+      },
+      "success": {
+        "panel_oracle": 0.8711279900646159,
+        "routed": 0.7853723069169711,
+        "oracle": 0.9416476178476935,
+        "best_on_calibration": 0.863217480516208
+      },
+      "cost_per_item_usd": {
+        "panel_oracle": 0.005072157408115697,
+        "routed": 0.000820593234984431,
+        "oracle": 0.0034284356061124207,
+        "best_on_calibration": 0.024533092043863277
+      },
+      "real_panel": "unavailable",
+      "race": "unavailable"
+    },
+    {
+      "bar": 0.6,
+      "flavor": "cost_blind",
+      "k": 3,
+      "cells": 220,
+      "members": {
+        "deepseek/deepseek-r1-0528": 27,
+        "deepseek/deepseek-v3-0324": 99,
+        "deepseek/deepseek-v3.1-terminus": 179,
+        "google/gemini-2.5-flash": 13,
+        "google/gemini-2.5-pro": 5,
+        "internlm/intern-s1": 13,
+        "moonshotai/kimi-k2-0905": 91,
+        "openai/gpt-5": 7,
+        "openai/gpt-5-chat": 50,
+        "qwen/qwen3-235b-a22b-2507": 127,
+        "qwen/qwen3-235b-a22b-thinking-2507": 37,
+        "z-ai/glm-4.6": 12
+      },
+      "success": {
+        "panel_oracle": 0.8711279900646159,
+        "routed": 0.8633074749365539,
+        "oracle": 0.9416476178476935,
+        "best_on_calibration": 0.863217480516208
+      },
+      "cost_per_item_usd": {
+        "panel_oracle": 0.005072157408115697,
+        "routed": 0.024953429126514156,
+        "oracle": 0.0034284356061124207,
+        "best_on_calibration": 0.024533092043863277
+      },
+      "real_panel": "unavailable",
+      "race": "unavailable"
+    },
+    {
+      "bar": 0.7,
+      "flavor": "cost_effective",
+      "k": 3,
+      "cells": 156,
+      "members": {
+        "deepseek/deepseek-r1-0528": 89,
+        "deepseek/deepseek-v3-0324": 50,
+        "deepseek/deepseek-v3.1-terminus": 61,
+        "google/gemini-2.5-pro": 13,
+        "moonshotai/kimi-k2-0905": 6,
+        "openai/gpt-5": 87,
+        "openai/gpt-5-chat": 4,
+        "qwen/qwen3-235b-a22b-2507": 57,
+        "qwen/qwen3-235b-a22b-thinking-2507": 97,
+        "z-ai/glm-4.6": 4
+      },
+      "success": {
+        "panel_oracle": 0.905476589024125,
+        "routed": 0.8222732903982372,
+        "oracle": 0.9429171276988112,
+        "best_on_calibration": 0.8695491814906233
+      },
+      "cost_per_item_usd": {
+        "panel_oracle": 0.0281330973694688,
+        "routed": 0.004257268306002402,
+        "oracle": 0.003454019557716496,
+        "best_on_calibration": 0.023756009998297727
+      },
+      "real_panel": "unavailable",
+      "race": "unavailable"
+    },
+    {
+      "bar": 0.7,
+      "flavor": "cost_blind",
+      "k": 3,
+      "cells": 156,
+      "members": {
+        "deepseek/deepseek-r1-0528": 89,
+        "deepseek/deepseek-v3-0324": 50,
+        "deepseek/deepseek-v3.1-terminus": 61,
+        "google/gemini-2.5-pro": 13,
+        "moonshotai/kimi-k2-0905": 6,
+        "openai/gpt-5": 87,
+        "openai/gpt-5-chat": 4,
+        "qwen/qwen3-235b-a22b-2507": 57,
+        "qwen/qwen3-235b-a22b-thinking-2507": 97,
+        "z-ai/glm-4.6": 4
+      },
+      "success": {
+        "panel_oracle": 0.905476589024125,
+        "routed": 0.8695491814906233,
+        "oracle": 0.9429171276988112,
+        "best_on_calibration": 0.8695491814906233
+      },
+      "cost_per_item_usd": {
+        "panel_oracle": 0.0281330973694688,
+        "routed": 0.02408090690082371,
+        "oracle": 0.003454019557716496,
+        "best_on_calibration": 0.023756009998297727
+      },
+      "real_panel": "unavailable",
+      "race": "unavailable"
+    },
+    {
+      "bar": 0.8,
+      "flavor": "cost_effective",
+      "k": 3,
+      "cells": 51,
+      "members": {
+        "anthropic/claude-sonnet-4": 22,
+        "deepseek/deepseek-r1-0528": 8,
+        "deepseek/deepseek-v3.1-terminus": 50,
+        "internlm/intern-s1": 21,
+        "openai/gpt-5": 1,
+        "openai/gpt-5-chat": 2,
+        "qwen/qwen3-235b-a22b-2507": 48,
+        "qwen/qwen3-235b-a22b-thinking-2507": 1
+      },
+      "success": {
+        "panel_oracle": 0.9064816422475391,
+        "routed": 0.8399155903997436,
+        "oracle": 0.949928545670669,
+        "best_on_calibration": 0.8745742791126307
+      },
+      "cost_per_item_usd": {
+        "panel_oracle": 0.00692610463812055,
+        "routed": 0.0005608683143456253,
+        "oracle": 0.0007361942153713621,
+        "best_on_calibration": 0.012093117941714637
+      },
+      "real_panel": "unavailable",
+      "race": "unavailable"
+    },
+    {
+      "bar": 0.8,
+      "flavor": "cost_blind",
+      "k": 3,
+      "cells": 51,
+      "members": {
+        "anthropic/claude-sonnet-4": 22,
+        "deepseek/deepseek-r1-0528": 8,
+        "deepseek/deepseek-v3.1-terminus": 50,
+        "internlm/intern-s1": 21,
+        "openai/gpt-5": 1,
+        "openai/gpt-5-chat": 2,
+        "qwen/qwen3-235b-a22b-2507": 48,
+        "qwen/qwen3-235b-a22b-thinking-2507": 1
+      },
+      "success": {
+        "panel_oracle": 0.9064816422475391,
+        "routed": 0.8745742791126307,
+        "oracle": 0.949928545670669,
+        "best_on_calibration": 0.8745742791126307
+      },
+      "cost_per_item_usd": {
+        "panel_oracle": 0.00692610463812055,
+        "routed": 0.012093117941714637,
+        "oracle": 0.0007361942153713621,
+        "best_on_calibration": 0.012093117941714637
+      },
+      "real_panel": "unavailable",
+      "race": "unavailable"
+    }
+  ]
+}
