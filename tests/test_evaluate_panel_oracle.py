@@ -322,11 +322,11 @@ def test_design_and_changelog_state_v1_911():
     assert changelog.count("\n- v1.911 (2026-12-11): docs and tests (12.3, 12.37, row DOC90, review iter-846 "
                            "should-fix 1, 2 and 4). 12.3's v1.910 bullet says that a pair ID (12.1 v1.677) is a model "
                            "in a panel, ") == 1
-    last = changelog.rstrip("\n").split("\n")[-5]  # from v1.915 (row ENSEMBLE3b) the fourth line before the last
+    last = changelog.rstrip("\n").split("\n")[-6]  # from v1.916 (row DOC92) the fifth line before the last
     assert last.startswith("- v1.911 (2026-12-11): ") and last.isascii() and len(last.encode("utf-8")) <= 600
-    # from v1.915 (row ENSEMBLE3b) v1.911's clause is the Status line's fifth and last
-    assert ("; v1.911, docs and tests: `evaluate`'s panel bound takes a pair ID as a model, "
-            in design.split("\n", 3)[2])
+    # from v1.915 (row ENSEMBLE3b) v1.911's clause was the Status line's fifth and last, and from v1.916 (row DOC92) it
+    # is off the line
+    assert "; v1.911, " not in design.split("\n", 3)[2] and "(row DOC90)" not in design.split("\n", 3)[2]
 
 
 @pytest.mark.parametrize("bad", [True, False, 1, 0, -2, 2.0, 2.5, "2", [2]])

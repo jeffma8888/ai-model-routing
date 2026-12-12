@@ -218,7 +218,9 @@ def test_design_and_changelog_state_v1_912():
     assert changelog[-5].endswith(", every output keeping its bytes without the option. No README transcript or "
                                   "evidence file changes.")
     assert changelog[-5].isascii() and len(changelog[-5].encode("utf-8")) <= 600
-    # from v1.913 (row ENSEMBLE2) v1.912's clause is the Status line's second
+    # from v1.913 (row ENSEMBLE2) v1.912's clause is the Status line's second, and from v1.916 (row DOC92) its fifth and
+    # last
     assert design.split("\n", 3)[2].count("(row ENSEMBLE2); v1.912, spec, code and tests: "
                                            "`model-routing evaluate --panel-oracle-k K` prints the panel "
-                                           "bound after each bar and flavor's table (row ENSEMBLE1b); v1.911, ") == 1
+                                           "bound after each bar and flavor's table (row ENSEMBLE1b); earlier versions "
+                                           "are in CHANGELOG.md)") == 1
