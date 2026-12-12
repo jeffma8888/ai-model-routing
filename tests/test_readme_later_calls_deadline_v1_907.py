@@ -227,7 +227,7 @@ def test_the_changelog_holds_v1_907_before_v1_908_and_its_clause_left_the_status
     # named test_the_changelog_ends_with_v1_907_and_the_status_line_leads_with_it until v1.908 (row DEADLINE10),
     # whose line follows it and whose clause leads
     changelog = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")
-    last = changelog[-14]
+    last = changelog[-15]
     assert last.startswith("- v1.907 (2026-12-11): docs and tests (5.2, row DOC84). README's sentence on a whole-call "
                            "`deadline_s` in `## Running it in production` says that once the deadline has passed "
                            "`.call` sheds a shadow given no `shadow_runner` (7 v1.904)")
@@ -237,13 +237,13 @@ def test_the_changelog_holds_v1_907_before_v1_908_and_its_clause_left_the_status
     assert last.endswith(" No package module, README transcript or evidence file changes.")
     assert "bytes" not in last and last.isascii() and _bytes(last) <= 600 and not any(d in last for d in NO_DASH)
     assert sum(line.startswith("- v1.907 ") for line in changelog) == 1
-    assert changelog[-15].startswith("- v1.906 (2026-12-11): ")
-    assert changelog[-13].startswith("- v1.908 (2026-12-11): ")  # from v1.908 (row DEADLINE10)
-    assert changelog[-12].startswith("- v1.909 (2026-12-11): ")  # from v1.909 (row DOC89)
+    assert changelog[-16].startswith("- v1.906 (2026-12-11): ")
+    assert changelog[-14].startswith("- v1.908 (2026-12-11): ")  # from v1.908 (row DEADLINE10)
+    assert changelog[-13].startswith("- v1.909 (2026-12-11): ")  # from v1.909 (row DOC89)
     status = _design().split("\n")[2]
-    assert status.startswith("Status: v1.920, 2026-12-12 (v1.920, ")  # from v1.913 (row ENSEMBLE2), whose clause leads
+    assert status.startswith("Status: v1.921, 2026-12-12 (v1.921, ")  # from v1.913 (row ENSEMBLE2), whose clause leads
     assert "; v1.907, " not in status and "(row DOC84)" not in status  # from v1.912 (row ENSEMBLE1b)
     assert "; v1.906, " not in status and "(row VAL2)" not in status  # from v1.911 (row DOC90)
     assert "; v1.903, " not in status and "(row DOC49)" not in status  # from v1.908 (row DEADLINE10)
     assert status.count("; v1.") == 4 and "(row DOC83)" not in status and status.isascii()
-    assert status.endswith("lines' seconds on GitHub (row DOC92); earlier versions are in CHANGELOG.md)")
+    assert status.endswith("when it was stated (row DOC93); earlier versions are in CHANGELOG.md)")

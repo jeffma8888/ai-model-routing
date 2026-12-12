@@ -228,7 +228,7 @@ def test_the_changelog_holds_v1_909_before_v1_910_and_its_clause_has_left_the_st
     # whose line follows it and whose clause leads, then ..._and_its_clause_comes_second until v1.914 (row
     # ENSEMBLE3a), whose clause pushed v1.909's off the line
     changelog = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")
-    last = changelog[-12]
+    last = changelog[-13]
     assert last.startswith("- v1.909 (2026-12-11): docs and tests (5.2, row DOC89). README's sentence on a whole-call "
                            "`deadline_s` in `## Running it in production` ends on a procedure's `fn` reading the time "
                            "left with `handle.time_left_s()` (4.5 and 7 v1.908)")
@@ -236,12 +236,12 @@ def test_the_changelog_holds_v1_909_before_v1_910_and_its_clause_has_left_the_st
     assert last.endswith(" No package module, README transcript or evidence file changes.")
     assert "bytes" not in last and last.isascii() and _bytes(last) <= 600 and not any(d in last for d in NO_DASH)
     assert sum(line.startswith("- v1.909 ") for line in changelog) == 1
-    assert changelog[-13].startswith("- v1.908 (2026-12-11): ")
-    assert changelog[-11].startswith("- v1.910 (2026-12-11): ")  # from v1.910 (row ENSEMBLE1a)
+    assert changelog[-14].startswith("- v1.908 (2026-12-11): ")
+    assert changelog[-12].startswith("- v1.910 (2026-12-11): ")  # from v1.910 (row ENSEMBLE1a)
     status = _design().split("\n")[2]
-    assert status.startswith("Status: v1.920, 2026-12-12 (v1.920, ")  # from v1.914 (row ENSEMBLE3a), whose clause leads
+    assert status.startswith("Status: v1.921, 2026-12-12 (v1.921, ")  # from v1.914 (row ENSEMBLE3a), whose clause leads
     assert "; v1.909, " not in status and "(row DOC89)" not in status  # from v1.914 (row ENSEMBLE3a) it is in CHANGELOG.md alone
-    assert status.endswith("(row DOC92); earlier versions are in CHANGELOG.md)")  # v1.910's clause ends it
+    assert status.endswith("(row DOC93); earlier versions are in CHANGELOG.md)")  # v1.910's clause ends it
     assert "; v1.904, " not in status and "(row DEADLINE8)" not in status
     assert status.count("; v1.") == 4 and status.isascii()
-    assert status.endswith("seconds on GitHub (row DOC92); earlier versions are in CHANGELOG.md)")
+    assert status.endswith("it was stated (row DOC93); earlier versions are in CHANGELOG.md)")

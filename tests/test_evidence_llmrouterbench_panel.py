@@ -8,8 +8,9 @@ over 50 seeds with `panel_oracle_k=3`, and writes `evidence/llmrouterbench/panel
 check the committed file, that it prints those blocks byte for byte, every number of the section's readings from
 this file and RouterBench's, the section's place and its `bash` block, the script on a hand matrix against
 `evaluate` and the CLI, its command-line rules, the spec, and, with `LLMROUTERBENCH_PANEL` set and the pinned file
-cached (a convert of about 13 s and a run of about 7 s), that the pinned file regenerates the file byte for byte. The
-`evidence` workflow lines are row ENSEMBLE4b's.
+cached (a convert of about 13 s and a run of about 7 s), that the pinned file regenerates the file byte for byte.
+From v1.921 (row ENSEMBLE4b) the `evidence` workflow reruns the section's lines, which
+`tests/test_evidence_workflow.py` checks.
 """
 
 from __future__ import annotations
@@ -296,7 +297,9 @@ def test_the_line_after_the_blocks_names_the_file_and_the_bash_block_holds_the_r
     section = _section()
     after = section.split("\n```\n", 1)[1].lstrip("\n").split("\n", 1)[0]
     assert after.startswith("[panel.json](panel.json) holds the 16 rows these blocks print, ")
-    assert "the `evidence` workflow does not rerun them yet" in after
+    # `the `evidence` workflow does not rerun them yet` until v1.921 (row ENSEMBLE4b)
+    assert ("the `evidence` workflow reruns these commands on GitHub and fails if `panel.json` changes by a byte "
+            "(`DESIGN.md` 12.13, v1.921). ") in after and "does not rerun" not in after
     assert "`LLMROUTERBENCH_PANEL`" in after
     [bash] = re.findall(r"```bash\n(.*?)```", section, re.S)
     assert bash.split("\n")[:-1] == ["python -m pip install -e .", CONVERT_LINE, COMMAND, MATRIX_LINE, TABLE_LINE]
@@ -321,23 +324,28 @@ def test_design_12_4_ends_with_v1_920_s_bullet():
     assert lines[-2].startswith("- v1.919 README (row DOC91, ")
     for phrase in (f"the command `{COMMAND}`", "the 16 `panel_oracle` rows",
                    "`## Panel bound` between `## Regenerate` and `## Under a request limit`, which 12.7 v1.858 says "
-                   "ends the file", "the `evidence` workflow lines and Compare entry are row ENSEMBLE4b",
+                   "ends the file",
+                   # `the `evidence` workflow lines and Compare entry are row ENSEMBLE4b` until v1.921 (row ENSEMBLE4b)
+                   "From v1.921 (row ENSEMBLE4b) the `evidence` workflow runs the section's `evaluate` line and the "
+                   "script's two after RouterBench's and `Compare` checks `panel.json` (12.13). ",
                    "since 12.19 is 13 bytes under its 15,000-byte cap and 12.7 7 under its hold"):
         assert phrase in lines[-1], phrase
     assert lines[-1].isascii()
 
 
-def test_the_changelog_ends_with_v1_920_and_the_status_line_leads_with_it():
-    last = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")[-1]
+def test_the_changelog_holds_v1_920_and_its_clause_comes_second_in_the_status_line():
+    # named test_the_changelog_ends_with_v1_920_and_the_status_line_leads_with_it until v1.921 (row ENSEMBLE4b)
+    last = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")[-2]
     assert last == _changelog_line("v1.920")
     assert last.startswith("- v1.920 (2026-12-12): spec, code, docs and tests (12.4, row ENSEMBLE4a, SCOUT iter 850). ")
     assert last.endswith(" No package module, README transcript or other results file changes, and its `evidence` "
                          "workflow line is row ENSEMBLE4b.")
     assert last.isascii() and len(last.encode("utf-8")) <= 600
     status = next(line for line in DESIGN.read_text(encoding="utf-8").split("\n") if line.startswith("Status: "))
-    assert status.startswith("Status: v1.920, 2026-12-12 (v1.920, spec, code, docs and tests: "
-                             "`evidence/llmrouterbench/panel.py` writes LLMRouterBench's panel bound to `panel.json`, "
-                             "whose `--table` prints the blocks RESULTS.md quotes (row ENSEMBLE4a); v1.919, ")
+    assert status.startswith("Status: v1.921, 2026-12-12 (v1.921, ")
+    assert status.count(" (row ENSEMBLE4b); v1.920, spec, code, docs and tests: `evidence/llmrouterbench/panel.py` "
+                        "writes LLMRouterBench's panel bound to `panel.json`, whose `--table` prints the blocks "
+                        "RESULTS.md quotes (row ENSEMBLE4a); v1.919, ") == 1
 
 
 @pytest.mark.skipif(not os.environ.get("LLMROUTERBENCH_PANEL"),

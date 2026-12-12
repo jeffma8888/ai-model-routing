@@ -271,7 +271,7 @@ members: anthropic/claude-sonnet-4 22, deepseek/deepseek-r1-0528 8, deepseek/dee
 real_panel: unavailable, race: unavailable
 ```
 
-[panel.json](panel.json) holds the 16 rows these blocks print, and its `--table` line below prints them byte for byte; the `evidence` workflow does not rerun them yet. `tests/test_evidence_llmrouterbench_panel.py` checks their layout and every number above, and with `LLMROUTERBENCH_PANEL` set and the pinned file cached rebuilds the file byte for byte (`DESIGN.md` 12.4, v1.920). They come from:
+[panel.json](panel.json) holds the 16 rows these blocks print, and its `--table` line below prints them byte for byte; the `evidence` workflow reruns these commands on GitHub and fails if `panel.json` changes by a byte (`DESIGN.md` 12.13, v1.921). `tests/test_evidence_llmrouterbench_panel.py` checks their layout and every number above, and with `LLMROUTERBENCH_PANEL` set and the pinned file cached rebuilds the file byte for byte (`DESIGN.md` 12.4, v1.920). They come from:
 
 ```bash
 python -m pip install -e .

@@ -166,7 +166,7 @@ def test_design_12_4_and_the_changelog_state_v1_914():
     # from v1.915 (row ENSEMBLE3b) v1.914's clause was the Status line's second, from v1.918 (row DOC94) its fifth
     # and last, and from v1.919 (row DOC91) it is off the line
     assert "; v1.914, " not in status and "(row ENSEMBLE3a)" not in status
-    line = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")[-7]
+    line = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")[-8]
     assert line.startswith("- v1.914 (2026-12-12): spec, code, docs and tests (12.4, row ENSEMBLE3a, review iter-849 "
                            "should-fix 4). ")
     assert line.endswith(" No package module, README transcript or other results file changes, and its `evidence` "
