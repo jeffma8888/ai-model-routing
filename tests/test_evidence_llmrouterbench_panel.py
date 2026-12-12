@@ -141,8 +141,9 @@ def readings(data, rb):
              f"({_c(r6, 'panel_oracle')} against {_c(r6, 'best_on_calibration')}) and less here; at 0.7 less there "
              f"({_c(r7, 'panel_oracle')} against {_c(r7, 'best_on_calibration')}) and more here; and at 0.8 its "
              f"success is lower there ({_s(r8, 'panel_oracle')} against {_s(r8, 'best_on_calibration')}) and higher "
-             "here. So whether a panel of the 3 cheapest passing models beats the best model on calibration, and at "
-             "what cost, depends on the matrix and the bar, and neither bound prices the judge a real panel needs")
+             "here. So whether the bound on a panel of the 3 cheapest passing models is above the best model on "
+             "calibration, and at what cost, depends on the matrix and the bar; neither bound prices the judge a real "
+             "panel needs")
     return [first, fifth, sixth]
 
 

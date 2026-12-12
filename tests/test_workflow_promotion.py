@@ -34,7 +34,8 @@ EVIDENCE_FILES = 98  # 86 until v1.772 (row P2c2) added evidence/longtail-swe/re
 # 94 until v1.914 (row ENSEMBLE3a) added evidence/routerbench/panel.py and panel.json
 # 96 until v1.920 (row ENSEMBLE4a) added evidence/llmrouterbench/panel.py and panel.json
 # v1.860 (row T122): d06ae0fec5e6d7a0f0d26fa36a04cf2d6de9e34c15ce3043ae965e5516768aea, its non-path check
-EVIDENCE_SHA256 = "68c4595d09fcedb1d6a4da06119908b96b440271e3a3e3b2ce53f65c3ef21c53"  # v1.920: LLMRouterBench's panel
+EVIDENCE_SHA256 = "d081f8e98b9e3e0186561230ac35a2809802f3fad0d499dc982accf62f4221d0"  # v1.920: LLMRouterBench's panel
+# 68c4595d09fcedb1d6a4da06119908b96b440271e3a3e3b2ce53f65c3ef21c53 at 57599a80, before review iter-857 should-fix 1 restated bullet 6's last sentence, never pushed
 # 6d2e89feaa41a60cd3f38d2645f9162dc7111fa3778e89a7e77f74112416665f from v1.915 until v1.920 (row ENSEMBLE4a: evidence/llmrouterbench/panel.py and panel.json added, and its RESULTS.md gains `## Panel bound`)
 # f80c6822b66e748ab2c7e6704b833e55d423a720646125c5b8d55220b20e55a1 from v1.914 until v1.915 (row ENSEMBLE3b: evidence/routerbench/RESULTS.md's line after the panel blocks says the `evidence` workflow reruns them)
 # ff6715921f78a507695ac15e0a9ce990bf7e3af90f73e382b11a1a6016309f9e from v1.913 until v1.914 (row ENSEMBLE3a: evidence/routerbench/panel.py and panel.json, and RESULTS.md's line after the panel blocks and its `bash` block name them)
