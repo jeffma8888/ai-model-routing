@@ -199,7 +199,7 @@ def test_the_changelog_holds_v1_902_before_v1_903_and_its_clause_left_the_status
     # named test_the_changelog_ends_with_v1_902_and_the_status_line_leads_with_it until v1.903 (row DOC49),
     # whose line follows it and whose clause leads
     changelog = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")
-    last = changelog[-12]
+    last = changelog[-13]
     assert last.startswith("- v1.902 (2026-12-11): docs and tests (5.2, row DOC83). README's sentence on a whole-call "
                            "`deadline_s` in `## Running it in production` names `.call_pair` beside `Executor.call` "
                            "and `.call_delegated`")
@@ -209,12 +209,12 @@ def test_the_changelog_holds_v1_902_before_v1_903_and_its_clause_left_the_status
     assert last.endswith("; no package module, README transcript or evidence file changes.")
     assert "bytes" not in last and last.isascii() and _bytes(last) <= 600 and not any(d in last for d in NO_DASH)
     assert sum(line.startswith("- v1.902 ") for line in changelog) == 1
-    assert changelog[-13].startswith("- v1.901 (2026-12-10): ")
-    assert changelog[-11].startswith("- v1.903 (2026-12-11): ")  # from v1.903 (row DOC49)
+    assert changelog[-14].startswith("- v1.901 (2026-12-10): ")
+    assert changelog[-12].startswith("- v1.903 (2026-12-11): ")  # from v1.903 (row DOC49)
     status = _design().split("\n")[2]
-    assert status.startswith("Status: v1.913, 2026-12-11 (v1.913, ")  # from v1.903 (row DOC49), whose clause leads
+    assert status.startswith("Status: v1.914, 2026-12-12 (v1.914, ")  # from v1.903 (row DOC49), whose clause leads
     # fifth and last from v1.906 (row VAL2), whose clause led, pushing v1.901's off; gone from v1.907 (row DOC84)
     assert "; v1.902, " not in status and "(row DOC83)" not in status
     assert "names `.call_pair` and a hand-off given a `harness`" not in status
     assert status.count("; v1.") == 4 and status.isascii() and "(row DOC81)" not in status
-    assert status.endswith("left through `handle.time_left_s()` (row DOC89); earlier versions are in CHANGELOG.md)")
+    assert status.endswith("every member charged (row ENSEMBLE1a); earlier versions are in CHANGELOG.md)")

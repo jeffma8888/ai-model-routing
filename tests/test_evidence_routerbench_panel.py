@@ -6,6 +6,9 @@ a reading per bar, the 8 panel blocks of that output verbatim and a `bash` block
 holds the blocks and the `evidence` workflow does not rerun them, so these tests check the blocks' layout and sums,
 build every number of the section's bullets and of the research note's Fusion line from them, and, with
 `ROUTERBENCH_PKL` set (a convert and an evaluate of about 15 s), rebuild them from the pinned file byte for byte.
+From v1.914 (row ENSEMBLE3a) `evidence/routerbench/panel.json` holds the blocks' rows and its `--table` prints them
+(tests/test_evidence_routerbench_panel_file.py), so the section's line after the blocks names it and its `bash`
+block ends with the script's two lines.
 """
 
 from __future__ import annotations
@@ -155,13 +158,19 @@ def test_the_reading_bullet_takes_its_numbers_from_the_blocks():
             f"{b['0.9']['cells']} cells, {p9[0]} at {p9[1]} against its {c9[0]} at {c9[1]}\n") in section()
 
 
-def test_the_regenerate_block_is_install_convert_and_the_command():
+def test_the_regenerate_block_is_install_convert_the_command_and_the_file_s_two_lines():
+    # v1.914 (row ENSEMBLE3a): panel.py's two lines after the command, and the line before names the file
     found = re.findall(r"```bash\n(.*?)```", section(), re.S)
     assert found == ['python -m pip install -e ".[evidence]"\n'
                      "python evidence/routerbench/convert.py --out routerbench-matrix.jsonl\n"
-                     f"{COMMAND}\n"]
-    assert ("No results file holds these blocks and the `evidence` workflow does not rerun them; "
+                     f"{COMMAND}\n"
+                     "python evidence/routerbench/panel.py --matrix routerbench-matrix.jsonl "
+                     "--out evidence/routerbench/panel.json\n"
+                     "python evidence/routerbench/panel.py --table evidence/routerbench/panel.json\n"]
+    assert ("[panel.json](panel.json) holds the 8 rows these blocks print, and its `--table` line below prints "
+            "them byte for byte; the `evidence` workflow does not rerun it yet. "
             "`tests/test_evidence_routerbench_panel.py` checks their layout and sums") in section()
+    assert "No results file holds these blocks" not in section()
 
 
 def test_the_fusion_line_quotes_the_bar_0_7_and_0_8_bounds_with_their_scope():
@@ -185,14 +194,16 @@ def test_design_12_4_and_the_changelog_state_v1_913():
     design = DESIGN.read_text(encoding="utf-8")
     sub = design.split("\n### 12.4 CLI\n", 1)[1].split("\n### ", 1)[0]
     lines = sub.rstrip("\n").split("\n")
-    assert lines[-1].startswith("- v1.913 RouterBench panel bound (row ENSEMBLE2, review iter-848 should-fix 1): "
+    # from v1.914 (row ENSEMBLE3a), whose bullet follows it, v1.913's is 12.4's second last
+    assert lines[-2].startswith("- v1.913 RouterBench panel bound (row ENSEMBLE2, review iter-848 should-fix 1): "
                                 "`evidence/routerbench/RESULTS.md` (12.7) gains `## Panel bound`, ")
-    assert lines[-2].startswith("- v1.912 `--panel-oracle-k K` (row ENSEMBLE1b, ")
+    assert lines[-3].startswith("- v1.912 `--panel-oracle-k K` (row ENSEMBLE1b, ")
     assert "`tests/test_evidence_routerbench_panel.py` checks the blocks' layout and order" in sub
     status = next(l for l in design.split("\n") if l.startswith("Status: "))
-    assert status.startswith("Status: v1.913, 2026-12-11 (v1.913, docs and tests: RouterBench's RESULTS.md shows the "
-                             "panel bound at k 3 over 50 seeds and the research note's Fusion line quotes it (row ENSEMBLE2); ")
-    line = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")[-1]
+    # from v1.914 (row ENSEMBLE3a) v1.913's clause is the Status line's second and its changelog line the second last
+    assert status.count("(row ENSEMBLE3a); v1.913, docs and tests: RouterBench's RESULTS.md shows the "
+                        "panel bound at k 3 over 50 seeds and the research note's Fusion line quotes it (row ENSEMBLE2); ") == 1
+    line = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")[-2]
     assert line.startswith("- v1.913 (2026-12-11): docs and tests (12.4, row ENSEMBLE2, review iter-848 should-fix 1). ")
     assert line.endswith(" No package module, README transcript or results file changes.")
 
