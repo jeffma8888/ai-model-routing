@@ -311,7 +311,8 @@ def test_design_and_changelog_state_v1_911():
                         "member's cost; a refusal or a content-filter block is a row with `correct` false at its "
                         "billed cost, and a call with no row leaves the matrix incomplete, a `ValueError` (v1.911). "
                         "The dict gains a last key, `panel_oracle`, ") == 1
-    assert "\n  - Why: 12.37 (v1.911, row DOC90)\n  - Not in this version: " in section
+    # from v1.912 (row ENSEMBLE1b) the Not-in-this-version sub-bullet is the CLI pointer
+    assert "\n  - Why: 12.37 (v1.911, row DOC90)\n  - CLI: `--panel-oracle-k K`, 12.4 v1.912 " in section
     reading = _subsection(design, "12.37")
     assert ("\n- v1.910 panel bound (row ENSEMBLE1a):\n  - Why: OpenRouter's budget panel came within 1% of the best "
             "single model at half its cost (research/production-lessons.md); ") in reading
@@ -321,10 +322,11 @@ def test_design_and_changelog_state_v1_911():
     assert changelog.count("\n- v1.911 (2026-12-11): docs and tests (12.3, 12.37, row DOC90, review iter-846 "
                            "should-fix 1, 2 and 4). 12.3's v1.910 bullet says that a pair ID (12.1 v1.677) is a model "
                            "in a panel, ") == 1
-    last = changelog.rstrip("\n").split("\n")[-1]
+    last = changelog.rstrip("\n").split("\n")[-2]  # from v1.912 (row ENSEMBLE1b) the line before the last
     assert last.startswith("- v1.911 (2026-12-11): ") and last.isascii() and len(last.encode("utf-8")) <= 600
-    assert design.split("\n", 3)[2].startswith("Status: v1.911, 2026-12-11 (v1.911, docs and tests: `evaluate`'s panel "
-                                                "bound takes a pair ID as a model, ")
+    # from v1.912 (row ENSEMBLE1b) v1.911's clause is the Status line's second
+    assert ("; v1.911, docs and tests: `evaluate`'s panel bound takes a pair ID as a model, "
+            in design.split("\n", 3)[2])
 
 
 @pytest.mark.parametrize("bad", [True, False, 1, 0, -2, 2.0, 2.5, "2", [2]])
@@ -359,7 +361,8 @@ def test_design_and_changelog_state_v1_910():
     lead = "- v1.910 panel bound (row ENSEMBLE1a): a last keyword, `panel_oracle_k=None`, "
     assert design.count(lead) == 1 and lead in section
     assert "then `real_panel` and `race`, both `\"unavailable\"`. Without it the dict is v1.909's, bit for bit" in section
-    assert "  - Not in this version: the CLI option and the run on the RouterBench matrix (row ENSEMBLE1b)\n" in section
+    # from v1.912 (row ENSEMBLE1b) the sub-bullet points to the CLI option in 12.4
+    assert "  - CLI: `--panel-oracle-k K`, 12.4 v1.912 (row ENSEMBLE1b)\n" in section
     changelog = (ROOT / "CHANGELOG.md").read_text(encoding="utf-8")
     assert changelog.count("\n- v1.910 (2026-12-11): spec, code and tests (12.3, row ENSEMBLE1a, the first part of "
                            "row ENSEMBLE1). `evaluate` takes `panel_oracle_k=None`; ") == 1
@@ -375,4 +378,7 @@ def test_the_note_s_panel_line_states_the_bound_as_shipped():
     assert ("From v1.910 `evaluate(..., panel_oracle_k=k)` bounds a panel: an item is correct when any of the k "
             "cheapest models that pass the bar on calibration is, with all k charged, ") in line
     assert "a real panel and a race are `unavailable`" in line
-    assert "The change: that bound printed in `model-routing evaluate`." in line
+    # from v1.912 (row ENSEMBLE1b) the printed bound is shipped, so the line names no change for it
+    assert "The change: that bound printed" not in line
+    assert ("From v1.912 `model-routing evaluate --panel-oracle-k K` prints that bound after each bar and flavor's "
+            "table.") in line

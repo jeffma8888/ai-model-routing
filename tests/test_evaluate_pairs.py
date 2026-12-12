@@ -439,7 +439,8 @@ def test_design_and_changelog_state_v1_679():
     cli_spec = _subsection(design, "12.4")
     assert cli_spec.count("- v1.679 `--root MODEL [MODEL ...]` and `--leaf MODEL [MODEL ...]` "
                           "(row DEL1f): ") == 1
-    assert "[--root MODEL [MODEL ...] --leaf MODEL [MODEL ...]] [--json]`" in cli_spec
+    # from v1.912 (row ENSEMBLE1b) `[--panel-oracle-k K]` comes between the pair options and `[--json]`
+    assert "[--root MODEL [MODEL ...] --leaf MODEL [MODEL ...]] [--panel-oracle-k K] [--json]`" in cli_spec
     for message in USAGE_ERRORS.values():
         assert f"`{message}`" in cli_spec
     assert ("the table in `model-routing evaluate` (row DEL1f, which v1.679 adds in 12.4); "

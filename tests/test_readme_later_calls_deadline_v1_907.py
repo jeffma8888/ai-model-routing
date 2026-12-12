@@ -226,7 +226,7 @@ def test_the_changelog_holds_v1_907_before_v1_908_and_its_clause_comes_second():
     # named test_the_changelog_ends_with_v1_907_and_the_status_line_leads_with_it until v1.908 (row DEADLINE10),
     # whose line follows it and whose clause leads
     changelog = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")
-    last = changelog[-5]
+    last = changelog[-6]
     assert last.startswith("- v1.907 (2026-12-11): docs and tests (5.2, row DOC84). README's sentence on a whole-call "
                            "`deadline_s` in `## Running it in production` says that once the deadline has passed "
                            "`.call` sheds a shadow given no `shadow_runner` (7 v1.904)")
@@ -236,15 +236,15 @@ def test_the_changelog_holds_v1_907_before_v1_908_and_its_clause_comes_second():
     assert last.endswith(" No package module, README transcript or evidence file changes.")
     assert "bytes" not in last and last.isascii() and _bytes(last) <= 600 and not any(d in last for d in NO_DASH)
     assert sum(line.startswith("- v1.907 ") for line in changelog) == 1
-    assert changelog[-6].startswith("- v1.906 (2026-12-11): ")
-    assert changelog[-4].startswith("- v1.908 (2026-12-11): ")  # from v1.908 (row DEADLINE10)
-    assert changelog[-3].startswith("- v1.909 (2026-12-11): ")  # from v1.909 (row DOC89)
+    assert changelog[-7].startswith("- v1.906 (2026-12-11): ")
+    assert changelog[-5].startswith("- v1.908 (2026-12-11): ")  # from v1.908 (row DEADLINE10)
+    assert changelog[-4].startswith("- v1.909 (2026-12-11): ")  # from v1.909 (row DOC89)
     status = _design().split("\n")[2]
-    assert status.startswith("Status: v1.911, 2026-12-11 (v1.911, ")  # from v1.911 (row DOC90), whose clause leads
+    assert status.startswith("Status: v1.912, 2026-12-11 (v1.912, ")  # from v1.911 (row DOC90), whose clause leads
     assert status.count("(row DEADLINE10); v1.907, docs and tests: README's production deadline sentence names "
                         "the shed shadow and the strong leg and procedure model call not made once no time is left "
                         "(row DOC84); earlier versions are in CHANGELOG.md)") == 1  # last from v1.911 (row DOC90)
     assert "; v1.906, " not in status and "(row VAL2)" not in status  # from v1.911 (row DOC90)
     assert "; v1.903, " not in status and "(row DOC49)" not in status  # from v1.908 (row DEADLINE10)
     assert status.count("; v1.") == 4 and "(row DOC83)" not in status and status.isascii()
-    assert status.endswith("no time is left (row DOC84); earlier versions are in CHANGELOG.md)")
+    assert status.endswith("time left through `handle.time_left_s()` (row DEADLINE10); earlier versions are in CHANGELOG.md)")
