@@ -73,7 +73,8 @@ def test_the_keyword_follows_registry_and_is_off_by_default():
     # named test_the_keyword_is_the_last_and_off_by_default until v1.892 (row DEADLINE2), which adds
     # `deadline_cut` after it, tests/test_report_deadline_cut.py
     params = inspect.signature(report).parameters
-    assert list(params)[-6:-1] == ["cache", "shadow", "anomalies", "registry", "rate_limited"]
+    # from v1.923 (row DEL1ia) `sides` follows `deadline_cut`, tests/test_report_sides.py
+    assert list(params)[-7:-2] == ["cache", "shadow", "anomalies", "registry", "rate_limited"]
     assert params["rate_limited"].default is False
 
 
@@ -414,12 +415,12 @@ def test_the_changelog_holds_v1_815_and_its_clause_left_the_status_line():
     # one further from the end from v1.841 (row T109), whose CHANGELOG line ends the file
     # one further from the end from v1.842 (row CI40), whose CHANGELOG line ends the file
     # one further from the end from v1.843 (row T110), whose CHANGELOG line ends the file
-    line = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")[-108]
+    line = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")[-109]
     assert line.startswith("- v1.815 (2026-12-05): spec, code and tests (7, 8.3, 10, row BUDGET4, part BUDGET4c, "
                            "which closes it). ")
     assert "`rate_limited_calls`" in line and line.isascii() and len(line.encode("utf-8")) <= 600
     status = DESIGN.read_text(encoding="utf-8").split("\n")[2]
-    assert status.startswith("Status: v1.922, 2026-12-12 (v1.922, ")
+    assert status.startswith("Status: v1.923, 2026-12-12 (v1.923, ")
     assert "; v1.815, " not in status and "(row BUDGET4c)" not in status  # from v1.820 (row DOC67)
     assert status.count("; v1.") == 4 and "; v1.810, " not in status
-    assert status.endswith("(row DOC94); earlier versions are in CHANGELOG.md)")
+    assert status.endswith("(row DOC91); earlier versions are in CHANGELOG.md)")

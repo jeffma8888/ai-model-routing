@@ -71,7 +71,8 @@ def zeros(group):
 
 def test_the_keyword_is_the_last_and_off_by_default():
     params = inspect.signature(report).parameters
-    assert list(params)[-6:] == ["cache", "shadow", "anomalies", "registry", "rate_limited", "deadline_cut"]
+    # from v1.923 (row DEL1ia) `sides` follows `deadline_cut`, tests/test_report_sides.py
+    assert list(params)[-7:-1] == ["cache", "shadow", "anomalies", "registry", "rate_limited", "deadline_cut"]
     assert params["deadline_cut"].default is False
 
 
@@ -306,15 +307,19 @@ def test_the_cli_report_prints_v1_891_s_bytes_on_a_log_with_a_deadline_record_th
 
 # --- the docs ------------------------------------------------------------------------------------------------------
 
-def test_8_3_ends_with_the_v1_892_bullet_and_states_the_count_and_checks():
+def test_8_3_holds_the_v1_892_bullet_before_v1_923_s_and_states_the_count_and_checks():
+    # named test_8_3_ends_with_the_v1_892_bullet_and_states_the_count_and_checks until v1.923 (row DEL1ia), whose
+    # bullet follows this one's sub-bullets
     design = DESIGN.read_text(encoding="utf-8")
     eight3 = design[design.index("### 8.3 "):design.index("## 9. ")]
     lines = eight3.rstrip("\n").split("\n")
     [head] = [line for line in lines if line.startswith(BULLET_83)]
     assert design.count(BULLET_83) == 1
     assert lines[lines.index(head) - 1].startswith("  - Not in this version: a count per model refused, ")
-    body = "\n".join(lines[lines.index(head):])
-    assert all(line.startswith("  - ") for line in lines[lines.index(head) + 1:])
+    after = lines.index(head) + 1
+    end = next(i for i in range(after, len(lines)) if lines[i].startswith("- v1.923 `report("))  # from v1.923
+    body = "\n".join(lines[lines.index(head):end])
+    assert all(line.startswith("  - ") for line in lines[after:end])
     for clause in ("With `deadline_cut=False`, the default, every row is v1.891's, key for key",
                    "each row gains one key, `deadline_cut_calls`, after v1.569's four, v1.590's three, v1.611's "
                    "three, v1.693's one and v1.815's one when they are asked for and before v1.729's three, which "
@@ -367,12 +372,12 @@ def test_the_changelog_holds_v1_892_before_v1_893_and_its_clause_left_the_status
     # named test_the_changelog_ends_with_v1_892_and_the_status_line_leads_with_it until v1.893 (row DEADLINE3),
     # whose line follows it and whose clause leads
     changelog = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")
-    last = changelog[-31]  # from v1.897 (row DOC81)
-    assert changelog[-30].startswith("- v1.893 (2026-12-10): ")  # from v1.893 (row DEADLINE3)
-    assert changelog[-29].startswith("- v1.894 (2026-12-10): ")  # from v1.894 (row DEADLINE4)
-    assert changelog[-28].startswith("- v1.895 (2026-12-10): ")  # from v1.895 (row DOC80)
-    assert changelog[-27].startswith("- v1.896 (2026-12-10): ")  # from v1.896 (row DEADLINE5)
-    assert changelog[-26].startswith("- v1.897 (2026-12-10): ")  # from v1.897 (row DOC81)
+    last = changelog[-32]  # from v1.897 (row DOC81)
+    assert changelog[-31].startswith("- v1.893 (2026-12-10): ")  # from v1.893 (row DEADLINE3)
+    assert changelog[-30].startswith("- v1.894 (2026-12-10): ")  # from v1.894 (row DEADLINE4)
+    assert changelog[-29].startswith("- v1.895 (2026-12-10): ")  # from v1.895 (row DOC80)
+    assert changelog[-28].startswith("- v1.896 (2026-12-10): ")  # from v1.896 (row DEADLINE5)
+    assert changelog[-27].startswith("- v1.897 (2026-12-10): ")  # from v1.897 (row DOC81)
     assert last.startswith("- v1.892 (2026-12-10): spec, code and tests (7, 8.1, 8.3, row DEADLINE2). "
                            "`report(..., deadline_cut=True)` gives each row `deadline_cut_calls`, the distinct calls "
                            "among its deadline records (8.1 v1.878)")
@@ -381,10 +386,10 @@ def test_the_changelog_holds_v1_892_before_v1_893_and_its_clause_left_the_status
                          "decision, record, README transcript and evidence file.")
     assert last.isascii() and len(last.encode("utf-8")) <= 600 and not any(d in last for d in NO_DASH)
     assert sum(line.startswith("- v1.892 ") for line in changelog) == 1
-    assert changelog[-32].startswith("- v1.891 (2026-12-10): ")
+    assert changelog[-33].startswith("- v1.891 (2026-12-10): ")
     status = DESIGN.read_text(encoding="utf-8").split("\n")[2]
     # from v1.897 (row DOC81), whose clause leads the line and pushed this one off, so v1.893's ends it
-    assert status.startswith("Status: v1.922, 2026-12-12 (v1.922, ")
+    assert status.startswith("Status: v1.923, 2026-12-12 (v1.923, ")
     assert "; v1.892, " not in status and "(row DEADLINE2)" not in status
     assert status.count("; v1.") == 4 and status.isascii()
-    assert status.endswith("match's own old wording (row DOC94); earlier versions are in CHANGELOG.md)")  # from v1.912 (row ENSEMBLE1b)
+    assert status.endswith("per bar, linking RESULTS.md (row DOC91); earlier versions are in CHANGELOG.md)")  # from v1.912 (row ENSEMBLE1b)

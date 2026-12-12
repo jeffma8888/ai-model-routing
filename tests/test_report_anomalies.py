@@ -56,7 +56,8 @@ def test_the_keyword_follows_shadow_and_is_off_by_default():
     # v1.729 (row PRICE1b) adds `registry` after it, tests/test_report_current_prices.py, v1.815 (row
     # BUDGET4c) `rate_limited`, tests/test_report_rate_limited.py, and v1.892 (row DEADLINE2) `deadline_cut`,
     # tests/test_report_deadline_cut.py
-    assert list(params)[-6:] == ["cache", "shadow", "anomalies", "registry", "rate_limited", "deadline_cut"]
+    # from v1.923 (row DEL1ia) `sides` follows `deadline_cut`, tests/test_report_sides.py
+    assert list(params)[-7:-1] == ["cache", "shadow", "anomalies", "registry", "rate_limited", "deadline_cut"]
     assert params["anomalies"].default is False
 
 

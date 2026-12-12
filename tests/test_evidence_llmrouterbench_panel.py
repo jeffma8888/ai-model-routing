@@ -335,14 +335,14 @@ def test_design_12_4_ends_with_v1_920_s_bullet():
 
 def test_the_changelog_holds_v1_920_and_its_clause_comes_second_in_the_status_line():
     # named test_the_changelog_ends_with_v1_920_and_the_status_line_leads_with_it until v1.921 (row ENSEMBLE4b)
-    last = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")[-3]
+    last = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")[-4]
     assert last == _changelog_line("v1.920")
     assert last.startswith("- v1.920 (2026-12-12): spec, code, docs and tests (12.4, row ENSEMBLE4a, SCOUT iter 850). ")
     assert last.endswith(" No package module, README transcript or other results file changes, and its `evidence` "
                          "workflow line is row ENSEMBLE4b.")
     assert last.isascii() and len(last.encode("utf-8")) <= 600
     status = next(line for line in DESIGN.read_text(encoding="utf-8").split("\n") if line.startswith("Status: "))
-    assert status.startswith("Status: v1.922, 2026-12-12 (v1.922, ")
+    assert status.startswith("Status: v1.923, 2026-12-12 (v1.923, ")
     assert status.count(" (row ENSEMBLE4b); v1.920, spec, code, docs and tests: `evidence/llmrouterbench/panel.py` "
                         "writes LLMRouterBench's panel bound to `panel.json`, whose `--table` prints the blocks "
                         "RESULTS.md quotes (row ENSEMBLE4a); v1.919, ") == 1
