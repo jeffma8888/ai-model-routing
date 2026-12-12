@@ -222,9 +222,11 @@ def test_design_5_2_states_v1_907_after_v1_902_and_restates_the_room():
         assert bullet.count(phrase) == 1, phrase
 
 
-def test_the_changelog_ends_with_v1_907_and_the_status_line_leads_with_it():
+def test_the_changelog_holds_v1_907_before_v1_908_and_its_clause_comes_second():
+    # named test_the_changelog_ends_with_v1_907_and_the_status_line_leads_with_it until v1.908 (row DEADLINE10),
+    # whose line follows it and whose clause leads
     changelog = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")
-    last = changelog[-1]
+    last = changelog[-2]
     assert last.startswith("- v1.907 (2026-12-11): docs and tests (5.2, row DOC84). README's sentence on a whole-call "
                            "`deadline_s` in `## Running it in production` says that once the deadline has passed "
                            "`.call` sheds a shadow given no `shadow_runner` (7 v1.904)")
@@ -234,10 +236,13 @@ def test_the_changelog_ends_with_v1_907_and_the_status_line_leads_with_it():
     assert last.endswith(" No package module, README transcript or evidence file changes.")
     assert "bytes" not in last and last.isascii() and _bytes(last) <= 600 and not any(d in last for d in NO_DASH)
     assert sum(line.startswith("- v1.907 ") for line in changelog) == 1
-    assert changelog[-2].startswith("- v1.906 (2026-12-11): ")
+    assert changelog[-3].startswith("- v1.906 (2026-12-11): ")
+    assert changelog[-1].startswith("- v1.908 (2026-12-11): ")  # from v1.908 (row DEADLINE10)
     status = _design().split("\n")[2]
-    assert status.startswith("Status: v1.907, 2026-12-11 (v1.907, docs and tests: README's production deadline "
-                             "sentence names the shed shadow and the strong leg and procedure model call not made once "
-                             "no time is left (row DOC84); v1.906, ")
+    assert status.startswith("Status: v1.908, 2026-12-11 (v1.908, ")  # from v1.908 (row DEADLINE10), whose clause leads
+    assert status.count("(row DEADLINE10); v1.907, docs and tests: README's production deadline sentence names "
+                        "the shed shadow and the strong leg and procedure model call not made once no time is left "
+                        "(row DOC84); v1.906, ") == 1
+    assert "; v1.903, " not in status and "(row DOC49)" not in status  # from v1.908 (row DEADLINE10)
     assert status.count("; v1.") == 4 and "(row DOC83)" not in status and status.isascii()
-    assert status.endswith("so 12.3 has room (row DOC49); earlier versions are in CHANGELOG.md)")
+    assert status.endswith("it the time left (row DEADLINE8); earlier versions are in CHANGELOG.md)")

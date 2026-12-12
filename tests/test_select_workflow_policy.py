@@ -216,7 +216,7 @@ def test_the_spec_changelog_and_readme_state_v1_739():
     design = DESIGN.read_text(encoding="utf-8")
     # from v1.740 (row CHAIN3b) the v1.739 clause came second, after v1.740's; from v1.741 (row CHAIN3c) third;
     # from v1.742 (row CHAIN5) fourth
-    assert design.splitlines()[2].startswith("Status: v1.907, 2026-12-11 (v1.907, ")  # the newest version leads (each version moves this pin)
+    assert design.splitlines()[2].startswith("Status: v1.908, 2026-12-11 (v1.908, ")  # the newest version leads (each version moves this pin)
     # from v1.744 (row CHAIN4c) the v1.739 clause has left the line, so it is in CHANGELOG.md alone
     assert "; v1.739, " not in design.splitlines()[2] and "(row CHAIN3a)" not in design.splitlines()[2]
     assert "\n- v1.739 a tenant's rules on a combination (row CHAIN3a, the library part of row CHAIN3): " in design
@@ -245,7 +245,7 @@ def test_the_spec_changelog_and_readme_state_v1_739():
     # one further from the end from v1.841 (row T109), whose CHANGELOG line ends the file
     # one further from the end from v1.842 (row CI40), whose CHANGELOG line ends the file
     # one further from the end from v1.843 (row T110), whose CHANGELOG line ends the file
-    assert CHANGELOG.read_text(encoding="utf-8").splitlines()[-169].startswith(  # v1.740 to v1.820 follow (row DOC67), to v1.907 (row DOC84)
+    assert CHANGELOG.read_text(encoding="utf-8").splitlines()[-170].startswith(  # v1.740 to v1.820 follow (row DOC67), to v1.908 (row DEADLINE10)
         "- v1.739 (2026-11-30): spec, code and tests (4.8, row CHAIN3a). `Router.select_workflow` takes "
         "keyword-only `policy` and `exclude_models`")
     readme = README.read_text(encoding="utf-8")
