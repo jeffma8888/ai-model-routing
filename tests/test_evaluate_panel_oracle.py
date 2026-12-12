@@ -32,12 +32,14 @@ STRATEGIES = ["panel_oracle", "routed", "oracle", "best_on_calibration"]
 ROW_KEYS = ["bar", "flavor", "k", "cells", "members", "success", "cost_per_item_usd", "real_panel", "race"]
 
 
-def _right(task, model, i, odd_like_even=False):
+def _right(task, model, i, refusals=False):
     if model == "v/refuse":
         return False
     if task == "hard":
         return model == "v/top" and i % 4 != 3
-    if model == "v/even" or (model == "v/odd" and odd_like_even):
+    if refusals and model == "v/odd" and i % 3 == 0:
+        return False  # a refusal or a content-filter block: a row with `correct` false at its billed cost
+    if model == "v/even":
         return i % 2 == 0
     if model == "v/odd":
         return i % 2 == 1
@@ -46,14 +48,18 @@ def _right(task, model, i, odd_like_even=False):
     return i % 10 != 0
 
 
-def _rows(cascade=False, odd_like_even=False):
+def _rows(cascade=False, refusals=False, costs=None, varying=False):
+    """``costs`` overrides COST per model; with ``varying`` v/even costs 0.0006 to 0.0010 by item, so a panel charged
+    at its mean calibration cost times the held-out items is a different number, not a last-digit one."""
+    price = dict(COST, **(costs or {}))
     rows = []
     for task, n in (("qa", 60), ("hard", 40)):
         for i in range(n):
             item = f"{task[0]}{i:02d}"
             for m in SINGLES:
+                cost = 0.0006 + 0.0001 * (i % 5) if varying and m == "v/even" else price[m]
                 rows.append({"task": task, "item": item, "model": m,
-                             "correct": _right(task, m, i, odd_like_even), "cost_usd": COST[m]})
+                             "correct": _right(task, m, i, refusals), "cost_usd": cost})
             if cascade:
                 cheap = _right(task, "v/even", i)
                 rows.append({"task": task, "item": item, "model": "v/even>v/top@check", "escalated": not cheap,
@@ -88,7 +94,7 @@ def _panel(outcomes, task, seed, bar, k, min_samples, confidence=0.95):
     return passing[:k] if len(passing) >= k else None
 
 
-def _expected(outcomes, result, k, min_samples=5):
+def _expected(outcomes, result, k, min_samples=5, confidence=0.95):
     """Each (bar, flavor) row by 12.3 v1.910, each strategy's counts and costs summed from the outcomes."""
     table = _table(outcomes)
     rows = []
@@ -99,7 +105,7 @@ def _expected(outcomes, result, k, min_samples=5):
             cost = {s: [] for s in STRATEGIES}
             members, n, items = {}, 0, 0
             for c in cells:
-                panel = _panel(outcomes, c["task"], c["seed"], bar, k, min_samples)
+                panel = _panel(outcomes, c["task"], c["seed"], bar, k, min_samples, confidence)
                 if panel is None:
                     continue
                 n += 1
@@ -136,7 +142,9 @@ def test_without_the_option_the_dict_is_v1_909s():
     cascade = evaluate(_outcomes(cascade=True), **RUN, cost_per_correct=True)
     assert decision_sha256(cascade) == DIGEST_CASCADE
     assert evaluate(_outcomes(), **RUN, panel_oracle_k=None) == result
-    assert all("panel_oracle" not in c for c in result["cells"])
+    # given the keyword, every other key, its order and every cell are the run's without it (review iter-846 should-fix 3)
+    given = evaluate(_outcomes(), **RUN, panel_oracle_k=2)
+    assert list(given)[:-1] == list(result) and {k: v for k, v in given.items() if k != "panel_oracle"} == result
 
 
 def test_the_rows_are_the_ones_the_rule_gives():
@@ -158,7 +166,11 @@ def test_the_rows_are_the_ones_the_rule_gives():
     held = sum(len(split_items(_items(outcomes, "qa"), s)[1]) for s in range(4))
     assert low["cost_per_item_usd"]["panel_oracle"] == fsum([COST["v/even"] + COST["v/odd"]] * held) / held
     assert low["cost_per_item_usd"]["panel_oracle"] == pytest.approx(0.003, rel=1e-12)
-    # routed differs by flavor, the panel does not
+    # routed differs by flavor, the panel does not: v/even (cheapest passing) under cost_effective, right on the 58 even
+    # items of the 101 held out (23, 23, 25 and 30 by seed), and v/top (highest bound) under cost_blind, right on 91
+    assert [c["models"]["routed"] for c in result["cells"] if c["bar"] == 0.1 and c["task"] == "qa"] == \
+        ["v/even"] * 4 + ["v/top"] * 4
+    assert held == 101 and low["success"]["routed"] == 58 / 101 and rows[1]["success"]["routed"] == 91 / 101
     assert rows[0]["members"] == rows[1]["members"] and rows[0]["success"]["panel_oracle"] == \
         rows[1]["success"]["panel_oracle"]
     # at 0.99 no model passes: no cell has a panel, so every value is None
@@ -182,21 +194,28 @@ def test_a_panel_needs_k_passing_models():
     # five models, but v/refuse never passes, so a panel of five never forms
     result = evaluate(_outcomes(), **RUN, panel_oracle_k=5)
     assert [r["cells"] for r in result["panel_oracle"]] == [0, 0, 0, 0]
+    # min_samples 35: the qa seeds with 37, 37 and 35 calibration items have a panel, the one with 30 has none
+    outcomes = _outcomes()
+    result = evaluate(outcomes, bars=[0.1], seeds=range(4), min_samples=35, panel_oracle_k=2)
+    assert [r["cells"] for r in result["panel_oracle"]] == [3, 3]
+    assert result["panel_oracle"] == _expected(outcomes, result, 2, min_samples=35)
     # a min_samples above every calibration split leaves no model passing
     result = evaluate(_outcomes(), bars=[0.1], seeds=range(2), min_samples=1000, panel_oracle_k=2)
     assert [r["cells"] for r in result["panel_oracle"]] == [0, 0]
     assert all(set(r["success"].values()) == {None} for r in result["panel_oracle"])
 
 
-def test_a_refusal_is_a_failure_and_every_member_is_charged():
-    # v/odd right on the even items too: the panel of v/even and v/odd misses every odd item, both charged
-    outcomes = _outcomes(odd_like_even=True)
+def test_a_member_s_refusal_is_a_failure_and_still_charged():
+    # v/odd refuses every odd item k with k % 3 == 0 (a row with `correct` false at its billed cost), so the panel of
+    # v/even and v/odd misses exactly the held-out items 3, 9, 15, ... (k % 6 == 3), both members charged for them
+    outcomes = _outcomes(refusals=True)
     result = evaluate(outcomes, **RUN, panel_oracle_k=2)
     low = result["panel_oracle"][0]
     assert low["members"] == {"v/even": 4, "v/odd": 4}
     held = [split_items(_items(outcomes, "qa"), s)[1] for s in range(4)]
-    even = sum(int(i[1:]) % 2 == 0 for h in held for i in h)
-    assert low["success"]["panel_oracle"] == even / sum(len(h) for h in held)
+    missed = sum(int(i[1:]) % 6 == 3 for h in held for i in h)
+    total = sum(len(h) for h in held)
+    assert 0 < missed and low["success"]["panel_oracle"] == (total - missed) / total
     assert low["cost_per_item_usd"]["panel_oracle"] == pytest.approx(0.003, rel=1e-12)
     assert result["panel_oracle"] == _expected(outcomes, result, 2)
 
@@ -209,6 +228,45 @@ def test_a_cascade_is_never_a_member_nor_counted_in_the_bound_on_k():
     with pytest.raises(ValueError, match=r"^panel_oracle_k 6 is more than the 5 models that are no cascade"):
         evaluate(outcomes, **RUN, panel_oracle_k=6)
     assert evaluate(outcomes, **RUN, panel_oracle_k=5)["panel_oracle"][0]["cells"] == 0
+
+
+def test_a_tie_in_mean_cost_goes_to_the_lower_id():
+    # v/mid and v/odd both cost 0.002: the second place of a panel of two goes to v/mid, the lower ID
+    outcomes = _outcomes(costs={"v/mid": 0.002})
+    result = evaluate(outcomes, **RUN, panel_oracle_k=2)
+    assert result["panel_oracle"][0]["members"] == {"v/even": 4, "v/mid": 4}
+    assert result["panel_oracle"] == _expected(outcomes, result, 2)
+
+
+def test_the_panel_reads_the_run_s_confidence():
+    # at bar 0.4 v/even and v/odd (right on half the qa items) pass in more seeds at a confidence of 0.5 than at 0.95,
+    # each seed's calibration count deciding, so the panels differ; both are rebuilt by the rule at their confidence
+    outcomes = _outcomes()
+    run = {"bars": [0.4], "seeds": range(4), "min_samples": 5}
+    strict = evaluate(outcomes, **run, panel_oracle_k=2)
+    loose = evaluate(outcomes, **run, confidence=0.5, panel_oracle_k=2)
+    assert strict["panel_oracle"] == _expected(outcomes, strict, 2)
+    assert loose["panel_oracle"] == _expected(outcomes, loose, 2, confidence=0.5)
+    assert strict["panel_oracle"][0]["members"] == {"v/mid": 4, "v/odd": 2, "v/top": 2}
+    assert loose["panel_oracle"][0]["members"] == {"v/even": 2, "v/mid": 2, "v/odd": 4}
+
+
+def test_every_member_is_charged_its_own_held_out_item_costs():
+    outcomes = _outcomes(varying=True)
+    table = _table(outcomes)
+    result = evaluate(outcomes, **RUN, panel_oracle_k=2)
+    low = result["panel_oracle"][0]
+    assert low["members"] == {"v/even": 4, "v/odd": 4}
+    assert result["panel_oracle"] == _expected(outcomes, result, 2)
+    held = [split_items(_items(outcomes, "qa"), s)[1] for s in range(4)]
+    # one fsum per cell over its items and members, then one over the cells (12.3 v1.910)
+    spend = fsum(fsum(table["qa", i, m].cost_usd for i in h for m in ("v/even", "v/odd")) for h in held)
+    assert low["cost_per_item_usd"]["panel_oracle"] == spend / sum(len(h) for h in held)
+    # charged at each seed's mean calibration cost instead, the figure differs by more than a rounding
+    cal = [split_items(_items(outcomes, "qa"), s)[0] for s in range(4)]
+    at_mean = fsum((fsum(table["qa", i, "v/even"].cost_usd for i in c) / len(c) + COST["v/odd"]) * len(h)
+                   for c, h in zip(cal, held)) / sum(len(h) for h in held)
+    assert abs(at_mean - low["cost_per_item_usd"]["panel_oracle"]) > 1e-7
 
 
 @pytest.mark.parametrize("bad", [True, False, 1, 0, -2, 2.0, 2.5, "2", [2]])

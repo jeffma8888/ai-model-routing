@@ -243,8 +243,8 @@ def evaluate(outcomes, bars, seeds=range(10), flavors=("cost_effective", "cost_b
                                  f"the matrix")
     singles = [m for m in models if not _is_cascade(m)]
     if panel_oracle_k is not None and panel_oracle_k > len(singles):
-        raise ValueError(f"panel_oracle_k {panel_oracle_k} is more than the {len(singles)} models that are "
-                         f"no cascade")
+        raise ValueError(f"panel_oracle_k {panel_oracle_k} is more than the {len(singles)} models "
+                         f"that are no cascade")
     if pair_ids is not None:
         model_set = set(models)
         pair_ids = [p for p in pair_ids if p[0] in model_set]
