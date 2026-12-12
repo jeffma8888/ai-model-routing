@@ -279,10 +279,11 @@ def test_the_changelog_holds_v1_904_before_v1_905_and_its_clause_comes_second():
     # named test_the_changelog_ends_with_v1_904_and_the_status_line_leads_with_it until v1.905 (row DEADLINE9),
     # whose line follows it and whose clause leads
     last = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")
-    assert last[-4].startswith("- v1.903 (2026-12-11): ")  # from v1.906 (row VAL2), one further
-    line = last[-3]
-    assert last[-2].startswith("- v1.905 (2026-12-11): ")  # from v1.905 (row DEADLINE9)
-    assert last[-1].startswith("- v1.906 (2026-12-11): ")  # from v1.906 (row VAL2)
+    assert last[-5].startswith("- v1.903 (2026-12-11): ")  # from v1.907 (row DOC84), one further
+    line = last[-4]
+    assert last[-3].startswith("- v1.905 (2026-12-11): ")  # from v1.905 (row DEADLINE9)
+    assert last[-2].startswith("- v1.906 (2026-12-11): ")  # from v1.906 (row VAL2)
+    assert last[-1].startswith("- v1.907 (2026-12-11): ")  # from v1.907 (row DOC84)
     assert line.startswith("- v1.904 (2026-12-11): spec, code and tests (7, row DEADLINE8). ")
     for words in ("a shadowed `.call` reads the clock once after its routed call returned",
                   "with no time left its shadow is shed before any health read, reservation, hold or provider call",
@@ -292,10 +293,10 @@ def test_the_changelog_holds_v1_904_before_v1_905_and_its_clause_comes_second():
     assert line.isascii() and len(line.encode("utf-8")) <= 600 and not any(d in line for d in NO_DASH)
     assert sum(x.startswith("- v1.904 ") for x in last) == 1
     status = DESIGN.read_text(encoding="utf-8").split("\n")[2]
-    assert status.startswith("Status: v1.906, 2026-12-11 (v1.906, ")  # from v1.906 (row VAL2), whose clause leads
+    assert status.startswith("Status: v1.907, 2026-12-11 (v1.907, ")  # from v1.907 (row DOC84), whose clause leads
     assert status.count("(row VAL2); v1.905, spec, code and tests: ") == 1  # v1.905's second, v1.904's third
     assert status.count("(row DEADLINE9); v1.904, spec, code and tests: with a deadline, `.call` sheds an inline "
                         "shadow once no time is left and passes it the time left (row DEADLINE8); v1.903, ") == 1
-    assert status.endswith("given a `harness` (row DOC83); earlier versions are in CHANGELOG.md)")
+    assert status.endswith("12.3 has room (row DOC49); earlier versions are in CHANGELOG.md)")
     assert status.count("; v1.") == 4 and "(row DEADLINE6)" not in status
     assert "; v1.900, " not in status and "(row DEADLINE6b)" not in status  # from v1.905 (row DEADLINE9)

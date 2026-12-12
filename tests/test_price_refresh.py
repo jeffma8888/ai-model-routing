@@ -13,7 +13,7 @@ from datetime import date
 from pathlib import Path
 
 from pinned_registry import PINNED_MODELS
-from test_readme_trim import GROWN_V1_898, GROWN_V1_902  # v1.898 (row DOC82)
+from test_readme_trim import GROWN_V1_898, GROWN_V1_902, GROWN_V1_907  # v1.898 (row DOC82)
 from test_readme_trim import GROWN_V1_820  # v1.820 (row DOC67)
 from test_readme_trim import ADDED_V1_824  # v1.824 (row E28b)
 from test_readme_trim import GROWN_V1_832  # v1.832 (row E28d)
@@ -212,7 +212,7 @@ def test_the_changelog_line_and_the_status_line_state_v1_773():
     # from v1.774 (row PRICE2a) its clause was second, right after v1.774's, and from v1.777 (row P3d) it ended the
     # line; from v1.778 (row BATCH1i) the Status line keeps five versions and drops it, which CHANGELOG.md keeps
     assert "; v1.773, " not in status
-    assert status.count("(row DOC83); earlier versions are in CHANGELOG.md)") == 1 and status.isascii()  # (row T122) until v1.865
+    assert status.count("(row DOC49); earlier versions are in CHANGELOG.md)") == 1 and status.isascii()  # (row T122) until v1.865
     # (row DOC75), then (row E29c) until v1.866 (row T125)
     assert len(status.encode("utf-8")) <= 6_000
 
@@ -243,6 +243,7 @@ def test_the_readme_less_v1_773_is_v1_772s_byte_for_byte():
     # v1.888 (row T131): GROWN_V1_888, its deadline sentence's started entries running on (tests/test_readme_deadline_runs_on_v1_888.py)
     # v1.898 (row DOC82): GROWN_V1_898, its deadline sentence naming `.call_delegated` and the two clauses it drops for room (tests/test_readme_delegated_deadline_v1_898.py)
     # v1.902 (row DOC83): GROWN_V1_902, its deadline sentence naming `.call_pair` and a pair harness's time left (tests/test_readme_pair_deadline_v1_902.py)
+    # v1.907 (row DOC84): GROWN_V1_907, its deadline sentence naming the shed shadow and the strong leg and procedure call not made, and the two clauses it drops for room (tests/test_readme_later_calls_deadline_v1_907.py)
     # v1.889 (row DOC79): ADDED_V1_889, its bullet on the adapter's redaction (tests/test_readme_redaction_v1_889.py)
     # v1.897 (row DOC81): ADDED_V1_897, its paragraph on the run's deadline (tests/test_readme_workflow_deadline_v1_897.py)
-    assert len(old.encode("utf-8")) - len(text.encode("utf-8")) == CUT_V1_773 - ADDED_V1_774 - ADDED_V1_776 - ADDED_V1_781 - ADDED_V1_782 - ADDED_V1_783 - ADDED_V1_804 - GROWN_V1_820 - ADDED_V1_850 - GROWN_V1_851 - GROWN_V1_852 - GROWN_V1_869 - ADDED_V1_870 - ADDED_V1_872 - GROWN_V1_875 - ADDED_V1_885 - GROWN_V1_886 - GROWN_V1_887 - GROWN_V1_888 - GROWN_V1_898 - GROWN_V1_902 - ADDED_V1_889 - ADDED_V1_897 - ADDED_V1_807 - ADDED_V1_824 - GROWN_V1_832 and CUT_V1_773 == 163
+    assert len(old.encode("utf-8")) - len(text.encode("utf-8")) == CUT_V1_773 - ADDED_V1_774 - ADDED_V1_776 - ADDED_V1_781 - ADDED_V1_782 - ADDED_V1_783 - ADDED_V1_804 - GROWN_V1_820 - ADDED_V1_850 - GROWN_V1_851 - GROWN_V1_852 - GROWN_V1_869 - ADDED_V1_870 - ADDED_V1_872 - GROWN_V1_875 - ADDED_V1_885 - GROWN_V1_886 - GROWN_V1_887 - GROWN_V1_888 - GROWN_V1_898 - GROWN_V1_902 - GROWN_V1_907 - ADDED_V1_889 - ADDED_V1_897 - ADDED_V1_807 - ADDED_V1_824 - GROWN_V1_832 and CUT_V1_773 == 163

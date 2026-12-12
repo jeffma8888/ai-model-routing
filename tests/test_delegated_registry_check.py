@@ -258,10 +258,13 @@ def test_design_7_v1_574_v1_684_and_v1_905_point_to_v1_906():
         assert seven.count(words) == 1, words
 
 
-def test_the_changelog_ends_with_v1_906_and_the_status_line_leads_with_it():
+def test_the_changelog_holds_v1_906_before_v1_907_and_its_clause_comes_second():
+    # named test_the_changelog_ends_with_v1_906_and_the_status_line_leads_with_it until v1.907 (row DOC84),
+    # whose line follows it and whose clause leads
     last = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")
-    assert last[-2].startswith("- v1.905 (2026-12-11): ")
-    line = last[-1]
+    assert last[-3].startswith("- v1.905 (2026-12-11): ")
+    line = last[-2]
+    assert last[-1].startswith("- v1.907 (2026-12-11): ")  # from v1.907 (row DOC84)
     assert line.startswith("- v1.906 (2026-12-11): spec, code and tests (7, row VAL2). `.call_delegated` given no "
                            "`harness` checks each entry of its decision's route against the registry")
     assert line.count("raises `ValueError` before the `deadline_s` check, any clock read, ID, hold, reservation, "
@@ -270,7 +273,8 @@ def test_the_changelog_ends_with_v1_906_and_the_status_line_leads_with_it():
     assert line.isascii() and len(line.encode("utf-8")) <= 600 and not any(d in line for d in NO_DASH)
     assert sum(x.startswith("- v1.906 ") for x in last) == 1
     status = DESIGN.read_text(encoding="utf-8").split("\n")[2]
-    assert status.startswith("Status: v1.906, 2026-12-11 (v1.906, spec, code and tests: a hand-off given no `harness` "
-                             "refuses a route entry no registry holds before any call (row VAL2); v1.905, ")
-    assert status.endswith("given a `harness` (row DOC83); earlier versions are in CHANGELOG.md)")
+    assert status.startswith("Status: v1.907, 2026-12-11 (v1.907, ")  # from v1.907 (row DOC84), whose clause leads
+    assert status.count("(row DOC84); v1.906, spec, code and tests: a hand-off given no `harness` "
+                        "refuses a route entry no registry holds before any call (row VAL2); v1.905, ") == 1
+    assert status.endswith("12.3 has room (row DOC49); earlier versions are in CHANGELOG.md)")
     assert status.count("; v1.") == 4 and "(row DEADLINE7)" not in status and status.isascii()

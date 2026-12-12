@@ -30,7 +30,7 @@ from test_readme_trim import (COUNTED_V1_895, DEADLINE_V1_888, DEADLINE_V1_895, 
                               MONITOR_LEAD, OUTAGE_V1_886, README_SHA256_V1_888, README_SHA256_V1_894, SWAPS_V1_895,
                               without_v1_889, without_v1_895)
 from test_readme_trim import without_v1_897  # v1.897 (row DOC81)
-from test_readme_trim import GROWN_V1_898, GROWN_V1_902, without_v1_898  # v1.898 (row DOC82)
+from test_readme_trim import GROWN_V1_898, GROWN_V1_902, GROWN_V1_907, without_v1_898  # v1.898 (row DOC82)
 
 ROOT = Path(__file__).resolve().parents[1]
 README = ROOT / "README.md"
@@ -140,7 +140,7 @@ def test_the_section_holds_the_stated_room():
     assert GROWN_V1_895 == 0
     assert size(without_v1_895(text), PRODUCTION) == SECTION_V1_894
     # from v1.898 (row DOC82), whose swaps take GROWN_V1_898 (-33) off the section
-    assert size(text, PRODUCTION) - GROWN_V1_898 - GROWN_V1_902 == SECTION_V1_894 + GROWN_V1_895 == SECTION_V1_895 <= PRODUCTION_CAP
+    assert size(text, PRODUCTION) - GROWN_V1_898 - GROWN_V1_902 - GROWN_V1_907 == SECTION_V1_894 + GROWN_V1_895 == SECTION_V1_895 <= PRODUCTION_CAP
     assert PRODUCTION_CAP - SECTION_V1_895 == ROOM_V1_895
 
 
@@ -208,7 +208,8 @@ def test_design_5_2_states_v1_895_after_v1_888_and_restates_the_room():
     assert lines[at + 1].startswith("- v1.897 README workflow deadline (row DOC81; ")
     assert lines[at + 2].startswith("- v1.898 README hand-off deadline (row DOC82; ")  # from v1.898
     assert lines[at + 3].startswith("- v1.902 README pair deadline (row DOC83; ")  # from v1.902
-    assert lines[at + 4].startswith("- v1.668 self-consistency minimum (row JUDGE2b, ")
+    assert lines[at + 4].startswith("- v1.907 README later-call deadline (row DOC84; ")  # from v1.907
+    assert lines[at + 5].startswith("- v1.668 self-consistency minimum (row JUDGE2b, ")
     assert mine.startswith("- v1.895 README deadline count (row DOC80; 8.1 v1.658 and v1.878, 8.2 v1.656, 8.3 v1.892): "
                            "in the sentence v1.888 rewords, `with a deadline record under a monitor;` becomes `with a "
                            "deadline record under a monitor, which` and the call and key `report(..., "
@@ -230,11 +231,11 @@ def test_design_5_2_states_v1_895_after_v1_888_and_restates_the_room():
     design = _design()
     assert design.count("Room, as of v1.") == 1
     # from v1.898 (row DOC82) the sentence is v1.898's, its figures moved by GROWN_V1_898 (tests/test_readme_trim.py)
-    assert design.count(f"Room, as of v1.902: `## Running it in production` is {SECTION_V1_895 + GROWN_V1_898 + GROWN_V1_902:,} of "
-                        f"its {PRODUCTION_CAP:,}-byte cap (v1.629), {ROOM_V1_895 - GROWN_V1_898 - GROWN_V1_902:,} bytes of room, which "
+    assert design.count(f"Room, as of v1.907: `## Running it in production` is {SECTION_V1_895 + GROWN_V1_898 + GROWN_V1_902 + GROWN_V1_907:,} of "
+                        f"its {PRODUCTION_CAP:,}-byte cap (v1.629), {ROOM_V1_895 - GROWN_V1_898 - GROWN_V1_902 - GROWN_V1_907:,} bytes of room, which "
                         "the README words of later rows share.") == 1
     [b869] = [line for line in lines if line.startswith("- v1.869 ")]
-    assert b869.count("Room, as of v1.902: ") == 1
+    assert b869.count("Room, as of v1.907: ") == 1
 
 
 def test_the_changelog_holds_v1_895_before_v1_896_and_its_clause_left_the_status_line():
@@ -249,7 +250,7 @@ def test_the_changelog_holds_v1_895_before_v1_896_and_its_clause_left_the_status
     # named test_the_changelog_ends_with_v1_895_and_the_status_line_leads_with_it until v1.896 (row DEADLINE5),
     # whose line follows it and whose clause leads
     changelog = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")
-    last = changelog[-12]  # from v1.903 (row DOC49)
+    last = changelog[-13]  # from v1.903 (row DOC49)
     assert last.startswith("- v1.895 (2026-12-10): docs and tests (5.2, row DOC80). README's sentence on `.call`'s "
                            "whole-call `deadline_s` says the deadline record a cut call writes under a monitor is what "
                            "`report(..., deadline_cut=True)` counts as `deadline_cut_calls` (8.3 v1.892)")
@@ -259,22 +260,23 @@ def test_the_changelog_holds_v1_895_before_v1_896_and_its_clause_left_the_status
     assert "bytes" not in last and last.isascii() and len(last.encode("utf-8")) <= 600
     assert not any(d in last for d in NO_DASH)
     assert sum(line.startswith("- v1.895 ") for line in changelog) == 1
-    assert changelog[-13].startswith("- v1.894 (2026-12-10): ")
-    assert changelog[-11].startswith("- v1.896 (2026-12-10): ")  # from v1.896 (row DEADLINE5)
-    assert changelog[-10].startswith("- v1.897 (2026-12-10): ")  # from v1.897 (row DOC81)
-    assert changelog[-9].startswith("- v1.898 (2026-12-10): ")  # from v1.898 (row DOC82)
-    assert changelog[-8].startswith("- v1.899 (2026-12-10): ")  # from v1.899 (row DEADLINE6)
-    assert changelog[-7].startswith("- v1.900 (2026-12-10): ")  # from v1.900 (row DEADLINE6b)
-    assert changelog[-6].startswith("- v1.901 (2026-12-10): ")  # from v1.901 (row DEADLINE7)
-    assert changelog[-5].startswith("- v1.902 (2026-12-11): ")  # from v1.902 (row DOC83)
+    assert changelog[-14].startswith("- v1.894 (2026-12-10): ")
+    assert changelog[-12].startswith("- v1.896 (2026-12-10): ")  # from v1.896 (row DEADLINE5)
+    assert changelog[-11].startswith("- v1.897 (2026-12-10): ")  # from v1.897 (row DOC81)
+    assert changelog[-10].startswith("- v1.898 (2026-12-10): ")  # from v1.898 (row DOC82)
+    assert changelog[-9].startswith("- v1.899 (2026-12-10): ")  # from v1.899 (row DEADLINE6)
+    assert changelog[-8].startswith("- v1.900 (2026-12-10): ")  # from v1.900 (row DEADLINE6b)
+    assert changelog[-7].startswith("- v1.901 (2026-12-10): ")  # from v1.901 (row DEADLINE7)
+    assert changelog[-6].startswith("- v1.902 (2026-12-11): ")  # from v1.902 (row DOC83)
     status = _design().split("\n")[2]
-    assert status.startswith("Status: v1.906, 2026-12-11 (v1.906, ")  # from v1.906 (row VAL2), whose clause leads
-    assert status.count("(row VAL2); v1.905, spec, code and tests: ") == 1  # v1.905's second
-    assert status.count("(row DEADLINE9); v1.904, spec, code and tests: ") == 1  # v1.904's third
-    assert status.count("(row DEADLINE8); v1.903, docs and tests: ") == 1  # v1.903's fourth
-    assert status.count("(row DOC49); v1.902, docs and tests: ") == 1  # v1.902's fifth
+    assert status.startswith("Status: v1.907, 2026-12-11 (v1.907, ")  # from v1.907 (row DOC84), whose clause leads
+    assert status.count("(row DOC84); v1.906, spec, code and tests: ") == 1  # v1.906's second, from v1.907 (row DOC84)
+    assert status.count("(row VAL2); v1.905, spec, code and tests: ") == 1  # v1.905's third
+    assert status.count("(row DEADLINE9); v1.904, spec, code and tests: ") == 1  # v1.904's fourth
+    assert status.count("(row DEADLINE8); v1.903, docs and tests: ") == 1  # v1.903's fifth
+    assert "; v1.902, " not in status and "(row DOC83)" not in status  # from v1.907 (row DOC84)
     # v1.902's fifth and last, from v1.906 (row VAL2)
-    assert status.endswith("(row DOC83); earlier versions are in CHANGELOG.md)")
+    assert status.endswith("(row DOC49); earlier versions are in CHANGELOG.md)")
     assert "; v1.901, " not in status and "(row DEADLINE7)" not in status  # from v1.906 (row VAL2)
     assert "; v1.899, " not in status and "(row DEADLINE6)" not in status  # from v1.904 (row DEADLINE8)
     assert "; v1.900, " not in status and "(row DEADLINE6b)" not in status  # from v1.905 (row DEADLINE9)
@@ -283,4 +285,4 @@ def test_the_changelog_holds_v1_895_before_v1_896_and_its_clause_left_the_status
     assert "; v1.896, " not in status and "(row DEADLINE5)" not in status  # from v1.901 (row DEADLINE7)
     assert "; v1.895, " not in status and "(row DOC80)" not in status  # from v1.900 (row DEADLINE6b)
     assert status.count("; v1.") == 4 and status.isascii() and "(row DEADLINE3)" not in status  # from v1.898
-    assert status.endswith("given a `harness` (row DOC83); earlier versions are in CHANGELOG.md)")  # from v1.906 (row VAL2)
+    assert status.endswith("12.3 has room (row DOC49); earlier versions are in CHANGELOG.md)")  # from v1.907 (row DOC84)
