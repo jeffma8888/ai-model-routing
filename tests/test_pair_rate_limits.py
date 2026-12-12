@@ -370,7 +370,7 @@ def test_design_and_changelog_state_v1_799_and_the_status_line_no_longer_holds_i
                             f"`.call_pair`'s, a `.call_delegated` hand-off's or a `.call_workflow` step's attempt "
                             f"records once a `rate_limiter` has refused one of its entries | v1.792 |") == 1
     status = design.split("\n")[2]
-    assert status.startswith("Status: v1.909, 2026-12-11 (v1.909, ")  # the newest version leads
+    assert status.startswith("Status: v1.910, 2026-12-11 (v1.910, ")  # the newest version leads
     # v1.799's clause came second from v1.800 (row T89)
     assert status.count("(row T89); v1.799, spec, code and tests: under a `rate_limiter`, `.call_pair` and "
                         "`.call_delegated` given a `harness` run, ") == 0
@@ -378,11 +378,11 @@ def test_design_and_changelog_state_v1_799_and_the_status_line_no_longer_holds_i
     # BUDGET2d2), its CHANGELOG line staying, so v1.800's ended it
     assert "(row BUDGET2c3c); v1.798, " not in status
     assert "so no call method is refused under a limiter (row BUDGET2c3c)" not in status
-    assert status.endswith("(row DEADLINE9); earlier versions are in CHANGELOG.md)") and status.isascii()
+    assert status.endswith("(row VAL2); earlier versions are in CHANGELOG.md)") and status.isascii()
     assert "; v1.794, spec, code and tests: " not in status  # v1.794's clause left the line at v1.799
     changelog = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")
-    assert changelog[-111].startswith("- v1.799 (2026-12-04): spec, code and tests (7, 8.1, row BUDGET2c, part "
+    assert changelog[-112].startswith("- v1.799 (2026-12-04): spec, code and tests (7, 8.1, row BUDGET2c, part "
                                     "BUDGET2c3c). Under a `rate_limiter`, `.call_pair` and `.call_delegated` given a "
                                     "`harness` run: ")
-    assert changelog[-111].endswith(" Without a limiter no route, decision, record, README transcript or evidence file "
+    assert changelog[-112].endswith(" Without a limiter no route, decision, record, README transcript or evidence file "
                                   "changes.")

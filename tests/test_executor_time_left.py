@@ -591,8 +591,8 @@ def test_the_changelog_holds_v1_884_and_its_clause_left_the_status_line():
     assert last[-26].isascii() and len(last[-26].encode("utf-8")) <= 600 and not any(d in last[-26] for d in NO_DASH)
     assert sum(line.startswith("- v1.884 ") for line in last) == 1
     status = DESIGN.read_text(encoding="utf-8").split("\n")[2]
-    assert status.startswith("Status: v1.909, 2026-12-11 (v1.909, ")  # from v1.909 (row DOC89), whose clause leads
+    assert status.startswith("Status: v1.910, 2026-12-11 (v1.910, ")  # from v1.909 (row DOC89), whose clause leads
     assert "; v1.884, " not in status and "(row DEADLINE1c2)" not in status  # from v1.889 (row DOC79)
     # from v1.905 (row DEADLINE9)
-    assert status.endswith("whatever the provider (row DEADLINE9); earlier versions are in CHANGELOG.md)")
+    assert status.endswith("before any call (row VAL2); earlier versions are in CHANGELOG.md)")
     assert status.count("; v1.") == 4 and status.isascii() and len(status.encode("utf-8")) <= 6_000

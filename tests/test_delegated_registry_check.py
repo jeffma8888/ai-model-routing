@@ -278,8 +278,8 @@ def test_the_changelog_holds_v1_906_before_v1_907_and_its_clause_comes_second():
     assert line.isascii() and len(line.encode("utf-8")) <= 600 and not any(d in line for d in NO_DASH)
     assert sum(x.startswith("- v1.906 ") for x in last) == 1
     status = DESIGN.read_text(encoding="utf-8").split("\n")[2]
-    assert status.startswith("Status: v1.909, 2026-12-11 (v1.909, ")  # from v1.909 (row DOC89), whose clause leads
+    assert status.startswith("Status: v1.910, 2026-12-11 (v1.910, ")  # from v1.909 (row DOC89), whose clause leads
     assert status.count("(row DOC84); v1.906, spec, code and tests: a hand-off given no `harness` "
                         "refuses a route entry no registry holds before any call (row VAL2); v1.905, ") == 1
-    assert status.endswith("whatever the provider (row DEADLINE9); earlier versions are in CHANGELOG.md)")
+    assert status.endswith("before any call (row VAL2); earlier versions are in CHANGELOG.md)")
     assert status.count("; v1.") == 4 and "(row DEADLINE7)" not in status and status.isascii()

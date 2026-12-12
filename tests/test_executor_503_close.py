@@ -369,8 +369,8 @@ def test_the_status_line_no_longer_holds_v1_871():
     # named test_the_status_line_leads_with_v1_871 until v1.872 (row DOC76), whose clause led, then
     # test_the_status_line_holds_v1_871_second until v1.874 (row T126), behind v1.874's, v1.873's and v1.872's
     status = DESIGN.read_text(encoding="utf-8").split("\n")[2]
-    assert status.startswith("Status: v1.909, 2026-12-11 (v1.909, ")
+    assert status.startswith("Status: v1.910, 2026-12-11 (v1.910, ")
     assert "; v1.871, " not in status and "(row HEALTH2)" not in status
-    leads = re.findall(r"(?:^Status: v1[.]909, 2026-12-11 [(]|; )(v1[.][0-9]+), (?:spec|docs|CI|tests)", status)
-    assert leads == ["v1.909", "v1.908", "v1.907", "v1.906", "v1.905"]
-    assert status.endswith("(row DEADLINE9); earlier versions are in CHANGELOG.md)") and status.isascii()
+    leads = re.findall(r"(?:^Status: v1[.]910, 2026-12-11 [(]|; )(v1[.][0-9]+), (?:spec|docs|CI|tests)", status)
+    assert leads == ["v1.910", "v1.909", "v1.908", "v1.907", "v1.906"]
+    assert status.endswith("(row VAL2); earlier versions are in CHANGELOG.md)") and status.isascii()
