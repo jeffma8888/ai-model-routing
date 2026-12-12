@@ -10,6 +10,7 @@ from pathlib import Path
 from typing import Dict, Iterable, List, Mapping, Optional, Sequence, Tuple, Union
 
 from .budget import Budget, _instant
+from .executor import _pair_splits
 from .registry import Registry
 from .router import NoModelClearsBar, Router
 from .stats import _SIDE_TOTALS, Stats, items_needed, wilson_lower_bound
@@ -394,6 +395,15 @@ def report(records: Iterable[dict], by: str = "model",
     ``bool``, at least 0, as each attempt record of ``Executor.call_pair`` and of ``Executor.call_delegated`` given
     a ``harness`` does (8.1 v1.678, 7 v1.685); any other record adds 0, so a group with no pair call has 0 in all
     five. A ``sides`` that is not a ``bool`` raises ``ValueError`` before any record is read.
+
+    With ``sides=True`` and a ``registry`` (DESIGN 8.3, v1.925) each row gains three more keys, right after those five
+    and before the three ``registry`` keys: ``root_cost_usd`` and ``leaf_cost_usd``, the ``math.fsum`` over the group's
+    side records of each side's ``Model.cost`` at its two side counts, rounded to 6 decimals, and
+    ``unpriced_pair_attempts``, the side records with no sides to price. A side record's root and leaf are the two
+    registry IDs its ``model`` splits into at exactly one ``+``, as ``Executor.call_delegated`` given a ``harness``
+    finds a route entry's (7 v1.685); a ``model`` that is no ``str``, is a registry ID, or splits no way or more than
+    one way has no sides to price, and both costs are ``None`` while any record of the group is such. No cache count
+    is read, since a pair's are not per side.
     """
     if not isinstance(shadow, bool):
         raise ValueError(f"shadow must be True or False, got {shadow!r}")
@@ -518,6 +528,8 @@ def report(records: Iterable[dict], by: str = "model",
         _add_deadline_cut_key(cuts, groups, group_of)
     if sides:  # DESIGN 8.3 v1.923: right after v1.892's key, before v1.729's three
         _add_side_keys(records, groups, group_of)
+        if registry is not None:  # v1.925: right after v1.923's five, before v1.729's three
+            _add_side_cost_keys(records, groups, group_of, registry)
     if registry is not None:  # DESIGN 8.3 v1.729: after every other key
         _add_current_price_keys(records, groups, group_of, registry)
     rows.sort(key=lambda r: (-r["cost_usd"], r["group"]))
@@ -540,20 +552,53 @@ def _add_deadline_cut_key(cuts: List[dict], groups: Dict[str, dict], group_of) -
         row["deadline_cut_calls"] = len(seen[group]) + alone[group]
 
 
+def _side_counts(rec: dict) -> Optional[List[int]]:
+    """A side record's four counts, or None for any other record: all four side keys, each an ``int`` that is not a
+    ``bool``, at least 0 (the test ``audited_results`` reads one by, DESIGN 8.3 v1.678 and v1.923)."""
+    counts = [rec.get(key) for key in _SIDE_TOTALS]
+    if all(isinstance(n, int) and not isinstance(n, bool) and n >= 0 for n in counts):
+        return counts
+    return None
+
+
 def _add_side_keys(records: List[dict], groups: Dict[str, dict], group_of) -> None:
-    """Add v1.923's five keys to each row of ``groups``: the group's side records, those holding all four side keys,
-    each an ``int`` that is not a ``bool``, at least 0 (the test ``audited_results`` reads one by, 8.3 v1.678), and
-    the sums of the four over them; any other record adds 0 (DESIGN 8.3)."""
+    """Add v1.923's five keys to each row of ``groups``: the group's side records and the sums of the four over them;
+    any other record adds 0 (DESIGN 8.3)."""
     for row in groups.values():
         row["pair_attempts"] = 0
         row.update(dict.fromkeys(_SIDE_TOTALS, 0))
     for rec in records:
-        counts = [rec.get(key) for key in _SIDE_TOTALS]
-        if all(isinstance(n, int) and not isinstance(n, bool) and n >= 0 for n in counts):
+        counts = _side_counts(rec)
+        if counts is not None:
             row = groups[group_of(rec)]
             row["pair_attempts"] += 1
             for key, n in zip(_SIDE_TOTALS, counts):
                 row[key] += n
+
+
+def _add_side_cost_keys(records: List[dict], groups: Dict[str, dict], group_of, registry: Registry) -> None:
+    """Add v1.925's three keys to each row of ``groups``: each side's cost over the group's side records, its root and
+    leaf the one split of the record's ``model`` into two registry IDs at a ``+`` (7 v1.685), and the side records
+    with no such split, the costs None while the group has one (DESIGN 8.3)."""
+    roots: Dict[str, List[float]] = {group: [] for group in groups}
+    leaves: Dict[str, List[float]] = {group: [] for group in groups}
+    unpriced: Dict[str, int] = {group: 0 for group in groups}
+    for rec in records:
+        counts = _side_counts(rec)
+        if counts is None:
+            continue
+        group, model_id = group_of(rec), rec.get("model")
+        splits = _pair_splits(registry, model_id) if isinstance(model_id, str) else []
+        if len(splits) != 1:
+            unpriced[group] += 1
+            continue
+        root, leaf = splits[0]
+        roots[group].append(registry.get(root).cost(counts[0], counts[1]))
+        leaves[group].append(registry.get(leaf).cost(counts[2], counts[3]))
+    for group, row in groups.items():
+        row["root_cost_usd"] = None if unpriced[group] else round(fsum(roots[group]), 6)
+        row["leaf_cost_usd"] = None if unpriced[group] else round(fsum(leaves[group]), 6)
+        row["unpriced_pair_attempts"] = unpriced[group]
 
 
 def _add_current_price_keys(records: List[dict], groups: Dict[str, dict], group_of,
