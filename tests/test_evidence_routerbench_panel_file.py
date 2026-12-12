@@ -161,11 +161,13 @@ def test_design_12_4_and_the_changelog_state_v1_914():
     assert lines[-1].startswith("- v1.915 RouterBench panel rerun (row ENSEMBLE3b, ")
     assert "`tests/test_evidence_routerbench_panel_file.py` checks the file's bytes, keys, source and config" in lines[-2]
     status = next(l for l in design.split("\n") if l.startswith("Status: "))
-    # from v1.915 (row ENSEMBLE3b) v1.914's clause is the Status line's second and its changelog line the second last
+    # from v1.915 (row ENSEMBLE3b) v1.914's clause was the Status line's second, and from v1.918 (row DOC94) it is its
+    # fifth and last
     assert status.count("(row ENSEMBLE3b); v1.914, spec, code, docs and tests: "
                         "`evidence/routerbench/panel.py` writes RouterBench's panel bound to `panel.json`, whose "
-                        "`--table` prints the blocks RESULTS.md quotes (row ENSEMBLE3a); v1.913, ") == 1
-    line = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")[-4]
+                        "`--table` prints the blocks RESULTS.md quotes (row ENSEMBLE3a); earlier versions are in "
+                        "CHANGELOG.md)") == 1
+    line = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")[-5]
     assert line.startswith("- v1.914 (2026-12-12): spec, code, docs and tests (12.4, row ENSEMBLE3a, review iter-849 "
                            "should-fix 4). ")
     assert line.endswith(" No package module, README transcript or other results file changes, and its `evidence` "

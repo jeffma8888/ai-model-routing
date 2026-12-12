@@ -208,11 +208,10 @@ def test_design_12_4_and_the_changelog_state_v1_913():
             "(12.13). ") in lines[-3]
     assert "does not rerun them" not in lines[-3]
     status = next(l for l in design.split("\n") if l.startswith("Status: "))
-    # from v1.914 (row ENSEMBLE3a) and v1.915 (row ENSEMBLE3b) v1.913's clause is the Status line's third and its
-    # changelog line the third last
-    assert status.count("(row ENSEMBLE3a); v1.913, docs and tests: RouterBench's RESULTS.md shows the "
-                        "panel bound at k 3 over 50 seeds and the research note's Fusion line quotes it (row ENSEMBLE2); ") == 1
-    line = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")[-5]
+    # from v1.914 (row ENSEMBLE3a) and v1.915 (row ENSEMBLE3b) v1.913's clause was the Status line's third, from
+    # v1.917 (row DOC93) its fifth and last, and from v1.918 (row DOC94) it is off the line
+    assert "; v1.913, " not in status and "(row ENSEMBLE2)" not in status
+    line = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")[-6]
     assert line.startswith("- v1.913 (2026-12-11): docs and tests (12.4, row ENSEMBLE2, review iter-848 should-fix 1). ")
     assert line.endswith(" No package module, README transcript or results file changes.")
 

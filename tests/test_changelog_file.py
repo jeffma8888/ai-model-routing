@@ -17,9 +17,18 @@ checked.
 
 DESIGN 15 v1.917 (row DOC93, review iter-853 should-fix 1): the header's first paragraph ends with
 RESTATE, when a past line may be restated in place (only to correct a false statement) and what
-the new line that does so names. A line that says `vX.Y's line, restated in place, ` (RESTATED)
-names a version below its own that has a line in the file, and gives the old wording after
-`, where it said `; v1.916 is the first, for v1.915's line."""
+the new line that does so names. Each phrase `vX.Y's line, restated in place, ` (RESTATED) in a
+line names a version below the line's own that has a line in the file, and gives the old wording
+after `, where it said ` before the line's next RESTATED phrase; v1.916's line, for v1.915's, is
+the one line in that form.
+
+DESIGN 15 v1.918 (row DOC94, review iter-854 should-fix 1 to 3 and nit 1): RESTATE opens
+`From v1.917`, since of the 108 past lines rewritten in place through v1.917, five had reached
+GitHub first (v1.717's, v1.727's, v1.773's, v1.837's and v1.915's), and says "a past line of
+this file" and "names that line's version". The check's scope is the RESTATED phrase alone: a
+line may restate a past one in other words, and an edit in place shows only in git
+(`git log -p -- CHANGELOG.md`), so no text check finds every one. Until v1.918 a match's old
+wording was looked for up to the line's end, so a later match's could stand in for it."""
 
 import re
 from pathlib import Path
@@ -37,9 +46,9 @@ HEADER = [
     "",
     "This file continues section 15 (Changelog) of [DESIGN.md](DESIGN.md) and keeps its version "
     "numbers, so a `DESIGN 15 vX.Y` reference names the line of version vX.Y here. One line per "
-    "change, `- vX.Y (YYYY-MM-DD...): ...`, oldest first; a new line goes at the end. A past line is restated in "
-    "place only to correct a false statement, and the new line that does so names its version, what it said and "
-    "what it says now.",
+    "change, `- vX.Y (YYYY-MM-DD...): ...`, oldest first; a new line goes at the end. From v1.917 a past line of "
+    "this file is restated in place only to correct a false statement, and the new line that does so names that "
+    "line's version, what it said and what it says now.",
     "",
     "From v1.361 a line is at most 600 bytes in UTF-8, without its newline, and holds, in this "
     "order: the version and the date (a note may follow the date after a comma), the kind of "
@@ -52,8 +61,11 @@ HEADER = [
     "",
 ]
 ENTRY = re.compile(r"^- v(\d+)\.(\d+) \((\d{4}-\d{2}-\d{2})[,)]")
-RESTATE = ("A past line is restated in place only to correct a false statement, and the new line that does so "
-           "names its version, what it said and what it says now.")
+RESTATE = ("From v1.917 a past line of this file is restated in place only to correct a false statement, and the new "
+           "line that does so names that line's version, what it said and what it says now.")
+# the sentence as v1.917 stated it, until v1.918 (row DOC94, review iter-854 should-fix 1 and nit 1)
+V1_917_RESTATE = ("A past line is restated in place only to correct a false statement, and the new line that does so "
+                  "names its version, what it said and what it says now.")
 RESTATED = re.compile(r"\bv(\d+)\.(\d+)'s line, restated in place, ")
 OLD_WORDING = ", where it said "
 FIRST_CAPPED = (1, 361)
@@ -119,17 +131,22 @@ def capped_line_problems(text):
 
 
 def restated_problems(text):
-    """Every way a line that restates a past line breaks v1.917, one line each; [] when none."""
+    """Every way a RESTATED phrase breaks v1.917, one line each; [] when none.
+
+    Only that phrase is read, and from v1.918 (row DOC94) a match's old wording is looked for between it and the
+    line's next match, so one match's `, where it said ` never stands in for another's."""
     lines = [line for line in text.split("\n") if ENTRY.match(line)]
     versions = {(int(ENTRY.match(line)[1]), int(ENTRY.match(line)[2])) for line in lines}
     problems = []
     for line in lines:
         own = (int(ENTRY.match(line)[1]), int(ENTRY.match(line)[2]))
-        for found in RESTATED.finditer(line):
+        matches = list(RESTATED.finditer(line))
+        for k, found in enumerate(matches):
             named = (int(found[1]), int(found[2]))
+            end = matches[k + 1].start() if k + 1 < len(matches) else len(line)
             if named >= own or named not in versions:
                 problems.append(f"{shown(own)} restates {shown(named)}, which is not an earlier line of the file")
-            if OLD_WORDING not in line[found.end():]:
+            if OLD_WORDING not in line[found.end():end]:
                 problems.append(f"{shown(own)} restates {shown(named)} but gives no old wording after {OLD_WORDING!r}")
     return problems
 
@@ -188,6 +205,7 @@ CHANGELOG_BROKEN = {
     "the header paragraph changed": lambda text: text.replace("keeps its version numbers", "renumbers", 1),
     "the cap paragraph changed": lambda text: text.replace("at most 600 bytes", "at most 900 bytes", 1),
     "the restate sentence dropped": lambda text: text.replace(" " + RESTATE, "", 1),
+    "the restate sentence as v1.917 stated it": lambda text: text.replace(RESTATE, V1_917_RESTATE, 1),
     "no final newline": lambda text: text.rstrip("\n"),
     "two final newlines": lambda text: text + "\n",
 }
@@ -230,13 +248,18 @@ def test_minor_versions_ascend_as_numbers():
 
 
 def test_the_header_says_when_a_past_line_is_restated_in_place():
-    # v1.917 (row DOC93, review iter-853 should-fix 1): the first paragraph's last sentence
+    # v1.917 (row DOC93, review iter-853 should-fix 1): the first paragraph's last sentence; from v1.918 (row DOC94,
+    # review iter-854 should-fix 1 and nit 1) it holds from v1.917, of this file's lines, and names that line's version
     assert HEADER[2].endswith("a new line goes at the end. " + RESTATE)
     assert read(CHANGELOG).count(RESTATE) == 1 and RESTATE.isascii()
+    assert RESTATE.startswith("From v1.917 a past line of this file is restated in place ")
+    assert "names that line's version, " in RESTATE and V1_917_RESTATE not in read(CHANGELOG)
 
 
-def test_a_restated_line_names_an_earlier_version_and_its_old_wording():
-    # v1.917 (row DOC93): v1.916 restated v1.915's line, the first past line edited in place, and is the one match
+def test_a_restated_in_place_phrase_names_an_earlier_version_and_its_old_wording():
+    # v1.917 (row DOC93): v1.916's line, for v1.915's, is the one line in the RESTATED form and holds the one match;
+    # named test_a_restated_line_names_an_earlier_version_and_its_old_wording until v1.918 (row DOC94, review
+    # iter-854 should-fix 2), since the check reads that phrase, not every line that restates one
     text = read(CHANGELOG)
     assert restated_problems(text) == []
     named = [(line[:9], found[0]) for line in text.split("\n") if ENTRY.match(line) for found in RESTATED.finditer(line)]
@@ -250,6 +273,13 @@ def test_a_restated_line_names_an_earlier_version_and_its_old_wording():
             (v1_916.replace("v1.915's line, restated", "v0.9's line, restated", 1), "not an earlier line")):
         problems = restated_problems(text.replace(v1_916, broken, 1))
         assert len(problems) == 1 and expected in problems[0], problems
+    # v1.918 (row DOC94, review iter-854 should-fix 3): two matches, only the second giving old wording, fail
+    two = v1_916.replace("v1.915's line, restated in place, ",
+                         "v1.914's line, restated in place, says the same, and v1.915's line, restated in place, ", 1)
+    first = two.index("v1.914's line, restated in place, ")
+    assert len(list(RESTATED.finditer(two))) == 2 and OLD_WORDING in two[first:]  # read to the line's end, it passed
+    problems = restated_problems(text.replace(v1_916, two, 1))
+    assert problems == [f"v1.916 restates v1.914 but gives no old wording after {OLD_WORDING!r}"], problems
 
 
 def test_a_good_section_15_passes():
