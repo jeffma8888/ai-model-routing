@@ -744,6 +744,9 @@ class Executor:
         runs its pairs under it as :meth:`call_pair` runs its own (7 v1.899 and v1.900): the cut before a pair,
         ``.deadline_cut``, the deadline record with the hand-off's tags and no ``policy`` key, and the time left to
         a harness whose signature takes ``time_left_s`` (7 v1.901).
+        From v1.906, given no ``harness``, a route entry that is not in the registry (a cascade's or a procedure's
+        ID, say) raises ``ValueError`` naming it after the checks above and before the ``deadline_s`` check, any
+        clock read, ID or call (DESIGN 7 v1.906).
         """
         if decision.mode != DELEGATE:
             raise ValueError(f"decision mode is {decision.mode!r}: inline work happens in the "
@@ -780,6 +783,11 @@ class Executor:
         if reserved:
             raise ValueError(f"tag names {', '.join(reserved)} are set by call_delegated; "
                              f"pass other names")
+        if harness is None:  # DESIGN 7 v1.906: each entry a registry model, before any clock read, ID or call
+            for entry in (route.primary, *route.fallbacks):
+                if entry not in registry:
+                    raise ValueError(f"delegate route entry {entry!r} is no registry model, so a hand-off given "
+                                     f"no harness cannot run it")
         call_tags["delegated"] = "true"
         call_tags["parent"] = decision.parent
         if depth is not None:
