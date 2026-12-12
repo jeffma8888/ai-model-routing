@@ -369,7 +369,7 @@ def test_design_and_the_changelog_state_the_version():
         assert part.count(opening) == 1, start
     # v1.693 (row CACHE2b) adds `[--anomalies]` after `[--shadow]`
     assert ("- `report --log PATH [--by KEY] [--json] [--audits PATH] [--cache] [--shadow] [--anomalies] "
-            "[--current-prices REGISTRY]`") in design
+            "[--current-prices REGISTRY] [--sides]`") in design  # [--sides] from v1.926 (row DEL1ic1)
     assert "(row CANARY1c, which v1.611 adds as `shadow=True`, 8.3;" in design
     changelog = (ROOT / "CHANGELOG.md").read_text(encoding="utf-8").splitlines()
     mine = [line for line in changelog if line.startswith("- v1.611 (")]

@@ -306,7 +306,7 @@ def test_design_states_v1_729_in_8_3_and_10_and_the_changelog_the_version():
                  "`model_routing.__all__` is unchanged", "(row PRICE1c)"):
         assert sum(line.count(kept) for line in [mine] + subs) >= 1, kept
     assert ("- `report --log PATH [--by KEY] [--json] [--audits PATH] [--cache] [--shadow] [--anomalies] "
-            "[--current-prices REGISTRY]`") in ten
+            "[--current-prices REGISTRY] [--sides]`") in ten  # [--sides] from v1.926 (row DEL1ic1)
     ten_lines = ten.splitlines()
     [cli_line] = [line for line in ten_lines if line.startswith(
         "  - v1.729 `report --log PATH --current-prices REGISTRY` (row PRICE1b, 8.3 v1.729): ")]

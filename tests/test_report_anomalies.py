@@ -343,7 +343,7 @@ def test_design_states_v1_693_in_8_3_and_10_and_the_changelog_the_version():
                  "Without the option every output keeps its bytes"):
         assert cli_line.count(kept) == 1, kept
     assert ("- `report --log PATH [--by KEY] [--json] [--audits PATH] [--cache] [--shadow] [--anomalies] "
-            "[--current-prices REGISTRY]`") in ten
+            "[--current-prices REGISTRY] [--sides]`") in ten  # [--sides] from v1.926 (row DEL1ic1)
     for line in [mine, cli_line] + subs:
         assert len(line.encode("utf-8")) <= 6_000 and "\u2014" not in line and "\u2013" not in line
     changelog = (ROOT / "CHANGELOG.md").read_text(encoding="utf-8").splitlines()

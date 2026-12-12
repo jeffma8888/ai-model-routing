@@ -362,7 +362,7 @@ def test_10_states_the_line_after_v1_729_s_sub_bullet():
                    "no option is added"):
         assert line.count(clause) == 1, clause
     assert "- `report --log PATH [--by KEY] [--json] [--audits PATH] [--cache] [--shadow] [--anomalies] " \
-           "[--current-prices REGISTRY]`\n" in design  # the synopsis keeps its options
+           "[--current-prices REGISTRY] [--sides]`\n" in design  # the synopsis keeps its options; [--sides] from v1.926 (row DEL1ic1)
     assert line.isascii()
 
 
@@ -415,12 +415,12 @@ def test_the_changelog_holds_v1_815_and_its_clause_left_the_status_line():
     # one further from the end from v1.841 (row T109), whose CHANGELOG line ends the file
     # one further from the end from v1.842 (row CI40), whose CHANGELOG line ends the file
     # one further from the end from v1.843 (row T110), whose CHANGELOG line ends the file
-    line = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")[-111]
+    line = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")[-112]
     assert line.startswith("- v1.815 (2026-12-05): spec, code and tests (7, 8.3, 10, row BUDGET4, part BUDGET4c, "
                            "which closes it). ")
     assert "`rate_limited_calls`" in line and line.isascii() and len(line.encode("utf-8")) <= 600
     status = DESIGN.read_text(encoding="utf-8").split("\n")[2]
-    assert status.startswith("Status: v1.925, 2026-12-12 (v1.925, ")
+    assert status.startswith("Status: v1.926, 2026-12-12 (v1.926, ")
     assert "; v1.815, " not in status and "(row BUDGET4c)" not in status  # from v1.820 (row DOC67)
     assert status.count("; v1.") == 4 and "; v1.810, " not in status
-    assert status.endswith("(row ENSEMBLE4b); earlier versions are in CHANGELOG.md)")
+    assert status.endswith("(row ENSEMBLE4c); earlier versions are in CHANGELOG.md)")

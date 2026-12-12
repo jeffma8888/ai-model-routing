@@ -213,7 +213,7 @@ def test_design_8_3_states_v1_923():
                    "never shadowed (8.1 v1.678)",
                    "Tests (tests/test_report_sides.py)",
                    "Not in this version: each side's list-price cost from a `registry` (row DEL1ib;",
-                   "a `report --sides` option and line in the CLI (row DEL1ic)",
+                   "a `report --sides` option and line in the CLI (row DEL1ic",  # from v1.926 (row DEL1ic1) a pointer follows
                    "`model_routing.__all__` is unchanged."):
         assert body.count(clause) == 1, clause
     assert body.isascii() and not any(d in body for d in NO_DASH)
@@ -235,7 +235,7 @@ def test_the_changelog_holds_v1_923_and_its_clause_comes_second_in_the_status_li
     # named test_the_changelog_ends_with_v1_923_and_the_status_line_leads_with_it until v1.924 (row DOC97), whose
     # line follows it, restates it in place (review iter-861 should-fix 2) and whose clause leads
     changelog = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")
-    last = changelog[-3]
+    last = changelog[-4]
     assert last.startswith("- v1.923 (2026-12-12): spec, code and tests (7, 8.3, row DEL1i, part DEL1ia). "
                            "`report(..., sides=True)` gives each row `pair_attempts` and the sums of the four side "
                            "token keys over its side records, those of `.call_pair` and of `.call_delegated` given a "
@@ -244,9 +244,9 @@ def test_the_changelog_holds_v1_923_and_its_clause_comes_second_in_the_status_li
                          "transcript and evidence file.")
     assert last.isascii() and len(last.encode("utf-8")) <= 600 and not any(d in last for d in NO_DASH)
     assert sum(line.startswith("- v1.923 ") for line in changelog) == 1
-    assert changelog[-4].startswith("- v1.922 (2026-12-12): ")
+    assert changelog[-5].startswith("- v1.922 (2026-12-12): ")
     status = DESIGN.read_text(encoding="utf-8").split("\n")[2]
-    assert status.startswith("Status: v1.925, 2026-12-12 (v1.925, ")  # from v1.924 (row DOC97)
+    assert status.startswith("Status: v1.926, 2026-12-12 (v1.926, ")  # from v1.924 (row DOC97)
     assert status.count("(row DOC97); v1.923, spec, code and tests: `report(..., sides=True)` gives each row the root "
                         "and leaf token sums of its pair calls, and 8.3 says why `shadow_pairs` and `pair_results` "
                         "need none (row DEL1ia); v1.922, ") == 1
@@ -254,4 +254,4 @@ def test_the_changelog_holds_v1_923_and_its_clause_comes_second_in_the_status_li
     assert "; v1.919, " not in status and "(row DOC91)" not in status
     assert "; v1.918, " not in status and "(row DOC94)" not in status
     assert status.count("; v1.") == 4 and status.isascii()
-    assert status.endswith("a byte (row ENSEMBLE4b); earlier versions are in CHANGELOG.md)")
+    assert status.endswith("beside RouterBench's (row ENSEMBLE4c); earlier versions are in CHANGELOG.md)")

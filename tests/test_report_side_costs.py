@@ -227,7 +227,7 @@ def test_design_8_3_states_v1_925():
                    "Checks: none new",
                    "Tests (tests/test_report_side_costs.py)",
                    "side cache counts (row DEL1k)",
-                   "a `report --sides` option and line in the CLI (row DEL1ic)",
+                   "a `report --sides` option and line in the CLI (row DEL1ic",  # from v1.926 (row DEL1ic1) a pointer follows
                    "`model_routing.__all__` is unchanged."):
         assert body.count(clause) == 1, clause
     assert body.isascii() and not any(d in body for d in NO_DASH)
@@ -245,9 +245,11 @@ def test_v1_923_and_v1_729_point_to_v1_925():
                         "a procedure's tool cost") == 1
 
 
-def test_the_changelog_ends_with_v1_925_and_the_status_line_leads_with_it():
+def test_the_changelog_holds_v1_925_and_its_clause_comes_second_in_the_status_line():
+    # named test_the_changelog_ends_with_v1_925_and_the_status_line_leads_with_it until v1.926 (row DEL1ic1), whose
+    # line follows it and whose clause leads
     changelog = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")
-    last = changelog[-1]
+    last = changelog[-2]
     assert last.startswith("- v1.925 (2026-12-12): spec, code and tests (8.3, row DEL1i, part DEL1ib, review "
                            "iter-861 should-fix 3). `report(..., sides=True)` given a `registry` gives each row "
                            "`root_cost_usd` and `leaf_cost_usd`")
@@ -255,12 +257,15 @@ def test_the_changelog_ends_with_v1_925_and_the_status_line_leads_with_it():
                          "README transcript and evidence file.")
     assert last.isascii() and len(last.encode("utf-8")) <= 600 and not any(d in last for d in NO_DASH)
     assert sum(line.startswith("- v1.925 ") for line in changelog) == 1
-    assert changelog[-2].startswith("- v1.924 (2026-12-12): ")
+    assert changelog[-3].startswith("- v1.924 (2026-12-12): ")
     status = DESIGN.read_text(encoding="utf-8").split("\n")[2]
-    assert status.startswith("Status: v1.925, 2026-12-12 (v1.925, spec, code and tests: `report(..., sides=True)` "
-                             "given a `registry` prices each side of a pair call at the registry's list prices, "
-                             "finding its root and leaf by the one split of the pair ID (row DEL1ib); v1.924, ")
-    # v1.925's clause pushed v1.920's (row ENSEMBLE4a) off, so v1.921's ends the line
+    assert status.startswith("Status: v1.926, 2026-12-12 (v1.926, ")  # from v1.926 (row DEL1ic1)
+    assert status.count("(row DEL1ic1); v1.925, spec, code and tests: `report(..., sides=True)` given a `registry` "
+                        "prices each side of a pair call at the registry's list prices, finding its root and leaf by "
+                        "the one split of the pair ID (row DEL1ib); v1.924, ") == 1
+    # v1.925's clause pushed v1.920's (row ENSEMBLE4a) off, and v1.926's v1.921's (row ENSEMBLE4b), so v1.922's ends
+    # the line
     assert "; v1.920, " not in status and "(row ENSEMBLE4a)" not in status
+    assert "; v1.921, " not in status and "(row ENSEMBLE4b)" not in status
     assert status.count("; v1.") == 4 and status.isascii()
-    assert status.endswith("(row ENSEMBLE4b); earlier versions are in CHANGELOG.md)")
+    assert status.endswith("(row ENSEMBLE4c); earlier versions are in CHANGELOG.md)")
