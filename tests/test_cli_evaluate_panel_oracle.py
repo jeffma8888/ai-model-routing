@@ -214,9 +214,9 @@ def test_design_and_changelog_state_v1_912():
     changelog = (ROOT / "CHANGELOG.md").read_text(encoding="utf-8").rstrip("\n").split("\n")
     assert changelog[-1].startswith("- v1.912 (2026-12-11): spec, code and tests (12.3, 12.4, row ENSEMBLE1b, the "
                                     "last part of row ENSEMBLE1, review iter-846 nits 2 and 3). `model-routing "
-                                    "evaluate` takes `--panel-oracle-k K` and passes `panel_oracle_k=K`: ")
-    assert changelog[-1].endswith(" Without the option every output keeps its bytes. No README transcript or evidence "
-                                  "file changes.")
+                                    "evaluate` takes `--panel-oracle-k K` and passes `panel_oracle_k=K`, a K below 2 ")
+    assert changelog[-1].endswith(", every output keeping its bytes without the option. No README transcript or "
+                                  "evidence file changes.")
     assert changelog[-1].isascii() and len(changelog[-1].encode("utf-8")) <= 600
     assert design.split("\n", 3)[2].startswith("Status: v1.912, 2026-12-11 (v1.912, spec, code and tests: "
                                                 "`model-routing evaluate --panel-oracle-k K` prints the panel "
