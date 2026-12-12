@@ -32,7 +32,7 @@ EVIDENCE_FILES = 94  # 86 until v1.772 (row P2c2) added evidence/longtail-swe/re
 # 90 until v1.857 (row E29a) added evidence/llmrouterbench/rate_limits.py and rate-limits.json
 # 92 until v1.863 (row E30a) added evidence/routerbench/outage.py and outage.json
 # v1.860 (row T122): d06ae0fec5e6d7a0f0d26fa36a04cf2d6de9e34c15ce3043ae965e5516768aea, its non-path check
-EVIDENCE_SHA256 = "ed24be6f236947a151f9ad5ae1b12e96d7e553e94159cea40497a2062c3ea919"  # v1.913: RouterBench's RESULTS.md `## Panel bound`
+EVIDENCE_SHA256 = "ff6715921f78a507695ac15e0a9ce990bf7e3af90f73e382b11a1a6016309f9e"  # v1.913: RouterBench's RESULTS.md `## Panel bound` (with review iter-849's fixes)
 # a77ea043cc8071abaa02fb5b1b9c7b27a3f15786948a86cc098352dcf1a8d6f3 from v1.868 until v1.913 (row ENSEMBLE2: evidence/routerbench/RESULTS.md gains `## Panel bound`)
 # 761fa2bd3869e5063d058ab7fd57ee490bfb668cb0074c5bfac5eac6e8706246 from v1.867 until v1.868 (row E30c: evidence/routerbench/RESULTS.md's line before the outage block says the `evidence` workflow reruns it)
 # 466f731cf05a786289ba55c3038a24838d3e69018bfa8e0c084e59bdae592894 from v1.865 until v1.867 (row E30b: evidence/routerbench/outage.py gains --table and RESULTS.md gains ## While one model is down)

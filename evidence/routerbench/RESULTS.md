@@ -54,9 +54,9 @@ By default the converter drops the six evals whose scores are not just 0 or 1 (s
 
 - Only the cells with 3 passing models count (`cells`), so each bar has its own: 1,810 of the 3,250 (65 evals, 50 seeds) at bar 0.6, 854 at 0.7, 288 at 0.8 and 50 at 0.9
 - `success` and `cost_per_item_usd` are per prompt, pooled over the held-out prompts of those cells, not means over seeds, so no row here compares with the tables above
-- It is a bound and never a panel to deploy: it picks a member's own answer with hindsight. A real panel's judge writes a new answer that the dataset has not scored, and a race needs its timing and every billed output, so `real_panel` and `race` are `unavailable`
+- It is a bound and never a panel to deploy: it picks a member's own answer with hindsight, and its cost is the 3 members' calls alone, with no judge's call, so a real panel of these members costs more. A real panel's judge writes a new answer that the dataset has not scored, and a race needs its timing and every billed output, so `real_panel` and `race` are `unavailable`
 - `members` counts the cells whose panel holds each model, so its counts sum to 3 times `cells`; the panel does not depend on the flavor, so at each bar the two blocks differ only in `routed`
-- At bar 0.7 the bound is 0.941 at 0.000542 USD a prompt against 0.940 at 0.001128 for `best_on_calibration`: 0.001 more success at less than half its cost. At bar 0.8 it is 0.952 at 0.000702, below `best_on_calibration`'s 0.958 at 0.000872, and at bar 0.6 0.922 at 0.002246, above its 0.870 but at more cost (0.001616)
+- At bar 0.7 the bound is 0.941 at 0.000542 USD a prompt against 0.940 at 0.001128 for `best_on_calibration`, at less than half its cost. At bar 0.8 it is 0.952 at 0.000702, below `best_on_calibration`'s 0.958 at 0.000872; at bar 0.6 0.922 at 0.002246, above its 0.870 but at more cost (0.001616); and at bar 0.9, where the same 3 models are the panel of all 50 cells, 1.000 at 0.000337 against its 0.991 at 0.000111
 
 The 8 panel blocks of that command's output, in its order, each printed after its bar and flavor's table, which is left out here:
 

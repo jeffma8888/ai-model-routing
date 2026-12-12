@@ -245,7 +245,7 @@ def test_the_spec_changelog_and_readme_state_v1_739():
     # one further from the end from v1.841 (row T109), whose CHANGELOG line ends the file
     # one further from the end from v1.842 (row CI40), whose CHANGELOG line ends the file
     # one further from the end from v1.843 (row T110), whose CHANGELOG line ends the file
-    assert CHANGELOG.read_text(encoding="utf-8").splitlines()[-174].startswith(  # v1.740 to v1.820 follow (row DOC67), to v1.912 (row ENSEMBLE1b)
+    assert CHANGELOG.read_text(encoding="utf-8").splitlines()[-175].startswith(  # v1.740 to v1.820 follow (row DOC67), to v1.912 (row ENSEMBLE1b)
         "- v1.739 (2026-11-30): spec, code and tests (4.8, row CHAIN3a). `Router.select_workflow` takes "
         "keyword-only `policy` and `exclude_models`")
     readme = README.read_text(encoding="utf-8")

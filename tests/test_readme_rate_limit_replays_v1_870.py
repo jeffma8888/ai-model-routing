@@ -206,7 +206,7 @@ def test_the_changelog_holds_v1_870_and_its_clause_left_the_status_line():
     # line follows it and whose clause leads, then ..._comes_second_in_the_status_line until v1.872 (row DOC76),
     # whose clause led before v1.871's (review iter-784 nit 1)
     changelog = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")
-    last = changelog[-43]
+    last = changelog[-44]
     assert last.startswith("- v1.870 (2026-12-08): docs and tests (5.2, row DOC73). README's paragraph on rate limits "
                            "ends with one sentence that links the request-limit sections of RouterBench's and "
                            "LLMRouterBench's RESULTS.md")

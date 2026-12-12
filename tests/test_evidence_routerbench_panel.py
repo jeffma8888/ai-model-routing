@@ -10,6 +10,7 @@ build every number of the section's bullets and of the research note's Fusion li
 
 from __future__ import annotations
 
+import hashlib
 import importlib.util
 import os
 import re
@@ -29,6 +30,10 @@ STRATEGIES = ("panel_oracle", "routed", "oracle", "best_on_calibration")
 COMMAND = ("model-routing evaluate --outcomes routerbench-matrix.jsonl --bar 0.6 0.7 0.8 0.9 --seeds 50 "
            "--panel-oracle-k 3")
 CELLS_TEXT = ", pooled over their held-out items, not the table above's means over seeds"
+# the text block's bytes, so a hand edit of the quoted output fails without the pinned file (review iter-849
+# should-fix 3); restate only with a fresh run of COMMAND, which the gated test below compares byte for byte
+BLOCK_BYTES = 5_220
+BLOCK_SHA256 = "0b587e1d41aae9ec1b3443337bb29e90e5f4090597d17bb115273728f4df2920"
 FUSION = "### A panel of models can beat the best single model: score both on the same items, at their cost\n"
 
 
@@ -86,6 +91,11 @@ def test_the_section_sits_between_the_sensitivity_run_and_the_caveats():
     assert md.count("\n## Caveats\n") == 1 and md.isascii()
 
 
+def test_the_text_block_keeps_the_bytes_of_the_run_it_quotes():
+    block = text_block().encode("utf-8")
+    assert (len(block), hashlib.sha256(block).hexdigest()) == (BLOCK_BYTES, BLOCK_SHA256)
+
+
 def test_the_blocks_are_the_eight_bar_and_flavor_pairs_in_the_cli_s_order():
     assert [(b["bar"], b["flavor"]) for b in blocks()] == [(bar, flavor) for bar in BARS for flavor in FLAVORS]
 
@@ -119,7 +129,9 @@ def test_the_scope_bullets_hold_the_cells_and_the_wording():
             f"of the {65 * 50:,} (65 evals, 50 seeds) at bar 0.6, {cells['0.7']['cells']:,} at 0.7, "
             f"{cells['0.8']['cells']:,} at 0.8 and {cells['0.9']['cells']:,} at 0.9\n") in part
     for needle in ("pooled over the held-out prompts of those cells, not means over seeds, so no row here compares",
-                   "It is a bound and never a panel to deploy: it picks a member's own answer with hindsight",
+                   "It is a bound and never a panel to deploy: it picks a member's own answer with hindsight, and "
+                   "its cost is the 3 members' calls alone, with no judge's call, so a real panel of these members "
+                   "costs more",
                    "so its counts sum to 3 times `cells`", "the two blocks differ only in `routed`"):
         assert needle in part, needle
     lines = part.split("\n")
@@ -131,13 +143,16 @@ def test_the_reading_bullet_takes_its_numbers_from_the_blocks():
     p7, c7 = b["0.7"]["rows"]["panel_oracle"], b["0.7"]["rows"]["best_on_calibration"]
     p8, c8 = b["0.8"]["rows"]["panel_oracle"], b["0.8"]["rows"]["best_on_calibration"]
     p6, c6 = b["0.6"]["rows"]["panel_oracle"], b["0.6"]["rows"]["best_on_calibration"]
-    gain = round(float(p7[0]) - float(c7[0]), 3)
-    assert gain == 0.001 and 2 * float(p7[1]) < float(c7[1])
+    p9, c9 = b["0.9"]["rows"]["panel_oracle"], b["0.9"]["rows"]["best_on_calibration"]
+    assert float(p7[0]) > float(c7[0]) and 2 * float(p7[1]) < float(c7[1])
     assert float(p8[0]) < float(c8[0]) and float(p6[0]) > float(c6[0]) and float(p6[1]) > float(c6[1])
+    # review iter-849 should-fix 1: a reading at every bar; at 0.9 every cell's panel is the same 3 models
+    assert all(n == b["0.9"]["cells"] for n in b["0.9"]["members"].values()) and len(b["0.9"]["members"]) == 3
     assert (f"- At bar 0.7 the bound is {p7[0]} at {p7[1]} USD a prompt against {c7[0]} at {c7[1]} for "
-            f"`best_on_calibration`: {gain:.3f} more success at less than half its cost. At bar 0.8 it is {p8[0]} at "
-            f"{p8[1]}, below `best_on_calibration`'s {c8[0]} at {c8[1]}, and at bar 0.6 {p6[0]} at {p6[1]}, above its "
-            f"{c6[0]} but at more cost ({c6[1]})\n") in section()
+            f"`best_on_calibration`, at less than half its cost. At bar 0.8 it is {p8[0]} at {p8[1]}, below "
+            f"`best_on_calibration`'s {c8[0]} at {c8[1]}; at bar 0.6 {p6[0]} at {p6[1]}, above its {c6[0]} but at "
+            f"more cost ({c6[1]}); and at bar 0.9, where the same 3 models are the panel of all "
+            f"{b['0.9']['cells']} cells, {p9[0]} at {p9[1]} against its {c9[0]} at {c9[1]}\n") in section()
 
 
 def test_the_regenerate_block_is_install_convert_and_the_command():

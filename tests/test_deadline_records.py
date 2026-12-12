@@ -344,7 +344,7 @@ def test_changelog_holds_v1_878_and_the_status_line_no_longer_does():
     # whose clause pushed v1.877's off, so v1.878's ended the line; named
     # test_changelog_holds_v1_878_and_its_clause_ends_the_status_line until v1.883 (row T129), whose clause
     # pushed v1.878's off
-    last = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")[-35]
+    last = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")[-36]
     assert last.startswith("- v1.878 (2026-12-09): spec, code and tests (7, 8.1, row DEADLINE1b, part DEADLINE1b2). ")
     assert "`deadline_event` `cut`" in last and last.isascii() and len(last.encode("utf-8")) <= 600
     assert not any(d in last for d in NO_DASH)
