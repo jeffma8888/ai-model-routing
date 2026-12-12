@@ -16,7 +16,7 @@ from pathlib import Path
 import pytest
 
 from model_routing import DATA_DIR, Registry, Router, Stats, Task
-from test_readme_trim import GROWN_V1_898, GROWN_V1_902, GROWN_V1_907  # v1.898 (row DOC82)
+from test_readme_trim import GROWN_V1_898, GROWN_V1_902, GROWN_V1_907, GROWN_V1_909  # v1.898 (row DOC82)
 from test_readme_trim import ADDED_V1_850  # v1.850 (row DOC70)
 from test_readme_trim import GROWN_V1_851  # v1.851 (row T115)
 from test_readme_trim import GROWN_V1_852  # v1.852 (row T116)
@@ -222,16 +222,16 @@ def test_the_v1_807_changelog_line_and_its_status_clause():
     # the CHANGELOG ended with v1.807's line and the Status line led with its clause until v1.808 (row T87); its
     # clause left the line at v1.812 (row BUDGET3c), its CHANGELOG line staying
     changelog = CHANGELOG.read_text(encoding="utf-8").splitlines()
-    assert changelog[-102].startswith("- v1.807 (2026-12-04): spec, data, docs and tests (9, row CACHE6, part CACHE6b). ")
+    assert changelog[-103].startswith("- v1.807 (2026-12-04): spec, data, docs and tests (9, row CACHE6, part CACHE6b). ")
     for words in ("`price_cached_in` (0.2, 0.1, 0.25, 0.2) and `price_cache_write` (5, 2.5, 12.5, 10)",
                   "read 2026-12-04", "a 1-hour write is a stated limit", "README names the cache prices."):
-        assert changelog[-102].count(words) == 1, words
-    assert changelog[-102].isascii() and len(changelog[-102].encode("utf-8")) <= 600
+        assert changelog[-103].count(words) == 1, words
+    assert changelog[-103].isascii() and len(changelog[-103].encode("utf-8")) <= 600
     assert sum(line.startswith("- v1.807 ") for line in changelog) == 1
     status = DESIGN.read_text(encoding="utf-8").splitlines()[2]
-    assert status.startswith("Status: v1.908, 2026-12-11 (v1.908, ")
+    assert status.startswith("Status: v1.909, 2026-12-11 (v1.909, ")
     assert "; v1.807, " not in status and "(row CACHE6b)" not in status
-    assert status.endswith("(row DEADLINE8); earlier versions are in CHANGELOG.md)") and "; v1.802, " not in status
+    assert status.endswith("(row DEADLINE9); earlier versions are in CHANGELOG.md)") and "; v1.802, " not in status
     assert status.isascii()
 
 
@@ -285,9 +285,10 @@ def test_the_readme_less_the_paragraph_is_v1_806s_and_the_hash_chain_reads_throu
     # v1.898 (row DOC82): GROWN_V1_898, its deadline sentence naming `.call_delegated` and the two clauses it drops for room (tests/test_readme_delegated_deadline_v1_898.py)
     # v1.902 (row DOC83): GROWN_V1_902, its deadline sentence naming `.call_pair` and a pair harness's time left (tests/test_readme_pair_deadline_v1_902.py)
     # v1.907 (row DOC84): GROWN_V1_907, its deadline sentence naming the shed shadow and the strong leg and procedure call not made, and the two clauses it drops for room (tests/test_readme_later_calls_deadline_v1_907.py)
+    # v1.909 (row DOC89): GROWN_V1_909, its deadline sentence naming a procedure's `fn` reading the time left, and the sliced-call clause it drops for room (tests/test_readme_procedure_time_left_v1_909.py)
     # v1.889 (row DOC79): ADDED_V1_889, its bullet on the adapter's redaction (tests/test_readme_redaction_v1_889.py)
     # v1.897 (row DOC81): ADDED_V1_897, its paragraph on the run's deadline (tests/test_readme_workflow_deadline_v1_897.py)
-    assert len(text.encode("utf-8")) - len(v1_806.encode("utf-8")) - GROWN_V1_820 - ADDED_V1_850 - GROWN_V1_851 - GROWN_V1_852 - GROWN_V1_869 - ADDED_V1_870 - ADDED_V1_872 - GROWN_V1_875 - ADDED_V1_885 - GROWN_V1_886 - GROWN_V1_887 - GROWN_V1_888 - GROWN_V1_898 - GROWN_V1_902 - GROWN_V1_907 - ADDED_V1_889 - ADDED_V1_897 - ADDED_V1_824 - GROWN_V1_832 == ADDED_V1_807 == 881 + 2
+    assert len(text.encode("utf-8")) - len(v1_806.encode("utf-8")) - GROWN_V1_820 - ADDED_V1_850 - GROWN_V1_851 - GROWN_V1_852 - GROWN_V1_869 - ADDED_V1_870 - ADDED_V1_872 - GROWN_V1_875 - ADDED_V1_885 - GROWN_V1_886 - GROWN_V1_887 - GROWN_V1_888 - GROWN_V1_898 - GROWN_V1_902 - GROWN_V1_907 - GROWN_V1_909 - ADDED_V1_889 - ADDED_V1_897 - ADDED_V1_824 - GROWN_V1_832 == ADDED_V1_807 == 881 + 2
     assert hashlib.sha256(v1_806.encode("utf-8")).hexdigest() == README_SHA256_V1_806
     assert hashlib.sha256(without_v1_804(text).encode("utf-8")).hexdigest() == README_SHA256_V1_803
     assert without_v1_807(v1_806) == v1_806  # a text without the paragraph is returned as it is

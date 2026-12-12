@@ -29,7 +29,7 @@ import test_call_workflow as plain
 import test_call_workflow_fallback as fallback
 import test_call_workflow_routes as routes
 from test_readme_production import PRODUCTION, cap_problems, link_problems, paragraphs, size
-from test_readme_trim import GROWN_V1_898, GROWN_V1_902, GROWN_V1_907  # v1.898 (row DOC82)
+from test_readme_trim import GROWN_V1_898, GROWN_V1_902, GROWN_V1_907, GROWN_V1_909  # v1.898 (row DOC82)
 from test_readme_trim import GROWN_V1_820  # v1.820 (row DOC67)
 from test_readme_trim import (ADDED_V1_762, ADDED_V1_771, ADDED_V1_757, ADDED_V1_758, ADDED_V1_737, ADDED_V1_746, ADDED_V1_748, ADDED_V1_752, ADDED_V1_753, ADDED_V1_804, GROWN_V1_754, CHECKS_LEAD_V1_748, GROWN_V1_738, GROWN_V1_739, GROWN_V1_750, PAIRED_LEAD_V1_746, WORKFLOWS,
                               WORKFLOWS_CAP, WORKFLOWS_CAP_V1_727, WORKFLOWS_V1_727, WORKFLOW_CAP_V1_724, without_v1_752,
@@ -123,7 +123,8 @@ def test_the_section_stays_under_its_cap_with_room_for_chain3_and_chain4():
     # v1.898 (row DOC82): GROWN_V1_898, its deadline sentence naming `.call_delegated` and the two clauses it drops for room (tests/test_readme_delegated_deadline_v1_898.py)
     # v1.902 (row DOC83): GROWN_V1_902, its deadline sentence naming `.call_pair` and a pair harness's time left (tests/test_readme_pair_deadline_v1_902.py)
     # v1.907 (row DOC84): GROWN_V1_907, its deadline sentence naming the shed shadow and the strong leg and procedure call not made, and the two clauses it drops for room (tests/test_readme_later_calls_deadline_v1_907.py)
-    assert size(text, PRODUCTION) == 26_724 + ADDED_V1_762 + ADDED_V1_771 + ADDED_V1_804 + GROWN_V1_820 + ADDED_V1_850 + GROWN_V1_851 + GROWN_V1_852 + GROWN_V1_869 + ADDED_V1_870 + ADDED_V1_872 + ADDED_V1_875 + ADDED_V1_885 + GROWN_V1_886 + GROWN_V1_887 + GROWN_V1_888 + GROWN_V1_898 + GROWN_V1_902 + GROWN_V1_907  # v1.762 (row DEL3a): the paragraph on the depth cap
+    # v1.909 (row DOC89): GROWN_V1_909, its deadline sentence naming a procedure's `fn` reading the time left, and the sliced-call clause it drops for room (tests/test_readme_procedure_time_left_v1_909.py)
+    assert size(text, PRODUCTION) == 26_724 + ADDED_V1_762 + ADDED_V1_771 + ADDED_V1_804 + GROWN_V1_820 + ADDED_V1_850 + GROWN_V1_851 + GROWN_V1_852 + GROWN_V1_869 + ADDED_V1_870 + ADDED_V1_872 + ADDED_V1_875 + ADDED_V1_885 + GROWN_V1_886 + GROWN_V1_887 + GROWN_V1_888 + GROWN_V1_898 + GROWN_V1_902 + GROWN_V1_907 + GROWN_V1_909  # v1.762 (row DEL3a): the paragraph on the depth cap
 
 
 # ---- each claim on the library ----------------------------------------------------------------------------
@@ -260,7 +261,7 @@ def test_design_changelog_and_note_state_v1_737():
     # is in CHANGELOG.md alone
     assert "; v1.737, " not in status and "(row CHAIN2b)" not in status
     # until v1.750: v1.749 (row CHAIN6c) to v1.745; v1.750 (row DEMO1) to v1.746 until v1.751; from v1.751 (row DOC59a) v1.751 to v1.747; from v1.752 (row DOC59b) v1.752 to v1.748, from v1.753 (row DOC60) v1.753 to v1.749, from v1.754 (row DOC61) v1.754 to v1.750, from v1.755 (row CHAIN7) v1.755 to v1.751 and from v1.756 (row GATE2) v1.756 to v1.752 until v1.757
-    assert re.findall(r"(?:\(|; )(v1\.\d+), ", status) == ["v1.908", "v1.907", "v1.906", "v1.905", "v1.904"]
+    assert re.findall(r"(?:\(|; )(v1\.\d+), ", status) == ["v1.909", "v1.908", "v1.907", "v1.906", "v1.905"]
     assert status.isascii() and len(status.encode("utf-8")) <= 6_000
     changelog = read("CHANGELOG.md").rstrip("\n").splitlines()
     [entry] = [line for line in changelog if line.startswith("- v1.737 ")]  # v1.738 (row DOC57) follows it
@@ -315,7 +316,7 @@ def test_design_changelog_and_note_state_v1_738():
     # ended it
     assert "v1.738, docs and tests: README's paragraph on " not in status and "(row DOC57)" not in status
     # until v1.747: from v1.746 (row CHAIN4d) v1.741's clause had left the line, which v1.742's (row CHAIN5) ended
-    assert status.endswith("(row DEADLINE8); earlier versions are in CHANGELOG.md)")  # the oldest clause kept ends it
+    assert status.endswith("(row DEADLINE9); earlier versions are in CHANGELOG.md)")  # the oldest clause kept ends it
     assert status.isascii() and len(status.encode("utf-8")) <= 6_000
     changelog = read("CHANGELOG.md").rstrip("\n").splitlines()
     # from v1.739 (row CHAIN3a) v1.738's line is the one before the last; from v1.740 (row CHAIN3b) the third last;
@@ -343,12 +344,12 @@ def test_design_changelog_and_note_state_v1_738():
     # from v1.769 (row BATCH1e) each changelog line below is one further from the end
     # from v1.770 (row BATCH1c) each changelog line below is one further from the end
     # from v1.771 (row BATCH1g) each changelog line below is one further from the end
-    assert changelog[-171] == entry and changelog[-170].startswith("- v1.739 (2026-11-30): ")
-    assert changelog[-169].startswith("- v1.740 (2026-11-30): ")
-    assert changelog[-168].startswith("- v1.741 (2026-11-30): ")
-    assert changelog[-167].startswith("- v1.742 (2026-11-30): ")
+    assert changelog[-172] == entry and changelog[-171].startswith("- v1.739 (2026-11-30): ")
+    assert changelog[-170].startswith("- v1.740 (2026-11-30): ")
+    assert changelog[-169].startswith("- v1.741 (2026-11-30): ")
+    assert changelog[-168].startswith("- v1.742 (2026-11-30): ")
     assert entry.count("The paragraph is 597 bytes and the section 3,763, under its 5,000 cap ") == 1
     assert entry.isascii() and len(entry.encode("utf-8")) <= 600
-    assert changelog[-172].startswith("- v1.737 (2026-11-30): ")
+    assert changelog[-173].startswith("- v1.737 (2026-11-30): ")
     note = read("research/production-lessons.md")
     assert "how to run a pick with it." not in note

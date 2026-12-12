@@ -313,10 +313,15 @@ def test_the_readme_names_the_rule_and_the_reason():
     found = [p for p in part.split("\n\n") if p.startswith("A model built for some tasks can be kept to them.")]
     assert len(found) == 1
     text = found[0]
-    for key in ('`"scope_tasks"`', "`out_of_scope`", "`<task>@<slice>`", "`DESIGN.md` 4.1 and 5.2",
+    for key in ('`"scope_tasks"`', "`out_of_scope`", "`DESIGN.md` 4.1 and 5.2",
                 "(research/production-lessons.md#your-own-trained-model-is-a-candidate-kept-to-the-tasks-"
                 "it-was-measured-on)"):
         assert key in text, key
+    # from v1.909 (row DOC89) the paragraph's sliced-call clause, which named `<task>@<slice>`, is dropped for room,
+    # since DESIGN 5.2 v1.586 states it (tests/test_readme_procedure_time_left_v1_909.py), so v1.908's README names it
+    from test_readme_trim import SCOPE_V1_908, without_v1_909
+    assert "`<task>@<slice>`" not in text and SCOPE_V1_908.count("`<task>@<slice>`") == 1
+    assert without_v1_909(text).count("`<task>@<slice>`") == 1
     note = (ROOT / "research" / "production-lessons.md").read_text(encoding="utf-8")
     quotes = [q for q in text.split('"')[1::2] if " " in q]
     assert quotes == ["These capabilities are each trained separately and can be deployed as tools and "

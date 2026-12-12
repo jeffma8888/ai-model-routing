@@ -22,7 +22,7 @@ from model_routing import Budget, BudgetExceeded, BudgetLedger, RateLimiter
 from test_executor_health import MESSAGES, Clock, _called, _executor, _ok, _watched
 from test_health_readme_v1_851 import HEALTH as HEALTH_V1_851, PAIR as PAIR_V1_851, SECTION_V1_851
 from test_readme_production import PRODUCTION, PRODUCTION_CAP, link_problems, paragraphs, size
-from test_readme_trim import GROWN_V1_898, GROWN_V1_902, GROWN_V1_907, without_v1_898  # v1.898 (row DOC82)
+from test_readme_trim import GROWN_V1_898, GROWN_V1_902, GROWN_V1_907, GROWN_V1_909, without_v1_898  # v1.898 (row DOC82)
 from test_readme_trim import GROWN_V1_869  # v1.869 (row DOC72)
 from test_readme_trim import without_v1_870  # v1.870 (row DOC73)
 from test_readme_trim import ADDED_V1_870  # v1.870 (row DOC73)
@@ -93,7 +93,8 @@ def test_the_section_has_the_stated_room_and_its_links_resolve():
     # v1.898 (row DOC82): GROWN_V1_898, its deadline sentence naming `.call_delegated` and the two clauses it drops for room (tests/test_readme_delegated_deadline_v1_898.py)
     # v1.902 (row DOC83): GROWN_V1_902, its deadline sentence naming `.call_pair` and a pair harness's time left (tests/test_readme_pair_deadline_v1_902.py)
     # v1.907 (row DOC84): GROWN_V1_907, its deadline sentence naming the shed shadow and the strong leg and procedure call not made, and the two clauses it drops for room (tests/test_readme_later_calls_deadline_v1_907.py)
-    assert size(text, PRODUCTION) - GROWN_V1_869 - ADDED_V1_870 - ADDED_V1_872 - ADDED_V1_875 - ADDED_V1_885 - GROWN_V1_886 - GROWN_V1_887 - GROWN_V1_888 - GROWN_V1_898 - GROWN_V1_902 - GROWN_V1_907 == SECTION_V1_851 + GROWN_V1_852 == SECTION_V1_852
+    # v1.909 (row DOC89): GROWN_V1_909, its deadline sentence naming a procedure's `fn` reading the time left, and the sliced-call clause it drops for room (tests/test_readme_procedure_time_left_v1_909.py)
+    assert size(text, PRODUCTION) - GROWN_V1_869 - ADDED_V1_870 - ADDED_V1_872 - ADDED_V1_875 - ADDED_V1_885 - GROWN_V1_886 - GROWN_V1_887 - GROWN_V1_888 - GROWN_V1_898 - GROWN_V1_902 - GROWN_V1_907 - GROWN_V1_909 == SECTION_V1_851 + GROWN_V1_852 == SECTION_V1_852
     assert PRODUCTION_CAP - SECTION_V1_852 == ROOM_V1_852 and PRODUCTION_CAP == 30_000
     assert link_problems(text) == []
 
@@ -183,7 +184,7 @@ def test_the_changelog_holds_v1_852_and_its_clause_left_the_status_line():
     # ..._comes_third_in_the_status_line until v1.855 (row T119), then ..._comes_fourth_in_the_status_line until
     # v1.856 (row T120), then ..._comes_fifth_in_the_status_line until v1.857 (row E29a), whose clause pushed it off
     changelog = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")
-    last = changelog[-57]
+    last = changelog[-58]
     assert last.startswith("- v1.852 (2026-12-07): docs and tests (5.2, row T116, review iter-757 should-fix 1 and 2, "
                            "nits 1, 2 and 4). README's pair sentence says again that with `harness_reserves=True` ")
     for words in ("the harness is given `reserve(side, tokens)` and must call it before each side call,",
@@ -195,7 +196,7 @@ def test_the_changelog_holds_v1_852_and_its_clause_left_the_status_line():
     assert "bytes" not in last and last.isascii() and len(last.encode("utf-8")) <= 600
     assert sum(line.startswith("- v1.852 ") for line in changelog) == 1
     status = next(line for line in DESIGN.read_text(encoding="utf-8").splitlines() if line.startswith("Status: "))
-    assert status.startswith("Status: v1.908, 2026-12-11 (v1.908, ")
+    assert status.startswith("Status: v1.909, 2026-12-11 (v1.909, ")
     # from v1.856 (row T120) its clause ended the line; from v1.857 (row E29a) it has left it, and v1.853's ends it
     assert "; v1.852, " not in status and "when the rate limiter or a budget refuses its entry (row T116)" not in status
     # from v1.858 (row E29b) v1.853's clause has left the line too, and v1.854's ends it
@@ -208,10 +209,10 @@ def test_the_changelog_holds_v1_852_and_its_clause_left_the_status_line():
     # from v1.865 (row DOC75) v1.860's clause has left the line too, and v1.861's ends it
     # from v1.866 (row T125) v1.861's clause has left the line too, and v1.862's ends it
     # later versions pushed more off; the oldest clause kept ends it (v1.891's at v1.895, row T134)
-    assert status.endswith("left and passes it the time left (row DEADLINE8); earlier versions are in "
+    assert status.endswith("no time is left, whatever the provider (row DEADLINE9); earlier versions are in "
                            "CHANGELOG.md)")
     assert status.count("; v1.") == 4 and status.isascii() and "; v1.848, " not in status
-    assert status.endswith(" (row DEADLINE8); earlier versions are in CHANGELOG.md)")  # (row T117) until v1.858 (row E29b),
+    assert status.endswith(" (row DEADLINE9); earlier versions are in CHANGELOG.md)")  # (row T117) until v1.858 (row E29b),
     # then (row E28f) until v1.859 (row T121), then (row T119) until v1.860 (row T122), then (row T120) until
     # v1.861 (row E29c), then (row E29a) until v1.862 (row DOC71)
     assert re.search(r"\(row T112\)", status) is None

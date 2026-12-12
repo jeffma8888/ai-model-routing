@@ -29,7 +29,7 @@ from test_readme_production import PRODUCTION, PRODUCTION_CAP, paragraphs, size
 from test_readme_trim import (DEADLINE_V1_902, DEADLINE_V1_907, GROWN_V1_907, HEALTH_END_V1_884, HEALTH_LEAD,
                               LATER_CLAUSE_V1_907, LATER_V1_907, OUTAGE_V1_886, README_SHA256_V1_901,
                               README_SHA256_V1_906, SCOPE_LEAD, SCOPE_V1_906, SCOPE_V1_907, SWAPS_V1_907, VAR_LEAD,
-                              VARIANT_V1_906, VARIANT_V1_907, without_v1_902, without_v1_907)
+                              VARIANT_V1_906, VARIANT_V1_907, without_v1_902, without_v1_907, without_v1_909)
 
 ROOT = Path(__file__).resolve().parents[1]
 README = ROOT / "README.md"
@@ -77,7 +77,7 @@ def _subsection(design, heading):
 # --- the README words -------------------------------------------------------------------------------------------
 
 def test_the_sentence_names_the_shed_shadow_and_the_later_calls_before_its_time_left_clause():
-    text = _readme()
+    text = without_v1_909(_readme())  # from v1.909 (row DOC89), whose sentence names a procedure's fn: v1.908's README
     assert text.count(DEADLINE_V1_907) == 1 and text.count(DEADLINE_V1_902) == 0
     assert DEADLINE_V1_907 == DEADLINE_V1_902.replace(LEFT, LATER_CLAUSE_V1_907 + LEFT)
     assert DEADLINE_V1_907.endswith("`deadline_cut_calls`" + LATER_CLAUSE_V1_907 + LEFT)
@@ -108,7 +108,7 @@ def test_the_new_names_are_the_code_s():
 
 
 def test_the_sentence_still_ends_the_health_paragraph_and_the_promotion_one_follows():
-    text = _readme()
+    text = without_v1_909(_readme())  # from v1.909 (row DOC89), whose sentence names a procedure's fn: v1.908's README
     found = paragraphs(text, PRODUCTION)
     [at] = [i for i, p in enumerate(found) if p.startswith(HEALTH_LEAD)]
     assert found[at].endswith(HEALTH_END_V1_884 + OUTAGE_V1_886 + DEADLINE_V1_907)
@@ -117,7 +117,7 @@ def test_the_sentence_still_ends_the_health_paragraph_and_the_promotion_one_foll
 
 
 def test_each_dropped_clause_is_gone_and_stated_where_its_paragraph_s_pointer_names():
-    text, design = _readme(), _design()
+    text, design = without_v1_909(_readme()), _design()  # from v1.909 (row DOC89): v1.908's README
     assert len(DROPPED_V1_907) == 2
     for lead, clause, pointer, heading, owner, phrase in DROPPED_V1_907:
         now, before = _paragraph(text, lead), _paragraph(without_v1_907(text), lead)
@@ -131,7 +131,7 @@ def test_each_dropped_clause_is_gone_and_stated_where_its_paragraph_s_pointer_na
 
 
 def test_the_section_holds_the_stated_room():
-    text = _readme()
+    text = without_v1_909(_readme())  # from v1.909 (row DOC89), whose sentence names a procedure's fn: v1.908's README
     assert size(without_v1_907(text), PRODUCTION) == SECTION_V1_906
     assert size(text, PRODUCTION) == SECTION_V1_906 + GROWN_V1_907 == SECTION_V1_907 <= PRODUCTION_CAP
     assert PRODUCTION_CAP - SECTION_V1_907 == ROOM_V1_907
@@ -193,7 +193,8 @@ def test_design_5_2_states_v1_907_after_v1_902_and_restates_the_room():
     lines = design.split("\n")
     [at] = [i for i, line in enumerate(lines) if line.startswith("- v1.907 README later-call deadline (row DOC84; ")]
     assert lines[at - 1].startswith("- v1.902 README pair deadline (row DOC83; ")
-    assert lines[at + 1].startswith("- v1.668 self-consistency minimum (row JUDGE2b, ")
+    assert lines[at + 1].startswith("- v1.909 README procedure time left (row DOC89; ")  # from v1.909 (row DOC89)
+    assert lines[at + 2].startswith("- v1.668 self-consistency minimum (row JUDGE2b, ")
     five2 = design.split("\n### 5.2 ", 1)[1].split("\n### 5.3 ", 1)[0]
     bullet = lines[at]
     assert five2.count(bullet) == 1
@@ -215,9 +216,8 @@ def test_design_5_2_states_v1_907_after_v1_902_and_restates_the_room():
     assert bullet.count("`") % 2 == 0 and "``" not in bullet
     assert _bytes(bullet) <= 6_000 and not any(d in bullet for d in NO_DASH)
     assert design.count("Room, as of v1.") == 1
-    assert design.count(f"Room, as of v1.907: `## Running it in production` is {SECTION_V1_907:,} of its "
-                        f"{PRODUCTION_CAP:,}-byte cap (v1.629), {ROOM_V1_907:,} bytes of room, which the README words "
-                        "of later rows share.") == 1
+    # from v1.909 (row DOC89) the one room sentence is v1.909's (tests/test_readme_procedure_time_left_v1_909.py)
+    assert "Room, as of v1.907: " not in design
     for _, _, _, _, _, phrase in DROPPED_V1_907:
         assert bullet.count(phrase) == 1, phrase
 
@@ -226,7 +226,7 @@ def test_the_changelog_holds_v1_907_before_v1_908_and_its_clause_comes_second():
     # named test_the_changelog_ends_with_v1_907_and_the_status_line_leads_with_it until v1.908 (row DEADLINE10),
     # whose line follows it and whose clause leads
     changelog = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")
-    last = changelog[-2]
+    last = changelog[-3]
     assert last.startswith("- v1.907 (2026-12-11): docs and tests (5.2, row DOC84). README's sentence on a whole-call "
                            "`deadline_s` in `## Running it in production` says that once the deadline has passed "
                            "`.call` sheds a shadow given no `shadow_runner` (7 v1.904)")
@@ -236,13 +236,14 @@ def test_the_changelog_holds_v1_907_before_v1_908_and_its_clause_comes_second():
     assert last.endswith(" No package module, README transcript or evidence file changes.")
     assert "bytes" not in last and last.isascii() and _bytes(last) <= 600 and not any(d in last for d in NO_DASH)
     assert sum(line.startswith("- v1.907 ") for line in changelog) == 1
-    assert changelog[-3].startswith("- v1.906 (2026-12-11): ")
-    assert changelog[-1].startswith("- v1.908 (2026-12-11): ")  # from v1.908 (row DEADLINE10)
+    assert changelog[-4].startswith("- v1.906 (2026-12-11): ")
+    assert changelog[-2].startswith("- v1.908 (2026-12-11): ")  # from v1.908 (row DEADLINE10)
+    assert changelog[-1].startswith("- v1.909 (2026-12-11): ")  # from v1.909 (row DOC89)
     status = _design().split("\n")[2]
-    assert status.startswith("Status: v1.908, 2026-12-11 (v1.908, ")  # from v1.908 (row DEADLINE10), whose clause leads
+    assert status.startswith("Status: v1.909, 2026-12-11 (v1.909, ")  # from v1.909 (row DOC89), whose clause leads
     assert status.count("(row DEADLINE10); v1.907, docs and tests: README's production deadline sentence names "
                         "the shed shadow and the strong leg and procedure model call not made once no time is left "
                         "(row DOC84); v1.906, ") == 1
     assert "; v1.903, " not in status and "(row DOC49)" not in status  # from v1.908 (row DEADLINE10)
     assert status.count("; v1.") == 4 and "(row DOC83)" not in status and status.isascii()
-    assert status.endswith("it the time left (row DEADLINE8); earlier versions are in CHANGELOG.md)")
+    assert status.endswith("left, whatever the provider (row DEADLINE9); earlier versions are in CHANGELOG.md)")
