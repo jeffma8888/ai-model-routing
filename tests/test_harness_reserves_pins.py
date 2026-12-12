@@ -141,12 +141,12 @@ def _bullet():
     # one further from the end of 7 from v1.837 (row T107), whose sub-bullet ends it
     # one further from the end of 7 from v1.841 (row T109), whose sub-bullet ends it
     # seven further from the end of 7 from v1.862 (row DOC71), which split the health rule's two lines into nine
-    assert lines[-48].startswith("  - v1.818 a harness reserves its own side calls ")
-    assert lines[-47].startswith("  - v1.821 the tests of v1.818's reserving harness (row T100, ")
-    # thirty-five further from the end of 7 from v1.876 to v1.905 (rows DEADLINE1a to DEADLINE1c2, DEADLINE3, DEADLINE5,
-    # DEADLINE6, DEADLINE6b, DEADLINE7, DEADLINE8 and DEADLINE9),
+    assert lines[-51].startswith("  - v1.818 a harness reserves its own side calls ")
+    assert lines[-50].startswith("  - v1.821 the tests of v1.818's reserving harness (row T100, ")
+    # thirty-eight further from the end of 7 from v1.876 to v1.906 (rows DEADLINE1a to DEADLINE1c2, DEADLINE3,
+    # DEADLINE5, DEADLINE6, DEADLINE6b, DEADLINE7, DEADLINE8, DEADLINE9 and VAL2),
     # whose bullets and sub-bullets end it
-    return lines[-48]  # one further from the end of 7 from v1.873 (row BUDGET7a), whose sub-bullet follows v1.821's
+    return lines[-51]  # one further from the end of 7 from v1.873 (row BUDGET7a), whose sub-bullet follows v1.821's
 
 
 def test_design_7_v1_818_says_what_v1_819_restates():
@@ -178,10 +178,10 @@ def test_design_7_v1_818_says_what_v1_819_restates():
     # one further from the end of 7 from v1.841 (row T109), whose sub-bullet ends it
     # seven further from the end of 7 from v1.862 (row DOC71), which split the health rule's two lines into nine
     # one further from the end of 7 from v1.873 (row BUDGET7a), whose sub-bullet follows v1.821's
-    # thirty-five further from the end of 7 from v1.876 to v1.905 (rows DEADLINE1a to DEADLINE1c2, DEADLINE3, DEADLINE5,
-    # DEADLINE6, DEADLINE6b, DEADLINE7, DEADLINE8 and DEADLINE9),
+    # thirty-eight further from the end of 7 from v1.876 to v1.906 (rows DEADLINE1a to DEADLINE1c2, DEADLINE3,
+    # DEADLINE5, DEADLINE6, DEADLINE6b, DEADLINE7, DEADLINE8, DEADLINE9 and VAL2),
     # whose bullets and sub-bullets end it
-    moved = DESIGN.read_text(encoding="utf-8").split("\n## 8. Monitoring")[0].rstrip("\n").split("\n")[-47]
+    moved = DESIGN.read_text(encoding="utf-8").split("\n## 8. Monitoring")[0].rstrip("\n").split("\n")[-50]
     assert moved.count("; the docstrings; the spec, CHANGELOG and Status lines; from v1.819 (row T99, "
                        "tests/test_harness_reserves_pins.py), another `RateLimited` raised after a caught "
                        "refusal") == 1
@@ -218,18 +218,18 @@ def test_the_changelog_holds_v1_819_and_its_clause_left_the_status_line():
     # one further from the end from v1.841 (row T109), whose CHANGELOG line ends the file
     # one further from the end from v1.842 (row CI40), whose CHANGELOG line ends the file
     # one further from the end from v1.843 (row T110), whose CHANGELOG line ends the file
-    line = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")[-87]
+    line = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")[-88]
     assert line.startswith("- v1.819 (2026-12-05): docs, code and tests (7, row T99, review iter-721 should-fix 1 to "
                            "3, nits 1 to 5). DESIGN 7 v1.818 says a call its reserving harness's refusals end is in no "
                            "`rate_limited_calls` count, ")
     assert line.endswith("; no behaviour, README transcript or evidence file changes.")
     assert len(line.encode("utf-8")) <= 600 and line.isascii()
     status = DESIGN.read_text(encoding="utf-8").split("\n")[2]
-    assert status.startswith("Status: v1.905, 2026-12-11 (v1.905, ")
+    assert status.startswith("Status: v1.906, 2026-12-11 (v1.906, ")
     # its clause was the line's last from v1.823 (row T101) and left it at v1.824 (row E28b)
     assert "; v1.819, " not in status and "(row T99)" not in status
     assert status.count("; v1.") == 4 and "; v1.818, " not in status
-    assert status.endswith("(row DEADLINE7); earlier versions are in CHANGELOG.md)")
+    assert status.endswith("(row DOC83); earlier versions are in CHANGELOG.md)")
 
 
 def test_the_lines_of_this_file_and_the_v1_818_file_are_at_most_120_columns():

@@ -354,17 +354,19 @@ def test_a_refused_key_propagates_after_the_attempts_before_it(tmp_path):
     assert [(r["model"], r["outcome"]) for r in monitor.records] == [("v/m", "error")]
 
 
-def test_a_hand_built_route_of_an_unknown_model_calls_the_provider_before_the_cost_lookup(tmp_path):
-    # review iter-421 nit 1: as in v1.573, the provider is called, then registry.get raises
+def test_a_hand_built_route_of_an_unknown_model_is_refused_before_the_provider_is_called(tmp_path):
+    # review iter-421 nit 1: as in v1.573, the provider was called, then registry.get raised; named
+    # test_a_hand_built_route_of_an_unknown_model_calls_the_provider_before_the_cost_lookup until v1.906 (row VAL2),
+    # from which .call_delegated refuses the entry before any call
     registry = two_variants(tmp_path)
     router = measured_router(registry)
     route = dataclasses.replace(router.select("review"), primary="x/unknown", fallbacks=())
     decision = DelegationDecision("review", "cost_effective", "v/m", DELEGATE, "x/unknown",
                                   "delegate_cheaper", False, True, 0.002, 0.001, 0.0, 0.8, route)
     provider = FakeProvider({"x/unknown": ok})
-    with pytest.raises(KeyError):
+    with pytest.raises(ValueError, match="^delegate route entry 'x/unknown' is no registry model"):
         fixed_executor(router, provider).call_delegated(decision, MESSAGES)
-    assert (provider.calls, provider.call_options) == ([("x/unknown", MESSAGES)], [None])
+    assert (provider.calls, provider.call_options) == ([], [])
 
 
 # Docs

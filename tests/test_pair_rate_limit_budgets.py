@@ -158,29 +158,29 @@ def test_design_and_changelog_state_v1_800_and_the_status_line_no_longer_holds_i
     # one further from the end of 7 from v1.837 (row T107), whose sub-bullet ends it
     # one further from the end of 7 from v1.841 (row T109), whose sub-bullet ends it
     # seven further from the end of 7 from v1.862 (row DOC71), which split the health rule's two lines into nine
-    # thirty-five further from v1.876 to v1.905 (rows DEADLINE1a to DEADLINE1c2, DEADLINE3, DEADLINE5, DEADLINE6, DEADLINE6b, DEADLINE7, DEADLINE8 and DEADLINE9), one from v1.873 (row BUDGET7a); from v1.812 (row BUDGET3c) v1.812's sub-bullet follows it, from v1.813 (row BUDGET4a) v1.813's,
-    last = lines[-54]
+    # thirty-eight further from v1.876 to v1.906 (rows DEADLINE1a to DEADLINE1c2, DEADLINE3, DEADLINE5, DEADLINE6, DEADLINE6b, DEADLINE7, DEADLINE8, DEADLINE9 and VAL2), one from v1.873 (row BUDGET7a); from v1.812 (row BUDGET3c) v1.812's sub-bullet follows it, from v1.813 (row BUDGET4a) v1.813's,
+    last = lines[-57]
     # and from v1.814 (row BUDGET4b) v1.814's ends 7
     # one further from the end of 7 from v1.821 (row T100), whose sub-bullet of v1.818's tests ends it
     # one further from the end of 7 from v1.836 (row HEALTH1a), whose bullet ends it
     # one further from the end of 7 from v1.837 (row T107), whose sub-bullet ends it
     # one further from the end of 7 from v1.841 (row T109), whose sub-bullet ends it
-    assert lines[-53].startswith("  - v1.812 a 429 closes its model (row BUDGET3, part BUDGET3c, ")
+    assert lines[-56].startswith("  - v1.812 a 429 closes its model (row BUDGET3, part BUDGET3c, ")
     # one further from the end of 7 from v1.821 (row T100), whose sub-bullet of v1.818's tests ends it
     # one further from the end of 7 from v1.836 (row HEALTH1a), whose bullet ends it
     # one further from the end of 7 from v1.837 (row T107), whose sub-bullet ends it
     # one further from the end of 7 from v1.841 (row T109), whose sub-bullet ends it
-    assert lines[-51].startswith("  - v1.813 a refused call's ID (row BUDGET4, part BUDGET4a): ")
+    assert lines[-54].startswith("  - v1.813 a refused call's ID (row BUDGET4, part BUDGET4a): ")
     # one further from the end of 7 from v1.821 (row T100), whose sub-bullet of v1.818's tests ends it
     # one further from the end of 7 from v1.836 (row HEALTH1a), whose bullet ends it
     # one further from the end of 7 from v1.837 (row T107), whose sub-bullet ends it
     # one further from the end of 7 from v1.841 (row T109), whose sub-bullet ends it
-    assert lines[-50].startswith("  - v1.814 a call refused whole leaves a record (row BUDGET4, part BUDGET4b): ")
+    assert lines[-53].startswith("  - v1.814 a call refused whole leaves a record (row BUDGET4, part BUDGET4b): ")
     # one further from the end of 7 from v1.821 (row T100), whose sub-bullet of v1.818's tests ends it
     # one further from the end of 7 from v1.836 (row HEALTH1a), whose bullet ends it
     # one further from the end of 7 from v1.837 (row T107), whose sub-bullet ends it
     # one further from the end of 7 from v1.841 (row T109), whose sub-bullet ends it
-    assert lines[-55].startswith("  - v1.799 pairs under a rate limiter (row BUDGET2c3c, ")
+    assert lines[-58].startswith("  - v1.799 pairs under a rate limiter (row BUDGET2c3c, ")
     assert last.startswith("  - v1.800 a pair route under a limiter and a budget (row T89, review iter-693 should-fix "
                            "1): ")
     for said in ("a pair the limiter refuses after a `downgrade` move (v1.681) ends the move, as a refused entry "
@@ -200,17 +200,17 @@ def test_design_and_changelog_state_v1_800_and_the_status_line_no_longer_holds_i
     assert len(last.encode("utf-8")) <= 3_000 and last.isascii()
     status = design.split("\n")[2]
     # its clause was second from v1.801 (row DOC65) and left the line at v1.805 (row FIT2), its CHANGELOG line staying
-    assert status.startswith("Status: v1.905, 2026-12-11 (v1.905, ")
+    assert status.startswith("Status: v1.906, 2026-12-11 (v1.906, ")
     assert status.count("v1.800, docs and tests: DESIGN 7 states that under a `rate_limiter` a pair route meets a "
                         "budget as `.call` does, ") == 0
-    assert status.endswith("(row DEADLINE7); earlier versions are in CHANGELOG.md)")
+    assert status.endswith("(row DOC83); earlier versions are in CHANGELOG.md)")
     assert status.count("(row T89); v1.799, spec, code and tests: ") == 0  # v1.799's clause left the line at v1.804
-    assert status.endswith("(row DEADLINE7); earlier versions are in CHANGELOG.md)") and status.isascii()
+    assert status.endswith("(row DOC83); earlier versions are in CHANGELOG.md)") and status.isascii()
     assert "(row BUDGET2c2b)" not in status  # v1.795's clause left the line at v1.800
     changelog = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")
-    assert changelog[-106].startswith("- v1.800 (2026-12-04): docs and tests (7, row T89). DESIGN 7 states for a pair "
+    assert changelog[-107].startswith("- v1.800 (2026-12-04): docs and tests (7, row T89). DESIGN 7 states for a pair "
                                     "route under a `rate_limiter` and a budget what v1.799 does: ")
-    assert changelog[-106].endswith(" No code behaviour, route, decision, record, README transcript or evidence file "
+    assert changelog[-107].endswith(" No code behaviour, route, decision, record, README transcript or evidence file "
                                   "changes.")
-    assert len(changelog[-106].encode("utf-8")) <= 600 and changelog[-106].isascii()
-    assert changelog[-107].startswith("- v1.799 (2026-12-04): ")
+    assert len(changelog[-107].encode("utf-8")) <= 600 and changelog[-107].isascii()
+    assert changelog[-108].startswith("- v1.799 (2026-12-04): ")

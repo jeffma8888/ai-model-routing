@@ -219,10 +219,13 @@ def _seven():
     return text[text.index("## 7. Execution with fallback"):text.index("## 8. Monitoring")].rstrip("\n").split("\n")
 
 
-def test_design_7_ends_with_the_v1_905_bullet_after_v1_904_s():
+def test_design_7_holds_the_v1_905_bullet_after_v1_904_s_and_before_v1_906_s():
+    # named test_design_7_ends_with_the_v1_905_bullet_after_v1_904_s until v1.906 (row VAL2), whose bullet and two
+    # sub-bullets follow it
     lines = _seven()
-    assert lines[-6].startswith("- v1.904 a deadline for an inline shadow ")
-    bullet, limits, tests = lines[-3:]
+    assert lines[-9].startswith("- v1.904 a deadline for an inline shadow ")
+    bullet, limits, tests = lines[-6:-3]  # from v1.906 (row VAL2)
+    assert lines[-3].startswith("- v1.906 a hand-off's route checked against the registry ")  # from v1.906 (row VAL2)
     assert bullet.startswith("- v1.905 a deadline for a cascade's strong leg and a procedure's model calls (row "
                              "DEADLINE9; v1.537, v1.578, v1.876 and v1.884): ")
     for words in ("a cascade's strong leg and each model call of a procedure's handle take v1.884's no-call check "
@@ -259,10 +262,13 @@ def test_design_7_v1_876_and_v1_884_point_to_v1_905():
                             "pointer added at v1.905, row DEADLINE9). A call not made keeps") == 1
 
 
-def test_the_changelog_ends_with_v1_905_and_the_status_line_leads_with_it():
+def test_the_changelog_holds_v1_905_before_v1_906_and_its_clause_comes_second():
+    # named test_the_changelog_ends_with_v1_905_and_the_status_line_leads_with_it until v1.906 (row VAL2),
+    # whose line follows it and whose clause leads
     last = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")
-    assert last[-2].startswith("- v1.904 (2026-12-11): ")
-    line = last[-1]
+    assert last[-3].startswith("- v1.904 (2026-12-11): ")
+    line = last[-2]
+    assert last[-1].startswith("- v1.906 (2026-12-11): ")  # from v1.906 (row VAL2)
     assert line.startswith("- v1.905 (2026-12-11): spec, code and tests (7, row DEADLINE9). ")
     for words in ("a cascade's strong leg and each model call of a procedure's handle take v1.884's no-call check "
                   "whatever the provider's signature",
@@ -271,8 +277,10 @@ def test_the_changelog_ends_with_v1_905_and_the_status_line_leads_with_it():
     assert line.isascii() and len(line.encode("utf-8")) <= 600 and not any(d in line for d in NO_DASH)
     assert sum(x.startswith("- v1.905 ") for x in last) == 1
     status = DESIGN.read_text(encoding="utf-8").split("\n")[2]
-    assert status.startswith("Status: v1.905, 2026-12-11 (v1.905, spec, code and tests: with a deadline, a cascade's "
-                             "strong leg and a procedure's model calls are not made once no time is left, whatever the "
-                             "provider (row DEADLINE9); v1.904, ")
-    assert status.endswith("as `.call_pair` does (row DEADLINE7); earlier versions are in CHANGELOG.md)")
+    assert status.startswith("Status: v1.906, 2026-12-11 (v1.906, ")  # from v1.906 (row VAL2), whose clause leads
+    assert status.count("(row VAL2); v1.905, spec, code and tests: with a deadline, a cascade's strong leg and a "
+                        "procedure's model calls are not made once no time is left, whatever the provider (row "
+                        "DEADLINE9); v1.904, ") == 1
+    assert status.endswith("given a `harness` (row DOC83); earlier versions are in CHANGELOG.md)")
     assert status.count("; v1.") == 4 and "(row DEADLINE6b)" not in status and status.isascii()
+    assert "; v1.901, " not in status and "(row DEADLINE7)" not in status  # from v1.906 (row VAL2)
