@@ -279,7 +279,7 @@ def test_only_the_0_5_share_of_5e_324_is_0_0_and_it_fires_at_a_window_s_first_ad
         {"budget": "d", "share": 0.5, "spent_usd": 0.0, "limit_usd": 5e-324, "window": "2026-12-12"},)
 
 
-# --- from row VAL2 (DESIGN 7 v1.906): each setup of the T143 to T144 tests, refused before any call ------------------
+# --- from row VAL2 (DESIGN 7 v1.906): each setup of the T143 to T144 and DOC86 to DOC88 tests, refused before any call
 
 OTHER = Budget("s", 1.0, "refuse", strict=True, task="other")  # strict, so the ledger is strict, but not task t's
 SETUPS = {  # the fallbacks, monitor, provider answer and budgets each restated test ran, by its row
@@ -392,8 +392,8 @@ def test_design_7_v1_905_names_these_tests_and_says_a_hand_off_runs_neither():
                        "0.0 with the bound None and releasing it through `.settle_unpriced`, adding 0.0, when the "
                        "provider answers and through `.settle` at 0.0 when it fails the ID, a warn budget already at "
                        "a share writing no record and one of `5e-324` its 0.5 share's record, provider failing or "
-                       "answering (the tests of rows T143 to T144 restated at v1.906 as its refusal before any call, "
-                       "v1.906; pointer added at v1.906, row VAL2); the docstring;") == 1
+                       "answering (the tests of rows T143 to T144 and DOC86 to DOC88 restated at v1.906 as its "
+                       "refusal before any call, v1.906; pointer added at v1.906, row VAL2); the docstring;") == 1
     assert tests.endswith("; the docstring; the spec, CHANGELOG and Status lines.")
     for line in (bullet, limits, tests):
         assert line.isascii() and not any(d in line for d in NO_DASH)

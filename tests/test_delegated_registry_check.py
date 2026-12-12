@@ -1,8 +1,9 @@
 """DESIGN 7 v1.906 (row VAL2): `.call_delegated` given no `harness` checks each route entry against the registry.
 
 At v1.905 a decision built by hand (13.6's fields are public) whose route named an ID no registry holds, a cascade's,
-a procedure's or a typo, sent that ID to the caller's provider as a model, and the cost lookup or a monitor's record
-then raised `KeyError` (rows T143 to T144 pinned it in tests/test_executor_deadline_later_calls_paths.py). From v1.906
+a procedure's or a typo, sent that ID, once a call reached it, to the caller's provider as a model, and the cost
+lookup or a monitor's record then raised `KeyError` (rows T143 to T144 and DOC86 to DOC88 pinned it in
+tests/test_executor_deadline_later_calls_paths.py). From v1.906
 the first such entry of `(route.primary, *route.fallbacks)` raises `ValueError` naming it, after the reserved-tag check
 and before the `deadline_s` check, any clock read, ID, reservation, hold, provider call or record. A pair decision keeps
 v1.684's and v1.685's checks, and every decision from `decide_delegation` runs as before. Committed ahead of the code
@@ -63,12 +64,13 @@ class _Limiter(RateLimiter):
         return super().reserve(model, tokens, batch=batch)
 
 
-def _run(primary=None, fallbacks=None, budget=None, **call):
-    """decide_delegation's hand-off for task t (route f/p then f/s), its primary and fallbacks replaced when given,
-    on an executor with a monitor, a ledger and a rate limiter; every model, and every ID, answers "ok" at once."""
+def _run(primary=None, fallbacks=None, budget=None, decide=None):
+    """decide_delegation's hand-off for task t (route f/p then f/s) given ``decide``'s keywords, its primary and
+    fallbacks replaced when given, on an executor with a monitor, a ledger and a rate limiter; every model, and every
+    ID, answers "ok" at once."""
     router = cascade_router()
     decision = router.decide_delegation("t", "f/s", "cost_effective", context_tokens=5000, brief_tokens=100,
-                                        result_tokens=20)
+                                        result_tokens=20, **(decide or {}))
     route = decision.route
     route = dataclasses.replace(route, primary=route.primary if primary is None else primary,
                                 fallbacks=route.fallbacks if fallbacks is None else fallbacks)
@@ -112,6 +114,7 @@ def test_a_primary_outside_the_registry_is_refused_before_any_call(entry, deadli
 @ENTRIES
 @DEADLINES
 def test_a_fallback_outside_the_registry_is_refused_before_the_registry_primary_runs(entry, deadline_s):
+    """The registry primary answers, so at v1.905 no call reached the fallback and the hand-off returned."""
     executor, decision, seen = _run("f/p", (entry,))
     with pytest.raises(ValueError) as raised:
         executor.call_delegated(decision, BRIEF, **_kwargs(deadline_s))
@@ -144,8 +147,10 @@ def test_a_reserved_tag_beside_such_an_entry_raises_its_own_error():
     _untouched(seen)
 
 
-def test_a_decision_from_decide_delegation_runs_as_before():
-    executor, decision, seen = _run()
+@pytest.mark.parametrize("decide", [{}, {"work_calls": 3}, {"depth": 1}], ids=["one-call", "three-calls", "depth-1"])
+def test_a_decision_from_decide_delegation_runs_as_before(decide):
+    executor, decision, seen = _run(decide=decide)
+    assert decision.mode == DELEGATE
     assert all(entry in executor.router.registry for entry in (decision.route.primary, *decision.route.fallbacks))
     result = executor.call_delegated(decision, BRIEF, deadline_s=10.0)
     assert (result.model, result.text) == (decision.route.primary, "ok")
@@ -222,7 +227,9 @@ def test_design_7_ends_with_the_v1_906_bullet_after_v1_905_s():
                   "`.call_workflow` already refuses a step route that is no registry model, cascade of its task or "
                   "procedure of the run before any ID (v1.734)",
                   "Not a breaking change by the Engineering rule: ",
-                  "returned only when, with no monitor, the provider failed the ID and a later entry answered"):
+                  "and returned when no call reached that entry, its registry primary answering, say; a check "
+                  "made before any call cannot hang on which entry answers, so each such run now raises "
+                  "`ValueError` before any call"):
         assert bullet.count(words) == 1, words
     assert limits.startswith("  - Stated limits: the check reads membership alone, ")
     for words in ("The docstring of `.call_delegated` says so.",
@@ -246,8 +253,8 @@ def test_design_7_v1_574_v1_684_and_v1_905_point_to_v1_906():
                   "From v1.906 a hand-off given no `harness` refuses a route entry no registry holds before any call, "
                   "so the sentences above on a decision built by hand naming a cascade's or a procedure's ID describe "
                   "v1.905 alone (v1.906; pointer added at v1.906, row VAL2).",
-                  "provider failing or answering (the tests of rows T143 to T144 restated at v1.906 as its refusal "
-                  "before any call, v1.906; pointer added at v1.906, row VAL2); the docstring;"):
+                  "provider failing or answering (the tests of rows T143 to T144 and DOC86 to DOC88 restated at "
+                  "v1.906 as its refusal before any call, v1.906; pointer added at v1.906, row VAL2); the docstring;"):
         assert seven.count(words) == 1, words
 
 
@@ -258,7 +265,8 @@ def test_the_changelog_ends_with_v1_906_and_the_status_line_leads_with_it():
     assert line.startswith("- v1.906 (2026-12-11): spec, code and tests (7, row VAL2). `.call_delegated` given no "
                            "`harness` checks each entry of its decision's route against the registry")
     assert line.count("raises `ValueError` before the `deadline_s` check, any clock read, ID, hold, reservation, "
-                      "provider call or record, where v1.905 sent that ID to the provider as a model") == 1
+                      "provider call or record, where v1.905 sent that ID, once a call reached it, to the provider "
+                      "as a model") == 1
     assert line.isascii() and len(line.encode("utf-8")) <= 600 and not any(d in line for d in NO_DASH)
     assert sum(x.startswith("- v1.906 ") for x in last) == 1
     status = DESIGN.read_text(encoding="utf-8").split("\n")[2]
