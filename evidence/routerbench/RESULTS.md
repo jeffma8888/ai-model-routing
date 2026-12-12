@@ -150,12 +150,14 @@ members: WizardLM/WizardLM-13B-V1.2 50, mistralai/mistral-7b-chat 50, mistralai/
 real_panel: unavailable, race: unavailable
 ```
 
-No results file holds these blocks and the `evidence` workflow does not rerun them; `tests/test_evidence_routerbench_panel.py` checks their layout and sums, and with `ROUTERBENCH_PKL` set rebuilds them from the pinned file. They come from:
+[panel.json](panel.json) holds the 8 rows these blocks print, and its `--table` line below prints them byte for byte; the `evidence` workflow does not rerun it yet. `tests/test_evidence_routerbench_panel.py` checks their layout and sums, and with `ROUTERBENCH_PKL` set rebuilds them from the pinned file, as `tests/test_evidence_routerbench_panel_file.py` does the file. They come from:
 
 ```bash
 python -m pip install -e ".[evidence]"
 python evidence/routerbench/convert.py --out routerbench-matrix.jsonl
 model-routing evaluate --outcomes routerbench-matrix.jsonl --bar 0.6 0.7 0.8 0.9 --seeds 50 --panel-oracle-k 3
+python evidence/routerbench/panel.py --matrix routerbench-matrix.jsonl --out evidence/routerbench/panel.json
+python evidence/routerbench/panel.py --table evidence/routerbench/panel.json
 ```
 
 ## Caveats

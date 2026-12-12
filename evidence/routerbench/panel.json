@@ -1,0 +1,319 @@
+{
+  "source": {
+    "dataset": "https://huggingface.co/datasets/withmartian/routerbench",
+    "file": "routerbench_0shot.pkl",
+    "revision": "784021482c3f320c6619ed4b3bb3b41a21424fcb",
+    "licence": "RouterBench code MIT (https://github.com/withmartian/routerbench); the dataset card states no data licence",
+    "command": "model-routing evaluate --outcomes routerbench-matrix.jsonl --bar 0.6 0.7 0.8 0.9 --seeds 50 --panel-oracle-k 3",
+    "regenerate": [
+      "python evidence/routerbench/convert.py --out routerbench-matrix.jsonl",
+      "python evidence/routerbench/panel.py --matrix routerbench-matrix.jsonl --out evidence/routerbench/panel.json"
+    ]
+  },
+  "config": {
+    "bars": [
+      0.6,
+      0.7,
+      0.8,
+      0.9
+    ],
+    "seeds": [
+      0,
+      1,
+      2,
+      3,
+      4,
+      5,
+      6,
+      7,
+      8,
+      9,
+      10,
+      11,
+      12,
+      13,
+      14,
+      15,
+      16,
+      17,
+      18,
+      19,
+      20,
+      21,
+      22,
+      23,
+      24,
+      25,
+      26,
+      27,
+      28,
+      29,
+      30,
+      31,
+      32,
+      33,
+      34,
+      35,
+      36,
+      37,
+      38,
+      39,
+      40,
+      41,
+      42,
+      43,
+      44,
+      45,
+      46,
+      47,
+      48,
+      49
+    ],
+    "flavors": [
+      "cost_effective",
+      "cost_blind"
+    ],
+    "calibration_fraction": 0.5,
+    "min_samples": 30,
+    "confidence": 0.95,
+    "panel_oracle_k": 3
+  },
+  "panel_oracle": [
+    {
+      "bar": 0.6,
+      "flavor": "cost_effective",
+      "k": 3,
+      "cells": 1810,
+      "members": {
+        "WizardLM/WizardLM-13B-V1.2": 128,
+        "anthropic/claude-instant-v1": 733,
+        "anthropic/claude-v1": 239,
+        "anthropic/claude-v2": 162,
+        "mistralai/mistral-7b-chat": 50,
+        "mistralai/mixtral-8x7b-chat": 1558,
+        "openai/gpt-3.5-turbo-1106": 783,
+        "openai/gpt-4-1106-preview": 220,
+        "zero-one-ai/Yi-34B-Chat": 1557
+      },
+      "success": {
+        "panel_oracle": 0.9222793047843644,
+        "routed": 0.7575836201876229,
+        "oracle": 0.9792753781959989,
+        "best_on_calibration": 0.8695538526885502
+      },
+      "cost_per_item_usd": {
+        "panel_oracle": 0.002245634096740528,
+        "routed": 0.00013420733885708026,
+        "oracle": 0.000112405360471575,
+        "best_on_calibration": 0.0016160383616036164
+      },
+      "real_panel": "unavailable",
+      "race": "unavailable"
+    },
+    {
+      "bar": 0.6,
+      "flavor": "cost_blind",
+      "k": 3,
+      "cells": 1810,
+      "members": {
+        "WizardLM/WizardLM-13B-V1.2": 128,
+        "anthropic/claude-instant-v1": 733,
+        "anthropic/claude-v1": 239,
+        "anthropic/claude-v2": 162,
+        "mistralai/mistral-7b-chat": 50,
+        "mistralai/mixtral-8x7b-chat": 1558,
+        "openai/gpt-3.5-turbo-1106": 783,
+        "openai/gpt-4-1106-preview": 220,
+        "zero-one-ai/Yi-34B-Chat": 1557
+      },
+      "success": {
+        "panel_oracle": 0.9222793047843644,
+        "routed": 0.8695096473373963,
+        "oracle": 0.9792753781959989,
+        "best_on_calibration": 0.8695538526885502
+      },
+      "cost_per_item_usd": {
+        "panel_oracle": 0.002245634096740528,
+        "routed": 0.0016313915686941547,
+        "oracle": 0.000112405360471575,
+        "best_on_calibration": 0.0016160383616036164
+      },
+      "real_panel": "unavailable",
+      "race": "unavailable"
+    },
+    {
+      "bar": 0.7,
+      "flavor": "cost_effective",
+      "k": 3,
+      "cells": 854,
+      "members": {
+        "WizardLM/WizardLM-13B-V1.2": 50,
+        "anthropic/claude-instant-v1": 276,
+        "anthropic/claude-v1": 208,
+        "anthropic/claude-v2": 60,
+        "mistralai/mistral-7b-chat": 50,
+        "mistralai/mixtral-8x7b-chat": 716,
+        "openai/gpt-3.5-turbo-1106": 412,
+        "openai/gpt-4-1106-preview": 162,
+        "zero-one-ai/Yi-34B-Chat": 628
+      },
+      "success": {
+        "panel_oracle": 0.9414859434914941,
+        "routed": 0.8387014766219184,
+        "oracle": 0.9872887639735324,
+        "best_on_calibration": 0.9399394097749405
+      },
+      "cost_per_item_usd": {
+        "panel_oracle": 0.0005417351677530066,
+        "routed": 8.191613550177604e-05,
+        "oracle": 6.196799279696626e-05,
+        "best_on_calibration": 0.0011275085137316659
+      },
+      "real_panel": "unavailable",
+      "race": "unavailable"
+    },
+    {
+      "bar": 0.7,
+      "flavor": "cost_blind",
+      "k": 3,
+      "cells": 854,
+      "members": {
+        "WizardLM/WizardLM-13B-V1.2": 50,
+        "anthropic/claude-instant-v1": 276,
+        "anthropic/claude-v1": 208,
+        "anthropic/claude-v2": 60,
+        "mistralai/mistral-7b-chat": 50,
+        "mistralai/mixtral-8x7b-chat": 716,
+        "openai/gpt-3.5-turbo-1106": 412,
+        "openai/gpt-4-1106-preview": 162,
+        "zero-one-ai/Yi-34B-Chat": 628
+      },
+      "success": {
+        "panel_oracle": 0.9414859434914941,
+        "routed": 0.9401088929219601,
+        "oracle": 0.9872887639735324,
+        "best_on_calibration": 0.9399394097749405
+      },
+      "cost_per_item_usd": {
+        "panel_oracle": 0.0005417351677530066,
+        "routed": 0.0011729797340526951,
+        "oracle": 6.196799279696626e-05,
+        "best_on_calibration": 0.0011275085137316659
+      },
+      "real_panel": "unavailable",
+      "race": "unavailable"
+    },
+    {
+      "bar": 0.8,
+      "flavor": "cost_effective",
+      "k": 3,
+      "cells": 288,
+      "members": {
+        "WizardLM/WizardLM-13B-V1.2": 50,
+        "anthropic/claude-instant-v1": 3,
+        "anthropic/claude-v1": 106,
+        "anthropic/claude-v2": 17,
+        "mistralai/mistral-7b-chat": 50,
+        "mistralai/mixtral-8x7b-chat": 231,
+        "openai/gpt-3.5-turbo-1106": 185,
+        "openai/gpt-4-1106-preview": 53,
+        "zero-one-ai/Yi-34B-Chat": 169
+      },
+      "success": {
+        "panel_oracle": 0.951519494402481,
+        "routed": 0.8660002114487765,
+        "oracle": 0.9908724611462874,
+        "best_on_calibration": 0.958415073948336
+      },
+      "cost_per_item_usd": {
+        "panel_oracle": 0.0007019167725868409,
+        "routed": 6.17011148049385e-05,
+        "oracle": 4.648161283729017e-05,
+        "best_on_calibration": 0.0008715698909159255
+      },
+      "real_panel": "unavailable",
+      "race": "unavailable"
+    },
+    {
+      "bar": 0.8,
+      "flavor": "cost_blind",
+      "k": 3,
+      "cells": 288,
+      "members": {
+        "WizardLM/WizardLM-13B-V1.2": 50,
+        "anthropic/claude-instant-v1": 3,
+        "anthropic/claude-v1": 106,
+        "anthropic/claude-v2": 17,
+        "mistralai/mistral-7b-chat": 50,
+        "mistralai/mixtral-8x7b-chat": 231,
+        "openai/gpt-3.5-turbo-1106": 185,
+        "openai/gpt-4-1106-preview": 53,
+        "zero-one-ai/Yi-34B-Chat": 169
+      },
+      "success": {
+        "panel_oracle": 0.951519494402481,
+        "routed": 0.9586030284163661,
+        "oracle": 0.9908724611462874,
+        "best_on_calibration": 0.958415073948336
+      },
+      "cost_per_item_usd": {
+        "panel_oracle": 0.0007019167725868409,
+        "routed": 0.0009443534789197318,
+        "oracle": 4.648161283729017e-05,
+        "best_on_calibration": 0.0008715698909159255
+      },
+      "real_panel": "unavailable",
+      "race": "unavailable"
+    },
+    {
+      "bar": 0.9,
+      "flavor": "cost_effective",
+      "k": 3,
+      "cells": 50,
+      "members": {
+        "WizardLM/WizardLM-13B-V1.2": 50,
+        "mistralai/mistral-7b-chat": 50,
+        "mistralai/mixtral-8x7b-chat": 50
+      },
+      "success": {
+        "panel_oracle": 1.0,
+        "routed": 0.9959285937989352,
+        "oracle": 1.0,
+        "best_on_calibration": 0.9912308174130912
+      },
+      "cost_per_item_usd": {
+        "panel_oracle": 0.00033745704666457877,
+        "routed": 5.9100313185092396e-05,
+        "oracle": 5.922326965236455e-05,
+        "best_on_calibration": 0.00011099588224240527
+      },
+      "real_panel": "unavailable",
+      "race": "unavailable"
+    },
+    {
+      "bar": 0.9,
+      "flavor": "cost_blind",
+      "k": 3,
+      "cells": 50,
+      "members": {
+        "WizardLM/WizardLM-13B-V1.2": 50,
+        "mistralai/mistral-7b-chat": 50,
+        "mistralai/mixtral-8x7b-chat": 50
+      },
+      "success": {
+        "panel_oracle": 1.0,
+        "routed": 0.990604447228312,
+        "oracle": 1.0,
+        "best_on_calibration": 0.9912308174130912
+      },
+      "cost_per_item_usd": {
+        "panel_oracle": 0.00033745704666457877,
+        "routed": 0.0010123256811775758,
+        "oracle": 5.922326965236455e-05,
+        "best_on_calibration": 0.00011099588224240527
+      },
+      "real_panel": "unavailable",
+      "race": "unavailable"
+    }
+  ]
+}
