@@ -1398,11 +1398,34 @@ PANEL_BULLET_V1_919 = (
 ADDED_V1_919 = len((PANEL_BULLET_V1_919 + "\n").encode("utf-8"))  # the bullet and its newline
 README_SHA256_V1_918 = "c0424ad2f0f8f7ce742bb804d4a877f9430559120bc8f6f882b854aba20dbadc"  # 57fa0a8's to c01a61f's README.md (v1.909's; v1.910 to v1.918 changed no README byte)
 
+# v1.922 (row ENSEMBLE4c, review iter-857 should-fix 2): the v1.919 bullet goes on to LLMRouterBench's panel bound at
+# the bars both matrices hold (LLMROUTERBENCH_PANEL_V1_922, built from its panel.json by
+# tests/test_readme_panel_bound_v1_922.py); without_v1_919 reads through without_v1_922, which puts v1.921's bytes
+# back (README_SHA256_V1_921)
+LLMROUTERBENCH_PANEL_V1_922 = (
+    ", and on LLMRouterBench, at the bars both matrices hold, 0.6, 0.7 and 0.8 (220, 156 and 51 of its 450 task and "
+    "seed cells), it gives 0.871, 0.905 and 0.906 at 0.005072, 0.028133 and 0.006926 USD an item, against 0.863, 0.870 "
+    "and 0.875 at 0.024533, 0.023756 and 0.012093 ([RESULTS.md](evidence/llmrouterbench/RESULTS.md#panel-bound)), so "
+    "whether the bound is above `best_on_calibration`, and at what cost, depends on the matrix and the bar")
+PANEL_BULLET_V1_922 = PANEL_BULLET_V1_919 + LLMROUTERBENCH_PANEL_V1_922
+GROWN_V1_922 = len(LLMROUTERBENCH_PANEL_V1_922.encode("utf-8"))  # the bullet's added words
+README_SHA256_V1_921 = "8aa3b8a1e3ca21f816542dccdd5b3855d05382a2884e6975a1e1a55584fa4031"  # 659f904's to afd32e4's README.md (v1.919's; v1.920 and v1.921 changed no README byte)
+
+
+def without_v1_922(text):
+    """`text` with v1.919's `--panel-oracle-k` bullet where v1.922 went on to LLMRouterBench's bound (row
+    ENSEMBLE4c); on the README, v1.921's bytes (README_SHA256_V1_921). A text without the v1.922 bullet is returned
+    as it is."""
+    cut = "\n" + PANEL_BULLET_V1_922 + "\n"
+    assert text.count(cut) <= 1
+    return text.replace(cut, "\n" + PANEL_BULLET_V1_919 + "\n", 1)
+
 
 def without_v1_919(text):
     """`text` less v1.919's `--panel-oracle-k` bullet and its newline (row DOC91), the line after the
     `--cost-per-correct` bullet; on the README, v1.918's bytes (README_SHA256_V1_918). A text without the bullet is
-    returned as it is."""
+    returned as it is. From v1.922 with v1.921's bytes first (without_v1_922, row ENSEMBLE4c)."""
+    text = without_v1_922(text)  # v1.922 (row ENSEMBLE4c): v1.921's bytes first
     cut = "\n" + PANEL_BULLET_V1_919 + "\n"
     assert text.count(cut) <= 1
     return text.replace(cut, "\n", 1)

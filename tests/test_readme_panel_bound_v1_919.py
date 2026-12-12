@@ -19,8 +19,8 @@ import pytest
 
 from test_readme_evidence_budget import CAPS, SECTION, measure
 from test_readme_production import CHOSEN, PRODUCTION, PRODUCTION_CAP, anchors, link_problems, size
-from test_readme_trim import (COST_PER_CORRECT_LEAD, PANEL_BULLET_V1_919, README_SHA256_V1_908, README_SHA256_V1_918,
-                              without_v1_909, without_v1_919)
+from test_readme_trim import (COST_PER_CORRECT_LEAD, GROWN_V1_922, PANEL_BULLET_V1_919, README_SHA256_V1_908,
+                              README_SHA256_V1_918, without_v1_909, without_v1_919, without_v1_922)
 
 ROOT = Path(__file__).resolve().parents[1]
 README = ROOT / "README.md"
@@ -121,7 +121,9 @@ def test_the_bullet_is_built_from_results_md_s_panel_blocks():
 
 
 def test_the_readme_s_reading_it_list_ends_with_the_bullet():
-    text = _read(README)
+    # from v1.922 (row ENSEMBLE4c) the bullet goes on to LLMRouterBench's bound
+    # (tests/test_readme_panel_bound_v1_922.py), so this reads it as v1.919 had it
+    text = without_v1_922(_read(README))
     assert text.count("\n" + SUBSECTION + "\n") == 1
     body = text.split("\n" + SUBSECTION + "\n", 1)[1].split("\n### ", 1)[0]
     lines = body.rstrip("\n").split("\n")
@@ -188,8 +190,9 @@ def test_without_v1_919_returns_a_text_without_the_bullet_as_it_is():
     text = _read(README)
     assert without_v1_919(without_v1_919(text)) == without_v1_919(text) != text
     assert without_v1_919("no such bullet") == "no such bullet"
+    # from v1.922 (row ENSEMBLE4c) without_v1_919 also takes off v1.922's words (GROWN_V1_922)
     assert len(text.encode("utf-8")) - len(without_v1_919(text).encode("utf-8")) == len(
-        (PANEL_BULLET_V1_919 + "\n").encode("utf-8"))
+        (PANEL_BULLET_V1_919 + "\n").encode("utf-8")) + GROWN_V1_922
 
 
 def test_the_capped_sections_keep_their_bytes_and_design_states_them():
