@@ -206,6 +206,10 @@ def test_design_5_2_states_v1_909_after_v1_907_and_restates_the_room():
                   "So the section is 29,970 bytes, 61 more and 88 fewer, 30 under its cap",
                   "v1.869's room sentence (above) is restated in place.",
                   "the sentence keeps 7 v1.908's limits unsaid",
+                  # review iter-845 should-fix 1 and nit 1: what the method returns with no deadline
+                  "nor does it say that `handle.time_left_s()` returns None on a call with no deadline, as it does "
+                  "under a `Procedure.run` called by the caller's own code with no `time_left` (4.5 v1.908)",
+                  "so an `fn` that may run with no deadline checks for None before it compares the value",
                   "No package module, README transcript or evidence file changes."):
         assert bullet.count(words) == 1, words
     assert bullet.endswith(" Tests: tests/test_readme_procedure_time_left_v1_909.py.") and bullet.isascii()

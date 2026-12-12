@@ -20,6 +20,7 @@ from model_routing import (BELOW_BAR, CONTEXT_TOO_SMALL, DATA_DIR, EXCLUDED_FAMI
                            GENERATOR_FAMILY, INSUFFICIENT_SAMPLES, PASSES,
                            Cascade, Model, NoModelClearsBar, Priors, Procedure, ProcedureResult, Registry, Router,
                            Stats, Task, Variant)
+from test_readme_trim import SCOPE_V1_908, without_v1_909
 
 ROOT = Path(__file__).resolve().parents[1]
 PACKAGE = ROOT / "model_routing"
@@ -319,7 +320,6 @@ def test_the_readme_names_the_rule_and_the_reason():
         assert key in text, key
     # from v1.909 (row DOC89) the paragraph's sliced-call clause, which named `<task>@<slice>`, is dropped for room,
     # since DESIGN 5.2 v1.586 states it (tests/test_readme_procedure_time_left_v1_909.py), so v1.908's README names it
-    from test_readme_trim import SCOPE_V1_908, without_v1_909
     assert "`<task>@<slice>`" not in text and SCOPE_V1_908.count("`<task>@<slice>`") == 1
     assert without_v1_909(text).count("`<task>@<slice>`") == 1
     note = (ROOT / "research" / "production-lessons.md").read_text(encoding="utf-8")
