@@ -76,8 +76,9 @@ class Procedure:
     """``Procedure(name, version, fn, *, max_model_calls, max_tool_calls, model=None)``.
 
     ``fn(input, handle)`` returns a :class:`ProcedureResult`; ``handle(messages)`` makes one
-    model call of the route ``model`` names. ``model`` is None exactly when
-    ``max_model_calls`` is 0. Invalid values raise ``ValueError`` (DESIGN 4.5).
+    model call of the route ``model`` names, and ``handle.time_left_s()`` returns the time left
+    of the call's deadline, or None with no deadline (DESIGN 4.5 v1.908). ``model`` is None
+    exactly when ``max_model_calls`` is 0. Invalid values raise ``ValueError`` (DESIGN 4.5).
     """
 
     name: str
@@ -112,14 +113,22 @@ class Procedure:
         base = f"proc:{self.name}@{self.version}"
         return base if self.model is None else f"{base}+{self.model}"
 
-    def run(self, value: object, call: Callable[[List[dict]], str]) -> ProcedureRun:
+    def run(self, value: object, call: Callable[[List[dict]], str], *,
+            time_left: Optional[Callable[[], float]] = None) -> ProcedureRun:
         """Run ``fn`` once on ``value`` with a call handle bounded by ``max_model_calls``.
 
         The handle refuses a call over the bound, or any call once the run has ended, with
         :class:`ProcedureLimitError` before ``call`` is reached; exceptions of ``fn`` and
         ``call`` propagate unchanged (DESIGN 4.5 v1.576). A handle is for one thread.
+        ``handle.time_left_s()`` returns what ``time_left()`` returns, as it is, or None when
+        ``time_left`` is None, and refuses once the run has ended as the handle does; a
+        ``time_left`` that is neither None nor callable raises ``ValueError`` before ``fn``
+        runs. The executor passes one on a call with a deadline (DESIGN 4.5 and 7 v1.908).
         """
         route = self.id
+        if time_left is not None and not callable(time_left):  # DESIGN 4.5 v1.908: before fn runs
+            raise ValueError(f"{route}: time_left must be None or a callable taking no argument, "
+                             f"got {type(time_left).__name__}")
         state = {"calls": 0, "open": True}
 
         def handle(messages: List[dict]) -> str:
@@ -131,6 +140,12 @@ class Procedure:
             state["calls"] += 1
             return call(messages)
 
+        def time_left_s() -> Optional[float]:  # DESIGN 4.5 v1.908
+            if not state["open"]:
+                raise ProcedureLimitError(f"{route}: call handle used after its run ended")
+            return None if time_left is None else time_left()
+
+        handle.time_left_s = time_left_s
         try:
             result = self.fn(value, handle)
         finally:

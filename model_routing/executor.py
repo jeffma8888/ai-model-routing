@@ -1487,7 +1487,9 @@ class Executor:
         Under a health rule a call on an open model raises a ``ProviderError`` into ``fn`` with no
         reservation, hold, call or record, its skip appended to ``health`` (DESIGN 7 v1.839).
         Each model call takes ``deadline`` as a plain entry's provider call does (DESIGN 7 v1.884), and from v1.905
-        makes no call with none left whatever the provider's signature (DESIGN 7 v1.905).
+        makes no call with none left whatever the provider's signature (DESIGN 7 v1.905). From v1.908, with a
+        deadline, ``fn`` reads the time left through ``handle.time_left_s()``, one clock read each; a clock that
+        raises there is a bug, as in a model call (DESIGN 7 v1.908).
         """
         names = {"procedure": proc.name, "procedure_version": proc.version}
         state = {"calls": 0, "bug": None}
@@ -1520,11 +1522,24 @@ class Executor:
                 raise exc
             return completion.text
 
+        def time_left() -> float:  # DESIGN 7 v1.908: one read per call of handle.time_left_s()
+            if state["bug"] is not None:
+                raise state["bug"]
+            try:
+                now = self.clock()
+            except Exception as bug:  # a bug, as in call: it leaves .call once the run has ended
+                state["bug"] = bug
+                raise
+            return deadline[1] - (now - deadline[0])
+
         value = copy.deepcopy(messages)  # an error of the copy is the caller's: it propagates
         start = self.clock()
         run, error = None, None
         try:
-            run = proc.run(value, call)
+            if deadline is None:  # DESIGN 7 v1.908: no time_left, so the handle's reads give None
+                run = proc.run(value, call)
+            else:
+                run = proc.run(value, call, time_left=time_left)
         except Exception as exc:
             error = f"{type(exc).__name__}: {exc}"
         if state["bug"] is not None:
