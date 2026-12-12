@@ -14,13 +14,12 @@ from pathlib import Path
 
 import pytest
 
-from model_routing import FakeProvider, Procedure, ProcedureLimitError, ProcedureResult
-from test_executor_deadline_later_calls_paths import (_executor as workflow_executor, _pinned,
-                                                       MESSAGES as WORKFLOW_MESSAGES)
+from model_routing import Completion, Executor, FakeProvider, Procedure, ProcedureLimitError, ProcedureResult
+from test_executor_deadline_later_calls_paths import _pinned, MESSAGES as WORKFLOW_MESSAGES
 from test_executor_health import MESSAGES, Clock, _called, _ok
 from test_executor_time_left import Reads, _attempts, _executor, _slow
 from test_procedure_rate_limits import PID, SMALL, _proc, _router as procedure_router
-from test_workflow_rate_limits import _router as workflow_router
+from test_workflow_rate_limits import TS, Log, _router as workflow_router
 
 ROOT = Path(__file__).resolve().parents[1]
 DESIGN = ROOT / "DESIGN.md"
@@ -197,6 +196,33 @@ def test_a_clock_that_raises_in_the_read_is_a_bug_that_leaves_call():
     assert _attempts(log.records) == []  # no model call, no closing record
 
 
+def test_past_the_handle_s_bound_the_handle_refuses_first_while_time_left_s_raises_the_bug():
+    # review iter-844 should-fix 1: Procedure.run checks the bound before the executor's call sees the stored bug
+    # (4.5's order); reads: the call's first, the loop's, the latency start, the one model call's two, then fn's
+    clock = _Broken(6)
+    caught = []
+
+    def fn(value, handle):
+        handle(SMALL)  # the one call max_model_calls=1 allows
+        for read in (handle.time_left_s, lambda: handle(SMALL), handle.time_left_s):
+            try:
+                read()
+            except (RuntimeError, ProcedureLimitError) as exc:
+                caught.append(exc)
+        return ProcedureResult("swallowed")
+
+    provider = FakeProvider({"f/m": _ok})
+    executor, log = _executor(provider, clock, router=procedure_router())
+    with pytest.raises(RuntimeError, match="^clock broke$") as raised:
+        executor.call("t", MESSAGES, "cost_effective", procedures=[_proc(fn, max_model_calls=1)],
+                      exclude_models=["f/b"], deadline_s=10.0)
+    assert [type(exc) for exc in caught] == [RuntimeError, ProcedureLimitError, RuntimeError]
+    assert caught[0] is raised.value and caught[2] is raised.value
+    assert str(caught[1]) == "proc:poll@v1+f/m: model call 2 is over max_model_calls 1"
+    assert clock.reads == 6 and _called(provider) == ["f/m"]
+    assert [(r["model"], r["outcome"]) for r in _attempts(log.records)] == [("f/m", "ok")]  # no closing record
+
+
 # --- Procedure.run itself -----------------------------------------------------------------------------------------
 
 @pytest.mark.parametrize("bad", [3.0, "10", object()])
@@ -221,8 +247,9 @@ def test_run_given_no_time_left_gives_none_and_given_one_its_value_as_it_is():
 # --- a workflow's procedure step ---------------------------------------------------------------------------------
 
 def test_a_workflow_procedure_step_reads_the_run_s_time_left():
-    # reads: the run's first (0.0); extract: the loop's and f/small's two (0.0); check: the loop's (0.0), the latency
-    # start (0.0), fn's (0.0), the model call's two (0.0, 2.0), fn's (2.0) and the latency end (2.0)
+    # reads: the run's first (0.0); extract: the loop's and f/small's two (0.0, 3.0); check: the loop's (3.0), the
+    # latency start (3.0), fn's (3.0), the model call's two (3.0, 5.0), fn's (5.0) and the latency end (5.0); the
+    # extract step's 3 s are spent from the run's deadline, not a step's (review iter-844 should-fix 2)
     seen = []
 
     def fn(value, handle):
@@ -233,11 +260,18 @@ def test_a_workflow_procedure_step_reads_the_run_s_time_left():
 
     proc = Procedure("twice", "v1", fn, max_model_calls=2, max_tool_calls=3, model="f/small")
     clock = Clock()
-    executor, provider, log = workflow_executor(clock, 2.0, workflow_router(max_fallbacks=0))
+    check = WORKFLOW_MESSAGES["check"][0]["content"]
+
+    def small(messages):  # 3 s on the extract step's messages, 2 s on the check step's
+        clock.now += 2.0 if messages[0]["content"] == check else 3.0
+        return Completion("E", 1000, 100)
+    ids = iter(f"id{i}" for i in range(100))
+    executor = Executor(workflow_router(max_fallbacks=0), FakeProvider({"f/small": small}), monitor=Log(),
+                        clock=clock, now=lambda: TS, id_factory=lambda: next(ids))
     routes = (("extract", "f/small"), ("check", proc.id))
     run = executor.call_workflow(_pinned(executor, routes), WORKFLOW_MESSAGES, procedures=[proc], deadline_s=10.0)
     assert (run.error, run.results[1].model, run.results[1].text) == (None, proc.id, "E")
-    assert seen == [10.0, 8.0] and clock.reads == 11
+    assert seen == [7.0, 5.0] and clock.reads == 11
 
 
 # --- the docstrings and the spec --------------------------------------------------------------------------------
