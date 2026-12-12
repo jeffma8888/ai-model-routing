@@ -11,7 +11,7 @@ from typing import Dict, Iterable, List, Optional, Sequence, Tuple, Union
 
 from .registry import Model, Registry
 from .router import FLAVORS, Router
-from .stats import Stats
+from .stats import Stats, wilson_lower_bound
 from .tasks import Task, is_slice_name, parse_cascade_id
 
 PathLike = Union[str, Path]
@@ -193,7 +193,7 @@ def _strategies(models: Sequence[str]) -> List[str]:
 
 def evaluate(outcomes, bars, seeds=range(10), flavors=("cost_effective", "cost_blind"),
              calibration_fraction=0.5, min_samples=30, confidence=0.95,
-             cost_per_correct=False, pairs=None) -> dict:
+             cost_per_correct=False, pairs=None, panel_oracle_k=None) -> dict:
     """Calibrate on one split, route each flavor at each bar, score on the other (DESIGN 12.3).
 
     Returns ``config``, ``tasks``, ``cells``, ``summary`` and ``per_task``; the
@@ -204,7 +204,9 @@ def evaluate(outcomes, bars, seeds=range(10), flavors=("cost_effective", "cost_b
     ``cost_per_correct=True`` (v1.570) each ``summary`` and ``per_task`` row gains a last key,
     ``cost_per_correct_usd``, its held-out cost over its held-out correct items. With
     ``pairs=(roots, leaves)`` (v1.677) a last key, ``pair_sensitivity``, gives each task's spread
-    in success over roots with the leaf held and over leaves with the root held.
+    in success over roots with the leaf held and over leaves with the root held. With
+    ``panel_oracle_k=k`` (v1.910) a last key, ``panel_oracle``, bounds a panel of the k cheapest
+    models passing the bar on calibration, beside ``routed``, ``oracle`` and ``best_on_calibration``.
     """
     outcomes = tuple(outcomes)
     bars, seeds, flavors = list(bars), list(seeds), list(flavors)
@@ -214,6 +216,8 @@ def evaluate(outcomes, bars, seeds=range(10), flavors=("cost_effective", "cost_b
     if type(cost_per_correct) is not bool:
         raise ValueError(f"cost_per_correct must be True or False, got {cost_per_correct!r}")
     pair_ids = _pair_ids(pairs)
+    if panel_oracle_k is not None and (not _is_int(panel_oracle_k) or panel_oracle_k < 2):
+        raise ValueError(f"panel_oracle_k must be None or an integer >= 2, got {panel_oracle_k!r}")
     for o in outcomes:
         _check_cascade_outcome(o)
 
@@ -237,6 +241,10 @@ def evaluate(outcomes, bars, seeds=range(10), flavors=("cost_effective", "cost_b
             if m not in models:
                 raise ValueError(f"cascade {cid!r}: its {role} model {m!r} is not a model of "
                                  f"the matrix")
+    singles = [m for m in models if not _is_cascade(m)]
+    if panel_oracle_k is not None and panel_oracle_k > len(singles):
+        raise ValueError(f"panel_oracle_k {panel_oracle_k} is more than the {len(singles)} models that are "
+                         f"no cascade")
     if pair_ids is not None:
         model_set = set(models)
         pair_ids = [p for p in pair_ids if p[0] in model_set]
@@ -312,7 +320,70 @@ def evaluate(outcomes, bars, seeds=range(10), flavors=("cost_effective", "cost_b
     if pair_ids is not None:
         result["pair_sensitivity"] = _pair_sensitivity(table, tasks, task_items, pair_ids,
                                                        pairs[0], pairs[1])
+    if panel_oracle_k is not None:
+        result["panel_oracle"] = _panel_oracle(cells, table, splits, sums, singles, panel_oracle_k,
+                                               min_samples, confidence)
     return result
+
+
+_PANEL_STRATEGIES = ("panel_oracle", "routed", "oracle", "best_on_calibration")
+
+
+def _panel(table, split, held, singles, task, bar, k, min_samples, confidence):
+    """v1.910 (12.3): the panel of a (bar, task, seed) as ``(members, correct, cost)``, None when
+    fewer than k of ``singles`` pass 5.2's measured rules on C at the bar: the k with the lowest
+    mean calibration cost, ties by ID; an item of H is correct when a member is, and its cost is
+    every member's, one ``fsum`` over the k members' held-out item costs."""
+    n_cal = split["n_cal"]
+    passing = [m for m in singles if n_cal >= min_samples
+               and wilson_lower_bound(split["succ"][m], n_cal, confidence) >= bar]
+    if len(passing) < k:
+        return None
+    members = sorted(passing, key=lambda m: (split["mean_cost"][m], m))[:k]
+    rows = [table[task, i] for i in held]
+    correct = sum(any(row[m].correct for m in members) for row in rows)
+    return members, correct, fsum(row[m].cost_usd for row in rows for m in members)
+
+
+def _panel_oracle(cells, table, splits, sums, singles, k, min_samples, confidence) -> List[dict]:
+    """v1.910 (12.3): one row per (bar, flavor), in cell order, over the cells whose (bar, task,
+    seed) has a panel: each strategy's held-out correct items and one ``fsum`` of its cells'
+    ``cost_usd``, each over those cells' held-out items, None with no such cell."""
+    panels: Dict[Tuple[float, str, int], Optional[tuple]] = {}
+    groups: Dict[Tuple[float, str], list] = {}
+    for c in cells:
+        key = (c["bar"], c["task"], c["seed"])
+        if key not in panels:
+            panels[key] = _panel(table, sums[c["task"], c["seed"]], splits[c["task"], c["seed"]][1],
+                                 singles, c["task"], c["bar"], k, min_samples, confidence)
+        if panels[key] is not None:
+            groups.setdefault((c["bar"], c["flavor"]), []).append((c, panels[key]))
+        else:
+            groups.setdefault((c["bar"], c["flavor"]), [])
+    rows = []
+    for (bar, flavor), group in groups.items():
+        items = sum(c["held_out_items"] for c, _ in group)
+        members: Dict[str, int] = {}
+        success: Dict[str, Optional[float]] = {}
+        cost: Dict[str, Optional[float]] = {}
+        for _, (ids, _, _) in group:
+            for m in ids:
+                members[m] = members.get(m, 0) + 1
+        for s in _PANEL_STRATEGIES:
+            if not group:
+                success[s] = cost[s] = None
+                continue
+            if s == "panel_oracle":
+                correct = sum(p[1] for _, p in group)
+                total = fsum(p[2] for _, p in group)
+            else:
+                correct = sum(_held_correct(sums[c["task"], c["seed"]], c, s) for c, _ in group)
+                total = fsum(c["cost_usd"][s] for c, _ in group)
+            success[s], cost[s] = correct / items, total / items
+        rows.append({"bar": bar, "flavor": flavor, "k": k, "cells": len(group),
+                     "members": dict(sorted(members.items())), "success": success,
+                     "cost_per_item_usd": cost, "real_panel": "unavailable", "race": "unavailable"})
+    return rows
 
 
 def _pair_ids(pairs) -> Optional[List[Tuple[str, str, str]]]:

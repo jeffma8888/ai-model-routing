@@ -263,16 +263,18 @@ def test_design_7_v1_876_and_v1_884_point_to_v1_905():
                             "pointer added at v1.905, row DEADLINE9). A call not made keeps") == 1
 
 
-def test_the_changelog_holds_v1_905_before_v1_906_and_its_clause_comes_second():
+def test_the_changelog_holds_v1_905_before_v1_906_and_its_clause_left_the_status_line():
+    # named ..._and_its_clause_comes_second until v1.910 (row ENSEMBLE1a), whose clause leads, pushing this one off
     # named test_the_changelog_ends_with_v1_905_and_the_status_line_leads_with_it until v1.906 (row VAL2),
     # whose line follows it and whose clause leads
     last = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")
-    assert last[-6].startswith("- v1.904 (2026-12-11): ")  # from v1.907 (row DOC84), one further
-    line = last[-5]
-    assert last[-4].startswith("- v1.906 (2026-12-11): ")  # from v1.906 (row VAL2)
-    assert last[-3].startswith("- v1.907 (2026-12-11): ")  # from v1.907 (row DOC84)
-    assert last[-2].startswith("- v1.908 (2026-12-11): ")  # from v1.908 (row DEADLINE10)
-    assert last[-1].startswith("- v1.909 (2026-12-11): ")  # from v1.909 (row DOC89)
+    assert last[-7].startswith("- v1.904 (2026-12-11): ")  # from v1.907 (row DOC84), one further
+    line = last[-6]
+    assert last[-5].startswith("- v1.906 (2026-12-11): ")  # from v1.906 (row VAL2)
+    assert last[-4].startswith("- v1.907 (2026-12-11): ")  # from v1.907 (row DOC84)
+    assert last[-3].startswith("- v1.908 (2026-12-11): ")  # from v1.908 (row DEADLINE10)
+    assert last[-2].startswith("- v1.909 (2026-12-11): ")  # from v1.909 (row DOC89)
+    assert last[-1].startswith("- v1.910 (2026-12-11): ")  # from v1.910 (row ENSEMBLE1a)
     assert line.startswith("- v1.905 (2026-12-11): spec, code and tests (7, row DEADLINE9). ")
     for words in ("a cascade's strong leg and each model call of a procedure's handle take v1.884's no-call check "
                   "whatever the provider's signature",
@@ -281,10 +283,8 @@ def test_the_changelog_holds_v1_905_before_v1_906_and_its_clause_comes_second():
     assert line.isascii() and len(line.encode("utf-8")) <= 600 and not any(d in line for d in NO_DASH)
     assert sum(x.startswith("- v1.905 ") for x in last) == 1
     status = DESIGN.read_text(encoding="utf-8").split("\n")[2]
-    assert status.startswith("Status: v1.910, 2026-12-11 (v1.910, ")  # from v1.909 (row DOC89), whose clause leads
-    assert status.count("(row VAL2); v1.905, spec, code and tests: with a deadline, a cascade's strong leg and a "
-                        "procedure's model calls are not made once no time is left, whatever the provider (row "
-                        "DEADLINE9); earlier versions are in CHANGELOG.md)") == 1  # last from v1.909 (row DOC89)
+    assert status.startswith("Status: v1.910, 2026-12-11 (v1.910, ")  # from v1.910 (row ENSEMBLE1a), whose clause leads
+    assert "; v1.905, " not in status and "(row DEADLINE9)" not in status  # from v1.910 (row ENSEMBLE1a)
     assert "; v1.904, " not in status and "(row DEADLINE8)" not in status  # from v1.909 (row DOC89)
     assert status.endswith("before any call (row VAL2); earlier versions are in CHANGELOG.md)")
     assert status.count("; v1.") == 4 and "(row DEADLINE6b)" not in status and status.isascii()

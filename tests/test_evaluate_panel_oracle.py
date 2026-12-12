@@ -247,3 +247,16 @@ def test_design_and_changelog_state_v1_910():
     changelog = (ROOT / "CHANGELOG.md").read_text(encoding="utf-8")
     assert changelog.count("\n- v1.910 (2026-12-11): spec, code and tests (12.3, row ENSEMBLE1a, the first part of "
                            "row ENSEMBLE1). `evaluate` takes `panel_oracle_k=None`; ") == 1
+
+
+def test_the_note_s_panel_line_states_the_bound_as_shipped():
+    # research/production-lessons.md's Fusion lesson (the SCOUT iter 410 rule: a shipped change is never called planned)
+    text = (ROOT / "research" / "production-lessons.md").read_text(encoding="utf-8")
+    lesson = text.split("### A panel of models can beat the best single model: score both on the same items, at their "
+                        "cost\n", 1)[1].split("\n### ", 1)[0]
+    line = next(l for l in lesson.split("\n") if l.startswith("- In this library:"))
+    assert "It scores no panel." not in line and "The change: a panel bound in the evaluator" not in line
+    assert ("From v1.910 `evaluate(..., panel_oracle_k=k)` bounds a panel: an item is correct when any of the k "
+            "cheapest models that pass the bar on calibration is, with all k charged, ") in line
+    assert "a real panel and a race are `unavailable`" in line
+    assert "The change: that bound printed in `model-routing evaluate`." in line

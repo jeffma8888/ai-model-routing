@@ -223,7 +223,9 @@ def test_design_5_2_states_v1_909_after_v1_907_and_restates_the_room():
         assert bullet.count(phrase) == 1, phrase
 
 
-def test_the_changelog_ends_with_v1_909_and_the_status_line_leads_with_it():
+def test_the_changelog_holds_v1_909_before_v1_910_and_its_clause_comes_second():
+    # named test_the_changelog_ends_with_v1_909_and_the_status_line_leads_with_it until v1.910 (row ENSEMBLE1a),
+    # whose line follows it and whose clause leads
     changelog = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")
     last = changelog[-2]
     assert last.startswith("- v1.909 (2026-12-11): docs and tests (5.2, row DOC89). README's sentence on a whole-call "
@@ -234,10 +236,11 @@ def test_the_changelog_ends_with_v1_909_and_the_status_line_leads_with_it():
     assert "bytes" not in last and last.isascii() and _bytes(last) <= 600 and not any(d in last for d in NO_DASH)
     assert sum(line.startswith("- v1.909 ") for line in changelog) == 1
     assert changelog[-3].startswith("- v1.908 (2026-12-11): ")
+    assert changelog[-1].startswith("- v1.910 (2026-12-11): ")  # from v1.910 (row ENSEMBLE1a)
     status = _design().split("\n")[2]
-    assert status.startswith("Status: v1.910, 2026-12-11 (v1.910, docs and tests: README's production deadline "
-                             "sentence says a procedure's `fn` reads the time left through `handle.time_left_s()` "
-                             "(row DOC89); v1.908, ")
+    assert status.startswith("Status: v1.910, 2026-12-11 (v1.910, ")  # from v1.910 (row ENSEMBLE1a), whose clause leads
+    assert status.count("(row ENSEMBLE1a); v1.909, docs and tests: README's production deadline sentence says a "
+                        "procedure's `fn` reads the time left through `handle.time_left_s()` (row DOC89); v1.908, ") == 1
     assert "; v1.904, " not in status and "(row DEADLINE8)" not in status
     assert status.count("; v1.") == 4 and status.isascii()
     assert status.endswith("before any call (row VAL2); earlier versions are in CHANGELOG.md)")

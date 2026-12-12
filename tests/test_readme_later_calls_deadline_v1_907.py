@@ -240,7 +240,7 @@ def test_the_changelog_holds_v1_907_before_v1_908_and_its_clause_comes_second():
     assert changelog[-3].startswith("- v1.908 (2026-12-11): ")  # from v1.908 (row DEADLINE10)
     assert changelog[-2].startswith("- v1.909 (2026-12-11): ")  # from v1.909 (row DOC89)
     status = _design().split("\n")[2]
-    assert status.startswith("Status: v1.910, 2026-12-11 (v1.910, ")  # from v1.909 (row DOC89), whose clause leads
+    assert status.startswith("Status: v1.910, 2026-12-11 (v1.910, ")  # from v1.910 (row ENSEMBLE1a), whose clause leads
     assert status.count("(row DEADLINE10); v1.907, docs and tests: README's production deadline sentence names "
                         "the shed shadow and the strong leg and procedure model call not made once no time is left "
                         "(row DOC84); v1.906, ") == 1

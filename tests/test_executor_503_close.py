@@ -353,7 +353,7 @@ def test_changelog_holds_v1_871():
     # named test_changelog_ends_with_v1_871 until v1.872 (row DOC76), whose line follows it
     lines = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")
     line = [x for x in lines if x.startswith("- v1.871 (")]
-    assert line == [lines[-39]]  # from v1.909 (row DOC89), whose line follows v1.908's
+    assert line == [lines[-40]]  # from v1.910 (row ENSEMBLE1a), whose line follows v1.909's
     assert line[0].startswith("- v1.871 (2026-12-09): spec, code and tests (7, row HEALTH2). Under a `rate_limiter`, "
                               "a `ProviderError` whose `status` is the int 503 and whose `retry_after` names a time "
                               "closes the model it called for that time, capped at `max_close_s`, as v1.812 closes "

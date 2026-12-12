@@ -2497,8 +2497,19 @@ def test_12_37_holds_12_3_s_reasons_readings_and_history_word_for_word_and_12_3_
     lost = sum(size + 1 for _, size, _ in READING_LINES) + sum(len((lead[-2:] + clause).encode("utf-8"))
                                                                 for lead, clause, _ in READING_CLAUSES)
     lost += len("; ".encode("utf-8")) + REGISTRY_CLAUSE[1]
-    assert 15_971 - lost + len(READING_POINTER.encode("utf-8")) + 1 == sizes["12.3"] == 14_422
-    assert sizes["12.3"] <= CAPS["contract"] - 1_500 and sizes["12.37"] <= CAPS["contract"]
+    assert 15_971 - lost + len(READING_POINTER.encode("utf-8")) + 1 == 14_422
+    # from v1.910 (row ENSEMBLE1a) 12.3 is 14,422 bytes plus v1.910's heading keyword `, panel_oracle_k=None` and
+    # its panel bound bullet with two sub-bullets, each line with its newline, under its 16,000-byte cap
+    v1_910 = [line for line in contract if line.startswith("- v1.910 panel bound (row ENSEMBLE1a): ")]
+    assert len(v1_910) == 1
+    at = contract.index(v1_910[0])
+    grown = len(", panel_oracle_k=None".encode("utf-8")) + sum(len(line.encode("utf-8")) + 1
+                                                              for line in contract[at:at + 3])
+    assert contract[at + 1].startswith("  - Why: ") and contract[at + 2].startswith("  - Not in this version: ")
+    assert sizes["12.3"] == 14_422 + grown == 15_991 and sizes["12.3"] <= 16_000
+    # v1.903 left 12.3 at least 1,500 bytes under its cap, room v1.910 (row ENSEMBLE1a) spends on its panel bound
+    assert 14_422 <= CAPS["contract"] - 1_500 and sizes["12.3"] <= CAPS["contract"]
+    assert sizes["12.37"] <= CAPS["contract"]
 
 
 def test_no_file_names_a_moved_item_by_its_old_place():
@@ -2556,7 +2567,7 @@ def test_the_changelog_holds_v1_903_before_v1_904_and_its_clause_left_the_status
     assert last.isascii() and len(last.encode("utf-8")) <= 600
     assert sum(line.startswith("- v1.903 ") for line in changelog) == 1
     status = next(line for line in DESIGN.read_text(encoding="utf-8").splitlines() if line.startswith("Status: "))
-    assert status.startswith("Status: v1.910, 2026-12-11 (v1.910, ")  # from v1.909 (row DOC89), whose clause leads
+    assert status.startswith("Status: v1.910, 2026-12-11 (v1.910, ")  # from v1.910 (row ENSEMBLE1a), whose clause leads
     assert "; v1.903, " not in status and "(row DOC49)" not in status  # from v1.908 (row DEADLINE10)
     assert status.count("; v1.") == 4 and "; v1.898, " not in status and status.isascii()
     assert "; v1.899, " not in status  # from v1.904 (row DEADLINE8)
