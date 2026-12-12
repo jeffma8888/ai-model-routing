@@ -134,8 +134,10 @@ def test_the_five_keys_come_after_deadline_cut_calls_and_before_the_three_regist
     [row] = report(records, by="task", sides=True, **options)
     keys = list(base)
     assert keys[-4:] == ["deadline_cut_calls", "cost_at_current_prices_usd", "unpriced_attempts", "unpriced_models"]
-    assert list(row) == keys[:-3] + SIDE_KEYS + keys[-3:]
-    assert {k: v for k, v in row.items() if k not in SIDE_KEYS} == base
+    # from v1.925 (row DEL1ib) a registry beside sides=True adds v1.925's three keys right after the five
+    cost_keys = ["root_cost_usd", "leaf_cost_usd", "unpriced_pair_attempts"]
+    assert list(row) == keys[:-3] + SIDE_KEYS + cost_keys + keys[-3:]
+    assert {k: v for k, v in row.items() if k not in SIDE_KEYS + cost_keys} == base
     assert sides_of(row) == [3, 2400, 600, 10000, 1600]
 
 
@@ -197,10 +199,10 @@ def test_design_8_3_states_v1_923():
     start = eight3.index("\n- v1.923 `report(records, by=\"model\", audits=None, cache=False, shadow=False, "
                          "anomalies=False, registry=None, rate_limited=False, deadline_cut=False, sides=False)` "
                          "(row DEL1ia, the first part of row DEL1i, 7 and 8.1 v1.678): ")
-    body = eight3[start:]
+    body = eight3[start:eight3.index("\n- v1.925 `report(")]  # from v1.925 (row DEL1ib) its bullet follows
     bullet = body.strip("\n").split("\n")
     assert bullet[0].startswith("- v1.923 `report(") and all(line.startswith("  - ") for line in bullet[1:])
-    assert len(bullet) == 8  # the head and its seven sub-bullets end 8.3
+    assert len(bullet) == 8  # the head and its seven sub-bullets
     for clause in ("With `sides=False`, the default, every row is v1.922's, key for key.",
                    "each row gains five keys, after v1.569's four, v1.590's three, v1.611's three, v1.693's one, "
                    "v1.815's one and v1.892's one when they are asked for and before v1.729's three, which stay last",
@@ -233,7 +235,7 @@ def test_the_changelog_holds_v1_923_and_its_clause_comes_second_in_the_status_li
     # named test_the_changelog_ends_with_v1_923_and_the_status_line_leads_with_it until v1.924 (row DOC97), whose
     # line follows it, restates it in place (review iter-861 should-fix 2) and whose clause leads
     changelog = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")
-    last = changelog[-2]
+    last = changelog[-3]
     assert last.startswith("- v1.923 (2026-12-12): spec, code and tests (7, 8.3, row DEL1i, part DEL1ia). "
                            "`report(..., sides=True)` gives each row `pair_attempts` and the sums of the four side "
                            "token keys over its side records, those of `.call_pair` and of `.call_delegated` given a "
@@ -242,9 +244,9 @@ def test_the_changelog_holds_v1_923_and_its_clause_comes_second_in_the_status_li
                          "transcript and evidence file.")
     assert last.isascii() and len(last.encode("utf-8")) <= 600 and not any(d in last for d in NO_DASH)
     assert sum(line.startswith("- v1.923 ") for line in changelog) == 1
-    assert changelog[-3].startswith("- v1.922 (2026-12-12): ")
+    assert changelog[-4].startswith("- v1.922 (2026-12-12): ")
     status = DESIGN.read_text(encoding="utf-8").split("\n")[2]
-    assert status.startswith("Status: v1.924, 2026-12-12 (v1.924, ")  # from v1.924 (row DOC97)
+    assert status.startswith("Status: v1.925, 2026-12-12 (v1.925, ")  # from v1.924 (row DOC97)
     assert status.count("(row DOC97); v1.923, spec, code and tests: `report(..., sides=True)` gives each row the root "
                         "and leaf token sums of its pair calls, and 8.3 says why `shadow_pairs` and `pair_results` "
                         "need none (row DEL1ia); v1.922, ") == 1
@@ -252,4 +254,4 @@ def test_the_changelog_holds_v1_923_and_its_clause_comes_second_in_the_status_li
     assert "; v1.919, " not in status and "(row DOC91)" not in status
     assert "; v1.918, " not in status and "(row DOC94)" not in status
     assert status.count("; v1.") == 4 and status.isascii()
-    assert status.endswith("RESULTS.md quotes (row ENSEMBLE4a); earlier versions are in CHANGELOG.md)")
+    assert status.endswith("a byte (row ENSEMBLE4b); earlier versions are in CHANGELOG.md)")

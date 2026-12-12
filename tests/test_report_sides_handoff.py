@@ -118,7 +118,7 @@ def test_the_docstring_names_the_hand_off_records():
 def _v1_923_bullet():
     design = DESIGN.read_text(encoding="utf-8")
     eight3 = design[design.index("### 8.3 "):design.index("## 9. Data files")]
-    return eight3[eight3.index("\n- v1.923 `report("):]
+    return eight3[eight3.index("\n- v1.923 `report("):eight3.index("\n- v1.925 `report(")]  # v1.925's follows it
 
 
 def test_design_8_3_v1_923_is_restated_at_v1_924():
@@ -144,7 +144,7 @@ def test_design_8_3_v1_923_is_restated_at_v1_924():
             "alone and left out the shadow call's final record)",
             "since a pair ID is no registry model it counts each one in `unpriced_attempts` and `unpriced_models`, so "
             "a group holding one has `cost_at_current_prices_usd` None; added at v1.924, row DOC97, review iter-861 "
-            "nit 1)",
+            "nit 1; from v1.925",  # from v1.925 (row DEL1ib) its pointer follows
             "from v1.924 (row DOC97) tests/test_report_sides_handoff.py: a log of `.call_delegated` hand-offs given a "
             "`harness` beside a `.call_pair` call"):
         assert body.count(clause) == 1, clause
@@ -157,9 +157,11 @@ def test_design_8_3_v1_923_is_restated_at_v1_924():
     assert all(len(line.encode("utf-8")) <= 6_000 for line in body.split("\n"))
 
 
-def test_the_changelog_ends_with_v1_924_and_restates_v1_923_s_line_in_place():
+def test_the_changelog_holds_v1_924_and_restates_v1_923_s_line_in_place():
+    # named test_the_changelog_ends_with_v1_924_and_restates_v1_923_s_line_in_place until v1.925 (row DEL1ib), whose
+    # line follows it
     lines = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")
-    last, v1_923 = lines[-1], lines[-2]
+    last, v1_923 = lines[-2], lines[-3]
     assert last == ("- v1.924 (2026-12-12): docs and tests (8.3, 15, row DOC97, review iter-861 should-fix 1 and 2, "
                     "nits 1, 3, 4 and 6). DESIGN 8.3 v1.923 says a side record groups as an attempt record with no "
                     "`pricing_basis` or `pinned_by` does, where it said one holds every key `report` groups by, and "
@@ -175,12 +177,13 @@ def test_the_changelog_ends_with_v1_924_and_restates_v1_923_s_line_in_place():
     assert sum(line.startswith("- v1.924 ") for line in lines) == 1
 
 
-def test_the_status_line_leads_with_v1_924():
+def test_the_status_line_holds_v1_924_second():
+    # named test_the_status_line_leads_with_v1_924 until v1.925 (row DEL1ib), whose clause leads
     status = DESIGN.read_text(encoding="utf-8").split("\n")[2]
-    assert status.startswith("Status: v1.924, 2026-12-12 (v1.924, docs and tests: 8.3 v1.923 says a side record "
-                             "groups as an attempt record does and names the records of `.call_delegated` given a "
-                             "`harness`, which `report(..., sides=True)` sums too (row DOC97); v1.923, spec, code and "
-                             "tests: ")
+    assert status.startswith("Status: v1.925, 2026-12-12 (v1.925, ")
+    assert status.count("(row DEL1ib); v1.924, docs and tests: 8.3 v1.923 says a side record groups as an attempt "
+                        "record does and names the records of `.call_delegated` given a `harness`, which "
+                        "`report(..., sides=True)` sums too (row DOC97); v1.923, spec, code and tests: ") == 1
     assert status.count("; v1.") == 4 and status.isascii() and not any(d in status for d in NO_DASH)
     assert "; v1.919, " not in status and "(row DOC91)" not in status  # v1.924's clause pushed v1.919's off
-    assert status.endswith("(row ENSEMBLE4a); earlier versions are in CHANGELOG.md)")
+    assert status.endswith("(row ENSEMBLE4b); earlier versions are in CHANGELOG.md)")
