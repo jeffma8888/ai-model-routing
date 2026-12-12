@@ -243,6 +243,9 @@ def _build_parser() -> argparse.ArgumentParser:
     rep.add_argument("--current-prices", default=None, metavar="REGISTRY",
                      help="a registry file: adds each group's spend at its prices, from the logged token "
                           "counts, beside the logged cost_usd")
+    rep.add_argument("--sides", action="store_true",
+                     help="adds each group's pair attempts and its root and leaf token sums; with "
+                          "--current-prices, each side's cost at those prices too")
 
     demo = sub.add_parser("demo", help="run the offline demo with fictional models")
     demo.add_argument("--out", default="model-routing-demo")
@@ -799,6 +802,11 @@ def _append_outcomes(path: Path, records) -> None:
         handle.write(lead + "".join(json.dumps(record) + "\n" for record in records))
 
 
+# DESIGN 10 v1.926: the five keys `report(..., sides=True)` adds (8.3 v1.923), in its order
+_SIDE_COLUMNS = ["pair_attempts", "root_input_tokens", "root_output_tokens", "leaf_input_tokens",
+                 "leaf_output_tokens"]
+
+
 def _cmd_report(args) -> int:
     if args.delegation:   # DESIGN 10 v1.689: the checks before any path is read
         for flag, given in (("--opportunities", args.opportunities), ("--by", args.by is not None),
@@ -807,14 +815,16 @@ def _cmd_report(args) -> int:
                             ("--target-cost-per-call", args.target_cost_per_call is not None),
                             ("--stats", args.stats is not None), ("--registry", args.registry is not None),
                             ("--anomalies", args.anomalies),   # v1.693
-                            ("--current-prices", args.current_prices is not None)):   # v1.729: the last
+                            ("--current-prices", args.current_prices is not None),   # v1.729
+                            ("--sides", args.sides)):   # v1.926: the last
             if given:
                 raise _BadInput(f"--delegation reads mode records alone, so it takes no {flag}")
         return _report_delegation(args)
     if args.opportunities:   # DESIGN 10 v1.645: the checks before any path is read
         for flag, given in (("--by", args.by is not None), ("--cache", args.cache), ("--shadow", args.shadow),
                             ("--anomalies", args.anomalies),   # v1.693: after --shadow
-                            ("--current-prices", args.current_prices is not None)):   # v1.729: the last
+                            ("--current-prices", args.current_prices is not None),   # v1.729
+                            ("--sides", args.sides)):   # v1.926: the last
             if given:
                 raise _BadInput(f"--opportunities groups by task alone, so it takes no {flag}")
         for flag, given in (("--registry", args.registry), ("--tasks", args.tasks)):   # v1.646
@@ -839,7 +849,8 @@ def _cmd_report(args) -> int:
     audits = None if args.audits is None else load_audits(args.audits)
     records = load_logs(args.log)
     rows = report(records, by=args.by, audits=audits, cache=args.cache,
-                  shadow=args.shadow, anomalies=args.anomalies, registry=current)
+                  shadow=args.shadow, anomalies=args.anomalies, registry=current,
+                  sides=args.sides)   # DESIGN 10 v1.926
     if args.json:
         print(json.dumps(rows, indent=2))
         return EXIT_OK
@@ -868,6 +879,11 @@ def _cmd_report(args) -> int:
                 if args.shadow else [])
              # DESIGN 10 v1.693: one column after those only with --anomalies
              + ([r["cache_miss_anomalies"]] if args.anomalies else [])
+             # DESIGN 10 v1.926: five columns after those only with --sides, and three after them with
+             # --current-prices too
+             + ([r[k] for k in _SIDE_COLUMNS] if args.sides else [])
+             + ([na(r["root_cost_usd"], 6), na(r["leaf_cost_usd"], 6), r["unpriced_pair_attempts"]]
+                if args.sides and current is not None else [])
              # DESIGN 10 v1.729: three columns after those only with --current-prices
              + ([na(r["cost_at_current_prices_usd"], 6), r["unpriced_attempts"],
                  ",".join(r["unpriced_models"]) or "-"] if current is not None else []) for r in rows]
@@ -881,6 +897,9 @@ def _cmd_report(args) -> int:
                  + (["shadow_calls", "shadow_failed_calls", "shadow_cost_usd"]
                     if args.shadow else [])
                  + (["cache_miss_anomalies"] if args.anomalies else [])
+                 + (_SIDE_COLUMNS if args.sides else [])
+                 + (["root_cost_usd", "leaf_cost_usd", "unpriced_pair_attempts"]
+                    if args.sides and current is not None else [])
                  + (["cost_at_current_prices_usd", "unpriced_attempts", "unpriced_models"]
                     if current is not None else []), table))
     # DESIGN 10 v1.815: the calls the rate limiter ended, per task, on a line of their own after the table
