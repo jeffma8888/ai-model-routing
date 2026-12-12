@@ -319,7 +319,7 @@ def report(records: Iterable[dict], by: str = "model",
            audits: Optional[Mapping[str, bool]] = None, cache: bool = False,
            shadow: bool = False, anomalies: bool = False,
            registry: Optional[Registry] = None, rate_limited: bool = False,
-           deadline_cut: bool = False) -> List[dict]:
+           deadline_cut: bool = False, sides: bool = False) -> List[dict]:
     """Aggregate attempt records by ``by``.
 
     ``by`` is ``model``, ``task``, ``flavor``, ``family``, ``pricing_basis``, ``basis``,
@@ -386,6 +386,14 @@ def report(records: Iterable[dict], by: str = "model",
     other (v1.579), and a group that only they reach has a row of zeros. Only ``by`` ``task``, ``flavor``,
     ``policy`` or ``tag:<key>`` is allowed, since a deadline record holds no other group key, and a
     ``deadline_cut`` that is not a ``bool`` raises ``ValueError``, each before any record is read.
+
+    With ``sides=True`` (DESIGN 8.3, v1.923) each row gains five keys, after ``deadline_cut_calls`` when it is
+    asked for and before the three ``registry`` keys: ``pair_attempts``, the group's side records, and
+    ``root_input_tokens``, ``root_output_tokens``, ``leaf_input_tokens`` and ``leaf_output_tokens``, their sums over
+    them, read from the records ``input_tokens`` reads. A side record holds all four, each an ``int`` that is not a
+    ``bool``, at least 0, as each attempt record of ``Executor.call_pair`` does (8.1 v1.678); any other record adds 0,
+    so a group with no pair call has 0 in all five. A ``sides`` that is not a ``bool`` raises ``ValueError`` before
+    any record is read.
     """
     if not isinstance(shadow, bool):
         raise ValueError(f"shadow must be True or False, got {shadow!r}")
@@ -395,6 +403,8 @@ def report(records: Iterable[dict], by: str = "model",
         raise ValueError(f"rate_limited must be True or False, got {rate_limited!r}")
     if not isinstance(deadline_cut, bool):   # DESIGN 8.3 v1.892: after the rate_limited check
         raise ValueError(f"deadline_cut must be True or False, got {deadline_cut!r}")
+    if not isinstance(sides, bool):   # DESIGN 8.3 v1.923: after the deadline_cut check
+        raise ValueError(f"sides must be True or False, got {sides!r}")
     if registry is not None and not isinstance(registry, Registry):   # DESIGN 8.3 v1.729
         raise TypeError(f"registry must be a Registry or None, got {type(registry).__name__}")
     group_of = _grouper(by)
@@ -506,6 +516,8 @@ def report(records: Iterable[dict], by: str = "model",
             groups[group_of(rec)]["rate_limited_calls"] += 1
     if deadline_cut:  # DESIGN 8.3 v1.892: right after v1.815's key, before v1.729's three
         _add_deadline_cut_key(cuts, groups, group_of)
+    if sides:  # DESIGN 8.3 v1.923: right after v1.892's key, before v1.729's three
+        _add_side_keys(records, groups, group_of)
     if registry is not None:  # DESIGN 8.3 v1.729: after every other key
         _add_current_price_keys(records, groups, group_of, registry)
     rows.sort(key=lambda r: (-r["cost_usd"], r["group"]))
@@ -526,6 +538,22 @@ def _add_deadline_cut_key(cuts: List[dict], groups: Dict[str, dict], group_of) -
             seen[group].add(key)
     for group, row in groups.items():
         row["deadline_cut_calls"] = len(seen[group]) + alone[group]
+
+
+def _add_side_keys(records: List[dict], groups: Dict[str, dict], group_of) -> None:
+    """Add v1.923's five keys to each row of ``groups``: the group's side records, those holding all four side keys,
+    each an ``int`` that is not a ``bool``, at least 0 (the test ``audited_results`` reads one by, 8.3 v1.678), and
+    the sums of the four over them; any other record adds 0 (DESIGN 8.3)."""
+    for row in groups.values():
+        row["pair_attempts"] = 0
+        row.update(dict.fromkeys(_SIDE_TOTALS, 0))
+    for rec in records:
+        counts = [rec.get(key) for key in _SIDE_TOTALS]
+        if all(isinstance(n, int) and not isinstance(n, bool) and n >= 0 for n in counts):
+            row = groups[group_of(rec)]
+            row["pair_attempts"] += 1
+            for key, n in zip(_SIDE_TOTALS, counts):
+                row[key] += n
 
 
 def _add_current_price_keys(records: List[dict], groups: Dict[str, dict], group_of,
