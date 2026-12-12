@@ -184,7 +184,7 @@ def test_the_changelog_holds_v1_852_and_its_clause_left_the_status_line():
     # ..._comes_third_in_the_status_line until v1.855 (row T119), then ..._comes_fourth_in_the_status_line until
     # v1.856 (row T120), then ..._comes_fifth_in_the_status_line until v1.857 (row E29a), whose clause pushed it off
     changelog = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")
-    last = changelog[-63]
+    last = changelog[-64]
     assert last.startswith("- v1.852 (2026-12-07): docs and tests (5.2, row T116, review iter-757 should-fix 1 and 2, "
                            "nits 1, 2 and 4). README's pair sentence says again that with `harness_reserves=True` ")
     for words in ("the harness is given `reserve(side, tokens)` and must call it before each side call,",
@@ -196,7 +196,7 @@ def test_the_changelog_holds_v1_852_and_its_clause_left_the_status_line():
     assert "bytes" not in last and last.isascii() and len(last.encode("utf-8")) <= 600
     assert sum(line.startswith("- v1.852 ") for line in changelog) == 1
     status = next(line for line in DESIGN.read_text(encoding="utf-8").splitlines() if line.startswith("Status: "))
-    assert status.startswith("Status: v1.914, 2026-12-12 (v1.914, ")
+    assert status.startswith("Status: v1.915, 2026-12-12 (v1.915, ")
     # from v1.856 (row T120) its clause ended the line; from v1.857 (row E29a) it has left it, and v1.853's ends it
     assert "; v1.852, " not in status and "when the rate limiter or a budget refuses its entry (row T116)" not in status
     # from v1.858 (row E29b) v1.853's clause has left the line too, and v1.854's ends it
@@ -209,10 +209,10 @@ def test_the_changelog_holds_v1_852_and_its_clause_left_the_status_line():
     # from v1.865 (row DOC75) v1.860's clause has left the line too, and v1.861's ends it
     # from v1.866 (row T125) v1.861's clause has left the line too, and v1.862's ends it
     # later versions pushed more off; the oldest clause kept ends it (v1.891's at v1.895, row T134)
-    assert status.endswith("the bar on calibration, every member charged (row ENSEMBLE1a); earlier versions are in "
+    assert status.endswith("only on picking a member's own answer (row DOC90); earlier versions are in "
                            "CHANGELOG.md)")
     assert status.count("; v1.") == 4 and status.isascii() and "; v1.848, " not in status
-    assert status.endswith(" (row ENSEMBLE1a); earlier versions are in CHANGELOG.md)")  # (row T117) until v1.858 (row E29b),
+    assert status.endswith(" (row DOC90); earlier versions are in CHANGELOG.md)")  # (row T117) until v1.858 (row E29b),
     # then (row E28f) until v1.859 (row T121), then (row T119) until v1.860 (row T122), then (row T120) until
     # v1.861 (row E29c), then (row E29a) until v1.862 (row DOC71)
     assert re.search(r"\(row T112\)", status) is None

@@ -7,7 +7,8 @@ panel bound as a results file.
 registry, so the file prints the blocks that `evidence/routerbench/RESULTS.md`'s `## Panel bound` quotes. These tests check the
 committed file, that it prints those blocks byte for byte, the script on a hand matrix against `evaluate` and the
 CLI, its command-line rules, and, with `ROUTERBENCH_PKL` set (a convert and a run of about 15 s), that the pinned
-file regenerates the file byte for byte. The `evidence` workflow line is row ENSEMBLE3b.
+file regenerates the file byte for byte. The `evidence` workflow lines are v1.915's (row ENSEMBLE3b,
+tests/test_evidence_workflow.py).
 """
 
 from __future__ import annotations
@@ -150,18 +151,21 @@ def test_design_12_4_and_the_changelog_state_v1_914():
     design = DESIGN.read_text(encoding="utf-8")
     sub = design.split("\n### 12.4 CLI\n", 1)[1].split("\n### ", 1)[0]
     lines = sub.rstrip("\n").split("\n")
-    assert lines[-1].startswith("- v1.914 RouterBench panel file (row ENSEMBLE3a, the first part of row ENSEMBLE3, "
+    # from v1.915 (row ENSEMBLE3b), whose bullet follows it, v1.914's is 12.4's second last
+    assert lines[-2].startswith("- v1.914 RouterBench panel file (row ENSEMBLE3a, the first part of row ENSEMBLE3, "
                                 "review iter-849 should-fix 4): `python evidence/routerbench/panel.py --matrix PATH "
                                 "--out PATH` calls `evaluate` (12.3) as v1.913's command does, ")
-    assert lines[-1].endswith("Its `evidence` workflow line and Compare entry are row ENSEMBLE3b. The clause sits "
+    assert lines[-2].endswith("Its `evidence` workflow lines and Compare entry are v1.915's. The clause sits "
                               "here beside v1.913's, since 12.7 is 7 bytes under its 13,500-byte hold (v1.827)")
-    assert lines[-2].startswith("- v1.913 RouterBench panel bound (row ENSEMBLE2, ")
-    assert "`tests/test_evidence_routerbench_panel_file.py` checks the file's bytes, keys, source and config" in lines[-1]
+    assert lines[-3].startswith("- v1.913 RouterBench panel bound (row ENSEMBLE2, ")
+    assert lines[-1].startswith("- v1.915 RouterBench panel rerun (row ENSEMBLE3b, ")
+    assert "`tests/test_evidence_routerbench_panel_file.py` checks the file's bytes, keys, source and config" in lines[-2]
     status = next(l for l in design.split("\n") if l.startswith("Status: "))
-    assert status.startswith("Status: v1.914, 2026-12-12 (v1.914, spec, code, docs and tests: "
-                             "`evidence/routerbench/panel.py` writes RouterBench's panel bound to `panel.json`, whose "
-                             "`--table` prints the blocks RESULTS.md quotes (row ENSEMBLE3a); v1.913, ")
-    line = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")[-1]
+    # from v1.915 (row ENSEMBLE3b) v1.914's clause is the Status line's second and its changelog line the second last
+    assert status.count("(row ENSEMBLE3b); v1.914, spec, code, docs and tests: "
+                        "`evidence/routerbench/panel.py` writes RouterBench's panel bound to `panel.json`, whose "
+                        "`--table` prints the blocks RESULTS.md quotes (row ENSEMBLE3a); v1.913, ") == 1
+    line = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")[-2]
     assert line.startswith("- v1.914 (2026-12-12): spec, code, docs and tests (12.4, row ENSEMBLE3a, review iter-849 "
                            "should-fix 4). ")
     assert line.endswith(" No package module, README transcript or other results file changes, and its `evidence` "

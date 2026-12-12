@@ -33,7 +33,8 @@ EVIDENCE_FILES = 96  # 86 until v1.772 (row P2c2) added evidence/longtail-swe/re
 # 92 until v1.863 (row E30a) added evidence/routerbench/outage.py and outage.json
 # 94 until v1.914 (row ENSEMBLE3a) added evidence/routerbench/panel.py and panel.json
 # v1.860 (row T122): d06ae0fec5e6d7a0f0d26fa36a04cf2d6de9e34c15ce3043ae965e5516768aea, its non-path check
-EVIDENCE_SHA256 = "f80c6822b66e748ab2c7e6704b833e55d423a720646125c5b8d55220b20e55a1"  # v1.914: evidence/routerbench/panel.py and panel.json
+EVIDENCE_SHA256 = "6d2e89feaa41a60cd3f38d2645f9162dc7111fa3778e89a7e77f74112416665f"  # v1.915: RESULTS.md's panel line
+# f80c6822b66e748ab2c7e6704b833e55d423a720646125c5b8d55220b20e55a1 from v1.914 until v1.915 (row ENSEMBLE3b: evidence/routerbench/RESULTS.md's line after the panel blocks says the `evidence` workflow reruns them)
 # ff6715921f78a507695ac15e0a9ce990bf7e3af90f73e382b11a1a6016309f9e from v1.913 until v1.914 (row ENSEMBLE3a: evidence/routerbench/panel.py and panel.json, and RESULTS.md's line after the panel blocks and its `bash` block name them)
 # a77ea043cc8071abaa02fb5b1b9c7b27a3f15786948a86cc098352dcf1a8d6f3 from v1.868 until v1.913 (row ENSEMBLE2: evidence/routerbench/RESULTS.md gains `## Panel bound`)
 # 761fa2bd3869e5063d058ab7fd57ee490bfb668cb0074c5bfac5eac6e8706246 from v1.867 until v1.868 (row E30c: evidence/routerbench/RESULTS.md's line before the outage block says the `evidence` workflow reruns it)
@@ -386,9 +387,9 @@ def test_the_spec_changelog_and_note_state_v1_743():
     # from v1.744 (row CHAIN4c) its clause came second; from v1.748 (row CHAIN6b) it has left the line, so it is in
     # CHANGELOG.md alone and v1.744's ended the line, from v1.749 (row CHAIN6c) v1.745's, from v1.750 (row DEMO1) v1.746's
     # from v1.751 (row DOC59a) v1.747's and from v1.752 (row DOC59b) v1.748's
-    assert "; v1.743, " not in status and status.endswith("(row ENSEMBLE1a); earlier versions are in CHANGELOG.md)")  # the oldest clause kept ends it
+    assert "; v1.743, " not in status and status.endswith("(row DOC90); earlier versions are in CHANGELOG.md)")  # the oldest clause kept ends it
     # until v1.750: v1.749 (row CHAIN6c) to v1.745; v1.750 (row DEMO1) to v1.746 until v1.751; from v1.751 (row DOC59a) v1.751 to v1.747; from v1.752 (row DOC59b) v1.752 to v1.748, from v1.753 (row DOC60) v1.753 to v1.749, from v1.754 (row DOC61) v1.754 to v1.750, from v1.755 (row CHAIN7) v1.755 to v1.751 and from v1.756 (row GATE2) v1.756 to v1.752 until v1.757
-    assert re.findall(r"(?:\(|; )(v1\.\d+), ", status) == ["v1.914", "v1.913", "v1.912", "v1.911", "v1.910"]
+    assert re.findall(r"(?:\(|; )(v1\.\d+), ", status) == ["v1.915", "v1.914", "v1.913", "v1.912", "v1.911"]
     four_seven = design[design.index("\n### 4.7 "):design.index("\n### 4.8 ")]
     assert four_seven.count("\n- v1.743 (row CHAIN4a, 4.8 v1.743): `pair_workflow_outcomes` reads ") == 1
     four = design[design.index("\n### 4.8 "):design.index("\n## 5. Routing")]
@@ -427,10 +428,10 @@ def test_the_spec_changelog_and_note_state_v1_743():
     # from v1.769 (row BATCH1e) each changelog line below is one further from the end
     # from v1.770 (row BATCH1c) each changelog line below is one further from the end
     # from v1.771 (row BATCH1g) each changelog line below is one further from the end
-    assert changelog[-172].startswith("- v1.743 (2026-11-30): spec, code and tests (4.7, 4.8, row CHAIN4a). "
+    assert changelog[-173].startswith("- v1.743 (2026-11-30): spec, code and tests (4.7, 4.8, row CHAIN4a). "
                                     "A run line may carry an `item`")
-    assert changelog[-172].isascii() and len(changelog[-172].encode("utf-8")) <= 600
-    assert changelog[-173].startswith("- v1.742 (2026-11-30): ")
+    assert changelog[-173].isascii() and len(changelog[-173].encode("utf-8")) <= 600
+    assert changelog[-174].startswith("- v1.742 (2026-11-30): ")
     note = (ROOT / "research" / "production-lessons.md").read_text(encoding="utf-8")
     assert note.count("From v1.743 `pair_workflow_outcomes` reads two combinations' outcomes on the items both ran, "
                       "for `paired_promotion`, so a challenger combination is checked against the pick on paired "

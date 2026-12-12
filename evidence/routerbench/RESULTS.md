@@ -150,7 +150,7 @@ members: WizardLM/WizardLM-13B-V1.2 50, mistralai/mistral-7b-chat 50, mistralai/
 real_panel: unavailable, race: unavailable
 ```
 
-[panel.json](panel.json) holds the 8 rows these blocks print, and its `--table` line below prints them byte for byte; the `evidence` workflow does not rerun it yet. `tests/test_evidence_routerbench_panel.py` checks their layout and sums, and with `ROUTERBENCH_PKL` set rebuilds them from the pinned file, as `tests/test_evidence_routerbench_panel_file.py` does the file. They come from:
+[panel.json](panel.json) holds the 8 rows these blocks print, and its `--table` line below prints them byte for byte; the `evidence` workflow reruns these commands on GitHub and fails if `panel.json` changes by a byte (`DESIGN.md` 12.13, v1.915). `tests/test_evidence_routerbench_panel.py` checks their layout and sums, and with `ROUTERBENCH_PKL` set rebuilds them from the pinned file, as `tests/test_evidence_routerbench_panel_file.py` does the file. They come from:
 
 ```bash
 python -m pip install -e ".[evidence]"

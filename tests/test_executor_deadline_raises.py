@@ -304,7 +304,7 @@ def test_changelog_holds_v1_877_and_the_status_line_no_longer_does():
     # v1.876's off, so v1.877's ended the line; named test_changelog_and_status_hold_v1_877 until v1.882
     # (row T128), whose clause pushed v1.877's off, so v1.878's ended it; the oldest clause kept ends it
     # (v1.891's at v1.895, row T134)
-    last = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")[-38]
+    last = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")[-39]
     # row DEADLINE1b, part DEADLINE1b1: tests/test_changelog_file.py's form takes a row ID with one letter after
     # its number
     assert last.startswith("- v1.877 (2026-12-09): spec, code and tests (7, row DEADLINE1b, part DEADLINE1b1, "
@@ -312,6 +312,6 @@ def test_changelog_holds_v1_877_and_the_status_line_no_longer_does():
     assert "`.deadline_cut`" in last and last.isascii() and len(last.encode("utf-8")) <= 600
     assert not any(d in last for d in NO_DASH)
     status = DESIGN.read_text(encoding="utf-8").split("\n")[2]
-    assert status.startswith("Status: v1.914, 2026-12-12 (v1.914, ")
+    assert status.startswith("Status: v1.915, 2026-12-12 (v1.915, ")
     assert "(row DEADLINE1b1)" not in status and "v1.877, " not in status
-    assert status.endswith("on calibration, every member charged (row ENSEMBLE1a); earlier versions are in CHANGELOG.md)")
+    assert status.endswith("picking a member's own answer (row DOC90); earlier versions are in CHANGELOG.md)")
