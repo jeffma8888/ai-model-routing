@@ -238,7 +238,7 @@ def test_the_changelog_holds_v1_909_before_v1_910_and_its_clause_comes_second():
     assert changelog[-5].startswith("- v1.908 (2026-12-11): ")
     assert changelog[-3].startswith("- v1.910 (2026-12-11): ")  # from v1.910 (row ENSEMBLE1a)
     status = _design().split("\n")[2]
-    assert status.startswith("Status: v1.912, 2026-12-11 (v1.912, ")  # from v1.911 (row DOC90), whose clause leads
+    assert status.startswith("Status: v1.912, 2026-12-11 (v1.912, ")  # from v1.912 (row ENSEMBLE1b), whose clause leads
     assert status.count("(row ENSEMBLE1a); v1.909, docs and tests: README's production deadline sentence says a "
                         "procedure's `fn` reads the time left through `handle.time_left_s()` (row DOC89); v1.908, ") == 1
     assert "; v1.904, " not in status and "(row DEADLINE8)" not in status

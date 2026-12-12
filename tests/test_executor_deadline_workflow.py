@@ -367,17 +367,18 @@ def test_the_changelog_holds_v1_896_before_v1_897_and_its_clause_left_the_status
     assert changelog[-12].startswith("- v1.901 (2026-12-10): ")  # from v1.901 (row DEADLINE7)
     assert changelog[-11].startswith("- v1.902 (2026-12-11): ")  # from v1.902 (row DOC83)
     status = DESIGN.read_text(encoding="utf-8").split("\n")[2]
-    assert status.startswith("Status: v1.912, 2026-12-11 (v1.912, ")  # from v1.911 (row DOC90), whose clause leads
-    assert status.count("(row DOC90); v1.910, spec, code and tests: ") == 1  # v1.910's second
-    assert status.count("(row ENSEMBLE1a); v1.909, docs and tests: ") == 1  # v1.909's third
-    assert status.count("(row DOC89); v1.908, spec, code and tests: ") == 1  # v1.908's fourth
-    assert status.count("(row DEADLINE10); v1.907, docs and tests: ") == 1  # v1.907's fifth
+    assert status.startswith("Status: v1.912, 2026-12-11 (v1.912, ")  # from v1.912 (row ENSEMBLE1b), whose clause leads
+    assert status.count("(row ENSEMBLE1b); v1.911, docs and tests: ") == 1  # v1.911's second
+    assert status.count("(row DOC90); v1.910, spec, code and tests: ") == 1  # v1.910's third
+    assert status.count("(row ENSEMBLE1a); v1.909, docs and tests: ") == 1  # v1.909's fourth
+    assert status.count("(row DOC89); v1.908, spec, code and tests: ") == 1  # v1.908's fifth
+    assert "; v1.907, " not in status and "(row DOC84)" not in status  # from v1.912 (row ENSEMBLE1b)
     assert "; v1.906, " not in status and "(row VAL2)" not in status  # from v1.911 (row DOC90)
     assert "; v1.905, " not in status and "(row DEADLINE9)" not in status  # from v1.910 (row ENSEMBLE1a)
     assert "; v1.904, " not in status and "(row DEADLINE8)" not in status  # from v1.909 (row DOC89)
     assert "; v1.903, " not in status and "(row DOC49)" not in status  # from v1.908 (row DEADLINE10)
     assert "; v1.902, " not in status and "(row DOC83)" not in status  # from v1.907 (row DOC84)
-    # v1.907's fifth and last, from v1.911 (row DOC90)
+    # v1.908's fifth and last, from v1.912 (row ENSEMBLE1b)
     assert status.endswith("(row DEADLINE10); earlier versions are in CHANGELOG.md)")
     assert "; v1.901, " not in status and "(row DEADLINE7)" not in status  # from v1.906 (row VAL2)
     assert "; v1.899, " not in status and "(row DEADLINE6)" not in status  # from v1.904 (row DEADLINE8)

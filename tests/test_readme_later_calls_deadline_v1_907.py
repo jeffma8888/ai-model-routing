@@ -222,7 +222,8 @@ def test_design_5_2_states_v1_907_after_v1_902_and_restates_the_room():
         assert bullet.count(phrase) == 1, phrase
 
 
-def test_the_changelog_holds_v1_907_before_v1_908_and_its_clause_comes_second():
+def test_the_changelog_holds_v1_907_before_v1_908_and_its_clause_left_the_status_line():
+    # named ..._and_its_clause_comes_second until v1.912 (row ENSEMBLE1b), whose clause leads, pushing this one off
     # named test_the_changelog_ends_with_v1_907_and_the_status_line_leads_with_it until v1.908 (row DEADLINE10),
     # whose line follows it and whose clause leads
     changelog = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")
@@ -240,10 +241,8 @@ def test_the_changelog_holds_v1_907_before_v1_908_and_its_clause_comes_second():
     assert changelog[-5].startswith("- v1.908 (2026-12-11): ")  # from v1.908 (row DEADLINE10)
     assert changelog[-4].startswith("- v1.909 (2026-12-11): ")  # from v1.909 (row DOC89)
     status = _design().split("\n")[2]
-    assert status.startswith("Status: v1.912, 2026-12-11 (v1.912, ")  # from v1.911 (row DOC90), whose clause leads
-    assert status.count("(row DEADLINE10); v1.907, docs and tests: README's production deadline sentence names "
-                        "the shed shadow and the strong leg and procedure model call not made once no time is left "
-                        "(row DOC84); earlier versions are in CHANGELOG.md)") == 1  # last from v1.911 (row DOC90)
+    assert status.startswith("Status: v1.912, 2026-12-11 (v1.912, ")  # from v1.912 (row ENSEMBLE1b), whose clause leads
+    assert "; v1.907, " not in status and "(row DOC84)" not in status  # from v1.912 (row ENSEMBLE1b)
     assert "; v1.906, " not in status and "(row VAL2)" not in status  # from v1.911 (row DOC90)
     assert "; v1.903, " not in status and "(row DOC49)" not in status  # from v1.908 (row DEADLINE10)
     assert status.count("; v1.") == 4 and "(row DOC83)" not in status and status.isascii()

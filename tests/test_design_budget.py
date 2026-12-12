@@ -2600,7 +2600,7 @@ def test_the_changelog_holds_v1_903_before_v1_904_and_its_clause_left_the_status
     assert last.isascii() and len(last.encode("utf-8")) <= 600
     assert sum(line.startswith("- v1.903 ") for line in changelog) == 1
     status = next(line for line in DESIGN.read_text(encoding="utf-8").splitlines() if line.startswith("Status: "))
-    assert status.startswith("Status: v1.912, 2026-12-11 (v1.912, ")  # from v1.911 (row DOC90), whose clause leads
+    assert status.startswith("Status: v1.912, 2026-12-11 (v1.912, ")  # from v1.912 (row ENSEMBLE1b), whose clause leads
     assert "; v1.903, " not in status and "(row DOC49)" not in status  # from v1.908 (row DEADLINE10)
     assert status.count("; v1.") == 4 and "; v1.898, " not in status and status.isascii()
     assert "; v1.899, " not in status  # from v1.904 (row DEADLINE8)

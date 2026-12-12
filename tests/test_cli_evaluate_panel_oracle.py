@@ -8,7 +8,8 @@ item, then its cells, members, ``real_panel`` and ``race``. Without the option e
 (the digests below are of v1.911's output on these fixtures). The fixture is ``test_evaluate_panel_oracle``'s: on
 ``qa`` ``v/even`` and ``v/odd`` are right on alternate items, so at bar 0.1 the two cheapest passing models are those
 two and the panel is right on every item at 0.001 + 0.002 per item; on ``hard`` only ``v/top`` passes, so no panel;
-at bar 0.99 no model passes on 30 calibration items, so the row has no cell.
+at bar 0.99 no model passes on 30 to 37 calibration items (37 of 37 has a 95% Wilson lower bound of about
+0.906), so the row has no cell.
 """
 from __future__ import annotations
 
