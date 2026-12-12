@@ -227,13 +227,13 @@ def test_the_changelog_holds_v1_922_and_its_clause_comes_second_in_the_status_li
     # named test_the_changelog_ends_with_v1_922_and_the_status_line_leads_with_it until v1.923 (row DEL1ia), whose
     # line follows it and whose clause leads
     line = changelog_line("v1.922")
-    assert _read(CHANGELOG).rstrip("\n").split("\n")[-2] == line  # from v1.923 (row DEL1ia)
+    assert _read(CHANGELOG).rstrip("\n").split("\n")[-3] == line  # from v1.924 (row DOC97)
     assert line.startswith("- v1.922 (2026-12-12): docs and tests (12.4, row ENSEMBLE4c, review iter-857 should-fix "
                            "2). README's `--panel-oracle-k` bullet goes on to LLMRouterBench's panel bound ")
     assert line.endswith(" No package module, README transcript or results file changes.")
     assert len(line.encode("utf-8")) <= 600 and not re.search(r"\d+ bytes", line)
     status = next(l for l in _read(DESIGN).split("\n") if l.startswith("Status: "))
-    assert status.startswith("Status: v1.923, 2026-12-12 (v1.923, ")  # from v1.923 (row DEL1ia)
+    assert status.startswith("Status: v1.924, 2026-12-12 (v1.924, ")  # from v1.923 (row DEL1ia)
     assert status.count("(row DEL1ia); v1.922, docs and tests: README's panel bullet and the research note's Fusion "
                         "line name LLMRouterBench's panel bound beside RouterBench's (row ENSEMBLE4c); v1.921, ") == 1
     assert "; v1.917, " not in status and "(row DOC93)" not in status

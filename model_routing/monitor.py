@@ -391,9 +391,9 @@ def report(records: Iterable[dict], by: str = "model",
     asked for and before the three ``registry`` keys: ``pair_attempts``, the group's side records, and
     ``root_input_tokens``, ``root_output_tokens``, ``leaf_input_tokens`` and ``leaf_output_tokens``, their sums over
     them, read from the records ``input_tokens`` reads. A side record holds all four, each an ``int`` that is not a
-    ``bool``, at least 0, as each attempt record of ``Executor.call_pair`` does (8.1 v1.678); any other record adds 0,
-    so a group with no pair call has 0 in all five. A ``sides`` that is not a ``bool`` raises ``ValueError`` before
-    any record is read.
+    ``bool``, at least 0, as each attempt record of ``Executor.call_pair`` and of ``Executor.call_delegated`` given
+    a ``harness`` does (8.1 v1.678, 7 v1.685); any other record adds 0, so a group with no pair call has 0 in all
+    five. A ``sides`` that is not a ``bool`` raises ``ValueError`` before any record is read.
     """
     if not isinstance(shadow, bool):
         raise ValueError(f"shadow must be True or False, got {shadow!r}")

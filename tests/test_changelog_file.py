@@ -19,8 +19,8 @@ DESIGN 15 v1.917 (row DOC93, review iter-853 should-fix 1): the header's first p
 RESTATE, when a past line may be restated in place (only to correct a false statement) and what
 the new line that does so names. Each phrase `vX.Y's line, restated in place, ` (RESTATED) in a
 line names a version below the line's own that has a line in the file, and gives the old wording
-after `, where it said ` before the line's next RESTATED phrase; v1.916's line, for v1.915's, is
-the one line in that form.
+after `, where it said ` before the line's next RESTATED phrase; v1.916's line, for v1.915's, was
+the one line in that form until v1.924's, for v1.923's (row DOC97).
 
 DESIGN 15 v1.918 (row DOC94, review iter-854 should-fix 1 to 3 and nit 1): RESTATE opens
 `From v1.917`, since of the 108 past lines rewritten in place through v1.917, five had reached
@@ -263,7 +263,9 @@ def test_a_restated_in_place_phrase_names_an_earlier_version_and_its_old_wording
     text = read(CHANGELOG)
     assert restated_problems(text) == []
     named = [(line[:9], found[0]) for line in text.split("\n") if ENTRY.match(line) for found in RESTATED.finditer(line)]
-    assert named == [("- v1.916 ", "v1.915's line, restated in place, ")]
+    # from v1.924 (row DOC97, review iter-861 should-fix 2) v1.924's line restates v1.923's too
+    assert named == [("- v1.916 ", "v1.915's line, restated in place, "),
+                     ("- v1.924 ", "v1.923's line, restated in place, ")]
     v1_916 = next(line for line in text.split("\n") if line.startswith("- v1.916 "))
     assert ("v1.915's line, restated in place, says v1.251 states GitHub's 7-day cache rule, where it said v1.251 "
             "holds the caching reference.") in v1_916

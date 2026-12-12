@@ -229,22 +229,27 @@ def test_7_v1_678_points_to_the_sums():
                            "DEL1ia).")
 
 
-def test_the_changelog_ends_with_v1_923_and_the_status_line_leads_with_it():
+def test_the_changelog_holds_v1_923_and_its_clause_comes_second_in_the_status_line():
+    # named test_the_changelog_ends_with_v1_923_and_the_status_line_leads_with_it until v1.924 (row DOC97), whose
+    # line follows it, restates it in place (review iter-861 should-fix 2) and whose clause leads
     changelog = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")
-    last = changelog[-1]
+    last = changelog[-2]
     assert last.startswith("- v1.923 (2026-12-12): spec, code and tests (7, 8.3, row DEL1i, part DEL1ia). "
                            "`report(..., sides=True)` gives each row `pair_attempts` and the sums of the four side "
-                           "token keys over its `.call_pair` records")
+                           "token keys over its side records, those of `.call_pair` and of `.call_delegated` given a "
+                           "`harness`, so a service")
     assert last.endswith("Without the flag every row keeps its bytes, and so do the CLI's `report`, every README "
                          "transcript and evidence file.")
     assert last.isascii() and len(last.encode("utf-8")) <= 600 and not any(d in last for d in NO_DASH)
     assert sum(line.startswith("- v1.923 ") for line in changelog) == 1
-    assert changelog[-2].startswith("- v1.922 (2026-12-12): ")
+    assert changelog[-3].startswith("- v1.922 (2026-12-12): ")
     status = DESIGN.read_text(encoding="utf-8").split("\n")[2]
-    assert status.startswith("Status: v1.923, 2026-12-12 (v1.923, spec, code and tests: `report(..., sides=True)` "
-                             "gives each row the root and leaf token sums of its pair calls, and 8.3 says why "
-                             "`shadow_pairs` and `pair_results` need none (row DEL1ia); v1.922, ")
-    # v1.923's clause pushed v1.918's (row DOC94) off, so v1.919's ends the line
+    assert status.startswith("Status: v1.924, 2026-12-12 (v1.924, ")  # from v1.924 (row DOC97)
+    assert status.count("(row DOC97); v1.923, spec, code and tests: `report(..., sides=True)` gives each row the root "
+                        "and leaf token sums of its pair calls, and 8.3 says why `shadow_pairs` and `pair_results` "
+                        "need none (row DEL1ia); v1.922, ") == 1
+    # v1.923's clause pushed v1.918's (row DOC94) off, and v1.924's v1.919's (row DOC91), so v1.920's ends the line
+    assert "; v1.919, " not in status and "(row DOC91)" not in status
     assert "; v1.918, " not in status and "(row DOC94)" not in status
     assert status.count("; v1.") == 4 and status.isascii()
-    assert status.endswith("linking RESULTS.md (row DOC91); earlier versions are in CHANGELOG.md)")
+    assert status.endswith("RESULTS.md quotes (row ENSEMBLE4a); earlier versions are in CHANGELOG.md)")
