@@ -1381,10 +1381,39 @@ LATER_V1_909 = len(DEADLINE_V1_909.encode("utf-8")) - len(DEADLINE_V1_907.encode
 README_SHA256_V1_908 = "87d4a797928f8ebf72c02d0ec6ec3fbc7a23274be1122c1e7403a6111e1c5b5c"  # 872a872's to f589f01's README.md (v1.907's; v1.908 changed no README byte)
 
 
+# v1.919 (row DOC91): the Reading it list of `### Check the choice on items the router never saw` ends with one bullet,
+# right after its `--cost-per-correct` one, on `--panel-oracle-k K` and RouterBench's panel bound (PANEL_BULLET_V1_919,
+# tests/test_readme_panel_bound_v1_919.py, which builds it from RESULTS.md's blocks); without_v1_909 reads through
+# without_v1_919, which puts v1.918's bytes back (README_SHA256_V1_918)
+COST_PER_CORRECT_LEAD = "- `--cost-per-correct` adds a last column, "
+PANEL_BULLET_V1_919 = (
+    "- `--panel-oracle-k K` adds, after each table, a bound on a panel of K models: in each (task, seed) cell where at "
+    "least K models clear the bar on the calibration half, the K cheapest of them by mean calibration cost, a held-out "
+    "item counted right when any member got it right, every member's cost charged and no judge's, pooled over the "
+    "cells' held-out items; it is a ceiling on picking a member's own answer, never a fused panel's score "
+    "(`DESIGN.md` 12.3), and on RouterBench `--panel-oracle-k 3` at bars 0.6, 0.7, 0.8 and 0.9 (1,810, 854, 288 and "
+    "50 of its 3,250 eval and seed cells) gives 0.922, 0.941, 0.952 and 1.000 at 0.002246, 0.000542, 0.000702 and "
+    "0.000337 USD a prompt, against 0.870, 0.940, 0.958 and 0.991 at 0.001616, 0.001128, 0.000872 and 0.000111 for "
+    "`best_on_calibration` on the same cells ([RESULTS.md](evidence/routerbench/RESULTS.md#panel-bound))")
+ADDED_V1_919 = len((PANEL_BULLET_V1_919 + "\n").encode("utf-8"))  # the bullet and its newline
+README_SHA256_V1_918 = "c0424ad2f0f8f7ce742bb804d4a877f9430559120bc8f6f882b854aba20dbadc"  # 57fa0a8's to c01a61f's README.md (v1.909's; v1.910 to v1.918 changed no README byte)
+
+
+def without_v1_919(text):
+    """`text` less v1.919's `--panel-oracle-k` bullet and its newline (row DOC91), the line after the
+    `--cost-per-correct` bullet; on the README, v1.918's bytes (README_SHA256_V1_918). A text without the bullet is
+    returned as it is."""
+    cut = "\n" + PANEL_BULLET_V1_919 + "\n"
+    assert text.count(cut) <= 1
+    return text.replace(cut, "\n", 1)
+
+
 def without_v1_909(text):
     """`text` with v1.908's words where v1.909 named a procedure's `fn` reading the time left in the deadline sentence
     and dropped the scope paragraph's sliced-call clause for room (row DOC89, SWAPS_V1_909); on the README, v1.908's
-    bytes (README_SHA256_V1_908). A text without the new words is returned as it is."""
+    bytes (README_SHA256_V1_908). A text without the new words is returned as it is. From v1.919 with v1.918's bytes
+    first (without_v1_919, row DOC91)."""
+    text = without_v1_919(text)  # v1.919 (row DOC91): v1.918's bytes first
     for old, new in reversed(SWAPS_V1_909):
         assert text.count(new) <= 1
         if new in text:

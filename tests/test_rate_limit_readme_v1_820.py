@@ -17,7 +17,7 @@ import pytest
 
 from test_rate_limit_readme import CHALLENGER_LEAD, ESTIMATE_LEAD, PARAGRAPH, WITHOUT_LATER
 from test_readme_production import PRODUCTION, PRODUCTION_CAP, cap_problems, link_problems, paragraphs, size
-from test_readme_trim import GROWN_V1_898, GROWN_V1_902, GROWN_V1_907, GROWN_V1_909  # v1.898 (row DOC82)
+from test_readme_trim import GROWN_V1_898, GROWN_V1_902, GROWN_V1_907, GROWN_V1_909, ADDED_V1_919  # v1.898 (row DOC82)
 from test_readme_trim import (ADDED_V1_804, GROWN_V1_820, LATER, RATE_LEAD, README_SHA256_V1_803, README_SHA256_V1_819,
                               SWAP_V1_820, without_later, without_v1_804, without_v1_820)
 from test_readme_trim import without_v1_851  # v1.851 (row T115)
@@ -226,7 +226,8 @@ def test_the_section_keeps_its_room_and_the_readme_less_the_restatement_is_v1_81
     # v1.909 (row DOC89): GROWN_V1_909, its deadline sentence naming a procedure's `fn` reading the time left, and the sliced-call clause it drops for room (tests/test_readme_procedure_time_left_v1_909.py)
     # v1.889 (row DOC79): ADDED_V1_889, its bullet on the adapter's redaction (tests/test_readme_redaction_v1_889.py)
     # v1.897 (row DOC81): ADDED_V1_897, its paragraph on the run's deadline (tests/test_readme_workflow_deadline_v1_897.py)
-    assert len(text.encode("utf-8")) - len(v1_819.encode("utf-8")) == GROWN_V1_820 + ADDED_V1_824 + GROWN_V1_832 + ADDED_V1_850 + GROWN_V1_851 + GROWN_V1_852 + GROWN_V1_869 + ADDED_V1_870 + ADDED_V1_872 + GROWN_V1_875 + ADDED_V1_885 + GROWN_V1_886 + GROWN_V1_887 + GROWN_V1_888 + GROWN_V1_898 + GROWN_V1_902 + GROWN_V1_907 + GROWN_V1_909 + ADDED_V1_889 + ADDED_V1_897
+    # v1.919 (row DOC91): ADDED_V1_919, its `--panel-oracle-k` bullet in the evaluate subsection (tests/test_readme_panel_bound_v1_919.py)
+    assert len(text.encode("utf-8")) - len(v1_819.encode("utf-8")) == GROWN_V1_820 + ADDED_V1_824 + GROWN_V1_832 + ADDED_V1_850 + GROWN_V1_851 + GROWN_V1_852 + GROWN_V1_869 + ADDED_V1_870 + ADDED_V1_872 + GROWN_V1_875 + ADDED_V1_885 + GROWN_V1_886 + GROWN_V1_887 + GROWN_V1_888 + GROWN_V1_898 + GROWN_V1_902 + GROWN_V1_907 + GROWN_V1_909 + ADDED_V1_919 + ADDED_V1_889 + ADDED_V1_897
     assert hashlib.sha256(without_v1_804(text).encode("utf-8")).hexdigest() == README_SHA256_V1_803  # reads through it
     # LATER keeps v1.804's bytes as the record of what was added, so the section less LATER keeps its bytes
     assert LATER[-1] == (RATE_LEAD, ADDED_V1_804) and size(without_later(text), PRODUCTION) == WITHOUT_LATER == 18_426
@@ -263,14 +264,14 @@ def test_the_changelog_holds_v1_820_and_its_clause_left_the_status_line():
     # CHANGELOG line follows it and whose Status clause leads; test_the_changelog_and_the_status_line_hold_v1_820
     # until v1.825 (row E28c), whose clause pushed v1.820's out of the line
     changelog = read("CHANGELOG.md").rstrip("\n").splitlines()
-    assert changelog[-99].startswith("- v1.820 (2026-12-05): docs and tests (4.6, row DOC67). README's paragraph on "
+    assert changelog[-100].startswith("- v1.820 (2026-12-05): docs and tests (4.6, row DOC67). README's paragraph on "
                                     "rate limits is restated in place for v1.810 to v1.818: ")
-    assert changelog[-99].endswith(" The production section is 29,487 of its 30,000 bytes; no package module, README "
+    assert changelog[-100].endswith(" The production section is 29,487 of its 30,000 bytes; no package module, README "
                                   "transcript or evidence file changes.")
-    assert len(changelog[-99].encode("utf-8")) <= 600 and changelog[-99].isascii()
+    assert len(changelog[-100].encode("utf-8")) <= 600 and changelog[-100].isascii()
     status = read("DESIGN.md").split("\n")[2]
-    assert status.startswith("Status: v1.918, 2026-12-12 (v1.918, ")
+    assert status.startswith("Status: v1.919, 2026-12-12 (v1.919, ")
     # its clause was the line's last from v1.824 (row E28b) until v1.825 (row E28c), whose clause pushed it out
     assert "; v1.820, " not in status and "(row DOC67)" not in status
     assert status.count("; v1.") == 4 and "; v1.819, " not in status
-    assert status.endswith("(row ENSEMBLE3a); earlier versions are in CHANGELOG.md)")
+    assert status.endswith("(row ENSEMBLE3b); earlier versions are in CHANGELOG.md)")

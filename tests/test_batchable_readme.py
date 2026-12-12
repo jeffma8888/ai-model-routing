@@ -21,7 +21,7 @@ import pytest
 from model_routing import (Completion, DATA_DIR, Executor, FakeProvider, Monitor, Registry, Router, Stats, Task,
                            load_tasks)
 from test_readme_production import PRODUCTION, PRODUCTION_CAP, cap_problems, link_problems, paragraphs, size
-from test_readme_trim import GROWN_V1_898, GROWN_V1_902, GROWN_V1_907, GROWN_V1_909  # v1.898 (row DOC82)
+from test_readme_trim import GROWN_V1_898, GROWN_V1_902, GROWN_V1_907, GROWN_V1_909, ADDED_V1_919  # v1.898 (row DOC82)
 from test_readme_trim import ADDED_V1_850  # v1.850 (row DOC70)
 from test_readme_trim import (ADDED_V1_762, ADDED_V1_771, CUT_V1_773, ADDED_V1_774, ADDED_V1_776, ADDED_V1_781, ADDED_V1_782, ADDED_V1_783, ADDED_V1_804, ADDED_V1_807, BATCH_LEAD, CACHE_LEAD, LATER, README_SHA256_V1_764,
                               README_SHA256_V1_770, SCOPE_LEAD, without_later, without_v1_765, without_v1_771,
@@ -156,7 +156,8 @@ def test_the_section_takes_it_under_its_cap_and_the_readme_less_it_is_v1_770s():
     # v1.909 (row DOC89): GROWN_V1_909, its deadline sentence naming a procedure's `fn` reading the time left, and the sliced-call clause it drops for room (tests/test_readme_procedure_time_left_v1_909.py)
     # v1.889 (row DOC79): ADDED_V1_889, its bullet on the adapter's redaction (tests/test_readme_redaction_v1_889.py)
     # v1.897 (row DOC81): ADDED_V1_897, its paragraph on the run's deadline (tests/test_readme_workflow_deadline_v1_897.py)
-    assert "```" not in PARAGRAPH and len(text.encode("utf-8")) - len(v1_770.encode("utf-8")) == ADDED_V1_771 - CUT_V1_773 + ADDED_V1_774 + ADDED_V1_776 + ADDED_V1_781 + ADDED_V1_782 + ADDED_V1_783 + ADDED_V1_804 + GROWN_V1_820 + ADDED_V1_850 + GROWN_V1_851 + GROWN_V1_852 + GROWN_V1_869 + ADDED_V1_870 + ADDED_V1_872 + GROWN_V1_875 + ADDED_V1_885 + GROWN_V1_886 + GROWN_V1_887 + GROWN_V1_888 + GROWN_V1_898 + GROWN_V1_902 + GROWN_V1_907 + GROWN_V1_909 + ADDED_V1_889 + ADDED_V1_897 + ADDED_V1_807 + ADDED_V1_824 + GROWN_V1_832  # v1.773 (row P2c3) less its cut
+    # v1.919 (row DOC91): ADDED_V1_919, its `--panel-oracle-k` bullet in the evaluate subsection (tests/test_readme_panel_bound_v1_919.py)
+    assert "```" not in PARAGRAPH and len(text.encode("utf-8")) - len(v1_770.encode("utf-8")) == ADDED_V1_771 - CUT_V1_773 + ADDED_V1_774 + ADDED_V1_776 + ADDED_V1_781 + ADDED_V1_782 + ADDED_V1_783 + ADDED_V1_804 + GROWN_V1_820 + ADDED_V1_850 + GROWN_V1_851 + GROWN_V1_852 + GROWN_V1_869 + ADDED_V1_870 + ADDED_V1_872 + GROWN_V1_875 + ADDED_V1_885 + GROWN_V1_886 + GROWN_V1_887 + GROWN_V1_888 + GROWN_V1_898 + GROWN_V1_902 + GROWN_V1_907 + GROWN_V1_909 + ADDED_V1_919 + ADDED_V1_889 + ADDED_V1_897 + ADDED_V1_807 + ADDED_V1_824 + GROWN_V1_832  # v1.773 (row P2c3) less its cut
 
 
 # --- each claim against the clause that states it -------------------------------------------------------------------
@@ -296,15 +297,15 @@ def test_design_5_2_states_v1_771_after_v1_762s_readme_bullet_and_the_changelog_
         assert mine.count(kept) == 1, kept
     assert mine.isascii() and len(mine.encode("utf-8")) <= 6_000
     changelog = read("CHANGELOG.md").rstrip("\n").splitlines()
-    assert changelog[-148].startswith("- v1.771 (2026-12-02): spec, docs and tests (5.2, row BATCH1g, the last part of "
+    assert changelog[-149].startswith("- v1.771 (2026-12-02): spec, docs and tests (5.2, row BATCH1g, the last part of "
                                     "BATCH1). README's production section gains one paragraph, ")
-    assert changelog[-148].endswith(" Every README transcript and evidence file keeps its bytes.")
-    assert changelog[-148].isascii() and len(changelog[-148].encode("utf-8")) <= 600
+    assert changelog[-149].endswith(" Every README transcript and evidence file keeps its bytes.")
+    assert changelog[-149].isascii() and len(changelog[-149].encode("utf-8")) <= 600
     assert sum(line.startswith("- v1.771 ") for line in changelog) == 1
     status = design.splitlines()[2]
     # from v1.772 (row P2c2) its clause was second, right after v1.772's, and from v1.775 (row P2d) it ended the line,
     # v1.770's having left it; from v1.776 (row PRICE2b) it is in CHANGELOG.md alone, so v1.772's ended the line
-    assert status.startswith("Status: v1.918, 2026-12-12 (v1.918, ")
+    assert status.startswith("Status: v1.919, 2026-12-12 (v1.919, ")
     assert "; v1.771, " not in status and "(row BATCH1g)" not in status
-    assert status.endswith("(row ENSEMBLE3a); earlier versions are in CHANGELOG.md)")
+    assert status.endswith("(row ENSEMBLE3b); earlier versions are in CHANGELOG.md)")
     assert status.isascii()

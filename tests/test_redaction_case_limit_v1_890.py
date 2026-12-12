@@ -126,13 +126,13 @@ def test_the_changelog_holds_v1_890_before_v1_891_and_its_clause_left_the_status
     # named test_the_changelog_ends_with_v1_890_and_the_status_line_leads_with_it until v1.891 (row T134), whose
     # line follows it and whose clause leads
     changelog = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")
-    last = changelog[-29]  # from v1.896 (row DEADLINE5)
-    assert changelog[-28].startswith("- v1.891 (2026-12-10): ")
-    assert changelog[-27].startswith("- v1.892 (2026-12-10): ")  # from v1.892 (row DEADLINE2)
-    assert changelog[-26].startswith("- v1.893 (2026-12-10): ")  # from v1.893 (row DEADLINE3)
-    assert changelog[-25].startswith("- v1.894 (2026-12-10): ")  # from v1.894 (row DEADLINE4)
-    assert changelog[-24].startswith("- v1.895 (2026-12-10): ")  # from v1.895 (row DOC80)
-    assert changelog[-23].startswith("- v1.896 (2026-12-10): ")  # from v1.896 (row DEADLINE5)
+    last = changelog[-30]  # from v1.896 (row DEADLINE5)
+    assert changelog[-29].startswith("- v1.891 (2026-12-10): ")
+    assert changelog[-28].startswith("- v1.892 (2026-12-10): ")  # from v1.892 (row DEADLINE2)
+    assert changelog[-27].startswith("- v1.893 (2026-12-10): ")  # from v1.893 (row DEADLINE3)
+    assert changelog[-26].startswith("- v1.894 (2026-12-10): ")  # from v1.894 (row DEADLINE4)
+    assert changelog[-25].startswith("- v1.895 (2026-12-10): ")  # from v1.895 (row DOC80)
+    assert changelog[-24].startswith("- v1.896 (2026-12-10): ")  # from v1.896 (row DEADLINE5)
     assert last.startswith("- v1.890 (2026-12-10): docs and tests (6, row T133, review iter-805 should-fix 1 and nits 2 "
                            "to 5). DESIGN 6's v1.889 bullet, restated in place, names among what README's redaction "
                            "bullet leaves out v1.881's bound on `in any letter case`")
@@ -141,14 +141,14 @@ def test_the_changelog_holds_v1_890_before_v1_891_and_its_clause_left_the_status
     assert last.endswith("; no package module, README byte or evidence file changes.")
     assert "bytes" not in last and last.isascii() and len(last.encode("utf-8")) <= 600
     assert sum(line.startswith("- v1.890 ") for line in changelog) == 1
-    assert changelog[-30].startswith("- v1.889 (2026-12-09): ")
+    assert changelog[-31].startswith("- v1.889 (2026-12-09): ")
     status = DESIGN.read_text(encoding="utf-8").split("\n")[2]
     # from v1.896 (row DEADLINE5), whose clause leads the line and pushed v1.891's off, so v1.892's ends it; this
     # one left the line at v1.895 (row DOC80)
-    assert status.startswith("Status: v1.918, 2026-12-12 (v1.918, ")
+    assert status.startswith("Status: v1.919, 2026-12-12 (v1.919, ")
     assert "; v1.890, " not in status and "(row T133)" not in status
     assert status.count("; v1.") == 4 and status.isascii()
-    assert status.endswith("the blocks RESULTS.md quotes (row ENSEMBLE3a); earlier versions are in CHANGELOG.md)")  # from v1.912 (row ENSEMBLE1b)
+    assert status.endswith("changes by a byte (row ENSEMBLE3b); earlier versions are in CHANGELOG.md)")  # from v1.912 (row ENSEMBLE1b)
 
 
 def test_the_readme_less_v1_895_keeps_v1_889_s_bytes():

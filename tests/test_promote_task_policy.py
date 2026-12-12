@@ -240,11 +240,11 @@ def test_the_spec_and_changelog_state_v1_756():
     design = (ROOT / "DESIGN.md").read_text(encoding="utf-8")
     status = design.splitlines()[2]
     # it led until v1.757 (row DOC62), whose clause came first
-    assert status.startswith("Status: v1.918, 2026-12-12 (v1.918, ")
+    assert status.startswith("Status: v1.919, 2026-12-12 (v1.919, ")
     # from v1.761 (row T64) its clause has left the line for CHANGELOG.md alone
     assert "; v1.756, " not in status and "(row GATE2)" not in status
     assert "; v1.755, " not in status and "; v1.751, " not in status  # v1.755's left at v1.760 (row CHAIN9)
-    assert status.endswith("(row ENSEMBLE3a); earlier versions are in CHANGELOG.md)")
+    assert status.endswith("(row ENSEMBLE3b); earlier versions are in CHANGELOG.md)")
     assert status.isascii() and len(status.encode("utf-8")) <= 6_000
     ten = design[design.index("\n## 10. CLI"):design.index("\n## 11. Demo")]
     start = ten.index("\n- v1.756 `promote --task T --challenger ROUTE --margin M --outcomes FILE [--slice S] "
@@ -295,7 +295,7 @@ def test_the_spec_and_changelog_state_v1_756():
     # from v1.769 (row BATCH1e) each changelog line below is one further from the end
     # from v1.770 (row BATCH1c) each changelog line below is one further from the end
     # from v1.771 (row BATCH1g) each changelog line below is one further from the end
-    assert changelog[-163].startswith("- v1.756 (2026-12-01): spec, code and tests (10, row GATE2). `promote --task` "
+    assert changelog[-164].startswith("- v1.756 (2026-12-01): spec, code and tests (10, row GATE2). `promote --task` "
                                     "takes `--policy FILE` and `--exclude MODEL`, read as `select` reads them, ")
-    assert changelog[-163].isascii() and len(changelog[-163].encode("utf-8")) <= 600
-    assert changelog[-164].startswith("- v1.755 (2026-12-01): ")
+    assert changelog[-164].isascii() and len(changelog[-164].encode("utf-8")) <= 600
+    assert changelog[-165].startswith("- v1.755 (2026-12-01): ")

@@ -212,12 +212,12 @@ def test_design_and_changelog_state_v1_912():
     assert "  - CLI: `--panel-oracle-k K`, 12.4 v1.912 (row ENSEMBLE1b)\n" in _subsection(design, "12.3")
     assert "Not in this version: the CLI option and the run on the RouterBench matrix" not in design
     changelog = (ROOT / "CHANGELOG.md").read_text(encoding="utf-8").rstrip("\n").split("\n")
-    assert changelog[-7].startswith("- v1.912 (2026-12-11): spec, code and tests (12.3, 12.4, row ENSEMBLE1b, the "
+    assert changelog[-8].startswith("- v1.912 (2026-12-11): spec, code and tests (12.3, 12.4, row ENSEMBLE1b, the "
                                     "last part of row ENSEMBLE1, review iter-846 nits 2 and 3). `model-routing "
                                     "evaluate` takes `--panel-oracle-k K` and passes `panel_oracle_k=K`, a K below 2 ")
-    assert changelog[-7].endswith(", every output keeping its bytes without the option. No README transcript or "
+    assert changelog[-8].endswith(", every output keeping its bytes without the option. No README transcript or "
                                   "evidence file changes.")
-    assert changelog[-7].isascii() and len(changelog[-7].encode("utf-8")) <= 600
+    assert changelog[-8].isascii() and len(changelog[-8].encode("utf-8")) <= 600
     # from v1.913 (row ENSEMBLE2) v1.912's clause is the Status line's second, from v1.916 (row DOC92) its fifth and
     # last, and from v1.917 (row DOC93) it is off the line
     assert "; v1.912, " not in design.split("\n", 3)[2] and "(row ENSEMBLE1b)" not in design.split("\n", 3)[2]
