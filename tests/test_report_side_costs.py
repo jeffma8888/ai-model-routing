@@ -118,9 +118,10 @@ def test_an_id_whose_leaf_holds_a_plus_splits_one_way_and_is_priced():
     assert costs_of(row) == [0.0021, 0.0132, 0]
 
 
-# a JSON scalar alone: with a registry v1.729's keys read `model in registry`, which a JSON array or object `model`
-# cannot be looked up by (TypeError), whatever `sides` is
-@pytest.mark.parametrize("model", ["x/gone+l/cheap", "r/strong+x/gone", "r/strong", "l/cheap", "nosplit", 7, None])
+# a JSON array and a JSON object from v1.930 (row PRICE1f): through v1.929 v1.729's keys asked `model in registry`,
+# which raised TypeError for either, whatever `sides` was, so the list stopped at JSON scalars
+@pytest.mark.parametrize("model", ["x/gone+l/cheap", "r/strong+x/gone", "r/strong", "l/cheap", "nosplit", 7, None,
+                                   ["r/strong", "l/cheap"], {"root": "r/strong", "leaf": "l/cheap"}])
 def test_a_side_record_with_no_one_split_has_no_sides_to_price(model):
     records, _, _ = pair_log()
     log = records + [side_record(model)]
@@ -212,10 +213,10 @@ def test_design_8_3_states_v1_925():
     start = eight3.index("\n- v1.925 `report(records, by=\"model\", audits=None, cache=False, shadow=False, "
                          "anomalies=False, registry=None, rate_limited=False, deadline_cut=False, sides=False)` "
                          "(row DEL1ib, the second part of row DEL1i, review iter-861 should-fix 3, ")
-    body = eight3[start:]
+    body = eight3[start:eight3.index("\n- v1.930 `report(")]  # from v1.930 (row PRICE1f), whose bullet ends 8.3
     bullet = body.strip("\n").split("\n")
     assert bullet[0].startswith("- v1.925 `report(") and all(line.startswith("  - ") for line in bullet[1:])
-    assert len(bullet) == 8  # the head and its seven sub-bullets end 8.3
+    assert len(bullet) == 8  # the head and its seven sub-bullets
     for clause in ("With `sides=False` or `registry=None`, the defaults, every row is v1.924's, key for key.",
                    "a row finds a side record's two models as `.call_delegated` given a `harness` finds a route "
                    "entry's (7 v1.685)",
@@ -249,13 +250,15 @@ def test_v1_923_and_v1_729_point_to_v1_925():
                         "a procedure's tool cost") == 1
 
 
-def test_the_changelog_holds_v1_925_and_its_clause_ends_the_status_line():
+def test_the_changelog_holds_v1_925_and_its_clause_has_left_the_status_line():
+    # named test_the_changelog_holds_v1_925_and_its_clause_ends_the_status_line until v1.930 (row PRICE1f), whose
+    # clause pushed v1.925's off
     # named test_the_changelog_holds_v1_925_and_its_clause_comes_second_in_the_status_line until v1.929 (row DOC98),
     # whose clause pushed v1.924's off, so v1.925's is the fifth and ends the line
     # named test_the_changelog_ends_with_v1_925_and_the_status_line_leads_with_it until v1.926 (row DEL1ic1), whose
     # line follows it and whose clause leads
     changelog = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")
-    last = changelog[-5]
+    last = changelog[-6]
     assert last.startswith("- v1.925 (2026-12-12): spec, code and tests (8.3, row DEL1i, part DEL1ib, review "
                            "iter-861 should-fix 3). `report(..., sides=True)` given a `registry` gives each row "
                            "`root_cost_usd` and `leaf_cost_usd`")
@@ -263,16 +266,14 @@ def test_the_changelog_holds_v1_925_and_its_clause_ends_the_status_line():
                          "README transcript and evidence file.")
     assert last.isascii() and len(last.encode("utf-8")) <= 600 and not any(d in last for d in NO_DASH)
     assert sum(line.startswith("- v1.925 ") for line in changelog) == 1
-    assert changelog[-6].startswith("- v1.924 (2026-12-12): ")
+    assert changelog[-7].startswith("- v1.924 (2026-12-12): ")
     status = DESIGN.read_text(encoding="utf-8").split("\n")[2]
-    assert status.startswith("Status: v1.929, 2026-12-12 (v1.929, ")  # from v1.926 (row DEL1ic1)
-    assert status.count("(row DEL1ic1); v1.925, spec, code and tests: `report(..., sides=True)` given a `registry` "
-                        "prices each side of a pair call at the registry's list prices, finding its root and leaf by "
-                        "the one split of the pair ID (row DEL1ib); earlier versions are in CHANGELOG.md)") == 1
+    assert status.startswith("Status: v1.930, 2026-12-12 (v1.930, ")
+    assert "; v1.925, " not in status and "(row DEL1ib)" not in status  # from v1.930 (row PRICE1f)
     # v1.925's clause pushed v1.920's (row ENSEMBLE4a) off, and v1.926's v1.921's (row ENSEMBLE4b); from v1.929
     # (row DOC98) v1.924's is off too
     assert "; v1.924, " not in status and "(row DOC97)" not in status
     assert "; v1.920, " not in status and "(row ENSEMBLE4a)" not in status
     assert "; v1.921, " not in status and "(row ENSEMBLE4b)" not in status
     assert status.count("; v1.") == 4 and status.isascii()
-    assert status.endswith("(row DEL1ib); earlier versions are in CHANGELOG.md)")
+    assert status.endswith("(row DEL1ic1); earlier versions are in CHANGELOG.md)")

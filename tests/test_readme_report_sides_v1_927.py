@@ -258,7 +258,7 @@ def test_the_changelog_holds_v1_927_and_its_clause_comes_second_in_the_status_li
     # named test_the_changelog_ends_with_v1_927_and_the_status_line_leads_with_it until v1.928 (row DOC99), whose
     # line follows it and whose clause leads
     changelog = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")
-    last = changelog[-3]
+    last = changelog[-4]
     assert last.startswith("- v1.927 (2026-12-12): docs and tests (5.2, 10, row DEL1i, part DEL1ic2). README's pair "
                            "paragraph in `## Running it in production` names `model-routing report --log PATH "
                            "--sides`, ")
@@ -269,9 +269,9 @@ def test_the_changelog_holds_v1_927_and_its_clause_comes_second_in_the_status_li
     assert last.endswith(" No package module, README transcript or evidence file changes.")
     assert "bytes" not in last and last.isascii() and _bytes(last) <= 600 and not any(d in last for d in NO_DASH)
     assert sum(line.startswith("- v1.927 ") for line in changelog) == 1
-    assert changelog[-4].startswith("- v1.926 (2026-12-12): ")
+    assert changelog[-5].startswith("- v1.926 (2026-12-12): ")
     status = _design().split("\n")[2]
-    assert status.startswith("Status: v1.929, 2026-12-12 (v1.929, ")  # from v1.928 (row DOC99)
+    assert status.startswith("Status: v1.930, 2026-12-12 (v1.930, ")  # from v1.928 (row DOC99)
     assert status.count("(row DOC99); v1.927, docs and tests: README's pair paragraph names `model-routing report "
                         "--log PATH --sides` and the side costs it adds with `--current-prices` (row DEL1ic2); v1.926, "
                         "spec, code and tests: ") == 1
@@ -279,5 +279,5 @@ def test_the_changelog_holds_v1_927_and_its_clause_comes_second_in_the_status_li
     # line
     assert "; v1.922, " not in status and "(row ENSEMBLE4c)" not in status
     assert "; v1.923, " not in status and "(row DEL1ia)" not in status
-    assert status.endswith(" (row DEL1ib); earlier versions are in CHANGELOG.md)")
+    assert status.endswith(" (row DEL1ic1); earlier versions are in CHANGELOG.md)")
     assert status.count("; v1.") == 4 and status.isascii()
