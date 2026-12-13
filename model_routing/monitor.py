@@ -822,6 +822,8 @@ def opportunities(records: Iterable[dict], *, audits: Optional[Mapping[str, bool
     ``records``, before any ``ts`` is read. From v1.935 that check refuses an ``int`` too large for a float too
     (DESIGN 8.3 v1.935).
     From v1.936 its total over the tasks totals ``inf`` past the largest float (DESIGN 8.3 v1.936).
+    From v1.940 ``spend_share`` is None in every row when that total is ``inf``, as when it is 0 (DESIGN 8.3
+    v1.940).
     """
     if target_cost_per_call is not None:
         value = None
@@ -858,6 +860,7 @@ def opportunities(records: Iterable[dict], *, audits: Optional[Mapping[str, bool
             raise ValueError(f"tasks {unknown} of the log are no tasks of the router, so their "
                              "routes cannot be read")
     total = _sum_costs(row["cost_usd"] for row in groups)   # DESIGN 8.3 v1.936: inf past the largest float
+    shared = total > 0 and isfinite(total)   # DESIGN 8.3 v1.940: no share of a total of 0 or inf
     rows = []
     for group in groups:
         calls, cost = group["calls"], group["cost_usd"]
@@ -865,7 +868,7 @@ def opportunities(records: Iterable[dict], *, audits: Optional[Mapping[str, bool
         per_call = cost / calls if calls else None
         row = {"task": group["group"], "calls": calls, "days": days,
                "calls_per_day": round(calls / days, 6), "cost_usd": cost,
-               "spend_share": round(cost / total, 6) if total else None,
+               "spend_share": round(cost / total, 6) if shared else None,
                "cost_per_call_usd": None if per_call is None else round(per_call, 6),
                "cost_per_day_usd": round(cost / days, 6)}
         if audits is not None:
