@@ -23,6 +23,7 @@ _GROUP_KEYS = ("model", "task", "flavor", "family")
 # is a token count (an int) or a cost or latency (a finite number)
 _SUMMED = (("latency_ms", False), ("input_tokens", True), ("output_tokens", True), ("cost_usd", False),
            ("routing_cost_usd", False))
+_SPENT = (("cost_usd", False),)   # the one of _SUMMED budget_report reads (DESIGN 8.3 v1.938)
 NO_TAG = "(none)"
 
 # DESIGN 8.1 v1.658 (row LOG1): the record format, the tables of 8.1 as code. Each list holds, in the order a
@@ -562,12 +563,13 @@ def report(records: Iterable[dict], by: str = "model",
     return rows
 
 
-def _check_summed(place: int, rec: Mapping) -> None:
+def _check_summed(place: int, rec: Mapping, keys=_SUMMED) -> None:
     """Refuse a value of a key ``report`` sums that the executor never writes (DESIGN 8.3 v1.934, row REC1): each of
-    ``_SUMMED`` the record holds, in 8.1's order, is an ``int`` that is not a ``bool``, at least 0, for a token count,
-    and a finite ``int`` or ``float`` that is not a ``bool``, at least 0, for a cost or a latency (``_finite_cost``);
-    from v1.935 (row REC4) an ``int`` too large for a float is no finite number, refused by the same message."""
-    for key, count in _SUMMED:
+    ``keys`` (``_SUMMED`` unless given) the record holds, in 8.1's order, is an ``int`` that is not a ``bool``, at
+    least 0, for a token count, and a finite ``int`` or ``float`` that is not a ``bool``, at least 0, for a cost or a
+    latency (``_finite_cost``); from v1.935 (row REC4) an ``int`` too large for a float is no finite number, refused
+    by the same message. ``budget_report`` passes ``_SPENT`` (DESIGN 8.3 v1.938)."""
+    for key, count in keys:
         if key not in rec:
             continue
         value = rec[key]
@@ -576,11 +578,7 @@ def _check_summed(place: int, rec: Mapping) -> None:
                              f"got {value!r}")
         if count:
             continue
-        try:
-            finite = _finite_cost(value)
-        except OverflowError:   # an int too large for a float (DESIGN 8.3 v1.935, review iter-873 should-fix 1)
-            finite = False
-        if not finite:
+        if not _finite_cost(value):   # from v1.938 False for an int too large for a float (DESIGN 8.3 v1.935)
             raise ValueError(f"record {place} (call_id {rec.get('call_id')!r}): {key} must be a finite number >= 0, "
                              f"got {value!r}")
 
@@ -966,6 +964,10 @@ def budget_report(records: Iterable[dict], budgets: Sequence[Budget]) -> List[di
     The spend is the ``math.fsum`` of ``cost_usd`` over the attempt records the budget applies
     to, a ``day`` or ``month`` budget's window read from each record's ``ts``; the counts are of
     the budget records (8.1 v1.598) with the budget's name, the row's window and that event.
+
+    From v1.938 each attempt record's ``cost_usd`` is checked as ``report`` checks a cost (DESIGN 8.3 v1.934), named
+    by its place in ``records``, before any ``ts`` is read (DESIGN 8.3 v1.938). It runs whatever the budgets, and the
+    keys it never reads are not checked.
     """
     if not isinstance(budgets, (list, tuple)) or not all(isinstance(b, Budget) for b in budgets):
         raise ValueError(f"budgets must be a list or tuple of Budget, got {budgets!r}")
@@ -973,6 +975,9 @@ def budget_report(records: Iterable[dict], budgets: Sequence[Budget]) -> List[di
     if len(set(names)) != len(names):
         raise ValueError(f"budget names must be unique, got {names}")
     records = list(records)
+    for place, rec in enumerate(records):   # DESIGN 8.3 v1.938: v1.934's check of cost_usd, before any ts is read
+        if _logged_call(rec):
+            _check_summed(place, rec, _SPENT)
     rows = []
     for budget in budgets:
         spend: Dict[Optional[str], List[float]] = {None: []} if budget.window == "total" else {}
@@ -1205,6 +1210,9 @@ def audited_results(records: Iterable[dict], audits: Mapping[str, bool], *,
     v1.637 (row LAT2): each row carries ``latency_ms`` before ``slice``, its route entry's time to
     its answer: a plain record's, a cascade's legs' ``math.fsum``, a procedure's closing record's
     alone, which times its run; none when a value is not a finite number >= 0 (DESIGN 8.3 v1.637).
+
+    From v1.938 it keeps its own reading of a record's token counts, time and cost, not ``report``'s check, and
+    reads an ``int`` too large for a float as no finite number (DESIGN 8.3 v1.938).
     """
     records = list(records)
     for position, rec in enumerate(records, start=1):
@@ -1360,9 +1368,14 @@ def _audited_procedure(call_id: str, rec: Mapping, model: str, recs: List[Mappin
 
 
 def _finite_cost(value: object) -> bool:
-    """A finite number >= 0, never a bool, as 12.1 reads a cost (DESIGN 8.3 v1.614)."""
-    return not isinstance(value, bool) and isinstance(value, (int, float)) and isfinite(value) \
-        and value >= 0
+    """A finite number >= 0, never a bool, as 12.1 reads a cost (DESIGN 8.3 v1.614); from v1.938 (row REC2) an
+    ``int`` too large for a float is none, as v1.935 reads finite, where ``isfinite`` raised ``OverflowError``."""
+    if isinstance(value, bool) or not isinstance(value, (int, float)):
+        return False
+    try:
+        return isfinite(value) and value >= 0
+    except OverflowError:   # DESIGN 8.3 v1.938, review iter-874 nit 4
+        return False
 
 
 FELL_BELOW, ROSE_ABOVE = "fell_below", "rose_above"   # DESIGN 8.3 v1.633
