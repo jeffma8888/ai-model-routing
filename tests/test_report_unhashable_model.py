@@ -198,7 +198,7 @@ def test_the_changelog_holds_v1_930_and_its_clause_comes_second_in_the_status_li
     # named test_the_changelog_ends_with_v1_930_and_the_status_line_leads_with_it until v1.931 (row DOC101), whose
     # line follows it and whose clause leads
     changelog = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")
-    last = changelog[-2]
+    last = changelog[-3]
     assert last.startswith("- v1.930 (2026-12-12): spec, code and tests (8.3, row PRICE1f, the iter 863 finding). "
                            "`report(..., registry=...)` counts a record whose `model` is a JSON array or object, which "
                            "cannot be a dict key, in `unpriced_attempts`")
@@ -206,12 +206,12 @@ def test_the_changelog_holds_v1_930_and_its_clause_comes_second_in_the_status_li
                          "every README transcript and evidence file.")
     assert last.isascii() and len(last.encode("utf-8")) <= 600 and not any(d in last for d in NO_DASH)
     assert sum(line.startswith("- v1.930 ") for line in changelog) == 1
-    assert changelog[-3].startswith("- v1.929 (2026-12-12): ")
+    assert changelog[-4].startswith("- v1.929 (2026-12-12): ")
     status = DESIGN.read_text(encoding="utf-8").split("\n")[2]
-    assert status.startswith("Status: v1.931, 2026-12-12 (v1.931, ")  # from v1.931 (row DOC101)
+    assert status.startswith("Status: v1.932, 2026-12-13 (v1.932, ")  # from v1.931 (row DOC101)
     assert status.count("(row DOC101); v1.930, spec, code and tests: `report(..., registry=...)` counts a record "
                         "whose `model` is a JSON array or object unpriced, where it raised `TypeError` (row "
                         "PRICE1f); v1.929, docs and tests: ") == 1
     # v1.930's clause pushed v1.925's (row DEL1ib) off; the line's last clause is the one the endswith below names
     assert "; v1.925, " not in status and "(row DEL1ib)" not in status
-    assert status.endswith("(row DEL1ic2); earlier versions are in CHANGELOG.md)")
+    assert status.endswith("(row DOC99); earlier versions are in CHANGELOG.md)")

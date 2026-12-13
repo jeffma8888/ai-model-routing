@@ -85,15 +85,18 @@ def test_a_plain_call_and_a_hand_off_given_no_harness_hold_none_of_them():
 def test_8_1_v1_658_says_where_a_restated_cell_is_named():
     lines = _eight1().split("\n")
     [i] = [n for n, line in enumerate(lines) if line.startswith("  - Cells restated (v1.931, ")]
+    # restated at v1.932 (row DOC102, review iter-869 nit 1): `Until v1.931` and the old cell quoted, where it said
+    # `At v1.931` and gave the old cell in other words (tests/test_status_last_clause_v1_932.py)
     assert lines[i] == (
         "  - Cells restated (v1.931, row DOC101, review iter-867 nit 1): a table row holds no marker, so a cell "
         "restated in place is named in this item, with what it said and what it says now, and in the CHANGELOG "
-        "line of the version that restates it. At v1.931 the `Carried by` cells of `root_input_tokens`, "
-        "`root_output_tokens`, `leaf_input_tokens` and `leaf_output_tokens` named the attempt records of "
-        "`.call_pair` alone, untrue from v1.685 of a `.call_delegated` hand-off given a `harness` (v1.678 below), "
-        "and now name that hand-off's attempt records too; tests/test_design_side_cells_v1_931.py reads the four "
-        "cells and checks that the records of both writers hold the four keys, so those cells are tested beside "
-        "the ones the Tests item above names.")
+        "line of the version that restates it. Until v1.931 the `Carried by` cells of `root_input_tokens`, "
+        "`root_output_tokens`, `leaf_input_tokens` and `leaf_output_tokens` said `an attempt record of "
+        "`.call_pair``, untrue from v1.685 of a `.call_delegated` hand-off given a `harness` (v1.678 below), "
+        "and from v1.931 they name that hand-off's attempt records too; tests/test_design_side_cells_v1_931.py "
+        "reads the four cells and checks that the records of both writers hold the four keys, so those cells are "
+        "tested beside the ones the Tests item above names (restated at v1.932, row DOC102, review iter-869 nit "
+        "1: its second sentence opened `At v1.931` and gave the old cell in other words).")
     # the last item of v1.658's bullet: after its Not-in-this-version item, before v1.678's bullet
     assert lines[i - 1].startswith("  - Not in this version: a check of a record in the package ")
     assert lines[i + 1].startswith("- v1.678 `root_input_tokens`, `root_output_tokens`, ")
@@ -123,9 +126,11 @@ def test_the_two_comments_name_no_line_s_last_clause():
 
 # --- CHANGELOG and Status ----------------------------------------------------------------------------------------
 
-def test_the_changelog_ends_with_v1_931_and_the_status_line_leads_with_it():
+def test_the_changelog_holds_v1_931_and_its_clause_comes_second_in_the_status_line():
+    # named test_the_changelog_ends_with_v1_931_and_the_status_line_leads_with_it until v1.932 (row DOC102), whose
+    # line follows it and whose clause leads
     changelog = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")
-    last = changelog[-1]
+    last = changelog[-2]
     assert last == (
         "- v1.931 (2026-12-12): docs and tests (8.1, row DOC101, review iter-867 nits 1 and 2). The four side keys' "
         "`Carried by` cells in 8.1's Attempt records table, restated in place, name the attempt records of a "
@@ -136,13 +141,14 @@ def test_the_changelog_ends_with_v1_931_and_the_status_line_leads_with_it():
     assert "bytes" not in last and last.isascii() and len(last.encode("utf-8")) <= 600
     assert not any(d in last for d in NO_DASH)
     assert sum(line.startswith("- v1.931 ") for line in changelog) == 1
-    assert changelog[-2].startswith("- v1.930 (2026-12-12): ")
+    assert changelog[-3].startswith("- v1.930 (2026-12-12): ")
     status = _design().split("\n")[2]
-    assert status.startswith(
-        "Status: v1.931, 2026-12-12 (v1.931, docs and tests: the four side keys' `Carried by` cells in 8.1's "
-        "Attempt records table name the hand-off records given a `harness` beside `.call_pair`'s (row DOC101); "
-        "v1.930, spec, code and tests: ")
+    assert status.startswith("Status: v1.932, 2026-12-13 (v1.932, ")  # from v1.932 (row DOC102)
+    assert status.count(
+        "(row DOC102); v1.931, docs and tests: the four side keys' `Carried by` cells in 8.1's Attempt records "
+        "table name the hand-off records given a `harness` beside `.call_pair`'s (row DOC101); v1.930, spec, code "
+        "and tests: ") == 1
     # v1.931's clause pushed v1.926's (row DEL1ic1) off; the line's last clause is the one the endswith below names
     assert "; v1.926, " not in status and "(row DEL1ic1)" not in status
-    assert status.endswith(" (row DEL1ic2); earlier versions are in CHANGELOG.md)")
+    assert status.endswith(" (row DOC99); earlier versions are in CHANGELOG.md)")
     assert status.count("; v1.") == 4 and status.isascii()
