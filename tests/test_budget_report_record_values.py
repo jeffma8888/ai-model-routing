@@ -230,8 +230,10 @@ def test_design_8_3_ends_with_v1_938_after_v1_936():
     assert item.isascii() and not any(c in item for c in NO_DASH)
 
 
-def test_the_changelog_ends_with_v1_938_and_the_status_line_leads_with_it():
-    last = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")[-1]
+def test_the_changelog_holds_v1_938_and_its_clause_comes_second_in_the_status_line():
+    # named test_the_changelog_ends_with_v1_938_and_the_status_line_leads_with_it until v1.939 (row REC3), whose
+    # line follows it and whose clause leads
+    last = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")[-2]  # from v1.939 (row REC3)
     assert last.startswith("- v1.938 (2026-12-13): spec, code and tests (8.3, row REC2, the SCOUT iter 870 probe). "
                            "`budget_report` refuses an attempt record whose `cost_usd` holds a value v1.934's check "
                            "refuses")
@@ -239,10 +241,12 @@ def test_the_changelog_ends_with_v1_938_and_the_status_line_leads_with_it():
                          "file.")
     assert last.isascii() and not any(c in last for c in NO_DASH)
     status = DESIGN.read_text(encoding="utf-8").split("\n")[2]
-    assert status.startswith(
-        "Status: v1.938, 2026-12-13 (v1.938, spec, code and tests: `budget_report` refuses an attempt record whose "
-        "`cost_usd` holds a value `report` refuses, naming the record, and `audited_results` reads an `int` too large "
-        "for a float as no finite number (row REC2); v1.937, spec, code and tests: ")
+    assert status.startswith("Status: v1.939, 2026-12-13 (v1.939, ")  # from v1.939 (row REC3)
+    assert status.count(
+        "(row REC3); v1.938, spec, code and tests: `budget_report` refuses an attempt record whose `cost_usd` holds "
+        "a value `report` refuses, naming the record, and `audited_results` reads an `int` too large for a float as "
+        "no finite number (row REC2); v1.937, spec, code and tests: ") == 1
+    assert "; v1.934, " not in status and "(row REC1)" not in status  # from v1.939 (row REC3)
     # v1.938's clause pushed v1.933's (row DOC100) off; the line's last clause is the one the endswith below names
     assert "; v1.933, " not in status and "(row DOC100)" not in status
-    assert status.endswith("naming the record (row REC1); earlier versions are in CHANGELOG.md)")
+    assert status.endswith("it raised `OverflowError` (row REC4); earlier versions are in CHANGELOG.md)")

@@ -269,7 +269,9 @@ def test_10_states_v1_926_after_v1_894_s_sub_bullet():
     [line] = [x for x in lines if x.startswith(BULLET_10)]
     at = lines.index(line)
     assert lines[at - 1].startswith("  - v1.894 the calls a whole-call deadline cut (row DEADLINE4, 8.3 v1.892): ")
-    assert lines[at + 1].startswith("- v1.612 `pairs --log PATH --out FILE ")
+    # from v1.939 (row REC3) v1.939's sub-bullet follows this one and ends the report bullet
+    assert lines[at + 1].startswith("  - v1.939 the log file and line of a record `report` refuses (row REC3, ")
+    assert lines[at + 2].startswith("- v1.612 `pairs --log PATH --out FILE ")
     for clause in ("passes `sides=True` to `report`",
                    "The text table gains five columns after `p95_ms`, after those of `--audits`, `--cache`, "
                    "`--shadow` and `--anomalies` when they are given and before those of `--current-prices`: "
@@ -314,19 +316,19 @@ def test_the_changelog_holds_v1_926_and_its_clause_has_left_the_status_line():
     # named test_the_changelog_ends_with_v1_926_and_the_status_line_leads_with_it until v1.927 (row DEL1ic2), whose
     # line follows it and whose clause leads
     changelog = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")
-    last = changelog[-13]
+    last = changelog[-14]
     assert last.startswith("- v1.926 (2026-12-12): spec, code and tests (8.3, 10, row DEL1i, part DEL1ic1). "
                            "`model-routing report --sides` passes `sides=True` to `report`")
     assert last.endswith("Without it every output keeps its bytes, and so does every README transcript.")
     assert last.isascii() and len(last.encode("utf-8")) <= 600 and not any(d in last for d in NO_DASH)
     assert sum(line.startswith("- v1.926 ") for line in changelog) == 1
-    assert changelog[-14].startswith("- v1.925 (2026-12-12): ")
+    assert changelog[-15].startswith("- v1.925 (2026-12-12): ")
     status = DESIGN.read_text(encoding="utf-8").split("\n")[2]
-    assert status.startswith("Status: v1.938, 2026-12-13 (v1.938, ")
+    assert status.startswith("Status: v1.939, 2026-12-13 (v1.939, ")
     assert "; v1.926, " not in status and "(row DEL1ic1)" not in status  # from v1.931 (row DOC101)
     # v1.926's clause pushed v1.921's (row ENSEMBLE4b) off, and v1.927's v1.922's (row ENSEMBLE4c); the line's last
     # clause is the one the endswith below names
     assert "; v1.922, " not in status
     assert "; v1.921, " not in status and "(row ENSEMBLE4b)" not in status
     assert status.count("; v1.") == 4 and status.isascii()
-    assert status.endswith("(row REC1); earlier versions are in CHANGELOG.md)")
+    assert status.endswith("(row REC4); earlier versions are in CHANGELOG.md)")
