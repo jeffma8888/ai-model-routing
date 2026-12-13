@@ -570,7 +570,7 @@ def report(records: Iterable[dict], by: str = "model",
     return rows
 
 
-def _check_summed(place: int, rec: Mapping, keys=_SUMMED) -> None:
+def _check_summed(place: int, rec: Mapping, keys: Tuple[Tuple[str, bool], ...] = _SUMMED) -> None:
     """Refuse a value of a key ``report`` sums that the executor never writes (DESIGN 8.3 v1.934, row REC1): each of
     ``keys`` (``_SUMMED`` unless given) the record holds, in 8.1's order, is an ``int`` that is not a ``bool``, at
     least 0, for a token count, and a finite ``int`` or ``float`` that is not a ``bool``, at least 0, for a cost or a
@@ -978,6 +978,10 @@ def budget_report(records: Iterable[dict], budgets: Sequence[Budget]) -> List[di
     From v1.938 each attempt record's ``cost_usd`` is checked as ``report`` checks a cost (DESIGN 8.3 v1.934), named
     by its place in ``records``, before any ``ts`` is read (DESIGN 8.3 v1.938). It runs whatever the budgets, and the
     keys it never reads are not checked.
+
+    From v1.941 a window's spend is ``inf`` where its costs sum past the largest float, ``budget_used_pct`` is
+    stated where 100 times the spend passes it, and a record that is no mapping is refused by its place (DESIGN 8.3
+    v1.941).
     """
     if not isinstance(budgets, (list, tuple)) or not all(isinstance(b, Budget) for b in budgets):
         raise ValueError(f"budgets must be a list or tuple of Budget, got {budgets!r}")
@@ -986,6 +990,8 @@ def budget_report(records: Iterable[dict], budgets: Sequence[Budget]) -> List[di
         raise ValueError(f"budget names must be unique, got {names}")
     records = list(records)
     for place, rec in enumerate(records):   # DESIGN 8.3 v1.938: v1.934's check of cost_usd, before any ts is read
+        if not isinstance(rec, Mapping):   # DESIGN 8.3 v1.941 (review iter-877 nit 3)
+            raise ValueError(f"record {place} must be a mapping, got {rec!r}")
         if _logged_call(rec):
             _check_summed(place, rec, _SPENT)
     rows = []
@@ -1009,13 +1015,23 @@ def budget_report(records: Iterable[dict], budgets: Sequence[Budget]) -> List[di
             spend.setdefault(_window(budget, rec), []).append(float(rec.get("cost_usd", 0.0)))
         labels = [None] if budget.window == "total" else sorted(set(spend) | set(counts))
         for label in labels:
-            total = fsum(spend.get(label, ()))
+            total = _sum_costs(spend.get(label, ()))   # DESIGN 8.3 v1.941: inf past the largest float (v1.936)
             tally = counts.get(label, {"warn": 0, "refused": 0})
             rows.append({"budget": budget.name, "window": label, "mode": budget.mode,
                          "limit_usd": budget.limit_usd, "spent_usd": round(total, 6),
-                         "budget_used_pct": round(100 * total / budget.limit_usd, 6),
+                         "budget_used_pct": round(_percent(total, budget.limit_usd), 6),
                          "warn_records": tally["warn"], "refused_records": tally["refused"]})
     return rows
+
+
+def _percent(total: float, limit: float) -> float:
+    """``100 * total / limit`` as through v1.940 where ``100 * total`` is finite, else ``total / limit * 100`` for a
+    finite ``total``, so a percent a float holds is stated, and ``inf`` for an ``inf`` one (DESIGN 8.3 v1.941, row
+    REC10); ``limit`` is finite and above 0 (4.6), so it is never NaN."""
+    scaled = 100 * total
+    if isfinite(scaled) or not isfinite(total):
+        return scaled / limit
+    return total / limit * 100
 
 
 def shadow_pairs(records: Iterable[dict], *, checked: bool = False,
