@@ -301,11 +301,13 @@ def test_v1_569_s_null_count_sentence_is_restated():
     assert "(a `null` count raises `TypeError` in the attempt sums, as in v1.568)" not in eight3
 
 
-def test_the_changelog_holds_v1_934_and_its_clause_comes_second_in_the_status_line():
+def test_the_changelog_holds_v1_934_and_its_clause_ends_the_status_line():
+    # named test_the_changelog_holds_v1_934_and_its_clause_comes_second_in_the_status_line until v1.938 (row
+    # REC2), whose clause pushed v1.933's off
     # named test_the_changelog_ends_with_v1_934_and_the_status_line_leads_with_it until v1.935 (row REC4), whose
     # line follows it and whose clause leads
     changelog = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")
-    last = changelog[-4]
+    last = changelog[-5]
     assert last == (
         "- v1.934 (2026-12-13): spec, code and tests (8.3, row REC1, the SCOUT iter 870 probe). `report` refuses an "
         "attempt record whose `latency_ms`, `input_tokens`, `output_tokens`, `cost_usd` or `routing_cost_usd` holds a "
@@ -316,14 +318,16 @@ def test_the_changelog_holds_v1_934_and_its_clause_comes_second_in_the_status_li
     assert "bytes" not in last and last.isascii() and len(last.encode("utf-8")) <= 600
     assert not any(d in last for d in NO_DASH)
     assert sum(line.startswith("- v1.934 ") for line in changelog) == 1
-    assert changelog[-5].startswith("- v1.933 (2026-12-13): ")
+    assert changelog[-6].startswith("- v1.933 (2026-12-13): ")
     status = DESIGN.read_text(encoding="utf-8").split("\n")[2]
-    assert status.startswith("Status: v1.937, 2026-12-13 (v1.937, ")  # from v1.935 (row REC4)
+    assert status.startswith("Status: v1.938, 2026-12-13 (v1.938, ")  # from v1.935 (row REC4)
     assert status.count(
         "(row REC4); v1.934, spec, code and tests: `report` refuses an attempt record whose token, cost or latency "
-        "key holds a value the executor never writes, naming the record (row REC1); v1.933, docs and tests: ") == 1
+        "key holds a value the executor never writes, naming the record (row REC1); earlier versions are in "
+        "CHANGELOG.md)") == 1  # from v1.938 (row REC2)
+    assert "; v1.933, " not in status and "(row DOC100)" not in status  # from v1.938 (row REC2)
     assert "; v1.930, " not in status and "(row PRICE1f)" not in status  # from v1.935 (row REC4)
     # v1.934's clause pushed v1.929's (row DOC98) off; the line's last clause is the one the endswith below names
     assert "; v1.929, " not in status and "(row DOC98)" not in status
-    assert status.endswith(" (row DOC100); earlier versions are in CHANGELOG.md)")
+    assert status.endswith(" (row REC1); earlier versions are in CHANGELOG.md)")
     assert status.count("; v1.") == 4 and status.isascii()

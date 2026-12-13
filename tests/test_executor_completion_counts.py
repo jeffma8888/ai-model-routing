@@ -417,9 +417,11 @@ def test_v1_934_s_checked_item_points_to_7_v1_937():
         "REC5). A key the record lacks still reads as 0.") == 1
 
 
-def test_the_changelog_ends_with_v1_937_and_the_status_line_leads_with_it():
+def test_the_changelog_holds_v1_937_and_its_clause_comes_second_in_the_status_line():
+    # named test_the_changelog_ends_with_v1_937_and_the_status_line_leads_with_it until v1.938 (row REC2), whose
+    # line follows it and whose clause leads
     changelog = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")
-    last = changelog[-1]
+    last = changelog[-2]
     assert last == (
         "- v1.937 (2026-12-13): spec, code and tests (6, 7, 8.3, row REC5, review iter-873 should-fix 2). The "
         "executor refuses a completion whose `input_tokens` or `output_tokens` is no `int` >= 0, or is too large for "
@@ -430,13 +432,15 @@ def test_the_changelog_ends_with_v1_937_and_the_status_line_leads_with_it():
     assert "bytes" not in last and last.isascii() and len(last.encode("utf-8")) <= 600
     assert not any(d in last for d in NO_DASH)
     assert sum(line.startswith("- v1.937 ") for line in changelog) == 1
-    assert changelog[-2].startswith("- v1.936 (2026-12-13): ")
+    assert changelog[-3].startswith("- v1.936 (2026-12-13): ")
     status = DESIGN.read_text(encoding="utf-8").split("\n")[2]
-    assert status.startswith(
-        "Status: v1.937, 2026-12-13 (v1.937, spec, code and tests: the executor refuses a provider's token count "
-        "that is no `int` >= 0, naming the model, and writes a latency that is not a finite number above 0 as 0.0, "
-        "where each wrote an attempt record `report` refuses (row REC5); v1.936, spec, code and tests: ")
+    assert status.startswith("Status: v1.938, 2026-12-13 (v1.938, ")  # from v1.938 (row REC2)
+    assert status.count(
+        "(row REC2); v1.937, spec, code and tests: the executor refuses a provider's token count that is no `int` "
+        ">= 0, naming the model, and writes a latency that is not a finite number above 0 as 0.0, where each wrote "
+        "an attempt record `report` refuses (row REC5); v1.936, spec, code and tests: ") == 1
+    assert "; v1.933, " not in status and "(row DOC100)" not in status  # from v1.938 (row REC2)
     # v1.937's clause pushed v1.932's (row DOC102) off; the line's last clause is the one the endswith below names
     assert "; v1.932, " not in status and "(row DOC102)" not in status
-    assert status.endswith(" (row DOC100); earlier versions are in CHANGELOG.md)")
+    assert status.endswith(" (row REC1); earlier versions are in CHANGELOG.md)")
     assert status.count("; v1.") == 4 and status.isascii()
