@@ -119,12 +119,15 @@ def test_a_missing_token_count_gives_no_successes_per_tokens(key):
     assert _by_group(report(records, audits=AUDITS))[A] == (2, 1, 0.2, None)
 
 
-def test_a_null_token_count_still_raises_in_the_attempt_sums():
+def test_a_null_token_count_raises_value_error_naming_the_record():
+    # named test_a_null_token_count_still_raises_in_the_attempt_sums, raising TypeError, until v1.934 (row REC1),
+    # from which the record is named (8.3 v1.934)
     records = _records()
     records[3]["output_tokens"] = None
     for audits in (None, AUDITS):
-        with pytest.raises(TypeError):
+        with pytest.raises(ValueError) as raised:
             report(records, audits=audits)
+        assert str(raised.value) == "record 3 (call_id 'c3'): output_tokens must be an int >= 0, got None"
 
 
 def test_zero_tokens_gives_no_successes_per_tokens():

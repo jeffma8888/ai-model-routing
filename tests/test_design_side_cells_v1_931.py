@@ -130,7 +130,7 @@ def test_the_changelog_holds_v1_931_and_its_clause_comes_second_in_the_status_li
     # named test_the_changelog_ends_with_v1_931_and_the_status_line_leads_with_it until v1.932 (row DOC102), whose
     # line follows it and whose clause leads
     changelog = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")
-    last = changelog[-3]
+    last = changelog[-4]
     assert last == (
         "- v1.931 (2026-12-12): docs and tests (8.1, row DOC101, review iter-867 nits 1 and 2). The four side keys' "
         "`Carried by` cells in 8.1's Attempt records table, restated in place, name the attempt records of a "
@@ -141,14 +141,14 @@ def test_the_changelog_holds_v1_931_and_its_clause_comes_second_in_the_status_li
     assert "bytes" not in last and last.isascii() and len(last.encode("utf-8")) <= 600
     assert not any(d in last for d in NO_DASH)
     assert sum(line.startswith("- v1.931 ") for line in changelog) == 1
-    assert changelog[-4].startswith("- v1.930 (2026-12-12): ")
+    assert changelog[-5].startswith("- v1.930 (2026-12-12): ")
     status = _design().split("\n")[2]
-    assert status.startswith("Status: v1.933, 2026-12-13 (v1.933, ")  # from v1.932 (row DOC102)
+    assert status.startswith("Status: v1.934, 2026-12-13 (v1.934, ")  # from v1.932 (row DOC102)
     assert status.count(
         "(row DOC102); v1.931, docs and tests: the four side keys' `Carried by` cells in 8.1's Attempt records "
         "table name the hand-off records given a `harness` beside `.call_pair`'s (row DOC101); v1.930, spec, code "
         "and tests: ") == 1
     # v1.931's clause pushed v1.926's (row DEL1ic1) off; the line's last clause is the one the endswith below names
     assert "; v1.926, " not in status and "(row DEL1ic1)" not in status
-    assert status.endswith(" (row DOC98); earlier versions are in CHANGELOG.md)")
+    assert status.endswith(" (row PRICE1f); earlier versions are in CHANGELOG.md)")
     assert status.count("; v1.") == 4 and status.isascii()
