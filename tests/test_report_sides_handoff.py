@@ -127,7 +127,8 @@ def test_design_8_3_v1_923_is_restated_at_v1_924():
     assert len(bullet) == 8 and all(line.startswith("  - ") for line in bullet[1:])
     for clause in (
             "so the attempt records of `.call_pair` (8.1 v1.678) and of `.call_delegated` given a `harness`, each the "
-            "record `.call_pair` would write (7 v1.685), are side records",
+            "record `.call_pair` would write on the same route with the same tags (7 v1.685; ",  # from v1.929 (row
+            # DOC98, review iter-862 nit 6), which restores 7 v1.685's last words
             "an executor's side record's `input_tokens` and `output_tokens` are its sides' sums (8.1 v1.678)",
             "(restated at v1.924, row DOC97, review iter-861 should-fix 2 and nit 4: it named `.call_pair`'s records "
             "alone, and said every side record's tokens are its sides' sums, where a record the executor did not "
@@ -142,9 +143,10 @@ def test_design_8_3_v1_923_is_restated_at_v1_924():
             "the routed call's records and the shadow call's final record (v1.614)",
             "(restated at v1.924, row DOC97, review iter-861 should-fix 2 and nit 3: it named `.call_pair`'s records "
             "alone and left out the shadow call's final record)",
-            "since a pair ID is no registry model it counts each one in `unpriced_attempts` and `unpriced_models`, so "
-            "a group holding one has `cost_at_current_prices_usd` None; added at v1.924, row DOC97, review iter-861 "
-            "nit 1; from v1.925",  # from v1.925 (row DEL1ib) its pointer follows
+            "since a pair ID is no registry model, given a `registry` v1.729 counts each one in `unpriced_attempts` "
+            "and `unpriced_models`, so a group holding one has `cost_at_current_prices_usd` None; pointer added at "
+            "v1.924, row DOC97, review iter-861 nit 1, restated at v1.929",  # from v1.929 (row DOC98, review
+            # iter-862 nit 3); from v1.925 (row DEL1ib) its pointer follows
             "from v1.924 (row DOC97) tests/test_report_sides_handoff.py: a log of `.call_delegated` hand-offs given a "
             "`harness` beside a `.call_pair` call"):
         assert body.count(clause) == 1, clause
@@ -161,7 +163,7 @@ def test_the_changelog_holds_v1_924_and_restates_v1_923_s_line_in_place():
     # named test_the_changelog_ends_with_v1_924_and_restates_v1_923_s_line_in_place until v1.925 (row DEL1ib), whose
     # line follows it
     lines = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")
-    last, v1_923 = lines[-5], lines[-6]  # from v1.928 (row DOC99), whose line follows v1.927's
+    last, v1_923 = lines[-6], lines[-7]  # from v1.929 (row DOC98), whose line follows v1.928's
     assert last == ("- v1.924 (2026-12-12): docs and tests (8.3, 15, row DOC97, review iter-861 should-fix 1 and 2, "
                     "nits 1, 3, 4 and 6). DESIGN 8.3 v1.923 says a side record groups as an attempt record with no "
                     "`pricing_basis` or `pinned_by` does, where it said one holds every key `report` groups by, and "
@@ -177,17 +179,17 @@ def test_the_changelog_holds_v1_924_and_restates_v1_923_s_line_in_place():
     assert sum(line.startswith("- v1.924 ") for line in lines) == 1
 
 
-def test_the_status_line_holds_v1_924_last():
+def test_v1_924_s_clause_has_left_the_status_line():
+    # named test_the_status_line_holds_v1_924_last until v1.929 (row DOC98), whose clause pushed v1.924's off, so
+    # v1.925's ends the line
     # named test_the_status_line_holds_v1_924_third until v1.928 (row DOC99), whose clause pushed v1.923's off, so
     # v1.924's is the fifth and ends the line
     # named test_the_status_line_holds_v1_924_second until v1.926 (row DEL1ic1), whose clause leads
     # named test_the_status_line_leads_with_v1_924 until v1.925 (row DEL1ib), whose clause leads
     status = DESIGN.read_text(encoding="utf-8").split("\n")[2]
-    assert status.startswith("Status: v1.928, 2026-12-12 (v1.928, ")
-    assert status.count("(row DEL1ib); v1.924, docs and tests: 8.3 v1.923 says a side record groups as an attempt "
-                        "record does and names the records of `.call_delegated` given a `harness`, which "
-                        "`report(..., sides=True)` sums too (row DOC97); earlier versions are in CHANGELOG.md)") == 1
+    assert status.startswith("Status: v1.929, 2026-12-12 (v1.929, ")
+    assert "; v1.924, " not in status and "(row DOC97)" not in status  # from v1.929 (row DOC98)
     assert "; v1.923, " not in status and "(row DEL1ia)" not in status  # from v1.928 (row DOC99)
     assert status.count("; v1.") == 4 and status.isascii() and not any(d in status for d in NO_DASH)
     assert "; v1.919, " not in status and "(row DOC91)" not in status  # v1.924's clause pushed v1.919's off
-    assert status.endswith("(row DOC97); earlier versions are in CHANGELOG.md)")
+    assert status.endswith("(row DEL1ib); earlier versions are in CHANGELOG.md)")

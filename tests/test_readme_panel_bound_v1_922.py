@@ -224,19 +224,20 @@ def test_design_12_4_states_v1_922_in_the_v1_919_bullet_and_v1_913_names_the_rou
     assert "Fusion line from the blocks" not in v1_913
 
 
-def test_the_changelog_holds_v1_922_and_its_clause_comes_second_in_the_status_line():
+def test_the_changelog_holds_v1_922_and_its_clause_has_left_the_status_line():
+    # named test_the_changelog_holds_v1_922_and_its_clause_comes_second_in_the_status_line until v1.929 (row DOC98, review iter-862 nit 5)
     # named test_the_changelog_ends_with_v1_922_and_the_status_line_leads_with_it until v1.923 (row DEL1ia), whose
     # line follows it and whose clause leads
     line = changelog_line("v1.922")
-    assert _read(CHANGELOG).rstrip("\n").split("\n")[-7] == line  # from v1.928 (row DOC99)
+    assert _read(CHANGELOG).rstrip("\n").split("\n")[-8] == line  # from v1.929 (row DOC98)
     assert line.startswith("- v1.922 (2026-12-12): docs and tests (12.4, row ENSEMBLE4c, review iter-857 should-fix "
                            "2). README's `--panel-oracle-k` bullet goes on to LLMRouterBench's panel bound ")
     assert line.endswith(" No package module, README transcript or results file changes.")
     assert len(line.encode("utf-8")) <= 600 and not re.search(r"\d+ bytes", line)
     status = next(l for l in _read(DESIGN).split("\n") if l.startswith("Status: "))
-    assert status.startswith("Status: v1.928, 2026-12-12 (v1.928, ")  # from v1.923 (row DEL1ia)
-    # from v1.926 (row DEL1ic1), which pushed v1.921's off, v1.922's clause ended the line, and v1.927's (row
-    # DEL1ic2) pushed it off, so v1.923's ends it
+    assert status.startswith("Status: v1.929, 2026-12-12 (v1.929, ")
+    # v1.922's clause ended the line from v1.926 (row DEL1ic1), which pushed v1.921's off, until v1.927's (row
+    # DEL1ic2) pushed it off; the line's last clause is the one the endswith below names
     assert "; v1.922, " not in status and "(row ENSEMBLE4c)" not in status
-    assert status.endswith(" (row DOC97); earlier versions are in CHANGELOG.md)")
+    assert status.endswith(" (row DEL1ib); earlier versions are in CHANGELOG.md)")
     assert "; v1.917, " not in status and "(row DOC93)" not in status

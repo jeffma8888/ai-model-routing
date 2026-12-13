@@ -108,7 +108,9 @@ def test_an_id_that_splits_two_ways_is_counted_unpriced():
     assert costs_of(task) == [None, None, 1] and task["pair_attempts"] == 4
 
 
-def test_an_id_whose_root_holds_a_plus_splits_one_way_and_is_priced():
+def test_an_id_whose_leaf_holds_a_plus_splits_one_way_and_is_priced():
+    # named test_an_id_whose_root_holds_a_plus_splits_one_way_and_is_priced until v1.929 (row DOC98, review iter-863
+    # nit 1): the `+` is in the leaf
     # the registry holds a/x and b/y+c/z, not a/x+b/y or c/z, so a/x+b/y+c/z splits once: root a/x, leaf b/y+c/z
     extra = [Model("a/x", "x", 1.0, 3.0, 100_000), Model("b/y+c/z", "y", 2.0, 4.0, 100_000)]
     [row] = report([side_record("a/x+b/y+c/z")], sides=True, registry=registry(extra=extra))
@@ -236,7 +238,9 @@ def test_design_8_3_states_v1_925():
 
 def test_v1_923_and_v1_729_point_to_v1_925():
     eight3 = _eight3()
-    assert eight3.count("review iter-861 nit 1; from v1.925 `sides=True` with a `registry` gives each row "
+    # from v1.929 (row DOC98, review iter-862 nit 3) v1.924's marker is restated before v1.925's pointer
+    assert eight3.count("where it said `it counts` and `added at`; from v1.925 `sides=True` with a `registry` gives "
+                        "each row "
                         "`root_cost_usd`, `leaf_cost_usd` and `unpriced_pair_attempts`, 8.3 v1.925; pointer added at "
                         "v1.925, row DEL1ib); a `report --sides` option") == 1
     assert eight3.count("  - Not in this version: a pair record priced per side from its four side keys (from v1.925 "
@@ -245,11 +249,13 @@ def test_v1_923_and_v1_729_point_to_v1_925():
                         "a procedure's tool cost") == 1
 
 
-def test_the_changelog_holds_v1_925_and_its_clause_comes_second_in_the_status_line():
+def test_the_changelog_holds_v1_925_and_its_clause_ends_the_status_line():
+    # named test_the_changelog_holds_v1_925_and_its_clause_comes_second_in_the_status_line until v1.929 (row DOC98),
+    # whose clause pushed v1.924's off, so v1.925's is the fifth and ends the line
     # named test_the_changelog_ends_with_v1_925_and_the_status_line_leads_with_it until v1.926 (row DEL1ic1), whose
     # line follows it and whose clause leads
     changelog = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")
-    last = changelog[-4]
+    last = changelog[-5]
     assert last.startswith("- v1.925 (2026-12-12): spec, code and tests (8.3, row DEL1i, part DEL1ib, review "
                            "iter-861 should-fix 3). `report(..., sides=True)` given a `registry` gives each row "
                            "`root_cost_usd` and `leaf_cost_usd`")
@@ -257,15 +263,16 @@ def test_the_changelog_holds_v1_925_and_its_clause_comes_second_in_the_status_li
                          "README transcript and evidence file.")
     assert last.isascii() and len(last.encode("utf-8")) <= 600 and not any(d in last for d in NO_DASH)
     assert sum(line.startswith("- v1.925 ") for line in changelog) == 1
-    assert changelog[-5].startswith("- v1.924 (2026-12-12): ")
+    assert changelog[-6].startswith("- v1.924 (2026-12-12): ")
     status = DESIGN.read_text(encoding="utf-8").split("\n")[2]
-    assert status.startswith("Status: v1.928, 2026-12-12 (v1.928, ")  # from v1.926 (row DEL1ic1)
+    assert status.startswith("Status: v1.929, 2026-12-12 (v1.929, ")  # from v1.926 (row DEL1ic1)
     assert status.count("(row DEL1ic1); v1.925, spec, code and tests: `report(..., sides=True)` given a `registry` "
                         "prices each side of a pair call at the registry's list prices, finding its root and leaf by "
-                        "the one split of the pair ID (row DEL1ib); v1.924, ") == 1
-    # v1.925's clause pushed v1.920's (row ENSEMBLE4a) off, and v1.926's v1.921's (row ENSEMBLE4b), so v1.922's ends
-    # the line
+                        "the one split of the pair ID (row DEL1ib); earlier versions are in CHANGELOG.md)") == 1
+    # v1.925's clause pushed v1.920's (row ENSEMBLE4a) off, and v1.926's v1.921's (row ENSEMBLE4b); from v1.929
+    # (row DOC98) v1.924's is off too
+    assert "; v1.924, " not in status and "(row DOC97)" not in status
     assert "; v1.920, " not in status and "(row ENSEMBLE4a)" not in status
     assert "; v1.921, " not in status and "(row ENSEMBLE4b)" not in status
     assert status.count("; v1.") == 4 and status.isascii()
-    assert status.endswith("(row DOC97); earlier versions are in CHANGELOG.md)")
+    assert status.endswith("(row DEL1ib); earlier versions are in CHANGELOG.md)")
