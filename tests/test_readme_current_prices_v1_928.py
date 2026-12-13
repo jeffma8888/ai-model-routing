@@ -187,13 +187,15 @@ def test_design_10_v1_926_gives_its_room_as_v1_926_s():
     assert "has 30 bytes left" not in _design()
 
 
-def test_the_changelog_holds_v1_928_and_its_clause_ends_the_status_line():
+def test_the_changelog_holds_v1_928_and_its_clause_has_left_the_status_line():
+    # named test_the_changelog_holds_v1_928_and_its_clause_ends_the_status_line until v1.933 (row DOC100), whose
+    # clause pushed it off
     # named test_the_changelog_holds_v1_928_and_its_clause_comes_second_in_the_status_line until v1.932 (row
     # DOC102), whose clause pushed v1.927's off
     # named test_the_changelog_ends_with_v1_928_and_the_status_line_leads_with_it until v1.929 (row DOC98), whose
     # line follows it and whose clause leads
     changelog = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")
-    last = changelog[-5]
+    last = changelog[-6]
     assert last.startswith("- v1.928 (2026-12-12): docs and tests (5.2, 10, row DOC99, review iter-865 should-fix 1). "
                            "README's pair paragraph names the `--current-prices` option of `model-routing report "
                            "--sides` with its argument, `--current-prices REGISTRY`, so the command as written parses "
@@ -203,16 +205,14 @@ def test_the_changelog_holds_v1_928_and_its_clause_ends_the_status_line():
     assert last.endswith(" No package module, README transcript or evidence file changes.")
     assert "bytes" not in last and last.isascii() and _bytes(last) <= 600 and not any(d in last for d in NO_DASH)
     assert sum(line.startswith("- v1.928 ") for line in changelog) == 1
-    assert changelog[-6].startswith("- v1.927 (2026-12-12): ")
+    assert changelog[-7].startswith("- v1.927 (2026-12-12): ")
     status = _design().split("\n")[2]
-    assert status.startswith("Status: v1.932, 2026-12-13 (v1.932, ")
-    assert status.count("(row DOC98); v1.928, docs and tests: README's `--sides` clause names `--current-prices "
-                        "REGISTRY`, the option with its argument (row DOC99); earlier versions are in "
-                        "CHANGELOG.md)") == 1  # from v1.932 (row DOC102)
+    assert status.startswith("Status: v1.933, 2026-12-13 (v1.933, ")
+    assert "; v1.928, " not in status and "(row DOC99)" not in status  # from v1.933 (row DOC100)
     # v1.928's clause pushed v1.923's (row DEL1ia) off, and v1.929's (row DOC98) v1.924's; the line's last clause is
     # the one the endswith below names
     assert "; v1.927, " not in status and "(row DEL1ic2)" not in status  # from v1.932 (row DOC102)
     assert "; v1.923, " not in status and "(row DEL1ia)" not in status
     assert "; v1.924, " not in status and "(row DOC97)" not in status
-    assert status.endswith(" (row DOC99); earlier versions are in CHANGELOG.md)")
+    assert status.endswith(" (row DOC98); earlier versions are in CHANGELOG.md)")
     assert status.count("; v1.") == 4 and status.isascii()

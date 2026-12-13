@@ -1,7 +1,7 @@
 """DESIGN 8.3 and 10 v1.729 (row PRICE1b): `report` states the logged calls' spend at today's prices.
 
 Each monitor record keeps the cost its call was logged at (`cost_usd`, 8.1), so a newer price file changes no
-row of `report`. `report(records, ..., registry=REGISTRY)` and `model-routing report --current-prices FILE` add,
+row of `report`. `report(records, ..., registry=REGISTRY)` and `model-routing report --current-prices REGISTRY` add,
 beside `cost_usd`, `cost_at_current_prices_usd`: each record repriced by `Model.cost` at that registry's prices
 with its own logged token counts, cached reads and cache writes at the cache prices (4.1 v1.587). A record whose
 model the registry lacks is counted and named apart (`unpriced_attempts`, `unpriced_models`) and its group's
@@ -330,7 +330,8 @@ def test_the_price_lesson_says_the_column_ships():
     text = (ROOT / "research" / "production-lessons.md").read_text(encoding="utf-8")
     lesson = text[text.index("\n### The price of a given score falls fast and unevenly"):]
     line = [x for x in lesson.splitlines() if x.startswith("- In this library: ")][0]
-    assert ("From v1.729 `model-routing report --current-prices FILE` (and `report(..., registry=...)`) adds, "
+    # the argument is `REGISTRY`, as the parser shows it, from v1.933 (row DOC100)
+    assert ("From v1.729 `model-routing report --current-prices REGISTRY` (and `report(..., registry=...)`) adds, "
             "beside each group's logged `cost_usd`, its `cost_at_current_prices_usd`: the same calls at that "
             "file's prices with their own logged token counts, a call whose model the file lacks counted and named "
             "apart, never priced at zero.") in line
