@@ -28,10 +28,11 @@ ROOT = Path(__file__).resolve().parents[1]
 DESIGN = ROOT / "DESIGN.md"
 CHANGELOG = ROOT / "CHANGELOG.md"
 NO_DASH = ("\u2013", "\u2014")
-V1_938_LINE = (  # pinned whole from v1.941 (row REC10, review iter-877 nit 4)
+V1_938_LINE = (  # pinned whole from v1.941 (row REC10, review iter-877 nit 4); restated at v1.943 (row REC17, nit 1)
     "- v1.938 (2026-12-13): spec, code and tests (8.3, row REC2, the SCOUT iter 870 probe). `budget_report` refuses an "
     "attempt record whose `cost_usd` holds a value v1.934's check refuses, with its `ValueError` naming the record, "
-    "where it raised a bare `TypeError` or summed the value, and `audited_results` leaves out a `latency_ms`, or "
+    "where it raised a bare `TypeError` or `ValueError` or summed the value, and `audited_results` leaves out a "
+    "`latency_ms`, or "
     "refuses a procedure's `cost_usd`, that is an `int` too large for a float, where it raised `OverflowError`. A log "
     "with no such value reports as before, and so do every README transcript and evidence file.")
 OVER = [2 ** 1024 - 2 ** 970, 10 ** 309, -(10 ** 309)]   # v1.935's integers too large for a float
@@ -241,25 +242,24 @@ def test_design_8_3_states_v1_938_after_v1_936_and_before_v1_940():
     assert item.isascii() and not any(c in item for c in NO_DASH)
 
 
-def test_the_changelog_holds_v1_938_and_its_clause_ends_the_status_line():
+def test_the_changelog_holds_v1_938_and_its_clause_has_left_the_status_line():
+    # named test_the_changelog_holds_v1_938_and_its_clause_ends_the_status_line until v1.943 (row REC17), whose
+    # clause pushed it off
     # named test_the_changelog_holds_v1_938_and_its_clause_comes_second_in_the_status_line until v1.942 (row
     # REC12), whose clause pushed v1.937's off
     # named test_the_changelog_ends_with_v1_938_and_the_status_line_leads_with_it until v1.939 (row REC3), whose
     # line follows it and whose clause leads
     changelog = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")
-    last = changelog[-5]  # from v1.941 (row REC10): the whole line, review iter-877 nit 4
+    last = changelog[-6]  # from v1.941 (row REC10): the whole line, review iter-877 nit 4
     assert last == V1_938_LINE
     assert "bytes" not in last and last.isascii() and len(last.encode("utf-8")) <= 600
     assert not any(c in last for c in NO_DASH)
     assert sum(line.startswith("- v1.938 ") for line in changelog) == 1
     status = DESIGN.read_text(encoding="utf-8").split("\n")[2]
-    assert status.startswith("Status: v1.942, 2026-12-13 (v1.942, ")  # from v1.939 (row REC3)
-    assert status.count(
-        "(row REC3); v1.938, spec, code and tests: `budget_report` refuses an attempt record whose `cost_usd` holds "
-        "a value `report` refuses, naming the record, and `audited_results` reads an `int` too large for a float as "
-        "no finite number (row REC2); earlier versions are in CHANGELOG.md)") == 1  # from v1.942 (row REC12)
+    assert status.startswith("Status: v1.943, 2026-12-13 (v1.943, ")  # from v1.939 (row REC3)
+    assert "; v1.938, " not in status and "(row REC2)" not in status  # from v1.943 (row REC17)
     assert "; v1.937, " not in status and "(row REC5)" not in status  # from v1.942 (row REC12)
     assert "; v1.934, " not in status and "(row REC1)" not in status  # from v1.939 (row REC3)
     # v1.938's clause pushed v1.933's (row DOC100) off; the line's last clause is the one the endswith below names
     assert "; v1.933, " not in status and "(row DOC100)" not in status
-    assert status.endswith("no finite number (row REC2); earlier versions are in CHANGELOG.md)")
+    assert status.endswith("or `opportunities` refuses (row REC3); earlier versions are in CHANGELOG.md)")

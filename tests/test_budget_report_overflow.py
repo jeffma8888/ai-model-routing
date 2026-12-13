@@ -153,7 +153,8 @@ def _eight3():
     return text.split("\n### 8.3 ")[1].split("\n## 9. Data files")[0].rstrip("\n").split("\n")
 
 
-def test_design_8_3_ends_with_v1_941_after_v1_940():
+def test_design_8_3_holds_v1_941_after_v1_940():
+    # named test_design_8_3_ends_with_v1_941_after_v1_940 until v1.943 (row REC17), whose item follows it
     lines = _eight3()
     [at] = [i for i, line in enumerate(lines) if line.startswith("- v1.941 ")]
     assert lines[at - 1] == ("  - Not in this version: a share of a total past the largest float, the rule Not taken "
@@ -163,13 +164,14 @@ def test_design_8_3_ends_with_v1_941_after_v1_940():
                                 "where they sum past the largest float, where through v1.940 ")
     assert lines[at].endswith("A log whose records are mappings and whose window spends stay finite 100 times over "
                               "reports as at v1.940, key for key.")
-    assert [line.split(":")[0] for line in lines[at + 1:]] == [
+    assert [line.split(":")[0] for line in lines[at + 1:at + 10]] == [
         "  - Spend", "  - Percent", "  - Records", "  - Why", "  - Not taken", "  - Unchanged",
         "  - Restated in place", "  - Tests (tests/test_budget_report_overflow.py)", "  - Not in this version"]
-    item = "\n".join(lines[at:])
+    assert lines[at + 10].startswith("- v1.943 ")   # from v1.943 (row REC17)
+    item = "\n".join(lines[at:at + 10])
     for words in ("raised a bare `OverflowError: intermediate overflow in fsum` that named no record",
-                  "or `inf` where a partial sum passes the largest float, as v1.936 totals the sums of `report` and "
-                  "`opportunities`",
+                  "or `inf` where `math.fsum` raises `OverflowError`, as v1.936 totals the sums of `report` and "
+                  "`opportunities`",   # from v1.943 (row REC17, review iter-881 should-fix 2)
                   "`spent_usd` is that total rounded to 6 places, `inf` where it is `inf`.",
                   "`budget_used_pct` is `100 * total / limit_usd` rounded to 6 places, as through v1.940, where "
                   "`100 * total` is finite; where that product passes the largest float and the total is finite, it "
@@ -177,15 +179,16 @@ def test_design_8_3_ends_with_v1_941_after_v1_940():
                   "A limit is finite and above 0 (4.6 v1.595), so the percent is never NaN.",
                   "one cost of `1e307` at a limit of 1000.0 read `inf`, where its percent is about `1e306`",
                   "`record <place> must be a mapping, got <value>`, `<value>` its `repr`",
-                  "a list, a tuple or a string passed that check, raised a bare `AttributeError` once a budget read "
-                  "it, and with no budget was passed by",
+                  "and any other passed that check, raised a bare `AttributeError` once a budget read it, and with "
+                  "no budget was passed by",   # from v1.943 (row REC17, review iter-881 nit 4)
                   "another order of the same operations can round to another float",
                   "`_check_summed`, whose `keys` parameter is now annotated (nit 6)",
                   "the CHANGELOG test pins v1.938's whole line (nit 4) and the docstring names every red test (nit 5)",
-                  "which raise a bare `TypeError` as through v1.940 (row REC16). `model_routing.__all__` is "
-                  "unchanged."):
+                  "which raise a bare `TypeError` or `AttributeError`, or pass it by, as through v1.940 (row REC16; "
+                  "restated at v1.943, row REC17, where it said a bare `TypeError`). `model_routing.__all__` is "
+                  "unchanged."):   # from v1.943 (row REC17, review iter-881 should-fix 1)
         assert item.count(words) == 1, words
-    for line in lines[at:]:
+    for line in lines[at:at + 10]:
         assert line.isascii() and not any(d in line for d in NO_DASH) and len(line.encode("utf-8")) <= 6_000
 
 
@@ -208,7 +211,7 @@ def test_the_changelog_holds_v1_941_and_its_clause_comes_second_in_the_status_li
     # named test_the_changelog_ends_with_v1_941_and_the_status_line_leads_with_it until v1.942 (row REC12),
     # whose line follows it and whose clause leads
     changelog = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")
-    last = changelog[-2]
+    last = changelog[-3]
     assert last == (
         "- v1.941 (2026-12-13): spec, code and tests (8.3, row REC10, review iter-877 should-fix 1 and nits 1 to 7). "
         "`budget_report` totals a window whose costs sum past the largest float as `inf`, where it raised a bare "
@@ -219,15 +222,16 @@ def test_the_changelog_holds_v1_941_and_its_clause_comes_second_in_the_status_li
     assert "bytes" not in last and last.isascii() and len(last.encode("utf-8")) <= 600
     assert not any(d in last for d in NO_DASH)
     assert sum(line.startswith("- v1.941 ") for line in changelog) == 1
-    assert changelog[-3].startswith("- v1.940 (2026-12-13): ")
+    assert changelog[-4].startswith("- v1.940 (2026-12-13): ")
     status = DESIGN.read_text(encoding="utf-8").split("\n")[2]
-    assert status.startswith("Status: v1.942, 2026-12-13 (v1.942, ")  # from v1.942 (row REC12)
+    assert status.startswith("Status: v1.943, 2026-12-13 (v1.943, ")  # from v1.942 (row REC12)
     assert status.count(
         "(row REC12); v1.941, spec, code and tests: `budget_report` totals a window's costs past the largest "
-        "float as `inf` and states `budget_used_pct` past it, where it raised `OverflowError` or read `inf`, and "
+        "float as `inf` and states `budget_used_pct` where 100 times the spend passes it, where it raised "
+        "`OverflowError` or read `inf`, and "   # from v1.943 (row REC17, review iter-881 nit 6)
         "refuses a record that is no mapping by its place (row REC10); v1.940, spec, code and tests: ") == 1
     assert "; v1.937, " not in status and "(row REC5)" not in status  # from v1.942 (row REC12)
     # v1.941's clause pushed v1.936's (row REC6) off; the line's last clause is the one the endswith below names
     assert "; v1.936, " not in status and "(row REC6)" not in status
-    assert status.endswith(" (row REC2); earlier versions are in CHANGELOG.md)")
+    assert status.endswith(" (row REC3); earlier versions are in CHANGELOG.md)")
     assert status.count("; v1.") == 4 and status.isascii()

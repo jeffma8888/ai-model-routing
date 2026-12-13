@@ -609,9 +609,9 @@ def _check_priced(rec: Mapping, keys) -> None:
 
 
 def _sum_costs(values: Iterable[float]) -> float:
-    """``math.fsum`` of costs, or ``inf`` where a partial sum overflows (DESIGN 8.3 v1.936, row REC6): each term is
-    at least 0, finite or ``inf``, so the exact sum is at least each partial sum and rounds to ``inf`` too, as
-    ``report``'s ``cost_usd`` sum does."""
+    """``math.fsum`` of costs, or ``inf`` where it raises ``OverflowError``, as ``report``'s running ``cost_usd`` sum
+    overflows to ``inf`` (DESIGN 8.3 v1.936, row REC6): each term is at least 0, finite or ``inf``, so the exact sum
+    then rounds to the largest float or past it (DESIGN 8.3 v1.943, row REC17)."""
     try:
         return fsum(values)
     except OverflowError:
@@ -1027,7 +1027,9 @@ def budget_report(records: Iterable[dict], budgets: Sequence[Budget]) -> List[di
 def _percent(total: float, limit: float) -> float:
     """``100 * total / limit`` as through v1.940 where ``100 * total`` is finite, else ``total / limit * 100`` for a
     finite ``total``, so a percent a float holds is stated, and ``inf`` for an ``inf`` one (DESIGN 8.3 v1.941, row
-    REC10); ``limit`` is finite and above 0 (4.6), so it is never NaN."""
+    REC10). ``limit`` is finite and above 0 (4.6) and ``total`` is never NaN, so the percent is never NaN. The test
+    of an ``inf`` ``total`` changes no result, since ``total / limit * 100`` is ``inf`` there too: it is kept so the
+    code reads as the rule's three cases (DESIGN 8.3 v1.943, row REC17)."""
     scaled = 100 * total
     if isfinite(scaled) or not isfinite(total):
         return scaled / limit
