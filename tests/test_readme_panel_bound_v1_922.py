@@ -229,15 +229,15 @@ def test_the_changelog_holds_v1_922_and_its_clause_has_left_the_status_line():
     # named test_the_changelog_ends_with_v1_922_and_the_status_line_leads_with_it until v1.923 (row DEL1ia), whose
     # line follows it and whose clause leads
     line = changelog_line("v1.922")
-    assert _read(CHANGELOG).rstrip("\n").split("\n")[-14] == line  # from v1.935 (row REC4)
+    assert _read(CHANGELOG).rstrip("\n").split("\n")[-15] == line  # from v1.936 (row REC6)
     assert line.startswith("- v1.922 (2026-12-12): docs and tests (12.4, row ENSEMBLE4c, review iter-857 should-fix "
                            "2). README's `--panel-oracle-k` bullet goes on to LLMRouterBench's panel bound ")
     assert line.endswith(" No package module, README transcript or results file changes.")
     assert len(line.encode("utf-8")) <= 600 and not re.search(r"\d+ bytes", line)
     status = next(l for l in _read(DESIGN).split("\n") if l.startswith("Status: "))
-    assert status.startswith("Status: v1.935, 2026-12-13 (v1.935, ")
+    assert status.startswith("Status: v1.936, 2026-12-13 (v1.936, ")
     # v1.922's clause ended the line from v1.926 (row DEL1ic1), which pushed v1.921's off, until v1.927's (row
     # DEL1ic2) pushed it off; the line's last clause is the one the endswith below names
     assert "; v1.922, " not in status and "(row ENSEMBLE4c)" not in status
-    assert status.endswith(" (row DOC101); earlier versions are in CHANGELOG.md)")
+    assert status.endswith(" (row DOC102); earlier versions are in CHANGELOG.md)")
     assert "; v1.917, " not in status and "(row DOC93)" not in status

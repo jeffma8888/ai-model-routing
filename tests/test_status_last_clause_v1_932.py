@@ -157,11 +157,13 @@ def test_the_tests_item_points_to_the_cells_restated_item_below_it():
 
 # --- CHANGELOG and Status ----------------------------------------------------------------------------------------
 
-def test_the_changelog_holds_v1_932_and_its_clause_comes_second_in_the_status_line():
+def test_the_changelog_holds_v1_932_and_its_clause_ends_the_status_line():
+    # named test_the_changelog_holds_v1_932_and_its_clause_comes_second_in_the_status_line until v1.936 (row
+    # REC6), whose clause pushed v1.931's off
     # named test_the_changelog_ends_with_v1_932_and_the_status_line_leads_with_it until v1.933 (row DOC100), whose
     # line follows it and whose clause leads
     changelog = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")
-    last = changelog[-4]
+    last = changelog[-5]
     assert last == (
         "- v1.932 (2026-12-13): docs and tests (8.1, row DOC102, review iter-869 should-fix 1, nits 1 and 2). The "
         "test comments that named a version's clause as the Status line's last, each false once a later clause "
@@ -171,14 +173,15 @@ def test_the_changelog_holds_v1_932_and_its_clause_comes_second_in_the_status_li
     assert "bytes" not in last and last.isascii() and len(last.encode("utf-8")) <= 600
     assert not any(d in last for d in NO_DASH)
     assert sum(line.startswith("- v1.932 ") for line in changelog) == 1
-    assert changelog[-5].startswith("- v1.931 (2026-12-12): ")
+    assert changelog[-6].startswith("- v1.931 (2026-12-12): ")
     status = DESIGN.read_text(encoding="utf-8").split("\n")[2]
-    assert status.startswith("Status: v1.935, 2026-12-13 (v1.935, ")  # from v1.933 (row DOC100)
+    assert status.startswith("Status: v1.936, 2026-12-13 (v1.936, ")  # from v1.933 (row DOC100)
     assert status.count(
         "(row DOC100); v1.932, docs and tests: the test comments that named a version's clause as the Status "
         "line's last say the `endswith` below names it, and 8.1 v1.658's Cells restated item quotes the old cell "
-        "(row DOC102); v1.931, docs and tests: ") == 1
+        "(row DOC102); earlier versions are in CHANGELOG.md)") == 1  # from v1.936 (row REC6)
+    assert "; v1.931, " not in status and "(row DOC101)" not in status  # from v1.936 (row REC6)
     # v1.932's clause pushed v1.927's (row DEL1ic2) off; the line's last clause is the one the endswith below names
     assert "; v1.927, " not in status and "(row DEL1ic2)" not in status
-    assert status.endswith(" (row DOC101); earlier versions are in CHANGELOG.md)")
+    assert status.endswith(" (row DOC102); earlier versions are in CHANGELOG.md)")
     assert status.count("; v1.") == 4 and status.isascii()
