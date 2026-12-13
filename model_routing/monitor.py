@@ -426,6 +426,9 @@ def report(records: Iterable[dict], by: str = "model",
     ``records`` from 0, every record counted, its ``call_id``, the key and the value. A key it lacks reads as 0.
     From v1.935 (DESIGN 8.3, row REC4) an ``int`` too large for a float is no finite number, so such a cost or
     latency is refused too, where it raised ``OverflowError``.
+    From v1.936 (DESIGN 8.3, row REC6) each ``math.fsum`` of costs totals ``inf`` past the largest float, as
+    ``cost_usd`` does, and with a ``registry`` a token count too large for a float is refused by name before it is
+    priced, where each raised ``OverflowError``.
     """
     if not isinstance(shadow, bool):
         raise ValueError(f"shadow must be True or False, got {shadow!r}")
@@ -582,6 +585,34 @@ def _check_summed(place: int, rec: Mapping) -> None:
                              f"got {value!r}")
 
 
+_PRICED = ("input_tokens", "output_tokens", "cached_input_tokens", "cache_write_tokens")  # the order 8.3 v1.936 names
+
+
+def _check_priced(rec: Mapping, keys) -> None:
+    """Refuse a count a price step passes to ``Model.cost`` that ``float()`` cannot convert, the first of ``keys`` in
+    their order, before ``Model.cost`` is called, where it raised ``OverflowError`` (DESIGN 8.3 v1.936, row REC6); a
+    value that is no ``int``, or a ``bool``, is left to ``Model.cost``'s own checks."""
+    for key in keys:
+        value = rec.get(key)
+        if not isinstance(value, int) or isinstance(value, bool):
+            continue
+        try:
+            float(value)
+        except OverflowError:
+            raise ValueError(f"call_id {rec.get('call_id')!r}: {key} is too large for a float to price, "
+                             f"got {value!r}") from None
+
+
+def _sum_costs(values: Iterable[float]) -> float:
+    """``math.fsum`` of costs, or ``inf`` where a partial sum overflows (DESIGN 8.3 v1.936, row REC6): each term is
+    at least 0, finite or ``inf``, so the exact sum is at least each partial sum and rounds to ``inf`` too, as
+    ``report``'s ``cost_usd`` sum does."""
+    try:
+        return fsum(values)
+    except OverflowError:
+        return float("inf")
+
+
 def _add_deadline_cut_key(cuts: List[dict], groups: Dict[str, dict], group_of) -> None:
     """Add v1.892's ``deadline_cut_calls`` to each row of ``groups``: the distinct ``call_id`` values of the
     group's deadline records, each read as ``_key`` reads one, so one that cannot be a dict key counts alone
@@ -639,11 +670,12 @@ def _add_side_cost_keys(records: List[dict], groups: Dict[str, dict], group_of, 
             unpriced[group] += 1
             continue
         root, leaf = splits[0]
+        _check_priced(rec, _SIDE_TOTALS)   # v1.936: before either side is priced
         roots[group].append(registry.get(root).cost(counts[0], counts[1]))
         leaves[group].append(registry.get(leaf).cost(counts[2], counts[3]))
     for group, row in groups.items():
-        row["root_cost_usd"] = None if unpriced[group] else round(fsum(roots[group]), 6)
-        row["leaf_cost_usd"] = None if unpriced[group] else round(fsum(leaves[group]), 6)
+        row["root_cost_usd"] = None if unpriced[group] else round(_sum_costs(roots[group]), 6)   # v1.936
+        row["leaf_cost_usd"] = None if unpriced[group] else round(_sum_costs(leaves[group]), 6)
         row["unpriced_pair_attempts"] = unpriced[group]
 
 
@@ -658,6 +690,7 @@ def _add_current_price_keys(records: List[dict], groups: Dict[str, dict], group_
         if not _can_be_key(model_id) or model_id not in registry:   # v1.930: never look up a JSON array or object
             unpriced[group].append(str(model_id))
             continue
+        _check_priced(rec, _PRICED)   # v1.936: before Model.cost
         try:
             cost = registry.get(model_id).cost(
                 int(rec.get("input_tokens", 0)), int(rec.get("output_tokens", 0)),
@@ -667,7 +700,7 @@ def _add_current_price_keys(records: List[dict], groups: Dict[str, dict], group_
             raise ValueError(f"call_id {rec.get('call_id')!r}: {exc}") from None
         costs[group].append(cost)
     for group, row in groups.items():
-        row["cost_at_current_prices_usd"] = None if unpriced[group] else round(fsum(costs[group]), 6)
+        row["cost_at_current_prices_usd"] = None if unpriced[group] else round(_sum_costs(costs[group]), 6)  # v1.936
         row["unpriced_attempts"] = len(unpriced[group])
         row["unpriced_models"] = sorted(set(unpriced[group]))
 
@@ -694,7 +727,7 @@ def _add_audit_keys(records: List[dict], groups: Dict[str, dict], group_of,
                       if finals[c].get("outcome") == "ok" and audits[c] is True)
         charged = [rec for c in calls[group] for rec in attempts[c]]
         complete = len(audited) == row["calls"]
-        cost = fsum(float(rec.get("cost_usd", 0.0)) for rec in charged)
+        cost = _sum_costs(float(rec.get("cost_usd", 0.0)) for rec in charged)   # v1.936
         counted = all("input_tokens" in rec and "output_tokens" in rec for rec in charged)
         tokens = sum(int(rec["input_tokens"]) + int(rec["output_tokens"])
                      for rec in charged) if counted else 0
@@ -783,6 +816,7 @@ def opportunities(records: Iterable[dict], *, audits: Optional[Mapping[str, bool
     From v1.934 each routed record is checked as ``report`` checks it (DESIGN 8.3 v1.934), named by its place in
     ``records``, before any ``ts`` is read. From v1.935 that check refuses an ``int`` too large for a float too
     (DESIGN 8.3 v1.935).
+    From v1.936 its total over the tasks totals ``inf`` past the largest float (DESIGN 8.3 v1.936).
     """
     if target_cost_per_call is not None:
         value = None
@@ -818,7 +852,7 @@ def opportunities(records: Iterable[dict], *, audits: Optional[Mapping[str, bool
         if unknown:
             raise ValueError(f"tasks {unknown} of the log are no tasks of the router, so their "
                              "routes cannot be read")
-    total = fsum(row["cost_usd"] for row in groups)
+    total = _sum_costs(row["cost_usd"] for row in groups)   # DESIGN 8.3 v1.936: inf past the largest float
     rows = []
     for group in groups:
         calls, cost = group["calls"], group["cost_usd"]

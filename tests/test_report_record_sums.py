@@ -70,11 +70,12 @@ def test_one_task_whose_cost_is_inf_keeps_v1_935_s_nan_share():
 
 
 def test_prices_at_current_prices_total_inf(monkeypatch):
+    side = side_record(MID)   # built before the patch, since pair_log runs the executor, which prices its calls
     monkeypatch.setattr(Model, "cost", lambda self, *args, **kwargs: 1e308)
     [row] = report([attempt("c0"), attempt("c1")], registry=PRICED)
     assert row["cost_at_current_prices_usd"] == math.inf
-    second = dict(side_record(MID), call_id="other")
-    [row] = report([side_record(MID), second], sides=True, registry=pair_registry())
+    [row] = report([side, dict(side, call_id="other")], sides=True, registry=pair_registry())
+    assert row["pair_attempts"] == 2
     assert (row["root_cost_usd"], row["leaf_cost_usd"]) == (math.inf, math.inf)
 
 
