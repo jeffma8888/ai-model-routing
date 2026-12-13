@@ -170,9 +170,11 @@ def test_the_argument_checks_come_first_and_v1_590_s_after():
 
 # --- opportunities ------------------------------------------------------------------------------------------------
 
-@pytest.mark.parametrize("value", [None, True, "12", -3, math.nan, math.inf, [1], {"a": 1}], ids=repr)
+@pytest.mark.parametrize("value", REFUSED, ids=repr)
 @pytest.mark.parametrize("key", KEYS)
 def test_opportunities_names_the_place_in_the_records_it_is_given(key, value):
+    # all 13 refused values from v1.935 (row REC4, review iter-873 nit 1), as 8.3 v1.934's Tests item says; 8
+    # until then
     records = [BUDGET, attempt("c0", shadow=True)] + log(key, value)[1:]
     assert refused(opportunities, records) == message(3, "c1", key, value)
 
@@ -210,7 +212,9 @@ def test_the_executor_s_records_all_pass(written):
             for key in KEYS:
                 value = rec[key]
                 assert not isinstance(value, bool) and value >= 0, (name, key, value)
-                assert type(value) is int if key in COUNTS else math.isfinite(value), (name, key, value)
+                # each cost's and latency's type too from v1.935 (row REC4, review iter-873 nit 3)
+                assert (type(value) is int if key in COUNTS else
+                        type(value) in (int, float) and math.isfinite(value)), (name, key, value)
                 checked += 1
     assert checked >= 5 * 40
 
@@ -252,7 +256,8 @@ def _eight3():
     return design[design.index("### 8.3 "):design.index("## 9. ")]
 
 
-def test_design_8_3_states_v1_934_last():
+def test_design_8_3_states_v1_934():
+    # named test_design_8_3_states_v1_934_last until v1.935 (row REC4), whose item follows it
     lines = _eight3().split("\n")
     lead = ("- v1.934 `report(records, by=\"model\", audits=None, cache=False, shadow=False, anomalies=False, "
             "registry=None, rate_limited=False, deadline_cut=False, sides=False)` (row REC1, the SCOUT iter 870 "
@@ -266,7 +271,7 @@ def test_design_8_3_states_v1_934_last():
     assert [line.split(":", 1)[0].split(" (")[0] for line in subs] == [
         "  - Checked", "  - Refused", "  - Why a refusal and not a skip", "  - `opportunities`", "  - Unchanged",
         "  - Tests", "  - Not in this version"]
-    assert lines[at + 8:] == ["", ""]   # v1.934 ends 8.3
+    assert lines[at + 8].startswith("- v1.935 `report` and `opportunities` (row REC4")   # from v1.935 its item follows
     text = "\n".join([mine] + subs)
     for kept in ("A log whose attempt records hold no such value reports as at v1.933, key for key.",
                  "`latency_ms`, `input_tokens`, `output_tokens`, `cost_usd` and `routing_cost_usd`, in that order",
@@ -296,9 +301,11 @@ def test_v1_569_s_null_count_sentence_is_restated():
     assert "(a `null` count raises `TypeError` in the attempt sums, as in v1.568)" not in eight3
 
 
-def test_the_changelog_ends_with_v1_934_and_the_status_line_leads_with_it():
+def test_the_changelog_holds_v1_934_and_its_clause_comes_second_in_the_status_line():
+    # named test_the_changelog_ends_with_v1_934_and_the_status_line_leads_with_it until v1.935 (row REC4), whose
+    # line follows it and whose clause leads
     changelog = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")
-    last = changelog[-1]
+    last = changelog[-2]
     assert last == (
         "- v1.934 (2026-12-13): spec, code and tests (8.3, row REC1, the SCOUT iter 870 probe). `report` refuses an "
         "attempt record whose `latency_ms`, `input_tokens`, `output_tokens`, `cost_usd` or `routing_cost_usd` holds a "
@@ -309,13 +316,14 @@ def test_the_changelog_ends_with_v1_934_and_the_status_line_leads_with_it():
     assert "bytes" not in last and last.isascii() and len(last.encode("utf-8")) <= 600
     assert not any(d in last for d in NO_DASH)
     assert sum(line.startswith("- v1.934 ") for line in changelog) == 1
-    assert changelog[-2].startswith("- v1.933 (2026-12-13): ")
+    assert changelog[-3].startswith("- v1.933 (2026-12-13): ")
     status = DESIGN.read_text(encoding="utf-8").split("\n")[2]
-    assert status.startswith(
-        "Status: v1.934, 2026-12-13 (v1.934, spec, code and tests: `report` refuses an attempt record whose token, "
-        "cost or latency key holds a value the executor never writes, naming the record (row REC1); v1.933, docs and "
-        "tests: ")
+    assert status.startswith("Status: v1.935, 2026-12-13 (v1.935, ")  # from v1.935 (row REC4)
+    assert status.count(
+        "(row REC4); v1.934, spec, code and tests: `report` refuses an attempt record whose token, cost or latency "
+        "key holds a value the executor never writes, naming the record (row REC1); v1.933, docs and tests: ") == 1
+    assert "; v1.930, " not in status and "(row PRICE1f)" not in status  # from v1.935 (row REC4)
     # v1.934's clause pushed v1.929's (row DOC98) off; the line's last clause is the one the endswith below names
     assert "; v1.929, " not in status and "(row DOC98)" not in status
-    assert status.endswith(" (row PRICE1f); earlier versions are in CHANGELOG.md)")
+    assert status.endswith(" (row DOC101); earlier versions are in CHANGELOG.md)")
     assert status.count("; v1.") == 4 and status.isascii()
