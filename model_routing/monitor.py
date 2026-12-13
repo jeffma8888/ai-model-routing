@@ -299,6 +299,15 @@ def _key(rec: dict) -> object:
     return (call_id,)
 
 
+def _can_be_key(value: object) -> bool:
+    """Whether ``value`` can be a dict key; a JSON array or object cannot (DESIGN 8.3 v1.930)."""
+    try:
+        hash(value)
+    except TypeError:
+        return False
+    return True
+
+
 def _is_fallback(rec: dict, first: Dict[object, object]) -> bool:
     """Whether a final record ends its call on another route entry than its first record."""
     if int(rec.get("attempt", 0)) <= 0:
@@ -370,8 +379,9 @@ def report(records: Iterable[dict], by: str = "model",
     ``unpriced_attempts`` and ``unpriced_models``, read from the records ``cost_usd`` reads: each
     record's ``Model.cost`` at that registry's prices with its own logged token counts, ``None``
     when any record of the group has a ``model`` the registry lacks, those records counted and their
-    models named, never priced at zero. A ``registry`` that is not a ``Registry`` raises ``TypeError``
-    before any record is read.
+    models named, never priced at zero. From v1.930 a ``model`` that cannot be a dict key, a JSON array
+    or object, is one the registry lacks, named by ``str``. A ``registry`` that is not a ``Registry``
+    raises ``TypeError`` before any record is read.
 
     With ``rate_limited=True`` (DESIGN 8.3, v1.815) each row gains ``rate_limited_calls``, right before
     the three ``registry`` keys, the group's throttle records whose ``throttle_event`` is ``"refused"``
@@ -603,12 +613,13 @@ def _add_side_cost_keys(records: List[dict], groups: Dict[str, dict], group_of, 
 
 def _add_current_price_keys(records: List[dict], groups: Dict[str, dict], group_of,
                             registry: Registry) -> None:
-    """Add the three v1.729 keys to each row of ``groups`` (DESIGN 8.3)."""
+    """Add the three v1.729 keys to each row of ``groups``; a ``model`` that cannot be a dict key is one the registry
+    lacks, tested before any lookup, as ``_key`` reads a ``call_id`` (DESIGN 8.3 v1.930)."""
     costs: Dict[str, List[float]] = {group: [] for group in groups}
     unpriced: Dict[str, List[str]] = {group: [] for group in groups}
     for rec in records:
         group, model_id = group_of(rec), rec.get("model")
-        if model_id not in registry:
+        if not _can_be_key(model_id) or model_id not in registry:   # v1.930: never look up a JSON array or object
             unpriced[group].append(str(model_id))
             continue
         try:
