@@ -11,6 +11,10 @@ clause DESIGN 8.2 or 8.1 states, as v1.895 did, 37 and 77 bytes fewer (SWAPS_V1_
 section is 29,981 bytes, 19 of room, and DESIGN 5.2's one room sentence is restated in place. The README less v1.927's
 words is v1.926's byte for byte (without_v1_927), and every README transcript keeps its bytes. A docs slice: no
 package module changes.
+
+From v1.928 (row DOC99, review iter-865 should-fix 1) the clause names the option with its argument, `--current-prices
+REGISTRY` (tests/test_readme_current_prices_v1_928.py), so these tests read v1.927's README, the README less v1.928's
+words (without_v1_928), and the room sentence and the 5.2 neighbours are v1.928's.
 """
 
 import hashlib
@@ -23,6 +27,7 @@ from test_readme_trim import (CONSISTENCY_LEAD, DEPTH_LEAD, FORMAT_LEAD, FORMAT_
                               KEEP_V1_926, KEEP_V1_927, MONITOR_LEAD, PAIR_LEAD, PAIR_V1_926, PAIR_V1_927,
                               README_SHA256_V1_921, README_SHA256_V1_926, SIDES_CLAUSE_V1_927, SWAPS_V1_927,
                               without_v1_922, without_v1_927)
+from test_readme_trim import GROWN_V1_928, without_v1_928  # v1.928 (row DOC99)
 from test_report_deadline_cut import cli
 from test_report_sides import SIDE_KEYS
 from test_report_sides_cli import COST_KEYS, pair_file, registry_file, table
@@ -52,7 +57,8 @@ NO_DASH = ("\u2013", "\u2014")
 
 
 def _readme():
-    return README.read_text(encoding="utf-8")
+    # from v1.928 (row DOC99): v1.927's README, the clause's option without its argument
+    return without_v1_928(README.read_text(encoding="utf-8"))
 
 
 def _design():
@@ -121,6 +127,9 @@ def test_the_command_and_the_option_are_the_parser_s():
     [sub] = [a for a in parser._actions if a.__class__.__name__ == "_SubParsersAction"]
     options = {o for a in sub.choices["report"]._actions for o in a.option_strings}
     assert {"--log", "--sides", "--current-prices"} <= options
+    # from v1.928 (row DOC99, review iter-865 should-fix 1): the option takes one argument, shown as REGISTRY
+    [prices] = [a for a in sub.choices["report"]._actions if "--current-prices" in a.option_strings]
+    assert (prices.metavar, prices.nargs) == ("REGISTRY", None)
 
 
 def test_the_command_adds_columns_summing_the_four(tmp_path):
@@ -196,7 +205,8 @@ def test_design_5_2_states_v1_927_after_v1_909_and_restates_the_room():
     [at] = [i for i, line in enumerate(lines) if line.startswith("- v1.927 README pair side sums (row DEL1ic, part "
                                                                   "DEL1ic2; ")]
     assert lines[at - 1].startswith("- v1.909 README procedure time left (row DOC89; ")
-    assert lines[at + 1].startswith("- v1.668 self-consistency minimum (row JUDGE2b, ")
+    assert lines[at + 1].startswith("- v1.928 README current prices argument (row DOC99, ")  # from v1.928
+    assert lines[at + 2].startswith("- v1.668 self-consistency minimum (row JUDGE2b, ")
     five2 = design.split("\n### 5.2 ", 1)[1].split("\n### 5.3 ", 1)[0]
     bullet = lines[at]
     assert five2.count(bullet) == 1
@@ -226,24 +236,29 @@ def test_design_5_2_states_v1_927_after_v1_909_and_restates_the_room():
         assert bullet.count(phrase) == 1, phrase
     assert 600 + 125 == PAIR_BYTES_V1_927 and 29_970 + 125 - 37 - 77 == SECTION_V1_927
     assert design.count("Room, as of v1.") == 1
-    assert design.count(f"Room, as of v1.927: `## Running it in production` is {SECTION_V1_927:,} of its "
-                        f"{PRODUCTION_CAP:,}-byte cap (v1.629), {ROOM_V1_927:,} bytes of room, which the README words "
-                        "of later rows share.") == 1
+    # from v1.928 (row DOC99) the one room sentence is v1.928's (tests/test_readme_current_prices_v1_928.py)
+    assert "Room, as of v1.927: " not in design
+    assert design.count(f"Room, as of v1.928: `## Running it in production` is {SECTION_V1_927 + GROWN_V1_928:,} of "
+                        f"its {PRODUCTION_CAP:,}-byte cap (v1.629), {ROOM_V1_927 - GROWN_V1_928:,} bytes of room, which "
+                        "the README words of later rows share.") == 1
 
 
 def test_design_10_v1_926_points_to_v1_927():
     design = _design()
     [bullet] = [line for line in design.split("\n")
                 if line.startswith("  - v1.926 `report --log PATH --sides` (row DEL1ic, part DEL1ic1, ")]
+    # `had` and `at v1.926` from v1.928 (row DOC99, review iter-865 nit 2)
     assert bullet.endswith(" Not in this version: README naming the option (row DEL1ic, part DEL1ic2), since "
-                           "`## Running it in production` has 30 bytes left under its 30,000-byte cap (from v1.927 "
-                           "the section's pair paragraph names it, 5.2 v1.927; pointer added at v1.927, row "
-                           "DEL1ic2).")
+                           "`## Running it in production` had 30 bytes left under its 30,000-byte cap at v1.926 (from "
+                           "v1.927 the section's pair paragraph names it, 5.2 v1.927; pointer added at v1.927, row "
+                           "DEL1ic2; `had` and `at v1.926` from v1.928, row DOC99).")
 
 
-def test_the_changelog_ends_with_v1_927_and_the_status_line_leads_with_it():
+def test_the_changelog_holds_v1_927_and_its_clause_comes_second_in_the_status_line():
+    # named test_the_changelog_ends_with_v1_927_and_the_status_line_leads_with_it until v1.928 (row DOC99), whose
+    # line follows it and whose clause leads
     changelog = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")
-    last = changelog[-1]
+    last = changelog[-2]
     assert last.startswith("- v1.927 (2026-12-12): docs and tests (5.2, 10, row DEL1i, part DEL1ic2). README's pair "
                            "paragraph in `## Running it in production` names `model-routing report --log PATH "
                            "--sides`, ")
@@ -254,12 +269,15 @@ def test_the_changelog_ends_with_v1_927_and_the_status_line_leads_with_it():
     assert last.endswith(" No package module, README transcript or evidence file changes.")
     assert "bytes" not in last and last.isascii() and _bytes(last) <= 600 and not any(d in last for d in NO_DASH)
     assert sum(line.startswith("- v1.927 ") for line in changelog) == 1
-    assert changelog[-2].startswith("- v1.926 (2026-12-12): ")
+    assert changelog[-3].startswith("- v1.926 (2026-12-12): ")
     status = _design().split("\n")[2]
-    assert status.startswith("Status: v1.927, 2026-12-12 (v1.927, docs and tests: README's pair paragraph names "
-                             "`model-routing report --log PATH --sides` and the side costs it adds with "
-                             "`--current-prices` (row DEL1ic2); v1.926, spec, code and tests: ")
-    # v1.927's clause pushed v1.922's (row ENSEMBLE4c) off, so v1.923's ends the line
+    assert status.startswith("Status: v1.928, 2026-12-12 (v1.928, ")  # from v1.928 (row DOC99)
+    assert status.count("(row DOC99); v1.927, docs and tests: README's pair paragraph names `model-routing report "
+                        "--log PATH --sides` and the side costs it adds with `--current-prices` (row DEL1ic2); v1.926, "
+                        "spec, code and tests: ") == 1
+    # v1.927's clause pushed v1.922's (row ENSEMBLE4c) off, and v1.928's v1.923's (row DEL1ia), so v1.924's ends the
+    # line
     assert "; v1.922, " not in status and "(row ENSEMBLE4c)" not in status
-    assert status.endswith(" (row DEL1ia); earlier versions are in CHANGELOG.md)")
+    assert "; v1.923, " not in status and "(row DEL1ia)" not in status
+    assert status.endswith(" (row DOC97); earlier versions are in CHANGELOG.md)")
     assert status.count("; v1.") == 4 and status.isascii()

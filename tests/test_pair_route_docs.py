@@ -43,7 +43,7 @@ PARAGRAPH = (
     "each side priced from a results row's `root_input_tokens`, `root_output_tokens`, "
     "`leaf_input_tokens` and `leaf_output_tokens`, and `Executor.call_pair` runs the harness on the pair, "
     "held and settled on your budgets; `model-routing report --log PATH --sides` adds columns summing the four and, "
-    "with `--current-prices`, each side's cost (`DESIGN.md` 4.3, 5.2, 7, 8.3 and 10). "  # from v1.927 (row DEL1ic2)
+    "with `--current-prices REGISTRY`, each side's cost (`DESIGN.md` 4.3, 5.2, 7, 8.3 and 10). "  # from v1.927 (row DEL1ic2), REGISTRY from v1.928 (row DOC99)
     f"For Harvey [the orchestrator gets the strong model]({ANCHOR}).")
 STRONG, CHEAP, LEAF = "r/strong", "r/cheap", "l/cheap"
 PRICES = {STRONG: (10.0, 30.0), CHEAP: (0.2, 0.6), LEAF: (0.1, 0.3)}  # USD per million input and output tokens

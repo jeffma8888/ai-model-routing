@@ -17,7 +17,7 @@ import re
 from pathlib import Path
 
 from test_readme_production import PRODUCTION, PRODUCTION_CAP, link_problems, paragraphs, size
-from test_readme_trim import GROWN_V1_898, GROWN_V1_902, GROWN_V1_907, GROWN_V1_909, GROWN_V1_927  # v1.898 (row DOC82)
+from test_readme_trim import GROWN_V1_898, GROWN_V1_902, GROWN_V1_907, GROWN_V1_909, GROWN_V1_927, GROWN_V1_928  # v1.898 (row DOC82)
 from test_readme_trim import (DRIFT_LEAD, GROWN_V1_869, PIN_LEAD, README_SHA256_V1_868, RECORDS_LEAD, SHADOW_LEAD,
                               SWAPS_V1_869, VAR_LEAD, without_v1_869)
 from test_readme_trim import ADDED_V1_870, without_v1_870  # v1.870 (row DOC73)
@@ -186,7 +186,8 @@ def test_design_5_2_states_v1_869_after_v1_853_and_its_one_room_sentence():
     assert lines[at + 12].startswith("- v1.907 README later-call deadline (row DOC84; ")  # from v1.907
     assert lines[at + 13].startswith("- v1.909 README procedure time left (row DOC89; ")  # from v1.909
     assert lines[at + 14].startswith("- v1.927 README pair side sums (row DEL1ic, part DEL1ic2; ")  # from v1.927
-    assert lines[at + 15].startswith("- v1.668 self-consistency minimum (row JUDGE2b, ")
+    assert lines[at + 15].startswith("- v1.928 README current prices argument (row DOC99, ")  # from v1.928
+    assert lines[at + 16].startswith("- v1.668 self-consistency minimum (row JUDGE2b, ")
     assert mine.startswith("- v1.869 README room (row DOC72, review iter-777 must-fix 1 and should-fix 1 to 3; 4.1, "
                            "4.7, 5.2, 6, 7, 8.3 and 10): for room, five paragraphs ")
     for words in (f"{-GROWN_V1_869:,} bytes in all", "`DROPPED_V1_869` pins each dropped clause",
@@ -209,7 +210,7 @@ def test_the_changelog_holds_v1_869_and_its_clause_left_the_status_line():
     # 1): v1.870 (row DOC73), v1.871 (row HEALTH2) and v1.872 (row DOC76) each put a line after its line and a clause
     # before its clause
     changelog = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")
-    last = changelog[-59]  # from v1.870 (row DOC73) to v1.874 (row T126), whose lines follow it
+    last = changelog[-60]  # from v1.870 (row DOC73) to v1.874 (row T126), whose lines follow it
     assert last.startswith("- v1.869 (2026-12-08): docs and tests (5.2, row DOC72). For room, five paragraphs of "
                            "README's `## Running it in production` drop clauses that DESIGN 4.7, 5.2, 6, 7, 8.3 and 10 "
                            "state")
@@ -220,9 +221,9 @@ def test_the_changelog_holds_v1_869_and_its_clause_left_the_status_line():
     # at v1.874 (row T126) v1.874's clause led, then v1.873's (row BUDGET7a), v1.872's (row DOC76), v1.871's (row
     # HEALTH2) and v1.870's (row DOC73), which ended the line, so v1.869's was gone; the newest version leads and
     # the oldest clause kept ends it (v1.891's at v1.895, row T134)
-    assert status.startswith("Status: v1.927, 2026-12-12 (v1.927, ")
+    assert status.startswith("Status: v1.928, 2026-12-12 (v1.928, ")
     assert "; v1.869, " not in status and "(row DOC72)" not in status
-    assert status.endswith("none (row DEL1ia); earlier versions are in CHANGELOG.md)")
+    assert status.endswith("too (row DOC97); earlier versions are in CHANGELOG.md)")
     assert status.count("; v1.") == 4 and status.isascii()
 
 
@@ -250,18 +251,19 @@ def test_the_one_room_sentence_holds_the_current_section_and_room():
     # it drops for room (GROWN_V1_907); from v1.909 (row DOC89) v1.909's, moved by its sentence naming a
     # procedure's `fn` reading the time left and the sliced-call clause it drops for room (GROWN_V1_909); from
     # v1.927 (row DEL1ic, part DEL1ic2) v1.927's, moved by its pair-paragraph clause on `report --sides` and the two
-    # clauses it drops for room (GROWN_V1_927)
+    # clauses it drops for room (GROWN_V1_927); from v1.928 (row DOC99) v1.928's, moved by that clause naming
+    # `--current-prices REGISTRY` (GROWN_V1_928)
     assert (int(version), int(section.replace(",", "")), int(room.replace(",", ""))) == (
-        927, SECTION_V1_869 + ADDED_V1_870 + ADDED_V1_872 + ADDED_V1_875 + ADDED_V1_885 + GROWN_V1_886 + GROWN_V1_887 + GROWN_V1_888 + GROWN_V1_898 + GROWN_V1_902 + GROWN_V1_907 + GROWN_V1_909 + GROWN_V1_927,
-        ROOM_V1_869 - ADDED_V1_870 - ADDED_V1_872 - ADDED_V1_875 - ADDED_V1_885 - GROWN_V1_886 - GROWN_V1_887 - GROWN_V1_888 - GROWN_V1_898 - GROWN_V1_902 - GROWN_V1_907 - GROWN_V1_909 - GROWN_V1_927)
+        928, SECTION_V1_869 + ADDED_V1_870 + ADDED_V1_872 + ADDED_V1_875 + ADDED_V1_885 + GROWN_V1_886 + GROWN_V1_887 + GROWN_V1_888 + GROWN_V1_898 + GROWN_V1_902 + GROWN_V1_907 + GROWN_V1_909 + GROWN_V1_927 + GROWN_V1_928,
+        ROOM_V1_869 - ADDED_V1_870 - ADDED_V1_872 - ADDED_V1_875 - ADDED_V1_885 - GROWN_V1_886 - GROWN_V1_887 - GROWN_V1_888 - GROWN_V1_898 - GROWN_V1_902 - GROWN_V1_907 - GROWN_V1_909 - GROWN_V1_927 - GROWN_V1_928)
 
 
 def test_the_room_sentence_check_fails_on_a_stale_figure():
     design = DESIGN.read_text(encoding="utf-8")
     # from v1.870 (row DOC73), v1.872 (row DOC76), v1.875 (row BUDGET7b) and v1.885 (row DOC77)
-    now = SECTION_V1_869 + ADDED_V1_870 + ADDED_V1_872 + ADDED_V1_875 + ADDED_V1_885 + GROWN_V1_886 + GROWN_V1_887 + GROWN_V1_888 + GROWN_V1_898 + GROWN_V1_902 + GROWN_V1_907 + GROWN_V1_909 + GROWN_V1_927
+    now = SECTION_V1_869 + ADDED_V1_870 + ADDED_V1_872 + ADDED_V1_875 + ADDED_V1_885 + GROWN_V1_886 + GROWN_V1_887 + GROWN_V1_888 + GROWN_V1_898 + GROWN_V1_902 + GROWN_V1_907 + GROWN_V1_909 + GROWN_V1_927 + GROWN_V1_928
     stale = design.replace(f"is {now:,} of its", f"is {now - 1:,} of its", 1)
     assert stale != design
     [(_, section, _, _)] = ROOM_SENTENCE.findall(stale)
     assert int(section.replace(",", "")) != size(_readme(), PRODUCTION)
-    assert ROOM_SENTENCE.findall(design.replace("Room, as of v1.927: ", "Room: ", 1)) == []
+    assert ROOM_SENTENCE.findall(design.replace("Room, as of v1.928: ", "Room: ", 1)) == []

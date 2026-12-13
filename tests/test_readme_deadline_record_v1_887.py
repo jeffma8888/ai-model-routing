@@ -164,7 +164,8 @@ def test_design_5_2_states_v1_887_after_v1_886():
     assert lines[at + 6].startswith("- v1.907 README later-call deadline (row DOC84; ")  # from v1.907
     assert lines[at + 7].startswith("- v1.909 README procedure time left (row DOC89; ")  # from v1.909
     assert lines[at + 8].startswith("- v1.927 README pair side sums (row DEL1ic, part DEL1ic2; ")  # from v1.927
-    assert lines[at + 9].startswith("- v1.668 self-consistency minimum (row JUDGE2b, ")
+    assert lines[at + 9].startswith("- v1.928 README current prices argument (row DOC99, ")  # from v1.928
+    assert lines[at + 10].startswith("- v1.668 self-consistency minimum (row JUDGE2b, ")
     assert mine.startswith("- v1.887 README deadline record under a monitor (row T130, review iter-801 should-fix 1; "
                            "7 v1.878): in the sentence v1.886 ends the paragraph on the health rule with, `it logs a "
                            "deadline record and gives a provider` becomes `a monitor gets a deadline record and a "
@@ -188,7 +189,7 @@ def test_design_5_2_states_v1_887_after_v1_886():
     # from v1.888 (row T131) the one room sentence is restated as of v1.888 (tests/test_readme_deadline_runs_on_v1_888.py)
     assert design.count("Room, as of v1.887: ") == 0
     [b869] = [line for line in lines if line.startswith("- v1.869 ")]
-    assert b869.count("Room, as of v1.927: ") == 1
+    assert b869.count("Room, as of v1.928: ") == 1
 
 
 def test_the_changelog_holds_v1_887_before_v1_888_and_its_clause_left_the_status_line():
@@ -203,12 +204,12 @@ def test_the_changelog_holds_v1_887_before_v1_888_and_its_clause_left_the_status
     # named test_the_changelog_ends_with_v1_887_and_the_status_line_leads_with_it until v1.888 (row T131), whose
     # line follows it and whose clause leads
     changelog = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")
-    last = changelog[-41]  # from v1.892 (row DEADLINE2)
-    assert changelog[-40].startswith("- v1.888 (2026-12-09): ")
-    assert changelog[-39].startswith("- v1.889 (2026-12-09): ")  # from v1.889 (row DOC79)
-    assert changelog[-38].startswith("- v1.890 (2026-12-10): ")  # from v1.890 (row T133)
-    assert changelog[-37].startswith("- v1.891 (2026-12-10): ")  # from v1.891 (row T134)
-    assert changelog[-36].startswith("- v1.892 (2026-12-10): ")  # from v1.892 (row DEADLINE2)
+    last = changelog[-42]  # from v1.892 (row DEADLINE2)
+    assert changelog[-41].startswith("- v1.888 (2026-12-09): ")
+    assert changelog[-40].startswith("- v1.889 (2026-12-09): ")  # from v1.889 (row DOC79)
+    assert changelog[-39].startswith("- v1.890 (2026-12-10): ")  # from v1.890 (row T133)
+    assert changelog[-38].startswith("- v1.891 (2026-12-10): ")  # from v1.891 (row T134)
+    assert changelog[-37].startswith("- v1.892 (2026-12-10): ")  # from v1.892 (row DEADLINE2)
     assert last.startswith("- v1.887 (2026-12-09): docs and tests (5.2, row T130, review iter-801 should-fix 1). "
                            "README's sentence on `.call`'s whole-call `deadline_s` says a monitor gets the deadline "
                            "record, which only a cut call under a monitor writes, where v1.886 said the call logs one")
@@ -216,11 +217,11 @@ def test_the_changelog_holds_v1_887_before_v1_888_and_its_clause_left_the_status
     assert last.endswith("; no package module, README transcript or evidence file changes.")
     assert "bytes" not in last and last.isascii() and len(last.encode("utf-8")) <= 600
     assert sum(line.startswith("- v1.887 ") for line in changelog) == 1
-    assert changelog[-42].startswith("- v1.886 (2026-12-09): ")
+    assert changelog[-43].startswith("- v1.886 (2026-12-09): ")
     status = DESIGN.read_text(encoding="utf-8").split("\n")[2]
     # v1.892 (row DEADLINE2) pushed this one off; the newest version leads, and the oldest clause kept ends it
     # (v1.891's at v1.895, row T134), which the end pin below names
-    assert status.startswith("Status: v1.927, 2026-12-12 (v1.927, ")
+    assert status.startswith("Status: v1.928, 2026-12-12 (v1.928, ")
     assert "; v1.887, " not in status and "(row T130)" not in status
     assert status.count("; v1.") == 4 and status.isascii()
-    assert status.endswith("`pair_results` need none (row DEL1ia); earlier versions are in CHANGELOG.md)")
+    assert status.endswith("sides=True)` sums too (row DOC97); earlier versions are in CHANGELOG.md)")

@@ -309,15 +309,15 @@ def test_the_changelog_holds_v1_926_and_its_clause_comes_second_in_the_status_li
     # named test_the_changelog_ends_with_v1_926_and_the_status_line_leads_with_it until v1.927 (row DEL1ic2), whose
     # line follows it and whose clause leads
     changelog = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")
-    last = changelog[-2]
+    last = changelog[-3]
     assert last.startswith("- v1.926 (2026-12-12): spec, code and tests (8.3, 10, row DEL1i, part DEL1ic1). "
                            "`model-routing report --sides` passes `sides=True` to `report`")
     assert last.endswith("Without it every output keeps its bytes, and so does every README transcript.")
     assert last.isascii() and len(last.encode("utf-8")) <= 600 and not any(d in last for d in NO_DASH)
     assert sum(line.startswith("- v1.926 ") for line in changelog) == 1
-    assert changelog[-3].startswith("- v1.925 (2026-12-12): ")
+    assert changelog[-4].startswith("- v1.925 (2026-12-12): ")
     status = DESIGN.read_text(encoding="utf-8").split("\n")[2]
-    assert status.startswith("Status: v1.927, 2026-12-12 (v1.927, ")  # from v1.927 (row DEL1ic2)
+    assert status.startswith("Status: v1.928, 2026-12-12 (v1.928, ")  # from v1.927 (row DEL1ic2)
     assert status.count("(row DEL1ic2); v1.926, spec, code and tests: `model-routing report --sides` prints each "
                         "row's root and leaf token sums, and with `--current-prices` each side's cost (row "
                         "DEL1ic1); v1.925, ") == 1
@@ -326,4 +326,4 @@ def test_the_changelog_holds_v1_926_and_its_clause_comes_second_in_the_status_li
     assert "; v1.922, " not in status
     assert "; v1.921, " not in status and "(row ENSEMBLE4b)" not in status
     assert status.count("; v1.") == 4 and status.isascii()
-    assert status.endswith("(row DEL1ia); earlier versions are in CHANGELOG.md)")
+    assert status.endswith("(row DOC97); earlier versions are in CHANGELOG.md)")
