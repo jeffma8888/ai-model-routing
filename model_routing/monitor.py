@@ -424,6 +424,8 @@ def report(records: Iterable[dict], by: str = "model",
     ``int`` that is not a ``bool``, at least 0 (the two token counts), or a finite number that is not a ``bool``, at
     least 0 (the other three), or ``ValueError`` names the first record that holds another value by its place in
     ``records`` from 0, every record counted, its ``call_id``, the key and the value. A key it lacks reads as 0.
+    From v1.935 (DESIGN 8.3, row REC4) an ``int`` too large for a float is no finite number, so such a cost or
+    latency is refused too, where it raised ``OverflowError``.
     """
     if not isinstance(shadow, bool):
         raise ValueError(f"shadow must be True or False, got {shadow!r}")
@@ -560,7 +562,8 @@ def report(records: Iterable[dict], by: str = "model",
 def _check_summed(place: int, rec: Mapping) -> None:
     """Refuse a value of a key ``report`` sums that the executor never writes (DESIGN 8.3 v1.934, row REC1): each of
     ``_SUMMED`` the record holds, in 8.1's order, is an ``int`` that is not a ``bool``, at least 0, for a token count,
-    and a finite ``int`` or ``float`` that is not a ``bool``, at least 0, for a cost or a latency (``_finite_cost``)."""
+    and a finite ``int`` or ``float`` that is not a ``bool``, at least 0, for a cost or a latency (``_finite_cost``);
+    from v1.935 (row REC4) an ``int`` too large for a float is no finite number, refused by the same message."""
     for key, count in _SUMMED:
         if key not in rec:
             continue
@@ -568,7 +571,13 @@ def _check_summed(place: int, rec: Mapping) -> None:
         if count and (not isinstance(value, int) or isinstance(value, bool) or value < 0):
             raise ValueError(f"record {place} (call_id {rec.get('call_id')!r}): {key} must be an int >= 0, "
                              f"got {value!r}")
-        if not count and not _finite_cost(value):
+        if count:
+            continue
+        try:
+            finite = _finite_cost(value)
+        except OverflowError:   # an int too large for a float (DESIGN 8.3 v1.935, review iter-873 should-fix 1)
+            finite = False
+        if not finite:
             raise ValueError(f"record {place} (call_id {rec.get('call_id')!r}): {key} must be a finite number >= 0, "
                              f"got {value!r}")
 
@@ -772,7 +781,8 @@ def opportunities(records: Iterable[dict], *, audits: Optional[Mapping[str, bool
     task of the log that ``router.tasks`` lacks raises ``ValueError`` naming it.
 
     From v1.934 each routed record is checked as ``report`` checks it (DESIGN 8.3 v1.934), named by its place in
-    ``records``, before any ``ts`` is read.
+    ``records``, before any ``ts`` is read. From v1.935 that check refuses an ``int`` too large for a float too
+    (DESIGN 8.3 v1.935).
     """
     if target_cost_per_call is not None:
         value = None
@@ -800,6 +810,8 @@ def opportunities(records: Iterable[dict], *, audits: Optional[Mapping[str, bool
             raise ValueError(f"call_id {rec.get('call_id')!r}: ts {rec.get('ts')!r} is no ISO 8601 "
                              "timestamp, so its task's days cannot be counted") from None
         dates.setdefault(str(rec.get("task")), []).append(day)
+    # each routed record passed v1.934's check above, so report's own check of them cannot raise (DESIGN 8.3
+    # v1.935, review iter-873 nit 2)
     groups = report(routed, by="task", audits=audits)
     if router is not None:
         unknown = sorted(group["group"] for group in groups if group["group"] not in router.tasks)
