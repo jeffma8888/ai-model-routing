@@ -112,9 +112,15 @@ def _item():
 def test_design_10_v1_939_says_the_prefix_holds_by_construction():
     item = _item()
     for words in (
+            # restated at v1.944 (row REC18, review iter-882 should-fix 1), with the reason
             "with every option `report` and `--opportunities` take, `--json` too, by construction: one `try` wraps "
-            "the CLI's one `report` call, whatever its options, and another its one `opportunities` call, and the "
-            "tests run ten option sets (pointer added at v1.942, row REC12).",
+            "the CLI's first `report` call, the one given its options, and `report` checks every attempt record in "
+            "its first loop, before it builds a row (8.3 v1.934), so that call refuses first; the text path's two "
+            "later calls, v1.815's `rate_limited=True` and v1.894's `deadline_cut=True`, run outside it on the same "
+            "records, at the same places, by the same check, so they refuse none; another `try` wraps the "
+            "`opportunities` call on the logs' records, the CLI's earlier call on no records checking "
+            "`--target-cost-per-call` alone; and the tests run ten option sets (pointer added at v1.942, row REC12; "
+            "restated at v1.944, row REC18, where it named one `report` call and one `opportunities` call).",
             "The option sets are none, `--json`, `--shadow`, `--by task`, `--cache`, `--anomalies`, `--sides`, "
             "`--current-prices` with the packaged registry, `--opportunities` and `--opportunities --json`, the four "
             "after `--by task` from v1.942."):
@@ -133,10 +139,11 @@ def test_design_10_v1_939_names_the_helpers_tests():
     assert item.count(
         "and, from v1.942 (row REC12, tests/test_report_record_place_helper.py), `_at_line`, the CLI's helper that "
         "puts the prefix on, called directly: it returns the very exception it is given for a message that does not "
-        "begin `record <place> (call_id `, one that holds those words later, and a place at or past the number of "
-        "places it is given, a branch no CLI run reaches, since both functions number the list the logs were read "
-        "into, and for a place in range a new `ValueError` whose message is that place's `<path>:<line number>: ` "
-        "and the old message.") == 1
+        "begin `record <place> (call_id `, those words later in the message among them, and for a place at or past "
+        "the number of places it is given, a branch no CLI run reaches, since both functions number the list the "
+        "logs were read into, and for a place in range a new `ValueError` whose message is that place's "
+        "`<path>:<line number>: ` and the old message (case list reworded at v1.944, where it named the words later "
+        "as a case of its own)") == 1  # from v1.944 (row REC18, review iter-882 nit 3)
     assert item.index("(row REC12, tests/test_report_record_place_helper.py)") < item.index("Not in this version: ")
     assert item.isascii() and not any(d in item for d in NO_DASH) and len(item.encode("utf-8")) <= 6_000
 
@@ -153,13 +160,13 @@ def test_the_changelog_holds_v1_942_and_its_clause_comes_second_in_the_status_li
     # named test_the_changelog_ends_with_v1_942_and_the_status_line_leads_with_it until v1.943 (row REC17),
     # whose line follows it and whose clause leads
     changelog = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")
-    assert changelog[-2] == V1_942_LINE
-    assert changelog[-3].startswith("- v1.941 (2026-12-13): ")
+    assert changelog[-3] == V1_942_LINE
+    assert changelog[-4].startswith("- v1.941 (2026-12-13): ")
     assert sum(line.startswith("- v1.942 ") for line in changelog) == 1
     assert V1_942_LINE.isascii() and not any(d in V1_942_LINE for d in NO_DASH)
     assert len(V1_942_LINE.encode("utf-8")) <= 600
     status = DESIGN.read_text(encoding="utf-8").split("\n")[2]
-    assert status.startswith("Status: v1.943, 2026-12-13 (v1.943, ")  # from v1.943 (row REC17)
+    assert status.startswith("Status: v1.944, 2026-12-13 (v1.944, ")  # from v1.943 (row REC17)
     assert status.count(
         "(row REC17); v1.942, docs and tests: 10 v1.939 says its prefix holds with any option by construction and "
         "that `--opportunities` passes by a shadow record `report` refuses, and the CLI helper that puts the prefix "
@@ -167,5 +174,5 @@ def test_the_changelog_holds_v1_942_and_its_clause_comes_second_in_the_status_li
     assert "; v1.938, " not in status and "(row REC2)" not in status  # from v1.943 (row REC17)
     assert "; v1.937, " not in status and "(row REC5)" not in status  # v1.942's clause pushed v1.937's off
     # the line's last clause is the one the endswith below names
-    assert status.endswith(" (row REC3); earlier versions are in CHANGELOG.md)")
+    assert status.endswith(" (row REC7); earlier versions are in CHANGELOG.md)")
     assert status.count("; v1.") == 4 and status.isascii()
