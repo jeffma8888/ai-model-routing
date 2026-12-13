@@ -19,6 +19,10 @@ from .tasks import Task
 PathLike = Union[str, Path]
 
 _GROUP_KEYS = ("model", "task", "flavor", "family")
+# DESIGN 8.3 v1.934 (row REC1): the keys `report` sums from an attempt record, in 8.1's order, each with whether it
+# is a token count (an int) or a cost or latency (a finite number)
+_SUMMED = (("latency_ms", False), ("input_tokens", True), ("output_tokens", True), ("cost_usd", False),
+           ("routing_cost_usd", False))
 NO_TAG = "(none)"
 
 # DESIGN 8.1 v1.658 (row LOG1): the record format, the tables of 8.1 as code. Each list holds, in the order a
@@ -414,6 +418,12 @@ def report(records: Iterable[dict], by: str = "model",
     finds a route entry's (7 v1.685); a ``model`` that is no ``str``, is a registry ID, or splits no way or more than
     one way has no sides to price, and both costs are ``None`` while any record of the group is such. No cache count
     is read, since a pair's are not per side.
+
+    From v1.934 (DESIGN 8.3, row REC1) each attempt record, routed or shadow, is checked before any row is built: of
+    ``latency_ms``, ``input_tokens``, ``output_tokens``, ``cost_usd`` and ``routing_cost_usd``, each it holds is an
+    ``int`` that is not a ``bool``, at least 0 (the two token counts), or a finite number that is not a ``bool``, at
+    least 0 (the other three), or ``ValueError`` names the first record that holds another value by its place in
+    ``records`` from 0, every record counted, its ``call_id``, the key and the value. A key it lacks reads as 0.
     """
     if not isinstance(shadow, bool):
         raise ValueError(f"shadow must be True or False, got {shadow!r}")
@@ -441,8 +451,9 @@ def report(records: Iterable[dict], by: str = "model",
     flagged: List[dict] = []
     refused: List[dict] = []
     cuts: List[dict] = []
-    for rec in records:  # DESIGN 8.3 v1.598, v1.687 and v1.692; v1.693 keeps the cache_miss records apart
+    for place, rec in enumerate(records):  # DESIGN 8.3 v1.598, v1.687, v1.692; v1.693 keeps cache_miss records apart
         if _logged_call(rec):
+            _check_summed(place, rec)  # v1.934: at its place among the records given, before any row is built
             kept.append(rec)
         elif anomalies and rec.get("anomaly") == "cache_miss":
             flagged.append(rec)
@@ -544,6 +555,22 @@ def report(records: Iterable[dict], by: str = "model",
         _add_current_price_keys(records, groups, group_of, registry)
     rows.sort(key=lambda r: (-r["cost_usd"], r["group"]))
     return rows
+
+
+def _check_summed(place: int, rec: Mapping) -> None:
+    """Refuse a value of a key ``report`` sums that the executor never writes (DESIGN 8.3 v1.934, row REC1): each of
+    ``_SUMMED`` the record holds, in 8.1's order, is an ``int`` that is not a ``bool``, at least 0, for a token count,
+    and a finite ``int`` or ``float`` that is not a ``bool``, at least 0, for a cost or a latency (``_finite_cost``)."""
+    for key, count in _SUMMED:
+        if key not in rec:
+            continue
+        value = rec[key]
+        if count and (not isinstance(value, int) or isinstance(value, bool) or value < 0):
+            raise ValueError(f"record {place} (call_id {rec.get('call_id')!r}): {key} must be an int >= 0, "
+                             f"got {value!r}")
+        if not count and not _finite_cost(value):
+            raise ValueError(f"record {place} (call_id {rec.get('call_id')!r}): {key} must be a finite number >= 0, "
+                             f"got {value!r}")
 
 
 def _add_deadline_cut_key(cuts: List[dict], groups: Dict[str, dict], group_of) -> None:
@@ -743,6 +770,9 @@ def opportunities(records: Iterable[dict], *, audits: Optional[Mapping[str, bool
     ``max(items_needed(rate, bar, confidence), min_samples)`` of the task, ``rate`` its audited
     calls' correct share, None without audits, with no audited call or when no count clears. A
     task of the log that ``router.tasks`` lacks raises ``ValueError`` naming it.
+
+    From v1.934 each routed record is checked as ``report`` checks it (DESIGN 8.3 v1.934), named by its place in
+    ``records``, before any ``ts`` is read.
     """
     if target_cost_per_call is not None:
         value = None
@@ -757,8 +787,11 @@ def opportunities(records: Iterable[dict], *, audits: Optional[Mapping[str, bool
         target_cost_per_call = value
     if router is not None and not isinstance(router, Router):   # DESIGN 8.3 v1.646
         raise ValueError(f"router must be None or a Router, got {type(router).__name__}")
-    routed = [rec for rec in records
-              if _logged_call(rec) and rec.get("shadow") is not True]
+    routed = []
+    for place, rec in enumerate(records):  # DESIGN 8.3 v1.934: report's check, at the places of the records given
+        if _logged_call(rec) and rec.get("shadow") is not True:
+            _check_summed(place, rec)
+            routed.append(rec)
     dates: Dict[str, List[object]] = {}
     for rec in routed:
         try:
