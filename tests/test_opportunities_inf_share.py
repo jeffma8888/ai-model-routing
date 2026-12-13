@@ -196,7 +196,7 @@ def test_the_changelog_holds_v1_940_and_its_clause_comes_second_in_the_status_li
     # named test_the_changelog_ends_with_v1_940_and_the_status_line_leads_with_it until v1.941 (row REC10),
     # whose line follows it and whose clause leads
     changelog = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")
-    last = changelog[-2]
+    last = changelog[-3]
     assert last == (
         "- v1.940 (2026-12-13): spec, code and tests (8.3, row REC7, v1.936's Not in this version). `opportunities` "
         "gives `spend_share` None in every row when its total over the tasks is `inf`, as at a total of 0, where a "
@@ -206,14 +206,14 @@ def test_the_changelog_holds_v1_940_and_its_clause_comes_second_in_the_status_li
     assert "bytes" not in last and last.isascii() and len(last.encode("utf-8")) <= 600
     assert not any(d in last for d in NO_DASH)
     assert sum(line.startswith("- v1.940 ") for line in changelog) == 1
-    assert changelog[-3].startswith("- v1.939 (2026-12-13): ")
+    assert changelog[-4].startswith("- v1.939 (2026-12-13): ")
     status = DESIGN.read_text(encoding="utf-8").split("\n")[2]
-    assert status.startswith("Status: v1.941, 2026-12-13 (v1.941, ")  # from v1.941 (row REC10)
+    assert status.startswith("Status: v1.942, 2026-12-13 (v1.942, ")  # from v1.941 (row REC10)
     assert status.count(
         "(row REC10); v1.940, spec, code and tests: `opportunities` gives `spend_share` None in every row when "
         "its total over the tasks is `inf`, where it gave NaN or 0.0 (row REC7); v1.939, spec, code and tests: ") == 1
     assert "; v1.936, " not in status and "(row REC6)" not in status  # from v1.941 (row REC10)
     # v1.940's clause pushed v1.935's (row REC4) off; the line's last clause is the one the endswith below names
     assert "; v1.935, " not in status and "(row REC4)" not in status
-    assert status.endswith(" (row REC5); earlier versions are in CHANGELOG.md)")
+    assert status.endswith(" (row REC2); earlier versions are in CHANGELOG.md)")
     assert status.count("; v1.") == 4 and status.isascii()

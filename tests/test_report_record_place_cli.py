@@ -5,6 +5,8 @@ Through v1.938, when `report` or `opportunities` refused an attempt record of th
 of every `--log` from 0 in the order given. From v1.939 the line names the record's `<path>:<line number>` first,
 as `load_records` names a bad line, and keeps v1.934's message after it byte for byte. Committed ahead of the code
 (v1.939 red commit): every test below that expects the prefix, or reads the helper or a docstring, fails on v1.938.
+From v1.942 (row REC12) the two place tests run ten option sets, where they ran six, and the helper's branches are
+tested directly in tests/test_report_record_place_helper.py.
 """
 
 import contextlib
@@ -19,6 +21,7 @@ from model_routing import cli, monitor
 from model_routing.cli import main
 
 ROOT = Path(__file__).resolve().parents[1]
+REGISTRY = ROOT / "model_routing" / "data" / "models.json"  # the packaged registry, for --current-prices
 DESIGN = ROOT / "DESIGN.md"
 CHANGELOG = ROOT / "CHANGELOG.md"
 NO_DASH = ("\u2013", "\u2014")
@@ -77,12 +80,18 @@ def message(place, call_id, key, value):
 
 CASES = [(key, text, value) for key in KEYS for text, value in REFUSED] + [
     (key, BIG, 10 ** 309) for key in KEYS if key not in COUNTS]
-OPTIONS = [[], ["--json"], ["--shadow"], ["--by", "task"], ["--opportunities"], ["--opportunities", "--json"]]
+# from v1.942 (row REC12, review iter-878 nit 1) --cache, --anomalies, --sides and --current-prices too
+OPTIONS = [[], ["--json"], ["--shadow"], ["--by", "task"], ["--cache"], ["--anomalies"], ["--sides"],
+           ["--current-prices", str(REGISTRY)], ["--opportunities"], ["--opportunities", "--json"]]
+
+
+def option_id(options):
+    return " ".join("REGISTRY" if option == str(REGISTRY) else option for option in options)
 
 
 # --- the record's file and line -----------------------------------------------------------------------------------
 
-@pytest.mark.parametrize("options", OPTIONS, ids=" ".join)
+@pytest.mark.parametrize("options", OPTIONS, ids=option_id)
 @pytest.mark.parametrize("key,text,value", CASES, ids=lambda v: v if isinstance(v, str) and len(v) < 12 else None)
 def test_a_record_refused_in_the_second_log_is_named_by_its_file_and_line(tmp_path, key, text, value, options):
     a, b = two_logs(tmp_path, key, text)
@@ -92,7 +101,7 @@ def test_a_record_refused_in_the_second_log_is_named_by_its_file_and_line(tmp_pa
     assert err == f"error: {b}:3: {message(3, 'c3', key, value)}\n"
 
 
-@pytest.mark.parametrize("options", OPTIONS, ids=" ".join)
+@pytest.mark.parametrize("options", OPTIONS, ids=option_id)
 @pytest.mark.parametrize("key", KEYS)
 def test_a_record_refused_in_the_first_log_is_named_by_its_file_and_line(tmp_path, key, options):
     a, b = two_logs(tmp_path, key, '"12"', first=True)
@@ -207,21 +216,21 @@ def test_the_changelog_holds_v1_939_and_its_clause_comes_second_in_the_status_li
     # named test_the_changelog_ends_with_v1_939_and_the_status_line_leads_with_it until v1.940 (row REC7), whose
     # line follows it and whose clause leads
     changelog = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")
-    last = changelog[-3]
+    last = changelog[-4]
     assert last.startswith("- v1.939 (2026-12-13): spec, code and tests (10, row REC3, the SCOUT iter 870 probe). ")
     assert "`<path>:<line number>:`, before v1.934's message" in last
     assert last.endswith("The exit code stays 2, a log with no such record prints as before, and so does every "
                          "README transcript.")
     assert last.isascii() and not any(d in last for d in NO_DASH) and len(last.encode("utf-8")) <= 600
     assert sum(line.startswith("- v1.939 ") for line in changelog) == 1
-    assert changelog[-4].startswith("- v1.938 (2026-12-13): ")
+    assert changelog[-5].startswith("- v1.938 (2026-12-13): ")
     status = DESIGN.read_text(encoding="utf-8").split("\n")[2]
-    assert status.startswith("Status: v1.941, 2026-12-13 (v1.941, ")  # from v1.940 (row REC7)
+    assert status.startswith("Status: v1.942, 2026-12-13 (v1.942, ")  # from v1.940 (row REC7)
     assert status.count(
         "(row REC7); v1.939, spec, code and tests: `model-routing report` names the log file and line of an "
         "attempt record `report` or `opportunities` refuses (row REC3); v1.938, spec, code and tests: ") == 1
     assert "; v1.935, " not in status and "(row REC4)" not in status  # from v1.940 (row REC7)
     # v1.939's clause pushed v1.934's (row REC1) off; the line's last clause is the one the endswith below names
     assert "; v1.934, " not in status and "(row REC1)" not in status
-    assert status.endswith(" (row REC5); earlier versions are in CHANGELOG.md)")
+    assert status.endswith(" (row REC2); earlier versions are in CHANGELOG.md)")
     assert status.count("; v1.") == 4 and status.isascii()

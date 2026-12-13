@@ -204,9 +204,11 @@ def test_v1_938_s_items_are_restated():
     assert "v1.598's filter keeps" not in eight3.split("\n- v1.938 ")[1].split("\n- v1.940 ")[0]
 
 
-def test_the_changelog_ends_with_v1_941_and_the_status_line_leads_with_it():
+def test_the_changelog_holds_v1_941_and_its_clause_comes_second_in_the_status_line():
+    # named test_the_changelog_ends_with_v1_941_and_the_status_line_leads_with_it until v1.942 (row REC12),
+    # whose line follows it and whose clause leads
     changelog = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")
-    last = changelog[-1]
+    last = changelog[-2]
     assert last == (
         "- v1.941 (2026-12-13): spec, code and tests (8.3, row REC10, review iter-877 should-fix 1 and nits 1 to 7). "
         "`budget_report` totals a window whose costs sum past the largest float as `inf`, where it raised a bare "
@@ -217,13 +219,15 @@ def test_the_changelog_ends_with_v1_941_and_the_status_line_leads_with_it():
     assert "bytes" not in last and last.isascii() and len(last.encode("utf-8")) <= 600
     assert not any(d in last for d in NO_DASH)
     assert sum(line.startswith("- v1.941 ") for line in changelog) == 1
-    assert changelog[-2].startswith("- v1.940 (2026-12-13): ")
+    assert changelog[-3].startswith("- v1.940 (2026-12-13): ")
     status = DESIGN.read_text(encoding="utf-8").split("\n")[2]
-    assert status.startswith(
-        "Status: v1.941, 2026-12-13 (v1.941, spec, code and tests: `budget_report` totals a window's costs past the "
-        "largest float as `inf` and states `budget_used_pct` past it, where it raised `OverflowError` or read `inf`, "
-        "and refuses a record that is no mapping by its place (row REC10); v1.940, spec, code and tests: ")
+    assert status.startswith("Status: v1.942, 2026-12-13 (v1.942, ")  # from v1.942 (row REC12)
+    assert status.count(
+        "(row REC12); v1.941, spec, code and tests: `budget_report` totals a window's costs past the largest "
+        "float as `inf` and states `budget_used_pct` past it, where it raised `OverflowError` or read `inf`, and "
+        "refuses a record that is no mapping by its place (row REC10); v1.940, spec, code and tests: ") == 1
+    assert "; v1.937, " not in status and "(row REC5)" not in status  # from v1.942 (row REC12)
     # v1.941's clause pushed v1.936's (row REC6) off; the line's last clause is the one the endswith below names
     assert "; v1.936, " not in status and "(row REC6)" not in status
-    assert status.endswith(" (row REC5); earlier versions are in CHANGELOG.md)")
+    assert status.endswith(" (row REC2); earlier versions are in CHANGELOG.md)")
     assert status.count("; v1.") == 4 and status.isascii()
