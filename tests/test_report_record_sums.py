@@ -56,17 +56,20 @@ def test_audits_total_inf_per_success(by):
     assert (row["cost_usd"], row["correct_calls"], row["cost_per_success_usd"]) == (math.inf, 2, math.inf)
 
 
-def test_opportunities_over_two_tasks_totals_inf():
+def test_opportunities_over_two_tasks_totals_inf_and_states_no_share():
+    # named test_opportunities_over_two_tasks_totals_inf until v1.940 (row REC7), whose spend_share is None
+    # where it was 0.0
     rows = opportunities(two_tasks())
-    assert [(r["task"], r["cost_usd"], r["spend_share"]) for r in rows] == [("t", 1e308, 0.0), ("u", 1e308, 0.0)]
+    assert [(r["task"], r["cost_usd"], r["spend_share"]) for r in rows] == [("t", 1e308, None), ("u", 1e308, None)]
     rows = opportunities(two_tasks(), audits={"c0": True, "c1": True})
-    assert [(r["spend_share"], r["cost_per_success_usd"]) for r in rows] == [(0.0, 1e308), (0.0, 1e308)]
+    assert [(r["spend_share"], r["cost_per_success_usd"]) for r in rows] == [(None, 1e308), (None, 1e308)]
 
 
-def test_one_task_whose_cost_is_inf_keeps_v1_935_s_nan_share():
-    # 8.3 v1.936's Not in this version item: row REC7 decides that share
+def test_one_task_whose_cost_is_inf_states_no_share():
+    # named test_one_task_whose_cost_is_inf_keeps_v1_935_s_nan_share until v1.940 (row REC7), which took 8.3
+    # v1.936's Not in this version item: that share is None, where it was NaN
     [row] = opportunities([attempt("c0", cost_usd=1e308), attempt("c1", cost_usd=1e308)])
-    assert row["cost_usd"] == math.inf and math.isnan(row["spend_share"])
+    assert row["cost_usd"] == math.inf and row["spend_share"] is None
 
 
 def test_prices_at_current_prices_total_inf(monkeypatch):
@@ -212,11 +215,13 @@ def test_v1_935_s_kept_and_tests_items_are_restated():
         "at v1.936, row REC6, review iter-874 nit 1);") == 1
 
 
-def test_the_changelog_holds_v1_936_and_its_clause_comes_second_in_the_status_line():
+def test_the_changelog_holds_v1_936_and_its_clause_ends_the_status_line():
+    # named test_the_changelog_holds_v1_936_and_its_clause_comes_second_in_the_status_line until v1.940 (row
+    # REC7), whose clause pushed v1.935's off
     # named test_the_changelog_ends_with_v1_936_and_the_status_line_leads_with_it until v1.937 (row REC5), whose
     # line follows it and whose clause leads
     changelog = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")
-    last = changelog[-4]
+    last = changelog[-5]
     assert last == (
         "- v1.936 (2026-12-13): spec, code and tests (8.3, row REC6, review iter-874 should-fix 1 and nits 1 and 2). "
         "A sum of costs past the largest float totals `inf` in each sum `report` and `opportunities` take, with "
@@ -226,15 +231,16 @@ def test_the_changelog_holds_v1_936_and_its_clause_comes_second_in_the_status_li
     assert "bytes" not in last and last.isascii() and len(last.encode("utf-8")) <= 600
     assert not any(d in last for d in NO_DASH)
     assert sum(line.startswith("- v1.936 ") for line in changelog) == 1
-    assert changelog[-5].startswith("- v1.935 (2026-12-13): ")
+    assert changelog[-6].startswith("- v1.935 (2026-12-13): ")
     status = DESIGN.read_text(encoding="utf-8").split("\n")[2]
-    assert status.startswith("Status: v1.939, 2026-12-13 (v1.939, ")  # from v1.937 (row REC5)
+    assert status.startswith("Status: v1.940, 2026-12-13 (v1.940, ")  # from v1.937 (row REC5)
     assert status.count(
         "(row REC5); v1.936, spec, code and tests: a sum of costs past the largest float totals `inf` with "
         "`audits` and in `opportunities`, and a token count too large for a float is refused by name where a "
-        "`registry` prices it (row REC6); v1.935, spec, code and tests: ") == 1
+        "`registry` prices it (row REC6); earlier versions are in CHANGELOG.md)") == 1  # from v1.940 (row REC7)
+    assert "; v1.935, " not in status and "(row REC4)" not in status  # from v1.940 (row REC7)
     assert "; v1.932, " not in status and "(row DOC102)" not in status  # from v1.937 (row REC5)
     # v1.936's clause pushed v1.931's (row DOC101) off; the line's last clause is the one the endswith below names
     assert "; v1.931, " not in status and "(row DOC101)" not in status
-    assert status.endswith(" (row REC4); earlier versions are in CHANGELOG.md)")
+    assert status.endswith(" (row REC6); earlier versions are in CHANGELOG.md)")
     assert status.count("; v1.") == 4 and status.isascii()

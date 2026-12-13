@@ -206,20 +206,23 @@ def _section_8_3():
     return text.split("\n### 8.3 ")[1].split("\n## 9. Data files")[0].rstrip("\n").split("\n")
 
 
-def test_design_8_3_ends_with_v1_938_after_v1_936():
+def test_design_8_3_states_v1_938_after_v1_936_and_before_v1_940():
+    # named test_design_8_3_ends_with_v1_938_after_v1_936 until v1.940 (row REC7), whose item follows it
     lines = _section_8_3()
     at = next(i for i, line in enumerate(lines) if line.startswith("- v1.938 "))
+    end = next(i for i, line in enumerate(lines) if line.startswith("- v1.940 "))  # from v1.940 (row REC7)
+    assert end == at + 8
     assert lines[at - 1].startswith("  - Not in this version: a `spend_share` when one task's `cost_usd` is `inf`")
     assert lines[at].startswith(
         "- v1.938 `budget_report`, `opportunities` and `audited_results` (row REC2, the SCOUT iter 870 probe, 8.3 "
         "v1.598, v1.632, v1.645, v1.934 and v1.935): `budget_report` refuses an attempt record whose `cost_usd` holds "
         "a value v1.934's check refuses, naming the record,")
     assert lines[at].endswith("A log whose attempt records hold no such value reports as at v1.937, key for key.")
-    assert [line.split(":")[0] for line in lines[at + 1:]] == [
+    assert [line.split(":")[0] for line in lines[at + 1:end]] == [
         "  - `budget_report` (v1.598)", "  - Why `cost_usd` alone", "  - `opportunities` (v1.645) is unchanged",
         "  - `audited_results` (v1.632, v1.636, v1.637) keeps its own reading, not v1.934's",
         "  - Unchanged", "  - Tests (tests/test_budget_report_record_values.py)", "  - Not in this version"]
-    item = "\n".join(lines[at:])
+    item = "\n".join(lines[at:end])
     for words in ("`record <place> (call_id <call_id>): cost_usd must be a finite number >= 0, got <value>`",
                   "after the `budgets` checks and before any `ts` is read or any row is built, whatever the budgets",
                   "A missing `cost_usd` still reads as 0.0.", "(review iter-874 nit 4)",
@@ -233,7 +236,7 @@ def test_design_8_3_ends_with_v1_938_after_v1_936():
 def test_the_changelog_holds_v1_938_and_its_clause_comes_second_in_the_status_line():
     # named test_the_changelog_ends_with_v1_938_and_the_status_line_leads_with_it until v1.939 (row REC3), whose
     # line follows it and whose clause leads
-    last = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")[-2]  # from v1.939 (row REC3)
+    last = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")[-3]  # from v1.939 (row REC3)
     assert last.startswith("- v1.938 (2026-12-13): spec, code and tests (8.3, row REC2, the SCOUT iter 870 probe). "
                            "`budget_report` refuses an attempt record whose `cost_usd` holds a value v1.934's check "
                            "refuses")
@@ -241,7 +244,7 @@ def test_the_changelog_holds_v1_938_and_its_clause_comes_second_in_the_status_li
                          "file.")
     assert last.isascii() and not any(c in last for c in NO_DASH)
     status = DESIGN.read_text(encoding="utf-8").split("\n")[2]
-    assert status.startswith("Status: v1.939, 2026-12-13 (v1.939, ")  # from v1.939 (row REC3)
+    assert status.startswith("Status: v1.940, 2026-12-13 (v1.940, ")  # from v1.939 (row REC3)
     assert status.count(
         "(row REC3); v1.938, spec, code and tests: `budget_report` refuses an attempt record whose `cost_usd` holds "
         "a value `report` refuses, naming the record, and `audited_results` reads an `int` too large for a float as "
@@ -249,4 +252,4 @@ def test_the_changelog_holds_v1_938_and_its_clause_comes_second_in_the_status_li
     assert "; v1.934, " not in status and "(row REC1)" not in status  # from v1.939 (row REC3)
     # v1.938's clause pushed v1.933's (row DOC100) off; the line's last clause is the one the endswith below names
     assert "; v1.933, " not in status and "(row DOC100)" not in status
-    assert status.endswith("it raised `OverflowError` (row REC4); earlier versions are in CHANGELOG.md)")
+    assert status.endswith("`registry` prices it (row REC6); earlier versions are in CHANGELOG.md)")
