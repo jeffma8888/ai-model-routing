@@ -147,19 +147,24 @@ def _eight3():
     return text.split("\n### 8.3 ")[1].split("\n## 9. Data files")[0].rstrip("\n").split("\n")
 
 
-def test_design_8_3_ends_with_v1_940_after_v1_938():
+def test_design_8_3_states_v1_940_after_v1_938_and_before_v1_941():
+    # named test_design_8_3_ends_with_v1_940_after_v1_938 until v1.941 (row REC10), whose item follows it
     lines = _eight3()
     [at] = [i for i, line in enumerate(lines) if line.startswith("- v1.940 ")]
+    end = next(i for i, line in enumerate(lines) if line.startswith("- v1.941 "))  # from v1.941 (row REC10)
+    assert end == at + 8
     assert lines[at - 1] == ("  - Not in this version: the CLI naming the log file and line of the record (row REC3). "
-                             "`model_routing.__all__` is unchanged.")   # v1.938's last
+                             "`model_routing.__all__` is unchanged. The spend past the largest float that v1.936's "
+                             "Not in this version sent to row REC2 was neither taken nor deferred here; 8.3 v1.941 "
+                             "(row REC10) takes it.")   # v1.938's last, restated at v1.941 (row REC10)
     assert lines[at].startswith("- v1.940 `opportunities` (row REC7, 8.3 v1.645 and v1.936's Not in this version): "
                                 "`spend_share` is None in every row when the total over the tasks is `inf`, as when "
                                 "it is 0, where through v1.939 ")
     assert lines[at].endswith("A log whose total over its tasks is finite reports as at v1.939, key for key.")
-    assert [line.split(":")[0] for line in lines[at + 1:]] == [
+    assert [line.split(":")[0] for line in lines[at + 1:end]] == [
         "  - Rule", "  - Why None", "  - Not taken", "  - Unchanged", "  - Restated in place",
         "  - Tests (tests/test_opportunities_inf_share.py)", "  - Not in this version"]
-    item = "\n".join(lines[at:])
+    item = "\n".join(lines[at:end])
     for words in ("a task whose `cost_usd` is `inf` got NaN (`inf` over `inf`)",
                   "when the total is finite and above 0, and None in every row when it is 0 (v1.645) or `inf`",
                   "the largest float and `1e292`, whose exact sum rounds past it, while the largest float and "
@@ -173,7 +178,7 @@ def test_design_8_3_ends_with_v1_940_after_v1_938():
                   "In tests/test_report_record_sums.py v1.936's two `spend_share` tests read None, each renamed.",
                   "`model_routing.__all__` is unchanged."):
         assert item.count(words) == 1, words
-    for line in lines[at:]:
+    for line in lines[at:end]:
         assert line.isascii() and not any(d in line for d in NO_DASH) and len(line.encode("utf-8")) <= 6_000
 
 
@@ -187,9 +192,11 @@ def test_v1_645_s_keys_item_and_v1_936_s_sums_and_tests_items_are_restated():
                         "without `audits`;") == 1
 
 
-def test_the_changelog_ends_with_v1_940_and_the_status_line_leads_with_it():
+def test_the_changelog_holds_v1_940_and_its_clause_comes_second_in_the_status_line():
+    # named test_the_changelog_ends_with_v1_940_and_the_status_line_leads_with_it until v1.941 (row REC10),
+    # whose line follows it and whose clause leads
     changelog = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")
-    last = changelog[-1]
+    last = changelog[-2]
     assert last == (
         "- v1.940 (2026-12-13): spec, code and tests (8.3, row REC7, v1.936's Not in this version). `opportunities` "
         "gives `spend_share` None in every row when its total over the tasks is `inf`, as at a total of 0, where a "
@@ -199,13 +206,14 @@ def test_the_changelog_ends_with_v1_940_and_the_status_line_leads_with_it():
     assert "bytes" not in last and last.isascii() and len(last.encode("utf-8")) <= 600
     assert not any(d in last for d in NO_DASH)
     assert sum(line.startswith("- v1.940 ") for line in changelog) == 1
-    assert changelog[-2].startswith("- v1.939 (2026-12-13): ")
+    assert changelog[-3].startswith("- v1.939 (2026-12-13): ")
     status = DESIGN.read_text(encoding="utf-8").split("\n")[2]
-    assert status.startswith(
-        "Status: v1.940, 2026-12-13 (v1.940, spec, code and tests: `opportunities` gives `spend_share` None in every "
-        "row when its total over the tasks is `inf`, where it gave NaN or 0.0 (row REC7); v1.939, spec, code and "
-        "tests: ")
+    assert status.startswith("Status: v1.941, 2026-12-13 (v1.941, ")  # from v1.941 (row REC10)
+    assert status.count(
+        "(row REC10); v1.940, spec, code and tests: `opportunities` gives `spend_share` None in every row when "
+        "its total over the tasks is `inf`, where it gave NaN or 0.0 (row REC7); v1.939, spec, code and tests: ") == 1
+    assert "; v1.936, " not in status and "(row REC6)" not in status  # from v1.941 (row REC10)
     # v1.940's clause pushed v1.935's (row REC4) off; the line's last clause is the one the endswith below names
     assert "; v1.935, " not in status and "(row REC4)" not in status
-    assert status.endswith(" (row REC6); earlier versions are in CHANGELOG.md)")
+    assert status.endswith(" (row REC5); earlier versions are in CHANGELOG.md)")
     assert status.count("; v1.") == 4 and status.isascii()

@@ -7,7 +7,9 @@ NaN. From v1.938 each attempt record's `cost_usd` is checked by v1.934's rule fo
 never reads are not checked by it. `opportunities` has run `report`'s check since v1.934. `audited_results` keeps
 its own reading, and from v1.938 reads an `int` too large for a float as no finite number, where it raised a bare
 `OverflowError`. Committed ahead of the code (v1.938 red commit): every test below that passes a refused cost to
-`budget_report`, passes such an integer to `audited_results` or reads a docstring fails on v1.937.
+`budget_report`, passes such an integer to `audited_results` or reads a docstring fails on v1.937, and so do
+`test_the_finite_number_test_raises_nothing` with each of v1.935's three integers too large for a float and
+`test_report_s_check_catches_no_overflow_of_its_own` (named from v1.941, row REC10, review iter-877 nit 5).
 """
 
 import inspect
@@ -26,6 +28,12 @@ ROOT = Path(__file__).resolve().parents[1]
 DESIGN = ROOT / "DESIGN.md"
 CHANGELOG = ROOT / "CHANGELOG.md"
 NO_DASH = ("\u2013", "\u2014")
+V1_938_LINE = (  # pinned whole from v1.941 (row REC10, review iter-877 nit 4)
+    "- v1.938 (2026-12-13): spec, code and tests (8.3, row REC2, the SCOUT iter 870 probe). `budget_report` refuses an "
+    "attempt record whose `cost_usd` holds a value v1.934's check refuses, with its `ValueError` naming the record, "
+    "where it raised a bare `TypeError` or summed the value, and `audited_results` leaves out a `latency_ms`, or "
+    "refuses a procedure's `cost_usd`, that is an `int` too large for a float, where it raised `OverflowError`. A log "
+    "with no such value reports as before, and so do every README transcript and evidence file.")
 OVER = [2 ** 1024 - 2 ** 970, 10 ** 309, -(10 ** 309)]   # v1.935's integers too large for a float
 BAD = REFUSED + OVER
 TOTAL = Budget(name="b", limit_usd=1.0, mode="warn")
@@ -236,15 +244,14 @@ def test_design_8_3_states_v1_938_after_v1_936_and_before_v1_940():
 def test_the_changelog_holds_v1_938_and_its_clause_comes_second_in_the_status_line():
     # named test_the_changelog_ends_with_v1_938_and_the_status_line_leads_with_it until v1.939 (row REC3), whose
     # line follows it and whose clause leads
-    last = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")[-3]  # from v1.939 (row REC3)
-    assert last.startswith("- v1.938 (2026-12-13): spec, code and tests (8.3, row REC2, the SCOUT iter 870 probe). "
-                           "`budget_report` refuses an attempt record whose `cost_usd` holds a value v1.934's check "
-                           "refuses")
-    assert last.endswith("A log with no such value reports as before, and so do every README transcript and evidence "
-                         "file.")
-    assert last.isascii() and not any(c in last for c in NO_DASH)
+    changelog = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")
+    last = changelog[-4]  # from v1.941 (row REC10): the whole line, review iter-877 nit 4
+    assert last == V1_938_LINE
+    assert "bytes" not in last and last.isascii() and len(last.encode("utf-8")) <= 600
+    assert not any(c in last for c in NO_DASH)
+    assert sum(line.startswith("- v1.938 ") for line in changelog) == 1
     status = DESIGN.read_text(encoding="utf-8").split("\n")[2]
-    assert status.startswith("Status: v1.940, 2026-12-13 (v1.940, ")  # from v1.939 (row REC3)
+    assert status.startswith("Status: v1.941, 2026-12-13 (v1.941, ")  # from v1.939 (row REC3)
     assert status.count(
         "(row REC3); v1.938, spec, code and tests: `budget_report` refuses an attempt record whose `cost_usd` holds "
         "a value `report` refuses, naming the record, and `audited_results` reads an `int` too large for a float as "
@@ -252,4 +259,4 @@ def test_the_changelog_holds_v1_938_and_its_clause_comes_second_in_the_status_li
     assert "; v1.934, " not in status and "(row REC1)" not in status  # from v1.939 (row REC3)
     # v1.938's clause pushed v1.933's (row DOC100) off; the line's last clause is the one the endswith below names
     assert "; v1.933, " not in status and "(row DOC100)" not in status
-    assert status.endswith("`registry` prices it (row REC6); earlier versions are in CHANGELOG.md)")
+    assert status.endswith("record `report` refuses (row REC5); earlier versions are in CHANGELOG.md)")

@@ -348,15 +348,15 @@ def test_the_spec_changelog_and_status_state_v1_757():
     assert "so README is unchanged; every other" not in ten and "README is unchanged (row DOC62" not in ten
     status = design.splitlines()[2]
     # v1.758 (row DEMO2) led, so v1.757's clause was second; from v1.762 (row DEL3a) it is in CHANGELOG.md alone
-    assert status.startswith("Status: v1.940, 2026-12-13 (v1.940, ")
+    assert status.startswith("Status: v1.941, 2026-12-13 (v1.941, ")
     assert status.count("; v1.757, docs and tests: README's workflow section ends with a paragraph saying both "
                         "forms of `promote` take `--policy FILE` and `--exclude MODEL`, ") == 0
     # from v1.761 (row T64) its clause ended the line, v1.756's having left it for CHANGELOG.md alone, then
     # v1.758's at v1.762 (row DEL3a), and from v1.763 (row DEL4) v1.759's ended it
-    assert status.endswith("(row REC6); earlier versions are in CHANGELOG.md)") and "(row DOC62)" not in status
+    assert status.endswith("(row REC5); earlier versions are in CHANGELOG.md)") and "(row DOC62)" not in status
     assert "; v1.756, " not in status
-    assert re.findall(r"(?:\(|; )(v1\.\d+), ", status) == ["v1.940", "v1.939", "v1.938", "v1.937", "v1.936"]
-    assert status.endswith("(row REC6); earlier versions are in CHANGELOG.md)") and "(row DOC60); " not in status
+    assert re.findall(r"(?:\(|; )(v1\.\d+), ", status) == ["v1.941", "v1.940", "v1.939", "v1.938", "v1.937"]
+    assert status.endswith("(row REC5); earlier versions are in CHANGELOG.md)") and "(row DOC60); " not in status
     assert status.isascii() and len(status.encode("utf-8")) <= 6_000
     changelog = read("CHANGELOG.md").rstrip("\n").splitlines()
     # from v1.758 (row DEMO2) each changelog line below is one further from the end
@@ -373,7 +373,7 @@ def test_the_spec_changelog_and_status_state_v1_757():
     # from v1.769 (row BATCH1e) each changelog line below is one further from the end
     # from v1.770 (row BATCH1c) each changelog line below is one further from the end
     # from v1.771 (row BATCH1g) each changelog line below is one further from the end
-    assert changelog[-184].startswith("- v1.757 (2026-12-01): docs and tests (5.2, 10, row DOC62). ")
-    assert changelog[-184].count("The section is 6,997 of its 9,000 bytes; every other README byte keeps v1.756's.") == 1
-    assert changelog[-184].isascii() and len(changelog[-184].encode("utf-8")) <= 600
-    assert changelog[-185].startswith("- v1.756 (2026-12-01): ")
+    assert changelog[-185].startswith("- v1.757 (2026-12-01): docs and tests (5.2, 10, row DOC62). ")
+    assert changelog[-185].count("The section is 6,997 of its 9,000 bytes; every other README byte keeps v1.756's.") == 1
+    assert changelog[-185].isascii() and len(changelog[-185].encode("utf-8")) <= 600
+    assert changelog[-186].startswith("- v1.756 (2026-12-01): ")
