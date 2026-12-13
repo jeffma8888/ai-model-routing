@@ -291,13 +291,14 @@ def test_design_6_states_v1_882_before_v1_883():
     # named test_design_6_ends_with_v1_882 until v1.883 (row T129), whose two lines follow these two
     design = (ROOT / "DESIGN.md").read_text(encoding="utf-8")
     six = design[design.index("## 6. Providers"):design.index("## 7. ")].rstrip("\n").split("\n")
-    assert six[-5].startswith("- v1.882 a body cut short (row T128, review iter-793 should-fix 1): with a time left, "
+    # one further from the end of 6 from v1.937 (row REC5), whose item ends it
+    assert six[-6].startswith("- v1.882 a body cut short (row T128, review iter-793 should-fix 1): with a time left, "
                               "once a chunk read returns no bytes while the response's `length` is an int (never a "
                               "bool) above 0")
-    assert six[-4].startswith("  - Tests (tests/test_provider_short_body.py): ")
-    assert six[-6].startswith("  - Tests (tests/test_provider_case_redaction.py): ")
-    assert six[-3].startswith("- v1.883 what one chunk read may wait for (row T129, ")
-    bullet = "\n".join(six[-5:-3])
+    assert six[-5].startswith("  - Tests (tests/test_provider_short_body.py): ")
+    assert six[-7].startswith("  - Tests (tests/test_provider_case_redaction.py): ")
+    assert six[-4].startswith("- v1.883 what one chunk read may wait for (row T129, ")
+    bullet = "\n".join(six[-6:-4])
     assert bullet.isascii() and not any(d in bullet for d in NO_DASH)
     for words in ("raises `http.client.IncompleteRead(<the body bytes read>, <that length>)`, the exception "
                   "v1.878's `read()` raises for the same body",
@@ -320,7 +321,7 @@ def test_design_6_states_v1_882_before_v1_883():
                   "the completion when those chunks are the whole body (review iter-796 must-fix 1)",
                   "so the difference is stated, not changed", "Without a time left the adapter is v1.881's"):
         assert bullet.count(words) == 1, words
-    assert all(len(line.encode("utf-8")) <= 6_000 for line in six[-5:-3])
+    assert all(len(line.encode("utf-8")) <= 6_000 for line in six[-6:-4])
     # v1.879's sub-bullet points here, so it reads true as written
     lines = design.split("\n")
     at = [line for line in lines if line.startswith("  - Any failure of the opener or of a chunk read, ")]
@@ -335,18 +336,18 @@ def test_the_changelog_holds_v1_882_before_v1_883_and_its_clause_left_the_status
     # named test_the_changelog_ends_with_v1_882_and_the_status_line_leads_with_it until v1.883 (row T129), whose
     # line ends the file and whose clause leads
     changelog = (ROOT / "CHANGELOG.md").read_text(encoding="utf-8").rstrip("\n").split("\n")
-    assert changelog[-55].startswith("- v1.882 (2026-12-09): spec, code and tests (6, row T128, review iter-793 "
+    assert changelog[-56].startswith("- v1.882 (2026-12-09): spec, code and tests (6, row T128, review iter-793 "
                                     "should-fix 1). With a time left, `OpenAICompatibleProvider.complete` raises "
                                     "v1.878's `IncompleteRead` failure for a body cut short of its `Content-Length`")
     assert "a chunked body cut short is stated: its counts may differ, and a cut at a size line that reads as 0 " \
-        "raises on neither path" in changelog[-55]
-    assert changelog[-55].endswith("without a time left nothing changes.")
-    assert changelog[-56].startswith("- v1.881 (2026-12-09): ")
-    assert changelog[-54].startswith("- v1.883 (2026-12-09): ")
-    assert len(changelog[-55].encode("utf-8")) <= 600 and changelog[-55].isascii()
+        "raises on neither path" in changelog[-56]
+    assert changelog[-56].endswith("without a time left nothing changes.")
+    assert changelog[-57].startswith("- v1.881 (2026-12-09): ")
+    assert changelog[-55].startswith("- v1.883 (2026-12-09): ")
+    assert len(changelog[-56].encode("utf-8")) <= 600 and changelog[-56].isascii()
     status = (ROOT / "DESIGN.md").read_text(encoding="utf-8").split("\n")[2]
-    assert status.startswith("Status: v1.936, 2026-12-13 (v1.936, ")  # the newest version leads (each version moves this pin)
+    assert status.startswith("Status: v1.937, 2026-12-13 (v1.937, ")  # the newest version leads (each version moves this pin)
     assert "; v1.882, " not in status and "(row T128)" not in status  # from v1.887 (row T130)
     assert "; v1.881, " not in status and "(row REDACT2)" not in status  # from v1.886 (row DOC78)
-    assert status.endswith("quotes the old cell (row DOC102); earlier versions are in CHANGELOG.md)")
+    assert status.endswith("option with its argument (row DOC100); earlier versions are in CHANGELOG.md)")
     assert status.count("; v1.") == 4 and "(row DEADLINE1b2)" not in status and status.isascii()

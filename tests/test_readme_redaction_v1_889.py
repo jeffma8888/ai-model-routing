@@ -222,12 +222,14 @@ def test_without_v1_889_returns_a_text_without_the_words_as_it_is():
 
 # --- DESIGN and CHANGELOG ---------------------------------------------------------------------------------------
 
-def test_design_6_ends_with_v1_889_after_v1_883():
+def test_design_6_holds_v1_889_after_v1_883():
+    # named test_design_6_ends_with_v1_889_after_v1_883 until v1.937 (row REC5), whose item follows it
     design = _design()
     six = design.split("\n## 6. Providers (`providers.py`)\n", 1)[1].split("\n## 7. ", 1)[0].rstrip("\n").split("\n")
-    mine = six[-1]
-    assert six[-2].startswith("  - Tests (tests/test_provider_chunked_reads.py): ")
-    assert six[-3].startswith("- v1.883 what one chunk read may wait for (row T129, ")
+    # one further from the end of 6 from v1.937 (row REC5), whose item ends it
+    mine = six[-2]
+    assert six[-3].startswith("  - Tests (tests/test_provider_chunked_reads.py): ")
+    assert six[-4].startswith("- v1.883 what one chunk read may wait for (row T129, ")
     assert mine.startswith("- v1.889 README redaction (row DOC79; 6 v1.1, v1.880 and v1.881, 7): README `## Use it in "
                            "code`'s list after its first snippet, which says the executor falls back on a "
                            "`ProviderError` and logs every attempt, gains one last bullet: ")
@@ -266,27 +268,27 @@ def test_the_changelog_holds_v1_889_before_v1_890_and_its_clause_left_the_status
     # named test_the_changelog_ends_with_v1_889_and_the_status_line_leads_with_it until v1.890 (row T133), whose
     # line follows it and whose clause leads; from v1.890 this clause says the password and query values (nit 2)
     changelog = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")
-    last = changelog[-48]  # from v1.896 (row DEADLINE5), whose line follows v1.895's
-    assert changelog[-47].startswith("- v1.890 (2026-12-10): ")
-    assert changelog[-46].startswith("- v1.891 (2026-12-10): ")  # from v1.891 (row T134)
-    assert changelog[-45].startswith("- v1.892 (2026-12-10): ")  # from v1.892 (row DEADLINE2)
-    assert changelog[-44].startswith("- v1.893 (2026-12-10): ")  # from v1.893 (row DEADLINE3)
-    assert changelog[-43].startswith("- v1.894 (2026-12-10): ")  # from v1.894 (row DEADLINE4)
-    assert changelog[-42].startswith("- v1.895 (2026-12-10): ")  # from v1.895 (row DOC80)
-    assert changelog[-41].startswith("- v1.896 (2026-12-10): ")  # from v1.896 (row DEADLINE5)
+    last = changelog[-49]  # from v1.896 (row DEADLINE5), whose line follows v1.895's
+    assert changelog[-48].startswith("- v1.890 (2026-12-10): ")
+    assert changelog[-47].startswith("- v1.891 (2026-12-10): ")  # from v1.891 (row T134)
+    assert changelog[-46].startswith("- v1.892 (2026-12-10): ")  # from v1.892 (row DEADLINE2)
+    assert changelog[-45].startswith("- v1.893 (2026-12-10): ")  # from v1.893 (row DEADLINE3)
+    assert changelog[-44].startswith("- v1.894 (2026-12-10): ")  # from v1.894 (row DEADLINE4)
+    assert changelog[-43].startswith("- v1.895 (2026-12-10): ")  # from v1.895 (row DOC80)
+    assert changelog[-42].startswith("- v1.896 (2026-12-10): ")  # from v1.896 (row DEADLINE5)
     assert last.startswith("- v1.889 (2026-12-09): docs and tests (6, row DOC79). README's `## Use it in code` gains "
                            "one bullet on the OpenAI-compatible adapter's redaction: ")
     assert last.count(REDACTION_V1_889[2:].rstrip("\n")) == 1
     assert last.endswith("; no package module, README transcript or evidence file changes.")
     assert "bytes" not in last and last.isascii() and len(last.encode("utf-8")) <= 600
     assert sum(line.startswith("- v1.889 ") for line in changelog) == 1
-    assert changelog[-49].startswith("- v1.888 (2026-12-09): ")
+    assert changelog[-50].startswith("- v1.888 (2026-12-09): ")
     status = _design().split("\n")[2]
     # from v1.896 (row DEADLINE5), whose clause leads the line and pushed v1.891's off, so v1.892's ends it; this
     # one left the line at v1.894 (row DEADLINE4)
-    assert status.startswith("Status: v1.936, 2026-12-13 (v1.936, ")
+    assert status.startswith("Status: v1.937, 2026-12-13 (v1.937, ")
     assert "; v1.889, " not in status and "(row DOC79)" not in status
     # the base URL's credentials until v1.890: its user name is not redacted as a value (review iter-805 nit 2)
     assert "credentials" not in status
     assert status.count("; v1.") == 4 and status.isascii() and "(row DOC79)" not in status  # from v1.895 (row DOC80)
-    assert status.endswith("old cell (row DOC102); earlier versions are in CHANGELOG.md)")  # from v1.912 (row ENSEMBLE1b)
+    assert status.endswith("its argument (row DOC100); earlier versions are in CHANGELOG.md)")  # from v1.912 (row ENSEMBLE1b)

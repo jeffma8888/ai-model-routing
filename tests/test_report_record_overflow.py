@@ -209,7 +209,7 @@ def test_the_changelog_holds_v1_935_and_its_clause_comes_second_in_the_status_li
     # named test_the_changelog_ends_with_v1_935_and_the_status_line_leads_with_it until v1.936 (row REC6), whose
     # line follows it and whose clause leads
     changelog = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")
-    last = changelog[-2]
+    last = changelog[-3]
     assert last == (
         "- v1.935 (2026-12-13): spec, code and tests (8.3, row REC4, review iter-873 should-fix 1 and nits 1 to 4). "
         "`report` and `opportunities` refuse a `latency_ms`, `cost_usd` or `routing_cost_usd` that is an `int` too "
@@ -219,9 +219,9 @@ def test_the_changelog_holds_v1_935_and_its_clause_comes_second_in_the_status_li
     assert "bytes" not in last and last.isascii() and len(last.encode("utf-8")) <= 600
     assert not any(d in last for d in NO_DASH)
     assert sum(line.startswith("- v1.935 ") for line in changelog) == 1
-    assert changelog[-3].startswith("- v1.934 (2026-12-13): ")
+    assert changelog[-4].startswith("- v1.934 (2026-12-13): ")
     status = DESIGN.read_text(encoding="utf-8").split("\n")[2]
-    assert status.startswith("Status: v1.936, 2026-12-13 (v1.936, ")  # from v1.936 (row REC6)
+    assert status.startswith("Status: v1.937, 2026-12-13 (v1.937, ")  # from v1.936 (row REC6)
     assert status.count(
         "(row REC6); v1.935, spec, code and tests: `report` and `opportunities` refuse a cost or latency that is "
         "an `int` too large for a float, naming the record, where it raised `OverflowError` (row REC4); v1.934, "
@@ -229,5 +229,5 @@ def test_the_changelog_holds_v1_935_and_its_clause_comes_second_in_the_status_li
     assert "; v1.930, " not in status and "(row PRICE1f)" not in status  # from v1.935 (row REC4)
     # v1.936's clause pushed v1.931's (row DOC101) off; the line's last clause is the one the endswith below names
     assert "; v1.931, " not in status and "(row DOC101)" not in status
-    assert status.endswith(" (row DOC102); earlier versions are in CHANGELOG.md)")
+    assert status.endswith(" (row DOC100); earlier versions are in CHANGELOG.md)")
     assert status.count("; v1.") == 4 and status.isascii()

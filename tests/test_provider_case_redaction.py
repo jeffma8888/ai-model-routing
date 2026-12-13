@@ -276,13 +276,14 @@ def test_design_6_states_v1_881_before_v1_882():
     # (row T129) adds two more
     design = (ROOT / "DESIGN.md").read_text(encoding="utf-8")
     six = design[design.index("## 6. Providers"):design.index("## 7. ")].rstrip("\n").split("\n")
-    assert six[-7].startswith("- v1.881 every form of a redacted value (row REDACT2, review iter-794 nit 3): "
+    # one further from the end of 6 from v1.937 (row REC5), whose item ends it
+    assert six[-8].startswith("- v1.881 every form of a redacted value (row REDACT2, review iter-794 nit 3): "
                               "`OpenAICompatibleProvider.complete` replaces each value v1.1 redacts")
-    assert six[-6].startswith("  - Tests (tests/test_provider_case_redaction.py): ")
-    assert six[-8].startswith("  - Tests (tests/test_provider_shape_redaction.py): ")
-    assert six[-5].startswith("- v1.882 a body cut short (row T128, ")
-    assert six[-3].startswith("- v1.883 what one chunk read may wait for (row T129, ")
-    bullet = "\n".join(six[-7:-5])
+    assert six[-7].startswith("  - Tests (tests/test_provider_case_redaction.py): ")
+    assert six[-9].startswith("  - Tests (tests/test_provider_shape_redaction.py): ")
+    assert six[-6].startswith("- v1.882 a body cut short (row T128, ")
+    assert six[-4].startswith("- v1.883 what one chunk read may wait for (row T129, ")
+    bullet = "\n".join(six[-8:-6])
     assert bullet.isascii() and "\u2013" not in bullet and "\u2014" not in bullet
     for words in ("the API key, the base URL password in both its forms and each base URL query value of at least 8 "
                   "characters in both its forms, with `[redacted]` in any letter case, matched as `re.IGNORECASE` "
@@ -306,17 +307,17 @@ def test_the_changelog_holds_v1_881_before_v1_882_and_its_clause_left_the_status
     # named test_the_changelog_ends_with_v1_881_and_the_status_line_leads_with_it until v1.882 (row T128), whose
     # line ends the file and whose clause leads
     changelog = (ROOT / "CHANGELOG.md").read_text(encoding="utf-8").rstrip("\n").split("\n")
-    assert changelog[-56].startswith("- v1.881 (2026-12-09): spec, code and tests (6, row REDACT2, review iter-794 "
+    assert changelog[-57].startswith("- v1.881 (2026-12-09): spec, code and tests (6, row REDACT2, review iter-794 "
                                     "nit 3). `OpenAICompatibleProvider.complete` redacts each value v1.1 redacts")
-    assert "a fix of v1.1's contract" in changelog[-56] and "keeps v1.880's bytes" in changelog[-56]
-    assert changelog[-57].startswith("- v1.880 (2026-12-09): ")
-    assert changelog[-55].startswith("- v1.882 (2026-12-09): ")
-    assert changelog[-54].startswith("- v1.883 (2026-12-09): ")
-    assert changelog[-53].startswith("- v1.884 (2026-12-09): ")  # from v1.887 (row T130)
-    assert len(changelog[-56].encode("utf-8")) <= 600 and changelog[-56].isascii()
+    assert "a fix of v1.1's contract" in changelog[-57] and "keeps v1.880's bytes" in changelog[-57]
+    assert changelog[-58].startswith("- v1.880 (2026-12-09): ")
+    assert changelog[-56].startswith("- v1.882 (2026-12-09): ")
+    assert changelog[-55].startswith("- v1.883 (2026-12-09): ")
+    assert changelog[-54].startswith("- v1.884 (2026-12-09): ")  # from v1.887 (row T130)
+    assert len(changelog[-57].encode("utf-8")) <= 600 and changelog[-57].isascii()
     status = (ROOT / "DESIGN.md").read_text(encoding="utf-8").split("\n")[2]
-    assert status.startswith("Status: v1.936, 2026-12-13 (v1.936, ")  # the newest version leads (each version moves this pin)
+    assert status.startswith("Status: v1.937, 2026-12-13 (v1.937, ")  # the newest version leads (each version moves this pin)
     assert "; v1.881, " not in status and "(row REDACT2)" not in status  # from v1.886 (row DOC78)
     assert "; v1.880, " not in status and "(row REDACT1)" not in status  # from v1.885 (row DOC77)
-    assert status.endswith("quotes the old cell (row DOC102); earlier versions are in CHANGELOG.md)")
+    assert status.endswith("option with its argument (row DOC100); earlier versions are in CHANGELOG.md)")
     assert status.count("; v1.") == 4 and "(row DEADLINE1b2)" not in status and status.isascii()

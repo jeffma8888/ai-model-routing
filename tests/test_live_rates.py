@@ -251,11 +251,12 @@ def test_design_states_v1_785_in_5_2_and_7():
     # one further from the end of 7 from v1.836 (row HEALTH1a), whose bullet ends it
     # thirteen bullets further from the end of 7 from v1.876 to v1.908 (rows DEADLINE1a to DEADLINE1c2, DEADLINE3, DEADLINE5, DEADLINE6, DEADLINE6b, DEADLINE7, DEADLINE8, DEADLINE9, VAL2 and DEADLINE10), whose
     # bullets end it
-    assert seven.rstrip("\n").split("\n- ")[-16].startswith("v1.785 a batchable task routed")
+    # seven further from the end of 7 from v1.937 (row REC5), whose bullet and six sub-bullets end it
+    assert seven.rstrip("\n").split("\n- ")[-17].startswith("v1.785 a batchable task routed")
     # one further from the end of 7 from v1.836 (row HEALTH1a), whose bullet ends it
     # thirteen bullets further from the end of 7 from v1.876 to v1.908 (rows DEADLINE1a to DEADLINE1c2, DEADLINE3, DEADLINE5, DEADLINE6, DEADLINE6b, DEADLINE7, DEADLINE8, DEADLINE9, VAL2 and DEADLINE10), whose
     # bullets end it
-    assert seven.rstrip("\n").split("\n- ")[-15].startswith("v1.792 a rate limiter on `.call`")
+    assert seven.rstrip("\n").split("\n- ")[-16].startswith("v1.792 a rate limiter on `.call`")
     assert (A_BATCH, B_STANDARD, A_STANDARD) == (0.0009, 0.002, 0.006) and A_STANDARD == 3 * B_STANDARD
 
 
@@ -263,11 +264,11 @@ def test_the_changelog_holds_v1_785_and_its_clause_left_the_status_line():
     # named test_the_changelog_ends_with_v1_785_and_the_status_line_leads_with_it until v1.786 (row BUDGET2a), and
     # test_the_changelog_holds_v1_785_and_the_status_line_holds_it_second until v1.790 (row T83)
     changelog = CHANGELOG.read_text(encoding="utf-8").splitlines()
-    assert changelog[-152].startswith("- v1.785 (2026-12-03): spec, code and tests (5.2, 7, row BATCH1f). ")
-    assert changelog[-152].isascii() and len(changelog[-152].encode("utf-8")) <= 600
+    assert changelog[-153].startswith("- v1.785 (2026-12-03): spec, code and tests (5.2, 7, row BATCH1f). ")
+    assert changelog[-153].isascii() and len(changelog[-153].encode("utf-8")) <= 600
     assert sum(line.startswith("- v1.785 ") for line in changelog) == 1
     status = DESIGN.read_text(encoding="utf-8").splitlines()[2]
-    assert status.startswith("Status: v1.936, 2026-12-13 (v1.936, ")  # the newest version leads (each version moves this pin)
+    assert status.startswith("Status: v1.937, 2026-12-13 (v1.937, ")  # the newest version leads (each version moves this pin)
     assert "; v1.785, " not in status and "(row BATCH1f)" not in status  # v1.785's clause left the line at v1.790 (row T83)
     assert "; v1.784, " not in status and "(row BATCH1j)" not in status  # v1.784's clause left the line at v1.789 (row BUDGET2b)
-    assert status.endswith("(row DOC102); earlier versions are in CHANGELOG.md)")
+    assert status.endswith("(row DOC100); earlier versions are in CHANGELOG.md)")

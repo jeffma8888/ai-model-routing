@@ -400,18 +400,19 @@ def test_design_7_holds_v1_814_and_says_what_writes_one():
     # forty-one further from the end of 7 from v1.876 to v1.908 (rows DEADLINE1a to DEADLINE1c2, DEADLINE3, DEADLINE5, DEADLINE6, DEADLINE6b, DEADLINE7, DEADLINE8, DEADLINE9, VAL2 and DEADLINE10), whose
     # bullets
     # and sub-bullets end it
-    assert lines[-56].startswith(BULLET_7) and design.count(BULLET_7) == 1
+    # seven further from the end of 7 from v1.937 (row REC5), whose bullet and six sub-bullets end it
+    assert lines[-63].startswith(BULLET_7) and design.count(BULLET_7) == 1
     # one further from the end of 7 from v1.821 (row T100), whose sub-bullet of v1.818's tests ends it
     # one further from the end of 7 from v1.836 (row HEALTH1a), whose bullet ends it
     # one further from the end of 7 from v1.837 (row T107), whose sub-bullet ends it
     # one further from the end of 7 from v1.841 (row T109), whose sub-bullet ends it
-    assert lines[-57].startswith("  - v1.813 a refused call's ID (row BUDGET4, part BUDGET4a): ")
+    assert lines[-64].startswith("  - v1.813 a refused call's ID (row BUDGET4, part BUDGET4a): ")
     # one further from the end of 7 from v1.821 (row T100), whose sub-bullet of v1.818's tests ends it
     # one further from the end of 7 from v1.836 (row HEALTH1a), whose bullet ends it
     # one further from the end of 7 from v1.837 (row T107), whose sub-bullet ends it
     # one further from the end of 7 from v1.841 (row T109), whose sub-bullet ends it
     # forty-one further from v1.876 to v1.908 (rows DEADLINE1a to DEADLINE1c2, DEADLINE3, DEADLINE5, DEADLINE6, DEADLINE6b, DEADLINE7, DEADLINE8, DEADLINE9, VAL2 and DEADLINE10), one from v1.873 (row BUDGET7a)
-    last = lines[-56]
+    last = lines[-63]
     for clause in ("writes one throttle record (8.1 v1.814) right before it raises, after every other record of the "
                    "call, so a call refused whole, which wrote none to v1.813, writes exactly this one",
                    "writes one too, after their records and joined to them by its `call_id`, its `attempts` their "
@@ -474,11 +475,11 @@ def test_the_changelog_holds_v1_814_and_its_clause_left_the_status_line():
     # one further from the end from v1.841 (row T109), whose CHANGELOG line ends the file
     # one further from the end from v1.842 (row CI40), whose CHANGELOG line ends the file
     # one further from the end from v1.843 (row T110), whose CHANGELOG line ends the file
-    line = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")[-123]
+    line = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")[-124]
     assert line.startswith("- v1.814 (2026-12-05): spec, code and tests (7, 8.1, row BUDGET4, part BUDGET4b). ")
     assert "writes one throttle record" in line and line.isascii()
     status = DESIGN.read_text(encoding="utf-8").split("\n")[2]
-    assert status.startswith("Status: v1.936, 2026-12-13 (v1.936, ")
+    assert status.startswith("Status: v1.937, 2026-12-13 (v1.937, ")
     assert "; v1.814, " not in status and "a fifth record kind every log reader drops" not in status  # from v1.819
     assert status.count("; v1.") == 4 and "; v1.810, " not in status
-    assert status.endswith("(row DOC102); earlier versions are in CHANGELOG.md)")
+    assert status.endswith("(row DOC100); earlier versions are in CHANGELOG.md)")

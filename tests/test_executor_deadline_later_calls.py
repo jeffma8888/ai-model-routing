@@ -223,10 +223,11 @@ def test_design_7_holds_the_v1_905_bullet_after_v1_904_s_and_before_v1_906_s():
     # named test_design_7_ends_with_the_v1_905_bullet_after_v1_904_s until v1.906 (row VAL2), whose bullet and two
     # sub-bullets follow it
     lines = _seven()
-    assert lines[-12].startswith("- v1.904 a deadline for an inline shadow ")
-    bullet, limits, tests = lines[-9:-6]  # from v1.908 (row DEADLINE10), whose three lines end 7
-    assert lines[-3].startswith("- v1.908 a procedure's `fn` reads the time left ")  # from v1.908 (row DEADLINE10)
-    assert lines[-6].startswith("- v1.906 a hand-off's route checked against the registry ")  # from v1.906 (row VAL2)
+    # seven further from the end of 7 from v1.937 (row REC5), whose bullet and six sub-bullets end it
+    assert lines[-19].startswith("- v1.904 a deadline for an inline shadow ")
+    bullet, limits, tests = lines[-16:-13]  # from v1.908 (row DEADLINE10), whose three lines end 7
+    assert lines[-10].startswith("- v1.908 a procedure's `fn` reads the time left ")  # from v1.908 (row DEADLINE10)
+    assert lines[-13].startswith("- v1.906 a hand-off's route checked against the registry ")  # from v1.906 (row VAL2)
     assert bullet.startswith("- v1.905 a deadline for a cascade's strong leg and a procedure's model calls (row "
                              "DEADLINE9; v1.537, v1.578, v1.876 and v1.884): ")
     for words in ("a cascade's strong leg and each model call of a procedure's handle take v1.884's no-call check "
@@ -268,15 +269,15 @@ def test_the_changelog_holds_v1_905_before_v1_906_and_its_clause_left_the_status
     # named test_the_changelog_ends_with_v1_905_and_the_status_line_leads_with_it until v1.906 (row VAL2),
     # whose line follows it and whose clause leads
     last = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")
-    assert last[-33].startswith("- v1.904 (2026-12-11): ")  # from v1.907 (row DOC84), one further
-    line = last[-32]
-    assert last[-31].startswith("- v1.906 (2026-12-11): ")  # from v1.906 (row VAL2)
-    assert last[-30].startswith("- v1.907 (2026-12-11): ")  # from v1.907 (row DOC84)
-    assert last[-29].startswith("- v1.908 (2026-12-11): ")  # from v1.908 (row DEADLINE10)
-    assert last[-28].startswith("- v1.909 (2026-12-11): ")  # from v1.909 (row DOC89)
-    assert last[-27].startswith("- v1.910 (2026-12-11): ")  # from v1.910 (row ENSEMBLE1a)
-    assert last[-26].startswith("- v1.911 (2026-12-11): ")  # from v1.911 (row DOC90)
-    assert last[-25].startswith("- v1.912 (2026-12-11): ")  # from v1.912 (row ENSEMBLE1b)
+    assert last[-34].startswith("- v1.904 (2026-12-11): ")  # from v1.907 (row DOC84), one further
+    line = last[-33]
+    assert last[-32].startswith("- v1.906 (2026-12-11): ")  # from v1.906 (row VAL2)
+    assert last[-31].startswith("- v1.907 (2026-12-11): ")  # from v1.907 (row DOC84)
+    assert last[-30].startswith("- v1.908 (2026-12-11): ")  # from v1.908 (row DEADLINE10)
+    assert last[-29].startswith("- v1.909 (2026-12-11): ")  # from v1.909 (row DOC89)
+    assert last[-28].startswith("- v1.910 (2026-12-11): ")  # from v1.910 (row ENSEMBLE1a)
+    assert last[-27].startswith("- v1.911 (2026-12-11): ")  # from v1.911 (row DOC90)
+    assert last[-26].startswith("- v1.912 (2026-12-11): ")  # from v1.912 (row ENSEMBLE1b)
     assert line.startswith("- v1.905 (2026-12-11): spec, code and tests (7, row DEADLINE9). ")
     for words in ("a cascade's strong leg and each model call of a procedure's handle take v1.884's no-call check "
                   "whatever the provider's signature",
@@ -285,11 +286,11 @@ def test_the_changelog_holds_v1_905_before_v1_906_and_its_clause_left_the_status
     assert line.isascii() and len(line.encode("utf-8")) <= 600 and not any(d in line for d in NO_DASH)
     assert sum(x.startswith("- v1.905 ") for x in last) == 1
     status = DESIGN.read_text(encoding="utf-8").split("\n")[2]
-    assert status.startswith("Status: v1.936, 2026-12-13 (v1.936, ")  # from v1.913 (row ENSEMBLE2), whose clause leads
+    assert status.startswith("Status: v1.937, 2026-12-13 (v1.937, ")  # from v1.913 (row ENSEMBLE2), whose clause leads
     assert "; v1.907, " not in status and "(row DOC84)" not in status  # from v1.912 (row ENSEMBLE1b)
     assert "; v1.906, " not in status and "(row VAL2)" not in status  # from v1.911 (row DOC90)
     assert "; v1.905, " not in status and "(row DEADLINE9)" not in status  # from v1.910 (row ENSEMBLE1a)
     assert "; v1.904, " not in status and "(row DEADLINE8)" not in status  # from v1.909 (row DOC89)
-    assert status.endswith("the old cell (row DOC102); earlier versions are in CHANGELOG.md)")
+    assert status.endswith("with its argument (row DOC100); earlier versions are in CHANGELOG.md)")
     assert status.count("; v1.") == 4 and "(row DEADLINE6b)" not in status and status.isascii()
     assert "; v1.901, " not in status and "(row DEADLINE7)" not in status  # from v1.906 (row VAL2)

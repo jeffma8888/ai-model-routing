@@ -389,12 +389,13 @@ def test_design_6_states_v1_883_before_v1_889():
     # named test_design_6_ends_with_v1_883 until v1.889 (row DOC79), whose bullet ends DESIGN 6, so each line
     # here is one further from the end
     design, six = design_six()
-    assert six[-3].startswith("- v1.883 what one chunk read may wait for (row T129, review iter-793 should-fix 2, "
+    # one further from the end of 6 from v1.937 (row REC5), whose item ends it
+    assert six[-4].startswith("- v1.883 what one chunk read may wait for (row T129, review iter-793 should-fix 2, "
                               "nits 1 and 4): 6 v1.879 bounds how far a body that keeps arriving may hold the call")
-    assert six[-2].startswith("  - Tests (tests/test_provider_chunked_reads.py): ")
-    assert six[-1].startswith("- v1.889 README redaction (row DOC79; ")
-    assert six[-4].startswith("  - Tests (tests/test_provider_short_body.py): ")
-    bullet = "\n".join(six[-3:-1])
+    assert six[-3].startswith("  - Tests (tests/test_provider_chunked_reads.py): ")
+    assert six[-2].startswith("- v1.889 README redaction (row DOC79; ")
+    assert six[-5].startswith("  - Tests (tests/test_provider_short_body.py): ")
+    bullet = "\n".join(six[-4:-2])
     assert bullet.isascii() and not any(d in bullet for d in NO_DASH)
     for words in ("which holds as worded for an `http.client.HTTPResponse` not sent chunked",
                   "changes no code, so every result, read, clock read and message is v1.882's",
@@ -422,7 +423,7 @@ def test_design_6_states_v1_883_before_v1_889():
                   "A clock that returns nan at its first read, or at every read, never compares as reached",
                   "a nan at a later read alone skips only that read's check (nit 4)"):
         assert bullet.count(words) == 1, words
-    assert all(len(line.encode("utf-8")) <= 6_000 for line in six[-3:-1])
+    assert all(len(line.encode("utf-8")) <= 6_000 for line in six[-4:-2])
     # v1.879's bullet points here, so its bound reads true as written
     at = [line for line in design.split("\n") if line.startswith("- v1.879 time left (row DEADLINE1c, ")]
     assert len(at) == 1
@@ -439,16 +440,16 @@ def test_the_changelog_holds_v1_883_before_v1_884_and_its_clause_left_the_status
     # named test_the_changelog_ends_with_v1_883_and_the_status_line_leads_with_it until v1.884 (row DEADLINE1c2),
     # whose line follows it and whose clause leads the Status line
     changelog = (ROOT / "CHANGELOG.md").read_text(encoding="utf-8").rstrip("\n").split("\n")
-    assert changelog[-54].startswith("- v1.883 (2026-12-09): spec and tests (6, row T129, review iter-793 should-fix "
+    assert changelog[-55].startswith("- v1.883 (2026-12-09): spec and tests (6, row T129, review iter-793 should-fix "
                                     "2, nits 1 and 4). v1.879's bound on how far a body read may run past its time "
                                     "left is stated for the cases it left out")
-    assert changelog[-54].endswith("a failing clock gives v1.878's `ProviderError`, and no code changes.")
-    assert changelog[-55].startswith("- v1.882 (2026-12-09): ")
-    assert len(changelog[-54].encode("utf-8")) <= 600 and changelog[-54].isascii()
+    assert changelog[-55].endswith("a failing clock gives v1.878's `ProviderError`, and no code changes.")
+    assert changelog[-56].startswith("- v1.882 (2026-12-09): ")
+    assert len(changelog[-55].encode("utf-8")) <= 600 and changelog[-55].isascii()
     status = (ROOT / "DESIGN.md").read_text(encoding="utf-8").split("\n")[2]
-    assert changelog[-53].startswith("- v1.884 (2026-12-09): ")
-    assert status.startswith("Status: v1.936, 2026-12-13 (v1.936, ")  # the newest version leads (each version moves this pin)
+    assert changelog[-54].startswith("- v1.884 (2026-12-09): ")
+    assert status.startswith("Status: v1.937, 2026-12-13 (v1.937, ")  # the newest version leads (each version moves this pin)
     assert "; v1.883, " not in status and "(row T129)" not in status  # from v1.888 (row T131)
-    assert status.endswith("quotes the old cell (row DOC102); earlier versions are in CHANGELOG.md)")
+    assert status.endswith("option with its argument (row DOC100); earlier versions are in CHANGELOG.md)")
     assert "; v1.882, " not in status and "(row T128)" not in status  # from v1.887 (row T130)
     assert status.count("; v1.") == 4 and "(row DEADLINE1b2)" not in status and status.isascii()

@@ -200,13 +200,14 @@ def test_design_6_states_v1_880_before_v1_881():
     six = design[design.index("## 6. Providers"):design.index("## 7. ")].rstrip("\n").split("\n")
     # v1.881 (row REDACT2) adds its two lines after these two, v1.882 (row T128) two more and v1.883 (row T129)
     # two more
-    assert six[-9].startswith("- v1.880 shape message redacted (row REDACT1, review iter-793 should-fix 3): "
+    # one further from the end of 6 from v1.937 (row REC5), whose item ends it
+    assert six[-10].startswith("- v1.880 shape message redacted (row REDACT1, review iter-793 should-fix 3): "
                               "`OpenAICompatibleProvider.complete` cleans its `unexpected response shape from <url>` "
                               "message by v1.1's rules, as it cleans every other message")
-    assert six[-8].startswith("  - Tests (tests/test_provider_shape_redaction.py): ")
-    assert six[-10].startswith("  - Tests (tests/test_provider_time_left.py): ")
-    assert six[-7].startswith("- v1.881 every form of a redacted value (row REDACT2, ")
-    bullet = "\n".join(six[-9:-7])
+    assert six[-9].startswith("  - Tests (tests/test_provider_shape_redaction.py): ")
+    assert six[-11].startswith("  - Tests (tests/test_provider_time_left.py): ")
+    assert six[-8].startswith("- v1.881 every form of a redacted value (row REDACT2, ")
+    bullet = "\n".join(six[-10:-8])
     assert bullet.isascii() and "\u2013" not in bullet and "\u2014" not in bullet
     for words in ("the API key value and any base URL password or query value v1.1 redacts are replaced with "
                   "`[redacted]` in it too", "v1.1 to v1.879 built that message from `display_url` alone",
@@ -223,23 +224,23 @@ def test_design_6_states_v1_880_before_v1_881():
 def test_the_changelog_holds_v1_880_before_v1_881_and_its_clause_left_the_status_line():
     # named ..._and_the_status_line_names_it until v1.885 (row DOC77), whose clause pushed this one off
     changelog = (ROOT / "CHANGELOG.md").read_text(encoding="utf-8").rstrip("\n").split("\n")
-    assert changelog[-57].startswith("- v1.880 (2026-12-09): spec, code and tests (6, row REDACT1, review iter-793 "
+    assert changelog[-58].startswith("- v1.880 (2026-12-09): spec, code and tests (6, row REDACT1, review iter-793 "
                                     "should-fix 3). `OpenAICompatibleProvider.complete` redacts its `unexpected "
                                     "response shape from <url>` message by v1.1's rules")
-    assert "a fix of v1.1's contract" in changelog[-57]
-    assert changelog[-57].count("unless the base URL's path holds a second URL after a space, quote, angle "
+    assert "a fix of v1.1's contract" in changelog[-58]
+    assert changelog[-58].count("unless the base URL's path holds a second URL after a space, quote, angle "
                                "bracket or backtick") == 1
-    assert changelog[-58].startswith("- v1.879 (2026-12-09): ")
-    assert changelog[-56].startswith("- v1.881 (2026-12-09): ")
-    assert changelog[-55].startswith("- v1.882 (2026-12-09): ")
-    assert changelog[-54].startswith("- v1.883 (2026-12-09): ")
-    assert changelog[-53].startswith("- v1.884 (2026-12-09): ")  # from v1.885 (row DOC77)
-    assert len(changelog[-57].encode("utf-8")) <= 600 and changelog[-57].isascii()
+    assert changelog[-59].startswith("- v1.879 (2026-12-09): ")
+    assert changelog[-57].startswith("- v1.881 (2026-12-09): ")
+    assert changelog[-56].startswith("- v1.882 (2026-12-09): ")
+    assert changelog[-55].startswith("- v1.883 (2026-12-09): ")
+    assert changelog[-54].startswith("- v1.884 (2026-12-09): ")  # from v1.885 (row DOC77)
+    assert len(changelog[-58].encode("utf-8")) <= 600 and changelog[-58].isascii()
     status = (ROOT / "DESIGN.md").read_text(encoding="utf-8").split("\n")[2]
-    assert status.startswith("Status: v1.936, 2026-12-13 (v1.936, ")  # the newest version leads (each version moves this pin)
+    assert status.startswith("Status: v1.937, 2026-12-13 (v1.937, ")  # the newest version leads (each version moves this pin)
     # from v1.912 (row ENSEMBLE1b), whose clause pushed v1.907's off; the line's last clause is the one the endswith
     # below names
     assert "; v1.880, " not in status and "(row REDACT1)" not in status
     assert "(row DEADLINE1c1)" not in status
-    assert status.endswith("item quotes the old cell (row DOC102); earlier versions are in CHANGELOG.md)")
+    assert status.endswith("the option with its argument (row DOC100); earlier versions are in CHANGELOG.md)")
     assert status.count("; v1.") == 4 and "(row DEADLINE1b2)" not in status and status.isascii()
