@@ -211,10 +211,17 @@ def load_logs(paths: Sequence[PathLike]) -> List[dict]:
     No record is compared with another of its own file, so ``load_logs([path])`` is
     ``load_records(path)``.
     """
+    return [value for _, value in _placed_logs(paths)]
+
+
+def _placed_logs(paths: Sequence[PathLike]) -> List[Tuple[str, dict]]:
+    """``load_logs``' records in its order, by its rules and checks, each as ``(<path>:<line number>, record)``, so
+    ``model-routing report`` can name the log file and line of a record ``report`` refuses (DESIGN 10 v1.939, row
+    REC3)."""
     if not isinstance(paths, (list, tuple)) or not paths \
             or not all(isinstance(path, (str, Path)) for path in paths):
         raise ValueError(f"paths must be a non-empty list or tuple of paths, got {paths!r}")
-    records: List[dict] = []
+    records: List[Tuple[str, dict]] = []
     earlier: Dict[str, str] = {}
     compare = len(paths) > 1
     for path in paths:
@@ -226,7 +233,7 @@ def load_logs(paths: Sequence[PathLike]) -> List[dict]:
                     raise ValueError(f"{path}:{number}: the same record as {earlier[key]}: a log "
                                      f"given twice, or a copy of one, would count it twice")
                 here.setdefault(key, f"{path}:{number}")
-            records.append(value)
+            records.append((f"{path}:{number}", value))
         for key, where in here.items():
             earlier.setdefault(key, where)
     return records

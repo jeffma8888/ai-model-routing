@@ -18,8 +18,8 @@ from typing import List, Optional
 from . import DATA_DIR
 from .budget import BudgetExceeded, load_budgets
 from .demo import run_demo
-from .monitor import (audited_results, budget_report, delegation_follow, drift_check, load_audits, load_logs,
-                      load_records, opportunities, pair_results, report, shadow_pairs)
+from .monitor import (_placed_logs, audited_results, budget_report, delegation_follow, drift_check, load_audits,
+                      load_logs, load_records, opportunities, pair_results, report, shadow_pairs)
 from .priors import Priors
 from .promotion import _combination, pair_outcomes, pair_workflow_outcomes, paired_promotion
 from .registry import Registry
@@ -807,6 +807,27 @@ _SIDE_COLUMNS = ["pair_attempts", "root_input_tokens", "root_output_tokens", "le
                  "leaf_output_tokens"]
 
 
+# DESIGN 10 v1.939: the start of 8.3 v1.934's refusal of a record, which names the record's place in the records given
+_RECORD_PLACE = re.compile(r"record (\d+) \(call_id ")
+
+
+def _read_logs(paths):
+    """The logs' records as ``load_logs`` reads them, and each record's ``<path>:<line number>`` in the same order
+    (DESIGN 10 v1.939, row REC3)."""
+    placed = _placed_logs(paths)
+    return [rec for _, rec in placed], [where for where, _ in placed]
+
+
+def _at_line(exc: ValueError, wheres) -> ValueError:
+    """A ``ValueError`` of ``report`` or ``opportunities`` that refuses a record by its place (8.3 v1.934), with
+    that record's log file and line put before its message; any other is returned as it is (DESIGN 10 v1.939, row
+    REC3)."""
+    match = _RECORD_PLACE.match(str(exc))
+    if match is None or int(match.group(1)) >= len(wheres):
+        return exc
+    return ValueError(f"{wheres[int(match.group(1))]}: {exc}")
+
+
 def _cmd_report(args) -> int:
     if args.delegation:   # DESIGN 10 v1.689: the checks before any path is read
         for flag, given in (("--opportunities", args.opportunities), ("--by", args.by is not None),
@@ -847,10 +868,13 @@ def _cmd_report(args) -> int:
     # DESIGN 10 v1.729: the registry is read before any log
     current = None if args.current_prices is None else Registry.load(args.current_prices)
     audits = None if args.audits is None else load_audits(args.audits)
-    records = load_logs(args.log)
-    rows = report(records, by=args.by, audits=audits, cache=args.cache,
-                  shadow=args.shadow, anomalies=args.anomalies, registry=current,
-                  sides=args.sides)   # DESIGN 10 v1.926
+    records, wheres = _read_logs(args.log)   # DESIGN 10 v1.939: each record's file and line
+    try:
+        rows = report(records, by=args.by, audits=audits, cache=args.cache,
+                      shadow=args.shadow, anomalies=args.anomalies, registry=current,
+                      sides=args.sides)   # DESIGN 10 v1.926
+    except ValueError as exc:
+        raise _at_line(exc, wheres) from None
     if args.json:
         print(json.dumps(rows, indent=2))
         return EXIT_OK
@@ -958,7 +982,11 @@ def _report_opportunities(args) -> int:
         router = Router(registry, tasks, Stats.load(args.stats))   # a missing file raises
     audits = None if args.audits is None else load_audits(args.audits)
     target = args.target_cost_per_call
-    rows = opportunities(load_logs(args.log), audits=audits, target_cost_per_call=target, router=router)
+    records, wheres = _read_logs(args.log)   # DESIGN 10 v1.939: each record's file and line
+    try:
+        rows = opportunities(records, audits=audits, target_cost_per_call=target, router=router)
+    except ValueError as exc:
+        raise _at_line(exc, wheres) from None
     if args.json:
         print(json.dumps(rows, indent=2))
     else:
