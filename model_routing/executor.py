@@ -1830,16 +1830,27 @@ def _check_counts(model_id: str, completion) -> None:
     """Refuse a completion's ``input_tokens`` or ``output_tokens``, the first in that order, each checked whole,
     that is no ``int`` >= 0 (a ``bool`` is not one) or is one too large for a float, before ``Model.cost`` prices
     it, where it was written as given or raised a bare ``TypeError`` or ``OverflowError`` (DESIGN 7 v1.937, row
-    REC5): a provider bug, not an outage."""
+    REC5): a provider bug, not an outage. Each value is shown by ``repr``, or by its type when that raises."""
     for key in ("input_tokens", "output_tokens"):
         value = getattr(completion, key)
         if not isinstance(value, int) or isinstance(value, bool) or value < 0:
-            raise ValueError(f"provider completion of {model_id!r}: {key} must be an int >= 0, got {value!r}")
+            raise ValueError(f"provider completion of {model_id!r}: {key} must be an int >= 0, "
+                             f"got {_shown(value)}")
         try:
             float(value)
         except OverflowError:
             raise ValueError(f"provider completion of {model_id!r}: {key} is too large for a float to price, "
-                             f"got {value!r}") from None
+                             f"got {_shown(value)}") from None
+
+
+def _shown(value) -> str:
+    """``value``'s ``repr``, or, when that raises (an int with more digits than ``repr()`` writes, or a
+    ``__repr__`` that raises), ``a value of type <type> whose repr raised``, so a refusal still names the model and
+    the key (DESIGN 7 v1.937, review iter-876 must-fix 1)."""
+    try:
+        return repr(value)
+    except Exception:
+        return f"a value of type {type(value).__name__} whose repr raised"
 
 
 def _pair_run(run) -> Tuple[int, int, int, int]:

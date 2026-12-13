@@ -30,6 +30,7 @@ NO_DASH = ("\u2013", "\u2014")
 KEYS = ("input_tokens", "output_tokens")
 REFUSED = [12.5, 12.0, -1, True, "12", None]
 HUGE = 10 ** 309
+VAST = 10 ** 5000   # past the digit limit of int repr on every Python the CI runs
 SMALL = model("x/small", 0.5)
 
 
@@ -95,6 +96,26 @@ def test_a_count_too_large_for_a_float_raises_its_own_message(key):
         ex.call("t", MESSAGES)
     assert str(caught.value) == too_large("x/small", key, HUGE)
     assert monitor.records == []
+
+
+class _NoRepr:
+    def __repr__(self):
+        raise RuntimeError("no repr")
+
+
+@pytest.mark.parametrize("key", KEYS)
+@pytest.mark.parametrize("value, says", [(-VAST, "must be an int >= 0"), (VAST, "is too large for a float to price"),
+                                         (_NoRepr(), "must be an int >= 0")], ids=["minus-vast", "vast", "no-repr"])
+def test_a_count_whose_repr_raises_is_shown_by_its_type(key, value, says):
+    with pytest.raises(Exception):
+        repr(value)
+    ex, monitor, provider = executor(one_model(), {"x/small": bad(key, value)})
+    with pytest.raises(ValueError) as caught:
+        ex.call("t", MESSAGES)
+    assert str(caught.value) == (f"provider completion of 'x/small': {key} {says}, "
+                                 f"got a value of type {type(value).__name__} whose repr raised")
+    assert type(caught.value) is ValueError and caught.value.__cause__ is None
+    assert monitor.records == [] and [m for m, _ in provider.calls] == ["x/small"]
 
 
 def test_a_count_a_float_holds_passes_the_check_and_an_inf_cost_is_left_to_rec9():
@@ -265,7 +286,14 @@ def at_inf():
     return lambda: next(reads)
 
 
-@pytest.mark.parametrize("clock", [backward, lambda: (lambda: math.nan), at_inf], ids=["back", "nan", "inf"])
+def at_nan():
+    return lambda: math.nan
+
+
+CLOCKS = pytest.mark.parametrize("clock", [backward, at_nan, at_inf], ids=["back", "nan", "inf"])
+
+
+@CLOCKS
 def test_an_ok_and_an_error_attempt_write_zero(clock):
     ex, monitor, _ = executor(router(), {"x/small": outage, "x/mid": ok, "x/big": ok}, clock=clock())
     ex.call("t", MESSAGES)
@@ -283,22 +311,37 @@ def test_a_clock_that_moves_forward_keeps_its_latency():
     assert [r["latency_ms"] for r in monitor.records] == [250.0]
 
 
-def test_a_pair_attempt_writes_zero():
-    ex, monitor, _ = executor(pair_router(), {}, clock=backward())
+@CLOCKS
+def test_a_pair_attempt_writes_zero(clock):
+    ex, monitor, _ = executor(pair_router(), {}, clock=clock())
     ex.call_pair("t", ROOTS, LEAVES, MESSAGES, harness([]))
     [rec] = monitor.records
     assert rec["latency_ms"] == 0.0 and rec["outcome"] == "ok" and passes(monitor.records)
 
 
-def test_a_procedure_s_attempts_write_zero():
+def _procedure_run(clock=None):
     proc = Procedure("shape", "1", lambda value, call: ProcedureResult("shaped " + call(value), tool_calls=1,
                                                                        tool_cost_usd=0.0001),
                      max_model_calls=1, max_tool_calls=1, model="x/small")
     route = router(counts={"x/small": 50, "x/big": 100}, extra_stats=[((proc.id, 100, 100), {"cost_usd": 0.0001})])
-    ex, monitor, _ = executor(route, clock=backward())
+    ex, monitor, _ = executor(route, clock=clock)
     ex.call("t", MESSAGES, procedures=(proc,))
-    assert len(monitor.records) == 2 and [r["latency_ms"] for r in monitor.records] == [0.0, 0.0]
-    assert passes(monitor.records)
+    return monitor.records
+
+
+@CLOCKS
+def test_a_procedure_s_attempts_write_zero(clock):
+    records = _procedure_run(clock())
+    assert len(records) == 2 and [r["latency_ms"] for r in records] == [0.0, 0.0]
+    assert passes(records)
+
+
+def test_a_pair_and_a_procedure_under_a_clock_that_moves_forward_keep_their_latency():
+    ex, monitor, _ = executor(pair_router(), {})
+    ex.call_pair("t", ROOTS, LEAVES, MESSAGES, harness([]))
+    # the default clock reads 0.0, 1.0, 2.0 and so on, as at v1.936
+    assert [r["latency_ms"] for r in monitor.records] == [1000.0]
+    assert [r["latency_ms"] for r in _procedure_run()] == [1000.0, 3000.0]
 
 
 # --- docstrings and spec ----------------------------------------------------------------------------------------
@@ -343,6 +386,9 @@ def test_design_7_states_v1_937_last():
                  "(`provider completion of <model>: <key> must be an int >= 0, got <value>`)",
                  "(`provider completion of <model>: <key> is too large for a float to price, got <value>`)",
                  "So `12.5`, `12.0`, `-1`, `True`, `\"12\"` and `None` are refused",
+                 "shown as `a value of type <type> whose repr raised`, so the message still names the model and "
+                 "the key (review iter-876 must-fix 1)",
+                 "(and `10 ** 5000` of each sign and an object whose `repr` raises, each shown by its type)",
                  "`Model.cost`'s check of the two cache counts (v1.589) follows these two, unchanged.",
                  "it propagates from the call (step 2) before its attempt is recorded and no fallback runs",
                  "(v1.595 and v1.597: at 0.0, or at a strict budget's bound)",
