@@ -19,7 +19,7 @@ from test_executor_deadline import _slow
 from test_executor_deadline_workflow import _answer, _called, _decision, _executor
 from test_executor_health import Clock
 from test_readme_production import cap_problems, paragraphs, size
-from test_readme_trim import GROWN_V1_898, GROWN_V1_902, GROWN_V1_907, GROWN_V1_909, ADDED_V1_919, GROWN_V1_922  # v1.898 (row DOC82)
+from test_readme_trim import GROWN_V1_898, GROWN_V1_902, GROWN_V1_907, GROWN_V1_909, GROWN_V1_927, ADDED_V1_919, GROWN_V1_922  # v1.898 (row DOC82)
 from test_readme_trim import (ADDED_V1_897, EXECUTOR_LEAD_V1_737, README_SHA256_V1_896, WORKFLOW_DEADLINE_V1_897,
                               WORKFLOWS, WORKFLOWS_CAP, without_v1_897)
 from test_workflow_rate_limits import MESSAGES, PICK, _fail
@@ -92,7 +92,7 @@ def test_the_readme_less_the_paragraph_is_v1_896_s_and_every_transcript_keeps_it
     # from v1.898 (row DOC82), whose swaps take GROWN_V1_898 (-33) off the README and which without_v1_897 reads through
     # v1.919 (row DOC91): ADDED_V1_919, its `--panel-oracle-k` bullet in the evaluate subsection (tests/test_readme_panel_bound_v1_919.py)
     # v1.922 (row ENSEMBLE4c): GROWN_V1_922, the `--panel-oracle-k` bullet's LLMRouterBench words (tests/test_readme_panel_bound_v1_922.py)
-    assert len(text.encode("utf-8")) - len(without_v1_897(text).encode("utf-8")) == ADDED_V1_897 + GROWN_V1_898 + GROWN_V1_902 + GROWN_V1_907 + GROWN_V1_909 + ADDED_V1_919 + GROWN_V1_922
+    assert len(text.encode("utf-8")) - len(without_v1_897(text).encode("utf-8")) == ADDED_V1_897 + GROWN_V1_898 + GROWN_V1_902 + GROWN_V1_907 + GROWN_V1_909 + GROWN_V1_927 + ADDED_V1_919 + GROWN_V1_922
 
 
 def test_without_v1_897_takes_the_paragraph_once_and_leaves_a_text_without_it():
@@ -160,7 +160,8 @@ def test_design_5_2_states_v1_897_after_v1_895_s_bullet():
     assert lines[at + 2].startswith("- v1.902 README pair deadline (row DOC83; ")  # from v1.902
     assert lines[at + 3].startswith("- v1.907 README later-call deadline (row DOC84; ")  # from v1.907
     assert lines[at + 4].startswith("- v1.909 README procedure time left (row DOC89; ")  # from v1.909
-    assert lines[at + 5].startswith("- v1.668 self-consistency minimum (row JUDGE2b, ")
+    assert lines[at + 5].startswith("- v1.927 README pair side sums (row DEL1ic, part DEL1ic2; ")  # from v1.927
+    assert lines[at + 6].startswith("- v1.668 self-consistency minimum (row JUDGE2b, ")
     five2 = _design().split("\n### 5.2 ", 1)[1].split("\n### 5.3 ", 1)[0]
     assert five2.count(lines[at]) == 1
     bullet = lines[at]
@@ -185,7 +186,7 @@ def test_the_changelog_holds_v1_897_before_v1_898_and_its_clause_left_the_status
     # named test_the_changelog_ends_with_v1_897_and_the_status_line_leads_with_it until v1.898 (row DOC82),
     # whose line follows it and whose clause leads
     changelog = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")
-    last = changelog[-30]  # from v1.903 (row DOC49)
+    last = changelog[-31]  # from v1.903 (row DOC49)
     assert last.startswith("- v1.897 (2026-12-10): docs and tests (5.2, row DOC81). README's `## Route each step of a "
                            "workflow` says")
     assert last.count("`.call_workflow(..., deadline_s=S)` holds one deadline for the whole run") == 1
@@ -193,19 +194,19 @@ def test_the_changelog_holds_v1_897_before_v1_898_and_its_clause_left_the_status
     assert last.endswith("; no package module, README transcript or evidence file changes.")
     assert last.isascii() and len(last.encode("utf-8")) <= 600 and not any(d in last for d in NO_DASH)
     assert sum(line.startswith("- v1.897 ") for line in changelog) == 1
-    assert changelog[-31].startswith("- v1.896 (2026-12-10): ")
-    assert changelog[-29].startswith("- v1.898 (2026-12-10): ")  # from v1.898 (row DOC82)
-    assert changelog[-28].startswith("- v1.899 (2026-12-10): ")  # from v1.899 (row DEADLINE6)
-    assert changelog[-27].startswith("- v1.900 (2026-12-10): ")  # from v1.900 (row DEADLINE6b)
-    assert changelog[-26].startswith("- v1.901 (2026-12-10): ")  # from v1.901 (row DEADLINE7)
-    assert changelog[-25].startswith("- v1.902 (2026-12-11): ")  # from v1.902 (row DOC83)
+    assert changelog[-32].startswith("- v1.896 (2026-12-10): ")
+    assert changelog[-30].startswith("- v1.898 (2026-12-10): ")  # from v1.898 (row DOC82)
+    assert changelog[-29].startswith("- v1.899 (2026-12-10): ")  # from v1.899 (row DEADLINE6)
+    assert changelog[-28].startswith("- v1.900 (2026-12-10): ")  # from v1.900 (row DEADLINE6b)
+    assert changelog[-27].startswith("- v1.901 (2026-12-10): ")  # from v1.901 (row DEADLINE7)
+    assert changelog[-26].startswith("- v1.902 (2026-12-11): ")  # from v1.902 (row DOC83)
     status = _design().split("\n")[2]
-    assert status.startswith("Status: v1.926, 2026-12-12 (v1.926, ")  # from v1.913 (row ENSEMBLE2), whose clause leads
-    assert status.count("(row DEL1ic1); v1.925, spec, code and tests: ") == 1  # v1.925's second
-    assert status.count("(row DEL1ib); v1.924, docs and tests: ") == 1  # v1.924's third
-    assert status.count("(row DOC97); v1.923, spec, code and tests: ") == 1  # v1.923's fourth
-    assert status.count("(row DEL1ia); v1.922, docs and tests: ") == 1  # v1.922's fifth
-    assert "; v1.921, " not in status and "(row ENSEMBLE4b)" not in status  # from v1.926 (row DEL1ic1)
+    assert status.startswith("Status: v1.927, 2026-12-12 (v1.927, ")  # from v1.913 (row ENSEMBLE2), whose clause leads
+    assert status.count("(row DEL1ic2); v1.926, spec, code and tests: ") == 1  # v1.926's second
+    assert status.count("(row DEL1ic1); v1.925, spec, code and tests: ") == 1  # v1.925's third
+    assert status.count("(row DEL1ib); v1.924, docs and tests: ") == 1  # v1.924's fourth
+    assert status.count("(row DOC97); v1.923, spec, code and tests: ") == 1  # v1.923's fifth
+    assert "; v1.922, " not in status and "(row ENSEMBLE4c)" not in status  # from v1.927 (row DEL1ic2)
     assert "; v1.907, " not in status and "(row DOC84)" not in status  # from v1.912 (row ENSEMBLE1b)
     assert "; v1.906, " not in status and "(row VAL2)" not in status  # from v1.911 (row DOC90)
     assert "; v1.905, " not in status and "(row DEADLINE9)" not in status  # from v1.910 (row ENSEMBLE1a)
@@ -213,7 +214,7 @@ def test_the_changelog_holds_v1_897_before_v1_898_and_its_clause_left_the_status
     assert "; v1.903, " not in status and "(row DOC49)" not in status  # from v1.908 (row DEADLINE10)
     assert "; v1.902, " not in status and "(row DOC83)" not in status  # from v1.907 (row DOC84)
     # v1.908's fifth and last, from v1.912 (row ENSEMBLE1b)
-    assert status.endswith("(row ENSEMBLE4c); earlier versions are in CHANGELOG.md)")
+    assert status.endswith("(row DEL1ia); earlier versions are in CHANGELOG.md)")
     assert "; v1.901, " not in status and "(row DEADLINE7)" not in status  # from v1.906 (row VAL2)
     assert "; v1.899, " not in status and "(row DEADLINE6)" not in status  # from v1.904 (row DEADLINE8)
     assert "; v1.900, " not in status and "(row DEADLINE6b)" not in status  # from v1.905 (row DEADLINE9)
@@ -221,4 +222,4 @@ def test_the_changelog_holds_v1_897_before_v1_898_and_its_clause_left_the_status
     assert "; v1.897, " not in status and "(row DOC81)" not in status  # from v1.902 (row DOC83)
     assert "; v1.896, " not in status and "(row DEADLINE5)" not in status  # from v1.901 (row DEADLINE7)
     assert status.count("; v1.") == 4 and status.isascii() and "(row DEADLINE3)" not in status  # from v1.898
-    assert status.endswith("bound beside RouterBench's (row ENSEMBLE4c); earlier versions are in CHANGELOG.md)")  # from v1.912 (row ENSEMBLE1b)
+    assert status.endswith("`pair_results` need none (row DEL1ia); earlier versions are in CHANGELOG.md)")  # from v1.912 (row ENSEMBLE1b)

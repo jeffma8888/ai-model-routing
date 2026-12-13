@@ -21,6 +21,7 @@ from test_readme_evidence_budget import CAPS, measure
 from test_readme_production import PRODUCTION, PRODUCTION_CAP, anchors, link_problems, size
 from test_readme_trim import (GROWN_V1_922, LLMROUTERBENCH_PANEL_V1_922, PANEL_BULLET_V1_919, PANEL_BULLET_V1_922,
                               README_SHA256_V1_921, without_v1_922)
+from test_readme_trim import GROWN_V1_927  # v1.927 (row DEL1ic2)
 
 ROOT = Path(__file__).resolve().parents[1]
 README = ROOT / "README.md"
@@ -152,7 +153,7 @@ def test_the_readme_less_v1_922_has_v1_921_s_bytes_and_every_transcript_its_own(
     text = _read(README)
     assert hashlib.sha256(without_v1_922(text).encode("utf-8")).hexdigest() == README_SHA256_V1_921
     assert TRANSCRIPT.findall(text) == TRANSCRIPT.findall(without_v1_922(text)) != []
-    assert len(text.encode("utf-8")) - len(without_v1_922(text).encode("utf-8")) == GROWN_V1_922
+    assert len(text.encode("utf-8")) - len(without_v1_922(text).encode("utf-8")) == GROWN_V1_922 + GROWN_V1_927  # from v1.927
     assert without_v1_922(without_v1_922(text)) == without_v1_922(text) != text
     assert without_v1_922("no such bullet") == "no such bullet"
 
@@ -160,7 +161,7 @@ def test_the_readme_less_v1_922_has_v1_921_s_bytes_and_every_transcript_its_own(
 def test_the_capped_sections_keep_their_bytes():
     text, before = _read(README), without_v1_922(_read(README))
     assert [dict(measure(t))["RouterBench"] for t in (text, before)] == [ROUTERBENCH_V1_921] * 2
-    assert [size(t, PRODUCTION) for t in (text, before)] == [PRODUCTION_V1_921] * 2
+    assert [size(t, PRODUCTION) for t in (text, before)] == [PRODUCTION_V1_921 + GROWN_V1_927, PRODUCTION_V1_921]  # from v1.927 (row DEL1ic2)
     assert CAPS["routing"] == 4_600 and PRODUCTION_CAP == 30_000
 
 
@@ -227,14 +228,15 @@ def test_the_changelog_holds_v1_922_and_its_clause_comes_second_in_the_status_li
     # named test_the_changelog_ends_with_v1_922_and_the_status_line_leads_with_it until v1.923 (row DEL1ia), whose
     # line follows it and whose clause leads
     line = changelog_line("v1.922")
-    assert _read(CHANGELOG).rstrip("\n").split("\n")[-5] == line  # from v1.926 (row DEL1ic1)
+    assert _read(CHANGELOG).rstrip("\n").split("\n")[-6] == line  # from v1.927 (row DEL1ic2)
     assert line.startswith("- v1.922 (2026-12-12): docs and tests (12.4, row ENSEMBLE4c, review iter-857 should-fix "
                            "2). README's `--panel-oracle-k` bullet goes on to LLMRouterBench's panel bound ")
     assert line.endswith(" No package module, README transcript or results file changes.")
     assert len(line.encode("utf-8")) <= 600 and not re.search(r"\d+ bytes", line)
     status = next(l for l in _read(DESIGN).split("\n") if l.startswith("Status: "))
-    assert status.startswith("Status: v1.926, 2026-12-12 (v1.926, ")  # from v1.923 (row DEL1ia)
-    assert status.count("(row DEL1ia); v1.922, docs and tests: README's panel bullet and the research note's Fusion "
-                        "line name LLMRouterBench's panel bound beside RouterBench's (row ENSEMBLE4c); earlier versions "
-                        "are in CHANGELOG.md)") == 1  # from v1.926 (row DEL1ic1), which pushed v1.921's off
+    assert status.startswith("Status: v1.927, 2026-12-12 (v1.927, ")  # from v1.923 (row DEL1ia)
+    # from v1.926 (row DEL1ic1), which pushed v1.921's off, v1.922's clause ended the line, and v1.927's (row
+    # DEL1ic2) pushed it off, so v1.923's ends it
+    assert "; v1.922, " not in status and "(row ENSEMBLE4c)" not in status
+    assert status.endswith(" (row DEL1ia); earlier versions are in CHANGELOG.md)")
     assert "; v1.917, " not in status and "(row DOC93)" not in status

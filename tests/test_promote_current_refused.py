@@ -21,7 +21,7 @@ from pathlib import Path
 import pytest
 
 from test_readme_production import paragraphs
-from test_readme_trim import GROWN_V1_898, GROWN_V1_902, GROWN_V1_907, GROWN_V1_909, ADDED_V1_919, GROWN_V1_922  # v1.898 (row DOC82)
+from test_readme_trim import GROWN_V1_898, GROWN_V1_902, GROWN_V1_907, GROWN_V1_909, GROWN_V1_927, ADDED_V1_919, GROWN_V1_922  # v1.898 (row DOC82)
 from test_readme_trim import GROWN_V1_820  # v1.820 (row DOC67)
 from test_readme_trim import ADDED_V1_824  # v1.824 (row E28b)
 from test_readme_trim import GROWN_V1_832  # v1.832 (row E28d)
@@ -371,11 +371,12 @@ def test_the_readme_less_the_two_changes_has_v1_759_s_bytes():
     # v1.902 (row DOC83): GROWN_V1_902, its deadline sentence naming `.call_pair` and a pair harness's time left (tests/test_readme_pair_deadline_v1_902.py)
     # v1.907 (row DOC84): GROWN_V1_907, its deadline sentence naming the shed shadow and the strong leg and procedure call not made, and the two clauses it drops for room (tests/test_readme_later_calls_deadline_v1_907.py)
     # v1.909 (row DOC89): GROWN_V1_909, its deadline sentence naming a procedure's `fn` reading the time left, and the sliced-call clause it drops for room (tests/test_readme_procedure_time_left_v1_909.py)
+    # v1.927 (row DEL1ic, part DEL1ic2): GROWN_V1_927, its pair-paragraph clause on `report --sides` and the two clauses it drops for room (tests/test_readme_report_sides_v1_927.py)
     # v1.889 (row DOC79): ADDED_V1_889, its bullet on the adapter's redaction (tests/test_readme_redaction_v1_889.py)
     # v1.897 (row DOC81): ADDED_V1_897, its paragraph on the run's deadline (tests/test_readme_workflow_deadline_v1_897.py)
     # v1.919 (row DOC91): ADDED_V1_919, its `--panel-oracle-k` bullet in the evaluate subsection (tests/test_readme_panel_bound_v1_919.py)
     # v1.922 (row ENSEMBLE4c): GROWN_V1_922, the `--panel-oracle-k` bullet's LLMRouterBench words (tests/test_readme_panel_bound_v1_922.py)
-    assert len(old.encode("utf-8")) == len(text.encode("utf-8")) - ADDED_V1_762 - ADDED_V1_771 + CUT_V1_773 - ADDED_V1_774 - ADDED_V1_776 - ADDED_V1_781 - ADDED_V1_782 - ADDED_V1_783 - ADDED_V1_804 - GROWN_V1_820 - ADDED_V1_850 - GROWN_V1_851 - GROWN_V1_852 - GROWN_V1_869 - ADDED_V1_870 - ADDED_V1_872 - GROWN_V1_875 - ADDED_V1_885 - GROWN_V1_886 - GROWN_V1_887 - GROWN_V1_888 - GROWN_V1_898 - GROWN_V1_902 - GROWN_V1_907 - GROWN_V1_909 - ADDED_V1_919 - GROWN_V1_922 - ADDED_V1_889 - ADDED_V1_897 - ADDED_V1_807 - ADDED_V1_824 - GROWN_V1_832  # from v1.773 (row P2c3) plus CUT_V1_773, the bytes it took out of the evidence summary
+    assert len(old.encode("utf-8")) == len(text.encode("utf-8")) - ADDED_V1_762 - ADDED_V1_771 + CUT_V1_773 - ADDED_V1_774 - ADDED_V1_776 - ADDED_V1_781 - ADDED_V1_782 - ADDED_V1_783 - ADDED_V1_804 - GROWN_V1_820 - ADDED_V1_850 - GROWN_V1_851 - GROWN_V1_852 - GROWN_V1_869 - ADDED_V1_870 - ADDED_V1_872 - GROWN_V1_875 - ADDED_V1_885 - GROWN_V1_886 - GROWN_V1_887 - GROWN_V1_888 - GROWN_V1_898 - GROWN_V1_902 - GROWN_V1_907 - GROWN_V1_909 - GROWN_V1_927 - ADDED_V1_919 - GROWN_V1_922 - ADDED_V1_889 - ADDED_V1_897 - ADDED_V1_807 - ADDED_V1_824 - GROWN_V1_832  # from v1.773 (row P2c3) plus CUT_V1_773, the bytes it took out of the evidence summary
     assert hashlib.sha256(old.encode("utf-8")).hexdigest() == README_SHA256_V1_759
 
 
@@ -429,7 +430,7 @@ def test_the_spec_changelog_and_status_state_v1_760():
     # from v1.761 (row T64) its clause came second, right after v1.761's, and from v1.764 (row T65) it ended the
     # line, v1.759's having left it; from v1.765 (row BATCH1a) it is in CHANGELOG.md alone
     assert "; v1.760, " not in status and "; v1.759, " not in status and "(row CHAIN9)" not in status
-    assert status.endswith("(row ENSEMBLE4c); earlier versions are in CHANGELOG.md)") and "(row CHAIN7)" not in status
+    assert status.endswith("(row DEL1ia); earlier versions are in CHANGELOG.md)") and "(row CHAIN7)" not in status
     changelog = read("CHANGELOG.md").rstrip("\n").splitlines()
     # from v1.761 (row T64) each changelog line below is one further from the end
     # from v1.762 (row DEL3a) each changelog line below is one further from the end
@@ -442,9 +443,9 @@ def test_the_spec_changelog_and_status_state_v1_760():
     # from v1.769 (row BATCH1e) each changelog line below is one further from the end
     # from v1.770 (row BATCH1c) each changelog line below is one further from the end
     # from v1.771 (row BATCH1g) each changelog line below is one further from the end
-    assert changelog[-167].startswith("- v1.760 (2026-12-01): spec, code, docs and tests (10, 5.2, row CHAIN9). ")
-    assert len(changelog[-167].encode("utf-8")) <= 600
-    for text in (body, readme, status, changelog[-167]):
+    assert changelog[-168].startswith("- v1.760 (2026-12-01): spec, code, docs and tests (10, 5.2, row CHAIN9). ")
+    assert len(changelog[-168].encode("utf-8")) <= 600
+    for text in (body, readme, status, changelog[-168]):
         assert text.isascii() and "\u2014" not in text and "\u2013" not in text
 
 
@@ -474,14 +475,14 @@ def test_the_spec_changelog_and_status_state_v1_761():
     status = design.splitlines()[2]
     # from v1.762 (row DEL3a) its clause was second, right after v1.762's, and from v1.765 (row BATCH1a) it ended
     # the line, v1.760's having left it; from v1.766 (row DOC63) it is in CHANGELOG.md alone
-    assert status.startswith("Status: v1.926, 2026-12-12 (v1.926, ")
+    assert status.startswith("Status: v1.927, 2026-12-12 (v1.927, ")
     assert "; v1.761, " not in status and "(row T64)" not in status
-    assert re.findall(r"(?:\(|; )(v1\.\d+), ", status) == ["v1.926", "v1.925", "v1.924", "v1.923", "v1.922"]
-    assert status.endswith("(row ENSEMBLE4c); earlier versions are in CHANGELOG.md)") and "(row GATE2)" not in status
+    assert re.findall(r"(?:\(|; )(v1\.\d+), ", status) == ["v1.927", "v1.926", "v1.925", "v1.924", "v1.923"]
+    assert status.endswith("(row DEL1ia); earlier versions are in CHANGELOG.md)") and "(row GATE2)" not in status
     assert len(status.encode("utf-8")) <= 6_000
     changelog = read("CHANGELOG.md").rstrip("\n").splitlines()
-    assert changelog[-166].startswith("- v1.761 (2026-12-01): spec and tests (10, row T64). ")
-    assert changelog[-166].endswith("Every package module, README byte and evidence file keeps its bytes.")
-    assert len(changelog[-166].encode("utf-8")) <= 600
-    for text in (added, status, changelog[-166]):
+    assert changelog[-167].startswith("- v1.761 (2026-12-01): spec and tests (10, row T64). ")
+    assert changelog[-167].endswith("Every package module, README byte and evidence file keeps its bytes.")
+    assert len(changelog[-167].encode("utf-8")) <= 600
+    for text in (added, status, changelog[-167]):
         assert text.isascii() and "\u2014" not in text and "\u2013" not in text

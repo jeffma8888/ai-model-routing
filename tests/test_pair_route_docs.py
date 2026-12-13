@@ -42,7 +42,8 @@ PARAGRAPH = (
     "`model-routing select-pair TASK --root MODEL ... --leaf MODEL ...` admits `<root>+<leaf>` only on its own runs, "
     "each side priced from a results row's `root_input_tokens`, `root_output_tokens`, "
     "`leaf_input_tokens` and `leaf_output_tokens`, and `Executor.call_pair` runs the harness on the pair, "
-    "held and settled on your budgets (`DESIGN.md` 4.3, 5.2, 7 and 10). "
+    "held and settled on your budgets; `model-routing report --log PATH --sides` adds columns summing the four and, "
+    "with `--current-prices`, each side's cost (`DESIGN.md` 4.3, 5.2, 7, 8.3 and 10). "  # from v1.927 (row DEL1ic2)
     f"For Harvey [the orchestrator gets the strong model]({ANCHOR}).")
 STRONG, CHEAP, LEAF = "r/strong", "r/cheap", "l/cheap"
 PRICES = {STRONG: (10.0, 30.0), CHEAP: (0.2, 0.6), LEAF: (0.1, 0.3)}  # USD per million input and output tokens
@@ -104,7 +105,7 @@ def test_the_paragraph_follows_the_one_on_the_self_consistency_minimum_inside_th
     assert text.count(PARAGRAPH) == 1 and found.count(PARAGRAPH) == 1
     at = found.index(PARAGRAPH)
     assert at > 0 and found[at - 1].startswith(CONSISTENCY_LEAD)
-    assert len(PARAGRAPH.encode("utf-8")) <= 600  # 600 from v1.682 (row PROD1k), 587 at v1.680
+    assert len(PARAGRAPH.encode("utf-8")) <= 750  # 750 from v1.927 (row DEL1ic2), 600 from v1.682 (row PROD1k), 587 at v1.680
     assert size(text, PRODUCTION) <= PRODUCTION_CAP == 30_000
     assert "\u2014" not in PARAGRAPH and "\u2013" not in PARAGRAPH and "```" not in PARAGRAPH
     assert link_problems(text) == []
@@ -252,10 +253,10 @@ def test_a_refuse_budget_under_the_estimate_refuses_the_pair_before_the_harness(
 # --- DESIGN ---------------------------------------------------------------------------------------
 
 def test_the_pointer_names_each_subsection_that_states_a_claim():
-    says("(`DESIGN.md` 4.3, 5.2, 7 and 10).")
+    says("(`DESIGN.md` 4.3, 5.2, 7, 8.3 and 10).")  # 8.3 from v1.927 (row DEL1ic2)
     design = read("DESIGN.md")
-    starts = {"4.3": "### 4.3 ", "5.2": "### 5.2 ", "7": "## 7. ", "10": "## 10. "}
-    ends = {"4.3": "### 4.4 ", "5.2": "### 5.3 ", "7": "## 8. ", "10": "## 11. "}
+    starts = {"4.3": "### 4.3 ", "5.2": "### 5.2 ", "7": "## 7. ", "8.3": "### 8.3 ", "10": "## 10. "}
+    ends = {"4.3": "### 4.4 ", "5.2": "### 5.3 ", "7": "## 8. ", "8.3": "## 9. ", "10": "## 11. "}
     part = {k: design[design.index("\n" + v):design.index("\n" + ends[k], design.index("\n" + v))]
             for k, v in starts.items()}
     assert "\n- v1.672 a pair's side tokens from a results row (row DEL1bb" in part["4.3"]
@@ -270,3 +271,7 @@ def test_the_pointer_names_each_subsection_that_states_a_claim():
     # review iter-538 should-fix 2: 10 v1.676's Not-in-this-version clause names the version that adds it
     assert "README's paragraph on the pair route (row PROD1j, which v1.680 adds in 5.2); " in part["10"]
     assert "README's paragraph on the pair route (row PROD1j);" not in design
+    # v1.927 (row DEL1ic2): the `--sides` clause is 8.3 v1.923's and 10 v1.926's, and 5.2 v1.927 places it
+    assert "\n- v1.923 `report(records, by=\"model\", audits=None, " in part["8.3"]
+    assert "\n  - v1.926 `report --log PATH --sides` (row DEL1ic, part DEL1ic1, " in part["10"]
+    assert "\n- v1.927 README pair side sums (row DEL1ic, part DEL1ic2; " in part["5.2"]

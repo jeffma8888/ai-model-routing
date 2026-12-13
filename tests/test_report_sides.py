@@ -235,7 +235,7 @@ def test_the_changelog_holds_v1_923_and_its_clause_comes_second_in_the_status_li
     # named test_the_changelog_ends_with_v1_923_and_the_status_line_leads_with_it until v1.924 (row DOC97), whose
     # line follows it, restates it in place (review iter-861 should-fix 2) and whose clause leads
     changelog = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")
-    last = changelog[-4]
+    last = changelog[-5]
     assert last.startswith("- v1.923 (2026-12-12): spec, code and tests (7, 8.3, row DEL1i, part DEL1ia). "
                            "`report(..., sides=True)` gives each row `pair_attempts` and the sums of the four side "
                            "token keys over its side records, those of `.call_pair` and of `.call_delegated` given a "
@@ -244,14 +244,16 @@ def test_the_changelog_holds_v1_923_and_its_clause_comes_second_in_the_status_li
                          "transcript and evidence file.")
     assert last.isascii() and len(last.encode("utf-8")) <= 600 and not any(d in last for d in NO_DASH)
     assert sum(line.startswith("- v1.923 ") for line in changelog) == 1
-    assert changelog[-5].startswith("- v1.922 (2026-12-12): ")
+    assert changelog[-6].startswith("- v1.922 (2026-12-12): ")
     status = DESIGN.read_text(encoding="utf-8").split("\n")[2]
-    assert status.startswith("Status: v1.926, 2026-12-12 (v1.926, ")  # from v1.924 (row DOC97)
+    assert status.startswith("Status: v1.927, 2026-12-12 (v1.927, ")  # from v1.924 (row DOC97)
     assert status.count("(row DOC97); v1.923, spec, code and tests: `report(..., sides=True)` gives each row the root "
                         "and leaf token sums of its pair calls, and 8.3 says why `shadow_pairs` and `pair_results` "
-                        "need none (row DEL1ia); v1.922, ") == 1
+                        "need none (row DEL1ia); earlier versions are in CHANGELOG.md)") == 1
+    # v1.927's clause (row DEL1ic2) pushed v1.922's (row ENSEMBLE4c) off, so v1.923's ends the line
+    assert "; v1.922, " not in status
     # v1.923's clause pushed v1.918's (row DOC94) off, and v1.924's v1.919's (row DOC91), so v1.920's ends the line
     assert "; v1.919, " not in status and "(row DOC91)" not in status
     assert "; v1.918, " not in status and "(row DOC94)" not in status
     assert status.count("; v1.") == 4 and status.isascii()
-    assert status.endswith("beside RouterBench's (row ENSEMBLE4c); earlier versions are in CHANGELOG.md)")
+    assert status.endswith("need none (row DEL1ia); earlier versions are in CHANGELOG.md)")

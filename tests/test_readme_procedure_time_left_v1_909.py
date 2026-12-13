@@ -23,7 +23,7 @@ from test_procedure_rate_limits import PID, SMALL
 from test_procedure_time_left import _call
 from test_readme_outage_replay_v1_885 import PROMOTE_LEAD
 from test_readme_production import PRODUCTION, PRODUCTION_CAP, paragraphs, size
-from test_readme_trim import (DEADLINE_V1_907, DEADLINE_V1_909, GROWN_V1_909, HEALTH_END_V1_884, HEALTH_LEAD,
+from test_readme_trim import (DEADLINE_V1_907, DEADLINE_V1_909, GROWN_V1_909, GROWN_V1_927, HEALTH_END_V1_884, HEALTH_LEAD,
                               LATER_V1_909, OUTAGE_V1_886, PROCEDURE_CLAUSE_V1_909, README_SHA256_V1_906,
                               README_SHA256_V1_908, SCOPE_LEAD, SCOPE_V1_908, SCOPE_V1_909, SWAPS_V1_909,
                               without_v1_907, without_v1_909)
@@ -135,7 +135,8 @@ def test_the_dropped_clause_is_gone_and_stated_where_its_paragraph_s_pointer_nam
 def test_the_section_holds_the_stated_room():
     text = _readme()
     assert size(without_v1_909(text), PRODUCTION) == SECTION_V1_908
-    assert size(text, PRODUCTION) == SECTION_V1_908 + GROWN_V1_909 == SECTION_V1_909 <= PRODUCTION_CAP
+    # from v1.927 (row DEL1ic, part DEL1ic2) the section is GROWN_V1_927 bytes more (tests/test_readme_report_sides_v1_927.py)
+    assert size(text, PRODUCTION) - GROWN_V1_927 == SECTION_V1_908 + GROWN_V1_909 == SECTION_V1_909 <= PRODUCTION_CAP
     assert PRODUCTION_CAP - SECTION_V1_909 == ROOM_V1_909
 
 
@@ -190,7 +191,8 @@ def test_design_5_2_states_v1_909_after_v1_907_and_restates_the_room():
     lines = design.split("\n")
     [at] = [i for i, line in enumerate(lines) if line.startswith("- v1.909 README procedure time left (row DOC89; ")]
     assert lines[at - 1].startswith("- v1.907 README later-call deadline (row DOC84; ")
-    assert lines[at + 1].startswith("- v1.668 self-consistency minimum (row JUDGE2b, ")
+    assert lines[at + 1].startswith("- v1.927 README pair side sums (row DEL1ic, part DEL1ic2; ")  # from v1.927
+    assert lines[at + 2].startswith("- v1.668 self-consistency minimum (row JUDGE2b, ")
     five2 = design.split("\n### 5.2 ", 1)[1].split("\n### 5.3 ", 1)[0]
     bullet = lines[at]
     assert five2.count(bullet) == 1
@@ -216,9 +218,8 @@ def test_design_5_2_states_v1_909_after_v1_907_and_restates_the_room():
     assert bullet.count("`") % 2 == 0 and "``" not in bullet
     assert _bytes(bullet) <= 6_000 and not any(d in bullet for d in NO_DASH)
     assert design.count("Room, as of v1.") == 1
-    assert design.count(f"Room, as of v1.909: `## Running it in production` is {SECTION_V1_909:,} of its "
-                        f"{PRODUCTION_CAP:,}-byte cap (v1.629), {ROOM_V1_909:,} bytes of room, which the README words "
-                        "of later rows share.") == 1
+    # from v1.927 (row DEL1ic, part DEL1ic2) the one room sentence is v1.927's (tests/test_readme_report_sides_v1_927.py)
+    assert "Room, as of v1.909: " not in design
     for _, _, _, _, _, phrase in DROPPED_V1_909:
         assert bullet.count(phrase) == 1, phrase
 
@@ -228,7 +229,7 @@ def test_the_changelog_holds_v1_909_before_v1_910_and_its_clause_has_left_the_st
     # whose line follows it and whose clause leads, then ..._and_its_clause_comes_second until v1.914 (row
     # ENSEMBLE3a), whose clause pushed v1.909's off the line
     changelog = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")
-    last = changelog[-18]
+    last = changelog[-19]
     assert last.startswith("- v1.909 (2026-12-11): docs and tests (5.2, row DOC89). README's sentence on a whole-call "
                            "`deadline_s` in `## Running it in production` ends on a procedure's `fn` reading the time "
                            "left with `handle.time_left_s()` (4.5 and 7 v1.908)")
@@ -236,12 +237,12 @@ def test_the_changelog_holds_v1_909_before_v1_910_and_its_clause_has_left_the_st
     assert last.endswith(" No package module, README transcript or evidence file changes.")
     assert "bytes" not in last and last.isascii() and _bytes(last) <= 600 and not any(d in last for d in NO_DASH)
     assert sum(line.startswith("- v1.909 ") for line in changelog) == 1
-    assert changelog[-19].startswith("- v1.908 (2026-12-11): ")
-    assert changelog[-17].startswith("- v1.910 (2026-12-11): ")  # from v1.910 (row ENSEMBLE1a)
+    assert changelog[-20].startswith("- v1.908 (2026-12-11): ")
+    assert changelog[-18].startswith("- v1.910 (2026-12-11): ")  # from v1.910 (row ENSEMBLE1a)
     status = _design().split("\n")[2]
-    assert status.startswith("Status: v1.926, 2026-12-12 (v1.926, ")  # from v1.914 (row ENSEMBLE3a), whose clause leads
+    assert status.startswith("Status: v1.927, 2026-12-12 (v1.927, ")  # from v1.914 (row ENSEMBLE3a), whose clause leads
     assert "; v1.909, " not in status and "(row DOC89)" not in status  # from v1.914 (row ENSEMBLE3a) it is in CHANGELOG.md alone
-    assert status.endswith("(row ENSEMBLE4c); earlier versions are in CHANGELOG.md)")  # v1.910's clause ends it
+    assert status.endswith("(row DEL1ia); earlier versions are in CHANGELOG.md)")  # v1.910's clause ends it
     assert "; v1.904, " not in status and "(row DEADLINE8)" not in status
     assert status.count("; v1.") == 4 and status.isascii()
-    assert status.endswith("bound beside RouterBench's (row ENSEMBLE4c); earlier versions are in CHANGELOG.md)")
+    assert status.endswith("`pair_results` need none (row DEL1ia); earlier versions are in CHANGELOG.md)")
