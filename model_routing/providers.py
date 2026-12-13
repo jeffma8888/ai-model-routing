@@ -23,7 +23,8 @@ class Completion:
 
     ``cached_input_tokens`` and ``cache_write_tokens`` are the input tokens the provider says the
     call read from its prompt cache and wrote to it, each counted inside ``input_tokens``; ``None``
-    means it did not say, unknown and never 0 (DESIGN 6 v1.589). The executor checks them.
+    means it did not say, unknown and never 0 (DESIGN 6 v1.589). The executor checks them, and from v1.937
+    ``input_tokens`` and ``output_tokens`` too (DESIGN 7 v1.937).
     """
 
     text: str

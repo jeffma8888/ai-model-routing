@@ -17,7 +17,7 @@ from pathlib import Path
 import pytest
 
 from model_routing import (Budget, BudgetLedger, Cascade, Completion, Executor, FakeProvider, Monitor, Procedure,
-                           ProcedureResult, opportunities, report)
+                           ProcedureResult, Variant, opportunities, report)
 from model_routing.budget import billing_bound
 from test_call_pair import LEAVES, ROOTS, harness
 from test_record_keys import COUNTS, MESSAGES, MODELS, TS, model, ok, outage, router
@@ -235,13 +235,15 @@ def test_a_warn_budget_s_hold_settles_at_zero():
 
 
 def test_a_strict_budget_s_hold_settles_at_its_bound_as_any_raised_call_s():
-    bounded = model("x/small", 0.5, provider_options={"max_tokens": 500})
+    bounded = model("x/small@capped", 0.5, variant=Variant("capped", provider_options={"max_tokens": 500}))
     spent = []
-    for script in ({"x/small": bad("output_tokens", None)}, {"x/small": _raises_runtime_error}):
+    for script, raised in (({bounded.id: bad("output_tokens", None)}, ValueError),
+                           ({bounded.id: _raises_runtime_error}, RuntimeError)):
         ledger = BudgetLedger([Budget("s", 100.0, "refuse", strict=True)])
-        ex, _, _ = executor(one_model(bounded), script, ledger=ledger)
-        with pytest.raises((ValueError, RuntimeError)):
+        ex, _, provider = executor(one_model(bounded), script, ledger=ledger)
+        with pytest.raises(raised) as caught:
             ex.call("t", MESSAGES)
+        assert type(caught.value) is raised and [m for m, _ in provider.calls] == [bounded.id]
         assert ledger.held_usd("s") == 0.0
         spent.append(ledger.spent_usd("s"))
     assert spent[0] == spent[1] == billing_bound(bounded) > 0

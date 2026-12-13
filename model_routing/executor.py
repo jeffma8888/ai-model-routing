@@ -153,7 +153,8 @@ def _new_id() -> str:
 class Executor:
     """Executes calls against the primary model, falling back on provider errors.
 
-    ``clock`` returns seconds for latency timing, ``now`` returns an ISO 8601
+    ``clock`` returns seconds for latency timing, a latency that is not a finite number above 0, as a
+    clock that steps back gives, written as 0.0 (DESIGN 7 v1.937), ``now`` returns an ISO 8601
     UTC timestamp and ``id_factory`` returns a call ID; all are injectable. ``ledger``, None
     or a :class:`BudgetLedger`, holds each provider call's estimate before it and settles its
     measured cost after (DESIGN 7 v1.595); a ``downgrade`` budget moves a call to the next route
@@ -587,7 +588,7 @@ class Executor:
                         if not any(exc is refusal for refusal in refusals):
                             raise
                         run, error = None, f"{type(exc).__name__}: {exc}"
-                    latency_ms = float((self.clock() - start) * 1000.0)
+                    latency_ms = _latency_ms(self.clock() - start)  # DESIGN 7 v1.937
                 counts, text = (0, 0, 0, 0), None
                 if error is not None:
                     attempt = Attempt(entry, "error", error, latency_ms, 0, 0, 0.0)
@@ -1544,7 +1545,7 @@ class Executor:
             error = f"{type(exc).__name__}: {exc}"
         if state["bug"] is not None:
             raise state["bug"]
-        latency_ms = float((self.clock() - start) * 1000.0)
+        latency_ms = _latency_ms(self.clock() - start)  # DESIGN 7 v1.937
         text = None
         if run is None:
             attempt = Attempt(proc.id, "error", error, latency_ms, 0, 0, 0.0)
@@ -1620,7 +1621,10 @@ class Executor:
         left makes no call: an ``error`` attempt with no second read; a time left that is not finite passes no
         keyword (DESIGN 7 v1.884). From v1.905 ``any_provider``, true for a cascade's strong leg and each model
         call of a procedure's handle, makes no call with none left whatever the provider's signature, and passes
-        ``time_left_s`` still only to a provider that takes it (DESIGN 7 v1.905)."""
+        ``time_left_s`` still only to a provider that takes it (DESIGN 7 v1.905). From v1.937 a completion whose
+        ``input_tokens`` or ``output_tokens`` is no ``int`` >= 0, or is one too large for a float, raises
+        ``ValueError`` naming the model and the key, after the health count and before ``Model.cost``, and a
+        latency that is not a finite number above 0 is written as 0.0 (DESIGN 7 v1.937)."""
         options = registry.get(model_id).provider_options if model_id in registry else {}
         start = self.clock()
         extra = {}
@@ -1640,16 +1644,17 @@ class Executor:
                 completion = self.provider.complete(model_id, messages, task.timeout_s, **extra)
         except ProviderError as exc:
             end = self.clock()
-            latency_ms = float((end - start) * 1000.0)
+            latency_ms = _latency_ms(end - start)  # DESIGN 7 v1.937
             if self.rate_limiter is not None:  # DESIGN 7 v1.812: before the settle and any record
                 self._close(model_id, exc)
             if self.open_after_errors is not None:  # DESIGN 7 v1.836: the latency read, so no added clock read
                 self._health_error(model_id, end)
             return Attempt(model_id, "error", f"{type(exc).__name__}: {exc}",
                            latency_ms, 0, 0, 0.0), None, exc
-        latency_ms = float((self.clock() - start) * 1000.0)
+        latency_ms = _latency_ms(self.clock() - start)  # DESIGN 7 v1.937
         if self.open_after_errors is not None:  # DESIGN 7 v1.836: the provider answered
             self._health_answer(model_id)
+        _check_counts(model_id, completion)  # DESIGN 7 v1.937: after the health count, before Model.cost
         # DESIGN 7 v1.589: a provider's own completion type may hold only the three v1.588 fields
         cached = getattr(completion, "cached_input_tokens", None)
         write = getattr(completion, "cache_write_tokens", None)
@@ -1811,6 +1816,30 @@ def _pair_splits(registry, entry: str) -> List[Tuple[str, str]]:
         return []
     return [(entry[:i], entry[i + 1:]) for i, char in enumerate(entry)
             if char == "+" and entry[:i] in registry and entry[i + 1:] in registry]
+
+
+def _latency_ms(seconds) -> float:
+    """An attempt's ``latency_ms`` from the seconds between its two clock reads: that times 1000 as a ``float``
+    when it is above 0 and finite, else 0.0, so a clock that steps back or gives NaN or an infinity writes no
+    latency ``report`` refuses (DESIGN 7 v1.937, row REC5)."""
+    ms = float(seconds * 1000.0)
+    return ms if 0.0 < ms < math.inf else 0.0
+
+
+def _check_counts(model_id: str, completion) -> None:
+    """Refuse a completion's ``input_tokens`` or ``output_tokens``, the first in that order, each checked whole,
+    that is no ``int`` >= 0 (a ``bool`` is not one) or is one too large for a float, before ``Model.cost`` prices
+    it, where it was written as given or raised a bare ``TypeError`` or ``OverflowError`` (DESIGN 7 v1.937, row
+    REC5): a provider bug, not an outage."""
+    for key in ("input_tokens", "output_tokens"):
+        value = getattr(completion, key)
+        if not isinstance(value, int) or isinstance(value, bool) or value < 0:
+            raise ValueError(f"provider completion of {model_id!r}: {key} must be an int >= 0, got {value!r}")
+        try:
+            float(value)
+        except OverflowError:
+            raise ValueError(f"provider completion of {model_id!r}: {key} is too large for a float to price, "
+                             f"got {value!r}") from None
 
 
 def _pair_run(run) -> Tuple[int, int, int, int]:
