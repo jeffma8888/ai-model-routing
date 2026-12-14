@@ -17,7 +17,7 @@ import pytest
 
 from test_rate_limit_readme import CHALLENGER_LEAD, ESTIMATE_LEAD, PARAGRAPH, WITHOUT_LATER
 from test_readme_production import PRODUCTION, PRODUCTION_CAP, cap_problems, link_problems, paragraphs, size
-from test_readme_trim import GROWN_V1_898, GROWN_V1_902, GROWN_V1_907, GROWN_V1_909, GROWN_V1_927, GROWN_V1_928, ADDED_V1_919, GROWN_V1_922  # v1.898 (row DOC82)
+from test_readme_trim import GROWN_V1_898, GROWN_V1_902, GROWN_V1_907, GROWN_V1_909, GROWN_V1_927, GROWN_V1_928, GROWN_V1_953, ADDED_V1_919, GROWN_V1_922  # v1.898 (row DOC82)
 from test_readme_trim import (ADDED_V1_804, GROWN_V1_820, LATER, RATE_LEAD, README_SHA256_V1_803, README_SHA256_V1_819,
                               SWAP_V1_820, without_later, without_v1_804, without_v1_820)
 from test_readme_trim import without_v1_851  # v1.851 (row T115)
@@ -188,8 +188,9 @@ def test_the_section_keeps_its_room_and_the_readme_less_the_restatement_is_v1_81
     # v1.909 (row DOC89): GROWN_V1_909, its deadline sentence naming a procedure's `fn` reading the time left, and the sliced-call clause it drops for room (tests/test_readme_procedure_time_left_v1_909.py)
     # v1.927 (row DEL1ic, part DEL1ic2): GROWN_V1_927, its pair-paragraph clause on `report --sides` and the two clauses it drops for room (tests/test_readme_report_sides_v1_927.py)
     # v1.928 (row DOC99): GROWN_V1_928, the `--sides` clause naming `--current-prices REGISTRY` (tests/test_readme_current_prices_v1_928.py)
-    assert size(text, PRODUCTION) - ADDED_V1_850 - GROWN_V1_851 - GROWN_V1_852 - GROWN_V1_869 - ADDED_V1_870 - ADDED_V1_872 - ADDED_V1_875 - ADDED_V1_885 - GROWN_V1_886 - GROWN_V1_887 - GROWN_V1_888 - GROWN_V1_898 - GROWN_V1_902 - GROWN_V1_907 - GROWN_V1_909 - GROWN_V1_927 - GROWN_V1_928 == 28_809 + GROWN_V1_820 == 29_487 <= PRODUCTION_CAP - ROOM
-    assert PRODUCTION_CAP - size(text, PRODUCTION) + ADDED_V1_850 + GROWN_V1_851 + GROWN_V1_852 + GROWN_V1_869 + ADDED_V1_870 + ADDED_V1_872 + ADDED_V1_875 + ADDED_V1_885 + GROWN_V1_886 + GROWN_V1_887 + GROWN_V1_888 + GROWN_V1_898 + GROWN_V1_902 + GROWN_V1_907 + GROWN_V1_909 + GROWN_V1_927 + GROWN_V1_928 == 513 and ADDED_V1_850 == 510 > ROOM
+    # v1.953 (row LOG3b): GROWN_V1_953, the write-errors sentence less the three clauses dropped for room (tests/test_readme_write_errors_v1_953.py)
+    assert size(text, PRODUCTION) - ADDED_V1_850 - GROWN_V1_851 - GROWN_V1_852 - GROWN_V1_869 - ADDED_V1_870 - ADDED_V1_872 - ADDED_V1_875 - ADDED_V1_885 - GROWN_V1_886 - GROWN_V1_887 - GROWN_V1_888 - GROWN_V1_898 - GROWN_V1_902 - GROWN_V1_907 - GROWN_V1_909 - GROWN_V1_927 - GROWN_V1_928 - GROWN_V1_953 == 28_809 + GROWN_V1_820 == 29_487 <= PRODUCTION_CAP - ROOM
+    assert PRODUCTION_CAP - size(text, PRODUCTION) + ADDED_V1_850 + GROWN_V1_851 + GROWN_V1_852 + GROWN_V1_869 + ADDED_V1_870 + ADDED_V1_872 + ADDED_V1_875 + ADDED_V1_885 + GROWN_V1_886 + GROWN_V1_887 + GROWN_V1_888 + GROWN_V1_898 + GROWN_V1_902 + GROWN_V1_907 + GROWN_V1_909 + GROWN_V1_927 + GROWN_V1_928 + GROWN_V1_953 == 513 and ADDED_V1_850 == 510 > ROOM
     # v1.851 (row T115): GROWN_V1_851, -250, makes the 3 bytes left 253 (tests/test_health_readme_v1_851.py)
     # v1.852 (row T116): GROWN_V1_852, +22, makes them 231 (tests/test_health_readme_v1_852.py)
     # v1.869 (row DOC72): GROWN_V1_869, -1,505, makes them 1,736 (tests/test_readme_room_v1_869.py)
@@ -206,7 +207,8 @@ def test_the_section_keeps_its_room_and_the_readme_less_the_restatement_is_v1_81
     # v1.909 (row DOC89): GROWN_V1_909, its deadline sentence naming a procedure's `fn` reading the time left, and the sliced-call clause it drops for room (tests/test_readme_procedure_time_left_v1_909.py)
     # v1.927 (row DEL1ic, part DEL1ic2): GROWN_V1_927, its pair-paragraph clause on `report --sides` and the two clauses it drops for room (tests/test_readme_report_sides_v1_927.py)
     # v1.928 (row DOC99): GROWN_V1_928, the `--sides` clause naming `--current-prices REGISTRY` (tests/test_readme_current_prices_v1_928.py)
-    assert PRODUCTION_CAP - size(text, PRODUCTION) == 3 - GROWN_V1_851 - GROWN_V1_852 - GROWN_V1_869 - ADDED_V1_870 - ADDED_V1_872 - ADDED_V1_875 - ADDED_V1_885 - GROWN_V1_886 - GROWN_V1_887 - GROWN_V1_888 - GROWN_V1_898 - GROWN_V1_902 - GROWN_V1_907 - GROWN_V1_909 - GROWN_V1_927 - GROWN_V1_928 == 10  # 2 until v1.898 (row DOC82), 35 until v1.902 (row DOC83), 34 until v1.907 (row DOC84), 3 until v1.909 (row DOC89), 30 until v1.927 (row DEL1ic2), 19 until v1.928 (row DOC99)
+    # v1.953 (row LOG3b): GROWN_V1_953, the write-errors sentence less the three clauses dropped for room (tests/test_readme_write_errors_v1_953.py)
+    assert PRODUCTION_CAP - size(text, PRODUCTION) == 3 - GROWN_V1_851 - GROWN_V1_852 - GROWN_V1_869 - ADDED_V1_870 - ADDED_V1_872 - ADDED_V1_875 - ADDED_V1_885 - GROWN_V1_886 - GROWN_V1_887 - GROWN_V1_888 - GROWN_V1_898 - GROWN_V1_902 - GROWN_V1_907 - GROWN_V1_909 - GROWN_V1_927 - GROWN_V1_928 - GROWN_V1_953 == 91  # 10 until v1.953 (row LOG3b), 2 until v1.898 (row DOC82), 35 until v1.902 (row DOC83), 34 until v1.907 (row DOC84), 3 until v1.909 (row DOC89), 30 until v1.927 (row DEL1ic2), 19 until v1.928 (row DOC99)
     assert cap_problems(text, PRODUCTION_CAP, PRODUCTION) == []
     v1_819 = without_v1_820(text)
     assert hashlib.sha256(v1_819.encode("utf-8")).hexdigest() == README_SHA256_V1_819 and v1_819 != text
@@ -230,11 +232,12 @@ def test_the_section_keeps_its_room_and_the_readme_less_the_restatement_is_v1_81
     # v1.909 (row DOC89): GROWN_V1_909, its deadline sentence naming a procedure's `fn` reading the time left, and the sliced-call clause it drops for room (tests/test_readme_procedure_time_left_v1_909.py)
     # v1.927 (row DEL1ic, part DEL1ic2): GROWN_V1_927, its pair-paragraph clause on `report --sides` and the two clauses it drops for room (tests/test_readme_report_sides_v1_927.py)
     # v1.928 (row DOC99): GROWN_V1_928, the `--sides` clause naming `--current-prices REGISTRY` (tests/test_readme_current_prices_v1_928.py)
+    # v1.953 (row LOG3b): GROWN_V1_953, the write-errors sentence less the three clauses dropped for room (tests/test_readme_write_errors_v1_953.py)
     # v1.889 (row DOC79): ADDED_V1_889, its bullet on the adapter's redaction (tests/test_readme_redaction_v1_889.py)
     # v1.897 (row DOC81): ADDED_V1_897, its paragraph on the run's deadline (tests/test_readme_workflow_deadline_v1_897.py)
     # v1.919 (row DOC91): ADDED_V1_919, its `--panel-oracle-k` bullet in the evaluate subsection (tests/test_readme_panel_bound_v1_919.py)
     # v1.922 (row ENSEMBLE4c): GROWN_V1_922, the `--panel-oracle-k` bullet's LLMRouterBench words (tests/test_readme_panel_bound_v1_922.py)
-    assert len(text.encode("utf-8")) - len(v1_819.encode("utf-8")) == GROWN_V1_820 + ADDED_V1_824 + GROWN_V1_832 + ADDED_V1_850 + GROWN_V1_851 + GROWN_V1_852 + GROWN_V1_869 + ADDED_V1_870 + ADDED_V1_872 + GROWN_V1_875 + ADDED_V1_885 + GROWN_V1_886 + GROWN_V1_887 + GROWN_V1_888 + GROWN_V1_898 + GROWN_V1_902 + GROWN_V1_907 + GROWN_V1_909 + GROWN_V1_927 + GROWN_V1_928 + ADDED_V1_919 + GROWN_V1_922 + ADDED_V1_889 + ADDED_V1_897
+    assert len(text.encode("utf-8")) - len(v1_819.encode("utf-8")) == GROWN_V1_820 + ADDED_V1_824 + GROWN_V1_832 + ADDED_V1_850 + GROWN_V1_851 + GROWN_V1_852 + GROWN_V1_869 + ADDED_V1_870 + ADDED_V1_872 + GROWN_V1_875 + ADDED_V1_885 + GROWN_V1_886 + GROWN_V1_887 + GROWN_V1_888 + GROWN_V1_898 + GROWN_V1_902 + GROWN_V1_907 + GROWN_V1_909 + GROWN_V1_927 + GROWN_V1_928 + GROWN_V1_953 + ADDED_V1_919 + GROWN_V1_922 + ADDED_V1_889 + ADDED_V1_897
     assert hashlib.sha256(without_v1_804(text).encode("utf-8")).hexdigest() == README_SHA256_V1_803  # reads through it
     # LATER keeps v1.804's bytes as the record of what was added, so the section less LATER keeps its bytes
     assert LATER[-1] == (RATE_LEAD, ADDED_V1_804) and size(without_later(text), PRODUCTION) == WITHOUT_LATER == 18_426
@@ -271,14 +274,14 @@ def test_the_changelog_holds_v1_820_and_its_clause_left_the_status_line():
     # CHANGELOG line follows it and whose Status clause leads; test_the_changelog_and_the_status_line_hold_v1_820
     # until v1.825 (row E28c), whose clause pushed v1.820's out of the line
     changelog = read("CHANGELOG.md").rstrip("\n").splitlines()
-    assert changelog[-133].startswith("- v1.820 (2026-12-05): docs and tests (4.6, row DOC67). README's paragraph on "
+    assert changelog[-134].startswith("- v1.820 (2026-12-05): docs and tests (4.6, row DOC67). README's paragraph on "
                                     "rate limits is restated in place for v1.810 to v1.818: ")
-    assert changelog[-133].endswith(" The production section is 29,487 of its 30,000 bytes; no package module, README "
+    assert changelog[-134].endswith(" The production section is 29,487 of its 30,000 bytes; no package module, README "
                                   "transcript or evidence file changes.")
-    assert len(changelog[-133].encode("utf-8")) <= 600 and changelog[-133].isascii()
+    assert len(changelog[-134].encode("utf-8")) <= 600 and changelog[-134].isascii()
     status = read("DESIGN.md").split("\n")[2]
-    assert status.startswith("Status: v1.952, 2026-12-13 (v1.952, ")
+    assert status.startswith("Status: v1.953, 2026-12-14 (v1.953, ")
     # its clause was the line's last from v1.824 (row E28b) until v1.825 (row E28c), whose clause pushed it out
     assert "; v1.820, " not in status and "(row DOC67)" not in status
     assert status.count("; v1.") == 4 and "; v1.819, " not in status
-    assert status.endswith("(row REC22); earlier versions are in CHANGELOG.md)")
+    assert status.endswith("(row REC23); earlier versions are in CHANGELOG.md)")

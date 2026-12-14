@@ -16,6 +16,7 @@ from pathlib import Path
 from model_routing.cli import _build_parser
 from test_readme_production import PRODUCTION, PRODUCTION_CAP, size
 from test_readme_trim import (CURRENT_V1_949, CURRENT_V1_950, GROWN_V1_950, README_SHA256_V1_949, SWAPS_V1_950,
+                              without_v1_953,
                               without_v1_950)
 from test_research_current_prices_v1_933 import worktree_text_files
 
@@ -88,9 +89,11 @@ def test_the_note_names_the_option_with_the_parser_s_argument():
 def test_the_readme_less_v1_950_has_v1_949_s_bytes_and_the_section_its_size():
     text = _read(README)
     assert _sha(without_v1_950(text)) == README_SHA256_V1_949 and GROWN_V1_950 == 0
-    assert len(text.encode("utf-8")) == len(without_v1_950(text).encode("utf-8"))
+    # from v1.953 (row LOG3b) on v1.952's bytes, since without_v1_950 reads through without_v1_953
+    assert len(without_v1_953(text).encode("utf-8")) == len(without_v1_950(text).encode("utf-8"))
     assert TRANSCRIPT.findall(text) == TRANSCRIPT.findall(without_v1_950(text)) != []
-    assert size(text, PRODUCTION) == size(without_v1_950(text), PRODUCTION) == SECTION_V1_950 <= PRODUCTION_CAP
+    # from v1.953 (row LOG3b): the section is measured on the text less v1.953's words
+    assert size(without_v1_953(text), PRODUCTION) == size(without_v1_950(text), PRODUCTION) == SECTION_V1_950 <= PRODUCTION_CAP
     assert without_v1_950(without_v1_950(text)) == without_v1_950(text)  # a text with none of v1.950's words
 
 
@@ -146,7 +149,8 @@ def test_design_5_2_restates_v1_731_s_clause_and_states_v1_950_after_v1_928():
     assert v1_731.count(RESTATED_V1_731) == 1 and OLD not in v1_731
     [at] = [i for i, x in enumerate(lines) if x.startswith(ITEM_HEAD)]
     assert lines[at - 1].startswith("- v1.928 README current prices argument (row DOC99, ")
-    assert lines[at + 1].startswith("- v1.668 self-consistency minimum (row JUDGE2b, ")
+    assert lines[at + 1].startswith("- v1.953 README log write errors (row LOG3b; ")  # from v1.953 (row LOG3b)
+    assert lines[at + 2].startswith("- v1.668 self-consistency minimum (row JUDGE2b, ")
     item = lines[at]
     for words in ("names the `--current` option of `model-routing prices --check` with the argument `FILE`, while "
                   "the parser shows it as `PATH` (10 v1.730)",
@@ -192,15 +196,15 @@ def test_the_changelog_holds_v1_950_and_its_clause_comes_second_in_the_status_li
     # named test_the_changelog_ends_with_v1_950_and_the_status_line_leads_with_it until v1.951 (row LOG3),
     # whose line follows it and whose clause leads
     changelog = _read(CHANGELOG).rstrip("\n").split("\n")
-    assert changelog[-3] == V1_950_LINE
-    assert changelog[-4].startswith("- v1.949 (2026-12-13): ")
+    assert changelog[-4] == V1_950_LINE
+    assert changelog[-5].startswith("- v1.949 (2026-12-13): ")
     assert sum(line.startswith("- v1.950 ") for line in changelog) == 1
     assert V1_950_LINE.isascii() and not any(d in V1_950_LINE for d in NO_DASH) and OLD not in V1_950_LINE
     assert len(V1_950_LINE.encode("utf-8")) <= 600 and "bytes" not in V1_950_LINE
     status = _read(DESIGN).split("\n")[2]
-    assert status.startswith("Status: v1.952, 2026-12-13 (v1.952, ")  # from v1.951 (row LOG3)
+    assert status.startswith("Status: v1.953, 2026-12-14 (v1.953, ")  # from v1.951 (row LOG3)
     assert status.count("(row LOG3); " + CLAUSE_V1_950 + "; v1.949, docs and tests: ") == 1
     assert "; v1.945, " not in status and "(row REC19)" not in status  # v1.950's clause pushed v1.945's off
     assert "; v1.946, " not in status and "(row REC20)" not in status  # from v1.951 (row LOG3)
-    assert status.endswith(" (row REC22); earlier versions are in CHANGELOG.md)")
+    assert status.endswith(" (row REC23); earlier versions are in CHANGELOG.md)")
     assert status.count("; v1.") == 4 and status.isascii() and OLD not in status

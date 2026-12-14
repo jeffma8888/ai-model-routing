@@ -16,6 +16,7 @@ from pathlib import Path
 
 from test_latency_docs import ROWS, TASK, WORK, run
 from test_readme_production import PRODUCTION, PRODUCTION_CAP, link_problems, paragraphs, size
+from test_readme_trim import without_v1_953  # v1.953 (row LOG3b)
 
 from model_routing import Stats
 from model_routing.delegation import PARENT_CONSISTENCY_UNKNOWN, PARENT_INCONSISTENT
@@ -78,7 +79,9 @@ def reasons(data):
 # --- README -------------------------------------------------------------------------------------
 
 def test_the_paragraph_follows_the_one_on_consensus_labels_inside_the_cap():
-    text = read("README.md")
+    # from v1.953 (row LOG3b) on v1.952's words, since v1.953 drops the paragraph's inline-parent clause for room
+    # (tests/test_readme_write_errors_v1_953.py)
+    text = without_v1_953(read("README.md"))
     found = paragraphs(text, PRODUCTION)
     # placed by its neighbour (v1.655, row T30); tests/test_readme_trim.py names the section's last paragraph
     assert text.count(PARAGRAPH) == 1 and found.count(PARAGRAPH) == 1
