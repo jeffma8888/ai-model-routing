@@ -183,6 +183,21 @@ V1_947_HEAD = (
     "records hold an `int` `attempt` at least 0, or none, reports as at v1.946, key for key.")
 
 
+V1_947_TESTS = (
+    "  - Tests (tests/test_report_record_attempt.py): each refused value raises the named message at its place "
+    "after a budget record, by `report` with and without `shadow=True`, with `rate_limited=True` and with "
+    "`deadline_cut=True`, and by `opportunities`, on a final record and on one that is not; a shadow record's "
+    "by `report` alone, `opportunities` passing it by; `attempt` named before `latency_ms`, the checked keys "
+    "in 8.1's order; an `int` too large for a float passes, as an attempt after the first; a record that "
+    "lacks `attempt` and ones with 0, 1 and 2, their rows by hand; the records the executor writes pass; "
+    "review iter-884's probe log through `main`, under each of the ten option sets of "
+    "tests/test_report_record_place_cli.py, exits 2 with nothing on stdout and one `error:` line naming its "
+    "file and line, and with `--opportunities` exits 0, and a routed record's refused `attempt` is named by "
+    "its file and line under all ten; the docstrings; 10 v1.939's sentence kept; and the spec, CHANGELOG and "
+    "Status lines."
+)
+
+
 def test_design_8_3_ends_with_v1_947_after_v1_946():
     lines = _eight3()
     [at] = [i for i, line in enumerate(lines) if line.startswith("- v1.947 ")]
@@ -191,6 +206,7 @@ def test_design_8_3_ends_with_v1_947_after_v1_946():
     assert lines[at] == V1_947_HEAD
     assert [line.split(" (")[0].split(":")[0] for line in lines[at + 1:]] == [
         "  - Checked", "  - Refused", "  - Why", "  - Unchanged", "  - Tests", "  - Not in this version"]
+    assert lines[at + 5] == V1_947_TESTS   # every test of this file named
     item = "\n".join(lines[at:])
     for words in ("first, before `latency_ms`, as 8.1's Attempt records table orders them",
                   "`record <place> (call_id <call_id>): attempt must be an int >= 0, got <value>`",
