@@ -10,9 +10,14 @@ and `load_audits`, still raises. Committed ahead of the code (v1.952 red commit)
 From v1.955 (row LOG2c, review iter-893 should-fix 2 and 3) `pairs`, `drift`, `select --window`, `report
 --delegation` and `report --shadow` each run on a cut log against the same log less its cut line, with the exit
 code and an output that is not empty asserted: `pairs` on a log with one shadow pair, `drift` on a fixed day.
+
+From v1.957 (row LOG2d, review iter-893 nits 1 to 7) a read that raises, by `load_logs` or by `report`, is checked to
+warn of no line it left out; `__all__` is checked against its names at v1.951; `_numbered_objects`' docstring and the
+monitor module's import lines are checked; and v1.952's Read, Unchanged, CLI and Tests bullets are restated in place.
 """
 
 import contextlib
+import hashlib
 import inspect
 import io
 import json
@@ -25,7 +30,7 @@ import pytest
 import model_routing
 from model_routing import (Completion, Executor, FakeProvider, Model, Monitor, Registry, Router, Stats, Task,
                            load_audits, load_logs, load_records, shadow_pairs)
-from model_routing import cli
+from model_routing import cli, monitor
 from model_routing.cli import main
 from test_delegation_follow import mode
 
@@ -170,6 +175,32 @@ def test_two_cut_files_give_two_warnings_in_file_order(tmp_path):
                       (UserWarning, f"{b}:1{LEFT_OUT}{json_error(part_b)}")]
 
 
+def refused(path):
+    """``path``: two records, then a line with a line end that is no JSON, then a record; returns the error its
+    line 2 raises. The records are not ``RECORDS``, so no record of it equals one of another file (v1.620)."""
+    bad = '{"call_id": "c8", "ta'
+    path.write_text(json.dumps(attempt("c7")) + "\n" + bad + "\n" + json.dumps(attempt("c8")) + "\n",
+                    encoding="utf-8")
+    return f"{path}:2: invalid JSON: {json_error(bad + chr(10))}"  # the line is parsed with its line end
+
+
+def test_a_read_that_raises_warns_of_no_line_it_left_out(tmp_path):
+    # v1.957 (row LOG2d, review iter-893 nit 4): the warnings come once the files are read, so a read that raises
+    # names no cut line it left out on the way
+    torn, bad = tmp_path / "calls.jsonl", tmp_path / "bad.jsonl"
+    logged(torn)
+    cut(torn)
+    error = refused(bad)
+    with warnings.catch_warnings(record=True) as caught:
+        warnings.simplefilter("always")
+        with pytest.raises(ValueError) as exc:
+            load_logs([str(torn), str(bad)])
+    assert str(exc.value) == error
+    assert caught == []
+    records, caught = read([torn])  # the cut log alone still warns
+    assert records == RECORDS[:2] and len(caught) == 1
+
+
 def test_load_records_and_load_audits_still_refuse_a_cut_last_line(tmp_path):
     log = tmp_path / "calls.jsonl"
     logged(log)
@@ -219,8 +250,20 @@ def test_report_names_a_cut_line_of_the_first_of_two_logs(tmp_path):
     logged(rest, [attempt("c9")])
     want = run(["report", "--log", trimmed, "--log", rest, "--json"])
     got = run(["report", "--log", torn, "--log", rest, "--json"])
-    assert (got[0], got[1]) == (want[0], want[1]) == (0, want[1])
+    assert want[0] == 0 and want[1] != ""  # from v1.957 (row LOG2d): a clause compared want[1] with itself
+    assert (got[0], got[1]) == (want[0], want[1])
     assert got[2] == warning + want[2]
+    assert len(json.loads(got[1])) == 2  # a/m from the cut log's records and the rest's, b/m from the cut log's
+
+
+def test_report_on_a_cut_log_and_a_log_with_a_refused_line_prints_only_the_error(tmp_path):
+    # v1.957 (row LOG2d, review iter-893 nit 4)
+    torn, trimmed, warning = torn_and_trimmed(tmp_path)
+    bad = tmp_path / "bad.jsonl"
+    error = refused(bad)
+    for extra in ([], ["--json"]):
+        assert run(["report", "--log", torn, "--log", bad] + extra) == (2, "", f"error: {error}\n")
+    assert run(["report", "--log", torn])[2] == warning  # the cut log alone still prints its warning line
 
 
 # --- v1.955 (row LOG2c): each command on a cut log against the same log less its cut line --------------------
@@ -350,15 +393,23 @@ def test_report_shadow_prints_the_warning_then_counts_the_shadow_call_before_the
 
 def test_every_cli_read_of_log_goes_through_the_reader_that_warns():
     source = inspect.getsource(cli)
-    assert "load_logs(" not in source.replace("from .monitor import", "")
+    assert "load_logs(" not in source  # from v1.957 (row LOG2d) with no `.replace`, which matched nothing
+    assert "_placed_logs(paths, cut)" in inspect.getsource(cli._read_logs)
     for name in ("_cmd_report", "_report_opportunities", "_report_delegation", "_cmd_pairs", "_cmd_drift",
                  "_window_stats"):
         assert "_read_logs(args.log)" in inspect.getsource(getattr(cli, name)), name
 
 
+# `model_routing.__all__` at v1.951 (0f64bd1): 93 names, joined by "\n", by this sha256; a version that adds or
+# removes a name moves the pin and says so here
+ALL_V1_951 = (93, "379b8a1adea18374b9ddcbaf4a9ea6fcc2a5922f61d3e937a701bc03d80fc6b8")
+
+
 def test_load_logs_keeps_its_signature_and_the_package_exports_no_new_name():
     assert list(inspect.signature(load_logs).parameters) == ["paths"]
-    assert not {"CutLineWarning", "load_live_logs"} & set(model_routing.__all__)
+    names = model_routing.__all__  # from v1.957 (row LOG2d), where two names no version gave were checked
+    assert (len(names), hashlib.sha256("\n".join(names).encode("utf-8")).hexdigest()) == ALL_V1_951
+    assert len(set(names)) == len(names) and "load_logs" in names
 
 
 def section_82():
@@ -401,28 +452,31 @@ CLAUSE_V1_952 = (
     "commands that read `--log` print that warning (row LOG2)")
 
 
-def test_the_changelog_holds_v1_952_and_its_clause_ends_the_status_line():
+def test_the_changelog_holds_v1_952_and_its_clause_has_left_the_status_line():
     # named test_the_changelog_ends_with_v1_952_and_the_status_line_leads_with_it until v1.953 (row LOG3b),
-    # whose line follows it and whose clause leads, and
+    # whose line follows it and whose clause leads, then
     # test_the_changelog_holds_v1_952_and_its_clause_comes_second_in_the_status_line until v1.956 (row LOG2b),
-    # whose clause pushed v1.951's off, so v1.952's is the line's last
+    # whose clause pushed v1.951's off, so v1.952's was the line's last, and
+    # test_the_changelog_holds_v1_952_and_its_clause_ends_the_status_line until v1.957 (row LOG2d), whose clause
+    # pushed v1.952's off
     changelog = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")
-    assert changelog[-5] == V1_952_LINE
-    assert changelog[-6].startswith("- v1.951 (2026-12-13): ")
+    assert changelog[-6] == V1_952_LINE
+    assert changelog[-7].startswith("- v1.951 (2026-12-13): ")
     assert sum(line.startswith("- v1.952 ") for line in changelog) == 1
     assert V1_952_LINE.isascii() and not any(d in V1_952_LINE for d in NO_DASH)
     assert len(V1_952_LINE.encode("utf-8")) <= 600
     status = DESIGN.read_text(encoding="utf-8").split("\n")[2]
-    assert status.startswith("Status: v1.956, 2026-12-14 (v1.956, ")  # from v1.953 (row LOG3b)
-    assert status.count("(row LOG3b); " + CLAUSE_V1_952 + "; earlier versions are in CHANGELOG.md)") == 1  # from v1.956 (row LOG2b)
+    assert status.startswith("Status: v1.957, 2026-12-14 (v1.957, ")  # from v1.953 (row LOG3b)
+    assert "; v1.952, " not in status and "(row LOG2)" not in status and CLAUSE_V1_952 not in status  # from v1.957 (row LOG2d)
     assert "; v1.951, " not in status and "(row LOG3)" not in status  # from v1.956 (row LOG2b)
     assert "; v1.947, " not in status and "(row REC21)" not in status  # v1.952's clause pushed v1.947's off
-    assert status.endswith(" (row LOG2); earlier versions are in CHANGELOG.md)")
+    assert status.endswith(" (row LOG3b); earlier versions are in CHANGELOG.md)")
     assert status.count("; v1.") == 4 and status.isascii()
 
 
 
-def test_design_8_2_ends_with_v1_955():
+def test_design_8_2_states_v1_955():
+    # named test_design_8_2_ends_with_v1_955 until v1.957 (row LOG2d), whose item follows it
     lines = section_82().split("\n")
     head = [i for i, line in enumerate(lines) if line.startswith("- v1.955 docs and tests (row LOG2c, ")]
     assert len(head) == 1
@@ -437,7 +491,7 @@ def test_design_8_2_ends_with_v1_955():
     assert lines[head[0] - 1] == ("  - Not in this version: README names neither the mark nor v1.952's rule; from "
                                   "v1.956 it names `load_logs([path])` as the reader of a log a live monitor "
                                   "writes (row LOG2b, 5.2).")
-    assert lines[head[0] + len(subs) + 1] == ""
+    assert lines[head[0] + len(subs) + 1].startswith("- v1.957 docs, code and tests (row LOG2d, ")  # from v1.957
     body = "\n".join(lines[head[0]:head[0] + 1 + len(subs)])
     for word in ("review iter-893 should-fix 2 and 3", "both of its runs wrote no pair", "from 2027-01-12",
                  "both `pairs` runs write one pair", "on a fixed day, 2026-12-14", "all-time columns read 5/5",
@@ -460,6 +514,16 @@ def test_v1_952_s_tests_bullet_is_restated_at_v1_955():
                  "test_report_delegation_prints_the_warning_then_the_rows_of_the_mode_records_before_the_cut_line",
                  "test_report_shadow_prints_the_warning_then_counts_the_shadow_call_before_the_cut_line"):
         assert callable(globals()[name]), name
+    # from v1.957 (row LOG2d) the bullet names every test of this file before the spec lines' tests
+    for name in ("test_two_cut_files_give_two_warnings_in_file_order",
+                 "test_a_read_that_raises_warns_of_no_line_it_left_out",
+                 "test_report_on_a_cut_log_and_a_log_with_a_refused_line_prints_only_the_error",
+                 "test_report_names_a_cut_line_of_the_first_of_two_logs",
+                 "test_every_cli_read_of_log_goes_through_the_reader_that_warns",
+                 "test_load_logs_keeps_its_signature_and_the_package_exports_no_new_name"):
+        assert callable(globals()[name]), name
+    params = {mark.args[0]: mark.args[1] for mark in test_report_prints_the_warning_then_the_records_before_the_cut_line.pytestmark}
+    assert len(params["extra"]) == 4 and "four option sets" in V1_952_TESTS and "three modes" not in V1_952_TESTS.split("where it left out")[0]
 
 
 V1_952_TESTS = (
@@ -467,12 +531,18 @@ V1_952_TESTS = (
     "records before it returned, one warning naming its line), with CRLF line ends too; a file whose only line "
     "is cut; a cut middle line and a cut line with a line end (refused, the line named); a last line that is "
     "JSON but no object (refused); a whole last line with no line end (read, no warning); two files with a cut "
-    "line ending the first; `load_records` and `load_audits` on a cut line (refused); `report` in three modes, "
+    "line ending the first, and two files each ending in one (two warnings, in file order); a cut log then a log "
+    "with a refused line, by `load_logs` (the error, no warning) and by `report` (exit 2, only the `error:` "
+    "line); `load_records` and `load_audits` on a cut line (refused); `report` with four option sets (none, "
+    "`--json`, `--opportunities` and `--by task`) and on two logs whose first is cut, "
     "`pairs` on a log with one shadow pair, `drift` on a fixed day, and `select --window`, `report "
     "--delegation` and `report --shadow`, each on a cut log against the log less its cut line (the warning "
-    "line, then the same exit code 0 and the same output, not empty); and the spec lines (restated at v1.955, "
+    "line, then the same exit code 0 and the same output, not empty); a read of the CLI's source (each `--log` "
+    "read goes through the reader that warns); `load_logs`' signature and `model_routing.__all__` (unchanged); "
+    "and the spec lines (restated at v1.955, "
     "row LOG2c, where `pairs` and `drift` ran on a log with no shadow pair and on no fixed day, and the other "
-    "three commands were not run).")
+    "three commands were not run, and at v1.957, row LOG2d, where it left out the two cut files, the two logs, "
+    "the source read and the signature test, and said `report` in three modes).")
 V1_955_LINE = (
     "- v1.955 (2026-12-14): docs and tests (8.2, row LOG2c, review iter-893 should-fix 2 and 3). The torn-log "
     "tests of 8.2 v1.952 run `pairs` on a log with one shadow pair before its cut line and `drift` on a fixed "
@@ -486,19 +556,126 @@ CLAUSE_V1_955 = (
     "log less its cut line, with its exit code and output (row LOG2c)")
 
 
-def test_the_changelog_holds_v1_955_and_its_clause_comes_second_in_the_status_line():
+def test_the_changelog_holds_v1_955_and_its_clause_comes_third_in_the_status_line():
     # named test_the_changelog_ends_with_v1_955_and_the_status_line_leads_with_it until v1.956 (row LOG2b),
-    # whose line follows it and whose clause leads
+    # whose line follows it and whose clause leads, and
+    # test_the_changelog_holds_v1_955_and_its_clause_comes_second_in_the_status_line until v1.957 (row LOG2d),
+    # whose clause leads
     changelog = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")
-    assert changelog[-2] == V1_955_LINE
-    assert changelog[-3].startswith("- v1.954 (2026-12-14): ")
+    assert changelog[-3] == V1_955_LINE
+    assert changelog[-4].startswith("- v1.954 (2026-12-14): ")
     assert sum(line.startswith("- v1.955 ") for line in changelog) == 1
     assert V1_955_LINE.isascii() and not any(d in V1_955_LINE for d in NO_DASH)
     assert len(V1_955_LINE.encode("utf-8")) <= 600
     status = DESIGN.read_text(encoding="utf-8").split("\n")[2]
-    assert status.startswith("Status: v1.956, 2026-12-14 (v1.956, ")  # from v1.956 (row LOG2b)
+    assert status.startswith("Status: v1.957, 2026-12-14 (v1.957, ")  # from v1.956 (row LOG2b)
     assert status.count("(row LOG2b); " + CLAUSE_V1_955 + "; v1.954, spec, code and tests: ") == 1
+    assert status.count("(row LOG2d); v1.956, docs and tests: ") == 1  # from v1.957 (row LOG2d)
     assert "; v1.951, " not in status and "(row LOG3)" not in status  # from v1.956 (row LOG2b)
     assert "; v1.950, " not in status and "(row DOC103)" not in status  # v1.955's clause pushed v1.950's off
-    assert status.endswith(" (row LOG2); earlier versions are in CHANGELOG.md)")
+    assert status.endswith(" (row LOG3b); earlier versions are in CHANGELOG.md)")
+    assert status.count("; v1.") == 4 and status.isascii()
+
+
+# --- v1.957 (row LOG2d, review iter-893 nits 1 to 7) ------------------------------------------------------------
+
+def test_numbered_objects_docstring_is_a_raw_string():
+    # nit 1: `\r\n`, `\r` and `\n` in the docstring were a carriage return and line feeds in `__doc__`
+    doc = monitor._numbered_objects.__doc__
+    assert "\r" not in doc and "``\\r\\n`` and ``\\r`` read as ``\\n``" in doc
+    source = inspect.getsource(monitor._numbered_objects)
+    assert source.split("\n")[1].lstrip().startswith('r"""')
+
+
+def test_the_monitor_module_imports_in_alphabetical_order():
+    # nit 7: `import warnings` came before `import threading`
+    lines = inspect.getsource(monitor).split("\n")
+    plain = [line for line in lines[:lines.index("from collections import deque")] if line.startswith("import ")]
+    assert plain == ["import json", "import os", "import threading", "import warnings"]
+
+
+def test_load_logs_docstring_says_a_read_that_raises_warns_of_none():
+    # nit 4
+    doc = " ".join(load_logs.__doc__.split())
+    assert "A read that raises warns of no line it left out." in doc
+
+
+def v1_952_bullet(label):
+    lines = section_82().split("\n")
+    head = lines.index(next(line for line in lines if line.startswith("- v1.952 a torn last line (row LOG2; ")))
+    found = [line for line in lines[head + 1:head + 8] if line.startswith(f"  - {label}: ")]
+    assert len(found) == 1, label
+    return found[0]
+
+
+def test_v1_952_s_read_unchanged_and_cli_bullets_are_restated_at_v1_957():
+    assert v1_952_bullet("Read").endswith(
+        " A read that raises calls `warnings.warn` for no line it left out, so its `ValueError` is the read's one "
+        "report (restated at v1.957, row LOG2d).")
+    assert v1_952_bullet("Unchanged").endswith(
+        " `demo --budgets` reads with `load_records` too, the calls.jsonl its own run wrote afresh, once that run's "
+        "calls have ended, so no writer is beside the read (restated at v1.957, row LOG2d).")
+    assert v1_952_bullet("CLI").endswith(
+        " A read that raises prints no `warning:` line, only its `error:` line, and the command exits 2 (restated at "
+        "v1.957, row LOG2d).")
+    assert v1_952_bullet("Tests (tests/test_monitor_torn_line.py)") == V1_952_TESTS
+    lines = section_82().split("\n")
+    assert sum("restated at v1.957, row LOG2d" in line for line in lines) == 4  # three bullets and v1.957's pointer
+    assert sum("at v1.957, row LOG2d, where it left out" in line for line in lines) == 1  # the Tests bullet
+    # the facts the bullets state: demo reads calls.jsonl with load_records, and the CLI's error line
+    assert 'load_records(Path(args.out) / "calls.jsonl")' in inspect.getsource(cli._cmd_demo)
+    assert "unlink" in inspect.getsource(model_routing.demo.run_demo)
+
+
+def test_design_8_2_ends_with_v1_957():
+    lines = section_82().split("\n")
+    head = [i for i, line in enumerate(lines) if line.startswith("- v1.957 docs, code and tests (row LOG2d, ")]
+    assert len(head) == 1
+    subs = []
+    for line in lines[head[0] + 1:]:
+        if not line.startswith("  - "):
+            break
+        subs.append(line[4:].split(":", 1)[0])
+    assert subs == ["Restated in place", "Code", "Tests (tests/test_monitor_torn_line.py)"]
+    assert lines[head[0] - 1] == ("  - Not in this version: `report`'s other options on a cut log (`--cache`, "
+                                  "`--anomalies`, `--current` and the rest). `model_routing.__all__` is unchanged.")
+    assert lines[head[0] + len(subs) + 1] == ""
+    body = "\n".join(lines[head[0]:head[0] + 1 + len(subs)])
+    for word in ("review iter-893 nits 1 to 7", "warns of no line it left out, so `report --log`",
+                 "prints only its `error:` line", "`demo --budgets` reads its own calls.jsonl with `load_records`",
+                 "left out four tests and said `report` in three modes", "four option sets",
+                 "`_numbered_objects`' docstring was no raw string", "imported `warnings` before `threading`",
+                 "v1.952's Read, Unchanged, CLI and Tests bullets, each marked restated at v1.957, row LOG2d",
+                 "`_numbered_objects`' docstring is a raw string", "in alphabetical order",
+                 "No function, record or message changes", "keeps its 93 names of v1.951",
+                 "`__all__` against its names at v1.951", "compared the output with itself",
+                 "a `.replace` that matched nothing"):
+        assert body.count(word) == 1, word
+    assert body.isascii() and not any(d in body for d in NO_DASH)
+    assert len(model_routing.__all__) == 93
+
+
+V1_957_LINE = (
+    "- v1.957 (2026-12-14): docs, code and tests (8.2, row LOG2d, review iter-893 nits 1 to 7). DESIGN 8.2 v1.952 "
+    "says a `load_logs` read that raises warns of no cut line it left out, so the CLI prints only its `error:` "
+    "line, and that `demo --budgets` reads its own calls.jsonl with `load_records`, and its Tests bullet names "
+    "each test of its file. `_numbered_objects`' docstring is a raw string and the monitor module imports "
+    "`warnings` in order; no function, record, message, README transcript or evidence file changes.")
+CLAUSE_V1_957 = (
+    "v1.957, docs, code and tests: 8.2 v1.952 says a log read that raises prints no warning and that "
+    "`demo --budgets` reads its own calls.jsonl with `load_records`, and its Tests bullet names each test "
+    "of its file; `_numbered_objects`' docstring is raw and `import warnings` is in order (row LOG2d)")
+
+
+def test_the_changelog_ends_with_v1_957_and_the_status_line_leads_with_it():
+    changelog = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")
+    assert changelog[-1] == V1_957_LINE
+    assert changelog[-2].startswith("- v1.956 (2026-12-14): ")
+    assert sum(line.startswith("- v1.957 ") for line in changelog) == 1
+    assert V1_957_LINE.isascii() and not any(d in V1_957_LINE for d in NO_DASH)
+    assert len(V1_957_LINE.encode("utf-8")) <= 600
+    status = DESIGN.read_text(encoding="utf-8").split("\n")[2]
+    assert status.startswith("Status: v1.957, 2026-12-14 (" + CLAUSE_V1_957 + "; v1.956, docs and tests: ")
+    assert "; v1.952, " not in status and "(row LOG2)" not in status  # v1.957's clause pushed v1.952's off
+    assert status.endswith(" (row LOG3b); earlier versions are in CHANGELOG.md)")
     assert status.count("; v1.") == 4 and status.isascii()
