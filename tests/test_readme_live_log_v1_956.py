@@ -185,18 +185,21 @@ CLAUSE_V1_956 = (
     "refuses one (row LOG2b)")
 
 
-def test_the_changelog_holds_v1_956_and_its_clause_comes_second_in_the_status_line():
+def test_the_changelog_holds_v1_956_and_its_clause_ends_the_status_line():
     # named test_the_changelog_ends_with_v1_956_and_the_status_line_leads_with_it until v1.957 (row LOG2d),
-    # whose line follows it and whose clause leads
+    # whose line follows it and whose clause leads, and
+    # test_the_changelog_holds_v1_956_and_its_clause_comes_second_in_the_status_line until v1.960 (row LOG5),
+    # whose clause pushed v1.955's off, so v1.956's is the line's last
     changelog = _read(CHANGELOG).rstrip("\n").split("\n")
-    assert changelog[-4] == V1_956_LINE
-    assert changelog[-5].startswith("- v1.955 (2026-12-14): ")
+    assert changelog[-5] == V1_956_LINE
+    assert changelog[-6].startswith("- v1.955 (2026-12-14): ")
     assert sum(line.startswith("- v1.956 ") for line in changelog) == 1
     assert V1_956_LINE.isascii() and not any(d in V1_956_LINE for d in NO_DASH)
     assert _bytes(V1_956_LINE) <= 600 and "bytes" not in V1_956_LINE
     status = _read(DESIGN).split("\n")[2]
-    assert status.startswith("Status: v1.959, 2026-12-14 (v1.959, ")  # from v1.957 (row LOG2d)
-    assert status.count("(row LOG2d); " + CLAUSE_V1_956 + "; v1.955, docs and tests: ") == 1  # from v1.957
+    assert status.startswith("Status: v1.960, 2026-12-14 (v1.960, ")  # from v1.957 (row LOG2d)
+    assert status.count("(row LOG2d); " + CLAUSE_V1_956 + "; earlier versions are in CHANGELOG.md)") == 1  # from v1.960 (row LOG5)
+    assert "; v1.955, " not in status and "(row LOG2c)" not in status  # from v1.960 (row LOG5)
     assert "; v1.951, " not in status and "(row LOG3)" not in status  # v1.956's clause pushed v1.951's off
-    assert status.endswith(" (row LOG2c); earlier versions are in CHANGELOG.md)")
+    assert status.endswith(" (row LOG2b); earlier versions are in CHANGELOG.md)")
     assert status.count("; v1.") == 4 and status.isascii() and not any(d in status for d in NO_DASH)
