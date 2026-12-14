@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import os
 import warnings
 import threading
 from collections import deque
@@ -93,7 +94,7 @@ def _logged_call(rec) -> bool:
 
 
 class Monitor:
-    """Collects attempt records in memory (by default) and optionally appends them to a JSONL file.
+    r"""Collects attempt records in memory (by default) and optionally appends them to a JSONL file.
 
     One monitor may be shared by the threads of a process (DESIGN 8.2 v1.616): ``record`` holds a
     lock from its append to ``records`` (when it keeps them) through the close of the file, so each
@@ -118,6 +119,10 @@ class Monitor:
     ``raise_write_errors=True`` (keyword-only) counts it and then raises it, as before v1.951; a value that is not a
     bool raises ``ValueError``. A record ``json.dumps`` cannot encode raises its ``TypeError`` before the file is
     opened.
+
+    From v1.954 (DESIGN 8.2, row LOG4), when the file holds bytes and its last is neither ``\n`` nor ``\r``, a line
+    a crash or a failed write cut, ``record`` writes the mark U+0018 and ``\n`` ahead of the record's line, in the
+    same write, so ``load_logs`` can leave the cut line out and read the records after it.
     """
 
     def __init__(self, path: Optional[PathLike] = None, *, keep_records: bool = True,
@@ -167,6 +172,8 @@ class Monitor:
             self.records.append(rec)
         if self.path is not None:
             line = json.dumps(rec) + "\n"  # DESIGN 8.2 v1.951: a record it cannot encode raises before the open
+            if _ends_cut(self.path):  # DESIGN 8.2 v1.954: end a cut line once, in the same write as the record's
+                line = _MARK + "\n" + line
             try:
                 with self.path.open("a", encoding="utf-8") as handle:
                     handle.write(line)
@@ -214,6 +221,22 @@ class Monitor:
         return out
 
 
+_MARK = "\x18"  # DESIGN 8.2 v1.954: U+0018 (CANCEL), which ``json.dumps`` writes only as a ``\u`` escape
+
+
+def _ends_cut(path: Path) -> bool:
+    r"""True when the file at ``path`` holds bytes and its last byte is neither ``\n`` nor ``\r`` (DESIGN 8.2 v1.954).
+    A file that is missing, empty or cannot be read is False, so the append alone decides ``.write_errors``."""
+    try:
+        with open(path, "rb") as handle:  # one byte, read in binary so no line end is translated
+            if handle.seek(0, os.SEEK_END) == 0:
+                return False
+            handle.seek(-1, os.SEEK_END)
+            return handle.read(1) not in (b"\n", b"\r")
+    except OSError:
+        return False
+
+
 def load_records(path: PathLike) -> List[dict]:
     """Read a JSONL file of objects, skipping blank lines.
 
@@ -239,6 +262,12 @@ def load_logs(paths: Sequence[PathLike]) -> List[dict]:
     files are read ``warnings.warn`` names it in a ``UserWarning``, ``<path>:<line number>: left out a last line
     with no line end that is no JSON, read as a write in progress: <the JSON error>``. ``load_records`` still
     refuses such a line.
+
+    From v1.954 (DESIGN 8.2, row LOG4) a line that ends with the mark a ``Monitor`` writes ahead of its record's line
+    when it finds its file cut is read as that cut last line was: the text before the mark is left out and named when
+    it is no JSON (``<path>:<line number>: left out a cut line a later write ended with the mark, read as a write a
+    crash cut: <the JSON error>``), read as a record when it is a JSON object, skipped when blank. A line that is no
+    JSON and holds no mark is still refused.
     """
     cut: List[str] = []
     records = [value for _, value in _placed_logs(paths, cut)]
@@ -276,14 +305,25 @@ def _placed_logs(paths: Sequence[PathLike], cut: Optional[List[str]] = None) -> 
 def _numbered_objects(path: PathLike, cut: Optional[List[str]] = None):
     """Yield ``(line number, object)`` for each non-blank line of a JSONL file of objects. With ``cut``, a list, a
     last line with no line end that is no JSON is left out and its message appended (DESIGN 8.2 v1.952): the file
-    is read in text mode, so ``\r\n`` and ``\r`` read as ``\n`` and only the file's last line can lack one."""
+    is read in text mode, so ``\r\n`` and ``\r`` read as ``\n`` and only the file's last line can lack one. With
+    ``cut``, a line that ends with the mark is read by the text before it (DESIGN 8.2 v1.954)."""
     with Path(path).open(encoding="utf-8") as handle:
         for number, line in enumerate(handle, start=1):
             if not line.strip():
                 continue
+            text = line[:-1] if line.endswith("\n") else line
+            marked = cut is not None and text.endswith(_MARK)  # DESIGN 8.2 v1.954
+            if marked:
+                line = text[:-1]
+                if not line.strip():
+                    continue
             try:
                 value = json.loads(line)
             except ValueError as exc:
+                if marked:
+                    cut.append(f"{path}:{number}: left out a cut line a later write ended with the mark, read as a "
+                               f"write a crash cut: {exc}")
+                    continue
                 if cut is not None and not line.endswith("\n"):
                     cut.append(f"{path}:{number}: left out a last line with no line end that is no JSON, read as "
                                f"a write in progress: {exc}")
