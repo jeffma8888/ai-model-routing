@@ -273,6 +273,10 @@ def load_logs(paths: Sequence[PathLike]) -> List[dict]:
     it is no JSON (``<path>:<line number>: left out a cut line a later write ended with the mark, read as a write a
     crash cut: <the JSON error>``), read as a record when it is a JSON object, skipped when blank. A line that is no
     JSON and holds no mark is still refused.
+
+    From v1.960 (DESIGN 8.2, row LOG5) a line whose bytes are not UTF-8 is refused wherever it is, a cut last line
+    or a marked one too, by a ``ValueError`` naming ``<path>:<line number>`` and its first bad byte, since a
+    ``Monitor`` writes ASCII.
     """
     cut: List[str] = []
     records = [value for _, value in _placed_logs(paths, cut)]
