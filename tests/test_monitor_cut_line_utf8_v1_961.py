@@ -146,7 +146,8 @@ def test_v1_954_s_read_is_restated_at_v1_961_and_keeps_its_other_sentences():
     assert design.count(RESTATED) == 2 and section_82().count(RESTATED) == 2
 
 
-def test_design_8_2_ends_with_v1_961():
+def test_design_8_2_states_v1_961():
+    # named test_design_8_2_ends_with_v1_961 until v1.962 (row LOG5b), whose item follows it
     lines = section_82().split("\n")
     head = [i for i, text in enumerate(lines) if text.startswith("- v1.961 docs, code and tests (row LOG5a, ")]
     assert len(head) == 1
@@ -157,7 +158,7 @@ def test_design_8_2_ends_with_v1_961():
         subs.append(text[4:].split(":", 1)[0])
     assert subs == ["Restated in place", "Code", "Tests (tests/test_monitor_cut_line_utf8_v1_961.py)"]
     assert lines[head[0] - 1] == "  - Not in this version: reading a gzip-compressed log (row LOG6)."
-    assert lines[head[0] + len(subs) + 1] == ""
+    assert lines[head[0] + len(subs) + 1].startswith("- v1.962 tests (row LOG5b, ")  # from v1.962
     body = "\n".join(lines[head[0]:head[0] + 1 + len(subs)])
     for word in ("review iter-902 should-fix 1", "(v1.960's Cut line)", "for a last line cut inside a two-byte character",
                  "v1.960 restated v1.952's Stated limits alone", SENTENCE_952.split(" (restated")[0],
@@ -179,15 +180,18 @@ CLAUSE_V1_961 = (
     "a marked one whose bytes are not UTF-8 is refused, not left out, as from v1.960 (row LOG5a)")
 
 
-def test_the_changelog_ends_with_v1_961_and_the_status_line_leads_with_it():
+def test_the_changelog_holds_v1_961_and_its_clause_comes_second_in_the_status_line():
+    # named test_the_changelog_ends_with_v1_961_and_the_status_line_leads_with_it until v1.962 (row LOG5b),
+    # whose line follows it and whose clause leads
     changelog = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")
-    assert changelog[-1] == V1_961_LINE
-    assert changelog[-2].startswith("- v1.960 (2026-12-14): ")
+    assert changelog[-2] == V1_961_LINE
+    assert changelog[-3].startswith("- v1.960 (2026-12-14): ")
     assert sum(line.startswith("- v1.961 ") for line in changelog) == 1
     assert V1_961_LINE.isascii() and not any(d in V1_961_LINE for d in NO_DASH)
     assert len(V1_961_LINE.encode("utf-8")) <= 600
     status = DESIGN.read_text(encoding="utf-8").split("\n")[2]
-    assert status.startswith("Status: v1.961, 2026-12-14 (" + CLAUSE_V1_961 + "; v1.960, spec, code and tests: ")
+    assert status.startswith("Status: v1.962, 2026-12-14 (v1.962, ")  # from v1.962 (row LOG5b)
+    assert status.count("(row LOG5b); " + CLAUSE_V1_961 + "; v1.960, spec, code and tests: ") == 1  # from v1.962
     assert "; v1.956, " not in status and "(row LOG2b)" not in status  # v1.961's clause pushed v1.956's off
-    assert status.endswith(" (row LOG2d); earlier versions are in CHANGELOG.md)")
+    assert status.endswith(" (row LOG2e); earlier versions are in CHANGELOG.md)")
     assert status.count("; v1.") == 4 and status.isascii()

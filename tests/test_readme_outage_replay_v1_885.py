@@ -225,13 +225,13 @@ def test_the_changelog_holds_v1_885_before_v1_886_and_its_clause_left_the_status
     # named test_the_changelog_ends_with_v1_885_and_the_status_line_leads_with_it until v1.887 (row T130), stale
     # since v1.886 (row DOC78), whose line follows it and whose clause leads (review iter-801 nit 1)
     changelog = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")
-    last = changelog[-77]  # from v1.892 (row DEADLINE2)
-    assert changelog[-76].startswith("- v1.886 (2026-12-09): ") and changelog[-75].startswith("- v1.887 ")
-    assert changelog[-74].startswith("- v1.888 (2026-12-09): ")  # from v1.888 (row T131)
-    assert changelog[-73].startswith("- v1.889 (2026-12-09): ")  # from v1.889 (row DOC79)
-    assert changelog[-72].startswith("- v1.890 (2026-12-10): ")  # from v1.890 (row T133)
-    assert changelog[-71].startswith("- v1.891 (2026-12-10): ")  # from v1.891 (row T134)
-    assert changelog[-70].startswith("- v1.892 (2026-12-10): ")  # from v1.892 (row DEADLINE2)
+    last = changelog[-78]  # from v1.892 (row DEADLINE2)
+    assert changelog[-77].startswith("- v1.886 (2026-12-09): ") and changelog[-76].startswith("- v1.887 ")
+    assert changelog[-75].startswith("- v1.888 (2026-12-09): ")  # from v1.888 (row T131)
+    assert changelog[-74].startswith("- v1.889 (2026-12-09): ")  # from v1.889 (row DOC79)
+    assert changelog[-73].startswith("- v1.890 (2026-12-10): ")  # from v1.890 (row T133)
+    assert changelog[-72].startswith("- v1.891 (2026-12-10): ")  # from v1.891 (row T134)
+    assert changelog[-71].startswith("- v1.892 (2026-12-10): ")  # from v1.892 (row DEADLINE2)
     assert last.startswith("- v1.885 (2026-12-09): docs and tests (5.2, row DOC77). README's paragraph on the health "
                            "rule ends with one sentence that links the outage section of RouterBench's RESULTS.md")
     assert last.count("at seed 0 and bar 0.8 `cost_effective`") == 1
@@ -239,11 +239,11 @@ def test_the_changelog_holds_v1_885_before_v1_886_and_its_clause_left_the_status
     assert last.endswith("; no package module, README transcript or evidence file changes.")
     assert "bytes" not in last and last.isascii() and len(last.encode("utf-8")) <= 600
     assert sum(line.startswith("- v1.885 ") for line in changelog) == 1
-    assert changelog[-78].startswith("- v1.884 (2026-12-09): ")
+    assert changelog[-79].startswith("- v1.884 (2026-12-09): ")
     status = DESIGN.read_text(encoding="utf-8").split("\n")[2]
     # v1.890 (row T133) pushed this one off; the newest version leads, and the oldest clause kept ends it
     # (v1.891's at v1.895, row T134), which the end pin below names
-    assert status.startswith("Status: v1.961, 2026-12-14 (v1.961, ")
+    assert status.startswith("Status: v1.962, 2026-12-14 (v1.962, ")
     assert "; v1.885, " not in status and "(row DOC77)" not in status
     assert status.count("; v1.") == 4 and status.isascii()
-    assert status.endswith("is in order (row LOG2d); earlier versions are in CHANGELOG.md)")
+    assert status.endswith("no marked line (row LOG2e); earlier versions are in CHANGELOG.md)")

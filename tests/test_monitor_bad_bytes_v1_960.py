@@ -7,6 +7,10 @@ gzip-compressed log gave the same error on its byte 0x8b. From v1.960 such a lin
 the line, the line's first bad byte and its offset, and a file that starts with the gzip bytes 0x1f 0x8b is named a
 gzip-compressed file. `load_logs` refuses such a line even as a cut last line or a marked one, since a monitor writes
 ASCII. Committed ahead of the code (v1.960 red commit).
+
+From v1.962 (row LOG5b, review iter-902 should-fix 2 to 4) four more cases pin three rules v1.960's Read
+states: the offset counts bytes, a line names its first bad byte, and only a file whose line 1 starts with
+0x1f 0x8b is named gzip-compressed, so the same bytes on line 3 or after line 1's first byte are a bad byte.
 """
 
 import contextlib
@@ -97,6 +101,55 @@ def test_the_first_bad_byte_of_the_line_is_named_with_its_own_offset(tmp_path):
     refused(lambda p: load_logs([p]), path, bad(path, first, "0xfe", 1))
     path.write_bytes(data)
     refused(lambda p: load_logs([p]), path, bad(path, at, "0xe9"))
+
+
+# --- from v1.962 (row LOG5b): the offset in bytes, the first of two bad bytes, the gzip rule's line 1 start ---------
+
+def test_the_offset_is_counted_in_bytes_after_a_two_byte_character(tmp_path):
+    path = tmp_path / "calls.jsonl"
+    lines = [json.dumps(rec).encode("ascii") for rec in RECORDS]
+    lines[2] = lines[2].replace(b'"c3"', '"caf\u00e9 '.encode("utf-8") + b'\xff"', 1)
+    path.write_bytes(b"\n".join(lines) + b"\n")
+    at = lines[2].index(b"\xff")
+    assert at == len(lines[2][:at].decode("utf-8")) + 1  # one more than its index in characters
+    refused(lambda p: load_logs([p]), path, bad(path, at))
+    refused(load_records, path, bad(path, at))
+
+
+@pytest.mark.parametrize("pair, first", [(b"\xfe\xff", "0xfe"), (b"\xff\xfe", "0xff")])
+def test_a_line_with_two_bad_bytes_names_the_first(tmp_path, pair, first):
+    path = tmp_path / "calls.jsonl"
+    data, at = bad_log(RECORDS, byte=pair)
+    path.write_bytes(data)
+    refused(lambda p: load_logs([p]), path, bad(path, at, first))
+    refused(load_records, path, bad(path, at, first))
+
+
+def test_a_line_3_that_starts_with_the_gzip_bytes_is_a_bad_byte_not_a_gzip_file(tmp_path):
+    path = tmp_path / "calls.jsonl"
+    lines = [json.dumps(rec).encode("ascii") for rec in RECORDS]
+    lines[2] = b"\x1f\x8b" + lines[2]
+    path.write_bytes(b"\n".join(lines) + b"\n")
+    message = bad(path, 1, "0x8b")
+    assert message == f"{path}:3: not UTF-8: byte 0x8b at offset 1 of the line"
+    refused(lambda p: load_logs([p]), path, message)
+    refused(load_records, path, message)
+    assert run(["report", "--log", str(path)]) == (2, "", f"error: {message}\n")
+
+
+@pytest.mark.parametrize("where", ["after a space", "inside the call id"])
+def test_a_line_1_that_holds_the_gzip_bytes_after_its_first_byte_is_a_bad_byte(tmp_path, where):
+    path = tmp_path / "calls.jsonl"
+    lines = [json.dumps(rec).encode("ascii") for rec in RECORDS]
+    at = 1 if where == "after a space" else lines[0].index(b'"c1"') + 1
+    lines[0] = (b" " + lines[0])[:at] + b"\x1f\x8b" + (b" " + lines[0])[at:] if at == 1 else (
+        lines[0][:at] + b"\x1f\x8b" + lines[0][at:])
+    path.write_bytes(b"\n".join(lines) + b"\n")
+    assert not path.read_bytes().startswith(b"\x1f\x8b") and b"\x1f\x8b" in path.read_bytes().split(b"\n")[0]
+    message = bad(path, at + 1, "0x8b", 1)
+    refused(lambda p: load_logs([p]), path, message)
+    refused(load_records, path, message)
+    refused(load_audits, path, message)
 
 
 def test_a_multibyte_character_cut_at_the_file_s_end_is_refused_not_left_out(tmp_path):
@@ -229,14 +282,14 @@ def test_the_changelog_holds_v1_960_and_its_clause_comes_second_in_the_status_li
     # named test_the_changelog_ends_with_v1_960_and_the_status_line_leads_with_it until v1.961 (row LOG5a),
     # whose line follows it and whose clause leads
     changelog = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")
-    assert changelog[-2] == V1_960_LINE
-    assert changelog[-3].startswith("- v1.959 (2026-12-14): ")
+    assert changelog[-3] == V1_960_LINE
+    assert changelog[-4].startswith("- v1.959 (2026-12-14): ")
     assert sum(line.startswith("- v1.960 ") for line in changelog) == 1
     assert V1_960_LINE.isascii() and not any(d in V1_960_LINE for d in NO_DASH)
     assert len(V1_960_LINE.encode("utf-8")) <= 600
     status = DESIGN.read_text(encoding="utf-8").split("\n")[2]
-    assert status.startswith("Status: v1.961, 2026-12-14 (v1.961, ")  # from v1.961 (row LOG5a)
+    assert status.startswith("Status: v1.962, 2026-12-14 (v1.962, ")  # from v1.961 (row LOG5a)
     assert status.count("(row LOG5a); " + CLAUSE_V1_960 + "; v1.959, docs and tests: ") == 1  # from v1.961
     assert "; v1.955, " not in status and "(row LOG2c)" not in status  # v1.960's clause pushed v1.955's off
-    assert status.endswith(" (row LOG2d); earlier versions are in CHANGELOG.md)")
+    assert status.endswith(" (row LOG2e); earlier versions are in CHANGELOG.md)")
     assert status.count("; v1.") == 4 and status.isascii()

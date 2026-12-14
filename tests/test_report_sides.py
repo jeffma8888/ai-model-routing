@@ -237,7 +237,7 @@ def test_the_changelog_holds_v1_923_and_its_clause_has_left_the_status_line():
     # named test_the_changelog_ends_with_v1_923_and_the_status_line_leads_with_it until v1.924 (row DOC97), whose
     # line follows it, restates it in place (review iter-861 should-fix 2) and whose clause leads
     changelog = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")
-    last = changelog[-39]
+    last = changelog[-40]
     assert last.startswith("- v1.923 (2026-12-12): spec, code and tests (7, 8.3, row DEL1i, part DEL1ia). "
                            "`report(..., sides=True)` gives each row `pair_attempts` and the sums of the four side "
                            "token keys over its side records, those of `.call_pair` and of `.call_delegated` given a "
@@ -246,9 +246,9 @@ def test_the_changelog_holds_v1_923_and_its_clause_has_left_the_status_line():
                          "transcript and evidence file.")
     assert last.isascii() and len(last.encode("utf-8")) <= 600 and not any(d in last for d in NO_DASH)
     assert sum(line.startswith("- v1.923 ") for line in changelog) == 1
-    assert changelog[-40].startswith("- v1.922 (2026-12-12): ")
+    assert changelog[-41].startswith("- v1.922 (2026-12-12): ")
     status = DESIGN.read_text(encoding="utf-8").split("\n")[2]
-    assert status.startswith("Status: v1.961, 2026-12-14 (v1.961, ")  # from v1.924 (row DOC97)
+    assert status.startswith("Status: v1.962, 2026-12-14 (v1.962, ")  # from v1.924 (row DOC97)
     # v1.928's clause (row DOC99) pushed v1.923's (row DEL1ia) off
     assert "; v1.923, " not in status and "(row DEL1ia)" not in status
     # v1.927's clause (row DEL1ic2) pushed v1.922's (row ENSEMBLE4c) off
@@ -258,4 +258,4 @@ def test_the_changelog_holds_v1_923_and_its_clause_has_left_the_status_line():
     assert "; v1.919, " not in status and "(row DOC91)" not in status
     assert "; v1.918, " not in status and "(row DOC94)" not in status
     assert status.count("; v1.") == 4 and status.isascii()
-    assert status.endswith("in order (row LOG2d); earlier versions are in CHANGELOG.md)")
+    assert status.endswith("marked line (row LOG2e); earlier versions are in CHANGELOG.md)")
