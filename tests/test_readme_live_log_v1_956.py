@@ -146,7 +146,9 @@ def test_design_5_2_states_v1_956_after_v1_953_and_restates_the_room():
                   "8.2 v1.952's Unchanged sub-bullet says a log a live monitor writes is read with `load_logs`",
                   "From v1.956 the sentence names `load_logs([path])` in place of `load_records(path)`, \"so `report` "
                   "reads " + READER_V1_956 + "\", 1 byte fewer",
-                  "`load_logs([path])` is `load_records(path)` for a file whose last line is whole (8.2 v1.620)",
+                  # restated at v1.958 (row LOG2e, review iter-897 nit 1): a marked line is read by load_logs alone
+                  "`load_logs([path])` is `load_records(path)` for a file whose last line is whole and that holds "
+                  "no line ending with the mark of 8.2 v1.954 (8.2 v1.620; restated at v1.958, row LOG2e)",
                   "`--log PATH` already reads by `load_logs`' rules (8.2 v1.952's CLI sub-bullet)",
                   "So the section is 29,908 bytes, 92 under its cap, and v1.869's room sentence (above) is restated "
                   "in place.",
@@ -187,14 +189,14 @@ def test_the_changelog_holds_v1_956_and_its_clause_comes_second_in_the_status_li
     # named test_the_changelog_ends_with_v1_956_and_the_status_line_leads_with_it until v1.957 (row LOG2d),
     # whose line follows it and whose clause leads
     changelog = _read(CHANGELOG).rstrip("\n").split("\n")
-    assert changelog[-2] == V1_956_LINE
-    assert changelog[-3].startswith("- v1.955 (2026-12-14): ")
+    assert changelog[-3] == V1_956_LINE
+    assert changelog[-4].startswith("- v1.955 (2026-12-14): ")
     assert sum(line.startswith("- v1.956 ") for line in changelog) == 1
     assert V1_956_LINE.isascii() and not any(d in V1_956_LINE for d in NO_DASH)
     assert _bytes(V1_956_LINE) <= 600 and "bytes" not in V1_956_LINE
     status = _read(DESIGN).split("\n")[2]
-    assert status.startswith("Status: v1.957, 2026-12-14 (v1.957, ")  # from v1.957 (row LOG2d)
+    assert status.startswith("Status: v1.958, 2026-12-14 (v1.958, ")  # from v1.957 (row LOG2d)
     assert status.count("(row LOG2d); " + CLAUSE_V1_956 + "; v1.955, docs and tests: ") == 1  # from v1.957
     assert "; v1.951, " not in status and "(row LOG3)" not in status  # v1.956's clause pushed v1.951's off
-    assert status.endswith(" (row LOG3b); earlier versions are in CHANGELOG.md)")
+    assert status.endswith(" (row LOG4); earlier versions are in CHANGELOG.md)")
     assert status.count("; v1.") == 4 and status.isascii() and not any(d in status for d in NO_DASH)

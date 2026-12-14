@@ -392,14 +392,14 @@ def test_the_changelog_holds_v1_879_before_v1_880_and_the_status_line_no_longer_
     # named test_the_changelog_holds_v1_879_before_v1_880_and_the_status_line_names_it until v1.884
     # (row DEADLINE1c2), whose clause pushed v1.879's off
     changelog = (ROOT / "CHANGELOG.md").read_text(encoding="utf-8").rstrip("\n").split("\n")
-    assert changelog[-79].startswith("- v1.879 (2026-12-09): spec, code and tests (6, row DEADLINE1c, part "
+    assert changelog[-80].startswith("- v1.879 (2026-12-09): spec, code and tests (6, row DEADLINE1c, part "
                                     "DEADLINE1c1). `OpenAICompatibleProvider` takes a keyword-only `clock`")
-    assert changelog[-80].startswith("- v1.878 (2026-12-09): ")
-    assert len(changelog[-79].encode("utf-8")) <= 600 and changelog[-79].isascii()
+    assert changelog[-81].startswith("- v1.878 (2026-12-09): ")
+    assert len(changelog[-80].encode("utf-8")) <= 600 and changelog[-80].isascii()
     status = (ROOT / "DESIGN.md").read_text(encoding="utf-8").split("\n")[2]
-    assert status.startswith("Status: v1.957, 2026-12-14 (v1.957, ")  # the newest version leads (each version moves this pin)
+    assert status.startswith("Status: v1.958, 2026-12-14 (v1.958, ")  # the newest version leads (each version moves this pin)
     # v1.879's clause ended the line from v1.883 (row T129) until v1.884 (row DEADLINE1c2) pushed it off; the
     # oldest clause kept ends it (v1.891's at v1.895, row T134), which the end pin below names
     assert "(row DEADLINE1c1)" not in status and "; v1.879, " not in status and "`time_left_s`, past which" not in status
-    assert status.endswith("clause DESIGN states (row LOG3b); earlier versions are in CHANGELOG.md)")
+    assert status.endswith("log was refused (row LOG4); earlier versions are in CHANGELOG.md)")
     assert status.count("; v1.") == 4 and "(row DEADLINE1b2)" not in status and status.isascii()
