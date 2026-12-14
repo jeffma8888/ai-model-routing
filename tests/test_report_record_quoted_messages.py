@@ -238,44 +238,49 @@ V1_945_LINE = (
     "add. No package module, README transcript or evidence file changes.")
 
 
-def test_the_changelog_holds_v1_945_and_its_clause_comes_second_in_the_status_line():
+def test_the_changelog_holds_v1_945_and_its_clause_ends_the_status_line():
+    # named test_the_changelog_holds_v1_945_and_its_clause_comes_second_in_the_status_line until v1.949 (row
+    # REC23), whose clause pushed v1.944's off
     # named test_the_changelog_ends_with_v1_945_and_the_status_line_leads_with_it until v1.946 (row REC20),
     # whose line follows it and whose clause leads
     changelog = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")
-    assert changelog[-4] == V1_945_LINE
-    assert changelog[-5].startswith("- v1.944 (2026-12-13): ")
+    assert changelog[-5] == V1_945_LINE
+    assert changelog[-6].startswith("- v1.944 (2026-12-13): ")
     assert sum(line.startswith("- v1.945 ") for line in changelog) == 1
     assert V1_945_LINE.isascii() and not any(d in V1_945_LINE for d in NO_DASH)
     assert len(V1_945_LINE.encode("utf-8")) <= 600
     status = DESIGN.read_text(encoding="utf-8").split("\n")[2]
-    assert status.startswith("Status: v1.948, 2026-12-13 (v1.948, ")  # from v1.946 (row REC20)
+    assert status.startswith("Status: v1.949, 2026-12-13 (v1.949, ")  # from v1.946 (row REC20)
     # restated at v1.948 (row REC22, review iter-885 should-fix 1) in its CHANGELOG line's form
     assert status.count(
         "(row REC20); v1.945, docs and tests: 8.3 v1.941's and v1.943's Records bullets quote the Python message "
         "each value raises with its own type, and v1.945 states the words Python 3.11 and 3.14 add (row REC19); "
-        "v1.944, docs and tests: ") == 1
+        "earlier versions are in CHANGELOG.md)") == 1
+    assert "; v1.944, " not in status and "(row REC18)" not in status  # from v1.949 (row REC23)
     assert "with its own type and the words Python 3.11 and 3.14 add" not in status
     assert "; v1.941, " not in status and "(row REC10)" not in status  # from v1.946 (row REC20)
     assert "; v1.940, " not in status and "(row REC7)" not in status  # v1.945's clause pushed v1.940's off
-    assert status.endswith(" (row REC18); earlier versions are in CHANGELOG.md)")
+    assert status.endswith(" (row REC19); earlier versions are in CHANGELOG.md)")
     assert status.count("; v1.") == 4 and status.isascii()
 
 
 # --- v1.948 (row REC22): the spec, CHANGELOG and Status lines ------------------------------------------------------
 
-def test_design_8_3_ends_with_v1_948_after_v1_947():
+def test_design_8_3_holds_v1_948_after_v1_947():
+    # named test_design_8_3_ends_with_v1_948_after_v1_947 until v1.949 (row REC23), whose item follows it
     lines = _eight3()
     [at] = [i for i, line in enumerate(lines) if line.startswith("- v1.948 ")]
     [v1_947] = [i for i, line in enumerate(lines) if line.startswith("- v1.947 ")]
-    assert at == v1_947 + 7 and at + 7 == len(lines)
+    assert at == v1_947 + 7
     assert lines[at].startswith("- v1.948 `report`, `opportunities` and `budget_report`, docs and tests (row REC22, "
                                 "review iter-885 should-fix 1 and 2 and nits 1 to 4, 8.3 v1.941, v1.943 and "
                                 "v1.945): ")
     assert lines[at].endswith("No function, row or message changes, so every README transcript and evidence file "
                               "keeps its bytes.")
-    assert [line.split(" (")[0].split(":")[0] for line in lines[at + 1:]] == [
+    assert [line.split(" (")[0].split(":")[0] for line in lines[at + 1:at + 7]] == [
         "  - Quotes", "  - Checks", "  - Messages", "  - Tests", "  - Restated in place", "  - Not in this version"]
-    item = "\n".join(lines[at:])
+    assert lines[at + 7].startswith("- v1.949 ")  # from v1.949 (row REC23)
+    item = "\n".join(lines[at:at + 7])
     for words in ("v1.941's Records bullet ends `None`'s or a number's message `" + ENDS_3_14 + "` from Python "
                   "3.14, puts `" + AFTER_3_11 + "` after a string's indices message from Python 3.11, and gives a "
                   "tuple's as the same with `tuple`",
@@ -294,7 +299,7 @@ def test_design_8_3_ends_with_v1_948_after_v1_947():
                   "`report` and `opportunities` refusing a record that is no mapping by its place (row REC16). "
                   "`model_routing.__all__` is unchanged."):
         assert item.count(words) == 1, words
-    for line in lines[at:]:
+    for line in lines[at:at + 7]:
         assert line.isascii() and not any(d in line for d in NO_DASH) and len(line.encode("utf-8")) <= 6_000
 
 
@@ -323,19 +328,23 @@ V1_948_LINE = (
     "evidence file changes.")
 
 
-def test_the_changelog_ends_with_v1_948_and_the_status_line_leads_with_it():
+def test_the_changelog_holds_v1_948_and_its_clause_comes_second_in_the_status_line():
+    # named test_the_changelog_ends_with_v1_948_and_the_status_line_leads_with_it until v1.949 (row REC23),
+    # whose line follows it and whose clause leads
     changelog = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")
-    assert changelog[-1] == V1_948_LINE
-    assert changelog[-2].startswith("- v1.947 (2026-12-13): ")
+    assert changelog[-2] == V1_948_LINE
+    assert changelog[-3].startswith("- v1.947 (2026-12-13): ")
     assert sum(line.startswith("- v1.948 ") for line in changelog) == 1
     assert V1_948_LINE.isascii() and not any(d in V1_948_LINE for d in NO_DASH)
     assert len(V1_948_LINE.encode("utf-8")) <= 600
     status = DESIGN.read_text(encoding="utf-8").split("\n")[2]
-    assert status.startswith(
-        "Status: v1.948, 2026-12-13 (v1.948, docs and tests: 8.3 v1.941's and v1.943's Records bullets give the words "
-        "Python 3.11 and 3.14 add to the messages they quote, v1.945's Status clause says v1.945 states those words, "
-        "and v1.945's Tests bullet says which of v1.940's two checks each value runs through (row REC22); v1.947, "
-        "spec, code and tests: ")
+    assert status.startswith("Status: v1.949, 2026-12-13 (v1.949, ")  # from v1.949 (row REC23)
+    assert status.count(
+        "(row REC23); v1.948, docs and tests: 8.3 v1.941's and v1.943's Records bullets give the words Python 3.11 "
+        "and 3.14 add to the messages they quote, v1.945's Status clause says v1.945 states those words, and "
+        "v1.945's Tests bullet says which of v1.940's two checks each value runs through (row REC22); v1.947, spec, "
+        "code and tests: ") == 1
     assert "; v1.943, " not in status and "(row REC17)" not in status  # v1.948's clause pushed v1.943's off
-    assert status.endswith(" (row REC18); earlier versions are in CHANGELOG.md)")
+    assert "; v1.944, " not in status and "(row REC18)" not in status  # from v1.949 (row REC23)
+    assert status.endswith(" (row REC19); earlier versions are in CHANGELOG.md)")
     assert status.count("; v1.") == 4 and status.isascii()
