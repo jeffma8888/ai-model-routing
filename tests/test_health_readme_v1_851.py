@@ -200,7 +200,7 @@ def test_design_5_2_states_v1_851_after_v1_850():
     assert lines[at + 16].startswith("- v1.909 README procedure time left (row DOC89; ")  # from v1.909
     assert lines[at + 17].startswith("- v1.927 README pair side sums (row DEL1ic, part DEL1ic2; ")  # from v1.927
     assert lines[at + 18].startswith("- v1.928 README current prices argument (row DOC99, ")  # from v1.928
-    assert lines[at + 19].startswith("- v1.668 self-consistency minimum (row JUDGE2b, ")  # v1.872 (row DOC76), v1.875 (row BUDGET7b) and v1.885 (row DOC77): their bullets before
+    assert lines[at + 20].startswith("- v1.668 self-consistency minimum (row JUDGE2b, ")  # v1.872 (row DOC76), v1.875 (row BUDGET7b) and v1.885 (row DOC77): their bullets before
     assert mine.startswith("- v1.851 README room and the health rule's scope (row T115, review iter-756 should-fix 1 "
                            "and 2; ")
     for words in ("paragraph on rate limits (4.6 v1.820) goes from 1,882 to 1,546 bytes.",

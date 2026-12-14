@@ -160,7 +160,7 @@ def test_design_5_2_states_v1_902_after_v1_898_and_restates_the_room():
     assert lines[at + 2].startswith("- v1.909 README procedure time left (row DOC89; ")  # from v1.909
     assert lines[at + 3].startswith("- v1.927 README pair side sums (row DEL1ic, part DEL1ic2; ")  # from v1.927
     assert lines[at + 4].startswith("- v1.928 README current prices argument (row DOC99, ")  # from v1.928
-    assert lines[at + 5].startswith("- v1.668 self-consistency minimum (row JUDGE2b, ")
+    assert lines[at + 6].startswith("- v1.668 self-consistency minimum (row JUDGE2b, ")
     five2 = design.split("\n### 5.2 ", 1)[1].split("\n### 5.3 ", 1)[0]
     bullet = lines[at]
     assert five2.count(bullet) == 1

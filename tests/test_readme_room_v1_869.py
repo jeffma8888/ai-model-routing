@@ -187,7 +187,7 @@ def test_design_5_2_states_v1_869_after_v1_853_and_its_one_room_sentence():
     assert lines[at + 13].startswith("- v1.909 README procedure time left (row DOC89; ")  # from v1.909
     assert lines[at + 14].startswith("- v1.927 README pair side sums (row DEL1ic, part DEL1ic2; ")  # from v1.927
     assert lines[at + 15].startswith("- v1.928 README current prices argument (row DOC99, ")  # from v1.928
-    assert lines[at + 16].startswith("- v1.668 self-consistency minimum (row JUDGE2b, ")
+    assert lines[at + 17].startswith("- v1.668 self-consistency minimum (row JUDGE2b, ")
     assert mine.startswith("- v1.869 README room (row DOC72, review iter-777 must-fix 1 and should-fix 1 to 3; 4.1, "
                            "4.7, 5.2, 6, 7, 8.3 and 10): for room, five paragraphs ")
     for words in (f"{-GROWN_V1_869:,} bytes in all", "`DROPPED_V1_869` pins each dropped clause",

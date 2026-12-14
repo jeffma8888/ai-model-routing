@@ -45,7 +45,7 @@ def test_design_5_2_states_v1_853_after_v1_852():
     assert lines[at + 14].startswith("- v1.909 README procedure time left (row DOC89; ")  # from v1.909
     assert lines[at + 15].startswith("- v1.927 README pair side sums (row DEL1ic, part DEL1ic2; ")  # from v1.927
     assert lines[at + 16].startswith("- v1.928 README current prices argument (row DOC99, ")  # from v1.928
-    assert lines[at + 17].startswith("- v1.668 self-consistency minimum (row JUDGE2b, ")  # v1.872 (row DOC76), v1.875 (row BUDGET7b) and v1.885 (row DOC77): their bullets before
+    assert lines[at + 18].startswith("- v1.668 self-consistency minimum (row JUDGE2b, ")  # v1.872 (row DOC76), v1.875 (row BUDGET7b) and v1.885 (row DOC77): their bullets before
     assert mine.startswith("- v1.853 v1.852's amended clauses and its test tidy-ups (row T117, review iter-758 nits 1 "
                            "to 4; 4.6 v1.786, 7 v1.818): ")
     for words in ("v1.852's bullet (above) says it amends v1.851's room above, and with it v1.850's closing clause,",

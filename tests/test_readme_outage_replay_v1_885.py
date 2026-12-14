@@ -184,7 +184,7 @@ def test_design_5_2_states_v1_885_after_v1_875():
     assert lines[at + 9].startswith("- v1.909 README procedure time left (row DOC89; ")  # from v1.909
     assert lines[at + 10].startswith("- v1.927 README pair side sums (row DEL1ic, part DEL1ic2; ")  # from v1.927
     assert lines[at + 11].startswith("- v1.928 README current prices argument (row DOC99, ")  # from v1.928
-    assert lines[at + 12].startswith("- v1.668 self-consistency minimum (row JUDGE2b, ")
+    assert lines[at + 13].startswith("- v1.668 self-consistency minimum (row JUDGE2b, ")
     assert mine.startswith("- v1.885 README outage replay (row DOC77; 7 v1.836, 12.36 v1.863 and v1.867): the paragraph "
                            "on the health rule in `## Running it in production` ends with one sentence that links the "
                            "`## While one model is down` section of evidence/routerbench/RESULTS.md")

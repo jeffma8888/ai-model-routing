@@ -156,11 +156,22 @@ def test_design_5_2_restates_v1_731_s_clause_and_states_v1_950_after_v1_928():
                   "argument",
                   "no text file of the worktree names the option with the argument `FILE` but CHANGELOG.md's v1.730 "
                   "line",
+                  "and two tests of v1.933 named for what they check, "
+                  "`test_no_text_file_of_the_worktree_names_the_option_with_file`, which walks the worktree pruning "
+                  "the dirs it skips, and `test_the_note_names_registry_once_four_bytes_longer_than_with_file` (nits 2 "
+                  "and 3; the names restated at v1.950, review iter-891 nit 1)",
                   "Tests: tests/test_prices_check_current_path_v1_950.py and "
                   "tests/test_research_current_prices_v1_933.py."):
         assert item.count(words) == 1, words
     assert OLD not in item and item.isascii() and not any(d in item for d in NO_DASH)
     assert len(item.encode("utf-8")) <= 6_000
+    # review iter-891 nit 1: the two renamed tests are named, each a test of v1.933's file, and neither old name is
+    v1_933 = (ROOT / "tests" / "test_research_current_prices_v1_933.py").read_text(encoding="utf-8")
+    for name in re.findall(r"`(test_[a-z0-9_]+)`", item):
+        assert v1_933.count("\ndef " + name + "():\n") == 1, name
+    assert len(re.findall(r"`(test_[a-z0-9_]+)`", item)) == 2
+    for old in ("test_no_tracked_text_names_the_option_with_file", "test_the_note_less_v1_933_s_word_is_v1_932_s"):
+        assert "\ndef " + old + "():" not in v1_933 and old not in item
     assert sum(x.startswith("- v1.950 ") for x in _read(DESIGN).split("\n")) == 1
 
 

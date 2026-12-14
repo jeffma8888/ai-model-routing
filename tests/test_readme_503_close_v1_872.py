@@ -150,7 +150,7 @@ def test_design_5_2_states_v1_872_after_v1_870_and_restates_the_room():
     assert lines[at + 11].startswith("- v1.909 README procedure time left (row DOC89; ")  # from v1.909
     assert lines[at + 12].startswith("- v1.927 README pair side sums (row DEL1ic, part DEL1ic2; ")  # from v1.927
     assert lines[at + 13].startswith("- v1.928 README current prices argument (row DOC99, ")  # from v1.928
-    assert lines[at + 14].startswith("- v1.668 self-consistency minimum (row JUDGE2b, ")
+    assert lines[at + 15].startswith("- v1.668 self-consistency minimum (row JUDGE2b, ")
     assert mine.startswith("- v1.872 README 503 close (row DOC76, review iter-783 nit 1; 7 v1.812 and v1.871): the "
                            "paragraph on rate limits in `## Running it in production` adds to its sentence on a 429's "
                            "close ")

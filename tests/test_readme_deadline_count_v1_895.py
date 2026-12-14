@@ -213,7 +213,7 @@ def test_design_5_2_states_v1_895_after_v1_888_and_restates_the_room():
     assert lines[at + 5].startswith("- v1.909 README procedure time left (row DOC89; ")  # from v1.909
     assert lines[at + 6].startswith("- v1.927 README pair side sums (row DEL1ic, part DEL1ic2; ")  # from v1.927
     assert lines[at + 7].startswith("- v1.928 README current prices argument (row DOC99, ")  # from v1.928
-    assert lines[at + 8].startswith("- v1.668 self-consistency minimum (row JUDGE2b, ")
+    assert lines[at + 9].startswith("- v1.668 self-consistency minimum (row JUDGE2b, ")
     assert mine.startswith("- v1.895 README deadline count (row DOC80; 8.1 v1.658 and v1.878, 8.2 v1.656, 8.3 v1.892): "
                            "in the sentence v1.888 rewords, `with a deadline record under a monitor;` becomes `with a "
                            "deadline record under a monitor, which` and the call and key `report(..., "
