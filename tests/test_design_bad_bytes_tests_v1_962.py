@@ -57,8 +57,9 @@ def test_v1_960_s_tests_sub_bullet_is_restated_at_v1_962_and_keeps_its_other_wor
     lines = section_82().split("\n")
     found = [x for x in lines if x.startswith("  - Tests (tests/test_monitor_bad_bytes_v1_960.py): ")]
     assert len(found) == 1
-    assert found[0].count(SENTENCE) == 1 and found[0].endswith(" " + SENTENCE)
-    assert found[0][:-len(" " + SENTENCE)] == TESTS_AT_V1_961
+    # from v1.963 (row LOG5e) v1.963's sentence follows it, so it no longer ends the sub-bullet
+    assert found[0].count(SENTENCE) == 1 and found[0].count(" " + SENTENCE + " From v1.963 ") == 1
+    assert found[0][:found[0].index(" " + SENTENCE)] == TESTS_AT_V1_961
     assert DESIGN.read_text(encoding="utf-8").count(RESTATED) == 1 and section_82().count(RESTATED) == 1
 
 
@@ -70,7 +71,8 @@ def test_the_cases_the_sentence_names_are_in_the_v1_960_file():
     assert names[first + 1:first + 5] == NEW_TESTS
 
 
-def test_design_8_2_ends_with_v1_962():
+def test_design_8_2_states_v1_962():
+    # named test_design_8_2_ends_with_v1_962 until v1.963 (row LOG5e), whose item follows it
     lines = section_82().split("\n")
     head = [i for i, text in enumerate(lines) if text.startswith("- v1.962 tests (row LOG5b, ")]
     assert len(head) == 1
@@ -82,7 +84,7 @@ def test_design_8_2_ends_with_v1_962():
     assert subs == ["Restated in place", "Cases (tests/test_monitor_bad_bytes_v1_960.py)", "Code",
                     "Tests (tests/test_design_bad_bytes_tests_v1_962.py)"]
     assert lines[head[0] - 1].startswith("  - Tests (tests/test_monitor_cut_line_utf8_v1_961.py): ")
-    assert lines[head[0] + len(subs) + 1] == ""
+    assert lines[head[0] + len(subs) + 1].startswith("- v1.963 tests (row LOG5e, ")  # from v1.963
     body = "\n".join(lines[head[0]:head[0] + 1 + len(subs)])
     for word in ("review iter-902 should-fix 2 to 4", "counted a bad byte's offset in characters, not bytes",
                  "named a line's last bad byte, not its first", "wherever line 1 held 0x1f 0x8b",
@@ -95,15 +97,18 @@ def test_design_8_2_ends_with_v1_962():
     assert body.isascii() and not any(d in body for d in NO_DASH) and "``" not in body
 
 
-def test_the_changelog_ends_with_v1_962_and_the_status_line_leads_with_it():
+def test_the_changelog_holds_v1_962_and_its_clause_comes_second_in_the_status_line():
+    # named test_the_changelog_ends_with_v1_962_and_the_status_line_leads_with_it until v1.963 (row LOG5e),
+    # whose line follows it and whose clause leads
     changelog = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")
-    assert changelog[-1] == V1_962_LINE
-    assert changelog[-2].startswith("- v1.961 (2026-12-14): ")
+    assert changelog[-2] == V1_962_LINE
+    assert changelog[-3].startswith("- v1.961 (2026-12-14): ")
     assert sum(line.startswith("- v1.962 ") for line in changelog) == 1
     assert V1_962_LINE.isascii() and not any(d in V1_962_LINE for d in NO_DASH)
     assert len(V1_962_LINE.encode("utf-8")) <= 600
     status = DESIGN.read_text(encoding="utf-8").split("\n")[2]
-    assert status.startswith("Status: v1.962, 2026-12-14 (" + CLAUSE_V1_962 + "; v1.961, docs, code and tests: ")
+    assert status.startswith("Status: v1.963, 2026-12-14 (v1.963, ")  # from v1.963 (row LOG5e)
+    assert status.count("(row LOG5e); " + CLAUSE_V1_962 + "; v1.961, docs, code and tests: ") == 1  # from v1.963
     assert "; v1.957, " not in status and "(row LOG2d)" not in status  # v1.962's clause pushed v1.957's off
-    assert status.endswith(" (row LOG2e); earlier versions are in CHANGELOG.md)")
+    assert status.endswith(" (row LOG3c); earlier versions are in CHANGELOG.md)")
     assert status.count("; v1.") == 4 and status.isascii()
