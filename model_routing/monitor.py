@@ -24,6 +24,9 @@ _GROUP_KEYS = ("model", "task", "flavor", "family")
 _SUMMED = (("latency_ms", False), ("input_tokens", True), ("output_tokens", True), ("cost_usd", False),
            ("routing_cost_usd", False))
 _SPENT = (("cost_usd", False),)   # the one of _SUMMED budget_report reads (DESIGN 8.3 v1.938)
+# DESIGN 8.3 v1.947 (row REC21): the keys report checks, `attempt` first, which v1.579's fallback test reads as a count
+# and report sums nothing from, then _SUMMED, in 8.1's order
+_CHECKED = (("attempt", True),) + _SUMMED
 NO_TAG = "(none)"
 
 # DESIGN 8.1 v1.658 (row LOG1): the record format, the tables of 8.1 as code. Each list holds, in the order a
@@ -437,6 +440,9 @@ def report(records: Iterable[dict], by: str = "model",
     From v1.936 (DESIGN 8.3, row REC6) each ``math.fsum`` of costs totals ``inf`` past the largest float, as
     ``cost_usd`` does, and with a ``registry`` a token count too large for a float is refused by name before it is
     priced, where each raised ``OverflowError``.
+    From v1.947 (DESIGN 8.3, row REC21) ``attempt`` is checked too, first, as a token count is, where v1.579's fallback
+    test read it with ``int()`` on a final record, after the check, raising an error that named no record, or reading
+    ``true`` or ``"1"`` as attempt 1.
     """
     if not isinstance(shadow, bool):
         raise ValueError(f"shadow must be True or False, got {shadow!r}")
@@ -570,12 +576,13 @@ def report(records: Iterable[dict], by: str = "model",
     return rows
 
 
-def _check_summed(place: int, rec: Mapping, keys: Tuple[Tuple[str, bool], ...] = _SUMMED) -> None:
+def _check_summed(place: int, rec: Mapping, keys: Tuple[Tuple[str, bool], ...] = _CHECKED) -> None:
     """Refuse a value of a key ``report`` sums that the executor never writes (DESIGN 8.3 v1.934, row REC1): each of
-    ``keys`` (``_SUMMED`` unless given) the record holds, in 8.1's order, is an ``int`` that is not a ``bool``, at
-    least 0, for a token count, and a finite ``int`` or ``float`` that is not a ``bool``, at least 0, for a cost or a
-    latency (``_finite_cost``); from v1.935 (row REC4) an ``int`` too large for a float is no finite number, refused
-    by the same message. ``budget_report`` passes ``_SPENT`` (DESIGN 8.3 v1.938)."""
+    ``keys`` (``_CHECKED`` unless given: ``attempt``, from v1.947 (row REC21), then ``_SUMMED``) the record holds,
+    in 8.1's order, is an ``int`` that is not a ``bool``, at least 0, for a token count (``attempt`` among them), and
+    a finite ``int`` or ``float`` that is not a ``bool``, at least 0, for a cost or a latency (``_finite_cost``); from
+    v1.935 (row REC4) an ``int`` too large for a float is no finite number, refused by the same message.
+    ``budget_report`` passes ``_SPENT`` (DESIGN 8.3 v1.938)."""
     for key, count in keys:
         if key not in rec:
             continue
