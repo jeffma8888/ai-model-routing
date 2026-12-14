@@ -6,7 +6,7 @@ sum and a superscript 2 for each square, the only bytes of DESIGN.md outside ASC
 below hold the whole file to ASCII and compute the ASCII formula by hand against `_point_biserial`.
 
 DESIGN 8.3 v1.949 (row REC23, review iter-886 nits 1 to 3): v1.946's Tests bullet names the two tests it left out and
-says `delegation_follow` runs on the group's mode records, its Test names bullet gives the rename of a version's 8.3
+says `delegation_follow` runs on each group's mode records, its Test names bullet gives the rename of a version's 8.3
 test, and the test of v1.942's Status test name reads the names in that test's comments joined, not their line wrap.
 """
 
@@ -107,8 +107,8 @@ V1_946_TEST_NAMES = (
     "`..._holds_v1_N_and_its_clause_comes_second_in_the_status_line` from the next version, `..._ends_the_status_line` "
     "once its clause is the line's last and `..._has_left_the_status_line` once it is pushed off, each rename marked "
     "by a `# named ... until v1.N (row R)` comment, so a `comes_second` name holds at the third and fourth places too: "
-    "the name changes at the points where its assertions change form. A version's test of its 8.3 item is named "
-    "`test_design_8_3_ends_with_v1_N_after_v1_M`, v1.M the 8.3 item before it, while its item ends 8.3, and "
+    "the name changes at the points where its assertions change form. From v1.941 a version's test of its 8.3 item is "
+    "named `test_design_8_3_ends_with_v1_N_after_v1_M`, v1.M the 8.3 item before it, while its item ends 8.3, and "
     "`test_design_8_3_holds_v1_N_after_v1_M` once a later 8.3 item follows, when its assertions read the item's own "
     "lines and the next item's first line, not the section's end, marked by the same comment. v1.942's test, its "
     "clause the last from v1.946, is renamed `..._ends_the_status_line` (restated at v1.949, row REC23, where the "
@@ -117,7 +117,7 @@ V1_946_TEST_NAMES = (
 V1_946_TESTS = (
     "  - Tests (tests/test_design_ascii.py): every line of DESIGN.md is ASCII; the Correlation bullet holds the ASCII "
     "formula and its mark, and no capital sigma or superscript 2 is left; the formula, computed by hand from its sums "
-    "on three groups, gives `_point_biserial`'s value, and `delegation_follow` on the group's mode records gives the "
+    "on three groups, gives `_point_biserial`'s value, and `delegation_follow` on each group's mode records gives the "
     "same; `test_the_readme_s_bytes_outside_ascii_are_the_three_quoted_marks`, that README.md's only bytes outside "
     "ASCII are the three marks the Not in this version bullet names; "
     "`test_v1_942_s_status_test_is_named_for_its_clause_s_place`, that v1.942's Status test holds the name for its "
@@ -217,7 +217,7 @@ def test_the_tests_bullet_s_two_names_are_this_file_s_functions():
     assert all(callable(globals()[name]) for name in names)
     item = "\n".join(_item("v1.946"))
     assert item.count("on a written log") == 1 and item.count("said `on a written log` for an in-memory list") == 1
-    assert item.count("`delegation_follow` on the group's mode records gives the same;") == 1
+    assert item.count("`delegation_follow` on each group's mode records gives the same;") == 1
 
 
 V1_946_LINE = (
@@ -275,7 +275,10 @@ def test_design_8_3_ends_with_v1_949_after_v1_948():
                   "the list the test builds with its `mode` helper and passes in memory, where it said `on a written "
                   "log`.",
                   "as tests/test_budget_report_overflow.py, tests/test_budget_report_wording.py and "
-                  "tests/test_report_record_quoted_messages.py renamed v1.941's, v1.943's and v1.945's.",
+                  "tests/test_report_record_quoted_messages.py renamed v1.941's, v1.943's and v1.945's;",
+                  "the rule the 8.3 tests have followed from v1.941,",
+                  "the 8.3 tests of v1.940 and before keep the names they were given.",
+                  "up to the first line that is no comment,",
                   "each less its `#` and the spaces around it, into one text with a space between lines",
                   "an earlier name as a `def` line still fails it.",
                   "  - Restated in place: v1.946's Test names and Tests bullets, each marked restated at v1.949, row "
@@ -306,7 +309,7 @@ def test_the_three_8_3_renames_the_bullet_cites_are_in_their_files():
 
 V1_949_LINE = (
     "- v1.949 (2026-12-13): docs and tests (8.3, row REC23, review iter-886 nits 1 to 3). 8.3 v1.946's Tests bullet "
-    "names the two tests of its file it left out and says `delegation_follow` runs on the group's mode records; its "
+    "names the two tests of its file it left out and says `delegation_follow` runs on each group's mode records; its "
     "Test names bullet gives the rename of a version's 8.3 test; the test of v1.942's Status test name reads the names "
     "in its comments, not their line wrap. No package module, README transcript or evidence file changes.")
 
