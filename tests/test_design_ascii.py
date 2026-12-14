@@ -105,7 +105,8 @@ V1_946_TEST_NAMES = (
     "test, its clause the last from v1.946, is renamed `..._ends_the_status_line`.")
 
 
-def test_design_8_3_ends_with_v1_946_after_v1_945():
+def test_design_8_3_holds_v1_946_after_v1_945():
+    # named test_design_8_3_ends_with_v1_946_after_v1_945 until v1.947 (row REC21), whose item follows it
     lines = _eight3()
     [at] = [i for i, line in enumerate(lines) if line.startswith("- v1.946 ")]
     [v1_945] = [i for i, line in enumerate(lines) if line.startswith("- v1.945 ")]
@@ -115,10 +116,11 @@ def test_design_8_3_ends_with_v1_946_after_v1_945():
         "Correlation bullet writes its formula in ASCII, where its capital sigmas and superscript 2s were the only "
         "bytes of DESIGN.md outside ASCII, and the rule a test of a version's Status clause is named by is stated. No "
         "function, row or message changes, so every README transcript and evidence file keeps its bytes.")
-    assert [line.split(" (")[0].split(":")[0] for line in lines[at + 1:]] == [
+    assert [line.split(" (")[0].split(":")[0] for line in lines[at + 1:at + 7]] == [
         "  - Formula", "  - Why", "  - Test names", "  - Restated in place", "  - Tests", "  - Not in this version"]
+    assert lines[at + 7].startswith("- v1.947 ")  # from v1.947 (row REC21)
     assert lines[at + 3] == V1_946_TEST_NAMES
-    item = "\n".join(lines[at:])
+    item = "\n".join(lines[at:at + 7])
     for words in ("`sum(xy)` is the sum over the group's records of x times y, `sum(x^2)` the sum of x squared and "
                   "`sum(x)^2` the square of the sum, so the quotient is the one `_point_biserial` "
                   "(model_routing/monitor.py) computes from its integer sums; x is 1 or 0, so `sum(x^2)` is `sum(x)`.",
@@ -128,7 +130,7 @@ def test_design_8_3_ends_with_v1_946_after_v1_945():
                   "README.md's three curly quotation marks, inside two quotes of third-party write-ups",
                   "`model_routing.__all__` is unchanged."):
         assert item.count(words) == 1, words
-    for line in lines[at:]:
+    for line in lines[at:at + 7]:
         assert line.isascii() and not any(d in line for d in NO_DASH) and len(line.encode("utf-8")) <= 6_000
 
 
@@ -140,7 +142,12 @@ def test_the_readme_s_bytes_outside_ascii_are_the_three_quoted_marks():
 
 def test_v1_942_s_status_test_is_named_for_its_clause_s_place():
     text = (ROOT / "tests" / "test_report_record_place_helper.py").read_text(encoding="utf-8")
-    assert text.count("\ndef test_the_changelog_holds_v1_942_and_its_clause_ends_the_status_line():\n") == 1
+    # from v1.947 (row REC21), whose clause pushed v1.942's off, the name is the has_left one, the v1.946 name
+    # kept in a comment
+    assert text.count("\ndef test_the_changelog_holds_v1_942_and_its_clause_has_left_the_status_line():\n") == 1
+    assert text.count("def test_the_changelog_holds_v1_942_and_its_clause_ends_the_status_line") == 0
+    assert text.count("    # named test_the_changelog_holds_v1_942_and_its_clause_ends_the_status_line until "
+                      "v1.947 (row REC21),\n") == 1
     assert text.count("def test_the_changelog_holds_v1_942_and_its_clause_comes_second_in_the_status_line") == 0
     assert text.count("    # named test_the_changelog_holds_v1_942_and_its_clause_comes_second_in_the_status_line "
                       "until v1.946 (row\n") == 1
@@ -154,18 +161,22 @@ V1_946_LINE = (
     "clause, now the line's last. No package module, README transcript or evidence file changes.")
 
 
-def test_the_changelog_ends_with_v1_946_and_the_status_line_leads_with_it():
+def test_the_changelog_holds_v1_946_and_its_clause_comes_second_in_the_status_line():
+    # named test_the_changelog_ends_with_v1_946_and_the_status_line_leads_with_it until v1.947 (row REC21),
+    # whose line follows it and whose clause leads
     changelog = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")
-    assert changelog[-1] == V1_946_LINE
-    assert changelog[-2].startswith("- v1.945 (2026-12-13): ")
+    assert changelog[-2] == V1_946_LINE
+    assert changelog[-3].startswith("- v1.945 (2026-12-13): ")
     assert sum(line.startswith("- v1.946 ") for line in changelog) == 1
     assert V1_946_LINE.isascii() and not any(d in V1_946_LINE for d in NO_DASH)
     assert len(V1_946_LINE.encode("utf-8")) <= 600
     status = DESIGN.read_text(encoding="utf-8").split("\n")[2]
-    assert status.startswith(
-        "Status: v1.946, 2026-12-13 (v1.946, docs and tests: 8.3 v1.688's Correlation bullet writes its formula in "
-        "ASCII, so every line of DESIGN.md is ASCII, by a test, and the rule a Status test's name follows is stated "
-        "(row REC20); v1.945, docs and tests: ")
+    assert status.startswith("Status: v1.947, 2026-12-13 (v1.947, ")  # from v1.947 (row REC21)
+    assert status.count(
+        "(row REC21); v1.946, docs and tests: 8.3 v1.688's Correlation bullet writes its formula in ASCII, so every "
+        "line of DESIGN.md is ASCII, by a test, and the rule a Status test's name follows is stated (row REC20); "
+        "v1.945, docs and tests: ") == 1
     assert "; v1.941, " not in status and "(row REC10)" not in status  # v1.946's clause pushed v1.941's off
-    assert status.endswith(" (row REC12); earlier versions are in CHANGELOG.md)")
+    assert "; v1.942, " not in status and "(row REC12)" not in status  # from v1.947 (row REC21)
+    assert status.endswith(" (row REC17); earlier versions are in CHANGELOG.md)")
     assert status.count("; v1.") == 4 and status.isascii()
