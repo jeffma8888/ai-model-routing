@@ -180,18 +180,21 @@ CLAUSE_V1_961 = (
     "a marked one whose bytes are not UTF-8 is refused, not left out, as from v1.960 (row LOG5a)")
 
 
-def test_the_changelog_holds_v1_961_and_its_clause_comes_second_in_the_status_line():
+def test_the_changelog_holds_v1_961_and_its_clause_ends_the_status_line():
     # named test_the_changelog_ends_with_v1_961_and_the_status_line_leads_with_it until v1.962 (row LOG5b),
-    # whose line follows it and whose clause leads
+    # whose line follows it and whose clause leads, and
+    # test_the_changelog_holds_v1_961_and_its_clause_comes_second_in_the_status_line until v1.965 (row LOG5i),
+    # whose clause pushed v1.960's off, so v1.961's is the line's last
     changelog = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")
-    assert changelog[-4] == V1_961_LINE
-    assert changelog[-5].startswith("- v1.960 (2026-12-14): ")
+    assert changelog[-5] == V1_961_LINE
+    assert changelog[-6].startswith("- v1.960 (2026-12-14): ")
     assert sum(line.startswith("- v1.961 ") for line in changelog) == 1
     assert V1_961_LINE.isascii() and not any(d in V1_961_LINE for d in NO_DASH)
     assert len(V1_961_LINE.encode("utf-8")) <= 600
     status = DESIGN.read_text(encoding="utf-8").split("\n")[2]
-    assert status.startswith("Status: v1.964, 2026-12-14 (v1.964, ")  # from v1.962 (row LOG5b)
-    assert status.count("(row LOG5b); " + CLAUSE_V1_961 + "; v1.960, spec, code and tests: ") == 1  # from v1.962
+    assert status.startswith("Status: v1.965, 2026-12-14 (v1.965, ")  # from v1.962 (row LOG5b)
+    assert status.count("(row LOG5b); " + CLAUSE_V1_961 + "; earlier versions are in CHANGELOG.md)") == 1  # from v1.965
+    assert "; v1.960, " not in status and "(row LOG5)" not in status  # from v1.965 (row LOG5i)
     assert "; v1.956, " not in status and "(row LOG2b)" not in status  # v1.961's clause pushed v1.956's off
-    assert status.endswith(" (row LOG5); earlier versions are in CHANGELOG.md)")
+    assert status.endswith(" (row LOG5a); earlier versions are in CHANGELOG.md)")
     assert status.count("; v1.") == 4 and status.isascii()

@@ -17,6 +17,10 @@ than 0x8b is a bad byte too, so the pair 0x1f 0x8b names a gzip file, not 0x1f a
 
 From v1.964 (row LOG5g, review iter-905 should-fix 1) a line 1 whose second byte is 0x8b after a first
 byte other than 0x1f is a bad byte too, so the pair names a gzip file, not 0x8b alone either.
+
+From v1.965 (row LOG5i, review iter-906 should-fix 2) a line 1 that starts with 0x1f and holds 0x8b
+later, or starts with 0x8b then 0x1f, is a bad byte too, so the pair names a gzip file only side by side
+and in that order.
 """
 
 import contextlib
@@ -192,6 +196,24 @@ def test_a_line_1_whose_second_byte_is_0x8b_after_another_first_byte_is_a_bad_by
     assert run(["report", "--log", str(path)]) == (2, "", f"error: {message}\n")
 
 
+# --- from v1.965 (row LOG5i): a line 1 that holds 0x1f and 0x8b, not side by side in that order -----------------------
+
+@pytest.mark.parametrize("start, offset", [(b"\x1f \x8b", 2), (b"\x8b\x1f", 0)])
+def test_a_line_1_that_holds_0x1f_and_0x8b_not_side_by_side_in_order_is_a_bad_byte_not_a_gzip_file(tmp_path, start, offset):
+    path = tmp_path / "calls.jsonl"
+    lines = [json.dumps(rec).encode("ascii") for rec in RECORDS]
+    lines[0] = start + lines[0]
+    path.write_bytes(b"\n".join(lines) + b"\n")
+    data = path.read_bytes()
+    assert b"\x1f" in data[:2] and data.index(b"\x8b") == offset and data[:2] != b"\x1f\x8b"
+    message = bad(path, offset, "0x8b", 1)
+    assert message == f"{path}:1: not UTF-8: byte 0x8b at offset {offset} of the line"
+    refused(lambda p: load_logs([p]), path, message)
+    refused(load_records, path, message)
+    refused(load_audits, path, message)
+    assert run(["report", "--log", str(path)]) == (2, "", f"error: {message}\n")
+
+
 def test_a_multibyte_character_cut_at_the_file_s_end_is_refused_not_left_out(tmp_path):
     path = tmp_path / "calls.jsonl"
     whole = "".join(json.dumps(rec) + "\n" for rec in RECORDS[:2]).encode("ascii")
@@ -318,21 +340,23 @@ CLAUSE_V1_960 = (
     "every `--log` read, where the decoder's error named no file or line (row LOG5)")
 
 
-def test_the_changelog_holds_v1_960_and_its_clause_ends_the_status_line():
+def test_the_changelog_holds_v1_960_and_its_clause_has_left_the_status_line():
     # named test_the_changelog_ends_with_v1_960_and_the_status_line_leads_with_it until v1.961 (row LOG5a),
-    # whose line follows it and whose clause leads, and
+    # whose line follows it and whose clause leads, then
     # test_the_changelog_holds_v1_960_and_its_clause_comes_second_in_the_status_line until v1.964 (row LOG5g),
-    # whose clause pushed v1.959's off, so v1.960's is the line's last
+    # whose clause pushed v1.959's off, so v1.960's was the line's last, and
+    # test_the_changelog_holds_v1_960_and_its_clause_ends_the_status_line until v1.965 (row LOG5i), whose clause
+    # pushed v1.960's off
     changelog = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")
-    assert changelog[-5] == V1_960_LINE
-    assert changelog[-6].startswith("- v1.959 (2026-12-14): ")
+    assert changelog[-6] == V1_960_LINE
+    assert changelog[-7].startswith("- v1.959 (2026-12-14): ")
     assert sum(line.startswith("- v1.960 ") for line in changelog) == 1
     assert V1_960_LINE.isascii() and not any(d in V1_960_LINE for d in NO_DASH)
     assert len(V1_960_LINE.encode("utf-8")) <= 600
     status = DESIGN.read_text(encoding="utf-8").split("\n")[2]
-    assert status.startswith("Status: v1.964, 2026-12-14 (v1.964, ")  # from v1.961 (row LOG5a)
-    assert status.count("(row LOG5a); " + CLAUSE_V1_960 + "; earlier versions are in CHANGELOG.md)") == 1  # from v1.964
+    assert status.startswith("Status: v1.965, 2026-12-14 (v1.965, ")  # from v1.961 (row LOG5a)
+    assert "; v1.960, " not in status and "(row LOG5)" not in status and CLAUSE_V1_960 not in status  # from v1.965 (row LOG5i)
     assert "; v1.959, " not in status and "(row LOG3c)" not in status  # from v1.964 (row LOG5g)
     assert "; v1.955, " not in status and "(row LOG2c)" not in status  # v1.960's clause pushed v1.955's off
-    assert status.endswith(" (row LOG5); earlier versions are in CHANGELOG.md)")
+    assert status.endswith(" (row LOG5a); earlier versions are in CHANGELOG.md)")
     assert status.count("; v1.") == 4 and status.isascii()
