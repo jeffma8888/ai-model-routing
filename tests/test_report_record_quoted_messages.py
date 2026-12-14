@@ -146,7 +146,8 @@ def test_the_restated_records_bullets():
     assert "'NoneType' is not iterable" not in v1_943 and "`'str' object has no attribute 'get'`" not in v1_943
 
 
-def test_design_8_3_ends_with_v1_945_after_v1_943():
+def test_design_8_3_holds_v1_945_after_v1_943():
+    # named test_design_8_3_ends_with_v1_945_after_v1_943 until v1.946 (row REC20), whose item follows it
     lines = _eight3()
     [at] = [i for i, line in enumerate(lines) if line.startswith("- v1.945 ")]
     [v1_943] = [i for i, line in enumerate(lines) if line.startswith("- v1.943 ")]
@@ -155,9 +156,10 @@ def test_design_8_3_ends_with_v1_945_after_v1_943():
                                 "review iter-883 nits 1 and 2, 8.3 v1.941 and v1.943): ")
     assert lines[at].endswith("No function, row or message changes, so every README transcript and evidence file "
                               "keeps its bytes.")
-    assert [line.split(" (")[0].split(":")[0] for line in lines[at + 1:]] == [
+    assert [line.split(" (")[0].split(":")[0] for line in lines[at + 1:at + 6]] == [
         "  - Messages", "  - Why", "  - Restated in place", "  - Tests", "  - Not in this version"]
-    item = "\n".join(lines[at:])
+    assert lines[at + 6].startswith("- v1.946 ")  # from v1.946 (row REC20)
+    item = "\n".join(lines[at:at + 6])
     for words in ("`None`, `5` and `1.5` raise `TypeError: " + NOT_ITERABLE + "` at a key test",
                   "and from Python 3.14 the words end `is not a container or iterable`",
                   "`[1, 2]`, `(\"t\",)` and `\"abc\"` raise `AttributeError: " + NO_GET + "` at `rec.get`",
@@ -170,7 +172,7 @@ def test_design_8_3_ends_with_v1_945_after_v1_943():
                   "`report` and `opportunities` refusing a record that is no mapping by its place (row REC16). "
                   "`model_routing.__all__` is unchanged."):
         assert item.count(words) == 1, words
-    for line in lines[at:]:
+    for line in lines[at:at + 6]:
         assert line.isascii() and not any(d in line for d in NO_DASH) and len(line.encode("utf-8")) <= 6_000
 
 
@@ -187,18 +189,22 @@ V1_945_LINE = (
     "add. No package module, README transcript or evidence file changes.")
 
 
-def test_the_changelog_ends_with_v1_945_and_the_status_line_leads_with_it():
+def test_the_changelog_holds_v1_945_and_its_clause_comes_second_in_the_status_line():
+    # named test_the_changelog_ends_with_v1_945_and_the_status_line_leads_with_it until v1.946 (row REC20),
+    # whose line follows it and whose clause leads
     changelog = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")
-    assert changelog[-1] == V1_945_LINE
-    assert changelog[-2].startswith("- v1.944 (2026-12-13): ")
+    assert changelog[-2] == V1_945_LINE
+    assert changelog[-3].startswith("- v1.944 (2026-12-13): ")
     assert sum(line.startswith("- v1.945 ") for line in changelog) == 1
     assert V1_945_LINE.isascii() and not any(d in V1_945_LINE for d in NO_DASH)
     assert len(V1_945_LINE.encode("utf-8")) <= 600
     status = DESIGN.read_text(encoding="utf-8").split("\n")[2]
-    assert status.startswith(
-        "Status: v1.945, 2026-12-13 (v1.945, docs and tests: 8.3 v1.941's and v1.943's Records bullets quote the "
-        "Python message each value raises with its own type and the words Python 3.11 and 3.14 add (row REC19); "
-        "v1.944, docs and tests: ")
+    assert status.startswith("Status: v1.946, 2026-12-13 (v1.946, ")  # from v1.946 (row REC20)
+    assert status.count(
+        "(row REC20); v1.945, docs and tests: 8.3 v1.941's and v1.943's Records bullets quote the Python message "
+        "each value raises with its own type and the words Python 3.11 and 3.14 add (row REC19); v1.944, docs and "
+        "tests: ") == 1
+    assert "; v1.941, " not in status and "(row REC10)" not in status  # from v1.946 (row REC20)
     assert "; v1.940, " not in status and "(row REC7)" not in status  # v1.945's clause pushed v1.940's off
-    assert status.endswith(" (row REC10); earlier versions are in CHANGELOG.md)")
+    assert status.endswith(" (row REC12); earlier versions are in CHANGELOG.md)")
     assert status.count("; v1.") == 4 and status.isascii()
