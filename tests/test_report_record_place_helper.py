@@ -160,13 +160,13 @@ def test_the_changelog_holds_v1_942_and_its_clause_comes_second_in_the_status_li
     # named test_the_changelog_ends_with_v1_942_and_the_status_line_leads_with_it until v1.943 (row REC17),
     # whose line follows it and whose clause leads
     changelog = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")
-    assert changelog[-3] == V1_942_LINE
-    assert changelog[-4].startswith("- v1.941 (2026-12-13): ")
+    assert changelog[-4] == V1_942_LINE
+    assert changelog[-5].startswith("- v1.941 (2026-12-13): ")
     assert sum(line.startswith("- v1.942 ") for line in changelog) == 1
     assert V1_942_LINE.isascii() and not any(d in V1_942_LINE for d in NO_DASH)
     assert len(V1_942_LINE.encode("utf-8")) <= 600
     status = DESIGN.read_text(encoding="utf-8").split("\n")[2]
-    assert status.startswith("Status: v1.944, 2026-12-13 (v1.944, ")  # from v1.943 (row REC17)
+    assert status.startswith("Status: v1.945, 2026-12-13 (v1.945, ")  # from v1.943 (row REC17)
     assert status.count(
         "(row REC17); v1.942, docs and tests: 10 v1.939 says its prefix holds with any option by construction and "
         "that `--opportunities` passes by a shadow record `report` refuses, and the CLI helper that puts the prefix "
@@ -174,5 +174,5 @@ def test_the_changelog_holds_v1_942_and_its_clause_comes_second_in_the_status_li
     assert "; v1.938, " not in status and "(row REC2)" not in status  # from v1.943 (row REC17)
     assert "; v1.937, " not in status and "(row REC5)" not in status  # v1.942's clause pushed v1.937's off
     # the line's last clause is the one the endswith below names
-    assert status.endswith(" (row REC7); earlier versions are in CHANGELOG.md)")
+    assert status.endswith(" (row REC10); earlier versions are in CHANGELOG.md)")
     assert status.count("; v1.") == 4 and status.isascii()

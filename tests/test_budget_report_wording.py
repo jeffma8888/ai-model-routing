@@ -120,7 +120,8 @@ def test_the_docstrings():
 
 # --- the spec, CHANGELOG and Status lines ---------------------------------------------------------------------------
 
-def test_design_8_3_ends_with_v1_943_after_v1_941():
+def test_design_8_3_holds_v1_943_after_v1_941():
+    # named test_design_8_3_ends_with_v1_943_after_v1_941 until v1.945 (row REC19), whose item follows it
     lines = _eight3()
     [at] = [i for i, line in enumerate(lines) if line.startswith("- v1.943 ")]
     [v1_941] = [i for i, line in enumerate(lines) if line.startswith("- v1.941 ")]
@@ -130,10 +131,11 @@ def test_design_8_3_ends_with_v1_943_after_v1_941():
                                 "v1.941): ")
     assert lines[at].endswith("No function, row or message changes, so every README transcript and evidence file "
                               "keeps its bytes.")
-    assert [line.split(" (")[0].split(":")[0] for line in lines[at + 1:]] == [
+    assert [line.split(" (")[0].split(":")[0] for line in lines[at + 1:at + 8]] == [
         "  - Spend", "  - Records", "  - v1.598's `budget_report` item", "  - Nits", "  - Restated in place",
         "  - Tests", "  - Not in this version"]
-    item = "\n".join(lines[at:])
+    assert lines[at + 8].startswith("- v1.945 ")   # from v1.945 (row REC19)
+    item = "\n".join(lines[at:at + 8])
     for words in ("`2.0**970 - 2.0**917`, `2.0**916` and the largest float, each a cost v1.938's check passes, sum to "
                   "`2**1024 - 2**970 - 2**916`, which rounds to the largest float, and `math.fsum` raises in each of "
                   "their six orders",
@@ -148,7 +150,7 @@ def test_design_8_3_ends_with_v1_943_after_v1_941():
                   "`report` and `opportunities` refusing a record that is no mapping by its place (row REC16). "
                   "`model_routing.__all__` is unchanged."):
         assert item.count(words) == 1, words
-    for line in lines[at:]:
+    for line in lines[at:at + 8]:
         assert line.isascii() and not any(d in line for d in NO_DASH) and len(line.encode("utf-8")) <= 6_000
 
 
@@ -158,8 +160,10 @@ def test_the_restated_items():
                   "`opportunities`: every cost is finite and at least 0 (v1.938's check), so the exact sum then rounds "
                   "to the largest float or past it, and the total is never NaN or below 0 (restated at v1.943, row "
                   "REC17, ",
+                  # quotes restated at v1.945 (row REC19, review iter-883 nit 1)
                   "a list, a tuple or a string that held `cost_usd` and no record kind's key raised a bare `TypeError` "
-                  "there (`string indices must be integers`), one that held a mode, anomaly, throttle or deadline "
+                  "there (`list indices must be integers or slices, not str`, `tuple indices` for a tuple, `string "
+                  "indices must be integers` for a string), one that held a mode, anomaly, throttle or deadline "
                   "record's key was passed by, and any other passed that check, raised a bare `AttributeError` once a "
                   "budget read it, and with no budget was passed by (restated at v1.943, row REC17, ",
                   "which raise a bare `TypeError` or `AttributeError`, or pass it by, as through v1.940 (row REC16; "
@@ -184,7 +188,7 @@ def test_the_changelog_holds_v1_943_and_its_clause_comes_second_in_the_status_li
     # named test_the_changelog_ends_with_v1_943_and_the_status_line_leads_with_it until v1.944 (row REC18),
     # whose line follows it and whose clause leads
     changelog = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")
-    last = changelog[-2]
+    last = changelog[-3]
     assert last == (
         "- v1.943 (2026-12-13): docs and tests (8.3, row REC17, review iter-881 should-fix 1 to 3 and nits 1 to 6). "
         "DESIGN 8.3 v1.941, v1.936's Sums item and `_sum_costs` say a sum is `inf` where `math.fsum` raises, its "
@@ -195,11 +199,11 @@ def test_the_changelog_holds_v1_943_and_its_clause_comes_second_in_the_status_li
     assert "bytes" not in last and last.isascii() and len(last.encode("utf-8")) <= 600
     assert not any(d in last for d in NO_DASH)
     assert sum(line.startswith("- v1.943 ") for line in changelog) == 1
-    assert changelog[-3].startswith("- v1.942 (2026-12-13): ")
+    assert changelog[-4].startswith("- v1.942 (2026-12-13): ")
     [v1_938] = [line for line in changelog if line.startswith("- v1.938 ")]
     assert v1_938.count("where it raised a bare `TypeError` or `ValueError` or summed the value") == 1
     status = DESIGN.read_text(encoding="utf-8").split("\n")[2]
-    assert status.startswith("Status: v1.944, 2026-12-13 (v1.944, ")  # from v1.944 (row REC18)
+    assert status.startswith("Status: v1.945, 2026-12-13 (v1.945, ")  # from v1.944 (row REC18)
     assert status.count(
         "(row REC18); v1.943, docs and tests: 8.3 v1.941 says a spend is `inf` where `math.fsum` raises, its exact "
         "sum then rounding to the largest float or past it, and that `report` and `opportunities` raise a bare "
@@ -210,5 +214,5 @@ def test_the_changelog_holds_v1_943_and_its_clause_comes_second_in_the_status_li
                         "`OverflowError` or read `inf`") == 1   # nit 6
     assert "states `budget_used_pct` past it" not in status
     assert "; v1.938, " not in status and "(row REC2)" not in status
-    assert status.endswith(" (row REC7); earlier versions are in CHANGELOG.md)")
+    assert status.endswith(" (row REC10); earlier versions are in CHANGELOG.md)")
     assert status.count("; v1.") == 4 and status.isascii()
