@@ -285,8 +285,8 @@ V1_952_LINE = (
     "- v1.952 (2026-12-13): spec, code and tests (8.2, row LOG2). `load_logs` reads a file's last line that has no "
     "line end and is no JSON as a write in progress, or one a crash cut: it is left out and named in a "
     "`UserWarning`, in every file given, where it raised `ValueError` and refused the whole log; `model-routing "
-    "report`, `pairs`, `drift` and `select --window` print it as one `warning:` line. Every other bad line, and every "
-    "read of `load_records` and `load_audits`, still raises. No README transcript or evidence file changes.")
+    "report`, `pairs`, `drift` and `select --window` print it as one `warning:` line, and every other bad line, and "
+    "every read of `load_records` and `load_audits`, still raises. No README transcript or evidence file changes.")
 CLAUSE_V1_952 = (
     "v1.952, spec, code and tests: `load_logs` leaves out a file's last line that has no line end and is no JSON, a "
     "write in progress or one a crash cut, and names it in a warning, where it refused the whole log, and the CLI "
