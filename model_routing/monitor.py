@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import os
+import re
 import threading
 import warnings
 from collections import deque
@@ -224,6 +225,7 @@ class Monitor:
 
 
 _MARK = "\x18"  # DESIGN 8.2 v1.954: U+0018 (CANCEL), which ``json.dumps`` writes only as a ``\u`` escape
+_NOT_UTF8 = re.compile("[\udc80-\udcff]")  # DESIGN 8.2 v1.960: a byte ``surrogateescape`` read as no UTF-8
 
 
 def _ends_cut(path: Path) -> bool:
@@ -242,8 +244,8 @@ def _ends_cut(path: Path) -> bool:
 def load_records(path: PathLike) -> List[dict]:
     """Read a JSONL file of objects, skipping blank lines.
 
-    A line that is not valid JSON, or not a JSON object, raises ``ValueError``
-    naming ``<path>:<line number>``.
+    A line that is not valid JSON, or not a JSON object, or, from v1.960, whose bytes are not
+    UTF-8 (DESIGN 8.2), raises ``ValueError`` naming ``<path>:<line number>``.
     """
     return [value for _, value in _numbered_objects(path)]
 
@@ -309,9 +311,20 @@ def _numbered_objects(path: PathLike, cut: Optional[List[str]] = None):
     r"""Yield ``(line number, object)`` for each non-blank line of a JSONL file of objects. With ``cut``, a list, a
     last line with no line end that is no JSON is left out and its message appended (DESIGN 8.2 v1.952): the file
     is read in text mode, so ``\r\n`` and ``\r`` read as ``\n`` and only the file's last line can lack one. With
-    ``cut``, a line that ends with the mark is read by the text before it (DESIGN 8.2 v1.954)."""
-    with Path(path).open(encoding="utf-8") as handle:
+    ``cut``, a line that ends with the mark is read by the text before it (DESIGN 8.2 v1.954). A line whose bytes
+    are not UTF-8 raises ``ValueError`` naming its first bad byte, and a file that starts with 0x1f 0x8b is named a
+    gzip file, with ``cut`` or not (DESIGN 8.2 v1.960): ``surrogateescape`` reads each bad byte as one character."""
+    with Path(path).open(encoding="utf-8", errors="surrogateescape") as handle:
         for number, line in enumerate(handle, start=1):
+            if not line.isascii():
+                found = _NOT_UTF8.search(line)
+                if found is not None:
+                    if number == 1 and line.startswith("\x1f\udc8b"):
+                        raise ValueError(f"{path}:1: a gzip-compressed file (its first two bytes are 0x1f 0x8b), "
+                                         f"not UTF-8 text: decompress it to read it")
+                    offset = len(line[:found.start()].encode("utf-8"))
+                    raise ValueError(f"{path}:{number}: not UTF-8: byte 0x{ord(found.group()) - 0xDC00:02x} at "
+                                     f"offset {offset} of the line")
             if not line.strip():
                 continue
             text = line[:-1] if line.endswith("\n") else line
