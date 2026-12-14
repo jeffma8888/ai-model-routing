@@ -181,7 +181,8 @@ def section_82():
     return design[start:design.index("\n### 8.3 ", start)]
 
 
-def test_design_8_2_ends_with_v1_960():
+def test_design_8_2_states_v1_960():
+    # named test_design_8_2_ends_with_v1_960 until v1.961 (row LOG5a), whose item follows it
     lines = section_82().split("\n")
     head = [i for i, text in enumerate(lines) if text.startswith("- v1.960 a byte that is not UTF-8 (row LOG5; ")]
     assert len(head) == 1
@@ -193,7 +194,7 @@ def test_design_8_2_ends_with_v1_960():
     assert subs == ["Read", "Readers", "Cut line", "Unchanged", "Stated limits",
                     "Tests (tests/test_monitor_bad_bytes_v1_960.py)", "Not in this version"]
     assert lines[head[0] - 1].startswith("  - Tests (tests/test_design_write_errors_limits_v1_959.py): ")
-    assert lines[head[0] + len(subs) + 1] == ""
+    assert lines[head[0] + len(subs) + 1].startswith("- v1.961 docs, code and tests (row LOG5a, ")  # from v1.961
     body = "\n".join(lines[head[0]:head[0] + 1 + len(subs)])
     for word in ("`error: 'utf-8' codec can't decode byte 0xff in position 1195: invalid start byte`",
                  "`<path>:<line number>: not UTF-8: byte 0x<two hex digits> at offset <n> of the line`",
@@ -224,15 +225,18 @@ CLAUSE_V1_960 = (
     "every `--log` read, where the decoder's error named no file or line (row LOG5)")
 
 
-def test_the_changelog_ends_with_v1_960_and_the_status_line_leads_with_it():
+def test_the_changelog_holds_v1_960_and_its_clause_comes_second_in_the_status_line():
+    # named test_the_changelog_ends_with_v1_960_and_the_status_line_leads_with_it until v1.961 (row LOG5a),
+    # whose line follows it and whose clause leads
     changelog = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")
-    assert changelog[-1] == V1_960_LINE
-    assert changelog[-2].startswith("- v1.959 (2026-12-14): ")
+    assert changelog[-2] == V1_960_LINE
+    assert changelog[-3].startswith("- v1.959 (2026-12-14): ")
     assert sum(line.startswith("- v1.960 ") for line in changelog) == 1
     assert V1_960_LINE.isascii() and not any(d in V1_960_LINE for d in NO_DASH)
     assert len(V1_960_LINE.encode("utf-8")) <= 600
     status = DESIGN.read_text(encoding="utf-8").split("\n")[2]
-    assert status.startswith("Status: v1.960, 2026-12-14 (" + CLAUSE_V1_960 + "; v1.959, docs and tests: ")
+    assert status.startswith("Status: v1.961, 2026-12-14 (v1.961, ")  # from v1.961 (row LOG5a)
+    assert status.count("(row LOG5a); " + CLAUSE_V1_960 + "; v1.959, docs and tests: ") == 1  # from v1.961
     assert "; v1.955, " not in status and "(row LOG2c)" not in status  # v1.960's clause pushed v1.955's off
-    assert status.endswith(" (row LOG2b); earlier versions are in CHANGELOG.md)")
+    assert status.endswith(" (row LOG2d); earlier versions are in CHANGELOG.md)")
     assert status.count("; v1.") == 4 and status.isascii()
