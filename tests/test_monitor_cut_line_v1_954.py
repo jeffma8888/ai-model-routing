@@ -353,21 +353,23 @@ CLAUSE_V1_954 = (
     "first line joined the cut text and the whole log was refused (row LOG4)")
 
 
-def test_the_changelog_holds_v1_954_and_its_clause_ends_the_status_line():
+def test_the_changelog_holds_v1_954_and_its_clause_has_left_the_status_line():
     # named test_the_changelog_ends_with_v1_954_and_the_status_line_leads_with_it until v1.955 (row LOG2c),
-    # whose line follows it and whose clause leads, and
+    # whose line follows it and whose clause leads, then
     # test_the_changelog_holds_v1_954_and_its_clause_comes_second_in_the_status_line until v1.958 (row LOG2e),
-    # whose clause pushed v1.953's off, so v1.954's is the line's last
+    # whose clause pushed v1.953's off, so v1.954's was the line's last, and
+    # test_the_changelog_holds_v1_954_and_its_clause_ends_the_status_line until v1.959 (row LOG3c), whose clause
+    # pushed v1.954's off
     changelog = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")
-    assert changelog[-5] == V1_954_LINE
-    assert changelog[-6].startswith("- v1.953 (2026-12-14): ")
+    assert changelog[-6] == V1_954_LINE
+    assert changelog[-7].startswith("- v1.953 (2026-12-14): ")
     assert V1_954_LINE.isascii() and not any(d in V1_954_LINE for d in NO_DASH)
     assert len(V1_954_LINE.encode("utf-8")) <= 600
     status = DESIGN.read_text(encoding="utf-8").split("\n")[2]
-    assert status.startswith("Status: v1.958, 2026-12-14 (v1.958, ")  # from v1.955 (row LOG2c)
-    assert status.count("(row LOG2c); " + CLAUSE_V1_954 + "; earlier versions are in CHANGELOG.md)") == 1  # from v1.958 (row LOG2e)
+    assert status.startswith("Status: v1.959, 2026-12-14 (v1.959, ")  # from v1.955 (row LOG2c)
+    assert "; v1.954, " not in status and "(row LOG4)" not in status and CLAUSE_V1_954 not in status  # from v1.959 (row LOG3c)
     assert "; v1.953, " not in status and "(row LOG3b)" not in status  # from v1.958 (row LOG2e)
     assert "; v1.950, " not in status and "(row DOC103)" not in status  # from v1.955 (row LOG2c)
     assert "; v1.949, " not in status and "(row REC23)" not in status  # v1.954's clause pushed v1.949's off
-    assert status.endswith(" (row LOG4); earlier versions are in CHANGELOG.md)")
+    assert status.endswith(" (row LOG2c); earlier versions are in CHANGELOG.md)")
     assert status.count("; v1.") == 4 and status.isascii()

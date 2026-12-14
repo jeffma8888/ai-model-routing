@@ -142,7 +142,8 @@ def test_design_8_2_v1_952_and_v1_954_keep_their_unchanged_sentences():
     assert unchanged.count("so a marked line is refused there by its number") == 1
 
 
-def test_design_8_2_ends_with_v1_958():
+def test_design_8_2_states_v1_958():
+    # named test_design_8_2_ends_with_v1_958 until v1.959 (row LOG3c), whose item follows it
     lines = _section("8.2", "8.3").split("\n")
     head = [i for i, line in enumerate(lines) if line.startswith("- v1.958 docs, code and tests (row LOG2e, ")]
     assert len(head) == 1
@@ -154,7 +155,7 @@ def test_design_8_2_ends_with_v1_958():
     assert subs == ["Restated in place", "Code", "Tests (tests/test_monitor_live_log_docs_v1_958.py)"]
     assert lines[head[0] - 1].startswith("  - Tests (tests/test_monitor_torn_line.py): a cut log then a log with a "
                                          "refused line, ")
-    assert lines[head[0] + len(subs) + 1] == ""
+    assert lines[head[0] + len(subs) + 1].startswith("- v1.959 docs and tests (row LOG3c, ")  # from v1.959
     body = "\n".join(lines[head[0]:head[0] + 1 + len(subs)])
     for word in ("review iter-897 should-fix 1, nits 1 and 2", "\"with `load_records` for `report`\"",
                  "\"`load_records(path)` or `load_logs` reads them back for `report`\"",
@@ -182,15 +183,18 @@ CLAUSE_V1_958 = (
     "file whose last line is whole and that holds no marked line (row LOG2e)")
 
 
-def test_the_changelog_ends_with_v1_958_and_the_status_line_leads_with_it():
+def test_the_changelog_holds_v1_958_and_its_clause_comes_second_in_the_status_line():
+    # named test_the_changelog_ends_with_v1_958_and_the_status_line_leads_with_it until v1.959 (row LOG3c),
+    # whose line follows it and whose clause leads
     changelog = _read(CHANGELOG).rstrip("\n").split("\n")
-    assert changelog[-1] == V1_958_LINE
-    assert changelog[-2].startswith("- v1.957 (2026-12-14): ")
+    assert changelog[-2] == V1_958_LINE
+    assert changelog[-3].startswith("- v1.957 (2026-12-14): ")
     assert sum(line.startswith("- v1.958 ") for line in changelog) == 1
     assert V1_958_LINE.isascii() and not any(d in V1_958_LINE for d in NO_DASH)
     assert len(V1_958_LINE.encode("utf-8")) <= 600 and "No package module" not in V1_958_LINE
     status = _read(DESIGN).split("\n")[2]
-    assert status.startswith("Status: v1.958, 2026-12-14 (" + CLAUSE_V1_958 + "; v1.957, docs, code and tests: ")
+    assert status.startswith("Status: v1.959, 2026-12-14 (v1.959, ")  # from v1.959 (row LOG3c)
+    assert status.count("(row LOG3c); " + CLAUSE_V1_958 + "; v1.957, docs, code and tests: ") == 1  # from v1.959
     assert "; v1.953, " not in status and "(row LOG3b)" not in status  # v1.958's clause pushed v1.953's off
-    assert status.endswith(" (row LOG4); earlier versions are in CHANGELOG.md)")
+    assert status.endswith(" (row LOG2c); earlier versions are in CHANGELOG.md)")
     assert status.count("; v1.") == 4 and status.isascii()

@@ -64,17 +64,29 @@ def _executor(monitor):
 
 # --- the README words -------------------------------------------------------------------------------------------
 
-def test_the_sentence_follows_the_keep_records_one_and_ends_on_the_paragraph_s_pointer():
-    text = without_v1_956(_read(README))  # from v1.956 (row LOG2b): v1.953's README, as v1.954 and v1.955 left it
+NAMES_V1_953 = ("`.write_errors`", "`.last_write_error`", "raise_write_errors=True")
+
+
+def check_keep_paragraph(text):
+    """Check v1.953's sentence in the `keep_records` paragraph of `text`, a README as v1.953 left that paragraph.
+
+    From v1.959 (row LOG3c, review iter-894 nit 4) the three names are counted in that paragraph and in the one
+    v1.952 left, never over the whole README, so a later row whose README words name one leaves this check as it is.
+    """
     keep, before = _paragraph(text, KEEP_LEAD), _paragraph(without_v1_953(text), KEEP_LEAD)
     assert before.endswith(KEEP_END_V1_952) and keep.endswith(KEEP_END_V1_953)
     assert keep == before.replace(KEEP_END_V1_952, KEEP_END_V1_953, 1) != before
     assert keep.count(". " + WRITE_ERRORS_V1_953 + " (`DESIGN.md` 8.2).") == 1
     assert keep.count("`--log PATH`. A log write that fails ") == 1
-    # the one place README names the count, its last error and the option
-    for name in ("`.write_errors`", "`.last_write_error`", "raise_write_errors=True"):
-        assert text.count(name) == 1, name
-    assert "write_errors" not in without_v1_953(text) and "last_write_error" not in without_v1_953(text)
+    # the paragraph names the count, its last error and the option once each, and v1.952's named none of them
+    for name in NAMES_V1_953:
+        assert keep.count(name) == 1, name
+    assert "write_errors" not in before and "last_write_error" not in before
+
+
+def test_the_sentence_follows_the_keep_records_one_and_ends_on_the_paragraph_s_pointer():
+    # from v1.956 (row LOG2b): v1.953's README, as v1.954 and v1.955 left it
+    check_keep_paragraph(without_v1_956(_read(README)))
 
 
 def test_the_names_are_the_monitor_s():
@@ -219,15 +231,15 @@ def test_the_changelog_holds_v1_953_and_its_clause_has_left_the_status_line():
     # test_the_changelog_holds_v1_953_and_its_clause_ends_the_status_line until v1.958 (row LOG2e), whose clause
     # pushed v1.953's off
     changelog = _read(CHANGELOG).rstrip("\n").split("\n")
-    assert changelog[-6] == V1_953_LINE
-    assert changelog[-7].startswith("- v1.952 (2026-12-13): ")
+    assert changelog[-7] == V1_953_LINE
+    assert changelog[-8].startswith("- v1.952 (2026-12-13): ")
     assert sum(line.startswith("- v1.953 ") for line in changelog) == 1
     assert V1_953_LINE.isascii() and not any(d in V1_953_LINE for d in NO_DASH)
     assert _bytes(V1_953_LINE) <= 600 and "bytes" not in V1_953_LINE
     status = _read(DESIGN).split("\n")[2]
-    assert status.startswith("Status: v1.958, 2026-12-14 (v1.958, ")  # from v1.954 (row LOG4)
+    assert status.startswith("Status: v1.959, 2026-12-14 (v1.959, ")  # from v1.954 (row LOG4)
     assert "; v1.953, " not in status and "(row LOG3b)" not in status and CLAUSE_V1_953 not in status  # from v1.958 (row LOG2e)
     assert "; v1.952, " not in status and "(row LOG2)" not in status  # from v1.957 (row LOG2d)
     assert "; v1.948, " not in status and "(row REC22)" not in status  # v1.953's clause pushed v1.948's off
-    assert status.endswith(" (row LOG4); earlier versions are in CHANGELOG.md)")
+    assert status.endswith(" (row LOG2c); earlier versions are in CHANGELOG.md)")
     assert status.count("; v1.") == 4 and status.isascii()
