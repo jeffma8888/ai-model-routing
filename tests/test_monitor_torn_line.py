@@ -357,6 +357,20 @@ def test_drift_prints_the_warning_then_reads_the_records_before_the_cut_line_on_
     assert " 5/5 " in text and " 4/4 " in text
 
 
+def test_drift_on_a_cut_log_and_a_refused_audits_file_prints_the_warning_then_the_error(tmp_path):
+    # v1.957 (row LOG2d, review iter-898 should-fix 1): `drift` reads --audits after --log, so the log's warning is
+    # printed before the audits file raises; `report` reads --audits first, so it prints the error alone
+    torn, trimmed, warning = cut_log(tmp_path, audited)
+    tasks, bad = tmp_path / "tasks.json", tmp_path / "bad_audits.jsonl"
+    tasks.write_text(json.dumps({"tasks": [{"name": "t", "bar": 0.8, "min_samples": 1, "expected_input_tokens": 10,
+                                            "expected_output_tokens": 5}]}), encoding="utf-8")
+    text = '{"call_id": "c1", "corr'
+    bad.write_text(text + "\n", encoding="utf-8")
+    error = f"error: {bad}:1: invalid JSON: {json_error(text + chr(10))}\n"
+    assert run(["drift", "--log", torn, "--audits", bad, "--tasks", tasks], TODAY) == (2, "", warning + error)
+    assert run(["report", "--log", torn, "--audits", bad]) == (2, "", error)
+
+
 def test_select_window_prints_the_warning_then_routes_on_the_records_before_the_cut_line(tmp_path):
     torn, trimmed, warning = cut_log(tmp_path, audited)
     registry, tasks, audits = tmp_path / "models.json", tmp_path / "tasks.json", tmp_path / "audits.jsonl"
@@ -518,6 +532,7 @@ def test_v1_952_s_tests_bullet_is_restated_at_v1_955():
     for name in ("test_two_cut_files_give_two_warnings_in_file_order",
                  "test_a_read_that_raises_warns_of_no_line_it_left_out",
                  "test_report_on_a_cut_log_and_a_log_with_a_refused_line_prints_only_the_error",
+                 "test_drift_on_a_cut_log_and_a_refused_audits_file_prints_the_warning_then_the_error",
                  "test_report_names_a_cut_line_of_the_first_of_two_logs",
                  "test_every_cli_read_of_log_goes_through_the_reader_that_warns",
                  "test_load_logs_keeps_its_signature_and_the_package_exports_no_new_name"):
@@ -533,7 +548,8 @@ V1_952_TESTS = (
     "JSON but no object (refused); a whole last line with no line end (read, no warning); two files with a cut "
     "line ending the first, and two files each ending in one (two warnings, in file order); a cut log then a log "
     "with a refused line, by `load_logs` (the error, no warning) and by `report` (exit 2, only the `error:` "
-    "line); `load_records` and `load_audits` on a cut line (refused); `report` with four option sets (none, "
+    "line), and a cut log with a refused audits file, by `drift` (the warning, then the error) and by `report` "
+    "(the error alone); `load_records` and `load_audits` on a cut line (refused); `report` with four option sets (none, "
     "`--json`, `--opportunities` and `--by task`) and on two logs whose first is cut, "
     "`pairs` on a log with one shadow pair, `drift` on a fixed day, and `select --window`, `report "
     "--delegation` and `report --shadow`, each on a cut log against the log less its cut line (the warning "
@@ -556,11 +572,9 @@ CLAUSE_V1_955 = (
     "log less its cut line, with its exit code and output (row LOG2c)")
 
 
-def test_the_changelog_holds_v1_955_and_its_clause_comes_third_in_the_status_line():
+def test_the_changelog_holds_v1_955_and_its_clause_comes_second_in_the_status_line():
     # named test_the_changelog_ends_with_v1_955_and_the_status_line_leads_with_it until v1.956 (row LOG2b),
-    # whose line follows it and whose clause leads, and
-    # test_the_changelog_holds_v1_955_and_its_clause_comes_second_in_the_status_line until v1.957 (row LOG2d),
-    # whose clause leads
+    # whose line follows it and whose clause leads
     changelog = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")
     assert changelog[-3] == V1_955_LINE
     assert changelog[-4].startswith("- v1.954 (2026-12-14): ")
@@ -591,7 +605,7 @@ def test_the_monitor_module_imports_in_alphabetical_order():
     # nit 7: `import warnings` came before `import threading`
     lines = inspect.getsource(monitor).split("\n")
     plain = [line for line in lines[:lines.index("from collections import deque")] if line.startswith("import ")]
-    assert plain == ["import json", "import os", "import threading", "import warnings"]
+    assert plain == sorted(plain) and {"import threading", "import warnings"} <= set(plain)
 
 
 def test_load_logs_docstring_says_a_read_that_raises_warns_of_none():
@@ -610,14 +624,15 @@ def v1_952_bullet(label):
 
 def test_v1_952_s_read_unchanged_and_cli_bullets_are_restated_at_v1_957():
     assert v1_952_bullet("Read").endswith(
-        " A read that raises calls `warnings.warn` for no line it left out, so its `ValueError` is the read's one "
+        " A read that raises calls `warnings.warn` for no line it left out, so its error is the read's one "
         "report (restated at v1.957, row LOG2d).")
     assert v1_952_bullet("Unchanged").endswith(
         " `demo --budgets` reads with `load_records` too, the calls.jsonl its own run wrote afresh, once that run's "
         "calls have ended, so no writer is beside the read (restated at v1.957, row LOG2d).")
     assert v1_952_bullet("CLI").endswith(
-        " A read that raises prints no `warning:` line, only its `error:` line, and the command exits 2 (restated at "
-        "v1.957, row LOG2d).")
+        " A `--log` read that raises prints no `warning:` line, only its `error:` line, and the command exits 2; "
+        "`drift`, `pairs` and `select --window` read `--audits` after `--log`, so an audits file that raises "
+        "follows the warning, and `report` reads it first (restated at v1.957, row LOG2d).")
     assert v1_952_bullet("Tests (tests/test_monitor_torn_line.py)") == V1_952_TESTS
     lines = section_82().split("\n")
     assert sum("restated at v1.957, row LOG2d" in line for line in lines) == 4  # three bullets and v1.957's pointer
@@ -625,6 +640,7 @@ def test_v1_952_s_read_unchanged_and_cli_bullets_are_restated_at_v1_957():
     # the facts the bullets state: demo reads calls.jsonl with load_records, and the CLI's error line
     assert 'load_records(Path(args.out) / "calls.jsonl")' in inspect.getsource(cli._cmd_demo)
     assert "unlink" in inspect.getsource(model_routing.demo.run_demo)
+    assert "_read_logs(args.log)[0], load_audits(args.audits)" in inspect.getsource(cli._window_stats)
 
 
 def test_design_8_2_ends_with_v1_957():
