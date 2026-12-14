@@ -336,7 +336,7 @@ def test_the_price_lesson_says_the_command_ships():
     lesson = text[text.index("\n### The price of a given score falls fast and unevenly"):]
     line = [x for x in lesson.splitlines() if x.startswith("- In this library: ")][0]
     assert ("From v1.730 `model-routing prices --check` lists the models whose price was read longer ago than "
-            "`--max-age-days` (default 90) and those with no date, and with `--current FILE` the tasks whose `select` "
+            "`--max-age-days` (default 90) and those with no date, and with `--current PATH` the tasks whose `select` "
             "primary differs at that file's prices, exiting 3 when it lists any, so a scheduled job can fail on a price "
             "to check; it runs when the caller runs it.") in line
     assert "; a price with no end date never warns there, however old." in line

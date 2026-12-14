@@ -18,7 +18,7 @@ from test_readme_production import PRODUCTION, PRODUCTION_CAP, cap_problems, par
 from test_prices_check import current_registry, listed, old_registry, write
 from test_readme_trim import GROWN_V1_898, GROWN_V1_902, GROWN_V1_907, GROWN_V1_909, GROWN_V1_927, GROWN_V1_928  # v1.898 (row DOC82)
 from test_readme_trim import (GROWN_V1_773, PRICES_CLAUSE_V1_733, PRICES_CLAUSE_V1_773, PRICES_COMMAND_V1_773,
-                              PRICES_COMMAND_V1_777, SWAPS_V1_777, without_v1_773)
+                              PRICES_COMMAND_V1_777, SWAPS_V1_777, without_v1_773, without_v1_950)  # _v1_950: v1.950 (row DOC103)
 from test_readme_trim import (ADDED_V1_762, ADDED_V1_771, ADDED_V1_731, ADDED_V1_804, FOLLOW_LEAD, GROWN_V1_733, PRICES_BLOCK_GROWN_V1_733, PRICES_BLOCK_V1_731,
                               PRICES_BYTES_V1_731, PRICES_COMMAND_V1_733, PRICES_GROWN_V1_733, PRICES_LEAD_V1_731,
                               SECTION_V1_727, ends_with_the_prices_check, subsection, without_later)
@@ -47,7 +47,7 @@ SENTENCE = (
     "A scheduled job can check the prices themselves: `model-routing prices --check --registry PATH` lists, at "
     "`--today DAY` or the clock, each row of that `models.json`, the packaged one by default, whose `price_as_of`, "
     "else the file's `as_of`, is more than `--max-age-days` (default 90) days old, that has no date, or whose "
-    "`price_valid_until` has passed, and with `--current FILE` each task whose `select` primary differs at that "
+    "`price_valid_until` has passed, and with `--current PATH` each task whose `select` primary differs at that "
     "file's prices, exiting 3 when it lists any and 0 otherwise; at the default age the packaged prices, each row read "
     "from its own page on 2026-12-03 and none with an end date, are stale from 2027-03-04, their 91st day, and before "
     "it none is listed (`DESIGN.md` 4.1 and 10):")  # v1.777 (row P3d, SWAPS_V1_777): v1.773's clause in its bytes
@@ -229,7 +229,7 @@ def test_or_whose_price_valid_until_has_passed(files):
 
 
 def test_with_current_it_lists_each_task_whose_primary_differs(files):
-    # "and with `--current FILE` each task whose `select` primary differs at that file's prices"
+    # "and with `--current PATH` each task whose `select` primary differs at that file's prices" (`FILE` until v1.950)
     code, out, _ = run(["prices", "--check", "--registry", files["old"], "--today", DAY] + routes(files))
     table = out.rsplit("\n\n", 1)[1].splitlines()
     assert code == 3 and table[0].split() == ["task", "primary", "current_primary"]
@@ -344,7 +344,7 @@ def test_design_states_v1_731_in_5_2_and_10_and_the_changelog_the_version():
     # v1.742 to v1.738, so v1.737's left too
     clauses = re.findall(r"(?:\(|; )(v1\.\d+), ", status)
     # until v1.750: v1.749 (row CHAIN6c) to v1.745; v1.750 (row DEMO1) to v1.746 until v1.751; from v1.751 (row DOC59a) v1.751 to v1.747; from v1.752 (row DOC59b) v1.752 to v1.748, from v1.753 (row DOC60) v1.753 to v1.749, from v1.754 (row DOC61) v1.754 to v1.750, from v1.755 (row CHAIN7) v1.755 to v1.751 and from v1.756 (row GATE2) v1.756 to v1.752 until v1.757
-    assert clauses == ["v1.949", "v1.948", "v1.947", "v1.946", "v1.945"]
+    assert clauses == ["v1.950", "v1.949", "v1.948", "v1.947", "v1.946"]
 
 
 def test_design_states_v1_733_in_5_2_and_the_section_bytes():
@@ -396,7 +396,8 @@ def test_design_states_v1_773_in_5_2_and_the_section_keeps_its_bytes():
     assert v1_776.count(PRICES_CLAUSE_V1_773) == 1 and len(SENTENCE.encode("utf-8")) == len(v1_776.encode("utf-8")) == 698
     text = read("README.md")
     old = without_v1_773(text)
-    assert old.count(v1_776.replace(PRICES_CLAUSE_V1_773, PRICES_CLAUSE_V1_733)) == 1  # SENTENCE until v1.777
+    # from v1.950 (row DOC103) with v1.949's `FILE`, since without_v1_773 reads through without_v1_950
+    assert old.count(without_v1_950(v1_776.replace(PRICES_CLAUSE_V1_773, PRICES_CLAUSE_V1_733))) == 1  # SENTENCE until v1.777
     # from v1.804 (row BUDGET2d2) without_v1_773 takes out v1.804's paragraph on rate limits too, LATER's last entry,
     # which without_later asks for, so the section less LATER is held to its pin rather than to v1.772's
     # v1.820 (row DOC67): GROWN_V1_820, its restated rate-limit paragraph (tests/test_rate_limit_readme_v1_820.py)

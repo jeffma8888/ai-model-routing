@@ -1440,11 +1440,32 @@ SWAPS_V1_928 = ((PRICES_V1_927, PRICES_V1_928),)
 GROWN_V1_928 = sum(len(new.encode("utf-8")) - len(old.encode("utf-8")) for old, new in SWAPS_V1_928)
 README_SHA256_V1_927 = "6539c6c90e4aa337d068b066231136d59434b9889374635ca269491c65f88065"  # 5f991c7's README.md (v1.927's)
 
+# v1.950 (row DOC103, review iter-872 should-fix 1): the price-check sentence names `--current PATH`, the option with
+# the argument the parser shows (DESIGN 10 v1.730), where it named the argument `FILE`, in the same bytes
+# (SWAPS_V1_950; tests/test_prices_check_current_path_v1_950.py); without_v1_928 reads through without_v1_950, which
+# puts v1.949's bytes back (README_SHA256_V1_949)
+CURRENT_V1_949 = "and with `--current " + "FILE` each task whose `select` primary differs"  # built, so no file names it
+CURRENT_V1_950 = "and with `--current PATH` each task whose `select` primary differs"
+SWAPS_V1_950 = ((CURRENT_V1_949, CURRENT_V1_950),)
+GROWN_V1_950 = sum(len(new.encode("utf-8")) - len(old.encode("utf-8")) for old, new in SWAPS_V1_950)
+README_SHA256_V1_949 = "8243a163e2df78a925fd0b73d8cca24ee5df95395a6b264b75af1f868a22a6e7"  # 11a4679's to e03b67a's README.md (v1.928's; v1.929 to v1.949 changed no README byte)
+
+
+def without_v1_950(text):
+    """`text` with v1.949's words where v1.950 changed them (row DOC103): the price-check sentence's `--current`
+    option with the argument `FILE`; on the README, v1.949's bytes (README_SHA256_V1_949). A text with none of
+    v1.950's words is returned as it is."""
+    for old, new in SWAPS_V1_950:
+        assert text.count(new) <= 1, new
+        text = text.replace(new, old, 1)
+    return text
+
 
 def without_v1_928(text):
     """`text` with v1.927's words where v1.928 changed them (row DOC99): the `--sides` clause's option without its
     argument; on the README, v1.927's bytes (README_SHA256_V1_927). A text with none of v1.928's words is returned as
-    it is."""
+    it is. From v1.950 with v1.949's bytes first (without_v1_950, row DOC103)."""
+    text = without_v1_950(text)  # v1.950 (row DOC103): v1.949's bytes first
     for old, new in SWAPS_V1_928:
         assert text.count(new) <= 1, new
         text = text.replace(new, old, 1)
@@ -4766,8 +4787,9 @@ def test_the_v1_727_text_moved_byte_for_byte_right_after_the_section():
     assert hashlib.sha256(v1_739.replace(CLAUSE_V1_739, CLAUSE_V1_724).encode("utf-8")).hexdigest() == MOVED_SHA256_V1_727
     assert len(body.encode("utf-8")) == MOVED_V1_727 + GROWN_V1_739 and body.startswith(WORKFLOW_LEAD) and body.endswith("```\n\n")
     # v1.731 (row PRICE1d): the sentence on `prices --check` and its transcript come between them
-    assert text.count("\n\n" + paragraph(FOLLOW_LEAD) + "\n\n" + paragraph(PRICES_LEAD_V1_731) + "\n\n```text\n"
-                      + PRICES_COMMAND_V1_777 + "\n") == 1  # _V1_733 until v1.773 (row P2c3), _V1_773 until v1.777
+    # from v1.950 (row DOC103) on v1.949's words, since paragraph reads through without_v1_869 and so without_v1_950
+    assert without_v1_950(text).count("\n\n" + paragraph(FOLLOW_LEAD) + "\n\n" + paragraph(PRICES_LEAD_V1_731)
+                                      + "\n\n```text\n" + PRICES_COMMAND_V1_777 + "\n") == 1  # _V1_733 until v1.773 (row P2c3), _V1_773 until v1.777
     # v1.737 (row CHAIN2b): the paragraph on `Executor.call_workflow` comes between it and the next heading
     # v1.746 (row CHAIN4d): and the paragraph on paired whole runs after that one
     # v1.748 (row CHAIN6b): and the paragraph on `checks` after that one
