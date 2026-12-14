@@ -90,7 +90,8 @@ def test_it_names_the_monitor_the_record_the_two_task_fields_and_the_option():
 def test_the_monitor_s_signature_is_the_one_it_names():
     says("`Monitor(path, tasks=..., on_anomaly=...)`")
     params = inspect.signature(Monitor).parameters
-    assert list(params) == ["path", "keep_records", "tasks", "on_anomaly"]
+    # from v1.951 (row LOG3) `raise_write_errors` follows them, tests/test_monitor_write_errors.py
+    assert list(params) == ["path", "keep_records", "tasks", "on_anomaly", "raise_write_errors"]
     assert params["path"].kind is inspect.Parameter.POSITIONAL_OR_KEYWORD
     for name in ("tasks", "on_anomaly"):
         assert params[name].kind is inspect.Parameter.KEYWORD_ONLY and params[name].default is None

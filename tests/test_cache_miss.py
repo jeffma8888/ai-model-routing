@@ -113,7 +113,8 @@ def test_the_demo_tasks_file_holds_each_key_only_when_it_is_not_its_default():
 
 def test_the_parameters_are_keyword_only_after_keep_records():
     params = inspect.signature(Monitor).parameters
-    assert list(params) == ["path", "keep_records", "tasks", "on_anomaly"]
+    # from v1.951 (row LOG3) `raise_write_errors` follows them, tests/test_monitor_write_errors.py
+    assert list(params) == ["path", "keep_records", "tasks", "on_anomaly", "raise_write_errors"]
     for name in ("tasks", "on_anomaly"):
         assert params[name].kind is inspect.Parameter.KEYWORD_ONLY and params[name].default is None
 
@@ -402,7 +403,8 @@ def test_design_states_v1_692_in_4_2_8_1_8_2_and_8_3_and_the_changelog_once():
                     "- v1.692 the cache-miss check (row CACHE2a; ",
                     "- v1.692 anomaly records in a log (row CACHE2a, 8.1 v1.692): "):
         assert sum(line.startswith(opening) for line in design.splitlines()) == 1, opening
-    assert "\n### 8.2 `Monitor(path=None, *, keep_records=True, tasks=None, on_anomaly=None)`\n" in design
+    # from v1.951 (row LOG3) the heading names `raise_write_errors` too, tests/test_monitor_write_errors.py
+    assert "\n### 8.2 `Monitor(path=None, *, keep_records=True, tasks=None, on_anomaly=None, raise_write_errors=False)`\n" in design
     [line] = [x for x in (ROOT / "CHANGELOG.md").read_text(encoding="utf-8").splitlines() if x.startswith("- v1.692 (")]
     assert line.startswith("- v1.692 (2026-11-27): spec, code and tests (4.2, 8.1, 8.2, 8.3, row CACHE2a). ")
     assert len(line.encode("utf-8")) <= 600

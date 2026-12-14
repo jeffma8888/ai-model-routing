@@ -440,16 +440,16 @@ def test_the_changelog_holds_v1_883_before_v1_884_and_its_clause_left_the_status
     # named test_the_changelog_ends_with_v1_883_and_the_status_line_leads_with_it until v1.884 (row DEADLINE1c2),
     # whose line follows it and whose clause leads the Status line
     changelog = (ROOT / "CHANGELOG.md").read_text(encoding="utf-8").rstrip("\n").split("\n")
-    assert changelog[-68].startswith("- v1.883 (2026-12-09): spec and tests (6, row T129, review iter-793 should-fix "
+    assert changelog[-69].startswith("- v1.883 (2026-12-09): spec and tests (6, row T129, review iter-793 should-fix "
                                     "2, nits 1 and 4). v1.879's bound on how far a body read may run past its time "
                                     "left is stated for the cases it left out")
-    assert changelog[-68].endswith("a failing clock gives v1.878's `ProviderError`, and no code changes.")
-    assert changelog[-69].startswith("- v1.882 (2026-12-09): ")
-    assert len(changelog[-68].encode("utf-8")) <= 600 and changelog[-68].isascii()
+    assert changelog[-69].endswith("a failing clock gives v1.878's `ProviderError`, and no code changes.")
+    assert changelog[-70].startswith("- v1.882 (2026-12-09): ")
+    assert len(changelog[-69].encode("utf-8")) <= 600 and changelog[-69].isascii()
     status = (ROOT / "DESIGN.md").read_text(encoding="utf-8").split("\n")[2]
-    assert changelog[-67].startswith("- v1.884 (2026-12-09): ")
-    assert status.startswith("Status: v1.950, 2026-12-13 (v1.950, ")  # the newest version leads (each version moves this pin)
+    assert changelog[-68].startswith("- v1.884 (2026-12-09): ")
+    assert status.startswith("Status: v1.951, 2026-12-13 (v1.951, ")  # the newest version leads (each version moves this pin)
     assert "; v1.883, " not in status and "(row T129)" not in status  # from v1.888 (row T131)
-    assert status.endswith("name follows is stated (row REC20); earlier versions are in CHANGELOG.md)")
+    assert status.endswith("printed its table first (row REC21); earlier versions are in CHANGELOG.md)")
     assert "; v1.882, " not in status and "(row T128)" not in status  # from v1.887 (row T130)
     assert status.count("; v1.") == 4 and "(row DEADLINE1b2)" not in status and status.isascii()

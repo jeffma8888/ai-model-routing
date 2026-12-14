@@ -161,7 +161,8 @@ def test_design_8_2_states_v1_656_and_the_changelog_the_version():
     start = design.index("\n### 8.2 ")
     eight2 = design[start:design.index("\n### 8.3 ", start)]
     # v1.692 (row CACHE2a): the heading names `tasks` and `on_anomaly` too, tests/test_cache_miss.py
-    assert eight2.startswith("\n### 8.2 `Monitor(path=None, *, keep_records=True, tasks=None, on_anomaly=None)`\n")
+    # from v1.951 (row LOG3) `raise_write_errors` too, tests/test_monitor_write_errors.py
+    assert eight2.startswith("\n### 8.2 `Monitor(path=None, *, keep_records=True, tasks=None, on_anomaly=None, raise_write_errors=False)`\n")
     [mine] = [line for line in eight2.splitlines() if line.startswith("- v1.656 `keep_records` (row PROD1b): ")]
     for kept in ("a keyword-only `keep_records=True`, after `path`, so `Monitor(path, False)` raises `TypeError`",
                  "`.records` stays the empty list it starts as",
