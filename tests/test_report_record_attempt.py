@@ -198,16 +198,18 @@ V1_947_TESTS = (
 )
 
 
-def test_design_8_3_ends_with_v1_947_after_v1_946():
+def test_design_8_3_holds_v1_947_after_v1_946():
+    # named test_design_8_3_ends_with_v1_947_after_v1_946 until v1.948 (row REC22), whose item follows it
     lines = _eight3()
     [at] = [i for i, line in enumerate(lines) if line.startswith("- v1.947 ")]
     [v1_946] = [i for i, line in enumerate(lines) if line.startswith("- v1.946 ")]
     assert at == v1_946 + 7
     assert lines[at] == V1_947_HEAD
-    assert [line.split(" (")[0].split(":")[0] for line in lines[at + 1:]] == [
+    assert [line.split(" (")[0].split(":")[0] for line in lines[at + 1:at + 7]] == [
         "  - Checked", "  - Refused", "  - Why", "  - Unchanged", "  - Tests", "  - Not in this version"]
+    assert lines[at + 7].startswith("- v1.948 ")  # from v1.948 (row REC22)
     assert lines[at + 5] == V1_947_TESTS   # every test of this file named
-    item = "\n".join(lines[at:])
+    item = "\n".join(lines[at:at + 7])
     for words in ("first, before `latency_ms`, as 8.1's Attempt records table orders them",
                   "`record <place> (call_id <call_id>): attempt must be an int >= 0, got <value>`",
                   "a shadow record, which it neither checks nor hands on, still passes by it.",
@@ -224,7 +226,7 @@ def test_design_8_3_ends_with_v1_947_after_v1_946():
                   "(tests/test_report_record_attempt.py)",
                   "a record that is no mapping (row REC16). `model_routing.__all__` is unchanged."):
         assert item.count(words) == 1, words
-    for line in lines[at:]:
+    for line in lines[at:at + 7]:
         assert line.isascii() and not any(d in line for d in NO_DASH) and len(line.encode("utf-8")) <= 6_000
 
 
@@ -242,19 +244,23 @@ V1_947_LINE = (
     "changes.")
 
 
-def test_the_changelog_ends_with_v1_947_and_the_status_line_leads_with_it():
+def test_the_changelog_holds_v1_947_and_its_clause_comes_second_in_the_status_line():
+    # named test_the_changelog_ends_with_v1_947_and_the_status_line_leads_with_it until v1.948 (row REC22),
+    # whose line follows it and whose clause leads
     changelog = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")
-    assert changelog[-1] == V1_947_LINE
-    assert changelog[-2].startswith("- v1.946 (2026-12-13): ")
+    assert changelog[-2] == V1_947_LINE
+    assert changelog[-3].startswith("- v1.946 (2026-12-13): ")
     assert sum(line.startswith("- v1.947 ") for line in changelog) == 1
     assert V1_947_LINE.isascii() and not any(d in V1_947_LINE for d in NO_DASH)
     assert len(V1_947_LINE.encode("utf-8")) <= 600
     status = DESIGN.read_text(encoding="utf-8").split("\n")[2]
-    assert status.startswith(
-        "Status: v1.947, 2026-12-13 (v1.947, spec, code and tests: 8.3 v1.934's check holds `attempt`, an `int` >= 0 "
-        "that is no `bool`, so `report` and `opportunities` refuse a record whose `attempt` holds another value by "
-        "its place, where `report` raised a bare error naming no record or read the value as an attempt, and "
-        "`model-routing report --shadow` printed its table first (row REC21); v1.946, docs and tests: ")
+    assert status.startswith("Status: v1.948, 2026-12-13 (v1.948, ")  # from v1.948 (row REC22)
+    assert status.count(
+        "(row REC22); v1.947, spec, code and tests: 8.3 v1.934's check holds `attempt`, an `int` >= 0 that is no "
+        "`bool`, so `report` and `opportunities` refuse a record whose `attempt` holds another value by its place, "
+        "where `report` raised a bare error naming no record or read the value as an attempt, and `model-routing "
+        "report --shadow` printed its table first (row REC21); v1.946, docs and tests: ") == 1
     assert "; v1.942, " not in status and "(row REC12)" not in status  # v1.947's clause pushed v1.942's off
-    assert status.endswith(" (row REC17); earlier versions are in CHANGELOG.md)")
+    assert "; v1.943, " not in status and "(row REC17)" not in status  # from v1.948 (row REC22)
+    assert status.endswith(" (row REC18); earlier versions are in CHANGELOG.md)")
     assert status.count("; v1.") == 4 and status.isascii()

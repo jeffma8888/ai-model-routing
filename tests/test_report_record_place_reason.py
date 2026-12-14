@@ -189,22 +189,25 @@ V1_944_LINE = (
     "digits and one with a leading zero. No package module, README transcript or evidence file changes.")
 
 
-def test_the_changelog_holds_v1_944_and_its_clause_comes_second_in_the_status_line():
+def test_the_changelog_holds_v1_944_and_its_clause_ends_the_status_line():
+    # named test_the_changelog_holds_v1_944_and_its_clause_comes_second_in_the_status_line until v1.948 (row
+    # REC22), whose clause pushed v1.943's off
     # named test_the_changelog_ends_with_v1_944_and_the_status_line_leads_with_it until v1.945 (row REC19),
     # whose line follows it and whose clause leads
     changelog = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")
-    assert changelog[-4] == V1_944_LINE
-    assert changelog[-5].startswith("- v1.943 (2026-12-13): ")
+    assert changelog[-5] == V1_944_LINE
+    assert changelog[-6].startswith("- v1.943 (2026-12-13): ")
     assert sum(line.startswith("- v1.944 ") for line in changelog) == 1
     assert V1_944_LINE.isascii() and not any(d in V1_944_LINE for d in NO_DASH)
     assert len(V1_944_LINE.encode("utf-8")) <= 600
     status = DESIGN.read_text(encoding="utf-8").split("\n")[2]
-    assert status.startswith("Status: v1.947, 2026-12-13 (v1.947, ")  # from v1.945 (row REC19)
+    assert status.startswith("Status: v1.948, 2026-12-13 (v1.948, ")  # from v1.945 (row REC19)
     assert status.count(
         "(row REC19); v1.944, docs and tests: 10 v1.939 says the CLI's first `report` call refuses first, since "
         "`report` checks every record before it builds a row, and the helper is tested on a place with no digits or "
-        "a leading zero (row REC18); v1.943, docs and tests: ") == 1
+        "a leading zero (row REC18); earlier versions are in CHANGELOG.md)") == 1
+    assert "; v1.943, " not in status and "(row REC17)" not in status  # from v1.948 (row REC22)
     assert "; v1.940, " not in status and "(row REC7)" not in status  # from v1.945 (row REC19)
     assert "; v1.939, " not in status and "(row REC3)" not in status  # v1.944's clause pushed v1.939's off
-    assert status.endswith(" (row REC17); earlier versions are in CHANGELOG.md)")
+    assert status.endswith(" (row REC18); earlier versions are in CHANGELOG.md)")
     assert status.count("; v1.") == 4 and status.isascii()

@@ -164,17 +164,17 @@ def test_the_changelog_holds_v1_942_and_its_clause_has_left_the_status_line():
     # named test_the_changelog_ends_with_v1_942_and_the_status_line_leads_with_it until v1.943 (row REC17),
     # whose line follows it and whose clause leads
     changelog = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")
-    assert changelog[-6] == V1_942_LINE
-    assert changelog[-7].startswith("- v1.941 (2026-12-13): ")
+    assert changelog[-7] == V1_942_LINE
+    assert changelog[-8].startswith("- v1.941 (2026-12-13): ")
     assert sum(line.startswith("- v1.942 ") for line in changelog) == 1
     assert V1_942_LINE.isascii() and not any(d in V1_942_LINE for d in NO_DASH)
     assert len(V1_942_LINE.encode("utf-8")) <= 600
     status = DESIGN.read_text(encoding="utf-8").split("\n")[2]
-    assert status.startswith("Status: v1.947, 2026-12-13 (v1.947, ")  # from v1.943 (row REC17)
+    assert status.startswith("Status: v1.948, 2026-12-13 (v1.948, ")  # from v1.943 (row REC17)
     assert "; v1.942, " not in status and "(row REC12)" not in status  # from v1.947 (row REC21)
     assert "; v1.941, " not in status and "(row REC10)" not in status  # from v1.946 (row REC20)
     assert "; v1.938, " not in status and "(row REC2)" not in status  # from v1.943 (row REC17)
     assert "; v1.937, " not in status and "(row REC5)" not in status  # v1.942's clause pushed v1.937's off
-    # the line's last clause is v1.943's (row REC17) from v1.947 (row REC21)
-    assert status.endswith(" (row REC17); earlier versions are in CHANGELOG.md)")
+    # the line's last clause is v1.944's (row REC18) from v1.948 (row REC22)
+    assert status.endswith(" (row REC18); earlier versions are in CHANGELOG.md)")
     assert status.count("; v1.") == 4 and status.isascii()

@@ -331,21 +331,21 @@ def test_design_and_changelog_state_v1_793_and_the_status_line_no_longer_holds_i
     assert design.count("From 7 v1.793 it also has `.attempts`, `()`, `.decision`, None, and `.throttle_moves`, `()`, "
                         "which `.call` sets on the one it raises (row T86).") == 1  # 4.6's class RateLimited bullet
     status = design.split("\n")[2]
-    assert status.startswith("Status: v1.947, 2026-12-13 (v1.947, ")
+    assert status.startswith("Status: v1.948, 2026-12-13 (v1.948, ")
     assert status.count("(row BUDGET2c2a); v1.793, spec, code and tests: the `RateLimited` that `.call` raises when "
                         "the limiter refuses its last entry tried carries `.throttle_moves`, ") == 0  # left at v1.798
     # v1.792's clause left the line at v1.797 (row BUDGET2c3a), v1.793's at v1.798 (row BUDGET2c3b), v1.794's at
     # v1.799 (row BUDGET2c3c), v1.795's at v1.800 (row T89) and v1.796's at v1.801 (row DOC65), so v1.797's ended it
     # (review iter-692 nit 1)
     assert "v1.792, spec, code and tests: " not in status and status.isascii()
-    assert status.endswith("(row REC17); earlier versions are in CHANGELOG.md)")
+    assert status.endswith("(row REC18); earlier versions are in CHANGELOG.md)")
     changelog = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")
-    assert changelog[-155].startswith("- v1.793 (2026-12-04): spec, code and tests (4.6, 7, row T86). The `RateLimited` "
+    assert changelog[-156].startswith("- v1.793 (2026-12-04): spec, code and tests (4.6, 7, row T86). The `RateLimited` "
                                     "that `.call` raises when the limiter refuses its last entry tried carries "
                                     "`.throttle_moves`, ")
-    assert changelog[-155].endswith(" No route, decision, record, README transcript or evidence file changes.")
-    assert len(changelog[-155].encode("utf-8")) <= 600 and changelog[-155].isascii()
-    assert changelog[-156].startswith("- v1.792 (2026-12-04): ")
+    assert changelog[-156].endswith(" No route, decision, record, README transcript or evidence file changes.")
+    assert len(changelog[-156].encode("utf-8")) <= 600 and changelog[-156].isascii()
+    assert changelog[-157].startswith("- v1.792 (2026-12-04): ")
 
 
 def test_design_changelog_and_status_state_v1_808():
@@ -369,16 +369,16 @@ def test_design_changelog_and_status_state_v1_808():
                            "exception no `.throttle_moves`, so one that wrote no attempt record after it names it "
                            "nowhere (v1.808, row T87, review iter-686 nit 3).")
     status = design.split("\n")[2]
-    assert status.startswith("Status: v1.947, 2026-12-13 (v1.947, ")  # the newest version leads
+    assert status.startswith("Status: v1.948, 2026-12-13 (v1.948, ")  # the newest version leads
     # its clause came second from v1.809 (row T91), was the last from v1.812 (row BUDGET3c) and left the line at
     # v1.813 (row BUDGET4a), its CHANGELOG line staying
     assert "; v1.808, " not in status and "(row T87)" not in status
-    assert status.endswith("(row REC17); earlier versions are in CHANGELOG.md)") and status.isascii()
+    assert status.endswith("(row REC18); earlier versions are in CHANGELOG.md)") and status.isascii()
     assert "v1.803, docs and tests: " not in status  # v1.803's clause left the line at v1.808
     changelog = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")
-    assert changelog[-140].startswith("- v1.808 (2026-12-05): docs and tests (7, row T87, review iter-686 nits 1 to 3, 5 "
+    assert changelog[-141].startswith("- v1.808 (2026-12-05): docs and tests (7, row T87, review iter-686 nits 1 to 3, 5 "
                                     "and 6). ")
-    assert changelog[-140].endswith(" No code behaviour, route, decision, record, README transcript or evidence file "
+    assert changelog[-141].endswith(" No code behaviour, route, decision, record, README transcript or evidence file "
                                   "changes.")
-    assert len(changelog[-140].encode("utf-8")) <= 600 and changelog[-140].isascii()
-    assert changelog[-141].startswith("- v1.807 (2026-12-04): ")
+    assert len(changelog[-141].encode("utf-8")) <= 600 and changelog[-141].isascii()
+    assert changelog[-142].startswith("- v1.807 (2026-12-04): ")
