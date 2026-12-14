@@ -78,11 +78,76 @@ def test_a_folder_given_as_the_path_is_an_os_error_counted(tmp_path):
     assert monitor.records == [rec] and tmp_path.is_dir()
 
 
-def test_without_keep_records_a_record_whose_write_fails_is_lost_and_counted(tmp_path):
+def test_without_keep_records_a_record_whose_open_fails_is_lost_and_counted(tmp_path):
     monitor = Monitor(missing(tmp_path), keep_records=False)
     for rec in stream([None, None, None]):
         monitor.record(rec)
     assert monitor.records == [] and monitor.write_errors == 3
+
+
+class FaultyHandle:
+    """A real append handle on the log whose write or whose close raises an `OSError`, as a full volume does.
+
+    A failed write puts nothing in the file; a failed close raises after the whole line is flushed and closed.
+    """
+
+    def __init__(self, handle, fail, error):
+        self.handle, self.fail, self.error = handle, fail, error
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *exc_info):
+        self.handle.close()
+        if self.fail == "close" and exc_info[0] is None:
+            raise self.error
+        return False
+
+    def write(self, text):
+        if self.fail == "write":
+            raise self.error
+        return self.handle.write(text)
+
+
+def faulty(monkeypatch, path, fail):
+    """Make the next open of `path` alone return a `FaultyHandle`; the error it will raise."""
+    real, left = Path.open, [1]
+    error = OSError(28, "No space left on device")
+
+    def open_(self, *args, **kwargs):
+        handle = real(self, *args, **kwargs)
+        if self == path and left[0]:
+            left[0] -= 1
+            return FaultyHandle(handle, fail, error)
+        return handle
+
+    monkeypatch.setattr(Path, "open", open_)
+    return error
+
+
+@pytest.mark.parametrize("option", [False, True])
+@pytest.mark.parametrize("keep", [True, False])
+@pytest.mark.parametrize("fail", ["write", "close"])
+def test_a_write_or_close_that_fails_is_counted_raised_only_under_the_option_and_the_next_line_appended(
+        tmp_path, monkeypatch, fail, keep, option):
+    path = tmp_path / "log.jsonl"
+    monitor = Monitor(path, keep_records=keep, raise_write_errors=option)
+    error = faulty(monkeypatch, path, fail)
+    first, second = stream([None, None])
+    if option:
+        with pytest.raises(OSError) as raised:
+            monitor.record(first)
+        assert raised.value is error
+    else:
+        monitor.record(first)
+    assert monitor.write_errors == 1 and monitor.last_write_error is error
+    assert monitor.records == ([first] if keep else [])
+    written = [first] if fail == "close" else []  # a failed close follows a whole line, so the count is no loss count
+    assert load_records(path) == written
+    monitor.record(second)
+    assert monitor.write_errors == 1 and monitor.last_write_error is error
+    assert monitor.records == ([first, second] if keep else [])
+    assert load_records(path) == written + [second]
 
 
 def test_a_folder_that_comes_back_is_written_from_the_next_record_and_the_count_is_kept(tmp_path):
@@ -382,7 +447,10 @@ def test_design_8_2_names_the_option_and_ends_with_v1_951_s_bullet():
                   "attributes, `.write_errors` and `.last_write_error`.",
                   "is caught under the lock; `.write_errors`, an `int` that is 0 at construction, gains 1, and "
                   "`.last_write_error`, None at construction, is set to that exception",
-                  "with `keep_records=False` it is in neither place, and the count says how many were lost",
+                  "with `keep_records=False` it is not kept in memory, and its line may or may not be in the "
+                  "file: a close that fails can come after the whole line was written, so `.write_errors` counts "
+                  "failed writes, not records proven lost",
+                  "a handle whose write or whose close raises an `OSError`",
                   "an anomaly record it tips is written the same way, its own failed write counted too, and "
                   "`on_anomaly` is called with its copy",
                   "Only an `OSError` is caught",
