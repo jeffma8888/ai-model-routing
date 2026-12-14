@@ -14,6 +14,9 @@ states: the offset counts bytes, a line names its first bad byte, and only a fil
 
 From v1.963 (row LOG5e, review iter-904 should-fix 1) a line 1 that starts with 0x1f then a bad byte other
 than 0x8b is a bad byte too, so the pair 0x1f 0x8b names a gzip file, not 0x1f alone.
+
+From v1.964 (row LOG5g, review iter-905 should-fix 1) a line 1 whose second byte is 0x8b after a first
+byte other than 0x1f is a bad byte too, so the pair names a gzip file, not 0x8b alone either.
 """
 
 import contextlib
@@ -172,6 +175,23 @@ def test_a_line_1_that_starts_with_0x1f_then_another_bad_byte_is_a_bad_byte_not_
     assert run(["report", "--log", str(path)]) == (2, "", f"error: {message}\n")
 
 
+# --- from v1.964 (row LOG5g): a line 1 whose second byte is 0x8b after a first byte other than 0x1f -------------------
+
+@pytest.mark.parametrize("first", [b" ", b"\x1e"])
+def test_a_line_1_whose_second_byte_is_0x8b_after_another_first_byte_is_a_bad_byte_not_a_gzip_file(tmp_path, first):
+    path = tmp_path / "calls.jsonl"
+    lines = [json.dumps(rec).encode("ascii") for rec in RECORDS]
+    lines[0] = first + b"\x8b" + lines[0]
+    path.write_bytes(b"\n".join(lines) + b"\n")
+    assert path.read_bytes()[1:2] == b"\x8b" and path.read_bytes()[:1] != b"\x1f"
+    message = bad(path, 1, "0x8b", 1)
+    assert message == f"{path}:1: not UTF-8: byte 0x8b at offset 1 of the line"
+    refused(lambda p: load_logs([p]), path, message)
+    refused(load_records, path, message)
+    refused(load_audits, path, message)
+    assert run(["report", "--log", str(path)]) == (2, "", f"error: {message}\n")
+
+
 def test_a_multibyte_character_cut_at_the_file_s_end_is_refused_not_left_out(tmp_path):
     path = tmp_path / "calls.jsonl"
     whole = "".join(json.dumps(rec) + "\n" for rec in RECORDS[:2]).encode("ascii")
@@ -298,18 +318,21 @@ CLAUSE_V1_960 = (
     "every `--log` read, where the decoder's error named no file or line (row LOG5)")
 
 
-def test_the_changelog_holds_v1_960_and_its_clause_comes_second_in_the_status_line():
+def test_the_changelog_holds_v1_960_and_its_clause_ends_the_status_line():
     # named test_the_changelog_ends_with_v1_960_and_the_status_line_leads_with_it until v1.961 (row LOG5a),
-    # whose line follows it and whose clause leads
+    # whose line follows it and whose clause leads, and
+    # test_the_changelog_holds_v1_960_and_its_clause_comes_second_in_the_status_line until v1.964 (row LOG5g),
+    # whose clause pushed v1.959's off, so v1.960's is the line's last
     changelog = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")
-    assert changelog[-4] == V1_960_LINE
-    assert changelog[-5].startswith("- v1.959 (2026-12-14): ")
+    assert changelog[-5] == V1_960_LINE
+    assert changelog[-6].startswith("- v1.959 (2026-12-14): ")
     assert sum(line.startswith("- v1.960 ") for line in changelog) == 1
     assert V1_960_LINE.isascii() and not any(d in V1_960_LINE for d in NO_DASH)
     assert len(V1_960_LINE.encode("utf-8")) <= 600
     status = DESIGN.read_text(encoding="utf-8").split("\n")[2]
-    assert status.startswith("Status: v1.963, 2026-12-14 (v1.963, ")  # from v1.961 (row LOG5a)
-    assert status.count("(row LOG5a); " + CLAUSE_V1_960 + "; v1.959, docs and tests: ") == 1  # from v1.961
+    assert status.startswith("Status: v1.964, 2026-12-14 (v1.964, ")  # from v1.961 (row LOG5a)
+    assert status.count("(row LOG5a); " + CLAUSE_V1_960 + "; earlier versions are in CHANGELOG.md)") == 1  # from v1.964
+    assert "; v1.959, " not in status and "(row LOG3c)" not in status  # from v1.964 (row LOG5g)
     assert "; v1.955, " not in status and "(row LOG2c)" not in status  # v1.960's clause pushed v1.955's off
-    assert status.endswith(" (row LOG3c); earlier versions are in CHANGELOG.md)")
+    assert status.endswith(" (row LOG5); earlier versions are in CHANGELOG.md)")
     assert status.count("; v1.") == 4 and status.isascii()

@@ -5,6 +5,10 @@ line 1 started with 0x1f, whatever byte came next, since the only line 1 of its 
 gzip file's. From v1.963 that file holds a line 1 that starts with 0x1f then 0xff, and one with 0x1f then 0x8a, each
 refused as a bad byte at offset 1, and 8.2 v1.960's Tests sub-bullet names the case. No function, record or message
 changes; tests only, so no red commit.
+
+From v1.964 (row LOG5g, review iter-905 should-fix 2) the sentence test also asserts the sub-bullet's words
+before v1.963's sentence, those through v1.962's, which this file's Tests sub-bullet says it keeps and at v1.963
+it checked only by their last 66 characters.
 """
 
 import ast
@@ -21,6 +25,19 @@ SENTENCE = (
     "each named by the bad-byte message at offset 1, not the gzip message, by `load_logs`, `load_records`, "
     "`load_audits` and `model-routing report --log` (restated at v1.963, row LOG5e).")
 V1_962_END = "named by the bad-byte message too (restated at v1.962, row LOG5b)."
+TESTS_AT_V1_962 = (
+    "  - Tests (tests/test_monitor_bad_bytes_v1_960.py): a byte 0xff on line 3 by `load_records`, `load_logs` and "
+    "`load_audits` (refused, the file, line 3, the byte and its offset named), with `\\r\\n` and `\\r` line ends "
+    "too; a cut multibyte character ending a file with no line end, and a marked line that holds a bad byte, by "
+    "`load_logs` (refused, no warning); a gzip-compressed log alone and as the first of three files, by `load_logs` "
+    "and `model-routing report --log` (named gzip-compressed, exit 2); `report --log` on a log with a bad byte on "
+    "line 3 among two files (exit 2, the file and line named); a log with `\\r\\n` line ends and one that holds a "
+    "UTF-8 character outside ASCII (read as before); the readers' signatures and `model_routing.__all__` "
+    "(unchanged); and the spec, CHANGELOG and Status lines. From v1.962 it also holds a line whose bad byte follows "
+    "a two-byte character (the offset counted in bytes, not characters), a line that holds 0xfe then 0xff and one "
+    "that holds 0xff then 0xfe (the first named), a line 3 that starts with 0x1f 0x8b (`not UTF-8: byte 0x8b at "
+    "offset 1`, not the gzip message) and a line 1 that holds 0x1f 0x8b after its first byte, named by the bad-byte "
+    "message too (restated at v1.962, row LOG5b).")  # from v1.964 (row LOG5g)
 V1_963_LINE = (
     "- v1.963 (2026-12-14): tests (8.2, row LOG5e, review iter-904 should-fix 1). "
     "tests/test_monitor_bad_bytes_v1_960.py gains a case v1.960's Read states and no test held: a line 1 that starts "
@@ -43,7 +60,10 @@ def test_v1_960_s_tests_sub_bullet_is_restated_at_v1_963_after_v1_962_s_sentence
     lines = section_82().split("\n")
     found = [x for x in lines if x.startswith("  - Tests (tests/test_monitor_bad_bytes_v1_960.py): ")]
     assert len(found) == 1
-    assert found[0].count(SENTENCE) == 1 and found[0].endswith(V1_962_END + " " + SENTENCE)
+    # from v1.964 (row LOG5g) v1.964's sentence follows it, so it no longer ends the sub-bullet
+    assert found[0].count(SENTENCE) == 1 and found[0].count(V1_962_END + " " + SENTENCE + " From v1.964 ") == 1
+    # from v1.964 (row LOG5g, review iter-905 should-fix 2) the words before it, as 8.2 v1.963's Tests says
+    assert found[0][:found[0].index(" " + SENTENCE)] == TESTS_AT_V1_962
     assert DESIGN.read_text(encoding="utf-8").count(RESTATED) == 1 and section_82().count(RESTATED) == 1
     assert "0x1f then 0x8b" not in found[0]
 
@@ -63,7 +83,8 @@ def test_the_case_the_sentence_names_is_in_the_v1_960_file_after_v1_962_s_cases(
         assert body.count(call) == 1, call
 
 
-def test_design_8_2_ends_with_v1_963():
+def test_design_8_2_states_v1_963():
+    # named test_design_8_2_ends_with_v1_963 until v1.964 (row LOG5g), whose item follows it
     lines = section_82().split("\n")
     head = [i for i, text in enumerate(lines) if text.startswith("- v1.963 tests (row LOG5e, ")]
     assert len(head) == 1
@@ -75,7 +96,7 @@ def test_design_8_2_ends_with_v1_963():
     assert subs == ["Restated in place", "Case (tests/test_monitor_bad_bytes_v1_960.py)", "Code",
                     "Tests (tests/test_design_gzip_first_byte_v1_963.py)"]
     assert lines[head[0] - 1].startswith("  - Tests (tests/test_design_bad_bytes_tests_v1_962.py): ")
-    assert lines[head[0] + len(subs) + 1] == ""
+    assert lines[head[0] + len(subs) + 1].startswith("- v1.964 tests (row LOG5g, ")  # from v1.964
     body = "\n".join(lines[head[0]:head[0] + 1 + len(subs)])
     for word in ("review iter-904 should-fix 1", "wherever line 1 started with 0x1f, whatever byte came next",
                  "the only line 1 of its cases that started with 0x1f was a gzip file's",
@@ -87,15 +108,18 @@ def test_design_8_2_ends_with_v1_963():
     assert body.isascii() and not any(d in body for d in NO_DASH) and "``" not in body
 
 
-def test_the_changelog_ends_with_v1_963_and_the_status_line_leads_with_it():
+def test_the_changelog_holds_v1_963_and_its_clause_comes_second_in_the_status_line():
+    # named test_the_changelog_ends_with_v1_963_and_the_status_line_leads_with_it until v1.964 (row LOG5g),
+    # whose line follows it and whose clause leads
     changelog = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")
-    assert changelog[-1] == V1_963_LINE
-    assert changelog[-2].startswith("- v1.962 (2026-12-14): ")
+    assert changelog[-2] == V1_963_LINE
+    assert changelog[-3].startswith("- v1.962 (2026-12-14): ")
     assert sum(line.startswith("- v1.963 ") for line in changelog) == 1
     assert V1_963_LINE.isascii() and not any(d in V1_963_LINE for d in NO_DASH)
     assert len(V1_963_LINE.encode("utf-8")) <= 600
     status = DESIGN.read_text(encoding="utf-8").split("\n")[2]
-    assert status.startswith("Status: v1.963, 2026-12-14 (" + CLAUSE_V1_963 + "; v1.962, tests: ")
+    assert status.startswith("Status: v1.964, 2026-12-14 (v1.964, ")  # from v1.964 (row LOG5g)
+    assert status.count("(row LOG5g); " + CLAUSE_V1_963 + "; v1.962, tests: ") == 1  # from v1.964
     assert "; v1.958, " not in status and "(row LOG2e)" not in status  # v1.963's clause pushed v1.958's off
-    assert status.endswith(" (row LOG3c); earlier versions are in CHANGELOG.md)")
+    assert status.endswith(" (row LOG5); earlier versions are in CHANGELOG.md)")
     assert status.count("; v1.") == 4 and status.isascii()

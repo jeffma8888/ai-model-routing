@@ -161,21 +161,23 @@ CLAUSE_V1_959 = (
     "line is ended with a mark, and its README test counts the three names in their paragraph alone (row LOG3c)")
 
 
-def test_the_changelog_holds_v1_959_and_its_clause_ends_the_status_line():
+def test_the_changelog_holds_v1_959_and_its_clause_has_left_the_status_line():
     # named test_the_changelog_ends_with_v1_959_and_the_status_line_leads_with_it until v1.960 (row LOG5),
-    # whose line follows it and whose clause leads, and
+    # whose line follows it and whose clause leads, then
     # test_the_changelog_holds_v1_959_and_its_clause_comes_second_in_the_status_line until v1.963 (row LOG5e),
-    # whose clause pushed v1.958's off, so v1.959's is the line's last
+    # whose clause pushed v1.958's off, so v1.959's was the line's last, and
+    # test_the_changelog_holds_v1_959_and_its_clause_ends_the_status_line until v1.964 (row LOG5g), whose clause
+    # pushed v1.959's off
     changelog = _read(CHANGELOG).rstrip("\n").split("\n")
-    assert changelog[-5] == V1_959_LINE
-    assert changelog[-6].startswith("- v1.958 (2026-12-14): ")
+    assert changelog[-6] == V1_959_LINE
+    assert changelog[-7].startswith("- v1.958 (2026-12-14): ")
     assert sum(line.startswith("- v1.959 ") for line in changelog) == 1
     assert V1_959_LINE.isascii() and not any(d in V1_959_LINE for d in NO_DASH)
     assert len(V1_959_LINE.encode("utf-8")) <= 600
     status = _read(DESIGN).split("\n")[2]
-    assert status.startswith("Status: v1.963, 2026-12-14 (v1.963, ")  # from v1.960 (row LOG5)
-    assert status.count("(row LOG5); " + CLAUSE_V1_959 + "; earlier versions are in CHANGELOG.md)") == 1  # from v1.963 (row LOG5e)
+    assert status.startswith("Status: v1.964, 2026-12-14 (v1.964, ")  # from v1.960 (row LOG5)
+    assert "; v1.959, " not in status and "(row LOG3c)" not in status and CLAUSE_V1_959 not in status  # from v1.964 (row LOG5g)
     assert "; v1.958, " not in status and "(row LOG2e)" not in status  # from v1.963 (row LOG5e)
     assert "; v1.954, " not in status and "(row LOG4)" not in status  # v1.959's clause pushed v1.954's off
-    assert status.endswith(" (row LOG3c); earlier versions are in CHANGELOG.md)")
+    assert status.endswith(" (row LOG5); earlier versions are in CHANGELOG.md)")
     assert status.count("; v1.") == 4 and status.isascii()
