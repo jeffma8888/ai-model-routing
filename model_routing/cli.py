@@ -19,7 +19,7 @@ from . import DATA_DIR
 from .budget import BudgetExceeded, load_budgets
 from .demo import run_demo
 from .monitor import (_placed_logs, audited_results, budget_report, delegation_follow, drift_check, load_audits,
-                      load_logs, load_records, opportunities, pair_results, report, shadow_pairs)
+                      load_records, opportunities, pair_results, report, shadow_pairs)
 from .priors import Priors
 from .promotion import _combination, pair_outcomes, pair_workflow_outcomes, paired_promotion
 from .registry import Registry
@@ -161,7 +161,7 @@ def _window_bounds(today: date, days: int):
 
 def _window_stats(args, since: str, until: str) -> Stats:
     """The window's stats: the audited calls of ``--log`` whose final record is in ``[since, until)``."""
-    records, audits = load_logs(args.log), load_audits(args.audits)
+    records, audits = _read_logs(args.log)[0], load_audits(args.audits)
     return calibrate_from_results(audited_results(records, audits, since=since, until=until))
 
 
@@ -813,8 +813,14 @@ _RECORD_PLACE = re.compile(r"record (\d+) \(call_id ")
 
 def _read_logs(paths):
     """The logs' records as ``load_logs`` reads them, and each record's ``<path>:<line number>`` in the same order
-    (DESIGN 10 v1.939, row REC3)."""
-    placed = _placed_logs(paths)
+    (DESIGN 10 v1.939, row REC3); from v1.952 (DESIGN 8.2, row LOG2) each cut last line it leaves out is named on
+    stderr as one ``warning:`` line, once the logs are read and before any output."""
+    cut: List[str] = []
+    placed = _placed_logs(paths, cut)
+    if cut:
+        sys.stdout.flush()
+        for message in cut:
+            print(f"warning: {message}", file=sys.stderr)
     return [rec for _, rec in placed], [where for where, _ in placed]
 
 
@@ -948,7 +954,7 @@ def _report_delegation(args) -> int:
     """DESIGN 10 v1.689: ``delegation_follow``'s rows (8.3 v1.688), one per task and parent of the logs' mode
     records, as a table or ``--json``; ``--tasks`` is read before any log, and no registry or stats is."""
     tasks = None if args.tasks is None else load_tasks(args.tasks)
-    rows = delegation_follow(load_logs(args.log), tasks=tasks)
+    rows = delegation_follow(_read_logs(args.log)[0], tasks=tasks)
     if args.json:
         print(json.dumps(rows, indent=2))
         return EXIT_OK
@@ -1414,7 +1420,7 @@ def _cmd_pairs(args) -> int:
     results = None if args.results is None else Path(args.results)
     if results is not None and results.resolve() in [path.resolve() for path in inputs + [out]]:
         raise _BadInput(f"--results {args.results} names the log, the audits file or --out")
-    records = load_logs(args.log)  # DESIGN 10 v1.620: --log once per log
+    records = _read_logs(args.log)[0]  # DESIGN 10 v1.620: --log once per log; 8.2 v1.952 its warning
     audits = None if args.audits is None else load_audits(args.audits)
     pairs = shadow_pairs(records, checked=args.checked, audits=audits)
     files = [(out, "".join(json.dumps(pair) + "\n" for pair in pairs))]
@@ -1473,7 +1479,7 @@ def _cmd_drift(args) -> int:
     since, until = _window_bounds(args.today, args.window)
     tasks = load_tasks(args.tasks)
     all_time = None if args.stats is None else Stats.load(args.stats)
-    records, audits = load_logs(args.log), load_audits(args.audits)
+    records, audits = _read_logs(args.log)[0], load_audits(args.audits)
     window = calibrate_from_results(audited_results(records, audits, since=since, until=until))
     if all_time is None:
         all_time = calibrate_from_results(audited_results(records, audits))

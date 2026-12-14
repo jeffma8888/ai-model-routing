@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import warnings
 import threading
 from collections import deque
 from math import ceil, fsum, isfinite, sqrt
@@ -231,15 +232,26 @@ def load_logs(paths: Sequence[PathLike]) -> List[dict]:
     compared as ``json.dumps(record, sort_keys=True)``, raises ``ValueError`` naming both
     ``<path>:<line number>``s: one attempt in two files is a log given twice or a copy of one.
     No record is compared with another of its own file, so ``load_logs([path])`` is
-    ``load_records(path)``.
+    ``load_records(path)`` for a file whose last line is whole.
+
+    From v1.952 (DESIGN 8.2, row LOG2) a file's last line that has no line end and is no JSON, a write in progress
+    or one a crash cut, is left out of every file given, where ``ValueError`` refused the whole log, and once the
+    files are read ``warnings.warn`` names it in a ``UserWarning``, ``<path>:<line number>: left out a last line
+    with no line end that is no JSON, read as a write in progress: <the JSON error>``. ``load_records`` still
+    refuses such a line.
     """
-    return [value for _, value in _placed_logs(paths)]
+    cut: List[str] = []
+    records = [value for _, value in _placed_logs(paths, cut)]
+    for message in cut:
+        warnings.warn(message, UserWarning, stacklevel=2)
+    return records
 
 
-def _placed_logs(paths: Sequence[PathLike]) -> List[Tuple[str, dict]]:
+def _placed_logs(paths: Sequence[PathLike], cut: Optional[List[str]] = None) -> List[Tuple[str, dict]]:
     """``load_logs``' records in its order, by its rules and checks, each as ``(<path>:<line number>, record)``, so
     ``model-routing report`` can name the log file and line of a record ``report`` refuses (DESIGN 10 v1.939, row
-    REC3)."""
+    REC3). With ``cut``, a list, each file's cut last line is left out and its message appended (DESIGN 8.2
+    v1.952); without it such a line raises, as ``load_records`` does."""
     if not isinstance(paths, (list, tuple)) or not paths \
             or not all(isinstance(path, (str, Path)) for path in paths):
         raise ValueError(f"paths must be a non-empty list or tuple of paths, got {paths!r}")
@@ -248,7 +260,7 @@ def _placed_logs(paths: Sequence[PathLike]) -> List[Tuple[str, dict]]:
     compare = len(paths) > 1
     for path in paths:
         here: Dict[str, str] = {}
-        for number, value in _numbered_objects(path):
+        for number, value in _numbered_objects(path, cut):
             if compare:
                 key = json.dumps(value, sort_keys=True)
                 if key in earlier:
@@ -261,8 +273,10 @@ def _placed_logs(paths: Sequence[PathLike]) -> List[Tuple[str, dict]]:
     return records
 
 
-def _numbered_objects(path: PathLike):
-    """Yield ``(line number, object)`` for each non-blank line of a JSONL file of objects."""
+def _numbered_objects(path: PathLike, cut: Optional[List[str]] = None):
+    """Yield ``(line number, object)`` for each non-blank line of a JSONL file of objects. With ``cut``, a list, a
+    last line with no line end that is no JSON is left out and its message appended (DESIGN 8.2 v1.952): the file
+    is read in text mode, so ``\r\n`` and ``\r`` read as ``\n`` and only the file's last line can lack one."""
     with Path(path).open(encoding="utf-8") as handle:
         for number, line in enumerate(handle, start=1):
             if not line.strip():
@@ -270,6 +284,10 @@ def _numbered_objects(path: PathLike):
             try:
                 value = json.loads(line)
             except ValueError as exc:
+                if cut is not None and not line.endswith("\n"):
+                    cut.append(f"{path}:{number}: left out a last line with no line end that is no JSON, read as "
+                               f"a write in progress: {exc}")
+                    continue
                 raise ValueError(f"{path}:{number}: invalid JSON: {exc}") from None
             if not isinstance(value, dict):
                 raise ValueError(f"{path}:{number}: expected a JSON object, "
