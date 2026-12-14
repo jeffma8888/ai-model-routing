@@ -1518,7 +1518,11 @@ class Executor:
                 state["bug"] = bug
                 raise
             state["calls"] += 1  # a call with a record: made, or not made with no time left (7 v1.884, v1.905)
-            log(attempt, False, proc.id, keys=dict(names))
+            try:
+                log(attempt, False, proc.id, keys=dict(names))
+            except Exception as bug:  # DESIGN 8.2 v1.951: the record's own error is a bug, never the procedure's
+                state["bug"] = bug
+                raise
             if completion is None:
                 raise exc
             return completion.text

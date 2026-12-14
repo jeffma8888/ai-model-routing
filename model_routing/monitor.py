@@ -110,10 +110,17 @@ class Monitor:
     ``cached_input_tokens`` count; when a full window's rate, cached over input tokens, is under the floor,
     ``record`` writes one anomaly record right after the attempt record, once per run of misses, and then,
     with its lock released, calls ``on_anomaly`` with a copy. An exception from it propagates.
+
+    An ``OSError`` from opening, writing or closing the file for one record (DESIGN 8.2 v1.951) is caught under the
+    lock: ``.write_errors`` gains 1 and ``.last_write_error`` holds it, and ``record`` goes on as if the line were
+    written, so a log that cannot be written never makes an executor call lose the answer its provider gave.
+    ``raise_write_errors=True`` (keyword-only) counts it and then raises it, as before v1.951; a value that is not a
+    bool raises ``ValueError``. A record ``json.dumps`` cannot encode raises its ``TypeError`` before the file is
+    opened.
     """
 
     def __init__(self, path: Optional[PathLike] = None, *, keep_records: bool = True,
-                 tasks: Optional[Mapping[str, Task]] = None, on_anomaly=None):
+                 tasks: Optional[Mapping[str, Task]] = None, on_anomaly=None, raise_write_errors: bool = False):
         if not isinstance(keep_records, bool):
             raise ValueError(f"keep_records must be a bool, got {keep_records!r}")
         if not keep_records and path is None:
@@ -126,12 +133,17 @@ class Monitor:
             raise ValueError(f"on_anomaly must be None or a callable, got {type(on_anomaly).__name__}")
         if on_anomaly is not None and tasks is None:
             raise ValueError("on_anomaly needs tasks: a monitor without them flags nothing")
+        if not isinstance(raise_write_errors, bool):  # DESIGN 8.2 v1.951
+            raise ValueError(f"raise_write_errors must be a bool, got {raise_write_errors!r}")
         self.path = Path(path) if path is not None else None
         self.keep_records = keep_records
         self.records: List[dict] = []
         self._lock = threading.Lock()
         self.tasks = None if tasks is None else dict(tasks)  # DESIGN 8.2 v1.692
         self.on_anomaly = on_anomaly
+        self.raise_write_errors = raise_write_errors  # DESIGN 8.2 v1.951
+        self.write_errors = 0
+        self.last_write_error: Optional[OSError] = None
         self._windows: Dict[Tuple[str, str], deque] = {}
         self._disarmed: set = set()
 
@@ -153,8 +165,15 @@ class Monitor:
         if self.keep_records:
             self.records.append(rec)
         if self.path is not None:
-            with self.path.open("a", encoding="utf-8") as handle:
-                handle.write(json.dumps(rec) + "\n")
+            line = json.dumps(rec) + "\n"  # DESIGN 8.2 v1.951: a record it cannot encode raises before the open
+            try:
+                with self.path.open("a", encoding="utf-8") as handle:
+                    handle.write(line)
+            except OSError as exc:  # DESIGN 8.2 v1.951: counted under the lock, raised only on request
+                self.write_errors += 1
+                self.last_write_error = exc
+                if self.raise_write_errors:
+                    raise
 
     def _watched(self, rec: dict):
         """The window key, counts and task an attempt record of a floored task adds, else None."""
