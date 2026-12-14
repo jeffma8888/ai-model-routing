@@ -103,8 +103,10 @@ class Monitor:
 
     ``keep_records=False`` (keyword-only, DESIGN 8.2 v1.656) writes each record to the file alone
     and leaves ``records`` the empty list it starts as, so a monitor that runs for a service's life
-    holds no record in memory; read the file with ``load_records`` for ``report``. Without a path it
-    would keep no record anywhere, so it raises ``ValueError``, as does a value that is not a bool.
+    holds no record in memory; read the file with ``load_logs([path])`` for ``report``, which leaves
+    out a last line the monitor is still writing, where ``load_records`` refuses it (DESIGN 8.2
+    v1.952). Without a path it would keep no record anywhere, so it raises ``ValueError``, as does a
+    value that is not a bool.
 
     ``tasks`` (keyword-only, DESIGN 8.2 v1.692), None or a mapping of task names to ``Task``, of which
     ``.tasks`` holds a new dict, turns on the cache-miss check: per task with a ``min_cache_hit_rate`` and
@@ -255,7 +257,8 @@ def load_logs(paths: Sequence[PathLike]) -> List[dict]:
     compared as ``json.dumps(record, sort_keys=True)``, raises ``ValueError`` naming both
     ``<path>:<line number>``s: one attempt in two files is a log given twice or a copy of one.
     No record is compared with another of its own file, so ``load_logs([path])`` is
-    ``load_records(path)`` for a file whose last line is whole.
+    ``load_records(path)`` for a file whose last line is whole and that holds no line ending with the mark
+    of v1.954 (below), a line ``load_records`` refuses.
 
     From v1.952 (DESIGN 8.2, row LOG2) a file's last line that has no line end and is no JSON, a write in progress
     or one a crash cut, is left out of every file given, where ``ValueError`` refused the whole log, and once the
