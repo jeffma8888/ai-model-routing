@@ -4,8 +4,8 @@ from __future__ import annotations
 
 import json
 import os
-import warnings
 import threading
+import warnings
 from collections import deque
 from math import ceil, fsum, isfinite, sqrt
 from pathlib import Path
@@ -261,7 +261,7 @@ def load_logs(paths: Sequence[PathLike]) -> List[dict]:
     or one a crash cut, is left out of every file given, where ``ValueError`` refused the whole log, and once the
     files are read ``warnings.warn`` names it in a ``UserWarning``, ``<path>:<line number>: left out a last line
     with no line end that is no JSON, read as a write in progress: <the JSON error>``. ``load_records`` still
-    refuses such a line.
+    refuses such a line. A read that raises warns of no line it left out.
 
     From v1.954 (DESIGN 8.2, row LOG4) a line that ends with the mark a ``Monitor`` writes ahead of its record's line
     when it finds its file cut is read as that cut last line was: the text before the mark is left out and named when
@@ -303,7 +303,7 @@ def _placed_logs(paths: Sequence[PathLike], cut: Optional[List[str]] = None) -> 
 
 
 def _numbered_objects(path: PathLike, cut: Optional[List[str]] = None):
-    """Yield ``(line number, object)`` for each non-blank line of a JSONL file of objects. With ``cut``, a list, a
+    r"""Yield ``(line number, object)`` for each non-blank line of a JSONL file of objects. With ``cut``, a list, a
     last line with no line end that is no JSON is left out and its message appended (DESIGN 8.2 v1.952): the file
     is read in text mode, so ``\r\n`` and ``\r`` read as ``\n`` and only the file's last line can lack one. With
     ``cut``, a line that ends with the mark is read by the text before it (DESIGN 8.2 v1.954)."""
