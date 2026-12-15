@@ -44,7 +44,7 @@ LINE = (
     "to a file whose first two bytes are 0x1f 0x8b: each write is counted in `.write_errors`, `.last_write_error` "
     "holds its `OSError`, raised only under `raise_write_errors=True`, and the record is kept, where v1.972 appended "
     "the mark and a plain line after the last member, which left the file unreadable. The check shares v1.954's read "
-    "of the file. No README transcript or evidence file changes.")
+    "of the file, so no README transcript or evidence file changes.")
 WRITE_V1_966 = "  - Write: a `Monitor` writes plain ASCII lines as before, never gzip."
 LIMITS_V1_954 = ("  - Stated limits: a record whose write a crash cut is still lost, and its warning is its only trace; "
                  "each record's write reads one byte of its file first.")
