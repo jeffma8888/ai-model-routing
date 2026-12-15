@@ -310,7 +310,7 @@ def test_the_changelog_holds_v1_934_and_its_clause_has_left_the_status_line():
     # named test_the_changelog_ends_with_v1_934_and_the_status_line_leads_with_it until v1.935 (row REC4), whose
     # line follows it and whose clause leads
     changelog = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")
-    last = changelog[-36]
+    last = changelog[-37]
     assert last == (
         "- v1.934 (2026-12-13): spec, code and tests (8.3, row REC1, the SCOUT iter 870 probe). `report` refuses an "
         "attempt record whose `latency_ms`, `input_tokens`, `output_tokens`, `cost_usd` or `routing_cost_usd` holds a "
@@ -321,13 +321,13 @@ def test_the_changelog_holds_v1_934_and_its_clause_has_left_the_status_line():
     assert "bytes" not in last and last.isascii() and len(last.encode("utf-8")) <= 600
     assert not any(d in last for d in NO_DASH)
     assert sum(line.startswith("- v1.934 ") for line in changelog) == 1
-    assert changelog[-37].startswith("- v1.933 (2026-12-13): ")
+    assert changelog[-38].startswith("- v1.933 (2026-12-13): ")
     status = DESIGN.read_text(encoding="utf-8").split("\n")[2]
-    assert status.startswith("Status: v1.969, 2026-12-14 (v1.969, ")  # from v1.935 (row REC4)
+    assert status.startswith("Status: v1.970, 2026-12-14 (v1.970, ")  # from v1.935 (row REC4)
     assert "; v1.934, " not in status and "(row REC1)" not in status  # from v1.939 (row REC3)
     assert "; v1.933, " not in status and "(row DOC100)" not in status  # from v1.938 (row REC2)
     assert "; v1.930, " not in status and "(row PRICE1f)" not in status  # from v1.935 (row REC4)
     # v1.934's clause pushed v1.929's (row DOC98) off; the line's last clause is the one the endswith below names
     assert "; v1.929, " not in status and "(row DOC98)" not in status
-    assert status.endswith(" (row LOG5i); earlier versions are in CHANGELOG.md)")
+    assert status.endswith(" (row LOG6); earlier versions are in CHANGELOG.md)")
     assert status.count("; v1.") == 4 and status.isascii()

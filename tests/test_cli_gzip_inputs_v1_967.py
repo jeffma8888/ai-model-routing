@@ -12,6 +12,9 @@ as they are. No function, record or message changes; tests and docs only, so no 
 From v1.968 (row LOG6c, review iter-909 should-fix 1) `calibrate --outcomes` refuses a gzip-compressed FILE before
 anything is written, so the first limit's test holds the refusal, and v1.968's CHANGELOG line follows v1.967's,
 its Status clause leading, so the test that read v1.967's as last and leading says it comes before those.
+
+From v1.970 (row LOG6b, review iter-908 should-fix 2 and 3) v1.970's item follows v1.967's in 8.2, so the spec
+test that read v1.967's as 8.2's last says v1.970's comes next.
 """
 
 import ast
@@ -323,7 +326,8 @@ def test_v1_966_s_readers_sub_bullet_is_restated_at_v1_967():
     assert DESIGN.read_text(encoding="utf-8").count(RESTATED) == 1
 
 
-def test_design_8_2_ends_with_v1_967():
+def test_design_8_2_states_v1_967():
+    # named test_design_8_2_ends_with_v1_967 until v1.970 (row LOG6b), whose item follows it
     lines = section_82().split("\n")
     head = [i for i, text in enumerate(lines) if text.startswith("- v1.967 docs and tests (row LOG6a, ")]
     assert len(head) == 1
@@ -335,7 +339,7 @@ def test_design_8_2_ends_with_v1_967():
     assert subs == ["Restated in place", "Commands (tests/test_cli_gzip_inputs_v1_967.py)", "Hash",
                     "Stated limits", "Code", "Tests (tests/test_cli_gzip_inputs_v1_967.py)"]
     assert lines[head[0] - 1].startswith("  - Tests (tests/test_monitor_gzip_logs_v1_966.py): ")
-    assert lines[head[0] + len(subs) + 1:] == [""]
+    assert lines[head[0] + len(subs) + 1].startswith("- v1.970 tests (row LOG6b, ")  # from v1.970
     body = "\n".join(lines[head[0]:head[0] + 1 + len(subs)])
     for word in ("review iter-908 should-fix 1 and nit 1", "no test ran a command on one save `report --log`",
                  "the sub-bullet named no option", "marked restated at v1.967, row LOG6a",
@@ -354,14 +358,14 @@ def test_the_changelog_holds_v1_967_and_its_clause_comes_second_in_the_status_li
     # named test_the_changelog_ends_with_v1_967_and_the_status_line_leads_with_it until v1.968 (row LOG6c),
     # whose line follows it and whose clause leads
     changelog = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")
-    assert changelog[-3] == V1_967_LINE
-    assert changelog[-4].startswith("- v1.966 (2026-12-14): ")
+    assert changelog[-4] == V1_967_LINE
+    assert changelog[-5].startswith("- v1.966 (2026-12-14): ")
     assert sum(line.startswith("- v1.967 ") for line in changelog) == 1
     assert V1_967_LINE.isascii() and not any(d in V1_967_LINE for d in NO_DASH)
     assert len(V1_967_LINE.encode("utf-8")) <= 600
     status = DESIGN.read_text(encoding="utf-8").split("\n")[2]
-    assert status.startswith("Status: v1.969, 2026-12-14 (v1.969, ")  # from v1.968 (row LOG6c)
+    assert status.startswith("Status: v1.970, 2026-12-14 (v1.970, ")  # from v1.968 (row LOG6c)
     assert status.count("(row LOG6c); " + CLAUSE_V1_967 + "; v1.966, spec, code and tests: ") == 1  # from v1.968
     assert "; v1.962, " not in status and "(row LOG5b)" not in status  # v1.967's clause pushed v1.962's off
-    assert status.endswith(" (row LOG5i); earlier versions are in CHANGELOG.md)")
+    assert status.endswith(" (row LOG6); earlier versions are in CHANGELOG.md)")
     assert status.count("; v1.") == 4 and status.isascii()

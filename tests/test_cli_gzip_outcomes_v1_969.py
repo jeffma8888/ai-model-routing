@@ -6,6 +6,9 @@ gzip bytes while every FILE they appended to did not. These hold the order again
 file's own read, before any `--outcomes` check, so that the gzip check's place after the workflows comparison is held
 by `_cmd_calibrate`'s statements; and the check on FILE's bytes under names with and without `.gz`. They pin behaviour
 v1.968 already has, so tests and spec lines only, no red commit.
+
+From v1.970 (row LOG6b, review iter-908 should-fix 2 and 3) v1.970's CHANGELOG line follows v1.969's, its Status
+clause leading, so the test that read v1.969's as last and leading says it comes second.
 """
 
 import ast
@@ -223,14 +226,17 @@ CLAUSE = (
     "file (row LOG6g)")
 
 
-def test_the_changelog_ends_with_v1_969_and_the_status_line_leads_with_it():
+def test_the_changelog_holds_v1_969_and_its_clause_comes_second_in_the_status_line():
+    # named test_the_changelog_ends_with_v1_969_and_the_status_line_leads_with_it until v1.970 (row LOG6b),
+    # whose line follows it and whose clause leads
     changelog = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")
-    assert changelog[-1] == LINE
-    assert changelog[-2].startswith("- v1.968 (2026-12-14): ")
+    assert changelog[-2] == LINE
+    assert changelog[-3].startswith("- v1.968 (2026-12-14): ")
     assert sum(x.startswith("- v1.969 ") for x in changelog) == 1
     assert LINE.isascii() and not any(x in LINE for x in NO_DASH) and len(LINE.encode("utf-8")) <= 600
     status = DESIGN.read_text(encoding="utf-8").split("\n")[2]
-    assert status.startswith("Status: v1.969, 2026-12-14 (" + CLAUSE + "; v1.968, spec, code and tests: ")
+    assert status.startswith("Status: v1.970, 2026-12-14 (v1.970, ")  # from v1.970 (row LOG6b)
+    assert status.count("(row LOG6b); " + CLAUSE + "; v1.968, spec, code and tests: ") == 1  # from v1.970
     assert "; v1.964, " not in status and "(row LOG5g)" not in status  # v1.969's clause pushed v1.964's off
-    assert status.endswith(" (row LOG5i); earlier versions are in CHANGELOG.md)")
+    assert status.endswith(" (row LOG6); earlier versions are in CHANGELOG.md)")
     assert status.count("; v1.") == 4 and status.isascii()

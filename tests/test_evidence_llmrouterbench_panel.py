@@ -336,17 +336,17 @@ def test_design_12_4_ends_with_v1_920_s_bullet():
 def test_the_changelog_holds_v1_920_and_its_clause_has_left_the_status_line():
     # named test_the_changelog_holds_v1_920_and_its_clause_comes_second_in_the_status_line until v1.929 (row DOC98, review iter-862 nit 5)
     # named test_the_changelog_ends_with_v1_920_and_the_status_line_leads_with_it until v1.921 (row ENSEMBLE4b)
-    last = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")[-50]
+    last = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")[-51]
     assert last == _changelog_line("v1.920")
     assert last.startswith("- v1.920 (2026-12-12): spec, code, docs and tests (12.4, row ENSEMBLE4a, SCOUT iter 850). ")
     assert last.endswith(" No package module, README transcript or other results file changes, and its `evidence` "
                          "workflow line is row ENSEMBLE4b.")
     assert last.isascii() and len(last.encode("utf-8")) <= 600
     status = next(line for line in DESIGN.read_text(encoding="utf-8").split("\n") if line.startswith("Status: "))
-    assert status.startswith("Status: v1.969, 2026-12-14 (v1.969, ")
+    assert status.startswith("Status: v1.970, 2026-12-14 (v1.970, ")
     # from v1.924 (row DOC97) v1.920's clause was the line's fifth and last, and v1.925's (row DEL1ib) pushed it off
     assert "; v1.920, " not in status and "(row ENSEMBLE4a)" not in status
-    assert status.endswith(" (row LOG5i); earlier versions are in CHANGELOG.md)")
+    assert status.endswith(" (row LOG6); earlier versions are in CHANGELOG.md)")
 
 
 @pytest.mark.skipif(not os.environ.get("LLMROUTERBENCH_PANEL"),

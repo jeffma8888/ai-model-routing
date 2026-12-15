@@ -340,17 +340,19 @@ CLAUSE = (
     "gzip file that cannot be read whole raises `ValueError` naming the file (row LOG6)")
 
 
-def test_the_changelog_holds_v1_966_and_its_clause_comes_second_in_the_status_line():
+def test_the_changelog_holds_v1_966_and_its_clause_ends_the_status_line():
     # named test_the_changelog_ends_with_v1_966_and_the_status_line_leads_with_it until v1.967 (row LOG6a),
-    # whose line follows it and whose clause leads
+    # whose line follows it and whose clause leads, and
+    # test_the_changelog_holds_v1_966_and_its_clause_comes_second_in_the_status_line until v1.970 (row LOG6b),
+    # whose clause pushed v1.965's off, so v1.966's is the line's last
     changelog = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")
-    assert changelog[-4] == LINE
-    assert changelog[-5].startswith("- v1.965 (2026-12-14): ")
+    assert changelog[-5] == LINE
+    assert changelog[-6].startswith("- v1.965 (2026-12-14): ")
     assert sum(line.startswith("- v1.966 ") for line in changelog) == 1
     assert LINE.isascii() and not any(d in LINE for d in NO_DASH) and len(LINE.encode("utf-8")) <= 600
     status = DESIGN.read_text(encoding="utf-8").split("\n")[2]
-    assert status.startswith("Status: v1.969, 2026-12-14 (v1.969, ")  # from v1.967 (row LOG6a)
-    assert status.count("(row LOG6a); " + CLAUSE + "; v1.965, tests: ") == 1  # from v1.967
+    assert status.startswith("Status: v1.970, 2026-12-14 (v1.970, ")  # from v1.967 (row LOG6a)
+    assert status.count("(row LOG6a); " + CLAUSE + "; earlier versions are in CHANGELOG.md)") == 1  # from v1.970
     assert "; v1.961, " not in status and "(row LOG5a)" not in status
-    assert status.endswith(" (row LOG5i); earlier versions are in CHANGELOG.md)")
+    assert status.endswith(" (row LOG6); earlier versions are in CHANGELOG.md)")
     assert status.count("; v1.") == 4 and status.isascii()
