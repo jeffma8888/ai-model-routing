@@ -173,17 +173,20 @@ def test_the_bundled_and_evidence_registries_and_the_bundled_tasks_load():
 def test_a_task_that_gives_its_bar_twice_and_a_row_its_price_twice_are_refused(tmp_path):
     tasks = json.loads((PKG / "data" / "example_tasks.json").read_text(encoding="utf-8"))
     plain_text = json.dumps(tasks, indent=2)
-    at = plain_text.index('"bar": ')  # the first task's bar, given first as 0.85 (the SCOUT iter 920 probe)
-    text = plain_text[:at] + '"bar": 0.85, ' + plain_text[at:]
+    assert plain_text.count('"bar": 0.85') == 1  # the first task's, faithfulness_judge
+    at = plain_text.index('"bar": 0.85')
+    text = plain_text.replace('"bar": 0.85', '"bar": 0.85, "bar": 0.10')  # the SCOUT iter 920 probe: v1.978 read 0.1
     path = tmp_path / "tasks.json"
     path.write_text(text, encoding="utf-8")
     second = at + len('"bar": 0.85, ')
+    assert text[second:].startswith('"bar": 0.10')
     line, column = text.count("\n", 0, second) + 1, second - text.rfind("\n", 0, second)
     want = f"error: {path}: duplicate name 'bar' in one object: line {line} column {column} (char {second})\n"
     args = ["select", tasks["tasks"][0]["name"], "--tasks", str(path), "--stats", str(tmp_path / "none.json")]
     assert run(args) == (2, "", want)
-    path.write_text(plain_text, encoding="utf-8")
-    assert run(args)[0] == 0  # the same file with the name once
+    path.write_text(plain_text, encoding="utf-8")  # the same file with the name once: no stats, so no model clears
+    code, out, err = run(args)
+    assert (code, out) == (3, "") and err.startswith("error: no model clears the bar 0.85 for task 'faithfulness_judge'\n")
     models = (PKG / "data" / "models.json").read_text(encoding="utf-8")
     at = models.index('"price_in": ')
     registry = tmp_path / "models.json"
@@ -226,7 +229,7 @@ def test_json_value_parses_with_the_hook_and_names_a_name_given_twice():
     _tree, found = tasks_functions()
     body = ast.unparse(found["_json_value"])
     for part in ("text = _json_text(path)", "return json.loads(text, object_pairs_hook=_one_name_each)",
-                 "except json.JSONDecodeError as exc:", "except _NameTwice:", "name, pos = _name_twice(text)",
+                 "except json.JSONDecodeError as exc:", "except _NameTwice:", "_name_twice(text)",
                  "raise json.JSONDecodeError(f'{path}: duplicate name {name!r} in one object', text, pos) from None"):
         assert body.count(part) == 1, part
 

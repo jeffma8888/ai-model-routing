@@ -395,15 +395,58 @@ def _json_text(path: PathLike) -> str:
     return text.replace("\r\n", "\n").replace("\r", "\n")
 
 
+class _NameTwice(Exception):
+    """Raised by ``_one_name_each`` inside the parse, and replaced by ``_json_value`` (DESIGN 4.8 v1.979)."""
+
+
+def _one_name_each(pairs):
+    """The object of ``pairs`` as the decoder builds it, a ``dict`` in file order; an object that holds a name twice
+    raises ``_NameTwice`` (DESIGN 4.8 v1.979, row JSON1)."""
+    value = dict(pairs)
+    if len(value) != len(pairs):
+        raise _NameTwice
+    return value
+
+
+_TOKEN = re.compile(r'"[^"\\]*(?:\\.[^"\\]*)*"|[{}\[\]]', re.S)
+_NAME_END = re.compile(r"[ \t\n\r]*:")
+
+
+def _name_twice(text: str):
+    """The first name, in the order of ``text``, that its object already holds, and the offset of the quote that
+    opens it. The decoder closed an object that holds a name twice before it met any text that is no JSON, so the
+    text is JSON up to that name and each string and bracket before it is whole (DESIGN 4.8 v1.979)."""
+    held = []  # a set of names for each open object, None for each open array
+    for token in _TOKEN.finditer(text):
+        mark = text[token.start()]
+        if mark == '"':
+            if held and held[-1] is not None and _NAME_END.match(text, token.end()):
+                name = json.loads(token.group())
+                if name in held[-1]:
+                    return name, token.start()
+                held[-1].add(name)
+        elif mark in "{[":
+            held.append(set() if mark == "{" else None)
+        else:
+            held.pop()
+    raise AssertionError("the decoder found a name given twice that the text does not hold")
+
+
 def _json_value(path: PathLike):
     """The JSON value of the file at ``path``: the text ``_json_text`` returns, parsed. A text that is no JSON raises
     ``json.JSONDecodeError`` naming the file, ``<path>: not JSON: <the error>``, its line, column, char and text the
     decoder's, so a caller that catches it or ``ValueError`` catches it as before. The seven readers of a whole JSON
-    file parse by it (DESIGN 4.8 v1.977)."""
+    file parse by it (DESIGN 4.8 v1.977). From v1.979 an object that holds a name twice, at any depth, raises
+    ``json.JSONDecodeError`` too, ``<path>: duplicate name <name> in one object`` at the first such name in the
+    text's order, where v1.978 kept the name's last value (DESIGN 4.8 v1.979, row JSON1)."""
+    text = _json_text(path)
     try:
-        return json.loads(_json_text(path))
+        return json.loads(text, object_pairs_hook=_one_name_each)
     except json.JSONDecodeError as exc:  # review iter-572 must-fix 1, for every reader: name the file
         raise json.JSONDecodeError(f"{path}: not JSON: {exc.msg}", exc.doc, exc.pos) from None
+    except _NameTwice:
+        name, pos = _name_twice(text)
+        raise json.JSONDecodeError(f"{path}: duplicate name {name!r} in one object", text, pos) from None
 
 
 def load_workflows(path: PathLike, tasks: Optional[Mapping[str, Task]] = None) -> Dict[str, Workflow]:
