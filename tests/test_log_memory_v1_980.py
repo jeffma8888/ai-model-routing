@@ -11,6 +11,10 @@ on the log split in two the peak lies between 4 and 11, around its 6.34 to 7.39,
 records' texts a read of two or more files keeps to refuse a record given twice (8.2 v1.620). A test that finds
 `tracemalloc` already tracing (`PYTHONTRACEMALLOC` or `-X tracemalloc`) is skipped, so it neither reads another
 caller's traces nor stops them (review iter-925 should-fix 1).
+
+From v1.981 (row LOG8) v1.981's CHANGELOG line follows v1.980's, its Status clause leading, and its item follows
+v1.980's in 8.2, so the Status test says v1.980's clause comes second and the spec test reads v1.980's item
+before v1.981's.
 """
 
 import ast
@@ -180,16 +184,18 @@ def section(number, after):
     return design[start:design.index(f"\n### {after} ", start)]
 
 
-def test_design_8_2_ends_with_v1_980():
+def test_design_8_2_holds_v1_980_before_v1_981():
+    # named test_design_8_2_ends_with_v1_980 until v1.981 (row LOG8), whose item follows it
     lines = section("8.2", "8.3").split("\n")
     head = [i for i, x in enumerate(lines)
             if x.startswith("- v1.980 what a log read holds in memory (row LOG7, SCOUT iter 900; 8.2 v1.620, 10 "
                             "v1.939): ")]
     assert len(head) == 1
-    subs = [x[4:].split(":", 1)[0] for x in lines[head[0] + 1:] if x.startswith("  - ")]
+    n = next(i for i, x in enumerate(lines[head[0] + 1:]) if not x.startswith("  - "))  # from v1.981
+    subs = [x[4:].split(":", 1)[0] for x in lines[head[0] + 1:head[0] + 1 + n]]
     assert subs == ["Holds", "Measure", "README", "Unchanged", "Not in this version", "Code",
                     "Tests (tests/test_log_memory_v1_980.py)"]
-    assert lines[head[0] + 1 + len(subs):] == [""]
+    assert lines[head[0] + 1 + len(subs)].startswith("- v1.981 a byte order mark at a log's start (row LOG8, ")  # from v1.981
     assert lines[head[0] - 1].startswith("  - Tests (tests/test_monitor_gzip_append_v1_973.py): ")
     body = "\n".join(lines[head[0]:head[0] + 1 + len(subs)])
     for word in ("a memory limit the library stated nowhere", "each the dict `json.loads` builds for its line",
@@ -244,14 +250,17 @@ CLAUSE = (
     "what a log read holds (row LOG7)")
 
 
-def test_the_changelog_ends_with_v1_980_and_the_status_line_leads_with_it():
+def test_the_changelog_holds_v1_980_and_its_clause_comes_second_in_the_status_line():
+    # named test_the_changelog_ends_with_v1_980_and_the_status_line_leads_with_it until v1.981 (row LOG8),
+    # whose line follows it and whose clause leads
     changelog = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")
-    assert changelog[-1] == LINE
-    assert changelog[-2].startswith("- v1.979 (2026-12-15): ")
+    assert changelog[-2] == LINE
+    assert changelog[-3].startswith("- v1.979 (2026-12-15): ")
     assert sum(x.startswith("- v1.980 ") for x in changelog) == 1
     assert LINE.isascii() and not any(d in LINE for d in NO_DASH) and len(LINE.encode("utf-8")) <= 600
     status = DESIGN.read_text(encoding="utf-8").split("\n")[2]
-    assert status.startswith("Status: v1.980, 2026-12-15 (" + CLAUSE + "; v1.979, spec, code and tests: ")
+    assert status.startswith("Status: v1.981, 2026-12-15 (v1.981, ")  # the newest version leads (each version moves this pin)
+    assert status.count("(row LOG8); " + CLAUSE + "; v1.979, spec, code and tests: ") == 1  # from v1.981
     assert "; v1.975, " not in status and "(row LOG6o)" not in status  # v1.980's clause pushed v1.975's off
-    assert status.endswith(" (row PRICE3); earlier versions are in CHANGELOG.md)")
+    assert status.endswith(" (row LOG6q); earlier versions are in CHANGELOG.md)")
     assert status.count("; v1.") == 4 and status.isascii()
