@@ -129,6 +129,11 @@ class Monitor:
     From v1.954 (DESIGN 8.2, row LOG4), when the file holds bytes and its last is neither ``\n`` nor ``\r``, a line
     a crash or a failed write cut, ``record`` writes the mark U+0018 and ``\n`` ahead of the record's line, in the
     same write, so ``load_logs`` can leave the cut line out and read the records after it.
+
+    From v1.973 (DESIGN 8.2, row LOG6j), when the file's first two bytes are 0x1f 0x8b, a gzip-compressed log,
+    ``record`` writes nothing to it and counts the write as an ``OSError`` above, raised only under
+    ``raise_write_errors=True``, so the file keeps its bytes and its readers read it as before; the check reads those
+    two bytes in the open that reads the last byte.
     """
 
     def __init__(self, path: Optional[PathLike] = None, *, keep_records: bool = True,
@@ -178,9 +183,13 @@ class Monitor:
             self.records.append(rec)
         if self.path is not None:
             line = json.dumps(rec) + "\n"  # DESIGN 8.2 v1.951: a record it cannot encode raises before the open
-            if _ends_cut(self.path):  # DESIGN 8.2 v1.954: end a cut line once, in the same write as the record's
+            packed, cut = _file_ends(self.path)  # DESIGN 8.2 v1.954 and v1.973: one open reads both
+            if cut:  # DESIGN 8.2 v1.954: end a cut line once, in the same write as the record's
                 line = _MARK + "\n" + line
             try:
+                if packed:  # DESIGN 8.2 v1.973: a plain line appended would leave a gzip file unreadable
+                    raise OSError(f"{self.path}: a gzip-compressed log (its first two bytes are 0x1f 0x8b), to which "
+                                  "a Monitor appends no plain line")
                 with self.path.open("a", encoding="utf-8") as handle:
                     handle.write(line)
             except OSError as exc:  # DESIGN 8.2 v1.951: counted under the lock, raised only on request
@@ -233,17 +242,21 @@ _GZIP_START = b"\x1f\x8b"  # DESIGN 8.2 v1.966: the first two bytes of a gzip fi
 _GZIP_ERRORS = (EOFError, gzip.BadGzipFile, zlib.error)  # DESIGN 8.2 v1.966: a gzip stream not readable whole
 
 
-def _ends_cut(path: Path) -> bool:
-    r"""True when the file at ``path`` holds bytes and its last byte is neither ``\n`` nor ``\r`` (DESIGN 8.2 v1.954).
-    A file that is missing, empty or cannot be read is False, so the append alone decides ``.write_errors``."""
+def _file_ends(path: Path) -> Tuple[bool, bool]:
+    r"""``(packed, cut)`` for the file at ``path``, from one open: ``packed`` when its first two bytes are 0x1f 0x8b,
+    the reader's ``_GZIP_START`` (DESIGN 8.2 v1.973), and ``cut`` when it holds bytes and its last byte is neither
+    ``\n`` nor ``\r`` (DESIGN 8.2 v1.954). A file that is missing, empty or cannot be read is ``(False, False)``, so
+    the append alone decides ``.write_errors``."""
     try:
-        with open(path, "rb") as handle:  # one byte, read in binary so no line end is translated
-            if handle.seek(0, os.SEEK_END) == 0:
-                return False
+        with open(path, "rb") as handle:  # read in binary, so no line end is translated
+            if handle.seek(0, os.SEEK_END) == 0:  # a stream that cannot seek raises here, before any read
+                return False, False
             handle.seek(-1, os.SEEK_END)
-            return handle.read(1) not in (b"\n", b"\r")
+            cut = handle.read(1) not in (b"\n", b"\r")
+            handle.seek(0)
+            return handle.read(2) == _GZIP_START, cut
     except OSError:
-        return False
+        return False, False
 
 
 def load_records(path: PathLike) -> List[dict]:

@@ -12,6 +12,9 @@ clause leading, so the tests that read v1.966's as last or leading say they come
 
 From v1.971 (row LOG6d, review iter-909 should-fix 2) v1.971's Status clause pushes v1.966's off, so the test
 that read v1.966's as the line's last says it has left the line.
+
+From v1.973 (row LOG6j, review iter-913 nit 6) `Monitor`'s docstring and its refusal of a gzip file name gzip,
+so the check that a monitor never writes gzip reads its code, no name `gzip` or `zlib`, not its words.
 """
 
 import ast
@@ -262,7 +265,12 @@ def test_model_routing_imports_the_standard_library_alone():
 
 
 def test_a_monitor_never_writes_gzip():
-    assert "gzip" not in inspect.getsource(Monitor)
+    # from v1.973 (row LOG6j) Monitor's docstring and its refusal of a gzip file name gzip, so this reads its code,
+    # where it asserted that its source held no word "gzip"
+    tree = ast.parse(inspect.getsource(Monitor))
+    names = {n.id for n in ast.walk(tree) if isinstance(n, ast.Name)}
+    assert not names & {"gzip", "zlib"} and "GzipFile" not in {n.attr for n in ast.walk(tree)
+                                                              if isinstance(n, ast.Attribute)}
 
 
 def test_signatures_and_exports_are_unchanged():

@@ -11,7 +11,7 @@ bytes and reads as before. Any other file, whatever its name, is written as at v
 import ast
 import gzip
 import inspect
-import json
+import io
 import os
 import sys
 import textwrap
@@ -30,7 +30,7 @@ DESIGN = ROOT / "DESIGN.md"
 CHANGELOG = ROOT / "CHANGELOG.md"
 NO_DASH = ("\u2013", "\u2014")
 MARK = "(restated at v1.973, row LOG6j)"
-MSG = "{}: a gzip-compressed file (its first two bytes are 0x1f 0x8b), to which a Monitor appends no plain line"
+MSG = "{}: a gzip-compressed log (its first two bytes are 0x1f 0x8b), to which a Monitor appends no plain line"
 LOG = gzip.compress(text(RECORDS), mtime=0)
 NEW = [attempt("c5"), attempt("c6", model="b/m", family="b")]
 LINES = text(NEW)
@@ -182,13 +182,21 @@ class Handle:
         return getattr(self.handle, name)
 
 
-def spied(monkeypatch, calls):
+class NoSeek(Handle):
+    """A handle that cannot seek, as a pipe's or a terminal's cannot."""
+
+    def seek(self, offset, whence=0):
+        self.calls.append(("seek", offset, whence))
+        raise io.UnsupportedOperation("seek")
+
+
+def spied(monkeypatch, calls, handle_type=None):
     real_open, real_path_open = open, Path.open
 
     def module_open(file, mode="r", *args, **kwargs):
         calls.append(("open", mode))
         handle = real_open(file, mode, *args, **kwargs)
-        return Handle(handle, calls) if "b" in mode else handle
+        return (handle_type or Handle)(handle, calls) if "b" in mode else handle
 
     def path_open(self, mode="r", *args, **kwargs):
         calls.append(("open", mode))
@@ -199,14 +207,15 @@ def spied(monkeypatch, calls):
     monkeypatch.setattr(Path, "open", path_open)
 
 
-READ_ALL = [("open", "rb"), ("read", 2, 2), ("seek", -1, 2), ("read", 1, 1)]
+READ_ALL = [("open", "rb"), ("seek", 0, 2), ("seek", -1, 2), ("read", 1, 1), ("seek", 0, 0), ("read", 2, 2)]
 
 
 @pytest.mark.parametrize("case, before, want", [
     ("plain", text(RECORDS), READ_ALL + [("open", "a")]),
     ("gzip", LOG, READ_ALL),
-    ("one byte", b"\n", [("open", "rb"), ("read", 2, 1), ("seek", -1, 2), ("read", 1, 1), ("open", "a")]),
-    ("empty", b"", [("open", "rb"), ("read", 2, 0), ("open", "a")]),
+    ("one byte", b"\n", [("open", "rb"), ("seek", 0, 2), ("seek", -1, 2), ("read", 1, 1), ("seek", 0, 0),
+                         ("read", 2, 1), ("open", "a")]),
+    ("empty", b"", [("open", "rb"), ("seek", 0, 2), ("open", "a")]),
     ("missing", None, [("open", "rb"), ("open", "a")]),
 ])
 def test_each_write_opens_the_file_once_to_read_it_and_reads_at_most_three_bytes(tmp_path, monkeypatch, case,
@@ -221,6 +230,18 @@ def test_each_write_opens_the_file_once_to_read_it_and_reads_at_most_three_bytes
         monitor.record(NEW[0])
     assert calls == want
     assert sum(size for what, _, size in [c for c in calls if c[0] == "read"]) <= 3
+
+
+def test_a_stream_that_cannot_seek_is_read_no_further_and_appended_to_as_at_v1_954(tmp_path, monkeypatch):
+    path = tmp_path / "calls.jsonl"
+    path.write_bytes(LOG)  # the bytes of a gzip file, which the check never reaches
+    calls = []
+    monitor = Monitor(path, keep_records=False)
+    with monkeypatch.context() as patch:
+        spied(patch, calls, NoSeek)
+        monitor.record(NEW[0])
+    assert calls == [("open", "rb"), ("seek", 0, 2), ("open", "a")]  # no read: v1.954's first seek raised too
+    assert path.read_bytes() == LOG + text(NEW[:1]) and monitor.write_errors == 0
 
 
 # --- the code ---------------------------------------------------------------------------------------------------
@@ -270,10 +291,12 @@ def test_design_8_2_ends_with_v1_973():
                  "under `raise_write_errors=True` it is raised once counted", "as v1.951 keeps one whose write failed",
                  "`on_anomaly` is still called", "never its name", "`calls.jsonl` included",
                  "0x1f and then a byte other than 0x8b", "a plain file named `calls.jsonl.gz`",
-                 "cannot be opened for reading is no gzip file to the check", "reads at most two bytes from its start",
+                 "cannot be opened for reading is no gzip file to the check", "seeks to its start and reads at most two bytes",
+                 "a stream that cannot seek, whose first seek raises", "a pipe named as the path is never read from",
                  "the two opens of v1.972", "reads at most three bytes of the file first, where v1.972 read one",
                  "(93 names)", "(10 v1.968), which exits 2", "as two writers are not guarded (v1.616)",
-                 "`_file_ends(path)`", "which replaces v1.954's `_ends_cut`", "`Monitor`'s docstring says so"):
+                 "`_file_ends(path)`", "which replaces v1.954's `_ends_cut`", "`Monitor`'s docstring says so",
+                 "no name `gzip` or `zlib` in it, where it read its words", "v1.960's gone message"):
         assert body.count(word) == 1, word
     assert body.isascii() and not any(d in body for d in NO_DASH) and "``" not in body
 
@@ -283,7 +306,7 @@ def test_the_spec_s_message_is_the_one_the_code_gives(tmp_path):
     monitor = Monitor(path)
     monitor.record(NEW[0])
     body = section("8.2", "8.3")
-    start = body.index("whose message is `<path>: a gzip-compressed file (its first") + len("whose message is `")
+    start = body.index("whose message is `<path>: a gzip-compressed log (its first") + len("whose message is `")
     spec = body[start:body.index("`", start)]
     assert spec.replace("<path>", str(path)) == str(monitor.last_write_error)
 
