@@ -18,8 +18,8 @@ from typing import List, Optional
 from . import DATA_DIR
 from .budget import BudgetExceeded, load_budgets
 from .demo import run_demo
-from .monitor import (_placed_logs, audited_results, budget_report, delegation_follow, drift_check, load_audits,
-                      load_records, opportunities, pair_results, report, shadow_pairs)
+from .monitor import (_GZIP_START, _placed_logs, audited_results, budget_report, delegation_follow, drift_check,
+                      load_audits, load_records, opportunities, pair_results, report, shadow_pairs)
 from .priors import Priors
 from .promotion import _combination, pair_outcomes, pair_workflow_outcomes, paired_promotion
 from .registry import Registry
@@ -772,6 +772,10 @@ def _cmd_calibrate(args) -> int:
             raise _BadInput(f"--outcomes {args.outcomes} names the workflows file")   # v1.723
         if run_line is not None:   # v1.723: before item_outcomes, which refuses it too
             raise _BadInput(f"--outcomes keeps one outcome per item, and a run line is a whole run: {run_line!r}")
+        if _gzip_compressed(outcomes_path):   # v1.968: plain lines appended would leave it unreadable
+            raise _BadInput(f"--outcomes {args.outcomes} is a gzip-compressed file (its first two bytes are 0x1f "
+                            "0x8b), and calibrate appends plain lines, which would leave it unreadable: decompress "
+                            "it or name another file")
         digest = hashlib.sha256(Path(args.results).read_bytes()).hexdigest()
         records = item_outcomes(rows, dataset_sha256=digest)
     existing = Stats.load(stats_path) if stats_path.exists() else Stats()
@@ -788,6 +792,15 @@ def _cmd_calibrate(args) -> int:
         _append_outcomes(outcomes_path, records)
         print(f"appended {len(records)} outcomes to {outcomes_path}, dataset_sha256 {digest}")
     return EXIT_OK
+
+
+def _gzip_compressed(path: Path) -> bool:
+    """True when ``path`` is a file whose first two bytes, read in binary, are those of a gzip file, the reader's
+    ``_GZIP_START`` (DESIGN 10 v1.968, 8.2 v1.966); a path that is no file, or a file of fewer bytes, is False."""
+    if not path.is_file():
+        return False
+    with path.open("rb") as handle:
+        return handle.read(2) == _GZIP_START
 
 
 def _append_outcomes(path: Path, records) -> None:
