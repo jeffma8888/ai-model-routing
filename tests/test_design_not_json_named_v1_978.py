@@ -11,6 +11,9 @@ taken back). No file of model_routing/ changes.
 From v1.979 (row JSON1) v1.979's CHANGELOG line follows v1.978's, its Status clause leading, and its bullet follows
 v1.978's in 4.8, so the Status test says v1.978's clause comes second and the spec test reads v1.978's bullet
 before v1.979's.
+
+From v1.982 (row LOG8a) v1.982's Status clause pushes v1.977's off, so the test that read v1.978's clause before
+v1.977's says it is the line's last.
 """
 
 import hashlib
@@ -152,17 +155,19 @@ CLAUSE = (
     "JSON-file test compares a read with v1.976's parse (row LOG6s)")
 
 
-def test_the_changelog_holds_v1_978_and_its_clause_comes_second_in_the_status_line():
+def test_the_changelog_holds_v1_978_and_its_clause_ends_the_status_line():
     # named test_the_changelog_ends_with_v1_978_and_the_status_line_leads_with_it until v1.979 (row JSON1),
-    # whose line follows it and whose clause leads
+    # whose line follows it and whose clause leads, and
+    # test_the_changelog_holds_v1_978_and_its_clause_comes_second_in_the_status_line until v1.982 (row LOG8a),
+    # whose clause pushed v1.977's off, so v1.978's is the line's last
     changelog = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")
-    assert changelog[-4] == LINE
-    assert changelog[-5].startswith("- v1.977 (2026-12-15): ")
+    assert changelog[-5] == LINE
+    assert changelog[-6].startswith("- v1.977 (2026-12-15): ")
     assert sum(x.startswith("- v1.978 ") for x in changelog) == 1
     assert LINE.isascii() and not any(d in LINE for d in NO_DASH) and len(LINE.encode("utf-8")) <= 600
     status = design_lines()[2]
-    assert status.startswith("Status: v1.981, 2026-12-15 (v1.981, ")  # the newest version leads (each version moves this pin)
-    assert status.count("(row JSON1); " + CLAUSE + "; v1.977, spec, code and tests: ") == 1  # from v1.979
+    assert status.startswith("Status: v1.982, 2026-12-15 (v1.982, ")  # the newest version leads (each version moves this pin)
+    assert status.count("(row JSON1); " + CLAUSE + "; earlier versions are in CHANGELOG.md)") == 1  # from v1.982
     assert "; v1.973, " not in status and "(row LOG6j)" not in status  # v1.978's clause pushed v1.973's off
-    assert status.endswith(" (row LOG6q); earlier versions are in CHANGELOG.md)")
+    assert status.endswith(" (row LOG6s); earlier versions are in CHANGELOG.md)")
     assert status.count("; v1.") == 4 and status.isascii()
