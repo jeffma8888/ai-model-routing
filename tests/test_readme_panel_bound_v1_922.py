@@ -235,9 +235,9 @@ def test_the_changelog_holds_v1_922_and_its_clause_has_left_the_status_line():
     assert line.endswith(" No package module, README transcript or results file changes.")
     assert len(line.encode("utf-8")) <= 600 and not re.search(r"\d+ bytes", line)
     status = next(l for l in _read(DESIGN).split("\n") if l.startswith("Status: "))
-    assert status.startswith("Status: v1.965, 2026-12-14 (v1.965, ")
+    assert status.startswith("Status: v1.966, 2026-12-14 (v1.966, ")
     # v1.922's clause ended the line from v1.926 (row DEL1ic1), which pushed v1.921's off, until v1.927's (row
     # DEL1ic2) pushed it off; the line's last clause is the one the endswith below names
     assert "; v1.922, " not in status and "(row ENSEMBLE4c)" not in status
-    assert status.endswith(" (row LOG5a); earlier versions are in CHANGELOG.md)")
+    assert status.endswith(" (row LOG5b); earlier versions are in CHANGELOG.md)")
     assert "; v1.917, " not in status and "(row DOC93)" not in status

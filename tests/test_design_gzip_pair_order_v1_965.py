@@ -7,6 +7,9 @@ that file holds a line 1 that starts with 0x1f, a space, then 0x8b (refused as a
 starts with 0x8b then 0x1f (at offset 0), and 8.2 v1.960's Tests sub-bullet names the case. And from v1.965 8.2
 v1.964's Tests sub-bullet names its check of v1.963's design test. No function, record or message changes; tests
 only, so no red commit.
+
+From v1.966 (row LOG6) v1.966's sentence follows v1.965's in v1.960's Tests sub-bullet and v1.966's item
+follows v1.965's in 8.2, so the tests that read them as last say they come before those.
 """
 
 import ast
@@ -59,7 +62,8 @@ def test_v1_960_s_tests_sub_bullet_is_restated_at_v1_965_after_v1_964_s_sentence
     lines = section_82().split("\n")
     found = [x for x in lines if x.startswith("  - Tests (tests/test_monitor_bad_bytes_v1_960.py): ")]
     assert len(found) == 1
-    assert found[0].count(SENTENCE) == 1 and found[0].endswith(SENTENCE_V1_964 + " " + SENTENCE)
+    # from v1.966 (row LOG6) v1.966's sentence follows it, so it no longer ends the sub-bullet
+    assert found[0].count(SENTENCE) == 1 and found[0].count(SENTENCE_V1_964 + " " + SENTENCE + " From v1.966 ") == 1
     assert found[0].count(RESTATED) == 1
 
 
@@ -97,7 +101,8 @@ def test_the_case_the_sentence_names_is_in_the_v1_960_file_after_v1_964_s_case()
         assert body.count(call) == 1, call
 
 
-def test_design_8_2_ends_with_v1_965():
+def test_design_8_2_states_v1_965():
+    # named test_design_8_2_ends_with_v1_965 until v1.966 (row LOG6), whose item follows it
     lines = section_82().split("\n")
     head = [i for i, text in enumerate(lines) if text.startswith("- v1.965 tests (row LOG5i, ")]
     assert len(head) == 1
@@ -109,7 +114,7 @@ def test_design_8_2_ends_with_v1_965():
     assert subs == ["Restated in place", "Case (tests/test_monitor_bad_bytes_v1_960.py)", "Code",
                     "Tests (tests/test_design_gzip_pair_order_v1_965.py)"]
     assert lines[head[0] - 1].startswith("  - Tests (tests/test_design_gzip_second_byte_v1_964.py): ")
-    assert lines[head[0] + len(subs) + 1] == ""
+    assert lines[head[0] + len(subs) + 1].startswith("- v1.966 a gzip-compressed log (row LOG6; ")  # from v1.966
     body = "\n".join(lines[head[0]:head[0] + 1 + len(subs)])
     for word in ("review iter-906 should-fix 1 and 2", "started with 0x1f and held 0x8b anywhere after it",
                  "named it for 0x8b then 0x1f too", "held 0x8b past its second byte, and none started with 0x8b",
@@ -124,15 +129,18 @@ def test_design_8_2_ends_with_v1_965():
     assert body.isascii() and not any(d in body for d in NO_DASH) and "``" not in body
 
 
-def test_the_changelog_ends_with_v1_965_and_the_status_line_leads_with_it():
+def test_the_changelog_holds_v1_965_and_its_clause_comes_second_in_the_status_line():
+    # named test_the_changelog_ends_with_v1_965_and_the_status_line_leads_with_it until v1.966 (row LOG6),
+    # whose line follows it and whose clause leads
     changelog = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")
-    assert changelog[-1] == V1_965_LINE
-    assert changelog[-2].startswith("- v1.964 (2026-12-14): ")
+    assert changelog[-2] == V1_965_LINE
+    assert changelog[-3].startswith("- v1.964 (2026-12-14): ")
     assert sum(line.startswith("- v1.965 ") for line in changelog) == 1
     assert V1_965_LINE.isascii() and not any(d in V1_965_LINE for d in NO_DASH)
     assert len(V1_965_LINE.encode("utf-8")) <= 600
     status = DESIGN.read_text(encoding="utf-8").split("\n")[2]
-    assert status.startswith("Status: v1.965, 2026-12-14 (" + CLAUSE_V1_965 + "; v1.964, tests: ")
+    assert status.startswith("Status: v1.966, 2026-12-14 (v1.966, ")  # from v1.966 (row LOG6)
+    assert status.count("(row LOG6); " + CLAUSE_V1_965 + "; v1.964, tests: ") == 1  # from v1.966
     assert "; v1.960, " not in status and "(row LOG5)" not in status  # v1.965's clause pushed v1.960's off
-    assert status.endswith(" (row LOG5a); earlier versions are in CHANGELOG.md)")
+    assert status.endswith(" (row LOG5b); earlier versions are in CHANGELOG.md)")
     assert status.count("; v1.") == 4 and status.isascii()

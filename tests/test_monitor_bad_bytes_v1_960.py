@@ -21,6 +21,9 @@ byte other than 0x1f is a bad byte too, so the pair names a gzip file, not 0x8b 
 From v1.965 (row LOG5i, review iter-906 should-fix 2) a line 1 that starts with 0x1f and holds 0x8b
 later, or starts with 0x8b then 0x1f, is a bad byte too, so the pair names a gzip file only side by side
 and in that order.
+
+From v1.966 (row LOG6) a file that starts with 0x1f 0x8b is read as gzip-compressed text, not refused, so the gzip
+test asserts the log read; the cases above still hold, since each file they write is plain text.
 """
 
 import contextlib
@@ -231,19 +234,28 @@ def test_a_marked_line_that_holds_a_bad_byte_is_refused(tmp_path):
     refused(lambda p: load_logs([p]), path, bad(path, len(part) - 1))
 
 
-def test_a_gzip_compressed_log_is_named_alone_and_as_the_first_of_three(tmp_path):
+def test_a_gzip_compressed_log_is_read_alone_and_as_the_first_of_three(tmp_path):
+    # named test_a_gzip_compressed_log_is_named_alone_and_as_the_first_of_three until v1.966 (row LOG6), which
+    # reads such a file where v1.960 refused it by the GZIP message
     gz, a, b = tmp_path / "calls.jsonl.1.gz", tmp_path / "calls.jsonl.1", tmp_path / "calls.jsonl"
     gz.write_bytes(gzip.compress("".join(json.dumps(rec) + "\n" for rec in RECORDS[:2]).encode("ascii"), mtime=0))
     a.write_text(json.dumps(RECORDS[2]) + "\n", encoding="utf-8")
     b.write_text(json.dumps(RECORDS[3]) + "\n", encoding="utf-8")
     assert gz.read_bytes()[:2] == b"\x1f\x8b"
-    refused(lambda p: load_logs([p]), gz, f"{gz}:1{GZIP}")
-    refused(lambda p: load_logs([p, a, b]), gz, f"{gz}:1{GZIP}")
-    refused(load_records, gz, f"{gz}:1{GZIP}")
-    refused(load_audits, gz, f"{gz}:1{GZIP}")
-    assert run(["report", "--log", str(gz)]) == (2, "", f"error: {gz}:1{GZIP}\n")
-    assert run(["report", "--log", str(gz), "--log", str(a), "--log", str(b)]) == (2, "", f"error: {gz}:1{GZIP}\n")
+    plain = tmp_path / "plain.jsonl"
+    plain.write_text("".join(json.dumps(rec) + "\n" for rec in RECORDS), encoding="utf-8")
+    with warnings.catch_warnings():
+        warnings.simplefilter("error")
+        assert load_logs([gz]) == RECORDS[:2] == load_records(gz)
+        assert load_logs([gz, a, b]) == RECORDS
+        audits = tmp_path / "audits.jsonl.gz"
+        audits.write_bytes(gzip.compress("".join(json.dumps(x) + "\n" for x in AUDITS).encode("ascii"), mtime=0))
+        assert load_audits(audits) == {"c1": False, "c2": True, "c3": False, "c4": True}
+    assert run(["report", "--log", str(gz)])[0] == 0
+    whole = run(["report", "--log", str(plain)])
+    assert whole[0] == 0 and run(["report", "--log", str(gz), "--log", str(a), "--log", str(b)]) == whole
     assert run(["report", "--log", str(a), "--log", str(b)])[0] == 0
+    assert all(GZIP[2:] not in str(x) for x in (whole, load_logs([gz])))
 
 
 def test_report_names_the_file_and_line_of_a_bad_byte_among_two_logs(tmp_path):
@@ -348,15 +360,15 @@ def test_the_changelog_holds_v1_960_and_its_clause_has_left_the_status_line():
     # test_the_changelog_holds_v1_960_and_its_clause_ends_the_status_line until v1.965 (row LOG5i), whose clause
     # pushed v1.960's off
     changelog = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")
-    assert changelog[-6] == V1_960_LINE
-    assert changelog[-7].startswith("- v1.959 (2026-12-14): ")
+    assert changelog[-7] == V1_960_LINE
+    assert changelog[-8].startswith("- v1.959 (2026-12-14): ")
     assert sum(line.startswith("- v1.960 ") for line in changelog) == 1
     assert V1_960_LINE.isascii() and not any(d in V1_960_LINE for d in NO_DASH)
     assert len(V1_960_LINE.encode("utf-8")) <= 600
     status = DESIGN.read_text(encoding="utf-8").split("\n")[2]
-    assert status.startswith("Status: v1.965, 2026-12-14 (v1.965, ")  # from v1.961 (row LOG5a)
+    assert status.startswith("Status: v1.966, 2026-12-14 (v1.966, ")  # from v1.961 (row LOG5a)
     assert "; v1.960, " not in status and "(row LOG5)" not in status and CLAUSE_V1_960 not in status  # from v1.965 (row LOG5i)
     assert "; v1.959, " not in status and "(row LOG3c)" not in status  # from v1.964 (row LOG5g)
     assert "; v1.955, " not in status and "(row LOG2c)" not in status  # v1.960's clause pushed v1.955's off
-    assert status.endswith(" (row LOG5a); earlier versions are in CHANGELOG.md)")
+    assert status.endswith(" (row LOG5b); earlier versions are in CHANGELOG.md)")
     assert status.count("; v1.") == 4 and status.isascii()
