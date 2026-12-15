@@ -212,6 +212,7 @@ def test_the_changelog_holds_v1_897_before_v1_898_and_its_clause_left_the_status
     assert "; v1.965, " not in status and "(row LOG5i)" not in status  # from v1.970 (row LOG6b)
     assert "; v1.964, " not in status and "(row LOG5g)" not in status  # from v1.969 (row LOG6g)
     assert "; v1.963, " not in status and "(row LOG5e)" not in status  # from v1.968 (row LOG6c)
+    assert "; v1.962, " not in status and "(row LOG5b)" not in status  # from v1.967 (row LOG6a)
     assert "; v1.961, " not in status and "(row LOG5a)" not in status  # from v1.966 (row LOG6)
     assert "; v1.960, " not in status and "(row LOG5)" not in status  # from v1.965 (row LOG5i)
     assert "; v1.959, " not in status and "(row LOG3c)" not in status  # from v1.964 (row LOG5g)

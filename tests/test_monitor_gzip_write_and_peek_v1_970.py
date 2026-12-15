@@ -198,6 +198,9 @@ def whole_pipe(data):
     read_end, write_end = os.pipe()
     try:
         assert os.write(write_end, data) == len(data)
+    except BaseException:
+        os.close(read_end)
+        raise
     finally:
         os.close(write_end)
     return read_end
@@ -226,7 +229,12 @@ def test_a_pipe_whose_first_read_gives_0x1f_alone_is_read_as_text_and_refused_at
     fcntl = pytest.importorskip("fcntl")
     termios = pytest.importorskip("termios")
     read_end, write_end = os.pipe()
-    assert os.write(write_end, LOG[:1]) == 1
+    try:
+        assert os.write(write_end, LOG[:1]) == 1
+    except BaseException:
+        os.close(read_end)
+        os.close(write_end)
+        raise
     seen = {}
 
     def left():
@@ -284,7 +292,8 @@ def test_design_8_2_ends_with_v1_970():
                  "two bytes and then one byte per read", "with no call to its `seek` or `tell`",
                  "a plain log given one byte per read", "named by its `/dev/fd` path",
                  "waited until the reader's first read had taken it", "Code: none.", "keeps its 93 names",
-                 "a patched `Path.open`", "skipped where there is no `/dev/fd`, `fcntl` or `termios`",
+                 "a patched `Path.open`", "skipped on win32 or where there is no `/dev/fd`",
+                 "the threaded one also where there is no `fcntl` or `termios`",
                  "check of `Monitor`'s source stays"):
         assert body.count(word) == 1, word
     assert body.isascii() and not any(d in body for d in NO_DASH) and "``" not in body
@@ -293,13 +302,14 @@ def test_design_8_2_ends_with_v1_970():
 LINE = (
     "- v1.970 (2026-12-14): tests (8.2, row LOG6b, review iter-908 should-fix 2 and 3). A `Monitor` on a path named "
     "`.gz` writes the plain lines it writes on any name, which `load_logs` reads back, and a stream that cannot seek, "
-    "a pipe included, is read as text and refused at line 1 when its first read gives 0x1f alone, and as gzip with "
-    "no seek when it gives both bytes, as 8.2 v1.966 says. No function, record or message changes, so every README "
-    "transcript and evidence file keeps its bytes.")
+    "a pipe included, is read as text and refused at line 1 when its first read gives 0x1f alone, and as gzip "
+    "when it gives both bytes, the reader calling no seek, as 8.2 v1.966 says. No function, record or message "
+    "changes, so every README transcript and evidence file keeps its bytes.")
 CLAUSE = (
     "v1.970, tests: a `Monitor` on a `.gz`-named path writes the plain lines `load_logs` reads back, and a stream "
-    "that cannot seek, a pipe included, is read as text when its first read gives 0x1f alone and as gzip, with no "
-    "seek, when it gives both bytes, so 8.2 v1.966's Write and Stated limits are held by behaviour (row LOG6b)")
+    "that cannot seek, a pipe included, is read as text when its first read gives 0x1f alone and as gzip when it "
+    "gives both bytes, the reader calling no seek, so 8.2 v1.966's Write and Stated limits are held by behaviour "
+    "(row LOG6b)")
 
 
 def test_the_changelog_ends_with_v1_970_and_the_status_line_leads_with_it():
