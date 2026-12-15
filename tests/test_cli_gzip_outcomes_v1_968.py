@@ -5,6 +5,10 @@ last gzip member and exited 0, so the next read of FILE, `promote --task --outco
 v1.967's Stated limits). From v1.968 such a FILE exits 2 with one `error:` line naming it, after v1.723's run line
 check and before `item_outcomes`, nothing on stdout, the stats file neither created nor changed and FILE's bytes
 unchanged; any other FILE is appended to as at v1.967. Committed ahead of the code (v1.968 red commit).
+
+From v1.969 (row LOG6g, review iter-911 should-fix 1 and 2) v1.969's sub-bullets follow v1.968's six in 10's
+calibrate bullet, so the spec test reads the six and then v1.969's first, and v1.969's CHANGELOG line follows
+v1.968's, its Status clause leading, so the test that read v1.968's as last and leading says it comes second.
 """
 
 import ast
@@ -197,8 +201,8 @@ def calibrate_items():
     assert len(at) == 1
     items = []
     for x in lines[at[0] + 1:]:
-        if not x.startswith("  - "):
-            assert x.startswith("- v1.603 `promote --task T --challenger ROUTE ")
+        if not x.startswith("  - v1.968 "):  # from v1.969 (row LOG6g), whose sub-bullets follow v1.968's
+            assert x.startswith("  - v1.969 order and name (row LOG6g, ")
             break
         items.append(x)
     return items
@@ -252,14 +256,17 @@ CLAUSE = (
     "anything is written, where v1.967 appended plain lines that left it unreadable (row LOG6c)")
 
 
-def test_the_changelog_ends_with_v1_968_and_the_status_line_leads_with_it():
+def test_the_changelog_holds_v1_968_and_its_clause_comes_second_in_the_status_line():
+    # named test_the_changelog_ends_with_v1_968_and_the_status_line_leads_with_it until v1.969 (row LOG6g),
+    # whose line follows it and whose clause leads
     changelog = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")
-    assert changelog[-1] == LINE
-    assert changelog[-2].startswith("- v1.967 (2026-12-14): ")
+    assert changelog[-2] == LINE
+    assert changelog[-3].startswith("- v1.967 (2026-12-14): ")
     assert sum(x.startswith("- v1.968 ") for x in changelog) == 1
     assert LINE.isascii() and not any(x in LINE for x in NO_DASH) and len(LINE.encode("utf-8")) <= 600
     status = DESIGN.read_text(encoding="utf-8").split("\n")[2]
-    assert status.startswith("Status: v1.968, 2026-12-14 (" + CLAUSE + "; v1.967, docs and tests: ")
+    assert status.startswith("Status: v1.969, 2026-12-14 (v1.969, ")  # from v1.969 (row LOG6g)
+    assert status.count("(row LOG6g); " + CLAUSE + "; v1.967, docs and tests: ") == 1  # from v1.969
     assert "; v1.963, " not in status and "(row LOG5e)" not in status  # v1.968's clause pushed v1.963's off
-    assert status.endswith(" (row LOG5g); earlier versions are in CHANGELOG.md)")
+    assert status.endswith(" (row LOG5i); earlier versions are in CHANGELOG.md)")
     assert status.count("; v1.") == 4 and status.isascii()
