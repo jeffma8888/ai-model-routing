@@ -15,6 +15,9 @@ v1.972's says it ends the line.
 
 From v1.978 (row LOG6s) v1.978's Status clause pushes v1.973's off, so the test that read v1.973's as the line's
 last says it has left.
+
+From v1.980 (row LOG7) v1.980's item follows v1.973's in 8.2, so the spec test reads v1.973's item before
+v1.980's.
 """
 
 import ast
@@ -283,15 +286,17 @@ def section(number, after):
     return design[start:design.index(f"\n### {after} ", start)]
 
 
-def test_design_8_2_ends_with_v1_973():
+def test_design_8_2_holds_v1_973_before_v1_980():
+    # named test_design_8_2_ends_with_v1_973 until v1.980 (row LOG7), whose item follows it
     lines = section("8.2", "8.3").split("\n")
     head = [i for i, x in enumerate(lines)
             if x.startswith("- v1.973 a `Monitor` on a gzip-compressed file (row LOG6j, review iter-913 nit 6; ")]
     assert len(head) == 1
-    subs = [x[4:].split(":", 1)[0] for x in lines[head[0] + 1:] if x.startswith("  - ")]
+    n = next(i for i, x in enumerate(lines[head[0] + 1:]) if not x.startswith("  - "))  # from v1.980
+    subs = [x[4:].split(":", 1)[0] for x in lines[head[0] + 1:head[0] + 1 + n]]
     assert subs == ["Write", "Which files", "Cost", "Unchanged", "Stated limits", "Restated in place", "Code",
                     "Tests (tests/test_monitor_gzip_append_v1_973.py)"]
-    assert lines[head[0] + 1 + len(subs):] == [""]
+    assert lines[head[0] + 1 + len(subs)].startswith("- v1.980 what a log read holds in memory (row LOG7, ")  # from v1.980
     assert lines[head[0] - 1].startswith("  - Tests (tests/test_monitor_gzip_write_and_peek_v1_970.py): ")
     body = "\n".join(lines[head[0]:head[0] + 1 + len(subs)])
     for word in ("whatever the file held", "0x00 for a text under 16 MiB",
@@ -338,13 +343,13 @@ def test_the_changelog_holds_v1_973_and_its_clause_has_left_the_status_line():
     # test_the_changelog_holds_v1_973_and_its_clause_ends_the_status_line until v1.978 (row LOG6s), whose clause
     # pushed v1.973's off
     changelog = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")
-    assert changelog[-7] == LINE
-    assert changelog[-8].startswith("- v1.972 (2026-12-15): ")
+    assert changelog[-8] == LINE
+    assert changelog[-9].startswith("- v1.972 (2026-12-15): ")
     assert sum(x.startswith("- v1.973 ") for x in changelog) == 1
     assert LINE.isascii() and not any(d in LINE for d in NO_DASH) and len(LINE.encode("utf-8")) <= 600
     status = DESIGN.read_text(encoding="utf-8").split("\n")[2]
-    assert status.startswith("Status: v1.979, 2026-12-15 (v1.979, ")  # from v1.974 (row LOG6l)
+    assert status.startswith("Status: v1.980, 2026-12-15 (v1.980, ")  # from v1.974 (row LOG6l)
     assert CLAUSE not in status and "; v1.973, " not in status and "(row LOG6j)" not in status  # from v1.978
     assert "; v1.968, " not in status and "(row LOG6c)" not in status  # v1.973's clause pushed v1.968's off
-    assert status.endswith(" (row LOG6o); earlier versions are in CHANGELOG.md)")
+    assert status.endswith(" (row PRICE3); earlier versions are in CHANGELOG.md)")
     assert status.count("; v1.") == 4 and status.isascii()

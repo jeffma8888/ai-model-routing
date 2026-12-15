@@ -16,7 +16,7 @@ from pathlib import Path
 
 from model_routing.cli import _build_parser
 from test_readme_production import PRODUCTION, PRODUCTION_CAP, paragraphs, size
-from test_readme_trim import (GROWN_V1_927, GROWN_V1_928, GROWN_V1_953, GROWN_V1_956, PAIR_LEAD, PAIR_V1_927, PRICES_V1_927, PRICES_V1_928,
+from test_readme_trim import (GROWN_V1_927, GROWN_V1_928, GROWN_V1_953, GROWN_V1_956, ADDED_V1_980, PAIR_LEAD, PAIR_V1_927, PRICES_V1_927, PRICES_V1_928,
                               README_SHA256_V1_926, README_SHA256_V1_927, SIDES_CLAUSE_V1_927, SWAPS_V1_928,
                               without_v1_927, without_v1_928)
 from test_report_deadline_cut import cli
@@ -123,10 +123,10 @@ def test_the_readme_less_v1_928_has_v1_927s_bytes_and_every_transcript_its_own()
     text = _readme()
     assert hashlib.sha256(without_v1_928(text).encode("utf-8")).hexdigest() == README_SHA256_V1_927
     assert TRANSCRIPT.findall(text) == TRANSCRIPT.findall(without_v1_928(text)) != []
-    assert len(text.encode("utf-8")) - len(without_v1_928(text).encode("utf-8")) == GROWN_V1_928 + GROWN_V1_953 + GROWN_V1_956  # from v1.953
+    assert len(text.encode("utf-8")) - len(without_v1_928(text).encode("utf-8")) == GROWN_V1_928 + GROWN_V1_953 + GROWN_V1_956 + ADDED_V1_980  # from v1.953
     # without_v1_927 reads through without_v1_928, so it still gives v1.926's bytes
     assert hashlib.sha256(without_v1_927(text).encode("utf-8")).hexdigest() == README_SHA256_V1_926
-    assert len(text.encode("utf-8")) - len(without_v1_927(text).encode("utf-8")) == GROWN_V1_927 + GROWN_V1_928 + GROWN_V1_953 + GROWN_V1_956  # from v1.953
+    assert len(text.encode("utf-8")) - len(without_v1_927(text).encode("utf-8")) == GROWN_V1_927 + GROWN_V1_928 + GROWN_V1_953 + GROWN_V1_956 + ADDED_V1_980  # from v1.953
 
 
 def test_without_v1_928_returns_a_text_without_the_words_as_it_is():
@@ -200,7 +200,7 @@ def test_the_changelog_holds_v1_928_and_its_clause_has_left_the_status_line():
     # named test_the_changelog_ends_with_v1_928_and_the_status_line_leads_with_it until v1.929 (row DOC98), whose
     # line follows it and whose clause leads
     changelog = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")
-    last = changelog[-52]
+    last = changelog[-53]
     assert last.startswith("- v1.928 (2026-12-12): docs and tests (5.2, 10, row DOC99, review iter-865 should-fix 1). "
                            "README's pair paragraph names the `--current-prices` option of `model-routing report "
                            "--sides` with its argument, `--current-prices REGISTRY`, so the command as written parses "
@@ -210,14 +210,14 @@ def test_the_changelog_holds_v1_928_and_its_clause_has_left_the_status_line():
     assert last.endswith(" No package module, README transcript or evidence file changes.")
     assert "bytes" not in last and last.isascii() and _bytes(last) <= 600 and not any(d in last for d in NO_DASH)
     assert sum(line.startswith("- v1.928 ") for line in changelog) == 1
-    assert changelog[-53].startswith("- v1.927 (2026-12-12): ")
+    assert changelog[-54].startswith("- v1.927 (2026-12-12): ")
     status = _design().split("\n")[2]
-    assert status.startswith("Status: v1.979, 2026-12-15 (v1.979, ")
+    assert status.startswith("Status: v1.980, 2026-12-15 (v1.980, ")
     assert "; v1.928, " not in status and "(row DOC99)" not in status  # from v1.933 (row DOC100)
     # v1.928's clause pushed v1.923's (row DEL1ia) off, and v1.929's (row DOC98) v1.924's; the line's last clause is
     # the one the endswith below names
     assert "; v1.927, " not in status and "(row DEL1ic2)" not in status  # from v1.932 (row DOC102)
     assert "; v1.923, " not in status and "(row DEL1ia)" not in status
     assert "; v1.924, " not in status and "(row DOC97)" not in status
-    assert status.endswith(" (row LOG6o); earlier versions are in CHANGELOG.md)")
+    assert status.endswith(" (row PRICE3); earlier versions are in CHANGELOG.md)")
     assert status.count("; v1.") == 4 and status.isascii()

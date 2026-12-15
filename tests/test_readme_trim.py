@@ -1509,11 +1509,33 @@ README_SHA256_V1_955 = "8bb1e469f0ceb5d3ef1d05c37b700bbafefeb5bda6b1bbdebbd61218
 def without_v1_956(text):
     """`text` with v1.955's words where v1.956 changed them (row LOG2b): the keep_records paragraph naming
     `load_records(path)`; on the README, v1.955's bytes (README_SHA256_V1_955). A text with none of v1.956's words
-    is returned as it is."""
+    is returned as it is. From v1.980 with v1.979's bytes first (without_v1_980, row LOG7)."""
+    text = without_v1_980(text)  # v1.980 (row LOG7): v1.979's bytes first
     for old, new in SWAPS_V1_956:
         assert text.count(new) <= 1, new
         text = text.replace(new, old, 1)
     return text
+
+
+# v1.980 (row LOG7, SCOUT iter 900): `## Limitations and non-goals (v1)` gains a last bullet, after the long-prompt
+# tier one, saying a log read holds every record in memory (DESIGN 8.2 v1.980) (MEMORY_BULLET_V1_980, ADDED_V1_980;
+# tests/test_log_memory_v1_980.py); without_v1_956 reads through without_v1_980, which puts v1.979's bytes back
+# (README_SHA256_V1_979)
+MEMORY_BULLET_V1_980 = (
+    "- A log read holds every record in memory: `load_logs`, and with it `report`, `pairs`, `drift` and "
+    "`select --window` on their `--log` files, returns every record of the files it is given as one list of dicts, "
+    "about 4.5 to 5.5 times the files' bytes on the demo log (Python 3.10 through 3.14), so a service reads a day's or a "
+    "week's files, not every file it kept (`DESIGN.md` 8.2).")
+ADDED_V1_980 = len((MEMORY_BULLET_V1_980 + "\n").encode("utf-8"))  # the bullet and its newline
+README_SHA256_V1_979 = "4a093308f000ba7c65dc6ec4bbb743d65fa2f5b3e3d40adf404ce00b4029ceee"  # 4b036b0's to 1d2f92d's README.md (v1.956's; v1.957 to v1.979 changed no README byte)
+
+
+def without_v1_980(text):
+    """`text` less v1.980's memory bullet and its newline (row LOG7), the last line of `## Limitations and non-goals
+    (v1)`; on the README, v1.979's bytes (README_SHA256_V1_979). A text without the bullet is returned as it is."""
+    cut = "\n" + MEMORY_BULLET_V1_980 + "\n"
+    assert text.count(cut) <= 1
+    return text.replace(cut, "\n", 1)
 
 
 def without_v1_950(text):
