@@ -344,13 +344,13 @@ def test_the_changelog_holds_v1_966_and_its_clause_comes_second_in_the_status_li
     # named test_the_changelog_ends_with_v1_966_and_the_status_line_leads_with_it until v1.967 (row LOG6a),
     # whose line follows it and whose clause leads
     changelog = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")
-    assert changelog[-2] == LINE
-    assert changelog[-3].startswith("- v1.965 (2026-12-14): ")
+    assert changelog[-3] == LINE
+    assert changelog[-4].startswith("- v1.965 (2026-12-14): ")
     assert sum(line.startswith("- v1.966 ") for line in changelog) == 1
     assert LINE.isascii() and not any(d in LINE for d in NO_DASH) and len(LINE.encode("utf-8")) <= 600
     status = DESIGN.read_text(encoding="utf-8").split("\n")[2]
-    assert status.startswith("Status: v1.967, 2026-12-14 (v1.967, ")  # from v1.967 (row LOG6a)
+    assert status.startswith("Status: v1.968, 2026-12-14 (v1.968, ")  # from v1.967 (row LOG6a)
     assert status.count("(row LOG6a); " + CLAUSE + "; v1.965, tests: ") == 1  # from v1.967
     assert "; v1.961, " not in status and "(row LOG5a)" not in status
-    assert status.endswith(" (row LOG5e); earlier versions are in CHANGELOG.md)")
+    assert status.endswith(" (row LOG5g); earlier versions are in CHANGELOG.md)")
     assert status.count("; v1.") == 4 and status.isascii()

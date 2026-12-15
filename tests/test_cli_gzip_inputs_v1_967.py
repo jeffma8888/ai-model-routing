@@ -8,6 +8,10 @@ From v1.967 `calibrate --results` with `--outcomes`, `promote --task --outcomes`
 aside) and on that file cut short (exit 2 naming it, nothing written); the hash is the results file's bytes as
 stored; and the two limits, appending outcomes to a gzip file and a gzip outcome matrix for `evaluate`, are held
 as they are. No function, record or message changes; tests and docs only, so no red commit.
+
+From v1.968 (row LOG6c, review iter-909 should-fix 1) `calibrate --outcomes` refuses a gzip-compressed FILE before
+anything is written, so the first limit's test holds the refusal, and v1.968's CHANGELOG line follows v1.967's,
+its Status clause leading, so the test that read v1.967's as last and leading says it comes before those.
 """
 
 import ast
@@ -248,20 +252,23 @@ def test_a_gzip_file_cut_short_exits_2_naming_it_and_writes_nothing(tmp_path, ki
 
 # --- the stated limits ------------------------------------------------------------------------------------------
 
-def test_calibrate_appends_plain_lines_to_a_gzip_outcomes_file_which_the_next_read_refuses(tmp_path):
+def test_calibrate_refuses_a_gzip_outcomes_file_and_leaves_it_and_the_stats_file_as_they_were(tmp_path):
+    # named test_calibrate_appends_plain_lines_to_a_gzip_outcomes_file_which_the_next_read_refuses until v1.968
+    # (row LOG6c), which refuses such a FILE before anything is written
     plain = tmp_path / "results.jsonl"
     plain.write_bytes(jsonl(RESULTS))
     assert calibrate(tmp_path / "first", plain)[0] == 0
     first = (tmp_path / "first" / "outcomes.jsonl").read_bytes()
     outcomes = packed(tmp_path / "outcomes.jsonl.gz", first)
     stored = outcomes.read_bytes()
-    code, out, err = run(["calibrate", "--results", str(plain), "--stats", str(tmp_path / "stats.json"),
-                          "--outcomes", str(outcomes)])
-    assert code == 0 and err == "" and out.endswith(f"appended 9 outcomes to {outcomes}, dataset_sha256 {sha(plain)}\n")
-    after = outcomes.read_bytes()
-    assert after.startswith(stored) and after[len(stored):].lstrip(b"\n") == first
-    message = library_message(outcomes)
-    assert message.count(": a gzip-compressed file that cannot be read after line ") == 1
+    stats = tmp_path / "stats.json"
+    code, out, err = run(["calibrate", "--results", str(plain), "--stats", str(stats), "--outcomes", str(outcomes)])
+    assert (code, out) == (2, "")  # from v1.968 (row LOG6c)
+    assert err == (f"error: --outcomes {outcomes} is a gzip-compressed file (its first two bytes are 0x1f 0x8b), "
+                   "and calibrate appends plain lines, which would leave it unreadable: decompress it or name "
+                   "another file\n")
+    assert outcomes.read_bytes() == stored and not stats.exists()
+    assert load_records(outcomes) == load_records(tmp_path / "first" / "outcomes.jsonl")
 
 
 def test_evaluate_reads_a_plain_matrix_alone_so_a_gzip_one_exits_2_naming_no_file(tmp_path):
@@ -343,15 +350,18 @@ def test_design_8_2_ends_with_v1_967():
     assert body.isascii() and not any(d in body for d in NO_DASH) and "``" not in body
 
 
-def test_the_changelog_ends_with_v1_967_and_the_status_line_leads_with_it():
+def test_the_changelog_holds_v1_967_and_its_clause_comes_second_in_the_status_line():
+    # named test_the_changelog_ends_with_v1_967_and_the_status_line_leads_with_it until v1.968 (row LOG6c),
+    # whose line follows it and whose clause leads
     changelog = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")
-    assert changelog[-1] == V1_967_LINE
-    assert changelog[-2].startswith("- v1.966 (2026-12-14): ")
+    assert changelog[-2] == V1_967_LINE
+    assert changelog[-3].startswith("- v1.966 (2026-12-14): ")
     assert sum(line.startswith("- v1.967 ") for line in changelog) == 1
     assert V1_967_LINE.isascii() and not any(d in V1_967_LINE for d in NO_DASH)
     assert len(V1_967_LINE.encode("utf-8")) <= 600
     status = DESIGN.read_text(encoding="utf-8").split("\n")[2]
-    assert status.startswith("Status: v1.967, 2026-12-14 (" + CLAUSE_V1_967 + "; v1.966, spec, code and tests: ")
+    assert status.startswith("Status: v1.968, 2026-12-14 (v1.968, ")  # from v1.968 (row LOG6c)
+    assert status.count("(row LOG6c); " + CLAUSE_V1_967 + "; v1.966, spec, code and tests: ") == 1  # from v1.968
     assert "; v1.962, " not in status and "(row LOG5b)" not in status  # v1.967's clause pushed v1.962's off
-    assert status.endswith(" (row LOG5e); earlier versions are in CHANGELOG.md)")
+    assert status.endswith(" (row LOG5g); earlier versions are in CHANGELOG.md)")
     assert status.count("; v1.") == 4 and status.isascii()

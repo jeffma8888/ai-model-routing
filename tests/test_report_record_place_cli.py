@@ -220,20 +220,20 @@ def test_the_changelog_holds_v1_939_and_its_clause_has_left_the_status_line():
     # named test_the_changelog_ends_with_v1_939_and_the_status_line_leads_with_it until v1.940 (row REC7), whose
     # line follows it and whose clause leads
     changelog = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")
-    last = changelog[-29]
+    last = changelog[-30]
     assert last.startswith("- v1.939 (2026-12-13): spec, code and tests (10, row REC3, the SCOUT iter 870 probe). ")
     assert "`<path>:<line number>:`, before v1.934's message" in last
     assert last.endswith("The exit code stays 2, a log with no such record prints as before, and so does every "
                          "README transcript.")
     assert last.isascii() and not any(d in last for d in NO_DASH) and len(last.encode("utf-8")) <= 600
     assert sum(line.startswith("- v1.939 ") for line in changelog) == 1
-    assert changelog[-30].startswith("- v1.938 (2026-12-13): ")
+    assert changelog[-31].startswith("- v1.938 (2026-12-13): ")
     status = DESIGN.read_text(encoding="utf-8").split("\n")[2]
-    assert status.startswith("Status: v1.967, 2026-12-14 (v1.967, ")  # from v1.940 (row REC7)
+    assert status.startswith("Status: v1.968, 2026-12-14 (v1.968, ")  # from v1.940 (row REC7)
     assert "; v1.939, " not in status and "(row REC3)" not in status  # from v1.944 (row REC18)
     assert "; v1.938, " not in status and "(row REC2)" not in status  # from v1.943 (row REC17)
     assert "; v1.935, " not in status and "(row REC4)" not in status  # from v1.940 (row REC7)
     # v1.939's clause pushed v1.934's (row REC1) off; the line's last clause is the one the endswith below names
     assert "; v1.934, " not in status and "(row REC1)" not in status
-    assert status.endswith(" (row LOG5e); earlier versions are in CHANGELOG.md)")
+    assert status.endswith(" (row LOG5g); earlier versions are in CHANGELOG.md)")
     assert status.count("; v1.") == 4 and status.isascii()
