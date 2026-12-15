@@ -187,31 +187,41 @@ def test_a_record_in_a_gzip_file_and_a_plain_one_is_named_in_both(tmp_path):
 
 # --- a gzip file that cannot be read whole ---------------------------------------------------------------------------
 
-GOOD = gzip.compress(text(RECORDS), mtime=0)
-BROKEN = {
-    "truncated in its stream": (GOOD[:12], 0, "Compressed file ended before the end-of-stream marker was reached"),
-    "truncated in its trailer": (GOOD[:-4], 4, "Compressed file ended before the end-of-stream marker was reached"),
-    "a failed CRC check": (GOOD[:-8] + b"\0\0\0\0" + GOOD[-4:], 4, "CRC check failed"),
-    "a bad block": (GOOD[:10] + b"\xff" * 8 + GOOD[18:], 0, "invalid block type"),
-    "a bad header": (b"\x1f\x8b\x09" + GOOD[3:], 0, "Unknown compression method"),
-    "plain lines after the member": (GOOD + text([attempt("c9")]), 4, "Not a gzipped file"),
-}
+def broken(good, more):
+    """Gzip files that cannot be read whole, made from `good`, the gzip file of four lines, and `more`, a plain line:
+    each with the lines read before its error and a word of that error."""
+    return {
+        "truncated in its stream": (good[:12], 0, "Compressed file ended before the end-of-stream marker was reached"),
+        "truncated in its trailer": (good[:-4], 4, "Compressed file ended before the end-of-stream marker was reached"),
+        "a failed CRC check": (good[:-8] + b"\0\0\0\0" + good[-4:], 4, "CRC check failed"),
+        "a bad block": (good[:10] + b"\xff" * 8 + good[18:], 0, "invalid block type"),
+        "a bad header": (b"\x1f\x8b\x09" + good[3:], 0, "Unknown compression method"),
+        "plain lines after the member": (good + more, 4, "Not a gzipped file"),
+    }
 
 
-@pytest.mark.parametrize("case", list(BROKEN))
+CASES = list(broken(b"", b""))
+
+
+@pytest.mark.parametrize("case", CASES)
 def test_a_gzip_file_that_cannot_be_read_whole_is_refused_naming_the_file_and_the_lines_read(tmp_path, case):
-    data, lines, detail = BROKEN[case]
     gz, plain = tmp_path / "calls.jsonl.1.gz", tmp_path / "calls.jsonl"
+    data, lines, detail = broken(gzip.compress(text(RECORDS), mtime=0), text([attempt("c9")]))[case]
     gz.write_bytes(data)
     plain.write_bytes(text([attempt("p1")]))
     head = f"{gz}: a gzip-compressed file that cannot be read after line {lines}: "
-    for read in (load_records, load_audits, lambda p: load_logs([p]), lambda p: load_logs([p, plain]),
+    for read in (load_records, lambda p: load_logs([p]), lambda p: load_logs([p, plain]),
                  lambda p: load_logs([plain, p])):
         message = raised(read, gz)
         assert message.startswith(head) and detail in message[len(head):], (case, message)
     message = raised(load_records, gz)
     for args in (["--log", str(gz)], ["--log", str(gz), "--log", str(plain)], ["--log", str(plain), "--log", str(gz)]):
         assert run(["report"] + args) == (2, "", f"error: {message}\n")
+    audits = tmp_path / "audits.jsonl.gz"
+    audits.write_bytes(broken(gzip.compress(text(AUDITS), mtime=0), text([{"call_id": "c9", "correct": True}]))[case][0])
+    message = raised(load_audits, audits)
+    head = f"{audits}: a gzip-compressed file that cannot be read after line {lines}: "
+    assert message.startswith(head) and detail in message[len(head):], (case, message)
 
 
 def test_a_file_compressed_twice_is_read_once_and_its_line_1_named_a_bad_byte(tmp_path):

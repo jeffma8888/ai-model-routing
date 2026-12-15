@@ -97,7 +97,8 @@ def test_load_logs_docstring_names_the_v1_960_rule_after_its_v1_954_paragraph():
     doc = _flat(load_logs.__doc__)
     assert doc.count(DOC) == 1
     assert doc.index("A line that is no JSON and holds no mark is still refused.") < doc.index(DOC)
-    assert doc.endswith(DOC)
+    # from v1.966 (row LOG6) the gzip paragraph follows it, so the v1.960 rule no longer ends the docstring
+    assert doc.count(DOC + " From v1.966 (DESIGN 8.2, row LOG6) ") == 1
     assert len(model_routing.__all__) == 93
 
 

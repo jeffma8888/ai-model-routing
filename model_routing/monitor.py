@@ -2,11 +2,14 @@
 
 from __future__ import annotations
 
+import gzip
+import io
 import json
 import os
 import re
 import threading
 import warnings
+import zlib
 from collections import deque
 from math import ceil, fsum, isfinite, sqrt
 from pathlib import Path
@@ -226,6 +229,8 @@ class Monitor:
 
 _MARK = "\x18"  # DESIGN 8.2 v1.954: U+0018 (CANCEL), which ``json.dumps`` writes only as a ``\u`` escape
 _NOT_UTF8 = re.compile("[\udc80-\udcff]")  # DESIGN 8.2 v1.960: a byte ``surrogateescape`` read as no UTF-8
+_GZIP_START = b"\x1f\x8b"  # DESIGN 8.2 v1.966: the first two bytes of a gzip file
+_GZIP_ERRORS = (EOFError, gzip.BadGzipFile, zlib.error)  # DESIGN 8.2 v1.966: a gzip stream not readable whole
 
 
 def _ends_cut(path: Path) -> bool:
@@ -245,7 +250,9 @@ def load_records(path: PathLike) -> List[dict]:
     """Read a JSONL file of objects, skipping blank lines.
 
     A line that is not valid JSON, or not a JSON object, or, from v1.960, whose bytes are not
-    UTF-8 (DESIGN 8.2), raises ``ValueError`` naming ``<path>:<line number>``.
+    UTF-8 (DESIGN 8.2), raises ``ValueError`` naming ``<path>:<line number>``. From v1.966 a file
+    whose first two bytes are 0x1f 0x8b is read as gzip-compressed text by the same rules, and one
+    whose gzip stream cannot be read whole raises ``ValueError`` naming the file (DESIGN 8.2).
     """
     return [value for _, value in _numbered_objects(path)]
 
@@ -277,6 +284,12 @@ def load_logs(paths: Sequence[PathLike]) -> List[dict]:
     From v1.960 (DESIGN 8.2, row LOG5) a line whose bytes are not UTF-8 is refused wherever it is, a cut last line
     or a marked one too, by a ``ValueError`` naming ``<path>:<line number>`` and its first bad byte, since a
     ``Monitor`` writes ASCII.
+
+    From v1.966 (DESIGN 8.2, row LOG6) a file whose first two bytes are 0x1f 0x8b, as a rotation that compresses a
+    log's older files leaves, is read as gzip-compressed text by every rule above, its line numbers counted in that
+    text, and one whose gzip stream cannot be read whole raises ``ValueError``, ``<path>: a gzip-compressed file that
+    cannot be read after line <n>: <the error>``, ``<n>`` the lines read before the error. A ``Monitor`` never writes
+    gzip.
     """
     cut: List[str] = []
     records = [value for _, value in _placed_logs(paths, cut)]
@@ -316,43 +329,62 @@ def _numbered_objects(path: PathLike, cut: Optional[List[str]] = None):
     last line with no line end that is no JSON is left out and its message appended (DESIGN 8.2 v1.952): the file
     is read in text mode, so ``\r\n`` and ``\r`` read as ``\n`` and only the file's last line can lack one. With
     ``cut``, a line that ends with the mark is read by the text before it (DESIGN 8.2 v1.954). A line whose bytes
-    are not UTF-8 raises ``ValueError`` naming its first bad byte, and a file that starts with 0x1f 0x8b is named a
-    gzip file, with ``cut`` or not (DESIGN 8.2 v1.960): ``surrogateescape`` reads each bad byte as one character."""
-    with Path(path).open(encoding="utf-8", errors="surrogateescape") as handle:
-        for number, line in enumerate(handle, start=1):
-            if not line.isascii():
-                found = _NOT_UTF8.search(line)
-                if found is not None:
-                    if number == 1 and line.startswith("\x1f\udc8b"):
-                        raise ValueError(f"{path}:1: a gzip-compressed file (its first two bytes are 0x1f 0x8b), "
-                                         f"not UTF-8 text: decompress it to read it")
-                    offset = len(line[:found.start()].encode("utf-8"))
-                    raise ValueError(f"{path}:{number}: not UTF-8: byte 0x{ord(found.group()) - 0xDC00:02x} at "
-                                     f"offset {offset} of the line")
+    are not UTF-8 raises ``ValueError`` naming its first bad byte, with ``cut`` or not (DESIGN 8.2 v1.960):
+    ``surrogateescape`` reads each bad byte as one character. A file whose first two bytes are 0x1f 0x8b is read
+    through ``gzip`` by the same rules, and a gzip stream that cannot be read whole raises ``ValueError`` naming the
+    file and the lines read before the error (DESIGN 8.2 v1.966): one ``peek`` reads those bytes, nothing consumed."""
+    with Path(path).open("rb") as raw:
+        packed = raw.peek(2)[:2] == _GZIP_START
+        with io.TextIOWrapper(gzip.GzipFile(fileobj=raw) if packed else raw, encoding="utf-8",
+                              errors="surrogateescape") as handle:
+            yield from _numbered_lines(path, handle, packed, cut)
+
+
+def _numbered_lines(path: PathLike, handle, packed: bool, cut: Optional[List[str]]):
+    """``_numbered_objects``' rules on the lines of ``handle``, the text of the file at ``path``; ``packed`` when that
+    text is read through ``gzip`` (DESIGN 8.2 v1.966)."""
+    lines, number = iter(handle), 0
+    while True:
+        try:
+            line = next(lines)
+        except StopIteration:
+            return
+        except _GZIP_ERRORS as exc:
+            if not packed:
+                raise
+            raise ValueError(f"{path}: a gzip-compressed file that cannot be read after line {number}: "
+                             f"{exc}") from None
+        number += 1
+        if not line.isascii():
+            found = _NOT_UTF8.search(line)
+            if found is not None:
+                offset = len(line[:found.start()].encode("utf-8"))
+                raise ValueError(f"{path}:{number}: not UTF-8: byte 0x{ord(found.group()) - 0xDC00:02x} at "
+                                 f"offset {offset} of the line")
+        if not line.strip():
+            continue
+        text = line[:-1] if line.endswith("\n") else line
+        marked = cut is not None and text.endswith(_MARK)  # DESIGN 8.2 v1.954
+        if marked:
+            line = text[:-1]
             if not line.strip():
                 continue
-            text = line[:-1] if line.endswith("\n") else line
-            marked = cut is not None and text.endswith(_MARK)  # DESIGN 8.2 v1.954
+        try:
+            value = json.loads(line)
+        except ValueError as exc:
             if marked:
-                line = text[:-1]
-                if not line.strip():
-                    continue
-            try:
-                value = json.loads(line)
-            except ValueError as exc:
-                if marked:
-                    cut.append(f"{path}:{number}: left out a cut line a later write ended with the mark, read as a "
-                               f"write a crash cut: {exc}")
-                    continue
-                if cut is not None and not line.endswith("\n"):
-                    cut.append(f"{path}:{number}: left out a last line with no line end that is no JSON, read as "
-                               f"a write in progress: {exc}")
-                    continue
-                raise ValueError(f"{path}:{number}: invalid JSON: {exc}") from None
-            if not isinstance(value, dict):
-                raise ValueError(f"{path}:{number}: expected a JSON object, "
-                                 f"got {type(value).__name__}")
-            yield number, value
+                cut.append(f"{path}:{number}: left out a cut line a later write ended with the mark, read as a "
+                           f"write a crash cut: {exc}")
+                continue
+            if cut is not None and not line.endswith("\n"):
+                cut.append(f"{path}:{number}: left out a last line with no line end that is no JSON, read as "
+                           f"a write in progress: {exc}")
+                continue
+            raise ValueError(f"{path}:{number}: invalid JSON: {exc}") from None
+        if not isinstance(value, dict):
+            raise ValueError(f"{path}:{number}: expected a JSON object, "
+                             f"got {type(value).__name__}")
+        yield number, value
 
 
 def load_audits(path: PathLike) -> Dict[str, bool]:
