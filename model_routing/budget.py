@@ -16,6 +16,7 @@ from pathlib import Path
 from typing import Deque, Dict, List, Optional, Sequence, Tuple, Union
 
 from .registry import Registry
+from .tasks import _json_text
 
 BUDGET_MODES = ("warn", "refuse", "downgrade")
 BUDGET_WINDOWS = ("total", "day", "month")
@@ -332,7 +333,7 @@ def billing_bound(model) -> Optional[float]:
 
 def load_budgets(path: Union[str, Path]) -> Tuple[Budget, ...]:
     """Read ``{"budgets": [{field: value, ...}, ...]}`` into budgets (DESIGN 4.6 v1.595 and v1.597)."""
-    data = json.loads(Path(path).read_text(encoding="utf-8"))
+    data = json.loads(_json_text(path))
     if not isinstance(data, dict) or not isinstance(data.get("budgets"), list):
         raise ValueError(f"{path}: expected an object with a 'budgets' list")
     budgets = []

@@ -14,7 +14,7 @@ from typing import Dict, Iterable, List, Optional, Sequence, Tuple, Union
 
 from .procedures import is_procedure_id
 from .registry import Registry
-from .tasks import Workflow, is_slice_name, parse_cascade_id
+from .tasks import Workflow, _json_text, is_slice_name, parse_cascade_id
 
 PathLike = Union[str, Path]
 
@@ -628,7 +628,7 @@ class Stats:
         and a pair's ``root_input_tokens``, ``root_output_tokens``, ``leaf_input_tokens``,
         ``leaf_output_tokens`` and ``side_trials``, all five integers or none (DESIGN 4.3 v1.671).
         """
-        raw = json.loads(Path(path).read_text(encoding="utf-8"))
+        raw = json.loads(_json_text(path))
         if not isinstance(raw, dict) or not isinstance(raw.get("stats"), list):
             raise ValueError(f"{path}: expected an object with a 'stats' list")
         stats = cls()

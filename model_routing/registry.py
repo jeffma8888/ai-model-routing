@@ -10,6 +10,8 @@ from datetime import date, datetime
 from pathlib import Path
 from typing import Dict, Iterable, Mapping, Optional, Tuple, Union
 
+from .tasks import _json_text
+
 PathLike = Union[str, Path]
 _ISO_DAY = re.compile(r"[0-9]{4}-[0-9]{2}-[0-9]{2}")
 _VARIANT_NAME = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]*")
@@ -677,7 +679,7 @@ class Registry:
         Extra keys of a row are ignored, but for an hourly key on a list row (DESIGN 4.1 v1.581).
         A fine-tune row may leave out its family, taking its base row's (4.1 v1.582).
         """
-        raw = json.loads(Path(path).read_text(encoding="utf-8"))
+        raw = json.loads(_json_text(path))
         if not isinstance(raw, dict) or not isinstance(raw.get("models"), list):
             raise ValueError(f"{path}: expected an object with a 'models' list")
         file_day = _file_day(raw.get("as_of"))  # DESIGN 4.1 v1.716: never an error

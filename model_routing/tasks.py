@@ -274,7 +274,7 @@ def _load_cascades(path: PathLike, value) -> Tuple[Cascade, ...]:
 
 def load_tasks(path: PathLike) -> Dict[str, Task]:
     """Load ``{"tasks": [...]}`` from JSON into a dict keyed by task name."""
-    raw = json.loads(Path(path).read_text(encoding="utf-8"))
+    raw = json.loads(_json_text(path))
     if not isinstance(raw, dict) or not isinstance(raw.get("tasks"), list):
         raise ValueError(f"{path}: expected an object with a 'tasks' list")
     tasks: Dict[str, Task] = {}
@@ -384,7 +384,8 @@ _WORKFLOW_REQUIRED = ("id", "steps", "bar")
 def _json_text(path: PathLike) -> str:
     r"""The text of the JSON file at ``path``: its bytes decoded as UTF-8, ``\r\n`` and ``\r`` read as ``\n``
     as ``read_text`` reads them. A byte that is no UTF-8 raises ``ValueError`` naming the file, the first byte the
-    decoder cannot read and its offset in the file, counted from 0 (DESIGN 4.8 v1.974)."""
+    decoder cannot read and its offset in the file, counted from 0 (DESIGN 4.8 v1.974). From v1.975 the package's
+    other readers of a whole JSON file parse its text too (DESIGN 4.8 v1.975)."""
     data = Path(path).read_bytes()
     try:
         text = data.decode("utf-8")

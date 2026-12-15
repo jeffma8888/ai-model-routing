@@ -26,7 +26,7 @@ from .registry import Registry
 from .router import BATCH, FLAVORS, NoModelClearsBar, Policy, Router
 from .stats import (Stats, _planned_successes, calibrate_from_results, consensus_labels, item_outcomes,
                     items_needed, wilson_lower_bound, workflow_candidates)
-from .tasks import is_slice_name, load_tasks, load_workflows
+from .tasks import _json_text, is_slice_name, load_tasks, load_workflows
 
 EXIT_OK = 0
 EXIT_BAD_INPUT = 2
@@ -535,7 +535,7 @@ def _load_policy(path: Optional[str]) -> Optional[Policy]:
     else the file's JSON object of `Policy` keys as a `Policy`; a ValueError naming the file otherwise."""
     if path is None:
         return None
-    data = json.loads(Path(path).read_text(encoding="utf-8"))
+    data = json.loads(_json_text(path))
     if not isinstance(data, dict):
         got = _JSON_TYPES.get(type(data), type(data).__name__)  # review iter-477 nit 4
         raise ValueError(f"{path}: expected a JSON object of policy keys, got {got}")
