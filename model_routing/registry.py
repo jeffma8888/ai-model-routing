@@ -300,6 +300,18 @@ class Model:
     batch_price_cache_write: Optional[float] = None
 
     def __post_init__(self):
+        for name in ("price_in", "price_out"):  # DESIGN 4.1 v1.976: as a price tier's, so nan, -1, inf and True raise
+            value = getattr(self, name)
+            try:
+                finite = _is_price(value)
+            except OverflowError:  # an int too large for a float
+                finite = False
+            if not finite:
+                raise ValueError(f"{name} must be a finite number >= 0, got {value!r}")
+            object.__setattr__(self, name, float(value))
+        window = self.context_window  # DESIGN 4.1 v1.976: as is, so 2.5, "1000" and True raise
+        if not isinstance(window, int) or isinstance(window, bool) or window < 1:
+            raise ValueError(f"context_window must be an int >= 1, got {window!r}")
         if not isinstance(self.pricing_basis, str) or self.pricing_basis not in _PRICING_BASES:
             raise ValueError(f"pricing_basis must be 'list' or 'self_hosted', got {self.pricing_basis!r}")
         if self.pricing_basis == "self_hosted" and self.price_tiers:  # DESIGN 4.1 v1.581
@@ -551,7 +563,8 @@ def _load_regions(value) -> Tuple[str, ...]:
 
 
 def _load_prices(row) -> Tuple[str, float, float]:
-    """A models.json row's basis and prices: list prices, or ones derived from its hour (DESIGN 4.1 v1.581)."""
+    """A models.json row's basis and prices: list prices as the row holds them, which ``Model`` checks (DESIGN 4.1
+    v1.976), or ones derived from its hour (4.1 v1.581)."""
     basis = row.get("pricing_basis")
     basis = "list" if basis is None else basis
     if not isinstance(basis, str) or basis not in _PRICING_BASES:
@@ -561,7 +574,7 @@ def _load_prices(row) -> Tuple[str, float, float]:
         if named:
             raise ValueError(f"{', '.join(named)} needs pricing_basis 'self_hosted'; a list row "
                              "states price_in and price_out")
-        return basis, float(row["price_in"]), float(row["price_out"])
+        return basis, row["price_in"], row["price_out"]  # DESIGN 4.1 v1.976: as is, so "4" and true raise
     if any(key in row for key in ("price_in", "price_out", "price_tiers")):
         raise ValueError("a self_hosted row's prices are derived from its hour, so it takes no "
                          "price_in, price_out or price_tiers")
@@ -698,7 +711,7 @@ class Registry:
                     family=_load_family(row, rows_by_id),
                     price_in=price_in,
                     price_out=price_out,
-                    context_window=int(row["context_window"]),
+                    context_window=row["context_window"],  # DESIGN 4.1 v1.976: as is, so 2.5 and "1000" raise
                     aliases=dict(row.get("aliases") or {}),
                     price_valid_until=row.get("price_valid_until"),
                     price_tiers=_load_tiers(row.get("price_tiers")),
