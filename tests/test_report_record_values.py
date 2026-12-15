@@ -8,21 +8,30 @@ counts), or a finite number that is not a `bool`, at least 0 (the other three), 
 naming the record's place in `records`, its `call_id`, the key and the value; `opportunities` names the place in the
 records it is given. Committed ahead of the code (v1.934 red commit): every test below that passes a refused value
 or reads a docstring fails on v1.933.
+
+From row REC15 (SCOUT iter 880, tests only, no version) the executor's records test also reads a two-step
+`.call_workflow` run and a `.call` whose whole-call deadline cut its fallbacks, each read back from its log file, so
+`report`, `opportunities` and (tests/test_budget_report_record_values.py) `budget_report` also read a workflow step's
+attempt records, a cut call's last attempt record, whose `final` is false, and its deadline record.
 """
 
 import contextlib
 import io
+import itertools
 import json
 import math
 from pathlib import Path
 
 import pytest
 
-from model_routing import opportunities, report
+from model_routing import AllModelsFailed, Executor, FakeProvider, Monitor, load_records, opportunities, report
 from model_routing.cli import main
-from test_record_keys import scenarios
+from test_executor_deadline import _slow
+from test_executor_health import Clock
+from test_record_keys import MESSAGES as CALL_MESSAGES, TS as RECORD_TS, Run, ok, outage, problems, router, scenarios
 from test_report_sides import pair_log
 from test_report_sides_handoff import handoff_log
+from test_workflow_rate_limits import MESSAGES as STEP_MESSAGES, PICK, SCRIPT, WF, _router as workflow_router
 
 ROOT = Path(__file__).resolve().parents[1]
 DESIGN = ROOT / "DESIGN.md"
@@ -190,17 +199,43 @@ def test_opportunities_checks_before_it_reads_a_ts_and_never_checks_a_shadow_rec
 
 # --- the records the executor writes ------------------------------------------------------------------------------
 
+def workflow_log(tmp):
+    """Row REC15: a two-step `.call_workflow` run (DESIGN 7 v1.732), extract answered on f/small and check on f/large,
+    each step's attempt record carrying `basis` "workflow" and the run's tags, read back from its log file."""
+    r = Run(tmp / "workflow.jsonl", workflow_router(), dict(SCRIPT))
+    run = r.ex.call_workflow(r.ex.router.select_workflow(WF, "cost_effective"), STEP_MESSAGES)
+    assert run.routes == PICK and run.error is None
+    return r.records
+
+
+def deadline_log(tmp):
+    """Row REC15: a `.call` whose whole-call deadline (DESIGN 7 v1.876) ends before its fallbacks run: x/small fails
+    at 5 s, past the 3 s deadline, so neither x/mid nor x/big starts, and the call writes x/small's attempt record,
+    `final` false, then its deadline record (8.1 v1.878), read back from its log file."""
+    clock, ids, path = Clock(), itertools.count(), tmp / "deadline.jsonl"
+    ex = Executor(router(), FakeProvider({"x/small": _slow(clock, 5.0, outage), "x/mid": ok, "x/big": ok}),
+                  monitor=Monitor(path), clock=clock, now=lambda: RECORD_TS, id_factory=lambda: f"call-{next(ids)}")
+    with pytest.raises(AllModelsFailed) as raised:
+        ex.call("t", CALL_MESSAGES, deadline_s=3.0)
+    assert raised.value.deadline_cut == ("x/mid", "x/big")
+    return load_records(path)
+
+
 @pytest.fixture(scope="module")
 def written(tmp_path_factory):
-    out = scenarios(tmp_path_factory.mktemp("record-values"))
+    tmp = tmp_path_factory.mktemp("record-values")
+    out = scenarios(tmp)
     out["pair log"] = pair_log()[0]
     out["hand-off with a harness"] = handoff_log()
+    out["workflow run"] = workflow_log(tmp)   # row REC15
+    out["deadline cut"] = deadline_log(tmp)   # row REC15
     return out
 
 
 def test_the_executor_s_records_all_pass(written):
+    # "workflow run" and "deadline cut" from row REC15 (SCOUT iter 880)
     assert {"plain", "fallback", "cascade", "procedure", "procedure that raised", "pair", "delegated", "shadowed",
-            "warn budget", "pair log", "hand-off with a harness"} <= set(written)
+            "warn budget", "pair log", "hand-off with a harness", "workflow run", "deadline cut"} <= set(written)
     checked = 0
     for name, records in written.items():
         attempts = [rec for rec in records if not any(
@@ -217,6 +252,24 @@ def test_the_executor_s_records_all_pass(written):
                         type(value) in (int, float) and math.isfinite(value)), (name, key, value)
                 checked += 1
     assert checked >= 5 * 40
+
+
+def test_the_workflow_run_and_the_deadline_cut_hold_the_records_they_are_read_for(written):
+    # row REC15: each kind is in the round trip above only while its log holds the records it was added for
+    run = written["workflow run"]
+    assert [(r["call_id"], r["task"], r["model"], r["basis"], r["final"], r["outcome"]) for r in run] == [
+        ("call-1", "extract", "f/small", "workflow", True, "ok"),
+        ("call-2", "check", "f/large", "workflow", True, "ok")]
+    assert all(r["tags"] == {"workflow": "intake", "workflow_run": "call-0"} for r in run)
+    cut = written["deadline cut"]
+    assert [(r["call_id"], r.get("model"), r.get("outcome") or r.get("deadline_event"), r.get("final"))
+            for r in cut] == [("call-0", "x/small", "error", False), ("call-0", None, "cut", None)]
+    assert (cut[1]["deadline_s"], cut[1]["elapsed_s"], cut[1]["deadline_cut"]) == (3.0, 5.0, ["x/mid", "x/big"])
+    # each attempt record of both holds 8.1's keys in its order with its types (tests/test_record_keys.py)
+    assert [problems(r) for r in run + cut[:1]] == [[], [], []]
+    # the cut call wrote no final record, so `report` counts its attempt and no call
+    [row] = report(cut)
+    assert (row["group"], row["attempts"], row["errors"], row["calls"]) == ("x/small", 1, 1, 0)
 
 
 # --- the CLI ------------------------------------------------------------------------------------------------------

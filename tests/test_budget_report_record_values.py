@@ -10,6 +10,9 @@ its own reading, and from v1.938 reads an `int` too large for a float as no fini
 `budget_report`, passes such an integer to `audited_results` or reads a docstring fails on v1.937, and so do
 `test_the_finite_number_test_raises_nothing` with each of v1.935's three integers too large for a float and
 `test_report_s_check_catches_no_overflow_of_its_own` (named from v1.941, row REC10, review iter-877 nit 5).
+
+From row REC15 (SCOUT iter 880, tests only, no version) the executor's records test also reads
+tests/test_report_record_values.py's two-step `.call_workflow` run and `.call` cut by its whole-call deadline.
 """
 
 import inspect
@@ -22,7 +25,7 @@ from model_routing import Budget, audited_results, budget_report, opportunities,
 from model_routing import monitor
 from test_audited_cascades import CHEAP, P, call_of, closing
 from test_record_keys import scenarios
-from test_report_record_values import BUDGET, REFUSED, TS, attempt, message
+from test_report_record_values import BUDGET, REFUSED, TS, attempt, deadline_log, message, workflow_log
 
 ROOT = Path(__file__).resolve().parents[1]
 DESIGN = ROOT / "DESIGN.md"
@@ -132,11 +135,17 @@ def test_the_rows_of_absent_and_valid_costs_by_hand():
 
 @pytest.fixture(scope="module")
 def written(tmp_path_factory):
-    return scenarios(tmp_path_factory.mktemp("budget-values"))
+    tmp = tmp_path_factory.mktemp("budget-values")
+    out = scenarios(tmp)
+    out["workflow run"] = workflow_log(tmp)   # row REC15
+    out["deadline cut"] = deadline_log(tmp)   # row REC15
+    return out
 
 
 def test_the_executor_s_records_all_pass(written):
-    assert {"plain", "fallback", "cascade", "procedure", "pair", "delegated", "shadowed", "warn budget"} <= set(written)
+    # "workflow run" and "deadline cut" from row REC15 (SCOUT iter 880)
+    assert {"plain", "fallback", "cascade", "procedure", "pair", "delegated", "shadowed", "warn budget",
+            "workflow run", "deadline cut"} <= set(written)
     for name, records in written.items():
         rows = budget_report(records, [TOTAL, DAY, MONTH])
         assert rows and all(math.isfinite(r["spent_usd"]) and r["spent_usd"] >= 0 for r in rows), name
