@@ -28,7 +28,7 @@ NO_DASH = ("\u2013", "\u2014")
 MARK = "(restated at v1.975, row LOG6o)"
 NAMES = ("load_tasks", "Registry.load", "Priors.load", "Stats.load", "load_budgets", "_load_policy")
 READ = {"load_tasks": load_tasks, "Registry.load": Registry.load, "Priors.load": Priors.load,
-        "Stats.load": Stats.load, "load_budgets": load_budgets, "_load_policy": lambda path: _load_policy(path)}
+        "Stats.load": Stats.load, "load_budgets": load_budgets, "_load_policy": _load_policy}
 PAD = b'{"note": "' + b"a" * 20000
 
 
@@ -96,13 +96,28 @@ def test_a_file_that_is_no_json_still_raises_the_decoders_error_naming_no_file(t
 NOTE = "caf\u00e9 \u2192 \u6d4b"
 
 
+def bundled(name):
+    return json.loads((DATA_DIR / name).read_text(encoding="utf-8"))
+
+
 def plain(name):
-    """A file each reader takes, as a JSON object, and the view of what it reads that two reads compare by."""
-    bundled = {"load_tasks": "example_tasks.json", "Registry.load": "models.json", "Priors.load": "priors.json"}
-    if name in bundled:
-        obj = {**json.loads((DATA_DIR / bundled[name]).read_text(encoding="utf-8")), "note": NOTE}
+    """A file each reader takes, as a JSON object, and the view of what it reads that two reads compare by.
+
+    `NOTE` sits in a field the reader keeps, so a wrong decoding shows in the view: the first task's name, the
+    first model row's alias, a priors category's name, a stats row's task, a budget's name and the policy's name
+    (review iter-918 should-fix 1: in a top-level key four of the six ignore, a latin-1 decode passed for those four).
+    """
+    if name == "load_tasks":
+        obj = bundled("example_tasks.json")
+        obj["tasks"] = [{**obj["tasks"][0], "name": NOTE}] + obj["tasks"][1:]
+    elif name == "Registry.load":
+        obj = bundled("models.json")
+        obj["models"] = [{**obj["models"][0], "aliases": {"gateway": NOTE}}] + obj["models"][1:]
+    elif name == "Priors.load":
+        obj = bundled("priors.json")
+        obj["categories"] = {**obj["categories"], NOTE: obj["categories"]["code"]}
     elif name == "Stats.load":
-        obj = {"stats": [{"task": "t", "model": "a/m", "successes": 3, "trials": 4}], "note": NOTE}
+        obj = {"stats": [{"task": NOTE, "model": "a/m", "successes": 3, "trials": 4}]}
     elif name == "load_budgets":
         obj = {"budgets": [{"name": NOTE, "limit_usd": 1.0, "mode": "warn"}]}
     else:
@@ -121,7 +136,9 @@ def test_a_utf_8_file_reads_as_its_plain_twin(tmp_path, name, end):
     twin = tmp_path / "twin.json"
     twin.write_text(json.dumps(obj), encoding="utf-8")
     assert not path.read_bytes().isascii() and twin.read_bytes().isascii()
-    assert view(READ[name](path)) == view(READ[name](twin))
+    read = view(READ[name](path))
+    assert NOTE in repr(read)  # the text is in what the reader keeps, decoded
+    assert read == view(READ[name](twin))
 
 
 @pytest.mark.parametrize("name", NAMES)

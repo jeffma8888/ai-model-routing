@@ -338,7 +338,7 @@ def test_the_changelog_holds_v1_970_and_its_clause_has_left_the_status_line():
     assert sum(x.startswith("- v1.970 ") for x in changelog) == 1
     assert LINE.isascii() and not any(x in LINE for x in NO_DASH) and len(LINE.encode("utf-8")) <= 600
     status = DESIGN.read_text(encoding="utf-8").split("\n")[2]
-    assert status.startswith("Status: v1.975, 2026-12-15 (v1.975, ")  # from v1.971 (row LOG6d)
+    assert status.startswith("Status: v1.975, 2026-12-15 (v1.975, ")  # the newest version leads (each version moves this pin)
     assert CLAUSE not in status and "; v1.970, " not in status and "(row LOG6b)" not in status  # from v1.975
     assert "; v1.965, " not in status and "(row LOG5i)" not in status  # v1.970's clause pushed v1.965's off
     assert status.endswith(" (row LOG6d); earlier versions are in CHANGELOG.md)")
