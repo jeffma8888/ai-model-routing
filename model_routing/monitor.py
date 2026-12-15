@@ -240,6 +240,7 @@ _MARK = "\x18"  # DESIGN 8.2 v1.954: U+0018 (CANCEL), which ``json.dumps`` write
 _NOT_UTF8 = re.compile("[\udc80-\udcff]")  # DESIGN 8.2 v1.960: a byte ``surrogateescape`` read as no UTF-8
 _GZIP_START = b"\x1f\x8b"  # DESIGN 8.2 v1.966: the first two bytes of a gzip file
 _GZIP_ERRORS = (EOFError, gzip.BadGzipFile, zlib.error)  # DESIGN 8.2 v1.966: a gzip stream not readable whole
+_BOM = "\ufeff"  # DESIGN 8.2 v1.981: the UTF-8 byte order mark, 0xef 0xbb 0xbf decoded, read past at a text's start
 
 
 def _file_ends(path: Path) -> Tuple[bool, bool]:
@@ -265,7 +266,9 @@ def load_records(path: PathLike) -> List[dict]:
     A line that is not valid JSON, or not a JSON object, or, from v1.960, whose bytes are not
     UTF-8 (DESIGN 8.2), raises ``ValueError`` naming ``<path>:<line number>``. From v1.966 a file
     whose first two bytes are 0x1f 0x8b is read as gzip-compressed text by the same rules, and one
-    whose gzip stream cannot be read whole raises ``ValueError`` naming the file (DESIGN 8.2).
+    whose gzip stream cannot be read whole raises ``ValueError`` naming the file (DESIGN 8.2). From v1.981 a
+    UTF-8 byte order mark at the start of the file's text, plain or gzip-compressed, is read past, every line
+    keeping its number, and one at the start of a later line is refused naming that line (DESIGN 8.2).
     """
     return [value for _, value in _numbered_objects(path)]
 
@@ -303,6 +306,11 @@ def load_logs(paths: Sequence[PathLike]) -> List[dict]:
     text, and one whose gzip stream cannot be read whole raises ``ValueError``, ``<path>: a gzip-compressed file that
     cannot be read after line <n>: <the error>``, ``<n>`` the lines read before the error. A ``Monitor`` never writes
     gzip.
+
+    From v1.981 (DESIGN 8.2, row LOG8) a UTF-8 byte order mark at the start of a file's text, plain or
+    gzip-compressed, is read past before any check of line 1, as RFC 8259 section 8.1 lets a JSON parser do, so
+    each file of a rotation may start with one; a mark at the start of a later line, as ``cat`` of two such files
+    gives, is refused or left out naming its line by the rules above. A ``Monitor`` writes no mark.
     """
     cut: List[str] = []
     records = [value for _, value in _placed_logs(paths, cut)]
@@ -345,7 +353,10 @@ def _numbered_objects(path: PathLike, cut: Optional[List[str]] = None):
     are not UTF-8 raises ``ValueError`` naming its first bad byte, with ``cut`` or not (DESIGN 8.2 v1.960):
     ``surrogateescape`` reads each bad byte as one character. A file whose first two bytes are 0x1f 0x8b is read
     through ``gzip`` by the same rules, and a gzip stream that cannot be read whole raises ``ValueError`` naming the
-    file and the lines read before the error (DESIGN 8.2 v1.966): one ``peek`` reads those bytes, nothing consumed."""
+    file and the lines read before the error (DESIGN 8.2 v1.966): one ``peek`` reads those bytes, nothing consumed.
+    The text is decoded as ``utf-8``, which keeps a byte order mark, and ``_numbered_lines`` drops one from the start
+    of line 1 (DESIGN 8.2 v1.981): ``utf-8-sig`` would drop it too, but drops a mark cut at the end of a file with
+    no error, where the check of a byte that is not UTF-8 names it."""
     with Path(path).open("rb") as raw:
         packed = raw.peek(2)[:2] == _GZIP_START
         with io.TextIOWrapper(gzip.GzipFile(fileobj=raw) if packed else raw, encoding="utf-8",
@@ -368,6 +379,8 @@ def _numbered_lines(path: PathLike, handle, packed: bool, cut: Optional[List[str
             raise ValueError(f"{path}: a gzip-compressed file that cannot be read after line {number}: "
                              f"{exc}") from None
         number += 1
+        if number == 1 and line.startswith(_BOM):  # DESIGN 8.2 v1.981: RFC 8259 section 8.1 lets a parser pass it
+            line = line[len(_BOM):]
         if not line.isascii():
             found = _NOT_UTF8.search(line)
             if found is not None:
@@ -405,7 +418,8 @@ def load_audits(path: PathLike) -> Dict[str, bool]:
 
     Each non-blank line is an object with ``call_id`` (a non-empty string) and ``correct`` (a JSON
     boolean); other keys are ignored. A bad line, or a ``call_id`` an earlier line gave, raises
-    ``ValueError`` naming ``<path>:<line number>``.
+    ``ValueError`` naming ``<path>:<line number>``. From v1.981 a UTF-8 byte order mark at the start of the
+    file's text is read past, as ``load_records`` reads it (DESIGN 8.2).
     """
     audits: Dict[str, bool] = {}
     for number, value in _numbered_objects(path):

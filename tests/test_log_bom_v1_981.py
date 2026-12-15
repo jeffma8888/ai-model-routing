@@ -175,7 +175,7 @@ def test_load_outcomes_reads_a_marked_matrix_as_its_plain_twin(tmp_path):
 # --- line 1 after the mark ------------------------------------------------------------------------------------------
 
 def test_every_line_keeps_its_number_after_the_mark(tmp_path):
-    data = BOM + text(RECORDS[:2]) + b'{"call_id": \n' + text(RECORDS[2:])
+    data = BOM + text(RECORDS[:2]) + b'{"call_id": ]\n' + text(RECORDS[2:])
     path = write(tmp_path / "calls.jsonl", data)
     want = f"{path}:3: invalid JSON: Expecting value: line 1 column 13 (char 12)"
     assert raised(load_records, path) == raised(logs, path) == want
@@ -293,6 +293,16 @@ def test_a_monitor_appends_to_a_marked_file_and_its_records_read_back(tmp_path, 
     assert quiet(load_records, path) == quiet(logs, path) == RECORDS
 
 
+def test_a_monitor_on_a_file_of_the_mark_alone_writes_the_cut_mark_first(tmp_path):
+    path = write(tmp_path / "calls.jsonl", BOM)
+    monitor = Monitor(path)
+    monitor.record(RECORDS[0])
+    assert monitor.write_errors == 0
+    assert path.read_bytes() == BOM + b"\x18\n" + text(RECORDS[:1])  # v1.954: its last byte, 0xbf, is no line end
+    assert quiet(logs, path) == RECORDS[:1]
+    assert raised(load_records, path) == f"{path}:1: invalid JSON: Expecting value: line 1 column 1 (char 0)"
+
+
 def test_a_monitor_writes_no_mark(tmp_path):
     path = tmp_path / "calls.jsonl"
     monitor = Monitor(path)
@@ -319,7 +329,9 @@ def test_numbered_lines_drops_the_mark_from_line_1_before_the_utf8_check():
     assert body.index("number += 1") < body.index(drop) < body.index("if not line.isascii():")
     assert ast.unparse(found["_numbered_objects"]).count('encoding="utf-8"') + ast.unparse(
         found["_numbered_objects"]).count("encoding='utf-8'") == 1
-    assert "utf-8-sig" not in MONITOR.read_text(encoding="utf-8").replace("(decode using utf-8-sig)", "")
+    codecs = [k.value.value for node in ast.walk(tree) if isinstance(node, ast.Call) for k in node.keywords
+              if k.arg == "encoding" and isinstance(k.value, ast.Constant)]
+    assert "utf-8-sig" not in codecs and "utf_8_sig" not in codecs  # its decoder drops a cut mark with no error
     for name in ("load_records", "load_logs", "load_audits", "_numbered_objects"):
         doc = ast.get_docstring(found[name])
         assert doc.count("v1.981") == 1 and "byte order mark" in doc, name
@@ -360,6 +372,7 @@ def test_design_8_2_ends_with_v1_981():
                  "none is left out", "row JSON2", "is refused naming that line",
                  "a second mark right after the first is refused so at line 1",
                  "a `Monitor` writes no mark", "0xef 0xbb, which are no gzip start",
+                 "`record` writes v1.954's mark and a line end first, as on any cut file",
                  "the mark included, so a results file with the mark and its plain twin give two hashes",
                  "`<path>:1: not UTF-8: byte 0xef at offset 0 of the line`", "keeps its bytes", "(93 names)",
                  "give them to `load_logs` or `report` as two files", "(row LOG9)",
