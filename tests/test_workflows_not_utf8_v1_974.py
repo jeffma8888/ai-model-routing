@@ -11,6 +11,10 @@ From v1.975 (row LOG6o, 4.8 v1.974's stated limits) v1.975's bullet follows v1.9
 Stated limits gains a sentence marked restated at v1.975, so the spec test that read v1.974's as 4.8's last
 reads it before v1.975's and counts the row LOG6o its mark adds; v1.975's CHANGELOG line follows v1.974's, its
 Status clause leading, so the test that read v1.974's as last and leading says it comes second.
+
+From v1.977 (row LOG6q) `load_workflows` parses by `_json_value`, whose error on a file that is no JSON is a
+`json.JSONDecodeError`, that subclass of `ValueError`, its message v1.973's, so the no-JSON test catches that
+type and the code test reads the parse in `_json_value`.
 """
 
 import ast
@@ -82,7 +86,9 @@ def test_a_file_that_is_no_json_gives_v1_973_s_message(tmp_path, data):
     path = tmp_path / "workflows.json"
     path.write_bytes(data)
     expected = v1_973_message(path)
-    assert refused(path) == expected
+    with pytest.raises(json.JSONDecodeError) as caught:  # from v1.977 (row LOG6q), a ValueError as before
+        load_workflows(path)
+    assert type(caught.value) is json.JSONDecodeError and str(caught.value) == expected
     assert expected.startswith(f"{path}: not JSON: ")
     if data.startswith(b"\xef\xbb\xbf"):
         assert expected == f"{path}: not JSON: Unexpected UTF-8 BOM (decode using utf-8-sig): line 1 column 1 (char 0)"
@@ -145,7 +151,9 @@ def test_load_workflows_parses_the_text_json_text_returns():
     found = functions()
     load, text = found["load_workflows"], found["_json_text"]
     calls = [ast.unparse(n) for n in ast.walk(load) if isinstance(n, ast.Call)]
-    assert "json.loads(_json_text(path))" in calls
+    assert "_json_value(path)" in calls  # from v1.977 (row LOG6q), which parses json.loads(_json_text(path))
+    assert "json.loads(_json_text(path))" in [ast.unparse(n) for n in ast.walk(found["_json_value"])
+                                              if isinstance(n, ast.Call)]
     assert not any("read_text" in c or "read_bytes" in c for c in calls)
     body = ast.unparse(text)
     for part in ("Path(path).read_bytes()", "data.decode('utf-8')", "except UnicodeDecodeError as exc:",
@@ -242,13 +250,13 @@ def test_the_changelog_holds_v1_974_and_its_clause_comes_second_in_the_status_li
     # named test_the_changelog_ends_with_v1_974_and_the_status_line_leads_with_it until v1.975 (row LOG6o),
     # whose line follows it and whose clause leads
     changelog = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")
-    assert changelog[-3] == LINE
-    assert changelog[-4].startswith("- v1.973 (2026-12-15): ")
+    assert changelog[-4] == LINE
+    assert changelog[-5].startswith("- v1.973 (2026-12-15): ")
     assert sum(x.startswith("- v1.974 ") for x in changelog) == 1
     assert LINE.isascii() and not any(d in LINE for d in NO_DASH) and len(LINE.encode("utf-8")) <= 600
     status = DESIGN.read_text(encoding="utf-8").split("\n")[2]
-    assert status.startswith("Status: v1.976, 2026-12-15 (v1.976, ")  # from v1.975 (row LOG6o)
+    assert status.startswith("Status: v1.977, 2026-12-15 (v1.977, ")  # from v1.975 (row LOG6o)
     assert status.count("(row LOG6o); " + CLAUSE + "; v1.973, spec, code and tests: ") == 1  # from v1.975
     assert "; v1.969, " not in status and "(row LOG6g)" not in status  # v1.974's clause pushed v1.969's off
-    assert status.endswith(" (row LOG6e); earlier versions are in CHANGELOG.md)")
+    assert status.endswith(" (row LOG6j); earlier versions are in CHANGELOG.md)")
     assert status.count("; v1.") == 4 and status.isascii()

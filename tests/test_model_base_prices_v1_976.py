@@ -6,6 +6,9 @@ price and routed on, while a price tier's, the cache and the batch prices refuse
 a NaN or negative price changed the `cost_effective` pick with exit 0. From v1.976 `Model` refuses a price that is no
 finite int or float `>= 0` and a window that is no int `>= 1`, in a price tier's words, and `Registry.load` passes
 the row's values as they are, so the file and the row are named.
+
+From v1.977 (row LOG6q) v1.977's CHANGELOG line follows v1.976's, its Status clause leading, so the test that read
+v1.976's as last and leading says it comes second.
 """
 
 import inspect
@@ -293,14 +296,17 @@ CLAUSE = (
     "where v1.975 took it and a NaN or negative price could change a `cost_effective` pick, exit 0 (row PRICE3)")
 
 
-def test_the_changelog_ends_with_v1_976_and_the_status_line_leads_with_it():
+def test_the_changelog_holds_v1_976_and_its_clause_comes_second_in_the_status_line():
+    # named test_the_changelog_ends_with_v1_976_and_the_status_line_leads_with_it until v1.977 (row LOG6q),
+    # whose line follows it and whose clause leads
     changelog = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")
-    assert changelog[-1] == LINE
-    assert changelog[-2].startswith("- v1.975 (2026-12-15): ")
+    assert changelog[-2] == LINE
+    assert changelog[-3].startswith("- v1.975 (2026-12-15): ")
     assert sum(x.startswith("- v1.976 ") for x in changelog) == 1
     assert LINE.isascii() and not any(d in LINE for d in NO_DASH) and len(LINE.encode("utf-8")) <= 600
     status = DESIGN.read_text(encoding="utf-8").split("\n")[2]
-    assert status.startswith("Status: v1.976, 2026-12-15 (" + CLAUSE + "; v1.975, spec, code and tests: ")
+    assert status.startswith("Status: v1.977, 2026-12-15 (v1.977, ")  # the newest version leads (each version moves this pin)
+    assert status.count("(row LOG6q); " + CLAUSE + "; v1.975, spec, code and tests: ") == 1  # from v1.977
     assert "; v1.971, " not in status and "(row LOG6d)" not in status  # v1.976's clause pushed v1.971's off
-    assert status.endswith(" (row LOG6e); earlier versions are in CHANGELOG.md)")
+    assert status.endswith(" (row LOG6j); earlier versions are in CHANGELOG.md)")
     assert status.count("; v1.") == 4 and status.isascii() and len(status.encode("utf-8")) <= 6000
