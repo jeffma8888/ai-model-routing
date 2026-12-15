@@ -6,6 +6,9 @@ bytes are 0x1f 0x8b by v1.960's gzip-compressed message, so a rotation that comp
 plain file's rules (its line numbers counted in its text; the bad-byte, cut-line, mark and two-file checks), and a
 gzip file that cannot be read whole raises `ValueError` naming the file and the lines read before the error.
 Committed ahead of the code (v1.966 red commit).
+
+From v1.967 (row LOG6a) v1.967's item follows v1.966's in 8.2 and its CHANGELOG line follows v1.966's, its Status
+clause leading, so the tests that read v1.966's as last or leading say they come before those.
 """
 
 import ast
@@ -282,7 +285,8 @@ def section_82():
     return design[start:design.index("\n### 8.3 ", start)]
 
 
-def test_design_8_2_ends_with_v1_966():
+def test_design_8_2_states_v1_966():
+    # named test_design_8_2_ends_with_v1_966 until v1.967 (row LOG6a), whose item follows it
     lines = section_82().split("\n")
     head = [i for i, line in enumerate(lines) if line.startswith("- v1.966 a gzip-compressed log (row LOG6; ")]
     assert len(head) == 1
@@ -294,7 +298,7 @@ def test_design_8_2_ends_with_v1_966():
     assert subs == ["Read", "Readers", "Errors", "Write", "Unchanged", "Stated limits", "Restated in place", "Code",
                     "Tests (tests/test_monitor_gzip_logs_v1_966.py)"]
     assert lines[head[0] - 1].startswith("  - Tests (tests/test_design_gzip_pair_order_v1_965.py): ")
-    assert lines[head[0] + len(subs) + 1] == ""
+    assert lines[head[0] + len(subs) + 1].startswith("- v1.967 docs and tests (row LOG6a, ")  # from v1.967
     body = "\n".join(lines[head[0]:head[0] + 1 + len(subs)])
     for word in ("logrotate's `compress` option", "as gzip-compressed UTF-8 JSONL",
                  "`<path>: a gzip-compressed file that cannot be read after line <n>: <the error>`",
@@ -336,14 +340,17 @@ CLAUSE = (
     "gzip file that cannot be read whole raises `ValueError` naming the file (row LOG6)")
 
 
-def test_the_changelog_ends_with_v1_966_and_the_status_line_leads_with_it():
+def test_the_changelog_holds_v1_966_and_its_clause_comes_second_in_the_status_line():
+    # named test_the_changelog_ends_with_v1_966_and_the_status_line_leads_with_it until v1.967 (row LOG6a),
+    # whose line follows it and whose clause leads
     changelog = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")
-    assert changelog[-1] == LINE
-    assert changelog[-2].startswith("- v1.965 (2026-12-14): ")
+    assert changelog[-2] == LINE
+    assert changelog[-3].startswith("- v1.965 (2026-12-14): ")
     assert sum(line.startswith("- v1.966 ") for line in changelog) == 1
     assert LINE.isascii() and not any(d in LINE for d in NO_DASH) and len(LINE.encode("utf-8")) <= 600
     status = DESIGN.read_text(encoding="utf-8").split("\n")[2]
-    assert status.startswith("Status: v1.966, 2026-12-14 (" + CLAUSE + "; v1.965, tests: ")
+    assert status.startswith("Status: v1.967, 2026-12-14 (v1.967, ")  # from v1.967 (row LOG6a)
+    assert status.count("(row LOG6a); " + CLAUSE + "; v1.965, tests: ") == 1  # from v1.967
     assert "; v1.961, " not in status and "(row LOG5a)" not in status
-    assert status.endswith(" (row LOG5b); earlier versions are in CHANGELOG.md)")
+    assert status.endswith(" (row LOG5e); earlier versions are in CHANGELOG.md)")
     assert status.count("; v1.") == 4 and status.isascii()

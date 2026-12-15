@@ -97,21 +97,23 @@ def test_design_8_2_states_v1_962():
     assert body.isascii() and not any(d in body for d in NO_DASH) and "``" not in body
 
 
-def test_the_changelog_holds_v1_962_and_its_clause_ends_the_status_line():
+def test_the_changelog_holds_v1_962_and_its_clause_has_left_the_status_line():
     # named test_the_changelog_ends_with_v1_962_and_the_status_line_leads_with_it until v1.963 (row LOG5e),
     # whose line follows it and whose clause leads, and
     # test_the_changelog_holds_v1_962_and_its_clause_comes_second_in_the_status_line until v1.966 (row LOG6),
-    # whose clause pushed v1.961's off, so v1.962's is the line's last
+    # whose clause pushed v1.961's off, so v1.962's was the line's last, and
+    # test_the_changelog_holds_v1_962_and_its_clause_ends_the_status_line until v1.967 (row LOG6a), whose clause
+    # pushed v1.962's off
     changelog = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")
-    assert changelog[-5] == V1_962_LINE
-    assert changelog[-6].startswith("- v1.961 (2026-12-14): ")
+    assert changelog[-6] == V1_962_LINE
+    assert changelog[-7].startswith("- v1.961 (2026-12-14): ")
     assert sum(line.startswith("- v1.962 ") for line in changelog) == 1
     assert V1_962_LINE.isascii() and not any(d in V1_962_LINE for d in NO_DASH)
     assert len(V1_962_LINE.encode("utf-8")) <= 600
     status = DESIGN.read_text(encoding="utf-8").split("\n")[2]
-    assert status.startswith("Status: v1.966, 2026-12-14 (v1.966, ")  # from v1.963 (row LOG5e)
-    assert status.count("(row LOG5e); " + CLAUSE_V1_962 + "; earlier versions are in CHANGELOG.md)") == 1  # from v1.966
+    assert status.startswith("Status: v1.967, 2026-12-14 (v1.967, ")  # from v1.963 (row LOG5e)
+    assert CLAUSE_V1_962 not in status and "; v1.962, " not in status and "(row LOG5b)" not in status  # from v1.967
     assert "; v1.961, " not in status and "(row LOG5a)" not in status  # from v1.966 (row LOG6)
     assert "; v1.957, " not in status and "(row LOG2d)" not in status  # v1.962's clause pushed v1.957's off
-    assert status.endswith(" (row LOG5b); earlier versions are in CHANGELOG.md)")
+    assert status.endswith(" (row LOG5e); earlier versions are in CHANGELOG.md)")
     assert status.count("; v1.") == 4 and status.isascii()

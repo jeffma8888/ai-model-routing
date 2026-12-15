@@ -108,18 +108,20 @@ def test_design_8_2_states_v1_963():
     assert body.isascii() and not any(d in body for d in NO_DASH) and "``" not in body
 
 
-def test_the_changelog_holds_v1_963_and_its_clause_comes_second_in_the_status_line():
+def test_the_changelog_holds_v1_963_and_its_clause_ends_the_status_line():
     # named test_the_changelog_ends_with_v1_963_and_the_status_line_leads_with_it until v1.964 (row LOG5g),
-    # whose line follows it and whose clause leads
+    # whose line follows it and whose clause leads, and
+    # test_the_changelog_holds_v1_963_and_its_clause_comes_second_in_the_status_line until v1.967 (row LOG6a),
+    # whose clause pushed v1.962's off, so v1.963's is the line's last
     changelog = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")
-    assert changelog[-4] == V1_963_LINE
-    assert changelog[-5].startswith("- v1.962 (2026-12-14): ")
+    assert changelog[-5] == V1_963_LINE
+    assert changelog[-6].startswith("- v1.962 (2026-12-14): ")
     assert sum(line.startswith("- v1.963 ") for line in changelog) == 1
     assert V1_963_LINE.isascii() and not any(d in V1_963_LINE for d in NO_DASH)
     assert len(V1_963_LINE.encode("utf-8")) <= 600
     status = DESIGN.read_text(encoding="utf-8").split("\n")[2]
-    assert status.startswith("Status: v1.966, 2026-12-14 (v1.966, ")  # from v1.964 (row LOG5g)
-    assert status.count("(row LOG5g); " + CLAUSE_V1_963 + "; v1.962, tests: ") == 1  # from v1.964
+    assert status.startswith("Status: v1.967, 2026-12-14 (v1.967, ")  # from v1.964 (row LOG5g)
+    assert status.count("(row LOG5g); " + CLAUSE_V1_963 + "; earlier versions are in CHANGELOG.md)") == 1  # from v1.967
     assert "; v1.958, " not in status and "(row LOG2e)" not in status  # v1.963's clause pushed v1.958's off
-    assert status.endswith(" (row LOG5b); earlier versions are in CHANGELOG.md)")
+    assert status.endswith(" (row LOG5e); earlier versions are in CHANGELOG.md)")
     assert status.count("; v1.") == 4 and status.isascii()
