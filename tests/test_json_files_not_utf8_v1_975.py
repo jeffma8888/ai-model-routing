@@ -6,6 +6,9 @@ raised the decoder's `UnicodeDecodeError`, and every command that reads such a f
 names no file. From v1.975 each parses the text v1.974's `_json_text` returns, so such a byte is refused as
 `<path>: not UTF-8: byte 0x<hh> at offset <k>`; a UTF-8 file, its line ends read as `read_text` read them, reads as
 at v1.974, and one that is no JSON still raises the decoder's `json.JSONDecodeError`, naming no file (checked here).
+
+From v1.976 (row PRICE3) v1.976's CHANGELOG line follows v1.975's, its Status clause leading, so the test that read
+v1.975's as last and leading says it comes second.
 """
 
 import ast
@@ -279,14 +282,17 @@ CLAUSE = (
     "which names no file (row LOG6o)")
 
 
-def test_the_changelog_ends_with_v1_975_and_the_status_line_leads_with_it():
+def test_the_changelog_holds_v1_975_and_its_clause_comes_second_in_the_status_line():
+    # named test_the_changelog_ends_with_v1_975_and_the_status_line_leads_with_it until v1.976 (row PRICE3),
+    # whose line follows it and whose clause leads
     changelog = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")
-    assert changelog[-1] == LINE
-    assert changelog[-2].startswith("- v1.974 (2026-12-15): ")
+    assert changelog[-2] == LINE
+    assert changelog[-3].startswith("- v1.974 (2026-12-15): ")
     assert sum(x.startswith("- v1.975 ") for x in changelog) == 1
     assert LINE.isascii() and not any(d in LINE for d in NO_DASH) and len(LINE.encode("utf-8")) <= 600
     status = DESIGN.read_text(encoding="utf-8").split("\n")[2]
-    assert status.startswith("Status: v1.975, 2026-12-15 (" + CLAUSE + "; v1.974, spec, code and tests: ")
+    assert status.startswith("Status: v1.976, 2026-12-15 (v1.976, ")  # the newest version leads (each version moves this pin)
+    assert status.count("(row PRICE3); " + CLAUSE + "; v1.974, spec, code and tests: ") == 1  # from v1.976
     assert "; v1.970, " not in status and "(row LOG6b)" not in status  # v1.975's clause pushed v1.970's off
-    assert status.endswith(" (row LOG6d); earlier versions are in CHANGELOG.md)")
+    assert status.endswith(" (row LOG6e); earlier versions are in CHANGELOG.md)")
     assert status.count("; v1.") == 4 and status.isascii()
