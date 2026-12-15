@@ -6,6 +6,9 @@ monitor wrote the mark and a plain line after the last member and counted no wri
 refused the whole file. From v1.973 `_write` reads the file's first two bytes in the open v1.954's check makes, and on
 0x1f 0x8b counts the write as v1.951 counts an `OSError`, writing nothing: the record is kept, and the file keeps its
 bytes and reads as before. Any other file, whatever its name, is written as at v1.972.
+
+From v1.974 (row LOG6l, row LOG6d's iter 912 note) v1.974's CHANGELOG line follows v1.973's, its Status
+clause leading, so the test that read v1.973's as last and leading says it comes second.
 """
 
 import ast
@@ -321,14 +324,17 @@ def test_the_two_restated_sentences_and_their_marks():
         assert text_.isascii() and not any(d in text_ for d in NO_DASH) and text_.count(MARK) == 1
 
 
-def test_the_changelog_ends_with_v1_973_and_the_status_line_leads_with_it():
+def test_the_changelog_holds_v1_973_and_its_clause_comes_second_in_the_status_line():
+    # named test_the_changelog_ends_with_v1_973_and_the_status_line_leads_with_it until v1.974 (row LOG6l),
+    # whose line follows it and whose clause leads
     changelog = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")
-    assert changelog[-1] == LINE
-    assert changelog[-2].startswith("- v1.972 (2026-12-15): ")
+    assert changelog[-2] == LINE
+    assert changelog[-3].startswith("- v1.972 (2026-12-15): ")
     assert sum(x.startswith("- v1.973 ") for x in changelog) == 1
     assert LINE.isascii() and not any(d in LINE for d in NO_DASH) and len(LINE.encode("utf-8")) <= 600
     status = DESIGN.read_text(encoding="utf-8").split("\n")[2]
-    assert status.startswith("Status: v1.973, 2026-12-15 (" + CLAUSE + "; v1.972, docs and tests: ")
+    assert status.startswith("Status: v1.974, 2026-12-15 (v1.974, ")  # from v1.974 (row LOG6l)
+    assert status.count("(row LOG6l); " + CLAUSE + "; v1.972, docs and tests: ") == 1  # from v1.974
     assert "; v1.968, " not in status and "(row LOG6c)" not in status  # v1.973's clause pushed v1.968's off
-    assert status.endswith(" (row LOG6g); earlier versions are in CHANGELOG.md)")
+    assert status.endswith(" (row LOG6b); earlier versions are in CHANGELOG.md)")
     assert status.count("; v1.") == 4 and status.isascii()

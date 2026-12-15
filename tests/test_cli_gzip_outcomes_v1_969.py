@@ -15,6 +15,10 @@ calibrate bullet, so the spec test reads the seven and then v1.972's first.
 
 From v1.973 (row LOG6j, review iter-913 nit 6) v1.973's Status clause pushes v1.968's off, so the test that read
 v1.969's clause before v1.968's says it ends the line.
+
+From v1.974 (row LOG6l, row LOG6d's iter 912 note) `load_workflows` refuses a byte that is no UTF-8 naming the
+file (DESIGN 4.8 v1.974), so the three workflows tests that read the decoder's message read that refusal, and
+v1.974's Status clause pushes v1.969's off, so the test that read v1.969's as the line's last says it has left.
 """
 
 import ast
@@ -32,7 +36,7 @@ DESIGN = ROOT / "DESIGN.md"
 CHANGELOG = ROOT / "CHANGELOG.md"
 CLI = ROOT / "model_routing" / "cli.py"
 NO_DASH = ("\u2013", "\u2014")
-DECODER = "error: 'utf-8' codec can't decode byte 0x8b in position 1: invalid start byte\n"
+DECODER = "error: 'utf-8' codec can't decode byte 0x8b in position 1: invalid start byte\n"  # v1.969 to v1.973
 WORKFLOWS = b'{"workflows": []}'
 NAMES = ["outcomes.jsonl", "outcomes", "outcomes.jsonl.gz", "outcomes.gz"]
 
@@ -73,7 +77,8 @@ def test_a_gzip_outcomes_file_that_workflows_also_names_is_refused_by_the_workfl
     both.write_bytes(gzip.compress(WORKFLOWS, mtime=0))
     before = snapshot(tmp_path)
     code, out, err = calibrate(tmp_path, results, outcomes=both, workflows=both)
-    assert (code, out, err) == (2, "", DECODER)  # neither v1.723's workflows line nor the gzip line
+    # neither v1.723's workflows line nor the gzip line; v1.974's refusal (row LOG6l), where it gave DECODER
+    assert (code, out, err) == (2, "", f"error: {both}: not UTF-8: byte 0x8b at offset 1\n")
     assert snapshot(tmp_path) == before and not (tmp_path / "stats.json").exists()
 
 
@@ -92,8 +97,9 @@ def test_a_plain_workflows_file_that_outcomes_also_names_is_named_by_v1_723_s_li
 def test_no_file_load_workflows_reads_starts_with_the_gzip_bytes(tmp_path, data):
     path = tmp_path / "workflows.json"
     path.write_bytes(data)
-    with pytest.raises(UnicodeDecodeError, match="^'utf-8' codec can't decode byte 0x8b in position 1: invalid start byte$"):
+    with pytest.raises(ValueError) as caught:  # from v1.974 (row LOG6l) no UnicodeDecodeError
         load_workflows(path)
+    assert type(caught.value) is ValueError and str(caught.value) == f"{path}: not UTF-8: byte 0x8b at offset 1"
 
 
 def outcomes_block():
@@ -163,17 +169,17 @@ def test_a_plain_empty_or_missing_file_is_appended_to_whatever_the_name(tmp_path
 
 @pytest.mark.parametrize("data", [gzip.compress(WORKFLOWS, mtime=0), b'{"workflows": [], "note": "\xff"}'],
                          ids=["gzip", "latin-byte"])
-def test_calibrate_workflows_on_a_file_that_is_no_utf_8_text_names_no_file(tmp_path, data):
+def test_calibrate_workflows_on_a_file_that_is_no_utf_8_text_names_its_file(tmp_path, data):
+    # named test_calibrate_workflows_on_a_file_that_is_no_utf_8_text_names_no_file until v1.974 (row LOG6l),
+    # whose refusal names the file and lifts v1.969's stated limit
     results = tmp_path / "results.jsonl"
     results.write_bytes(jsonl(RESULTS))
     workflows = tmp_path / "workflows.json"
     workflows.write_bytes(data)
     code, out, err = calibrate(tmp_path, results, workflows=workflows)
     assert (code, out) == (2, "")
-    assert err.startswith("error: 'utf-8' codec can't decode byte ") and err.count("\n") == 1
-    assert "workflows.json" not in err  # a stated limit (10 v1.969): the message names no file
-    if data[:2] == b"\x1f\x8b":
-        assert err == DECODER
+    bad = 1 if data[:2] == b"\x1f\x8b" else data.index(b"\xff")
+    assert err == f"error: {workflows}: not UTF-8: byte 0x{data[bad]:02x} at offset {bad}\n"
     assert not (tmp_path / "stats.json").exists()
 
 
@@ -232,19 +238,21 @@ CLAUSE = (
     "file (row LOG6g)")
 
 
-def test_the_changelog_holds_v1_969_and_its_clause_ends_the_status_line():
+def test_the_changelog_holds_v1_969_and_its_clause_has_left_the_status_line():
     # named test_the_changelog_ends_with_v1_969_and_the_status_line_leads_with_it until v1.970 (row LOG6b),
     # whose line follows it and whose clause leads, and
     # test_the_changelog_holds_v1_969_and_its_clause_comes_second_in_the_status_line until v1.973 (row LOG6j),
-    # whose clause pushed v1.968's off, so v1.969's is the line's last
+    # whose clause pushed v1.968's off, so v1.969's was the line's last, and
+    # test_the_changelog_holds_v1_969_and_its_clause_ends_the_status_line until v1.974 (row LOG6l), whose clause
+    # pushed v1.969's off
     changelog = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")
-    assert changelog[-5] == LINE
-    assert changelog[-6].startswith("- v1.968 (2026-12-14): ")
+    assert changelog[-6] == LINE
+    assert changelog[-7].startswith("- v1.968 (2026-12-14): ")
     assert sum(x.startswith("- v1.969 ") for x in changelog) == 1
     assert LINE.isascii() and not any(x in LINE for x in NO_DASH) and len(LINE.encode("utf-8")) <= 600
     status = DESIGN.read_text(encoding="utf-8").split("\n")[2]
-    assert status.startswith("Status: v1.973, 2026-12-15 (v1.973, ")  # from v1.970 (row LOG6b)
-    assert status.count("(row LOG6b); " + CLAUSE + "; earlier versions are in CHANGELOG.md)") == 1  # from v1.973
+    assert status.startswith("Status: v1.974, 2026-12-15 (v1.974, ")  # from v1.970 (row LOG6b)
+    assert CLAUSE not in status and "; v1.969, " not in status and "(row LOG6g)" not in status  # from v1.974
     assert "; v1.964, " not in status and "(row LOG5g)" not in status  # v1.969's clause pushed v1.964's off
-    assert status.endswith(" (row LOG6g); earlier versions are in CHANGELOG.md)")
+    assert status.endswith(" (row LOG6b); earlier versions are in CHANGELOG.md)")
     assert status.count("; v1.") == 4 and status.isascii()

@@ -360,15 +360,15 @@ def test_the_changelog_holds_v1_960_and_its_clause_has_left_the_status_line():
     # test_the_changelog_holds_v1_960_and_its_clause_ends_the_status_line until v1.965 (row LOG5i), whose clause
     # pushed v1.960's off
     changelog = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")
-    assert changelog[-14] == V1_960_LINE
-    assert changelog[-15].startswith("- v1.959 (2026-12-14): ")
+    assert changelog[-15] == V1_960_LINE
+    assert changelog[-16].startswith("- v1.959 (2026-12-14): ")
     assert sum(line.startswith("- v1.960 ") for line in changelog) == 1
     assert V1_960_LINE.isascii() and not any(d in V1_960_LINE for d in NO_DASH)
     assert len(V1_960_LINE.encode("utf-8")) <= 600
     status = DESIGN.read_text(encoding="utf-8").split("\n")[2]
-    assert status.startswith("Status: v1.973, 2026-12-15 (v1.973, ")  # from v1.961 (row LOG5a)
+    assert status.startswith("Status: v1.974, 2026-12-15 (v1.974, ")  # from v1.961 (row LOG5a)
     assert "; v1.960, " not in status and "(row LOG5)" not in status and CLAUSE_V1_960 not in status  # from v1.965 (row LOG5i)
     assert "; v1.959, " not in status and "(row LOG3c)" not in status  # from v1.964 (row LOG5g)
     assert "; v1.955, " not in status and "(row LOG2c)" not in status  # v1.960's clause pushed v1.955's off
-    assert status.endswith(" (row LOG6g); earlier versions are in CHANGELOG.md)")
+    assert status.endswith(" (row LOG6b); earlier versions are in CHANGELOG.md)")
     assert status.count("; v1.") == 4 and status.isascii()

@@ -214,7 +214,8 @@ def test_design_12_1_ends_with_v1_971():
                  "`<path>:<line>: invalid JSON: <the JSON error>`", "where v1.970 gave the error's message alone",
                  "`<path>:<line>: expected a JSON object, got <type>`", "where v1.970 named no type",
                  "every README transcript and evidence file keeps its bytes", "`FileNotFoundError`",
-                 "are `load_logs`' alone", "row LOG6l", "`_numbered_objects(path)`", "keeps its 93 names",
+                 "are `load_logs`' alone", "10 v1.969's stated limits, row LOG6l",  # from v1.974 (row LOG6l)
+                 "`_numbered_objects(path)`", "keeps its 93 names",
                  "v1.967's limit test is restated as the gzip read"):
         assert body.count(word) == 1, word
     assert body.isascii() and not any(d in body for d in NO_DASH) and "``" not in body
@@ -234,8 +235,8 @@ def test_the_three_restated_sentences_and_their_marks():
     assert len(limits) == 1 and limits[0].endswith(" (restated at v1.968, row LOG6c)." + R_LIMITS)
     ten = design[design.index("\n## 10. "):design.index("\n## 11. ")]
     workflows = [x for x in ten.split("\n") if x.startswith("  - v1.969 stated limits: ")]
-    assert len(workflows) == 1 and workflows[0].endswith(
-        " as 8.2 v1.967's Stated limits says of `evaluate --outcomes`." + R_WORKFLOWS)
+    assert len(workflows) == 1 and workflows[0].count(  # from v1.974 (row LOG6l) a restated sentence follows
+        " as 8.2 v1.967's Stated limits says of `evaluate --outcomes`." + R_WORKFLOWS + " From v1.974 ") == 1
     for text in (R_READERS, R_LIMITS, R_WORKFLOWS):
         assert text.isascii() and not any(d in text for d in NO_DASH)
 
@@ -244,13 +245,13 @@ def test_the_changelog_holds_v1_971_and_its_clause_comes_second_in_the_status_li
     # named test_the_changelog_ends_with_v1_971_and_the_status_line_leads_with_it until v1.972 (row LOG6e),
     # whose line follows it and whose clause leads
     changelog = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")
-    assert changelog[-3] == LINE
-    assert changelog[-4].startswith("- v1.970 (2026-12-14): ")
+    assert changelog[-4] == LINE
+    assert changelog[-5].startswith("- v1.970 (2026-12-14): ")
     assert sum(x.startswith("- v1.971 ") for x in changelog) == 1
     assert LINE.isascii() and not any(d in LINE for d in NO_DASH) and len(LINE.encode("utf-8")) <= 600
     status = DESIGN.read_text(encoding="utf-8").split("\n")[2]
-    assert status.startswith("Status: v1.973, 2026-12-15 (v1.973, ")  # from v1.972 (row LOG6e)
+    assert status.startswith("Status: v1.974, 2026-12-15 (v1.974, ")  # from v1.972 (row LOG6e)
     assert status.count("(row LOG6e); " + CLAUSE + "; v1.970, tests: ") == 1  # from v1.972
     assert "; v1.966, " not in status and "(row LOG6)" not in status  # v1.971's clause pushed v1.966's off
-    assert status.endswith(" (row LOG6g); earlier versions are in CHANGELOG.md)")
+    assert status.endswith(" (row LOG6b); earlier versions are in CHANGELOG.md)")
     assert status.count("; v1.") == 4 and status.isascii()
