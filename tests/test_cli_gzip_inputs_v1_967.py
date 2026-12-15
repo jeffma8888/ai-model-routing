@@ -15,6 +15,11 @@ its Status clause leading, so the test that read v1.967's as last and leading sa
 
 From v1.970 (row LOG6b, review iter-908 should-fix 2 and 3) v1.970's item follows v1.967's in 8.2, so the spec
 test that read v1.967's as 8.2's last says v1.970's comes next.
+
+From v1.971 (row LOG6d, review iter-909 should-fix 2) `evaluate --outcomes` reads its matrix by 8.2's reader
+(12.1 v1.971), so the second limit's test reads a gzip matrix as its plain twin, the reader-call test reads
+`_read_rows`' call of that reader, the Readers sub-bullet gains a sentence after v1.967's, and v1.971's Status
+clause pushes v1.966's off, so v1.967's is the line's last.
 """
 
 import ast
@@ -38,6 +43,8 @@ CHANGELOG = ROOT / "CHANGELOG.md"
 CLI = ROOT / "model_routing" / "cli.py"
 NO_DASH = ("\u2013", "\u2014")
 RESTATED = "(restated at v1.967, row LOG6a)"
+ADDED_V1_971 = (" From v1.971 `evaluate --outcomes` reads its matrix by this reader too, by 12.1 v1.971, so a "
+                "gzip-compressed matrix is read as its rows (restated at v1.971, row LOG6d).")
 TS = "2026-12-14T00:00:00Z"
 READERS_V1_966 = (
     "  - Readers: `load_records`, `load_logs` and `load_audits` all read it, and with them every `--log` read and the "
@@ -274,12 +281,17 @@ def test_calibrate_refuses_a_gzip_outcomes_file_and_leaves_it_and_the_stats_file
     assert load_records(outcomes) == load_records(tmp_path / "first" / "outcomes.jsonl")
 
 
-def test_evaluate_reads_a_plain_matrix_alone_so_a_gzip_one_exits_2_naming_no_file(tmp_path):
-    gz = packed(tmp_path / "matrix.jsonl.gz", jsonl(RESULTS))
-    code, out, err = run(["evaluate", "--outcomes", str(gz)])
-    assert (code, out) == (2, "")
-    assert err == "error: 'utf-8' codec can't decode byte 0x8b in position 1: invalid start byte\n"
-    assert str(gz) not in err and gz.name not in err
+def test_evaluate_reads_a_gzip_matrix_as_its_plain_twin(tmp_path):
+    # named test_evaluate_reads_a_plain_matrix_alone_so_a_gzip_one_exits_2_naming_no_file until v1.971
+    # (row LOG6d), whose `_read_rows` reads the matrix by 8.2's reader
+    rows = [{"task": "t", "item": f"q{i:02d}", "model": m, "correct": m == "a/best" or i % 4 != 0, "cost_usd": c}
+            for i in range(40) for m, c in (("a/cheap", 0.001), ("a/best", 0.01))]
+    plain = tmp_path / "matrix.jsonl"
+    plain.write_bytes(jsonl(rows))
+    gz = packed(tmp_path / "matrix.jsonl.gz", jsonl(rows))
+    want = run(["evaluate", "--outcomes", str(plain)])
+    assert want[0] == 0 and want[1].startswith("bar 0.8, cost_effective\n") and want[2] == ""
+    assert run(["evaluate", "--outcomes", str(gz)]) == want  # from v1.971 (row LOG6d)
 
 
 def test_every_reader_call_in_the_cli_reads_an_option_the_restated_sentence_names():
@@ -307,7 +319,7 @@ def test_every_reader_call_in_the_cli_reads_an_option_the_restated_sentence_name
     source = (ROOT / "model_routing" / "evaluate.py").read_text(encoding="utf-8")
     reader = [n for n in ast.parse(source).body if isinstance(n, ast.FunctionDef) and n.name == "_read_rows"][0]
     body = ast.get_source_segment(source, reader)
-    assert 'open(path, encoding="utf-8")' in body and "gzip" not in body
+    assert "_numbered_objects(path)" in body and "open(" not in body  # from v1.971 (row LOG6d)
 
 
 # --- the spec lines ---------------------------------------------------------------------------------------------
@@ -322,7 +334,7 @@ def test_v1_966_s_readers_sub_bullet_is_restated_at_v1_967():
     head = "  - Readers: `load_records`, `load_logs` and `load_audits` all "
     found = [x for x in section_82().split("\n") if x.startswith(head)]
     assert len(found) == 1
-    assert found[0] == READERS_V1_966 + ADDED  # its other words keep their bytes
+    assert found[0] == READERS_V1_966 + ADDED + ADDED_V1_971  # its other words keep their bytes; v1.971's last
     assert DESIGN.read_text(encoding="utf-8").count(RESTATED) == 1
 
 
@@ -354,18 +366,20 @@ def test_design_8_2_states_v1_967():
     assert body.isascii() and not any(d in body for d in NO_DASH) and "``" not in body
 
 
-def test_the_changelog_holds_v1_967_and_its_clause_comes_second_in_the_status_line():
+def test_the_changelog_holds_v1_967_and_its_clause_ends_the_status_line():
     # named test_the_changelog_ends_with_v1_967_and_the_status_line_leads_with_it until v1.968 (row LOG6c),
-    # whose line follows it and whose clause leads
+    # whose line follows it and whose clause leads, and
+    # test_the_changelog_holds_v1_967_and_its_clause_comes_second_in_the_status_line until v1.971 (row LOG6d),
+    # whose clause pushed v1.966's off, so v1.967's is the line's last
     changelog = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")
-    assert changelog[-4] == V1_967_LINE
-    assert changelog[-5].startswith("- v1.966 (2026-12-14): ")
+    assert changelog[-5] == V1_967_LINE
+    assert changelog[-6].startswith("- v1.966 (2026-12-14): ")
     assert sum(line.startswith("- v1.967 ") for line in changelog) == 1
     assert V1_967_LINE.isascii() and not any(d in V1_967_LINE for d in NO_DASH)
     assert len(V1_967_LINE.encode("utf-8")) <= 600
     status = DESIGN.read_text(encoding="utf-8").split("\n")[2]
-    assert status.startswith("Status: v1.970, 2026-12-14 (v1.970, ")  # from v1.968 (row LOG6c)
-    assert status.count("(row LOG6c); " + CLAUSE_V1_967 + "; v1.966, spec, code and tests: ") == 1  # from v1.968
+    assert status.startswith("Status: v1.971, 2026-12-14 (v1.971, ")  # from v1.968 (row LOG6c)
+    assert status.count("(row LOG6c); " + CLAUSE_V1_967 + "; earlier versions are in CHANGELOG.md)") == 1  # v1.971
     assert "; v1.962, " not in status and "(row LOG5b)" not in status  # v1.967's clause pushed v1.962's off
-    assert status.endswith(" (row LOG6); earlier versions are in CHANGELOG.md)")
+    assert status.endswith(" (row LOG6a); earlier versions are in CHANGELOG.md)")
     assert status.count("; v1.") == 4 and status.isascii()

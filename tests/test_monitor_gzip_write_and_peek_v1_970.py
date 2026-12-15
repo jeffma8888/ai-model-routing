@@ -7,6 +7,9 @@ pass, and the second by its words alone. These run a `Monitor` on paths named `.
 that are no file: a stream object that gives its bytes in the parts it is given and refuses a seek, handed to the
 reader by a patched `Path.open`, and pipes named by their `/dev/fd` paths. They pin behaviour v1.966 already has, so
 tests and spec lines only, no red commit.
+
+From v1.971 (row LOG6d, review iter-909 should-fix 2) v1.971's CHANGELOG line follows v1.970's, its Status
+clause leading, so the test that read v1.970's as last and leading says it comes second.
 """
 
 import gzip
@@ -312,14 +315,17 @@ CLAUSE = (
     "(row LOG6b)")
 
 
-def test_the_changelog_ends_with_v1_970_and_the_status_line_leads_with_it():
+def test_the_changelog_holds_v1_970_and_its_clause_comes_second_in_the_status_line():
+    # named test_the_changelog_ends_with_v1_970_and_the_status_line_leads_with_it until v1.971 (row LOG6d),
+    # whose line follows it and whose clause leads
     changelog = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")
-    assert changelog[-1] == LINE
-    assert changelog[-2].startswith("- v1.969 (2026-12-14): ")
+    assert changelog[-2] == LINE
+    assert changelog[-3].startswith("- v1.969 (2026-12-14): ")
     assert sum(x.startswith("- v1.970 ") for x in changelog) == 1
     assert LINE.isascii() and not any(x in LINE for x in NO_DASH) and len(LINE.encode("utf-8")) <= 600
     status = DESIGN.read_text(encoding="utf-8").split("\n")[2]
-    assert status.startswith("Status: v1.970, 2026-12-14 (" + CLAUSE + "; v1.969, tests: ")
+    assert status.startswith("Status: v1.971, 2026-12-14 (v1.971, ")  # from v1.971 (row LOG6d)
+    assert status.count("(row LOG6d); " + CLAUSE + "; v1.969, tests: ") == 1  # from v1.971
     assert "; v1.965, " not in status and "(row LOG5i)" not in status  # v1.970's clause pushed v1.965's off
-    assert status.endswith(" (row LOG6); earlier versions are in CHANGELOG.md)")
+    assert status.endswith(" (row LOG6a); earlier versions are in CHANGELOG.md)")
     assert status.count("; v1.") == 4 and status.isascii()
