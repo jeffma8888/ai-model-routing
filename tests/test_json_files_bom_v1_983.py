@@ -75,7 +75,7 @@ def refusal(path):
 @pytest.mark.parametrize("name", NAMES)
 @pytest.mark.parametrize("data, tail", [
     (b'{"x": ,}', "not JSON: Expecting value: line 1 column 7 (char 6)"),
-    (b'{\r\n  "x": [\r\n  ,\r\n]}', "not JSON: Expecting value: line 3 column 3 (char 15)"),
+    (b'{\r\n  "x": [\r\n  ,\r\n]}', "not JSON: Expecting value: line 3 column 3 (char 13)"),  # \r\n read as \n
     (b'{"a": 1, "a": 2}', "duplicate name 'a' in one object: line 1 column 10 (char 9)"),
 ], ids=["no-json", "crlf", "name-twice"])
 def test_a_marked_file_is_refused_with_its_plain_twin_s_message(tmp_path, name, data, tail):
@@ -201,7 +201,11 @@ def test_each_workflows_command_reads_a_marked_file_as_its_plain_twin(tmp_path, 
         path.write_bytes((BOM if marked else b"") + json.dumps(ONE, indent=2).encode("utf-8"))
         return commands(folder, path)[which]
     got = both(tmp_path, build)
-    assert got["marked"] == got["plain"] and got["plain"][0] == 0
+    assert got["marked"] == got["plain"]
+    if which == "calibrate":
+        assert got["plain"][0] == 0
+    else:  # read past the mark, then refused for a step the bundled tasks lack, as the plain twin is
+        assert got["plain"][:3] == (2, "", "error: DIR/file.json: workflow 'w' step 'a' is not a task\n")
 
 
 def test_select_reads_the_bundled_tasks_with_the_mark_as_the_bundled_file(tmp_path):

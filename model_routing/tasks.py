@@ -386,12 +386,16 @@ def _json_text(path: PathLike) -> str:
     as ``read_text`` reads them. A byte that is no UTF-8 raises ``ValueError`` naming the file, the first byte the
     decoder cannot read and its offset in the file, counted from 0 (DESIGN 4.8 v1.974). From v1.975 the package's
     other readers of a whole JSON file parse its text too (DESIGN 4.8 v1.975), and from v1.977 all seven parse it by
-    ``_json_value`` (DESIGN 4.8 v1.977)."""
+    ``_json_value`` (DESIGN 4.8 v1.977). From v1.983 one U+FEFF, the UTF-8 byte order mark, is dropped from the
+    start of the decoded text, as RFC 8259 section 8.1 lets a parser do, so a file whose first bytes are the mark
+    reads as its plain twin; a byte that is no UTF-8 is still named by its offset in the file (DESIGN 4.8 v1.983)."""
     data = Path(path).read_bytes()
     try:
         text = data.decode("utf-8")
     except UnicodeDecodeError as exc:
         raise ValueError(f"{path}: not UTF-8: byte 0x{data[exc.start]:02x} at offset {exc.start}") from None
+    if text.startswith("\ufeff"):  # DESIGN 4.8 v1.983: RFC 8259 section 8.1 lets a parser pass the mark
+        text = text[1:]
     return text.replace("\r\n", "\n").replace("\r", "\n")
 
 
