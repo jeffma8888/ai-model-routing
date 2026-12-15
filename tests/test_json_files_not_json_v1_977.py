@@ -11,6 +11,10 @@ v1.977's in 4.8, whose Tests gain a sentence marked restated at v1.978, so the S
 comes second and the spec test reads v1.977's bullet before v1.978's, counting that sentence apart. The JSON-file
 test compares a read with the one v1.976's parse gives, where it compared two reads of one file (review iter-922
 nit 4).
+
+From v1.979 (row JSON1) v1.977's Not in this version and Code each gain a sentence marked restated at v1.979, so
+the spec test counts them apart, and `_json_value` parses `json.loads(text, object_pairs_hook=_one_name_each)`
+of `text = _json_text(path)`, with a second `json.loads` in `_name_twice`, so the code test reads those.
 """
 
 import ast
@@ -198,11 +202,14 @@ def test_json_value_holds_the_one_parse_and_its_handling():
     found = [n for n in tree("tasks.py").body if isinstance(n, ast.FunctionDef) and n.name == "_json_value"]
     assert len(found) == 1
     body = ast.unparse(found[0])
-    for part in ("json.loads(_json_text(path))", "except json.JSONDecodeError as exc:",
+    # from v1.979 (row JSON1) the parse is json.loads(text, object_pairs_hook=_one_name_each) of
+    # text = _json_text(path), where it was json.loads(_json_text(path))
+    for part in ("text = _json_text(path)", "json.loads(text, object_pairs_hook=_one_name_each)",
+                 "except json.JSONDecodeError as exc:",
                  "raise json.JSONDecodeError(f'{path}: not JSON: {exc.msg}', exc.doc, exc.pos) from None"):
         assert body.count(part) == 1, part
     calls = [ast.unparse(n.func) for n in ast.walk(tree("tasks.py")) if isinstance(n, ast.Call)]
-    assert calls.count("json.loads") == 1
+    assert calls.count("json.loads") == 2  # from v1.979 (row JSON1): the parse, and a name's decode in _name_twice
 
 
 @pytest.mark.parametrize("name", NAMES)
@@ -244,6 +251,15 @@ R978 = (" It also holds a missing file, a byte that is no UTF-8 refused before t
         "`ValueError` and pickled, and the workflows commands' `error:` lines " + MARK_978 + ".")  # from v1.978
 
 
+MARK_979 = "(restated at v1.979, row JSON1)"
+R979 = {  # from v1.979 (row JSON1), each the last sentence of its sub-bullet
+    "Not in this version": " From v1.979 a name given twice is refused naming the file and the name, by v1.979 "
+                             "below " + MARK_979 + ".",
+    "Code": " From v1.979 that `json.loads` passes `object_pairs_hook=_one_name_each`, and `_name_twice` beside "
+            "it decodes a name by a second, by v1.979 below " + MARK_979 + ".",
+}
+
+
 def test_design_4_8_holds_v1_977_before_v1_978():
     # named test_design_4_8_ends_with_v1_977 until v1.978 (row LOG6s), whose bullet follows it
     lines = four_eight()
@@ -259,6 +275,10 @@ def test_design_4_8_holds_v1_977_before_v1_978():
     body = "\n".join(lines[head:head + 1 + len(subs)])
     assert body.count(R978) == 1 and lines[head + len(subs)].endswith(R978)  # from v1.978 (row LOG6s), counted apart
     body = body.replace(R978, "")
+    for sub, sentence in R979.items():  # from v1.979 (row JSON1), counted apart
+        line = lines[head + 1 + subs.index(sub)]
+        assert line.endswith(sentence) and body.count(sentence) == 1 and sentence.isascii(), sub
+        body = body.replace(sentence, "")
     for word in ("(row LOG6q, 4.8 v1.975's stated limits; 4.8 v1.709 and v1.974)",
                  "`error: Expecting value: line 1 column 7 (char 6)` for the file `{\"x\": ,}`",
                  "`_json_value(path)`, which parses the text v1.974's `_json_text` returns",
@@ -320,13 +340,13 @@ def test_the_changelog_holds_v1_977_and_its_clause_comes_second_in_the_status_li
     # named test_the_changelog_ends_with_v1_977_and_the_status_line_leads_with_it until v1.978 (row LOG6s),
     # whose line follows it and whose clause leads
     changelog = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")
-    assert changelog[-2] == LINE
-    assert changelog[-3].startswith("- v1.976 (2026-12-15): ")
+    assert changelog[-3] == LINE
+    assert changelog[-4].startswith("- v1.976 (2026-12-15): ")
     assert sum(x.startswith("- v1.977 ") for x in changelog) == 1
     assert LINE.isascii() and not any(d in LINE for d in NO_DASH) and len(LINE.encode("utf-8")) <= 600
     status = DESIGN.read_text(encoding="utf-8").split("\n")[2]
-    assert status.startswith("Status: v1.978, 2026-12-15 (v1.978, ")  # the newest version leads (each version moves this pin)
+    assert status.startswith("Status: v1.979, 2026-12-15 (v1.979, ")  # the newest version leads (each version moves this pin)
     assert status.count("(row LOG6s); " + CLAUSE + "; v1.976, spec, code and tests: ") == 1  # from v1.978
     assert "; v1.972, " not in status and "(row LOG6e)" not in status  # v1.977's clause pushed v1.972's off
-    assert status.endswith(" (row LOG6l); earlier versions are in CHANGELOG.md)")
+    assert status.endswith(" (row LOG6o); earlier versions are in CHANGELOG.md)")
     assert status.count("; v1.") == 4 and status.isascii()

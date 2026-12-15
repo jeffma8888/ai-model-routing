@@ -19,6 +19,10 @@ type and the code test reads the parse in `_json_value`.
 From v1.978 (row LOG6s) 4.8 v1.709's `load_workflows` item gains a sentence after v1.974's, marked restated at
 v1.978, so the restated-sentence test reads the item as ending with both; v1.978's Status clause pushes
 v1.973's off, so the test that read v1.974's clause before v1.973's says it ends the line.
+
+From v1.979 (row JSON1) `_json_value` parses `json.loads(text, object_pairs_hook=_one_name_each)` of
+`text = _json_text(path)`, so the code test reads those; v1.979's Status clause pushes v1.974's off, so the
+Status test checks that it has left the line.
 """
 
 import ast
@@ -156,8 +160,9 @@ def test_load_workflows_parses_the_text_json_text_returns():
     load, text = found["load_workflows"], found["_json_text"]
     calls = [ast.unparse(n) for n in ast.walk(load) if isinstance(n, ast.Call)]
     assert "_json_value(path)" in calls  # from v1.977 (row LOG6q), which parses json.loads(_json_text(path))
-    assert "json.loads(_json_text(path))" in [ast.unparse(n) for n in ast.walk(found["_json_value"])
-                                              if isinstance(n, ast.Call)]
+    parsed = [ast.unparse(n) for n in ast.walk(found["_json_value"]) if isinstance(n, (ast.Call, ast.Assign))]
+    assert "text = _json_text(path)" in parsed  # from v1.979 (row JSON1), where the parse was
+    assert "json.loads(text, object_pairs_hook=_one_name_each)" in parsed  # json.loads(_json_text(path))
     assert not any("read_text" in c or "read_bytes" in c for c in calls)
     body = ast.unparse(text)
     for part in ("Path(path).read_bytes()", "data.decode('utf-8')", "except UnicodeDecodeError as exc:",
@@ -252,19 +257,21 @@ CLAUSE = (
     "(row LOG6l)")
 
 
-def test_the_changelog_holds_v1_974_and_its_clause_ends_the_status_line():
+def test_the_changelog_holds_v1_974_and_its_clause_left_the_status_line():
+    # named test_the_changelog_holds_v1_974_and_its_clause_ends_the_status_line until v1.979 (row JSON1), whose
+    # clause pushed v1.974's off
     # named test_the_changelog_ends_with_v1_974_and_the_status_line_leads_with_it until v1.975 (row LOG6o),
     # whose line follows it and whose clause leads, and
     # test_the_changelog_holds_v1_974_and_its_clause_comes_second_in_the_status_line until v1.978 (row LOG6s),
     # whose clause pushed v1.973's off, so v1.974's is the line's last
     changelog = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")
-    assert changelog[-5] == LINE
-    assert changelog[-6].startswith("- v1.973 (2026-12-15): ")
+    assert changelog[-6] == LINE
+    assert changelog[-7].startswith("- v1.973 (2026-12-15): ")
     assert sum(x.startswith("- v1.974 ") for x in changelog) == 1
     assert LINE.isascii() and not any(d in LINE for d in NO_DASH) and len(LINE.encode("utf-8")) <= 600
     status = DESIGN.read_text(encoding="utf-8").split("\n")[2]
-    assert status.startswith("Status: v1.978, 2026-12-15 (v1.978, ")  # from v1.975 (row LOG6o)
-    assert status.count("(row LOG6o); " + CLAUSE + "; earlier versions are in CHANGELOG.md)") == 1  # from v1.978
+    assert status.startswith("Status: v1.979, 2026-12-15 (v1.979, ")  # from v1.975 (row LOG6o)
+    assert "; v1.974, " not in status and "(row LOG6l)" not in status and CLAUSE not in status  # from v1.979
     assert "; v1.969, " not in status and "(row LOG6g)" not in status  # v1.974's clause pushed v1.969's off
-    assert status.endswith(" (row LOG6l); earlier versions are in CHANGELOG.md)")
+    assert status.endswith(" (row LOG6o); earlier versions are in CHANGELOG.md)")
     assert status.count("; v1.") == 4 and status.isascii()

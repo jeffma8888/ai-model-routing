@@ -7,6 +7,10 @@ error `read_text` and `json.loads` give, 4.8 v1.709's `load_workflows` item name
 alone, and 4.8 v1.977's Tests left out four of its file's test groups. From v1.978 each gains a last sentence, marked
 restated at v1.978, row LOG6s, and its other words keep their v1.977 bytes (checked by sha256 with the sentence
 taken back). No file of model_routing/ changes.
+
+From v1.979 (row JSON1) v1.979's CHANGELOG line follows v1.978's, its Status clause leading, and its bullet follows
+v1.978's in 4.8, so the Status test says v1.978's clause comes second and the spec test reads v1.978's bullet
+before v1.979's.
 """
 
 import hashlib
@@ -109,7 +113,8 @@ def test_select_workflow_and_select_name_a_stats_file_that_is_not_json(tmp_path,
 
 # --- the spec lines ---------------------------------------------------------------------------------------------
 
-def test_design_4_8_ends_with_v1_978():
+def test_design_4_8_holds_v1_978_before_v1_979():
+    # named test_design_4_8_ends_with_v1_978 until v1.979 (row JSON1), whose bullet follows it
     lines = design_lines()
     four = section(lines, "### 4.8 Workflows (`tasks.py`, v1.709, row CHAIN1a)", "## 5. Routing")
     part = lines[four[0]:four[1]]
@@ -117,10 +122,11 @@ def test_design_4_8_ends_with_v1_978():
                                                           "LOG6s, ")]
     assert len(head) == 1
     head = head[0]
-    subs = [x[4:].split(":", 1)[0] for x in part[head + 1:] if x.startswith("  - ")]
+    n = next(i for i, x in enumerate(part[head + 1:]) if not x.startswith("  - "))  # from v1.979
+    subs = [x[4:].split(":", 1)[0] for x in part[head + 1:head + 1 + n]]
     assert subs == ["Restated in place", "Test", "Unchanged", "Not in this version", "Code",
                     "Tests (tests/test_design_not_json_named_v1_978.py)"]
-    assert part[head + 1 + len(subs):] == [""]
+    assert part[head + 1 + len(subs)].startswith("- v1.979 a name given twice in one object of a file read whole ")  # from v1.979
     assert part[head - 1].startswith("  - Tests (tests/test_json_files_not_json_v1_977.py): ")
     body = "\n".join(part[head:head + 1 + len(subs)])
     for word in ("(row LOG6s, review iter-922 should-fix 1 and nits 1 to 4; 4.8 v1.709, v1.975 and v1.977, 10 v1.722)",
@@ -146,14 +152,17 @@ CLAUSE = (
     "JSON-file test compares a read with v1.976's parse (row LOG6s)")
 
 
-def test_the_changelog_ends_with_v1_978_and_the_status_line_leads_with_it():
+def test_the_changelog_holds_v1_978_and_its_clause_comes_second_in_the_status_line():
+    # named test_the_changelog_ends_with_v1_978_and_the_status_line_leads_with_it until v1.979 (row JSON1),
+    # whose line follows it and whose clause leads
     changelog = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")
-    assert changelog[-1] == LINE
-    assert changelog[-2].startswith("- v1.977 (2026-12-15): ")
+    assert changelog[-2] == LINE
+    assert changelog[-3].startswith("- v1.977 (2026-12-15): ")
     assert sum(x.startswith("- v1.978 ") for x in changelog) == 1
     assert LINE.isascii() and not any(d in LINE for d in NO_DASH) and len(LINE.encode("utf-8")) <= 600
     status = design_lines()[2]
-    assert status.startswith("Status: v1.978, 2026-12-15 (" + CLAUSE + "; v1.977, spec, code and tests: ")
+    assert status.startswith("Status: v1.979, 2026-12-15 (v1.979, ")  # the newest version leads (each version moves this pin)
+    assert status.count("(row JSON1); " + CLAUSE + "; v1.977, spec, code and tests: ") == 1  # from v1.979
     assert "; v1.973, " not in status and "(row LOG6j)" not in status  # v1.978's clause pushed v1.973's off
-    assert status.endswith(" (row LOG6l); earlier versions are in CHANGELOG.md)")
+    assert status.endswith(" (row LOG6o); earlier versions are in CHANGELOG.md)")
     assert status.count("; v1.") == 4 and status.isascii()

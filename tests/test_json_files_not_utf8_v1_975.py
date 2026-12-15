@@ -19,6 +19,10 @@ its words without those sentences.
 
 From v1.978 (row LOG6s) v1.975's Tests sub-bullet gains a sentence marked restated at v1.978, so the spec test counts
 it apart too.
+
+From v1.979 (row JSON1) `_json_value` parses `json.loads(text, object_pairs_hook=_one_name_each)` of
+`text = _json_text(path)`, so the code test reads those; v1.979's Status clause pushes v1.974's off, so the test
+that read v1.975's clause before v1.974's says it is the line's last.
 """
 
 import ast
@@ -219,7 +223,9 @@ def test_each_reader_parses_the_text_json_text_returns(name):
     calls = [ast.unparse(n) for n in ast.walk(function(name)) if isinstance(n, ast.Call)]
     assert "_json_value(path)" in calls  # from v1.977 (row LOG6q), which parses json.loads(_json_text(path))
     value = [n for n in tree("tasks.py").body if isinstance(n, ast.FunctionDef) and n.name == "_json_value"]
-    assert "json.loads(_json_text(path))" in [ast.unparse(n) for n in ast.walk(value[0]) if isinstance(n, ast.Call)]
+    parsed = [ast.unparse(n) for n in ast.walk(value[0]) if isinstance(n, (ast.Call, ast.Assign))]
+    assert "text = _json_text(path)" in parsed  # from v1.979 (row JSON1), where the parse was
+    assert "json.loads(text, object_pairs_hook=_one_name_each)" in parsed  # json.loads(_json_text(path))
     assert not any("read_text" in c or "read_bytes" in c for c in calls)
 
 
@@ -319,17 +325,19 @@ CLAUSE = (
     "which names no file (row LOG6o)")
 
 
-def test_the_changelog_holds_v1_975_and_its_clause_comes_second_in_the_status_line():
+def test_the_changelog_holds_v1_975_and_its_clause_ends_the_status_line():
     # named test_the_changelog_ends_with_v1_975_and_the_status_line_leads_with_it until v1.976 (row PRICE3),
-    # whose line follows it and whose clause leads
+    # whose line follows it and whose clause leads, and
+    # test_the_changelog_holds_v1_975_and_its_clause_comes_second_in_the_status_line until v1.979 (row JSON1),
+    # whose clause pushed v1.974's off, so v1.975's is the line's last
     changelog = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")
-    assert changelog[-4] == LINE
-    assert changelog[-5].startswith("- v1.974 (2026-12-15): ")
+    assert changelog[-5] == LINE
+    assert changelog[-6].startswith("- v1.974 (2026-12-15): ")
     assert sum(x.startswith("- v1.975 ") for x in changelog) == 1
     assert LINE.isascii() and not any(d in LINE for d in NO_DASH) and len(LINE.encode("utf-8")) <= 600
     status = DESIGN.read_text(encoding="utf-8").split("\n")[2]
-    assert status.startswith("Status: v1.978, 2026-12-15 (v1.978, ")  # the newest version leads (each version moves this pin)
-    assert status.count("(row PRICE3); " + CLAUSE + "; v1.974, spec, code and tests: ") == 1  # from v1.976
+    assert status.startswith("Status: v1.979, 2026-12-15 (v1.979, ")  # the newest version leads (each version moves this pin)
+    assert status.count("(row PRICE3); " + CLAUSE + "; earlier versions are in CHANGELOG.md)") == 1  # from v1.979
     assert "; v1.970, " not in status and "(row LOG6b)" not in status  # v1.975's clause pushed v1.970's off
-    assert status.endswith(" (row LOG6l); earlier versions are in CHANGELOG.md)")
+    assert status.endswith(" (row LOG6o); earlier versions are in CHANGELOG.md)")
     assert status.count("; v1.") == 4 and status.isascii()
