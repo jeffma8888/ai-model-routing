@@ -6,6 +6,11 @@ decoder's `UnicodeDecodeError`, and `calibrate --workflows`, `select-workflow` a
 its message, which names no file. From v1.974 it decodes the file's bytes itself and refuses such a byte as
 `<path>: not UTF-8: byte 0x<hh> at offset <k>`, the offset counted in the file; a UTF-8 file, its line ends read as
 `read_text` read them, gives v1.973's workflows and messages.
+
+From v1.975 (row LOG6o, 4.8 v1.974's stated limits) v1.975's bullet follows v1.974's in 4.8, and v1.974's
+Stated limits gains a sentence marked restated at v1.975, so the spec test that read v1.974's as 4.8's last
+reads it before v1.975's and counts the row LOG6o its mark adds; v1.975's CHANGELOG line follows v1.974's, its
+Status clause leading, so the test that read v1.974's as last and leading says it comes second.
 """
 
 import ast
@@ -161,12 +166,14 @@ def bullet():
     return lines, head[0]
 
 
-def test_design_4_8_ends_with_v1_974():
+def test_design_4_8_holds_v1_974_before_v1_975():
+    # named test_design_4_8_ends_with_v1_974 until v1.975 (row LOG6o), whose bullet follows it
     lines, head = bullet()
-    subs = [x[4:].split(":", 1)[0] for x in lines[head + 1:] if x.startswith("  - ")]
+    n = next(i for i, x in enumerate(lines[head + 1:]) if not x.startswith("  - "))  # from v1.975
+    subs = [x[4:].split(":", 1)[0] for x in lines[head + 1:head + 1 + n]]
     assert subs == ["Read", "Refused, not read", "Line ends", "Messages", "Type", "Unchanged", "Stated limits",
                     "Restated in place", "Code", "Tests (tests/test_workflows_not_utf8_v1_974.py)"]
-    assert lines[head + 1 + len(subs):] == [""]
+    assert lines[head + 1 + len(subs)].startswith("- v1.975 the other files read whole as JSON ")  # from v1.975
     assert lines[head - 1].startswith("  - Tests (tests/test_select_workflow_refusal.py): ")
     body = "\n".join(lines[head:head + 1 + len(subs)])
     for word in ("row LOG6d's iter 912 note; 4.8 v1.709, 10 v1.969, 12.1 v1.971",
@@ -177,9 +184,11 @@ def test_design_4_8_ends_with_v1_974():
                  "`\\r\\n` and `\\r` read as `\\n`", "`<path>: not JSON: <the error>`", "byte order mark is kept",
                  "`error: <path>: not UTF-8: byte 0x<hh> at offset <k>`", "still before any `--outcomes` check",
                  "no longer its subclass `UnicodeDecodeError`", "`FileNotFoundError`", "keeps its 93 names",
-                 "`load_tasks`, `Registry.load`, `Priors.load`, `Stats.load`, `load_budgets`", "row LOG6o",
+                 "`load_tasks`, `Registry.load`, `Priors.load`, `Stats.load`, `load_budgets`",
+                 "naming no file, row LOG6o.",  # from v1.975 (row LOG6o) its mark names the row too
                  "`_json_text(path)`", "is not in `__all__`", "restated as the refusal"):
         assert body.count(word) == 1, word
+    assert body.count("row LOG6o") == 2 and body.count("(restated at v1.975, row LOG6o)") == 1  # from v1.975
     assert body.isascii() and not any(d in body for d in NO_DASH) and "``" not in body
     assert all(len(x.encode("utf-8")) <= 6000 for x in lines[head:head + 1 + len(subs)])
 
@@ -229,14 +238,17 @@ CLAUSE = (
     "(row LOG6l)")
 
 
-def test_the_changelog_ends_with_v1_974_and_the_status_line_leads_with_it():
+def test_the_changelog_holds_v1_974_and_its_clause_comes_second_in_the_status_line():
+    # named test_the_changelog_ends_with_v1_974_and_the_status_line_leads_with_it until v1.975 (row LOG6o),
+    # whose line follows it and whose clause leads
     changelog = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")
-    assert changelog[-1] == LINE
-    assert changelog[-2].startswith("- v1.973 (2026-12-15): ")
+    assert changelog[-2] == LINE
+    assert changelog[-3].startswith("- v1.973 (2026-12-15): ")
     assert sum(x.startswith("- v1.974 ") for x in changelog) == 1
     assert LINE.isascii() and not any(d in LINE for d in NO_DASH) and len(LINE.encode("utf-8")) <= 600
     status = DESIGN.read_text(encoding="utf-8").split("\n")[2]
-    assert status.startswith("Status: v1.974, 2026-12-15 (" + CLAUSE + "; v1.973, spec, code and tests: ")
+    assert status.startswith("Status: v1.975, 2026-12-15 (v1.975, ")  # from v1.975 (row LOG6o)
+    assert status.count("(row LOG6o); " + CLAUSE + "; v1.973, spec, code and tests: ") == 1  # from v1.975
     assert "; v1.969, " not in status and "(row LOG6g)" not in status  # v1.974's clause pushed v1.969's off
-    assert status.endswith(" (row LOG6b); earlier versions are in CHANGELOG.md)")
+    assert status.endswith(" (row LOG6d); earlier versions are in CHANGELOG.md)")
     assert status.count("; v1.") == 4 and status.isascii()
