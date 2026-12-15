@@ -3,12 +3,12 @@
 from __future__ import annotations
 
 import hashlib
-import json
 from dataclasses import dataclass
 from math import fsum, isfinite
 from pathlib import Path
 from typing import Dict, Iterable, List, Optional, Sequence, Tuple, Union
 
+from .monitor import _numbered_objects
 from .registry import Model, Registry
 from .router import FLAVORS, Router
 from .stats import Stats, wilson_lower_bound
@@ -117,21 +117,12 @@ def _read_rows(path: PathLike) -> List[dict]:
     """The objects of an outcome-matrix JSONL file, blank lines skipped (DESIGN 12.1).
 
     Private: ``model-routing evaluate`` reads the file once with it and keeps which rows are in
-    token form for its price expiry warnings (DESIGN 10 and 12.4, v1.411).
+    token form for its price expiry warnings (DESIGN 10 and 12.4, v1.411). From v1.971 (DESIGN 12.1, row LOG6d)
+    the file is read by 8.2's reader, ``load_records``' own, so a gzip-compressed matrix is read as its plain twin,
+    and a byte that is no UTF-8, a gzip stream that cannot be read whole, and a line that is no JSON or no object
+    each raise ``ValueError`` naming the file.
     """
-    rows = []
-    with open(path, encoding="utf-8") as fh:
-        for n, line in enumerate(fh, 1):
-            if not line.strip():
-                continue
-            try:
-                value = json.loads(line)
-            except json.JSONDecodeError as exc:
-                raise ValueError(f"{path}:{n}: invalid JSON: {exc.msg}") from None
-            if not isinstance(value, dict):
-                raise ValueError(f"{path}:{n}: expected a JSON object")
-            rows.append(value)
-    return rows
+    return [value for _, value in _numbered_objects(path)]
 
 
 def _check_fraction(f: float) -> None:
