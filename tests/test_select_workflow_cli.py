@@ -367,6 +367,12 @@ def test_a_stats_file_that_is_not_json_comes_after_the_workflow_and_before_the_f
     assert (code, out) == (2, "")
     select = run(["select", "draft", "--tasks", str(files / "tasks.json"), "--stats", str(files / "bad.json")])
     assert select[:2] == (2, "") and select[2].startswith("error: ") and select[2].count("\n") == 1
+    try:  # from v1.978 (row LOG6s): the whole line, which names the stats file from v1.977 (row LOG6q)
+        json.loads("{")
+    except json.JSONDecodeError as exc:
+        assert select[2] == f"error: {files / 'bad.json'}: not JSON: {exc}\n"
+    else:
+        raise AssertionError("expected no JSON")
     unknown = f"error: unknown workflow: 'nope' (not in {files / 'workflows.json'})\n"
     assert err == (select[2] if first == "stats" else unknown)
     assert "cheap" not in err

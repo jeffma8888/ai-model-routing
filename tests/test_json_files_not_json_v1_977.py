@@ -5,9 +5,16 @@ let the decoder's `json.JSONDecodeError` reach their caller as it stood, so a co
 decoder's message alone, naming no file, while `load_workflows` named it as `<path>: not JSON: <the error>`. From
 v1.977 the seven readers parse by one function, `_json_value`, whose error is still a `json.JSONDecodeError`, its
 text `<path>: not JSON: <the error>`, its line, column and char the decoder's.
+
+From v1.978 (row LOG6s) v1.978's CHANGELOG line follows v1.977's, its Status clause leading, and its bullet follows
+v1.977's in 4.8, whose Tests gain a sentence marked restated at v1.978, so the Status test says v1.977's clause
+comes second and the spec test reads v1.977's bullet before v1.978's, counting that sentence apart. The JSON-file
+test compares a read with the one v1.976's parse gives, where it compared two reads of one file (review iter-922
+nit 4).
 """
 
 import ast
+import importlib
 import json
 import pickle
 from pathlib import Path
@@ -17,8 +24,9 @@ import pytest
 import model_routing
 from model_routing import Priors, Registry, Stats, load_budgets, load_tasks, load_workflows
 from model_routing.cli import _load_policy
+from model_routing.tasks import _json_text
 from test_cli_gzip_outcomes_v1_968 import run
-from test_json_files_not_utf8_v1_975 import command, plain
+from test_json_files_not_utf8_v1_975 import NOTE, command, plain
 from test_workflows_not_utf8_v1_974 import ONE, commands
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -109,15 +117,34 @@ def test_a_byte_that_is_no_utf_8_is_still_refused_before_the_parse(tmp_path, nam
 
 
 @pytest.mark.parametrize("name", NAMES)
-def test_a_json_file_reads_as_before(tmp_path, name):
+def v1_976_parse(path):
+    """The parse the six readers made to v1.976, ``json.loads(_json_text(path))`` (4.8 v1.975's Code)."""
+    return json.loads(_json_text(path))
+
+
+PARSERS = ("tasks", "registry", "priors", "stats", "budget", "cli")  # the modules whose readers call _json_value
+
+
+@pytest.mark.parametrize("name", NAMES)
+def test_a_json_file_reads_as_before(tmp_path, monkeypatch, name):
+    # from v1.978 (row LOG6s, review iter-922 nit 4) the read is compared with the one v1.976's parse gives, where
+    # it was compared with a second read of the same file, which checked only that the file reads
     if name == "load_workflows":
-        obj, view = ONE, (lambda w: {k: vars(v) for k, v in w.items()})
+        obj, view, kept = ONE, (lambda w: {k: vars(v) for k, v in w.items()}), "'a', 'b'"
     else:
-        obj, view = plain(name)
+        (obj, view), kept = plain(name), NOTE
     path = tmp_path / "file.json"
     path.write_text(json.dumps(obj, indent=2), encoding="utf-8")
+    bad = tmp_path / "bad.json"
+    bad.write_bytes(b'{"x": ,}')
     read = view(READ[name](path))
-    assert read and read == view(READ[name](path))
+    for module in PARSERS:
+        monkeypatch.setattr(importlib.import_module("model_routing." + module), "_json_value", v1_976_parse)
+    with pytest.raises(json.JSONDecodeError) as caught:  # the reader parses by v1.976's parse now: no file named
+        READ[name](bad)
+    assert str(caught.value) == "Expecting value: line 1 column 7 (char 6)"
+    before = view(READ[name](path))
+    assert read and read == before and kept in repr(read)
 
 
 @pytest.mark.parametrize("name", NAMES)
@@ -212,17 +239,26 @@ def four_eight():
     return design[design.index("\n### 4.8 "):design.index("\n## 5. Routing")].split("\n")
 
 
-def test_design_4_8_ends_with_v1_977():
+MARK_978 = "(restated at v1.978, row LOG6s)"
+R978 = (" It also holds a missing file, a byte that is no UTF-8 refused before the parse, the error caught as a "
+        "`ValueError` and pickled, and the workflows commands' `error:` lines " + MARK_978 + ".")  # from v1.978
+
+
+def test_design_4_8_holds_v1_977_before_v1_978():
+    # named test_design_4_8_ends_with_v1_977 until v1.978 (row LOG6s), whose bullet follows it
     lines = four_eight()
     head = [i for i, x in enumerate(lines) if x.startswith("- v1.977 a file read whole that is no JSON (row LOG6q, ")]
     assert len(head) == 1
     head = head[0]
-    subs = [x[4:].split(":", 1)[0] for x in lines[head + 1:] if x.startswith("  - ")]
+    n = next(i for i, x in enumerate(lines[head + 1:]) if not x.startswith("  - "))  # from v1.978
+    subs = [x[4:].split(":", 1)[0] for x in lines[head + 1:head + 1 + n]]
     assert subs == ["Read", "Type", "Messages", "Byte order mark", "Unchanged", "Not in this version",
                     "Restated in place", "Code", "Tests (tests/test_json_files_not_json_v1_977.py)"]
-    assert lines[head + 1 + len(subs):] == [""]
+    assert lines[head + 1 + len(subs)].startswith("- v1.978 spec sentences on a file that is no JSON ")  # from v1.978
     assert lines[head - 1].startswith("  - Tests (tests/test_json_files_not_utf8_v1_975.py): ")
     body = "\n".join(lines[head:head + 1 + len(subs)])
+    assert body.count(R978) == 1 and lines[head + len(subs)].endswith(R978)  # from v1.978 (row LOG6s), counted apart
+    body = body.replace(R978, "")
     for word in ("(row LOG6q, 4.8 v1.975's stated limits; 4.8 v1.709 and v1.974)",
                  "`error: Expecting value: line 1 column 7 (char 6)` for the file `{\"x\": ,}`",
                  "`_json_value(path)`, which parses the text v1.974's `_json_text` returns",
@@ -280,14 +316,17 @@ CLAUSE = (
     "v1.976 gave the decoder's message, which names no file (row LOG6q)")
 
 
-def test_the_changelog_ends_with_v1_977_and_the_status_line_leads_with_it():
+def test_the_changelog_holds_v1_977_and_its_clause_comes_second_in_the_status_line():
+    # named test_the_changelog_ends_with_v1_977_and_the_status_line_leads_with_it until v1.978 (row LOG6s),
+    # whose line follows it and whose clause leads
     changelog = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")
-    assert changelog[-1] == LINE
-    assert changelog[-2].startswith("- v1.976 (2026-12-15): ")
+    assert changelog[-2] == LINE
+    assert changelog[-3].startswith("- v1.976 (2026-12-15): ")
     assert sum(x.startswith("- v1.977 ") for x in changelog) == 1
     assert LINE.isascii() and not any(d in LINE for d in NO_DASH) and len(LINE.encode("utf-8")) <= 600
     status = DESIGN.read_text(encoding="utf-8").split("\n")[2]
-    assert status.startswith("Status: v1.977, 2026-12-15 (" + CLAUSE + "; v1.976, spec, code and tests: ")
+    assert status.startswith("Status: v1.978, 2026-12-15 (v1.978, ")  # the newest version leads (each version moves this pin)
+    assert status.count("(row LOG6s); " + CLAUSE + "; v1.976, spec, code and tests: ") == 1  # from v1.978
     assert "; v1.972, " not in status and "(row LOG6e)" not in status  # v1.977's clause pushed v1.972's off
-    assert status.endswith(" (row LOG6j); earlier versions are in CHANGELOG.md)")
+    assert status.endswith(" (row LOG6l); earlier versions are in CHANGELOG.md)")
     assert status.count("; v1.") == 4 and status.isascii()

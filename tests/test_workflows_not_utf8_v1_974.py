@@ -15,6 +15,10 @@ Status clause leading, so the test that read v1.974's as last and leading says i
 From v1.977 (row LOG6q) `load_workflows` parses by `_json_value`, whose error on a file that is no JSON is a
 `json.JSONDecodeError`, that subclass of `ValueError`, its message v1.973's, so the no-JSON test catches that
 type and the code test reads the parse in `_json_value`.
+
+From v1.978 (row LOG6s) 4.8 v1.709's `load_workflows` item gains a sentence after v1.974's, marked restated at
+v1.978, so the restated-sentence test reads the item as ending with both; v1.978's Status clause pushes
+v1.973's off, so the test that read v1.974's clause before v1.973's says it ends the line.
 """
 
 import ast
@@ -209,6 +213,8 @@ R_FILE = (" From v1.974 `load_workflows` refuses a byte that is no UTF-8 naming 
 R_LIMITS = (" From v1.974 `calibrate --workflows` names its file too, by 4.8 v1.974, so the limit no longer holds "
             + MARK + ".")
 R_NOT = " From v1.974 it names its file, by 4.8 v1.974 " + MARK + "."
+R978_LOAD = (" From v1.977 the error on a file that is not JSON is a `json.JSONDecodeError`, that subclass of "
+             "`ValueError`, its message unchanged, by v1.977 below (restated at v1.978, row LOG6s).")  # from v1.978
 
 
 def test_the_four_restated_sentences_and_their_marks():
@@ -217,7 +223,7 @@ def test_the_four_restated_sentences_and_their_marks():
     lines = design.split("\n")
     for start, end, text in (
             ("- `load_workflows(path, tasks=None) -> dict[str, Workflow]` reads ",
-             " with `tasks` None no step is checked.", R_LOAD),
+             " with `tasks` None no step is checked.", R_LOAD + R978_LOAD),  # from v1.978 (row LOG6s)
             ("  - v1.969 workflows file: `load_workflows` reads the workflows file whole ",
              " and before the hash and `item_outcomes`.", R_FILE),
             ("  - v1.969 stated limits: `calibrate --workflows FILE` on a gzip-compressed ",
@@ -246,17 +252,19 @@ CLAUSE = (
     "(row LOG6l)")
 
 
-def test_the_changelog_holds_v1_974_and_its_clause_comes_second_in_the_status_line():
+def test_the_changelog_holds_v1_974_and_its_clause_ends_the_status_line():
     # named test_the_changelog_ends_with_v1_974_and_the_status_line_leads_with_it until v1.975 (row LOG6o),
-    # whose line follows it and whose clause leads
+    # whose line follows it and whose clause leads, and
+    # test_the_changelog_holds_v1_974_and_its_clause_comes_second_in_the_status_line until v1.978 (row LOG6s),
+    # whose clause pushed v1.973's off, so v1.974's is the line's last
     changelog = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")
-    assert changelog[-4] == LINE
-    assert changelog[-5].startswith("- v1.973 (2026-12-15): ")
+    assert changelog[-5] == LINE
+    assert changelog[-6].startswith("- v1.973 (2026-12-15): ")
     assert sum(x.startswith("- v1.974 ") for x in changelog) == 1
     assert LINE.isascii() and not any(d in LINE for d in NO_DASH) and len(LINE.encode("utf-8")) <= 600
     status = DESIGN.read_text(encoding="utf-8").split("\n")[2]
-    assert status.startswith("Status: v1.977, 2026-12-15 (v1.977, ")  # from v1.975 (row LOG6o)
-    assert status.count("(row LOG6o); " + CLAUSE + "; v1.973, spec, code and tests: ") == 1  # from v1.975
+    assert status.startswith("Status: v1.978, 2026-12-15 (v1.978, ")  # from v1.975 (row LOG6o)
+    assert status.count("(row LOG6o); " + CLAUSE + "; earlier versions are in CHANGELOG.md)") == 1  # from v1.978
     assert "; v1.969, " not in status and "(row LOG6g)" not in status  # v1.974's clause pushed v1.969's off
-    assert status.endswith(" (row LOG6j); earlier versions are in CHANGELOG.md)")
+    assert status.endswith(" (row LOG6l); earlier versions are in CHANGELOG.md)")
     assert status.count("; v1.") == 4 and status.isascii()

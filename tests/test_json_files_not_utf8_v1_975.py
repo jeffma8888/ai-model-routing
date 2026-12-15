@@ -16,6 +16,9 @@ calls `_json_value(path)`, which parses `json.loads(_json_text(path))`, and the 
 of `_json_text`; v1.977's bullet follows v1.975's in 4.8, and four of v1.975's sub-bullets gain a sentence
 marked restated at v1.977, so the spec test that read v1.975's as 4.8's last reads it before v1.977's and counts
 its words without those sentences.
+
+From v1.978 (row LOG6s) v1.975's Tests sub-bullet gains a sentence marked restated at v1.978, so the spec test counts
+it apart too.
 """
 
 import ast
@@ -248,6 +251,10 @@ R977 = (  # from v1.977 (row LOG6q): the four sentences v1.977 adds to v1.975's 
 )
 
 
+R978 = (" From v1.977 its no-JSON tests give `<path>: not JSON: ` and that error, and its code tests read the "
+        "parse in `_json_value`, by v1.977's Tests below (restated at v1.978, row LOG6s).")  # from v1.978
+
+
 def bullet():
     design = DESIGN.read_text(encoding="utf-8")
     four = design[design.index("\n### 4.8 "):design.index("\n## 5. Routing")]
@@ -271,6 +278,8 @@ def test_design_4_8_holds_v1_975_before_v1_977():
     for sentence in R977:  # from v1.977 (row LOG6q), counted apart
         assert body.count(sentence) == 1, sentence
         body = body.replace(sentence, "")
+    assert body.count(R978) == 1 and lines[head + len(subs)].endswith(R978)  # from v1.978 (row LOG6s), apart
+    body = body.replace(R978, "")
     for word in ("(row LOG6o, 4.8 v1.974's stated limits; 4.1, 4.2, 4.3, 4.4, 4.6, 10 v1.625)",
                  "`'utf-8' codec can't decode byte 0x8b in position 1: invalid start byte` for a gzip file",
                  "the text v1.974's `_json_text` returns", "`<path>: not UTF-8: byte 0x<hh> at offset <k>`, as",
@@ -314,13 +323,13 @@ def test_the_changelog_holds_v1_975_and_its_clause_comes_second_in_the_status_li
     # named test_the_changelog_ends_with_v1_975_and_the_status_line_leads_with_it until v1.976 (row PRICE3),
     # whose line follows it and whose clause leads
     changelog = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")
-    assert changelog[-3] == LINE
-    assert changelog[-4].startswith("- v1.974 (2026-12-15): ")
+    assert changelog[-4] == LINE
+    assert changelog[-5].startswith("- v1.974 (2026-12-15): ")
     assert sum(x.startswith("- v1.975 ") for x in changelog) == 1
     assert LINE.isascii() and not any(d in LINE for d in NO_DASH) and len(LINE.encode("utf-8")) <= 600
     status = DESIGN.read_text(encoding="utf-8").split("\n")[2]
-    assert status.startswith("Status: v1.977, 2026-12-15 (v1.977, ")  # the newest version leads (each version moves this pin)
+    assert status.startswith("Status: v1.978, 2026-12-15 (v1.978, ")  # the newest version leads (each version moves this pin)
     assert status.count("(row PRICE3); " + CLAUSE + "; v1.974, spec, code and tests: ") == 1  # from v1.976
     assert "; v1.970, " not in status and "(row LOG6b)" not in status  # v1.975's clause pushed v1.970's off
-    assert status.endswith(" (row LOG6j); earlier versions are in CHANGELOG.md)")
+    assert status.endswith(" (row LOG6l); earlier versions are in CHANGELOG.md)")
     assert status.count("; v1.") == 4 and status.isascii()
