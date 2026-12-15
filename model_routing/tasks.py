@@ -381,13 +381,26 @@ _WORKFLOW_FIELDS = tuple(f.name for f in fields(Workflow))
 _WORKFLOW_REQUIRED = ("id", "steps", "bar")
 
 
+def _json_text(path: PathLike) -> str:
+    r"""The text of the JSON file at ``path``: its bytes decoded as UTF-8, ``\r\n`` and ``\r`` read as ``\n``
+    as ``read_text`` reads them. A byte that is no UTF-8 raises ``ValueError`` naming the file, the first byte the
+    decoder cannot read and its offset in the file, counted from 0 (DESIGN 4.8 v1.974)."""
+    data = Path(path).read_bytes()
+    try:
+        text = data.decode("utf-8")
+    except UnicodeDecodeError as exc:
+        raise ValueError(f"{path}: not UTF-8: byte 0x{data[exc.start]:02x} at offset {exc.start}") from None
+    return text.replace("\r\n", "\n").replace("\r", "\n")
+
+
 def load_workflows(path: PathLike, tasks: Optional[Mapping[str, Task]] = None) -> Dict[str, Workflow]:
     """Load ``{"workflows": [...]}`` from JSON into a dict keyed by workflow id (DESIGN 4.8 v1.709).
 
-    With ``tasks`` each step must name one of its keys; with None no step is checked.
+    With ``tasks`` each step must name one of its keys; with None no step is checked. From v1.974 a byte that
+    is no UTF-8 raises ``ValueError`` naming the file, by ``_json_text`` (DESIGN 4.8 v1.974).
     """
     try:
-        raw = json.loads(Path(path).read_text(encoding="utf-8"))
+        raw = json.loads(_json_text(path))
     except json.JSONDecodeError as exc:  # review iter-572 must-fix 1: name the file
         raise ValueError(f"{path}: not JSON: {exc}") from None
     if not isinstance(raw, dict) or not isinstance(raw.get("workflows"), list):
