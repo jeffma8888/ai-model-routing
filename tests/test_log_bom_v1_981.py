@@ -11,6 +11,9 @@ by v1.951's and v1.952's rules. Committed ahead of the code (v1.981 red commit).
 From v1.982 (row LOG8a) v1.982's CHANGELOG line follows v1.981's, its Status clause leading, its item follows
 v1.981's in 8.2, and v1.981's Readers gains a last sentence marked restated at v1.982, so the Status test says
 v1.981's clause comes second and the spec test reads v1.981's item before v1.982's.
+
+From v1.983 (row JSON2) v1.981's Readers gains a last sentence marked restated at v1.983, row JSON2, so the spec
+test counts it apart.
 """
 
 import ast
@@ -350,6 +353,9 @@ def section(number, after):
     return design[start:design.index(f"\n### {after} ", start)]
 
 
+R983 = " From v1.983 the seven read past the mark too, by 4.8 v1.983 (restated at v1.983, row JSON2)."  # from v1.983 (row JSON2)
+
+
 def test_design_8_2_holds_v1_981_before_v1_982():
     # named test_design_8_2_ends_with_v1_981 until v1.982 (row LOG8a), whose item follows it
     lines = section("8.2", "8.3").split("\n")
@@ -364,6 +370,8 @@ def test_design_8_2_holds_v1_981_before_v1_982():
     assert lines[head[0] + 1 + len(subs)].startswith("- v1.982 docs and tests (row LOG8a, ")  # from v1.982
     assert lines[head[0] - 1].startswith("  - Tests (tests/test_log_memory_v1_980.py): ")
     body = "\n".join(lines[head[0]:head[0] + 1 + len(subs)])
+    assert body.count(R983) == 1  # from v1.983 (row JSON2), v1.983's sentence on the Readers line, counted apart
+    body = body.replace(R983, "")
     for word in ("the three bytes 0xef 0xbb 0xbf (U+FEFF)",
                  "`error: <path>:1: invalid JSON: Unexpected UTF-8 BOM (decode using utf-8-sig): line 1 column 1 "
                  "(char 0)` and read none of its 456 records",
@@ -414,13 +422,13 @@ def test_the_changelog_holds_v1_981_and_its_clause_comes_second_in_the_status_li
     # named test_the_changelog_ends_with_v1_981_and_the_status_line_leads_with_it until v1.982 (row LOG8a),
     # whose line follows it and whose clause leads
     changelog = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")
-    assert changelog[-2] == LINE
-    assert changelog[-3].startswith("- v1.980 (2026-12-15): ")
+    assert changelog[-3] == LINE
+    assert changelog[-4].startswith("- v1.980 (2026-12-15): ")
     assert sum(x.startswith("- v1.981 ") for x in changelog) == 1
     assert LINE.isascii() and not any(d in LINE for d in NO_DASH) and len(LINE.encode("utf-8")) <= 600
     status = DESIGN.read_text(encoding="utf-8").split("\n")[2]
-    assert status.startswith("Status: v1.982, 2026-12-15 (v1.982, ")  # the newest version leads (each version moves this pin)
+    assert status.startswith("Status: v1.983, 2026-12-15 (v1.983, ")  # the newest version leads (each version moves this pin)
     assert status.count("(row LOG8a); " + CLAUSE + "; v1.980, docs and tests: ") == 1  # from v1.982
     assert "; v1.976, " not in status and "(row PRICE3)" not in status  # v1.981's clause pushed v1.976's off
-    assert status.endswith(" (row LOG6s); earlier versions are in CHANGELOG.md)")
+    assert status.endswith(" (row JSON1); earlier versions are in CHANGELOG.md)")
     assert status.count("; v1.") == 4 and status.isascii() and len(status.encode("utf-8")) <= 6000

@@ -23,6 +23,10 @@ v1.973's off, so the test that read v1.974's clause before v1.973's says it ends
 From v1.979 (row JSON1) `_json_value` parses `json.loads(text, object_pairs_hook=_one_name_each)` of
 `text = _json_text(path)`, so the code test reads those; v1.979's Status clause pushes v1.974's off, so the
 Status test checks that it has left the line.
+
+From v1.983 (row JSON2) `_json_text` drops a byte order mark at the text's start, so the no-JSON test's mark case
+puts the mark before a text that is no JSON and gives its plain twin's message; v1.974's Line ends and Tests
+each gain a sentence marked restated at v1.983, which the spec test's words do not count.
 """
 
 import ast
@@ -88,18 +92,20 @@ def v1_973_message(path):
 
 @pytest.mark.parametrize("data", [
     b'{\r\n  "workflows": [\r\n  ,\r\n]}', b'{\r  "workflows": [\r  ,\r]}', b'{\n\r\n\r "workflows": x}',
-    b'\xef\xbb\xbf{"workflows": []}',
+    b'\xef\xbb\xbf{"workflows": [,]}',  # from v1.983 (row JSON2) the mark before a text that is no JSON
 ], ids=["crlf", "cr", "mixed", "byte-order-mark"])
 def test_a_file_that_is_no_json_gives_v1_973_s_message(tmp_path, data):
     path = tmp_path / "workflows.json"
     path.write_bytes(data)
-    expected = v1_973_message(path)
+    twin = tmp_path / "twin.json"  # from v1.983 (row JSON2) the mark is read past: the plain twin's message
+    twin.write_bytes(data[3:] if data.startswith(b"\xef\xbb\xbf") else data)
+    expected = v1_973_message(twin).replace(str(twin), str(path), 1)
     with pytest.raises(json.JSONDecodeError) as caught:  # from v1.977 (row LOG6q), a ValueError as before
         load_workflows(path)
     assert type(caught.value) is json.JSONDecodeError and str(caught.value) == expected
     assert expected.startswith(f"{path}: not JSON: ")
     if data.startswith(b"\xef\xbb\xbf"):
-        assert expected == f"{path}: not JSON: Unexpected UTF-8 BOM (decode using utf-8-sig): line 1 column 1 (char 0)"
+        assert expected == f"{path}: not JSON: Expecting value: line 1 column 16 (char 15)"  # from v1.983 (row JSON2)
     else:
         assert " line 3 " in expected or " line 4 " in expected  # the line ends counted as read_text read them
 
@@ -265,13 +271,13 @@ def test_the_changelog_holds_v1_974_and_its_clause_left_the_status_line():
     # test_the_changelog_holds_v1_974_and_its_clause_comes_second_in_the_status_line until v1.978 (row LOG6s),
     # whose clause pushed v1.973's off, so v1.974's is the line's last
     changelog = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")
-    assert changelog[-9] == LINE
-    assert changelog[-10].startswith("- v1.973 (2026-12-15): ")
+    assert changelog[-10] == LINE
+    assert changelog[-11].startswith("- v1.973 (2026-12-15): ")
     assert sum(x.startswith("- v1.974 ") for x in changelog) == 1
     assert LINE.isascii() and not any(d in LINE for d in NO_DASH) and len(LINE.encode("utf-8")) <= 600
     status = DESIGN.read_text(encoding="utf-8").split("\n")[2]
-    assert status.startswith("Status: v1.982, 2026-12-15 (v1.982, ")  # from v1.975 (row LOG6o)
+    assert status.startswith("Status: v1.983, 2026-12-15 (v1.983, ")  # from v1.975 (row LOG6o)
     assert "; v1.974, " not in status and "(row LOG6l)" not in status and CLAUSE not in status  # from v1.979
     assert "; v1.969, " not in status and "(row LOG6g)" not in status  # v1.974's clause pushed v1.969's off
-    assert status.endswith(" (row LOG6s); earlier versions are in CHANGELOG.md)")
+    assert status.endswith(" (row JSON1); earlier versions are in CHANGELOG.md)")
     assert status.count("; v1.") == 4 and status.isascii()

@@ -9,6 +9,10 @@ the first name, in the text's order, that its object already holds.
 
 From v1.980 (row LOG7) v1.980's CHANGELOG line follows v1.979's, its Status clause leading, so the test that read
 v1.979's as last and leading says it comes second.
+
+From v1.983 (row JSON2) v1.983's bullet follows v1.979's in 4.8, so the spec test reads v1.979's bullet before
+v1.983's, and v1.983's Status clause pushes v1.978's off, so the test that read v1.979's clause before v1.978's
+says it is the line's last.
 """
 
 import ast
@@ -285,16 +289,18 @@ def test_the_two_restated_sentences_and_their_marks():
     assert "\n".join(lines).count(MARK) == 2
 
 
-def test_design_4_8_ends_with_v1_979():
+def test_design_4_8_holds_v1_979_before_v1_983():
+    # named test_design_4_8_ends_with_v1_979 until v1.983 (row JSON2), whose bullet follows it
     lines = four_eight()
     head = [i for i, x in enumerate(lines)
             if x.startswith("- v1.979 a name given twice in one object of a file read whole (row JSON1, ")]
     assert len(head) == 1
     head = head[0]
-    subs = [x[4:].split(":", 1)[0] for x in lines[head + 1:] if x.startswith("  - ")]
+    n = next(i for i, x in enumerate(lines[head + 1:]) if not x.startswith("  - "))  # from v1.983
+    subs = [x[4:].split(":", 1)[0] for x in lines[head + 1:head + 1 + n]]
     assert subs == ["Read", "Type", "Which name", "Order", "Messages", "Unchanged", "Stated limits",
                     "Restated in place", "Code", "Tests (tests/test_json_names_once_v1_979.py)"]
-    assert lines[head + 1 + len(subs):] == [""]
+    assert lines[head + 1 + len(subs)].startswith("- v1.983 a byte order mark at the start of a file read whole ")  # from v1.983
     assert lines[head - 1].startswith("  - Tests (tests/test_design_not_json_named_v1_978.py): ")
     body = "\n".join(lines[head:head + 1 + len(subs)])
     for word in ("(row JSON1, SCOUT iter 920; 4.8 v1.977)", "`\"bar\": 0.85` and then `\"bar\": 0.10`",
@@ -331,17 +337,19 @@ CLAUSE = (
     "with no error (row JSON1)")
 
 
-def test_the_changelog_holds_v1_979_and_its_clause_comes_second_in_the_status_line():
+def test_the_changelog_holds_v1_979_and_its_clause_ends_the_status_line():
     # named test_the_changelog_ends_with_v1_979_and_the_status_line_leads_with_it until v1.980 (row LOG7),
-    # whose line follows it and whose clause leads
+    # whose line follows it and whose clause leads, and
+    # test_the_changelog_holds_v1_979_and_its_clause_comes_second_in_the_status_line until v1.983 (row JSON2),
+    # whose clause pushed v1.978's off, so v1.979's is the line's last
     changelog = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")
-    assert changelog[-4] == LINE
-    assert changelog[-5].startswith("- v1.978 (2026-12-15): ")
+    assert changelog[-5] == LINE
+    assert changelog[-6].startswith("- v1.978 (2026-12-15): ")
     assert sum(x.startswith("- v1.979 ") for x in changelog) == 1
     assert LINE.isascii() and not any(d in LINE for d in NO_DASH) and len(LINE.encode("utf-8")) <= 600
     status = DESIGN.read_text(encoding="utf-8").split("\n")[2]
-    assert status.startswith("Status: v1.982, 2026-12-15 (v1.982, ")  # the newest version leads (each version moves this pin)
-    assert status.count("(row LOG7); " + CLAUSE + "; v1.978, docs and tests: ") == 1  # from v1.980
+    assert status.startswith("Status: v1.983, 2026-12-15 (v1.983, ")  # the newest version leads (each version moves this pin)
+    assert status.count("(row LOG7); " + CLAUSE + "; earlier versions are in CHANGELOG.md)") == 1  # from v1.983
     assert "; v1.974, " not in status and "(row LOG6l)" not in status  # v1.979's clause pushed v1.974's off
-    assert status.endswith(" (row LOG6s); earlier versions are in CHANGELOG.md)")
+    assert status.endswith(" (row JSON1); earlier versions are in CHANGELOG.md)")
     assert status.count("; v1.") == 4 and status.isascii()

@@ -26,6 +26,10 @@ that read v1.975's clause before v1.974's says it is the line's last.
 
 From v1.980 (row LOG7) v1.980's Status clause pushes v1.975's off, so the Status test checks that it has left
 the line.
+
+From v1.983 (row JSON2) `_json_text` drops a byte order mark at the text's start, so the no-JSON test's mark case
+puts the mark before a text that is no JSON and gives its plain twin's error; v1.975's Line ends and Tests each
+gain a sentence marked restated at v1.983, so the spec test counts them apart.
 """
 
 import ast
@@ -96,13 +100,15 @@ def v1_974_error(path):
 @pytest.mark.parametrize("name", NAMES)
 @pytest.mark.parametrize("data", [
     b'{"x": ,}', b'{\r\n  "x": [\r\n  ,\r\n]}', b'{\r  "x": [\r  ,\r]}', b'{\n\r\n\r "x": y}',
-    b'\xef\xbb\xbf{"x": []}',
+    b'\xef\xbb\xbf{"x": ,}',  # from v1.983 (row JSON2) the mark before a text that is no JSON
 ], ids=["plain", "crlf", "cr", "mixed", "byte-order-mark"])
 def test_a_file_that_is_no_json_raises_the_decoders_error_naming_the_file(tmp_path, name, data):
     # named test_a_file_that_is_no_json_still_raises_the_decoders_error_naming_no_file until v1.977 (row LOG6q)
     path = tmp_path / "file.json"
     path.write_bytes(data)
-    expected = v1_974_error(path)
+    twin = tmp_path / "twin.json"  # from v1.983 (row JSON2) the mark is read past: the plain twin's error
+    twin.write_bytes(data[3:] if data.startswith(b"\xef\xbb\xbf") else data)
+    expected = v1_974_error(twin)
     with pytest.raises(json.JSONDecodeError) as caught:
         READ[name](path)
     assert str(caught.value) == f"{path}: not JSON: {expected}"  # from v1.977 (row LOG6q)
@@ -110,7 +116,7 @@ def test_a_file_that_is_no_json_raises_the_decoders_error_naming_the_file(tmp_pa
     if data == b'{"x": ,}':
         assert expected == "Expecting value: line 1 column 7 (char 6)"
     elif data.startswith(b"\xef\xbb\xbf"):
-        assert expected == "Unexpected UTF-8 BOM (decode using utf-8-sig): line 1 column 1 (char 0)"
+        assert expected == "Expecting value: line 1 column 7 (char 6)"  # from v1.983 (row JSON2)
     else:
         assert " line 3 " in expected or " line 4 " in expected  # the line ends counted as read_text read them
 
@@ -264,6 +270,12 @@ R978 = (" From v1.977 its no-JSON tests give `<path>: not JSON: ` and that error
         "parse in `_json_value`, by v1.977's Tests below (restated at v1.978, row LOG6s).")  # from v1.978
 
 
+R983_B = (" From v1.983 `_json_text` drops the mark before the parse, so each of the six reads such a file as "
+          "its plain twin, by v1.983 below (restated at v1.983, row JSON2).")  # from v1.983 (row JSON2)
+R983_T = (" From v1.983 its byte order mark case puts the mark before a text that is no JSON and gives its "
+          "plain twin's message, by v1.983 below (restated at v1.983, row JSON2).")  # from v1.983 (row JSON2)
+
+
 def bullet():
     design = DESIGN.read_text(encoding="utf-8")
     four = design[design.index("\n### 4.8 "):design.index("\n## 5. Routing")]
@@ -287,8 +299,11 @@ def test_design_4_8_holds_v1_975_before_v1_977():
     for sentence in R977:  # from v1.977 (row LOG6q), counted apart
         assert body.count(sentence) == 1, sentence
         body = body.replace(sentence, "")
-    assert body.count(R978) == 1 and lines[head + len(subs)].endswith(R978)  # from v1.978 (row LOG6s), apart
+    assert body.count(R978) == 1 and lines[head + len(subs)].endswith(R978 + R983_T)  # from v1.978 (row LOG6s), apart
     body = body.replace(R978, "")
+    for sentence in (R983_B, R983_T):  # from v1.983 (row JSON2), counted apart
+        assert body.count(sentence) == 1, sentence
+        body = body.replace(sentence, "")
     for word in ("(row LOG6o, 4.8 v1.974's stated limits; 4.1, 4.2, 4.3, 4.4, 4.6, 10 v1.625)",
                  "`'utf-8' codec can't decode byte 0x8b in position 1: invalid start byte` for a gzip file",
                  "the text v1.974's `_json_text` returns", "`<path>: not UTF-8: byte 0x<hh> at offset <k>`, as",
@@ -336,13 +351,13 @@ def test_the_changelog_holds_v1_975_and_its_clause_has_left_the_status_line():
     # test_the_changelog_holds_v1_975_and_its_clause_ends_the_status_line until v1.980 (row LOG7), whose clause
     # pushed v1.975's off
     changelog = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")
-    assert changelog[-8] == LINE
-    assert changelog[-9].startswith("- v1.974 (2026-12-15): ")
+    assert changelog[-9] == LINE
+    assert changelog[-10].startswith("- v1.974 (2026-12-15): ")
     assert sum(x.startswith("- v1.975 ") for x in changelog) == 1
     assert LINE.isascii() and not any(d in LINE for d in NO_DASH) and len(LINE.encode("utf-8")) <= 600
     status = DESIGN.read_text(encoding="utf-8").split("\n")[2]
-    assert status.startswith("Status: v1.982, 2026-12-15 (v1.982, ")  # the newest version leads (each version moves this pin)
+    assert status.startswith("Status: v1.983, 2026-12-15 (v1.983, ")  # the newest version leads (each version moves this pin)
     assert "; v1.975, " not in status and "(row LOG6o)" not in status and CLAUSE not in status  # from v1.980
     assert "; v1.970, " not in status and "(row LOG6b)" not in status  # v1.975's clause pushed v1.970's off
-    assert status.endswith(" (row LOG6s); earlier versions are in CHANGELOG.md)")
+    assert status.endswith(" (row JSON1); earlier versions are in CHANGELOG.md)")
     assert status.count("; v1.") == 4 and status.isascii()

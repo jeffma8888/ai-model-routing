@@ -7,6 +7,10 @@ or `evaluate --outcomes` on a file that starts with the mark, put the mark at li
 UTF-32 mark. From v1.982 the Readers sub-bullet gains a last sentence, marked restated at v1.982, row LOG8a, its
 other words keeping their v1.981 bytes (checked by sha256 with the sentence taken back), and these tests run each
 of those cases. No file of model_routing/ changes; tests and docs only, so no red commit.
+
+From v1.983 (row JSON2) v1.983's CHANGELOG line follows v1.982's, its Status clause leading, and v1.981's Readers
+gains a second last sentence, marked restated at v1.983, so the Status test says v1.982's clause comes second
+and the Readers test counts that sentence apart.
 """
 
 import ast
@@ -41,6 +45,7 @@ ADDED = (" v1.967 holds no Readers sub-bullet of its own: the list is v1.966's R
          "v1.971, and the log `demo` has just written, which that list does not name, is the one `demo --budgets` "
          "reads back by `load_records` for its budgets table " + MARK + ".")
 READERS_V1_981_SHA256 = "3ffecc7dd37c05fa35c5f40a07f018234dd334f5c7de88af34ca2c5b0608f2c6"  # read at 5664e1c
+R983 = " From v1.983 the seven read past the mark too, by 4.8 v1.983 (restated at v1.983, row JSON2)."  # from v1.983 (row JSON2)
 
 
 def run(args, **kwargs):
@@ -211,6 +216,8 @@ def design_lines():
 
 def test_v1_981_s_readers_ends_with_the_sentence_and_keeps_its_v1_981_bytes():
     found = [x for x in design_lines() if x.startswith(READERS_START)]
+    assert len(found) == 1 and found[0].endswith(ADDED + R983)  # from v1.983 (row JSON2), its sentence follows
+    found = [found[0][:-len(R983)]]  # counted apart
     assert len(found) == 1 and found[0].endswith(ADDED) and found[0].count(MARK) == 1
     before = found[0][:-len(ADDED)]
     assert hashlib.sha256(before.encode("utf-8")).hexdigest() == READERS_V1_981_SHA256
@@ -280,14 +287,17 @@ CLAUSE = (
     "the UTF-32 marks are tested (row LOG8a)")
 
 
-def test_the_changelog_ends_with_v1_982_and_the_status_line_leads_with_it():
+def test_the_changelog_holds_v1_982_and_its_clause_comes_second_in_the_status_line():
+    # named test_the_changelog_ends_with_v1_982_and_the_status_line_leads_with_it until v1.983 (row JSON2),
+    # whose line follows it and whose clause leads
     changelog = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")
-    assert changelog[-1] == LINE
-    assert changelog[-2].startswith("- v1.981 (2026-12-15): ")
+    assert changelog[-2] == LINE
+    assert changelog[-3].startswith("- v1.981 (2026-12-15): ")
     assert sum(x.startswith("- v1.982 ") for x in changelog) == 1
     assert LINE.isascii() and not any(d in LINE for d in NO_DASH) and len(LINE.encode("utf-8")) <= 600
     status = design_lines()[2]
-    assert status.startswith("Status: v1.982, 2026-12-15 (" + CLAUSE + "; v1.981, spec, code and tests: ")
+    assert status.startswith("Status: v1.983, 2026-12-15 (v1.983, ")  # the newest version leads (each version moves this pin)
+    assert status.count("(row JSON2); " + CLAUSE + "; v1.981, spec, code and tests: ") == 1  # from v1.983
     assert "; v1.977, " not in status and "(row LOG6q)" not in status  # v1.982's clause pushed v1.977's off
-    assert status.endswith(" (row LOG6s); earlier versions are in CHANGELOG.md)")
+    assert status.endswith(" (row JSON1); earlier versions are in CHANGELOG.md)")
     assert status.count("; v1.") == 4 and status.isascii() and len(status.encode("utf-8")) <= 6000
