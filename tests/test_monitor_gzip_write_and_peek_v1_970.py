@@ -10,6 +10,9 @@ tests and spec lines only, no red commit.
 
 From v1.971 (row LOG6d, review iter-909 should-fix 2) v1.971's CHANGELOG line follows v1.970's, its Status
 clause leading, so the test that read v1.970's as last and leading says it comes second.
+
+From v1.973 (row LOG6j, review iter-913 nit 6) v1.973's bullet follows v1.970's in 8.2, so the spec test that read
+v1.970's as 8.2's last reads it before v1.973's.
 """
 
 import gzip
@@ -273,7 +276,8 @@ def section_82():
     return design[start:design.index("\n### 8.3 ", start)]
 
 
-def test_design_8_2_ends_with_v1_970():
+def test_design_8_2_holds_v1_970_before_v1_973():
+    # named test_design_8_2_ends_with_v1_970 until v1.973 (row LOG6j), whose bullet follows it
     lines = section_82().split("\n")
     head = [i for i, line in enumerate(lines) if line.startswith("- v1.970 tests (row LOG6b, ")]
     assert len(head) == 1
@@ -284,7 +288,7 @@ def test_design_8_2_ends_with_v1_970():
         subs.append(line[4:].split(":", 1)[0])
     assert subs == ["Write", "Stated limits", "Code", "Tests (tests/test_monitor_gzip_write_and_peek_v1_970.py)"]
     assert lines[head[0] - 1].startswith("  - Tests (tests/test_cli_gzip_inputs_v1_967.py): ")
-    assert lines[head[0] + len(subs) + 1:] == [""]
+    assert lines[head[0] + len(subs) + 1].startswith("- v1.973 a `Monitor` on a gzip-compressed file (row LOG6j, ")
     body = "\n".join(lines[head[0]:head[0] + 1 + len(subs)])
     for word in ("review iter-908 should-fix 2 and 3", "which a writer that compressed under another name would pass",
                  "by their words alone", "`calls.jsonl.gz`, `calls.gz` or `calls.jsonl.GZ`",
@@ -319,13 +323,13 @@ def test_the_changelog_holds_v1_970_and_its_clause_comes_second_in_the_status_li
     # named test_the_changelog_ends_with_v1_970_and_the_status_line_leads_with_it until v1.971 (row LOG6d),
     # whose line follows it and whose clause leads
     changelog = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")
-    assert changelog[-3] == LINE
-    assert changelog[-4].startswith("- v1.969 (2026-12-14): ")
+    assert changelog[-4] == LINE
+    assert changelog[-5].startswith("- v1.969 (2026-12-14): ")
     assert sum(x.startswith("- v1.970 ") for x in changelog) == 1
     assert LINE.isascii() and not any(x in LINE for x in NO_DASH) and len(LINE.encode("utf-8")) <= 600
     status = DESIGN.read_text(encoding="utf-8").split("\n")[2]
-    assert status.startswith("Status: v1.972, 2026-12-15 (v1.972, ")  # from v1.971 (row LOG6d)
+    assert status.startswith("Status: v1.973, 2026-12-15 (v1.973, ")  # from v1.971 (row LOG6d)
     assert status.count("(row LOG6d); " + CLAUSE + "; v1.969, tests: ") == 1  # from v1.971
     assert "; v1.965, " not in status and "(row LOG5i)" not in status  # v1.970's clause pushed v1.965's off
-    assert status.endswith(" (row LOG6c); earlier versions are in CHANGELOG.md)")
+    assert status.endswith(" (row LOG6g); earlier versions are in CHANGELOG.md)")
     assert status.count("; v1.") == 4 and status.isascii()
