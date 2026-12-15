@@ -7,6 +7,9 @@ text by a reader of its own, so a gzip-compressed matrix, or any byte that is no
 is read as its plain twin, one cut short or holding a byte that is no UTF-8 is refused naming the file, and a bad
 line's message is 8.2's. A plain UTF-8 matrix gives every v1.970 Outcome, so no README transcript or evidence file
 changes.
+
+From v1.972 (row LOG6e, review iter-909 should-fix 3 and nit 1) v1.972's CHANGELOG line follows v1.971's, its
+Status clause leading, so the test that read v1.971's as last and leading says it comes second.
 """
 
 import ast
@@ -237,14 +240,17 @@ def test_the_three_restated_sentences_and_their_marks():
         assert text.isascii() and not any(d in text for d in NO_DASH)
 
 
-def test_the_changelog_ends_with_v1_971_and_the_status_line_leads_with_it():
+def test_the_changelog_holds_v1_971_and_its_clause_comes_second_in_the_status_line():
+    # named test_the_changelog_ends_with_v1_971_and_the_status_line_leads_with_it until v1.972 (row LOG6e),
+    # whose line follows it and whose clause leads
     changelog = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")
-    assert changelog[-1] == LINE
-    assert changelog[-2].startswith("- v1.970 (2026-12-14): ")
+    assert changelog[-2] == LINE
+    assert changelog[-3].startswith("- v1.970 (2026-12-14): ")
     assert sum(x.startswith("- v1.971 ") for x in changelog) == 1
     assert LINE.isascii() and not any(d in LINE for d in NO_DASH) and len(LINE.encode("utf-8")) <= 600
     status = DESIGN.read_text(encoding="utf-8").split("\n")[2]
-    assert status.startswith("Status: v1.971, 2026-12-14 (" + CLAUSE + "; v1.970, tests: ")
+    assert status.startswith("Status: v1.972, 2026-12-15 (v1.972, ")  # from v1.972 (row LOG6e)
+    assert status.count("(row LOG6e); " + CLAUSE + "; v1.970, tests: ") == 1  # from v1.972
     assert "; v1.966, " not in status and "(row LOG6)" not in status  # v1.971's clause pushed v1.966's off
-    assert status.endswith(" (row LOG6a); earlier versions are in CHANGELOG.md)")
+    assert status.endswith(" (row LOG6c); earlier versions are in CHANGELOG.md)")
     assert status.count("; v1.") == 4 and status.isascii()

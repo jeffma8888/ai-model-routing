@@ -351,13 +351,13 @@ def test_the_changelog_holds_v1_966_and_its_clause_has_left_the_status_line():
     # test_the_changelog_holds_v1_966_and_its_clause_ends_the_status_line until v1.971 (row LOG6d), whose clause
     # pushed v1.966's off
     changelog = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")
-    assert changelog[-6] == LINE
-    assert changelog[-7].startswith("- v1.965 (2026-12-14): ")
+    assert changelog[-7] == LINE
+    assert changelog[-8].startswith("- v1.965 (2026-12-14): ")
     assert sum(line.startswith("- v1.966 ") for line in changelog) == 1
     assert LINE.isascii() and not any(d in LINE for d in NO_DASH) and len(LINE.encode("utf-8")) <= 600
     status = DESIGN.read_text(encoding="utf-8").split("\n")[2]
-    assert status.startswith("Status: v1.971, 2026-12-14 (v1.971, ")  # from v1.967 (row LOG6a)
+    assert status.startswith("Status: v1.972, 2026-12-15 (v1.972, ")  # from v1.967 (row LOG6a)
     assert CLAUSE not in status and "; v1.966, " not in status and "(row LOG6)" not in status  # from v1.971
     assert "; v1.961, " not in status and "(row LOG5a)" not in status
-    assert status.endswith(" (row LOG6a); earlier versions are in CHANGELOG.md)")
+    assert status.endswith(" (row LOG6c); earlier versions are in CHANGELOG.md)")
     assert status.count("; v1.") == 4 and status.isascii()

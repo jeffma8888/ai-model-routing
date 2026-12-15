@@ -310,14 +310,14 @@ def test_the_changelog_line_and_the_status_line_no_longer_holds_its_clause():
     # named test_the_changelog_and_status_lines until row T91 (at v1.809): v1.804's clause left the Status line at
     # v1.809, its CHANGELOG line staying
     changelog = read("CHANGELOG.md").rstrip("\n").splitlines()
-    assert changelog[-168].startswith("- v1.804 (2026-12-04): docs and tests (4.6, row BUDGET2d, part BUDGET2d2, the "
+    assert changelog[-169].startswith("- v1.804 (2026-12-04): docs and tests (4.6, row BUDGET2d, part BUDGET2d2, the "
                                     "last part of BUDGET2d and BUDGET2). README's production section gains one "
                                     "paragraph, after the two on budgets: ")
-    assert changelog[-168].endswith(" Every README transcript and evidence file keeps its bytes.")
-    assert len(changelog[-168].encode("utf-8")) <= 600 and changelog[-168].isascii()
+    assert changelog[-169].endswith(" Every README transcript and evidence file keeps its bytes.")
+    assert len(changelog[-169].encode("utf-8")) <= 600 and changelog[-169].isascii()
     status = read("DESIGN.md").split("\n")[2]
-    assert status.startswith("Status: v1.971, 2026-12-14 (v1.971, ")  # the newest version leads
+    assert status.startswith("Status: v1.972, 2026-12-15 (v1.972, ")  # the newest version leads
     # its clause came second from v1.805 (row FIT2), ended the line from v1.808 (row T87), where v1.803's clause
     # left it, and left it at v1.809 (row T91)
     assert "; v1.804, docs and tests: " not in status and "(row BUDGET2d2)" not in status
-    assert status.endswith("(row LOG6a); earlier versions are in CHANGELOG.md)") and status.count("; v1.") == 4
+    assert status.endswith("(row LOG6c); earlier versions are in CHANGELOG.md)") and status.count("; v1.") == 4

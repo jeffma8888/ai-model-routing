@@ -20,6 +20,10 @@ From v1.971 (row LOG6d, review iter-909 should-fix 2) `evaluate --outcomes` read
 (12.1 v1.971), so the second limit's test reads a gzip matrix as its plain twin, the reader-call test reads
 `_read_rows`' call of that reader, the Readers sub-bullet gains a sentence after v1.967's, and v1.971's Status
 clause pushes v1.966's off, so v1.967's is the line's last.
+
+From v1.972 (row LOG6e, review iter-909 should-fix 3 and nit 1) the Hash sub-bullet cites 10 v1.602 for the
+results file, the words the spec test reads keeping their bytes, and v1.972's Status clause pushes v1.967's off,
+so the test that read v1.967's as the line's last says it has left the line.
 """
 
 import ast
@@ -366,20 +370,22 @@ def test_design_8_2_states_v1_967():
     assert body.isascii() and not any(d in body for d in NO_DASH) and "``" not in body
 
 
-def test_the_changelog_holds_v1_967_and_its_clause_ends_the_status_line():
+def test_the_changelog_holds_v1_967_and_its_clause_has_left_the_status_line():
     # named test_the_changelog_ends_with_v1_967_and_the_status_line_leads_with_it until v1.968 (row LOG6c),
     # whose line follows it and whose clause leads, and
     # test_the_changelog_holds_v1_967_and_its_clause_comes_second_in_the_status_line until v1.971 (row LOG6d),
-    # whose clause pushed v1.966's off, so v1.967's is the line's last
+    # whose clause pushed v1.966's off, so v1.967's was the line's last, and
+    # test_the_changelog_holds_v1_967_and_its_clause_ends_the_status_line until v1.972 (row LOG6e), whose clause
+    # pushed v1.967's off
     changelog = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")
-    assert changelog[-5] == V1_967_LINE
-    assert changelog[-6].startswith("- v1.966 (2026-12-14): ")
+    assert changelog[-6] == V1_967_LINE
+    assert changelog[-7].startswith("- v1.966 (2026-12-14): ")
     assert sum(line.startswith("- v1.967 ") for line in changelog) == 1
     assert V1_967_LINE.isascii() and not any(d in V1_967_LINE for d in NO_DASH)
     assert len(V1_967_LINE.encode("utf-8")) <= 600
     status = DESIGN.read_text(encoding="utf-8").split("\n")[2]
-    assert status.startswith("Status: v1.971, 2026-12-14 (v1.971, ")  # from v1.968 (row LOG6c)
-    assert status.count("(row LOG6c); " + CLAUSE_V1_967 + "; earlier versions are in CHANGELOG.md)") == 1  # v1.971
+    assert status.startswith("Status: v1.972, 2026-12-15 (v1.972, ")  # from v1.968 (row LOG6c)
+    assert CLAUSE_V1_967 not in status and "; v1.967, " not in status and "(row LOG6a)" not in status  # from v1.972
     assert "; v1.962, " not in status and "(row LOG5b)" not in status  # v1.967's clause pushed v1.962's off
-    assert status.endswith(" (row LOG6a); earlier versions are in CHANGELOG.md)")
+    assert status.endswith(" (row LOG6c); earlier versions are in CHANGELOG.md)")
     assert status.count("; v1.") == 4 and status.isascii()

@@ -264,7 +264,7 @@ def test_the_changelog_holds_v1_927_and_its_clause_has_left_the_status_line():
     # named test_the_changelog_ends_with_v1_927_and_the_status_line_leads_with_it until v1.928 (row DOC99), whose
     # line follows it and whose clause leads
     changelog = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")
-    last = changelog[-45]
+    last = changelog[-46]
     assert last.startswith("- v1.927 (2026-12-12): docs and tests (5.2, 10, row DEL1i, part DEL1ic2). README's pair "
                            "paragraph in `## Running it in production` names `model-routing report --log PATH "
                            "--sides`, ")
@@ -275,13 +275,13 @@ def test_the_changelog_holds_v1_927_and_its_clause_has_left_the_status_line():
     assert last.endswith(" No package module, README transcript or evidence file changes.")
     assert "bytes" not in last and last.isascii() and _bytes(last) <= 600 and not any(d in last for d in NO_DASH)
     assert sum(line.startswith("- v1.927 ") for line in changelog) == 1
-    assert changelog[-46].startswith("- v1.926 (2026-12-12): ")
+    assert changelog[-47].startswith("- v1.926 (2026-12-12): ")
     status = _design().split("\n")[2]
-    assert status.startswith("Status: v1.971, 2026-12-14 (v1.971, ")  # from v1.928 (row DOC99)
+    assert status.startswith("Status: v1.972, 2026-12-15 (v1.972, ")  # from v1.928 (row DOC99)
     assert "; v1.927, " not in status and "(row DEL1ic2)" not in status  # from v1.932 (row DOC102)
     # v1.927's clause pushed v1.922's (row ENSEMBLE4c) off, and v1.928's v1.923's (row DEL1ia); the line's last
     # clause is the one the endswith below names
     assert "; v1.922, " not in status and "(row ENSEMBLE4c)" not in status
     assert "; v1.923, " not in status and "(row DEL1ia)" not in status
-    assert status.endswith(" (row LOG6a); earlier versions are in CHANGELOG.md)")
+    assert status.endswith(" (row LOG6c); earlier versions are in CHANGELOG.md)")
     assert status.count("; v1.") == 4 and status.isascii()
