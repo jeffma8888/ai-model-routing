@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import json
 import math
 import re
 from dataclasses import dataclass, field, replace
@@ -10,7 +9,7 @@ from datetime import date, datetime
 from pathlib import Path
 from typing import Dict, Iterable, Mapping, Optional, Tuple, Union
 
-from .tasks import _json_text
+from .tasks import _json_value
 
 PathLike = Union[str, Path]
 _ISO_DAY = re.compile(r"[0-9]{4}-[0-9]{2}-[0-9]{2}")
@@ -692,7 +691,7 @@ class Registry:
         Extra keys of a row are ignored, but for an hourly key on a list row (DESIGN 4.1 v1.581).
         A fine-tune row may leave out its family, taking its base row's (4.1 v1.582).
         """
-        raw = json.loads(_json_text(path))
+        raw = _json_value(path)
         if not isinstance(raw, dict) or not isinstance(raw.get("models"), list):
             raise ValueError(f"{path}: expected an object with a 'models' list")
         file_day = _file_day(raw.get("as_of"))  # DESIGN 4.1 v1.716: never an error

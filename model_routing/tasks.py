@@ -274,7 +274,7 @@ def _load_cascades(path: PathLike, value) -> Tuple[Cascade, ...]:
 
 def load_tasks(path: PathLike) -> Dict[str, Task]:
     """Load ``{"tasks": [...]}`` from JSON into a dict keyed by task name."""
-    raw = json.loads(_json_text(path))
+    raw = _json_value(path)
     if not isinstance(raw, dict) or not isinstance(raw.get("tasks"), list):
         raise ValueError(f"{path}: expected an object with a 'tasks' list")
     tasks: Dict[str, Task] = {}
@@ -385,7 +385,8 @@ def _json_text(path: PathLike) -> str:
     r"""The text of the JSON file at ``path``: its bytes decoded as UTF-8, ``\r\n`` and ``\r`` read as ``\n``
     as ``read_text`` reads them. A byte that is no UTF-8 raises ``ValueError`` naming the file, the first byte the
     decoder cannot read and its offset in the file, counted from 0 (DESIGN 4.8 v1.974). From v1.975 the package's
-    other readers of a whole JSON file parse its text too (DESIGN 4.8 v1.975)."""
+    other readers of a whole JSON file parse its text too (DESIGN 4.8 v1.975), and from v1.977 all seven parse it by
+    ``_json_value`` (DESIGN 4.8 v1.977)."""
     data = Path(path).read_bytes()
     try:
         text = data.decode("utf-8")
@@ -394,16 +395,25 @@ def _json_text(path: PathLike) -> str:
     return text.replace("\r\n", "\n").replace("\r", "\n")
 
 
+def _json_value(path: PathLike):
+    """The JSON value of the file at ``path``: the text ``_json_text`` returns, parsed. A text that is no JSON raises
+    ``json.JSONDecodeError`` naming the file, ``<path>: not JSON: <the error>``, its line, column, char and text the
+    decoder's, so a caller that catches it or ``ValueError`` catches it as before. The seven readers of a whole JSON
+    file parse by it (DESIGN 4.8 v1.977)."""
+    try:
+        return json.loads(_json_text(path))
+    except json.JSONDecodeError as exc:  # review iter-572 must-fix 1, for every reader: name the file
+        raise json.JSONDecodeError(f"{path}: not JSON: {exc.msg}", exc.doc, exc.pos) from None
+
+
 def load_workflows(path: PathLike, tasks: Optional[Mapping[str, Task]] = None) -> Dict[str, Workflow]:
     """Load ``{"workflows": [...]}`` from JSON into a dict keyed by workflow id (DESIGN 4.8 v1.709).
 
     With ``tasks`` each step must name one of its keys; with None no step is checked. From v1.974 a byte that
-    is no UTF-8 raises ``ValueError`` naming the file, by ``_json_text`` (DESIGN 4.8 v1.974).
+    is no UTF-8 raises ``ValueError`` naming the file, by ``_json_text`` (DESIGN 4.8 v1.974), and from v1.977 a file
+    that is no JSON raises ``json.JSONDecodeError``, that subclass of it, by ``_json_value`` (DESIGN 4.8 v1.977).
     """
-    try:
-        raw = json.loads(_json_text(path))
-    except json.JSONDecodeError as exc:  # review iter-572 must-fix 1: name the file
-        raise ValueError(f"{path}: not JSON: {exc}") from None
+    raw = _json_value(path)
     if not isinstance(raw, dict) or not isinstance(raw.get("workflows"), list):
         raise ValueError(f"{path}: expected an object with a 'workflows' list")
     workflows: Dict[str, Workflow] = {}

@@ -2,11 +2,10 @@
 
 from __future__ import annotations
 
-import json
 from pathlib import Path
 from typing import Dict, List, Optional, Union
 
-from .tasks import _json_text
+from .tasks import _json_value
 
 PathLike = Union[str, Path]
 
@@ -24,7 +23,7 @@ class Priors:
     @classmethod
     def load(cls, path: PathLike) -> "Priors":
         """Load ``{"categories": {name: {"metric", "source", "as_of", "scores"}}}``."""
-        raw = json.loads(_json_text(path))
+        raw = _json_value(path)
         if not isinstance(raw, dict) or not isinstance(raw.get("categories"), dict):
             raise ValueError(f"{path}: expected an object with a 'categories' object")
         return cls(raw["categories"])
