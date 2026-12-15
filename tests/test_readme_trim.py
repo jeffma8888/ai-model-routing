@@ -1524,8 +1524,9 @@ def without_v1_956(text):
 MEMORY_BULLET_V1_980 = (
     "- A log read holds every record in memory: `load_logs`, and with it `report`, `pairs`, `drift` and "
     "`select --window` on their `--log` files, returns every record of the files it is given as one list of dicts, "
-    "about 4.5 to 5.5 times the files' bytes on the demo log (Python 3.10 through 3.14), so a service reads a day's or a "
-    "week's files, not every file it kept (`DESIGN.md` 8.2).")
+    "about 4.5 to 6 times the files' bytes on the demo log, and while it reads two or more files up to about 7.5 "
+    "times, since it keeps each record's text to refuse one given twice (Python 3.10 through 3.14), so a service "
+    "reads a day's or a week's files, not every file it kept (`DESIGN.md` 8.2).")
 ADDED_V1_980 = len((MEMORY_BULLET_V1_980 + "\n").encode("utf-8"))  # the bullet and its newline
 README_SHA256_V1_979 = "4a093308f000ba7c65dc6ec4bbb743d65fa2f5b3e3d40adf404ce00b4029ceee"  # 4b036b0's to 1d2f92d's README.md (v1.956's; v1.957 to v1.979 changed no README byte)
 
