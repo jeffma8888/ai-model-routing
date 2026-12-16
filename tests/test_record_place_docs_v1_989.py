@@ -9,6 +9,8 @@ sentence after its v1.988 one; no function, message or output changes.
 
 From v1.990 (row CAL1) v1.990's CHANGELOG line follows v1.989's and its Status clause leads, so the Status test says
 v1.989's clause comes second; v1.990's items are in 4.3 and 10, so 8.3 still ends with v1.989's.
+
+From v1.991 (row DOC109) v1.991's 8.3 item follows v1.989's, so the spec test reads v1.989's item up to the next.
 """
 
 import contextlib
@@ -111,16 +113,18 @@ def section(start, stop):
     return text[text.index(start):text.index(stop)]
 
 
-def test_design_8_3_ends_with_v1_989_after_v1_988():
+def test_design_8_3_holds_v1_989_after_v1_988():
+    # named test_design_8_3_ends_with_v1_989_after_v1_988 until v1.991 (row DOC109), whose item follows it
     lines = section("### 8.3 ", "## 9. ").split("\n")
     head = [i for i, x in enumerate(lines)
             if x.startswith("- v1.989 docs and tests (row DOC108, review iter-937 should-fix 2 and nit 3; 8.3 v1.632 "
                             "and v1.988, 10 v1.939): ")]
     assert len(head) == 1
     head = head[0]
-    subs = [x[4:].split(":", 1)[0] for x in lines[head + 1:] if x.startswith("  - ")]
+    stop = next(i for i in range(head + 1, len(lines)) if not lines[i].startswith("  - "))
+    subs = [x[4:].split(":", 1)[0] for x in lines[head + 1:stop]]
     assert subs == ["Restated in place", "Docstring", "Unchanged", "Tests (tests/test_record_place_docs_v1_989.py)"]
-    assert lines[head + 1 + len(subs):] == ["", ""]
+    assert lines[head + 1 + len(subs)].startswith("- v1.991 ")  # from v1.991 (row DOC109), whose item follows it
     assert lines[head - 1].startswith("  - Not in this version: `pair_results` (v1.613, v1.614 and v1.621)")
     body = "\n".join(lines[head:head + 1 + len(subs)])
     for word in ("at v1.988 10 v1.939's first sentence named `report` and `opportunities`",
@@ -153,13 +157,13 @@ def test_the_changelog_holds_v1_989_and_its_clause_comes_second_in_the_status_li
     # named test_the_changelog_ends_with_v1_989_and_the_status_line_leads_with_it until v1.990 (row CAL1),
     # whose line follows it and whose clause leads
     changelog = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")
-    assert changelog[-2] == LINE
-    assert changelog[-3].startswith("- v1.988 (2026-12-16): ")
+    assert changelog[-3] == LINE
+    assert changelog[-4].startswith("- v1.988 (2026-12-16): ")
     assert sum(x.startswith("- v1.989 ") for x in changelog) == 1
     assert LINE.isascii() and not any(d in LINE for d in NO_DASH) and len(LINE.encode("utf-8")) <= 600
     status = DESIGN.read_text(encoding="utf-8").split("\n")[2]
-    assert status.startswith("Status: v1.990, 2026-12-16 (v1.990, ")  # the newest version leads (each version moves this pin)
+    assert status.startswith("Status: v1.991, 2026-12-16 (v1.991, ")  # the newest version leads (each version moves this pin)
     assert status.count("(row CAL1); " + CLAUSE + "; v1.988, spec, code and tests: ") == 1  # from v1.990
     assert "; v1.984, " not in status and "(row TASK1)" not in status  # v1.989's clause pushed v1.984's off
-    assert status.endswith(" (row TASK2); earlier versions are in CHANGELOG.md)")
+    assert status.endswith(" (row REC14); earlier versions are in CHANGELOG.md)")
     assert status.count("; v1.") == 4 and status.isascii() and len(status.encode("utf-8")) <= 6000

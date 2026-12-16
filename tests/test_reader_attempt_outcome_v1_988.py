@@ -9,6 +9,9 @@ names its file and line. Committed ahead of the code (v1.988 red commit).
 
 From v1.989 (row DOC108) v1.989's 8.3 item follows v1.988's and its CHANGELOG line follows v1.988's, its Status clause
 leading, so the spec test reads v1.988's item up to the next and the Status test says v1.988's clause comes second.
+
+From v1.991 (row DOC109) the last sentence of v1.988's Rule and the end of its Tests bullet are restated in place
+(tests/test_shadow_pairs_no_mapping_docs_v1_991.py pins them); every word the spec test below pins is kept.
 """
 
 import contextlib
@@ -314,13 +317,13 @@ def test_the_changelog_holds_v1_988_and_its_clause_comes_second_in_the_status_li
     # named test_the_changelog_ends_with_v1_988_and_the_status_line_leads_with_it until v1.989 (row DOC108),
     # whose line follows it and whose clause leads
     changelog = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")
-    assert changelog[-3] == LINE
-    assert changelog[-4].startswith("- v1.987 (2026-12-15): ")
+    assert changelog[-4] == LINE
+    assert changelog[-5].startswith("- v1.987 (2026-12-15): ")
     assert sum(x.startswith("- v1.988 ") for x in changelog) == 1
     assert LINE.isascii() and not any(d in LINE for d in NO_DASH) and len(LINE.encode("utf-8")) <= 600
     status = DESIGN.read_text(encoding="utf-8").split("\n")[2]
-    assert status.startswith("Status: v1.990, 2026-12-16 (v1.990, ")  # the newest version leads (each version moves this pin)
+    assert status.startswith("Status: v1.991, 2026-12-16 (v1.991, ")  # the newest version leads (each version moves this pin)
     assert status.count("(row DOC108); " + CLAUSE + "; v1.987, spec, code and tests: ") == 1  # from v1.989
     assert "; v1.983, " not in status and "(row JSON2)" not in status  # v1.988's clause pushed v1.983's off
-    assert status.endswith(" (row TASK2); earlier versions are in CHANGELOG.md)")
+    assert status.endswith(" (row REC14); earlier versions are in CHANGELOG.md)")
     assert status.count("; v1.") == 4 and status.isascii() and len(status.encode("utf-8")) <= 6000
