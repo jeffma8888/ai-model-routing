@@ -813,8 +813,13 @@ def _cmd_calibrate(args) -> int:
 
 def _gzip_compressed(path: Path) -> bool:
     """True when ``path`` is a file whose first two bytes, read in binary, are those of a gzip file, the reader's
-    ``_GZIP_START`` (DESIGN 10 v1.968, 8.2 v1.966); a path that is no file, or a file of fewer bytes, is False."""
-    if not path.is_file():
+    ``_GZIP_START`` (DESIGN 10 v1.968, 8.2 v1.966); a path that is no file, or a file of fewer bytes, is False, and so
+    from v1.997 is a path ``Path.is_file`` cannot ask, under a folder the user may not search, which
+    ``_append_refusal`` names (row CAL4a)."""
+    try:
+        if not path.is_file():
+            return False
+    except PermissionError:
         return False
     with path.open("rb") as handle:
         return handle.read(2) == _GZIP_START
@@ -825,9 +830,18 @@ def _append_refusal(path: Path) -> Optional[str]:
     holds for the path once resolved, so a symbolic link's target, a dangling link's included (row CAL4). Its folder
     missing, its folder no folder, a folder itself, an existing file ``os.access`` says may not be written, or a
     missing file whose folder ``os.access`` says may not be written and searched; asked before the stats file is
-    saved, so ``calibrate --outcomes`` refuses such a FILE with nothing written."""
+    saved, so ``calibrate --outcomes`` refuses such a FILE with nothing written. From v1.997 (row CAL4a) a path
+    ``os.stat`` may not read, under a folder the user may not search, comes first, and an existing path that is no
+    regular file, a named pipe or a device node say, comes before ``os.access``, so the answer is one on every
+    Python from 3.10."""
     target = path.resolve()
     folder = target.parent
+    try:
+        os.stat(target)
+    except PermissionError:
+        return "a folder on its path may not be searched"
+    except OSError:
+        pass   # missing, or under a file: v1.996's reasons below
     if not folder.exists():
         return "its folder does not exist"
     if not folder.is_dir():
@@ -835,6 +849,8 @@ def _append_refusal(path: Path) -> Optional[str]:
     if target.is_dir():
         return "it is a folder"
     if target.exists():
+        if not stat.S_ISREG(target.stat().st_mode):
+            return "it is not a regular file"
         return None if os.access(target, os.W_OK) else "it is not writable"
     return None if os.access(folder, os.W_OK | os.X_OK) else "its folder is not writable"
 
@@ -858,8 +874,13 @@ def _folded_name(path: Path, other: Path) -> bool:
     """True when neither ``path`` nor ``other`` exists, their folders once resolved are one folder by
     ``_same_file`` and their names once resolved are one by ``_caseless``, so a volume that folds case or Unicode
     normal form would make them one file once either is written, which ``_same_file`` cannot ask of paths that do
-    not exist (DESIGN 10 v1.995, row CAL3b). A pair of which one exists is left to ``_same_file``."""
-    if path.exists() or other.exists():
+    not exist (DESIGN 10 v1.995, row CAL3b). A pair of which one exists is left to ``_same_file``, and from v1.997
+    (row CAL4a) a pair ``Path.exists`` cannot ask, under a folder the user may not search, is False, left to
+    ``_append_refusal`` for FILE and to the stats file's own read."""
+    try:
+        if path.exists() or other.exists():
+            return False
+    except PermissionError:
         return False
     a, b = path.resolve(), other.resolve()
     return _same_file(a.parent, b.parent) and _caseless(a.name) == _caseless(b.name)
