@@ -157,7 +157,7 @@ def test_the_demo_s_rows_are_the_files_the_probe_read(demo):
 def test_the_docstring_names_v1_987():
     doc = " ".join(monitor._check_summed.__doc__.split())
     assert ("From v1.987 (row REC14) a mapping that lacks ``outcome`` is refused first, as no attempt record "
-            "(DESIGN 8.3 v1.987).") in doc
+            "(DESIGN 8.3 v1.987); a record that is no mapping is read as before (row REC16).") in doc
 
 
 # --- the spec, CHANGELOG and Status lines ---------------------------------------------------------------------------

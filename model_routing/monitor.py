@@ -738,7 +738,12 @@ def _check_summed(place: int, rec: Mapping, keys: Tuple[Tuple[str, bool], ...] =
     in 8.1's order, is an ``int`` that is not a ``bool``, at least 0, for a token count (``attempt`` among them), and
     a finite ``int`` or ``float`` that is not a ``bool``, at least 0, for a cost or a latency (``_finite_cost``); from
     v1.935 (row REC4) an ``int`` too large for a float is no finite number, refused by the same message.
-    ``budget_report`` passes ``_SPENT`` (DESIGN 8.3 v1.938)."""
+    ``budget_report`` passes ``_SPENT`` (DESIGN 8.3 v1.938). From v1.987 (row REC14) a mapping that lacks
+    ``outcome`` is refused first, as no attempt record (DESIGN 8.3 v1.987); a record that is no mapping is read
+    as before (row REC16)."""
+    if isinstance(rec, Mapping) and "outcome" not in rec:   # DESIGN 8.3 v1.987: every attempt record holds it
+        raise ValueError(f"record {place} (call_id {rec.get('call_id')!r}): outcome is missing, so it is no "
+                         "attempt record")
     for key, count in keys:
         if key not in rec:
             continue
