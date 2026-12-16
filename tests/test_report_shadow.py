@@ -219,10 +219,15 @@ def test_rows_sort_by_the_routed_spend():
 def test_shadow_calls_read_a_json_true_final_and_a_missing_cost_or_outcome():
     # review iter-462 should-fix 1: no executor-built log bends these keys
     no_final, no_cost, no_outcome = (rec(f"s{i}", True, model=BEST) for i in (3, 4, 5))
-    del no_final["final"], no_cost["cost_usd"], no_outcome["outcome"]
+    del no_final["final"], no_cost["cost_usd"]
+    no_outcome["outcome"] = None  # from v1.987 (row REC14) a record without `outcome` is refused, below
     records = [rec("s1", True, model=BEST, final=False), rec("s2", True, model=BEST, final=1),
                no_final, no_cost, no_outcome]
     assert tails(report(records, shadow=True)) == {BEST: (2, 1, 0.4)}  # s4 ok, s5 failed
+    del no_outcome["outcome"]
+    with pytest.raises(ValueError, match="^record 4 \\(call_id 's5'\\): outcome is missing, so it is no "
+                                         "attempt record$"):
+        report(records, shadow=True)
 
 
 def test_the_shadow_cost_is_rounded_to_6_decimals():

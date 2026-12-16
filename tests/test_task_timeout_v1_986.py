@@ -7,6 +7,9 @@ first met by the caller's provider on the task's first call. On the demo's files
 finite int or float above 0 that is not a bool, the rule v1.628 states for `max_p95_ms` (less its None), checked by
 the same `_is_bar_ms`, each refusal naming the task, the field and the value. Committed ahead of the code (v1.986 red
 commit).
+
+From v1.987 (row REC14) v1.987's CHANGELOG line follows v1.986's, its Status clause leading, so the Status test
+says v1.986's clause comes second.
 """
 
 import contextlib
@@ -211,14 +214,17 @@ CLAUSE = (
     "handed to the caller's provider on the task's first call (row TASK2)")
 
 
-def test_the_changelog_ends_with_v1_986_and_the_status_line_leads_with_it():
+def test_the_changelog_holds_v1_986_and_its_clause_comes_second_in_the_status_line():
+    # named test_the_changelog_ends_with_v1_986_and_the_status_line_leads_with_it until v1.987 (row REC14),
+    # whose line follows it and whose clause leads
     changelog = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")
-    assert changelog[-1] == LINE
-    assert changelog[-2].startswith("- v1.985 (2026-12-15): ")
+    assert changelog[-2] == LINE
+    assert changelog[-3].startswith("- v1.985 (2026-12-15): ")
     assert sum(x.startswith("- v1.986 ") for x in changelog) == 1
     assert LINE.isascii() and not any(d in LINE for d in NO_DASH) and len(LINE.encode("utf-8")) <= 600
     status = DESIGN.read_text(encoding="utf-8").split("\n")[2]
-    assert status.startswith("Status: v1.986, 2026-12-15 (" + CLAUSE + "; v1.985, spec, code and tests: ")
+    assert status.startswith("Status: v1.987, 2026-12-15 (v1.987, ")  # the newest version leads (each version moves this pin)
+    assert status.count("(row REC14); " + CLAUSE + "; v1.985, spec, code and tests: ") == 1  # from v1.987
     assert "; v1.981, " not in status and "(row LOG8)" not in status  # v1.986's clause pushed v1.981's off
-    assert status.endswith(" (row LOG8a); earlier versions are in CHANGELOG.md)")
+    assert status.endswith(" (row JSON2); earlier versions are in CHANGELOG.md)")
     assert status.count("; v1.") == 4 and status.isascii() and len(status.encode("utf-8")) <= 6000

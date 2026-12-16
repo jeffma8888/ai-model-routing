@@ -272,16 +272,16 @@ def test_the_changelog_holds_v1_947_and_its_clause_has_left_the_status_line():
     # named test_the_changelog_ends_with_v1_947_and_the_status_line_leads_with_it until v1.948 (row REC22),
     # whose line follows it and whose clause leads
     changelog = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")
-    assert changelog[-40] == V1_947_LINE
-    assert changelog[-41].startswith("- v1.946 (2026-12-13): ")
+    assert changelog[-41] == V1_947_LINE
+    assert changelog[-42].startswith("- v1.946 (2026-12-13): ")
     assert sum(line.startswith("- v1.947 ") for line in changelog) == 1
     assert V1_947_LINE.isascii() and not any(d in V1_947_LINE for d in NO_DASH)
     assert len(V1_947_LINE.encode("utf-8")) <= 600
     status = DESIGN.read_text(encoding="utf-8").split("\n")[2]
-    assert status.startswith("Status: v1.986, 2026-12-15 (v1.986, ")  # from v1.948 (row REC22)
+    assert status.startswith("Status: v1.987, 2026-12-15 (v1.987, ")  # from v1.948 (row REC22)
     assert "; v1.947, " not in status and "(row REC21)" not in status  # from v1.952 (row LOG2)
     assert "; v1.946, " not in status and "(row REC20)" not in status  # from v1.951 (row LOG3)
     assert "; v1.942, " not in status and "(row REC12)" not in status  # v1.947's clause pushed v1.942's off
     assert "; v1.943, " not in status and "(row REC17)" not in status  # from v1.948 (row REC22)
-    assert status.endswith(" (row LOG8a); earlier versions are in CHANGELOG.md)")
+    assert status.endswith(" (row JSON2); earlier versions are in CHANGELOG.md)")
     assert status.count("; v1.") == 4 and status.isascii()

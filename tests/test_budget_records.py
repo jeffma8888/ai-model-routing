@@ -390,14 +390,14 @@ def test_budget_report_gives_the_total_budgets_spend_and_counts():
 
 def test_budget_report_splits_a_day_budget_by_each_records_ts():
     records = [
-        {"ts": "2026-11-23T00:00:01Z", "call_id": "b", "task": "t", "tags": {}, "cost_usd": 0.25},
-        {"ts": "2026-11-22T23:59:59Z", "call_id": "a", "task": "t", "tags": {}, "cost_usd": 0.5},
-        {"ts": "2026-11-22T12:00:00+02:00", "call_id": "c", "task": "t", "tags": {}},
+        {"ts": "2026-11-23T00:00:01Z", "call_id": "b", "task": "t", "tags": {}, "outcome": "ok", "cost_usd": 0.25},
+        {"ts": "2026-11-22T23:59:59Z", "call_id": "a", "task": "t", "tags": {}, "outcome": "ok", "cost_usd": 0.5},
+        {"ts": "2026-11-22T12:00:00+02:00", "call_id": "c", "task": "t", "tags": {}, "outcome": "ok"},
         {"ts": "x", "call_id": "d", "task": "t", "budget_event": "refused", "budget": "day",
          "mode": "refuse", "window": "2026-11-24"},
         {"ts": "x", "call_id": "e", "task": "t", "budget_event": "warn", "budget": "gone",
          "mode": "warn", "window": None},
-        {"ts": "2026-11-22T00:00:00Z", "call_id": "f", "task": "other", "tags": {}, "cost_usd": 9.0},
+        {"ts": "2026-11-22T00:00:00Z", "call_id": "f", "task": "other", "tags": {}, "outcome": "ok", "cost_usd": 9.0},
     ]
     rows = model_routing.budget_report(records, (Budget("day", 1.0, "refuse", task="t",
                                                          window="day"),))
@@ -414,7 +414,7 @@ def test_budget_report_refuses_bad_budgets_and_an_unreadable_ts():
     for budgets in ("b", [Budget("a", 1.0, "warn"), Budget("a", 2.0, "refuse")], [object()]):
         with pytest.raises(ValueError):
             model_routing.budget_report([], budgets)
-    bad = [{"ts": "yesterday", "call_id": "q1", "task": "t", "tags": {}, "cost_usd": 0.1}]
+    bad = [{"ts": "yesterday", "call_id": "q1", "task": "t", "tags": {}, "outcome": "ok", "cost_usd": 0.1}]
     assert model_routing.budget_report(bad, [Budget("t", 1.0, "warn")])[0]["spent_usd"] == 0.1
     with pytest.raises(ValueError, match="q1"):
         model_routing.budget_report(bad, [Budget("d", 1.0, "warn", window="day")])
