@@ -5,7 +5,9 @@ a results row that carries `workflow` is a run line: one whole run of its combin
 and the stats file written holds the `workflow_runs` that `select-workflow` reads, with no Python. The
 command prints the written file's combinations in a second table, refuses a run line in its own words
 without `--workflows` and with `--outcomes`, and keeps a stats file's combinations on a run without
-the option. With no run line and no combination the output and the file keep v1.722's bytes.
+the option. With no run line and no combination the output keeps v1.722's bytes, and so does the file but for
+the `"results_sha256"` list that ends it from v1.990 (4.3 v1.990; restated at v1.993, row DOC111, where it
+said the output and the file keep v1.722's bytes).
 `Stats.workflow_ids` lists the workflows that hold a combination.
 """
 

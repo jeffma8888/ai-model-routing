@@ -7,6 +7,9 @@ whichever command refuses it, and `How:` said a `ValueError` of `report` or `opp
 while `_window_stats`, `_cmd_drift` and `_cmd_pairs` call `_at_line` too. And 8.3 v1.989's Tests bullet said its test
 checks the `error:` line as `drift` prints it, while the test runs three commands. From v1.992 the three are restated
 in place; no function, message or output changes.
+
+From v1.993 (row DOC111) v1.993's CHANGELOG line follows v1.992's and its Status clause leads, so the Status test
+says v1.992's clause comes second.
 """
 
 import contextlib
@@ -194,14 +197,18 @@ CLAUSE = (
     "v1.989's Tests bullet names the three commands its test runs (row DOC110)")
 
 
-def test_the_changelog_ends_with_v1_992_and_the_status_line_leads_with_it():
+def test_the_changelog_holds_v1_992_and_its_clause_comes_second_in_the_status_line():
+    # named test_the_changelog_ends_with_v1_992_and_the_status_line_leads_with_it until v1.993 (row DOC111),
+    # whose line follows it and whose clause leads
     changelog = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")
-    assert changelog[-1] == LINE
-    assert changelog[-2].startswith("- v1.991 (2026-12-16): ")
+    assert changelog[-2] == LINE
+    assert changelog[-3].startswith("- v1.991 (2026-12-16): ")
     assert sum(x.startswith("- v1.992 ") for x in changelog) == 1
     assert LINE.isascii() and not any(d in LINE for d in NO_DASH) and len(LINE.encode("utf-8")) <= 600
     status = DESIGN.read_text(encoding="utf-8").split("\n")[2]
-    assert status.startswith("Status: v1.992, 2026-12-16 (" + CLAUSE + "; v1.991, docs and tests: ")
+    assert status.startswith("Status: v1.993, 2026-12-16 (v1.993, ")  # the newest version leads (each version moves this pin)
+    assert status.count("(row DOC111); " + CLAUSE + "; v1.991, docs and tests: ") == 1  # from v1.993
+    assert "; v1.988, " not in status and "(row REC14a)" not in status  # from v1.993 (row DOC111)
     assert "; v1.987, " not in status and "(row REC14)" not in status  # v1.992's clause pushed v1.987's off
-    assert status.endswith(" (row REC14a); earlier versions are in CHANGELOG.md)")
+    assert status.endswith(" (row DOC108); earlier versions are in CHANGELOG.md)")
     assert status.count("; v1.") == 4 and status.isascii() and len(status.encode("utf-8")) <= 6000

@@ -2,8 +2,9 @@
 
 `item_outcomes` gives one record per result row, with the sha256 of the labeled file, so that two
 routes can later be paired on the same items (4.7, row GATE1c); `calibrate --outcomes FILE` appends
-them to FILE. The stats file and the output without the option are v1.601's bytes, pinned here as
-v1.601's code wrote them.
+them to FILE. The output without the option is v1.601's bytes, pinned here as v1.601's code wrote it, and
+so is the stats file but for the `"results_sha256"` list that ends it from v1.990 (4.3 v1.990; restated at
+v1.993, row DOC111, where it said the stats file and the output are v1.601's bytes).
 """
 
 import hashlib
@@ -183,7 +184,9 @@ def test_the_hash_is_keyword_only():
 
 # --- the calibrate command -----------------------------------------------------------------------
 
-def test_without_the_option_the_stats_file_and_output_are_v1_601_bytes(tmp_path, capsys):
+def test_without_the_option_the_output_is_v1_601_bytes_and_the_stats_file_too_but_for_its_record(tmp_path, capsys):
+    # named test_without_the_option_the_stats_file_and_output_are_v1_601_bytes until v1.993 (row DOC111), whose
+    # 10 v1.602 says the stats file keeps v1.601's bytes but for the record v1.990 ends it with
     code, results, stats = calibrate(tmp_path, PIN_ROWS)
     assert code == 0
     # from v1.990 (row CAL1) v1.601's bytes with the results file's sha256 recorded last (4.3 v1.990)
