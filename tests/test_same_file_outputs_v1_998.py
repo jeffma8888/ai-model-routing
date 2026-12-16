@@ -7,6 +7,10 @@ follows a symbolic link but not a hard link, so an output hard-linked to an inpu
 that input with exit 0. From v1.998 each comparison also asks v1.994's `_same_file`, so such an output exits 2 with
 the line a path naming that file gives, nothing on stdout and every file's bytes unchanged, before any input is
 read. Committed ahead of the code (v1.998 red commit).
+
+From review iter-949 (should-fix 1 and 2, nits 1 to 3) DESIGN states the two other kinds of output that are one
+file by `os.path.samefile`, and the pair of outputs neither of which exists that is left to row SAME2; the order
+test covers RESULTS too, and a case-folding volume's case variant of the log is a case.
 """
 
 import os
@@ -104,15 +108,34 @@ def test_pairs_results_hard_linked_to_an_input_leaves_a_missing_out_missing(tmp_
 
 
 @LINK
-def test_pairs_out_hard_linked_to_a_log_is_refused_before_any_log_is_read(tmp_path, capsys):
+@pytest.mark.parametrize("option", ["--out", "--results"])
+def test_a_pairs_output_hard_linked_to_a_log_is_refused_before_any_log_is_read(tmp_path, capsys, option):
+    # review iter-949 nit 3: RESULTS too
     bad = tmp_path / "calls.jsonl"
     bad.write_text("not json\n", encoding="utf-8")
-    out = tmp_path / "pairs.jsonl"
-    os.link(bad, out)
-    code, stdout, stderr = run_pairs(capsys, "--log", bad, "--out", out)
+    linked = tmp_path / "linked.jsonl"
+    os.link(bad, linked)
+    out = linked if option == "--out" else tmp_path / "pairs.jsonl"
+    more = [] if option == "--out" else ["--results", linked]
+    before = files_in(tmp_path)
+    code, stdout, stderr = run_pairs(capsys, "--log", bad, "--out", out, *more)
+    assert (code, stdout) == (2, "")
+    assert stderr == {"--out": f"error: --out {linked} names the log or the audits file\n",
+                      "--results": f"error: --results {linked} names the log, the audits file or --out\n"}[option]
+    assert files_in(tmp_path) == before
+
+
+def test_on_a_folding_volume_an_out_spelled_in_another_case_than_the_log_is_refused(tmp_path, capsys):
+    # review iter-949 should-fix 2: one file by os.path.samefile, which v1.997 wrote over
+    inputs = pairs_inputs(tmp_path)
+    out = tmp_path / inputs["log"].name.upper()
+    if not out.exists():
+        pytest.skip("the temporary folder's volume does not fold case")
+    before = files_in(tmp_path)
+    code, stdout, stderr = run_pairs(capsys, *pairs_argv(inputs, "--out", out))
     assert (code, stdout) == (2, "")
     assert stderr == f"error: --out {out} names the log or the audits file\n"
-    assert bad.read_bytes() == b"not json\n" and out.read_bytes() == b"not json\n"
+    assert files_in(tmp_path) == before
 
 
 def labels_inputs(tmp_path):
@@ -179,13 +202,16 @@ def test_a_consensus_labels_out_that_is_a_symbolic_link_to_another_file_is_writt
 
 
 ITEMS = [
-    "  - v1.998 same file (row SAME1, review iter-945 nit 2; 10 v1.615, v1.661 and v1.994): to v1.997 `pairs` compared FILE with each log and the audits file, and RESULTS with those and FILE (v1.615), and `consensus-labels` compared its FILE with the grades file and the registry (v1.661), by the paths once each was resolved (`Path.resolve()`) alone, which follows a symbolic link but not a hard link, so an output that was a second hard link to an input passed: the run exited 0 and `_write_whole` (v1.615), which truncates a regular file and writes through the path, replaced that input with what the run wrote there, so a log or an audits file linked to FILE held the pair records, one linked to RESULTS the results rows, and a grades file or a registry linked to `consensus-labels`' FILE the label rows, and a RESULTS linked to FILE made one file of the two outputs.",
-    "  - v1.998 check: each of those comparisons also refuses the output when it and one of the paths it is compared with both exist and are one file by v1.994's `_same_file` (`os.path.samefile`, the same device and inode, symbolic links followed), exit 2 with the line a path naming that file gives, `error: --out FILE names the log or the audits file`, `error: --results RESULTS names the log, the audits file or --out` or `error: --out FILE names the grades file or the registry`, the output as given, at that line's place in v1.612's, v1.615's and v1.661's order, so before any log, audits, grades or registry file is read, with nothing on stdout and no file created or changed. A pair of which one path does not exist, a FILE not yet written say, is compared by its resolved paths alone, as at v1.997.",
-    "  - v1.998 unchanged: an output that is none of the files it is compared with, a plain file, a missing one or a symbolic link to another file, is written as at v1.997, a symbolic link's rows going to the file it names and the link kept; an output that names one of them once resolved is refused as at v1.997; every message and output, so every README transcript and evidence file; `model_routing.__all__`.",
+    "  - v1.998 same file (row SAME1, review iter-945 nit 2; 10 v1.615, v1.661 and v1.994): to v1.997 `pairs` compared FILE with each log and the audits file, and RESULTS with those and FILE (v1.615), and `consensus-labels` compared its FILE with the grades file and the registry (v1.661), by the paths once each was resolved (`Path.resolve()`) alone, which follows a symbolic link but not a hard link, so an output that was a second hard link to an input passed: a run that passed its other checks exited 0, and `_write_whole` (v1.615), which truncates a regular file and writes through the path, replaced that input with what the run wrote there, so a log or an audits file linked to FILE held the pair records, one linked to RESULTS the results rows, and a grades file or a registry linked to `consensus-labels`' FILE the label rows, and a RESULTS linked to FILE made one file of the two outputs.",
+    "  - v1.998 check: each of those comparisons also refuses the output when it and one of the paths it is compared with both exist and are one file by v1.994's `_same_file` (`os.path.samefile`, the same device and inode, symbolic links followed), exit 2 with the line a path naming that file gives, `error: --out FILE names the log or the audits file`, `error: --results RESULTS names the log, the audits file or --out` or `error: --out FILE names the grades file or the registry`, the output as given, at that line's place in v1.612's, v1.615's and v1.661's order, so before any log, audits, grades or registry file is read, with nothing on stdout and no file created or changed. A pair of paths `os.stat` cannot read, a FILE not yet written or a path under a folder the user may not search say, is compared by its resolved paths alone, as at v1.997 (v1.998 not in this version). One file by `os.path.samefile` is more than a hard link, so two more kinds of output that v1.997 wrote are refused with the same line: on a volume that folds case, an output spelled in another case than an existing input, which v1.997 wrote over (`--out CALLS.JSONL` beside the log `calls.jsonl`); and two device paths open on one terminal or pipe, such as `--out /dev/stdout --results /dev/stderr` with both streams on one pipe, on a system where the two resolve to two names (`/dev/fd/1` and `/dev/fd/2`), so v1.997's comparison passed them and wrote both there.",
+    "  - v1.998 unchanged: an output that is not one file with any of the files it is compared with, a plain file, a missing one, the null device or a symbolic link to another file, is written as at v1.997, a symbolic link's rows going to the file it names and the link kept; an output that names one of them once resolved is refused as at v1.997; every message and output, so every README transcript and evidence file; `model_routing.__all__`.",
+    "  - v1.998 not in this version: a FILE and a RESULTS neither of which exists are compared by their resolved paths alone, so on a volume that folds case `pairs --out pairs.jsonl --results PAIRS.JSONL` with neither written yet, a first run say, passes both comparisons, and `_write_whole` creates FILE and opens it again as RESULTS, one file for the two outputs, with exit 0, as at v1.997: the case v1.995's `_folded_name` closes for `calibrate` alone (row SAME2).",
     "  - v1.998 code: `_cmd_pairs` and `_cmd_consensus_labels` (model_routing/cli.py) keep their resolved comparisons and add to each `_same_file(OUTPUT, ...)` over the paths it is compared with, RESULTS's FILE among them; no other function changes.",
-    "  - v1.998 tests (tests/test_same_file_outputs_v1_998.py): `pairs` FILE hard-linked to the log, to a second log and to the audits file, RESULTS hard-linked to the log, the audits file and FILE, and `consensus-labels` FILE hard-linked to the grades file and the registry, each refused with its line, nothing on stdout and every file's bytes unchanged; FILE, RESULTS and `consensus-labels`' FILE each a symbolic link to another file and written with exit 0 through the link, the link still a link and the inputs unchanged; and the spec, CHANGELOG and Status lines.",
+    "  - v1.998 tests (tests/test_same_file_outputs_v1_998.py): `pairs` FILE hard-linked to the log, to a second log and to the audits file, RESULTS hard-linked to the log, the audits file and FILE, and `consensus-labels` FILE hard-linked to the grades file and the registry, each refused with its line, nothing on stdout and every file's bytes unchanged; FILE and RESULTS each hard-linked to a log holding a bad line, and `consensus-labels`' FILE to a grades file holding one, refused with the output's line, not the input's; on a volume that folds case, FILE spelled in another case than the log refused, skipped elsewhere; FILE, RESULTS and `consensus-labels`' FILE each a symbolic link to another file and written with exit 0 through the link, the link still a link and the inputs unchanged; and the spec, CHANGELOG and Status lines.",
 ]
 V1994_NEW = "  - v1.994 not in this version: the other commands that compare an output path with their inputs, `pairs` (`--out` and `--results`) and `consensus-labels` (`--out`), compare resolved paths alone, as at v1.993, and both write their files in place through the path (`_write_whole`, 10 v1.615), so an output path that is a hard link to an input passes their check there (row SAME1, which v1.998 lifts: v1.612's v1.998 sub-bullets)."
+V1615_NEW = "RESULTS naming the log, the audits file or FILE once each path is resolved (from v1.998 also by `os.path.samefile`, v1.612's v1.998 sub-bullets), as `error: --results RESULTS names the log, the audits file or --out`"
+V1661_NEW = "FILE naming the grades file or the registry, compared resolved (from v1.998 also by `os.path.samefile`, v1.612's v1.998 sub-bullets), as `error: --out FILE names the grades file or the registry`"
 LINE = "- v1.998 (2026-12-16): spec, code and tests (10, row SAME1, review iter-945 nit 2). `pairs` (`--out` and `--results`) and `consensus-labels` (`--out`) also compare the output with the files they compare it with by `os.path.samefile`, so an output hard-linked to an input, or RESULTS hard-linked to FILE, is refused with the line a path naming it gives, exit 2, no file changed, where v1.997 wrote over that input with exit 0. Every message and output is v1.997's."
 CLAUSE = 'v1.998, spec, code and tests: `pairs` and `consensus-labels` refuse an output that is a hard link to an input, or a `pairs --results` hard-linked to `--out`, as they refuse one that names it once resolved, where v1.997 wrote over that input and exited 0 (row SAME1)'
 
@@ -198,10 +224,11 @@ def test_design_10_holds_v1_998_after_v1_612s_output():
     assert lines[at + 2].startswith("  - Output: once every check has passed FILE is written whole")
     assert lines[at + 3:at + 3 + len(ITEMS)] == ITEMS
     assert lines[at + 3 + len(ITEMS)].startswith("- v1.615 `pairs ... [--results RESULTS] [--routes ROUTED SHADOW]` ")
-    for x in ITEMS + [V1994_NEW]:
+    for x in ITEMS + [V1994_NEW, V1615_NEW, V1661_NEW]:
         assert x.isascii() and not any(d in x for d in NO_DASH) and len(x.encode("utf-8")) <= 6000
         assert text.count(x) == 1
     assert V1994_NEW in lines  # v1.994's not-in-this-version sub-bullet points to v1.998
+    assert sum(V1615_NEW in x for x in lines) == 1 and sum(V1661_NEW in x for x in lines) == 1  # nit 1
 
 
 def test_the_changelog_ends_with_v1_998_and_the_status_line_leads_with_it():
