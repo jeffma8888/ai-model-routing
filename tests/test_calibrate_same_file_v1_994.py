@@ -11,6 +11,9 @@ From v1.995 (row CAL3b) v1.995's CHANGELOG line follows v1.994's, its Status cla
 v1.994's in 10's calibrate bullet and v1.994's check sentence gains its clause, and `_folded_name` follows
 `_same_file` in v1.602's comparison, so the Status test says v1.994's clause comes second, the spec test reads
 v1.995's first sub-bullet after v1.994's tests and the comparison pin reads v1.994's text as its head.
+
+From v1.998 (row SAME1), which lifts v1.994's not-in-this-version sub-bullet, that sub-bullet points to v1.998's
+sub-bullets, and v1.998's Status clause pushed v1.993's off, so the Status test says v1.994's clause ends the line.
 """
 
 import ast
@@ -153,7 +156,7 @@ ITEMS = [
     "  - v1.994 same file (row CAL3, review iter-944 should-fix 2; 10 v1.602 and v1.723): to v1.993 v1.602's check of a FILE that names the results or the stats file, and v1.723's of one that names the workflows file, compared the paths once each was resolved (`Path.resolve()`), which follows a symbolic link but not a hard link, so a FILE that is a second hard link to one of those files passed: the run exited 0 and appended its outcome lines to that file, so a linked stats file, just saved, was no JSON object that `Stats.load` reads, a linked workflows file no JSON that `load_workflows` reads, and a linked results file held each of its rows' outcome records after its rows.",
     "  - v1.994 check: each of those comparisons also refuses FILE when FILE and that file both exist and are one file, by `os.path.samefile` (the same device and inode, symbolic links followed), so a FILE that is a hard link to the results, the stats or the workflows file exits 2 with the line a FILE naming it gives, `error: --outcomes FILE names the results or the stats file` or `error: --outcomes FILE names the workflows file`, at that line's place in v1.723's order, so before v1.968's gzip check, with nothing on stdout and no file created or changed. A pair of paths `os.stat` cannot read, a missing FILE or a stats file not yet written say, is compared by its resolved paths alone, as at v1.993, and from v1.995 a FILE and a stats file neither of which exists by their folders and names too (v1.995 check).",
     "  - v1.994 unchanged: a FILE that is none of those files, a plain file, a missing one or a symbolic link to another file, is appended to as at v1.993, a symbolic link's lines going to the file it names; a FILE that names one of them once resolved is refused as at v1.993; every message and output, so every README transcript and evidence file; `model_routing.__all__`.",
-    '  - v1.994 not in this version: the other commands that compare an output path with their inputs, `pairs` (`--out` and `--results`) and `consensus-labels` (`--out`), compare resolved paths alone, as at v1.993, and both write their files in place through the path (`_write_whole`, 10 v1.615), so an output path that is a hard link to an input passes their check there (row SAME1).',
+    "  - v1.994 not in this version: the other commands that compare an output path with their inputs, `pairs` (`--out` and `--results`) and `consensus-labels` (`--out`), compare resolved paths alone, as at v1.993, and both write their files in place through the path (`_write_whole`, 10 v1.615), so an output path that is a hard link to an input passes their check there (row SAME1, which v1.998 lifts: v1.612's v1.998 sub-bullets).",  # from v1.998 (row SAME1)
     "  - v1.994 code: `_cmd_calibrate` (model_routing/cli.py) keeps v1.993's two resolved comparisons and adds to each `_same_file(FILE, ...)`, true when FILE and one of the paths it is given are one file by `os.path.samefile`, an `OSError` from it read as not; no other function changes.",
     "  - v1.994 tests (tests/test_calibrate_same_file_v1_994.py): a FILE hard-linked to the stats file, the results file and the workflows file each refused with its line, nothing on stdout and every file's bytes unchanged, the stats file not created where it was missing; a FILE hard-linked to a gzip-compressed results file refused with v1.602's line, not the gzip line; a plain FILE, a missing FILE and a symbolic link to another file appended to with exit 0, the link still a link; `_same_file` on a hard link, a symbolic link, two files and a missing path; and the spec, CHANGELOG and Status lines.",
 ]
@@ -172,18 +175,20 @@ def test_design_10_holds_v1_994_after_v1_993_under_calibrate():
         assert text.count(x) == 1
 
 
-def test_the_changelog_holds_v1_994_and_its_clause_comes_second_in_the_status_line():
+def test_the_changelog_holds_v1_994_and_its_clause_ends_the_status_line():
     # named test_the_changelog_ends_with_v1_994_and_the_status_line_leads_with_it until v1.995 (row CAL3b),
-    # whose line follows it and whose clause leads
+    # whose line follows it and whose clause leads, and
+    # test_the_changelog_holds_v1_994_and_its_clause_comes_second_in_the_status_line until v1.998 (row SAME1),
+    # whose clause pushed v1.993's off, so v1.994's is the line's last
     changelog = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")
-    assert changelog[-4] == LINE
-    assert changelog[-5].startswith("- v1.993 (2026-12-16): ")
+    assert changelog[-5] == LINE
+    assert changelog[-6].startswith("- v1.993 (2026-12-16): ")
     assert sum(x.startswith("- v1.994 ") for x in changelog) == 1
     assert LINE.isascii() and not any(d in LINE for d in NO_DASH) and len(LINE.encode("utf-8")) <= 600
     status = DESIGN.read_text(encoding="utf-8").split("\n")[2]
-    assert status.startswith("Status: v1.997, 2026-12-16 (v1.997, ")  # the newest version leads (each version moves this pin)
-    assert status.count("(row CAL3b); " + CLAUSE + "; v1.993, docs and tests: ") == 1  # from v1.995
+    assert status.startswith("Status: v1.998, 2026-12-16 (v1.998, ")  # the newest version leads (each version moves this pin)
+    assert status.count("(row CAL3b); " + CLAUSE + "; earlier versions are in CHANGELOG.md)") == 1  # from v1.998
     assert "; v1.990, " not in status and "(row CAL1)" not in status  # from v1.995 (row CAL3b)
     assert "; v1.989, " not in status and "(row DOC108)" not in status  # v1.994's clause pushed v1.989's off
-    assert status.endswith(" (row DOC111); earlier versions are in CHANGELOG.md)")
+    assert status.endswith(" (row CAL3); earlier versions are in CHANGELOG.md)")
     assert status.count("; v1.") == 4 and status.isascii() and len(status.encode("utf-8")) <= 6000
