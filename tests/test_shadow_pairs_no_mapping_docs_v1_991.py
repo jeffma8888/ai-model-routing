@@ -15,6 +15,7 @@ import pytest
 
 from model_routing import shadow_pairs
 from test_report_attempt_outcome_v1_987 import message
+from test_report_record_values import BUDGET
 
 ROOT = Path(__file__).resolve().parents[1]
 DESIGN = ROOT / "DESIGN.md"
@@ -107,6 +108,21 @@ def test_a_kept_mapping_without_outcome_is_refused_first_wherever_it_stands(labe
             f"record {place} (call_id None): outcome is missing, so it is no attempt record")
 
 
+@pytest.mark.parametrize("labels", LABELS, ids=LABEL_IDS)
+def test_only_a_mapping_the_filter_keeps_is_refused_first(labels):
+    # review iter-942 nit 1: the CHANGELOG line and the Status clause say `a mapping its filter keeps`, as the Rule
+    # does; a budget record without outcome is set apart by v1.598's filter, so the check passes it by and the filter
+    # meets 5 as at v1.987, while a str before a kept {} leaves {} to be refused at place 1
+    assert "a mapping its filter keeps without `outcome` is refused first" in LINE
+    assert "a mapping its filter keeps without `outcome` is refused first" in CLAUSE
+    assert "outcome" not in BUDGET
+    with pytest.raises(TypeError, match="^argument of type 'int' is not "):
+        shadow_pairs([5, BUDGET], **labels)
+    with pytest.raises(ValueError) as raised:
+        shadow_pairs(["x", {}], **labels)
+    assert str(raised.value) == message(1, None)
+
+
 # --- the Tests bullet's sentence names what the v1.988 file pins -----------------------------------------------------
 
 PINS = [
@@ -194,14 +210,14 @@ def test_the_unchanged_docstring_is_the_one_the_item_quotes():
 
 LINE = (
     "- v1.991 (2026-12-16): docs and tests (8.3, row DOC109, review iter-938 should-fix 2 and 3). DESIGN 8.3 v1.988's "
-    "Rule says `shadow_pairs` passes a record that is no mapping by and reads it as at v1.987, so a mapping without "
-    "`outcome` is refused first wherever it stands, `[5, {}]` and `[{}, 5]` refusing the `{}` where v1.987 raised a "
-    "`TypeError` for 5, and its Tests bullet names the pins row REC14b added. No function or output changes, so no "
-    "README transcript or evidence file changes.")
+    "Rule says `shadow_pairs` passes a record that is no mapping by and reads it as at v1.987, so a mapping its filter "
+    "keeps without `outcome` is refused first wherever it stands, `[5, {}]` and `[{}, 5]` refusing the `{}` where "
+    "v1.987 raised a `TypeError` for 5, and its Tests bullet names the pins row REC14b added. No function or output "
+    "changes, so no README transcript or evidence file changes.")
 CLAUSE = (
     "v1.991, docs and tests: DESIGN 8.3 v1.988 says `shadow_pairs` passes a record that is no mapping by, so a mapping "
-    "without `outcome` is refused first wherever it stands, and names the pins row REC14b added to its tests "
-    "(row DOC109)")
+    "its filter keeps without `outcome` is refused first wherever it stands, and names the pins row REC14b added to "
+    "its tests (row DOC109)")
 
 
 def test_the_changelog_ends_with_v1_991_and_the_status_line_leads_with_it():
