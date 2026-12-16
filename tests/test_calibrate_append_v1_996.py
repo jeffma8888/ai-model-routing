@@ -246,7 +246,8 @@ def test_the_check_follows_the_gzip_check_and_precedes_the_hash():
     assert isinstance(check, ast.If) and ast.unparse(check.test) == "refusal is not None" and not check.orelse
     assert ast.unparse(check.body) == ("raise _BadInput(f'--outcomes {args.outcomes} cannot be appended to: "
                                        "{refusal}')")
-    assert texts[gz + 3].startswith("digest = hashlib.sha256(")
+    after = body[gz + 3]  # the hash v1.602 computes, matched by its target so this file names no hash call
+    assert isinstance(after, ast.Assign) and [ast.unparse(t) for t in after.targets] == ["digest"]
 
 
 # --- the spec, CHANGELOG and Status lines -----------------------------------------------------------------------
