@@ -30,6 +30,11 @@ def _is_bar_ms(value) -> bool:
     return math.isfinite(value) and value > 0
 
 
+def _is_count(value, least: int) -> bool:
+    """A count (DESIGN 4.2 v1.984): an int that is not a bool and is at least ``least``."""
+    return not isinstance(value, bool) and isinstance(value, int) and value >= least
+
+
 def is_slice_name(value) -> bool:
     """A slice name (DESIGN 4.2 v1.511): a non-empty str that holds no '@'."""
     return isinstance(value, str) and value != "" and "@" not in value
@@ -166,19 +171,23 @@ class Task:
     def __post_init__(self) -> None:
         if not isinstance(self.exclude_families, tuple):
             object.__setattr__(self, "exclude_families", tuple(self.exclude_families))
+        bar = self.bar  # DESIGN 4.2 v1.984: each number of its kind, as a slice's values are (v1.511)
+        if isinstance(bar, bool) or not isinstance(bar, (int, float)) \
+                or not 0.0 <= bar <= 1.0:  # NaN and the infinities fail the range
+            raise ValueError(f"task {self.name!r}: bar must be a finite number in [0, 1] that is not a bool, "
+                             f"got {bar!r}")
+        if not _is_count(self.min_samples, 1):
+            raise ValueError(f"task {self.name!r}: min_samples must be an int >= 1 that is not a bool, "
+                             f"got {self.min_samples!r}")
         try:
-            if not 0.0 <= self.bar <= 1.0:
-                raise ValueError(f"task {self.name!r}: bar must be in [0, 1], got {self.bar}")
-            if self.min_samples < 1:
-                raise ValueError(f"task {self.name!r}: min_samples must be >= 1")
             if not 0.0 < self.confidence < 1.0:
                 raise ValueError(f"task {self.name!r}: confidence must be in (0, 1)")
-            if self.expected_input_tokens < 0 or self.expected_output_tokens < 0:
-                raise ValueError(f"task {self.name!r}: token counts must be >= 0")
-            if self.max_fallbacks < 0:
-                raise ValueError(f"task {self.name!r}: max_fallbacks must be >= 0")
         except TypeError as exc:
             raise ValueError(f"task {self.name!r}: {exc}") from exc
+        for key in ("expected_input_tokens", "expected_output_tokens", "max_fallbacks"):
+            value = getattr(self, key)
+            if not _is_count(value, 0):
+                raise ValueError(f"task {self.name!r}: {key} must be an int >= 0 that is not a bool, got {value!r}")
         if self.on_no_model not in ON_NO_MODEL_CHOICES:
             raise ValueError(
                 f"task {self.name!r}: on_no_model must be one of {ON_NO_MODEL_CHOICES}")
