@@ -18,7 +18,7 @@ from pathlib import Path
 import pytest
 
 from model_routing import audited_results, load_records, shadow_pairs
-from model_routing import monitor
+from model_routing import cli, monitor
 from model_routing.cli import main
 from model_routing.demo import run_demo
 from test_report_attempt_outcome_v1_987 import AUDIT_ROW, FOREIGN, IDS, message
@@ -92,6 +92,9 @@ def test_the_argument_checks_and_the_mapping_check_still_come_first():
         audited_results([{}], "x")
     with pytest.raises(ValueError, match="^since must be None or an ISO 8601 timestamp str"):
         audited_results([{}], {}, since="nope")
+    with pytest.raises(ValueError) as raised:   # the bounds' order, the last argument check, before {}'s refusal
+        audited_results([{}], {}, since=WIDE["since"], until=WIDE["since"])
+    assert str(raised.value) == f"since must be before until, got since={WIDE['since']!r} and until={WIDE['since']!r}"
     with pytest.raises(ValueError) as raised:   # v1.632: a record that is no mapping, 1-based, first
         audited_results([{}, 5], {})
     assert str(raised.value) == "record 2 must be a mapping, got 5"
@@ -99,6 +102,23 @@ def test_the_argument_checks_and_the_mapping_check_still_come_first():
         shadow_pairs([{}], checked="yes")
     with pytest.raises(ValueError, match="^pass checked=True or audits, not both"):
         shadow_pairs([{}], checked=True, audits={})
+
+
+@pytest.mark.parametrize("labels", [{"checked": True}, {"audits": {"c0": True}}, {}],
+                         ids=["checked", "audits", "neither"])
+def test_shadow_pairs_reads_a_record_that_is_no_mapping_as_at_v1_987(labels):
+    # alone: the new check passes it by (row REC16), so v1.598's filter meets it as at v1.987: `in` on an int raises
+    # (Python 3.14 words it `... is not a container or iterable`), and a str passes the filter but has no `get`
+    with pytest.raises(TypeError, match="^argument of type 'int' is not "):
+        shadow_pairs([5], **labels)
+    with pytest.raises(AttributeError, match="^'str' object has no attribute 'get'$"):
+        shadow_pairs(["x"], **labels)
+    # before a kept mapping without outcome: the new check reaches {} at place 1 first, where v1.987's filter raised
+    # the TypeError; after it, {} at place 0 is refused before 5 is read
+    for records, place in (([5, {}], 1), ([{}, 5], 0)):
+        with pytest.raises(ValueError) as raised:
+            shadow_pairs(records, **labels)
+        assert str(raised.value) == message(place, None)
 
 
 def test_the_other_record_kinds_still_pass_by():
@@ -163,9 +183,14 @@ def test_the_cli_names_the_file_and_line_1(demo, tmp_path, which, command):
         path.write_text("{}\n", encoding="utf-8")
     out = tmp_path / "out"
     out.mkdir()
-    code, stdout, stderr = run(COMMANDS[command](str(path), str(audits), out))
+    argv = COMMANDS[command](str(path), str(audits), out)
+    named = [Path(x) for x in argv if Path(x).parent == out]
+    # by hand: pairs names its --out, with --results a second file; drift and select --window name no file to write
+    assert len(named) == {"pairs": 1, "pairs-results": 2}.get(command, 0)
+    code, stdout, stderr = run(argv)
     assert (code, stdout, stderr) == (2, "", f"error: {path}:1: {message(0, call_id)}\n")
-    assert list(out.iterdir()) == []   # pairs writes neither --out nor --results (10 v1.615)
+    if named:   # pairs writes neither --out nor --results (10 v1.615)
+        assert list(out.iterdir()) == [] and not any(x.exists() for x in named)
 
 
 def test_drift_refuses_it_with_stats_too(demo, tmp_path):
@@ -176,15 +201,23 @@ def test_drift_refuses_it_with_stats_too(demo, tmp_path):
     assert (code, stdout, stderr) == (2, "", f"error: {path}:1: {message(0, None)}\n")
 
 
-def test_a_second_log_s_line_is_named(demo, tmp_path):
+@pytest.mark.parametrize("command", list(COMMANDS))
+def test_a_second_log_s_line_is_named(demo, tmp_path, command):
     audits = _audits(tmp_path)
     bad = tmp_path / "bad.jsonl"
     bad.write_text(json.dumps(attempt("x0")) + "\n" + "{}\n", encoding="utf-8")
     calls = demo / "calls.jsonl"
     count = len(load_records(calls))
-    code, stdout, stderr = run(["pairs", "--log", str(calls), "--log", str(bad), "--out", str(tmp_path / "p.jsonl")])
+    out = tmp_path / "out"
+    out.mkdir()
+    argv = COMMANDS[command](str(calls), str(audits), out)
+    at = argv.index("--log") + 2
+    argv[at:at] = ["--log", str(bad)]
+    assert argv.count("--log") == 2 and argv[at - 1:at + 2] == [str(calls), "--log", str(bad)]
+    code, stdout, stderr = run(argv)
     # by hand: the demo log's records come first, then bad.jsonl's ok record at place count, its {} at count + 1
     assert (code, stdout, stderr) == (2, "", f"error: {bad}:2: {message(count + 1, None)}\n")
+    assert list(out.iterdir()) == []
 
 
 # --- the docstrings --------------------------------------------------------------------------------------------------
@@ -197,6 +230,13 @@ def test_the_docstrings_name_v1_988():
     doc = " ".join(monitor._check_attempt.__doc__.split())
     assert "from v1.988 (row REC14a) ``audited_results`` and ``shadow_pairs`` ask it too" in doc
     assert "_check_attempt(place, rec)" in inspect.getsource(monitor._check_summed)   # v1.987's check, moved
+    doc = " ".join(cli._at_line.__doc__.split())
+    assert ("From v1.988 (row REC14a) ``drift``, ``select --window`` and ``pairs`` put it on a refusal by "
+            "``audited_results`` or ``shadow_pairs`` too (DESIGN 8.3 v1.988).") in doc
+    for function in (cli._window_stats, cli._cmd_drift, cli._cmd_pairs):
+        source = inspect.getsource(function)
+        assert source.count("# DESIGN 8.3 v1.988: 10 v1.939's file and line of a refused record") == 1, function
+        assert source.count("raise _at_line(exc, wheres) from None") == 1, function
 
 
 # --- the spec, CHANGELOG and Status lines ----------------------------------------------------------------------------
