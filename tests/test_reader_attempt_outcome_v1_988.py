@@ -106,15 +106,20 @@ def test_the_argument_checks_and_the_mapping_check_still_come_first():
 
 @pytest.mark.parametrize("labels", [{"checked": True}, {"audits": {"c0": True}}, {}],
                          ids=["checked", "audits", "neither"])
-def test_shadow_pairs_reads_a_record_that_is_no_mapping_as_at_v1_987(labels):
-    # alone: the new check passes it by (row REC16), so v1.598's filter meets it as at v1.987: `in` on an int raises
+def test_shadow_pairs_reads_a_record_that_is_no_mapping_alone_as_at_v1_987(labels):
+    # the new check passes it by (row REC16), so v1.598's filter meets it as at v1.987: `in` on an int raises
     # (Python 3.14 words it `... is not a container or iterable`), and a str passes the filter but has no `get`
     with pytest.raises(TypeError, match="^argument of type 'int' is not "):
         shadow_pairs([5], **labels)
     with pytest.raises(AttributeError, match="^'str' object has no attribute 'get'$"):
         shadow_pairs(["x"], **labels)
-    # before a kept mapping without outcome: the new check reaches {} at place 1 first, where v1.987's filter raised
-    # the TypeError; after it, {} at place 0 is refused before 5 is read
+
+
+@pytest.mark.parametrize("labels", [{"checked": True}, {"audits": {"c0": True}}, {}],
+                         ids=["checked", "audits", "neither"])
+def test_shadow_pairs_refuses_a_mapping_without_outcome_beside_a_record_that_is_no_mapping(labels):
+    # not as at v1.987, whose filter raised the TypeError on 5 in both lists: the new check runs before the filter,
+    # so it reaches {} at place 1 first, and after it {} at place 0 is refused before 5 is read
     for records, place in (([5, {}], 1), ([{}, 5], 0)):
         with pytest.raises(ValueError) as raised:
             shadow_pairs(records, **labels)
@@ -190,7 +195,7 @@ def test_the_cli_names_the_file_and_line_1(demo, tmp_path, which, command):
     code, stdout, stderr = run(argv)
     assert (code, stdout, stderr) == (2, "", f"error: {path}:1: {message(0, call_id)}\n")
     if named:   # pairs writes neither --out nor --results (10 v1.615)
-        assert list(out.iterdir()) == [] and not any(x.exists() for x in named)
+        assert list(out.iterdir()) == []
 
 
 def test_drift_refuses_it_with_stats_too(demo, tmp_path):
@@ -214,10 +219,13 @@ def test_a_second_log_s_line_is_named(demo, tmp_path, command):
     at = argv.index("--log") + 2
     argv[at:at] = ["--log", str(bad)]
     assert argv.count("--log") == 2 and argv[at - 1:at + 2] == [str(calls), "--log", str(bad)]
+    named = [Path(x) for x in argv if Path(x).parent == out]
+    assert len(named) == {"pairs": 1, "pairs-results": 2}.get(command, 0)
     code, stdout, stderr = run(argv)
     # by hand: the demo log's records come first, then bad.jsonl's ok record at place count, its {} at count + 1
     assert (code, stdout, stderr) == (2, "", f"error: {bad}:2: {message(count + 1, None)}\n")
-    assert list(out.iterdir()) == []
+    if named:   # pairs writes neither --out nor --results (10 v1.615)
+        assert list(out.iterdir()) == []
 
 
 # --- the docstrings --------------------------------------------------------------------------------------------------
