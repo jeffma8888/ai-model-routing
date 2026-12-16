@@ -784,6 +784,9 @@ def _cmd_calibrate(args) -> int:
             raise _BadInput(f"--outcomes {args.outcomes} is a gzip-compressed file (its first two bytes are 0x1f "
                             "0x8b), and calibrate appends plain lines, which would leave it unreadable: decompress "
                             "it or name another file")
+        refusal = _append_refusal(outcomes_path)
+        if refusal is not None:   # v1.996: the append comes after the stats file is saved, so ask first
+            raise _BadInput(f"--outcomes {args.outcomes} cannot be appended to: {refusal}")
         digest = hashlib.sha256(Path(args.results).read_bytes()).hexdigest()
         records = item_outcomes(rows, dataset_sha256=digest)
     existing = Stats.load(stats_path) if stats_path.exists() else Stats()
@@ -815,6 +818,25 @@ def _gzip_compressed(path: Path) -> bool:
         return False
     with path.open("rb") as handle:
         return handle.read(2) == _GZIP_START
+
+
+def _append_refusal(path: Path) -> Optional[str]:
+    """Why ``_append_outcomes`` could not append to ``path``, or None: the first of DESIGN 10 v1.996's reasons that
+    holds for the path once resolved, so a symbolic link's target, a dangling link's included (row CAL4). Its folder
+    missing, its folder no folder, a folder itself, an existing file ``os.access`` says may not be written, or a
+    missing file whose folder ``os.access`` says may not be written and searched; asked before the stats file is
+    saved, so ``calibrate --outcomes`` refuses such a FILE with nothing written."""
+    target = path.resolve()
+    folder = target.parent
+    if not folder.exists():
+        return "its folder does not exist"
+    if not folder.is_dir():
+        return "its folder is not a folder"
+    if target.is_dir():
+        return "it is a folder"
+    if target.exists():
+        return None if os.access(target, os.W_OK) else "it is not writable"
+    return None if os.access(folder, os.W_OK | os.X_OK) else "its folder is not writable"
 
 
 def _same_file(path: Path, *others: Path) -> bool:
