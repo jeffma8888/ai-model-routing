@@ -16,6 +16,9 @@ v1.971's says it ends the line.
 
 From v1.977 (row LOG6q) v1.977's Status clause pushes v1.972's off, so the test that read v1.972's as the line's
 last says it has left.
+
+From v1.990 (row CAL1) v1.990's three sub-bullets follow v1.972's under `calibrate`, so `v1_972_items` reads
+v1.972's up to the first of them.
 """
 import ast
 import hashlib
@@ -151,7 +154,8 @@ def v1_972_items():
     items = []
     for x in lines[at[0] + 1:]:
         if not x.startswith("  - v1.972 "):
-            assert x.startswith("- v1.603 `promote --task T --challenger ROUTE ")
+            # from v1.990 (row CAL1) v1.990's sub-bullets follow v1.972's, before v1.603's `promote`
+            assert x.startswith("  - v1.990 once per results file (row CAL1, ")
             break
         items.append(x)
     return items
@@ -188,13 +192,13 @@ def test_the_changelog_holds_v1_972_and_its_clause_has_left_the_status_line():
     # test_the_changelog_holds_v1_972_and_its_clause_ends_the_status_line until v1.977 (row LOG6q), whose clause
     # pushed v1.972's off
     changelog = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")
-    assert changelog[-18] == LINE
-    assert changelog[-19].startswith("- v1.971 (2026-12-14): ")
+    assert changelog[-19] == LINE
+    assert changelog[-20].startswith("- v1.971 (2026-12-14): ")
     assert sum(x.startswith("- v1.972 ") for x in changelog) == 1
     assert LINE.isascii() and not any(d in LINE for d in NO_DASH) and len(LINE.encode("utf-8")) <= 600
     status = design().split("\n")[2]
-    assert status.startswith("Status: v1.989, 2026-12-16 (v1.989, ")  # from v1.973 (row LOG6j)
+    assert status.startswith("Status: v1.990, 2026-12-16 (v1.990, ")  # from v1.973 (row LOG6j)
     assert CLAUSE not in status and "; v1.972, " not in status and "(row LOG6e)" not in status  # from v1.977
     assert "; v1.967, " not in status and "(row LOG6a)" not in status  # v1.972's clause pushed v1.967's off
-    assert status.endswith(" (row REG3); earlier versions are in CHANGELOG.md)")
+    assert status.endswith(" (row TASK2); earlier versions are in CHANGELOG.md)")
     assert status.count("; v1.") == 4 and status.isascii()

@@ -6,6 +6,9 @@ it on a refusal by `audited_results` or `shadow_pairs` too (8.3 v1.988's CLI). A
 its v1.988 refusal is made at its place, beside its v1.632 check, whose `record <position>` counts from 1, with no
 word that this place counts from 0. From v1.989 10 v1.939 gains one sentence after its first, and the docstring one
 sentence after its v1.988 one; no function, message or output changes.
+
+From v1.990 (row CAL1) v1.990's CHANGELOG line follows v1.989's and its Status clause leads, so the Status test says
+v1.989's clause comes second; v1.990's items are in 4.3 and 10, so 8.3 still ends with v1.989's.
 """
 
 import contextlib
@@ -146,14 +149,17 @@ CLAUSE = (
     "place of its v1.988 refusal counts from 0 (row DOC108)")
 
 
-def test_the_changelog_ends_with_v1_989_and_the_status_line_leads_with_it():
+def test_the_changelog_holds_v1_989_and_its_clause_comes_second_in_the_status_line():
+    # named test_the_changelog_ends_with_v1_989_and_the_status_line_leads_with_it until v1.990 (row CAL1),
+    # whose line follows it and whose clause leads
     changelog = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")
-    assert changelog[-1] == LINE
-    assert changelog[-2].startswith("- v1.988 (2026-12-16): ")
+    assert changelog[-2] == LINE
+    assert changelog[-3].startswith("- v1.988 (2026-12-16): ")
     assert sum(x.startswith("- v1.989 ") for x in changelog) == 1
     assert LINE.isascii() and not any(d in LINE for d in NO_DASH) and len(LINE.encode("utf-8")) <= 600
     status = DESIGN.read_text(encoding="utf-8").split("\n")[2]
-    assert status.startswith("Status: v1.989, 2026-12-16 (" + CLAUSE + "; v1.988, spec, code and tests: ")
+    assert status.startswith("Status: v1.990, 2026-12-16 (v1.990, ")  # the newest version leads (each version moves this pin)
+    assert status.count("(row CAL1); " + CLAUSE + "; v1.988, spec, code and tests: ") == 1  # from v1.990
     assert "; v1.984, " not in status and "(row TASK1)" not in status  # v1.989's clause pushed v1.984's off
-    assert status.endswith(" (row REG3); earlier versions are in CHANGELOG.md)")
+    assert status.endswith(" (row TASK2); earlier versions are in CHANGELOG.md)")
     assert status.count("; v1.") == 4 and status.isascii() and len(status.encode("utf-8")) <= 6000

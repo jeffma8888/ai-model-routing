@@ -7,6 +7,11 @@ so. These tests run each example's commands twice on a fresh demo and pin the se
 run's doubled (the transcripts' 42, 57 and 59 of 60 runs; 286, 274, 218 and 273 of 300 items), with each bound taken
 from `wilson_lower_bound` and its four decimals written out, and what `select-workflow` and `promote` print after it.
 gates.py and tests/test_readme.py check each first run against the transcripts byte for byte.
+
+From v1.990 (row CAL1; DESIGN 4.3 and 10 v1.990) the stats file records each results file `calibrate` merged, and
+`calibrate` refuses one it records, so each example's second run exits 2 with both files unchanged, and these tests
+pin that where they pinned the doubled counts above; `select-workflow` and `promote` then print what they printed
+after the first run.
 """
 
 import contextlib
@@ -60,6 +65,19 @@ def run(args):
     return code, buffer.getvalue()
 
 
+def refused(args):
+    """v1.990: run args, and the code, stdout and stderr."""
+    out, err = io.StringIO(), io.StringIO()
+    with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
+        code = main(args)
+    return code, out.getvalue(), err.getvalue()
+
+
+def refusal(results, stats, sha256):
+    return (f"error: {results} is merged into {stats} already (results sha256 {sha256}), so calibrating it again "
+            "would count its trials twice\n")
+
+
 def calibrate_workflow(out):
     """README's workflow `calibrate` command, the demo folder for `demo-run`."""
     return run(["calibrate", "--results", str(out / "workflow-runs.jsonl"), "--stats", str(out / "workflow-stats.json"),
@@ -87,32 +105,35 @@ def rows(text, first_column):
     return found
 
 
-def test_a_second_workflow_calibrate_counts_each_run_twice(tmp_path):
+def test_a_second_workflow_calibrate_is_refused_and_changes_nothing(tmp_path):
+    # named test_a_second_workflow_calibrate_counts_each_run_twice until v1.990 (row CAL1), whose calibrate refuses
+    # a results file the stats file records, where v1.726's second run doubled each combination's runs
     run_demo(tmp_path)
     code, first = calibrate_workflow(tmp_path)
     assert code == 0 and [r[2:5] for r in rows(first, "demo_review")] == [
         ["59", "60", "0.9114"], ["57", "60", "0.8630"], ["42", "60", "0.5749"]]
-    code, second = calibrate_workflow(tmp_path)
-    assert code == 0
-    # each combination's runs doubled, its mean cost per run unchanged
-    assert rows(second, "demo_review") == [
-        ["demo_review", "demo_extract=demo/atlas-mid, demo_verify=demo/atlas-mid", "118", "120", "0.9413", "0.008000"],
-        ["demo_review", "demo_extract=demo/birch-nano, demo_verify=demo/atlas-mid", "114", "120", "0.8952",
-         "0.004200"],
-        ["demo_review", "demo_extract=demo/birch-nano, demo_verify=demo/birch-nano", "84", "120", "0.6128",
-         "0.000400"]]
-    assert [f"{wilson_lower_bound(s, 120):.4f}" for s in (118, 114, 84)] == ["0.9413", "0.8952", "0.6128"]
+    stats = tmp_path / "workflow-stats.json"
+    before = stats.read_bytes()
+    sha256 = hashlib.sha256((tmp_path / "workflow-runs.jsonl").read_bytes()).hexdigest()
+    assert json.loads(before)["results_sha256"] == [sha256]
+    args = ["calibrate", "--results", str(tmp_path / "workflow-runs.jsonl"), "--stats", str(stats),
+            "--workflows", str(tmp_path / "workflows.json")]
+    assert refused(args) == (2, "", refusal(tmp_path / "workflow-runs.jsonl", stats, sha256))
+    assert stats.read_bytes() == before
     # v1.750 (row DEMO1): the demo's workflow names `checks`, so the command names the demo's registry, as README's
     code, shown = run(["select-workflow", "demo_review", "--workflows", str(tmp_path / "workflows.json"),
                        "--tasks", str(tmp_path / "workflow-tasks.json"), "--stats",
                        str(tmp_path / "workflow-stats.json"), "--registry", str(tmp_path / "models.json")])
     head = shown.splitlines()[:6]
     assert code == 0 and head[2:5] == ["chosen:    demo_extract=demo/birch-nano, demo_verify=demo/atlas-mid",
-                                       "runs:      114/120", "bound:     0.895"]
-    assert f"{wilson_lower_bound(114, 120):.3f}" == "0.895"
+                                       "runs:      57/60", "bound:     0.863"]
+    assert f"{wilson_lower_bound(57, 60):.3f}" == "0.863"
 
 
-def test_a_second_promote_calibrate_counts_each_item_twice_and_promote_prints_the_same(tmp_path):
+def test_a_second_promote_calibrate_is_refused_and_promote_prints_the_same(tmp_path):
+    # named test_a_second_promote_calibrate_counts_each_item_twice_and_promote_prints_the_same until v1.990 (row
+    # CAL1), whose calibrate refuses a results file the stats file records, where v1.726's second run doubled each
+    # route's items and appended 1,200 outcomes more
     run_demo(tmp_path)
     code, first = calibrate_promote(tmp_path)
     assert code == 0 and [r[1:4] for r in rows(first, "demo_faithfulness_judge")] == [
@@ -120,20 +141,17 @@ def test_a_second_promote_calibrate_counts_each_item_twice_and_promote_prints_th
         ["demo/birch-pro", "273", "300"]]
     code, after_first = promote(tmp_path)
     assert code == 0
-    code, second = calibrate_promote(tmp_path)
-    assert code == 0 and rows(second, "demo_faithfulness_judge") == [
-        ["demo_faithfulness_judge", "demo/atlas-max", "572", "600", "0.9334"],
-        ["demo_faithfulness_judge", "demo/atlas-mid", "548", "600", "0.8881"],
-        ["demo_faithfulness_judge", "demo/birch-nano", "436", "600", "0.6896"],
-        ["demo_faithfulness_judge", "demo/birch-pro", "546", "600", "0.8844"]]
-    assert ([f"{wilson_lower_bound(s, 600):.4f}" for s in (572, 548, 436, 546)]
-            == ["0.9334", "0.8881", "0.6896", "0.8844"])
-    assert f"appended 1200 outcomes to {tmp_path / 'paired.jsonl'}, dataset_sha256 {OUTCOMES_SHA256}" in second
-    # 2,400 outcomes under the one hash, the results file's
+    files = (tmp_path / "paired-stats.json", tmp_path / "paired.jsonl")
+    before = [path.read_bytes() for path in files]
+    args = ["calibrate", "--results", str(tmp_path / "outcomes.jsonl"), "--stats", str(files[0]),
+            "--outcomes", str(files[1])]
+    assert refused(args) == (2, "", refusal(tmp_path / "outcomes.jsonl", files[0], OUTCOMES_SHA256))
+    assert [path.read_bytes() for path in files] == before
+    # 1,200 outcomes under the one hash, the results file's, as the first run left them
     lines = (tmp_path / "paired.jsonl").read_text(encoding="utf-8").splitlines()
-    assert len(lines) == 2_400 and {json.loads(line)["dataset_sha256"] for line in lines} == {OUTCOMES_SHA256}
+    assert len(lines) == 1_200 and {json.loads(line)["dataset_sha256"] for line in lines} == {OUTCOMES_SHA256}
     assert hashlib.sha256((tmp_path / "outcomes.jsonl").read_bytes()).hexdigest() == OUTCOMES_SHA256
-    # promote pairs each item once (DESIGN 4.7), so it prints what it printed after the first run
+    assert json.loads(before[0])["results_sha256"] == [OUTCOMES_SHA256]
     code, after_second = promote(tmp_path)
     assert code == 0 and after_second == after_first
     assert "pairs:                300\n" in after_second and "decision:             hold\n" in after_second
@@ -146,10 +164,10 @@ def test_a_new_demo_run_keeps_the_three_files(tmp_path):
     assert not set(KEPT) & set(demo.OUTPUTS)
     run_demo(tmp_path)
     assert {name: (tmp_path / name).read_bytes() for name in KEPT} == before
-    # so the next run of either command counts the same lines again
-    code, again = calibrate_workflow(tmp_path)
-    assert code == 0 and [r[2:4] for r in rows(again, "demo_review")] == [["118", "120"], ["114", "120"],
-                                                                         ["84", "120"]]
+    # so the next run of either command meets the record (v1.990, row CAL1), where it counted the same lines again
+    assert calibrate_workflow(tmp_path) == (2, "")
+    assert calibrate_promote(tmp_path) == (2, "")
+    assert {name: (tmp_path / name).read_bytes() for name in KEPT} == before
 
 
 def test_each_sentence_says_it_calibrates_once_and_why():
