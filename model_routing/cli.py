@@ -9,6 +9,7 @@ import os
 import re
 import stat
 import sys
+import unicodedata
 from collections import Counter
 from dataclasses import asdict
 from datetime import date, datetime, time, timedelta, timezone
@@ -769,9 +770,10 @@ def _cmd_calibrate(args) -> int:
     records = None
     if args.outcomes is not None:  # DESIGN 10 v1.602: every check before any write
         outcomes_path = Path(args.outcomes)
-        # v1.994: a hard link names the file too, which Path.resolve() does not find
+        # v1.994: a hard link names the file too, which Path.resolve() does not find; v1.995: so may another
+        # case of a stats file's name not yet written, which os.path.samefile cannot stat
         if outcomes_path.resolve() in (Path(args.results).resolve(), stats_path.resolve()) or _same_file(
-                outcomes_path, Path(args.results), stats_path):
+                outcomes_path, Path(args.results), stats_path) or _folded_name(outcomes_path, stats_path):
             raise _BadInput(f"--outcomes {args.outcomes} names the results or the stats file")
         if args.workflows is not None and (outcomes_path.resolve() == Path(args.workflows).resolve()
                                            or _same_file(outcomes_path, Path(args.workflows))):
@@ -819,7 +821,8 @@ def _same_file(path: Path, *others: Path) -> bool:
     """True when ``path`` and one of ``others`` are one file by ``os.path.samefile``, the same device and inode
     with symbolic links followed, so a second hard link to a file is found, which comparing ``Path.resolve()``
     values does not find (DESIGN 10 v1.994, row CAL3); an ``OSError`` from it, a missing path say, is read as
-    not one file, leaving that pair to the resolved comparison."""
+    not one file, leaving that pair to the resolved comparison and, for a FILE and a stats file neither of which
+    exists, to ``_folded_name`` (v1.995)."""
     for other in others:
         try:
             if os.path.samefile(path, other):
@@ -827,6 +830,22 @@ def _same_file(path: Path, *others: Path) -> bool:
         except OSError:
             continue
     return False
+
+
+def _folded_name(path: Path, other: Path) -> bool:
+    """True when neither ``path`` nor ``other`` exists, their folders once resolved are one folder by
+    ``_same_file`` and their names once resolved are one by ``_caseless``, so a volume that folds case or Unicode
+    normal form would make them one file once either is written, which ``_same_file`` cannot ask of paths that do
+    not exist (DESIGN 10 v1.995, row CAL3b). A pair of which one exists is left to ``_same_file``."""
+    if path.exists() or other.exists():
+        return False
+    a, b = path.resolve(), other.resolve()
+    return _same_file(a.parent, b.parent) and _caseless(a.name) == _caseless(b.name)
+
+
+def _caseless(name: str) -> str:
+    """``name`` by Unicode canonical caseless matching, ``NFD(casefold(NFD(name)))`` (DESIGN 10 v1.995)."""
+    return unicodedata.normalize("NFD", unicodedata.normalize("NFD", name).casefold())
 
 
 def _append_outcomes(path: Path, records) -> None:
