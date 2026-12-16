@@ -290,17 +290,19 @@ CLAUSE = (
     "misspelt scope or price tier no longer loads as absent with exit 0 (row REG3)")
 
 
-def test_the_changelog_holds_v1_985_and_its_clause_comes_second_in_the_status_line():
+def test_the_changelog_holds_v1_985_and_its_clause_ends_the_status_line():
     # named test_the_changelog_ends_with_v1_985_and_the_status_line_leads_with_it until v1.986 (row TASK2),
-    # whose line follows it and whose clause leads
+    # whose line follows it and whose clause leads, and
+    # test_the_changelog_holds_v1_985_and_its_clause_comes_second_in_the_status_line until v1.989 (row DOC108),
+    # whose clause pushed v1.984's off, so v1.985's is the line's last
     changelog = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")
-    assert changelog[-4] == LINE
-    assert changelog[-5].startswith("- v1.984 (2026-12-15): ")
+    assert changelog[-5] == LINE
+    assert changelog[-6].startswith("- v1.984 (2026-12-15): ")
     assert sum(x.startswith("- v1.985 ") for x in changelog) == 1
     assert LINE.isascii() and not any(d in LINE for d in NO_DASH) and len(LINE.encode("utf-8")) <= 600
     status = DESIGN.read_text(encoding="utf-8").split("\n")[2]
-    assert status.startswith("Status: v1.988, 2026-12-16 (v1.988, ")  # the newest version leads (each version moves this pin)
-    assert status.count("(row TASK2); " + CLAUSE + "; v1.984, spec, code and tests: ") == 1  # from v1.986
+    assert status.startswith("Status: v1.989, 2026-12-16 (v1.989, ")  # the newest version leads (each version moves this pin)
+    assert status.count("(row TASK2); " + CLAUSE + "; earlier versions are in CHANGELOG.md)") == 1  # from v1.989
     assert "; v1.980, " not in status and "(row LOG7)" not in status  # v1.985's clause pushed v1.980's off
-    assert status.endswith(" (row TASK1); earlier versions are in CHANGELOG.md)")
+    assert status.endswith(" (row REG3); earlier versions are in CHANGELOG.md)")
     assert status.count("; v1.") == 4 and status.isascii() and len(status.encode("utf-8")) <= 6000

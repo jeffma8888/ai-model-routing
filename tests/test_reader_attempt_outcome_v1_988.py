@@ -6,6 +6,9 @@ To v1.987 `audited_results` and `shadow_pairs` kept their own reading of a recor
 nothing in its window: each output was byte for byte the one the command gives on the demo's own calls.jsonl. From
 v1.988 both refuse, by v1.987's rule and message, a record v1.598's filter keeps that holds no `outcome`, and the CLI
 names its file and line. Committed ahead of the code (v1.988 red commit).
+
+From v1.989 (row DOC108) v1.989's 8.3 item follows v1.988's and its CHANGELOG line follows v1.988's, its Status clause
+leading, so the spec test reads v1.988's item up to the next and the Status test says v1.988's clause comes second.
 """
 
 import contextlib
@@ -254,7 +257,8 @@ def section(start, stop):
     return text[text.index(start):text.index(stop)]
 
 
-def test_design_8_3_ends_with_v1_988_after_v1_987():
+def test_design_8_3_holds_v1_988_after_v1_987():
+    # named test_design_8_3_ends_with_v1_988_after_v1_987 until v1.989 (row DOC108), whose item follows it
     lines = section("### 8.3 ", "## 9. ").split("\n")
     head = [i for i, x in enumerate(lines)
             if x.startswith("- v1.988 a record that is no attempt record, read by `drift`, `select --window` and "
@@ -262,10 +266,11 @@ def test_design_8_3_ends_with_v1_988_after_v1_987():
                             "v1.612, v1.634 and v1.939): ")]
     assert len(head) == 1
     head = head[0]
-    subs = [x[4:].split(":", 1)[0] for x in lines[head + 1:] if x.startswith("  - ")]
+    stop = next(i for i in range(head + 1, len(lines)) if not lines[i].startswith("  - "))
+    subs = [x[4:].split(":", 1)[0] for x in lines[head + 1:stop]]
     assert subs == ["Rule", "Why refuse", "Where", "CLI", "Unchanged",
                     "Tests (tests/test_reader_attempt_outcome_v1_988.py)", "Not in this version"]
-    assert lines[head + 1 + len(subs):] == ["", ""]
+    assert lines[head + 1 + len(subs)].startswith("- v1.989 ")  # from v1.989 (row DOC108), whose item follows it
     assert lines[head - 1].startswith("  - Not in this version: `drift` and `select --window`, which read the same "
                                       "logs through `audited_results` (v1.632)")
     body = "\n".join(lines[head:head + 1 + len(subs)])
@@ -305,14 +310,17 @@ CLAUSE = (
     "its file and line, not read as a log with nothing in its window (row REC14a)")
 
 
-def test_the_changelog_ends_with_v1_988_and_the_status_line_leads_with_it():
+def test_the_changelog_holds_v1_988_and_its_clause_comes_second_in_the_status_line():
+    # named test_the_changelog_ends_with_v1_988_and_the_status_line_leads_with_it until v1.989 (row DOC108),
+    # whose line follows it and whose clause leads
     changelog = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")
-    assert changelog[-1] == LINE
-    assert changelog[-2].startswith("- v1.987 (2026-12-15): ")
+    assert changelog[-2] == LINE
+    assert changelog[-3].startswith("- v1.987 (2026-12-15): ")
     assert sum(x.startswith("- v1.988 ") for x in changelog) == 1
     assert LINE.isascii() and not any(d in LINE for d in NO_DASH) and len(LINE.encode("utf-8")) <= 600
     status = DESIGN.read_text(encoding="utf-8").split("\n")[2]
-    assert status.startswith("Status: v1.988, 2026-12-16 (" + CLAUSE + "; v1.987, spec, code and tests: ")
+    assert status.startswith("Status: v1.989, 2026-12-16 (v1.989, ")  # the newest version leads (each version moves this pin)
+    assert status.count("(row DOC108); " + CLAUSE + "; v1.987, spec, code and tests: ") == 1  # from v1.989
     assert "; v1.983, " not in status and "(row JSON2)" not in status  # v1.988's clause pushed v1.983's off
-    assert status.endswith(" (row TASK1); earlier versions are in CHANGELOG.md)")
+    assert status.endswith(" (row REG3); earlier versions are in CHANGELOG.md)")
     assert status.count("; v1.") == 4 and status.isascii() and len(status.encode("utf-8")) <= 6000

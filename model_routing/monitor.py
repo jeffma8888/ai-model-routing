@@ -1423,6 +1423,8 @@ def audited_results(records: Iterable[dict], audits: Mapping[str, bool], *,
     reads an ``int`` too large for a float as no finite number (DESIGN 8.3 v1.938). From v1.988 (row REC14a) a record
     v1.598's filter keeps that holds no ``outcome`` is refused at its place, as ``report`` refuses it from v1.987
     (DESIGN 8.3 v1.988).
+    That place counts the records given from 0, as ``report``'s does, while the check of a record that is no
+    mapping, made first, counts them from 1 (DESIGN 8.3 v1.989, row DOC108).
     """
     records = list(records)
     for position, rec in enumerate(records, start=1):
