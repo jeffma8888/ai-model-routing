@@ -833,19 +833,22 @@ def _append_refusal(path: Path) -> Optional[str]:
     saved, so ``calibrate --outcomes`` refuses such a FILE with nothing written. From v1.997 (row CAL4a) a path
     ``os.stat`` may not read, under a folder the user may not search, comes first, and an existing path that is no
     regular file, a named pipe or a device node say, comes before ``os.access``, so the answer is one on every
-    Python from 3.10."""
+    Python from 3.10; the search and folder questions are asked of the path as given too, whose ``..`` the open
+    walks through the folder before it while ``Path.resolve()`` drops that folder."""
     target = path.resolve()
     folder = target.parent
-    try:
-        os.stat(target)
-    except PermissionError:
-        return "a folder on its path may not be searched"
-    except OSError:
-        pass   # missing, or under a file: v1.996's reasons below
-    if not folder.exists():
-        return "its folder does not exist"
-    if not folder.is_dir():
-        return "its folder is not a folder"
+    for probe in (path, target):
+        try:
+            os.stat(probe)
+        except PermissionError:
+            return "a folder on its path may not be searched"
+        except OSError:
+            pass   # missing, or under a file: the reasons below
+    for parent in (path.parent, folder):   # v1.997: as given, so missing/../FILE is refused, then v1.996's
+        if not parent.exists():
+            return "its folder does not exist"
+        if not parent.is_dir():
+            return "its folder is not a folder"
     if target.is_dir():
         return "it is a folder"
     if target.exists():
@@ -875,12 +878,14 @@ def _folded_name(path: Path, other: Path) -> bool:
     ``_same_file`` and their names once resolved are one by ``_caseless``, so a volume that folds case or Unicode
     normal form would make them one file once either is written, which ``_same_file`` cannot ask of paths that do
     not exist (DESIGN 10 v1.995, row CAL3b). A pair of which one exists is left to ``_same_file``, and from v1.997
-    (row CAL4a) a pair ``Path.exists`` cannot ask, under a folder the user may not search, is False, left to
-    ``_append_refusal`` for FILE and to the stats file's own read."""
+    (row CAL4a) a ``path`` that ``Path.exists`` cannot ask, under a folder the user may not search, is False, left to
+    ``_append_refusal``; ``other``'s ``PermissionError`` is raised as at v1.996."""
     try:
-        if path.exists() or other.exists():
+        if path.exists():
             return False
     except PermissionError:
+        return False
+    if other.exists():
         return False
     a, b = path.resolve(), other.resolve()
     return _same_file(a.parent, b.parent) and _caseless(a.name) == _caseless(b.name)
