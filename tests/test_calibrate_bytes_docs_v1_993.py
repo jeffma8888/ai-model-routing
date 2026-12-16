@@ -28,19 +28,11 @@ TEN_602 = "  - v1.602 `calibrate ... [--outcomes FILE]` (row GATE1b): "
 TEN_723 = "  - v1.723 unchanged: with no run line and no combination in the stats file, "
 LIMITS = "  - Stated limits: the record names a file's bytes, not its rows, "
 OLD_602 = "Without the option a row needs no `item` and the stats file, stdout and stderr are v1.601's bytes"
-NEW_602 = ("Without the option a row needs no `item` and stdout and stderr are v1.601's bytes, and so is the stats file "
-           "but for the `\"results_sha256\"` list that ends it from v1.990 (4.3 v1.990; restated at v1.993, row DOC111)")
+NEW_602 = 'Without the option a row needs no `item`, unless it carries `rerun` (4.3 v1.667), and stdout and stderr are v1.601\'s bytes, and so is the stats file but for the `"results_sha256"` list that ends it from v1.990 (4.3 v1.990), each on a run that exits 0 over a results file v1.601 read alike, since a later version reads a key more (`latency_ms`, 4.3 v1.626), refuses a row it merged (one with `rerun` and no `item`, 4.3 v1.667) or reads a file it could not (a gzip-compressed one, 8.2 v1.966), and from v1.990 a second run of a file the stats file records exits 2 (restated at v1.993, row DOC111)'
 OLD_723 = ("with no run line and no combination in the stats file, the stats file, stdout and stderr are v1.722's bytes "
            "with or without `--workflows`, so every README transcript is unchanged;")
-NEW_723 = ("with no run line and no combination in the stats file, stdout and stderr are v1.722's bytes with or without "
-           "`--workflows`, and so is the stats file but for the `\"results_sha256\"` list that ends it from v1.990 (4.3 "
-           "v1.990; restated at v1.993, row DOC111), so every README transcript is unchanged;")
-ADDED = (" From v1.993 also stated (row DOC111): the record names no path either, so a byte-identical copy of a "
-         "merged results file is refused under any name, and once one empty results file is merged so is every "
-         "other, since every empty file has the one sha256 of zero bytes, refused with v1.990's line though it "
-         "holds no trial; and a `calibrate` before v1.990 run on a v1.990 stats file saves it without the record, "
-         "since its `Stats.load` skips the key and its `.save` writes none, after which every results file merged "
-         "into it before merges again with exit 0, its trials counted twice.")
+NEW_723 = 'with no run line and no combination in the stats file, stdout and stderr are v1.722\'s bytes with or without `--workflows`, and so is the stats file but for the `"results_sha256"` list that ends it from v1.990 (4.3 v1.990), each on a run that exits 0 over a results file v1.722 read alike, since a later version reads a key more (`latency_ms`, 4.3 v1.626), refuses a row it merged (one with `rerun` and no `item`, 4.3 v1.667) or reads a file it could not (a gzip-compressed one, 8.2 v1.966), and from v1.990 a second run of a file the stats file records exits 2 (restated at v1.993, row DOC111), so every README transcript is unchanged;'
+ADDED = " From v1.993 also stated (row DOC111): the record names no path either, so a byte-identical copy of a merged results file is refused under any name, and once one empty results file is merged so is every other, since every empty file has the one sha256 of zero bytes, refused with v1.990's line though it holds no trial; and a `calibrate` before v1.990 run on a v1.990 stats file saves it without the record, since its `Stats.load` skips the key and its `.save` writes none, after which each results file whose digest the dropped list held merges again with exit 0, on its next run, where the file is unchanged and its rows still pass every check, counting its trials, or its runs (v1.723), a second time where it holds any, and recording its digest afresh, so the run after that is refused again."
 # the sha256 of each line as v1.992 (a410b44) left it
 V1_992_SHA = {
     TEN_602: "25f90cfbd517f6611a26eb4a4567350d6fa17aeb3306679c2d1931c665bb32a6",
@@ -126,8 +118,9 @@ def test_the_old_words_stand_only_in_v1_993_s_quote_of_them():
         assert ten.count(old) == 1, old
         assert line_of(ten, "  - v1.993 bytes words (row DOC111, ").count(old) == 1, old
     text = DESIGN.read_text(encoding="utf-8")
-    assert text.count("(4.3 v1.990; restated at v1.993, row DOC111)") == 2   # v1.602's and v1.723's
-    assert text.count("(4.3 v1.990; restated at v1.993, row DOC111), so every README transcript is unchanged;") == 1
+    assert text.count("(4.3 v1.990), each on a run that exits 0 over a results file v1.601 read alike") == 1
+    assert text.count("(4.3 v1.990), each on a run that exits 0 over a results file v1.722 read alike") == 1
+    assert text.count(" (restated at v1.993, row DOC111), so every README transcript is unchanged;") == 1
     assert text.count("From v1.993 also stated (row DOC111): ") == 1
 
 
@@ -144,6 +137,9 @@ def test_design_10_holds_v1_993_after_v1_990_under_calibrate():
     for word in ("though from v1.990 every stats file it writes ends with `\"results_sha256\"` (4.3 v1.990)",
                  "and v1.990's earlier-words sub-bullet named neither",
                  "each marked restated at v1.993, row DOC111", "marked stated at v1.993",
+                 "since a later version reads `latency_ms` (4.3 v1.626), refuses a `rerun` row with no "
+                 "`item` (4.3 v1.667) or reads a gzip-compressed file (8.2 v1.966)",   # review iter-944
+                 "each file whose digest the dropped list held merges again with exit 0",
                  "Every other word of the three lines keeps its v1.992 bytes.",
                  "v1.990's earlier-words sub-bullet keeps its bytes", "`model_routing.__all__`"):
         assert body.count(word) == 1, word
@@ -222,6 +218,44 @@ def test_a_stats_file_saved_without_its_record_takes_a_file_merged_before_again(
     assert calibrate(second, stats)[0] == 0 and Stats.load(stats).get("t", "v/a") == (2, 4)
 
 
+def test_a_latency_row_writes_a_key_v1_601_never_wrote(tmp_path):
+    # the scope clause's first case: from 4.3 v1.626 `calibrate_from_results` reads a row's `latency_ms`, so the
+    # stats file holds `latencies_ms` and is not v1.601's bytes with the record taken off either
+    rows = [dict(ROW_A, latency_ms=12)]
+    results, stats = write_jsonl(tmp_path / "results.jsonl", rows), tmp_path / "stats.json"
+    assert calibrate(results, stats)[0] == 0
+    raw = json.loads(stats.read_text(encoding="utf-8"))
+    assert raw["stats"][0]["latencies_ms"] == [12.0] and list(raw)[-1] == "results_sha256"
+    del raw["results_sha256"]
+    plain = json.loads(saved_without_record(rows, tmp_path / "plain.json"))
+    assert raw == plain and "latencies_ms" in plain["stats"][0]
+    bare = json.loads(saved_without_record([ROW_A], tmp_path / "bare.json"))
+    assert "latencies_ms" not in bare["stats"][0]   # the key a row without the time never gets
+
+
+def test_a_rerun_row_without_an_item_is_refused_without_the_option(tmp_path):
+    # the scope clause's second case, and v1.602's `unless it carries ``rerun``` (4.3 v1.667)
+    results, stats = write_jsonl(tmp_path / "results.jsonl", [dict(ROW_A, rerun=0)]), tmp_path / "stats.json"
+    code, out, err = calibrate(results, stats)
+    assert (code, out) == (2, "")
+    assert err == ("error: a row with 'rerun' needs a non-empty string 'item': "
+                   + repr(dict(ROW_A, rerun=0)) + "\n")
+    assert not stats.exists()
+
+
+def test_the_run_after_a_dropped_record_s_second_merge_is_refused_again(tmp_path):
+    # Stated limits' `the run after that is refused again`: the digest is recorded afresh by that merge
+    results, stats = write_jsonl(tmp_path / "results.jsonl", [ROW_A]), tmp_path / "stats.json"
+    assert calibrate(results, stats)[0] == 0
+    raw = json.loads(stats.read_text(encoding="utf-8"))
+    del raw["results_sha256"]
+    stats.write_text(json.dumps(raw, indent=2) + "\n", encoding="utf-8")   # as a calibrate before v1.990 saves it
+    assert calibrate(results, stats)[0] == 0 and Stats.load(stats).get("t", "v/a") == (2, 2)
+    before = stats.read_bytes()
+    assert calibrate(results, stats) == (2, "", refusal(results, stats))
+    assert stats.read_bytes() == before
+
+
 # --- the test files the row restates --------------------------------------------------------------------------------
 
 def test_the_v1_601_test_is_renamed_and_both_docstrings_restated():
@@ -242,16 +276,8 @@ def test_the_v1_601_test_is_renamed_and_both_docstrings_restated():
 
 # --- the CHANGELOG and Status lines ---------------------------------------------------------------------------------
 
-LINE = (
-    "- v1.993 (2026-12-16): docs and tests (4.3, 10, row DOC111, review iter-941 should-fix 1 and 2, nits 1 and 6). "
-    "DESIGN 10 v1.602 and v1.723 say stdout and stderr keep v1.601's and v1.722's bytes and the stats file does but "
-    "for the `\"results_sha256\"` list that ends it from v1.990, and 4.3 v1.990's Stated limits names a copy under "
-    "any name, every empty results file once one is merged, and the record a `calibrate` before v1.990 drops. No "
-    "function or output changes, so no README transcript or evidence file changes.")
-CLAUSE = (
-    "v1.993, docs and tests: DESIGN 10 v1.602 and v1.723 say the stats file `calibrate` writes keeps v1.601's and "
-    "v1.722's bytes but for the `\"results_sha256\"` list that ends it from v1.990, and 4.3 v1.990's Stated limits "
-    "names a copy under another name and a `calibrate` before v1.990 that drops the record (row DOC111)")
+LINE = '- v1.993 (2026-12-16): docs and tests (4.3, 10, row DOC111, review iter-941 should-fix 1 and 2, nits 1 and 6, review iter-944 must-fix 1 and 2, should-fix 1). DESIGN 10 v1.602 and v1.723 say stdout and stderr keep v1.601\'s and v1.722\'s bytes and the stats file does but for the `"results_sha256"` list that ends it from v1.990, on a run that exits 0 over a results file that version read alike, and 4.3 v1.990\'s Stated limits names a copy under any name, every empty results file once one is merged, and the digests a `calibrate` before v1.990 drops. No function or output changes.'
+CLAUSE = 'v1.993, docs and tests: DESIGN 10 v1.602 and v1.723 say the stats file `calibrate` writes keeps v1.601\'s and v1.722\'s bytes but for the `"results_sha256"` list that ends it from v1.990, on a run that exits 0 over a results file that version read alike, and 4.3 v1.990\'s Stated limits names a copy under another name and the digests a `calibrate` before v1.990 drops (row DOC111)'
 
 
 def test_the_changelog_ends_with_v1_993_and_the_status_line_leads_with_it():
