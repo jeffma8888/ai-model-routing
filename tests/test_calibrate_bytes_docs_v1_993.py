@@ -7,6 +7,10 @@ stderr keep those bytes and the stats file does but for that list, and 4.3 v1.99
 a merged results file is refused under any name, every empty results file too once one is merged, and that a
 `calibrate` before v1.990 saves a v1.990 stats file without the record, after which each results file merged into it
 before merges again with exit 0. No function, message or output changes.
+
+From v1.994 (row CAL3) v1.994's CHANGELOG line follows v1.993's, its Status clause leads and its sub-bullets follow
+v1.993's in 10's calibrate bullet, so the Status test says v1.993's clause comes second and the spec test reads
+v1.994's first sub-bullet after v1.993's tests.
 """
 
 import contextlib
@@ -132,7 +136,7 @@ def test_design_10_holds_v1_993_after_v1_990_under_calibrate():
              "  - v1.993 tests (tests/test_calibrate_bytes_docs_v1_993.py): "]
     for k, head in enumerate(heads):
         assert lines[at + 1 + k].startswith(head), head
-    assert lines[at + 5].startswith("- v1.603 `promote --task T --challenger ROUTE --margin M --outcomes FILE ")
+    assert lines[at + 5].startswith("  - v1.994 same file (row CAL3, ")  # from v1.994, whose sub-bullets follow
     body = "\n".join(lines[at + 1:at + 5])
     for word in ("though from v1.990 every stats file it writes ends with `\"results_sha256\"` (4.3 v1.990)",
                  "and v1.990's earlier-words sub-bullet named neither",
@@ -280,14 +284,18 @@ LINE = '- v1.993 (2026-12-16): docs and tests (4.3, 10, row DOC111, review iter-
 CLAUSE = 'v1.993, docs and tests: DESIGN 10 v1.602 and v1.723 say the stats file `calibrate` writes keeps v1.601\'s and v1.722\'s bytes but for the `"results_sha256"` list that ends it from v1.990, on a run that exits 0 over a results file that version read alike, and 4.3 v1.990\'s Stated limits names a copy under another name and the digests a `calibrate` before v1.990 drops (row DOC111)'
 
 
-def test_the_changelog_ends_with_v1_993_and_the_status_line_leads_with_it():
+def test_the_changelog_holds_v1_993_and_its_clause_comes_second_in_the_status_line():
+    # named test_the_changelog_ends_with_v1_993_and_the_status_line_leads_with_it until v1.994 (row CAL3),
+    # whose line follows it and whose clause leads
     changelog = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")
-    assert changelog[-1] == LINE
-    assert changelog[-2].startswith("- v1.992 (2026-12-16): ")
+    assert changelog[-2] == LINE
+    assert changelog[-3].startswith("- v1.992 (2026-12-16): ")
     assert sum(x.startswith("- v1.993 ") for x in changelog) == 1
     assert LINE.isascii() and not any(d in LINE for d in NO_DASH) and len(LINE.encode("utf-8")) <= 600
     status = DESIGN.read_text(encoding="utf-8").split("\n")[2]
-    assert status.startswith("Status: v1.993, 2026-12-16 (" + CLAUSE + "; v1.992, docs and tests: ")
+    assert status.startswith("Status: v1.994, 2026-12-16 (v1.994, ")  # the newest version leads (each version moves this pin)
+    assert status.count("(row CAL3); " + CLAUSE + "; v1.992, docs and tests: ") == 1  # from v1.994
+    assert "; v1.989, " not in status and "(row DOC108)" not in status  # from v1.994 (row CAL3)
     assert "; v1.988, " not in status and "(row REC14a)" not in status  # v1.993's clause pushed v1.988's off
-    assert status.endswith(" (row DOC108); earlier versions are in CHANGELOG.md)")
+    assert status.endswith(" (row CAL1); earlier versions are in CHANGELOG.md)")
     assert status.count("; v1.") == 4 and status.isascii() and len(status.encode("utf-8")) <= 6000
