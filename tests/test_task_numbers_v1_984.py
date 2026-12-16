@@ -10,6 +10,9 @@ the code (v1.984 red commit).
 
 From v1.985 (row REG3) v1.985's CHANGELOG line follows v1.984's, its Status clause leading, so the Status test
 says v1.984's clause comes second.
+
+From v1.986 (row TASK2) 4.2 gains v1.986's item after v1.984's, and the line of invalid values a clause after
+v1.984's restated one, so the two 4.2 tests read v1.984's item and clause before v1.986's.
 """
 
 import contextlib
@@ -180,23 +183,30 @@ RESTATED = ("; from v1.984 each of `bar`, `min_samples`, the two token counts an
             "of its kind, by v1.984 below " + MARK)
 
 
-def test_the_restated_clause_ends_its_line_and_the_rest_keeps_its_v1_983_bytes():
+def test_the_restated_clause_follows_the_v1_983_bytes_of_its_line():
+    # named test_the_restated_clause_ends_its_line_and_the_rest_keeps_its_v1_983_bytes until v1.986 (row TASK2),
+    # whose restated clause follows it
     lines = DESIGN.read_text(encoding="utf-8").split("\n")
     found = [x for x in lines if x.startswith("- Invalid values raise `ValueError` at construction: ")]
-    assert found == [OLD_INVALID + RESTATED]
+    assert len(found) == 1 and found[0].startswith(OLD_INVALID + RESTATED + "; from v1.986 ")  # from v1.986
     assert DESIGN.read_text(encoding="utf-8").count(MARK) == 1 and section("### 4.2 ", "### 4.3 ").count(MARK) == 1
 
 
-def test_design_4_2_ends_with_v1_984():
+def test_design_4_2_holds_v1_984_before_v1_986():
+    # named test_design_4_2_ends_with_v1_984 until v1.986 (row TASK2), whose item follows it
     lines = section("### 4.2 ", "### 4.3 ").split("\n")
     head = [i for i, x in enumerate(lines)
             if x.startswith("- v1.984 a task's numbers are numbers of their kind (row TASK1, SCOUT iter 930; 4.2, v1.511): ")]
     assert len(head) == 1
     head = head[0]
-    subs = [x[4:].split(":", 1)[0] for x in lines[head + 1:] if x.startswith("  - ")]
+    subs = []
+    for x in lines[head + 1:]:  # from v1.986 (row TASK2) its own item's sub-bullets, up to v1.986's head
+        if not x.startswith("  - "):
+            break
+        subs.append(x[4:].split(":", 1)[0])
     assert subs == ["Rule", "Messages", "Changed words", "Commands", "No major version", "Unchanged",
                     "Restated in place", "Code", "Tests (tests/test_task_numbers_v1_984.py)"]
-    assert lines[head + 1 + len(subs):] == ["", ""]
+    assert lines[head + 1 + len(subs)].startswith("- v1.986 a task's timeout is a number above 0 (row TASK2")  # from v1.986
     assert lines[head - 1].startswith("- v1.767 batchable work (row BATCH1b, the second part of BATCH1): ")
     body = "\n".join(lines[head:head + 1 + len(subs)])
     for word in ("`select demo_faithfulness_judge --flavor cost_effective` picks `demo/atlas-mid`",
@@ -257,13 +267,13 @@ def test_the_changelog_holds_v1_984_and_its_clause_comes_second_in_the_status_li
     # named test_the_changelog_ends_with_v1_984_and_the_status_line_leads_with_it until v1.985 (row REG3),
     # whose line follows it and whose clause leads
     changelog = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")
-    assert changelog[-2] == LINE
-    assert changelog[-3].startswith("- v1.983 (2026-12-15): ")
+    assert changelog[-3] == LINE
+    assert changelog[-4].startswith("- v1.983 (2026-12-15): ")
     assert sum(x.startswith("- v1.984 ") for x in changelog) == 1
     assert LINE.isascii() and not any(d in LINE for d in NO_DASH) and len(LINE.encode("utf-8")) <= 600
     status = DESIGN.read_text(encoding="utf-8").split("\n")[2]
-    assert status.startswith("Status: v1.985, 2026-12-15 (v1.985, ")  # the newest version leads (each version moves this pin)
+    assert status.startswith("Status: v1.986, 2026-12-15 (v1.986, ")  # the newest version leads (each version moves this pin)
     assert status.count("(row REG3); " + CLAUSE + "; v1.983, spec, code and tests: ") == 1  # from v1.985
     assert "; v1.979, " not in status and "(row JSON1)" not in status  # v1.984's clause pushed v1.979's off
-    assert status.endswith(" (row LOG8); earlier versions are in CHANGELOG.md)")
+    assert status.endswith(" (row LOG8a); earlier versions are in CHANGELOG.md)")
     assert status.count("; v1.") == 4 and status.isascii() and len(status.encode("utf-8")) <= 6000

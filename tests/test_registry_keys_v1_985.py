@@ -7,6 +7,9 @@ and picked by `select --flavor cost_effective`, exit 0, where the key meant drop
 `difflib.get_close_matches(key, keys, n=1, cutoff=0.8)` finds one, naming both; any other extra key, such as
 `source` or `notes`, is still ignored, and `variant` held as `null`, as `dataclasses.asdict` writes it, is not
 refused. Committed ahead of the code (v1.985 red commit).
+
+From v1.986 (row TASK2) v1.986's CHANGELOG line follows v1.985's, its Status clause leading, so the Status test
+says v1.985's clause comes second.
 """
 
 import contextlib
@@ -287,14 +290,17 @@ CLAUSE = (
     "misspelt scope or price tier no longer loads as absent with exit 0 (row REG3)")
 
 
-def test_the_changelog_ends_with_v1_985_and_the_status_line_leads_with_it():
+def test_the_changelog_holds_v1_985_and_its_clause_comes_second_in_the_status_line():
+    # named test_the_changelog_ends_with_v1_985_and_the_status_line_leads_with_it until v1.986 (row TASK2),
+    # whose line follows it and whose clause leads
     changelog = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")
-    assert changelog[-1] == LINE
-    assert changelog[-2].startswith("- v1.984 (2026-12-15): ")
+    assert changelog[-2] == LINE
+    assert changelog[-3].startswith("- v1.984 (2026-12-15): ")
     assert sum(x.startswith("- v1.985 ") for x in changelog) == 1
     assert LINE.isascii() and not any(d in LINE for d in NO_DASH) and len(LINE.encode("utf-8")) <= 600
     status = DESIGN.read_text(encoding="utf-8").split("\n")[2]
-    assert status.startswith("Status: v1.985, 2026-12-15 (" + CLAUSE + "; v1.984, spec, code and tests: ")
+    assert status.startswith("Status: v1.986, 2026-12-15 (v1.986, ")  # the newest version leads (each version moves this pin)
+    assert status.count("(row TASK2); " + CLAUSE + "; v1.984, spec, code and tests: ") == 1  # from v1.986
     assert "; v1.980, " not in status and "(row LOG7)" not in status  # v1.985's clause pushed v1.980's off
-    assert status.endswith(" (row LOG8); earlier versions are in CHANGELOG.md)")
+    assert status.endswith(" (row LOG8a); earlier versions are in CHANGELOG.md)")
     assert status.count("; v1.") == 4 and status.isascii() and len(status.encode("utf-8")) <= 6000

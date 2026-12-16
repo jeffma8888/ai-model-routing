@@ -17,6 +17,9 @@ test counts it apart.
 
 From v1.985 (row REG3) v1.985's Status clause pushes v1.980's off, so the test that read v1.981's clause before
 v1.980's says it is the line's last.
+
+From v1.986 (row TASK2) v1.986's Status clause pushes v1.981's off, so the Status test checks that it has left
+the line.
 """
 
 import ast
@@ -421,19 +424,21 @@ CLAUSE = (
     "a mark at the start of a later line is still refused naming its line (row LOG8)")
 
 
-def test_the_changelog_holds_v1_981_and_its_clause_ends_the_status_line():
+def test_the_changelog_holds_v1_981_and_its_clause_has_left_the_status_line():
     # named test_the_changelog_ends_with_v1_981_and_the_status_line_leads_with_it until v1.982 (row LOG8a),
     # whose line follows it and whose clause leads, and
     # test_the_changelog_holds_v1_981_and_its_clause_comes_second_in_the_status_line until v1.985 (row REG3),
-    # whose clause pushed v1.980's off, so v1.981's is the line's last
+    # whose clause pushed v1.980's off, so v1.981's was the line's last, and
+    # test_the_changelog_holds_v1_981_and_its_clause_ends_the_status_line until v1.986 (row TASK2), whose clause
+    # pushed v1.981's off
     changelog = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")
-    assert changelog[-5] == LINE
-    assert changelog[-6].startswith("- v1.980 (2026-12-15): ")
+    assert changelog[-6] == LINE
+    assert changelog[-7].startswith("- v1.980 (2026-12-15): ")
     assert sum(x.startswith("- v1.981 ") for x in changelog) == 1
     assert LINE.isascii() and not any(d in LINE for d in NO_DASH) and len(LINE.encode("utf-8")) <= 600
     status = DESIGN.read_text(encoding="utf-8").split("\n")[2]
-    assert status.startswith("Status: v1.985, 2026-12-15 (v1.985, ")  # the newest version leads (each version moves this pin)
-    assert status.count("(row LOG8a); " + CLAUSE + "; earlier versions are in CHANGELOG.md)") == 1  # from v1.985
+    assert status.startswith("Status: v1.986, 2026-12-15 (v1.986, ")  # the newest version leads (each version moves this pin)
+    assert "; v1.981, " not in status and "(row LOG8)" not in status and CLAUSE not in status  # from v1.986
     assert "; v1.976, " not in status and "(row PRICE3)" not in status  # v1.981's clause pushed v1.976's off
-    assert status.endswith(" (row LOG8); earlier versions are in CHANGELOG.md)")
+    assert status.endswith(" (row LOG8a); earlier versions are in CHANGELOG.md)")
     assert status.count("; v1.") == 4 and status.isascii() and len(status.encode("utf-8")) <= 6000
