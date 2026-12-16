@@ -169,9 +169,13 @@ def test_calibrate_reads_a_marked_results_file_as_its_plain_twin_the_hash_aside(
                          "--outcomes", str(folder / "outcomes.jsonl")])
         assert got[name][0] == 0 and got[name][2] == ""
     one, two = tmp_path / "one", tmp_path / "two"
-    assert (one / "stats.json").read_bytes() == (two / "stats.json").read_bytes()
     sha = {p: hashlib.sha256(p.read_bytes()).hexdigest() for p in (plain, marked)}
     assert sha[plain] != sha[marked]  # the bytes as stored, the mark included (8.2 v1.967)
+    # from v1.990 (row CAL1) each stats file records its own results file's sha256 (4.3 v1.990), the hash aside too
+    stats_one, stats_two = (one / "stats.json").read_bytes(), (two / "stats.json").read_bytes()
+    assert stats_one == stats_two.replace(sha[marked].encode(), sha[plain].encode()) and stats_one != stats_two
+    assert json.loads(stats_one)["results_sha256"] == [sha[plain]]
+    assert json.loads(stats_two)["results_sha256"] == [sha[marked]]
     by_plain, by_marked = load_records(one / "outcomes.jsonl"), load_records(two / "outcomes.jsonl")
     assert {r["dataset_sha256"] for r in by_plain} == {sha[plain]} and {r["dataset_sha256"] for r in by_marked} == {
         sha[marked]}

@@ -47,6 +47,13 @@ def write_jsonl(path, rows):
     path.write_text("".join(json.dumps(row) + "\n" for row in rows), encoding="utf-8")
 
 
+def recorded(pin, results):
+    """v1.990 (row CAL1): ``pin``, a stats file's text, with the results file's sha256 recorded as its last key."""
+    raw = json.loads(pin)
+    raw["results_sha256"] = [hashlib.sha256(Path(results).read_bytes()).hexdigest()]
+    return json.dumps(raw, indent=2) + "\n"
+
+
 def calibrate(tmp_path, rows, *extra, results=None, stats=None):
     results = results or tmp_path / "results.jsonl"
     stats = stats or tmp_path / "stats.json"
@@ -177,9 +184,10 @@ def test_the_hash_is_keyword_only():
 # --- the calibrate command -----------------------------------------------------------------------
 
 def test_without_the_option_the_stats_file_and_output_are_v1_601_bytes(tmp_path, capsys):
-    code, _, stats = calibrate(tmp_path, PIN_ROWS)
+    code, results, stats = calibrate(tmp_path, PIN_ROWS)
     assert code == 0
-    assert stats.read_text(encoding="utf-8") == PIN_STATS
+    # from v1.990 (row CAL1) v1.601's bytes with the results file's sha256 recorded last (4.3 v1.990)
+    assert stats.read_text(encoding="utf-8") == recorded(PIN_STATS, results)
     captured = capsys.readouterr()
     assert captured.out == PIN_STDOUT.replace("<STATS>", str(stats)) and captured.err == ""
 
@@ -188,7 +196,7 @@ def test_with_the_option_the_stats_file_is_the_same_and_one_line_is_added(tmp_pa
     outcomes = tmp_path / "outcomes.jsonl"
     code, results, stats = calibrate(tmp_path, with_items(PIN_ROWS), "--outcomes", str(outcomes))
     assert code == 0
-    assert stats.read_text(encoding="utf-8") == PIN_STATS
+    assert stats.read_text(encoding="utf-8") == recorded(PIN_STATS, results)  # from v1.990 (row CAL1)
     digest = hashlib.sha256(results.read_bytes()).hexdigest()
     captured = capsys.readouterr()
     assert captured.out == (PIN_STDOUT.replace("<STATS>", str(stats))
@@ -222,15 +230,20 @@ def test_the_hash_is_of_the_file_bytes_so_a_blank_line_changes_it(tmp_path):
     assert two == {hashlib.sha256(results.read_bytes()).hexdigest()}
 
 
-def test_a_second_run_appends_as_the_stats_merge(tmp_path):
+def test_a_second_run_is_refused_and_one_into_another_stats_file_appends_again(tmp_path):
+    # named test_a_second_run_appends_as_the_stats_merge until v1.990 (row CAL1), whose calibrate refuses a
+    # results file the stats file records, where v1.602's second run appended again and counted (2, 4)
     outcomes = tmp_path / "outcomes.jsonl"
     rows = with_items(PIN_ROWS)
     assert calibrate(tmp_path, rows, "--outcomes", str(outcomes))[0] == 0
     once = outcomes.read_text(encoding="utf-8")
     code, _, stats = calibrate(tmp_path, rows, "--outcomes", str(outcomes))
-    assert code == 0
-    assert outcomes.read_text(encoding="utf-8") == once + once
-    assert Stats.load(stats).get("judge", "fiction/a") == (2, 4)
+    assert code == 2 and outcomes.read_text(encoding="utf-8") == once
+    assert Stats.load(stats).get("judge", "fiction/a") == (1, 2)
+    # into another stats file it is merged and appended again, the repeated item of 4.7 v1.602
+    code, _, other = calibrate(tmp_path, rows, "--outcomes", str(outcomes), stats=tmp_path / "other.json")
+    assert code == 0 and outcomes.read_text(encoding="utf-8") == once + once
+    assert Stats.load(other).get("judge", "fiction/a") == (1, 2)
 
 
 def test_a_newline_is_written_first_when_the_file_does_not_end_in_one(tmp_path):
@@ -246,7 +259,8 @@ def test_a_newline_is_written_first_when_the_file_does_not_end_in_one(tmp_path):
                                     "correct": True, "dataset_sha256": digest}
     empty = tmp_path / "empty.jsonl"
     empty.write_text("", encoding="utf-8")
-    assert calibrate(tmp_path, rows, "--outcomes", str(empty))[0] == 0
+    # from v1.990 (row CAL1) into a stats file of its own, since the first one records this results file
+    assert calibrate(tmp_path, rows, "--outcomes", str(empty), stats=tmp_path / "empty-stats.json")[0] == 0
     assert empty.read_text(encoding="utf-8").count("\n") == 1 and not empty.read_text().startswith("\n")
 
 

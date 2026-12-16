@@ -80,6 +80,8 @@ def test_cli_select_bad_input_returns_exit_two(cli_files, tmp_path, kind):
 
 
 def test_cli_calibrate_creates_then_merges_stats_and_prints_counts_and_bounds(tmp_path, capsys):
+    # from v1.990 (row CAL1) the merge names a second results file, the same two rows in the other order, since
+    # calibrate refuses the first one, which the stats file records (10 v1.990), where it ran that file twice
     results_path, stats_path = tmp_path / "results.jsonl", tmp_path / "stats.json"
     write_jsonl(results_path, [
         {"task": "judge", "model": "fiction/a", "correct": True},
@@ -92,7 +94,14 @@ def test_cli_calibrate_creates_then_merges_stats_and_prints_counts_and_bounds(tm
     assert "judge" in text and "fiction/a" in text
     assert "1" in text and "2" in text
     assert re.search(r"0\.\d+", text), "calibrate must print a lower bound, not only integer counts"
-    assert main(argv) == 0
+    assert main(argv) == 2 and Stats.load(stats_path).get("judge", "fiction/a") == (1, 2)
+    assert capsys.readouterr().out == ""
+    other_path = tmp_path / "other.jsonl"
+    write_jsonl(other_path, [
+        {"task": "judge", "model": "fiction/a", "prediction": "yes", "gold": "no"},
+        {"task": "judge", "model": "fiction/a", "correct": True},
+    ])
+    assert main(["calibrate", "--results", str(other_path), "--stats", str(stats_path)]) == 0
     assert Stats.load(stats_path).get("judge", "fiction/a") == (2, 4)
     second = capsys.readouterr().out
     assert "2" in second and "4" in second

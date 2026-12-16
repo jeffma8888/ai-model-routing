@@ -782,7 +782,13 @@ def _cmd_calibrate(args) -> int:
         digest = hashlib.sha256(Path(args.results).read_bytes()).hexdigest()
         records = item_outcomes(rows, dataset_sha256=digest)
     existing = Stats.load(stats_path) if stats_path.exists() else Stats()
+    if records is None:  # DESIGN 10 v1.990: v1.602's hash, with or without --outcomes
+        digest = hashlib.sha256(Path(args.results).read_bytes()).hexdigest()
+    if digest in existing.results_sha256():
+        raise _BadInput(f"{args.results} is merged into {args.stats} already (results sha256 {digest}), so "
+                        "calibrating it again would count its trials twice")
     merged = existing.merge(new)
+    merged.record_results(digest)
     merged.save(stats_path)
     table = [[task, model_id, s, t, f"{wilson_lower_bound(s, t):.4f}"]
              for (task, model_id), (s, t) in merged.items()]

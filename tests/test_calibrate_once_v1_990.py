@@ -8,6 +8,7 @@ results file whose digest the stats file records, exit 2, neither file changed. 
 red commit).
 """
 
+import ast
 import contextlib
 import hashlib
 import io
@@ -232,6 +233,19 @@ def test_calibrate_from_results_records_nothing(demo):
 
 def test_the_demo_stats_file_records_nothing(demo):
     assert "results_sha256" not in json.loads((demo / "stats.json").read_text(encoding="utf-8"))
+
+
+def test_calibrate_and_load_are_the_two_callers_of_record_results():
+    calls = []
+    for path in sorted((ROOT / "model_routing").glob("*.py")):
+        tree = ast.parse(path.read_text(encoding="utf-8"))
+        for func in ast.walk(tree):
+            if isinstance(func, ast.FunctionDef):
+                for node in ast.walk(func):
+                    if (isinstance(node, ast.Call) and isinstance(node.func, ast.Attribute)
+                            and node.func.attr == "record_results"):
+                        calls.append((path.name, func.name))
+    assert calls == [("cli.py", "_cmd_calibrate"), ("stats.py", "load")]
 
 
 # --- the spec, CHANGELOG and Status lines -----------------------------------------------------------------------

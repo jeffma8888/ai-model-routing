@@ -10,6 +10,7 @@ the option. With no run line and no combination the output and the file keep v1.
 """
 
 import contextlib
+import hashlib
 import io
 import json
 from datetime import date
@@ -94,7 +95,10 @@ def test_calibrate_takes_the_workflows_option():
 def test_run_lines_write_the_stats_calibrate_from_results_saves(d):
     code, out, err = calibrate(d, *with_file(d))
     assert (code, err) == (0, "")
-    calibrate_from_results(ROWS, workflows=load_workflows(d / "workflows.json")).save(d / "expected.json")
+    expected = calibrate_from_results(ROWS, workflows=load_workflows(d / "workflows.json"))
+    # from v1.990 (row CAL1) the file calibrate writes also records the results file's sha256 (4.3 v1.990)
+    expected.record_results(hashlib.sha256((d / "results.jsonl").read_bytes()).hexdigest())
+    expected.save(d / "expected.json")
     assert (d / "stats.json").read_bytes() == (d / "expected.json").read_bytes()
     stats = Stats.load(d / "stats.json")
     assert stats.workflow_runs("review") == {
@@ -135,9 +139,16 @@ def test_an_existing_files_combinations_are_kept_and_shown_without_the_option(d)
     assert "review    draft=v/cheap, check=v/strong   6          6       0.6097          0.125000\n" in out
 
 
-def test_a_results_file_calibrated_twice_counts_its_runs_twice(d):
+def test_a_results_file_calibrated_twice_is_refused_and_a_copy_with_other_bytes_counts_its_runs_twice(d):
+    # named test_a_results_file_calibrated_twice_counts_its_runs_twice until v1.990 (row CAL1), whose calibrate
+    # refuses a results file the stats file records; the record names a file's bytes, not its rows (4.3 v1.990),
+    # so the same lines with one more newline at the end count again, as v1.723's second run did
     assert calibrate(d, *with_file(d))[0] == 0
-    code, out, _ = calibrate(d, *with_file(d))
+    before = (d / "stats.json").read_bytes()
+    code, out, err = calibrate(d, *with_file(d))
+    assert (code, out) == (2, "") and " is merged into " in err and (d / "stats.json").read_bytes() == before
+    (d / "copy.jsonl").write_text((d / "results.jsonl").read_text(encoding="utf-8") + "\n", encoding="utf-8")
+    code, out, _ = calibrate(d, *with_file(d), results="copy.jsonl")
     assert code == 0
     assert Stats.load(d / "stats.json").workflow_runs("review") == {
         (("draft", "v/cheap"), ("check", "v/strong")): (12, 12, 1.5),

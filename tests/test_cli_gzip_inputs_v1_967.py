@@ -128,7 +128,11 @@ def test_calibrate_reads_a_gzip_results_file_as_its_plain_twin_the_hash_aside(tm
     one, two = tmp_path / "one", tmp_path / "two"
     by_plain, by_gz = calibrate(one, plain), calibrate(two, gz)
     assert by_plain[0] == by_gz[0] == 0 and by_plain[2] == by_gz[2] == ""
-    assert (one / "stats.json").read_bytes() == (two / "stats.json").read_bytes()
+    # from v1.990 (row CAL1) each stats file records its own results file's sha256 (4.3 v1.990), the hash aside too
+    stats_one, stats_two = (one / "stats.json").read_bytes(), (two / "stats.json").read_bytes()
+    assert stats_one == stats_two.replace(sha(gz).encode(), sha(plain).encode()) and stats_one != stats_two
+    assert json.loads(stats_one)["results_sha256"] == [sha(plain)]
+    assert json.loads(stats_two)["results_sha256"] == [sha(gz)]
     plain_out, gz_out = load_records(one / "outcomes.jsonl"), load_records(two / "outcomes.jsonl")
     assert len(plain_out) == len(gz_out) == 9
     assert {rec["dataset_sha256"] for rec in plain_out} == {sha(plain)}

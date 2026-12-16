@@ -142,7 +142,9 @@ def test_calibrate_is_item_outcomes_one_caller_in_the_package():
                     calls.append(path.name)
     assert calls == ["cli.py"]
     source = (PACKAGE / "cli.py").read_text(encoding="utf-8")
-    assert source.count("hashlib.sha256(Path(args.results).read_bytes()).hexdigest()") == 1
+    # from v1.990 (row CAL1) twice: in the --outcomes block, as at v1.972, and right after the stats file is read
+    # when there is no --outcomes, the one hash (10 v1.990)
+    assert source.count("hashlib.sha256(Path(args.results).read_bytes()).hexdigest()") == 2
 
 
 # --- the spec lines -------------------------------------------------------------------------------------------------

@@ -210,9 +210,17 @@ def test_the_slice_reads_only_its_records_and_its_min_samples(tmp_path, capsys):
 
 
 def test_a_file_calibrated_twice_pairs_as_once(tmp_path, capsys):
+    # from v1.990 (row CAL1) the second calibrate of the file names another stats file, since calibrate refuses a
+    # results file the stats file records (10 v1.990); into the one --outcomes FILE it still appends the file's
+    # records twice (4.7 v1.602), which promote pairs as once, where setup calibrated it twice into one stats file
     (tmp_path / "a").mkdir()
     (tmp_path / "b").mkdir()
-    files_once, files_twice = setup(tmp_path / "a", win_rows()), setup(tmp_path / "b", win_rows(), win_rows())
+    files_once, files_twice = setup(tmp_path / "a", win_rows()), setup(tmp_path / "b", win_rows())
+    b = tmp_path / "b"
+    assert main(["calibrate", "--results", str(b / "results0.jsonl"), "--stats", str(b / "other-stats.json"),
+                 "--outcomes", str(b / "outcomes.jsonl")]) == 0
+    once_lines = (tmp_path / "a" / "outcomes.jsonl").read_text(encoding="utf-8").splitlines()
+    assert (b / "outcomes.jsonl").read_text(encoding="utf-8").splitlines() == once_lines + once_lines
     capsys.readouterr()
     once, twice = run_json(capsys, files_once, STRONG), run_json(capsys, files_twice, STRONG)
     keys = ["decision", "basis", "pairs", "unpaired", "current_only", "challenger_only", "p_value"]
