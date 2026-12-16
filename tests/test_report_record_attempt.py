@@ -140,8 +140,9 @@ def test_the_executor_s_records_all_pass(written):
     # (no final record) and 1 distinct call_id cut by its deadline
     [cut] = report(written["deadline cut"], by="task", deadline_cut=True)
     assert (cut["group"], cut["attempts"], cut["calls"], cut["deadline_cut_calls"]) == ("t", 1, 0, 1)
-    # the run's two steps each answered at attempt 0 and wrote no throttle record, so rows `check` and `extract`,
-    # in group order, 1 call each and no call a `RateLimited` ended
+    # the run's two steps each answered at attempt 0 and wrote no throttle record, so 1 call each and no call a
+    # `RateLimited` ended; `report` sorts its rows by descending `cost_usd`, then `group`, so `check` (0.0145)
+    # leads `extract` (0.00026) by cost, though the run wrote extract's record first
     rows = report(written["workflow run"], by="task", rate_limited=True)
     assert [(r["group"], r["calls"], r["rate_limited_calls"]) for r in rows] == [("check", 1, 0), ("extract", 1, 0)]
 

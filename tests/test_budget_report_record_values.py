@@ -152,8 +152,9 @@ def test_the_executor_s_records_all_pass(written):
         assert rows and all(math.isfinite(r["spent_usd"]) and r["spent_usd"] >= 0 for r in rows), name
     # row REC15a (review iter-929 nit 1), by hand: the run's extract step on f/small (0.2 in, 0.6 out per 1M tokens)
     # read 1,000 tokens and wrote 100, 0.0002 + 0.00006 = 0.00026, and its check step on f/large (5 in, 15 out)
-    # read 2,000 and wrote 300, 0.01 + 0.0045 = 0.0145, so 0.01476 spent, 1.476% of 1.0; the cut call's one
-    # attempt failed with no token read or written, cost 0.0, and its deadline record holds no cost
+    # read 2,000 and wrote 300, 0.01 + 0.0045 = 0.0145, so 0.01476 spent, 1.476% of 1.0, and `budget_report`
+    # rounds the sum and the percent to 6 places, which leaves both as they are; the cut call's one attempt
+    # failed with no token read or written, cost 0.0, and its deadline record holds no cost
     [run] = budget_report(written["workflow run"], [TOTAL])
     assert (run["spent_usd"], run["budget_used_pct"]) == (0.01476, 1.476)
     [cut] = budget_report(written["deadline cut"], [TOTAL])
