@@ -161,8 +161,11 @@ def _window_bounds(today: date, days: int):
 
 def _window_stats(args, since: str, until: str) -> Stats:
     """The window's stats: the audited calls of ``--log`` whose final record is in ``[since, until)``."""
-    records, audits = _read_logs(args.log)[0], load_audits(args.audits)
-    return calibrate_from_results(audited_results(records, audits, since=since, until=until))
+    (records, wheres), audits = _read_logs(args.log), load_audits(args.audits)
+    try:   # DESIGN 8.3 v1.988: 10 v1.939's file and line of a refused record
+        return calibrate_from_results(audited_results(records, audits, since=since, until=until))
+    except ValueError as exc:
+        raise _at_line(exc, wheres) from None
 
 
 def _build_parser() -> argparse.ArgumentParser:
@@ -840,7 +843,8 @@ def _read_logs(paths):
 def _at_line(exc: ValueError, wheres) -> ValueError:
     """A ``ValueError`` of ``report`` or ``opportunities`` that refuses a record by its place (8.3 v1.934), with
     that record's log file and line put before its message; any other is returned as it is (DESIGN 10 v1.939, row
-    REC3)."""
+    REC3). From v1.988 (row REC14a) ``drift``, ``select --window`` and ``pairs`` put it on a refusal by
+    ``audited_results`` or ``shadow_pairs`` too (DESIGN 8.3 v1.988)."""
     match = _RECORD_PLACE.match(str(exc))
     if match is None or int(match.group(1)) >= len(wheres):
         return exc
@@ -1433,9 +1437,12 @@ def _cmd_pairs(args) -> int:
     results = None if args.results is None else Path(args.results)
     if results is not None and results.resolve() in [path.resolve() for path in inputs + [out]]:
         raise _BadInput(f"--results {args.results} names the log, the audits file or --out")
-    records = _read_logs(args.log)[0]  # DESIGN 10 v1.620: --log once per log; 8.2 v1.952 its warning
+    records, wheres = _read_logs(args.log)  # DESIGN 10 v1.620: --log once per log; 8.2 v1.952 its warning
     audits = None if args.audits is None else load_audits(args.audits)
-    pairs = shadow_pairs(records, checked=args.checked, audits=audits)
+    try:   # DESIGN 8.3 v1.988: 10 v1.939's file and line of a refused record
+        pairs = shadow_pairs(records, checked=args.checked, audits=audits)
+    except ValueError as exc:
+        raise _at_line(exc, wheres) from None
     files = [(out, "".join(json.dumps(pair) + "\n" for pair in pairs))]
     if results is not None:
         rows = pair_results(pairs, records=records, routes=routes)
@@ -1492,10 +1499,13 @@ def _cmd_drift(args) -> int:
     since, until = _window_bounds(args.today, args.window)
     tasks = load_tasks(args.tasks)
     all_time = None if args.stats is None else Stats.load(args.stats)
-    records, audits = _read_logs(args.log)[0], load_audits(args.audits)
-    window = calibrate_from_results(audited_results(records, audits, since=since, until=until))
-    if all_time is None:
-        all_time = calibrate_from_results(audited_results(records, audits))
+    (records, wheres), audits = _read_logs(args.log), load_audits(args.audits)
+    try:   # DESIGN 8.3 v1.988: 10 v1.939's file and line of a refused record
+        window = calibrate_from_results(audited_results(records, audits, since=since, until=until))
+        if all_time is None:
+            all_time = calibrate_from_results(audited_results(records, audits))
+    except ValueError as exc:
+        raise _at_line(exc, wheres) from None
     rows = drift_check(all_time, window, tasks)
     if args.json:
         print(json.dumps({"since": since, "until": until, "stats": args.stats, "rows": rows}, indent=2))

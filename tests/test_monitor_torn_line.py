@@ -645,7 +645,9 @@ def test_v1_952_s_read_unchanged_and_cli_bullets_are_restated_at_v1_957():
     # the facts the bullets state: demo reads calls.jsonl with load_records, and the CLI's error line
     assert 'load_records(Path(args.out) / "calls.jsonl")' in inspect.getsource(cli._cmd_demo)
     assert "unlink" in inspect.getsource(model_routing.demo.run_demo)
-    assert "_read_logs(args.log)[0], load_audits(args.audits)" in inspect.getsource(cli._window_stats)
+    # from v1.988 (row REC14a) the read keeps each record's file and line, --audits still read after --log
+    assert "(records, wheres), audits = _read_logs(args.log), load_audits(args.audits)" in inspect.getsource(
+        cli._window_stats)
 
 
 def test_design_8_2_states_v1_957():

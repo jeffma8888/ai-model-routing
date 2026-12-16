@@ -732,6 +732,15 @@ def report(records: Iterable[dict], by: str = "model",
     return rows
 
 
+def _check_attempt(place: int, rec) -> None:
+    """Refuse a mapping that lacks ``outcome`` as no attempt record, at its place among the records given (DESIGN 8.3
+    v1.987, row REC14); from v1.988 (row REC14a) ``audited_results`` and ``shadow_pairs`` ask it too, of each record
+    v1.598's filter keeps (DESIGN 8.3 v1.988). A record that is no mapping is left to the caller (row REC16)."""
+    if isinstance(rec, Mapping) and "outcome" not in rec:   # DESIGN 8.3 v1.987: every attempt record holds it
+        raise ValueError(f"record {place} (call_id {rec.get('call_id')!r}): outcome is missing, so it is no "
+                         "attempt record")
+
+
 def _check_summed(place: int, rec: Mapping, keys: Tuple[Tuple[str, bool], ...] = _CHECKED) -> None:
     """Refuse a value of a key ``report`` sums that the executor never writes (DESIGN 8.3 v1.934, row REC1): each of
     ``keys`` (``_CHECKED`` unless given: ``attempt``, from v1.947 (row REC21), then ``_SUMMED``) the record holds,
@@ -741,9 +750,7 @@ def _check_summed(place: int, rec: Mapping, keys: Tuple[Tuple[str, bool], ...] =
     ``budget_report`` passes ``_SPENT`` (DESIGN 8.3 v1.938). From v1.987 (row REC14) a mapping that lacks
     ``outcome`` is refused first, as no attempt record (DESIGN 8.3 v1.987); a record that is no mapping is read
     as before (row REC16)."""
-    if isinstance(rec, Mapping) and "outcome" not in rec:   # DESIGN 8.3 v1.987: every attempt record holds it
-        raise ValueError(f"record {place} (call_id {rec.get('call_id')!r}): outcome is missing, so it is no "
-                         "attempt record")
+    _check_attempt(place, rec)
     for key, count in keys:
         if key not in rec:
             continue
@@ -1219,7 +1226,8 @@ def shadow_pairs(records: Iterable[dict], *, checked: bool = False,
     ``checked`` key that is not a real bool is refused whatever the labels. Budget records
     are dropped first, so a shadow that was not sent or whose hold was refused has no pair.
     A bad argument, or a log the executor cannot write, raises ``ValueError`` before any pair
-    is returned.
+    is returned. From v1.988 (row REC14a) a record v1.598's filter keeps that holds no ``outcome`` is refused at its
+    place, as ``report`` refuses it from v1.987 (DESIGN 8.3 v1.988).
     """
     if type(checked) is not bool:
         raise ValueError(f"checked must be true or false, got {checked!r}")
@@ -1235,6 +1243,10 @@ def shadow_pairs(records: Iterable[dict], *, checked: bool = False,
                                  f"got {correct!r}")
         if checked:
             raise ValueError("pass checked=True or audits, not both: their labels could disagree")
+    records = list(records)
+    for place, rec in enumerate(records):   # DESIGN 8.3 v1.988: v1.987's check, at the places of the records given
+        if isinstance(rec, Mapping) and _logged_call(rec):
+            _check_attempt(place, rec)
     records = [rec for rec in records if _logged_call(rec)]
     shadows: List[dict] = []
     seen = set()
@@ -1408,7 +1420,9 @@ def audited_results(records: Iterable[dict], audits: Mapping[str, bool], *,
     alone, which times its run; none when a value is not a finite number >= 0 (DESIGN 8.3 v1.637).
 
     From v1.938 it keeps its own reading of a record's token counts, time and cost, not ``report``'s check, and
-    reads an ``int`` too large for a float as no finite number (DESIGN 8.3 v1.938).
+    reads an ``int`` too large for a float as no finite number (DESIGN 8.3 v1.938). From v1.988 (row REC14a) a record
+    v1.598's filter keeps that holds no ``outcome`` is refused at its place, as ``report`` refuses it from v1.987
+    (DESIGN 8.3 v1.988).
     """
     records = list(records)
     for position, rec in enumerate(records, start=1):
@@ -1429,6 +1443,9 @@ def audited_results(records: Iterable[dict], audits: Mapping[str, bool], *,
     start, end = bounds
     if start is not None and end is not None and not start < end:
         raise ValueError(f"since must be before until, got since={since!r} and until={until!r}")
+    for place, rec in enumerate(records):   # DESIGN 8.3 v1.988: v1.987's check, at the places of the records given
+        if _logged_call(rec):
+            _check_attempt(place, rec)
     calls: Dict[str, List[Mapping]] = {}
     for rec in records:
         call_id = rec.get("call_id")
