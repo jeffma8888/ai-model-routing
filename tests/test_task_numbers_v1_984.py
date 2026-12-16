@@ -7,6 +7,9 @@ by range alone, so a NaN token count made `select --flavor cost_effective` on th
 a finite int or float in [0, 1], `min_samples` an int of at least 1 and the other three ints of at least 0, none a
 bool, as a slice's values are (v1.511), each refusal naming the task, the field and the value. Committed ahead of
 the code (v1.984 red commit).
+
+From v1.985 (row REG3) v1.985's CHANGELOG line follows v1.984's, its Status clause leading, so the Status test
+says v1.984's clause comes second.
 """
 
 import contextlib
@@ -250,14 +253,17 @@ CLAUSE = (
     "TASK1)")
 
 
-def test_the_changelog_ends_with_v1_984_and_the_status_line_leads_with_it():
+def test_the_changelog_holds_v1_984_and_its_clause_comes_second_in_the_status_line():
+    # named test_the_changelog_ends_with_v1_984_and_the_status_line_leads_with_it until v1.985 (row REG3),
+    # whose line follows it and whose clause leads
     changelog = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")
-    assert changelog[-1] == LINE
-    assert changelog[-2].startswith("- v1.983 (2026-12-15): ")
+    assert changelog[-2] == LINE
+    assert changelog[-3].startswith("- v1.983 (2026-12-15): ")
     assert sum(x.startswith("- v1.984 ") for x in changelog) == 1
     assert LINE.isascii() and not any(d in LINE for d in NO_DASH) and len(LINE.encode("utf-8")) <= 600
     status = DESIGN.read_text(encoding="utf-8").split("\n")[2]
-    assert status.startswith("Status: v1.984, 2026-12-15 (" + CLAUSE + "; v1.983, spec, code and tests: ")
+    assert status.startswith("Status: v1.985, 2026-12-15 (v1.985, ")  # the newest version leads (each version moves this pin)
+    assert status.count("(row REG3); " + CLAUSE + "; v1.983, spec, code and tests: ") == 1  # from v1.985
     assert "; v1.979, " not in status and "(row JSON1)" not in status  # v1.984's clause pushed v1.979's off
-    assert status.endswith(" (row LOG7); earlier versions are in CHANGELOG.md)")
+    assert status.endswith(" (row LOG8); earlier versions are in CHANGELOG.md)")
     assert status.count("; v1.") == 4 and status.isascii() and len(status.encode("utf-8")) <= 6000
