@@ -226,20 +226,22 @@ CLAUSE = (
     "its tests (row DOC109)")
 
 
-def test_the_changelog_holds_v1_991_and_its_clause_ends_the_status_line():
+def test_the_changelog_holds_v1_991_and_its_clause_has_left_the_status_line():
     # named test_the_changelog_ends_with_v1_991_and_the_status_line_leads_with_it until v1.992 (row DOC110),
-    # whose line follows it and whose clause leads, and
+    # whose line follows it and whose clause leads,
     # test_the_changelog_holds_v1_991_and_its_clause_comes_second_in_the_status_line until v1.995 (row CAL3b),
-    # whose clause pushed v1.990's off, so v1.991's is the line's last
+    # whose clause pushed v1.990's off, so v1.991's was the line's last, and
+    # test_the_changelog_holds_v1_991_and_its_clause_ends_the_status_line until v1.996 (row CAL4), whose clause
+    # pushed v1.991's off
     changelog = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")
-    assert changelog[-5] == LINE
-    assert changelog[-6].startswith("- v1.990 (2026-12-16): ")
+    assert changelog[-6] == LINE
+    assert changelog[-7].startswith("- v1.990 (2026-12-16): ")
     assert sum(x.startswith("- v1.991 ") for x in changelog) == 1
     assert LINE.isascii() and not any(d in LINE for d in NO_DASH) and len(LINE.encode("utf-8")) <= 600
     status = DESIGN.read_text(encoding="utf-8").split("\n")[2]
-    assert status.startswith("Status: v1.995, 2026-12-16 (v1.995, ")  # the newest version leads (each version moves this pin)
-    assert status.count("(row DOC110); " + CLAUSE + "; earlier versions are in CHANGELOG.md)") == 1  # from v1.995
+    assert status.startswith("Status: v1.996, 2026-12-16 (v1.996, ")  # the newest version leads (each version moves this pin)
+    assert "; v1.991, " not in status and "(row DOC109)" not in status and CLAUSE not in status  # from v1.996
     assert "; v1.986, " not in status and "(row TASK2)" not in status  # v1.991's clause pushed v1.986's off
     assert "; v1.987, " not in status and "(row REC14)" not in status  # from v1.992 (row DOC110)
-    assert status.endswith(" (row DOC109); earlier versions are in CHANGELOG.md)")  # from v1.992
+    assert status.endswith(" (row DOC110); earlier versions are in CHANGELOG.md)")  # from v1.992
     assert status.count("; v1.") == 4 and status.isascii() and len(status.encode("utf-8")) <= 6000
