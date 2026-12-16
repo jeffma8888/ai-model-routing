@@ -1522,10 +1522,12 @@ def _cmd_pairs(args) -> int:
                             f"{routes[1]!r}")
     out = Path(args.out)
     inputs = [Path(log) for log in args.log] + ([] if args.audits is None else [Path(args.audits)])
-    if out.resolve() in [path.resolve() for path in inputs]:
+    # v1.998: a hard link names an input too, which Path.resolve() does not find (row SAME1)
+    if out.resolve() in [path.resolve() for path in inputs] or _same_file(out, *inputs):
         raise _BadInput(f"--out {args.out} names the log or the audits file")
     results = None if args.results is None else Path(args.results)
-    if results is not None and results.resolve() in [path.resolve() for path in inputs + [out]]:
+    if results is not None and (results.resolve() in [path.resolve() for path in inputs + [out]]
+                                or _same_file(results, *inputs, out)):
         raise _BadInput(f"--results {args.results} names the log, the audits file or --out")
     records, wheres = _read_logs(args.log)  # DESIGN 10 v1.620: --log once per log; 8.2 v1.952 its warning
     audits = None if args.audits is None else load_audits(args.audits)
@@ -1627,7 +1629,7 @@ def _cmd_consensus_labels(args) -> int:
         registry_path = Path(args.registry) if args.registry is not None else DATA_DIR / "models.json"
     out = Path(args.out)
     inputs = [Path(args.grades)] + ([] if registry_path is None else [registry_path])
-    if out.resolve() in [path.resolve() for path in inputs]:
+    if out.resolve() in [path.resolve() for path in inputs] or _same_file(out, *inputs):  # v1.998
         raise _BadInput(f"--out {args.out} names the grades file or the registry")
     grades = load_records(args.grades)
     registry = None if registry_path is None else Registry.load(registry_path)
