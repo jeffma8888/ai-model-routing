@@ -6,6 +6,9 @@ on the demo's outcomes.jsonl, its workflow-runs.jsonl, an audits file or a line 
 From v1.987 such a record holds `outcome`, a key every attempt record holds and no other record the library writes
 holds, or the three raise `ValueError` naming its place, and the CLI names its file and line. Committed ahead of the
 code (v1.987 red commit).
+
+From v1.988 (row REC14a) v1.988's 8.3 item follows v1.987's and its CHANGELOG line follows v1.987's, its Status clause
+leading, so the spec test reads v1.987's item up to the next and the Status test says v1.987's clause comes second.
 """
 
 import contextlib
@@ -167,17 +170,19 @@ def section(start, stop):
     return text[text.index(start):text.index(stop)]
 
 
-def test_design_8_3_ends_with_v1_987_after_v1_949():
+def test_design_8_3_holds_v1_987_after_v1_949():
+    # named test_design_8_3_ends_with_v1_987_after_v1_949 until v1.988 (row REC14a), whose item follows it
     lines = section("### 8.3 ", "## 9. ").split("\n")
     head = [i for i, x in enumerate(lines)
             if x.startswith("- v1.987 a record that is no attempt record (row REC14, SCOUT iter 880 probe; 8.1, 8.3 "
                             "v1.598, v1.934, v1.938 and v1.947, 10 v1.939): ")]
     assert len(head) == 1
     head = head[0]
-    subs = [x[4:].split(":", 1)[0] for x in lines[head + 1:] if x.startswith("  - ")]
+    stop = next(i for i in range(head + 1, len(lines)) if not lines[i].startswith("  - "))
+    subs = [x[4:].split(":", 1)[0] for x in lines[head + 1:stop]]
     assert subs == ["Rule", "Why `outcome`", "Where", "CLI", "Unchanged",
                     "Tests (tests/test_report_attempt_outcome_v1_987.py)", "Not in this version"]
-    assert lines[head + 1 + len(subs):] == ["", ""]
+    assert lines[head + 1 + len(subs)].startswith("- v1.988 ")  # from v1.988 (row REC14a), whose item follows it
     assert lines[head - 1].startswith("  - Not in this version: the two test nits of review iter-888 (row REC24).")
     body = "\n".join(lines[head:head + 1 + len(subs)])
     for word in ("printed four rows of 0 calls and 300 attempts, `demo/atlas-max` at 6.000000 USD",
@@ -216,14 +221,17 @@ CLAUSE = (
     "(row REC14)")
 
 
-def test_the_changelog_ends_with_v1_987_and_the_status_line_leads_with_it():
+def test_the_changelog_holds_v1_987_and_its_clause_comes_second_in_the_status_line():
+    # named test_the_changelog_ends_with_v1_987_and_the_status_line_leads_with_it until v1.988 (row REC14a),
+    # whose line follows it and whose clause leads
     changelog = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")
-    assert changelog[-1] == LINE
-    assert changelog[-2].startswith("- v1.986 (2026-12-15): ")
+    assert changelog[-2] == LINE
+    assert changelog[-3].startswith("- v1.986 (2026-12-15): ")
     assert sum(x.startswith("- v1.987 ") for x in changelog) == 1
     assert LINE.isascii() and not any(d in LINE for d in NO_DASH) and len(LINE.encode("utf-8")) <= 600
     status = DESIGN.read_text(encoding="utf-8").split("\n")[2]
-    assert status.startswith("Status: v1.987, 2026-12-15 (" + CLAUSE + "; v1.986, spec, code and tests: ")
+    assert status.startswith("Status: v1.988, 2026-12-16 (v1.988, ")  # the newest version leads (each version moves this pin)
+    assert status.count("(row REC14a); " + CLAUSE + "; v1.986, spec, code and tests: ") == 1  # from v1.988
     assert "; v1.982, " not in status and "(row LOG8a)" not in status  # v1.987's clause pushed v1.982's off
-    assert status.endswith(" (row JSON2); earlier versions are in CHANGELOG.md)")
+    assert status.endswith(" (row TASK1); earlier versions are in CHANGELOG.md)")
     assert status.count("; v1.") == 4 and status.isascii() and len(status.encode("utf-8")) <= 6000

@@ -12,6 +12,9 @@ says v1.983's clause comes second.
 
 From v1.987 (row REC14) v1.987's Status clause pushes v1.982's off, so the test that read v1.983's clause before
 v1.982's says it is the line's last.
+
+From v1.988 (row REC14a) v1.988's Status clause pushes v1.983's off, so the Status test checks that it has left
+the line.
 """
 
 import ast
@@ -379,19 +382,21 @@ CLAUSE = (
     "BOM (decode using utf-8-sig)` (row JSON2)")
 
 
-def test_the_changelog_holds_v1_983_and_its_clause_ends_the_status_line():
+def test_the_changelog_holds_v1_983_and_its_clause_has_left_the_status_line():
     # named test_the_changelog_ends_with_v1_983_and_the_status_line_leads_with_it until v1.984 (row TASK1),
     # whose line follows it and whose clause leads, and
     # test_the_changelog_holds_v1_983_and_its_clause_comes_second_in_the_status_line until v1.987 (row REC14),
-    # whose clause pushed v1.982's off, so v1.983's is the line's last
+    # whose clause pushed v1.982's off, so v1.983's was the line's last, and
+    # test_the_changelog_holds_v1_983_and_its_clause_ends_the_status_line until v1.988 (row REC14a), whose clause
+    # pushed v1.983's off
     changelog = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")
-    assert changelog[-5] == LINE
-    assert changelog[-6].startswith("- v1.982 (2026-12-15): ")
+    assert changelog[-6] == LINE
+    assert changelog[-7].startswith("- v1.982 (2026-12-15): ")
     assert sum(x.startswith("- v1.983 ") for x in changelog) == 1
     assert LINE.isascii() and not any(d in LINE for d in NO_DASH) and len(LINE.encode("utf-8")) <= 600
     status = design_lines()[2]
-    assert status.startswith("Status: v1.987, 2026-12-15 (v1.987, ")  # the newest version leads (each version moves this pin)
-    assert status.count("(row TASK1); " + CLAUSE + "; earlier versions are in CHANGELOG.md)") == 1  # from v1.987
+    assert status.startswith("Status: v1.988, 2026-12-16 (v1.988, ")  # the newest version leads (each version moves this pin)
+    assert "; v1.983, " not in status and "(row JSON2)" not in status and CLAUSE not in status  # from v1.988
     assert "; v1.978, " not in status and "(row LOG6s)" not in status  # v1.983's clause pushed v1.978's off
-    assert status.endswith(" (row JSON2); earlier versions are in CHANGELOG.md)")
+    assert status.endswith(" (row TASK1); earlier versions are in CHANGELOG.md)")
     assert status.count("; v1.") == 4 and status.isascii() and len(status.encode("utf-8")) <= 6000
