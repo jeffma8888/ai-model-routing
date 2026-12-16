@@ -769,9 +769,12 @@ def _cmd_calibrate(args) -> int:
     records = None
     if args.outcomes is not None:  # DESIGN 10 v1.602: every check before any write
         outcomes_path = Path(args.outcomes)
-        if outcomes_path.resolve() in (Path(args.results).resolve(), stats_path.resolve()):
+        # v1.994: a hard link names the file too, which Path.resolve() does not find
+        if outcomes_path.resolve() in (Path(args.results).resolve(), stats_path.resolve()) or _same_file(
+                outcomes_path, Path(args.results), stats_path):
             raise _BadInput(f"--outcomes {args.outcomes} names the results or the stats file")
-        if args.workflows is not None and outcomes_path.resolve() == Path(args.workflows).resolve():
+        if args.workflows is not None and (outcomes_path.resolve() == Path(args.workflows).resolve()
+                                           or _same_file(outcomes_path, Path(args.workflows))):
             raise _BadInput(f"--outcomes {args.outcomes} names the workflows file")   # v1.723
         if run_line is not None:   # v1.723: before item_outcomes, which refuses it too
             raise _BadInput(f"--outcomes keeps one outcome per item, and a run line is a whole run: {run_line!r}")
@@ -810,6 +813,20 @@ def _gzip_compressed(path: Path) -> bool:
         return False
     with path.open("rb") as handle:
         return handle.read(2) == _GZIP_START
+
+
+def _same_file(path: Path, *others: Path) -> bool:
+    """True when ``path`` and one of ``others`` are one file by ``os.path.samefile``, the same device and inode
+    with symbolic links followed, so a second hard link to a file is found, which comparing ``Path.resolve()``
+    values does not find (DESIGN 10 v1.994, row CAL3); an ``OSError`` from it, a missing path say, is read as
+    not one file, leaving that pair to the resolved comparison."""
+    for other in others:
+        try:
+            if os.path.samefile(path, other):
+                return True
+        except OSError:
+            continue
+    return False
 
 
 def _append_outcomes(path: Path, records) -> None:
