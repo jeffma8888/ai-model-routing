@@ -11,6 +11,9 @@ From v1.990 (row CAL1) v1.990's CHANGELOG line follows v1.989's and its Status c
 v1.989's clause comes second; v1.990's items are in 4.3 and 10, so 8.3 still ends with v1.989's.
 
 From v1.991 (row DOC109) v1.991's 8.3 item follows v1.989's, so the spec test reads v1.989's item up to the next.
+
+From v1.992 (row DOC110) two other sentences of 10 v1.939 and this file's Tests bullet are restated in place, so
+the v1.988 pin puts the two sentences back to their v1.991 words before it hashes the item.
 """
 
 import contextlib
@@ -24,6 +27,7 @@ import pytest
 from model_routing import audited_results
 from model_routing.cli import main
 from test_reader_attempt_outcome_v1_988 import COMMANDS, _audits
+from test_record_place_docs_v1_992 import NEW_HOW, NEW_MESSAGE, OLD_HOW, OLD_MESSAGE
 
 ROOT = Path(__file__).resolve().parents[1]
 DESIGN = ROOT / "DESIGN.md"
@@ -66,7 +70,9 @@ def test_design_10_v1_939_names_the_three_commands_right_after_its_first_sentenc
 
 
 def test_every_other_sentence_of_the_item_is_as_at_v1_988():
-    before = _item().replace(SENTENCE, "", 1)
+    item = _item()
+    assert item.count(NEW_MESSAGE) == 1 and item.count(NEW_HOW) == 1  # from v1.992 (row DOC110)
+    before = item.replace(NEW_MESSAGE, OLD_MESSAGE, 1).replace(NEW_HOW, OLD_HOW, 1).replace(SENTENCE, "", 1)
     assert len(before.encode("utf-8")) == 5_317
     assert hashlib.sha256(before.encode("utf-8")).hexdigest() == V1_988_ITEM_SHA256
 
@@ -157,13 +163,13 @@ def test_the_changelog_holds_v1_989_and_its_clause_comes_second_in_the_status_li
     # named test_the_changelog_ends_with_v1_989_and_the_status_line_leads_with_it until v1.990 (row CAL1),
     # whose line follows it and whose clause leads
     changelog = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")
-    assert changelog[-3] == LINE
-    assert changelog[-4].startswith("- v1.988 (2026-12-16): ")
+    assert changelog[-4] == LINE
+    assert changelog[-5].startswith("- v1.988 (2026-12-16): ")
     assert sum(x.startswith("- v1.989 ") for x in changelog) == 1
     assert LINE.isascii() and not any(d in LINE for d in NO_DASH) and len(LINE.encode("utf-8")) <= 600
     status = DESIGN.read_text(encoding="utf-8").split("\n")[2]
-    assert status.startswith("Status: v1.991, 2026-12-16 (v1.991, ")  # the newest version leads (each version moves this pin)
+    assert status.startswith("Status: v1.992, 2026-12-16 (v1.992, ")  # the newest version leads (each version moves this pin)
     assert status.count("(row CAL1); " + CLAUSE + "; v1.988, spec, code and tests: ") == 1  # from v1.990
     assert "; v1.984, " not in status and "(row TASK1)" not in status  # v1.989's clause pushed v1.984's off
-    assert status.endswith(" (row REC14); earlier versions are in CHANGELOG.md)")
+    assert status.endswith(" (row REC14a); earlier versions are in CHANGELOG.md)")
     assert status.count("; v1.") == 4 and status.isascii() and len(status.encode("utf-8")) <= 6000
