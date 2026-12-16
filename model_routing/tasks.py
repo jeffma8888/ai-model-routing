@@ -137,7 +137,8 @@ class Task:
     ``cache_miss_calls`` attempts with a cached-token count may have before a ``Monitor`` given the task writes
     an anomaly record, None for no floor; they route nothing (DESIGN 4.2 and 8.2 v1.692). ``batchable`` is True when
     the task's work need not be answered at once, so ``select`` prices it at batch rates under ``cost_effective``
-    (DESIGN 4.2 and 5.2 v1.767).
+    (DESIGN 4.2 and 5.2 v1.767). ``timeout_s`` is the timeout in seconds handed to each provider call, a finite
+    number above 0 that is not a bool (DESIGN 4.2 v1.986).
     Invalid values raise ``ValueError`` at construction.
     """
 
@@ -191,6 +192,9 @@ class Task:
         if self.on_no_model not in ON_NO_MODEL_CHOICES:
             raise ValueError(
                 f"task {self.name!r}: on_no_model must be one of {ON_NO_MODEL_CHOICES}")
+        if not _is_bar_ms(self.timeout_s):  # DESIGN 4.2 v1.986: v1.628's rule for max_p95_ms, less its None
+            raise ValueError(f"task {self.name!r}: timeout_s must be a finite number above 0 that is not a bool, "
+                             f"got {self.timeout_s!r}")
         if type(self.fallback_below_bar) is not bool:
             raise ValueError(f"task {self.name!r}: fallback_below_bar must be a bool, "
                              f"got {self.fallback_below_bar!r}")
