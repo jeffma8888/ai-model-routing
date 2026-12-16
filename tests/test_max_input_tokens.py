@@ -215,7 +215,8 @@ def test_design_states_v1_805_in_4_1_5_2_9_and_13_4():
            "`max_input_tokens: int | None = None`, " in four
     # the last 4.1 and 5.2 bullets at v1.805, one before the last from v1.806 (row CACHE6a), whose bullets follow them,
     # and in 4.1 two before the last from v1.976 (row PRICE3), whose bullet follows v1.806's
-    assert four.rstrip("\n").split("\n")[-3].startswith("- v1.805 max input (row FIT2; ")
+    # and from v1.985 (row REG3) eleven more lines before the end, v1.985's item and its ten sub-bullets
+    assert four.rstrip("\n").split("\n")[-14].startswith("- v1.805 max input (row FIT2; ")
     for words in ("an `int` from 1 to `context_window` that is not a `bool`", "highest threshold is not below the cap",
                   "a fine-tune row takes none from its base row", "may over-state the most one call can cost",
                   "Tests: tests/test_max_input_tokens.py."):

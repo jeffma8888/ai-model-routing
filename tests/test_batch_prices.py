@@ -332,7 +332,10 @@ def test_design_4_1_states_v1_765():
     # and from v1.777 (row P3d) 4.1 v1.777's follows it and ends the subsection
     # and from v1.779 (row BATCH1h) 4.1 v1.779's follows that, then from v1.789 (row BUDGET2b) 4.1 v1.789's,
     # and from v1.805 (row FIT2) 4.1 v1.805's, and from v1.806 (row CACHE6a) 4.1 v1.806's,
-    # and from v1.976 (row PRICE3) 4.1 v1.976's ends it
+    # and from v1.976 (row PRICE3) 4.1 v1.976's ends it, until v1.985 (row REG3), whose item and its ten
+    # sub-bullets follow it, so the lines before them are read
+    assert last[-11].startswith("- v1.985 a row key close to a read key is refused (row REG3, ")  # from v1.985
+    last = last[:-11]
     assert last[-8].endswith("Tests: tests/test_batch_prices.py.") and last[-7].startswith("- v1.773 the packaged ")
     assert last[-6].startswith("- v1.777 every packaged row dated ")
     assert last[-5].startswith("- v1.779 batch rates beside a price tier ")

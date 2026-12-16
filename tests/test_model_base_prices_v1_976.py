@@ -15,6 +15,9 @@ v1.975's says it is the line's last.
 
 From v1.981 (row LOG8) v1.981's Status clause pushes v1.976's off, so the Status test checks that it has left
 the line.
+
+From v1.985 (row REG3) v1.985's item follows v1.976's in 4.1 and ends it, so the spec test reads v1.976's item
+before v1.985's.
 """
 
 import inspect
@@ -257,9 +260,10 @@ def bullet():
     return lines, head[0]
 
 
-def test_design_4_1_ends_with_v1_976():
+def test_design_4_1_holds_v1_976_before_v1_985():
+    # named test_design_4_1_ends_with_v1_976 until v1.985 (row REG3), whose item follows it and ends 4.1
     lines, head = bullet()
-    assert head == len(lines) - 1
+    assert lines[head + 1].startswith("- v1.985 a row key close to a read key is refused (row REG3, ")  # from v1.985
     assert lines[head - 1].startswith("- v1.806 batch cache prices (row CACHE6, part CACHE6a; 5.2 v1.806): ")
     body = lines[head]
     for word in ("(row PRICE3; v1.212, v1.587, v1.765, v1.805)", "checked no `price_in`, `price_out` or `context_window`",

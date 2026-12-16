@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import difflib
 import math
 import re
 from dataclasses import dataclass, field, replace
@@ -27,6 +28,14 @@ _BATCH_CACHE_PRICES = (("batch_price_cached_in", "price_cached_in", "cached read
                        ("batch_price_cache_write", "price_cache_write", "cache writes"))
 _RATE_LIMITS = ("rpm_limit", "tpm_limit")  # DESIGN 4.1 v1.789
 _MAX_RATE_LIMIT = 2 ** 53  # budget.MAX_RATE_LIMIT, so a limiter built from a model never refuses it (4.6 v1.787)
+# DESIGN 4.1 v1.985: the 31 keys Registry.load reads from a row, and the difflib ratio from which another key is
+# taken for a slip of one of them
+_ROW_KEYS = ("id", "family", "price_in", "price_out", "context_window", "aliases", "price_valid_until",
+             "price_tiers", "pricing_basis", "deployment", "base_model", "scope_tasks", "price_cached_in",
+             "price_cache_write", "regions", "zero_data_retention", "cache_ttl_s", "price_as_of",
+             "batch_price_in", "batch_price_out", "rpm_limit", "tpm_limit", "max_input_tokens",
+             "batch_price_cached_in", "batch_price_cache_write", "variants") + _HOUR_KEYS
+_NEAR_KEY = 0.8
 
 
 def _as_day(today) -> date:
@@ -543,6 +552,17 @@ def _load_tiers(value) -> Tuple[PriceTier, ...]:
     return tuple(tiers)
 
 
+def _check_keys(row) -> None:
+    """Refuse the first key of a models.json row, in its order, that is no key the loader reads but that
+    ``difflib`` finds close to one, naming both (DESIGN 4.1 v1.985); any other extra key is ignored."""
+    for key in row:
+        if key in _ROW_KEYS or (key == "variant" and row[key] is None):  # asdict writes a plain model's variant
+            continue
+        near = difflib.get_close_matches(key, _ROW_KEYS, n=1, cutoff=_NEAR_KEY)
+        if near:
+            raise ValueError(f"unknown key {key!r}, did you mean {near[0]!r}?")
+
+
 def _load_scope(value) -> Tuple[str, ...]:
     """The ``scope_tasks`` of a models.json row: absent, null or empty is every task (DESIGN 4.1 v1.586)."""
     if value is None:
@@ -688,7 +708,8 @@ class Registry:
     def load(cls, path: PathLike) -> "Registry":
         """Load a registry from a models.json file.
 
-        Extra keys of a row are ignored, but for an hourly key on a list row (DESIGN 4.1 v1.581).
+        Extra keys of a row are ignored, but for an hourly key on a list row (DESIGN 4.1 v1.581) and a key close
+        to one it reads (4.1 v1.985).
         A fine-tune row may leave out its family, taking its base row's (4.1 v1.582).
         """
         raw = _json_value(path)
@@ -704,6 +725,7 @@ class Registry:
             try:
                 if not isinstance(row, dict):  # review iter-428 must-fix 1: before any row.get
                     raise TypeError(f"a model row must be an object, got {type(row).__name__}")
+                _check_keys(row)  # DESIGN 4.1 v1.985: before any other check of the row
                 basis, price_in, price_out = _load_prices(row)
                 base = Model(
                     id=str(row["id"]),

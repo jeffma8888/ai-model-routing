@@ -207,7 +207,7 @@ def test_every_committed_registry_file_loads_and_the_other_four_keep_their_words
 
 
 def test_the_docstring_names_the_new_refusal():
-    doc = Registry.load.__doc__
+    doc = " ".join(Registry.load.__doc__.split())  # the docstring's words, its line breaks read as spaces
     assert doc.count("Extra keys of a row are ignored, but for an hourly key on a list row (DESIGN 4.1 v1.581) and "
                      "a key close to one it reads (4.1 v1.985).") == 1
 
