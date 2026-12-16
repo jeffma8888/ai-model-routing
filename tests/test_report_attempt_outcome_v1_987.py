@@ -183,11 +183,14 @@ def test_design_8_3_ends_with_v1_987_after_v1_949():
     for word in ("printed four rows of 0 calls and 300 attempts, `demo/atlas-max` at 6.000000 USD",
                  "model None, of 180 attempts and 0.756000 USD", "model None with 2 attempts",
                  "a line `{}` model None with 1 attempt",
+                 # review iter-935 must-fix 1: the audits file's first record holds a call_id, so its old error named it
+                 "the audits file with `error: call_id 'cost_effective-0001': ts None` in place of `error: call_id "
+                 "None: ts None`", "(the audits file's",
                  "`record <place> (call_id <call_id>): outcome is missing, so it is no attempt record`",
                  "`error: <path>:<line number>: record <place> (call_id <call_id>): outcome is missing, so it is no "
                  "attempt record`", "before v1.947's check of `attempt`", "a record that is no mapping",
                  "(row REC16)", "`_check_summed`", "row REC14a", "`model_routing.__all__` is unchanged"):
-        assert body.count(word) == 1, word
+        assert body.count(word) == (0 if word == "(the audits file's" else 1), word
     assert body.isascii() and not any(d in body for d in NO_DASH) and "``" not in body
     assert all(len(x.encode("utf-8")) <= 6000 for x in lines[head:head + 1 + len(subs)])
 
