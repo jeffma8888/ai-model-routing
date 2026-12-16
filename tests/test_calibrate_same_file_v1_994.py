@@ -6,6 +6,11 @@ hard link, so a FILE that was a second hard link to one of those files passed, a
 to that file with exit 0, leaving a stats or workflows file no reader takes. From v1.994 each comparison also refuses
 FILE when the two paths exist and are one file by `os.path.samefile`, with the line a FILE naming it gives. Committed
 ahead of the code (v1.994 red commit).
+
+From v1.995 (row CAL3b) v1.995's CHANGELOG line follows v1.994's, its Status clause leads, its sub-bullets follow
+v1.994's in 10's calibrate bullet and v1.994's check sentence gains its clause, and `_folded_name` follows
+`_same_file` in v1.602's comparison, so the Status test says v1.994's clause comes second, the spec test reads
+v1.995's first sub-bullet after v1.994's tests and the comparison pin reads v1.994's text as its head.
 """
 
 import ast
@@ -136,8 +141,8 @@ def test_each_resolved_comparison_gains_a_same_file_call():
     texts = [ast.unparse(n.test) for n in body if isinstance(n, ast.If)]
     [results] = [x for x in texts if "Path(args.results).resolve()" in x]
     [workflows] = [x for x in texts if "Path(args.workflows).resolve()" in x]
-    assert results == ("outcomes_path.resolve() in (Path(args.results).resolve(), stats_path.resolve()) or "
-                       "_same_file(outcomes_path, Path(args.results), stats_path)")
+    assert results.startswith("outcomes_path.resolve() in (Path(args.results).resolve(), stats_path.resolve()) or "
+                              "_same_file(outcomes_path, Path(args.results), stats_path)")  # v1.995 adds a third
     assert workflows == ("args.workflows is not None and (outcomes_path.resolve() == Path(args.workflows).resolve() "
                          "or _same_file(outcomes_path, Path(args.workflows)))")
 
@@ -146,7 +151,7 @@ def test_each_resolved_comparison_gains_a_same_file_call():
 
 ITEMS = [
     "  - v1.994 same file (row CAL3, review iter-944 should-fix 2; 10 v1.602 and v1.723): to v1.993 v1.602's check of a FILE that names the results or the stats file, and v1.723's of one that names the workflows file, compared the paths once each was resolved (`Path.resolve()`), which follows a symbolic link but not a hard link, so a FILE that is a second hard link to one of those files passed: the run exited 0 and appended its outcome lines to that file, so a linked stats file, just saved, was no JSON object that `Stats.load` reads, a linked workflows file no JSON that `load_workflows` reads, and a linked results file held each of its rows' outcome records after its rows.",
-    "  - v1.994 check: each of those comparisons also refuses FILE when FILE and that file both exist and are one file, by `os.path.samefile` (the same device and inode, symbolic links followed), so a FILE that is a hard link to the results, the stats or the workflows file exits 2 with the line a FILE naming it gives, `error: --outcomes FILE names the results or the stats file` or `error: --outcomes FILE names the workflows file`, at that line's place in v1.723's order, so before v1.968's gzip check, with nothing on stdout and no file created or changed. A pair of paths `os.stat` cannot read, a missing FILE or a stats file not yet written say, is compared by its resolved paths alone, as at v1.993.",
+    "  - v1.994 check: each of those comparisons also refuses FILE when FILE and that file both exist and are one file, by `os.path.samefile` (the same device and inode, symbolic links followed), so a FILE that is a hard link to the results, the stats or the workflows file exits 2 with the line a FILE naming it gives, `error: --outcomes FILE names the results or the stats file` or `error: --outcomes FILE names the workflows file`, at that line's place in v1.723's order, so before v1.968's gzip check, with nothing on stdout and no file created or changed. A pair of paths `os.stat` cannot read, a missing FILE or a stats file not yet written say, is compared by its resolved paths alone, as at v1.993, and from v1.995 a FILE and a stats file neither of which exists by their folders and names too (v1.995 check).",
     "  - v1.994 unchanged: a FILE that is none of those files, a plain file, a missing one or a symbolic link to another file, is appended to as at v1.993, a symbolic link's lines going to the file it names; a FILE that names one of them once resolved is refused as at v1.993; every message and output, so every README transcript and evidence file; `model_routing.__all__`.",
     '  - v1.994 not in this version: the other commands that compare an output path with their inputs, `pairs` (`--out` and `--results`) and `consensus-labels` (`--out`), compare resolved paths alone, as at v1.993, and both write their files in place through the path (`_write_whole`, 10 v1.615), so an output path that is a hard link to an input passes their check there (row SAME1).',
     "  - v1.994 code: `_cmd_calibrate` (model_routing/cli.py) keeps v1.993's two resolved comparisons and adds to each `_same_file(FILE, ...)`, true when FILE and one of the paths it is given are one file by `os.path.samefile`, an `OSError` from it read as not; no other function changes.",
@@ -161,20 +166,24 @@ def test_design_10_holds_v1_994_after_v1_993_under_calibrate():
     lines = text[text.index("## 10. "):text.index("## 11. ")].split("\n")
     [at] = [i for i, x in enumerate(lines) if x.startswith("  - v1.993 tests (tests/test_calibrate_bytes_docs_v1_993.py): ")]
     assert lines[at + 1:at + 1 + len(ITEMS)] == ITEMS
-    assert lines[at + 1 + len(ITEMS)].startswith("- v1.603 `promote --task T --challenger ROUTE --margin M --outcomes FILE ")
+    assert lines[at + 1 + len(ITEMS)].startswith("  - v1.995 folded name (row CAL3b, ")  # from v1.995, whose sub-bullets follow
     for x in ITEMS:
         assert x.isascii() and not any(d in x for d in NO_DASH) and len(x.encode("utf-8")) <= 6000
         assert text.count(x) == 1
 
 
-def test_the_changelog_ends_with_v1_994_and_the_status_line_leads_with_it():
+def test_the_changelog_holds_v1_994_and_its_clause_comes_second_in_the_status_line():
+    # named test_the_changelog_ends_with_v1_994_and_the_status_line_leads_with_it until v1.995 (row CAL3b),
+    # whose line follows it and whose clause leads
     changelog = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")
-    assert changelog[-1] == LINE
-    assert changelog[-2].startswith("- v1.993 (2026-12-16): ")
+    assert changelog[-2] == LINE
+    assert changelog[-3].startswith("- v1.993 (2026-12-16): ")
     assert sum(x.startswith("- v1.994 ") for x in changelog) == 1
     assert LINE.isascii() and not any(d in LINE for d in NO_DASH) and len(LINE.encode("utf-8")) <= 600
     status = DESIGN.read_text(encoding="utf-8").split("\n")[2]
-    assert status.startswith("Status: v1.994, 2026-12-16 (" + CLAUSE + "; v1.993, docs and tests: ")
+    assert status.startswith("Status: v1.995, 2026-12-16 (v1.995, ")  # the newest version leads (each version moves this pin)
+    assert status.count("(row CAL3b); " + CLAUSE + "; v1.993, docs and tests: ") == 1  # from v1.995
+    assert "; v1.990, " not in status and "(row CAL1)" not in status  # from v1.995 (row CAL3b)
     assert "; v1.989, " not in status and "(row DOC108)" not in status  # v1.994's clause pushed v1.989's off
-    assert status.endswith(" (row CAL1); earlier versions are in CHANGELOG.md)")
+    assert status.endswith(" (row DOC109); earlier versions are in CHANGELOG.md)")
     assert status.count("; v1.") == 4 and status.isascii() and len(status.encode("utf-8")) <= 6000

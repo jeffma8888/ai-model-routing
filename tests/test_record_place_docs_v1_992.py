@@ -201,14 +201,14 @@ def test_the_changelog_holds_v1_992_and_its_clause_comes_second_in_the_status_li
     # named test_the_changelog_ends_with_v1_992_and_the_status_line_leads_with_it until v1.993 (row DOC111),
     # whose line follows it and whose clause leads
     changelog = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")
-    assert changelog[-3] == LINE
-    assert changelog[-4].startswith("- v1.991 (2026-12-16): ")
+    assert changelog[-4] == LINE
+    assert changelog[-5].startswith("- v1.991 (2026-12-16): ")
     assert sum(x.startswith("- v1.992 ") for x in changelog) == 1
     assert LINE.isascii() and not any(d in LINE for d in NO_DASH) and len(LINE.encode("utf-8")) <= 600
     status = DESIGN.read_text(encoding="utf-8").split("\n")[2]
-    assert status.startswith("Status: v1.994, 2026-12-16 (v1.994, ")  # the newest version leads (each version moves this pin)
+    assert status.startswith("Status: v1.995, 2026-12-16 (v1.995, ")  # the newest version leads (each version moves this pin)
     assert status.count("(row DOC111); " + CLAUSE + "; v1.991, docs and tests: ") == 1  # from v1.993
     assert "; v1.988, " not in status and "(row REC14a)" not in status  # from v1.993 (row DOC111)
     assert "; v1.987, " not in status and "(row REC14)" not in status  # v1.992's clause pushed v1.987's off
-    assert status.endswith(" (row CAL1); earlier versions are in CHANGELOG.md)")
+    assert status.endswith(" (row DOC109); earlier versions are in CHANGELOG.md)")
     assert status.count("; v1.") == 4 and status.isascii() and len(status.encode("utf-8")) <= 6000

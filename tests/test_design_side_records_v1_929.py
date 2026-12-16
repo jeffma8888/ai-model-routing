@@ -174,7 +174,7 @@ def test_the_changelog_holds_v1_929_and_its_clause_has_left_the_status_line():
     # named test_the_changelog_ends_with_v1_929_and_the_status_line_leads_with_it until v1.930 (row PRICE1f), whose
     # line follows it and whose clause leads
     changelog = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")
-    last = changelog[-66]
+    last = changelog[-67]
     assert last == ("- v1.929 (2026-12-12): docs and tests (8.1, 8.3, row DOC98, review iter-862 nits 1 to 6). DESIGN "
                     "8.1 v1.678, restated in place, names the records of `.call_delegated` given a `harness` beside "
                     "`.call_pair`'s as those holding the four side keys, where it named `.call_pair`'s alone and said "
@@ -184,12 +184,12 @@ def test_the_changelog_holds_v1_929_and_its_clause_has_left_the_status_line():
     assert "bytes" not in last and last.isascii() and len(last.encode("utf-8")) <= 600
     assert not any(d in last for d in NO_DASH)
     assert sum(line.startswith("- v1.929 ") for line in changelog) == 1
-    assert changelog[-67].startswith("- v1.928 (2026-12-12): ")
+    assert changelog[-68].startswith("- v1.928 (2026-12-12): ")
     status = _design().split("\n")[2]
-    assert status.startswith("Status: v1.994, 2026-12-16 (v1.994, ")  # from v1.930 (row PRICE1f)
+    assert status.startswith("Status: v1.995, 2026-12-16 (v1.995, ")  # from v1.930 (row PRICE1f)
     assert "; v1.929, " not in status and "(row DOC98)" not in status  # from v1.934 (row REC1)
     assert "; v1.928, " not in status and "(row DOC99)" not in status  # from v1.933 (row DOC100)
     # v1.929's clause pushed v1.924's (row DOC97) off; the line's last clause is the one the endswith below names
     assert "; v1.924, " not in status and "(row DOC97)" not in status
-    assert status.endswith(" (row CAL1); earlier versions are in CHANGELOG.md)")
+    assert status.endswith(" (row DOC109); earlier versions are in CHANGELOG.md)")
     assert status.count("; v1.") == 4 and status.isascii()
