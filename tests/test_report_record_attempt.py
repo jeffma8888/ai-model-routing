@@ -7,6 +7,11 @@ a final record: `"x"` and NaN raised a bare `ValueError`, null, an array and an 
 record whose `attempt` is `"x"` in its first call and raised in the text path's later calls, after the table was on
 stdout. From v1.947 `attempt` is checked first, as a token count is, so the first call refuses the record by its place.
 Committed ahead of the code (v1.947 red commit): every test below that passes a refused value fails on v1.946.
+
+From row REC15a (review iter-929 should-fix 1, tests only, no version) the executor's records test also reads
+tests/test_report_record_values.py's two-step `.call_workflow` run and `.call` cut by its whole-call deadline, since
+it is the one round trip that runs `report` with `rate_limited=True` and `deadline_cut=True`, and pins the count
+each of the two options gives on them.
 """
 
 import json
@@ -19,6 +24,7 @@ from model_routing import opportunities, report
 from model_routing import monitor
 from test_record_keys import scenarios
 from test_report_record_place_cli import OPTIONS, bad_line, option_id, run, two_logs
+from test_report_record_values import deadline_log, workflow_log
 from test_report_sides import pair_log
 from test_report_sides_handoff import handoff_log
 
@@ -104,14 +110,19 @@ def test_an_absent_attempt_reads_as_a_first_attempt_and_valid_ones_count_as_befo
 
 @pytest.fixture(scope="module")
 def written(tmp_path_factory):
-    out = scenarios(tmp_path_factory.mktemp("record-attempt"))
+    tmp = tmp_path_factory.mktemp("record-attempt")
+    out = scenarios(tmp)
     out["pair log"] = pair_log()[0]
     out["hand-off with a harness"] = handoff_log()
+    out["workflow run"] = workflow_log(tmp)   # row REC15a
+    out["deadline cut"] = deadline_log(tmp)   # row REC15a
     return out
 
 
 def test_the_executor_s_records_all_pass(written):
-    assert {"plain", "fallback", "cascade", "procedure", "pair", "delegated", "shadowed", "warn budget"} <= set(written)
+    # "workflow run" and "deadline cut" from row REC15a (review iter-929 should-fix 1)
+    assert {"plain", "fallback", "cascade", "procedure", "pair", "delegated", "shadowed", "warn budget",
+            "workflow run", "deadline cut"} <= set(written)
     seen = 0
     for name, records in written.items():
         for rec in records:
@@ -124,6 +135,15 @@ def test_the_executor_s_records_all_pass(written):
         report(records, by="task", rate_limited=True)
         report(records, by="task", deadline_cut=True)
     assert seen > 0
+    # row REC15a, by hand: the cut call wrote x/small's attempt record, `final` false, then one deadline record
+    # whose `deadline_event` is "cut", both of task `t` and call_id `call-0`, so one row `t`: 1 attempt, no call
+    # (no final record) and 1 distinct call_id cut by its deadline
+    [cut] = report(written["deadline cut"], by="task", deadline_cut=True)
+    assert (cut["group"], cut["attempts"], cut["calls"], cut["deadline_cut_calls"]) == ("t", 1, 0, 1)
+    # the run's two steps each answered at attempt 0 and wrote no throttle record, so rows `check` and `extract`,
+    # in group order, 1 call each and no call a `RateLimited` ended
+    rows = report(written["workflow run"], by="task", rate_limited=True)
+    assert [(r["group"], r["calls"], r["rate_limited_calls"]) for r in rows] == [("check", 1, 0), ("extract", 1, 0)]
 
 
 # --- through the CLI: review iter-884's probe -----------------------------------------------------------------------

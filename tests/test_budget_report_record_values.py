@@ -13,6 +13,7 @@ its own reading, and from v1.938 reads an `int` too large for a float as no fini
 
 From row REC15 (SCOUT iter 880, tests only, no version) the executor's records test also reads
 tests/test_report_record_values.py's two-step `.call_workflow` run and `.call` cut by its whole-call deadline.
+From row REC15a (review iter-929 nit 1, tests only, no version) it pins each one's spend under a total budget.
 """
 
 import inspect
@@ -149,6 +150,14 @@ def test_the_executor_s_records_all_pass(written):
     for name, records in written.items():
         rows = budget_report(records, [TOTAL, DAY, MONTH])
         assert rows and all(math.isfinite(r["spent_usd"]) and r["spent_usd"] >= 0 for r in rows), name
+    # row REC15a (review iter-929 nit 1), by hand: the run's extract step on f/small (0.2 in, 0.6 out per 1M tokens)
+    # read 1,000 tokens and wrote 100, 0.0002 + 0.00006 = 0.00026, and its check step on f/large (5 in, 15 out)
+    # read 2,000 and wrote 300, 0.01 + 0.0045 = 0.0145, so 0.01476 spent, 1.476% of 1.0; the cut call's one
+    # attempt failed with no token read or written, cost 0.0, and its deadline record holds no cost
+    [run] = budget_report(written["workflow run"], [TOTAL])
+    assert (run["spent_usd"], run["budget_used_pct"]) == (0.01476, 1.476)
+    [cut] = budget_report(written["deadline cut"], [TOTAL])
+    assert (cut["spent_usd"], cut["budget_used_pct"]) == (0.0, 0.0)
 
 
 def test_records_given_as_a_generator_read_as_the_list():
