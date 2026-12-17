@@ -322,12 +322,14 @@ def test_the_calibrate_command_is_the_locked_one_and_its_body_takes_no_lock():
     assert "_stats_lock" not in names and "_drop_lock" not in names
     texts = [ast.unparse(n) for n in funcs["_calibrate_locked"].body if not isinstance(n, ast.Expr)]
     # from v1.1002 (row CAL6a) inside the SIGTERM handler's try, and from review iter-955 must-fix 1 the handler set
-    # inside it too
-    assert texts == ["caught = False",
-                     "try:\n    try:\n        caught = _catch_sigterm()\n        lock = _stats_lock(args.stats, args.outcomes)\n"
-                     "        try:\n            return _cmd_calibrate(args)\n        finally:\n            if lock is not None:\n"
-                     "                _drop_lock(*lock)\n    finally:\n        if caught:\n"
+    # inside it too; from v1.1003 (row CAL6b) LOCK is stored under _TermHeld, removed in the one finally before the
+    # default is put back, and removed again by the except _Stopped
+    assert texts == ["caught = False", "lock = None",
+                     "try:\n    try:\n        caught = _catch_sigterm()\n        with _TermHeld(caught):\n"
+                     "            lock = _stats_lock(args.stats, args.outcomes)\n        return _cmd_calibrate(args)\n"
+                     "    finally:\n        if lock is not None:\n            _drop_lock(*lock)\n        if caught:\n"
                      "            signal.signal(signal.SIGTERM, signal.SIG_DFL)\nexcept _Stopped:\n"
+                     "    if lock is not None:\n        _drop_lock(*lock)\n"
                      "    signal.signal(signal.SIGTERM, signal.SIG_DFL)\n    signal.raise_signal(signal.SIGTERM)\n    raise"]
 
 
@@ -374,14 +376,14 @@ def test_the_changelog_holds_v1_1001_and_its_clause_comes_second_in_the_status_l
     # named test_the_changelog_ends_with_v1_1001_and_the_status_line_leads_with_it until v1.1002 (row CAL6a),
     # whose line follows it and whose clause leads
     changelog = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")
-    assert changelog[-2] == LINE
-    assert changelog[-3].startswith("- v1.1000 (2026-12-16): ")
+    assert changelog[-3] == LINE
+    assert changelog[-4].startswith("- v1.1000 (2026-12-16): ")
     assert sum(x.startswith("- v1.1001 ") for x in changelog) == 1
     assert LINE.isascii() and not any(d in LINE for d in NO_DASH) and len(LINE.encode("utf-8")) <= 600
     status = DESIGN.read_text(encoding="utf-8").split("\n")[2]
-    assert status.startswith("Status: v1.1002, 2026-12-16 (v1.1002, ")  # the newest version leads (each version moves this pin)
+    assert status.startswith("Status: v1.1003, 2026-12-16 (v1.1003, ")  # the newest version leads (each version moves this pin)
     assert status.count("(row CAL6a); " + CLAUSE + "; v1.1000, spec, code, docs and tests: ") == 1  # from v1.1002
     assert "; v1.997, " not in status and "(row CAL4a)" not in status  # from v1.1002 (row CAL6a)
     assert "; v1.996, " not in status and "(row CAL4)" not in status  # v1.1001's clause pushed v1.996's off
-    assert status.endswith(" (row SAME1); earlier versions are in CHANGELOG.md)")
+    assert status.endswith(" (row CAL5); earlier versions are in CHANGELOG.md)")
     assert status.count("; v1.") == 4 and status.isascii() and len(status.encode("utf-8")) <= 6000
