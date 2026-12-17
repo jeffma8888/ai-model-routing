@@ -11,7 +11,9 @@ This file hashes input files to name them, by `hashlib.sha256`, so the moved-z g
 moved; it pins no output by a hash, and the four-decimal bounds it pins hold there.
 
 From v1.1000 (row STATS1) v1.1000's CHANGELOG line follows v1.999's and its Status clause leads, so the Status test
-says v1.999's clause comes second.
+says v1.999's clause comes second. From v1.1006 (row CAL8) the four whole-merge cases run on a stats file without
+v1.1006's `"results_items"`, as v1.990 to v1.1005 write it, since with it v1.1006 refuses each
+(tests/test_calibrate_changed_v1_1006.py).
 """
 
 import ast
@@ -163,6 +165,9 @@ def test_a_file_no_recorded_prefix_of_which_ends_on_a_line_feed_merges_whole(tmp
     results, stats = tmp_path / "r.jsonl", tmp_path / "s.json"
     results.write_bytes(first)
     assert calibrate(results, stats)[0] == 0 and counts(stats) == (36, 40)
+    doc = json.loads(stats.read_text(encoding="utf-8"))
+    doc.pop("results_items", None)  # from v1.1006 (row CAL8): as v1.990 to v1.1005 write it
+    stats.write_text(json.dumps(doc, indent=2) + "\n", encoding="utf-8")
     results.write_bytes(grow(first))
     code, out, err = calibrate(results, stats)
     assert (code, err) == (0, "") and counts(stats) == after
@@ -285,7 +290,8 @@ def test_the_search_comes_right_after_v1_990_s_check():
             if isinstance(n, ast.If) and ast.unparse(n.test) == "digest in existing.results_sha256()"]
     assert texts[at + 1] == "prefix = _merged_prefix(Path(args.results), digest, existing.results_sha256())"
     assert texts[at + 2].startswith("if prefix is not None:")
-    assert texts[at + 3] == "merged = existing.merge(new)"
+    assert texts[at + 3] == ("keys = _new_item_keys(rows if prefix is None else rows[prefix[2]:], existing, args)")  # v1.1006
+    assert texts[at + 4] == "merged = existing.merge(new)"  # texts[at + 3] until v1.1006 (row CAL8)
 
 
 # --- the spec, CHANGELOG and Status lines -----------------------------------------------------------------------
@@ -324,15 +330,15 @@ def test_the_changelog_holds_v1_999_and_its_clause_has_left_the_status_line():
     # test_the_changelog_holds_v1_999_and_its_clause_ends_the_status_line until v1.1004 (row STATS1b), whose
     # clause pushed v1.999's off
     changelog = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")
-    assert changelog[-7] == LINE
-    assert changelog[-8].startswith("- v1.998 (2026-12-16): ")
+    assert changelog[-8] == LINE
+    assert changelog[-9].startswith("- v1.998 (2026-12-16): ")
     assert sum(x.startswith("- v1.999 ") for x in changelog) == 1
     assert LINE.isascii() and not any(d in LINE for d in NO_DASH) and len(LINE.encode("utf-8")) <= 600
     status = DESIGN.read_text(encoding="utf-8").split("\n")[2]
-    assert status.startswith("Status: v1.1005, 2026-12-17 (v1.1005, ")  # the newest version leads (each version moves this pin)
+    assert status.startswith("Status: v1.1006, 2026-12-17 (v1.1006, ")  # the newest version leads (each version moves this pin)
     assert "; v1.999, " not in status and "(row CAL5)" not in status and CLAUSE not in status  # from v1.1004
     assert "; v1.998, " not in status and "(row SAME1)" not in status  # from v1.1003 (row CAL6b)
     assert "; v1.995, " not in status and "(row CAL3b)" not in status  # from v1.1000 (row STATS1)
     assert "; v1.994, " not in status and "(row CAL3)" not in status  # v1.999's clause pushed v1.994's off
-    assert status.endswith(" (row CAL6); earlier versions are in CHANGELOG.md)")
+    assert status.endswith(" (row CAL6a); earlier versions are in CHANGELOG.md)")
     assert status.count("; v1.") == 4 and status.isascii() and len(status.encode("utf-8")) <= 6000
