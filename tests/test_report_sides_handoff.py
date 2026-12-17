@@ -163,7 +163,7 @@ def test_the_changelog_holds_v1_924_and_restates_v1_923_s_line_in_place():
     # named test_the_changelog_ends_with_v1_924_and_restates_v1_923_s_line_in_place until v1.925 (row DEL1ib), whose
     # line follows it
     lines = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")
-    last, v1_923 = lines[-91], lines[-92]  # from v1.1014 (row CAL8b), whose line follows v1.1013's
+    last, v1_923 = lines[-92], lines[-93]  # from v1.1015 (row CAL9), whose line follows v1.1014's
     assert last == ("- v1.924 (2026-12-12): docs and tests (8.3, 15, row DOC97, review iter-861 should-fix 1 and 2, "
                     "nits 1, 3, 4 and 6). DESIGN 8.3 v1.923 says a side record groups as an attempt record with no "
                     "`pricing_basis` or `pinned_by` does, where it said one holds every key `report` groups by, and "

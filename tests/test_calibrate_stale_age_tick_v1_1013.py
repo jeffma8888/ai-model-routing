@@ -135,12 +135,13 @@ CLAUSE = "v1.1013, spec and tests: DESIGN 10 ties v1.1012's tick example to FAT'
 
 
 def test_design_10_holds_v1_1013_after_v1_1012_under_calibrate():
+    # from v1.1015 (row CAL9) its items follow v1.1013's, before v1.603's promote bullet
     text = DESIGN.read_text(encoding="utf-8")
     lines = text[text.index("## 10. "):text.index("## 11. ")].split("\n")
     [at] = [i for i, x in enumerate(lines)
             if x.startswith("  - v1.1012 tests (tests/test_calibrate_stale_age_margin_v1_1012.py): ")]
     assert lines[at + 1:at + 1 + len(ITEMS)] == ITEMS
-    assert lines[at + 1 + len(ITEMS)].startswith("- v1.603 `promote --task T --challenger ROUTE --margin M --outcomes FILE ")
+    assert lines[at + 1 + len(ITEMS)].startswith("  - v1.1015 append first (row CAL9, SCOUT iter 970; ")
     for x in ITEMS:
         assert x.isascii() and not any(d in x for d in NO_DASH) and len(x.encode("utf-8")) <= 6000
         assert text.count(x) == 1
