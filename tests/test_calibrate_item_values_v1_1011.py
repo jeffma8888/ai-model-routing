@@ -127,8 +127,8 @@ def test_to_v1_1010_the_relabeled_integer_file_merged_whole_where_it_is_now_refu
     assert (code, err) == (0, "") and counts(stats) == (71, 80)
     assert Stats.load(stats).results_items() == tuple(sorted(key(n) for n in INTEGERS))
     before = stats.read_bytes()
-    results.write_text(text(rows(INTEGERS)), encoding="utf-8")
-    assert calibrate(results, stats) == (2, "", refusal(results, stats, 40, 0))
+    results.write_text(text(flipped(rows(INTEGERS), 0)), encoding="utf-8")   # a third spelling: a digest neither run
+    assert calibrate(results, stats) == (2, "", refusal(results, stats, 40, 0))   # recorded, keys both did
     assert stats.read_bytes() == before
 
 

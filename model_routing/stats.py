@@ -966,16 +966,23 @@ def _add_run_line(stats: Stats, row: dict, workflows: Optional[Mapping]) -> None
 
 
 def _item_key(row) -> Optional[str]:
-    """The key ``calibrate`` records for a result row it merged (DESIGN 4.3 v1.1006): for a row with no
-    ``workflow`` whose ``item`` is a non-empty string, the first 16 hex digits of the sha256 of
-    ``json.dumps([task, model, item, rerun])`` in ASCII, task and model as the row holds them and ``rerun`` 0 when
-    the row has none; else None."""
+    """The key ``calibrate`` records for a result row it merged (DESIGN 4.3 v1.1006, v1.1011): for a row with no
+    ``workflow`` whose ``item`` is any JSON value but ``None`` and ``""``, the first 16 hex digits of the sha256 of
+    ``json.dumps([task, model, item, rerun], sort_keys=True)`` in ASCII, task and model as the row holds them and
+    ``rerun`` 0 when the row has none; else None.
+
+    From v1.1011 an ``item`` that is no string has a key too, named by its JSON text, an object's members in
+    sorted order (row CAL8a); ``None`` and ``""`` are how a writer says a row has no item, so they have none, as
+    a run line has none. Every key v1.1006 gave is unchanged: its item is a string and ``calibrate`` stops at a
+    row whose task or model is an array or an object before any key is taken, so ``sort_keys`` moves no bytes
+    of it."""
     if not isinstance(row, dict) or "workflow" in row:
         return None
     item = row.get("item")
-    if not isinstance(item, str) or not item:
+    if item is None or item == "":   # DESIGN 4.3 v1.1011: the two ways a writer says a row has no item
         return None
-    text = json.dumps([row["task"], row["model"], item, row.get("rerun", 0)])   # review iter-961 nit 1: 7 is not "7"
+    text = json.dumps([row["task"], row["model"], item, row.get("rerun", 0)],   # review iter-961 nit 1: 7 is not "7"
+                      sort_keys=True)   # DESIGN 4.3 v1.1011: one key for an object written in either member order
     return hashlib.sha256(text.encode("ascii")).hexdigest()[:16]
 
 
