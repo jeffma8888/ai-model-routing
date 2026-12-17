@@ -1529,14 +1529,28 @@ MEMORY_BULLET_V1_980 = (
     "reads a day's or a week's files, not every file it kept (`DESIGN.md` 8.2).")
 ADDED_V1_980 = len((MEMORY_BULLET_V1_980 + "\n").encode("utf-8"))  # the bullet and its newline
 README_SHA256_V1_979 = "4a093308f000ba7c65dc6ec4bbb743d65fa2f5b3e3d40adf404ce00b4029ceee"  # 4b036b0's to 1d2f92d's README.md (v1.956's; v1.957 to v1.979 changed no README byte)
+# v1.1000 (row STATS1): the package line says about 14,000 lines (PACKAGE_LINE_V1_1000), since the code took
+# model_routing/*.py to 13,551 lines, past the 13,500 that rounds to 13,000 (tests/test_health_readme.py);
+# without_v1_980 reads through without_v1_1000, which puts v1.999's bytes back (README_SHA256_V1_999)
+PACKAGE_LINE_V1_1000 = "- Python 3.10+, standard library only, about 14,000 lines you can read in an afternoon\n"
+README_SHA256_V1_999 = "7693ebc3ba19a1550dc0db75b29bae0f3e8e0cbdbb8da4178c5a258b2d740a16"  # 5de34ed's to fe70995's README.md (v1.980's; v1.981 to v1.999 changed no README byte)
 
 
 def without_v1_980(text):
     """`text` less v1.980's memory bullet and its newline (row LOG7), the last line of `## Limitations and non-goals
-    (v1)`; on the README, v1.979's bytes (README_SHA256_V1_979). A text without the bullet is returned as it is."""
+    (v1)`; on the README, v1.979's bytes (README_SHA256_V1_979). A text without the bullet is returned as it is.
+    From v1.1000 with v1.999's package line first (without_v1_1000, row STATS1)."""
+    text = without_v1_1000(text)  # v1.1000 (row STATS1): v1.999's package line first
     cut = "\n" + MEMORY_BULLET_V1_980 + "\n"
     assert text.count(cut) <= 1
     return text.replace(cut, "\n", 1)
+
+
+def without_v1_1000(text):
+    """`text` with v1.999's package line where v1.1000 restated it (row STATS1); on the README, v1.999's bytes
+    (README_SHA256_V1_999). A text without the new line is returned as it is."""
+    assert text.count(PACKAGE_LINE_V1_1000) <= 1
+    return text.replace(PACKAGE_LINE_V1_1000, PACKAGE_LINE_V1_900, 1)
 
 
 def without_v1_950(text):

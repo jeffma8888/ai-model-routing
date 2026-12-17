@@ -608,13 +608,17 @@ def test_the_changelog_holds_v1_900_before_v1_901_and_its_clause_left_the_status
 
 # --- README's package line (5.2 v1.850) ----------------------------------------------------------------------------
 
-def test_readme_s_package_line_says_about_13_000_lines_and_v1_899_s_bytes_are_one_step_back():
-    # the code took model_routing/*.py to 12,514 lines, past the 12,500 that rounds to 12,000
-    # (tests/test_health_readme.py)
+def test_readme_s_package_line_said_about_13_000_lines_and_v1_899_s_bytes_are_one_step_back():
+    # named test_readme_s_package_line_says_about_13_000_lines_and_v1_899_s_bytes_are_one_step_back until v1.1000
+    # (row STATS1), whose code took it to 13,551 lines, so `about 14,000`, v1.900's line one step back
+    # (without_v1_1000); at v1.900 the code took model_routing/*.py to 12,514 lines, past the 12,500 that rounds
+    # to 12,000 (tests/test_health_readme.py)
     import hashlib
-    from test_readme_trim import PACKAGE_LINE_V1_850, PACKAGE_LINE_V1_900, README_SHA256_V1_899, without_v1_900
+    from test_readme_trim import (PACKAGE_LINE_V1_850, PACKAGE_LINE_V1_900, PACKAGE_LINE_V1_1000,
+                                  README_SHA256_V1_899, without_v1_900, without_v1_1000)
     text = (ROOT / "README.md").read_text(encoding="utf-8")
-    assert text.split("\n")[4] + "\n" == PACKAGE_LINE_V1_900 and text.count(PACKAGE_LINE_V1_900) == 1
+    assert text.split("\n")[4] + "\n" == PACKAGE_LINE_V1_1000 and PACKAGE_LINE_V1_900 not in text  # from v1.1000
+    assert without_v1_1000(text).split("\n")[4] + "\n" == PACKAGE_LINE_V1_900
     back = without_v1_900(text)
     assert back.count(PACKAGE_LINE_V1_850) == 1 and PACKAGE_LINE_V1_900 not in back
     assert hashlib.sha256(back.encode("utf-8")).hexdigest() == README_SHA256_V1_899
