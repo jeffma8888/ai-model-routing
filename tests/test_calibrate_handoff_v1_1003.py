@@ -219,24 +219,29 @@ CLAUSE = 'v1.1003, spec, code and tests: a SIGTERM while `calibrate` makes, hand
 
 
 def test_design_10_holds_v1_1003_after_v1_1002_under_calibrate():
+    # from v1.1004 (row STATS1b) v1.1004's item follows, where v1.603's bullet did
     text = DESIGN.read_text(encoding="utf-8")
     lines = text[text.index("## 10. "):text.index("## 11. ")].split("\n")
     [at] = [i for i, x in enumerate(lines) if x.startswith("  - v1.1002 tests (tests/test_calibrate_stop_v1_1002.py): ")]
     assert lines[at + 1:at + 1 + len(ITEMS)] == ITEMS
-    assert lines[at + 1 + len(ITEMS)].startswith("- v1.603 `promote --task T --challenger ROUTE --margin M --outcomes FILE ")
+    assert lines[at + 1 + len(ITEMS)].startswith("  - v1.1004 save (row STATS1b; 4.3 v1.1004): ")
     for x in ITEMS:
         assert x.isascii() and not any(d in x for d in NO_DASH) and len(x.encode("utf-8")) <= 6000
         assert text.count(x) == 1
 
 
-def test_the_changelog_ends_with_v1_1003_and_the_status_line_leads_with_it():
+def test_the_changelog_holds_v1_1003_and_its_clause_comes_second_in_the_status_line():
+    # named test_the_changelog_ends_with_v1_1003_and_the_status_line_leads_with_it until v1.1004 (row STATS1b),
+    # whose line follows it and whose clause leads
     changelog = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")
-    assert changelog[-1] == LINE
-    assert changelog[-2].startswith("- v1.1002 (2026-12-16): ")
+    assert changelog[-2] == LINE
+    assert changelog[-3].startswith("- v1.1002 (2026-12-16): ")
     assert sum(x.startswith("- v1.1003 ") for x in changelog) == 1
     assert LINE.isascii() and not any(d in LINE for d in NO_DASH) and len(LINE.encode("utf-8")) <= 600
     status = DESIGN.read_text(encoding="utf-8").split("\n")[2]
-    assert status.startswith("Status: v1.1003, 2026-12-16 (" + CLAUSE + "; v1.1002, spec, code and tests: ")
+    assert status.startswith("Status: v1.1004, 2026-12-17 (v1.1004, ")  # the newest version leads (each version moves this pin)
+    assert status.count("(row STATS1b); " + CLAUSE + "; v1.1002, spec, code and tests: ") == 1  # from v1.1004
+    assert "; v1.999, " not in status and "(row CAL5)" not in status  # from v1.1004 (row STATS1b)
     assert "; v1.998, " not in status and "(row SAME1)" not in status  # v1.1003's clause pushed v1.998's off
-    assert status.endswith(" (row CAL5); earlier versions are in CHANGELOG.md)")
+    assert status.endswith(" (row STATS1); earlier versions are in CHANGELOG.md)")
     assert status.count("; v1.") == 4 and status.isascii() and len(status.encode("utf-8")) <= 6000
