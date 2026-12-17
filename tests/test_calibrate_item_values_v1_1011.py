@@ -174,16 +174,26 @@ def test_an_object_item_written_again_in_another_member_order_is_refused(tmp_pat
     assert stats.read_bytes() == before
 
 
+@pytest.mark.parametrize("grown", [False, True], ids=["later-file", "grown-file"])
 @pytest.mark.parametrize("value", [True, 0, []], ids=["true", "zero", "empty-array"])
-def test_an_item_set_on_every_row_counts_each_row_records_one_key_and_refuses_a_later_file(tmp_path, value):
+def test_an_item_set_on_every_row_counts_each_row_records_one_key_and_refuses_a_later_or_grown_file(
+        tmp_path, value, grown):
+    # named test_an_item_set_on_every_row_counts_each_row_records_one_key_and_refuses_a_later_file until v1.1014
+    # (row CAL8b), which added the grown-file case: the 40 rows with five more of the item appended, whose keys
+    # are the one key recorded, so 10 v1.1006's check refuses the five rows after the merged lines (4.3 v1.1014)
     results, later, stats = tmp_path / "r.jsonl", tmp_path / "later.jsonl", tmp_path / "s.json"
     results.write_text(text(rows([value] * 40)), encoding="utf-8")
     code, out, err = calibrate(results, stats)
     assert (code, err) == (0, "") and counts(stats) == (36, 40)
     assert Stats.load(stats).results_items() == (key(value),)
     before = stats.read_bytes()
-    later.write_text(text(rows([value] * 10)), encoding="utf-8")
-    assert calibrate(later, stats) == (2, "", refusal(later, stats, 10, value))
+    assert before.decode("utf-8") == stats_text((36, 40), [key(value)], [digest(results)])
+    if grown:
+        results.write_text(text(rows([value] * 45)), encoding="utf-8")   # lines 1 to 40 as merged, five rows after
+        assert calibrate(results, stats) == (2, "", refusal(results, stats, 5, value))
+    else:
+        later.write_text(text(rows([value] * 10)), encoding="utf-8")
+        assert calibrate(later, stats) == (2, "", refusal(later, stats, 10, value))
     assert stats.read_bytes() == before
 
 
@@ -273,12 +283,14 @@ LINE = '- v1.1011 (2026-12-17): spec, code and tests (4.3, row CAL8a). A result 
 CLAUSE = 'v1.1011, spec, code and tests: a result row whose `item` is no string gets a key, so `calibrate` refuses a results file of such rows changed in place, exit 2, where v1.1010 merged it whole again; run lines stay keyless (row CAL8a)'
 
 
-def test_design_4_3_holds_v1_1011_after_v1_1006_and_ends_the_section():
+def test_design_4_3_holds_v1_1011_after_v1_1006_and_v1_1014_after_it():
+    # named test_design_4_3_holds_v1_1011_after_v1_1006_and_ends_the_section until v1.1014 (row CAL8b), whose
+    # items follow v1.1011's and end the section
     text = DESIGN.read_text(encoding="utf-8")
     lines = text[text.index("### 4.3 "):text.index("### 4.4 ")].split("\n")
     [at] = [i for i, x in enumerate(lines) if x.startswith("  - v1.1006 code: `_item_key(row)` (model_routing/stats.py) ")]
     assert lines[at + 1:at + 1 + len(ITEMS_43)] == ITEMS_43
-    assert lines[at + 1 + len(ITEMS_43):] == ["", ""]
+    assert lines[at + 1 + len(ITEMS_43)].startswith("  - v1.1014 grown file (row CAL8b, review iter-966 should-fix 1; ")
     for x in ITEMS_43:
         assert x.isascii() and not any(d in x for d in NO_DASH) and len(x.encode("utf-8")) <= 6000
         assert text.count(x) == 1
@@ -292,14 +304,14 @@ def test_the_changelog_holds_v1_1011_and_its_clause_comes_second_in_the_status_l
     # named test_the_changelog_ends_with_v1_1011_and_the_status_line_leads_with_it until v1.1012 (row CAL7d),
     # whose line follows it and whose clause leads
     changelog = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")
-    assert changelog[-3] == LINE
-    assert changelog[-4].startswith("- v1.1010 (2026-12-17): ")
+    assert changelog[-4] == LINE
+    assert changelog[-5].startswith("- v1.1010 (2026-12-17): ")
     assert sum(x.startswith("- v1.1011 ") for x in changelog) == 1
     assert LINE.isascii() and not any(d in LINE for d in NO_DASH) and len(LINE.encode("utf-8")) <= 600
     status = DESIGN.read_text(encoding="utf-8").split("\n")[2]
-    assert status.startswith("Status: v1.1013, 2026-12-17 (v1.1013, ")  # the newest version leads (each version moves this pin)
+    assert status.startswith("Status: v1.1014, 2026-12-17 (v1.1014, ")  # the newest version leads (each version moves this pin)
     assert status.count("(row CAL7d); " + CLAUSE + "; v1.1010, docs and tests: ") == 1  # from v1.1012
     assert "; v1.1006, " not in status and "(row CAL8)" not in status  # v1.1011's clause pushed v1.1006's off
     assert "; v1.1007, " not in status and "(row CAL6e)" not in status  # from v1.1012 (row CAL7d)
-    assert status.endswith(" (row CAL7b); earlier versions are in CHANGELOG.md)")
+    assert status.endswith(" (row CAL7c); earlier versions are in CHANGELOG.md)")
     assert status.count("; v1.") == 4 and status.isascii() and len(status.encode("utf-8")) <= 6000
