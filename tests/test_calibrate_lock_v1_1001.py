@@ -321,12 +321,14 @@ def test_the_calibrate_command_is_the_locked_one_and_its_body_takes_no_lock():
     names = {n.func.id for n in ast.walk(funcs["_cmd_calibrate"]) if isinstance(n, ast.Call) and isinstance(n.func, ast.Name)}
     assert "_stats_lock" not in names and "_drop_lock" not in names
     texts = [ast.unparse(n) for n in funcs["_calibrate_locked"].body if not isinstance(n, ast.Expr)]
-    # from v1.1002 (row CAL6a) inside the SIGTERM handler's try, v1.1001's two statements its first two
-    assert texts == ["caught = _catch_sigterm()",
-                     "try:\n    lock = _stats_lock(args.stats, args.outcomes)\n    try:\n        return _cmd_calibrate(args)\n"
-                     "    finally:\n        if lock is not None:\n            _drop_lock(*lock)\nexcept _Stopped:\n"
-                     "    signal.signal(signal.SIGTERM, signal.SIG_DFL)\n    signal.raise_signal(signal.SIGTERM)\n    raise\n"
-                     "finally:\n    if caught:\n        signal.signal(signal.SIGTERM, signal.SIG_DFL)"]
+    # from v1.1002 (row CAL6a) inside the SIGTERM handler's try, and from review iter-955 must-fix 1 the handler set
+    # inside it too
+    assert texts == ["caught = False",
+                     "try:\n    try:\n        caught = _catch_sigterm()\n        lock = _stats_lock(args.stats, args.outcomes)\n"
+                     "        try:\n            return _cmd_calibrate(args)\n        finally:\n            if lock is not None:\n"
+                     "                _drop_lock(*lock)\n    finally:\n        if caught:\n"
+                     "            signal.signal(signal.SIGTERM, signal.SIG_DFL)\nexcept _Stopped:\n"
+                     "    signal.signal(signal.SIGTERM, signal.SIG_DFL)\n    signal.raise_signal(signal.SIGTERM)\n    raise"]
 
 
 # --- the spec, CHANGELOG and Status lines -----------------------------------------------------------------------
