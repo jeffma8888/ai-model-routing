@@ -423,9 +423,9 @@ def test_the_option_takes_a_whole_number_of_seconds_off_by_default():
 
 @pytest.mark.parametrize("text", ["0", "-1", "1.5", "sixty", ""])
 def test_any_other_value_is_a_usage_error(tmp_path, capsys, text):
-    with pytest.raises(SystemExit) as stop:
-        main(["calibrate", "--results", str(tmp_path / "r.jsonl"), "--stats", str(tmp_path / "s.json"), OPTION, text])
-    assert stop.value.code == 2
+    # main turns argparse's SystemExit into its return value
+    assert main(["calibrate", "--results", str(tmp_path / "r.jsonl"), "--stats", str(tmp_path / "s.json"), OPTION,
+                 text]) == 2
     captured = capsys.readouterr()
     assert captured.out == "" and captured.err.rstrip("\n").split("\n")[-1].endswith(USAGE.format(text=text))
     assert os.listdir(tmp_path) == []

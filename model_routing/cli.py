@@ -49,6 +49,17 @@ class _Parser(argparse.ArgumentParser):
         raise _BadInput(message)
 
 
+def _lock_age(text: str) -> int:
+    """``calibrate --stale-lock-after SECONDS`` (DESIGN 10 v1.1009, row CAL7b): an integer >= 1, else a usage error."""
+    try:
+        value = int(text)
+    except ValueError:
+        value = None
+    if value is None or value < 1:
+        raise argparse.ArgumentTypeError(f"must be an integer >= 1, got {text!r}")
+    return value
+
+
 def _seed_count(text: str) -> int:
     """``evaluate --seeds K`` (DESIGN 12.4, v1.266): an integer >= 1, else a usage error."""
     try:
@@ -221,6 +232,9 @@ def _build_parser() -> argparse.ArgumentParser:
     calibrate.add_argument("--take-stale-lock", action="store_true",
                            help="take over a lock file left by a process of this host that is no longer "
                                 "running, with one warning line, where the run is otherwise refused")
+    calibrate.add_argument("--stale-lock-after", type=_lock_age, default=None, metavar="SECONDS",
+                           help="take over a lock file not modified for more than SECONDS seconds, whatever host "
+                                "it names, with one warning line; state an age above the longest calibrate run")
 
     rep = sub.add_parser("report", help="aggregate a calls.jsonl log")
     rep.add_argument("--log", required=True, action="append",
@@ -779,7 +793,7 @@ def _calibrate_locked(args) -> int:
         try:
             caught = _catch_sigterm()
             with _TermHeld(caught):   # review iter-955 should-fix 1: a SIGTERM in here waits until lock is stored
-                lock = _stats_lock(args.stats, args.outcomes, args.take_stale_lock)
+                lock = _stats_lock(args.stats, args.outcomes, args.take_stale_lock, args.stale_lock_after)
             return _cmd_calibrate(args)
         finally:
             if lock is not None:
@@ -918,8 +932,8 @@ def _gone_holder(lock: str) -> Optional[int]:
     return None
 
 
-def _stats_lock(stats: str, outcomes: Optional[str],
-                take: bool = False) -> Optional[Tuple[str, Tuple[int, int], bytes]]:
+def _stats_lock(stats: str, outcomes: Optional[str], take: bool = False,
+                after: Optional[int] = None) -> Optional[Tuple[str, Tuple[int, int], bytes]]:
     """Make ``calibrate``'s lock file, STATS's name with ``.lock`` after it in STATS's folder, a symbolic link at the
     end of STATS followed by ``_link_end`` as 4.3 v1.1000's save follows it, by ``os.open`` with ``O_CREAT |
     O_EXCL``, and write this process's ID, a space, 16 hex digits, from v1.1002 a space and ``_lock_host()``, and a
@@ -931,7 +945,9 @@ def _stats_lock(stats: str, outcomes: Optional[str],
     is removed, so the run goes on without a lock as v1.1000's; any other exception there removes it and is raised.
     From v1.1007 (row CAL6e) its text is in ``_HELD`` from before the first write until ``_drop_lock`` returns.
     From v1.1008 (row CAL7), with ``take``, a LOCK that ``_gone_holder`` names is taken over once by ``_take_lock``,
-    with one warning line when it removed it, and ``os.open`` is called again."""
+    with one warning line when it removed it, and ``os.open`` is called again. From v1.1009 (row CAL7b), with
+    ``after``, a LOCK that v1.1008's takeover does not take and ``_lock_older`` names is taken over once by
+    ``_take_lock(lock, after)``, with the age warning line when it removed it, and ``os.open`` is called again."""
     try:
         base = _link_end(stats)
     except (OSError, ValueError):
@@ -961,6 +977,11 @@ def _stats_lock(stats: str, outcomes: Optional[str],
                 if taken is not None:
                     print(f"warning: took over {lock}, left by process {taken} of this host, which is no longer "
                           "running", file=sys.stderr)
+                continue
+            if after is not None and not took and _lock_older(lock, after):   # v1.1009 (row CAL7b): by its age
+                took = True
+                if _take_lock(lock, after) is not None:
+                    print(f"warning: took over {lock}, last modified more than {after} seconds ago", file=sys.stderr)
                 continue
             _refuse_locked(stats, lock, gone)
         except (OSError, ValueError):
@@ -996,18 +1017,23 @@ def _refuse_locked(stats: str, lock: str, gone: Optional[int]) -> None:
                     "killed run leaves it") from None
 
 
-def _take_lock(lock: str) -> Optional[int]:
+def _take_lock(lock: str, after: Optional[int] = None) -> Optional[int]:
     """Take over the lock file ``lock`` that ``_gone_holder`` named (DESIGN 10 v1.1008, row CAL7): rename it to
     ASIDE, its name with a dot, 16 hex digits and ``.stale`` after it, and when ``_gone_holder(ASIDE)`` names the
     moved file too, remove it and return that process ID; when it does not, the file is one a run made since
     LOCK was read, so rename it back and return None, as when the first rename fails, LOCK gone say. An
-    ``OSError`` from the removal or the rename back is ignored."""
+    ``OSError`` from the removal or the rename back is ignored. From v1.1009 (row CAL7b), with ``after``, the check
+    on ASIDE is ``_lock_older(ASIDE, after)`` in place of ``_gone_holder``, and ``after`` is returned when it names
+    the moved file."""
     aside = f"{lock}.{os.urandom(8).hex()}.stale"
     try:
         os.rename(lock, aside)
     except OSError:
         return None
-    gone = _gone_holder(aside)
+    if after is None:
+        gone = _gone_holder(aside)
+    else:
+        gone = after if _lock_older(aside, after) else None
     try:
         if gone is None:
             os.rename(aside, lock)
@@ -1016,6 +1042,17 @@ def _take_lock(lock: str) -> Optional[int]:
     except OSError:
         pass
     return gone
+
+
+def _lock_older(path: str, after: int) -> bool:
+    """True when ``os.lstat(path)`` gives a regular file whose ``st_mtime`` is more than ``after`` seconds before
+    ``datetime.now(timezone.utc).timestamp()``; False for any other file, an ``OSError`` or a ``ValueError`` (DESIGN 10
+    v1.1009, row CAL7b). A rename keeps the mtime, so the moved file ASIDE is checked by the same rule."""
+    try:
+        found = os.lstat(path)
+    except (OSError, ValueError):
+        return False
+    return stat.S_ISREG(found.st_mode) and datetime.now(timezone.utc).timestamp() - found.st_mtime > after
 
 
 def _drop_lock(lock: str, made: Optional[Tuple[int, int]], text: bytes) -> None:
