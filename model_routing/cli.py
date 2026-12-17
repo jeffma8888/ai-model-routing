@@ -767,21 +767,23 @@ def _calibrate_locked(args) -> int:
     an exception or ``KeyboardInterrupt`` included; a run that finds it exits 2 before the body. From v1.1002 (row
     CAL6a) ``_catch_sigterm`` first turns SIGTERM into ``_Stopped`` for the run, so a stopped run removes the lock
     file too and then ends by SIGTERM, the default handler put back."""
-    caught = _catch_sigterm()
-    try:
-        lock = _stats_lock(args.stats, args.outcomes)
+    caught = False
+    try:   # review iter-955 must-fix 1: a SIGTERM just after the handler is set, or while it is put back, ends here
         try:
-            return _cmd_calibrate(args)
+            caught = _catch_sigterm()
+            lock = _stats_lock(args.stats, args.outcomes)
+            try:
+                return _cmd_calibrate(args)
+            finally:
+                if lock is not None:
+                    _drop_lock(*lock)
         finally:
-            if lock is not None:
-                _drop_lock(*lock)
+            if caught:
+                signal.signal(signal.SIGTERM, signal.SIG_DFL)
     except _Stopped:
         signal.signal(signal.SIGTERM, signal.SIG_DFL)
         signal.raise_signal(signal.SIGTERM)
         raise
-    finally:
-        if caught:
-            signal.signal(signal.SIGTERM, signal.SIG_DFL)
 
 
 class _Stopped(BaseException):
