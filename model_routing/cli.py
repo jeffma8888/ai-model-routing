@@ -218,6 +218,9 @@ def _build_parser() -> argparse.ArgumentParser:
     calibrate.add_argument("--workflows", default=None, metavar="FILE",
                            help="a workflows file, {\"workflows\": [...]}, as load_workflows reads it: a "
                                 "results row that names a workflow counts as one whole run of its steps' routes")
+    calibrate.add_argument("--take-stale-lock", action="store_true",
+                           help="take over a lock file left by a process of this host that is no longer "
+                                "running, with one warning line, where the run is otherwise refused")
 
     rep = sub.add_parser("report", help="aggregate a calls.jsonl log")
     rep.add_argument("--log", required=True, action="append",
@@ -776,7 +779,7 @@ def _calibrate_locked(args) -> int:
         try:
             caught = _catch_sigterm()
             with _TermHeld(caught):   # review iter-955 should-fix 1: a SIGTERM in here waits until lock is stored
-                lock = _stats_lock(args.stats, args.outcomes)
+                lock = _stats_lock(args.stats, args.outcomes, args.take_stale_lock)
             return _cmd_calibrate(args)
         finally:
             if lock is not None:
@@ -915,7 +918,8 @@ def _gone_holder(lock: str) -> Optional[int]:
     return None
 
 
-def _stats_lock(stats: str, outcomes: Optional[str]) -> Optional[Tuple[str, Tuple[int, int], bytes]]:
+def _stats_lock(stats: str, outcomes: Optional[str],
+                take: bool = False) -> Optional[Tuple[str, Tuple[int, int], bytes]]:
     """Make ``calibrate``'s lock file, STATS's name with ``.lock`` after it in STATS's folder, a symbolic link at the
     end of STATS followed by ``_link_end`` as 4.3 v1.1000's save follows it, by ``os.open`` with ``O_CREAT |
     O_EXCL``, and write this process's ID, a space, 16 hex digits, from v1.1002 a space and ``_lock_host()``, and a
@@ -925,7 +929,9 @@ def _stats_lock(stats: str, outcomes: Optional[str]) -> Optional[Tuple[str, Tupl
     raises v1.1001's held line; any other ``OSError`` or ``ValueError``, a missing folder, one the user may not write
     or a NUL say, and a STATS that ends in no name return None, as does a failed write or close, after which the file
     is removed, so the run goes on without a lock as v1.1000's; any other exception there removes it and is raised.
-    From v1.1007 (row CAL6e) its text is in ``_HELD`` from before the first write until ``_drop_lock`` returns."""
+    From v1.1007 (row CAL6e) its text is in ``_HELD`` from before the first write until ``_drop_lock`` returns.
+    From v1.1008 (row CAL7), with ``take``, a LOCK that ``_gone_holder`` names is taken over once by ``_take_lock``,
+    with one warning line when it removed it, and ``os.open`` is called again."""
     try:
         base = _link_end(stats)
     except (OSError, ValueError):
@@ -942,18 +948,23 @@ def _stats_lock(stats: str, outcomes: Optional[str]) -> Optional[Tuple[str, Tupl
                                                     and _caseless(given.name) == _caseless(held.name))):
             raise _BadInput(f"--outcomes {outcomes} names the stats file's lock file {lock}, which calibrate removes "
                             "when it ends")
-    try:
-        fd = os.open(lock, os.O_WRONLY | os.O_CREAT | os.O_EXCL | getattr(os, "O_BINARY", 0), 0o666)
-    except FileExistsError:
-        gone = _gone_holder(lock)   # v1.1002 (row CAL6a): a lock this host's ended process left is named as such
-        if gone is not None:
-            raise _BadInput(f"{stats} is locked by {lock}, left by process {gone} of this host, which is no longer "
-                            f"running, so nothing was merged or written; remove {lock} and run again") from None
-        raise _BadInput(f"{stats} is in use by another calibrate run: {lock} exists, so nothing was read or written; "
-                        f"run again once that run ends, or remove {lock} if no calibrate run is in flight, since a "
-                        "killed run leaves it") from None
-    except (OSError, ValueError):
-        return None
+    took = False
+    while True:   # v1.1008 (row CAL7): a second os.open only after a takeover, so at most two
+        try:
+            fd = os.open(lock, os.O_WRONLY | os.O_CREAT | os.O_EXCL | getattr(os, "O_BINARY", 0), 0o666)
+            break
+        except FileExistsError:
+            gone = _gone_holder(lock)   # v1.1002 (row CAL6a): a lock this host's ended process left is named so
+            if gone is not None and take and not took:
+                took = True
+                taken = _take_lock(lock)
+                if taken is not None:
+                    print(f"warning: took over {lock}, left by process {taken} of this host, which is no longer "
+                          "running", file=sys.stderr)
+                continue
+            _refuse_locked(stats, lock, gone)
+        except (OSError, ValueError):
+            return None
     text = b""
     try:
         try:
@@ -972,6 +983,39 @@ def _stats_lock(stats: str, outcomes: Optional[str]) -> Optional[Tuple[str, Tupl
         _drop_lock(lock, None, text)
         raise
     return lock, (made.st_dev, made.st_ino), text
+
+
+def _refuse_locked(stats: str, lock: str, gone: Optional[int]) -> None:
+    """Raise v1.1002's stale line when ``gone`` is a process ID, else v1.1001's held line (DESIGN 10 v1.1001 and
+    v1.1002; a function of its own from v1.1008, row CAL7)."""
+    if gone is not None:
+        raise _BadInput(f"{stats} is locked by {lock}, left by process {gone} of this host, which is no longer "
+                        f"running, so nothing was merged or written; remove {lock} and run again") from None
+    raise _BadInput(f"{stats} is in use by another calibrate run: {lock} exists, so nothing was read or written; "
+                    f"run again once that run ends, or remove {lock} if no calibrate run is in flight, since a "
+                    "killed run leaves it") from None
+
+
+def _take_lock(lock: str) -> Optional[int]:
+    """Take over the lock file ``lock`` that ``_gone_holder`` named (DESIGN 10 v1.1008, row CAL7): rename it to
+    ASIDE, its name with a dot, 16 hex digits and ``.stale`` after it, and when ``_gone_holder(ASIDE)`` names the
+    moved file too, remove it and return that process ID; when it does not, the file is one a run made since
+    LOCK was read, so rename it back and return None, as when the first rename fails, LOCK gone say. An
+    ``OSError`` from the removal or the rename back is ignored."""
+    aside = f"{lock}.{os.urandom(8).hex()}.stale"
+    try:
+        os.rename(lock, aside)
+    except OSError:
+        return None
+    gone = _gone_holder(aside)
+    try:
+        if gone is None:
+            os.rename(aside, lock)
+        else:
+            os.unlink(aside)
+    except OSError:
+        pass
+    return gone
 
 
 def _drop_lock(lock: str, made: Optional[Tuple[int, int]], text: bytes) -> None:
