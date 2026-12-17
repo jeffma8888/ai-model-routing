@@ -16,6 +16,9 @@ socket and a read-only pipe held open for reading are cases too. Committed ahead
 From v1.998 (row SAME1) v1.998's CHANGELOG line follows v1.997's and its Status clause leads, so the Status test
 says v1.997's clause comes second; v1.998's sub-bullets are under v1.612, so v1.997's still end 10's calibrate
 bullet.
+
+From v1.999 (row CAL5) v1.999's sub-bullets follow v1.997's under 10's calibrate bullet, so the placement
+test says so.
 """
 
 import os
@@ -296,11 +299,12 @@ CLAUSE = 'v1.997, spec, code and tests: `calibrate --outcomes FILE` refuses a FI
 
 
 def test_design_10_holds_v1_997_after_v1_996_under_calibrate():
+    # from v1.999 (row CAL5) v1.999's sub-bullets follow, where v1.603's bullet did
     text = DESIGN.read_text(encoding="utf-8")
     lines = text[text.index("## 10. "):text.index("## 11. ")].split("\n")
     [at] = [i for i, x in enumerate(lines) if x.startswith("  - v1.996 tests (tests/test_calibrate_append_v1_996.py): ")]
     assert lines[at + 1:at + 1 + len(ITEMS)] == ITEMS
-    assert lines[at + 1 + len(ITEMS)].startswith("- v1.603 `promote --task T --challenger ROUTE --margin M --outcomes FILE ")
+    assert lines[at + 1 + len(ITEMS)].startswith("  - v1.999 grown file (row CAL5, SCOUT iter 950; 10 v1.990): ")
     for x in ITEMS:
         assert x.isascii() and not any(d in x for d in NO_DASH) and len(x.encode("utf-8")) <= 6000
         assert text.count(x) == 1
@@ -310,14 +314,14 @@ def test_the_changelog_holds_v1_997_and_its_clause_comes_second_in_the_status_li
     # named test_the_changelog_ends_with_v1_997_and_the_status_line_leads_with_it until v1.998 (row SAME1),
     # whose line follows it and whose clause leads
     changelog = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")
-    assert changelog[-2] == LINE
-    assert changelog[-3].startswith("- v1.996 (2026-12-16): ")
+    assert changelog[-3] == LINE
+    assert changelog[-4].startswith("- v1.996 (2026-12-16): ")
     assert sum(x.startswith("- v1.997 ") for x in changelog) == 1
     assert LINE.isascii() and not any(d in LINE for d in NO_DASH) and len(LINE.encode("utf-8")) <= 600
     status = DESIGN.read_text(encoding="utf-8").split("\n")[2]
-    assert status.startswith("Status: v1.998, 2026-12-16 (v1.998, ")  # the newest version leads (each version moves this pin)
+    assert status.startswith("Status: v1.999, 2026-12-16 (v1.999, ")  # the newest version leads (each version moves this pin)
     assert status.count("(row SAME1); " + CLAUSE + "; v1.996, spec, code and tests: ") == 1  # from v1.998
     assert "; v1.993, " not in status and "(row DOC111)" not in status  # from v1.998 (row SAME1)
     assert "; v1.992, " not in status and "(row DOC110)" not in status  # v1.997's clause pushed v1.992's off
-    assert status.endswith(" (row CAL3); earlier versions are in CHANGELOG.md)")
+    assert status.endswith(" (row CAL3b); earlier versions are in CHANGELOG.md)")
     assert status.count("; v1.") == 4 and status.isascii() and len(status.encode("utf-8")) <= 6000
