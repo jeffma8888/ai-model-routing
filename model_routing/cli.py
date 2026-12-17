@@ -26,8 +26,8 @@ from .priors import Priors
 from .promotion import _combination, pair_outcomes, pair_workflow_outcomes, paired_promotion
 from .registry import Registry
 from .router import BATCH, FLAVORS, NoModelClearsBar, Policy, Router
-from .stats import (Stats, _planned_successes, calibrate_from_results, consensus_labels, item_outcomes,
-                    items_needed, wilson_lower_bound, workflow_candidates)
+from .stats import (Stats, _link_end, _planned_successes, calibrate_from_results, consensus_labels,
+                    item_outcomes, items_needed, wilson_lower_bound, workflow_candidates)
 from .tasks import _json_value, is_slice_name, load_tasks, load_workflows
 
 EXIT_OK = 0
@@ -757,6 +757,59 @@ def _combination_table(stats: Stats) -> str:
             rows.append([workflow_id, _steps_shown(routes), s, t, f"{wilson_lower_bound(s, t):.4f}",
                          "n/a" if t == 0 else f"{cost / t:.6f}"])
     return _table(["workflow", "routes", "successes", "trials", "lower_bound_95", "mean_cost_usd"], rows)
+
+
+def _calibrate_locked(args) -> int:
+    """``calibrate`` under its lock file (DESIGN 10 v1.1001, row CAL6): ``_stats_lock`` makes it before
+    ``_cmd_calibrate``, whose body is v1.1000's, reads any file, and ``_drop_lock`` removes it however the body ends,
+    an exception or ``KeyboardInterrupt`` included; a run that finds it exits 2 before the body."""
+    lock = _stats_lock(args.stats)
+    try:
+        return _cmd_calibrate(args)
+    finally:
+        if lock is not None:
+            _drop_lock(*lock)
+
+
+def _stats_lock(stats: str) -> Optional[Tuple[str, Tuple[int, int]]]:
+    """Make ``calibrate``'s lock file, STATS's name with ``.lock`` after it in STATS's folder, a symbolic link at the
+    end of STATS followed by ``_link_end`` as 4.3 v1.1000's save follows it, by ``os.open`` with ``O_CREAT |
+    O_EXCL``, and write this process's ID and a line feed into it; return its path and ``(st_dev, st_ino)``
+    (DESIGN 10 v1.1001, row CAL6). A name that exists, whatever is there, raises v1.1001's line; any other
+    ``OSError``, a missing folder or one the user may not write say, returns None, as does a failed write of the ID,
+    after which the file is removed, so the run goes on without a lock as v1.1000's."""
+    try:
+        lock = _link_end(stats) + ".lock"
+        fd = os.open(lock, os.O_WRONLY | os.O_CREAT | os.O_EXCL | getattr(os, "O_BINARY", 0), 0o666)
+    except FileExistsError:
+        raise _BadInput(f"{stats} is in use by another calibrate run: {lock} exists, so nothing was read or written; "
+                        f"run again once that run ends, or remove {lock} if no calibrate run is in flight, since a "
+                        "killed run leaves it") from None
+    except OSError:
+        return None
+    try:
+        made = os.fstat(fd)
+        data = f"{os.getpid()}\n".encode("ascii")
+        while data:
+            data = data[os.write(fd, data):]
+    except OSError:
+        os.close(fd)
+        _drop_lock(lock, None)
+        return None
+    os.close(fd)
+    return lock, (made.st_dev, made.st_ino)
+
+
+def _drop_lock(lock: str, made: Optional[Tuple[int, int]]) -> None:
+    """Remove the lock file ``_stats_lock`` made while ``lock`` is still that file, ``os.lstat`` giving ``made`` as
+    ``(st_dev, st_ino)``, so one a user removed by hand and a later run made again is left to that run; ``made``
+    None removes it as it is (DESIGN 10 v1.1001). An ``OSError`` is ignored."""
+    try:
+        now = os.lstat(lock)
+        if made is None or (now.st_dev, now.st_ino) == made:
+            os.unlink(lock)
+    except OSError:
+        pass
 
 
 def _cmd_calibrate(args) -> int:
@@ -1759,7 +1812,7 @@ def _cmd_prices(args) -> int:
     return EXIT_NO_MODEL if flagged or changed else EXIT_OK
 
 
-_COMMANDS = {"select": _cmd_select, "calibrate": _cmd_calibrate, "report": _cmd_report,
+_COMMANDS = {"select": _cmd_select, "calibrate": _calibrate_locked, "report": _cmd_report,
              "demo": _cmd_demo, "evaluate": _cmd_evaluate, "delegate": _cmd_delegate,
              "plan": _cmd_plan, "promote": _cmd_promote, "pairs": _cmd_pairs, "drift": _cmd_drift,
              "consensus-labels": _cmd_consensus_labels, "select-pair": _cmd_select_pair,
