@@ -867,23 +867,33 @@ def _lock_host() -> str:
     return "-"
 
 
-def _gone_holder(lock: str) -> Optional[int]:
-    """The process ID in the lock file ``lock`` when, on POSIX, it is a regular file whose first 300 bytes are one
-    whole v1.1002 lock text naming this host, not ``-``, and ``os.kill(pid, 0)`` raises ``ProcessLookupError``; None
-    in every other case, Windows included, where ``os.kill`` stops a process (DESIGN 10 v1.1002, row CAL6a). From
-    v1.1007 (row CAL6e) a text naming this process's own ID gives that ID when no run of this process holds it (not
-    in ``_HELD``) and None when one does, with no ``os.kill`` call, since the caller did not make the file."""
-    if os.name != "posix":
-        return None
+def _lock_bytes(lock: str) -> Optional[bytes]:
+    """The first 300 bytes of the lock file ``lock`` when ``os.lstat`` gives a regular file, read by ``os.open`` with
+    ``O_RDONLY``, ``O_NOFOLLOW`` and ``O_NONBLOCK``; None for any other file, an ``OSError`` or a ``ValueError``
+    (DESIGN 10 v1.1002; a function of its own from v1.1007, which reads LOCK twice)."""
     try:
         if not stat.S_ISREG(os.lstat(lock).st_mode):
             return None
         fd = os.open(lock, os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0) | getattr(os, "O_NONBLOCK", 0))
         try:
-            text = os.read(fd, 300)
+            return os.read(fd, 300)
         finally:
             os.close(fd)
     except (OSError, ValueError):
+        return None
+
+
+def _gone_holder(lock: str) -> Optional[int]:
+    """The process ID in the lock file ``lock`` when, on POSIX, it is a regular file whose first 300 bytes are one
+    whole v1.1002 lock text naming this host, not ``-``, and ``os.kill(pid, 0)`` raises ``ProcessLookupError``; None
+    in every other case, Windows included, where ``os.kill`` stops a process (DESIGN 10 v1.1002, row CAL6a). From
+    v1.1007 (row CAL6e) a text naming this process's own ID gives that ID, with no ``os.kill`` call, since the
+    caller did not make the file, when no run of this process holds it (not in ``_HELD``) and LOCK, read again,
+    still holds it; None when a run holds it, or when LOCK is gone or holds other bytes at the second read."""
+    if os.name != "posix":
+        return None
+    text = _lock_bytes(lock)
+    if text is None:
         return None
     found = _LOCK_TEXT.fullmatch(text)
     host = _lock_host()
@@ -891,7 +901,11 @@ def _gone_holder(lock: str) -> Optional[int]:
         return None
     pid = int(found.group(1))
     if pid == os.getpid():   # v1.1007 (row CAL6e): os.kill would find this very run, so ask _HELD instead
-        return None if text in _HELD else pid
+        if text in _HELD:
+            return None
+        # review iter-962 should-fix 2: a run of this process may have removed LOCK and taken its text out of _HELD
+        # since the first read; it does so in that order, so LOCK still holding the text means no run holds it
+        return pid if _lock_bytes(lock) == text else None
     try:
         os.kill(pid, 0)
     except ProcessLookupError:
@@ -910,7 +924,8 @@ def _stats_lock(stats: str, outcomes: Optional[str]) -> Optional[Tuple[str, Tupl
     or by another case of its name, raises v1.1001's outcomes line first, and a name that exists, whatever is there,
     raises v1.1001's held line; any other ``OSError`` or ``ValueError``, a missing folder, one the user may not write
     or a NUL say, and a STATS that ends in no name return None, as does a failed write or close, after which the file
-    is removed, so the run goes on without a lock as v1.1000's; any other exception there removes it and is raised."""
+    is removed, so the run goes on without a lock as v1.1000's; any other exception there removes it and is raised.
+    From v1.1007 (row CAL6e) its text is in ``_HELD`` from before the first write until ``_drop_lock`` returns."""
     try:
         base = _link_end(stats)
     except (OSError, ValueError):
