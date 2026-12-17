@@ -1126,8 +1126,14 @@ def _cmd_calibrate(args) -> int:
     merged.record_results(digest)
     merged.record_items(keys)
     if records is not None:   # DESIGN 10 v1.1015: FILE first, so a run ended before the save is merged again
+        file_size = _outcomes_size(outcomes_path)   # not held, the v1.999 prefix's digest
         _append_outcomes(outcomes_path, records)
-    merged.save(stats_path)
+    try:
+        merged.save(stats_path)
+    except Exception:   # v1.1015: .save raises only before its replace (4.3 v1.1000), so the stats file is as it was
+        if records is not None:
+            _cut_outcomes(outcomes_path, file_size)
+        raise
     table = [[task, model_id, s, t, f"{wilson_lower_bound(s, t):.4f}"]
              for (task, model_id), (s, t) in merged.items()]
     print(_table(["task", "model", "successes", "trials", "lower_bound_95"], table))
@@ -1277,6 +1283,27 @@ def _folded_name(path: Path, other: Path) -> bool:
 def _caseless(name: str) -> str:
     """``name`` by Unicode canonical caseless matching, ``NFD(casefold(NFD(name)))`` (DESIGN 10 v1.995)."""
     return unicodedata.normalize("NFD", unicodedata.normalize("NFD", name).casefold())
+
+
+def _outcomes_size(path: Path) -> Optional[int]:
+    """The size of the file ``path`` names, a link followed, or None when there is none (DESIGN 10 v1.1015)."""
+    try:
+        return os.stat(path).st_size
+    except FileNotFoundError:
+        return None
+
+
+def _cut_outcomes(path: Path, size: Optional[int]) -> None:
+    """Put the file ``path`` names back as it was before ``_append_outcomes``: cut to ``size`` bytes, or removed,
+    the target of a link, when ``size`` is None; an ``OSError`` here is not raised, so the caller's error is
+    (DESIGN 10 v1.1015)."""
+    try:
+        if size is None:
+            os.remove(os.path.realpath(path))
+        else:
+            os.truncate(path, size)
+    except OSError:
+        pass
 
 
 def _append_outcomes(path: Path, records) -> None:

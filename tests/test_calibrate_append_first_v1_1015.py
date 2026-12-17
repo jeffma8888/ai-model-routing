@@ -179,13 +179,81 @@ def test_a_run_killed_at_the_save_after_the_append_leaves_the_records_and_the_re
     assert (code, err) == (0, "") and out == transcript(PROMOTE)
 
 
+POSIX_USER = pytest.mark.skipif(sys.platform == "win32" or not hasattr(os, "geteuid") or os.geteuid() == 0,
+                                reason="a mode that refuses a write needs a POSIX user who is not root")
+
+
+def results_rows(path):
+    path.write_text("".join(json.dumps({"task": "t", "model": "a/m", "item": f"q{n}", "correct": n % 4 != 0}) + "\n"
+                            for n in range(8)), encoding="utf-8")
+    return path
+
+
+def full_volume(self, path):
+    raise OSError(28, "No space left on device", str(path))
+
+
+@pytest.mark.parametrize("held", [None, b"", b'{"task": "x"}\n', b'{"task": "x"}'],
+                         ids=["no-file", "empty", "line-end", "no-line-end"])
+def test_a_save_that_raises_cuts_file_back_to_its_bytes_before_the_append(tmp_path, monkeypatch, held):
+    results, stats, outcomes = results_rows(tmp_path / "r.jsonl"), tmp_path / "s.json", tmp_path / "o.jsonl"
+    if held is not None:
+        outcomes.write_bytes(held)
+    monkeypatch.setattr(Stats, "save", full_volume)
+    code, out, err = run(["calibrate", "--results", str(results), "--stats", str(stats), "--outcomes", str(outcomes)])
+    assert (code, out, err) == (2, "", f"error: [Errno 28] No space left on device: '{stats}'\n")
+    assert (outcomes.read_bytes() if held is not None else outcomes.exists()) == (held if held is not None else False)
+    assert sorted(p.name for p in tmp_path.iterdir()) == sorted(["r.jsonl"] + (["o.jsonl"] if held is not None else []))
+
+
+@pytest.mark.skipif(not hasattr(os, "symlink") or sys.platform == "win32", reason="a symbolic link")
+def test_a_save_that_raises_removes_the_target_a_link_s_append_made_and_keeps_the_link(tmp_path, monkeypatch):
+    results, stats = results_rows(tmp_path / "r.jsonl"), tmp_path / "s.json"
+    link = tmp_path / "o.jsonl"
+    link.symlink_to("target.jsonl")   # dangling, as v1.996 lets through: the append makes target.jsonl
+    monkeypatch.setattr(Stats, "save", full_volume)
+    assert run(["calibrate", "--results", str(results), "--stats", str(stats), "--outcomes", str(link)])[0] == 2
+    assert link.is_symlink() and not (tmp_path / "target.jsonl").exists()
+
+
+@POSIX_USER
+def test_a_stats_file_the_user_may_not_write_leaves_file_as_it_was(tmp_path):
+    results, stats, outcomes = results_rows(tmp_path / "r.jsonl"), tmp_path / "s.json", tmp_path / "o.jsonl"
+    assert run(["calibrate", "--results", str(results), "--stats", str(stats)])[0] == 0
+    more = results_rows(tmp_path / "more.jsonl")
+    more.write_text(more.read_text(encoding="utf-8").replace('"q', '"z'), encoding="utf-8")
+    outcomes.write_bytes(b'{"task": "x"}')
+    before = stats.read_bytes()
+    stats.chmod(0o444)
+    try:
+        code, out, err = run(["calibrate", "--results", str(more), "--stats", str(stats), "--outcomes", str(outcomes)])
+    finally:
+        stats.chmod(0o644)
+    assert (code, out, err) == (2, "", f"error: [Errno 13] Permission denied: '{stats}'\n")
+    assert outcomes.read_bytes() == b'{"task": "x"}' and stats.read_bytes() == before
+    assert sorted(p.name for p in tmp_path.iterdir()) == ["more.jsonl", "o.jsonl", "r.jsonl", "s.json"]
+
+
+def test_a_run_not_ended_keeps_file_s_records_and_cuts_nothing(tmp_path):
+    results, stats, outcomes = results_rows(tmp_path / "r.jsonl"), tmp_path / "s.json", tmp_path / "o.jsonl"
+    outcomes.write_bytes(b'{"task": "x"}')
+    code, out, err = run(["calibrate", "--results", str(results), "--stats", str(stats), "--outcomes", str(outcomes)])
+    assert (code, err) == (0, "") and stats.is_file()
+    lines = outcomes.read_bytes().split(b"\n")
+    assert lines[0] == b'{"task": "x"}' and len(lines) == 10 and lines[-1] == b""   # the lead, 8 records, the end
+
+
 def test_the_append_comes_right_before_the_save():
     tree = ast.parse(Path(cli.__file__).read_text(encoding="utf-8"))
     [func] = [n for n in tree.body if isinstance(n, ast.FunctionDef) and n.name == "_cmd_calibrate"]
     texts = [ast.unparse(n) for n in func.body]
-    [at] = [i for i, x in enumerate(texts) if x == "merged.save(stats_path)"]
-    assert texts[at - 1] == "if records is not None:\n    _append_outcomes(outcomes_path, records)"
+    [at] = [i for i, x in enumerate(texts) if x.startswith("try:\n    merged.save(stats_path)\n")]
+    assert texts[at - 1] == ("if records is not None:\n    file_size = _outcomes_size(outcomes_path)\n"
+                             "    _append_outcomes(outcomes_path, records)")
     assert texts[at - 2] == "merged.record_items(keys)"
+    assert texts[at] == ("try:\n    merged.save(stats_path)\nexcept Exception:\n    if records is not None:\n"
+                         "        _cut_outcomes(outcomes_path, file_size)\n    raise")   # never _Stopped, a BaseException
+    assert issubclass(cli._Stopped, BaseException) and not issubclass(cli._Stopped, Exception)
     calls = [n for n in ast.walk(func) if isinstance(n, ast.Call) and isinstance(n.func, ast.Name)
              and n.func.id == "_append_outcomes"]
     assert len(calls) == 1
@@ -200,14 +268,14 @@ def test_the_append_comes_right_before_the_save():
 
 ITEMS = [
     "  - v1.1015 append first (row CAL9, SCOUT iter 970; 10 v1.602, v1.990, v1.1008): to v1.1014 `calibrate --outcomes FILE` saved the stats file and then appended FILE's records, so a run ended between the two, by SIGKILL or a power loss say, left a stats file that records RESULTS's digest and a FILE without its records, and every later run of the same command was refused by v1.990's line, so FILE never got them and `promote --outcomes FILE` paired fewer items with exit 0: the README's `calibrate` of the demo's `outcomes.jsonl` into a new stats file, ended at the append, left a stats file of 1,200 trials and one digest, no FILE and LOCK, and the same command with `--take-stale-lock`, as a scheduled job reruns it, took over LOCK and exited 2 with v1.990's line, as every run after it did.",
-    "  - v1.1015 order: the run appends FILE's records after every check and every step that can refuse, right before it saves the stats file, so a run ended before its append is done leaves the stats file as it was, and the same command run again merges RESULTS and appends its records; a run ended after its append and before its save is done leaves FILE holding the records and the stats file as it was, and the run again merges and appends them a second time. stdout keeps v1.1014's lines in their order, the `appended` line still last, after `wrote`; stderr and the exit code are unchanged.",
+    "  - v1.1015 order: the run appends FILE's records after every check and every step that can refuse, right before it saves the stats file, so a run ended before its append is done leaves the stats file as it was, and the same command run again merges RESULTS and appends its records; a run ended after its append and before its save is done leaves FILE holding the records and the stats file as it was, and the run again merges and appends them a second time. A save that raises, which 4.3 v1.1000's `.save` does only before its replace, so with the stats file as it was, cuts FILE back to its bytes before the append, or removes it, a link's target, when the run made it, and the run ends with the save's error, so it writes nothing, as at v1.1014: a stats file the user may not write, a folder of it the user may not write, a full volume, and on Python 3.14, whose `Path.exists` is False for a path under a folder the user may not search, a stats file there. stdout keeps v1.1014's lines in their order, the `appended` line still last, after `wrote`; stderr and the exit code are unchanged.",
     "  - v1.1015 a record twice: `pair_outcomes`, which `promote --outcomes FILE` calls, reads an agreeing repeat of an item once and refuses a conflicting one (4.7; 10 v1.603's `pair_outcomes` counts each repeated item once), and a run again of the same RESULTS writes the same records, so a FILE holding them twice gives `promote` the output of one holding them once: the README's `promote` of `demo/atlas-max` prints the same lines on the README's FILE and on that FILE with its 1,200 records appended again.",
-    "  - v1.1015 limits: a run ended inside its append, by SIGKILL, a power loss or a full volume, leaves the records it has written, the last perhaps cut short with no line end, and the stats file as it was; the run again writes v1.602's line end first and then every record, so FILE holds the cut line between whole records, at which `promote --outcomes FILE` stops with exit 2, as it did at v1.1014 after a run ended there once its save was done. A run whose save fails after its append, an `OSError` of a full volume say, ends with its error and FILE holding the records, which the run again appends a second time. A RESULTS changed before the run again is another file with another digest (v1.990), so FILE then holds the first run's records under their digest beside the new run's under theirs, and `promote` names one with `--dataset-sha256` (10 v1.603).",
+    "  - v1.1015 limits: a run ended inside its append, by SIGKILL, a power loss or a full volume, leaves the records it has written, the last perhaps cut short with no line end, and the stats file as it was; the run again writes v1.602's line end first and then every record, so FILE holds the cut line between whole records, at which `promote --outcomes FILE` stops with exit 2, as it did at v1.1014 after a run ended there once its save was done. An `OSError` of the cut back is not raised, the save's is, and FILE then holds the records, which the run again appends a second time. A RESULTS changed before the run again is another file with another digest (v1.990), so FILE then holds the first run's records under their digest beside the new run's under theirs, and `promote` names one with `--dataset-sha256` (10 v1.603).",
     "  - v1.1015 earlier words: v1.996 limits' `still ends the run at the append after the stats file is saved, as at v1.995`, v1.997 limits' `each after the stats file is saved` and the comment on v1.996's check, `the append comes after the stats file is saved, so ask first`, hold to v1.1014; from v1.1015 such a run ends at the append before the save, the stats file as it was, and the comment says the check comes before any write. v1.1002 SIGTERM's words that a stop after the save leaves what the run has appended to an `--outcomes` FILE hold to v1.1014, when the append came after the save; from v1.1015 the append is done before the save, so a stop after the append leaves FILE holding the records, with the stats file as it was when the stop comes before its save is done and the new one whole when it comes after.",
     "  - v1.1015 not chosen: a record of the pending append in the stats file, finished by the run again, adds a key that every reader of a stats file loads and leaves the append to a later run, whose FILE may be another file; v1.990's line naming a remedy leaves a person to write FILE's records from RESULTS by hand.",
     "  - v1.1015 unchanged: every check, refusal, line, exit code and byte of a run not ended before it is done, with `--outcomes` the stats file's and FILE's bytes among them, so every README transcript and evidence file; every run without `--outcomes`; v1.990's line, which a run whose stats file records RESULTS's digest still gets, whatever FILE holds; `_append_outcomes` and `model_routing.__all__`.",
-    "  - v1.1015 code: `_cmd_calibrate` (model_routing/cli.py) calls `_append_outcomes(FILE, records)`, when `--outcomes` is given, right before `merged.save(stats_path)` and prints its `appended` line where v1.1014 did; the comment on v1.996's check says the check comes before any write.",
-    "  - v1.1015 tests (tests/test_calibrate_append_first_v1_1015.py): the README's `calibrate` in a child process ended by `os._exit(137)` at `_append_outcomes` leaving no stats file, no FILE and LOCK, and the same command with `--take-stale-lock` then exiting 0 with the takeover warning and the README's stdout, the stats file's and FILE's bytes those of a run not ended in a folder of its own; into a stats file holding another results file, ended at the append, its bytes unchanged and the run again giving the bytes of the two files calibrated in turn; ended at `Stats.save` after the append, FILE holding the records once and no stats file, and the run again exiting 0 with the stats file's bytes the same and FILE the records twice, on which the README's `promote` prints its README lines; `_append_outcomes` called right before `merged.save` among `_cmd_calibrate`'s statements; and the spec, CHANGELOG and Status lines. tests/test_calibrate_append_first_bytes_v1_1015.py pins by sha256 the stats file's and FILE's bytes of a run not ended, the bytes v1.1014 wrote, which hold no bound, so the pins hold with `z` moved (4.3 v1.715).",
+    "  - v1.1015 code: `_cmd_calibrate` (model_routing/cli.py) calls `_append_outcomes(FILE, records)`, when `--outcomes` is given, right before `merged.save(stats_path)` and prints its `appended` line where v1.1014 did; it takes FILE's size first by `_outcomes_size`, None for no file, and on an `Exception` from the save, never `_Stopped` or `KeyboardInterrupt`, which may come after the replace, calls `_cut_outcomes(FILE, size)`, `os.truncate` to the size or `os.remove` of `os.path.realpath(FILE)` for None, and raises the save's error again; the comment on v1.996's check says the check comes before any write.",
+    "  - v1.1015 tests (tests/test_calibrate_append_first_v1_1015.py): the README's `calibrate` in a child process ended by `os._exit(137)` at `_append_outcomes` leaving no stats file, no FILE and LOCK, and the same command with `--take-stale-lock` then exiting 0 with the takeover warning and the README's stdout, the stats file's and FILE's bytes those of a run not ended in a folder of its own; into a stats file holding another results file, ended at the append, its bytes unchanged and the run again giving the bytes of the two files calibrated in turn; ended at `Stats.save` after the append, FILE holding the records once and no stats file, and the run again exiting 0 with the stats file's bytes the same and FILE the records twice, on which the README's `promote` prints its README lines; a save that raises, patched to an `OSError` of a full volume, a stats file the user may not write and, on 3.14, one under a folder the user may not search, each leaving FILE's bytes as they were, a FILE that ends in no line end among them, and no FILE when the run made it, through a link too; `_append_outcomes` called right before `merged.save` among `_cmd_calibrate`'s statements; and the spec, CHANGELOG and Status lines. tests/test_calibrate_append_first_bytes_v1_1015.py pins by sha256 the stats file's and FILE's bytes of a run not ended, the bytes v1.1014 wrote, which hold no bound, so the pins hold with `z` moved (4.3 v1.715).",
 ]
 LINE = "- v1.1015 (2026-12-17): spec, code and tests (10, row CAL9). `calibrate --outcomes FILE` appends FILE's records before it saves the stats file, not after, so a run killed between the two no longer leaves a stats file recording the results file and a FILE without its records, every rerun refused as merged. The same command run again merges and appends, twice over if the kill came after the append, which `promote` reads once, and every README transcript and evidence file is unchanged."
 CLAUSE = "v1.1015, spec, code and tests: `calibrate --outcomes FILE` appends FILE's records before it saves the stats file, so a run killed between the two is merged and appended by the same command run again, where v1.1014 refused every rerun as merged (row CAL9)"
