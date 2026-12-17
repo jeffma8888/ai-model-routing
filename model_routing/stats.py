@@ -4,7 +4,9 @@ token totals, cache totals, a pair's side tokens, trial times, label sources and
 from __future__ import annotations
 
 import json
+import os
 import re
+import stat as _stat
 from collections.abc import Mapping
 from dataclasses import dataclass
 from fractions import Fraction
@@ -767,7 +769,8 @@ class Stats:
         its five side keys after any cache keys and before the sources (DESIGN 4.3 v1.671); a key
         without one gets no such key. A ``"workflow_runs"`` list follows ``"stats"`` only when a
         combination is held (DESIGN 4.8 v1.710), and a ``"results_sha256"`` list, in the order recorded,
-        comes last only when a results file is recorded (DESIGN 4.3 v1.990).
+        comes last only when a results file is recorded (DESIGN 4.3 v1.990). The file is written whole or
+        not at all, by a new file renamed over it (DESIGN 4.3 v1.1000, ``_save_whole``).
         """
         rows = []
         for (task, model_id), (s, t) in self.items():
@@ -805,7 +808,61 @@ class Stats:
                 for (workflow_id, routes), (s, t, c) in sorted(self._workflows.items())]
         if self._results:  # DESIGN 4.3 v1.990: absent without one, so v1.989's bytes
             out["results_sha256"] = list(self._results)
-        Path(path).write_text(json.dumps(out, indent=2) + "\n", encoding="utf-8")
+        _save_whole(path, json.dumps(out, indent=2) + "\n")
+
+
+def _save_whole(path: PathLike, text: str) -> None:
+    """Write ``text`` to the stats file at ``path`` whole or not at all (DESIGN 4.3 v1.1000, row STATS1).
+
+    v1.999's bytes (each line feed as ``os.linesep``, in UTF-8) go to a new file beside the target, a symbolic
+    link followed, ``.<name>.<16 hex digits>.tmp``, which is ``fsync``ed, closed and ``os.replace``d over the
+    target. Any exception before the replace ends closes and removes the new file, and an ``OSError`` is
+    raised again naming only ``path`` as given. A path that exists and is no regular file (a folder, a device,
+    a pipe) is written by v1.999's ``write_text``; an existing regular file is first opened for writing,
+    nothing written, so one the user may not write is refused as at v1.999 and never replaced.
+    """
+    given = os.fspath(path)
+    try:
+        held = os.stat(given)  # follows a link, as v1.999's open did
+    except FileNotFoundError:
+        held = None  # a missing path, or a dangling link: a new file
+    if held is not None and not _stat.S_ISREG(held.st_mode):  # none of them can be replaced whole
+        Path(given).write_text(text, encoding="utf-8")
+        return
+    if held is not None:
+        os.close(os.open(given, os.O_WRONLY))  # v1.999's PermissionError for a file the user may not write
+    data = text.replace("\n", os.linesep).encode("utf-8")
+    target = os.path.realpath(given)
+    folder, name = os.path.split(target)
+    new = os.path.join(folder, f".{name}.{os.urandom(8).hex()}.tmp")
+    fd = made = None
+    try:
+        fd = os.open(new, os.O_WRONLY | os.O_CREAT | os.O_EXCL | getattr(os, "O_BINARY", 0), 0o666)
+        made = new
+        if held is not None:
+            os.chmod(new, _stat.S_IMODE(held.st_mode))
+        view = memoryview(data)
+        while view:
+            view = view[os.write(fd, view):]
+        os.fsync(fd)
+        fd, closing = None, fd
+        os.close(closing)
+        os.replace(new, target)
+        made = None
+    except BaseException as exc:
+        if fd is not None:
+            try:
+                os.close(fd)
+            except OSError:
+                pass
+        if made is not None:
+            try:
+                os.unlink(made)
+            except OSError:
+                pass
+        if isinstance(exc, OSError) and exc.errno is not None:
+            raise OSError(exc.errno, exc.strerror, given) from exc
+        raise
 
 
 def _add_run_line(stats: Stats, row: dict, workflows: Optional[Mapping]) -> None:
