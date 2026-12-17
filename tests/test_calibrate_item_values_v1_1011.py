@@ -226,7 +226,10 @@ def test_a_task_or_model_that_is_an_array_or_object_stops_calibrate_before_any_k
     row = dict({"task": "t", "model": "v/a", "item": "i0", "correct": True}, **bad)
     results.write_text(text([row]), encoding="utf-8")
     code, out, err = calibrate(results, stats)
-    assert (code, out) == (2, "") and err.startswith("error: unhashable type: ") and not stats.exists()
+    assert (code, out) == (2, "") and err.startswith("error: ") and err.count("\n") == 1 and not stats.exists()
+    # the words are Python's: 3.10 to 3.13 give "unhashable type: 'dict'", 3.14 "cannot use 'tuple' as a set element
+    # (unhashable type: 'list')", so only the shared part is pinned
+    assert "unhashable type: " in err
 
 
 # --- the key ----------------------------------------------------------------------------------------------------
