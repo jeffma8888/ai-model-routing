@@ -26,8 +26,8 @@ from .priors import Priors
 from .promotion import _combination, pair_outcomes, pair_workflow_outcomes, paired_promotion
 from .registry import Registry
 from .router import BATCH, FLAVORS, NoModelClearsBar, Policy, Router
-from .stats import (Stats, _link_end, _planned_successes, calibrate_from_results, consensus_labels,
-                    item_outcomes, items_needed, wilson_lower_bound, workflow_candidates)
+from .stats import (Stats, _link_end, _planned_successes, calibrate_from_results, consensus_labels, item_outcomes,
+                    items_needed, wilson_lower_bound, workflow_candidates)
 from .tasks import _json_value, is_slice_name, load_tasks, load_workflows
 
 EXIT_OK = 0
