@@ -6,7 +6,9 @@ At v1.1002 `_on_sigterm` raised `_Stopped` at once, so a SIGTERM just after `os.
 run with the lock file left, and every later run into the stats file was refused. From v1.1003 a SIGTERM while
 `_stats_lock` runs and its result is stored is held by `_TermHeld` and raised once the lock is stored, and the run's
 `except _Stopped` removes the lock again. The test of a lock another run holds passes at v1.1002 too; the others fail
-there. Committed ahead of the code (v1.1003 red commit).
+there. Committed ahead of the code (v1.1003 red commit). From row CAL6c (review iter-956 should-fix 1, test only), a
+lock file another run makes between the run's two removals, in a new inode or in the same one with other text, is
+left as it is by the second, and the stats file is loaded to check both runs' trials (nit 1).
 """
 
 import contextlib
@@ -22,6 +24,7 @@ import pytest
 
 import model_routing.cli as cli
 from model_routing.cli import main
+from model_routing.stats import Stats
 
 ROOT = Path(__file__).resolve().parents[1]
 DESIGN = ROOT / "DESIGN.md"
@@ -62,10 +65,11 @@ def files(folder):
     return found
 
 
-def child(script, source, stats):
-    """``calibrate`` in a child process that runs ``script``'s wrapper, with a bound on its time."""
-    return subprocess.run([sys.executable, "-c", script, "calibrate", "--results", str(source), "--stats", str(stats)],
-                          cwd=str(ROOT), capture_output=True, timeout=60)
+def child(script, source, stats, *head):
+    """``calibrate`` in a child process that runs ``script``'s wrapper, ``head`` before the command, with a bound on
+    its time."""
+    return subprocess.run([sys.executable, "-c", script, *head, "calibrate", "--results", str(source), "--stats",
+                           str(stats)], cwd=str(ROOT), capture_output=True, timeout=60)
 
 
 @pytest.fixture
@@ -136,6 +140,41 @@ cli._gone_holder = reading
 sys.exit(cli.main(sys.argv[1:]))
 """
 
+OTHER = b"4242 " + b"cd" * 8 + b" -\n"   # another run's lock text
+
+AGAIN = """
+import os, signal, sys
+import model_routing.cli as cli
+how = sys.argv.pop(1)
+real = cli._drop_lock
+other = b"4242 " + b"cd" * 8 + b" -\\n"
+calls = []
+def dropping(lock, made, text):
+    calls.append(lock)
+    os.write(2, b"drop %d\\n" % len(calls))
+    if len(calls) > 1:
+        return real(lock, made, text)
+    if how == "new inode":
+        old = os.open(lock, os.O_RDONLY)   # holds the run's inode, so the lock made again gets another one
+        real(lock, made, text)
+        fd = os.open(lock, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o666)   # as _stats_lock makes a lock
+        os.write(fd, other)
+        os.close(fd)
+        os.close(old)
+    else:
+        os.link(lock, lock + ".held")   # holds the run's inode under another name
+        real(lock, made, text)
+        with open(lock + ".held", "r+b") as handle:   # other text in that inode
+            handle.write(other)
+            handle.truncate()
+        os.rename(lock + ".held", lock)
+    now = os.lstat(lock)
+    os.write(2, b"same inode\\n" if (now.st_dev, now.st_ino) == made else b"new inode\\n")
+    signal.raise_signal(signal.SIGTERM)   # review iter-956 should-fix 1: after the first removal, before it returns
+cli._drop_lock = dropping
+sys.exit(cli.main(sys.argv[1:]))
+"""
+
 
 @POSIX
 @pytest.mark.parametrize("script", [AT_OPEN, AT_RETURN], ids=["just after os.open", "just after _stats_lock returns"])
@@ -154,14 +193,32 @@ def test_a_sigterm_while_the_lock_is_made_and_handed_over_ends_the_run_with_no_l
 def test_a_sigterm_while_the_lock_is_removed_ends_the_run_with_no_lock(tmp_path, script):
     stats = tmp_path / "stats.json"
     assert calibrate(results(tmp_path / "b.jsonl", "vendor/beta"), stats)[0] == 0
-    saved = stats.read_bytes()
     source = results(tmp_path / "a.jsonl", "vendor/alpha")
     got = child(script, source, stats)
     assert (got.returncode, got.stderr) == (-signal.SIGTERM, b"")
     assert sorted(os.listdir(tmp_path)) == ["a.jsonl", "b.jsonl", "stats.json"]   # no lock file and no new file
-    assert stats.read_bytes() != saved and b"vendor/alpha" in stats.read_bytes()   # the body saved before the stop
+    merged = Stats.load(stats)   # review iter-956 nit 1: the body saved both runs' trials before the stop
+    assert merged.get("t", "vendor/alpha") == (36, 40) and merged.get("t", "vendor/beta") == (36, 40)
+    assert len(merged.results_sha256()) == 2
     code, out, err = calibrate(results(tmp_path / "c.jsonl", "vendor/gamma"), stats)
     assert (code, err) == (0, "")   # a later run into the stats file is not refused
+
+
+@POSIX
+@pytest.mark.parametrize("how", ["new inode", "same inode"])
+def test_a_lock_another_run_makes_between_the_two_removals_is_left_by_the_second(tmp_path, how):
+    # review iter-956 should-fix 1: the first _drop_lock removes the run's lock, another run's is made at once, in
+    # a new inode or in the run's freed one (as ext4 may give it) with other text, and a SIGTERM before that call
+    # returns makes except _Stopped call _drop_lock again, which must leave the other run's lock
+    stats, lock = tmp_path / "stats.json", tmp_path / "stats.json.lock"
+    assert calibrate(results(tmp_path / "b.jsonl", "vendor/beta"), stats)[0] == 0
+    got = child(AGAIN, results(tmp_path / "a.jsonl", "vendor/alpha"), stats, how)
+    assert (got.returncode, got.stderr) == (-signal.SIGTERM, f"drop 1\n{how}\ndrop 2\n".encode("ascii"))
+    assert sorted(os.listdir(tmp_path)) == ["a.jsonl", "b.jsonl", "stats.json", "stats.json.lock"]
+    assert lock.read_bytes() == OTHER   # the other run's lock, byte for byte
+    merged = Stats.load(stats)   # the body saved both runs' trials before the stop
+    assert merged.get("t", "vendor/alpha") == (36, 40) and merged.get("t", "vendor/beta") == (36, 40)
+    assert len(merged.results_sha256()) == 2
 
 
 @POSIX
