@@ -179,7 +179,9 @@ def test_outcomes_from_a_results_file_and_its_gzip_twin_are_two_datasets_to_prom
     plain = tmp_path / "results0.jsonl"
     gz = packed(tmp_path / "results0.jsonl.gz", plain.read_bytes())
     outcomes = tmp_path / "outcomes.jsonl"
-    assert run(["calibrate", "--results", str(gz), "--stats", str(tmp_path / "stats.json"),
+    # from v1.1006 (row CAL8) into a stats file of its own: the twin's rows are merged into stats.json already,
+    # and v1.1006 refuses a results file holding a merged row
+    assert run(["calibrate", "--results", str(gz), "--stats", str(tmp_path / "stats-gz.json"),
                 "--outcomes", str(outcomes)])[0] == 0
     assert {rec["dataset_sha256"] for rec in load_records(outcomes)} == {sha(plain), sha(gz)}
     argv = ["promote", "--task", "t", "--challenger", STRONG, "--margin", "0.02"]

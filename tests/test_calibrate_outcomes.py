@@ -49,8 +49,14 @@ def write_jsonl(path, rows):
 
 
 def recorded(pin, results):
-    """v1.990 (row CAL1): ``pin``, a stats file's text, with the results file's sha256 recorded as its last key."""
+    """v1.990 (row CAL1): ``pin``, a stats file's text, with the results file's sha256 recorded as its last key;
+    from v1.1006 (row CAL8) after the sorted key of each row with an item (4.3 v1.1006)."""
     raw = json.loads(pin)
+    rows = [json.loads(line) for line in Path(results).read_text(encoding="utf-8").splitlines() if line.strip()]
+    keys = sorted(hashlib.sha256(json.dumps([row["task"], row["model"], row["item"], row.get("rerun", 0)])
+                                 .encode("ascii")).hexdigest()[:16] for row in rows if row.get("item"))
+    if keys:
+        raw["results_items"] = keys
     raw["results_sha256"] = [hashlib.sha256(Path(results).read_bytes()).hexdigest()]
     return json.dumps(raw, indent=2) + "\n"
 

@@ -4,6 +4,7 @@ token totals, cache totals, a pair's side tokens, trial times, label sources and
 from __future__ import annotations
 
 import errno
+import hashlib
 import json
 import os
 import re
@@ -32,6 +33,7 @@ _OUTCOME_KEYS = ("task", "model", "item")  # DESIGN 4.3 v1.602, as the outcome m
 _GRADE_NAMES = ("task", "item", "judge")  # DESIGN 4.3 v1.660
 _GRADE_TYPES = (str, bool, int)  # exact types: a float, null or a subclass is no grade
 _SHA256_HEX = re.compile(r"[0-9a-f]{64}")  # DESIGN 4.3 v1.990: a results file's sha256, as hexdigest() gives it
+_ITEM_KEY_HEX = re.compile(r"[0-9a-f]{16}")  # DESIGN 4.3 v1.1006: a merged item row's key
 _HEX = frozenset("0123456789abcdef")
 _RUN_LINE_KEYS = ("workflow", "routes", "correct", "cost_usd")  # DESIGN 4.8 v1.710, a run line's keys
 _RUN_LINE_ITEM = "item"  # DESIGN 4.8 v1.743: the one key a run line may carry beside them
@@ -358,7 +360,7 @@ class Stats:
     totals over its side trials (DESIGN 4.3 v1.671). Apart from every key, it holds each
     combination of a workflow's step routes with its whole runs' successes, trials and summed
     cost (DESIGN 4.8 v1.710), and the sha256 of each results file ``calibrate`` merged into it
-    (DESIGN 4.3 v1.990).
+    (DESIGN 4.3 v1.990) with the key of each item row it merged (DESIGN 4.3 v1.1006).
     """
 
     def __init__(self) -> None:
@@ -374,6 +376,7 @@ class Stats:
         # DESIGN 4.8 v1.710: (workflow id, (step, route) pairs) -> (successes, trials, summed cost)
         self._workflows: Dict[Tuple[str, Tuple[Tuple[str, str], ...]], Tuple[int, int, float]] = {}
         self._results: List[str] = []  # DESIGN 4.3 v1.990: each merged results file's sha256, in order
+        self._items: set = set()  # DESIGN 4.3 v1.1006: each merged item row's key
 
     def results_sha256(self) -> Tuple[str, ...]:
         """The sha256 of each results file recorded as merged into these stats, in the order recorded
@@ -389,6 +392,23 @@ class Stats:
         if sha256 in self._results:
             raise ValueError(f"results sha256 {sha256} is recorded already")
         self._results.append(sha256)
+
+    def results_items(self) -> Tuple[str, ...]:
+        """The key of each item row recorded as merged into these stats, sorted (DESIGN 4.3 v1.1006); ``()``
+        when none is."""
+        return tuple(sorted(self._items))
+
+    def record_items(self, keys: Iterable[str]) -> None:
+        """Record each key of ``keys`` as an item row merged into these stats (DESIGN 4.3 v1.1006): 16
+        lowercase hex digits, not recorded yet and not given twice, else ``ValueError`` and none is recorded."""
+        given = set()
+        for key in keys:
+            if type(key) is not str or _ITEM_KEY_HEX.fullmatch(key) is None:
+                raise ValueError(f"a results item key is 16 lowercase hex digits, got {key!r}")
+            if key in self._items or key in given:
+                raise ValueError(f"results item key {key} is recorded already")
+            given.add(key)
+        self._items.update(given)
 
     def get(self, task: str, model_id: str) -> Tuple[int, int]:
         """Return ``(successes, trials)``, or ``(0, 0)`` when nothing is recorded."""
@@ -608,6 +628,10 @@ class Stats:
         if both:
             raise ValueError(f"results sha256 {both[0]} is recorded in both stats, so merging them would "
                              "count its file's trials twice")
+        twice = sorted(self._items & other._items)  # DESIGN 4.3 v1.1006
+        if twice:
+            raise ValueError(f"results item key {twice[0]} is recorded in both stats, so merging them would "
+                             "count its row twice")
         merged = Stats()
         for source in (self, other):
             for key, (s, t) in source._counts.items():
@@ -634,6 +658,7 @@ class Stats:
             for (workflow_id, routes), (s, t, c) in source._workflows.items():  # DESIGN 4.8 v1.710
                 merged.add_workflow_runs(workflow_id, routes, s, t, c)
         merged._results = self._results + other._results  # DESIGN 4.3 v1.990
+        merged._items = self._items | other._items  # DESIGN 4.3 v1.1006
         return merged
 
     def items(self):
@@ -657,7 +682,8 @@ class Stats:
         and a pair's ``root_input_tokens``, ``root_output_tokens``, ``leaf_input_tokens``,
         ``leaf_output_tokens`` and ``side_trials``, all five integers or none (DESIGN 4.3 v1.671).
         The object may also hold ``"results_sha256"``, a list of distinct sha256 hex digests, each a
-        results file recorded as merged (DESIGN 4.3 v1.990).
+        results file recorded as merged (DESIGN 4.3 v1.990), and ``"results_items"``, a list of distinct
+        16-hex-digit keys, each an item row recorded as merged (DESIGN 4.3 v1.1006).
         """
         raw = _json_value(path)
         if not isinstance(raw, dict) or not isinstance(raw.get("stats"), list):
@@ -758,6 +784,14 @@ class Stats:
                     stats.record_results(digest)
                 except ValueError as exc:
                     raise ValueError(f"{path}: {exc}") from None
+        if "results_items" in raw:  # DESIGN 4.3 v1.1006
+            keys = raw["results_items"]
+            if not isinstance(keys, list):
+                raise ValueError(f"{path}: 'results_items' must be a list, got {keys!r}")
+            try:
+                stats.record_items(keys)
+            except ValueError as exc:
+                raise ValueError(f"{path}: {exc}") from None
         return stats
 
     def save(self, path: PathLike) -> None:
@@ -770,7 +804,8 @@ class Stats:
         its five side keys after any cache keys and before the sources (DESIGN 4.3 v1.671); a key
         without one gets no such key. A ``"workflow_runs"`` list follows ``"stats"`` only when a
         combination is held (DESIGN 4.8 v1.710), and a ``"results_sha256"`` list, in the order recorded,
-        comes last only when a results file is recorded (DESIGN 4.3 v1.990). The file is written whole or
+        comes last only when a results file is recorded (DESIGN 4.3 v1.990), after a sorted ``"results_items"``
+        list written only when an item row is recorded (DESIGN 4.3 v1.1006). The file is written whole or
         not at all, by a new file renamed over it (DESIGN 4.3 v1.1000, ``_save_whole``).
         """
         rows = []
@@ -807,6 +842,8 @@ class Stats:
                 {"workflow": workflow_id, "routes": [{"step": step, "route": route} for step, route in routes],
                  "successes": s, "trials": t, "cost_usd": c}
                 for (workflow_id, routes), (s, t, c) in sorted(self._workflows.items())]
+        if self._items:  # DESIGN 4.3 v1.1006: absent without one, so v1.1005's bytes
+            out["results_items"] = sorted(self._items)
         if self._results:  # DESIGN 4.3 v1.990: absent without one, so v1.989's bytes
             out["results_sha256"] = list(self._results)
         _save_whole(path, json.dumps(out, indent=2) + "\n")
@@ -926,6 +963,19 @@ def _add_run_line(stats: Stats, row: dict, workflows: Optional[Mapping]) -> None
         stats.add_workflow_runs(workflow.id, pairs, 1 if row["correct"] else 0, 1, row["cost_usd"])
     except ValueError as exc:  # review iter-573 should-fix 2: a summed cost past the largest float
         raise ValueError(f"{exc}: {row!r}") from None
+
+
+def _item_key(row) -> Optional[str]:
+    """The key ``calibrate`` records for a result row it merged (DESIGN 4.3 v1.1006): for a row with no
+    ``workflow`` whose ``item`` is a non-empty string, the first 16 hex digits of the sha256 of
+    ``json.dumps([str(task), str(model), item, rerun])`` in ASCII, ``rerun`` 0 when the row has none; else None."""
+    if not isinstance(row, dict) or "workflow" in row:
+        return None
+    item = row.get("item")
+    if not isinstance(item, str) or not item:
+        return None
+    text = json.dumps([str(row["task"]), str(row["model"]), item, row.get("rerun", 0)])
+    return hashlib.sha256(text.encode("ascii")).hexdigest()[:16]
 
 
 def calibrate_from_results(rows: Iterable[dict], *, workflows: Optional[Mapping[str, Workflow]] = None) -> Stats:

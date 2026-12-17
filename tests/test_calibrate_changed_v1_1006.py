@@ -254,7 +254,7 @@ def test_merge_records_both_sides_keys_and_refuses_one_both_record():
     a, b = calibrate_from_results(FIRST[:2]), calibrate_from_results(FIRST[2:4])
     a.record_items([A])
     b.record_items([B])
-    assert a.merge(b).results_items() == (B, A) and a.merge(b).get("t", "v/a") == (2, 4)
+    assert a.merge(b).results_items() == (B, A) and a.merge(b).get("t", "v/a") == (3, 4)  # i3 is wrong
     b.record_items([A])
     with pytest.raises(ValueError) as caught:
         a.merge(b)

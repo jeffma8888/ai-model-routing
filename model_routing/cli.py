@@ -28,7 +28,8 @@ from .priors import Priors
 from .promotion import _combination, pair_outcomes, pair_workflow_outcomes, paired_promotion
 from .registry import Registry
 from .router import BATCH, FLAVORS, NoModelClearsBar, Policy, Router
-from .stats import (Stats, _link_end, _planned_successes, calibrate_from_results, consensus_labels, item_outcomes,
+from .stats import (Stats, _item_key, _link_end, _planned_successes, calibrate_from_results, consensus_labels,
+                    item_outcomes,
                     items_needed, wilson_lower_bound, workflow_candidates)
 from .tasks import _json_value, is_slice_name, load_tasks, load_workflows
 
@@ -1012,8 +1013,10 @@ def _cmd_calibrate(args) -> int:
         except ValueError as exc:
             raise _BadInput(f"{args.results} from line {lines + 1}, after lines 1 to {lines} merged already "
                             f"(results sha256 {held}): {exc}") from None
+    keys = _new_item_keys(rows if prefix is None else rows[prefix[2]:], existing, args)   # DESIGN 10 v1.1006
     merged = existing.merge(new)
     merged.record_results(digest)
+    merged.record_items(keys)
     merged.save(stats_path)
     table = [[task, model_id, s, t, f"{wilson_lower_bound(s, t):.4f}"]
              for (task, model_id), (s, t) in merged.items()]
@@ -1029,6 +1032,22 @@ def _cmd_calibrate(args) -> int:
         _append_outcomes(outcomes_path, records)
         print(f"appended {len(records)} outcomes to {outcomes_path}, dataset_sha256 {digest}")
     return EXIT_OK
+
+
+def _new_item_keys(rows, existing: Stats, args) -> List[str]:
+    """The 4.3 v1.1006 key of each row of ``rows``, the rows ``calibrate`` merges, that has one, each once in
+    the rows' order; when ``existing`` records any of them, raise DESIGN 10 v1.1006's line naming how many of
+    the rows it records and the first of them, so nothing is written (row CAL8)."""
+    keyed = [(key, row) for row in rows for key in (_item_key(row),) if key is not None]
+    recorded = set(existing.results_items())
+    again = [row for key, row in keyed if key in recorded]
+    if again:
+        first = again[0]
+        raise _BadInput(f"{args.results} repeats rows merged into {args.stats} already ({len(again)}, the first "
+                        f"task {first['task']!r}, model {first['model']!r}, item {first['item']!r}, rerun "
+                        f"{first.get('rerun', 0)}), so calibrating it would count them twice; to change a merged "
+                        "row, calibrate every results file into a new stats file")
+    return list(dict.fromkeys(key for key, _ in keyed))
 
 
 def _merged_prefix(path: Path, digest: str, held) -> Optional[Tuple[int, int, int, str]]:

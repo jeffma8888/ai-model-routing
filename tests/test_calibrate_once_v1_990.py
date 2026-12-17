@@ -70,7 +70,8 @@ def test_a_second_run_exits_2_and_changes_neither_file(demo, tmp_path):
     assert code == 0 and err == ""
     assert f"{TASK}  demo/atlas-max  36         40      0.7695\n" in out
     saved = json.loads(stats.read_text(encoding="utf-8"))
-    assert list(saved) == ["stats", "results_sha256"] and saved["results_sha256"] == [digest(results)]
+    # from v1.1006 (row CAL8) the demo rows' item keys come before the digest (4.3 v1.1006)
+    assert list(saved) == ["stats", "results_items", "results_sha256"] and saved["results_sha256"] == [digest(results)]
     before = stats.read_bytes(), outcomes.read_bytes()
     code, out, err = run(args)
     assert (code, out, err) == (2, "", refusal(results, stats))
