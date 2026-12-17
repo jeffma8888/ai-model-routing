@@ -1,0 +1,212 @@
+"""DESIGN 10 v1.1015 (row CAL9, SCOUT iter 970): `calibrate --outcomes FILE` appends FILE's records before it saves
+the stats file, so a run killed between the two leaves nothing that refuses the same command run again.
+
+To v1.1014 the run saved the stats file and then appended FILE, so a run killed at the append left a stats file that
+records the results file's digest and a FILE without its records, and every rerun was refused by v1.990's line. From
+v1.1015 a run killed before its append is done leaves the stats file as it was, and the rerun merges and appends; one
+killed after its append and before its save leaves the records in FILE, which the rerun appends again, and `promote`
+reads each repeated record once. Committed ahead of the code (v1.1015 red commit).
+"""
+
+import ast
+import contextlib
+import hashlib
+import io
+import json
+import os
+import re
+import subprocess
+import sys
+from pathlib import Path
+
+import pytest
+
+import model_routing.cli as cli
+from model_routing.cli import main
+from model_routing.stats import Stats
+
+ROOT = Path(__file__).resolve().parents[1]
+DESIGN = ROOT / "DESIGN.md"
+CHANGELOG = ROOT / "CHANGELOG.md"
+README = ROOT / "README.md"
+NO_DASH = ("\u2013", "\u2014")
+POSIX = pytest.mark.skipif(os.name != "posix", reason="POSIX os.kill(pid, 0), which --take-stale-lock's check asks")
+CALIBRATE = ["calibrate", "--results", "demo-run/outcomes.jsonl", "--stats", "demo-run/paired-stats.json",
+             "--outcomes", "demo-run/paired.jsonl"]
+PROMOTE = ["promote", "--task", "demo_faithfulness_judge", "--challenger", "demo/atlas-max", "--margin", "0.02",
+           "--outcomes", "demo-run/paired.jsonl", "--registry", "demo-run/models.json", "--tasks", "demo-run/tasks.json",
+           "--stats", "demo-run/paired-stats.json"]
+# the bytes v1.1014 (HEAD 00620f9) writes for the README's calibrate run, read at iter 971 before the change
+STATS_SHA = "421256c7cf2d4df03a6fcc1b8384e5901c0da200f6ea30176550154a61bbeec0"
+FILE_SHA = "677883df93fea47d5254e7cc8530dbb1ff215116bb317b61ecd4edc81be36b48"
+PROMOTE_SHA = "8e7d24a96af671ca95600c7b6e227066822e2dedc0fa853bd990f61f56ab3c8d"
+DIGEST = "5490bfdc336c30558f21dfd2e047fc5af923399ed9239f33ac10b9105c6918ec"
+# a child run of `main` with one function replaced by an exit that runs no handler, as SIGKILL ends a process
+CHILD = """import os, sys
+import model_routing.cli as cli
+import model_routing.stats as stats
+def die(*args, **kwargs):
+    os._exit(137)
+if sys.argv[1] == "append":
+    cli._append_outcomes = die
+else:
+    stats.Stats.save = die
+sys.exit(cli.main(sys.argv[2:]))
+"""
+WARNING = re.compile(r"warning: took over demo-run/paired-stats\.json\.lock, left by process \d+ of this host, which "
+                     r"is no longer running\n")
+
+
+def run(args):
+    out, err = io.StringIO(), io.StringIO()
+    with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
+        code = main(args)
+    return code, out.getvalue(), err.getvalue()
+
+
+def transcript(command):
+    """The stdout README.md gives for ``$ model-routing <command>``, from its text block."""
+    text = README.read_text(encoding="utf-8")
+    start = text.index("```text\n$ model-routing " + " ".join(command) + "\n")
+    block = text[start:text.index("\n```", start)]
+    return "\n".join(block.split("\n")[2:]) + "\n"
+
+
+def sha(path):
+    return hashlib.sha256(Path(path).read_bytes()).hexdigest()
+
+
+def demo(folder, monkeypatch):
+    monkeypatch.chdir(folder)
+    assert run(["demo", "--out", "demo-run"])[0] == 0
+    return folder / "demo-run"
+
+
+def killed(folder, where, args):
+    return subprocess.run([sys.executable, "-c", CHILD, where, *args], cwd=folder, capture_output=True, text=True)
+
+
+def rerun(folder, args):
+    return subprocess.run([sys.executable, "-c", "import sys; import model_routing.cli as c; sys.exit(c.main(sys.argv[1:]))",
+                           *args], cwd=folder, capture_output=True, text=True)
+
+
+def test_a_run_not_ended_writes_the_bytes_it_wrote_at_v1_1014(tmp_path, monkeypatch):
+    run_dir = demo(tmp_path, monkeypatch)
+    code, out, err = run(CALIBRATE)
+    assert (code, err) == (0, "") and out == transcript(CALIBRATE)
+    assert sha(run_dir / "paired-stats.json") == STATS_SHA and sha(run_dir / "paired.jsonl") == FILE_SHA
+    assert not (run_dir / "paired-stats.json.lock").exists()
+    code, out, err = run(PROMOTE)
+    assert (code, err) == (0, "") and out == transcript(PROMOTE)
+    assert hashlib.sha256(out.encode("utf-8")).hexdigest() == PROMOTE_SHA
+
+
+@POSIX
+def test_a_run_killed_at_the_append_leaves_the_stats_file_unwritten_and_the_rerun_merges_and_appends(tmp_path,
+                                                                                                   monkeypatch):
+    run_dir = demo(tmp_path, monkeypatch)
+    child = killed(tmp_path, "append", CALIBRATE)
+    assert (child.returncode, child.stdout, child.stderr) == (137, "", "")
+    assert not (run_dir / "paired-stats.json").exists()   # v1.1014 saved it here, 1,200 trials and the digest
+    assert not (run_dir / "paired.jsonl").exists()
+    assert (run_dir / "paired-stats.json.lock").is_file()   # SIGKILL leaves LOCK (v1.1001)
+    again = rerun(tmp_path, CALIBRATE + ["--take-stale-lock"])
+    assert again.returncode == 0, again.stderr   # v1.1014: exit 2 with v1.990's merged-already line
+    assert WARNING.fullmatch(again.stderr) and again.stdout == transcript(CALIBRATE)
+    assert sha(run_dir / "paired-stats.json") == STATS_SHA and sha(run_dir / "paired.jsonl") == FILE_SHA
+    assert not (run_dir / "paired-stats.json.lock").exists()
+
+
+@POSIX
+def test_a_run_killed_at_the_append_into_a_stats_file_keeps_its_bytes(tmp_path, monkeypatch):
+    run_dir = demo(tmp_path, monkeypatch)
+    lines = (run_dir / "outcomes.jsonl").read_bytes().splitlines(keepends=True)
+    (run_dir / "first.jsonl").write_bytes(b"".join(lines[:600]))
+    (run_dir / "second.jsonl").write_bytes(b"".join(lines[600:]))
+    args = ["calibrate", "--results", "demo-run/second.jsonl", "--stats", "demo-run/paired-stats.json",
+            "--outcomes", "demo-run/paired.jsonl"]
+    assert run(["calibrate", "--results", "demo-run/first.jsonl", "--stats", "demo-run/paired-stats.json"])[0] == 0
+    before = (run_dir / "paired-stats.json").read_bytes()
+    child = killed(tmp_path, "append", args)
+    assert child.returncode == 137 and (run_dir / "paired-stats.json").read_bytes() == before
+    assert not (run_dir / "paired.jsonl").exists()
+    again = rerun(tmp_path, args + ["--take-stale-lock"])
+    assert again.returncode == 0 and WARNING.fullmatch(again.stderr), again.stderr
+    second = sha(run_dir / "second.jsonl")
+    assert set(Stats.load(run_dir / "paired-stats.json").results_sha256()) == {sha(run_dir / "first.jsonl"), second}
+    records = [json.loads(x) for x in (run_dir / "paired.jsonl").read_text(encoding="utf-8").splitlines()]
+    assert len(records) == 600 and {r["dataset_sha256"] for r in records} == {second}
+
+
+@POSIX
+def test_a_run_killed_at_the_save_after_the_append_leaves_the_records_and_the_rerun_appends_them_again(tmp_path,
+                                                                                                    monkeypatch):
+    run_dir = demo(tmp_path, monkeypatch)
+    child = killed(tmp_path, "save", CALIBRATE)
+    assert (child.returncode, child.stdout, child.stderr) == (137, "", "")
+    assert not (run_dir / "paired-stats.json").exists()
+    assert sha(run_dir / "paired.jsonl") == FILE_SHA   # v1.1014: no FILE, its append came after the save
+    once = (run_dir / "paired.jsonl").read_bytes()
+    again = rerun(tmp_path, CALIBRATE + ["--take-stale-lock"])
+    assert again.returncode == 0 and WARNING.fullmatch(again.stderr), again.stderr
+    assert again.stdout == transcript(CALIBRATE)
+    assert sha(run_dir / "paired-stats.json") == STATS_SHA
+    assert (run_dir / "paired.jsonl").read_bytes() == once + once   # 2,400 lines, each record twice
+    assert set(Stats.load(run_dir / "paired-stats.json").results_sha256()) == {DIGEST}
+    code, out, err = run(PROMOTE)   # pair_outcomes reads an agreeing repeat once (4.7, 10 v1.603)
+    assert (code, err) == (0, "") and out == transcript(PROMOTE)
+    assert hashlib.sha256(out.encode("utf-8")).hexdigest() == PROMOTE_SHA
+
+
+def test_the_append_comes_right_before_the_save():
+    tree = ast.parse(Path(cli.__file__).read_text(encoding="utf-8"))
+    [func] = [n for n in tree.body if isinstance(n, ast.FunctionDef) and n.name == "_cmd_calibrate"]
+    texts = [ast.unparse(n) for n in func.body]
+    [at] = [i for i, x in enumerate(texts) if x == "merged.save(stats_path)"]
+    assert texts[at - 1] == "if records is not None:\n    _append_outcomes(outcomes_path, records)"
+    assert texts[at - 2] == "merged.record_items(keys)"
+    calls = [n for n in ast.walk(func) if isinstance(n, ast.Call) and isinstance(n.func, ast.Name)
+             and n.func.id == "_append_outcomes"]
+    assert len(calls) == 1
+    assert texts[-2] == ("if records is not None:\n    print(f'appended {len(records)} outcomes to {outcomes_path}, "
+                         "dataset_sha256 {digest}')")
+    source = Path(cli.__file__).read_text(encoding="utf-8")
+    assert "the append comes after the stats file is saved" not in source
+    assert source.count("# v1.996: asked before any write, the append among them (v1.1015)") == 1
+
+
+# --- the spec, CHANGELOG and Status lines -----------------------------------------------------------------------
+
+ITEMS = [
+    "  - v1.1015 append first (row CAL9, SCOUT iter 970; 10 v1.602, v1.990, v1.1008): to v1.1014 `calibrate --outcomes FILE` saved the stats file and then appended FILE's records, so a run ended between the two, by SIGKILL or a power loss say, left a stats file that records RESULTS's digest and a FILE without its records, and every later run of the same command was refused by v1.990's line, so FILE never got them and `promote --outcomes FILE` paired fewer items with exit 0: the README's `calibrate` of the demo's `outcomes.jsonl` into a new stats file, ended at the append, left a stats file of 1,200 trials and one digest, no FILE and LOCK, and the same command with `--take-stale-lock`, as a scheduled job reruns it, took over LOCK and exited 2 with v1.990's line, as every run after it did.",
+    "  - v1.1015 order: the run appends FILE's records after every check and every step that can refuse, right before it saves the stats file, so a run ended before its append is done leaves the stats file as it was, and the same command run again merges RESULTS and appends its records; a run ended after its append and before its save is done leaves FILE holding the records and the stats file as it was, and the run again merges and appends them a second time. stdout keeps v1.1014's lines in their order, the `appended` line still last, after `wrote`; stderr and the exit code are unchanged.",
+    "  - v1.1015 a record twice: `pair_outcomes`, which `promote --outcomes FILE` calls, reads an agreeing repeat of an item once and refuses a conflicting one (4.7; 10 v1.603's `pair_outcomes` counts each repeated item once), and a run again of the same RESULTS writes the same records, so a FILE holding them twice gives `promote` the output of one holding them once: the README's `promote` of `demo/atlas-max` prints the same lines on the README's FILE and on that FILE with its 1,200 records appended again.",
+    "  - v1.1015 limits: a run ended inside its append, by SIGKILL, a power loss or a full volume, leaves the records it has written, the last perhaps cut short with no line end, and the stats file as it was; the run again writes v1.602's line end first and then every record, so FILE holds the cut line between whole records, at which `promote --outcomes FILE` stops with exit 2, as it did at v1.1014 after a run ended there once its save was done. A run whose save fails after its append, an `OSError` of a full volume say, ends with its error and FILE holding the records, which the run again appends a second time. A RESULTS changed before the run again is another file with another digest (v1.990), so FILE then holds the first run's records under their digest beside the new run's under theirs, and `promote` names one with `--dataset-sha256` (10 v1.603).",
+    "  - v1.1015 earlier words: v1.996 limits' `still ends the run at the append after the stats file is saved, as at v1.995`, v1.997 limits' `each after the stats file is saved` and the comment on v1.996's check, `the append comes after the stats file is saved, so ask first`, hold to v1.1014; from v1.1015 such a run ends at the append before the save, the stats file as it was, and the comment says the check comes before any write. v1.1002 SIGTERM's words that a stop after the save leaves what the run has appended still hold, and from v1.1015 a stop after the append and before the save leaves the records too, with the stats file as it was.",
+    "  - v1.1015 not chosen: a record of the pending append in the stats file, finished by the run again, adds a key that every reader of a stats file loads and leaves the append to a later run, whose FILE may be another file; v1.990's line naming a remedy leaves a person to write FILE's records from RESULTS by hand.",
+    "  - v1.1015 unchanged: every check, refusal, line, exit code and byte of a run not ended before it is done, with `--outcomes` the stats file's and FILE's bytes among them, so every README transcript and evidence file; every run without `--outcomes`; v1.990's line, which a run whose stats file records RESULTS's digest still gets, whatever FILE holds; `_append_outcomes` and `model_routing.__all__`.",
+    "  - v1.1015 code: `_cmd_calibrate` (model_routing/cli.py) calls `_append_outcomes(FILE, records)`, when `--outcomes` is given, right before `merged.save(stats_path)` and prints its `appended` line where v1.1014 did; the comment on v1.996's check says the check comes before any write.",
+    "  - v1.1015 tests (tests/test_calibrate_append_first_v1_1015.py): the README's `calibrate` in a child process ended by `os._exit(137)` at `_append_outcomes` leaving no stats file, no FILE and LOCK, and the same command with `--take-stale-lock` then exiting 0 with the takeover warning, the README's stdout and the stats file's and FILE's bytes of a run not ended, pinned by sha256; into a stats file holding another results file, ended at the append, its bytes unchanged and the run again merging; ended at `Stats.save` after the append, FILE holding the records once and no stats file, and the run again exiting 0 with the stats file's bytes the same and FILE the records twice, on which the README's `promote` prints the bytes it prints on FILE once; a run not ended writing those bytes; `_append_outcomes` called before `merged.save` among `_cmd_calibrate`'s statements; and the spec, CHANGELOG and Status lines.",
+]
+LINE = "- v1.1015 (2026-12-17): spec, code and tests (10, row CAL9). `calibrate --outcomes FILE` appends FILE's records before it saves the stats file, not after, so a run killed between the two no longer leaves a stats file recording the results file and a FILE without its records, every rerun refused as merged. The same command run again merges and appends, twice over if the kill came after the append, and `promote` reads a repeated record once. Every README transcript and evidence file is unchanged."
+CLAUSE = "v1.1015, spec, code and tests: `calibrate --outcomes FILE` appends FILE's records before it saves the stats file, so a run killed between the two is merged and appended by the same command run again, where v1.1014 refused every rerun as merged (row CAL9)"
+
+
+def test_the_spec_items_follow_v1_1013_s_and_precede_promote():
+    lines = DESIGN.read_text(encoding="utf-8").split("\n")
+    [at] = [i for i, x in enumerate(lines) if x.startswith("  - v1.1013 tests (tests/test_calibrate_stale_age_tick_v1_1013.py): ")]
+    assert lines[at + 1:at + 1 + len(ITEMS)] == ITEMS
+    assert lines[at + 1 + len(ITEMS)].startswith("- v1.603 `promote --task T --challenger ROUTE ")
+    for item in ITEMS:
+        assert lines.count(item) == 1 and item.isascii() and not any(d in item for d in NO_DASH)
+        assert len(item.encode("utf-8")) <= 6000
+
+
+def test_the_changelog_line_ends_the_file_and_the_status_line_leads_with_v1_1015():
+    changelog = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")
+    assert changelog[-1] == LINE and len(LINE.encode("utf-8")) <= 600 and LINE.isascii()
+    status = DESIGN.read_text(encoding="utf-8").split("\n")[2]
+    assert status.startswith("Status: v1.1015, 2026-12-17 (" + CLAUSE + "; v1.1014, spec and tests: ")
+    assert status.count("; v1.") == 4 and status.endswith("(row CAL8a); earlier versions are in CHANGELOG.md)")
+    assert "; v1.1010, " not in status and "(row CAL7c)" not in status

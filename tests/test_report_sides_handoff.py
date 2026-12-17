@@ -186,9 +186,9 @@ def test_v1_924_s_clause_has_left_the_status_line():
     # named test_the_status_line_holds_v1_924_second until v1.926 (row DEL1ic1), whose clause leads
     # named test_the_status_line_leads_with_v1_924 until v1.925 (row DEL1ib), whose clause leads
     status = DESIGN.read_text(encoding="utf-8").split("\n")[2]
-    assert status.startswith("Status: v1.1014, 2026-12-17 (v1.1014, ")
+    assert status.startswith("Status: v1.1015, 2026-12-17 (v1.1015, ")
     assert "; v1.924, " not in status and "(row DOC97)" not in status  # from v1.929 (row DOC98)
     assert "; v1.923, " not in status and "(row DEL1ia)" not in status  # from v1.928 (row DOC99)
     assert status.count("; v1.") == 4 and status.isascii() and not any(d in status for d in NO_DASH)
     assert "; v1.919, " not in status and "(row DOC91)" not in status  # v1.924's clause pushed v1.919's off
-    assert status.endswith("(row CAL7c); earlier versions are in CHANGELOG.md)")
+    assert status.endswith("(row CAL8a); earlier versions are in CHANGELOG.md)")
