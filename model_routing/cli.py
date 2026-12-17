@@ -766,21 +766,25 @@ def _calibrate_locked(args) -> int:
     ``_cmd_calibrate``, whose body is v1.1000's, reads any file, and ``_drop_lock`` removes it however the body ends,
     an exception or ``KeyboardInterrupt`` included; a run that finds it exits 2 before the body. From v1.1002 (row
     CAL6a) ``_catch_sigterm`` first turns SIGTERM into ``_Stopped`` for the run, so a stopped run removes the lock
-    file too and then ends by SIGTERM, the default handler put back."""
+    file too and then ends by SIGTERM, the default handler put back. From v1.1003 (row CAL6b) a SIGTERM while
+    ``_stats_lock`` runs and its result is stored is held by ``_TermHeld`` until ``lock`` holds it, and ``except
+    _Stopped`` removes the lock file again, so a stop while ``_drop_lock`` runs leaves none either."""
     caught = False
+    lock = None
     try:   # review iter-955 must-fix 1: a SIGTERM just after the handler is set, or while it is put back, ends here
         try:
             caught = _catch_sigterm()
-            lock = _stats_lock(args.stats, args.outcomes)
-            try:
-                return _cmd_calibrate(args)
-            finally:
-                if lock is not None:
-                    _drop_lock(*lock)
+            with _TermHeld(caught):   # review iter-955 should-fix 1: a SIGTERM in here waits until lock is stored
+                lock = _stats_lock(args.stats, args.outcomes)
+            return _cmd_calibrate(args)
         finally:
+            if lock is not None:
+                _drop_lock(*lock)
             if caught:
                 signal.signal(signal.SIGTERM, signal.SIG_DFL)
     except _Stopped:
+        if lock is not None:   # SIGTERM is ignored by now, so this removal runs to its end
+            _drop_lock(*lock)
         signal.signal(signal.SIGTERM, signal.SIG_DFL)
         signal.raise_signal(signal.SIGTERM)
         raise
@@ -791,10 +795,40 @@ class _Stopped(BaseException):
     ``except Exception`` catches it and the run unwinds to ``_calibrate_locked`` as for ``KeyboardInterrupt``."""
 
 
+class _TermHeld:
+    """Hold the SIGTERM ``_on_sigterm`` gets while ``calibrate`` makes its lock file and stores it (DESIGN 10
+    v1.1003, row CAL6b): with ``on`` True, ``__enter__`` sets ``holding``, ``_on_sigterm`` then sets ``came`` and
+    returns, and ``__exit__`` clears ``holding`` and, when ``came`` is set, clears it and raises ``_Stopped``; with
+    ``on`` False it does nothing. ``holding`` and ``came`` are False outside it."""
+
+    holding = False
+    came = False
+
+    def __init__(self, on: bool) -> None:
+        self.on = on
+
+    def __enter__(self) -> None:
+        if self.on:
+            _TermHeld.came = False
+            _TermHeld.holding = True
+
+    def __exit__(self, *exc) -> bool:
+        if self.on:
+            _TermHeld.holding = False
+            if _TermHeld.came:
+                _TermHeld.came = False
+                raise _Stopped()
+        return False
+
+
 def _on_sigterm(signum, frame) -> None:
     """SIGTERM's handler during a ``calibrate`` run (DESIGN 10 v1.1002): ignore a second SIGTERM, so it does not cut
-    the lock file's removal short, and raise ``_Stopped``."""
+    the lock file's removal short, and raise ``_Stopped``; from v1.1003 (row CAL6b), inside ``_TermHeld``, note it in
+    ``came`` and return instead."""
     signal.signal(signal.SIGTERM, signal.SIG_IGN)
+    if _TermHeld.holding:
+        _TermHeld.came = True
+        return
     raise _Stopped()
 
 
