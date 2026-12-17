@@ -307,7 +307,9 @@ def test_item_key_on_each_row_kind():
     seven = _item_key({"task": "t", "model": 7, "item": "i0", "correct": True})  # review iter-961 nit 1
     assert seven == key("i0", model=7) != _item_key({"task": "t", "model": "7", "item": "i0", "correct": True})
     assert _item_key(dict(plain, item="caf\u00e9")) == key("caf\u00e9")
-    for no_key in ({"task": "t", "model": "v/a", "correct": True}, dict(plain, item=""), dict(plain, item=5),
+    # from v1.1011 (row CAL8a) an item that is no string has a key (tests/test_calibrate_item_values_v1_1011.py)
+    assert _item_key(dict(plain, item=5)) == key(5)
+    for no_key in ({"task": "t", "model": "v/a", "correct": True}, dict(plain, item=""),
                    dict(plain, item=None), {"workflow": "w", "routes": [], "item": "i0", "correct": True}):
         assert _item_key(no_key) is None
 
@@ -335,12 +337,14 @@ LINE = "- v1.1006 (2026-12-17): spec, code and tests (4.3, 10, row CAL8). A stat
 CLAUSE = 'v1.1006, spec, code and tests: a stats file records a key per item row `calibrate` merged, and `calibrate` refuses a results file holding a recorded row, exit 2, where v1.1005 merged a file with one label changed in place whole again (row CAL8)'
 
 
-def test_design_4_3_holds_v1_1006_after_v1_1004_and_ends_the_section():
+def test_design_4_3_holds_v1_1006_after_v1_1004():
+    # named test_design_4_3_holds_v1_1006_after_v1_1004_and_ends_the_section until v1.1011 (row CAL8a),
+    # whose items end the section
     text = DESIGN.read_text(encoding="utf-8")
     lines = text[text.index("### 4.3 "):text.index("### 4.4 ")].split("\n")
     [at] = [i for i, x in enumerate(lines) if x.startswith("  - v1.1004 tests (tests/test_stats_save_stop_v1_1004.py): ")]
     assert lines[at + 1:at + 1 + len(ITEMS_43)] == ITEMS_43
-    assert lines[at + 1 + len(ITEMS_43):] == ["", ""]
+    assert lines[at + 1 + len(ITEMS_43)].startswith("- v1.1011 items that are no string (row CAL8a, ")  # from v1.1011
     for x in ITEMS_43:
         assert x.isascii() and not any(d in x for d in NO_DASH) and len(x.encode("utf-8")) <= 6000
         assert text.count(x) == 1
@@ -362,21 +366,23 @@ def test_design_10_holds_v1_1006_after_v1_1005_under_calibrate():
     assert ("`error: " + spec + "`") in check
 
 
-def test_the_changelog_holds_v1_1006_and_its_clause_ends_the_status_line():
+def test_the_changelog_holds_v1_1006_and_its_clause_has_left_the_status_line():
     # named test_the_changelog_ends_with_v1_1006_and_the_status_line_leads_with_it until v1.1007 (row CAL6e),
     # whose line follows it and whose clause leads, and
     # test_the_changelog_holds_v1_1006_and_its_clause_comes_second_in_the_status_line until v1.1010 (row CAL7c),
-    # whose clause pushed v1.1005's off, so v1.1006's is the line's last
+    # whose clause pushed v1.1005's off, so v1.1006's was the line's last, and
+    # test_the_changelog_holds_v1_1006_and_its_clause_ends_the_status_line until v1.1011 (row CAL8a), whose
+    # clause pushed v1.1006's off
     changelog = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")
-    assert changelog[-5] == LINE
-    assert changelog[-6].startswith("- v1.1005 (2026-12-17): ")
+    assert changelog[-6] == LINE
+    assert changelog[-7].startswith("- v1.1005 (2026-12-17): ")
     assert sum(x.startswith("- v1.1006 ") for x in changelog) == 1
     assert LINE.isascii() and not any(d in LINE for d in NO_DASH) and len(LINE.encode("utf-8")) <= 600
     status = DESIGN.read_text(encoding="utf-8").split("\n")[2]
-    assert status.startswith("Status: v1.1010, 2026-12-17 (v1.1010, ")  # the newest version leads (each version moves this pin)
-    assert status.count("(row CAL6e); " + CLAUSE + "; earlier versions are in CHANGELOG.md)") == 1  # from v1.1010
+    assert status.startswith("Status: v1.1011, 2026-12-17 (v1.1011, ")  # the newest version leads (each version moves this pin)
+    assert CLAUSE not in status and "; v1.1006, " not in status and "(row CAL8)" not in status  # from v1.1011 (row CAL8a)
     assert "; v1.1005, " not in status and "(row DOC112)" not in status  # from v1.1010 (row CAL7c)
     assert "; v1.1002, " not in status and "(row CAL6a)" not in status  # from v1.1007 (row CAL6e)
     assert "; v1.1001, " not in status and "(row CAL6)" not in status  # v1.1006's clause pushed v1.1001's off
-    assert status.endswith(" (row CAL8); earlier versions are in CHANGELOG.md)")
+    assert status.endswith(" (row CAL6e); earlier versions are in CHANGELOG.md)")
     assert status.count("; v1.") == 4 and status.isascii() and len(status.encode("utf-8")) <= 6000

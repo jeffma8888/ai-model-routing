@@ -425,7 +425,7 @@ def test_the_changelog_holds_v1_937_and_its_clause_has_left_the_status_line():
     # named test_the_changelog_ends_with_v1_937_and_the_status_line_leads_with_it until v1.938 (row REC2), whose
     # line follows it and whose clause leads
     changelog = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")
-    last = changelog[-74]
+    last = changelog[-75]
     assert last == (
         "- v1.937 (2026-12-13): spec, code and tests (6, 7, 8.3, row REC5, review iter-873 should-fix 2). The "
         "executor refuses a completion whose `input_tokens` or `output_tokens` is no `int` >= 0, or is too large for "
@@ -436,13 +436,13 @@ def test_the_changelog_holds_v1_937_and_its_clause_has_left_the_status_line():
     assert "bytes" not in last and last.isascii() and len(last.encode("utf-8")) <= 600
     assert not any(d in last for d in NO_DASH)
     assert sum(line.startswith("- v1.937 ") for line in changelog) == 1
-    assert changelog[-75].startswith("- v1.936 (2026-12-13): ")
+    assert changelog[-76].startswith("- v1.936 (2026-12-13): ")
     status = DESIGN.read_text(encoding="utf-8").split("\n")[2]
-    assert status.startswith("Status: v1.1010, 2026-12-17 (v1.1010, ")  # from v1.938 (row REC2)
+    assert status.startswith("Status: v1.1011, 2026-12-17 (v1.1011, ")  # from v1.938 (row REC2)
     assert "; v1.937, " not in status and "(row REC5)" not in status  # from v1.942 (row REC12)
     assert "; v1.936, " not in status and "(row REC6)" not in status  # from v1.941 (row REC10)
     assert "; v1.933, " not in status and "(row DOC100)" not in status  # from v1.938 (row REC2)
     # v1.937's clause pushed v1.932's (row DOC102) off; the line's last clause is the one the endswith below names
     assert "; v1.932, " not in status and "(row DOC102)" not in status
-    assert status.endswith(" (row CAL8); earlier versions are in CHANGELOG.md)")
+    assert status.endswith(" (row CAL6e); earlier versions are in CHANGELOG.md)")
     assert status.count("; v1.") == 4 and status.isascii()

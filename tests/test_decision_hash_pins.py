@@ -30,6 +30,9 @@ NO_BOUND = {
     ("test_calibrate_changed_v1_1006.py",
      'return hashlib.sha256(json.dumps([task, model, item, rerun]).encode("ascii")).hexdigest()[:16]'):
         "a result row's task, model, item and rerun, the 4.3 v1.1006 key of the row, which holds no bound",
+    ("test_calibrate_item_values_v1_1011.py",
+     'return hashlib.sha256(json.dumps([task, model, item, rerun], sort_keys=sort).encode("ascii")).hexdigest()[:16]'):
+        "a result row's task, model, item and rerun, the 4.3 v1.1011 key of the row, which holds no bound",
     ("test_calibrate_outcomes.py",
      'keys = sorted(hashlib.sha256(json.dumps([row["task"], row["model"], row["item"], row.get("rerun", 0)])'):
         "each results row's task, model, item and rerun, the 4.3 v1.1006 keys a pinned stats file holds, no bound",
