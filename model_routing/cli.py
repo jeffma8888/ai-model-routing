@@ -8,6 +8,8 @@ import io
 import json
 import os
 import re
+import signal
+import socket
 import stat
 import sys
 import unicodedata
@@ -762,19 +764,101 @@ def _combination_table(stats: Stats) -> str:
 def _calibrate_locked(args) -> int:
     """``calibrate`` under its lock file (DESIGN 10 v1.1001, row CAL6): ``_stats_lock`` makes it before
     ``_cmd_calibrate``, whose body is v1.1000's, reads any file, and ``_drop_lock`` removes it however the body ends,
-    an exception or ``KeyboardInterrupt`` included; a run that finds it exits 2 before the body."""
-    lock = _stats_lock(args.stats, args.outcomes)
+    an exception or ``KeyboardInterrupt`` included; a run that finds it exits 2 before the body. From v1.1002 (row
+    CAL6a) ``_catch_sigterm`` first turns SIGTERM into ``_Stopped`` for the run, so a stopped run removes the lock
+    file too and then ends by SIGTERM, the default handler put back."""
+    caught = _catch_sigterm()
     try:
-        return _cmd_calibrate(args)
+        lock = _stats_lock(args.stats, args.outcomes)
+        try:
+            return _cmd_calibrate(args)
+        finally:
+            if lock is not None:
+                _drop_lock(*lock)
+    except _Stopped:
+        signal.signal(signal.SIGTERM, signal.SIG_DFL)
+        signal.raise_signal(signal.SIGTERM)
+        raise
     finally:
-        if lock is not None:
-            _drop_lock(*lock)
+        if caught:
+            signal.signal(signal.SIGTERM, signal.SIG_DFL)
+
+
+class _Stopped(BaseException):
+    """What ``_on_sigterm`` raises in a ``calibrate`` run (DESIGN 10 v1.1002, row CAL6a): a ``BaseException``, so no
+    ``except Exception`` catches it and the run unwinds to ``_calibrate_locked`` as for ``KeyboardInterrupt``."""
+
+
+def _on_sigterm(signum, frame) -> None:
+    """SIGTERM's handler during a ``calibrate`` run (DESIGN 10 v1.1002): ignore a second SIGTERM, so it does not cut
+    the lock file's removal short, and raise ``_Stopped``."""
+    signal.signal(signal.SIGTERM, signal.SIG_IGN)
+    raise _Stopped()
+
+
+def _catch_sigterm() -> bool:
+    """Set ``_on_sigterm`` as SIGTERM's handler and return True when SIGTERM's handler is ``signal.SIG_DFL`` and this
+    is the main thread; otherwise leave the handler, one the caller set or ``signal.SIG_IGN``, and return False, off
+    the main thread too, where ``signal.signal`` raises ``ValueError`` (DESIGN 10 v1.1002)."""
+    try:
+        if signal.getsignal(signal.SIGTERM) is not signal.SIG_DFL:
+            return False
+        signal.signal(signal.SIGTERM, _on_sigterm)
+    except (OSError, ValueError):
+        return False
+    return True
+
+
+_LOCK_TEXT = re.compile(rb"([1-9][0-9]{0,9}) [0-9a-f]{16} ([!-~]{1,255})\n")
+
+
+def _lock_host() -> str:
+    """This host's name in the lock file's text: ``socket.gethostname()`` when it is 1 to 255 characters, each from
+    ``!`` to ``~``, and not ``-``, else ``-``, an ``OSError`` from the call included (DESIGN 10 v1.1002)."""
+    try:
+        host = socket.gethostname()
+    except OSError:
+        return "-"
+    if isinstance(host, str) and host != "-" and re.fullmatch(r"[!-~]{1,255}", host):
+        return host
+    return "-"
+
+
+def _gone_holder(lock: str) -> Optional[int]:
+    """The process ID in the lock file ``lock`` when, on POSIX, it is a regular file whose first 300 bytes are one
+    whole v1.1002 lock text naming this host, not ``-``, and ``os.kill(pid, 0)`` raises ``ProcessLookupError``; None
+    in every other case, Windows included, where ``os.kill`` stops a process (DESIGN 10 v1.1002, row CAL6a)."""
+    if os.name != "posix":
+        return None
+    try:
+        if not stat.S_ISREG(os.lstat(lock).st_mode):
+            return None
+        fd = os.open(lock, os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0) | getattr(os, "O_NONBLOCK", 0))
+        try:
+            text = os.read(fd, 300)
+        finally:
+            os.close(fd)
+    except (OSError, ValueError):
+        return None
+    found = _LOCK_TEXT.fullmatch(text)
+    host = _lock_host()
+    if found is None or host == "-" or found.group(2) != host.encode("ascii"):
+        return None
+    pid = int(found.group(1))
+    try:
+        os.kill(pid, 0)
+    except ProcessLookupError:
+        return pid
+    except (OSError, OverflowError, ValueError):
+        return None
+    return None
 
 
 def _stats_lock(stats: str, outcomes: Optional[str]) -> Optional[Tuple[str, Tuple[int, int], bytes]]:
     """Make ``calibrate``'s lock file, STATS's name with ``.lock`` after it in STATS's folder, a symbolic link at the
     end of STATS followed by ``_link_end`` as 4.3 v1.1000's save follows it, by ``os.open`` with ``O_CREAT |
-    O_EXCL``, and write this process's ID, a space, 16 hex digits and a line feed into it; return its path,
+    O_EXCL``, and write this process's ID, a space, 16 hex digits, from v1.1002 a space and ``_lock_host()``, and a
+    line feed into it; return its path,
     ``(st_dev, st_ino)`` and those bytes (DESIGN 10 v1.1001, row CAL6). An ``--outcomes`` FILE that names it, resolved
     or by another case of its name, raises v1.1001's outcomes line first, and a name that exists, whatever is there,
     raises v1.1001's held line; any other ``OSError`` or ``ValueError``, a missing folder, one the user may not write
@@ -799,6 +883,10 @@ def _stats_lock(stats: str, outcomes: Optional[str]) -> Optional[Tuple[str, Tupl
     try:
         fd = os.open(lock, os.O_WRONLY | os.O_CREAT | os.O_EXCL | getattr(os, "O_BINARY", 0), 0o666)
     except FileExistsError:
+        gone = _gone_holder(lock)   # v1.1002 (row CAL6a): a lock this host's ended process left is named as such
+        if gone is not None:
+            raise _BadInput(f"{stats} is locked by {lock}, left by process {gone} of this host, which is no longer "
+                            f"running, so nothing was merged or written; remove {lock} and run again") from None
         raise _BadInput(f"{stats} is in use by another calibrate run: {lock} exists, so nothing was read or written; "
                         f"run again once that run ends, or remove {lock} if no calibrate run is in flight, since a "
                         "killed run leaves it") from None
@@ -807,7 +895,7 @@ def _stats_lock(stats: str, outcomes: Optional[str]) -> Optional[Tuple[str, Tupl
     try:
         try:
             made = os.fstat(fd)
-            text = f"{os.getpid()} {os.urandom(8).hex()}\n".encode("ascii")
+            text = f"{os.getpid()} {os.urandom(8).hex()} {_lock_host()}\n".encode("ascii")
             data = text
             while data:
                 data = data[os.write(fd, data):]
