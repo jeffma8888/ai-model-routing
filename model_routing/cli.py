@@ -17,7 +17,7 @@ from collections import Counter
 from dataclasses import asdict
 from datetime import date, datetime, time, timedelta, timezone
 from pathlib import Path
-from typing import List, Optional, Tuple
+from typing import List, Optional, Set, Tuple
 
 from . import DATA_DIR
 from .budget import BudgetExceeded, load_budgets
@@ -850,6 +850,9 @@ def _catch_sigterm() -> bool:
 
 
 _LOCK_TEXT = re.compile(rb"([1-9][0-9]{0,9}) [0-9a-f]{16} ([!-~]{1,255})\n")
+# v1.1007 (row CAL6e): the lock texts calibrate runs of this process hold, from just before each is written into its
+# lock file until _drop_lock returns, so a lock naming this process is told from one an ended process left
+_HELD: Set[bytes] = set()
 
 
 def _lock_host() -> str:
@@ -867,7 +870,9 @@ def _lock_host() -> str:
 def _gone_holder(lock: str) -> Optional[int]:
     """The process ID in the lock file ``lock`` when, on POSIX, it is a regular file whose first 300 bytes are one
     whole v1.1002 lock text naming this host, not ``-``, and ``os.kill(pid, 0)`` raises ``ProcessLookupError``; None
-    in every other case, Windows included, where ``os.kill`` stops a process (DESIGN 10 v1.1002, row CAL6a)."""
+    in every other case, Windows included, where ``os.kill`` stops a process (DESIGN 10 v1.1002, row CAL6a). From
+    v1.1007 (row CAL6e) a text naming this process's own ID gives that ID when no run of this process holds it (not
+    in ``_HELD``) and None when one does, with no ``os.kill`` call, since the caller did not make the file."""
     if os.name != "posix":
         return None
     try:
@@ -885,6 +890,8 @@ def _gone_holder(lock: str) -> Optional[int]:
     if found is None or host == "-" or found.group(2) != host.encode("ascii"):
         return None
     pid = int(found.group(1))
+    if pid == os.getpid():   # v1.1007 (row CAL6e): os.kill would find this very run, so ask _HELD instead
+        return None if text in _HELD else pid
     try:
         os.kill(pid, 0)
     except ProcessLookupError:
@@ -932,20 +939,22 @@ def _stats_lock(stats: str, outcomes: Optional[str]) -> Optional[Tuple[str, Tupl
                         "killed run leaves it") from None
     except (OSError, ValueError):
         return None
+    text = b""
     try:
         try:
             made = os.fstat(fd)
             text = f"{os.getpid()} {os.urandom(8).hex()} {_lock_host()}\n".encode("ascii")
+            _HELD.add(text)   # v1.1007 (row CAL6e): before LOCK holds it, so another thread never reads it stale
             data = text
             while data:
                 data = data[os.write(fd, data):]
         finally:
             os.close(fd)
     except OSError:   # review iter-953 should-fix 1: a failed write or close leaves no lock behind
-        _drop_lock(lock, None, b"")
+        _drop_lock(lock, None, text)   # v1.1007: the text too, out of _HELD
         return None
     except BaseException:   # should-fix 3: an interrupt while it is written removes it too
-        _drop_lock(lock, None, b"")
+        _drop_lock(lock, None, text)
         raise
     return lock, (made.st_dev, made.st_ino), text
 
@@ -954,7 +963,8 @@ def _drop_lock(lock: str, made: Optional[Tuple[int, int]], text: bytes) -> None:
     """Remove the lock file ``_stats_lock`` made while ``lock`` is still a regular file whose ``(st_dev, st_ino)``
     by ``os.lstat`` is ``made`` and which holds ``text``, so one a user removed by hand and a later run made again is
     left to that run, in the freed inode too, which ext4 gives the next file made (review iter-953 must-fix 1);
-    ``made`` None removes it as it is (DESIGN 10 v1.1001). An ``OSError`` is ignored."""
+    ``made`` None removes it as it is (DESIGN 10 v1.1001). An ``OSError`` is ignored. From v1.1007 (row CAL6e)
+    ``text`` is taken out of ``_HELD`` as it returns, whatever it found."""
     try:
         if made is not None:
             now = os.lstat(lock)
@@ -966,6 +976,8 @@ def _drop_lock(lock: str, made: Optional[Tuple[int, int]], text: bytes) -> None:
         os.unlink(lock)
     except OSError:
         pass
+    finally:
+        _HELD.discard(text)
 
 
 def _cmd_calibrate(args) -> int:
