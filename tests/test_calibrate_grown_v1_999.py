@@ -9,6 +9,9 @@ of the whole file under its digest. Committed ahead of the code (v1.999 red comm
 
 This file hashes input files to name them, by `hashlib.sha256`, so the moved-z gate (4.3 v1.715) reruns it with `z`
 moved; it pins no output by a hash, and the four-decimal bounds it pins hold there.
+
+From v1.1000 (row STATS1) v1.1000's CHANGELOG line follows v1.999's and its Status clause leads, so the Status test
+says v1.999's clause comes second.
 """
 
 import ast
@@ -312,14 +315,18 @@ def test_design_10_holds_v1_999_after_v1_997_under_calibrate():
         assert text.count(x) == 1
 
 
-def test_the_changelog_ends_with_v1_999_and_the_status_line_leads_with_it():
+def test_the_changelog_holds_v1_999_and_its_clause_comes_second_in_the_status_line():
+    # named test_the_changelog_ends_with_v1_999_and_the_status_line_leads_with_it until v1.1000 (row STATS1),
+    # whose line follows it and whose clause leads
     changelog = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")
-    assert changelog[-1] == LINE
-    assert changelog[-2].startswith("- v1.998 (2026-12-16): ")
+    assert changelog[-2] == LINE
+    assert changelog[-3].startswith("- v1.998 (2026-12-16): ")
     assert sum(x.startswith("- v1.999 ") for x in changelog) == 1
     assert LINE.isascii() and not any(d in LINE for d in NO_DASH) and len(LINE.encode("utf-8")) <= 600
     status = DESIGN.read_text(encoding="utf-8").split("\n")[2]
-    assert status.startswith("Status: v1.999, 2026-12-16 (" + CLAUSE + "; v1.998, spec, code and tests: ")
+    assert status.startswith("Status: v1.1000, 2026-12-16 (v1.1000, ")  # the newest version leads (each version moves this pin)
+    assert status.count("(row STATS1); " + CLAUSE + "; v1.998, spec, code and tests: ") == 1  # from v1.1000
+    assert "; v1.995, " not in status and "(row CAL3b)" not in status  # from v1.1000 (row STATS1)
     assert "; v1.994, " not in status and "(row CAL3)" not in status  # v1.999's clause pushed v1.994's off
-    assert status.endswith(" (row CAL3b); earlier versions are in CHANGELOG.md)")
+    assert status.endswith(" (row CAL4); earlier versions are in CHANGELOG.md)")
     assert status.count("; v1.") == 4 and status.isascii() and len(status.encode("utf-8")) <= 6000

@@ -261,10 +261,11 @@ def item(lines, prefix):
     return head, stop
 
 
-def test_design_4_3_ends_with_v1_990():
+def test_design_4_3_holds_v1_990_before_v1_1000():
+    # named test_design_4_3_ends_with_v1_990 until v1.1000 (row STATS1), whose block follows it
     lines = section("### 4.3 ", "### 4.4 ").split("\n")
     head, stop = item(lines, "- v1.990 results files merged into a stats file (row CAL1, SCOUT iter 940; 10 v1.990): ")
-    assert lines[stop:] == ["", ""]
+    assert lines[stop].startswith("- v1.1000 a stats file saved whole (row STATS1, SCOUT iter 950): ")  # from v1.1000
     assert lines[head - 1].startswith("  - unchanged: a row without the four, the `Stats` it builds")
     subs = [x[4:].split(":", 1)[0] for x in lines[head + 1:stop]]
     assert subs == ["`Stats`", "`.merge(other)`", "Files", "Code", "Stated limits", "Unchanged"]
@@ -325,13 +326,13 @@ def test_the_changelog_holds_v1_990_and_its_clause_has_left_the_status_line():
     # test_the_changelog_holds_v1_990_and_its_clause_ends_the_status_line until v1.995 (row CAL3b), whose clause
     # pushed v1.990's off
     changelog = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")
-    assert changelog[-10] == LINE
-    assert changelog[-11].startswith("- v1.989 (2026-12-16): ")
+    assert changelog[-11] == LINE
+    assert changelog[-12].startswith("- v1.989 (2026-12-16): ")
     assert sum(x.startswith("- v1.990 ") for x in changelog) == 1
     assert LINE.isascii() and not any(d in LINE for d in NO_DASH) and len(LINE.encode("utf-8")) <= 600
     status = DESIGN.read_text(encoding="utf-8").split("\n")[2]
-    assert status.startswith("Status: v1.999, 2026-12-16 (v1.999, ")  # the newest version leads (each version moves this pin)
+    assert status.startswith("Status: v1.1000, 2026-12-16 (v1.1000, ")  # the newest version leads (each version moves this pin)
     assert "; v1.990, " not in status and "(row CAL1)" not in status and CLAUSE not in status  # from v1.995
     assert "; v1.985, " not in status and "(row REG3)" not in status  # v1.990's clause pushed v1.985's off
-    assert status.endswith(" (row CAL3b); earlier versions are in CHANGELOG.md)")
+    assert status.endswith(" (row CAL4); earlier versions are in CHANGELOG.md)")
     assert status.count("; v1.") == 4 and status.isascii() and len(status.encode("utf-8")) <= 6000
