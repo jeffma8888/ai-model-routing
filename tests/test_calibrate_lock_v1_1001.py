@@ -58,8 +58,10 @@ def held(stats, lock):
 
 
 def ours(text):
-    """Whether ``text`` is the lock text this process writes: its ID, a space, 16 hex digits and a line feed."""
-    return text is not None and re.fullmatch(f"{os.getpid()} [0-9a-f]{{16}}\n", text) is not None
+    """Whether ``text`` is the lock text this process writes: its ID, a space, 16 hex digits and a line feed, and
+    from v1.1002 (row CAL6a) a space and this host's name before the line feed."""
+    host = re.escape(cli._lock_host())
+    return text is not None and re.fullmatch(f"{os.getpid()} [0-9a-f]{{16}} {host}\n", text) is not None
 
 
 def as_v1_1000(monkeypatch, args):
@@ -319,8 +321,12 @@ def test_the_calibrate_command_is_the_locked_one_and_its_body_takes_no_lock():
     names = {n.func.id for n in ast.walk(funcs["_cmd_calibrate"]) if isinstance(n, ast.Call) and isinstance(n.func, ast.Name)}
     assert "_stats_lock" not in names and "_drop_lock" not in names
     texts = [ast.unparse(n) for n in funcs["_calibrate_locked"].body if not isinstance(n, ast.Expr)]
-    assert texts == ["lock = _stats_lock(args.stats, args.outcomes)",
-                     "try:\n    return _cmd_calibrate(args)\nfinally:\n    if lock is not None:\n        _drop_lock(*lock)"]
+    # from v1.1002 (row CAL6a) inside the SIGTERM handler's try, v1.1001's two statements its first two
+    assert texts == ["caught = _catch_sigterm()",
+                     "try:\n    lock = _stats_lock(args.stats, args.outcomes)\n    try:\n        return _cmd_calibrate(args)\n"
+                     "    finally:\n        if lock is not None:\n            _drop_lock(*lock)\nexcept _Stopped:\n"
+                     "    signal.signal(signal.SIGTERM, signal.SIG_DFL)\n    signal.raise_signal(signal.SIGTERM)\n    raise\n"
+                     "finally:\n    if caught:\n        signal.signal(signal.SIGTERM, signal.SIG_DFL)"]
 
 
 # --- the spec, CHANGELOG and Status lines -----------------------------------------------------------------------
@@ -344,11 +350,12 @@ NAMES_LOCK = "--outcomes {outcomes} names the stats file's lock file {lock}, whi
 
 
 def test_design_10_holds_v1_1001_after_v1_999_under_calibrate():
+    # from v1.1002 (row CAL6a) v1.1002's sub-bullets follow, where v1.603's bullet did
     text = DESIGN.read_text(encoding="utf-8")
     lines = text[text.index("## 10. "):text.index("## 11. ")].split("\n")
     [at] = [i for i, x in enumerate(lines) if x.startswith("  - v1.999 tests (tests/test_calibrate_grown_v1_999.py): ")]
     assert lines[at + 1:at + 1 + len(ITEMS)] == ITEMS
-    assert lines[at + 1 + len(ITEMS)].startswith("- v1.603 `promote --task T --challenger ROUTE --margin M --outcomes FILE ")
+    assert lines[at + 1 + len(ITEMS)].startswith("  - v1.1002 stop (row CAL6a, review iter-953 should-fix 4; 10 v1.1001): ")
     for x in ITEMS:
         assert x.isascii() and not any(d in x for d in NO_DASH) and len(x.encode("utf-8")) <= 6000
         assert text.count(x) == 1
@@ -361,14 +368,18 @@ def test_the_held_and_outcomes_lines_are_the_spec_s():
     assert ("`error: " + NAMES_LOCK.format(outcomes="FILE", lock="LOCK") + "`") in outcomes_item
 
 
-def test_the_changelog_ends_with_v1_1001_and_the_status_line_leads_with_it():
+def test_the_changelog_holds_v1_1001_and_its_clause_comes_second_in_the_status_line():
+    # named test_the_changelog_ends_with_v1_1001_and_the_status_line_leads_with_it until v1.1002 (row CAL6a),
+    # whose line follows it and whose clause leads
     changelog = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")
-    assert changelog[-1] == LINE
-    assert changelog[-2].startswith("- v1.1000 (2026-12-16): ")
+    assert changelog[-2] == LINE
+    assert changelog[-3].startswith("- v1.1000 (2026-12-16): ")
     assert sum(x.startswith("- v1.1001 ") for x in changelog) == 1
     assert LINE.isascii() and not any(d in LINE for d in NO_DASH) and len(LINE.encode("utf-8")) <= 600
     status = DESIGN.read_text(encoding="utf-8").split("\n")[2]
-    assert status.startswith("Status: v1.1001, 2026-12-16 (" + CLAUSE + "; v1.1000, spec, code, docs and tests: ")
+    assert status.startswith("Status: v1.1002, 2026-12-16 (v1.1002, ")  # the newest version leads (each version moves this pin)
+    assert status.count("(row CAL6a); " + CLAUSE + "; v1.1000, spec, code, docs and tests: ") == 1  # from v1.1002
+    assert "; v1.997, " not in status and "(row CAL4a)" not in status  # from v1.1002 (row CAL6a)
     assert "; v1.996, " not in status and "(row CAL4)" not in status  # v1.1001's clause pushed v1.996's off
-    assert status.endswith(" (row CAL4a); earlier versions are in CHANGELOG.md)")
+    assert status.endswith(" (row SAME1); earlier versions are in CHANGELOG.md)")
     assert status.count("; v1.") == 4 and status.isascii() and len(status.encode("utf-8")) <= 6000
