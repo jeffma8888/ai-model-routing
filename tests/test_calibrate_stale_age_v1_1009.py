@@ -423,7 +423,7 @@ def test_the_option_takes_a_whole_number_of_seconds_off_by_default():
 
 @pytest.mark.parametrize("text", ["0", "-1", "1.5", "sixty", ""])
 def test_any_other_value_is_a_usage_error(tmp_path, capsys, text):
-    # main turns argparse's SystemExit into its return value
+    # _Parser.error raises _BadInput, which main turns into exit 2 (no SystemExit is raised; review iter-964 nit 2)
     assert main(["calibrate", "--results", str(tmp_path / "r.jsonl"), "--stats", str(tmp_path / "s.json"), OPTION,
                  text]) == 2
     captured = capsys.readouterr()
@@ -453,7 +453,8 @@ def test_design_10_holds_v1_1009_after_v1_1008_under_calibrate():
     lines = text[text.index("## 10. "):text.index("## 11. ")].split("\n")
     [at] = [i for i, x in enumerate(lines) if x.startswith("  - v1.1008 tests (tests/test_calibrate_take_stale_v1_1008.py): ")]
     assert lines[at + 1:at + 1 + len(ITEMS)] == ITEMS
-    assert lines[at + 1 + len(ITEMS)].startswith("- v1.603 `promote --task T --challenger ROUTE --margin M --outcomes FILE ")
+    # from v1.1012 (row CAL7d) v1.1012's items follow, where v1.603's `promote` bullet did
+    assert lines[at + 1 + len(ITEMS)].startswith("  - v1.1012 margin (row CAL7d, review iter-964 should-fix 1; 10 v1.1009): ")
     for x in ITEMS:
         assert x.isascii() and not any(d in x for d in NO_DASH) and len(x.encode("utf-8")) <= 6000
         assert text.count(x) == 1
@@ -473,13 +474,13 @@ def test_the_changelog_holds_v1_1009_and_its_clause_comes_second_in_the_status_l
     # named test_the_changelog_ends_with_v1_1009_and_the_status_line_leads_with_it until v1.1010 (row CAL7c),
     # whose line follows it and whose clause leads
     changelog = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")
-    assert changelog[-3] == LINE
-    assert changelog[-4].startswith("- v1.1008 (2026-12-17): ")
+    assert changelog[-4] == LINE
+    assert changelog[-5].startswith("- v1.1008 (2026-12-17): ")
     assert sum(x.startswith("- v1.1009 ") for x in changelog) == 1
     assert LINE.isascii() and not any(d in LINE for d in NO_DASH) and len(LINE.encode("utf-8")) <= 600
     status = DESIGN.read_text(encoding="utf-8").split("\n")[2]
-    assert status.startswith("Status: v1.1011, 2026-12-17 (v1.1011, ")  # the newest version leads (each version moves this pin)
+    assert status.startswith("Status: v1.1012, 2026-12-17 (v1.1012, ")  # the newest version leads (each version moves this pin)
     assert status.count("(row CAL7c); " + CLAUSE + "; v1.1008, spec, code and tests: ") == 1  # from v1.1010
     assert "; v1.1004, " not in status and "(row STATS1b)" not in status  # v1.1009's clause pushed v1.1004's off
-    assert status.endswith(" (row CAL6e); earlier versions are in CHANGELOG.md)")
+    assert status.endswith(" (row CAL7); earlier versions are in CHANGELOG.md)")
     assert status.count("; v1.") == 4 and status.isascii() and len(status.encode("utf-8")) <= 6000
