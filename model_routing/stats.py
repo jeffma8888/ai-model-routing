@@ -818,8 +818,10 @@ def _save_whole(path: PathLike, text: str) -> None:
     v1.999's bytes (each line feed as ``os.linesep``, in UTF-8) go to a new file, ``.stats-<16 hex digits>.tmp``,
     in the folder of the path ``_link_end`` finds, which is ``fsync``ed, closed and ``os.replace``d over that
     path. Any exception before the replace ends closes and removes the new file, and an ``OSError`` is
-    raised again naming only ``path`` as given. A path that exists and is no regular file (a folder, a device,
-    a pipe) is written by v1.999's ``write_text``; an existing regular file is first opened for writing,
+    raised again naming only ``path`` as given; the descriptor and the replace are each recorded inside the C call
+    that makes them, a ``list.extend`` over ``map``, so a stop at any instant once the file is made finds it and
+    one before finds none (DESIGN 4.3 v1.1004, row STATS1b). A path that exists and is no regular file (a folder,
+    a device, a pipe) is written by v1.999's ``write_text``; an existing regular file is first opened for writing,
     nothing written, so one the user may not write is refused as at v1.999 and never replaced.
     """
     given = os.fspath(path)
@@ -833,31 +835,32 @@ def _save_whole(path: PathLike, text: str) -> None:
     if held is not None:
         os.close(os.open(given, os.O_WRONLY))  # v1.999's PermissionError for a file the user may not write
     data = text.replace("\n", os.linesep).encode("utf-8")
-    fd = made = None
+    flags = os.O_WRONLY | os.O_CREAT | os.O_EXCL | getattr(os, "O_BINARY", 0)
+    made, moved, handed = [], [], False  # 4.3 v1.1004: each list.extend below appends what its call returns inside
+    # that one C call, where Python runs no signal handler, so no stop falls between a call and its record
     try:
         target = _link_end(given)
         new = os.path.join(os.path.dirname(target), f".stats-{os.urandom(8).hex()}.tmp")  # should-fix 1
-        fd = os.open(new, os.O_WRONLY | os.O_CREAT | os.O_EXCL | getattr(os, "O_BINARY", 0), 0o666)
-        made = new
+        made.extend(map(os.open, (new,), (flags,), (0o666,)))  # the descriptor, from the instant the file is made
+        fd = made[0]
         view = memoryview(data)
         while view:
             view = view[os.write(fd, view):]
         if held is not None:  # after the write, which may clear the set-ID bits (should-fix 2)
             os.chmod(new, _stat.S_IMODE(held.st_mode))
         os.fsync(fd)
-        fd, closing = None, fd
-        os.close(closing)
-        os.replace(new, target)
-        made = None
+        handed = True  # from here the descriptor is os.close's, so a stop never closes it twice
+        os.close(fd)
+        moved.extend(map(os.replace, (new,), (target,)))  # [None] from the instant the new file is the target
     except BaseException as exc:
-        if fd is not None:
+        if made and not handed:
             try:
-                os.close(fd)
+                os.close(made[0])
             except OSError:
                 pass
-        if made is not None:
+        if made and not moved:
             try:
-                os.unlink(made)
+                os.unlink(new)
             except OSError:  # the new file is left and the first error raised (should-fix 3)
                 pass
         if isinstance(exc, OSError) and exc.errno is not None:
