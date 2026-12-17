@@ -21,9 +21,10 @@ import pytest
 
 from model_routing import Executor, FakeProvider, Monitor
 from test_readme_production import PRODUCTION, PRODUCTION_CAP, paragraphs, size
+from test_readme_trim import without_v1_1010  # v1.1010 (row CAL7c)
 from test_readme_trim import (DROPPED_V1_953, GROWN_V1_953, KEEP_END_V1_952, KEEP_END_V1_953, README_SHA256_V1_949,
                               README_SHA256_V1_952, SWAPS_V1_953, WRITE_ERRORS_V1_953, without_v1_950, without_v1_953)
-from test_readme_trim import GROWN_V1_956, without_v1_956  # v1.956 (row LOG2b)
+from test_readme_trim import GROWN_V1_956, GROWN_V1_1010, without_v1_956  # v1.956 (row LOG2b)
 from test_record_keys import MESSAGES, MODELS, TS, ok, router
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -119,7 +120,8 @@ def test_each_dropped_clause_is_stated_where_its_paragraph_s_pointer_names():
     text, design = _read(README), _read(DESIGN)
     assert len(DROPPED_V1_953) == len(LEADS) == len(POINTERS) == 3
     for (cut, heading, phrase), lead, pointer in zip(DROPPED_V1_953, LEADS, POINTERS):
-        now, then = _paragraph(text, lead), _paragraph(without_v1_953(text), lead)
+        # from v1.1010 (row CAL7c) `now` is v1.1009's words, since v1.1010 changed the pin paragraph again
+        now, then = _paragraph(without_v1_1010(text), lead), _paragraph(without_v1_953(text), lead)
         assert cut not in now and then.count(cut) == 1 and now == then.replace(cut, "", 1)
         assert now.count(pointer) == 1 and then.count(pointer) == 1
         number = heading[len("### "):].strip()
@@ -173,7 +175,8 @@ def test_design_5_2_states_v1_953_after_v1_950_and_restates_the_room():
                                "v1.951): ")]
     assert lines[at - 1].startswith("- v1.950 README price check argument (row DOC103, ")
     assert lines[at + 1].startswith("- v1.956 README live log reader (row LOG2b, ")  # from v1.956 (row LOG2b)
-    assert lines[at + 2].startswith("- v1.668 self-consistency minimum (row JUDGE2b, ")
+    assert lines[at + 2].startswith("- v1.1010 README stale lock options (row CAL7c, ")  # from v1.1010 (row CAL7c)
+    assert lines[at + 3].startswith("- v1.668 self-consistency minimum (row JUDGE2b, ")
     five2 = design.split("\n### 5.2 ", 1)[1].split("\n### 5.3 ", 1)[0]
     item = lines[at]
     assert five2.count(item) == 1
@@ -198,8 +201,8 @@ def test_design_5_2_states_v1_953_after_v1_950_and_restates_the_room():
     assert design.count("Room, as of v1.") == 1 and "Room, as of v1.928: " not in design
     # from v1.956 (row LOG2b), whose 5.2 item restates the room sentence in place, 1 byte fewer
     assert "Room, as of v1.953: " not in design
-    assert design.count(f"Room, as of v1.956: `## Running it in production` is {SECTION_V1_953 + GROWN_V1_956:,} of "
-                        f"its {PRODUCTION_CAP:,}-byte cap (v1.629), {ROOM_V1_953 - GROWN_V1_956:,} bytes of room, which "
+    assert design.count(f"Room, as of v1.1010: `## Running it in production` is {SECTION_V1_953 + GROWN_V1_956 + GROWN_V1_1010:,} of "
+                        f"its {PRODUCTION_CAP:,}-byte cap (v1.629), {ROOM_V1_953 - GROWN_V1_956 - GROWN_V1_1010:,} bytes of room, which "
                         "the README words of later rows share.") == 1
 
 
@@ -231,15 +234,15 @@ def test_the_changelog_holds_v1_953_and_its_clause_has_left_the_status_line():
     # test_the_changelog_holds_v1_953_and_its_clause_ends_the_status_line until v1.958 (row LOG2e), whose clause
     # pushed v1.953's off
     changelog = _read(CHANGELOG).rstrip("\n").split("\n")
-    assert changelog[-57] == V1_953_LINE
-    assert changelog[-58].startswith("- v1.952 (2026-12-13): ")
+    assert changelog[-58] == V1_953_LINE
+    assert changelog[-59].startswith("- v1.952 (2026-12-13): ")
     assert sum(line.startswith("- v1.953 ") for line in changelog) == 1
     assert V1_953_LINE.isascii() and not any(d in V1_953_LINE for d in NO_DASH)
     assert _bytes(V1_953_LINE) <= 600 and "bytes" not in V1_953_LINE
     status = _read(DESIGN).split("\n")[2]
-    assert status.startswith("Status: v1.1009, 2026-12-17 (v1.1009, ")  # from v1.954 (row LOG4)
+    assert status.startswith("Status: v1.1010, 2026-12-17 (v1.1010, ")  # from v1.954 (row LOG4)
     assert "; v1.953, " not in status and "(row LOG3b)" not in status and CLAUSE_V1_953 not in status  # from v1.958 (row LOG2e)
     assert "; v1.952, " not in status and "(row LOG2)" not in status  # from v1.957 (row LOG2d)
     assert "; v1.948, " not in status and "(row REC22)" not in status  # v1.953's clause pushed v1.948's off
-    assert status.endswith(" (row DOC112); earlier versions are in CHANGELOG.md)")
+    assert status.endswith(" (row CAL8); earlier versions are in CHANGELOG.md)")
     assert status.count("; v1.") == 4 and status.isascii()

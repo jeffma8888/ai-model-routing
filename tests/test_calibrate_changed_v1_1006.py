@@ -362,18 +362,21 @@ def test_design_10_holds_v1_1006_after_v1_1005_under_calibrate():
     assert ("`error: " + spec + "`") in check
 
 
-def test_the_changelog_holds_v1_1006_and_its_clause_comes_second_in_the_status_line():
+def test_the_changelog_holds_v1_1006_and_its_clause_ends_the_status_line():
     # named test_the_changelog_ends_with_v1_1006_and_the_status_line_leads_with_it until v1.1007 (row CAL6e),
-    # whose line follows it and whose clause leads
+    # whose line follows it and whose clause leads, and
+    # test_the_changelog_holds_v1_1006_and_its_clause_comes_second_in_the_status_line until v1.1010 (row CAL7c),
+    # whose clause pushed v1.1005's off, so v1.1006's is the line's last
     changelog = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")
-    assert changelog[-4] == LINE
-    assert changelog[-5].startswith("- v1.1005 (2026-12-17): ")
+    assert changelog[-5] == LINE
+    assert changelog[-6].startswith("- v1.1005 (2026-12-17): ")
     assert sum(x.startswith("- v1.1006 ") for x in changelog) == 1
     assert LINE.isascii() and not any(d in LINE for d in NO_DASH) and len(LINE.encode("utf-8")) <= 600
     status = DESIGN.read_text(encoding="utf-8").split("\n")[2]
-    assert status.startswith("Status: v1.1009, 2026-12-17 (v1.1009, ")  # the newest version leads (each version moves this pin)
-    assert status.count("(row CAL6e); " + CLAUSE + "; v1.1005, docs, code and tests: ") == 1  # from v1.1007
+    assert status.startswith("Status: v1.1010, 2026-12-17 (v1.1010, ")  # the newest version leads (each version moves this pin)
+    assert status.count("(row CAL6e); " + CLAUSE + "; earlier versions are in CHANGELOG.md)") == 1  # from v1.1010
+    assert "; v1.1005, " not in status and "(row DOC112)" not in status  # from v1.1010 (row CAL7c)
     assert "; v1.1002, " not in status and "(row CAL6a)" not in status  # from v1.1007 (row CAL6e)
     assert "; v1.1001, " not in status and "(row CAL6)" not in status  # v1.1006's clause pushed v1.1001's off
-    assert status.endswith(" (row DOC112); earlier versions are in CHANGELOG.md)")
+    assert status.endswith(" (row CAL8); earlier versions are in CHANGELOG.md)")
     assert status.count("; v1.") == 4 and status.isascii() and len(status.encode("utf-8")) <= 6000

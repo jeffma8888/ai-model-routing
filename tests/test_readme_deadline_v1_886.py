@@ -198,7 +198,8 @@ def test_design_5_2_states_v1_886_after_v1_885():
     assert lines[at + 10].startswith("- v1.928 README current prices argument (row DOC99, ")  # from v1.928
     assert lines[at + 12].startswith("- v1.953 README log write errors (row LOG3b; ")  # from v1.953 (row LOG3b)
     assert lines[at + 13].startswith("- v1.956 README live log reader (row LOG2b, ")  # from v1.956 (row LOG2b)
-    assert lines[at + 14].startswith("- v1.668 self-consistency minimum (row JUDGE2b, ")
+    assert lines[at + 14].startswith("- v1.1010 README stale lock options (row CAL7c, ")  # from v1.1010 (row CAL7c)
+    assert lines[at + 15].startswith("- v1.668 self-consistency minimum (row JUDGE2b, ")
     assert mine.startswith("- v1.886 README whole-call deadline (row DOC78, review iter-799 nit 1; 6 v1.879, 7 v1.876 "
                            "to v1.878 and v1.884): the paragraph on the health rule in `## Running it in production` "
                            "ends, after v1.885's reading, with one sentence that `Executor.call(..., deadline_s=S)` ")
@@ -222,7 +223,7 @@ def test_design_5_2_states_v1_886_after_v1_885():
     # and from v1.888 (row T131) as of v1.888 (tests/test_readme_deadline_runs_on_v1_888.py)
     assert design.count("Room, as of v1.886: ") == 0
     [b869] = [line for line in lines if line.startswith("- v1.869 ")]
-    assert b869.count("Room, as of v1.956: ") == 1
+    assert b869.count("Room, as of v1.1010: ") == 1
 
 
 def test_outage_py_picks_the_down_model_per_bar_and_flavor():
@@ -252,13 +253,13 @@ def test_the_changelog_holds_v1_886_before_v1_887_and_its_clause_left_the_status
     # named test_the_changelog_ends_with_v1_886_and_the_status_line_leads_with_it until v1.887 (row T130), whose
     # line follows it and whose clause leads
     changelog = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")
-    last = changelog[-124]  # from v1.892 (row DEADLINE2)
-    assert changelog[-123].startswith("- v1.887 (2026-12-09): ")
-    assert changelog[-122].startswith("- v1.888 (2026-12-09): ")  # from v1.888 (row T131)
-    assert changelog[-121].startswith("- v1.889 (2026-12-09): ")  # from v1.889 (row DOC79)
-    assert changelog[-120].startswith("- v1.890 (2026-12-10): ")  # from v1.890 (row T133)
-    assert changelog[-119].startswith("- v1.891 (2026-12-10): ")  # from v1.891 (row T134)
-    assert changelog[-118].startswith("- v1.892 (2026-12-10): ")  # from v1.892 (row DEADLINE2)
+    last = changelog[-125]  # from v1.892 (row DEADLINE2)
+    assert changelog[-124].startswith("- v1.887 (2026-12-09): ")
+    assert changelog[-123].startswith("- v1.888 (2026-12-09): ")  # from v1.888 (row T131)
+    assert changelog[-122].startswith("- v1.889 (2026-12-09): ")  # from v1.889 (row DOC79)
+    assert changelog[-121].startswith("- v1.890 (2026-12-10): ")  # from v1.890 (row T133)
+    assert changelog[-120].startswith("- v1.891 (2026-12-10): ")  # from v1.891 (row T134)
+    assert changelog[-119].startswith("- v1.892 (2026-12-10): ")  # from v1.892 (row DEADLINE2)
     assert last.startswith("- v1.886 (2026-12-09): docs and tests (5.2, row DOC78, review iter-799 nit 1). README's "
                            "paragraph on the health rule ends with one sentence on `.call`'s whole-call `deadline_s`")
     assert last.count("naming the entries not started in `.deadline_cut`, logs a deadline record and gives a provider "
@@ -267,11 +268,11 @@ def test_the_changelog_holds_v1_886_before_v1_887_and_its_clause_left_the_status
     assert last.endswith("; no package module, README transcript or evidence file changes.")
     assert "bytes" not in last and last.isascii() and len(last.encode("utf-8")) <= 600
     assert sum(line.startswith("- v1.886 ") for line in changelog) == 1
-    assert changelog[-125].startswith("- v1.885 (2026-12-09): ")
+    assert changelog[-126].startswith("- v1.885 (2026-12-09): ")
     status = DESIGN.read_text(encoding="utf-8").split("\n")[2]
     # v1.891 (row T134) pushed this one off; the newest version leads, and the oldest clause kept ends it
     # (v1.891's at v1.895, row T134), which the end pin below names
-    assert status.startswith("Status: v1.1009, 2026-12-17 (v1.1009, ")
+    assert status.startswith("Status: v1.1010, 2026-12-17 (v1.1010, ")
     assert "; v1.886, " not in status and "(row DOC78)" not in status
     assert status.count("; v1.") == 4 and status.isascii()
-    assert status.endswith("it always was (row DOC112); earlier versions are in CHANGELOG.md)")
+    assert status.endswith("place whole again (row CAL8); earlier versions are in CHANGELOG.md)")

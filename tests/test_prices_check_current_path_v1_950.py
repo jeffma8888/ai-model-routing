@@ -151,7 +151,8 @@ def test_design_5_2_restates_v1_731_s_clause_and_states_v1_950_after_v1_928():
     assert lines[at - 1].startswith("- v1.928 README current prices argument (row DOC99, ")
     assert lines[at + 1].startswith("- v1.953 README log write errors (row LOG3b; ")  # from v1.953 (row LOG3b)
     assert lines[at + 2].startswith("- v1.956 README live log reader (row LOG2b, ")  # from v1.956 (row LOG2b)
-    assert lines[at + 3].startswith("- v1.668 self-consistency minimum (row JUDGE2b, ")
+    assert lines[at + 3].startswith("- v1.1010 README stale lock options (row CAL7c, ")  # from v1.1010 (row CAL7c)
+    assert lines[at + 4].startswith("- v1.668 self-consistency minimum (row JUDGE2b, ")
     item = lines[at]
     for words in ("names the `--current` option of `model-routing prices --check` with the argument `FILE`, while "
                   "the parser shows it as `PATH` (10 v1.730)",
@@ -199,16 +200,16 @@ def test_the_changelog_holds_v1_950_and_its_clause_has_left_the_status_line():
     # test_the_changelog_holds_v1_950_and_its_clause_comes_second_in_the_status_line until v1.955 (row LOG2c),
     # whose clause pushed v1.950's off
     changelog = _read(CHANGELOG).rstrip("\n").split("\n")
-    assert changelog[-60] == V1_950_LINE
-    assert changelog[-61].startswith("- v1.949 (2026-12-13): ")
+    assert changelog[-61] == V1_950_LINE
+    assert changelog[-62].startswith("- v1.949 (2026-12-13): ")
     assert sum(line.startswith("- v1.950 ") for line in changelog) == 1
     assert V1_950_LINE.isascii() and not any(d in V1_950_LINE for d in NO_DASH) and OLD not in V1_950_LINE
     assert len(V1_950_LINE.encode("utf-8")) <= 600 and "bytes" not in V1_950_LINE
     status = _read(DESIGN).split("\n")[2]
-    assert status.startswith("Status: v1.1009, 2026-12-17 (v1.1009, ")  # from v1.951 (row LOG3)
+    assert status.startswith("Status: v1.1010, 2026-12-17 (v1.1010, ")  # from v1.951 (row LOG3)
     assert "; v1.950, " not in status and "(row DOC103)" not in status and CLAUSE_V1_950 not in status  # from v1.955 (row LOG2c)
     assert "; v1.949, " not in status and "(row REC23)" not in status  # from v1.954 (row LOG4)
     assert "; v1.945, " not in status and "(row REC19)" not in status  # v1.950's clause pushed v1.945's off
     assert "; v1.946, " not in status and "(row REC20)" not in status  # from v1.951 (row LOG3)
-    assert status.endswith(" (row DOC112); earlier versions are in CHANGELOG.md)")
+    assert status.endswith(" (row CAL8); earlier versions are in CHANGELOG.md)")
     assert status.count("; v1.") == 4 and status.isascii() and OLD not in status

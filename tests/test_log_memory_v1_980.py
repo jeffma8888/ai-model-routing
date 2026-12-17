@@ -36,6 +36,7 @@ import pytest
 import model_routing
 from model_routing import load_logs
 from model_routing.cli import main
+from test_readme_trim import GROWN_V1_1010  # v1.1010 (row CAL7c)
 from test_readme_trim import ADDED_V1_980, MEMORY_BULLET_V1_980, README_SHA256_V1_979, without_v1_980
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -97,7 +98,8 @@ def test_the_section_s_bytes_and_v1_979_s_readme_back():
     assert len(section) == 14_571 + ADDED_V1_980 == 15_071  # 14,571 at v1.979
     back = without_v1_980(text)
     assert hashlib.sha256(back.encode("utf-8")).hexdigest() == README_SHA256_V1_979
-    assert len(text.encode("utf-8")) - len(back.encode("utf-8")) == ADDED_V1_980
+    # from v1.1010 (row CAL7c) without_v1_980 reads through without_v1_1010, so it takes out v1.1010's bytes too
+    assert len(text.encode("utf-8")) - len(back.encode("utf-8")) == ADDED_V1_980 + GROWN_V1_1010
     assert without_v1_980(back) == back  # a text without the bullet is returned as it is
 
 
@@ -264,13 +266,13 @@ def test_the_changelog_holds_v1_980_and_its_clause_has_left_the_status_line():
     # test_the_changelog_holds_v1_980_and_its_clause_ends_the_status_line until v1.985 (row REG3), whose clause
     # pushed v1.980's off
     changelog = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")
-    assert changelog[-30] == LINE
-    assert changelog[-31].startswith("- v1.979 (2026-12-15): ")
+    assert changelog[-31] == LINE
+    assert changelog[-32].startswith("- v1.979 (2026-12-15): ")
     assert sum(x.startswith("- v1.980 ") for x in changelog) == 1
     assert LINE.isascii() and not any(d in LINE for d in NO_DASH) and len(LINE.encode("utf-8")) <= 600
     status = DESIGN.read_text(encoding="utf-8").split("\n")[2]
-    assert status.startswith("Status: v1.1009, 2026-12-17 (v1.1009, ")  # the newest version leads (each version moves this pin)
+    assert status.startswith("Status: v1.1010, 2026-12-17 (v1.1010, ")  # the newest version leads (each version moves this pin)
     assert "; v1.980, " not in status and "(row LOG7)" not in status and CLAUSE not in status  # from v1.985
     assert "; v1.975, " not in status and "(row LOG6o)" not in status  # v1.980's clause pushed v1.975's off
-    assert status.endswith(" (row DOC112); earlier versions are in CHANGELOG.md)")
+    assert status.endswith(" (row CAL8); earlier versions are in CHANGELOG.md)")
     assert status.count("; v1.") == 4 and status.isascii()

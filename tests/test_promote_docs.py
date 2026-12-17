@@ -112,7 +112,8 @@ def test_the_paragraph_follows_the_two_on_budgets_and_precedes_the_one_on_thread
     assert last[3].startswith("One `Executor`, with its `Monitor` and `BudgetLedger`, can serve ")
     assert last[1].startswith("A share of routed calls can also go to a reference route, ")
     assert last[2].startswith("Every record of a shadowed call carries `pair_id`, ")
-    assert last[0].endswith("This hold is the point of the example: a gap of 0.040 on 300 items, at five "
+    # from v1.1010 (row CAL7c) without its lead-in `This hold is the point of the example: `
+    assert last[0].endswith("so `promote` holds. A gap of 0.040 on 300 items, at five "
                             "times the list cost per item, is not yet evidence that `demo/atlas-max` is "
                             "better, and `promote` changed no route or file.")
     assert "\n### " not in body
@@ -221,7 +222,7 @@ def test_the_text_states_the_transcripts_numbers():
     assert f"right on {got['challenger_only']} items where `demo/atlas-mid` is wrong and wrong on " \
            f"{got['current_only']} where it is right" in text
     # review iter-454 should-fix 3: the gap and the cost ratio the last sentence names
-    assert got["difference"] == "0.040000" and "a gap of 0.040 on 300 items" in text
+    assert got["difference"] == "0.040000" and "A gap of 0.040 on 300 items" in text  # capital from v1.1010 (row CAL7c)
     ratio = float(got["challenger_list_cost"]) / float(got["current_list_cost"])
     assert math.isclose(ratio, 5.0) and "at five times the list cost per item" in text
     p = float(got["p_value"])
