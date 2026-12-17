@@ -1103,7 +1103,7 @@ def _cmd_calibrate(args) -> int:
                             "0x8b), and calibrate appends plain lines, which would leave it unreadable: decompress "
                             "it or name another file")
         refusal = _append_refusal(outcomes_path)
-        if refusal is not None:   # v1.996: the append comes after the stats file is saved, so ask first
+        if refusal is not None:   # v1.996: asked before any write, the append among them (v1.1015)
             raise _BadInput(f"--outcomes {args.outcomes} cannot be appended to: {refusal}")
         digest = hashlib.sha256(Path(args.results).read_bytes()).hexdigest()
         records = item_outcomes(rows, dataset_sha256=digest)
@@ -1125,6 +1125,8 @@ def _cmd_calibrate(args) -> int:
     merged = existing.merge(new)
     merged.record_results(digest)
     merged.record_items(keys)
+    if records is not None:   # DESIGN 10 v1.1015: FILE first, so a run ended before the save is merged again
+        _append_outcomes(outcomes_path, records)
     merged.save(stats_path)
     table = [[task, model_id, s, t, f"{wilson_lower_bound(s, t):.4f}"]
              for (task, model_id), (s, t) in merged.items()]
@@ -1137,7 +1139,6 @@ def _cmd_calibrate(args) -> int:
         print(f"merged {args.results} from line {lines + 1}: lines 1 to {lines}, its first {size} bytes, are merged "
               f"already (results sha256 {held})")
     if records is not None:
-        _append_outcomes(outcomes_path, records)
         print(f"appended {len(records)} outcomes to {outcomes_path}, dataset_sha256 {digest}")
     return EXIT_OK
 
