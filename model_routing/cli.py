@@ -783,7 +783,10 @@ def _calibrate_locked(args) -> int:
             if caught:
                 signal.signal(signal.SIGTERM, signal.SIG_DFL)
     except _Stopped:
-        if lock is not None:   # SIGTERM is ignored by now, so this removal runs to its end
+        # SIGTERM is ignored here only when the stop cut the finally short, in or after its _drop_lock, so this
+        # removal runs to its end; after a held stop or a stop in the body the finally has removed the lock and set
+        # SIG_DFL back, so a SIGTERM now ends the process by its default action (DESIGN 10 v1.1005, row DOC112)
+        if lock is not None:
             _drop_lock(*lock)
         signal.signal(signal.SIGTERM, signal.SIG_DFL)
         signal.raise_signal(signal.SIGTERM)
