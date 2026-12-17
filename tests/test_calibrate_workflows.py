@@ -88,7 +88,8 @@ def test_calibrate_takes_the_workflows_option():
     command = sub.choices["calibrate"]
     assert {flag for action in command._actions for flag in action.option_strings} == {
         "-h", "--help", "--results", "--stats", "--outcomes", "--workflows",
-        "--take-stale-lock"}   # from v1.1008 (row CAL7)
+        "--take-stale-lock",   # from v1.1008 (row CAL7)
+        "--stale-lock-after"}   # from v1.1009 (row CAL7b)
     option = next(a for a in command._actions if "--workflows" in a.option_strings)
     assert (option.default, option.metavar, option.required) == (None, "FILE", False)
 
