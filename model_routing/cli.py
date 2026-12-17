@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import argparse
 import hashlib
+import io
 import json
 import os
 import re
@@ -14,13 +15,13 @@ from collections import Counter
 from dataclasses import asdict
 from datetime import date, datetime, time, timedelta, timezone
 from pathlib import Path
-from typing import List, Optional
+from typing import List, Optional, Tuple
 
 from . import DATA_DIR
 from .budget import BudgetExceeded, load_budgets
 from .demo import run_demo
-from .monitor import (_GZIP_START, _placed_logs, audited_results, budget_report, delegation_follow, drift_check,
-                      load_audits, load_records, opportunities, pair_results, report, shadow_pairs)
+from .monitor import (_GZIP_START, _numbered_lines, _placed_logs, audited_results, budget_report, delegation_follow,
+                      drift_check, load_audits, load_records, opportunities, pair_results, report, shadow_pairs)
 from .priors import Priors
 from .promotion import _combination, pair_outcomes, pair_workflow_outcomes, paired_promotion
 from .registry import Registry
@@ -795,6 +796,14 @@ def _cmd_calibrate(args) -> int:
     if digest in existing.results_sha256():
         raise _BadInput(f"{args.results} is merged into {args.stats} already (results sha256 {digest}), so "
                         "calibrating it again would count its trials twice")
+    prefix = _merged_prefix(Path(args.results), digest, existing.results_sha256())
+    if prefix is not None:   # DESIGN 10 v1.999: a merged file and the lines after it, which alone are merged
+        size, lines, count, held = prefix
+        try:
+            new = calibrate_from_results(rows[count:], workflows=workflows)
+        except ValueError as exc:
+            raise _BadInput(f"{args.results} from line {lines + 1}, after lines 1 to {lines} merged already "
+                            f"(results sha256 {held}): {exc}") from None
     merged = existing.merge(new)
     merged.record_results(digest)
     merged.save(stats_path)
@@ -805,10 +814,47 @@ def _cmd_calibrate(args) -> int:
         print()
         print(_combination_table(merged))
     print(f"\nwrote {stats_path}")
+    if prefix is not None:
+        print(f"merged {args.results} from line {lines + 1}: lines 1 to {lines}, its first {size} bytes, are merged "
+              f"already (results sha256 {held})")
     if records is not None:
         _append_outcomes(outcomes_path, records)
         print(f"appended {len(records)} outcomes to {outcomes_path}, dataset_sha256 {digest}")
     return EXIT_OK
+
+
+def _merged_prefix(path: Path, digest: str, held) -> Optional[Tuple[int, int, int, str]]:
+    """The longest prefix of the results file at ``path`` that ends on a line feed, is shorter than the file and
+    hashes to a digest in ``held``, as ``(bytes, lines, rows, digest)``, or None (DESIGN 10 v1.999, row CAL5).
+
+    None when ``held`` is empty, the file is gzip-compressed (its first two bytes are ``_GZIP_START``), its bytes
+    no longer hash to ``digest`` (the file changed since it was hashed) or no such prefix is found. The lines are
+    those the reader counts, ``\\r\\n``, ``\\r`` and ``\\n`` each ending one, and the rows those
+    ``_numbered_lines`` reads from the prefix's bytes, so ``rows[count:]`` of ``load_records`` are the rows after
+    it."""
+    held = set(held)
+    if not held:
+        return None
+    data = path.read_bytes()
+    if data[:2] == _GZIP_START or hashlib.sha256(data).hexdigest() != digest:
+        return None
+    running, found, start = hashlib.sha256(), None, 0
+    end = data.find(b"\n")
+    while 0 <= end < len(data) - 1:   # a line feed that ends a prefix shorter than the file
+        running.update(data[start:end + 1])
+        start = end + 1
+        value = running.hexdigest()   # hexdigest leaves the running hash as it was
+        if value in held:
+            found = (start, value)
+        end = data.find(b"\n", start)
+    if found is None:
+        return None
+    size, value = found
+    head = data[:size]
+    lines = head.count(b"\n") + head.count(b"\r") - head.count(b"\r\n")
+    with io.TextIOWrapper(io.BytesIO(head), encoding="utf-8", errors="surrogateescape") as handle:
+        count = sum(1 for _ in _numbered_lines(path, handle, False, None))
+    return size, lines, count, value
 
 
 def _gzip_compressed(path: Path) -> bool:

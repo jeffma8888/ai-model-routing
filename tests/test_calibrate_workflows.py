@@ -141,15 +141,18 @@ def test_an_existing_files_combinations_are_kept_and_shown_without_the_option(d)
     assert "review    draft=v/cheap, check=v/strong   6          6       0.6097          0.125000\n" in out
 
 
-def test_a_results_file_calibrated_twice_is_refused_and_a_copy_with_other_bytes_counts_its_runs_twice(d):
+def test_a_results_file_calibrated_twice_is_refused_and_a_copy_with_a_blank_line_first_counts_its_runs_twice(d):
     # named test_a_results_file_calibrated_twice_counts_its_runs_twice until v1.990 (row CAL1), whose calibrate
     # refuses a results file the stats file records; the record names a file's bytes, not its rows (4.3 v1.990),
-    # so the same lines with one more newline at the end count again, as v1.723's second run did
+    # so a copy with other bytes counts again, as v1.723's second run did; and
+    # test_a_results_file_calibrated_twice_is_refused_and_a_copy_with_other_bytes_counts_its_runs_twice until
+    # v1.999 (row CAL5), whose calibrate reads the same lines with one more newline at the end as the merged file
+    # and a blank line, counting no run again (10 v1.999), so the copy's blank line now comes first
     assert calibrate(d, *with_file(d))[0] == 0
     before = (d / "stats.json").read_bytes()
     code, out, err = calibrate(d, *with_file(d))
     assert (code, out) == (2, "") and " is merged into " in err and (d / "stats.json").read_bytes() == before
-    (d / "copy.jsonl").write_text((d / "results.jsonl").read_text(encoding="utf-8") + "\n", encoding="utf-8")
+    (d / "copy.jsonl").write_text("\n" + (d / "results.jsonl").read_text(encoding="utf-8"), encoding="utf-8")
     code, out, _ = calibrate(d, *with_file(d), results="copy.jsonl")
     assert code == 0
     assert Stats.load(d / "stats.json").workflow_runs("review") == {
