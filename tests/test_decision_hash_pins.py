@@ -27,6 +27,12 @@ ROOT = Path(__file__).resolve().parents[1]
 TESTS = ROOT / "tests"
 JSON_HASH = re.compile(r"sha256\(\s*json\.dumps\(")
 NO_BOUND = {
+    ("test_calibrate_changed_v1_1006.py",
+     'return hashlib.sha256(json.dumps([task, model, item, rerun]).encode("ascii")).hexdigest()[:16]'):
+        "a result row's task, model, item and rerun, the 4.3 v1.1006 key of the row, which holds no bound",
+    ("test_calibrate_outcomes.py",
+     'keys = sorted(hashlib.sha256(json.dumps([row["task"], row["model"], row["item"], row.get("rerun", 0)])'):
+        "each results row's task, model, item and rerun, the 4.3 v1.1006 keys a pinned stats file holds, no bound",
     ("test_cache_cascades.py",
      "exact.add(hashlib.sha256(json.dumps(decisions, sort_keys=True).encode()).hexdigest())"):
         "the exact bytes, to show that they differ under the two values of `z`",

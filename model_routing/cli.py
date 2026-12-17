@@ -1043,10 +1043,11 @@ def _new_item_keys(rows, existing: Stats, args) -> List[str]:
     again = [row for key, row in keyed if key in recorded]
     if again:
         first = again[0]
-        raise _BadInput(f"{args.results} repeats rows merged into {args.stats} already ({len(again)}, the first "
-                        f"task {first['task']!r}, model {first['model']!r}, item {first['item']!r}, rerun "
-                        f"{first.get('rerun', 0)}), so calibrating it would count them twice; to change a merged "
-                        "row, calibrate every results file into a new stats file")
+        raise _BadInput(f"{args.results} holds rows merged into {args.stats} already ({len(again)} of them; the "
+                        f"first task {first['task']!r}, model {first['model']!r}, item {first['item']!r}, rerun "
+                        f"{first.get('rerun', 0)}), so calibrating it would count them twice; to add new rows, "
+                        "calibrate a file of them alone, and to change a merged row, calibrate every results file "
+                        "into a new stats file")
     return list(dict.fromkeys(key for key, _ in keyed))
 
 

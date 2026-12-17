@@ -968,13 +968,14 @@ def _add_run_line(stats: Stats, row: dict, workflows: Optional[Mapping]) -> None
 def _item_key(row) -> Optional[str]:
     """The key ``calibrate`` records for a result row it merged (DESIGN 4.3 v1.1006): for a row with no
     ``workflow`` whose ``item`` is a non-empty string, the first 16 hex digits of the sha256 of
-    ``json.dumps([str(task), str(model), item, rerun])`` in ASCII, ``rerun`` 0 when the row has none; else None."""
+    ``json.dumps([task, model, item, rerun])`` in ASCII, task and model as the row holds them and ``rerun`` 0 when
+    the row has none; else None."""
     if not isinstance(row, dict) or "workflow" in row:
         return None
     item = row.get("item")
     if not isinstance(item, str) or not item:
         return None
-    text = json.dumps([str(row["task"]), str(row["model"]), item, row.get("rerun", 0)])
+    text = json.dumps([row["task"], row["model"], item, row.get("rerun", 0)])   # review iter-961 nit 1: 7 is not "7"
     return hashlib.sha256(text.encode("ascii")).hexdigest()[:16]
 
 
