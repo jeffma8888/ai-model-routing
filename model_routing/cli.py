@@ -763,7 +763,7 @@ def _calibrate_locked(args) -> int:
     """``calibrate`` under its lock file (DESIGN 10 v1.1001, row CAL6): ``_stats_lock`` makes it before
     ``_cmd_calibrate``, whose body is v1.1000's, reads any file, and ``_drop_lock`` removes it however the body ends,
     an exception or ``KeyboardInterrupt`` included; a run that finds it exits 2 before the body."""
-    lock = _stats_lock(args.stats)
+    lock = _stats_lock(args.stats, args.outcomes)
     try:
         return _cmd_calibrate(args)
     finally:
@@ -771,43 +771,71 @@ def _calibrate_locked(args) -> int:
             _drop_lock(*lock)
 
 
-def _stats_lock(stats: str) -> Optional[Tuple[str, Tuple[int, int]]]:
+def _stats_lock(stats: str, outcomes: Optional[str]) -> Optional[Tuple[str, Tuple[int, int], bytes]]:
     """Make ``calibrate``'s lock file, STATS's name with ``.lock`` after it in STATS's folder, a symbolic link at the
     end of STATS followed by ``_link_end`` as 4.3 v1.1000's save follows it, by ``os.open`` with ``O_CREAT |
-    O_EXCL``, and write this process's ID and a line feed into it; return its path and ``(st_dev, st_ino)``
-    (DESIGN 10 v1.1001, row CAL6). A name that exists, whatever is there, raises v1.1001's line; any other
-    ``OSError``, a missing folder or one the user may not write say, returns None, as does a failed write of the ID,
-    after which the file is removed, so the run goes on without a lock as v1.1000's."""
+    O_EXCL``, and write this process's ID, a space, 16 hex digits and a line feed into it; return its path,
+    ``(st_dev, st_ino)`` and those bytes (DESIGN 10 v1.1001, row CAL6). An ``--outcomes`` FILE that names it, resolved
+    or by another case of its name, raises v1.1001's outcomes line first, and a name that exists, whatever is there,
+    raises v1.1001's held line; any other ``OSError`` or ``ValueError``, a missing folder, one the user may not write
+    or a NUL say, and a STATS that ends in no name return None, as does a failed write or close, after which the file
+    is removed, so the run goes on without a lock as v1.1000's; any other exception there removes it and is raised."""
     try:
-        lock = _link_end(stats) + ".lock"
+        base = _link_end(stats)
+    except (OSError, ValueError):
+        return None
+    if os.path.basename(base) in ("", ".", ".."):   # review iter-953 nit 2: `dir/`, `.` and `..` name no file
+        return None
+    lock = base + ".lock"
+    if outcomes is not None:   # review iter-953 should-fix 2: the records would be appended to LOCK, then removed
+        try:
+            given, held = Path(outcomes).resolve(), Path(lock).resolve()
+        except (OSError, RuntimeError, ValueError):
+            given = held = None
+        if given is not None and (given == held or (_same_file(given.parent, held.parent)
+                                                    and _caseless(given.name) == _caseless(held.name))):
+            raise _BadInput(f"--outcomes {outcomes} names the stats file's lock file {lock}, which calibrate removes "
+                            "when it ends")
+    try:
         fd = os.open(lock, os.O_WRONLY | os.O_CREAT | os.O_EXCL | getattr(os, "O_BINARY", 0), 0o666)
     except FileExistsError:
         raise _BadInput(f"{stats} is in use by another calibrate run: {lock} exists, so nothing was read or written; "
                         f"run again once that run ends, or remove {lock} if no calibrate run is in flight, since a "
                         "killed run leaves it") from None
-    except OSError:
+    except (OSError, ValueError):
         return None
     try:
-        made = os.fstat(fd)
-        data = f"{os.getpid()}\n".encode("ascii")
-        while data:
-            data = data[os.write(fd, data):]
-    except OSError:
-        os.close(fd)
-        _drop_lock(lock, None)
+        try:
+            made = os.fstat(fd)
+            text = f"{os.getpid()} {os.urandom(8).hex()}\n".encode("ascii")
+            data = text
+            while data:
+                data = data[os.write(fd, data):]
+        finally:
+            os.close(fd)
+    except OSError:   # review iter-953 should-fix 1: a failed write or close leaves no lock behind
+        _drop_lock(lock, None, b"")
         return None
-    os.close(fd)
-    return lock, (made.st_dev, made.st_ino)
+    except BaseException:   # should-fix 3: an interrupt while it is written removes it too
+        _drop_lock(lock, None, b"")
+        raise
+    return lock, (made.st_dev, made.st_ino), text
 
 
-def _drop_lock(lock: str, made: Optional[Tuple[int, int]]) -> None:
-    """Remove the lock file ``_stats_lock`` made while ``lock`` is still that file, ``os.lstat`` giving ``made`` as
-    ``(st_dev, st_ino)``, so one a user removed by hand and a later run made again is left to that run; ``made``
-    None removes it as it is (DESIGN 10 v1.1001). An ``OSError`` is ignored."""
+def _drop_lock(lock: str, made: Optional[Tuple[int, int]], text: bytes) -> None:
+    """Remove the lock file ``_stats_lock`` made while ``lock`` is still a regular file whose ``(st_dev, st_ino)``
+    by ``os.lstat`` is ``made`` and which holds ``text``, so one a user removed by hand and a later run made again is
+    left to that run, in the freed inode too, which ext4 gives the next file made (review iter-953 must-fix 1);
+    ``made`` None removes it as it is (DESIGN 10 v1.1001). An ``OSError`` is ignored."""
     try:
-        now = os.lstat(lock)
-        if made is None or (now.st_dev, now.st_ino) == made:
-            os.unlink(lock)
+        if made is not None:
+            now = os.lstat(lock)
+            if not stat.S_ISREG(now.st_mode) or (now.st_dev, now.st_ino) != made:
+                return
+            with open(lock, "rb") as handle:
+                if handle.read(len(text) + 1) != text:
+                    return
+        os.unlink(lock)
     except OSError:
         pass
 
