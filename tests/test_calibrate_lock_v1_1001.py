@@ -250,7 +250,10 @@ def test_a_lock_file_made_again_by_another_run_is_left_in_place(tmp_path, monkey
         if how == "removed and made again":
             lock.unlink()
         lock.write_text(other, encoding="utf-8")
-        assert (os.stat(lock).st_ino == inode) is (how == "written over in its inode")
+        if how == "written over in its inode":
+            assert os.stat(lock).st_ino == inode
+        # removed and made again: ext4 gives the new file the freed inode, as on the CI runners, and APFS a new
+        # one, so either may be the case here; _drop_lock's byte check leaves both (row CI41)
     spy(monkeypatch, again)
     code, out, err = calibrate(results(tmp_path / "a.jsonl", "vendor/alpha"), tmp_path / "stats.json")
     assert (code, err) == (0, "")
