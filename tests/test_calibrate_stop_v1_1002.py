@@ -250,9 +250,13 @@ def test_a_lock_file_this_host_s_ended_process_left_is_named_as_such(tmp_path, m
 
 @POSIX
 @pytest.mark.parametrize("case", ["running", "may not signal", "another host", "a dash", "v1.1001's text", "a link"])
-def test_every_other_lock_file_gives_v1_1001_s_held_line(tmp_path, monkeypatch, case):
+def test_every_other_lock_file_gives_v1_1001_s_held_line(tmp_path, monkeypatch, request, case):
     monkeypatch.setattr(cli.socket, "gethostname", lambda: "a b" if case == "a dash" else HOST)
-    pid = os.getpid() if case == "running" else ended_pid()
+    child = None
+    if case == "running":   # from v1.1007 (row CAL6e) a running child, since the own ID is named stale
+        child = subprocess.Popen([sys.executable, "-c", "import time; time.sleep(120)"])
+        request.addfinalizer(lambda: (child.kill(), child.wait()))
+    pid = child.pid if case == "running" else ended_pid()
     stats, lock = tmp_path / "stats.json", tmp_path / "stats.json.lock"
     source = results(tmp_path / "a.jsonl", "vendor/alpha")
     host = {"another host": "box-2.example", "a dash": "-"}.get(case, HOST)
@@ -307,21 +311,23 @@ def test_the_stale_line_is_the_spec_s_and_the_held_line_v1_1001_s():
     assert ("`error: " + HELD.format(stats="STATS", lock="LOCK") + "`") in DESIGN.read_text(encoding="utf-8")
 
 
-def test_the_changelog_holds_v1_1002_and_its_clause_ends_the_status_line():
+def test_the_changelog_holds_v1_1002_and_its_clause_has_left_the_status_line():
     # named test_the_changelog_ends_with_v1_1002_and_the_status_line_leads_with_it until v1.1003 (row CAL6b),
-    # whose line follows it and whose clause leads, and
+    # whose line follows it and whose clause leads,
     # test_the_changelog_holds_v1_1002_and_its_clause_comes_second_in_the_status_line until v1.1006 (row CAL8),
-    # whose clause pushed v1.1001's off, so v1.1002's is the line's last
+    # whose clause pushed v1.1001's off, so v1.1002's was the line's last, and
+    # test_the_changelog_holds_v1_1002_and_its_clause_ends_the_status_line until v1.1007 (row CAL6e), whose
+    # clause pushed v1.1002's off
     changelog = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")
-    assert changelog[-5] == LINE
-    assert changelog[-6].startswith("- v1.1001 (2026-12-16): ")
+    assert changelog[-6] == LINE
+    assert changelog[-7].startswith("- v1.1001 (2026-12-16): ")
     assert sum(x.startswith("- v1.1002 ") for x in changelog) == 1
     assert LINE.isascii() and not any(d in LINE for d in NO_DASH) and len(LINE.encode("utf-8")) <= 600
     status = DESIGN.read_text(encoding="utf-8").split("\n")[2]
-    assert status.startswith("Status: v1.1006, 2026-12-17 (v1.1006, ")  # the newest version leads (each version moves this pin)
-    assert status.count("(row CAL6b); " + CLAUSE + "; earlier versions are in CHANGELOG.md)") == 1  # from v1.1006
+    assert status.startswith("Status: v1.1007, 2026-12-17 (v1.1007, ")  # the newest version leads (each version moves this pin)
+    assert "; v1.1002, " not in status and "(row CAL6a)" not in status and CLAUSE not in status  # from v1.1007
     assert "; v1.1001, " not in status and "(row CAL6)" not in status  # from v1.1006 (row CAL8)
     assert "; v1.998, " not in status and "(row SAME1)" not in status  # from v1.1003 (row CAL6b)
     assert "; v1.997, " not in status and "(row CAL4a)" not in status  # v1.1002's clause pushed v1.997's off
-    assert status.endswith(" (row CAL6a); earlier versions are in CHANGELOG.md)")
+    assert status.endswith(" (row CAL6b); earlier versions are in CHANGELOG.md)")
     assert status.count("; v1.") == 4 and status.isascii() and len(status.encode("utf-8")) <= 6000

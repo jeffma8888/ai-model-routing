@@ -347,11 +347,12 @@ def test_design_4_3_holds_v1_1006_after_v1_1004_and_ends_the_section():
 
 
 def test_design_10_holds_v1_1006_after_v1_1005_under_calibrate():
+    # from v1.1007 (row CAL6e) v1.1007's items follow, where v1.603's bullet did
     text = DESIGN.read_text(encoding="utf-8")
     lines = text[text.index("## 10. "):text.index("## 11. ")].split("\n")
     [at] = [i for i, x in enumerate(lines) if x.startswith("  - v1.1005 tests (tests/test_calibrate_removal_words_v1_1005.py): ")]
     assert lines[at + 1:at + 1 + len(ITEMS_10)] == ITEMS_10
-    assert lines[at + 1 + len(ITEMS_10)].startswith("- v1.603 `promote --task T --challenger ROUTE --margin M --outcomes FILE ")
+    assert lines[at + 1 + len(ITEMS_10)].startswith("  - v1.1007 own ID (row CAL6e, SCOUT iter 960; 10 v1.1002): ")
     for x in ITEMS_10:
         assert x.isascii() and not any(d in x for d in NO_DASH) and len(x.encode("utf-8")) <= 6000
         assert text.count(x) == 1
@@ -361,14 +362,18 @@ def test_design_10_holds_v1_1006_after_v1_1005_under_calibrate():
     assert ("`error: " + spec + "`") in check
 
 
-def test_the_changelog_ends_with_v1_1006_and_the_status_line_leads_with_it():
+def test_the_changelog_holds_v1_1006_and_its_clause_comes_second_in_the_status_line():
+    # named test_the_changelog_ends_with_v1_1006_and_the_status_line_leads_with_it until v1.1007 (row CAL6e),
+    # whose line follows it and whose clause leads
     changelog = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")
-    assert changelog[-1] == LINE
-    assert changelog[-2].startswith("- v1.1005 (2026-12-17): ")
+    assert changelog[-2] == LINE
+    assert changelog[-3].startswith("- v1.1005 (2026-12-17): ")
     assert sum(x.startswith("- v1.1006 ") for x in changelog) == 1
     assert LINE.isascii() and not any(d in LINE for d in NO_DASH) and len(LINE.encode("utf-8")) <= 600
     status = DESIGN.read_text(encoding="utf-8").split("\n")[2]
-    assert status.startswith("Status: v1.1006, 2026-12-17 (" + CLAUSE + "; v1.1005, docs, code and tests: ")
+    assert status.startswith("Status: v1.1007, 2026-12-17 (v1.1007, ")  # the newest version leads (each version moves this pin)
+    assert status.count("(row CAL6e); " + CLAUSE + "; v1.1005, docs, code and tests: ") == 1  # from v1.1007
+    assert "; v1.1002, " not in status and "(row CAL6a)" not in status  # from v1.1007 (row CAL6e)
     assert "; v1.1001, " not in status and "(row CAL6)" not in status  # v1.1006's clause pushed v1.1001's off
-    assert status.endswith(" (row CAL6a); earlier versions are in CHANGELOG.md)")
+    assert status.endswith(" (row CAL6b); earlier versions are in CHANGELOG.md)")
     assert status.count("; v1.") == 4 and status.isascii() and len(status.encode("utf-8")) <= 6000
