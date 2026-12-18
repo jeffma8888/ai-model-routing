@@ -250,7 +250,9 @@ def test_the_check_follows_the_gzip_check_and_precedes_the_hash():
     assert isinstance(check, ast.If) and ast.unparse(check.test) == "refusal is not None" and not check.orelse
     assert ast.unparse(check.body) == ("raise _BadInput(f'--outcomes {args.outcomes} cannot be appended to: "
                                        "{refusal}')")
-    after = body[gz + 3]  # the hash v1.602 computes, matched by its target so this file names no hash call
+    # from v1.1017 (row CAL10) its cut-line check, two statements, follows, so the hash is the fifth after gz
+    assert ast.unparse(body[gz + 3]) == "cut = _cut_last_line(outcomes_path)"
+    after = body[gz + 5]  # the hash v1.602 computes, matched by its target so this file names no hash call
     assert isinstance(after, ast.Assign) and [ast.unparse(t) for t in after.targets] == ["digest"]
 
 

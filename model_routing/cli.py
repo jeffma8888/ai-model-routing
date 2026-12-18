@@ -1105,6 +1105,13 @@ def _cmd_calibrate(args) -> int:
         refusal = _append_refusal(outcomes_path)
         if refusal is not None:   # v1.996: asked before any write, the append among them (v1.1015)
             raise _BadInput(f"--outcomes {args.outcomes} cannot be appended to: {refusal}")
+        cut = _cut_last_line(outcomes_path)
+        if cut is not None:   # v1.1017: records after it would leave it inside FILE, where promote stops
+            number, offset, count = cut
+            raise _BadInput(f"--outcomes {args.outcomes} ends in a cut line: line {number}, {count} bytes with no "
+                            "line end, is no JSON, as an append stopped inside a record leaves it, and records "
+                            "appended after it would leave it inside the file, where promote stops: cut the file "
+                            f"to its first {offset} bytes, its whole lines, and run again")
         digest = hashlib.sha256(Path(args.results).read_bytes()).hexdigest()
         records = item_outcomes(rows, dataset_sha256=digest)
     existing = Stats.load(stats_path) if stats_path.exists() else Stats()
@@ -1290,6 +1297,42 @@ def _folded_name(path: Path, other: Path) -> bool:
 def _caseless(name: str) -> str:
     """``name`` by Unicode canonical caseless matching, ``NFD(casefold(NFD(name)))`` (DESIGN 10 v1.995)."""
     return unicodedata.normalize("NFD", unicodedata.normalize("NFD", name).casefold())
+
+
+def _cut_last_line(path: Path) -> Optional[Tuple[int, int, int]]:
+    """FILE's last line when it has no line end and is no JSON, as a run ended inside its append leaves it, as
+    ``(its line number, the bytes before it, its bytes)``, else None (DESIGN 10 v1.1017, row CAL10). A FILE that is
+    missing, empty or ends in ``\\n`` is read no further than that byte; otherwise it is read in 1 MiB reads to count
+    its ``\\n`` bytes and find the last one. The line is blank, or JSON, by ``load_records``' reading: decoded as
+    UTF-8 with ``surrogateescape``, and a byte order mark at the start of line 1 read past."""
+    if not path.exists():
+        return None
+    with path.open("rb") as handle:
+        if handle.seek(0, 2) == 0:
+            return None
+        handle.seek(-1, 2)
+        if handle.read(1) == b"\n":
+            return None
+        handle.seek(0)
+        lines = offset = done = 0
+        for chunk in iter(lambda: handle.read(1 << 20), b""):
+            at = chunk.rfind(b"\n")
+            if at >= 0:
+                lines += chunk.count(b"\n")
+                offset = done + at + 1
+            done += len(chunk)
+        handle.seek(offset)
+        line = handle.read()
+    text = line.decode("utf-8", "surrogateescape")
+    if offset == 0 and text.startswith("\ufeff"):
+        text = text[1:]
+    if not text.strip():
+        return None
+    try:
+        json.loads(text)
+    except ValueError:
+        return lines + 1, offset, len(line)
+    return None
 
 
 _APPEND = os.O_WRONLY | os.O_APPEND | getattr(os, "O_BINARY", 0)   # DESIGN 10 v1.1016
