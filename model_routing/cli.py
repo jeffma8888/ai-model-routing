@@ -1120,6 +1120,7 @@ def _cmd_calibrate(args) -> int:
     new = calibrate_from_results(rows, workflows=workflows)
     stats_path = Path(args.stats)
     records = None
+    trim = None   # DESIGN 10 v1.1027 (row CAL10a): a stopped append's cut line, cut inside the append
     if args.outcomes is not None:  # DESIGN 10 v1.602: every check before any write
         outcomes_path = Path(args.outcomes)
         # v1.994: a hard link names the file too, which Path.resolve() does not find; v1.995: so may another
@@ -1143,14 +1144,18 @@ def _cmd_calibrate(args) -> int:
         if cut is not None:   # v1.1017: records after it would leave it inside FILE, where promote stops
             number, offset, count = cut
             held = _merged_already(Path(args.results), stats_path, rows)   # v1.1024: then v1.990 refuses it again
-            then = ", and run again" if held is None else (   # v1.1025: FILE named, as given
-                f"; the same command is then refused, since {args.results} is merged into {args.stats} already "
-                f"(results sha256 {held}), so no run of it writes the records of {args.results} that --outcomes "
-                f"{args.outcomes} lacks")
-            raise _BadInput(f"--outcomes {args.outcomes} ends in a cut line: line {number}, {count} bytes with no "
-                            "line end, is no JSON, as an append stopped inside a record leaves it, and records "
-                            "appended after it would leave it inside the file, where promote stops: cut the file "
-                            f"to its first {offset} bytes, its whole lines{then}")
+            line = None if held is not None else _stopped_append(outcomes_path, offset, count, Path(args.results),
+                                                                 rows)
+            if line is None:   # v1.1027: else the line starts one of this run's records, cut inside the append
+                then = ", and run again" if held is None else (   # v1.1025: FILE named, as given
+                    f"; the same command is then refused, since {args.results} is merged into {args.stats} already "
+                    f"(results sha256 {held}), so no run of it writes the records of {args.results} that --outcomes "
+                    f"{args.outcomes} lacks")
+                raise _BadInput(f"--outcomes {args.outcomes} ends in a cut line: line {number}, {count} bytes with no "
+                                "line end, is no JSON, as an append stopped inside a record leaves it, and records "
+                                "appended after it would leave it inside the file, where promote stops: cut the file "
+                                f"to its first {offset} bytes, its whole lines{then}")
+            trim = (number, offset, line)
         digest = hashlib.sha256(Path(args.results).read_bytes()).hexdigest()
         records = item_outcomes(rows, dataset_sha256=digest)
     existing = Stats.load(stats_path) if stats_path.exists() else Stats()
@@ -1171,7 +1176,8 @@ def _cmd_calibrate(args) -> int:
     merged = existing.merge(new)
     merged.record_results(digest)
     merged.record_items(keys)
-    appended = {"made": [], "opened": [], "at_open": [], "wrote": [], "closed": []}   # DESIGN 10 v1.1016, not held
+    appended = {"made": [], "opened": [], "at_open": [], "wrote": [], "closed": [],   # DESIGN 10 v1.1016, not held
+                "trim": trim, "trimmed": []}   # v1.1027: the cut line and, once cut, the cut's record
     try:
         if records is not None:   # DESIGN 10 v1.1015: FILE first, so a run ended before the save is merged again
             try:
@@ -1187,6 +1193,12 @@ def _cmd_calibrate(args) -> int:
             raise
     finally:
         _close_outcomes(appended)
+    if trim is not None:   # DESIGN 10 v1.1027 (row CAL10a): once FILE and the stats file are written
+        sys.stdout.flush()
+        print(f"warning: --outcomes {args.outcomes} ended in a cut line: line {trim[0]}, {len(trim[2])} bytes with no "
+              f"line end, the first {len(trim[2])} bytes of a record this run appends, as an append of {args.results} "
+              f"stopped inside a record leaves them, so the run cut the file to its first {trim[1]} bytes, its whole "
+              "lines, and appended its records after them", file=sys.stderr)
     table = [[task, model_id, s, t, f"{wilson_lower_bound(s, t):.4f}"]
              for (task, model_id), (s, t) in merged.items()]
     print(_table(["task", "model", "successes", "trials", "lower_bound_95"], table))
@@ -1219,6 +1231,27 @@ def _merged_already(results: Path, stats_path: Path, rows) -> Optional[str]:
         item_outcomes(rows, dataset_sha256=digest)   # v1.1025: v1.602's row check, before v1.990's on that run
         return digest
     except Exception:   # the refusal stands either way; only its last words change
+        return None
+
+
+def _stopped_append(path: Path, offset: int, count: int, results: Path, rows) -> Optional[bytes]:
+    """FILE's cut last line, the ``count`` bytes from ``offset`` that v1.1017's check found, when they are the first
+    bytes of ``json.dumps`` of one of the records this run appends, as UTF-8 (``item_outcomes`` of ``rows`` with
+    the sha256 of the results file at ``results``), as a run ended inside its append of the same RESULTS leaves
+    them, else None (DESIGN 10 v1.1027, row CAL10a). The bytes are read once more and compared byte for byte, a byte
+    order mark included; a FILE whose size is no longer ``offset + count`` gives None, and so does any ``Exception``
+    of the reads or of ``item_outcomes``, which keeps v1.1017's refusal; a ``KeyboardInterrupt`` or ``_Stopped`` is
+    raised."""
+    try:
+        with path.open("rb") as handle:
+            handle.seek(offset)
+            line = handle.read(count + 1)
+        if len(line) != count:
+            return None
+        digest = hashlib.sha256(results.read_bytes()).hexdigest()
+        lines = [json.dumps(record).encode("utf-8") for record in item_outcomes(rows, dataset_sha256=digest)]
+        return line if any(whole.startswith(line) for whole in lines) else None
+    except Exception:   # no proof: the refusal stands
         return None
 
 
@@ -1430,12 +1463,19 @@ def _cut_outcomes(path: Path, appended) -> None:
     if fd is None or not (appended["made"] or appended["at_open"]):
         return
     size = 0 if appended["made"] else appended["at_open"][0].st_size
+    trim = appended.get("trim") if appended.get("trimmed") else None
+    if trim is not None:   # DESIGN 10 v1.1027 (row CAL10a): once the cut line is cut, from its first K bytes
+        size = trim[1]
     try:
         now = os.fstat(fd)
         if now.st_size != size + sum(appended["wrote"]):
             return   # another process's bytes, before or after the run's: FILE is left as it is
         if not appended["made"]:
             os.ftruncate(fd, size)
+            if trim is not None:   # v1.1027: the cut line written back, so FILE is as it was before the run
+                view = memoryview(trim[2])
+                while view:
+                    view = view[os.write(fd, view):]
             return
         target = os.path.realpath(path)
         named = os.stat(target)
@@ -1459,7 +1499,8 @@ def _append_outcomes(path: Path, records, appended) -> None:
     end before the records. From v1.1021 (row OUT3) an ``OSError`` of the calls on the descriptor, which names no
     file, is raised again naming ``path``, its ``errno`` and ``strerror`` kept, so ``main``'s line ends ``: 'FILE'``."""
     lead = ""
-    if path.exists() and path.stat().st_size:
+    trim = appended.get("trim")   # DESIGN 10 v1.1027 (row CAL10a): cut to its first K bytes, which end in a line end
+    if trim is None and path.exists() and path.stat().st_size:
         with path.open("rb") as handle:
             handle.seek(-1, 2)
             if handle.read(1) != b"\n":
@@ -1482,6 +1523,13 @@ def _append_outcomes(path: Path, records, appended) -> None:
     fd = _held_fd(appended)
     try:   # v1.1021 (row OUT3): these calls raise with no file name, so their error is raised again naming FILE
         appended["at_open"].extend(map(os.fstat, (fd,)))
+        if trim is not None:   # v1.1027: cut on this descriptor only while FILE is the K + B bytes the check read
+            number, offset, line = trim
+            if appended["made"] or appended["at_open"][0].st_size != offset + len(line):
+                raise _BadInput(f"--outcomes {path} changed after the run read its cut line, line {number} of "
+                                f"{len(line)} bytes after its first {offset} bytes, so the run cut nothing and wrote "
+                                "nothing: run again")
+            appended["trimmed"].extend(map(os.ftruncate, (fd,), (offset,)))
         data = (("" if appended["made"] else lead) + lines).replace("\n", os.linesep).encode("utf-8")
         view = memoryview(data)
         while view:
