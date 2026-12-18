@@ -176,18 +176,21 @@ def test_design_4_3_holds_v1_1014_after_v1_1011_and_ends_the_section():
         assert words.count("`json.dumps([task, model, item, rerun], sort_keys=True)`") == 1
 
 
-def test_the_changelog_holds_v1_1014_and_its_clause_comes_second_in_the_status_line():
+def test_the_changelog_holds_v1_1014_and_its_clause_ends_the_status_line():
     # named test_the_changelog_ends_with_v1_1014_and_the_status_line_leads_with_it until v1.1015 (row CAL9),
-    # whose line follows it and whose clause leads
+    # whose line follows it and whose clause leads, and
+    # test_the_changelog_holds_v1_1014_and_its_clause_comes_second_in_the_status_line until v1.1018 (row CAL9c),
+    # whose clause pushed v1.1013's off, so v1.1014's is the line's last
     changelog = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")
-    assert changelog[-4] == LINE
-    assert changelog[-5].startswith("- v1.1013 (2026-12-17): ")
+    assert changelog[-5] == LINE
+    assert changelog[-6].startswith("- v1.1013 (2026-12-17): ")
     assert sum(x.startswith("- v1.1014 ") for x in changelog) == 1
     assert LINE.isascii() and not any(d in LINE for d in NO_DASH) and len(LINE.encode("utf-8")) <= 600
     status = DESIGN.read_text(encoding="utf-8").split("\n")[2]
-    assert status.startswith("Status: v1.1017, 2026-12-17 (v1.1017, ")  # the newest version leads (each version moves this pin)
-    assert status.count("(row CAL9); " + CLAUSE + "; v1.1013, spec and tests: ") == 1  # from v1.1015
+    assert status.startswith("Status: v1.1018, 2026-12-17 (v1.1018, ")  # the newest version leads (each version moves this pin)
+    assert status.count("(row CAL9); " + CLAUSE + "; earlier versions are in CHANGELOG.md)") == 1  # from v1.1018
+    assert "; v1.1013, " not in status and "(row CAL7e)" not in status  # from v1.1018 (row CAL9c)
     assert "; v1.1009, " not in status and "(row CAL7b)" not in status  # v1.1014's clause pushed v1.1009's off
     assert "; v1.1010, " not in status and "(row CAL7c)" not in status  # from v1.1015 (row CAL9)
-    assert status.endswith(" (row CAL7e); earlier versions are in CHANGELOG.md)")
+    assert status.endswith(" (row CAL8b); earlier versions are in CHANGELOG.md)")
     assert status.count("; v1.") == 4 and status.isascii() and len(status.encode("utf-8")) <= 6000

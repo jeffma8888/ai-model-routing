@@ -261,17 +261,23 @@ def test_the_spec_items_follow_v1_1016_s_and_precede_promote():
     lines = DESIGN.read_text(encoding="utf-8").split("\n")
     [at] = [i for i, x in enumerate(lines) if x.startswith("  - v1.1016 tests (tests/test_calibrate_own_bytes_v1_1016.py): ")]
     assert lines[at + 1:at + 1 + len(ITEMS)] == ITEMS
-    assert lines[at + 1 + len(ITEMS)].startswith("- v1.603 `promote --task T --challenger ROUTE ")
+    # from v1.1018 (row CAL9c) its items follow v1.1017's, before v1.603's promote bullet
+    assert lines[at + 1 + len(ITEMS)].startswith("  - v1.1018 FILE synced (row CAL9c, review iter-973 should-fix 4; ")
     for item in ITEMS:
         assert lines.count(item) == 1 and item.isascii() and not any(d in item for d in NO_DASH)
         assert len(item.encode("utf-8")) <= 6000
 
 
-def test_the_changelog_line_ends_the_file_and_the_status_line_leads_with_v1_1017():
+def test_the_changelog_holds_v1_1017_and_its_clause_comes_second_in_the_status_line():
+    # named test_the_changelog_line_ends_the_file_and_the_status_line_leads_with_v1_1017 until v1.1018 (row
+    # CAL9c), whose line follows it and whose clause leads
     changelog = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")
-    assert changelog[-1] == LINE and len(LINE.encode("utf-8")) <= 600 and LINE.isascii()
+    assert changelog[-2] == LINE and len(LINE.encode("utf-8")) <= 600 and LINE.isascii()
+    assert changelog[-1].startswith("- v1.1018 (2026-12-17): ")
     assert not any(d in LINE for d in NO_DASH)
     status = DESIGN.read_text(encoding="utf-8").split("\n")[2]
-    assert status.startswith("Status: v1.1017, 2026-12-17 (" + CLAUSE + "; v1.1016, spec, code and tests: ")
-    assert status.count("; v1.") == 4 and status.endswith("(row CAL7e); earlier versions are in CHANGELOG.md)")
+    assert status.startswith("Status: v1.1018, 2026-12-17 (v1.1018, ")  # the newest version leads (each version moves this pin)
+    assert status.count("(row CAL9c); " + CLAUSE + "; v1.1016, spec, code and tests: ") == 1  # from v1.1018
+    assert status.count("; v1.") == 4 and status.endswith("(row CAL8b); earlier versions are in CHANGELOG.md)")
     assert "; v1.1012, " not in status and "(row CAL7d)" not in status
+    assert "; v1.1013, " not in status and "(row CAL7e)" not in status  # from v1.1018 (row CAL9c)
