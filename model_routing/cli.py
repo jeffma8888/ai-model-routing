@@ -1142,10 +1142,11 @@ def _cmd_calibrate(args) -> int:
         cut = _cut_last_line(outcomes_path)
         if cut is not None:   # v1.1017: records after it would leave it inside FILE, where promote stops
             number, offset, count = cut
-            held = _merged_already(Path(args.results), stats_path)   # v1.1024: then v1.990 refuses the run again
-            then = ", and run again" if held is None else (
+            held = _merged_already(Path(args.results), stats_path, rows)   # v1.1024: then v1.990 refuses it again
+            then = ", and run again" if held is None else (   # v1.1025: FILE named, as given
                 f"; the same command is then refused, since {args.results} is merged into {args.stats} already "
-                f"(results sha256 {held}), so no run of it writes the records of {args.results} that the file lacks")
+                f"(results sha256 {held}), so no run of it writes the records of {args.results} that --outcomes "
+                f"{args.outcomes} lacks")
             raise _BadInput(f"--outcomes {args.outcomes} ends in a cut line: line {number}, {count} bytes with no "
                             "line end, is no JSON, as an append stopped inside a record leaves it, and records "
                             "appended after it would leave it inside the file, where promote stops: cut the file "
@@ -1201,17 +1202,22 @@ def _cmd_calibrate(args) -> int:
     return EXIT_OK
 
 
-def _merged_already(results: Path, stats_path: Path) -> Optional[str]:
+def _merged_already(results: Path, stats_path: Path, rows) -> Optional[str]:
     """The sha256 of the results file at ``results`` when the stats file at ``stats_path`` exists and records it as
     merged, else None (DESIGN 10 v1.1024, row CAL10b): v1.990's check, asked early for v1.1017's cut-line refusal
-    alone, so its words can say that the same command is then refused. Any ``Exception`` of reading either file
-    gives None, which keeps v1.1017's words, and the run after the cut meets that error where v1.990 reads the stats
-    file; a ``KeyboardInterrupt`` or ``_Stopped`` is raised."""
+    alone, so its words can say that the same command is then refused. From v1.1025 (row CAL10c) a recorded digest
+    is given only when ``rows``, RESULTS's rows, pass v1.602's row check (``item_outcomes``), which the run after
+    the cut asks before v1.990's. Any ``Exception`` of reading either file or of that check gives None, which keeps
+    v1.1017's words, and the run after the cut meets that error where the run reads the file or asks the check; a
+    ``KeyboardInterrupt`` or ``_Stopped`` is raised."""
     try:
         if not stats_path.exists():
             return None
         digest = hashlib.sha256(results.read_bytes()).hexdigest()
-        return digest if digest in Stats.load(stats_path).results_sha256() else None
+        if digest not in Stats.load(stats_path).results_sha256():
+            return None
+        item_outcomes(rows, dataset_sha256=digest)   # v1.1025: v1.602's row check, before v1.990's on that run
+        return digest
     except Exception:   # the refusal stands either way; only its last words change
         return None
 
