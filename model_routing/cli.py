@@ -1142,10 +1142,14 @@ def _cmd_calibrate(args) -> int:
         cut = _cut_last_line(outcomes_path)
         if cut is not None:   # v1.1017: records after it would leave it inside FILE, where promote stops
             number, offset, count = cut
+            held = _merged_already(Path(args.results), stats_path)   # v1.1024: then v1.990 refuses the run again
+            then = ", and run again" if held is None else (
+                f"; the same command is then refused, since {args.results} is merged into {args.stats} already "
+                f"(results sha256 {held}), so no run of it writes the records of {args.results} that the file lacks")
             raise _BadInput(f"--outcomes {args.outcomes} ends in a cut line: line {number}, {count} bytes with no "
                             "line end, is no JSON, as an append stopped inside a record leaves it, and records "
                             "appended after it would leave it inside the file, where promote stops: cut the file "
-                            f"to its first {offset} bytes, its whole lines, and run again")
+                            f"to its first {offset} bytes, its whole lines{then}")
         digest = hashlib.sha256(Path(args.results).read_bytes()).hexdigest()
         records = item_outcomes(rows, dataset_sha256=digest)
     existing = Stats.load(stats_path) if stats_path.exists() else Stats()
@@ -1195,6 +1199,21 @@ def _cmd_calibrate(args) -> int:
     if records is not None:
         print(f"appended {len(records)} outcomes to {outcomes_path}, dataset_sha256 {digest}")
     return EXIT_OK
+
+
+def _merged_already(results: Path, stats_path: Path) -> Optional[str]:
+    """The sha256 of the results file at ``results`` when the stats file at ``stats_path`` exists and records it as
+    merged, else None (DESIGN 10 v1.1024, row CAL10b): v1.990's check, asked early for v1.1017's cut-line refusal
+    alone, so its words can say that the same command is then refused. Any ``Exception`` of reading either file
+    gives None, which keeps v1.1017's words, and the run after the cut meets that error where v1.990 reads the stats
+    file; a ``KeyboardInterrupt`` or ``_Stopped`` is raised."""
+    try:
+        if not stats_path.exists():
+            return None
+        digest = hashlib.sha256(results.read_bytes()).hexdigest()
+        return digest if digest in Stats.load(stats_path).results_sha256() else None
+    except Exception:   # the refusal stands either way; only its last words change
+        return None
 
 
 def _new_item_keys(rows, existing: Stats, args) -> List[str]:
