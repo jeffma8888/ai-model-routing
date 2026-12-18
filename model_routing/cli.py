@@ -1350,11 +1350,15 @@ def _held_fd(appended) -> Optional[int]:
 
 
 def _close_outcomes(appended) -> None:
-    """Close the descriptor ``_append_outcomes`` opened, once (DESIGN 10 v1.1016)."""
+    """Close the descriptor ``_append_outcomes`` opened, once (DESIGN 10 v1.1016). From v1.1019 (row CAL9d) an
+    ``OSError`` of the close is not raised: it comes after v1.1018's sync or in a cut back, whose own error is."""
     fd = _held_fd(appended)
     if fd is not None:
         appended["closed"].append(fd)
-        os.close(fd)
+        try:
+            os.close(fd)
+        except OSError:
+            pass
 
 
 def _cut_outcomes(path: Path, appended) -> None:
@@ -1391,26 +1395,33 @@ def _append_outcomes(path: Path, records, appended) -> None:
     descriptor, its ``os.fstat`` at the open and each count ``os.write`` returns, each inside the one C call that
     makes it (``list.extend`` over ``map``, as 4.3 v1.1004's save keeps its descriptor), for ``_cut_outcomes``.
     From v1.1018 (row CAL9c) the descriptor is ``os.fsync``ed after the last write, so an error or a stop there
-    is the append's and cuts FILE back; FILE's folder is not synced."""
+    is the append's and cuts FILE back; FILE's folder is not synced. From v1.1019 (row CAL9d) the two opens are
+    tried once more when another process removes FILE between them, and a descriptor the run made gets no line
+    end before the records."""
     lead = ""
     if path.exists() and path.stat().st_size:
         with path.open("rb") as handle:
             handle.seek(-1, 2)
             if handle.read(1) != b"\n":
                 lead = "\n"
-    data = (lead + "".join(json.dumps(record) + "\n" for record in records)).replace("\n", os.linesep).encode("utf-8")
-    try:
-        appended["made"].extend(map(os.open, (path,), (_APPEND | os.O_CREAT | os.O_EXCL,), (0o666,)))
-    except FileExistsError:
+    lines = "".join(json.dumps(record) + "\n" for record in records)
+    for second in (False, True):   # v1.1019: once more for a FILE removed between the two opens
         try:
-            appended["opened"].extend(map(os.open, (path,), (_APPEND,)))
-        except FileNotFoundError:   # a dangling link, which O_EXCL does not follow: the run makes its target
-            if not os.path.islink(path):
-                raise
-            target = os.path.realpath(path)
-            appended["made"].extend(map(os.open, (target,), (_APPEND | os.O_CREAT | os.O_EXCL,), (0o666,)))
+            appended["made"].extend(map(os.open, (path,), (_APPEND | os.O_CREAT | os.O_EXCL,), (0o666,)))
+        except FileExistsError:
+            try:
+                appended["opened"].extend(map(os.open, (path,), (_APPEND,)))
+            except FileNotFoundError:   # a dangling link, which O_EXCL does not follow: the run makes its target
+                if not os.path.islink(path):
+                    if second:
+                        raise
+                    continue   # another process removed FILE after the O_EXCL open found it
+                target = os.path.realpath(path)
+                appended["made"].extend(map(os.open, (target,), (_APPEND | os.O_CREAT | os.O_EXCL,), (0o666,)))
+        break
     fd = _held_fd(appended)
     appended["at_open"].extend(map(os.fstat, (fd,)))
+    data = (("" if appended["made"] else lead) + lines).replace("\n", os.linesep).encode("utf-8")
     view = memoryview(data)
     while view:
         appended["wrote"].extend(map(os.write, (fd,), (view,)))
