@@ -315,7 +315,7 @@ def test_every_reader_call_in_the_cli_reads_an_option_the_restated_sentence_name
     assert calls == {
         ("_cmd_calibrate", "load_records", "args.results"),
         ("_promote_workflow", "load_records", "args.results"),
-        ("_cmd_promote", "load_records", "args.outcomes"),
+        ("_cmd_promote", "load_records", "path"),  # from v1.1022 (row OUT4): each FILE of args.outcomes, below
         ("_cmd_consensus_labels", "load_records", "args.grades"),
         ("_cmd_demo", "load_records", "Path(args.out) / 'calls.jsonl'"),
         ("_window_stats", "load_audits", "args.audits"), ("_window_stats", "_read_logs", "args.log"),
@@ -326,6 +326,11 @@ def test_every_reader_call_in_the_cli_reads_an_option_the_restated_sentence_name
         ("_cmd_drift", "load_audits", "args.audits"), ("_cmd_drift", "_read_logs", "args.log"),
         ("_cmd_evaluate", "_read_rows", "args.outcomes"),
     }
+    # from v1.1022 (row OUT4) promote reads each of its --outcomes files in one comprehension over the option
+    [promote] = [n for n in ast.walk(tree) if isinstance(n, ast.FunctionDef) and n.name == "_cmd_promote"]
+    loops = [(ast.unparse(g.target), ast.unparse(g.iter)) for n in ast.walk(promote) if isinstance(n, ast.ListComp)
+             for g in n.generators if "load_records" in ast.unparse(n.elt)]
+    assert loops == [("path", "args.outcomes")]
     source = (ROOT / "model_routing" / "evaluate.py").read_text(encoding="utf-8")
     reader = [n for n in ast.parse(source).body if isinstance(n, ast.FunctionDef) and n.name == "_read_rows"][0]
     body = ast.get_source_segment(source, reader)

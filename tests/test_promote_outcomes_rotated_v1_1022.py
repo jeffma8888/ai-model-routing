@@ -172,6 +172,23 @@ def test_a_cut_last_line_in_the_older_file_is_refused_naming_its_line(rotated):
     assert err.splitlines() == [f"error: {caught.value}"]
 
 
+def test_the_first_bad_file_given_ends_the_run_before_a_later_file_is_read(rotated):
+    # review iter-983 nit 1: a cut line in the first file given beside a second that is missing gives the first
+    # file's line, so the files are read in the order given and the first error ends the run
+    tmp_path, older, newer, whole, hashes = rotated
+    cut = tmp_path / "cut.jsonl.1"
+    cut.write_bytes(newer.read_bytes() + b'{"task": "t", "rou')
+    with pytest.raises(ValueError) as caught:
+        load_records(cut)
+    assert str(caught.value).startswith(f"{cut}:121: ")
+    missing = tmp_path / "missing.jsonl"
+    code, out, err = promote(tmp_path, cut, missing)
+    assert (code, out, err.splitlines()) == (2, "", [f"error: {caught.value}"])
+    code, out, err = promote(tmp_path, missing, cut)   # the other order: the missing file's line
+    assert (code, out, err.splitlines()) == (2, "", [f"error: [Errno 2] No such file or directory: '{missing}'"])
+    assert not missing.exists()
+
+
 def test_a_bad_record_is_named_by_its_file_when_more_than_one_is_given(rotated):
     tmp_path, older, newer, whole, hashes = rotated
     records = [json.loads(line) for line in newer.read_text(encoding="utf-8").splitlines()[:3]]
