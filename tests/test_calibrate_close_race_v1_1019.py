@@ -277,21 +277,23 @@ def test_the_spec_items_follow_v1_1018_s_and_precede_promote():
         assert len(item.encode("utf-8")) <= 6000
 
 
-def test_the_changelog_holds_v1_1019_and_its_clause_ends_the_status_line():
+def test_the_changelog_holds_v1_1019_and_its_clause_has_left_the_status_line():
     # named test_the_changelog_line_ends_the_file_and_the_status_line_leads_with_v1_1019 until v1.1020 (row
     # ARGS1), whose line follows it and whose clause leads, and
     # test_the_changelog_holds_v1_1019_and_its_clause_comes_second_in_the_status_line until v1.1023 (row OUT4b),
-    # whose clause pushed v1.1018's off, so v1.1019's is the line's last
+    # whose clause pushed v1.1018's off, so v1.1019's was the line's last, and
+    # test_the_changelog_holds_v1_1019_and_its_clause_ends_the_status_line until v1.1024 (row CAL10b), whose
+    # clause pushed v1.1019's off
     changelog = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")
-    assert changelog[-5] == LINE and len(LINE.encode("utf-8")) <= 600 and LINE.isascii()
-    assert changelog[-4].startswith("- v1.1020 (2026-12-18): ")
-    assert changelog[-6].startswith("- v1.1018 (2026-12-17): ")
+    assert changelog[-6] == LINE and len(LINE.encode("utf-8")) <= 600 and LINE.isascii()
+    assert changelog[-5].startswith("- v1.1020 (2026-12-18): ")
+    assert changelog[-7].startswith("- v1.1018 (2026-12-17): ")
     assert not any(d in LINE for d in NO_DASH)
     status = DESIGN.read_text(encoding="utf-8").split("\n")[2]
-    assert status.startswith("Status: v1.1023, 2026-12-18 (v1.1023, ")  # the newest version leads (each version moves this pin)
-    assert status.count("(row ARGS1); " + CLAUSE + END) == 1  # from v1.1023 (row OUT4b)
+    assert status.startswith("Status: v1.1024, 2026-12-18 (v1.1024, ")  # the newest version leads (each version moves this pin)
+    assert CLAUSE not in status and "; v1.1019, " not in status and "(row CAL9d)" not in status  # from v1.1024
     assert "; v1.1018, " not in status and "(row CAL9c)" not in status  # from v1.1023 (row OUT4b)
-    assert status.count("; v1.") == 4 and status.endswith("(row CAL9d)" + END)
+    assert status.count("; v1.") == 4 and status.endswith("(row ARGS1)" + END)  # from v1.1024 (row CAL10b)
     assert "; v1.1014, " not in status and "(row CAL8b)" not in status
     assert "; v1.1015, " not in status and "(row CAL9)" not in status  # from v1.1020 (row ARGS1)
     assert "; v1.1016, " not in status and "(row CAL9b)" not in status  # from v1.1021 (row OUT3)

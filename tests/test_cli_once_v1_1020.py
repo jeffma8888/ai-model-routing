@@ -318,18 +318,21 @@ def test_the_spec_items_follow_v1_411_s_evaluate_line_in_section_10():
         assert len(item.encode("utf-8")) <= 6000
 
 
-def test_the_changelog_holds_v1_1020_and_its_clause_comes_second_in_the_status_line():
+def test_the_changelog_holds_v1_1020_and_its_clause_ends_the_status_line():
     # named test_the_changelog_line_ends_the_file_and_the_status_line_leads_with_v1_1020 until v1.1021 (row
-    # OUT3), whose line follows it and whose clause leads
+    # OUT3), whose line follows it and whose clause leads, and
+    # test_the_changelog_holds_v1_1020_and_its_clause_comes_second_in_the_status_line until v1.1024 (row
+    # CAL10b), whose clause pushed v1.1019's off, so v1.1020's is the line's last
     changelog = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")
-    assert changelog[-4] == LINE and len(LINE.encode("utf-8")) <= 600 and LINE.isascii()
-    assert changelog[-3].startswith("- v1.1021 (2026-12-18): ")
-    assert changelog[-5].startswith("- v1.1019 (2026-12-17): ")
+    assert changelog[-5] == LINE and len(LINE.encode("utf-8")) <= 600 and LINE.isascii()
+    assert changelog[-4].startswith("- v1.1021 (2026-12-18): ")
+    assert changelog[-6].startswith("- v1.1019 (2026-12-17): ")
     assert not any(d in LINE for d in NO_DASH)
     status = DESIGN.read_text(encoding="utf-8").split("\n")[2]
-    assert status.startswith("Status: v1.1023, 2026-12-18 (v1.1023, ")  # the newest version leads (each version moves this pin)
-    assert status.count("(row OUT3); " + CLAUSE + "; v1.1019, spec, code and tests: ") == 1  # from v1.1021
-    assert status.count("; v1.") == 4 and status.endswith("(row CAL9d)" + END)
+    assert status.startswith("Status: v1.1024, 2026-12-18 (v1.1024, ")  # the newest version leads (each version moves this pin)
+    assert status.count("(row OUT3); " + CLAUSE + END) == 1  # from v1.1024 (row CAL10b)
+    assert status.count("; v1.") == 4 and status.endswith("(row ARGS1)" + END)  # from v1.1024 (row CAL10b)
+    assert "; v1.1019, " not in status and "(row CAL9d)" not in status  # from v1.1024 (row CAL10b)
     assert "; v1.1015, " not in status and "(row CAL9)" not in status
     assert "; v1.1016, " not in status and "(row CAL9b)" not in status  # from v1.1021 (row OUT3)
     assert "; v1.1017, " not in status and "(row CAL10)" not in status  # from v1.1022 (row OUT4)

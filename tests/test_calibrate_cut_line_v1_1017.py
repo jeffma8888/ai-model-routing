@@ -76,14 +76,16 @@ def snapshot(folder):
 
 # --- the refusal ------------------------------------------------------------------------------------------------
 
-@pytest.mark.parametrize("stats_held", ["none", "other", "merged"])
+# the "merged" case, a stats file that holds RESULTS already, has its own words from v1.1024 (row CAL10b):
+# tests/test_calibrate_cut_line_merged_v1_1024.py
+@pytest.mark.parametrize("stats_held", ["none", "other"])
 def test_the_probe_s_cut_line_is_refused_with_nothing_written(tmp_path, stats_held):
     rec = records(tmp_path)
     data, number, offset = probe_bytes(rec)
     folder = tmp_path / "run"
     folder.mkdir()
-    if stats_held != "none":   # "merged": the stats file holds RESULTS already, a cut line v1.1014's order left
-        results = results_rows(folder / "r.jsonl", "a/m" if stats_held == "merged" else "b/n")
+    if stats_held != "none":   # "other": the stats file holds another results file
+        results = results_rows(folder / "r.jsonl", "b/n")
         code, out, err = run(["calibrate", "--results", str(results), "--stats", str(folder / "s.json")])
         assert (code, err) == (0, ""), err
     outcomes = folder / "o.jsonl"
@@ -276,13 +278,13 @@ def test_the_changelog_holds_v1_1017_and_its_clause_has_left_the_status_line():
     # test_the_changelog_holds_v1_1017_and_its_clause_ends_the_status_line until v1.1022 (row OUT4), whose
     # clause pushed v1.1017's off
     changelog = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")
-    assert changelog[-7] == LINE and len(LINE.encode("utf-8")) <= 600 and LINE.isascii()
-    assert changelog[-6].startswith("- v1.1018 (2026-12-17): ")
+    assert changelog[-8] == LINE and len(LINE.encode("utf-8")) <= 600 and LINE.isascii()
+    assert changelog[-7].startswith("- v1.1018 (2026-12-17): ")
     assert not any(d in LINE for d in NO_DASH)
     status = DESIGN.read_text(encoding="utf-8").split("\n")[2]
-    assert status.startswith("Status: v1.1023, 2026-12-18 (v1.1023, ")  # the newest version leads (each version moves this pin)
+    assert status.startswith("Status: v1.1024, 2026-12-18 (v1.1024, ")  # the newest version leads (each version moves this pin)
     assert CLAUSE not in status and "; v1.1017, " not in status and "(row CAL10)" not in status  # from v1.1022 (row OUT4)
     assert "; v1.1016, " not in status and "(row CAL9b)" not in status  # from v1.1021 (row OUT3)
-    assert status.count("; v1.") == 4 and status.endswith("(row CAL9d); earlier versions are in CHANGELOG.md)")
+    assert status.count("; v1.") == 4 and status.endswith("(row ARGS1); earlier versions are in CHANGELOG.md)")
     assert "; v1.1012, " not in status and "(row CAL7d)" not in status
     assert "; v1.1013, " not in status and "(row CAL7e)" not in status  # from v1.1018 (row CAL9c)
