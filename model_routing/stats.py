@@ -849,12 +849,20 @@ class Stats:
         _save_whole(path, json.dumps(out, indent=2) + "\n")
 
 
+def _temp_tie(name: str) -> str:
+    """T of a stats file named ``name``, the last part of its path: the first 16 of the 64 hex digits of the sha256
+    of ``os.fsencode(name)`` (DESIGN 4.3 v1.1031, row STATS2). ``_save_whole`` puts it in its new file's name, and
+    a ``calibrate`` run that holds the stats file's lock removes the files of that name a killed save left."""
+    return hashlib.sha256(os.fsencode(name)).hexdigest()[:16]
+
+
 def _save_whole(path: PathLike, text: str) -> None:
     """Write ``text`` to the stats file at ``path`` whole or not at all (DESIGN 4.3 v1.1000, row STATS1).
 
-    v1.999's bytes (each line feed as ``os.linesep``, in UTF-8) go to a new file, ``.stats-<16 hex digits>.tmp``,
-    in the folder of the path ``_link_end`` finds, which is ``fsync``ed, closed and ``os.replace``d over that
-    path. Any exception before the replace ends closes and removes the new file, and an ``OSError`` is
+    v1.999's bytes (each line feed as ``os.linesep``, in UTF-8) go to a new file, ``.stats-<T>-<16 hex digits>.tmp``
+    from v1.1031 (row STATS2), T ``_temp_tie`` of the found path's name, where v1.1000 to v1.1030 named it
+    ``.stats-<16 hex digits>.tmp``, in the folder of the path ``_link_end`` finds, which is ``fsync``ed, closed and
+    ``os.replace``d over that path. Any exception before the replace ends closes and removes the new file, and an ``OSError`` is
     raised again naming only ``path`` as given; the descriptor and the replace are each recorded inside the C call
     that makes them, a ``list.extend`` over ``map``, so a stop at any instant once the file is made finds it and
     one before finds none (DESIGN 4.3 v1.1004, row STATS1b). A path that exists and is no regular file (a folder,
@@ -877,7 +885,9 @@ def _save_whole(path: PathLike, text: str) -> None:
     # that one C call, where Python runs no signal handler, so no stop falls between a call and its record
     try:
         target = _link_end(given)
-        new = os.path.join(os.path.dirname(target), f".stats-{os.urandom(8).hex()}.tmp")  # should-fix 1
+        # should-fix 1: 44 bytes whatever the target's name; v1.1031 (row STATS2): T ties the file to its stats file
+        new = os.path.join(os.path.dirname(target),
+                           f".stats-{_temp_tie(os.path.basename(target))}-{os.urandom(8).hex()}.tmp")
         made.extend(map(os.open, (new,), (flags,), (0o666,)))  # the descriptor, from the instant the file is made
         fd = made[0]
         view = memoryview(data)

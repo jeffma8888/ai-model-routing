@@ -30,7 +30,8 @@ from .priors import Priors
 from .promotion import _check_record, _combination, pair_outcomes, pair_workflow_outcomes, paired_promotion
 from .registry import Registry
 from .router import BATCH, FLAVORS, NoModelClearsBar, Policy, Router
-from .stats import (Stats, _item_key, _link_end, _planned_successes, calibrate_from_results, consensus_labels,
+from .stats import (Stats, _item_key, _link_end, _planned_successes, _temp_tie, calibrate_from_results,
+                    consensus_labels,
                     item_outcomes,
                     items_needed, wilson_lower_bound, workflow_candidates)
 from .tasks import _json_value, is_slice_name, load_tasks, load_workflows
@@ -823,7 +824,9 @@ def _calibrate_locked(args) -> int:
     CAL6a) ``_catch_sigterm`` first turns SIGTERM into ``_Stopped`` for the run, so a stopped run removes the lock
     file too and then ends by SIGTERM, the default handler put back. From v1.1003 (row CAL6b) a SIGTERM while
     ``_stats_lock`` runs and its result is stored is held by ``_TermHeld`` until ``lock`` holds it, and ``except
-    _Stopped`` removes the lock file again, so a stop while ``_drop_lock`` runs leaves none either."""
+    _Stopped`` removes the lock file again, so a stop while ``_drop_lock`` runs leaves none either. From v1.1031 (row
+    STATS2) a run that holds its lock first removes, by ``_drop_leftovers``, the files killed saves of its stats file
+    left, inside the ``try`` whose ``finally`` removes the lock."""
     caught = False
     lock = None
     try:   # review iter-955 must-fix 1: a SIGTERM just after the handler is set, or while it is put back, ends here
@@ -831,6 +834,8 @@ def _calibrate_locked(args) -> int:
             caught = _catch_sigterm()
             with _TermHeld(caught):   # review iter-955 should-fix 1: a SIGTERM in here waits until lock is stored
                 lock = _stats_lock(args.stats, args.outcomes, args.take_stale_lock, args.stale_lock_after)
+            if lock is not None:   # DESIGN 10 v1.1031 (row STATS2): once LOCK is held, before the body reads a file
+                _drop_leftovers(lock[0])
             return _cmd_calibrate(args)
         finally:
             if lock is not None:
@@ -1041,6 +1046,29 @@ def _stats_lock(stats: str, outcomes: Optional[str], take: bool = False,
         _drop_lock(lock, None, text)
         raise
     return lock, (made.st_dev, made.st_ino), text
+
+
+def _drop_leftovers(lock: str) -> None:
+    """Remove each entry of the folder of ``lock``, the lock file a run holds, or of the working folder when its path
+    names none, whose name is ``.stats-<T>-<16 hex digits>.tmp``, T ``_temp_tie`` of the stats file's name (LOCK's
+    less ``.lock``), and which ``os.lstat`` gives as a regular file, by ``os.unlink`` (DESIGN 10 v1.1031, row STATS2):
+    the files left by saves of that stats file that were killed before their replace. Another stats file's, one of
+    v1.1000's form and any entry that is no regular file, a link or a folder say, are left; an ``OSError`` is
+    ignored."""
+    folder, name = os.path.split(lock[:-len(".lock")])
+    form = re.compile(r"\.stats-" + _temp_tie(name) + r"-[0-9a-f]{16}\.tmp")
+    try:
+        names = os.listdir(folder or os.curdir)
+    except OSError:
+        return
+    for entry in names:
+        if form.fullmatch(entry):
+            path = os.path.join(folder, entry)
+            try:
+                if stat.S_ISREG(os.lstat(path).st_mode):
+                    os.unlink(path)
+            except OSError:
+                pass
 
 
 def _refuse_locked(stats: str, lock: str, gone: Optional[int]) -> None:

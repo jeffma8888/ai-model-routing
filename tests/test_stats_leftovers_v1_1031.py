@@ -202,7 +202,8 @@ def test_another_stats_file_s_files_old_names_links_and_folders_are_kept(tmp_pat
     folder.mkdir()
     (folder / "inside").write_bytes(b"kept\n")
     leftover(tmp_path, digits="333333333333333", data=b"15 digits\n")   # one digit short of the form
-    leftover(tmp_path, digits="0123456789ABCDEF", data=b"capitals\n")   # hex digits are lowercase
+    # hex digits are lowercase; other digits than mine below, which a volume that folds case would take for this name
+    leftover(tmp_path, digits="FEDCBA9876543210", data=b"capitals\n")
     (tmp_path / f"stats-{TIE}-4444444444444444.tmp").write_bytes(b"no leading dot\n")
     before = files(tmp_path)
     mine = leftover(tmp_path)
