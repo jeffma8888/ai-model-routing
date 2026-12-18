@@ -506,5 +506,5 @@ def test_the_changelog_holds_v1_874_and_its_clause_left_the_status_line():
     assert "; v1.874, " not in status and "(row T126)" not in status  # from v1.879 (row DEADLINE1c1)
     assert status.count("; v1.") == 4 and status.isascii()
     # from v1.912 (row ENSEMBLE1b), whose clause pushed v1.907's off, v1.908's ends it
-    assert status.endswith("`null` or `""`; no package module changes (row CAL8b); earlier versions are in "
+    assert status.endswith("`null` or `\"\"`; no package module changes (row CAL8b); earlier versions are in "
                            "CHANGELOG.md)")

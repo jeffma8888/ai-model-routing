@@ -242,5 +242,5 @@ def test_the_changelog_holds_v1_880_before_v1_881_and_its_clause_left_the_status
     # below names
     assert "; v1.880, " not in status and "(row REDACT1)" not in status
     assert "(row DEADLINE1c1)" not in status
-    assert status.endswith("`""`; no package module changes (row CAL8b); earlier versions are in CHANGELOG.md)")
+    assert status.endswith("`\"\"`; no package module changes (row CAL8b); earlier versions are in CHANGELOG.md)")
     assert status.count("; v1.") == 4 and "(row DEADLINE1b2)" not in status and status.isascii()

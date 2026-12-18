@@ -394,7 +394,7 @@ def test_the_changelog_holds_v1_833_and_its_clause_left_the_status_line():
     # from v1.873 (row BUDGET7a), whose clause pushed v1.868's off, v1.869's ends it
     # from v1.874 (row T126), whose clause pushed v1.869's off, v1.870's ends it
     # from v1.912 (row ENSEMBLE1b), whose clause pushed v1.907's off, v1.908's ends it
-    assert status.endswith("`null` or `""`; no package module changes "
+    assert status.endswith("`null` or `\"\"`; no package module changes "
                            "(row CAL8b); earlier versions are in CHANGELOG.md)")
     assert status.count("; v1.") == 4 and "; v1.829, " not in status and "; v1.830, " not in status
 
@@ -547,7 +547,7 @@ def test_the_changelog_holds_v1_834_and_its_clause_left_the_status_line():
     # from v1.873 (row BUDGET7a), whose clause pushed v1.868's off, v1.869's ends it
     # from v1.874 (row T126), whose clause pushed v1.869's off, v1.870's ends it
     # from v1.912 (row ENSEMBLE1b), whose clause pushed v1.907's off, v1.908's ends it
-    assert status.endswith("`null` or `""`; no package module changes "
+    assert status.endswith("`null` or `\"\"`; no package module changes "
                            "(row CAL8b); earlier versions are in CHANGELOG.md)")
     assert status.count("; v1.") == 4 and "; v1.829, " not in status and "; v1.830, " not in status
 
@@ -702,7 +702,7 @@ def test_the_changelog_holds_v1_835_and_its_clause_left_the_status_line():
     # from v1.873 (row BUDGET7a), whose clause pushed v1.868's off, v1.869's ends it
     # from v1.874 (row T126), whose clause pushed v1.869's off, v1.870's ends it
     # from v1.912 (row ENSEMBLE1b), whose clause pushed v1.907's off, v1.908's ends it
-    assert status.endswith("`null` or `""`; no package module changes "
+    assert status.endswith("`null` or `\"\"`; no package module changes "
                            "(row CAL8b); earlier versions are in CHANGELOG.md)")
     # from v1.836 (row HEALTH1a), whose clause pushed v1.831's off the line
     assert status.count("; v1.") == 4 and "; v1.830, " not in status and "; v1.831, " not in status

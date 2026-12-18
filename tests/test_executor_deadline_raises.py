@@ -314,4 +314,4 @@ def test_changelog_holds_v1_877_and_the_status_line_no_longer_does():
     status = DESIGN.read_text(encoding="utf-8").split("\n")[2]
     assert status.startswith("Status: v1.1018, 2026-12-17 (v1.1018, ")
     assert "(row DEADLINE1b1)" not in status and "v1.877, " not in status
-    assert status.endswith("`""`; no package module changes (row CAL8b); earlier versions are in CHANGELOG.md)")
+    assert status.endswith("`\"\"`; no package module changes (row CAL8b); earlier versions are in CHANGELOG.md)")

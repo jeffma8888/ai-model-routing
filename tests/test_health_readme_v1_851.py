@@ -253,7 +253,7 @@ def test_the_changelog_holds_v1_851_and_its_clause_left_the_status_line():
     # from v1.865 (row DOC75) v1.860's clause has left the line too, and v1.861's ends it
     # from v1.866 (row T125) v1.861's clause has left the line too, and v1.862's ends it
     # later versions pushed more off; the oldest clause kept ends it (v1.891's at v1.895, row T134)
-    assert status.endswith("`null` or `""`; no package module changes (row CAL8b); earlier versions are in "
+    assert status.endswith("`null` or `\"\"`; no package module changes (row CAL8b); earlier versions are in "
                            "CHANGELOG.md)")
     assert status.count("; v1.") == 4 and status.isascii() and "; v1.847, " not in status
     assert status.endswith(" (row CAL8b); earlier versions are in CHANGELOG.md)")  # (row T117) until v1.858 (row E29b),
