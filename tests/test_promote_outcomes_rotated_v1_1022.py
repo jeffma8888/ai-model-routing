@@ -190,16 +190,19 @@ def test_the_first_bad_file_given_ends_the_run_before_a_later_file_is_read(rotat
     assert not missing.exists()
 
 
-def test_a_bad_record_is_named_by_its_file_when_more_than_one_is_given(rotated):
+def test_a_bad_record_is_named_by_its_file_and_line_with_one_file_or_more(rotated):
+    # named test_a_bad_record_is_named_by_its_file_when_more_than_one_is_given until v1.1030 (row OUT5), which names
+    # the file and the record's line with one FILE too, where v1.1029 gave one FILE v1.603's `error: outcome record 3
+    # has no 'correct'` and more than one `error: FILE: outcome record 3 has no 'correct'`
     tmp_path, older, newer, whole, hashes = rotated
     records = [json.loads(line) for line in newer.read_text(encoding="utf-8").splitlines()[:3]]
     del records[2]["correct"]
     bad = tmp_path / "bad.jsonl"
     write_jsonl(bad, records)
-    code, out, err = promote(tmp_path, bad)   # one FILE: v1.603's line, which names no file
-    assert (code, out, err.splitlines()) == (2, "", ["error: outcome record 3 has no 'correct'"])
+    code, out, err = promote(tmp_path, bad)   # one FILE: from v1.1030 its name and the record's line
+    assert (code, out, err.splitlines()) == (2, "", [f"error: {bad}:3: outcome record has no 'correct'"])
     code, out, err = promote(tmp_path, older, bad)   # its third record, the stream's 243rd
-    assert (code, out, err.splitlines()) == (2, "", [f"error: {bad}: outcome record 3 has no 'correct'"])
+    assert (code, out, err.splitlines()) == (2, "", [f"error: {bad}:3: outcome record has no 'correct'"])
 
 
 def test_promote_s_outcomes_repeats_and_the_others_stay_one_value():
@@ -241,7 +244,7 @@ def test_design_10_holds_the_items_after_v1_1020_s():
         assert lines[at + k].startswith(start), k
         assert lines[at + k].isascii() and not any(d in lines[at + k] for d in NO_DASH)
     assert lines[at - 1].startswith("  - v1.1020 unchanged: every command line that gives each single-value option ")
-    assert lines[at + len(STARTS)].startswith("- v1.1028 an option by its full name (row ARGS2, ")  # from v1.1028
+    assert lines[at + len(STARTS)].startswith("- v1.1030 a bad record's file and line (row OUT5, ")  # from v1.1030
     text = "\n".join(lines[at:at + len(STARTS)])
     for words in ("each FILE is read in the order given by `load_records` (8.2)", "(8.2 v1.966)", "(8.2 v1.952)",
                   "(v1.1017)", "`error: FILE: outcome record N ...`", "`error: outcome record N ...`",
@@ -258,14 +261,15 @@ def test_the_changelog_holds_v1_1022_and_its_clause_has_left_the_status_line():
     # test_the_changelog_holds_v1_1022_and_its_clause_comes_second_in_the_status_line until v1.1026 (row
     # CAL10d), whose clause pushed v1.1021's off, so v1.1022's is the line's last
     changelog = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")
-    assert changelog[-8] == LINE and len(LINE.encode("utf-8")) <= 600 and LINE.isascii()
-    assert changelog[-9].startswith("- v1.1021 (2026-12-18): ")
-    assert changelog[-7].startswith("- v1.1023 (2026-12-18): ")  # from v1.1023 (row OUT4b)
+    assert changelog[-9] == LINE and len(LINE.encode("utf-8")) <= 600 and LINE.isascii()
+    assert changelog[-10].startswith("- v1.1021 (2026-12-18): ")
+    assert changelog[-8].startswith("- v1.1023 (2026-12-18): ")  # from v1.1023 (row OUT4b)
     assert not any(d in LINE for d in NO_DASH)
     status = DESIGN.read_text(encoding="utf-8").split("\n")[2]
-    assert status.startswith("Status: v1.1029, 2026-12-18 (v1.1029, ")  # the newest version leads (each version moves this pin)
+    assert status.startswith("Status: v1.1030, 2026-12-18 (v1.1030, ")  # the newest version leads (each version moves this pin)
     assert CLAUSE not in status and "; v1.1022, " not in status and "(row OUT4)" not in status  # from v1.1027
-    assert status.count("; v1.") == 4 and status.endswith("(row CAL10c)" + END)  # from v1.1029 (row CAL10e)
+    assert status.count("; v1.") == 4 and status.endswith("(row CAL10d)" + END)  # from v1.1030 (row OUT5)
+    assert "; v1.1025, " not in status and "(row CAL10c)" not in status  # from v1.1030 (row OUT5)
     assert "; v1.1024, " not in status and "(row CAL10b)" not in status  # from v1.1029 (row CAL10e)
     assert "; v1.1023, " not in status and "(row OUT4b)" not in status  # from v1.1028 (row ARGS2)
     assert "; v1.1021, " not in status and "(row OUT3)" not in status  # from v1.1026 (row CAL10d)

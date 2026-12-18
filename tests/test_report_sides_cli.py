@@ -316,19 +316,19 @@ def test_the_changelog_holds_v1_926_and_its_clause_has_left_the_status_line():
     # named test_the_changelog_ends_with_v1_926_and_the_status_line_leads_with_it until v1.927 (row DEL1ic2), whose
     # line follows it and whose clause leads
     changelog = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")
-    last = changelog[-104]
+    last = changelog[-105]
     assert last.startswith("- v1.926 (2026-12-12): spec, code and tests (8.3, 10, row DEL1i, part DEL1ic1). "
                            "`model-routing report --sides` passes `sides=True` to `report`")
     assert last.endswith("Without it every output keeps its bytes, and so does every README transcript.")
     assert last.isascii() and len(last.encode("utf-8")) <= 600 and not any(d in last for d in NO_DASH)
     assert sum(line.startswith("- v1.926 ") for line in changelog) == 1
-    assert changelog[-105].startswith("- v1.925 (2026-12-12): ")
+    assert changelog[-106].startswith("- v1.925 (2026-12-12): ")
     status = DESIGN.read_text(encoding="utf-8").split("\n")[2]
-    assert status.startswith("Status: v1.1029, 2026-12-18 (v1.1029, ")
+    assert status.startswith("Status: v1.1030, 2026-12-18 (v1.1030, ")
     assert "; v1.926, " not in status and "(row DEL1ic1)" not in status  # from v1.931 (row DOC101)
     # v1.926's clause pushed v1.921's (row ENSEMBLE4b) off, and v1.927's v1.922's (row ENSEMBLE4c); the line's last
     # clause is the one the endswith below names
     assert "; v1.922, " not in status
     assert "; v1.921, " not in status and "(row ENSEMBLE4b)" not in status
     assert status.count("; v1.") == 4 and status.isascii()
-    assert status.endswith("(row CAL10c); earlier versions are in CHANGELOG.md)")
+    assert status.endswith("(row CAL10d); earlier versions are in CHANGELOG.md)")

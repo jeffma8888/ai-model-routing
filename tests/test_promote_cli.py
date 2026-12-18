@@ -324,7 +324,8 @@ def test_unknown_task_challenger_or_a_bad_outcome_line_exit_2(tmp_path, capsys):
     with (tmp_path / "outcomes.jsonl").open("a", encoding="utf-8") as handle:
         handle.write('{"task": "t"}\n')
     assert promote(files, STRONG) == 2
-    assert "outcome record 121" in last_error(capsys)[0]
+    # from v1.1030 (row OUT5) the line names FILE and the record's line, where v1.1029 gave `outcome record 121`
+    assert last_error(capsys) == [f"error: {tmp_path / 'outcomes.jsonl'}:121: outcome record has no 'slice'"]
 
 
 def test_promote_changes_no_file(tmp_path, capsys):
