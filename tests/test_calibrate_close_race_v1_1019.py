@@ -157,10 +157,11 @@ def test_an_error_of_the_close_after_a_stop_in_the_append_leaves_the_stop(tmp_pa
 
 # --- FILE removed between the opens ------------------------------------------------------------------------------
 
-def removing_open(monkeypatch, outcomes, before_first=False, again=False):
+def removing_open(monkeypatch, outcomes, before_first=False, again=False, remade=False):
     """``os.open`` of FILE's path, each call's ``O_EXCL`` kept in order: another process removes FILE before the
     run's first open without ``O_EXCL``, or, with ``before_first``, before its first open; with ``again`` it also
-    makes FILE once more before the second ``O_EXCL`` open and removes it before the second open without it."""
+    makes FILE once more before the second ``O_EXCL`` open and removes it before the second open without it, and
+    with ``remade`` it makes FILE once more before the second ``O_EXCL`` open and leaves it."""
     real, seen, target = os.open, [], os.fspath(outcomes)
 
     def open_(path, flags, *args, **kwargs):
@@ -171,7 +172,7 @@ def removing_open(monkeypatch, outcomes, before_first=False, again=False):
                 os.remove(target)
             elif not excl and len(seen) in ((2, 4) if again else (2,)):
                 os.remove(target)
-            elif excl and again and len(seen) == 3:
+            elif excl and (again or remade) and len(seen) == 3:
                 Path(target).write_bytes(OTHER)
         return real(path, flags, *args, **kwargs)
     monkeypatch.setattr(os, "open", open_)
@@ -214,6 +215,19 @@ def test_a_file_removed_again_in_the_second_pass_ends_the_run_with_the_open_s_er
     assert not os.path.lexists(outcomes) and not stats.exists() and names(tmp_path) == ["r.jsonl"]
 
 
+def test_a_file_made_again_before_the_second_pass_is_appended_to(tmp_path, monkeypatch):
+    # review iter-979 nit 2: the second pass's O_EXCL open finds the other process's FILE, so the run opens it
+    out0, stats0, file0 = whole(tmp_path, None)
+    outcomes = tmp_path / "o.jsonl"
+    outcomes.write_bytes(BEFORE)
+    seen = removing_open(monkeypatch, outcomes, remade=True)
+    (code, out, err), stats = calibrate(tmp_path, outcomes)
+    assert (code, err) == (0, ""), err
+    assert seen == [True, False, True, False]
+    assert outcomes.read_bytes() == OTHER + file0   # that file's line, then the records, no line end between
+    assert out.replace(str(tmp_path), "FOLDER") == out0 and stats.read_bytes() == stats0
+
+
 # --- the code ---------------------------------------------------------------------------------------------------
 
 def test_the_close_swallows_its_error_and_the_opens_run_in_two_passes():
@@ -242,7 +256,7 @@ ITEMS = [
     "  - v1.1019 FILE removed between the opens (row CAL9d, review iter-974 nit 2; 10 v1.1016 append): to v1.1018, when the open with `O_EXCL` found FILE and another process removed FILE before the open without `O_EXCL`, that open's `FileNotFoundError`, for a FILE that is no link, ended the run exit 2 with `error: [Errno 2] No such file or directory: 'FILE'` and nothing written, where v1.1015's text-mode open for append made FILE. From v1.1019 the run then tries the two opens once more, `O_EXCL` first, so a FILE removed in that instant is made by the run, as a FILE missing at the first open is, and the run goes on as v1.1016 append says. On a descriptor the run made, which `O_EXCL` made empty, it writes no v1.602 line end before the records, the line end it adds after a last line with no line end, read before the opens from a FILE since removed, so a FILE the run made holds the records alone, as one missing at that read does; to v1.1018 a FILE removed between that read and the first open got that line end first, a blank line `load_records` skips.",
     "  - v1.1019 limits: the two opens are tried twice, not until one holds, so a FILE another process removes again between the second try's two opens ends the run as at v1.1018, exit 2 with that open's error and nothing written. A FILE removed while the run reads its last byte, before the opens, still ends the run exit 2 with that read's `FileNotFoundError`, and v1.1017's check of its last line, before that, reads FILE as v1.1017 says. A dangling link whose target another process makes between the open without `O_EXCL` and the open of the target still ends the run exit 2 with `FileExistsError`, as at v1.1016. The close's `OSError` is not printed: it comes after v1.1018's `os.fsync` returned, so FILE's bytes are on the disk as far as that call puts them there, or in a cut back, whose own errors are swallowed too (v1.1016 limits). POSIX leaves a descriptor's state after an error of `close` unspecified; Linux and macOS free it, and on a system that keeps it open the run holds it until the process exits.",
     "  - v1.1019 earlier words and unchanged: v1.1016 code's words that `_close_outcomes` closes the descriptor once hold, and from v1.1019 it also swallows the close's `OSError`. v1.1016 append's open `with O_WRONLY | O_APPEND` when FILE exists holds to v1.1018 for a FILE removed before that open; from v1.1019 the run then tries both opens again. Unchanged: every byte, line and exit code of a run whose close raises nothing and whose FILE no other process removes during the opens, so every README transcript and evidence file; every run without `--outcomes`; v1.1016's cut back and its limits, v1.1017's check and v1.1018's sync; `model_routing.__all__`.",
-    "  - v1.1019 code and tests: `_close_outcomes` (model_routing/cli.py) calls `os.close` in a `try` whose `except OSError` passes; `_append_outcomes` makes its two opens in a `for` of two passes, whose open without `O_EXCL`, finding no file and no link, ends the first pass by `continue` and raises in the second, and builds its bytes once a descriptor is open, with no v1.602 line end on one in `appended`'s `made` list. Tests (tests/test_calibrate_close_race_v1_1019.py): `os.close` patched to close FILE's descriptor and then raise `EIO`, after a save that is done, for a FILE missing and one ending in a line end, the run exiting 0 with the stdout, the stats file's bytes and FILE's bytes of a run not patched; that close in the cut back of a FILE the run made, after a save patched to raise a full volume's `OSError`, the save's error line and no FILE; that close in the `finally` on an existing FILE, after that save and after an append patched to raise `KeyboardInterrupt`, the save's error line or the stop raised and FILE as it was; `os.open` patched to remove FILE before the open without `O_EXCL`, for a FILE ending in a line end and one ending in a whole record with no line end, and to remove it before the first open, the run exiting 0 and FILE holding the records alone; FILE removed again in the second pass, exit 2 with the open's error line, nothing on stdout, no FILE and no stats file; the code's statements; and the spec, CHANGELOG and Status lines.",
+    "  - v1.1019 code and tests: `_close_outcomes` (model_routing/cli.py) calls `os.close` in a `try` whose `except OSError` passes; `_append_outcomes` makes its two opens in a `for` of two passes, whose open without `O_EXCL`, finding no file and no link, ends the first pass by `continue` and raises in the second, and builds its bytes once a descriptor is open, with no v1.602 line end on one in `appended`'s `made` list. Tests (tests/test_calibrate_close_race_v1_1019.py): `os.close` patched to close FILE's descriptor and then raise `EIO`, after a save that is done, for a FILE missing and one ending in a line end, the run exiting 0 with the stdout, the stats file's bytes and FILE's bytes of a run not patched; that close in the cut back of a FILE the run made, after a save patched to raise a full volume's `OSError`, the save's error line and no FILE; that close in the `finally` on an existing FILE, after that save and after an append patched to raise `KeyboardInterrupt`, the save's error line or the stop raised and FILE as it was; `os.open` patched to remove FILE before the open without `O_EXCL`, for a FILE ending in a line end and one ending in a whole record with no line end, and to remove it before the first open, the run exiting 0 and FILE holding the records alone; FILE removed again in the second pass, exit 2 with the open's error line, nothing on stdout, no FILE and no stats file, and made again by another process before the second pass, the run appending its records after that file's line (review iter-979 nit 2); the code's statements; and the spec, CHANGELOG and Status lines.",
 ]
 LINE = "- v1.1019 (2026-12-17): spec, code and tests (10, row CAL9d, review iter-974 nits 1 and 2). `calibrate --outcomes FILE` swallows an `OSError` of FILE's descriptor's close, which comes after the sync, so a run whose save is done exits 0 where v1.1018 exited 2, and tries its two opens of FILE once more when another process removes FILE between them, so it makes FILE, holding the records alone, where v1.1018 exited 2. Every README transcript and evidence file is unchanged."
 CLAUSE = "v1.1019, spec, code and tests: `calibrate --outcomes FILE` swallows an error of FILE's descriptor's close, and makes FILE when another process removes it between the run's two opens (row CAL9d)"
