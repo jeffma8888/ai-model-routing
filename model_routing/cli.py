@@ -13,6 +13,7 @@ import socket
 import stat
 import sys
 import unicodedata
+import weakref
 from collections import Counter
 from dataclasses import asdict
 from datetime import date, datetime, time, timedelta, timezone
@@ -43,7 +44,38 @@ class _BadInput(Exception):
     pass
 
 
+def _given(value) -> str:
+    """A value of an option given twice, as v1.1020's line names it: a string as ``repr`` gives it, any other value
+    as ``str`` gives it, and the values of an option that takes more than one joined by a space."""
+    if isinstance(value, list):
+        return " ".join(_given(v) for v in value)
+    return repr(value) if isinstance(value, str) else str(value)
+
+
+class _StoreOnce(argparse._StoreAction):
+    """argparse's ``store`` action for an option given at most once in one command (DESIGN 10 v1.1020, row ARGS1).
+
+    argparse keeps the second value of an option given twice and drops the first with no word; from v1.1020 the
+    second is a usage error naming both values. The namespace of the first call is held by a weak reference, so
+    one parser reads many command lines and only a second value on the same namespace is refused. A positional
+    argument is stored as before."""
+
+    def __call__(self, parser, namespace, values, option_string=None):
+        if self.option_strings:
+            first = getattr(self, "_first", None)
+            if first is not None and first[0]() is namespace:
+                raise argparse.ArgumentError(self, f"given twice: {_given(first[1])}, then {_given(values)}")
+            self._first = (weakref.ref(namespace), values)
+        super().__call__(parser, namespace, values, option_string)
+
+
 class _Parser(argparse.ArgumentParser):
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        # DESIGN 10 v1.1020 (row ARGS1): every option stored by the default action is given at most once
+        self.register("action", None, _StoreOnce)
+        self.register("action", "store", _StoreOnce)
+
     def error(self, message: str):
         self.print_usage(sys.stderr)
         raise _BadInput(message)
