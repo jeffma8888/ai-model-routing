@@ -41,16 +41,18 @@ def results_rows(path, model="a/m"):
     return path
 
 
-def calibrate(folder, outcomes):
-    results, stats = results_rows(folder / "r.jsonl"), folder / "s.json"
+def calibrate(folder, outcomes, model="a/m"):
+    results, stats = results_rows(folder / "r.jsonl", model), folder / "s.json"
     return run(["calibrate", "--results", str(results), "--stats", str(stats), "--outcomes", str(outcomes)]), stats
 
 
-def records(tmp_path):
-    """The bytes a run appends to a missing FILE, in a folder of its own: eight records, each with its line end."""
-    folder = tmp_path / "whole"
+def records(tmp_path, model="a/m"):
+    """The bytes a run appends to a missing FILE, in a folder of its own: eight records, each with its line end.
+    From v1.1027 (row CAL10a) the run cuts a cut line that starts one of its own records, so a refusal case takes
+    its cut line from another model's records (`c/o`), which starts none of the run's (`a/m`)."""
+    folder = tmp_path / ("whole" if model == "a/m" else "whole-" + model.replace("/", "-"))
     folder.mkdir()
-    (code, out, err), _ = calibrate(folder, folder / "o.jsonl")
+    (code, out, err), _ = calibrate(folder, folder / "o.jsonl", model)
     assert (code, err) == (0, ""), err
     return (folder / "o.jsonl").read_bytes()
 
@@ -80,7 +82,7 @@ def snapshot(folder):
 # tests/test_calibrate_cut_line_merged_v1_1024.py
 @pytest.mark.parametrize("stats_held", ["none", "other"])
 def test_the_probe_s_cut_line_is_refused_with_nothing_written(tmp_path, stats_held):
-    rec = records(tmp_path)
+    rec = records(tmp_path, "c/o")   # from v1.1027 (row CAL10a): a cut line that starts no record of the run
     data, number, offset = probe_bytes(rec)
     folder = tmp_path / "run"
     folder.mkdir()
@@ -204,7 +206,7 @@ def test_a_file_that_may_not_be_written_gets_v1_996_s_line_first(tmp_path):
 # --- the reader and the run again -------------------------------------------------------------------------------
 
 def test_load_records_stops_at_the_line_the_refusal_names(tmp_path):
-    data, number, offset = probe_bytes(records(tmp_path))
+    data, number, offset = probe_bytes(records(tmp_path, "c/o"))   # from v1.1027 (row CAL10a), as above
     outcomes = tmp_path / "o.jsonl"
     outcomes.write_bytes(data)
     (code, out, err), _ = calibrate(tmp_path, outcomes)
@@ -216,7 +218,7 @@ def test_load_records_stops_at_the_line_the_refusal_names(tmp_path):
 
 def test_the_run_again_after_the_cut_appends_after_the_whole_lines(tmp_path):
     rec = records(tmp_path)
-    data, number, offset = probe_bytes(rec)
+    data, number, offset = probe_bytes(records(tmp_path, "c/o"))   # from v1.1027 (row CAL10a), as above
     outcomes = tmp_path / "o.jsonl"
     outcomes.write_bytes(data)
     (code, out, err), stats = calibrate(tmp_path, outcomes)
@@ -302,13 +304,13 @@ def test_the_changelog_holds_v1_1017_and_its_clause_has_left_the_status_line():
     # test_the_changelog_holds_v1_1017_and_its_clause_ends_the_status_line until v1.1022 (row OUT4), whose
     # clause pushed v1.1017's off
     changelog = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")
-    assert changelog[-10] == LINE and len(LINE.encode("utf-8")) <= 600 and LINE.isascii()
-    assert changelog[-9].startswith("- v1.1018 (2026-12-17): ")
+    assert changelog[-11] == LINE and len(LINE.encode("utf-8")) <= 600 and LINE.isascii()
+    assert changelog[-10].startswith("- v1.1018 (2026-12-17): ")
     assert not any(d in LINE for d in NO_DASH)
     status = DESIGN.read_text(encoding="utf-8").split("\n")[2]
-    assert status.startswith("Status: v1.1026, 2026-12-18 (v1.1026, ")  # the newest version leads (each version moves this pin)
+    assert status.startswith("Status: v1.1027, 2026-12-18 (v1.1027, ")  # the newest version leads (each version moves this pin)
     assert CLAUSE not in status and "; v1.1017, " not in status and "(row CAL10)" not in status  # from v1.1022 (row OUT4)
     assert "; v1.1016, " not in status and "(row CAL9b)" not in status  # from v1.1021 (row OUT3)
-    assert status.count("; v1.") == 4 and status.endswith("(row OUT4); earlier versions are in CHANGELOG.md)")
+    assert status.count("; v1.") == 4 and status.endswith("(row OUT4b); earlier versions are in CHANGELOG.md)")
     assert "; v1.1012, " not in status and "(row CAL7d)" not in status
     assert "; v1.1013, " not in status and "(row CAL7e)" not in status  # from v1.1018 (row CAL9c)

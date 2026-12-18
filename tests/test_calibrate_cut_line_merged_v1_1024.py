@@ -44,12 +44,15 @@ def calibrate(results, stats, outcomes=None):
     return run(args + ([] if outcomes is None else ["--outcomes", str(outcomes)]))
 
 
-def probe(tmp_path):
+def probe(tmp_path, model="a/m"):
     """SCOUT iter 970's probe: the eight records a run appends to a missing FILE, the last cut to its first 100 bytes
-    with no line end; returns FILE's bytes, the cut line's number and the bytes before it."""
+    with no line end; returns FILE's bytes, the cut line's number and the bytes before it. From v1.1027 (row
+    CAL10a) a run whose stats file records no digest of RESULTS cuts a cut line that starts one of its own records,
+    so the cases that keep v1.1017's words take the records of another model (`c/o`), which start none of the
+    run's (`a/m`); the merged case keeps the run's own, which v1.1024's words still refuse."""
     folder = tmp_path / "whole"
     folder.mkdir()
-    (folder / "r.jsonl").write_text(rows(), encoding="utf-8")
+    (folder / "r.jsonl").write_text(rows(model=model), encoding="utf-8")
     code, out, err = calibrate(folder / "r.jsonl", folder / "s.json", folder / "o.jsonl")
     assert (code, err) == (0, ""), err
     lines = (folder / "o.jsonl").read_bytes().splitlines(keepends=True)
@@ -127,7 +130,7 @@ def test_the_run_after_the_cut_is_refused_by_v1_990_s_line_as_the_refusal_says(m
 
 @pytest.mark.parametrize("case", ["none", "other", "prefix"])
 def test_a_stats_file_that_records_no_digest_of_results_keeps_v1_1017_s_words(tmp_path, case):
-    data, number, offset = probe(tmp_path)
+    data, number, offset = probe(tmp_path, "c/o")   # from v1.1027 (row CAL10a)
     folder, results, stats, outcomes = folder_of(tmp_path)
     first = None
     if case != "none":   # "other": another results file; "prefix": RESULTS's first four lines, read past by v1.999
@@ -152,7 +155,7 @@ def test_a_stats_file_that_records_no_digest_of_results_keeps_v1_1017_s_words(tm
 
 
 def test_a_stats_file_the_run_cannot_load_keeps_v1_1017_s_words(tmp_path):
-    data, number, offset = probe(tmp_path)
+    data, number, offset = probe(tmp_path, "c/o")   # from v1.1027 (row CAL10a)
     folder, results, stats, outcomes = folder_of(tmp_path)
     results.write_text(rows(), encoding="utf-8")
     stats.write_bytes(b'{"stats": ')
@@ -257,16 +260,17 @@ def test_the_changelog_holds_v1_1024_and_its_clause_comes_second_in_the_status_l
     # named test_the_changelog_ends_with_v1_1024_and_the_status_line_leads_with_it until v1.1025 (row CAL10c),
     # whose line follows it and whose clause leads
     changelog = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")
-    assert changelog[-3] == LINE
-    assert changelog[-4].startswith("- v1.1023 (2026-12-18): ")
-    assert changelog[-2].startswith("- v1.1025 (2026-12-18): ")  # from v1.1025 (row CAL10c)
+    assert changelog[-4] == LINE
+    assert changelog[-5].startswith("- v1.1023 (2026-12-18): ")
+    assert changelog[-3].startswith("- v1.1025 (2026-12-18): ")  # from v1.1025 (row CAL10c)
     assert sum(x.startswith("- v1.1024 ") for x in changelog) == 1
     assert LINE.isascii() and not any(d in LINE for d in NO_DASH) and len(LINE.encode("utf-8")) <= 600
     status = DESIGN.read_text(encoding="utf-8").split("\n")[2]
-    assert status.startswith("Status: v1.1026, 2026-12-18 (v1.1026, ")  # the newest version leads (each version moves this pin)
+    assert status.startswith("Status: v1.1027, 2026-12-18 (v1.1027, ")  # the newest version leads (each version moves this pin)
     assert status.count("(row CAL10c); " + CLAUSE + "; v1.1023, docs and tests: ") == 1  # from v1.1025
     assert "; v1.1019, " not in status and "(row CAL9d)" not in status  # v1.1024's clause pushed v1.1019's off
-    assert status.endswith(" (row OUT4)" + END)  # from v1.1026 (row CAL10d)
+    assert status.endswith(" (row OUT4b)" + END)  # from v1.1027 (row CAL10a)
+    assert "; v1.1022, " not in status and "(row OUT4)" not in status  # from v1.1027 (row CAL10a)
     assert "; v1.1021, " not in status and "(row OUT3)" not in status  # from v1.1026 (row CAL10d)
     assert "; v1.1020, " not in status and "(row ARGS1)" not in status  # from v1.1025 (row CAL10c)
     assert status.count("; v1.") == 4 and status.isascii() and len(status.encode("utf-8")) <= 6000

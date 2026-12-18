@@ -110,20 +110,26 @@ def test_the_items_follow_v1_1025_s_and_precede_promote():
     [at] = [i for i, x in enumerate(lines)
             if x.startswith("  - v1.1025 code and tests: `_merged_already(results, stats, rows)` ")]
     assert lines[at + 1:at + 1 + len(ITEMS)] == ITEMS
-    assert lines[at + 1 + len(ITEMS)].startswith("- v1.603 `promote --task T --challenger ROUTE ")
+    # from v1.1027 (row CAL10a) its items follow v1.1026's, before v1.603's promote bullet
+    assert lines[at + 1 + len(ITEMS)].startswith("  - v1.1027 a stopped append cut (row CAL10a; ")
     for item in ITEMS:
         assert lines.count(item) == 1 and item.isascii() and not any(d in item for d in NO_DASH)
         assert len(item.encode("utf-8")) <= 6000
 
 
-def test_the_changelog_ends_with_v1_1026_and_the_status_line_leads_with_it():
+def test_the_changelog_holds_v1_1026_and_its_clause_comes_second_in_the_status_line():
+    # named test_the_changelog_ends_with_v1_1026_and_the_status_line_leads_with_it until v1.1027 (row CAL10a),
+    # whose line follows it and whose clause leads
     changelog = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")
-    assert changelog[-1] == LINE
-    assert changelog[-2].startswith("- v1.1025 (2026-12-18): ")
+    assert changelog[-2] == LINE
+    assert changelog[-3].startswith("- v1.1025 (2026-12-18): ")
+    assert changelog[-1].startswith("- v1.1027 (2026-12-18): ")  # from v1.1027 (row CAL10a)
     assert sum(x.startswith("- v1.1026 ") for x in changelog) == 1
     assert LINE.isascii() and not any(d in LINE for d in NO_DASH) and len(LINE.encode("utf-8")) <= 600
     status = DESIGN.read_text(encoding="utf-8").split("\n")[2]
-    assert status.startswith("Status: v1.1026, 2026-12-18 (" + CLAUSE + "; v1.1025, spec, code and tests: ")
+    assert status.startswith("Status: v1.1027, 2026-12-18 (v1.1027, ")  # the newest version leads (each version moves this pin)
+    assert status.count("(row CAL10a); " + CLAUSE + "; v1.1025, spec, code and tests: ") == 1  # from v1.1027
     assert "; v1.1021, " not in status and "(row OUT3)" not in status  # v1.1026's clause pushed v1.1021's off
-    assert status.endswith(" (row OUT4)" + END)
+    assert status.endswith(" (row OUT4b)" + END)  # from v1.1027 (row CAL10a)
+    assert "; v1.1022, " not in status and "(row OUT4)" not in status  # from v1.1027 (row CAL10a)
     assert status.count("; v1.") == 4 and status.isascii() and len(status.encode("utf-8")) <= 6000

@@ -147,12 +147,16 @@ def test_calibrate_is_item_outcomes_one_caller_in_the_package():
                 name = func.id if isinstance(func, ast.Name) else getattr(func, "attr", None)
                 if name == "item_outcomes":
                     calls.append(path.name)
-    # from v1.1025 (row CAL10c) twice in cli.py: _cmd_calibrate's and _merged_already's, which only it calls
-    assert calls == ["cli.py", "cli.py"]
+    # from v1.1025 (row CAL10c) twice in cli.py: _cmd_calibrate's and _merged_already's, which only it calls;
+    # from v1.1027 (row CAL10a) three times, with _stopped_append's, which only it calls too
+    assert calls == ["cli.py", "cli.py", "cli.py"]
     tree = ast.parse((PACKAGE / "cli.py").read_text(encoding="utf-8"))
     callers = sorted(f.name for f in tree.body if isinstance(f, ast.FunctionDef) for n in ast.walk(f)
                      if isinstance(n, ast.Call) and getattr(n.func, "id", None) == "item_outcomes")
-    assert callers == ["_cmd_calibrate", "_merged_already"]
+    assert callers == ["_cmd_calibrate", "_merged_already", "_stopped_append"]
+    stops = sorted(f.name for f in tree.body if isinstance(f, ast.FunctionDef) for n in ast.walk(f)
+                   if isinstance(n, ast.Call) and getattr(n.func, "id", None) == "_stopped_append")
+    assert stops == ["_cmd_calibrate"]
     asks = sorted(f.name for f in tree.body if isinstance(f, ast.FunctionDef) for n in ast.walk(f)
                   if isinstance(n, ast.Call) and getattr(n.func, "id", None) == "_merged_already")
     assert asks == ["_cmd_calibrate"]
@@ -209,13 +213,13 @@ def test_the_changelog_holds_v1_972_and_its_clause_has_left_the_status_line():
     # test_the_changelog_holds_v1_972_and_its_clause_ends_the_status_line until v1.977 (row LOG6q), whose clause
     # pushed v1.972's off
     changelog = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")
-    assert changelog[-55] == LINE
-    assert changelog[-56].startswith("- v1.971 (2026-12-14): ")
+    assert changelog[-56] == LINE
+    assert changelog[-57].startswith("- v1.971 (2026-12-14): ")
     assert sum(x.startswith("- v1.972 ") for x in changelog) == 1
     assert LINE.isascii() and not any(d in LINE for d in NO_DASH) and len(LINE.encode("utf-8")) <= 600
     status = design().split("\n")[2]
-    assert status.startswith("Status: v1.1026, 2026-12-18 (v1.1026, ")  # from v1.973 (row LOG6j)
+    assert status.startswith("Status: v1.1027, 2026-12-18 (v1.1027, ")  # from v1.973 (row LOG6j)
     assert CLAUSE not in status and "; v1.972, " not in status and "(row LOG6e)" not in status  # from v1.977
     assert "; v1.967, " not in status and "(row LOG6a)" not in status  # v1.972's clause pushed v1.967's off
-    assert status.endswith(" (row OUT4); earlier versions are in CHANGELOG.md)")
+    assert status.endswith(" (row OUT4b); earlier versions are in CHANGELOG.md)")
     assert status.count("; v1.") == 4 and status.isascii()
