@@ -1429,7 +1429,8 @@ def _append_outcomes(path: Path, records, appended) -> None:
     From v1.1018 (row CAL9c) the descriptor is ``os.fsync``ed after the last write, so an error or a stop there
     is the append's and cuts FILE back; FILE's folder is not synced. From v1.1019 (row CAL9d) the two opens are
     tried once more when another process removes FILE between them, and a descriptor the run made gets no line
-    end before the records."""
+    end before the records. From v1.1021 (row OUT3) an ``OSError`` of the calls on the descriptor, which names no
+    file, is raised again naming ``path``, its ``errno`` and ``strerror`` kept, so ``main``'s line ends ``: 'FILE'``."""
     lead = ""
     if path.exists() and path.stat().st_size:
         with path.open("rb") as handle:
@@ -1452,13 +1453,18 @@ def _append_outcomes(path: Path, records, appended) -> None:
                 appended["made"].extend(map(os.open, (target,), (_APPEND | os.O_CREAT | os.O_EXCL,), (0o666,)))
         break
     fd = _held_fd(appended)
-    appended["at_open"].extend(map(os.fstat, (fd,)))
-    data = (("" if appended["made"] else lead) + lines).replace("\n", os.linesep).encode("utf-8")
-    view = memoryview(data)
-    while view:
-        appended["wrote"].extend(map(os.write, (fd,), (view,)))
-        view = view[appended["wrote"][-1]:]
-    os.fsync(fd)   # v1.1018: FILE's records on the disk before the save writes the stats file's new file
+    try:   # v1.1021 (row OUT3): these calls raise with no file name, so their error is raised again naming FILE
+        appended["at_open"].extend(map(os.fstat, (fd,)))
+        data = (("" if appended["made"] else lead) + lines).replace("\n", os.linesep).encode("utf-8")
+        view = memoryview(data)
+        while view:
+            appended["wrote"].extend(map(os.write, (fd,), (view,)))
+            view = view[appended["wrote"][-1]:]
+        os.fsync(fd)   # v1.1018: FILE's records on the disk before the save writes the stats file's new file
+    except OSError as exc:   # as 4.3 v1.1000's save names the stats file
+        if exc.errno is None:
+            raise
+        raise OSError(exc.errno, exc.strerror, os.fspath(path)) from exc
 
 
 # DESIGN 10 v1.926: the five keys `report(..., sides=True)` adds (8.3 v1.923), in its order

@@ -245,7 +245,9 @@ def test_the_close_swallows_its_error_and_the_opens_run_in_two_passes():
     assert source.count("os.O_EXCL") == 2 and source.count("continue") == 1 and source.count("break") == 1
     at = append.body.index(loop)
     assert ast.unparse(append.body[at + 1]) == "fd = _held_fd(appended)"
-    data = [ast.unparse(n) for n in append.body[at + 1:] if ast.unparse(n).startswith("data = ")]
+    after = append.body[at + 1:]
+    after += [x for n in after if isinstance(n, ast.Try) for x in n.body]   # from v1.1021 (row OUT3) in its try
+    data = [ast.unparse(n) for n in after if ast.unparse(n).startswith("data = ")]
     assert len(data) == 1 and "appended['made']" in data[0]   # the line end left out on a made descriptor
 
 
