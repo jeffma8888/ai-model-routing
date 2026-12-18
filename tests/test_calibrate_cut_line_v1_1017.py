@@ -272,12 +272,12 @@ def test_the_changelog_holds_v1_1017_and_its_clause_comes_second_in_the_status_l
     # named test_the_changelog_line_ends_the_file_and_the_status_line_leads_with_v1_1017 until v1.1018 (row
     # CAL9c), whose line follows it and whose clause leads
     changelog = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")
-    assert changelog[-3] == LINE and len(LINE.encode("utf-8")) <= 600 and LINE.isascii()
-    assert changelog[-2].startswith("- v1.1018 (2026-12-17): ")
+    assert changelog[-4] == LINE and len(LINE.encode("utf-8")) <= 600 and LINE.isascii()
+    assert changelog[-3].startswith("- v1.1018 (2026-12-17): ")
     assert not any(d in LINE for d in NO_DASH)
     status = DESIGN.read_text(encoding="utf-8").split("\n")[2]
-    assert status.startswith("Status: v1.1019, 2026-12-17 (v1.1019, ")  # the newest version leads (each version moves this pin)
+    assert status.startswith("Status: v1.1020, 2026-12-18 (v1.1020, ")  # the newest version leads (each version moves this pin)
     assert status.count("(row CAL9c); " + CLAUSE + "; v1.1016, spec, code and tests: ") == 1  # from v1.1018
-    assert status.count("; v1.") == 4 and status.endswith("(row CAL9); earlier versions are in CHANGELOG.md)")
+    assert status.count("; v1.") == 4 and status.endswith("(row CAL9b); earlier versions are in CHANGELOG.md)")
     assert "; v1.1012, " not in status and "(row CAL7d)" not in status
     assert "; v1.1013, " not in status and "(row CAL7e)" not in status  # from v1.1018 (row CAL9c)
