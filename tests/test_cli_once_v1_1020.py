@@ -135,13 +135,15 @@ def fill(command, skip):
 # --- the walk -----------------------------------------------------------------------------------------------------
 
 def test_the_walk_finds_the_probe_s_options_and_the_repeating_ones():
+    # ("promote", "--outcomes") was in this list until v1.1022 (row OUT4), which gives it once per file
     for pair in [("calibrate", "--results"), ("calibrate", "--stats"), ("calibrate", "--outcomes"),
-                 ("promote", "--outcomes"), ("promote", "--margin"), ("promote", "--task"), ("pairs", "--routes"),
+                 ("evaluate", "--outcomes"), ("promote", "--margin"), ("promote", "--task"), ("pairs", "--routes"),
                  ("prices", "--today"), ("drift", "--window"), ("select", "--stats")]:
         assert pair in SINGLE
     assert len(SINGLE) > 90 and len(set(SINGLE)) == len(SINGLE)
     assert ("report", "--log") in REPEATING and ("select", "--exclude") in REPEATING
     assert ("evaluate", "--bar") in REPEATING and ("select-pair", "--root") in REPEATING
+    assert ("promote", "--outcomes") in REPEATING and ("promote", "--outcomes") not in SINGLE  # from v1.1022
     assert ("select", "--json") in FLAGS and ("calibrate", "--take-stale-lock") in FLAGS
     for command, parser in commands().items():
         dests = [a.dest for a in parser._actions if a.option_strings and single(a)]
@@ -279,12 +281,15 @@ def test_calibrate_given_two_results_files_merges_neither_and_writes_nothing(tmp
     assert (r0.read_bytes(), r1.read_bytes()) == (R0, R1)   # review iter-981 nit 4: whole bytes
 
 
-def test_promote_given_two_outcomes_files_names_both(tmp_path, monkeypatch):
+def test_promote_given_two_outcomes_files_is_no_usage_error(tmp_path, monkeypatch):
+    # named test_promote_given_two_outcomes_files_names_both until v1.1022 (row OUT4), from which promote
+    # --outcomes is given once per file (tests/test_promote_outcomes_rotated_v1_1022.py): the parse passes and the
+    # packaged tasks file, which holds no demo task, gives the line, before either FILE is read
     monkeypatch.chdir(tmp_path)
     code, out, err = run(["promote", "--task", "demo_faithfulness_judge", "--challenger", "demo/atlas-max",
                           "--margin", "0.05", "--outcomes", "p3-o.jsonl.1", "--outcomes", "p3-o.jsonl"])
     assert (code, out) == (2, "")
-    assert err.splitlines()[-1] == "error: argument --outcomes: given twice: 'p3-o.jsonl.1', then 'p3-o.jsonl'"
+    assert err.splitlines() == ["error: unknown task: 'demo_faithfulness_judge'"]
     assert list(tmp_path.iterdir()) == []
 
 
@@ -301,11 +306,13 @@ LINE = "- v1.1020 (2026-12-18): spec, code and tests (10, row ARGS1, SCOUT iter 
 CLAUSE = 'v1.1020, spec, code and tests: an option that takes one value, given twice in one command, is a usage error naming the option and both values, exit 2 with nothing read or written, where v1.1019 kept the second and dropped the first (row ARGS1)'
 
 
-def test_the_spec_items_end_section_10_after_v1_411_s_evaluate_line():
+def test_the_spec_items_follow_v1_411_s_evaluate_line_in_section_10():
+    # named test_the_spec_items_end_section_10_after_v1_411_s_evaluate_line until v1.1022 (row OUT4), whose items
+    # follow them
     lines = DESIGN.read_text(encoding="utf-8").split("\n")
     [at] = [i for i, x in enumerate(lines) if x.startswith("- v1.411 `evaluate` (12.4): once it has printed its tables ")]
     assert lines[at + 1:at + 1 + len(ITEMS)] == ITEMS
-    assert lines[at + 1 + len(ITEMS):at + 3 + len(ITEMS)] == ["", "## 11. Demo (`demo.py`)"]
+    assert lines[at + 1 + len(ITEMS)].startswith("- v1.1022 outcomes files (row OUT4, SCOUT iter 980; ")
     for item in ITEMS:
         assert lines.count(item) == 1 and item.isascii() and not any(d in item for d in NO_DASH)
         assert len(item.encode("utf-8")) <= 6000
@@ -315,13 +322,14 @@ def test_the_changelog_holds_v1_1020_and_its_clause_comes_second_in_the_status_l
     # named test_the_changelog_line_ends_the_file_and_the_status_line_leads_with_v1_1020 until v1.1021 (row
     # OUT3), whose line follows it and whose clause leads
     changelog = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")
-    assert changelog[-2] == LINE and len(LINE.encode("utf-8")) <= 600 and LINE.isascii()
-    assert changelog[-1].startswith("- v1.1021 (2026-12-18): ")
-    assert changelog[-3].startswith("- v1.1019 (2026-12-17): ")
+    assert changelog[-3] == LINE and len(LINE.encode("utf-8")) <= 600 and LINE.isascii()
+    assert changelog[-2].startswith("- v1.1021 (2026-12-18): ")
+    assert changelog[-4].startswith("- v1.1019 (2026-12-17): ")
     assert not any(d in LINE for d in NO_DASH)
     status = DESIGN.read_text(encoding="utf-8").split("\n")[2]
-    assert status.startswith("Status: v1.1021, 2026-12-18 (v1.1021, ")  # the newest version leads (each version moves this pin)
+    assert status.startswith("Status: v1.1022, 2026-12-18 (v1.1022, ")  # the newest version leads (each version moves this pin)
     assert status.count("(row OUT3); " + CLAUSE + "; v1.1019, spec, code and tests: ") == 1  # from v1.1021
-    assert status.count("; v1.") == 4 and status.endswith("(row CAL10)" + END)
+    assert status.count("; v1.") == 4 and status.endswith("(row CAL9c)" + END)
     assert "; v1.1015, " not in status and "(row CAL9)" not in status
     assert "; v1.1016, " not in status and "(row CAL9b)" not in status  # from v1.1021 (row OUT3)
+    assert "; v1.1017, " not in status and "(row CAL10)" not in status  # from v1.1022 (row OUT4)
