@@ -16,7 +16,7 @@ from test_promote_cli import CHEAP, STRONG, TODAY, WEAK, setup
 from test_promote_task_policy import state_rules, three_rows
 from test_promote_workflow_policy import BOTH_MID, MID, NANO, NANO_MID, base, demo  # noqa: F401 (demo is a fixture)
 from test_readme_production import cap_problems, paragraphs
-from test_readme_trim import GROWN_V1_898, GROWN_V1_902, GROWN_V1_907, GROWN_V1_909, GROWN_V1_927, GROWN_V1_928, GROWN_V1_953, GROWN_V1_956, GROWN_V1_1010, ADDED_V1_980, ADDED_V1_919, GROWN_V1_922  # v1.898 (row DOC82)
+from test_readme_trim import GROWN_V1_898, GROWN_V1_902, GROWN_V1_907, GROWN_V1_909, GROWN_V1_927, GROWN_V1_928, GROWN_V1_953, GROWN_V1_956, GROWN_V1_1010, GROWN_V1_1023, ADDED_V1_980, ADDED_V1_919, GROWN_V1_922  # v1.898 (row DOC82)
 from test_readme_trim import (ADDED_V1_762, ADDED_V1_771, CUT_V1_773, ADDED_V1_774, ADDED_V1_776, ADDED_V1_781, ADDED_V1_782, ADDED_V1_783, ADDED_V1_753, ADDED_V1_757, ADDED_V1_758, ADDED_V1_804, ADDED_V1_807, GROWN_V1_754, PAIRED_LEAD_V1_746, PRODUCTION,
                               PROMOTE_RULES_BYTES_V1_757, PROMOTE_RULES_LEAD_V1_757, README_SHA256_V1_753,
                               README_SHA256_V1_754, RULES_LEAD_V1_753, WORKFLOWS, WORKFLOWS_CAP, WORKFLOW_CAP_V1_724,
@@ -256,7 +256,8 @@ def test_the_section_is_under_its_cap_with_the_room_v1_752_states_for_demo2():
     # v1.953 (row LOG3b): GROWN_V1_953, the write-errors sentence less the three clauses dropped for room (tests/test_readme_write_errors_v1_953.py)
     # v1.956 (row LOG2b): GROWN_V1_956, the keep_records sentence naming `load_logs([path])` (tests/test_readme_live_log_v1_956.py)
     # v1.1010 (row CAL7c): GROWN_V1_1010, step 9's lock sentence less the pin sentence and the promote lead-in dropped for room (tests/test_readme_stale_lock_v1_1010.py)
-    assert size(text, PRODUCTION) == 26_724 + ADDED_V1_762 + ADDED_V1_771 + ADDED_V1_804 + GROWN_V1_820 + ADDED_V1_850 + GROWN_V1_851 + GROWN_V1_852 + GROWN_V1_869 + ADDED_V1_870 + ADDED_V1_872 + ADDED_V1_875 + ADDED_V1_885 + GROWN_V1_886 + GROWN_V1_887 + GROWN_V1_888 + GROWN_V1_898 + GROWN_V1_902 + GROWN_V1_907 + GROWN_V1_909 + GROWN_V1_927 + GROWN_V1_928 + GROWN_V1_953 + GROWN_V1_956 + GROWN_V1_1010  # v1.762 (row DEL3a): the paragraph on the depth cap
+    # v1.1023 (row OUT4b): GROWN_V1_1023, the promote paragraph's rotated-FILE sentence less the cheaper-challenger clause dropped for room (tests/test_readme_promote_rotated_v1_1023.py)
+    assert size(text, PRODUCTION) == 26_724 + ADDED_V1_762 + ADDED_V1_771 + ADDED_V1_804 + GROWN_V1_820 + ADDED_V1_850 + GROWN_V1_851 + GROWN_V1_852 + GROWN_V1_869 + ADDED_V1_870 + ADDED_V1_872 + ADDED_V1_875 + ADDED_V1_885 + GROWN_V1_886 + GROWN_V1_887 + GROWN_V1_888 + GROWN_V1_898 + GROWN_V1_902 + GROWN_V1_907 + GROWN_V1_909 + GROWN_V1_927 + GROWN_V1_928 + GROWN_V1_953 + GROWN_V1_956 + GROWN_V1_1010 + GROWN_V1_1023  # v1.762 (row DEL3a): the paragraph on the depth cap
 
 
 def test_every_other_readme_byte_keeps_v1_756_s():
@@ -285,11 +286,12 @@ def test_every_other_readme_byte_keeps_v1_756_s():
     # v1.953 (row LOG3b): GROWN_V1_953, the write-errors sentence less the three clauses dropped for room (tests/test_readme_write_errors_v1_953.py)
     # v1.956 (row LOG2b): GROWN_V1_956, the keep_records sentence naming `load_logs([path])` (tests/test_readme_live_log_v1_956.py)
     # v1.1010 (row CAL7c): GROWN_V1_1010, step 9's lock sentence less the pin sentence and the promote lead-in dropped for room (tests/test_readme_stale_lock_v1_1010.py)
+    # v1.1023 (row OUT4b): GROWN_V1_1023, the promote paragraph's rotated-FILE sentence less the cheaper-challenger clause dropped for room (tests/test_readme_promote_rotated_v1_1023.py)
     # v1.889 (row DOC79): ADDED_V1_889, its bullet on the adapter's redaction (tests/test_readme_redaction_v1_889.py)
     # v1.897 (row DOC81): ADDED_V1_897, its paragraph on the run's deadline (tests/test_readme_workflow_deadline_v1_897.py)
     # v1.919 (row DOC91): ADDED_V1_919, its `--panel-oracle-k` bullet in the evaluate subsection (tests/test_readme_panel_bound_v1_919.py)
     # v1.922 (row ENSEMBLE4c): GROWN_V1_922, the `--panel-oracle-k` bullet's LLMRouterBench words (tests/test_readme_panel_bound_v1_922.py)
-    assert len(text.encode("utf-8")) - len(v1_754.encode("utf-8")) == ADDED_V1_757 + ADDED_V1_758 + ADDED_V1_762 + ADDED_V1_771 - CUT_V1_773 + ADDED_V1_774 + ADDED_V1_776 + ADDED_V1_781 + ADDED_V1_782 + ADDED_V1_783 + ADDED_V1_804 + GROWN_V1_820 + ADDED_V1_850 + GROWN_V1_851 + GROWN_V1_852 + GROWN_V1_869 + ADDED_V1_870 + ADDED_V1_872 + GROWN_V1_875 + ADDED_V1_885 + GROWN_V1_886 + GROWN_V1_887 + GROWN_V1_888 + GROWN_V1_898 + GROWN_V1_902 + GROWN_V1_907 + GROWN_V1_909 + GROWN_V1_927 + GROWN_V1_928 + GROWN_V1_953 + GROWN_V1_956 + GROWN_V1_1010 + ADDED_V1_980 + ADDED_V1_919 + GROWN_V1_922 + ADDED_V1_889 + ADDED_V1_897 + ADDED_V1_807 + ADDED_V1_824 + GROWN_V1_832  # v1.758 (row DEMO2) too; v1.773 (row P2c3) less its cut
+    assert len(text.encode("utf-8")) - len(v1_754.encode("utf-8")) == ADDED_V1_757 + ADDED_V1_758 + ADDED_V1_762 + ADDED_V1_771 - CUT_V1_773 + ADDED_V1_774 + ADDED_V1_776 + ADDED_V1_781 + ADDED_V1_782 + ADDED_V1_783 + ADDED_V1_804 + GROWN_V1_820 + ADDED_V1_850 + GROWN_V1_851 + GROWN_V1_852 + GROWN_V1_869 + ADDED_V1_870 + ADDED_V1_872 + GROWN_V1_875 + ADDED_V1_885 + GROWN_V1_886 + GROWN_V1_887 + GROWN_V1_888 + GROWN_V1_898 + GROWN_V1_902 + GROWN_V1_907 + GROWN_V1_909 + GROWN_V1_927 + GROWN_V1_928 + GROWN_V1_953 + GROWN_V1_956 + GROWN_V1_1010 + GROWN_V1_1023 + ADDED_V1_980 + ADDED_V1_919 + GROWN_V1_922 + ADDED_V1_889 + ADDED_V1_897 + ADDED_V1_807 + ADDED_V1_824 + GROWN_V1_832  # v1.758 (row DEMO2) too; v1.773 (row P2c3) less its cut
     assert hashlib.sha256(v1_754.encode("utf-8")).hexdigest() == README_SHA256_V1_754
     v1_753 = without_v1_754(text)
     # v1.820 (row DOC67): GROWN_V1_820, its restated rate-limit paragraph (tests/test_rate_limit_readme_v1_820.py)
@@ -315,11 +317,12 @@ def test_every_other_readme_byte_keeps_v1_756_s():
     # v1.953 (row LOG3b): GROWN_V1_953, the write-errors sentence less the three clauses dropped for room (tests/test_readme_write_errors_v1_953.py)
     # v1.956 (row LOG2b): GROWN_V1_956, the keep_records sentence naming `load_logs([path])` (tests/test_readme_live_log_v1_956.py)
     # v1.1010 (row CAL7c): GROWN_V1_1010, step 9's lock sentence less the pin sentence and the promote lead-in dropped for room (tests/test_readme_stale_lock_v1_1010.py)
+    # v1.1023 (row OUT4b): GROWN_V1_1023, the promote paragraph's rotated-FILE sentence less the cheaper-challenger clause dropped for room (tests/test_readme_promote_rotated_v1_1023.py)
     # v1.889 (row DOC79): ADDED_V1_889, its bullet on the adapter's redaction (tests/test_readme_redaction_v1_889.py)
     # v1.897 (row DOC81): ADDED_V1_897, its paragraph on the run's deadline (tests/test_readme_workflow_deadline_v1_897.py)
     # v1.919 (row DOC91): ADDED_V1_919, its `--panel-oracle-k` bullet in the evaluate subsection (tests/test_readme_panel_bound_v1_919.py)
     # v1.922 (row ENSEMBLE4c): GROWN_V1_922, the `--panel-oracle-k` bullet's LLMRouterBench words (tests/test_readme_panel_bound_v1_922.py)
-    assert len(text.encode("utf-8")) - len(v1_753.encode("utf-8")) == ADDED_V1_757 + ADDED_V1_758 + ADDED_V1_762 + ADDED_V1_771 + GROWN_V1_754 - CUT_V1_773 + ADDED_V1_774 + ADDED_V1_776 + ADDED_V1_781 + ADDED_V1_782 + ADDED_V1_783 + ADDED_V1_804 + GROWN_V1_820 + ADDED_V1_850 + GROWN_V1_851 + GROWN_V1_852 + GROWN_V1_869 + ADDED_V1_870 + ADDED_V1_872 + GROWN_V1_875 + ADDED_V1_885 + GROWN_V1_886 + GROWN_V1_887 + GROWN_V1_888 + GROWN_V1_898 + GROWN_V1_902 + GROWN_V1_907 + GROWN_V1_909 + GROWN_V1_927 + GROWN_V1_928 + GROWN_V1_953 + GROWN_V1_956 + GROWN_V1_1010 + ADDED_V1_980 + ADDED_V1_919 + GROWN_V1_922 + ADDED_V1_889 + ADDED_V1_897 + ADDED_V1_807 + ADDED_V1_824 + GROWN_V1_832
+    assert len(text.encode("utf-8")) - len(v1_753.encode("utf-8")) == ADDED_V1_757 + ADDED_V1_758 + ADDED_V1_762 + ADDED_V1_771 + GROWN_V1_754 - CUT_V1_773 + ADDED_V1_774 + ADDED_V1_776 + ADDED_V1_781 + ADDED_V1_782 + ADDED_V1_783 + ADDED_V1_804 + GROWN_V1_820 + ADDED_V1_850 + GROWN_V1_851 + GROWN_V1_852 + GROWN_V1_869 + ADDED_V1_870 + ADDED_V1_872 + GROWN_V1_875 + ADDED_V1_885 + GROWN_V1_886 + GROWN_V1_887 + GROWN_V1_888 + GROWN_V1_898 + GROWN_V1_902 + GROWN_V1_907 + GROWN_V1_909 + GROWN_V1_927 + GROWN_V1_928 + GROWN_V1_953 + GROWN_V1_956 + GROWN_V1_1010 + GROWN_V1_1023 + ADDED_V1_980 + ADDED_V1_919 + GROWN_V1_922 + ADDED_V1_889 + ADDED_V1_897 + ADDED_V1_807 + ADDED_V1_824 + GROWN_V1_832
     assert hashlib.sha256(v1_753.encode("utf-8")).hexdigest() == README_SHA256_V1_753
 
 
@@ -357,15 +360,15 @@ def test_the_spec_changelog_and_status_state_v1_757():
     assert "so README is unchanged; every other" not in ten and "README is unchanged (row DOC62" not in ten
     status = design.splitlines()[2]
     # v1.758 (row DEMO2) led, so v1.757's clause was second; from v1.762 (row DEL3a) it is in CHANGELOG.md alone
-    assert status.startswith("Status: v1.1022, 2026-12-18 (v1.1022, ")
+    assert status.startswith("Status: v1.1023, 2026-12-18 (v1.1023, ")
     assert status.count("; v1.757, docs and tests: README's workflow section ends with a paragraph saying both "
                         "forms of `promote` take `--policy FILE` and `--exclude MODEL`, ") == 0
     # from v1.761 (row T64) its clause ended the line, v1.756's having left it for CHANGELOG.md alone, then
     # v1.758's at v1.762 (row DEL3a), and from v1.763 (row DEL4) v1.759's ended it
-    assert status.endswith("(row CAL9c); earlier versions are in CHANGELOG.md)") and "(row DOC62)" not in status
+    assert status.endswith("(row CAL9d); earlier versions are in CHANGELOG.md)") and "(row DOC62)" not in status
     assert "; v1.756, " not in status
-    assert re.findall(r"(?:\(|; )(v1\.\d+), ", status) == ["v1.1022", "v1.1021", "v1.1020", "v1.1019", "v1.1018"]
-    assert status.endswith("(row CAL9c); earlier versions are in CHANGELOG.md)") and "(row DOC60); " not in status
+    assert re.findall(r"(?:\(|; )(v1\.\d+), ", status) == ["v1.1023", "v1.1022", "v1.1021", "v1.1020", "v1.1019"]
+    assert status.endswith("(row CAL9d); earlier versions are in CHANGELOG.md)") and "(row DOC60); " not in status
     assert status.isascii() and len(status.encode("utf-8")) <= 6_000
     changelog = read("CHANGELOG.md").rstrip("\n").splitlines()
     # from v1.758 (row DEMO2) each changelog line below is one further from the end
@@ -382,7 +385,7 @@ def test_the_spec_changelog_and_status_state_v1_757():
     # from v1.769 (row BATCH1e) each changelog line below is one further from the end
     # from v1.770 (row BATCH1c) each changelog line below is one further from the end
     # from v1.771 (row BATCH1g) each changelog line below is one further from the end
-    assert changelog[-266].startswith("- v1.757 (2026-12-01): docs and tests (5.2, 10, row DOC62). ")
-    assert changelog[-266].count("The section is 6,997 of its 9,000 bytes; every other README byte keeps v1.756's.") == 1
-    assert changelog[-266].isascii() and len(changelog[-266].encode("utf-8")) <= 600
-    assert changelog[-267].startswith("- v1.756 (2026-12-01): ")
+    assert changelog[-267].startswith("- v1.757 (2026-12-01): docs and tests (5.2, 10, row DOC62). ")
+    assert changelog[-267].count("The section is 6,997 of its 9,000 bytes; every other README byte keeps v1.756's.") == 1
+    assert changelog[-267].isascii() and len(changelog[-267].encode("utf-8")) <= 600
+    assert changelog[-268].startswith("- v1.756 (2026-12-01): ")

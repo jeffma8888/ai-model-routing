@@ -140,9 +140,11 @@ def test_the_paragraph_says_the_check_complements_the_bar_and_how_to_use_it():
                    "Declare M before the run, and check each later challenger against the first route, since a "
                    "chain of k non-inferiority promotions can lose up to k times M: call `pair_outcomes` with the "
                    "first route as "
-                   "`current` and pass its two maps to `paired_promotion`.",
-                   "Under `cost_effective` the primary is already the cheapest passing route, so a cheaper "
-                   "challenger arises under `cost_blind` or on a `retry_same` task;",
+                   "`current` and pass its two maps to `paired_promotion`;",  # from v1.1023 (row OUT4b)
+                   # v1.1023 (row OUT4b) dropped the clause on when a cheaper challenger arises for room; DESIGN
+                   # 5.2 v1.605 states it (tests/test_readme_promote_rotated_v1_1023.py)
+                   "Give `--outcomes` once per file to read the files of a rotated FILE (`FILE.1`, "
+                   "`FILE.2.gz`, FILE) as one.",  # from v1.1023 (row OUT4b)
                    "for k challengers on one file pass `--alpha` 0.05/k.",
                    "([production lessons](research/production-lessons.md#switch-models-only-on-locked-data-and-a-significant-result))"):
         assert text.count(clause) == 1, clause

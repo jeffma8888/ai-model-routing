@@ -238,20 +238,22 @@ def test_the_spec_items_follow_v1_1017_s_and_precede_promote():
                                "not synced (row CAL9c), holds to v1.1017; ")
 
 
-def test_the_changelog_holds_v1_1018_and_its_clause_ends_the_status_line():
+def test_the_changelog_holds_v1_1018_and_its_clause_has_left_the_status_line():
     # named test_the_changelog_line_ends_the_file_and_the_status_line_leads_with_v1_1018 until v1.1019 (row
     # CAL9d), whose line follows it and whose clause leads, and
     # test_the_changelog_holds_v1_1018_and_its_clause_comes_second_in_the_status_line until v1.1022 (row OUT4),
-    # whose clause pushed v1.1017's off, so v1.1018's is the line's last
+    # whose clause pushed v1.1017's off, so v1.1018's is the line's last, and
+    # test_the_changelog_holds_v1_1018_and_its_clause_ends_the_status_line until v1.1023 (row OUT4b), whose clause
+    # pushed v1.1018's off
     changelog = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")
-    assert changelog[-5] == LINE and len(LINE.encode("utf-8")) <= 600 and LINE.isascii()
-    assert changelog[-4].startswith("- v1.1019 (2026-12-17): ")
-    assert changelog[-6].startswith("- v1.1017 (2026-12-17): ")
+    assert changelog[-6] == LINE and len(LINE.encode("utf-8")) <= 600 and LINE.isascii()
+    assert changelog[-5].startswith("- v1.1019 (2026-12-17): ")
+    assert changelog[-7].startswith("- v1.1017 (2026-12-17): ")
     assert not any(d in LINE for d in NO_DASH)
     status = DESIGN.read_text(encoding="utf-8").split("\n")[2]
-    assert status.startswith("Status: v1.1022, 2026-12-18 (v1.1022, ")  # the newest version leads (each version moves this pin)
-    assert status.count("(row CAL9d); " + CLAUSE + "; earlier versions are in CHANGELOG.md)") == 1  # from v1.1022
+    assert status.startswith("Status: v1.1023, 2026-12-18 (v1.1023, ")  # the newest version leads (each version moves this pin)
+    assert CLAUSE not in status and "; v1.1018, " not in status and "(row CAL9c)" not in status  # from v1.1023 (row OUT4b)
     assert "; v1.1017, " not in status and "(row CAL10)" not in status  # from v1.1022 (row OUT4)
-    assert status.count("; v1.") == 4 and status.endswith("(row CAL9c); earlier versions are in CHANGELOG.md)")
+    assert status.count("; v1.") == 4 and status.endswith("(row CAL9d); earlier versions are in CHANGELOG.md)")
     assert "; v1.1013, " not in status and "(row CAL7e)" not in status
     assert "; v1.1014, " not in status and "(row CAL8b)" not in status  # from v1.1019 (row CAL9d)

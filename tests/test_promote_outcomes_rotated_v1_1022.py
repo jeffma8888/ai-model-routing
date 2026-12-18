@@ -21,6 +21,7 @@ import pytest
 import model_routing.cli as cli
 from model_routing import load_records
 from model_routing.cli import main
+from test_readme_trim import without_v1_1023  # v1.1023 (row OUT4b)
 
 ROOT = Path(__file__).resolve().parents[1]
 DESIGN = ROOT / "DESIGN.md"
@@ -247,20 +248,27 @@ def test_design_10_holds_the_items_after_v1_1020_s_and_before_section_11():
         assert text.count(words) == 1, words
 
 
-def test_the_changelog_line_ends_the_file_and_the_status_line_leads_with_v1_1022():
+def test_the_changelog_holds_v1_1022_and_its_clause_comes_second_in_the_status_line():
+    # named test_the_changelog_line_ends_the_file_and_the_status_line_leads_with_v1_1022 until v1.1023 (row
+    # OUT4b), whose line follows it and whose clause leads
     changelog = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")
-    assert changelog[-1] == LINE and len(LINE.encode("utf-8")) <= 600 and LINE.isascii()
-    assert changelog[-2].startswith("- v1.1021 (2026-12-18): ")
+    assert changelog[-2] == LINE and len(LINE.encode("utf-8")) <= 600 and LINE.isascii()
+    assert changelog[-3].startswith("- v1.1021 (2026-12-18): ")
+    assert changelog[-1].startswith("- v1.1023 (2026-12-18): ")  # from v1.1023 (row OUT4b)
     assert not any(d in LINE for d in NO_DASH)
     status = DESIGN.read_text(encoding="utf-8").split("\n")[2]
-    assert status.startswith("Status: v1.1022, 2026-12-18 (" + CLAUSE + "; v1.1021, spec, code and tests: ")
-    assert status.count("; v1.") == 4 and status.endswith("(row CAL9c)" + END)
+    assert status.startswith("Status: v1.1023, 2026-12-18 (v1.1023, ")  # the newest version leads (each version moves this pin)
+    assert status.count("(row OUT4b); " + CLAUSE + "; v1.1021, spec, code and tests: ") == 1  # from v1.1023
+    assert status.count("; v1.") == 4 and status.endswith("(row CAL9d)" + END)
     assert "; v1.1017, " not in status and "(row CAL10)" not in status
 
 
-def test_readme_is_unchanged_and_the_help_names_the_repeat():
-    # README's promote paragraph names the repeat in row OUT4b, once its section has room (DESIGN 10 v1.1022)
-    assert "Give `--outcomes` once per file" not in README.read_text(encoding="utf-8")
+def test_readme_names_the_repeat_from_v1_1023_and_the_help_names_it():
+    # named test_readme_is_unchanged_and_the_help_names_the_repeat until v1.1023 (row OUT4b), whose `promote`
+    # paragraph names the repeat (tests/test_readme_promote_rotated_v1_1023.py); v1.1022's README did not
+    readme = README.read_text(encoding="utf-8")
+    assert "Give `--outcomes` once per file" not in without_v1_1023(readme)
+    assert readme.count("Give `--outcomes` once per file") == 1
     assert action_of("promote", "--outcomes").help == ("an outcomes file calibrate --outcomes appends to; give "
                                                      "--outcomes once per file to read the files of a rotated "
                                                      "one together")
