@@ -107,7 +107,13 @@ CASES = {
     "spaces": (b'{"a": 1}\n  {"b"', 2, 6, 9),
     "cr-lines": (b'{}\r{"b": ', 2, 6, 3),   # review iter-975 must-fix 1: a lone \r ends a line, as the reader reads it
     "cr-mixed": (b'{}\r\n{}\r{}\n{"d', 4, 3, 10),
-    "deep": (b'{}\n' + b"[" * 2000, 2, 2000, 3),   # review iter-975 must-fix 2: RecursionError, not ValueError
+    # review iter-975 must-fix 2: a line nested past json's depth raises RecursionError, which `_cut_last_line` reads
+    # as no JSON too. 2,000 brackets pass that depth on 3.10 and 3.11, whose C scanner stops at the recursion limit
+    # (1,000), so CI's 3.10 and 3.11 jobs pin the RecursionError arm; from 3.12 the C scanner nests deeper (on one
+    # machine, of ten depths from 1,000 to 1,000,000 brackets the first to raise RecursionError was 10,000 on 3.12
+    # and 3.13 and 100,000 on 3.14), so there the line ends inside the nesting and raises ValueError (review
+    # iter-985 nit 5, row T153)
+    "deep": (b'{}\n' + b"[" * 2000, 2, 2000, 3),
 }
 
 
@@ -159,6 +165,24 @@ def test_a_crlf_split_between_two_reads_is_one_line_end(tmp_path):
     outcomes.write_bytes(whole + b'{"n": 3')
     (code, out, err), _ = calibrate(tmp_path, outcomes)
     assert (code, out, err) == (2, "", refusal(outcomes, 16385, 7, len(whole)))
+    with pytest.raises(ValueError) as caught:
+        load_records(str(outcomes))
+    assert str(caught.value).startswith(f"{outcomes}:16385: ")
+
+
+def test_a_lone_cr_ending_a_read_before_a_byte_that_is_no_lf_ends_its_line(tmp_path):
+    # review iter-985 should-fix 4 (row T153): the 16384th line ends in a lone \r, the last byte of the first 1 MiB
+    # read, and the next read starts with the cut line's first byte, so that read takes no line end off for the \r;
+    # a count that took one off for every read after a \r, `- split` alone, would name line 16384
+    line = lambda n: b'{"n": "%08d", "pad": "' % n + b"x" * 35 + b'"}\n'
+    whole = b"".join(line(n) for n in range(16383)) + b'{"n": "99999999", "pad": "' + b"x" * 35 + b'"}\r'
+    assert len(whole) == 1 << 20 and whole[-1:] == b"\r"
+    outcomes = tmp_path / "o.jsonl"
+    outcomes.write_bytes(whole + b'{"n": 4')
+    (code, out, err), stats = calibrate(tmp_path, outcomes)
+    assert (code, out, err) == (2, "", refusal(outcomes, 16385, 7, 1 << 20))
+    assert outcomes.read_bytes() == whole + b'{"n": 4' and not stats.exists()
+    assert cli._cut_last_line(outcomes) == (16385, 1 << 20, 7)
     with pytest.raises(ValueError) as caught:
         load_records(str(outcomes))
     assert str(caught.value).startswith(f"{outcomes}:16385: ")
