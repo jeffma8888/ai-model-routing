@@ -159,7 +159,7 @@ def test_a_bad_policy_file_exits_2_after_the_registry_and_before_the_screen(demo
     line = f"error: {demo / 'policy-bad.json'}: expected a JSON object of policy keys, got array\n"
     assert run(capsys, base(demo) + bad) == (2, "", line)
     assert run(capsys, base(demo, BOTH_NANO) + bad + ["--exclude", NANO]) == (2, "", line)
-    argv = base(demo) + bad + ["--registry", str(tmp_path / "no-models.json")]
+    argv = base(demo, registry=None) + bad + ["--registry", str(tmp_path / "no-models.json")]  # given once (v1.1020)
     code, out, err = run(capsys, argv)
     assert (code, out) == (2, "") and "no-models.json" in err and "policy-bad" not in err and err.count("\n") == 1
     argv = base(demo) + bad

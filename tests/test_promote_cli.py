@@ -303,9 +303,11 @@ def test_conflicting_repeats_are_refused(tmp_path, capsys):
     (["--alpha", "0"], "alpha must be a number strictly between 0 and 1"),
 ])
 def test_a_bad_margin_or_alpha_exits_2_before_any_file_is_read(tmp_path, capsys, extra, needle):
-    args = ["promote", "--task", "t", "--challenger", STRONG, "--margin", "0.02",
+    # from v1.1020 (row ARGS1) an option of one value is given once, so a bad `--margin` replaces the 0.02
+    margin = extra[1] if extra[0] == "--margin" else "0.02"
+    args = ["promote", "--task", "t", "--challenger", STRONG, "--margin", margin,
             "--outcomes", str(tmp_path / "missing.jsonl"), "--registry", str(tmp_path / "missing.json"),
-            *extra]
+            *(extra if extra[0] != "--margin" else [])]
     assert main(args, today=TODAY) == 2
     lines = last_error(capsys)
     assert len(lines) == 1 and needle in lines[0]

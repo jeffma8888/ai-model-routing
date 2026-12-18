@@ -196,7 +196,14 @@ def test_without_registry_the_generator_is_read_from_the_packaged_file(tmp_path)
 def test_a_bad_option_value_exits_2_with_nothing_written(tmp_path, more, line):
     grades = write_jsonl(tmp_path / "grades.jsonl", faithfulness())
     out = tmp_path / "labels.jsonl"
-    code, stdout, stderr = run(argv(grades, out) + more)
+    words = argv(grades, out)
+    # from v1.1020 (row ARGS1) an option of one value is given once, so argv's `--judges` or `--reruns` is
+    # replaced, where the test gave it again and argparse kept the last
+    if more[0] in words:
+        words[words.index(more[0]) + 1] = more[1]
+    else:
+        words += more
+    code, stdout, stderr = run(words)
     assert (code, stdout, stderr) == (2, "", line + "\n")
     assert not out.exists()
 

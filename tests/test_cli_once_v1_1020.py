@@ -26,6 +26,8 @@ END = "; earlier versions are in CHANGELOG.md)"
 # values a typed option's type may read, tried in order; an option whose type reads fewer than two of them fails
 # test_every_typed_option_reads_two_values, so a new type is given its values here
 POOL = ["2", "3", "7d", "30d", "2027-01-02", "2027-01-03", "x", "y"]
+R0 = b'{"task": "t", "model": "m", "correct": true}\n'
+R1 = b'{"task": "t", "model": "m", "correct": false}\n'
 
 
 def run(args):
@@ -159,6 +161,40 @@ def test_every_typed_option_reads_two_values():
         assert len(first) == len(second) == width(action_of(command, option))
 
 
+def test_every_option_of_every_command_is_one_the_walk_reads():
+    # review iter-981 should-fix 1: an option of another action (store_const, count, store_false, a custom class)
+    # keeps its last value with no word and would pass the walk unseen, so it fails here until v1.1020's rule names it
+    known = (argparse._HelpAction, cli._StoreOnce, argparse._AppendAction, argparse._ExtendAction,
+             argparse._StoreTrueAction)
+    for command, parser in commands().items():
+        for action in parser._actions:
+            if action.option_strings:
+                assert type(action) in known, (command, action.option_strings, type(action).__name__)
+    assert sorted(type(a).__name__ for a in cli._build_parser()._actions) == ["_HelpAction", "_SubParsersAction"]
+
+
+def test_a_positional_stored_twice_keeps_the_second_value():
+    # review iter-981 nit 1: the rule is an option's; a positional is stored as argparse stores it
+    parser = cli._Parser(prog="p")
+    action = parser.add_argument("x")
+    assert type(action) is cli._StoreOnce
+    namespace = argparse.Namespace()
+    action(parser, namespace, "1")
+    action(parser, namespace, "2")
+    assert namespace.x == "2"
+
+
+def test_an_option_of_action_store_is_given_once_too(capsys):
+    # review iter-981 nit 2: `"store"` is registered as well as the default action
+    parser = cli._Parser(prog="p")
+    action = parser.add_argument("--x", action="store")
+    assert type(action) is cli._StoreOnce
+    with pytest.raises(cli._BadInput) as caught:
+        parser.parse_args(["--x", "1", "--x", "2"])
+    assert str(caught.value) == "argument --x: given twice: '1', then '2'"
+    assert capsys.readouterr().err.startswith("usage: p ")
+
+
 @pytest.mark.parametrize("command,option", SINGLE, ids=[f"{c} {o}" for c, o in SINGLE])
 def test_a_single_value_option_given_twice_is_refused_naming_both_values(command, option, tmp_path, monkeypatch):
     monkeypatch.chdir(tmp_path)
@@ -191,7 +227,13 @@ def test_a_single_value_option_given_twice_is_refused_naming_both_values(command
      "error: argument --results: given twice: 'r0.jsonl', then 'r1.jsonl'"),
     ("calibrate", ["--results", "a", "--results", "b", "--results", "c", "--stats", "s.json"],
      "error: argument --results: given twice: 'a', then 'b'"),
-], ids=["string", "float", "day", "window", "two-values", "same-value", "abbreviation", "equals-form", "three-times"])
+    # review iter-981 nit 7: argparse reads a value before it calls the action, so its own line comes first
+    ("promote", ["--task", "t", "--challenger", "c", "--margin", "0.1", "--margin", "x"],
+     "error: argument --margin: invalid float value: 'x'"),
+    ("calibrate", ["--stats", "s.json", "--results", "a", "--results"],
+     "error: argument --results: expected one argument"),
+], ids=["string", "float", "day", "window", "two-values", "same-value", "abbreviation", "equals-form", "three-times",
+        "second-refused-by-its-type", "second-with-no-value"])
 def test_the_line_names_the_option_and_its_values_as_the_type_reads_them(command, words, line, tmp_path, monkeypatch):
     monkeypatch.chdir(tmp_path)
     code, out, err = run([command, *words])
@@ -228,13 +270,13 @@ def test_one_parser_reads_two_command_lines_that_each_give_an_option_once():
 def test_calibrate_given_two_results_files_merges_neither_and_writes_nothing(tmp_path, monkeypatch):
     monkeypatch.chdir(tmp_path)
     r0, r1 = tmp_path / "r0.jsonl", tmp_path / "r1.jsonl"
-    r0.write_bytes(b'{"task": "t", "model": "m", "correct": true}\n')
-    r1.write_bytes(b'{"task": "t", "model": "m", "correct": false}\n')
+    r0.write_bytes(R0)
+    r1.write_bytes(R1)
     code, out, err = run(["calibrate", "--results", "r0.jsonl", "--results", "r1.jsonl", "--stats", "s.json",
                           "--outcomes", "o.jsonl"])
     assert (code, out, err.splitlines()[-1]) == (2, "", "error: argument --results: given twice: 'r0.jsonl', then 'r1.jsonl'")
     assert sorted(p.name for p in tmp_path.iterdir()) == ["r0.jsonl", "r1.jsonl"]   # no stats, lock or outcomes file
-    assert r0.read_bytes().endswith(b"true}\n") and r1.read_bytes().endswith(b"false}\n")
+    assert (r0.read_bytes(), r1.read_bytes()) == (R0, R1)   # review iter-981 nit 4: whole bytes
 
 
 def test_promote_given_two_outcomes_files_names_both(tmp_path, monkeypatch):
@@ -249,11 +291,11 @@ def test_promote_given_two_outcomes_files_names_both(tmp_path, monkeypatch):
 # --- the spec, CHANGELOG and Status lines -----------------------------------------------------------------------
 
 ITEMS = [
-    "- v1.1020 an option given twice (row ARGS1, SCOUT iter 980): to v1.1019 an option that takes one value, given twice in one command, kept the second value and dropped the first with no word, argparse's default, so `calibrate --results A --results B --stats S` exited 0 having merged B alone, and `promote ... --outcomes A --outcomes B` judged on B alone with a message that named only B's data. From v1.1020 such a command is a usage error: it prints the command's usage line and `error: argument OPTION: given twice: FIRST, then SECOND`, exit 2, nothing on stdout, and stops before any file is read or written. OPTION is the option as the parser names it, so an abbreviation or the `--option=value` form names the whole option; FIRST and SECOND are the two values as the option's type reads them, a string in quotes as Python's `repr` gives it (`'A'`), any other value as `str` gives it (`--margin 0.05 --margin .1` names `0.05, then 0.1`, `--window 7d --window 30d` names `7, then 30`), and the two values of an option that takes two (`pairs --routes ROUTED SHADOW`) joined by a space. A third is never reached: the run stops at the second.",
+    "- v1.1020 an option given twice (row ARGS1, SCOUT iter 980): to v1.1019 an option that takes one value, given twice in one command, kept the second value and dropped the first with no word, argparse's default, so `calibrate --results A --results B --stats S` exited 0 having merged B alone, and `promote ... --outcomes A --outcomes B` judged on B alone with a message about B's data alone. From v1.1020 such a command is a usage error: it prints the command's usage line and `error: argument OPTION: given twice: FIRST, then SECOND`, exit 2, nothing on stdout, and stops before any file is read or written. OPTION is the option as the parser names it, so an abbreviation or the `--option=value` form names the whole option; FIRST and SECOND are the two values as the option's type reads them, a string in quotes as Python's `repr` gives it (`'A'`), any other value as `str` gives it (`--margin 0.05 --margin .1` names `0.05, then 0.1`, `--window 7d --window 30d` names `7, then 30`), and the two values of an option that takes two (`pairs --routes ROUTED SHADOW`) joined by a space. A third is never reached: the run stops at the second.",
     '  - v1.1020 which options: every option of every command that argparse stores with its default action, `store`, those with `required=True`, those of `promote`\'s group of `--task` and `--workflow`, and `pairs --routes` (`nargs=2`) among them. The options meant to repeat keep their actions and are unchanged: every `--log` (`action="append"`, 8.2 v1.620), every `--exclude`, `evaluate`\'s `--bar`, `--flavor`, `--root` and `--leaf`, and `select-pair`\'s `--root` and `--leaf` (`action="extend"`). A flag that takes no value (`action="store_true"`: `--json`, `--take-stale-lock`, `--session-warm`, `--checked` and the rest) given twice is accepted as before, since it holds no value a second could drop. A command\'s positional arguments are unchanged.',
     '  - v1.1020 the same value twice: `--stats s.json --stats s.json` is refused too, by the same line, since the rule is that an option of one value is given once; a job that builds its command line from a default and its own options learns on its first run that it gives one twice, whether the two values agree or not.',
-    '  - v1.1020 code and tests: `_Parser` (model_routing/cli.py) registers `_StoreOnce`, a subclass of argparse\'s store action, for the default action and for `"store"`, so every command\'s parser, made by `add_subparsers(parser_class=_Parser)`, builds its single-value options with it; `_StoreOnce.__call__` of an option keeps the namespace it was called on, by a weak reference, with the value, and when it is called again on that namespace raises `argparse.ArgumentError`, which argparse hands to `_Parser.error`, so `main` prints the line and returns 2. Tests (tests/test_cli_once_v1_1020.py): every single-value option of every command, found by walking the parser, given twice, exit 2, the line, stdout empty and the folder the values name left empty, so an option added later is covered; the line pinned for a string, a float, a day, a window and `--routes`; the same value twice; an abbreviation and the `=` form; each append and extend option given twice still holding both values; each flag given twice still set; the probe\'s `calibrate --results r0.jsonl --results r1.jsonl --stats S` with S, its lock file and the outcomes file absent and both results files unchanged, and `promote --outcomes` given twice naming both files.',
-    "  - v1.1020 unchanged: every command line that gives each single-value option at most once; argparse's own lines (`expected one argument`, a type's line, `the following arguments are required`, `not allowed with argument`); the exit codes; every README transcript and evidence file; `model_routing.__all__`.",
+    '  - v1.1020 code and tests: `_Parser` (model_routing/cli.py) registers `_StoreOnce`, a subclass of argparse\'s store action, for the default action and for `"store"`, so every command\'s parser, made by `add_subparsers(parser_class=_Parser)`, builds its single-value options with it; `_StoreOnce.__call__` of an option keeps the namespace it was called on, by a weak reference, with the value, and when it is called again on that namespace raises `argparse.ArgumentError`, which argparse hands to `_Parser.error`, so `main` prints the line and returns 2. Tests (tests/test_cli_once_v1_1020.py): every single-value option of every command, found by walking the parser, given twice, exit 2, the line, stdout empty and the folder the values name left empty, so an option added later is covered; the line pinned for a string, a float, a day, a window and `--routes`; the same value twice; a third value, the line naming the first two; an abbreviation and the `=` form; a second value the type refuses keeping the type\'s line; each append and extend option given twice still holding both values; each flag given twice still set; every option of every command one of help, `_StoreOnce`, append, extend and `store_true`, so an option of another action fails until this rule names it; a positional stored twice keeping the second; an option of `action="store"` built with `_StoreOnce`; one parser reading two command lines that each give an option once; the probe\'s `calibrate --results r0.jsonl --results r1.jsonl --stats S` with S, its lock file and the outcomes file absent and both results files unchanged, and `promote --outcomes` given twice naming both files. Three older tests gave an option a second time to override their base command line\'s value, argparse keeping the last: tests/test_consensus_labels_cli.py (`--judges`, `--reruns`), tests/test_promote_cli.py (`--margin`) and tests/test_promote_workflow_policy.py (`--registry`); from v1.1020 each replaces the value.',
+    "  - v1.1020 unchanged: every command line that gives each single-value option at most once; argparse's own lines (`expected one argument`, a type's line, `the following arguments are required`, `not allowed with argument`), so a second value its type refuses, or a second option with no value, gives argparse's line, not the given-twice line, since argparse reads a value before it calls the action (`--margin 0.1 --margin x` gives `invalid float value: 'x'`); the exit codes; every README transcript and evidence file; `model_routing.__all__`.",
 ]
 LINE = "- v1.1020 (2026-12-18): spec, code and tests (10, row ARGS1, SCOUT iter 980). An option that takes one value, given twice in one command, is a usage error, exit 2 with the command's usage line and `error: argument OPTION: given twice: FIRST, then SECOND` and nothing read or written, where v1.1019 kept the second value and dropped the first with no word, so `calibrate --results A --results B` merged B alone. The options that repeat (`--log`, `--exclude` and the other append and extend options) and flags are unchanged, as is every README transcript and evidence file."
 CLAUSE = 'v1.1020, spec, code and tests: an option that takes one value, given twice in one command, is a usage error naming the option and both values, exit 2 with nothing read or written, where v1.1019 kept the second and dropped the first (row ARGS1)'
