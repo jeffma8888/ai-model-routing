@@ -26,7 +26,7 @@ from .demo import run_demo
 from .monitor import (_GZIP_START, _numbered_lines, _placed_logs, audited_results, budget_report, delegation_follow,
                       drift_check, load_audits, load_records, opportunities, pair_results, report, shadow_pairs)
 from .priors import Priors
-from .promotion import _combination, pair_outcomes, pair_workflow_outcomes, paired_promotion
+from .promotion import _check_record, _combination, pair_outcomes, pair_workflow_outcomes, paired_promotion
 from .registry import Registry
 from .router import BATCH, FLAVORS, NoModelClearsBar, Policy, Router
 from .stats import (Stats, _item_key, _link_end, _planned_successes, calibrate_from_results, consensus_labels,
@@ -396,8 +396,10 @@ def _build_parser() -> argparse.ArgumentParser:
                     help="the challenger route; with --workflow a combination, STEP=ROUTE,...")
     pr.add_argument("--margin", required=True, type=float, metavar="M",
                     help="the loss in success rate a cheaper challenger may have, declared first")
-    pr.add_argument("--outcomes", default=None, metavar="FILE",
-                    help="the outcomes file calibrate --outcomes appends to")
+    # DESIGN 10 v1.1022 (row OUT4): once per file, so the files of a rotated outcomes file are read as one
+    pr.add_argument("--outcomes", default=None, metavar="FILE", action="append",
+                    help="an outcomes file calibrate --outcomes appends to; give --outcomes once per file "
+                    "to read the files of a rotated one together")
     pr.add_argument("--workflows", default=None, metavar="FILE",
                     help="with --workflow: a workflows file, as load_workflows reads it")
     pr.add_argument("--results", default=None, metavar="RESULTS",
@@ -1992,7 +1994,9 @@ def _cmd_promote(args) -> int:
     """DESIGN 10 v1.603: advisory, it writes no file; every check in the spec's order. From v1.745 the
     ``--workflow`` form is ``_promote_workflow``'s, and the task form refuses its options first. From v1.756
     ``--exclude`` and ``--policy`` are read as ``select`` reads them and passed to the ``select`` that gives
-    the current route, so a challenger they bar is refused with ``select``'s reason."""
+    the current route, so a challenger they bar is refused with ``select``'s reason. From v1.1022 ``--outcomes`` is
+    given once per file, each read by ``load_records`` in the order given, and their records are the one stream
+    ``pair_outcomes`` reads; with more than one, each file's records are checked first, so a bad one names its file."""
     if args.workflow is not None:
         return _promote_workflow(args)
     for dest in _PROMOTE_WORKFLOW_ONLY:
@@ -2018,7 +2022,7 @@ def _cmd_promote(args) -> int:
     for model_id in excluded:  # v1.756: as select checks its IDs, after ROUTE
         registry.get(model_id)
     policy = _load_policy(args.policy)  # v1.756: select's reader, after the IDs and before FILE
-    records = load_records(args.outcomes)
+    parts = [(path, load_records(path)) for path in args.outcomes]   # v1.1022: each FILE, in the order given
     where = f"task {args.task}" + ("" if args.slice is None else f" slice {args.slice}")
     try:
         decision = Router(registry, tasks, stats, priors).select(
@@ -2032,6 +2036,14 @@ def _cmd_promote(args) -> int:
               f"{challenger.reason}", file=sys.stderr)
         return EXIT_NO_MODEL
     current = next(c for c in candidates if c.model_id == decision.primary)
+    if len(parts) > 1:   # v1.1022: pair_outcomes' record checks, file by file, each record counted in its file
+        for path, part in parts:
+            for position, record in enumerate(part, start=1):
+                try:
+                    _check_record(position, record)
+                except ValueError as exc:
+                    raise ValueError(f"{path}: {exc}") from exc
+    records = [record for _, part in parts for record in part]
     mine, theirs, digest = pair_outcomes(records, task=args.task, current=current.model_id,
                                          challenger=challenger.model_id, slice=args.slice,
                                          dataset_sha256=args.dataset_sha256)
