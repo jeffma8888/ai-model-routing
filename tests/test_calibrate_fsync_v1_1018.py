@@ -174,7 +174,8 @@ def test_an_error_of_file_s_sync_cuts_file_back_and_prints_nothing(tmp_path, mon
     held_file(outcomes, held)
     calls = failing_sync(monkeypatch, outcomes, OSError(5, "Input/output error"))
     result, stats = calibrate(tmp_path, outcomes)
-    assert result == (2, "", "error: [Errno 5] Input/output error\n") and len(calls) == 1
+    # from v1.1021 (row OUT3) the line names FILE; to v1.1020 `error: [Errno 5] Input/output error`
+    assert result == (2, "", f"error: [Errno 5] Input/output error: '{outcomes}'\n") and len(calls) == 1
     assert as_before(outcomes, held) and not stats.exists()   # v1.1017: exit 0, FILE and the stats file written
     assert sorted(p.name for p in tmp_path.iterdir()) == sorted(["r.jsonl"] + (["o.jsonl"] if held is not None else []))
 
@@ -195,8 +196,9 @@ def test_a_stop_inside_file_s_sync_cuts_file_back(tmp_path, monkeypatch, held):
 def test_the_append_ends_with_the_sync_inside_the_try_that_cuts_back():
     tree = ast.parse(Path(cli.__file__).read_text(encoding="utf-8"))
     [append] = [n for n in tree.body if isinstance(n, ast.FunctionDef) and n.name == "_append_outcomes"]
-    assert ast.unparse(append.body[-1]) == "os.fsync(fd)"
-    assert isinstance(append.body[-2], ast.While) and ast.unparse(append.body[-2].test) == "view"
+    named = append.body[-1]   # from v1.1021 (row OUT3) the descriptor's calls sit in one try that names FILE
+    assert isinstance(named, ast.Try) and ast.unparse(named.body[-1]) == "os.fsync(fd)"
+    assert isinstance(named.body[-2], ast.While) and ast.unparse(named.body[-2].test) == "view"
     assert [ast.unparse(n) for n in append.body].count("fd = _held_fd(appended)") == 1
     assert Path(cli.__file__).read_text(encoding="utf-8").count("os.fsync(") == 1
     [calibrate_fn] = [n for n in tree.body if isinstance(n, ast.FunctionDef) and n.name == "_cmd_calibrate"]
@@ -240,13 +242,13 @@ def test_the_changelog_holds_v1_1018_and_its_clause_comes_second_in_the_status_l
     # named test_the_changelog_line_ends_the_file_and_the_status_line_leads_with_v1_1018 until v1.1019 (row
     # CAL9d), whose line follows it and whose clause leads
     changelog = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")
-    assert changelog[-3] == LINE and len(LINE.encode("utf-8")) <= 600 and LINE.isascii()
-    assert changelog[-2].startswith("- v1.1019 (2026-12-17): ")
-    assert changelog[-4].startswith("- v1.1017 (2026-12-17): ")
+    assert changelog[-4] == LINE and len(LINE.encode("utf-8")) <= 600 and LINE.isascii()
+    assert changelog[-3].startswith("- v1.1019 (2026-12-17): ")
+    assert changelog[-5].startswith("- v1.1017 (2026-12-17): ")
     assert not any(d in LINE for d in NO_DASH)
     status = DESIGN.read_text(encoding="utf-8").split("\n")[2]
-    assert status.startswith("Status: v1.1020, 2026-12-18 (v1.1020, ")  # the newest version leads (each version moves this pin)
+    assert status.startswith("Status: v1.1021, 2026-12-18 (v1.1021, ")  # the newest version leads (each version moves this pin)
     assert status.count("(row CAL9d); " + CLAUSE + "; v1.1017, spec, code and tests: ") == 1  # from v1.1019
-    assert status.count("; v1.") == 4 and status.endswith("(row CAL9b); earlier versions are in CHANGELOG.md)")
+    assert status.count("; v1.") == 4 and status.endswith("(row CAL10); earlier versions are in CHANGELOG.md)")
     assert "; v1.1013, " not in status and "(row CAL7e)" not in status
     assert "; v1.1014, " not in status and "(row CAL8b)" not in status  # from v1.1019 (row CAL9d)
