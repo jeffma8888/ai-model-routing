@@ -1302,24 +1302,29 @@ def _caseless(name: str) -> str:
 def _cut_last_line(path: Path) -> Optional[Tuple[int, int, int]]:
     """FILE's last line when it has no line end and is no JSON, as a run ended inside its append leaves it, as
     ``(its line number, the bytes before it, its bytes)``, else None (DESIGN 10 v1.1017, row CAL10). A FILE that is
-    missing, empty or ends in ``\\n`` is read no further than that byte; otherwise it is read in 1 MiB reads to count
-    its ``\\n`` bytes and find the last one. The line is blank, or JSON, by ``load_records``' reading: decoded as
-    UTF-8 with ``surrogateescape``, and a byte order mark at the start of line 1 read past."""
+    missing, empty or ends in ``\\n`` or ``\\r`` is read no further than that byte; otherwise it is read in 1 MiB reads
+    to count its line ends, ``\\n``, ``\\r\\n`` or ``\\r`` as ``load_records`` reads them in text mode, a ``\\r\\n``
+    split between two reads counted once, and find the last one (review iter-975 must-fix 1). The line is blank, or
+    JSON, by ``load_records``' reading: decoded as UTF-8 with ``surrogateescape``, and a byte order mark at the start
+    of line 1 read past; a ``RecursionError`` of ``json.loads``, a line nested past its depth, is no JSON too
+    (review iter-975 must-fix 2)."""
     if not path.exists():
         return None
     with path.open("rb") as handle:
         if handle.seek(0, 2) == 0:
             return None
         handle.seek(-1, 2)
-        if handle.read(1) == b"\n":
+        if handle.read(1) in (b"\n", b"\r"):
             return None
         handle.seek(0)
         lines = offset = done = 0
+        split = False   # the last read ended in \r, so a \n first in this one ends no line of its own
         for chunk in iter(lambda: handle.read(1 << 20), b""):
-            at = chunk.rfind(b"\n")
+            lines += chunk.count(b"\n") + chunk.count(b"\r") - chunk.count(b"\r\n") - (split and chunk[:1] == b"\n")
+            at = max(chunk.rfind(b"\n"), chunk.rfind(b"\r"))
             if at >= 0:
-                lines += chunk.count(b"\n")
                 offset = done + at + 1
+            split = chunk[-1:] == b"\r"
             done += len(chunk)
         handle.seek(offset)
         line = handle.read()
@@ -1330,7 +1335,7 @@ def _cut_last_line(path: Path) -> Optional[Tuple[int, int, int]]:
         return None
     try:
         json.loads(text)
-    except ValueError:
+    except (ValueError, RecursionError):
         return lines + 1, offset, len(line)
     return None
 

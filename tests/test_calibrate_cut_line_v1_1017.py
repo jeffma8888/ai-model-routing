@@ -104,7 +104,7 @@ CASES = {
     "bom-cut": (codecs.BOM_UTF8 + b'{"a": ', 1, 9, 0),
     "spaces": (b'{"a": 1}\n  {"b"', 2, 6, 9),
     "cr-lines": (b'{}\r{"b": ', 2, 6, 3),   # review iter-975 must-fix 1: a lone \r ends a line, as the reader reads it
-    "cr-mixed": (b'{}\r\n{}\r{}\n{"d', 4, 3, 11),
+    "cr-mixed": (b'{}\r\n{}\r{}\n{"d', 4, 3, 10),
     "deep": (b'{}\n' + b"[" * 2000, 2, 2000, 3),   # review iter-975 must-fix 2: RecursionError, not ValueError
 }
 
