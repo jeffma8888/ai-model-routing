@@ -22,6 +22,9 @@ v1.972's up to the first of them.
 
 From v1.993 (row DOC111) the last sentence of 10 v1.602 is restated in place, so the v1.971 pin puts it
 back to its v1.992 words before it hashes the line.
+
+From v1.1025 (row CAL10c) `_merged_already`, which only `_cmd_calibrate` calls, asks `item_outcomes` too, so
+cli.py holds two calls of it, both in calibrate's code.
 """
 import ast
 import hashlib
@@ -144,7 +147,15 @@ def test_calibrate_is_item_outcomes_one_caller_in_the_package():
                 name = func.id if isinstance(func, ast.Name) else getattr(func, "attr", None)
                 if name == "item_outcomes":
                     calls.append(path.name)
-    assert calls == ["cli.py"]
+    # from v1.1025 (row CAL10c) twice in cli.py: _cmd_calibrate's and _merged_already's, which only it calls
+    assert calls == ["cli.py", "cli.py"]
+    tree = ast.parse((PACKAGE / "cli.py").read_text(encoding="utf-8"))
+    callers = sorted(f.name for f in tree.body if isinstance(f, ast.FunctionDef) for n in ast.walk(f)
+                     if isinstance(n, ast.Call) and getattr(n.func, "id", None) == "item_outcomes")
+    assert callers == ["_cmd_calibrate", "_merged_already"]
+    asks = sorted(f.name for f in tree.body if isinstance(f, ast.FunctionDef) for n in ast.walk(f)
+                  if isinstance(n, ast.Call) and getattr(n.func, "id", None) == "_merged_already")
+    assert asks == ["_cmd_calibrate"]
     source = (PACKAGE / "cli.py").read_text(encoding="utf-8")
     # from v1.990 (row CAL1) twice: in the --outcomes block, as at v1.972, and right after the stats file is read
     # when there is no --outcomes, the one hash (10 v1.990)

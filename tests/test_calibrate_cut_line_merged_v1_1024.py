@@ -215,6 +215,7 @@ def test_a_file_with_no_cut_line_never_asks_the_helper(tmp_path, monkeypatch):
 # --- the code -----------------------------------------------------------------------------------------------------
 
 def test_the_cut_line_block_asks_the_helper_with_results_and_the_stats_path():
+    # from v1.1025 (row CAL10c) with RESULTS's rows too, by the call pinned below (review iter-986 nit 5)
     tree = ast.parse(Path(cli.__file__).read_text(encoding="utf-8"))
     [func] = [n for n in tree.body if isinstance(n, ast.FunctionDef) and n.name == "_cmd_calibrate"]
     [block] = [n for n in ast.walk(func) if isinstance(n, ast.If) and ast.unparse(n.test) == "cut is not None"]
