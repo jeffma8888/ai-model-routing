@@ -1125,15 +1125,22 @@ def _cmd_calibrate(args) -> int:
     merged = existing.merge(new)
     merged.record_results(digest)
     merged.record_items(keys)
-    if records is not None:   # DESIGN 10 v1.1015: FILE first, so a run ended before the save is merged again
-        file_size = _outcomes_size(outcomes_path)   # not held, the v1.999 prefix's digest
-        _append_outcomes(outcomes_path, records)
+    held = {"made": [], "opened": [], "at_open": [], "wrote": [], "closed": []}   # DESIGN 10 v1.1016
     try:
-        merged.save(stats_path)
-    except Exception:   # v1.1015: .save raises only before its replace (4.3 v1.1000), so the stats file is as it was
-        if records is not None:
-            _cut_outcomes(outcomes_path, file_size)
-        raise
+        if records is not None:   # DESIGN 10 v1.1015: FILE first, so a run ended before the save is merged again
+            try:
+                _append_outcomes(outcomes_path, records, held)
+            except BaseException:   # v1.1016: a stop inside the append too, which comes before the save starts
+                _cut_outcomes(outcomes_path, held)
+                raise
+        try:
+            merged.save(stats_path)
+        except Exception:   # v1.1015: .save raises only before its replace (4.3 v1.1000): the stats file as it was
+            if records is not None:
+                _cut_outcomes(outcomes_path, held)
+            raise
+    finally:
+        _close_outcomes(held)
     table = [[task, model_id, s, t, f"{wilson_lower_bound(s, t):.4f}"]
              for (task, model_id), (s, t) in merged.items()]
     print(_table(["task", "model", "successes", "trials", "lower_bound_95"], table))
@@ -1285,37 +1292,76 @@ def _caseless(name: str) -> str:
     return unicodedata.normalize("NFD", unicodedata.normalize("NFD", name).casefold())
 
 
-def _outcomes_size(path: Path) -> Optional[int]:
-    """The size of the file ``path`` names, a link followed, or None when there is none (DESIGN 10 v1.1015)."""
-    try:
-        return os.stat(path).st_size
-    except FileNotFoundError:
-        return None
+_APPEND = os.O_WRONLY | os.O_APPEND | getattr(os, "O_BINARY", 0)   # DESIGN 10 v1.1016
 
 
-def _cut_outcomes(path: Path, size: Optional[int]) -> None:
-    """Put the file ``path`` names back as it was before ``_append_outcomes``: cut to ``size`` bytes, or removed,
-    the target of a link, when ``size`` is None; an ``OSError`` here is not raised, so the caller's error is
-    (DESIGN 10 v1.1015)."""
+def _held_fd(held) -> Optional[int]:
+    """The descriptor ``_append_outcomes`` opened, or None (DESIGN 10 v1.1016)."""
+    opened = held["made"] or held["opened"]
+    return opened[0] if opened and not held["closed"] else None
+
+
+def _close_outcomes(held) -> None:
+    """Close the descriptor ``_append_outcomes`` opened, once (DESIGN 10 v1.1016)."""
+    fd = _held_fd(held)
+    if fd is not None:
+        held["closed"].append(fd)
+        os.close(fd)
+
+
+def _cut_outcomes(path: Path, held) -> None:
+    """Put FILE back as it was before ``_append_outcomes`` only while no other process has added a byte to the
+    descriptor's file since the open: ``os.ftruncate`` to its size at the open, or, when the run made FILE, the
+    descriptor closed and ``os.path.realpath(path)`` removed while it is the descriptor's file; else FILE is left
+    as it is. An ``OSError`` here is not raised, so the caller's error is (DESIGN 10 v1.1016, row CAL9b)."""
+    fd = _held_fd(held)
+    if fd is None or not held["at_open"]:
+        return
     try:
-        if size is None:
-            os.remove(os.path.realpath(path))
-        else:
-            os.truncate(path, size)
+        now = os.fstat(fd)
+        if now.st_size != held["at_open"][0].st_size + sum(held["wrote"]):
+            return   # another process's bytes, before or after the run's: FILE is left as it is
+        if not held["made"]:
+            os.ftruncate(fd, held["at_open"][0].st_size)
+            return
+        target = os.path.realpath(path)
+        named = os.stat(target)
+        if (named.st_dev, named.st_ino) != (now.st_dev, now.st_ino):
+            return   # FILE names another file now
+        _close_outcomes(held)   # before the removal, which Windows refuses for an open file
+        os.remove(target)
     except OSError:
         pass
 
 
-def _append_outcomes(path: Path, records) -> None:
-    """Append one ``json.dumps`` per record, a newline first after a last line without one."""
+def _append_outcomes(path: Path, records, held) -> None:
+    """Append one ``json.dumps`` per record, a newline first after a last line without one; from v1.1016 (DESIGN 10,
+    row CAL9b) as bytes by ``os.write`` on a descriptor of its own, ``O_EXCL`` first so whether the run made FILE
+    comes from the open, each line end ``os.linesep`` as v1.1015's text layer wrote it. ``held`` keeps the
+    descriptor, its ``os.fstat`` at the open and each count ``os.write`` returns, each inside the one C call that
+    makes it (``list.extend`` over ``map``, as 4.3 v1.1004's save keeps its descriptor), for ``_cut_outcomes``."""
     lead = ""
     if path.exists() and path.stat().st_size:
         with path.open("rb") as handle:
             handle.seek(-1, 2)
             if handle.read(1) != b"\n":
                 lead = "\n"
-    with path.open("a", encoding="utf-8") as handle:
-        handle.write(lead + "".join(json.dumps(record) + "\n" for record in records))
+    data = (lead + "".join(json.dumps(record) + "\n" for record in records)).replace("\n", os.linesep).encode("utf-8")
+    try:
+        held["made"].extend(map(os.open, (path,), (_APPEND | os.O_CREAT | os.O_EXCL,), (0o666,)))
+    except FileExistsError:
+        try:
+            held["opened"].extend(map(os.open, (path,), (_APPEND,)))
+        except FileNotFoundError:   # a dangling link, which O_EXCL does not follow: the run makes its target
+            if not os.path.islink(path):
+                raise
+            held["made"].extend(map(os.open, (os.path.realpath(path),), (_APPEND | os.O_CREAT | os.O_EXCL,), (0o666,)))
+    fd = _held_fd(held)
+    held["at_open"].extend(map(os.fstat, (fd,)))
+    view = memoryview(data)
+    while view:
+        held["wrote"].extend(map(os.write, (fd,), (view,)))
+        view = view[held["wrote"][-1]:]
 
 
 # DESIGN 10 v1.926: the five keys `report(..., sides=True)` adds (8.3 v1.923), in its order
