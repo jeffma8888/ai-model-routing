@@ -862,12 +862,12 @@ def _save_whole(path: PathLike, text: str) -> None:
     v1.999's bytes (each line feed as ``os.linesep``, in UTF-8) go to a new file, ``.stats-<T>-<16 hex digits>.tmp``
     from v1.1031 (row STATS2), T ``_temp_tie`` of the found path's name, where v1.1000 to v1.1030 named it
     ``.stats-<16 hex digits>.tmp``, in the folder of the path ``_link_end`` finds, which is ``fsync``ed, closed and
-    ``os.replace``d over that path. Any exception before the replace ends closes and removes the new file, and an ``OSError`` is
-    raised again naming only ``path`` as given; the descriptor and the replace are each recorded inside the C call
-    that makes them, a ``list.extend`` over ``map``, so a stop at any instant once the file is made finds it and
-    one before finds none (DESIGN 4.3 v1.1004, row STATS1b). A path that exists and is no regular file (a folder,
-    a device, a pipe) is written by v1.999's ``write_text``; an existing regular file is first opened for writing,
-    nothing written, so one the user may not write is refused as at v1.999 and never replaced.
+    ``os.replace``d over that path. Any exception before the replace ends closes and removes the new file, and an
+    ``OSError`` is raised again naming only ``path`` as given; the descriptor and the replace are each recorded inside
+    the C call that makes them, a ``list.extend`` over ``map``, so a stop at any instant once the file is made finds it
+    and one before finds none (DESIGN 4.3 v1.1004, row STATS1b). A path that exists and is no regular file (a folder, a
+    device, a pipe) is written by v1.999's ``write_text``; an existing regular file is first opened for writing, nothing
+    written, so one the user may not write is refused as at v1.999 and never replaced.
     """
     given = os.fspath(path)
     try:
