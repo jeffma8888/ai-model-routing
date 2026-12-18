@@ -2072,9 +2072,9 @@ def _cmd_promote(args) -> int:
     ``--exclude`` and ``--policy`` are read as ``select`` reads them and passed to the ``select`` that gives
     the current route, so a challenger they bar is refused with ``select``'s reason. From v1.1022 ``--outcomes`` is
     given once per file, each read by ``load_records`` in the order given, and their records are the one stream
-    ``pair_outcomes`` reads; with more than one, each file's records are checked first, so a bad one names its file.
-    From v1.1030 every FILE's records are checked so, one FILE or more, each with its line in FILE as
-    ``_numbered_objects`` gives it, so a bad one is named ``FILE:N: outcome record ...``."""
+    ``pair_outcomes`` reads; to v1.1029, with more than one, each file's records were checked first, so a bad one
+    named its file. From v1.1030 the records of every FILE, one or more, are checked first, each with its line in
+    FILE as ``_numbered_objects`` gives it, so a bad one is named ``FILE:N: outcome record ...``."""
     if args.workflow is not None:
         return _promote_workflow(args)
     for dest in _PROMOTE_WORKFLOW_ONLY:

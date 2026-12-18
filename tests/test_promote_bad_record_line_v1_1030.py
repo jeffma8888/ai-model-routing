@@ -23,7 +23,7 @@ DESIGN = ROOT / "DESIGN.md"
 CHANGELOG = ROOT / "CHANGELOG.md"
 END = "; earlier versions are in CHANGELOG.md)"
 NO_DASH = ("\u2013", "\u2014")
-STRONG, CHEAP = "fiction/a-strong", "fiction/b-cheap"
+STRONG, CHEAP, WEAK = "fiction/a-strong", "fiction/b-cheap", "fiction/c-weak"
 BAD_LINE = 53   # the record's line in blank.jsonl: 10 lines, 2 blank ones, then 40 more before it
 
 
@@ -33,7 +33,7 @@ def made(tmp_path):
     10 and its 51st record without `slice`, on line 53; plain.jsonl the same record on line 51 with no blank line."""
     models = [{"id": m, "family": m.split("-")[1], "price_in": pin, "price_out": pout,
                "context_window": 100000, "source": "https://example.org/prices"}
-              for m, pin, pout in ((STRONG, 10.0, 20.0), (CHEAP, 1.0, 2.0), ("fiction/c-weak", 0.5, 1.0))]
+              for m, pin, pout in ((STRONG, 10.0, 20.0), (CHEAP, 1.0, 2.0), (WEAK, 0.5, 1.0))]
     (tmp_path / "models.json").write_text(json.dumps(
         {"version": "1", "as_of": "2026-01-01", "currency": "USD", "models": models}))
     (tmp_path / "tasks.json").write_text(json.dumps({"tasks": [
@@ -130,6 +130,16 @@ def test_a_bad_record_comes_before_pair_outcomes_argument_lines_with_one_file_or
         "error: dataset_sha256 must be 64 lowercase hexadecimal digits, got 'XYZ'"]
 
 
+def test_the_challenger_s_admission_comes_before_a_bad_record_with_one_file_or_more(made):
+    # review iter-993 should-fix 1: the record checks run after the challenger's admission, so a challenger that is
+    # not admitted (right on 3 of 40 items, below the bar of 0.5) exits 3 with the admission line
+    tmp_path, good, blank, plain, _ = made
+    for files in ((blank,), (good, blank)):
+        code, out, err = promote(tmp_path, *files, challenger=WEAK)
+        assert (code, out, err.splitlines()) == (
+            3, "", [f"error: challenger {WEAK} is not admitted on task t: below_bar"])
+
+
 def test_a_run_with_no_bad_record_pairs_as_before(made):
     tmp_path, good, blank, plain, lines = made
     code, out, err = promote(tmp_path, good)
@@ -176,7 +186,7 @@ LINE = ("- v1.1030 (2026-12-18): spec, code and tests (10, row OUT5, SCOUT iter 
         "outcome record names FILE and the record's line in it, `error: FILE:N: outcome record ...`, with one FILE or more, "
         "as `report --log` names a record's file and line, where v1.1029 named no file with one FILE and counted N among "
         "the records read, so a blank line moved it. With one FILE a bad record now comes before `pair_outcomes`' argument "
-        "lines, as with more. `pair_outcomes` and every README transcript are unchanged.")
+        "lines, as with more, and `pair_outcomes` and every README transcript are unchanged.")
 
 
 def test_the_items_follow_v1_1022_s_and_precede_v1_1028_s():
@@ -194,7 +204,8 @@ def test_the_items_follow_v1_1022_s_and_precede_v1_1028_s():
                   "(8.2 v1.966)", "(8.2 v1.981)", "`error: FILE:153: outcome record has no 'slice'`",
                   "`error: current and challenger must differ, both are 'R'`",
                   "`error: dataset_sha256 must be 64 lowercase hexadecimal digits, got 'HEX'`",
-                  "tests/test_promote_bad_record_line_v1_1030.py"):
+                  "tests/test_promote_bad_record_line_v1_1030.py", "(review iter-993 should-fix 1)",
+                  "(review iter-993 should-fix 2)", "since `--slice` takes only a name it accepts (v1.511)"):
         assert text.count(words) == 1, words
     for start, words in QUOTED:
         [cited] = [x for x in lines if x.startswith(start)]

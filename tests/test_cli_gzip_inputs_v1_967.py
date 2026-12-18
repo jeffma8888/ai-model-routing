@@ -310,12 +310,15 @@ def test_every_reader_call_in_the_cli_reads_an_option_the_restated_sentence_name
     for function in [node for node in ast.walk(tree) if isinstance(node, ast.FunctionDef)]:
         for node in ast.walk(function):
             if (isinstance(node, ast.Call) and isinstance(node.func, ast.Name)
-                    and node.func.id in ("load_records", "load_audits", "load_logs", "_read_logs", "_read_rows")):
+                    and node.func.id in ("load_records", "load_audits", "load_logs", "_read_logs", "_read_rows",
+                                         "_numbered_objects")):   # from v1.1030 (row OUT5)
                 calls.add((function.name, node.func.id, ast.unparse(node.args[0])))
     assert calls == {
         ("_cmd_calibrate", "load_records", "args.results"),
         ("_promote_workflow", "load_records", "args.results"),
-        ("_cmd_promote", "load_records", "path"),  # from v1.1022 (row OUT4): each FILE of args.outcomes, below
+        # from v1.1022 (row OUT4) each FILE of args.outcomes, below; from v1.1030 (row OUT5) by load_records' reader,
+        # each record with its line, where v1.1022 to v1.1029 called load_records(path)
+        ("_cmd_promote", "_numbered_objects", "path"),
         ("_cmd_consensus_labels", "load_records", "args.grades"),
         ("_cmd_demo", "load_records", "Path(args.out) / 'calls.jsonl'"),
         ("_window_stats", "load_audits", "args.audits"), ("_window_stats", "_read_logs", "args.log"),
@@ -329,7 +332,7 @@ def test_every_reader_call_in_the_cli_reads_an_option_the_restated_sentence_name
     # from v1.1022 (row OUT4) promote reads each of its --outcomes files in one comprehension over the option
     [promote] = [n for n in ast.walk(tree) if isinstance(n, ast.FunctionDef) and n.name == "_cmd_promote"]
     loops = [(ast.unparse(g.target), ast.unparse(g.iter)) for n in ast.walk(promote) if isinstance(n, ast.ListComp)
-             for g in n.generators if "load_records" in ast.unparse(n.elt)]
+             for g in n.generators if "_numbered_objects" in ast.unparse(n.elt)]   # load_records to v1.1029
     assert loops == [("path", "args.outcomes")]
     source = (ROOT / "model_routing" / "evaluate.py").read_text(encoding="utf-8")
     reader = [n for n in ast.parse(source).body if isinstance(n, ast.FunctionDef) and n.name == "_read_rows"][0]
