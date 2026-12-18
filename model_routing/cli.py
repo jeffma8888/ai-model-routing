@@ -1389,7 +1389,9 @@ def _append_outcomes(path: Path, records, appended) -> None:
     row CAL9b) as bytes by ``os.write`` on a descriptor of its own, ``O_EXCL`` first so whether the run made FILE
     comes from the open, each line end ``os.linesep`` as v1.1015's text layer wrote it. ``appended`` keeps the
     descriptor, its ``os.fstat`` at the open and each count ``os.write`` returns, each inside the one C call that
-    makes it (``list.extend`` over ``map``, as 4.3 v1.1004's save keeps its descriptor), for ``_cut_outcomes``."""
+    makes it (``list.extend`` over ``map``, as 4.3 v1.1004's save keeps its descriptor), for ``_cut_outcomes``.
+    From v1.1018 (row CAL9c) the descriptor is ``os.fsync``ed after the last write, so an error or a stop there
+    is the append's and cuts FILE back; FILE's folder is not synced."""
     lead = ""
     if path.exists() and path.stat().st_size:
         with path.open("rb") as handle:
@@ -1413,6 +1415,7 @@ def _append_outcomes(path: Path, records, appended) -> None:
     while view:
         appended["wrote"].extend(map(os.write, (fd,), (view,)))
         view = view[appended["wrote"][-1]:]
+    os.fsync(fd)   # v1.1018: FILE's records on the disk before the save writes the stats file's new file
 
 
 # DESIGN 10 v1.926: the five keys `report(..., sides=True)` adds (8.3 v1.923), in its order
