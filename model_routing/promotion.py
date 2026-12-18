@@ -94,8 +94,10 @@ def _sha256(value) -> bool:
     return isinstance(value, str) and len(value) == 64 and set(value) <= _HEX
 
 
-def _check_record(position: int, record) -> None:
-    where = f"outcome record {position}"
+def _check_record(position: int, record, where: Optional[str] = None) -> None:
+    """Raise ``ValueError`` for a record ``pair_outcomes`` refuses (DESIGN 4.7 v1.603), its lines naming it as ``where``,
+    ``outcome record <position>`` when None; ``promote`` gives ``<FILE>:<line>: outcome record`` (DESIGN 10 v1.1030)."""
+    where = f"outcome record {position}" if where is None else where
     if not isinstance(record, Mapping):
         raise ValueError(f"{where} must be a mapping, got {record!r}")
     for key in _RECORD_KEYS:

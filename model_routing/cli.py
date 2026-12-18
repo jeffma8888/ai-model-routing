@@ -23,8 +23,9 @@ from typing import List, Optional, Set, Tuple
 from . import DATA_DIR
 from .budget import BudgetExceeded, load_budgets
 from .demo import run_demo
-from .monitor import (_GZIP_START, _numbered_lines, _placed_logs, audited_results, budget_report, delegation_follow,
-                      drift_check, load_audits, load_records, opportunities, pair_results, report, shadow_pairs)
+from .monitor import (_GZIP_START, _numbered_lines, _numbered_objects, _placed_logs, audited_results, budget_report,
+                      delegation_follow, drift_check, load_audits, load_records, opportunities, pair_results, report,
+                      shadow_pairs)
 from .priors import Priors
 from .promotion import _check_record, _combination, pair_outcomes, pair_workflow_outcomes, paired_promotion
 from .registry import Registry
@@ -2071,7 +2072,9 @@ def _cmd_promote(args) -> int:
     ``--exclude`` and ``--policy`` are read as ``select`` reads them and passed to the ``select`` that gives
     the current route, so a challenger they bar is refused with ``select``'s reason. From v1.1022 ``--outcomes`` is
     given once per file, each read by ``load_records`` in the order given, and their records are the one stream
-    ``pair_outcomes`` reads; with more than one, each file's records are checked first, so a bad one names its file."""
+    ``pair_outcomes`` reads; with more than one, each file's records are checked first, so a bad one names its file.
+    From v1.1030 every FILE's records are checked so, one FILE or more, each with its line in FILE as
+    ``_numbered_objects`` gives it, so a bad one is named ``FILE:N: outcome record ...``."""
     if args.workflow is not None:
         return _promote_workflow(args)
     for dest in _PROMOTE_WORKFLOW_ONLY:
@@ -2097,7 +2100,8 @@ def _cmd_promote(args) -> int:
     for model_id in excluded:  # v1.756: as select checks its IDs, after ROUTE
         registry.get(model_id)
     policy = _load_policy(args.policy)  # v1.756: select's reader, after the IDs and before FILE
-    parts = [(path, load_records(path)) for path in args.outcomes]   # v1.1022: each FILE, in the order given
+    # v1.1022: each FILE, in the order given; v1.1030: by load_records' reader, each record with its line in FILE
+    parts = [(path, list(_numbered_objects(path))) for path in args.outcomes]
     where = f"task {args.task}" + ("" if args.slice is None else f" slice {args.slice}")
     try:
         decision = Router(registry, tasks, stats, priors).select(
@@ -2111,14 +2115,10 @@ def _cmd_promote(args) -> int:
               f"{challenger.reason}", file=sys.stderr)
         return EXIT_NO_MODEL
     current = next(c for c in candidates if c.model_id == decision.primary)
-    if len(parts) > 1:   # v1.1022: pair_outcomes' record checks, file by file, each record counted in its file
-        for path, part in parts:
-            for position, record in enumerate(part, start=1):
-                try:
-                    _check_record(position, record)
-                except ValueError as exc:
-                    raise ValueError(f"{path}: {exc}") from exc
-    records = [record for _, part in parts for record in part]
+    for path, part in parts:   # v1.1030: pair_outcomes' record checks, file by file, one FILE or more
+        for number, record in part:
+            _check_record(number, record, where=f"{path}:{number}: outcome record")
+    records = [record for _, part in parts for _, record in part]
     mine, theirs, digest = pair_outcomes(records, task=args.task, current=current.model_id,
                                          challenger=challenger.model_id, slice=args.slice,
                                          dataset_sha256=args.dataset_sha256)
