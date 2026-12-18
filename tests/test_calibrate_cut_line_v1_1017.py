@@ -103,23 +103,30 @@ CASES = {
     "blank-before": (b'{"a": 1}\n\n\n{"b": ', 4, 6, 11),
     "bom-cut": (codecs.BOM_UTF8 + b'{"a": ', 1, 9, 0),
     "spaces": (b'{"a": 1}\n  {"b"', 2, 6, 9),
+    "cr-lines": (b'{}\r{"b": ', 2, 6, 3),   # review iter-975 must-fix 1: a lone \r ends a line, as the reader reads it
+    "cr-mixed": (b'{}\r\n{}\r{}\n{"d', 4, 3, 11),
+    "deep": (b'{}\n' + b"[" * 2000, 2, 2000, 3),   # review iter-975 must-fix 2: RecursionError, not ValueError
 }
 
 
 @pytest.mark.parametrize("case", list(CASES))
 def test_each_cut_line_is_named_by_its_number_bytes_and_place(tmp_path, case):
     data, number, count, offset = CASES[case]
-    assert len(data) - offset == count and data.count(b"\n") == number - 1
+    assert len(data) - offset == count
     outcomes = tmp_path / "o.jsonl"
     outcomes.write_bytes(data)
     (code, out, err), stats = calibrate(tmp_path, outcomes)
     assert (code, out, err) == (2, "", refusal(outcomes, number, count, offset))
     assert outcomes.read_bytes() == data and not stats.exists()
+    with pytest.raises((ValueError, RecursionError)) as caught:
+        load_records(str(outcomes))
+    if caught.type is ValueError:   # the reader names the line the refusal names
+        assert str(caught.value).startswith(f"{outcomes}:{number}: ")
 
 
 def test_a_file_over_one_mebibyte_is_counted_across_its_reads(tmp_path):
     # 64-byte lines, so the 16384th line's line end is the last byte of the first 1 MiB read
-    line = lambda n: b'{"n": %08d, "pad": "' % n + b"x" * 37 + b'"}\n'
+    line = lambda n: b'{"n": "%08d", "pad": "' % n + b"x" * 35 + b'"}\n'
     assert len(line(0)) == 64 and 16384 * 64 == 1 << 20
     whole = b"".join(line(n) for n in range(20000))
     outcomes = tmp_path / "o.jsonl"
@@ -127,6 +134,32 @@ def test_a_file_over_one_mebibyte_is_counted_across_its_reads(tmp_path):
     (code, out, err), _ = calibrate(tmp_path, outcomes)
     assert (code, out, err) == (2, "", refusal(outcomes, 20001, 7, len(whole)))
     assert outcomes.read_bytes() == whole + b'{"n": 2'
+
+
+def test_a_cut_line_longer_than_a_read_after_a_read_that_ends_in_a_line_end(tmp_path):
+    # review iter-975 nit: the first 1 MiB read ends in \n and the next reads hold none, so the offset it set stays
+    line = lambda n: b'{"n": "%08d", "pad": "' % n + b"x" * 35 + b'"}\n'
+    whole = b"".join(line(n) for n in range(16384))
+    tail = b'{"n": "' + b"y" * ((1 << 20) + 10)
+    assert len(whole) == 1 << 20
+    outcomes = tmp_path / "o.jsonl"
+    outcomes.write_bytes(whole + tail)
+    (code, out, err), _ = calibrate(tmp_path, outcomes)
+    assert (code, out, err) == (2, "", refusal(outcomes, 16385, len(tail), 1 << 20))
+
+
+def test_a_crlf_split_between_two_reads_is_one_line_end(tmp_path):
+    # the 16384th line ends in \r\n with its \r the last byte of the first 1 MiB read and its \n the next read's first
+    line = lambda n: b'{"n": "%08d", "pad": "' % n + b"x" * 35 + b'"}\n'
+    whole = b"".join(line(n) for n in range(16383)) + b'{"n": "99999999", "pad": "' + b"x" * 35 + b'"}\r\n'
+    assert whole[(1 << 20) - 1:(1 << 20) + 1] == b"\r\n"
+    outcomes = tmp_path / "o.jsonl"
+    outcomes.write_bytes(whole + b'{"n": 3')
+    (code, out, err), _ = calibrate(tmp_path, outcomes)
+    assert (code, out, err) == (2, "", refusal(outcomes, 16385, 7, len(whole)))
+    with pytest.raises(ValueError) as caught:
+        load_records(str(outcomes))
+    assert str(caught.value).startswith(f"{outcomes}:16385: ")
 
 
 @pytest.mark.skipif(sys.platform == "win32" or not hasattr(os, "geteuid") or os.geteuid() == 0,
@@ -180,6 +213,7 @@ NOT_CUT = {
     "blank-last": (b'{"task": "x"}\n   ', True),
     "json-no-object": (b'{"task": "x"}\n42', True),
     "bom-one-line": (codecs.BOM_UTF8 + b'{"task": "x"}', True),
+    "cr-records": (b'{}\r{"task": "x"}', True),   # review iter-975 must-fix 1: two whole lines to the reader
 }
 
 
@@ -213,11 +247,11 @@ def test_the_check_comes_right_after_v1_996_s_refusal():
 # --- the spec, CHANGELOG and Status lines -----------------------------------------------------------------------
 
 ITEMS = [
-    "  - v1.1017 cut last line (row CAL10, SCOUT iter 970; 10 v1.602, v1.1015 limits): to v1.1016 a FILE whose last line has no line end and is no JSON, as a run ended inside its append by SIGKILL or a power loss leaves it (v1.1016 earlier words), got v1.602's line end and then the run's records, exit 0 with no word of it, so the cut line sat between whole records and `promote --outcomes FILE` stopped at it with exit 2 on every later run (`error: FILE:N: invalid JSON: ...`) until a person found and removed that line inside FILE. From v1.1017 the run, right after v1.996's check, reads FILE's last byte and, when it is no `\\n`, FILE's last line: the bytes after its last `\\n`, or the whole file when it holds none, a UTF-8 byte order mark at the start of line 1 read past as `load_records` reads one. When that line is not blank and `json.loads` of it, decoded as UTF-8 with `surrogateescape`, raises, the run ends exit 2 with nothing on stdout, FILE and the stats file as they were and no lock file left, and one line on stderr: `error: --outcomes FILE ends in a cut line: line N, B bytes with no line end, is no JSON, as an append stopped inside a record leaves it, and records appended after it would leave it inside the file, where promote stops: cut the file to its first K bytes, its whole lines, and run again`, N the line's number (the `\\n` bytes before it, plus one), B its bytes and K the bytes before it. A last line with no line end that is JSON, or blank, still gets v1.602's line end first and then the records, as at v1.1016, and a FILE that is missing, empty or ends in `\\n` is read no further than that byte.",
+    "  - v1.1017 cut last line (row CAL10, SCOUT iter 970; 10 v1.602, v1.1015 limits): to v1.1016 a FILE whose last line has no line end and is no JSON, as a run ended inside its append by SIGKILL or a power loss leaves it (v1.1016 earlier words), got v1.602's line end and then the run's records, exit 0 with no word of it, so the cut line sat between whole records and `promote --outcomes FILE` stopped at it with exit 2 on every later run (`error: FILE:N: invalid JSON: ...`) until a person found and removed that line inside FILE. From v1.1017 the run, right after v1.996's check, reads FILE's last byte and, when it is no `\\n` and no `\\r`, FILE's last line: the bytes after its last line end, `\\n`, `\\r\\n` or `\\r` as `load_records` reads them in text mode (review iter-975 must-fix 1), or the whole file when it holds none, a UTF-8 byte order mark at the start of line 1 read past as `load_records` reads one. When that line is not blank and `json.loads` of it, decoded as UTF-8 with `surrogateescape`, raises `ValueError`, or `RecursionError` for a line nested past the decoder's depth, which `load_records` cannot read either (row JSON3; review iter-975 must-fix 2), the run ends exit 2 with nothing on stdout, FILE and the stats file as they were and no lock file left, and one line on stderr: `error: --outcomes FILE ends in a cut line: line N, B bytes with no line end, is no JSON, as an append stopped inside a record leaves it, and records appended after it would leave it inside the file, where promote stops: cut the file to its first K bytes, its whole lines, and run again`, N the line's number (the line ends before it, plus one, so `load_records` names the same line), B its bytes and K the bytes before it. A last line with no line end that is JSON, or blank, still gets v1.602's line end first and then the records, as at v1.1016, and a FILE that is missing, empty or ends in `\\n` or `\\r` is read no further than that byte.",
     "  - v1.1017 the run again: once FILE is cut to its first K bytes, the same command merges RESULTS and appends its records after FILE's whole lines, all of which `promote` reads. After a run ended inside its append from v1.1015 on the stats file is as it was, so the run again merges, and FILE then holds the records the stopped run wrote whole and the run again's, which `promote` reads once (v1.1015 a record twice). A cut line that a run ended after its save left, as at v1.1014, is refused the same way, and once FILE is cut the run again meets v1.990's line, the stopped run's unwritten records lost as v1.1015 says. `promote --outcomes FILE` and `load_records` are unchanged: on a FILE the run refused they stop at the cut line, by the number the refusal names, since it is still FILE's last line.",
-    "  - v1.1017 limits: the check reads FILE once, before the append, so a line another process cuts after the read is left to the next run, and a write another process has in progress at the read, its line not yet ended, is refused as a cut line, which leaves that record whole where v1.1016 would have put v1.602's line end inside it. A last line that is JSON but no object, `42` say, which `load_records` refuses too, is not refused here, nor is a line before the last. The run does not cut FILE itself: a cut line may be another writer's or a person's, and only a person, or a job that knows its FILE has no other writer, knows it is a stopped append's (row CAL10a). FILE is read past its last byte only when that byte is no `\\n`, in reads of 1 MiB, to count its lines.",
-    "  - v1.1017 earlier words and unchanged: v1.1015 limits' `the run again writes v1.602's line end first and then every record, so FILE holds the cut line between whole records, at which promote --outcomes FILE stops with exit 2` holds to v1.1016; from v1.1017 the run again is refused with FILE as it was. Unchanged: every byte, line and exit code of a run on a FILE that is missing or empty, ends in `\\n`, or whose last line has no line end and is JSON or blank, so every README transcript and evidence file; every run without `--outcomes`; every check before v1.1017's and its order; `model_routing.__all__`.",
-    "  - v1.1017 code and tests: `_cmd_calibrate` (model_routing/cli.py) calls `_cut_last_line(outcomes_path)` right after v1.996's refusal and, on a tuple `(N, K, B)`, raises the line above; `_cut_last_line` returns that tuple or None. Tests (tests/test_calibrate_cut_line_v1_1017.py): the SCOUT iter 970 probe's case, whole records and then the first 100 bytes of the next with no line end, refused with the bytes of FILE and of a stats file there or none, and the folder's names, as they were; a FILE that is one cut line (K 0), a cut line after `\\r\\n` lines, a cut line that is not UTF-8, and a FILE over 1 MiB, each with its N, B and K; a FILE that may not be written, refused by v1.996's line first; `load_records` on a refused FILE stopping at line N, and the run again after the cut appending after the whole lines, `load_records` then reading every line; a FILE ending in `\\n`, in a whole record with no line end, in `\\r`, in a blank line with no line end or in `42`, and a FILE of one line with a byte order mark and no line end, each appended byte for byte as at v1.1016; the code's statements; and the spec, CHANGELOG and Status lines.",
+    "  - v1.1017 limits: the check reads FILE once, before the append, so a line another process cuts after the read is left to the next run; a write another process has in progress at the read whose bytes so far are no JSON is refused as a cut line, which leaves that record whole where v1.1016 would have put v1.602's line end inside it, while one paused after a whole JSON value and before its line end is not, and one that ends between the read of the last byte and the read of the line is read as it is then (review iter-975 should-fix 1). A last line that is JSON but no object, `42` say, which `load_records` refuses too, is not refused here, nor is a line before the last. The run does not cut FILE itself: a cut line may be another writer's or a person's, and only a person, or a job that knows its FILE has no other writer, knows it is a stopped append's (row CAL10a). FILE is read past its last byte only when that byte is no `\\n` and no `\\r`, in reads of 1 MiB, to count its line ends, a `\\r\\n` split between two reads counted once. The refusal's `run again` is the same command; when the stats file holds RESULTS already, the v1.1014 case above, that run is refused by v1.990's line once FILE is cut (row CAL10b).",
+    "  - v1.1017 earlier words and unchanged: v1.1015 limits' `the run again writes v1.602's line end first and then every record, so FILE holds the cut line between whole records, at which promote --outcomes FILE stops with exit 2` holds to v1.1016; from v1.1017 the run again is refused with FILE as it was. Unchanged: every byte, line and exit code of a run on a FILE that is missing or empty, ends in `\\n` or `\\r`, or whose last line has no line end and is JSON or blank, so every README transcript and evidence file; every run without `--outcomes`; every check before v1.1017's and its order; `model_routing.__all__`.",
+    "  - v1.1017 code and tests: `_cmd_calibrate` (model_routing/cli.py) calls `_cut_last_line(outcomes_path)` right after v1.996's refusal and, on a tuple `(N, K, B)`, raises the line above; `_cut_last_line` returns that tuple or None. Tests (tests/test_calibrate_cut_line_v1_1017.py): the SCOUT iter 970 probe's case, whole records and then the first 100 bytes of the next with no line end, refused with the bytes of FILE and of a stats file there or none, and the folder's names, as they were; a FILE that is one cut line (K 0), a cut line after `\\r\\n` lines or after `\\r` lines, a cut line that is not UTF-8, one nested 2,000 deep, a FILE over 1 MiB, one whose first 1 MiB ends in `\\n` and whose cut line is longer than 1 MiB, and one with a `\\r\\n` split between two reads, each with its N, B and K and `load_records` naming line N; a FILE that may not be written, refused by v1.996's line first; `load_records` on a refused FILE stopping at line N, and the run again after the cut appending after the whole lines, `load_records` then reading every line; a FILE ending in `\\n`, in a whole record with no line end, after `\\r` lines too, in `\\r`, in a blank line with no line end or in `42`, and a FILE of one line with a byte order mark and no line end, each appended byte for byte as at v1.1016; the code's statements; and the spec, CHANGELOG and Status lines.",
 ]
 LINE = "- v1.1017 (2026-12-17): spec, code and tests (10, row CAL10). `calibrate --outcomes FILE` refuses, exit 2 with nothing written, a FILE whose last line has no line end and is no JSON, as a run ended inside its append leaves it, naming the line and the bytes to cut FILE to, where v1.1016 appended after it and left the cut line inside FILE, at which every later `promote` stopped. A FILE ending in a line end, or in a whole record, appends as before, and every README transcript and evidence file is unchanged."
 CLAUSE = "v1.1017, spec, code and tests: `calibrate --outcomes FILE` refuses a FILE whose last line has no line end and is no JSON, a record an append stopped inside, naming the line and the bytes to cut FILE to (row CAL10)"
