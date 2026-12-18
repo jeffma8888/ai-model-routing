@@ -252,7 +252,7 @@ def test_the_append_comes_right_before_the_save():
     texts = [ast.unparse(n) for n in func.body]
     [at] = [i for i, x in enumerate(texts) if x.startswith("try:\n    if records is not None:\n        try:\n"
                                                              "            _append_outcomes(")]
-    assert texts[at - 2] == "merged.record_items(keys)" and texts[at - 1].startswith("held = {")
+    assert texts[at - 2] == "merged.record_items(keys)" and texts[at - 1].startswith("appended = {")
     assert "    try:\n        merged.save(stats_path)\n    except Exception:\n" in texts[at]   # never _Stopped
     assert not hasattr(cli, "_outcomes_size")
     assert issubclass(cli._Stopped, BaseException) and not issubclass(cli._Stopped, Exception)
