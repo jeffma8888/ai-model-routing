@@ -223,8 +223,10 @@ def test_a_single_value_option_given_twice_is_refused_naming_both_values(command
      "error: argument --routes: given twice: 'a/x' 'b/y', then 'c/z' 'd/w'"),
     ("calibrate", ["--results", "r.jsonl", "--stats", "s.json", "--stats", "s.json"],
      "error: argument --stats: given twice: 's.json', then 's.json'"),
+    # from v1.1028 (row ARGS2) an abbreviation is an unknown option; to v1.1027 this case named --results'
+    # given-twice line
     ("calibrate", ["--res", "r0.jsonl", "--results", "r1.jsonl", "--stats", "s.json"],
-     "error: argument --results: given twice: 'r0.jsonl', then 'r1.jsonl'"),
+     "error: unrecognized arguments: --res r0.jsonl"),
     ("calibrate", ["--results=r0.jsonl", "--results", "r1.jsonl", "--stats", "s.json"],
      "error: argument --results: given twice: 'r0.jsonl', then 'r1.jsonl'"),
     ("calibrate", ["--results", "a", "--results", "b", "--results", "c", "--stats", "s.json"],
@@ -326,14 +328,15 @@ def test_the_changelog_holds_v1_1020_and_its_clause_has_left_the_status_line():
     # test_the_changelog_holds_v1_1020_and_its_clause_ends_the_status_line until v1.1025 (row CAL10c), whose
     # clause pushed v1.1020's off
     changelog = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")
-    assert changelog[-8] == LINE and len(LINE.encode("utf-8")) <= 600 and LINE.isascii()
-    assert changelog[-7].startswith("- v1.1021 (2026-12-18): ")
-    assert changelog[-9].startswith("- v1.1019 (2026-12-17): ")
+    assert changelog[-9] == LINE and len(LINE.encode("utf-8")) <= 600 and LINE.isascii()
+    assert changelog[-8].startswith("- v1.1021 (2026-12-18): ")
+    assert changelog[-10].startswith("- v1.1019 (2026-12-17): ")
     assert not any(d in LINE for d in NO_DASH)
     status = DESIGN.read_text(encoding="utf-8").split("\n")[2]
-    assert status.startswith("Status: v1.1027, 2026-12-18 (v1.1027, ")  # the newest version leads (each version moves this pin)
+    assert status.startswith("Status: v1.1028, 2026-12-18 (v1.1028, ")  # the newest version leads (each version moves this pin)
     assert CLAUSE not in status and "; v1.1020, " not in status and "(row ARGS1)" not in status  # from v1.1025
-    assert status.count("; v1.") == 4 and status.endswith("(row OUT4b)" + END)  # from v1.1027 (row CAL10a)
+    assert status.count("; v1.") == 4 and status.endswith("(row CAL10b)" + END)  # from v1.1028 (row ARGS2)
+    assert "; v1.1023, " not in status and "(row OUT4b)" not in status  # from v1.1028 (row ARGS2)
     assert "; v1.1022, " not in status and "(row OUT4)" not in status  # from v1.1027 (row CAL10a)
     assert "; v1.1021, " not in status and "(row OUT3)" not in status  # from v1.1026 (row CAL10d)
     assert "; v1.1019, " not in status and "(row CAL9d)" not in status  # from v1.1024 (row CAL10b)

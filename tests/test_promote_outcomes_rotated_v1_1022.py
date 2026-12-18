@@ -232,14 +232,16 @@ LINE = ("- v1.1022 (2026-12-18): spec, code and tests (10, row OUT4, SCOUT iter 
         "`calibrate --outcomes` and every README transcript and evidence file are unchanged.")
 
 
-def test_design_10_holds_the_items_after_v1_1020_s_and_before_section_11():
+def test_design_10_holds_the_items_after_v1_1020_s():
+    # named test_design_10_holds_the_items_after_v1_1020_s_and_before_section_11 until v1.1028 (row ARGS2), whose
+    # items follow them
     lines = DESIGN.read_text(encoding="utf-8").split("\n")
     [at] = [i for i, line in enumerate(lines) if line.startswith(STARTS[0])]
     for k, start in enumerate(STARTS):
         assert lines[at + k].startswith(start), k
         assert lines[at + k].isascii() and not any(d in lines[at + k] for d in NO_DASH)
     assert lines[at - 1].startswith("  - v1.1020 unchanged: every command line that gives each single-value option ")
-    assert lines[at + len(STARTS):at + len(STARTS) + 2] == ["", "## 11. Demo (`demo.py`)"]
+    assert lines[at + len(STARTS)].startswith("- v1.1028 an option by its full name (row ARGS2, ")  # from v1.1028
     text = "\n".join(lines[at:at + len(STARTS)])
     for words in ("each FILE is read in the order given by `load_records` (8.2)", "(8.2 v1.966)", "(8.2 v1.952)",
                   "(v1.1017)", "`error: FILE: outcome record N ...`", "`error: outcome record N ...`",
@@ -256,14 +258,15 @@ def test_the_changelog_holds_v1_1022_and_its_clause_has_left_the_status_line():
     # test_the_changelog_holds_v1_1022_and_its_clause_comes_second_in_the_status_line until v1.1026 (row
     # CAL10d), whose clause pushed v1.1021's off, so v1.1022's is the line's last
     changelog = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")
-    assert changelog[-6] == LINE and len(LINE.encode("utf-8")) <= 600 and LINE.isascii()
-    assert changelog[-7].startswith("- v1.1021 (2026-12-18): ")
-    assert changelog[-5].startswith("- v1.1023 (2026-12-18): ")  # from v1.1023 (row OUT4b)
+    assert changelog[-7] == LINE and len(LINE.encode("utf-8")) <= 600 and LINE.isascii()
+    assert changelog[-8].startswith("- v1.1021 (2026-12-18): ")
+    assert changelog[-6].startswith("- v1.1023 (2026-12-18): ")  # from v1.1023 (row OUT4b)
     assert not any(d in LINE for d in NO_DASH)
     status = DESIGN.read_text(encoding="utf-8").split("\n")[2]
-    assert status.startswith("Status: v1.1027, 2026-12-18 (v1.1027, ")  # the newest version leads (each version moves this pin)
+    assert status.startswith("Status: v1.1028, 2026-12-18 (v1.1028, ")  # the newest version leads (each version moves this pin)
     assert CLAUSE not in status and "; v1.1022, " not in status and "(row OUT4)" not in status  # from v1.1027
-    assert status.count("; v1.") == 4 and status.endswith("(row OUT4b)" + END)  # from v1.1027 (row CAL10a)
+    assert status.count("; v1.") == 4 and status.endswith("(row CAL10b)" + END)  # from v1.1028 (row ARGS2)
+    assert "; v1.1023, " not in status and "(row OUT4b)" not in status  # from v1.1028 (row ARGS2)
     assert "; v1.1021, " not in status and "(row OUT3)" not in status  # from v1.1026 (row CAL10d)
     assert "; v1.1020, " not in status and "(row ARGS1)" not in status  # from v1.1025 (row CAL10c)
     assert "; v1.1019, " not in status and "(row CAL9d)" not in status  # from v1.1024 (row CAL10b)
