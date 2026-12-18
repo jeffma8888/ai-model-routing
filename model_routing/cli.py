@@ -71,6 +71,8 @@ class _StoreOnce(argparse._StoreAction):
 
 class _Parser(argparse.ArgumentParser):
     def __init__(self, *args, **kwargs):
+        # DESIGN 10 v1.1028 (row ARGS2): a long option is taken only by its full name, whatever the caller passes
+        kwargs["allow_abbrev"] = False
         super().__init__(*args, **kwargs)
         # DESIGN 10 v1.1020 (row ARGS1): every option stored by the default action is given at most once
         self.register("action", None, _StoreOnce)
