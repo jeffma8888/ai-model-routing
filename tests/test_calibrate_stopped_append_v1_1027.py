@@ -298,12 +298,13 @@ LINE = '- v1.1027 (2026-12-18): spec, code and tests (10, row CAL10a). `calibrat
 CLAUSE = 'v1.1027, spec, code and tests: `calibrate --outcomes FILE` cuts a cut last line whose bytes start one of the records it appends, as a stopped append of RESULTS leaves it, with one warning line, where v1.1026 refused it (row CAL10a)'
 
 
-def test_the_items_follow_v1_1026_s_and_precede_promote():
+def test_the_items_follow_v1_1026_s():
+    # named test_the_items_follow_v1_1026_s_and_precede_promote until v1.1029 (row CAL10e), whose items follow them
     lines = DESIGN.read_text(encoding="utf-8").split("\n")
     [at] = [i for i, x in enumerate(lines)
             if x.startswith("  - v1.1026 tests: tests/test_calibrate_cut_line_words_v1_1025.py gains a helper test")]
     assert lines[at + 1:at + 1 + len(ITEMS)] == ITEMS
-    assert lines[at + 1 + len(ITEMS)].startswith("- v1.603 `promote --task T --challenger ROUTE ")
+    assert lines[at + 1 + len(ITEMS)].startswith("  - v1.1029 a stop inside the save (row CAL10e, ")  # from v1.1029
     for item in ITEMS:
         assert lines.count(item) == 1 and item.isascii() and not any(d in item for d in NO_DASH)
         assert len(item.encode("utf-8")) <= 6000
@@ -313,15 +314,16 @@ def test_the_changelog_holds_v1_1027_and_its_clause_comes_second_in_the_status_l
     # named test_the_changelog_ends_with_v1_1027_and_the_status_line_leads_with_it until v1.1028 (row ARGS2),
     # whose line follows it and whose clause leads
     changelog = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")
-    assert changelog[-2] == LINE
-    assert changelog[-3].startswith("- v1.1026 (2026-12-18): ")
-    assert changelog[-1].startswith("- v1.1028 (2026-12-18): ")  # from v1.1028 (row ARGS2)
+    assert changelog[-3] == LINE
+    assert changelog[-4].startswith("- v1.1026 (2026-12-18): ")
+    assert changelog[-2].startswith("- v1.1028 (2026-12-18): ")  # from v1.1028 (row ARGS2)
     assert sum(x.startswith("- v1.1027 ") for x in changelog) == 1
     assert LINE.isascii() and not any(d in LINE for d in NO_DASH) and len(LINE.encode("utf-8")) <= 600
     status = DESIGN.read_text(encoding="utf-8").split("\n")[2]
-    assert status.startswith("Status: v1.1028, 2026-12-18 (v1.1028, ")  # the newest version leads (each version moves this pin)
+    assert status.startswith("Status: v1.1029, 2026-12-18 (v1.1029, ")  # the newest version leads (each version moves this pin)
     assert status.count("(row ARGS2); " + CLAUSE + "; v1.1026, docs and tests: ") == 1  # from v1.1028
     assert "; v1.1022, " not in status and "(row OUT4)" not in status  # v1.1027's clause pushed v1.1022's off
-    assert status.endswith(" (row CAL10b)" + END)  # from v1.1028 (row ARGS2)
+    assert status.endswith(" (row CAL10c)" + END)  # from v1.1029 (row CAL10e)
+    assert "; v1.1024, " not in status and "(row CAL10b)" not in status  # from v1.1029 (row CAL10e)
     assert "; v1.1023, " not in status and "(row OUT4b)" not in status  # from v1.1028 (row ARGS2)
     assert status.count("; v1.") == 4 and status.isascii() and len(status.encode("utf-8")) <= 6000
