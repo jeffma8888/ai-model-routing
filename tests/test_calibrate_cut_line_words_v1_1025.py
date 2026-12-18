@@ -167,9 +167,37 @@ def test_the_helper_asks_item_outcomes_after_the_digest_and_catches_exception_al
              if isinstance(n, ast.Call) and ast.unparse(n.func) == "item_outcomes"]
     assert calls == ["item_outcomes(rows, dataset_sha256=digest)"]
     assert [ast.unparse(h.type) for h in ast.walk(helper) if isinstance(h, ast.ExceptHandler)] == ["Exception"]
-    source = ast.get_source_segment(Path(cli.__file__).read_text(encoding="utf-8"), helper)
-    assert source.index("stats_path.exists()") < source.index("results.read_bytes()") < source.index("Stats.load(")
-    assert source.index("Stats.load(") < source.index("item_outcomes(")   # nit 1: the order the items state
+    # from v1.1026 (row CAL10d, review iter-986 nit 7) by the calls' places in the syntax tree, which no comment or
+    # docstring moves, where v1.1025 read source.index over the helper's text
+    place = {}
+    for n in ast.walk(helper):
+        if isinstance(n, ast.Call):
+            place.setdefault(ast.unparse(n.func), []).append((n.lineno, n.col_offset))
+    order = ["stats_path.exists", "results.read_bytes", "Stats.load", "item_outcomes"]
+    assert [len(place.get(name, ())) for name in order] == [1, 1, 1, 1]
+    assert sorted(order, key=lambda name: place[name]) == order   # review iter-985 nit 1: the order the items state
+
+
+def test_merged_already_gives_none_for_a_non_string_item_and_raises_a_keyboard_interrupt(tmp_path, monkeypatch):
+    # v1.1026 (row CAL10d, review iter-986 nit 4): `item` 7, which calibrate with no --outcomes merges and v1.602's
+    # check refuses, and a KeyboardInterrupt of that check, which `except Exception` lets through
+    rows = row_list()
+    rows[3]["item"] = 7
+    results, stats = tmp_path / "r.jsonl", tmp_path / "s.json"
+    results.write_text(text(rows), encoding="utf-8")
+    code, out, err = calibrate(results, stats)
+    assert (code, err) == (0, ""), err   # merged with no --outcomes
+    assert cli._merged_already(results, stats, rows) is None
+    asked = []
+
+    def interrupted(rows, dataset_sha256):
+        asked.append(dataset_sha256)
+        raise KeyboardInterrupt
+
+    monkeypatch.setattr(cli, "item_outcomes", interrupted)
+    with pytest.raises(KeyboardInterrupt):
+        cli._merged_already(results, stats, rows)
+    assert asked == [held(stats)]   # raised by the row check, once the stats file records the digest
 
 
 # --- the spec, CHANGELOG and Status lines -------------------------------------------------------------------------
@@ -190,21 +218,27 @@ def test_the_spec_items_follow_v1_1024_s_and_precede_promote():
     lines = DESIGN.read_text(encoding="utf-8").split("\n")
     [at] = [i for i, x in enumerate(lines) if x.startswith("  - v1.1024 code and tests: `_merged_already(results, stats)` ")]
     assert lines[at + 1:at + 1 + len(ITEMS)] == ITEMS
-    assert lines[at + 1 + len(ITEMS)].startswith("- v1.603 `promote --task T --challenger ROUTE ")
+    # from v1.1026 (row CAL10d) its items follow v1.1025's, before v1.603's promote bullet
+    assert lines[at + 1 + len(ITEMS)].startswith("  - v1.1026 the row check's place (row CAL10d, review iter-986 ")
     for item in ITEMS:
         assert lines.count(item) == 1 and item.isascii() and not any(d in item for d in NO_DASH)
         assert len(item.encode("utf-8")) <= 6000
     assert ITEMS[0].count("`" + WORDS + "`") == 1   # the words the merged-case test reads from the run
 
 
-def test_the_changelog_ends_with_v1_1025_and_the_status_line_leads_with_it():
+def test_the_changelog_holds_v1_1025_and_its_clause_comes_second_in_the_status_line():
+    # named test_the_changelog_ends_with_v1_1025_and_the_status_line_leads_with_it until v1.1026 (row CAL10d),
+    # whose line follows it and whose clause leads
     changelog = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")
-    assert changelog[-1] == LINE
-    assert changelog[-2].startswith("- v1.1024 (2026-12-18): ")
+    assert changelog[-2] == LINE
+    assert changelog[-3].startswith("- v1.1024 (2026-12-18): ")
+    assert changelog[-1].startswith("- v1.1026 (2026-12-18): ")  # from v1.1026 (row CAL10d)
     assert sum(x.startswith("- v1.1025 ") for x in changelog) == 1
     assert LINE.isascii() and not any(d in LINE for d in NO_DASH) and len(LINE.encode("utf-8")) <= 600
     status = DESIGN.read_text(encoding="utf-8").split("\n")[2]
-    assert status.startswith("Status: v1.1025, 2026-12-18 (" + CLAUSE + "; v1.1024, spec, code and tests: ")
+    assert status.startswith("Status: v1.1026, 2026-12-18 (v1.1026, ")  # the newest version leads (each version moves this pin)
+    assert status.count("(row CAL10d); " + CLAUSE + "; v1.1024, spec, code and tests: ") == 1  # from v1.1026
     assert "; v1.1020, " not in status and "(row ARGS1)" not in status  # v1.1025's clause pushed v1.1020's off
-    assert status.endswith(" (row OUT3)" + END)
+    assert status.endswith(" (row OUT4)" + END)  # from v1.1026 (row CAL10d)
+    assert "; v1.1021, " not in status and "(row OUT3)" not in status  # from v1.1026 (row CAL10d)
     assert status.count("; v1.") == 4 and status.isascii() and len(status.encode("utf-8")) <= 6000
