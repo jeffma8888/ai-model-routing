@@ -29,7 +29,7 @@ DESIGN = ROOT / "DESIGN.md"
 CHANGELOG = ROOT / "CHANGELOG.md"
 NO_DASH = ("\u2013", "\u2014")
 POSIX = pytest.mark.skipif(os.name != "posix", reason="POSIX signals and /dev/fd")
-TEMP = re.compile(r"\.stats-[0-9a-f]{16}\.tmp")
+TEMP = re.compile(r"\.stats-[0-9a-f]{16}-[0-9a-f]{16}\.tmp")  # v1.1031's form (row STATS2); v1.1030's had no T
 CODE = stats_module._save_whole.__code__
 
 
@@ -150,7 +150,8 @@ def test_a_save_stopped_at_each_line_leaves_one_whole_stats_file_and_no_other(tm
 
 def test_a_save_whose_new_name_is_taken_raises_and_leaves_that_file(tmp_path, monkeypatch):
     path, before = old_file(tmp_path)
-    taken = tmp_path / ".stats-0000000000000000.tmp"
+    # from v1.1031 (row STATS2) the name holds T, d5251caf5ff4c912 for stats.json, before os.urandom's digits
+    taken = tmp_path / ".stats-d5251caf5ff4c912-0000000000000000.tmp"
     taken.write_bytes(b"another writer's file\n")
     with monkeypatch.context() as m:
         m.setattr(os, "urandom", lambda n: bytes(n))
@@ -175,7 +176,7 @@ import os, re, signal, sys
 import model_routing.cli as cli
 import model_routing.stats as stats
 code = stats._save_whole.__code__
-temp = re.compile(r"\\.stats-[0-9a-f]{16}\\.tmp")
+temp = re.compile(r"\\.stats-[0-9a-f]{16}-[0-9a-f]{16}\\.tmp")
 folder = os.path.dirname(os.path.abspath(sys.argv[-1]))
 fired = []
 def local(frame, event, arg):
@@ -227,7 +228,7 @@ def test_design_4_3_holds_v1_1004_after_v1_1000():
     lines = text[text.index("### 4.3 "):text.index("### 4.4 ")].split("\n")
     [at] = [i for i, x in enumerate(lines) if x.startswith("  - v1.1000 tests (tests/test_stats_save_whole_v1_1000.py): ")]
     assert lines[at + 1:at + 1 + len(ITEMS)] == ITEMS
-    assert lines[at + 1 + len(ITEMS)].startswith("- v1.1006 rows merged into a stats file (row CAL8, ")  # from v1.1006
+    assert lines[at + 1 + len(ITEMS)].startswith("  - v1.1031 name (row STATS2, ")  # from v1.1031, before v1.1006's
     for x in ITEMS:
         assert x.isascii() and not any(d in x for d in NO_DASH) and len(x.encode("utf-8")) <= 6000
         assert text.count(x) == 1
@@ -251,15 +252,15 @@ def test_the_changelog_holds_v1_1004_and_its_clause_has_left_the_status_line():
     # test_the_changelog_holds_v1_1004_and_its_clause_ends_the_status_line until v1.1009 (row CAL7b), whose
     # clause pushed v1.1004's off
     changelog = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")
-    assert changelog[-27] == LINE
-    assert changelog[-28].startswith("- v1.1003 (2026-12-16): ")
+    assert changelog[-28] == LINE
+    assert changelog[-29].startswith("- v1.1003 (2026-12-16): ")
     assert sum(x.startswith("- v1.1004 ") for x in changelog) == 1
     assert LINE.isascii() and not any(d in LINE for d in NO_DASH) and len(LINE.encode("utf-8")) <= 600
     status = DESIGN.read_text(encoding="utf-8").split("\n")[2]
-    assert status.startswith("Status: v1.1030, 2026-12-18 (v1.1030, ")  # the newest version leads (each version moves this pin)
+    assert status.startswith("Status: v1.1031, 2026-12-18 (v1.1031, ")  # the newest version leads (each version moves this pin)
     assert "; v1.1004, " not in status and "(row STATS1b)" not in status and CLAUSE not in status  # from v1.1009
     assert "; v1.1003, " not in status and "(row CAL6b)" not in status  # from v1.1008 (row CAL7)
     assert "; v1.1000, " not in status and "(row STATS1)" not in status  # from v1.1005 (row DOC112)
     assert "; v1.999, " not in status and "(row CAL5)" not in status  # v1.1004's clause pushed v1.999's off
-    assert status.endswith(" (row CAL10d); earlier versions are in CHANGELOG.md)")
+    assert status.endswith(" (row CAL10a); earlier versions are in CHANGELOG.md)")
     assert status.count("; v1.") == 4 and status.isascii() and len(status.encode("utf-8")) <= 6000

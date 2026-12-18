@@ -31,7 +31,9 @@ NO_DASH = ("\u2013", "\u2014")
 POSIX = pytest.mark.skipif(os.name != "posix", reason="POSIX modes, links and open files")
 POSIX_USER = pytest.mark.skipif(os.name != "posix" or os.geteuid() == 0,
                                 reason="a POSIX user other than root, whom no mode refuses")
-TEMP = re.compile(r"\.stats-[0-9a-f]{16}\.tmp")
+# from v1.1031 (row STATS2) T, 16 hex digits of the sha256 of the target's name, and then os.urandom's 16, so 44
+# bytes whatever the target's name; to v1.1030 r"\.stats-[0-9a-f]{16}\.tmp", 27 bytes
+TEMP = re.compile(r"\.stats-[0-9a-f]{16}-[0-9a-f]{16}\.tmp")
 
 
 def rich():
@@ -342,15 +344,15 @@ def test_the_changelog_holds_v1_1000_and_its_clause_has_left_the_status_line():
     # test_the_changelog_holds_v1_1000_and_its_clause_ends_the_status_line until v1.1005 (row DOC112), whose
     # clause pushed v1.1000's off
     changelog = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")
-    assert changelog[-31] == LINE
-    assert changelog[-32].startswith("- v1.999 (2026-12-16): ")
+    assert changelog[-32] == LINE
+    assert changelog[-33].startswith("- v1.999 (2026-12-16): ")
     assert sum(x.startswith("- v1.1000 ") for x in changelog) == 1
     assert LINE.isascii() and not any(d in LINE for d in NO_DASH) and len(LINE.encode("utf-8")) <= 600
     status = DESIGN.read_text(encoding="utf-8").split("\n")[2]
-    assert status.startswith("Status: v1.1030, 2026-12-18 (v1.1030, ")  # the newest version leads (each version moves this pin)
+    assert status.startswith("Status: v1.1031, 2026-12-18 (v1.1031, ")  # the newest version leads (each version moves this pin)
     assert "; v1.1000, " not in status and "(row STATS1)" not in status and CLAUSE not in status  # from v1.1005
     assert "; v1.999, " not in status and "(row CAL5)" not in status  # from v1.1004 (row STATS1b)
     assert "; v1.996, " not in status and "(row CAL4)" not in status  # from v1.1001 (row CAL6)
     assert "; v1.995, " not in status and "(row CAL3b)" not in status  # v1.1000's clause pushed v1.995's off
-    assert status.endswith(" (row CAL10d); earlier versions are in CHANGELOG.md)")
+    assert status.endswith(" (row CAL10a); earlier versions are in CHANGELOG.md)")
     assert status.count("; v1.") == 4 and status.isascii() and len(status.encode("utf-8")) <= 6000
