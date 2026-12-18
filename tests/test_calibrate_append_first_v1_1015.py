@@ -244,15 +244,17 @@ def test_a_run_not_ended_keeps_file_s_records_and_cuts_nothing(tmp_path):
 
 
 def test_the_append_comes_right_before_the_save():
+    # to v1.1015 the append and the save's try were two statements after merged.record_items(keys), the append
+    # after `file_size = _outcomes_size(outcomes_path)`; from v1.1016 (row CAL9b) both sit in one try, whose
+    # statements tests/test_calibrate_own_bytes_v1_1016.py pins, and _outcomes_size is gone
     tree = ast.parse(Path(cli.__file__).read_text(encoding="utf-8"))
     [func] = [n for n in tree.body if isinstance(n, ast.FunctionDef) and n.name == "_cmd_calibrate"]
     texts = [ast.unparse(n) for n in func.body]
-    [at] = [i for i, x in enumerate(texts) if x.startswith("try:\n    merged.save(stats_path)\n")]
-    assert texts[at - 1] == ("if records is not None:\n    file_size = _outcomes_size(outcomes_path)\n"
-                             "    _append_outcomes(outcomes_path, records)")
-    assert texts[at - 2] == "merged.record_items(keys)"
-    assert texts[at] == ("try:\n    merged.save(stats_path)\nexcept Exception:\n    if records is not None:\n"
-                         "        _cut_outcomes(outcomes_path, file_size)\n    raise")   # never _Stopped, a BaseException
+    [at] = [i for i, x in enumerate(texts) if x.startswith("try:\n    if records is not None:\n        try:\n"
+                                                             "            _append_outcomes(")]
+    assert texts[at - 2] == "merged.record_items(keys)" and texts[at - 1].startswith("held = {")
+    assert "    try:\n        merged.save(stats_path)\n    except Exception:\n" in texts[at]   # never _Stopped
+    assert not hasattr(cli, "_outcomes_size")
     assert issubclass(cli._Stopped, BaseException) and not issubclass(cli._Stopped, Exception)
     calls = [n for n in ast.walk(func) if isinstance(n, ast.Call) and isinstance(n.func, ast.Name)
              and n.func.id == "_append_outcomes"]
@@ -285,16 +287,21 @@ def test_the_spec_items_follow_v1_1013_s_and_precede_promote():
     lines = DESIGN.read_text(encoding="utf-8").split("\n")
     [at] = [i for i, x in enumerate(lines) if x.startswith("  - v1.1013 tests (tests/test_calibrate_stale_age_tick_v1_1013.py): ")]
     assert lines[at + 1:at + 1 + len(ITEMS)] == ITEMS
-    assert lines[at + 1 + len(ITEMS)].startswith("- v1.603 `promote --task T --challenger ROUTE ")
+    # from v1.1016 (row CAL9b) its items follow v1.1015's, before v1.603's promote bullet
+    assert lines[at + 1 + len(ITEMS)].startswith("  - v1.1016 own bytes (row CAL9b, review iter-973; ")
     for item in ITEMS:
         assert lines.count(item) == 1 and item.isascii() and not any(d in item for d in NO_DASH)
         assert len(item.encode("utf-8")) <= 6000
 
 
-def test_the_changelog_line_ends_the_file_and_the_status_line_leads_with_v1_1015():
+def test_the_changelog_holds_v1_1015_and_its_clause_comes_second_in_the_status_line():
+    # named test_the_changelog_line_ends_the_file_and_the_status_line_leads_with_v1_1015 until v1.1016 (row
+    # CAL9b), whose line follows it and whose clause leads
     changelog = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")
-    assert changelog[-1] == LINE and len(LINE.encode("utf-8")) <= 600 and LINE.isascii()
+    assert changelog[-2] == LINE and len(LINE.encode("utf-8")) <= 600 and LINE.isascii()
+    assert changelog[-1].startswith("- v1.1016 (2026-12-17): ")
     status = DESIGN.read_text(encoding="utf-8").split("\n")[2]
-    assert status.startswith("Status: v1.1015, 2026-12-17 (" + CLAUSE + "; v1.1014, spec and tests: ")
-    assert status.count("; v1.") == 4 and status.endswith("(row CAL8a); earlier versions are in CHANGELOG.md)")
+    assert status.startswith("Status: v1.1016, 2026-12-17 (v1.1016, ")  # the newest version leads (each version moves this pin)
+    assert status.count("(row CAL9b); " + CLAUSE + "; v1.1014, spec and tests: ") == 1  # from v1.1016
+    assert status.count("; v1.") == 4 and status.endswith("(row CAL7d); earlier versions are in CHANGELOG.md)")
     assert "; v1.1010, " not in status and "(row CAL7c)" not in status
