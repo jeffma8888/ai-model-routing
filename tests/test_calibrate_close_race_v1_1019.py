@@ -246,7 +246,9 @@ def test_the_close_swallows_its_error_and_the_opens_run_in_two_passes():
     at = append.body.index(loop)
     assert ast.unparse(append.body[at + 1]) == "fd = _held_fd(appended)"
     after = append.body[at + 1:]
-    after += [x for n in after if isinstance(n, ast.Try) for x in n.body]   # from v1.1021 (row OUT3) in its try
+    # from v1.1021 (row OUT3) in its try; where `data = ` sits is free, the pin is the left-out line end (review
+    # iter-982 nit 4)
+    after += [x for n in after if isinstance(n, ast.Try) for x in n.body]
     data = [ast.unparse(n) for n in after if ast.unparse(n).startswith("data = ")]
     assert len(data) == 1 and "appended['made']" in data[0]   # the line end left out on a made descriptor
 
