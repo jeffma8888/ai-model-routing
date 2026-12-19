@@ -87,19 +87,22 @@ def test_a_word_after_the_separator_is_left_as_any_other(given, line, tmp_path, 
 
 # --- the spec, CHANGELOG and Status lines ---------------------------------------------------------------------------
 
-# restated at v1.1047 (row ARGS3b, review iter-1009 should-fix 1 and nit 5)
+# restated at v1.1047 (row ARGS3b, review iter-1009 should-fix 1 and nit 5, review iter-1016 must-fix 1)
 SEP = (" A word after the `--` separator that no positional takes is left as any other word and named by the same "
-       "rule, and the `--` itself is among the words unless a positional took a word after it (sentence added at "
+       "rule, and the `--` itself is among the words unless a positional took the word just before it or the one "
+       "just after it, since argparse then hands the `--` to that positional and drops it (sentence added at "
        "v1.1042, row ARGS3a, review iter-1001 should-fix 4, and restated at v1.1047, row ARGS3b, review iter-1009 "
-       "should-fix 1 and nit 5, where it put the `--` among the words whatever followed it and called the option "
-       "check the condition above): `--` alone gets no clause, and nor does a NAME there that is an option of the "
-       "parser, by the option check (NAME no option of that parser), so on `calibrate` `-- --outcomes F` gives "
-       "`error: unrecognized arguments: -- --outcomes F`, `-- --out F` `error: unrecognized arguments: -- --out F;"
-       " --out: did you mean --outcomes?` and a last word `--` `error: unrecognized arguments: --`, while on "
-       "`select-pair`, whose one positional is the task, `--root a/b --leaf c/d -- t extra` gives `error: "
-       "unrecognized arguments: extra` and `--root a/b --leaf c/d -- t --priors p` `error: unrecognized arguments:"
-       " --priors p`, the positional taking `t` after the `--`, and `t --root a/b --leaf c/d -- --priors p` "
-       "`error: unrecognized arguments: -- --priors p`, each on every Python version CI runs, 3.10 to 3.14.")
+       "should-fix 1 and nit 5 and review iter-1016 must-fix 1, where it put the `--` among the words in every "
+       "case and called the option check the condition above): `--` alone gets no clause, and nor does a NAME "
+       "there that is an option of the parser, by the option check (NAME no option of that parser), so on "
+       "`calibrate` `-- --outcomes F` gives `error: unrecognized arguments: -- --outcomes F`, `-- --out F` `error:"
+       " unrecognized arguments: -- --out F; --out: did you mean --outcomes?` and a last word `--` `error: "
+       "unrecognized arguments: --`, while on `select-pair`, whose one positional is the task, `--root a/b --leaf "
+       "c/d -- t extra` gives `error: unrecognized arguments: extra`, `--root a/b --leaf c/d -- t --priors p` and "
+       "`--root a/b --leaf c/d --json t -- --priors p` each `error: unrecognized arguments: --priors p`, the "
+       "task's `t` just after the `--` or just before it, and `t --root a/b --leaf c/d -- --priors p`, with "
+       "options between `t` and the `--`, `error: unrecognized arguments: -- --priors p`, each on every Python "
+       "version CI runs, 3.10 to 3.14.")
 WHY = ("so a name further than such a slip from every option gets no clause even where the default would name "
        "one: `--outcome-file` on `calibrate` scores 0.75 against `--outcomes`, its closest option (2 * 9 / 24), "
        "which the default names and 0.8 does not, and `--priors` on `select-pair` 0.5714 against `--root`, its "
@@ -114,11 +117,12 @@ TESTS = (" From v1.1042 (row ARGS3a, review iter-1001 should-fix 1, 3 and 4) tes
          "`--outcomes`, so they fail without the `--` start check; and `-- --outcomes F` and `-- --out F`, the first"
          " failing without the option check (restated at v1.1047, row ARGS3b, review iter-1009 nit 5, where it had "
          "the default cut-off name `--outcomes` and called the option check the no-option check). From v1.1047 (row "
-         "ARGS3b, review iter-1009 should-fix 1, nits 2 and 6) tests/test_cli_unknown_words_v1_1047.py adds the "
-         "three `select-pair` cases and the last word `--` above, the two with `t` after the `--` failing under a "
-         "parser that lists the `--` whenever it is given and the other two under one that never lists it, and the "
-         "v1.1042 file's `closest` scores the option first, as `get_close_matches` does, since the ratio can turn on"
-         " the order: `--outcome-file` scores 0.4 against `--workflows` that way and 0.32 the other.")
+         "ARGS3b, review iter-1009 should-fix 1, nits 2 and 6, and review iter-1016 must-fix 1) "
+         "tests/test_cli_unknown_words_v1_1047.py adds the four `select-pair` cases and the last word `--` above, "
+         "the three with `t` next to the `--` failing under a parser that lists the `--` whenever it is given and "
+         "the other two under one that never lists it, and the v1.1042 file's `closest` scores the option first, as "
+         "`get_close_matches` does, since the ratio can turn on the order: `--outcome-file` scores 0.4 against "
+         "`--workflows` that way and 0.32 the other.")
 LINE = ("- v1.1042 (2026-12-19): docs and tests (10, row ARGS3a, review iter-1001 should-fix 1 to 4). Tests pin "
         "three checks of v1.1036's unknown-word clause that a mutant passed: the 0.8 cut-off from below, the `--` "
         "start check and the option check, which a word after the `--` separator reaches; DESIGN 10's v1.1036 "

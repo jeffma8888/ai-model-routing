@@ -1,12 +1,14 @@
-"""DESIGN 10 v1.1047 (row ARGS3b, review iter-1009 should-fix 1, nits 2 to 7): the `--` separator is among a
-command's unknown words unless a positional took a word after it, where v1.1042's sentence put it among them whatever
-followed it.
+"""DESIGN 10 v1.1047 (row ARGS3b, review iter-1009 should-fix 1, nits 2 to 7, review iter-1016 must-fix 1): the
+`--` separator is among a command's unknown words unless a positional took the word just before it or the one just
+after it, since argparse then hands the `--` to that positional and drops it, where v1.1042's sentence put it among them
+in every case.
 
 On `select-pair`, whose one positional is the task, `--root a/b --leaf c/d -- t extra` gives `unrecognized arguments:
-extra` and `... -- t --priors p` `unrecognized arguments: --priors p`, the `--` dropped since the positional took `t`
-after it; `t --root a/b --leaf c/d -- --priors p` keeps it. A last word `--` on `calibrate` is the one word listed
-(review iter-1009 nit 6). The two cases with `t` after the `--` fail under a parser that lists the `--` whenever it is
-given, the other two under one that never lists it (loop mutants, both kinds). Every line is the same on each Python
+extra`, and `... -- t --priors p` and `... --json t -- --priors p` (review iter-1016 must-fix 1) each `unrecognized
+arguments: --priors p`, the `--` dropped since the task took `t` just after it or just before it; `t --root a/b --leaf
+c/d -- --priors p`, options between `t` and the `--`, keeps it. A last word `--` on `calibrate` is the one word listed
+(review iter-1009 nit 6). The three cases with `t` next to the `--` fail under a parser that lists the `--` whenever it
+is given, the other two under one that never lists it (loop mutants, both kinds). Every line is the same on each Python
 version CI runs, 3.10 to 3.14 (gates.py runs this file on all five). The expected lines are written out, never built by
 the code's own function. Docs and tests: no library change.
 """
@@ -33,14 +35,17 @@ def select_pair():
 def test_select_pair_s_one_positional_is_the_task():
     assert [a.dest for a in select_pair()._actions if not a.option_strings] == ["task"]
     assert "--priors" not in {s for a in select_pair()._actions for s in a.option_strings}
+    assert select_pair()._option_string_actions["--json"].nargs == 0  # a flag, so `--json t` leaves `t` to the task
 
 
 @pytest.mark.parametrize("given,line", [
     (["select-pair"] + SP + ["--", "t", "extra"], "error: unrecognized arguments: extra"),
     (["select-pair"] + SP + ["--", "t", "--priors", "p"], "error: unrecognized arguments: --priors p"),
+    (["select-pair"] + SP + ["--json", "t", "--", "--priors", "p"], "error: unrecognized arguments: --priors p"),
     (["select-pair", "t"] + SP + ["--", "--priors", "p"], "error: unrecognized arguments: -- --priors p"),
-], ids=["task-after-the-separator", "task-after-then-an-option", "task-before-the-separator"])
-def test_the_separator_is_listed_unless_the_task_came_after_it(given, line, tmp_path, monkeypatch):
+], ids=["task-after-the-separator", "task-after-then-an-option", "task-just-before-the-separator",
+        "options-between-the-task-and-the-separator"])
+def test_the_separator_is_listed_unless_the_task_s_word_is_next_to_it(given, line, tmp_path, monkeypatch):
     first, last = refused(given, tmp_path, monkeypatch)
     assert first.startswith(usage("select-pair"))
     assert last == line
@@ -63,37 +68,41 @@ def test_get_close_matches_scores_the_option_first():
 # --- the spec, CHANGELOG and Status lines -------------------------------------------------------------------------
 
 SEP = (" A word after the `--` separator that no positional takes is left as any other word and named by the same "
-       "rule, and the `--` itself is among the words unless a positional took a word after it (sentence added at "
+       "rule, and the `--` itself is among the words unless a positional took the word just before it or the one "
+       "just after it, since argparse then hands the `--` to that positional and drops it (sentence added at "
        "v1.1042, row ARGS3a, review iter-1001 should-fix 4, and restated at v1.1047, row ARGS3b, review iter-1009 "
-       "should-fix 1 and nit 5, where it put the `--` among the words whatever followed it and called the option "
-       "check the condition above): `--` alone gets no clause, and nor does a NAME there that is an option of the "
-       "parser, by the option check (NAME no option of that parser), so on `calibrate` `-- --outcomes F` gives "
-       "`error: unrecognized arguments: -- --outcomes F`, `-- --out F` `error: unrecognized arguments: -- --out F;"
-       " --out: did you mean --outcomes?` and a last word `--` `error: unrecognized arguments: --`, while on "
-       "`select-pair`, whose one positional is the task, `--root a/b --leaf c/d -- t extra` gives `error: "
-       "unrecognized arguments: extra` and `--root a/b --leaf c/d -- t --priors p` `error: unrecognized arguments:"
-       " --priors p`, the positional taking `t` after the `--`, and `t --root a/b --leaf c/d -- --priors p` "
-       "`error: unrecognized arguments: -- --priors p`, each on every Python version CI runs, 3.10 to 3.14.")
+       "should-fix 1 and nit 5 and review iter-1016 must-fix 1, where it put the `--` among the words in every "
+       "case and called the option check the condition above): `--` alone gets no clause, and nor does a NAME "
+       "there that is an option of the parser, by the option check (NAME no option of that parser), so on "
+       "`calibrate` `-- --outcomes F` gives `error: unrecognized arguments: -- --outcomes F`, `-- --out F` `error:"
+       " unrecognized arguments: -- --out F; --out: did you mean --outcomes?` and a last word `--` `error: "
+       "unrecognized arguments: --`, while on `select-pair`, whose one positional is the task, `--root a/b --leaf "
+       "c/d -- t extra` gives `error: unrecognized arguments: extra`, `--root a/b --leaf c/d -- t --priors p` and "
+       "`--root a/b --leaf c/d --json t -- --priors p` each `error: unrecognized arguments: --priors p`, the "
+       "task's `t` just after the `--` or just before it, and `t --root a/b --leaf c/d -- --priors p`, with "
+       "options between `t` and the `--`, `error: unrecognized arguments: -- --priors p`, each on every Python "
+       "version CI runs, 3.10 to 3.14.")
 TESTS = (" From v1.1042 (row ARGS3a, review iter-1001 should-fix 1, 3 and 4) tests/test_cli_unknown_words_v1_1042.py"
          " adds `--outcome-file` on `calibrate`, for which `get_close_matches` at its default cut-off of 0.6 returns"
          " `--outcomes`, so it fails at 0.6; `outcomes` and `-outcomes`, which score 0.8889 and 0.9474 against "
          "`--outcomes`, so they fail without the `--` start check; and `-- --outcomes F` and `-- --out F`, the first"
          " failing without the option check (restated at v1.1047, row ARGS3b, review iter-1009 nit 5, where it had "
          "the default cut-off name `--outcomes` and called the option check the no-option check). From v1.1047 (row "
-         "ARGS3b, review iter-1009 should-fix 1, nits 2 and 6) tests/test_cli_unknown_words_v1_1047.py adds the "
-         "three `select-pair` cases and the last word `--` above, the two with `t` after the `--` failing under a "
-         "parser that lists the `--` whenever it is given and the other two under one that never lists it, and the "
-         "v1.1042 file's `closest` scores the option first, as `get_close_matches` does, since the ratio can turn on"
-         " the order: `--outcome-file` scores 0.4 against `--workflows` that way and 0.32 the other.")
+         "ARGS3b, review iter-1009 should-fix 1, nits 2 and 6, and review iter-1016 must-fix 1) "
+         "tests/test_cli_unknown_words_v1_1047.py adds the four `select-pair` cases and the last word `--` above, "
+         "the three with `t` next to the `--` failing under a parser that lists the `--` whenever it is given and "
+         "the other two under one that never lists it, and the v1.1042 file's `closest` scores the option first, as "
+         "`get_close_matches` does, since the ratio can turn on the order: `--outcome-file` scores 0.4 against "
+         "`--workflows` that way and 0.32 the other.")
 LINE = ("- v1.1047 (2026-12-19): docs and tests (10, row ARGS3b, review iter-1009 should-fix 1, nits 2 to 6). "
-        "DESIGN 10's v1.1036 items say the `--` separator is among the unknown words unless a positional took a "
-        "word after it, and give the option check one name; tests pin three `select-pair` cases and a last word "
-        "`--` on `calibrate`, which fail under a parser that lists the `--` whenever it is given or one that never "
-        "lists it, and score the closest option first, as `get_close_matches` does. No function, message or output "
-        "changes.")
+        "DESIGN 10's v1.1036 items say the `--` separator is among the unknown words unless a positional took the "
+        "word just before or after it, and give the option check one name; tests pin four `select-pair` cases and a"
+        " last word `--` on `calibrate`, which fail under a parser that lists the `--` whenever it is given or one "
+        "that never lists it, and score the closest option first, as `get_close_matches` does. No function, message"
+        " or output changes.")
 CLAUSE = ("v1.1047, docs and tests: DESIGN 10 says the `--` separator is among the unknown words unless a positional "
-          "took a word after it, where v1.1042 said it always was, and tests pin a `select-pair` case of each kind "
-          "and a last word `--` (row ARGS3b)")
+          "took the word just before or after it, where v1.1042 said it always was, and tests pin a `select-pair` "
+          "case of each kind and a last word `--` (row ARGS3b)")
 
 
 def section_10():
@@ -113,6 +122,7 @@ def test_the_v1_1036_first_item_says_when_the_separator_is_listed():
     assert x.count("`; --target-cost: did you mean --target-cost-per-call?`." + SEP + " Exit 2, nothing on stdout ") == 1
     assert text.count(SEP) == 1
     assert "`--` itself among the words, and named" not in text and "by the condition above" not in text
+    assert "unless a positional took a word after it" not in text  # the condition review iter-1016 must-fix 1 refuted
 
 
 def test_the_v1_1036_tests_item_names_the_option_check_one_way_and_the_new_cases():
