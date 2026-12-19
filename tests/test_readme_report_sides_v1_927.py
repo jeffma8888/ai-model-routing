@@ -27,7 +27,7 @@ from test_readme_trim import (CONSISTENCY_LEAD, DEPTH_LEAD, FORMAT_LEAD, FORMAT_
                               KEEP_V1_926, KEEP_V1_927, MONITOR_LEAD, PAIR_LEAD, PAIR_V1_926, PAIR_V1_927,
                               README_SHA256_V1_921, README_SHA256_V1_926, SIDES_CLAUSE_V1_927, SWAPS_V1_927,
                               without_v1_922, without_v1_927)
-from test_readme_trim import GROWN_V1_928, GROWN_V1_953, GROWN_V1_956, GROWN_V1_1010, GROWN_V1_1023, without_v1_928  # v1.928 (row DOC99)
+from test_readme_trim import GROWN_V1_928, GROWN_V1_953, GROWN_V1_956, GROWN_V1_1010, GROWN_V1_1023, GROWN_V1_1032, without_v1_928  # v1.928 (row DOC99)
 from test_report_deadline_cut import cli
 from test_report_sides import SIDE_KEYS
 from test_report_sides_cli import COST_KEYS, pair_file, registry_file, table
@@ -210,7 +210,8 @@ def test_design_5_2_states_v1_927_after_v1_909_and_restates_the_room():
     assert lines[at + 4].startswith("- v1.956 README live log reader (row LOG2b, ")  # from v1.956 (row LOG2b)
     assert lines[at + 5].startswith("- v1.1010 README stale lock options (row CAL7c, ")  # from v1.1010 (row CAL7c)
     assert lines[at + 6].startswith("- v1.1023 README rotated outcomes (row OUT4b, ")  # from v1.1023 (row OUT4b)
-    assert lines[at + 7].startswith("- v1.668 self-consistency minimum (row JUDGE2b, ")
+    assert lines[at + 7].startswith("- v1.1032 README stale lock words (row DOC114, ")  # from v1.1032 (row DOC114)
+    assert lines[at + 8].startswith("- v1.668 self-consistency minimum (row JUDGE2b, ")
     five2 = design.split("\n### 5.2 ", 1)[1].split("\n### 5.3 ", 1)[0]
     bullet = lines[at]
     assert five2.count(bullet) == 1
@@ -242,8 +243,8 @@ def test_design_5_2_states_v1_927_after_v1_909_and_restates_the_room():
     assert design.count("Room, as of v1.") == 1
     # from v1.928 (row DOC99) the one room sentence is v1.928's (tests/test_readme_current_prices_v1_928.py)
     assert "Room, as of v1.927: " not in design
-    assert design.count(f"Room, as of v1.1023: `## Running it in production` is {SECTION_V1_927 + GROWN_V1_928 + GROWN_V1_953 + GROWN_V1_956 + GROWN_V1_1010 + GROWN_V1_1023:,} of "
-                        f"its {PRODUCTION_CAP:,}-byte cap (v1.629), {ROOM_V1_927 - GROWN_V1_928 - GROWN_V1_953 - GROWN_V1_956 - GROWN_V1_1010 - GROWN_V1_1023:,} bytes of room, which "
+    assert design.count(f"Room, as of v1.1032: `## Running it in production` is {SECTION_V1_927 + GROWN_V1_928 + GROWN_V1_953 + GROWN_V1_956 + GROWN_V1_1010 + GROWN_V1_1023 + GROWN_V1_1032:,} of "
+                        f"its {PRODUCTION_CAP:,}-byte cap (v1.629), {ROOM_V1_927 - GROWN_V1_928 - GROWN_V1_953 - GROWN_V1_956 - GROWN_V1_1010 - GROWN_V1_1023 - GROWN_V1_1032:,} bytes of room, which "
                         "the README words of later rows share.") == 1
 
 
@@ -266,7 +267,7 @@ def test_the_changelog_holds_v1_927_and_its_clause_has_left_the_status_line():
     # named test_the_changelog_ends_with_v1_927_and_the_status_line_leads_with_it until v1.928 (row DOC99), whose
     # line follows it and whose clause leads
     changelog = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")
-    last = changelog[-105]
+    last = changelog[-106]
     assert last.startswith("- v1.927 (2026-12-12): docs and tests (5.2, 10, row DEL1i, part DEL1ic2). README's pair "
                            "paragraph in `## Running it in production` names `model-routing report --log PATH "
                            "--sides`, ")
@@ -277,13 +278,13 @@ def test_the_changelog_holds_v1_927_and_its_clause_has_left_the_status_line():
     assert last.endswith(" No package module, README transcript or evidence file changes.")
     assert "bytes" not in last and last.isascii() and _bytes(last) <= 600 and not any(d in last for d in NO_DASH)
     assert sum(line.startswith("- v1.927 ") for line in changelog) == 1
-    assert changelog[-106].startswith("- v1.926 (2026-12-12): ")
+    assert changelog[-107].startswith("- v1.926 (2026-12-12): ")
     status = _design().split("\n")[2]
-    assert status.startswith("Status: v1.1031, 2026-12-18 (v1.1031, ")  # from v1.928 (row DOC99)
+    assert status.startswith("Status: v1.1032, 2026-12-18 (v1.1032, ")  # from v1.928 (row DOC99)
     assert "; v1.927, " not in status and "(row DEL1ic2)" not in status  # from v1.932 (row DOC102)
     # v1.927's clause pushed v1.922's (row ENSEMBLE4c) off, and v1.928's v1.923's (row DEL1ia); the line's last
     # clause is the one the endswith below names
     assert "; v1.922, " not in status and "(row ENSEMBLE4c)" not in status
     assert "; v1.923, " not in status and "(row DEL1ia)" not in status
-    assert status.endswith(" (row CAL10a); earlier versions are in CHANGELOG.md)")
+    assert status.endswith(" (row ARGS2); earlier versions are in CHANGELOG.md)")
     assert status.count("; v1.") == 4 and status.isascii()

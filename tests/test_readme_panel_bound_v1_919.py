@@ -19,7 +19,7 @@ import pytest
 
 from test_readme_evidence_budget import CAPS, SECTION, measure
 from test_readme_production import CHOSEN, PRODUCTION, PRODUCTION_CAP, anchors, link_problems, size
-from test_readme_trim import GROWN_V1_927, GROWN_V1_928, GROWN_V1_953, GROWN_V1_956, GROWN_V1_1010, GROWN_V1_1023, ADDED_V1_980  # v1.927 (row DEL1ic2)
+from test_readme_trim import GROWN_V1_927, GROWN_V1_928, GROWN_V1_953, GROWN_V1_956, GROWN_V1_1010, GROWN_V1_1023, GROWN_V1_1032, ADDED_V1_980  # v1.927 (row DEL1ic2)
 from test_readme_trim import (COST_PER_CORRECT_LEAD, GROWN_V1_922, PANEL_BULLET_V1_919, README_SHA256_V1_908,
                               README_SHA256_V1_918, without_v1_909, without_v1_919, without_v1_922)
 
@@ -194,7 +194,7 @@ def test_without_v1_919_returns_a_text_without_the_bullet_as_it_is():
     # from v1.922 (row ENSEMBLE4c) without_v1_919 also takes off v1.922's words (GROWN_V1_922), and from v1.927
     # (row DEL1ic2) v1.927's (GROWN_V1_927)
     assert len(text.encode("utf-8")) - len(without_v1_919(text).encode("utf-8")) == len(
-        (PANEL_BULLET_V1_919 + "\n").encode("utf-8")) + GROWN_V1_922 + GROWN_V1_927 + GROWN_V1_928 + GROWN_V1_953 + GROWN_V1_956 + GROWN_V1_1010 + GROWN_V1_1023 + ADDED_V1_980
+        (PANEL_BULLET_V1_919 + "\n").encode("utf-8")) + GROWN_V1_922 + GROWN_V1_927 + GROWN_V1_928 + GROWN_V1_953 + GROWN_V1_956 + GROWN_V1_1010 + GROWN_V1_1023 + GROWN_V1_1032 + ADDED_V1_980
 
 
 def test_the_capped_sections_keep_their_bytes_and_design_states_them():
@@ -202,7 +202,7 @@ def test_the_capped_sections_keep_their_bytes_and_design_states_them():
     routerbench = [dict(measure(t))["RouterBench"] for t in (text, before)]
     production = [size(t, PRODUCTION) for t in (text, before)]
     assert routerbench == [ROUTERBENCH_V1_918] * 2 and CAPS["routing"] == 4_600
-    assert production == [PRODUCTION_V1_918 + GROWN_V1_927 + GROWN_V1_928 + GROWN_V1_953 + GROWN_V1_956 + GROWN_V1_1010 + GROWN_V1_1023, PRODUCTION_V1_918] and PRODUCTION_CAP == 30_000  # from v1.927
+    assert production == [PRODUCTION_V1_918 + GROWN_V1_927 + GROWN_V1_928 + GROWN_V1_953 + GROWN_V1_956 + GROWN_V1_1010 + GROWN_V1_1023 + GROWN_V1_1032, PRODUCTION_V1_918] and PRODUCTION_CAP == 30_000  # from v1.927
     assert [size(t, CHOSEN) for t in (text, before)][0] == size(before, CHOSEN)
     assert [size(t, SECTION) for t in (text, before)][0] == size(before, SECTION)
     assert SUBSECTION not in (CHOSEN, PRODUCTION, SECTION)

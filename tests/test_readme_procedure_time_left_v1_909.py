@@ -23,7 +23,7 @@ from test_procedure_rate_limits import PID, SMALL
 from test_procedure_time_left import _call
 from test_readme_outage_replay_v1_885 import PROMOTE_LEAD
 from test_readme_production import PRODUCTION, PRODUCTION_CAP, paragraphs, size
-from test_readme_trim import (DEADLINE_V1_907, DEADLINE_V1_909, GROWN_V1_909, GROWN_V1_927, GROWN_V1_928, GROWN_V1_953, GROWN_V1_956, GROWN_V1_1010, GROWN_V1_1023, HEALTH_END_V1_884, HEALTH_LEAD,
+from test_readme_trim import (DEADLINE_V1_907, DEADLINE_V1_909, GROWN_V1_909, GROWN_V1_927, GROWN_V1_928, GROWN_V1_953, GROWN_V1_956, GROWN_V1_1010, GROWN_V1_1023, GROWN_V1_1032, HEALTH_END_V1_884, HEALTH_LEAD,
                               LATER_V1_909, OUTAGE_V1_886, PROCEDURE_CLAUSE_V1_909, README_SHA256_V1_906,
                               README_SHA256_V1_908, SCOPE_LEAD, SCOPE_V1_908, SCOPE_V1_909, SWAPS_V1_909,
                               without_v1_907, without_v1_909)
@@ -136,7 +136,7 @@ def test_the_section_holds_the_stated_room():
     text = _readme()
     assert size(without_v1_909(text), PRODUCTION) == SECTION_V1_908
     # from v1.927 (row DEL1ic, part DEL1ic2) the section is GROWN_V1_927 bytes more (tests/test_readme_report_sides_v1_927.py)
-    assert size(text, PRODUCTION) - GROWN_V1_927 - GROWN_V1_928 - GROWN_V1_953 - GROWN_V1_956 - GROWN_V1_1010 - GROWN_V1_1023 == SECTION_V1_908 + GROWN_V1_909 == SECTION_V1_909 <= PRODUCTION_CAP
+    assert size(text, PRODUCTION) - GROWN_V1_927 - GROWN_V1_928 - GROWN_V1_953 - GROWN_V1_956 - GROWN_V1_1010 - GROWN_V1_1023 - GROWN_V1_1032 == SECTION_V1_908 + GROWN_V1_909 == SECTION_V1_909 <= PRODUCTION_CAP
     assert PRODUCTION_CAP - SECTION_V1_909 == ROOM_V1_909
 
 
@@ -197,7 +197,8 @@ def test_design_5_2_states_v1_909_after_v1_907_and_restates_the_room():
     assert lines[at + 5].startswith("- v1.956 README live log reader (row LOG2b, ")  # from v1.956 (row LOG2b)
     assert lines[at + 6].startswith("- v1.1010 README stale lock options (row CAL7c, ")  # from v1.1010 (row CAL7c)
     assert lines[at + 7].startswith("- v1.1023 README rotated outcomes (row OUT4b, ")  # from v1.1023 (row OUT4b)
-    assert lines[at + 8].startswith("- v1.668 self-consistency minimum (row JUDGE2b, ")
+    assert lines[at + 8].startswith("- v1.1032 README stale lock words (row DOC114, ")  # from v1.1032 (row DOC114)
+    assert lines[at + 9].startswith("- v1.668 self-consistency minimum (row JUDGE2b, ")
     five2 = design.split("\n### 5.2 ", 1)[1].split("\n### 5.3 ", 1)[0]
     bullet = lines[at]
     assert five2.count(bullet) == 1
@@ -234,7 +235,7 @@ def test_the_changelog_holds_v1_909_before_v1_910_and_its_clause_has_left_the_st
     # whose line follows it and whose clause leads, then ..._and_its_clause_comes_second until v1.914 (row
     # ENSEMBLE3a), whose clause pushed v1.909's off the line
     changelog = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")
-    last = changelog[-123]
+    last = changelog[-124]
     assert last.startswith("- v1.909 (2026-12-11): docs and tests (5.2, row DOC89). README's sentence on a whole-call "
                            "`deadline_s` in `## Running it in production` ends on a procedure's `fn` reading the time "
                            "left with `handle.time_left_s()` (4.5 and 7 v1.908)")
@@ -242,12 +243,12 @@ def test_the_changelog_holds_v1_909_before_v1_910_and_its_clause_has_left_the_st
     assert last.endswith(" No package module, README transcript or evidence file changes.")
     assert "bytes" not in last and last.isascii() and _bytes(last) <= 600 and not any(d in last for d in NO_DASH)
     assert sum(line.startswith("- v1.909 ") for line in changelog) == 1
-    assert changelog[-124].startswith("- v1.908 (2026-12-11): ")
-    assert changelog[-122].startswith("- v1.910 (2026-12-11): ")  # from v1.910 (row ENSEMBLE1a)
+    assert changelog[-125].startswith("- v1.908 (2026-12-11): ")
+    assert changelog[-123].startswith("- v1.910 (2026-12-11): ")  # from v1.910 (row ENSEMBLE1a)
     status = _design().split("\n")[2]
-    assert status.startswith("Status: v1.1031, 2026-12-18 (v1.1031, ")  # from v1.914 (row ENSEMBLE3a), whose clause leads
+    assert status.startswith("Status: v1.1032, 2026-12-18 (v1.1032, ")  # from v1.914 (row ENSEMBLE3a), whose clause leads
     assert "; v1.909, " not in status and "(row DOC89)" not in status  # from v1.914 (row ENSEMBLE3a) it is in CHANGELOG.md alone
-    assert status.endswith("(row CAL10a); earlier versions are in CHANGELOG.md)")  # v1.910's clause ends it
+    assert status.endswith("(row ARGS2); earlier versions are in CHANGELOG.md)")  # v1.910's clause ends it
     assert "; v1.904, " not in status and "(row DEADLINE8)" not in status
     assert status.count("; v1.") == 4 and status.isascii()
-    assert status.endswith("v1.1026 refused it (row CAL10a); earlier versions are in CHANGELOG.md)")
+    assert status.endswith("records to FILE (row ARGS2); earlier versions are in CHANGELOG.md)")
