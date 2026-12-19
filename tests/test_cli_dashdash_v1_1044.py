@@ -187,7 +187,21 @@ CODE = ("  - v1.1044 code and tests: `_command_words` (model_routing/cli.py) fin
         "that are no command name, all but `--bogus -- --`, the written-out line and the line through "
         "`sys.argv`), 6 on 3.14.4 (the five words that are no command name and the written-out line, since "
         "its argparse writes the names without quotes), and none on 3.12.7, whose argparse already gives each "
-        "line they pin.")
+        "line they pin."
+        # from v1.1045 (row ARGS4b): the item's last sentences
+        " The read leaves the parser as it found it: `required` is set back to True in a `finally`, whether the read "
+        "ends normally and `_invalid_command`'s line is raised after it (`--bogus -- cal`), by `_BadInput` (`--help=x "
+        "-- cal`, `-1 -- cal`, `- -- cal`) or by the help's `SystemExit` (`-h -- cal`, `--bogus --help -- cal`), so the"
+        " parser still refuses `--bogus` with `the following arguments are required: command`, where one left with "
+        "`required` False lists `--bogus` as an unrecognized word. `main` builds a fresh parser on each call, so no "
+        "command line reaches a parser left otherwise, and each test of tests/test_cli_dashdash_v1_1044.py, all through"
+        " `main`, passes with the `finally` dropped. Tests (tests/test_cli_dashdash_parser_v1_1045.py) call "
+        "`_command_words` on one parser from `_build_parser()` with each of those lines, with three it hands on unread "
+        "(`--bogus -- calibrate`, `--bogus --`, `calibrate`) and with five lines in turn, and after each find the "
+        "subparsers action's `required` True and `parse_args([\"--bogus\"])` refused with that line; of the file's 12 "
+        "tests of the parser, a copy with the restore dropped fails 7, with it after the read but out of the `finally` "
+        "6, and with it only in an `except` of any exception 2, of `_BadInput` 4 and of `SystemExit` 5, on 3.10.20 and "
+        "3.14.4 (sentences added at v1.1045, row ARGS4b, review iter-1012 should-fix 1).")
 CLAUSE = ("v1.1044, spec, code and tests: `main` drops the first `--` before the command name after other words "
           "too, so `--bogus=1 -- calibrate ...` refuses `--bogus=1` on each Python version CI runs, where "
           "3.10.20, 3.11.15 and 3.13.0 named the `--` as the command (row ARGS4a)")
@@ -215,15 +229,20 @@ def test_the_v1_1044_items_end_section_10_in_order(name):
     assert x.isascii() and not any(d in x for d in NO_DASH) and len(x.encode("utf-8")) <= 6000
 
 
-def test_the_changelog_ends_with_v1_1044_and_the_status_line_leads_with_it():
+def test_the_changelog_holds_v1_1044_and_its_clause_comes_second_in_the_status_line():
+    # named test_the_changelog_ends_with_v1_1044_and_the_status_line_leads_with_it until v1.1045 (row ARGS4b),
+    # whose line follows it and whose clause leads
     changelog = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")
-    assert changelog[-1] == LINE
-    assert changelog[-2].startswith("- v1.1043 (2026-12-19): ")
+    assert changelog[-2] == LINE
+    assert changelog[-3].startswith("- v1.1043 (2026-12-19): ")
+    assert changelog[-1].startswith("- v1.1045 (2026-12-19): ")  # from v1.1045 (row ARGS4b)
     assert sum(x.startswith("- v1.1044 ") for x in changelog) == 1
     assert LINE.isascii() and not any(d in LINE for d in NO_DASH) and len(LINE.encode("utf-8")) <= 600
     assert " bytes" not in LINE  # a CHANGELOG line holds no byte count (15 v1.361)
     status = DESIGN.read_text(encoding="utf-8").split("\n")[2]
-    assert status.startswith("Status: v1.1044, 2026-12-19 (" + CLAUSE + "; v1.1043, spec, code and tests: ")
-    assert status.endswith(" (row STATS1d)" + END)
+    assert status.startswith("Status: v1.1045, 2026-12-19 (v1.1045, ")  # the newest version leads (each version moves this pin)
+    assert status.count("(row ARGS4b); " + CLAUSE + "; v1.1043, spec, code and tests: ") == 1  # from v1.1045 (row ARGS4b)
+    assert status.endswith(" (row DOC117)" + END)  # from v1.1045 (row ARGS4b)
     assert "; v1.1039, " not in status and "(row T148)" not in status
+    assert "; v1.1040, " not in status and "(row STATS1d)" not in status  # from v1.1045 (row ARGS4b)
     assert status.count("; v1.") == 4 and status.isascii() and len(status.encode("utf-8")) <= 6000
