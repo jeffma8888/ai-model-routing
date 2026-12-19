@@ -21,6 +21,13 @@ DESIGN 5.2 v1.675 (row JUDGE2c): the paragraph says a pin keeps rules 1 to 5h, w
 names 5.2 rules 5g and 5h (v1.668) in one clause after the latency bar's, so `inconsistent` and
 `consistency_unknown` move from `README_LATER`, which goes, into HARD with their words (review iter-525
 should-fix 1), and each refuses a pin whatever `allow_below_bar` says.
+
+From v1.1010 (row CAL7c) README's pin paragraph ends with "A pin is the caller's choice for one call, not one the
+router makes from the prompt" and its Limitations link and, for room, no longer says `it gives up that bullet's
+fallback, while a cascade pin keeps its hand-up` (PIN_CUT_V1_1010), which DESIGN 5.2 v1.641 and 7 v1.639 state.
+PIN_PARAGRAPH holds v1.868's words, the README is read through without_v1_869, whose undo chain runs through
+without_v1_1010 (tests/test_readme_stale_lock_v1_1010.py), and `says` reads PIN_PARAGRAPH, so the hand-up test pins
+words README held until v1.1010 (row T149, at v1.1039, review iter-965 should-fix 3).
 """
 
 import hashlib
@@ -65,6 +72,9 @@ PIN_PARAGRAPH = (
     "and 10). Next to the first bullet of [Limitations](#limitations-and-non-goals-v1), a pin is a choice the "
     "caller makes for one call before it runs, not one the router makes from the prompt; it gives up that "
     "bullet's fallback, while a cascade pin keeps its hand-up.")  # v1.666, row PROD1ibba
+# from v1.1010 (row CAL7c) README drops "it gives up that bullet's fallback, while a cascade pin keeps its hand-up"
+# for room, so these words are README's only through without_v1_869, whose chain runs through without_v1_1010
+# (tests/test_readme_stale_lock_v1_1010.py)
 LIMITS = "\n## Limitations and non-goals (v1)\n"
 # v1.640 (96b08f7): README Limitations' first bullet, which a pin leaves true (review iter-493 nit 3)
 FIRST_BULLET_SHA256, FIRST_BULLET_BYTES = "b21639def7528a8146d6a271c08da252abc4b727f8f526f994e0c56b493f1ffb", 1292
@@ -260,6 +270,8 @@ def test_call_needs_pinned_by_with_a_pin_and_refuses_it_without_one():
 
 
 def test_a_cascade_pin_keeps_its_hand_up():
+    # README has not said this since v1.1010 (row CAL7c, PIN_CUT_V1_1010, tests/test_readme_stale_lock_v1_1010.py):
+    # `says` reads PIN_PARAGRAPH, v1.868's words; DESIGN 7 v1.639 states it ("A cascade pin runs as a cascade entry")
     says("while a cascade pin keeps its hand-up.")
     cascade = Cascade("x/cheap", "x/mid", "sig")
     route = router(cascades=(cascade,))

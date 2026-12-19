@@ -7,8 +7,13 @@ with one sentence naming both options, the age's margin, the case where `--take-
 containers of one name on a shared volume) and its remedy. For room the pin paragraph's last sentence keeps its
 link to Limitations and drops a clause DESIGN 5.2 and 7 state, the `--opportunities` sentence drops a clause 8.3
 states, and the paragraph after the `promote` transcript its lead-in (SWAPS_V1_1010, GROWN_V1_1010 = 69), so the
-section is 29,977 bytes, 23 under its cap, and v1.869's room sentence is restated in place. The README less v1.1010's words is v1.1009's byte for byte (without_v1_1010), and every README transcript
-keeps its bytes. A docs slice: no package module changes.
+section is 29,977 bytes, 23 under its cap, and v1.869's room sentence is restated in place. The README less
+v1.1010's words is v1.1009's byte for byte (without_v1_1010), and every README transcript keeps its bytes. A docs
+slice: no package module changes.
+
+Row T149 (at v1.1039, review iter-965 nits 3 and 4): `test_only_the_stated_words_changed` also reads README.md, so
+its name holds: v1.1010's README (v1.1022's bytes, without_v1_1023) and v1.1009's (without_v1_1010), each pinned by
+its sha256, differ in four lines, each by one of SWAPS_V1_1010 and each swap once; and this docstring is wrapped.
 """
 
 import hashlib
@@ -19,8 +24,9 @@ from model_routing import cli
 from test_readme_production import PRODUCTION, PRODUCTION_CAP, paragraphs, size
 from test_readme_trim import (DROPPED_V1_1010, GROWN_V1_1010, GROWN_V1_1023, GROWN_V1_1032, GROWN_V1_1035, HOLD_CUT_V1_1010, LINKS_B7B2D24, LOCKS_V1_1010,
                               PIN_CUT_V1_1010, PIN_END_V1_1010, PIN_V1_1009, PIN_V1_1010, README_SHA256_V1_999,
-                              README_SHA256_V1_1009, SAVE_CUT_V1_1010, SAVE_END_V1_1010, STEP9_END_V1_1009,
-                              SWAPS_V1_1010, lost_links, without_v1_1000, without_v1_1010, without_v1_1032, without_v1_1035)
+                              README_SHA256_V1_1009, README_SHA256_V1_1022, SAVE_CUT_V1_1010, SAVE_END_V1_1010,
+                              STEP9_END_V1_1009, SWAPS_V1_1010, lost_links, without_v1_1000, without_v1_1010,
+                              without_v1_1023, without_v1_1032, without_v1_1035)
 
 ROOT = Path(__file__).resolve().parents[1]
 README = ROOT / "README.md"
@@ -144,6 +150,21 @@ def test_only_the_stated_words_changed():
     assert GROWN_V1_1010 == 326 - (255 - 132) - 39 - 95 == 69
     for words in (LOCKS_V1_1010, PIN_V1_1010, HOLD_CUT_V1_1010, SAVE_CUT_V1_1010):
         assert words.isascii() and not any(d in words for d in NO_DASH)
+    # on README.md (row T149, review iter-965 nit 3): v1.1010's README, v1.1022's bytes, and v1.1009's differ in
+    # four lines, each by one swap, every swap once, so v1.1010 changed no other word
+    text = _read(README)
+    now, then = without_v1_1023(text), without_v1_1010(text)
+    assert hashlib.sha256(now.encode("utf-8")).hexdigest() == README_SHA256_V1_1022
+    assert hashlib.sha256(then.encode("utf-8")).hexdigest() == README_SHA256_V1_1009
+    old_lines, new_lines = then.split("\n"), now.split("\n")
+    assert len(old_lines) == len(new_lines)
+    changed = [(a, b) for a, b in zip(old_lines, new_lines) if a != b]
+    used = []
+    for a, b in changed:
+        [k] = [k for k, (old, new) in enumerate(SWAPS_V1_1010)
+               if a.count(old.rstrip("\n")) == 1 and a.replace(old.rstrip("\n"), new.rstrip("\n"), 1) == b]
+        used.append(k)
+    assert len(changed) == 4 and sorted(used) == [0, 1, 2, 3]
 
 
 def test_the_section_holds_the_stated_bytes():

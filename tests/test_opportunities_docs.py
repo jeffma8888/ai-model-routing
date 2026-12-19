@@ -14,6 +14,15 @@ bytes, and no evidence or research script opens a file this slice edits.
 
 DESIGN 5.2 v1.655 (row T30): the sentence is placed by the pin paragraph before it, and tests/test_readme_trim.py
 alone names the section's last paragraph and holds its bytes, so a later paragraph restates no pin here.
+
+From v1.1010 (row CAL7c) README's sentence, for room, no longer says `each saving is hypothetical, no return on what
+training, hosting or building that route costs` (SAVE_CUT_V1_1010), which 8.3 v1.645's Hypothetical sub-bullet
+states, and from v1.1035 (row DOC116) it ranks the tasks "by the daily saving, before build cost", a short form of
+that caveat. SAVINGS_PARAGRAPH holds the words README had at v1.1009, the README is read through without_v1_869,
+whose undo chain runs through without_v1_1010 and without_v1_1035 (tests/test_readme_stale_lock_v1_1010.py), and
+the CLAIMS row on that clause reads SAVINGS_PARAGRAPH and 8.3, so it pins words README held until v1.1010, as the
+two rows on the ranking ("by what each would save a day", "if a route at that cost served all its calls") pin
+words README held until v1.1035 (row T149, at v1.1039, review iter-965 should-fix 3).
 """
 
 import contextlib
@@ -41,6 +50,9 @@ SAVINGS_PARAGRAPH = (
     "the target, at the task's "
     "audited success rate, needs to be admitted; each saving is hypothetical, no return on what training, hosting or "
     "building that route costs (`DESIGN.md` 8.3 and 10).")
+# from v1.1010 (row CAL7c) README drops "; each saving is hypothetical, no return on what training, hosting or
+# building that route costs" for room, so these words are README's only through without_v1_869, whose chain runs
+# through without_v1_1010 (tests/test_readme_stale_lock_v1_1010.py)
 SECTION_BYTES = 24_690   # at v1.654: v1.653's 23,976 plus the paragraph's 712 bytes and its blank line
 CLAUSE = "- v1.654 README savings report (row OPP1c, 8.3 and 10 v1.645 and v1.646): "
 NOT_IN_V1_645 = ("  - Not in this version: the cost per call of the route `select` admits for the task and the labelled "
@@ -52,6 +64,7 @@ NOT_IN_V1_646 = "  - Not in this version: the README sentence, which v1.654 adds
 CLAIMS = [
     ("gives each task its calls per day, share of spend and cost per call", "### 8.3 ",
      "`calls_per_day`, `calls / days`; `cost_usd`; `spend_share`"),
+    # this row and the next: README's words until v1.1035 (row DOC116, SWAPS_V1_1035 in tests/test_readme_trim.py)
     ("ranks the tasks by what each would save a day", "### 8.3 ",
      "Sort: with a target, by descending `saving_per_day_usd`"),
     ("if a route at that cost served all its calls and cleared the bar", "### 8.3 ",
@@ -65,6 +78,7 @@ CLAIMS = [
     ("the labelled items that a route at the target, at the task's audited success rate, needs to be admitted",
      "### 8.3 ", "`items_to_admit` is how many labelled items a route at the target needs on the task before "
      "`select` admits it, if its success rate there were the task's audited rate in the log"),
+    # README has not said this since v1.1010 (row CAL7c, SAVE_CUT_V1_1010, tests/test_readme_stale_lock_v1_1010.py)
     ("each saving is hypothetical, no return on what training, hosting or building that route costs", "### 8.3 ",
      "nothing is set against what training, hosting or building that route costs, so it is no return on that cost"),
     ("`model-routing report --log PATH --opportunities`", "## 10. ",
