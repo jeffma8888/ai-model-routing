@@ -8,13 +8,17 @@ run with the lock file left, and every later run into the stats file was refused
 `except _Stopped` removes the lock again. The test of a lock another run holds passes at v1.1002 too; the others fail
 there. Committed ahead of the code (v1.1003 red commit). From row CAL6c (review iter-956 should-fix 1, test only), a
 lock file another run makes between the run's two removals, in a new inode or in the same one with other text, is
-left as it is by the second, and the stats file is loaded to check both runs' trials (nit 1).
+left as it is by the second, and the stats file is loaded to check both runs' trials (nit 1). From v1.1038 (row
+CAL6d, review iter-958 should-fix 2 and nit 1, test and docs) a third case makes the lock again in a new inode
+holding the run's own text, so only `_drop_lock`'s inode comparison leaves it, and the wrapper takes the other
+run's text from `OTHER`.
 """
 
 import contextlib
 import io
 import json
 import os
+import re
 import signal
 import subprocess
 import sys
@@ -142,23 +146,25 @@ sys.exit(cli.main(sys.argv[1:]))
 
 OTHER = b"4242 " + b"cd" * 8 + b" -\n"   # another run's lock text
 
+# review iter-958 nit 1: the wrapper takes the other run's text from OTHER, its one definition
 AGAIN = """
 import os, signal, sys
 import model_routing.cli as cli
 how = sys.argv.pop(1)
 real = cli._drop_lock
-other = b"4242 " + b"cd" * 8 + b" -\\n"
+other = OTHER_TEXT
 calls = []
 def dropping(lock, made, text):
     calls.append(lock)
     os.write(2, b"drop %d\\n" % len(calls))
     if len(calls) > 1:
         return real(lock, made, text)
-    if how == "new inode":
+    put = text if how == "new inode, own text" else other   # row CAL6d: the bytes the run wrote, its third argument
+    if how.startswith("new inode"):
         old = os.open(lock, os.O_RDONLY)   # holds the run's inode, so the lock made again gets another one
         real(lock, made, text)
         fd = os.open(lock, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o666)   # as _stats_lock makes a lock
-        os.write(fd, other)
+        os.write(fd, put)
         os.close(fd)
         os.close(old)
     else:
@@ -170,10 +176,11 @@ def dropping(lock, made, text):
         os.rename(lock + ".held", lock)
     now = os.lstat(lock)
     os.write(2, b"same inode\\n" if (now.st_dev, now.st_ino) == made else b"new inode\\n")
+    os.write(2, put)   # the bytes the lock made again holds, so the test can compare them
     signal.raise_signal(signal.SIGTERM)   # review iter-956 should-fix 1: after the first removal, before it returns
 cli._drop_lock = dropping
 sys.exit(cli.main(sys.argv[1:]))
-"""
+""".replace("OTHER_TEXT", repr(OTHER))
 
 
 @POSIX
@@ -205,17 +212,24 @@ def test_a_sigterm_while_the_lock_is_removed_ends_the_run_with_no_lock(tmp_path,
 
 
 @POSIX
-@pytest.mark.parametrize("how", ["new inode", "same inode"])
+@pytest.mark.parametrize("how", ["new inode", "same inode", "new inode, own text"])
 def test_a_lock_another_run_makes_between_the_two_removals_is_left_by_the_second(tmp_path, how):
     # review iter-956 should-fix 1: the first _drop_lock removes the run's lock, another run's is made at once, in
     # a new inode or in the run's freed one (as ext4 may give it) with other text, and a SIGTERM before that call
-    # returns makes except _Stopped call _drop_lock again, which must leave the other run's lock
+    # returns makes except _Stopped call _drop_lock again, which must leave the other run's lock. From v1.1038
+    # (row CAL6d, review iter-958 should-fix 2) the lock made again in a new inode may hold the run's own text,
+    # the bytes _drop_lock's byte check passes, so only its (st_dev, st_ino) comparison leaves that lock
     stats, lock = tmp_path / "stats.json", tmp_path / "stats.json.lock"
     assert calibrate(results(tmp_path / "b.jsonl", "vendor/beta"), stats)[0] == 0
     got = child(AGAIN, results(tmp_path / "a.jsonl", "vendor/alpha"), stats, how)
-    assert (got.returncode, got.stderr) == (-signal.SIGTERM, f"drop 1\n{how}\ndrop 2\n".encode("ascii"))
+    assert got.returncode == -signal.SIGTERM
     assert sorted(os.listdir(tmp_path)) == ["a.jsonl", "b.jsonl", "stats.json", "stats.json.lock"]
-    assert lock.read_bytes() == OTHER   # the other run's lock, byte for byte
+    left = lock.read_bytes()   # the wrapper writes on stderr the bytes it put in the lock made again
+    assert got.stderr == b"drop 1\n" + how.split(",")[0].encode("ascii") + b"\n" + left + b"drop 2\n"
+    if how == "new inode, own text":   # the run's own text, as _stats_lock wrote it, left byte for byte
+        assert left != OTHER and re.fullmatch(rb"[0-9]+ [0-9a-f]{16} [^\n]+\n", left)
+    else:
+        assert left == OTHER   # the other run's lock, byte for byte
     merged = Stats.load(stats)   # the body saved both runs' trials before the stop
     assert merged.get("t", "vendor/alpha") == (36, 40) and merged.get("t", "vendor/beta") == (36, 40)
     assert len(merged.results_sha256()) == 2
@@ -295,15 +309,15 @@ def test_the_changelog_holds_v1_1003_and_its_clause_has_left_the_status_line():
     # test_the_changelog_holds_v1_1003_and_its_clause_ends_the_status_line until v1.1008 (row CAL7), whose
     # clause pushed v1.1003's off
     changelog = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")
-    assert changelog[-35] == LINE
-    assert changelog[-36].startswith("- v1.1002 (2026-12-16): ")
+    assert changelog[-36] == LINE
+    assert changelog[-37].startswith("- v1.1002 (2026-12-16): ")
     assert sum(x.startswith("- v1.1003 ") for x in changelog) == 1
     assert LINE.isascii() and not any(d in LINE for d in NO_DASH) and len(LINE.encode("utf-8")) <= 600
     status = DESIGN.read_text(encoding="utf-8").split("\n")[2]
-    assert status.startswith("Status: v1.1037, 2026-12-18 (v1.1037, ")  # the newest version leads (each version moves this pin)
+    assert status.startswith("Status: v1.1038, 2026-12-18 (v1.1038, ")  # the newest version leads (each version moves this pin)
     assert "; v1.1003, " not in status and "(row CAL6b)" not in status and CLAUSE not in status  # from v1.1008
     assert "; v1.1002, " not in status and "(row CAL6a)" not in status  # from v1.1007 (row CAL6e)
     assert "; v1.999, " not in status and "(row CAL5)" not in status  # from v1.1004 (row STATS1b)
     assert "; v1.998, " not in status and "(row SAME1)" not in status  # v1.1003's clause pushed v1.998's off
-    assert status.endswith(" (row DOC113); earlier versions are in CHANGELOG.md)")
+    assert status.endswith(" (row DOC115); earlier versions are in CHANGELOG.md)")
     assert status.count("; v1.") == 4 and status.isascii() and len(status.encode("utf-8")) <= 6000
