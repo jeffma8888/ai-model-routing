@@ -3,11 +3,12 @@
 From v1.1010 step 9 of `## Running it in production`'s list ended with a sentence on `calibrate --take-stale-lock`
 and `--stale-lock-after SECONDS`, whose "one unmodified for over SECONDS" read as a lock of this host, whose
 "set above" read as an order or a participle, which gave no cost of leaving both options off, and which named two
-of the four terms of DESIGN 10 v1.1012 margin. From v1.1032 the sentence says a killed `calibrate` run's lock makes
-later runs of its stats file exit 2 (DESIGN 10 v1.1001), that `--stale-lock-after SECONDS` takes over any lock
-unmodified for over SECONDS (DESIGN 10 v1.1009, whatever host it names), with SECONDS above the longest run plus
-the margin in `DESIGN.md` 10 (SWAPS_V1_1032, GROWN_V1_1032 = 66), so the section is 29,998 bytes, 2 under its cap,
-and v1.869's room sentence is restated in place. The README less v1.1032's words is v1.1031's byte for byte
+of the four terms of DESIGN 10 v1.1012 margin. From v1.1032 the sentence says a killed `calibrate` run's lock
+refuses later runs (DESIGN 10 v1.1001), that `--stale-lock-after SECONDS` takes over any lock unmodified for over
+SECONDS (DESIGN 10 v1.1009, whatever host it names), with SECONDS above the longest run plus the hosts' clock gap,
+mtime tick and clock steps, the four terms of DESIGN 10 v1.1012 margin, and holds no digit, since a walk-through
+step gives no number but its own and the warn shares (DESIGN 5.2 v1.659) (SWAPS_V1_1032, GROWN_V1_1032 = 63), so
+the section is 29,995 bytes, 5 under its cap, and v1.869's room sentence is restated in place. The README less v1.1032's words is v1.1031's byte for byte
 (without_v1_1032), and every README transcript keeps its bytes. A docs slice: no package module changes.
 """
 
@@ -25,7 +26,7 @@ ROOT = Path(__file__).resolve().parents[1]
 README = ROOT / "README.md"
 DESIGN = ROOT / "DESIGN.md"
 CHANGELOG = ROOT / "CHANGELOG.md"
-SECTION_V1_1031, SECTION_V1_1032, ROOM_V1_1032 = 29_932, 29_998, 2
+SECTION_V1_1031, SECTION_V1_1032, ROOM_V1_1032 = 29_932, 29_995, 5
 STEP9_LEAD = "9. On a schedule, refresh `models.json` prices "
 TRANSCRIPT = re.compile(r"```text\n.*?```", re.S)
 NO_DASH = ("\u2013", "\u2014")
@@ -76,11 +77,14 @@ def test_the_sentence_says_any_lock_by_age_whatever_host_it_names():
     assert ten.count("a LOCK that has not been modified for more than SECONDS seconds, whatever its text names") == 1
     # nit 6: SECONDS is the age's bound, not an order
     assert "set above" not in LOCKS_V1_1032 and LOCKS_V1_1010.count("set above") == 1
-    assert LOCKS_V1_1032.count("with SECONDS above the longest run plus the margin in `DESIGN.md` 10;") == 1
+    assert LOCKS_V1_1032.count("with SECONDS above the longest run plus the hosts' clock gap, mtime tick and clock "
+                               "steps;") == 1
 
 
 def test_the_sentence_names_the_cost_of_a_lock_left_as_10_v1_1001_states_it():
-    assert LOCKS_V1_1032.startswith("A killed `calibrate` run's lock makes later runs of its stats file exit 2: ")
+    assert LOCKS_V1_1032.startswith("A killed `calibrate` run's lock refuses later runs: ")
+    # 5.2 v1.659: a walk-through step gives no number but its own and the warn shares, so v1.1001's exit 2 is left to 10
+    assert re.findall(r"[0-9]", LOCKS_V1_1032) == [] and "exit 2" not in LOCKS_V1_1032
     ten = _ten()
     assert ten.count("  - v1.1001 held: when LOCK exists the run exits 2 with one line on stderr, ") == 1
     assert ten.count("  - v1.1001 a lock left: a run ended by a signal that Python does not turn into an exception, "
@@ -101,13 +105,15 @@ def test_a_lock_left_in_place_refuses_a_later_run_with_exit_2(tmp_path, capsys):
     assert not stats.exists() and lock.read_text(encoding="utf-8") == "otherhost 1\n"
 
 
-def test_the_margin_s_pointer_reaches_its_four_terms():
+def test_the_sentence_names_the_margin_s_four_terms():
     ten = _ten()
     [margin] = [x for x in ten.split("\n") if x.startswith("  - v1.1012 margin (row CAL7d, ")]
     for words in ("above the longest run", "plus the largest gap by which the clock that set LOCK's mtime runs "
                   "behind the checking host's", "plus the mtime's tick on that volume", "plus the largest forward "
                   "step the checking host's clock may take while a run holds LOCK"):
         assert margin.count(words) == 1, words
+    for words in ("the longest run", "the hosts' clock gap", "mtime tick", "clock steps"):
+        assert LOCKS_V1_1032.count(words) == 1, words
     assert ten.count(TEN) == 1
     assert "and is unchanged in this version, so it names two of the margin's four terms." not in ten
 
@@ -121,7 +127,7 @@ def test_the_sentence_names_both_options_as_calibrate_s_parser_takes_them():
 
 def test_only_the_stated_words_changed():
     assert SWAPS_V1_1032 == ((LOCKS_V1_1010, LOCKS_V1_1032),)
-    assert GROWN_V1_1032 == _bytes(LOCKS_V1_1032) - _bytes(LOCKS_V1_1010) == 391 - 325 == 66
+    assert GROWN_V1_1032 == _bytes(LOCKS_V1_1032) - _bytes(LOCKS_V1_1010) == 388 - 325 == 63
     # the unsafe case and its remedy keep v1.1010's words
     tail = "; give hosts or containers of one name on a shared volume a host name each, or leave `--take-stale-lock` off."
     assert LOCKS_V1_1010.endswith(tail[len("; "):]) and LOCKS_V1_1032.endswith(tail)
@@ -153,10 +159,10 @@ def test_without_v1_1032_returns_a_text_without_the_words_as_it_is():
 
 # --- DESIGN, CHANGELOG and the Status line ------------------------------------------------------------------------
 
-ITEM = '- v1.1032 README stale lock words (row DOC114, review iter-965 should-fix 1, nits 2 and 6; 5.2 v1.869 and v1.1010, 10 v1.1001, v1.1008, v1.1009 and v1.1012): v1.1010\'s sentence in step 9 of `## Running it in production`\'s list said `--stale-lock-after SECONDS` takes over "one unmodified for over SECONDS", which reads as one lock of the kind the clause before it names, of this host, where 10 v1.1009 takes over a LOCK by its age alone, whatever host it names, so a job whose runs get a new host name each needs that option; it did not say that a killed run\'s lock refuses each later run of its stats file, exit 2 (10 v1.1001 held and v1.1001 a lock left), so a scheduler who read README alone met two options with no stated cost of leaving them off; its `set above` read as an order or as a participle; and its `plus the hosts\' clock gap` named two of the four terms of 10 v1.1012 margin. From v1.1032 the sentence is: "A killed `calibrate` run\'s lock makes later runs of its stats file exit 2: `--take-stale-lock` takes over one naming an ended process of this host, and `--stale-lock-after SECONDS` any unmodified for over SECONDS, with SECONDS above the longest run plus the margin in `DESIGN.md` 10; give hosts or containers of one name on a shared volume a host name each, or leave `--take-stale-lock` off." It names the cost, v1.1001\'s exit 2, before the two ways out; the age\'s any host by `any`; SECONDS as the age\'s bound by `with`; and the margin by a pointer to 10, whose v1.1012 margin names its three terms past the longest run, the hosts\' clock gap among them. So the section is 29,998 bytes, 2 under its cap, and v1.869\'s room sentence (above) is restated in place. Stated limits, v1.1010\'s restated: the sentence names neither v1.1008\'s rename aside nor the two warning lines, nor that on Windows `--take-stale-lock` takes no lock over (10 v1.1008 limits), nor that a job whose runs have no bound, or a caller who cannot bound each term of the margin, leaves `--stale-lock-after` off (10 v1.1009 and v1.1012 margin), which 10 gives behind the pointer. No package module, README transcript or evidence file changes. Tests: tests/test_readme_stale_lock_words_v1_1032.py.'
-TEN = 'README\'s `## Running it in production` step 9 (5.2 v1.1010) gave the age as `above the longest run plus the hosts\' clock gap` and was unchanged in this version, so it named two of the margin\'s four terms; from v1.1032 it gives "above the longest run plus the margin in `DESIGN.md` 10", a pointer to this margin (5.2 v1.1032, row DOC114).'
-LINE = "- v1.1032 (2026-12-18): docs and tests (5.2, 10, row DOC114, review iter-965 should-fix 1). README's `## Running it in production` step 9 says a killed `calibrate` run's lock makes later runs of its stats file exit 2, that `--stale-lock-after SECONDS` takes over any lock that old whatever host it names, and points to DESIGN 10 for the margin above the longest run, where v1.1031's words gave no cost, read as one lock of this host and named two of the margin's four terms. No package module, README transcript or evidence file changes."
-CLAUSE = "v1.1032, docs and tests: README's production step 9 says a killed `calibrate` run's lock makes later runs exit 2, that `--stale-lock-after` takes over a lock of any host and where DESIGN gives the age's margin (row DOC114)"
+ITEM = '- v1.1032 README stale lock words (row DOC114, review iter-965 should-fix 1, nits 2 and 6; 5.2 v1.869 and v1.1010, 10 v1.1001, v1.1008, v1.1009 and v1.1012): v1.1010\'s sentence in step 9 of `## Running it in production`\'s list said `--stale-lock-after SECONDS` takes over "one unmodified for over SECONDS", which reads as one lock of the kind the clause before it names, of this host, where 10 v1.1009 takes over a LOCK by its age alone, whatever host it names, so a job whose runs get a new host name each needs that option; it did not say that a killed run\'s lock refuses each later run of its stats file, exit 2 (10 v1.1001 held and v1.1001 a lock left), so a scheduler who read README alone met two options with no stated cost of leaving them off; its `set above` read as an order or as a participle; and its `plus the hosts\' clock gap` named two of the four terms of 10 v1.1012 margin. From v1.1032 the sentence is: "A killed `calibrate` run\'s lock refuses later runs: `--take-stale-lock` takes over one naming an ended process of this host, and `--stale-lock-after SECONDS` any unmodified for over SECONDS, with SECONDS above the longest run plus the hosts\' clock gap, mtime tick and clock steps; give hosts or containers of one name on a shared volume a host name each, or leave `--take-stale-lock` off." It names the cost before the two ways out, each later run refused (10 v1.1001 held), and leaves that refusal\'s exit 2 to 10, since v1.659 lets a step give no number but its own and the warn shares; the age\'s any host by `any`; SECONDS as the age\'s bound by `with`; and all four terms of 10 v1.1012 margin, the longest run, the hosts\' clock gap, the mtime\'s tick on LOCK\'s volume (`mtime tick`) and a forward step of the checking host\'s clock (`clock steps`). So the section is 29,995 bytes, 5 under its cap, and v1.869\'s room sentence (above) is restated in place. Stated limits, v1.1010\'s restated: the sentence names neither v1.1008\'s rename aside nor the two warning lines, nor that on Windows `--take-stale-lock` takes no lock over (10 v1.1008 limits), nor that a job whose runs have no bound, or a caller who cannot bound each term of the margin, leaves `--stale-lock-after` off (10 v1.1009 and v1.1012 margin), which 10 gives. No package module, README transcript or evidence file changes. Tests: tests/test_readme_stale_lock_words_v1_1032.py.'
+TEN = 'README\'s `## Running it in production` step 9 (5.2 v1.1010) gave the age as `above the longest run plus the hosts\' clock gap` and was unchanged in this version, so it named two of the margin\'s four terms; from v1.1032 it gives "above the longest run plus the hosts\' clock gap, mtime tick and clock steps", all four (5.2 v1.1032, row DOC114).'
+LINE = "- v1.1032 (2026-12-18): docs and tests (5.2, 10, row DOC114, review iter-965 should-fix 1). README's `## Running it in production` step 9 says a killed `calibrate` run's lock refuses later runs, that `--stale-lock-after SECONDS` takes over any lock that old whatever host it names, and names all four terms of the age's bound, where v1.1010's words, unchanged to v1.1031, gave no cost, read as one lock of this host and named two of the four. No package module, README transcript or evidence file changes."
+CLAUSE = "v1.1032, docs and tests: README's production step 9 says a killed `calibrate` run's lock refuses later runs of its stats file, that `--stale-lock-after` takes over a lock of any host, and all four terms of the age's bound (row DOC114)"
 
 
 def test_design_5_2_states_v1_1032_after_v1_1023_and_restates_the_room():

@@ -1645,14 +1645,14 @@ def without_v1_1023(text):
     return text
 
 
-# v1.1032 (row DOC114, review iter-965 should-fix 1): step 9's lock sentence says a killed run's lock makes later
-# runs of its stats file exit 2, that `--stale-lock-after` takes over any lock that old, whatever host it names,
-# and points to DESIGN 10 for the age's margin (SWAPS_V1_1032, GROWN_V1_1032;
+# v1.1032 (row DOC114, review iter-965 should-fix 1): step 9's lock sentence says a killed run's lock refuses
+# later runs, that `--stale-lock-after` takes over any lock that old, whatever host it names, and names the
+# four terms of the age's bound, with no digit (5.2 v1.659) (SWAPS_V1_1032, GROWN_V1_1032;
 # tests/test_readme_stale_lock_words_v1_1032.py); without_v1_1023 reads through without_v1_1032, which puts
 # v1.1031's bytes back (README_SHA256_V1_1031)
-LOCKS_V1_1032 = ("A killed `calibrate` run's lock makes later runs of its stats file exit 2: `--take-stale-lock` takes "
-                 "over one naming an ended process of this host, and `--stale-lock-after SECONDS` any unmodified for "
-                 "over SECONDS, with SECONDS above the longest run plus the margin in `DESIGN.md` 10; give hosts or "
+LOCKS_V1_1032 = ("A killed `calibrate` run's lock refuses later runs: `--take-stale-lock` takes over one naming an "
+                 "ended process of this host, and `--stale-lock-after SECONDS` any unmodified for over SECONDS, with "
+                 "SECONDS above the longest run plus the hosts' clock gap, mtime tick and clock steps; give hosts or "
                  "containers of one name on a shared volume a host name each, or leave `--take-stale-lock` off.")
 SWAPS_V1_1032 = ((LOCKS_V1_1010, LOCKS_V1_1032),)
 GROWN_V1_1032 = sum(len(new.encode("utf-8")) - len(old.encode("utf-8")) for old, new in SWAPS_V1_1032)
