@@ -7,6 +7,12 @@ stats file. From v1.1004 `made.extend(map(os.open, ...))` appends the descriptor
 and the replace is recorded the same way, so the save's removal finds every file it made and no other. A line trace
 stops only between lines, so the one-step record is pinned in the source too. The test of a taken name passes at
 v1.1003 too; the others fail there. Committed ahead of the code (v1.1004 red commit).
+
+From row STATS1c (review iter-957 should-fix 2) the sweep closes the descriptor a stop leaves open by its number in
+the stopped frame's ``made``, and ``descriptors`` leaves out the listing's own: ``os.listdir("/dev/fd")`` lists the
+descriptor it opens for the listing, so to then the leaked descriptor took the number the first listing had used,
+the difference held only the second listing's own, already closed, and the sweep's ``os.close`` of it failed with
+``EBADF`` while the leaked one stayed open for the rest of the test process.
 """
 
 import errno
@@ -31,6 +37,8 @@ NO_DASH = ("\u2013", "\u2014")
 POSIX = pytest.mark.skipif(os.name != "posix", reason="POSIX signals and /dev/fd")
 TEMP = re.compile(r"\.stats-[0-9a-f]{16}-[0-9a-f]{16}\.tmp")  # v1.1031's form (row STATS2); v1.1030's had no T
 CODE = stats_module._save_whole.__code__
+SOURCE, FIRST = inspect.getsourcelines(stats_module._save_whole)
+[CLOSE_LINE] = [FIRST + i for i, x in enumerate(SOURCE) if x.strip() == "os.close(fd)"]  # the handed close
 
 
 class Cut(BaseException):
@@ -61,9 +69,24 @@ def has_temp(folder):
     return any(TEMP.fullmatch(name) for name in os.listdir(folder))
 
 
+def is_open(fd):
+    try:
+        os.fstat(fd)
+    except OSError as exc:
+        assert exc.errno == errno.EBADF, exc
+        return False
+    return True
+
+
 def descriptors():
-    """The process's open descriptors, where the system lists them."""
-    return set(os.listdir("/dev/fd")) if os.path.isdir("/dev/fd") else set()
+    """The process's open descriptors, where the system lists them, the listing's own left out.
+
+    The listing's own descriptor is closed once ``os.listdir`` returns, so a listed number is kept only when
+    ``os.fstat`` still finds it open (row STATS1c).
+    """
+    if not os.path.isdir("/dev/fd"):
+        return set()
+    return {name for name in os.listdir("/dev/fd") if is_open(int(name))}
 
 
 def traced(stop, fn):
@@ -83,14 +106,18 @@ def traced(stop, fn):
         sys.settrace(before)
 
 
-def at_line(k, folder, seen):
-    """A ``stop`` that raises ``Cut`` at the k-th line event, noting whether the new file then exists."""
+def at_line(k, folder, seen, held=None):
+    """A ``stop`` that raises ``Cut`` at the k-th line event, noting whether the new file then exists and, in
+    ``held``, the stopped save's ``made`` and ``handed`` and the line (row STATS1c)."""
     count = [0]
 
     def stop(frame):
         count[0] += 1
         if count[0] == k + 1:
             seen.append(has_temp(folder))
+            if held is not None:
+                names = frame.f_locals
+                held.append((list(names.get("made", ())), names.get("handed", False), frame.f_lineno))
             raise Cut(k)
     return stop
 
@@ -124,17 +151,19 @@ def test_a_save_stopped_at_each_line_leaves_one_whole_stats_file_and_no_other(tm
     states, seen, leaky = [], [], []
     for k in range(len(count)):
         path, before = setup(tmp_path / f"k{k}")
-        open_before = descriptors()
+        open_before, held = descriptors(), []
         with pytest.raises(Cut):
-            traced(at_line(k, path.parent, seen), lambda: rich().save(path))
+            traced(at_line(k, path.parent, seen, held), lambda: rich().save(path))
+        [(made, handed, line)] = held
         left = descriptors() - open_before
         if left:   # a stop after the save hands its descriptor to os.close and before the close is done
+            # row STATS1c: the one left open is the stopped save's own, by its number in the frame's ``made``
+            assert (left, handed, line) == ({str(made[0])}, True, CLOSE_LINE), (k, left, made, handed, line)
             leaky.append(k)
-            for fd in left:
-                try:
-                    os.close(int(fd))
-                except OSError:
-                    pass
+            os.close(made[0])
+            with pytest.raises(OSError) as closed:
+                os.fstat(made[0])
+            assert closed.value.errno == errno.EBADF and descriptors() == open_before, k
         names = listing(path.parent)
         if not names:
             assert before is None, k
@@ -145,7 +174,8 @@ def test_a_save_stopped_at_each_line_leaves_one_whole_stats_file_and_no_other(tm
     # a line event comes before its line runs, so every stop comes before the replace is done
     assert states == ["old" if over_old else "none"] * len(count), states
     assert len(seen) == len(count) and any(seen), seen   # the stops cover the instants the new file exists
-    assert len(leaky) <= 1, leaky
+    # where /dev/fd lists them, the stop at the handed close leaves its descriptor open (row STATS1c; to then <= 1)
+    assert len(leaky) == (1 if os.path.isdir("/dev/fd") else 0), leaky
 
 
 def test_a_save_whose_new_name_is_taken_raises_and_leaves_that_file(tmp_path, monkeypatch):
