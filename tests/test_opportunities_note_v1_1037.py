@@ -83,7 +83,6 @@ def test_the_text_form_with_stats_ends_with_the_note_after_items_to_admit(tmp_pa
     assert header[-2:] == ["saving_per_day_usd", "items_to_admit"]
 
 
-
 def test_a_target_of_0_with_a_row_ends_with_the_note(tmp_path):
     # from v1.1046 (row OPP3a, review iter-1002 should-fix 1): 0 is a target the option accepts, so a code that
     # tests the target's truth (`if target and rows:`) prints no note here and fails
@@ -102,7 +101,8 @@ def test_the_note_names_the_column_and_the_three_costs():
     assert NOTE.startswith("saving_per_day_usd is before build cost: ")
     assert "training, hosting or building" in NOTE and NOTE.isascii() and "\n" not in NOTE
     assert not any(d in NOTE for d in NO_DASH)
-    assert model_routing.cli._SAVING_NOTE == NOTE  # from v1.1046 (row OPP3a, review iter-1002 nit 3): the package's
+    # from v1.1046 (row OPP3a, review iter-1002 nit 3): NOTE is the package's note, not this file's literal alone
+    assert model_routing.cli._SAVING_NOTE == NOTE
 
 
 # --- the forms left as they were ---------------------------------------------------------------------------------
