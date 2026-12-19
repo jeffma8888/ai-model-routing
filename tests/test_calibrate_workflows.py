@@ -163,6 +163,46 @@ def test_a_results_file_calibrated_twice_is_refused_and_a_copy_with_a_blank_line
     assert "review    draft=v/cheap, check=v/strong   12         12      0.7575          0.125000\n" in out
 
 
+# six run lines appended after the thirteen rows: four of the cheap combination, three of them correct, and two of the
+# strong one, both correct (row CAL5a)
+GROWN = [line(CHEAP, n != 0, 0.125) for n in range(4)] + [line(STRONG, True, 0.375) for _ in range(2)]
+
+
+def test_a_results_file_grown_by_run_lines_merges_the_runs_after_the_merged_prefix_once(d):
+    """DESIGN 10 v1.1048 (row CAL5a, review iter-951 note g): v1.999's merged prefix holds for run lines.
+
+    The second run calibrates the six run lines after the first run's thirteen rows alone, so each combination holds
+    the runs of the whole file counted once, 9 of 10 at 1.25 and 7 of 8 at 3.0, where a calibrate that took the run
+    lines of every row gives 15 of 16 and 12 of 14. By hand: wilson_lower_bound(9, 10) 0.5958, (7, 8) 0.5291.
+    """
+    results, stats = d / "results.jsonl", d / "stats.json"
+    assert calibrate(d, *with_file(d))[0] == 0
+    first = results.read_bytes()
+    [d1] = Stats.load(stats).results_sha256()
+    results.write_bytes(first + "".join(json.dumps(row) + "\n" for row in GROWN).encode("utf-8"))
+    code, out, err = calibrate(d, *with_file(d))
+    assert (code, err) == (0, "")
+    after = Stats.load(stats)
+    assert after.workflow_runs("review") == {
+        (("draft", "v/cheap"), ("check", "v/strong")): (9, 10, 1.25),
+        (("draft", "v/strong"), ("check", "v/strong")): (7, 8, 3.0)}
+    whole = calibrate_from_results(ROWS + GROWN, workflows=load_workflows(d / "workflows.json"))
+    assert after.workflow_runs("review") == whole.workflow_runs("review")
+    assert after.items() == [(("draft", "v/cheap"), (1, 1))]   # the trial row is in lines 1 to 13
+    assert after.results_sha256() == (d1, hashlib.sha256(results.read_bytes()).hexdigest())
+    (d / "fresh").mkdir()
+    write_jsonl(d / "fresh" / "results.jsonl", ROWS + GROWN)
+    code, fresh, err = calibrate(d / "fresh", *with_file(d))
+    assert (code, err) == (0, "")
+    assert out == (fresh.replace(str(d / "fresh" / "stats.json"), str(stats))
+                   + f"merged {results} from line 14: lines 1 to 13, its first {len(first)} bytes, are merged "
+                   f"already (results sha256 {d1})\n")
+    assert "review    draft=v/cheap, check=v/strong   9          10      0.5958          0.125000\n" in out
+    assert "review    draft=v/strong, check=v/strong  7          8       0.5291          0.375000\n" in out
+    kept, made = (json.loads(x.read_text(encoding="utf-8")) for x in (stats, d / "fresh" / "stats.json"))
+    assert kept.pop("results_sha256") == [d1, made.pop("results_sha256")[0]] and kept == made
+
+
 # --- refusals, in order, each writing nothing -----------------------------------------------------
 
 def refused(d, code, out, err, message, *untouched):

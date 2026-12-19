@@ -311,12 +311,15 @@ CLAUSE = 'v1.999, spec, code and tests: `calibrate` on a results file that grew 
 
 
 def test_design_10_holds_v1_999_after_v1_997_under_calibrate():
-    # from v1.1001 (row CAL6) v1.1001's sub-bullets follow, where v1.603's bullet did
+    # from v1.1001 (row CAL6) v1.1001's sub-bullets follow, where v1.603's bullet did, and from v1.1048 (row CAL5a)
+    # v1.1048's tests item comes between
     text = DESIGN.read_text(encoding="utf-8")
     lines = text[text.index("## 10. "):text.index("## 11. ")].split("\n")
     [at] = [i for i, x in enumerate(lines) if x.startswith("  - v1.997 tests (tests/test_calibrate_regular_v1_997.py): ")]
     assert lines[at + 1:at + 1 + len(ITEMS)] == ITEMS
-    assert lines[at + 1 + len(ITEMS)].startswith("  - v1.1001 lock (row CAL6, SCOUT iter 950; 10 v1.999, 4.3 v1.1000): ")
+    assert lines[at + 1 + len(ITEMS)].startswith("  - v1.1048 tests (row CAL5a, review iter-951 note g; 10 v1.999, "
+                                                 "v1.723): ")
+    assert lines[at + 2 + len(ITEMS)].startswith("  - v1.1001 lock (row CAL6, SCOUT iter 950; 10 v1.999, 4.3 v1.1000): ")
     for x in ITEMS:
         assert x.isascii() and not any(d in x for d in NO_DASH) and len(x.encode("utf-8")) <= 6000
         assert text.count(x) == 1
@@ -330,15 +333,15 @@ def test_the_changelog_holds_v1_999_and_its_clause_has_left_the_status_line():
     # test_the_changelog_holds_v1_999_and_its_clause_ends_the_status_line until v1.1004 (row STATS1b), whose
     # clause pushed v1.999's off
     changelog = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")
-    assert changelog[-49] == LINE
-    assert changelog[-50].startswith("- v1.998 (2026-12-16): ")
+    assert changelog[-50] == LINE
+    assert changelog[-51].startswith("- v1.998 (2026-12-16): ")
     assert sum(x.startswith("- v1.999 ") for x in changelog) == 1
     assert LINE.isascii() and not any(d in LINE for d in NO_DASH) and len(LINE.encode("utf-8")) <= 600
     status = DESIGN.read_text(encoding="utf-8").split("\n")[2]
-    assert status.startswith("Status: v1.1047, 2026-12-19 (v1.1047, ")  # the newest version leads (each version moves this pin)
+    assert status.startswith("Status: v1.1048, 2026-12-19 (v1.1048, ")  # the newest version leads (each version moves this pin)
     assert "; v1.999, " not in status and "(row CAL5)" not in status and CLAUSE not in status  # from v1.1004
     assert "; v1.998, " not in status and "(row SAME1)" not in status  # from v1.1003 (row CAL6b)
     assert "; v1.995, " not in status and "(row CAL3b)" not in status  # from v1.1000 (row STATS1)
     assert "; v1.994, " not in status and "(row CAL3)" not in status  # v1.999's clause pushed v1.994's off
-    assert status.endswith(" (row ARGS4); earlier versions are in CHANGELOG.md)")
+    assert status.endswith(" (row ARGS4a); earlier versions are in CHANGELOG.md)")
     assert status.count("; v1.") == 4 and status.isascii() and len(status.encode("utf-8")) <= 6000
