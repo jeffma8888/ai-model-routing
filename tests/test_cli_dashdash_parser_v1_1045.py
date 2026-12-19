@@ -1,11 +1,12 @@
 """DESIGN 10 v1.1044's code and tests item, its sentences added at v1.1045 (row ARGS4b, review iter-1012 should-fix
-1): `_command_words` leaves the parser it reads as it found it. When the word after a dropped `--` is no command name
-it reads the words before the `--` with the top parser's subparsers action not required, then sets `required` back to
-True in a `finally`, whether that read ends normally (and `_invalid_command`'s line is raised after it), by `_BadInput`
-or by the help's `SystemExit`. `main` builds a fresh parser for each call, so the tests of
-tests/test_cli_dashdash_v1_1044.py, each through `main`, pass with the `finally` dropped; these call `_command_words`
-on one parser from `_build_parser()` and then have that parser read `--bogus`, which a parser left with `required`
-False lists as an unrecognized word instead of refusing the missing command.
+1): `_command_words` leaves the parser it reads as `_build_parser()` makes it, the command required. When the word
+after a dropped `--` is no command name it reads the words before the `--` with the top parser's subparsers action
+not required, then sets `required` back to True in a `finally`, whether that read ends normally (and
+`_invalid_command`'s line is raised after it), by `_BadInput` or by the help's `SystemExit`. `main` builds a fresh
+parser for each call, so the tests of tests/test_cli_dashdash_v1_1044.py that run a line, each through `main`, pass
+with the `finally` dropped; these call `_command_words` on one parser from `_build_parser()` and then have that
+parser read `--bogus`, which a parser left with `required` False lists as an unrecognized word instead of refusing
+the missing command.
 """
 
 import argparse
@@ -106,11 +107,12 @@ def test_a_line_handed_on_unread_leaves_the_parser_as_found(args, words):
     assert_left_as_found(parser)
 
 
-def test_one_parser_reads_every_line_in_turn_and_is_left_as_found_after_each():
+def test_one_parser_reads_five_lines_in_turn_and_is_left_as_found_after_each():
     parser = _build_parser()
-    for args in (["--bogus", "--", "cal"], ["--help=x", "--", "cal"], ["-h", "--", "cal"], ["-1", "--", "cal"],
-                 ["--bogus", "--", "calibrate"]):
-        caught(_command_words, parser, args)
+    for args, how in ((["--bogus", "--", "cal"], "refused"), (["--help=x", "--", "cal"], "refused"),
+                      (["-h", "--", "cal"], "exit"), (["-1", "--", "cal"], "refused"),
+                      (["--bogus", "--", "calibrate"], "words")):
+        assert caught(_command_words, parser, args)[0] == how, args
         assert_left_as_found(parser)
     how, value, out, err = caught(parser.parse_args, ["calibrate", "--results", "r.jsonl", "--stats", "s.json"])
     assert how == "words" and (value.command, value.results, value.stats) == ("calibrate", "r.jsonl", "s.json")
@@ -120,19 +122,20 @@ def test_one_parser_reads_every_line_in_turn_and_is_left_as_found_after_each():
 # --- the spec, CHANGELOG and Status lines ---------------------------------------------------------------------------
 
 # the sentences added at v1.1045 to the end of DESIGN 10's v1.1044 code and tests item
-ADDED = (" The read leaves the parser as it found it: `required` is set back to True in a `finally`, whether the read "
-         "ends normally and `_invalid_command`'s line is raised after it (`--bogus -- cal`), by `_BadInput` (`--help=x "
-         "-- cal`, `-1 -- cal`, `- -- cal`) or by the help's `SystemExit` (`-h -- cal`, `--bogus --help -- cal`), so "
-         "the parser still refuses `--bogus` with `the following arguments are required: command`, where one left with "
-         "`required` False lists `--bogus` as an unrecognized word. `main` builds a fresh parser on each call, so no "
-         "command line reaches a parser left otherwise, and each test of tests/test_cli_dashdash_v1_1044.py, all "
-         "through `main`, passes with the `finally` dropped. Tests (tests/test_cli_dashdash_parser_v1_1045.py) call "
-         "`_command_words` on one parser from `_build_parser()` with each of those lines, with three it hands on unread"
-         " (`--bogus -- calibrate`, `--bogus --`, `calibrate`) and with five lines in turn, and after each find the "
-         "subparsers action's `required` True and `parse_args([\"--bogus\"])` refused with that line; of the file's 12 "
-         "tests of the parser, a copy with the restore dropped fails 7, with it after the read but out of the `finally`"
-         " 6, and with it only in an `except` of any exception 2, of `_BadInput` 4 and of `SystemExit` 5, on 3.10.20 "
-         "and 3.14.4 (sentences added at v1.1045, row ARGS4b, review iter-1012 should-fix 1).")
+ADDED = (" The read leaves the parser as `_build_parser()` makes it, the command required: `required` is set back to "
+         "True in a `finally`, not to the value it found, whether the read ends normally and `_invalid_command`'s line "
+         "is raised after it (`--bogus -- cal`), by `_BadInput` (`--help=x -- cal`, `-1 -- cal`, `- -- cal`) or by the "
+         "help's `SystemExit` (`-h -- cal`, `--bogus --help -- cal`), so the parser still refuses `--bogus` with `the "
+         "following arguments are required: command`, where one left with `required` False lists `--bogus` as an "
+         "unrecognized word. `main` builds a fresh parser on each call, so no command line reaches a parser left "
+         "otherwise, and each test of tests/test_cli_dashdash_v1_1044.py that runs a line, all through `main`, passes "
+         "with the `finally` dropped. Tests (tests/test_cli_dashdash_parser_v1_1045.py) call `_command_words` on one "
+         "parser from `_build_parser()` with each of those lines, with three it hands on unread (`--bogus -- "
+         "calibrate`, `--bogus --`, `calibrate`) and with five lines in turn, and after each find the subparsers "
+         "action's `required` True and `parse_args([\"--bogus\"])` refused with that line; of the file's 12 tests of "
+         "the parser, a copy with the restore dropped fails 7, with it after the read but out of the `finally` 6, and "
+         "with it only in an `except` of any exception 2, of `_BadInput` 4 and of `SystemExit` 5, on 3.10.20 and 3.14.4"
+         " (sentences added at v1.1045, row ARGS4b, review iter-1012 should-fix 1).")
 CLAUSE = ("v1.1045, docs and tests: DESIGN 10 says `_command_words` leaves the parser it reads as it found it, the "
           "command required again however the read of the words before the `--` ends, and tests that reuse one parser "
           "pin it, where every v1.1044 test passed with the `finally` dropped (row ARGS4b)")
@@ -153,7 +156,7 @@ def test_the_v1_1044_code_and_tests_item_ends_with_the_v1_1045_sentences_and_end
     body = [x for x in lines if x.strip()]
     assert body[-1] == V1_1044_CODE and V1_1044_CODE.endswith(ADDED)
     assert body[-1].startswith("  - v1.1044 code and tests: ") and body[-2].startswith("  - v1.1044 why: ")
-    assert text.count(ADDED) == 1 and DESIGN.read_text(encoding="utf-8").count(ADDED) == 1
+    assert text.count(ADDED) == 1
     assert ADDED.isascii() and not any(d in ADDED for d in NO_DASH)
     assert len(V1_1044_CODE.encode("utf-8")) <= 6000
 
