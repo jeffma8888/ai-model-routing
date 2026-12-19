@@ -4,7 +4,8 @@ From v1.1010 README's sentence on `report --opportunities` (5.2 v1.654) no longe
 hypothetical, no return on what training, hosting or building that route costs (SAVE_CUT_V1_1010), and no item said
 why. From v1.1034 a 5.2 item says README leaves it to 8.3 v1.645: the sentence gives each saving under a condition
 and points to 8.3, whose Hypothetical sub-bullet states the caveat; `report --help` and `opportunities`' docstring
-call each saving a hypothetical; and the section has 5 bytes of room, where a short form takes 39. The item also
+call it a hypothetical, while the command's output has no such note; and the section has 5 bytes of room, where a
+short form takes 39 and a reworded clause 12 more, so either needs words freed elsewhere. The item also
 restates v1.1010's words that three paragraphs drop words DESIGN states: two do (DROPPED_V1_1010) and the third
 drops a lead-in no section states (HOLD_CUT_V1_1010). A docs slice: no README byte and no package module changes.
 """
@@ -22,6 +23,8 @@ DESIGN = ROOT / "DESIGN.md"
 CHANGELOG = ROOT / "CHANGELOG.md"
 SECTION_V1_1032, ROOM_V1_1032 = 29_995, 5
 CAVEAT = "; no build cost is set against a saving"
+CLAUSE_OLD = "by what each would save a day if a route at that cost served all its calls and cleared the bar"
+CLAUSE_NEW = "by the daily saving, before build cost, of a route at that cost serving all its calls and clearing the bar"
 NO_DASH = ("\u2013", "\u2014")
 END = "; earlier versions are in CHANGELOG.md)"
 
@@ -29,15 +32,19 @@ ITEM = (
     "- v1.1034 README savings caveat (row DOC115, review iter-965 should-fix 2 and nit 1; 5.2 v1.654, v1.869, "
     "v1.1010 and v1.1032, 8.3 v1.645): from v1.1010 the sentence on `report --opportunities` (v1.654) no longer "
     "says that each saving is hypothetical, no return on what training, hosting or building that route costs, and "
-    "no item said why README leaves that caveat to 8.3. It stays there. The sentence still gives "
-    "each saving as what a task would save a day `if a route at that cost served all its calls and cleared the "
-    "bar`, a condition, and ends by pointing to `DESIGN.md` 8.3, whose v1.645 Hypothetical sub-bullet states the "
-    "caveat (\"nothing is set against what training, hosting or building that route costs, so it is no return on "
-    "that cost\"). `report --help` gives `--target-cost-per-call` as \"the daily saving if a route at this cost "
-    "served each task, a hypothetical\", and `opportunities`' docstring gives each saving as \"a hypothetical, not "
-    "a return on what such a route costs to build\", so the command's own help names it. And the "
-    "section has 5 bytes of room under its cap (v1.1032), where a short form, `" + CAVEAT + "` say, takes "
-    "39, so it would cost another paragraph words DESIGN states. Earlier words: "
+    "no item said why README leaves that caveat to 8.3. It stays there, a choice this version makes, not one the "
+    "section's room forces. The sentence gives each saving as what a task would save a day `if a route at that cost "
+    "served all its calls and cleared the bar`, a condition on the route that says nothing of what building it "
+    "costs, and ends by pointing to `DESIGN.md` 8.3, whose v1.645 Hypothetical sub-bullet states the caveat "
+    "(\"nothing is set against what training, hosting or building that route costs, so it is no return on that "
+    "cost\"), so a README reader meets the caveat only there. `report --help` gives `--target-cost-per-call` as "
+    "\"the daily saving if a route at this cost served each task, a hypothetical\", and for the Python API "
+    "`opportunities`' docstring gives each saving as \"a hypothetical, not a return on what such a route costs to "
+    "build\"; the command's text and JSON output carry no such note. The section has 5 bytes of room under its cap "
+    "(v1.1032): the short form `" + CAVEAT + "` takes " + str(len(CAVEAT.encode("utf-8"))) + " bytes, and the clause `"
+    + CLAUSE_OLD + "` reworded as `" + CLAUSE_NEW + "` takes "
+    + str(len(CLAUSE_NEW.encode("utf-8")) - len(CLAUSE_OLD.encode("utf-8"))) + " more, so either needs 34 or 7 bytes "
+    "freed from another paragraph, which a later version may do. Earlier words: "
     "v1.1010's CHANGELOG line says `for room three paragraphs drop words 5.2, 7 and 8.3 state`, and its Status "
     "clause and its commit's subject `for room three paragraphs drop words DESIGN states`, but two do, the pin "
     "paragraph (5.2 v1.641, 7 v1.639) and the sentence on `report --opportunities` (8.3 v1.645); the third, the "
@@ -50,10 +57,11 @@ ITEM = (
 LINE = (
     "- v1.1034 (2026-12-18): docs and tests (5.2, row DOC115, review iter-965 should-fix 2 and nit 1). DESIGN 5.2 "
     "says why README's sentence on `report --opportunities` leaves to 8.3 v1.645 the caveat that a saving sets "
-    "nothing against what building the route costs, and that v1.1010's room cut dropped words DESIGN states from "
-    "two paragraphs and a lead-in from a third, where v1.1010's line, unchanged to v1.1033, said three drop words "
-    "5.2, 7 and 8.3 state. No README, function or output changes."
+    "nothing against what training, hosting or building the route costs, and that v1.1010's room cut dropped words "
+    "DESIGN states from two paragraphs and a lead-in from a third, where v1.1010's line, unchanged to v1.1033, said "
+    "three drop words 5.2, 7 and 8.3 state. No README, function or output changes."
 )
+
 CLAUSE = (
     "v1.1034, docs and tests: DESIGN 5.2 says why README's `report --opportunities` sentence leaves the savings "
     "caveat to 8.3, and that v1.1010's room cut dropped words DESIGN states from two paragraphs and a lead-in from "
@@ -100,7 +108,8 @@ def test_readme_s_sentence_gives_each_saving_under_a_condition_and_points_to_8_3
     words = "if a route at that cost served all its calls and cleared the bar"
     assert sentence.count(words) == 1 and ITEM.count("`" + words + "`") == 1
     assert sentence.endswith(SAVE_END_V1_1010 + " (`DESIGN.md` 8.3 and 10).")
-    # the caveat is in no README line, in either form
+    # the caveat is in no README line, in either form; a version that restores a short form (the item's 34 or 7
+    # bytes freed) replaces this pin with one of its words (review iter-998 nit 3)
     assert "hypothetical" not in text and SAVE_CUT_V1_1010 not in text and CAVEAT not in text
     assert "training, hosting or building" not in text
 
@@ -120,14 +129,33 @@ def test_report_help_and_the_docstring_call_each_saving_a_hypothetical():
     assert ITEM.count('"the daily saving if a route at this cost served each task, a hypothetical"') == 1
     words = "a hypothetical, not a return on what such a route costs to build"
     assert _flat(monitor.opportunities.__doc__).count(words) == 1 and ITEM.count('"' + words + '"') == 1
+    # the package names a hypothetical only in that help string and that docstring, so no output prints it
+    found = {p.name: [x for x in p.read_text(encoding="utf-8").split("\n") if "hypothetical" in x]
+             for p in sorted((ROOT / "model_routing").glob("*.py"))}
+    assert {k: len(v) for k, v in found.items() if v} == {"cli.py": 1, "monitor.py": 1}
+    assert found["cli.py"] == ['                          "each task, a hypothetical")']
+    assert ITEM.count("the command's text and JSON output carry no such note") == 1
+    assert ITEM.count("for the Python API `opportunities`' docstring") == 1 and "own help names it" not in ITEM
 
 
-def test_the_section_s_room_is_below_the_short_form_s_bytes():
+def test_the_section_s_room_is_below_either_short_form_s_bytes():
     text = _read(README)
     assert size(text, PRODUCTION) == SECTION_V1_1032 and PRODUCTION_CAP - SECTION_V1_1032 == ROOM_V1_1032
-    assert len(CAVEAT.encode("utf-8")) == 39 > ROOM_V1_1032
-    assert ITEM.count(f"the section has {ROOM_V1_1032} bytes of room under its cap (v1.1032), where a short form, "
-                      f"`{CAVEAT}` say, takes 39,") == 1
+    # the sentence ending with the short form, or its clause reworded (review iter-998 should-fix 1)
+    sentence = _opportunities_sentence(text)
+    assert sentence.count(CLAUSE_OLD) == 1 and CLAUSE_NEW.count("before build cost") == 1
+    longer = sentence.replace(" (`DESIGN.md` 8.3 and 10).", CAVEAT + " (`DESIGN.md` 8.3 and 10).")
+    reworded = sentence.replace(CLAUSE_OLD, CLAUSE_NEW)
+    grown = [len(x.encode("utf-8")) - len(sentence.encode("utf-8")) for x in (longer, reworded)]
+    assert grown == [39, 12] and [g - ROOM_V1_1032 for g in grown] == [34, 7]
+    assert ITEM.count(f"The section has {ROOM_V1_1032} bytes of room under its cap (v1.1032): the short form "
+                      f"`{CAVEAT}` takes 39 bytes, and the clause `{CLAUSE_OLD}` reworded as `{CLAUSE_NEW}` takes 12 "
+                      "more, so either needs 34 or 7 bytes freed from another paragraph") == 1
+    # a choice, not one the room forces (review iter-998 should-fix 1); the condition carries no caveat (should-fix 2)
+    assert ITEM.count("a choice this version makes, not one the section's room forces") == 1
+    assert ITEM.count("a condition on the route that says nothing of what building it costs") == 1
+    assert ITEM.count("so a README reader meets the caveat only there") == 1
+    assert "would cost another paragraph" not in ITEM
     assert _read(DESIGN).count(f"Room, as of v1.1032: `## Running it in production` is {SECTION_V1_1032:,} of its "
                                f"{PRODUCTION_CAP:,}-byte cap (v1.629), {ROOM_V1_1032:,} bytes of room") == 1
 
