@@ -5,7 +5,8 @@ To v1.1036 the text form of `report --opportunities --target-cost-per-call USD` 
 an empty line and one line saying each saving is before build cost. The table's lines, the JSON form, a table with
 no row and every run without the option keep their v1.1036 bytes, pinned here by sha256 of v1.1036's stdout
 (at a6d99766, loop scratch baseline.py) on the logs of tests/test_opportunities.py and
-tests/test_opportunities_route.py.
+tests/test_opportunities_route.py. From v1.1046 (row OPP3a, review iter-1002 should-fix 1 and nit 3) a run with a
+target of 0 and a row is pinned too, and NOTE is checked against `model_routing.cli._SAVING_NOTE`.
 """
 
 import hashlib
@@ -13,6 +14,7 @@ import json
 from pathlib import Path
 
 import model_routing
+import model_routing.cli
 import test_opportunities as v1_645
 import test_opportunities_route as v1_646
 
@@ -81,10 +83,26 @@ def test_the_text_form_with_stats_ends_with_the_note_after_items_to_admit(tmp_pa
     assert header[-2:] == ["saving_per_day_usd", "items_to_admit"]
 
 
+
+def test_a_target_of_0_with_a_row_ends_with_the_note(tmp_path):
+    # from v1.1046 (row OPP3a, review iter-1002 should-fix 1): 0 is a target the option accepts, so a code that
+    # tests the target's truth (`if target and rows:`) prints no note here and fails
+    log = v1_645.write_log(tmp_path, v1_645.LOG)
+    code, out, err = v1_645.run(["report", "--log", log, "--opportunities", "--target-cost-per-call", "0"])
+    assert (code, err) == (0, "")
+    table = split_note(out).rstrip("\n").split("\n")
+    assert table[0].split()[-2:] == ["target_cost_per_call_usd", "saving_per_day_usd"]
+    assert [row.split()[0] for row in table[2:]] == ["summarize", "classify", "extract"]
+    assert all(row.split()[-2] == "0.000000" for row in table[2:])
+    lines = out.rstrip("\n").split("\n")
+    assert lines[-2:] == ["", NOTE] and lines[-3].startswith("extract ")
+
+
 def test_the_note_names_the_column_and_the_three_costs():
     assert NOTE.startswith("saving_per_day_usd is before build cost: ")
     assert "training, hosting or building" in NOTE and NOTE.isascii() and "\n" not in NOTE
     assert not any(d in NOTE for d in NO_DASH)
+    assert model_routing.cli._SAVING_NOTE == NOTE  # from v1.1046 (row OPP3a, review iter-1002 nit 3): the package's
 
 
 # --- the forms left as they were ---------------------------------------------------------------------------------
@@ -138,8 +156,14 @@ TEN = ('  - v1.1037 the savings note (row OPP3, review iter-998 should-fix 3, SC
        '`saving_per_day_usd is before build cost: nothing is set against what training, hosting or building '
        "a route at the target costs`, the last line of stdout. `before build cost` is README's v1.1035 "
        "words and the three costs are 8.3 v1.645's; the line names the column it qualifies, so it holds "
-       'with `--stats` too. The empty line sets it off from the rows, as `demo` sets off its last line, and '
-       "each of the table's lines keeps its bytes. A table with no row, the header alone of a log with no "
+       'with `--stats` too. '
+       # from v1.1046 (row OPP3a, review iter-1002 nits 1 and 2): the sentence on the empty line, restated in place
+       "The empty line sets it off from the rows, and each of the table's lines keeps its bytes; the table's lines are "
+       'those of stdout up to its first empty line, or all of them when it has none, so a reader that takes the rows by'
+       ' position, from the third line on, stops at that empty line (restated at v1.1046, row OPP3a, review iter-1002 '
+       "nits 1 and 2, where this sentence also likened the empty line to `demo`'s, though `demo` puts one before each "
+       'block after its first, and did not say where the table ends). '
+       'A table with no row, the header alone of a log with no '
        'routed record (v1.645, review iter-499 nit 1), gets no line, since it gives no saving to read. The '
        "JSON form keeps its bytes: `--json` prints `opportunities`' rows, a list of objects a script reads "
        'by key and equal to the rows the Python API returns, so a key in each row would repeat one constant '
@@ -155,7 +179,15 @@ TEN = ('  - v1.1037 the savings note (row OPP3, review iter-998 should-fix 3, SC
        "one, at their v1.1036 bytes by sha256; a table with no row; the note's one place in model_routing/; "
        "and the spec, CHANGELOG and Status lines. From v1.1037 tests/test_opportunities_route.py's `body` "
        "reads the table's lines alone, and tests/test_report_delegation.py's v1.688 digest of the run with "
-       'a target is of its output less the empty line and the note.')
+       'a target is of its output less the empty line and the note.'
+       # from v1.1046 (row OPP3a, review iter-1002 should-fix 1 and 2 and nit 3): the item's last sentences
+       ' The note follows any target the option accepts, 0 included, since the code asks whether a target was given and'
+       ' not whether it is nonzero. Tests: tests/test_opportunities_note_v1_1037.py runs `--target-cost-per-call 0` on '
+       "a log with a row, its last two lines the empty line and the note, so a code that tests the target's truth fails"
+       " it, and checks its note against `model_routing.cli._SAVING_NOTE`; tests/test_opportunities_route.py's run of "
+       '`--stats` with a target of 0 on a log with no routed record finds two lines, the header and its rule, so a note'
+       ' printed there fails it; tests/test_opportunities_note_v1_1046.py pins these words, the CHANGELOG line and the '
+       'Status line (sentences added at v1.1046, row OPP3a, review iter-1002 should-fix 1 and 2 and nit 3).')
 FIVE = ("- v1.1037 the savings note in the output (row OPP3; 5.2 v1.1034 and v1.1035, 10 v1.1037): v1.1034's "
         "item says `the command's text and JSON output carry no such note`, and v1.1035's that `the "
         "command's output` is unchanged; both hold to v1.1036. From v1.1037 the text form of `report "
@@ -204,15 +236,15 @@ def test_the_changelog_holds_v1_1037_and_its_clause_has_left_the_status_line():
     # test_the_changelog_holds_v1_1037_and_its_clause_comes_second_in_the_status_line until v1.1042 (row ARGS3a),
     # whose clause pushed v1.1037's off
     changelog = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")
-    assert changelog[-9] == LINE
-    assert changelog[-10].startswith("- v1.1036 (2026-12-18): ")
-    assert changelog[-8].startswith("- v1.1038 (2026-12-18): ")  # from v1.1038 (row CAL6d)
+    assert changelog[-10] == LINE
+    assert changelog[-11].startswith("- v1.1036 (2026-12-18): ")
+    assert changelog[-9].startswith("- v1.1038 (2026-12-18): ")  # from v1.1038 (row CAL6d)
     assert sum(x.startswith("- v1.1037 ") for x in changelog) == 1
     assert LINE.isascii() and not any(d in LINE for d in NO_DASH) and len(LINE.encode("utf-8")) <= 600
     status = DESIGN.read_text(encoding="utf-8").split("\n")[2]
-    assert status.startswith("Status: v1.1045, 2026-12-19 (v1.1045, ")  # the newest version leads (each version moves this pin)
+    assert status.startswith("Status: v1.1046, 2026-12-19 (v1.1046, ")  # the newest version leads (each version moves this pin)
     assert CLAUSE not in status and "; v1.1037, " not in status and "(row OPP3)" not in status  # from v1.1042 (row ARGS3a)
     assert "; v1.1033, " not in status and "(row DOC113)" not in status  # from v1.1038 (row CAL6d)
-    assert status.endswith(" (row DOC117); earlier versions are in CHANGELOG.md)")
+    assert status.endswith(" (row ARGS3a); earlier versions are in CHANGELOG.md)")
     assert "; v1.1032, " not in status and "(row DOC114)" not in status
     assert status.count("; v1.") == 4 and status.isascii() and len(status.encode("utf-8")) <= 6000

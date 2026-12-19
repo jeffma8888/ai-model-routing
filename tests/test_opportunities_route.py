@@ -315,6 +315,9 @@ def test_cli_no_routed_record_prints_the_header_alone(tmp_path):
     code, out, err = run(argv(p, "--target-cost-per-call", "0"))
     assert (code, err) == (0, "")
     assert body(out) == (V1_645 + ROUTE + TARGET + ["items_to_admit"], [])
+    # from v1.1046 (row OPP3a, review iter-1002 should-fix 2): `body` stops at the first empty line, so this
+    # count is what fails a note printed after the header alone
+    assert out.count("\n") == 2
 
 
 # --- the spec and the note ---------------------------------------------------------------------
