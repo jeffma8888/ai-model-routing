@@ -15,14 +15,15 @@ bytes, and no evidence or research script opens a file this slice edits.
 DESIGN 5.2 v1.655 (row T30): the sentence is placed by the pin paragraph before it, and tests/test_readme_trim.py
 alone names the section's last paragraph and holds its bytes, so a later paragraph restates no pin here.
 
-From v1.1010 (row CAL7c) README's sentence, for room, no longer says `each saving is hypothetical, no return on what
-training, hosting or building that route costs` (SAVE_CUT_V1_1010), which 8.3 v1.645's Hypothetical sub-bullet
-states, and from v1.1035 (row DOC116) it ranks the tasks "by the daily saving, before build cost", a short form of
-that caveat. SAVINGS_PARAGRAPH holds the words README had at v1.1009, the README is read through without_v1_869,
-whose undo chain runs through without_v1_1010 and without_v1_1035 (tests/test_readme_stale_lock_v1_1010.py), and
-the CLAIMS row on that clause reads SAVINGS_PARAGRAPH and 8.3, so it pins words README held until v1.1010, as the
-two rows on the ranking ("by what each would save a day", "if a route at that cost served all its calls") pin
-words README held until v1.1035 (row T149, at v1.1039, review iter-965 should-fix 3).
+From v1.1010 (row CAL7c) README's sentence, for room, no longer says `each saving is hypothetical, no return on
+what training, hosting or building that route costs` (SAVE_CUT_V1_1010), which 8.3 v1.645's Hypothetical
+sub-bullet states, and from v1.1035 (row DOC116) it ranks the tasks "by the daily saving, before build cost", a
+short form of that caveat. SAVINGS_PARAGRAPH holds the words README had at v1.1009, the README is read through
+without_v1_869, whose undo chain runs through without_v1_1010 and without_v1_1035
+(tests/test_readme_stale_lock_v1_1010.py and tests/test_readme_savings_caveat_v1_1035.py), and the CLAIMS row on
+that clause reads SAVINGS_PARAGRAPH and 8.3, so it pins words README held until v1.1010, as the two rows on the
+ranking ("by what each would save a day", "if a route at that cost served all its calls") pin words README held
+until v1.1035 (row T149, at v1.1039, review iter-965 should-fix 3).
 """
 
 import contextlib
@@ -64,7 +65,8 @@ NOT_IN_V1_646 = "  - Not in this version: the README sentence, which v1.654 adds
 CLAIMS = [
     ("gives each task its calls per day, share of spend and cost per call", "### 8.3 ",
      "`calls_per_day`, `calls / days`; `cost_usd`; `spend_share`"),
-    # this row and the next: README's words until v1.1035 (row DOC116, SWAPS_V1_1035 in tests/test_readme_trim.py)
+    # this row and the next: README's words until v1.1035 (row DOC116, SWAPS_V1_1035,
+    # tests/test_readme_savings_caveat_v1_1035.py)
     ("ranks the tasks by what each would save a day", "### 8.3 ",
      "Sort: with a target, by descending `saving_per_day_usd`"),
     ("if a route at that cost served all its calls and cleared the bar", "### 8.3 ",

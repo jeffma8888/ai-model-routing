@@ -27,7 +27,8 @@ router makes from the prompt" and its Limitations link and, for room, no longer 
 fallback, while a cascade pin keeps its hand-up` (PIN_CUT_V1_1010), which DESIGN 5.2 v1.641 and 7 v1.639 state.
 PIN_PARAGRAPH holds v1.868's words, the README is read through without_v1_869, whose undo chain runs through
 without_v1_1010 (tests/test_readme_stale_lock_v1_1010.py), and `says` reads PIN_PARAGRAPH, so the hand-up test pins
-words README held until v1.1010 (row T149, at v1.1039, review iter-965 should-fix 3).
+words README held until v1.1010, as the `report --by basis` test pins words README held until v1.869 (row T149, at
+v1.1039, review iter-965 should-fix 3, review iter-1005 should-fix 1).
 """
 
 import hashlib
@@ -73,7 +74,7 @@ PIN_PARAGRAPH = (
     "caller makes for one call before it runs, not one the router makes from the prompt; it gives up that "
     "bullet's fallback, while a cascade pin keeps its hand-up.")  # v1.666, row PROD1ibba
 # from v1.1010 (row CAL7c) README drops "it gives up that bullet's fallback, while a cascade pin keeps its hand-up"
-# for room, so these words are README's only through without_v1_869, whose chain runs through without_v1_1010
+# for room, so that clause is README's only through without_v1_869, whose chain runs through without_v1_1010
 # (tests/test_readme_stale_lock_v1_1010.py)
 LIMITS = "\n## Limitations and non-goals (v1)\n"
 # v1.640 (96b08f7): README Limitations' first bullet, which a pin leaves true (review iter-493 nit 3)
@@ -283,6 +284,8 @@ def test_a_cascade_pin_keeps_its_hand_up():
 
 
 def test_a_pinned_call_runs_alone_and_report_puts_it_beside_the_routed_ones():
+    # README has not said these words since v1.869 (row DOC72, SWAPS_V1_869, tests/test_readme_room_v1_869.py):
+    # `says` reads PIN_PARAGRAPH, v1.868's words
     says("`report --by basis` puts the pinned calls' spend in a row beside the routed `measured` and `prior` rows, "
          "and `report --by pinned_by` gives one row per tag beside `(none)`")
     route, provider, monitor = router(), FakeProvider(everyone()), Monitor()

@@ -22,11 +22,12 @@ from pathlib import Path
 
 from model_routing import cli
 from test_readme_production import PRODUCTION, PRODUCTION_CAP, paragraphs, size
-from test_readme_trim import (DROPPED_V1_1010, GROWN_V1_1010, GROWN_V1_1023, GROWN_V1_1032, GROWN_V1_1035, HOLD_CUT_V1_1010, LINKS_B7B2D24, LOCKS_V1_1010,
-                              PIN_CUT_V1_1010, PIN_END_V1_1010, PIN_V1_1009, PIN_V1_1010, README_SHA256_V1_999,
-                              README_SHA256_V1_1009, README_SHA256_V1_1022, SAVE_CUT_V1_1010, SAVE_END_V1_1010,
-                              STEP9_END_V1_1009, SWAPS_V1_1010, lost_links, without_v1_1000, without_v1_1010,
-                              without_v1_1023, without_v1_1032, without_v1_1035)
+from test_readme_trim import (DROPPED_V1_1010, GROWN_V1_1010, GROWN_V1_1023, GROWN_V1_1032, GROWN_V1_1035,
+                              HOLD_CUT_V1_1010, LINKS_B7B2D24, LOCKS_V1_1010, PIN_CUT_V1_1010, PIN_END_V1_1010,
+                              PIN_V1_1009, PIN_V1_1010, README_SHA256_V1_999, README_SHA256_V1_1009,
+                              README_SHA256_V1_1022, SAVE_CUT_V1_1010, SAVE_END_V1_1010, STEP9_END_V1_1009,
+                              SWAPS_V1_1010, lost_links, without_v1_1000, without_v1_1010, without_v1_1023,
+                              without_v1_1032, without_v1_1035)
 
 ROOT = Path(__file__).resolve().parents[1]
 README = ROOT / "README.md"
@@ -151,7 +152,8 @@ def test_only_the_stated_words_changed():
     for words in (LOCKS_V1_1010, PIN_V1_1010, HOLD_CUT_V1_1010, SAVE_CUT_V1_1010):
         assert words.isascii() and not any(d in words for d in NO_DASH)
     # on README.md (row T149, review iter-965 nit 3): v1.1010's README, v1.1022's bytes, and v1.1009's differ in
-    # four lines, each by one swap, every swap once, so v1.1010 changed no other word
+    # four lines, each swap biting once on a line of its own; with the two sha256 pins, v1.1010 changed no other
+    # word (review iter-1005 nit 1)
     text = _read(README)
     now, then = without_v1_1023(text), without_v1_1010(text)
     assert hashlib.sha256(now.encode("utf-8")).hexdigest() == README_SHA256_V1_1022
