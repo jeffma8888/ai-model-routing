@@ -132,8 +132,11 @@ def test_a_pair_s_name_is_an_unknown_option_with_nothing_written(name, command, 
     monkeypatch.chdir(tmp_path)
     given = [name, "v.txt"] if form == "space" else [f"{name}=v.txt"]
     code, out, err = run([command, *fill(commands()[command]), *given])
-    assert (code, out, err.splitlines()[-1]) == (2, "", "error: unrecognized arguments: " + " ".join(given))
-    assert err.startswith(TOP_USAGE)
+    # from v1.1036 (row ARGS3) the command's usage line and a clause naming the option the name starts; to v1.1035
+    # the top usage line and the bare unrecognized line
+    assert (code, out, err.splitlines()[-1]) == (2, "", "error: unrecognized arguments: " + " ".join(given)
+                                                 + f"; {name}: did you mean {meant}?")
+    assert err.startswith(f"usage: model-routing {command} [-h]")
     assert list(tmp_path.iterdir()) == []
 
 
@@ -151,7 +154,9 @@ def test_every_prefix_of_every_option_that_is_no_option_of_its_command_is_refuse
                 for given in ([prefix, "v"], [f"{prefix}=v"]):
                     with pytest.raises(cli._BadInput) as caught:
                         parser.parse_args([command, *base, *given])
-                    assert str(caught.value) == "unrecognized arguments: " + " ".join(given), (command, given)
+                    # from v1.1036 (row ARGS3) a clause follows; tests/test_cli_unknown_words_v1_1036.py pins it whole
+                    assert str(caught.value).startswith("unrecognized arguments: " + " ".join(given)
+                                                        + f"; {prefix}: did you mean "), (command, given)
                     seen += 1
     assert seen > 1800
     capsys.readouterr()
@@ -203,8 +208,9 @@ def test_calibrate_given_out_writes_no_outcome_records(given, tmp_path, monkeypa
     monkeypatch.chdir(tmp_path)
     (tmp_path / "r.jsonl").write_bytes(R0)
     code, out, err = run(["calibrate", "--results", "r.jsonl", "--stats", "s.json", *given])
-    assert (code, out, err.splitlines()[-1]) == (2, "", "error: unrecognized arguments: " + " ".join(given))
-    assert err.startswith(TOP_USAGE)
+    assert (code, out, err.splitlines()[-1]) == (2, "", "error: unrecognized arguments: " + " ".join(given)
+                                                 + "; --out: did you mean --outcomes?")   # the clause from v1.1036
+    assert err.startswith("usage: model-routing calibrate [-h]")   # TOP_USAGE to v1.1035 (row ARGS3)
     assert sorted(p.name for p in tmp_path.iterdir()) == ["r.jsonl"]   # no report.txt, stats or lock file
     assert (tmp_path / "r.jsonl").read_bytes() == R0
 
@@ -218,8 +224,9 @@ def test_calibrate_given_out_writes_no_outcome_records(given, tmp_path, monkeypa
      "error: the following arguments are required: --results, --stats"),
     (["report", "--lo", "calls.jsonl", "--js"], "usage: model-routing report ",
      "error: the following arguments are required: --log"),
-    (["calibrate", "--res", "r0.jsonl", "--results", "r1.jsonl", "--stats", "s.json"], TOP_USAGE,
-     "error: unrecognized arguments: --res r0.jsonl"),
+    # from v1.1036 (row ARGS3) the command's usage line and the clause; TOP_USAGE and the bare line to v1.1035
+    (["calibrate", "--res", "r0.jsonl", "--results", "r1.jsonl", "--stats", "s.json"], "usage: model-routing calibrate ",
+     "error: unrecognized arguments: --res r0.jsonl; --res: did you mean --results?"),
 ], ids=["required-prefix", "given-twice-first", "help-prefix", "report-prefixes", "prefix-and-full-name"])
 def test_the_error_a_command_s_parser_meets_comes_first(args, usage, line, tmp_path, monkeypatch):
     monkeypatch.chdir(tmp_path)
@@ -300,12 +307,13 @@ LINE = '- v1.1028 (2026-12-18): spec, code and tests (10, row ARGS2, SCOUT iter 
 CLAUSE = 'v1.1028, spec, code and tests: a `model-routing` long option is taken only by its full name and any other `--` word is refused as an unknown option, exit 2, where v1.1027 took a prefix with no word, so `--out FILE` on `calibrate` appended outcome records to FILE (row ARGS2)'
 
 
-def test_the_spec_items_follow_v1_1030_s_and_end_section_10():
-    # named test_the_spec_items_follow_v1_1022_s_and_end_section_10 until v1.1030 (row OUT5), whose items precede them
+def test_the_spec_items_follow_v1_1030_s_and_precede_v1_1036_s():
+    # named test_the_spec_items_follow_v1_1022_s_and_end_section_10 until v1.1030 (row OUT5), whose items precede them,
+    # and test_the_spec_items_follow_v1_1030_s_and_end_section_10 until v1.1036 (row ARGS3), whose items follow them
     lines = DESIGN.read_text(encoding="utf-8").split("\n")
     [at] = [i for i, x in enumerate(lines) if x.startswith("  - v1.1030 code and tests: `_cmd_promote` ")]
     assert lines[at + 1:at + 1 + len(ITEMS)] == ITEMS
-    assert lines[at + 1 + len(ITEMS):at + 3 + len(ITEMS)] == ["", "## 11. Demo (`demo.py`)"]
+    assert lines[at + 1 + len(ITEMS)].startswith("- v1.1036 an unknown word names its command ")
     for item in ITEMS:
         assert lines.count(item) == 1 and item.isascii() and not any(d in item for d in NO_DASH)
         assert len(item.encode("utf-8")) <= 6000
@@ -317,16 +325,16 @@ def test_the_changelog_holds_v1_1028_and_its_clause_has_left_the_status_line():
     # test_the_changelog_holds_v1_1028_and_its_clause_comes_second_in_the_status_line until v1.1033 (row DOC113),
     # whose clause pushed v1.1028's off
     changelog = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")
-    assert changelog[-8] == LINE
-    assert changelog[-9].startswith("- v1.1027 (2026-12-18): ")
-    assert changelog[-7].startswith("- v1.1029 (2026-12-18): ")  # from v1.1029 (row CAL10e)
+    assert changelog[-9] == LINE
+    assert changelog[-10].startswith("- v1.1027 (2026-12-18): ")
+    assert changelog[-8].startswith("- v1.1029 (2026-12-18): ")  # from v1.1029 (row CAL10e)
     assert sum(x.startswith("- v1.1028 ") for x in changelog) == 1
     assert LINE.isascii() and not any(d in LINE for d in NO_DASH) and len(LINE.encode("utf-8")) <= 600
     status = DESIGN.read_text(encoding="utf-8").split("\n")[2]
-    assert status.startswith("Status: v1.1035, 2026-12-18 (v1.1035, ")  # the newest version leads (each version moves this pin)
+    assert status.startswith("Status: v1.1036, 2026-12-18 (v1.1036, ")  # the newest version leads (each version moves this pin)
     assert CLAUSE not in status and "; v1.1028, " not in status and "(row ARGS2)" not in status  # from v1.1033 (row DOC113)
     assert "; v1.1023, " not in status and "(row OUT4b)" not in status  # v1.1028's clause pushed v1.1023's off
-    assert status.endswith(" (row STATS2)" + END)  # from v1.1035 (row DOC116)
+    assert status.endswith(" (row DOC114)" + END)  # from v1.1036 (row ARGS3)
     assert "; v1.1030, " not in status and "(row OUT5)" not in status  # from v1.1035 (row DOC116)
     assert "; v1.1029, " not in status and "(row CAL10e)" not in status  # from v1.1034 (row DOC115)
     assert "; v1.1027, " not in status and "(row CAL10a)" not in status  # from v1.1032 (row DOC114)

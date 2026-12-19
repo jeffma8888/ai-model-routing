@@ -127,7 +127,9 @@ def test_the_command_takes_exactly_its_options():
 def test_select_s_other_options_are_unrecognized(files, flag, value):
     code, out, err = pair(files, "t", ROOTS, LEAVES, flag, value)
     assert (code, out) == (2, "")
-    assert err.startswith("usage: model-routing [-h]\n")   # argparse's top-level usage, as for any command
+    # the command's usage line from v1.1036 (row ARGS3), argparse's top-level usage to v1.1035; no option of
+    # select-pair starts with or is close to these names, so no clause
+    assert err.startswith("usage: model-routing select-pair [-h]")
     assert err.endswith(f"error: unrecognized arguments: {flag} {value}\n")
 
 

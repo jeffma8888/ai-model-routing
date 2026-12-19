@@ -225,8 +225,9 @@ def test_a_single_value_option_given_twice_is_refused_naming_both_values(command
      "error: argument --stats: given twice: 's.json', then 's.json'"),
     # from v1.1028 (row ARGS2) an abbreviation is an unknown option; to v1.1027 this case named --results'
     # given-twice line
+    # and from v1.1036 (row ARGS3) the line adds the clause naming --results
     ("calibrate", ["--res", "r0.jsonl", "--results", "r1.jsonl", "--stats", "s.json"],
-     "error: unrecognized arguments: --res r0.jsonl"),
+     "error: unrecognized arguments: --res r0.jsonl; --res: did you mean --results?"),
     ("calibrate", ["--results=r0.jsonl", "--results", "r1.jsonl", "--stats", "s.json"],
      "error: argument --results: given twice: 'r0.jsonl', then 'r1.jsonl'"),
     ("calibrate", ["--results", "a", "--results", "b", "--results", "c", "--stats", "s.json"],
@@ -328,14 +329,14 @@ def test_the_changelog_holds_v1_1020_and_its_clause_has_left_the_status_line():
     # test_the_changelog_holds_v1_1020_and_its_clause_ends_the_status_line until v1.1025 (row CAL10c), whose
     # clause pushed v1.1020's off
     changelog = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")
-    assert changelog[-16] == LINE and len(LINE.encode("utf-8")) <= 600 and LINE.isascii()
-    assert changelog[-15].startswith("- v1.1021 (2026-12-18): ")
-    assert changelog[-17].startswith("- v1.1019 (2026-12-17): ")
+    assert changelog[-17] == LINE and len(LINE.encode("utf-8")) <= 600 and LINE.isascii()
+    assert changelog[-16].startswith("- v1.1021 (2026-12-18): ")
+    assert changelog[-18].startswith("- v1.1019 (2026-12-17): ")
     assert not any(d in LINE for d in NO_DASH)
     status = DESIGN.read_text(encoding="utf-8").split("\n")[2]
-    assert status.startswith("Status: v1.1035, 2026-12-18 (v1.1035, ")  # the newest version leads (each version moves this pin)
+    assert status.startswith("Status: v1.1036, 2026-12-18 (v1.1036, ")  # the newest version leads (each version moves this pin)
     assert CLAUSE not in status and "; v1.1020, " not in status and "(row ARGS1)" not in status  # from v1.1025
-    assert status.count("; v1.") == 4 and status.endswith("(row STATS2)" + END)  # from v1.1035 (row DOC116)
+    assert status.count("; v1.") == 4 and status.endswith("(row DOC114)" + END)  # from v1.1036 (row ARGS3)
     assert "; v1.1030, " not in status and "(row OUT5)" not in status  # from v1.1035 (row DOC116)
     assert "; v1.1029, " not in status and "(row CAL10e)" not in status  # from v1.1034 (row DOC115)
     assert "; v1.1028, " not in status and "(row ARGS2)" not in status  # from v1.1033 (row DOC113)

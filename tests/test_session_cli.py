@@ -116,7 +116,8 @@ def test_select_alone_takes_the_two_options():
 def test_select_pair_and_delegate_refuse_them(capsys, command, extra):
     code, out, err = run(capsys, command + extra)
     assert (code, out) == (2, "")
-    assert err.startswith("usage: model-routing [-h]\n")   # argparse's top-level usage, as for any command
+    # the command's usage line from v1.1036 (row ARGS3), argparse's top-level usage to v1.1035
+    assert err.startswith(f"usage: model-routing {command[0]} [-h]")
     assert err.endswith(f"error: unrecognized arguments: {' '.join(extra)}\n")
 
 

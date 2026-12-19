@@ -133,7 +133,7 @@ def test_the_help_states_what_a_combination_is_screened_against():
 def test_select_s_other_options_are_unrecognized(files, flag, value):
     code, out, err = pick(files, "review", flag, value)
     assert (code, out) == (2, "")
-    assert err.startswith("usage: model-routing [-h]\n")
+    assert err.startswith("usage: model-routing select-workflow [-h]")   # the top usage to v1.1035 (row ARGS3)
     assert err.endswith(f"error: unrecognized arguments: {flag} {value}\n")
 
 
