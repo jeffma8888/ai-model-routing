@@ -146,15 +146,20 @@ def test_v1_869_s_room_sentence_is_restated_in_place():
     assert NEW_ROOM.count(figures) == 1
 
 
-def test_the_changelog_ends_with_v1_1041_and_the_status_line_leads_with_it():
+def test_the_changelog_holds_v1_1041_and_its_clause_comes_second_in_the_status_line():
+    # named test_the_changelog_ends_with_v1_1041_and_the_status_line_leads_with_it until v1.1042 (row ARGS3a),
+    # whose line follows it and whose clause leads
     changelog = _read(CHANGELOG).rstrip("\n").split("\n")
-    assert changelog[-1] == LINE
-    assert changelog[-2].startswith("- v1.1040 (2026-12-19): ")
+    assert changelog[-2] == LINE
+    assert changelog[-3].startswith("- v1.1040 (2026-12-19): ")
+    assert changelog[-1].startswith("- v1.1042 (2026-12-19): ")  # from v1.1042 (row ARGS3a)
     assert sum(x.startswith("- v1.1041 ") for x in changelog) == 1
     assert LINE.isascii() and not any(d in LINE for d in NO_DASH) and len(LINE.encode("utf-8")) <= 600
     assert " bytes" not in LINE  # a CHANGELOG line holds no byte count (15 v1.361)
     status = _read(DESIGN).split("\n")[2]
-    assert status.startswith("Status: v1.1041, 2026-12-19 (" + CLAUSE + "; v1.1040, docs and tests: ")
-    assert status.endswith(" (row OPP3)" + END)
+    assert status.startswith("Status: v1.1042, 2026-12-19 (v1.1042, ")  # the newest version leads (each version moves this pin)
+    assert status.count("(row ARGS3a); " + CLAUSE + "; v1.1040, docs and tests: ") == 1  # from v1.1042 (row ARGS3a)
+    assert status.endswith(" (row CAL6d)" + END)  # from v1.1042 (row ARGS3a)
     assert "; v1.1036, " not in status and "(row ARGS3)" not in status
+    assert "; v1.1037, " not in status and "(row OPP3)" not in status  # from v1.1042 (row ARGS3a)
     assert status.count("; v1.") == 4 and status.isascii() and len(status.encode("utf-8")) <= 6000

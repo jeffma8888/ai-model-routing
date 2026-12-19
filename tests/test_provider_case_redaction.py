@@ -307,17 +307,17 @@ def test_the_changelog_holds_v1_881_before_v1_882_and_its_clause_left_the_status
     # named test_the_changelog_ends_with_v1_881_and_the_status_line_leads_with_it until v1.882 (row T128), whose
     # line ends the file and whose clause leads
     changelog = (ROOT / "CHANGELOG.md").read_text(encoding="utf-8").rstrip("\n").split("\n")
-    assert changelog[-161].startswith("- v1.881 (2026-12-09): spec, code and tests (6, row REDACT2, review iter-794 "
+    assert changelog[-162].startswith("- v1.881 (2026-12-09): spec, code and tests (6, row REDACT2, review iter-794 "
                                     "nit 3). `OpenAICompatibleProvider.complete` redacts each value v1.1 redacts")
-    assert "a fix of v1.1's contract" in changelog[-161] and "keeps v1.880's bytes" in changelog[-161]
-    assert changelog[-162].startswith("- v1.880 (2026-12-09): ")
-    assert changelog[-160].startswith("- v1.882 (2026-12-09): ")
-    assert changelog[-159].startswith("- v1.883 (2026-12-09): ")
-    assert changelog[-158].startswith("- v1.884 (2026-12-09): ")  # from v1.887 (row T130)
-    assert len(changelog[-161].encode("utf-8")) <= 600 and changelog[-161].isascii()
+    assert "a fix of v1.1's contract" in changelog[-162] and "keeps v1.880's bytes" in changelog[-162]
+    assert changelog[-163].startswith("- v1.880 (2026-12-09): ")
+    assert changelog[-161].startswith("- v1.882 (2026-12-09): ")
+    assert changelog[-160].startswith("- v1.883 (2026-12-09): ")
+    assert changelog[-159].startswith("- v1.884 (2026-12-09): ")  # from v1.887 (row T130)
+    assert len(changelog[-162].encode("utf-8")) <= 600 and changelog[-162].isascii()
     status = (ROOT / "DESIGN.md").read_text(encoding="utf-8").split("\n")[2]
-    assert status.startswith("Status: v1.1041, 2026-12-19 (v1.1041, ")  # the newest version leads (each version moves this pin)
+    assert status.startswith("Status: v1.1042, 2026-12-19 (v1.1042, ")  # the newest version leads (each version moves this pin)
     assert "; v1.881, " not in status and "(row REDACT2)" not in status  # from v1.886 (row DOC78)
     assert "; v1.880, " not in status and "(row REDACT1)" not in status  # from v1.885 (row DOC77)
-    assert status.endswith("ended with the table (row OPP3); earlier versions are in CHANGELOG.md)")
+    assert status.endswith("pins `_drop_lock`'s inode comparison (row CAL6d); earlier versions are in CHANGELOG.md)")
     assert status.count("; v1.") == 4 and "(row DEADLINE1b2)" not in status and status.isascii()
