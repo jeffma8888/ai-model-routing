@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import argparse
+import difflib
 import hashlib
 import io
 import json
@@ -79,9 +80,44 @@ class _Parser(argparse.ArgumentParser):
         self.register("action", None, _StoreOnce)
         self.register("action", "store", _StoreOnce)
 
+    def parse_known_args(self, args=None, namespace=None):
+        # DESIGN 10 v1.1036 (row ARGS3): the parser that read a word no option or positional took refuses it, with its
+        # own usage line, so a word after a command name names that command; argparse calls a command's parser by
+        # parse_known_args on every Python version CI runs
+        namespace, words = super().parse_known_args(args, namespace)
+        if words:
+            self.error(_unknown_words(self, words))
+        return namespace, words
+
     def error(self, message: str):
         self.print_usage(sys.stderr)
         raise _BadInput(message)
+
+
+def _either(names: List[str]) -> str:
+    """``A``, ``A or B``, ``A, B or C``."""
+    return names[0] if len(names) == 1 else ", ".join(names[:-1]) + " or " + names[-1]
+
+
+def _unknown_words(parser: argparse.ArgumentParser, words: List[str]) -> str:
+    """The error line of ``words`` no option or positional of ``parser`` took (DESIGN 10 v1.1036, row ARGS3).
+
+    ``unrecognized arguments: WORDS`` as argparse words it, then, for each distinct NAME among the words, in order,
+    that starts with ``--`` and one more character at least, taken up to its first ``=``, and is no option of
+    ``parser``: ``; NAME: did you mean OPTIONS?``, OPTIONS the parser's long options that start with NAME, in sorted
+    order, or when none does the one ``difflib.get_close_matches`` finds at cut-off 0.8; no clause when neither
+    gives one."""
+    options = sorted(s for a in parser._actions for s in a.option_strings if s.startswith("--"))
+    clauses, seen = [f"unrecognized arguments: {' '.join(words)}"], set()
+    for word in words:
+        name = word.split("=", 1)[0]
+        if not name.startswith("--") or len(name) < 3 or name in options or name in seen:
+            continue
+        seen.add(name)
+        meant = [o for o in options if o.startswith(name)] or difflib.get_close_matches(name, options, n=1, cutoff=0.8)
+        if meant:
+            clauses.append(f"{name}: did you mean {_either(meant)}?")
+    return "; ".join(clauses)
 
 
 def _lock_age(text: str) -> int:
