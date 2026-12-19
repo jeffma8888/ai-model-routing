@@ -95,19 +95,30 @@ class _Parser(argparse.ArgumentParser):
 
 
 def _command_words(parser: argparse.ArgumentParser, argv: Optional[List[str]]) -> List[str]:
-    """The words ``main`` hands to ``parse_args`` (DESIGN 10 v1.1043, row ARGS4): ``argv``, or ``sys.argv[1:]`` when
-    it is None, as argparse reads it, less a first word ``--``, so the word after that ``--`` is read as the command
-    name whatever it starts with; when that word is no command name, the top parser's ``error`` with
-    ``_invalid_command``'s line. ``argv`` itself is not changed. To v1.1042 argparse read that ``--``, and its reading
-    turned on the Python release."""
+    """The words ``main`` hands to ``parse_args`` (DESIGN 10 v1.1043, row ARGS4, and v1.1044, row ARGS4a): ``argv``,
+    or ``sys.argv[1:]`` when it is None, as argparse reads it, less the first ``--`` before the command name, the
+    first word that does not start with ``-`` or is ``--``, so the word after that ``--`` is read as the command name
+    whatever it starts with. When that word is no command name, the top parser first reads the words before the
+    ``--`` by argparse's own ``parse_known_args``, the command not required for that read, as it reads them on any
+    line (``-h`` prints the help, ``--help=x`` and a word read as an operand are refused), and then calls ``error``
+    with ``_invalid_command``'s line. ``argv`` itself is not changed. To v1.1042 argparse read a first ``--``, and to
+    v1.1043 one after other words, and its reading turned on the Python release."""
     words = list(sys.argv[1:] if argv is None else argv)
-    if words[:1] != ["--"]:
+    at = 0
+    while at < len(words) and words[at] != "--" and words[at].startswith("-"):
+        at += 1
+    if words[at:at + 1] != ["--"]:
         return words
-    words = words[1:]
+    before, after = words[:at], words[at + 1:]
     [sub] = [a for a in parser._actions if isinstance(a, argparse._SubParsersAction)]
-    if words and words[0] not in sub.choices:
-        parser.error(_invalid_command(words[0], list(sub.choices)))
-    return words
+    if after and after[0] not in sub.choices:
+        sub.required = False
+        try:
+            argparse.ArgumentParser.parse_known_args(parser, before)
+        finally:
+            sub.required = True
+        parser.error(_invalid_command(after[0], list(sub.choices)))
+    return before + after
 
 
 def _invalid_command(word: str, names: List[str]) -> str:
@@ -2482,7 +2493,7 @@ def main(argv: Optional[List[str]] = None, *, today: Optional[date] = None) -> i
         raise TypeError(f"today must be a datetime.date, got {type(today).__name__}")
     parser = _build_parser()
     try:
-        args = parser.parse_args(_command_words(parser, argv))  # DESIGN 10 v1.1043 (row ARGS4)
+        args = parser.parse_args(_command_words(parser, argv))  # DESIGN 10 v1.1043 and v1.1044 (rows ARGS4, ARGS4a)
         args.today = today
         return _COMMANDS[args.command](args)
     except _BadInput as exc:
