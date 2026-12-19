@@ -1671,9 +1671,10 @@ def without_v1_1032(text):
 
 
 # v1.1035 (row DOC116, review iter-998 should-fix 1): the sentence on `report --opportunities` ranks the tasks by the
-# daily saving, before build cost, a short form of the caveat v1.1010 cut, and the record-format paragraph frees 9
-# bytes for it (SWAPS_V1_1035, GROWN_V1_1035; tests/test_readme_savings_caveat_v1_1035.py); without_v1_1032 reads
-# through without_v1_1035, which puts v1.1034's bytes back (README_SHA256_V1_1034)
+# daily saving, before build cost, restoring in a short form the caveat v1.1010 cut (as CHANGELOG.md's v1.1035 line
+# words it, row DOC118), and the record-format paragraph frees 9 bytes for it (SWAPS_V1_1035, GROWN_V1_1035;
+# tests/test_readme_savings_caveat_v1_1035.py); without_v1_1032 reads through without_v1_1035, which puts
+# v1.1034's bytes back (README_SHA256_V1_1034)
 SAVE_V1_1034 = "by what each would save a day if a route at that cost served all its calls and cleared the bar"
 SAVE_V1_1035 = "by the daily saving, before build cost, of a route at that cost serving all its calls and clearing the bar"
 FORMAT_V1_1034 = "every key an attempt record or a budget record may hold"
