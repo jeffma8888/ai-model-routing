@@ -94,6 +94,29 @@ class _Parser(argparse.ArgumentParser):
         raise _BadInput(message)
 
 
+def _command_words(parser: argparse.ArgumentParser, argv: Optional[List[str]]) -> List[str]:
+    """The words ``main`` hands to ``parse_args`` (DESIGN 10 v1.1043, row ARGS4): ``argv``, or ``sys.argv[1:]`` when
+    it is None, as argparse reads it, less a first word ``--``, so the word after that ``--`` is read as the command
+    name whatever it starts with; when that word is no command name, the top parser's ``error`` with
+    ``_invalid_command``'s line. ``argv`` itself is not changed. To v1.1042 argparse read that ``--``, and its reading
+    turned on the Python release."""
+    words = list(sys.argv[1:] if argv is None else argv)
+    if words[:1] != ["--"]:
+        return words
+    words = words[1:]
+    [sub] = [a for a in parser._actions if isinstance(a, argparse._SubParsersAction)]
+    if words and words[0] not in sub.choices:
+        parser.error(_invalid_command(words[0], list(sub.choices)))
+    return words
+
+
+def _invalid_command(word: str, names: List[str]) -> str:
+    """``argument command: invalid choice: WORD (choose from 'A', 'B', ...)``, ``WORD`` and each name as ``repr``
+    writes it, the line argparse 3.10 to 3.13 give a word that is no command name (DESIGN 10 v1.1043), so it is the
+    same on 3.14, whose argparse writes the names without quotes."""
+    return f"argument command: invalid choice: {word!r} (choose from {', '.join(repr(n) for n in names)})"
+
+
 def _either(names: List[str]) -> str:
     """``A``, ``A or B``, ``A, B or C``."""
     return names[0] if len(names) == 1 else ", ".join(names[:-1]) + " or " + names[-1]
@@ -2459,7 +2482,7 @@ def main(argv: Optional[List[str]] = None, *, today: Optional[date] = None) -> i
         raise TypeError(f"today must be a datetime.date, got {type(today).__name__}")
     parser = _build_parser()
     try:
-        args = parser.parse_args(argv)
+        args = parser.parse_args(_command_words(parser, argv))  # DESIGN 10 v1.1043 (row ARGS4)
         args.today = today
         return _COMMANDS[args.command](args)
     except _BadInput as exc:
