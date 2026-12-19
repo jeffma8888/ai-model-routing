@@ -157,22 +157,24 @@ def test_v1_1034_s_item_stays_and_v1_1035_names_its_words_as_earlier():
 
 # --- CHANGELOG and the Status line --------------------------------------------------------------------------------
 
-def test_the_changelog_holds_v1_1035_and_its_clause_comes_second_in_the_status_line():
+def test_the_changelog_holds_v1_1035_and_its_clause_has_left_the_status_line():
     # named test_the_changelog_ends_with_v1_1035_and_the_status_line_leads_with_it until v1.1036 (row ARGS3),
-    # whose line follows it and whose clause leads
+    # whose line follows it and whose clause leads, and
+    # test_the_changelog_holds_v1_1035_and_its_clause_comes_second_in_the_status_line until v1.1040 (row STATS1d),
+    # whose clause pushed v1.1035's off
     changelog = _read(CHANGELOG).rstrip("\n").split("\n")
-    assert changelog[-5] == LINE
-    assert changelog[-6].startswith("- v1.1034 (2026-12-18): ")
-    assert changelog[-4].startswith("- v1.1036 (2026-12-18): ")  # from v1.1036 (row ARGS3)
+    assert changelog[-6] == LINE
+    assert changelog[-7].startswith("- v1.1034 (2026-12-18): ")
+    assert changelog[-5].startswith("- v1.1036 (2026-12-18): ")  # from v1.1036 (row ARGS3)
     assert sum(x.startswith("- v1.1035 ") for x in changelog) == 1
     assert LINE.isascii() and not any(d in LINE for d in NO_DASH) and len(LINE.encode("utf-8")) <= 600
     # review iter-999 nit 1: the short form is the caveat the line restores, not `before build cost`'s appositive
     assert LINE.count("before build cost, restoring in a short form the caveat v1.1010 cut;") == 1
     status = _read(DESIGN).split("\n")[2]
-    assert status.startswith("Status: v1.1039, 2026-12-19 (v1.1039, ")  # the newest version leads (each version moves this pin)
-    assert status.count("(row ARGS3); " + CLAUSE + END) == 1  # from v1.1039 (row T148), the line's last
+    assert status.startswith("Status: v1.1040, 2026-12-19 (v1.1040, ")  # the newest version leads (each version moves this pin)
+    assert CLAUSE not in status and "; v1.1035, " not in status and "(row DOC116)" not in status  # from v1.1040 (row STATS1d)
     assert "; v1.1031, " not in status and "(row STATS2)" not in status  # from v1.1036 (row ARGS3)
-    assert status.endswith(" (row DOC116)" + END)  # from v1.1039 (row T148)
+    assert status.endswith(" (row ARGS3)" + END)  # from v1.1040 (row STATS1d)
     assert "; v1.1030, " not in status and "(row OUT5)" not in status  # from v1.1035 (row DOC116)
     assert status.count("; v1.") == 4 and status.isascii() and len(status.encode("utf-8")) <= 6000
-    assert re.fullmatch(r"Status: v1\.1039, 2026-12-19 \(.*\)", status)  # from v1.1039 (row T148)
+    assert re.fullmatch(r"Status: v1\.1040, 2026-12-19 \(.*\)", status)  # from v1.1040 (row STATS1d)

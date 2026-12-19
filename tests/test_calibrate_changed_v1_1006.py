@@ -337,15 +337,17 @@ LINE = "- v1.1006 (2026-12-17): spec, code and tests (4.3, 10, row CAL8). A stat
 CLAUSE = 'v1.1006, spec, code and tests: a stats file records a key per item row `calibrate` merged, and `calibrate` refuses a results file holding a recorded row, exit 2, where v1.1005 merged a file with one label changed in place whole again (row CAL8)'
 
 
-def test_design_4_3_holds_v1_1006_after_v1_1033():
+def test_design_4_3_holds_v1_1006_after_v1_1040():
     # named test_design_4_3_holds_v1_1006_after_v1_1004_and_ends_the_section until v1.1011 (row CAL8a),
     # whose items end the section, test_design_4_3_holds_v1_1006_after_v1_1004 until v1.1031 (row STATS2),
     # whose items come between v1.1004's and these, and test_design_4_3_holds_v1_1006_after_v1_1031 until
-    # v1.1033 (row DOC113), whose items come between v1.1031's and these
+    # v1.1033 (row DOC113), whose items come between v1.1031's and these, and
+    # test_design_4_3_holds_v1_1006_after_v1_1033 until v1.1040 (row STATS1d), whose items come between
+    # v1.1033's and these
     text = DESIGN.read_text(encoding="utf-8")
     lines = text[text.index("### 4.3 "):text.index("### 4.4 ")].split("\n")
     [at] = [i for i, x in enumerate(lines)
-            if x.startswith("  - v1.1033 tests (tests/test_stats_save_words_v1_1033.py): ")]  # v1.1033 (row DOC113)
+            if x.startswith("  - v1.1040 tests (tests/test_stats_save_where_v1_1040.py): ")]  # v1.1040 (row STATS1d)
     assert lines[at + 1:at + 1 + len(ITEMS_43)] == ITEMS_43
     assert lines[at + 1 + len(ITEMS_43)].startswith("- v1.1011 items that are no string (row CAL8a, ")  # from v1.1011
     for x in ITEMS_43:
@@ -379,15 +381,15 @@ def test_the_changelog_holds_v1_1006_and_its_clause_has_left_the_status_line():
     # test_the_changelog_holds_v1_1006_and_its_clause_ends_the_status_line until v1.1011 (row CAL8a), whose
     # clause pushed v1.1006's off
     changelog = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")
-    assert changelog[-34] == LINE
-    assert changelog[-35].startswith("- v1.1005 (2026-12-17): ")
+    assert changelog[-35] == LINE
+    assert changelog[-36].startswith("- v1.1005 (2026-12-17): ")
     assert sum(x.startswith("- v1.1006 ") for x in changelog) == 1
     assert LINE.isascii() and not any(d in LINE for d in NO_DASH) and len(LINE.encode("utf-8")) <= 600
     status = DESIGN.read_text(encoding="utf-8").split("\n")[2]
-    assert status.startswith("Status: v1.1039, 2026-12-19 (v1.1039, ")  # the newest version leads (each version moves this pin)
+    assert status.startswith("Status: v1.1040, 2026-12-19 (v1.1040, ")  # the newest version leads (each version moves this pin)
     assert CLAUSE not in status and "; v1.1006, " not in status and "(row CAL8)" not in status  # from v1.1011 (row CAL8a)
     assert "; v1.1005, " not in status and "(row DOC112)" not in status  # from v1.1010 (row CAL7c)
     assert "; v1.1002, " not in status and "(row CAL6a)" not in status  # from v1.1007 (row CAL6e)
     assert "; v1.1001, " not in status and "(row CAL6)" not in status  # v1.1006's clause pushed v1.1001's off
-    assert status.endswith(" (row DOC116); earlier versions are in CHANGELOG.md)")
+    assert status.endswith(" (row ARGS3); earlier versions are in CHANGELOG.md)")
     assert status.count("; v1.") == 4 and status.isascii() and len(status.encode("utf-8")) <= 6000
