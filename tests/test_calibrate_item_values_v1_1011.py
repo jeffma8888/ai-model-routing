@@ -4,7 +4,8 @@ stay keyless.
 
 To v1.1010 `_item_key` gave a key only to an `item` that is a non-empty string, so 40 rows of the items 0 to 39,
 merged and then calibrated again with one `correct` value flipped in place, gave 71 of 80 with exit 0. Committed
-ahead of the code (v1.1011 red commit).
+ahead of the code (v1.1011 red commit), but for the third-spelling case of the test of a stats file without the
+list, which came in the code's commit (row T150, review iter-966 nit 2).
 
 This file hashes rows to name them, by `hashlib.sha256`, so the moved-z gate (4.3 v1.715) reruns it with `z` moved;
 it pins no output by a hash of that output and no bound, only counts, keys and messages.
@@ -214,8 +215,13 @@ def test_run_lines_with_items_stay_keyless_so_new_runs_of_the_same_items_count(t
     workflows = tmp_path / "workflows.json"
     workflows.write_text(json.dumps(WORKFLOWS), encoding="utf-8")
     results, later, stats = tmp_path / "r.jsonl", tmp_path / "later.jsonl", tmp_path / "s.json"
-    items = [f"i{n}" for n in range(40)]
+    # from row T150 (review iter-966 nit 3) line 40 runs item i0 again, line 1's bytes, so the first file pins 4.8
+    # v1.743's `an item one combination ran twice twice`, which v1.1011 run lines cites: 40 runs, 36 correct, where
+    # counting each item once would give 35 of 39
+    items = [f"i{n}" for n in range(39)] + ["i0"]
     results.write_text(text(runs(items)), encoding="utf-8")
+    lines = results.read_text(encoding="utf-8").split("\n")
+    assert len(lines) == 41 and lines[39] == lines[0] and lines[40] == ""
     assert calibrate(results, stats, "--workflows", str(workflows))[::2] == (0, "")
     doc = json.loads(stats.read_text(encoding="utf-8"))
     assert "results_items" not in doc and [(r["successes"], r["trials"]) for r in doc["workflow_runs"]] == [(36, 40)]
@@ -247,6 +253,9 @@ def test_a_task_or_model_that_is_an_array_or_object_stops_calibrate_before_any_k
 def test_every_key_v1_1006_gave_is_unchanged_with_and_without_sort_keys():
     _item_key = stats_module._item_key
     plain = {"task": "t", "model": "v/a", "item": "i0", "correct": True}
+    # the plain row's key as a literal, from the bytes `["t", "v/a", "i0", 0]` by `shasum -a 256` (row T150, review
+    # iter-966 should-fix 2), so this pin does not rest on the json.dumps call `key` shares with the code
+    assert _item_key(plain) == "fd3ed989afcacc45"
     for row in (plain, dict(plain, rerun=0), dict(plain, rerun=2), dict(plain, item="caf\u00e9"),
                 dict(plain, slice="s", input_tokens=3, output_tokens=4, latency_ms=5),
                 dict(plain, task=7), dict(plain, model=7), dict(plain, model="7"), dict(plain, model=None),
