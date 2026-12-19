@@ -153,8 +153,9 @@ TEN = ('  - v1.1037 the savings note (row OPP3, review iter-998 should-fix 3, SC
        'form with a target, alone, with `--audits` and with `--stats`, its table at its v1.1036 bytes by '
        'sha256, then the empty line and the note, last; the JSON form with a target, and both forms without '
        "one, at their v1.1036 bytes by sha256; a table with no row; the note's one place in model_routing/; "
-       "and the spec, CHANGELOG and Status lines. tests/test_opportunities_route.py's `body` reads the "
-       "table's lines alone from v1.1037.")
+       "and the spec, CHANGELOG and Status lines. From v1.1037 tests/test_opportunities_route.py's `body` "
+       "reads the table's lines alone, and tests/test_report_delegation.py's v1.688 digest of the run with "
+       'a target is of its output less the empty line and the note.')
 FIVE = ("- v1.1037 the savings note in the output (row OPP3; 5.2 v1.1034 and v1.1035, 10 v1.1037): v1.1034's "
         "item says `the command's text and JSON output carry no such note`, and v1.1035's that `the "
         "command's output` is unchanged; both hold to v1.1036. From v1.1037 the text form of `report "

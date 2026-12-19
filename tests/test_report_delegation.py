@@ -216,6 +216,11 @@ def test_without_the_flag_each_report_keeps_its_v1_688_bytes(tmp_path, extra, di
     log = write_log(tmp_path, LOG + [mode(1, "delegate", "inline", 5000, "summarize"),
                                      mode(2, "inline", "inline", 300, "extract")])
     code, out, err = run(["report", "--log", log] + extra)
+    if "--target-cost-per-call" in extra:   # from v1.1037 (row OPP3) the table is followed by the savings note
+        note = ("\nsaving_per_day_usd is before build cost: nothing is set against what training, hosting or "
+                "building a route at the target costs\n")
+        assert out.endswith("\n" + note)
+        out = out[:-len(note)]
     assert code == 0 and hashlib.sha256(f"{code}\n{out}\n{err}".encode()).hexdigest() == digest
 
 

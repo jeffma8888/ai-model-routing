@@ -1785,9 +1785,16 @@ def _report_delegation(args) -> int:
     return EXIT_OK
 
 
+# DESIGN 10 v1.1037 (row OPP3): the line after a savings table with a row, so the output says what the
+# saving leaves out; the JSON form carries no such line
+_SAVING_NOTE = ("saving_per_day_usd is before build cost: nothing is set against what training, hosting or "
+                "building a route at the target costs")
+
+
 def _report_opportunities(args) -> int:
     """DESIGN 10 v1.645: ``opportunities``' rows, one per task, as a table or ``--json``; from
-    v1.646 with ``--stats`` the route columns, read through a ``Router``, and its price warnings."""
+    v1.646 with ``--stats`` the route columns, read through a ``Router``, and its price warnings; from
+    v1.1037 with a target, after a table with a row, an empty line and the savings note."""
     router = None
     if args.stats is not None:   # v1.646: registry, tasks, stats, in that order, before the logs
         registry = Registry.load(DATA_DIR / "models.json" if args.registry is None else args.registry)
@@ -1816,6 +1823,9 @@ def _report_opportunities(args) -> int:
                 return "n/a" if value is None else value
             return "n/a" if value is None else f"{value:.{places.get(key, 6)}f}"
         print(_table(keys, [[cell(key, r[key]) for key in keys] for r in rows]))
+        if target is not None and rows:   # v1.1037: a table with no row gives no saving to read
+            print()
+            print(_SAVING_NOTE)
     if router is not None:   # v1.646: as select warns, on the models its rules leave eligible
         # select runs again here on purpose: the rows keep no candidates (review iter-501 nit 3)
         used = set()
