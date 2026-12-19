@@ -47,8 +47,9 @@ ITEM = (
 )
 LINE = (
     "- v1.1035 (2026-12-18): docs and tests (5.2, row DOC116, review iter-998 should-fix 1). README's sentence on "
-    "`report --opportunities` ranks the tasks by the daily saving, before build cost, a short form of the caveat "
-    "v1.1010 cut; for room the record-format paragraph says `an attempt or budget record` for `an attempt record or "
+    "`report --opportunities` ranks the tasks by the daily saving, before build cost, restoring in a short form the "
+    "caveat v1.1010 cut; for room the record-format paragraph says `an attempt or budget record` for `an attempt "
+    "record or "
     "a budget record`, so the section is 29,998 of its 30,000 bytes. No function, output or README transcript "
     "changes."
 )
@@ -161,6 +162,8 @@ def test_the_changelog_ends_with_v1_1035_and_the_status_line_leads_with_it():
     assert changelog[-2].startswith("- v1.1034 (2026-12-18): ")
     assert sum(x.startswith("- v1.1035 ") for x in changelog) == 1
     assert LINE.isascii() and not any(d in LINE for d in NO_DASH) and len(LINE.encode("utf-8")) <= 600
+    # review iter-999 nit 1: the short form is the caveat the line restores, not `before build cost`'s appositive
+    assert LINE.count("before build cost, restoring in a short form the caveat v1.1010 cut;") == 1
     status = _read(DESIGN).split("\n")[2]
     assert status.startswith("Status: v1.1035, 2026-12-18 (" + CLAUSE + "; v1.1034, docs and tests: ")
     assert status.endswith(" (row STATS2)" + END)  # from v1.1035 (row DOC116)
