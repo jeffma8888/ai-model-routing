@@ -30,7 +30,7 @@ from model_routing import (AllModelsFailed, Executor, Monitor, OpenAICompatibleP
 from model_routing import providers
 from model_routing.executor import Attempt
 from test_readme_production import PRODUCTION, PRODUCTION_CAP, size
-from test_readme_trim import GROWN_V1_898, GROWN_V1_902, GROWN_V1_907, GROWN_V1_909, GROWN_V1_927, GROWN_V1_928, GROWN_V1_953, GROWN_V1_956, GROWN_V1_1010, GROWN_V1_1023, GROWN_V1_1032, ADDED_V1_980, ADDED_V1_919, GROWN_V1_922  # v1.898 (row DOC82)
+from test_readme_trim import GROWN_V1_898, GROWN_V1_902, GROWN_V1_907, GROWN_V1_909, GROWN_V1_927, GROWN_V1_928, GROWN_V1_953, GROWN_V1_956, GROWN_V1_1010, GROWN_V1_1023, GROWN_V1_1032, GROWN_V1_1035, ADDED_V1_980, ADDED_V1_919, GROWN_V1_922  # v1.898 (row DOC82)
 from test_readme_trim import (ADDED_V1_889, ADDED_V1_897, ATTEMPTS_V1_888, README_SHA256_V1_887,
                               README_SHA256_V1_888, REDACTION_V1_889, SWAPS_V1_889, without_v1_888, without_v1_889)
 
@@ -197,7 +197,7 @@ def test_the_values_are_in_the_base_url_and_the_echo_in_the_stated_forms():
 def test_the_production_section_keeps_v1_888s_bytes_and_room():
     text = _readme()
     # from v1.898 (row DOC82), whose swaps take GROWN_V1_898 (-33) off the section
-    assert size(text, PRODUCTION) - GROWN_V1_898 - GROWN_V1_902 - GROWN_V1_907 - GROWN_V1_909 - GROWN_V1_927 - GROWN_V1_928 - GROWN_V1_953 - GROWN_V1_956 - GROWN_V1_1010 - GROWN_V1_1023 - GROWN_V1_1032 == size(without_v1_889(text), PRODUCTION) == SECTION_V1_888
+    assert size(text, PRODUCTION) - GROWN_V1_898 - GROWN_V1_902 - GROWN_V1_907 - GROWN_V1_909 - GROWN_V1_927 - GROWN_V1_928 - GROWN_V1_953 - GROWN_V1_956 - GROWN_V1_1010 - GROWN_V1_1023 - GROWN_V1_1032 - GROWN_V1_1035 == size(without_v1_889(text), PRODUCTION) == SECTION_V1_888
     assert PRODUCTION_CAP - SECTION_V1_888 == ROOM_V1_888
     assert REDACTION_V1_889 not in text.split(f"\n{PRODUCTION}\n", 1)[1]
 
@@ -209,7 +209,7 @@ def test_the_readme_less_v1_889_has_v1_888s_bytes_and_every_transcript_its_own()
     # v1.897 (row DOC81): without_v1_889 reads through without_v1_897, so its paragraph is out too
     # v1.919 (row DOC91): ADDED_V1_919, its `--panel-oracle-k` bullet in the evaluate subsection (tests/test_readme_panel_bound_v1_919.py)
     # v1.922 (row ENSEMBLE4c): GROWN_V1_922, the `--panel-oracle-k` bullet's LLMRouterBench words (tests/test_readme_panel_bound_v1_922.py)
-    assert len(text.encode("utf-8")) == len(without_v1_889(text).encode("utf-8")) + ADDED_V1_889 + ADDED_V1_897 + GROWN_V1_898 + GROWN_V1_902 + GROWN_V1_907 + GROWN_V1_909 + GROWN_V1_927 + GROWN_V1_928 + GROWN_V1_953 + GROWN_V1_956 + GROWN_V1_1010 + GROWN_V1_1023 + GROWN_V1_1032 + ADDED_V1_980 + ADDED_V1_919 + GROWN_V1_922  # from v1.898 (row DOC82)
+    assert len(text.encode("utf-8")) == len(without_v1_889(text).encode("utf-8")) + ADDED_V1_889 + ADDED_V1_897 + GROWN_V1_898 + GROWN_V1_902 + GROWN_V1_907 + GROWN_V1_909 + GROWN_V1_927 + GROWN_V1_928 + GROWN_V1_953 + GROWN_V1_956 + GROWN_V1_1010 + GROWN_V1_1023 + GROWN_V1_1032 + GROWN_V1_1035 + ADDED_V1_980 + ADDED_V1_919 + GROWN_V1_922  # from v1.898 (row DOC82)
     # without_v1_888 reads through without_v1_889, so it still gives v1.887's bytes
     assert hashlib.sha256(without_v1_888(text).encode("utf-8")).hexdigest() == README_SHA256_V1_887
 
@@ -253,7 +253,7 @@ def test_design_6_holds_v1_889_after_v1_883():
     # the rule the bullet states is DESIGN 6's, and its one stated gap is there too
     assert design.count("with `[redacted]` in any letter case, matched as `re.IGNORECASE` matches it") == 1
     assert design.count("Not covered: a value written as the base URL's port with a leading zero") == 1
-    assert design.count("Room, as of v1.1032: ") == 1
+    assert design.count("Room, as of v1.1035: ") == 1
 
 
 def test_the_changelog_holds_v1_889_before_v1_890_and_its_clause_left_the_status_line():
@@ -268,27 +268,27 @@ def test_the_changelog_holds_v1_889_before_v1_890_and_its_clause_left_the_status
     # named test_the_changelog_ends_with_v1_889_and_the_status_line_leads_with_it until v1.890 (row T133), whose
     # line follows it and whose clause leads; from v1.890 this clause says the password and query values (nit 2)
     changelog = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")
-    last = changelog[-146]  # from v1.896 (row DEADLINE5), whose line follows v1.895's
-    assert changelog[-145].startswith("- v1.890 (2026-12-10): ")
-    assert changelog[-144].startswith("- v1.891 (2026-12-10): ")  # from v1.891 (row T134)
-    assert changelog[-143].startswith("- v1.892 (2026-12-10): ")  # from v1.892 (row DEADLINE2)
-    assert changelog[-142].startswith("- v1.893 (2026-12-10): ")  # from v1.893 (row DEADLINE3)
-    assert changelog[-141].startswith("- v1.894 (2026-12-10): ")  # from v1.894 (row DEADLINE4)
-    assert changelog[-140].startswith("- v1.895 (2026-12-10): ")  # from v1.895 (row DOC80)
-    assert changelog[-139].startswith("- v1.896 (2026-12-10): ")  # from v1.896 (row DEADLINE5)
+    last = changelog[-147]  # from v1.896 (row DEADLINE5), whose line follows v1.895's
+    assert changelog[-146].startswith("- v1.890 (2026-12-10): ")
+    assert changelog[-145].startswith("- v1.891 (2026-12-10): ")  # from v1.891 (row T134)
+    assert changelog[-144].startswith("- v1.892 (2026-12-10): ")  # from v1.892 (row DEADLINE2)
+    assert changelog[-143].startswith("- v1.893 (2026-12-10): ")  # from v1.893 (row DEADLINE3)
+    assert changelog[-142].startswith("- v1.894 (2026-12-10): ")  # from v1.894 (row DEADLINE4)
+    assert changelog[-141].startswith("- v1.895 (2026-12-10): ")  # from v1.895 (row DOC80)
+    assert changelog[-140].startswith("- v1.896 (2026-12-10): ")  # from v1.896 (row DEADLINE5)
     assert last.startswith("- v1.889 (2026-12-09): docs and tests (6, row DOC79). README's `## Use it in code` gains "
                            "one bullet on the OpenAI-compatible adapter's redaction: ")
     assert last.count(REDACTION_V1_889[2:].rstrip("\n")) == 1
     assert last.endswith("; no package module, README transcript or evidence file changes.")
     assert "bytes" not in last and last.isascii() and len(last.encode("utf-8")) <= 600
     assert sum(line.startswith("- v1.889 ") for line in changelog) == 1
-    assert changelog[-147].startswith("- v1.888 (2026-12-09): ")
+    assert changelog[-148].startswith("- v1.888 (2026-12-09): ")
     status = _design().split("\n")[2]
     # from v1.896 (row DEADLINE5), whose clause leads the line and pushed v1.891's off, so v1.892's ends it; this
     # one left the line at v1.894 (row DEADLINE4)
-    assert status.startswith("Status: v1.1034, 2026-12-18 (v1.1034, ")
+    assert status.startswith("Status: v1.1035, 2026-12-18 (v1.1035, ")
     assert "; v1.889, " not in status and "(row DOC79)" not in status
     # the base URL's credentials until v1.890: its user name is not redacted as a value (review iter-805 nit 2)
     assert "credentials" not in status
     assert status.count("; v1.") == 4 and status.isascii() and "(row DOC79)" not in status  # from v1.895 (row DOC80)
-    assert status.endswith("not lines (row OUT5); earlier versions are in CHANGELOG.md)")  # from v1.912 (row ENSEMBLE1b)
+    assert status.endswith("for good (row STATS2); earlier versions are in CHANGELOG.md)")  # from v1.912 (row ENSEMBLE1b)

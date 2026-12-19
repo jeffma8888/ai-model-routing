@@ -1662,8 +1662,32 @@ README_SHA256_V1_1031 = "2beb58f9a23426feaa282e5e121a17531dfc12ac5b1c148fc800e34
 def without_v1_1032(text):
     """`text` with v1.1031's words where v1.1032 changed them (row DOC114): step 9's lock sentence as v1.1010 wrote
     it; on the README, v1.1031's bytes (README_SHA256_V1_1031). A text with none of v1.1032's words is returned as
-    it is."""
+    it is. From v1.1035 with v1.1034's bytes first (without_v1_1035, row DOC116)."""
+    text = without_v1_1035(text)  # v1.1035 (row DOC116): v1.1034's bytes first
     for old, new in SWAPS_V1_1032:
+        assert text.count(new) <= 1, new
+        text = text.replace(new, old, 1)
+    return text
+
+
+# v1.1035 (row DOC116, review iter-998 should-fix 1): the sentence on `report --opportunities` ranks the tasks by the
+# daily saving, before build cost, a short form of the caveat v1.1010 cut, and the record-format paragraph frees 9
+# bytes for it (SWAPS_V1_1035, GROWN_V1_1035; tests/test_readme_savings_caveat_v1_1035.py); without_v1_1032 reads
+# through without_v1_1035, which puts v1.1034's bytes back (README_SHA256_V1_1034)
+SAVE_V1_1034 = "by what each would save a day if a route at that cost served all its calls and cleared the bar"
+SAVE_V1_1035 = "by the daily saving, before build cost, of a route at that cost serving all its calls and clearing the bar"
+FORMAT_V1_1034 = "every key an attempt record or a budget record may hold"
+FORMAT_V1_1035 = "every key an attempt or budget record may hold"
+SWAPS_V1_1035 = ((SAVE_V1_1034, SAVE_V1_1035), (FORMAT_V1_1034, FORMAT_V1_1035))
+GROWN_V1_1035 = sum(len(new.encode("utf-8")) - len(old.encode("utf-8")) for old, new in SWAPS_V1_1035)
+README_SHA256_V1_1034 = "c8b2fff6960d178882a5b0498faf547f241e5d44f2b8da1e324ffdf6fb5e4ab4"  # c3cce8d's to dd761e0's README.md (v1.1032's; v1.1033 and v1.1034 changed no README byte)
+
+
+def without_v1_1035(text):
+    """`text` with v1.1034's words where v1.1035 changed them (row DOC116): the savings clause and the record-format
+    clause as v1.1034 had them; on the README, v1.1034's bytes (README_SHA256_V1_1034). A text with none of v1.1035's
+    words is returned as it is."""
+    for old, new in SWAPS_V1_1035:
         assert text.count(new) <= 1, new
         text = text.replace(new, old, 1)
     return text
@@ -2716,7 +2740,8 @@ def test_the_v1_653_seven_and_the_section_at_most_24000_bytes():
     # v1.1010 (row CAL7c): GROWN_V1_1010, step 9's lock sentence less the pin sentence and the promote lead-in dropped for room (tests/test_readme_stale_lock_v1_1010.py)
     # v1.1023 (row OUT4b): GROWN_V1_1023, the promote paragraph's rotated-FILE sentence less the cheaper-challenger clause dropped for room (tests/test_readme_promote_rotated_v1_1023.py)
     # v1.1032 (row DOC114): GROWN_V1_1032, step 9's lock sentence restated with the cost of a left lock, any host's lock by age and the margin's pointer (tests/test_readme_stale_lock_words_v1_1032.py)
-    assert size(text, PRODUCTION) - GROWN_V1_820 - ADDED_V1_850 - GROWN_V1_851 - GROWN_V1_852 - GROWN_V1_869 - ADDED_V1_870 - ADDED_V1_872 - ADDED_V1_875 - ADDED_V1_885 - GROWN_V1_886 - GROWN_V1_887 - GROWN_V1_888 - GROWN_V1_898 - GROWN_V1_902 - GROWN_V1_907 - GROWN_V1_909 - GROWN_V1_927 - GROWN_V1_928 - GROWN_V1_953 - GROWN_V1_956 - GROWN_V1_1010 - GROWN_V1_1023 - GROWN_V1_1032 - size(without_later(text), PRODUCTION) == sum(b for l, b in LATER if l not in MOVED_LEADS_V1_727)
+    # v1.1035 (row DOC116): GROWN_V1_1035, the savings clause before build cost and the record-format clause 9 bytes shorter (tests/test_readme_savings_caveat_v1_1035.py)
+    assert size(text, PRODUCTION) - GROWN_V1_820 - ADDED_V1_850 - GROWN_V1_851 - GROWN_V1_852 - GROWN_V1_869 - ADDED_V1_870 - ADDED_V1_872 - ADDED_V1_875 - ADDED_V1_885 - GROWN_V1_886 - GROWN_V1_887 - GROWN_V1_888 - GROWN_V1_898 - GROWN_V1_902 - GROWN_V1_907 - GROWN_V1_909 - GROWN_V1_927 - GROWN_V1_928 - GROWN_V1_953 - GROWN_V1_956 - GROWN_V1_1010 - GROWN_V1_1023 - GROWN_V1_1032 - GROWN_V1_1035 - size(without_later(text), PRODUCTION) == sum(b for l, b in LATER if l not in MOVED_LEADS_V1_727)
     assert LATER[0] == (SAVINGS_LEAD, 714)  # v1.654's paragraph, its own 712 bytes and the blank line
 
 
@@ -3542,7 +3567,8 @@ def test_the_v1_674_one_is_a_pointer_paragraph_and_the_section_at_most_26000_byt
     # v1.1010 (row CAL7c): GROWN_V1_1010, step 9's lock sentence less the pin sentence and the promote lead-in dropped for room (tests/test_readme_stale_lock_v1_1010.py)
     # v1.1023 (row OUT4b): GROWN_V1_1023, the promote paragraph's rotated-FILE sentence less the cheaper-challenger clause dropped for room (tests/test_readme_promote_rotated_v1_1023.py)
     # v1.1032 (row DOC114): GROWN_V1_1032, step 9's lock sentence restated with the cost of a left lock, any host's lock by age and the margin's pointer (tests/test_readme_stale_lock_words_v1_1032.py)
-    assert size(read("README.md"), PRODUCTION) - ADDED_V1_731 - GROWN_V1_733 - ADDED_V1_762 - ADDED_V1_771 - ADDED_V1_804 - GROWN_V1_820 - ADDED_V1_850 - GROWN_V1_851 - GROWN_V1_852 - GROWN_V1_869 - ADDED_V1_870 - ADDED_V1_872 - ADDED_V1_875 - ADDED_V1_885 - GROWN_V1_886 - GROWN_V1_887 - GROWN_V1_888 - GROWN_V1_898 - GROWN_V1_902 - GROWN_V1_907 - GROWN_V1_909 - GROWN_V1_927 - GROWN_V1_928 - GROWN_V1_953 - GROWN_V1_956 - GROWN_V1_1010 - GROWN_V1_1023 - GROWN_V1_1032 + MOVED_V1_727 - ADDED_V1_725 - GROWN_V1_726 - ADDED_V1_724 + CUT_V1_717 + CUT_V1_719 == SECTION_V1_690 + ADDED_V1_694 + ADDED_V1_703 == SECTION_V1_703
+    # v1.1035 (row DOC116): GROWN_V1_1035, the savings clause before build cost and the record-format clause 9 bytes shorter (tests/test_readme_savings_caveat_v1_1035.py)
+    assert size(read("README.md"), PRODUCTION) - ADDED_V1_731 - GROWN_V1_733 - ADDED_V1_762 - ADDED_V1_771 - ADDED_V1_804 - GROWN_V1_820 - ADDED_V1_850 - GROWN_V1_851 - GROWN_V1_852 - GROWN_V1_869 - ADDED_V1_870 - ADDED_V1_872 - ADDED_V1_875 - ADDED_V1_885 - GROWN_V1_886 - GROWN_V1_887 - GROWN_V1_888 - GROWN_V1_898 - GROWN_V1_902 - GROWN_V1_907 - GROWN_V1_909 - GROWN_V1_927 - GROWN_V1_928 - GROWN_V1_953 - GROWN_V1_956 - GROWN_V1_1010 - GROWN_V1_1023 - GROWN_V1_1032 - GROWN_V1_1035 + MOVED_V1_727 - ADDED_V1_725 - GROWN_V1_726 - ADDED_V1_724 + CUT_V1_717 + CUT_V1_719 == SECTION_V1_690 + ADDED_V1_694 + ADDED_V1_703 == SECTION_V1_703
 
 
 def test_the_v1_674_one_keeps_its_lead_its_names_and_its_pointer():
@@ -3698,7 +3724,8 @@ def test_the_v1_675_paragraph_and_clause_and_the_section_at_its_bytes():
     # v1.1010 (row CAL7c): GROWN_V1_1010, step 9's lock sentence less the pin sentence and the promote lead-in dropped for room (tests/test_readme_stale_lock_v1_1010.py)
     # v1.1023 (row OUT4b): GROWN_V1_1023, the promote paragraph's rotated-FILE sentence less the cheaper-challenger clause dropped for room (tests/test_readme_promote_rotated_v1_1023.py)
     # v1.1032 (row DOC114): GROWN_V1_1032, step 9's lock sentence restated with the cost of a left lock, any host's lock by age and the margin's pointer (tests/test_readme_stale_lock_words_v1_1032.py)
-    assert size(text, PRODUCTION) - ADDED_V1_731 - GROWN_V1_733 - ADDED_V1_762 - ADDED_V1_771 - ADDED_V1_804 - GROWN_V1_820 - ADDED_V1_850 - GROWN_V1_851 - GROWN_V1_852 - GROWN_V1_869 - ADDED_V1_870 - ADDED_V1_872 - ADDED_V1_875 - ADDED_V1_885 - GROWN_V1_886 - GROWN_V1_887 - GROWN_V1_888 - GROWN_V1_898 - GROWN_V1_902 - GROWN_V1_907 - GROWN_V1_909 - GROWN_V1_927 - GROWN_V1_928 - GROWN_V1_953 - GROWN_V1_956 - GROWN_V1_1010 - GROWN_V1_1023 - GROWN_V1_1032 + MOVED_V1_727 - ADDED_V1_725 - GROWN_V1_726 - ADDED_V1_724 + CUT_V1_717 + CUT_V1_719 == SECTION_V1_690 + ADDED_V1_694 + ADDED_V1_703 == SECTION_V1_703
+    # v1.1035 (row DOC116): GROWN_V1_1035, the savings clause before build cost and the record-format clause 9 bytes shorter (tests/test_readme_savings_caveat_v1_1035.py)
+    assert size(text, PRODUCTION) - ADDED_V1_731 - GROWN_V1_733 - ADDED_V1_762 - ADDED_V1_771 - ADDED_V1_804 - GROWN_V1_820 - ADDED_V1_850 - GROWN_V1_851 - GROWN_V1_852 - GROWN_V1_869 - ADDED_V1_870 - ADDED_V1_872 - ADDED_V1_875 - ADDED_V1_885 - GROWN_V1_886 - GROWN_V1_887 - GROWN_V1_888 - GROWN_V1_898 - GROWN_V1_902 - GROWN_V1_907 - GROWN_V1_909 - GROWN_V1_927 - GROWN_V1_928 - GROWN_V1_953 - GROWN_V1_956 - GROWN_V1_1010 - GROWN_V1_1023 - GROWN_V1_1032 - GROWN_V1_1035 + MOVED_V1_727 - ADDED_V1_725 - GROWN_V1_726 - ADDED_V1_724 + CUT_V1_717 + CUT_V1_719 == SECTION_V1_690 + ADDED_V1_694 + ADDED_V1_703 == SECTION_V1_703
     assert size(without_later(text), PRODUCTION) - ADDED_V1_731 - GROWN_V1_733 + MOVED_EXAMPLE_V1_727 - ADDED_V1_725 - GROWN_V1_726 + CUT_V1_717 + CUT_V1_719 == 20_343
 
 
@@ -3767,7 +3794,8 @@ def test_the_v1_680_paragraph_and_the_section_at_its_bytes():
     # v1.1010 (row CAL7c): GROWN_V1_1010, step 9's lock sentence less the pin sentence and the promote lead-in dropped for room (tests/test_readme_stale_lock_v1_1010.py)
     # v1.1023 (row OUT4b): GROWN_V1_1023, the promote paragraph's rotated-FILE sentence less the cheaper-challenger clause dropped for room (tests/test_readme_promote_rotated_v1_1023.py)
     # v1.1032 (row DOC114): GROWN_V1_1032, step 9's lock sentence restated with the cost of a left lock, any host's lock by age and the margin's pointer (tests/test_readme_stale_lock_words_v1_1032.py)
-    assert size(text, PRODUCTION) - ADDED_V1_731 - GROWN_V1_733 - ADDED_V1_762 - ADDED_V1_771 - ADDED_V1_804 - GROWN_V1_820 - ADDED_V1_850 - GROWN_V1_851 - GROWN_V1_852 - GROWN_V1_869 - ADDED_V1_870 - ADDED_V1_872 - ADDED_V1_875 - ADDED_V1_885 - GROWN_V1_886 - GROWN_V1_887 - GROWN_V1_888 - GROWN_V1_898 - GROWN_V1_902 - GROWN_V1_907 - GROWN_V1_909 - GROWN_V1_927 - GROWN_V1_928 - GROWN_V1_953 - GROWN_V1_956 - GROWN_V1_1010 - GROWN_V1_1023 - GROWN_V1_1032 + MOVED_V1_727 - ADDED_V1_725 - GROWN_V1_726 - ADDED_V1_724 + CUT_V1_717 + CUT_V1_719 == SECTION_V1_690 + ADDED_V1_694 + ADDED_V1_703 == SECTION_V1_703
+    # v1.1035 (row DOC116): GROWN_V1_1035, the savings clause before build cost and the record-format clause 9 bytes shorter (tests/test_readme_savings_caveat_v1_1035.py)
+    assert size(text, PRODUCTION) - ADDED_V1_731 - GROWN_V1_733 - ADDED_V1_762 - ADDED_V1_771 - ADDED_V1_804 - GROWN_V1_820 - ADDED_V1_850 - GROWN_V1_851 - GROWN_V1_852 - GROWN_V1_869 - ADDED_V1_870 - ADDED_V1_872 - ADDED_V1_875 - ADDED_V1_885 - GROWN_V1_886 - GROWN_V1_887 - GROWN_V1_888 - GROWN_V1_898 - GROWN_V1_902 - GROWN_V1_907 - GROWN_V1_909 - GROWN_V1_927 - GROWN_V1_928 - GROWN_V1_953 - GROWN_V1_956 - GROWN_V1_1010 - GROWN_V1_1023 - GROWN_V1_1032 - GROWN_V1_1035 + MOVED_V1_727 - ADDED_V1_725 - GROWN_V1_726 - ADDED_V1_724 + CUT_V1_717 + CUT_V1_719 == SECTION_V1_690 + ADDED_V1_694 + ADDED_V1_703 == SECTION_V1_703
     # the paragraph is in LATER, so the section less LATER keeps v1.675's bytes
     assert size(without_later(text), PRODUCTION) - ADDED_V1_731 - GROWN_V1_733 + MOVED_EXAMPLE_V1_727 - ADDED_V1_725 - GROWN_V1_726 + CUT_V1_717 + CUT_V1_719 == 20_343
 
@@ -3841,7 +3869,8 @@ def test_the_v1_682_paragraph_and_the_section_at_its_bytes():
     # v1.1010 (row CAL7c): GROWN_V1_1010, step 9's lock sentence less the pin sentence and the promote lead-in dropped for room (tests/test_readme_stale_lock_v1_1010.py)
     # v1.1023 (row OUT4b): GROWN_V1_1023, the promote paragraph's rotated-FILE sentence less the cheaper-challenger clause dropped for room (tests/test_readme_promote_rotated_v1_1023.py)
     # v1.1032 (row DOC114): GROWN_V1_1032, step 9's lock sentence restated with the cost of a left lock, any host's lock by age and the margin's pointer (tests/test_readme_stale_lock_words_v1_1032.py)
-    assert size(text, PRODUCTION) - ADDED_V1_731 - GROWN_V1_733 - ADDED_V1_762 - ADDED_V1_771 - ADDED_V1_804 - GROWN_V1_820 - ADDED_V1_850 - GROWN_V1_851 - GROWN_V1_852 - GROWN_V1_869 - ADDED_V1_870 - ADDED_V1_872 - ADDED_V1_875 - ADDED_V1_885 - GROWN_V1_886 - GROWN_V1_887 - GROWN_V1_888 - GROWN_V1_898 - GROWN_V1_902 - GROWN_V1_907 - GROWN_V1_909 - GROWN_V1_927 - GROWN_V1_928 - GROWN_V1_953 - GROWN_V1_956 - GROWN_V1_1010 - GROWN_V1_1023 - GROWN_V1_1032 + MOVED_V1_727 - ADDED_V1_725 - GROWN_V1_726 - ADDED_V1_724 + CUT_V1_717 + CUT_V1_719 == SECTION_V1_690 + ADDED_V1_694 + ADDED_V1_703 == SECTION_V1_703
+    # v1.1035 (row DOC116): GROWN_V1_1035, the savings clause before build cost and the record-format clause 9 bytes shorter (tests/test_readme_savings_caveat_v1_1035.py)
+    assert size(text, PRODUCTION) - ADDED_V1_731 - GROWN_V1_733 - ADDED_V1_762 - ADDED_V1_771 - ADDED_V1_804 - GROWN_V1_820 - ADDED_V1_850 - GROWN_V1_851 - GROWN_V1_852 - GROWN_V1_869 - ADDED_V1_870 - ADDED_V1_872 - ADDED_V1_875 - ADDED_V1_885 - GROWN_V1_886 - GROWN_V1_887 - GROWN_V1_888 - GROWN_V1_898 - GROWN_V1_902 - GROWN_V1_907 - GROWN_V1_909 - GROWN_V1_927 - GROWN_V1_928 - GROWN_V1_953 - GROWN_V1_956 - GROWN_V1_1010 - GROWN_V1_1023 - GROWN_V1_1032 - GROWN_V1_1035 + MOVED_V1_727 - ADDED_V1_725 - GROWN_V1_726 - ADDED_V1_724 + CUT_V1_717 + CUT_V1_719 == SECTION_V1_690 + ADDED_V1_694 + ADDED_V1_703 == SECTION_V1_703
     # the paragraph is in LATER, so the section less LATER keeps v1.675's bytes
     assert size(without_later(text), PRODUCTION) - ADDED_V1_731 - GROWN_V1_733 + MOVED_EXAMPLE_V1_727 - ADDED_V1_725 - GROWN_V1_726 + CUT_V1_717 + CUT_V1_719 == 20_343
     # README names no DESIGN version, so the clause names none either
@@ -3917,7 +3946,8 @@ def test_the_v1_690_paragraph_and_the_section_at_its_bytes():
     # v1.1010 (row CAL7c): GROWN_V1_1010, step 9's lock sentence less the pin sentence and the promote lead-in dropped for room (tests/test_readme_stale_lock_v1_1010.py)
     # v1.1023 (row OUT4b): GROWN_V1_1023, the promote paragraph's rotated-FILE sentence less the cheaper-challenger clause dropped for room (tests/test_readme_promote_rotated_v1_1023.py)
     # v1.1032 (row DOC114): GROWN_V1_1032, step 9's lock sentence restated with the cost of a left lock, any host's lock by age and the margin's pointer (tests/test_readme_stale_lock_words_v1_1032.py)
-    assert size(text, PRODUCTION) - ADDED_V1_731 - GROWN_V1_733 - ADDED_V1_762 - ADDED_V1_771 - ADDED_V1_804 - GROWN_V1_820 - ADDED_V1_850 - GROWN_V1_851 - GROWN_V1_852 - GROWN_V1_869 - ADDED_V1_870 - ADDED_V1_872 - ADDED_V1_875 - ADDED_V1_885 - GROWN_V1_886 - GROWN_V1_887 - GROWN_V1_888 - GROWN_V1_898 - GROWN_V1_902 - GROWN_V1_907 - GROWN_V1_909 - GROWN_V1_927 - GROWN_V1_928 - GROWN_V1_953 - GROWN_V1_956 - GROWN_V1_1010 - GROWN_V1_1023 - GROWN_V1_1032 + MOVED_V1_727 - ADDED_V1_725 - GROWN_V1_726 - ADDED_V1_724 + CUT_V1_717 + CUT_V1_719 == SECTION_V1_690 + ADDED_V1_694 + ADDED_V1_703 == SECTION_V1_703
+    # v1.1035 (row DOC116): GROWN_V1_1035, the savings clause before build cost and the record-format clause 9 bytes shorter (tests/test_readme_savings_caveat_v1_1035.py)
+    assert size(text, PRODUCTION) - ADDED_V1_731 - GROWN_V1_733 - ADDED_V1_762 - ADDED_V1_771 - ADDED_V1_804 - GROWN_V1_820 - ADDED_V1_850 - GROWN_V1_851 - GROWN_V1_852 - GROWN_V1_869 - ADDED_V1_870 - ADDED_V1_872 - ADDED_V1_875 - ADDED_V1_885 - GROWN_V1_886 - GROWN_V1_887 - GROWN_V1_888 - GROWN_V1_898 - GROWN_V1_902 - GROWN_V1_907 - GROWN_V1_909 - GROWN_V1_927 - GROWN_V1_928 - GROWN_V1_953 - GROWN_V1_956 - GROWN_V1_1010 - GROWN_V1_1023 - GROWN_V1_1032 - GROWN_V1_1035 + MOVED_V1_727 - ADDED_V1_725 - GROWN_V1_726 - ADDED_V1_724 + CUT_V1_717 + CUT_V1_719 == SECTION_V1_690 + ADDED_V1_694 + ADDED_V1_703 == SECTION_V1_703
     assert PRODUCTION_CAP - SECTION_V1_690 == 1_954
     # the paragraph is in LATER, so the section less LATER keeps v1.675's bytes
     assert size(without_later(text), PRODUCTION) - ADDED_V1_731 - GROWN_V1_733 + MOVED_EXAMPLE_V1_727 - ADDED_V1_725 - GROWN_V1_726 + CUT_V1_717 + CUT_V1_719 == 20_343
@@ -3991,7 +4021,8 @@ def test_the_v1_694_paragraph_and_the_section_at_its_bytes():
     # v1.1010 (row CAL7c): GROWN_V1_1010, step 9's lock sentence less the pin sentence and the promote lead-in dropped for room (tests/test_readme_stale_lock_v1_1010.py)
     # v1.1023 (row OUT4b): GROWN_V1_1023, the promote paragraph's rotated-FILE sentence less the cheaper-challenger clause dropped for room (tests/test_readme_promote_rotated_v1_1023.py)
     # v1.1032 (row DOC114): GROWN_V1_1032, step 9's lock sentence restated with the cost of a left lock, any host's lock by age and the margin's pointer (tests/test_readme_stale_lock_words_v1_1032.py)
-    assert size(text, PRODUCTION) - ADDED_V1_731 - GROWN_V1_733 - ADDED_V1_762 - ADDED_V1_771 - ADDED_V1_804 - GROWN_V1_820 - ADDED_V1_850 - GROWN_V1_851 - GROWN_V1_852 - GROWN_V1_869 - ADDED_V1_870 - ADDED_V1_872 - ADDED_V1_875 - ADDED_V1_885 - GROWN_V1_886 - GROWN_V1_887 - GROWN_V1_888 - GROWN_V1_898 - GROWN_V1_902 - GROWN_V1_907 - GROWN_V1_909 - GROWN_V1_927 - GROWN_V1_928 - GROWN_V1_953 - GROWN_V1_956 - GROWN_V1_1010 - GROWN_V1_1023 - GROWN_V1_1032 + MOVED_V1_727 - ADDED_V1_725 - GROWN_V1_726 - ADDED_V1_724 + CUT_V1_717 + CUT_V1_719 - ADDED_V1_703 == SECTION_V1_694 == SECTION_V1_690 + ADDED_V1_694 < PRODUCTION_CAP
+    # v1.1035 (row DOC116): GROWN_V1_1035, the savings clause before build cost and the record-format clause 9 bytes shorter (tests/test_readme_savings_caveat_v1_1035.py)
+    assert size(text, PRODUCTION) - ADDED_V1_731 - GROWN_V1_733 - ADDED_V1_762 - ADDED_V1_771 - ADDED_V1_804 - GROWN_V1_820 - ADDED_V1_850 - GROWN_V1_851 - GROWN_V1_852 - GROWN_V1_869 - ADDED_V1_870 - ADDED_V1_872 - ADDED_V1_875 - ADDED_V1_885 - GROWN_V1_886 - GROWN_V1_887 - GROWN_V1_888 - GROWN_V1_898 - GROWN_V1_902 - GROWN_V1_907 - GROWN_V1_909 - GROWN_V1_927 - GROWN_V1_928 - GROWN_V1_953 - GROWN_V1_956 - GROWN_V1_1010 - GROWN_V1_1023 - GROWN_V1_1032 - GROWN_V1_1035 + MOVED_V1_727 - ADDED_V1_725 - GROWN_V1_726 - ADDED_V1_724 + CUT_V1_717 + CUT_V1_719 - ADDED_V1_703 == SECTION_V1_694 == SECTION_V1_690 + ADDED_V1_694 < PRODUCTION_CAP
     assert PRODUCTION_CAP - SECTION_V1_694 == 1_657
     # the paragraph is in LATER, so the section less LATER keeps v1.675's bytes
     assert size(without_later(text), PRODUCTION) - ADDED_V1_731 - GROWN_V1_733 + MOVED_EXAMPLE_V1_727 - ADDED_V1_725 - GROWN_V1_726 + CUT_V1_717 + CUT_V1_719 == 20_343
@@ -4066,7 +4097,8 @@ def test_the_v1_703_paragraph_and_the_section_at_its_bytes():
     # v1.1010 (row CAL7c): GROWN_V1_1010, step 9's lock sentence less the pin sentence and the promote lead-in dropped for room (tests/test_readme_stale_lock_v1_1010.py)
     # v1.1023 (row OUT4b): GROWN_V1_1023, the promote paragraph's rotated-FILE sentence less the cheaper-challenger clause dropped for room (tests/test_readme_promote_rotated_v1_1023.py)
     # v1.1032 (row DOC114): GROWN_V1_1032, step 9's lock sentence restated with the cost of a left lock, any host's lock by age and the margin's pointer (tests/test_readme_stale_lock_words_v1_1032.py)
-    assert size(text, PRODUCTION) - ADDED_V1_731 - GROWN_V1_733 - ADDED_V1_762 - ADDED_V1_771 - ADDED_V1_804 - GROWN_V1_820 - ADDED_V1_850 - GROWN_V1_851 - GROWN_V1_852 - GROWN_V1_869 - ADDED_V1_870 - ADDED_V1_872 - ADDED_V1_875 - ADDED_V1_885 - GROWN_V1_886 - GROWN_V1_887 - GROWN_V1_888 - GROWN_V1_898 - GROWN_V1_902 - GROWN_V1_907 - GROWN_V1_909 - GROWN_V1_927 - GROWN_V1_928 - GROWN_V1_953 - GROWN_V1_956 - GROWN_V1_1010 - GROWN_V1_1023 - GROWN_V1_1032 + MOVED_V1_727 - ADDED_V1_725 - GROWN_V1_726 - ADDED_V1_724 + CUT_V1_717 + CUT_V1_719 == SECTION_V1_703 == SECTION_V1_694 + ADDED_V1_703 < PRODUCTION_CAP == 30_000
+    # v1.1035 (row DOC116): GROWN_V1_1035, the savings clause before build cost and the record-format clause 9 bytes shorter (tests/test_readme_savings_caveat_v1_1035.py)
+    assert size(text, PRODUCTION) - ADDED_V1_731 - GROWN_V1_733 - ADDED_V1_762 - ADDED_V1_771 - ADDED_V1_804 - GROWN_V1_820 - ADDED_V1_850 - GROWN_V1_851 - GROWN_V1_852 - GROWN_V1_869 - ADDED_V1_870 - ADDED_V1_872 - ADDED_V1_875 - ADDED_V1_885 - GROWN_V1_886 - GROWN_V1_887 - GROWN_V1_888 - GROWN_V1_898 - GROWN_V1_902 - GROWN_V1_907 - GROWN_V1_909 - GROWN_V1_927 - GROWN_V1_928 - GROWN_V1_953 - GROWN_V1_956 - GROWN_V1_1010 - GROWN_V1_1023 - GROWN_V1_1032 - GROWN_V1_1035 + MOVED_V1_727 - ADDED_V1_725 - GROWN_V1_726 - ADDED_V1_724 + CUT_V1_717 + CUT_V1_719 == SECTION_V1_703 == SECTION_V1_694 + ADDED_V1_703 < PRODUCTION_CAP == 30_000
     assert PRODUCTION_CAP - SECTION_V1_703 == 1_359
     # the paragraph is in LATER, so the section less LATER keeps v1.675's bytes
     assert size(without_later(text), PRODUCTION) - ADDED_V1_731 - GROWN_V1_733 + MOVED_EXAMPLE_V1_727 - ADDED_V1_725 - GROWN_V1_726 + CUT_V1_717 + CUT_V1_719 == 20_343
@@ -4235,7 +4267,8 @@ def test_the_v1_717_one_is_a_pointer_paragraph_and_the_section_at_its_bytes():
     # v1.1010 (row CAL7c): GROWN_V1_1010, step 9's lock sentence less the pin sentence and the promote lead-in dropped for room (tests/test_readme_stale_lock_v1_1010.py)
     # v1.1023 (row OUT4b): GROWN_V1_1023, the promote paragraph's rotated-FILE sentence less the cheaper-challenger clause dropped for room (tests/test_readme_promote_rotated_v1_1023.py)
     # v1.1032 (row DOC114): GROWN_V1_1032, step 9's lock sentence restated with the cost of a left lock, any host's lock by age and the margin's pointer (tests/test_readme_stale_lock_words_v1_1032.py)
-    assert size(text, PRODUCTION) - ADDED_V1_731 - GROWN_V1_733 - ADDED_V1_762 - ADDED_V1_771 - ADDED_V1_804 - GROWN_V1_820 - ADDED_V1_850 - GROWN_V1_851 - GROWN_V1_852 - GROWN_V1_869 - ADDED_V1_870 - ADDED_V1_872 - ADDED_V1_875 - ADDED_V1_885 - GROWN_V1_886 - GROWN_V1_887 - GROWN_V1_888 - GROWN_V1_898 - GROWN_V1_902 - GROWN_V1_907 - GROWN_V1_909 - GROWN_V1_927 - GROWN_V1_928 - GROWN_V1_953 - GROWN_V1_956 - GROWN_V1_1010 - GROWN_V1_1023 - GROWN_V1_1032 + MOVED_V1_727 - ADDED_V1_725 - GROWN_V1_726 - ADDED_V1_724 + CUT_V1_719 == SECTION_V1_717 < PRODUCTION_CAP == 30_000
+    # v1.1035 (row DOC116): GROWN_V1_1035, the savings clause before build cost and the record-format clause 9 bytes shorter (tests/test_readme_savings_caveat_v1_1035.py)
+    assert size(text, PRODUCTION) - ADDED_V1_731 - GROWN_V1_733 - ADDED_V1_762 - ADDED_V1_771 - ADDED_V1_804 - GROWN_V1_820 - ADDED_V1_850 - GROWN_V1_851 - GROWN_V1_852 - GROWN_V1_869 - ADDED_V1_870 - ADDED_V1_872 - ADDED_V1_875 - ADDED_V1_885 - GROWN_V1_886 - GROWN_V1_887 - GROWN_V1_888 - GROWN_V1_898 - GROWN_V1_902 - GROWN_V1_907 - GROWN_V1_909 - GROWN_V1_927 - GROWN_V1_928 - GROWN_V1_953 - GROWN_V1_956 - GROWN_V1_1010 - GROWN_V1_1023 - GROWN_V1_1032 - GROWN_V1_1035 + MOVED_V1_727 - ADDED_V1_725 - GROWN_V1_726 - ADDED_V1_724 + CUT_V1_719 == SECTION_V1_717 < PRODUCTION_CAP == 30_000
     assert PRODUCTION_CAP - SECTION_V1_717 == 2_388 and SECTION_V1_717 - 26_000 == 1_612
     assert size(without_later(text), PRODUCTION) - ADDED_V1_731 - GROWN_V1_733 + MOVED_EXAMPLE_V1_727 - ADDED_V1_725 - GROWN_V1_726 + CUT_V1_719 == WITHOUT_LATER_V1_717
     # the paragraph is not in LATER, so LATER keeps its twelve entries and their bytes (thirteen from v1.724)
@@ -4264,7 +4297,8 @@ def test_the_v1_717_one_is_a_pointer_paragraph_and_the_section_at_its_bytes():
     # v1.1010 (row CAL7c): GROWN_V1_1010, step 9's lock sentence less the pin sentence and the promote lead-in dropped for room (tests/test_readme_stale_lock_v1_1010.py)
     # v1.1023 (row OUT4b): GROWN_V1_1023, the promote paragraph's rotated-FILE sentence less the cheaper-challenger clause dropped for room (tests/test_readme_promote_rotated_v1_1023.py)
     # v1.1032 (row DOC114): GROWN_V1_1032, step 9's lock sentence restated with the cost of a left lock, any host's lock by age and the margin's pointer (tests/test_readme_stale_lock_words_v1_1032.py)
-    assert size(text, PRODUCTION) - GROWN_V1_820 - ADDED_V1_850 - GROWN_V1_851 - GROWN_V1_852 - GROWN_V1_869 - ADDED_V1_870 - ADDED_V1_872 - ADDED_V1_875 - ADDED_V1_885 - GROWN_V1_886 - GROWN_V1_887 - GROWN_V1_888 - GROWN_V1_898 - GROWN_V1_902 - GROWN_V1_907 - GROWN_V1_909 - GROWN_V1_927 - GROWN_V1_928 - GROWN_V1_953 - GROWN_V1_956 - GROWN_V1_1010 - GROWN_V1_1023 - GROWN_V1_1032 - size(without_later(text), PRODUCTION) == sum(b for l, b in LATER if l not in MOVED_LEADS_V1_727)
+    # v1.1035 (row DOC116): GROWN_V1_1035, the savings clause before build cost and the record-format clause 9 bytes shorter (tests/test_readme_savings_caveat_v1_1035.py)
+    assert size(text, PRODUCTION) - GROWN_V1_820 - ADDED_V1_850 - GROWN_V1_851 - GROWN_V1_852 - GROWN_V1_869 - ADDED_V1_870 - ADDED_V1_872 - ADDED_V1_875 - ADDED_V1_885 - GROWN_V1_886 - GROWN_V1_887 - GROWN_V1_888 - GROWN_V1_898 - GROWN_V1_902 - GROWN_V1_907 - GROWN_V1_909 - GROWN_V1_927 - GROWN_V1_928 - GROWN_V1_953 - GROWN_V1_956 - GROWN_V1_1010 - GROWN_V1_1023 - GROWN_V1_1032 - GROWN_V1_1035 - size(without_later(text), PRODUCTION) == sum(b for l, b in LATER if l not in MOVED_LEADS_V1_727)
 
 
 def test_the_v1_717_one_keeps_its_lead_its_names_and_its_pointer():
@@ -4593,7 +4627,8 @@ def test_the_v1_719_two_are_pointer_paragraphs_and_the_section_at_most_26000_byt
     # v1.1010 (row CAL7c): GROWN_V1_1010, step 9's lock sentence less the pin sentence and the promote lead-in dropped for room (tests/test_readme_stale_lock_v1_1010.py)
     # v1.1023 (row OUT4b): GROWN_V1_1023, the promote paragraph's rotated-FILE sentence less the cheaper-challenger clause dropped for room (tests/test_readme_promote_rotated_v1_1023.py)
     # v1.1032 (row DOC114): GROWN_V1_1032, step 9's lock sentence restated with the cost of a left lock, any host's lock by age and the margin's pointer (tests/test_readme_stale_lock_words_v1_1032.py)
-    assert size(text, PRODUCTION) - ADDED_V1_731 - GROWN_V1_733 - ADDED_V1_762 - ADDED_V1_771 - ADDED_V1_804 - GROWN_V1_820 - ADDED_V1_850 - GROWN_V1_851 - GROWN_V1_852 - GROWN_V1_869 - ADDED_V1_870 - ADDED_V1_872 - ADDED_V1_875 - ADDED_V1_885 - GROWN_V1_886 - GROWN_V1_887 - GROWN_V1_888 - GROWN_V1_898 - GROWN_V1_902 - GROWN_V1_907 - GROWN_V1_909 - GROWN_V1_927 - GROWN_V1_928 - GROWN_V1_953 - GROWN_V1_956 - GROWN_V1_1010 - GROWN_V1_1023 - GROWN_V1_1032 + MOVED_V1_727 - ADDED_V1_725 - GROWN_V1_726 - ADDED_V1_724 == SECTION_V1_719 <= DOC53_TARGET < PRODUCTION_CAP == 30_000
+    # v1.1035 (row DOC116): GROWN_V1_1035, the savings clause before build cost and the record-format clause 9 bytes shorter (tests/test_readme_savings_caveat_v1_1035.py)
+    assert size(text, PRODUCTION) - ADDED_V1_731 - GROWN_V1_733 - ADDED_V1_762 - ADDED_V1_771 - ADDED_V1_804 - GROWN_V1_820 - ADDED_V1_850 - GROWN_V1_851 - GROWN_V1_852 - GROWN_V1_869 - ADDED_V1_870 - ADDED_V1_872 - ADDED_V1_875 - ADDED_V1_885 - GROWN_V1_886 - GROWN_V1_887 - GROWN_V1_888 - GROWN_V1_898 - GROWN_V1_902 - GROWN_V1_907 - GROWN_V1_909 - GROWN_V1_927 - GROWN_V1_928 - GROWN_V1_953 - GROWN_V1_956 - GROWN_V1_1010 - GROWN_V1_1023 - GROWN_V1_1032 - GROWN_V1_1035 + MOVED_V1_727 - ADDED_V1_725 - GROWN_V1_726 - ADDED_V1_724 == SECTION_V1_719 <= DOC53_TARGET < PRODUCTION_CAP == 30_000
     assert PRODUCTION_CAP - SECTION_V1_719 == 4_277 and DOC53_TARGET - SECTION_V1_719 == 277
     assert size(without_later(text), PRODUCTION) - ADDED_V1_731 - GROWN_V1_733 + MOVED_EXAMPLE_V1_727 - ADDED_V1_725 - GROWN_V1_726 == WITHOUT_LATER_V1_719 == WITHOUT_LATER_V1_717 - CUT_V1_719
     # neither is in LATER, so LATER keeps its twelve entries and their bytes (thirteen from v1.724)
@@ -4622,7 +4657,8 @@ def test_the_v1_719_two_are_pointer_paragraphs_and_the_section_at_most_26000_byt
     # v1.1010 (row CAL7c): GROWN_V1_1010, step 9's lock sentence less the pin sentence and the promote lead-in dropped for room (tests/test_readme_stale_lock_v1_1010.py)
     # v1.1023 (row OUT4b): GROWN_V1_1023, the promote paragraph's rotated-FILE sentence less the cheaper-challenger clause dropped for room (tests/test_readme_promote_rotated_v1_1023.py)
     # v1.1032 (row DOC114): GROWN_V1_1032, step 9's lock sentence restated with the cost of a left lock, any host's lock by age and the margin's pointer (tests/test_readme_stale_lock_words_v1_1032.py)
-    assert size(text, PRODUCTION) - GROWN_V1_820 - ADDED_V1_850 - GROWN_V1_851 - GROWN_V1_852 - GROWN_V1_869 - ADDED_V1_870 - ADDED_V1_872 - ADDED_V1_875 - ADDED_V1_885 - GROWN_V1_886 - GROWN_V1_887 - GROWN_V1_888 - GROWN_V1_898 - GROWN_V1_902 - GROWN_V1_907 - GROWN_V1_909 - GROWN_V1_927 - GROWN_V1_928 - GROWN_V1_953 - GROWN_V1_956 - GROWN_V1_1010 - GROWN_V1_1023 - GROWN_V1_1032 - size(without_later(text), PRODUCTION) == sum(b for l, b in LATER if l not in MOVED_LEADS_V1_727)
+    # v1.1035 (row DOC116): GROWN_V1_1035, the savings clause before build cost and the record-format clause 9 bytes shorter (tests/test_readme_savings_caveat_v1_1035.py)
+    assert size(text, PRODUCTION) - GROWN_V1_820 - ADDED_V1_850 - GROWN_V1_851 - GROWN_V1_852 - GROWN_V1_869 - ADDED_V1_870 - ADDED_V1_872 - ADDED_V1_875 - ADDED_V1_885 - GROWN_V1_886 - GROWN_V1_887 - GROWN_V1_888 - GROWN_V1_898 - GROWN_V1_902 - GROWN_V1_907 - GROWN_V1_909 - GROWN_V1_927 - GROWN_V1_928 - GROWN_V1_953 - GROWN_V1_956 - GROWN_V1_1010 - GROWN_V1_1023 - GROWN_V1_1032 - GROWN_V1_1035 - size(without_later(text), PRODUCTION) == sum(b for l, b in LATER if l not in MOVED_LEADS_V1_727)
     assert "v1." not in paragraph(LAT_LEAD) + paragraph(BUDGET_LEAD)
 
 
@@ -4840,7 +4876,8 @@ def test_the_v1_720_pointers_keep_the_v1_719_bytes_so_every_byte_pin_holds():
     # v1.1010 (row CAL7c): GROWN_V1_1010, step 9's lock sentence less the pin sentence and the promote lead-in dropped for room (tests/test_readme_stale_lock_v1_1010.py)
     # v1.1023 (row OUT4b): GROWN_V1_1023, the promote paragraph's rotated-FILE sentence less the cheaper-challenger clause dropped for room (tests/test_readme_promote_rotated_v1_1023.py)
     # v1.1032 (row DOC114): GROWN_V1_1032, step 9's lock sentence restated with the cost of a left lock, any host's lock by age and the margin's pointer (tests/test_readme_stale_lock_words_v1_1032.py)
-    assert size(text, PRODUCTION) - ADDED_V1_731 - GROWN_V1_733 - ADDED_V1_762 - ADDED_V1_771 - ADDED_V1_804 - GROWN_V1_820 - ADDED_V1_850 - GROWN_V1_851 - GROWN_V1_852 - GROWN_V1_869 - ADDED_V1_870 - ADDED_V1_872 - ADDED_V1_875 - ADDED_V1_885 - GROWN_V1_886 - GROWN_V1_887 - GROWN_V1_888 - GROWN_V1_898 - GROWN_V1_902 - GROWN_V1_907 - GROWN_V1_909 - GROWN_V1_927 - GROWN_V1_928 - GROWN_V1_953 - GROWN_V1_956 - GROWN_V1_1010 - GROWN_V1_1023 - GROWN_V1_1032 + MOVED_V1_727 - ADDED_V1_725 - GROWN_V1_726 - ADDED_V1_724 == SECTION_V1_719 == 25_723 <= DOC53_TARGET < PRODUCTION_CAP == 30_000
+    # v1.1035 (row DOC116): GROWN_V1_1035, the savings clause before build cost and the record-format clause 9 bytes shorter (tests/test_readme_savings_caveat_v1_1035.py)
+    assert size(text, PRODUCTION) - ADDED_V1_731 - GROWN_V1_733 - ADDED_V1_762 - ADDED_V1_771 - ADDED_V1_804 - GROWN_V1_820 - ADDED_V1_850 - GROWN_V1_851 - GROWN_V1_852 - GROWN_V1_869 - ADDED_V1_870 - ADDED_V1_872 - ADDED_V1_875 - ADDED_V1_885 - GROWN_V1_886 - GROWN_V1_887 - GROWN_V1_888 - GROWN_V1_898 - GROWN_V1_902 - GROWN_V1_907 - GROWN_V1_909 - GROWN_V1_927 - GROWN_V1_928 - GROWN_V1_953 - GROWN_V1_956 - GROWN_V1_1010 - GROWN_V1_1023 - GROWN_V1_1032 - GROWN_V1_1035 + MOVED_V1_727 - ADDED_V1_725 - GROWN_V1_726 - ADDED_V1_724 == SECTION_V1_719 == 25_723 <= DOC53_TARGET < PRODUCTION_CAP == 30_000
     assert size(without_later(text), PRODUCTION) - ADDED_V1_731 - GROWN_V1_733 + MOVED_EXAMPLE_V1_727 - ADDED_V1_725 - GROWN_V1_726 == WITHOUT_LATER_V1_719
     for lead, (first, names, pointer) in POINTERS_V1_719.items():
         assert pointer_problems(paragraph(lead), first, names, pointer) == [], lead
@@ -4907,7 +4944,8 @@ def test_the_v1_724_paragraph_and_the_section_at_its_bytes():
     # v1.1010 (row CAL7c): GROWN_V1_1010, step 9's lock sentence less the pin sentence and the promote lead-in dropped for room (tests/test_readme_stale_lock_v1_1010.py)
     # v1.1023 (row OUT4b): GROWN_V1_1023, the promote paragraph's rotated-FILE sentence less the cheaper-challenger clause dropped for room (tests/test_readme_promote_rotated_v1_1023.py)
     # v1.1032 (row DOC114): GROWN_V1_1032, step 9's lock sentence restated with the cost of a left lock, any host's lock by age and the margin's pointer (tests/test_readme_stale_lock_words_v1_1032.py)
-    assert size(text, PRODUCTION) - ADDED_V1_731 - GROWN_V1_733 - ADDED_V1_762 - ADDED_V1_771 - ADDED_V1_804 - GROWN_V1_820 - ADDED_V1_850 - GROWN_V1_851 - GROWN_V1_852 - GROWN_V1_869 - ADDED_V1_870 - ADDED_V1_872 - ADDED_V1_875 - ADDED_V1_885 - GROWN_V1_886 - GROWN_V1_887 - GROWN_V1_888 - GROWN_V1_898 - GROWN_V1_902 - GROWN_V1_907 - GROWN_V1_909 - GROWN_V1_927 - GROWN_V1_928 - GROWN_V1_953 - GROWN_V1_956 - GROWN_V1_1010 - GROWN_V1_1023 - GROWN_V1_1032 + MOVED_V1_727 - ADDED_V1_725 - GROWN_V1_726 == SECTION_V1_724 == SECTION_V1_719 + ADDED_V1_724 < PRODUCTION_CAP == 30_000
+    # v1.1035 (row DOC116): GROWN_V1_1035, the savings clause before build cost and the record-format clause 9 bytes shorter (tests/test_readme_savings_caveat_v1_1035.py)
+    assert size(text, PRODUCTION) - ADDED_V1_731 - GROWN_V1_733 - ADDED_V1_762 - ADDED_V1_771 - ADDED_V1_804 - GROWN_V1_820 - ADDED_V1_850 - GROWN_V1_851 - GROWN_V1_852 - GROWN_V1_869 - ADDED_V1_870 - ADDED_V1_872 - ADDED_V1_875 - ADDED_V1_885 - GROWN_V1_886 - GROWN_V1_887 - GROWN_V1_888 - GROWN_V1_898 - GROWN_V1_902 - GROWN_V1_907 - GROWN_V1_909 - GROWN_V1_927 - GROWN_V1_928 - GROWN_V1_953 - GROWN_V1_956 - GROWN_V1_1010 - GROWN_V1_1023 - GROWN_V1_1032 - GROWN_V1_1035 + MOVED_V1_727 - ADDED_V1_725 - GROWN_V1_726 == SECTION_V1_724 == SECTION_V1_719 + ADDED_V1_724 < PRODUCTION_CAP == 30_000
     assert PRODUCTION_CAP - SECTION_V1_724 == 3_680
     # the paragraph is in LATER, so the section less LATER keeps v1.719's bytes
     assert size(without_later(text), PRODUCTION) - ADDED_V1_731 - GROWN_V1_733 + MOVED_EXAMPLE_V1_727 - ADDED_V1_725 - GROWN_V1_726 == WITHOUT_LATER_V1_719 == 17_425
@@ -4964,7 +5002,8 @@ def test_the_v1_725_example_at_its_bytes_then_the_v1_737_paragraph_end_the_workf
     # v1.1010 (row CAL7c): GROWN_V1_1010, step 9's lock sentence less the pin sentence and the promote lead-in dropped for room (tests/test_readme_stale_lock_v1_1010.py)
     # v1.1023 (row OUT4b): GROWN_V1_1023, the promote paragraph's rotated-FILE sentence less the cheaper-challenger clause dropped for room (tests/test_readme_promote_rotated_v1_1023.py)
     # v1.1032 (row DOC114): GROWN_V1_1032, step 9's lock sentence restated with the cost of a left lock, any host's lock by age and the margin's pointer (tests/test_readme_stale_lock_words_v1_1032.py)
-    assert size(text, PRODUCTION) - ADDED_V1_731 - GROWN_V1_733 - ADDED_V1_762 - ADDED_V1_771 - ADDED_V1_804 - GROWN_V1_820 - ADDED_V1_850 - GROWN_V1_851 - GROWN_V1_852 - GROWN_V1_869 - ADDED_V1_870 - ADDED_V1_872 - ADDED_V1_875 - ADDED_V1_885 - GROWN_V1_886 - GROWN_V1_887 - GROWN_V1_888 - GROWN_V1_898 - GROWN_V1_902 - GROWN_V1_907 - GROWN_V1_909 - GROWN_V1_927 - GROWN_V1_928 - GROWN_V1_953 - GROWN_V1_956 - GROWN_V1_1010 - GROWN_V1_1023 - GROWN_V1_1032 + MOVED_V1_727 - GROWN_V1_726 == SECTION_V1_725 == SECTION_V1_724 + ADDED_V1_725 < PRODUCTION_CAP == 30_000
+    # v1.1035 (row DOC116): GROWN_V1_1035, the savings clause before build cost and the record-format clause 9 bytes shorter (tests/test_readme_savings_caveat_v1_1035.py)
+    assert size(text, PRODUCTION) - ADDED_V1_731 - GROWN_V1_733 - ADDED_V1_762 - ADDED_V1_771 - ADDED_V1_804 - GROWN_V1_820 - ADDED_V1_850 - GROWN_V1_851 - GROWN_V1_852 - GROWN_V1_869 - ADDED_V1_870 - ADDED_V1_872 - ADDED_V1_875 - ADDED_V1_885 - GROWN_V1_886 - GROWN_V1_887 - GROWN_V1_888 - GROWN_V1_898 - GROWN_V1_902 - GROWN_V1_907 - GROWN_V1_909 - GROWN_V1_927 - GROWN_V1_928 - GROWN_V1_953 - GROWN_V1_956 - GROWN_V1_1010 - GROWN_V1_1023 - GROWN_V1_1032 - GROWN_V1_1035 + MOVED_V1_727 - GROWN_V1_726 == SECTION_V1_725 == SECTION_V1_724 + ADDED_V1_725 < PRODUCTION_CAP == 30_000
     assert PRODUCTION_CAP - SECTION_V1_725 == 1_254
     # no LATER entry, so the section less LATER is v1.719's bytes and this example
     assert size(without_later(text), PRODUCTION) - ADDED_V1_731 - GROWN_V1_733 + MOVED_EXAMPLE_V1_727 - GROWN_V1_726 == WITHOUT_LATER_V1_719 + ADDED_V1_725 == 19_851
@@ -5050,7 +5089,8 @@ def test_the_v1_727_move_leaves_the_section_within_26000_bytes():
     # v1.1010 (row CAL7c): GROWN_V1_1010, step 9's lock sentence less the pin sentence and the promote lead-in dropped for room (tests/test_readme_stale_lock_v1_1010.py)
     # v1.1023 (row OUT4b): GROWN_V1_1023, the promote paragraph's rotated-FILE sentence less the cheaper-challenger clause dropped for room (tests/test_readme_promote_rotated_v1_1023.py)
     # v1.1032 (row DOC114): GROWN_V1_1032, step 9's lock sentence restated with the cost of a left lock, any host's lock by age and the margin's pointer (tests/test_readme_stale_lock_words_v1_1032.py)
-    assert size(text, PRODUCTION) - ADDED_V1_731 - GROWN_V1_733 - ADDED_V1_762 - ADDED_V1_771 - ADDED_V1_804 - GROWN_V1_820 - ADDED_V1_850 - GROWN_V1_851 - GROWN_V1_852 - GROWN_V1_869 - ADDED_V1_870 - ADDED_V1_872 - ADDED_V1_875 - ADDED_V1_885 - GROWN_V1_886 - GROWN_V1_887 - GROWN_V1_888 - GROWN_V1_898 - GROWN_V1_902 - GROWN_V1_907 - GROWN_V1_909 - GROWN_V1_927 - GROWN_V1_928 - GROWN_V1_953 - GROWN_V1_956 - GROWN_V1_1010 - GROWN_V1_1023 - GROWN_V1_1032 == SECTION_V1_727 == SECTION_V1_719 + PROMOTE_GROWN_V1_726 <= DOC53_TARGET
+    # v1.1035 (row DOC116): GROWN_V1_1035, the savings clause before build cost and the record-format clause 9 bytes shorter (tests/test_readme_savings_caveat_v1_1035.py)
+    assert size(text, PRODUCTION) - ADDED_V1_731 - GROWN_V1_733 - ADDED_V1_762 - ADDED_V1_771 - ADDED_V1_804 - GROWN_V1_820 - ADDED_V1_850 - GROWN_V1_851 - GROWN_V1_852 - GROWN_V1_869 - ADDED_V1_870 - ADDED_V1_872 - ADDED_V1_875 - ADDED_V1_885 - GROWN_V1_886 - GROWN_V1_887 - GROWN_V1_888 - GROWN_V1_898 - GROWN_V1_902 - GROWN_V1_907 - GROWN_V1_909 - GROWN_V1_927 - GROWN_V1_928 - GROWN_V1_953 - GROWN_V1_956 - GROWN_V1_1010 - GROWN_V1_1023 - GROWN_V1_1032 - GROWN_V1_1035 == SECTION_V1_727 == SECTION_V1_719 + PROMOTE_GROWN_V1_726 <= DOC53_TARGET
     assert SECTION_V1_725 + GROWN_V1_726 - MOVED_V1_727 == SECTION_V1_727 and MOVED_V1_727 == 3_130
     assert PRODUCTION_CAP - SECTION_V1_727 == 4_149 and DOC53_TARGET - SECTION_V1_727 == 149 and PRODUCTION_CAP == 30_000
     # v1.737 (row CHAIN2b): the paragraph on `Executor.call_workflow` comes after the moved text
@@ -5141,8 +5181,9 @@ def test_the_v1_727_checks_fail_on_the_v1_726_readme():
     # v1.1010 (row CAL7c): GROWN_V1_1010, step 9's lock sentence less the pin sentence and the promote lead-in dropped for room (tests/test_readme_stale_lock_v1_1010.py)
     # v1.1023 (row OUT4b): GROWN_V1_1023, the promote paragraph's rotated-FILE sentence less the cheaper-challenger clause dropped for room (tests/test_readme_promote_rotated_v1_1023.py)
     # v1.1032 (row DOC114): GROWN_V1_1032, step 9's lock sentence restated with the cost of a left lock, any host's lock by age and the margin's pointer (tests/test_readme_stale_lock_words_v1_1032.py)
+    # v1.1035 (row DOC116): GROWN_V1_1035, the savings clause before build cost and the record-format clause 9 bytes shorter (tests/test_readme_savings_caveat_v1_1035.py)
     # v1.897 (row DOC81): ADDED_V1_897, its paragraph on `.call_workflow`'s deadline (tests/test_readme_workflow_deadline_v1_897.py)
-    assert old != text and size(old, PRODUCTION) - ADDED_V1_731 - GROWN_V1_733 - ADDED_V1_762 - ADDED_V1_771 - ADDED_V1_804 - GROWN_V1_820 - ADDED_V1_850 - GROWN_V1_851 - GROWN_V1_852 - GROWN_V1_869 - ADDED_V1_870 - ADDED_V1_872 - ADDED_V1_875 - ADDED_V1_885 - GROWN_V1_886 - GROWN_V1_887 - GROWN_V1_888 - GROWN_V1_898 - GROWN_V1_902 - GROWN_V1_907 - GROWN_V1_909 - GROWN_V1_927 - GROWN_V1_928 - GROWN_V1_953 - GROWN_V1_956 - GROWN_V1_1010 - GROWN_V1_1023 - GROWN_V1_1032 - ADDED_V1_737 - GROWN_V1_738 - GROWN_V1_739 - ADDED_V1_746 - ADDED_V1_748 - GROWN_V1_750 - ADDED_V1_752 - ADDED_V1_753 - GROWN_V1_754 - ADDED_V1_757 - ADDED_V1_758 - ADDED_V1_897 == SECTION_V1_725 + GROWN_V1_726 == 28_981
+    assert old != text and size(old, PRODUCTION) - ADDED_V1_731 - GROWN_V1_733 - ADDED_V1_762 - ADDED_V1_771 - ADDED_V1_804 - GROWN_V1_820 - ADDED_V1_850 - GROWN_V1_851 - GROWN_V1_852 - GROWN_V1_869 - ADDED_V1_870 - ADDED_V1_872 - ADDED_V1_875 - ADDED_V1_885 - GROWN_V1_886 - GROWN_V1_887 - GROWN_V1_888 - GROWN_V1_898 - GROWN_V1_902 - GROWN_V1_907 - GROWN_V1_909 - GROWN_V1_927 - GROWN_V1_928 - GROWN_V1_953 - GROWN_V1_956 - GROWN_V1_1010 - GROWN_V1_1023 - GROWN_V1_1032 - GROWN_V1_1035 - ADDED_V1_737 - GROWN_V1_738 - GROWN_V1_739 - ADDED_V1_746 - ADDED_V1_748 - GROWN_V1_750 - ADDED_V1_752 - ADDED_V1_753 - GROWN_V1_754 - ADDED_V1_757 - ADDED_V1_758 - ADDED_V1_897 == SECTION_V1_725 + GROWN_V1_726 == 28_981
     with pytest.raises(ValueError):
         section_lines(old, WORKFLOWS)
     # the Quickstart's new link is checked against its heading (review iter-593 nit 4)
@@ -5243,7 +5284,8 @@ def test_the_v1_728_room_holds_three_paragraphs_and_no_second_example():
     # v1.1010 (row CAL7c): GROWN_V1_1010, step 9's lock sentence less the pin sentence and the promote lead-in dropped for room (tests/test_readme_stale_lock_v1_1010.py)
     # v1.1023 (row OUT4b): GROWN_V1_1023, the promote paragraph's rotated-FILE sentence less the cheaper-challenger clause dropped for room (tests/test_readme_promote_rotated_v1_1023.py)
     # v1.1032 (row DOC114): GROWN_V1_1032, step 9's lock sentence restated with the cost of a left lock, any host's lock by age and the margin's pointer (tests/test_readme_stale_lock_words_v1_1032.py)
-    assert size(text, PRODUCTION) - ADDED_V1_731 - GROWN_V1_733 - ADDED_V1_762 - ADDED_V1_771 - ADDED_V1_804 - GROWN_V1_820 - ADDED_V1_850 - GROWN_V1_851 - GROWN_V1_852 - GROWN_V1_869 - ADDED_V1_870 - ADDED_V1_872 - ADDED_V1_875 - ADDED_V1_885 - GROWN_V1_886 - GROWN_V1_887 - GROWN_V1_888 - GROWN_V1_898 - GROWN_V1_902 - GROWN_V1_907 - GROWN_V1_909 - GROWN_V1_927 - GROWN_V1_928 - GROWN_V1_953 - GROWN_V1_956 - GROWN_V1_1010 - GROWN_V1_1023 - GROWN_V1_1032 == SECTION_V1_727 == 25_851
+    # v1.1035 (row DOC116): GROWN_V1_1035, the savings clause before build cost and the record-format clause 9 bytes shorter (tests/test_readme_savings_caveat_v1_1035.py)
+    assert size(text, PRODUCTION) - ADDED_V1_731 - GROWN_V1_733 - ADDED_V1_762 - ADDED_V1_771 - ADDED_V1_804 - GROWN_V1_820 - ADDED_V1_850 - GROWN_V1_851 - GROWN_V1_852 - GROWN_V1_869 - ADDED_V1_870 - ADDED_V1_872 - ADDED_V1_875 - ADDED_V1_885 - GROWN_V1_886 - GROWN_V1_887 - GROWN_V1_888 - GROWN_V1_898 - GROWN_V1_902 - GROWN_V1_907 - GROWN_V1_909 - GROWN_V1_927 - GROWN_V1_928 - GROWN_V1_953 - GROWN_V1_956 - GROWN_V1_1010 - GROWN_V1_1023 - GROWN_V1_1032 - GROWN_V1_1035 == SECTION_V1_727 == 25_851
 
 
 def test_the_workflow_cap_fails_one_byte_over():

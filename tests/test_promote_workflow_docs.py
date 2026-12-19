@@ -23,7 +23,7 @@ import test_call_workflow as plain
 import test_promote_workflow_cli as cli_tests
 from test_promote_workflow_cli import BOTH_MID, BOTH_NANO, NANO_MID, base, demo, run  # noqa: F401 (fixture)
 from test_readme_production import PRODUCTION, cap_problems, link_problems, paragraphs, size
-from test_readme_trim import GROWN_V1_898, GROWN_V1_902, GROWN_V1_907, GROWN_V1_909, GROWN_V1_927, GROWN_V1_928, GROWN_V1_953, GROWN_V1_956, GROWN_V1_1010, GROWN_V1_1023, GROWN_V1_1032  # v1.898 (row DOC82)
+from test_readme_trim import GROWN_V1_898, GROWN_V1_902, GROWN_V1_907, GROWN_V1_909, GROWN_V1_927, GROWN_V1_928, GROWN_V1_953, GROWN_V1_956, GROWN_V1_1010, GROWN_V1_1023, GROWN_V1_1032, GROWN_V1_1035  # v1.898 (row DOC82)
 from test_readme_trim import (ADDED_V1_762, ADDED_V1_771, ADDED_V1_757, ADDED_V1_758, ADDED_V1_737, ADDED_V1_746, ADDED_V1_748, ADDED_V1_752, ADDED_V1_753, ADDED_V1_804, GROWN_V1_754, CHECKS_LEAD_V1_748, GROWN_V1_738, GROWN_V1_739, GROWN_V1_750, SELECT_GROWN_V1_750, WORKFLOWS, WORKFLOWS_CAP,
                               WORKFLOWS_CAP_V1_727, WORKFLOWS_V1_727, WORKFLOW_CAP_V1_724, without_v1_752, workflow_paragraphs)
 
@@ -125,7 +125,8 @@ def test_the_section_stays_under_its_cap_with_room_for_one_paragraph_but_no_tran
     # v1.1010 (row CAL7c): GROWN_V1_1010, step 9's lock sentence less the pin sentence and the promote lead-in dropped for room (tests/test_readme_stale_lock_v1_1010.py)
     # v1.1023 (row OUT4b): GROWN_V1_1023, the promote paragraph's rotated-FILE sentence less the cheaper-challenger clause dropped for room (tests/test_readme_promote_rotated_v1_1023.py)
     # v1.1032 (row DOC114): GROWN_V1_1032, step 9's lock sentence restated with the cost of a left lock, any host's lock by age and the margin's pointer (tests/test_readme_stale_lock_words_v1_1032.py)
-    assert size(text, PRODUCTION) == 26_724 + ADDED_V1_762 + ADDED_V1_771 + ADDED_V1_804 + GROWN_V1_820 + ADDED_V1_850 + GROWN_V1_851 + GROWN_V1_852 + GROWN_V1_869 + ADDED_V1_870 + ADDED_V1_872 + ADDED_V1_875 + ADDED_V1_885 + GROWN_V1_886 + GROWN_V1_887 + GROWN_V1_888 + GROWN_V1_898 + GROWN_V1_902 + GROWN_V1_907 + GROWN_V1_909 + GROWN_V1_927 + GROWN_V1_928 + GROWN_V1_953 + GROWN_V1_956 + GROWN_V1_1010 + GROWN_V1_1023 + GROWN_V1_1032  # v1.762 (row DEL3a): the paragraph on the depth cap
+    # v1.1035 (row DOC116): GROWN_V1_1035, the savings clause before build cost and the record-format clause 9 bytes shorter (tests/test_readme_savings_caveat_v1_1035.py)
+    assert size(text, PRODUCTION) == 26_724 + ADDED_V1_762 + ADDED_V1_771 + ADDED_V1_804 + GROWN_V1_820 + ADDED_V1_850 + GROWN_V1_851 + GROWN_V1_852 + GROWN_V1_869 + ADDED_V1_870 + ADDED_V1_872 + ADDED_V1_875 + ADDED_V1_885 + GROWN_V1_886 + GROWN_V1_887 + GROWN_V1_888 + GROWN_V1_898 + GROWN_V1_902 + GROWN_V1_907 + GROWN_V1_909 + GROWN_V1_927 + GROWN_V1_928 + GROWN_V1_953 + GROWN_V1_956 + GROWN_V1_1010 + GROWN_V1_1023 + GROWN_V1_1032 + GROWN_V1_1035  # v1.762 (row DEL3a): the paragraph on the depth cap
 
 
 # ---- each claim on the library and the command line -------------------------------------------------------
@@ -301,12 +302,12 @@ def test_design_changelog_and_note_state_v1_746():
     assert "602 bytes held since v1.728 (row CHAIN4d)" not in design
     status = design.splitlines()[2]
     # until v1.747 it led; from v1.747 (row CHAIN6a) it came second, and its line was the one before the last
-    assert status.startswith("Status: v1.1034, 2026-12-18 (v1.1034, ")  # the newest version leads (each version moves this pin)
+    assert status.startswith("Status: v1.1035, 2026-12-18 (v1.1035, ")  # the newest version leads (each version moves this pin)
     # until v1.751 its clause was the line's last; from v1.751 (row DOC59a) it has left the line, so it is in
     # CHANGELOG.md alone and v1.747's (row CHAIN6a) ended the line, from v1.752 (row DOC59b) v1.748's (row CHAIN6b)
     assert "; v1.746, " not in status and "(row CHAIN4d)" not in status
     assert "; v1.745, " not in status  # from v1.750 (row DEMO1) v1.745's clause has left the line
-    assert status.endswith("(row OUT5); earlier versions are in CHANGELOG.md)")  # the oldest clause kept ends it
+    assert status.endswith("(row STATS2); earlier versions are in CHANGELOG.md)")  # the oldest clause kept ends it
     assert status.isascii() and len(status.encode("utf-8")) <= 6_000
     changelog = read("CHANGELOG.md").rstrip("\n").splitlines()
     # from v1.749 (row CHAIN6c) each line below is one further from the end
@@ -329,10 +330,10 @@ def test_design_changelog_and_note_state_v1_746():
     # from v1.769 (row BATCH1e) each changelog line below is one further from the end
     # from v1.770 (row BATCH1c) each changelog line below is one further from the end
     # from v1.771 (row BATCH1g) each changelog line below is one further from the end
-    assert changelog[-289].startswith("- v1.746 (2026-11-30): docs and tests (5.2, row CHAIN4d). ")
-    assert changelog[-289].count("The paragraph is 556 bytes and the section 4,319, under its 5,000 cap; ") == 1
-    assert changelog[-289].isascii() and len(changelog[-289].encode("utf-8")) <= 600
-    assert changelog[-290].startswith("- v1.745 (2026-11-30): ")
+    assert changelog[-290].startswith("- v1.746 (2026-11-30): docs and tests (5.2, row CHAIN4d). ")
+    assert changelog[-290].count("The paragraph is 556 bytes and the section 4,319, under its 5,000 cap; ") == 1
+    assert changelog[-290].isascii() and len(changelog[-290].encode("utf-8")) <= 600
+    assert changelog[-291].startswith("- v1.745 (2026-11-30): ")
     # the Harvey line keeps its v1.745 words and its change (row CHAIN6), until v1.748 (row CHAIN6b) names the checks
     note = read("research/production-lessons.md")
     assert note.count("and from v1.745 `model-routing promote --workflow` runs that check from the command line. "

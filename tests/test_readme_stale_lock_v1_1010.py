@@ -17,10 +17,10 @@ from pathlib import Path
 
 from model_routing import cli
 from test_readme_production import PRODUCTION, PRODUCTION_CAP, paragraphs, size
-from test_readme_trim import (DROPPED_V1_1010, GROWN_V1_1010, GROWN_V1_1023, GROWN_V1_1032, HOLD_CUT_V1_1010, LINKS_B7B2D24, LOCKS_V1_1010,
+from test_readme_trim import (DROPPED_V1_1010, GROWN_V1_1010, GROWN_V1_1023, GROWN_V1_1032, GROWN_V1_1035, HOLD_CUT_V1_1010, LINKS_B7B2D24, LOCKS_V1_1010,
                               PIN_CUT_V1_1010, PIN_END_V1_1010, PIN_V1_1009, PIN_V1_1010, README_SHA256_V1_999,
                               README_SHA256_V1_1009, SAVE_CUT_V1_1010, SAVE_END_V1_1010, STEP9_END_V1_1009,
-                              SWAPS_V1_1010, lost_links, without_v1_1000, without_v1_1010, without_v1_1032)
+                              SWAPS_V1_1010, lost_links, without_v1_1000, without_v1_1010, without_v1_1032, without_v1_1035)
 
 ROOT = Path(__file__).resolve().parents[1]
 README = ROOT / "README.md"
@@ -99,7 +99,8 @@ def test_the_sentence_names_the_age_s_margin_the_unsafe_case_and_its_remedy():
 
 
 def test_each_dropped_clause_is_stated_where_its_paragraph_s_pointer_names():
-    text, design = _read(README), _read(DESIGN)
+    # from v1.1035 (row DOC116), which rewords the savings clause, v1.1034's README
+    text, design = without_v1_1035(_read(README)), _read(DESIGN)
     then = without_v1_1010(text)
     for cut in (PIN_CUT_V1_1010, SAVE_CUT_V1_1010):
         assert cut not in text and then.count(cut) == 1
@@ -149,7 +150,7 @@ def test_the_section_holds_the_stated_bytes():
     text = _read(README)
     assert size(without_v1_1010(text), PRODUCTION) == SECTION_V1_1009
     # from v1.1023 (row OUT4b) less GROWN_V1_1023, the promote paragraph's change (tests/test_readme_promote_rotated_v1_1023.py)
-    assert size(text, PRODUCTION) - GROWN_V1_1023 - GROWN_V1_1032 == SECTION_V1_1009 + GROWN_V1_1010 == SECTION_V1_1010
+    assert size(text, PRODUCTION) - GROWN_V1_1023 - GROWN_V1_1032 - GROWN_V1_1035 == SECTION_V1_1009 + GROWN_V1_1010 == SECTION_V1_1010
     assert size(text, PRODUCTION) <= PRODUCTION_CAP
     assert PRODUCTION_CAP - SECTION_V1_1010 == ROOM_V1_1010 and PRODUCTION_CAP == 30_000
 
@@ -158,7 +159,7 @@ def test_the_readme_less_v1_1010_has_v1_1009_s_bytes_and_every_transcript_its_ow
     text = _read(README)
     assert hashlib.sha256(without_v1_1010(text).encode("utf-8")).hexdigest() == README_SHA256_V1_1009
     assert TRANSCRIPT.findall(text) == TRANSCRIPT.findall(without_v1_1010(text)) != []
-    assert _bytes(text) - _bytes(without_v1_1010(text)) == GROWN_V1_1010 + GROWN_V1_1023 + GROWN_V1_1032  # with v1.1023's (row OUT4b)
+    assert _bytes(text) - _bytes(without_v1_1010(text)) == GROWN_V1_1010 + GROWN_V1_1023 + GROWN_V1_1032 + GROWN_V1_1035  # with v1.1023's (row OUT4b)
     # without_v1_1000 reads through without_v1_1010, so it still gives v1.999's bytes
     assert hashlib.sha256(without_v1_1000(text).encode("utf-8")).hexdigest() == README_SHA256_V1_999
 
@@ -184,7 +185,8 @@ def test_design_5_2_states_v1_1010_after_v1_956_and_restates_the_room():
     assert lines[at + 1].startswith("- v1.1023 README rotated outcomes (row OUT4b, ")  # from v1.1023 (row OUT4b)
     assert lines[at + 2].startswith("- v1.1032 README stale lock words (row DOC114, ")  # from v1.1032 (row DOC114)
     assert lines[at + 3].startswith("- v1.1034 README savings caveat (row DOC115, ")  # from v1.1034 (row DOC115)
-    assert lines[at + 4].startswith("- v1.668 self-consistency minimum (row JUDGE2b, ")
+    assert lines[at + 4].startswith("- v1.1035 README savings caveat restored (row DOC116, ")  # from v1.1035 (row DOC116)
+    assert lines[at + 5].startswith("- v1.668 self-consistency minimum (row JUDGE2b, ")
     five2 = design.split("\n### 5.2 ", 1)[1].split("\n### 5.3 ", 1)[0]
     assert five2.count(ITEM) == 1 and ITEM.count(LOCKS_V1_1010) == 1
     assert ITEM.endswith(" Tests: tests/test_readme_stale_lock_v1_1010.py.") and ITEM.isascii()
@@ -195,7 +197,7 @@ def test_design_5_2_states_v1_1010_after_v1_956_and_restates_the_room():
     assert design.count("Room, as of v1.") == 1 and "Room, as of v1.956: " not in design
     # v1.1010's room sentence held until v1.1023 (row OUT4b) restated it with its own figures
     # (tests/test_readme_promote_rotated_v1_1023.py)
-    assert "Room, as of v1.1010: " not in design and design.count("Room, as of v1.1032: ") == 1
+    assert "Room, as of v1.1010: " not in design and design.count("Room, as of v1.1035: ") == 1
 
 
 def test_the_changelog_holds_v1_1010_and_its_clause_has_left_the_status_line():
@@ -206,15 +208,15 @@ def test_the_changelog_holds_v1_1010_and_its_clause_has_left_the_status_line():
     # test_the_changelog_holds_v1_1010_and_its_clause_ends_the_status_line until v1.1015 (row CAL9), whose
     # clause pushed v1.1010's off
     changelog = _read(CHANGELOG).rstrip("\n").split("\n")
-    assert changelog[-25] == LINE
-    assert changelog[-26].startswith("- v1.1009 (2026-12-17): ")
+    assert changelog[-26] == LINE
+    assert changelog[-27].startswith("- v1.1009 (2026-12-17): ")
     assert sum(x.startswith("- v1.1010 ") for x in changelog) == 1
     assert LINE.isascii() and not any(d in LINE for d in NO_DASH) and len(LINE.encode("utf-8")) <= 600
     status = _read(DESIGN).split("\n")[2]
-    assert status.startswith("Status: v1.1034, 2026-12-18 (v1.1034, ")  # the newest version leads (each version moves this pin)
+    assert status.startswith("Status: v1.1035, 2026-12-18 (v1.1035, ")  # the newest version leads (each version moves this pin)
     assert CLAUSE not in status and "; v1.1010, " not in status and "(row CAL7c)" not in status  # from v1.1015 (row CAL9)
     assert "; v1.1009, " not in status and "(row CAL7b)" not in status  # from v1.1014 (row CAL8b)
     assert "; v1.1005, " not in status and "(row DOC112)" not in status  # v1.1010's clause pushed v1.1005's off
     assert "; v1.1006, " not in status and "(row CAL8)" not in status  # from v1.1011 (row CAL8a)
-    assert status.endswith(" (row OUT5); earlier versions are in CHANGELOG.md)")
+    assert status.endswith(" (row STATS2); earlier versions are in CHANGELOG.md)")
     assert status.count("; v1.") == 4 and status.isascii() and len(status.encode("utf-8")) <= 6000

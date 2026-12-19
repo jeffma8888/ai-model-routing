@@ -15,7 +15,8 @@ from pathlib import Path
 
 from model_routing import cli, monitor
 from test_readme_production import PRODUCTION, PRODUCTION_CAP, size
-from test_readme_trim import DROPPED_V1_1010, HOLD_CUT_V1_1010, PIN_CUT_V1_1010, SAVE_CUT_V1_1010, SAVE_END_V1_1010
+from test_readme_trim import (DROPPED_V1_1010, GROWN_V1_1035, HOLD_CUT_V1_1010, PIN_CUT_V1_1010, SAVE_CUT_V1_1010,
+                              SAVE_END_V1_1010, without_v1_1035)
 
 ROOT = Path(__file__).resolve().parents[1]
 README = ROOT / "README.md"
@@ -93,7 +94,8 @@ def test_design_5_2_states_v1_1034_after_v1_1032():
     lines = design.split("\n")
     [at] = [i for i, line in enumerate(lines) if line == ITEM]
     assert lines[at - 1].startswith("- v1.1032 README stale lock words (row DOC114, ")
-    assert lines[at + 1].startswith("- v1.668 self-consistency minimum (row JUDGE2b, ")
+    assert lines[at + 1].startswith("- v1.1035 README savings caveat restored (row DOC116, ")  # from v1.1035 (row DOC116)
+    assert lines[at + 2].startswith("- v1.668 self-consistency minimum (row JUDGE2b, ")
     assert _subsection(design, "### 5.2 ", "### 5.3 ").count(ITEM) == 1
     assert sum(x.startswith("- v1.1034 ") for x in lines) == 1
     assert ITEM.endswith(" Tests: tests/test_readme_savings_caveat_v1_1034.py.") and ITEM.isascii()
@@ -103,15 +105,17 @@ def test_design_5_2_states_v1_1034_after_v1_1032():
 # --- the reasons the item gives, each read from the file it names --------------------------------------------------
 
 def test_readme_s_sentence_gives_each_saving_under_a_condition_and_points_to_8_3_without_the_caveat():
-    text = _read(README)
+    text = without_v1_1035(_read(README))  # from v1.1035 (row DOC116): v1.1034's bytes, before its short form
     sentence = _opportunities_sentence(text)
     words = "if a route at that cost served all its calls and cleared the bar"
     assert sentence.count(words) == 1 and ITEM.count("`" + words + "`") == 1
     assert sentence.endswith(SAVE_END_V1_1010 + " (`DESIGN.md` 8.3 and 10).")
-    # the caveat is in no README line, in either form; a version that restores a short form (the item's 34 or 7
-    # bytes freed) replaces this pin with one of its words (review iter-998 nit 3)
+    # the caveat is in no line of v1.1034's README, in either form; v1.1035 (row DOC116) restores the reworded
+    # form, 7 bytes freed and 2 more, so the README of today holds its words (review iter-998 nit 3)
     assert "hypothetical" not in text and SAVE_CUT_V1_1010 not in text and CAVEAT not in text
     assert "training, hosting or building" not in text
+    now = _opportunities_sentence(_read(README))
+    assert now.count(CLAUSE_NEW) == 1 and CLAUSE_OLD not in now and CAVEAT not in now  # from v1.1035 (row DOC116)
 
 
 def test_8_3_s_hypothetical_sub_bullet_states_the_caveat_the_item_quotes():
@@ -139,7 +143,7 @@ def test_report_help_and_the_docstring_call_each_saving_a_hypothetical():
 
 
 def test_the_section_s_room_is_below_either_short_form_s_bytes():
-    text = _read(README)
+    text = without_v1_1035(_read(README))  # from v1.1035 (row DOC116): v1.1034's bytes, whose room this pins
     assert size(text, PRODUCTION) == SECTION_V1_1032 and PRODUCTION_CAP - SECTION_V1_1032 == ROOM_V1_1032
     # the sentence ending with the short form, or its clause reworded (review iter-998 should-fix 1)
     sentence = _opportunities_sentence(text)
@@ -156,8 +160,11 @@ def test_the_section_s_room_is_below_either_short_form_s_bytes():
     assert ITEM.count("a condition on the route that says nothing of what building it costs") == 1
     assert ITEM.count("so a README reader meets the caveat only there") == 1
     assert "would cost another paragraph" not in ITEM
-    assert _read(DESIGN).count(f"Room, as of v1.1032: `## Running it in production` is {SECTION_V1_1032:,} of its "
-                               f"{PRODUCTION_CAP:,}-byte cap (v1.629), {ROOM_V1_1032:,} bytes of room") == 1
+    # from v1.1035 (row DOC116) the room sentence is v1.1035's, GROWN_V1_1035 bytes on
+    assert "Room, as of v1.1032: " not in _read(DESIGN)
+    assert _read(DESIGN).count(f"Room, as of v1.1035: `## Running it in production` is "
+                               f"{SECTION_V1_1032 + GROWN_V1_1035:,} of its {PRODUCTION_CAP:,}-byte cap (v1.629), "
+                               f"{ROOM_V1_1032 - GROWN_V1_1035:,} bytes of room") == 1
 
 
 # --- v1.1010's room words, restated --------------------------------------------------------------------------------
@@ -191,15 +198,20 @@ def test_v1_1010_s_changelog_line_keeps_its_words_and_v1_1034_s_item_restates_th
 
 # --- CHANGELOG and the Status line --------------------------------------------------------------------------------
 
-def test_the_changelog_ends_with_v1_1034_and_the_status_line_leads_with_it():
+def test_the_changelog_holds_v1_1034_and_its_clause_comes_second_in_the_status_line():
+    # named test_the_changelog_ends_with_v1_1034_and_the_status_line_leads_with_it until v1.1035 (row DOC116),
+    # whose line follows it and whose clause leads
     changelog = _read(CHANGELOG).rstrip("\n").split("\n")
-    assert changelog[-1] == LINE
-    assert changelog[-2].startswith("- v1.1033 (2026-12-18): ")
+    assert changelog[-2] == LINE
+    assert changelog[-3].startswith("- v1.1033 (2026-12-18): ")
+    assert changelog[-1].startswith("- v1.1035 (2026-12-18): ")  # from v1.1035 (row DOC116)
     assert sum(x.startswith("- v1.1034 ") for x in changelog) == 1
     assert LINE.isascii() and not any(d in LINE for d in NO_DASH) and len(LINE.encode("utf-8")) <= 600
     status = _read(DESIGN).split("\n")[2]
-    assert status.startswith("Status: v1.1034, 2026-12-18 (" + CLAUSE + "; v1.1033, docs and tests: ")
-    assert status.endswith(" (row OUT5)" + END)  # from v1.1034 (row DOC115)
+    assert status.startswith("Status: v1.1035, 2026-12-18 (v1.1035, ")  # the newest version leads (each version moves this pin)
+    assert status.count("(row DOC116); " + CLAUSE + "; v1.1033, docs and tests: ") == 1  # from v1.1035
+    assert status.endswith(" (row STATS2)" + END)  # from v1.1035 (row DOC116)
+    assert "; v1.1030, " not in status and "(row OUT5)" not in status  # from v1.1035 (row DOC116)
     assert "; v1.1029, " not in status and "(row CAL10e)" not in status  # from v1.1034 (row DOC115)
     assert status.count("; v1.") == 4 and status.isascii() and len(status.encode("utf-8")) <= 6000
-    assert re.fullmatch(r"Status: v1\.1034, 2026-12-18 \(.*\)", status)
+    assert re.fullmatch(r"Status: v1\.1035, 2026-12-18 \(.*\)", status)  # from v1.1035 (row DOC116)

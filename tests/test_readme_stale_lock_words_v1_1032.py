@@ -18,9 +18,9 @@ from pathlib import Path
 
 from model_routing import cli
 from test_readme_production import PRODUCTION, PRODUCTION_CAP, size
-from test_readme_trim import (GROWN_V1_1032, LOCKS_V1_1010, LOCKS_V1_1032, README_SHA256_V1_1022,
+from test_readme_trim import (GROWN_V1_1032, GROWN_V1_1035, LOCKS_V1_1010, LOCKS_V1_1032, README_SHA256_V1_1022,
                               README_SHA256_V1_1031, STEP9_END_V1_1009, SWAPS_V1_1032, without_v1_1023,
-                              without_v1_1032)
+                              without_v1_1032, without_v1_1035)
 
 ROOT = Path(__file__).resolve().parents[1]
 README = ROOT / "README.md"
@@ -138,7 +138,9 @@ def test_only_the_stated_words_changed():
 def test_the_section_holds_the_stated_bytes():
     text = _read(README)
     assert size(without_v1_1032(text), PRODUCTION) == SECTION_V1_1031
-    assert size(text, PRODUCTION) == SECTION_V1_1031 + GROWN_V1_1032 == SECTION_V1_1032 <= PRODUCTION_CAP
+    # from v1.1035 (row DOC116) v1.1032's bytes are the README less v1.1035's words, and today's GROWN_V1_1035 more
+    assert size(without_v1_1035(text), PRODUCTION) == SECTION_V1_1031 + GROWN_V1_1032 == SECTION_V1_1032 <= PRODUCTION_CAP
+    assert size(text, PRODUCTION) == SECTION_V1_1032 + GROWN_V1_1035 <= PRODUCTION_CAP
     assert PRODUCTION_CAP - SECTION_V1_1032 == ROOM_V1_1032 and PRODUCTION_CAP == 30_000
 
 
@@ -146,7 +148,9 @@ def test_the_readme_less_v1_1032_has_v1_1031_s_bytes_and_every_transcript_its_ow
     text = _read(README)
     assert hashlib.sha256(without_v1_1032(text).encode("utf-8")).hexdigest() == README_SHA256_V1_1031
     assert TRANSCRIPT.findall(text) == TRANSCRIPT.findall(without_v1_1032(text)) != []
-    assert _bytes(text) - _bytes(without_v1_1032(text)) == GROWN_V1_1032
+    # without_v1_1032 undoes v1.1035's words first (row DOC116), so it takes GROWN_V1_1035 bytes more
+    assert _bytes(text) - _bytes(without_v1_1032(text)) == GROWN_V1_1032 + GROWN_V1_1035
+    assert _bytes(without_v1_1035(text)) - _bytes(without_v1_1032(text)) == GROWN_V1_1032
     # without_v1_1023 reads through without_v1_1032, so it still gives v1.1022's bytes
     assert hashlib.sha256(without_v1_1023(text).encode("utf-8")).hexdigest() == README_SHA256_V1_1022
 
@@ -171,7 +175,8 @@ def test_design_5_2_states_v1_1032_after_v1_1023_and_restates_the_room():
     [at] = [i for i, line in enumerate(lines) if line == ITEM]
     assert lines[at - 1].startswith("- v1.1023 README rotated outcomes (row OUT4b, ")
     assert lines[at + 1].startswith("- v1.1034 README savings caveat (row DOC115, ")  # from v1.1034 (row DOC115)
-    assert lines[at + 2].startswith("- v1.668 self-consistency minimum (row JUDGE2b, ")
+    assert lines[at + 2].startswith("- v1.1035 README savings caveat restored (row DOC116, ")  # from v1.1035 (row DOC116)
+    assert lines[at + 3].startswith("- v1.668 self-consistency minimum (row JUDGE2b, ")
     five2 = design.split("\n### 5.2 ", 1)[1].split("\n### 5.3 ", 1)[0]
     assert five2.count(ITEM) == 1 and ITEM.count(LOCKS_V1_1032) == 1
     assert ITEM.endswith(" Tests: tests/test_readme_stale_lock_words_v1_1032.py.") and ITEM.isascii()
@@ -187,8 +192,9 @@ def test_design_5_2_states_v1_1032_after_v1_1023_and_restates_the_room():
     assert ten.count("a job whose runs have no such bound leaves the option off.") == 1
     assert sum(x.startswith("- v1.1032 ") for x in lines) == 1
     assert design.count("Room, as of v1.") == 1 and "Room, as of v1.1023: " not in design
-    assert design.count(f"Room, as of v1.1032: `## Running it in production` is {SECTION_V1_1032:,} of its "
-                        f"{PRODUCTION_CAP:,}-byte cap (v1.629), {ROOM_V1_1032:,} bytes of room, which the README "
+    # from v1.1035 (row DOC116) the room sentence is v1.1035's, GROWN_V1_1035 bytes on
+    assert design.count(f"Room, as of v1.1035: `## Running it in production` is {SECTION_V1_1032 + GROWN_V1_1035:,} of its "
+                        f"{PRODUCTION_CAP:,}-byte cap (v1.629), {ROOM_V1_1032 - GROWN_V1_1035:,} bytes of room, which the README "
                         "words of later rows share.") == 1
 
 
@@ -196,16 +202,17 @@ def test_the_changelog_holds_v1_1032_and_its_clause_comes_second_in_the_status_l
     # named test_the_changelog_ends_with_v1_1032_and_the_status_line_leads_with_it until v1.1033 (row DOC113),
     # whose line follows it and whose clause leads
     changelog = _read(CHANGELOG).rstrip("\n").split("\n")
-    assert changelog[-3] == LINE
-    assert changelog[-4].startswith("- v1.1031 (2026-12-18): ")
-    assert changelog[-2].startswith("- v1.1033 (2026-12-18): ")  # from v1.1033 (row DOC113)
+    assert changelog[-4] == LINE
+    assert changelog[-5].startswith("- v1.1031 (2026-12-18): ")
+    assert changelog[-3].startswith("- v1.1033 (2026-12-18): ")  # from v1.1033 (row DOC113)
     assert sum(x.startswith("- v1.1032 ") for x in changelog) == 1
     assert LINE.isascii() and not any(d in LINE for d in NO_DASH) and len(LINE.encode("utf-8")) <= 600
     status = _read(DESIGN).split("\n")[2]
-    assert status.startswith("Status: v1.1034, 2026-12-18 (v1.1034, ")  # the newest version leads (each version moves this pin)
+    assert status.startswith("Status: v1.1035, 2026-12-18 (v1.1035, ")  # the newest version leads (each version moves this pin)
     assert status.count("(row DOC113); " + CLAUSE + "; v1.1031, spec, code and tests: ") == 1  # from v1.1033
     assert "; v1.1027, " not in status and "(row CAL10a)" not in status  # v1.1032's clause pushed v1.1027's off
-    assert status.endswith(" (row OUT5)" + END)  # from v1.1034 (row DOC115)
+    assert status.endswith(" (row STATS2)" + END)  # from v1.1035 (row DOC116)
+    assert "; v1.1030, " not in status and "(row OUT5)" not in status  # from v1.1035 (row DOC116)
     assert "; v1.1029, " not in status and "(row CAL10e)" not in status  # from v1.1034 (row DOC115)
     assert "; v1.1028, " not in status and "(row ARGS2)" not in status  # from v1.1033 (row DOC113)
     assert status.count("; v1.") == 4 and status.isascii() and len(status.encode("utf-8")) <= 6000
