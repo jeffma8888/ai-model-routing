@@ -12,7 +12,7 @@ is under the shortest of the seven, so a later production option goes in the new
 README link to a heading, in the README or in another Markdown file of the repo, resolves. A docs
 slice: no package module changes, so these tests passed when they were written.
 
-DESIGN 5.2 v1.629 (row PROD1f): `## Running it in production` is at most PRODUCTION_CAP bytes by the
+DESIGN 5.2 v1.629 (row PROD1f): `## Running it in production` is at most PRODUCTION_CAP_V1_629 bytes by the
 same measure: its size at v1.629 plus PRODUCTION_MARGIN, room for two paragraphs the size of its
 longest (LONGEST, the one on `promote`) but not three. A later version whose text does not fit trims
 an older paragraph or moves its detail to DESIGN; only a version that states its reason raises the

@@ -140,7 +140,7 @@ def test_the_section_holds_the_stated_bytes():
     assert size(without_v1_1032(text), PRODUCTION) == SECTION_V1_1031
     # from v1.1035 (row DOC116) v1.1032's bytes are the README less v1.1035's words, and today's GROWN_V1_1035 more
     assert size(without_v1_1035(text), PRODUCTION) == SECTION_V1_1031 + GROWN_V1_1032 == SECTION_V1_1032 <= PRODUCTION_CAP_V1_629
-    assert size(text, PRODUCTION) == SECTION_V1_1032 + GROWN_V1_1035 <= PRODUCTION_CAP_V1_629
+    assert size(text, PRODUCTION) == SECTION_V1_1032 + GROWN_V1_1035 <= PRODUCTION_CAP  # the current cap from v1.1041 (row DOC117)
     assert PRODUCTION_CAP_V1_629 - SECTION_V1_1032 == ROOM_V1_1032 and PRODUCTION_CAP_V1_629 == 30_000
 
 
