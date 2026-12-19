@@ -287,9 +287,11 @@ def test_v1_1004_and_v1_1033_items_keep_their_bytes():
         assert x.startswith(start) and hashlib.sha256(x.encode("utf-8")).hexdigest() == digest, start
 
 
-def test_the_changelog_holds_v1_1040_and_its_clause_comes_second_in_the_status_line():
+def test_the_changelog_holds_v1_1040_and_its_clause_ends_the_status_line():
     # named test_the_changelog_ends_with_v1_1040_and_the_status_line_leads_with_it until v1.1041 (row DOC117),
-    # whose line follows it and whose clause leads
+    # whose line follows it and whose clause leads, and
+    # test_the_changelog_holds_v1_1040_and_its_clause_comes_second_in_the_status_line until v1.1044 (row ARGS4a),
+    # whose clause made v1.1040's the line's last
     changelog = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")
     assert changelog[-5] == LINE
     assert changelog[-6].startswith("- v1.1039 (2026-12-19): ")
