@@ -236,7 +236,8 @@ def test_design_states_v1_689_in_10_and_the_changelog_the_version():
     lead = "  - v1.689 `report --log PATH --delegation [--tasks PATH] [--json]` (row DEL2b, 8.3 v1.688): "
     [mine] = [line for line in ten.splitlines() if line.startswith(lead)]
     lines = ten.splitlines()
-    assert lines[lines.index(mine) - 1].startswith("  - v1.646 `report --log PATH --opportunities --stats PATH ")
+    assert lines[lines.index(mine) - 1].startswith("  - v1.1037 the savings note (row OPP3, ")  # from v1.1037 (row OPP3)
+    assert lines[lines.index(mine) - 2].startswith("  - v1.646 `report --log PATH --opportunities --stats PATH ")
     for kept in ("`error: --delegation reads mode records alone, so it takes no FLAG`",
                  "`error: --tasks needs --opportunities or --delegation: only the savings and delegation reports "
                  "read it`", "a None as `n/a` and a key the row lacks as `-`",

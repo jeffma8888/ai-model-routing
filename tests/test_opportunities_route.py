@@ -223,7 +223,9 @@ def argv(p, *extra):
 
 
 def body(out):
-    lines = out.rstrip("\n").split("\n")
+    # the table's lines alone: from v1.1037 (row OPP3) a table with a row under a target is followed by an
+    # empty line and the savings note, which tests/test_opportunities_note_v1_1037.py pins
+    lines = out.split("\n\n")[0].rstrip("\n").split("\n")
     return lines[0].split(), [line.split() for line in lines[2:]]
 
 

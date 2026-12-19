@@ -142,7 +142,8 @@ def test_design_5_2_states_v1_956_after_v1_953_and_restates_the_room():
     assert lines[at + 3].startswith("- v1.1032 README stale lock words (row DOC114, ")  # from v1.1032 (row DOC114)
     assert lines[at + 4].startswith("- v1.1034 README savings caveat (row DOC115, ")  # from v1.1034 (row DOC115)
     assert lines[at + 5].startswith("- v1.1035 README savings caveat restored (row DOC116, ")  # from v1.1035 (row DOC116)
-    assert lines[at + 6].startswith("- v1.668 self-consistency minimum (row JUDGE2b, ")
+    assert lines[at + 6].startswith("- v1.1037 the savings note in the output (row OPP3; ")  # from v1.1037 (row OPP3)
+    assert lines[at + 7].startswith("- v1.668 self-consistency minimum (row JUDGE2b, ")
     five2 = design.split("\n### 5.2 ", 1)[1].split("\n### 5.3 ", 1)[0]
     item = lines[at]
     assert five2.count(item) == 1
@@ -198,15 +199,15 @@ def test_the_changelog_holds_v1_956_and_its_clause_has_left_the_status_line():
     # test_the_changelog_holds_v1_956_and_its_clause_ends_the_status_line until v1.961 (row LOG5a), whose clause
     # pushed v1.956's off
     changelog = _read(CHANGELOG).rstrip("\n").split("\n")
-    assert changelog[-81] == V1_956_LINE
-    assert changelog[-82].startswith("- v1.955 (2026-12-14): ")
+    assert changelog[-82] == V1_956_LINE
+    assert changelog[-83].startswith("- v1.955 (2026-12-14): ")
     assert sum(line.startswith("- v1.956 ") for line in changelog) == 1
     assert V1_956_LINE.isascii() and not any(d in V1_956_LINE for d in NO_DASH)
     assert _bytes(V1_956_LINE) <= 600 and "bytes" not in V1_956_LINE
     status = _read(DESIGN).split("\n")[2]
-    assert status.startswith("Status: v1.1036, 2026-12-18 (v1.1036, ")  # from v1.957 (row LOG2d)
+    assert status.startswith("Status: v1.1037, 2026-12-18 (v1.1037, ")  # from v1.957 (row LOG2d)
     assert "; v1.956, " not in status and "(row LOG2b)" not in status and CLAUSE_V1_956 not in status  # from v1.961 (row LOG5a)
     assert "; v1.955, " not in status and "(row LOG2c)" not in status  # from v1.960 (row LOG5)
     assert "; v1.951, " not in status and "(row LOG3)" not in status  # v1.956's clause pushed v1.951's off
-    assert status.endswith(" (row DOC114); earlier versions are in CHANGELOG.md)")
+    assert status.endswith(" (row DOC113); earlier versions are in CHANGELOG.md)")
     assert status.count("; v1.") == 4 and status.isascii() and not any(d in status for d in NO_DASH)

@@ -95,7 +95,8 @@ def test_design_5_2_states_v1_1034_after_v1_1032():
     [at] = [i for i, line in enumerate(lines) if line == ITEM]
     assert lines[at - 1].startswith("- v1.1032 README stale lock words (row DOC114, ")
     assert lines[at + 1].startswith("- v1.1035 README savings caveat restored (row DOC116, ")  # from v1.1035 (row DOC116)
-    assert lines[at + 2].startswith("- v1.668 self-consistency minimum (row JUDGE2b, ")
+    assert lines[at + 2].startswith("- v1.1037 the savings note in the output (row OPP3; ")  # from v1.1037 (row OPP3)
+    assert lines[at + 3].startswith("- v1.668 self-consistency minimum (row JUDGE2b, ")
     assert _subsection(design, "### 5.2 ", "### 5.3 ").count(ITEM) == 1
     assert sum(x.startswith("- v1.1034 ") for x in lines) == 1
     assert ITEM.endswith(" Tests: tests/test_readme_savings_caveat_v1_1034.py.") and ITEM.isascii()
@@ -202,16 +203,16 @@ def test_the_changelog_holds_v1_1034_and_its_clause_comes_second_in_the_status_l
     # named test_the_changelog_ends_with_v1_1034_and_the_status_line_leads_with_it until v1.1035 (row DOC116),
     # whose line follows it and whose clause leads
     changelog = _read(CHANGELOG).rstrip("\n").split("\n")
-    assert changelog[-3] == LINE
-    assert changelog[-4].startswith("- v1.1033 (2026-12-18): ")
-    assert changelog[-2].startswith("- v1.1035 (2026-12-18): ")  # from v1.1035 (row DOC116)
+    assert changelog[-4] == LINE
+    assert changelog[-5].startswith("- v1.1033 (2026-12-18): ")
+    assert changelog[-3].startswith("- v1.1035 (2026-12-18): ")  # from v1.1035 (row DOC116)
     assert sum(x.startswith("- v1.1034 ") for x in changelog) == 1
     assert LINE.isascii() and not any(d in LINE for d in NO_DASH) and len(LINE.encode("utf-8")) <= 600
     status = _read(DESIGN).split("\n")[2]
-    assert status.startswith("Status: v1.1036, 2026-12-18 (v1.1036, ")  # the newest version leads (each version moves this pin)
+    assert status.startswith("Status: v1.1037, 2026-12-18 (v1.1037, ")  # the newest version leads (each version moves this pin)
     assert status.count("(row DOC116); " + CLAUSE + "; v1.1033, docs and tests: ") == 1  # from v1.1035
-    assert status.endswith(" (row DOC114)" + END)  # from v1.1036 (row ARGS3)
+    assert status.endswith(" (row DOC113)" + END)  # from v1.1037 (row OPP3)
     assert "; v1.1030, " not in status and "(row OUT5)" not in status  # from v1.1035 (row DOC116)
     assert "; v1.1029, " not in status and "(row CAL10e)" not in status  # from v1.1034 (row DOC115)
     assert status.count("; v1.") == 4 and status.isascii() and len(status.encode("utf-8")) <= 6000
-    assert re.fullmatch(r"Status: v1\.1036, 2026-12-18 \(.*\)", status)  # from v1.1036 (row ARGS3)
+    assert re.fullmatch(r"Status: v1\.1037, 2026-12-18 \(.*\)", status)  # from v1.1037 (row OPP3)

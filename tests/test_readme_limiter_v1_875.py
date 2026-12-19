@@ -188,7 +188,8 @@ def test_design_5_2_states_v1_875_after_v1_872_and_restates_the_room():
     assert lines[at + 18].startswith("- v1.1032 README stale lock words (row DOC114, ")  # from v1.1032 (row DOC114)
     assert lines[at + 19].startswith("- v1.1034 README savings caveat (row DOC115, ")  # from v1.1034 (row DOC115)
     assert lines[at + 20].startswith("- v1.1035 README savings caveat restored (row DOC116, ")  # from v1.1035 (row DOC116)
-    assert lines[at + 21].startswith("- v1.668 self-consistency minimum (row JUDGE2b, ")
+    assert lines[at + 21].startswith("- v1.1037 the savings note in the output (row OPP3; ")  # from v1.1037 (row OPP3)
+    assert lines[at + 22].startswith("- v1.668 self-consistency minimum (row JUDGE2b, ")
     assert mine.startswith("- v1.875 README a limiter of your own (row BUDGET7b, the last part of row BUDGET7, review "
                            "iter-786 nits 1 and 2; 4.6 v1.873): ")
     for words in ("said a limit shared by many processes still needs a gateway or the provider's own; from v1.875 it "
@@ -224,7 +225,7 @@ def test_the_changelog_holds_v1_875_and_the_status_line_no_longer_does():
     # named test_the_changelog_ends_with_v1_875_and_the_status_line_leads_with_it until v1.876 (row DEADLINE1a),
     # whose line follows it and whose clause leads
     changelog = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")
-    last = changelog[-162]
+    last = changelog[-163]
     assert last.startswith("- v1.875 (2026-12-09): spec, docs and tests (4.6, 5.2, row BUDGET7b, review iter-786 nits "
                            "1 and 2). README's paragraph on rate limits says a limit shared by many processes needs a "
                            "gateway, the provider's own, or a limiter of your own over a store they share")
@@ -232,11 +233,11 @@ def test_the_changelog_holds_v1_875_and_the_status_line_no_longer_does():
     assert last.endswith("; no package module, README transcript or evidence file changes.")
     assert "bytes" not in last and last.isascii() and len(last.encode("utf-8")) <= 600
     assert sum(line.startswith("- v1.875 ") for line in changelog) == 1
-    assert changelog[-163].startswith("- v1.874 (2026-12-09): ")
+    assert changelog[-164].startswith("- v1.874 (2026-12-09): ")
     status = next(line for line in DESIGN.read_text(encoding="utf-8").splitlines() if line.startswith("Status: "))
-    assert status.startswith("Status: v1.1036, 2026-12-18 (v1.1036, ")
+    assert status.startswith("Status: v1.1037, 2026-12-18 (v1.1037, ")
     assert "; v1.875, " not in status and "(row BUDGET7b)" not in status  # from v1.880 (row REDACT1)
     assert status.count("; v1.") == 4 and status.isascii() and "; v1.870, " not in status
     assert "; v1.871, " not in status  # from v1.876 (row DEADLINE1a)
-    assert status.endswith("all four terms of the age's bound (row DOC114); earlier versions are in "
+    assert status.endswith("the leftover and listed no second stop (row DOC113); earlier versions are in "
                            "CHANGELOG.md)")

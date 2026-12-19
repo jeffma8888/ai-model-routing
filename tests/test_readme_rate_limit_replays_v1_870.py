@@ -182,7 +182,8 @@ def test_design_5_2_states_v1_870_after_v1_869_and_restates_the_room():
     assert lines[at + 20].startswith("- v1.1032 README stale lock words (row DOC114, ")  # from v1.1032 (row DOC114)
     assert lines[at + 21].startswith("- v1.1034 README savings caveat (row DOC115, ")  # from v1.1034 (row DOC115)
     assert lines[at + 22].startswith("- v1.1035 README savings caveat restored (row DOC116, ")  # from v1.1035 (row DOC116)
-    assert lines[at + 23].startswith("- v1.668 self-consistency minimum (row JUDGE2b, ")
+    assert lines[at + 23].startswith("- v1.1037 the savings note in the output (row OPP3; ")  # from v1.1037 (row OPP3)
+    assert lines[at + 24].startswith("- v1.668 self-consistency minimum (row JUDGE2b, ")
     assert mine.startswith("- v1.870 README rate-limit replays (row DOC73, review iter-778 should-fix 1 and 2; 4.6 "
                            "v1.804 and v1.820, 12.7 v1.857 and v1.858, 12.33 v1.822 and v1.824): the paragraph on "
                            "rate limits ")
@@ -215,7 +216,7 @@ def test_the_changelog_holds_v1_870_and_its_clause_left_the_status_line():
     # line follows it and whose clause leads, then ..._comes_second_in_the_status_line until v1.872 (row DOC76),
     # whose clause led before v1.871's (review iter-784 nit 1)
     changelog = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")
-    last = changelog[-167]
+    last = changelog[-168]
     assert last.startswith("- v1.870 (2026-12-08): docs and tests (5.2, row DOC73). README's paragraph on rate limits "
                            "ends with one sentence that links the request-limit sections of RouterBench's and "
                            "LLMRouterBench's RESULTS.md")
@@ -224,7 +225,7 @@ def test_the_changelog_holds_v1_870_and_its_clause_left_the_status_line():
     assert "bytes" not in last and last.isascii() and len(last.encode("utf-8")) <= 600
     assert sum(line.startswith("- v1.870 ") for line in changelog) == 1
     status = next(line for line in DESIGN.read_text(encoding="utf-8").splitlines() if line.startswith("Status: "))
-    assert status.startswith("Status: v1.1036, 2026-12-18 (v1.1036, ")
+    assert status.startswith("Status: v1.1037, 2026-12-18 (v1.1037, ")
     assert "; v1.870, " not in status and "(row DOC73)" not in status  # from v1.875 (row BUDGET7b)
     assert "; v1.869, " not in status  # from v1.874 (row T126)
     assert status.count("; v1.") == 4 and status.isascii()
