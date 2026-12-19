@@ -18,7 +18,7 @@ from pathlib import Path
 import pytest
 
 from test_readme_evidence_budget import CAPS, SECTION, measure
-from test_readme_production import CHOSEN, PRODUCTION, PRODUCTION_CAP, anchors, link_problems, size
+from test_readme_production import CHOSEN, PRODUCTION, PRODUCTION_CAP_V1_629, anchors, link_problems, size
 from test_readme_trim import GROWN_V1_927, GROWN_V1_928, GROWN_V1_953, GROWN_V1_956, GROWN_V1_1010, GROWN_V1_1023, GROWN_V1_1032, GROWN_V1_1035, ADDED_V1_980  # v1.927 (row DEL1ic2)
 from test_readme_trim import (COST_PER_CORRECT_LEAD, GROWN_V1_922, PANEL_BULLET_V1_919, README_SHA256_V1_908,
                               README_SHA256_V1_918, without_v1_909, without_v1_919, without_v1_922)
@@ -202,16 +202,16 @@ def test_the_capped_sections_keep_their_bytes_and_design_states_them():
     routerbench = [dict(measure(t))["RouterBench"] for t in (text, before)]
     production = [size(t, PRODUCTION) for t in (text, before)]
     assert routerbench == [ROUTERBENCH_V1_918] * 2 and CAPS["routing"] == 4_600
-    assert production == [PRODUCTION_V1_918 + GROWN_V1_927 + GROWN_V1_928 + GROWN_V1_953 + GROWN_V1_956 + GROWN_V1_1010 + GROWN_V1_1023 + GROWN_V1_1032 + GROWN_V1_1035, PRODUCTION_V1_918] and PRODUCTION_CAP == 30_000  # from v1.927
+    assert production == [PRODUCTION_V1_918 + GROWN_V1_927 + GROWN_V1_928 + GROWN_V1_953 + GROWN_V1_956 + GROWN_V1_1010 + GROWN_V1_1023 + GROWN_V1_1032 + GROWN_V1_1035, PRODUCTION_V1_918] and PRODUCTION_CAP_V1_629 == 30_000  # from v1.927
     assert [size(t, CHOSEN) for t in (text, before)][0] == size(before, CHOSEN)
     assert [size(t, SECTION) for t in (text, before)][0] == size(before, SECTION)
     assert SUBSECTION not in (CHOSEN, PRODUCTION, SECTION)
     bullet = [line for line in design_12_4().split("\n") if line.startswith("- v1.919 README (row DOC91")]
     assert len(bullet) == 1
     assert f"`### RouterBench`, {ROUTERBENCH_V1_918:,} of its {CAPS['routing']:,}-byte cap (12.8 v1.473)" in bullet[0]
-    assert f"`## Running it in production`, {PRODUCTION_V1_918:,} of its {PRODUCTION_CAP:,}," in bullet[0]
+    assert f"`## Running it in production`, {PRODUCTION_V1_918:,} of its {PRODUCTION_CAP_V1_629:,}," in bullet[0]
     line = changelog_line("v1.919")
-    gaps = (CAPS["routing"] - ROUTERBENCH_V1_918, PRODUCTION_CAP - PRODUCTION_V1_918)
+    gaps = (CAPS["routing"] - ROUTERBENCH_V1_918, PRODUCTION_CAP_V1_629 - PRODUCTION_V1_918)
     assert gaps == (33, 30) and "have no room for it under their caps" in line
     # CHANGELOG.md's header keeps byte counts in DESIGN, the tests and the commit message (review iter-856
     # should-fix 2), so the line names no number of bytes

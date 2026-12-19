@@ -20,7 +20,7 @@ import json
 import re
 from pathlib import Path
 
-from test_readme_production import PRODUCTION, PRODUCTION_CAP, link_problems, paragraphs, size
+from test_readme_production import PRODUCTION, PRODUCTION_CAP_V1_629, link_problems, paragraphs, size
 from test_readme_trim import (ADDED_V1_885, HEALTH_END_V1_884, HEALTH_LEAD, OUTAGE_V1_885, README_SHA256_V1_874,
                               README_SHA256_V1_884, SWAPS_V1_885, without_v1_875, without_v1_885, without_v1_886)
 
@@ -148,8 +148,8 @@ def test_the_section_holds_the_stated_room():
     text = _readme_v1_885()  # from v1.886 (row DOC78), whose words take 319 of the 321 bytes
     assert ADDED_V1_885 == len(OUTAGE_V1_885.encode("utf-8")) == 516
     assert size(without_v1_885(text), PRODUCTION) == SECTION_V1_884
-    assert size(text, PRODUCTION) == SECTION_V1_884 + ADDED_V1_885 == SECTION_V1_885 <= PRODUCTION_CAP
-    assert PRODUCTION_CAP - SECTION_V1_885 == ROOM_V1_885
+    assert size(text, PRODUCTION) == SECTION_V1_884 + ADDED_V1_885 == SECTION_V1_885 <= PRODUCTION_CAP_V1_629
+    assert PRODUCTION_CAP_V1_629 - SECTION_V1_885 == ROOM_V1_885
 
 
 def test_the_readme_less_v1_885_has_v1_884s_bytes_and_every_transcript_its_own():
@@ -192,7 +192,8 @@ def test_design_5_2_states_v1_885_after_v1_875():
     assert lines[at + 18].startswith("- v1.1034 README savings caveat (row DOC115, ")  # from v1.1034 (row DOC115)
     assert lines[at + 19].startswith("- v1.1035 README savings caveat restored (row DOC116, ")  # from v1.1035 (row DOC116)
     assert lines[at + 20].startswith("- v1.1037 the savings note in the output (row OPP3; ")  # from v1.1037 (row OPP3)
-    assert lines[at + 21].startswith("- v1.668 self-consistency minimum (row JUDGE2b, ")
+    assert lines[at + 21].startswith("- v1.1041 README cap raised (row DOC117, ")  # from v1.1041 (row DOC117)
+    assert lines[at + 22].startswith("- v1.668 self-consistency minimum (row JUDGE2b, ")
     assert mine.startswith("- v1.885 README outage replay (row DOC77; 7 v1.836, 12.36 v1.863 and v1.867): the paragraph "
                            "on the health rule in `## Running it in production` ends with one sentence that links the "
                            "`## While one model is down` section of evidence/routerbench/RESULTS.md")
@@ -214,7 +215,7 @@ def test_design_5_2_states_v1_885_after_v1_875():
     # from v1.886 (row DOC78) the one room sentence is restated as of v1.886 (tests/test_readme_deadline_v1_886.py)
     assert design.count("Room, as of v1.885: ") == 0
     [b869] = [line for line in lines if line.startswith("- v1.869 ")]
-    assert b869.count("Room, as of v1.1035: ") == 1  # from v1.888 (row T131)
+    assert b869.count("Room, as of v1.1041: ") == 1  # from v1.888 (row T131)
 
 
 def test_the_changelog_holds_v1_885_before_v1_886_and_its_clause_left_the_status_line():
@@ -231,13 +232,13 @@ def test_the_changelog_holds_v1_885_before_v1_886_and_its_clause_left_the_status
     # named test_the_changelog_ends_with_v1_885_and_the_status_line_leads_with_it until v1.887 (row T130), stale
     # since v1.886 (row DOC78), whose line follows it and whose clause leads (review iter-801 nit 1)
     changelog = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")
-    last = changelog[-156]  # from v1.892 (row DEADLINE2)
-    assert changelog[-155].startswith("- v1.886 (2026-12-09): ") and changelog[-154].startswith("- v1.887 ")
-    assert changelog[-153].startswith("- v1.888 (2026-12-09): ")  # from v1.888 (row T131)
-    assert changelog[-152].startswith("- v1.889 (2026-12-09): ")  # from v1.889 (row DOC79)
-    assert changelog[-151].startswith("- v1.890 (2026-12-10): ")  # from v1.890 (row T133)
-    assert changelog[-150].startswith("- v1.891 (2026-12-10): ")  # from v1.891 (row T134)
-    assert changelog[-149].startswith("- v1.892 (2026-12-10): ")  # from v1.892 (row DEADLINE2)
+    last = changelog[-157]  # from v1.892 (row DEADLINE2)
+    assert changelog[-156].startswith("- v1.886 (2026-12-09): ") and changelog[-155].startswith("- v1.887 ")
+    assert changelog[-154].startswith("- v1.888 (2026-12-09): ")  # from v1.888 (row T131)
+    assert changelog[-153].startswith("- v1.889 (2026-12-09): ")  # from v1.889 (row DOC79)
+    assert changelog[-152].startswith("- v1.890 (2026-12-10): ")  # from v1.890 (row T133)
+    assert changelog[-151].startswith("- v1.891 (2026-12-10): ")  # from v1.891 (row T134)
+    assert changelog[-150].startswith("- v1.892 (2026-12-10): ")  # from v1.892 (row DEADLINE2)
     assert last.startswith("- v1.885 (2026-12-09): docs and tests (5.2, row DOC77). README's paragraph on the health "
                            "rule ends with one sentence that links the outage section of RouterBench's RESULTS.md")
     assert last.count("at seed 0 and bar 0.8 `cost_effective`") == 1
@@ -245,11 +246,11 @@ def test_the_changelog_holds_v1_885_before_v1_886_and_its_clause_left_the_status
     assert last.endswith("; no package module, README transcript or evidence file changes.")
     assert "bytes" not in last and last.isascii() and len(last.encode("utf-8")) <= 600
     assert sum(line.startswith("- v1.885 ") for line in changelog) == 1
-    assert changelog[-157].startswith("- v1.884 (2026-12-09): ")
+    assert changelog[-158].startswith("- v1.884 (2026-12-09): ")
     status = DESIGN.read_text(encoding="utf-8").split("\n")[2]
     # v1.890 (row T133) pushed this one off; the newest version leads, and the oldest clause kept ends it
     # (v1.891's at v1.895, row T134), which the end pin below names
-    assert status.startswith("Status: v1.1040, 2026-12-19 (v1.1040, ")
+    assert status.startswith("Status: v1.1041, 2026-12-19 (v1.1041, ")
     assert "; v1.885, " not in status and "(row DOC77)" not in status
     assert status.count("; v1.") == 4 and status.isascii()
-    assert status.endswith("and named neither (row ARGS3); earlier versions are in CHANGELOG.md)")
+    assert status.endswith("with the table (row OPP3); earlier versions are in CHANGELOG.md)")

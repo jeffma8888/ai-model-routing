@@ -14,7 +14,7 @@ import re
 from pathlib import Path
 
 from model_routing.cli import _build_parser
-from test_readme_production import PRODUCTION, PRODUCTION_CAP, size
+from test_readme_production import PRODUCTION, PRODUCTION_CAP_V1_629, size
 from test_readme_trim import (CURRENT_V1_949, CURRENT_V1_950, GROWN_V1_950, README_SHA256_V1_949, SWAPS_V1_950,
                               without_v1_953,
                               without_v1_950)
@@ -93,7 +93,7 @@ def test_the_readme_less_v1_950_has_v1_949_s_bytes_and_the_section_its_size():
     assert len(without_v1_953(text).encode("utf-8")) == len(without_v1_950(text).encode("utf-8"))
     assert TRANSCRIPT.findall(text) == TRANSCRIPT.findall(without_v1_950(text)) != []
     # from v1.953 (row LOG3b): the section is measured on the text less v1.953's words
-    assert size(without_v1_953(text), PRODUCTION) == size(without_v1_950(text), PRODUCTION) == SECTION_V1_950 <= PRODUCTION_CAP
+    assert size(without_v1_953(text), PRODUCTION) == size(without_v1_950(text), PRODUCTION) == SECTION_V1_950 <= PRODUCTION_CAP_V1_629
     assert without_v1_950(without_v1_950(text)) == without_v1_950(text)  # a text with none of v1.950's words
 
 
@@ -157,7 +157,8 @@ def test_design_5_2_restates_v1_731_s_clause_and_states_v1_950_after_v1_928():
     assert lines[at + 6].startswith("- v1.1034 README savings caveat (row DOC115, ")  # from v1.1034 (row DOC115)
     assert lines[at + 7].startswith("- v1.1035 README savings caveat restored (row DOC116, ")  # from v1.1035 (row DOC116)
     assert lines[at + 8].startswith("- v1.1037 the savings note in the output (row OPP3; ")  # from v1.1037 (row OPP3)
-    assert lines[at + 9].startswith("- v1.668 self-consistency minimum (row JUDGE2b, ")
+    assert lines[at + 9].startswith("- v1.1041 README cap raised (row DOC117, ")  # from v1.1041 (row DOC117)
+    assert lines[at + 10].startswith("- v1.668 self-consistency minimum (row JUDGE2b, ")
     item = lines[at]
     for words in ("names the `--current` option of `model-routing prices --check` with the argument `FILE`, while "
                   "the parser shows it as `PATH` (10 v1.730)",
@@ -205,16 +206,16 @@ def test_the_changelog_holds_v1_950_and_its_clause_has_left_the_status_line():
     # test_the_changelog_holds_v1_950_and_its_clause_comes_second_in_the_status_line until v1.955 (row LOG2c),
     # whose clause pushed v1.950's off
     changelog = _read(CHANGELOG).rstrip("\n").split("\n")
-    assert changelog[-91] == V1_950_LINE
-    assert changelog[-92].startswith("- v1.949 (2026-12-13): ")
+    assert changelog[-92] == V1_950_LINE
+    assert changelog[-93].startswith("- v1.949 (2026-12-13): ")
     assert sum(line.startswith("- v1.950 ") for line in changelog) == 1
     assert V1_950_LINE.isascii() and not any(d in V1_950_LINE for d in NO_DASH) and OLD not in V1_950_LINE
     assert len(V1_950_LINE.encode("utf-8")) <= 600 and "bytes" not in V1_950_LINE
     status = _read(DESIGN).split("\n")[2]
-    assert status.startswith("Status: v1.1040, 2026-12-19 (v1.1040, ")  # from v1.951 (row LOG3)
+    assert status.startswith("Status: v1.1041, 2026-12-19 (v1.1041, ")  # from v1.951 (row LOG3)
     assert "; v1.950, " not in status and "(row DOC103)" not in status and CLAUSE_V1_950 not in status  # from v1.955 (row LOG2c)
     assert "; v1.949, " not in status and "(row REC23)" not in status  # from v1.954 (row LOG4)
     assert "; v1.945, " not in status and "(row REC19)" not in status  # v1.950's clause pushed v1.945's off
     assert "; v1.946, " not in status and "(row REC20)" not in status  # from v1.951 (row LOG3)
-    assert status.endswith(" (row ARGS3); earlier versions are in CHANGELOG.md)")
+    assert status.endswith(" (row OPP3); earlier versions are in CHANGELOG.md)")
     assert status.count("; v1.") == 4 and status.isascii() and OLD not in status

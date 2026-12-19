@@ -30,7 +30,7 @@ import pytest
 
 from model_routing import (Completion, Executor, FakeProvider, Model, RateLimited, RateLimiter, Registry, Router,
                            Stats, Task)
-from test_readme_production import PRODUCTION, PRODUCTION_CAP, cap_problems, link_problems, paragraphs, size
+from test_readme_production import PRODUCTION, PRODUCTION_CAP, PRODUCTION_CAP_V1_629, cap_problems, link_problems, paragraphs, size
 from test_readme_trim import (ADDED_V1_804, ADDED_V1_807, LATER, RATE_LEAD, README_SHA256_V1_782, README_SHA256_V1_803,
                               without_later, without_v1_783, without_v1_804, without_v1_807, without_v1_820)
 
@@ -107,8 +107,8 @@ def test_the_section_takes_it_under_its_cap_and_the_readme_less_it_is_v1_803s():
     assert hashlib.sha256(without_v1_783(text).encode("utf-8")).hexdigest() == README_SHA256_V1_782  # reads through it
     assert without_v1_804(v1_803) == v1_803  # a text without the paragraph is returned as it is
     assert size(v1_803, PRODUCTION) == SECTION_V1_803
-    assert size(text, PRODUCTION) == SECTION_V1_803 + ADDED_V1_804 == 28_809 <= PRODUCTION_CAP == 30_000
-    assert PRODUCTION_CAP - size(text, PRODUCTION) == 1_191 and cap_problems(text, PRODUCTION_CAP, PRODUCTION) == []
+    assert size(text, PRODUCTION) == SECTION_V1_803 + ADDED_V1_804 == 28_809 <= PRODUCTION_CAP_V1_629 == 30_000
+    assert PRODUCTION_CAP_V1_629 - size(text, PRODUCTION) == 1_191 and cap_problems(text, PRODUCTION_CAP, PRODUCTION) == []
     assert size(without_later(text), PRODUCTION) == WITHOUT_LATER  # the section less LATER keeps its bytes
     # the transcripts keep their bytes: the paragraph is the README's only change, and it holds no ```text block
     assert "```" not in PARAGRAPH and len(text.encode("utf-8")) - len(v1_803.encode("utf-8")) == (
@@ -310,14 +310,14 @@ def test_the_changelog_line_and_the_status_line_no_longer_holds_its_clause():
     # named test_the_changelog_and_status_lines until row T91 (at v1.809): v1.804's clause left the Status line at
     # v1.809, its CHANGELOG line staying
     changelog = read("CHANGELOG.md").rstrip("\n").splitlines()
-    assert changelog[-237].startswith("- v1.804 (2026-12-04): docs and tests (4.6, row BUDGET2d, part BUDGET2d2, the "
+    assert changelog[-238].startswith("- v1.804 (2026-12-04): docs and tests (4.6, row BUDGET2d, part BUDGET2d2, the "
                                     "last part of BUDGET2d and BUDGET2). README's production section gains one "
                                     "paragraph, after the two on budgets: ")
-    assert changelog[-237].endswith(" Every README transcript and evidence file keeps its bytes.")
-    assert len(changelog[-237].encode("utf-8")) <= 600 and changelog[-237].isascii()
+    assert changelog[-238].endswith(" Every README transcript and evidence file keeps its bytes.")
+    assert len(changelog[-238].encode("utf-8")) <= 600 and changelog[-238].isascii()
     status = read("DESIGN.md").split("\n")[2]
-    assert status.startswith("Status: v1.1040, 2026-12-19 (v1.1040, ")  # the newest version leads
+    assert status.startswith("Status: v1.1041, 2026-12-19 (v1.1041, ")  # the newest version leads
     # its clause came second from v1.805 (row FIT2), ended the line from v1.808 (row T87), where v1.803's clause
     # left it, and left it at v1.809 (row T91)
     assert "; v1.804, docs and tests: " not in status and "(row BUDGET2d2)" not in status
-    assert status.endswith("(row ARGS3); earlier versions are in CHANGELOG.md)") and status.count("; v1.") == 4
+    assert status.endswith("(row OPP3); earlier versions are in CHANGELOG.md)") and status.count("; v1.") == 4

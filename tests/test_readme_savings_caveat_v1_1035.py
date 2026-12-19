@@ -13,7 +13,7 @@ import hashlib
 import re
 from pathlib import Path
 
-from test_readme_production import PRODUCTION, PRODUCTION_CAP, size
+from test_readme_production import PRODUCTION, PRODUCTION_CAP, PRODUCTION_CAP_V1_629, size
 from test_readme_trim import (FORMAT_V1_1034, FORMAT_V1_1035, GROWN_V1_1035, README_SHA256_V1_1034, SAVE_END_V1_1010,
                               SAVE_V1_1034, SAVE_V1_1035, SWAPS_V1_1035, without_v1_1032, without_v1_1035)
 
@@ -81,7 +81,8 @@ def test_design_5_2_states_v1_1035_after_v1_1034():
     [at] = [i for i, line in enumerate(lines) if line == ITEM]
     assert lines[at - 1].startswith("- v1.1034 README savings caveat (row DOC115, ")
     assert lines[at + 1].startswith("- v1.1037 the savings note in the output (row OPP3; ")  # from v1.1037 (row OPP3)
-    assert lines[at + 2].startswith("- v1.668 self-consistency minimum (row JUDGE2b, ")
+    assert lines[at + 2].startswith("- v1.1041 README cap raised (row DOC117, ")  # from v1.1041 (row DOC117)
+    assert lines[at + 3].startswith("- v1.668 self-consistency minimum (row JUDGE2b, ")
     assert _subsection(design, "### 5.2 ", "### 5.3 ").count(ITEM) == 1
     assert sum(x.startswith("- v1.1035 ") for x in lines) == 1
     assert ITEM.isascii() and ITEM.count("`") % 2 == 0 and not any(d in ITEM for d in NO_DASH)
@@ -123,10 +124,10 @@ def test_the_swaps_grow_the_section_by_three_bytes_to_two_under_its_cap():
     assert GROWN_V1_1035 == 3
     text = _read(README)
     assert size(text, PRODUCTION) == SECTION_V1_1035 == SECTION_V1_1034 + GROWN_V1_1035
-    assert PRODUCTION_CAP - SECTION_V1_1035 == ROOM_V1_1035 and PRODUCTION_CAP == 30_000
+    assert PRODUCTION_CAP_V1_629 - SECTION_V1_1035 == ROOM_V1_1035 and PRODUCTION_CAP_V1_629 == 30_000
     assert size(without_v1_1035(text), PRODUCTION) == SECTION_V1_1034
-    assert _read(DESIGN).count(f"Room, as of v1.1035: `## Running it in production` is {SECTION_V1_1035:,} of its "
-                               f"{PRODUCTION_CAP:,}-byte cap (v1.629), {ROOM_V1_1035:,} bytes of room") == 1
+    assert _read(DESIGN).count(f"Room, as of v1.1041: `## Running it in production` is {SECTION_V1_1035:,} of its "
+                               f"{PRODUCTION_CAP:,}-byte cap (v1.1041), {ROOM_V1_1035 + PRODUCTION_CAP - PRODUCTION_CAP_V1_629:,} bytes of room") == 1
     assert "Room, as of v1.1032: " not in _read(DESIGN)
 
 
@@ -163,18 +164,18 @@ def test_the_changelog_holds_v1_1035_and_its_clause_has_left_the_status_line():
     # test_the_changelog_holds_v1_1035_and_its_clause_comes_second_in_the_status_line until v1.1040 (row STATS1d),
     # whose clause pushed v1.1035's off
     changelog = _read(CHANGELOG).rstrip("\n").split("\n")
-    assert changelog[-6] == LINE
-    assert changelog[-7].startswith("- v1.1034 (2026-12-18): ")
-    assert changelog[-5].startswith("- v1.1036 (2026-12-18): ")  # from v1.1036 (row ARGS3)
+    assert changelog[-7] == LINE
+    assert changelog[-8].startswith("- v1.1034 (2026-12-18): ")
+    assert changelog[-6].startswith("- v1.1036 (2026-12-18): ")  # from v1.1036 (row ARGS3)
     assert sum(x.startswith("- v1.1035 ") for x in changelog) == 1
     assert LINE.isascii() and not any(d in LINE for d in NO_DASH) and len(LINE.encode("utf-8")) <= 600
     # review iter-999 nit 1: the short form is the caveat the line restores, not `before build cost`'s appositive
     assert LINE.count("before build cost, restoring in a short form the caveat v1.1010 cut;") == 1
     status = _read(DESIGN).split("\n")[2]
-    assert status.startswith("Status: v1.1040, 2026-12-19 (v1.1040, ")  # the newest version leads (each version moves this pin)
+    assert status.startswith("Status: v1.1041, 2026-12-19 (v1.1041, ")  # the newest version leads (each version moves this pin)
     assert CLAUSE not in status and "; v1.1035, " not in status and "(row DOC116)" not in status  # from v1.1040 (row STATS1d)
     assert "; v1.1031, " not in status and "(row STATS2)" not in status  # from v1.1036 (row ARGS3)
-    assert status.endswith(" (row ARGS3)" + END)  # from v1.1040 (row STATS1d)
+    assert status.endswith(" (row OPP3)" + END)  # from v1.1041 (row DOC117)
     assert "; v1.1030, " not in status and "(row OUT5)" not in status  # from v1.1035 (row DOC116)
     assert status.count("; v1.") == 4 and status.isascii() and len(status.encode("utf-8")) <= 6000
-    assert re.fullmatch(r"Status: v1\.1040, 2026-12-19 \(.*\)", status)  # from v1.1040 (row STATS1d)
+    assert re.fullmatch(r"Status: v1\.1041, 2026-12-19 \(.*\)", status)  # from v1.1041 (row DOC117)

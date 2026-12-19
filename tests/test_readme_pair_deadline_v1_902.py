@@ -25,7 +25,7 @@ from test_executor_deadline_pair import FIRST, LEAVES, MESSAGES, ROOTS, SECOND, 
 from test_call_pair import harness as pair_harness
 from test_executor_time_left_pair import keyword_only
 from test_readme_outage_replay_v1_885 import PROMOTE_LEAD
-from test_readme_production import PRODUCTION, PRODUCTION_CAP, paragraphs, size
+from test_readme_production import PRODUCTION, PRODUCTION_CAP_V1_629, paragraphs, size
 from test_readme_trim import (DEADLINE_V1_898, DEADLINE_V1_902, GROWN_V1_902, HEALTH_END_V1_884, HEALTH_LEAD,
                               OUTAGE_V1_886, README_SHA256_V1_897, README_SHA256_V1_901, SWAPS_V1_902, without_v1_898,
                               without_v1_902, without_v1_907)
@@ -99,8 +99,8 @@ def test_the_sentence_still_ends_the_health_paragraph_and_the_promotion_one_foll
 def test_the_section_holds_the_stated_room():
     text = without_v1_907(_readme())  # from v1.907 (row DOC84), whose sentence names the later calls: v1.906's README
     assert size(without_v1_902(text), PRODUCTION) == SECTION_V1_901
-    assert size(text, PRODUCTION) == SECTION_V1_901 + GROWN_V1_902 == SECTION_V1_902 <= PRODUCTION_CAP
-    assert PRODUCTION_CAP - SECTION_V1_902 == ROOM_V1_902
+    assert size(text, PRODUCTION) == SECTION_V1_901 + GROWN_V1_902 == SECTION_V1_902 <= PRODUCTION_CAP_V1_629
+    assert PRODUCTION_CAP_V1_629 - SECTION_V1_902 == ROOM_V1_902
 
 
 def test_the_readme_less_v1_902_has_v1_901s_bytes_and_every_transcript_its_own():
@@ -168,7 +168,8 @@ def test_design_5_2_states_v1_902_after_v1_898_and_restates_the_room():
     assert lines[at + 11].startswith("- v1.1034 README savings caveat (row DOC115, ")  # from v1.1034 (row DOC115)
     assert lines[at + 12].startswith("- v1.1035 README savings caveat restored (row DOC116, ")  # from v1.1035 (row DOC116)
     assert lines[at + 13].startswith("- v1.1037 the savings note in the output (row OPP3; ")  # from v1.1037 (row OPP3)
-    assert lines[at + 14].startswith("- v1.668 self-consistency minimum (row JUDGE2b, ")
+    assert lines[at + 14].startswith("- v1.1041 README cap raised (row DOC117, ")  # from v1.1041 (row DOC117)
+    assert lines[at + 15].startswith("- v1.668 self-consistency minimum (row JUDGE2b, ")
     five2 = design.split("\n### 5.2 ", 1)[1].split("\n### 5.3 ", 1)[0]
     bullet = lines[at]
     assert five2.count(bullet) == 1
@@ -190,7 +191,7 @@ def test_design_5_2_states_v1_902_after_v1_898_and_restates_the_room():
     # from v1.907 (row DOC84) the one room sentence is v1.907's (tests/test_readme_later_calls_deadline_v1_907.py)
     assert "Room, as of v1.902: " not in design
     [b869] = [line for line in lines if line.startswith("- v1.869 ")]
-    assert b869.count("Room, as of v1.1035: ") == 1  # from v1.907 (row DOC84)
+    assert b869.count("Room, as of v1.1041: ") == 1  # from v1.907 (row DOC84)
 
 
 def test_the_statements_v1_902_restates_point_to_it():
@@ -209,7 +210,7 @@ def test_the_changelog_holds_v1_902_before_v1_903_and_its_clause_left_the_status
     # named test_the_changelog_ends_with_v1_902_and_the_status_line_leads_with_it until v1.903 (row DOC49),
     # whose line follows it and whose clause leads
     changelog = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")
-    last = changelog[-139]
+    last = changelog[-140]
     assert last.startswith("- v1.902 (2026-12-11): docs and tests (5.2, row DOC83). README's sentence on a whole-call "
                            "`deadline_s` in `## Running it in production` names `.call_pair` beside `Executor.call` "
                            "and `.call_delegated`")
@@ -219,12 +220,12 @@ def test_the_changelog_holds_v1_902_before_v1_903_and_its_clause_left_the_status
     assert last.endswith("; no package module, README transcript or evidence file changes.")
     assert "bytes" not in last and last.isascii() and _bytes(last) <= 600 and not any(d in last for d in NO_DASH)
     assert sum(line.startswith("- v1.902 ") for line in changelog) == 1
-    assert changelog[-140].startswith("- v1.901 (2026-12-10): ")
-    assert changelog[-138].startswith("- v1.903 (2026-12-11): ")  # from v1.903 (row DOC49)
+    assert changelog[-141].startswith("- v1.901 (2026-12-10): ")
+    assert changelog[-139].startswith("- v1.903 (2026-12-11): ")  # from v1.903 (row DOC49)
     status = _design().split("\n")[2]
-    assert status.startswith("Status: v1.1040, 2026-12-19 (v1.1040, ")  # from v1.903 (row DOC49), whose clause leads
+    assert status.startswith("Status: v1.1041, 2026-12-19 (v1.1041, ")  # from v1.903 (row DOC49), whose clause leads
     # fifth and last from v1.906 (row VAL2), whose clause led, pushing v1.901's off; gone from v1.907 (row DOC84)
     assert "; v1.902, " not in status and "(row DOC83)" not in status
     assert "names `.call_pair` and a hand-off given a `harness`" not in status
     assert status.count("; v1.") == 4 and status.isascii() and "(row DOC81)" not in status
-    assert status.endswith("and named neither (row ARGS3); earlier versions are in CHANGELOG.md)")
+    assert status.endswith("with the table (row OPP3); earlier versions are in CHANGELOG.md)")

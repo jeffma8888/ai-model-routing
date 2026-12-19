@@ -22,7 +22,7 @@ import re
 from pathlib import Path
 
 from model_routing.cli import _build_parser
-from test_readme_production import PRODUCTION, PRODUCTION_CAP, paragraphs, size
+from test_readme_production import PRODUCTION, PRODUCTION_CAP, PRODUCTION_CAP_V1_629, paragraphs, size
 from test_readme_trim import (CONSISTENCY_LEAD, DEPTH_LEAD, FORMAT_LEAD, FORMAT_V1_926, FORMAT_V1_927, GROWN_V1_927,
                               KEEP_V1_926, KEEP_V1_927, MONITOR_LEAD, PAIR_LEAD, PAIR_V1_926, PAIR_V1_927,
                               README_SHA256_V1_921, README_SHA256_V1_926, SIDES_CLAUSE_V1_927, SWAPS_V1_927,
@@ -178,8 +178,8 @@ def test_the_paragraphs_keep_their_places():
 def test_the_section_holds_the_stated_room():
     text = _readme()
     assert size(without_v1_927(text), PRODUCTION) == SECTION_V1_926
-    assert size(text, PRODUCTION) == SECTION_V1_926 + GROWN_V1_927 == SECTION_V1_927 <= PRODUCTION_CAP
-    assert PRODUCTION_CAP - SECTION_V1_927 == ROOM_V1_927
+    assert size(text, PRODUCTION) == SECTION_V1_926 + GROWN_V1_927 == SECTION_V1_927 <= PRODUCTION_CAP_V1_629
+    assert PRODUCTION_CAP_V1_629 - SECTION_V1_927 == ROOM_V1_927
 
 
 def test_the_readme_less_v1_927_has_v1_926s_bytes_and_every_transcript_its_own():
@@ -214,7 +214,8 @@ def test_design_5_2_states_v1_927_after_v1_909_and_restates_the_room():
     assert lines[at + 8].startswith("- v1.1034 README savings caveat (row DOC115, ")  # from v1.1034 (row DOC115)
     assert lines[at + 9].startswith("- v1.1035 README savings caveat restored (row DOC116, ")  # from v1.1035 (row DOC116)
     assert lines[at + 10].startswith("- v1.1037 the savings note in the output (row OPP3; ")  # from v1.1037 (row OPP3)
-    assert lines[at + 11].startswith("- v1.668 self-consistency minimum (row JUDGE2b, ")
+    assert lines[at + 11].startswith("- v1.1041 README cap raised (row DOC117, ")  # from v1.1041 (row DOC117)
+    assert lines[at + 12].startswith("- v1.668 self-consistency minimum (row JUDGE2b, ")
     five2 = design.split("\n### 5.2 ", 1)[1].split("\n### 5.3 ", 1)[0]
     bullet = lines[at]
     assert five2.count(bullet) == 1
@@ -246,8 +247,8 @@ def test_design_5_2_states_v1_927_after_v1_909_and_restates_the_room():
     assert design.count("Room, as of v1.") == 1
     # from v1.928 (row DOC99) the one room sentence is v1.928's (tests/test_readme_current_prices_v1_928.py)
     assert "Room, as of v1.927: " not in design
-    assert design.count(f"Room, as of v1.1035: `## Running it in production` is {SECTION_V1_927 + GROWN_V1_928 + GROWN_V1_953 + GROWN_V1_956 + GROWN_V1_1010 + GROWN_V1_1023 + GROWN_V1_1032 + GROWN_V1_1035:,} of "
-                        f"its {PRODUCTION_CAP:,}-byte cap (v1.629), {ROOM_V1_927 - GROWN_V1_928 - GROWN_V1_953 - GROWN_V1_956 - GROWN_V1_1010 - GROWN_V1_1023 - GROWN_V1_1032 - GROWN_V1_1035:,} bytes of room, which "
+    assert design.count(f"Room, as of v1.1041: `## Running it in production` is {SECTION_V1_927 + GROWN_V1_928 + GROWN_V1_953 + GROWN_V1_956 + GROWN_V1_1010 + GROWN_V1_1023 + GROWN_V1_1032 + GROWN_V1_1035:,} of "
+                        f"its {PRODUCTION_CAP:,}-byte cap (v1.1041), {ROOM_V1_927 - GROWN_V1_928 - GROWN_V1_953 - GROWN_V1_956 - GROWN_V1_1010 - GROWN_V1_1023 - GROWN_V1_1032 - GROWN_V1_1035 + PRODUCTION_CAP - PRODUCTION_CAP_V1_629:,} bytes of room, which "
                         "the README words of later rows share.") == 1
 
 
@@ -270,7 +271,7 @@ def test_the_changelog_holds_v1_927_and_its_clause_has_left_the_status_line():
     # named test_the_changelog_ends_with_v1_927_and_the_status_line_leads_with_it until v1.928 (row DOC99), whose
     # line follows it and whose clause leads
     changelog = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")
-    last = changelog[-114]
+    last = changelog[-115]
     assert last.startswith("- v1.927 (2026-12-12): docs and tests (5.2, 10, row DEL1i, part DEL1ic2). README's pair "
                            "paragraph in `## Running it in production` names `model-routing report --log PATH "
                            "--sides`, ")
@@ -281,13 +282,13 @@ def test_the_changelog_holds_v1_927_and_its_clause_has_left_the_status_line():
     assert last.endswith(" No package module, README transcript or evidence file changes.")
     assert "bytes" not in last and last.isascii() and _bytes(last) <= 600 and not any(d in last for d in NO_DASH)
     assert sum(line.startswith("- v1.927 ") for line in changelog) == 1
-    assert changelog[-115].startswith("- v1.926 (2026-12-12): ")
+    assert changelog[-116].startswith("- v1.926 (2026-12-12): ")
     status = _design().split("\n")[2]
-    assert status.startswith("Status: v1.1040, 2026-12-19 (v1.1040, ")  # from v1.928 (row DOC99)
+    assert status.startswith("Status: v1.1041, 2026-12-19 (v1.1041, ")  # from v1.928 (row DOC99)
     assert "; v1.927, " not in status and "(row DEL1ic2)" not in status  # from v1.932 (row DOC102)
     # v1.927's clause pushed v1.922's (row ENSEMBLE4c) off, and v1.928's v1.923's (row DEL1ia); the line's last
     # clause is the one the endswith below names
     assert "; v1.922, " not in status and "(row ENSEMBLE4c)" not in status
     assert "; v1.923, " not in status and "(row DEL1ia)" not in status
-    assert status.endswith(" (row ARGS3); earlier versions are in CHANGELOG.md)")
+    assert status.endswith(" (row OPP3); earlier versions are in CHANGELOG.md)")
     assert status.count("; v1.") == 4 and status.isascii()

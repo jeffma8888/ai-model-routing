@@ -20,7 +20,7 @@ import pytest
 from model_routing import load_logs, load_records, report
 from model_routing.cli import main
 from test_monitor_torn_line import LEFT_OUT, RECORDS, cut, logged
-from test_readme_production import PRODUCTION, PRODUCTION_CAP, paragraphs, size
+from test_readme_production import PRODUCTION, PRODUCTION_CAP_V1_629, paragraphs, size
 from test_readme_trim import (GROWN_V1_956, GROWN_V1_1010, GROWN_V1_1023, GROWN_V1_1032, GROWN_V1_1035, ADDED_V1_980, README_SHA256_V1_952, README_SHA256_V1_955, READER_V1_955,
                               READER_V1_956, SWAPS_V1_956, without_v1_953, without_v1_956)
 
@@ -78,8 +78,8 @@ def test_the_section_holds_the_stated_bytes():
     text = _read(README)
     assert size(without_v1_956(text), PRODUCTION) == SECTION_V1_955
     # from v1.1010 (row CAL7c) the section is v1.956's plus GROWN_V1_1010 (tests/test_readme_stale_lock_v1_1010.py)
-    assert size(text, PRODUCTION) - GROWN_V1_1010 - GROWN_V1_1023 - GROWN_V1_1032 - GROWN_V1_1035 == SECTION_V1_955 + GROWN_V1_956 == SECTION_V1_956 <= PRODUCTION_CAP
-    assert PRODUCTION_CAP - SECTION_V1_956 == ROOM_V1_956 and PRODUCTION_CAP == 30_000
+    assert size(text, PRODUCTION) - GROWN_V1_1010 - GROWN_V1_1023 - GROWN_V1_1032 - GROWN_V1_1035 == SECTION_V1_955 + GROWN_V1_956 == SECTION_V1_956 <= PRODUCTION_CAP_V1_629
+    assert PRODUCTION_CAP_V1_629 - SECTION_V1_956 == ROOM_V1_956 and PRODUCTION_CAP_V1_629 == 30_000
 
 
 def test_the_readme_less_v1_956_has_v1_955_s_bytes_and_every_transcript_its_own():
@@ -143,7 +143,8 @@ def test_design_5_2_states_v1_956_after_v1_953_and_restates_the_room():
     assert lines[at + 4].startswith("- v1.1034 README savings caveat (row DOC115, ")  # from v1.1034 (row DOC115)
     assert lines[at + 5].startswith("- v1.1035 README savings caveat restored (row DOC116, ")  # from v1.1035 (row DOC116)
     assert lines[at + 6].startswith("- v1.1037 the savings note in the output (row OPP3; ")  # from v1.1037 (row OPP3)
-    assert lines[at + 7].startswith("- v1.668 self-consistency minimum (row JUDGE2b, ")
+    assert lines[at + 7].startswith("- v1.1041 README cap raised (row DOC117, ")  # from v1.1041 (row DOC117)
+    assert lines[at + 8].startswith("- v1.668 self-consistency minimum (row JUDGE2b, ")
     five2 = design.split("\n### 5.2 ", 1)[1].split("\n### 5.3 ", 1)[0]
     item = lines[at]
     assert five2.count(item) == 1
@@ -168,7 +169,7 @@ def test_design_5_2_states_v1_956_after_v1_953_and_restates_the_room():
     assert sum(x.startswith("- v1.956 ") for x in lines) == 1
     assert design.count("Room, as of v1.") == 1 and "Room, as of v1.953: " not in design
     # from v1.1010 (row CAL7c) the room sentence names v1.1010 and its figures (tests/test_readme_stale_lock_v1_1010.py)
-    assert design.count("Room, as of v1.1035: ") == 1 and "Room, as of v1.956: " not in design
+    assert design.count("Room, as of v1.1041: ") == 1 and "Room, as of v1.956: " not in design
 
 
 def test_design_8_2_v1_954_s_not_in_this_version_says_what_readme_names():
@@ -199,15 +200,15 @@ def test_the_changelog_holds_v1_956_and_its_clause_has_left_the_status_line():
     # test_the_changelog_holds_v1_956_and_its_clause_ends_the_status_line until v1.961 (row LOG5a), whose clause
     # pushed v1.956's off
     changelog = _read(CHANGELOG).rstrip("\n").split("\n")
-    assert changelog[-85] == V1_956_LINE
-    assert changelog[-86].startswith("- v1.955 (2026-12-14): ")
+    assert changelog[-86] == V1_956_LINE
+    assert changelog[-87].startswith("- v1.955 (2026-12-14): ")
     assert sum(line.startswith("- v1.956 ") for line in changelog) == 1
     assert V1_956_LINE.isascii() and not any(d in V1_956_LINE for d in NO_DASH)
     assert _bytes(V1_956_LINE) <= 600 and "bytes" not in V1_956_LINE
     status = _read(DESIGN).split("\n")[2]
-    assert status.startswith("Status: v1.1040, 2026-12-19 (v1.1040, ")  # from v1.957 (row LOG2d)
+    assert status.startswith("Status: v1.1041, 2026-12-19 (v1.1041, ")  # from v1.957 (row LOG2d)
     assert "; v1.956, " not in status and "(row LOG2b)" not in status and CLAUSE_V1_956 not in status  # from v1.961 (row LOG5a)
     assert "; v1.955, " not in status and "(row LOG2c)" not in status  # from v1.960 (row LOG5)
     assert "; v1.951, " not in status and "(row LOG3)" not in status  # v1.956's clause pushed v1.951's off
-    assert status.endswith(" (row ARGS3); earlier versions are in CHANGELOG.md)")
+    assert status.endswith(" (row OPP3); earlier versions are in CHANGELOG.md)")
     assert status.count("; v1.") == 4 and status.isascii() and not any(d in status for d in NO_DASH)

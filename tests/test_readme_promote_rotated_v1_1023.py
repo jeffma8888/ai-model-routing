@@ -16,7 +16,7 @@ import re
 from pathlib import Path
 
 from model_routing import cli
-from test_readme_production import PRODUCTION, PRODUCTION_CAP, paragraphs, size
+from test_readme_production import PRODUCTION, PRODUCTION_CAP, PRODUCTION_CAP_V1_629, paragraphs, size
 from test_readme_trim import (CHEAP_CUT_V1_1023, DROPPED_V1_1023, GROWN_V1_1023, GROWN_V1_1032, GROWN_V1_1035, HASH_END_V1_1023, LINKS_B7B2D24,
                               README_SHA256_V1_1009, README_SHA256_V1_1022, ROTATED_V1_1023, SWAPS_V1_1023, lost_links,
                               without_v1_1010, without_v1_1023)
@@ -108,7 +108,7 @@ def test_the_section_holds_the_stated_bytes():
     # from v1.1032 (row DOC114) less GROWN_V1_1032, step 9's change (tests/test_readme_stale_lock_words_v1_1032.py)
     assert size(text, PRODUCTION) - GROWN_V1_1032 - GROWN_V1_1035 == SECTION_V1_1022 + GROWN_V1_1023 == SECTION_V1_1023
     assert size(text, PRODUCTION) <= PRODUCTION_CAP
-    assert PRODUCTION_CAP - SECTION_V1_1023 == ROOM_V1_1023 and PRODUCTION_CAP == 30_000
+    assert PRODUCTION_CAP_V1_629 - SECTION_V1_1023 == ROOM_V1_1023 and PRODUCTION_CAP_V1_629 == 30_000
 
 
 def test_the_readme_less_v1_1023_has_v1_1022_s_bytes_and_every_transcript_its_own():
@@ -142,7 +142,8 @@ def test_design_5_2_states_v1_1023_after_v1_1010_and_restates_the_room():
     assert lines[at + 2].startswith("- v1.1034 README savings caveat (row DOC115, ")  # from v1.1034 (row DOC115)
     assert lines[at + 3].startswith("- v1.1035 README savings caveat restored (row DOC116, ")  # from v1.1035 (row DOC116)
     assert lines[at + 4].startswith("- v1.1037 the savings note in the output (row OPP3; ")  # from v1.1037 (row OPP3)
-    assert lines[at + 5].startswith("- v1.668 self-consistency minimum (row JUDGE2b, ")
+    assert lines[at + 5].startswith("- v1.1041 README cap raised (row DOC117, ")  # from v1.1041 (row DOC117)
+    assert lines[at + 6].startswith("- v1.668 self-consistency minimum (row JUDGE2b, ")
     five2 = design.split("\n### 5.2 ", 1)[1].split("\n### 5.3 ", 1)[0]
     assert five2.count(ITEM) == 1 and ITEM.count(ROTATED_V1_1023.strip()) == 1 and ITEM.count(CHEAP_CUT_V1_1023) == 1
     assert ITEM.endswith(" Tests: tests/test_readme_promote_rotated_v1_1023.py.") and ITEM.isascii()
@@ -153,7 +154,7 @@ def test_design_5_2_states_v1_1023_after_v1_1010_and_restates_the_room():
     assert design.count("Room, as of v1.") == 1 and "Room, as of v1.1010: " not in design
     # v1.1023's room sentence held until v1.1032 (row DOC114) restated it with its own figures
     # (tests/test_readme_stale_lock_words_v1_1032.py)
-    assert "Room, as of v1.1023: " not in design and design.count("Room, as of v1.1035: ") == 1
+    assert "Room, as of v1.1023: " not in design and design.count("Room, as of v1.1041: ") == 1
 
 
 def test_design_10_v1_1022_names_the_version_that_adds_the_readme_words():
@@ -170,16 +171,16 @@ def test_the_changelog_holds_v1_1023_and_its_clause_has_left_the_status_line():
     # test_the_changelog_holds_v1_1023_and_its_clause_comes_second_in_the_status_line until v1.1028 (row ARGS2),
     # whose clause pushed v1.1023's off
     changelog = _read(CHANGELOG).rstrip("\n").split("\n")
-    assert changelog[-18] == LINE
-    assert changelog[-19].startswith("- v1.1022 (2026-12-18): ")
-    assert changelog[-17].startswith("- v1.1024 (2026-12-18): ")  # from v1.1024 (row CAL10b)
+    assert changelog[-19] == LINE
+    assert changelog[-20].startswith("- v1.1022 (2026-12-18): ")
+    assert changelog[-18].startswith("- v1.1024 (2026-12-18): ")  # from v1.1024 (row CAL10b)
     assert sum(x.startswith("- v1.1023 ") for x in changelog) == 1
     assert LINE.isascii() and not any(d in LINE for d in NO_DASH) and len(LINE.encode("utf-8")) <= 600
     status = _read(DESIGN).split("\n")[2]
-    assert status.startswith("Status: v1.1040, 2026-12-19 (v1.1040, ")  # the newest version leads (each version moves this pin)
+    assert status.startswith("Status: v1.1041, 2026-12-19 (v1.1041, ")  # the newest version leads (each version moves this pin)
     assert CLAUSE not in status and "; v1.1023, " not in status and "(row OUT4b)" not in status  # from v1.1028
     assert "; v1.1018, " not in status and "(row CAL9c)" not in status  # v1.1023's clause pushed v1.1018's off
-    assert status.endswith(" (row ARGS3)" + END)  # from v1.1040 (row STATS1d)
+    assert status.endswith(" (row OPP3)" + END)  # from v1.1041 (row DOC117)
     assert "; v1.1030, " not in status and "(row OUT5)" not in status  # from v1.1035 (row DOC116)
     assert "; v1.1029, " not in status and "(row CAL10e)" not in status  # from v1.1034 (row DOC115)
     assert "; v1.1028, " not in status and "(row ARGS2)" not in status  # from v1.1033 (row DOC113)

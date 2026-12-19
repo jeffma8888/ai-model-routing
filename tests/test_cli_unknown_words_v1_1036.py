@@ -219,19 +219,21 @@ def test_the_spec_items_follow_v1_1028_s_and_end_section_10():
         assert len(item.encode("utf-8")) <= 6000
 
 
-def test_the_changelog_holds_v1_1036_and_its_clause_comes_second_in_the_status_line():
+def test_the_changelog_holds_v1_1036_and_its_clause_has_left_the_status_line():
     # named test_the_changelog_ends_with_v1_1036_and_the_status_line_leads_with_it until v1.1037 (row OPP3),
-    # whose line follows it and whose clause leads
+    # whose line follows it and whose clause leads, and
+    # test_the_changelog_holds_v1_1036_and_its_clause_comes_second_in_the_status_line until v1.1041 (row DOC117),
+    # whose clause pushed v1.1036's off
     changelog = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")
-    assert changelog[-5] == LINE
-    assert changelog[-6].startswith("- v1.1035 (2026-12-18): ")
-    assert changelog[-4].startswith("- v1.1037 (2026-12-18): ")  # from v1.1037 (row OPP3)
+    assert changelog[-6] == LINE
+    assert changelog[-7].startswith("- v1.1035 (2026-12-18): ")
+    assert changelog[-5].startswith("- v1.1037 (2026-12-18): ")  # from v1.1037 (row OPP3)
     assert sum(x.startswith("- v1.1036 ") for x in changelog) == 1
     assert LINE.isascii() and not any(d in LINE for d in NO_DASH) and len(LINE.encode("utf-8")) <= 600
     status = DESIGN.read_text(encoding="utf-8").split("\n")[2]
-    assert status.startswith("Status: v1.1040, 2026-12-19 (v1.1040, ")  # the newest version leads (each version moves this pin)
-    assert status.count("(row OPP3); " + CLAUSE + "; earlier versions are in CHANGELOG.md)") == 1  # from v1.1040 (row STATS1d), the line's last
+    assert status.startswith("Status: v1.1041, 2026-12-19 (v1.1041, ")  # the newest version leads (each version moves this pin)
+    assert CLAUSE not in status and "; v1.1036, " not in status and "(row ARGS3)" not in status  # from v1.1041 (row DOC117)
     assert "; v1.1032, " not in status and "(row DOC114)" not in status  # from v1.1037 (row OPP3)
-    assert status.endswith(" (row ARGS3); earlier versions are in CHANGELOG.md)")
+    assert status.endswith(" (row OPP3); earlier versions are in CHANGELOG.md)")
     assert "; v1.1031, " not in status and "(row STATS2)" not in status
     assert status.count("; v1.") == 4 and status.isascii() and len(status.encode("utf-8")) <= 6000

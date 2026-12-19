@@ -21,7 +21,7 @@ import re
 from pathlib import Path
 
 from model_routing import cli
-from test_readme_production import PRODUCTION, PRODUCTION_CAP, paragraphs, size
+from test_readme_production import PRODUCTION, PRODUCTION_CAP, PRODUCTION_CAP_V1_629, paragraphs, size
 from test_readme_trim import (DROPPED_V1_1010, GROWN_V1_1010, GROWN_V1_1023, GROWN_V1_1032, GROWN_V1_1035,
                               HOLD_CUT_V1_1010, LINKS_B7B2D24, LOCKS_V1_1010, PIN_CUT_V1_1010, PIN_END_V1_1010,
                               PIN_V1_1009, PIN_V1_1010, README_SHA256_V1_999, README_SHA256_V1_1009,
@@ -175,7 +175,7 @@ def test_the_section_holds_the_stated_bytes():
     # from v1.1023 (row OUT4b) less GROWN_V1_1023, the promote paragraph's change (tests/test_readme_promote_rotated_v1_1023.py)
     assert size(text, PRODUCTION) - GROWN_V1_1023 - GROWN_V1_1032 - GROWN_V1_1035 == SECTION_V1_1009 + GROWN_V1_1010 == SECTION_V1_1010
     assert size(text, PRODUCTION) <= PRODUCTION_CAP
-    assert PRODUCTION_CAP - SECTION_V1_1010 == ROOM_V1_1010 and PRODUCTION_CAP == 30_000
+    assert PRODUCTION_CAP_V1_629 - SECTION_V1_1010 == ROOM_V1_1010 and PRODUCTION_CAP_V1_629 == 30_000
 
 
 def test_the_readme_less_v1_1010_has_v1_1009_s_bytes_and_every_transcript_its_own():
@@ -210,7 +210,8 @@ def test_design_5_2_states_v1_1010_after_v1_956_and_restates_the_room():
     assert lines[at + 3].startswith("- v1.1034 README savings caveat (row DOC115, ")  # from v1.1034 (row DOC115)
     assert lines[at + 4].startswith("- v1.1035 README savings caveat restored (row DOC116, ")  # from v1.1035 (row DOC116)
     assert lines[at + 5].startswith("- v1.1037 the savings note in the output (row OPP3; ")  # from v1.1037 (row OPP3)
-    assert lines[at + 6].startswith("- v1.668 self-consistency minimum (row JUDGE2b, ")
+    assert lines[at + 6].startswith("- v1.1041 README cap raised (row DOC117, ")  # from v1.1041 (row DOC117)
+    assert lines[at + 7].startswith("- v1.668 self-consistency minimum (row JUDGE2b, ")
     five2 = design.split("\n### 5.2 ", 1)[1].split("\n### 5.3 ", 1)[0]
     assert five2.count(ITEM) == 1 and ITEM.count(LOCKS_V1_1010) == 1
     assert ITEM.endswith(" Tests: tests/test_readme_stale_lock_v1_1010.py.") and ITEM.isascii()
@@ -221,7 +222,7 @@ def test_design_5_2_states_v1_1010_after_v1_956_and_restates_the_room():
     assert design.count("Room, as of v1.") == 1 and "Room, as of v1.956: " not in design
     # v1.1010's room sentence held until v1.1023 (row OUT4b) restated it with its own figures
     # (tests/test_readme_promote_rotated_v1_1023.py)
-    assert "Room, as of v1.1010: " not in design and design.count("Room, as of v1.1035: ") == 1
+    assert "Room, as of v1.1010: " not in design and design.count("Room, as of v1.1041: ") == 1
 
 
 def test_the_changelog_holds_v1_1010_and_its_clause_has_left_the_status_line():
@@ -232,15 +233,15 @@ def test_the_changelog_holds_v1_1010_and_its_clause_has_left_the_status_line():
     # test_the_changelog_holds_v1_1010_and_its_clause_ends_the_status_line until v1.1015 (row CAL9), whose
     # clause pushed v1.1010's off
     changelog = _read(CHANGELOG).rstrip("\n").split("\n")
-    assert changelog[-31] == LINE
-    assert changelog[-32].startswith("- v1.1009 (2026-12-17): ")
+    assert changelog[-32] == LINE
+    assert changelog[-33].startswith("- v1.1009 (2026-12-17): ")
     assert sum(x.startswith("- v1.1010 ") for x in changelog) == 1
     assert LINE.isascii() and not any(d in LINE for d in NO_DASH) and len(LINE.encode("utf-8")) <= 600
     status = _read(DESIGN).split("\n")[2]
-    assert status.startswith("Status: v1.1040, 2026-12-19 (v1.1040, ")  # the newest version leads (each version moves this pin)
+    assert status.startswith("Status: v1.1041, 2026-12-19 (v1.1041, ")  # the newest version leads (each version moves this pin)
     assert CLAUSE not in status and "; v1.1010, " not in status and "(row CAL7c)" not in status  # from v1.1015 (row CAL9)
     assert "; v1.1009, " not in status and "(row CAL7b)" not in status  # from v1.1014 (row CAL8b)
     assert "; v1.1005, " not in status and "(row DOC112)" not in status  # v1.1010's clause pushed v1.1005's off
     assert "; v1.1006, " not in status and "(row CAL8)" not in status  # from v1.1011 (row CAL8a)
-    assert status.endswith(" (row ARGS3); earlier versions are in CHANGELOG.md)")
+    assert status.endswith(" (row OPP3); earlier versions are in CHANGELOG.md)")
     assert status.count("; v1.") == 4 and status.isascii() and len(status.encode("utf-8")) <= 6000

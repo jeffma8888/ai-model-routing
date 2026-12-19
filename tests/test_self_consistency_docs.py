@@ -15,7 +15,7 @@ import json
 from pathlib import Path
 
 from test_latency_docs import ROWS, TASK, WORK, run
-from test_readme_production import PRODUCTION, PRODUCTION_CAP, link_problems, paragraphs, size
+from test_readme_production import PRODUCTION, PRODUCTION_CAP, PRODUCTION_CAP_V1_629, link_problems, paragraphs, size
 from test_readme_trim import without_v1_953  # v1.953 (row LOG3b)
 
 from model_routing import Stats
@@ -87,7 +87,7 @@ def test_the_paragraph_follows_the_one_on_consensus_labels_inside_the_cap():
     assert text.count(PARAGRAPH) == 1 and found.count(PARAGRAPH) == 1
     at = found.index(PARAGRAPH)
     assert at > 0 and found[at - 1].startswith(CONSENSUS_LEAD)
-    assert size(text, PRODUCTION) <= PRODUCTION_CAP == 30_000
+    assert size(text, PRODUCTION) <= PRODUCTION_CAP and PRODUCTION_CAP_V1_629 == 30_000
     assert "\u2014" not in PARAGRAPH and "\u2013" not in PARAGRAPH and "```" not in PARAGRAPH
     assert link_problems(text) == []
 

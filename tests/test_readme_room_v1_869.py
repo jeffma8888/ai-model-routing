@@ -16,7 +16,7 @@ import hashlib
 import re
 from pathlib import Path
 
-from test_readme_production import PRODUCTION, PRODUCTION_CAP, link_problems, paragraphs, size
+from test_readme_production import PRODUCTION, PRODUCTION_CAP, PRODUCTION_CAP_V1_629, link_problems, paragraphs, size
 from test_readme_trim import GROWN_V1_898, GROWN_V1_902, GROWN_V1_907, GROWN_V1_909, GROWN_V1_927, GROWN_V1_928, GROWN_V1_953, GROWN_V1_956, GROWN_V1_1010, GROWN_V1_1023, GROWN_V1_1032, GROWN_V1_1035  # v1.898 (row DOC82)
 from test_readme_trim import (DRIFT_LEAD, GROWN_V1_869, PIN_LEAD, README_SHA256_V1_868, RECORDS_LEAD, SHADOW_LEAD,
                               SWAPS_V1_869, VAR_LEAD, without_v1_869)
@@ -36,7 +36,7 @@ SECTION_V1_868 = 29_769  # v1.852's section, unchanged through v1.868 (5.2 v1.85
 SECTION_V1_869, ROOM_V1_869, TARGET = 28_264, 1_736, 28_500
 # the one room sentence (review iter-777 should-fix 2): its version and its two figures, read from DESIGN
 ROOM_SENTENCE = re.compile(r"Room, as of v1\.(\d+): `## Running it in production` is ([\d,]+) of its "
-                           r"([\d,]+)-byte cap \(v1\.629\), ([\d,]+) bytes of room, which the README words of "
+                           r"([\d,]+)-byte cap \(v1\.(?:629|1041)\), ([\d,]+) bytes of room, which the README words of "
                            r"(?:later )?rows? ")  # `later rows` from v1.875 (row BUDGET7b)
 # each paragraph v1.869 trims, by its lead, and the DESIGN pointer it keeps or gains
 POINTERS = {
@@ -106,7 +106,7 @@ def test_the_section_is_at_most_28500_bytes_with_the_stated_room():
     assert GROWN_V1_869 == -1_505 and len(SWAPS_V1_869) == 8
     assert size(without_v1_869(text), PRODUCTION) == SECTION_V1_868
     assert size(text, PRODUCTION) == SECTION_V1_868 + GROWN_V1_869 == SECTION_V1_869 <= TARGET
-    assert PRODUCTION_CAP - SECTION_V1_869 == ROOM_V1_869 and PRODUCTION_CAP == 30_000
+    assert PRODUCTION_CAP_V1_629 - SECTION_V1_869 == ROOM_V1_869 and PRODUCTION_CAP_V1_629 == 30_000
     assert SECTION_V1_868 - SECTION_V1_869 >= 1_500
 
 
@@ -195,7 +195,8 @@ def test_design_5_2_states_v1_869_after_v1_853_and_its_one_room_sentence():
     assert lines[at + 22].startswith("- v1.1034 README savings caveat (row DOC115, ")  # from v1.1034 (row DOC115)
     assert lines[at + 23].startswith("- v1.1035 README savings caveat restored (row DOC116, ")  # from v1.1035 (row DOC116)
     assert lines[at + 24].startswith("- v1.1037 the savings note in the output (row OPP3; ")  # from v1.1037 (row OPP3)
-    assert lines[at + 25].startswith("- v1.668 self-consistency minimum (row JUDGE2b, ")
+    assert lines[at + 25].startswith("- v1.1041 README cap raised (row DOC117, ")  # from v1.1041 (row DOC117)
+    assert lines[at + 26].startswith("- v1.668 self-consistency minimum (row JUDGE2b, ")
     assert mine.startswith("- v1.869 README room (row DOC72, review iter-777 must-fix 1 and should-fix 1 to 3; 4.1, "
                            "4.7, 5.2, 6, 7, 8.3 and 10): for room, five paragraphs ")
     for words in (f"{-GROWN_V1_869:,} bytes in all", "`DROPPED_V1_869` pins each dropped clause",
@@ -218,7 +219,7 @@ def test_the_changelog_holds_v1_869_and_its_clause_left_the_status_line():
     # 1): v1.870 (row DOC73), v1.871 (row HEALTH2) and v1.872 (row DOC76) each put a line after its line and a clause
     # before its clause
     changelog = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")
-    last = changelog[-172]  # from v1.870 (row DOC73) to v1.874 (row T126), whose lines follow it
+    last = changelog[-173]  # from v1.870 (row DOC73) to v1.874 (row T126), whose lines follow it
     assert last.startswith("- v1.869 (2026-12-08): docs and tests (5.2, row DOC72). For room, five paragraphs of "
                            "README's `## Running it in production` drop clauses that DESIGN 4.7, 5.2, 6, 7, 8.3 and 10 "
                            "state")
@@ -229,9 +230,9 @@ def test_the_changelog_holds_v1_869_and_its_clause_left_the_status_line():
     # at v1.874 (row T126) v1.874's clause led, then v1.873's (row BUDGET7a), v1.872's (row DOC76), v1.871's (row
     # HEALTH2) and v1.870's (row DOC73), which ended the line, so v1.869's was gone; the newest version leads and
     # the oldest clause kept ends it (v1.891's at v1.895, row T134)
-    assert status.startswith("Status: v1.1040, 2026-12-19 (v1.1040, ")
+    assert status.startswith("Status: v1.1041, 2026-12-19 (v1.1041, ")
     assert "; v1.869, " not in status and "(row DOC72)" not in status
-    assert status.endswith("neither (row ARGS3); earlier versions are in CHANGELOG.md)")
+    assert status.endswith("table (row OPP3); earlier versions are in CHANGELOG.md)")
     assert status.count("; v1.") == 4 and status.isascii()
 
 
@@ -266,10 +267,11 @@ def test_the_one_room_sentence_holds_the_current_section_and_room():
     # by step 9's lock sentence less the words dropped for room (GROWN_V1_1010); from v1.1023 (row OUT4b) v1.1023's,
     # moved by the promote paragraph's rotated-FILE sentence less the clause dropped for room (GROWN_V1_1023); from
     # v1.1032 (row DOC114) v1.1032's, moved by step 9's lock sentence restated (GROWN_V1_1032); v1.1035 (row DOC116)
-    # v1.1035's, moved by the savings clause before build cost and the record-format clause (GROWN_V1_1035)
+    # v1.1035's, moved by the savings clause before build cost and the record-format clause (GROWN_V1_1035); from
+    # v1.1041 (row DOC117) v1.1041's, its section unchanged and its room moved by the cap raised to PRODUCTION_CAP
     assert (int(version), int(section.replace(",", "")), int(room.replace(",", ""))) == (
-        1035, SECTION_V1_869 + ADDED_V1_870 + ADDED_V1_872 + ADDED_V1_875 + ADDED_V1_885 + GROWN_V1_886 + GROWN_V1_887 + GROWN_V1_888 + GROWN_V1_898 + GROWN_V1_902 + GROWN_V1_907 + GROWN_V1_909 + GROWN_V1_927 + GROWN_V1_928 + GROWN_V1_953 + GROWN_V1_956 + GROWN_V1_1010 + GROWN_V1_1023 + GROWN_V1_1032 + GROWN_V1_1035,
-        ROOM_V1_869 - ADDED_V1_870 - ADDED_V1_872 - ADDED_V1_875 - ADDED_V1_885 - GROWN_V1_886 - GROWN_V1_887 - GROWN_V1_888 - GROWN_V1_898 - GROWN_V1_902 - GROWN_V1_907 - GROWN_V1_909 - GROWN_V1_927 - GROWN_V1_928 - GROWN_V1_953 - GROWN_V1_956 - GROWN_V1_1010 - GROWN_V1_1023 - GROWN_V1_1032 - GROWN_V1_1035)
+        1041, SECTION_V1_869 + ADDED_V1_870 + ADDED_V1_872 + ADDED_V1_875 + ADDED_V1_885 + GROWN_V1_886 + GROWN_V1_887 + GROWN_V1_888 + GROWN_V1_898 + GROWN_V1_902 + GROWN_V1_907 + GROWN_V1_909 + GROWN_V1_927 + GROWN_V1_928 + GROWN_V1_953 + GROWN_V1_956 + GROWN_V1_1010 + GROWN_V1_1023 + GROWN_V1_1032 + GROWN_V1_1035,
+        ROOM_V1_869 - ADDED_V1_870 - ADDED_V1_872 - ADDED_V1_875 - ADDED_V1_885 - GROWN_V1_886 - GROWN_V1_887 - GROWN_V1_888 - GROWN_V1_898 - GROWN_V1_902 - GROWN_V1_907 - GROWN_V1_909 - GROWN_V1_927 - GROWN_V1_928 - GROWN_V1_953 - GROWN_V1_956 - GROWN_V1_1010 - GROWN_V1_1023 - GROWN_V1_1032 - GROWN_V1_1035 + PRODUCTION_CAP - PRODUCTION_CAP_V1_629)
 
 
 def test_the_room_sentence_check_fails_on_a_stale_figure():
@@ -280,4 +282,4 @@ def test_the_room_sentence_check_fails_on_a_stale_figure():
     assert stale != design
     [(_, section, _, _)] = ROOM_SENTENCE.findall(stale)
     assert int(section.replace(",", "")) != size(_readme(), PRODUCTION)
-    assert ROOM_SENTENCE.findall(design.replace("Room, as of v1.1035: ", "Room: ", 1)) == []  # v1.928 until v1.953, v1.953 until v1.956
+    assert ROOM_SENTENCE.findall(design.replace("Room, as of v1.1041: ", "Room: ", 1)) == []  # v1.928 until v1.953, v1.953 until v1.956

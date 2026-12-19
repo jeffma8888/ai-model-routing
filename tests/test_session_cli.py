@@ -20,7 +20,7 @@ import pytest
 from decision_hash import PLATFORM_Z, FixedZ, bounds_in, decision_sha256
 
 import model_routing.stats as stats_module
-from test_readme_production import PRODUCTION, PRODUCTION_CAP, link_problems, paragraphs, size
+from test_readme_production import PRODUCTION, PRODUCTION_CAP, PRODUCTION_CAP_V1_629, link_problems, paragraphs, size
 from test_readme_walkthrough import command_problems
 from test_session_cache import CHEAP, NEW, OUT, REGISTRY, TASK, TRIALS, WARM
 
@@ -292,7 +292,7 @@ def test_the_paragraph_follows_the_cache_miss_one_inside_the_cap():
     at = found.index(PARAGRAPH)
     assert found[at - 1].startswith(MISS_LEAD) and found[at + 1].startswith(BUDGET_LEAD)
     assert len(PARAGRAPH.encode("utf-8")) == 296 <= 300
-    assert size(text, PRODUCTION) <= PRODUCTION_CAP == 30_000
+    assert size(text, PRODUCTION) <= PRODUCTION_CAP and PRODUCTION_CAP_V1_629 == 30_000
     assert "\u2014" not in PARAGRAPH and "\u2013" not in PARAGRAPH and "```" not in PARAGRAPH
     assert "](" not in PARAGRAPH and link_problems(text) == []
 

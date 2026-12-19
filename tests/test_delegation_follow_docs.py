@@ -19,7 +19,7 @@ import math
 from pathlib import Path
 
 from test_opportunities import run
-from test_readme_production import PRODUCTION, PRODUCTION_CAP, link_problems, paragraphs, size
+from test_readme_production import PRODUCTION, PRODUCTION_CAP, PRODUCTION_CAP_V1_629, link_problems, paragraphs, size
 from test_readme_trim import DEPTH_LEAD  # v1.762 (row DEL3a)
 from test_record_mode import delegated
 
@@ -83,7 +83,7 @@ def test_the_paragraph_follows_the_one_on_the_pair_route_inside_the_cap():
     # from v1.762 (row DEL3a) the paragraph on the depth cap sits between them
     assert at > 1 and found[at - 1].startswith(DEPTH_LEAD) and found[at - 2].startswith(PAIR_LEAD)
     assert len(PARAGRAPH.encode("utf-8")) == 598 <= 600
-    assert size(text, PRODUCTION) <= PRODUCTION_CAP == 30_000
+    assert size(text, PRODUCTION) <= PRODUCTION_CAP and PRODUCTION_CAP_V1_629 == 30_000
     assert "\u2014" not in PARAGRAPH and "\u2013" not in PARAGRAPH and "```" not in PARAGRAPH
     assert link_problems(text) == []
 

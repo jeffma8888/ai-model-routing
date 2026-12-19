@@ -30,6 +30,10 @@ length under the one it moved with.
 
 DESIGN 5.2 v1.659 (row PROD1): the walk-through's two paragraphs, its sentence and its list of steps, come
 between the lead and the seven, so the move test reads the seven from the paragraph after the list.
+
+DESIGN 5.2 v1.1041 (row DOC117): the cap is raised to 32,000 bytes with its reason, so PRODUCTION_CAP is that
+figure and PRODUCTION_CAP_V1_629 keeps v1.629's 30,000, which the tests of v1.629 and of the versions under it
+read (tests/test_readme_cap_v1_1041.py).
 """
 
 import hashlib
@@ -44,7 +48,10 @@ CHOSEN_CAP = CHOSEN_SIZE + MARGIN
 # v1.629 (row PROD1f): the production section at v1.629, its margin, and its longest paragraph then
 # (the one on `promote`, v1.605); 12,318 bytes at v1.604 (`git show bba6e7c:README.md`)
 PRODUCTION_SIZE, PRODUCTION_MARGIN, LONGEST, PRODUCTION_AT_V1_604 = 23_294, 6_706, 2_847, 12_318
-PRODUCTION_CAP = PRODUCTION_SIZE + PRODUCTION_MARGIN
+PRODUCTION_CAP_V1_629 = PRODUCTION_SIZE + PRODUCTION_MARGIN
+# v1.1041 (row DOC117): the section's cap from v1.1041, its 29,998 bytes then plus 2,002 of room; v1.629's figure,
+# PRODUCTION_CAP_V1_629, held from v1.629 to v1.1040 (5.2 v1.1041)
+PRODUCTION_CAP = 32_000
 # The seven paragraphs of `## How a model is chosen` at 16a8fd6 after the context-window ones, in
 # order: their opening words, UTF-8 bytes and sha256 (`git show 16a8fd6:README.md`).
 MOVED = [
@@ -179,8 +186,8 @@ def test_the_cap_fails_one_byte_over():
 
 def test_running_it_in_production_is_under_its_cap():
     text = read("README.md")
-    assert size(text, PRODUCTION) <= PRODUCTION_CAP == 30_000
-    assert cap_problems(text, PRODUCTION_CAP, PRODUCTION) == []
+    assert size(text, PRODUCTION) <= PRODUCTION_CAP == 32_000  # 30,000 (PRODUCTION_CAP_V1_629) until v1.1041
+    assert cap_problems(text, PRODUCTION_CAP, PRODUCTION) == [] and PRODUCTION_CAP_V1_629 == 30_000
     # the margin holds two paragraphs the size of the longest at v1.629, not three
     assert 2 * LONGEST <= PRODUCTION_MARGIN < 3 * LONGEST
     assert PRODUCTION_SIZE - PRODUCTION_AT_V1_604 == 10_976
@@ -345,7 +352,7 @@ def test_design_and_the_changelog_name_the_production_cap():
     design = read("DESIGN.md")
     five2 = design[design.index("### 5.2 "):design.index("### 5.3 ")]
     [mine] = [line for line in five2.splitlines() if line.startswith("- v1.629 README cap (row PROD1f): ")]
-    for kept in (f"`## Running it in production` is at most {PRODUCTION_CAP:,} bytes by the 12.8 measure (v1.335): "
+    for kept in (f"`## Running it in production` is at most {PRODUCTION_CAP_V1_629:,} bytes by the 12.8 measure (v1.335): "
                  f"its {PRODUCTION_SIZE:,} at v1.629 plus a margin of {PRODUCTION_MARGIN:,}",
                  f"room for two paragraphs the size of its longest (the {LONGEST:,}-byte one on `promote`, v1.605) "
                  "but not three",
@@ -356,6 +363,6 @@ def test_design_and_the_changelog_name_the_production_cap():
         assert mine.count(kept) == 1, kept
     [line] = [x for x in read("CHANGELOG.md").splitlines() if x.startswith("- v1.629 (")]
     assert line.startswith("- v1.629 (2026-11-24): docs and tests (5.2, row PROD1f). ")
-    assert line.count(f"at most {PRODUCTION_CAP:,} bytes by the 12.8 measure, its {PRODUCTION_SIZE:,} at v1.629 "
+    assert line.count(f"at most {PRODUCTION_CAP_V1_629:,} bytes by the 12.8 measure, its {PRODUCTION_SIZE:,} at v1.629 "
                       f"plus a margin of {PRODUCTION_MARGIN:,}") == 1
     assert len(line.encode("utf-8")) <= 600

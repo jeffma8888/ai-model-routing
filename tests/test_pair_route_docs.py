@@ -23,7 +23,7 @@ import json
 from datetime import date
 from pathlib import Path
 
-from test_readme_production import PRODUCTION, PRODUCTION_CAP, link_problems, paragraphs, size
+from test_readme_production import PRODUCTION, PRODUCTION_CAP, PRODUCTION_CAP_V1_629, link_problems, paragraphs, size
 from test_readme_trim import without_v1_851, without_v1_902  # v1.851 (row T115), v1.902 (row DOC83)
 
 import pytest
@@ -106,7 +106,7 @@ def test_the_paragraph_follows_the_one_on_the_self_consistency_minimum_inside_th
     at = found.index(PARAGRAPH)
     assert at > 0 and found[at - 1].startswith(CONSISTENCY_LEAD)
     assert len(PARAGRAPH.encode("utf-8")) <= 750  # 750 from v1.927 (row DEL1ic2), 600 from v1.682 (row PROD1k), 587 at v1.680
-    assert size(text, PRODUCTION) <= PRODUCTION_CAP == 30_000
+    assert size(text, PRODUCTION) <= PRODUCTION_CAP and PRODUCTION_CAP_V1_629 == 30_000
     assert "\u2014" not in PARAGRAPH and "\u2013" not in PARAGRAPH and "```" not in PARAGRAPH
     assert link_problems(text) == []
 

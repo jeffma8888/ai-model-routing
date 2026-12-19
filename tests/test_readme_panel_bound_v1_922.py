@@ -18,7 +18,7 @@ from pathlib import Path
 import pytest
 
 from test_readme_evidence_budget import CAPS, measure
-from test_readme_production import PRODUCTION, PRODUCTION_CAP, anchors, link_problems, size
+from test_readme_production import PRODUCTION, PRODUCTION_CAP_V1_629, anchors, link_problems, size
 from test_readme_trim import (GROWN_V1_922, LLMROUTERBENCH_PANEL_V1_922, PANEL_BULLET_V1_919, PANEL_BULLET_V1_922,
                               README_SHA256_V1_921, without_v1_922)
 from test_readme_trim import GROWN_V1_927, GROWN_V1_928, GROWN_V1_953, GROWN_V1_956, GROWN_V1_1010, GROWN_V1_1023, GROWN_V1_1032, GROWN_V1_1035, ADDED_V1_980  # v1.927 (row DEL1ic2)
@@ -162,7 +162,7 @@ def test_the_capped_sections_keep_their_bytes():
     text, before = _read(README), without_v1_922(_read(README))
     assert [dict(measure(t))["RouterBench"] for t in (text, before)] == [ROUTERBENCH_V1_921] * 2
     assert [size(t, PRODUCTION) for t in (text, before)] == [PRODUCTION_V1_921 + GROWN_V1_927 + GROWN_V1_928 + GROWN_V1_953 + GROWN_V1_956 + GROWN_V1_1010 + GROWN_V1_1023 + GROWN_V1_1032 + GROWN_V1_1035, PRODUCTION_V1_921]  # from v1.927 (row DEL1ic2)
-    assert CAPS["routing"] == 4_600 and PRODUCTION_CAP == 30_000
+    assert CAPS["routing"] == 4_600 and PRODUCTION_CAP_V1_629 == 30_000
 
 
 @pytest.mark.parametrize("bar, flavor, key, strategy", [
@@ -229,15 +229,15 @@ def test_the_changelog_holds_v1_922_and_its_clause_has_left_the_status_line():
     # named test_the_changelog_ends_with_v1_922_and_the_status_line_leads_with_it until v1.923 (row DEL1ia), whose
     # line follows it and whose clause leads
     line = changelog_line("v1.922")
-    assert _read(CHANGELOG).rstrip("\n").split("\n")[-119] == line  # from v1.1040 (row STATS1d)
+    assert _read(CHANGELOG).rstrip("\n").split("\n")[-120] == line  # from v1.1041 (row DOC117)
     assert line.startswith("- v1.922 (2026-12-12): docs and tests (12.4, row ENSEMBLE4c, review iter-857 should-fix "
                            "2). README's `--panel-oracle-k` bullet goes on to LLMRouterBench's panel bound ")
     assert line.endswith(" No package module, README transcript or results file changes.")
     assert len(line.encode("utf-8")) <= 600 and not re.search(r"\d+ bytes", line)
     status = next(l for l in _read(DESIGN).split("\n") if l.startswith("Status: "))
-    assert status.startswith("Status: v1.1040, 2026-12-19 (v1.1040, ")
+    assert status.startswith("Status: v1.1041, 2026-12-19 (v1.1041, ")
     # v1.922's clause ended the line from v1.926 (row DEL1ic1), which pushed v1.921's off, until v1.927's (row
     # DEL1ic2) pushed it off; the line's last clause is the one the endswith below names
     assert "; v1.922, " not in status and "(row ENSEMBLE4c)" not in status
-    assert status.endswith(" (row ARGS3); earlier versions are in CHANGELOG.md)")
+    assert status.endswith(" (row OPP3); earlier versions are in CHANGELOG.md)")
     assert "; v1.917, " not in status and "(row DOC93)" not in status

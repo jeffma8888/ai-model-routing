@@ -5,7 +5,7 @@ v1.820) and before the one on judging a challenger route, one paragraph of 508 b
 to v1.841: off by default, `Executor(..., open_after_errors=N, open_for_s=60.0)` opens a model after N
 `ProviderError`s in a row; a route starting while it is open passes it with no provider call, each skip in
 `health_moves`, and a shadow on it is shed; then one trial at a time; pair harnesses ignore it; with a link to DESIGN 7
-and one to Harvey's lesson. The section stays under its PRODUCTION_CAP (5.2 v1.629), 3 bytes to spare, and every link
+and one to Harvey's lesson. The section stays under its PRODUCTION_CAP_V1_629 (5.2 v1.629), 3 bytes to spare, and every link
 resolves. README.md:5's package line gives model_routing/*.py's line count rounded to the nearest thousand, a half
 rounding up, which tests/test_readme.py's 10 percent band also allows. The README less v1.850's two changes is
 v1.849's byte for byte (without_v1_850). A docs slice: no package module changes.
@@ -21,7 +21,7 @@ import pytest
 from model_routing import Executor
 from model_routing.monitor import RECORD_KEYS
 from test_readme import package_lines
-from test_readme_production import PRODUCTION, PRODUCTION_CAP, link_problems, paragraphs, size
+from test_readme_production import PRODUCTION, PRODUCTION_CAP_V1_629, link_problems, paragraphs, size
 from test_readme_trim import (ADDED_V1_850, HEALTH_LEAD, PACKAGE_LINE_V1_850, PACKAGE_LINE_V1_900, PACKAGE_LINE_V1_1000,
                               RATE_LEAD, README_SHA256_V1_849, without_v1_850, without_v1_851, without_v1_900,
                               without_v1_1000)
@@ -75,7 +75,7 @@ def test_the_section_stays_under_its_cap_and_its_links_resolve():
     text = README.read_text(encoding="utf-8")
     # v1.851 (row T115): v1.850's section read through without_v1_851; v1.851's own is 29,747
     # (tests/test_health_readme_v1_851.py)
-    assert size(without_v1_851(text), PRODUCTION) == SECTION_V1_849 + ADDED_V1_850 == 29_997 <= PRODUCTION_CAP == 30_000
+    assert size(without_v1_851(text), PRODUCTION) == SECTION_V1_849 + ADDED_V1_850 == 29_997 <= PRODUCTION_CAP_V1_629 == 30_000
     assert "\n## 7. Execution with fallback (`executor.py`)\n" in DESIGN.read_text(encoding="utf-8")
     assert link_problems(text) == []
     # the lesson it links holds Harvey's outage quote
@@ -146,7 +146,8 @@ def test_design_5_2_states_v1_850_after_v1_773s_readme_bullet():
     assert lines[at + 26].startswith("- v1.1034 README savings caveat (row DOC115, ")  # from v1.1034 (row DOC115)
     assert lines[at + 27].startswith("- v1.1035 README savings caveat restored (row DOC116, ")  # from v1.1035 (row DOC116)
     assert lines[at + 28].startswith("- v1.1037 the savings note in the output (row OPP3; ")  # from v1.1037 (row OPP3)
-    assert lines[at + 29].startswith("- v1.668 self-consistency minimum (row JUDGE2b, ")  # v1.872 (row DOC76), v1.875 (row BUDGET7b) and v1.885 (row DOC77): their bullets before
+    assert lines[at + 29].startswith("- v1.1041 README cap raised (row DOC117, ")  # from v1.1041 (row DOC117)
+    assert lines[at + 30].startswith("- v1.668 self-consistency minimum (row JUDGE2b, ")  # v1.872 (row DOC76), v1.875 (row BUDGET7b) and v1.885 (row DOC77): their bullets before
     assert mine.startswith("- v1.850 README health rule (row DOC70, review iter-756 must-fix 1 and 2; 7 v1.836 to "
                            "v1.841): `## Running it in production` gains one paragraph of 508 bytes, right after the "
                            "one on rate limits (4.6 v1.804, restated at v1.820) ")
@@ -174,7 +175,7 @@ def test_the_changelog_holds_v1_850_and_its_clause_left_the_status_line():
     # ..._comes_third_in_the_status_line until v1.853 (row T117), then ..._comes_fourth_in_the_status_line until
     # v1.854 (row E28f), then ..._comes_fifth_in_the_status_line until v1.855 (row T119), whose clause pushed it off
     changelog = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")
-    last = changelog[-191]
+    last = changelog[-192]
     assert last.startswith("- v1.850 (2026-12-07): docs and tests (5.2, row DOC70). README's production section "
                            "gains one paragraph after the one on rate limits: the health rule, off by default, ")
     for words in ("opens a model after `open_after_errors` errors in a row,",
@@ -191,7 +192,7 @@ def test_the_changelog_holds_v1_850_and_its_clause_left_the_status_line():
     status = next(line for line in DESIGN.read_text(encoding="utf-8").splitlines() if line.startswith("Status: "))
     # v1.851 (row T115) led the Status line with v1.850 second (tests/test_health_readme_v1_851.py); the newest
     # version leads (each version moves this pin)
-    assert status.startswith("Status: v1.1040, 2026-12-19 (v1.1040, ")
+    assert status.startswith("Status: v1.1041, 2026-12-19 (v1.1041, ")
     # from v1.854 (row E28f) its clause ended the Status line; from v1.855 (row T119) it has left it, and v1.851's
     # ends it; from v1.856 (row T120) v1.852's
     assert "; v1.850, " not in status and "and its package line says about 12,000 lines (row DOC70)" not in status
@@ -206,6 +207,6 @@ def test_the_changelog_holds_v1_850_and_its_clause_left_the_status_line():
     # from v1.865 (row DOC75) v1.860's clause has left the line too, and v1.861's ends it
     # from v1.866 (row T125) v1.861's clause has left the line too, and v1.862's ends it
     # later versions pushed more off; the oldest clause kept ends it (v1.891's at v1.895, row T134)
-    assert status.endswith("the top usage line and named neither (row ARGS3); earlier versions are in "
+    assert status.endswith("cost, where v1.1036 ended with the table (row OPP3); earlier versions are in "
                            "CHANGELOG.md)")
     assert status.count("; v1.") == 4 and status.isascii() and "; v1.845, " not in status

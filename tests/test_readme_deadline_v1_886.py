@@ -29,7 +29,7 @@ from model_routing.executor import _takes_time_left
 from test_executor_health import MESSAGES, Clock, _called, _down, _executor, _ok
 from test_executor_time_left import Timed, _executor as timed_executor, _slow
 from test_readme_outage_replay_v1_885 import BAR, FLAVOR, LINK, NUMBER, PROMOTE_LEAD, _reading
-from test_readme_production import PRODUCTION, PRODUCTION_CAP, link_problems, paragraphs, size
+from test_readme_production import PRODUCTION, PRODUCTION_CAP_V1_629, link_problems, paragraphs, size
 from test_readme_trim import (DEADLINE_V1_886, GROWN_V1_886, HEALTH_END_V1_884, HEALTH_LEAD, OUTAGE_V1_885,
                               OUTAGE_V1_886, README_SHA256_V1_874, README_SHA256_V1_884, README_SHA256_V1_885,
                               SWAPS_V1_886, without_v1_875, without_v1_885, without_v1_886, without_v1_887)
@@ -159,8 +159,8 @@ def test_the_section_less_v1_887_holds_v1_886s_room():
     text = without_v1_887(_readme())
     assert GROWN_V1_886 == len(DEADLINE_V1_886.encode("utf-8")) - 1 == 319
     assert size(without_v1_886(text), PRODUCTION) == SECTION_V1_885
-    assert size(text, PRODUCTION) == SECTION_V1_885 + GROWN_V1_886 == SECTION_V1_886 <= PRODUCTION_CAP
-    assert PRODUCTION_CAP - SECTION_V1_886 == ROOM_V1_886
+    assert size(text, PRODUCTION) == SECTION_V1_885 + GROWN_V1_886 == SECTION_V1_886 <= PRODUCTION_CAP_V1_629
+    assert PRODUCTION_CAP_V1_629 - SECTION_V1_886 == ROOM_V1_886
 
 
 def test_the_readme_less_v1_886_has_v1_885s_bytes_and_every_transcript_its_own():
@@ -204,7 +204,8 @@ def test_design_5_2_states_v1_886_after_v1_885():
     assert lines[at + 17].startswith("- v1.1034 README savings caveat (row DOC115, ")  # from v1.1034 (row DOC115)
     assert lines[at + 18].startswith("- v1.1035 README savings caveat restored (row DOC116, ")  # from v1.1035 (row DOC116)
     assert lines[at + 19].startswith("- v1.1037 the savings note in the output (row OPP3; ")  # from v1.1037 (row OPP3)
-    assert lines[at + 20].startswith("- v1.668 self-consistency minimum (row JUDGE2b, ")
+    assert lines[at + 20].startswith("- v1.1041 README cap raised (row DOC117, ")  # from v1.1041 (row DOC117)
+    assert lines[at + 21].startswith("- v1.668 self-consistency minimum (row JUDGE2b, ")
     assert mine.startswith("- v1.886 README whole-call deadline (row DOC78, review iter-799 nit 1; 6 v1.879, 7 v1.876 "
                            "to v1.878 and v1.884): the paragraph on the health rule in `## Running it in production` "
                            "ends, after v1.885's reading, with one sentence that `Executor.call(..., deadline_s=S)` ")
@@ -228,7 +229,7 @@ def test_design_5_2_states_v1_886_after_v1_885():
     # and from v1.888 (row T131) as of v1.888 (tests/test_readme_deadline_runs_on_v1_888.py)
     assert design.count("Room, as of v1.886: ") == 0
     [b869] = [line for line in lines if line.startswith("- v1.869 ")]
-    assert b869.count("Room, as of v1.1035: ") == 1
+    assert b869.count("Room, as of v1.1041: ") == 1
 
 
 def test_outage_py_picks_the_down_model_per_bar_and_flavor():
@@ -258,13 +259,13 @@ def test_the_changelog_holds_v1_886_before_v1_887_and_its_clause_left_the_status
     # named test_the_changelog_ends_with_v1_886_and_the_status_line_leads_with_it until v1.887 (row T130), whose
     # line follows it and whose clause leads
     changelog = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")
-    last = changelog[-155]  # from v1.892 (row DEADLINE2)
-    assert changelog[-154].startswith("- v1.887 (2026-12-09): ")
-    assert changelog[-153].startswith("- v1.888 (2026-12-09): ")  # from v1.888 (row T131)
-    assert changelog[-152].startswith("- v1.889 (2026-12-09): ")  # from v1.889 (row DOC79)
-    assert changelog[-151].startswith("- v1.890 (2026-12-10): ")  # from v1.890 (row T133)
-    assert changelog[-150].startswith("- v1.891 (2026-12-10): ")  # from v1.891 (row T134)
-    assert changelog[-149].startswith("- v1.892 (2026-12-10): ")  # from v1.892 (row DEADLINE2)
+    last = changelog[-156]  # from v1.892 (row DEADLINE2)
+    assert changelog[-155].startswith("- v1.887 (2026-12-09): ")
+    assert changelog[-154].startswith("- v1.888 (2026-12-09): ")  # from v1.888 (row T131)
+    assert changelog[-153].startswith("- v1.889 (2026-12-09): ")  # from v1.889 (row DOC79)
+    assert changelog[-152].startswith("- v1.890 (2026-12-10): ")  # from v1.890 (row T133)
+    assert changelog[-151].startswith("- v1.891 (2026-12-10): ")  # from v1.891 (row T134)
+    assert changelog[-150].startswith("- v1.892 (2026-12-10): ")  # from v1.892 (row DEADLINE2)
     assert last.startswith("- v1.886 (2026-12-09): docs and tests (5.2, row DOC78, review iter-799 nit 1). README's "
                            "paragraph on the health rule ends with one sentence on `.call`'s whole-call `deadline_s`")
     assert last.count("naming the entries not started in `.deadline_cut`, logs a deadline record and gives a provider "
@@ -273,11 +274,11 @@ def test_the_changelog_holds_v1_886_before_v1_887_and_its_clause_left_the_status
     assert last.endswith("; no package module, README transcript or evidence file changes.")
     assert "bytes" not in last and last.isascii() and len(last.encode("utf-8")) <= 600
     assert sum(line.startswith("- v1.886 ") for line in changelog) == 1
-    assert changelog[-156].startswith("- v1.885 (2026-12-09): ")
+    assert changelog[-157].startswith("- v1.885 (2026-12-09): ")
     status = DESIGN.read_text(encoding="utf-8").split("\n")[2]
     # v1.891 (row T134) pushed this one off; the newest version leads, and the oldest clause kept ends it
     # (v1.891's at v1.895, row T134), which the end pin below names
-    assert status.startswith("Status: v1.1040, 2026-12-19 (v1.1040, ")
+    assert status.startswith("Status: v1.1041, 2026-12-19 (v1.1041, ")
     assert "; v1.886, " not in status and "(row DOC78)" not in status
     assert status.count("; v1.") == 4 and status.isascii()
-    assert status.endswith("and named neither (row ARGS3); earlier versions are in CHANGELOG.md)")
+    assert status.endswith("with the table (row OPP3); earlier versions are in CHANGELOG.md)")

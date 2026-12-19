@@ -17,7 +17,7 @@ import json
 from pathlib import Path
 
 from test_cache_miss import expected, stream, watched
-from test_readme_production import PRODUCTION, PRODUCTION_CAP, link_problems, paragraphs, size
+from test_readme_production import PRODUCTION, PRODUCTION_CAP, PRODUCTION_CAP_V1_629, link_problems, paragraphs, size
 from test_report_anomalies import cli
 
 from model_routing import Monitor, load_records, report
@@ -69,7 +69,7 @@ def test_the_paragraph_follows_the_prompt_cache_one_inside_the_cap():
     assert found[at - 1].startswith(CACHE_LEAD) and found[at + 1].startswith(SESSION_LEAD)
     assert found[at + 2].startswith(BUDGET_LEAD)
     assert len(PARAGRAPH.encode("utf-8")) == 295 <= 300
-    assert size(text, PRODUCTION) <= PRODUCTION_CAP == 30_000
+    assert size(text, PRODUCTION) <= PRODUCTION_CAP and PRODUCTION_CAP_V1_629 == 30_000
     assert "\u2014" not in PARAGRAPH and "\u2013" not in PARAGRAPH and "```" not in PARAGRAPH
     assert link_problems(text) == []
 

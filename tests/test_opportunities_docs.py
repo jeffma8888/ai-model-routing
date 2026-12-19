@@ -35,7 +35,7 @@ from pathlib import Path
 import pytest
 from test_opportunities_route import AUDITS, LOG, build
 from test_pin_docs import BLOCK, PIN_PARAGRAPH, TRANSCRIPTS_SHA256
-from test_readme_production import PRODUCTION, PRODUCTION_CAP, link_problems, paragraphs, size
+from test_readme_production import PRODUCTION, PRODUCTION_CAP, PRODUCTION_CAP_V1_629, link_problems, paragraphs, size
 from test_readme_trim import without_v1_869  # v1.869 (row DOC72)
 
 from model_routing import opportunities
@@ -109,7 +109,7 @@ def test_the_sentence_follows_the_pin_paragraph_inside_the_cap():
     # the section less LATER at v1.653's 23,976, so its 24,690 at v1.654 is that plus this paragraph's 714
     assert found.count(SAVINGS_PARAGRAPH) == 1 and text.count(SAVINGS_LEAD) == 1
     assert found.index(SAVINGS_PARAGRAPH) > 0 and found[found.index(SAVINGS_PARAGRAPH) - 1] == PIN_PARAGRAPH
-    assert size(text, PRODUCTION) <= PRODUCTION_CAP == 30_000
+    assert size(text, PRODUCTION) <= PRODUCTION_CAP and PRODUCTION_CAP_V1_629 == 30_000
     assert SECTION_BYTES == 23_976 + len(SAVINGS_PARAGRAPH.encode("utf-8")) + 2
     assert len(SAVINGS_PARAGRAPH.encode("utf-8")) == 712
     # one sentence: no full stop inside it, and it ends at its DESIGN pointer
@@ -186,7 +186,7 @@ def test_design_states_v1_654_and_the_two_sub_bullets_name_it():
                   "no return on what training, hosting or building that route costs (8.3 v1.645's Hypothetical "
                   "sub-bullet)",
                   f"The sentence takes 714 bytes of the room row PROD1g made, so the section is {SECTION_BYTES:,} "
-                  f"bytes by the 12.8 measure, under v1.629's {PRODUCTION_CAP:,}-byte cap, which stays, and no "
+                  f"bytes by the 12.8 measure, under v1.629's {PRODUCTION_CAP_V1_629:,}-byte cap, which stays, and no "
                   "paragraph is trimmed",
                   "the v1.652 and v1.653 tests hold the section less this sentence's paragraph to the bytes they set, "
                   "at most 24,000 and 23,976",

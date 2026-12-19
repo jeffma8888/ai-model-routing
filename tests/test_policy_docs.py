@@ -23,7 +23,7 @@ import test_policy_records as records_
 import test_report_policy as tenants
 from test_pin_docs import BLOCK, TRANSCRIPTS_SHA256
 from test_policy_cli import HARVEY_LINE, POLICY_PARAGRAPH
-from test_readme_production import PRODUCTION, PRODUCTION_CAP, size
+from test_readme_production import PRODUCTION, PRODUCTION_CAP, PRODUCTION_CAP_V1_629, size
 
 from model_routing import Budget, BudgetLedger, Monitor, Policy, report
 
@@ -141,7 +141,7 @@ def test_design_states_v1_644_and_the_two_sub_bullets_name_it():
     assert five2.index("\n- v1.641 README (row PIN1c, ") < five2.index(f"\n{CLAUSE}")
     for words in SHARED:
         assert SENTENCE.count(words) == 1 and clause.count(words) >= 1, words
-    for words in ("`name=None`", "`Policy()`", f"{SECTION_BYTES:,} of its {PRODUCTION_CAP:,} bytes",
+    for words in ("`name=None`", "`Policy()`", f"{SECTION_BYTES:,} of its {PRODUCTION_CAP_V1_629:,} bytes",
                   "with no double quote in the line", "(96b08f7)", "tests/test_policy_docs.py"):
         assert clause.count(words) >= 1, words
     seven = design[design.index("## 7. "):design.index("## 8. ")]

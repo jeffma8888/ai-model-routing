@@ -20,7 +20,7 @@ import math
 import re
 from pathlib import Path
 
-from test_readme_production import PRODUCTION, PRODUCTION_CAP, link_problems, paragraphs, size
+from test_readme_production import PRODUCTION, PRODUCTION_CAP, PRODUCTION_CAP_V1_629, link_problems, paragraphs, size
 from test_readme_trim import GROWN_V1_898, GROWN_V1_902, GROWN_V1_907, GROWN_V1_909, GROWN_V1_927, GROWN_V1_928, GROWN_V1_953, GROWN_V1_956, GROWN_V1_1010, GROWN_V1_1023, GROWN_V1_1032, GROWN_V1_1035  # v1.898 (row DOC82)
 from test_readme_trim import (ADDED_V1_870, HEALTH_LEAD, RATE_END_V1_869, RATE_LEAD, README_SHA256_V1_869,
                               REPLAYS_V1_870, SWAPS_V1_870, without_v1_870)
@@ -142,10 +142,10 @@ def test_the_section_holds_the_stated_room():
     assert ADDED_V1_870 == len(REPLAYS_V1_870.encode("utf-8")) == 645 and len(SWAPS_V1_870) == 1
     assert size(without_v1_870(text), PRODUCTION) == SECTION_V1_869
     # from v1.872 (row DOC76) the section holds its 127 bytes on a 503's close too (tests/test_readme_503_close_v1_872.py)
-    assert size(without_v1_872(text), PRODUCTION) == SECTION_V1_869 + ADDED_V1_870 == SECTION_V1_870 <= PRODUCTION_CAP
+    assert size(without_v1_872(text), PRODUCTION) == SECTION_V1_869 + ADDED_V1_870 == SECTION_V1_870 <= PRODUCTION_CAP_V1_629
     # and from v1.875 (row BUDGET7b) its 127 on a limiter of your own (tests/test_readme_limiter_v1_875.py)
     assert size(text, PRODUCTION) - ADDED_V1_872 - ADDED_V1_875 - ADDED_V1_885 - GROWN_V1_886 - GROWN_V1_887 - GROWN_V1_888 - GROWN_V1_898 - GROWN_V1_902 - GROWN_V1_907 - GROWN_V1_909 - GROWN_V1_927 - GROWN_V1_928 - GROWN_V1_953 - GROWN_V1_956 - GROWN_V1_1010 - GROWN_V1_1023 - GROWN_V1_1032 - GROWN_V1_1035 == SECTION_V1_870
-    assert PRODUCTION_CAP - SECTION_V1_870 == ROOM_V1_870
+    assert PRODUCTION_CAP_V1_629 - SECTION_V1_870 == ROOM_V1_870
 
 
 def test_the_readme_less_v1_870_has_v1_869s_bytes_and_every_transcript_its_own():
@@ -183,7 +183,8 @@ def test_design_5_2_states_v1_870_after_v1_869_and_restates_the_room():
     assert lines[at + 21].startswith("- v1.1034 README savings caveat (row DOC115, ")  # from v1.1034 (row DOC115)
     assert lines[at + 22].startswith("- v1.1035 README savings caveat restored (row DOC116, ")  # from v1.1035 (row DOC116)
     assert lines[at + 23].startswith("- v1.1037 the savings note in the output (row OPP3; ")  # from v1.1037 (row OPP3)
-    assert lines[at + 24].startswith("- v1.668 self-consistency minimum (row JUDGE2b, ")
+    assert lines[at + 24].startswith("- v1.1041 README cap raised (row DOC117, ")  # from v1.1041 (row DOC117)
+    assert lines[at + 25].startswith("- v1.668 self-consistency minimum (row JUDGE2b, ")
     assert mine.startswith("- v1.870 README rate-limit replays (row DOC73, review iter-778 should-fix 1 and 2; 4.6 "
                            "v1.804 and v1.820, 12.7 v1.857 and v1.858, 12.33 v1.822 and v1.824): the paragraph on "
                            "rate limits ")
@@ -202,10 +203,10 @@ def test_design_5_2_states_v1_870_after_v1_869_and_restates_the_room():
     # (tests/test_readme_limiter_v1_875.py), then v1.885 (row DOC77) with its own
     assert design.count("Room, as of v1.") == 1 and "Room, as of v1.870: " not in design
     now = SECTION_V1_870 + ADDED_V1_872 + ADDED_V1_875 + ADDED_V1_885 + GROWN_V1_886 + GROWN_V1_887 + GROWN_V1_888 + GROWN_V1_898 + GROWN_V1_902 + GROWN_V1_907 + GROWN_V1_909 + GROWN_V1_927 + GROWN_V1_928 + GROWN_V1_953 + GROWN_V1_956 + GROWN_V1_1010 + GROWN_V1_1023 + GROWN_V1_1032 + GROWN_V1_1035
-    assert design.count(f"Room, as of v1.1035: `## Running it in production` is {now:,} of its {PRODUCTION_CAP:,}-byte "
-                        f"cap (v1.629), {PRODUCTION_CAP - now:,} bytes of room, which the README words of later rows "
+    assert design.count(f"Room, as of v1.1041: `## Running it in production` is {now:,} of its {PRODUCTION_CAP:,}-byte "
+                        f"cap (v1.1041), {PRODUCTION_CAP - now:,} bytes of room, which the README words of later rows "
                         "share.") == 1
-    assert lines[at - 1].count("Room, as of v1.1035: ") == 1
+    assert lines[at - 1].count("Room, as of v1.1041: ") == 1
 
 
 def test_the_changelog_holds_v1_870_and_its_clause_left_the_status_line():
@@ -216,7 +217,7 @@ def test_the_changelog_holds_v1_870_and_its_clause_left_the_status_line():
     # line follows it and whose clause leads, then ..._comes_second_in_the_status_line until v1.872 (row DOC76),
     # whose clause led before v1.871's (review iter-784 nit 1)
     changelog = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")
-    last = changelog[-171]
+    last = changelog[-172]
     assert last.startswith("- v1.870 (2026-12-08): docs and tests (5.2, row DOC73). README's paragraph on rate limits "
                            "ends with one sentence that links the request-limit sections of RouterBench's and "
                            "LLMRouterBench's RESULTS.md")
@@ -225,7 +226,7 @@ def test_the_changelog_holds_v1_870_and_its_clause_left_the_status_line():
     assert "bytes" not in last and last.isascii() and len(last.encode("utf-8")) <= 600
     assert sum(line.startswith("- v1.870 ") for line in changelog) == 1
     status = next(line for line in DESIGN.read_text(encoding="utf-8").splitlines() if line.startswith("Status: "))
-    assert status.startswith("Status: v1.1040, 2026-12-19 (v1.1040, ")
+    assert status.startswith("Status: v1.1041, 2026-12-19 (v1.1041, ")
     assert "; v1.870, " not in status and "(row DOC73)" not in status  # from v1.875 (row BUDGET7b)
     assert "; v1.869, " not in status  # from v1.874 (row T126)
     assert status.count("; v1.") == 4 and status.isascii()

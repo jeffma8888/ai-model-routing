@@ -21,7 +21,7 @@ import pytest
 from model_routing import Stats
 from model_routing.cli import main
 from model_routing.delegation import _briefed_stats
-from test_readme_production import PRODUCTION, PRODUCTION_CAP, paragraphs, read, size
+from test_readme_production import PRODUCTION, PRODUCTION_CAP, PRODUCTION_CAP_V1_629, paragraphs, read, size
 from test_readme_walkthrough import command_problems
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -245,7 +245,7 @@ def test_readme_ends_its_production_section_with_the_paragraph():
     at = found.index(mine)
     assert 0 < at < len(found) - 1 and found[at - 1].startswith(FORMAT_LEAD)
     assert found[at + 1].startswith("A judge can also be held to grading alike on reruns. ")
-    assert size(read("README.md"), PRODUCTION) <= PRODUCTION_CAP == 30_000
+    assert size(read("README.md"), PRODUCTION) <= PRODUCTION_CAP and PRODUCTION_CAP_V1_629 == 30_000
     for words in (f"`{COMMAND}`", "`--min-agreement`", "agreement between models, not human correctness",
                   "`label_source`", "`calibrate`", "`select`", "`labels:`"):
         assert mine.count(words) == 1, words

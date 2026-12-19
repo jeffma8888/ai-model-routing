@@ -189,7 +189,8 @@ def test_the_5_2_item_follows_v1_1035_s_and_keeps_v1_1034_s_words_as_history():
     lines = design.split("\n")
     [at] = [i for i, x in enumerate(lines) if x == FIVE]
     assert lines[at - 1].startswith("- v1.1035 README savings caveat restored (row DOC116, ")
-    assert lines[at + 1].startswith("- v1.668 self-consistency minimum (row JUDGE2b, ")
+    assert lines[at + 1].startswith("- v1.1041 README cap raised (row DOC117, ")  # from v1.1041 (row DOC117)
+    assert lines[at + 2].startswith("- v1.668 self-consistency minimum (row JUDGE2b, ")
     five2 = design[design.index("### 5.2 "):design.index("### 5.3 ")]
     assert FIVE in five2
     # v1.1034's words stay as they were, and v1.1037's item says they hold to v1.1036
@@ -201,15 +202,15 @@ def test_the_changelog_holds_v1_1037_and_its_clause_comes_second_in_the_status_l
     # named test_the_changelog_ends_with_v1_1037_and_the_status_line_leads_with_it until v1.1038 (row CAL6d),
     # whose line follows it and whose clause leads
     changelog = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")
-    assert changelog[-4] == LINE
-    assert changelog[-5].startswith("- v1.1036 (2026-12-18): ")
-    assert changelog[-3].startswith("- v1.1038 (2026-12-18): ")  # from v1.1038 (row CAL6d)
+    assert changelog[-5] == LINE
+    assert changelog[-6].startswith("- v1.1036 (2026-12-18): ")
+    assert changelog[-4].startswith("- v1.1038 (2026-12-18): ")  # from v1.1038 (row CAL6d)
     assert sum(x.startswith("- v1.1037 ") for x in changelog) == 1
     assert LINE.isascii() and not any(d in LINE for d in NO_DASH) and len(LINE.encode("utf-8")) <= 600
     status = DESIGN.read_text(encoding="utf-8").split("\n")[2]
-    assert status.startswith("Status: v1.1040, 2026-12-19 (v1.1040, ")  # the newest version leads (each version moves this pin)
-    assert status.count("(row CAL6d); " + CLAUSE + "; v1.1036, spec, code and tests: ") == 1  # from v1.1038 (row CAL6d)
+    assert status.startswith("Status: v1.1041, 2026-12-19 (v1.1041, ")  # the newest version leads (each version moves this pin)
+    assert status.count("(row CAL6d); " + CLAUSE + "; earlier versions are in CHANGELOG.md)") == 1  # from v1.1041 (row DOC117), the line's last
     assert "; v1.1033, " not in status and "(row DOC113)" not in status  # from v1.1038 (row CAL6d)
-    assert status.endswith(" (row ARGS3); earlier versions are in CHANGELOG.md)")
+    assert status.endswith(" (row OPP3); earlier versions are in CHANGELOG.md)")
     assert "; v1.1032, " not in status and "(row DOC114)" not in status
     assert status.count("; v1.") == 4 and status.isascii() and len(status.encode("utf-8")) <= 6000
