@@ -54,7 +54,7 @@ LINE = (
 )
 # v1.1035's clause as the Status line held it from v1.1035 to v1.1039, its appositive kept: the clause left that
 # line at v1.1040 (row STATS1d) before row DOC118 (review iter-1001 should-fix 5) could word it as the CHANGELOG
-# line is, so no pin moved
+# line is, so no pin of it moved
 CLAUSE = (
     "v1.1035, docs and tests: README's `report --opportunities` sentence ranks the tasks by the daily saving before "
     "build cost, a short form of the caveat v1.1010 cut, with 9 bytes freed from the record-format paragraph "
@@ -176,7 +176,7 @@ def test_the_changelog_holds_v1_1035_and_its_clause_has_left_the_status_line():
     # should-fix 5)
     text = _read(CHANGELOG)
     assert text.count("before build cost, restoring in a short form the caveat v1.1010 cut;") == 1
-    assert "before build cost, a short form of the caveat" not in text
+    assert "before build cost, a short form" not in text  # review iter-1014 nit 2: any appositive of that form
     status = _read(DESIGN).split("\n")[2]
     assert status.startswith("Status: v1.1045, 2026-12-19 (v1.1045, ")  # the newest version leads (each version moves this pin)
     assert CLAUSE not in status and "; v1.1035, " not in status and "(row DOC116)" not in status  # from v1.1040 (row STATS1d)
