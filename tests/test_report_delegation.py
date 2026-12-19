@@ -195,8 +195,9 @@ def test_a_mode_record_delegation_follow_refuses_exits_2_with_its_message(tmp_pa
 
 # --- without --delegation every output keeps its bytes ---------------------------------------------
 
-# sha256 of f"{code}\n{stdout}\n{stderr}" for each run at v1.688 (d3f46b9), on tests/test_opportunities.py's LOG with
-# one delegate and one inline mode record after it (loop-side scratch script, the same log and runs as below)
+# sha256 of f"{code}\n{stdout}\n{stderr}" for each run at v1.688 (d3f46b9): main(["report", "--log", PATH] + extra)
+# at that commit, called as tests/test_opportunities.py's run calls it, where PATH is the log the test below
+# writes, tests/test_opportunities.py's LOG with one delegate and one inline mode record after it
 V1_688 = [
     ([], "386480fe80dc3dda571d59c5a44c0bf340550314dda0683f363433919f90d525"),
     (["--json"], "2d24de144454e6f46cc088a024b0f83e3decb4e1286b01a1557353c1824ca753"),

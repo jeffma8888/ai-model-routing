@@ -3,10 +3,12 @@
 To v1.1036 the text form of `report --opportunities --target-cost-per-call USD` ended with its table, so its
 `saving_per_day_usd` column read as a net saving. From v1.1037, when the table has a row, the text form ends with
 an empty line and one line saying each saving is before build cost. The table's lines, the JSON form, a table with
-no row and every run without the option keep their v1.1036 bytes, pinned here by sha256 of v1.1036's stdout
-(at a6d99766, loop scratch baseline.py) on the logs of tests/test_opportunities.py and
-tests/test_opportunities_route.py. From v1.1046 (row OPP3a, review iter-1002 should-fix 1 and nit 3) a run with a
-target of 0 and a row is pinned too, and NOTE is checked against `model_routing.cli._SAVING_NOTE`.
+no row and every run without the option keep their v1.1036 bytes, pinned here by sha256 of v1.1036's stdout: at
+a6d99766 (v1.1036), the stdout of `model_routing.cli.main(argv)` for the argv and log the test that checks the
+digest builds, called as `run` calls it in tests/test_opportunities.py, or with `today=date(2026, 11, 25)` for a
+run with `--stats`, as in tests/test_opportunities_route.py, the two files whose logs these are. From v1.1046
+(row OPP3a, review iter-1002 should-fix 1 and nit 3) a run with a target of 0 and a row is pinned too, and NOTE
+is checked against `model_routing.cli._SAVING_NOTE`.
 """
 
 import hashlib
