@@ -5,8 +5,8 @@ v1.1004 record says `os.open` runs a signal handler only at an `EINTR` before it
 the descriptor from the instant the file is made; that holds on a local file system, while on a network one an
 interrupted create may already have made the file, and an `os.open` that then raises leaves `made` empty and the
 file in the folder for the next `calibrate` run that holds the stats file's lock. v1.1004 unchanged's clause that a
-second stop before the `except`'s `os.close` leaves the descriptor open holds after a first stop before the save
-hands the descriptor to `os.close` alone. The behaviour tests pin each case on the code as it stands, so they pass
+second stop before the `except`'s `os.close` leaves the descriptor open holds when the first stop came before the
+save hands the descriptor to `os.close`. The behaviour tests pin each case on the code as it stands, so they pass
 at v1.1039's code too; the spec tests fail there.
 """
 
