@@ -210,11 +210,14 @@ LINE = "- v1.1036 (2026-12-18): spec, code and tests (10, row ARGS3, SCOUT iter 
 CLAUSE = "v1.1036, spec, code and tests: a word after a command name that no option took gets that command's usage line and an error clause naming the options its name starts, or the closest, where v1.1035 gave the top usage line and named neither (row ARGS3)"
 
 
-def test_the_spec_items_follow_v1_1028_s_and_end_section_10():
+def test_the_spec_items_follow_v1_1028_s_and_come_before_v1_1043_s():
+    # named test_the_spec_items_follow_v1_1028_s_and_end_section_10 until v1.1043 (row ARGS4), whose three items
+    # follow them and end section 10
     lines = DESIGN.read_text(encoding="utf-8").split("\n")
     [at] = [i for i, x in enumerate(lines) if x.startswith("  - v1.1028 code and tests: `_Parser.__init__` ")]
     assert lines[at + 1:at + 1 + len(ITEMS)] == ITEMS
-    assert lines[at + 1 + len(ITEMS):at + 3 + len(ITEMS)] == ["", "## 11. Demo (`demo.py`)"]
+    assert lines[at + 1 + len(ITEMS)].startswith("- v1.1043 a `--` before the command name (row ARGS4")  # from v1.1043
+    assert lines[at + 4 + len(ITEMS):at + 6 + len(ITEMS)] == ["", "## 11. Demo (`demo.py`)"]  # from v1.1043 (row ARGS4)
     for item in ITEMS:
         assert lines.count(item) == 1 and item.isascii() and not any(d in item for d in NO_DASH)
         assert len(item.encode("utf-8")) <= 6000
@@ -226,15 +229,15 @@ def test_the_changelog_holds_v1_1036_and_its_clause_has_left_the_status_line():
     # test_the_changelog_holds_v1_1036_and_its_clause_comes_second_in_the_status_line until v1.1041 (row DOC117),
     # whose clause pushed v1.1036's off
     changelog = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")
-    assert changelog[-7] == LINE
-    assert changelog[-8].startswith("- v1.1035 (2026-12-18): ")
-    assert changelog[-6].startswith("- v1.1037 (2026-12-18): ")  # from v1.1037 (row OPP3)
+    assert changelog[-8] == LINE
+    assert changelog[-9].startswith("- v1.1035 (2026-12-18): ")
+    assert changelog[-7].startswith("- v1.1037 (2026-12-18): ")  # from v1.1037 (row OPP3)
     assert sum(x.startswith("- v1.1036 ") for x in changelog) == 1
     assert LINE.isascii() and not any(d in LINE for d in NO_DASH) and len(LINE.encode("utf-8")) <= 600
     status = DESIGN.read_text(encoding="utf-8").split("\n")[2]
-    assert status.startswith("Status: v1.1042, 2026-12-19 (v1.1042, ")  # the newest version leads (each version moves this pin)
+    assert status.startswith("Status: v1.1043, 2026-12-19 (v1.1043, ")  # the newest version leads (each version moves this pin)
     assert CLAUSE not in status and "; v1.1036, " not in status and "(row ARGS3)" not in status  # from v1.1041 (row DOC117)
     assert "; v1.1032, " not in status and "(row DOC114)" not in status  # from v1.1037 (row OPP3)
-    assert status.endswith(" (row CAL6d); earlier versions are in CHANGELOG.md)")
+    assert status.endswith(" (row T148); earlier versions are in CHANGELOG.md)")
     assert "; v1.1031, " not in status and "(row STATS2)" not in status
     assert status.count("; v1.") == 4 and status.isascii() and len(status.encode("utf-8")) <= 6000
