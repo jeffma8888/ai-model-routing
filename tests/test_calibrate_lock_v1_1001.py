@@ -11,6 +11,9 @@ From review iter-953 (must-fix 1, should-fix 1 to 3, nits 1, 2, 6 and 7) the loc
 digits, and a run removes it only while it is a regular file of the inode it made holding those bytes, since ext4 gives
 a file made after one is removed the freed inode; an `--outcomes` FILE naming it is refused; a failed close or any
 exception while it is written removes it; and a STATS with a NUL or ending in no name runs without one.
+
+From v1.1039 (row T148, review iter-954 nit 3) a lock removed and made again in a new inode holding the bytes
+the run wrote, its old inode kept by a hard link in another folder, is left in place by the inode check alone.
 """
 
 import ast
@@ -255,12 +258,44 @@ def test_a_lock_file_made_again_by_another_run_is_left_in_place(tmp_path, monkey
         if how == "written over in its inode":
             assert os.stat(lock).st_ino == inode
         # removed and made again: ext4 gives the new file the freed inode, as on the CI runners, and APFS a new
-        # one, so either may be the case here; _drop_lock's byte check leaves both (row CI41)
+        # one, so either may be the case here; _drop_lock leaves a new inode by its inode check and the freed
+        # one by its byte check (row CI41; from v1.1039, row T148, review iter-954 nit 1)
     spy(monkeypatch, again)
     code, out, err = calibrate(results(tmp_path / "a.jsonl", "vendor/alpha"), tmp_path / "stats.json")
     assert (code, err) == (0, "")
     assert lock.read_text(encoding="utf-8") == other
     assert sorted(os.listdir(tmp_path)) == ["a.jsonl", "stats.json", "stats.json.lock"]
+
+
+@POSIX
+def test_a_lock_file_made_again_in_a_new_inode_holding_the_run_s_bytes_is_left_in_place(tmp_path, monkeypatch):
+    # from v1.1039 (row T148, review iter-954 nit 3): in both cases above the bytes made again differ from the run's,
+    # so the byte check alone leaves the file; here they are the run's own and only the (st_dev, st_ino) comparison
+    # leaves it, so a _drop_lock without that comparison removes the lock and this test fails
+    lock, hold = tmp_path / "stats.json.lock", tmp_path / "hold"
+    hold.mkdir()
+    put = []
+
+    def again(args):
+        text = lock.read_bytes()
+        old = os.stat(lock)
+        os.link(lock, hold / "held")   # the run's inode stays in use, so the file made next cannot be given it
+        lock.unlink()
+        with open(lock, "xb") as handle:
+            handle.write(text)
+        new = os.stat(lock)
+        assert (new.st_dev, new.st_ino) != (old.st_dev, old.st_ino) and new.st_nlink == 1
+        put.append(text)
+    seen = spy(monkeypatch, again)
+    stats = tmp_path / "stats.json"
+    code, out, err = calibrate(results(tmp_path / "a.jsonl", "vendor/alpha"), stats)
+    assert (code, err) == (0, "") and out.endswith(f"\nwrote {stats}\n")
+    [text] = put
+    assert ours(text.decode("ascii")) and seen == [(["a.jsonl", "hold", "stats.json.lock"], text.decode("ascii"))]
+    assert lock.read_bytes() == text and (hold / "held").read_bytes() == text
+    assert os.stat(lock).st_ino != os.stat(hold / "held").st_ino
+    assert sorted(os.listdir(tmp_path)) == ["a.jsonl", "hold", "stats.json", "stats.json.lock"]
+    assert Stats.load(stats).get("t", "vendor/alpha") == (36, 40)
 
 
 def test_a_missing_folder_runs_without_a_lock_and_gives_v1_1000_s_line(tmp_path):
@@ -350,7 +385,7 @@ ITEMS = [
     '  - v1.1001 limits: LOCK is one name in one folder, so any two paths that reach that folder and name share it, through a link to a folder on the path or, on a volume that folds case, another case of the name, but a hard link to the stats file under another name or in another folder makes another LOCK and holds nothing off, and on a network volume whose `O_EXCL` is not one step (NFS before version 3) two runs may both make it. `Stats.load` and `.save` called in code take no lock, and nor does any other program that writes the file.',
     "  - v1.1001 unchanged: every run that finds no LOCK, so every README transcript, evidence file and v1.1000 test, with v1.1000's stdout, stderr and stats file bytes, and the folder's files once the run ends, since LOCK is removed; `Stats` and its file; `model_routing.__all__`; every other command, none of which writes a stats file a user names, so none takes the lock, and one that reads the stats file while `calibrate` holds it reads a whole file by 4.3 v1.1000's save.",
     '  - v1.1001 code: `_COMMANDS["calibrate"]` (model_routing/cli.py) is `_calibrate_locked(args)`, which calls `_stats_lock(args.stats, args.outcomes)` and then, in a `try` whose `finally` calls `_drop_lock` with what it returned when that is not None, `_cmd_calibrate(args)`, whose body is v1.1000\'s; `_stats_lock(stats, outcomes)` refuses an `--outcomes` FILE that names LOCK, makes LOCK and returns its path, `(st_dev, st_ino)` by `os.fstat` and the bytes it wrote, raises v1.1001\'s line on `FileExistsError` and returns None on any other `OSError` or `ValueError`, closing and removing LOCK when the write or the close fails and on any other exception, which it raises again; `_drop_lock(lock, made, text)` removes the path when `os.lstat` gives a regular file and `made` and the file holds `text`, or at once when `made` is None, an `OSError` ignored.',
-    '  - v1.1001 tests (tests/test_calibrate_lock_v1_1001.py): a run while LOCK exists refused with its line, nothing on stdout and the folder\'s files and bytes unchanged, LOCK\'s included, with and without a stats file, with a new `--outcomes` FILE and with RESULTS missing; a LOCK that is a folder or a dangling link refusing too; an `--outcomes` FILE naming LOCK, or another case of it, refused; LOCK during a run, holding the process ID and 16 hex digits, of mode `0o666` less the umask, beside a link\'s target when STATS is a link, and gone after exit 0, after a check\'s refusal and after an exception; a run started inside a run refused by the first\'s LOCK; two runs one after the other merging both, 40 and 40 trials and two digests; a lock file removed by hand and made again, and one written over in its inode, left in place; a missing folder, a name too long for `.lock`, a STATS ending in `/`, a NUL in STATS and a text that cannot be written running without a lock with v1.1000\'s result; `_COMMANDS["calibrate"]`; and the spec, CHANGELOG and Status lines.',
+    '  - v1.1001 tests (tests/test_calibrate_lock_v1_1001.py): a run while LOCK exists refused with its line, nothing on stdout and the folder\'s files and bytes unchanged, LOCK\'s included, with and without a stats file, with a new `--outcomes` FILE and with RESULTS missing; a LOCK that is a folder or a dangling link refusing too; an `--outcomes` FILE naming LOCK, or another case of it, refused; LOCK during a run, holding the process ID and 16 hex digits, of mode `0o666` less the umask, beside a link\'s target when STATS is a link, and gone after exit 0, after a check\'s refusal and after an exception; a run started inside a run refused by the first\'s LOCK; two runs one after the other merging both, 40 and 40 trials and two digests; a lock file removed by hand and made again, and one written over in its inode, left in place, and, from v1.1039 (row T148, review iter-954 nit 3), `test_a_lock_file_made_again_in_a_new_inode_holding_the_run_s_bytes_is_left_in_place`: one removed and made again in a new inode holding the bytes the run wrote, its old inode kept by a hard link in another folder so the new file cannot be given it, left in place by the inode check alone, so a `_drop_lock` without its `(st_dev, st_ino)` comparison removes it, where both earlier cases, whose bytes differ from the run\'s, pass under such a `_drop_lock`; a missing folder, a name too long for `.lock`, a STATS ending in `/`, a NUL in STATS and a text that cannot be written running without a lock with v1.1000\'s result; `_COMMANDS["calibrate"]`; and the spec, CHANGELOG and Status lines.',
 ]
 LINE = "- v1.1001 (2026-12-16): spec, code and tests (10, row CAL6, SCOUT iter 950). `calibrate` makes a lock file, the stats file's name with `.lock` after it, by `O_CREAT | O_EXCL` before it reads any file and removes it when it ends, so a second run into that stats file while one is in flight exits 2 with one line naming the stats file and the lock file, nothing written, where v1.1000's two runs at once both exited 0 and one run's trials were lost. Every other message and output is v1.1000's."
 CLAUSE = "v1.1001, spec, code and tests: `calibrate` holds a lock file beside the stats file from before it reads any file until it ends, so a second run into that stats file while one is in flight exits 2 naming both, nothing written, where v1.1000's two runs at once both exited 0 and one run's trials were lost (row CAL6)"
@@ -385,15 +420,15 @@ def test_the_changelog_holds_v1_1001_and_its_clause_has_left_the_status_line():
     # test_the_changelog_holds_v1_1001_and_its_clause_ends_the_status_line until v1.1006 (row CAL8), whose
     # clause pushed v1.1001's off
     changelog = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")
-    assert changelog[-38] == LINE
-    assert changelog[-39].startswith("- v1.1000 (2026-12-16): ")
+    assert changelog[-39] == LINE
+    assert changelog[-40].startswith("- v1.1000 (2026-12-16): ")
     assert sum(x.startswith("- v1.1001 ") for x in changelog) == 1
     assert LINE.isascii() and not any(d in LINE for d in NO_DASH) and len(LINE.encode("utf-8")) <= 600
     status = DESIGN.read_text(encoding="utf-8").split("\n")[2]
-    assert status.startswith("Status: v1.1038, 2026-12-18 (v1.1038, ")  # the newest version leads (each version moves this pin)
+    assert status.startswith("Status: v1.1039, 2026-12-19 (v1.1039, ")  # the newest version leads (each version moves this pin)
     assert "; v1.1001, " not in status and "(row CAL6)" not in status and CLAUSE not in status  # from v1.1006
     assert "; v1.1000, " not in status and "(row STATS1)" not in status  # from v1.1005 (row DOC112)
     assert "; v1.997, " not in status and "(row CAL4a)" not in status  # from v1.1002 (row CAL6a)
     assert "; v1.996, " not in status and "(row CAL4)" not in status  # v1.1001's clause pushed v1.996's off
-    assert status.endswith(" (row DOC115); earlier versions are in CHANGELOG.md)")
+    assert status.endswith(" (row DOC116); earlier versions are in CHANGELOG.md)")
     assert status.count("; v1.") == 4 and status.isascii() and len(status.encode("utf-8")) <= 6000

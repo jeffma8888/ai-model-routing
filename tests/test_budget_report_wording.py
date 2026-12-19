@@ -194,7 +194,7 @@ def test_the_changelog_holds_v1_943_and_its_clause_has_left_the_status_line():
     # named test_the_changelog_ends_with_v1_943_and_the_status_line_leads_with_it until v1.944 (row REC18),
     # whose line follows it and whose clause leads
     changelog = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")
-    last = changelog[-96]
+    last = changelog[-97]
     assert last == (
         "- v1.943 (2026-12-13): docs and tests (8.3, row REC17, review iter-881 should-fix 1 to 3 and nits 1 to 6). "
         "DESIGN 8.3 v1.941, v1.936's Sums item and `_sum_costs` say a sum is `inf` where `math.fsum` raises, its "
@@ -205,11 +205,11 @@ def test_the_changelog_holds_v1_943_and_its_clause_has_left_the_status_line():
     assert "bytes" not in last and last.isascii() and len(last.encode("utf-8")) <= 600
     assert not any(d in last for d in NO_DASH)
     assert sum(line.startswith("- v1.943 ") for line in changelog) == 1
-    assert changelog[-97].startswith("- v1.942 (2026-12-13): ")
+    assert changelog[-98].startswith("- v1.942 (2026-12-13): ")
     [v1_938] = [line for line in changelog if line.startswith("- v1.938 ")]
     assert v1_938.count("where it raised a bare `TypeError` or `ValueError` or summed the value") == 1
     status = DESIGN.read_text(encoding="utf-8").split("\n")[2]
-    assert status.startswith("Status: v1.1038, 2026-12-18 (v1.1038, ")  # from v1.944 (row REC18)
+    assert status.startswith("Status: v1.1039, 2026-12-19 (v1.1039, ")  # from v1.944 (row REC18)
     assert "; v1.943, " not in status and "(row REC17)" not in status  # from v1.948 (row REC22)
     assert "; v1.942, " not in status and "(row REC12)" not in status  # from v1.947 (row REC21)
     assert "; v1.939, " not in status and "(row REC3)" not in status  # from v1.944 (row REC18)
@@ -217,5 +217,5 @@ def test_the_changelog_holds_v1_943_and_its_clause_has_left_the_status_line():
     assert "; v1.941, " not in status and "(row REC10)" not in status  # from v1.946 (row REC20)
     assert "states `budget_used_pct` past it" not in status
     assert "; v1.938, " not in status and "(row REC2)" not in status
-    assert status.endswith(" (row DOC115); earlier versions are in CHANGELOG.md)")
+    assert status.endswith(" (row DOC116); earlier versions are in CHANGELOG.md)")
     assert status.count("; v1.") == 4 and status.isascii()
