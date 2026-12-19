@@ -1,0 +1,177 @@
+"""DESIGN 5.2 v1.1034 (row DOC115, review iter-965 should-fix 2 and nit 1): why README leaves the savings caveat to 8.3.
+
+From v1.1010 README's sentence on `report --opportunities` (5.2 v1.654) no longer says that each saving is
+hypothetical, no return on what training, hosting or building that route costs (SAVE_CUT_V1_1010), and no item said
+why. From v1.1034 a 5.2 item says README leaves it to 8.3 v1.645: the sentence gives each saving under a condition
+and points to 8.3, whose Hypothetical sub-bullet states the caveat; `report --help` and `opportunities`' docstring
+call each saving a hypothetical; and the section has 5 bytes of room, where a short form takes 39. The item also
+restates v1.1010's words that three paragraphs drop words DESIGN states: two do (DROPPED_V1_1010) and the third
+drops a lead-in no section states (HOLD_CUT_V1_1010). A docs slice: no README byte and no package module changes.
+"""
+
+import re
+from pathlib import Path
+
+from model_routing import cli, monitor
+from test_readme_production import PRODUCTION, PRODUCTION_CAP, size
+from test_readme_trim import DROPPED_V1_1010, HOLD_CUT_V1_1010, PIN_CUT_V1_1010, SAVE_CUT_V1_1010, SAVE_END_V1_1010
+
+ROOT = Path(__file__).resolve().parents[1]
+README = ROOT / "README.md"
+DESIGN = ROOT / "DESIGN.md"
+CHANGELOG = ROOT / "CHANGELOG.md"
+SECTION_V1_1032, ROOM_V1_1032 = 29_995, 5
+CAVEAT = "; no build cost is set against a saving"
+NO_DASH = ("\u2013", "\u2014")
+END = "; earlier versions are in CHANGELOG.md)"
+
+ITEM = (
+    "- v1.1034 README savings caveat (row DOC115, review iter-965 should-fix 2 and nit 1; 5.2 v1.654, v1.869, "
+    "v1.1010 and v1.1032, 8.3 v1.645): from v1.1010 the sentence on `report --opportunities` (v1.654) no longer "
+    "says that each saving is hypothetical, no return on what training, hosting or building that route costs, and "
+    "no item said why README leaves that caveat to 8.3. It stays there. The sentence still gives "
+    "each saving as what a task would save a day `if a route at that cost served all its calls and cleared the "
+    "bar`, a condition, and ends by pointing to `DESIGN.md` 8.3, whose v1.645 Hypothetical sub-bullet states the "
+    "caveat (\"nothing is set against what training, hosting or building that route costs, so it is no return on "
+    "that cost\"). `report --help` gives `--target-cost-per-call` as \"the daily saving if a route at this cost "
+    "served each task, a hypothetical\", and `opportunities`' docstring gives each saving as \"a hypothetical, not "
+    "a return on what such a route costs to build\", so the command's own help names it. And the "
+    "section has 5 bytes of room under its cap (v1.1032), where a short form, `" + CAVEAT + "` say, takes "
+    "39, so it would cost another paragraph words DESIGN states. Earlier words: "
+    "v1.1010's CHANGELOG line says `for room three paragraphs drop words 5.2, 7 and 8.3 state`, and its Status "
+    "clause and its commit's subject `for room three paragraphs drop words DESIGN states`, but two do, the pin "
+    "paragraph (5.2 v1.641, 7 v1.639) and the sentence on `report --opportunities` (8.3 v1.645); the third, the "
+    "paragraph after the `promote` transcript, drops its lead-in `This hold is the point of the example: `, which "
+    "no section states, a change of words with no fact dropped, as v1.1010's item (above) says. From v1.1034 those "
+    "words hold as: for room two paragraphs drop words 5.2, 7 and 8.3 state, and a third a lead-in, with no fact "
+    "dropped. No README, package module, README transcript or evidence file changes. Tests: "
+    "tests/test_readme_savings_caveat_v1_1034.py."
+)
+LINE = (
+    "- v1.1034 (2026-12-18): docs and tests (5.2, row DOC115, review iter-965 should-fix 2 and nit 1). DESIGN 5.2 "
+    "says why README's sentence on `report --opportunities` leaves to 8.3 v1.645 the caveat that a saving sets "
+    "nothing against what building the route costs, and that v1.1010's room cut dropped words DESIGN states from "
+    "two paragraphs and a lead-in from a third, where v1.1010's line, unchanged to v1.1033, said three drop words "
+    "5.2, 7 and 8.3 state. No README, function or output changes."
+)
+CLAUSE = (
+    "v1.1034, docs and tests: DESIGN 5.2 says why README's `report --opportunities` sentence leaves the savings "
+    "caveat to 8.3, and that v1.1010's room cut dropped words DESIGN states from two paragraphs and a lead-in from "
+    "a third (row DOC115)"
+)
+
+
+def _read(path):
+    return path.read_text(encoding="utf-8")
+
+
+def _flat(text):
+    return " ".join(text.split())
+
+
+def _subsection(design, head, nxt):
+    return design.split("\n" + head, 1)[1].split("\n" + nxt, 1)[0]
+
+
+def _opportunities_sentence(text):
+    [found] = [x for x in text.split("\n") if x.startswith("A log also shows where a cheaper route, ")]
+    return found
+
+
+# --- the 5.2 item -------------------------------------------------------------------------------------------------
+
+def test_design_5_2_states_v1_1034_after_v1_1032():
+    design = _read(DESIGN)
+    lines = design.split("\n")
+    [at] = [i for i, line in enumerate(lines) if line == ITEM]
+    assert lines[at - 1].startswith("- v1.1032 README stale lock words (row DOC114, ")
+    assert lines[at + 1].startswith("- v1.668 self-consistency minimum (row JUDGE2b, ")
+    assert _subsection(design, "### 5.2 ", "### 5.3 ").count(ITEM) == 1
+    assert sum(x.startswith("- v1.1034 ") for x in lines) == 1
+    assert ITEM.endswith(" Tests: tests/test_readme_savings_caveat_v1_1034.py.") and ITEM.isascii()
+    assert ITEM.count("`") % 2 == 0 and len(ITEM.encode("utf-8")) <= 6_000 and not any(d in ITEM for d in NO_DASH)
+
+
+# --- the reasons the item gives, each read from the file it names --------------------------------------------------
+
+def test_readme_s_sentence_gives_each_saving_under_a_condition_and_points_to_8_3_without_the_caveat():
+    text = _read(README)
+    sentence = _opportunities_sentence(text)
+    words = "if a route at that cost served all its calls and cleared the bar"
+    assert sentence.count(words) == 1 and ITEM.count("`" + words + "`") == 1
+    assert sentence.endswith(SAVE_END_V1_1010 + " (`DESIGN.md` 8.3 and 10).")
+    # the caveat is in no README line, in either form
+    assert "hypothetical" not in text and SAVE_CUT_V1_1010 not in text and CAVEAT not in text
+    assert "training, hosting or building" not in text
+
+
+def test_8_3_s_hypothetical_sub_bullet_states_the_caveat_the_item_quotes():
+    eight3 = _subsection(_read(DESIGN), "### 8.3 ", "### 8.4 ")
+    words = "nothing is set against what training, hosting or building that route costs, so it is no return on that cost"
+    [bullet] = [x for x in eight3.split("\n") if x.startswith("  - Hypothetical: `saving_per_day_usd` ")]
+    assert bullet.count(words) == 1 and ITEM.count('("' + words + '")') == 1
+
+
+def test_report_help_and_the_docstring_call_each_saving_a_hypothetical():
+    parser = cli._build_parser()
+    [sub] = [a for a in parser._actions if a.__class__.__name__ == "_SubParsersAction"]
+    [target] = [a for a in sub.choices["report"]._actions if "--target-cost-per-call" in a.option_strings]
+    assert target.help == "with --opportunities: the daily saving if a route at this cost served each task, a hypothetical"
+    assert ITEM.count('"the daily saving if a route at this cost served each task, a hypothetical"') == 1
+    words = "a hypothetical, not a return on what such a route costs to build"
+    assert _flat(monitor.opportunities.__doc__).count(words) == 1 and ITEM.count('"' + words + '"') == 1
+
+
+def test_the_section_s_room_is_below_the_short_form_s_bytes():
+    text = _read(README)
+    assert size(text, PRODUCTION) == SECTION_V1_1032 and PRODUCTION_CAP - SECTION_V1_1032 == ROOM_V1_1032
+    assert len(CAVEAT.encode("utf-8")) == 39 > ROOM_V1_1032
+    assert ITEM.count(f"the section has {ROOM_V1_1032} bytes of room under its cap (v1.1032), where a short form, "
+                      f"`{CAVEAT}` say, takes 39,") == 1
+    assert _read(DESIGN).count(f"Room, as of v1.1032: `## Running it in production` is {SECTION_V1_1032:,} of its "
+                               f"{PRODUCTION_CAP:,}-byte cap (v1.629), {ROOM_V1_1032:,} bytes of room") == 1
+
+
+# --- v1.1010's room words, restated --------------------------------------------------------------------------------
+
+def test_v1_1010_s_cut_dropped_words_design_states_from_two_paragraphs_and_a_lead_in_from_a_third():
+    design = _read(DESIGN)
+    # two cuts are clauses a DESIGN section states, and the lead-in is among none of them
+    assert sorted({cut for cut, _, _ in DROPPED_V1_1010}) == sorted({PIN_CUT_V1_1010, SAVE_CUT_V1_1010})
+    assert HOLD_CUT_V1_1010 not in {cut for cut, _, _ in DROPPED_V1_1010}
+    lead = HOLD_CUT_V1_1010[:-len("a gap")]
+    assert lead == "This hold is the point of the example: "
+    # DESIGN names the lead-in only where v1.1010's item and this one quote it
+    holders = [x[:10] for x in design.split("\n") if lead in x]
+    assert holders == ["- v1.1010 ", "- v1.1034 "]
+    [v1010] = [x for x in design.split("\n") if x.startswith("- v1.1010 README stale lock options (row CAL7c, ")]
+    assert v1010.count("For room three paragraphs lose words.") == 1
+    assert v1010.count("drops its lead-in `This hold is the point of the example: `, so its next sentence starts "
+                       "`A gap of 0.040`, a change of words with no fact dropped.") == 1
+
+
+def test_v1_1010_s_changelog_line_keeps_its_words_and_v1_1034_s_item_restates_them():
+    changelog = _read(CHANGELOG).rstrip("\n").split("\n")
+    [v1010] = [x for x in changelog if x.startswith("- v1.1010 (2026-12-17): ")]
+    assert v1010.count("; for room three paragraphs drop words 5.2, 7 and 8.3 state.") == 1
+    assert ITEM.count("v1.1010's CHANGELOG line says `for room three paragraphs drop words 5.2, 7 and 8.3 state`") == 1
+    assert ITEM.count("its Status clause and its commit's subject `for room three paragraphs drop words DESIGN "
+                      "states`") == 1
+    assert ITEM.count("From v1.1034 those words hold as: for room two paragraphs drop words 5.2, 7 and 8.3 state, "
+                      "and a third a lead-in, with no fact dropped.") == 1
+
+
+# --- CHANGELOG and the Status line --------------------------------------------------------------------------------
+
+def test_the_changelog_ends_with_v1_1034_and_the_status_line_leads_with_it():
+    changelog = _read(CHANGELOG).rstrip("\n").split("\n")
+    assert changelog[-1] == LINE
+    assert changelog[-2].startswith("- v1.1033 (2026-12-18): ")
+    assert sum(x.startswith("- v1.1034 ") for x in changelog) == 1
+    assert LINE.isascii() and not any(d in LINE for d in NO_DASH) and len(LINE.encode("utf-8")) <= 600
+    status = _read(DESIGN).split("\n")[2]
+    assert status.startswith("Status: v1.1034, 2026-12-18 (" + CLAUSE + "; v1.1033, docs and tests: ")
+    assert status.endswith(" (row OUT5)" + END)  # from v1.1034 (row DOC115)
+    assert "; v1.1029, " not in status and "(row CAL10e)" not in status  # from v1.1034 (row DOC115)
+    assert status.count("; v1.") == 4 and status.isascii() and len(status.encode("utf-8")) <= 6000
+    assert re.fullmatch(r"Status: v1\.1034, 2026-12-18 \(.*\)", status)

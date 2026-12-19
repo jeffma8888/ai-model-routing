@@ -139,7 +139,8 @@ def test_design_5_2_states_v1_1023_after_v1_1010_and_restates_the_room():
     [at] = [i for i, line in enumerate(lines) if line == ITEM]
     assert lines[at - 1].startswith("- v1.1010 README stale lock options (row CAL7c, ")
     assert lines[at + 1].startswith("- v1.1032 README stale lock words (row DOC114, ")  # from v1.1032 (row DOC114)
-    assert lines[at + 2].startswith("- v1.668 self-consistency minimum (row JUDGE2b, ")
+    assert lines[at + 2].startswith("- v1.1034 README savings caveat (row DOC115, ")  # from v1.1034 (row DOC115)
+    assert lines[at + 3].startswith("- v1.668 self-consistency minimum (row JUDGE2b, ")
     five2 = design.split("\n### 5.2 ", 1)[1].split("\n### 5.3 ", 1)[0]
     assert five2.count(ITEM) == 1 and ITEM.count(ROTATED_V1_1023.strip()) == 1 and ITEM.count(CHEAP_CUT_V1_1023) == 1
     assert ITEM.endswith(" Tests: tests/test_readme_promote_rotated_v1_1023.py.") and ITEM.isascii()
@@ -167,16 +168,17 @@ def test_the_changelog_holds_v1_1023_and_its_clause_has_left_the_status_line():
     # test_the_changelog_holds_v1_1023_and_its_clause_comes_second_in_the_status_line until v1.1028 (row ARGS2),
     # whose clause pushed v1.1023's off
     changelog = _read(CHANGELOG).rstrip("\n").split("\n")
-    assert changelog[-11] == LINE
-    assert changelog[-12].startswith("- v1.1022 (2026-12-18): ")
-    assert changelog[-10].startswith("- v1.1024 (2026-12-18): ")  # from v1.1024 (row CAL10b)
+    assert changelog[-12] == LINE
+    assert changelog[-13].startswith("- v1.1022 (2026-12-18): ")
+    assert changelog[-11].startswith("- v1.1024 (2026-12-18): ")  # from v1.1024 (row CAL10b)
     assert sum(x.startswith("- v1.1023 ") for x in changelog) == 1
     assert LINE.isascii() and not any(d in LINE for d in NO_DASH) and len(LINE.encode("utf-8")) <= 600
     status = _read(DESIGN).split("\n")[2]
-    assert status.startswith("Status: v1.1033, 2026-12-18 (v1.1033, ")  # the newest version leads (each version moves this pin)
+    assert status.startswith("Status: v1.1034, 2026-12-18 (v1.1034, ")  # the newest version leads (each version moves this pin)
     assert CLAUSE not in status and "; v1.1023, " not in status and "(row OUT4b)" not in status  # from v1.1028
     assert "; v1.1018, " not in status and "(row CAL9c)" not in status  # v1.1023's clause pushed v1.1018's off
-    assert status.endswith(" (row CAL10e)" + END)  # from v1.1033 (row DOC113)
+    assert status.endswith(" (row OUT5)" + END)  # from v1.1034 (row DOC115)
+    assert "; v1.1029, " not in status and "(row CAL10e)" not in status  # from v1.1034 (row DOC115)
     assert "; v1.1028, " not in status and "(row ARGS2)" not in status  # from v1.1033 (row DOC113)
     assert "; v1.1027, " not in status and "(row CAL10a)" not in status  # from v1.1032 (row DOC114)
     assert "; v1.1026, " not in status and "(row CAL10d)" not in status  # from v1.1031 (row STATS2)

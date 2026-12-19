@@ -170,7 +170,8 @@ def test_design_5_2_states_v1_887_after_v1_886():
     assert lines[at + 13].startswith("- v1.1010 README stale lock options (row CAL7c, ")  # from v1.1010 (row CAL7c)
     assert lines[at + 14].startswith("- v1.1023 README rotated outcomes (row OUT4b, ")  # from v1.1023 (row OUT4b)
     assert lines[at + 15].startswith("- v1.1032 README stale lock words (row DOC114, ")  # from v1.1032 (row DOC114)
-    assert lines[at + 16].startswith("- v1.668 self-consistency minimum (row JUDGE2b, ")
+    assert lines[at + 16].startswith("- v1.1034 README savings caveat (row DOC115, ")  # from v1.1034 (row DOC115)
+    assert lines[at + 17].startswith("- v1.668 self-consistency minimum (row JUDGE2b, ")
     assert mine.startswith("- v1.887 README deadline record under a monitor (row T130, review iter-801 should-fix 1; "
                            "7 v1.878): in the sentence v1.886 ends the paragraph on the health rule with, `it logs a "
                            "deadline record and gives a provider` becomes `a monitor gets a deadline record and a "
@@ -209,12 +210,12 @@ def test_the_changelog_holds_v1_887_before_v1_888_and_its_clause_left_the_status
     # named test_the_changelog_ends_with_v1_887_and_the_status_line_leads_with_it until v1.888 (row T131), whose
     # line follows it and whose clause leads
     changelog = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")
-    last = changelog[-147]  # from v1.892 (row DEADLINE2)
-    assert changelog[-146].startswith("- v1.888 (2026-12-09): ")
-    assert changelog[-145].startswith("- v1.889 (2026-12-09): ")  # from v1.889 (row DOC79)
-    assert changelog[-144].startswith("- v1.890 (2026-12-10): ")  # from v1.890 (row T133)
-    assert changelog[-143].startswith("- v1.891 (2026-12-10): ")  # from v1.891 (row T134)
-    assert changelog[-142].startswith("- v1.892 (2026-12-10): ")  # from v1.892 (row DEADLINE2)
+    last = changelog[-148]  # from v1.892 (row DEADLINE2)
+    assert changelog[-147].startswith("- v1.888 (2026-12-09): ")
+    assert changelog[-146].startswith("- v1.889 (2026-12-09): ")  # from v1.889 (row DOC79)
+    assert changelog[-145].startswith("- v1.890 (2026-12-10): ")  # from v1.890 (row T133)
+    assert changelog[-144].startswith("- v1.891 (2026-12-10): ")  # from v1.891 (row T134)
+    assert changelog[-143].startswith("- v1.892 (2026-12-10): ")  # from v1.892 (row DEADLINE2)
     assert last.startswith("- v1.887 (2026-12-09): docs and tests (5.2, row T130, review iter-801 should-fix 1). "
                            "README's sentence on `.call`'s whole-call `deadline_s` says a monitor gets the deadline "
                            "record, which only a cut call under a monitor writes, where v1.886 said the call logs one")
@@ -222,11 +223,11 @@ def test_the_changelog_holds_v1_887_before_v1_888_and_its_clause_left_the_status
     assert last.endswith("; no package module, README transcript or evidence file changes.")
     assert "bytes" not in last and last.isascii() and len(last.encode("utf-8")) <= 600
     assert sum(line.startswith("- v1.887 ") for line in changelog) == 1
-    assert changelog[-148].startswith("- v1.886 (2026-12-09): ")
+    assert changelog[-149].startswith("- v1.886 (2026-12-09): ")
     status = DESIGN.read_text(encoding="utf-8").split("\n")[2]
     # v1.892 (row DEADLINE2) pushed this one off; the newest version leads, and the oldest clause kept ends it
     # (v1.891's at v1.895, row T134), which the end pin below names
-    assert status.startswith("Status: v1.1033, 2026-12-18 (v1.1033, ")
+    assert status.startswith("Status: v1.1034, 2026-12-18 (v1.1034, ")
     assert "; v1.887, " not in status and "(row T130)" not in status
     assert status.count("; v1.") == 4 and status.isascii()
-    assert status.endswith("a merged prefix (row CAL10e); earlier versions are in CHANGELOG.md)")
+    assert status.endswith("records, not lines (row OUT5); earlier versions are in CHANGELOG.md)")

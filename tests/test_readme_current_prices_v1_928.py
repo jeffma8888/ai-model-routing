@@ -150,7 +150,8 @@ def test_design_5_2_states_v1_928_after_v1_927_and_restates_the_room():
     assert lines[at + 4].startswith("- v1.1010 README stale lock options (row CAL7c, ")  # from v1.1010 (row CAL7c)
     assert lines[at + 5].startswith("- v1.1023 README rotated outcomes (row OUT4b, ")  # from v1.1023 (row OUT4b)
     assert lines[at + 6].startswith("- v1.1032 README stale lock words (row DOC114, ")  # from v1.1032 (row DOC114)
-    assert lines[at + 7].startswith("- v1.668 self-consistency minimum (row JUDGE2b, ")
+    assert lines[at + 7].startswith("- v1.1034 README savings caveat (row DOC115, ")  # from v1.1034 (row DOC115)
+    assert lines[at + 8].startswith("- v1.668 self-consistency minimum (row JUDGE2b, ")
     five2 = design.split("\n### 5.2 ", 1)[1].split("\n### 5.3 ", 1)[0]
     bullet = lines[at]
     assert five2.count(bullet) == 1
@@ -203,7 +204,7 @@ def test_the_changelog_holds_v1_928_and_its_clause_has_left_the_status_line():
     # named test_the_changelog_ends_with_v1_928_and_the_status_line_leads_with_it until v1.929 (row DOC98), whose
     # line follows it and whose clause leads
     changelog = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")
-    last = changelog[-106]
+    last = changelog[-107]
     assert last.startswith("- v1.928 (2026-12-12): docs and tests (5.2, 10, row DOC99, review iter-865 should-fix 1). "
                            "README's pair paragraph names the `--current-prices` option of `model-routing report "
                            "--sides` with its argument, `--current-prices REGISTRY`, so the command as written parses "
@@ -213,14 +214,14 @@ def test_the_changelog_holds_v1_928_and_its_clause_has_left_the_status_line():
     assert last.endswith(" No package module, README transcript or evidence file changes.")
     assert "bytes" not in last and last.isascii() and _bytes(last) <= 600 and not any(d in last for d in NO_DASH)
     assert sum(line.startswith("- v1.928 ") for line in changelog) == 1
-    assert changelog[-107].startswith("- v1.927 (2026-12-12): ")
+    assert changelog[-108].startswith("- v1.927 (2026-12-12): ")
     status = _design().split("\n")[2]
-    assert status.startswith("Status: v1.1033, 2026-12-18 (v1.1033, ")
+    assert status.startswith("Status: v1.1034, 2026-12-18 (v1.1034, ")
     assert "; v1.928, " not in status and "(row DOC99)" not in status  # from v1.933 (row DOC100)
     # v1.928's clause pushed v1.923's (row DEL1ia) off, and v1.929's (row DOC98) v1.924's; the line's last clause is
     # the one the endswith below names
     assert "; v1.927, " not in status and "(row DEL1ic2)" not in status  # from v1.932 (row DOC102)
     assert "; v1.923, " not in status and "(row DEL1ia)" not in status
     assert "; v1.924, " not in status and "(row DOC97)" not in status
-    assert status.endswith(" (row CAL10e); earlier versions are in CHANGELOG.md)")
+    assert status.endswith(" (row OUT5); earlier versions are in CHANGELOG.md)")
     assert status.count("; v1.") == 4 and status.isascii()

@@ -331,16 +331,17 @@ def test_the_changelog_holds_v1_1031_and_its_clause_comes_second_in_the_status_l
     # named test_the_changelog_ends_with_v1_1031_and_the_status_line_leads_with_it until v1.1032 (row DOC114),
     # whose line follows it and whose clause leads
     changelog = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")
-    assert changelog[-3] == LINE
-    assert changelog[-4].startswith("- v1.1030 (2026-12-18): ")
-    assert changelog[-2].startswith("- v1.1032 (2026-12-18): ")  # from v1.1032 (row DOC114)
+    assert changelog[-4] == LINE
+    assert changelog[-5].startswith("- v1.1030 (2026-12-18): ")
+    assert changelog[-3].startswith("- v1.1032 (2026-12-18): ")  # from v1.1032 (row DOC114)
     assert sum(x.startswith("- v1.1031 ") for x in changelog) == 1
     assert LINE.isascii() and not any(d in LINE for d in NO_DASH) and len(LINE.encode("utf-8")) <= 600
     status = DESIGN.read_text(encoding="utf-8").split("\n")[2]
-    assert status.startswith("Status: v1.1033, 2026-12-18 (v1.1033, ")  # the newest version leads (each version moves this pin)
+    assert status.startswith("Status: v1.1034, 2026-12-18 (v1.1034, ")  # the newest version leads (each version moves this pin)
     assert status.count("(row DOC114); " + CLAUSE + "; v1.1030, spec, code and tests: ") == 1  # from v1.1032
     assert "; v1.1026, " not in status and "(row CAL10d)" not in status  # v1.1031's clause pushed v1.1026's off
-    assert status.endswith(" (row CAL10e)" + END)  # from v1.1033 (row DOC113)
+    assert status.endswith(" (row OUT5)" + END)  # from v1.1034 (row DOC115)
+    assert "; v1.1029, " not in status and "(row CAL10e)" not in status  # from v1.1034 (row DOC115)
     assert "; v1.1028, " not in status and "(row ARGS2)" not in status  # from v1.1033 (row DOC113)
     assert "; v1.1027, " not in status and "(row CAL10a)" not in status  # from v1.1032 (row DOC114)
     assert status.count("; v1.") == 4 and status.isascii() and len(status.encode("utf-8")) <= 6000
