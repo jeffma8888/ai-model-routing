@@ -100,7 +100,7 @@ def test_the_changelog_holds_v1_933_and_its_clause_has_left_the_status_line():
     # named test_the_changelog_ends_with_v1_933_and_the_status_line_leads_with_it until v1.934 (row REC1), whose
     # line follows it and whose clause leads
     changelog = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")
-    last = changelog[-114]
+    last = changelog[-115]
     assert last == (
         "- v1.933 (2026-12-13): docs and tests (10, row DOC100, review iter-866 nit 1). The lesson on falling prices "
         "in research/production-lessons.md names the option of `model-routing report` as `--current-prices "
@@ -109,12 +109,12 @@ def test_the_changelog_holds_v1_933_and_its_clause_has_left_the_status_line():
     assert "bytes" not in last and last.isascii() and len(last.encode("utf-8")) <= 600
     assert not any(d in last for d in NO_DASH) and OLD not in last
     assert sum(line.startswith("- v1.933 ") for line in changelog) == 1
-    assert changelog[-115].startswith("- v1.932 (2026-12-13): ")
+    assert changelog[-116].startswith("- v1.932 (2026-12-13): ")
     status = DESIGN.read_text(encoding="utf-8").split("\n")[2]
-    assert status.startswith("Status: v1.1046, 2026-12-19 (v1.1046, ")  # from v1.934 (row REC1)
+    assert status.startswith("Status: v1.1047, 2026-12-19 (v1.1047, ")  # from v1.934 (row REC1)
     assert "; v1.933, " not in status and "(row DOC100)" not in status  # from v1.938 (row REC2)
     assert "; v1.932, " not in status and "(row DOC102)" not in status  # from v1.937 (row REC5)
     # v1.933's clause pushed v1.928's (row DOC99) off; the line's last clause is the one the endswith below names
     assert "; v1.928, " not in status and "(row DOC99)" not in status
-    assert status.endswith(" (row ARGS3a); earlier versions are in CHANGELOG.md)")
+    assert status.endswith(" (row ARGS4); earlier versions are in CHANGELOG.md)")
     assert status.count("; v1.") == 4 and status.isascii()
