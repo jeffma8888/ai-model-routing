@@ -449,6 +449,28 @@ def _name_twice(text: str):
     raise AssertionError("the decoder found a name given twice that the text does not hold")
 
 
+_DEEPEST = 1_000  # DESIGN 4.8 and 8.2 v1.1060 (row JSON5): the deepest a reader takes lists and objects nested
+
+
+def _too_deep(text: str, value) -> bool:
+    """True when ``value``, the JSON value of ``text``, holds lists and objects more than ``_DEEPEST`` deep, one
+    inside another, so a reader refuses it as nested too deep (DESIGN 4.8 and 8.2 v1.1060, row JSON5): from 3.14 the
+    decoder reads deeper than a reader's later steps, such as a refusal's ``repr`` of the value, do. A text that holds
+    no more than ``_DEEPEST`` ``[`` and ``{`` in all, strings included, cannot be deeper and is not walked; the walk
+    keeps a list of its own, so no depth makes it recurse."""
+    if text.count("[") + text.count("{") <= _DEEPEST:
+        return False
+    stack = [(value, 1)] if isinstance(value, (dict, list)) else []
+    while stack:
+        item, depth = stack.pop()
+        if depth > _DEEPEST:
+            return True
+        for inner in item.values() if isinstance(item, dict) else item:
+            if isinstance(inner, (dict, list)):
+                stack.append((inner, depth + 1))
+    return False
+
+
 def _json_value(path: PathLike):
     """The JSON value of the file at ``path``: the text ``_json_text`` returns, parsed. A text that is no JSON raises
     ``json.JSONDecodeError`` naming the file, ``<path>: not JSON: <the error>``, its line, column, char and text the
@@ -458,10 +480,12 @@ def _json_value(path: PathLike):
     text's order, where v1.978 kept the name's last value (DESIGN 4.8 v1.979, row JSON1). From v1.1056 a text nested
     deeper than the decoder reads, whose ``RecursionError`` no ``except ValueError`` caught, raises ``ValueError``,
     ``<path>: not JSON: nested too deep``, with no place in the text, since the decoder gives none and the depth it
-    gives up at differs by Python version (DESIGN 4.8 v1.1056, row JSON3)."""
+    gives up at differs by Python version (DESIGN 4.8 v1.1056, row JSON3). From v1.1060 a value it parsed that holds
+    lists and objects more than 1,000 deep raises that ``ValueError`` too, by ``_too_deep``, since from 3.14 the
+    decoder reads deeper than a reader's later steps do (DESIGN 4.8 v1.1060, row JSON5)."""
     text = _json_text(path)
     try:
-        return json.loads(text, object_pairs_hook=_one_name_each)
+        value = json.loads(text, object_pairs_hook=_one_name_each)
     except json.JSONDecodeError as exc:  # review iter-572 must-fix 1, for every reader: name the file
         raise json.JSONDecodeError(f"{path}: not JSON: {exc.msg}", exc.doc, exc.pos) from None
     except _NameTwice:
@@ -469,6 +493,9 @@ def _json_value(path: PathLike):
         raise json.JSONDecodeError(f"{path}: duplicate name {name!r} in one object", text, pos) from None
     except RecursionError:  # DESIGN 4.8 v1.1056 (row JSON3): a text nested deeper than the decoder reads
         raise ValueError(f"{path}: not JSON: nested too deep") from None
+    if _too_deep(text, value):  # DESIGN 4.8 v1.1060 (row JSON5): deeper than a reader's later steps may read
+        raise ValueError(f"{path}: not JSON: nested too deep")
+    return value
 
 
 def load_workflows(path: PathLike, tasks: Optional[Mapping[str, Task]] = None) -> Dict[str, Workflow]:

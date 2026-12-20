@@ -20,7 +20,7 @@ from .executor import _pair_splits
 from .registry import Registry
 from .router import NoModelClearsBar, Router
 from .stats import _SIDE_TOTALS, Stats, items_needed, wilson_lower_bound
-from .tasks import Task
+from .tasks import Task, _too_deep
 
 PathLike = Union[str, Path]
 
@@ -417,11 +417,16 @@ def _line_value(line: str):
     """``json.loads(line)``, with a ``RecursionError`` of the decoder, a line nested deeper than it reads, raised as
     ``ValueError("nested too deep")``, so ``_numbered_lines`` refuses such a line, or leaves it out as a cut or
     marked line, as any other line that is no JSON (DESIGN 8.2 v1.1056, row JSON3). The decoder's own message is not
-    kept: it differs by Python version, as does the depth it gives up at."""
+    kept: it differs by Python version, as does the depth it gives up at. From v1.1060 a line whose value holds lists
+    and objects more than 1,000 deep raises that ``ValueError`` too, by 4.8's ``_too_deep`` (DESIGN 8.2 v1.1060, row
+    JSON5)."""
     try:
-        return json.loads(line)
+        value = json.loads(line)
     except RecursionError:
         raise ValueError("nested too deep") from None
+    if _too_deep(line, value):  # DESIGN 8.2 v1.1060 (row JSON5)
+        raise ValueError("nested too deep")
+    return value
 
 
 def load_audits(path: PathLike) -> Dict[str, bool]:

@@ -129,11 +129,10 @@ def test_a_checked_field_past_the_bound_is_refused_before_its_check(tmp_path):
 
 @pytest.mark.parametrize("shape", SHAPES)
 def test_a_value_1_000_deep_reads_where_the_decoder_reads_it(tmp_path, shape):
-    data = deep(shape, 1_000)
-    if not decoder_reads(data):
+    if not decoder_reads(deep(shape, 1_000)):
         pytest.skip("this decoder gives up before 1,000 (3.10 and 3.11)")
-    path = tmp_path / "registry.json"
-    path.write_text(with_deep(plain("Registry.load")[0], "as_of", data), encoding="utf-8")
+    path = tmp_path / "registry.json"  # the file's object holds a value 999 deep, so the file is 1,000 deep
+    path.write_text(with_deep(plain("Registry.load")[0], "as_of", deep(shape, 999)), encoding="utf-8")
     assert Registry.load(path).models  # read, its models kept
 
 
@@ -193,11 +192,10 @@ def test_each_line_reader_refuses_a_line_past_the_bound_naming_it(tmp_path, name
 
 @pytest.mark.parametrize("shape", SHAPES)
 def test_a_line_1_000_deep_reads_where_the_decoder_reads_it(tmp_path, shape):
-    data = deep(shape, 1_000)
-    if not decoder_reads(data):
+    if not decoder_reads(deep(shape, 1_000)):
         pytest.skip("this decoder gives up before 1,000 (3.10 and 3.11)")
-    path = tmp_path / "calls.jsonl"
-    path.write_bytes(with_deep(RECORDS[0], "ts", data).encode("ascii") + b"\n" + text(RECORDS[1:]))
+    path = tmp_path / "calls.jsonl"  # the line's object holds a value 999 deep, so the line is 1,000 deep
+    path.write_bytes(with_deep(RECORDS[0], "ts", deep(shape, 999)).encode("ascii") + b"\n" + text(RECORDS[1:]))
     got = load_records(str(path))
     assert len(got) == len(RECORDS) and got[1:] == RECORDS[1:]
 

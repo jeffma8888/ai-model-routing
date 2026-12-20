@@ -25,8 +25,9 @@ from typing import Iterable, List, Optional, Set, Tuple
 from . import DATA_DIR
 from .budget import BudgetExceeded, load_budgets
 from .demo import run_demo
-from .monitor import (_GZIP_START, _numbered_lines, _numbered_objects, _placed_logs, audited_results, budget_report,
-                      delegation_follow, drift_check, load_audits, load_records, opportunities, pair_results, report,
+from .monitor import (_GZIP_START, _line_value, _numbered_lines, _numbered_objects, _placed_logs, audited_results,
+                      budget_report, delegation_follow, drift_check, load_audits, load_records, opportunities,
+                      pair_results, report,
                       shadow_pairs)
 from .priors import Priors
 from .promotion import _check_record, _combination, pair_outcomes, pair_workflow_outcomes, paired_promotion
@@ -1538,7 +1539,8 @@ def _cut_last_line(path: Path) -> Optional[Tuple[int, int, int]]:
     split between two reads counted once, and find the last one (review iter-975 must-fix 1). The line is blank, or
     JSON, by ``load_records``' reading: decoded as UTF-8 with ``surrogateescape``, and a byte order mark at the start
     of line 1 read past; a ``RecursionError`` of ``json.loads``, a line nested past its depth, is no JSON too
-    (review iter-975 must-fix 2)."""
+    (review iter-975 must-fix 2), and from v1.1060 the line is parsed by ``_line_value``, so a line more than 1,000
+    deep is no JSON too (DESIGN 8.2 v1.1060, row JSON5)."""
     if not path.exists():
         return None
     with path.open("rb") as handle:
@@ -1565,8 +1567,8 @@ def _cut_last_line(path: Path) -> Optional[Tuple[int, int, int]]:
     if not text.strip():
         return None
     try:
-        json.loads(text)
-    except (ValueError, RecursionError):
+        _line_value(text)
+    except ValueError:
         return lines + 1, offset, len(line)
     return None
 
