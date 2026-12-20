@@ -89,6 +89,14 @@ class _Parser(argparse.ArgumentParser):
             self.error(_unknown_words(self, words))
         return namespace, words
 
+    def _check_value(self, action, value):
+        # DESIGN 10 v1.1049 (row ARGS5): argparse decides whether VALUE is refused and the line names it and each
+        # choice as repr writes them, the form 3.10 to 3.13 give, where 3.14's argparse writes the choices by str
+        try:
+            super()._check_value(action, value)
+        except argparse.ArgumentError:
+            raise argparse.ArgumentError(action, _invalid_choice(value, action.choices)) from None
+
     def error(self, message: str):
         self.print_usage(sys.stderr)
         raise _BadInput(message)
@@ -125,7 +133,14 @@ def _invalid_command(word: str, names: List[str]) -> str:
     """``argument command: invalid choice: WORD (choose from 'A', 'B', ...)``, ``WORD`` and each name as ``repr``
     writes it, the line argparse 3.10 to 3.13 give a word that is no command name (DESIGN 10 v1.1043), so it is the
     same on 3.14, whose argparse writes the names without quotes."""
-    return f"argument command: invalid choice: {word!r} (choose from {', '.join(repr(n) for n in names)})"
+    return "argument command: " + _invalid_choice(word, names)
+
+
+def _invalid_choice(value, choices) -> str:
+    """``invalid choice: VALUE (choose from 'A', 'B', ...)``, ``VALUE`` and each choice as ``repr`` writes it, in the
+    order ``choices`` lists them: the message argparse 3.10 to 3.13 give a word that is no choice of an argument, which
+    every parser of the CLI gives from v1.1049 (DESIGN 10, row ARGS5) on each Python version CI runs."""
+    return f"invalid choice: {value!r} (choose from {', '.join(repr(c) for c in choices)})"
 
 
 def _either(names: List[str]) -> str:
