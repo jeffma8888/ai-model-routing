@@ -65,15 +65,20 @@ def test_each_restated_item_holds_its_new_words_once_in_its_section():
         assert x.isascii() and not any(d in x for d in NO_DASH) and "``" not in x
 
 
-def test_the_changelog_ends_with_v1_1057_and_the_status_line_leads_with_it():
+def test_the_changelog_holds_v1_1057_and_its_clause_comes_second_in_the_status_line():
+    # named test_the_changelog_ends_with_v1_1057_and_the_status_line_leads_with_it until v1.1058 (row JSON4),
+    # whose line follows it and whose clause leads
     changelog = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")
-    assert changelog[-1] == LINE
-    assert changelog[-2].startswith("- v1.1056 (2026-12-20): ")
+    assert changelog[-2] == LINE
+    assert changelog[-3].startswith("- v1.1056 (2026-12-20): ")
+    assert changelog[-1].startswith("- v1.1058 (2026-12-20): ")  # from v1.1058 (row JSON4)
     assert sum(x.startswith("- v1.1057 ") for x in changelog) == 1
     assert LINE.isascii() and not any(d in LINE for d in NO_DASH) and len(LINE.encode("utf-8")) <= 600
     assert " bytes" not in LINE  # a CHANGELOG line holds no byte count (15 v1.361)
     status = DESIGN.read_text(encoding="utf-8").split("\n")[2]
-    assert status.startswith("Status: v1.1057, 2026-12-20 (" + CLAUSE + "; v1.1056, spec, code and tests: ")
-    assert status.endswith(" (row ARGS5b)" + END)
+    assert status.startswith("Status: v1.1058, 2026-12-20 (v1.1058, ")  # the newest version leads (each version moves this pin)
+    assert status.count("(row JSON4); " + CLAUSE + "; v1.1056, spec, code and tests: ") == 1  # from v1.1058 (row JSON4)
+    assert status.endswith(" (row ARGS6b)" + END)  # from v1.1058 (row JSON4)
     assert "; v1.1052, " not in status and "(row ARGS5a)" not in status
+    assert "; v1.1053, " not in status and "(row ARGS5b)" not in status  # from v1.1058 (row JSON4)
     assert status.count("; v1.") == 4 and status.isascii() and len(status.encode("utf-8")) <= 6000
