@@ -175,7 +175,8 @@ def test_v1_602s_comparison_gains_folded_name_after_same_file():
     [results] = [x for x in texts if "Path(args.results).resolve()" in x]
     assert results == ("outcomes_path.resolve() in (Path(args.results).resolve(), stats_path.resolve()) or "
                        "_same_file(outcomes_path, Path(args.results), stats_path) or "
-                       "_folded_name(outcomes_path, stats_path)")
+                       "_folded_outputs(outcomes_path, stats_path)")  # from v1.1061 (row SAME3), _folded_name
+    # asked through _folded_outputs
     tree = ast.parse(CLI.read_text(encoding="utf-8"))
     [caseless] = [n for n in tree.body if isinstance(n, ast.FunctionDef) and n.name == "_caseless"]
     assert ast.unparse(caseless.body[-1]) == ("return unicodedata.normalize('NFD', "
@@ -194,7 +195,8 @@ def test_two_files_have_two_st_ino_values_on_the_test_volume(tmp_path):
 ITEMS = [
     "  - v1.995 folded name (row CAL3b, review iter-945 should-fix 1 and nit 3; 10 v1.602 and v1.994): to v1.994 a FILE and a stats file neither of which existed were compared by their resolved paths alone, since `os.path.samefile` reads only paths that exist, so on a volume that folds case or Unicode normal form, as one common desktop system's default volume folds case, `--stats stats.json --outcomes STATS.JSON` passed both comparisons: the run exited 0, saved the stats file and appended its outcome lines to it under the other name, so the stats file was no JSON object that `Stats.load` reads.",
     "  - v1.995 check: v1.602's comparison also refuses FILE when neither FILE nor the stats file exists, their folders once resolved are one folder by `os.path.samefile`, and their names once resolved are equal by Unicode canonical caseless matching (`NFD(casefold(NFD(name)))`, by `unicodedata.normalize` and `str.casefold`), exit 2 with v1.602's line, `error: --outcomes FILE names the results or the stats file`, at v1.994's place, so before v1.723's workflows check, with nothing on stdout and no file created. The check does not ask the volume whether it folds, which no standard-library call answers, so on a volume that tells such names apart the pair, two files there, is refused all the same. A pair of which one exists is left to v1.994's `os.path.samefile`, which the volume answers: where it folds, the other name then exists too and is one file with it.",
-    "  - v1.995 limits: Unicode's caseless matching is close to a volume's folding but not the same (`str.casefold` folds the sharp s to `ss`, which a volume need not), so a pair a volume keeps apart may be refused, and a pair a volume folds by a table of its own that Unicode's does not match still passes, as at v1.994. `os.path.samefile` compares `st_ino` and `st_dev` (`os.path.samestat`), so on a volume that reports one `st_ino` for every file two files would read as one and FILE would be refused with v1.602's or v1.723's line, never appended to the wrong file; on the volumes the tests run on two files have two `st_ino` values (review iter-945 nit 3).",
+    "  - v1.995 limits: Unicode's caseless matching is close to a volume's folding but not the same (`str.casefold` folds the sharp s to `ss`, which a volume need not), so a pair a volume keeps apart may be refused, and a pair a volume folds by a table of its own that Unicode's does not match still passes, as at v1.994. `os.path.samefile` compares `st_ino` and `st_dev` (`os.path.samestat`), so on a volume that reports one `st_ino` for every file two files would read as one and FILE would be refused with v1.602's or v1.723's line, never appended to the wrong file; on the volumes the tests run on two files have two `st_ino` values (review iter-945 nit 3)."
+    " From v1.1061 a FILE or a stats file whose name is too long, which 3.10 to 3.13's `Path.exists` cannot ask, gets one line and one order of checks on every Python version CI runs, by v1.1061 below (restated at v1.1061, row SAME3).",  # from v1.1061 (row SAME3)
     "  - v1.995 unchanged: every FILE v1.994 refused is refused with the same line; a FILE in another folder, one whose name differs from the stats file's by more than caseless matching, and every pair of which one exists are compared as at v1.994; the results and workflows comparisons are v1.994's, since both files exist when compared; every message and output, so every README transcript and evidence file; `model_routing.__all__`.",
     '  - v1.995 code: `_cmd_calibrate` (model_routing/cli.py) adds `_folded_name(FILE, stats)` to v1.602\'s comparison after v1.994\'s `_same_file`; `_folded_name(path, other)` is true when neither path exists, `_same_file` finds their resolved folders one folder, and `_caseless` gives their resolved names one value, where `_caseless(name)` is `unicodedata.normalize("NFD", unicodedata.normalize("NFD", name).casefold())`; v1.994\'s check sentence on a pair `os.stat` cannot read names v1.995\'s check; no other function changes.',
     "  - v1.995 tests (tests/test_calibrate_fold_v1_995.py): a FILE naming a stats file not yet written in another case, in another Unicode normal form, in both, and through another spelling of its folder refused with v1.602's line, nothing on stdout and no file created, on any volume; on a volume that folds case (skipped elsewhere), that pair no `_same_file` pair while neither exists and one file once the stats file is written; on a volume that tells case apart (skipped elsewhere), a case variant of an existing stats file, and a stats file not yet written beside an existing case-variant FILE, appended to with exit 0; a FILE of that name in another folder appended to; `_folded_name` and `_caseless` cases; the comparison's `ast.unparse` text; two files' two `st_ino` values on the test volume; and the spec, CHANGELOG and Status lines.",
@@ -229,14 +231,14 @@ def test_the_changelog_holds_v1_995_and_its_clause_has_left_the_status_line():
     # test_the_changelog_holds_v1_995_and_its_clause_ends_the_status_line until v1.1000 (row STATS1), whose
     # clause pushed v1.995's off
     changelog = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")
-    assert changelog[-66] == LINE
-    assert changelog[-67].startswith("- v1.994 (2026-12-16): ")
+    assert changelog[-67] == LINE
+    assert changelog[-68].startswith("- v1.994 (2026-12-16): ")
     assert sum(x.startswith("- v1.995 ") for x in changelog) == 1
     assert LINE.isascii() and not any(d in LINE for d in NO_DASH) and len(LINE.encode("utf-8")) <= 600
     status = DESIGN.read_text(encoding="utf-8").split("\n")[2]
-    assert status.startswith("Status: v1.1060, 2026-12-20 (v1.1060, ")  # the newest version leads (each version moves this pin)
+    assert status.startswith("Status: v1.1061, 2026-12-20 (v1.1061, ")  # the newest version leads (each version moves this pin)
     assert "; v1.995, " not in status and "(row CAL3b)" not in status and CLAUSE not in status  # from v1.1000
     assert "; v1.991, " not in status and "(row DOC109)" not in status  # from v1.996 (row CAL4)
     assert "; v1.990, " not in status and "(row CAL1)" not in status  # v1.995's clause pushed v1.990's off
-    assert status.endswith(" (row JSON3); earlier versions are in CHANGELOG.md)")
+    assert status.endswith(" (row CI43); earlier versions are in CHANGELOG.md)")
     assert status.count("; v1.") == 4 and status.isascii() and len(status.encode("utf-8")) <= 6000

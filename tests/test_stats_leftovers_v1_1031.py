@@ -321,7 +321,8 @@ def test_design_10_holds_v1_1031_after_v1_1029():
     [at] = [i for i, x in enumerate(lines)
             if x.startswith("  - v1.1029 tests (tests/test_calibrate_stopped_append_words_v1_1029.py): ")]
     assert lines[at + 1:at + 1 + len(ITEMS_10)] == ITEMS_10
-    assert lines[at + 1 + len(ITEMS_10)].startswith("- v1.603 `promote --task T --challenger ROUTE ")
+    assert lines[at + 1 + len(ITEMS_10)].startswith("  - v1.1061 a name too long (row SAME3, ")  # from v1.1061 (row SAME3), whose
+    # sub-bullets follow
     assert text.index("## 10. ") < text.index(ITEMS_10[0]) < text.index("## 11. ")
     for x in ITEMS_10:
         assert text.count(x) == 1 and x.isascii() and not any(d in x for d in NO_DASH) and len(x.encode("utf-8")) <= 6000
@@ -333,16 +334,16 @@ def test_the_changelog_holds_v1_1031_and_its_clause_has_left_the_status_line():
     # test_the_changelog_holds_v1_1031_and_its_clause_comes_second_in_the_status_line until v1.1036 (row ARGS3),
     # whose clause pushed v1.1031's off
     changelog = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")
-    assert changelog[-30] == LINE
-    assert changelog[-31].startswith("- v1.1030 (2026-12-18): ")
-    assert changelog[-29].startswith("- v1.1032 (2026-12-18): ")  # from v1.1032 (row DOC114)
+    assert changelog[-31] == LINE
+    assert changelog[-32].startswith("- v1.1030 (2026-12-18): ")
+    assert changelog[-30].startswith("- v1.1032 (2026-12-18): ")  # from v1.1032 (row DOC114)
     assert sum(x.startswith("- v1.1031 ") for x in changelog) == 1
     assert LINE.isascii() and not any(d in LINE for d in NO_DASH) and len(LINE.encode("utf-8")) <= 600
     status = DESIGN.read_text(encoding="utf-8").split("\n")[2]
-    assert status.startswith("Status: v1.1060, 2026-12-20 (v1.1060, ")  # the newest version leads (each version moves this pin)
+    assert status.startswith("Status: v1.1061, 2026-12-20 (v1.1061, ")  # the newest version leads (each version moves this pin)
     assert CLAUSE not in status and "; v1.1031, " not in status and "(row STATS2)" not in status  # from v1.1036 (row ARGS3)
     assert "; v1.1026, " not in status and "(row CAL10d)" not in status  # v1.1031's clause pushed v1.1026's off
-    assert status.endswith(" (row JSON3)" + END)  # from v1.1060 (row JSON5)
+    assert status.endswith(" (row CI43)" + END)  # from v1.1061 (row SAME3)
     assert "; v1.1030, " not in status and "(row OUT5)" not in status  # from v1.1035 (row DOC116)
     assert "; v1.1029, " not in status and "(row CAL10e)" not in status  # from v1.1034 (row DOC115)
     assert "; v1.1028, " not in status and "(row ARGS2)" not in status  # from v1.1033 (row DOC113)
