@@ -188,7 +188,7 @@ def test_v1_615s_results_comparison_gains_folded_after_same_file():
     [comparison] = [x for x in texts if "results.resolve()" in x]
     assert comparison == ("results is not None and (results.resolve() in [path.resolve() for path in inputs + [out]] "
                           "or _same_file(results, *inputs, out) or folded)")
-    [guard] = [n for n in fn.body if isinstance(n, ast.Try)]
+    [guard] = [n for n in fn.body if isinstance(n, ast.Try) and "_folded_name" in ast.unparse(n)]
     assert [ast.unparse(x) for x in guard.body] == ["folded = results is not None and _folded_name(results, out)"]
     [handler] = guard.handlers
     assert ast.unparse(handler.type) == "PermissionError" and [ast.unparse(x) for x in handler.body] == ["folded = False"]
