@@ -17,6 +17,9 @@ v1.981's says it is the line's last.
 
 From v1.987 (row REC14) v1.987's Status clause pushes v1.982's off, so the Status test checks that it has left
 the line.
+
+From v1.1056 (row JSON3) v1.1056's bullet follows v1.982's in 8.2, so the spec test reads v1.982's bullet before
+v1.1056's.
 """
 
 import ast
@@ -254,16 +257,18 @@ def section(number, after):
     return design[start:design.index(f"\n### {after} ", start)]
 
 
-def test_design_8_2_ends_with_v1_982():
+def test_design_8_2_holds_v1_982_before_v1_1056():
+    # named test_design_8_2_ends_with_v1_982 until v1.1056 (row JSON3), whose bullet follows it
     lines = section("8.2", "8.3").split("\n")
     head = [i for i, x in enumerate(lines)
             if x.startswith("- v1.982 docs and tests (row LOG8a, review iter-926 should-fix 1 and nits 1 to 3; 8.2 "
                             "v1.966, v1.967, v1.971 and v1.981): ")]
     assert len(head) == 1
-    subs = [x[4:].split(":", 1)[0] for x in lines[head[0] + 1:] if x.startswith("  - ")]
+    n = next(i for i, x in enumerate(lines[head[0] + 1:]) if not x.startswith("  - "))  # from v1.1056
+    subs = [x[4:].split(":", 1)[0] for x in lines[head[0] + 1:head[0] + 1 + n]]
     assert subs == ["Restated in place", "Commands", "Blank line 1", "UTF-32 marks", "Code",
                     "Tests (tests/test_log_bom_readers_v1_982.py)"]
-    assert lines[head[0] + 1 + len(subs):] == [""]
+    assert lines[head[0] + 1 + len(subs)].startswith("- v1.1056 a line nested deeper than the decoder reads ")  # from v1.1056
     assert lines[head[0] - 1].startswith("  - Tests (tests/test_log_bom_v1_981.py): ")
     body = "\n".join(lines[head[0]:head[0] + 1 + len(subs)])
     for word in ("but v1.967 holds no Readers sub-bullet", "restated at v1.967 and v1.971",
@@ -301,13 +306,13 @@ def test_the_changelog_holds_v1_982_and_its_clause_has_left_the_status_line():
     # test_the_changelog_holds_v1_982_and_its_clause_ends_the_status_line until v1.987 (row REC14), whose clause
     # pushed v1.982's off
     changelog = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")
-    assert changelog[-74] == LINE
-    assert changelog[-75].startswith("- v1.981 (2026-12-15): ")
+    assert changelog[-75] == LINE
+    assert changelog[-76].startswith("- v1.981 (2026-12-15): ")
     assert sum(x.startswith("- v1.982 ") for x in changelog) == 1
     assert LINE.isascii() and not any(d in LINE for d in NO_DASH) and len(LINE.encode("utf-8")) <= 600
     status = design_lines()[2]
-    assert status.startswith("Status: v1.1055, 2026-12-20 (v1.1055, ")  # the newest version leads (each version moves this pin)
+    assert status.startswith("Status: v1.1056, 2026-12-20 (v1.1056, ")  # the newest version leads (each version moves this pin)
     assert "; v1.982, " not in status and "(row LOG8a)" not in status and CLAUSE not in status  # from v1.987
     assert "; v1.977, " not in status and "(row LOG6q)" not in status  # v1.982's clause pushed v1.977's off
-    assert status.endswith(" (row ARGS6a); earlier versions are in CHANGELOG.md)")
+    assert status.endswith(" (row ARGS5a); earlier versions are in CHANGELOG.md)")
     assert status.count("; v1.") == 4 and status.isascii() and len(status.encode("utf-8")) <= 6000

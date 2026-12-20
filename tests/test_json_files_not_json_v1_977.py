@@ -25,6 +25,9 @@ the line.
 From v1.983 (row JSON2) `_json_text` drops a byte order mark at the text's start, so the no-JSON test's mark case
 puts the mark before a text that is no JSON and gives its plain twin's error; v1.977's Byte order mark and Tests
 and v1.975's Line ends each gain a sentence marked restated at v1.983, so the spec tests count them apart.
+
+From v1.1056 (row JSON3) v1.977's Not in this version gains a sentence marked restated at v1.1056, after v1.979's,
+so the spec test reads it with v1.979's.
 """
 
 import ast
@@ -264,9 +267,11 @@ R978 = (" It also holds a missing file, a byte that is no UTF-8 refused before t
 
 
 MARK_979 = "(restated at v1.979, row JSON1)"
+R1056 = (" From v1.1056 a text nested deeper than the decoder reads is refused naming the file, by v1.1056 below "
+         "(restated at v1.1056, row JSON3).")  # from v1.1056 (row JSON3)
 R979 = {  # from v1.979 (row JSON1), each the last sentence of its sub-bullet
     "Not in this version": " From v1.979 a name given twice is refused naming the file and the name, by v1.979 "
-                             "below " + MARK_979 + ".",
+                             "below " + MARK_979 + "." + R1056,  # from v1.1056 (row JSON3), v1.1056's sentence follows
     "Code": " From v1.979 that `json.loads` passes `object_pairs_hook=_one_name_each`, and `_name_twice` beside "
             "it decodes a name by a second, by v1.979 below " + MARK_979 + ".",
 }
@@ -368,13 +373,13 @@ def test_the_changelog_holds_v1_977_and_its_clause_has_left_the_status_line():
     # test_the_changelog_holds_v1_977_and_its_clause_ends_the_status_line until v1.982 (row LOG8a), whose clause
     # pushed v1.977's off
     changelog = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")
-    assert changelog[-79] == LINE
-    assert changelog[-80].startswith("- v1.976 (2026-12-15): ")
+    assert changelog[-80] == LINE
+    assert changelog[-81].startswith("- v1.976 (2026-12-15): ")
     assert sum(x.startswith("- v1.977 ") for x in changelog) == 1
     assert LINE.isascii() and not any(d in LINE for d in NO_DASH) and len(LINE.encode("utf-8")) <= 600
     status = DESIGN.read_text(encoding="utf-8").split("\n")[2]
-    assert status.startswith("Status: v1.1055, 2026-12-20 (v1.1055, ")  # the newest version leads (each version moves this pin)
+    assert status.startswith("Status: v1.1056, 2026-12-20 (v1.1056, ")  # the newest version leads (each version moves this pin)
     assert "; v1.977, " not in status and "(row LOG6q)" not in status and CLAUSE not in status  # from v1.982
     assert "; v1.972, " not in status and "(row LOG6e)" not in status  # v1.977's clause pushed v1.972's off
-    assert status.endswith(" (row ARGS6a); earlier versions are in CHANGELOG.md)")
+    assert status.endswith(" (row ARGS5a); earlier versions are in CHANGELOG.md)")
     assert status.count("; v1.") == 4 and status.isascii()

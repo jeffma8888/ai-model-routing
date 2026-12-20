@@ -16,6 +16,9 @@ says it is the line's last.
 
 From v1.984 (row TASK1) v1.984's Status clause pushes v1.979's off, so the Status test checks that it has left
 the line.
+
+From v1.1056 (row JSON3) v1.977's Not in this version gains a sentence marked restated at v1.1056, after v1.979's,
+so the restated-sentence test reads both.
 """
 
 import ast
@@ -269,7 +272,9 @@ def test_name_twice_decodes_each_name_by_json_loads_and_the_four_stay_private():
 RESTATED = (
     ("  - Not in this version: a name given twice in one object (row JSON1) and a text nested deeper ",
      " each of which `_json_value` reads as v1.976's six read it.",
-     " From v1.979 a name given twice is refused naming the file and the name, by v1.979 below " + MARK + "."),
+     " From v1.979 a name given twice is refused naming the file and the name, by v1.979 below " + MARK + "."
+     + " From v1.1056 a text nested deeper than the decoder reads is refused naming the file, by v1.1056 below "
+     "(restated at v1.1056, row JSON3)."),  # from v1.1056 (row JSON3), v1.1056's sentence follows v1.979's
     ("  - Code: `_json_value` (model_routing/tasks.py, beside `_json_text`, not in `__all__`) holds the one ",
      " the other four modules importing it from tasks.py in place of `_json_text`.",
      " From v1.979 that `json.loads` passes `object_pairs_hook=_one_name_each`, and `_name_twice` beside it "
@@ -348,13 +353,13 @@ def test_the_changelog_holds_v1_979_and_its_clause_has_left_the_status_line():
     # test_the_changelog_holds_v1_979_and_its_clause_ends_the_status_line until v1.984 (row TASK1), whose clause
     # pushed v1.979's off
     changelog = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")
-    assert changelog[-77] == LINE
-    assert changelog[-78].startswith("- v1.978 (2026-12-15): ")
+    assert changelog[-78] == LINE
+    assert changelog[-79].startswith("- v1.978 (2026-12-15): ")
     assert sum(x.startswith("- v1.979 ") for x in changelog) == 1
     assert LINE.isascii() and not any(d in LINE for d in NO_DASH) and len(LINE.encode("utf-8")) <= 600
     status = DESIGN.read_text(encoding="utf-8").split("\n")[2]
-    assert status.startswith("Status: v1.1055, 2026-12-20 (v1.1055, ")  # the newest version leads (each version moves this pin)
+    assert status.startswith("Status: v1.1056, 2026-12-20 (v1.1056, ")  # the newest version leads (each version moves this pin)
     assert "; v1.979, " not in status and "(row JSON1)" not in status and CLAUSE not in status  # from v1.984
     assert "; v1.974, " not in status and "(row LOG6l)" not in status  # v1.979's clause pushed v1.974's off
-    assert status.endswith(" (row ARGS6a); earlier versions are in CHANGELOG.md)")
+    assert status.endswith(" (row ARGS5a); earlier versions are in CHANGELOG.md)")
     assert status.count("; v1.") == 4 and status.isascii()
