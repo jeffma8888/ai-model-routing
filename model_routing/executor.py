@@ -1966,11 +1966,14 @@ def _warned(event: dict) -> dict:
 
 
 def json_validator(*required_keys: str) -> Callable[[str], bool]:
-    """Return a validator that accepts a JSON object containing every required key."""
+    """Return a validator that accepts a JSON object containing every required key.
+
+    A text nested deeper than Python's decoder reads gives False, as a text that is no JSON does (DESIGN 7 v1.1058).
+    """
     def validate(text: str) -> bool:
         try:
             value = json.loads(text)
-        except (TypeError, ValueError):
+        except (TypeError, ValueError, RecursionError):
             return False
         return isinstance(value, dict) and all(key in value for key in required_keys)
     return validate
