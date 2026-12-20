@@ -1252,9 +1252,10 @@ def _cmd_calibrate(args) -> int:
     if args.outcomes is not None:  # DESIGN 10 v1.602: every check before any write
         outcomes_path = Path(args.outcomes)
         # v1.994: a hard link names the file too, which Path.resolve() does not find; v1.995: so may another
-        # case of a stats file's name not yet written, which os.path.samefile cannot stat
+        # case of a stats file's name not yet written, which os.path.samefile cannot stat; v1.1061: asked through
+        # _folded_outputs, so a path Path.exists cannot ask goes on, on every Python version (row SAME3)
         if outcomes_path.resolve() in (Path(args.results).resolve(), stats_path.resolve()) or _same_file(
-                outcomes_path, Path(args.results), stats_path) or _folded_name(outcomes_path, stats_path):
+                outcomes_path, Path(args.results), stats_path) or _folded_outputs(outcomes_path, stats_path):
             raise _BadInput(f"--outcomes {args.outcomes} names the results or the stats file")
         if args.workflows is not None and (outcomes_path.resolve() == Path(args.workflows).resolve()
                                            or _same_file(outcomes_path, Path(args.workflows))):
@@ -1438,11 +1439,12 @@ def _gzip_compressed(path: Path) -> bool:
     """True when ``path`` is a file whose first two bytes, read in binary, are those of a gzip file, the reader's
     ``_GZIP_START`` (DESIGN 10 v1.968, 8.2 v1.966); a path that is no file, or a file of fewer bytes, is False, and so
     from v1.997 is a path ``Path.is_file`` cannot ask, under a folder the user may not search, which
-    ``_append_refusal`` names (row CAL4a)."""
+    ``_append_refusal`` names (row CAL4a), and from v1.1061 any path it cannot ask, a name too long say, as 3.14's
+    ``Path.is_file`` reads it (row SAME3)."""
     try:
         if not path.is_file():
             return False
-    except PermissionError:
+    except OSError:
         return False
     with path.open("rb") as handle:
         return handle.read(2) == _GZIP_START
@@ -1468,13 +1470,13 @@ def _append_refusal(path: Path) -> Optional[str]:
         except OSError:
             pass   # missing, or under a file: the reasons below
     for parent in (path.parent, folder):   # v1.997: as given, so missing/../FILE is refused, then v1.996's
-        if not parent.exists():
+        if not os.path.exists(parent):   # v1.1061: os.path's, false for any OSError on every version (row SAME3)
             return "its folder does not exist"
-        if not parent.is_dir():
+        if not os.path.isdir(parent):
             return "its folder is not a folder"
-    if target.is_dir():
+    if os.path.isdir(target):
         return "it is a folder"
-    if target.exists():
+    if os.path.exists(target):
         if not stat.S_ISREG(target.stat().st_mode):
             return "it is not a regular file"
         return None if os.access(target, os.W_OK) else "it is not writable"
@@ -1503,7 +1505,8 @@ def _folded_name(path: Path, other: Path) -> bool:
     not exist (DESIGN 10 v1.995, row CAL3b). A pair of which one exists is left to ``_same_file``, and from v1.997
     (row CAL4a) a ``path`` that ``Path.exists`` cannot ask, under a folder the user may not search, is False, left to
     ``_append_refusal``; ``other``'s ``PermissionError`` is raised as at v1.996. From v1.1055 (row SAME2)
-    ``_cmd_pairs`` asks it of RESULTS and FILE through ``_folded_outputs``, which reads any ``OSError`` as False."""
+    ``_cmd_pairs`` asks it of RESULTS and FILE through ``_folded_outputs``, which reads any ``OSError`` as False, and
+    from v1.1061 (row SAME3) ``_cmd_calibrate`` asks it of FILE and the stats file so too."""
     try:
         if path.exists():
             return False
@@ -1519,7 +1522,8 @@ def _folded_outputs(results: Path, out: Path) -> bool:
     """``_folded_name(results, out)`` for ``pairs`` (DESIGN 10 v1.1055, row SAME2), an ``OSError`` from it read as
     False: a path 3.10 to 3.13's ``Path.exists`` cannot ask, under a folder the user may not search or with a name
     too long, leaves the run to read the logs and meet that path at ``_write_whole``, as at v1.1054 (review
-    iter-1029 must-fix 1)."""
+    iter-1029 must-fix 1). From v1.1061 (row SAME3) ``calibrate`` asks it of FILE and the stats file, so such a
+    path goes on to the checks after v1.995's, as 3.14's ``Path.exists`` reads it."""
     try:
         return _folded_name(results, out)
     except OSError:
@@ -1540,8 +1544,9 @@ def _cut_last_line(path: Path) -> Optional[Tuple[int, int, int]]:
     JSON, by ``load_records``' reading: decoded as UTF-8 with ``surrogateescape``, and a byte order mark at the start
     of line 1 read past; a ``RecursionError`` of ``json.loads``, a line nested past its depth, is no JSON too
     (review iter-975 must-fix 2), and from v1.1060 the line is parsed by ``_line_value``, so a line more than 1,000
-    deep is no JSON too (DESIGN 8.2 v1.1060, row JSON5)."""
-    if not path.exists():
+    deep is no JSON too (DESIGN 8.2 v1.1060, row JSON5). From v1.1061 (DESIGN 10, row SAME3) a path ``os.path.exists``
+    reads as missing, a name too long say, is None on every Python version."""
+    if not os.path.exists(path):
         return None
     with path.open("rb") as handle:
         if handle.seek(0, 2) == 0:
@@ -1641,7 +1646,7 @@ def _append_outcomes(path: Path, records, appended) -> None:
     file, is raised again naming ``path``, its ``errno`` and ``strerror`` kept, so ``main``'s line ends ``: 'FILE'``."""
     lead = ""
     trim = appended.get("trim")   # DESIGN 10 v1.1027 (row CAL10a): cut to its first K bytes, which end in a line end
-    if trim is None and path.exists() and path.stat().st_size:
+    if trim is None and os.path.exists(path) and path.stat().st_size:   # v1.1061: a name too long is missing
         with path.open("rb") as handle:
             handle.seek(-1, 2)
             if handle.read(1) != b"\n":
