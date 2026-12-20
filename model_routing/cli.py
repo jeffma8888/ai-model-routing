@@ -91,8 +91,9 @@ class _Parser(argparse.ArgumentParser):
             # so FORCE_COLOR and PYTHON_COLORS change no byte on 3.14, whose argparse colors it by default
             kwargs["color"] = False
         super().__init__(*args, **kwargs)
-        # DESIGN 10 v1.1063 (row NUM1a): a word such as `-1e3` is a value wherever it stands, as on 3.14, since no
-        # option of the CLI is named so; set before any option is added, which argparse checks by the same test
+        # DESIGN 10 v1.1063 (row NUM1a): a word such as `-1e3` is a value wherever it stands, as on 3.14; argparse
+        # reads this matcher only as it parses, and 3.10 to 3.13 check a new option's name by its group's own
+        # matcher, so no option of the CLI may be named so (review iter-1038 should-fix 1; a test checks none is)
         self._negative_number_matcher = _NEGATIVE_NUMBER
         # DESIGN 10 v1.1020 (row ARGS1): every option stored by the default action is given at most once
         self.register("action", None, _StoreOnce)

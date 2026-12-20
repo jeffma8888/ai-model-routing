@@ -4,10 +4,12 @@ then a digit (`-\\.?\\d`) being a value, so such a word given as its own word af
 the option's parser and gets v1.1062's line, after `--window` its own line, and as a positional or the command name
 is read as that name, on every Python version CI runs.
 
-To v1.1062, 3.10 to 3.13's argparse took as a value only `-` then digits, or digits around one `.`, so
+To v1.1062, 3.10 to 3.13's argparse took as a value only `-` then digits, or `-`, digits or none, `.` and digits, so
 `plan --max-items -1_000` gave `error: argument --max-items: expected one argument` there and v1.1062's line on
-3.14. After an option, a word that starts with `-` then neither a digit nor `.` and a digit still gets
-`expected one argument`. The cases run in this process, so they hold on every Python version CI runs.
+3.14. After an option, a word with no space that starts with `-`, is not `-` alone and has neither a digit nor
+`.` and a digit after its `-` still gets `expected one argument`; every other option of one value reads such a
+word as its `=` form does (review iter-1038 should-fix 2 and 3). The cases run in this process, so they hold on
+every Python version CI runs.
 """
 
 import argparse
@@ -40,12 +42,17 @@ OPTIONS = [
     (["prices", "--check"], "--max-age-days", 0),
 ]
 
-# words that start with `-` then a digit, or `-.` then a digit: 3.10 to 3.13 read the first five and the last as
-# an option (no `-` then digits alone, no digits around one `.`), 3.14 hands every one to the option's parser
+# words that start with `-` then a digit, or `-.` then a digit: 3.10 to 3.13 read the first seven and the last as
+# an option (no `-` then digits alone, no `-`, digits or none, `.` and digits), 3.14 hands every one to the
+# option's parser
 DASH_WORDS = ["-1_000", "-1e3", "-0x10", "-1_0", "-5d", "-.5e1", "-1x", "-1", "-0", "-.5", "-\u0665x"]
 
 # words that start with `-` then neither a digit nor `.` and a digit: an option name to every version
 NAME_WORDS = ["-x", "-.x", "-h", "-e1"]
+
+# words that start with `-` and have no digit after it but are values to every version: `-` alone, a space
+# (review iter-1038 should-fix 2)
+SPACE_WORDS = ["-", "- 1", "-x 1"]
 
 PATTERN = r"-\.?\d"
 
@@ -78,11 +85,20 @@ def usage_error(capsys, tmp_path, monkeypatch, words, line, usage=None):
 @pytest.mark.parametrize("option", OPTIONS, ids=ids)
 def test_a_dash_word_given_as_its_own_word_reaches_the_option_parser(capsys, tmp_path, monkeypatch, option, word):
     head, name, least = option
+    for words in (head + [name, word], head + [f"{name}={word}"]):  # the `=` form from review iter-1038 nit 2
+        usage_error(capsys, tmp_path, monkeypatch, words,
+                    f"error: argument {name}: must be an integer >= {least}, got {word!r}")
+
+
+@pytest.mark.parametrize("word", SPACE_WORDS, ids=repr)
+@pytest.mark.parametrize("option", OPTIONS, ids=ids)
+def test_a_lone_dash_or_a_word_with_a_space_is_a_value(capsys, tmp_path, monkeypatch, option, word):
+    head, name, least = option
     usage_error(capsys, tmp_path, monkeypatch, head + [name, word],
                 f"error: argument {name}: must be an integer >= {least}, got {word!r}")
 
 
-@pytest.mark.parametrize("word", NAME_WORDS + ["{name}"], ids=repr)
+@pytest.mark.parametrize("word", NAME_WORDS + ["--", "{name}"], ids=repr)
 @pytest.mark.parametrize("option", OPTIONS, ids=ids)
 def test_a_word_with_no_digit_after_its_dash_is_still_an_option_name(capsys, tmp_path, monkeypatch, option, word):
     head, name, _ = option
@@ -129,8 +145,26 @@ def test_a_dash_word_is_read_as_a_positional(capsys, tmp_path, monkeypatch, word
 
 @pytest.mark.parametrize("words", [["-1e3"], ["-1e3", "select", "t"], ["-1_0", "plan"]], ids=" ".join)
 def test_a_dash_word_is_read_as_the_command_name(capsys, tmp_path, monkeypatch, words):
-    usage_error(capsys, tmp_path, monkeypatch, words,
-                "error: " + cli._invalid_command(words[0], list(commands())), usage="usage: model-routing [-h]")  # the top usage wraps after [-h]
+    line = "error: " + cli._invalid_command(words[0], list(commands()))
+    # the top parser's usage line wraps after `[-h]`
+    usage_error(capsys, tmp_path, monkeypatch, words, line, usage="usage: model-routing [-h]")
+
+
+# options of one value that are no whole-number option: four fractional ones, a file and a model name
+# (review iter-1038 should-fix 3)
+OTHER = [(["promote"], "--margin"), (["report"], "--target-cost-per-call"), (["evaluate"], "--confidence"),
+         (["plan"], "--success"), (["calibrate"], "--results"), (["select", "t"], "--generator")]
+
+
+@pytest.mark.parametrize("word", ["-1e3", "-1e-3", "-1_0", "-0x10", "-5d"], ids=repr)
+@pytest.mark.parametrize("option", OTHER, ids=lambda o: f"{o[0][0]} {o[1]}")
+def test_every_other_option_reads_a_dash_word_as_its_equals_form_does(capsys, tmp_path, monkeypatch, option, word):
+    head, name = option
+    monkeypatch.chdir(tmp_path)
+    spaced, joined = run(capsys, head + [name, word]), run(capsys, head + [f"{name}={word}"])
+    assert spaced == joined and spaced[:2] == (2, ""), spaced
+    assert spaced[2].splitlines()[-1] != f"error: argument {name}: expected one argument"
+    assert list(tmp_path.iterdir()) == []
 
 
 def parsers():
@@ -194,7 +228,10 @@ def test_design_10_v1_1062_limits_is_restated_in_place():
                    "(`-\\.?\\d`) is a value, since no option of the CLI is named so",
                    "`select -1e3` gives `error: unknown task: '-1e3'`",
                    "Of the two outcomes the row allowed, 3.14's reading is the one taken",
-                   "(`-x`, `-.x`, `-h`, an option's name) still gets `expected one argument` on every version",
+                   "(`-x`, `-.x`, `-h`, `--`, an option's name) still gets `expected one argument` on every version, "
+                   "while `-` alone and a word with a space (`- 1`, `-x 1`) were values on every version",
+                   "Every other option of one value reads such a word as its value too",
+                   "`-`, digits or none, `.` and digits, with nothing after",
                    "The fractional options are row NUM2's."):
         assert limits.count(phrase) == 1, phrase
     assert "Two words never reach the option's parser" not in design
