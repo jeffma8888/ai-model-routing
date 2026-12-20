@@ -63,12 +63,12 @@ def run(capsys, words):
     return code, captured.out, captured.err
 
 
-def usage_error(capsys, tmp_path, monkeypatch, words, line):
+def usage_error(capsys, tmp_path, monkeypatch, words, line, usage=None):
     monkeypatch.chdir(tmp_path)
     code, out, err = run(capsys, words)
     lines = err.splitlines()
     assert (code, out) == (2, ""), (words, err)
-    assert lines[0].startswith(f"usage: model-routing {words[0]} "), (words, err)
+    assert lines[0].startswith(usage or f"usage: model-routing {words[0]} "), (words, err)
     assert lines[-1] == line, (words, err)
     assert sum(x.startswith("error: ") for x in lines) == 1, (words, err)
     assert list(tmp_path.iterdir()) == []
@@ -130,7 +130,7 @@ def test_a_dash_word_is_read_as_a_positional(capsys, tmp_path, monkeypatch, word
 @pytest.mark.parametrize("words", [["-1e3"], ["-1e3", "select", "t"], ["-1_0", "plan"]], ids=" ".join)
 def test_a_dash_word_is_read_as_the_command_name(capsys, tmp_path, monkeypatch, words):
     usage_error(capsys, tmp_path, monkeypatch, words,
-                "error: " + cli._invalid_command(words[0], list(commands())))
+                "error: " + cli._invalid_command(words[0], list(commands())), usage="usage: model-routing [-h]")  # the top usage wraps after [-h]
 
 
 def parsers():

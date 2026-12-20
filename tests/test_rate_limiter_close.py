@@ -386,6 +386,6 @@ def test_v1_811s_clause_left_the_status_line():
     # named test_the_status_line_leads_with_v1_811 until v1.812 (row BUDGET3c), whose clause led it, and
     # test_the_status_line_holds_v1_811 until v1.816 (row BUDGET5), whose clause took the line's fifth place from it
     status = (ROOT / "DESIGN.md").read_text(encoding="utf-8").split("\n")[2]
-    assert status.startswith("Status: v1.1062, 2026-12-20 (v1.1062, ")
+    assert status.startswith("Status: v1.1063, 2026-12-20 (v1.1063, ")
     assert "; v1.811, " not in status and "`RateLimiter.close` closes " not in status
-    assert status.endswith("(row JSON4); earlier versions are in CHANGELOG.md)") and status.isascii()
+    assert status.endswith("(row JSON4a); earlier versions are in CHANGELOG.md)") and status.isascii()

@@ -76,6 +76,11 @@ class _StoreOnce(argparse._StoreAction):
 # DESIGN 10 v1.1050 (row ARGS6): whether the argparse in use takes a color keyword (3.14 on), read once at import
 _ARGPARSE_COLOR = "color" in inspect.signature(argparse.ArgumentParser.__init__).parameters
 
+# DESIGN 10 v1.1062 limits, restated at v1.1063 (row NUM1a): the test 3.14's argparse tells a value from an option
+# name by, a word that starts with `-`, then `.` or not, then a digit, where 3.10 to 3.13 took only `-` then digits,
+# or digits around one `.`, so `--max-items -1_000` reaches the option's parser on every Python version
+_NEGATIVE_NUMBER = re.compile(r"-\.?\d")
+
 
 class _Parser(argparse.ArgumentParser):
     def __init__(self, *args, **kwargs):
@@ -86,6 +91,9 @@ class _Parser(argparse.ArgumentParser):
             # so FORCE_COLOR and PYTHON_COLORS change no byte on 3.14, whose argparse colors it by default
             kwargs["color"] = False
         super().__init__(*args, **kwargs)
+        # DESIGN 10 v1.1063 (row NUM1a): a word such as `-1e3` is a value wherever it stands, as on 3.14, since no
+        # option of the CLI is named so; set before any option is added, which argparse checks by the same test
+        self._negative_number_matcher = _NEGATIVE_NUMBER
         # DESIGN 10 v1.1020 (row ARGS1): every option stored by the default action is given at most once
         self.register("action", None, _StoreOnce)
         self.register("action", "store", _StoreOnce)

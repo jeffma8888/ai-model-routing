@@ -88,7 +88,8 @@ def test_a_word_below_the_least_value_is_refused_as_the_arguments_are_parsed(cap
 # words that start with `-` and are no negative number by 3.10 to 3.13's argparse, which reads such a word given as its
 # own word after the option as an option (`expected one argument`) where 3.14 hands it on, so they are given in the `=`
 # form alone, where every version hands them to the option's parser (DESIGN 10 v1.1062 limits; review iter-1037
-# must-fix 1 and should-fix 1)
+# must-fix 1 and should-fix 1); from v1.1063 (row NUM1a) every version hands on such a word that has a digit after its
+# `-` or `-.` as its own word too, which tests/test_cli_dash_words_v1_1063.py pins, and `-x` stays an option name
 DASH_WORDS = ["-1_0", "-1e3", "-0x10", "-x", "-\u0665"]
 
 
@@ -168,8 +169,9 @@ WINDOW_LINE = "error: argument --window: must be a number of days such as 30d, g
                          ids=repr)
 def test_window_reads_its_n_by_the_same_grammar(capsys, tmp_path, monkeypatch, head, word):
     monkeypatch.chdir(tmp_path)
-    # a word such as `-1d` after `--window` is read as an option by argparse, whose reading of it turns on
-    # the Python version, so it is given in the `=` form alone, as DASH_WORDS are on the 16 options
+    # a word such as `-1d` after `--window` was read as an option by argparse to v1.1062, its reading turning on
+    # the Python version, so it is given in the `=` form alone, as DASH_WORDS are on the 16 options; from v1.1063
+    # (row NUM1a) tests/test_cli_dash_words_v1_1063.py gives such words as their own word
     forms = [[f"--window={word}"]] + ([] if word.startswith("-") else [["--window", word]])
     for words in forms:
         code, out, err = run(capsys, head + words)
@@ -204,17 +206,22 @@ CLAUSE = "v1.1062, spec, code and tests: every whole-number option of the CLI an
 LINE = "- v1.1062 (2026-12-20): spec, code and tests (10, row NUM1). Every whole-number option of the CLI and `--window`'s N read ASCII digits alone, refusing any other word argparse hands them, and one below the option's least value, with the usage line and `error: argument --X: must be an integer >= K, got '<word>'`, exit 2, as the arguments are parsed, where to v1.1061 16 options read every word Python's `int` reads and refused in three forms. A word of ASCII digits at or above K reads as at v1.1061."
 
 
-def test_the_changelog_ends_with_v1_1062_and_the_status_line_leads_with_it():
+def test_the_changelog_holds_v1_1062_and_its_clause_comes_second_in_the_status_line():
+    # named test_the_changelog_ends_with_v1_1062_and_the_status_line_leads_with_it until v1.1063 (row NUM1a),
+    # whose line follows it and whose clause leads
     changelog = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")
-    assert changelog[-1] == LINE
-    assert changelog[-2].startswith("- v1.1061 (2026-12-20): ")
+    assert changelog[-2] == LINE
+    assert changelog[-3].startswith("- v1.1061 (2026-12-20): ")
+    assert changelog[-1].startswith("- v1.1063 (2026-12-20): ")  # from v1.1063 (row NUM1a)
     assert sum(x.startswith("- v1.1062 ") for x in changelog) == 1
     assert LINE.isascii() and not any(d in LINE for d in NO_DASH) and len(LINE.encode("utf-8")) <= 600
     assert " bytes" not in LINE  # a CHANGELOG line holds no byte count (15 v1.361)
     status = DESIGN.read_text(encoding="utf-8").split("\n")[2]
-    assert status.startswith("Status: v1.1062, 2026-12-20 (" + CLAUSE + "; v1.1061, spec, code and tests: ")
-    assert status.endswith(" (row JSON4)" + END)
+    assert status.startswith("Status: v1.1063, 2026-12-20 (v1.1063, ")  # the newest version leads (each version moves this pin)
+    assert status.count("(row NUM1a); " + CLAUSE + "; v1.1061, spec, code and tests: ") == 1  # from v1.1063 (row NUM1a)
+    assert status.endswith(" (row JSON4a)" + END)  # from v1.1063 (row NUM1a)
     assert "; v1.1057, " not in status and "(row CI43)" not in status
+    assert "; v1.1058, " not in status and "(row JSON4)" not in status  # from v1.1063 (row NUM1a)
     assert status.count("; v1.") == 4 and status.isascii() and len(status.encode("utf-8")) <= 6000
 
 
