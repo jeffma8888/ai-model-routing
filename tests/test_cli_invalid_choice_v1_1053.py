@@ -194,20 +194,23 @@ def test_the_running_argparse_joins_the_choices_as_design_10_says():
         True, False, True, False, False, True, False, True]
 
 
-def test_the_changelog_holds_v1_1053_and_its_clause_comes_second_in_the_status_line():
+def test_the_changelog_holds_v1_1053_and_its_clause_ends_the_status_line():
     # named test_the_changelog_ends_with_v1_1053_and_the_status_line_leads_with_it until v1.1054 (row ARGS6b),
-    # whose line follows it and whose clause leads
+    # whose line follows it and whose clause leads, and
+    # test_the_changelog_holds_v1_1053_and_its_clause_comes_second_in_the_status_line until v1.1057 (row CI43),
+    # whose clause made v1.1053's the line's last
     changelog = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")
-    assert changelog[-4] == LINE
-    assert changelog[-5].startswith("- v1.1052 (2026-12-19): ")
-    assert changelog[-3].startswith("- v1.1054 (2026-12-19): ")  # from v1.1054 (row ARGS6b)
+    assert changelog[-5] == LINE
+    assert changelog[-6].startswith("- v1.1052 (2026-12-19): ")
+    assert changelog[-4].startswith("- v1.1054 (2026-12-19): ")  # from v1.1054 (row ARGS6b)
     assert sum(x.startswith("- v1.1053 ") for x in changelog) == 1
     assert LINE.isascii() and not any(d in LINE for d in NO_DASH) and len(LINE.encode("utf-8")) <= 600
     assert " bytes" not in LINE  # a CHANGELOG line holds no byte count (15 v1.361)
     status = DESIGN.read_text(encoding="utf-8").split("\n")[2]
-    assert status.startswith("Status: v1.1056, 2026-12-20 (v1.1056, ")  # the newest version leads (each version moves this pin)
-    assert status.count("(row ARGS6b); " + CLAUSE + "; v1.1052, docs and tests: ") == 1  # from v1.1054 (row ARGS6b)
-    assert status.endswith(" (row ARGS5a)" + END)  # from v1.1056 (row JSON3)
+    assert status.startswith("Status: v1.1057, 2026-12-20 (v1.1057, ")  # the newest version leads (each version moves this pin)
+    assert status.count("(row ARGS6b); " + CLAUSE + "; earlier versions are in CHANGELOG.md)") == 1  # from v1.1057 (row CI43), the line's last
+    assert status.endswith(" (row ARGS5b)" + END)  # from v1.1057 (row CI43)
     assert "; v1.1048, " not in status and "(row CAL5a)" not in status
     assert "; v1.1049, " not in status and "(row ARGS5)" not in status  # from v1.1054 (row ARGS6b)
+    assert "; v1.1052, " not in status and "(row ARGS5a)" not in status  # from v1.1057 (row CI43)
     assert status.count("; v1.") == 4 and status.isascii() and len(status.encode("utf-8")) <= 6000

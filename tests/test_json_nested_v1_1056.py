@@ -6,8 +6,9 @@ To v1.1055 `_json_value`, under the seven readers of a whole JSON file, and the 
 `load_logs`, `load_audits` and `load_outcomes` let the decoder's `RecursionError` out, a type no `except ValueError`
 catches and the CLI's `main` does not catch. From v1.1056 a file read whole is refused as `<path>: not JSON: nested too
 deep` and a line as `<path>:<n>: invalid JSON: nested too deep`, or left out as a cut or marked line. The depth at
-which the decoder gives up differs by Python version and by the stack in use, so no test pins it: each test nests
-100,000 deep, which every version CI runs refuses. Committed ahead of the code (v1.1056 red commit).
+which the decoder gives up differs by Python version, by the build and by the stack in use, so no test pins it: each
+test nests 1,000,000 deep, which tests/test_json_nested_depth_v1_1057.py checks the running decoder refuses (100,000
+to v1.1057, row CI43, which CI's 3.14.10 reads). Committed ahead of the code (v1.1056 red commit).
 """
 
 import ast
@@ -30,7 +31,8 @@ TASKS = ROOT / "model_routing" / "tasks.py"
 MONITOR = ROOT / "model_routing" / "monitor.py"
 NO_DASH = ("\u2013", "\u2014")
 END = "; earlier versions are in CHANGELOG.md)"
-DEPTH = 100_000  # past the decoder's depth on every version CI runs; that depth itself is pinned nowhere
+DEPTH = 1_000_000  # past the decoder's depth on every version CI runs, as tests/test_json_nested_depth_v1_1057.py
+# checks; that depth itself is pinned nowhere (100,000 to v1.1057, row CI43, which CI's 3.14.10 reads)
 ARRAY = "[" * DEPTH + "]" * DEPTH
 OBJECT = '{"a": ' * DEPTH + "1" + "}" * DEPTH
 SHAPES = {"array": ARRAY, "object": OBJECT}
@@ -176,22 +178,22 @@ HEAD48 = "- v1.1056 a text nested deeper than the decoder reads (row JSON3, SCOU
 ITEMS48 = [
     '  - Read: from v1.1056 `_json_value` reads a `RecursionError` of its `json.loads` as a text that is no JSON and raises `<path>: not JSON: nested too deep`, `<path>` as the caller gave it, from None, so each of the seven refuses such a file naming it, a nested array or a nested object alike, on every Python version CI runs.',
     "  - Type: the error is a `ValueError`, not v1.977's `json.JSONDecodeError`, since the decoder's `RecursionError` gives no place in the text: the message states no line, column or char, and the decoder's own words, which differ by version, are not kept. A caller that catches `ValueError` catches it; one that catches `json.JSONDecodeError` alone, as research/per_item_delegation.py does around `Registry.load`, does not, as it did not catch the `RecursionError` to v1.1055.",
-    "  - Why no stated depth: the readers turn the decoder's own refusal into theirs rather than check a depth of their own before the parse, so every text a version's decoder reads still reads on that version and no reader makes a second pass over its text; a stated depth would refuse texts some versions read today, or would have to sit under the lowest depth any version's decoder reads, which also falls as the caller's own stack grows. That depth differs by Python version and by the stack in use at the call: a tasks file whose `tasks` list holds one array 5,000 deep is refused as nested too deep on 3.10 and 3.11 and read on 3.12, 3.13 and 3.14, whose next check refuses it (`each task must be an object`), so no test pins that depth, and each test nests 100,000 deep, which every version CI runs refuses.",
-    '  - Order: the decoder meets the depth as it reads, so a text that is no JSON, or holds a name twice in an object the decoder closes, before the place where it gives up is refused as v1.977 or v1.979 says, and one nested too deep before either is refused as nested too deep: with N an array nested 100,000 deep, `[{"a": 1, "a": 2}, N]` is refused as `duplicate name \'a\' in one object` and `[1 2, N]` as `not JSON: Expecting \',\' delimiter`, while `[N, {"a": 1, "a": 2}]` and `[N, 1 2]` are refused as nested too deep.',
-    "  - Messages: a command that reads one of these files prints `error: <path>: not JSON: nested too deep` on one `error:` line on stderr, exit 2, nothing on stdout, as it prints v1.977's refusals: `select faithfulness_judge --tasks FILE` on the file above prints `error: FILE: not JSON: nested too deep`, and `select`'s `--registry` and `--policy` on it print that line too.",
+    "  - Why no stated depth: the readers turn the decoder's own refusal into theirs rather than check a depth of their own before the parse, so every text a version's decoder reads still reads on that version and no reader makes a second pass over its text; a stated depth would refuse texts some versions read today, or would have to sit under the lowest depth any version's decoder reads, which also falls as the caller's own stack grows. That depth differs by Python version, by the build and by the stack in use at the call: a tasks file whose `tasks` list holds one array 5,000 deep is refused as nested too deep on 3.10 and 3.11 and read on 3.12, 3.13 and 3.14, whose next check refuses it (`each task must be an object`), and from 3.14 the decoder's check is the room left on the thread's stack, not a count, so an array 100,000 deep, refused on the 3.14.4 v1.1056 was written on, is read on the 3.14.10 CI's 3.14 job ran at 2918c00b. So no test pins that depth, and each test nests 1,000,000 deep, which a test first checks the running decoder refuses, an array and an object (restated at v1.1057, row CI43, where it said each test nests 100,000 deep, which every version CI runs refuses).",
+    '  - Order: the decoder meets the depth as it reads, so a text that is no JSON, or holds a name twice in an object the decoder closes, before the place where it gives up is refused as v1.977 or v1.979 says, and one nested too deep before either is refused as nested too deep: with N an array nested 1,000,000 deep, `[{"a": 1, "a": 2}, N]` is refused as `duplicate name \'a\' in one object` and `[1 2, N]` as `not JSON: Expecting \',\' delimiter`, while `[N, {"a": 1, "a": 2}]` and `[N, 1 2]` are refused as nested too deep, on a version whose decoder refuses N, as every version CI runs refuses an array 1,000,000 deep (restated at v1.1057, row CI43, where N was 100,000 deep, which CI\'s 3.14.10 reads).',
+    "  - Messages: a command that reads one of these files prints `error: <path>: not JSON: nested too deep` on one `error:` line on stderr, exit 2, nothing on stdout, as it prints v1.977's refusals: `select faithfulness_judge --tasks FILE` on the file above prints `error: FILE: not JSON: nested too deep` on a version whose decoder refuses that file, as 3.10.20 and 3.14.4 do, and `select`'s `--registry` and `--policy` on it print that line too (restated at v1.1057, row CI43, where it named no version, though CI's 3.14.10 reads the file and refuses it by the reader's next check).",
     '  - Unchanged: a text the decoder reads reads as at v1.1055, and every other refusal keeps its words, so every README transcript and evidence file keeps its bytes; a missing file raises the `FileNotFoundError` it raised; `model_routing.__all__` keeps its 93 names.',
     "  - Stated limits: a model's output that 7's `json_validator` parses is no file and is read as at v1.1055, so one nested too deep still lets a `RecursionError` out of the validator (row JSON4); a provider's response body nested too deep is already a `ProviderError`, `unparseable response`, since 6 reads it under `except Exception`.",
     "  - Restated in place: 4.8 v1.977's Not in this version gains a last sentence saying what v1.1056 changes, marked restated at v1.1056, row JSON3. Its other words keep their bytes.",
     '  - Code: `_json_value` (model_routing/tasks.py) gains `except RecursionError: raise ValueError(f"{path}: not JSON: nested too deep") from None` after its v1.977 and v1.979 handlers, and its docstring a v1.1056 sentence; no reader changes.',
-    '  - Tests (tests/test_json_nested_v1_1056.py): each of the seven on an array and on an object nested 100,000 deep, each message whole, its type and that it is raised from None; the four order cases; `select --tasks`, `--registry` and `--policy` on such a file, one `error:` line, exit 2, nothing on stdout; the code by its syntax tree; the restated sentence and its mark; and the spec, CHANGELOG and Status lines.',
+    '  - Tests (tests/test_json_nested_v1_1056.py): each of the seven on an array and on an object nested 1,000,000 deep, a depth tests/test_json_nested_depth_v1_1057.py checks the running decoder refuses (restated at v1.1057, row CI43, where they nested 100,000 deep), each message whole, its type and that it is raised from None; the four order cases; `select --tasks`, `--registry` and `--policy` on such a file, one `error:` line, exit 2, nothing on stdout; the code by its syntax tree; the restated sentence and its mark; and the spec, CHANGELOG and Status lines.',
 ]
 HEAD82 = "- v1.1056 a line nested deeper than the decoder reads (row JSON3; 8.2 v1.952, v1.954 and v1.981, 4.8 v1.1056): to v1.1055 the line reader under `load_records`, `load_logs`, `load_audits` and 12.1's `load_outcomes` let the decoder's `RecursionError` out on a line nested deeper than the decoder reads, so `model-routing report --log FILE`, FILE the log `model-routing demo --out DIR` writes with a line of 100,000 `[` and then 100,000 `]` after its 456 lines, exited 1 with a traceback on 3.10.20 and on 3.14.4, as a file read whole did (4.8 v1.1056)."
 ITEMS82 = [
     "  - Read: from v1.1056 that reader reads a `RecursionError` of its `json.loads` of a line as a line that is no JSON whose error is `nested too deep`, so it refuses such a line as `<path>:<n>: invalid JSON: nested too deep`, and, by v1.952's and v1.954's rules, leaves it out, as any line that is no JSON, when it is a last line with no line end or a line that ends with the mark, its message ending `: nested too deep`.",
-    '  - Messages: `report --log FILE` on the log above prints `error: FILE:457: invalid JSON: nested too deep` on one line, exit 2, nothing on stdout; with no line end after that line, `report` leaves it out, prints `warning: FILE:457: left out a last line with no line end that is no JSON, read as a write in progress: nested too deep` on stderr and on stdout the report it prints for the demo log, exit 0, as for any cut last line.',
+    "  - Messages: `report --log FILE` on the log above prints `error: FILE:457: invalid JSON: nested too deep` on one line, exit 2, nothing on stdout, on a version whose decoder refuses that line, as 3.10.20 and 3.14.4 do (restated at v1.1057, row CI43, where it named no version, though CI's 3.14.10 reads the line); with no line end after that line, `report` leaves it out, prints `warning: FILE:457: left out a last line with no line end that is no JSON, read as a write in progress: nested too deep` on stderr and on stdout the report it prints for the demo log, exit 0, as for any cut last line.",
     "  - Unchanged: a line the decoder reads reads as at v1.1055, and every other line keeps its message, so every README transcript and evidence file keeps its bytes; `calibrate --outcomes`' cut-line check (10 v1.1017) already read such a last line as no JSON; `model_routing.__all__` keeps its 93 names.",
     '  - Code: `_numbered_lines` (model_routing/monitor.py) parses each line by a new `_line_value(line)`, `json.loads(line)` with a `RecursionError` raised as `ValueError("nested too deep")` from None, in place of its `json.loads`; no other function changes.',
-    '  - Tests (tests/test_json_nested_v1_1056.py): `load_records`, `load_logs`, `load_audits` and `load_outcomes` on an array and an object nested 100,000 deep as line 1 and after whole lines; `load_logs` leaving out such a last line with no line end, and such a line before the mark, each with its warning; `report --log` on the two logs above; the code by its syntax tree; and the 8.2 bullet.',
+    '  - Tests (tests/test_json_nested_v1_1056.py): `load_records`, `load_logs`, `load_audits` and `load_outcomes` on an array and an object nested 1,000,000 deep as line 1 and after whole lines (restated at v1.1057, row CI43, where they nested 100,000 deep); `load_logs` leaving out such a last line with no line end, and such a line before the mark, each with its warning; `report --log` on the two logs above; the code by its syntax tree; and the 8.2 bullet.',
 ]
 R977_OLD = "  - Not in this version: a name given twice in one object (row JSON1) and a text nested deeper than the decoder reads (row JSON3), each of which `_json_value` reads as v1.976's six read it. From v1.979 a name given twice is refused naming the file and the name, by v1.979 below (restated at v1.979, row JSON1)."
 MARK = '(restated at v1.1056, row JSON3)'
@@ -224,15 +226,20 @@ def test_v1_977s_not_in_this_version_gains_the_restated_sentence():
     assert section("\n### 4.8 ", "\n## 5. Routing").count(R977_OLD + R977_ADD) == 1
 
 
-def test_the_changelog_ends_with_v1_1056_and_the_status_line_leads_with_it():
+def test_the_changelog_holds_v1_1056_and_its_clause_comes_second_in_the_status_line():
+    # named test_the_changelog_ends_with_v1_1056_and_the_status_line_leads_with_it until v1.1057 (row CI43),
+    # whose line follows it and whose clause leads
     changelog = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")
-    assert changelog[-1] == LINE
-    assert changelog[-2].startswith("- v1.1055 (2026-12-20): ")
+    assert changelog[-2] == LINE
+    assert changelog[-3].startswith("- v1.1055 (2026-12-20): ")
+    assert changelog[-1].startswith("- v1.1057 (2026-12-20): ")  # from v1.1057 (row CI43)
     assert sum(x.startswith("- v1.1056 ") for x in changelog) == 1
     assert LINE.isascii() and not any(d in LINE for d in NO_DASH) and len(LINE.encode("utf-8")) <= 600
     assert " bytes" not in LINE  # a CHANGELOG line holds no byte count (15 v1.361)
     status = DESIGN.read_text(encoding="utf-8").split("\n")[2]
-    assert status.startswith("Status: v1.1056, 2026-12-20 (" + CLAUSE + "; v1.1055, spec, code and tests: ")
-    assert status.endswith(" (row ARGS5a)" + END)
+    assert status.startswith("Status: v1.1057, 2026-12-20 (v1.1057, ")  # the newest version leads (each version moves this pin)
+    assert status.count("(row CI43); " + CLAUSE + "; v1.1055, spec, code and tests: ") == 1  # from v1.1057 (row CI43)
+    assert status.endswith(" (row ARGS5b)" + END)  # from v1.1057 (row CI43)
     assert "; v1.1051, " not in status and "(row ARGS6a)" not in status
+    assert "; v1.1052, " not in status and "(row ARGS5a)" not in status  # from v1.1057 (row CI43)
     assert status.count("; v1.") == 4 and status.isascii() and len(status.encode("utf-8")) <= 6000
