@@ -165,7 +165,8 @@ def test_plan_exits_3_when_no_count_clears(capsys, argv, limit):
     (["--success", "nan", "--bar", "0.8"], "success"),
     (["--success", "0.9", "--bar", "-1"], "bar"),
     (["--success", "0.9", "--bar", "0.8", "--confidence", "1"], "confidence"),
-    (["--success", "0.9", "--bar", "0.8", "--max-items", "0"], "max_items"),
+    # from v1.1062 (row NUM1) a value below 1 is refused as the arguments are parsed, naming the option
+    (["--success", "0.9", "--bar", "0.8", "--max-items", "0"], "--max-items"),
     (["--success", "0.9", "--bar", "0.8", "--max-items", "ten"], "--max-items"),
     (["--success", "0.9"], "--bar"),
     (["--bar", "0.8"], "--success")])

@@ -94,9 +94,15 @@ def test_cli_bad_brief_output_tokens_exits_two_with_one_error_line(delegate_file
     assert "brief-output-tokens" in lines[-1].replace("_", "-")
 
 
-def test_cli_the_share_is_checked_before_w(delegate_files, capsys):
+def test_cli_a_w_below_0_is_refused_before_the_share_is_checked(delegate_files, capsys):
+    # from v1.1062 (row NUM1) W is read as the arguments are parsed, so a W below 0 is named before the
+    # share, which the library checks first (DESIGN 10 v1.1062 earlier words)
     assert main(delegate_args(delegate_files, "--output-reread-share", "2",
                               "--brief-output-tokens", "-1")) == 2
+    last = capsys.readouterr().err.splitlines()[-1]
+    assert last == "error: argument --brief-output-tokens: must be an integer >= 0, got '-1'"
+    assert main(delegate_args(delegate_files, "--output-reread-share", "2",
+                              "--brief-output-tokens", "1")) == 2
     last = capsys.readouterr().err.splitlines()[-1]
     assert "output_reread_share" in last and "brief_output_tokens" not in last
 

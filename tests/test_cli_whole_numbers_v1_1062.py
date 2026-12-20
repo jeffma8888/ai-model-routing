@@ -1,0 +1,185 @@
+"""DESIGN 10 v1.1062 (row NUM1, SCOUT iter 1030 probe): every whole-number option of the CLI and
+`--window`'s N read one grammar, ASCII digits alone, checked as the arguments are parsed, and
+refuse any other word, and a word below the option's least value K, with the command's usage line
+and `error: argument --X: must be an integer >= K, got '<word>'`, exit 2, nothing on stdout.
+
+To v1.1061 the nine options argparse read by `int` took every word `int` reads (U+0665, U+FF15,
+`1_000`, spaces, a leading `+`) and refused in two forms, argparse's `invalid int value` and,
+after the files were read, the library's line naming a field; the seven parsers of the CLI's own
+took the same words and refused in the form above; `--window` took ASCII digits alone. The cases
+run in this process, so they hold on every Python version CI runs.
+"""
+
+import argparse
+import sys
+
+import pytest
+
+from model_routing import cli
+from model_routing.cli import main
+
+# (command words before the option, option, K): the 16 whole-number options
+OPTIONS = [
+    (["select", "t"], "--prompt-tokens", 0),
+    (["calibrate"], "--stale-lock-after", 1),
+    (["evaluate"], "--seeds", 1),
+    (["evaluate"], "--min-samples", 1),
+    (["evaluate"], "--panel-oracle-k", 2),
+    (["delegate", "t"], "--context-tokens", 0),
+    (["delegate", "t"], "--brief-tokens", 0),
+    (["delegate", "t"], "--result-tokens", 0),
+    (["delegate", "t"], "--carry-turns", 0),
+    (["delegate", "t"], "--work-calls", 1),
+    (["delegate", "t"], "--brief-output-tokens", 0),
+    (["delegate", "t"], "--depth", 0),
+    (["plan"], "--max-items", 1),
+    (["consensus-labels"], "--reruns", 1),
+    (["select-workflow", "w"], "--max-combinations", 1),
+    (["prices", "--check"], "--max-age-days", 0),
+]
+
+# words no whole-number option reads: other scripts' digits, Python literal forms, signs, spaces
+NOT_DIGITS = ["\u0665", "\uff15", "\u0663", "1_000", "1_0", " 5", "5 ", "\t5", "5\n", "+5", "-1", "-0",
+              "nan", "inf", "", "5.0", "1e3", "0x10", "five", "\u0665\u0660"]
+
+
+def ids(option):
+    return f"{option[0][0]} {option[1]}"
+
+
+def run(capsys, words):
+    try:
+        code = main(words)
+    except SystemExit as stop:  # argparse's usage error
+        code = stop.code
+    captured = capsys.readouterr()
+    return code, captured.out, captured.err
+
+
+def refused(capsys, tmp_path, monkeypatch, head, option, word, line_word=None):
+    monkeypatch.chdir(tmp_path)
+    for words in (head + [option, word], head + [f"{option}={word}"]):
+        code, out, err = run(capsys, words)
+        lines = err.splitlines()
+        assert (code, out) == (2, ""), (words, err)
+        assert lines[0].startswith(f"usage: model-routing {head[0]} "), (words, err)
+        assert lines[-1] == f"error: argument {option}: must be an integer >= {line_word}, got {word!r}", (words, err)
+        assert sum(line.startswith("error: ") for line in lines) == 1
+    assert list(tmp_path.iterdir()) == []
+
+
+@pytest.mark.parametrize("word", NOT_DIGITS, ids=repr)
+@pytest.mark.parametrize("option", OPTIONS, ids=ids)
+def test_a_word_that_is_not_ascii_digits_is_refused_naming_the_option(capsys, tmp_path, monkeypatch, option, word):
+    head, name, least = option
+    refused(capsys, tmp_path, monkeypatch, head, name, word, least)
+
+
+@pytest.mark.parametrize("option", OPTIONS, ids=ids)
+def test_a_word_below_the_least_value_is_refused_as_the_arguments_are_parsed(capsys, tmp_path, monkeypatch, option):
+    head, name, least = option
+    below = str(least - 1)  # "-1" for K = 0, which is no word of the grammar either
+    refused(capsys, tmp_path, monkeypatch, head, name, below, least)
+    if least:
+        refused(capsys, tmp_path, monkeypatch, head, name, "0" * 3 + below, least)
+
+
+@pytest.mark.parametrize("option", OPTIONS, ids=ids)
+def test_more_digits_than_int_reads_are_refused_in_the_same_line(capsys, tmp_path, monkeypatch, option):
+    limit = sys.get_int_max_str_digits() if hasattr(sys, "get_int_max_str_digits") else 0
+    if not limit:
+        pytest.skip("this interpreter reads ints of any length from a string")
+    head, name, least = option
+    refused(capsys, tmp_path, monkeypatch, head, name, "9" * (limit + 1), least)
+
+
+def commands():
+    [sub] = [a for a in cli._build_parser()._actions if isinstance(a, argparse._SubParsersAction)]
+    return sub.choices
+
+
+def action_of(command, option):
+    [action] = [a for a in commands()[command]._actions if option in a.option_strings]
+    return action
+
+
+@pytest.mark.parametrize("option", OPTIONS, ids=ids)
+def test_ascii_digits_at_or_above_the_least_value_read_as_their_number(option):
+    head, name, least = option
+    read = action_of(head[0], name).type
+    for word, value in [(str(least), least), ("0" + str(least), least), ("05", 5), ("007", 7), ("1000", 1000),
+                        ("12345678901234567890", 12345678901234567890)]:
+        if value >= least:
+            got = read(word)
+            assert type(got) is int and got == value, (name, word, got)
+
+
+def test_every_option_that_reads_a_whole_number_is_one_of_the_16_with_its_least_value():
+    found = {}
+    for command, parser in commands().items():
+        for action in parser._actions:
+            assert action.type is not int, (command, action.option_strings)
+            if action.type is None or not action.option_strings:
+                continue
+            try:
+                got = action.type("7")
+            except (argparse.ArgumentTypeError, ValueError, TypeError):
+                continue
+            if type(got) is int:
+                found[(command, action.option_strings[0])] = action
+    assert sorted(found) == sorted((head[0], name) for head, name, _ in OPTIONS)
+    for head, name, least in OPTIONS:
+        read = found[(head[0], name)].type
+        assert read(str(least)) == least
+        with pytest.raises(argparse.ArgumentTypeError, match=rf"^must be an integer >= {least}, got "):
+            read(str(least - 1))
+
+
+WINDOW_LINE = "error: argument --window: must be a number of days such as 30d, got {!r}"
+
+
+@pytest.mark.parametrize("head", [["drift"], ["select", "t"]], ids=lambda h: h[0])
+@pytest.mark.parametrize("word", [w + "d" for w in NOT_DIGITS] + ["0d", "000d", "d", "5", "5D", "5 d", "5d ", "5dd"],
+                         ids=repr)
+def test_window_reads_its_n_by_the_same_grammar(capsys, tmp_path, monkeypatch, head, word):
+    monkeypatch.chdir(tmp_path)
+    # a word such as `-1d` after `--window` is read as an option by argparse, whose reading of it turns on
+    # the Python version, so it is given in the `=` form alone
+    forms = [[f"--window={word}"]] + ([] if word.startswith("-") else [["--window", word]])
+    for words in forms:
+        code, out, err = run(capsys, head + words)
+        assert (code, out) == (2, ""), (words, err)
+        assert err.startswith(f"usage: model-routing {head[0]} ")
+        assert err.splitlines()[-1] == WINDOW_LINE.format(word)
+    assert list(tmp_path.iterdir()) == []
+
+
+def test_window_refuses_more_digits_than_int_reads_with_its_own_line(capsys, tmp_path, monkeypatch):
+    limit = sys.get_int_max_str_digits() if hasattr(sys, "get_int_max_str_digits") else 0
+    if not limit:
+        pytest.skip("this interpreter reads ints of any length from a string")
+    monkeypatch.chdir(tmp_path)
+    word = "9" * (limit + 1) + "d"
+    code, out, err = run(capsys, ["drift", "--window", word])
+    assert (code, out) == (2, "")
+    assert err.splitlines()[-1] == WINDOW_LINE.format(word)
+
+
+def test_window_reads_ascii_digits_with_leading_zeros():
+    read = action_of("drift", "--window").type
+    assert [read(w) for w in ("05d", "30d", "1d", "0001d")] == [5, 30, 1, 1]
+
+
+def test_design_10_and_the_changelog_state_the_grammar():
+    from pathlib import Path
+    root = Path(__file__).resolve().parents[1]
+    design = (root / "DESIGN.md").read_text(encoding="utf-8")
+    assert "- v1.1062 whole numbers (row NUM1, SCOUT iter 1030 probe;" in design
+    for phrase in ("one or more ASCII digits, `0` to `9`, and nothing else, leading zeros allowed",
+                   "`error: argument --X: must be an integer >= K, got '<word>'`",
+                   "K is 0 for `--prompt-tokens`, `--max-age-days`, `--depth` and `delegate`'s",
+                   "2 for `--panel-oracle-k` and 1 for the other seven",
+                   "  - v1.1062 why ASCII digits: ", "  - v1.1062 limits: ", "  - v1.1062 earlier words: "):
+        assert phrase in design, phrase
+    changelog = (root / "CHANGELOG.md").read_text(encoding="utf-8")
+    assert "- v1.1062 (2026-12-20): spec, code and tests (10, row NUM1). " in changelog
