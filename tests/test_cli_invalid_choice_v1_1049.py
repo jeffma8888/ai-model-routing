@@ -231,22 +231,24 @@ def test_v1_1043_s_unchanged_clause_says_where_its_cal_line_stops():
     assert "(argparse's line, which 3.14 writes without quotes); " not in text
 
 
-def test_the_changelog_holds_v1_1049_and_its_clause_ends_the_status_line():
+def test_the_changelog_holds_v1_1049_and_its_clause_has_left_the_status_line():
     # named test_the_changelog_ends_with_v1_1049_and_the_status_line_leads_with_it until v1.1050 (row ARGS6),
-    # whose line follows it and whose clause leads, and
+    # whose line follows it and whose clause leads,
     # test_the_changelog_holds_v1_1049_and_its_clause_comes_second_in_the_status_line until v1.1053 (row ARGS5b),
-    # whose clause made v1.1049's the line's last
+    # whose clause made v1.1049's the line's last, and
+    # test_the_changelog_holds_v1_1049_and_its_clause_ends_the_status_line until v1.1054 (row ARGS6b),
+    # whose clause pushed v1.1049's off
     changelog = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")
-    assert changelog[-5] == LINE
-    assert changelog[-6].startswith("- v1.1048 (2026-12-19): ")
-    assert changelog[-4].startswith("- v1.1050 (2026-12-19): ")  # from v1.1050 (row ARGS6)
+    assert changelog[-6] == LINE
+    assert changelog[-7].startswith("- v1.1048 (2026-12-19): ")
+    assert changelog[-5].startswith("- v1.1050 (2026-12-19): ")  # from v1.1050 (row ARGS6)
     assert sum(x.startswith("- v1.1049 ") for x in changelog) == 1
     assert LINE.isascii() and not any(d in LINE for d in NO_DASH) and len(LINE.encode("utf-8")) <= 600
     assert " bytes" not in LINE  # a CHANGELOG line holds no byte count (15 v1.361)
     status = DESIGN.read_text(encoding="utf-8").split("\n")[2]
-    assert status.startswith("Status: v1.1053, 2026-12-19 (v1.1053, ")  # the newest version leads (each version moves this pin)
-    assert status.count("(row ARGS6); " + CLAUSE + "; earlier versions are in CHANGELOG.md)") == 1  # from v1.1053 (row ARGS5b), the line's last
-    assert status.endswith(" (row ARGS5)" + END)  # from v1.1053 (row ARGS5b)
+    assert status.startswith("Status: v1.1054, 2026-12-19 (v1.1054, ")  # the newest version leads (each version moves this pin)
+    assert CLAUSE not in status and "; v1.1049, " not in status and "(row ARGS5)" not in status  # from v1.1054 (row ARGS6b)
+    assert status.endswith(" (row ARGS6)" + END)  # from v1.1054 (row ARGS6b)
     assert "; v1.1044, " not in status and "(row ARGS4a)" not in status
     assert "; v1.1045, " not in status and "(row ARGS4b)" not in status  # from v1.1050 (row ARGS6)
     assert "; v1.1048, " not in status and "(row CAL5a)" not in status  # from v1.1053 (row ARGS5b)

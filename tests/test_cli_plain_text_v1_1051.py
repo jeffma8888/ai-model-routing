@@ -61,15 +61,21 @@ def test_a_run_3_14_colors_by_its_order_writes_the_bytes_of_a_run_without(args, 
 
 # --- the spec --------------------------------------------------------------------------------------------------------
 
-MAIN_NEW = ("and 3.14's argparse colors them unless told not to, as 3.14.4's `_colorize.can_colorize` "
-            "decides, reading in this order: `PYTHON_COLORS=0` turns color off and `PYTHON_COLORS=1` on (that "
-            "variable is read unless Python runs with `-E`), then a non-empty `NO_COLOR` turns it off, then a "
-            "non-empty `FORCE_COLOR` on, then `TERM=dumb` off, and otherwise it is on when stdout is a "
-            "terminal; so `PYTHON_COLORS=1` colors with `NO_COLOR` set, and `TERM=dumb` leaves "
-            "`FORCE_COLOR`'s color on (restated at v1.1051, row ARGS6a, review iter-1022 nit 1, where this "
-            "sentence had `FORCE_COLOR=1` color whatever `NO_COLOR` held, though `NO_COLOR` turns it off, and "
-            "did not say that `PYTHON_COLORS=1` colors with `NO_COLOR` set). Under `FORCE_COLOR=1` or "
-            "`PYTHON_COLORS=1`, 3.14.4 wrote 8 ANSI escape sequences")
+# restated at v1.1054 (row ARGS6b, review iter-1023 nit 1)
+MAIN_NEW = ("and 3.14's argparse colors them unless told not to, as 3.14.4's `_colorize.can_colorize` decides, "
+            "reading in this order: `PYTHON_COLORS=0` turns color off and `PYTHON_COLORS=1` on (that variable is read "
+            "unless Python runs with `-E`), then a non-empty `NO_COLOR` turns it off, then the module flag "
+            "`_colorize.COLORIZE` turns it off when false (3.14.4's _colorize.py sets it true), then a non-empty "
+            "`FORCE_COLOR` on, then `TERM=dumb` off, then a stdout with no `fileno` attribute off, then, on Windows, "
+            "off unless `nt._supports_virtual_terminal()` is true, and otherwise it is on when stdout is a terminal, "
+            "by `os.isatty` on its `fileno()` or, when `fileno()` raises `OSError`, by its own `isatty()`; so "
+            "`PYTHON_COLORS=1` colors with `NO_COLOR` set, and `TERM=dumb` leaves `FORCE_COLOR`'s color on (restated "
+            "at v1.1051, row ARGS6a, review iter-1022 nit 1, where this sentence had `FORCE_COLOR=1` color whatever "
+            "`NO_COLOR` held, though `NO_COLOR` turns it off, and did not say that `PYTHON_COLORS=1` colors with "
+            "`NO_COLOR` set; and at v1.1054, row ARGS6b, review iter-1023 nit 1, where it gave the reads of the "
+            "environment and the terminal as the whole order and left out the `COLORIZE` flag, the `fileno` check and "
+            "the Windows check, each of which turns color off). Under `FORCE_COLOR=1` or `PYTHON_COLORS=1`, 3.14.4 "
+            "wrote 8 ANSI escape sequences")
 WHY_NEW = ("color off needs nothing of the caller, where `NO_COLOR` would not stop the color "
            "`PYTHON_COLORS=1` asks for, and gives a run the same bytes with or without a color variable set, "
            "on each Python version CI runs (restated at v1.1051, row ARGS6a, review iter-1022 should-fix 1 "
@@ -103,13 +109,18 @@ LINE = ("- v1.1051 (2026-12-19): docs and tests (10, row ARGS6a, review iter-102
 OLD_MAIN = ("under `FORCE_COLOR=1`, or `PYTHON_COLORS=1`, or on a terminal with neither `NO_COLOR` nor "
             "`PYTHON_COLORS=0` set")
 OLD_WHY = "color off needs nothing of the caller and gives the same bytes on every version"
-# the order MAIN_NEW gives, each as the running can_colorize's source writes the read
+# the order MAIN_NEW gives, each as the running can_colorize's source writes the read (ten from v1.1054, row ARGS6b,
+# where it held the first three, the fifth and sixth and the ninth)
 ORDER = [('`PYTHON_COLORS=0` turns color off', '_safe_getenv("PYTHON_COLORS") == "0"'),
          ('`PYTHON_COLORS=1` on', '_safe_getenv("PYTHON_COLORS") == "1"'),
          ('a non-empty `NO_COLOR` turns it off', '_safe_getenv("NO_COLOR")'),
+         ('the module flag `_colorize.COLORIZE` turns it off when false', 'if not COLORIZE'),
          ('a non-empty `FORCE_COLOR` on', '_safe_getenv("FORCE_COLOR")'),
          ('`TERM=dumb` off', '_safe_getenv("TERM") == "dumb"'),
-         ('on when stdout is a terminal', 'os.isatty(file.fileno())')]
+         ('a stdout with no `fileno` attribute off', 'if not hasattr(file, "fileno")'),
+         ('off unless `nt._supports_virtual_terminal()` is true', 'if not nt._supports_virtual_terminal()'),
+         ('by `os.isatty` on its `fileno()`', 'os.isatty(file.fileno())'),
+         ('by its own `isatty()`', 'file.isatty()')]
 
 
 def section_10():
@@ -122,7 +133,8 @@ def test_the_v1_1050_items_hold_the_restated_sentences_and_still_end_section_10(
     main, why, code = body[-3:]
     assert main.startswith("- v1.1050 plain usage and help text (row ARGS6") and main.count(MAIN_NEW) == 1
     assert why.startswith("  - v1.1050 why: ") and why.count(WHY_NEW) == 1
-    assert code.startswith("  - v1.1050 code and tests: ") and code.endswith(CODE_ADD)
+    assert code.startswith("  - v1.1050 code and tests: ") and code.count(CODE_ADD) == 1  # from v1.1054 (row ARGS6b),
+    # whose sentence follows it
     assert body[-4].startswith("  - v1.1049 code and tests: ")
     assert OLD_MAIN not in text and OLD_WHY not in text and "same bytes on every version" not in text
     for x in (MAIN_NEW, WHY_NEW, CODE_ADD):
@@ -150,16 +162,16 @@ def test_the_changelog_holds_v1_1051_and_its_clause_comes_second_in_the_status_l
     # named test_the_changelog_ends_with_v1_1051_and_the_status_line_leads_with_it until v1.1052 (row ARGS5a),
     # whose line follows it and whose clause leads
     changelog = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")
-    assert changelog[-3] == LINE
-    assert changelog[-4].startswith("- v1.1050 (2026-12-19): ")
-    assert changelog[-2].startswith("- v1.1052 (2026-12-19): ")  # from v1.1052 (row ARGS5a)
+    assert changelog[-4] == LINE
+    assert changelog[-5].startswith("- v1.1050 (2026-12-19): ")
+    assert changelog[-3].startswith("- v1.1052 (2026-12-19): ")  # from v1.1052 (row ARGS5a)
     assert sum(x.startswith("- v1.1051 ") for x in changelog) == 1
     assert LINE.isascii() and not any(d in LINE for d in NO_DASH) and len(LINE.encode("utf-8")) <= 600
     assert " bytes" not in LINE  # a CHANGELOG line holds no byte count (15 v1.361)
     status = DESIGN.read_text(encoding="utf-8").split("\n")[2]
-    assert status.startswith("Status: v1.1053, 2026-12-19 (v1.1053, ")  # the newest version leads (each version moves this pin)
+    assert status.startswith("Status: v1.1054, 2026-12-19 (v1.1054, ")  # the newest version leads (each version moves this pin)
     assert status.count("(row ARGS5a); " + CLAUSE + "; v1.1050, spec, code and tests: ") == 1  # from v1.1052 (row ARGS5a)
-    assert status.endswith(" (row ARGS5)" + END)  # from v1.1053 (row ARGS5b)
+    assert status.endswith(" (row ARGS6)" + END)  # from v1.1054 (row ARGS6b)
     assert "; v1.1046, " not in status and "(row OPP3a)" not in status
     assert "; v1.1047, " not in status and "(row ARGS3b)" not in status  # from v1.1052 (row ARGS5a)
     assert status.count("; v1.") == 4 and status.isascii() and len(status.encode("utf-8")) <= 6000
