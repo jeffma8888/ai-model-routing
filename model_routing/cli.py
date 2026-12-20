@@ -100,7 +100,8 @@ class _Parser(argparse.ArgumentParser):
 
     def _check_value(self, action, value):
         # DESIGN 10 v1.1049 (row ARGS5): argparse decides whether VALUE is refused and the line names it and each
-        # choice as repr writes them, the form 3.10 to 3.13 give, where 3.14's argparse writes the choices by str
+        # choice as repr writes them, the form 3.10 to 3.13 and 3.14.5 on give, where 3.14.0 to 3.14.4's argparse
+        # writes the choices by str (v1.1053, row ARGS5b)
         try:
             super()._check_value(action, value)
         except argparse.ArgumentError:
@@ -140,15 +141,17 @@ def _command_words(parser: argparse.ArgumentParser, argv: Optional[List[str]]) -
 
 def _invalid_command(word: str, names: List[str]) -> str:
     """``argument command: invalid choice: WORD (choose from 'A', 'B', ...)``, ``WORD`` and each name as ``repr``
-    writes it, the line argparse 3.10 to 3.13 give a word that is no command name (DESIGN 10 v1.1043), so it is the
-    same on 3.14, whose argparse writes the names without quotes."""
+    writes it, the line argparse 3.10 to 3.13 and 3.14.5 on give a word that is no command name (DESIGN 10
+    v1.1043), so it is the same on 3.14.0 to 3.14.4, whose argparse writes the names without quotes (v1.1053, row
+    ARGS5b)."""
     return "argument command: " + _invalid_choice(word, names)
 
 
 def _invalid_choice(value: str, choices: Iterable[str]) -> str:
     """``invalid choice: VALUE (choose from 'A', 'B', ...)``, ``VALUE`` and each choice as ``repr`` writes it, in the
-    order ``choices`` lists them: the message argparse 3.10 to 3.13 give a word that is no choice of an argument, which
-    every parser of the CLI gives from v1.1049 (DESIGN 10, row ARGS5) on each Python version CI runs."""
+    order ``choices`` lists them: the message argparse 3.10 to 3.13 and 3.14.5 on give a word that is no choice of an
+    argument, which every parser of the CLI gives from v1.1049 (DESIGN 10, row ARGS5) on every release from 3.10,
+    3.14.0 to 3.14.4 included (v1.1053, row ARGS5b)."""
     return f"invalid choice: {value!r} (choose from {', '.join(repr(c) for c in choices)})"
 
 

@@ -155,18 +155,21 @@ MAIN = ("- v1.1043 a `--` before the command name (row ARGS4, review iter-1009 n
         "command on 3.10.20, 3.11.15 and 3.13.0 and the refused word or the command's own error on 3.12.7 and "
         "3.14.4 (`--bogus=1 -- calibrate --results r.jsonl --stats s.json` gives `error: unrecognized "
         "arguments: --bogus=1` there).")
-WHY = ("  - v1.1043 why drop it: a job's command line should get one outcome on every interpreter, and of the "
-       "two readings dropping the `--` refuses no line that runs today on 3.12.7 or 3.14.4, where taking it as "
-       "a command name would make each such line exit 2 there. A `--` that ends the options before the "
-       "operands is how a POSIX tool reads it, so the word after it is read as the command name even when it "
-       "starts with `-`, the reading 3.12.7 and 3.14.4 give `-- --version` and `-- -h`. `main` does not rest "
-       "on argparse's own handling of `--`, which changed between patch releases (3.13.0 refuses what 3.12.7 "
-       "takes), and writes the invalid-choice line itself, in the form 3.10 to 3.13 give a word that is no "
-       "command name, so the line is the same on 3.14, whose argparse writes the names without quotes. "
-       "Unchanged: every command line whose first word is not `--`, `model-routing cal` among them (argparse's "
-       "line, which 3.14 wrote without quotes to v1.1048; from v1.1049, row ARGS5, the CLI writes it in the 3.10 "
-       "to 3.13 form); `-h` and `--help`; the exit codes; every README transcript "  # amended at v1.1049 (row ARGS5)
-       "and evidence file; `model_routing.__all__`.")
+# its Unchanged clause amended at v1.1049 (row ARGS5)
+# restated at v1.1053 (row ARGS5b, review iter-1025 should-fix 1 and 2)
+WHY = ("  - v1.1043 why drop it: a job's command line should get one outcome on every interpreter, and of the two "
+       "readings dropping the `--` refuses no line that runs today on 3.12.7 or 3.14.4, where taking it as a "
+       "command name would make each such line exit 2 there. A `--` that ends the options before the operands is "
+       "how a POSIX tool reads it, so the word after it is read as the command name even when it starts with `-`, "
+       "the reading 3.12.7 and 3.14.4 give `-- --version` and `-- -h`. `main` does not rest on argparse's own "
+       "handling of `--`, which changed between patch releases (3.13.0 refuses what 3.12.7 takes), and writes the "
+       "invalid-choice line itself, in the form 3.10 to 3.13 and 3.14.5 on give a word that is no command name, so "
+       "the line is the same on 3.14.0 to 3.14.4, whose argparse writes the names without quotes (restated at "
+       "v1.1053, row ARGS5b, review iter-1025 should-fix 1 and 2, where it said the form 3.10 to 3.13 give and on "
+       "3.14). Unchanged: every command line whose first word is not `--`, `model-routing cal` among them "
+       "(argparse's line, which 3.14.0 to 3.14.4 wrote without quotes to v1.1048, where 3.14.5 on quote them; from "
+       "v1.1049, row ARGS5, the CLI writes it in the 3.10 to 3.13 form); `-h` and `--help`; the exit codes; every "
+       "README transcript and evidence file; `model_routing.__all__`.")
 CODE = ("  - v1.1043 code and tests: `main` (model_routing/cli.py) takes its words from `argv`, or "
         "`sys.argv[1:]` when `argv` is None, as argparse does, and when the first is `--` drops it and, when a "
         "next word is no command name, calls the top parser's `error` with `_invalid_command`'s line before "
@@ -220,16 +223,16 @@ def test_the_changelog_holds_v1_1043_and_its_clause_has_left_the_status_line():
     # test_the_changelog_holds_v1_1043_and_its_clause_ends_the_status_line until v1.1048 (row CAL5a),
     # whose clause pushed v1.1043's off
     changelog = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")
-    assert changelog[-10] == LINE
-    assert changelog[-11].startswith("- v1.1042 (2026-12-19): ")
-    assert changelog[-9].startswith("- v1.1044 (2026-12-19): ")  # from v1.1044 (row ARGS4a)
+    assert changelog[-11] == LINE
+    assert changelog[-12].startswith("- v1.1042 (2026-12-19): ")
+    assert changelog[-10].startswith("- v1.1044 (2026-12-19): ")  # from v1.1044 (row ARGS4a)
     assert sum(x.startswith("- v1.1043 ") for x in changelog) == 1
     assert LINE.isascii() and not any(d in LINE for d in NO_DASH) and len(LINE.encode("utf-8")) <= 600
     assert " bytes" not in LINE  # a CHANGELOG line holds no byte count (15 v1.361)
     status = DESIGN.read_text(encoding="utf-8").split("\n")[2]
-    assert status.startswith("Status: v1.1052, 2026-12-19 (v1.1052, ")  # the newest version leads (each version moves this pin)
+    assert status.startswith("Status: v1.1053, 2026-12-19 (v1.1053, ")  # the newest version leads (each version moves this pin)
     assert CLAUSE not in status and "; v1.1043, " not in status and "(row ARGS4)" not in status  # from v1.1048 (row CAL5a)
-    assert status.endswith(" (row CAL5a)" + END)  # from v1.1052 (row ARGS5a)
+    assert status.endswith(" (row ARGS5)" + END)  # from v1.1053 (row ARGS5b)
     assert "; v1.1038, " not in status and "(row CAL6d)" not in status
     assert "; v1.1039, " not in status and "(row T148)" not in status  # from v1.1044 (row ARGS4a)
     assert status.count("; v1.") == 4 and status.isascii() and len(status.encode("utf-8")) <= 6000

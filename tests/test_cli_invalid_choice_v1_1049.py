@@ -99,75 +99,95 @@ def test_a_word_that_is_no_choice_gets_the_line_with_each_choice_quoted(path, pa
 
 # --- the spec --------------------------------------------------------------------------------------------------------
 
-MAIN = ("- v1.1049 an invalid-choice line (row ARGS5, SCOUT iter 1020 probe; 10 v1.1043): to v1.1048 a word "
-        "that is no choice of an argument, a word read as the command name or a `--flavor` value of `prices`, "
-        "got argparse's own line, whose form turned on the Python release: 3.10.20, 3.11.15, 3.12.7 and "
-        "3.13.0 name the word and each choice as `repr` writes them and 3.14.4 the choices as `str` does, so "
-        "`model-routing cal` exited 2 with `error: argument command: invalid choice: 'cal' (choose from "
-        "'select', 'calibrate', ...)` on the first four and `(choose from select, calibrate, ...)` on 3.14.4, "
-        "and `prices --check --flavor bogus` with `(choose from 'cost_effective', 'cost_blind')` and `(choose "
-        "from cost_effective, cost_blind)`, while from v1.1043 a word after a dropped `--` got "
-        "`_invalid_command`'s quoted line on all five, so on 3.14 two lines of one refusal differed. From "
-        "v1.1049 every parser of the CLI writes the line itself: `error: argument NAME: invalid choice: WORD "
-        "(choose from 'A', 'B', ...)`, NAME as argparse names the argument (`command`, `--flavor`), WORD and "
-        "each choice as `repr` writes them and the choices in the order the argument lists them, the form "
-        "3.10 to 3.13 give, on each Python version CI runs, 3.10 to 3.14. So `cal`, `Calibrate`, `-`, an "
-        "empty word, `- -- prices` and `-1 calibrate` give the top usage line and the line of `'cal'`, "
-        "`'Calibrate'`, `'-'`, `''`, `'-'` and `'-1'` with the 14 names quoted, `it's` the line of `\"it's\"`, "
-        "and `prices --check --flavor bogus` prices' usage line and `error: argument --flavor: invalid "
-        "choice: 'bogus' (choose from 'cost_effective', 'cost_blind')`. Which words are refused is "
-        "argparse's, as to v1.1048; only the line's words change. Exit 2, nothing on stdout and no file read "
-        "or written, as before. v1.1043's `Unchanged` clause, which left `model-routing cal` to argparse's "
-        "line, holds to v1.1048.")
+# restated at v1.1053 (row ARGS5b, review iter-1025 should-fix 1 and 2)
+MAIN = ("- v1.1049 an invalid-choice line (row ARGS5, SCOUT iter 1020 probe; 10 v1.1043): to v1.1048 a word that is "
+        "no choice of an argument, a word read as the command name or a `--flavor` value of `prices`, got "
+        "argparse's own line, whose form turned on the Python release: 3.10.20, 3.11.15, 3.12.7 and 3.13.0 name the "
+        "word and each choice as `repr` writes them and 3.14.4 the choices as `str` does, so `model-routing cal` "
+        "exited 2 with `error: argument command: invalid choice: 'cal' (choose from 'select', 'calibrate', ...)` on "
+        "the first four and `(choose from select, calibrate, ...)` on 3.14.4, and `prices --check --flavor bogus` "
+        "with `(choose from 'cost_effective', 'cost_blind')` and `(choose from cost_effective, cost_blind)`, while "
+        "from v1.1043 a word after a dropped `--` got `_invalid_command`'s quoted line on all five, so on 3.14.0 to "
+        "3.14.4 two lines of one refusal differed, while 3.14.5 on, whose `_check_value` joins the choices by "
+        "`repr` (CPython's Lib/argparse.py at tags v3.14.4 and v3.14.5), write argparse's own line in the quoted "
+        "form too (restated at v1.1053, row ARGS5b, review iter-1025 should-fix 1 and 2, where it said on 3.14). "
+        "From v1.1049 every parser of the CLI writes the line itself: `error: argument NAME: invalid choice: WORD "
+        "(choose from 'A', 'B', ...)`, NAME as argparse names the argument (`command`, `--flavor`), WORD and each "
+        "choice as `repr` writes them and the choices in the order the argument lists them, the form 3.10 to 3.13 "
+        "and 3.14.5 on give, on each Python version CI runs, 3.10 to 3.14, so only on 3.14.0 to 3.14.4 does the "
+        "line differ from argparse's own (restated at v1.1053, row ARGS5b, review iter-1025 should-fix 1 and 2, "
+        "where it said the form 3.10 to 3.13 give). So `cal`, `Calibrate`, `-`, an empty word, `- -- prices` and "
+        "`-1 calibrate` give the top usage line and the line of `'cal'`, `'Calibrate'`, `'-'`, `''`, `'-'` and "
+        "`'-1'` with the 14 names quoted, `it's` the line of `\"it's\"`, and `prices --check --flavor bogus` "
+        "prices' usage line and `error: argument --flavor: invalid choice: 'bogus' (choose from 'cost_effective', "
+        "'cost_blind')`. Which words are refused is argparse's, as to v1.1048; only the line's words change. Exit "
+        "2, nothing on stdout and no file read or written, as before. v1.1043's `Unchanged` clause, which left "
+        "`model-routing cal` to argparse's line, holds to v1.1048.")
 # restated at v1.1052 (row ARGS5a, review iter-1021 should-fix 1)
-WHY = ("  - v1.1049 why: v1.1043's reason, one outcome for a command line on every interpreter, holds for its "
-       "error line too: a wrapper or a log search that matches one form misses the line on a host whose "
-       "Python writes the other, and from v1.1043 it missed one of two lines of the same refusal on 3.14. Of "
-       "the two forms the quoted one is the one four of the five versions write and `_invalid_command` "
-       "writes, and its quotes mark where each choice starts and ends, which 3.14.4's list leaves to the `, ` "
-       "between two (restated at v1.1052, row ARGS5a, review iter-1021 should-fix 1, where it said the quoted "
-       "form shows an empty word and a choice with a space or a comma as given, though 3.14.4's argparse "
-       "writes the word by `repr` too, so an empty word is `''` in both forms, and no choice of the CLI holds "
-       "a space or a comma). The parser keeps argparse's own check of whether a word is a choice and replaces "
-       "only its message, so no line that ran is refused and no refused line runs. Unchanged: every line "
-       "whose words are choices; every other error line; `-h` and `--help`; the exit codes; every README "
-       "transcript and evidence file; `model_routing.__all__`.")
+# restated at v1.1053 (row ARGS5b, review iter-1025 should-fix 1 and 2)
+WHY = ("  - v1.1049 why: v1.1043's reason, one outcome for a command line on every interpreter, holds for its error "
+       "line too: a wrapper or a log search that matches one form misses the line on a host whose Python writes the "
+       "other, and from v1.1043 it missed one of two lines of the same refusal on 3.14.0 to 3.14.4 (restated at "
+       "v1.1053, row ARGS5b, review iter-1025 should-fix 1 and 2, where it said on 3.14). Of the two forms the "
+       "quoted one is the one 3.10 to 3.13 and 3.14.5 on write (four of the five releases probed, all but 3.14.4; "
+       "restated at v1.1053, row ARGS5b, where it said four of the five versions) and `_invalid_command` writes, "
+       "and its quotes mark where each choice starts and ends, which 3.14.4's list leaves to the `, ` between two "
+       "(restated at v1.1052, row ARGS5a, review iter-1021 should-fix 1, where it said the quoted form shows an "
+       "empty word and a choice with a space or a comma as given, though 3.14.4's argparse writes the word by "
+       "`repr` too, so an empty word is `''` in both forms, and no choice of the CLI holds a space or a comma). The "
+       "parser keeps argparse's own check of whether a word is a choice and replaces only its message, so no line "
+       "that ran is refused and no refused line runs. Unchanged: every line whose words are choices; every other "
+       "error line; `-h` and `--help`; the exit codes; every README transcript and evidence file; "
+       "`model_routing.__all__`.")
 # restated at v1.1052 (row ARGS5a, review iter-1021 nits 1 to 5)
-CODE = ("  - v1.1049 code and tests: `_Parser._check_value` (model_routing/cli.py) calls argparse's and, when "
-        "it raises `ArgumentError`, raises one for the same argument with `_invalid_choice(value, "
-        "action.choices)`, the text after `argument NAME: `; argparse calls `_check_value` on the parser that "
-        "reads the word, a `_Parser` for the top parser and every command's, on every Python version CI runs, "
-        "and `_invalid_command`'s line is `argument command: ` and `_invalid_choice`'s. Tests "
-        "(tests/test_cli_invalid_choice_v1_1049.py): `cal`, `Calibrate`, `-`, an empty word, `it's`, `- -- "
-        "prices` and `-1 calibrate` give the top usage line and the invalid-choice line written out, and "
-        "`prices --check --flavor bogus` prices' usage line and its line, each with stdout empty and the "
-        "folder left empty; for every argument with choices of every parser `_build_parser()` makes, a word "
-        "that is none of them gets the line of its name with each choice quoted, and each choice passes. On "
-        "v1.1048's code 11 of the file's 17 tests fail on 3.14.4 (each line of a word that is no choice, the "
-        "`--` comparison and both arguments' lines, since its argparse writes the choices without quotes) and "
-        "none on 3.10.20, 3.11.15, 3.12.7 and 3.13.0, whose argparse already gives each line they pin. From "
-        "v1.1052 (row ARGS5a, review iter-1021 nits 1 to 5): the override rests on `_check_value`, a private "
-        "method of argparse's, which each version CI runs defines once and calls only from `_get_values` (5 "
-        "calls on 3.10.20 to 3.13.0, 3 on 3.14.4), and only the `main` tests on 3.14.4 show that argparse "
-        "calls the override, since on 3.10 to 3.13 argparse's own line is the one they pin, so a release that "
-        "renamed the method or stopped calling it would fail those tests on that release. 3.14's "
-        "`suggest_on_error`, off unless a parser is built with it and set by no parser of the CLI, makes "
-        "argparse write `invalid choice: 'calibrat', maybe you meant 'calibrate'? (choose from select, "
-        "calibrate)`; the override writes the line above in its place, with no suggestion, since it keeps "
-        "none of argparse's message. `_invalid_choice` takes `value: str` and `choices: Iterable[str]`. The "
-        "walk of tests/test_cli_invalid_choice_v1_1049.py takes each argument `with_choices()` finds, NAME "
-        "its option strings joined by `/` or, for a positional with no metavar, its dest, as argparse names "
-        "it, where it took two by index and a map of their dests; tests/test_cli_invalid_choice_v1_1052.py "
-        "pins through `main` the lines of `prices --check --flavor=`, `''`, and `prices --check --flavor "
-        "cost_blind --flavor bogus`, `'bogus'`, the second value's choice check coming before v1.1020's "
-        "given-twice check, which `--flavor cost_blind --flavor cost_effective` meets; on 3.14 the line of a "
-        "`_Parser` built with `suggest_on_error=True`, quoted with no suggestion; the hints; the restated "
-        "sentences; and the CHANGELOG and Status lines. On v1.1051's code 1 of the file's 7 tests fails on "
+# restated at v1.1053 (row ARGS5b, review iter-1025 should-fix 1 and 2)
+CODE = ("  - v1.1049 code and tests: `_Parser._check_value` (model_routing/cli.py) calls argparse's and, when it "
+        "raises `ArgumentError`, raises one for the same argument with `_invalid_choice(value, action.choices)`, "
+        "the text after `argument NAME: `; argparse calls `_check_value` on the parser that reads the word, a "
+        "`_Parser` for the top parser and every command's, on every Python version CI runs, and "
+        "`_invalid_command`'s line is `argument command: ` and `_invalid_choice`'s. Tests "
+        "(tests/test_cli_invalid_choice_v1_1049.py): `cal`, `Calibrate`, `-`, an empty word, `it's`, `- -- prices` "
+        "and `-1 calibrate` give the top usage line and the invalid-choice line written out, and `prices --check "
+        "--flavor bogus` prices' usage line and its line, each with stdout empty and the folder left empty; for "
+        "every argument with choices of every parser `_build_parser()` makes, a word that is none of them gets the "
+        "line of its name with each choice quoted, and each choice passes. On v1.1048's code 11 of the file's 17 "
+        "tests fail on 3.14.4 (each line of a word that is no choice, the `--` comparison and both arguments' "
+        "lines, since its argparse writes the choices without quotes) and none on 3.10.20, 3.11.15, 3.12.7 and "
+        "3.13.0, whose argparse already gives each line they pin. From v1.1052 (row ARGS5a, review iter-1021 nits 1 "
+        "to 5): the override rests on `_check_value`, a private method of argparse's, which each version CI runs "
+        "defines once and calls only from `_get_values` (5 calls on 3.10.20 to 3.13.0, 3 on 3.14.4, 3.14.5 and "
+        "3.14.10), and of the `main` tests that run the CLI as it is only those on 3.14.0 to 3.14.4 show that "
+        "argparse calls the override, since on 3.10 to 3.13 and on 3.14.5 on argparse's own line is the one they "
+        "pin; from v1.1053 a `main` test with `_invalid_choice` swapped for a marker shows it on every version, so "
+        "a release that renamed the method or stopped calling it would fail that test on that release (restated at "
+        "v1.1053, row ARGS5b, review iter-1025 should-fix 1 and 2, where it said only the `main` tests on 3.14.4 "
+        "show it, since on 3.10 to 3.13 argparse's own line is the one they pin). 3.14's `suggest_on_error`, off "
+        "unless a parser is built with it and set by no parser of the CLI, makes argparse write `invalid choice: "
+        "'calibrat', maybe you meant 'calibrate'? (choose from select, calibrate)` on 3.14.0 to 3.14.4 and the same "
+        "line ending `(choose from 'select', 'calibrate')` on 3.14.5 on; the override writes the line above in its "
+        "place, with no suggestion, since it keeps none of argparse's message. `_invalid_choice` takes `value: str` "
+        "and `choices: Iterable[str]`. The walk of tests/test_cli_invalid_choice_v1_1049.py takes each argument "
+        "`with_choices()` finds, NAME its option strings joined by `/` or, for a positional with no metavar, its "
+        "dest, as argparse names it, where it took two by index and a map of their dests; "
+        "tests/test_cli_invalid_choice_v1_1052.py pins through `main` the lines of `prices --check --flavor=`, "
+        "`''`, and `prices --check --flavor cost_blind --flavor bogus`, `'bogus'`, the second value's choice check "
+        "coming before v1.1020's given-twice check, which `--flavor cost_blind --flavor cost_effective` meets; on "
+        "3.14 the line of a `_Parser` built with `suggest_on_error=True`, quoted with no suggestion; the hints; the "
+        "restated sentences; and the CHANGELOG and Status lines. On v1.1051's code 1 of the file's 7 tests fails on "
         "3.10.20, 3.11.15, 3.12.7, 3.13.0 and 3.14.4 (the hints, which v1.1051 lacks) and the rest pass, the "
-        "`suggest_on_error` check skipped below 3.14, since v1.1049's code already writes each line they pin.")
-AMENDED = ("Unchanged: every command line whose first word is not `--`, `model-routing cal` among them "
-           "(argparse's line, which 3.14 wrote without quotes to v1.1048; from v1.1049, row ARGS5, the CLI "
-           "writes it in the 3.10 to 3.13 form); ")
+        "`suggest_on_error` check skipped below 3.14, since v1.1049's code already writes each line they pin. From "
+        "v1.1053 (row ARGS5b, review iter-1025 should-fix 1 and 2): tests/test_cli_invalid_choice_v1_1053.py runs "
+        "`cal` and `prices --check --flavor bogus` through `main` with `_invalid_choice` swapped for a marker that "
+        "writes the word it is given and the number of choices, and pins `error: argument command: marker 'cal' of "
+        "14` and `error: argument --flavor: marker 'bogus' of 2` on every version CI runs; and it pins the restated "
+        "sentences, the comments of model_routing/cli.py that name the releases, the CI42 comment of "
+        "tests/test_cli_invalid_choice_v1_1052.py, and the CHANGELOG and Status lines. On v1.1052's code 4 of the "
+        "file's 6 tests fail on 3.10.20, 3.11.15, 3.12.7, 3.13.0 and 3.14.4 (the sentences, the comments, the CI42 "
+        "comment and the Status line) and the two marker runs pass, since v1.1049's code already calls the override.")
+# restated at v1.1053 (row ARGS5b, review iter-1025 should-fix 1 and 2)
+AMENDED = ("Unchanged: every command line whose first word is not `--`, `model-routing cal` among them (argparse's "
+           "line, which 3.14.0 to 3.14.4 wrote without quotes to v1.1048, where 3.14.5 on quote them; from v1.1049, "
+           "row ARGS5, the CLI writes it in the 3.10 to 3.13 form); ")
 CLAUSE = ("v1.1049, spec, code and tests: every invalid-choice line of the CLI names its word and each choice "
           "as `repr` writes them, so `model-routing cal` and `prices --check --flavor bogus` give one line on "
           "each Python version CI runs, where 3.14.4 wrote the choices without quotes (row ARGS5)")
@@ -203,20 +223,23 @@ def test_v1_1043_s_unchanged_clause_says_where_its_cal_line_stops():
     assert "(argparse's line, which 3.14 writes without quotes); " not in text
 
 
-def test_the_changelog_holds_v1_1049_and_its_clause_comes_second_in_the_status_line():
+def test_the_changelog_holds_v1_1049_and_its_clause_ends_the_status_line():
     # named test_the_changelog_ends_with_v1_1049_and_the_status_line_leads_with_it until v1.1050 (row ARGS6),
-    # whose line follows it and whose clause leads
+    # whose line follows it and whose clause leads, and
+    # test_the_changelog_holds_v1_1049_and_its_clause_comes_second_in_the_status_line until v1.1053 (row ARGS5b),
+    # whose clause made v1.1049's the line's last
     changelog = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")
-    assert changelog[-4] == LINE
-    assert changelog[-5].startswith("- v1.1048 (2026-12-19): ")
-    assert changelog[-3].startswith("- v1.1050 (2026-12-19): ")  # from v1.1050 (row ARGS6)
+    assert changelog[-5] == LINE
+    assert changelog[-6].startswith("- v1.1048 (2026-12-19): ")
+    assert changelog[-4].startswith("- v1.1050 (2026-12-19): ")  # from v1.1050 (row ARGS6)
     assert sum(x.startswith("- v1.1049 ") for x in changelog) == 1
     assert LINE.isascii() and not any(d in LINE for d in NO_DASH) and len(LINE.encode("utf-8")) <= 600
     assert " bytes" not in LINE  # a CHANGELOG line holds no byte count (15 v1.361)
     status = DESIGN.read_text(encoding="utf-8").split("\n")[2]
-    assert status.startswith("Status: v1.1052, 2026-12-19 (v1.1052, ")  # the newest version leads (each version moves this pin)
-    assert status.count("(row ARGS6); " + CLAUSE + "; v1.1048, docs and tests: ") == 1  # from v1.1050 (row ARGS6)
-    assert status.endswith(" (row CAL5a)" + END)  # from v1.1052 (row ARGS5a)
+    assert status.startswith("Status: v1.1053, 2026-12-19 (v1.1053, ")  # the newest version leads (each version moves this pin)
+    assert status.count("(row ARGS6); " + CLAUSE + "; earlier versions are in CHANGELOG.md)") == 1  # from v1.1053 (row ARGS5b), the line's last
+    assert status.endswith(" (row ARGS5)" + END)  # from v1.1053 (row ARGS5b)
     assert "; v1.1044, " not in status and "(row ARGS4a)" not in status
     assert "; v1.1045, " not in status and "(row ARGS4b)" not in status  # from v1.1050 (row ARGS6)
+    assert "; v1.1048, " not in status and "(row CAL5a)" not in status  # from v1.1053 (row ARGS5b)
     assert status.count("; v1.") == 4 and status.isascii() and len(status.encode("utf-8")) <= 6000
