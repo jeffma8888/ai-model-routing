@@ -182,70 +182,63 @@ def _unknown_words(parser: argparse.ArgumentParser, words: List[str]) -> str:
     return "; ".join(clauses)
 
 
+_DIGITS = re.compile(r"[0-9]+")
+
+
+def _whole_number(text: str, least: int) -> int:
+    """A whole-number option's word (DESIGN 10 v1.1062, row NUM1): ASCII digits alone, read as the ``int``
+    they spell, at least ``least``; any other word, one ``int`` does not read (more digits than
+    ``sys.get_int_max_str_digits()``) or one below ``least`` is a usage error naming the word as typed."""
+    value = None
+    if _DIGITS.fullmatch(text):
+        try:
+            value = int(text)
+        except ValueError:
+            value = None
+    if value is None or value < least:
+        raise argparse.ArgumentTypeError(f"must be an integer >= {least}, got {text!r}")
+    return value
+
+
+def _count_from_0(text: str) -> int:
+    """``delegate``'s token options and ``--carry-turns`` (DESIGN 10 v1.1062, 13.7 v1.409): an integer >= 0."""
+    return _whole_number(text, 0)
+
+
+def _count_from_1(text: str) -> int:
+    """``evaluate --min-samples``, ``delegate --work-calls``, ``plan --max-items`` and ``consensus-labels --reruns``
+    (DESIGN 10 v1.1062): an integer >= 1."""
+    return _whole_number(text, 1)
+
+
 def _lock_age(text: str) -> int:
     """``calibrate --stale-lock-after SECONDS`` (DESIGN 10 v1.1009, row CAL7b): an integer >= 1, else a usage error."""
-    try:
-        value = int(text)
-    except ValueError:
-        value = None
-    if value is None or value < 1:
-        raise argparse.ArgumentTypeError(f"must be an integer >= 1, got {text!r}")
-    return value
+    return _whole_number(text, 1)
 
 
 def _seed_count(text: str) -> int:
     """``evaluate --seeds K`` (DESIGN 12.4, v1.266): an integer >= 1, else a usage error."""
-    try:
-        value = int(text)
-    except ValueError:
-        value = None
-    if value is None or value < 1:
-        raise argparse.ArgumentTypeError(f"must be an integer >= 1, got {text!r}")
-    return value
+    return _whole_number(text, 1)
 
 
 def _panel_k(text: str) -> int:
     """``evaluate --panel-oracle-k K`` (DESIGN 12.4, v1.912): an integer >= 2, else a usage error."""
-    try:
-        value = int(text)
-    except ValueError:
-        value = None
-    if value is None or value < 2:
-        raise argparse.ArgumentTypeError(f"must be an integer >= 2, got {text!r}")
-    return value
+    return _whole_number(text, 2)
 
 
 def _prompt_token_count(text: str) -> int:
     """``select --prompt-tokens N`` (DESIGN 10, v1.507): an integer >= 0, else a usage error."""
-    try:
-        value = int(text)
-    except ValueError:
-        value = None
-    if value is None or value < 0:
-        raise argparse.ArgumentTypeError(f"must be an integer >= 0, got {text!r}")
-    return value
+    return _whole_number(text, 0)
 
 
 def _combination_cap(text: str) -> int:
     """``select-workflow --max-combinations N`` (DESIGN 10 v1.721): an integer >= 1, else a usage error."""
-    try:
-        value = int(text)
-    except ValueError:
-        value = None
-    if value is None or value < 1:
-        raise argparse.ArgumentTypeError(f"must be an integer >= 1, got {text!r}")
-    return value
+    return _whole_number(text, 1)
 
 
 def _depth(text: str) -> int:
     """``delegate --depth N`` (DESIGN 13.7 v1.762): an integer >= 0, else a usage error."""
-    try:
-        value = int(text)
-    except ValueError:
-        value = None
-    if value is None or value < 0:
-        raise argparse.ArgumentTypeError(f"must be an integer >= 0, got {text!r}")
-    return value
+    return _whole_number(text, 0)
 
 
 def _slice_name(text: str) -> str:
@@ -264,13 +257,7 @@ def _session_route(text: str) -> str:
 
 def _age_limit(text: str) -> int:
     """``prices --check --max-age-days N`` (DESIGN 10 v1.730): an integer >= 0, else a usage error."""
-    try:
-        value = int(text)
-    except ValueError:
-        value = None
-    if value is None or value < 0:
-        raise argparse.ArgumentTypeError(f"must be an integer >= 0, got {text!r}")
-    return value
+    return _whole_number(text, 0)
 
 
 _ISO_DAY = re.compile(r"[0-9]{4}-[0-9]{2}-[0-9]{2}")
@@ -287,13 +274,14 @@ def _check_day(text: str) -> date:
     return day
 
 
-_WINDOW = re.compile(r"[0-9]+d")
-
-
 def _window_days(text: str) -> int:
-    """``--window Nd`` (DESIGN 10 v1.634): N an integer >= 1 in decimal digits, then ``d``."""
-    value = int(text[:-1]) if _WINDOW.fullmatch(text) else 0
-    if value < 1:
+    """``--window Nd`` (DESIGN 10 v1.634): N an integer >= 1 in decimal digits, then ``d``; from v1.1062
+    (row NUM1) N is read by ``_whole_number``, so an N of more digits than ``int`` reads gets this line too."""
+    try:
+        value = _whole_number(text[:-1], 1) if text.endswith("d") else None
+    except argparse.ArgumentTypeError:
+        value = None
+    if value is None:
         raise argparse.ArgumentTypeError(f"must be a number of days such as 30d, got {text!r}")
     return value
 
@@ -420,7 +408,7 @@ def _build_parser() -> argparse.ArgumentParser:
     ev.add_argument("--flavor", nargs="+", action="extend", default=None,
                     help="flavors to run, in order (default cost_effective cost_blind)")
     ev.add_argument("--calibration-fraction", type=float, default=0.5)
-    ev.add_argument("--min-samples", type=int, default=30)
+    ev.add_argument("--min-samples", type=_count_from_1, default=30)
     ev.add_argument("--confidence", type=float, default=0.95)
     ev.add_argument("--registry", default=str(DATA_DIR / "models.json"))
     ev.add_argument("--slice-by", default=None, metavar="FIELD",
@@ -443,15 +431,15 @@ def _build_parser() -> argparse.ArgumentParser:
                              "or hand it to a sub-agent")
     dg.add_argument("task")
     dg.add_argument("--parent", required=True, help="the model of the agent doing the work")
-    dg.add_argument("--context-tokens", required=True, type=int,
+    dg.add_argument("--context-tokens", required=True, type=_count_from_0,
                     help="tokens already in the parent's context")
-    dg.add_argument("--brief-tokens", required=True, type=int,
+    dg.add_argument("--brief-tokens", required=True, type=_count_from_0,
                     help="tokens the parent writes to hand the work off")
-    dg.add_argument("--result-tokens", required=True, type=int,
+    dg.add_argument("--result-tokens", required=True, type=_count_from_0,
                     help="tokens the parent reads back from the sub-agent")
-    dg.add_argument("--carry-turns", type=int, default=0,
+    dg.add_argument("--carry-turns", type=_count_from_0, default=0,
                     help="parent calls after the next one that still re-read this work")
-    dg.add_argument("--work-calls", type=int, default=1,
+    dg.add_argument("--work-calls", type=_count_from_1, default=1,
                     help="successive calls of the task the work takes (default 1)")
     dg.add_argument("--cached-read-ratio", type=float, default=1.0,
                     help="price of the parent's cached reads of its context in inline "
@@ -459,7 +447,7 @@ def _build_parser() -> argparse.ArgumentParser:
     dg.add_argument("--output-reread-share", type=float, default=1.0,
                     help="share of each work call's output that later calls re-read, "
                          "from 0 to 1 (default 1.0, the whole output)")
-    dg.add_argument("--brief-output-tokens", type=int, default=None,
+    dg.add_argument("--brief-output-tokens", type=_count_from_0, default=None,
                     help="output tokens of the call that writes the brief, its reasoning "
                          "included (default: the --brief-tokens value)")
     dg.add_argument("--fold-inline", action="store_true",
@@ -485,7 +473,7 @@ def _build_parser() -> argparse.ArgumentParser:
                       help="the success rate you expect the model to have on the task")
     plan.add_argument("--bar", required=True, type=float)
     plan.add_argument("--confidence", type=float, default=0.95)
-    plan.add_argument("--max-items", type=int, default=10_000)
+    plan.add_argument("--max-items", type=_count_from_1, default=10_000)
 
     pr = sub.add_parser("promote", help="whether a challenger route should replace a task's "
                                         "current route, on the items both were graded on")
@@ -557,7 +545,7 @@ def _build_parser() -> argparse.ArgumentParser:
                     help="a JSONL file of {task, item, judge, rerun, grade} rows")
     cl.add_argument("--judges", required=True, metavar="A,B",
                     help="the reference judges, two or more model IDs separated by commas")
-    cl.add_argument("--reruns", required=True, type=int, metavar="N",
+    cl.add_argument("--reruns", required=True, type=_count_from_1, metavar="N",
                     help="each reference judge graded each item N times, reruns 0 to N - 1")
     cl.add_argument("--out", required=True, metavar="FILE",
                     help="the label rows, written whole, only when every task passes")

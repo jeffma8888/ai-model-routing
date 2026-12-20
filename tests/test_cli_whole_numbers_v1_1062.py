@@ -12,6 +12,7 @@ run in this process, so they hold on every Python version CI runs.
 
 import argparse
 import sys
+from pathlib import Path
 
 import pytest
 
@@ -170,9 +171,31 @@ def test_window_reads_ascii_digits_with_leading_zeros():
     assert [read(w) for w in ("05d", "30d", "1d", "0001d")] == [5, 30, 1, 1]
 
 
+ROOT = Path(__file__).resolve().parents[1]
+DESIGN = ROOT / "DESIGN.md"
+CHANGELOG = ROOT / "CHANGELOG.md"
+NO_DASH = ("\u2013", "\u2014")
+END = "; earlier versions are in CHANGELOG.md)"
+CLAUSE = "v1.1062, spec, code and tests: every whole-number option of the CLI and `--window`'s N read ASCII digits alone and refuse any other word, or one below the option's least value, with the usage line and one line naming the option and the word, where 16 options read every word Python's `int` reads and refused in three forms (row NUM1)"
+LINE = "- v1.1062 (2026-12-20): spec, code and tests (10, row NUM1). Every whole-number option of the CLI and `--window`'s N read ASCII digits alone, refusing any other word, and one below the option's least value, with the usage line and `error: argument --X: must be an integer >= K, got '<word>'`, exit 2, as the arguments are parsed, where to v1.1061 16 options read every word Python's `int` reads and refused in three forms. A word of ASCII digits at or above K reads as at v1.1061."
+
+
+def test_the_changelog_ends_with_v1_1062_and_the_status_line_leads_with_it():
+    changelog = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")
+    assert changelog[-1] == LINE
+    assert changelog[-2].startswith("- v1.1061 (2026-12-20): ")
+    assert sum(x.startswith("- v1.1062 ") for x in changelog) == 1
+    assert LINE.isascii() and not any(d in LINE for d in NO_DASH) and len(LINE.encode("utf-8")) <= 600
+    assert " bytes" not in LINE  # a CHANGELOG line holds no byte count (15 v1.361)
+    status = DESIGN.read_text(encoding="utf-8").split("\n")[2]
+    assert status.startswith("Status: v1.1062, 2026-12-20 (" + CLAUSE + "; v1.1061, spec, code and tests: ")
+    assert status.endswith(" (row JSON4)" + END)
+    assert "; v1.1057, " not in status and "(row CI43)" not in status
+    assert status.count("; v1.") == 4 and status.isascii() and len(status.encode("utf-8")) <= 6000
+
+
 def test_design_10_and_the_changelog_state_the_grammar():
-    from pathlib import Path
-    root = Path(__file__).resolve().parents[1]
+    root = ROOT
     design = (root / "DESIGN.md").read_text(encoding="utf-8")
     assert "- v1.1062 whole numbers (row NUM1, SCOUT iter 1030 probe;" in design
     for phrase in ("one or more ASCII digits, `0` to `9`, and nothing else, leading zeros allowed",
