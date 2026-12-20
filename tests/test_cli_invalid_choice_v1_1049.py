@@ -1,0 +1,187 @@
+"""DESIGN 10 v1.1049 (row ARGS5, SCOUT iter 1020 probe): every parser of the CLI writes its invalid-choice line
+itself, `error: argument NAME: invalid choice: WORD (choose from 'A', 'B', ...)`, the word and each choice as `repr`
+writes them, the form argparse 3.10 to 3.13 give. To v1.1048 the line was argparse's, and 3.14's argparse writes the
+choices without quotes, so `model-routing cal` and `prices --check --flavor bogus` gave one line on 3.10.20 to 3.13.0
+and another on 3.14.4, while a word after a dropped `--` got `_invalid_command`'s quoted line on all five. The
+expected lines are written out, never built by the code's own function. Committed ahead of the code (v1.1049 red
+commit).
+"""
+
+import argparse
+
+import pytest
+
+from model_routing import cli
+from test_cli_unknown_words_v1_1036 import CHANGELOG, DESIGN, NO_DASH, TOP_USAGE, refused, usage
+
+END = "; earlier versions are in CHANGELOG.md)"
+NAMES = ("'select', 'calibrate', 'report', 'demo', 'evaluate', 'delegate', 'plan', 'promote', 'pairs', 'drift', "
+         "'consensus-labels', 'select-pair', 'select-workflow', 'prices'")
+
+
+def invalid(word):
+    return f"error: argument command: invalid choice: {word} (choose from {NAMES})"
+
+
+# --- a word read as the command name ---------------------------------------------------------------------------------
+
+def test_cal_gets_the_line_written_out(tmp_path, monkeypatch):
+    first, last = refused(["cal"], tmp_path, monkeypatch)
+    assert first.startswith(TOP_USAGE)
+    assert last == ("error: argument command: invalid choice: 'cal' (choose from 'select', 'calibrate', 'report', "
+                    "'demo', 'evaluate', 'delegate', 'plan', 'promote', 'pairs', 'drift', 'consensus-labels', "
+                    "'select-pair', 'select-workflow', 'prices')")
+
+
+@pytest.mark.parametrize("args,word", [
+    (["Calibrate"], "'Calibrate'"),
+    (["-"], "'-'"),
+    ([""], "''"),
+    (["it's"], '"it\'s"'),
+    (["-", "--", "prices"], "'-'"),
+    (["-1", "calibrate"], "'-1'"),
+], ids=["case", "dash", "empty", "quote", "dash-dashdash-prices", "minus-one"])
+def test_a_word_read_as_the_command_name_gets_the_quoted_line(args, word, tmp_path, monkeypatch):
+    first, last = refused(args, tmp_path, monkeypatch)
+    assert first.startswith(TOP_USAGE)
+    assert last == invalid(word)
+
+
+def test_the_word_after_a_dropped_dash_dash_gets_the_same_line_as_without_it(tmp_path, monkeypatch):
+    # v1.1043's line and argparse's are one line from v1.1049
+    assert refused(["--", "cal"], tmp_path, monkeypatch) == refused(["cal"], tmp_path, monkeypatch)
+
+
+# --- a `--flavor` value -----------------------------------------------------------------------------------------------
+
+def test_a_flavor_that_is_none_gets_the_line_written_out(tmp_path, monkeypatch):
+    first, last = refused(["prices", "--check", "--flavor", "bogus"], tmp_path, monkeypatch)
+    assert first.startswith(usage("prices")) and not first.startswith(TOP_USAGE)
+    assert last == "error: argument --flavor: invalid choice: 'bogus' (choose from 'cost_effective', 'cost_blind')"
+
+
+# --- every argument with choices -------------------------------------------------------------------------------------
+
+def parsers():
+    """(path, parser) of every parser ``_build_parser()`` makes, the top one first."""
+    found = [("model-routing", cli._build_parser())]
+    for path, parser in found:
+        for action in parser._actions:
+            if isinstance(action, argparse._SubParsersAction):
+                found += [(path + " " + name, p) for name, p in action.choices.items()]
+    return found
+
+
+def with_choices():
+    return [(path, parser, a) for path, parser in parsers() for a in parser._actions if a.choices is not None]
+
+
+def test_the_arguments_with_choices_are_the_command_and_prices_flavor():
+    assert [(path, a.dest) for path, _, a in with_choices()] == [("model-routing", "command"),
+                                                                 ("model-routing prices", "flavor")]
+    assert all(isinstance(p, cli._Parser) for _, p in parsers())
+
+
+@pytest.mark.parametrize("at", range(2), ids=["command", "prices-flavor"])
+def test_a_word_that_is_no_choice_gets_the_line_with_each_choice_quoted(at):
+    path, parser, action = with_choices()[at]
+    with pytest.raises(argparse.ArgumentError) as caught:
+        parser._check_value(action, "no such, choice")
+    quoted = ", ".join("'" + c + "'" for c in action.choices)
+    name = {"command": "command", "flavor": "--flavor"}[action.dest]
+    assert str(caught.value) == f"argument {name}: invalid choice: 'no such, choice' (choose from {quoted})"
+    for choice in action.choices:
+        assert parser._check_value(action, choice) is None
+
+
+# --- the spec --------------------------------------------------------------------------------------------------------
+
+MAIN = ("- v1.1049 an invalid-choice line (row ARGS5, SCOUT iter 1020 probe; 10 v1.1043): to v1.1048 a word "
+        "that is no choice of an argument, a word read as the command name or a `--flavor` value of `prices`, "
+        "got argparse's own line, whose form turned on the Python release: 3.10.20, 3.11.15, 3.12.7 and "
+        "3.13.0 name the word and each choice as `repr` writes them and 3.14.4 the choices as `str` does, so "
+        "`model-routing cal` exited 2 with `error: argument command: invalid choice: 'cal' (choose from "
+        "'select', 'calibrate', ...)` on the first four and `(choose from select, calibrate, ...)` on 3.14.4, "
+        "and `prices --check --flavor bogus` with `(choose from 'cost_effective', 'cost_blind')` and `(choose "
+        "from cost_effective, cost_blind)`, while from v1.1043 a word after a dropped `--` got "
+        "`_invalid_command`'s quoted line on all five, so on 3.14 two lines of one refusal differed. From "
+        "v1.1049 every parser of the CLI writes the line itself: `error: argument NAME: invalid choice: WORD "
+        "(choose from 'A', 'B', ...)`, NAME as argparse names the argument (`command`, `--flavor`), WORD and "
+        "each choice as `repr` writes them and the choices in the order the argument lists them, the form "
+        "3.10 to 3.13 give, on each Python version CI runs, 3.10 to 3.14. So `cal`, `Calibrate`, `-`, an "
+        "empty word, `- -- prices` and `-1 calibrate` give the top usage line and the line of `'cal'`, "
+        "`'Calibrate'`, `'-'`, `''`, `'-'` and `'-1'` with the 14 names quoted, `it's` the line of `\"it's\"`, "
+        "and `prices --check --flavor bogus` prices' usage line and `error: argument --flavor: invalid "
+        "choice: 'bogus' (choose from 'cost_effective', 'cost_blind')`. Which words are refused is "
+        "argparse's, as to v1.1048; only the line's words change. Exit 2, nothing on stdout and no file read "
+        "or written, as before. v1.1043's `Unchanged` clause, which left `model-routing cal` to argparse's "
+        "line, holds to v1.1048.")
+WHY = ("  - v1.1049 why: v1.1043's reason, one outcome for a command line on every interpreter, holds for its "
+       "error line too: a wrapper or a log search that matches one form misses the line on a host whose "
+       "Python writes the other, and from v1.1043 it missed one of two lines of the same refusal on 3.14. Of "
+       "the two forms the quoted one is the one four of the five versions write and `_invalid_command` "
+       "writes, and the one that shows an empty word and a choice with a space or a comma as given. The "
+       "parser keeps argparse's own check of whether a word is a choice and replaces only its message, so no "
+       "line that ran is refused and no refused line runs. Unchanged: every line whose words are choices; "
+       "every other error line; `-h` and `--help`; the exit codes; every README transcript and evidence file; "
+       "`model_routing.__all__`.")
+CODE = ("  - v1.1049 code and tests: `_Parser._check_value` (model_routing/cli.py) calls argparse's and, when "
+        "it raises `ArgumentError`, raises one for the same argument with `_invalid_choice(value, "
+        "action.choices)`, the text after `argument NAME: `; argparse calls `_check_value` on the parser that "
+        "reads the word, a `_Parser` for the top parser and every command's, on every Python version CI runs, "
+        "and `_invalid_command`'s line is `argument command: ` and `_invalid_choice`'s. Tests "
+        "(tests/test_cli_invalid_choice_v1_1049.py): `cal`, `Calibrate`, `-`, an empty word, `it's`, `- -- "
+        "prices` and `-1 calibrate` give the top usage line and the invalid-choice line written out, and "
+        "`prices --check --flavor bogus` prices' usage line and its line, each with stdout empty and the "
+        "folder left empty; for every argument with choices of every parser `_build_parser()` makes, a word "
+        "that is none of them gets the line of its name with each choice quoted, and each choice passes. On "
+        "v1.1048's code 11 of the file's 17 tests fail on 3.14.4 (each line of a word that is no choice, the "
+        "`--` comparison and both arguments' lines, since its argparse writes the choices without quotes) and "
+        "none on 3.10.20, 3.11.15, 3.12.7 and 3.13.0, whose argparse already gives each line they pin.")
+AMENDED = ("Unchanged: every command line whose first word is not `--`, `model-routing cal` among them "
+           "(argparse's line, which 3.14 wrote without quotes to v1.1048; from v1.1049, row ARGS5, the CLI "
+           "writes it in the 3.10 to 3.13 form); ")
+CLAUSE = ("v1.1049, spec, code and tests: every invalid-choice line of the CLI names its word and each choice "
+          "as `repr` writes them, so `model-routing cal` and `prices --check --flavor bogus` give one line on "
+          "each Python version CI runs, where 3.14.4 wrote the choices without quotes (row ARGS5)")
+LINE = ("- v1.1049 (2026-12-19): spec, code and tests (10, row ARGS5, SCOUT iter 1020 probe). Every parser of "
+        "the CLI writes its invalid-choice line itself, the word and each choice as `repr` writes them, so "
+        "`model-routing cal` and `prices --check --flavor bogus` give on 3.14 the line 3.10 to 3.13 give, "
+        "where to v1.1048 its argparse wrote the choices without quotes; which words are refused is "
+        "unchanged. No README transcript changes.")
+
+
+def section_10():
+    text = DESIGN.read_text(encoding="utf-8")
+    return text, text[text.index("## 10. "):text.index("## 11. ")].split("\n")
+
+
+@pytest.mark.parametrize("name", ["MAIN", "WHY", "CODE"])
+def test_the_v1_1049_items_end_section_10_in_order(name):
+    text, lines = section_10()
+    body = [x for x in lines if x.strip()]
+    assert body[-3:] == [MAIN, WHY, CODE]
+    assert body[-4].startswith("  - v1.1044 code and tests: ")
+    x = {"MAIN": MAIN, "WHY": WHY, "CODE": CODE}[name]
+    assert text.count(x) == 1
+    assert x.isascii() and not any(d in x for d in NO_DASH) and len(x.encode("utf-8")) <= 6000
+
+
+def test_v1_1043_s_unchanged_clause_says_where_its_cal_line_stops():
+    text = DESIGN.read_text(encoding="utf-8")
+    assert text.count(AMENDED) == 1
+    assert "(argparse's line, which 3.14 writes without quotes); " not in text
+
+
+def test_the_changelog_ends_with_v1_1049_and_the_status_line_leads_with_it():
+    changelog = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")
+    assert changelog[-1] == LINE
+    assert changelog[-2].startswith("- v1.1048 (2026-12-19): ")
+    assert sum(x.startswith("- v1.1049 ") for x in changelog) == 1
+    assert LINE.isascii() and not any(d in LINE for d in NO_DASH) and len(LINE.encode("utf-8")) <= 600
+    assert " bytes" not in LINE  # a CHANGELOG line holds no byte count (15 v1.361)
+    status = DESIGN.read_text(encoding="utf-8").split("\n")[2]
+    assert status.startswith("Status: v1.1049, 2026-12-19 (" + CLAUSE + "; v1.1048, docs and tests: ")
+    assert status.endswith(" (row ARGS4b)" + END)
+    assert "; v1.1044, " not in status and "(row ARGS4a)" not in status
+    assert status.count("; v1.") == 4 and status.isascii() and len(status.encode("utf-8")) <= 6000

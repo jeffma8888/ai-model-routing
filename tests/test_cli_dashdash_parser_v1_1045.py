@@ -151,30 +151,35 @@ def section_10():
     return text, text[text.index("## 10. "):text.index("## 11. ")].split("\n")
 
 
-def test_the_v1_1044_code_and_tests_item_ends_with_the_v1_1045_sentences_and_ends_section_10():
+def test_the_v1_1044_code_and_tests_item_ends_with_the_v1_1045_sentences_before_v1_1049_s_items():
+    # named test_the_v1_1044_code_and_tests_item_ends_with_the_v1_1045_sentences_and_ends_section_10 until v1.1049
+    # (row ARGS5), whose three items follow it and end section 10
     text, lines = section_10()
     body = [x for x in lines if x.strip()]
-    assert body[-1] == V1_1044_CODE and V1_1044_CODE.endswith(ADDED)
-    assert body[-1].startswith("  - v1.1044 code and tests: ") and body[-2].startswith("  - v1.1044 why: ")
+    assert body[-4] == V1_1044_CODE and V1_1044_CODE.endswith(ADDED)
+    assert body[-4].startswith("  - v1.1044 code and tests: ") and body[-5].startswith("  - v1.1044 why: ")
+    assert body[-3].startswith("- v1.1049 an invalid-choice line (row ARGS5")  # from v1.1049 (row ARGS5)
     assert text.count(ADDED) == 1
     assert ADDED.isascii() and not any(d in ADDED for d in NO_DASH)
     assert len(V1_1044_CODE.encode("utf-8")) <= 6000
 
 
-def test_the_changelog_holds_v1_1045_and_its_clause_comes_second_in_the_status_line():
+def test_the_changelog_holds_v1_1045_and_its_clause_ends_the_status_line():
     # named test_the_changelog_ends_with_v1_1045_and_the_status_line_leads_with_it until v1.1046 (row OPP3a),
-    # whose line follows it and whose clause leads
+    # whose line follows it and whose clause leads, and
+    # test_the_changelog_holds_v1_1045_and_its_clause_comes_second_in_the_status_line until v1.1049 (row ARGS5),
+    # whose clause made v1.1045's the line's last
     changelog = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")
-    assert changelog[-4] == LINE
-    assert changelog[-5].startswith("- v1.1044 (2026-12-19): ")
-    assert changelog[-3].startswith("- v1.1046 (2026-12-19): ")  # from v1.1046 (row OPP3a)
+    assert changelog[-5] == LINE
+    assert changelog[-6].startswith("- v1.1044 (2026-12-19): ")
+    assert changelog[-4].startswith("- v1.1046 (2026-12-19): ")  # from v1.1046 (row OPP3a)
     assert sum(x.startswith("- v1.1045 ") for x in changelog) == 1
     assert LINE.isascii() and not any(d in LINE for d in NO_DASH) and len(LINE.encode("utf-8")) <= 600
     assert " bytes" not in LINE  # a CHANGELOG line holds no byte count (15 v1.361)
     status = DESIGN.read_text(encoding="utf-8").split("\n")[2]
-    assert status.startswith("Status: v1.1048, 2026-12-19 (v1.1048, ")  # the newest version leads (each version moves this pin)
-    assert status.count("(row OPP3a); " + CLAUSE + "; v1.1044, spec, code and tests: ") == 1  # from v1.1046 (row OPP3a)
-    assert status.endswith(" (row ARGS4a)" + END)  # from v1.1048 (row CAL5a)
+    assert status.startswith("Status: v1.1049, 2026-12-19 (v1.1049, ")  # the newest version leads (each version moves this pin)
+    assert status.count("(row OPP3a); " + CLAUSE + "; earlier versions are in CHANGELOG.md)") == 1  # from v1.1049 (row ARGS5), the line's last
+    assert status.endswith(" (row ARGS4b)" + END)  # from v1.1049 (row ARGS5)
     assert "; v1.1040, " not in status and "(row STATS1d)" not in status
     assert "; v1.1041, " not in status and "(row DOC117)" not in status  # from v1.1046 (row OPP3a)
     assert status.count("; v1.") == 4 and status.isascii() and len(status.encode("utf-8")) <= 6000
