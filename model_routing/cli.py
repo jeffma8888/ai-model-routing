@@ -5,6 +5,7 @@ from __future__ import annotations
 import argparse
 import difflib
 import hashlib
+import inspect
 import io
 import json
 import os
@@ -71,10 +72,18 @@ class _StoreOnce(argparse._StoreAction):
         super().__call__(parser, namespace, values, option_string)
 
 
+# DESIGN 10 v1.1050 (row ARGS6): whether the argparse in use takes a color keyword (3.14 on), read once at import
+_ARGPARSE_COLOR = "color" in inspect.signature(argparse.ArgumentParser.__init__).parameters
+
+
 class _Parser(argparse.ArgumentParser):
     def __init__(self, *args, **kwargs):
         # DESIGN 10 v1.1028 (row ARGS2): a long option is taken only by its full name, whatever the caller passes
         kwargs["allow_abbrev"] = False
+        if _ARGPARSE_COLOR:
+            # DESIGN 10 v1.1050 (row ARGS6): usage and help text is plain, whatever the caller or add_parser passes,
+            # so FORCE_COLOR and PYTHON_COLORS change no byte on 3.14, whose argparse colors it by default
+            kwargs["color"] = False
         super().__init__(*args, **kwargs)
         # DESIGN 10 v1.1020 (row ARGS1): every option stored by the default action is given at most once
         self.register("action", None, _StoreOnce)
