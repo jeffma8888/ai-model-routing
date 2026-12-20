@@ -48,8 +48,10 @@ def test_on_3_14_a_parser_built_with_suggest_on_error_writes_the_quoted_line_wit
         with pytest.raises(argparse.ArgumentError) as caught:
             parser._check_value(action, "calibrat")
         built[kind.__name__] = str(caught.value)
-    assert built["ArgumentParser"] == ("argument command: invalid choice: 'calibrat', maybe you meant 'calibrate'? "
-                                       "(choose from select, calibrate)")
+    # Stock argparse joins the choices by `str` on 3.14.0 to 3.14.4 and by `repr` from 3.14.5 (its `_check_value`),
+    # and the 3.14 CI runs may be either release, so its line is checked in both forms; the CLI's is exact (row CI42).
+    head = "argument command: invalid choice: 'calibrat', maybe you meant 'calibrate'? (choose from "
+    assert built["ArgumentParser"] in (head + "select, calibrate)", head + "'select', 'calibrate')")
     assert built["_Parser"] == "argument command: invalid choice: 'calibrat' (choose from 'select', 'calibrate')"
 
 
