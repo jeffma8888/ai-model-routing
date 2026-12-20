@@ -241,7 +241,8 @@ def tasks_functions():
 def test_json_value_parses_with_the_hook_and_names_a_name_given_twice():
     _tree, found = tasks_functions()
     body = ast.unparse(found["_json_value"])
-    for part in ("text = _json_text(path)", "return json.loads(text, object_pairs_hook=_one_name_each)",
+    # from v1.1060 (row JSON5) the parse is `value = ...`, its depth check after the try
+    for part in ("text = _json_text(path)", "value = json.loads(text, object_pairs_hook=_one_name_each)",
                  "except json.JSONDecodeError as exc:", "except _NameTwice:", "_name_twice(text)",
                  "raise json.JSONDecodeError(f'{path}: duplicate name {name!r} in one object', text, pos) from None"):
         assert body.count(part) == 1, part
@@ -353,13 +354,13 @@ def test_the_changelog_holds_v1_979_and_its_clause_has_left_the_status_line():
     # test_the_changelog_holds_v1_979_and_its_clause_ends_the_status_line until v1.984 (row TASK1), whose clause
     # pushed v1.979's off
     changelog = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")
-    assert changelog[-81] == LINE
-    assert changelog[-82].startswith("- v1.978 (2026-12-15): ")
+    assert changelog[-82] == LINE
+    assert changelog[-83].startswith("- v1.978 (2026-12-15): ")
     assert sum(x.startswith("- v1.979 ") for x in changelog) == 1
     assert LINE.isascii() and not any(d in LINE for d in NO_DASH) and len(LINE.encode("utf-8")) <= 600
     status = DESIGN.read_text(encoding="utf-8").split("\n")[2]
-    assert status.startswith("Status: v1.1059, 2026-12-20 (v1.1059, ")  # the newest version leads (each version moves this pin)
+    assert status.startswith("Status: v1.1060, 2026-12-20 (v1.1060, ")  # the newest version leads (each version moves this pin)
     assert "; v1.979, " not in status and "(row JSON1)" not in status and CLAUSE not in status  # from v1.984
     assert "; v1.974, " not in status and "(row LOG6l)" not in status  # v1.979's clause pushed v1.974's off
-    assert status.endswith(" (row SAME2); earlier versions are in CHANGELOG.md)")
+    assert status.endswith(" (row JSON3); earlier versions are in CHANGELOG.md)")
     assert status.count("; v1.") == 4 and status.isascii()

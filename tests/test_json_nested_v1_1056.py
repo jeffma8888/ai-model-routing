@@ -167,7 +167,8 @@ def test_the_line_reader_parses_each_line_by_line_value():
              and ast.unparse(n.func) in ("json.loads", "_line_value")]
     assert calls == ["_line_value(line)"]
     [handle] = [n for n in funcs["_line_value"].body if isinstance(n, ast.Try)]
-    assert [ast.unparse(x) for x in handle.body] == ["return json.loads(line)"]
+    assert [ast.unparse(x) for x in handle.body] == ["value = json.loads(line)"]  # from v1.1060 (row JSON5), its
+    # depth check after the try
     assert [ast.unparse(h.type) for h in handle.handlers] == ["RecursionError"]
     assert [ast.unparse(x) for x in handle.handlers[0].body] == ["raise ValueError('nested too deep') from None"]
 
@@ -178,10 +179,12 @@ HEAD48 = "- v1.1056 a text nested deeper than the decoder reads (row JSON3, SCOU
 ITEMS48 = [
     '  - Read: from v1.1056 `_json_value` reads a `RecursionError` of its `json.loads` as a text that is no JSON and raises `<path>: not JSON: nested too deep`, `<path>` as the caller gave it, from None, so each of the seven refuses such a file naming it, a nested array or a nested object alike, on every Python version CI runs.',
     "  - Type: the error is a `ValueError`, not v1.977's `json.JSONDecodeError`, since the decoder's `RecursionError` gives no place in the text: the message states no line, column or char, and the decoder's own words, which differ by version, are not kept. A caller that catches `ValueError` catches it; one that catches `json.JSONDecodeError` alone, as research/per_item_delegation.py does around `Registry.load`, does not, as it did not catch the `RecursionError` to v1.1055.",
-    "  - Why no stated depth: the readers turn the decoder's own refusal into theirs rather than check a depth of their own before the parse, so every text a version's decoder reads still reads on that version and no reader makes a second pass over its text; a stated depth would refuse texts some versions read today, or would have to sit under the lowest depth any version's decoder reads, which also falls as the caller's own stack grows. That depth differs by Python version, by the build and by the stack in use at the call: a tasks file whose `tasks` list holds one array 5,000 deep is refused as nested too deep on 3.10 and 3.11 and read on 3.12, 3.13 and 3.14, whose next check refuses it (`each task must be an object`), and from 3.14 the decoder's check is the room left on the thread's stack, not a count, so an array 100,000 deep, refused on the 3.14.4 v1.1056 was written on, is read on the 3.14.10 CI's 3.14 job ran at 2918c00b. So no test pins that depth, and each test nests 1,000,000 deep, which a test first checks the running decoder refuses, an array and an object (restated at v1.1057, row CI43, where it said each test nests 100,000 deep, which every version CI runs refuses).",
+    "  - Why no stated depth: the readers turn the decoder's own refusal into theirs rather than check a depth of their own before the parse, so every text a version's decoder reads still reads on that version and no reader makes a second pass over its text; a stated depth would refuse texts some versions read today, or would have to sit under the lowest depth any version's decoder reads, which also falls as the caller's own stack grows. That depth differs by Python version, by the build and by the stack in use at the call: a tasks file whose `tasks` list holds one array 5,000 deep is refused as nested too deep on 3.10 and 3.11 and read on 3.12, 3.13 and 3.14, whose next check refuses it (`each task must be an object`), and from 3.14 the decoder's check is the room left on the thread's stack, not a count, so an array 100,000 deep, refused on the 3.14.4 v1.1056 was written on, is read on the 3.14.10 CI's 3.14 job ran at 2918c00b. So no test pins that depth, and each test nests 1,000,000 deep, which a test first checks the running decoder refuses, an array and an object (restated at v1.1057, row CI43, where it said each test nests 100,000 deep, which every version CI runs refuses)."
+    ' From v1.1060 a reader checks a depth of its own after the parse, 1,000, since from 3.14 the decoder reads deeper than a later step of a reader does, by v1.1060 below (restated at v1.1060, row JSON5).',  # from v1.1060 (row JSON5)
     '  - Order: the decoder meets the depth as it reads, so a text that is no JSON, or holds a name twice in an object the decoder closes, before the place where it gives up is refused as v1.977 or v1.979 says, and one nested too deep before either is refused as nested too deep: with N an array nested 1,000,000 deep, `[{"a": 1, "a": 2}, N]` is refused as `duplicate name \'a\' in one object` and `[1 2, N]` as `not JSON: Expecting \',\' delimiter`, while `[N, {"a": 1, "a": 2}]` and `[N, 1 2]` are refused as nested too deep, on a version whose decoder refuses N, as every version CI runs refuses an array 1,000,000 deep (restated at v1.1057, row CI43, where N was 100,000 deep, which CI\'s 3.14.10 reads).',
     "  - Messages: a command that reads one of these files prints `error: <path>: not JSON: nested too deep` on one `error:` line on stderr, exit 2, nothing on stdout, as it prints v1.977's refusals: `select faithfulness_judge --tasks FILE` on the file above prints `error: FILE: not JSON: nested too deep` on a version whose decoder refuses that file, as 3.10.20 and 3.14.4 do, and `select`'s `--registry` and `--policy` on it print that line too (restated at v1.1057, row CI43, where it named no version, though CI's 3.14.10 reads the file and refuses it by the reader's next check).",
-    '  - Unchanged: a text the decoder reads reads as at v1.1055, and every other refusal keeps its words, so every README transcript and evidence file keeps its bytes; a missing file raises the `FileNotFoundError` it raised; `model_routing.__all__` keeps its 93 names.',
+    '  - Unchanged: a text the decoder reads reads as at v1.1055, and every other refusal keeps its words, so every README transcript and evidence file keeps its bytes; a missing file raises the `FileNotFoundError` it raised; `model_routing.__all__` keeps its 93 names.'
+    ' From v1.1060 a text the decoder reads whose value nests deeper than 1,000 is refused as nested too deep, by v1.1060 below (restated at v1.1060, row JSON5).',  # from v1.1060 (row JSON5)
     "  - Stated limits: a model's output that 7's `json_validator` parses is no file and is read as at v1.1055, so one nested too deep still lets a `RecursionError` out of the validator (row JSON4); a provider's response body nested too deep is already a `ProviderError`, `unparseable response`, since 6 reads it under `except Exception`."
     " From v1.1058 the validator returns False on such an output, as on any text that is no JSON, by 7 v1.1058 (restated at v1.1058, row JSON4).",  # from v1.1058 (row JSON4)
     "  - Restated in place: 4.8 v1.977's Not in this version gains a last sentence saying what v1.1056 changes, marked restated at v1.1056, row JSON3. Its other words keep their bytes.",
@@ -192,7 +195,8 @@ HEAD82 = "- v1.1056 a line nested deeper than the decoder reads (row JSON3; 8.2 
 ITEMS82 = [
     "  - Read: from v1.1056 that reader reads a `RecursionError` of its `json.loads` of a line as a line that is no JSON whose error is `nested too deep`, so it refuses such a line as `<path>:<n>: invalid JSON: nested too deep`, and, by v1.952's and v1.954's rules, leaves it out, as any line that is no JSON, when it is a last line with no line end or a line that ends with the mark, its message ending `: nested too deep`.",
     "  - Messages: on a version whose decoder refuses that line, as 3.10.20 and 3.14.4 do, `report --log FILE` on the log above prints `error: FILE:457: invalid JSON: nested too deep` on one line, exit 2, nothing on stdout; with no line end after that line, `report` leaves it out, prints `warning: FILE:457: left out a last line with no line end that is no JSON, read as a write in progress: nested too deep` on stderr and on stdout the report it prints for the demo log, exit 0, as for any cut last line (restated at v1.1057, row CI43, review iter-1032 should-fix 1, where it named no version, though CI's 3.14.10 reads the line, which the reader's next check then refuses as `FILE:457: expected a JSON object, got list`, exit 2, with a line end after it or not).",
-    "  - Unchanged: a line the decoder reads reads as at v1.1055, and every other line keeps its message, so every README transcript and evidence file keeps its bytes; `calibrate --outcomes`' cut-line check (10 v1.1017) already read such a last line as no JSON; `model_routing.__all__` keeps its 93 names.",
+    "  - Unchanged: a line the decoder reads reads as at v1.1055, and every other line keeps its message, so every README transcript and evidence file keeps its bytes; `calibrate --outcomes`' cut-line check (10 v1.1017) already read such a last line as no JSON; `model_routing.__all__` keeps its 93 names."
+    ' From v1.1060 a line the decoder reads whose value nests deeper than 1,000 is refused as nested too deep, and the cut-line check reads it so too, by v1.1060 below (restated at v1.1060, row JSON5).',  # from v1.1060 (row JSON5)
     '  - Code: `_numbered_lines` (model_routing/monitor.py) parses each line by a new `_line_value(line)`, `json.loads(line)` with a `RecursionError` raised as `ValueError("nested too deep")` from None, in place of its `json.loads`; no other function changes.',
     '  - Tests (tests/test_json_nested_v1_1056.py): `load_records`, `load_logs`, `load_audits` and `load_outcomes` on an array and an object nested 1,000,000 deep as line 1 and after whole lines (restated at v1.1057, row CI43, where they nested 100,000 deep); `load_logs` leaving out such a last line with no line end, and such a line before the mark, each with its warning; `report --log` on the two logs above; the code by its syntax tree; and the 8.2 bullet.',
 ]
@@ -215,7 +219,8 @@ def section(start, stop):
 def test_the_section_ends_with_v1_1056(start, stop, head, items, before):
     lines = section(start, stop).split("\n")
     [at] = [i for i, x in enumerate(lines) if x == head]
-    assert lines[at + 1:] == items + [""]
+    assert lines[at + 1:at + 1 + len(items)] == items
+    assert lines[at + 1 + len(items)].startswith("- v1.1060 ")  # from v1.1060 (row JSON5), whose bullet follows
     assert lines[at - 1].startswith(before)
     for x in [head] + items:
         assert x.isascii() and not any(d in x for d in NO_DASH) and len(x.encode("utf-8")) <= 6000 and "``" not in x
@@ -227,20 +232,23 @@ def test_v1_977s_not_in_this_version_gains_the_restated_sentence():
     assert section("\n### 4.8 ", "\n## 5. Routing").count(R977_OLD + R977_ADD) == 1
 
 
-def test_the_changelog_holds_v1_1056_and_its_clause_comes_second_in_the_status_line():
+def test_the_changelog_holds_v1_1056_and_its_clause_ends_the_status_line():
     # named test_the_changelog_ends_with_v1_1056_and_the_status_line_leads_with_it until v1.1057 (row CI43),
-    # whose line follows it and whose clause leads
+    # whose line follows it and whose clause leads, and
+    # test_the_changelog_holds_v1_1056_and_its_clause_comes_second_in_the_status_line until v1.1060 (row JSON5),
+    # whose clause made v1.1056's the line's last
     changelog = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")
-    assert changelog[-4] == LINE
-    assert changelog[-5].startswith("- v1.1055 (2026-12-20): ")
-    assert changelog[-3].startswith("- v1.1057 (2026-12-20): ")  # from v1.1057 (row CI43)
+    assert changelog[-5] == LINE
+    assert changelog[-6].startswith("- v1.1055 (2026-12-20): ")
+    assert changelog[-4].startswith("- v1.1057 (2026-12-20): ")  # from v1.1057 (row CI43)
     assert sum(x.startswith("- v1.1056 ") for x in changelog) == 1
     assert LINE.isascii() and not any(d in LINE for d in NO_DASH) and len(LINE.encode("utf-8")) <= 600
     assert " bytes" not in LINE  # a CHANGELOG line holds no byte count (15 v1.361)
     status = DESIGN.read_text(encoding="utf-8").split("\n")[2]
-    assert status.startswith("Status: v1.1059, 2026-12-20 (v1.1059, ")  # the newest version leads (each version moves this pin)
-    assert status.count("(row CI43); " + CLAUSE + "; v1.1055, spec, code and tests: ") == 1  # from v1.1057 (row CI43)
-    assert status.endswith(" (row SAME2)" + END)  # from v1.1059 (row JSON4a)
+    assert status.startswith("Status: v1.1060, 2026-12-20 (v1.1060, ")  # the newest version leads (each version moves this pin)
+    assert status.count("(row CI43); " + CLAUSE + "; earlier versions are in CHANGELOG.md)") == 1  # from v1.1060 (row JSON5), the line's last
+    assert "; v1.1055, " not in status and "(row SAME2)" not in status  # from v1.1060 (row JSON5)
+    assert status.endswith(" (row JSON3)" + END)  # from v1.1060 (row JSON5)
     assert "; v1.1051, " not in status and "(row ARGS6a)" not in status
     assert "; v1.1052, " not in status and "(row ARGS5a)" not in status  # from v1.1057 (row CI43)
     assert status.count("; v1.") == 4 and status.isascii() and len(status.encode("utf-8")) <= 6000
