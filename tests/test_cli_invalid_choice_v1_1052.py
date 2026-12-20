@@ -48,9 +48,9 @@ def test_on_3_14_a_parser_built_with_suggest_on_error_writes_the_quoted_line_wit
         with pytest.raises(argparse.ArgumentError) as caught:
             parser._check_value(action, "calibrat")
         built[kind.__name__] = str(caught.value)
-    # Stock argparse joins the choices by `str` on 3.14.0 to 3.14.4, the side a local 3.14.4 run takes, and by `repr`
-    # from 3.14.5 (its `_check_value`), the side CI's 3.14 job takes, since it runs 3.14's newest patch, so its line
-    # is checked in both forms; the CLI's is exact (row CI42; v1.1053, row ARGS5b, says which 3.14 each side is).
+    # Stock argparse joins the choices by `str` on 3.14.0 to 3.14.4, as a local 3.14.4 run does, and by `repr` from
+    # 3.14.5 (its `_check_value`), as CI's 3.14 job does (it ran 3.14.10 at ef009f7f), so its line is checked in both
+    # forms; the CLI's is exact (row CI42; v1.1053, row ARGS5b, says which 3.14 each side is).
     head = "argument command: invalid choice: 'calibrat', maybe you meant 'calibrate'? (choose from "
     assert built["ArgumentParser"] in (head + "select, calibrate)", head + "'select', 'calibrate')")
     assert built["_Parser"] == "argument command: invalid choice: 'calibrat' (choose from 'select', 'calibrate')"
@@ -74,31 +74,32 @@ A44_NEW = ("and a word the top parser reads as an operand, `-1` or `-` alone, is
            "v1.1049 amended it); so")
 WHY_OLD = ("Of the two forms the quoted one is the one four of the five versions write and `_invalid_command` "
            "writes, and the one that shows an empty word and a choice with a space or a comma as given.")
-# restated at v1.1053 (row ARGS5b, review iter-1025 should-fix 1 and 2)
-WHY_NEW = ("Of the two forms the quoted one is the one 3.10 to 3.13 and 3.14.5 on write (four of the five releases "
-           "probed, all but 3.14.4; restated at v1.1053, row ARGS5b, where it said four of the five versions) and "
-           "`_invalid_command` writes, and its quotes mark where each choice starts and ends, which 3.14.4's list "
-           "leaves to the `, ` between two (restated at v1.1052, row ARGS5a, review iter-1021 should-fix 1, where "
-           "it said the quoted form shows an empty word and a choice with a space or a comma as given, though "
-           "3.14.4's argparse writes the word by `repr` too, so an empty word is `''` in both forms, and no choice "
-           "of the CLI holds a space or a comma).")
-# restated at v1.1053 (row ARGS5b, review iter-1025 should-fix 1 and 2)
+# restated at v1.1053 (row ARGS5b, review iter-1025 should-fix 1 and 2, review iter-1026 must-fix 1)
+WHY_NEW = ("Of the two forms the quoted one is the one the quoted releases write, four of the five versions probed "
+           "(all but 3.14.4) and of the five CI ran at ef009f7f (all but 3.12.16; restated at v1.1053, row ARGS5b, "
+           "where it said four of the five versions), and `_invalid_command` writes, and its quotes mark where each "
+           "choice starts and ends, which 3.14.4's list leaves to the `, ` between two (restated at v1.1052, row "
+           "ARGS5a, review iter-1021 should-fix 1, where it said the quoted form shows an empty word and a choice "
+           "with a space or a comma as given, though 3.14.4's argparse writes the word by `repr` too, so an empty "
+           "word is `''` in both forms, and no choice of the CLI holds a space or a comma).")
+# restated at v1.1053 (row ARGS5b, review iter-1025 should-fix 1 and 2, review iter-1026 must-fix 1)
 CODE_ADD = (" From v1.1052 (row ARGS5a, review iter-1021 nits 1 to 5): the override rests on `_check_value`, a "
             "private method of argparse's, which each version CI runs defines once and calls only from "
-            "`_get_values` (5 calls on 3.10.20 to 3.13.0, 3 on 3.14.4, 3.14.5 and 3.14.10), and of the `main` tests "
-            "that run the CLI as it is only those on 3.14.0 to 3.14.4 show that argparse calls the override, since "
-            "on 3.10 to 3.13 and on 3.14.5 on argparse's own line is the one they pin; from v1.1053 a `main` test "
-            "with `_invalid_choice` swapped for a marker shows it on every version, so a release that renamed the "
-            "method or stopped calling it would fail that test on that release (restated at v1.1053, row ARGS5b, "
-            "review iter-1025 should-fix 1 and 2, where it said only the `main` tests on 3.14.4 show it, since on "
-            "3.10 to 3.13 argparse's own line is the one they pin). 3.14's `suggest_on_error`, off unless a parser "
-            "is built with it and set by no parser of the CLI, makes argparse write `invalid choice: 'calibrat', "
-            "maybe you meant 'calibrate'? (choose from select, calibrate)` on 3.14.0 to 3.14.4 and the same line "
-            "ending `(choose from 'select', 'calibrate')` on 3.14.5 on; the override writes the line above in its "
-            "place, with no suggestion, since it keeps none of argparse's message. `_invalid_choice` takes `value: "
-            "str` and `choices: Iterable[str]`. The walk of tests/test_cli_invalid_choice_v1_1049.py takes each "
-            "argument `with_choices()` finds, NAME its option strings joined by `/` or, for a positional with no "
-            "metavar, its dest, as argparse names it, where it took two by index and a map of their dests; "
+            "`_get_values` (5 calls on 3.10 to 3.13 and 3 on 3.14 at every release tag from v3.10.0 to v3.14.11, a "
+            "comment that names the method not counted), and of the `main` tests that run the CLI as it is only "
+            "those on an unquoted release show that argparse calls the override, since on a quoted release "
+            "argparse's own line is the one they pin; from v1.1053 a `main` test with `_invalid_choice` swapped for "
+            "a marker shows it on every release, so a release that renamed the method or stopped calling it would "
+            "fail that test on that release (restated at v1.1053, row ARGS5b, review iter-1025 should-fix 1 and 2 "
+            "and iter-1026 must-fix 1, where it said only the `main` tests on 3.14.4 show it, since on 3.10 to 3.13 "
+            "argparse's own line is the one they pin). 3.14's `suggest_on_error`, off unless a parser is built with "
+            "it and set by no parser of the CLI, makes argparse write `invalid choice: 'calibrat', maybe you meant "
+            "'calibrate'? (choose from select, calibrate)` on 3.14.0 to 3.14.4 and the same line ending `(choose "
+            "from 'select', 'calibrate')` on 3.14.5 on; the override writes the line above in its place, with no "
+            "suggestion, since it keeps none of argparse's message. `_invalid_choice` takes `value: str` and "
+            "`choices: Iterable[str]`. The walk of tests/test_cli_invalid_choice_v1_1049.py takes each argument "
+            "`with_choices()` finds, NAME its option strings joined by `/` or, for a positional with no metavar, "
+            "its dest, as argparse names it, where it took two by index and a map of their dests; "
             "tests/test_cli_invalid_choice_v1_1052.py pins through `main` the lines of `prices --check --flavor=`, "
             "`''`, and `prices --check --flavor cost_blind --flavor bogus`, `'bogus'`, the second value's choice "
             "check coming before v1.1020's given-twice check, which `--flavor cost_blind --flavor cost_effective` "

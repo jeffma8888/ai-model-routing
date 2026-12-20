@@ -156,20 +156,21 @@ MAIN = ("- v1.1043 a `--` before the command name (row ARGS4, review iter-1009 n
         "3.14.4 (`--bogus=1 -- calibrate --results r.jsonl --stats s.json` gives `error: unrecognized "
         "arguments: --bogus=1` there).")
 # its Unchanged clause amended at v1.1049 (row ARGS5)
-# restated at v1.1053 (row ARGS5b, review iter-1025 should-fix 1 and 2)
+# restated at v1.1053 (row ARGS5b, review iter-1025 should-fix 1 and 2, review iter-1026 must-fix 1)
 WHY = ("  - v1.1043 why drop it: a job's command line should get one outcome on every interpreter, and of the two "
        "readings dropping the `--` refuses no line that runs today on 3.12.7 or 3.14.4, where taking it as a "
        "command name would make each such line exit 2 there. A `--` that ends the options before the operands is "
        "how a POSIX tool reads it, so the word after it is read as the command name even when it starts with `-`, "
        "the reading 3.12.7 and 3.14.4 give `-- --version` and `-- -h`. `main` does not rest on argparse's own "
        "handling of `--`, which changed between patch releases (3.13.0 refuses what 3.12.7 takes), and writes the "
-       "invalid-choice line itself, in the form 3.10 to 3.13 and 3.14.5 on give a word that is no command name, so "
-       "the line is the same on 3.14.0 to 3.14.4, whose argparse writes the names without quotes (restated at "
-       "v1.1053, row ARGS5b, review iter-1025 should-fix 1 and 2, where it said the form 3.10 to 3.13 give and on "
+       "invalid-choice line itself, in the form argparse gives a word that is no command name on 3.10, 3.11, 3.12.0 "
+       "to 3.12.7, 3.13.0, 3.13.14 on and 3.14.5 on, so the line is the same on 3.12.8 on, 3.13.1 to 3.13.13 and "
+       "3.14.0 to 3.14.4, whose argparse writes the names without quotes (restated at v1.1053, row ARGS5b, review "
+       "iter-1025 should-fix 1 and 2 and iter-1026 must-fix 1, where it said the form 3.10 to 3.13 give and on "
        "3.14). Unchanged: every command line whose first word is not `--`, `model-routing cal` among them "
-       "(argparse's line, which 3.14.0 to 3.14.4 wrote without quotes to v1.1048, where 3.14.5 on quote them; from "
-       "v1.1049, row ARGS5, the CLI writes it in the 3.10 to 3.13 form); `-h` and `--help`; the exit codes; every "
-       "README transcript and evidence file; `model_routing.__all__`.")
+       "(argparse's line, which 3.12.8 on, 3.13.1 to 3.13.13 and 3.14.0 to 3.14.4 wrote without quotes to v1.1048, "
+       "while the other releases quote them; from v1.1049, row ARGS5, the CLI writes it in the 3.10 to 3.13 form); "
+       "`-h` and `--help`; the exit codes; every README transcript and evidence file; `model_routing.__all__`.")
 CODE = ("  - v1.1043 code and tests: `main` (model_routing/cli.py) takes its words from `argv`, or "
         "`sys.argv[1:]` when `argv` is None, as argparse does, and when the first is `--` drops it and, when a "
         "next word is no command name, calls the top parser's `error` with `_invalid_command`'s line before "
