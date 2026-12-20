@@ -57,14 +57,14 @@ def run(capsys, words):
     return code, captured.out, captured.err
 
 
-def refused(capsys, tmp_path, monkeypatch, head, option, word, line_word=None):
+def refused(capsys, tmp_path, monkeypatch, head, option, word, least):
     monkeypatch.chdir(tmp_path)
     for words in (head + [option, word], head + [f"{option}={word}"]):
         code, out, err = run(capsys, words)
         lines = err.splitlines()
         assert (code, out) == (2, ""), (words, err)
         assert lines[0].startswith(f"usage: model-routing {head[0]} "), (words, err)
-        assert lines[-1] == f"error: argument {option}: must be an integer >= {line_word}, got {word!r}", (words, err)
+        assert lines[-1] == f"error: argument {option}: must be an integer >= {least}, got {word!r}", (words, err)
         assert sum(line.startswith("error: ") for line in lines) == 1
     assert list(tmp_path.iterdir()) == []
 
@@ -83,6 +83,25 @@ def test_a_word_below_the_least_value_is_refused_as_the_arguments_are_parsed(cap
     refused(capsys, tmp_path, monkeypatch, head, name, below, least)
     if least:
         refused(capsys, tmp_path, monkeypatch, head, name, "0" * 3 + below, least)
+
+
+# words that start with `-` and are no negative number by 3.10 to 3.13's argparse, which reads such a word given as its
+# own word after the option as an option (`expected one argument`) where 3.14 hands it on, so they are given in the `=`
+# form alone, where every version hands them to the option's parser (DESIGN 10 v1.1062 limits; review iter-1037
+# must-fix 1 and should-fix 1)
+DASH_WORDS = ["-1_0", "-1e3", "-0x10", "-x", "-\u0665"]
+
+
+@pytest.mark.parametrize("word", DASH_WORDS, ids=repr)
+@pytest.mark.parametrize("option", OPTIONS, ids=ids)
+def test_a_dash_word_in_the_equals_form_is_refused_naming_the_option(capsys, tmp_path, monkeypatch, option, word):
+    head, name, least = option
+    monkeypatch.chdir(tmp_path)
+    code, out, err = run(capsys, head + [f"{name}={word}"])
+    assert (code, out) == (2, ""), err
+    assert err.startswith(f"usage: model-routing {head[0]} ")
+    assert err.splitlines()[-1] == f"error: argument {name}: must be an integer >= {least}, got {word!r}"
+    assert list(tmp_path.iterdir()) == []
 
 
 @pytest.mark.parametrize("option", OPTIONS, ids=ids)
@@ -116,6 +135,11 @@ def test_ascii_digits_at_or_above_the_least_value_read_as_their_number(option):
 
 
 def test_every_option_that_reads_a_whole_number_is_one_of_the_16_with_its_least_value():
+    # the walk finds an option by its `type`, so an option with none whose value a command reads by `int`
+    # would escape it: model_routing/cli.py calls `int(` on no `args.` value (review iter-1037 should-fix 2)
+    import re
+    source = Path(cli.__file__).read_text(encoding="utf-8")
+    assert not re.search(r"\bint\(\s*(args|ns|namespace)\b", source)
     found = {}
     for command, parser in commands().items():
         for action in parser._actions:
@@ -140,12 +164,12 @@ WINDOW_LINE = "error: argument --window: must be a number of days such as 30d, g
 
 
 @pytest.mark.parametrize("head", [["drift"], ["select", "t"]], ids=lambda h: h[0])
-@pytest.mark.parametrize("word", [w + "d" for w in NOT_DIGITS] + ["0d", "000d", "d", "5", "5D", "5 d", "5d ", "5dd"],
+@pytest.mark.parametrize("word", [w + "d" for w in NOT_DIGITS] + ["0d", "000d", "5", "5D", "5 d", "5d ", "5dd"],
                          ids=repr)
 def test_window_reads_its_n_by_the_same_grammar(capsys, tmp_path, monkeypatch, head, word):
     monkeypatch.chdir(tmp_path)
     # a word such as `-1d` after `--window` is read as an option by argparse, whose reading of it turns on
-    # the Python version, so it is given in the `=` form alone
+    # the Python version, so it is given in the `=` form alone, as DASH_WORDS are on the 16 options
     forms = [[f"--window={word}"]] + ([] if word.startswith("-") else [["--window", word]])
     for words in forms:
         code, out, err = run(capsys, head + words)
@@ -176,8 +200,8 @@ DESIGN = ROOT / "DESIGN.md"
 CHANGELOG = ROOT / "CHANGELOG.md"
 NO_DASH = ("\u2013", "\u2014")
 END = "; earlier versions are in CHANGELOG.md)"
-CLAUSE = "v1.1062, spec, code and tests: every whole-number option of the CLI and `--window`'s N read ASCII digits alone and refuse any other word, or one below the option's least value, with the usage line and one line naming the option and the word, where 16 options read every word Python's `int` reads and refused in three forms (row NUM1)"
-LINE = "- v1.1062 (2026-12-20): spec, code and tests (10, row NUM1). Every whole-number option of the CLI and `--window`'s N read ASCII digits alone, refusing any other word, and one below the option's least value, with the usage line and `error: argument --X: must be an integer >= K, got '<word>'`, exit 2, as the arguments are parsed, where to v1.1061 16 options read every word Python's `int` reads and refused in three forms. A word of ASCII digits at or above K reads as at v1.1061."
+CLAUSE = "v1.1062, spec, code and tests: every whole-number option of the CLI and `--window`'s N read ASCII digits alone and refuse any other word argparse hands them, or one below the option's least value, with the usage line and one line naming the option and the word, where 16 options read every word Python's `int` reads and refused in three forms (row NUM1)"
+LINE = "- v1.1062 (2026-12-20): spec, code and tests (10, row NUM1). Every whole-number option of the CLI and `--window`'s N read ASCII digits alone, refusing any other word argparse hands them, and one below the option's least value, with the usage line and `error: argument --X: must be an integer >= K, got '<word>'`, exit 2, as the arguments are parsed, where to v1.1061 16 options read every word Python's `int` reads and refused in three forms. A word of ASCII digits at or above K reads as at v1.1061."
 
 
 def test_the_changelog_ends_with_v1_1062_and_the_status_line_leads_with_it():
