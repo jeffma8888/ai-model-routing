@@ -202,17 +202,22 @@ CLAUSE = "v1.1063, spec, code and tests: a word that starts with `-` then a digi
 LINE = "- v1.1063 (2026-12-20): spec, code and tests (10, row NUM1a). Every parser of the CLI reads a word that starts with `-` then a digit, or `-.` then a digit, as a value on every Python version, as 3.14's argparse does, so `--max-items -1_000`, `-1e3` or `-0x10` gets v1.1062's line and `--window -5d` its own, where 3.10 to 3.13 read such a word as an option, `expected one argument`, and a task or command name so spelled is read as that name. Every other word reads as at v1.1062."
 
 
-def test_the_changelog_ends_with_v1_1063_and_the_status_line_leads_with_it():
+def test_the_changelog_holds_v1_1063_and_its_clause_comes_second_in_the_status_line():
+    # named test_the_changelog_ends_with_v1_1063_and_the_status_line_leads_with_it until v1.1064 (row NUM1b),
+    # whose line follows it and whose clause leads
     changelog = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")
-    assert changelog[-1] == LINE
-    assert changelog[-2].startswith("- v1.1062 (2026-12-20): ")
+    assert changelog[-2] == LINE
+    assert changelog[-3].startswith("- v1.1062 (2026-12-20): ")
+    assert changelog[-1].startswith("- v1.1064 (2026-12-20): ")  # from v1.1064 (row NUM1b)
     assert sum(x.startswith("- v1.1063 ") for x in changelog) == 1
     assert LINE.isascii() and not any(d in LINE for d in NO_DASH) and len(LINE.encode("utf-8")) <= 600
     assert " bytes" not in LINE  # a CHANGELOG line holds no byte count (15 v1.361)
     status = DESIGN.read_text(encoding="utf-8").split("\n")[2]
-    assert status.startswith("Status: v1.1063, 2026-12-20 (" + CLAUSE + "; v1.1062, spec, code and tests: ")
-    assert status.endswith(" (row JSON4a)" + END)
+    assert status.startswith("Status: v1.1064, 2026-12-20 (v1.1064, ")  # the newest version leads (each version moves this pin)
+    assert status.count("(row NUM1b); " + CLAUSE + "; v1.1062, spec, code and tests: ") == 1  # from v1.1064 (row NUM1b)
+    assert status.endswith(" (row JSON5)" + END)  # from v1.1064 (row NUM1b)
     assert "; v1.1058, " not in status and "(row JSON4)" not in status
+    assert "; v1.1059, " not in status and "(row JSON4a)" not in status  # from v1.1064 (row NUM1b)
     assert status.count("; v1.") == 4 and status.isascii() and len(status.encode("utf-8")) <= 6000
 
 
@@ -220,7 +225,9 @@ def test_design_10_v1_1062_limits_is_restated_in_place():
     design = DESIGN.read_text(encoding="utf-8")
     lines = design.split("\n")
     [limits] = [x for x in lines if x.startswith("  - v1.1062 limits: ")]
-    for phrase in ("One word never reaches the option's parser on 3.10, so its line is argparse's or the library's",
+    # the first phrase was "One word never reaches the option's parser on 3.10, so its line is argparse's or the
+    # library's" until v1.1064 (row NUM1b), which restated that sentence
+    for phrase in ("From v1.1064 (row NUM1b) `--X=--` hands the option's parser the word `--` on every version",
                    "From v1.1063 (row NUM1a) a word that starts with `-` then a digit, or `-.` then a digit, given as "
                    "its own word after the option",
                    "(restated at v1.1063, row NUM1a, where this item said two words never reach the parser on some "
@@ -235,8 +242,9 @@ def test_design_10_v1_1062_limits_is_restated_in_place():
                    "The fractional options are row NUM2's."):
         assert limits.count(phrase) == 1, phrase
     assert "Two words never reach the option's parser" not in design
-    assert ("(v1.1062 limits names a word 3.10's argparse keeps from the parser; restated at v1.1063, row NUM1a, "
-            "where it named two words it keeps from the parser on some Python versions)") in design
+    assert ("(v1.1062 limits names the words argparse keeps from the parser, the same on every Python version CI "
+            "runs; restated at v1.1063, row NUM1a, where it named two words it keeps from the parser on some Python "
+            "versions, and at v1.1064, row NUM1b, ") in design  # restated at v1.1064 (row NUM1b)
     [code] = [x for x in lines if x.startswith("  - v1.1062 code and tests: ")]
     assert "From v1.1063 (row NUM1a) `_Parser` sets its `_negative_number_matcher`" in code
     assert "tests/test_cli_dash_words_v1_1063.py" in code

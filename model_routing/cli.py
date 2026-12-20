@@ -82,6 +82,16 @@ _ARGPARSE_COLOR = "color" in inspect.signature(argparse.ArgumentParser.__init__)
 _NEGATIVE_NUMBER = re.compile(r"-\.?\d")
 
 
+class _OptionWords(list):
+    """An option's words as argparse's ``_get_values`` reads them, ``remove`` keeping every one (DESIGN 10 v1.1062
+    limits, restated at v1.1064, row NUM1b): 3.10's argparse strips the first ``--`` from the words of every
+    argument but the command, so ``--max-items=--`` left the option an empty list, where 3.11 on strip only a
+    positional's and hand the option's parser the word ``--``."""
+
+    def remove(self, value):
+        pass
+
+
 class _Parser(argparse.ArgumentParser):
     def __init__(self, *args, **kwargs):
         # DESIGN 10 v1.1028 (row ARGS2): a long option is taken only by its full name, whatever the caller passes
@@ -98,6 +108,13 @@ class _Parser(argparse.ArgumentParser):
         # DESIGN 10 v1.1020 (row ARGS1): every option stored by the default action is given at most once
         self.register("action", None, _StoreOnce)
         self.register("action", "store", _StoreOnce)
+
+    def _get_values(self, action, arg_strings):
+        # DESIGN 10 v1.1064 (row NUM1b): an option's words keep their `--` on every Python version, as 3.11 on keep
+        # them, so `--X=--` hands the option's parser the word `--`; a positional's words are as argparse reads them
+        if action.option_strings and "--" in arg_strings:
+            arg_strings = _OptionWords(arg_strings)
+        return super()._get_values(action, arg_strings)
 
     def parse_known_args(self, args=None, namespace=None):
         # DESIGN 10 v1.1036 (row ARGS3): the parser that read a word no option or positional took refuses it, with its

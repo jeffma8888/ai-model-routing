@@ -212,7 +212,7 @@ CHANGELOG = ROOT / "CHANGELOG.md"
 NO_DASH = ("\u2013", "\u2014")
 END = "; earlier versions are in CHANGELOG.md)"
 CLAUSE = "v1.1064, spec, code and tests: `--X=--` reads `--` as the option's word on every Python version, as 3.11 on read it, so a whole-number option or `--window` gets its usage-error line where 3.10's argparse dropped the `--` and the option held an empty list (row NUM1b)"
-LINE = "- v1.1064 (2026-12-20): spec, code and tests (10, row NUM1b). Every option of the CLI given `=--` reads `--` as its word on every Python version, as 3.11 on do, so `--max-items=--` gets v1.1062's line, `got '--'`, and `--window=--` its own, where 3.10's argparse dropped the `--`, the option held an empty list and the run gave the library's line, a raw `TypeError` text or read files first. A file option given `=--` names a file `--`. Every other word reads as at v1.1063."
+LINE = "- v1.1064 (2026-12-20): spec, code and tests (10, row NUM1b). Every option of the CLI given `=--` reads `--` as its word on every Python version, as 3.11 on do, so `--max-items=--` gets v1.1062's line, `got '--'`, and `--window=--` its own, where 3.10's argparse dropped the `--`, the option held an empty list and the run gave the library's line, a raw `TypeError` text or read files first, and a file option given `=--` names a file `--`. Every other word reads as at v1.1063."
 
 
 def test_the_changelog_ends_with_v1_1064_and_the_status_line_leads_with_it():
