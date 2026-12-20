@@ -131,6 +131,7 @@ def test_argv_is_not_changed(tmp_path, monkeypatch):
 
 # --- the spec, CHANGELOG and Status lines ---------------------------------------------------------------------------
 
+# amended at v1.1052 (row ARGS5a, review iter-1021 should-fix 2)
 MAIN = ("- v1.1044 a `--` after another word before the command name (row ARGS4a, iter 1011 probe; 10 "
         "v1.1043): to v1.1043 `main` dropped only a first word `--` and left a `--` after another word before "
         "the command name to argparse, whose reading of it turned on the Python release as v1.1043 says of a "
@@ -150,13 +151,16 @@ MAIN = ("- v1.1044 a `--` after another word before the command name (row ARGS4a
         "words before the `--` as it reads them on any line and found no refusal of its own: `-h` or `--help` "
         "among them prints the help and exits 0, as `-h cal` does, `--help=x` gets `error: argument "
         "-h/--help: ignored explicit argument 'x'`, and a word the top parser reads as an operand, `-1` or "
-        "`-` alone, is named as the command in argparse's own line, as without the `--`; so `--bogus -- cal` "
-        "and `--bogus -- --version` give the top usage line and the invalid-choice line of `'cal'` and of "
-        "`'--version'`. Exit 2 in each refusal, nothing on stdout and no file read or written, on each Python "
-        "version CI runs, 3.10 to 3.14. Only the first `--` before the command name is dropped (`--bogus -- "
-        "-- calibrate` names `'--'`), and a `--` after the command name is still a word of that command's "
-        "parser. v1.1043's last sentence, which left this `--` to argparse, and its `Unchanged` clause for "
-        "every line whose first word is not `--` hold to v1.1043.")
+        "`-` alone, is named as the command, as without the `--`, in argparse's own line to v1.1048 and from "
+        "v1.1049 (row ARGS5) in the CLI's, which `_Parser._check_value` writes (amended at v1.1052, row "
+        "ARGS5a, review iter-1021 should-fix 2, where it said argparse's own line with no end, as v1.1043's "
+        "`Unchanged` clause did until v1.1049 amended it); so `--bogus -- cal` and `--bogus -- --version` "
+        "give the top usage line and the invalid-choice line of `'cal'` and of `'--version'`. Exit 2 in each "
+        "refusal, nothing on stdout and no file read or written, on each Python version CI runs, 3.10 to "
+        "3.14. Only the first `--` before the command name is dropped (`--bogus -- -- calibrate` names "
+        "`'--'`), and a `--` after the command name is still a word of that command's parser. v1.1043's last "
+        "sentence, which left this `--` to argparse, and its `Unchanged` clause for every line whose first "
+        "word is not `--` hold to v1.1043.")
 WHY = ("  - v1.1044 why: v1.1043's reason, one outcome for a command line on every interpreter, holds for a "
        "`--` after another word too. Here every such line exited 2 on each version already, since the top "
        "parser's only option is `-h`, which prints the help, so only the error line differed, and on "
@@ -241,16 +245,16 @@ def test_the_changelog_holds_v1_1044_and_its_clause_has_left_the_status_line():
     # test_the_changelog_holds_v1_1044_and_its_clause_ends_the_status_line until v1.1049 (row ARGS5),
     # whose clause pushed v1.1044's off
     changelog = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")
-    assert changelog[-8] == LINE
-    assert changelog[-9].startswith("- v1.1043 (2026-12-19): ")
-    assert changelog[-7].startswith("- v1.1045 (2026-12-19): ")  # from v1.1045 (row ARGS4b)
+    assert changelog[-9] == LINE
+    assert changelog[-10].startswith("- v1.1043 (2026-12-19): ")
+    assert changelog[-8].startswith("- v1.1045 (2026-12-19): ")  # from v1.1045 (row ARGS4b)
     assert sum(x.startswith("- v1.1044 ") for x in changelog) == 1
     assert LINE.isascii() and not any(d in LINE for d in NO_DASH) and len(LINE.encode("utf-8")) <= 600
     assert " bytes" not in LINE  # a CHANGELOG line holds no byte count (15 v1.361)
     status = DESIGN.read_text(encoding="utf-8").split("\n")[2]
-    assert status.startswith("Status: v1.1051, 2026-12-19 (v1.1051, ")  # the newest version leads (each version moves this pin)
+    assert status.startswith("Status: v1.1052, 2026-12-19 (v1.1052, ")  # the newest version leads (each version moves this pin)
     assert CLAUSE not in status and "; v1.1044, " not in status and "(row ARGS4a)" not in status  # from v1.1049 (row ARGS5)
-    assert status.endswith(" (row ARGS3b)" + END)  # from v1.1051 (row ARGS6a)
+    assert status.endswith(" (row CAL5a)" + END)  # from v1.1052 (row ARGS5a)
     assert "; v1.1039, " not in status and "(row T148)" not in status
     assert "; v1.1040, " not in status and "(row STATS1d)" not in status  # from v1.1045 (row ARGS4b)
     assert status.count("; v1.") == 4 and status.isascii() and len(status.encode("utf-8")) <= 6000

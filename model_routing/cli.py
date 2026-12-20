@@ -20,7 +20,7 @@ from collections import Counter
 from dataclasses import asdict
 from datetime import date, datetime, time, timedelta, timezone
 from pathlib import Path
-from typing import List, Optional, Set, Tuple
+from typing import Iterable, List, Optional, Set, Tuple
 
 from . import DATA_DIR
 from .budget import BudgetExceeded, load_budgets
@@ -145,7 +145,7 @@ def _invalid_command(word: str, names: List[str]) -> str:
     return "argument command: " + _invalid_choice(word, names)
 
 
-def _invalid_choice(value, choices) -> str:
+def _invalid_choice(value: str, choices: Iterable[str]) -> str:
     """``invalid choice: VALUE (choose from 'A', 'B', ...)``, ``VALUE`` and each choice as ``repr`` writes it, in the
     order ``choices`` lists them: the message argparse 3.10 to 3.13 give a word that is no choice of an argument, which
     every parser of the CLI gives from v1.1049 (DESIGN 10, row ARGS5) on each Python version CI runs."""
