@@ -1502,7 +1502,7 @@ def _folded_name(path: Path, other: Path) -> bool:
     not exist (DESIGN 10 v1.995, row CAL3b). A pair of which one exists is left to ``_same_file``, and from v1.997
     (row CAL4a) a ``path`` that ``Path.exists`` cannot ask, under a folder the user may not search, is False, left to
     ``_append_refusal``; ``other``'s ``PermissionError`` is raised as at v1.996. From v1.1055 (row SAME2)
-    ``_cmd_pairs`` asks it of RESULTS and FILE, reading that ``PermissionError`` as False."""
+    ``_cmd_pairs`` asks it of RESULTS and FILE through ``_folded_outputs``, which reads any ``OSError`` as False."""
     try:
         if path.exists():
             return False
@@ -1512,6 +1512,17 @@ def _folded_name(path: Path, other: Path) -> bool:
         return False
     a, b = path.resolve(), other.resolve()
     return _same_file(a.parent, b.parent) and _caseless(a.name) == _caseless(b.name)
+
+
+def _folded_outputs(results: Path, out: Path) -> bool:
+    """``_folded_name(results, out)`` for ``pairs`` (DESIGN 10 v1.1055, row SAME2), an ``OSError`` from it read as
+    False: a path 3.10 to 3.13's ``Path.exists`` cannot ask, under a folder the user may not search or with a name
+    too long, leaves the run to read the logs and meet that path at ``_write_whole``, as at v1.1054 (review
+    iter-1029 must-fix 1)."""
+    try:
+        return _folded_name(results, out)
+    except OSError:
+        return False
 
 
 def _caseless(name: str) -> str:
@@ -2307,12 +2318,9 @@ def _cmd_pairs(args) -> int:
     if out.resolve() in [path.resolve() for path in inputs] or _same_file(out, *inputs):
         raise _BadInput(f"--out {args.out} names the log or the audits file")
     results = None if args.results is None else Path(args.results)
-    try:   # v1.1055: a RESULTS a folding volume would make FILE, neither written yet (row SAME2)
-        folded = results is not None and _folded_name(results, out)
-    except PermissionError:   # FILE under a folder the user may not search, on 3.10 to 3.13: left to _write_whole
-        folded = False
+    # v1.1055: last, a RESULTS a folding volume would make FILE, neither written yet (row SAME2)
     if results is not None and (results.resolve() in [path.resolve() for path in inputs + [out]]
-                                or _same_file(results, *inputs, out) or folded):
+                                or _same_file(results, *inputs, out) or _folded_outputs(results, out)):
         raise _BadInput(f"--results {args.results} names the log, the audits file or --out")
     records, wheres = _read_logs(args.log)  # DESIGN 10 v1.620: --log once per log; 8.2 v1.952 its warning
     audits = None if args.audits is None else load_audits(args.audits)
