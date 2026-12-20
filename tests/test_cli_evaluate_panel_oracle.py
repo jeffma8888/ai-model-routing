@@ -28,9 +28,10 @@ ROOT = Path(__file__).resolve().parents[1]
 TODAY = date(2026, 12, 11)
 RUN = ["--bar", "0.1", "0.99", "--seeds", "4", "--min-samples", "5"]
 STRATEGIES = ["panel_oracle", "routed", "oracle", "best_on_calibration"]
-# sha256 of v1.911's stdout on each fixture, before v1.912 changed the command: at a62a5382 (v1.911), the stdout
-# of main(["evaluate", "--outcomes", PATH, *RUN], today=TODAY), "--json" after RUN for the json form, where PATH
-# is the file _write makes of _rows_for(fixture), tests/test_evaluate_panel_oracle.py's _rows, as below
+# sha256 of the stdout of main(["evaluate", "--outcomes", PATH, *RUN], today=TODAY) at a62a5382 (v1.911), before
+# v1.912 changed the command, with "--json" after RUN for the json form; PATH is the file _write makes of
+# _rows_for(fixture), that is of tests/test_evaluate_panel_oracle.py's _rows(cascade=fixture == "cascade"), as
+# test_without_the_option_every_output_is_v1_911s builds it
 V1_911 = {
     ("plain", "text"): "41ea0ac78de8cbeb5232b688dc488a0cb83a4090e54371631205680d5ea0b627",
     ("plain", "json"): "0b3f994e36e3b207c5021a74011c5052dc08b5663dc2f5a960f2172717253370",
