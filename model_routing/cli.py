@@ -83,13 +83,15 @@ _NEGATIVE_NUMBER = re.compile(r"-\.?\d")
 
 
 class _OptionWords(list):
-    """An option's words as argparse's ``_get_values`` reads them, ``remove`` keeping every one (DESIGN 10 v1.1062
+    """An option's words as argparse's ``_get_values`` reads them, ``remove`` keeping each ``--`` (DESIGN 10 v1.1062
     limits, restated at v1.1064, row NUM1b): 3.10's argparse strips the first ``--`` from the words of every
     argument but the command, so ``--max-items=--`` left the option an empty list, where 3.11 on strip only a
     positional's and hand the option's parser the word ``--``."""
 
     def remove(self, value):
-        pass
+        # only a `--` is kept: any other word is removed, or refused, as a list does (review iter-1039 nit 2)
+        if value != "--":
+            super().remove(value)
 
 
 class _Parser(argparse.ArgumentParser):

@@ -191,9 +191,13 @@ def test_every_option_of_every_parser_reads_equals_dashdash_as_the_word():
 
 def test_an_option_keeps_its_words_and_a_positional_is_left_alone(monkeypatch):
     assert "_get_values" in vars(cli._Parser)
-    words = cli._OptionWords(["--"])
+    words = cli._OptionWords(["--", "a"])
     words.remove("--")
-    assert words == ["--"] and isinstance(words, list)
+    assert words == ["--", "a"] and isinstance(words, list)
+    words.remove("a")  # any other word is removed, or refused, as a list does (review iter-1039 nit 2)
+    assert words == ["--"]
+    with pytest.raises(ValueError):
+        words.remove("b")
     parser = cli._Parser(prog="p")
     option, positional = parser.add_argument("--x"), parser.add_argument("y")
     assert parser._get_values(option, ["--"]) == "--"
@@ -250,5 +254,6 @@ def test_design_10_v1_1062_limits_is_restated_at_v1_1064():
             "versions, and at v1.1064, row NUM1b, where it named a word 3.10's argparse keeps from the parser)") in design
     [code] = [x for x in lines if x.startswith("  - v1.1062 code and tests: ")]
     assert "From v1.1064 (row NUM1b) `_Parser._get_values` hands argparse's `_get_values` an option's words" in code
+    assert "whose `remove` keeps each `--` and removes any other word as a list does" in code  # review iter-1039 nit 2
     assert "tests/test_cli_option_dashdash_v1_1064.py" in code
     assert not any(d in limits + code for d in NO_DASH)
