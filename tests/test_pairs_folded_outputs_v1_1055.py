@@ -27,6 +27,7 @@ NO_DASH = ("\u2013", "\u2014")
 END = "; earlier versions are in CHANGELOG.md)"
 LABELS = {"checked": lambda audits: ["--checked"], "audits": lambda audits: ["--audits", audits],
           "unlabelled": lambda audits: []}
+LONG = "p" * 300 + ".jsonl"  # a name longer than a volume takes (255 bytes), which 3.10 to 3.13's Path.exists raises on
 
 
 def refused(results):
@@ -95,6 +96,48 @@ def test_the_folded_pair_is_refused_before_a_log_holding_a_bad_line_is_read(tmp_
     assert list((tmp_path / "out").iterdir()) == []
 
 
+def test_the_folded_pair_is_refused_before_an_audits_file_holding_a_bad_line_is_read(tmp_path, capsys):
+    # review iter-1029 nit 2
+    log, audits = inputs_in(tmp_path)
+    with_a_bad_line(audits)
+    (tmp_path / "out").mkdir()
+    out = tmp_path / "out" / "pairs.jsonl"
+    code, stdout, stderr = run(capsys, "--log", log, "--audits", audits, "--out", out,
+                               "--results", tmp_path / "out" / "results.jsonl")
+    assert (code, stdout) == (2, "") and stderr.startswith("error: ") and "--results" not in stderr  # two names
+    results = tmp_path / "out" / "PAIRS.JSONL"
+    code, stdout, stderr = run(capsys, "--log", log, "--audits", audits, "--out", out, "--results", results)
+    assert (code, stdout, stderr) == (2, "", refused(results))
+    assert list((tmp_path / "out").iterdir()) == []
+
+
+# --- a name too long (review iter-1029 must-fix 1) ---------------------------------------------------------------
+
+def test_a_name_too_long_as_both_outputs_is_refused_by_its_resolved_path(tmp_path, capsys):
+    log, _ = inputs_in(tmp_path)
+    before = files_in(tmp_path)
+    out = tmp_path / LONG
+    code, stdout, stderr = run(capsys, "--log", log, "--checked", "--out", out, "--results", out)
+    assert (code, stdout, stderr) == (2, "", refused(out))
+    assert files_in(tmp_path) == before
+
+
+@pytest.mark.parametrize("long_one", ["out", "results"])
+def test_a_name_too_long_as_one_output_leaves_the_run_to_read_the_logs(tmp_path, capsys, long_one):
+    log, _ = inputs_in(tmp_path)
+    before = files_in(tmp_path)
+    out = tmp_path / (LONG if long_one == "out" else "pairs.jsonl")
+    results = tmp_path / (LONG if long_one == "results" else "results.jsonl")
+    code, stdout, stderr = run(capsys, "--log", log, "--checked", "--out", out, "--results", results)
+    assert (code, stdout) == (2, "") and stderr.startswith("error: [Errno ") and "too long" in stderr  # _write_whole
+    assert files_in(tmp_path) == before
+    with_a_bad_line(log)
+    before = files_in(tmp_path)
+    code, stdout, stderr = run(capsys, "--log", log, "--checked", "--out", out, "--results", results)
+    assert (code, stdout) == (2, "") and stderr.startswith(f"error: {log}:")  # the logs are read first
+    assert files_in(tmp_path) == before
+
+
 # --- what the volume answers once one of them exists -------------------------------------------------------------
 
 def test_on_a_volume_that_folds_case_the_pair_is_one_file_once_file_is_written(tmp_path):
@@ -147,6 +190,8 @@ def test_a_results_of_another_name_or_in_another_folder_is_written_beside_file(t
 
 @POSIX_USER
 def test_a_file_under_a_folder_the_user_may_not_search_leaves_the_run_to_read_the_logs(tmp_path, capsys):
+    # on 3.14, whose Path.exists raises no PermissionError, this passes without the catch too, so there only
+    # test_v1_615s_results_comparison_gains_folded_outputs_after_same_file holds it (review iter-1029 nit 3)
     log, _ = inputs_in(tmp_path)
     results = tmp_path / "results.jsonl"
     with Locked(tmp_path) as locked:
@@ -166,11 +211,15 @@ def test_a_folded_pair_under_a_folder_the_user_may_not_search_creates_no_file(tm
         out, results = locked / "pairs.jsonl", locked / "PAIRS.JSONL"
         raises = exists_raises(results)
         code, stdout, stderr = run(capsys, "--log", log, "--checked", "--out", out, "--results", results)
-    assert (code, stdout) == (2, "")
-    if raises:  # 3.10 to 3.13: _folded_name reads RESULTS's PermissionError as false (v1.997)
-        assert stderr.startswith("error: [Errno 13] ")
-    else:  # 3.14 reads both as missing, so the pair is refused
-        assert stderr == refused(results)
+        assert (code, stdout) == (2, "")
+        if raises:  # 3.10 to 3.13: _folded_name reads RESULTS's PermissionError as false (v1.997)
+            assert stderr.startswith("error: [Errno 13] ")  # at _write_whole
+        else:  # 3.14 reads both as missing, so the pair is refused
+            assert stderr == refused(results)
+        with_a_bad_line(log)  # review iter-1029 nit 4
+        code, stdout, stderr = run(capsys, "--log", log, "--checked", "--out", out, "--results", results)
+        assert (code, stdout) == (2, "")
+        assert stderr.startswith(f"error: {log}:") if raises else stderr == refused(results)
     assert list(locked.iterdir()) == []
 
 
@@ -182,34 +231,37 @@ def pairs_function():
     return fn
 
 
-def test_v1_615s_results_comparison_gains_folded_after_same_file():
+def test_v1_615s_results_comparison_gains_folded_outputs_after_same_file():
+    # review iter-1029 must-fix 1 and nit 1: asked last, through a helper whose catch is OSError
     fn = pairs_function()
     texts = [ast.unparse(n.test) for n in fn.body if isinstance(n, ast.If)]
     [comparison] = [x for x in texts if "results.resolve()" in x]
     assert comparison == ("results is not None and (results.resolve() in [path.resolve() for path in inputs + [out]] "
-                          "or _same_file(results, *inputs, out) or folded)")
-    [guard] = [n for n in fn.body if isinstance(n, ast.Try) and "_folded_name" in ast.unparse(n)]
-    assert [ast.unparse(x) for x in guard.body] == ["folded = results is not None and _folded_name(results, out)"]
+                          "or _same_file(results, *inputs, out) or _folded_outputs(results, out))")
+    assert "_folded_name" not in ast.unparse(fn)
+    tree = ast.parse(CLI.read_text(encoding="utf-8"))
+    [helper] = [n for n in tree.body if isinstance(n, ast.FunctionDef) and n.name == "_folded_outputs"]
+    [guard] = [n for n in helper.body if isinstance(n, ast.Try)]
+    assert helper.body[-1] is guard and [ast.unparse(x) for x in guard.body] == ["return _folded_name(results, out)"]
     [handler] = guard.handlers
-    assert ast.unparse(handler.type) == "PermissionError" and [ast.unparse(x) for x in handler.body] == ["folded = False"]
-    assert fn.body.index(guard) < [i for i, n in enumerate(fn.body) if isinstance(n, ast.If)
-                                   and "results.resolve()" in ast.unparse(n.test)][0]
+    assert ast.unparse(handler.type) == "OSError" and [ast.unparse(x) for x in handler.body] == ["return False"]
+    assert not guard.orelse and not guard.finalbody
 
 
 def test_the_helpers_docstrings_name_v1_1055():
-    from model_routing.cli import _folded_name, _same_file
+    from model_routing.cli import _folded_name, _folded_outputs, _same_file
     assert "v1.1055" in _folded_name.__doc__ and "row SAME2" in _folded_name.__doc__
-    assert "v1.1055" in _same_file.__doc__
+    assert "v1.1055" in _same_file.__doc__ and "v1.1055" in _folded_outputs.__doc__
 
 
 # --- the spec, CHANGELOG and Status lines -------------------------------------------------------------------------
 
 ITEMS = [
     "  - v1.1055 folded outputs (row SAME2, review iter-949 should-fix 1; 10 v1.615, v1.995 and v1.998): to v1.1054 a RESULTS and a FILE neither of which existed were compared by their resolved paths alone, since v1.998's `_same_file` (`os.path.samefile`) reads only paths that exist, so on a volume that folds case or Unicode normal form, as one common desktop system's default volume folds case, `pairs --out pairs.jsonl --results PAIRS.JSONL` with neither written yet, a first run say, passed both comparisons: `_write_whole` (v1.615) created FILE and opened it again by RESULTS's name, and the run exited 0 with both `wrote` lines, leaving one file, `pairs.jsonl`, that held the pair records and then the results rows.",
-    "  - v1.1055 check: v1.615's RESULTS comparison also refuses RESULTS when v1.995's `_folded_name(RESULTS, FILE)` is true, that is when neither RESULTS nor FILE exists, their folders once resolved are one folder by `os.path.samefile` and their names once resolved are equal by Unicode canonical caseless matching, exit 2 with v1.615's line, `error: --results RESULTS names the log, the audits file or --out`, RESULTS as given, at v1.615's place, right after the FILE check, so before any log or audits file is read, with nothing on stdout and no file created. As for `calibrate` (v1.995) the check does not ask the volume whether it folds, so on a volume that tells such names apart the pair, two files there, is refused all the same, and v1.995's limits hold. A pair of which one exists is left to v1.998's `_same_file`, which the volume answers: where it folds, the other name then exists too and is one file with it.",
-    "  - v1.1055 folder the user may not search (10 v1.997): Python 3.10 to 3.13's `Path.exists` raises `PermissionError` for a path under such a folder and 3.14's reads it as missing. A FILE there with RESULTS elsewhere makes the check false on every version: `_folded_name` raises FILE's `PermissionError` on 3.10 to 3.13, which `_cmd_pairs` reads as false, so the run reads the logs and exits 2 at `_write_whole` with the system's line, as at v1.1054. A RESULTS and a FILE of one caseless name both in such a folder are refused with v1.615's line on 3.14, and on 3.10 to 3.13, where `_folded_name` reads RESULTS's `PermissionError` as false (v1.997), exit 2 at `_write_whole` with the system's line, as at v1.1054; on every version no file is created.",
+    "  - v1.1055 check: v1.615's RESULTS comparison also refuses RESULTS when v1.995's `_folded_name(RESULTS, FILE)` is true, that is when neither RESULTS nor FILE exists, their folders once resolved are one folder by `os.path.samefile` and their names once resolved are equal by Unicode canonical caseless matching, exit 2 with v1.615's line, `error: --results RESULTS names the log, the audits file or --out`, RESULTS as given, at v1.615's place, right after the FILE check, so before any log or audits file is read, with nothing on stdout and no file created. It is asked last, after v1.615's resolved paths and v1.998's `_same_file`, so a RESULTS either of them refuses never reaches it (review iter-1029 nit 1). As for `calibrate` (v1.995) the check does not ask the volume whether it folds, so on a volume that tells such names apart the pair, two files there, is refused all the same, and v1.995's limits hold. A pair of which one exists is left to v1.998's `_same_file`, which the volume answers: where it folds, the other name then exists too and is one file with it.",
+    "  - v1.1055 paths `Path.exists` cannot ask (10 v1.997, review iter-1029 must-fix 1): Python 3.10 to 3.13's `Path.exists` raises every `OSError` but a missing path's (ENOENT, ENOTDIR, EBADF and ELOOP), among them `PermissionError` for a path under a folder the user may not search and ENAMETOOLONG for a name too long, and 3.14's reads such a path as missing. `_cmd_pairs` reads an `OSError` out of `_folded_name` as false, so on every version a FILE or a RESULTS that `Path.exists` cannot ask goes on as at v1.1054: a RESULTS that v1.615's resolved paths or v1.998's `_same_file` refuse is refused with v1.615's line, and any other run reads the logs, a bad line refused with its line, and then exits 2 at `_write_whole` with the system's line. The one difference by version: a RESULTS and a FILE of one caseless name both under a folder the user may not search are refused with v1.615's line on 3.14, where `_folded_name` reads both as missing, and on 3.10 to 3.13, where it reads RESULTS's `PermissionError` as false (v1.997), go on as at v1.1054; on every version no file is created.",
     "  - v1.1055 unchanged: every RESULTS v1.998 refused is refused with the same line; a RESULTS and a FILE in two folders or whose names differ by more than caseless matching (`pairs.jsonl` and `results.jsonl`), and every pair of which one exists, are compared as at v1.998, so a run that wrote both files at v1.1054 writes the same bytes; FILE's comparison with the logs and the audits file and `consensus-labels`' comparison are v1.998's, since an input exists when the run reads it and a missing one is refused when read, before any file is written; every message and output, so every README transcript and evidence file; `model_routing.__all__`.",
-    "  - v1.1055 code and tests: `_cmd_pairs` (model_routing/cli.py) adds `folded`, `_folded_name(results, out)` or False when that call raises `PermissionError`, to v1.615's RESULTS comparison after v1.998's `_same_file`; `_folded_name` and `_same_file` keep their code, their docstrings naming the new caller; no other function changes. Tests (tests/test_pairs_folded_outputs_v1_1055.py): a RESULTS naming a FILE not yet written in another case, in another Unicode normal form, in both, and through another spelling of its folder, refused with v1.615's line, nothing on stdout and no file created, on any volume, labelled by `--checked`, by `--audits` and not at all, and before a log holding a bad line is read; on a volume that folds case (skipped elsewhere), the pair no `_same_file` pair while neither exists, and an existing FILE with RESULTS in another case refused by `_same_file`; on a volume that tells case apart (skipped elsewhere), RESULTS in another case than an existing FILE written with exit 0; two other names, or one name in two folders, both written; a FILE under a folder the user may not search with RESULTS elsewhere, and both there, on this Python; the comparison's `ast.unparse` text; and the spec, CHANGELOG and Status lines.",
+    "  - v1.1055 code and tests: `_cmd_pairs` (model_routing/cli.py) adds `_folded_outputs(results, out)` to v1.615's RESULTS comparison, after v1.998's `_same_file`, where the new `_folded_outputs` returns `_folded_name(results, out)`, or False when that call raises `OSError`; `_folded_name` and `_same_file` keep their code, their docstrings naming the new caller; no other function changes. Tests (tests/test_pairs_folded_outputs_v1_1055.py): a RESULTS naming a FILE not yet written in another case, in another Unicode normal form, in both, and through another spelling of its folder, refused with v1.615's line, nothing on stdout and no file created, on any volume, labelled by `--checked`, by `--audits` and not at all, and before a log or an audits file holding a bad line is read; a name too long as both outputs refused with v1.615's line, and as FILE or as RESULTS alone the logs read and the run ended at `_write_whole`, on every version; on a volume that folds case (skipped elsewhere), the pair no `_same_file` pair while neither exists, and an existing FILE with RESULTS in another case refused by `_same_file`; on a volume that tells case apart (skipped elsewhere), RESULTS in another case than an existing FILE written with exit 0; two other names, or one name in two folders, both written; a FILE under a folder the user may not search with RESULTS elsewhere, and both there, each with a good log and a bad one, on this Python; the comparison's and `_folded_outputs`' `ast.unparse` texts; and the spec, CHANGELOG and Status lines.",
 ]
 V998_CHECK = "is compared by its resolved paths alone, as at v1.997 (v1.998 not in this version), and from v1.1055 a RESULTS and a FILE neither of which exists by v1.995's `_folded_name` too (v1.612's v1.1055 sub-bullets)."
 V998_NOT = "the case v1.995's `_folded_name` closes for `calibrate` alone (row SAME2, which v1.1055 lifts: v1.612's v1.1055 sub-bullets)."
