@@ -1252,10 +1252,10 @@ def _cmd_calibrate(args) -> int:
     if args.outcomes is not None:  # DESIGN 10 v1.602: every check before any write
         outcomes_path = Path(args.outcomes)
         # v1.994: a hard link names the file too, which Path.resolve() does not find; v1.995: so may another
-        # case of a stats file's name not yet written, which os.path.samefile cannot stat; v1.1061: asked through
-        # _folded_outputs, so a path Path.exists cannot ask goes on, on every Python version (row SAME3)
+        # case of a stats file's name not yet written, which os.path.samefile cannot stat; v1.1061: asked as 3.14
+        # asks it, so a path Path.exists cannot ask goes as there, on every Python version (row SAME3)
         if outcomes_path.resolve() in (Path(args.results).resolve(), stats_path.resolve()) or _same_file(
-                outcomes_path, Path(args.results), stats_path) or _folded_outputs(outcomes_path, stats_path):
+                outcomes_path, Path(args.results), stats_path) or _folded_stats(outcomes_path, stats_path):
             raise _BadInput(f"--outcomes {args.outcomes} names the results or the stats file")
         if args.workflows is not None and (outcomes_path.resolve() == Path(args.workflows).resolve()
                                            or _same_file(outcomes_path, Path(args.workflows))):
@@ -1287,7 +1287,9 @@ def _cmd_calibrate(args) -> int:
             trim = (number, offset, line)
         digest = hashlib.sha256(Path(args.results).read_bytes()).hexdigest()
         records = item_outcomes(rows, dataset_sha256=digest)
-    existing = Stats.load(stats_path) if stats_path.exists() else Stats()
+    # DESIGN 10 v1.1061 (row SAME3): os.path's, so a stats file 3.10 to 3.13's Path.exists cannot ask, a name too long
+    # or under a folder the user may not search, is met at its save, as on 3.14
+    existing = Stats.load(stats_path) if os.path.exists(stats_path) else Stats()
     if records is None:  # DESIGN 10 v1.990: v1.602's hash, with or without --outcomes
         digest = hashlib.sha256(Path(args.results).read_bytes()).hexdigest()
     if digest in existing.results_sha256():
@@ -1505,8 +1507,8 @@ def _folded_name(path: Path, other: Path) -> bool:
     not exist (DESIGN 10 v1.995, row CAL3b). A pair of which one exists is left to ``_same_file``, and from v1.997
     (row CAL4a) a ``path`` that ``Path.exists`` cannot ask, under a folder the user may not search, is False, left to
     ``_append_refusal``; ``other``'s ``PermissionError`` is raised as at v1.996. From v1.1055 (row SAME2)
-    ``_cmd_pairs`` asks it of RESULTS and FILE through ``_folded_outputs``, which reads any ``OSError`` as False, and
-    from v1.1061 (row SAME3) ``_cmd_calibrate`` asks it of FILE and the stats file so too."""
+    ``_cmd_pairs`` asks it of RESULTS and FILE through ``_folded_outputs``, which reads any ``OSError`` as False. From
+    v1.1061 (row SAME3) ``_cmd_calibrate`` asks ``_folded_stats`` instead, this function as 3.14 runs it."""
     try:
         if path.exists():
             return False
@@ -1522,12 +1524,23 @@ def _folded_outputs(results: Path, out: Path) -> bool:
     """``_folded_name(results, out)`` for ``pairs`` (DESIGN 10 v1.1055, row SAME2), an ``OSError`` from it read as
     False: a path 3.10 to 3.13's ``Path.exists`` cannot ask, under a folder the user may not search or with a name
     too long, leaves the run to read the logs and meet that path at ``_write_whole``, as at v1.1054 (review
-    iter-1029 must-fix 1). From v1.1061 (row SAME3) ``calibrate`` asks it of FILE and the stats file, so such a
-    path goes on to the checks after v1.995's, as 3.14's ``Path.exists`` reads it."""
+    iter-1029 must-fix 1)."""
     try:
         return _folded_name(results, out)
     except OSError:
         return False
+
+
+def _folded_stats(outcomes: Path, stats: Path) -> bool:
+    """``_folded_name(outcomes, stats)`` as 3.14 runs it, on every Python version (DESIGN 10 v1.1061, row SAME3):
+    neither path exists by ``os.path.exists``, which reads every ``OSError`` as missing, a name too long or a path
+    under a folder the user may not search, as 3.14's ``Path.exists`` does, and their resolved folders and names are
+    one by ``_same_file`` and ``_caseless``; so two names too long that are one caseless name are one file, as on
+    3.14, where 3.10 to 3.13's ``Path.exists`` raised (review iter-1036 must-fix 1)."""
+    if os.path.exists(outcomes) or os.path.exists(stats):
+        return False
+    a, b = outcomes.resolve(), stats.resolve()
+    return _same_file(a.parent, b.parent) and _caseless(a.name) == _caseless(b.name)
 
 
 def _caseless(name: str) -> str:

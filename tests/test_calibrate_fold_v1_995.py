@@ -175,8 +175,8 @@ def test_v1_602s_comparison_gains_folded_name_after_same_file():
     [results] = [x for x in texts if "Path(args.results).resolve()" in x]
     assert results == ("outcomes_path.resolve() in (Path(args.results).resolve(), stats_path.resolve()) or "
                        "_same_file(outcomes_path, Path(args.results), stats_path) or "
-                       "_folded_outputs(outcomes_path, stats_path)")  # from v1.1061 (row SAME3), _folded_name
-    # asked through _folded_outputs
+                       "_folded_stats(outcomes_path, stats_path)")  # from v1.1061 (row SAME3), _folded_name
+    # as 3.14 runs it, by _folded_stats (review iter-1036 must-fix 1)
     tree = ast.parse(CLI.read_text(encoding="utf-8"))
     [caseless] = [n for n in tree.body if isinstance(n, ast.FunctionDef) and n.name == "_caseless"]
     assert ast.unparse(caseless.body[-1]) == ("return unicodedata.normalize('NFD', "
