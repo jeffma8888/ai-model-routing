@@ -229,9 +229,9 @@ def test_the_v1_1044_items_come_in_order_before_v1_1049_s(name):
     # them and end section 10
     text, lines = section_10()
     body = [x for x in lines if x.strip()]
-    assert body[-9:-6] == [MAIN, WHY, CODE]  # from v1.1050 (row ARGS6), whose three items end section 10
-    assert body[-10].startswith("  - v1.1043 code and tests: ")
-    assert body[-6].startswith("- v1.1049 an invalid-choice line (row ARGS5")  # from v1.1050 (row ARGS6)
+    assert body[-16:-13] == [MAIN, WHY, CODE]  # from v1.1050 (row ARGS6), whose three items ended section 10 until v1.1062; v1.1062 (row NUM1)
+    assert body[-17].startswith("  - v1.1043 code and tests: ")  # from v1.1062 (row NUM1), whose seven items end section 10
+    assert body[-13].startswith("- v1.1049 an invalid-choice line (row ARGS5")  # from v1.1050 (row ARGS6); v1.1062 (row NUM1)
     x = {"MAIN": MAIN, "WHY": WHY, "CODE": CODE}[name]
     assert text.count(x) == 1
     assert x.isascii() and not any(d in x for d in NO_DASH) and len(x.encode("utf-8")) <= 6000

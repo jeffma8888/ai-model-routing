@@ -92,11 +92,11 @@ def section_10():
 
 def test_the_v1_1050_main_item_is_restated_and_the_code_item_ends_with_the_v1_1054_sentence():
     text, body = section_10()
-    main, why, code = body[-3:]
+    main, why, code = body[-10:-7]  # from v1.1062 (row NUM1), whose seven items end section 10
     assert main.startswith(MAIN_HEAD) and main.count(MAIN_NEW) == 1
     assert why.startswith("  - v1.1050 why: ")
     assert code.startswith(CODE_HEAD) and code.endswith(CODE_ADD)
-    assert body[-4].startswith("  - v1.1049 code and tests: ")
+    assert body[-11].startswith("  - v1.1049 code and tests: ")  # from v1.1062 (row NUM1), whose seven items end section 10
     assert MAIN_OLD not in text and text.count(MAIN_NEW) == 1 and text.count(CODE_ADD) == 1
     for x in (MAIN_NEW, CODE_ADD):
         assert x.isascii() and not any(d in x for d in NO_DASH)
@@ -104,7 +104,7 @@ def test_the_v1_1050_main_item_is_restated_and_the_code_item_ends_with_the_v1_10
 
 
 def test_the_main_item_names_each_check_once_in_the_function_s_order():
-    main = section_10()[1][-3]
+    main = section_10()[1][-10]  # from v1.1062 (row NUM1), whose seven items end section 10
     words = [w for _, _, w in CHECKS] + [w for _, w in REST[1:]]
     assert REST[0][1] == CHECKS[-1][2]  # the Windows check's `except` is the same words
     at = [main.find(w) for w in words]

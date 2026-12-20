@@ -217,9 +217,9 @@ def test_the_v1_1049_items_come_in_order_before_v1_1050_s(name):
     # them and end section 10
     text, lines = section_10()
     body = [x for x in lines if x.strip()]
-    assert body[-6:-3] == [MAIN, WHY, CODE]
-    assert body[-7].startswith("  - v1.1044 code and tests: ")
-    assert body[-3].startswith("- v1.1050 plain usage and help text (row ARGS6")  # from v1.1050 (row ARGS6)
+    assert body[-13:-10] == [MAIN, WHY, CODE]  # from v1.1062 (row NUM1), whose seven items end section 10
+    assert body[-14].startswith("  - v1.1044 code and tests: ")  # from v1.1062 (row NUM1), whose seven items end section 10
+    assert body[-10].startswith("- v1.1050 plain usage and help text (row ARGS6")  # from v1.1050 (row ARGS6); v1.1062 (row NUM1)
     x = {"MAIN": MAIN, "WHY": WHY, "CODE": CODE}[name]
     assert text.count(x) == 1
     assert x.isascii() and not any(d in x for d in NO_DASH) and len(x.encode("utf-8")) <= 6000

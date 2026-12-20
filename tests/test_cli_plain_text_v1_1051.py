@@ -128,14 +128,17 @@ def section_10():
     return text, [x for x in text[text.index("## 10. "):text.index("## 11. ")].split("\n") if x.strip()]
 
 
-def test_the_v1_1050_items_hold_the_restated_sentences_and_still_end_section_10():
+def test_the_v1_1050_items_hold_the_restated_sentences_and_come_before_v1_1062_s():
+    # named test_the_v1_1050_items_hold_the_restated_sentences_and_still_end_section_10 until v1.1062 (row NUM1),
+    # whose seven items follow them and end section 10
     text, body = section_10()
-    main, why, code = body[-3:]
+    main, why, code = body[-10:-7]  # from v1.1062 (row NUM1), whose seven items end section 10
     assert main.startswith("- v1.1050 plain usage and help text (row ARGS6") and main.count(MAIN_NEW) == 1
     assert why.startswith("  - v1.1050 why: ") and why.count(WHY_NEW) == 1
     assert code.startswith("  - v1.1050 code and tests: ") and code.count(CODE_ADD) == 1  # from v1.1054 (row ARGS6b),
     # whose sentence follows it
-    assert body[-4].startswith("  - v1.1049 code and tests: ")
+    assert body[-11].startswith("  - v1.1049 code and tests: ")  # from v1.1062 (row NUM1), whose seven items end section 10
+    assert body[-7].startswith("- v1.1062 whole numbers (row NUM1")  # from v1.1062 (row NUM1)
     assert OLD_MAIN not in text and OLD_WHY not in text and "same bytes on every version" not in text
     for x in (MAIN_NEW, WHY_NEW, CODE_ADD):
         assert text.count(x) == 1 and x.isascii() and not any(d in x for d in NO_DASH)

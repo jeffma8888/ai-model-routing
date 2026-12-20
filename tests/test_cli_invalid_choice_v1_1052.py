@@ -126,14 +126,14 @@ def section_10():
 
 def test_the_restated_items_hold_their_new_sentences_in_place():
     text, body = section_10()
-    a44, main, why, code = body[-9], body[-6], body[-5], body[-4]
+    a44, main, why, code = body[-16], body[-13], body[-12], body[-11]  # from v1.1062 (row NUM1), whose seven items end section 10
     assert a44.startswith("- v1.1044 a `--` after another word before the command name (row ARGS4a")
     assert a44.count(A44_NEW) == 1
     assert main.startswith("- v1.1049 an invalid-choice line (row ARGS5")
     assert why.startswith("  - v1.1049 why: ") and why.count(WHY_NEW) == 1
     assert code.startswith("  - v1.1049 code and tests: ") and code.count(CODE_ADD) == 1  # from v1.1053 (row ARGS5b),
     # whose sentence follows CODE_ADD, where it ended the item
-    assert body[-3].startswith("- v1.1050 plain usage and help text (row ARGS6")
+    assert body[-10].startswith("- v1.1050 plain usage and help text (row ARGS6")  # from v1.1062 (row NUM1), whose seven items end section 10
     assert A44_OLD not in text and WHY_OLD not in text
     for x in (A44_NEW, WHY_NEW, CODE_ADD):
         assert text.count(x) == 1 and x.isascii() and not any(d in x for d in NO_DASH)

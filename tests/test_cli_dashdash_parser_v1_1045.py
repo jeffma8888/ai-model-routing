@@ -156,10 +156,10 @@ def test_the_v1_1044_code_and_tests_item_ends_with_the_v1_1045_sentences_before_
     # (row ARGS5), whose three items follow it and end section 10, as from v1.1050 (row ARGS6) its three do
     text, lines = section_10()
     body = [x for x in lines if x.strip()]
-    assert body[-7] == V1_1044_CODE and V1_1044_CODE.endswith(ADDED)  # from v1.1050 (row ARGS6)
-    assert body[-7].startswith("  - v1.1044 code and tests: ") and body[-8].startswith("  - v1.1044 why: ")
-    assert body[-6].startswith("- v1.1049 an invalid-choice line (row ARGS5")  # from v1.1050 (row ARGS6)
-    assert body[-3].startswith("- v1.1050 plain usage and help text (row ARGS6")  # from v1.1050 (row ARGS6)
+    assert body[-14] == V1_1044_CODE and V1_1044_CODE.endswith(ADDED)  # from v1.1050 (row ARGS6); v1.1062 (row NUM1)
+    assert body[-14].startswith("  - v1.1044 code and tests: ") and body[-15].startswith("  - v1.1044 why: ")  # from v1.1062 (row NUM1), whose seven items end section 10
+    assert body[-13].startswith("- v1.1049 an invalid-choice line (row ARGS5")  # from v1.1050 (row ARGS6); v1.1062 (row NUM1)
+    assert body[-10].startswith("- v1.1050 plain usage and help text (row ARGS6")  # from v1.1050 (row ARGS6); v1.1062 (row NUM1)
     assert text.count(ADDED) == 1
     assert ADDED.isascii() and not any(d in ADDED for d in NO_DASH)
     assert len(V1_1044_CODE.encode("utf-8")) <= 6000

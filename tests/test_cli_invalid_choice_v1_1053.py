@@ -119,10 +119,10 @@ def section_10():
 def test_the_restated_sentences_stand_in_place():
     text, body = section_10()
     [why_1043] = [x for x in body if x.startswith("  - v1.1043 why drop it: ")]
-    main, why, code = body[-6], body[-5], body[-4]
+    main, why, code = body[-13], body[-12], body[-11]  # from v1.1062 (row NUM1), whose seven items end section 10
     assert main.startswith("- v1.1049 an invalid-choice line (row ARGS5")
     assert why.startswith("  - v1.1049 why: ") and code.startswith("  - v1.1049 code and tests: ")
-    assert body[-3].startswith("- v1.1050 plain usage and help text (row ARGS6")
+    assert body[-10].startswith("- v1.1050 plain usage and help text (row ARGS6")  # from v1.1062 (row NUM1), whose seven items end section 10
     homes = [why_1043, why_1043, main, main, why, why, code, code]
     for (old, new), home in zip(PAIRS, homes):
         assert old not in text and text.count(new) == 1 and home.count(new) == 1

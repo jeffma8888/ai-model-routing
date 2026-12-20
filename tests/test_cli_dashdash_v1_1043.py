@@ -209,8 +209,8 @@ def test_the_v1_1043_items_come_in_order_before_v1_1044_s(name):
     # them and end section 10
     text, lines = section_10()
     body = [x for x in lines if x.strip()]
-    assert body[-12:-9] == [MAIN, WHY, CODE]  # from v1.1050 (row ARGS6), whose three items end section 10
-    assert body[-9].startswith("- v1.1044 a `--` after another word before the command name (row ARGS4a")
+    assert body[-19:-16] == [MAIN, WHY, CODE]  # from v1.1050 (row ARGS6), whose three items ended section 10 until v1.1062; v1.1062 (row NUM1)
+    assert body[-16].startswith("- v1.1044 a `--` after another word before the command name (row ARGS4a")  # from v1.1062 (row NUM1), whose seven items end section 10
     x = {"MAIN": MAIN, "WHY": WHY, "CODE": CODE}[name]
     assert text.count(x) == 1
     assert x.isascii() and not any(d in x for d in NO_DASH) and len(x.encode("utf-8")) <= 6000

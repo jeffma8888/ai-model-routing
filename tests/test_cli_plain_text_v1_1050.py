@@ -178,11 +178,14 @@ def section_10():
 
 
 @pytest.mark.parametrize("name", ["MAIN", "WHY", "CODE"])
-def test_the_v1_1050_items_end_section_10_in_order(name):
+def test_the_v1_1050_items_come_in_order_before_v1_1062_s(name):
+    # named test_the_v1_1050_items_end_section_10_in_order until v1.1062 (row NUM1), whose seven items follow
+    # them and end section 10
     text, lines = section_10()
     body = [x for x in lines if x.strip()]
-    assert body[-3:] == [MAIN, WHY, CODE]
-    assert body[-4].startswith("  - v1.1049 code and tests: ")
+    assert body[-10:-7] == [MAIN, WHY, CODE]  # from v1.1062 (row NUM1), whose seven items end section 10
+    assert body[-11].startswith("  - v1.1049 code and tests: ")  # from v1.1062 (row NUM1), whose seven items end section 10
+    assert body[-7].startswith("- v1.1062 whole numbers (row NUM1")  # from v1.1062 (row NUM1)
     x = {"MAIN": MAIN, "WHY": WHY, "CODE": CODE}[name]
     assert text.count(x) == 1
     assert x.isascii() and not any(d in x for d in NO_DASH) and len(x.encode("utf-8")) <= 6000

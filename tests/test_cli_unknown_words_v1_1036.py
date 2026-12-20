@@ -220,7 +220,8 @@ def test_the_spec_items_follow_v1_1028_s_and_come_before_v1_1043_s():
     assert lines[at + 4 + len(ITEMS)].startswith("- v1.1044 a `--` after another word")  # from v1.1044 (row ARGS4a)
     assert lines[at + 7 + len(ITEMS)].startswith("- v1.1049 an invalid-choice line (row ARGS5")  # from v1.1049
     assert lines[at + 10 + len(ITEMS)].startswith("- v1.1050 plain usage and help text (row ARGS6")  # from v1.1050
-    assert lines[at + 13 + len(ITEMS):at + 15 + len(ITEMS)] == ["", "## 11. Demo (`demo.py`)"]  # from v1.1050 (row ARGS6)
+    assert lines[at + 13 + len(ITEMS)].startswith("- v1.1062 whole numbers (row NUM1")  # from v1.1062 (row NUM1)
+    assert lines[at + 20 + len(ITEMS):at + 22 + len(ITEMS)] == ["", "## 11. Demo (`demo.py`)"]  # from v1.1062 (row NUM1)
     for item in ITEMS:
         assert lines.count(item) == 1 and item.isascii() and not any(d in item for d in NO_DASH)
         assert len(item.encode("utf-8")) <= 6000
