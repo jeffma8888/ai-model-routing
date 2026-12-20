@@ -19,7 +19,7 @@ from test_json_nested_v1_1056 import ARRAY, CHANGELOG, DEPTH, DESIGN, END, NO_DA
 EXECUTOR = DESIGN.parent / "model_routing" / "executor.py"
 DEEP = {"array": ARRAY, "object": OBJECT, "object-with-k": '{"k": ' + OBJECT + "}"}
 NEAR = 100  # a depth every version CI runs reads, its recursion limit 1000 on 3.10 and 3.11 included
-HEAD7 = '  - v1.1058 a model output nested deeper than the decoder reads (row JSON4; 4.8 v1.1056): to v1.1057 the validator `json_validator` returns caught `TypeError` and `ValueError` alone around `json.loads(text)`, so on a text nested deeper than Python\'s decoder reads it let the decoder\'s `RecursionError` out, and `.call`, which runs the validator once the provider returns (step 2), let it out in place of an `invalid` attempt and the next model. On a text of 100,000 `[` and then 100,000 `]` the validator raised `RecursionError: maximum recursion depth exceeded while decoding a JSON array from a unicode string` on Python 3.10.20 and `RecursionError: Stack overflow (used 8144 kB) while decoding a JSON array from a unicode string` on 3.14.4, while it gave True on `{"k": 1}` and False on `{k`.'
+HEAD7 = '  - v1.1058 a model output nested deeper than the decoder reads (row JSON4; 4.8 v1.1056): to v1.1057 the validator `json_validator` returns caught `TypeError` and `ValueError` alone around `json.loads(text)`, so on a text nested deeper than Python\'s decoder reads it let the decoder\'s `RecursionError` out, and `.call`, which runs the validator once the provider returns (step 2), let it out in place of an `invalid` attempt and the next model. On a text of 100,000 `[` and then 100,000 `]` the validator raised `RecursionError: maximum recursion depth exceeded while decoding a JSON array from a unicode string` on Python 3.10.20 and `RecursionError: Stack overflow (used 8144 kB) while decoding a JSON array from a unicode string` on 3.14.4, whose kB figure is the stack the probe\'s own thread had in use, so another thread or caller may give another, while it gave True on `{"k": 1}` and False on `{k` (restated at v1.1059, row JSON4a, review iter-1033 nit 2, where it gave that message as what 3.14.4 says, with no word on its figure).'  # restated at v1.1059 (row JSON4a)
 BEFORE7 = '- Helper `json_validator(*required_keys) -> Callable[[str], bool]`: True when the text parses as a JSON object containing every key'
 AFTER7 = '- v1.11: `.call_delegated(decision, messages, tags=None, validate=None) -> CallResult` '
 R1056_OLD = "  - Stated limits: a model's output that 7's `json_validator` parses is no file and is read as at v1.1055, so one nested too deep still lets a `RecursionError` out of the validator (row JSON4); a provider's response body nested too deep is already a `ProviderError`, `unparseable response`, since 6 reads it under `except Exception`."
@@ -29,9 +29,9 @@ DOC = "A text nested deeper than Python's decoder reads gives False, as a text t
 CLAUSE = "v1.1058, spec, code and tests: the validator `json_validator` returns gives False on a model output nested deeper than Python's decoder reads, where v1.1057 let the decoder's `RecursionError` out of `Executor.call` (row JSON4)"
 LINE = "- v1.1058 (2026-12-20): spec, code and tests (7, 4.8, row JSON4). The validator `json_validator` returns gives False on a model output nested deeper than Python's decoder reads, an array or an object, as on any text that is no JSON, so `Executor.call` records an `invalid` attempt and tries the next model, where v1.1057 let the decoder's `RecursionError` out of the call. Every other message and output is v1.1057's."
 ITEMS7 = [
-    '    - Read: from v1.1058 the validator reads a `RecursionError` of its `json.loads` as a text that is no JSON and returns False, a nested array or a nested object alike, with its keys or without, so `.call` records the attempt as `invalid`, `validation failed`, and tries the next model, as for any output that is no JSON.',
+    '    - Read: from v1.1058 the validator reads a `RecursionError` of its `json.loads` as a text that is no JSON and returns False, a nested array or a nested object alike, with its keys or without, so every executor entry that takes `validate`, `.call`, `.call_pair`, `.call_delegated` and `.call_workflow`, records the attempt as `invalid`, `validation failed`, as for any output that is no JSON, and `.call` tries the next model (restated at v1.1059, row JSON4a, review iter-1033 nit 1, where it named `.call` alone).',  # restated at v1.1059 (row JSON4a)
     "    - Why: a model's output is text no writer of this repo controls, so an output too deep to parse fails the check, as a cut or garbled one does, and is no bug of the caller's; the validator returns a bool, so it has no message in which to name the depth.",
-    "    - Stated limits: the depth the decoder reads differs by Python version, by the build and by the stack in use at the call (4.8 v1.1056's why no stated depth), so an output one version refuses may parse and pass on another, and the validator checks no depth of its own; a text the decoder reads validates as at v1.1057, and `model_routing.__all__` keeps its 93 names.",
+    "    - Stated limits: the depth the decoder reads differs by Python version, by the build and by the stack in use at the call (4.8 v1.1056's why no stated depth), so an output one version refuses may parse and pass on another, and the validator checks no depth of its own; a text the decoder reads validates as at v1.1057, and `model_routing.__all__` keeps its 93 names. A text the decoder would read also gives False when the stack in use at the call leaves the decoder no room, as when the validator runs a few frames under the recursion limit, where v1.1057 let that `RecursionError` out too, and the validator does not tell that False from one for a text too deep, both being the decoder's `RecursionError` (restated at v1.1059, row JSON4a, review iter-1033 should-fix 1, where it said only that a text the decoder reads validates as at v1.1057).",  # restated at v1.1059 (row JSON4a)
     "    - Restated in place: 4.8 v1.1056's Stated limits gains a last sentence saying what v1.1058 changes, marked restated at v1.1058, row JSON4. Its other words keep their bytes.",
     "    - Code: the validator's one handler (model_routing/executor.py) is `except (TypeError, ValueError, RecursionError): return False`, and the factory's docstring gains a v1.1058 sentence; no other function changes.",
     "    - Tests (tests/test_json_validator_nested_v1_1058.py): the validator, with no key and with one, on an array, an object and an object holding the key, each nested 1,000,000 deep, a depth each test first checks the running decoder refuses; `.call` whose primary gives such an output, an `invalid` attempt and then the fallback's text; texts the decoder reads, as at v1.1057; the handler by its syntax tree and the docstring; the restated sentence and its mark; and the spec, CHANGELOG and Status lines.",
@@ -122,15 +122,20 @@ def test_v1_1056s_stated_limits_gains_the_restated_sentence():
     assert R1056_ADD.isascii() and not any(d in R1056_ADD for d in NO_DASH)
 
 
-def test_the_changelog_ends_with_v1_1058_and_the_status_line_leads_with_it():
+def test_the_changelog_holds_v1_1058_and_its_clause_comes_second_in_the_status_line():
+    # named test_the_changelog_ends_with_v1_1058_and_the_status_line_leads_with_it until v1.1059 (row JSON4a),
+    # whose line follows it and whose clause leads
     changelog = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")
-    assert changelog[-1] == LINE
-    assert changelog[-2].startswith("- v1.1057 (2026-12-20): ")
+    assert changelog[-2] == LINE
+    assert changelog[-3].startswith("- v1.1057 (2026-12-20): ")
+    assert changelog[-1].startswith("- v1.1059 (2026-12-20): ")  # from v1.1059 (row JSON4a)
     assert sum(x.startswith("- v1.1058 ") for x in changelog) == 1
     assert LINE.isascii() and not any(d in LINE for d in NO_DASH) and len(LINE.encode("utf-8")) <= 600
     assert " bytes" not in LINE  # a CHANGELOG line holds no byte count (15 v1.361)
     status = DESIGN.read_text(encoding="utf-8").split("\n")[2]
-    assert status.startswith("Status: v1.1058, 2026-12-20 (" + CLAUSE + "; v1.1057, docs and tests: ")
-    assert status.endswith(" (row ARGS6b)" + END)
+    assert status.startswith("Status: v1.1059, 2026-12-20 (v1.1059, ")  # the newest version leads (each version moves this pin)
+    assert status.count("(row JSON4a); " + CLAUSE + "; v1.1057, docs and tests: ") == 1  # from v1.1059 (row JSON4a)
+    assert status.endswith(" (row SAME2)" + END)  # from v1.1059 (row JSON4a)
     assert "; v1.1053, " not in status and "(row ARGS5b)" not in status
+    assert "; v1.1054, " not in status and "(row ARGS6b)" not in status  # from v1.1059 (row JSON4a)
     assert status.count("; v1.") == 4 and status.isascii() and len(status.encode("utf-8")) <= 6000
