@@ -455,7 +455,10 @@ def _json_value(path: PathLike):
     decoder's, so a caller that catches it or ``ValueError`` catches it as before. The seven readers of a whole JSON
     file parse by it (DESIGN 4.8 v1.977). From v1.979 an object that holds a name twice, at any depth, raises
     ``json.JSONDecodeError`` too, ``<path>: duplicate name <name> in one object`` at the first such name in the
-    text's order, where v1.978 kept the name's last value (DESIGN 4.8 v1.979, row JSON1)."""
+    text's order, where v1.978 kept the name's last value (DESIGN 4.8 v1.979, row JSON1). From v1.1056 a text nested
+    deeper than the decoder reads, whose ``RecursionError`` no ``except ValueError`` caught, raises ``ValueError``,
+    ``<path>: not JSON: nested too deep``, with no place in the text, since the decoder gives none and the depth it
+    gives up at differs by Python version (DESIGN 4.8 v1.1056, row JSON3)."""
     text = _json_text(path)
     try:
         return json.loads(text, object_pairs_hook=_one_name_each)
@@ -464,6 +467,8 @@ def _json_value(path: PathLike):
     except _NameTwice:
         name, pos = _name_twice(text)
         raise json.JSONDecodeError(f"{path}: duplicate name {name!r} in one object", text, pos) from None
+    except RecursionError:  # DESIGN 4.8 v1.1056 (row JSON3): a text nested deeper than the decoder reads
+        raise ValueError(f"{path}: not JSON: nested too deep") from None
 
 
 def load_workflows(path: PathLike, tasks: Optional[Mapping[str, Task]] = None) -> Dict[str, Workflow]:

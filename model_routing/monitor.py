@@ -396,7 +396,7 @@ def _numbered_lines(path: PathLike, handle, packed: bool, cut: Optional[List[str
             if not line.strip():
                 continue
         try:
-            value = json.loads(line)
+            value = _line_value(line)
         except ValueError as exc:
             if marked:
                 cut.append(f"{path}:{number}: left out a cut line a later write ended with the mark, read as a "
@@ -411,6 +411,17 @@ def _numbered_lines(path: PathLike, handle, packed: bool, cut: Optional[List[str
             raise ValueError(f"{path}:{number}: expected a JSON object, "
                              f"got {type(value).__name__}")
         yield number, value
+
+
+def _line_value(line: str):
+    """``json.loads(line)``, with a ``RecursionError`` of the decoder, a line nested deeper than it reads, raised as
+    ``ValueError("nested too deep")``, so ``_numbered_lines`` refuses such a line, or leaves it out as a cut or
+    marked line, as any other line that is no JSON (DESIGN 8.2 v1.1056, row JSON3). The decoder's own message is not
+    kept: it differs by Python version, as does the depth it gives up at."""
+    try:
+        return json.loads(line)
+    except RecursionError:
+        raise ValueError("nested too deep") from None
 
 
 def load_audits(path: PathLike) -> Dict[str, bool]:
