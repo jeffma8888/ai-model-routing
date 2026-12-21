@@ -219,17 +219,22 @@ CLAUSE = "v1.1064, spec, code and tests: `--X=--` reads `--` as the option's wor
 LINE = "- v1.1064 (2026-12-20): spec, code and tests (10, row NUM1b). Every option of the CLI given `=--` reads `--` as its word on every Python version, as 3.11 on do, so `--max-items=--` gets v1.1062's line, `got '--'`, and `--window=--` its own, where 3.10's argparse dropped the `--`, the option held an empty list and the run gave the library's line, a raw `TypeError` text or read files first, and a file option given `=--` names a file `--`. Every other word reads as at v1.1063."
 
 
-def test_the_changelog_ends_with_v1_1064_and_the_status_line_leads_with_it():
+def test_the_changelog_holds_v1_1064_and_its_clause_comes_second_in_the_status_line():
+    # named test_the_changelog_ends_with_v1_1064_and_the_status_line_leads_with_it until v1.1065 (row SAME4),
+    # whose line follows it and whose clause leads
     changelog = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")
-    assert changelog[-1] == LINE
-    assert changelog[-2].startswith("- v1.1063 (2026-12-20): ")
+    assert changelog[-2] == LINE
+    assert changelog[-3].startswith("- v1.1063 (2026-12-20): ")
+    assert changelog[-1].startswith("- v1.1065 (2026-12-20): ")  # from v1.1065 (row SAME4)
     assert sum(x.startswith("- v1.1064 ") for x in changelog) == 1
     assert LINE.isascii() and not any(d in LINE for d in NO_DASH) and len(LINE.encode("utf-8")) <= 600
     assert " bytes" not in LINE  # a CHANGELOG line holds no byte count (15 v1.361)
     status = DESIGN.read_text(encoding="utf-8").split("\n")[2]
-    assert status.startswith("Status: v1.1064, 2026-12-20 (" + CLAUSE + "; v1.1063, spec, code and tests: ")
-    assert status.endswith(" (row JSON5)" + END)
+    assert status.startswith("Status: v1.1065, 2026-12-20 (v1.1065, ")  # the newest version leads (each version moves this pin)
+    assert status.count("(row SAME4); " + CLAUSE + "; v1.1063, spec, code and tests: ") == 1  # from v1.1065 (row SAME4)
+    assert status.endswith(" (row SAME3)" + END)  # from v1.1065 (row SAME4)
     assert "; v1.1059, " not in status and "(row JSON4a)" not in status
+    assert "; v1.1060, " not in status and "(row JSON5)" not in status  # from v1.1065 (row SAME4)
     assert status.count("; v1.") == 4 and status.isascii() and len(status.encode("utf-8")) <= 6000
 
 

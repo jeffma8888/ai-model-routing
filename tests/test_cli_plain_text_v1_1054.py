@@ -92,11 +92,11 @@ def section_10():
 
 def test_the_v1_1050_main_item_is_restated_and_the_code_item_ends_with_the_v1_1054_sentence():
     text, body = section_10()
-    main, why, code = body[-10:-7]  # from v1.1062 (row NUM1), whose seven items end section 10
+    main, why, code = body[-15:-12]  # from v1.1062 (row NUM1), whose seven items end section 10; v1.1065 (row SAME4), whose five items end it
     assert main.startswith(MAIN_HEAD) and main.count(MAIN_NEW) == 1
     assert why.startswith("  - v1.1050 why: ")
     assert code.startswith(CODE_HEAD) and code.endswith(CODE_ADD)
-    assert body[-11].startswith("  - v1.1049 code and tests: ")  # from v1.1062 (row NUM1), whose seven items end section 10
+    assert body[-16].startswith("  - v1.1049 code and tests: ")  # from v1.1062 (row NUM1), whose seven items end section 10; v1.1065 (row SAME4), whose five items end it
     assert MAIN_OLD not in text and text.count(MAIN_NEW) == 1 and text.count(CODE_ADD) == 1
     for x in (MAIN_NEW, CODE_ADD):
         assert x.isascii() and not any(d in x for d in NO_DASH)
@@ -104,7 +104,7 @@ def test_the_v1_1050_main_item_is_restated_and_the_code_item_ends_with_the_v1_10
 
 
 def test_the_main_item_names_each_check_once_in_the_function_s_order():
-    main = section_10()[1][-10]  # from v1.1062 (row NUM1), whose seven items end section 10
+    main = section_10()[1][-15]  # from v1.1062 (row NUM1), whose seven items end section 10; v1.1065 (row SAME4), whose five items end it
     words = [w for _, _, w in CHECKS] + [w for _, w in REST[1:]]
     assert REST[0][1] == CHECKS[-1][2]  # the Windows check's `except` is the same words
     at = [main.find(w) for w in words]
@@ -146,16 +146,16 @@ def test_the_changelog_holds_v1_1054_and_its_clause_has_left_the_status_line():
     # test_the_changelog_holds_v1_1054_and_its_clause_ends_the_status_line until v1.1059 (row JSON4a),
     # whose clause pushed v1.1054's off
     changelog = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")
-    assert changelog[-11] == LINE
-    assert changelog[-12].startswith("- v1.1053 (2026-12-19): ")
-    assert changelog[-10].startswith("- v1.1055 (2026-12-20): ")  # from v1.1055 (row SAME2)
+    assert changelog[-12] == LINE
+    assert changelog[-13].startswith("- v1.1053 (2026-12-19): ")
+    assert changelog[-11].startswith("- v1.1055 (2026-12-20): ")  # from v1.1055 (row SAME2)
     assert sum(x.startswith("- v1.1054 ") for x in changelog) == 1
     assert LINE.isascii() and not any(d in LINE for d in NO_DASH) and len(LINE.encode("utf-8")) <= 600
     assert " bytes" not in LINE  # a CHANGELOG line holds no byte count (15 v1.361)
     status = DESIGN.read_text(encoding="utf-8").split("\n")[2]
-    assert status.startswith("Status: v1.1064, 2026-12-20 (v1.1064, ")  # the newest version leads (each version moves this pin)
+    assert status.startswith("Status: v1.1065, 2026-12-20 (v1.1065, ")  # the newest version leads (each version moves this pin)
     assert CLAUSE not in status and "; v1.1054, " not in status and "(row ARGS6b)" not in status  # from v1.1059 (row JSON4a)
-    assert status.endswith(" (row JSON5)" + END)  # from v1.1064 (row NUM1b)
+    assert status.endswith(" (row SAME3)" + END)  # from v1.1065 (row SAME4)
     assert "; v1.1049, " not in status and "(row ARGS5)" not in status
     assert "; v1.1050, " not in status and "(row ARGS6)" not in status  # from v1.1055 (row SAME2)
     assert "; v1.1053, " not in status and "(row ARGS5b)" not in status  # from v1.1058 (row JSON4)

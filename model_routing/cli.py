@@ -1112,7 +1112,7 @@ def _stats_lock(stats: str, outcomes: Optional[str], take: bool = False,
     lock = base + ".lock"
     if outcomes is not None:   # review iter-953 should-fix 2: the records would be appended to LOCK, then removed
         try:
-            given, held = Path(outcomes).resolve(), Path(lock).resolve()
+            given, held = _resolved(outcomes), _resolved(lock)   # DESIGN 10 v1.1065 (row SAME4)
         except (OSError, RuntimeError, ValueError):
             given = held = None
         if given is not None and (given == held or (_same_file(given.parent, held.parent)
@@ -1270,10 +1270,10 @@ def _cmd_calibrate(args) -> int:
         # v1.994: a hard link names the file too, which Path.resolve() does not find; v1.995: so may another
         # case of a stats file's name not yet written, which os.path.samefile cannot stat; v1.1061: asked as 3.14
         # asks it, so a path Path.exists cannot ask goes as there, on every Python version (row SAME3)
-        if outcomes_path.resolve() in (Path(args.results).resolve(), stats_path.resolve()) or _same_file(
+        if _resolved(outcomes_path) in (_resolved(args.results), _resolved(stats_path)) or _same_file(
                 outcomes_path, Path(args.results), stats_path) or _folded_stats(outcomes_path, stats_path):
             raise _BadInput(f"--outcomes {args.outcomes} names the results or the stats file")
-        if args.workflows is not None and (outcomes_path.resolve() == Path(args.workflows).resolve()
+        if args.workflows is not None and (_resolved(outcomes_path) == _resolved(args.workflows)
                                            or _same_file(outcomes_path, Path(args.workflows))):
             raise _BadInput(f"--outcomes {args.outcomes} names the workflows file")   # v1.723
         if run_line is not None:   # v1.723: before item_outcomes, which refuses it too
@@ -1468,6 +1468,15 @@ def _gzip_compressed(path: Path) -> bool:
         return handle.read(2) == _GZIP_START
 
 
+def _resolved(path) -> Path:
+    """``path`` made absolute with every symbolic link on it followed, ``Path(os.path.realpath(path))``, which is
+    what 3.13's and 3.14's ``Path.resolve()`` is, on every Python version (DESIGN 10 v1.1065, row SAME4). 3.10 to
+    3.12's ``Path.resolve()`` gives the same path for every path with no loop on it, and raises ``RuntimeError`` for a
+    symbolic link loop, which ``main`` does not catch; this returns the loop's own path, so the open after it raises
+    the system's ``OSError`` (ELOOP) and the run gets its one line, as on 3.13 and 3.14."""
+    return Path(os.path.realpath(path))
+
+
 def _append_refusal(path: Path) -> Optional[str]:
     """Why ``_append_outcomes`` could not append to ``path``, or None: the first of DESIGN 10 v1.996's reasons that
     holds for the path once resolved, so a symbolic link's target, a dangling link's included (row CAL4). Its folder
@@ -1478,7 +1487,7 @@ def _append_refusal(path: Path) -> Optional[str]:
     regular file, a named pipe or a device node say, comes before ``os.access``, so the answer is one on every
     Python from 3.10; the search and folder questions are asked of the path as given too, whose ``..`` the open
     walks through the folder before it while ``Path.resolve()`` drops that folder."""
-    target = path.resolve()
+    target = _resolved(path)
     folder = target.parent
     for probe in (path, target):
         try:
@@ -1532,7 +1541,7 @@ def _folded_name(path: Path, other: Path) -> bool:
         return False
     if other.exists():
         return False
-    a, b = path.resolve(), other.resolve()
+    a, b = _resolved(path), _resolved(other)
     return _same_file(a.parent, b.parent) and _caseless(a.name) == _caseless(b.name)
 
 
@@ -1555,7 +1564,7 @@ def _folded_stats(outcomes: Path, stats: Path) -> bool:
     3.14, where 3.10 to 3.13's ``Path.exists`` raised (review iter-1036 must-fix 1)."""
     if os.path.exists(outcomes) or os.path.exists(stats):
         return False
-    a, b = outcomes.resolve(), stats.resolve()
+    a, b = _resolved(outcomes), _resolved(stats)
     return _same_file(a.parent, b.parent) and _caseless(a.name) == _caseless(b.name)
 
 
@@ -2351,11 +2360,11 @@ def _cmd_pairs(args) -> int:
     out = Path(args.out)
     inputs = [Path(log) for log in args.log] + ([] if args.audits is None else [Path(args.audits)])
     # v1.998: a hard link names an input too, which Path.resolve() does not find (row SAME1)
-    if out.resolve() in [path.resolve() for path in inputs] or _same_file(out, *inputs):
+    if _resolved(out) in [_resolved(path) for path in inputs] or _same_file(out, *inputs):
         raise _BadInput(f"--out {args.out} names the log or the audits file")
     results = None if args.results is None else Path(args.results)
     # v1.1055: last, a RESULTS a folding volume would make FILE, neither written yet (row SAME2)
-    if results is not None and (results.resolve() in [path.resolve() for path in inputs + [out]]
+    if results is not None and (_resolved(results) in [_resolved(path) for path in inputs + [out]]
                                 or _same_file(results, *inputs, out) or _folded_outputs(results, out)):
         raise _BadInput(f"--results {args.results} names the log, the audits file or --out")
     records, wheres = _read_logs(args.log)  # DESIGN 10 v1.620: --log once per log; 8.2 v1.952 its warning
@@ -2395,7 +2404,7 @@ def _write_whole(files) -> None:
     handles, created = [], []
     try:
         for path, _ in files:
-            target = None if path.exists() else path.resolve()
+            target = None if path.exists() else _resolved(path)
             handles.append(path.open("a", encoding="utf-8", newline=""))
             if target is not None:
                 created.append(target)
@@ -2458,7 +2467,7 @@ def _cmd_consensus_labels(args) -> int:
         registry_path = Path(args.registry) if args.registry is not None else DATA_DIR / "models.json"
     out = Path(args.out)
     inputs = [Path(args.grades)] + ([] if registry_path is None else [registry_path])
-    if out.resolve() in [path.resolve() for path in inputs] or _same_file(out, *inputs):  # v1.998
+    if _resolved(out) in [_resolved(path) for path in inputs] or _same_file(out, *inputs):  # v1.998, v1.1065
         raise _BadInput(f"--out {args.out} names the grades file or the registry")
     grades = load_records(args.grades)
     registry = None if registry_path is None else Registry.load(registry_path)

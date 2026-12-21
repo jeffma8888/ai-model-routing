@@ -337,23 +337,25 @@ def test_the_restated_sentences_end_their_items_once():
         assert line.endswith(add) and design.count(add) == 1
 
 
-def test_the_changelog_holds_v1_1060_and_its_clause_ends_the_status_line():
+def test_the_changelog_holds_v1_1060_and_its_clause_has_left_the_status_line():
     # named test_the_changelog_ends_with_v1_1060_and_the_status_line_leads_with_it until v1.1061 (row SAME3),
-    # whose line follows it and whose clause leads, and
+    # whose line follows it and whose clause leads,
     # test_the_changelog_holds_v1_1060_and_its_clause_comes_second_in_the_status_line until v1.1064 (row NUM1b),
-    # whose clause made v1.1060's the line's last
+    # whose clause made v1.1060's the line's last, and
+    # test_the_changelog_holds_v1_1060_and_its_clause_ends_the_status_line until v1.1065 (row SAME4),
+    # whose clause pushed v1.1060's off
     changelog = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")
-    assert changelog[-5] == LINE
-    assert changelog[-6].startswith("- v1.1059 (2026-12-20): ")
-    assert changelog[-4].startswith("- v1.1061 (2026-12-20): ")  # from v1.1061 (row SAME3)
+    assert changelog[-6] == LINE
+    assert changelog[-7].startswith("- v1.1059 (2026-12-20): ")
+    assert changelog[-5].startswith("- v1.1061 (2026-12-20): ")  # from v1.1061 (row SAME3)
     assert sum(x.startswith("- v1.1060 ") for x in changelog) == 1
     assert LINE.isascii() and not any(d in LINE for d in NO_DASH) and len(LINE.encode("utf-8")) <= 600
     assert " bytes" not in LINE  # a CHANGELOG line holds no byte count (15 v1.361)
     status = DESIGN.read_text(encoding="utf-8").split("\n")[2]
-    assert status.startswith("Status: v1.1064, 2026-12-20 (v1.1064, ")  # the newest version leads (each version moves this pin)
-    assert status.count("(row SAME3); " + CLAUSE + "; earlier versions are in CHANGELOG.md)") == 1  # from v1.1064 (row NUM1b), the line's last
+    assert status.startswith("Status: v1.1065, 2026-12-20 (v1.1065, ")  # the newest version leads (each version moves this pin)
+    assert CLAUSE not in status and "; v1.1060, " not in status and "(row JSON5)" not in status  # from v1.1065 (row SAME4)
     assert "; v1.1059, " not in status and "(row JSON4a)" not in status  # from v1.1064 (row NUM1b)
-    assert status.endswith(" (row JSON5)" + END)  # from v1.1064 (row NUM1b)
+    assert status.endswith(" (row SAME3)" + END)  # from v1.1065 (row SAME4)
     assert "; v1.1055, " not in status and "(row SAME2)" not in status
     assert "; v1.1056, " not in status and "(row JSON3)" not in status  # from v1.1061 (row SAME3)
     assert status.count("; v1.") == 4 and status.isascii() and len(status.encode("utf-8")) <= 6000

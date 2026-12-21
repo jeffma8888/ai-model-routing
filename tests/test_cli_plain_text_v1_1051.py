@@ -132,13 +132,13 @@ def test_the_v1_1050_items_hold_the_restated_sentences_and_come_before_v1_1062_s
     # named test_the_v1_1050_items_hold_the_restated_sentences_and_still_end_section_10 until v1.1062 (row NUM1),
     # whose seven items follow them and end section 10
     text, body = section_10()
-    main, why, code = body[-10:-7]  # from v1.1062 (row NUM1), whose seven items end section 10
+    main, why, code = body[-15:-12]  # from v1.1062 (row NUM1), whose seven items end section 10; v1.1065 (row SAME4), whose five items end it
     assert main.startswith("- v1.1050 plain usage and help text (row ARGS6") and main.count(MAIN_NEW) == 1
     assert why.startswith("  - v1.1050 why: ") and why.count(WHY_NEW) == 1
     assert code.startswith("  - v1.1050 code and tests: ") and code.count(CODE_ADD) == 1  # from v1.1054 (row ARGS6b),
     # whose sentence follows it
-    assert body[-11].startswith("  - v1.1049 code and tests: ")  # from v1.1062 (row NUM1), whose seven items end section 10
-    assert body[-7].startswith("- v1.1062 whole numbers (row NUM1")  # from v1.1062 (row NUM1)
+    assert body[-16].startswith("  - v1.1049 code and tests: ")  # from v1.1062 (row NUM1), whose seven items end section 10; v1.1065 (row SAME4), whose five items end it
+    assert body[-12].startswith("- v1.1062 whole numbers (row NUM1")  # from v1.1062 (row NUM1); v1.1065 (row SAME4), whose five items end it
     assert OLD_MAIN not in text and OLD_WHY not in text and "same bytes on every version" not in text
     for x in (MAIN_NEW, WHY_NEW, CODE_ADD):
         assert text.count(x) == 1 and x.isascii() and not any(d in x for d in NO_DASH)
@@ -169,16 +169,16 @@ def test_the_changelog_holds_v1_1051_and_its_clause_has_left_the_status_line():
     # test_the_changelog_holds_v1_1051_and_its_clause_ends_the_status_line until v1.1056 (row JSON3),
     # whose clause pushed v1.1051's off
     changelog = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")
-    assert changelog[-14] == LINE
-    assert changelog[-15].startswith("- v1.1050 (2026-12-19): ")
-    assert changelog[-13].startswith("- v1.1052 (2026-12-19): ")  # from v1.1052 (row ARGS5a)
+    assert changelog[-15] == LINE
+    assert changelog[-16].startswith("- v1.1050 (2026-12-19): ")
+    assert changelog[-14].startswith("- v1.1052 (2026-12-19): ")  # from v1.1052 (row ARGS5a)
     assert sum(x.startswith("- v1.1051 ") for x in changelog) == 1
     assert LINE.isascii() and not any(d in LINE for d in NO_DASH) and len(LINE.encode("utf-8")) <= 600
     assert " bytes" not in LINE  # a CHANGELOG line holds no byte count (15 v1.361)
     status = DESIGN.read_text(encoding="utf-8").split("\n")[2]
-    assert status.startswith("Status: v1.1064, 2026-12-20 (v1.1064, ")  # the newest version leads (each version moves this pin)
+    assert status.startswith("Status: v1.1065, 2026-12-20 (v1.1065, ")  # the newest version leads (each version moves this pin)
     assert CLAUSE not in status and "; v1.1051, " not in status and "(row ARGS6a)" not in status  # from v1.1056 (row JSON3)
-    assert status.endswith(" (row JSON5)" + END)  # from v1.1064 (row NUM1b)
+    assert status.endswith(" (row SAME3)" + END)  # from v1.1065 (row SAME4)
     assert "; v1.1046, " not in status and "(row OPP3a)" not in status
     assert "; v1.1047, " not in status and "(row ARGS3b)" not in status  # from v1.1052 (row ARGS5a)
     assert "; v1.1050, " not in status and "(row ARGS6)" not in status  # from v1.1055 (row SAME2)

@@ -221,7 +221,8 @@ def test_the_spec_items_follow_v1_1028_s_and_come_before_v1_1043_s():
     assert lines[at + 7 + len(ITEMS)].startswith("- v1.1049 an invalid-choice line (row ARGS5")  # from v1.1049
     assert lines[at + 10 + len(ITEMS)].startswith("- v1.1050 plain usage and help text (row ARGS6")  # from v1.1050
     assert lines[at + 13 + len(ITEMS)].startswith("- v1.1062 whole numbers (row NUM1")  # from v1.1062 (row NUM1)
-    assert lines[at + 20 + len(ITEMS):at + 22 + len(ITEMS)] == ["", "## 11. Demo (`demo.py`)"]  # from v1.1062 (row NUM1)
+    assert lines[at + 20 + len(ITEMS)].startswith("- v1.1065 a symbolic link loop (row SAME4")  # from v1.1065 (row SAME4)
+    assert lines[at + 25 + len(ITEMS):at + 27 + len(ITEMS)] == ["", "## 11. Demo (`demo.py`)"]  # from v1.1062 (row NUM1); v1.1065 (row SAME4)
     for item in ITEMS:
         assert lines.count(item) == 1 and item.isascii() and not any(d in item for d in NO_DASH)
         assert len(item.encode("utf-8")) <= 6000
@@ -233,15 +234,15 @@ def test_the_changelog_holds_v1_1036_and_its_clause_has_left_the_status_line():
     # test_the_changelog_holds_v1_1036_and_its_clause_comes_second_in_the_status_line until v1.1041 (row DOC117),
     # whose clause pushed v1.1036's off
     changelog = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")
-    assert changelog[-29] == LINE
-    assert changelog[-30].startswith("- v1.1035 (2026-12-18): ")
-    assert changelog[-28].startswith("- v1.1037 (2026-12-18): ")  # from v1.1037 (row OPP3)
+    assert changelog[-30] == LINE
+    assert changelog[-31].startswith("- v1.1035 (2026-12-18): ")
+    assert changelog[-29].startswith("- v1.1037 (2026-12-18): ")  # from v1.1037 (row OPP3)
     assert sum(x.startswith("- v1.1036 ") for x in changelog) == 1
     assert LINE.isascii() and not any(d in LINE for d in NO_DASH) and len(LINE.encode("utf-8")) <= 600
     status = DESIGN.read_text(encoding="utf-8").split("\n")[2]
-    assert status.startswith("Status: v1.1064, 2026-12-20 (v1.1064, ")  # the newest version leads (each version moves this pin)
+    assert status.startswith("Status: v1.1065, 2026-12-20 (v1.1065, ")  # the newest version leads (each version moves this pin)
     assert CLAUSE not in status and "; v1.1036, " not in status and "(row ARGS3)" not in status  # from v1.1041 (row DOC117)
     assert "; v1.1032, " not in status and "(row DOC114)" not in status  # from v1.1037 (row OPP3)
-    assert status.endswith(" (row JSON5); earlier versions are in CHANGELOG.md)")
+    assert status.endswith(" (row SAME3); earlier versions are in CHANGELOG.md)")
     assert "; v1.1031, " not in status and "(row STATS2)" not in status
     assert status.count("; v1.") == 4 and status.isascii() and len(status.encode("utf-8")) <= 6000
