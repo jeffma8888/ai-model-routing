@@ -172,8 +172,8 @@ def test_caseless_is_unicode_canonical_caseless_matching():
 def test_v1_602s_comparison_gains_folded_name_after_same_file():
     body = outcomes_block()
     texts = [ast.unparse(n.test) for n in body if isinstance(n, ast.If)]
-    [results] = [x for x in texts if "Path(args.results).resolve()" in x]
-    assert results == ("outcomes_path.resolve() in (Path(args.results).resolve(), stats_path.resolve()) or "
+    [results] = [x for x in texts if "_resolved(args.results)" in x]
+    assert results == ("_resolved(outcomes_path) in (_resolved(args.results), _resolved(stats_path)) or "
                        "_same_file(outcomes_path, Path(args.results), stats_path) or "
                        "_folded_stats(outcomes_path, stats_path)")  # from v1.1061 (row SAME3), _folded_name
     # as 3.14 runs it, by _folded_stats (review iter-1036 must-fix 1)

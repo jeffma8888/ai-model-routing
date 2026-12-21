@@ -235,8 +235,8 @@ def test_v1_615s_results_comparison_gains_folded_outputs_after_same_file():
     # review iter-1029 must-fix 1 and nit 1: asked last, through a helper whose catch is OSError
     fn = pairs_function()
     texts = [ast.unparse(n.test) for n in fn.body if isinstance(n, ast.If)]
-    [comparison] = [x for x in texts if "results.resolve()" in x]
-    assert comparison == ("results is not None and (results.resolve() in [path.resolve() for path in inputs + [out]] "
+    [comparison] = [x for x in texts if "_resolved(results)" in x]
+    assert comparison == ("results is not None and (_resolved(results) in [_resolved(path) for path in inputs + [out]] "
                           "or _same_file(results, *inputs, out) or _folded_outputs(results, out))")
     assert "_folded_name" not in ast.unparse(fn)
     tree = ast.parse(CLI.read_text(encoding="utf-8"))

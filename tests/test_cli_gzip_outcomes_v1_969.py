@@ -120,9 +120,9 @@ def test_the_gzip_check_follows_the_three_comparisons_and_the_run_line_and_prece
         at = [i for i, x in enumerate(texts) if pred(i, x)]
         assert len(at) == 1
         return at[0]
-    results = place(lambda i, x: tests[i] is not None and "Path(args.results).resolve()" in tests[i]
-                    and "stats_path.resolve()" in tests[i])
-    workflows = place(lambda i, x: tests[i] is not None and "Path(args.workflows).resolve()" in tests[i])
+    results = place(lambda i, x: tests[i] is not None and "_resolved(args.results)" in tests[i]
+                    and "_resolved(stats_path)" in tests[i])
+    workflows = place(lambda i, x: tests[i] is not None and "_resolved(args.workflows)" in tests[i])
     run_line = place(lambda i, x: tests[i] == "run_line is not None")
     check = place(lambda i, x: tests[i] == "_gzip_compressed(outcomes_path)")
     digest = place(lambda i, x: x.startswith("digest = hashlib.sha256("))

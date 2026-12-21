@@ -144,11 +144,11 @@ def test_same_file_finds_a_hard_link_and_a_symbolic_link_and_nothing_else(tmp_pa
 def test_each_resolved_comparison_gains_a_same_file_call():
     body = outcomes_block()
     texts = [ast.unparse(n.test) for n in body if isinstance(n, ast.If)]
-    [results] = [x for x in texts if "Path(args.results).resolve()" in x]
-    [workflows] = [x for x in texts if "Path(args.workflows).resolve()" in x]
-    assert results.startswith("outcomes_path.resolve() in (Path(args.results).resolve(), stats_path.resolve()) or "
+    [results] = [x for x in texts if "_resolved(args.results)" in x]
+    [workflows] = [x for x in texts if "_resolved(args.workflows)" in x]
+    assert results.startswith("_resolved(outcomes_path) in (_resolved(args.results), _resolved(stats_path)) or "
                               "_same_file(outcomes_path, Path(args.results), stats_path)")  # v1.995 adds a third
-    assert workflows == ("args.workflows is not None and (outcomes_path.resolve() == Path(args.workflows).resolve() "
+    assert workflows == ("args.workflows is not None and (_resolved(outcomes_path) == _resolved(args.workflows) "
                          "or _same_file(outcomes_path, Path(args.workflows)))")
 
 

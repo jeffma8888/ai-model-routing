@@ -170,8 +170,8 @@ def function(name):
 
 def test_v1_602s_comparison_asks_folded_stats():
     texts = [ast.unparse(n.test) for n in outcomes_block() if isinstance(n, ast.If)]
-    [results] = [x for x in texts if "Path(args.results).resolve()" in x]
-    assert results == ("outcomes_path.resolve() in (Path(args.results).resolve(), stats_path.resolve()) or "
+    [results] = [x for x in texts if "_resolved(args.results)" in x]
+    assert results == ("_resolved(outcomes_path) in (_resolved(args.results), _resolved(stats_path)) or "
                        "_same_file(outcomes_path, Path(args.results), stats_path) or "
                        "_folded_stats(outcomes_path, stats_path)")
 
@@ -179,7 +179,7 @@ def test_v1_602s_comparison_asks_folded_stats():
 def test_folded_stats_is_folded_name_as_3_14_runs_it():
     body = [ast.unparse(x).replace("(a, b) = ", "a, b = ") for x in function("_folded_stats").body[1:]]  # 3.10: (a, b)
     assert body == ["if os.path.exists(outcomes) or os.path.exists(stats):\n    return False",
-                    "a, b = (outcomes.resolve(), stats.resolve())",
+                    "a, b = (_resolved(outcomes), _resolved(stats))",
                     "return _same_file(a.parent, b.parent) and _caseless(a.name) == _caseless(b.name)"]
 
 
