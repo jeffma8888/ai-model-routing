@@ -132,7 +132,7 @@ def test_a_good_run_beside_the_loops_writes_as_at_v1_1064(tmp_path, demo):
                              "--out", str(out / "o.jsonl")])
     assert (code, err) == (0, "") and (out / "o.jsonl").is_file()
     code, stdout, err = run(["pairs", "--log", str(demo / "calls.jsonl"), "--out", str(out / "p.jsonl")])
-    assert (code, err) == (0, "") and stdout.startswith(f"wrote ") and (out / "p.jsonl").is_file()
+    assert (code, err) == (0, "") and stdout.startswith("wrote ") and (out / "p.jsonl").is_file()
 
 
 # --- _resolved ---------------------------------------------------------------------------------------------------
@@ -169,14 +169,14 @@ def test_no_path_resolve_call_is_left_in_the_cli_and_these_functions_call_resolv
     assert callers == {"_stats_lock", "_cmd_calibrate", "_append_refusal", "_folded_name", "_folded_stats",
                        "_cmd_pairs", "_write_whole", "_cmd_consensus_labels"}
     [fn] = [f for f in ast.walk(tree()) if isinstance(f, ast.FunctionDef) and f.name == "_resolved"]
-    assert ast.unparse(fn.body[-1]) == "return Path(os.path.realpath(path))"
+    assert ast.unparse(fn.body[-1].body[0]) == "return Path(os.path.realpath(path))"  # from v1.1066 (row SAME4a), in its try
 
 
 # --- the spec --------------------------------------------------------------------------------------------------------
 
 ITEMS = [
     "- v1.1065 a symbolic link loop (row SAME4, SCOUT iter 1040 probe; 10 v1.602, v1.612, v1.615, v1.661, v1.995, v1.996, v1.998, v1.1001, v1.1055 and v1.1061): to v1.1064 the CLI asked `Path.resolve()` of the files a user names: in v1.602's, v1.612's, v1.661's, v1.998's and v1.1055's checks that an output names no input of the run, in v1.995's and v1.1061's comparison of FILE and the stats file, in v1.996's appendable check, in v1.1001's check that FILE is not the stats file's lock file, and in v1.615's whole write, to name a file it creates. On Python 3.10 to 3.12 `Path.resolve()` raises `RuntimeError: Symlink loop from 'PATH'` for a symbolic link loop, a link that names itself, links that name each other or a path through one, which no `except OSError` catches, while on 3.13 and 3.14 it is `os.path.realpath`, which returns such a path with the loop left unresolved, so the open after it raises the system's `OSError` (ELOOP). So at ab809744 a link that names itself, given as `pairs --log` (first or second), `--audits`, `--results` or `--out`, `consensus-labels --grades`, `--out` or `--registry` (with `--generator`), or `calibrate --outcomes`, or `--stats` beside `--outcomes`, with every other file good, ended on 3.10.20, 3.11.15 and 3.12.7 in that traceback, exit 1, while 3.13.0 and 3.14.4 exited 2 with one line, `error: [Errno N] Too many levels of symbolic links: 'PATH'`, N the system's ELOOP and PATH as given; so did two links that name each other as `pairs --out` and `calibrate --outcomes`, and a path through the link as `pairs --out` and `calibrate --stats`, while a FILE through the link got v1.996's `its folder does not exist` on 3.13 and 3.14. No run wrote anything on stdout or created a file. v1.1001's check caught the `RuntimeError` and so skipped its comparison on 3.10 to 3.12.",
-    "  - v1.1065 check: every `Path.resolve()` call of `model_routing/cli.py` is the new `_resolved(path)`, `Path(os.path.realpath(path))`, which is what 3.13's and 3.14's `Path.resolve()` is, on every Python version CI runs. So 3.10 to 3.12 give each run above the line 3.13 and 3.14 give, one `error:` line naming the path as given, exit 2, nothing on stdout and no file created or changed, and v1.1001's check makes its comparison there as on 3.13 and 3.14. `os.path.realpath` gives one answer on all five versions for each path of the iter 1041 probe: a link that names itself, links that name each other, a path through a loop, a link to a loop, a dangling link, a link to a file, a missing file and a `..` after a missing folder; and 3.10 to 3.12's `Path.resolve()` calls `os.path.realpath`, then asks `stat` of its answer only to raise the `RuntimeError` on ELOOP, so it is that answer for every path with no loop on it.",
+    "  - v1.1065 check: every `Path.resolve()` call of `model_routing/cli.py` is the new `_resolved(path)`, `Path(os.path.realpath(path))`, which is what 3.13's and 3.14's `Path.resolve()` is, on every Python version CI runs, for every path but a chain of links too deep for 3.10 to 3.12's `os.path.realpath` (v1.1066, row SAME4a). So 3.10 to 3.12 give each run above the line 3.13 and 3.14 give, one `error:` line naming the path as given, exit 2, nothing on stdout and no file created or changed, and v1.1001's check makes its comparison there as on 3.13 and 3.14. `os.path.realpath` gives one answer on all five versions for each path of the iter 1041 probe: a link that names itself, links that name each other, a path through a loop, a link to a loop, a dangling link, a link to a file, a missing file and a `..` after a missing folder; and 3.10 to 3.12's `Path.resolve()` calls `os.path.realpath`, then asks `stat` of its answer only to raise the `RuntimeError` on ELOOP, so it is that answer for every path with no loop on it.",
     "  - v1.1065 why not `strict=True`: `Path.resolve(strict=True)` raises `FileNotFoundError` for a path that does not exist, the usual case of an output not yet written, a FILE `calibrate` creates or a stats file not yet saved, so each check would need its own catch, and 3.10 to 3.12 raise the `RuntimeError` for a loop there too. Catching `RuntimeError` at each call, as v1.1001's check does, would leave each check to decide what a loop means and lose its comparison, where `_resolved` gives the loop's own path, as 3.13 and 3.14 do, so the comparisons and the open after them meet it as there.",
     "  - v1.1065 unchanged: every run whose files have no symbolic link loop on their path, on every version, and every run on 3.13 and 3.14, so every README transcript and evidence file; every message; `model_routing.__all__`. v1.1001's check keeps its `except (OSError, RuntimeError, ValueError)`, which `_resolved` reaches only by `os.path.realpath`'s own errors, a `ValueError` for a NUL byte say.",
     "  - v1.1065 code and tests: `_resolved(path)` (model_routing/cli.py) returns `Path(os.path.realpath(path))`; `_stats_lock`, `_cmd_calibrate`, `_append_refusal`, `_folded_name`, `_folded_stats`, `_cmd_pairs`, `_write_whole` and `_cmd_consensus_labels` call it where they called `Path.resolve()`, so no `.resolve()` call is left in the file. Tests (tests/test_cli_symlink_loop_v1_1065.py): a link that names itself as each file above, with every other file good, two links that name each other as `pairs --out` and `calibrate --outcomes`, and a path through the link as `pairs --out` and `calibrate --stats`, each one `error:` line naming the path as given, exit 2, nothing on stdout and the folder as it was, on every version; `calibrate --outcomes` through the link with v1.996's line; `_resolved` against `os.path.realpath`, and against `Path.resolve()` for paths with no loop; no `.resolve()` call left in the file and the functions that call `_resolved`, by its syntax tree; and this bullet, the CHANGELOG and Status lines.",
@@ -185,11 +185,13 @@ CLAUSE = "v1.1065, spec, code and tests: a symbolic link loop named as a file of
 LINE = "- v1.1065 (2026-12-20): spec, code and tests (10, row SAME4). A symbolic link loop named as a file of `pairs`, `consensus-labels` or `calibrate`, a link that names itself say, gets one line, `error: [Errno N] Too many levels of symbolic links: 'PATH'`, exit 2, with no file written on every Python version, as on 3.13 and 3.14, where 3.10 to 3.12 ended in a `RuntimeError` traceback, exit 1. Every other run and output is v1.1064's."
 
 
-def test_design_10_ends_with_the_v1_1065_bullet():
+def test_design_10_holds_the_v1_1065_bullet_before_v1_1066s():
+    # named test_design_10_ends_with_the_v1_1065_bullet until v1.1066 (row SAME4a), whose items follow it
     lines = DESIGN.read_text(encoding="utf-8").split("\n")
-    [eleven] = [i for i, x in enumerate(lines) if x.startswith("## 11. Demo")]
-    assert lines[eleven - 1] == "" and lines[eleven - 1 - len(ITEMS):eleven - 1] == ITEMS
-    assert lines[eleven - 2 - len(ITEMS)].startswith("  - v1.1062 code and tests: ")
+    [at] = [i for i, x in enumerate(lines) if x.startswith("- v1.1065 ")]
+    assert lines[at:at + len(ITEMS)] == ITEMS
+    assert lines[at - 1].startswith("  - v1.1062 code and tests: ")
+    assert lines[at + len(ITEMS)].startswith("- v1.1066 ")  # from v1.1066 (row SAME4a)
     assert sum(x.startswith("- v1.1065 ") for x in lines) == 1
     for x in ITEMS:
         assert x.isascii() and not any(d in x for d in NO_DASH) and len(x.encode("utf-8")) <= 6000 and "``" not in x
