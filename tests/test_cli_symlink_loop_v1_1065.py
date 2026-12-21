@@ -153,6 +153,22 @@ def test_resolved_is_os_path_realpath_and_path_resolve_where_there_is_no_loop(tm
     for path in plain:
         assert cli._resolved(path) == path.resolve(), path
     assert cli._resolved(me) == Path(os.path.realpath(tmp_path)) / "loop" / "self.jsonl"
+    # v1.1067 (row SAME4b, review iter-1041 should-fix 2): each path with no loop as a str, as v1.1001's lock check
+    # gives it, and as a Path, by value, text and type
+    (tmp_path / "far" / "deep").mkdir(parents=True)
+    os.symlink(tmp_path / "far" / "deep", tmp_path / "folder-link")
+    long = "n" * 300
+    texts = ["", ".", "..", f"{tmp_path}/real.jsonl/", "real.jsonl/", "folder-link/", f"{tmp_path}/folder-link/",
+             "folder-link/../real.jsonl", f"{tmp_path}/folder-link/../real.jsonl", "gone/..", "gone/../real.jsonl",
+             long, f"{tmp_path}/{long}"] + [str(path) for path in plain]
+    for text in texts:
+        for given in (text, Path(text)):
+            got, want = cli._resolved(given), Path(given).resolve()
+            assert (got, str(got), type(got)) == (want, str(want), type(want)), repr(given)
+    real = Path(os.path.realpath(tmp_path))
+    assert cli._resolved("") == cli._resolved(".") == real and cli._resolved("..") == real.parent
+    assert cli._resolved("folder-link/../real.jsonl") == real / "far" / "real.jsonl"  # the link's target's parent
+    assert cli._resolved("gone/../real.jsonl") == real / "real.jsonl" and cli._resolved(long) == real / long
 
 
 def tree():
@@ -179,7 +195,7 @@ ITEMS = [
     "  - v1.1065 check: every `Path.resolve()` call of `model_routing/cli.py` is the new `_resolved(path)`, `Path(os.path.realpath(path))`, which is what 3.13's and 3.14's `Path.resolve()` is, on every Python version CI runs, for every path but a chain of links too deep for 3.10 to 3.12's `os.path.realpath` (v1.1066, row SAME4a). So 3.10 to 3.12 give each run above the line 3.13 and 3.14 give, one `error:` line naming the path as given, exit 2, nothing on stdout and no file created or changed, and v1.1001's check makes its comparison there as on 3.13 and 3.14. `os.path.realpath` gives one answer on all five versions for each path of the iter 1041 probe: a link that names itself, links that name each other, a path through a loop, a link to a loop, a dangling link, a link to a file, a missing file and a `..` after a missing folder; and 3.10 to 3.12's `Path.resolve()` calls `os.path.realpath`, then asks `stat` of its answer only to raise the `RuntimeError` on ELOOP, so it is that answer for every path with no loop on it.",
     "  - v1.1065 why not `strict=True`: `Path.resolve(strict=True)` raises `FileNotFoundError` for a path that does not exist, the usual case of an output not yet written, a FILE `calibrate` creates or a stats file not yet saved, so each check would need its own catch, and 3.10 to 3.12 raise the `RuntimeError` for a loop there too. Catching `RuntimeError` at each call, as v1.1001's check does, would leave each check to decide what a loop means and lose its comparison, where `_resolved` gives the loop's own path, as 3.13 and 3.14 do, so the comparisons and the open after them meet it as there.",
     "  - v1.1065 unchanged: every run whose files have no symbolic link loop on their path, on every version, and every run on 3.13 and 3.14, so every README transcript and evidence file; every message; `model_routing.__all__`. v1.1001's check keeps its `except (OSError, RuntimeError, ValueError)`, which `_resolved` reaches only by `os.path.realpath`'s own errors, a `ValueError` for a NUL byte say.",
-    "  - v1.1065 code and tests: `_resolved(path)` (model_routing/cli.py) returns `Path(os.path.realpath(path))`; `_stats_lock`, `_cmd_calibrate`, `_append_refusal`, `_folded_name`, `_folded_stats`, `_cmd_pairs`, `_write_whole` and `_cmd_consensus_labels` call it where they called `Path.resolve()`, so no `.resolve()` call is left in the file. Tests (tests/test_cli_symlink_loop_v1_1065.py): a link that names itself as each file above, with every other file good, two links that name each other as `pairs --out` and `calibrate --outcomes`, and a path through the link as `pairs --out` and `calibrate --stats`, each one `error:` line naming the path as given, exit 2, nothing on stdout and the folder as it was, on every version; `calibrate --outcomes` through the link with v1.996's line; `_resolved` against `os.path.realpath`, and against `Path.resolve()` for paths with no loop; no `.resolve()` call left in the file and the functions that call `_resolved`, by its syntax tree; and this bullet, the CHANGELOG and Status lines.",
+    "  - v1.1065 code and tests: `_resolved(path)` (model_routing/cli.py) returns `Path(os.path.realpath(path))`; `_stats_lock`, `_cmd_calibrate`, `_append_refusal`, `_folded_name`, `_folded_stats`, `_cmd_pairs`, `_write_whole` and `_cmd_consensus_labels` call it where they called `Path.resolve()`, so no `.resolve()` call is left in the file. Tests (tests/test_cli_symlink_loop_v1_1065.py): a link that names itself as each file above, with every other file good, two links that name each other as `pairs --out` and `calibrate --outcomes`, and a path through the link as `pairs --out` and `calibrate --stats`, each one `error:` line naming the path as given, exit 2, nothing on stdout and the folder as it was, on every version; `calibrate --outcomes` through the link with v1.996's line; `_resolved` against `os.path.realpath`, and against `Path.resolve()` for paths with no loop, and from v1.1067 (row SAME4b, review iter-1041 should-fix 2) by value, text and type with each path given as a `str`, as v1.1001's lock check gives it, and as a `Path`: `''`, `.`, `..`, a file with a trailing slash, a link to a folder followed by `/` and by `/../FILE`, which names FILE beside the link's target, a missing folder's `..` and a 300-character name; no `.resolve()` call left in the file and the functions that call `_resolved`, by its syntax tree; and this bullet, the CHANGELOG and Status lines.",
 ]
 CLAUSE = "v1.1065, spec, code and tests: a symbolic link loop named as a file of `pairs`, `consensus-labels` or `calibrate` gets the system's one `error:` line, exit 2, on every Python version, as on 3.13 and 3.14, where 3.10 to 3.12's `Path.resolve()` let a `RuntimeError` traceback out, exit 1 (row SAME4)"
 LINE = "- v1.1065 (2026-12-20): spec, code and tests (10, row SAME4). A symbolic link loop named as a file of `pairs`, `consensus-labels` or `calibrate`, a link that names itself say, gets one line, `error: [Errno N] Too many levels of symbolic links: 'PATH'`, exit 2, with no file written on every Python version, as on 3.13 and 3.14, where 3.10 to 3.12 ended in a `RuntimeError` traceback, exit 1. Every other run and output is v1.1064's."
@@ -201,16 +217,16 @@ def test_the_changelog_holds_v1_1065_and_its_clause_comes_second_in_the_status_l
     # named test_the_changelog_ends_with_v1_1065_and_the_status_line_leads_with_it until v1.1066 (row SAME4a),
     # whose line follows it and whose clause leads
     changelog = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")
-    assert changelog[-2] == LINE
-    assert changelog[-3].startswith("- v1.1064 (2026-12-20): ")
-    assert changelog[-1].startswith("- v1.1066 (2026-12-20): ")  # from v1.1066 (row SAME4a)
+    assert changelog[-3] == LINE
+    assert changelog[-4].startswith("- v1.1064 (2026-12-20): ")
+    assert changelog[-2].startswith("- v1.1066 (2026-12-20): ")  # from v1.1066 (row SAME4a)
     assert sum(x.startswith("- v1.1065 ") for x in changelog) == 1
     assert LINE.isascii() and not any(d in LINE for d in NO_DASH) and len(LINE.encode("utf-8")) <= 600
     assert " bytes" not in LINE  # a CHANGELOG line holds no byte count (15 v1.361)
     status = DESIGN.read_text(encoding="utf-8").split("\n")[2]
-    assert status.startswith("Status: v1.1066, 2026-12-20 (v1.1066, ")  # the newest version leads (each version moves this pin)
+    assert status.startswith("Status: v1.1067, 2026-12-20 (v1.1067, ")  # the newest version leads (each version moves this pin)
     assert status.count("(row SAME4a); " + CLAUSE + "; v1.1064, spec, code and tests: ") == 1  # from v1.1066 (row SAME4a)
-    assert status.endswith(" (row NUM1)" + END)  # from v1.1066 (row SAME4a)
+    assert status.endswith(" (row NUM1a)" + END)  # from v1.1067 (row SAME4b)
     assert "; v1.1060, " not in status and "(row JSON5)" not in status
     assert "; v1.1061, " not in status and "(row SAME3)" not in status  # from v1.1066 (row SAME4a)
     assert status.count("; v1.") == 4 and status.isascii() and len(status.encode("utf-8")) <= 6000
