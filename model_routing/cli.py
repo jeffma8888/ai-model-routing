@@ -1476,8 +1476,12 @@ def _resolved(path) -> Path:
     which ``main`` does not catch; this returns the loop's own path, so the open after it raises the system's
     ``OSError`` (ELOOP) and the run gets its one line, as on 3.13 and 3.14. From v1.1066 (row SAME4a) a
     ``RecursionError`` of 3.10 to 3.12's ``os.path.realpath``, which calls itself once for each link nested in a
-    link's target, is read as the path made absolute with no link followed, ``Path(os.path.abspath(path))``: such a
-    path is past every system's bound on the links an open follows, so the open after it raises ELOOP there too."""
+    link's target, is read as the path made absolute with no link followed, ``Path(os.path.abspath(path))``: called
+    from a normal stack, such a path is past every system's bound on the links an open follows, so the open after
+    it raises ELOOP there too. ``RecursionError`` counts the caller's frames too, so from a stack already near the
+    limit a short chain the system opens can come back unresolved; each comparison of these paths that refuses an
+    output naming an input stands beside ``_same_file``, which asks the system by device and inode and so still
+    finds two names of one existing file (v1.1068, row SAME4c)."""
     try:
         return Path(os.path.realpath(path))
     except RecursionError:

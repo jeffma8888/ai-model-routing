@@ -191,15 +191,15 @@ def test_the_changelog_holds_v1_958_and_its_clause_has_left_the_status_line():
     # test_the_changelog_holds_v1_958_and_its_clause_ends_the_status_line until v1.963 (row LOG5e), whose clause
     # pushed v1.958's off
     changelog = _read(CHANGELOG).rstrip("\n").split("\n")
-    assert changelog[-110] == V1_958_LINE
-    assert changelog[-111].startswith("- v1.957 (2026-12-14): ")
+    assert changelog[-111] == V1_958_LINE
+    assert changelog[-112].startswith("- v1.957 (2026-12-14): ")
     assert sum(line.startswith("- v1.958 ") for line in changelog) == 1
     assert V1_958_LINE.isascii() and not any(d in V1_958_LINE for d in NO_DASH)
     assert len(V1_958_LINE.encode("utf-8")) <= 600 and "No package module" not in V1_958_LINE
     status = _read(DESIGN).split("\n")[2]
-    assert status.startswith("Status: v1.1067, 2026-12-20 (v1.1067, ")  # from v1.959 (row LOG3c)
+    assert status.startswith("Status: v1.1068, 2026-12-20 (v1.1068, ")  # from v1.959 (row LOG3c)
     assert "; v1.958, " not in status and "(row LOG2e)" not in status and CLAUSE_V1_958 not in status  # from v1.963 (row LOG5e)
     assert "; v1.957, " not in status and "(row LOG2d)" not in status  # from v1.962 (row LOG5b)
     assert "; v1.953, " not in status and "(row LOG3b)" not in status  # v1.958's clause pushed v1.953's off
-    assert status.endswith(" (row NUM1a); earlier versions are in CHANGELOG.md)")
+    assert status.endswith(" (row NUM1b); earlier versions are in CHANGELOG.md)")
     assert status.count("; v1.") == 4 and status.isascii()
