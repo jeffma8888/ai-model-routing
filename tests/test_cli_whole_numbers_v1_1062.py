@@ -206,20 +206,23 @@ CLAUSE = "v1.1062, spec, code and tests: every whole-number option of the CLI an
 LINE = "- v1.1062 (2026-12-20): spec, code and tests (10, row NUM1). Every whole-number option of the CLI and `--window`'s N read ASCII digits alone, refusing any other word argparse hands them, and one below the option's least value, with the usage line and `error: argument --X: must be an integer >= K, got '<word>'`, exit 2, as the arguments are parsed, where to v1.1061 16 options read every word Python's `int` reads and refused in three forms. A word of ASCII digits at or above K reads as at v1.1061."
 
 
-def test_the_changelog_holds_v1_1062_and_its_clause_comes_second_in_the_status_line():
+def test_the_changelog_holds_v1_1062_and_its_clause_ends_the_status_line():
     # named test_the_changelog_ends_with_v1_1062_and_the_status_line_leads_with_it until v1.1063 (row NUM1a),
-    # whose line follows it and whose clause leads
+    # whose line follows it and whose clause leads, and
+    # test_the_changelog_holds_v1_1062_and_its_clause_comes_second_in_the_status_line until v1.1066 (row SAME4a),
+    # whose clause made v1.1062's the line's last
     changelog = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")
-    assert changelog[-4] == LINE
-    assert changelog[-5].startswith("- v1.1061 (2026-12-20): ")
-    assert changelog[-3].startswith("- v1.1063 (2026-12-20): ")  # from v1.1063 (row NUM1a)
+    assert changelog[-5] == LINE
+    assert changelog[-6].startswith("- v1.1061 (2026-12-20): ")
+    assert changelog[-4].startswith("- v1.1063 (2026-12-20): ")  # from v1.1063 (row NUM1a)
     assert sum(x.startswith("- v1.1062 ") for x in changelog) == 1
     assert LINE.isascii() and not any(d in LINE for d in NO_DASH) and len(LINE.encode("utf-8")) <= 600
     assert " bytes" not in LINE  # a CHANGELOG line holds no byte count (15 v1.361)
     status = DESIGN.read_text(encoding="utf-8").split("\n")[2]
-    assert status.startswith("Status: v1.1065, 2026-12-20 (v1.1065, ")  # the newest version leads (each version moves this pin)
-    assert status.count("(row NUM1a); " + CLAUSE + "; v1.1061, spec, code and tests: ") == 1  # from v1.1063 (row NUM1a)
-    assert status.endswith(" (row SAME3)" + END)  # from v1.1065 (row SAME4)
+    assert status.startswith("Status: v1.1066, 2026-12-20 (v1.1066, ")  # the newest version leads (each version moves this pin)
+    assert status.count("(row NUM1a); " + CLAUSE + END) == 1  # from v1.1066 (row SAME4a), the line's last
+    assert "; v1.1061, " not in status and "(row SAME3)" not in status  # from v1.1066 (row SAME4a)
+    assert status.endswith(" (row NUM1)" + END)  # from v1.1066 (row SAME4a)
     assert "; v1.1057, " not in status and "(row CI43)" not in status
     assert "; v1.1058, " not in status and "(row JSON4)" not in status  # from v1.1063 (row NUM1a)
     assert status.count("; v1.") == 4 and status.isascii() and len(status.encode("utf-8")) <= 6000

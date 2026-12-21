@@ -1470,11 +1470,18 @@ def _gzip_compressed(path: Path) -> bool:
 
 def _resolved(path) -> Path:
     """``path`` made absolute with every symbolic link on it followed, ``Path(os.path.realpath(path))``, which is
-    what 3.13's and 3.14's ``Path.resolve()`` is, on every Python version (DESIGN 10 v1.1065, row SAME4). 3.10 to
-    3.12's ``Path.resolve()`` gives the same path for every path with no loop on it, and raises ``RuntimeError`` for a
-    symbolic link loop, which ``main`` does not catch; this returns the loop's own path, so the open after it raises
-    the system's ``OSError`` (ELOOP) and the run gets its one line, as on 3.13 and 3.14."""
-    return Path(os.path.realpath(path))
+    what 3.13's and 3.14's ``Path.resolve()`` is, on every Python version, for every path but a chain of links too
+    deep for 3.10 to 3.12's ``os.path.realpath`` (DESIGN 10 v1.1065, row SAME4). 3.10 to 3.12's ``Path.resolve()``
+    gives the same path for every path with no loop on it, and raises ``RuntimeError`` for a symbolic link loop,
+    which ``main`` does not catch; this returns the loop's own path, so the open after it raises the system's
+    ``OSError`` (ELOOP) and the run gets its one line, as on 3.13 and 3.14. From v1.1066 (row SAME4a) a
+    ``RecursionError`` of 3.10 to 3.12's ``os.path.realpath``, which calls itself once for each link nested in a
+    link's target, is read as the path made absolute with no link followed, ``Path(os.path.abspath(path))``: such a
+    path is past every system's bound on the links an open follows, so the open after it raises ELOOP there too."""
+    try:
+        return Path(os.path.realpath(path))
+    except RecursionError:
+        return Path(os.path.abspath(path))
 
 
 def _append_refusal(path: Path) -> Optional[str]:

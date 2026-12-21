@@ -234,13 +234,13 @@ def test_design_4_1_and_5_2_state_v1_806():
 
 def test_the_changelog_line_and_the_status_clause():
     changelog = CHANGELOG.read_text(encoding="utf-8").splitlines()
-    assert changelog[-260].startswith("- v1.806 (2026-12-04): spec, code and tests (4.1, 5.2, row CACHE6, part CACHE6a). ")
-    assert changelog[-260].isascii() and len(changelog[-260].encode("utf-8")) <= 600
+    assert changelog[-261].startswith("- v1.806 (2026-12-04): spec, code and tests (4.1, 5.2, row CACHE6, part CACHE6a). ")
+    assert changelog[-261].isascii() and len(changelog[-261].encode("utf-8")) <= 600
     assert sum(line.startswith("- v1.806 ") for line in changelog) == 1
     status = DESIGN.read_text(encoding="utf-8").splitlines()[2]
     # it led the line at v1.806, was second from v1.807 (row CACHE6b), third from v1.808 (row T87), fourth from
     # v1.809 (row T91) and fifth, the last, from v1.810 (row BUDGET3a), where v1.805's clause left the line; its own
     # clause left the line at v1.811 (row BUDGET3b), its CHANGELOG line staying
-    assert status.startswith("Status: v1.1065, 2026-12-20 (v1.1065, ")
+    assert status.startswith("Status: v1.1066, 2026-12-20 (v1.1066, ")
     assert "; v1.806, " not in status and "(row CACHE6a)" not in status
-    assert status.endswith("(row SAME3); earlier versions are in CHANGELOG.md)")
+    assert status.endswith("(row NUM1); earlier versions are in CHANGELOG.md)")

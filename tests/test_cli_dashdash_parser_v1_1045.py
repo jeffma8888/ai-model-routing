@@ -156,10 +156,10 @@ def test_the_v1_1044_code_and_tests_item_ends_with_the_v1_1045_sentences_before_
     # (row ARGS5), whose three items follow it and end section 10, as from v1.1050 (row ARGS6) its three do
     text, lines = section_10()
     body = [x for x in lines if x.strip()]
-    assert body[-19] == V1_1044_CODE and V1_1044_CODE.endswith(ADDED)  # from v1.1050 (row ARGS6); v1.1062 (row NUM1); v1.1065 (row SAME4), whose five items end it
-    assert body[-19].startswith("  - v1.1044 code and tests: ") and body[-20].startswith("  - v1.1044 why: ")  # from v1.1062 (row NUM1), whose seven items end section 10; v1.1065 (row SAME4), whose five items end it
-    assert body[-18].startswith("- v1.1049 an invalid-choice line (row ARGS5")  # from v1.1050 (row ARGS6); v1.1062 (row NUM1); v1.1065 (row SAME4), whose five items end it
-    assert body[-15].startswith("- v1.1050 plain usage and help text (row ARGS6")  # from v1.1050 (row ARGS6); v1.1062 (row NUM1); v1.1065 (row SAME4), whose five items end it
+    assert body[-23] == V1_1044_CODE and V1_1044_CODE.endswith(ADDED)  # from v1.1050 (row ARGS6); v1.1062 (row NUM1); v1.1065 (row SAME4), whose five items end it; v1.1066 (row SAME4a), whose four items end it
+    assert body[-23].startswith("  - v1.1044 code and tests: ") and body[-24].startswith("  - v1.1044 why: ")  # from v1.1062 (row NUM1), whose seven items end section 10; v1.1065 (row SAME4), whose five items end it; v1.1066 (row SAME4a), whose four items end it
+    assert body[-22].startswith("- v1.1049 an invalid-choice line (row ARGS5")  # from v1.1050 (row ARGS6); v1.1062 (row NUM1); v1.1065 (row SAME4), whose five items end it; v1.1066 (row SAME4a), whose four items end it
+    assert body[-19].startswith("- v1.1050 plain usage and help text (row ARGS6")  # from v1.1050 (row ARGS6); v1.1062 (row NUM1); v1.1065 (row SAME4), whose five items end it; v1.1066 (row SAME4a), whose four items end it
     assert text.count(ADDED) == 1
     assert ADDED.isascii() and not any(d in ADDED for d in NO_DASH)
     assert len(V1_1044_CODE.encode("utf-8")) <= 6000
@@ -173,16 +173,16 @@ def test_the_changelog_holds_v1_1045_and_its_clause_has_left_the_status_line():
     # test_the_changelog_holds_v1_1045_and_its_clause_ends_the_status_line until v1.1050 (row ARGS6),
     # whose clause pushed v1.1045's off
     changelog = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")
-    assert changelog[-21] == LINE
-    assert changelog[-22].startswith("- v1.1044 (2026-12-19): ")
-    assert changelog[-20].startswith("- v1.1046 (2026-12-19): ")  # from v1.1046 (row OPP3a)
+    assert changelog[-22] == LINE
+    assert changelog[-23].startswith("- v1.1044 (2026-12-19): ")
+    assert changelog[-21].startswith("- v1.1046 (2026-12-19): ")  # from v1.1046 (row OPP3a)
     assert sum(x.startswith("- v1.1045 ") for x in changelog) == 1
     assert LINE.isascii() and not any(d in LINE for d in NO_DASH) and len(LINE.encode("utf-8")) <= 600
     assert " bytes" not in LINE  # a CHANGELOG line holds no byte count (15 v1.361)
     status = DESIGN.read_text(encoding="utf-8").split("\n")[2]
-    assert status.startswith("Status: v1.1065, 2026-12-20 (v1.1065, ")  # the newest version leads (each version moves this pin)
+    assert status.startswith("Status: v1.1066, 2026-12-20 (v1.1066, ")  # the newest version leads (each version moves this pin)
     assert CLAUSE not in status and "; v1.1045, " not in status and "(row ARGS4b)" not in status  # from v1.1050 (row ARGS6)
-    assert status.endswith(" (row SAME3)" + END)  # from v1.1065 (row SAME4)
+    assert status.endswith(" (row NUM1)" + END)  # from v1.1066 (row SAME4a)
     assert "; v1.1040, " not in status and "(row STATS1d)" not in status
     assert "; v1.1041, " not in status and "(row DOC117)" not in status  # from v1.1046 (row OPP3a)
     assert status.count("; v1.") == 4 and status.isascii() and len(status.encode("utf-8")) <= 6000
