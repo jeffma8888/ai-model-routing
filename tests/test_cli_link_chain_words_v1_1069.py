@@ -13,10 +13,10 @@ CHANGELOG = ROOT / "CHANGELOG.md"
 NO_DASH = ("\u2013", "\u2014")
 END = "; earlier versions are in CHANGELOG.md)"
 
-LEAD = ("So at 1652f0a2 `c1199` given as `pairs --log`, `--audits`, `--results` or `--out`, `consensus-labels --grades` "
-        "or `--out`, or `calibrate --outcomes`, with every other file good for its flag but one (the "
-        "`consensus-labels --out` run was given the calls log as its grades file), ended on 3.10.20, 3.11.15 and "
-        "3.12.7 in that traceback, exit 1;")  # from v1.1070 (row SAME4e, review iter-1045 nit 3)
+# from row SAME4f (review iter-1046 nit 2) the lead test reads the words between these two, not v1.1070's whole
+# LEAD, which tests/test_cli_link_chain_words_v1_1070.py and tests/test_cli_link_chain_v1_1066.py's ITEMS pin
+GOOD = "with every other file good"
+ENDED = ", ended on 3.10.20, 3.11.15 and 3.12.7 in that traceback, exit 1;"
 WHY = ("`consensus-labels --out` is not in that list because the probe gave it the calls log as its grades file, "
        "which 3.13 and 3.14 refused for its first row")
 EXAMPLE = ("`pairs --log c20 --out c1199` gets one line naming that `--out` too, but the system's, from the whole write, "
@@ -53,11 +53,15 @@ def _items():
 def test_v1_1066s_lead_names_the_one_file_of_its_probe_given_for_another_flag():
     # named test_v1_1066s_lead_names_the_one_file_of_its_probe_that_was_not_good until v1.1070 (row SAME4e),
     # whose lead calls the calls log a file given as the grades file, not a file that was not good
+    # and from row SAME4f (review iter-1046 nit 2) it pins only what v1.1069 changed that still holds: between
+    # `with every other file good` and `ended` the lead names its one exception, the `consensus-labels --out` run
+    # and the calls log as its grades file, before the sentence that says why, as v1.1069's and v1.1070's words do
     lead, _, _ = _items()
-    assert lead.count(LEAD) == 1 and lead.count(WHY) == 1
-    assert lead.index(LEAD) < lead.index(WHY)   # the named exception comes before the sentence that says why
-    assert "with every other file good, ended" not in lead
-    assert lead.count("with every other file good") == 1
+    assert lead.count(GOOD) == 1 and lead.count(ENDED) == 1 and lead.count(WHY) == 1
+    named = lead[lead.index(GOOD) + len(GOOD):lead.index(ENDED)]
+    for part in (" but ", "`consensus-labels --out` run", "the calls log", "grades file"):
+        assert named.count(part) == 1, part
+    assert lead.index(ENDED) < lead.index(WHY)   # the named exception comes before the sentence that says why
 
 
 def test_v1_1066s_check_item_gives_the_example_and_the_rule_in_two_sentences():
@@ -83,6 +87,11 @@ def test_v1_1066s_code_and_tests_item_says_v1_1069():
 def test_the_changelog_holds_v1_1069_and_its_clause_comes_second_in_the_status_line():
     # named test_the_changelog_ends_with_v1_1069_and_the_status_line_leads_with_it until v1.1070 (row SAME4e),
     # whose line follows it and whose clause leads
+    """Named by DESIGN 10 v1.946's test-names rule, not for the clause's place now: `leads_with_it` while the
+    clause leads, `comes_second` at every place after the first and before the last, `ends_the_status_line` at
+    the last and `has_left_the_status_line` once it is pushed off, since the name changes only where the
+    assertions change form, and at every place between they pin the clause between the one before it and the
+    one after it the same way (row SAME4f, review iter-1046 nit 1)."""
     changelog = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")
     assert changelog[-3] == LINE
     assert changelog[-4].startswith("- v1.1068 (2026-12-20): ")

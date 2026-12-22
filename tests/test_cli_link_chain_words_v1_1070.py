@@ -81,6 +81,11 @@ def test_v1_1066s_code_and_tests_item_says_v1_1070():
 def test_the_changelog_holds_v1_1070_and_its_clause_comes_second_in_the_status_line():
     # named test_the_changelog_ends_with_v1_1070_and_the_status_line_leads_with_it until v1.1071 (row NUM2),
     # whose line follows it and whose clause leads
+    """Named by DESIGN 10 v1.946's test-names rule, not for the clause's place now: `leads_with_it` while the
+    clause leads, `comes_second` at every place after the first and before the last, `ends_the_status_line` at
+    the last and `has_left_the_status_line` once it is pushed off, since the name changes only where the
+    assertions change form, and at every place between they pin the clause between the one before it and the
+    one after it the same way (row SAME4f, review iter-1046 nit 1)."""
     changelog = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")
     assert changelog[-2] == LINE
     assert changelog[-3].startswith("- v1.1069 (2026-12-21): ")
