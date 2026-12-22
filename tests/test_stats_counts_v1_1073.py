@@ -35,9 +35,8 @@ CLAUSE = ("v1.1073, spec, code and tests: `wilson_lower_bound` and `Stats.add` r
 LINE = ("- v1.1073 (2026-12-22): spec, code and tests (4.3, row COUNT1, SCOUT iter 1050 probe). `wilson_lower_bound` "
         "and `Stats.add` refuse a count that is no `int` or is a `bool`, and `wilson_lower_bound` a confidence that is "
         "not a finite number in (0, 1), each with a `ValueError` naming the values, before any value is computed, so "
-        "`Stats.save` never writes a count `Stats.load` refuses. To v1.1072 a NaN count gave a bound of 0.0, a "
-        "confidence of 0 the point estimate and one of 1 a `StatisticsError`. Every bound of valid arguments keeps its "
-        "bits.")
+        "`Stats.save` never writes a count `Stats.load` refuses, and every bound of valid arguments keeps its bits. To "
+        "v1.1072 a NaN count gave a bound of 0.0, a confidence of 0 the point estimate and one of 1 a `StatisticsError`.")
 
 
 def counts_line(successes, trials):

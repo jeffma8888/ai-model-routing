@@ -296,13 +296,13 @@ def wilson_lower_bound(successes: int, trials: int, confidence: float = 0.95) ->
 
     Returns 0.0 when ``trials`` is 0, and exactly 0.0 when ``successes`` is 0, where the formula is 0 but floating
     point can leave a residue that differs by platform (DESIGN 4.3 v1.568). Raises ``ValueError`` first for a count
-    that is no int or a bool, negative or over ``trials``, or a confidence not finite in (0, 1) (DESIGN 4.3 v1.1073).
+    that is no int or is a bool, negative or over ``trials``, or a confidence not finite in (0, 1) (DESIGN 4.3 v1.1073).
     """
     _check_counts(successes, trials)
     _check_rate("confidence", confidence, open_ends=True)  # DESIGN 4.3 v1.1073: before the 0-trials return
     if trials == 0:
         return 0.0
-    z = NormalDist().inv_cdf(1 - (1 - confidence) / 2)  # first, so inv_cdf's own refusal still raises
+    z = NormalDist().inv_cdf(1 - (1 - confidence) / 2)  # before the 0-successes return, so inv_cdf's own refusal raises
     if successes == 0:  # the formula's value for z >= 0, with no floating-point residue
         return 0.0
     n = trials
