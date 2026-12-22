@@ -22,6 +22,7 @@ from test_readme_production import CHOSEN, PRODUCTION, PRODUCTION_CAP_V1_629, an
 from test_readme_trim import GROWN_V1_927, GROWN_V1_928, GROWN_V1_953, GROWN_V1_956, GROWN_V1_1010, GROWN_V1_1023, GROWN_V1_1032, GROWN_V1_1035, ADDED_V1_980  # v1.927 (row DEL1ic2)
 from test_readme_trim import (COST_PER_CORRECT_LEAD, GROWN_V1_922, PANEL_BULLET_V1_919, README_SHA256_V1_908,
                               README_SHA256_V1_918, without_v1_909, without_v1_919, without_v1_922)
+from test_readme_trim import ADDED_V1_1077  # v1.1077 (row TAG2): the tag:delegated sentence
 
 ROOT = Path(__file__).resolve().parents[1]
 README = ROOT / "README.md"
@@ -194,7 +195,7 @@ def test_without_v1_919_returns_a_text_without_the_bullet_as_it_is():
     # from v1.922 (row ENSEMBLE4c) without_v1_919 also takes off v1.922's words (GROWN_V1_922), and from v1.927
     # (row DEL1ic2) v1.927's (GROWN_V1_927)
     assert len(text.encode("utf-8")) - len(without_v1_919(text).encode("utf-8")) == len(
-        (PANEL_BULLET_V1_919 + "\n").encode("utf-8")) + GROWN_V1_922 + GROWN_V1_927 + GROWN_V1_928 + GROWN_V1_953 + GROWN_V1_956 + GROWN_V1_1010 + GROWN_V1_1023 + GROWN_V1_1032 + GROWN_V1_1035 + ADDED_V1_980
+        (PANEL_BULLET_V1_919 + "\n").encode("utf-8")) + GROWN_V1_922 + GROWN_V1_927 + GROWN_V1_928 + GROWN_V1_953 + GROWN_V1_956 + GROWN_V1_1010 + GROWN_V1_1023 + GROWN_V1_1032 + GROWN_V1_1035 + ADDED_V1_1077 + ADDED_V1_980
 
 
 def test_the_capped_sections_keep_their_bytes_and_design_states_them():

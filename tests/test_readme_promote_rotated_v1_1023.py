@@ -20,6 +20,7 @@ from test_readme_production import PRODUCTION, PRODUCTION_CAP, PRODUCTION_CAP_V1
 from test_readme_trim import (CHEAP_CUT_V1_1023, DROPPED_V1_1023, GROWN_V1_1023, GROWN_V1_1032, GROWN_V1_1035, HASH_END_V1_1023, LINKS_B7B2D24,
                               README_SHA256_V1_1009, README_SHA256_V1_1022, ROTATED_V1_1023, SWAPS_V1_1023, lost_links,
                               without_v1_1010, without_v1_1023)
+from test_readme_trim import ADDED_V1_1077  # v1.1077 (row TAG2): the tag:delegated sentence
 
 ROOT = Path(__file__).resolve().parents[1]
 README = ROOT / "README.md"
@@ -115,7 +116,7 @@ def test_the_readme_less_v1_1023_has_v1_1022_s_bytes_and_every_transcript_its_ow
     text = _read(README)
     assert hashlib.sha256(without_v1_1023(text).encode("utf-8")).hexdigest() == README_SHA256_V1_1022
     assert TRANSCRIPT.findall(text) == TRANSCRIPT.findall(without_v1_1023(text)) != []
-    assert _bytes(text) - _bytes(without_v1_1023(text)) == GROWN_V1_1023 + GROWN_V1_1032 + GROWN_V1_1035  # with v1.1032's (row DOC114)
+    assert _bytes(text) - _bytes(without_v1_1023(text)) == GROWN_V1_1023 + GROWN_V1_1032 + GROWN_V1_1035 + ADDED_V1_1077  # with v1.1032's (row DOC114)
     # without_v1_1010 reads through without_v1_1023, so it still gives v1.1009's bytes
     assert hashlib.sha256(without_v1_1010(text).encode("utf-8")).hexdigest() == README_SHA256_V1_1009
 

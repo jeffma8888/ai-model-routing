@@ -1704,9 +1704,29 @@ README_SHA256_V1_1074 = "b0bb3927a49f9c227c9bc927382daf3245c6caf9cfece97140f8bab
 
 def without_v1_1075(text):
     """`text` with v1.1074's package line where v1.1075 restated it (row TAG1b); on the README, v1.1074's bytes
-    (README_SHA256_V1_1074). A text without the new line is returned as it is."""
+    (README_SHA256_V1_1074). A text without the new line is returned as it is. From v1.1077 with v1.1076's bytes
+    first (without_v1_1077, row TAG2)."""
+    text = without_v1_1077(text)  # v1.1077 (row TAG2): v1.1076's bytes first
     assert text.count(PACKAGE_LINE_V1_1075) <= 1
     return text.replace(PACKAGE_LINE_V1_1075, PACKAGE_LINE_V1_1000, 1)
+
+
+# v1.1077 (row TAG2): the `report --by tag:delegated` bullet gains one sentence (SENTENCE_V1_1077, ADDED_V1_1077
+# its bytes), saying a plain call keeps a `delegated` tag its caller gives it; without_v1_1075 reads through
+# without_v1_1077, which puts v1.1076's bytes back (README_SHA256_V1_1076)
+SENTENCE_V1_1077 = (". A call made with `.call`, `.call_pair` or `.call_workflow` keeps a `delegated` tag you give it, "
+                    "so tag the calls of a sub-agent you run yourself `delegated: \"true\"` to count them with the "
+                    "hand-offs, and give a tag meant for anything else another name")
+ADDED_V1_1077 = len(SENTENCE_V1_1077.encode("utf-8"))
+README_SHA256_V1_1076 = "d720de1ae51b17c3d398832a073394b7d10455345e61365ae8673513813561c0"  # 8a3cc3f8's to d410faaf's README.md (v1.1075's; v1.1076 changed no README byte)
+
+
+def without_v1_1077(text):
+    """`text` with v1.1076's words where v1.1077 added a sentence (row TAG2): the `report --by tag:delegated` bullet
+    as v1.1076 had it; on the README, v1.1076's bytes (README_SHA256_V1_1076). A text without the sentence is
+    returned as it is."""
+    assert text.count(SENTENCE_V1_1077) <= 1
+    return text.replace(SENTENCE_V1_1077 + "\n", "\n", 1)
 
 
 def without_v1_950(text):

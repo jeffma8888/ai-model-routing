@@ -22,6 +22,7 @@ from test_readme_production import PRODUCTION, PRODUCTION_CAP_V1_629, anchors, l
 from test_readme_trim import (GROWN_V1_922, LLMROUTERBENCH_PANEL_V1_922, PANEL_BULLET_V1_919, PANEL_BULLET_V1_922,
                               README_SHA256_V1_921, without_v1_922)
 from test_readme_trim import GROWN_V1_927, GROWN_V1_928, GROWN_V1_953, GROWN_V1_956, GROWN_V1_1010, GROWN_V1_1023, GROWN_V1_1032, GROWN_V1_1035, ADDED_V1_980  # v1.927 (row DEL1ic2)
+from test_readme_trim import ADDED_V1_1077  # v1.1077 (row TAG2): the tag:delegated sentence
 
 ROOT = Path(__file__).resolve().parents[1]
 README = ROOT / "README.md"
@@ -153,7 +154,7 @@ def test_the_readme_less_v1_922_has_v1_921_s_bytes_and_every_transcript_its_own(
     text = _read(README)
     assert hashlib.sha256(without_v1_922(text).encode("utf-8")).hexdigest() == README_SHA256_V1_921
     assert TRANSCRIPT.findall(text) == TRANSCRIPT.findall(without_v1_922(text)) != []
-    assert len(text.encode("utf-8")) - len(without_v1_922(text).encode("utf-8")) == GROWN_V1_922 + GROWN_V1_927 + GROWN_V1_928 + GROWN_V1_953 + GROWN_V1_956 + GROWN_V1_1010 + GROWN_V1_1023 + GROWN_V1_1032 + GROWN_V1_1035 + ADDED_V1_980  # from v1.927
+    assert len(text.encode("utf-8")) - len(without_v1_922(text).encode("utf-8")) == GROWN_V1_922 + GROWN_V1_927 + GROWN_V1_928 + GROWN_V1_953 + GROWN_V1_956 + GROWN_V1_1010 + GROWN_V1_1023 + GROWN_V1_1032 + GROWN_V1_1035 + ADDED_V1_1077 + ADDED_V1_980  # from v1.927
     assert without_v1_922(without_v1_922(text)) == without_v1_922(text) != text
     assert without_v1_922("no such bullet") == "no such bullet"
 

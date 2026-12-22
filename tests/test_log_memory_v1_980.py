@@ -38,6 +38,7 @@ from model_routing import load_logs
 from model_routing.cli import main
 from test_readme_trim import GROWN_V1_1010, GROWN_V1_1023, GROWN_V1_1032, GROWN_V1_1035  # v1.1010 (row CAL7c)
 from test_readme_trim import ADDED_V1_980, MEMORY_BULLET_V1_980, README_SHA256_V1_979, without_v1_980
+from test_readme_trim import ADDED_V1_1077  # v1.1077 (row TAG2): the tag:delegated sentence
 
 ROOT = Path(__file__).resolve().parents[1]
 README = ROOT / "README.md"
@@ -99,7 +100,7 @@ def test_the_section_s_bytes_and_v1_979_s_readme_back():
     back = without_v1_980(text)
     assert hashlib.sha256(back.encode("utf-8")).hexdigest() == README_SHA256_V1_979
     # from v1.1010 (row CAL7c) without_v1_980 reads through without_v1_1010, so it takes out v1.1010's bytes too
-    assert len(text.encode("utf-8")) - len(back.encode("utf-8")) == ADDED_V1_980 + GROWN_V1_1010 + GROWN_V1_1023 + GROWN_V1_1032 + GROWN_V1_1035
+    assert len(text.encode("utf-8")) - len(back.encode("utf-8")) == ADDED_V1_980 + GROWN_V1_1010 + GROWN_V1_1023 + GROWN_V1_1032 + GROWN_V1_1035 + ADDED_V1_1077
     assert without_v1_980(back) == back  # a text without the bullet is returned as it is
 
 

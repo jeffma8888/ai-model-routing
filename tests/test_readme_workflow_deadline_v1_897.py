@@ -22,6 +22,7 @@ from test_readme_production import cap_problems, paragraphs, size
 from test_readme_trim import GROWN_V1_898, GROWN_V1_902, GROWN_V1_907, GROWN_V1_909, GROWN_V1_927, GROWN_V1_928, GROWN_V1_953, GROWN_V1_956, GROWN_V1_1010, GROWN_V1_1023, GROWN_V1_1032, GROWN_V1_1035, ADDED_V1_980, ADDED_V1_919, GROWN_V1_922  # v1.898 (row DOC82)
 from test_readme_trim import (ADDED_V1_897, EXECUTOR_LEAD_V1_737, README_SHA256_V1_896, WORKFLOW_DEADLINE_V1_897,
                               WORKFLOWS, WORKFLOWS_CAP, without_v1_897)
+from test_readme_trim import ADDED_V1_1077  # v1.1077 (row TAG2): the tag:delegated sentence
 from test_workflow_rate_limits import MESSAGES, PICK, _fail
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -92,7 +93,7 @@ def test_the_readme_less_the_paragraph_is_v1_896_s_and_every_transcript_keeps_it
     # from v1.898 (row DOC82), whose swaps take GROWN_V1_898 (-33) off the README and which without_v1_897 reads through
     # v1.919 (row DOC91): ADDED_V1_919, its `--panel-oracle-k` bullet in the evaluate subsection (tests/test_readme_panel_bound_v1_919.py)
     # v1.922 (row ENSEMBLE4c): GROWN_V1_922, the `--panel-oracle-k` bullet's LLMRouterBench words (tests/test_readme_panel_bound_v1_922.py)
-    assert len(text.encode("utf-8")) - len(without_v1_897(text).encode("utf-8")) == ADDED_V1_897 + GROWN_V1_898 + GROWN_V1_902 + GROWN_V1_907 + GROWN_V1_909 + GROWN_V1_927 + GROWN_V1_928 + GROWN_V1_953 + GROWN_V1_956 + GROWN_V1_1010 + GROWN_V1_1023 + GROWN_V1_1032 + GROWN_V1_1035 + ADDED_V1_980 + ADDED_V1_919 + GROWN_V1_922
+    assert len(text.encode("utf-8")) - len(without_v1_897(text).encode("utf-8")) == ADDED_V1_897 + GROWN_V1_898 + GROWN_V1_902 + GROWN_V1_907 + GROWN_V1_909 + GROWN_V1_927 + GROWN_V1_928 + GROWN_V1_953 + GROWN_V1_956 + GROWN_V1_1010 + GROWN_V1_1023 + GROWN_V1_1032 + GROWN_V1_1035 + ADDED_V1_1077 + ADDED_V1_980 + ADDED_V1_919 + GROWN_V1_922
 
 
 def test_without_v1_897_takes_the_paragraph_once_and_leaves_a_text_without_it():

@@ -28,6 +28,7 @@ from test_readme_trim import (DROPPED_V1_1010, GROWN_V1_1010, GROWN_V1_1023, GRO
                               README_SHA256_V1_1022, SAVE_CUT_V1_1010, SAVE_END_V1_1010, STEP9_END_V1_1009,
                               SWAPS_V1_1010, lost_links, without_v1_1000, without_v1_1010, without_v1_1023,
                               without_v1_1032, without_v1_1035)
+from test_readme_trim import ADDED_V1_1077  # v1.1077 (row TAG2): the tag:delegated sentence
 
 ROOT = Path(__file__).resolve().parents[1]
 README = ROOT / "README.md"
@@ -182,7 +183,7 @@ def test_the_readme_less_v1_1010_has_v1_1009_s_bytes_and_every_transcript_its_ow
     text = _read(README)
     assert hashlib.sha256(without_v1_1010(text).encode("utf-8")).hexdigest() == README_SHA256_V1_1009
     assert TRANSCRIPT.findall(text) == TRANSCRIPT.findall(without_v1_1010(text)) != []
-    assert _bytes(text) - _bytes(without_v1_1010(text)) == GROWN_V1_1010 + GROWN_V1_1023 + GROWN_V1_1032 + GROWN_V1_1035  # with v1.1023's (row OUT4b)
+    assert _bytes(text) - _bytes(without_v1_1010(text)) == GROWN_V1_1010 + GROWN_V1_1023 + GROWN_V1_1032 + GROWN_V1_1035 + ADDED_V1_1077  # with v1.1023's (row OUT4b)
     # without_v1_1000 reads through without_v1_1010, so it still gives v1.999's bytes
     assert hashlib.sha256(without_v1_1000(text).encode("utf-8")).hexdigest() == README_SHA256_V1_999
 

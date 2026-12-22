@@ -387,7 +387,7 @@ if decision.mode == "delegate":
 
 - Here the parent wrote the answer being checked, so on this `independent_of_generator` task (with stats that admit a judge from another family) inline is blocked (`parent_not_independent`) and the check goes to a judge from another family
 - An inline decision raises `ValueError`, because the parent does that work in its own call; so does a caller tag named `delegated` or `parent`
-- `model-routing report --log calls.jsonl --by tag:delegated` splits the spend between hand-offs (group `true`) and other calls (group `(none)`). The parent's share of a hand-off (writing the brief, reading the result) is spent in the parent's own calls, not in these records
+- `model-routing report --log calls.jsonl --by tag:delegated` splits the spend between hand-offs (group `true`) and other calls (group `(none)`). The parent's share of a hand-off (writing the brief, reading the result) is spent in the parent's own calls, not in these records. A call made with `.call`, `.call_pair` or `.call_workflow` keeps a `delegated` tag you give it, so tag the calls of a sub-agent you run yourself `delegated: "true"` to count them with the hand-offs, and give a tag meant for anything else another name
 
 ## Split a task into slices
 

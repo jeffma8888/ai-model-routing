@@ -31,6 +31,7 @@ import pytest
 from model_routing import (Budget, BudgetExceeded, BudgetLedger, Executor, FakeProvider, Monitor, Registry, Router,
                            Stats, load_tasks)
 from model_routing.cli import _build_parser, main
+from test_readme_trim import without_v1_1077  # v1.1077 (row TAG2)
 
 ROOT = Path(__file__).resolve().parents[1]
 TODAY = date(2026, 11, 27)
@@ -123,8 +124,10 @@ def test_it_names_each_part_of_the_pair_route():
     # and from v1.851 (row T115) that one names it no more (tests/test_health_readme_v1_851.py), so the README names
     # it once and its v1.850 words twice; from v1.902 (row DOC83) the deadline sentence in the paragraph on the
     # health rule names `.call_pair` (tests/test_readme_pair_deadline_v1_902.py), so it is named twice and its
-    # v1.901 words once
-    assert text.count("select_pair") == 2 and text.count("call_pair") == 2
+    # v1.901 words once; from v1.1077 (row TAG2) the `report --by tag:delegated` bullet names `.call_pair` too
+    # (tests/test_plain_call_handoff_tags_v1_1077.py), so it is named three times and its v1.1076 words twice
+    assert text.count("select_pair") == 2 and text.count("call_pair") == 3
+    assert without_v1_1077(text).count("call_pair") == 2  # from v1.1077 (row TAG2)
     assert without_v1_902(text).count("call_pair") == 1
     assert without_v1_851(text).count("call_pair") == 2
     assert [p for p in text.split("\n\n") if "select_pair" in p and PARAGRAPH not in p][0].startswith(

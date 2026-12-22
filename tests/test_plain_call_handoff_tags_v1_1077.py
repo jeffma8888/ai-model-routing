@@ -133,6 +133,17 @@ def _no_dash(text):
     return text.isascii() and "\u2013" not in text and "\u2014" not in text
 
 
+def test_without_v1_1077_puts_v1_1076s_readme_back():
+    import hashlib
+    from test_readme_trim import ADDED_V1_1077, README_SHA256_V1_1076, SENTENCE_V1_1077, without_v1_1077
+    text = README.read_text(encoding="utf-8")
+    assert SENTENCE_V1_1077 == ". " + README_WORDS and text.count(SENTENCE_V1_1077 + "\n") == 1
+    back = without_v1_1077(text)
+    assert len(text.encode("utf-8")) - len(back.encode("utf-8")) == ADDED_V1_1077 == 252
+    assert hashlib.sha256(back.encode("utf-8")).hexdigest() == README_SHA256_V1_1076
+    assert without_v1_1077(back) == back
+
+
 def test_readme_says_a_plain_calls_delegated_tag_is_counted_as_written():
     lines = README.read_text(encoding="utf-8").split("\n")
     [at] = [i for i, x in enumerate(lines) if x.startswith(README_LEAD)]

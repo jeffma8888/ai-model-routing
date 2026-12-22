@@ -33,6 +33,7 @@ from test_readme_production import PRODUCTION, PRODUCTION_CAP_V1_629, size
 from test_readme_trim import GROWN_V1_898, GROWN_V1_902, GROWN_V1_907, GROWN_V1_909, GROWN_V1_927, GROWN_V1_928, GROWN_V1_953, GROWN_V1_956, GROWN_V1_1010, GROWN_V1_1023, GROWN_V1_1032, GROWN_V1_1035, ADDED_V1_980, ADDED_V1_919, GROWN_V1_922  # v1.898 (row DOC82)
 from test_readme_trim import (ADDED_V1_889, ADDED_V1_897, ATTEMPTS_V1_888, README_SHA256_V1_887,
                               README_SHA256_V1_888, REDACTION_V1_889, SWAPS_V1_889, without_v1_888, without_v1_889)
+from test_readme_trim import ADDED_V1_1077  # v1.1077 (row TAG2): the tag:delegated sentence
 
 ROOT = Path(__file__).resolve().parents[1]
 README = ROOT / "README.md"
@@ -209,7 +210,7 @@ def test_the_readme_less_v1_889_has_v1_888s_bytes_and_every_transcript_its_own()
     # v1.897 (row DOC81): without_v1_889 reads through without_v1_897, so its paragraph is out too
     # v1.919 (row DOC91): ADDED_V1_919, its `--panel-oracle-k` bullet in the evaluate subsection (tests/test_readme_panel_bound_v1_919.py)
     # v1.922 (row ENSEMBLE4c): GROWN_V1_922, the `--panel-oracle-k` bullet's LLMRouterBench words (tests/test_readme_panel_bound_v1_922.py)
-    assert len(text.encode("utf-8")) == len(without_v1_889(text).encode("utf-8")) + ADDED_V1_889 + ADDED_V1_897 + GROWN_V1_898 + GROWN_V1_902 + GROWN_V1_907 + GROWN_V1_909 + GROWN_V1_927 + GROWN_V1_928 + GROWN_V1_953 + GROWN_V1_956 + GROWN_V1_1010 + GROWN_V1_1023 + GROWN_V1_1032 + GROWN_V1_1035 + ADDED_V1_980 + ADDED_V1_919 + GROWN_V1_922  # from v1.898 (row DOC82)
+    assert len(text.encode("utf-8")) == len(without_v1_889(text).encode("utf-8")) + ADDED_V1_889 + ADDED_V1_897 + GROWN_V1_898 + GROWN_V1_902 + GROWN_V1_907 + GROWN_V1_909 + GROWN_V1_927 + GROWN_V1_928 + GROWN_V1_953 + GROWN_V1_956 + GROWN_V1_1010 + GROWN_V1_1023 + GROWN_V1_1032 + GROWN_V1_1035 + ADDED_V1_1077 + ADDED_V1_980 + ADDED_V1_919 + GROWN_V1_922  # from v1.898 (row DOC82)
     # without_v1_888 reads through without_v1_889, so it still gives v1.887's bytes
     assert hashlib.sha256(without_v1_888(text).encode("utf-8")).hexdigest() == README_SHA256_V1_887
 

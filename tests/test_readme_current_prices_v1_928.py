@@ -19,6 +19,7 @@ from test_readme_production import PRODUCTION, PRODUCTION_CAP, PRODUCTION_CAP_V1
 from test_readme_trim import (GROWN_V1_927, GROWN_V1_928, GROWN_V1_953, GROWN_V1_956, GROWN_V1_1010, GROWN_V1_1023, GROWN_V1_1032, GROWN_V1_1035, ADDED_V1_980, PAIR_LEAD, PAIR_V1_927, PRICES_V1_927, PRICES_V1_928,
                               README_SHA256_V1_926, README_SHA256_V1_927, SIDES_CLAUSE_V1_927, SWAPS_V1_928,
                               without_v1_927, without_v1_928)
+from test_readme_trim import ADDED_V1_1077  # v1.1077 (row TAG2): the tag:delegated sentence
 from test_report_deadline_cut import cli
 from test_report_sides_cli import pair_file, registry_file
 
@@ -123,10 +124,10 @@ def test_the_readme_less_v1_928_has_v1_927s_bytes_and_every_transcript_its_own()
     text = _readme()
     assert hashlib.sha256(without_v1_928(text).encode("utf-8")).hexdigest() == README_SHA256_V1_927
     assert TRANSCRIPT.findall(text) == TRANSCRIPT.findall(without_v1_928(text)) != []
-    assert len(text.encode("utf-8")) - len(without_v1_928(text).encode("utf-8")) == GROWN_V1_928 + GROWN_V1_953 + GROWN_V1_956 + GROWN_V1_1010 + GROWN_V1_1023 + GROWN_V1_1032 + GROWN_V1_1035 + ADDED_V1_980  # from v1.953
+    assert len(text.encode("utf-8")) - len(without_v1_928(text).encode("utf-8")) == GROWN_V1_928 + GROWN_V1_953 + GROWN_V1_956 + GROWN_V1_1010 + GROWN_V1_1023 + GROWN_V1_1032 + GROWN_V1_1035 + ADDED_V1_1077 + ADDED_V1_980  # from v1.953
     # without_v1_927 reads through without_v1_928, so it still gives v1.926's bytes
     assert hashlib.sha256(without_v1_927(text).encode("utf-8")).hexdigest() == README_SHA256_V1_926
-    assert len(text.encode("utf-8")) - len(without_v1_927(text).encode("utf-8")) == GROWN_V1_927 + GROWN_V1_928 + GROWN_V1_953 + GROWN_V1_956 + GROWN_V1_1010 + GROWN_V1_1023 + GROWN_V1_1032 + GROWN_V1_1035 + ADDED_V1_980  # from v1.953
+    assert len(text.encode("utf-8")) - len(without_v1_927(text).encode("utf-8")) == GROWN_V1_927 + GROWN_V1_928 + GROWN_V1_953 + GROWN_V1_956 + GROWN_V1_1010 + GROWN_V1_1023 + GROWN_V1_1032 + GROWN_V1_1035 + ADDED_V1_1077 + ADDED_V1_980  # from v1.953
 
 
 def test_without_v1_928_returns_a_text_without_the_words_as_it_is():
