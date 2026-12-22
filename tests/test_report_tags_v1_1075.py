@@ -143,8 +143,11 @@ def test_a_tag_report_reads_its_own_key_alone():
     assert sorted((row["group"], row["calls"]) for row in rows) == [("dev", 1), ("prod", 1)]
 
 
-def test_good_tags_give_v1_1074_rows():
-    records = [rec("c0", {"team": "7"}), rec("c1", {"team": "8", "env": 7}), rec("c2", {"team": "7"})]
+# from v1.1078 (row TAG1c, review iter-1056 nit 2) also with each `tags` a mapping that is no dict, grouped by its tag
+@pytest.mark.parametrize("mapping", [dict, types.MappingProxyType])
+def test_good_tags_give_v1_1074_rows(mapping):
+    records = [rec("c0", mapping({"team": "7"})), rec("c1", mapping({"team": "8", "env": 7})),
+               rec("c2", mapping({"team": "7"}))]
     rows = report(records, by="tag:team")
     assert [(row["group"], row["calls"], row["cost_usd"]) for row in rows] == [("7", 2, 0.002), ("8", 1, 0.001)]
 
