@@ -192,8 +192,10 @@ def test_design_10_v1_1071_clause_and_the_changelog_line():
                    "'<word>'`"):
         assert lead.count(phrase) == 1, phrase
     status = next(x for x in lines if x.startswith("Status: "))
-    assert status.startswith("Status: v1.1071, 2026-12-21 (v1.1071, spec, code and tests: ")
+    assert status.startswith("Status: v1.1072, 2026-12-21 (v1.1072, ")  # the newest version leads (each version moves this pin)
+    assert status.count("(row CAL3a); v1.1071, spec, code and tests: ") == 1  # from v1.1072 (row CAL3a), v1.1071's second
     assert status.count("(row NUM2); v1.1070, docs and tests: ") == 1
     changelog = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")
-    assert changelog[-1].startswith("- v1.1071 (2026-12-21): spec, code and tests (10, row NUM2). ")
-    assert len(changelog[-1].encode()) < 600
+    assert changelog[-2].startswith("- v1.1071 (2026-12-21): spec, code and tests (10, row NUM2). ")
+    assert changelog[-1].startswith("- v1.1072 (2026-12-21): ")  # from v1.1072 (row CAL3a)
+    assert len(changelog[-2].encode()) < 600
