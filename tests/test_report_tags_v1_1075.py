@@ -205,11 +205,14 @@ SUBS = ["  - Rule", "  - Where", "  - Why refuse, not group by the value's JSON 
         "  - Tests (tests/test_report_tags_v1_1075.py)"]
 
 
-def test_design_8_3_ends_with_v1_1075_s_block():
+def test_design_8_3_states_v1_1075_s_block_before_v1_1077_s_bullet():
+    # named test_design_8_3_ends_with_v1_1075_s_block until v1.1077 (row TAG2), whose 8.3 bullet follows
+    # v1.1075's block, the section's end after it
     lines = DESIGN.read_text(encoding="utf-8").split("\n")
     [at] = [i for i, x in enumerate(lines) if x.startswith(LEAD)]
     assert lines[at - 1].startswith("  - Tests (tests/test_record_place_docs_v1_992.py): ")
-    assert lines[at + 1 + len(SUBS)] == "" and lines[at + 2 + len(SUBS)] == "## 9. Data files"
+    assert lines[at + 1 + len(SUBS)].startswith("- v1.1077 a tag's group is the value written (row TAG2, ")  # from v1.1077
+    assert lines[at + 2 + len(SUBS)] == "" and lines[at + 3 + len(SUBS)] == "## 9. Data files"  # from v1.1077
     block = lines[at:at + 1 + len(SUBS)]
     assert [x.split(":")[0] for x in block[1:]] == SUBS
     text = "\n".join(block)
@@ -232,15 +235,15 @@ def test_the_changelog_holds_v1_1075_and_its_clause_comes_second_in_the_status_l
     assertions change form, and at every place between they pin the clause between the one before it and the
     one after it the same way (row SAME4f, review iter-1046 nit 1)."""
     changelog = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")
-    assert changelog[-2] == LINE
-    assert changelog[-3].startswith("- v1.1074 (2026-12-22): ")
-    assert changelog[-1].startswith("- v1.1076 (2026-12-22): ")  # from v1.1076 (row MSG1)
+    assert changelog[-3] == LINE
+    assert changelog[-4].startswith("- v1.1074 (2026-12-22): ")
+    assert changelog[-2].startswith("- v1.1076 (2026-12-22): ")  # from v1.1076 (row MSG1)
     assert sum(x.startswith("- v1.1075 ") for x in changelog) == 1
     assert LINE.isascii() and "\u2013" not in LINE and "\u2014" not in LINE and len(LINE.encode("utf-8")) <= 600
     status = DESIGN.read_text(encoding="utf-8").split("\n")[2]
-    assert status.startswith("Status: v1.1076, 2026-12-22 (v1.1076, ")  # the newest version leads (each version moves this pin)
+    assert status.startswith("Status: v1.1077, 2026-12-22 (v1.1077, ")  # the newest version leads (each version moves this pin)
     assert status.count("(row MSG1); " + CLAUSE + "; v1.1074, spec, code and tests: ") == 1  # from v1.1076 (row MSG1)
-    assert status.endswith(" (row CAL3a)" + END)  # from v1.1076 (row MSG1)
+    assert status.endswith(" (row COUNT1)" + END)  # from v1.1077 (row TAG2)
     assert "; v1.1070, " not in status and "(row SAME4e)" not in status  # v1.1075's clause pushed v1.1070's off
     assert "; v1.1071, " not in status and "(row NUM2)" not in status  # from v1.1076 (row MSG1)
     assert status.count("; v1.") == 4 and status.isascii() and len(status.encode("utf-8")) <= 6000
