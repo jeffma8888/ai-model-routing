@@ -152,16 +152,18 @@ def section(start, stop):
     return text[text.index(start):text.index(stop)]
 
 
-def test_design_8_3_ends_with_v1_992_after_v1_991():
+def test_design_8_3_holds_v1_992_after_v1_991():
+    # named test_design_8_3_ends_with_v1_992_after_v1_991 until v1.1075 (row TAG1b), whose item follows it
     lines = section("### 8.3 ", "## 9. ").split("\n")
     head = [i for i, x in enumerate(lines)
             if x.startswith("- v1.992 docs and tests (row DOC110, review iter-939 should-fix 1 and nit 1; 8.3 v1.989, "
                             "10 v1.939): ")]
     assert len(head) == 1
     head = head[0]
-    subs = [x[4:].split(":", 1)[0] for x in lines[head + 1:] if x.startswith("  - ")]
+    stop = next(i for i in range(head + 1, len(lines)) if not lines[i].startswith("  - "))
+    subs = [x[4:].split(":", 1)[0] for x in lines[head + 1:stop]]
     assert subs == ["Restated in place", "Unchanged", "Tests (tests/test_record_place_docs_v1_992.py)"]
-    assert lines[head + 1 + len(subs):] == ["", ""]
+    assert lines[head + 1 + len(subs)].startswith("- v1.1075 ")  # from v1.1075 (row TAG1b), whose item follows it
     assert lines[head - 1].startswith("  - Tests (tests/test_shadow_pairs_no_mapping_docs_v1_991.py): ")
     body = "\n".join(lines[head:head + 1 + len(subs)])
     for word in ("at v1.991 two sentences of 10 v1.939 spoke of `report` and `opportunities` alone",
@@ -205,14 +207,14 @@ def test_the_changelog_holds_v1_992_and_its_clause_has_left_the_status_line():
     # test_the_changelog_holds_v1_992_and_its_clause_ends_the_status_line until v1.997 (row CAL4a), whose clause
     # pushed v1.992's off
     changelog = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")
-    assert changelog[-83] == LINE
-    assert changelog[-84].startswith("- v1.991 (2026-12-16): ")
+    assert changelog[-84] == LINE
+    assert changelog[-85].startswith("- v1.991 (2026-12-16): ")
     assert sum(x.startswith("- v1.992 ") for x in changelog) == 1
     assert LINE.isascii() and not any(d in LINE for d in NO_DASH) and len(LINE.encode("utf-8")) <= 600
     status = DESIGN.read_text(encoding="utf-8").split("\n")[2]
-    assert status.startswith("Status: v1.1074, 2026-12-22 (v1.1074, ")  # the newest version leads (each version moves this pin)
+    assert status.startswith("Status: v1.1075, 2026-12-22 (v1.1075, ")  # the newest version leads (each version moves this pin)
     assert "; v1.992, " not in status and "(row DOC110)" not in status and CLAUSE not in status  # from v1.997
     assert "; v1.988, " not in status and "(row REC14a)" not in status  # from v1.993 (row DOC111)
     assert "; v1.987, " not in status and "(row REC14)" not in status  # v1.992's clause pushed v1.987's off
-    assert status.endswith(" (row SAME4e); earlier versions are in CHANGELOG.md)")
+    assert status.endswith(" (row NUM2); earlier versions are in CHANGELOG.md)")
     assert status.count("; v1.") == 4 and status.isascii() and len(status.encode("utf-8")) <= 6000
