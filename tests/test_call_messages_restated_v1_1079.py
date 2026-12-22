@@ -236,7 +236,8 @@ TESTS_TAIL = ("; and the CHANGELOG line and the Status line; from v1.1079 (row M
               "Status line.")
 CLAUSE = ("v1.1079, docs and tests: DESIGN 7 v1.1076 says a message that is a mapping and no `dict` is the provider's "
           "to serialize, which `OpenAICompatibleProvider` cannot, that a procedure handle's own `call` is not checked, "
-          "and when `.call` estimated a `None`; `.call_delegated` with a harness is tested (row MSG1a)")
+          "and that `None` raised a `TypeError` in `.call` only when it estimated; `.call_delegated` with a harness "
+          "is tested (row MSG1a)")  # its words the CHANGELOG line's from v1.1080 (row MSG1b, review iter-1057 nit 3)
 LINE = ("- v1.1079 (2026-12-22): docs and tests (7, row MSG1a, review iter-1054 should-fix 1 to 3 and nits 1 to 3). "
         "DESIGN 7 v1.1076 says a message that is a mapping and no `dict` is the provider's to serialize, which "
         "`OpenAICompatibleProvider` cannot, that a procedure handle's own `call` is not checked, and that `None` "
