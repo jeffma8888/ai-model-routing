@@ -15,8 +15,8 @@ from types import MappingProxyType
 
 import pytest
 
-from model_routing import (AllModelsFailed, Completion, Executor, FakeProvider, Monitor, OpenAICompatibleProvider,
-                           Procedure, ProcedureResult, estimate_prompt_tokens)
+from model_routing import (AllModelsFailed, Budget, BudgetLedger, Completion, Executor, FakeProvider, Monitor,
+                           OpenAICompatibleProvider, Procedure, ProcedureResult, RateLimiter, estimate_prompt_tokens)
 from model_routing.executor import _check_messages
 from test_call_delegated_pair import BRIEF, decide
 from test_call_messages_v1_1076 import BAD_ITEM, MSG, NO_LIST, Run
@@ -127,21 +127,51 @@ def test_v1_507s_estimate_counts_a_mapping_that_is_no_dict_at_0_tokens():
 
 # --- review iter-1054 should-fix 3: a procedure handle's own call ---------------------------------------------
 
+SETUPS = {"plain": dict,  # from v1.1080 (row MSG1b, review iter-1057 should-fix 1): what estimates the messages
+          "limiter": lambda: {"rate_limiter": RateLimiter({"f/a": {"rpm_limit": 100}})},
+          "ledger": lambda: {"ledger": BudgetLedger([Budget("d", 100.0, "downgrade")])}}
+NOT_ITERABLE = "'NoneType' object is not iterable"
+
+
+@pytest.mark.parametrize("setup", list(SETUPS))
 @pytest.mark.parametrize("value", ["hello", None], ids=["str", "none"])
-def test_a_procedure_handles_own_call_hands_the_provider_what_fn_passes_unchecked(value):
-    handed, monitor = [], Monitor()
+def test_a_procedure_handles_own_call_hands_on_a_str_and_a_none_that_nothing_estimates_unchecked(value, setup):
+    # named test_a_procedure_handles_own_call_hands_the_provider_what_fn_passes_unchecked until v1.1080 (row MSG1b,
+    # review iter-1057 should-fix 1), when it ran on a plain executor alone, where nothing estimates the messages
+    handed, seen, monitor = [], [], Monitor()
 
     def script(messages):
         handed.append(messages)
         return Completion("ok", 10, 2)
 
-    proc = Procedure("p", "v1", lambda messages, call: ProcedureResult(call(value), tool_calls=0),
-                     max_model_calls=1, max_tool_calls=0, model="f/a")
+    def fn(messages, call):
+        try:
+            return ProcedureResult(call(value), tool_calls=0)
+        except TypeError as exc:
+            seen.append(str(exc))
+            raise
+
+    proc = Procedure("p", "v1", fn, max_model_calls=1, max_tool_calls=0, model="f/a")
     ex = Executor(health_router(), FakeProvider({"f/a": script, "f/b": _ok, "f/c": _ok}), monitor=monitor,
-                  clock=lambda: 0.0, now=lambda: TS, id_factory=lambda: "id0")
-    result = ex.call("o", [MSG], procedures=[proc], pin_route=PID, pinned_by="test", allow_below_bar=True)
-    assert handed == [value] and type(handed[0]) is type(value)
-    assert result.model == PID and monitor.records
+                  clock=lambda: 0.0, now=lambda: TS, id_factory=lambda: "id0", **SETUPS[setup]())
+
+    def run():
+        return ex.call("o", [MSG], procedures=[proc], pin_route=PID, pinned_by="test", allow_below_bar=True)
+
+    if value is not None or setup == "plain":  # handed on as given
+        result = run()
+        assert handed == [value] and type(handed[0]) is type(value) and seen == []
+        assert result.model == PID and [rec["outcome"] for rec in monitor.records] == ["ok", "ok"]
+        return
+    with pytest.raises(AllModelsFailed if setup == "limiter" else TypeError) as raised:
+        run()
+    assert handed == [] and seen == [NOT_ITERABLE]  # v1.507's estimate raised into fn, no provider call
+    if setup == "limiter":  # the reservation's estimate: fn lets it through, so the entry's error record
+        assert [(rec["model"], rec["outcome"], rec["error"]) for rec in monitor.records] == \
+            [(PID, "error", "TypeError: " + NOT_ITERABLE)]
+    else:  # the hold's estimate, a bug: it leaves .call once fn has ended, with no record
+        assert type(raised.value) is TypeError and str(raised.value) == NOT_ITERABLE
+        assert monitor.records == []
 
 
 # --- review iter-1054 nit 3: the docstrings -------------------------------------------------------------------
@@ -170,32 +200,32 @@ def test_check_messages_docstring_says_call_workflow_keeps_its_own_list_words():
 # --- docs -----------------------------------------------------------------------------------------------------
 
 LEAD = "- v1.1076 a call's messages are checked (row MSG1, SCOUT iter 1050 probe; v1.507, v1.732 and v1.1074): "
-NONE_SENTENCE = ("and `None` raised a bare `TypeError: 'NoneType' object is not iterable` from that estimate in "
-                 "`.call` when it estimated, with `prompt_tokens` None, reached the provider from `.call` given "
-                 "`prompt_tokens`, which skips the estimate, and reached the harness or provider from `.call_pair` "
-                 "and `.call_delegated` (restated at v1.1079, row MSG1a, review iter-1054 nit 1, where it said "
-                 "`.call` raised that `TypeError` on every `None`).")
-TAKEN = ("  - Taken, left to the provider or harness: an empty list, and a mapping with no `role` or `content` or with "
-         "other keys, and a mapping that is no `dict`. Which keys a message holds, whether a request may hold no "
-         "message, and how a mapping that is no `dict` is serialized are each provider's rule, and a harness or "
-         "procedure may build its own request from what it is handed, so refusing them would refuse calls that run "
-         "on a provider or harness that takes them. `OpenAICompatibleProvider` (6) takes no mapping that is no "
-         "`dict`: its `json.dumps` of the request raises a bare `TypeError`, for a `types.MappingProxyType` message "
-         "`Object of type mappingproxy is not JSON serializable`, before any request is sent, and since that is no "
-         "`ProviderError`, `.call` ends with it at its first route entry, with no record and no fallback, as at "
-         "v1.1075; a caller on that provider passes each message as a `dict` (restated at v1.1079, row MSG1a, "
-         "review iter-1054 should-fix 1, where it named no mapping that is no `dict` and not this provider's "
-         "`TypeError`).")
+# from v1.1080 (row MSG1b) each restated item goes on past what v1.1079 restated, as
+# tests/test_call_messages_restated_v1_1080.py pins, so these pin v1.1079's part and its mark
+NONE_HEAD = ("and `None` raised a bare `TypeError: 'NoneType' object is not iterable` from that estimate in "
+             "`.call` when it estimated, with `prompt_tokens` None, reached the provider from `.call` given "
+             "`prompt_tokens`, which skips the estimate, ")
+NONE_MARK = "(restated at v1.1079, row MSG1a, review iter-1054 nit 1, where it said "
+TAKEN_HEAD = ("  - Taken, left to the provider or harness: an empty list, and a mapping with no `role` or `content` or "
+              "with other keys, and a mapping that is no `dict`. Which keys a message holds, whether a request may "
+              "hold no message, and how a mapping that is no `dict` is serialized are each provider's rule, and a "
+              "harness or procedure may build its own request from what it is handed, so refusing them would refuse "
+              "calls that run on a provider or harness that takes them. `OpenAICompatibleProvider` (6) takes no "
+              "mapping that is no `dict`: its `json.dumps` of the request raises a bare `TypeError`, for a "
+              "`types.MappingProxyType` message `Object of type mappingproxy is not JSON serializable`, before any "
+              "request is sent, and since that is no `ProviderError`, ")
+TAKEN_MARK = ("(restated at v1.1079, row MSG1a, review iter-1054 should-fix 1, where it named no mapping that is no "
+              "`dict` and not this provider's `TypeError`; ")
 CHANGED = ("`None` raises this `ValueError` in `.call`, where v1.507's estimate raised a `TypeError` with "
            "`prompt_tokens` None and the provider was handed it with `prompt_tokens` given, and in `.call_pair` and "
-           "`.call_delegated`, where it reached the harness or provider.")
-CHANGED_END = (", each of which passes a list of mappings (restated at v1.1079, row MSG1a, review iter-1054 nit 1, "
-               "where it said only that v1.507's estimate raised a `TypeError` on `None` in `.call`).")
-NOT = ("  - Not in this version: v1.507's estimate still counts a message only when it is a `dict`, so a mapping that "
-       "is no `dict` adds 0 tokens, as at v1.1075; a message's keys and values, and the parts of a list `content`, "
-       "which the provider reads; and a procedure handle's own `call(call_messages)` (v1.578), whose messages `fn` "
-       "builds and which hands them to the provider unchecked, so a `str` or `None` reaches it as given, as at "
-       "v1.1075 (restated at v1.1079, row MSG1a, review iter-1054 should-fix 3, where it named no procedure's call).")
+           "`.call_delegated`, where it reached the harness or provider")
+CHANGED_MARK = (", each of which passes a list of mappings (restated at v1.1079, row MSG1a, review iter-1054 nit 1, "
+                "where it said only that v1.507's estimate raised a `TypeError` on `None` in `.call`; ")
+NOT_HEAD = ("  - Not in this version: v1.507's estimate still counts a message only when it is a `dict`, so a mapping "
+            "that is no `dict` adds 0 tokens, as at v1.1075; a message's keys and values, and the parts of a list "
+            "`content`, which the provider reads; and a procedure handle's own `call(call_messages)` (v1.578), whose "
+            "messages `fn` builds and which hands them to the provider unchecked, ")
+NOT_MARK = "(restated at v1.1079, row MSG1a, review iter-1054 should-fix 3, where it named no procedure's call; "
 TESTS_TAIL = ("; and the CHANGELOG line and the Status line; from v1.1079 (row MSG1a, review iter-1054 should-fix 1 to "
               "3 and nits 1 to 3) tests/test_call_messages_restated_v1_1079.py: each refused `messages` through "
               "`.call_delegated` with a `harness`, the harness uncalled and no ID drawn; `None` with `prompt_tokens` "
@@ -222,41 +252,56 @@ def _block():
 
 def test_the_lead_says_none_raised_the_type_error_in_call_only_when_it_estimated():
     lead = _block()[0]
-    assert lead.endswith("; " + NONE_SENTENCE) and lead.count(NONE_SENTENCE) == 1
-    assert "from that estimate in `.call` and reached the harness" not in lead
+    assert lead.count("; " + NONE_HEAD) == 1 and lead.count(NONE_MARK) == 1
+    # from v1.1080 (row MSG1b, review iter-1057 nit 4) the mark quotes the words it replaced, so they are looked
+    # for before it
+    assert "from that estimate in `.call` and reached the harness" not in lead[:lead.index(NONE_MARK)]
 
 
 def test_the_taken_item_names_a_mapping_that_is_no_dict_and_the_bundled_providers_type_error():
     block = _block()
-    assert block[3] == TAKEN and block[2].startswith("  - The rule: ") and block[4].startswith("  - Changed: ")
+    assert block[3].startswith(TAKEN_HEAD) and block[3].count(TAKEN_MARK) == 1
+    assert block[2].startswith("  - The rule: ") and block[4].startswith("  - Changed: ")
 
 
 def test_the_changed_item_says_when_call_estimated_a_none():
     changed = _block()[4]
-    assert changed.count(CHANGED) == 1 and changed.endswith(CHANGED_END)
+    assert changed.count(CHANGED) == 1 and changed.count(CHANGED_MARK) == 1 and changed.endswith(").")
     assert "raised a `TypeError`, and in `.call_pair`" not in changed
 
 
 def test_the_not_in_this_version_item_names_a_procedure_handles_own_call():
-    assert _block()[5] == NOT
+    item = _block()[5]
+    assert item.startswith(NOT_HEAD) and item.count(NOT_MARK) == 1 and item.endswith(").")
 
 
 def test_the_tests_item_names_this_file_and_v1_1077s_bullet_still_follows_the_block():
     block = _block()
-    assert block[6].startswith("  - Tests (tests/test_call_messages_v1_1076.py): ") and block[6].endswith(TESTS_TAIL)
+    assert block[6].startswith("  - Tests (tests/test_call_messages_v1_1076.py): ")
+    assert block[6].count(TESTS_TAIL[:-1] + "; from v1.1080 (row MSG1b, ") == 1  # from v1.1080 (row MSG1b)
     assert block[7].startswith("- v1.1077 a plain call's own hand-off tags (row TAG2, SCOUT iter 1050 probe; ")
     assert all(_no_dash(x) for x in block)
     assert sum(x.count("(restated at v1.1079, row MSG1a, review iter-1054 ") for x in block) == 4
 
 
-def test_the_changelog_ends_with_v1_1079_and_the_status_line_leads_with_it():
+def test_the_changelog_holds_v1_1079_and_its_clause_comes_second_in_the_status_line():
+    # named test_the_changelog_ends_with_v1_1079_and_the_status_line_leads_with_it until v1.1080 (row MSG1b),
+    # whose line follows it and whose clause leads
+    """Named by DESIGN 10 v1.946's test-names rule, not for the clause's place now: `leads_with_it` while the
+    clause leads, `comes_second` at every place after the first and before the last, `ends_the_status_line` at
+    the last and `has_left_the_status_line` once it is pushed off, since the name changes only where the
+    assertions change form, and at every place between they pin the clause between the one before it and the
+    one after it the same way (row SAME4f, review iter-1046 nit 1)."""
     changelog = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")
-    assert changelog[-1] == LINE
-    assert changelog[-2].startswith("- v1.1078 (2026-12-22): ")
+    assert changelog[-2] == LINE
+    assert changelog[-3].startswith("- v1.1078 (2026-12-22): ")
+    assert changelog[-1].startswith("- v1.1080 (2026-12-22): ")  # from v1.1080 (row MSG1b)
     assert sum(x.startswith("- v1.1079 ") for x in changelog) == 1
     assert _no_dash(LINE) and len(LINE.encode("utf-8")) <= 600
     status = DESIGN.read_text(encoding="utf-8").split("\n")[2]
-    assert status.startswith("Status: v1.1079, 2026-12-22 (" + CLAUSE + "; v1.1078, docs and tests: ")
-    assert status.endswith(" (row TAG1b)" + END)
+    assert status.startswith("Status: v1.1080, 2026-12-22 (v1.1080, ")  # the newest version leads (each version moves this pin)
+    assert status.count("(row MSG1b); " + CLAUSE + "; v1.1078, docs and tests: ") == 1  # from v1.1080 (row MSG1b)
+    assert status.endswith(" (row MSG1)" + END)  # from v1.1080 (row MSG1b)
     assert "; v1.1074, " not in status and "(row TAG1a)" not in status  # v1.1079's clause pushed v1.1074's off
+    assert "; v1.1075, " not in status and "(row TAG1b)" not in status  # from v1.1080 (row MSG1b)
     assert status.count("; v1.") == 4 and _no_dash(status) and len(status.encode("utf-8")) <= 6000
