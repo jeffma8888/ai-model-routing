@@ -246,7 +246,10 @@ def test_cli_bad_target_exits_2_before_any_log_is_read(tmp_path, target):
     code, out, err = run(["report", "--log", str(tmp_path / "missing.jsonl"), "--opportunities",
                           "--target-cost-per-call", target])
     assert code == 2 and out == ""
-    assert err.count("\n") == 1 and "target_cost_per_call" in err and "missing.jsonl" not in err
+    # from v1.1071 (row NUM2) the CLI's line with the usage line, as the arguments are parsed, where to v1.1070
+    # the library's one line named `target_cost_per_call`
+    assert err.startswith("usage: model-routing report ") and "missing.jsonl" not in err
+    assert err.splitlines()[-1] == f"error: argument --target-cost-per-call: must be a finite number >= 0, got {target!r}"
 
 
 def test_cli_a_log_with_no_routed_record_prints_the_header_alone(tmp_path):

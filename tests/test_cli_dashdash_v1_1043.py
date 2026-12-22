@@ -209,8 +209,8 @@ def test_the_v1_1043_items_come_in_order_before_v1_1044_s(name):
     # them and end section 10
     text, lines = section_10()
     body = [x for x in lines if x.strip()]
-    assert body[-28:-25] == [MAIN, WHY, CODE]  # from v1.1050 (row ARGS6), whose three items ended section 10 until v1.1062; v1.1062 (row NUM1); v1.1065 (row SAME4), whose five items end it; v1.1066 (row SAME4a), whose four items end it
-    assert body[-25].startswith("- v1.1044 a `--` after another word before the command name (row ARGS4a")  # from v1.1062 (row NUM1), whose seven items end section 10; v1.1065 (row SAME4), whose five items end it; v1.1066 (row SAME4a), whose four items end it
+    assert body[-35:-32] == [MAIN, WHY, CODE]  # from v1.1050 (row ARGS6), whose three items ended section 10 until v1.1062; v1.1062 (row NUM1); v1.1065 (row SAME4), whose five items end it; v1.1066 (row SAME4a), whose four items end it; v1.1071 (row NUM2), whose seven items end it
+    assert body[-32].startswith("- v1.1044 a `--` after another word before the command name (row ARGS4a")  # from v1.1062 (row NUM1), whose seven items end section 10; v1.1065 (row SAME4), whose five items end it; v1.1066 (row SAME4a), whose four items end it; v1.1071 (row NUM2), whose seven items end it
     x = {"MAIN": MAIN, "WHY": WHY, "CODE": CODE}[name]
     assert text.count(x) == 1
     assert x.isascii() and not any(d in x for d in NO_DASH) and len(x.encode("utf-8")) <= 6000

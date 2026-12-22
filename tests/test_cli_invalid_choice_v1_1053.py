@@ -119,10 +119,10 @@ def section_10():
 def test_the_restated_sentences_stand_in_place():
     text, body = section_10()
     [why_1043] = [x for x in body if x.startswith("  - v1.1043 why drop it: ")]
-    main, why, code = body[-22], body[-21], body[-20]  # from v1.1062 (row NUM1), whose seven items end section 10; v1.1065 (row SAME4), whose five items end it; v1.1066 (row SAME4a), whose four items end it
+    main, why, code = body[-29], body[-28], body[-27]  # from v1.1062 (row NUM1), whose seven items end section 10; v1.1065 (row SAME4), whose five items end it; v1.1066 (row SAME4a), whose four items end it; v1.1071 (row NUM2), whose seven items end it
     assert main.startswith("- v1.1049 an invalid-choice line (row ARGS5")
     assert why.startswith("  - v1.1049 why: ") and code.startswith("  - v1.1049 code and tests: ")
-    assert body[-19].startswith("- v1.1050 plain usage and help text (row ARGS6")  # from v1.1062 (row NUM1), whose seven items end section 10; v1.1065 (row SAME4), whose five items end it; v1.1066 (row SAME4a), whose four items end it
+    assert body[-26].startswith("- v1.1050 plain usage and help text (row ARGS6")  # from v1.1062 (row NUM1), whose seven items end section 10; v1.1065 (row SAME4), whose five items end it; v1.1066 (row SAME4a), whose four items end it; v1.1071 (row NUM2), whose seven items end it
     homes = [why_1043, why_1043, main, main, why, why, code, code]
     for (old, new), home in zip(PAIRS, homes):
         assert old not in text and text.count(new) == 1 and home.count(new) == 1

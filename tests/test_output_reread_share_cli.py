@@ -114,10 +114,15 @@ def test_cli_bad_output_reread_share_exits_two_with_one_error_line(delegate_file
 
 
 def test_cli_the_ratio_is_checked_before_the_share(delegate_files, capsys):
+    # from v1.1071 (row NUM2) both are read as the arguments are parsed, so the first on the line is named
     assert main(delegate_args(delegate_files, "--cached-read-ratio", "2",
                               "--output-reread-share", "2")) == 2
     last = capsys.readouterr().err.splitlines()[-1]
-    assert "cached_read_ratio" in last and "output_reread_share" not in last
+    assert last == "error: argument --cached-read-ratio: must be a number in [0, 1], got '2'"
+    assert main(delegate_args(delegate_files, "--output-reread-share", "2",
+                              "--cached-read-ratio", "2")) == 2
+    last = capsys.readouterr().err.splitlines()[-1]
+    assert last == "error: argument --output-reread-share: must be a number in [0, 1], got '2'"
 
 
 # 13.1: the 13.9 evaluator keeps 1.0

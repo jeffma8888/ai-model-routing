@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import argparse
 import difflib
+import functools
 import hashlib
 import inspect
 import io
@@ -233,37 +234,19 @@ _DECIMAL = re.compile(r"(?:[0-9]+\.?[0-9]*|\.[0-9]+)(?:[eE][+-]?[0-9]+)?")
 
 
 def _fraction(text: str, low: float, high: float, low_in: bool, high_in: bool, shown: str) -> float:
-    """A fractional option's word (DESIGN 10 v1.1071, row NUM2): ASCII digits with at most one ``.``, then
-    optionally an exponent, read as the ``float`` it spells when that is finite and between ``low`` and ``high``
-    (``low_in`` and ``high_in`` say whether each end is in); any other word, or a number outside, is a usage
-    error naming the word as typed."""
-    value = float(text) if _DECIMAL.fullmatch(text) else None
-    if value is not None and math.isfinite(value):
-        if (low <= value if low_in else low < value) and (value <= high if high_in else value < high):
-            return value
+    """A fractional option's word (DESIGN 10 v1.1071, row NUM2): ``_DECIMAL`` read as a finite ``float`` in range."""
+    value = float(text) if _DECIMAL.fullmatch(text) else math.nan
+    if math.isfinite(value) and (low <= value if low_in else low < value) \
+            and (value <= high if high_in else value < high):
+        return value
     raise argparse.ArgumentTypeError(f"must be {shown}, got {text!r}")
 
 
-def _share(text: str) -> float:
-    """``evaluate --bar``, ``delegate --cached-read-ratio`` and ``--output-reread-share``, ``plan --success`` and
-    ``--bar`` and ``consensus-labels --min-agreement`` (DESIGN 10 v1.1071): a number in [0, 1]."""
-    return _fraction(text, 0.0, 1.0, True, True, "a number in [0, 1]")
-
-
-def _open_share(text: str) -> float:
-    """``evaluate --calibration-fraction``, both ``--confidence`` options and ``promote --alpha`` (DESIGN 10
-    v1.1071): a number in (0, 1)."""
-    return _fraction(text, 0.0, 1.0, False, False, "a number in (0, 1)")
-
-
-def _margin(text: str) -> float:
-    """``promote --margin`` (DESIGN 10 v1.1071): a number in [0, 1)."""
-    return _fraction(text, 0.0, 1.0, True, False, "a number in [0, 1)")
-
-
-def _cost(text: str) -> float:
-    """``report --target-cost-per-call`` (DESIGN 10 v1.1071): a finite number >= 0."""
-    return _fraction(text, 0.0, math.inf, True, False, "a finite number >= 0")
+# the twelve fractional options' types (DESIGN 10 v1.1071), low_in and high_in saying whether each end is in
+_share = functools.partial(_fraction, low=0.0, high=1.0, low_in=True, high_in=True, shown="a number in [0, 1]")
+_open_share = functools.partial(_fraction, low=0.0, high=1.0, low_in=False, high_in=False, shown="a number in (0, 1)")
+_margin = functools.partial(_fraction, low=0.0, high=1.0, low_in=True, high_in=False, shown="a number in [0, 1)")
+_cost = functools.partial(_fraction, low=0.0, high=math.inf, low_in=True, high_in=False, shown="a finite number >= 0")
 
 
 def _count_from_0(text: str) -> int:

@@ -126,14 +126,14 @@ def section_10():
 
 def test_the_restated_items_hold_their_new_sentences_in_place():
     text, body = section_10()
-    a44, main, why, code = body[-25], body[-22], body[-21], body[-20]  # from v1.1062 (row NUM1), whose seven items end section 10; v1.1065 (row SAME4), whose five items end it; v1.1066 (row SAME4a), whose four items end it
+    a44, main, why, code = body[-32], body[-29], body[-28], body[-27]  # from v1.1062 (row NUM1), whose seven items end section 10; v1.1065 (row SAME4), whose five items end it; v1.1066 (row SAME4a), whose four items end it; v1.1071 (row NUM2), whose seven items end it
     assert a44.startswith("- v1.1044 a `--` after another word before the command name (row ARGS4a")
     assert a44.count(A44_NEW) == 1
     assert main.startswith("- v1.1049 an invalid-choice line (row ARGS5")
     assert why.startswith("  - v1.1049 why: ") and why.count(WHY_NEW) == 1
     assert code.startswith("  - v1.1049 code and tests: ") and code.count(CODE_ADD) == 1  # from v1.1053 (row ARGS5b),
     # whose sentence follows CODE_ADD, where it ended the item
-    assert body[-19].startswith("- v1.1050 plain usage and help text (row ARGS6")  # from v1.1062 (row NUM1), whose seven items end section 10; v1.1065 (row SAME4), whose five items end it; v1.1066 (row SAME4a), whose four items end it
+    assert body[-26].startswith("- v1.1050 plain usage and help text (row ARGS6")  # from v1.1062 (row NUM1), whose seven items end section 10; v1.1065 (row SAME4), whose five items end it; v1.1066 (row SAME4a), whose four items end it; v1.1071 (row NUM2), whose seven items end it
     assert A44_OLD not in text and WHY_OLD not in text
     for x in (A44_NEW, WHY_NEW, CODE_ADD):
         assert text.count(x) == 1 and x.isascii() and not any(d in x for d in NO_DASH)

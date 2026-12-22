@@ -156,10 +156,10 @@ def test_the_v1_1044_code_and_tests_item_ends_with_the_v1_1045_sentences_before_
     # (row ARGS5), whose three items follow it and end section 10, as from v1.1050 (row ARGS6) its three do
     text, lines = section_10()
     body = [x for x in lines if x.strip()]
-    assert body[-23] == V1_1044_CODE and V1_1044_CODE.endswith(ADDED)  # from v1.1050 (row ARGS6); v1.1062 (row NUM1); v1.1065 (row SAME4), whose five items end it; v1.1066 (row SAME4a), whose four items end it
-    assert body[-23].startswith("  - v1.1044 code and tests: ") and body[-24].startswith("  - v1.1044 why: ")  # from v1.1062 (row NUM1), whose seven items end section 10; v1.1065 (row SAME4), whose five items end it; v1.1066 (row SAME4a), whose four items end it
-    assert body[-22].startswith("- v1.1049 an invalid-choice line (row ARGS5")  # from v1.1050 (row ARGS6); v1.1062 (row NUM1); v1.1065 (row SAME4), whose five items end it; v1.1066 (row SAME4a), whose four items end it
-    assert body[-19].startswith("- v1.1050 plain usage and help text (row ARGS6")  # from v1.1050 (row ARGS6); v1.1062 (row NUM1); v1.1065 (row SAME4), whose five items end it; v1.1066 (row SAME4a), whose four items end it
+    assert body[-30] == V1_1044_CODE and V1_1044_CODE.endswith(ADDED)  # from v1.1050 (row ARGS6); v1.1062 (row NUM1); v1.1065 (row SAME4), whose five items end it; v1.1066 (row SAME4a), whose four items end it; v1.1071 (row NUM2), whose seven items end it
+    assert body[-30].startswith("  - v1.1044 code and tests: ") and body[-31].startswith("  - v1.1044 why: ")  # from v1.1062 (row NUM1), whose seven items end section 10; v1.1065 (row SAME4), whose five items end it; v1.1066 (row SAME4a), whose four items end it; v1.1071 (row NUM2), whose seven items end it
+    assert body[-29].startswith("- v1.1049 an invalid-choice line (row ARGS5")  # from v1.1050 (row ARGS6); v1.1062 (row NUM1); v1.1065 (row SAME4), whose five items end it; v1.1066 (row SAME4a), whose four items end it; v1.1071 (row NUM2), whose seven items end it
+    assert body[-26].startswith("- v1.1050 plain usage and help text (row ARGS6")  # from v1.1050 (row ARGS6); v1.1062 (row NUM1); v1.1065 (row SAME4), whose five items end it; v1.1066 (row SAME4a), whose four items end it; v1.1071 (row NUM2), whose seven items end it
     assert text.count(ADDED) == 1
     assert ADDED.isascii() and not any(d in ADDED for d in NO_DASH)
     assert len(V1_1044_CODE.encode("utf-8")) <= 6000

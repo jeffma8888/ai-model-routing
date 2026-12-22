@@ -96,15 +96,20 @@ def test_cli_bad_brief_output_tokens_exits_two_with_one_error_line(delegate_file
 
 def test_cli_a_w_below_0_is_refused_before_the_share_is_checked(delegate_files, capsys):
     # from v1.1062 (row NUM1) W is read as the arguments are parsed, so a W below 0 is named before the
-    # share, which the library checks first (DESIGN 10 v1.1062 earlier words)
-    assert main(delegate_args(delegate_files, "--output-reread-share", "2",
-                              "--brief-output-tokens", "-1")) == 2
+    # share, which the library checks first (DESIGN 10 v1.1062 earlier words); from v1.1071 (row NUM2) the share
+    # is read so too, so of the two the first on the line is named
+    assert main(delegate_args(delegate_files, "--brief-output-tokens", "-1",
+                              "--output-reread-share", "2")) == 2
     last = capsys.readouterr().err.splitlines()[-1]
     assert last == "error: argument --brief-output-tokens: must be an integer >= 0, got '-1'"
     assert main(delegate_args(delegate_files, "--output-reread-share", "2",
+                              "--brief-output-tokens", "-1")) == 2
+    last = capsys.readouterr().err.splitlines()[-1]
+    assert last == "error: argument --output-reread-share: must be a number in [0, 1], got '2'"
+    assert main(delegate_args(delegate_files, "--output-reread-share", "2",
                               "--brief-output-tokens", "1")) == 2
     last = capsys.readouterr().err.splitlines()[-1]
-    assert "output_reread_share" in last and "brief_output_tokens" not in last
+    assert last == "error: argument --output-reread-share: must be a number in [0, 1], got '2'"  # from v1.1071
 
 
 def test_cli_help_names_the_flag(capsys):
