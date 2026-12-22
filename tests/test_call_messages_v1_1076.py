@@ -278,7 +278,9 @@ def test_call_workflow_checks_a_mapping_steps_items_before_tags_and_validate():
 
 # --- what it is for ---------------------------------------------------------------------------------------------
 
-def test_a_str_is_estimated_at_0_prompt_tokens_so_its_window_check_read_no_prompt():
+def test_v1_507s_estimate_counts_a_str_at_0_prompt_tokens_and_a_dict_message_by_its_content():
+    # named test_a_str_is_estimated_at_0_prompt_tokens_so_its_window_check_read_no_prompt until v1.1079
+    # (row MSG1a, review iter-1054 nit 2), though it calls only the estimate and no window check
     assert estimate_prompt_tokens("x" * 40_000) == 0 and estimate_prompt_tokens([{"content": "x" * 40}]) == 10
 
 
@@ -335,15 +337,15 @@ def test_the_changelog_holds_v1_1076_and_its_clause_comes_second_in_the_status_l
     assertions change form, and at every place between they pin the clause between the one before it and the
     one after it the same way (row SAME4f, review iter-1046 nit 1)."""
     changelog = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")
-    assert changelog[-3] == LINE
-    assert changelog[-4].startswith("- v1.1075 (2026-12-22): ")
-    assert changelog[-2].startswith("- v1.1077 (2026-12-22): ")  # from v1.1077 (row TAG2)
+    assert changelog[-4] == LINE
+    assert changelog[-5].startswith("- v1.1075 (2026-12-22): ")
+    assert changelog[-3].startswith("- v1.1077 (2026-12-22): ")  # from v1.1077 (row TAG2)
     assert sum(x.startswith("- v1.1076 ") for x in changelog) == 1
     assert LINE.isascii() and "\u2013" not in LINE and "\u2014" not in LINE and len(LINE.encode("utf-8")) <= 600
     status = DESIGN.read_text(encoding="utf-8").split("\n")[2]
-    assert status.startswith("Status: v1.1078, 2026-12-22 (v1.1078, ")  # the newest version leads (each version moves this pin)
+    assert status.startswith("Status: v1.1079, 2026-12-22 (v1.1079, ")  # the newest version leads (each version moves this pin)
     assert status.count("(row TAG2); " + CLAUSE + "; v1.1075, spec, code, docs and tests: ") == 1  # from v1.1077 (row TAG2)
-    assert status.endswith(" (row TAG1a)" + END)  # from v1.1078 (row TAG1c)
+    assert status.endswith(" (row TAG1b)" + END)  # from v1.1079 (row MSG1a)
     assert "; v1.1071, " not in status and "(row NUM2)" not in status  # v1.1076's clause pushed v1.1071's off
     assert "; v1.1072, " not in status and "(row CAL3a)" not in status  # from v1.1077 (row TAG2)
     assert status.count("; v1.") == 4 and status.isascii() and len(status.encode("utf-8")) <= 6000

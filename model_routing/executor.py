@@ -362,6 +362,7 @@ class Executor:
         v1.905 a cascade's strong leg and each model call of a procedure's handle reached with no time left are not
         made, whatever the provider's signature, while ``time_left_s`` still goes only to a provider that takes it
         (DESIGN 7 v1.905). From v1.1074 ``tags`` is checked as :meth:`record_mode` checks it (DESIGN 7 v1.1074).
+        From v1.1076 ``messages`` must be a ``list`` of mappings, checked right before ``tags`` (DESIGN 7 v1.1076).
         """
         _check_pin(pin_route, allow_below_bar)  # DESIGN 7 v1.639: before select, any ID or call
         if pinned_by is not None and (not isinstance(pinned_by, str) or not pinned_by):
@@ -481,6 +482,7 @@ class Executor:
         v1.899). From v1.900 a harness whose signature takes ``time_left_s`` in a place its positional arguments
         leave free is passed the time left as that keyword at the start read of its latency, and one reached with
         no time left is not called: an ``error`` attempt (DESIGN 7 v1.900). Its ``tags`` as :meth:`call`'s (7 v1.1074).
+        From v1.1076 its ``messages`` as :meth:`call`'s, checked right before ``tags`` (DESIGN 7 v1.1076).
         """
         if not callable(harness):
             raise ValueError(f"harness must be a callable, got {type(harness).__name__}")
@@ -750,6 +752,8 @@ class Executor:
         From v1.906, given no ``harness``, a route entry that is not in the registry (a cascade's or a procedure's
         ID, say) raises ``ValueError`` naming it after the checks above and before the ``deadline_s`` check, any
         clock read, ID or call (DESIGN 7 v1.906). ``tags`` is checked as in :meth:`call`, before its names (7 v1.1074).
+        From v1.1076 ``messages`` is checked as in :meth:`call`, right before ``tags``, on the harness path too
+        (DESIGN 7 v1.1076).
         """
         if decision.mode != DELEGATE:
             raise ValueError(f"decision mode is {decision.mode!r}: inline work happens in the "
@@ -839,6 +843,8 @@ class Executor:
         entries it cut as ``.deadline_cut`` on what it raises, with its deadline record under a monitor carrying the
         run's tags, and a provider whose ``complete`` takes ``time_left_s`` gets the run's time left; no later step runs
         (DESIGN 7 v1.896). From v1.1074 ``tags`` is checked as in :meth:`call`, before its names (DESIGN 7 v1.1074).
+        From v1.1076 each step's messages, after v1.732's ``list`` check, must hold only mappings: a mapping's steps
+        are checked before ``tags``, a callable's return at its step before that step's select (DESIGN 7 v1.1076).
         """
         if not isinstance(decision, WorkflowDecision):
             raise ValueError(f"decision must be a WorkflowDecision, got {type(decision).__name__}")
@@ -1952,7 +1958,8 @@ def _call_tags(tags, reserved: Tuple[str, ...] = (), by: str = "") -> Dict[str, 
 
 def _check_messages(messages, what: str = "messages") -> None:
     """DESIGN 7 v1.1076: a ``list`` whose every item is a mapping, ``call_workflow``'s v1.732 list rule on every
-    entry point; an empty list and a message's keys are left to the provider or harness."""
+    entry point; an empty list and a message's keys are left to the provider or harness. ``call_workflow`` keeps
+    v1.732's own ``list`` check and its words before each call here, so there only the item branch is reached."""
     if not isinstance(messages, list):
         raise ValueError(f"{what} must be a list of mappings, got {type(messages).__name__}")
     for index, message in enumerate(messages):
