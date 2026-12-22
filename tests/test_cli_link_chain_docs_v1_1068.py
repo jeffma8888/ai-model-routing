@@ -30,9 +30,10 @@ STACK = ("Called from a normal stack, a path that raises it holds links nested a
          "`--outcomes` naming an input stands beside `_same_file` (v1.994, and v1.998 for `pairs` and "
          "`consensus-labels`), which asks the system by device and inode, so for two files that exist it is the backstop "
          "that still finds them one file")
-SHAPES = ("and from v1.1068 (row SAME4c, review iter-1042 nit 4) so does `pairs` given an `--out` that is an input once "
-          "followed through such a chain, unless that `--out` made absolute, each `..` dropped with the name before it, "
-          "is already the input's resolved path,",
+SHAPES = ("From v1.1068 (row SAME4c, review iter-1042 nit 4), `pairs` given any `--out` that is an input once followed "
+          "through such a chain gets the same answer, one line naming that `--out`, the system's on 3.10 to 3.12 and the "
+          "names line on 3.13 and 3.14, unless that `--out` made absolute, each `..` dropped with the name before it, is "
+          "already the input's resolved path.",  # split from the `c20`/`c1199` sentence at v1.1069 (row SAME4d)
           "So `--out D/d1199/../c0` beside `--log D/x/c0`, `d1` a link to `x/y` and `d2` to `d1199` each a link to the "
           "one before, gets the system's line on 3.10 to 3.12 and the names line on 3.13 and 3.14, and "
           "`--out D/e1199/../calls.jsonl` beside `--log D/calls.jsonl`, `e1` to `e1199` ending at a folder `e0` in `D`, "
@@ -149,15 +150,20 @@ def test_resolveds_docstring_says_the_stack_clause_and_names_same_file():
     assert doc.count("called from a normal stack, such a path is past every system's bound") == 1
 
 
-def test_the_changelog_ends_with_v1_1068_and_the_status_line_leads_with_it():
+def test_the_changelog_holds_v1_1068_and_its_clause_comes_second_in_the_status_line():
+    # named test_the_changelog_ends_with_v1_1068_and_the_status_line_leads_with_it until v1.1069 (row SAME4d),
+    # whose line follows it and whose clause leads
     changelog = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")
-    assert changelog[-1] == LINE
-    assert changelog[-2].startswith("- v1.1067 (2026-12-20): ")
+    assert changelog[-2] == LINE
+    assert changelog[-3].startswith("- v1.1067 (2026-12-20): ")
+    assert changelog[-1].startswith("- v1.1069 (2026-12-21): ")  # from v1.1069 (row SAME4d)
     assert sum(x.startswith("- v1.1068 ") for x in changelog) == 1
     assert LINE.isascii() and not any(d in LINE for d in NO_DASH) and len(LINE.encode("utf-8")) <= 600
     assert " bytes" not in LINE  # a CHANGELOG line holds no byte count (15 v1.361)
     status = DESIGN.read_text(encoding="utf-8").split("\n")[2]
-    assert status.startswith("Status: v1.1068, 2026-12-20 (" + CLAUSE + "; v1.1067, docs and tests: ")
-    assert status.endswith(" (row NUM1b)" + END)
+    assert status.startswith("Status: v1.1069, 2026-12-21 (v1.1069, ")  # the newest version leads (each version moves this pin)
+    assert status.count("(row SAME4d); " + CLAUSE + "; v1.1067, docs and tests: ") == 1  # from v1.1069 (row SAME4d)
+    assert status.endswith(" (row SAME4)" + END)  # from v1.1069 (row SAME4d)
     assert "; v1.1063, " not in status and "(row NUM1a)" not in status
+    assert "; v1.1064, " not in status and "(row NUM1b)" not in status  # from v1.1069 (row SAME4d)
     assert status.count("; v1.") == 4 and status.isascii() and len(status.encode("utf-8")) <= 6000
