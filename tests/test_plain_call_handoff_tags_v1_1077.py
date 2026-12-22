@@ -182,24 +182,27 @@ def test_design_8_3_ends_with_v1_1077s_bullet_after_v1_1075s_block():
     assert LEAD_8_3 in section
 
 
-def test_the_changelog_holds_v1_1077_and_its_clause_comes_second_in_the_status_line():
+def test_the_changelog_holds_v1_1077_and_its_clause_ends_the_status_line():
     # named test_the_changelog_ends_with_v1_1077_and_the_status_line_leads_with_it until v1.1078 (row TAG1c),
-    # whose line follows it and whose clause leads
+    # whose line follows it and whose clause leads, and
+    # test_the_changelog_holds_v1_1077_and_its_clause_comes_second_in_the_status_line until v1.1081 (row MSG1c),
+    # whose clause made v1.1077's the line's last
     """Named by DESIGN 10 v1.946's test-names rule, not for the clause's place now: `leads_with_it` while the
     clause leads, `comes_second` at every place after the first and before the last, `ends_the_status_line` at
     the last and `has_left_the_status_line` once it is pushed off, since the name changes only where the
     assertions change form, and at every place between they pin the clause between the one before it and the
     one after it the same way (row SAME4f, review iter-1046 nit 1)."""
     changelog = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")
-    assert changelog[-4] == LINE
-    assert changelog[-5].startswith("- v1.1076 (2026-12-22): ")
-    assert changelog[-3].startswith("- v1.1078 (2026-12-22): ")  # from v1.1078 (row TAG1c)
+    assert changelog[-5] == LINE
+    assert changelog[-6].startswith("- v1.1076 (2026-12-22): ")
+    assert changelog[-4].startswith("- v1.1078 (2026-12-22): ")  # from v1.1078 (row TAG1c)
     assert sum(x.startswith("- v1.1077 ") for x in changelog) == 1
     assert _no_dash(LINE) and len(LINE.encode("utf-8")) <= 600 and " bytes" not in LINE
     status = DESIGN.read_text(encoding="utf-8").split("\n")[2]
-    assert status.startswith("Status: v1.1080, 2026-12-22 (v1.1080, ")  # the newest version leads (each version moves this pin)
-    assert status.count("(row TAG1c); " + CLAUSE + "; v1.1076, spec, code and tests: ") == 1  # from v1.1078 (row TAG1c)
-    assert status.endswith(" (row MSG1)" + END)  # from v1.1080 (row MSG1b)
+    assert status.startswith("Status: v1.1081, 2026-12-22 (v1.1081, ")  # the newest version leads (each version moves this pin)
+    assert status.count("(row TAG1c); " + CLAUSE + END) == 1  # from v1.1081 (row MSG1c), the line's last
+    assert status.endswith(" (row TAG2)" + END)  # from v1.1081 (row MSG1c)
     assert "; v1.1072, " not in status and "(row CAL3a)" not in status  # v1.1077's clause pushed v1.1072's off
     assert "; v1.1073, " not in status and "(row COUNT1)" not in status  # from v1.1078 (row TAG1c)
+    assert "; v1.1076, " not in status and "(row MSG1)" not in status  # from v1.1081 (row MSG1c)
     assert status.count("; v1.") == 4 and _no_dash(status) and len(status.encode("utf-8")) <= 6000

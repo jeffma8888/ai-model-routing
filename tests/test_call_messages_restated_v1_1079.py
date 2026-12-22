@@ -135,7 +135,9 @@ NOT_ITERABLE = "'NoneType' object is not iterable"
 
 @pytest.mark.parametrize("setup", list(SETUPS))
 @pytest.mark.parametrize("value", ["hello", None], ids=["str", "none"])
-def test_a_procedure_handles_own_call_hands_on_a_str_and_a_none_that_nothing_estimates_unchecked(value, setup):
+def test_a_procedure_handles_own_call_is_unchecked_so_only_an_estimate_stops_a_none(value, setup):
+    # named test_a_procedure_handles_own_call_hands_on_a_str_and_a_none_that_nothing_estimates_unchecked until v1.1081 (row MSG1c,
+    # review iter-1058 nit 4), a name that fit four of its six cases, and
     # named test_a_procedure_handles_own_call_hands_the_provider_what_fn_passes_unchecked until v1.1080 (row MSG1b,
     # review iter-1057 should-fix 1), when it ran on a plain executor alone, where nothing estimates the messages
     handed, seen, monitor = [], [], Monitor()
@@ -294,15 +296,15 @@ def test_the_changelog_holds_v1_1079_and_its_clause_comes_second_in_the_status_l
     assertions change form, and at every place between they pin the clause between the one before it and the
     one after it the same way (row SAME4f, review iter-1046 nit 1)."""
     changelog = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")
-    assert changelog[-2] == LINE
-    assert changelog[-3].startswith("- v1.1078 (2026-12-22): ")
-    assert changelog[-1].startswith("- v1.1080 (2026-12-22): ")  # from v1.1080 (row MSG1b)
+    assert changelog[-3] == LINE
+    assert changelog[-4].startswith("- v1.1078 (2026-12-22): ")
+    assert changelog[-2].startswith("- v1.1080 (2026-12-22): ")  # from v1.1080 (row MSG1b)
     assert sum(x.startswith("- v1.1079 ") for x in changelog) == 1
     assert _no_dash(LINE) and len(LINE.encode("utf-8")) <= 600
     status = DESIGN.read_text(encoding="utf-8").split("\n")[2]
-    assert status.startswith("Status: v1.1080, 2026-12-22 (v1.1080, ")  # the newest version leads (each version moves this pin)
+    assert status.startswith("Status: v1.1081, 2026-12-22 (v1.1081, ")  # the newest version leads (each version moves this pin)
     assert status.count("(row MSG1b); " + CLAUSE + "; v1.1078, docs and tests: ") == 1  # from v1.1080 (row MSG1b)
-    assert status.endswith(" (row MSG1)" + END)  # from v1.1080 (row MSG1b)
+    assert status.endswith(" (row TAG2)" + END)  # from v1.1081 (row MSG1c)
     assert "; v1.1074, " not in status and "(row TAG1a)" not in status  # v1.1079's clause pushed v1.1074's off
     assert "; v1.1075, " not in status and "(row TAG1b)" not in status  # from v1.1080 (row MSG1b)
     assert status.count("; v1.") == 4 and _no_dash(status) and len(status.encode("utf-8")) <= 6000
