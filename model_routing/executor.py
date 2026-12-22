@@ -361,7 +361,7 @@ class Executor:
         with time left its provider call is passed the time left as a route entry's is (DESIGN 7 v1.904). From
         v1.905 a cascade's strong leg and each model call of a procedure's handle reached with no time left are not
         made, whatever the provider's signature, while ``time_left_s`` still goes only to a provider that takes it
-        (DESIGN 7 v1.905).
+        (DESIGN 7 v1.905). From v1.1074 ``tags`` is checked as :meth:`record_mode` checks it (DESIGN 7 v1.1074).
         """
         _check_pin(pin_route, allow_below_bar)  # DESIGN 7 v1.639: before select, any ID or call
         if pinned_by is not None and (not isinstance(pinned_by, str) or not pinned_by):
@@ -378,7 +378,7 @@ class Executor:
             _check_session_id(session_id)
             if signals is not None or procedures:
                 raise ValueError("a session_id cannot run with signals or procedures in this version")
-        seconds = _deadline_seconds(deadline_s)  # DESIGN 7 v1.876: after the checks before it, before any read
+        tags, seconds = _call_tags(tags), _deadline_seconds(deadline_s)  # DESIGN 7 v1.1074, then v1.876's deadline
         deadline = None if seconds is None else (self.clock(), seconds)  # the call's one start read
         estimated = prompt_tokens is None
         size = estimate_prompt_tokens(messages) if estimated else prompt_tokens
@@ -479,12 +479,12 @@ class Executor:
         it raises under a monitor (DESIGN 7 v1.876 to v1.878). It stops no harness call once started (DESIGN 7
         v1.899). From v1.900 a harness whose signature takes ``time_left_s`` in a place its positional arguments
         leave free is passed the time left as that keyword at the start read of its latency, and one reached with
-        no time left is not called: an ``error`` attempt (DESIGN 7 v1.900).
+        no time left is not called: an ``error`` attempt (DESIGN 7 v1.900). Its ``tags`` as :meth:`call`'s (7 v1.1074).
         """
         if not callable(harness):
             raise ValueError(f"harness must be a callable, got {type(harness).__name__}")
         _check_reserves(harness_reserves)  # DESIGN 7 v1.818: before select_pair
-        seconds = _deadline_seconds(deadline_s)  # DESIGN 7 v1.899: after the checks before it, before any read
+        tags, seconds = _call_tags(tags), _deadline_seconds(deadline_s)  # DESIGN 7 v1.1074, then v1.899's deadline
         start = None if seconds is None else self.clock()  # the call's one start read, before select_pair
         decision = self.router.select_pair(task_name, roots, leaves, flavor,
                                            generator_model=generator_model,
@@ -747,7 +747,7 @@ class Executor:
         a harness whose signature takes ``time_left_s`` (7 v1.901).
         From v1.906, given no ``harness``, a route entry that is not in the registry (a cascade's or a procedure's
         ID, say) raises ``ValueError`` naming it after the checks above and before the ``deadline_s`` check, any
-        clock read, ID or call (DESIGN 7 v1.906).
+        clock read, ID or call (DESIGN 7 v1.906). ``tags`` is checked as in :meth:`call`, before its names (7 v1.1074).
         """
         if decision.mode != DELEGATE:
             raise ValueError(f"decision mode is {decision.mode!r}: inline work happens in the "
@@ -778,12 +778,8 @@ class Executor:
         depth = getattr(decision, "depth", None)  # DESIGN 7 v1.691
         if depth is not None and (isinstance(depth, bool) or not isinstance(depth, int) or depth < 0):
             raise ValueError(f"decision depth must be None or an int >= 0 that is not a bool, got {depth!r}")
-        call_tags = dict(tags or {})
         names = ("delegated", "parent") if depth is None else ("delegated", "parent", "depth")
-        reserved = sorted(key for key in names if key in call_tags)
-        if reserved:
-            raise ValueError(f"tag names {', '.join(reserved)} are set by call_delegated; "
-                             f"pass other names")
+        call_tags = _call_tags(tags, names, "call_delegated")  # DESIGN 7 v1.1074: the type, then v1.11's names
         if harness is None:  # DESIGN 7 v1.906: each entry a registry model, before any clock read, ID or call
             for entry in (route.primary, *route.fallbacks):
                 if entry not in registry:
@@ -839,7 +835,7 @@ class Executor:
         that read, so a step whose route loop finds it passed starts no entry and ends the run as a failed step, the
         entries it cut as ``.deadline_cut`` on what it raises, with its deadline record under a monitor carrying the
         run's tags, and a provider whose ``complete`` takes ``time_left_s`` gets the run's time left; no later step runs
-        (DESIGN 7 v1.896).
+        (DESIGN 7 v1.896). From v1.1074 ``tags`` is checked as in :meth:`call`, before its names (DESIGN 7 v1.1074).
         """
         if not isinstance(decision, WorkflowDecision):
             raise ValueError(f"decision must be a WorkflowDecision, got {type(decision).__name__}")
@@ -923,10 +919,7 @@ class Executor:
         elif not callable(step_messages):
             raise ValueError(f"step_messages must be a mapping of step to messages or a callable, "
                              f"got {type(step_messages).__name__}")
-        call_tags = dict(tags or {})
-        reserved = sorted(key for key in ("workflow", "workflow_run") if key in call_tags)
-        if reserved:
-            raise ValueError(f"tag names {', '.join(reserved)} are set by call_workflow; pass other names")
+        call_tags = _call_tags(tags, ("workflow", "workflow_run"), "call_workflow")  # DESIGN 7 v1.1074, then v1.732
         if isinstance(validate, Mapping):
             if any(key not in steps for key in validate) or not all(callable(v) for v in validate.values()):
                 raise ValueError(f"validate must map steps of {steps} to callables, got {dict(validate)!r}")
@@ -1049,13 +1042,10 @@ class Executor:
             raise ValueError(f"actual_mode must be 'inline' or 'delegate', got {actual_mode!r}")
         if not isinstance(input_tokens, int) or isinstance(input_tokens, bool) or input_tokens < 0:
             raise ValueError(f"input_tokens must be an int >= 0, got {input_tokens!r}")
-        if tags is not None and not (isinstance(tags, Mapping) and all(
-                isinstance(key, str) and isinstance(value, str) for key, value in tags.items())):
-            raise ValueError(f"tags must be None or a mapping of str to str, got {tags!r}")
+        tags = _call_tags(tags)  # DESIGN 7 v1.687's check, which the entry points share from v1.1074
         rec = {"ts": self.now(), "call_id": self.id_factory(), "task": decision.task,
                "flavor": decision.flavor, "parent": decision.parent, "advised_mode": decision.mode,
-               "actual_mode": actual_mode, "reason": decision.reason, "work_input_tokens": input_tokens,
-               "tags": dict(tags or {})}
+               "actual_mode": actual_mode, "reason": decision.reason, "work_input_tokens": input_tokens, "tags": tags}
         if self.monitor is not None:
             self.monitor.record(rec)
         return dict(rec, tags=dict(rec["tags"]))
@@ -1943,6 +1933,16 @@ def _check_reserves(harness_reserves) -> None:
 def _check_session_id(session_id) -> None:
     if not isinstance(session_id, str) or not session_id:  # DESIGN 7 v1.697
         raise ValueError(f"session_id must be None or a non-empty string, got {session_id!r}")
+
+
+def _call_tags(tags, reserved: Tuple[str, ...] = (), by: str = "") -> Dict[str, str]:
+    if tags is not None and not (isinstance(tags, Mapping) and all(  # DESIGN 7 v1.1074: v1.687's rule everywhere
+            isinstance(key, str) and isinstance(value, str) for key, value in tags.items())):
+        raise ValueError(f"tags must be None or a mapping of str to str, got {tags!r}")
+    names = sorted(key for key in reserved if key in (tags or {}))  # v1.11, v1.691 and v1.732: after the type
+    if names:
+        raise ValueError(f"tag names {', '.join(names)} are set by {by}; pass other names")
+    return dict(tags or {})
 
 
 def _policy_key(label: Optional[str]) -> dict:
