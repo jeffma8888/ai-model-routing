@@ -192,11 +192,10 @@ def test_design_10_v1_1071_clause_and_the_changelog_line():
                    "'<word>'`"):
         assert lead.count(phrase) == 1, phrase
     status = next(x for x in lines if x.startswith("Status: "))
-    assert status.startswith("Status: v1.1075, 2026-12-22 (v1.1075, ")  # the newest version leads (each version moves this pin)
-    assert status.count("(row CAL3a); v1.1071, spec, code and tests: ") == 1  # from v1.1072 (row CAL3a), v1.1071's second
-    assert status.endswith(" (row NUM2); earlier versions are in CHANGELOG.md)")  # from v1.1075 (row TAG1b), the line's last
+    assert status.startswith("Status: v1.1076, 2026-12-22 (v1.1076, ")  # the newest version leads (each version moves this pin)
+    assert "; v1.1071, " not in status and "(row NUM2)" not in status  # from v1.1076 (row MSG1), whose clause pushed v1.1071's off
     assert "; v1.1070, " not in status and "(row SAME4e)" not in status  # from v1.1075 (row TAG1b)
     changelog = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")
-    assert changelog[-5].startswith("- v1.1071 (2026-12-21): spec, code and tests (10, row NUM2). ")
-    assert changelog[-4].startswith("- v1.1072 (2026-12-21): ")  # from v1.1072 (row CAL3a)
-    assert len(changelog[-5].encode()) < 600
+    assert changelog[-6].startswith("- v1.1071 (2026-12-21): spec, code and tests (10, row NUM2). ")
+    assert changelog[-5].startswith("- v1.1072 (2026-12-21): ")  # from v1.1072 (row CAL3a)
+    assert len(changelog[-6].encode()) < 600

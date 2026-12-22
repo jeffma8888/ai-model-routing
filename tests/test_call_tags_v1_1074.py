@@ -291,11 +291,13 @@ LINE = ("- v1.1074 (2026-12-22): spec, code and tests (7, row TAG1a, SCOUT iter 
         "error. A `tags` that passes runs and writes as at v1.1073, copied once, when it is checked.")
 
 
-def test_design_7_states_v1_1074_after_v1_687s_block_and_before_v1_691s_bullet():
+def test_design_7_states_v1_1074_after_v1_687s_block_and_before_v1_1076s_bullet():
+    # named test_design_7_states_v1_1074_after_v1_687s_block_and_before_v1_691s_bullet until v1.1076 (row MSG1),
+    # whose bullet follows v1.1074's block, v1.691's next after it
     lines = DESIGN.read_text(encoding="utf-8").split("\n")
     [at] = [i for i, x in enumerate(lines) if x.startswith(LEAD)]
     assert lines[at - 1].startswith("  - Not in this version: each task's and parent's share of advised hand-offs ")
-    assert lines[at + 6].startswith("- v1.691 the depth in a hand-off's tags (row DEL3, 13.1 and 13.6 v1.691): ")
+    assert lines[at + 6].startswith("- v1.1076 a call's messages are checked (row MSG1, SCOUT iter 1050 probe; ")  # from v1.1076
     block = lines[at:at + 6]
     assert [x.split(":")[0] for x in block[1:]] == ["  - Checks", "  - An empty key is taken", "  - Changed",
                                                      "  - Not in this version", "  - Tests (tests/test_call_tags_v1_1074.py)"]
@@ -316,15 +318,15 @@ def test_the_changelog_holds_v1_1074_and_its_clause_comes_second_in_the_status_l
     assertions change form, and at every place between they pin the clause between the one before it and the
     one after it the same way (row SAME4f, review iter-1046 nit 1)."""
     changelog = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")
-    assert changelog[-2] == LINE
-    assert changelog[-3].startswith("- v1.1073 (2026-12-22): ")
-    assert changelog[-1].startswith("- v1.1075 (2026-12-22): ")  # from v1.1075 (row TAG1b)
+    assert changelog[-3] == LINE
+    assert changelog[-4].startswith("- v1.1073 (2026-12-22): ")
+    assert changelog[-2].startswith("- v1.1075 (2026-12-22): ")  # from v1.1075 (row TAG1b)
     assert sum(x.startswith("- v1.1074 ") for x in changelog) == 1
     assert LINE.isascii() and "\u2013" not in LINE and "\u2014" not in LINE and len(LINE.encode("utf-8")) <= 600
     status = DESIGN.read_text(encoding="utf-8").split("\n")[2]
-    assert status.startswith("Status: v1.1075, 2026-12-22 (v1.1075, ")  # the newest version leads (each version moves this pin)
+    assert status.startswith("Status: v1.1076, 2026-12-22 (v1.1076, ")  # the newest version leads (each version moves this pin)
     assert status.count("(row TAG1b); " + CLAUSE + "; v1.1073, spec, code and tests: ") == 1  # from v1.1075 (row TAG1b)
-    assert status.endswith(" (row NUM2)" + END)  # from v1.1075 (row TAG1b)
+    assert status.endswith(" (row CAL3a)" + END)  # from v1.1076 (row MSG1)
     assert "; v1.1069, " not in status and "(row SAME4d)" not in status  # v1.1074's clause pushed v1.1069's off
     assert "; v1.1070, " not in status and "(row SAME4e)" not in status  # from v1.1075 (row TAG1b)
     assert status.count("; v1.") == 4 and status.isascii() and len(status.encode("utf-8")) <= 6000

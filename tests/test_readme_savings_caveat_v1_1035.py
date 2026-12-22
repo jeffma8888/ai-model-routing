@@ -166,9 +166,9 @@ def test_the_changelog_holds_v1_1035_and_its_clause_has_left_the_status_line():
     # test_the_changelog_holds_v1_1035_and_its_clause_comes_second_in_the_status_line until v1.1040 (row STATS1d),
     # whose clause pushed v1.1035's off
     changelog = _read(CHANGELOG).rstrip("\n").split("\n")
-    assert changelog[-41] == LINE
-    assert changelog[-42].startswith("- v1.1034 (2026-12-18): ")
-    assert changelog[-40].startswith("- v1.1036 (2026-12-18): ")  # from v1.1036 (row ARGS3)
+    assert changelog[-42] == LINE
+    assert changelog[-43].startswith("- v1.1034 (2026-12-18): ")
+    assert changelog[-41].startswith("- v1.1036 (2026-12-18): ")  # from v1.1036 (row ARGS3)
     assert sum(x.startswith("- v1.1035 ") for x in changelog) == 1
     assert LINE.isascii() and not any(d in LINE for d in NO_DASH) and len(LINE.encode("utf-8")) <= 600
     # review iter-999 nit 1: the short form is the caveat the line restores, not `before build cost`'s appositive;
@@ -178,10 +178,10 @@ def test_the_changelog_holds_v1_1035_and_its_clause_has_left_the_status_line():
     assert text.count("before build cost, restoring in a short form the caveat v1.1010 cut;") == 1
     assert "before build cost, a short form" not in text  # review iter-1014 nit 2: any appositive of that form
     status = _read(DESIGN).split("\n")[2]
-    assert status.startswith("Status: v1.1075, 2026-12-22 (v1.1075, ")  # the newest version leads (each version moves this pin)
+    assert status.startswith("Status: v1.1076, 2026-12-22 (v1.1076, ")  # the newest version leads (each version moves this pin)
     assert CLAUSE not in status and "; v1.1035, " not in status and "(row DOC116)" not in status  # from v1.1040 (row STATS1d)
     assert "; v1.1031, " not in status and "(row STATS2)" not in status  # from v1.1036 (row ARGS3)
-    assert status.endswith(" (row NUM2)" + END)  # from v1.1075 (row TAG1b)
+    assert status.endswith(" (row CAL3a)" + END)  # from v1.1076 (row MSG1)
     assert "; v1.1030, " not in status and "(row OUT5)" not in status  # from v1.1035 (row DOC116)
     assert status.count("; v1.") == 4 and status.isascii() and len(status.encode("utf-8")) <= 6000
-    assert re.fullmatch(r"Status: v1\.1075, 2026-12-22 \(.*\)", status)  # from v1.1075 (row TAG1b)
+    assert re.fullmatch(r"Status: v1\.1076, 2026-12-22 \(.*\)", status)  # from v1.1076 (row MSG1)
