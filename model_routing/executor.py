@@ -1939,10 +1939,10 @@ def _call_tags(tags, reserved: Tuple[str, ...] = (), by: str = "") -> Dict[str, 
     if tags is not None and not (isinstance(tags, Mapping) and all(  # DESIGN 7 v1.1074: v1.687's rule everywhere
             isinstance(key, str) and isinstance(value, str) for key, value in tags.items())):
         raise ValueError(f"tags must be None or a mapping of str to str, got {tags!r}")
-    names = sorted(key for key in reserved if key in (tags or {}))  # v1.11, v1.691 and v1.732: after the type
-    if names:
+    tags = dict(tags or {})  # DESIGN 7 v1.1074: the one copy the call's records read, taken at the check
+    if names := sorted(key for key in reserved if key in tags):  # v1.11, v1.691 and v1.732: on the checked copy
         raise ValueError(f"tag names {', '.join(names)} are set by {by}; pass other names")
-    return dict(tags or {})
+    return tags
 
 
 def _policy_key(label: Optional[str]) -> dict:

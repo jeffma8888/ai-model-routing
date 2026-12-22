@@ -10,6 +10,7 @@ raised `dict`'s own error, in `.call` after `select` and in `.call_pair` after `
 """
 
 import itertools
+from collections.abc import Mapping
 from pathlib import Path
 from types import MappingProxyType
 
@@ -207,6 +208,63 @@ def test_a_reserved_name_with_a_value_that_is_no_str_gets_the_tags_error_and_wit
     assert run.untouched()
 
 
+class Folding(Mapping):
+    """Looks a key up whatever its case and iterates its keys as given, so `dict()` of it keeps their case."""
+
+    def __init__(self, data):
+        self._data = dict(data)
+
+    def __getitem__(self, key):
+        for name, value in self._data.items():
+            if name.lower() == str(key).lower():
+                return value
+        raise KeyError(key)
+
+    def __iter__(self):
+        return iter(self._data)
+
+    def __len__(self):
+        return len(self._data)
+
+
+@pytest.mark.parametrize("entry, name, added", [
+    ("call_delegated", "Parent", {"delegated": "true", "parent": "f/b"}),
+    ("call_workflow", "Workflow", {"workflow": "intake", "workflow_run": "id0"}),
+])
+def test_the_reserved_names_are_read_on_the_checked_copy_as_to_v1_1073(entry, name, added):
+    tags = Folding({name: "x"})
+    assert name.lower() in tags and name.lower() not in dict(tags)  # the mapping finds the name, its copy does not
+    run = Run(entry)
+    run(tags=tags)
+    assert run.monitor.records and [rec["tags"] for rec in run.monitor.records] == \
+        [{name: "x", **added}] * len(run.monitor.records)
+
+
+@pytest.mark.parametrize("entry", ENTRIES + ("record_mode",))
+def test_each_entry_point_writes_the_tags_it_checked_though_a_callback_changes_them_later(entry):
+    tags = {"team": "7"}
+    run = Run("call_delegated" if entry == "record_mode" else entry)
+    executor = run.executor
+
+    def change(read):
+        def changed(*args, **kwargs):
+            tags["team"] = 7  # before the moment v1.1073 copied: .call's select, .call_pair's, record_mode's now
+            return read(*args, **kwargs)
+        return changed
+
+    if entry == "record_mode":
+        executor.now = change(executor.now)
+        records = [executor.record_mode(run.decision, "delegate", 100, tags=tags)]
+    else:
+        for name in ("select", "select_pair"):
+            setattr(executor.router, name, change(getattr(executor.router, name)))
+        executor.id_factory = change(executor.id_factory)
+        run(tags=tags)
+        records = run.monitor.records
+    assert tags == {"team": 7} and records and run.reads
+    assert [rec["tags"]["team"] for rec in records] == ["7"] * len(records)
+
+
 # --- what it is for ---------------------------------------------------------------------------------------------
 
 def test_a_log_of_calls_whose_number_tag_was_refused_reports_by_that_tag(tmp_path):
@@ -230,7 +288,7 @@ LINE = ("- v1.1074 (2026-12-22): spec, code and tests (7, row TAG1a, SCOUT iter 
         "`call_pair`, `call_delegated` and `call_workflow` refuse a `tags` that is not None and not a mapping of str to "
         "str with `record_mode`'s `ValueError`, before any routing, provider call or record, where to v1.1073 they "
         "wrote any mapping into every record and a number tag beside a string one ended `report --by tag:K` with a sort "
-        "error. A `tags` that passes runs and writes as at v1.1073.")
+        "error. A `tags` that passes runs and writes as at v1.1073, copied once, when it is checked.")
 
 
 def test_design_7_states_v1_1074_after_v1_687s_block_and_before_v1_691s_bullet():
