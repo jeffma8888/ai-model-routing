@@ -176,14 +176,24 @@ def test_design_4_3_states_v1_1073_after_v1_715_and_before_the_stats_class():
     assert mine.isascii() and "\u2013" not in mine and "\u2014" not in mine
 
 
-def test_the_changelog_ends_with_v1_1073_and_the_status_line_leads_with_it():
+def test_the_changelog_holds_v1_1073_and_its_clause_comes_second_in_the_status_line():
+    # named test_the_changelog_ends_with_v1_1073_and_the_status_line_leads_with_it until v1.1074 (row TAG1a),
+    # whose line follows it and whose clause leads
+    """Named by DESIGN 10 v1.946's test-names rule, not for the clause's place now: `leads_with_it` while the
+    clause leads, `comes_second` at every place after the first and before the last, `ends_the_status_line` at
+    the last and `has_left_the_status_line` once it is pushed off, since the name changes only where the
+    assertions change form, and at every place between they pin the clause between the one before it and the
+    one after it the same way (row SAME4f, review iter-1046 nit 1)."""
     changelog = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")
-    assert changelog[-1] == LINE
-    assert changelog[-2].startswith("- v1.1072 (2026-12-21): ")
+    assert changelog[-2] == LINE
+    assert changelog[-3].startswith("- v1.1072 (2026-12-21): ")
+    assert changelog[-1].startswith("- v1.1074 (2026-12-22): ")  # from v1.1074 (row TAG1a)
     assert sum(x.startswith("- v1.1073 ") for x in changelog) == 1
     assert LINE.isascii() and "\u2013" not in LINE and "\u2014" not in LINE and len(LINE.encode("utf-8")) <= 600
     status = DESIGN.read_text(encoding="utf-8").split("\n")[2]
-    assert status.startswith("Status: v1.1073, 2026-12-22 (" + CLAUSE + "; v1.1072, docs and tests: ")
-    assert status.endswith(" (row SAME4d)" + END)
+    assert status.startswith("Status: v1.1074, 2026-12-22 (v1.1074, ")  # the newest version leads (each version moves this pin)
+    assert status.count("(row TAG1a); " + CLAUSE + "; v1.1072, docs and tests: ") == 1  # from v1.1074 (row TAG1a)
+    assert status.endswith(" (row SAME4e)" + END)  # from v1.1074 (row TAG1a)
     assert "; v1.1068, " not in status and "(row SAME4c)" not in status  # v1.1073's clause pushed v1.1068's off
+    assert "; v1.1069, " not in status and "(row SAME4d)" not in status  # from v1.1074 (row TAG1a)
     assert status.count("; v1.") == 4 and status.isascii() and len(status.encode("utf-8")) <= 6000
