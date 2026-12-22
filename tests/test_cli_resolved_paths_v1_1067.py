@@ -47,16 +47,16 @@ def test_the_changelog_holds_v1_1067_and_its_clause_comes_second_in_the_status_l
     # named test_the_changelog_ends_with_v1_1067_and_the_status_line_leads_with_it until v1.1068 (row SAME4c),
     # whose line follows it and whose clause leads
     changelog = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")
-    assert changelog[-3] == LINE
-    assert changelog[-4].startswith("- v1.1066 (2026-12-20): ")
-    assert changelog[-2].startswith("- v1.1068 (2026-12-20): ")  # from v1.1068 (row SAME4c)
+    assert changelog[-4] == LINE
+    assert changelog[-5].startswith("- v1.1066 (2026-12-20): ")
+    assert changelog[-3].startswith("- v1.1068 (2026-12-20): ")  # from v1.1068 (row SAME4c)
     assert sum(x.startswith("- v1.1067 ") for x in changelog) == 1
     assert LINE.isascii() and not any(d in LINE for d in NO_DASH) and len(LINE.encode("utf-8")) <= 600
     assert " bytes" not in LINE  # a CHANGELOG line holds no byte count (15 v1.361)
     status = DESIGN.read_text(encoding="utf-8").split("\n")[2]
-    assert status.startswith("Status: v1.1069, 2026-12-21 (v1.1069, ")  # the newest version leads (each version moves this pin)
+    assert status.startswith("Status: v1.1070, 2026-12-21 (v1.1070, ")  # the newest version leads (each version moves this pin)
     assert status.count("(row SAME4c); " + CLAUSE + "; v1.1066, spec, code and tests: ") == 1  # from v1.1068 (row SAME4c)
-    assert status.endswith(" (row SAME4)" + END)  # from v1.1069 (row SAME4d)
+    assert status.endswith(" (row SAME4a)" + END)  # from v1.1070 (row SAME4e)
     assert "; v1.1062, " not in status and "(row NUM1)" not in status
     assert "; v1.1063, " not in status and "(row NUM1a)" not in status  # from v1.1068 (row SAME4c)
     assert status.count("; v1.") == 4 and status.isascii() and len(status.encode("utf-8")) <= 6000
