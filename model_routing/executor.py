@@ -378,6 +378,7 @@ class Executor:
             _check_session_id(session_id)
             if signals is not None or procedures:
                 raise ValueError("a session_id cannot run with signals or procedures in this version")
+        _check_messages(messages)  # DESIGN 7 v1.1076: right before v1.1074's tags check
         tags, seconds = _call_tags(tags), _deadline_seconds(deadline_s)  # DESIGN 7 v1.1074, then v1.876's deadline
         deadline = None if seconds is None else (self.clock(), seconds)  # the call's one start read
         estimated = prompt_tokens is None
@@ -484,6 +485,7 @@ class Executor:
         if not callable(harness):
             raise ValueError(f"harness must be a callable, got {type(harness).__name__}")
         _check_reserves(harness_reserves)  # DESIGN 7 v1.818: before select_pair
+        _check_messages(messages)  # DESIGN 7 v1.1076: right before v1.1074's tags check
         tags, seconds = _call_tags(tags), _deadline_seconds(deadline_s)  # DESIGN 7 v1.1074, then v1.899's deadline
         start = None if seconds is None else self.clock()  # the call's one start read, before select_pair
         decision = self.router.select_pair(task_name, roots, leaves, flavor,
@@ -779,6 +781,7 @@ class Executor:
         if depth is not None and (isinstance(depth, bool) or not isinstance(depth, int) or depth < 0):
             raise ValueError(f"decision depth must be None or an int >= 0 that is not a bool, got {depth!r}")
         names = ("delegated", "parent") if depth is None else ("delegated", "parent", "depth")
+        _check_messages(messages)  # DESIGN 7 v1.1076: right before v1.1074's tags check
         call_tags = _call_tags(tags, names, "call_delegated")  # DESIGN 7 v1.1074: the type, then v1.11's names
         if harness is None:  # DESIGN 7 v1.906: each entry a registry model, before any clock read, ID or call
             for entry in (route.primary, *route.fallbacks):
@@ -916,6 +919,7 @@ class Executor:
                 if not isinstance(step_messages[step], list):
                     raise ValueError(f"step_messages for step {step!r} must be a list, "
                                      f"got {type(step_messages[step]).__name__}")
+                _check_messages(step_messages[step], f"step_messages for step {step!r}")  # DESIGN 7 v1.1076
         elif not callable(step_messages):
             raise ValueError(f"step_messages must be a mapping of step to messages or a callable, "
                              f"got {type(step_messages).__name__}")
@@ -941,6 +945,7 @@ class Executor:
                 if not isinstance(messages, list):
                     raise ValueError(f"step_messages returned {type(messages).__name__} for step {step!r}, "
                                      f"not a list")
+                _check_messages(messages, f"step_messages for step {step!r}")  # DESIGN 7 v1.1076: before its select
             check = validate.get(step) if isinstance(validate, Mapping) else validate
             size = estimate_prompt_tokens(messages)
             generator = None  # DESIGN 7 v1.748: the model that answered the step this one checks, if any
@@ -1943,6 +1948,16 @@ def _call_tags(tags, reserved: Tuple[str, ...] = (), by: str = "") -> Dict[str, 
     if names := sorted(key for key in reserved if key in tags):  # v1.11, v1.691 and v1.732: on the checked copy
         raise ValueError(f"tag names {', '.join(names)} are set by {by}; pass other names")
     return tags
+
+
+def _check_messages(messages, what: str = "messages") -> None:
+    """DESIGN 7 v1.1076: a ``list`` whose every item is a mapping, ``call_workflow``'s v1.732 list rule on every
+    entry point; an empty list and a message's keys are left to the provider or harness."""
+    if not isinstance(messages, list):
+        raise ValueError(f"{what} must be a list of mappings, got {type(messages).__name__}")
+    for index, message in enumerate(messages):
+        if not isinstance(message, Mapping):
+            raise ValueError(f"{what} item {index} must be a mapping, got {type(message).__name__}")
 
 
 def _policy_key(label: Optional[str]) -> dict:
