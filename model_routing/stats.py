@@ -45,9 +45,10 @@ def _is_int(value: object) -> bool:
 
 
 def _check_counts(successes: int, trials: int) -> None:
+    if not (_is_int(successes) and _is_int(trials)):  # DESIGN 4.3 v1.1073: the rule Stats.load applies
+        raise ValueError(f"counts must be ints that are not bools, got successes={successes!r}, trials={trials!r}")
     if successes < 0 or trials < 0 or successes > trials:
-        raise ValueError(
-            f"invalid counts: successes={successes}, trials={trials}")
+        raise ValueError(f"invalid counts: successes={successes}, trials={trials}")
 
 
 def _is_procedure_key(model_id: object) -> bool:
@@ -293,14 +294,15 @@ def _row_correct(row: dict) -> bool:
 def wilson_lower_bound(successes: int, trials: int, confidence: float = 0.95) -> float:
     """Return the lower end of the two-sided Wilson score interval.
 
-    Returns 0.0 when ``trials`` is 0, and exactly 0.0 when ``successes`` is 0, where the
-    formula is 0 but floating point can leave a residue that differs by platform (DESIGN 4.3
-    v1.568). Raises ``ValueError`` for negative counts or ``successes > trials``.
+    Returns 0.0 when ``trials`` is 0, and exactly 0.0 when ``successes`` is 0, where the formula is 0 but floating
+    point can leave a residue that differs by platform (DESIGN 4.3 v1.568). Raises ``ValueError`` first for a count
+    that is no int or a bool, negative or over ``trials``, or a confidence not finite in (0, 1) (DESIGN 4.3 v1.1073).
     """
     _check_counts(successes, trials)
+    _check_rate("confidence", confidence, open_ends=True)  # DESIGN 4.3 v1.1073: before the 0-trials return
     if trials == 0:
         return 0.0
-    z = NormalDist().inv_cdf(1 - (1 - confidence) / 2)  # first, so a bad confidence still raises
+    z = NormalDist().inv_cdf(1 - (1 - confidence) / 2)  # first, so inv_cdf's own refusal still raises
     if successes == 0:  # the formula's value for z >= 0, with no floating-point residue
         return 0.0
     n = trials
@@ -309,10 +311,10 @@ def wilson_lower_bound(successes: int, trials: int, confidence: float = 0.95) ->
     return max(0.0, lb)
 
 
-def _check_rate(name: str, value: object) -> None:
+def _check_rate(name: str, value: object, open_ends: bool = False) -> None:
     if isinstance(value, bool) or not isinstance(value, (int, float)) or not isfinite(value) \
-            or not 0.0 <= value <= 1.0:
-        raise ValueError(f"{name} must be a finite number in [0, 1], got {value!r}")
+            or not (0.0 < value < 1.0 if open_ends else 0.0 <= value <= 1.0):
+        raise ValueError(f"{name} must be a finite number in {'(0, 1)' if open_ends else '[0, 1]'}, got {value!r}")
 
 
 def _planned_successes(success: float, items: int) -> int:
@@ -331,9 +333,7 @@ def items_needed(success: float, bar: float, confidence: float = 0.95,
     """
     _check_rate("success", success)
     _check_rate("bar", bar)
-    if isinstance(confidence, bool) or not isinstance(confidence, (int, float)) \
-            or not isfinite(confidence) or not 0.0 < confidence < 1.0:
-        raise ValueError(f"confidence must be a finite number in (0, 1), got {confidence!r}")
+    _check_rate("confidence", confidence, open_ends=True)
     if not _is_int(max_items) or max_items < 1:
         raise ValueError(f"max_items must be an integer >= 1, got {max_items!r}")
     needed = None
