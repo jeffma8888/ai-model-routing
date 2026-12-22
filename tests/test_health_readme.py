@@ -23,8 +23,8 @@ from model_routing.monitor import RECORD_KEYS
 from test_readme import package_lines
 from test_readme_production import PRODUCTION, PRODUCTION_CAP_V1_629, link_problems, paragraphs, size
 from test_readme_trim import (ADDED_V1_850, HEALTH_LEAD, PACKAGE_LINE_V1_850, PACKAGE_LINE_V1_900, PACKAGE_LINE_V1_1000,
-                              RATE_LEAD, README_SHA256_V1_849, without_v1_850, without_v1_851, without_v1_900,
-                              without_v1_1000)
+                              PACKAGE_LINE_V1_1075, RATE_LEAD, README_SHA256_V1_849, without_v1_850, without_v1_851,
+                              without_v1_900, without_v1_1000, without_v1_1075)
 
 ROOT = Path(__file__).resolve().parents[1]
 README = ROOT / "README.md"
@@ -97,8 +97,10 @@ def test_the_package_line_is_the_line_count_rounded_to_the_nearest_thousand():
     assert stated == nearest_thousand(package_lines(ROOT / "model_routing"))
     # v1.850: 12,146 lines (`wc -l`), so `about 12,000`; from v1.900 (row DEADLINE6b) 12,514, so `about 13,000`,
     # and v1.850's line is one step back (without_v1_900, tests/test_executor_time_left_pair.py); from v1.1000
-    # (row STATS1) 13,551, so `about 14,000`, and v1.900's line is one step back (without_v1_1000)
-    assert line + "\n" == PACKAGE_LINE_V1_1000 and without_v1_1000(line + "\n") == PACKAGE_LINE_V1_900
+    # (row STATS1) 13,551, so `about 14,000`, and v1.900's line is one step back (without_v1_1000); from v1.1075
+    # (row TAG1b) 14,518, so `about 15,000`, and v1.1000's line is one step back (without_v1_1075)
+    assert line + "\n" == PACKAGE_LINE_V1_1075 and without_v1_1075(line + "\n") == PACKAGE_LINE_V1_1000
+    assert without_v1_1000(line + "\n") == PACKAGE_LINE_V1_900  # without_v1_1000 reads through without_v1_1075
     assert without_v1_900(line + "\n") == PACKAGE_LINE_V1_850  # without_v1_900 reads through without_v1_1000
 
 

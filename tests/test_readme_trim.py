@@ -1687,11 +1687,26 @@ README_SHA256_V1_1034 = "c8b2fff6960d178882a5b0498faf547f241e5d44f2b8da1e324ffdf
 def without_v1_1035(text):
     """`text` with v1.1034's words where v1.1035 changed them (row DOC116): the savings clause and the record-format
     clause as v1.1034 had them; on the README, v1.1034's bytes (README_SHA256_V1_1034). A text with none of v1.1035's
-    words is returned as it is."""
+    words is returned as it is. From v1.1075 with v1.1074's package line first (without_v1_1075, row TAG1b)."""
+    text = without_v1_1075(text)  # v1.1075 (row TAG1b): v1.1074's package line first
     for old, new in SWAPS_V1_1035:
         assert text.count(new) <= 1, new
         text = text.replace(new, old, 1)
     return text
+
+
+# v1.1075 (row TAG1b): the package line says about 15,000 lines (PACKAGE_LINE_V1_1075), since the code took
+# model_routing/*.py to 14,518 lines, past the 14,500 that rounds to 14,000 (tests/test_health_readme.py);
+# without_v1_1035 reads through without_v1_1075, which puts v1.1074's bytes back (README_SHA256_V1_1074)
+PACKAGE_LINE_V1_1075 = "- Python 3.10+, standard library only, about 15,000 lines you can read in an afternoon\n"
+README_SHA256_V1_1074 = "b0bb3927a49f9c227c9bc927382daf3245c6caf9cfece97140f8bab336374fea"  # 813f2da's to c829d94's README.md (v1.1035's; v1.1036 to v1.1074 changed no README byte)
+
+
+def without_v1_1075(text):
+    """`text` with v1.1074's package line where v1.1075 restated it (row TAG1b); on the README, v1.1074's bytes
+    (README_SHA256_V1_1074). A text without the new line is returned as it is."""
+    assert text.count(PACKAGE_LINE_V1_1075) <= 1
+    return text.replace(PACKAGE_LINE_V1_1075, PACKAGE_LINE_V1_1000, 1)
 
 
 def without_v1_950(text):

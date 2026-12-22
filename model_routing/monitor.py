@@ -466,6 +466,20 @@ def _grouper(by: str):
                      "basis, pinned_by, policy or tag:<key>")
 
 
+def _check_tag(place: int, rec, key: str) -> None:
+    """Refuse a record ``report`` groups by ``tag:<key>`` whose ``tags`` is neither absent, None nor a mapping, or
+    whose tag ``key`` is present and no ``str``, at its place among the records given, before any row is built (DESIGN
+    8.3 v1.1075, row TAG1b), where a sort or hash error named no record. A record that is no mapping is left to the
+    caller (row REC16)."""
+    tags = rec.get("tags") if isinstance(rec, Mapping) else None
+    if tags is not None and not isinstance(tags, Mapping):
+        raise ValueError(f"record {place} (call_id {rec.get('call_id')!r}): tags must be None or a mapping, "
+                         f"got {tags!r}")
+    if tags is not None and key in tags and not isinstance(tags[key], str):
+        raise ValueError(f"record {place} (call_id {rec.get('call_id')!r}): tag {key!r} must be a str, "
+                         f"got {tags[key]!r}")
+
+
 def _entry(rec: dict) -> object:
     """The route entry a record belongs to, read from the record alone (DESIGN 8.3 v1.579)."""
     if "cascade" in rec:
@@ -638,6 +652,7 @@ def report(records: Iterable[dict], by: str = "model",
     if deadline_cut and by not in ("task", "flavor", "policy") and not by.startswith("tag:"):   # v1.892
         raise ValueError("deadline_cut=True groups by task, flavor, policy or tag:<key> alone, since a deadline "
                          f"record holds no other key report groups by, got by={by!r}")
+    tag = by[4:] if by.startswith("tag:") else None   # DESIGN 8.3 v1.1075: _grouper refused a bare "tag:"
     kept: List[dict] = []
     flagged: List[dict] = []
     refused: List[dict] = []
@@ -652,6 +667,10 @@ def report(records: Iterable[dict], by: str = "model",
             refused.append(rec)
         elif deadline_cut and rec.get("deadline_event") == "cut":   # v1.892: kept apart, as v1.815's
             cuts.append(rec)
+        else:
+            continue
+        if tag is not None:   # v1.1075: each record it groups, after v1.934's check of it
+            _check_tag(place, rec, tag)
     records = kept
     shadows: List[dict] = []
     if shadow:  # DESIGN 8.3 v1.611: only a JSON true marks a shadow record

@@ -86,8 +86,12 @@ def test_a_section_over_v1_629_s_figure_passes_and_one_byte_over_the_new_cap_fai
         f"`{PRODUCTION}` is 32,001 bytes, over its 32,000-byte cap"]
 
 
-def test_the_readme_keeps_v1_1040_s_bytes_so_every_transcript_keeps_its_bytes():
-    assert hashlib.sha256(README.read_bytes()).hexdigest() == README_SHA256_V1_1040
+def test_the_readme_less_v1_1075_keeps_v1_1040_s_bytes_so_every_transcript_keeps_its_bytes():
+    # named test_the_readme_keeps_v1_1040_s_bytes_so_every_transcript_keeps_its_bytes until v1.1075 (row TAG1b),
+    # whose package line is put back by without_v1_1075
+    from test_readme_trim import without_v1_1075
+    back = without_v1_1075(README.read_text(encoding="utf-8"))
+    assert hashlib.sha256(back.encode("utf-8")).hexdigest() == README_SHA256_V1_1040  # from v1.1075 (row TAG1b)
 
 
 def test_design_5_2_holds_v1_1041_after_v1_1037_and_before_v1_668():
