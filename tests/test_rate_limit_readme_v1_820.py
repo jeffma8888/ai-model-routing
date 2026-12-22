@@ -290,14 +290,14 @@ def test_the_changelog_holds_v1_820_and_its_clause_left_the_status_line():
     # CHANGELOG line follows it and whose Status clause leads; test_the_changelog_and_the_status_line_hold_v1_820
     # until v1.825 (row E28c), whose clause pushed v1.820's out of the line
     changelog = read("CHANGELOG.md").rstrip("\n").splitlines()
-    assert changelog[-258].startswith("- v1.820 (2026-12-05): docs and tests (4.6, row DOC67). README's paragraph on "
+    assert changelog[-259].startswith("- v1.820 (2026-12-05): docs and tests (4.6, row DOC67). README's paragraph on "
                                     "rate limits is restated in place for v1.810 to v1.818: ")
-    assert changelog[-258].endswith(" The production section is 29,487 of its 30,000 bytes; no package module, README "
+    assert changelog[-259].endswith(" The production section is 29,487 of its 30,000 bytes; no package module, README "
                                   "transcript or evidence file changes.")
-    assert len(changelog[-258].encode("utf-8")) <= 600 and changelog[-258].isascii()
+    assert len(changelog[-259].encode("utf-8")) <= 600 and changelog[-259].isascii()
     status = read("DESIGN.md").split("\n")[2]
-    assert status.startswith("Status: v1.1077, 2026-12-22 (v1.1077, ")
+    assert status.startswith("Status: v1.1078, 2026-12-22 (v1.1078, ")
     # its clause was the line's last from v1.824 (row E28b) until v1.825 (row E28c), whose clause pushed it out
     assert "; v1.820, " not in status and "(row DOC67)" not in status
     assert status.count("; v1.") == 4 and "; v1.819, " not in status
-    assert status.endswith("(row COUNT1); earlier versions are in CHANGELOG.md)")
+    assert status.endswith("(row TAG1a); earlier versions are in CHANGELOG.md)")

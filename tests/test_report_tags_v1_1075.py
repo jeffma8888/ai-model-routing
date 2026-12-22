@@ -3,13 +3,16 @@ record it groups whose `tags` is not None and no mapping, or holds `<key>` with 
 among the records given, before any row is built, so `model-routing report --by tag:K` names the log's file and line.
 
 Through v1.1074 a record holding `"team": 7` beside one holding `"team": "7"` ended `report` with `TypeError: '<' not
-supported between instances of 'int' and 'str'`, an array or object value with `unhashable type`, and a `tags` array
-or string with an `AttributeError` traceback (exit 1 at the CLI), none naming a record; a `tags` of `[]`, `""`, `0`
-or `false` read as no tag. README's package line says `about 15,000 lines` from v1.1075 (5.2 v1.850).
+supported between instances of 'int' and 'str'`, an array or object value with `unhashable type`, and any other
+`tags` that is no mapping (a non-empty array or string, a number other than zero, or `true`) with an `AttributeError`
+traceback (exit 1 at the CLI), none naming a record; a `tags` of `[]`, `""`, `0` or `false` read as no tag (from
+v1.1078, row TAG1c, review iter-1053 nit 1, where this said a `tags` array or string gave the `AttributeError`).
+README's package line says `about 15,000 lines` from v1.1075 (5.2 v1.850).
 """
 
 import hashlib
 import json
+import types
 from pathlib import Path
 
 import pytest
@@ -53,9 +56,12 @@ def refused(records, **kwargs):
 
 # --- the rule ---------------------------------------------------------------------------------------------------
 
+# from v1.1078 (row TAG1c, review iter-1053 nit 4) each value also in a mapping that is no dict, so the check reads
+# `tags` as a Mapping, not a dict
+@pytest.mark.parametrize("mapping", [dict, types.MappingProxyType])
 @pytest.mark.parametrize("value", BAD_VALUES)
-def test_a_tag_value_that_is_no_str_is_refused_at_its_place(value):
-    records = [rec("c0", {"team": "7"}), rec("c1", {"team": value}), rec("c2", {"team": "8"})]
+def test_a_tag_value_that_is_no_str_is_refused_at_its_place(value, mapping):
+    records = [rec("c0", {"team": "7"}), rec("c1", mapping({"team": value})), rec("c2", {"team": "8"})]
     assert refused(records) == value_message(1, "c1", value)
 
 
@@ -118,7 +124,8 @@ def test_records_report_drops_are_not_read():
 
 # --- what stays -------------------------------------------------------------------------------------------------
 
-@pytest.mark.parametrize("tags", [..., None, {}, {"env": "prod"}, {"env": 7}, {7: "x"}])
+@pytest.mark.parametrize("tags", [..., None, {}, {"env": "prod"}, {"env": 7}, {7: "x"},
+                                  types.MappingProxyType({"env": "prod"})])  # the last from v1.1078 (row TAG1c)
 def test_a_record_without_the_tag_groups_under_none_as_at_v1_1074(tags):
     rows = report([rec("c0", {"team": "7"}), rec("c1", tags)], by="tag:team")
     assert sorted((row["group"], row["calls"]) for row in rows) == [("(none)", 1), ("7", 1)]
@@ -235,15 +242,15 @@ def test_the_changelog_holds_v1_1075_and_its_clause_comes_second_in_the_status_l
     assertions change form, and at every place between they pin the clause between the one before it and the
     one after it the same way (row SAME4f, review iter-1046 nit 1)."""
     changelog = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")
-    assert changelog[-3] == LINE
-    assert changelog[-4].startswith("- v1.1074 (2026-12-22): ")
-    assert changelog[-2].startswith("- v1.1076 (2026-12-22): ")  # from v1.1076 (row MSG1)
+    assert changelog[-4] == LINE
+    assert changelog[-5].startswith("- v1.1074 (2026-12-22): ")
+    assert changelog[-3].startswith("- v1.1076 (2026-12-22): ")  # from v1.1076 (row MSG1)
     assert sum(x.startswith("- v1.1075 ") for x in changelog) == 1
     assert LINE.isascii() and "\u2013" not in LINE and "\u2014" not in LINE and len(LINE.encode("utf-8")) <= 600
     status = DESIGN.read_text(encoding="utf-8").split("\n")[2]
-    assert status.startswith("Status: v1.1077, 2026-12-22 (v1.1077, ")  # the newest version leads (each version moves this pin)
+    assert status.startswith("Status: v1.1078, 2026-12-22 (v1.1078, ")  # the newest version leads (each version moves this pin)
     assert status.count("(row MSG1); " + CLAUSE + "; v1.1074, spec, code and tests: ") == 1  # from v1.1076 (row MSG1)
-    assert status.endswith(" (row COUNT1)" + END)  # from v1.1077 (row TAG2)
+    assert status.endswith(" (row TAG1a)" + END)  # from v1.1078 (row TAG1c)
     assert "; v1.1070, " not in status and "(row SAME4e)" not in status  # v1.1075's clause pushed v1.1070's off
     assert "; v1.1071, " not in status and "(row NUM2)" not in status  # from v1.1076 (row MSG1)
     assert status.count("; v1.") == 4 and status.isascii() and len(status.encode("utf-8")) <= 6000
