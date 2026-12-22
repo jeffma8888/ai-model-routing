@@ -60,10 +60,13 @@ def test_bad_counts_still_raise(successes, trials):
 
 
 @pytest.mark.parametrize("confidence", [1.0, 1.5, -1.0])
-def test_a_bad_confidence_raises_at_0_successes_as_before(confidence):
-    # z is computed before the exact-zero return, so a confidence inv_cdf rejects still raises
-    with pytest.raises(StatisticsError):
+def test_a_bad_confidence_raises_at_0_successes(confidence):
+    # named test_a_bad_confidence_raises_at_0_successes_as_before until v1.1073 (row COUNT1), whose check refuses
+    # such a confidence before z with a ValueError naming it, where inv_cdf raised a StatisticsError naming its `p`
+    with pytest.raises(ValueError) as info:
         wilson_lower_bound(0, 10, confidence)
+    assert not isinstance(info.value, StatisticsError)
+    assert str(info.value) == f"confidence must be a finite number in (0, 1), got {confidence!r}"
 
 
 def _registry():

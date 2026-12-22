@@ -115,15 +115,25 @@ def test_v1_994s_check_says_a_folded_name_is_refused_and_its_tests_line_names_th
     assert text.count(FOLD) == 1 and text.count(TESTS) == 1
 
 
-def test_the_changelog_ends_with_v1_1072_and_the_status_line_leads_with_it():
+def test_the_changelog_holds_v1_1072_and_its_clause_comes_second_in_the_status_line():
+    # named test_the_changelog_ends_with_v1_1072_and_the_status_line_leads_with_it until v1.1073 (row COUNT1),
+    # whose line follows it and whose clause leads
+    """Named by DESIGN 10 v1.946's test-names rule, not for the clause's place now: `leads_with_it` while the
+    clause leads, `comes_second` at every place after the first and before the last, `ends_the_status_line` at
+    the last and `has_left_the_status_line` once it is pushed off, since the name changes only where the
+    assertions change form, and at every place between they pin the clause between the one before it and the
+    one after it the same way (row SAME4f, review iter-1046 nit 1)."""
     changelog = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")
-    assert changelog[-1] == LINE
-    assert changelog[-2].startswith("- v1.1071 (2026-12-21): ")
+    assert changelog[-2] == LINE
+    assert changelog[-3].startswith("- v1.1071 (2026-12-21): ")
+    assert changelog[-1].startswith("- v1.1073 (2026-12-22): ")  # from v1.1073 (row COUNT1)
     assert sum(x.startswith("- v1.1072 ") for x in changelog) == 1
     assert LINE.isascii() and not any(d in LINE for d in NO_DASH) and len(LINE.encode("utf-8")) <= 600
     assert " bytes" not in LINE  # a CHANGELOG line holds no byte count (15 v1.361)
     status = DESIGN.read_text(encoding="utf-8").split("\n")[2]
-    assert status.startswith("Status: v1.1072, 2026-12-21 (" + CLAUSE + "; v1.1071, spec, code and tests: ")
-    assert status.endswith(" (row SAME4c)" + END)
+    assert status.startswith("Status: v1.1073, 2026-12-22 (v1.1073, ")  # the newest version leads (each version moves this pin)
+    assert status.count("(row COUNT1); " + CLAUSE + "; v1.1071, spec, code and tests: ") == 1  # from v1.1073 (row COUNT1)
+    assert status.endswith(" (row SAME4d)" + END)  # from v1.1073 (row COUNT1)
     assert "; v1.1067, " not in status and "(row SAME4b)" not in status
+    assert "; v1.1068, " not in status and "(row SAME4c)" not in status  # from v1.1073 (row COUNT1)
     assert status.count("; v1.") == 4 and status.isascii() and len(status.encode("utf-8")) <= 6000
