@@ -8,6 +8,7 @@ import hashlib
 import inspect
 import io
 import json
+import math
 import os
 import re
 import signal
@@ -228,6 +229,43 @@ def _whole_number(text: str, least: int) -> int:
     return value
 
 
+_DECIMAL = re.compile(r"(?:[0-9]+\.?[0-9]*|\.[0-9]+)(?:[eE][+-]?[0-9]+)?")
+
+
+def _fraction(text: str, low: float, high: float, low_in: bool, high_in: bool, shown: str) -> float:
+    """A fractional option's word (DESIGN 10 v1.1071, row NUM2): ASCII digits with at most one ``.``, then
+    optionally an exponent, read as the ``float`` it spells when that is finite and between ``low`` and ``high``
+    (``low_in`` and ``high_in`` say whether each end is in); any other word, or a number outside, is a usage
+    error naming the word as typed."""
+    value = float(text) if _DECIMAL.fullmatch(text) else None
+    if value is not None and math.isfinite(value):
+        if (low <= value if low_in else low < value) and (value <= high if high_in else value < high):
+            return value
+    raise argparse.ArgumentTypeError(f"must be {shown}, got {text!r}")
+
+
+def _share(text: str) -> float:
+    """``evaluate --bar``, ``delegate --cached-read-ratio`` and ``--output-reread-share``, ``plan --success`` and
+    ``--bar`` and ``consensus-labels --min-agreement`` (DESIGN 10 v1.1071): a number in [0, 1]."""
+    return _fraction(text, 0.0, 1.0, True, True, "a number in [0, 1]")
+
+
+def _open_share(text: str) -> float:
+    """``evaluate --calibration-fraction``, both ``--confidence`` options and ``promote --alpha`` (DESIGN 10
+    v1.1071): a number in (0, 1)."""
+    return _fraction(text, 0.0, 1.0, False, False, "a number in (0, 1)")
+
+
+def _margin(text: str) -> float:
+    """``promote --margin`` (DESIGN 10 v1.1071): a number in [0, 1)."""
+    return _fraction(text, 0.0, 1.0, True, False, "a number in [0, 1)")
+
+
+def _cost(text: str) -> float:
+    """``report --target-cost-per-call`` (DESIGN 10 v1.1071): a finite number >= 0."""
+    return _fraction(text, 0.0, math.inf, True, False, "a finite number >= 0")
+
+
 def _count_from_0(text: str) -> int:
     """``delegate``'s token options and ``--carry-turns`` (DESIGN 10 v1.1062, 13.7 v1.409): an integer >= 0."""
     return _whole_number(text, 0)
@@ -398,7 +436,7 @@ def _build_parser() -> argparse.ArgumentParser:
                      help="keeps shadow calls out of the routed columns and adds their calls and spend")
     rep.add_argument("--opportunities", action="store_true",
                      help="one row per task: calls and spend per day, share of spend and cost per call")
-    rep.add_argument("--target-cost-per-call", type=float, default=None, metavar="USD",
+    rep.add_argument("--target-cost-per-call", type=_cost, default=None, metavar="USD",
                      help="with --opportunities: the daily saving if a route at this cost served "
                           "each task, a hypothetical")
     rep.add_argument("--stats", default=None, metavar="PATH",
@@ -431,13 +469,13 @@ def _build_parser() -> argparse.ArgumentParser:
                         help="score routing on a held-out split of an outcome matrix")
     ev.add_argument("--outcomes", required=True)
     # default None, not [0.8]: "extend" would append the given bars to a list default
-    ev.add_argument("--bar", type=float, nargs="+", action="extend", default=None)
+    ev.add_argument("--bar", type=_share, nargs="+", action="extend", default=None)
     ev.add_argument("--seeds", type=_seed_count, default=10)
     ev.add_argument("--flavor", nargs="+", action="extend", default=None,
                     help="flavors to run, in order (default cost_effective cost_blind)")
-    ev.add_argument("--calibration-fraction", type=float, default=0.5)
+    ev.add_argument("--calibration-fraction", type=_open_share, default=0.5)
     ev.add_argument("--min-samples", type=_count_from_1, default=30)
-    ev.add_argument("--confidence", type=float, default=0.95)
+    ev.add_argument("--confidence", type=_open_share, default=0.95)
     ev.add_argument("--registry", default=str(DATA_DIR / "models.json"))
     ev.add_argument("--slice-by", default=None, metavar="FIELD",
                     help="the outcome-row key that names each row's slice (DESIGN 12.4 v1.514)")
@@ -469,10 +507,10 @@ def _build_parser() -> argparse.ArgumentParser:
                     help="parent calls after the next one that still re-read this work")
     dg.add_argument("--work-calls", type=_count_from_1, default=1,
                     help="successive calls of the task the work takes (default 1)")
-    dg.add_argument("--cached-read-ratio", type=float, default=1.0,
+    dg.add_argument("--cached-read-ratio", type=_share, default=1.0,
                     help="price of the parent's cached reads of its context in inline "
                          "work, as a fraction of its list input price (default 1.0)")
-    dg.add_argument("--output-reread-share", type=float, default=1.0,
+    dg.add_argument("--output-reread-share", type=_share, default=1.0,
                     help="share of each work call's output that later calls re-read, "
                          "from 0 to 1 (default 1.0, the whole output)")
     dg.add_argument("--brief-output-tokens", type=_count_from_0, default=None,
@@ -497,10 +535,10 @@ def _build_parser() -> argparse.ArgumentParser:
 
     plan = sub.add_parser("plan", help="labelled items per model before a success rate "
                                        "clears a bar")
-    plan.add_argument("--success", required=True, type=float,
+    plan.add_argument("--success", required=True, type=_share,
                       help="the success rate you expect the model to have on the task")
-    plan.add_argument("--bar", required=True, type=float)
-    plan.add_argument("--confidence", type=float, default=0.95)
+    plan.add_argument("--bar", required=True, type=_share)
+    plan.add_argument("--confidence", type=_open_share, default=0.95)
     plan.add_argument("--max-items", type=_count_from_1, default=10_000)
 
     pr = sub.add_parser("promote", help="whether a challenger route should replace a task's "
@@ -511,7 +549,7 @@ def _build_parser() -> argparse.ArgumentParser:
                       help="pair two combinations of this workflow on the items both ran")
     pr.add_argument("--challenger", required=True, metavar="ROUTE",
                     help="the challenger route; with --workflow a combination, STEP=ROUTE,...")
-    pr.add_argument("--margin", required=True, type=float, metavar="M",
+    pr.add_argument("--margin", required=True, type=_margin, metavar="M",
                     help="the loss in success rate a cheaper challenger may have, declared first")
     # DESIGN 10 v1.1022 (row OUT4): once per file, so the files of a rotated outcomes file are read as one
     pr.add_argument("--outcomes", default=None, metavar="FILE", action="append",
@@ -527,7 +565,7 @@ def _build_parser() -> argparse.ArgumentParser:
     pr.add_argument("--flavor", default=None, help="cost_effective or cost_blind")
     pr.add_argument("--dataset-sha256", default=None, metavar="HEX",
                     help="pair on the outcomes of this labeled file only")
-    pr.add_argument("--alpha", type=float, default=0.05, metavar="A")
+    pr.add_argument("--alpha", type=_open_share, default=0.05, metavar="A")
     # DESIGN 10 v1.755 and v1.756: both forms read them, the task form as select reads its own
     pr.add_argument("--exclude", nargs="+", action="extend", default=None, metavar="MODEL",
                     help="a model to refuse, with --workflow a step route; give one or more")
@@ -577,7 +615,7 @@ def _build_parser() -> argparse.ArgumentParser:
                     help="each reference judge graded each item N times, reruns 0 to N - 1")
     cl.add_argument("--out", required=True, metavar="FILE",
                     help="the label rows, written whole, only when every task passes")
-    cl.add_argument("--min-agreement", type=float, default=0.9, metavar="M",
+    cl.add_argument("--min-agreement", type=_share, default=0.9, metavar="M",
                     help="the share of a task's items that must be kept (default 0.9)")
     cl.add_argument("--generator", default=None, metavar="MODEL",
                     help="refuse a reference judge of this model's family")

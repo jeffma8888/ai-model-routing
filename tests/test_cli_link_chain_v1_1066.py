@@ -174,11 +174,13 @@ LINE = "- v1.1066 (2026-12-20): spec, code and tests (10, row SAME4a). A chain o
 CHECK = "which is what 3.13's and 3.14's `Path.resolve()` is, on every Python version CI runs, for every path but a chain of links too deep for 3.10 to 3.12's `os.path.realpath` (v1.1066, row SAME4a). So 3.10 to 3.12"
 
 
-def test_design_10_ends_with_the_v1_1066_bullet_and_v1_1065s_check_says_the_paths_it_covers():
+def test_design_10_holds_the_v1_1066_bullet_before_v1_1071s_and_v1_1065s_check_says_the_paths_it_covers():
+    # named test_design_10_ends_with_the_v1_1066_bullet_and_v1_1065s_check_says_the_paths_it_covers until
+    # v1.1071 (row NUM2), whose bullet follows it at section 10's end
     lines = DESIGN.read_text(encoding="utf-8").split("\n")
-    [eleven] = [i for i, x in enumerate(lines) if x.startswith("## 11. Demo")]
-    assert lines[eleven - 1] == "" and lines[eleven - 1 - len(ITEMS):eleven - 1] == ITEMS
-    assert lines[eleven - 2 - len(ITEMS)].startswith("  - v1.1065 code and tests: ")
+    [nxt] = [i for i, x in enumerate(lines) if x.startswith("- v1.1071 fractional numbers (row NUM2, ")]
+    assert lines[nxt - len(ITEMS):nxt] == ITEMS
+    assert lines[nxt - 1 - len(ITEMS)].startswith("  - v1.1065 code and tests: ")
     assert sum(x.startswith("- v1.1066 ") for x in lines) == 1
     for x in ITEMS:
         assert x.isascii() and not any(d in x for d in NO_DASH) and len(x.encode("utf-8")) <= 6000 and "``" not in x
@@ -186,23 +188,25 @@ def test_design_10_ends_with_the_v1_1066_bullet_and_v1_1065s_check_says_the_path
     assert check.count(CHECK) == 1
 
 
-def test_the_changelog_holds_v1_1066_and_its_clause_ends_the_status_line():
+def test_the_changelog_holds_v1_1066_and_its_clause_has_left_the_status_line():
     # named test_the_changelog_ends_with_v1_1066_and_the_status_line_leads_with_it until v1.1067 (row SAME4b),
-    # whose line follows it and whose clause leads, and
+    # whose line follows it and whose clause leads,
     # test_the_changelog_holds_v1_1066_and_its_clause_comes_second_in_the_status_line until v1.1070 (row SAME4e),
-    # whose clause made v1.1066's the line's last
+    # whose clause made v1.1066's the line's last, and
+    # test_the_changelog_holds_v1_1066_and_its_clause_ends_the_status_line until v1.1071 (row NUM2),
+    # whose clause pushed v1.1066's off
     changelog = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")
-    assert changelog[-5] == LINE
-    assert changelog[-6].startswith("- v1.1065 (2026-12-20): ")
-    assert changelog[-4].startswith("- v1.1067 (2026-12-20): ")  # from v1.1067 (row SAME4b)
+    assert changelog[-6] == LINE
+    assert changelog[-7].startswith("- v1.1065 (2026-12-20): ")
+    assert changelog[-5].startswith("- v1.1067 (2026-12-20): ")  # from v1.1067 (row SAME4b)
     assert sum(x.startswith("- v1.1066 ") for x in changelog) == 1
     assert LINE.isascii() and not any(d in LINE for d in NO_DASH) and len(LINE.encode("utf-8")) <= 600
     assert " bytes" not in LINE  # a CHANGELOG line holds no byte count (15 v1.361)
     status = DESIGN.read_text(encoding="utf-8").split("\n")[2]
-    assert status.startswith("Status: v1.1070, 2026-12-21 (v1.1070, ")  # the newest version leads (each version moves this pin)
-    assert status.count("(row SAME4b); " + CLAUSE + END) == 1  # from v1.1070 (row SAME4e), the line's last
+    assert status.startswith("Status: v1.1071, 2026-12-21 (v1.1071, ")  # the newest version leads (each version moves this pin)
+    assert CLAUSE not in status and "; v1.1066, " not in status and "(row SAME4a)" not in status  # from v1.1071 (row NUM2)
     assert "; v1.1065, " not in status and "(row SAME4)" not in status  # from v1.1070 (row SAME4e)
-    assert status.endswith(" (row SAME4a)" + END)  # from v1.1070 (row SAME4e)
+    assert status.endswith(" (row SAME4b)" + END)  # from v1.1071 (row NUM2)
     assert "; v1.1061, " not in status and "(row SAME3)" not in status
     assert "; v1.1062, " not in status and "(row NUM1)" not in status  # from v1.1067 (row SAME4b)
     assert status.count("; v1.") == 4 and status.isascii() and len(status.encode("utf-8")) <= 6000

@@ -297,10 +297,12 @@ def test_conflicting_repeats_are_refused(tmp_path, capsys):
                                   "on task 't'"]
 
 
+# from v1.1071 (row NUM2) the CLI's line for a fractional option, with the usage line, as the arguments are
+# parsed, where to v1.1070 the library's line named the field and the parsed number
 @pytest.mark.parametrize("extra, needle", [
-    (["--margin", "1.5"], "margin must be a number in [0, 1)"),
-    (["--margin", "nan"], "margin must be a number in [0, 1)"),
-    (["--alpha", "0"], "alpha must be a number strictly between 0 and 1"),
+    (["--margin", "1.5"], "error: argument --margin: must be a number in [0, 1), got '1.5'"),
+    (["--margin", "nan"], "error: argument --margin: must be a number in [0, 1), got 'nan'"),
+    (["--alpha", "0"], "error: argument --alpha: must be a number in (0, 1), got '0'"),
 ])
 def test_a_bad_margin_or_alpha_exits_2_before_any_file_is_read(tmp_path, capsys, extra, needle):
     # from v1.1020 (row ARGS1) an option of one value is given once, so a bad `--margin` replaces the 0.02
@@ -310,7 +312,7 @@ def test_a_bad_margin_or_alpha_exits_2_before_any_file_is_read(tmp_path, capsys,
             *(extra if extra[0] != "--margin" else [])]
     assert main(args, today=TODAY) == 2
     lines = last_error(capsys)
-    assert len(lines) == 1 and needle in lines[0]
+    assert lines[0].startswith("usage: model-routing promote ") and lines[-1] == needle
 
 
 def test_unknown_task_challenger_or_a_bad_outcome_line_exit_2(tmp_path, capsys):

@@ -162,7 +162,8 @@ def test_a_challenger_with_no_run_in_the_stats_is_insufficient_samples(demo, tmp
     ([], "error: --task needs --outcomes FILE\n"),
 ])
 def test_the_task_form_refuses_the_workflow_options_before_any_file(tmp_path, capsys, extra, line):
-    argv = ["promote", "--task", "t", "--challenger", "x", "--margin", "2", "--tasks",
+    # an in-range margin from v1.1071 (row NUM2), whose parser refuses 2 before these checks
+    argv = ["promote", "--task", "t", "--challenger", "x", "--margin", "0.1", "--tasks",
             str(tmp_path / "missing.json")] + extra
     assert run(capsys, argv) == (2, "", line)
 
@@ -176,7 +177,7 @@ def test_the_task_form_refuses_the_workflow_options_before_any_file(tmp_path, ca
 ])
 def test_the_workflow_form_refuses_the_task_options_before_any_file(tmp_path, capsys, extra, line):
     argv = ["promote", "--workflow", "w", "--workflows", str(tmp_path / "missing.json"), "--results",
-            str(tmp_path / "missing.jsonl"), "--current", "a=b", "--challenger", "a=c", "--margin", "2"] + extra
+            str(tmp_path / "missing.jsonl"), "--current", "a=b", "--challenger", "a=c", "--margin", "0.1"] + extra
     assert run(capsys, argv) == (2, "", line)
 
 
@@ -200,13 +201,18 @@ def test_neither_or_both_of_task_and_workflow_is_a_usage_error(capsys, argv_extr
     assert err.rstrip("\n").splitlines()[-1].endswith(wanted)
 
 
-def test_a_bad_margin_comes_after_the_form_and_before_the_combinations(tmp_path, capsys):
+def test_a_bad_margin_is_refused_as_the_arguments_are_parsed_before_the_form_and_the_combinations(tmp_path, capsys):
+    # named test_a_bad_margin_comes_after_the_form_and_before_the_combinations until v1.1071 (row NUM2), whose
+    # parser refuses the margin and the alpha with the usage line before every check made after parsing
     argv = ["promote", "--workflow", "w", "--workflows", str(tmp_path / "w.json"), "--results",
-            str(tmp_path / "r.jsonl"), "--current", "bad", "--challenger", "bad", "--margin", "2"]
+            str(tmp_path / "r.jsonl"), "--current", "bad", "--challenger", "bad", "--margin", "2", "--slice", "s"]
     code, out, err = run(capsys, argv)
-    assert (code, out) == (2, "") and err.startswith("error: margin must be a number in [0, 1), got 2.0")
-    code, out, err = run(capsys, argv[:-1] + ["0.1", "--alpha", "0"])
-    assert (code, out) == (2, "") and err.startswith("error: alpha must be a number strictly between 0 and 1")
+    assert (code, out) == (2, "") and err.startswith("usage: model-routing promote ")
+    assert err.splitlines()[-1] == "error: argument --margin: must be a number in [0, 1), got '2'"
+    code, out, err = run(capsys, argv[:-3] + ["0.1", "--alpha", "0", "--slice", "s"])
+    assert (code, out) == (2, "") and err.splitlines()[-1] == "error: argument --alpha: must be a number in (0, 1), got '0'"
+    code, out, err = run(capsys, argv[:-3] + ["0.1"])
+    assert (code, out) == (2, "") and not err.startswith("usage: ") and "margin" not in err
 
 
 @pytest.mark.parametrize("text", ["", "a", "=b", "a=", "a=b,", "a=b,,c=d", ",a=b", "a=b,c"])
@@ -295,9 +301,9 @@ def test_the_spec_changelog_and_note_state_v1_745():
     # (row DEMO1) it has left the line, so it is in CHANGELOG.md alone
     assert "; v1.745, " not in status and "(row CHAIN4b)" not in status
     # until v1.750: v1.749 (row CHAIN6c) to v1.745; v1.750 (row DEMO1) to v1.746 until v1.751; from v1.751 (row DOC59a) v1.751 to v1.747; from v1.752 (row DOC59b) v1.752 to v1.748, from v1.753 (row DOC60) v1.753 to v1.749, from v1.754 (row DOC61) v1.754 to v1.750, from v1.755 (row CHAIN7) v1.755 to v1.751 and from v1.756 (row GATE2) v1.756 to v1.752 until v1.757
-    assert re.findall(r"(?:\(|; )(v1\.\d+), ", status) == ["v1.1070", "v1.1069", "v1.1068", "v1.1067", "v1.1066"]
+    assert re.findall(r"(?:\(|; )(v1\.\d+), ", status) == ["v1.1071", "v1.1070", "v1.1069", "v1.1068", "v1.1067"]
     # until v1.747: from v1.746 (row CHAIN4d) v1.741's clause had left the line, which v1.742's (row CHAIN5) ended
-    assert status.endswith("(row SAME4a); earlier versions are in CHANGELOG.md)")  # the oldest clause kept ends it
+    assert status.endswith("(row SAME4b); earlier versions are in CHANGELOG.md)")  # the oldest clause kept ends it
     ten = design[design.index("\n## 10. CLI"):design.index("\n## 11. Demo")]
     start = ten.index("\n- v1.745 `promote --workflow W --workflows FILE --results RESULTS --current STEP=ROUTE,... "
                       "--challenger STEP=ROUTE,... --margin M [--alpha A] [--tasks PATH] [--stats PATH] [--json]` "
@@ -348,11 +354,11 @@ def test_the_spec_changelog_and_note_state_v1_745():
     # from v1.769 (row BATCH1e) each changelog line below is one further from the end
     # from v1.770 (row BATCH1c) each changelog line below is one further from the end
     # from v1.771 (row BATCH1g) each changelog line below is one further from the end
-    assert changelog[-326].startswith("- v1.745 (2026-11-30): spec, code and tests (10, row CHAIN4b). `promote "
+    assert changelog[-327].startswith("- v1.745 (2026-11-30): spec, code and tests (10, row CHAIN4b). `promote "
                                     "--workflow W --workflows FILE --results RESULTS --current PAIRS --challenger PAIRS --margin M`, each "
                                     "PAIRS `STEP=ROUTE` pairs joined by commas, prints ")  # no `...`: test_changelog_file.py counts each `. ` as a sentence end
-    assert changelog[-326].isascii() and len(changelog[-326].encode("utf-8")) <= 600
-    assert changelog[-327].startswith("- v1.744 (2026-11-30): ")
+    assert changelog[-327].isascii() and len(changelog[-327].encode("utf-8")) <= 600
+    assert changelog[-328].startswith("- v1.744 (2026-11-30): ")
     note = (ROOT / "research" / "production-lessons.md").read_text(encoding="utf-8")
     assert note.count("so a challenger combination is checked against the pick on paired whole runs, and from "
                       "v1.745 `model-routing promote --workflow` runs that check from the command line. "

@@ -188,9 +188,6 @@ def test_without_registry_the_generator_is_read_from_the_packaged_file(tmp_path)
     (["--judges", f"{A},{A}"],
      f"error: judges must be a list or tuple of two or more distinct non-empty names, got [{A!r}, {A!r}]"),
     (["--judges", f"{A},"], f"error: judges must be a list or tuple of two or more distinct non-empty names, got [{A!r}, '']"),
-    (["--min-agreement", "1.5"], "error: min_agreement must be a finite number in [0, 1], got 1.5"),
-    (["--min-agreement", "nan"], "error: min_agreement must be a finite number in [0, 1], got nan"),
-    (["--min-agreement", "-0.1"], "error: min_agreement must be a finite number in [0, 1], got -0.1"),
 ])
 def test_a_bad_option_value_exits_2_with_nothing_written(tmp_path, more, line):
     grades = write_jsonl(tmp_path / "grades.jsonl", faithfulness())
@@ -212,7 +209,12 @@ def test_a_bad_option_value_exits_2_with_nothing_written(tmp_path, more, line):
     # v1.1061 `two` got argparse's `invalid int value` and `0` the library's line after the grades were read
     (["--reruns", "two"], "error: argument --reruns: must be an integer >= 1, got 'two'"),
     (["--reruns", "0"], "error: argument --reruns: must be an integer >= 1, got '0'"),
-    (["--min-agreement", "high"], "error: argument --min-agreement: invalid float value: 'high'"),
+    # from v1.1071 (row NUM2) the CLI's line for a fractional option, where to v1.1070 `high` got argparse's
+    # `invalid float value` and 1.5, nan and -0.1 the library's line after the grades were read
+    (["--min-agreement", "high"], "error: argument --min-agreement: must be a number in [0, 1], got 'high'"),
+    (["--min-agreement", "1.5"], "error: argument --min-agreement: must be a number in [0, 1], got '1.5'"),
+    (["--min-agreement", "nan"], "error: argument --min-agreement: must be a number in [0, 1], got 'nan'"),
+    (["--min-agreement", "-0.1"], "error: argument --min-agreement: must be a number in [0, 1], got '-0.1'"),
 ])
 def test_a_value_of_the_wrong_kind_is_a_usage_error(tmp_path, more, last):
     grades = write_jsonl(tmp_path / "grades.jsonl", faithfulness())

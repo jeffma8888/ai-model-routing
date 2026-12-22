@@ -223,7 +223,8 @@ def test_the_spec_items_follow_v1_1028_s_and_come_before_v1_1043_s():
     assert lines[at + 13 + len(ITEMS)].startswith("- v1.1062 whole numbers (row NUM1")  # from v1.1062 (row NUM1)
     assert lines[at + 20 + len(ITEMS)].startswith("- v1.1065 a symbolic link loop (row SAME4")  # from v1.1065 (row SAME4)
     assert lines[at + 25 + len(ITEMS)].startswith("- v1.1066 a chain of symbolic links too deep")  # from v1.1066 (row SAME4a)
-    assert lines[at + 29 + len(ITEMS):at + 31 + len(ITEMS)] == ["", "## 11. Demo (`demo.py`)"]  # from v1.1062 (row NUM1); v1.1065 (row SAME4); v1.1066 (row SAME4a)
+    assert lines[at + 29 + len(ITEMS)].startswith("- v1.1071 fractional numbers (row NUM2")  # from v1.1071 (row NUM2)
+    assert lines[at + 36 + len(ITEMS):at + 38 + len(ITEMS)] == ["", "## 11. Demo (`demo.py`)"]  # from v1.1062 (row NUM1); v1.1065 (row SAME4); v1.1066 (row SAME4a); v1.1071 (row NUM2)
     for item in ITEMS:
         assert lines.count(item) == 1 and item.isascii() and not any(d in item for d in NO_DASH)
         assert len(item.encode("utf-8")) <= 6000
@@ -235,15 +236,15 @@ def test_the_changelog_holds_v1_1036_and_its_clause_has_left_the_status_line():
     # test_the_changelog_holds_v1_1036_and_its_clause_comes_second_in_the_status_line until v1.1041 (row DOC117),
     # whose clause pushed v1.1036's off
     changelog = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")
-    assert changelog[-35] == LINE
-    assert changelog[-36].startswith("- v1.1035 (2026-12-18): ")
-    assert changelog[-34].startswith("- v1.1037 (2026-12-18): ")  # from v1.1037 (row OPP3)
+    assert changelog[-36] == LINE
+    assert changelog[-37].startswith("- v1.1035 (2026-12-18): ")
+    assert changelog[-35].startswith("- v1.1037 (2026-12-18): ")  # from v1.1037 (row OPP3)
     assert sum(x.startswith("- v1.1036 ") for x in changelog) == 1
     assert LINE.isascii() and not any(d in LINE for d in NO_DASH) and len(LINE.encode("utf-8")) <= 600
     status = DESIGN.read_text(encoding="utf-8").split("\n")[2]
-    assert status.startswith("Status: v1.1070, 2026-12-21 (v1.1070, ")  # the newest version leads (each version moves this pin)
+    assert status.startswith("Status: v1.1071, 2026-12-21 (v1.1071, ")  # the newest version leads (each version moves this pin)
     assert CLAUSE not in status and "; v1.1036, " not in status and "(row ARGS3)" not in status  # from v1.1041 (row DOC117)
     assert "; v1.1032, " not in status and "(row DOC114)" not in status  # from v1.1037 (row OPP3)
-    assert status.endswith(" (row SAME4a); earlier versions are in CHANGELOG.md)")
+    assert status.endswith(" (row SAME4b); earlier versions are in CHANGELOG.md)")
     assert "; v1.1031, " not in status and "(row STATS2)" not in status
     assert status.count("; v1.") == 4 and status.isascii() and len(status.encode("utf-8")) <= 6000

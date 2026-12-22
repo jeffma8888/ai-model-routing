@@ -104,7 +104,7 @@ def test_window_equals_dashdash_gets_its_line_before_any_file_is_read(capsys, tm
     assert list(tmp_path.iterdir()) == []
 
 
-# every fractional option: argparse's `float` reads the word `--`
+# every fractional option: to v1.1070 argparse's `float` read the word `--`; from v1.1071 (row NUM2) its own parser
 FRACTIONAL = [(["report", "--log", MISSING], "--target-cost-per-call"), (["evaluate", "--outcomes", MISSING], "--bar"),
               (["evaluate", "--outcomes", MISSING], "--calibration-fraction"),
               (["evaluate", "--outcomes", MISSING], "--confidence"),
@@ -117,10 +117,14 @@ FRACTIONAL = [(["report", "--log", MISSING], "--target-cost-per-call"), (["evalu
 
 
 @pytest.mark.parametrize("option", FRACTIONAL, ids=lambda o: f"{o[0][0]} {o[1]}")
-def test_a_fractional_option_hands_float_the_word_dashdash(capsys, tmp_path, monkeypatch, option):
+def test_a_fractional_option_hands_its_parser_the_word_dashdash(capsys, tmp_path, monkeypatch, option):
+    # named test_a_fractional_option_hands_float_the_word_dashdash until v1.1071 (row NUM2)
     head, name = option
+    shown = "a finite number >= 0" if name == "--target-cost-per-call" else (
+        "a number in [0, 1)" if name == "--margin" else
+        "a number in (0, 1)" if name in ("--calibration-fraction", "--confidence", "--alpha") else "a number in [0, 1]")
     outcome(capsys, tmp_path, monkeypatch, head + [f"{name}=--"],
-            f"error: argument {name}: invalid float value: '--'", usage=True)
+            f"error: argument {name}: must be {shown}, got '--'", usage=True)
 
 
 @pytest.mark.parametrize("words, line, usage", [
@@ -227,17 +231,17 @@ def test_the_changelog_holds_v1_1064_and_its_clause_has_left_the_status_line():
     # test_the_changelog_holds_v1_1064_and_its_clause_ends_the_status_line until v1.1069 (row SAME4d),
     # whose clause pushed v1.1064's off
     changelog = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")
-    assert changelog[-7] == LINE
-    assert changelog[-8].startswith("- v1.1063 (2026-12-20): ")
-    assert changelog[-6].startswith("- v1.1065 (2026-12-20): ")  # from v1.1065 (row SAME4)
+    assert changelog[-8] == LINE
+    assert changelog[-9].startswith("- v1.1063 (2026-12-20): ")
+    assert changelog[-7].startswith("- v1.1065 (2026-12-20): ")  # from v1.1065 (row SAME4)
     assert sum(x.startswith("- v1.1064 ") for x in changelog) == 1
     assert LINE.isascii() and not any(d in LINE for d in NO_DASH) and len(LINE.encode("utf-8")) <= 600
     assert " bytes" not in LINE  # a CHANGELOG line holds no byte count (15 v1.361)
     status = DESIGN.read_text(encoding="utf-8").split("\n")[2]
-    assert status.startswith("Status: v1.1070, 2026-12-21 (v1.1070, ")  # the newest version leads (each version moves this pin)
+    assert status.startswith("Status: v1.1071, 2026-12-21 (v1.1071, ")  # the newest version leads (each version moves this pin)
     assert CLAUSE not in status and "; v1.1064, " not in status and "(row NUM1b)" not in status  # from v1.1069 (row SAME4d)
     assert "; v1.1063, " not in status and "(row NUM1a)" not in status  # from v1.1068 (row SAME4c)
-    assert status.endswith(" (row SAME4a)" + END)  # from v1.1070 (row SAME4e)
+    assert status.endswith(" (row SAME4b)" + END)  # from v1.1071 (row NUM2)
     assert "; v1.1059, " not in status and "(row JSON4a)" not in status
     assert "; v1.1060, " not in status and "(row JSON5)" not in status  # from v1.1065 (row SAME4)
     assert status.count("; v1.") == 4 and status.isascii() and len(status.encode("utf-8")) <= 6000
