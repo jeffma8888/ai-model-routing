@@ -152,7 +152,7 @@ def _new_id() -> str:
 
 def _check_executor(router, provider, monitor, clock, now, id_factory) -> None:
     """DESIGN 7 v1.1085: refuse, in argument order, each of ``Executor``'s first six arguments that the executor
-    could not use, so a misconfigured executor fails when it is built, not after a paid provider call. ``router``
+    could not use, so an executor given one of these values fails when it is built, not after a paid provider call. ``router``
     by ``isinstance``, since the executor reads several of its parts; ``provider`` and ``monitor`` by the one method
     the executor calls on each, a class refused as v1.873 refuses one, and a ``provider`` of None taken for an
     executor that only logs modes by ``.record_mode``; ``clock``, ``now`` and ``id_factory`` by

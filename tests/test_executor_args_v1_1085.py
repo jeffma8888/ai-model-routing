@@ -1,7 +1,8 @@
 """DESIGN 7 v1.1085 (row EXEC1, SCOUT iter 1060 probe): ``Executor`` refuses, when it is built, a ``router`` that is
-no ``Router``, a ``provider`` or ``monitor`` that is a class or has no callable ``complete`` or ``record``, and a
-``clock``, ``now`` or ``id_factory`` that is not callable, each with a ``ValueError`` naming the argument and its
-type, before any attribute is set and so before any provider call; a subclass and a test double still pass."""
+no ``Router``, a ``provider`` or ``monitor`` that is not None and is a class or has no callable ``complete`` or
+``record``, a ``clock`` that is not callable and a ``now`` or ``id_factory`` that is neither None nor callable, each
+with a ``ValueError`` naming the argument and its type, before any attribute is set and so before any provider call; a
+subclass and a test double still pass (review iter-1064 nit 2)."""
 import functools
 import re
 from pathlib import Path
@@ -249,6 +250,12 @@ def test_the_lead_names_each_probe_case_and_not_in_this_version_names_rows_exec2
                  "`Executor(5, provider)` and `Executor(router, 5)` built"):
         assert said in block[0], said
     assert "(row EXEC3)" in block[3] and "(row EXEC2)" in block[3]
+    # review iter-1064 should-fix 1, 3 and 4 and nits 1 and 3
+    assert "a strict budget's refusal and its record among them (row EXEC1a)" in block[2]
+    assert "calls it only in `.record_mode`, which builds the record it returns from it" in block[2]
+    assert "unless the class makes it a static or class method" in block[2]
+    assert "which a file-backed `Monitor` writes when JSON can encode it (row EXEC2)" in block[3]
+    assert "a `record` after the provider call it logs is paid" in block[3]
 
 
 def test_the_changelog_ends_with_v1_1085_and_the_status_line_leads_with_it():
@@ -260,9 +267,9 @@ def test_the_changelog_ends_with_v1_1085_and_the_status_line_leads_with_it():
     assert _no_dash(line[-1]) and len(line[-1].encode("utf-8")) <= 600
     status = DESIGN.read_text(encoding="utf-8").split("\n")[2]
     clause = ("v1.1085, spec, code and tests: `Executor` refuses, when it is built, a `router` that is no `Router`, a "
-              "`provider` or `monitor` that is not None and has no callable `complete` or `record`, and a `clock`, "
-              "`now` or `id_factory` that is not callable, each with a `ValueError`, so a misconfigured executor fails "
-              "before its first provider call (row EXEC1)")
+              "`provider` or `monitor` that is not None and has no callable `complete` or `record`, a `clock` that is "
+              "not callable and a `now` or `id_factory` that is neither None nor callable, each with a `ValueError`, "
+              "so an executor given one of these fails before its first provider call (row EXEC1)")
     assert status.startswith("Status: v1.1085, 2026-12-22 (" + clause + "; v1.1084, docs and tests: ")
     assert status.endswith(" (row MSG1c)" + END)
     assert "; v1.1080, " not in status and "(row MSG1b)" not in status  # v1.1085's clause pushed v1.1080's off
