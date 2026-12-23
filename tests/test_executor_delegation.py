@@ -209,7 +209,11 @@ def test_call_delegated_refuses_a_delegate_decision_without_a_route(router, make
 
 def test_call_keeps_the_callers_task_key_and_its_order_of_steps(registry, task_factory,
                                                                 measured_stats, monkeypatch):
-    router = Router(registry, {"alias": task_factory()}, measured_stats)
+    # from v1.1082 (row ROUTER1, DESIGN 5.2 v1.1082) a router refuses a key that is not its task's name, so the
+    # caller's key is the name: this keyed the task "alias" to v1.1081
+    with pytest.raises(ValueError, match=r"^tasks key 'alias' is not its task's name 'judge'$"):
+        Router(registry, {"alias": task_factory()}, measured_stats)
+    router = Router(registry, {"judge": task_factory()}, measured_stats)
     log = []
     real_select = router.select
 
@@ -223,6 +227,6 @@ def test_call_keeps_the_callers_task_key_and_its_order_of_steps(registry, task_f
         raise ProviderError("outage")
     provider = FakeProvider({m.id: respond for m in registry.models})
     executor = Executor(router, provider, id_factory=lambda: log.append("id") or "fixed-call")
-    with pytest.raises(AllModelsFailed, match="'alias'"):
-        executor.call("alias", BRIEF)
+    with pytest.raises(AllModelsFailed, match="'judge'"):
+        executor.call("judge", BRIEF)
     assert log[:3] == ["select", "id", "provider"] and log.count("id") == 1

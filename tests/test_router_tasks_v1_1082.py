@@ -1,0 +1,211 @@
+"""DESIGN 5.2 v1.1082 (row ROUTER1, SCOUT iter 1060 probe): ``Router`` refuses, when it is built, a ``tasks`` entry
+whose key is not its task's ``name`` or whose value is no ``Task``, and a ``registry``, ``tasks``, ``stats`` or
+``priors`` of the wrong type, each with a ``ValueError``; a subclass of each passes, and a later change to the
+caller's mapping is read unchecked."""
+import dataclasses
+from pathlib import Path
+from types import MappingProxyType
+
+import pytest
+
+from model_routing import (Completion, Executor, FakeProvider, Model, Monitor, Priors, Registry, Router, Stats, Task,
+                           load_tasks)
+from model_routing.delegation import _PerCallRouter, _WorkCallsRouter
+
+ROOT = Path(__file__).resolve().parents[1]
+DESIGN = ROOT / "DESIGN.md"
+CHANGELOG = ROOT / "CHANGELOG.md"
+DATA = ROOT / "model_routing" / "data"
+END = "; earlier versions are in CHANGELOG.md)"
+
+
+def _no_dash(text):
+    return text.isascii() and "\u2013" not in text and "\u2014" not in text
+
+
+def _registry():
+    return Registry([Model(id="fiction/cheap", family="small", price_in=1.0, price_out=2.0, context_window=8000),
+                     Model(id="fiction/mid", family="medium", price_in=3.0, price_out=6.0, context_window=8000)])
+
+
+def _task(name="judge", **kw):
+    return Task(name=name, bar=0.7, min_samples=10, expected_input_tokens=1000, expected_output_tokens=200, **kw)
+
+
+def _stats():
+    """The probe's stats: `judge` clears on fiction/cheap, `other` only on fiction/mid."""
+    stats = Stats()
+    stats.add("judge", "fiction/cheap", 90, 100)
+    stats.add("other", "fiction/cheap", 1, 100)
+    stats.add("other", "fiction/mid", 99, 100)
+    return stats
+
+
+JUDGE = _task()
+REFUSED = [
+    ("registry 5", lambda: (5, {"judge": JUDGE}, _stats(), None), "registry must be a Registry, got int"),
+    ("registry list", lambda: (list(_registry().models), {"judge": JUDGE}, _stats(), None),
+     "registry must be a Registry, got list"),
+    ("tasks 5", lambda: (_registry(), 5, _stats(), None), "tasks must be a mapping of task name to Task, got int"),
+    ("tasks list", lambda: (_registry(), [JUDGE], _stats(), None),
+     "tasks must be a mapping of task name to Task, got list"),
+    ("tasks None", lambda: (_registry(), None, _stats(), None),
+     "tasks must be a mapping of task name to Task, got NoneType"),
+    ("value 5", lambda: (_registry(), {"judge": 5}, _stats(), None), "tasks['judge'] must be a Task, got int"),
+    ("value dict", lambda: (_registry(), {"judge": dataclasses.asdict(JUDGE)}, _stats(), None),
+     "tasks['judge'] must be a Task, got dict"),
+    ("key other", lambda: (_registry(), {"other": JUDGE}, _stats(), None),
+     "tasks key 'other' is not its task's name 'judge'"),
+    ("key 5", lambda: (_registry(), {5: JUDGE}, _stats(), None), "tasks key 5 is not its task's name 'judge'"),
+    ("key padded", lambda: (_registry(), {" judge": JUDGE}, _stats(), None),
+     "tasks key ' judge' is not its task's name 'judge'"),
+    ("stats 5", lambda: (_registry(), {"judge": JUDGE}, 5, None), "stats must be a Stats, got int"),
+    ("stats dict", lambda: (_registry(), {"judge": JUDGE}, {}, None), "stats must be a Stats, got dict"),
+    ("priors 5", lambda: (_registry(), {"judge": JUDGE}, _stats(), 5), "priors must be None or a Priors, got int"),
+    ("priors dict", lambda: (_registry(), {"judge": JUDGE}, _stats(), {}),
+     "priors must be None or a Priors, got dict"),
+]
+
+
+@pytest.mark.parametrize("label, args, words", REFUSED, ids=[r[0] for r in REFUSED])
+def test_each_probe_case_is_refused_when_the_router_is_built_with_its_words(label, args, words):
+    with pytest.raises(ValueError) as info:
+        Router(*args())
+    assert str(info.value) == words
+
+
+@pytest.mark.parametrize("label, args, words", REFUSED, ids=[r[0] for r in REFUSED])
+def test_a_refused_router_sets_no_attribute(label, args, words):
+    router = Router.__new__(Router)
+    with pytest.raises(ValueError, match="^" + words.replace("[", r"\[").replace("]", r"\]") + "$"):
+        router.__init__(*args())
+    assert vars(router) == {}
+
+
+def test_the_checks_come_in_argument_order_and_the_entries_in_the_mappings_order():
+    def words(*args):
+        with pytest.raises(ValueError) as info:
+            Router(*args)
+        return str(info.value)
+    assert words(5, 5, 5, 5) == "registry must be a Registry, got int"
+    assert words(_registry(), 5, 5, 5) == "tasks must be a mapping of task name to Task, got int"
+    assert words(_registry(), {"judge": 5, "other": JUDGE}, 5, 5) == "tasks['judge'] must be a Task, got int"
+    assert words(_registry(), {"other": JUDGE, "judge": 5}, 5, 5) == "tasks key 'other' is not its task's name 'judge'"
+    assert words(_registry(), {"judge": JUDGE}, 5, 5) == "stats must be a Stats, got int"
+
+
+def test_the_probes_router_is_refused_before_any_executor_so_no_provider_call_or_record():
+    calls = []
+    provider = FakeProvider({"fiction/cheap": lambda m: calls.append("cheap") or Completion("ok", 3, 1),
+                             "fiction/mid": lambda m: calls.append("mid") or Completion("ok", 3, 1)})
+    monitor = Monitor()
+    with pytest.raises(ValueError, match=r"^tasks key 'other' is not its task's name 'judge'$"):
+        Executor(Router(_registry(), {"other": JUDGE}, _stats()), provider, monitor=monitor)
+    assert calls == [] and monitor.records == []
+    # keyed by its name, the task `other` routes on its own trials, and `judge` on its own
+    other = Executor(Router(_registry(), {"other": _task("other")}, _stats()), provider, monitor=monitor)
+    result = other.call("other", [{"role": "user", "content": "x"}])
+    assert (result.model, monitor.records[-1]["task"]) == ("fiction/mid", "other")
+    assert Router(_registry(), {"judge": JUDGE}, _stats()).select("judge").primary == "fiction/cheap"
+
+
+def test_a_subclass_of_each_argument_a_read_only_mapping_an_empty_one_and_priors_are_taken():
+    class MyRegistry(Registry):
+        pass
+
+    class MyStats(Stats):
+        pass
+
+    class MyPriors(Priors):
+        pass
+
+    @dataclasses.dataclass(frozen=True)
+    class MyTask(Task):
+        pass
+    stats = _stats()
+    mine = MyStats()
+    mine.add("judge", "fiction/cheap", 90, 100)
+    task = MyTask(**{f.name: getattr(JUDGE, f.name) for f in dataclasses.fields(Task)})
+    router = Router(MyRegistry(_registry().models), {"judge": task}, mine, MyPriors({}))
+    assert router.select("judge").primary == "fiction/cheap"
+    proxy = MappingProxyType({"judge": JUDGE})
+    assert Router(_registry(), proxy, stats).tasks is proxy
+    assert Router(_registry(), proxy, stats).select("judge").primary == "fiction/cheap"
+    assert Router(_registry(), {"judge": dataclasses.replace(JUDGE, bar=0.5)}, stats, Priors({})).select(
+        "judge").primary == "fiction/cheap"
+    empty = Router(_registry(), {}, stats)
+    with pytest.raises(KeyError, match="unknown task: 'judge'"):
+        empty.select("judge")
+
+
+def test_tasks_is_the_callers_mapping_so_a_later_change_is_read_unchecked():
+    tasks = {"judge": JUDGE}
+    router = Router(_registry(), tasks, _stats())
+    assert router.tasks is tasks
+    tasks["other"] = JUDGE
+    decision = router.select("other")
+    assert (decision.primary, decision.task) == ("fiction/cheap", "judge")
+
+
+def test_the_bundled_registry_with_the_example_tasks_and_the_delegation_sub_routers_build():
+    registry = Registry.load(DATA / "models.json")
+    tasks = load_tasks(DATA / "example_tasks.json")
+    assert tasks and all(key == task.name for key, task in tasks.items())
+    router = Router(registry, tasks, Stats())
+    assert router.tasks is tasks
+    small = Router(_registry(), {"judge": JUDGE}, _stats())
+    per_call = _PerCallRouter(small, JUDGE, dataclasses.replace(JUDGE, expected_input_tokens=1500), small.stats)
+    work_calls = _WorkCallsRouter(small, JUDGE, 100, 2)
+    assert list(per_call.tasks) == list(work_calls.tasks) == ["judge"]
+    assert work_calls.tasks["judge"].expected_input_tokens == 100 + 2 * 1000 + 200
+
+
+# --- the spec ---------------------------------------------------------------------------------------------------------
+
+def _block():
+    lines = DESIGN.read_text(encoding="utf-8").split("\n")
+    start = next(i for i, x in enumerate(lines) if x.startswith("- v1.1082 "))
+    end = lines.index("### 5.3 Choosing")
+    return lines[start:end], lines[start - 1]
+
+
+def test_design_5_2_ends_with_the_v1_1082_block_before_5_3():
+    block, before = _block()
+    assert before.startswith("- v1.806 batch cache prices (row CACHE6, part CACHE6a; 4.1 v1.806): ")
+    assert len(block) == 7 and all(_no_dash(x) and len(x.encode("utf-8")) <= 6000 for x in block)
+    assert block[0].startswith("- v1.1082 a router's tasks keyed by their names (row ROUTER1, SCOUT iter 1060 probe; ")
+    heads = ["  - Checks, ", "  - The rule: ", "  - A later change: ",
+             "  - The other entry points that take a `tasks` mapping: ", "  - Changed: ",
+             "  - Tests (tests/test_router_tasks_v1_1082.py): "]
+    assert all(x.startswith(head) for x, head in zip(block[1:], heads))
+    text = DESIGN.read_text(encoding="utf-8")
+    five_two = text[text.index("### 5.2 "):text.index("### 5.3 Choosing")]
+    assert five_two.count("- v1.1082 ") == 1
+
+
+def test_the_checks_item_names_every_refusal_in_the_codes_words():
+    checks = _block()[0][1]
+    for label, args, words in REFUSED:
+        head = words.split(", got ")[0] if ", got " in words else None
+        if head is not None and head.startswith("tasks["):
+            head = "must be a Task"
+        if head is not None:
+            assert head in checks, label
+    assert "`tasks key <key repr> is not its task's name <name repr>`" in checks
+    assert "before any attribute is set, in argument order" in checks
+
+
+def test_the_changelog_ends_with_v1_1082_and_the_status_line_leads_with_it():
+    line = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")
+    assert line[-1].startswith("- v1.1082 (2026-12-22): spec, code and tests (5.2, row ROUTER1, SCOUT iter 1060 probe). ")
+    assert line[-2].startswith("- v1.1081 (2026-12-22): ")
+    assert sum(x.startswith("- v1.1082 ") for x in line) == 1
+    assert _no_dash(line[-1]) and len(line[-1].encode("utf-8")) <= 600
+    status = DESIGN.read_text(encoding="utf-8").split("\n")[2]
+    clause = ("v1.1082, spec, code and tests: `Router` refuses, when it is built, a `tasks` entry whose key is not its "
+              "task's `name`, so a task is never routed on another task's trials, and a `registry`, `tasks`, `stats` "
+              "or `priors` of the wrong type, each with a `ValueError` (row ROUTER1)")
+    assert status.startswith("Status: v1.1082, 2026-12-22 (" + clause + "; v1.1081, docs and tests: ")
+    assert status.endswith(" (row TAG1c)" + END)
+    assert "; v1.1077, " not in status and "(row TAG2)" not in status  # v1.1082's clause pushed v1.1077's off
+    assert status.count("; v1.") == 4 and _no_dash(status) and len(status.encode("utf-8")) <= 6000
