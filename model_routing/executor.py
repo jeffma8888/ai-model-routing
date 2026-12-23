@@ -2070,7 +2070,13 @@ def json_validator(*required_keys: str) -> Callable[[str], bool]:
     """Return a validator that accepts a JSON object containing every required key.
 
     A text nested deeper than Python's decoder reads gives False, as a text that is no JSON does (DESIGN 7 v1.1058).
+    Each key must be a str, passed one by one, else a ValueError naming the key and its type is raised when this is
+    called, before the validator reaches any call (DESIGN 7 v1.1092).
     """
+    for key in required_keys:
+        if not isinstance(key, str):
+            raise ValueError(f'json_validator keys must each be a str, passed one by one as json_validator("a", "b"), '
+                             f"got {key!r} ({type(key).__name__})")
     def validate(text: str) -> bool:
         try:
             value = json.loads(text)
