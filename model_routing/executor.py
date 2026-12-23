@@ -171,6 +171,15 @@ def _check_executor(router, provider, monitor, clock, now, id_factory) -> None:
         raise ValueError(f"id_factory must be None or a callable, got {type(id_factory).__name__}")
 
 
+def _check_provided(provider, method: str) -> None:
+    """DESIGN 7 v1.1086: a call whose route makes provider calls needs a provider, refused as its first step, so an
+    executor built with None for ``.record_mode`` holds, reserves, reads, draws and writes nothing for a call no
+    provider can make. ``provider`` is the executor's attribute when the call starts."""
+    if provider is None:
+        raise ValueError(f"{method} needs a provider: this executor has provider None, so only record_mode, "
+                         f"call_pair and call_delegated with a harness can run on it")
+
+
 class Executor:
     """Executes calls against the primary model, falling back on provider errors.
 
@@ -180,7 +189,9 @@ class Executor:
     with a ``ValueError`` naming the argument and its type, a ``router`` that is no :class:`Router`, a ``provider``
     or ``monitor`` that is neither None nor an object, not a class, with a callable ``complete`` or ``record``, a
     ``clock`` that is not callable and a ``now`` or ``id_factory`` that is neither None nor callable, before any
-    attribute is set (DESIGN 7 v1.1085). ``ledger``, None
+    attribute is set (DESIGN 7 v1.1085). From v1.1086 ``.call``, ``.call_workflow`` and a ``.call_delegated`` given
+    no ``harness`` refuse, as their first step, an executor whose ``provider`` is None, while ``.record_mode``,
+    ``.call_pair`` and a ``.call_delegated`` given a ``harness`` run on it (DESIGN 7 v1.1086). ``ledger``, None
     or a :class:`BudgetLedger`, holds each provider call's estimate before it and settles its
     measured cost after (DESIGN 7 v1.595); a ``downgrade`` budget moves a call to the next route
     entry that clears the bar, and a ``day`` or ``month`` budget reads its window from ``now``
@@ -389,7 +400,9 @@ class Executor:
         made, whatever the provider's signature, while ``time_left_s`` still goes only to a provider that takes it
         (DESIGN 7 v1.905). From v1.1074 ``tags`` is checked as :meth:`record_mode` checks it (DESIGN 7 v1.1074).
         From v1.1076 ``messages`` must be a ``list`` of mappings, checked right before ``tags`` (DESIGN 7 v1.1076).
+        From v1.1086 an executor whose ``provider`` is None raises ``ValueError`` first (DESIGN 7 v1.1086).
         """
+        _check_provided(self.provider, "call")  # DESIGN 7 v1.1086: first, before any check, read, ID or hold
         _check_pin(pin_route, allow_below_bar)  # DESIGN 7 v1.639: before select, any ID or call
         if pinned_by is not None and (not isinstance(pinned_by, str) or not pinned_by):
             raise ValueError(f"pinned_by must be None or a non-empty string, got {pinned_by!r}")
@@ -779,8 +792,11 @@ class Executor:
         ID, say) raises ``ValueError`` naming it after the checks above and before the ``deadline_s`` check, any
         clock read, ID or call (DESIGN 7 v1.906). ``tags`` is checked as in :meth:`call`, before its names (7 v1.1074).
         From v1.1076 ``messages`` is checked as in :meth:`call`, right before ``tags``, on the harness path too
-        (DESIGN 7 v1.1076).
+        (DESIGN 7 v1.1076). From v1.1086, given no ``harness``, an executor whose ``provider`` is None raises
+        ``ValueError`` first, before the mode check (DESIGN 7 v1.1086).
         """
+        if harness is None:  # DESIGN 7 v1.1086: first; a harness makes the hand-off's calls itself
+            _check_provided(self.provider, "call_delegated")
         if decision.mode != DELEGATE:
             raise ValueError(f"decision mode is {decision.mode!r}: inline work happens in the "
                              f"parent's own call, so there is no hand-off to run")
@@ -871,7 +887,9 @@ class Executor:
         (DESIGN 7 v1.896). From v1.1074 ``tags`` is checked as in :meth:`call`, before its names (DESIGN 7 v1.1074).
         From v1.1076 each step's messages, after v1.732's ``list`` check, must hold only mappings: a mapping's steps
         are checked before ``tags``, a callable's return at its step before that step's select (DESIGN 7 v1.1076).
+        From v1.1086 an executor whose ``provider`` is None raises ``ValueError`` first (DESIGN 7 v1.1086).
         """
+        _check_provided(self.provider, "call_workflow")  # DESIGN 7 v1.1086: first, before the decision check
         if not isinstance(decision, WorkflowDecision):
             raise ValueError(f"decision must be a WorkflowDecision, got {type(decision).__name__}")
         chosen = decision.chosen
