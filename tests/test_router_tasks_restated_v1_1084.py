@@ -133,8 +133,9 @@ def test_one_decide_delegation_builds_the_per_call_router_on_the_stats_the_rule_
     assert (seen[0] is not stats) is copied and isinstance(seen[0], Stats)
     if copied and "root_input_tokens" in counts:  # the root reads the brief over the side trials (v1.684)
         assert seen[0].side_tokens("judge", "fiction/cheap") == (50_000 + brief * 100, 10_000, 40_000, 8_000, 100)
-    assert "or on the router's own when there is no brief or no key of the task holds token totals or side " \
-           "tokens, and a `Task` made by `dataclasses.replace`." in _block()[2]
+    # from v1.1084 (review iter-1063 nit 1) the condition reads "no brief, or when no key"
+    assert "or on the router's own when there is no brief, or when no key of the task holds token totals or " \
+           "side tokens, and a `Task` made by `dataclasses.replace`." in _block()[2]
 
 
 # --- should-fix 3: what a `priors` of another type did ----------------------------------------------------------------

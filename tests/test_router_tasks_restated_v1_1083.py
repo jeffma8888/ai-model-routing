@@ -160,8 +160,8 @@ def test_the_per_call_sub_router_is_built_on_a_briefed_copy_of_the_stats():
     # restated at v1.1084 (row ROUTER1b, review iter-1062 should-fix 2), where it said "or on the router's own with
     # no brief or no token totals"
     assert "`_WorkCallsRouter` on the router's `stats` and `_PerCallRouter` on `_briefed_stats`' copy of them with " \
-           "the brief added, itself a `Stats`, or on the router's own when there is no brief or no key of the task " \
-           "holds token totals or side tokens" in rule
+           "the brief added, itself a `Stats`, or on the router's own when there is no brief, or when no key of the " \
+           "task holds token totals or side tokens" in rule  # ', or when' from v1.1084 (review iter-1063 nit 1)
     assert "`stats.get`, `.mean_tokens` and `.latencies` among others; of `priors`, `.score` alone" in rule
 
 
