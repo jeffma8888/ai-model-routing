@@ -4,8 +4,8 @@ calls are settled and recorded as they return, and its `validate` runs on the ou
 closing attempt has no record and its tool cost is never charged; an earlier entry's `invalid` attempt and a
 cascade's cheap leg stay recorded; a failed run's `cost_usd` holds none of that step's own attempts; and a
 `BudgetExceeded` propagates as the caller's own, `.call`, `.call_delegated` on a model route and `.call_workflow`
-setting its `attempts` and `decision`, `.call_pair` and a hand-off given a harness leaving both. No function,
-message or output changes.
+setting its `attempts` and `decision` when a route entry's `validate` raises it, `.call_pair`, a hand-off given a
+harness and a shadow's own `validate` leaving both. No function, message or output changes.
 """
 
 import dataclasses
@@ -13,7 +13,8 @@ import math
 
 import pytest
 
-from model_routing import (Attempt, Budget, BudgetExceeded, BudgetLedger, Cascade, Completion, Executor,
+from model_routing import (AllModelsFailed, Attempt, Budget, BudgetExceeded, BudgetLedger, Cascade, Completion,
+                           Executor,
                            FakeProvider, Model, Monitor, Procedure, ProcedureResult, Registry, Router, Stats, Task,
                            Workflow)
 from model_routing.router import RouteDecision
@@ -112,7 +113,7 @@ def test_call_on_a_procedure_entry_keeps_the_model_calls_record_and_charges_no_t
 
 def test_the_control_a_procedure_whose_validate_returns_false_closes_and_charges_its_tool_cost():
     executor, calls, monitor, ledger = _executor()
-    with pytest.raises(Exception):
+    with pytest.raises(AllModelsFailed):   # review iter-1074 nit 3: the control's own outcome
         executor.call("judge", MESSAGES, pin_route=PROC_ID, pinned_by="test", allow_below_bar=True,
                       procedures=[PROC], validate=lambda text: False)
     assert calls == [CHEAP]
@@ -284,6 +285,28 @@ def test_call_pair_and_a_hand_off_given_a_harness_leave_them_as_the_caller_set_t
         assert math.isclose(ledger.spent_usd("all"), 2 * PAIR)
 
 
+@pytest.mark.parametrize("mode", [None, "warn"])
+def test_a_shadows_own_validate_leaves_them_as_the_caller_set_them(mode):
+    # review iter-1074 should-fix 1: with no shadow_runner `.call` runs the shadow's `validate` after its routed
+    # answer, outside the handler that sets them (the shadow's rule)
+    executor, calls, monitor, ledger = _executor(mode)
+    executor.router.tasks["judge"] = dataclasses.replace(executor.router.tasks["judge"], shadow_rate=1.0,
+                                                         shadow_route=STRONG)
+    raised, seen = [], []
+    inner = _foreign(raised)
+
+    def validate(text):
+        seen.append(text)
+        return True if len(seen) == 1 else inner(text)   # the routed answer passes, the shadow's raises
+
+    with pytest.raises(BudgetExceeded) as excinfo:
+        executor.call("judge", MESSAGES, validate=validate)
+    exc = excinfo.value
+    assert exc is raised[0] and exc.attempts == ("set by the caller",) and exc.decision == "set by the caller"
+    assert calls == [CHEAP, STRONG] and _outcomes(monitor) == [("judge", CHEAP, "ok")]   # the routed record alone
+    if ledger is not None:
+        assert math.isclose(ledger.spent_usd("all"), ONE + STRONG_ONE)
+
 # --- .call_delegated given a harness --------------------------------------------------------------------------------
 
 @pytest.mark.parametrize("kind,make", RAISED, ids=RAISED_IDS)
@@ -324,11 +347,13 @@ def test_the_rule_names_the_records_before_the_raise_and_a_budget_exceeded():
             "that entry's closing attempt under the procedure's ID has no record and its tool cost is never charged, "
             "a budget keeping the model calls' cost alone spent. ") in rule
     assert ("A `BudgetExceeded` it raises propagates as the caller's own, never read as a downgrade refusal of the "
-            "call's, and `.call`, `.call_delegated` on a model route and `.call_workflow` set its `attempts` to the "
-            "call's attempts before it and its `decision` to the route the call ran (a step's own in a run), as they "
-            "set them on a refusal of the call's own (v1.595), while `.call_pair` and a hand-off given a harness "
-            "leave both as the caller set them (from v1.1094, row JSONV1b, review iter-1073 should-fix 1 and 3). "
-            "It propagates from `.call_workflow` too, ") in rule
+            "call's, and, when a route entry's `validate` raises it, `.call`, `.call_delegated` on a model route and "
+            "`.call_workflow` set its `attempts` to the call's attempts before it and its `decision` to the route the "
+            "call ran (a step's own in a run), as they set them on a refusal of the call's own (v1.595), while "
+            "`.call_pair`, a hand-off given a harness and a shadow's own run of `validate`, which `.call` makes after "
+            "its routed answer when it has no `shadow_runner` (the shadow's rule), leave both as the caller set them "
+            "(from v1.1094, row JSONV1b, review iter-1073 should-fix 1 and 3, and review iter-1074 should-fix 1 for "
+            "the shadow). It propagates from `.call_workflow` too, ") in rule
     assert ("and its `cost_usd` sums the earlier steps' attempts and those the exception holds, so none of that "
             "step's own, the paid attempt or one recorded before it (restated at v1.1094, row JSONV1b, review "
             "iter-1073 should-fix 2, where it said \"so not the paid attempt's\"), which a budget keeps spent "
@@ -351,8 +376,9 @@ def test_the_tests_item_names_this_file():
                           "output, after an earlier entry's `invalid` attempt and on a cascade's strong leg, through "
                           "`.call` and `.call_workflow`, each with its provider calls, records, a budget's spent and "
                           "the run's `cost_usd`; a `BudgetExceeded` it raises through each entry point under each "
-                          "budget mode, the same object with its `attempts` and `decision`; `.call_delegated` given a "
-                          "harness; the sentences and their marks, the CHANGELOG line and the Status line.")
+                          "budget mode and from a shadow's run, the same object with its `attempts` and `decision`; "
+                          "`.call_delegated` given a harness; the sentences and their marks, the CHANGELOG line and "
+                          "the Status line.")
     assert len(tests.encode("utf-8")) <= 6000 and tests.isascii()
 
 
