@@ -6,6 +6,11 @@ cascade's cheap leg stay recorded; a failed run's `cost_usd` holds none of that 
 `BudgetExceeded` propagates as the caller's own, `.call`, `.call_delegated` on a model route and `.call_workflow`
 setting its `attempts` and `decision` when a route entry's `validate` raises it, `.call_pair`, a hand-off given a
 harness and a shadow's own `validate` leaving both. No function, message or output changes.
+
+Row JSONV1c (review iter-1074 nits 2 and 4), tests only, no version: a procedure that makes no model call,
+whose raising `validate` leaves no record and nothing spent or held, its tool cost never charged, and the
+procedure, `invalid`-first and cascade cases under `warn`, `downgrade` and `refuse` budgets of 10.0, not the
+`warn` one alone, each leaving the model calls' cost alone spent and no hold.
 """
 
 import dataclasses
@@ -29,6 +34,7 @@ STRONG_ONE = 1000 * 5.0 / 1e6 + 200 * 10.0 / 1e6   # one fiction/strong answer o
 TOOL = 0.25                                         # the procedure's own tool cost
 CASCADE = Cascade(CHEAP, STRONG, "sig")
 UP = {"sig": lambda text: True}                     # a truthy signal hands the cheap leg up to the strong leg
+BUDGETS = ["warn", "downgrade", "refuse"]           # review iter-1074 nit 4: each mode of a budget
 
 
 def _once(value, handle):
@@ -96,9 +102,10 @@ def _outcomes(monitor):
 
 # --- a procedure entry: its model calls recorded, its closing attempt and tool cost not ---------------------------
 
+@pytest.mark.parametrize("mode", BUDGETS)
 @pytest.mark.parametrize("kind,make", RAISED, ids=RAISED_IDS)
-def test_call_on_a_procedure_entry_keeps_the_model_calls_record_and_charges_no_tool_cost(kind, make):
-    executor, calls, monitor, ledger = _executor()
+def test_call_on_a_procedure_entry_keeps_the_model_calls_record_and_charges_no_tool_cost(kind, make, mode):
+    executor, calls, monitor, ledger = _executor(mode)
     raised, seen = [], []
     with pytest.raises(kind) as excinfo:
         executor.call("judge", MESSAGES, pin_route=PROC_ID, pinned_by="test", allow_below_bar=True,
@@ -109,25 +116,28 @@ def test_call_on_a_procedure_entry_keeps_the_model_calls_record_and_charges_no_t
     assert monitor.records[0]["final"] is False and monitor.records[0]["procedure"] == "once"
     assert not any(r["model"] == PROC_ID for r in monitor.records)   # no closing record
     assert math.isclose(ledger.spent_usd("all"), ONE)            # the model call's cost, not the tool cost
+    assert ledger.held_usd("all") == 0.0
 
 
-def test_the_control_a_procedure_whose_validate_returns_false_closes_and_charges_its_tool_cost():
-    executor, calls, monitor, ledger = _executor()
+@pytest.mark.parametrize("mode", BUDGETS)
+def test_the_control_a_procedure_whose_validate_returns_false_closes_and_charges_its_tool_cost(mode):
+    executor, calls, monitor, ledger = _executor(mode)
     with pytest.raises(AllModelsFailed):   # review iter-1074 nit 3: the control's own outcome
         executor.call("judge", MESSAGES, pin_route=PROC_ID, pinned_by="test", allow_below_bar=True,
                       procedures=[PROC], validate=lambda text: False)
     assert calls == [CHEAP]
     assert _outcomes(monitor) == [("judge", CHEAP, "ok"), ("judge", PROC_ID, "invalid")]
     assert monitor.records[1]["cost_usd"] == TOOL
-    assert math.isclose(ledger.spent_usd("all"), ONE + TOOL)
+    assert math.isclose(ledger.spent_usd("all"), ONE + TOOL) and ledger.held_usd("all") == 0.0
 
 
 @pytest.mark.parametrize("routes,step,cost", [
     ((("judge", PROC_ID), ("draft", CHEAP)), "judge", 0.0),
     ((("judge", CHEAP), ("draft", PROC_ID)), "draft", ONE),
 ], ids=["first-step", "second-step"])
-def test_call_workflow_on_a_procedure_step_returns_a_run_without_the_model_calls_cost(routes, step, cost):
-    executor, calls, monitor, ledger = _executor()
+@pytest.mark.parametrize("mode", BUDGETS)
+def test_call_workflow_on_a_procedure_step_returns_a_run_without_the_model_calls_cost(routes, step, cost, mode):
+    executor, calls, monitor, ledger = _executor(mode)
     raised = []
     run = executor.call_workflow(_pinned(executor, routes), STEP_MESSAGES, procedures=[PROC],
                                  validate={step: _raising(_all_failed, raised)})
@@ -136,39 +146,43 @@ def test_call_workflow_on_a_procedure_step_returns_a_run_without_the_model_calls
     assert calls == [CHEAP] * len(routes[:[s for s, _ in routes].index(step) + 1])
     assert _outcomes(monitor)[-1] == (step, CHEAP, "ok") and not any(r["model"] == PROC_ID for r in monitor.records)
     assert math.isclose(ledger.spent_usd("all"), ONE * len(calls))   # the step's model call kept spent, no tool cost
+    assert ledger.held_usd("all") == 0.0
 
 
 # --- an earlier entry's `invalid` attempt and a cascade's cheap leg stay recorded --------------------------------
 
+@pytest.mark.parametrize("mode", BUDGETS)
 @pytest.mark.parametrize("kind,make", RAISED, ids=RAISED_IDS)
-def test_call_after_an_invalid_first_entry_keeps_its_record(kind, make):
-    executor, calls, monitor, ledger = _executor()
+def test_call_after_an_invalid_first_entry_keeps_its_record(kind, make, mode):
+    executor, calls, monitor, ledger = _executor(mode)
     raised = []
     with pytest.raises(kind) as excinfo:
         executor.call("judge", MESSAGES, validate=_false_then(make, raised))
     assert excinfo.value is raised[0]
     assert calls == [CHEAP, STRONG] and _outcomes(monitor) == [("judge", CHEAP, "invalid")]
-    assert math.isclose(ledger.spent_usd("all"), ONE + STRONG_ONE)
+    assert math.isclose(ledger.spent_usd("all"), ONE + STRONG_ONE) and ledger.held_usd("all") == 0.0
 
 
 @pytest.mark.parametrize("step,cost,records", [
     ("judge", 0.0, [("judge", CHEAP, "invalid")]),
     ("draft", ONE, [("judge", CHEAP, "ok"), ("draft", CHEAP, "invalid")]),
 ], ids=["first-step", "second-step"])
-def test_call_workflow_leaves_the_steps_own_invalid_attempt_out_of_the_runs_cost(step, cost, records):
-    executor, calls, monitor, ledger = _executor()
+@pytest.mark.parametrize("mode", BUDGETS)
+def test_call_workflow_leaves_the_steps_own_invalid_attempt_out_of_the_runs_cost(step, cost, records, mode):
+    executor, calls, monitor, ledger = _executor(mode)
     raised = []
     decision = executor.router.select_workflow(Workflow("w", ["judge", "draft"], 0.5))
     run = executor.call_workflow(decision, STEP_MESSAGES, validate={step: _false_then(_all_failed, raised)})
     assert run.failed_step == step and run.error is raised[0]
     assert math.isclose(run.cost_usd, cost) if cost else run.cost_usd == 0.0
     assert _outcomes(monitor) == records   # the step's `invalid` attempt is recorded, yet not in the run's cost
-    assert math.isclose(ledger.spent_usd("all"), cost + ONE + STRONG_ONE)
+    assert math.isclose(ledger.spent_usd("all"), cost + ONE + STRONG_ONE) and ledger.held_usd("all") == 0.0
 
 
+@pytest.mark.parametrize("mode", BUDGETS)
 @pytest.mark.parametrize("kind,make", RAISED, ids=RAISED_IDS)
-def test_call_on_a_cascade_whose_strong_legs_validate_raises_keeps_the_cheap_legs_record(kind, make):
-    executor, calls, monitor, ledger = _executor()
+def test_call_on_a_cascade_whose_strong_legs_validate_raises_keeps_the_cheap_legs_record(kind, make, mode):
+    executor, calls, monitor, ledger = _executor(mode)
     raised = []
     with pytest.raises(kind) as excinfo:
         executor.call("judge", MESSAGES, pin_route=CASCADE.id, pinned_by="test", signals=UP,
@@ -176,17 +190,71 @@ def test_call_on_a_cascade_whose_strong_legs_validate_raises_keeps_the_cheap_leg
     assert excinfo.value is raised[0]
     assert calls == [CHEAP, STRONG] and _outcomes(monitor) == [("judge", CHEAP, "ok")]
     assert monitor.records[0]["final"] is False
-    assert math.isclose(ledger.spent_usd("all"), ONE + STRONG_ONE)
+    assert math.isclose(ledger.spent_usd("all"), ONE + STRONG_ONE) and ledger.held_usd("all") == 0.0
 
 
-def test_call_workflow_on_a_cascade_step_leaves_the_cheap_leg_out_of_the_runs_cost():
-    executor, calls, monitor, ledger = _executor()
+@pytest.mark.parametrize("mode", BUDGETS)
+def test_call_workflow_on_a_cascade_step_leaves_the_cheap_leg_out_of_the_runs_cost(mode):
+    executor, calls, monitor, ledger = _executor(mode)
     raised = []
     run = executor.call_workflow(_pinned(executor, (("judge", CASCADE.id), ("draft", CHEAP))), STEP_MESSAGES,
                                  signals=UP, validate={"judge": _raising(_all_failed, raised)})
     assert run.failed_step == "judge" and run.error is raised[0] and run.cost_usd == 0.0
     assert calls == [CHEAP, STRONG] and _outcomes(monitor) == [("judge", CHEAP, "ok")]
-    assert math.isclose(ledger.spent_usd("all"), ONE + STRONG_ONE)
+    assert math.isclose(ledger.spent_usd("all"), ONE + STRONG_ONE) and ledger.held_usd("all") == 0.0
+
+
+# --- a procedure entry that makes no model call: no record at all, nothing spent (review iter-1074 nit 2) ------------
+
+def _none(value, handle):
+    return ProcedureResult("proc:none", tool_calls=1, tool_cost_usd=TOOL)
+
+
+NONE = Procedure("none", "v1", _none, max_model_calls=0, max_tool_calls=1)
+NONE_ID = "proc:none@v1"
+
+
+@pytest.mark.parametrize("mode", BUDGETS)
+@pytest.mark.parametrize("kind,make", RAISED, ids=RAISED_IDS)
+def test_call_on_a_procedure_with_no_model_call_leaves_no_record_and_spends_nothing(kind, make, mode):
+    executor, calls, monitor, ledger = _executor(mode)
+    raised, seen = [], []
+    with pytest.raises(kind) as excinfo:
+        executor.call("judge", MESSAGES, pin_route=NONE_ID, pinned_by="test", allow_below_bar=True,
+                      procedures=[NONE], validate=_seen(make, raised, seen))
+    assert NONE.id == NONE_ID and excinfo.value is raised[0] and seen == ["proc:none"]
+    assert calls == [] and monitor.records == []   # no model call and no closing record
+    assert ledger.spent_usd("all") == 0.0 and ledger.held_usd("all") == 0.0   # the tool cost never charged
+
+
+@pytest.mark.parametrize("mode", BUDGETS)
+def test_the_control_a_procedure_with_no_model_call_whose_validate_returns_false_charges_its_tool_cost(mode):
+    executor, calls, monitor, ledger = _executor(mode)
+    with pytest.raises(AllModelsFailed):
+        executor.call("judge", MESSAGES, pin_route=NONE_ID, pinned_by="test", allow_below_bar=True,
+                      procedures=[NONE], validate=lambda text: False)
+    assert calls == [] and _outcomes(monitor) == [("judge", NONE_ID, "invalid")]
+    assert monitor.records[0]["cost_usd"] == TOOL and monitor.records[0]["final"] is True
+    assert ledger.spent_usd("all") == TOOL and ledger.held_usd("all") == 0.0
+
+
+@pytest.mark.parametrize("mode", BUDGETS)
+@pytest.mark.parametrize("routes,step,cost", [
+    ((("judge", NONE_ID), ("draft", CHEAP)), "judge", 0.0),
+    ((("judge", CHEAP), ("draft", NONE_ID)), "draft", ONE),
+], ids=["first-step", "second-step"])
+def test_call_workflow_on_a_procedure_step_with_no_model_call_holds_nothing_of_it(routes, step, cost, mode):
+    executor, calls, monitor, ledger = _executor(mode)
+    raised = []
+    run = executor.call_workflow(_pinned(executor, routes), STEP_MESSAGES, procedures=[NONE],
+                                 validate={step: _raising(_all_failed, raised)})
+    assert run.failed_step == step and run.error is raised[0]
+    assert math.isclose(run.cost_usd, cost) if cost else run.cost_usd == 0.0   # the earlier step's alone
+    first = step == "judge"
+    assert calls == ([] if first else [CHEAP])
+    assert _outcomes(monitor) == ([] if first else [("judge", CHEAP, "ok")])   # nothing of the failed step
+    assert math.isclose(ledger.spent_usd("all"), cost) if cost else ledger.spent_usd("all") == 0.0
+    assert ledger.held_usd("all") == 0.0
 
 
 # --- a `BudgetExceeded` the caller's validate raises ----------------------------------------------------------------
