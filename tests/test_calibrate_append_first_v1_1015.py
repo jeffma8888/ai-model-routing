@@ -100,13 +100,18 @@ def not_ended(folder, monkeypatch, *commands, halves=False):
     return (run_dir / "paired-stats.json").read_bytes(), (run_dir / "paired.jsonl").read_bytes()
 
 
+def _child_env():
+    """The child runs in a temp folder, so it finds the package through PYTHONPATH, installed or not."""
+    return {**os.environ, "PYTHONPATH": os.pathsep.join(filter(None, [str(ROOT), os.environ.get("PYTHONPATH")]))}
+
+
 def killed(folder, where, args):
-    return subprocess.run([sys.executable, "-c", CHILD, where, *args], cwd=folder, capture_output=True, text=True)
+    return subprocess.run([sys.executable, "-c", CHILD, where, *args], cwd=folder, capture_output=True, text=True, env=_child_env())
 
 
 def rerun(folder, args):
     return subprocess.run([sys.executable, "-c", "import sys; import model_routing.cli as c; sys.exit(c.main(sys.argv[1:]))",
-                           *args], cwd=folder, capture_output=True, text=True)
+                           *args], cwd=folder, capture_output=True, text=True, env=_child_env())
 
 
 def test_a_run_not_ended_prints_the_readme_s_lines_and_promote_reads_its_file(tmp_path, monkeypatch):
