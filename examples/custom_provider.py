@@ -36,7 +36,7 @@ def build_executor() -> Executor:
     task = Task(name="geocode", bar=0.8, min_samples=50, max_fallbacks=1,
                 expected_input_tokens=1, expected_output_tokens=1)
     stats = Stats()
-    stats.add("geocode", "geo/cheap", 85, 100)     # measured good enough, so it is tried first
+    stats.add("geocode", "geo/cheap", 95, 100)     # its Wilson lower bound clears the bar, so it is tried first
     stats.add("geocode", "geo/precise", 99, 100)
     return Executor(Router(registry, {"geocode": task}, stats), GeocoderProvider())
 
