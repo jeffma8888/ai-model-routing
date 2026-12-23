@@ -67,9 +67,10 @@ def test_the_lead_the_status_clause_and_the_docstring_say_what_the_check_holds()
     assert NEW_WORDS + ", and checks each of its four arguments by its type." in block[0]
     assert "`name`, " + NEW_WORDS + ", and a `registry`, `tasks`, `stats` or `priors` of the wrong type" in status
     assert OLD_WORDS not in status
-    assert "no router is built on a mapping that, as given, routes a task on\n    another task's trials; an entry " \
-           "added after the build is not checked" in _check_router.__doc__
-    assert "no task is routed" not in _check_router.__doc__
+    doc = " ".join(_check_router.__doc__.split())  # 3.13 strips a docstring's indentation, 3.10 to 3.12 keep it
+    assert "no router is built on a mapping that, as given, routes a task on another task's trials; an entry " \
+           "added after the build is not checked" in doc
+    assert "no task is routed" not in doc
     # the old words stand only in the mark that quotes them
     text = DESIGN.read_text(encoding="utf-8")
     assert text.count(OLD_WORDS) == 1 and f'where it said "{OLD_WORDS}"' in block[0]
