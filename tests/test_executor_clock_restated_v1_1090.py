@@ -145,8 +145,9 @@ def test_a_bad_end_read_after_a_429_or_a_503_comes_before_the_close_and_the_erro
         ex.call("judge", MESSAGES)
     assert len(calls) == 1 and ex.monitor.records == [] and clock.reads == 2
     assert limiter.closes == [] and limiter.counts(CHEAP)["requests"] == 1  # the reservation kept
-    # had the close run, the model would be closed until 5.0 on the limiter's clock, and had the error been
-    # counted, open until 1.0 plus open_for_s: either would refuse this call
+    # had the close run, the model would be closed until 5.0 on the limiter's clock, refusing this call; and a count
+    # of the error taken at the bad end read would raise a TypeError on "a" and None, failing the raise above, and
+    # open the model until True plus open_for_s, 61.0, on True, refusing this call (review iter-1069 nit 2)
     assert ex.call("judge", MESSAGES).text == "ok"
     assert len(calls) == 2 and limiter.closes == [] and limiter.counts(CHEAP)["requests"] == 2
 
@@ -159,6 +160,10 @@ def test_a_good_end_read_after_a_429_or_a_503_closes_and_counts(status):
     with pytest.raises(AllModelsFailed):
         ex.call("judge", MESSAGES)
     assert limiter.closes == [(CHEAP, 5.0)] and len(calls) == 1 and len(ex.monitor.records) == 1
+    with pytest.raises(AllModelsFailed) as skipped:  # the error counted: the health rule skips the model, before
+        ex.call("judge", MESSAGES)  # any reservation (review iter-1069 nit 1, from v1.1096, row EXEC3b)
+    assert [dict(move) for move in skipped.value.health_moves] == [{"entry": CHEAP, "model": CHEAP, "until": 61.0}]
+    assert len(calls) == 1 and limiter.counts(CHEAP)["requests"] == 1 and len(ex.monitor.records) == 1
 
 
 # --- a bad value at a later read (should-fix 3) ------------------------------------------------
@@ -231,22 +236,30 @@ def _block():
 def test_the_rule_is_restated_in_place_with_a_v1_1090_mark():
     block = _block()
     assert block[2].startswith("  - The rule: ") and len(block[2].encode("utf-8")) <= 6000 and _no_dash(block[2])
-    assert ("with a deadline or a session's last attempt that read comes before `select`; otherwise, when a model of "
-            "the route holds a health opening, it is the health rule's read of the route's openings (v1.836), before "
-            "any entry, hold or reservation; and otherwise it is the first route entry's start read, which for a "
-            "model entry, a cascade or a pair comes after that entry's ledger hold, ") in block[2]
+    # from v1.1096 (row EXEC3b), which names the routes that make the health read and says a pair route makes none
+    assert ("with a deadline or a session's last attempt that read comes before `select`; otherwise, on a `.call`, a "
+            "`.call_delegated` hand-off given no harness or a `.call_workflow` step, ") in block[2]
+    assert ("before any entry, hold or reservation, while a pair route, a `.call_pair`'s or a hand-off's given a "
+            "harness, reads no openings, ") in block[2]
+    assert ("holds one; and otherwise it is the first route entry's start read, which for a model entry, a cascade or "
+            "a pair comes after that entry's ledger hold, ") in block[2]
+    assert ("with no record, and after any rate limiter's reservation of that entry (v1.792 and v1.799), which stays "
+            "counted, ") in block[2]  # review iter-1069 nit 3, from v1.1096 (row EXEC3b)
     assert ("and for a procedure entry is its run's start read, after no hold or reservation of the entry's own, "
             "since each model call of its handle takes its own (v1.795) (restated at v1.1090, row EXEC3a, review "
             "iter-1068 should-fix 1, where it said \"and otherwise it is the first route entry's start read, after "
             "that entry's ledger hold\", ") in block[2]
     assert "after a rate limiter's reservation of that entry (v1.792), which" not in block[2]
+    assert ("which a health opening's read comes before and a procedure entry has none of, and \"after a rate "
+            "limiter's reservation of that entry (v1.792)\"; ") in block[2]  # the mark's second quote (nit 3, v1.1096)
 
 
 def test_the_tests_item_names_this_file():
     block = _block()
     assert block[5].startswith("  - Tests (tests/test_executor_clock_v1_1089.py): ")
     assert f" From v1.1090 (row EXEC3a, review iter-1068 should-fix 1 to 3), {HERE}: " in block[5]
-    assert block[5].endswith(", which the call raises, with no provider call and no record.")
+    assert ", which the call raises, with no provider call and no record. From v1.1096 (row EXEC3b, " in block[5]
+    # the item's end until v1.1096 (row EXEC3b), whose sentence follows it
     assert len(block[5].encode("utf-8")) <= 6000 and _no_dash(block[5])
 
 
@@ -258,18 +271,19 @@ def test_the_changelog_holds_v1_1090_and_its_clause_has_left_the_status_line():
     # test_the_changelog_holds_v1_1090_and_its_clause_ends_the_status_line until v1.1095 (row STKEY1),
     # whose clause pushed v1.1090's off
     line = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")
-    assert line[-6].startswith("- v1.1090 (2026-12-23): docs and tests (7, row EXEC3a, review iter-1068 should-fix 1 "
+    assert line[-7].startswith("- v1.1090 (2026-12-23): docs and tests (7, row EXEC3a, review iter-1068 should-fix 1 "
                                "to 3). ")
-    assert line[-6].endswith(" No function, message or output changes.")
-    assert line[-7].startswith("- v1.1089 (2026-12-23): ")
-    assert line[-5].startswith("- v1.1091 (2026-12-23): ")  # from v1.1091 (row EXCL1)
-    assert line[-4].startswith("- v1.1092 (2026-12-23): ")  # from v1.1092 (row JSONV1)
-    assert line[-3].startswith("- v1.1093 (2026-12-23): ")  # from v1.1093 (row JSONV1a)
-    assert line[-2].startswith("- v1.1094 (2026-12-23): ")  # from v1.1094 (row JSONV1b)
-    assert line[-1].startswith("- v1.1095 (2026-12-23): ")  # from v1.1095 (row STKEY1)
-    assert _no_dash(line[-6]) and len(line[-6].encode("utf-8")) <= 600
+    assert line[-7].endswith(" No function, message or output changes.")
+    assert line[-8].startswith("- v1.1089 (2026-12-23): ")
+    assert line[-6].startswith("- v1.1091 (2026-12-23): ")  # from v1.1091 (row EXCL1)
+    assert line[-5].startswith("- v1.1092 (2026-12-23): ")  # from v1.1092 (row JSONV1)
+    assert line[-4].startswith("- v1.1093 (2026-12-23): ")  # from v1.1093 (row JSONV1a)
+    assert line[-3].startswith("- v1.1094 (2026-12-23): ")  # from v1.1094 (row JSONV1b)
+    assert line[-2].startswith("- v1.1095 (2026-12-23): ")  # from v1.1095 (row STKEY1)
+    assert line[-1].startswith("- v1.1096 (2026-12-23): ")  # from v1.1096 (row EXEC3b)
+    assert _no_dash(line[-7]) and len(line[-7].encode("utf-8")) <= 600
     status = DESIGN.read_text(encoding="utf-8").split("\n")[2]
-    assert status.startswith("Status: v1.1095, 2026-12-23 (v1.1095, ")  # the newest version leads (each version moves this pin)
+    assert status.startswith("Status: v1.1096, 2026-12-23 (v1.1096, ")  # the newest version leads (each version moves this pin)
     assert "(row EXCL1); v1.1090, " not in status  # from v1.1095 (row STKEY1), whose clause pushed v1.1090's off
     assert "`time_left_s()` read (row EXEC3a)" not in status and "(row EXEC1)" not in status  # from v1.1095 (row STKEY1)
     assert "; v1.1086, " not in status and "(row EXEC1a)" not in status  # from v1.1091 (row EXCL1)
@@ -277,4 +291,5 @@ def test_the_changelog_holds_v1_1090_and_its_clause_has_left_the_status_line():
     assert "; v1.1088, " not in status and "(row EXEC2)" not in status  # from v1.1093 (row JSONV1a)
     assert "; v1.1089, " not in status and "(row EXEC3)" not in status  # from v1.1094 (row JSONV1b)
     assert "; v1.1090, " not in status and "(row EXEC3a)" not in status  # from v1.1095 (row STKEY1)
+    assert "; v1.1091, " not in status and "(row EXCL1)" not in status  # from v1.1096 (row EXEC3b)
     assert status.count("; v1.") == 4 and _no_dash(status) and len(status.encode("utf-8")) <= 6000

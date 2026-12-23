@@ -284,29 +284,32 @@ def test_selects_docstring_names_the_refusal():
             "non-empty ``str`` (5.2 v1.1091)") in doc
 
 
-def test_the_changelog_holds_v1_1091_and_its_clause_ends_the_status_line():
+def test_the_changelog_holds_v1_1091_and_its_clause_has_left_the_status_line():
     # named test_the_changelog_ends_with_v1_1091_and_the_status_line_leads_with_it until v1.1092 (row JSONV1),
-    # whose line follows it and whose clause leads, and
+    # whose line follows it and whose clause leads,
     # test_the_changelog_holds_v1_1091_and_its_clause_comes_second_in_the_status_line until v1.1095 (row STKEY1),
-    # whose clause made v1.1091's the line's last
+    # whose clause made v1.1091's the line's last, and
+    # test_the_changelog_holds_v1_1091_and_its_clause_ends_the_status_line until v1.1096 (row EXEC3b),
+    # whose clause pushed v1.1091's off
     line = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")
-    assert line[-5].startswith("- v1.1091 (2026-12-23): spec, code and tests (5.2, row EXCL1, SCOUT iter 1070 "
+    assert line[-6].startswith("- v1.1091 (2026-12-23): spec, code and tests (5.2, row EXCL1, SCOUT iter 1070 "
                                "probe). ")
-    assert line[-5].endswith(" None is refused; an ID no registry model holds is taken.")
-    assert line[-6].startswith("- v1.1090 (2026-12-23): ")
-    assert line[-4].startswith("- v1.1092 (2026-12-23): ")  # from v1.1092 (row JSONV1)
-    assert line[-3].startswith("- v1.1093 (2026-12-23): ")  # from v1.1093 (row JSONV1a)
-    assert line[-2].startswith("- v1.1094 (2026-12-23): ")  # from v1.1094 (row JSONV1b)
-    assert line[-1].startswith("- v1.1095 (2026-12-23): ")  # from v1.1095 (row STKEY1)
-    assert _no_dash(line[-5]) and len(line[-5].encode("utf-8")) <= 600
+    assert line[-6].endswith(" None is refused; an ID no registry model holds is taken.")
+    assert line[-7].startswith("- v1.1090 (2026-12-23): ")
+    assert line[-5].startswith("- v1.1092 (2026-12-23): ")  # from v1.1092 (row JSONV1)
+    assert line[-4].startswith("- v1.1093 (2026-12-23): ")  # from v1.1093 (row JSONV1a)
+    assert line[-3].startswith("- v1.1094 (2026-12-23): ")  # from v1.1094 (row JSONV1b)
+    assert line[-2].startswith("- v1.1095 (2026-12-23): ")  # from v1.1095 (row STKEY1)
+    assert line[-1].startswith("- v1.1096 (2026-12-23): ")  # from v1.1096 (row EXEC3b)
+    assert _no_dash(line[-6]) and len(line[-6].encode("utf-8")) <= 600
     status = _design().split("\n")[2]
-    assert status.startswith("Status: v1.1095, 2026-12-23 (v1.1095, ")  # the newest version leads (each version moves this pin)
-    assert status.count("(row JSONV1); v1.1091, spec, code and tests: `exclude_models` must be an iterable of "
-                        "non-empty strings that is not a `str` or `bytes`, ") == 1  # from v1.1092 (row JSONV1)
-    assert status.endswith("the model it names (row EXCL1)" + END)  # from v1.1095 (row STKEY1), the line's last
-    assert status.endswith("(row EXCL1)" + END) and "(row EXEC1a)" not in status  # from v1.1095 (row STKEY1)
+    assert status.startswith("Status: v1.1096, 2026-12-23 (v1.1096, ")  # the newest version leads (each version moves this pin)
+    assert "(row JSONV1); v1.1091, " not in status  # from v1.1096 (row EXEC3b), whose clause pushed v1.1091's off
+    assert "the model it names (row EXCL1)" not in status  # from v1.1096 (row EXEC3b)
+    assert status.endswith("(row JSONV1)" + END) and "(row EXEC1a)" not in status  # from v1.1096 (row EXEC3b)
     assert "; v1.1087, " not in status and "(row EXEC1b)" not in status  # from v1.1092 (row JSONV1)
     assert "; v1.1088, " not in status and "(row EXEC2)" not in status  # from v1.1093 (row JSONV1a)
     assert "; v1.1089, " not in status and "(row EXEC3)" not in status  # from v1.1094 (row JSONV1b)
     assert "; v1.1090, " not in status and "(row EXEC3a)" not in status  # from v1.1095 (row STKEY1)
+    assert "; v1.1091, " not in status and "(row EXCL1)" not in status  # from v1.1096 (row EXEC3b)
     assert status.count("; v1.") == 4 and _no_dash(status) and len(status.encode("utf-8")) <= 6000

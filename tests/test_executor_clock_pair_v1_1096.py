@@ -1,0 +1,150 @@
+"""DESIGN 7 v1.1089's rule restated again at v1.1096 (row EXEC3b, review iter-1069 should-fix 1 and nit 4): the
+health rule's read of the route's openings is made on a ``.call``, a hand-off given no harness and a workflow step
+alone, so a pair route, of a ``.call_pair`` or a hand-off given a harness, reads no openings: a clock that returns
+no number raises at its first pair's start read, after that pair's reservation and hold, even when a side of the
+pair holds an opening, and with a good clock the pair's harness is called on that side."""
+from pathlib import Path
+
+import pytest
+
+from model_routing import (AllModelsFailed, Completion, Executor, FakeProvider, Monitor, ProviderError,
+                           RateLimiter)
+from test_call_delegated_pair import BRIEF, decide
+from test_call_pair import FIRST, TS, harness
+from test_executor_clock_restated_v1_1090 import _budget
+from test_executor_clock_v1_1089 import BAD, END, MESSAGES, _no_dash, _refusal
+from test_select_pair import LEAVES, ROOTS, router as pair_router
+
+ROOT = Path(__file__).resolve().parents[1]
+DESIGN = ROOT / "DESIGN.md"
+CHANGELOG = ROOT / "CHANGELOG.md"
+HERE = "tests/test_executor_clock_pair_v1_1096.py"
+MODELS = ROOTS + LEAVES
+SIDES = ("r/strong", "l/cheap")  # FIRST's root and leaf, the first pair of either route
+OPEN_UNTIL = 61.0  # the error's end read, 1.0, plus open_for_s
+
+
+class _Clock:
+    """Returns ``seconds`` at each read, counting the reads."""
+
+    def __init__(self):
+        self.seconds, self.reads = 1.0, 0
+
+    def __call__(self):
+        self.reads += 1
+        return self.seconds
+
+
+def _opened(side):
+    """An executor with a ledger, a rate limiter and ``open_after_errors=1`` whose ``side`` a ``.call`` opened: its
+    provider raises ``ProviderError`` for ``side`` and answers every other model."""
+    clock, provider_calls = _Clock(), []
+
+    def model(model_id):
+        def answer(received):
+            provider_calls.append(model_id)
+            if model_id == side:
+                raise ProviderError("outage")
+            return Completion("ok", 31, 7)
+        return answer
+    limiter = RateLimiter({m: {"rpm_limit": 50} for m in MODELS}, clock=lambda: 0.0)
+    ex = Executor(pair_router(), FakeProvider({m: model(m) for m in MODELS}), monitor=Monitor(), now=lambda: TS,
+                  clock=clock, ledger=_budget(), rate_limiter=limiter, open_after_errors=1)
+    others = [m for m in MODELS if m != side]
+    with pytest.raises(AllModelsFailed):
+        ex.call("t", MESSAGES, exclude_models=others)  # the one model routed errs, so it opens until 61.0
+    with pytest.raises(AllModelsFailed) as skipped:
+        ex.call("t", MESSAGES, exclude_models=others)  # a .call's route skips it: the opening is held
+    assert [dict(move) for move in skipped.value.health_moves] == [{"entry": side, "model": side,
+                                                                   "until": OPEN_UNTIL}]
+    assert provider_calls == [side] and ex.ledger.holds == 1
+    return ex, clock, limiter, provider_calls
+
+
+def _run(ex, via, calls):
+    if via == "call_pair":
+        return ex.call_pair("t", ROOTS, LEAVES, BRIEF, harness(calls))
+    return ex.call_delegated(decide(), BRIEF, harness=harness(calls))
+
+
+@pytest.mark.parametrize("value", BAD)
+@pytest.mark.parametrize("via", ["call_pair", "hand-off"])
+@pytest.mark.parametrize("side", SIDES)
+def test_a_pair_route_reads_no_openings_so_a_bad_clock_raises_at_its_first_pairs_start_read(side, via, value):
+    ex, clock, limiter, provider_calls = _opened(side)
+    reads, records = clock.reads, len(ex.monitor.records)
+    before = {m: limiter.counts(m)["requests"] for m in MODELS}
+    clock.seconds, calls = value, []
+    with pytest.raises(ValueError, match=_refusal(value)):
+        _run(ex, via, calls)
+    assert clock.reads == reads + 1  # the first pair's start read, no health read before it
+    assert calls == [] and provider_calls == [side] and len(ex.monitor.records) == records
+    added = {m: limiter.counts(m)["requests"] - before[m] for m in MODELS}
+    assert added == {m: int(m in SIDES) for m in MODELS}  # the first pair's reservation of both sides, kept
+    assert ex.ledger.holds == 2 and ex.ledger.held_usd("b") == 0.0  # its hold, settled as a raised call's
+
+
+@pytest.mark.parametrize("via", ["call_pair", "hand-off"])
+@pytest.mark.parametrize("side", SIDES)
+def test_a_pair_route_calls_its_harness_on_a_side_that_holds_an_opening(side, via):
+    ex, clock, limiter, provider_calls = _opened(side)
+    reads, records = clock.reads, len(ex.monitor.records)
+    calls = []
+    result = _run(ex, via, calls)
+    assert result.model == FIRST and result.text == "answer" and [c[:2] for c in calls] == [SIDES]
+    assert clock.reads == reads + 2  # the pair's start and end reads alone
+    assert len(ex.monitor.records) == records + 1 and "health_moves" not in ex.monitor.records[-1]
+    assert provider_calls == [side]
+    with pytest.raises(AllModelsFailed) as skipped:  # the opening still held, as no pair counts or closes it
+        ex.call("t", MESSAGES, exclude_models=[m for m in MODELS if m != side])
+    assert len(skipped.value.health_moves) == 1 and provider_calls == [side]
+
+
+# --- the words ---------------------------------------------------------------------------------
+
+def _block():
+    lines = DESIGN.read_text(encoding="utf-8").split("\n")
+    [start] = [k for k, x in enumerate(lines) if x.startswith("- v1.1089 ")]
+    return lines[start:start + 6]
+
+
+def test_the_rule_names_the_routes_that_make_the_health_read_with_a_v1_1096_mark():
+    block = _block()
+    assert block[2].startswith("  - The rule: ") and len(block[2].encode("utf-8")) <= 6000 and _no_dash(block[2])
+    assert ("with a deadline or a session's last attempt that read comes before `select`; otherwise, on a `.call`, a "
+            "`.call_delegated` hand-off given no harness or a `.call_workflow` step, the routes whose entries v1.836's "
+            "health rule skips, when a model of the route holds a health opening, it is the health rule's read of the "
+            "route's openings (v1.836 and v1.839), before any entry, hold or reservation, while a pair route, a "
+            "`.call_pair`'s or a hand-off's given a harness, reads no openings, since the rule skips no pair and counts "
+            "no harness error (v1.836), so a pair is tried and its harness called whether or not its root or leaf "
+            "holds one; and otherwise it is the first route entry's start read, which for a model entry, a cascade or "
+            "a pair comes after that entry's ledger hold, ") in block[2]
+    assert ("and \"after a rate limiter's reservation of that entry (v1.792)\"; restated again at v1.1096, row EXEC3b, "
+            "review iter-1069 should-fix 1 and nit 4, where it said \"otherwise, when a model of the route holds a "
+            "health opening, it is the health rule's read of the route's openings (v1.836)\", which no pair route "
+            "makes). A clock that gives a number at a call's start read ") in block[2]
+    assert block[2].count("(v1.836), before any entry") == 0 and block[2].count("restated again at v1.1096") == 1
+
+
+def test_the_tests_item_names_this_file():
+    block = _block()
+    assert block[5].startswith("  - Tests (tests/test_executor_clock_v1_1089.py): ")
+    assert f" From v1.1096 (row EXEC3b, review iter-1069 should-fix 1 and nits 1 to 3), {HERE}: " in block[5]
+    assert block[5].endswith(", and the words test pinning the mark's second quote and the reservation words.")
+    assert len(block[5].encode("utf-8")) <= 6000 and _no_dash(block[5])
+
+
+def test_the_changelog_ends_with_v1_1096_and_the_status_line_leads_with_it():
+    line = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")
+    assert line[-1].startswith("- v1.1096 (2026-12-23): docs and tests (7, row EXEC3b, review iter-1069 should-fix 1, "
+                               "nits 1 to 4). ")
+    assert line[-1].endswith(" No function, message or output changes.")
+    assert line[-2].startswith("- v1.1095 (2026-12-23): ")
+    assert _no_dash(line[-1]) and len(line[-1].encode("utf-8")) <= 600 and " bytes" not in line[-1]
+    status = DESIGN.read_text(encoding="utf-8").split("\n")[2]
+    assert status.startswith("Status: v1.1096, 2026-12-23 (v1.1096, docs and tests: DESIGN 7 v1.1089's rule, restated "
+                             "at v1.1090, says the health rule's read of the route's openings is a `.call`'s, ")
+    assert status.count("the control's error count and the mark's second quote (row EXEC3b); v1.1095, spec, code and "
+                        "tests: ") == 1
+    assert status.endswith("(row JSONV1)" + END) and "(row EXCL1)" not in status and "; v1.1091, " not in status
+    assert status.count("; v1.") == 4 and _no_dash(status) and len(status.encode("utf-8")) <= 6000
