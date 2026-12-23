@@ -1,0 +1,275 @@
+"""DESIGN 7 v1.1093 (row JSONV1a, review iter-1072 should-fix 3): v1.1092's rule restated in place. A caller's own
+`validate` that raises after a paid provider call or harness run propagates from `.call`, `.call_pair` and
+`.call_delegated` with no record of that attempt, whatever it raises, a `ProviderError` included, and from
+`.call_workflow` too, after the earlier steps' records, but for an `AllModelsFailed`, which `.call_workflow` reads
+as the step's failure: it returns the run with that step as its `failed_step` and the caller's exception as its
+`error`, no record of that attempt, and a `cost_usd` without the paid attempt's cost, which a budget keeps spent.
+No function, message or output changes.
+"""
+
+import math
+from pathlib import Path
+
+import pytest
+
+from model_routing import (AllModelsFailed, Attempt, Budget, BudgetLedger, Completion, Executor, FakeProvider, Model,
+                           Monitor, ProviderError, RateLimited, Registry, Router, Stats, Task, Workflow, WorkflowRun)
+
+ROOT = Path(__file__).resolve().parents[1]
+DESIGN = ROOT / "DESIGN.md"
+CHANGELOG = ROOT / "CHANGELOG.md"
+END = "; earlier versions are in CHANGELOG.md)"
+MESSAGES = [{"role": "user", "content": "hi"}]
+STEP_MESSAGES = {"judge": MESSAGES, "draft": MESSAGES}
+CHEAP, STRONG = "fiction/cheap", "fiction/strong"
+ONE = 1000 * 1.0 / 1e6 + 200 * 2.0 / 1e6           # one fiction/cheap answer of 1,000 in and 200 out: 0.0014
+PAIR = ONE + 1000 * 5.0 / 1e6 + 200 * 10.0 / 1e6   # a cheap root and a strong leaf, each 1,000 in and 200 out: 0.0084
+NO_DASH = ("\u2013", "\u2014")
+
+
+def _zero_division():
+    return ZeroDivisionError("the caller's bug")
+
+
+def _rate_limited():
+    return RateLimited(CHEAP, "rpm_limit", False, 1, 1.0)
+
+
+def _provider_error():
+    return ProviderError("raised by the caller's validate")
+
+
+def _all_failed():
+    return AllModelsFailed("raised by the caller's validate", (), None)
+
+
+RAISED = [(ZeroDivisionError, _zero_division), (RateLimited, _rate_limited), (ProviderError, _provider_error),
+          (AllModelsFailed, _all_failed)]
+RAISED_IDS = ["ZeroDivisionError", "RateLimited", "ProviderError", "AllModelsFailed"]
+LET_OUT = RAISED[:3]   # what .call_workflow lets out; it returns a run on the fourth
+LET_OUT_IDS = RAISED_IDS[:3]
+
+
+def _router():
+    registry = Registry([Model(id=CHEAP, family="small", price_in=1.0, price_out=2.0, context_window=8000),
+                         Model(id=STRONG, family="big", price_in=5.0, price_out=10.0, context_window=8000)])
+    tasks = {name: Task(name=name, bar=0.7, min_samples=10, expected_input_tokens=1000, expected_output_tokens=200)
+             for name in ("judge", "draft")}
+    stats = Stats()
+    for name in tasks:
+        stats.add(name, CHEAP, 90, 100)
+        stats.add(name, STRONG, 95, 100)
+    stats.add("judge", f"{CHEAP}+{STRONG}", 95, 100)
+    stats.add_workflow_runs("w", (("judge", CHEAP), ("draft", CHEAP)), 40, 40, 0.01 * 40)
+    return Router(registry, tasks, stats)
+
+
+def _executor():
+    calls = []
+    provider = FakeProvider({m: (lambda m: lambda _: calls.append(m) or Completion("ok", 1000, 200))(m)
+                             for m in (CHEAP, STRONG)})
+    monitor = Monitor()
+    ledger = BudgetLedger([Budget("all", 10.0, "warn")])
+    return Executor(_router(), provider, monitor=monitor, ledger=ledger), calls, monitor, ledger
+
+
+def _raising(make, raised):
+    def validate(text):
+        exc = make()
+        raised.append(exc)
+        raise exc
+    return validate
+
+
+def _harness(runs):
+    def harness(root, leaf, messages):
+        runs.append((root, leaf))
+        return {"text": "ok", "root_input_tokens": 1000, "root_output_tokens": 200, "leaf_input_tokens": 1000,
+                "leaf_output_tokens": 200}
+    return harness
+
+
+def _workflow(executor):
+    decision = executor.router.select_workflow(Workflow("w", ["judge", "draft"], 0.5))
+    assert decision.chosen.routes == (("judge", CHEAP), ("draft", CHEAP))
+    return decision
+
+
+# --- .call, .call_pair and .call_delegated: whatever it raises propagates, with no record -------------------------
+
+@pytest.mark.parametrize("kind,make", RAISED, ids=RAISED_IDS)
+def test_call_lets_it_out_after_the_paid_call_with_no_record(kind, make):
+    executor, calls, monitor, ledger = _executor()
+    raised = []
+    with pytest.raises(kind) as excinfo:
+        executor.call("judge", MESSAGES, validate=_raising(make, raised))
+    assert excinfo.value is raised[0] and len(raised) == 1   # no fallback: the second route model is never called
+    assert calls == [CHEAP] and monitor.records == []
+    assert math.isclose(ledger.spent_usd("all"), ONE)   # the paid attempt's cost stays spent (v1.595)
+
+
+@pytest.mark.parametrize("kind,make", RAISED, ids=RAISED_IDS)
+def test_call_pair_lets_it_out_after_the_harness_run_with_no_record(kind, make):
+    executor, calls, monitor, ledger = _executor()
+    raised, runs = [], []
+    with pytest.raises(kind) as excinfo:
+        executor.call_pair("judge", [CHEAP], [STRONG], MESSAGES, _harness(runs), validate=_raising(make, raised))
+    assert excinfo.value is raised[0] and len(raised) == 1
+    assert runs == [(CHEAP, STRONG)] and calls == [] and monitor.records == []
+    assert math.isclose(ledger.spent_usd("all"), PAIR)
+
+
+@pytest.mark.parametrize("kind,make", RAISED, ids=RAISED_IDS)
+def test_call_delegated_lets_it_out_after_the_paid_call_with_no_record(kind, make):
+    executor, calls, monitor, ledger = _executor()
+    decision = executor.router.decide_delegation("judge", STRONG, context_tokens=100, brief_tokens=10,
+                                                 result_tokens=10)
+    assert decision.mode == "delegate" and decision.route.primary == CHEAP
+    raised = []
+    with pytest.raises(kind) as excinfo:
+        executor.call_delegated(decision, MESSAGES, validate=_raising(make, raised))
+    assert excinfo.value is raised[0] and len(raised) == 1
+    assert calls == [CHEAP] and monitor.records == []
+    assert math.isclose(ledger.spent_usd("all"), ONE)
+
+
+# --- .call_workflow: let out but for an AllModelsFailed -------------------------------------------------------------
+
+@pytest.mark.parametrize("kind,make", LET_OUT, ids=LET_OUT_IDS)
+@pytest.mark.parametrize("form", ["one callable", "a mapping for the first step"])
+def test_call_workflow_lets_it_out_at_the_first_step_with_no_record(kind, make, form):
+    executor, calls, monitor, ledger = _executor()
+    raised = []
+    validate = _raising(make, raised)
+    with pytest.raises(kind) as excinfo:
+        executor.call_workflow(_workflow(executor), STEP_MESSAGES,
+                               validate=validate if form == "one callable" else {"judge": validate})
+    assert excinfo.value is raised[0] and len(raised) == 1
+    assert calls == [CHEAP] and monitor.records == []
+    assert math.isclose(ledger.spent_usd("all"), ONE)
+
+
+@pytest.mark.parametrize("kind,make", LET_OUT, ids=LET_OUT_IDS)
+def test_call_workflow_lets_it_out_at_the_second_step_after_the_first_steps_record(kind, make):
+    executor, calls, monitor, ledger = _executor()
+    raised = []
+    with pytest.raises(kind) as excinfo:
+        executor.call_workflow(_workflow(executor), STEP_MESSAGES, validate={"draft": _raising(make, raised)})
+    assert excinfo.value is raised[0] and len(raised) == 1
+    assert calls == [CHEAP, CHEAP]
+    assert [(r["task"], r["model"], r["outcome"]) for r in monitor.records] == [("judge", CHEAP, "ok")]
+    assert math.isclose(ledger.spent_usd("all"), 2 * ONE)
+
+
+def test_a_rate_limited_from_validate_is_let_out_with_no_run_set():
+    executor, calls, monitor, ledger = _executor()
+    raised = []
+    with pytest.raises(RateLimited) as excinfo:
+        executor.call_workflow(_workflow(executor), STEP_MESSAGES, validate=_raising(_rate_limited, raised))
+    assert excinfo.value is raised[0] and excinfo.value.run is None   # not the step's own refusal (v1.798)
+
+
+@pytest.mark.parametrize("form", ["one callable", "a mapping for the first step"])
+def test_call_workflow_returns_a_failed_run_on_an_all_models_failed_at_the_first_step(form):
+    executor, calls, monitor, ledger = _executor()
+    raised = []
+    validate = _raising(_all_failed, raised)
+    run = executor.call_workflow(_workflow(executor), STEP_MESSAGES,
+                                 validate=validate if form == "one callable" else {"judge": validate})
+    assert isinstance(run, WorkflowRun) and len(raised) == 1
+    assert run.failed_step == "judge" and run.error is raised[0] and run.results == ()
+    assert run.routes == (("judge", CHEAP), ("draft", CHEAP))
+    assert run.cost_usd == 0.0   # the paid attempt's cost is not in the run's cost
+    assert calls == [CHEAP] and monitor.records == []   # one paid call, no record of it
+    assert math.isclose(ledger.spent_usd("all"), ONE)   # which the budget keeps spent
+
+
+def test_call_workflow_returns_a_failed_run_on_an_all_models_failed_at_the_second_step():
+    executor, calls, monitor, ledger = _executor()
+    raised = []
+    run = executor.call_workflow(_workflow(executor), STEP_MESSAGES, validate={"draft": _raising(_all_failed, raised)})
+    assert run.failed_step == "draft" and run.error is raised[0] and len(run.results) == 1
+    assert run.results[0].model == CHEAP and run.results[0].text == "ok"
+    assert math.isclose(run.cost_usd, ONE)   # the first step's attempt alone
+    assert calls == [CHEAP, CHEAP]
+    assert [(r["task"], r["model"], r["outcome"]) for r in monitor.records] == [("judge", CHEAP, "ok")]
+    assert math.isclose(ledger.spent_usd("all"), 2 * ONE)
+
+
+def test_the_runs_cost_sums_the_attempts_the_callers_exception_holds():
+    executor, calls, monitor, ledger = _executor()
+    held = Attempt("fiction/other", "error", "made up by the caller", 1.0, 0, 0, 0.5)
+
+    def validate(text):
+        raise AllModelsFailed("raised by the caller's validate", (held,), None)
+
+    run = executor.call_workflow(_workflow(executor), STEP_MESSAGES, validate=validate)
+    assert run.failed_step == "judge" and run.error.attempts == (held,)
+    assert run.cost_usd == 0.5   # the caller's attempt, not the paid one
+    assert monitor.records == [] and math.isclose(ledger.spent_usd("all"), ONE)
+
+
+# --- the spec, CHANGELOG and Status lines -----------------------------------------------------------------------
+
+def _design():
+    return DESIGN.read_text(encoding="utf-8")
+
+
+def _rule():
+    lines = _design().split("\n")
+    [at] = [i for i, x in enumerate(lines) if x.startswith("  - v1.1092 each key checked when the helper is called ")]
+    return lines[at + 2], lines[at + 6]
+
+
+def test_the_rule_names_each_entry_points_outcome():
+    rule, _ = _rule()
+    assert rule.startswith("    - The rule: ")
+    assert ("A caller's own `validate` that raises after a paid provider call or harness run propagates from "
+            "`.call`, `.call_pair` and `.call_delegated` with no record of that attempt, whatever it raises, a "
+            "`ProviderError` included, since `validate` runs once the call or run has returned, outside step 2's "
+            "handler, ") in rule
+    assert ("It propagates from `.call_workflow` too, after the earlier steps' records, but for an `AllModelsFailed`, "
+            "which v1.732 reads as the step's failure: the run is returned with that step as its `failed_step` and "
+            "the caller's exception as its `error`, with no record of that attempt, and its `cost_usd` sums the "
+            "earlier steps' attempts and those the exception holds, so not the paid attempt's, which a budget keeps "
+            "spent ") in rule
+    assert rule.count("still propagates from the call") == 1   # only inside the mark's quote
+
+
+def test_the_restated_sentence_carries_its_mark_and_the_v1_1092_words_after_it():
+    rule, _ = _rule()
+    mark = ("(restated at v1.1093, row JSONV1a, review iter-1072 should-fix 3, where it said \"still propagates from "
+            "the call with no record of that attempt\", which a step's `AllModelsFailed` does not do); from v1.1092 a "
+            "validator `json_validator` builds is not such a case ")
+    assert rule.count(mark) == 1
+    assert rule.count("restated at v1.") == 1
+    assert len(rule.encode("utf-8")) <= 6000 and rule.isascii() and not any(d in rule for d in NO_DASH)
+
+
+def test_the_tests_item_names_this_file():
+    _, tests = _rule()
+    assert tests.startswith("    - Tests (tests/test_json_validator_keys_v1_1092.py): ")
+    assert tests.endswith(" From v1.1093 (row JSONV1a, review iter-1072 should-fix 3), "
+                          "tests/test_validate_raises_v1_1093.py: a `validate` raising a `ZeroDivisionError`, a "
+                          "`RateLimited`, a `ProviderError` or an `AllModelsFailed` through `.call`, `.call_pair`, "
+                          "`.call_delegated` and `.call_workflow`, there as one callable and as a mapping for the first "
+                          "or the second step, each with its provider calls or harness runs, its records and a "
+                          "budget's spent, and the run's `failed_step`, `error` and `cost_usd`; the restated sentence "
+                          "and its mark, the CHANGELOG line and the Status line.")
+    assert len(tests.encode("utf-8")) <= 6000 and tests.isascii()
+
+
+def test_the_changelog_ends_with_v1_1093_and_the_status_line_leads_with_it():
+    line = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")
+    assert line[-1].startswith("- v1.1093 (2026-12-23): docs and tests (7, row JSONV1a, review iter-1072 "
+                               "should-fix 3). ")
+    assert line[-1].endswith(" No function, message or output changes.")
+    assert line[-2].startswith("- v1.1092 (2026-12-23): ")
+    assert line[-1].isascii() and not any(d in line[-1] for d in NO_DASH) and len(line[-1].encode("utf-8")) <= 600
+    assert " bytes" not in line[-1]  # a CHANGELOG line holds no byte count (15 v1.361)
+    status = _design().split("\n")[2]
+    assert status.startswith("Status: v1.1093, 2026-12-23 (v1.1093, docs and tests: DESIGN 7 v1.1092's rule says a "
+                             "caller's own `validate` that raises propagates from `.call`, ")
+    assert status.count("its tests pin each (row JSONV1a); v1.1092, spec, code and tests: ") == 1
+    assert status.endswith("(row EXEC3)" + END) and "(row EXEC2)" not in status and "; v1.1088, " not in status
+    assert status.count("; v1.") == 4 and status.isascii() and len(status.encode("utf-8")) <= 6000

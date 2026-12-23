@@ -206,22 +206,26 @@ def test_the_class_docstring_says_so():
             "executor checks each where it reads it") in doc
 
 
-def test_the_changelog_holds_v1_1089_and_its_clause_comes_second_in_the_status_line():
+def test_the_changelog_holds_v1_1089_and_its_clause_ends_the_status_line():
     # named test_the_changelog_ends_with_v1_1089_and_the_status_line_leads_with_it until v1.1090 (row EXEC3a),
-    # whose line follows it and whose clause leads
+    # whose line follows it and whose clause leads, and
+    # test_the_changelog_holds_v1_1089_and_its_clause_comes_second_in_the_status_line until v1.1093 (row JSONV1a),
+    # whose clause made v1.1089's the line's last
     line = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")
-    assert line[-4].startswith("- v1.1089 (2026-12-23): spec, code and tests (7, row EXEC3). ")
-    assert line[-5].startswith("- v1.1088 (2026-12-23): ")
-    assert line[-3].startswith("- v1.1090 (2026-12-23): ")  # from v1.1090 (row EXEC3a)
-    assert line[-2].startswith("- v1.1091 (2026-12-23): ")  # from v1.1091 (row EXCL1)
-    assert line[-1].startswith("- v1.1092 (2026-12-23): ")  # from v1.1092 (row JSONV1)
-    assert _no_dash(line[-4]) and len(line[-4].encode("utf-8")) <= 600
+    assert line[-5].startswith("- v1.1089 (2026-12-23): spec, code and tests (7, row EXEC3). ")
+    assert line[-6].startswith("- v1.1088 (2026-12-23): ")
+    assert line[-4].startswith("- v1.1090 (2026-12-23): ")  # from v1.1090 (row EXEC3a)
+    assert line[-3].startswith("- v1.1091 (2026-12-23): ")  # from v1.1091 (row EXCL1)
+    assert line[-2].startswith("- v1.1092 (2026-12-23): ")  # from v1.1092 (row JSONV1)
+    assert line[-1].startswith("- v1.1093 (2026-12-23): ")  # from v1.1093 (row JSONV1a)
+    assert _no_dash(line[-5]) and len(line[-5].encode("utf-8")) <= 600
     status = DESIGN.read_text(encoding="utf-8").split("\n")[2]
-    assert status.startswith("Status: v1.1092, 2026-12-23 (v1.1092, ")  # the newest version leads (each version moves this pin)
+    assert status.startswith("Status: v1.1093, 2026-12-23 (v1.1093, ")  # the newest version leads (each version moves this pin)
     assert status.count("(row EXEC3a); v1.1089, spec, code and tests: each value an executor's `clock` returns is "
                         "checked where it is read, ") == 1  # from v1.1090 (row EXEC3a)
-    assert status.count("raised a `TypeError` (row EXEC3); v1.1088, spec, code and tests: ") == 1
-    assert status.endswith("(row EXEC2)" + END) and "(row ROUTER1b)" not in status  # from v1.1092 (row JSONV1)
+    assert status.endswith("raised a `TypeError` (row EXEC3)" + END)  # from v1.1093 (row JSONV1a), the line's last
+    assert status.endswith("(row EXEC3)" + END) and "(row ROUTER1b)" not in status  # from v1.1093 (row JSONV1a)
     assert "; v1.1085, " not in status and "(row EXEC1)" not in status  # from v1.1090 (row EXEC3a)
     assert "; v1.1086, " not in status and "(row EXEC1a)" not in status  # from v1.1091 (row EXCL1)
     assert "; v1.1087, " not in status and "(row EXEC1b)" not in status  # from v1.1092 (row JSONV1)
+    assert "; v1.1088, " not in status and "(row EXEC2)" not in status  # from v1.1093 (row JSONV1a)
