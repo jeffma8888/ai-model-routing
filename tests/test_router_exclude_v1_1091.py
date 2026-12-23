@@ -284,16 +284,21 @@ def test_selects_docstring_names_the_refusal():
             "non-empty ``str`` (5.2 v1.1091)") in doc
 
 
-def test_the_changelog_ends_with_v1_1091_and_the_status_line_leads_with_it():
+def test_the_changelog_holds_v1_1091_and_its_clause_comes_second_in_the_status_line():
+    # named test_the_changelog_ends_with_v1_1091_and_the_status_line_leads_with_it until v1.1092 (row JSONV1),
+    # whose line follows it and whose clause leads
     line = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")
-    assert line[-1].startswith("- v1.1091 (2026-12-23): spec, code and tests (5.2, row EXCL1, SCOUT iter 1070 "
+    assert line[-2].startswith("- v1.1091 (2026-12-23): spec, code and tests (5.2, row EXCL1, SCOUT iter 1070 "
                                "probe). ")
-    assert line[-1].endswith(" None is refused; an ID no registry model holds is taken.")
-    assert line[-2].startswith("- v1.1090 (2026-12-23): ")
-    assert _no_dash(line[-1]) and len(line[-1].encode("utf-8")) <= 600
+    assert line[-2].endswith(" None is refused; an ID no registry model holds is taken.")
+    assert line[-3].startswith("- v1.1090 (2026-12-23): ")
+    assert line[-1].startswith("- v1.1092 (2026-12-23): ")  # from v1.1092 (row JSONV1)
+    assert _no_dash(line[-2]) and len(line[-2].encode("utf-8")) <= 600
     status = _design().split("\n")[2]
-    assert status.startswith("Status: v1.1091, 2026-12-23 (v1.1091, spec, code and tests: `exclude_models` must be "
-                             "an iterable of non-empty strings that is not a `str` or `bytes`, ")
+    assert status.startswith("Status: v1.1092, 2026-12-23 (v1.1092, ")  # the newest version leads (each version moves this pin)
+    assert status.count("(row JSONV1); v1.1091, spec, code and tests: `exclude_models` must be an iterable of "
+                        "non-empty strings that is not a `str` or `bytes`, ") == 1  # from v1.1092 (row JSONV1)
     assert status.count("the model it names (row EXCL1); v1.1090, docs and tests: ") == 1
-    assert status.endswith("(row EXEC1b)" + END) and "(row EXEC1a)" not in status
+    assert status.endswith("(row EXEC2)" + END) and "(row EXEC1a)" not in status  # from v1.1092 (row JSONV1)
+    assert "; v1.1087, " not in status and "(row EXEC1b)" not in status  # from v1.1092 (row JSONV1)
     assert status.count("; v1.") == 4 and _no_dash(status) and len(status.encode("utf-8")) <= 6000

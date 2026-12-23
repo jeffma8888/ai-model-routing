@@ -1,0 +1,218 @@
+"""DESIGN 7 v1.1092 (row JSONV1, SCOUT iter 1070 probe): `json_validator(*required_keys)` refuses a key that is no
+`str` when it is called, with a `ValueError` naming the key and its type, so a list of keys passed where the keys go
+fails before any provider call, where to v1.1091 it paid one and then raised a bare `TypeError` with no record, and a
+key of `5` or None failed every route's paid answer. An empty key and no key at all are taken. Committed ahead of the
+code (v1.1092 red commit).
+"""
+
+import ast
+from pathlib import Path
+
+import pytest
+
+import model_routing
+from model_routing import (Completion, Executor, FakeProvider, Model, Monitor, Registry, Router, Stats, Task,
+                           json_validator)
+
+ROOT = Path(__file__).resolve().parents[1]
+DESIGN = ROOT / "DESIGN.md"
+CHANGELOG = ROOT / "CHANGELOG.md"
+EXECUTOR = ROOT / "model_routing" / "executor.py"
+END = "; earlier versions are in CHANGELOG.md)"
+WORDS = 'json_validator keys must each be a str, passed one by one as json_validator("a", "b"), got '
+DOC = ("Each key must be a str, passed one by one, else a ValueError naming the key and its type is raised when "
+       "this is called, before the validator reaches any call (DESIGN 7 v1.1092).")
+MESSAGES = [{"role": "user", "content": "hi"}]
+CHEAP, STRONG = "fiction/cheap", "fiction/strong"
+BAD = [(["a"], "['a'] (list)"), (("a",), "('a',) (tuple)"), ({"a"}, "{'a'} (set)"), (5, "5 (int)"),
+       (None, "None (NoneType)"), (b"a", "b'a' (bytes)"), (True, "True (bool)")]
+IDS = ["list", "tuple", "set", "int", "None", "bytes", "bool"]
+NO_DASH = ("\u2013", "\u2014")
+
+
+class Key(str):
+    """A `str` subclass: taken, as any `str` is."""
+
+
+def _no_dash(text):
+    return text.isascii() and not any(d in text for d in NO_DASH)
+
+
+def _executor():
+    registry = Registry([Model(id=CHEAP, family="small", price_in=1.0, price_out=2.0, context_window=8000),
+                         Model(id=STRONG, family="big", price_in=5.0, price_out=10.0, context_window=8000)])
+    tasks = {"judge": Task(name="judge", bar=0.7, min_samples=10, expected_input_tokens=1000,
+                           expected_output_tokens=200)}
+    stats = Stats()
+    stats.add("judge", CHEAP, 90, 100)
+    stats.add("judge", STRONG, 95, 100)
+    calls, monitor = [], Monitor()
+    provider = FakeProvider({m: (lambda m: lambda _: calls.append(m) or Completion('{"a": 1}', 1, 1))(m)
+                             for m in (CHEAP, STRONG)})
+    return Executor(Router(registry, tasks, stats), provider, monitor=monitor), calls, monitor
+
+
+# --- the refusal ------------------------------------------------------------------------------------------------------
+
+@pytest.mark.parametrize("key,shown", BAD, ids=IDS)
+def test_each_bad_key_is_refused_when_the_helper_is_called(key, shown):
+    with pytest.raises(ValueError) as excinfo:
+        json_validator(key)
+    assert str(excinfo.value) == WORDS + shown
+
+
+@pytest.mark.parametrize("key,shown", BAD, ids=IDS)
+def test_a_bad_key_after_a_str_key_is_refused_too(key, shown):
+    with pytest.raises(ValueError) as excinfo:
+        json_validator("a", key)
+    assert str(excinfo.value) == WORDS + shown
+
+
+def test_the_first_bad_key_in_order_is_named():
+    with pytest.raises(ValueError) as excinfo:
+        json_validator("a", 5, None, ["b"])
+    assert str(excinfo.value) == WORDS + "5 (int)"
+
+
+@pytest.mark.parametrize("key,shown", BAD, ids=IDS)
+def test_a_call_given_a_bad_key_makes_no_provider_call_and_writes_no_record(key, shown):
+    executor, calls, monitor = _executor()
+    with pytest.raises(ValueError) as excinfo:
+        executor.call("judge", MESSAGES, validate=json_validator(key))
+    assert str(excinfo.value) == WORDS + shown
+    assert calls == [] and monitor.records == []
+
+
+def test_the_probe_list_of_keys_no_longer_pays_a_call_and_then_raises_a_type_error():
+    executor, calls, monitor = _executor()
+    with pytest.raises(Exception) as excinfo:
+        executor.call("judge", MESSAGES, validate=json_validator(["a"]))
+    assert type(excinfo.value) is ValueError and not isinstance(excinfo.value, TypeError)
+    assert calls == [] and monitor.records == []
+
+
+# --- the keys taken, as at v1.1091 ------------------------------------------------------------------------------------
+
+TEXTS = ['{"a": 1}', '{"": 1}', '{"b": 1}', '{"a": 1, "b": 2}', "[1]", "x", "", "null"]
+TAKEN = {  # by hand: True only on a JSON object holding every key
+    "a": (("a",), [True, False, False, True, False, False, False, False]),
+    "empty": (("",), [False, True, False, False, False, False, False, False]),
+    "none": ((), [True, True, True, True, False, False, False, False]),
+    "subclass": ((Key("a"),), [True, False, False, True, False, False, False, False]),
+    "a-b": (("a", "b"), [False, False, False, True, False, False, False, False]),
+}
+
+
+@pytest.mark.parametrize("name", sorted(TAKEN))
+def test_each_str_key_is_taken_with_its_v1_1091_results(name):
+    keys, expected = TAKEN[name]
+    validate = json_validator(*keys)
+    assert [validate(text) for text in TEXTS] == expected
+
+
+@pytest.mark.parametrize("keys", [("a",), (), (Key("a"),)], ids=["a", "none", "subclass"])
+def test_a_call_with_str_keys_answers_on_the_first_route_model(keys):
+    executor, calls, monitor = _executor()
+    result = executor.call("judge", MESSAGES, validate=json_validator(*keys))
+    assert (result.model, result.text) == (CHEAP, '{"a": 1}')
+    assert calls == [CHEAP] and [(r["model"], r["outcome"]) for r in monitor.records] == [(CHEAP, "ok")]
+
+
+def test_a_callers_own_validate_that_raises_still_propagates_with_no_record():
+    executor, calls, monitor = _executor()
+
+    def validate(text):
+        raise ZeroDivisionError("the caller's bug")
+
+    with pytest.raises(ZeroDivisionError):
+        executor.call("judge", MESSAGES, validate=validate)
+    assert calls == [CHEAP] and monitor.records == []
+
+
+# --- the code ---------------------------------------------------------------------------------------------------------
+
+def _factory():
+    tree = ast.parse(EXECUTOR.read_text(encoding="utf-8"))
+    [factory] = [n for n in tree.body if isinstance(n, ast.FunctionDef) and n.name == "json_validator"]
+    return [n for n in factory.body if not (isinstance(n, ast.Expr) and isinstance(n.value, ast.Constant))]
+
+
+def test_the_factory_checks_each_key_before_it_defines_the_validator():
+    body = _factory()
+    assert [type(n).__name__ for n in body] == ["For", "FunctionDef", "Return"]
+    check = body[0]
+    assert ast.unparse(check.target) == "key" and ast.unparse(check.iter) == "required_keys"
+    [test] = check.body
+    assert isinstance(test, ast.If) and ast.unparse(test.test) == "not isinstance(key, str)" and test.orelse == []
+    [raise_] = test.body
+    assert isinstance(raise_, ast.Raise) and ast.unparse(raise_.exc.func) == "ValueError"
+    assert body[1].name == "validate" and ast.unparse(body[2]) == "return validate"
+
+
+def test_the_docstring_names_the_check():
+    assert " ".join(json_validator.__doc__.split()).count(DOC) == 1
+    assert _no_dash(DOC)
+
+
+def test_the_package_keeps_its_names():
+    assert "json_validator" in model_routing.__all__ and len(model_routing.__all__) == 93
+
+
+# --- the spec, CHANGELOG and Status lines -----------------------------------------------------------------------------
+
+def _design():
+    return DESIGN.read_text(encoding="utf-8")
+
+
+def _section7():
+    design = _design()
+    a = design.index("\n## 7. Execution with fallback")
+    return design[a:design.index("\n## 8. Monitoring", a)].split("\n")
+
+
+def _block():
+    lines = _section7()
+    [at] = [i for i, x in enumerate(lines) if x.startswith("  - v1.1092 ")]
+    return lines, at
+
+
+def test_the_block_sits_under_the_helper_after_v1_1058s_and_before_v1_11s_bullet():
+    lines, at = _block()
+    assert lines[at - 1].startswith("    - Tests (tests/test_json_validator_nested_v1_1058.py): ")
+    assert [x.split(":")[0] for x in lines[at + 1:at + 7]] == [
+        "    - Checks", "    - The rule", "    - Not in this version", "    - Changed", "    - Code",
+        "    - Tests (tests/test_json_validator_keys_v1_1092.py)"]
+    assert lines[at + 7].startswith("- v1.11: `.call_delegated(decision, messages, tags=None, validate=None) ")
+    helper = [i for i, x in enumerate(lines) if x.startswith("- Helper `json_validator(*required_keys) ")]
+    assert helper == [max(i for i in range(at) if lines[i].startswith("- "))]  # the helper line is its parent
+    for x in lines[at:at + 7]:
+        assert _no_dash(x) and len(x.encode("utf-8")) <= 6000 and "``" not in x
+
+
+def test_the_block_states_the_words_the_code_gives():
+    lines, at = _block()
+    assert lines[at].startswith("  - v1.1092 each key checked when the helper is called (row JSONV1, SCOUT iter 1070 "
+                                "probe; step 2, v1.595 and v1.1058): `json_validator(*required_keys)` refuses a key "
+                                "that is no `str`, with a `ValueError` naming the key and its type, when it is called")
+    assert lines[at + 1].startswith("    - Checks: `" + WORDS + "<key repr> (<type name>)` for the first key in order "
+                                    "that is no `str`, a `str` subclass taken. ")
+    rule = lines[at + 2]
+    assert "An empty key is taken: " in rule and "No key at all is taken: " in rule
+    assert "A caller's own `validate` that raises after a paid provider call still propagates from the call with no " \
+           "record of that attempt" in rule
+
+
+def test_the_changelog_ends_with_v1_1092_and_the_status_line_leads_with_it():
+    line = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")
+    assert line[-1].startswith("- v1.1092 (2026-12-23): spec, code and tests (7, row JSONV1, SCOUT iter 1070 "
+                               "probe). ")
+    assert line[-1].endswith(" An empty key and no key at all are taken.")
+    assert line[-2].startswith("- v1.1091 (2026-12-23): ")
+    assert _no_dash(line[-1]) and len(line[-1].encode("utf-8")) <= 600
+    assert " bytes" not in line[-1]  # a CHANGELOG line holds no byte count (15 v1.361)
+    status = _design().split("\n")[2]
+    assert status.startswith("Status: v1.1092, 2026-12-23 (v1.1092, spec, code and tests: `json_validator` refuses "
+                             "a key that is no `str` when it is called, ")
+    assert status.count("every route's paid answer (row JSONV1); v1.1091, spec, code and tests: ") == 1
+    assert status.endswith("(row EXEC2)" + END) and "(row EXEC1b)" not in status
+    assert status.count("; v1.") == 4 and _no_dash(status) and len(status.encode("utf-8")) <= 6000
