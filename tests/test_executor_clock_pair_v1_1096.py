@@ -118,9 +118,8 @@ def test_the_rule_names_the_routes_that_make_the_health_read_with_a_v1_1096_mark
             "health rule skips, when a model of the route holds a health opening, it is the health rule's read of the "
             "route's openings (v1.836 and v1.839), before any entry, hold or reservation, while a pair route, a "
             "`.call_pair`'s or a hand-off's given a harness, reads no openings, since the rule skips no pair and counts "
-            "no harness error (v1.836; 5 v1.850's README sentence says a pair's harness calls neither read nor feed "
-            "the rule), so a pair is tried and its harness called whether or not its root or leaf holds one; and "
-            "otherwise it is the first route entry's start read, which for a model entry, a cascade or "
+            "no harness error (v1.836), so a pair is tried and its harness called whether or not its root or leaf "
+            "holds one; and otherwise it is the first route entry's start read, which for a model entry, a cascade or "
             "a pair comes after that entry's ledger hold, ") in block[2]
     assert ("and \"after a rate limiter's reservation of that entry (v1.792)\"; restated again at v1.1096, row EXEC3b, "
             "review iter-1069 should-fix 1 and nit 4, where it said \"otherwise, when a model of the route holds a "
