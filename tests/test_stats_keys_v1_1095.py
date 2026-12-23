@@ -2,8 +2,8 @@
 non-empty `str`, with a `ValueError` naming the argument and the value, before any other check and before any count
 is added, and `Stats.load` refuses a stats row whose `task` or `model` is no non-empty string, naming its file and
 the row, where to v1.1094 a save and a load moved the counts of a key `5` to `"5"` and of a model None to `"None"`,
-and an empty key was stored and kept. A padded key and a `str` subclass are taken. Committed ahead of the code
-(v1.1095 red commit).
+and an empty key was stored and kept. A padded key is taken. Committed ahead of the code (v1.1095 red commit);
+review iter-1076 then refused a `str` subclass and pinned the other callers its should-fix items name.
 """
 
 import inspect
@@ -14,6 +14,7 @@ import pytest
 
 import model_routing
 from model_routing import Stats
+from model_routing.evaluate import Outcome, evaluate
 from model_routing.stats import calibrate_from_results, item_outcomes
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -82,13 +83,10 @@ def test_a_value_whose_repr_raises_is_named_by_its_type():
     assert str(info.value) == MODEL_WORDS + "a value of type Boom whose repr raised"
 
 
-def test_a_padded_key_and_a_str_subclass_are_taken_and_kept_by_a_save_and_a_load(tmp_path):
-    class Name(str):
-        pass
-
+def test_a_padded_key_is_taken_and_kept_by_a_save_and_a_load(tmp_path):
     stats = Stats()
     stats.add(" judge ", CHEAP, 9, 10)
-    stats.add(Name("judge"), Name(CHEAP), 3, 4)
+    stats.add("judge", CHEAP, 3, 4)
     path = tmp_path / "s.json"
     stats.save(path)
     rows = json.loads(path.read_text(encoding="utf-8"))["stats"]
@@ -96,6 +94,67 @@ def test_a_padded_key_and_a_str_subclass_are_taken_and_kept_by_a_save_and_a_load
     loaded = Stats.load(path)
     assert loaded.get(" judge ", CHEAP) == (9, 10) and loaded.get("judge", CHEAP) == (3, 4)
     assert loaded.items() == stats.items()
+
+
+class Name(str):
+    pass
+
+
+class AlwaysNe(str):  # review iter-1076 must-fix 1: "" would pass a `value != ""` that dispatches here
+    def __ne__(self, other):
+        return True
+
+
+class NeverNe(str):
+    def __ne__(self, other):
+        return False
+
+
+class Hash42(str):  # review iter-1076 must-fix 2: a second key beside "judge" that a save writes alike
+    def __hash__(self):
+        return 42
+
+
+class NoHash(str):  # review iter-1076 should-fix 6
+    __hash__ = None
+
+
+SUBCLASSES = [Name("judge"), AlwaysNe(""), NeverNe("judge"), Hash42("judge"), NoHash("judge")]
+SUB_IDS = ["plain", "ne_true_empty", "ne_false", "hash_42", "hash_none"]
+
+
+@pytest.mark.parametrize("value", SUBCLASSES, ids=SUB_IDS)
+@pytest.mark.parametrize("position", ["task", "model_id"])
+def test_add_refuses_a_str_subclass_in_either_position_naming_its_type(position, value):
+    stats = Stats()
+    stats.add("judge", CHEAP, 3, 10)
+    args = (value, CHEAP) if position == "task" else ("judge", value)
+    with pytest.raises(ValueError) as info:
+        stats.add(*args, 8, 10)
+    words = TASK_WORDS if position == "task" else MODEL_WORDS
+    assert str(info.value) == f"{words}{str.__repr__(value)} of type {type(value).__name__}"
+    assert stats.items() == [(("judge", CHEAP), (3, 10))]
+
+
+def test_no_two_keys_a_save_writes_alike_are_held(tmp_path):
+    stats = Stats()
+    stats.add("judge", CHEAP, 3, 10)
+    for value in (Hash42("judge"), NeverNe("judge")):
+        with pytest.raises(ValueError):
+            stats.add(value, CHEAP, 8, 10)
+        with pytest.raises(ValueError):
+            stats.add("judge", value.__class__(CHEAP), 8, 10)
+    path = tmp_path / "s.json"
+    stats.save(path)
+    assert Stats.load(path).items() == stats.items() == [(("judge", CHEAP), (3, 10))]
+
+
+def test_get_reads_nothing_for_a_refused_hashable_key_and_a_list_still_raises_from_the_lookup():
+    stats = Stats()
+    stats.add("judge", CHEAP, 3, 10)
+    assert stats.get(5, CHEAP) == (0, 0) and stats.get("", CHEAP) == (0, 0) and stats.get("judge", None) == (0, 0)
+    with pytest.raises(TypeError, match="unhashable type: 'list'"):
+        stats.get(["judge"], CHEAP)
 
 
 def test_merge_keeps_every_key():
@@ -183,6 +242,49 @@ def test_item_outcomes_keeps_its_v1_602_words_for_a_task_or_model_ahead_of_adds(
     assert str(info.value).startswith("result row missing 'task': ")
 
 
+@pytest.mark.parametrize("key, value", [("task", ["t"]), ("model", {"a": 1})], ids=["task_array", "model_object"])
+def test_an_array_or_object_key_reaches_adds_words_with_no_item_and_unhashable_type_with_one(key, value):
+    row = dict({"task": "t", "model": "m/x", "correct": True}, **{key: value})
+    with pytest.raises(ValueError) as info:
+        calibrate_from_results([row])
+    assert str(info.value) == (TASK_WORDS if key == "task" else MODEL_WORDS) + repr(value)
+    with pytest.raises(TypeError, match=f"^unhashable type: '{type(value).__name__}'$"):
+        calibrate_from_results([dict(row, item="q1")])
+
+
+@pytest.mark.parametrize("key, value", [("task", ["t"]), ("model", {"a": 1}), ("task", Name("judge")),
+                                        ("model", Name(CHEAP))], ids=["task_array", "model_object", "task_subclass",
+                                                                      "model_subclass"])
+def test_item_outcomes_gives_its_v1_602_words_for_an_array_object_or_subclass_key_with_an_item(key, value):
+    bad = dict({"task": "judge", "model": CHEAP, "item": "q1", "correct": True}, **{key: value})
+    with pytest.raises(ValueError) as info:
+        item_outcomes([bad], dataset_sha256="0" * 64)
+    assert str(info.value) == f"an outcome row needs a non-empty string {key!r}: {bad!r}"
+
+
+@pytest.mark.parametrize("rows", [[5], [{"task": "t", "item": "q1", "correct": True}],
+                                  [{"model": CHEAP, "item": "q1", "correct": True}]],
+                         ids=["no_object", "no_model", "no_task"])
+def test_item_outcomes_leaves_a_missing_key_or_a_row_that_is_no_object_to_calibrate_from_results(rows):
+    with pytest.raises(ValueError) as want:
+        calibrate_from_results(rows)
+    with pytest.raises(ValueError) as got:
+        item_outcomes(rows, dataset_sha256="0" * 64)
+    assert str(got.value) == str(want.value)
+
+
+@pytest.mark.parametrize("task, model, words", [(5, CHEAP, TASK_WORDS + "5"), ("", CHEAP, TASK_WORDS + "''"),
+                                                 ("judge", "", MODEL_WORDS + "''")],
+                         ids=["task_5", "task_empty", "model_empty"])
+def test_evaluate_refuses_a_hand_built_outcome_with_adds_words(task, model, words):
+    outcomes = [Outcome(task, str(i), model, True, 0.1) for i in range(30)]
+    with pytest.raises(ValueError) as info:
+        evaluate(outcomes, bars=[0.5], seeds=[0])
+    assert str(info.value) == words
+    assert isinstance(evaluate([Outcome("judge", str(i), CHEAP, True, 0.1) for i in range(30)], bars=[0.5],
+                               seeds=[0]), dict)
+
+
 def test_a_padded_results_row_is_still_counted_under_its_key():
     stats = calibrate_from_results([{"task": " t ", "model": "m/x", "correct": True}])
     assert stats.items() == [((" t ", "m/x"), (1, 1))]
@@ -191,8 +293,8 @@ def test_a_padded_results_row_is_still_counted_under_its_key():
 # --- the code, the docs -----------------------------------------------------------------------------------------
 
 def test_the_docstring_names_the_check():
-    assert ("``task`` and ``model_id`` must each be a non-empty str, checked first (DESIGN 4.3 v1.1095)."
-            in " ".join(Stats.add.__doc__.split()))
+    assert ("``task`` and ``model_id`` must each be a non-empty str, checked first (DESIGN 4.3 v1.1095), and a "
+            "str subclass is refused." in " ".join(Stats.add.__doc__.split()))
 
 
 def test_the_package_keeps_its_names():
@@ -228,6 +330,9 @@ def test_the_block_states_the_words_the_code_gives():
     assert "`Stats.load` raises `<path>" + ROW_WORDS + "<row>` right after " in checks
     rule = lines[at + 2]
     assert "An empty key is refused, " in rule and "A padded key, `\" judge \"` say, is taken " in rule
+    assert "Not a breaking change by the Engineering rule, as 7 v1.906 reads it: " in rule
+    assert "A `str` subclass is refused too, its type named after the value (`" + TASK_WORDS + "'judge' of type " \
+        "Name`)" in checks
     assert "tests/test_stats_keys_v1_1095.py" in lines[at + 5]
 
 
@@ -235,7 +340,7 @@ def test_the_changelog_ends_with_v1_1095_and_the_status_line_leads_with_it():
     line = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")
     assert line[-1].startswith("- v1.1095 (2026-12-23): spec, code and tests (4.3, row STKEY1, SCOUT iter 1070 "
                                "probe). ")
-    assert line[-1].endswith(" A padded key is still taken.")
+    assert line[-1].endswith("; a `str` subclass is refused too. A padded key is still taken.")
     assert line[-2].startswith("- v1.1094 (2026-12-23): ")
     assert _no_dash(line[-1]) and len(line[-1].encode("utf-8")) <= 600 and " bytes" not in line[-1]
     status = DESIGN.read_text(encoding="utf-8").split("\n")[2]

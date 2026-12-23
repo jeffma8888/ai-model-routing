@@ -50,13 +50,17 @@ def _shown(value: object) -> str:
 
 
 def _is_key(value: object) -> bool:
-    """A stats key's part, a task or a model id: a non-empty ``str`` (DESIGN 4.3 v1.1095)."""
-    return isinstance(value, str) and value != ""
+    """A stats key's part, a task or a model id: a non-empty ``str`` whose type is ``str`` itself (DESIGN 4.3
+    v1.1095), so no subclass's own ``__ne__`` or ``__hash__`` decides it (review iter-1076 must-fix 1 and 2)."""
+    return type(value) is str and value != ""
 
 
 def _check_key(name: str, value: object) -> None:
     if not _is_key(value):  # DESIGN 4.3 v1.1095
-        raise ValueError(f"{name} must be a non-empty string, got {_shown(value)}")
+        shown = _shown(value)
+        if isinstance(value, str) and type(value) is not str:  # a str subclass, named by its type too
+            shown += f" of type {type(value).__name__}"
+        raise ValueError(f"{name} must be a non-empty string, got {shown}")
 
 
 def _is_int(value: object) -> bool:
@@ -464,7 +468,7 @@ class Stats:
         ``leaf_output_tokens`` go together: a pair's side totals over ``side_trials`` of these
         trials (default: all of them), on any key but a cascade or procedure one (DESIGN 4.3
         v1.671). ``task`` and ``model_id`` must each be a non-empty str, checked first (DESIGN 4.3
-        v1.1095). Raises ``ValueError`` and adds nothing when any argument is invalid.
+        v1.1095), and a str subclass is refused. Raises ``ValueError`` and adds nothing when any argument is invalid.
         """
         _check_key("task", task)
         _check_key("model_id", model_id)
