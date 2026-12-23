@@ -1,0 +1,265 @@
+"""DESIGN 7 v1.1089 restated at v1.1090 (row EXEC3a, review iter-1068 should-fix 1 to 3): when a route model holds a
+health opening, a call's first clock read is the health rule's read of the route's openings, before any hold or
+reservation; a procedure entry's run start read follows no hold or reservation of the entry's own; a bad end read
+after a 429 or a 503 is refused before the rate limiter's close and the health rule's error count; and a bad value at
+a session's keep read, a procedure's end read and a handle's ``time_left_s()`` read is refused where it is read."""
+from pathlib import Path
+
+import pytest
+
+from model_routing import (AllModelsFailed, Budget, BudgetLedger, Completion, Executor, FakeProvider, Model, Monitor,
+                           Procedure, ProcedureResult, ProviderError, RateLimiter, Registry, Router, Stats, Task)
+from test_call_pair import TS
+from test_executor_clock_v1_1089 import BAD, CHEAP, END, MESSAGES, _no_dash, _refusal
+from test_procedure_rate_limits import PID, SMALL, _ok, _proc, _router as procedure_router
+
+ROOT = Path(__file__).resolve().parents[1]
+DESIGN = ROOT / "DESIGN.md"
+CHANGELOG = ROOT / "CHANGELOG.md"
+HERE = "tests/test_executor_clock_restated_v1_1090.py"
+
+
+class _Clock:
+    """Returns ``values`` in turn, then ``after`` at each later read, counting every read."""
+
+    def __init__(self, *values, after=1.0):
+        self.values, self.after, self.reads = list(values), after, 0
+
+    def __call__(self):
+        self.reads += 1
+        return self.values.pop(0) if self.values else self.after
+
+
+class _Ledger(BudgetLedger):
+    """A ledger that counts the holds it is asked for."""
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.holds = 0
+
+    def reserve(self, *args, **kwargs):
+        self.holds += 1
+        return super().reserve(*args, **kwargs)
+
+
+class _Limiter(RateLimiter):
+    """A rate limiter that counts the closes it is asked for."""
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.closes = []
+
+    def close(self, model, seconds=None):
+        self.closes.append((model, seconds))
+        return super().close(model, seconds)
+
+
+def _budget():
+    return _Ledger([Budget("b", 1.0, "refuse", window="total")])
+
+
+def _executor(clock, first=None, **kwargs):
+    """v1.1089's executor: one model with 90 of 100 trials, its provider counting calls; ``first``, an exception,
+    is what its first call raises, and each other call answers."""
+    stats = Stats()
+    stats.add("judge", CHEAP, 90, 100)
+    router = Router(Registry([Model(CHEAP, "small", 1.0, 2.0, 8000)]),
+                    {"judge": Task("judge", bar=0.7, min_samples=10, expected_input_tokens=1000,
+                                   expected_output_tokens=200)}, stats)
+    calls = []
+
+    def answer(received):
+        calls.append(received)
+        if first is not None and len(calls) == 1:
+            raise first
+        return Completion("ok", 31, 7)
+    ex = Executor(router, FakeProvider({CHEAP: answer}), monitor=Monitor(), now=lambda: TS, clock=clock, **kwargs)
+    return ex, calls
+
+
+def _procedure_executor(clock, **kwargs):
+    """``cost_effective`` routes the procedure first and f/b after it, each model answering."""
+    provider = FakeProvider({"f/m": _ok, "f/b": _ok})
+    ex = Executor(procedure_router(), provider, monitor=Monitor(), now=lambda: TS, clock=clock, **kwargs)
+    return ex, provider
+
+
+def _limits():
+    return {"f/m": {"rpm_limit": 5}, "f/b": {"rpm_limit": 5}}
+
+
+# --- a call's first read (should-fix 1) --------------------------------------------------------
+
+@pytest.mark.parametrize("value", BAD)
+def test_a_health_openings_read_comes_before_any_hold_or_reservation(value):
+    state = {"seconds": 1.0}
+    ledger, limiter = _budget(), RateLimiter({CHEAP: {"rpm_limit": 5}}, clock=lambda: 0.0)
+    ex, calls = _executor(lambda: state["seconds"], ProviderError("outage"), ledger=ledger, rate_limiter=limiter,
+                          open_after_errors=1)
+    with pytest.raises(AllModelsFailed):
+        ex.call("judge", MESSAGES)  # the outage opens the one model until 1.0 plus open_for_s
+    assert ledger.holds == 1 and limiter.counts(CHEAP)["requests"] == 1
+    state["seconds"] = value
+    with pytest.raises(ValueError, match=_refusal(value)):
+        ex.call("judge", MESSAGES)
+    assert ledger.holds == 1 and limiter.counts(CHEAP)["requests"] == 1  # the first call's alone
+    assert len(calls) == 1 and len(ex.monitor.records) == 1
+
+
+@pytest.mark.parametrize("value", BAD)
+def test_a_procedure_entrys_start_read_follows_no_hold_or_reservation_of_its_own(value):
+    runs = []
+
+    def fn(v, handle):
+        runs.append(v)
+        return ProcedureResult(handle(SMALL))
+    ledger, limiter = _budget(), RateLimiter(_limits(), clock=lambda: 0.0)
+    ex, provider = _procedure_executor(lambda: value, ledger=ledger, rate_limiter=limiter)
+    with pytest.raises(ValueError, match=_refusal(value)):
+        ex.call("t", MESSAGES, "cost_effective", procedures=[_proc(fn)])
+    assert runs == [] and provider.calls == [] and ex.monitor.records == []
+    assert ledger.holds == 0 and [limiter.counts(m)["requests"] for m in ("f/m", "f/b")] == [0, 0]
+
+
+@pytest.mark.parametrize("value", BAD)
+def test_a_model_entrys_start_read_follows_its_hold_and_its_reservation(value):
+    ledger, limiter = _budget(), RateLimiter({CHEAP: {"rpm_limit": 5}}, clock=lambda: 0.0)
+    ex, calls = _executor(lambda: value, ledger=ledger, rate_limiter=limiter)
+    with pytest.raises(ValueError, match=_refusal(value)):
+        ex.call("judge", MESSAGES)
+    assert calls == [] and ex.monitor.records == []
+    assert ledger.holds == 1 and limiter.counts(CHEAP)["requests"] == 1
+    assert ledger.held_usd("b") == 0.0 and ledger.spent_usd("b") == 0.0
+
+
+# --- a bad end read after a 429 or a 503 (should-fix 2) ----------------------------------------
+
+@pytest.mark.parametrize("value", BAD)
+@pytest.mark.parametrize("status", [429, 503])
+def test_a_bad_end_read_after_a_429_or_a_503_comes_before_the_close_and_the_error_count(value, status):
+    clock = _Clock(1.0, value)  # the provider call's start read, then its end read
+    limiter = _Limiter({CHEAP: {"rpm_limit": 5}}, clock=lambda: 0.0)
+    ex, calls = _executor(clock, ProviderError("busy", status, retry_after=5), rate_limiter=limiter,
+                          open_after_errors=1)
+    with pytest.raises(ValueError, match=_refusal(value)):
+        ex.call("judge", MESSAGES)
+    assert len(calls) == 1 and ex.monitor.records == [] and clock.reads == 2
+    assert limiter.closes == [] and limiter.counts(CHEAP)["requests"] == 1  # the reservation kept
+    # had the close run, the model would be closed until 5.0 on the limiter's clock, and had the error been
+    # counted, open until 1.0 plus open_for_s: either would refuse this call
+    assert ex.call("judge", MESSAGES).text == "ok"
+    assert len(calls) == 2 and limiter.closes == [] and limiter.counts(CHEAP)["requests"] == 2
+
+
+@pytest.mark.parametrize("status", [429, 503])
+def test_a_good_end_read_after_a_429_or_a_503_closes_and_counts(status):
+    limiter = _Limiter({CHEAP: {"rpm_limit": 5}}, clock=lambda: 0.0)
+    ex, calls = _executor(_Clock(), ProviderError("busy", status, retry_after=5), rate_limiter=limiter,
+                          open_after_errors=1)
+    with pytest.raises(AllModelsFailed):
+        ex.call("judge", MESSAGES)
+    assert limiter.closes == [(CHEAP, 5.0)] and len(calls) == 1 and len(ex.monitor.records) == 1
+
+
+# --- a bad value at a later read (should-fix 3) ------------------------------------------------
+
+@pytest.mark.parametrize("value", BAD)
+def test_a_bad_session_keep_read_raises_after_the_one_provider_call_with_no_record_and_no_session_kept(value):
+    clock = _Clock(1.0, 1.0, value)  # the provider call's two reads, then the keep read
+    ex, calls = _executor(clock)
+    with pytest.raises(ValueError, match=_refusal(value)):
+        ex.call("judge", MESSAGES, session_id="s")
+    assert len(calls) == 1 and ex.monitor.records == [] and clock.reads == 3
+    assert ex.call("judge", MESSAGES, session_id="s").text == "ok"
+    assert clock.reads == 6  # no gap read, since no session was kept: the provider call's two reads and the keep
+
+
+def _shape(runs):
+    def fn(v, handle):
+        runs.append(v)
+        return ProcedureResult("shaped in code")
+    return Procedure("shape", "v2", fn, max_model_calls=0, max_tool_calls=0)
+
+
+def _poll(runs):
+    def fn(v, handle):
+        runs.append(v)
+        return ProcedureResult(handle(SMALL))
+    return _proc(fn)
+
+
+@pytest.mark.parametrize("value", BAD)
+@pytest.mark.parametrize("make, reads, models", [(_shape, 1, []), (_poll, 3, ["f/m"])], ids=["no-model", "one-model"])
+def test_a_bad_procedure_end_read_raises_after_its_one_run_with_no_closing_record(value, make, reads, models):
+    runs = []
+    clock = _Clock(*([1.0] * reads), value)  # the run's start read and any model call's two, then its end read
+    ex, provider = _procedure_executor(clock)
+    with pytest.raises(ValueError, match=_refusal(value)):
+        ex.call("t", MESSAGES, "cost_effective", procedures=[make(runs)])
+    assert len(runs) == 1 and clock.reads == reads + 1
+    assert [model for model, _ in provider.calls] == models  # no fallback to f/b
+    assert [(r["model"], r["outcome"]) for r in ex.monitor.records] == [(m, "ok") for m in models]  # none closing
+
+
+@pytest.mark.parametrize("value", BAD)
+def test_a_bad_time_left_read_the_procedure_catches_and_retries_is_raised_by_the_call(value):
+    caught = []
+
+    def fn(v, handle):
+        for read in (handle.time_left_s, handle.time_left_s, lambda: handle(SMALL)):
+            try:
+                read()
+            except ValueError as exc:
+                caught.append(exc)
+        return ProcedureResult("swallowed")
+    clock = _Clock(0.0, 0.0, 0.0, value)  # the call's deadline start, the loop's deadline, the run's start, fn's read
+    ex, provider = _procedure_executor(clock)
+    with pytest.raises(ValueError, match=_refusal(value)) as raised:
+        ex.call("t", MESSAGES, "cost_effective", procedures=[_proc(fn)], deadline_s=10.0)
+    assert len(caught) == 3 and all(exc is raised.value for exc in caught)  # the one stored bug, raised again
+    assert clock.reads == 4 and provider.calls == [] and ex.monitor.records == []  # no end read, no fallback
+
+
+# --- the words ---------------------------------------------------------------------------------
+
+def _block():
+    lines = DESIGN.read_text(encoding="utf-8").split("\n")
+    [start] = [k for k, x in enumerate(lines) if x.startswith("- v1.1089 ")]
+    return lines[start:start + 6]
+
+
+def test_the_rule_is_restated_in_place_with_a_v1_1090_mark():
+    block = _block()
+    assert block[2].startswith("  - The rule: ") and len(block[2].encode("utf-8")) <= 6000 and _no_dash(block[2])
+    assert ("with a deadline or a session's last attempt that read comes before `select`; otherwise, when a model of "
+            "the route holds a health opening, it is the health rule's read of the route's openings (v1.836), before "
+            "any entry, hold or reservation; and otherwise it is the first route entry's start read, which for a "
+            "model entry, a cascade or a pair comes after that entry's ledger hold, ") in block[2]
+    assert ("and for a procedure entry is its run's start read, after no hold or reservation of the entry's own, "
+            "since each model call of its handle takes its own (v1.795) (restated at v1.1090, row EXEC3a, review "
+            "iter-1068 should-fix 1, where it said \"and otherwise it is the first route entry's start read, after "
+            "that entry's ledger hold\", ") in block[2]
+    assert "after a rate limiter's reservation of that entry (v1.792), which" not in block[2]
+
+
+def test_the_tests_item_names_this_file():
+    block = _block()
+    assert block[5].startswith("  - Tests (tests/test_executor_clock_v1_1089.py): ")
+    assert f" From v1.1090 (row EXEC3a, review iter-1068 should-fix 1 to 3), {HERE}: " in block[5]
+    assert block[5].endswith(", which the call raises, with no provider call and no record.")
+    assert len(block[5].encode("utf-8")) <= 6000 and _no_dash(block[5])
+
+
+def test_the_changelog_ends_with_v1_1090_and_the_status_line_leads_with_it():
+    line = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")
+    assert line[-1].startswith("- v1.1090 (2026-12-23): docs and tests (7, row EXEC3a, review iter-1068 should-fix 1 "
+                               "to 3). ")
+    assert line[-1].endswith(" No function, message or output changes.")
+    assert line[-2].startswith("- v1.1089 (2026-12-23): ")
+    assert _no_dash(line[-1]) and len(line[-1].encode("utf-8")) <= 600
+    status = DESIGN.read_text(encoding="utf-8").split("\n")[2]
+    assert status.startswith("Status: v1.1090, 2026-12-23 (v1.1090, docs and tests: DESIGN 7 v1.1089's rule names a "
+                             "health rule's read of the route's openings as a call's first clock read ")
+    assert status.count("`time_left_s()` read (row EXEC3a); v1.1089, spec, code and tests: ") == 1
+    assert status.endswith("(row EXEC1a)" + END) and "(row EXEC1)" not in status
+    assert status.count("; v1.") == 4 and _no_dash(status) and len(status.encode("utf-8")) <= 6000

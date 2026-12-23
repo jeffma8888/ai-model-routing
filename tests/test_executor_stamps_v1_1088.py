@@ -210,15 +210,17 @@ def test_the_changelog_holds_v1_1088_and_its_clause_comes_second_in_the_status_l
     # named test_the_changelog_ends_with_v1_1088_and_the_status_line_leads_with_it until v1.1089 (row EXEC3),
     # whose line follows it and whose clause leads
     line = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")
-    assert line[-2].startswith("- v1.1088 (2026-12-23): spec, code and tests (7, 8.1, row EXEC2, SCOUT iter 1060 "
+    assert line[-3].startswith("- v1.1088 (2026-12-23): spec, code and tests (7, 8.1, row EXEC2, SCOUT iter 1060 "
                                "probe). ")
-    assert line[-3].startswith("- v1.1087 (2026-12-23): ")
-    assert line[-1].startswith("- v1.1089 (2026-12-23): ")  # from v1.1089 (row EXEC3)
-    assert _no_dash(line[-2]) and len(line[-2].encode("utf-8")) <= 600
+    assert line[-4].startswith("- v1.1087 (2026-12-23): ")
+    assert line[-2].startswith("- v1.1089 (2026-12-23): ")  # from v1.1089 (row EXEC3)
+    assert line[-1].startswith("- v1.1090 (2026-12-23): ")  # from v1.1090 (row EXEC3a)
+    assert _no_dash(line[-3]) and len(line[-3].encode("utf-8")) <= 600
     status = DESIGN.read_text(encoding="utf-8").split("\n")[2]
-    assert status.startswith("Status: v1.1089, 2026-12-23 (v1.1089, ")  # the newest version leads (each version moves this pin)
+    assert status.startswith("Status: v1.1090, 2026-12-23 (v1.1090, ")  # the newest version leads (each version moves this pin)
     assert status.count("(row EXEC3); v1.1088, spec, code and tests: each value an executor's `now` or `id_factory` "
                         "returns is checked where it is read, ") == 1  # from v1.1089 (row EXEC3)
     assert status.count("a `call_id` that is no `str` (row EXEC2); v1.1087, docs and tests: ") == 1
-    assert status.endswith("(row EXEC1)" + END) and "(row ROUTER1a)" not in status  # from v1.1089 (row EXEC3)
+    assert status.endswith("(row EXEC1a)" + END) and "(row ROUTER1a)" not in status  # from v1.1090 (row EXEC3a)
     assert "; v1.1084, " not in status and "(row ROUTER1b)" not in status  # from v1.1089 (row EXEC3)
+    assert "; v1.1085, " not in status and "(row EXEC1)" not in status  # from v1.1090 (row EXEC3a)
