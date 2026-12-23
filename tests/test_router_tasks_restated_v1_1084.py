@@ -1,0 +1,259 @@
+"""DESIGN 5.2 v1.1082 and 7 v1.11 restated at v1.1084 (row ROUTER1b, review iter-1062 should-fix 1 to 3, nits 1 to
+5): a key and its task's name differ on an entry the build's check did not see as ``select`` reads it, one added or
+replaced after the build or one a mapping's ``items()`` does not list as its ``[]`` answers it; ``_PerCallRouter`` is
+built on a briefed copy when a key of the task holds side tokens; a ``priors`` of another type answered as none did
+but where 5.2 reads it; the marks quote the words they replaced; the 5.2 heading reads ``Mapping[str, Task]``."""
+import dataclasses
+import typing
+from collections import abc
+from pathlib import Path
+
+import pytest
+
+from model_routing import Model, Monitor, NoModelClearsBar, Priors, Registry, Router, Stats, Task
+from model_routing import delegation
+from model_routing.delegation import decide_delegation
+
+ROOT = Path(__file__).resolve().parents[1]
+DESIGN = ROOT / "DESIGN.md"
+CHANGELOG = ROOT / "CHANGELOG.md"
+END = "; earlier versions are in CHANGELOG.md)"
+WAYS = ("an entry the build's check did not see as `select` reads it: one the caller adds or replaces after the "
+        "router is built, or one the mapping's `items()` does not list as its `[]` answers it")
+HEADING = "### 5.2 `Router(registry, tasks: Mapping[str, Task], stats: Stats, priors: Priors | None = None)`"
+SIDES = dict(root_input_tokens=50_000, root_output_tokens=10_000, leaf_input_tokens=40_000, leaf_output_tokens=8_000)
+TOTALS = dict(input_tokens=100_000, output_tokens=20_000)
+
+
+def _no_dash(text):
+    return text.isascii() and "\u2013" not in text and "\u2014" not in text
+
+
+def _registry():
+    return Registry([Model(id="fiction/cheap", family="small", price_in=1.0, price_out=2.0, context_window=8000),
+                     Model(id="fiction/mid", family="medium", price_in=3.0, price_out=6.0, context_window=8000)])
+
+
+def _task(name="judge", **kw):
+    return Task(name=name, bar=0.7, min_samples=10, expected_input_tokens=1000, expected_output_tokens=200, **kw)
+
+
+def _stats():
+    """The v1.1082 probe's stats: `judge` clears on fiction/cheap, `other` only on fiction/mid."""
+    stats = Stats()
+    stats.add("judge", "fiction/cheap", 90, 100)
+    stats.add("other", "fiction/cheap", 1, 100)
+    stats.add("other", "fiction/mid", 99, 100)
+    return stats
+
+
+JUDGE = _task()
+OTHER = _task("other")
+
+
+def _lines():
+    return DESIGN.read_text(encoding="utf-8").split("\n")
+
+
+def _block():
+    lines = _lines()
+    start = next(i for i, x in enumerate(lines) if x.startswith("- v1.1082 "))
+    return lines[start:lines.index("### 5.3 Choosing")]
+
+
+def _v1_11():
+    (line,) = [x for x in _lines() if x.startswith("  - `.call` is unchanged: it still looks its task up under the ")]
+    return line
+
+
+# --- should-fix 1: every way a key and its task's name still differ ---------------------------------------------------
+
+def test_an_entry_replaced_after_the_build_is_routed_on_its_tasks_trials():
+    tasks = {"judge": JUDGE}
+    router = Router(_registry(), tasks, _stats())
+    tasks["judge"] = OTHER
+    decision = router.select("judge")
+    assert (decision.primary, decision.task) == ("fiction/mid", "other")
+    assert "so the key and the name differ only on " + WAYS + " (5.2 v1.1082, A later change; " in _v1_11()
+    assert "still tells the key from the name on " + WAYS + " (A later change);" in _block()[5]
+
+
+def test_a_mapping_whose_brackets_answer_other_than_its_items_listed_is_read_unchecked():
+    class Two(abc.Mapping):
+        def __getitem__(self, key):
+            if key == "judge":
+                return OTHER
+            raise KeyError(key)
+
+        def __iter__(self):
+            return iter(["judge"])
+
+        def __len__(self):
+            return 1
+
+        def items(self):
+            return [("judge", JUDGE)]
+    router = Router(_registry(), Two(), _stats())
+    decision = router.select("judge")
+    assert (decision.primary, decision.task) == ("fiction/mid", "other")
+
+
+def test_the_old_words_stand_only_in_the_marks_that_quote_them():
+    text = DESIGN.read_text(encoding="utf-8")
+    assert text.count("differ only on an entry added after the router is built") == 1
+    assert "where it said \"differ only on an entry added after the router is built\")" in _v1_11()
+    assert text.count("on an entry added after the router is built (A later change)") == 1
+    assert "where it said \"on an entry added after the router is built (A later change)\")." in _block()[5]
+
+
+# --- should-fix 2: side tokens give `_PerCallRouter` a briefed copy ---------------------------------------------------
+
+@pytest.mark.parametrize("counts, brief, copied", [
+    (SIDES, 50, True), (SIDES, 0, False), ({}, 50, False), ({}, 0, False), (TOTALS, 50, True), (TOTALS, 0, False),
+    ({**SIDES, **TOTALS}, 50, True)], ids=["side tokens, a brief", "side tokens, no brief", "no tokens, a brief",
+                                           "no tokens, no brief", "token totals, a brief", "token totals, no brief",
+                                           "both, a brief"])
+def test_one_decide_delegation_builds_the_per_call_router_on_the_stats_the_rule_names(monkeypatch, counts, brief,
+                                                                                         copied):
+    seen = []
+    real = delegation._PerCallRouter
+
+    class Spy(real):
+        def __init__(self, router, task, briefed, stats):
+            seen.append(stats)
+            super().__init__(router, task, briefed, stats)
+    monkeypatch.setattr(delegation, "_PerCallRouter", Spy)
+    stats = Stats()
+    stats.add("judge", "fiction/cheap", 90, 100, **counts)
+    stats.add("judge", "fiction/mid", 95, 100, **counts)
+    router = Router(_registry(), {"judge": JUDGE}, stats)
+    decision = decide_delegation(router, "judge", "fiction/mid", context_tokens=2000, brief_tokens=brief,
+                                 result_tokens=100)
+    assert decision.mode == "delegate" and len(seen) == 1
+    assert (seen[0] is not stats) is copied and isinstance(seen[0], Stats)
+    if copied and "root_input_tokens" in counts:  # the root reads the brief over the side trials (v1.684)
+        assert seen[0].side_tokens("judge", "fiction/cheap") == (50_000 + brief * 100, 10_000, 40_000, 8_000, 100)
+    assert "or on the router's own when there is no brief or no key of the task holds token totals or side " \
+           "tokens, and a `Task` made by `dataclasses.replace`." in _block()[2]
+
+
+# --- should-fix 3: what a `priors` of another type did ----------------------------------------------------------------
+
+@pytest.mark.parametrize("priors", [None, Priors({"classification": {"scores": {"fiction/cheap": 0.9}}})],
+                         ids=["no priors", "a Priors"])
+@pytest.mark.parametrize("on_no_model, words", [
+    ("refuse", "no model clears the bar 0.7 for task 'judge'"),
+    ("best_available", "no eligible measured or prior-scored model for task 'judge'")])
+def test_a_task_with_no_prior_category_and_no_trial_is_refused_whatever_the_priors(priors, on_no_model, words):
+    router = Router(_registry(), {"judge": _task(on_no_model=on_no_model)}, Stats(), priors)
+    with pytest.raises(NoModelClearsBar) as info:
+        router.select("judge")
+    assert str(info.value) == words
+    lead = _block()[0]
+    assert "and a `priors` of another type built one whose `select` answered as a router with no `priors` did, a " \
+           "decision or 5.2's `NoModelClearsBar`, for every task whose `on_no_model` is `refuse`, every task with a " \
+           "trial on an eligible candidate and every task with no `prior_category`, since 5.2 reads `priors` only " \
+           "when the task's `on_no_model` is `best_available`, no eligible candidate has a trial and the task has a " \
+           "`prior_category`, where one with no `score` raised an `AttributeError` (" in lead
+    assert lead.count("routed every task with trials") == 2  # the two marks that quote it
+
+
+def test_a_priors_is_read_for_a_best_available_task_with_a_prior_category_and_no_trial():
+    priors = Priors({"classification": {"scores": {"fiction/mid": 0.9}}})
+    task = _task(on_no_model="best_available", prior_category="classification")
+    decision = Router(_registry(), {"judge": task}, Stats(), priors).select("judge")
+    assert decision.primary == "fiction/mid"
+
+
+# --- nit 1: the v1.1083 marks quote the words they replaced -----------------------------------------------------------
+
+def test_the_v1_1083_marks_of_the_rule_and_changed_quote_the_words_they_replaced():
+    block = _block()
+    assert "where it said \"each built on a router's own `registry`, `stats` and `priors` with one task keyed by its " \
+           "`name`\" and \"`stats.get`, `.mean_tokens` and `.latencies`; `priors.score`\", its quotes from v1.1084, " \
+           "row ROUTER1b, review iter-1062 nit 1; " in block[2]
+    assert "where it said \"the key now being its task's `name`\" and \"now builds its router under the task's " \
+           "`name` and pins that the `alias` router is refused\", its quotes from v1.1084, row ROUTER1b, review " \
+           "iter-1062 nit 1; " in block[5]
+    assert "where it said each sub-router was built" not in block[2]
+    assert "where it said the key was now its task's `name`" not in block[5]
+
+
+# --- nit 2: the 5.2 heading -------------------------------------------------------------------------------------------
+
+def test_the_5_2_heading_reads_mapping_as_the_annotation_does():
+    lines = _lines()
+    i = lines.index(HEADING)
+    assert lines[i + 1].endswith(" The heading reads `tasks: Mapping[str, Task]`, as `Router.__init__` annotates it "
+                                 "from v1.1083, since a router takes any mapping (v1.1082 below), where it read "
+                                 "`tasks: dict[str, Task]` (from v1.1084, row ROUTER1b, review iter-1062 nit 2).")
+    assert DESIGN.read_text(encoding="utf-8").count("tasks: dict[str, Task]") == 1  # the mark's quote
+    assert typing.get_type_hints(Router.__init__)["tasks"] == typing.Mapping[str, Task]
+
+
+# --- nit 4: the monitor's cache-miss check reads a record under such a key --------------------------------------------
+
+def test_a_monitor_flags_a_cache_miss_record_under_a_key_that_is_not_its_tasks_name():
+    floored = dataclasses.replace(JUDGE, min_cache_hit_rate=0.5, cache_miss_calls=1)
+    rec = {"ts": "2026-12-22T00:00:00Z", "call_id": "c1", "task": "other", "model": "fiction/cheap",
+           "input_tokens": 100, "cached_input_tokens": 0}
+    monitor = Monitor(tasks={"other": floored})
+    monitor.record(dict(rec))
+    assert [r.get("anomaly") for r in monitor.records] == [None, "cache_miss"]
+    assert (monitor.records[1]["task"], monitor.records[1]["model"]) == ("other", "fiction/cheap")
+    unwatched = Monitor(tasks={"other": floored})
+    unwatched.record(dict(rec, task="judge"))  # the task's own name is no key of this mapping
+    assert [r.get("anomaly") for r in unwatched.records] == [None]
+    assert "the monitor's cache-miss check and `delegation_follow`'s minimum then reading a log record's `task` " \
+           "under that key, so such a task is not checked" in _block()[4]
+
+
+# --- nit 5: the Tests item ------------------------------------------------------------------------------------------
+
+def test_the_tests_item_names_the_v1_1083_half_once_and_the_v1_1082_files_edits():
+    tests = _block()[6]
+    assert "the 5.2 and 7 v1.11 marks; the v1.11 test, the CHANGELOG line and the Status line, as above; and in " \
+           "tests/test_router_tasks_v1_1082.py, `re.escape` for its hand escape and its Status test renamed by " \
+           "DESIGN 10 v1.946 (restated at v1.1084, row ROUTER1b, review iter-1062 nit 5, " in tests
+    assert tests.count("tests/test_executor_delegation.py's v1.11 test as Changed says; and the CHANGELOG line and "
+                       "the Status line") == 2  # the v1.1082 half and the mark's quote
+    assert "; from v1.1084 (row ROUTER1b, review iter-1062 should-fix 1 to 3 and nits 1 to 5) " \
+           "tests/test_router_tasks_restated_v1_1084.py: " in tests
+    assert tests.endswith("; the 5.2 heading; and the CHANGELOG line and the Status line.")
+
+
+# --- the spec -------------------------------------------------------------------------------------------------------
+
+def test_the_v1_1082_block_and_the_7_v1_11_bullet_are_restated_in_place_with_their_marks():
+    block = _block()
+    assert len(block) == 7 and all(_no_dash(x) and len(x.encode("utf-8")) <= 6000 for x in block)
+    marks = [(0, "; restated at v1.1084, row ROUTER1b, review iter-1062 should-fix 3, where it said \"built one that "
+                 "routed every task with trials and every task with no `prior_category`\")."),
+             (2, "; restated at v1.1084, row ROUTER1b, review iter-1062 should-fix 2, where it said \"or on the "
+                 "router's own with no brief or no token totals\")."),
+             (5, "; restated at v1.1084, row ROUTER1b, review iter-1062 should-fix 1, where it said \"on an entry "
+                 "added after the router is built (A later change)\")."),
+             (6, "(restated at v1.1084, row ROUTER1b, review iter-1062 nit 5, where it said ")]
+    assert all(block[i].count(mark) == 1 for i, mark in marks)
+    assert _v1_11().endswith("; a mark from v1.1083, row ROUTER1a, review iter-1061 nit 8, restated at v1.1084, row "
+                             "ROUTER1b, review iter-1062 should-fix 1, where it said \"differ only on an entry added "
+                             "after the router is built\")")
+    assert _no_dash(_v1_11()) and len(_v1_11().encode("utf-8")) <= 6000
+
+
+def test_the_changelog_ends_with_v1_1084_and_the_status_line_leads_with_it():
+    line = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")
+    assert line[-1].startswith("- v1.1084 (2026-12-22): docs and tests (5.2, 7, row ROUTER1b, review iter-1062 "
+                               "should-fix 1 to 3, nits 1 to 5). ")
+    assert line[-1].endswith(" No function, message or output changes.")
+    assert line[-2].startswith("- v1.1083 (2026-12-22): ")
+    assert sum(x.startswith("- v1.1084 ") for x in line) == 1
+    assert _no_dash(line[-1]) and len(line[-1].encode("utf-8")) <= 600
+    status = _lines()[2]
+    clause = ("v1.1084, docs and tests: DESIGN 5.2 v1.1082 and 7 v1.11 name each way a key and its task's name still "
+              "differ, the side tokens that give `_PerCallRouter` a briefed copy of the stats, and what a `priors` of "
+              "another type did to v1.1081; the 5.2 heading reads `Mapping[str, Task]` (row ROUTER1b)")
+    assert status.startswith("Status: v1.1084, 2026-12-22 (" + clause + "; v1.1083, docs and tests: ")
+    assert status.endswith(" (row MSG1b)" + END)
+    assert "; v1.1079, " not in status and "(row MSG1a)" not in status  # v1.1084's clause pushed v1.1079's off
+    assert status.count("; v1.") == 4 and _no_dash(status) and len(status.encode("utf-8")) <= 6000

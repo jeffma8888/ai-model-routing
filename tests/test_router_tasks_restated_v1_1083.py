@@ -118,9 +118,14 @@ def test_a_mapping_whose_items_list_less_passes_and_the_rest_is_read_unchecked()
 
 def test_changed_says_the_v1_11_sentence_still_tells_the_key_from_the_name_and_what_a_caller_does():
     changed = _block()[5]
-    assert "still holds, and still tells the key from the name on an entry added after the router is built (A " \
-           "later change)" in changed
-    assert "the key now being its task's `name`" not in changed
+    # restated at v1.1084 (row ROUTER1b, review iter-1062 should-fix 1), where it said "on an entry added after the
+    # router is built (A later change)"
+    assert "still holds, and still tells the key from the name on an entry the build's check did not see as " \
+           "`select` reads it: one the caller adds or replaces after the router is built, or one the mapping's " \
+           "`items()` does not list as its `[]` answers it (A later change)" in changed
+    # from v1.1084 (row ROUTER1b, review iter-1062 nit 1) the old words stand once, in the mark that quotes them
+    assert changed.count("the key now being its task's `name`") == 1
+    assert "where it said \"the key now being its task's `name`\"" in changed
     assert "adds `alias` to the mapping after the build and calls under it, the error naming `alias`" in changed
     assert "renames it, `dataclasses.replace(task, name=key)`, whose trials 5.2 then reads under that key, or " \
            "calls it by its `name` (from v1.1083, row ROUTER1a, review iter-1061 should-fix 4)" in changed
@@ -152,16 +157,22 @@ def test_the_per_call_sub_router_is_built_on_a_briefed_copy_of_the_stats():
     assert sub.stats is briefed and list(sub.tasks) == ["judge"]
     assert _briefed_stats(stats, "judge", 0) is stats
     rule = _block()[2]
+    # restated at v1.1084 (row ROUTER1b, review iter-1062 should-fix 2), where it said "or on the router's own with
+    # no brief or no token totals"
     assert "`_WorkCallsRouter` on the router's `stats` and `_PerCallRouter` on `_briefed_stats`' copy of them with " \
-           "the brief added, itself a `Stats`, or on the router's own with no brief or no token totals" in rule
+           "the brief added, itself a `Stats`, or on the router's own when there is no brief or no key of the task " \
+           "holds token totals or side tokens" in rule
     assert "`stats.get`, `.mean_tokens` and `.latencies` among others; of `priors`, `.score` alone" in rule
 
 
 # --- nit 2: what a `priors` of another type routed --------------------------------------------------------------------
 
 def test_the_lead_says_priors_is_read_only_for_a_task_with_a_prior_category_and_no_trial():
-    assert "routed every task with trials and every task with no `prior_category`, since 5.2 reads `priors` only " \
-           "when no eligible candidate has a trial and the task has a `prior_category`" in _block()[0]
+    # restated at v1.1084 (row ROUTER1b, review iter-1062 should-fix 3), where it said "built one that routed every
+    # task with trials and every task with no `prior_category`, since 5.2 reads `priors` only when no eligible
+    # candidate has a trial and the task has a `prior_category`"
+    assert "every task with no `prior_category`, since 5.2 reads `priors` only when the task's `on_no_model` is " \
+           "`best_available`, no eligible candidate has a trial and the task has a `prior_category`" in _block()[0]
 
 
 # --- nit 4: the other entry points take such a key --------------------------------------------------------------------
@@ -213,14 +224,19 @@ def test_the_tasks_annotation_is_a_mapping():
 
 def test_the_5_2_lead_and_the_7_v1_11_bullet_point_at_5_2_v1_1082():
     lines = _lines()
-    assert ("The constructor stores its arguments as attributes `.registry`, `.tasks`, `.stats`, `.priors`, from "
-            "v1.1082 once it has checked them (v1.1082 below; a mark from v1.1083, row ROUTER1a, review iter-1061 "
-            "nit 8).") in lines
+    # from v1.1084 (row ROUTER1b, review iter-1062 nit 2) a sentence on the heading follows the mark
+    assert sum(x.startswith("The constructor stores its arguments as attributes `.registry`, `.tasks`, `.stats`, "
+                            "`.priors`, from v1.1082 once it has checked them (v1.1082 below; a mark from v1.1083, row "
+                            "ROUTER1a, review iter-1061 nit 8). ") for x in lines) == 1
     v1_11 = [x for x in lines if x.startswith("  - `.call` is unchanged: it still looks its task up under the caller's ")]
+    # restated at v1.1084 (row ROUTER1b, review iter-1062 should-fix 1), where it said "differ only on an entry added
+    # after the router is built (5.2 v1.1082; a mark from v1.1083, row ROUTER1a, review iter-1061 nit 8)"
     assert len(v1_11) == 1 and v1_11[0].endswith(
         "; from v1.1082 a router refuses a key that is not its task's `name`, so the key and the name differ only on "
-        "an entry added after the router is built (5.2 v1.1082; a mark from v1.1083, row ROUTER1a, review iter-1061 "
-        "nit 8)")
+        "an entry the build's check did not see as `select` reads it: one the caller adds or replaces after the "
+        "router is built, or one the mapping's `items()` does not list as its `[]` answers it (5.2 v1.1082, A later "
+        "change; a mark from v1.1083, row ROUTER1a, review iter-1061 nit 8, restated at v1.1084, row ROUTER1b, review "
+        "iter-1062 should-fix 1, where it said \"differ only on an entry added after the router is built\")")
 
 
 # --- the spec ---------------------------------------------------------------------------------------------------------
@@ -239,20 +255,30 @@ def test_the_v1_1082_block_is_restated_in_place_with_its_marks():
     assert block[6].endswith("and the CHANGELOG line and the Status line.")
 
 
-def test_the_changelog_ends_with_v1_1083_and_the_status_line_leads_with_it():
+def test_the_changelog_holds_v1_1083_and_its_clause_comes_second_in_the_status_line():
+    # named test_the_changelog_ends_with_v1_1083_and_the_status_line_leads_with_it until v1.1084 (row ROUTER1b),
+    # whose line follows it and whose clause leads
+    """Named by DESIGN 10 v1.946's test-names rule, not for the clause's place now: `leads_with_it` while the
+    clause leads, `comes_second` at every place after the first and before the last, `ends_the_status_line` at
+    the last and `has_left_the_status_line` once it is pushed off, since the name changes only where the
+    assertions change form, and at every place between they pin the clause between the one before it and the
+    one after it the same way (row SAME4f, review iter-1046 nit 1)."""
     line = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")
-    assert line[-1].startswith("- v1.1083 (2026-12-22): docs and tests (5.2, row ROUTER1a, review iter-1061 "
+    assert line[-2].startswith("- v1.1083 (2026-12-22): docs and tests (5.2, row ROUTER1a, review iter-1061 "
                                "should-fix 1 to 4, nits 1 to 8). ")
-    assert line[-1].endswith(" No function, message or output changes.")
-    assert line[-2].startswith("- v1.1082 (2026-12-22): ")
+    assert line[-2].endswith(" No function, message or output changes.")
+    assert line[-3].startswith("- v1.1082 (2026-12-22): ")
+    assert line[-1].startswith("- v1.1084 (2026-12-22): ")  # from v1.1084 (row ROUTER1b)
     assert sum(x.startswith("- v1.1083 ") for x in line) == 1
-    assert _no_dash(line[-1]) and len(line[-1].encode("utf-8")) <= 600
+    assert _no_dash(line[-2]) and len(line[-2].encode("utf-8")) <= 600
     status = _lines()[2]
     clause = ("v1.1083, docs and tests: DESIGN 5.2 v1.1082 says no router is built on a mapping that, as given, routes "
               "a task on another task's trials, where it said a task never is, names `_PerCallRouter`'s briefed copy "
               "of the stats and what a caller who keyed a task under another name does now; the v1.11 test again "
               "tells the key from the name (row ROUTER1a)")
-    assert status.startswith("Status: v1.1083, 2026-12-22 (" + clause + "; v1.1082, spec, code and tests: ")
-    assert status.endswith(" (row MSG1a)" + END)
+    assert status.startswith("Status: v1.1084, 2026-12-22 (v1.1084, ")  # the newest version leads (each version moves this pin)
+    assert status.count("(row ROUTER1b); " + clause + "; v1.1082, spec, code and tests: ") == 1  # from v1.1084 (row ROUTER1b)
+    assert status.endswith(" (row MSG1b)" + END)  # from v1.1084 (row ROUTER1b)
     assert "; v1.1078, " not in status and "(row TAG1c)" not in status  # v1.1083's clause pushed v1.1078's off
+    assert "; v1.1079, " not in status and "(row MSG1a)" not in status  # from v1.1084 (row ROUTER1b)
     assert status.count("; v1.") == 4 and _no_dash(status) and len(status.encode("utf-8")) <= 6000
