@@ -168,6 +168,15 @@ def _call_id(value) -> str:
     return value
 
 
+def _clock_read(value):
+    """DESIGN 7 v1.1089: a value ``clock`` returned, taken when it is an ``int`` or ``float`` that is not a ``bool``,
+    NaN and the infinities among them, which v1.937 floors as a latency; else a ``ValueError`` naming ``clock`` and
+    the value's type, raised where the executor read it."""
+    if isinstance(value, (int, float)) and not isinstance(value, bool):
+        return value
+    raise ValueError(f"clock must return an int or float that is not a bool, got {type(value).__name__}")
+
+
 def _check_executor(router, provider, monitor, clock, now, id_factory) -> None:
     """DESIGN 7 v1.1085: refuse, in argument order, each of ``Executor``'s first six arguments that the executor
     could not use, so an executor given one of these values fails when it is built, not after a paid provider call. ``router``
@@ -214,7 +223,9 @@ class Executor:
     value ``now`` returns must be an ISO 8601 timestamp ``str`` that 4.6 reads as a budget's ``at``, and each value
     ``id_factory`` returns a non-empty ``str``; the executor checks each where it reads it and raises a
     ``ValueError`` naming the callable and the value, so a log never holds a ``ts`` or ``call_id`` 8.1 does not
-    give (DESIGN 7 v1.1088). ``ledger``, None
+    give (DESIGN 7 v1.1088). From v1.1089 each value ``clock`` returns must be an ``int`` or ``float`` that is not a
+    ``bool``; the executor checks each where it reads it and raises a ``ValueError`` naming ``clock`` and the
+    value's type, so a clock that never returns a number makes no provider call (DESIGN 7 v1.1089). ``ledger``, None
     or a :class:`BudgetLedger`, holds each provider call's estimate before it and settles its
     measured cost after (DESIGN 7 v1.595); a ``downgrade`` budget moves a call to the next route
     entry that clears the bar, and a ``day`` or ``month`` budget reads its window from ``now``
@@ -443,7 +454,7 @@ class Executor:
                 raise ValueError("a session_id cannot run with signals or procedures in this version")
         _check_messages(messages)  # DESIGN 7 v1.1076: right before v1.1074's tags check
         tags, seconds = _call_tags(tags), _deadline_seconds(deadline_s)  # DESIGN 7 v1.1074, then v1.876's deadline
-        deadline = None if seconds is None else (self.clock(), seconds)  # the call's one start read
+        deadline = None if seconds is None else (_clock_read(self.clock()), seconds)  # the call's one start read
         estimated = prompt_tokens is None
         size = estimate_prompt_tokens(messages) if estimated else prompt_tokens
         decision = self.router.select(task_name, flavor=flavor,
@@ -487,7 +498,7 @@ class Executor:
         if last is None:
             return {}
         route, at, touched = last
-        gap = self.clock() - at
+        gap = _clock_read(self.clock()) - at
         registry = self.router.registry
         life = registry.get(route).cache_ttl_s if route in registry else None
         warm = touched and life is not None and 0 <= gap < life
@@ -502,7 +513,7 @@ class Executor:
         """
         touched = any(count is not None and count > 0
                       for count in (attempt.cached_input_tokens, attempt.cache_write_tokens))
-        at = self.clock()
+        at = _clock_read(self.clock())
         with self._session_lock:
             # DESIGN 7 v1.704: a stored entry is the newest; a new one past the bound drops the oldest stored
             if session_id in self._sessions:
@@ -551,7 +562,7 @@ class Executor:
         _check_reserves(harness_reserves)  # DESIGN 7 v1.818: before select_pair
         _check_messages(messages)  # DESIGN 7 v1.1076: right before v1.1074's tags check
         tags, seconds = _call_tags(tags), _deadline_seconds(deadline_s)  # DESIGN 7 v1.1074, then v1.899's deadline
-        start = None if seconds is None else self.clock()  # the call's one start read, before select_pair
+        start = None if seconds is None else _clock_read(self.clock())  # the call's one start read, before select_pair
         decision = self.router.select_pair(task_name, roots, leaves, flavor,
                                            generator_model=generator_model,
                                            exclude_models=exclude_models, policy=policy,
@@ -594,7 +605,7 @@ class Executor:
         for position, entry in enumerate(order):
             if deadline is not None:  # DESIGN 7 v1.899: before the move check and any start; one read each
                 if cut is None:
-                    elapsed = self.clock() - deadline[0]
+                    elapsed = _clock_read(self.clock()) - deadline[0]
                     if elapsed >= deadline[1]:
                         cut = []
                 if cut is not None:  # no read once cut; the move and the refusal are left as they are
@@ -628,7 +639,7 @@ class Executor:
             cost = None if self._strict else 0.0  # 7 v1.597: a raised run's cost is not known
             refusals = ()  # DESIGN 7 v1.818: the refusals this pair's reserve handle raised
             try:
-                start = self.clock()
+                start = _clock_read(self.clock())
                 extra, left = {}, None  # DESIGN 7 v1.900: no signature read without a deadline
                 if deadline is not None and _harness_takes_time_left(harness, 4 if reserves else 3):
                     left = deadline[1] - (start - deadline[0])  # at the latency's start read, as v1.884's
@@ -654,7 +665,7 @@ class Executor:
                         if not any(exc is refusal for refusal in refusals):
                             raise
                         run, error = None, f"{type(exc).__name__}: {exc}"
-                    latency_ms = _latency_ms(self.clock() - start)  # DESIGN 7 v1.937
+                    latency_ms = _latency_ms(_clock_read(self.clock()) - start)  # DESIGN 7 v1.937
                 counts, text = (0, 0, 0, 0), None
                 if error is not None:
                     attempt = Attempt(entry, "error", error, latency_ms, 0, 0, 0.0)
@@ -862,7 +873,7 @@ class Executor:
         if depth is not None:
             call_tags["depth"] = str(depth + 1)
         seconds = _deadline_seconds(deadline_s)  # DESIGN 7 v1.893: after the checks before it, before any read
-        deadline = None if seconds is None else (self.clock(), seconds)  # the hand-off's one start read
+        deadline = None if seconds is None else (_clock_read(self.clock()), seconds)  # the hand-off's one start read
         if harness is not None:  # DESIGN 7 v1.685: no policy, as .call_delegated takes none; from v1.901 its
             # pairs run under the hand-off's deadline as .call_pair runs its own (7 v1.901)
             return self._run_pair(decision.task, route, sides, messages, harness, call_tags, validate,
@@ -1004,7 +1015,7 @@ class Executor:
             raise ValueError(f"validate must be None, a callable or a mapping of step to callable, "
                              f"got {type(validate).__name__}")
         seconds = _deadline_seconds(deadline_s)  # DESIGN 7 v1.896: after the checks before it, before any read
-        deadline = None if seconds is None else (self.clock(), seconds)  # the run's one start read
+        deadline = None if seconds is None else (_clock_read(self.clock()), seconds)  # the run's one start read
         run_id = _call_id(self.id_factory())
         call_tags.update({"workflow": decision.workflow, "workflow_run": run_id})
         results: List[CallResult] = []
@@ -1202,7 +1213,7 @@ class Executor:
             if self.shadow_runner is None:
                 # DESIGN 7 v1.904: with a deadline one read; none left sheds the shadow before its health read,
                 # reservation, hold and provider call, writing nothing; a nan elapsed lets it run, as the loop's does
-                if deadline is None or not self.clock() - deadline[0] >= deadline[1]:
+                if deadline is None or not _clock_read(self.clock()) - deadline[0] >= deadline[1]:
                     self._shadow(shadow, task_name, task, decision, messages, call_tags, validate,
                                  size, call_id, shadow_id, policy_label, deadline)
             else:  # DESIGN 7 v1.617: off the caller's path, on its own copy of the messages
@@ -1314,7 +1325,7 @@ class Executor:
                 continue
             if deadline is not None:  # DESIGN 7 v1.876: after the skip check, before any start; one read each
                 if cut is None:
-                    elapsed = self.clock() - deadline[0]
+                    elapsed = _clock_read(self.clock()) - deadline[0]
                     if elapsed >= deadline[1]:
                         cut = []
                 if cut is not None:  # no read once cut; the move and the refusal are left as they are
@@ -1400,7 +1411,7 @@ class Executor:
                     if model in self._health and self._health[model][1] is not None}
             if not ends:
                 return {}
-            now = self.clock()
+            now = _clock_read(self.clock())
             opened: Dict[str, Optional[float]] = {}
             for model, until in ends.items():
                 if now < until:
@@ -1599,14 +1610,14 @@ class Executor:
             if state["bug"] is not None:
                 raise state["bug"]
             try:
-                now = self.clock()
+                now = _clock_read(self.clock())
             except Exception as bug:  # a bug, as in call: it leaves .call once the run has ended
                 state["bug"] = bug
                 raise
             return deadline[1] - (now - deadline[0])
 
         value = copy.deepcopy(messages)  # an error of the copy is the caller's: it propagates
-        start = self.clock()
+        start = _clock_read(self.clock())
         run, error = None, None
         try:
             if deadline is None:  # DESIGN 7 v1.908: no time_left, so the handle's reads give None
@@ -1617,7 +1628,7 @@ class Executor:
             error = f"{type(exc).__name__}: {exc}"
         if state["bug"] is not None:
             raise state["bug"]
-        latency_ms = _latency_ms(self.clock() - start)  # DESIGN 7 v1.937
+        latency_ms = _latency_ms(_clock_read(self.clock()) - start)  # DESIGN 7 v1.937
         text = None
         if run is None:
             attempt = Attempt(proc.id, "error", error, latency_ms, 0, 0, 0.0)
@@ -1698,7 +1709,7 @@ class Executor:
         ``ValueError`` naming the model and the key, after the health count and before ``Model.cost``, and a
         latency that is not a finite number above 0 is written as 0.0 (DESIGN 7 v1.937)."""
         options = registry.get(model_id).provider_options if model_id in registry else {}
-        start = self.clock()
+        start = _clock_read(self.clock())
         extra = {}
         takes = deadline is not None and _takes_time_left(self.provider)  # DESIGN 7 v1.884: no read without one
         if takes or (deadline is not None and any_provider):  # DESIGN 7 v1.905: at the same start read
@@ -1715,7 +1726,7 @@ class Executor:
             else:
                 completion = self.provider.complete(model_id, messages, task.timeout_s, **extra)
         except ProviderError as exc:
-            end = self.clock()
+            end = _clock_read(self.clock())
             latency_ms = _latency_ms(end - start)  # DESIGN 7 v1.937
             if self.rate_limiter is not None:  # DESIGN 7 v1.812: before the settle and any record
                 self._close(model_id, exc)
@@ -1723,7 +1734,7 @@ class Executor:
                 self._health_error(model_id, end)
             return Attempt(model_id, "error", f"{type(exc).__name__}: {exc}",
                            latency_ms, 0, 0, 0.0), None, exc
-        latency_ms = _latency_ms(self.clock() - start)  # DESIGN 7 v1.937
+        latency_ms = _latency_ms(_clock_read(self.clock()) - start)  # DESIGN 7 v1.937
         if self.open_after_errors is not None:  # DESIGN 7 v1.836: the provider answered
             self._health_answer(model_id)
         _check_counts(model_id, completion)  # DESIGN 7 v1.937: after the health count, before Model.cost
