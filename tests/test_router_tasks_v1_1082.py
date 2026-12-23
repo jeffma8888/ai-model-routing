@@ -196,25 +196,28 @@ def test_the_checks_item_names_every_refusal_in_the_codes_words():
     assert "before any attribute is set, in argument order" in checks
 
 
-def test_the_changelog_holds_v1_1082_and_its_clause_ends_the_status_line():
+def test_the_changelog_holds_v1_1082_and_its_clause_has_left_the_status_line():
     # named test_the_changelog_ends_with_v1_1082_and_the_status_line_leads_with_it until v1.1083 (row ROUTER1a),
-    # whose line follows it and whose clause leads, and
+    # whose line follows it and whose clause leads,
     # test_the_changelog_holds_v1_1082_and_its_clause_comes_second_in_the_status_line until v1.1086 (row EXEC1a),
-    # whose clause made v1.1082's the line's last
+    # whose clause made v1.1082's the line's last, and
+    # test_the_changelog_holds_v1_1082_and_its_clause_ends_the_status_line until v1.1087 (row EXEC1b),
+    # whose clause pushed v1.1082's off
     """Named by DESIGN 10 v1.946's test-names rule, not for the clause's place now: `leads_with_it` while the
     clause leads, `comes_second` at every place after the first and before the last, `ends_the_status_line` at
     the last and `has_left_the_status_line` once it is pushed off, since the name changes only where the
     assertions change form, and at every place between they pin the clause between the one before it and the
     one after it the same way (row SAME4f, review iter-1046 nit 1)."""
     line = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")
-    assert line[-5].startswith("- v1.1082 (2026-12-22): spec, code and tests (5.2, row ROUTER1, SCOUT iter 1060 probe). ")
-    assert line[-6].startswith("- v1.1081 (2026-12-22): ")
-    assert line[-4].startswith("- v1.1083 (2026-12-22): ")  # from v1.1083 (row ROUTER1a)
-    assert line[-3].startswith("- v1.1084 (2026-12-22): ")  # from v1.1084 (row ROUTER1b)
-    assert line[-2].startswith("- v1.1085 (2026-12-22): ")  # from v1.1085 (row EXEC1)
-    assert line[-1].startswith("- v1.1086 (2026-12-22): ")  # from v1.1086 (row EXEC1a)
+    assert line[-6].startswith("- v1.1082 (2026-12-22): spec, code and tests (5.2, row ROUTER1, SCOUT iter 1060 probe). ")
+    assert line[-7].startswith("- v1.1081 (2026-12-22): ")
+    assert line[-5].startswith("- v1.1083 (2026-12-22): ")  # from v1.1083 (row ROUTER1a)
+    assert line[-4].startswith("- v1.1084 (2026-12-22): ")  # from v1.1084 (row ROUTER1b)
+    assert line[-3].startswith("- v1.1085 (2026-12-22): ")  # from v1.1085 (row EXEC1)
+    assert line[-2].startswith("- v1.1086 (2026-12-22): ")  # from v1.1086 (row EXEC1a)
+    assert line[-1].startswith("- v1.1087 (2026-12-23): ")  # from v1.1087 (row EXEC1b)
     assert sum(x.startswith("- v1.1082 ") for x in line) == 1
-    assert _no_dash(line[-5]) and len(line[-5].encode("utf-8")) <= 600
+    assert _no_dash(line[-6]) and len(line[-6].encode("utf-8")) <= 600
     status = DESIGN.read_text(encoding="utf-8").split("\n")[2]
     # restated at v1.1083 (row ROUTER1a, review iter-1061 should-fix 1), where it said "so a task is never routed on
     # another task's trials"
@@ -222,9 +225,9 @@ def test_the_changelog_holds_v1_1082_and_its_clause_ends_the_status_line():
               "task's `name`, so no router is built on a mapping that, as given, routes a task on another task's "
               "trials, and a `registry`, `tasks`, `stats` or `priors` of the wrong type, each with a `ValueError` "
               "(row ROUTER1)")
-    assert status.startswith("Status: v1.1086, 2026-12-22 (v1.1086, ")  # the newest version leads (each version moves this pin)
-    assert status.count("(row ROUTER1a); " + clause + END) == 1  # from v1.1086 (row EXEC1a), the line's last
-    assert status.endswith(" (row ROUTER1)" + END)  # from v1.1086 (row EXEC1a)
+    assert status.startswith("Status: v1.1087, 2026-12-23 (v1.1087, ")  # the newest version leads (each version moves this pin)
+    assert clause not in status and "; v1.1082, " not in status and "(row ROUTER1)" not in status  # from v1.1087 (row EXEC1b)
+    assert status.endswith(" (row ROUTER1a)" + END)  # from v1.1087 (row EXEC1b)
     assert "; v1.1077, " not in status and "(row TAG2)" not in status  # v1.1082's clause pushed v1.1077's off
     assert "; v1.1078, " not in status and "(row TAG1c)" not in status  # from v1.1083 (row ROUTER1a)
     assert "; v1.1081, " not in status and "(row MSG1c)" not in status  # from v1.1086 (row EXEC1a)

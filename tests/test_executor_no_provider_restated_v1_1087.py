@@ -1,0 +1,209 @@
+"""DESIGN 7 v1.1086, restated at v1.1087 (row EXEC1b, review iter-1065 should-fix 1 and 2, nits 1 to 6): a `.call`
+and a `.call_workflow` that a procedure making no model call answers needed no provider to v1.1085 and are refused
+too on an executor whose ``provider`` is None, with an executor whose provider double's ``complete`` raises as the
+way out; such an executor answers no call that reaches a model; and `.call`'s provider check comes before each
+argument check it makes ahead of v1.1076's ``messages`` check, not only before that one."""
+import inspect
+import re
+from pathlib import Path
+
+import pytest
+
+from model_routing import (Executor, FakeProvider, Model, Monitor, Procedure, ProcedureResult, Registry, Router,
+                           Stats, Task, Workflow)
+from model_routing.executor import _check_provided
+from test_executor_no_provider_v1_1086 import MESSAGES, _Counted, _no_dash, _refusal
+
+ROOT = Path(__file__).resolve().parents[1]
+DESIGN = ROOT / "DESIGN.md"
+CHANGELOG = ROOT / "CHANGELOG.md"
+END = "; earlier versions are in CHANGELOG.md)"
+V1_691 = "- v1.691 the depth in a hand-off's tags (row DEL3, 13.1 and 13.6 v1.691): "
+RUNS = []
+
+
+def _shape(value, call):
+    RUNS.append(value)
+    return ProcedureResult("shaped in code", tool_calls=2)
+
+
+CODE = Procedure("shape", "v2", _shape, max_model_calls=0, max_tool_calls=2)   # proc:shape@v2, names no model
+STEP_MESSAGES = {"extract": [{"role": "user", "content": "pull"}], "check": [{"role": "user", "content": "check"}]}
+
+
+class _Raising:
+    """A provider double whose ``complete`` raises: the way out v1.1086's The rule names."""
+
+    def __init__(self):
+        self.calls = 0
+
+    def complete(self, model, messages, **kwargs):
+        self.calls += 1
+        raise RuntimeError("no model call is made on this executor")
+
+
+def _call_router():
+    """A task whose route is the procedure alone: a model is registered, but only the procedure has trials."""
+    stats = Stats()
+    stats.add("t", CODE.id, 95, 100, cost_usd=0.01)
+    return Router(Registry([Model("fiction/best", "fam-c", 10.0, 30.0, 100_000)]),
+                  {"t": Task("t", bar=0.8, min_samples=10)}, stats)
+
+
+def _workflow():
+    """A two-step workflow whose admitted pick routes each step to the procedure alone."""
+    stats = Stats()
+    stats.add_workflow_runs("review", (("extract", CODE.id), ("check", CODE.id)), 40, 40, 0.4)
+    for step in ("extract", "check"):
+        stats.add(step, CODE.id, 40, 40, cost_usd=0.01)
+    tasks = {"extract": Task("extract", bar=0.8, min_samples=30), "check": Task("check", bar=0.8, min_samples=30)}
+    router = Router(Registry([Model("f/a", "a", 0.1, 0.3, 100_000)]), tasks, stats)
+    decision = router.select_workflow(Workflow("review", ["extract", "check"], 0.5), procedures=[CODE])
+    return router, decision
+
+
+def test_the_routes_are_the_procedure_alone():
+    decision = _call_router().select("t", procedures=[CODE])
+    assert (decision.primary, decision.fallbacks) == (CODE.id, ())
+    _, picked = _workflow()
+    assert picked.chosen.admitted is True and picked.chosen.routes == (("extract", CODE.id), ("check", CODE.id))
+
+
+# --- should-fix 1: the two calls that needed no provider, refused, and the way out ----------------------
+
+def test_a_call_a_procedure_answers_is_refused_on_no_provider_with_no_fn_run():
+    RUNS.clear()
+    counted = _Counted(_call_router())
+    with pytest.raises(ValueError, match=_refusal("call")):
+        counted.ex.call("t", MESSAGES, procedures=[CODE])
+    assert RUNS == [] and counted.untouched()
+
+
+def test_a_workflow_of_procedure_steps_is_refused_on_no_provider_with_no_fn_run():
+    RUNS.clear()
+    router, decision = _workflow()
+    counted = _Counted(router)
+    with pytest.raises(ValueError, match=_refusal("call_workflow")):
+        counted.ex.call_workflow(decision, STEP_MESSAGES, procedures=[CODE])
+    assert RUNS == [] and counted.untouched()
+
+
+def test_each_runs_on_a_provider_double_whose_complete_raises_with_no_provider_call():
+    RUNS.clear()
+    provider, monitor = _Raising(), Monitor()
+    ex = Executor(_call_router(), provider, monitor=monitor, clock=lambda: 0.0, now=lambda: "2026-12-23T00:00:00Z")
+    result = ex.call("t", MESSAGES, procedures=[CODE])
+    assert (result.model, result.text) == (CODE.id, "shaped in code") and len(monitor.records) == 1
+    router, decision = _workflow()
+    ex = Executor(router, provider, monitor=monitor, clock=lambda: 0.0, now=lambda: "2026-12-23T00:00:00Z")
+    run = ex.call_workflow(decision, STEP_MESSAGES, procedures=[CODE])
+    assert [(r.model, r.text) for r in run.results] == [(CODE.id, "shaped in code")] * 2
+    assert provider.calls == 0 and len(RUNS) == 3 and len(monitor.records) == 3
+
+
+# --- should-fix 2: the provider is named before each argument check ahead of messages ------------------
+
+@pytest.mark.parametrize("kwargs, own", [
+    ({"pin_route": 5}, "pin_route must be None or a non-empty string, got 5"),
+    ({"pinned_by": ""}, "pinned_by must be None or a non-empty string, got ''"),
+    ({"pin_route": "fiction/best"}, "a pinned call needs a pinned_by tag"),
+    ({"pinned_by": "x"}, "pinned_by needs a pin_route"),
+    ({"prompt_tokens": -1}, "prompt_tokens must be an integer >= 0, got -1"),
+    ({"signals": 5}, "signals must be None or a mapping, got int"),
+    ({"session_id": ""}, "session_id must be None or a non-empty string, got ''"),
+], ids=["pin_route", "pinned_by", "pin-without-pinned_by", "pinned_by-without-pin", "prompt_tokens", "signals",
+        "session_id"])
+def test_call_names_the_provider_before_each_argument_check_ahead_of_messages(kwargs, own):
+    provided = Executor(_call_router(), FakeProvider({}), monitor=Monitor(), clock=lambda: 0.0)
+    with pytest.raises(ValueError, match="^" + re.escape(own) + "$"):  # each is a bad argument with a provider
+        provided.call("t", MESSAGES, **kwargs)
+    counted = _Counted(_call_router())
+    with pytest.raises(ValueError, match=_refusal("call")):
+        counted.ex.call("t", MESSAGES, **kwargs)
+    assert counted.untouched()
+
+
+# --- nits 1 and 4: the annotation and the docstring -----------------------------------------------------
+
+def test_the_provider_parameter_is_annotated_optional():
+    assert inspect.signature(Executor).parameters["provider"].annotation == "Optional[Provider]"
+
+
+def test_check_provideds_docstring_names_the_leads_list():
+    doc = " ".join(_check_provided.__doc__.split())
+    assert "draws" not in doc
+    assert ("makes no ``select``, clock read, ``now()``, ID, ledger hold, rate limiter reservation or record for a "
+            "call no provider can make (v1.1086's lead's list, from v1.1087)") in doc
+
+
+# --- DESIGN, CHANGELOG and the Status line ------------------------------------------------------------
+
+def _block():
+    lines = DESIGN.read_text(encoding="utf-8").split("\n")
+    [start] = [k for k, x in enumerate(lines) if x.startswith("- v1.1086 ")]
+    assert lines[start + 5].startswith(V1_691)
+    return lines[start:start + 5]
+
+
+def test_the_lead_is_restated_in_place():
+    lead = _block()[0]
+    assert ("the three entry points whose route can make provider calls (restated at v1.1087, row EXEC1b, review "
+            "iter-1065 should-fix 1, where it said \"whose route makes provider calls\", which a route a procedure "
+            "answers with no model call does not), raise a `ValueError`") in lead
+    assert ("The row asked for `.call`, `.call_pair` and `.call_delegated`: `.call_workflow` is in the list, since "
+            "each of its steps runs `_execute` as a `.call` does, and `.call_pair` is not, since `_run_pair` never "
+            "reads the provider (from v1.1087, row EXEC1b, review iter-1065 nit 5). To v1.1085 ") in lead
+    assert "At v1.1085 (restated at v1.1087, row EXEC1b, review iter-1065 nit 6, " in lead
+    assert re.search(r"\bOn [0-9a-f]{8}: ", DESIGN.read_text(encoding="utf-8")) is None  # no probe dated by hash
+
+
+def test_the_rule_is_restated_in_place():
+    rule = _block()[2]
+    assert ("since such an executor answers no call that reaches a model (restated at v1.1087, row EXEC1b, review "
+            "iter-1065 should-fix 1, where it said \"answers no call\"), so what a guard did") in rule
+    assert ("A `.call` that a procedure (v1.578) whose `fn` makes no model call answers before any model of its "
+            "route is tried, as one whose routed entries are all such procedures is, and a `.call_workflow` each of "
+            "whose steps is so answered (v1.734), need no provider either, and to v1.1085 each ran on an executor "
+            "whose `provider` was None; but `select` picks a route only after the point the check comes before, so "
+            "each is refused too, and an executor built for one takes any object with a callable `complete`, such "
+            "as a double whose `complete` raises, which such a call never calls (restated at v1.1087, row EXEC1b, "
+            "review iter-1065 should-fix 1, where it said \"A `.call` whose routed entries are all procedures "
+            "(v1.578) whose `fn` makes no model call needs no provider either, but `select` picks the route only "
+            "after the point the check comes before, so such a call is refused too, and an executor built for it "
+            "takes any object with a callable `complete`\").") in rule
+    assert rule.count("such an executor answers no call") == 1
+
+
+def test_changed_and_tests_name_v1_1087():
+    changed, tests = _block()[3], _block()[4]
+    assert ("From v1.1087 (row EXEC1b, review iter-1065 nits 1, 2 and 4) `Executor`'s `provider` parameter is "
+            "annotated `Optional[Provider]`, as v1.1085 takes None;") in changed
+    assert changed.endswith(" No function, message or output changes.")
+    assert ("the provider named before a bad `messages`, `tags` or `deadline_s` and an unknown task (restated at "
+            "v1.1087, row EXEC1b, review iter-1065 nit 3, where it said \"before a bad `messages`\");") in tests
+    assert "the $0.0081 bound by `billing_bound`, a strict ledger with a provider still refusing as at v1.1085" in tests
+    assert "tests/test_executor_no_provider_restated_v1_1087.py: " in tests
+    assert ("`.call` given `pinned_by=\"\"`, `prompt_tokens=-1`, `signals=5`, `session_id=\"\"` or a `pin_route` with "
+            "no `pinned_by`, the argument checks it makes before v1.1076's `messages` check, each refused naming "
+            "the provider;") in tests
+    assert all(_no_dash(x) and len(x.encode("utf-8")) <= 6000 for x in _block())
+
+
+def test_the_changelog_ends_with_v1_1087_and_the_status_line_leads_with_it():
+    line = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")
+    assert line[-1].startswith("- v1.1087 (2026-12-23): docs and tests (7, row EXEC1b, review iter-1065 should-fix "
+                               "1 and 2, nits 1 to 6). ")
+    assert line[-1].endswith(" No function, message or output changes.")
+    assert line[-2].startswith("- v1.1086 (2026-12-22): ")
+    assert sum(x.startswith("- v1.1087 ") for x in line) == 1
+    assert _no_dash(line[-1]) and len(line[-1].encode("utf-8")) <= 600
+    status = DESIGN.read_text(encoding="utf-8").split("\n")[2]
+    clause = ("v1.1087, docs and tests: DESIGN 7 v1.1086 names a `.call` and a `.call_workflow` that a procedure "
+              "making no model call answers as calls that needed no provider and are refused too, says such an "
+              "executor answers no call that reaches a model, and its tests pin both, the way out and `.call`'s "
+              "check before every argument check (row EXEC1b)")
+    assert status.startswith("Status: v1.1087, 2026-12-23 (" + clause + "; v1.1086, spec, code and tests: on an "
+                             "executor whose `provider` is None, ")
+    assert status.endswith(" (row ROUTER1a)" + END)
+    assert "; v1.1082, " not in status and "(row ROUTER1)" not in status  # v1.1087's clause pushed v1.1082's off
+    assert status.count("; v1.") == 4 and _no_dash(status) and len(status.encode("utf-8")) <= 6000

@@ -172,9 +172,10 @@ def _check_executor(router, provider, monitor, clock, now, id_factory) -> None:
 
 
 def _check_provided(provider, method: str) -> None:
-    """DESIGN 7 v1.1086: a call whose route makes provider calls needs a provider, refused as its first step, so an
-    executor built with None for ``.record_mode`` holds, reserves, reads, draws and writes nothing for a call no
-    provider can make. ``provider`` is the executor's attribute when the call starts."""
+    """DESIGN 7 v1.1086: a call whose route can make provider calls needs a provider, refused as its first step, so
+    an executor built with None for ``.record_mode`` makes no ``select``, clock read, ``now()``, ID, ledger hold,
+    rate limiter reservation or record for a call no provider can make (v1.1086's lead's list, from v1.1087).
+    ``provider`` is the executor's attribute when the call starts."""
     if provider is None:
         raise ValueError(f"{method} needs a provider: this executor has provider None, so only record_mode, "
                          f"call_pair and call_delegated with a harness can run on it")
@@ -249,7 +250,7 @@ class Executor:
     run are the caller's to guard (DESIGN 7 v1.616, review iter-467 nit 1).
     """
 
-    def __init__(self, router: Router, provider: Provider, monitor=None,
+    def __init__(self, router: Router, provider: Optional[Provider], monitor=None,
                  clock: Callable[[], float] = time.monotonic,
                  now: Optional[Callable[[], str]] = None,
                  id_factory: Optional[Callable[[], str]] = None,
