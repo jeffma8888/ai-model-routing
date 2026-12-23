@@ -213,7 +213,11 @@ def test_call_keeps_the_callers_task_key_and_its_order_of_steps(registry, task_f
     # caller's key is the name: this keyed the task "alias" to v1.1081
     with pytest.raises(ValueError, match=r"^tasks key 'alias' is not its task's name 'judge'$"):
         Router(registry, {"alias": task_factory()}, measured_stats)
-    router = Router(registry, {"judge": task_factory()}, measured_stats)
+    tasks = {"judge": task_factory()}
+    router = Router(registry, tasks, measured_stats)
+    # from v1.1083 (row ROUTER1a, review iter-1061 should-fix 2) the alias is added after the build, which 5.2
+    # v1.1082 reads unchecked, so the caller's key and its task's name still differ
+    tasks["alias"] = tasks["judge"]
     log = []
     real_select = router.select
 
@@ -227,6 +231,6 @@ def test_call_keeps_the_callers_task_key_and_its_order_of_steps(registry, task_f
         raise ProviderError("outage")
     provider = FakeProvider({m.id: respond for m in registry.models})
     executor = Executor(router, provider, id_factory=lambda: log.append("id") or "fixed-call")
-    with pytest.raises(AllModelsFailed, match="'judge'"):
-        executor.call("judge", BRIEF)
+    with pytest.raises(AllModelsFailed, match="'alias'"):
+        executor.call("alias", BRIEF)
     assert log[:3] == ["select", "id", "provider"] and log.count("id") == 1

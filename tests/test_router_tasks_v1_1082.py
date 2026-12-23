@@ -3,6 +3,7 @@ whose key is not its task's ``name`` or whose value is no ``Task``, and a ``regi
 ``priors`` of the wrong type, each with a ``ValueError``; a subclass of each passes, and a later change to the
 caller's mapping is read unchecked."""
 import dataclasses
+import re
 from pathlib import Path
 from types import MappingProxyType
 
@@ -77,7 +78,7 @@ def test_each_probe_case_is_refused_when_the_router_is_built_with_its_words(labe
 @pytest.mark.parametrize("label, args, words", REFUSED, ids=[r[0] for r in REFUSED])
 def test_a_refused_router_sets_no_attribute(label, args, words):
     router = Router.__new__(Router)
-    with pytest.raises(ValueError, match="^" + words.replace("[", r"\[").replace("]", r"\]") + "$"):
+    with pytest.raises(ValueError, match="^" + re.escape(words) + "$"):  # re.escape from v1.1083 (row ROUTER1a)
         router.__init__(*args())
     assert vars(router) == {}
 
@@ -195,17 +196,30 @@ def test_the_checks_item_names_every_refusal_in_the_codes_words():
     assert "before any attribute is set, in argument order" in checks
 
 
-def test_the_changelog_ends_with_v1_1082_and_the_status_line_leads_with_it():
+def test_the_changelog_holds_v1_1082_and_its_clause_comes_second_in_the_status_line():
+    # named test_the_changelog_ends_with_v1_1082_and_the_status_line_leads_with_it until v1.1083 (row ROUTER1a),
+    # whose line follows it and whose clause leads
+    """Named by DESIGN 10 v1.946's test-names rule, not for the clause's place now: `leads_with_it` while the
+    clause leads, `comes_second` at every place after the first and before the last, `ends_the_status_line` at
+    the last and `has_left_the_status_line` once it is pushed off, since the name changes only where the
+    assertions change form, and at every place between they pin the clause between the one before it and the
+    one after it the same way (row SAME4f, review iter-1046 nit 1)."""
     line = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")
-    assert line[-1].startswith("- v1.1082 (2026-12-22): spec, code and tests (5.2, row ROUTER1, SCOUT iter 1060 probe). ")
-    assert line[-2].startswith("- v1.1081 (2026-12-22): ")
+    assert line[-2].startswith("- v1.1082 (2026-12-22): spec, code and tests (5.2, row ROUTER1, SCOUT iter 1060 probe). ")
+    assert line[-3].startswith("- v1.1081 (2026-12-22): ")
+    assert line[-1].startswith("- v1.1083 (2026-12-22): ")  # from v1.1083 (row ROUTER1a)
     assert sum(x.startswith("- v1.1082 ") for x in line) == 1
-    assert _no_dash(line[-1]) and len(line[-1].encode("utf-8")) <= 600
+    assert _no_dash(line[-2]) and len(line[-2].encode("utf-8")) <= 600
     status = DESIGN.read_text(encoding="utf-8").split("\n")[2]
+    # restated at v1.1083 (row ROUTER1a, review iter-1061 should-fix 1), where it said "so a task is never routed on
+    # another task's trials"
     clause = ("v1.1082, spec, code and tests: `Router` refuses, when it is built, a `tasks` entry whose key is not its "
-              "task's `name`, so a task is never routed on another task's trials, and a `registry`, `tasks`, `stats` "
-              "or `priors` of the wrong type, each with a `ValueError` (row ROUTER1)")
-    assert status.startswith("Status: v1.1082, 2026-12-22 (" + clause + "; v1.1081, docs and tests: ")
-    assert status.endswith(" (row TAG1c)" + END)
+              "task's `name`, so no router is built on a mapping that, as given, routes a task on another task's "
+              "trials, and a `registry`, `tasks`, `stats` or `priors` of the wrong type, each with a `ValueError` "
+              "(row ROUTER1)")
+    assert status.startswith("Status: v1.1083, 2026-12-22 (v1.1083, ")  # the newest version leads (each version moves this pin)
+    assert status.count("(row ROUTER1a); " + clause + "; v1.1081, docs and tests: ") == 1  # from v1.1083 (row ROUTER1a)
+    assert status.endswith(" (row MSG1a)" + END)  # from v1.1083 (row ROUTER1a)
     assert "; v1.1077, " not in status and "(row TAG2)" not in status  # v1.1082's clause pushed v1.1077's off
+    assert "; v1.1078, " not in status and "(row TAG1c)" not in status  # from v1.1083 (row ROUTER1a)
     assert status.count("; v1.") == 4 and _no_dash(status) and len(status.encode("utf-8")) <= 6000

@@ -1,0 +1,257 @@
+"""DESIGN 5.2 v1.1082 restated at v1.1083 (row ROUTER1a, review iter-1061 should-fix 1 to 4, nits 1 to 8): no
+router is built on a mapping that, as given, routes a task on another task's trials, while an entry added after the
+build is read unchecked; ``_PerCallRouter`` is built on a briefed copy of the stats; a caller who keyed a task under
+another name renames it; ``Monitor`` and ``delegation_follow`` take a key that is not its task's name."""
+import dataclasses
+import re
+import typing
+from collections import abc
+from pathlib import Path
+
+import pytest
+
+from model_routing import (AllModelsFailed, Completion, Executor, FakeProvider, Model, Monitor, ProviderError,
+                           Registry, Router, Stats, Task, delegation_follow)
+from model_routing.delegation import _PerCallRouter, _briefed_stats
+from model_routing.router import _check_router
+
+ROOT = Path(__file__).resolve().parents[1]
+DESIGN = ROOT / "DESIGN.md"
+CHANGELOG = ROOT / "CHANGELOG.md"
+END = "; earlier versions are in CHANGELOG.md)"
+NEW_WORDS = "so no router is built on a mapping that, as given, routes a task on another task's trials"
+OLD_WORDS = "so a task is never routed on another task's trials"
+BRIEF = [{"role": "user", "content": "x"}]
+
+
+def _no_dash(text):
+    return text.isascii() and "\u2013" not in text and "\u2014" not in text
+
+
+def _registry():
+    return Registry([Model(id="fiction/cheap", family="small", price_in=1.0, price_out=2.0, context_window=8000),
+                     Model(id="fiction/mid", family="medium", price_in=3.0, price_out=6.0, context_window=8000)])
+
+
+def _task(name="judge", **kw):
+    return Task(name=name, bar=0.7, min_samples=10, expected_input_tokens=1000, expected_output_tokens=200, **kw)
+
+
+def _stats():
+    """The v1.1082 probe's stats: `judge` clears on fiction/cheap, `other` only on fiction/mid."""
+    stats = Stats()
+    stats.add("judge", "fiction/cheap", 90, 100)
+    stats.add("other", "fiction/cheap", 1, 100)
+    stats.add("other", "fiction/mid", 99, 100)
+    return stats
+
+
+JUDGE = _task()
+
+
+def _lines():
+    return DESIGN.read_text(encoding="utf-8").split("\n")
+
+
+def _block():
+    lines = _lines()
+    start = next(i for i, x in enumerate(lines) if x.startswith("- v1.1082 "))
+    return lines[start:lines.index("### 5.3 Choosing")]
+
+
+# --- should-fix 1: what the check holds -------------------------------------------------------------------------------
+
+def test_the_lead_the_status_clause_and_the_docstring_say_what_the_check_holds():
+    block = _block()
+    status = _lines()[2]
+    assert NEW_WORDS + ", and checks each of its four arguments by its type." in block[0]
+    assert "`name`, " + NEW_WORDS + ", and a `registry`, `tasks`, `stats` or `priors` of the wrong type" in status
+    assert OLD_WORDS not in status
+    assert "no router is built on a mapping that, as given, routes a task on\n    another task's trials; an entry " \
+           "added after the build is not checked" in _check_router.__doc__
+    assert "no task is routed" not in _check_router.__doc__
+    # the old words stand only in the mark that quotes them
+    text = DESIGN.read_text(encoding="utf-8")
+    assert text.count(OLD_WORDS) == 1 and f'where it said "{OLD_WORDS}"' in block[0]
+
+
+def test_an_entry_added_after_the_build_is_routed_on_its_tasks_trials_and_named_in_the_error():
+    tasks = {"judge": JUDGE}
+    router = Router(_registry(), tasks, _stats())
+    tasks["other"] = JUDGE
+    decision = router.select("other")
+    assert (decision.primary, decision.task) == ("fiction/cheap", "judge")
+
+    def fail(messages):
+        raise ProviderError("outage")
+    monitor = Monitor()
+    executor = Executor(router, FakeProvider({"fiction/cheap": fail, "fiction/mid": fail}), monitor=monitor)
+    with pytest.raises(AllModelsFailed, match=r"^all 1 routed models failed for task 'other'$"):
+        executor.call("other", BRIEF)
+    assert [r["task"] for r in monitor.records] == ["judge"]
+    assert "one under a key that is not its task's `name` is routed on that task's trials, its decision's " \
+           "`task` the name" in _block()[3]
+
+
+def test_a_mapping_whose_items_list_less_passes_and_the_rest_is_read_unchecked():
+    class Lazy(abc.Mapping):
+        def __getitem__(self, key):
+            if key == "other":
+                return JUDGE
+            raise KeyError(key)
+
+        def __iter__(self):
+            return iter(())
+
+        def __len__(self):
+            return 0
+    router = Router(_registry(), Lazy(), _stats())
+    decision = router.select("other")
+    assert (decision.primary, decision.task) == ("fiction/cheap", "judge")
+    assert "since the check reads `tasks.items()` once, a mapping whose `items()` lists less than its `[]` and " \
+           "`in` answer passes, the rest read unchecked the same way (from v1.1083, row ROUTER1a, review iter-1061 " \
+           "should-fix 1 and nit 3)" in _block()[3]
+
+
+# --- should-fix 2 and 4: the key and the name, and a way forward ------------------------------------------------------
+
+def test_changed_says_the_v1_11_sentence_still_tells_the_key_from_the_name_and_what_a_caller_does():
+    changed = _block()[5]
+    assert "still holds, and still tells the key from the name on an entry added after the router is built (A " \
+           "later change)" in changed
+    assert "the key now being its task's `name`" not in changed
+    assert "adds `alias` to the mapping after the build and calls under it, the error naming `alias`" in changed
+    assert "renames it, `dataclasses.replace(task, name=key)`, whose trials 5.2 then reads under that key, or " \
+           "calls it by its `name` (from v1.1083, row ROUTER1a, review iter-1061 should-fix 4)" in changed
+    source = (ROOT / "tests" / "test_executor_delegation.py").read_text(encoding="utf-8")
+    test = source[source.index("def test_call_keeps_the_callers_task_key_and_its_order_of_steps("):]
+    test = re.split(r"\n(?=\S)", test, maxsplit=1)[0]  # to the next top-level line, if any
+    assert test.index("Router(registry, {\"alias\": task_factory()}, measured_stats)") \
+        < test.index("router = Router(registry, tasks, measured_stats)") \
+        < test.index("tasks[\"alias\"] = tasks[\"judge\"]") < test.index("executor.call(\"alias\", BRIEF)")
+    assert "match=\"'alias'\"" in test and "match=\"'judge'\"" not in test
+
+
+def test_a_task_renamed_to_its_key_routes_on_that_keys_trials():
+    renamed = dataclasses.replace(JUDGE, name="other")
+    decision = Router(_registry(), {"other": renamed}, _stats()).select("other")
+    assert (decision.primary, decision.task) == ("fiction/mid", "other")
+
+
+# --- should-fix 3 and nit 1: the sub-routers and what a router reads --------------------------------------------------
+
+def test_the_per_call_sub_router_is_built_on_a_briefed_copy_of_the_stats():
+    stats = Stats()
+    stats.add("judge", "fiction/cheap", 90, 100, input_tokens=100_000, output_tokens=20_000, token_trials=100)
+    router = Router(_registry(), {"judge": JUDGE}, stats)
+    briefed = _briefed_stats(stats, "judge", 50)
+    assert isinstance(briefed, Stats) and briefed is not stats
+    assert briefed.mean_tokens("judge", "fiction/cheap") != stats.mean_tokens("judge", "fiction/cheap")
+    sub = _PerCallRouter(router, JUDGE, dataclasses.replace(JUDGE, expected_input_tokens=1050), briefed)
+    assert sub.stats is briefed and list(sub.tasks) == ["judge"]
+    assert _briefed_stats(stats, "judge", 0) is stats
+    rule = _block()[2]
+    assert "`_WorkCallsRouter` on the router's `stats` and `_PerCallRouter` on `_briefed_stats`' copy of them with " \
+           "the brief added, itself a `Stats`, or on the router's own with no brief or no token totals" in rule
+    assert "`stats.get`, `.mean_tokens` and `.latencies` among others; of `priors`, `.score` alone" in rule
+
+
+# --- nit 2: what a `priors` of another type routed --------------------------------------------------------------------
+
+def test_the_lead_says_priors_is_read_only_for_a_task_with_a_prior_category_and_no_trial():
+    assert "routed every task with trials and every task with no `prior_category`, since 5.2 reads `priors` only " \
+           "when no eligible candidate has a trial and the task has a `prior_category`" in _block()[0]
+
+
+# --- nit 4: the other entry points take such a key --------------------------------------------------------------------
+
+def test_monitor_and_delegation_follow_take_a_key_that_is_not_its_tasks_name():
+    floored = dataclasses.replace(JUDGE, min_delegation_follow=0.5)
+    assert Monitor(tasks={"other": floored}).tasks == {"other": floored}
+    records = [{"call_id": "c1", "task": "other", "parent": "p", "advised_mode": "delegate",
+                "actual_mode": "delegate", "work_input_tokens": 10}]
+    (row,) = delegation_follow(records, tasks={"other": floored})
+    assert (row["task"], row["min_delegation_follow"], row["below_follow"]) == ("other", 0.5, False)
+    assert "take a key that is not its task's `name`" in _block()[4]
+
+
+# --- nit 5: each refusal one Checks template, whole -------------------------------------------------------------------
+
+TEMPLATES = ["registry must be a Registry, got <type>", "tasks must be a mapping of task name to Task, got <type>",
+             "tasks[<key repr>] must be a Task, got <type>", "tasks key <key repr> is not its task's name <name repr>",
+             "stats must be a Stats, got <type>", "priors must be None or a Priors, got <type>"]
+REFUSED = [((5, {"judge": JUDGE}, _stats(), None), "registry must be a Registry, got int"),
+           ((_registry(), [JUDGE], _stats(), None), "tasks must be a mapping of task name to Task, got list"),
+           ((_registry(), {"judge": 5}, _stats(), None), "tasks['judge'] must be a Task, got int"),
+           ((_registry(), {"other": JUDGE}, _stats(), None), "tasks key 'other' is not its task's name 'judge'"),
+           ((_registry(), {"judge": JUDGE}, {}, None), "stats must be a Stats, got dict"),
+           ((_registry(), {"judge": JUDGE}, _stats(), 5), "priors must be None or a Priors, got int")]
+
+
+def _pattern(template):
+    parts = re.split(r"(<type>|<key repr>|<name repr>)", template)
+    fill = {"<type>": r"[A-Za-z_]\w*", "<key repr>": r".+", "<name repr>": r"'.*'"}
+    return "^" + "".join(fill.get(p, re.escape(p)) for p in parts) + "$"
+
+
+def test_each_refusal_is_one_checks_template_whole():
+    checks = _block()[1]
+    assert all(f"`{t}`" in checks for t in TEMPLATES)
+    for (args, words), template in zip(REFUSED, TEMPLATES):
+        with pytest.raises(ValueError) as info:
+            Router(*args)
+        assert str(info.value) == words and re.fullmatch(_pattern(template), words)
+        assert [t for t in TEMPLATES if re.fullmatch(_pattern(t), words)] == [template]
+
+
+# --- nit 7 and 8: the annotation and the marks ------------------------------------------------------------------------
+
+def test_the_tasks_annotation_is_a_mapping():
+    assert typing.get_type_hints(Router.__init__)["tasks"] == typing.Mapping[str, Task]
+
+
+def test_the_5_2_lead_and_the_7_v1_11_bullet_point_at_5_2_v1_1082():
+    lines = _lines()
+    assert ("The constructor stores its arguments as attributes `.registry`, `.tasks`, `.stats`, `.priors`, from "
+            "v1.1082 once it has checked them (v1.1082 below; a mark from v1.1083, row ROUTER1a, review iter-1061 "
+            "nit 8).") in lines
+    v1_11 = [x for x in lines if x.startswith("  - `.call` is unchanged: it still looks its task up under the caller's ")]
+    assert len(v1_11) == 1 and v1_11[0].endswith(
+        "; from v1.1082 a router refuses a key that is not its task's `name`, so the key and the name differ only on "
+        "an entry added after the router is built (5.2 v1.1082; a mark from v1.1083, row ROUTER1a, review iter-1061 "
+        "nit 8)")
+
+
+# --- the spec ---------------------------------------------------------------------------------------------------------
+
+def test_the_v1_1082_block_is_restated_in_place_with_its_marks():
+    block = _block()
+    assert len(block) == 7 and all(_no_dash(x) and len(x.encode("utf-8")) <= 6000 for x in block)
+    marks = [(0, "(restated at v1.1083, row ROUTER1a, review iter-1061 should-fix 1 and nit 2, "),
+             (2, "(restated at v1.1083, row ROUTER1a, review iter-1061 should-fix 3 and nit 1, "),
+             (3, "(from v1.1083, row ROUTER1a, review iter-1061 should-fix 1 and nit 3)"),
+             (5, "(restated at v1.1083, row ROUTER1a, review iter-1061 should-fix 2, "),
+             (5, "(from v1.1083, row ROUTER1a, review iter-1061 should-fix 4)")]
+    assert all(block[i].count(mark) == 1 for i, mark in marks)
+    assert "; from v1.1083 (row ROUTER1a, review iter-1061 should-fix 1 to 4 and nits 1 to 8) " \
+           "tests/test_router_tasks_restated_v1_1083.py: " in block[6]
+    assert block[6].endswith("and the CHANGELOG line and the Status line.")
+
+
+def test_the_changelog_ends_with_v1_1083_and_the_status_line_leads_with_it():
+    line = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")
+    assert line[-1].startswith("- v1.1083 (2026-12-22): docs and tests (5.2, row ROUTER1a, review iter-1061 "
+                               "should-fix 1 to 4, nits 1 to 8). ")
+    assert line[-1].endswith(" No function, message or output changes.")
+    assert line[-2].startswith("- v1.1082 (2026-12-22): ")
+    assert sum(x.startswith("- v1.1083 ") for x in line) == 1
+    assert _no_dash(line[-1]) and len(line[-1].encode("utf-8")) <= 600
+    status = _lines()[2]
+    clause = ("v1.1083, docs and tests: DESIGN 5.2 v1.1082 says no router is built on a mapping that, as given, routes "
+              "a task on another task's trials, where it said a task never is, names `_PerCallRouter`'s briefed copy "
+              "of the stats and what a caller who keyed a task under another name does now; the v1.11 test again "
+              "tells the key from the name (row ROUTER1a)")
+    assert status.startswith("Status: v1.1083, 2026-12-22 (" + clause + "; v1.1082, spec, code and tests: ")
+    assert status.endswith(" (row MSG1a)" + END)
+    assert "; v1.1078, " not in status and "(row TAG1c)" not in status  # v1.1083's clause pushed v1.1078's off
+    assert status.count("; v1.") == 4 and _no_dash(status) and len(status.encode("utf-8")) <= 6000

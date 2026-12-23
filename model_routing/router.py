@@ -81,7 +81,8 @@ def _check_live(live) -> None:
 
 def _check_router(registry, tasks, stats, priors) -> None:
     """``Router``'s arguments, in their order (DESIGN 5.2 v1.1082): each entry of ``tasks`` keyed by its task's
-    ``name``, in ``drift_check``'s words (8.3), so no task is routed on another task's trials."""
+    ``name``, in ``drift_check``'s words (8.3), so no router is built on a mapping that, as given, routes a task on
+    another task's trials; an entry added after the build is not checked (5.2 v1.1082, restated at v1.1083)."""
     if not isinstance(registry, Registry):
         raise ValueError(f"registry must be a Registry, got {type(registry).__name__}")
     if not isinstance(tasks, abc.Mapping):
@@ -469,7 +470,7 @@ class Router:
     ``name``, a ``stats`` that is no ``Stats`` and a ``priors`` that is not None and no ``Priors`` (DESIGN 5.2
     v1.1082); ``.tasks`` is the caller's mapping, so a later change to it is read and not checked."""
 
-    def __init__(self, registry: Registry, tasks: Dict[str, Task], stats: Stats,
+    def __init__(self, registry: Registry, tasks: Mapping[str, Task], stats: Stats,
                  priors: Optional[Priors] = None):
         _check_router(registry, tasks, stats, priors)  # DESIGN 5.2 v1.1082
         self.registry = registry
