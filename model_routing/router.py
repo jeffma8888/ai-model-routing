@@ -5,6 +5,7 @@ from __future__ import annotations
 import hashlib
 import json
 import math
+from collections import abc
 from fnmatch import fnmatchcase
 from dataclasses import asdict, dataclass, replace
 from typing import Dict, Iterable, List, Mapping, Optional, Sequence, Tuple, Union
@@ -76,6 +77,24 @@ def _check_live(live) -> None:
     """A call's ``live`` keyword (DESIGN 5.2 v1.785): a bool, True for a call sent to the provider at once."""
     if not isinstance(live, bool):
         raise ValueError(f"live must be a bool, got {live!r}")
+
+
+def _check_router(registry, tasks, stats, priors) -> None:
+    """``Router``'s arguments, in their order (DESIGN 5.2 v1.1082): each entry of ``tasks`` keyed by its task's
+    ``name``, in ``drift_check``'s words (8.3), so no task is routed on another task's trials."""
+    if not isinstance(registry, Registry):
+        raise ValueError(f"registry must be a Registry, got {type(registry).__name__}")
+    if not isinstance(tasks, abc.Mapping):
+        raise ValueError(f"tasks must be a mapping of task name to Task, got {type(tasks).__name__}")
+    for key, task in tasks.items():
+        if not isinstance(task, Task):
+            raise ValueError(f"tasks[{key!r}] must be a Task, got {type(task).__name__}")
+        if key != task.name:
+            raise ValueError(f"tasks key {key!r} is not its task's name {task.name!r}")
+    if not isinstance(stats, Stats):
+        raise ValueError(f"stats must be a Stats, got {type(stats).__name__}")
+    if priors is not None and not isinstance(priors, Priors):
+        raise ValueError(f"priors must be None or a Priors, got {type(priors).__name__}")
 
 
 def _in_scope(patterns: Tuple[str, ...], name: str, key: Optional[str]) -> bool:
@@ -443,10 +462,16 @@ class WorkflowDecision:
 
 
 class Router:
-    """Selects models for tasks from measured stats, with optional cold-start priors."""
+    """Selects models for tasks from measured stats, with optional cold-start priors.
+
+    From v1.1082 the constructor refuses, with a ``ValueError``, a ``registry`` that is no ``Registry``, a
+    ``tasks`` that is no mapping or holds an entry whose value is no ``Task`` or whose key is not its task's
+    ``name``, a ``stats`` that is no ``Stats`` and a ``priors`` that is not None and no ``Priors`` (DESIGN 5.2
+    v1.1082); ``.tasks`` is the caller's mapping, so a later change to it is read and not checked."""
 
     def __init__(self, registry: Registry, tasks: Dict[str, Task], stats: Stats,
                  priors: Optional[Priors] = None):
+        _check_router(registry, tasks, stats, priors)  # DESIGN 5.2 v1.1082
         self.registry = registry
         self.tasks = tasks
         self.stats = stats
