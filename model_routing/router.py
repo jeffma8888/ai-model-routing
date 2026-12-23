@@ -113,6 +113,23 @@ def _names(value, field_name: str) -> Optional[Tuple[str, ...]]:
     return tuple(value)
 
 
+def _exclusions(value) -> Tuple[str, ...]:
+    """``exclude_models`` (DESIGN 5.2 v1.1091): an iterable of non-empty strings that is not a ``str`` or ``bytes``,
+    read once, as a tuple; anything else a ``ValueError`` naming the value, and a bad item by the item too."""
+    words = "exclude_models must be an iterable of non-empty strings, not a str or bytes, got "
+    if isinstance(value, (str, bytes)):  # a str's items are its letters, so it would exclude no model it spells
+        raise ValueError(f"{words}{value!r}")
+    try:
+        items = iter(value)
+    except TypeError:
+        raise ValueError(f"{words}{value!r}") from None
+    read = tuple(items)  # once, so a one-shot iterable serves every use (DESIGN 7 v1.742)
+    for item in read:
+        if not isinstance(item, str) or not item:
+            raise ValueError(f"{words}{value!r}, which holds {item!r}")
+    return read
+
+
 @dataclass(frozen=True)
 class Policy:
     """The rules a tenant's calls keep whatever they cost (DESIGN 5.1 and 5.2 v1.622).
@@ -541,7 +558,9 @@ class Router:
         registry ID equal to a cascade's ``id``, ``procedures`` that is not a list or tuple of
         ``Procedure``, two of them with one ``id`` or a registry ID equal to one's ``id``,
         a ``policy`` that is not None or a ``Policy``, a ``session_route`` that is a routed
-        cascade's or a procedure's ``id``, a ``live`` that is not a bool, and :class:`NoModelClearsBar` when nothing
+        cascade's or a procedure's ``id``, a ``live`` that is not a bool, an ``exclude_models`` that is a ``str`` or
+        ``bytes``, is no iterable or holds an item that is no non-empty ``str`` (5.2 v1.1091), and
+        :class:`NoModelClearsBar` when nothing
         can be chosen under the task's ``on_no_model`` policy.
         """
         if flavor not in FLAVORS:
@@ -587,7 +606,7 @@ class Router:
         if session_route in no_prior:  # DESIGN 5.2 v1.700: a prompt cache is one model's
             raise ValueError(f"session_route {session_route!r} is the id of a cascade or procedure "
                              f"of this call, not a model")
-        excluded = set(exclude_models)
+        excluded = set(_exclusions(exclude_models))  # DESIGN 5.2 v1.1091: checked where it is read
         generator_base = generator_family = None
         if generator_model is not None:
             generator = self.registry.get(generator_model)
@@ -680,7 +699,7 @@ class Router:
             if len(set(ids)) != len(ids):
                 raise ValueError(f"{label} names a model twice: {list(ids)!r}")
             sides.append([self.registry.get(model_id) for model_id in ids])
-        excluded = set(exclude_models)
+        excluded = set(_exclusions(exclude_models))  # DESIGN 5.2 v1.1091: checked where it is read
         generator_base = generator_family = None
         if generator_model is not None:
             generator = self.registry.get(generator_model)
@@ -743,7 +762,7 @@ class Router:
             if proc.id in self.registry:
                 raise ValueError(f"registry model {proc.id!r} has the id of a procedure")
             by_proc[proc.id] = proc
-        excluded = set(exclude_models)
+        excluded = set(_exclusions(exclude_models))  # DESIGN 5.2 v1.1091: checked where it is read
         for step in workflow.steps:
             if step not in self.tasks:
                 raise KeyError(f"unknown task: {step!r} (a step of workflow {workflow.id!r})")

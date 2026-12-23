@@ -14,7 +14,8 @@ from math import fsum
 from typing import Iterable, List, Optional, Sequence, Tuple
 
 from .registry import _tier_prices
-from .router import FLAVORS, NoModelClearsBar, Policy, RouteDecision, Router, _call_cost, _policy_rule, _sizes
+from .router import (FLAVORS, NoModelClearsBar, Policy, RouteDecision, Router, _call_cost, _exclusions, _policy_rule,
+                     _sizes)
 from .router import (CONSISTENCY_UNKNOWN, INCONSISTENT, LATENCY_UNKNOWN, POLICY_EXCLUDED, REGION_UNAVAILABLE,
                      TOO_SLOW, ZDR_REQUIRED)
 from .stats import Stats, _is_cascade_key, _is_procedure_key, wilson_lower_bound
@@ -388,7 +389,7 @@ def decide_delegation(router: Router, task_name: str, parent_model: str,
     generator_family = None
     if generator_model is not None:
         generator_family = router.registry.get(generator_model).family
-    excluded = tuple(exclude_models)
+    excluded = _exclusions(exclude_models)  # DESIGN 5.2 v1.1091: checked where it is read
     s_in, s_out = task.expected_input_tokens, task.expected_output_tokens
     p_in, p_out = _sizes(router.stats, task, parent.id)
 

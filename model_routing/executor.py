@@ -21,7 +21,7 @@ from .delegation import DELEGATE, INLINE, DelegationDecision
 from .procedures import Procedure
 from .providers import Provider, ProviderError, _seconds
 from .router import (NoModelClearsBar, Policy, RouteDecision, Router, WorkflowDecision, _check_pin,
-                     _check_prompt_tokens)
+                     _check_prompt_tokens, _exclusions)
 from .stats import _SIDE_TOTALS
 from .tasks import Workflow
 
@@ -970,7 +970,8 @@ class Executor:
             step_cascades[step] = {route: cascade}
         if policy is not None and not isinstance(policy, Policy):  # DESIGN 7 v1.742: .call's words (select's)
             raise ValueError(f"policy must be None or a Policy, got {type(policy).__name__}")
-        excluded = tuple(exclude_models)  # DESIGN 7 v1.742: read once, so a one-shot iterable serves every step
+        excluded = _exclusions(exclude_models)  # DESIGN 7 v1.742: read once, so a one-shot iterable serves every step;
+        # from 5.2 v1.1091 checked as select checks it
         if policy is not None or excluded:  # DESIGN 7 v1.742: select_workflow's screen (4.8 v1.739 and v1.741)
             for step, route in routes:
                 reason = self.router._step_route_rule(self.router.tasks[step], route, policy, set(excluded),
