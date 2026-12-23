@@ -286,22 +286,25 @@ def test_v1_1085s_items_gain_forward_marks():
             "v1.1086's `ValueError`;") in lines[start + 5]
 
 
-def test_the_changelog_holds_v1_1086_and_its_clause_ends_the_status_line():
+def test_the_changelog_holds_v1_1086_and_its_clause_has_left_the_status_line():
     # named test_the_changelog_ends_with_v1_1086_and_the_status_line_leads_with_it until v1.1087 (row EXEC1b),
-    # whose line follows it and whose clause leads, and
+    # whose line follows it and whose clause leads,
     # test_the_changelog_holds_v1_1086_and_its_clause_comes_second_in_the_status_line until v1.1090 (row EXEC3a),
-    # whose clause made v1.1086's the line's last
+    # whose clause made v1.1086's the line's last, and
+    # test_the_changelog_holds_v1_1086_and_its_clause_ends_the_status_line until v1.1091 (row EXCL1),
+    # whose clause pushed v1.1086's off
     line = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")
-    assert line[-5].startswith("- v1.1086 (2026-12-22): spec, code and tests (7, row EXEC1a, review iter-1064 "
+    assert line[-6].startswith("- v1.1086 (2026-12-22): spec, code and tests (7, row EXEC1a, review iter-1064 "
                                "should-fix 1 and 2). ")
-    assert line[-5].endswith(" `.record_mode`, `.call_pair` and a hand-off given a harness still run.")
-    assert line[-6].startswith("- v1.1085 (2026-12-22): ")
-    assert line[-4].startswith("- v1.1087 (2026-12-23): ")  # from v1.1087 (row EXEC1b)
-    assert line[-3].startswith("- v1.1088 (2026-12-23): ")  # from v1.1088 (row EXEC2)
-    assert line[-2].startswith("- v1.1089 (2026-12-23): ")  # from v1.1089 (row EXEC3)
-    assert line[-1].startswith("- v1.1090 (2026-12-23): ")  # from v1.1090 (row EXEC3a)
+    assert line[-6].endswith(" `.record_mode`, `.call_pair` and a hand-off given a harness still run.")
+    assert line[-7].startswith("- v1.1085 (2026-12-22): ")
+    assert line[-5].startswith("- v1.1087 (2026-12-23): ")  # from v1.1087 (row EXEC1b)
+    assert line[-4].startswith("- v1.1088 (2026-12-23): ")  # from v1.1088 (row EXEC2)
+    assert line[-3].startswith("- v1.1089 (2026-12-23): ")  # from v1.1089 (row EXEC3)
+    assert line[-2].startswith("- v1.1090 (2026-12-23): ")  # from v1.1090 (row EXEC3a)
+    assert line[-1].startswith("- v1.1091 (2026-12-23): ")  # from v1.1091 (row EXCL1)
     assert sum(x.startswith("- v1.1086 ") for x in line) == 1
-    assert _no_dash(line[-5]) and len(line[-5].encode("utf-8")) <= 600
+    assert _no_dash(line[-6]) and len(line[-6].encode("utf-8")) <= 600
     status = DESIGN.read_text(encoding="utf-8").split("\n")[2]
     # restated at v1.1087 (row EXEC1b, review iter-1065 nit 2), where it said "on an executor built with provider
     # None", since the check reads the attribute when the call starts; the CHANGELOG line keeps v1.1086's words
@@ -310,9 +313,9 @@ def test_the_changelog_holds_v1_1086_and_its_clause_ends_the_status_line():
               "read, ID or record, so such an executor no longer charges a strict budget's billing bound for a call "
               "no provider made, while `.record_mode`, `.call_pair` and a hand-off given a harness still run "
               "(row EXEC1a)")
-    assert status.startswith("Status: v1.1090, 2026-12-23 (v1.1090, ")  # the newest version leads (each version moves this pin)
-    assert status.count("(row EXEC1b); " + clause + END) == 1  # from v1.1090 (row EXEC3a), the line's last
-    assert status.endswith(" (row EXEC1a)" + END)  # from v1.1090 (row EXEC3a)
+    assert status.startswith("Status: v1.1091, 2026-12-23 (v1.1091, ")  # the newest version leads (each version moves this pin)
+    assert clause not in status and "; v1.1086, " not in status and "(row EXEC1a)" not in status  # from v1.1091 (row EXCL1)
+    assert status.endswith(" (row EXEC1b)" + END)  # from v1.1091 (row EXCL1)
     assert "; v1.1081, " not in status and "(row MSG1c)" not in status  # v1.1086's clause pushed v1.1081's off
     assert "; v1.1082, " not in status and "(row ROUTER1)" not in status  # from v1.1087 (row EXEC1b)
     assert "; v1.1085, " not in status and "(row EXEC1)" not in status  # from v1.1090 (row EXEC3a)

@@ -1,0 +1,299 @@
+"""DESIGN 5.2 v1.1091 (row EXCL1, SCOUT iter 1070 probe): ``exclude_models`` must be an iterable of non-empty strings
+that is not a ``str`` or ``bytes``, else a ``ValueError`` naming the value, in ``select``, ``select_pair``,
+``select_workflow`` and ``decide_delegation``, and with them ``Executor.call``, ``.call_pair`` and ``.call_workflow``,
+so ``exclude_models="vendor/model"`` fails before any provider call, where it was read letter by letter and the call
+was paid and recorded on the model it names."""
+import re
+from pathlib import Path
+
+import pytest
+
+from model_routing import (Completion, Executor, FakeProvider, Model, Monitor, Registry, Router, Stats, Task,
+                           Workflow)
+
+ROOT = Path(__file__).resolve().parents[1]
+DESIGN = ROOT / "DESIGN.md"
+CHANGELOG = ROOT / "CHANGELOG.md"
+END = "; earlier versions are in CHANGELOG.md)"
+WORDS = "exclude_models must be an iterable of non-empty strings, not a str or bytes, got "
+CHEAP, STRONG = "fiction/cheap", "fiction/strong"
+MESSAGES = [{"role": "user", "content": "hi"}]
+# value, the end of the message after WORDS
+BAD = [
+    ("fiction/cheap", "'fiction/cheap'"),
+    ("", "''"),
+    (b"fiction/cheap", "b'fiction/cheap'"),
+    (5, "5"),
+    (None, "None"),
+    ([5], "[5], which holds 5"),
+    ([""], "[''], which holds ''"),
+    ([CHEAP, None], "['fiction/cheap', None], which holds None"),
+    ((CHEAP, b"x"), "('fiction/cheap', b'x'), which holds b'x'"),
+]
+IDS = ["str", "empty-str", "bytes", "int", "None", "int-item", "empty-item", "None-item", "bytes-item"]
+
+
+def _no_dash(text):
+    return text.isascii() and "\u2013" not in text and "\u2014" not in text
+
+
+def _router(cls=Router):
+    registry = Registry([Model(id=CHEAP, family="small", price_in=1.0, price_out=2.0, context_window=8000),
+                         Model(id=STRONG, family="big", price_in=5.0, price_out=10.0, context_window=8000)])
+    tasks = {name: Task(name=name, bar=0.7, min_samples=10, expected_input_tokens=1000, expected_output_tokens=200)
+             for name in ("judge", "draft")}
+    stats = Stats()
+    for name in tasks:
+        stats.add(name, CHEAP, 90, 100)
+        stats.add(name, STRONG, 95, 100)
+    stats.add("judge", f"{CHEAP}+{STRONG}", 95, 100)
+    stats.add("judge", f"{STRONG}+{STRONG}", 95, 100)
+    stats.add_workflow_runs("w", (("judge", CHEAP), ("draft", CHEAP)), 40, 40, 0.01 * 40)
+    stats.add_workflow_runs("w", (("judge", STRONG), ("draft", STRONG)), 40, 40, 0.05 * 40)
+    return cls(registry, tasks, stats)
+
+
+WORKFLOW = Workflow("w", ["judge", "draft"], 0.5)
+
+
+def _executor(router=None):
+    calls, ids = [], []
+    provider = FakeProvider({m: (lambda m: lambda _: calls.append(m) or Completion("ok", 1, 1))(m)
+                             for m in (CHEAP, STRONG)})
+    monitor = Monitor()
+    ex = Executor(router or _router(), provider, monitor=monitor,
+                  id_factory=lambda: ids.append(1) or f"id-{len(ids)}")
+    return ex, calls, monitor, ids
+
+
+def _harness(runs):
+    def harness(root, leaf, messages):
+        runs.append((root, leaf))
+        return {"text": "ok", "root_input_tokens": 1, "root_output_tokens": 1, "leaf_input_tokens": 1,
+                "leaf_output_tokens": 1}
+    return harness
+
+
+def _refused(excinfo, tail):
+    assert str(excinfo.value) == WORDS + tail
+
+
+# --- each probe case refused, at every entry point -------------------------------------------------------------
+
+@pytest.mark.parametrize("value,tail", BAD, ids=IDS)
+def test_select_refuses_each_bad_value(value, tail):
+    with pytest.raises(ValueError) as excinfo:
+        _router().select("judge", exclude_models=value)
+    _refused(excinfo, tail)
+
+
+@pytest.mark.parametrize("value,tail", BAD, ids=IDS)
+def test_select_pair_refuses_each_bad_value(value, tail):
+    with pytest.raises(ValueError) as excinfo:
+        _router().select_pair("judge", [CHEAP], [STRONG], exclude_models=value)
+    _refused(excinfo, tail)
+
+
+@pytest.mark.parametrize("value,tail", BAD, ids=IDS)
+def test_select_workflow_refuses_each_bad_value(value, tail):
+    with pytest.raises(ValueError) as excinfo:
+        _router().select_workflow(WORKFLOW, exclude_models=value)
+    _refused(excinfo, tail)
+
+
+@pytest.mark.parametrize("value,tail", BAD, ids=IDS)
+def test_decide_delegation_refuses_each_bad_value(value, tail):
+    with pytest.raises(ValueError) as excinfo:
+        _router().decide_delegation("judge", STRONG, exclude_models=value, context_tokens=100, brief_tokens=10,
+                                    result_tokens=10)
+    _refused(excinfo, tail)
+
+
+@pytest.mark.parametrize("value,tail", BAD, ids=IDS)
+def test_call_refuses_each_bad_value_with_no_provider_call_id_or_record(value, tail):
+    ex, calls, monitor, ids = _executor()
+    with pytest.raises(ValueError) as excinfo:
+        ex.call("judge", MESSAGES, exclude_models=value)
+    _refused(excinfo, tail)
+    assert calls == [] and monitor.records == [] and ids == []
+
+
+@pytest.mark.parametrize("value,tail", BAD, ids=IDS)
+def test_call_pair_refuses_each_bad_value_with_no_harness_call_id_or_record(value, tail):
+    ex, calls, monitor, ids = _executor()
+    runs = []
+    with pytest.raises(ValueError) as excinfo:
+        ex.call_pair("judge", [CHEAP], [STRONG], MESSAGES, _harness(runs), exclude_models=value)
+    _refused(excinfo, tail)
+    assert runs == [] and calls == [] and monitor.records == [] and ids == []
+
+
+@pytest.mark.parametrize("value,tail", BAD, ids=IDS)
+def test_call_workflow_refuses_each_bad_value_with_no_provider_call_id_or_record(value, tail):
+    router = _router()
+    decision = router.select_workflow(WORKFLOW)
+    assert decision.chosen.routes == (("judge", CHEAP), ("draft", CHEAP))
+    ex, calls, monitor, ids = _executor(router)
+    with pytest.raises(ValueError) as excinfo:
+        ex.call_workflow(decision, {"judge": MESSAGES, "draft": MESSAGES}, exclude_models=value)
+    _refused(excinfo, tail)
+    assert calls == [] and monitor.records == [] and ids == []
+
+
+def test_the_probe_str_no_longer_routes_pays_or_records_the_model_it_names():
+    ex, calls, monitor, _ = _executor()
+    with pytest.raises(ValueError):
+        ex.call("judge", MESSAGES, exclude_models=CHEAP)
+    assert calls == [] and monitor.records == []
+    result = ex.call("judge", MESSAGES, exclude_models=[CHEAP])  # the list form excludes it, as to v1.1090
+    assert result.model == STRONG and calls == [STRONG] and [r["model"] for r in monitor.records] == [STRONG]
+
+
+def test_a_generator_with_a_bad_item_is_named_by_the_item():
+    with pytest.raises(ValueError) as excinfo:
+        _router().select("judge", exclude_models=(x for x in [CHEAP, 5]))
+    message = str(excinfo.value)
+    assert message.startswith(WORDS + "<generator object ") and message.endswith(", which holds 5")
+
+
+def test_an_object_iter_refuses_is_refused():
+    class Opaque:
+        pass
+    value = Opaque()
+    with pytest.raises(ValueError) as excinfo:
+        _router().select("judge", exclude_models=value)
+    _refused(excinfo, repr(value))
+
+
+# --- what is taken -----------------------------------------------------------------------------------------------
+
+@pytest.mark.parametrize("make", [lambda: [CHEAP], lambda: (CHEAP,), lambda: {CHEAP}, lambda: frozenset([CHEAP]),
+                                  lambda: {CHEAP: "why"}, lambda: (x for x in [CHEAP]), lambda: iter([CHEAP])],
+                         ids=["list", "tuple", "set", "frozenset", "mapping", "generator", "iterator"])
+def test_each_iterable_of_ids_is_taken(make):
+    router = _router()
+    assert router.select("judge", exclude_models=make()).primary == STRONG
+    assert router.select_pair("judge", [CHEAP, STRONG], [STRONG], exclude_models=make()).primary == f"{STRONG}+{STRONG}"
+    assert router.select_workflow(WORKFLOW, exclude_models=make()).chosen.routes == (("judge", STRONG), ("draft", STRONG))
+    delegated = router.decide_delegation("judge", STRONG, exclude_models=make(), context_tokens=100, brief_tokens=10,
+                                         result_tokens=10)
+    assert delegated.route is not None and delegated.route.primary == STRONG
+    assert router.select("judge", exclude_models=()).primary == CHEAP
+
+
+def test_a_generator_is_read_once_and_excludes_at_every_workflow_step():
+    seen = []
+
+    class Spy(Router):
+        def select(self, *args, **kwargs):
+            seen.append(kwargs.get("exclude_models"))
+            return super().select(*args, **kwargs)
+
+    router = _router(Spy)
+    decision = router.select_workflow(WORKFLOW, exclude_models=[CHEAP])
+    ex, calls, monitor, _ = _executor(router)
+    run = ex.call_workflow(decision, {"judge": MESSAGES, "draft": MESSAGES}, exclude_models=(x for x in [CHEAP]))
+    assert run.routes == (("judge", STRONG), ("draft", STRONG)) and calls == [STRONG, STRONG]
+    assert len(seen) >= 2 and all(x == (CHEAP,) for x in seen)  # each step's selects get the one tuple read
+
+
+def test_a_generator_exclusion_still_screens_the_chosen_routes():
+    router = _router()
+    decision = router.select_workflow(WORKFLOW)
+    ex, calls, monitor, ids = _executor(router)
+    with pytest.raises(ValueError, match=re.escape("step 'judge' route 'fiction/cheap' is excluded_model")):
+        ex.call_workflow(decision, {"judge": MESSAGES, "draft": MESSAGES}, exclude_models=(x for x in [CHEAP]))
+    assert calls == [] and monitor.records == [] and ids == []
+
+
+def test_an_id_no_registry_model_holds_is_taken():
+    router = _router()
+    assert router.select("judge", exclude_models=["nope/x"]).primary == CHEAP
+    assert router.select("judge", exclude_models=[" fiction/cheap"]).primary == CHEAP  # matched as given
+    ex, calls, monitor, _ = _executor(router)
+    assert ex.call("judge", MESSAGES, exclude_models=["nope/x"]).model == CHEAP and calls == [CHEAP]
+
+
+# --- where the check runs ------------------------------------------------------------------------------------------
+
+def test_the_checks_before_the_read_keep_their_order():
+    router = _router()
+    with pytest.raises(ValueError, match="unknown flavor"):
+        router.select("judge", flavor="nope", exclude_models=CHEAP)
+    with pytest.raises(KeyError, match="unknown task"):
+        router.select("nope", exclude_models=CHEAP)
+    with pytest.raises(ValueError, match="roots must be"):
+        router.select_pair("judge", CHEAP, [STRONG], exclude_models=CHEAP)
+    with pytest.raises(KeyError):
+        router.decide_delegation("judge", "nope/parent", exclude_models=CHEAP, context_tokens=1, brief_tokens=1,
+                                 result_tokens=1)
+    ex, calls, monitor, ids = _executor(router)
+    with pytest.raises(ValueError, match="policy must be None or a Policy"):
+        ex.call_workflow(router.select_workflow(WORKFLOW), {"judge": MESSAGES, "draft": MESSAGES}, policy="p",
+                         exclude_models=CHEAP)
+    with pytest.raises(ValueError, match="messages must be"):
+        ex.call("judge", "hi", exclude_models=CHEAP)
+
+
+def test_the_read_comes_before_the_generator_lookup_in_select():
+    with pytest.raises(ValueError) as excinfo:
+        _router().select("judge", generator_model="nope/gen", exclude_models=CHEAP)
+    _refused(excinfo, "'fiction/cheap'")
+
+
+# --- the words ---------------------------------------------------------------------------------------------------
+
+def _design():
+    return DESIGN.read_text(encoding="utf-8")
+
+
+def _block():
+    lines = _design().split("\n")
+    start = next(i for i, x in enumerate(lines) if x.startswith("- v1.1091 `exclude_models` checked where it is read "))
+    end = lines.index("### 5.3 Choosing")
+    return lines[start - 1], lines[start:end]
+
+
+def test_the_block_sits_after_v1_1082s_and_ends_5_2():
+    before, block = _block()
+    assert before.startswith("  - Tests (tests/test_router_tasks_v1_1082.py): ")
+    assert len(block) == 6
+    assert [x.split(":")[0] for x in block[1:]] == ["  - Checks", "  - The rule", "  - Not in this version",
+                                                    "  - Changed", "  - Tests (tests/test_router_exclude_v1_1091.py)"]
+    assert all(_no_dash(x) for x in block)
+
+
+def test_the_block_states_the_words_the_code_gives():
+    _, block = _block()
+    assert "`exclude_models must be an iterable of non-empty strings, not a str or bytes, got <value repr>`" in block[1]
+    assert "`, which holds <item repr>`" in block[1]
+    assert WORDS.startswith("exclude_models must be an iterable of non-empty strings, not a str or bytes, got ")
+    assert "None is refused, as `select` refuses a `procedures` of None (v1.577)" in block[2]
+    assert "An ID that no registry model holds is taken, as to v1.1090" in block[2]
+    assert "`model-routing select --exclude` (10) still ends on an unknown ID" in block[2]
+
+
+def test_rule_1_points_to_the_block():
+    assert ("\n1. ID in `exclude_models`: `excluded_model` (from v1.1091 an iterable of non-empty strings that is not "
+            "a `str` or `bytes`, checked where it is read, v1.1091 below)\n") in _design()
+
+
+def test_selects_docstring_names_the_refusal():
+    doc = " ".join(Router.select.__doc__.split())
+    assert ("an ``exclude_models`` that is a ``str`` or ``bytes``, is no iterable or holds an item that is no "
+            "non-empty ``str`` (5.2 v1.1091)") in doc
+
+
+def test_the_changelog_ends_with_v1_1091_and_the_status_line_leads_with_it():
+    line = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")
+    assert line[-1].startswith("- v1.1091 (2026-12-23): spec, code and tests (5.2, row EXCL1, SCOUT iter 1070 "
+                               "probe). ")
+    assert line[-1].endswith(" None is refused; an ID no registry model holds is taken.")
+    assert line[-2].startswith("- v1.1090 (2026-12-23): ")
+    assert _no_dash(line[-1]) and len(line[-1].encode("utf-8")) <= 600
+    status = _design().split("\n")[2]
+    assert status.startswith("Status: v1.1091, 2026-12-23 (v1.1091, spec, code and tests: `exclude_models` must be "
+                             "an iterable of non-empty strings that is not a `str` or `bytes`, ")
+    assert status.count("the model it names (row EXCL1); v1.1090, docs and tests: ") == 1
+    assert status.endswith("(row EXEC1b)" + END) and "(row EXEC1a)" not in status
+    assert status.count("; v1.") == 4 and _no_dash(status) and len(status.encode("utf-8")) <= 6000

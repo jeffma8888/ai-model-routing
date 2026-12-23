@@ -216,14 +216,15 @@ def test_design_states_v1_805_in_4_1_5_2_9_and_13_4():
     # the last 4.1 and 5.2 bullets at v1.805, one before the last from v1.806 (row CACHE6a), whose bullets follow them,
     # and in 4.1 two before the last from v1.976 (row PRICE3), whose bullet follows v1.806's
     # and from v1.985 (row REG3) eleven more lines before the end, v1.985's item and its ten sub-bullets;
-    # and in 5.2 from v1.1082 (row ROUTER1) seven more, v1.1082's item and its six sub-bullets
+    # and in 5.2 from v1.1082 (row ROUTER1) seven more, v1.1082's item and its six sub-bullets,
+    # and from v1.1091 (row EXCL1) six more, v1.1091's item and its five sub-bullets
     assert four.rstrip("\n").split("\n")[-14].startswith("- v1.805 max input (row FIT2; ")
     for words in ("an `int` from 1 to `context_window` that is not a `bool`", "highest threshold is not below the cap",
                   "a fine-tune row takes none from its base row", "may over-state the most one call can cost",
                   "Tests: tests/test_max_input_tokens.py."):
         assert words in four, words
     five = _section(design, "5.2", "5.3")
-    assert five.rstrip("\n").split("\n")[-9].startswith(  # from v1.1082 (row ROUTER1)
+    assert five.rstrip("\n").split("\n")[-15].startswith(  # from v1.1091 (row EXCL1)
         "- v1.805 max input (row FIT2; 4.1 v1.805): rule 5 also applies when the model's `max_input_tokens` is set and ")
     assert "An input equal to the cap fits." in five and "`select_pair`'s root and leaf" in five
     nine = design.split("\n## 9. ", 1)[1].split("\n## 10. ", 1)[0].split("\n")
@@ -304,13 +305,13 @@ def test_changelog_and_status_state_v1_805():
     # one further from the end from v1.875 (row BUDGET7b), whose CHANGELOG line ends the file
     # two further from the end from v1.876 and v1.877 (rows DEADLINE1a and DEADLINE1b1), whose CHANGELOG lines
     # end the file
-    line = CHANGELOG.read_text(encoding="utf-8").splitlines()[-286]
+    line = CHANGELOG.read_text(encoding="utf-8").splitlines()[-287]
     assert line.startswith("- v1.805 (2026-12-04): spec, code, data and tests (4.1, 5.2, 9, 13.4, row FIT2). ")
     assert line.isascii() and len(line.encode("utf-8")) <= 600
     [status] = [x for x in DESIGN.read_text(encoding="utf-8").split("\n") if x.startswith("Status: ")]
     # it led the line at v1.805, was second from v1.806 (row CACHE6a), third from v1.807 (row CACHE6b), fourth
     # from v1.808 (row T87) and fifth, the last, from v1.809 (row T91), where v1.804's clause left the line;
     # its own clause left the line at v1.810 (row BUDGET3a), its CHANGELOG line staying
-    assert status.startswith("Status: v1.1090, 2026-12-23 (v1.1090, ")
+    assert status.startswith("Status: v1.1091, 2026-12-23 (v1.1091, ")
     assert "; v1.805, " not in status and "(row FIT2)" not in status
-    assert status.endswith("(row EXEC1a); earlier versions are in CHANGELOG.md)") and "; v1.804, " not in status
+    assert status.endswith("(row EXEC1b); earlier versions are in CHANGELOG.md)") and "; v1.804, " not in status
