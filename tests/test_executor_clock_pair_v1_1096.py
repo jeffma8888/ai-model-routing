@@ -77,11 +77,13 @@ def test_a_pair_route_reads_no_openings_so_a_bad_clock_raises_at_its_first_pairs
     clock.seconds, calls = value, []
     with pytest.raises(ValueError, match=_refusal(value)):
         _run(ex, via, calls)
-    assert clock.reads == reads + 1  # the first pair's start read, no health read before it
+    assert clock.reads == reads + 1  # one read, which raises: the first pair's start read or a health read
     assert calls == [] and provider_calls == [side] and len(ex.monitor.records) == records
     added = {m: limiter.counts(m)["requests"] - before[m] for m in MODELS}
-    assert added == {m: int(m in SIDES) for m in MODELS}  # the first pair's reservation of both sides, kept
-    assert ex.ledger.holds == 2 and ex.ledger.held_usd("b") == 0.0  # its hold, settled as a raised call's
+    # the first pair's reservation of both sides, kept, and its hold, settled at 0.0 as a raised call's: a health
+    # read before them would raise with neither made, so these two lines show the read was the pair's start read
+    assert added == {m: int(m in SIDES) for m in MODELS}
+    assert ex.ledger.holds == 2 and ex.ledger.held_usd("b") == 0.0 and ex.ledger.spent_usd("b") == 0.0
 
 
 @pytest.mark.parametrize("via", ["call_pair", "hand-off"])
@@ -116,8 +118,9 @@ def test_the_rule_names_the_routes_that_make_the_health_read_with_a_v1_1096_mark
             "health rule skips, when a model of the route holds a health opening, it is the health rule's read of the "
             "route's openings (v1.836 and v1.839), before any entry, hold or reservation, while a pair route, a "
             "`.call_pair`'s or a hand-off's given a harness, reads no openings, since the rule skips no pair and counts "
-            "no harness error (v1.836), so a pair is tried and its harness called whether or not its root or leaf "
-            "holds one; and otherwise it is the first route entry's start read, which for a model entry, a cascade or "
+            "no harness error (v1.836; 5 v1.850's README sentence says a pair's harness calls neither read nor feed "
+            "the rule), so a pair is tried and its harness called whether or not its root or leaf holds one; and "
+            "otherwise it is the first route entry's start read, which for a model entry, a cascade or "
             "a pair comes after that entry's ledger hold, ") in block[2]
     assert ("and \"after a rate limiter's reservation of that entry (v1.792)\"; restated again at v1.1096, row EXEC3b, "
             "review iter-1069 should-fix 1 and nit 4, where it said \"otherwise, when a model of the route holds a "
