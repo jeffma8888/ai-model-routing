@@ -248,8 +248,11 @@ def test_an_array_or_object_key_reaches_adds_words_with_no_item_and_unhashable_t
     with pytest.raises(ValueError) as info:
         calibrate_from_results([row])
     assert str(info.value) == (TASK_WORDS if key == "task" else MODEL_WORDS) + repr(value)
-    with pytest.raises(TypeError, match=f"^unhashable type: '{type(value).__name__}'$"):
+    with pytest.raises(TypeError) as info:
         calibrate_from_results([dict(row, item="q1")])
+    # the words are Python's: 3.10 to 3.13 give "unhashable type: 'list'", 3.14 "cannot use 'tuple' as a set element
+    # (unhashable type: 'list')", so only the shared part is pinned, as v1.1011's test pins it
+    assert f"unhashable type: '{type(value).__name__}'" in str(info.value)
 
 
 @pytest.mark.parametrize("key, value", [("task", ["t"]), ("model", {"a": 1}), ("task", Name("judge")),
