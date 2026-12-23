@@ -40,6 +40,25 @@ _RUN_LINE_ITEM = "item"  # DESIGN 4.8 v1.743: the one key a run line may carry b
 _RUN_FILE_KEYS = ("workflow", "routes", "successes", "trials", "cost_usd")  # a saved row's, in order
 
 
+def _shown(value: object) -> str:
+    """``value``'s ``repr``, or ``a value of type <type> whose repr raised`` when that raises, as
+    model_routing/executor.py's ``_shown`` gives it (DESIGN 7 v1.937), so a refused key is still named."""
+    try:
+        return repr(value)
+    except Exception:
+        return f"a value of type {type(value).__name__} whose repr raised"
+
+
+def _is_key(value: object) -> bool:
+    """A stats key's part, a task or a model id: a non-empty ``str`` (DESIGN 4.3 v1.1095)."""
+    return isinstance(value, str) and value != ""
+
+
+def _check_key(name: str, value: object) -> None:
+    if not _is_key(value):  # DESIGN 4.3 v1.1095
+        raise ValueError(f"{name} must be a non-empty string, got {_shown(value)}")
+
+
 def _is_int(value: object) -> bool:
     return isinstance(value, int) and not isinstance(value, bool)
 
@@ -444,8 +463,11 @@ class Stats:
         ``root_input_tokens``, ``root_output_tokens``, ``leaf_input_tokens`` and
         ``leaf_output_tokens`` go together: a pair's side totals over ``side_trials`` of these
         trials (default: all of them), on any key but a cascade or procedure one (DESIGN 4.3
-        v1.671). Raises ``ValueError`` and adds nothing when any argument is invalid.
+        v1.671). ``task`` and ``model_id`` must each be a non-empty str, checked first (DESIGN 4.3
+        v1.1095). Raises ``ValueError`` and adds nothing when any argument is invalid.
         """
+        _check_key("task", task)
+        _check_key("model_id", model_id)
         _check_counts(successes, trials)
         n = _check_tokens(trials, input_tokens, output_tokens, token_trials)
         e = _check_escalated(model_id, trials, escalated, input_tokens is not None)
@@ -697,6 +719,8 @@ class Stats:
                 successes, trials = row["successes"], row["trials"]
             except KeyError as exc:
                 raise ValueError(f"{path}: stats row missing {exc}: {row!r}") from None
+            if not (_is_key(task) and _is_key(model_id)):  # DESIGN 4.3 v1.1095
+                raise ValueError(f"{path}: task and model must be non-empty strings: {row!r}")
             if not (_is_int(successes) and _is_int(trials)):
                 raise ValueError(f"{path}: successes and trials must be integers: {row!r}")
             present = [k for k in _TOKEN_KEYS if k in row]
@@ -751,7 +775,7 @@ class Stats:
                 raise ValueError(f"{path}: side token keys must be integers: {row!r}")
             tokens.update({k: row[k] for k in sides})
             try:
-                stats.add(str(task), str(model_id), successes, trials, **tokens)
+                stats.add(task, model_id, successes, trials, **tokens)
             except ValueError as exc:
                 raise ValueError(f"{path}: {exc}: {row!r}") from None
         if "workflow_runs" in raw:  # DESIGN 4.8 v1.710
@@ -1205,6 +1229,10 @@ def item_outcomes(rows: Iterable[dict], *, dataset_sha256: str) -> List[dict]:
             or not set(dataset_sha256) <= _HEX):
         raise ValueError(f"dataset_sha256 must be 64 lowercase hex digits, got {dataset_sha256!r}")
     rows = list(rows)
+    for row in rows:  # DESIGN 4.3 v1.1095: v1.602's words, before .add's reach a task or model
+        for key in ("task", "model"):
+            if isinstance(row, dict) and key in row and not _is_key(row[key]):
+                raise ValueError(f"an outcome row needs a non-empty string {key!r}: {row!r}")
     calibrate_from_results(rows)  # the same checks, the same messages, before any record
     for row in rows:
         for key in _OUTCOME_KEYS:

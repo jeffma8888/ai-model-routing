@@ -14,7 +14,7 @@ import pytest
 
 import model_routing
 from model_routing import Stats
-from model_routing.stats import calibrate_from_results
+from model_routing.stats import calibrate_from_results, item_outcomes
 
 ROOT = Path(__file__).resolve().parents[1]
 DESIGN = ROOT / "DESIGN.md"
@@ -168,6 +168,19 @@ def test_a_results_row_whose_model_is_no_non_empty_str_is_refused_with_adds_word
     with pytest.raises(ValueError) as info:
         calibrate_from_results(rows)
     assert str(info.value) == MODEL_WORDS + repr(model)
+
+
+@pytest.mark.parametrize("key, value", [("task", ""), ("task", 3), ("task", None), ("model", ""), ("model", 3),
+                                        ("model", False)])
+def test_item_outcomes_keeps_its_v1_602_words_for_a_task_or_model_ahead_of_adds(key, value):
+    good = {"task": "judge", "model": CHEAP, "item": "q1", "correct": True}
+    bad = dict(good, **{key: value})
+    with pytest.raises(ValueError) as info:
+        item_outcomes([good, bad], dataset_sha256="0" * 64)
+    assert str(info.value) == f"an outcome row needs a non-empty string {key!r}: {bad!r}"
+    with pytest.raises(ValueError) as info:  # a row with no task is calibrate_from_results' to name, as at v1.1094
+        item_outcomes([{"model": CHEAP, "item": "q1", "correct": True}], dataset_sha256="0" * 64)
+    assert str(info.value).startswith("result row missing 'task': ")
 
 
 def test_a_padded_results_row_is_still_counted_under_its_key():
