@@ -150,12 +150,37 @@ def _new_id() -> str:
     return uuid.uuid4().hex
 
 
+def _check_executor(router, provider, monitor, clock, now, id_factory) -> None:
+    """DESIGN 7 v1.1085: refuse, in argument order, each of ``Executor``'s first six arguments that the executor
+    could not use, so a misconfigured executor fails when it is built, not after a paid provider call. ``router``
+    by ``isinstance``, since the executor reads several of its parts; ``provider`` and ``monitor`` by the one method
+    the executor calls on each, a class refused as v1.873 refuses one, and a ``provider`` of None taken for an
+    executor that only logs modes by ``.record_mode``; ``clock``, ``now`` and ``id_factory`` by
+    ``callable`` alone, since calling one here would move a fake clock or an ID sequence the caller steps."""
+    if not isinstance(router, Router):
+        raise ValueError(f"router must be a Router, got {type(router).__name__}")
+    if provider is not None and (isinstance(provider, type) or not callable(getattr(provider, "complete", None))):
+        raise ValueError(f"provider must be None or an object with a callable complete, got {type(provider).__name__}")
+    if monitor is not None and (isinstance(monitor, type) or not callable(getattr(monitor, "record", None))):
+        raise ValueError(f"monitor must be None or an object with a callable record, got {type(monitor).__name__}")
+    if not callable(clock):
+        raise ValueError(f"clock must be a callable, got {type(clock).__name__}")
+    if now is not None and not callable(now):
+        raise ValueError(f"now must be None or a callable, got {type(now).__name__}")
+    if id_factory is not None and not callable(id_factory):
+        raise ValueError(f"id_factory must be None or a callable, got {type(id_factory).__name__}")
+
+
 class Executor:
     """Executes calls against the primary model, falling back on provider errors.
 
     ``clock`` returns seconds for latency timing, a latency that is not a finite number above 0, as a
     clock that steps back gives, written as 0.0 (DESIGN 7 v1.937), ``now`` returns an ISO 8601
-    UTC timestamp and ``id_factory`` returns a call ID; all are injectable. ``ledger``, None
+    UTC timestamp and ``id_factory`` returns a call ID; all are injectable. From v1.1085 the constructor refuses,
+    with a ``ValueError`` naming the argument and its type, a ``router`` that is no :class:`Router`, a ``provider``
+    or ``monitor`` that is neither None nor an object, not a class, with a callable ``complete`` or ``record``, a
+    ``clock`` that is not callable and a ``now`` or ``id_factory`` that is neither None nor callable, before any
+    attribute is set (DESIGN 7 v1.1085). ``ledger``, None
     or a :class:`BudgetLedger`, holds each provider call's estimate before it and settles its
     measured cost after (DESIGN 7 v1.595); a ``downgrade`` budget moves a call to the next route
     entry that clears the bar, and a ``day`` or ``month`` budget reads its window from ``now``
@@ -224,6 +249,7 @@ class Executor:
                  rate_limiter: Optional[RateLimiter] = None,
                  open_after_errors: Optional[int] = None,
                  open_for_s: float = 60.0):
+        _check_executor(router, provider, monitor, clock, now, id_factory)  # DESIGN 7 v1.1085: first, in argument order
         if ledger is not None and not isinstance(ledger, BudgetLedger):
             raise ValueError(f"ledger must be None or a BudgetLedger, got {type(ledger).__name__}")
         if random is not None and not callable(random):
