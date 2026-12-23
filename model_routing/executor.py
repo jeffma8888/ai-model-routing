@@ -16,7 +16,7 @@ from dataclasses import dataclass, replace
 from datetime import datetime, timezone
 from typing import Callable, Dict, Iterable, List, Optional, Sequence, Tuple
 
-from .budget import BudgetExceeded, BudgetLedger, RateLimited, RateLimiter, billing_bound
+from .budget import BudgetExceeded, BudgetLedger, RateLimited, RateLimiter, _instant, billing_bound
 from .delegation import DELEGATE, INLINE, DelegationDecision
 from .procedures import Procedure
 from .providers import Provider, ProviderError, _seconds
@@ -150,6 +150,24 @@ def _new_id() -> str:
     return uuid.uuid4().hex
 
 
+def _stamp(value) -> str:
+    """DESIGN 7 v1.1088: a value ``now`` returned, taken when 4.6 reads it as a budget's ``at``, an ISO 8601
+    timestamp ``str``; else a ``ValueError`` naming ``now``, raised where the executor read it."""
+    try:
+        _instant(value)
+    except ValueError:
+        raise ValueError(f"now must return an ISO 8601 timestamp str, got {value!r}") from None
+    return value
+
+
+def _call_id(value) -> str:
+    """DESIGN 7 v1.1088: a value ``id_factory`` returned, taken when it is a non-empty ``str``, as v1.697 takes a
+    ``session_id``; else a ``ValueError`` naming ``id_factory``, raised when the call starts."""
+    if not isinstance(value, str) or not value:
+        raise ValueError(f"id_factory must return a non-empty str, got {value!r}")
+    return value
+
+
 def _check_executor(router, provider, monitor, clock, now, id_factory) -> None:
     """DESIGN 7 v1.1085: refuse, in argument order, each of ``Executor``'s first six arguments that the executor
     could not use, so an executor given one of these values fails when it is built, not after a paid provider call. ``router``
@@ -192,7 +210,11 @@ class Executor:
     ``clock`` that is not callable and a ``now`` or ``id_factory`` that is neither None nor callable, before any
     attribute is set (DESIGN 7 v1.1085). From v1.1086 ``.call``, ``.call_workflow`` and a ``.call_delegated`` given
     no ``harness`` refuse, as their first step, an executor whose ``provider`` is None, while ``.record_mode``,
-    ``.call_pair`` and a ``.call_delegated`` given a ``harness`` run on it (DESIGN 7 v1.1086). ``ledger``, None
+    ``.call_pair`` and a ``.call_delegated`` given a ``harness`` run on it (DESIGN 7 v1.1086). From v1.1088 each
+    value ``now`` returns must be an ISO 8601 timestamp ``str`` that 4.6 reads as a budget's ``at``, and each value
+    ``id_factory`` returns a non-empty ``str``; the executor checks each where it reads it and raises a
+    ``ValueError`` naming the callable and the value, so a log never holds a ``ts`` or ``call_id`` 8.1 does not
+    give (DESIGN 7 v1.1088). ``ledger``, None
     or a :class:`BudgetLedger`, holds each provider call's estimate before it and settles its
     measured cost after (DESIGN 7 v1.595); a ``downgrade`` budget moves a call to the next route
     entry that clears the bar, and a ``day`` or ``month`` budget reads its window from ``now``
@@ -554,7 +576,7 @@ class Executor:
         (7 v1.901). From v1.900 a harness whose signature takes ``time_left_s`` is passed the time left, and none
         left makes no harness call (7 v1.900)."""
         task = self.router.tasks[task_name]
-        registry, call_id, call_tags = self.router.registry, self.id_factory(), dict(tags or {})
+        registry, call_id, call_tags = self.router.registry, _call_id(self.id_factory()), dict(tags or {})
         order, attempts, moves = (decision.primary, *decision.fallbacks), [], []
         throttle = None  # DESIGN 7 v1.799: the batch flag and each side refused so far, as .call's (v1.792)
         if self.rate_limiter is not None:
@@ -562,7 +584,7 @@ class Executor:
 
         def note(fields: dict) -> None:  # DESIGN 7 v1.681: a budget record, as 8.1 v1.598
             if self.monitor is not None:
-                self.monitor.record({"ts": self.now(), "call_id": call_id, "task": decision.task,
+                self.monitor.record({"ts": _stamp(self.now()), "call_id": call_id, "task": decision.task,
                                      **_policy_key(label), "tags": dict(call_tags), **fields})
 
         moving = None  # DESIGN 7 v1.681: the last downgrade refusal while the call is moving
@@ -983,7 +1005,7 @@ class Executor:
                              f"got {type(validate).__name__}")
         seconds = _deadline_seconds(deadline_s)  # DESIGN 7 v1.896: after the checks before it, before any read
         deadline = None if seconds is None else (self.clock(), seconds)  # the run's one start read
-        run_id = self.id_factory()
+        run_id = _call_id(self.id_factory())
         call_tags.update({"workflow": decision.workflow, "workflow_run": run_id})
         results: List[CallResult] = []
         costs: List[float] = []
@@ -1099,7 +1121,7 @@ class Executor:
         if not isinstance(input_tokens, int) or isinstance(input_tokens, bool) or input_tokens < 0:
             raise ValueError(f"input_tokens must be an int >= 0, got {input_tokens!r}")
         tags = _call_tags(tags)  # DESIGN 7 v1.687's check, which the entry points share from v1.1074
-        rec = {"ts": self.now(), "call_id": self.id_factory(), "task": decision.task,
+        rec = {"ts": _stamp(self.now()), "call_id": _call_id(self.id_factory()), "task": decision.task,
                "flavor": decision.flavor, "parent": decision.parent, "advised_mode": decision.mode,
                "actual_mode": actual_mode, "reason": decision.reason, "work_input_tokens": input_tokens, "tags": tags}
         if self.monitor is not None:
@@ -1121,10 +1143,10 @@ class Executor:
                  deadline: Optional[Tuple[float, float]] = None) -> CallResult:
         task = self.router.tasks[task_name]
         registry = self.router.registry
-        call_id = self.id_factory()
+        call_id = _call_id(self.id_factory())
         pair = shadow_id = None
         if shadow is not None:  # DESIGN 7 and 8.1 v1.607: both IDs before any provider call
-            shadow_id = self.id_factory()
+            shadow_id = _call_id(self.id_factory())
             if shadow_id == call_id:  # review iter-456 must-fix 1
                 raise ValueError(f"id_factory returned {call_id!r} again for the call's shadow")
             # 8.1 v1.618: and whether the call was given a check, on both calls' records
@@ -1142,7 +1164,7 @@ class Executor:
 
             def note(fields: dict) -> None:  # DESIGN 7 and 8.1 v1.598: a budget record
                 if self.monitor is not None:
-                    self.monitor.record({"ts": self.now(), "call_id": call_id,
+                    self.monitor.record({"ts": _stamp(self.now()), "call_id": call_id,
                                          "task": decision.task, **_policy_key(policy_label),
                                          "tags": dict(call_tags), **(pair or {}), **fields})
 
@@ -1224,7 +1246,7 @@ class Executor:
 
             def note(fields: dict) -> None:
                 if self.monitor is not None:
-                    self.monitor.record({"ts": self.now(), "call_id": call_id,
+                    self.monitor.record({"ts": _stamp(self.now()), "call_id": call_id,
                                          "task": decision.task, **_policy_key(policy_label),
                                          "tags": dict(tags), **pair, **fields})
                 # marked only once recorded: _attempt raises its own refusal right after this
@@ -1517,7 +1539,7 @@ class Executor:
     def _at(self) -> dict:
         """``{"at": now()}`` for a ledger with a day or month budget, else ``{}`` (7 v1.596)."""
         if any(budget.window != "total" for budget in self.ledger.budgets):
-            return {"at": self.now()}
+            return {"at": _stamp(self.now())}
         return {}
 
     def _procedure(self, proc: Procedure, messages: List[dict], task, registry, validate, log,
@@ -1745,7 +1767,7 @@ class Executor:
         (DESIGN 7 and 8.1 v1.814): the call's ID, task, flavor, any policy label and tags, then its attempts'
         number and a copy of each refusal's move."""
         if self.monitor is not None:
-            self.monitor.record({"ts": self.now(), "call_id": call_id, "task": decision.task,
+            self.monitor.record({"ts": _stamp(self.now()), "call_id": call_id, "task": decision.task,
                                  "flavor": decision.flavor, **_policy_key(label), "tags": dict(tags),
                                  "throttle_event": "refused", "attempts": len(limited.attempts),
                                  "throttle_moves": [dict(move) for move in limited.throttle_moves]})
@@ -1756,7 +1778,7 @@ class Executor:
         (DESIGN 7 and 8.1 v1.878): the call's ID, task, flavor, any policy label and tags, then ``deadline_s``, the
         seconds from the call's start read to the read that cut and the entries not started, in route order."""
         if self.monitor is not None:
-            self.monitor.record({"ts": self.now(), "call_id": call_id, "task": decision.task,
+            self.monitor.record({"ts": _stamp(self.now()), "call_id": call_id, "task": decision.task,
                                  "flavor": decision.flavor, **_policy_key(label), "tags": dict(tags),
                                  "deadline_event": "cut", "deadline_s": seconds, "elapsed_s": elapsed,
                                  "deadline_cut": list(cut)})
@@ -1771,7 +1793,7 @@ class Executor:
                 throttles: Optional[List[dict]] = None, health: Optional[List[dict]] = None) -> dict:
         model = registry.get(attempt.model) if family is None else None  # None: a closing record
         record = {
-            "ts": self.now(),
+            "ts": _stamp(self.now()),
             "call_id": call_id,
             "task": decision.task,
             "flavor": decision.flavor,
