@@ -1,0 +1,269 @@
+"""DESIGN 7 v1.1085 (row EXEC1, SCOUT iter 1060 probe): ``Executor`` refuses, when it is built, a ``router`` that is
+no ``Router``, a ``provider`` or ``monitor`` that is a class or has no callable ``complete`` or ``record``, and a
+``clock``, ``now`` or ``id_factory`` that is not callable, each with a ``ValueError`` naming the argument and its
+type, before any attribute is set and so before any provider call; a subclass and a test double still pass."""
+import functools
+import re
+from pathlib import Path
+
+import pytest
+
+import model_routing.executor as executor_module
+from model_routing import Budget, BudgetLedger, Completion, Executor, FakeProvider, Model, Monitor, Registry, Router, \
+    Stats, Task
+from model_routing.delegation import _PerCallRouter, _WorkCallsRouter
+
+ROOT = Path(__file__).resolve().parents[1]
+DESIGN = ROOT / "DESIGN.md"
+CHANGELOG = ROOT / "CHANGELOG.md"
+END = "; earlier versions are in CHANGELOG.md)"
+MESSAGES = [{"role": "user", "content": "x"}]
+
+
+def _no_dash(text):
+    return text.isascii() and "\u2013" not in text and "\u2014" not in text
+
+
+def _registry():
+    return Registry([Model(id="fiction/cheap", family="small", price_in=1.0, price_out=2.0, context_window=8000),
+                     Model(id="fiction/mid", family="medium", price_in=3.0, price_out=6.0, context_window=8000)])
+
+
+def _router(cls=Router):
+    stats = Stats()
+    stats.add("judge", "fiction/cheap", 90, 100)
+    stats.add("judge", "fiction/mid", 95, 100)
+    task = Task(name="judge", bar=0.7, min_samples=10, expected_input_tokens=1000, expected_output_tokens=200)
+    return cls(_registry(), {"judge": task}, stats)
+
+
+PAID = []
+
+
+def _answer(received):
+    PAID.append(received)
+    return Completion("accepted", 31, 7)
+
+
+def _provider():
+    return FakeProvider({"fiction/cheap": _answer, "fiction/mid": _answer})
+
+
+class _ProviderDouble:
+    """A provider of the caller's own: no `Provider` subclass, one `complete`."""
+
+    def __init__(self):
+        self.calls = []
+
+    def complete(self, model_id, messages, timeout_s, **kwargs):
+        self.calls.append(model_id)
+        return Completion("accepted", 31, 7)
+
+
+class _MonitorDouble:
+    """A monitor that is no `Monitor` (DESIGN 7 v1.616): one `record`."""
+
+    def __init__(self):
+        self.records = []
+
+    def record(self, rec):
+        self.records.append(rec)
+
+
+class _CompleteIsNoCallable:
+    complete = "a str, not a method"
+
+
+class _RecordIsNoCallable:
+    record = 5
+
+
+R = "router must be a Router, got "
+P = "provider must be None or an object with a callable complete, got "
+M = "monitor must be None or an object with a callable record, got "
+C = "clock must be a callable, got "
+N = "now must be None or a callable, got "
+I = "id_factory must be None or a callable, got "
+REFUSED = [
+    ("router 5", lambda: ((5, _provider()), {}), R + "int"),
+    ("router None", lambda: ((None, _provider()), {}), R + "NoneType"),
+    ("router the Router class", lambda: ((Router, _provider()), {}), R + "type"),
+    ("router a tasks dict", lambda: (({"judge": 1}, _provider()), {}), R + "dict"),
+    ("provider 5", lambda: ((_router(), 5), {}), P + "int"),
+    ("provider object()", lambda: ((_router(), object()), {}), P + "object"),
+    ("provider the FakeProvider class", lambda: ((_router(), FakeProvider), {}), P + "type"),
+    ("provider whose complete is no callable", lambda: ((_router(), _CompleteIsNoCallable()), {}),
+     P + "_CompleteIsNoCallable"),
+    ("monitor the path README's Monitor takes", lambda: ((_router(), _provider()), {"monitor": "calls.jsonl"}),
+     M + "str"),
+    ("monitor 5", lambda: ((_router(), _provider()), {"monitor": 5}), M + "int"),
+    ("monitor object()", lambda: ((_router(), _provider()), {"monitor": object()}), M + "object"),
+    ("monitor the Monitor class", lambda: ((_router(), _provider()), {"monitor": Monitor}), M + "type"),
+    ("monitor whose record is no callable", lambda: ((_router(), _provider()), {"monitor": _RecordIsNoCallable()}),
+     M + "_RecordIsNoCallable"),
+    ("clock 5", lambda: ((_router(), _provider()), {"clock": 5}), C + "int"),
+    ("clock None", lambda: ((_router(), _provider()), {"clock": None}), C + "NoneType"),
+    ("now 5", lambda: ((_router(), _provider()), {"now": 5, "monitor": Monitor()}), N + "int"),
+    ("now a timestamp str", lambda: ((_router(), _provider()), {"now": "2026-12-22T00:00:00Z"}), N + "str"),
+    ("id_factory 5", lambda: ((_router(), _provider()), {"id_factory": 5}), I + "int"),
+    ("id_factory a str", lambda: ((_router(), _provider()), {"id_factory": "abc"}), I + "str"),
+]
+
+
+@pytest.mark.parametrize("label, given, words", REFUSED, ids=[x[0] for x in REFUSED])
+def test_each_probe_value_is_refused_when_the_executor_is_built_with_its_words(label, given, words):
+    args, kwargs = given()
+    PAID.clear()
+    with pytest.raises(ValueError, match="^" + re.escape(words) + "$"):
+        Executor(*args, **kwargs)
+    assert PAID == []
+
+
+@pytest.mark.parametrize("label, given, words", REFUSED, ids=[x[0] for x in REFUSED])
+def test_a_refused_executor_sets_no_attribute(label, given, words):
+    args, kwargs = given()
+    executor = Executor.__new__(Executor)
+    with pytest.raises(ValueError, match="^" + re.escape(words) + "$"):
+        executor.__init__(*args, **kwargs)
+    assert vars(executor) == {}
+
+
+def test_the_readme_path_as_monitor_is_refused_with_no_provider_call_and_no_file(tmp_path, monkeypatch):
+    monkeypatch.chdir(tmp_path)
+    provider = _ProviderDouble()
+    with pytest.raises(ValueError, match="^" + re.escape(M + "str") + "$"):
+        Executor(_router(), provider, monitor="calls.jsonl")
+    assert provider.calls == [] and list(tmp_path.iterdir()) == []
+
+
+def test_a_bad_now_is_refused_before_any_record():
+    monitor = _MonitorDouble()
+    with pytest.raises(ValueError, match="^" + re.escape(N + "int") + "$"):
+        Executor(_router(), _ProviderDouble(), monitor=monitor, now=5)
+    assert monitor.records == []
+
+
+def test_the_checks_come_in_argument_order_and_before_the_ledger_check():
+    bad = {"monitor": 5, "clock": 5, "now": 5, "id_factory": 5}
+    with pytest.raises(ValueError, match="^" + re.escape(R + "int") + "$"):
+        Executor(5, 5, **bad)
+    with pytest.raises(ValueError, match="^" + re.escape(P + "int") + "$"):
+        Executor(_router(), 5, **bad)
+    order = [("monitor", M), ("clock", C), ("now", N), ("id_factory", I)]
+    for k, (name, words) in enumerate(order):
+        kwargs = dict(bad)
+        for done, _ in order[:k]:
+            kwargs.pop(done)
+        with pytest.raises(ValueError, match="^" + re.escape(words + "int") + "$"):
+            Executor(_router(), _provider(), **kwargs)
+    with pytest.raises(ValueError, match="^" + re.escape(M + "int") + "$"):
+        Executor(_router(), _provider(), monitor=5, ledger=5)
+    with pytest.raises(ValueError, match="^" + re.escape(I + "int") + "$"):
+        Executor(_router(), _provider(), id_factory=5, ledger=5)
+    with pytest.raises(ValueError, match="^ledger must be None or a BudgetLedger, got int$"):
+        Executor(_router(), _provider(), ledger=5)
+
+
+def test_a_subclass_a_provider_double_a_monitor_double_and_callables_are_taken_and_answer():
+    class SubRouter(Router):
+        pass
+
+    provider, monitor = _ProviderDouble(), _MonitorDouble()
+    executor = Executor(_router(SubRouter), provider, monitor=monitor, clock=functools.partial(float, 0),
+                        now=lambda: "2026-12-22T00:00:00Z", id_factory=lambda: "c1")
+    result = executor.call("judge", MESSAGES)
+    assert (result.model, result.call_id, provider.calls) == ("fiction/cheap", "c1", ["fiction/cheap"])
+    assert [(r["call_id"], r["ts"]) for r in monitor.records] == [("c1", "2026-12-22T00:00:00Z")]
+    PAID.clear()
+    real = Monitor()
+    result = Executor(_router(), _provider(), monitor=real, clock=lambda: 0.0).call("judge", MESSAGES)
+    assert result.model == "fiction/cheap" and len(PAID) == 1 and len(real.records) == 1
+
+
+def test_a_provider_of_none_is_taken_for_record_mode_and_its_call_raises_with_no_record():
+    monitor = _MonitorDouble()
+    executor = Executor(_router(), None, monitor=monitor)
+    assert executor.provider is None
+    with pytest.raises(AttributeError, match="'NoneType' object has no attribute 'complete'"):
+        executor.call("judge", MESSAGES)
+    assert monitor.records == []
+
+
+def test_now_and_id_factory_none_take_their_defaults():
+    executor = Executor(_router(), _provider(), now=None, id_factory=None)
+    assert executor.now is executor_module._utc_now and executor.id_factory is executor_module._new_id
+    assert Executor(_router(), _provider()).clock is executor_module.time.monotonic
+
+
+def test_a_ledger_and_the_delegation_sub_routers_still_pass():
+    ledger = BudgetLedger([Budget("all", 10.0, "refuse")])
+    assert Executor(_router(), _provider(), ledger=ledger).ledger is ledger
+    assert issubclass(_PerCallRouter, Router) and issubclass(_WorkCallsRouter, Router)
+
+
+def test_the_class_docstring_names_the_checks():
+    doc = " ".join(Executor.__doc__.split())
+    assert ("From v1.1085 the constructor refuses, with a ``ValueError`` naming the argument and its type, a "
+            "``router`` that is no :class:`Router`, a ``provider`` or ``monitor`` that is neither None nor an object, "
+            "not a class, with a callable ``complete`` or ``record``, a ``clock`` that is not callable and a ``now`` "
+            "or ``id_factory`` that is neither None nor callable, before any attribute is set (DESIGN 7 v1.1085).") in doc
+
+
+V1_691 = "- v1.691 the depth in a hand-off's tags (row DEL3, 13.1 and 13.6 v1.691): "
+
+
+def _block():
+    lines = DESIGN.read_text(encoding="utf-8").split("\n")
+    [start] = [k for k, x in enumerate(lines) if x.startswith("- v1.1085 ")]
+    [end] = [k for k, x in enumerate(lines) if x.startswith(V1_691)]
+    return lines[start:end], lines[start - 1]
+
+
+def test_design_7_states_v1_1085_after_v1_1077s_block_and_before_v1_691s_bullet():
+    block, before = _block()
+    assert before.startswith("  - Tests (tests/test_plain_call_handoff_tags_v1_1077.py): ")
+    assert len(block) == 6 and all(_no_dash(x) and len(x.encode("utf-8")) <= 6000 for x in block)
+    assert block[0].startswith("- v1.1085 an executor's first six arguments checked when it is built (row EXEC1, "
+                               "SCOUT iter 1060 probe; ")
+    heads = ["  - Checks, ", "  - The rule: ", "  - Not in this version: ", "  - Changed: ",
+             "  - Tests (tests/test_executor_args_v1_1085.py): "]
+    assert all(x.startswith(head) for x, head in zip(block[1:], heads))
+    text = DESIGN.read_text(encoding="utf-8")
+    seven = text[text.index("## 7. Execution with fallback"):text.index("## 8. Monitoring and cost attribution")]
+    assert seven.count("- v1.1085 ") == 1
+
+
+def test_the_checks_item_names_every_refusal_in_the_codes_words():
+    checks = _block()[0][1]
+    for words in (R, P, M, C, N, I):
+        assert "`" + words + "<type>`" in checks
+    assert "before any attribute is set and before v1.595's `ledger` check, in argument order" in checks
+    assert "a bad `monitor` and a bad `ledger` names the `monitor`, where to v1.1084 it named the `ledger`" in checks
+
+
+def test_the_lead_names_each_probe_case_and_not_in_this_version_names_rows_exec2_and_exec3():
+    block = _block()[0]
+    for said in ("`Executor(router, provider, monitor=\"calls.jsonl\")`", "`AttributeError: 'str' object has no "
+                 "attribute 'record'`", "`now=5` paid the provider call", "`clock=5`, `clock=None` and "
+                 "`id_factory=5` raised a `TypeError` before any provider call",
+                 "`Executor(5, provider)` and `Executor(router, 5)` built"):
+        assert said in block[0], said
+    assert "(row EXEC3)" in block[3] and "(row EXEC2)" in block[3]
+
+
+def test_the_changelog_ends_with_v1_1085_and_the_status_line_leads_with_it():
+    line = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")
+    assert line[-1].startswith("- v1.1085 (2026-12-22): spec, code and tests (7, row EXEC1, SCOUT iter 1060 probe). ")
+    assert line[-1].endswith(" A subclass and a test double still pass.")
+    assert line[-2].startswith("- v1.1084 (2026-12-22): ")
+    assert sum(x.startswith("- v1.1085 ") for x in line) == 1
+    assert _no_dash(line[-1]) and len(line[-1].encode("utf-8")) <= 600
+    status = DESIGN.read_text(encoding="utf-8").split("\n")[2]
+    clause = ("v1.1085, spec, code and tests: `Executor` refuses, when it is built, a `router` that is no `Router`, a "
+              "`provider` or `monitor` that is not None and has no callable `complete` or `record`, and a `clock`, "
+              "`now` or `id_factory` that is not callable, each with a `ValueError`, so a misconfigured executor fails "
+              "before its first provider call (row EXEC1)")
+    assert status.startswith("Status: v1.1085, 2026-12-22 (" + clause + "; v1.1084, docs and tests: ")
+    assert status.endswith(" (row MSG1c)" + END)
+    assert "; v1.1080, " not in status and "(row MSG1b)" not in status  # v1.1085's clause pushed v1.1080's off
+    assert status.count("; v1.") == 4 and _no_dash(status) and len(status.encode("utf-8")) <= 6000

@@ -242,19 +242,29 @@ def test_the_v1_1082_block_and_the_7_v1_11_bullet_are_restated_in_place_with_the
     assert _no_dash(_v1_11()) and len(_v1_11().encode("utf-8")) <= 6000
 
 
-def test_the_changelog_ends_with_v1_1084_and_the_status_line_leads_with_it():
+def test_the_changelog_holds_v1_1084_and_its_clause_comes_second_in_the_status_line():
+    # named test_the_changelog_ends_with_v1_1084_and_the_status_line_leads_with_it until v1.1085 (row EXEC1),
+    # whose line follows it and whose clause leads
+    """Named by DESIGN 10 v1.946's test-names rule, not for the clause's place now: `leads_with_it` while the
+    clause leads, `comes_second` at every place after the first and before the last, `ends_the_status_line` at
+    the last and `has_left_the_status_line` once it is pushed off, since the name changes only where the
+    assertions change form, and at every place between they pin the clause between the one before it and the
+    one after it the same way (row SAME4f, review iter-1046 nit 1)."""
     line = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")
-    assert line[-1].startswith("- v1.1084 (2026-12-22): docs and tests (5.2, 7, row ROUTER1b, review iter-1062 "
+    assert line[-2].startswith("- v1.1084 (2026-12-22): docs and tests (5.2, 7, row ROUTER1b, review iter-1062 "
                                "should-fix 1 to 3, nits 1 to 5). ")
-    assert line[-1].endswith(" No function, message or output changes.")
-    assert line[-2].startswith("- v1.1083 (2026-12-22): ")
+    assert line[-2].endswith(" No function, message or output changes.")
+    assert line[-3].startswith("- v1.1083 (2026-12-22): ")
+    assert line[-1].startswith("- v1.1085 (2026-12-22): ")  # from v1.1085 (row EXEC1)
     assert sum(x.startswith("- v1.1084 ") for x in line) == 1
-    assert _no_dash(line[-1]) and len(line[-1].encode("utf-8")) <= 600
+    assert _no_dash(line[-2]) and len(line[-2].encode("utf-8")) <= 600
     status = _lines()[2]
     clause = ("v1.1084, docs and tests: DESIGN 5.2 v1.1082 and 7 v1.11 name each way a key and its task's name still "
               "differ, the side tokens that give `_PerCallRouter` a briefed copy of the stats, and what a `priors` of "
               "another type did to v1.1081; the 5.2 heading reads `Mapping[str, Task]` (row ROUTER1b)")
-    assert status.startswith("Status: v1.1084, 2026-12-22 (" + clause + "; v1.1083, docs and tests: ")
-    assert status.endswith(" (row MSG1b)" + END)
+    assert status.startswith("Status: v1.1085, 2026-12-22 (v1.1085, ")  # the newest version leads (each version moves this pin)
+    assert status.count("(row EXEC1); " + clause + "; v1.1083, docs and tests: ") == 1  # from v1.1085 (row EXEC1)
+    assert status.endswith(" (row MSG1c)" + END)  # from v1.1085 (row EXEC1)
     assert "; v1.1079, " not in status and "(row MSG1a)" not in status  # v1.1084's clause pushed v1.1079's off
+    assert "; v1.1080, " not in status and "(row MSG1b)" not in status  # from v1.1085 (row EXEC1)
     assert status.count("; v1.") == 4 and _no_dash(status) and len(status.encode("utf-8")) <= 6000

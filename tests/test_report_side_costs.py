@@ -258,7 +258,7 @@ def test_the_changelog_holds_v1_925_and_its_clause_has_left_the_status_line():
     # named test_the_changelog_ends_with_v1_925_and_the_status_line_leads_with_it until v1.926 (row DEL1ic1), whose
     # line follows it and whose clause leads
     changelog = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")
-    last = changelog[-160]
+    last = changelog[-161]
     assert last.startswith("- v1.925 (2026-12-12): spec, code and tests (8.3, row DEL1i, part DEL1ib, review "
                            "iter-861 should-fix 3). `report(..., sides=True)` given a `registry` gives each row "
                            "`root_cost_usd` and `leaf_cost_usd`")
@@ -266,9 +266,9 @@ def test_the_changelog_holds_v1_925_and_its_clause_has_left_the_status_line():
                          "README transcript and evidence file.")
     assert last.isascii() and len(last.encode("utf-8")) <= 600 and not any(d in last for d in NO_DASH)
     assert sum(line.startswith("- v1.925 ") for line in changelog) == 1
-    assert changelog[-161].startswith("- v1.924 (2026-12-12): ")
+    assert changelog[-162].startswith("- v1.924 (2026-12-12): ")
     status = DESIGN.read_text(encoding="utf-8").split("\n")[2]
-    assert status.startswith("Status: v1.1084, 2026-12-22 (v1.1084, ")
+    assert status.startswith("Status: v1.1085, 2026-12-22 (v1.1085, ")
     assert "; v1.925, " not in status and "(row DEL1ib)" not in status  # from v1.930 (row PRICE1f)
     # v1.925's clause pushed v1.920's (row ENSEMBLE4a) off, and v1.926's v1.921's (row ENSEMBLE4b); from v1.929
     # (row DOC98) v1.924's is off too
@@ -276,4 +276,4 @@ def test_the_changelog_holds_v1_925_and_its_clause_has_left_the_status_line():
     assert "; v1.920, " not in status and "(row ENSEMBLE4a)" not in status
     assert "; v1.921, " not in status and "(row ENSEMBLE4b)" not in status
     assert status.count("; v1.") == 4 and status.isascii()
-    assert status.endswith("(row MSG1b); earlier versions are in CHANGELOG.md)")
+    assert status.endswith("(row MSG1c); earlier versions are in CHANGELOG.md)")
