@@ -157,12 +157,14 @@ LINE = '- v1.1014 (2026-12-17): spec and tests (4.3, row CAL8b, review iter-966 
 CLAUSE = 'v1.1014, spec and tests: DESIGN 4.3 says a results file of rows sharing one item, grown by more of them, is refused as a later file of them is, and that an item naming no trial is written `null` or `""`; no package module changes (row CAL8b)'
 
 
-def test_design_4_3_holds_v1_1014_after_v1_1011_and_ends_the_section():
+def test_design_4_3_holds_v1_1014_after_v1_1011_and_before_v1_1095s_block():
+    # named test_design_4_3_holds_v1_1014_after_v1_1011_and_ends_the_section until v1.1095 (row STKEY1), whose
+    # block follows v1.1014's items and ends 4.3
     text = DESIGN.read_text(encoding="utf-8")
     lines = text[text.index("### 4.3 "):text.index("### 4.4 ")].split("\n")
     [at] = [i for i, x in enumerate(lines) if x.startswith("  - v1.1011 tests (tests/test_calibrate_item_values_v1_1011.py): ")]
     assert lines[at + 1:at + 1 + len(ITEMS)] == ITEMS
-    assert lines[at + 1 + len(ITEMS):] == ["", ""]
+    assert lines[at + 1 + len(ITEMS)].startswith("- v1.1095 stats keys (row STKEY1, ")  # from v1.1095 (row STKEY1)
     for x in ITEMS:
         assert x.isascii() and not any(d in x for d in NO_DASH) and len(x.encode("utf-8")) <= 6000
         assert text.count(x) == 1
@@ -184,15 +186,15 @@ def test_the_changelog_holds_v1_1014_and_its_clause_has_left_the_status_line():
     # test_the_changelog_holds_v1_1014_and_its_clause_ends_the_status_line until v1.1019 (row CAL9d), whose
     # clause pushed v1.1014's off
     changelog = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")
-    assert changelog[-81] == LINE
-    assert changelog[-82].startswith("- v1.1013 (2026-12-17): ")
+    assert changelog[-82] == LINE
+    assert changelog[-83].startswith("- v1.1013 (2026-12-17): ")
     assert sum(x.startswith("- v1.1014 ") for x in changelog) == 1
     assert LINE.isascii() and not any(d in LINE for d in NO_DASH) and len(LINE.encode("utf-8")) <= 600
     status = DESIGN.read_text(encoding="utf-8").split("\n")[2]
-    assert status.startswith("Status: v1.1094, 2026-12-23 (v1.1094, ")  # the newest version leads (each version moves this pin)
+    assert status.startswith("Status: v1.1095, 2026-12-23 (v1.1095, ")  # the newest version leads (each version moves this pin)
     assert CLAUSE not in status and "; v1.1014, " not in status and "(row CAL8b)" not in status  # from v1.1019 (row CAL9d)
     assert "; v1.1013, " not in status and "(row CAL7e)" not in status  # from v1.1018 (row CAL9c)
     assert "; v1.1009, " not in status and "(row CAL7b)" not in status  # v1.1014's clause pushed v1.1009's off
     assert "; v1.1010, " not in status and "(row CAL7c)" not in status  # from v1.1015 (row CAL9)
-    assert status.endswith(" (row EXEC3a); earlier versions are in CHANGELOG.md)")
+    assert status.endswith(" (row EXCL1); earlier versions are in CHANGELOG.md)")
     assert status.count("; v1.") == 4 and status.isascii() and len(status.encode("utf-8")) <= 6000

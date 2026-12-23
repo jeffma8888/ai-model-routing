@@ -203,7 +203,7 @@ def test_the_changelog_holds_v1_930_and_its_clause_has_left_the_status_line():
     # named test_the_changelog_ends_with_v1_930_and_the_status_line_leads_with_it until v1.931 (row DOC101), whose
     # line follows it and whose clause leads
     changelog = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")
-    last = changelog[-165]
+    last = changelog[-166]
     assert last.startswith("- v1.930 (2026-12-12): spec, code and tests (8.3, row PRICE1f, the iter 863 finding). "
                            "`report(..., registry=...)` counts a record whose `model` is a JSON array or object, which "
                            "cannot be a dict key, in `unpriced_attempts`")
@@ -211,11 +211,11 @@ def test_the_changelog_holds_v1_930_and_its_clause_has_left_the_status_line():
                          "every README transcript and evidence file.")
     assert last.isascii() and len(last.encode("utf-8")) <= 600 and not any(d in last for d in NO_DASH)
     assert sum(line.startswith("- v1.930 ") for line in changelog) == 1
-    assert changelog[-166].startswith("- v1.929 (2026-12-12): ")
+    assert changelog[-167].startswith("- v1.929 (2026-12-12): ")
     status = DESIGN.read_text(encoding="utf-8").split("\n")[2]
-    assert status.startswith("Status: v1.1094, 2026-12-23 (v1.1094, ")  # from v1.931 (row DOC101)
+    assert status.startswith("Status: v1.1095, 2026-12-23 (v1.1095, ")  # from v1.931 (row DOC101)
     assert "; v1.930, " not in status and "(row PRICE1f)" not in status  # from v1.935 (row REC4)
     assert "; v1.929, " not in status and "(row DOC98)" not in status  # from v1.934 (row REC1)
     # v1.930's clause pushed v1.925's (row DEL1ib) off; the line's last clause is the one the endswith below names
     assert "; v1.925, " not in status and "(row DEL1ib)" not in status
-    assert status.endswith("(row EXEC3a); earlier versions are in CHANGELOG.md)")
+    assert status.endswith("(row EXCL1); earlier versions are in CHANGELOG.md)")

@@ -270,31 +270,32 @@ def test_the_changelog_holds_v1_1083_and_its_clause_has_left_the_status_line():
     assertions change form, and at every place between they pin the clause between the one before it and the
     one after it the same way (row SAME4f, review iter-1046 nit 1)."""
     line = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")
-    assert line[-12].startswith("- v1.1083 (2026-12-22): docs and tests (5.2, row ROUTER1a, review iter-1061 "
+    assert line[-13].startswith("- v1.1083 (2026-12-22): docs and tests (5.2, row ROUTER1a, review iter-1061 "
                                "should-fix 1 to 4, nits 1 to 8). ")
-    assert line[-12].endswith(" No function, message or output changes.")
-    assert line[-13].startswith("- v1.1082 (2026-12-22): ")
-    assert line[-11].startswith("- v1.1084 (2026-12-22): ")  # from v1.1084 (row ROUTER1b)
-    assert line[-10].startswith("- v1.1085 (2026-12-22): ")  # from v1.1085 (row EXEC1)
-    assert line[-9].startswith("- v1.1086 (2026-12-22): ")  # from v1.1086 (row EXEC1a)
-    assert line[-8].startswith("- v1.1087 (2026-12-23): ")  # from v1.1087 (row EXEC1b)
-    assert line[-7].startswith("- v1.1088 (2026-12-23): ")  # from v1.1088 (row EXEC2)
-    assert line[-6].startswith("- v1.1089 (2026-12-23): ")  # from v1.1089 (row EXEC3)
-    assert line[-5].startswith("- v1.1090 (2026-12-23): ")  # from v1.1090 (row EXEC3a)
-    assert line[-4].startswith("- v1.1091 (2026-12-23): ")  # from v1.1091 (row EXCL1)
-    assert line[-3].startswith("- v1.1092 (2026-12-23): ")  # from v1.1092 (row JSONV1)
-    assert line[-2].startswith("- v1.1093 (2026-12-23): ")  # from v1.1093 (row JSONV1a)
-    assert line[-1].startswith("- v1.1094 (2026-12-23): ")  # from v1.1094 (row JSONV1b)
+    assert line[-13].endswith(" No function, message or output changes.")
+    assert line[-14].startswith("- v1.1082 (2026-12-22): ")
+    assert line[-12].startswith("- v1.1084 (2026-12-22): ")  # from v1.1084 (row ROUTER1b)
+    assert line[-11].startswith("- v1.1085 (2026-12-22): ")  # from v1.1085 (row EXEC1)
+    assert line[-10].startswith("- v1.1086 (2026-12-22): ")  # from v1.1086 (row EXEC1a)
+    assert line[-9].startswith("- v1.1087 (2026-12-23): ")  # from v1.1087 (row EXEC1b)
+    assert line[-8].startswith("- v1.1088 (2026-12-23): ")  # from v1.1088 (row EXEC2)
+    assert line[-7].startswith("- v1.1089 (2026-12-23): ")  # from v1.1089 (row EXEC3)
+    assert line[-6].startswith("- v1.1090 (2026-12-23): ")  # from v1.1090 (row EXEC3a)
+    assert line[-5].startswith("- v1.1091 (2026-12-23): ")  # from v1.1091 (row EXCL1)
+    assert line[-4].startswith("- v1.1092 (2026-12-23): ")  # from v1.1092 (row JSONV1)
+    assert line[-3].startswith("- v1.1093 (2026-12-23): ")  # from v1.1093 (row JSONV1a)
+    assert line[-2].startswith("- v1.1094 (2026-12-23): ")  # from v1.1094 (row JSONV1b)
+    assert line[-1].startswith("- v1.1095 (2026-12-23): ")  # from v1.1095 (row STKEY1)
     assert sum(x.startswith("- v1.1083 ") for x in line) == 1
-    assert _no_dash(line[-12]) and len(line[-12].encode("utf-8")) <= 600
+    assert _no_dash(line[-13]) and len(line[-13].encode("utf-8")) <= 600
     status = _lines()[2]
     clause = ("v1.1083, docs and tests: DESIGN 5.2 v1.1082 says no router is built on a mapping that, as given, routes "
               "a task on another task's trials, where it said a task never is, names `_PerCallRouter`'s briefed copy "
               "of the stats and what a caller who keyed a task under another name does now; the v1.11 test again "
               "tells the key from the name (row ROUTER1a)")
-    assert status.startswith("Status: v1.1094, 2026-12-23 (v1.1094, ")  # the newest version leads (each version moves this pin)
+    assert status.startswith("Status: v1.1095, 2026-12-23 (v1.1095, ")  # the newest version leads (each version moves this pin)
     assert clause not in status and "; v1.1083, " not in status and "(row ROUTER1a)" not in status  # from v1.1088 (row EXEC2)
-    assert status.endswith(" (row EXEC3a)" + END)  # from v1.1094 (row JSONV1b)
+    assert status.endswith(" (row EXCL1)" + END)  # from v1.1095 (row STKEY1)
     assert "; v1.1078, " not in status and "(row TAG1c)" not in status  # v1.1083's clause pushed v1.1078's off
     assert "; v1.1079, " not in status and "(row MSG1a)" not in status  # from v1.1084 (row ROUTER1b)
     assert "; v1.1082, " not in status and "(row ROUTER1)" not in status  # from v1.1087 (row EXEC1b)

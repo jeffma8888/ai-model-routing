@@ -450,17 +450,22 @@ def test_the_tests_item_names_this_file():
     assert len(tests.encode("utf-8")) <= 6000 and tests.isascii()
 
 
-def test_the_changelog_ends_with_v1_1094_and_the_status_line_leads_with_it():
+def test_the_changelog_holds_v1_1094_and_its_clause_comes_second_in_the_status_line():
+    # named test_the_changelog_ends_with_v1_1094_and_the_status_line_leads_with_it until v1.1095 (row STKEY1),
+    # whose line follows it and whose clause leads
     line = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")
-    assert line[-1].startswith("- v1.1094 (2026-12-23): docs and tests (7, row JSONV1b, review iter-1073 "
+    assert line[-2].startswith("- v1.1094 (2026-12-23): docs and tests (7, row JSONV1b, review iter-1073 "
                                "should-fix 1 to 3). ")
-    assert line[-1].endswith(" No function, message or output changes.")
-    assert line[-2].startswith("- v1.1093 (2026-12-23): ")
-    assert line[-1].isascii() and not any(d in line[-1] for d in NO_DASH) and len(line[-1].encode("utf-8")) <= 600
-    assert " bytes" not in line[-1]  # a CHANGELOG line holds no byte count (15 v1.361)
+    assert line[-2].endswith(" No function, message or output changes.")
+    assert line[-3].startswith("- v1.1093 (2026-12-23): ")
+    assert line[-1].startswith("- v1.1095 (2026-12-23): ")  # from v1.1095 (row STKEY1)
+    assert line[-2].isascii() and not any(d in line[-2] for d in NO_DASH) and len(line[-2].encode("utf-8")) <= 600
+    assert " bytes" not in line[-2]  # a CHANGELOG line holds no byte count (15 v1.361)
     status = _design().split("\n")[2]
-    assert status.startswith("Status: v1.1094, 2026-12-23 (v1.1094, docs and tests: DESIGN 7 v1.1093's rule says the "
-                             "records made before a caller's own `validate` raises stay, ")
+    assert status.startswith("Status: v1.1095, 2026-12-23 (v1.1095, ")  # the newest version leads (each version moves this pin)
+    assert status.count("(row STKEY1); v1.1094, docs and tests: DESIGN 7 v1.1093's rule says the records made "
+                        "before a caller's own `validate` raises stay, ") == 1  # from v1.1095 (row STKEY1)
     assert status.count("its tests pin each (row JSONV1b); v1.1093, docs and tests: ") == 1
-    assert status.endswith("(row EXEC3a)" + END) and "(row EXEC3)" not in status and "; v1.1089, " not in status
+    assert status.endswith("(row EXCL1)" + END) and "(row EXEC3)" not in status and "; v1.1089, " not in status  # from v1.1095 (row STKEY1)
+    assert "; v1.1090, " not in status and "(row EXEC3a)" not in status  # from v1.1095 (row STKEY1)
     assert status.count("; v1.") == 4 and status.isascii() and len(status.encode("utf-8")) <= 6000

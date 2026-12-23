@@ -250,28 +250,31 @@ def test_the_tests_item_names_this_file():
     assert len(block[5].encode("utf-8")) <= 6000 and _no_dash(block[5])
 
 
-def test_the_changelog_holds_v1_1090_and_its_clause_ends_the_status_line():
+def test_the_changelog_holds_v1_1090_and_its_clause_has_left_the_status_line():
     # named test_the_changelog_ends_with_v1_1090_and_the_status_line_leads_with_it until v1.1091 (row EXCL1),
-    # whose line follows it and whose clause leads, and
+    # whose line follows it and whose clause leads,
     # test_the_changelog_holds_v1_1090_and_its_clause_comes_second_in_the_status_line until v1.1094 (row JSONV1b),
-    # whose clause made v1.1090's the line's last
+    # whose clause made v1.1090's the line's last, and
+    # test_the_changelog_holds_v1_1090_and_its_clause_ends_the_status_line until v1.1095 (row STKEY1),
+    # whose clause pushed v1.1090's off
     line = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")
-    assert line[-5].startswith("- v1.1090 (2026-12-23): docs and tests (7, row EXEC3a, review iter-1068 should-fix 1 "
+    assert line[-6].startswith("- v1.1090 (2026-12-23): docs and tests (7, row EXEC3a, review iter-1068 should-fix 1 "
                                "to 3). ")
-    assert line[-5].endswith(" No function, message or output changes.")
-    assert line[-6].startswith("- v1.1089 (2026-12-23): ")
-    assert line[-4].startswith("- v1.1091 (2026-12-23): ")  # from v1.1091 (row EXCL1)
-    assert line[-3].startswith("- v1.1092 (2026-12-23): ")  # from v1.1092 (row JSONV1)
-    assert line[-2].startswith("- v1.1093 (2026-12-23): ")  # from v1.1093 (row JSONV1a)
-    assert line[-1].startswith("- v1.1094 (2026-12-23): ")  # from v1.1094 (row JSONV1b)
-    assert _no_dash(line[-5]) and len(line[-5].encode("utf-8")) <= 600
+    assert line[-6].endswith(" No function, message or output changes.")
+    assert line[-7].startswith("- v1.1089 (2026-12-23): ")
+    assert line[-5].startswith("- v1.1091 (2026-12-23): ")  # from v1.1091 (row EXCL1)
+    assert line[-4].startswith("- v1.1092 (2026-12-23): ")  # from v1.1092 (row JSONV1)
+    assert line[-3].startswith("- v1.1093 (2026-12-23): ")  # from v1.1093 (row JSONV1a)
+    assert line[-2].startswith("- v1.1094 (2026-12-23): ")  # from v1.1094 (row JSONV1b)
+    assert line[-1].startswith("- v1.1095 (2026-12-23): ")  # from v1.1095 (row STKEY1)
+    assert _no_dash(line[-6]) and len(line[-6].encode("utf-8")) <= 600
     status = DESIGN.read_text(encoding="utf-8").split("\n")[2]
-    assert status.startswith("Status: v1.1094, 2026-12-23 (v1.1094, ")  # the newest version leads (each version moves this pin)
-    assert status.count("(row EXCL1); v1.1090, docs and tests: DESIGN 7 v1.1089's rule names a health rule's read of "
-                        "the route's openings as a call's first clock read ") == 1  # from v1.1091 (row EXCL1)
-    assert status.endswith("`time_left_s()` read (row EXEC3a)" + END) and "(row EXEC1)" not in status  # from v1.1094 (row JSONV1b), the line's last
+    assert status.startswith("Status: v1.1095, 2026-12-23 (v1.1095, ")  # the newest version leads (each version moves this pin)
+    assert "(row EXCL1); v1.1090, " not in status  # from v1.1095 (row STKEY1), whose clause pushed v1.1090's off
+    assert "`time_left_s()` read (row EXEC3a)" not in status and "(row EXEC1)" not in status  # from v1.1095 (row STKEY1)
     assert "; v1.1086, " not in status and "(row EXEC1a)" not in status  # from v1.1091 (row EXCL1)
     assert "; v1.1087, " not in status and "(row EXEC1b)" not in status  # from v1.1092 (row JSONV1)
     assert "; v1.1088, " not in status and "(row EXEC2)" not in status  # from v1.1093 (row JSONV1a)
     assert "; v1.1089, " not in status and "(row EXEC3)" not in status  # from v1.1094 (row JSONV1b)
+    assert "; v1.1090, " not in status and "(row EXEC3a)" not in status  # from v1.1095 (row STKEY1)
     assert status.count("; v1.") == 4 and _no_dash(status) and len(status.encode("utf-8")) <= 6000

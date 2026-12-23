@@ -260,20 +260,22 @@ def test_the_changelog_holds_v1_1092_and_its_clause_comes_second_in_the_status_l
     # named test_the_changelog_ends_with_v1_1092_and_the_status_line_leads_with_it until v1.1093 (row JSONV1a),
     # whose line follows it and whose clause leads
     line = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")
-    assert line[-3].startswith("- v1.1092 (2026-12-23): spec, code and tests (7, row JSONV1, SCOUT iter 1070 "
+    assert line[-4].startswith("- v1.1092 (2026-12-23): spec, code and tests (7, row JSONV1, SCOUT iter 1070 "
                                "probe). ")
-    assert line[-3].endswith(" An empty key and no key at all are taken.")
-    assert line[-4].startswith("- v1.1091 (2026-12-23): ")
-    assert line[-2].startswith("- v1.1093 (2026-12-23): ")  # from v1.1093 (row JSONV1a)
-    assert line[-1].startswith("- v1.1094 (2026-12-23): ")  # from v1.1094 (row JSONV1b)
-    assert _no_dash(line[-3]) and len(line[-3].encode("utf-8")) <= 600
-    assert " bytes" not in line[-3]  # a CHANGELOG line holds no byte count (15 v1.361)
+    assert line[-4].endswith(" An empty key and no key at all are taken.")
+    assert line[-5].startswith("- v1.1091 (2026-12-23): ")
+    assert line[-3].startswith("- v1.1093 (2026-12-23): ")  # from v1.1093 (row JSONV1a)
+    assert line[-2].startswith("- v1.1094 (2026-12-23): ")  # from v1.1094 (row JSONV1b)
+    assert line[-1].startswith("- v1.1095 (2026-12-23): ")  # from v1.1095 (row STKEY1)
+    assert _no_dash(line[-4]) and len(line[-4].encode("utf-8")) <= 600
+    assert " bytes" not in line[-4]  # a CHANGELOG line holds no byte count (15 v1.361)
     status = _design().split("\n")[2]
-    assert status.startswith("Status: v1.1094, 2026-12-23 (v1.1094, ")  # the newest version leads (each version moves this pin)
+    assert status.startswith("Status: v1.1095, 2026-12-23 (v1.1095, ")  # the newest version leads (each version moves this pin)
     assert status.count("(row JSONV1a); v1.1092, spec, code and tests: `json_validator` refuses a key that is no "
                         "`str` when it is called, ") == 1  # from v1.1093 (row JSONV1a)
     assert status.count("every route's paid answer (row JSONV1); v1.1091, spec, code and tests: ") == 1
-    assert status.endswith("(row EXEC3a)" + END) and "(row EXEC1b)" not in status  # from v1.1094 (row JSONV1b)
+    assert status.endswith("(row EXCL1)" + END) and "(row EXEC1b)" not in status  # from v1.1095 (row STKEY1)
     assert "; v1.1088, " not in status and "(row EXEC2)" not in status  # from v1.1093 (row JSONV1a)
     assert "; v1.1089, " not in status and "(row EXEC3)" not in status  # from v1.1094 (row JSONV1b)
+    assert "; v1.1090, " not in status and "(row EXEC3a)" not in status  # from v1.1095 (row STKEY1)
     assert status.count("; v1.") == 4 and _no_dash(status) and len(status.encode("utf-8")) <= 6000
