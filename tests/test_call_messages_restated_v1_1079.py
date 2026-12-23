@@ -190,7 +190,18 @@ def test_a_procedure_handles_own_call_is_unchecked_so_only_an_estimate_stops_a_n
 ], ids=["call", "call_pair", "call_delegated", "call_workflow"])
 def test_each_entry_points_docstring_gains_a_v1_1076_sentence_as_it_gained_a_v1_1074_one(name, words):
     doc = " ".join(getattr(Executor, name).__doc__.split())
-    assert doc.endswith(words) and "v1.1074" in doc
+    after = V1_1086_SENTENCE.get(name)  # from v1.1086 (row EXEC1a), whose sentence follows v1.1076's in three
+    assert doc.endswith(words if after is None else words + " " + after) and "v1.1074" in doc
+
+
+# DESIGN 7 v1.1086 (row EXEC1a): the sentence each of the three entry points that need a provider gained last
+V1_1086_SENTENCE = {
+    "call": "From v1.1086 an executor whose ``provider`` is None raises ``ValueError`` first (DESIGN 7 v1.1086).",
+    "call_delegated": "From v1.1086, given no ``harness``, an executor whose ``provider`` is None raises ``ValueError`` "
+                      "first, before the mode check (DESIGN 7 v1.1086).",
+    "call_workflow": "From v1.1086 an executor whose ``provider`` is None raises ``ValueError`` first (DESIGN 7 "
+                     "v1.1086).",
+}
 
 
 def test_check_messages_docstring_says_call_workflow_keeps_its_own_list_words():
