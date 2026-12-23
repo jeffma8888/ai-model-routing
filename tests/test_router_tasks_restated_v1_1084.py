@@ -251,20 +251,21 @@ def test_the_changelog_holds_v1_1084_and_its_clause_comes_second_in_the_status_l
     assertions change form, and at every place between they pin the clause between the one before it and the
     one after it the same way (row SAME4f, review iter-1046 nit 1)."""
     line = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")
-    assert line[-2].startswith("- v1.1084 (2026-12-22): docs and tests (5.2, 7, row ROUTER1b, review iter-1062 "
+    assert line[-3].startswith("- v1.1084 (2026-12-22): docs and tests (5.2, 7, row ROUTER1b, review iter-1062 "
                                "should-fix 1 to 3, nits 1 to 5). ")
-    assert line[-2].endswith(" No function, message or output changes.")
-    assert line[-3].startswith("- v1.1083 (2026-12-22): ")
-    assert line[-1].startswith("- v1.1085 (2026-12-22): ")  # from v1.1085 (row EXEC1)
+    assert line[-3].endswith(" No function, message or output changes.")
+    assert line[-4].startswith("- v1.1083 (2026-12-22): ")
+    assert line[-2].startswith("- v1.1085 (2026-12-22): ")  # from v1.1085 (row EXEC1)
+    assert line[-1].startswith("- v1.1086 (2026-12-22): ")  # from v1.1086 (row EXEC1a)
     assert sum(x.startswith("- v1.1084 ") for x in line) == 1
-    assert _no_dash(line[-2]) and len(line[-2].encode("utf-8")) <= 600
+    assert _no_dash(line[-3]) and len(line[-3].encode("utf-8")) <= 600
     status = _lines()[2]
     clause = ("v1.1084, docs and tests: DESIGN 5.2 v1.1082 and 7 v1.11 name each way a key and its task's name still "
               "differ, the side tokens that give `_PerCallRouter` a briefed copy of the stats, and what a `priors` of "
               "another type did to v1.1081; the 5.2 heading reads `Mapping[str, Task]` (row ROUTER1b)")
-    assert status.startswith("Status: v1.1085, 2026-12-22 (v1.1085, ")  # the newest version leads (each version moves this pin)
+    assert status.startswith("Status: v1.1086, 2026-12-22 (v1.1086, ")  # the newest version leads (each version moves this pin)
     assert status.count("(row EXEC1); " + clause + "; v1.1083, docs and tests: ") == 1  # from v1.1085 (row EXEC1)
-    assert status.endswith(" (row MSG1c)" + END)  # from v1.1085 (row EXEC1)
+    assert status.endswith(" (row ROUTER1)" + END)  # from v1.1086 (row EXEC1a)
     assert "; v1.1079, " not in status and "(row MSG1a)" not in status  # v1.1084's clause pushed v1.1079's off
     assert "; v1.1080, " not in status and "(row MSG1b)" not in status  # from v1.1085 (row EXEC1)
     assert status.count("; v1.") == 4 and _no_dash(status) and len(status.encode("utf-8")) <= 6000

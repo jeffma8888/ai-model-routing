@@ -279,26 +279,28 @@ def test_the_tests_item_names_this_file_and_each_restated_item_holds_its_v1_1081
     assert sum(x.count("; restated at v1.1080, row MSG1b, review iter-1057 ") for x in block) == 4
 
 
-def test_the_changelog_holds_v1_1081_and_its_clause_ends_the_status_line():
+def test_the_changelog_holds_v1_1081_and_its_clause_has_left_the_status_line():
     # named test_the_changelog_ends_with_v1_1081_and_the_status_line_leads_with_it until v1.1082 (row ROUTER1),
-    # whose line follows it and whose clause leads, and
+    # whose line follows it and whose clause leads,
     # test_the_changelog_holds_v1_1081_and_its_clause_comes_second_in_the_status_line until v1.1085 (row EXEC1),
-    # whose clause made v1.1081's the line's last
+    # whose clause made v1.1081's the line's last, and
+    # test_the_changelog_holds_v1_1081_and_its_clause_ends_the_status_line until v1.1086 (row EXEC1a),
+    # whose clause pushed v1.1081's off
     """Named by DESIGN 10 v1.946's test-names rule, not for the clause's place now: `leads_with_it` while the
     clause leads, `comes_second` at every place after the first and before the last, `ends_the_status_line` at
     the last and `has_left_the_status_line` once it is pushed off, since the name changes only where the
     assertions change form, and at every place between they pin the clause between the one before it and the
     one after it the same way (row SAME4f, review iter-1046 nit 1)."""
     changelog = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")
-    assert changelog[-5] == LINE
-    assert changelog[-6].startswith("- v1.1080 (2026-12-22): ")
-    assert changelog[-4].startswith("- v1.1082 (2026-12-22): ")  # from v1.1082 (row ROUTER1)
+    assert changelog[-6] == LINE
+    assert changelog[-7].startswith("- v1.1080 (2026-12-22): ")
+    assert changelog[-5].startswith("- v1.1082 (2026-12-22): ")  # from v1.1082 (row ROUTER1)
     assert sum(x.startswith("- v1.1081 ") for x in changelog) == 1
     assert _no_dash(LINE) and len(LINE.encode("utf-8")) <= 600
     status = DESIGN.read_text(encoding="utf-8").split("\n")[2]
-    assert status.startswith("Status: v1.1085, 2026-12-22 (v1.1085, ")  # the newest version leads (each version moves this pin)
-    assert status.count("(row ROUTER1); " + CLAUSE + END) == 1  # from v1.1085 (row EXEC1), the line's last
-    assert status.endswith(" (row MSG1c)" + END)  # from v1.1085 (row EXEC1)
+    assert status.startswith("Status: v1.1086, 2026-12-22 (v1.1086, ")  # the newest version leads (each version moves this pin)
+    assert CLAUSE not in status and "; v1.1081, " not in status and "(row MSG1c)" not in status  # from v1.1086 (row EXEC1a)
+    assert status.endswith(" (row ROUTER1)" + END)  # from v1.1086 (row EXEC1a)
     assert "; v1.1076, " not in status and "(row MSG1)" not in status  # v1.1081's clause pushed v1.1076's off
     assert "; v1.1077, " not in status and "(row TAG2)" not in status  # from v1.1082 (row ROUTER1)
     assert "; v1.1080, " not in status and "(row MSG1b)" not in status  # from v1.1085 (row EXEC1)

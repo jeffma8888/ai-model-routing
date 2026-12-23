@@ -1,0 +1,296 @@
+"""DESIGN 7 v1.1086 (row EXEC1a, review iter-1064 should-fix 1 and 2): on an executor whose ``provider`` is None,
+``.call``, ``.call_workflow`` and a ``.call_delegated`` given no ``harness`` raise a ``ValueError`` as their first
+step, before any argument check, ``select``, clock read, ``now()``, ID, ledger hold, rate limiter reservation or
+record, so a strict budget is no longer charged a billing bound for a call no provider made; ``.record_mode``,
+``.call_pair`` and a ``.call_delegated`` given a ``harness`` read no provider and still run."""
+import re
+from pathlib import Path
+
+import pytest
+
+from model_routing import (Budget, BudgetExceeded, BudgetLedger, Completion, Executor, FakeProvider, Model, Monitor,
+                           Registry, Router, Stats, Task, Variant)
+from test_call_delegated_pair import BRIEF, decide
+from test_call_pair import FIRST, TS, harness
+from test_record_mode import delegated
+from test_select_pair import LEAVES, ROOTS, router as pair_router
+
+ROOT = Path(__file__).resolve().parents[1]
+DESIGN = ROOT / "DESIGN.md"
+CHANGELOG = ROOT / "CHANGELOG.md"
+END = "; earlier versions are in CHANGELOG.md)"
+MESSAGES = [{"role": "user", "content": "x"}]
+V1_691 = "- v1.691 the depth in a hand-off's tags (row DEL3, 13.1 and 13.6 v1.691): "
+WORDS = ("{} needs a provider: this executor has provider None, so only record_mode, call_pair and call_delegated "
+         "with a harness can run on it")
+CHEAP, CAPPED = "fiction/cheap", "fiction/cheap@capped"
+
+
+def _no_dash(text):
+    return text.isascii() and "\u2013" not in text and "\u2014" not in text
+
+
+def _refusal(method):
+    return "^" + re.escape(WORDS.format(method)) + "$"
+
+
+class _Ledger(BudgetLedger):
+    """A ledger that logs each hold and settle it is asked for."""
+
+    def __init__(self, budgets):
+        super().__init__(budgets)
+        self.log = []
+
+    def reserve(self, *args, **kwargs):
+        self.log.append(("reserve", kwargs.get("bound_usd")))
+        return super().reserve(*args, **kwargs)
+
+    def settle(self, hold, cost_usd):
+        self.log.append(("settle", cost_usd))
+        return super().settle(hold, cost_usd)
+
+    def settle_unpriced(self, hold):
+        self.log.append(("settle_unpriced",))
+        return super().settle_unpriced(hold)
+
+
+class _Limiter:
+    """A rate limiter double that logs each call the executor makes on it (v1.873's three methods)."""
+
+    def __init__(self):
+        self.log = []
+
+    def reserve(self, *args, **kwargs):
+        self.log.append(("reserve", args))
+
+    def reserve_all(self, *args, **kwargs):
+        self.log.append(("reserve_all", args))
+
+    def close(self, *args, **kwargs):
+        self.log.append(("close", args))
+
+
+class _Counted:
+    """An executor with no provider whose clock, ``now`` and ``id_factory`` count their calls."""
+
+    def __init__(self, route, **kwargs):
+        self.reads, self.stamps, self.ids = [], [], []
+        self.monitor = Monitor()
+        self.ex = Executor(route, None, monitor=self.monitor, clock=self.clock, now=self.now,
+                           id_factory=self.new_id, **kwargs)
+
+    def clock(self):
+        self.reads.append(1)
+        return 0.0
+
+    def now(self):
+        self.stamps.append(TS)
+        return TS
+
+    def new_id(self):
+        self.ids.append(f"c{len(self.ids)}")
+        return self.ids[-1]
+
+    def untouched(self):
+        return self.reads == [] and self.stamps == [] and self.ids == [] and self.monitor.records == []
+
+
+def _router(capped):
+    model_id = CAPPED if capped else CHEAP
+    variant = Variant("capped", provider_options={"max_tokens": 100}) if capped else None
+    registry = Registry([Model(id=model_id, family="small", price_in=1.0, price_out=2.0, context_window=8000,
+                               variant=variant)])
+    stats = Stats()
+    stats.add("judge", model_id, 90, 100)
+    task = Task(name="judge", bar=0.7, min_samples=10, expected_input_tokens=1000, expected_output_tokens=200)
+    return Router(registry, {"judge": task}, stats)
+
+
+# --- the probe cases: each guard of .call, refused before it acts ---------------------------------
+
+@pytest.mark.parametrize("capped, budget", [
+    (True, Budget("all", 10.0, "refuse", strict=True)),   # to v1.1085: the $0.0081 bound held and charged
+    (False, Budget("all", 10.0, "refuse", strict=True)),  # to v1.1085: refused with one budget record
+    (True, Budget("all", 10.0, "refuse")),                # to v1.1085: held, then settled 0.0
+    (False, Budget("all", 10.0, "downgrade")),
+], ids=["strict-capped", "strict-uncapped", "refuse-capped", "downgrade-uncapped"])
+def test_a_call_under_a_ledger_is_refused_with_no_hold_settle_or_record(capped, budget):
+    ledger = _Ledger([budget])
+    counted = _Counted(_router(capped), ledger=ledger)
+    with pytest.raises(ValueError, match=_refusal("call")):
+        counted.ex.call("judge", MESSAGES)
+    assert ledger.log == [] and ledger.events == () and counted.untouched()
+
+
+def test_the_strict_capped_bound_is_the_one_v1_1085_charged():
+    """The $0.0081 v1.1086's lead names: the capped model's billing bound (4.6 v1.597), 7,900 input tokens and 100
+    output at 1.0 and 2.0 USD per million."""
+    import model_routing
+    model = _router(True).registry.get(CAPPED)
+    assert model_routing.billing_bound(model) == pytest.approx((7900 * 1.0 + 100 * 2.0) / 1e6) == pytest.approx(0.0081)
+
+
+def test_a_call_under_a_rate_limiter_is_refused_with_no_reservation():
+    limiter = _Limiter()
+    counted = _Counted(_router(False), rate_limiter=limiter)
+    with pytest.raises(ValueError, match=_refusal("call")):
+        counted.ex.call("judge", MESSAGES)
+    assert limiter.log == [] and counted.untouched()
+
+
+def test_a_call_with_a_deadline_is_refused_with_no_clock_read():
+    counted = _Counted(_router(False))
+    with pytest.raises(ValueError, match=_refusal("call")):
+        counted.ex.call("judge", MESSAGES, deadline_s=5)
+    assert counted.untouched()
+
+
+def test_the_provider_is_named_before_a_bad_argument():
+    counted = _Counted(_router(False))
+    for kwargs in ({"messages": "x"}, {"messages": MESSAGES, "tags": 5}, {"messages": MESSAGES, "deadline_s": -1}):
+        with pytest.raises(ValueError, match=_refusal("call")):
+            counted.ex.call("judge", **kwargs)
+        with pytest.raises(ValueError, match=_refusal("call")):
+            counted.ex.call("no such task", **kwargs)
+    assert counted.untouched()
+
+
+# --- .call_workflow and .call_delegated ---------------------------------------------------------
+
+def test_call_workflow_is_refused_before_its_decision_check():
+    counted = _Counted(_router(False))
+    with pytest.raises(ValueError, match=_refusal("call_workflow")):
+        counted.ex.call_workflow(None, {})
+    assert counted.untouched()
+
+
+def test_a_hand_off_given_no_harness_is_refused_under_a_strict_ledger_and_before_its_mode_check():
+    route, decision = delegated()
+    ledger = _Ledger([Budget("all", 10.0, "refuse", strict=True)])
+    counted = _Counted(route, ledger=ledger)
+    with pytest.raises(ValueError, match=_refusal("call_delegated")):
+        counted.ex.call_delegated(decision, BRIEF)
+    with pytest.raises(ValueError, match=_refusal("call_delegated")):
+        counted.ex.call_delegated(None, BRIEF)  # no decision read: the provider check comes first
+    assert ledger.log == [] and counted.untouched()
+
+
+# --- what reads no provider still runs ----------------------------------------------------------
+
+def test_call_pair_and_a_hand_off_given_a_harness_run_with_no_provider():
+    calls = []
+    ex = Executor(pair_router(solo=False), None, monitor=Monitor(), now=lambda: TS)
+    result = ex.call_pair("t", ROOTS, LEAVES, BRIEF, harness(calls))
+    assert (result.text, result.model) == ("answer", FIRST) and len(ex.monitor.records) == 1
+    result = ex.call_delegated(decide(), BRIEF, harness=harness(calls))
+    assert (result.text, result.model) == ("answer", FIRST) and len(ex.monitor.records) == 2
+    assert [call[:2] for call in calls] == [("r/strong", "l/cheap")] * 2
+
+
+def test_record_mode_still_runs_with_no_provider():
+    route, decision = delegated()
+    monitor = Monitor()
+    record = Executor(route, None, monitor=monitor, now=lambda: TS).record_mode(decision, "inline", 5000)
+    assert record["actual_mode"] == "inline" and monitor.records == [record]
+
+
+def test_a_provider_set_after_the_build_is_read_when_the_call_starts():
+    paid = []
+    ex = Executor(_router(False), None, monitor=Monitor(), clock=lambda: 0.0)
+    ex.provider = FakeProvider({CHEAP: lambda received: paid.append(received) or Completion("ok", 31, 7)})
+    assert ex.call("judge", MESSAGES).model == CHEAP and len(paid) == 1
+    ex.provider = None
+    with pytest.raises(ValueError, match=_refusal("call")):
+        ex.call("judge", MESSAGES)
+    assert len(paid) == 1 and len(ex.monitor.records) == 1
+
+
+def test_a_strict_ledger_with_a_provider_still_charges_as_before():
+    """The refusal is the provider check alone: with a provider, v1.597's strict budget still refuses a model with
+    no output maximum, as at v1.1085."""
+    ex = Executor(_router(False), FakeProvider({CHEAP: lambda received: Completion("ok", 31, 7)}), monitor=Monitor(),
+                  ledger=BudgetLedger([Budget("all", 10.0, "refuse", strict=True)]))
+    with pytest.raises(BudgetExceeded, match="is strict and refuses a call of 'fiction/cheap'"):
+        ex.call("judge", MESSAGES)
+
+
+def test_the_docstrings_say_so():
+    doc = " ".join(Executor.__doc__.split())
+    assert ("From v1.1086 ``.call``, ``.call_workflow`` and a ``.call_delegated`` given no ``harness`` refuse, as their "
+            "first step, an executor whose ``provider`` is None, while ``.record_mode``, ``.call_pair`` and a "
+            "``.call_delegated`` given a ``harness`` run on it (DESIGN 7 v1.1086).") in doc
+    for method in (Executor.call, Executor.call_workflow, Executor.call_delegated):
+        assert "(DESIGN 7 v1.1086)" in " ".join(method.__doc__.split()), method.__name__
+
+
+# --- DESIGN, CHANGELOG and the Status line ------------------------------------------------------
+
+def _block():
+    lines = DESIGN.read_text(encoding="utf-8").split("\n")
+    [start] = [k for k, x in enumerate(lines) if x.startswith("- v1.1086 ")]
+    [end] = [k for k, x in enumerate(lines) if x.startswith(V1_691)]
+    return lines[start:end], lines[start - 1]
+
+
+def test_design_7_states_v1_1086_after_v1_1085s_block_and_before_v1_691s_bullet():
+    block, before = _block()
+    assert before.startswith("  - Tests (tests/test_executor_args_v1_1085.py): ")
+    assert len(block) == 5 and all(_no_dash(x) and len(x.encode("utf-8")) <= 6000 for x in block)
+    assert block[0].startswith("- v1.1086 an executor with no provider refuses the calls that need one (row EXEC1a, "
+                               "review iter-1064 should-fix 1 and 2; ")
+    heads = ["  - Checks: ", "  - The rule: ", "  - Changed: ", "  - Tests (tests/test_executor_no_provider_v1_1086.py): "]
+    assert all(x.startswith(head) for x, head in zip(block[1:], heads))
+    text = DESIGN.read_text(encoding="utf-8")
+    seven = text[text.index("## 7. Execution with fallback"):text.index("## 8. Monitoring and cost attribution")]
+    assert seven.count("- v1.1086 ") == 1
+
+
+def test_the_block_names_each_probe_case_and_the_words():
+    block = _block()[0]
+    for said in ("held the call's billing bound, $0.0081, and `settle_unpriced` charged it, with no record",
+                 "refused the call with one budget record (v1.598)", "held the call's estimate and settled 0.0",
+                 "one reservation of the model at 201 tokens", "a `deadline_s` read the clock 3 times (v1.876)",
+                 "On c3024836: "):
+        assert said in block[0], said
+    assert "`" + WORDS.format("<method>") + "`" in block[1]
+    assert "before v1.11's mode check, so a call that also has a bad argument names the provider" in block[1]
+    assert "not the value the executor was built with" in block[1]
+    assert "refused, not documented (the row's other way)" in block[2]
+    assert "whose `fn` makes no model call needs no provider either" in block[2]
+
+
+def test_v1_1085s_items_gain_forward_marks():
+    lines = DESIGN.read_text(encoding="utf-8").split("\n")
+    [start] = [k for k, x in enumerate(lines) if x.startswith("- v1.1085 ")]
+    assert lines[start + 2].startswith("  - The rule: ")
+    assert lines[start + 2].endswith("a strict budget's refusal and its record among them (row EXEC1a); from v1.1086 "
+                                     "`.call`, `.call_workflow` and a `.call_delegated` given no `harness` refuse such "
+                                     "an executor first, with no hold, reservation or record (v1.1086). `clock`, `now` "
+                                     "and `id_factory` are checked by `callable` alone: the executor calls each with no "
+                                     "argument, and calling one when it is built would move a fake clock or an ID "
+                                     "sequence the caller steps. `now` is checked with no monitor and no ledger too, "
+                                     "though such an executor calls it only in `.record_mode`, which builds the record "
+                                     "it returns from it.")
+    assert lines[start + 5].startswith("  - Tests (tests/test_executor_args_v1_1085.py): ")
+    assert ("a `provider` of None taken, its plain `.call` raising the `AttributeError` with no record, from v1.1086 "
+            "v1.1086's `ValueError`;") in lines[start + 5]
+
+
+def test_the_changelog_ends_with_v1_1086_and_the_status_line_leads_with_it():
+    line = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")
+    assert line[-1].startswith("- v1.1086 (2026-12-22): spec, code and tests (7, row EXEC1a, review iter-1064 "
+                               "should-fix 1 and 2). ")
+    assert line[-1].endswith(" `.record_mode`, `.call_pair` and a hand-off given a harness still run.")
+    assert line[-2].startswith("- v1.1085 (2026-12-22): ")
+    assert sum(x.startswith("- v1.1086 ") for x in line) == 1
+    assert _no_dash(line[-1]) and len(line[-1].encode("utf-8")) <= 600
+    status = DESIGN.read_text(encoding="utf-8").split("\n")[2]
+    clause = ("v1.1086, spec, code and tests: on an executor built with provider None, `.call`, `.call_workflow` and "
+              "a `.call_delegated` given no `harness` raise a `ValueError` first, before any hold, reservation, clock "
+              "read, ID or record, so such an executor no longer charges a strict budget's billing bound for a call "
+              "no provider made, while `.record_mode`, `.call_pair` and a hand-off given a harness still run "
+              "(row EXEC1a)")
+    assert status.startswith("Status: v1.1086, 2026-12-22 (" + clause + "; v1.1085, spec, code and tests: ")
+    assert status.endswith(" (row ROUTER1)" + END)
+    assert "; v1.1081, " not in status and "(row MSG1c)" not in status  # v1.1086's clause pushed v1.1081's off
+    assert status.count("; v1.") == 4 and _no_dash(status) and len(status.encode("utf-8")) <= 6000

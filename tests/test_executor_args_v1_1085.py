@@ -181,11 +181,13 @@ def test_a_subclass_a_provider_double_a_monitor_double_and_callables_are_taken_a
     assert result.model == "fiction/cheap" and len(PAID) == 1 and len(real.records) == 1
 
 
-def test_a_provider_of_none_is_taken_for_record_mode_and_its_call_raises_with_no_record():
+def test_a_provider_of_none_is_taken_for_record_mode_and_its_call_is_refused_with_no_record():
+    # named test_a_provider_of_none_is_taken_for_record_mode_and_its_call_raises_with_no_record until v1.1086 (row
+    # EXEC1a), whose check refuses the call first with a ValueError where v1.1085 raised an AttributeError
     monitor = _MonitorDouble()
     executor = Executor(_router(), None, monitor=monitor)
     assert executor.provider is None
-    with pytest.raises(AttributeError, match="'NoneType' object has no attribute 'complete'"):
+    with pytest.raises(ValueError, match="^call needs a provider: this executor has provider None, "):
         executor.call("judge", MESSAGES)
     assert monitor.records == []
 
@@ -211,17 +213,23 @@ def test_the_class_docstring_names_the_checks():
 
 
 V1_691 = "- v1.691 the depth in a hand-off's tags (row DEL3, 13.1 and 13.6 v1.691): "
+V1_1086 = "- v1.1086 an executor with no provider refuses the calls that need one (row EXEC1a, "  # from v1.1086
 
 
 def _block():
     lines = DESIGN.read_text(encoding="utf-8").split("\n")
     [start] = [k for k, x in enumerate(lines) if x.startswith("- v1.1085 ")]
-    [end] = [k for k, x in enumerate(lines) if x.startswith(V1_691)]
+    [end] = [k for k, x in enumerate(lines) if x.startswith(V1_1086)]  # from v1.1086 (row EXEC1a), V1_691 before
     return lines[start:end], lines[start - 1]
 
 
-def test_design_7_states_v1_1085_after_v1_1077s_block_and_before_v1_691s_bullet():
+def test_design_7_states_v1_1085_after_v1_1077s_block_and_before_v1_1086s_bullet():
+    # named test_design_7_states_v1_1085_after_v1_1077s_block_and_before_v1_691s_bullet until v1.1086 (row EXEC1a),
+    # whose bullet follows v1.1085's block, v1.691's next after it
     block, before = _block()
+    lines = DESIGN.read_text(encoding="utf-8").split("\n")
+    [at] = [k for k, x in enumerate(lines) if x.startswith(V1_1086)]
+    assert lines[at + 5].startswith(V1_691)  # from v1.1086 (row EXEC1a)
     assert before.startswith("  - Tests (tests/test_plain_call_handoff_tags_v1_1077.py): ")
     assert len(block) == 6 and all(_no_dash(x) and len(x.encode("utf-8")) <= 6000 for x in block)
     assert block[0].startswith("- v1.1085 an executor's first six arguments checked when it is built (row EXEC1, "
@@ -258,19 +266,29 @@ def test_the_lead_names_each_probe_case_and_not_in_this_version_names_rows_exec2
     assert "a `record` after the provider call it logs is paid" in block[3]
 
 
-def test_the_changelog_ends_with_v1_1085_and_the_status_line_leads_with_it():
+def test_the_changelog_holds_v1_1085_and_its_clause_comes_second_in_the_status_line():
+    # named test_the_changelog_ends_with_v1_1085_and_the_status_line_leads_with_it until v1.1086 (row EXEC1a),
+    # whose line follows it and whose clause leads
+    """Named by DESIGN 10 v1.946's test-names rule, not for the clause's place now: `leads_with_it` while the
+    clause leads, `comes_second` at every place after the first and before the last, `ends_the_status_line` at
+    the last and `has_left_the_status_line` once it is pushed off, since the name changes only where the
+    assertions change form, and at every place between they pin the clause between the one before it and the
+    one after it the same way (row SAME4f, review iter-1046 nit 1)."""
     line = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")
-    assert line[-1].startswith("- v1.1085 (2026-12-22): spec, code and tests (7, row EXEC1, SCOUT iter 1060 probe). ")
-    assert line[-1].endswith(" A subclass and a test double still pass.")
-    assert line[-2].startswith("- v1.1084 (2026-12-22): ")
+    assert line[-2].startswith("- v1.1085 (2026-12-22): spec, code and tests (7, row EXEC1, SCOUT iter 1060 probe). ")
+    assert line[-2].endswith(" A subclass and a test double still pass.")
+    assert line[-3].startswith("- v1.1084 (2026-12-22): ")
+    assert line[-1].startswith("- v1.1086 (2026-12-22): ")  # from v1.1086 (row EXEC1a)
     assert sum(x.startswith("- v1.1085 ") for x in line) == 1
-    assert _no_dash(line[-1]) and len(line[-1].encode("utf-8")) <= 600
+    assert _no_dash(line[-2]) and len(line[-2].encode("utf-8")) <= 600
     status = DESIGN.read_text(encoding="utf-8").split("\n")[2]
     clause = ("v1.1085, spec, code and tests: `Executor` refuses, when it is built, a `router` that is no `Router`, a "
               "`provider` or `monitor` that is not None and has no callable `complete` or `record`, a `clock` that is "
               "not callable and a `now` or `id_factory` that is neither None nor callable, each with a `ValueError`, "
               "so an executor given one of these fails before its first provider call (row EXEC1)")
-    assert status.startswith("Status: v1.1085, 2026-12-22 (" + clause + "; v1.1084, docs and tests: ")
-    assert status.endswith(" (row MSG1c)" + END)
+    assert status.startswith("Status: v1.1086, 2026-12-22 (v1.1086, ")  # the newest version leads (each version moves this pin)
+    assert status.count("(row EXEC1a); " + clause + "; v1.1084, docs and tests: ") == 1  # from v1.1086 (row EXEC1a)
+    assert status.endswith(" (row ROUTER1)" + END)  # from v1.1086 (row EXEC1a)
     assert "; v1.1080, " not in status and "(row MSG1b)" not in status  # v1.1085's clause pushed v1.1080's off
+    assert "; v1.1081, " not in status and "(row MSG1c)" not in status  # from v1.1086 (row EXEC1a)
     assert status.count("; v1.") == 4 and _no_dash(status) and len(status.encode("utf-8")) <= 6000
