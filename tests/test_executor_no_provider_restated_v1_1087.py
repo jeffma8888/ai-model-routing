@@ -111,8 +111,10 @@ def test_each_runs_on_a_provider_double_whose_complete_raises_with_no_provider_c
     ({"prompt_tokens": -1}, "prompt_tokens must be an integer >= 0, got -1"),
     ({"signals": 5}, "signals must be None or a mapping, got int"),
     ({"session_id": ""}, "session_id must be None or a non-empty string, got ''"),
+    # review iter-1066 should-fix 1: the eighth, v1.697's check after _check_session_id
+    ({"session_id": "s", "procedures": [CODE]}, "a session_id cannot run with signals or procedures in this version"),
 ], ids=["pin_route", "pinned_by", "pin-without-pinned_by", "pinned_by-without-pin", "prompt_tokens", "signals",
-        "session_id"])
+        "session_id", "session_id-with-procedures"])
 def test_call_names_the_provider_before_each_argument_check_ahead_of_messages(kwargs, own):
     provided = Executor(_call_router(), FakeProvider({}), monitor=Monitor(), clock=lambda: 0.0)
     with pytest.raises(ValueError, match="^" + re.escape(own) + "$"):  # each is a bad argument with a provider
@@ -159,8 +161,9 @@ def test_the_lead_is_restated_in_place():
 
 def test_the_rule_is_restated_in_place():
     rule = _block()[2]
-    assert ("since such an executor answers no call that reaches a model (restated at v1.1087, row EXEC1b, review "
-            "iter-1065 should-fix 1, where it said \"answers no call\"), so what a guard did") in rule
+    # review iter-1066 nit 1: "through its provider", since `.call_pair` and a harness hand-off are still answered
+    assert ("since such an executor answers no call that reaches a model through its provider (restated at v1.1087, "
+            "row EXEC1b, review iter-1065 should-fix 1, where it said \"answers no call\"), so what a guard did") in rule
     assert ("A `.call` that a procedure (v1.578) whose `fn` makes no model call answers before any model of its "
             "route is tried, as one whose routed entries are all such procedures is, and a `.call_workflow` each of "
             "whose steps is so answered (v1.734), need no provider either, and to v1.1085 each ran on an executor "
@@ -183,9 +186,11 @@ def test_changed_and_tests_name_v1_1087():
             "v1.1087, row EXEC1b, review iter-1065 nit 3, where it said \"before a bad `messages`\");") in tests
     assert "the $0.0081 bound by `billing_bound`, a strict ledger with a provider still refusing as at v1.1085" in tests
     assert "tests/test_executor_no_provider_restated_v1_1087.py: " in tests
-    assert ("`.call` given `pinned_by=\"\"`, `prompt_tokens=-1`, `signals=5`, `session_id=\"\"` or a `pin_route` with "
-            "no `pinned_by`, the argument checks it makes before v1.1076's `messages` check, each refused naming "
-            "the provider;") in tests
+    assert ("`.call` given `pin_route=5`, `pinned_by=\"\"`, a `pin_route` with no `pinned_by` or a `pinned_by` with no "
+            "`pin_route`, `prompt_tokens=-1`, `signals=5`, `session_id=\"\"` or a `session_id` with `procedures`, the "
+            "eight argument checks it makes before v1.1076's `messages` check (the eighth from review iter-1066 "
+            "should-fix 1), each first shown to raise its own `ValueError` on an executor with a provider and then "
+            "refused naming the provider;") in tests
     assert all(_no_dash(x) and len(x.encode("utf-8")) <= 6000 for x in _block())
 
 
@@ -200,8 +205,8 @@ def test_the_changelog_ends_with_v1_1087_and_the_status_line_leads_with_it():
     status = DESIGN.read_text(encoding="utf-8").split("\n")[2]
     clause = ("v1.1087, docs and tests: DESIGN 7 v1.1086 names a `.call` and a `.call_workflow` that a procedure "
               "making no model call answers as calls that needed no provider and are refused too, says such an "
-              "executor answers no call that reaches a model, and its tests pin both, the way out and `.call`'s "
-              "check before every argument check (row EXEC1b)")
+              "executor answers no call that reaches a model through its provider, and its tests pin both, the way "
+              "out and `.call`'s check before every argument check (row EXEC1b)")
     assert status.startswith("Status: v1.1087, 2026-12-23 (" + clause + "; v1.1086, spec, code and tests: on an "
                              "executor whose `provider` is None, ")
     assert status.endswith(" (row ROUTER1a)" + END)
