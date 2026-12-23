@@ -294,19 +294,20 @@ def test_the_changelog_holds_v1_1086_and_its_clause_has_left_the_status_line():
     # test_the_changelog_holds_v1_1086_and_its_clause_ends_the_status_line until v1.1091 (row EXCL1),
     # whose clause pushed v1.1086's off
     line = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")
-    assert line[-8].startswith("- v1.1086 (2026-12-22): spec, code and tests (7, row EXEC1a, review iter-1064 "
+    assert line[-9].startswith("- v1.1086 (2026-12-22): spec, code and tests (7, row EXEC1a, review iter-1064 "
                                "should-fix 1 and 2). ")
-    assert line[-8].endswith(" `.record_mode`, `.call_pair` and a hand-off given a harness still run.")
-    assert line[-9].startswith("- v1.1085 (2026-12-22): ")
-    assert line[-7].startswith("- v1.1087 (2026-12-23): ")  # from v1.1087 (row EXEC1b)
-    assert line[-6].startswith("- v1.1088 (2026-12-23): ")  # from v1.1088 (row EXEC2)
-    assert line[-5].startswith("- v1.1089 (2026-12-23): ")  # from v1.1089 (row EXEC3)
-    assert line[-4].startswith("- v1.1090 (2026-12-23): ")  # from v1.1090 (row EXEC3a)
-    assert line[-3].startswith("- v1.1091 (2026-12-23): ")  # from v1.1091 (row EXCL1)
-    assert line[-2].startswith("- v1.1092 (2026-12-23): ")  # from v1.1092 (row JSONV1)
-    assert line[-1].startswith("- v1.1093 (2026-12-23): ")  # from v1.1093 (row JSONV1a)
+    assert line[-9].endswith(" `.record_mode`, `.call_pair` and a hand-off given a harness still run.")
+    assert line[-10].startswith("- v1.1085 (2026-12-22): ")
+    assert line[-8].startswith("- v1.1087 (2026-12-23): ")  # from v1.1087 (row EXEC1b)
+    assert line[-7].startswith("- v1.1088 (2026-12-23): ")  # from v1.1088 (row EXEC2)
+    assert line[-6].startswith("- v1.1089 (2026-12-23): ")  # from v1.1089 (row EXEC3)
+    assert line[-5].startswith("- v1.1090 (2026-12-23): ")  # from v1.1090 (row EXEC3a)
+    assert line[-4].startswith("- v1.1091 (2026-12-23): ")  # from v1.1091 (row EXCL1)
+    assert line[-3].startswith("- v1.1092 (2026-12-23): ")  # from v1.1092 (row JSONV1)
+    assert line[-2].startswith("- v1.1093 (2026-12-23): ")  # from v1.1093 (row JSONV1a)
+    assert line[-1].startswith("- v1.1094 (2026-12-23): ")  # from v1.1094 (row JSONV1b)
     assert sum(x.startswith("- v1.1086 ") for x in line) == 1
-    assert _no_dash(line[-8]) and len(line[-8].encode("utf-8")) <= 600
+    assert _no_dash(line[-9]) and len(line[-9].encode("utf-8")) <= 600
     status = DESIGN.read_text(encoding="utf-8").split("\n")[2]
     # restated at v1.1087 (row EXEC1b, review iter-1065 nit 2), where it said "on an executor built with provider
     # None", since the check reads the attribute when the call starts; the CHANGELOG line keeps v1.1086's words
@@ -315,9 +316,9 @@ def test_the_changelog_holds_v1_1086_and_its_clause_has_left_the_status_line():
               "read, ID or record, so such an executor no longer charges a strict budget's billing bound for a call "
               "no provider made, while `.record_mode`, `.call_pair` and a hand-off given a harness still run "
               "(row EXEC1a)")
-    assert status.startswith("Status: v1.1093, 2026-12-23 (v1.1093, ")  # the newest version leads (each version moves this pin)
+    assert status.startswith("Status: v1.1094, 2026-12-23 (v1.1094, ")  # the newest version leads (each version moves this pin)
     assert clause not in status and "; v1.1086, " not in status and "(row EXEC1a)" not in status  # from v1.1091 (row EXCL1)
-    assert status.endswith(" (row EXEC3)" + END)  # from v1.1093 (row JSONV1a)
+    assert status.endswith(" (row EXEC3a)" + END)  # from v1.1094 (row JSONV1b)
     assert "; v1.1081, " not in status and "(row MSG1c)" not in status  # v1.1086's clause pushed v1.1081's off
     assert "; v1.1082, " not in status and "(row ROUTER1)" not in status  # from v1.1087 (row EXEC1b)
     assert "; v1.1085, " not in status and "(row EXEC1)" not in status  # from v1.1090 (row EXEC3a)

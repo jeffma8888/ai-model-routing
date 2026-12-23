@@ -231,8 +231,9 @@ def test_the_rule_names_each_entry_points_outcome():
     assert ("It propagates from `.call_workflow` too, after the earlier steps' records, but for an `AllModelsFailed`, "
             "which v1.732 reads as the step's failure: the run is returned with that step as its `failed_step` and "
             "the caller's exception as its `error`, with no record of that attempt, and its `cost_usd` sums the "
-            "earlier steps' attempts and those the exception holds, so not the paid attempt's, which a budget keeps "
-            "spent ") in rule
+            "earlier steps' attempts and those the exception holds, so none of that step's own, the paid attempt or "
+            "one recorded before it (restated at v1.1094, row JSONV1b, review iter-1073 should-fix 2, where it said "
+            "\"so not the paid attempt's\"), which a budget keeps spent ") in rule  # from v1.1094 (row JSONV1b)
     assert rule.count("still propagates from the call") == 1   # only inside the mark's quote
 
 
@@ -242,34 +243,39 @@ def test_the_restated_sentence_carries_its_mark_and_the_v1_1092_words_after_it()
             "the call with no record of that attempt\", which a step's `AllModelsFailed` does not do); from v1.1092 a "
             "validator `json_validator` builds is not such a case ")
     assert rule.count(mark) == 1
-    assert rule.count("restated at v1.") == 1
+    assert rule.count("restated at v1.") == 2  # from v1.1094 (row JSONV1b), whose mark is the second
     assert len(rule.encode("utf-8")) <= 6000 and rule.isascii() and not any(d in rule for d in NO_DASH)
 
 
 def test_the_tests_item_names_this_file():
     _, tests = _rule()
     assert tests.startswith("    - Tests (tests/test_json_validator_keys_v1_1092.py): ")
-    assert tests.endswith(" From v1.1093 (row JSONV1a, review iter-1072 should-fix 3), "
-                          "tests/test_validate_raises_v1_1093.py: a `validate` raising a `ZeroDivisionError`, a "
-                          "`RateLimited`, a `ProviderError` or an `AllModelsFailed` through `.call`, `.call_pair`, "
-                          "`.call_delegated` and `.call_workflow`, there as one callable and as a mapping for the first "
-                          "or the second step, each with its provider calls or harness runs, its records and a "
-                          "budget's spent, and the run's `failed_step`, `error` and `cost_usd`; the restated sentence "
-                          "and its mark, the CHANGELOG line and the Status line.")
+    assert tests.count(" From v1.1093 (row JSONV1a, review iter-1072 should-fix 3), "
+                       "tests/test_validate_raises_v1_1093.py: a `validate` raising a `ZeroDivisionError`, a "
+                       "`RateLimited`, a `ProviderError` or an `AllModelsFailed` through `.call`, `.call_pair`, "
+                       "`.call_delegated` and `.call_workflow`, there as one callable and as a mapping for the first "
+                       "or the second step, each with its provider calls or harness runs, its records and a "
+                       "budget's spent, and the run's `failed_step`, `error` and `cost_usd`; the restated sentence "
+                       "and its mark, the CHANGELOG line and the Status line. From v1.1094 ") == 1  # from v1.1094 (row JSONV1b)
     assert len(tests.encode("utf-8")) <= 6000 and tests.isascii()
 
 
-def test_the_changelog_ends_with_v1_1093_and_the_status_line_leads_with_it():
+def test_the_changelog_holds_v1_1093_and_its_clause_comes_second_in_the_status_line():
+    # named test_the_changelog_ends_with_v1_1093_and_the_status_line_leads_with_it until v1.1094 (row JSONV1b),
+    # whose line follows it and whose clause leads
     line = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")
-    assert line[-1].startswith("- v1.1093 (2026-12-23): docs and tests (7, row JSONV1a, review iter-1072 "
+    assert line[-2].startswith("- v1.1093 (2026-12-23): docs and tests (7, row JSONV1a, review iter-1072 "
                                "should-fix 3). ")
-    assert line[-1].endswith(" No function, message or output changes.")
-    assert line[-2].startswith("- v1.1092 (2026-12-23): ")
-    assert line[-1].isascii() and not any(d in line[-1] for d in NO_DASH) and len(line[-1].encode("utf-8")) <= 600
-    assert " bytes" not in line[-1]  # a CHANGELOG line holds no byte count (15 v1.361)
+    assert line[-2].endswith(" No function, message or output changes.")
+    assert line[-3].startswith("- v1.1092 (2026-12-23): ")
+    assert line[-1].startswith("- v1.1094 (2026-12-23): ")  # from v1.1094 (row JSONV1b)
+    assert line[-2].isascii() and not any(d in line[-2] for d in NO_DASH) and len(line[-2].encode("utf-8")) <= 600
+    assert " bytes" not in line[-2]  # a CHANGELOG line holds no byte count (15 v1.361)
     status = _design().split("\n")[2]
-    assert status.startswith("Status: v1.1093, 2026-12-23 (v1.1093, docs and tests: DESIGN 7 v1.1092's rule says a "
-                             "caller's own `validate` that raises propagates from `.call`, ")
+    assert status.startswith("Status: v1.1094, 2026-12-23 (v1.1094, ")  # the newest version leads (each version moves this pin)
+    assert status.count("(row JSONV1b); v1.1093, docs and tests: DESIGN 7 v1.1092's rule says a caller's own "
+                        "`validate` that raises propagates from `.call`, ") == 1  # from v1.1094 (row JSONV1b)
     assert status.count("its tests pin each (row JSONV1a); v1.1092, spec, code and tests: ") == 1
-    assert status.endswith("(row EXEC3)" + END) and "(row EXEC2)" not in status and "; v1.1088, " not in status
+    assert status.endswith("(row EXEC3a)" + END) and "(row EXEC2)" not in status and "; v1.1088, " not in status  # from v1.1094 (row JSONV1b)
+    assert "; v1.1089, " not in status and "(row EXEC3)" not in status  # from v1.1094 (row JSONV1b)
     assert status.count("; v1.") == 4 and status.isascii() and len(status.encode("utf-8")) <= 6000

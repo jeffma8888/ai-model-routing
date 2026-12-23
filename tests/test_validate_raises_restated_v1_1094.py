@@ -1,0 +1,372 @@
+"""DESIGN 7 v1.1094 (row JSONV1b, review iter-1073 should-fix 1 to 3): v1.1093's raising-`validate` rule gains the
+records made before the raise and a `BudgetExceeded` the caller's own `validate` raises. A procedure entry's model
+calls are settled and recorded as they return, and its `validate` runs on the output once the run has ended, so the
+closing attempt has no record and its tool cost is never charged; an earlier entry's `invalid` attempt and a
+cascade's cheap leg stay recorded; a failed run's `cost_usd` holds none of that step's own attempts; and a
+`BudgetExceeded` propagates as the caller's own, `.call`, `.call_delegated` on a model route and `.call_workflow`
+setting its `attempts` and `decision`, `.call_pair` and a hand-off given a harness leaving both. No function,
+message or output changes.
+"""
+
+import dataclasses
+import math
+
+import pytest
+
+from model_routing import (Attempt, Budget, BudgetExceeded, BudgetLedger, Cascade, Completion, Executor,
+                           FakeProvider, Model, Monitor, Procedure, ProcedureResult, Registry, Router, Stats, Task,
+                           Workflow)
+from model_routing.router import RouteDecision
+
+from test_validate_raises_v1_1093 import (CHANGELOG, DESIGN, END, NO_DASH, ONE, PAIR, RAISED, RAISED_IDS,
+                                          _all_failed, _harness, _raising, _zero_division)
+
+MESSAGES = [{"role": "user", "content": "hi"}]
+STEP_MESSAGES = {"judge": MESSAGES, "draft": MESSAGES}
+CHEAP, STRONG = "fiction/cheap", "fiction/strong"
+STRONG_ONE = 1000 * 5.0 / 1e6 + 200 * 10.0 / 1e6   # one fiction/strong answer of 1,000 in and 200 out: 0.007
+TOOL = 0.25                                         # the procedure's own tool cost
+CASCADE = Cascade(CHEAP, STRONG, "sig")
+UP = {"sig": lambda text: True}                     # a truthy signal hands the cheap leg up to the strong leg
+
+
+def _once(value, handle):
+    return ProcedureResult("proc:" + handle([{"role": "user", "content": "q"}]), tool_calls=1, tool_cost_usd=TOOL)
+
+
+PROC = Procedure("once", "v1", _once, max_model_calls=1, max_tool_calls=1, model=CHEAP)
+PROC_ID = "proc:once@v1+" + CHEAP
+
+
+def _router():
+    registry = Registry([Model(id=CHEAP, family="small", price_in=1.0, price_out=2.0, context_window=8000),
+                         Model(id=STRONG, family="big", price_in=5.0, price_out=10.0, context_window=8000)])
+    tasks = {name: Task(name=name, bar=0.7, min_samples=10, expected_input_tokens=1000, expected_output_tokens=200,
+                        cascades=(CASCADE,)) for name in ("judge", "draft")}
+    stats = Stats()
+    for name in tasks:
+        stats.add(name, CHEAP, 90, 100)
+        stats.add(name, STRONG, 95, 100)
+        stats.add(name, CASCADE.id, 95, 100, escalated=0)
+        stats.add(name, f"{CHEAP}+{STRONG}", 95, 100)
+    stats.add_workflow_runs("w", (("judge", CHEAP), ("draft", CHEAP)), 40, 40, 0.01 * 40)
+    return Router(registry, tasks, stats)
+
+
+def _executor(mode="warn"):
+    calls = []
+    provider = FakeProvider({m: (lambda m: lambda _: calls.append(m) or Completion("ok", 1000, 200))(m)
+                             for m in (CHEAP, STRONG)})
+    monitor = Monitor()
+    ledger = None if mode is None else BudgetLedger([Budget("all", 10.0, mode)])
+    return Executor(_router(), provider, monitor=monitor, ledger=ledger), calls, monitor, ledger
+
+
+def _pinned(executor, routes):
+    decision = executor.router.select_workflow(Workflow("w", ["judge", "draft"], 0.5))
+    return dataclasses.replace(decision, chosen=dataclasses.replace(decision.chosen, routes=routes))
+
+
+def _seen(make, raised, seen):
+    inner = _raising(make, raised)
+
+    def validate(text):
+        seen.append(text)
+        return inner(text)
+    return validate
+
+
+def _false_then(make, raised):
+    seen = []
+
+    def validate(text):
+        seen.append(text)
+        if len(seen) == 1:
+            return False   # the first entry's answer is `invalid`, paid and recorded
+        exc = make()
+        raised.append(exc)
+        raise exc
+    return validate
+
+
+def _outcomes(monitor):
+    return [(r["task"], r["model"], r["outcome"]) for r in monitor.records]
+
+
+# --- a procedure entry: its model calls recorded, its closing attempt and tool cost not ---------------------------
+
+@pytest.mark.parametrize("kind,make", RAISED, ids=RAISED_IDS)
+def test_call_on_a_procedure_entry_keeps_the_model_calls_record_and_charges_no_tool_cost(kind, make):
+    executor, calls, monitor, ledger = _executor()
+    raised, seen = [], []
+    with pytest.raises(kind) as excinfo:
+        executor.call("judge", MESSAGES, pin_route=PROC_ID, pinned_by="test", allow_below_bar=True,
+                      procedures=[PROC], validate=_seen(make, raised, seen))
+    assert excinfo.value is raised[0] and seen == ["proc:ok"]   # validate ran once, on the procedure's output
+    assert calls == [CHEAP]
+    assert _outcomes(monitor) == [("judge", CHEAP, "ok")]       # the handle's model call alone, not final
+    assert monitor.records[0]["final"] is False and monitor.records[0]["procedure"] == "once"
+    assert not any(r["model"] == PROC_ID for r in monitor.records)   # no closing record
+    assert math.isclose(ledger.spent_usd("all"), ONE)            # the model call's cost, not the tool cost
+
+
+def test_the_control_a_procedure_whose_validate_returns_false_closes_and_charges_its_tool_cost():
+    executor, calls, monitor, ledger = _executor()
+    with pytest.raises(Exception):
+        executor.call("judge", MESSAGES, pin_route=PROC_ID, pinned_by="test", allow_below_bar=True,
+                      procedures=[PROC], validate=lambda text: False)
+    assert calls == [CHEAP]
+    assert _outcomes(monitor) == [("judge", CHEAP, "ok"), ("judge", PROC_ID, "invalid")]
+    assert monitor.records[1]["cost_usd"] == TOOL
+    assert math.isclose(ledger.spent_usd("all"), ONE + TOOL)
+
+
+@pytest.mark.parametrize("routes,step,cost", [
+    ((("judge", PROC_ID), ("draft", CHEAP)), "judge", 0.0),
+    ((("judge", CHEAP), ("draft", PROC_ID)), "draft", ONE),
+], ids=["first-step", "second-step"])
+def test_call_workflow_on_a_procedure_step_returns_a_run_without_the_model_calls_cost(routes, step, cost):
+    executor, calls, monitor, ledger = _executor()
+    raised = []
+    run = executor.call_workflow(_pinned(executor, routes), STEP_MESSAGES, procedures=[PROC],
+                                 validate={step: _raising(_all_failed, raised)})
+    assert run.failed_step == step and run.error is raised[0]
+    assert math.isclose(run.cost_usd, cost) if cost else run.cost_usd == 0.0   # none of that step's own attempts
+    assert calls == [CHEAP] * len(routes[:[s for s, _ in routes].index(step) + 1])
+    assert _outcomes(monitor)[-1] == (step, CHEAP, "ok") and not any(r["model"] == PROC_ID for r in monitor.records)
+    assert math.isclose(ledger.spent_usd("all"), ONE * len(calls))   # the step's model call kept spent, no tool cost
+
+
+# --- an earlier entry's `invalid` attempt and a cascade's cheap leg stay recorded --------------------------------
+
+@pytest.mark.parametrize("kind,make", RAISED, ids=RAISED_IDS)
+def test_call_after_an_invalid_first_entry_keeps_its_record(kind, make):
+    executor, calls, monitor, ledger = _executor()
+    raised = []
+    with pytest.raises(kind) as excinfo:
+        executor.call("judge", MESSAGES, validate=_false_then(make, raised))
+    assert excinfo.value is raised[0]
+    assert calls == [CHEAP, STRONG] and _outcomes(monitor) == [("judge", CHEAP, "invalid")]
+    assert math.isclose(ledger.spent_usd("all"), ONE + STRONG_ONE)
+
+
+@pytest.mark.parametrize("step,cost,records", [
+    ("judge", 0.0, [("judge", CHEAP, "invalid")]),
+    ("draft", ONE, [("judge", CHEAP, "ok"), ("draft", CHEAP, "invalid")]),
+], ids=["first-step", "second-step"])
+def test_call_workflow_leaves_the_steps_own_invalid_attempt_out_of_the_runs_cost(step, cost, records):
+    executor, calls, monitor, ledger = _executor()
+    raised = []
+    decision = executor.router.select_workflow(Workflow("w", ["judge", "draft"], 0.5))
+    run = executor.call_workflow(decision, STEP_MESSAGES, validate={step: _false_then(_all_failed, raised)})
+    assert run.failed_step == step and run.error is raised[0]
+    assert math.isclose(run.cost_usd, cost) if cost else run.cost_usd == 0.0
+    assert _outcomes(monitor) == records   # the step's `invalid` attempt is recorded, yet not in the run's cost
+    assert math.isclose(ledger.spent_usd("all"), cost + ONE + STRONG_ONE)
+
+
+@pytest.mark.parametrize("kind,make", RAISED, ids=RAISED_IDS)
+def test_call_on_a_cascade_whose_strong_legs_validate_raises_keeps_the_cheap_legs_record(kind, make):
+    executor, calls, monitor, ledger = _executor()
+    raised = []
+    with pytest.raises(kind) as excinfo:
+        executor.call("judge", MESSAGES, pin_route=CASCADE.id, pinned_by="test", signals=UP,
+                      validate=_raising(make, raised))
+    assert excinfo.value is raised[0]
+    assert calls == [CHEAP, STRONG] and _outcomes(monitor) == [("judge", CHEAP, "ok")]
+    assert monitor.records[0]["final"] is False
+    assert math.isclose(ledger.spent_usd("all"), ONE + STRONG_ONE)
+
+
+def test_call_workflow_on_a_cascade_step_leaves_the_cheap_leg_out_of_the_runs_cost():
+    executor, calls, monitor, ledger = _executor()
+    raised = []
+    run = executor.call_workflow(_pinned(executor, (("judge", CASCADE.id), ("draft", CHEAP))), STEP_MESSAGES,
+                                 signals=UP, validate={"judge": _raising(_all_failed, raised)})
+    assert run.failed_step == "judge" and run.error is raised[0] and run.cost_usd == 0.0
+    assert calls == [CHEAP, STRONG] and _outcomes(monitor) == [("judge", CHEAP, "ok")]
+    assert math.isclose(ledger.spent_usd("all"), ONE + STRONG_ONE)
+
+
+# --- a `BudgetExceeded` the caller's validate raises ----------------------------------------------------------------
+
+MODES = [None, "warn", "downgrade", "refuse"]
+
+
+def _foreign(raised):
+    def validate(text):
+        exc = BudgetExceeded(Budget("other", 1.0, "refuse"), 0.0, 0.0, 0.0, "x/y")
+        exc.attempts, exc.decision = ("set by the caller",), "set by the caller"
+        raised.append(exc)
+        raise exc
+    return validate
+
+
+def _foreign_after_false(raised):
+    seen = []
+    inner = _foreign(raised)
+
+    def validate(text):
+        seen.append(text)
+        return False if len(seen) == 1 else inner(text)
+    return validate
+
+
+@pytest.mark.parametrize("mode", MODES)
+def test_call_lets_it_out_with_its_attempts_and_decision_set(mode):
+    executor, calls, monitor, ledger = _executor(mode)
+    raised = []
+    with pytest.raises(BudgetExceeded) as excinfo:
+        executor.call("judge", MESSAGES, validate=_foreign(raised))
+    exc = excinfo.value
+    assert exc is raised[0] and exc.budget.name == "other"
+    assert calls == [CHEAP] and monitor.records == []   # no move along the route, even under a downgrade budget
+    assert exc.attempts == () and isinstance(exc.decision, RouteDecision)
+    assert (exc.decision.task, exc.decision.primary, exc.decision.fallbacks) == ("judge", CHEAP, (STRONG,))
+
+
+@pytest.mark.parametrize("mode", MODES)
+def test_call_sets_its_attempts_to_the_attempts_before_it(mode):
+    executor, calls, monitor, ledger = _executor(mode)
+    raised = []
+    with pytest.raises(BudgetExceeded) as excinfo:
+        executor.call("judge", MESSAGES, validate=_foreign_after_false(raised))
+    exc = excinfo.value
+    assert exc is raised[0] and calls == [CHEAP, STRONG]
+    assert [(a.model, a.outcome) for a in exc.attempts] == [(CHEAP, "invalid")] and isinstance(exc.attempts[0], Attempt)
+    assert _outcomes(monitor) == [("judge", CHEAP, "invalid")] and exc.decision.primary == CHEAP
+
+
+@pytest.mark.parametrize("mode", MODES)
+def test_call_delegated_on_a_model_route_sets_them_too(mode):
+    executor, calls, monitor, ledger = _executor(mode)
+    decision = executor.router.decide_delegation("judge", STRONG, context_tokens=100, brief_tokens=10,
+                                                 result_tokens=10)
+    assert decision.mode == "delegate"
+    raised = []
+    with pytest.raises(BudgetExceeded) as excinfo:
+        executor.call_delegated(decision, MESSAGES, validate=_foreign(raised))
+    exc = excinfo.value
+    assert exc is raised[0] and calls == [CHEAP] and monitor.records == []
+    assert exc.attempts == () and exc.decision is decision.route
+
+
+@pytest.mark.parametrize("mode", MODES)
+def test_call_workflow_lets_it_out_with_the_steps_route(mode):
+    executor, calls, monitor, ledger = _executor(mode)
+    decision = executor.router.select_workflow(Workflow("w", ["judge", "draft"], 0.5))
+    raised = []
+    with pytest.raises(BudgetExceeded) as excinfo:
+        executor.call_workflow(decision, STEP_MESSAGES, validate={"draft": _foreign(raised)})
+    exc = excinfo.value
+    assert exc is raised[0] and calls == [CHEAP, CHEAP]   # raised, not returned as a failed run
+    assert _outcomes(monitor) == [("judge", CHEAP, "ok")]
+    assert exc.attempts == () and isinstance(exc.decision, RouteDecision) and exc.decision.task == "draft"
+
+
+@pytest.mark.parametrize("mode", MODES)
+def test_call_pair_and_a_hand_off_given_a_harness_leave_them_as_the_caller_set_them(mode):
+    executor, calls, monitor, ledger = _executor(mode)
+    raised, runs = [], []
+    with pytest.raises(BudgetExceeded) as excinfo:
+        executor.call_pair("judge", [CHEAP], [STRONG], MESSAGES, _harness(runs), validate=_foreign(raised))
+    assert excinfo.value is raised[0]
+    decision = executor.router.decide_delegation("judge", STRONG, context_tokens=100, brief_tokens=10,
+                                                 result_tokens=10, delegate_roots=[CHEAP], delegate_leaves=[STRONG])
+    assert decision.mode == "delegate" and decision.route.primary == f"{CHEAP}+{STRONG}"
+    with pytest.raises(BudgetExceeded) as second:
+        executor.call_delegated(decision, MESSAGES, validate=_foreign(raised), harness=_harness(runs))
+    assert second.value is raised[1]
+    for exc in raised:
+        assert exc.attempts == ("set by the caller",) and exc.decision == "set by the caller"
+    assert runs == [(CHEAP, STRONG)] * 2 and calls == [] and monitor.records == []
+    if ledger is not None:
+        assert math.isclose(ledger.spent_usd("all"), 2 * PAIR)
+
+
+# --- .call_delegated given a harness --------------------------------------------------------------------------------
+
+@pytest.mark.parametrize("kind,make", RAISED, ids=RAISED_IDS)
+def test_call_delegated_given_a_harness_lets_it_out_with_no_record(kind, make):
+    executor, calls, monitor, ledger = _executor()
+    decision = executor.router.decide_delegation("judge", STRONG, context_tokens=100, brief_tokens=10,
+                                                 result_tokens=10, delegate_roots=[CHEAP], delegate_leaves=[STRONG])
+    raised, runs = [], []
+    with pytest.raises(kind) as excinfo:
+        executor.call_delegated(decision, MESSAGES, validate=_raising(make, raised), harness=_harness(runs))
+    assert excinfo.value is raised[0] and len(raised) == 1
+    assert runs == [(CHEAP, STRONG)] and calls == [] and monitor.records == []
+    assert math.isclose(ledger.spent_usd("all"), PAIR)
+
+
+# --- the spec, CHANGELOG and Status lines -----------------------------------------------------------------------
+
+def _design():
+    return DESIGN.read_text(encoding="utf-8")
+
+
+def _rule():
+    lines = _design().split("\n")
+    [at] = [i for i, x in enumerate(lines) if x.startswith("  - v1.1092 each key checked when the helper is called ")]
+    return lines[at + 2], lines[at + 6]
+
+
+def test_the_rule_names_the_records_before_the_raise_and_a_budget_exceeded():
+    rule, _ = _rule()
+    assert rule.startswith("    - The rule: ")
+    first = rule.index("A caller's own `validate` that raises after a paid provider call or harness run propagates ")
+    added = rule.index("The records made before it stay: ")
+    workflow = rule.index("It propagates from `.call_workflow` too, ")
+    assert first < added < workflow
+    assert ("The records made before it stay: an earlier route entry's `invalid` attempt, a cascade's cheap leg when "
+            "the strong leg's `validate` raises, and each model call of a procedure entry's handle, settled and "
+            "recorded as it returns, since a procedure's `validate` runs on its output once its run has ended, so "
+            "that entry's closing attempt under the procedure's ID has no record and its tool cost is never charged, "
+            "a budget keeping the model calls' cost alone spent. ") in rule
+    assert ("A `BudgetExceeded` it raises propagates as the caller's own, never read as a downgrade refusal of the "
+            "call's, and `.call`, `.call_delegated` on a model route and `.call_workflow` set its `attempts` to the "
+            "call's attempts before it and its `decision` to the route the call ran (a step's own in a run), as they "
+            "set them on a refusal of the call's own (v1.595), while `.call_pair` and a hand-off given a harness "
+            "leave both as the caller set them (from v1.1094, row JSONV1b, review iter-1073 should-fix 1 and 3). "
+            "It propagates from `.call_workflow` too, ") in rule
+    assert ("and its `cost_usd` sums the earlier steps' attempts and those the exception holds, so none of that "
+            "step's own, the paid attempt or one recorded before it (restated at v1.1094, row JSONV1b, review "
+            "iter-1073 should-fix 2, where it said \"so not the paid attempt's\"), which a budget keeps spent "
+            "(restated at v1.1093, ") in rule
+
+
+def test_the_marks_and_the_line_bounds():
+    rule, _ = _rule()
+    assert rule.count("restated at v1.") == 2 and rule.count("(from v1.1094, ") == 1
+    assert rule.count("so not the paid attempt's") == 1   # only inside the v1.1094 mark's quote
+    assert len(rule.encode("utf-8")) <= 6000 and rule.isascii() and not any(d in rule for d in NO_DASH)
+
+
+def test_the_tests_item_names_this_file():
+    _, tests = _rule()
+    assert tests.startswith("    - Tests (tests/test_json_validator_keys_v1_1092.py): ")
+    assert tests.count(" From v1.1093 (row JSONV1a, review iter-1072 should-fix 3), ") == 1
+    assert tests.endswith(" From v1.1094 (row JSONV1b, review iter-1073 should-fix 1 to 3), "
+                          "tests/test_validate_raises_restated_v1_1094.py: a `validate` raising on a procedure entry's "
+                          "output, after an earlier entry's `invalid` attempt and on a cascade's strong leg, through "
+                          "`.call` and `.call_workflow`, each with its provider calls, records, a budget's spent and "
+                          "the run's `cost_usd`; a `BudgetExceeded` it raises through each entry point under each "
+                          "budget mode, the same object with its `attempts` and `decision`; `.call_delegated` given a "
+                          "harness; the sentences and their marks, the CHANGELOG line and the Status line.")
+    assert len(tests.encode("utf-8")) <= 6000 and tests.isascii()
+
+
+def test_the_changelog_ends_with_v1_1094_and_the_status_line_leads_with_it():
+    line = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")
+    assert line[-1].startswith("- v1.1094 (2026-12-23): docs and tests (7, row JSONV1b, review iter-1073 "
+                               "should-fix 1 to 3). ")
+    assert line[-1].endswith(" No function, message or output changes.")
+    assert line[-2].startswith("- v1.1093 (2026-12-23): ")
+    assert line[-1].isascii() and not any(d in line[-1] for d in NO_DASH) and len(line[-1].encode("utf-8")) <= 600
+    assert " bytes" not in line[-1]  # a CHANGELOG line holds no byte count (15 v1.361)
+    status = _design().split("\n")[2]
+    assert status.startswith("Status: v1.1094, 2026-12-23 (v1.1094, docs and tests: DESIGN 7 v1.1093's rule says the "
+                             "records made before a caller's own `validate` raises stay, ")
+    assert status.count("its tests pin each (row JSONV1b); v1.1093, docs and tests: ") == 1
+    assert status.endswith("(row EXEC3a)" + END) and "(row EXEC3)" not in status and "; v1.1089, " not in status
+    assert status.count("; v1.") == 4 and status.isascii() and len(status.encode("utf-8")) <= 6000
