@@ -2076,7 +2076,7 @@ def json_validator(*required_keys: str) -> Callable[[str], bool]:
     for key in required_keys:
         if not isinstance(key, str):
             raise ValueError(f'json_validator keys must each be a str, passed one by one as json_validator("a", "b"), '
-                             f"got {key!r} ({type(key).__name__})")
+                             f"got {_shown(key)} ({type(key).__name__})")
     def validate(text: str) -> bool:
         try:
             value = json.loads(text)

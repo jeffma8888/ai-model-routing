@@ -30,8 +30,35 @@ IDS = ["list", "tuple", "set", "int", "None", "bytes", "bool"]
 NO_DASH = ("\u2013", "\u2014")
 
 
+VAST = 10 ** 5000   # past the digit limit of int repr on every Python the CI runs
+
+
 class Key(str):
     """A `str` subclass: taken, as any `str` is."""
+
+
+class BadHash(str):
+    """A `str` subclass whose `__hash__` raises: taken, and its `__hash__` raises from the validator."""
+
+    def __hash__(self):
+        raise RuntimeError("no hash")
+
+
+class Unshowable:
+    """A key whose `__repr__` raises."""
+
+    def __repr__(self):
+        raise RuntimeError("no repr")
+
+
+class LikeA:
+    """No `str`, but equal to the key `"a"` and hashed as it is, so a `dict` holding `"a"` would find it."""
+
+    def __eq__(self, other):
+        return other == "a"
+
+    def __hash__(self):
+        return hash("a")
 
 
 def _no_dash(text):
@@ -66,6 +93,32 @@ def test_a_bad_key_after_a_str_key_is_refused_too(key, shown):
     with pytest.raises(ValueError) as excinfo:
         json_validator("a", key)
     assert str(excinfo.value) == WORDS + shown
+
+
+@pytest.mark.parametrize("key,shown", [(VAST, "a value of type int whose repr raised (int)"),
+                                       (Unshowable(), "a value of type Unshowable whose repr raised (Unshowable)")],
+                         ids=["vast-int", "unshowable"])
+def test_a_key_whose_repr_raises_is_refused_and_shown_by_its_type(key, shown):
+    # review iter-1072 must-fix 1: `key!r` raised before the ValueError was built
+    with pytest.raises(ValueError) as excinfo:
+        json_validator("a", key)
+    assert str(excinfo.value) == WORDS + shown
+
+
+def test_an_object_that_equals_a_str_key_is_refused():
+    # review iter-1072 should-fix 2: such a key would find "a" in a dict, and is refused as no str
+    assert LikeA() in {"a": 1}
+    with pytest.raises(ValueError) as excinfo:
+        json_validator(LikeA())
+    assert str(excinfo.value).startswith(WORDS) and str(excinfo.value).endswith(" (LikeA)")
+
+
+def test_a_str_subclass_whose_hash_raises_is_taken_and_raises_from_the_validator():
+    # review iter-1072 should-fix 1: a str subclass keeps its own __hash__, as at v1.1091 (Not in this version)
+    validate = json_validator(BadHash("a"))
+    assert validate("[1]") is False and validate("x") is False
+    with pytest.raises(RuntimeError, match="no hash"):
+        validate('{"a": 1}')
 
 
 def test_the_first_bad_key_in_order_is_named():
