@@ -144,7 +144,8 @@ def _block():
     lines = DESIGN.read_text(encoding="utf-8").split("\n")
     [start] = [k for k, x in enumerate(lines) if x.startswith("- v1.1086 ")]
     assert lines[start + 5].startswith("- v1.1088 ")  # from v1.1088 (row EXEC2), whose block follows v1.1086's
-    assert lines[start + 10].startswith(V1_691)  # from v1.1088 (row EXEC2)
+    assert lines[start + 10].startswith("- v1.1089 ")  # from v1.1089 (row EXEC3), whose block follows v1.1088's
+    assert lines[start + 16].startswith(V1_691)  # from v1.1089 (row EXEC3)
     return lines[start:start + 5]
 
 
@@ -199,22 +200,23 @@ def test_the_changelog_holds_v1_1087_and_its_clause_comes_second_in_the_status_l
     # named test_the_changelog_ends_with_v1_1087_and_the_status_line_leads_with_it until v1.1088 (row EXEC2),
     # whose line follows it and whose clause leads
     line = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")
-    assert line[-2].startswith("- v1.1087 (2026-12-23): docs and tests (7, row EXEC1b, review iter-1065 should-fix "
+    assert line[-3].startswith("- v1.1087 (2026-12-23): docs and tests (7, row EXEC1b, review iter-1065 should-fix "
                                "1 and 2, nits 1 to 6). ")
-    assert line[-2].endswith(" No function, message or output changes.")
-    assert line[-3].startswith("- v1.1086 (2026-12-22): ")
-    assert line[-1].startswith("- v1.1088 (2026-12-23): ")  # from v1.1088 (row EXEC2)
+    assert line[-3].endswith(" No function, message or output changes.")
+    assert line[-4].startswith("- v1.1086 (2026-12-22): ")
+    assert line[-2].startswith("- v1.1088 (2026-12-23): ")  # from v1.1088 (row EXEC2)
+    assert line[-1].startswith("- v1.1089 (2026-12-23): ")  # from v1.1089 (row EXEC3)
     assert sum(x.startswith("- v1.1087 ") for x in line) == 1
-    assert _no_dash(line[-2]) and len(line[-2].encode("utf-8")) <= 600
+    assert _no_dash(line[-3]) and len(line[-3].encode("utf-8")) <= 600
     status = DESIGN.read_text(encoding="utf-8").split("\n")[2]
     clause = ("v1.1087, docs and tests: DESIGN 7 v1.1086 names a `.call` and a `.call_workflow` that a procedure "
               "making no model call answers as calls that needed no provider and are refused too, says such an "
               "executor answers no call that reaches a model through its provider, and its tests pin both, the way "
               "out and `.call`'s check before every argument check (row EXEC1b)")
-    assert status.startswith("Status: v1.1088, 2026-12-23 (v1.1088, ")  # the newest version leads (each version moves this pin)
+    assert status.startswith("Status: v1.1089, 2026-12-23 (v1.1089, ")  # the newest version leads (each version moves this pin)
     assert status.count("(row EXEC2); " + clause + "; v1.1086, spec, code and tests: on an executor whose `provider` "
                         "is None, ") == 1  # from v1.1088 (row EXEC2)
-    assert status.endswith(" (row ROUTER1b)" + END)  # from v1.1088 (row EXEC2)
+    assert status.endswith(" (row EXEC1)" + END)  # from v1.1089 (row EXEC3)
     assert "; v1.1082, " not in status and "(row ROUTER1)" not in status  # v1.1087's clause pushed v1.1082's off
     assert "; v1.1083, " not in status and "(row ROUTER1a)" not in status  # from v1.1088 (row EXEC2)
     assert status.count("; v1.") == 4 and _no_dash(status) and len(status.encode("utf-8")) <= 6000

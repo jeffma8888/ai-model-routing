@@ -1,0 +1,210 @@
+"""DESIGN 7 v1.1089 (row EXEC3, from v1.1085's Not in this version): each value an executor's ``clock`` returns
+must be an ``int`` or ``float`` that is not a ``bool``; the executor checks each where it reads it and raises a
+``ValueError`` naming ``clock`` and the value's type, so a clock that never returns a number makes no provider,
+harness or procedure call."""
+import re
+from pathlib import Path
+
+import pytest
+
+from model_routing import (AllModelsFailed, Budget, BudgetLedger, Completion, Executor, FakeProvider, Model, Monitor,
+                           ProviderError, Registry, Router, Stats, Task)
+from test_call_delegated_pair import BRIEF, decide
+from test_call_pair import TS, harness
+from test_executor_no_provider_restated_v1_1087 import CODE, RUNS, STEP_MESSAGES, _Raising, _workflow
+from test_select_pair import LEAVES, ROOTS, router as pair_router
+
+ROOT = Path(__file__).resolve().parents[1]
+DESIGN = ROOT / "DESIGN.md"
+CHANGELOG = ROOT / "CHANGELOG.md"
+EXECUTOR = ROOT / "model_routing" / "executor.py"
+END = "; earlier versions are in CHANGELOG.md)"
+V1_691 = "- v1.691 the depth in a hand-off's tags (row DEL3, 13.1 and 13.6 v1.691): "
+MESSAGES = [{"role": "user", "content": "x"}]
+CHEAP = "fiction/cheap"
+BAD = ["a", None, True]
+
+
+def _refusal(value):
+    return "^" + re.escape(f"clock must return an int or float that is not a bool, got {type(value).__name__}") + "$"
+
+
+def _no_dash(text):
+    return text.isascii() and "\u2013" not in text and "\u2014" not in text
+
+
+def _executor(clock, window=None, outage=False, **kwargs):
+    """The iter 1064 probe's executor: one model with 90 of 100 trials, its provider counting calls; ``outage``
+    makes its first call raise ``ProviderError``."""
+    stats = Stats()
+    stats.add("judge", CHEAP, 90, 100)
+    router = Router(Registry([Model(CHEAP, "small", 1.0, 2.0, 8000)]),
+                    {"judge": Task("judge", bar=0.7, min_samples=10, expected_input_tokens=1000,
+                                   expected_output_tokens=200)}, stats)
+    calls = []
+
+    def answer(received):
+        calls.append(received)
+        if outage and len(calls) == 1:
+            raise ProviderError("outage")
+        return Completion("ok", 31, 7)
+    ledger = None if window is None else BudgetLedger([Budget("b", 1.0, "refuse", window=window)])
+    ex = Executor(router, FakeProvider({CHEAP: answer}), monitor=Monitor(), ledger=ledger, now=lambda: TS,
+                  clock=clock, **kwargs)
+    return ex, calls, ledger
+
+
+# --- a clock that never returns a number --------------------------------------------------------
+
+@pytest.mark.parametrize("value", BAD)
+@pytest.mark.parametrize("deadline", [None, 5.0])
+def test_a_call_on_a_clock_that_returns_no_number_makes_no_provider_call(value, deadline):
+    ex, calls, _ = _executor(lambda: value)
+    with pytest.raises(ValueError, match=_refusal(value)):
+        ex.call("judge", MESSAGES, deadline_s=deadline)
+    assert calls == [] and ex.monitor.records == []
+
+
+@pytest.mark.parametrize("value", BAD)
+def test_under_a_refuse_budget_the_hold_settles_at_0(value):
+    ex, calls, ledger = _executor(lambda: value, window="total")
+    with pytest.raises(ValueError, match=_refusal(value)):
+        ex.call("judge", MESSAGES)
+    assert calls == [] and ex.monitor.records == []
+    assert ledger.held_usd("b") == 0.0 and ledger.spent_usd("b") == 0.0
+
+
+@pytest.mark.parametrize("value", BAD)
+@pytest.mark.parametrize("deadline", [None, 5.0])
+def test_call_pair_and_a_hand_off_given_a_harness_make_no_harness_call(value, deadline):
+    calls = []
+    ex = Executor(pair_router(solo=False), None, monitor=Monitor(), now=lambda: TS, clock=lambda: value)
+    with pytest.raises(ValueError, match=_refusal(value)):
+        ex.call_pair("t", ROOTS, LEAVES, BRIEF, harness(calls), deadline_s=deadline)
+    with pytest.raises(ValueError, match=_refusal(value)):
+        ex.call_delegated(decide(), BRIEF, harness=harness(calls), deadline_s=deadline)
+    assert calls == [] and ex.monitor.records == []
+
+
+@pytest.mark.parametrize("value", BAD)
+@pytest.mark.parametrize("deadline", [None, 5.0])
+def test_a_workflow_step_a_procedure_answers_runs_no_procedure(value, deadline):
+    RUNS.clear()
+    router, decision = _workflow()
+    ex = Executor(router, _Raising(), monitor=Monitor(), now=lambda: TS, clock=lambda: value)
+    with pytest.raises(ValueError, match=_refusal(value)):
+        ex.call_workflow(decision, STEP_MESSAGES, procedures=[CODE], deadline_s=deadline)
+    assert RUNS == [] and ex.monitor.records == [] and ex.provider.calls == 0
+
+
+# --- a clock that turns bad --------------------------------------------------------------------
+
+@pytest.mark.parametrize("value", BAD)
+def test_a_sessions_gap_read_is_refused_before_the_second_provider_call(value):
+    state = {"seconds": 1.0}
+    ex, calls, _ = _executor(lambda: state["seconds"])
+    ex.call("judge", MESSAGES, session_id="s")
+    state["seconds"] = value
+    with pytest.raises(ValueError, match=_refusal(value)):
+        ex.call("judge", MESSAGES, session_id="s")
+    assert len(calls) == 1 and len(ex.monitor.records) == 1
+
+
+@pytest.mark.parametrize("value", BAD)
+def test_a_health_rules_read_is_refused_before_the_second_provider_call(value):
+    state = {"seconds": 1.0}
+    ex, calls, _ = _executor(lambda: state["seconds"], outage=True, open_after_errors=1)
+    with pytest.raises(AllModelsFailed):
+        ex.call("judge", MESSAGES)  # the outage opens the one model until 1.0 plus open_for_s
+    state["seconds"] = value
+    with pytest.raises(ValueError, match=_refusal(value)):
+        ex.call("judge", MESSAGES)
+    assert len(calls) == 1 and len(ex.monitor.records) == 1
+
+
+@pytest.mark.parametrize("value", BAD)
+@pytest.mark.parametrize("outage", [False, True], ids=["answer", "provider-error"])
+def test_a_clock_that_turns_between_a_calls_two_reads_raises_after_that_one_call(value, outage):
+    reads = iter([1.0, value])
+    ex, calls, ledger = _executor(lambda: next(reads), window="total", outage=outage)
+    with pytest.raises(ValueError, match=_refusal(value)):
+        ex.call("judge", MESSAGES)
+    assert len(calls) == 1 and ex.monitor.records == []
+    assert ledger.held_usd("b") == 0.0 and ledger.spent_usd("b") == 0.0  # settled as any raised call's (v1.595)
+
+
+# --- values taken ------------------------------------------------------------------------------
+
+@pytest.mark.parametrize("reads, latency", [([float("nan")] * 2, 0.0), ([float("inf")] * 2, 0.0), ([3, 5], 2000.0)],
+                         ids=["nan", "inf", "int"])
+def test_nan_an_infinity_and_an_int_are_taken(reads, latency):
+    values = iter(reads)
+    ex, calls, _ = _executor(lambda: next(values))
+    assert ex.call("judge", MESSAGES).text == "ok"
+    assert len(calls) == 1 and [r["latency_ms"] for r in ex.monitor.records] == [latency]
+
+
+def test_a_nan_clock_under_a_deadline_cuts_nothing():
+    ex, calls, _ = _executor(lambda: float("nan"))
+    assert ex.call("judge", MESSAGES, deadline_s=5.0).text == "ok"
+    assert len(calls) == 1 and [r["latency_ms"] for r in ex.monitor.records] == [0.0]
+
+
+def test_every_clock_read_of_the_executor_is_checked():
+    src = EXECUTOR.read_text(encoding="utf-8")
+    assert src.count("self.clock()") == src.count("_clock_read(self.clock())") == 18
+
+
+# --- the words ---------------------------------------------------------------------------------
+
+def _block():
+    lines = DESIGN.read_text(encoding="utf-8").split("\n")
+    [start] = [k for k, x in enumerate(lines) if x.startswith("- v1.1089 ")]
+    [end] = [k for k, x in enumerate(lines) if x.startswith(V1_691)]
+    return lines[start:end], lines[start - 1]
+
+
+def test_design_7_states_v1_1089_after_v1_1088s_block_and_before_v1_691s_bullet():
+    block, before = _block()
+    assert before.startswith("  - Tests (tests/test_executor_stamps_v1_1088.py): ")
+    assert len(block) == 6 and all(_no_dash(x) and len(x.encode("utf-8")) <= 6000 for x in block)
+    assert block[0].startswith("- v1.1089 each `clock` value checked where the executor reads it (row EXEC3, from "
+                               "v1.1085's Not in this version; ")
+    heads = ["  - Checks: ", "  - The rule: ", "  - Not in this version: ", "  - Changed: ",
+             "  - Tests (tests/test_executor_clock_v1_1089.py): "]
+    assert all(x.startswith(head) for x, head in zip(block[1:], heads))
+
+
+def test_the_block_names_the_words_the_reads_and_the_rule():
+    block, _ = _block()
+    assert "`clock must return an int or float that is not a bool, got <type>`" in block[1]
+    assert block[1].endswith("every read `model_routing/executor.py` makes, 18 at v1.1089.")
+    assert "a clock that returned `True` was read as 1, each call answering with a latency of 0.0." in block[0]
+    assert "its attempt is not recorded and its answer is lost" in block[2]
+    assert "A `bool` is refused" in block[2] and "The end read is not written as 0.0" in block[2]
+
+
+def test_v1_1085_and_v1_937_point_to_v1_1089():
+    text = DESIGN.read_text(encoding="utf-8")
+    assert ("at the latency read (row EXEC3), from v1.1089 refused where it is read, before any provider call "
+            "(v1.1089), and a ") in text
+    assert ("each deadline and health use of them are unchanged. From v1.1089 each read is checked to be an `int` or "
+            "`float` that is not a `bool` (7 v1.1089).\n") in text
+
+
+def test_the_class_docstring_says_so():
+    doc = " ".join(Executor.__doc__.split())
+    assert ("From v1.1089 each value ``clock`` returns must be an ``int`` or ``float`` that is not a ``bool``; the "
+            "executor checks each where it reads it") in doc
+
+
+def test_the_changelog_ends_with_v1_1089_and_the_status_line_leads_with_it():
+    line = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")
+    assert line[-1].startswith("- v1.1089 (2026-12-23): spec, code and tests (7, row EXEC3). ")
+    assert line[-2].startswith("- v1.1088 (2026-12-23): ")
+    assert _no_dash(line[-1]) and len(line[-1].encode("utf-8")) <= 600
+    status = DESIGN.read_text(encoding="utf-8").split("\n")[2]
+    assert status.startswith("Status: v1.1089, 2026-12-23 (v1.1089, spec, code and tests: each value an executor's "
+                             "`clock` returns is checked where it is read, ")
+    assert status.count("raised a `TypeError` (row EXEC3); v1.1088, spec, code and tests: ") == 1
+    assert status.endswith("(row EXEC1)" + END) and "(row ROUTER1b)" not in status

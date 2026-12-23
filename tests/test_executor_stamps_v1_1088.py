@@ -166,11 +166,14 @@ def test_two_calls_given_one_id_both_answer():
 def _block():
     lines = DESIGN.read_text(encoding="utf-8").split("\n")
     [start] = [k for k, x in enumerate(lines) if x.startswith("- v1.1088 ")]
-    [end] = [k for k, x in enumerate(lines) if x.startswith(V1_691)]
+    [end] = [k for k, x in enumerate(lines) if x.startswith("- v1.1089 ")]  # from v1.1089 (row EXEC3), V1_691 before
+    assert lines[end + 6].startswith(V1_691)  # from v1.1089 (row EXEC3), after v1.1089's block
     return lines[start:end], lines[start - 1]
 
 
-def test_design_7_states_v1_1088_after_v1_1086s_block_and_before_v1_691s_bullet():
+def test_design_7_states_v1_1088_after_v1_1086s_block_and_before_v1_1089s_bullet():
+    # named test_design_7_states_v1_1088_after_v1_1086s_block_and_before_v1_691s_bullet until v1.1089 (row EXEC3),
+    # whose bullet follows v1.1088's block, v1.691's next after it
     block, before = _block()
     assert before.startswith("  - Tests (tests/test_executor_no_provider_v1_1086.py): ")
     assert len(block) == 5 and all(_no_dash(x) and len(x.encode("utf-8")) <= 6000 for x in block)
@@ -203,14 +206,19 @@ def test_the_class_docstring_says_so():
             "budget's ``at``, and each value ``id_factory`` returns a non-empty ``str``") in doc
 
 
-def test_the_changelog_ends_with_v1_1088_and_the_status_line_leads_with_it():
+def test_the_changelog_holds_v1_1088_and_its_clause_comes_second_in_the_status_line():
+    # named test_the_changelog_ends_with_v1_1088_and_the_status_line_leads_with_it until v1.1089 (row EXEC3),
+    # whose line follows it and whose clause leads
     line = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")
-    assert line[-1].startswith("- v1.1088 (2026-12-23): spec, code and tests (7, 8.1, row EXEC2, SCOUT iter 1060 "
+    assert line[-2].startswith("- v1.1088 (2026-12-23): spec, code and tests (7, 8.1, row EXEC2, SCOUT iter 1060 "
                                "probe). ")
-    assert line[-2].startswith("- v1.1087 (2026-12-23): ")
-    assert _no_dash(line[-1]) and len(line[-1].encode("utf-8")) <= 600
+    assert line[-3].startswith("- v1.1087 (2026-12-23): ")
+    assert line[-1].startswith("- v1.1089 (2026-12-23): ")  # from v1.1089 (row EXEC3)
+    assert _no_dash(line[-2]) and len(line[-2].encode("utf-8")) <= 600
     status = DESIGN.read_text(encoding="utf-8").split("\n")[2]
-    assert status.startswith("Status: v1.1088, 2026-12-23 (v1.1088, spec, code and tests: each value an executor's "
-                             "`now` or `id_factory` returns is checked where it is read, ")
+    assert status.startswith("Status: v1.1089, 2026-12-23 (v1.1089, ")  # the newest version leads (each version moves this pin)
+    assert status.count("(row EXEC3); v1.1088, spec, code and tests: each value an executor's `now` or `id_factory` "
+                        "returns is checked where it is read, ") == 1  # from v1.1089 (row EXEC3)
     assert status.count("a `call_id` that is no `str` (row EXEC2); v1.1087, docs and tests: ") == 1
-    assert status.endswith("(row ROUTER1b)" + END) and "(row ROUTER1a)" not in status
+    assert status.endswith("(row EXEC1)" + END) and "(row ROUTER1a)" not in status  # from v1.1089 (row EXEC3)
+    assert "; v1.1084, " not in status and "(row ROUTER1b)" not in status  # from v1.1089 (row EXEC3)
