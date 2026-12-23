@@ -1,0 +1,216 @@
+"""DESIGN 7 v1.1088 (row EXEC2, SCOUT iter 1060 probe): each value an executor's ``now`` returns must be a ``str``
+that 4.6 reads as a budget's ``at`` and each value its ``id_factory`` returns a non-empty ``str``; the executor checks
+each where it reads it and raises a ``ValueError`` naming the callable and the value, so no record holds a ``ts`` or
+``call_id`` 8.1 does not give."""
+import re
+from pathlib import Path
+
+import pytest
+
+from model_routing import (Budget, BudgetLedger, Completion, Executor, FakeProvider, Model, Monitor, Registry, Router,
+                           Stats, Task)
+from test_call_delegated_pair import BRIEF, decide
+from test_call_pair import TS, harness
+from test_executor_no_provider_restated_v1_1087 import CODE, RUNS, STEP_MESSAGES, _Raising, _workflow
+from test_record_mode import delegated
+from test_select_pair import LEAVES, ROOTS, router as pair_router
+
+ROOT = Path(__file__).resolve().parents[1]
+DESIGN = ROOT / "DESIGN.md"
+CHANGELOG = ROOT / "CHANGELOG.md"
+END = "; earlier versions are in CHANGELOG.md)"
+V1_691 = "- v1.691 the depth in a hand-off's tags (row DEL3, 13.1 and 13.6 v1.691): "
+MESSAGES = [{"role": "user", "content": "x"}]
+CHEAP = "fiction/cheap"
+BAD_NOW = ["yesterday", 5, None, ""]
+BAD_IDS = [5, "", None, True]
+
+
+def _now_refusal(value):
+    return "^" + re.escape(f"now must return an ISO 8601 timestamp str, got {value!r}") + "$"
+
+
+def _id_refusal(value):
+    return "^" + re.escape(f"id_factory must return a non-empty str, got {value!r}") + "$"
+
+
+def _no_dash(text):
+    return text.isascii() and "\u2013" not in text and "\u2014" not in text
+
+
+def _executor(window=None, monitor=True, **kwargs):
+    """The SCOUT iter 1060 probe's executor: one model with 90 of 100 trials, its provider counting calls."""
+    stats = Stats()
+    stats.add("judge", CHEAP, 90, 100)
+    router = Router(Registry([Model(CHEAP, "small", 1.0, 2.0, 8000)]),
+                    {"judge": Task("judge", bar=0.7, min_samples=10, expected_input_tokens=1000,
+                                   expected_output_tokens=200)}, stats)
+    calls = []
+    provider = FakeProvider({CHEAP: lambda received: calls.append(received) or Completion("ok", 31, 7)})
+    ledger = None if window is None else BudgetLedger([Budget("b", 1.0, "refuse", window=window)])
+    ex = Executor(router, provider, monitor=Monitor() if monitor else None, ledger=ledger, **kwargs)
+    return ex, calls, ledger
+
+
+# --- now ------------------------------------------------------------------------------------------
+
+@pytest.mark.parametrize("value", BAD_NOW)
+@pytest.mark.parametrize("window", [None, "total"])
+def test_a_bad_now_with_no_window_read_raises_at_the_first_record_after_its_provider_call(value, window):
+    ex, calls, ledger = _executor(window, now=lambda: value)
+    with pytest.raises(ValueError, match=_now_refusal(value)):
+        ex.call("judge", MESSAGES)
+    assert len(calls) == 1 and ex.monitor.records == []
+    if ledger is not None:  # v1.681: the attempt's settle ran before the record it could not write
+        assert ledger.held_usd("b") == 0.0 and ledger.spent_usd("b") > 0.0
+
+
+@pytest.mark.parametrize("value", BAD_NOW)
+@pytest.mark.parametrize("window", ["day", "month"])
+def test_a_bad_now_under_a_day_or_month_budget_is_refused_before_any_provider_call(value, window):
+    ex, calls, ledger = _executor(window, now=lambda: value)
+    with pytest.raises(ValueError, match=_now_refusal(value)):
+        ex.call("judge", MESSAGES)
+    assert calls == [] and ex.monitor.records == [] and ledger.held_usd("b", "2026-12-23T00:00:00Z") == 0.0
+
+
+@pytest.mark.parametrize("value", ["2026-12-22", "2026-12-22T10:00:00Z", "2026-12-22T10:00:00+02:00"])
+@pytest.mark.parametrize("window", [None, "day"])
+def test_a_stamp_4_6_reads_is_written_unchanged(value, window):
+    ex, calls, _ = _executor(window, now=lambda: value)
+    assert ex.call("judge", MESSAGES).text == "ok"
+    assert len(calls) == 1 and [r["ts"] for r in ex.monitor.records] == [value]
+
+
+def test_the_default_now_passes_its_own_check():
+    ex, calls, _ = _executor("day")
+    ex.call("judge", MESSAGES)
+    assert len(calls) == 1 and re.fullmatch(r"\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{3}Z", ex.monitor.records[0]["ts"])
+
+
+@pytest.mark.parametrize("value", BAD_NOW)
+def test_no_monitor_and_no_window_reads_no_now(value):
+    ex, calls, _ = _executor(None, monitor=False, now=lambda: value)
+    assert ex.call("judge", MESSAGES).text == "ok" and len(calls) == 1
+
+
+def test_record_mode_refuses_a_bad_now_with_no_record():
+    route, decision = delegated()
+    monitor = Monitor()
+    with pytest.raises(ValueError, match=_now_refusal("yesterday")):
+        Executor(route, None, monitor=monitor, now=lambda: "yesterday").record_mode(decision, "inline", 5000)
+    assert monitor.records == []
+
+
+# --- id_factory -----------------------------------------------------------------------------------
+
+@pytest.mark.parametrize("value", BAD_IDS)
+@pytest.mark.parametrize("window", [None, "day"])
+def test_a_bad_call_id_is_refused_before_any_provider_call(value, window):
+    ex, calls, _ = _executor(window, now=lambda: TS, id_factory=lambda: value)
+    with pytest.raises(ValueError, match=_id_refusal(value)):
+        ex.call("judge", MESSAGES)
+    assert calls == [] and ex.monitor.records == []
+
+
+@pytest.mark.parametrize("value", BAD_IDS)
+def test_call_pair_and_a_hand_off_given_a_harness_refuse_a_bad_id_before_the_harness(value):
+    calls = []
+    ex = Executor(pair_router(solo=False), None, monitor=Monitor(), now=lambda: TS, id_factory=lambda: value)
+    with pytest.raises(ValueError, match=_id_refusal(value)):
+        ex.call_pair("t", ROOTS, LEAVES, BRIEF, harness(calls))
+    with pytest.raises(ValueError, match=_id_refusal(value)):
+        ex.call_delegated(decide(), BRIEF, harness=harness(calls))
+    assert calls == [] and ex.monitor.records == []
+
+
+@pytest.mark.parametrize("value", BAD_IDS)
+def test_a_workflow_run_with_a_bad_run_id_runs_no_step(value):
+    RUNS.clear()
+    router, decision = _workflow()
+    ex = Executor(router, _Raising(), monitor=Monitor(), now=lambda: TS, id_factory=lambda: value)
+    with pytest.raises(ValueError, match=_id_refusal(value)):
+        ex.call_workflow(decision, STEP_MESSAGES, procedures=[CODE])
+    assert RUNS == [] and ex.monitor.records == [] and ex.provider.calls == 0
+
+
+def test_a_workflow_steps_bad_id_raises_at_its_start_after_the_earlier_step_ran():
+    RUNS.clear()
+    router, decision = _workflow()
+    ids = iter(["run-1", "step-1", 5])
+    ex = Executor(router, _Raising(), monitor=Monitor(), now=lambda: TS, id_factory=lambda: next(ids))
+    with pytest.raises(ValueError, match=_id_refusal(5)):
+        ex.call_workflow(decision, STEP_MESSAGES, procedures=[CODE])
+    assert len(RUNS) == 1 and [r["call_id"] for r in ex.monitor.records] == ["step-1"]
+
+
+@pytest.mark.parametrize("value", BAD_IDS)
+def test_record_mode_refuses_a_bad_id_with_no_record(value):
+    route, decision = delegated()
+    monitor = Monitor()
+    ex = Executor(route, None, monitor=monitor, now=lambda: TS, id_factory=lambda: value)
+    with pytest.raises(ValueError, match=_id_refusal(value)):
+        ex.record_mode(decision, "inline", 5000)
+    assert monitor.records == []
+
+
+def test_two_calls_given_one_id_both_answer():
+    ex, calls, _ = _executor(None, now=lambda: TS, id_factory=lambda: "same")
+    ex.call("judge", MESSAGES)
+    ex.call("judge", MESSAGES)
+    assert len(calls) == 2 and [r["call_id"] for r in ex.monitor.records] == ["same", "same"]
+
+
+# --- the words ------------------------------------------------------------------------------------
+
+def _block():
+    lines = DESIGN.read_text(encoding="utf-8").split("\n")
+    [start] = [k for k, x in enumerate(lines) if x.startswith("- v1.1088 ")]
+    [end] = [k for k, x in enumerate(lines) if x.startswith(V1_691)]
+    return lines[start:end], lines[start - 1]
+
+
+def test_design_7_states_v1_1088_after_v1_1086s_block_and_before_v1_691s_bullet():
+    block, before = _block()
+    assert before.startswith("  - Tests (tests/test_executor_no_provider_v1_1086.py): ")
+    assert len(block) == 5 and all(_no_dash(x) and len(x.encode("utf-8")) <= 6000 for x in block)
+    assert block[0].startswith("- v1.1088 a record's `ts` and `call_id` checked where the executor reads them "
+                               "(row EXEC2, SCOUT iter 1060 probe; ")
+    heads = ["  - Checks: ", "  - The rule: ", "  - Changed: ", "  - Tests (tests/test_executor_stamps_v1_1088.py): "]
+    assert all(x.startswith(head) for x, head in zip(block[1:], heads))
+
+
+def test_the_block_names_the_words_the_reads_and_the_rule():
+    block, _ = _block()
+    assert "`now must return an ISO 8601 timestamp str, got <repr>`" in block[1]
+    assert "`id_factory must return a non-empty str, got <repr>`" in block[1]
+    assert "under a `day` budget the ledger refused `5`, `\"yesterday\"` and `\"\"` before any provider call" in block[0]
+    assert "its record is not written and its answer is lost" in block[2]
+    assert "Two calls given one `call_id` are not refused" in block[2]
+
+
+def test_8_1_and_v1_1085_point_to_v1_1088():
+    text = DESIGN.read_text(encoding="utf-8")
+    assert ("adds `delegated` and `parent`, 7). From v1.1088 the executor writes a `ts` 4.6 reads as a budget's `at` "
+            "and a non-empty `call_id`, each checked where it reads it (7 v1.1088).\n") in text
+    assert ("which a file-backed `Monitor` writes when JSON can encode it (row EXEC2), from v1.1088 refused where it "
+            "is read (v1.1088).") in text
+
+
+def test_the_class_docstring_says_so():
+    doc = " ".join(Executor.__doc__.split())
+    assert ("From v1.1088 each value ``now`` returns must be an ISO 8601 timestamp ``str`` that 4.6 reads as a "
+            "budget's ``at``, and each value ``id_factory`` returns a non-empty ``str``") in doc
+
+
+def test_the_changelog_ends_with_v1_1088_and_the_status_line_leads_with_it():
+    line = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")
+    assert line[-1].startswith("- v1.1088 (2026-12-23): spec, code and tests (7, 8.1, row EXEC2, SCOUT iter 1060 "
+                               "probe). ")
+    assert line[-2].startswith("- v1.1087 (2026-12-23): ")
+    assert _no_dash(line[-1]) and len(line[-1].encode("utf-8")) <= 600
+    status = DESIGN.read_text(encoding="utf-8").split("\n")[2]
+    assert status.startswith("Status: v1.1088, 2026-12-23 (v1.1088, spec, code and tests: each value an executor's "
+                             "`now` or `id_factory` returns is checked where it is read, ")
+    assert status.count("a `call_id` that is no `str` (row EXEC2); v1.1087, docs and tests: ") == 1
+    assert status.endswith("(row ROUTER1b)" + END) and "(row ROUTER1a)" not in status

@@ -228,11 +228,14 @@ def test_the_docstrings_say_so():
 def _block():
     lines = DESIGN.read_text(encoding="utf-8").split("\n")
     [start] = [k for k, x in enumerate(lines) if x.startswith("- v1.1086 ")]
-    [end] = [k for k, x in enumerate(lines) if x.startswith(V1_691)]
+    [end] = [k for k, x in enumerate(lines) if x.startswith("- v1.1088 ")]  # from v1.1088 (row EXEC2), V1_691 before
+    assert lines[end + 5].startswith(V1_691)  # from v1.1088 (row EXEC2), after v1.1088's block
     return lines[start:end], lines[start - 1]
 
 
-def test_design_7_states_v1_1086_after_v1_1085s_block_and_before_v1_691s_bullet():
+def test_design_7_states_v1_1086_after_v1_1085s_block_and_before_v1_1088s_bullet():
+    # named test_design_7_states_v1_1086_after_v1_1085s_block_and_before_v1_691s_bullet until v1.1088 (row EXEC2),
+    # whose bullet follows v1.1086's block, v1.691's next after it
     block, before = _block()
     assert before.startswith("  - Tests (tests/test_executor_args_v1_1085.py): ")
     assert len(block) == 5 and all(_no_dash(x) and len(x.encode("utf-8")) <= 6000 for x in block)
@@ -286,13 +289,14 @@ def test_the_changelog_holds_v1_1086_and_its_clause_comes_second_in_the_status_l
     # named test_the_changelog_ends_with_v1_1086_and_the_status_line_leads_with_it until v1.1087 (row EXEC1b),
     # whose line follows it and whose clause leads
     line = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")
-    assert line[-2].startswith("- v1.1086 (2026-12-22): spec, code and tests (7, row EXEC1a, review iter-1064 "
+    assert line[-3].startswith("- v1.1086 (2026-12-22): spec, code and tests (7, row EXEC1a, review iter-1064 "
                                "should-fix 1 and 2). ")
-    assert line[-2].endswith(" `.record_mode`, `.call_pair` and a hand-off given a harness still run.")
-    assert line[-3].startswith("- v1.1085 (2026-12-22): ")
-    assert line[-1].startswith("- v1.1087 (2026-12-23): ")  # from v1.1087 (row EXEC1b)
+    assert line[-3].endswith(" `.record_mode`, `.call_pair` and a hand-off given a harness still run.")
+    assert line[-4].startswith("- v1.1085 (2026-12-22): ")
+    assert line[-2].startswith("- v1.1087 (2026-12-23): ")  # from v1.1087 (row EXEC1b)
+    assert line[-1].startswith("- v1.1088 (2026-12-23): ")  # from v1.1088 (row EXEC2)
     assert sum(x.startswith("- v1.1086 ") for x in line) == 1
-    assert _no_dash(line[-2]) and len(line[-2].encode("utf-8")) <= 600
+    assert _no_dash(line[-3]) and len(line[-3].encode("utf-8")) <= 600
     status = DESIGN.read_text(encoding="utf-8").split("\n")[2]
     # restated at v1.1087 (row EXEC1b, review iter-1065 nit 2), where it said "on an executor built with provider
     # None", since the check reads the attribute when the call starts; the CHANGELOG line keeps v1.1086's words
@@ -301,9 +305,9 @@ def test_the_changelog_holds_v1_1086_and_its_clause_comes_second_in_the_status_l
               "read, ID or record, so such an executor no longer charges a strict budget's billing bound for a call "
               "no provider made, while `.record_mode`, `.call_pair` and a hand-off given a harness still run "
               "(row EXEC1a)")
-    assert status.startswith("Status: v1.1087, 2026-12-23 (v1.1087, ")  # the newest version leads (each version moves this pin)
+    assert status.startswith("Status: v1.1088, 2026-12-23 (v1.1088, ")  # the newest version leads (each version moves this pin)
     assert status.count("(row EXEC1b); " + clause + "; v1.1085, spec, code and tests: ") == 1  # from v1.1087 (row EXEC1b)
-    assert status.endswith(" (row ROUTER1a)" + END)  # from v1.1087 (row EXEC1b)
+    assert status.endswith(" (row ROUTER1b)" + END)  # from v1.1088 (row EXEC2)
     assert "; v1.1081, " not in status and "(row MSG1c)" not in status  # v1.1086's clause pushed v1.1081's off
     assert "; v1.1082, " not in status and "(row ROUTER1)" not in status  # from v1.1087 (row EXEC1b)
     assert status.count("; v1.") == 4 and _no_dash(status) and len(status.encode("utf-8")) <= 6000
