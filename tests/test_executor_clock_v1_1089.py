@@ -8,7 +8,7 @@ from pathlib import Path
 import pytest
 
 from model_routing import (AllModelsFailed, Budget, BudgetLedger, Completion, Executor, FakeProvider, Model, Monitor,
-                           ProviderError, Registry, Router, Stats, Task)
+                           ProviderError, RateLimiter, Registry, Router, Stats, Task)
 from test_call_delegated_pair import BRIEF, decide
 from test_call_pair import TS, harness
 from test_executor_no_provider_restated_v1_1087 import CODE, RUNS, STEP_MESSAGES, _Raising, _workflow
@@ -73,6 +73,14 @@ def test_under_a_refuse_budget_the_hold_settles_at_0(value):
     assert calls == [] and ex.monitor.records == []
     assert ledger.held_usd("b") == 0.0 and ledger.spent_usd("b") == 0.0
 
+
+@pytest.mark.parametrize("value", BAD)
+def test_a_rate_limiters_reservation_stays_counted(value):
+    limiter = RateLimiter({CHEAP: {"rpm_limit": 5}}, clock=lambda: 0.0)
+    ex, calls, _ = _executor(lambda: value, rate_limiter=limiter)
+    with pytest.raises(ValueError, match=_refusal(value)):
+        ex.call("judge", MESSAGES)
+    assert calls == [] and ex.monitor.records == [] and limiter.counts(CHEAP)["requests"] == 1
 
 @pytest.mark.parametrize("value", BAD)
 @pytest.mark.parametrize("deadline", [None, 5.0])
