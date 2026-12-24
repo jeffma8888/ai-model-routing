@@ -278,13 +278,32 @@ def _routes_entries(value: list) -> Optional[Tuple[Tuple[str, str], ...]]:
     return tuple(pairs)
 
 
+def _subclass(value: object) -> bool:
+    """True for a ``str`` subclass, refused as a stats key part (DESIGN 4.3 v1.1095, 4.8 v1.1102)."""
+    return isinstance(value, str) and type(value) is not str
+
+
 def _check_workflow_routes(workflow_id: object, routes: object) -> Tuple[Tuple[str, str], ...]:
-    """A combination's workflow id and ``(step, route)`` pairs, checked (DESIGN 4.8 v1.710)."""
+    """A combination's workflow id and ``(step, route)`` pairs, checked (DESIGN 4.8 v1.710).
+
+    A ``str`` subclass as the id, a step or a route is refused, its type named, before any check that
+    calls one of its methods, so no ``__eq__``, ``__contains__``, ``__hash__`` or truth of its own decides
+    it (DESIGN 4.8 v1.1102, review iter-1076 must-fix 1 and 2).
+    """
+    if _subclass(workflow_id):  # DESIGN 4.8 v1.1102
+        raise ValueError(f"workflow_id must be a non-empty string without '@', got {_shown(workflow_id)} "
+                         f"of type {type(workflow_id).__name__}")
     if not isinstance(workflow_id, str) or workflow_id == "" or "@" in workflow_id:
         raise ValueError(f"workflow_id must be a non-empty string without '@', got {workflow_id!r}")
-    if not (isinstance(routes, (list, tuple)) and len(routes) >= 2 and all(
-            isinstance(pair, (list, tuple)) and len(pair) == 2
-            and all(isinstance(name, str) and name for name in pair) for pair in routes)):
+    shaped = isinstance(routes, (list, tuple)) and len(routes) >= 2 and all(
+        isinstance(pair, (list, tuple)) and len(pair) == 2 for pair in routes)
+    if shaped:
+        for pair in routes:  # DESIGN 4.8 v1.1102: each pair in order, its step and then its route
+            for part, name in zip(("step", "route"), pair):
+                if _subclass(name):
+                    raise ValueError(f"{part} must be a non-empty string, got {_shown(name)} "
+                                     f"of type {type(name).__name__}")
+    if not (shaped and all(isinstance(name, str) and name for pair in routes for name in pair)):
         raise ValueError(f"routes must be a list or tuple of at least two (step, route) pairs of "
                          f"non-empty strings, got {routes!r}")
     pairs = tuple((step, route) for step, route in routes)
@@ -525,8 +544,10 @@ class Stats:
 
         ``routes`` holds at least two ``(step, route)`` pairs, no step twice; the counts are ints
         that are not bools with ``0 <= successes <= trials``; ``cost_usd`` is the runs' summed
-        cost, a finite number >= 0 that is not a bool, 0 with 0 trials. Raises ``ValueError`` and
-        adds nothing when any argument is invalid.
+        cost, a finite number >= 0 that is not a bool, 0 with 0 trials. ``workflow_id``, each step and
+        each route must be a ``str`` whose type is ``str`` itself, so a ``str`` subclass is refused, its
+        type named (DESIGN 4.8 v1.1102). Raises ``ValueError`` and adds nothing when any argument is
+        invalid.
         """
         pairs = _check_workflow_routes(workflow_id, routes)
         if not (_is_int(successes) and _is_int(trials)):
