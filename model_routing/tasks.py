@@ -50,6 +50,8 @@ def _check_families(task_name: str, value) -> Tuple[str, ...]:
     for item in read:
         if not isinstance(item, str) or not item:
             raise ValueError(f"{words}{value!r}, which holds {item!r}")
+        if item != item.strip():  # DESIGN 4.1 v1.1100: no model's family is padded, so it would exclude none
+            raise ValueError(f"{words}{value!r}, which holds {item!r}, with white space at either end")
     return read
 
 

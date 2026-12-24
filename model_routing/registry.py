@@ -251,6 +251,7 @@ class Variant:
 class Model:
     """A routable model with list prices in USD per 1M tokens.
 
+    ``family`` is a non-empty string with no white space at either end, case kept (4.1 v1.1100).
     ``aliases`` maps a provider name to that provider's ID for this model.
     ``price_valid_until`` is the last day, as ``YYYY-MM-DD``, on which the vendor
     states these prices, or ``None`` when no end date is stated. ``price_tiers`` holds the
@@ -320,6 +321,10 @@ class Model:
         window = self.context_window  # DESIGN 4.1 v1.976: as is, so 2.5, "1000" and True raise
         if not isinstance(window, int) or isinstance(window, bool) or window < 1:
             raise ValueError(f"context_window must be an int >= 1, got {window!r}")
+        family = self.family  # DESIGN 4.1 v1.1100: as given, so None, 5, "" and " small" raise; case is kept
+        if not (isinstance(family, str) and family and family == family.strip()):
+            raise ValueError(f"model {self.id!r}: family must be a non-empty string with no white space at either "
+                             f"end, got {family!r}")
         if not isinstance(self.pricing_basis, str) or self.pricing_basis not in _PRICING_BASES:
             raise ValueError(f"pricing_basis must be 'list' or 'self_hosted', got {self.pricing_basis!r}")
         if self.pricing_basis == "self_hosted" and self.price_tiers:  # DESIGN 4.1 v1.581
@@ -616,7 +621,9 @@ def _load_family(row, rows_by_id) -> str:
     """A row's family: its own, or a fine-tune row's base row's when it leaves it out (DESIGN 4.1 v1.582)."""
     name = row.get("base_model")
     if row.get("family") is not None or name is None:
-        return str(row["family"])  # as before v1.582: absent is a KeyError, null the string "None"
+        # DESIGN 4.1 v1.1100: as the row states it, so Model refuses null, a number or a padded family (to v1.1099
+        # read as its text, null the family 'None'); absent is still a KeyError
+        return row["family"]
     if not isinstance(name, str) or not name:  # Model's message, with or without a family (review iter-429 nit 1)
         raise ValueError(f"base_model must be None or a non-empty string, got {name!r}")
     base = rows_by_id.get(name)
@@ -624,7 +631,7 @@ def _load_family(row, rows_by_id) -> str:
         raise ValueError(f"base_model {name!r} is not a row of this file, so the row has no family")
     if base.get("family") is None:
         raise ValueError(f"the row of base_model {name!r} states no family, so this row has none")
-    return str(base["family"])
+    return base["family"]  # DESIGN 4.1 v1.1100: as the base row states it, for Model to check
 
 
 def _check_base(model: "Model", by_id: Mapping[str, "Model"]) -> None:
