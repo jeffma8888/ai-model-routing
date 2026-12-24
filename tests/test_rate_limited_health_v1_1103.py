@@ -28,8 +28,7 @@ from model_routing import Executor, FakeProvider, RateLimited
 from model_routing import monitor as monitor_module
 from test_call_delegated_pair import BRIEF as PAIR_BRIEF, decide
 from test_call_messages_restated_v1_1097 import LIMITED, OPEN, _move, _run, _skipped
-from test_call_pair import harness
-from test_pair_rate_limits import MESSAGES as PAIR_MESSAGES
+from test_call_pair import MESSAGES as PAIR_MESSAGES, harness
 from test_record_keys import table
 from test_select_pair import LEAVES as PAIR_LEAVES, ROOTS as PAIR_ROOTS, router as pair_router
 from test_throttle_records import KEYS as V1_814_KEYS
@@ -304,8 +303,10 @@ def test_a_pair_refusal_built_with_the_constructor_keeps_an_empty_tuple_and_the_
     assert exc.health_moves == () and exc.attempts == ()
     [record] = log.records  # the throttle record, the call's only one, since no pair was admitted
     assert list(record) == [key for key in V1_814_KEYS if key != "policy"] and "health_moves" not in record
-    assert (record["throttle_event"], record["attempts"], record["call_id"]) == ("refused", 0, exc.call_id)
-    assert record["throttle_moves"] == [dict(move) for move in exc.throttle_moves]
+    assert (record["throttle_event"], record["attempts"], record["call_id"]) == ("refused", 0, "id0") == (
+        "refused", 0, exc.call_id)
+    assert record["throttle_moves"] == [{"entry": move["entry"], "model": refusal.model, "limit": "rpm_limit",
+                                         "batch": False} for move, refusal in zip(exc.throttle_moves, limiter.raised)]
 
 
 def test_the_contract_has_a_callers_limiter_build_each_refusal_with_the_constructor_whose_tuple_pairs_keep():
