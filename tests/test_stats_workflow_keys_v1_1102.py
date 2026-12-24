@@ -3,7 +3,9 @@
 naming the argument, the value and its type, before any count is added, as `.add` refuses one as a task or a model
 from v1.1095. To v1.1101 a subclass whose `__hash__` returns 42 was held beside the `str` it equals as a second
 combination that `.save` wrote alike and `Stats.load` merged, and one whose `__eq__`, `__contains__` or truth is its
-own let in a part that `.save` wrote and `Stats.load` refuses. Committed ahead of the code (v1.1102 red commit).
+own let in a part that `.save` wrote and `Stats.load` refuses. Committed ahead of the code (v1.1102 red commit);
+review iter-1084 then had `routes` and each pair read once, so a container whose later read differs is keyed by
+the values checked.
 """
 
 import json
@@ -169,6 +171,70 @@ def test_no_two_combinations_a_save_writes_alike_are_held(tmp_path):
     assert back.workflow_runs("w") == stats.workflow_runs("w") == {PAIRS: (3, 10, 0.3)}
 
 
+class ChangingPair(list):  # review iter-1084 must-fix 1: a Hash42 step from the read `at` on
+    def __init__(self, values, at):
+        super().__init__(values)
+        self.reads, self.at = 0, at
+
+    def __iter__(self):
+        self.reads += 1
+        return iter((Hash42("a") if self.reads >= self.at else "a", "x/one"))
+
+
+class ChangingRoutes(list):  # the same for the outer container: a Hash42 step in its first pair from read `at` on
+    def __init__(self, at):
+        super().__init__([("a", "x/one"), ("b", "x/two")])
+        self.reads, self.at = 0, at
+
+    def __iter__(self):
+        self.reads += 1
+        return iter(((Hash42("a") if self.reads >= self.at else "a", "x/one"), ("b", "x/two")))
+
+
+class LongPair(list):
+    def __len__(self):
+        return 2
+
+
+def _plain_keys(stats):
+    return all(type(name) is str for workflow_id, routes in stats._workflows
+               for name in (workflow_id,) + tuple(x for pair in routes for x in pair))
+
+
+@pytest.mark.parametrize("make", [lambda: ChangingPair(["a", "x/one"], 2), lambda: ChangingPair(["a", "x/one"], 3),
+                                  lambda: ChangingRoutes(2), lambda: ChangingRoutes(3)],
+                         ids=["pair_from_read_2", "pair_from_read_3", "routes_from_read_2", "routes_from_read_3"])
+def test_a_container_whose_later_read_differs_is_read_once_and_keyed_by_that_read(tmp_path, make):
+    container = make()
+    routes = container if isinstance(container, ChangingRoutes) else [container, ("b", "x/two")]
+    stats = _held()
+    stats.add_workflow_runs("w", routes, 8, 10, 0.8)
+    assert container.reads == 1
+    assert _plain_keys(stats) and stats.workflow_runs("w") == {PAIRS: (11, 20, pytest.approx(1.1))}
+    path = tmp_path / "s.json"
+    stats.save(path)
+    assert Stats.load(path).workflow_runs("w") == stats.workflow_runs("w")
+
+
+@pytest.mark.parametrize("make", [lambda: ChangingPair(["a", "x/one"], 1), lambda: ChangingRoutes(1)],
+                         ids=["pair", "routes"])
+def test_a_container_whose_first_read_holds_a_subclass_is_refused_read_once(make):
+    container = make()
+    routes = container if isinstance(container, ChangingRoutes) else [container, ("b", "x/two")]
+    stats = _held()
+    with pytest.raises(ValueError) as info:
+        stats.add_workflow_runs("w", routes, 8, 10, 0.8)
+    assert str(info.value) == "step must be a non-empty string, got 'a' of type Hash42" and container.reads == 1
+    assert stats.workflow_runs("w") == {PAIRS: (3, 10, 0.3)}
+
+
+def test_a_pair_whose_len_says_two_while_it_yields_three_keeps_v1_710s_words():
+    routes = [LongPair(["a", "x/one", "z"]), ("b", "x/two")]
+    with pytest.raises(ValueError) as info:
+        Stats().add_workflow_runs("w", routes, 1, 1, 0.1)
+    assert str(info.value) == ROUTES_WORDS + repr(routes)
+
+
 def test_a_str_workflow_id_step_and_route_are_kept_by_a_save_and_a_load(tmp_path):
     stats = _held()
     stats.add_workflow_runs("w", P, 8, 10, 0.8)
@@ -230,6 +296,9 @@ def test_the_block_states_the_words_the_code_gives():
     assert "`step must be a non-empty string, got 'a' of type Hash42`" in checks
     assert "`route must be a non-empty string, got 'x/one' of type Hash42`" in checks
     assert "Not a breaking change by v1.1095's reading of the Engineering rule: " in lines[at + 2]
+    assert "`routes` is read once into a `tuple`, and each pair that is a `list` or `tuple` once into a `tuple`, " \
+        "before any of these checks of them, and every check and the combination's key use those tuples" in checks
+    assert "(review iter-1084 must-fix 1: " in checks and "`too many values to unpack (expected 2)`." in checks
     assert "tests/test_stats_workflow_keys_v1_1102.py" in lines[at + 4]
 
 

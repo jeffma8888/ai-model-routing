@@ -288,25 +288,31 @@ def _check_workflow_routes(workflow_id: object, routes: object) -> Tuple[Tuple[s
 
     A ``str`` subclass as the id, a step or a route is refused, its type named, before any check that
     calls one of its methods, so no ``__eq__``, ``__contains__``, ``__hash__`` or truth of its own decides
-    it (DESIGN 4.8 v1.1102, review iter-1076 must-fix 1 and 2).
+    it (DESIGN 4.8 v1.1102, review iter-1076 must-fix 1 and 2). ``routes`` and each pair are read once,
+    each into a ``tuple``, and every check and the returned pairs use those tuples, so a container whose
+    later read differs is keyed by the values checked (review iter-1084 must-fix 1).
     """
     if _subclass(workflow_id):  # DESIGN 4.8 v1.1102
         raise ValueError(f"workflow_id must be a non-empty string without '@', got {_shown(workflow_id)} "
                          f"of type {type(workflow_id).__name__}")
     if not isinstance(workflow_id, str) or workflow_id == "" or "@" in workflow_id:
         raise ValueError(f"workflow_id must be a non-empty string without '@', got {workflow_id!r}")
-    shaped = isinstance(routes, (list, tuple)) and len(routes) >= 2 and all(
-        isinstance(pair, (list, tuple)) and len(pair) == 2 for pair in routes)
-    if shaped:
-        for pair in routes:  # DESIGN 4.8 v1.1102: each pair in order, its step and then its route
+    pairs = None
+    if isinstance(routes, (list, tuple)):
+        items = tuple(routes)  # DESIGN 4.8 v1.1102: one read of routes, then one of each pair
+        if len(items) >= 2 and all(isinstance(pair, (list, tuple)) for pair in items):
+            pairs = tuple(tuple(pair) for pair in items)
+            if not all(len(pair) == 2 for pair in pairs):
+                pairs = None
+    if pairs is not None:
+        for pair in pairs:  # DESIGN 4.8 v1.1102: each pair in order, its step and then its route
             for part, name in zip(("step", "route"), pair):
                 if _subclass(name):
                     raise ValueError(f"{part} must be a non-empty string, got {_shown(name)} "
                                      f"of type {type(name).__name__}")
-    if not (shaped and all(isinstance(name, str) and name for pair in routes for name in pair)):
+    if pairs is None or not all(isinstance(name, str) and name for pair in pairs for name in pair):
         raise ValueError(f"routes must be a list or tuple of at least two (step, route) pairs of "
                          f"non-empty strings, got {routes!r}")
-    pairs = tuple((step, route) for step, route in routes)
     seen = set()
     for step, _ in pairs:
         if step in seen:
