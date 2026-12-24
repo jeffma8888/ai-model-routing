@@ -8,6 +8,15 @@ From v1.1103 the `RateLimited` that `.call`'s route loop raises (a `.call`, a `.
 its throttle record a `health_moves` key, its last, only after a skip, so a record with no skip keeps its bytes.
 Committed ahead of the code (v1.1103 red commit): every test below that reads a raised refusal's `.health_moves`, a
 throttle record's `health_moves`, `THROTTLE_RECORD_KEYS` or a docstring fails on v1.1102.
+
+From row HEALTH3a (review iter-1085 should-fix 1), tests only: on the pair path, `.call_pair` and a hand-off given a
+`harness`, the throttle record reads the raised refusal's `.health_moves`, which there only `RateLimited.__init__`
+sets. DESIGN 4.6 v1.873's contract (restated at v1.874) has a limiter of the caller's own build each refusal with
+that constructor, the executor reading the constructor's None and `()` until a call sets them, so such a refusal, a
+`RateLimited` or a subclass that runs its `__init__`, keeps `()` and the v1.1102 record on both paths, under a
+health rule and under none. A subclass that never runs `RateLimited.__init__` is outside that contract: under a
+monitor its pair refusal ends in an `AttributeError` from v1.1103, where to v1.1102 it was raised with its record,
+and no test pins that.
 """
 
 import itertools
@@ -17,8 +26,12 @@ import pytest
 
 from model_routing import Executor, FakeProvider, RateLimited
 from model_routing import monitor as monitor_module
+from test_call_delegated_pair import BRIEF as PAIR_BRIEF, decide
 from test_call_messages_restated_v1_1097 import LIMITED, OPEN, _move, _run, _skipped
+from test_call_pair import harness
+from test_pair_rate_limits import MESSAGES as PAIR_MESSAGES
 from test_record_keys import table
+from test_select_pair import LEAVES as PAIR_LEAVES, ROOTS as PAIR_ROOTS, router as pair_router
 from test_throttle_records import KEYS as V1_814_KEYS
 from test_workflow_rate_limits import MESSAGES as STEP_MESSAGES, SCRIPT, WF, _fail, _limiter
 from test_workflow_rate_limits import _router as workflow_router
@@ -244,3 +257,64 @@ def test_the_changelog_ends_with_v1_1103_and_the_status_line_leads_with_it():
     assert status.endswith("(row FAMEX1)" + END) and "(row CAL3c)" not in status and "; v1.1098, " not in status
     assert status.count("; v1.") == 4 and not any(d in status for d in NO_DASH)
     assert len(status.encode("utf-8")) <= 6000
+
+
+# --- From row HEALTH3a: a refusal a caller's own limiter builds, on the pair path -------------------------------
+
+class _Refusal(RateLimited):
+    """A refusal class of a caller's own limiter that builds each one with `RateLimited`'s constructor (4.6 v1.873)."""
+
+    def __init__(self, model):
+        super().__init__(model, "rpm_limit", False, 1, 1.0)
+
+
+class _CallersLimiter:
+    """A limiter of the caller's own (4.6 v1.873): the three methods, each pair refused with a new refusal."""
+
+    def __init__(self, build):
+        self.build, self.raised = build, []
+
+    def reserve(self, model, tokens, *, batch):
+        raise AssertionError("a pair reserves both its sides in one reserve_all (7 v1.816)")
+
+    def reserve_all(self, reservations, *, batch):
+        self.raised.append(self.build(reservations[0][0]))
+        raise self.raised[-1]
+
+    def close(self, model, seconds):
+        raise AssertionError("no provider call is made")
+
+
+@pytest.mark.parametrize("rule", [None, 1], ids=["no rule", "a rule"])
+@pytest.mark.parametrize("build", [lambda model: RateLimited(model, "rpm_limit", False, 1, 1.0), _Refusal],
+                         ids=["RateLimited", "subclass"])
+@pytest.mark.parametrize("path", ["call_pair", "call_delegated"])
+def test_a_pair_refusal_built_with_the_constructor_keeps_an_empty_tuple_and_the_v1_1102_record(path, build, rule):
+    limiter, log, counter = _CallersLimiter(build), Log(), itertools.count()
+    executor = Executor(pair_router(solo=path == "call_pair"), FakeProvider({}), monitor=log, clock=lambda: 0.0,
+                        now=lambda: TS, id_factory=lambda: f"id{next(counter)}", rate_limiter=limiter,
+                        open_after_errors=rule)
+    with pytest.raises(RateLimited) as raised:
+        if path == "call_pair":
+            executor.call_pair("t", PAIR_ROOTS, PAIR_LEAVES, PAIR_MESSAGES, harness([]))
+        else:
+            executor.call_delegated(decide(), PAIR_BRIEF, harness=harness([]))
+    exc = raised.value
+    assert exc is limiter.raised[-1] and len(limiter.raised) == len(exc.throttle_moves) == 3  # a new one each pair
+    assert exc.health_moves == () and exc.attempts == ()
+    [record] = log.records  # the throttle record, the call's only one, since no pair was admitted
+    assert list(record) == [key for key in V1_814_KEYS if key != "policy"] and "health_moves" not in record
+    assert (record["throttle_event"], record["attempts"], record["call_id"]) == ("refused", 0, exc.call_id)
+    assert record["throttle_moves"] == [dict(move) for move in exc.throttle_moves]
+
+
+def test_the_contract_has_a_callers_limiter_build_each_refusal_with_the_constructor_whose_tuple_pairs_keep():
+    lines = DESIGN.read_text(encoding="utf-8").split("\n")
+    [contract] = [x for x in lines if x.startswith("  - v1.873 a limiter of the caller's own (row BUDGET7, part "
+                                                   "BUDGET7a; 7 v1.873): ")]  # 4.6's, not 7's
+    assert contract.count("a refusal raises `RateLimited` (above), a new one for each refusal, which a limiter of "
+                          "the caller's own builds with that constructor (restated at v1.874, row T126)") == 1
+    assert contract.count("the constructor's None and `()` until a call sets them") == 1
+    [lead] = [x for x in lines if x.startswith(HEAD)]
+    assert lead.count("Every other `RateLimited` keeps `()`, the value the class sets: one `.call_pair` raises, "
+                      "which the health rule does not reach (v1.836), one a hand-off given a `harness` raises") == 1
