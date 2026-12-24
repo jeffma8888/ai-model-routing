@@ -38,7 +38,8 @@ def _is_count(value, least: int) -> bool:
 def _check_families(task_name: str, value) -> Tuple[str, ...]:
     """``exclude_families`` (DESIGN 4.2 v1.1099): the rule ``_exclusions`` in router.py keeps for ``exclude_models``
     (5.2 v1.1091), an iterable of non-empty strings that is not a ``str`` or ``bytes``, read once, as a tuple; anything
-    else a ``ValueError`` naming the task and the value, and a bad item by the item too."""
+    else a ``ValueError`` naming the task and the value, and a bad item by the item too. From DESIGN 4.1 v1.1100 an
+    item with white space at either end is refused too, since no model's family has any."""
     words = f"task {task_name!r}: exclude_families must be an iterable of non-empty strings, not a str or bytes, got "
     if isinstance(value, (str, bytes)):  # a str's items are its letters, so it would exclude no family it spells
         raise ValueError(f"{words}{value!r}")
@@ -160,6 +161,7 @@ class Task:
     (DESIGN 4.2 and 5.2 v1.767). ``timeout_s`` is the timeout in seconds handed to each provider call, a finite
     number above 0 that is not a bool (DESIGN 4.2 v1.986). ``exclude_families`` is the families rule 2 of 5.2 rules
     out, an iterable of non-empty strings that is not a str or bytes, stored as a tuple (DESIGN 4.2 v1.1099).
+    An item with white space at either end is refused, as a model's family is (DESIGN 4.1 v1.1100).
     Invalid values raise ``ValueError`` at construction.
     """
 

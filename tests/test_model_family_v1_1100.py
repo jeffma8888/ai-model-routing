@@ -47,7 +47,8 @@ BAD_IDS = ["int", "float", "None", "true", "false", "empty", "space", "tab", "tr
 BAD_JSON = [5, 5.5, None, True, "", "  ", " small ", "small ", "\tsmall", ["small"], {"small": 1}]
 BAD_JSON_IDS = ["number", "float", "null", "true", "empty", "spaces", "both", "trailing", "leading-tab", "array",
                 "object"]
-GOOD = ["small", "Small", "big model", "z-ai", "a.b_c", "\u00e9t\u00e9", "x"]
+GOOD = ["small", "Small", "big model", "z-ai", "a.b_c", "\u00e9t\u00e9", "x",
+        "\u200bsmall", "small\ufeff"]  # review iter-1082 nit 4: str.strip() keeps these, so they are taken
 
 
 def _no_dash(text):
@@ -111,12 +112,6 @@ def test_model_refuses_the_family_naming_the_model_and_the_value(value):
     with pytest.raises(ValueError) as caught:
         model(value)
     assert str(caught.value) == "model 'v/a': " + WORDS + repr(value)
-
-
-@pytest.mark.parametrize("value", ["small ", "", None, 5], ids=["padded", "empty", "None", "int"])
-def test_a_registry_built_by_hand_can_no_longer_take_such_a_model(value):
-    with pytest.raises(ValueError, match="^model 'v/b': family must be "):
-        Registry([model("small"), model(value, "v/b")])
 
 
 def test_a_variant_built_by_replace_is_checked_too():
@@ -293,6 +288,15 @@ def test_select_refuses_a_padded_item_with_one_error_line(demo, tmp_path):
     assert err.rstrip("\n").endswith(f"task {DEMO_TASK!r}: " + TASK_WORDS + "(' demo',), which holds ' demo'" + PADDED)
 
 
+def test_a_str_subclass_item_is_taken_and_padded_refused():
+    # review iter-1082 should-fix 1: _check_families takes a str subclass by isinstance, its strip() checked too
+    task = Task(name="judge", bar=0.7, exclude_families=[Name("small")])
+    assert task.exclude_families == ("small",) and type(task.exclude_families[0]) is Name
+    with pytest.raises(ValueError) as caught:
+        Task(name="judge", bar=0.7, exclude_families=[Name(" small")])
+    assert str(caught.value) == "task 'judge': " + TASK_WORDS + "[' small'], which holds ' small'" + PADDED
+
+
 def test_an_item_in_another_case_is_taken_and_matched_as_given():
     task = _task(exclude_families=("Small",))
     assert task.exclude_families == ("Small",)
@@ -314,11 +318,19 @@ def test_the_code_checks_family_after_context_window():
     assert "DESIGN 4.1 v1.1100" in load
     families = inspect.getsource(tasks_module._check_families)
     assert "item != item.strip()" in families and "DESIGN 4.1 v1.1100" in families
+    # review iter-1082 nit 1: it returns the value as stated; registry.py's annotations are strings (PEP 563)
+    assert inspect.signature(registry_module._load_family).return_annotation == "object"
 
 
 def test_the_docstring_names_the_rule():
     doc = " ".join(Model.__doc__.split())
     assert "``family`` is a non-empty string with no white space at either end, case kept (4.1 v1.1100)." in doc
+    # review iter-1082 nit 2: the Task docstring and _check_families' name the padded-item refusal
+    task_doc = " ".join(Task.__doc__.split())
+    assert ("An item with white space at either end is refused, as a model's family is (DESIGN 4.1 v1.1100)."
+            in task_doc)
+    assert "From DESIGN 4.1 v1.1100 an item with white space at either end is refused too" in " ".join(
+        tasks_module._check_families.__doc__.split())
 
 
 def test_the_package_keeps_its_names():
@@ -361,6 +373,9 @@ def test_the_block_states_the_words_the_code_gives(tmp_path):
                  "(' small',), which holds ' small', with white space at either end`",
                  "right after the three checks of v1.976 and before `pricing_basis`", "Case is not folded",
                  "A `str` subclass is taken", "`<path>: invalid model row <row!r>: 'family'`", "keeps its 93 names",
+                 "a family is a value the library compares, never a key it keeps counts under",
+                 "such as U+200B or U+FEFF, is not refused at either end", "review iter-1082 should-fix 1",
+                 "review iter-1082 nit 4", "  - No major version: 4.1 states `family: str`, so a family",
                  "the 50 `family` values of the 11 committed files", "marked restated at v1.1100, row FAM1"):
         assert body.count(word) == 1, word
     with pytest.raises(ValueError) as caught:

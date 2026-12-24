@@ -617,8 +617,9 @@ def _load_prices(row) -> Tuple[str, float, float]:
     return basis, price_in, price_out
 
 
-def _load_family(row, rows_by_id) -> str:
-    """A row's family: its own, or a fine-tune row's base row's when it leaves it out (DESIGN 4.1 v1.582)."""
+def _load_family(row, rows_by_id) -> object:
+    """A row's family: its own, or a fine-tune row's base row's when it leaves it out (DESIGN 4.1 v1.582), as
+    stated, for ``Model`` to check (4.1 v1.1100)."""
     name = row.get("base_model")
     if row.get("family") is not None or name is None:
         # DESIGN 4.1 v1.1100: as the row states it, so Model refuses null, a number or a padded family (to v1.1099
