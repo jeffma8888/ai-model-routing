@@ -35,6 +35,24 @@ def _is_count(value, least: int) -> bool:
     return not isinstance(value, bool) and isinstance(value, int) and value >= least
 
 
+def _check_families(task_name: str, value) -> Tuple[str, ...]:
+    """``exclude_families`` (DESIGN 4.2 v1.1099): the rule ``_exclusions`` in router.py keeps for ``exclude_models``
+    (5.2 v1.1091), an iterable of non-empty strings that is not a ``str`` or ``bytes``, read once, as a tuple; anything
+    else a ``ValueError`` naming the task and the value, and a bad item by the item too."""
+    words = f"task {task_name!r}: exclude_families must be an iterable of non-empty strings, not a str or bytes, got "
+    if isinstance(value, (str, bytes)):  # a str's items are its letters, so it would exclude no family it spells
+        raise ValueError(f"{words}{value!r}")
+    try:
+        items = iter(value)
+    except TypeError:
+        raise ValueError(f"{words}{value!r}") from None
+    read = tuple(items)  # once, so a generator's items are both checked and stored
+    for item in read:
+        if not isinstance(item, str) or not item:
+            raise ValueError(f"{words}{value!r}, which holds {item!r}")
+    return read
+
+
 def is_slice_name(value) -> bool:
     """A slice name (DESIGN 4.2 v1.511): a non-empty str that holds no '@'."""
     return isinstance(value, str) and value != "" and "@" not in value
@@ -138,7 +156,8 @@ class Task:
     an anomaly record, None for no floor; they route nothing (DESIGN 4.2 and 8.2 v1.692). ``batchable`` is True when
     the task's work need not be answered at once, so ``select`` prices it at batch rates under ``cost_effective``
     (DESIGN 4.2 and 5.2 v1.767). ``timeout_s`` is the timeout in seconds handed to each provider call, a finite
-    number above 0 that is not a bool (DESIGN 4.2 v1.986).
+    number above 0 that is not a bool (DESIGN 4.2 v1.986). ``exclude_families`` is the families rule 2 of 5.2 rules
+    out, an iterable of non-empty strings that is not a str or bytes, stored as a tuple (DESIGN 4.2 v1.1099).
     Invalid values raise ``ValueError`` at construction.
     """
 
@@ -170,8 +189,6 @@ class Task:
     batchable: bool = False
 
     def __post_init__(self) -> None:
-        if not isinstance(self.exclude_families, tuple):
-            object.__setattr__(self, "exclude_families", tuple(self.exclude_families))
         bar = self.bar  # DESIGN 4.2 v1.984: each number of its kind, as a slice's values are (v1.511)
         if isinstance(bar, bool) or not isinstance(bar, (int, float)) \
                 or not 0.0 <= bar <= 1.0:  # NaN and the infinities fail the range
@@ -185,6 +202,8 @@ class Task:
                 raise ValueError(f"task {self.name!r}: confidence must be in (0, 1)")
         except TypeError as exc:
             raise ValueError(f"task {self.name!r}: {exc}") from exc
+        # DESIGN 4.2 v1.1099: in the fields' order (v1.984), so after confidence and before the token counts
+        object.__setattr__(self, "exclude_families", _check_families(self.name, self.exclude_families))
         for key in ("expected_input_tokens", "expected_output_tokens", "max_fallbacks"):
             value = getattr(self, key)
             if not _is_count(value, 0):
