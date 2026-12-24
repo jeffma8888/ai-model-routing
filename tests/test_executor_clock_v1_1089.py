@@ -214,21 +214,22 @@ def test_the_changelog_holds_v1_1089_and_its_clause_has_left_the_status_line():
     # test_the_changelog_holds_v1_1089_and_its_clause_ends_the_status_line until v1.1094 (row JSONV1b),
     # whose clause pushed v1.1089's off
     line = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")
-    assert line[-8].startswith("- v1.1089 (2026-12-23): spec, code and tests (7, row EXEC3). ")
-    assert line[-9].startswith("- v1.1088 (2026-12-23): ")
-    assert line[-7].startswith("- v1.1090 (2026-12-23): ")  # from v1.1090 (row EXEC3a)
-    assert line[-6].startswith("- v1.1091 (2026-12-23): ")  # from v1.1091 (row EXCL1)
-    assert line[-5].startswith("- v1.1092 (2026-12-23): ")  # from v1.1092 (row JSONV1)
-    assert line[-4].startswith("- v1.1093 (2026-12-23): ")  # from v1.1093 (row JSONV1a)
-    assert line[-3].startswith("- v1.1094 (2026-12-23): ")  # from v1.1094 (row JSONV1b)
-    assert line[-2].startswith("- v1.1095 (2026-12-23): ")  # from v1.1095 (row STKEY1)
-    assert line[-1].startswith("- v1.1096 (2026-12-23): ")  # from v1.1096 (row EXEC3b)
-    assert _no_dash(line[-8]) and len(line[-8].encode("utf-8")) <= 600
+    assert line[-9].startswith("- v1.1089 (2026-12-23): spec, code and tests (7, row EXEC3). ")
+    assert line[-10].startswith("- v1.1088 (2026-12-23): ")
+    assert line[-8].startswith("- v1.1090 (2026-12-23): ")  # from v1.1090 (row EXEC3a)
+    assert line[-7].startswith("- v1.1091 (2026-12-23): ")  # from v1.1091 (row EXCL1)
+    assert line[-6].startswith("- v1.1092 (2026-12-23): ")  # from v1.1092 (row JSONV1)
+    assert line[-5].startswith("- v1.1093 (2026-12-23): ")  # from v1.1093 (row JSONV1a)
+    assert line[-4].startswith("- v1.1094 (2026-12-23): ")  # from v1.1094 (row JSONV1b)
+    assert line[-3].startswith("- v1.1095 (2026-12-23): ")  # from v1.1095 (row STKEY1)
+    assert line[-2].startswith("- v1.1096 (2026-12-23): ")  # from v1.1096 (row EXEC3b)
+    assert line[-1].startswith("- v1.1097 (2026-12-23): ")  # from v1.1097 (row MSG1d)
+    assert _no_dash(line[-9]) and len(line[-9].encode("utf-8")) <= 600
     status = DESIGN.read_text(encoding="utf-8").split("\n")[2]
-    assert status.startswith("Status: v1.1096, 2026-12-23 (v1.1096, ")  # the newest version leads (each version moves this pin)
+    assert status.startswith("Status: v1.1097, 2026-12-23 (v1.1097, ")  # the newest version leads (each version moves this pin)
     assert "(row EXEC3a); v1.1089, " not in status  # from v1.1094 (row JSONV1b), whose clause pushed v1.1089's off
     assert "raised a `TypeError` (row EXEC3)" not in status and "; v1.1089, " not in status  # from v1.1094 (row JSONV1b)
-    assert status.endswith("(row JSONV1)" + END) and "(row ROUTER1b)" not in status  # from v1.1096 (row EXEC3b)
+    assert status.endswith("(row JSONV1a)" + END) and "(row ROUTER1b)" not in status  # from v1.1097 (row MSG1d)
     assert "; v1.1085, " not in status and "(row EXEC1)" not in status  # from v1.1090 (row EXEC3a)
     assert "; v1.1086, " not in status and "(row EXEC1a)" not in status  # from v1.1091 (row EXCL1)
     assert "; v1.1087, " not in status and "(row EXEC1b)" not in status  # from v1.1092 (row JSONV1)

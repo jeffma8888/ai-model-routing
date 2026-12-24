@@ -343,17 +343,19 @@ def test_the_changelog_holds_v1_1095_and_its_clause_comes_second_in_the_status_l
     # named test_the_changelog_ends_with_v1_1095_and_the_status_line_leads_with_it until v1.1096 (row EXEC3b),
     # whose line follows it and whose clause leads
     line = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")
-    assert line[-2].startswith("- v1.1095 (2026-12-23): spec, code and tests (4.3, row STKEY1, SCOUT iter 1070 "
+    assert line[-3].startswith("- v1.1095 (2026-12-23): spec, code and tests (4.3, row STKEY1, SCOUT iter 1070 "
                                "probe). ")
-    assert line[-2].endswith("; a `str` subclass is refused too. A padded key is still taken.")
-    assert line[-3].startswith("- v1.1094 (2026-12-23): ")
-    assert line[-1].startswith("- v1.1096 (2026-12-23): ")  # from v1.1096 (row EXEC3b)
-    assert _no_dash(line[-2]) and len(line[-2].encode("utf-8")) <= 600 and " bytes" not in line[-2]
+    assert line[-3].endswith("; a `str` subclass is refused too. A padded key is still taken.")
+    assert line[-4].startswith("- v1.1094 (2026-12-23): ")
+    assert line[-2].startswith("- v1.1096 (2026-12-23): ")  # from v1.1096 (row EXEC3b)
+    assert line[-1].startswith("- v1.1097 (2026-12-23): ")  # from v1.1097 (row MSG1d)
+    assert _no_dash(line[-3]) and len(line[-3].encode("utf-8")) <= 600 and " bytes" not in line[-3]
     status = DESIGN.read_text(encoding="utf-8").split("\n")[2]
-    assert status.startswith("Status: v1.1096, 2026-12-23 (v1.1096, ")  # the newest version leads (each version moves this pin)
+    assert status.startswith("Status: v1.1097, 2026-12-23 (v1.1097, ")  # the newest version leads (each version moves this pin)
     assert status.count("(row EXEC3b); v1.1095, spec, code and tests: `Stats.add` refuses a `task` or `model_id` "
                         "that is no non-empty `str`, ") == 1  # from v1.1096 (row EXEC3b)
     assert status.count("an empty key is refused (row STKEY1); v1.1094, docs and tests: ") == 1
-    assert status.endswith("(row JSONV1)" + END) and "(row EXEC3a)" not in status and "; v1.1090, " not in status  # from v1.1096 (row EXEC3b)
+    assert status.endswith("(row JSONV1a)" + END) and "(row EXEC3a)" not in status and "; v1.1090, " not in status  # from v1.1097 (row MSG1d)
     assert "; v1.1091, " not in status and "(row EXCL1)" not in status  # from v1.1096 (row EXEC3b)
+    assert "; v1.1092, " not in status and "(row JSONV1)" not in status  # from v1.1097 (row MSG1d)
     assert status.count("; v1.") == 4 and _no_dash(status) and len(status.encode("utf-8")) <= 6000

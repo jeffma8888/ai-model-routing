@@ -1,0 +1,186 @@
+"""DESIGN 7 v1.1097 (row MSG1d, review iter-1059 nit 1): v1.1076's Taken item, restated in place, says where a skip
+is noted: on a later entry's attempt record, a rate limiter's also on a closing `RateLimited` and its throttle record
+(8.1 v1.814) and a health rule's on a closing `AllModelsFailed` (v1.836). A `.call` or a hand-off given no `harness`
+whose every route entry is skipped reaches no provider, so a `types.MappingProxyType` message raises no `TypeError`
+there and the call ends as with a `dict`, as at v1.1075; and a health rule's skip in a call that ends on a
+`RateLimited` is on no record and on neither exception.
+
+No function, message or output changes: each test here passes on v1.1096's model_routing/ but the docs tests, which
+pin this version's words (the iter 1078 probe ran the same calls on v1.1075's model_routing/ with the same results).
+"""
+
+from pathlib import Path
+from types import MappingProxyType
+
+import pytest
+
+from model_routing import AllModelsFailed, RateLimited, RateLimiter
+from test_call_messages_restated_v1_1079 import LEAD, _block, _no_dash
+from test_call_messages_restated_v1_1081 import _executor
+from test_call_messages_v1_1076 import MSG
+from test_delegated_rate_limits import _decision, _router
+
+ROOT = Path(__file__).resolve().parents[1]
+DESIGN = ROOT / "DESIGN.md"
+CHANGELOG = ROOT / "CHANGELOG.md"
+END = "; earlier versions are in CHANGELOG.md)"
+# the route of task "o" is f/a then f/b, for a `.call` and for the hand-off `_decision` builds
+LIMITED = {"limiter": ("f/a", "f/b"), "health": (), "health+limiter": ("f/b",), "limiter+health": ("f/a",)}
+OPEN = {"limiter": (), "health": ("f/a", "f/b"), "health+limiter": ("f/a",), "limiter+health": ("f/b",)}
+
+
+def _move(model):
+    return {"entry": model, "model": model, "limit": "rpm_limit", "batch": False}
+
+
+def _skipped(case):
+    """An executor on `OpenAICompatibleProvider` whose every route entry is skipped: each of ``LIMITED[case]`` has
+    used its one request a minute, each of ``OPEN[case]`` is open after one error."""
+    extra = {}
+    if LIMITED[case]:
+        extra["rate_limiter"] = RateLimiter({m: {"rpm_limit": 1} for m in LIMITED[case]}, clock=lambda: 0.0)
+    if OPEN[case]:
+        extra.update(open_after_errors=1, open_for_s=60.0)
+    ex, opened, monitor = _executor(_router(), fail=OPEN[case], **extra)
+    for model in ("f/a", "f/b"):  # the warm-ups, one pinned call each
+        if model in OPEN[case]:
+            with pytest.raises(AllModelsFailed):
+                ex.call("o", [dict(MSG)], pin_route=model, pinned_by="test", allow_below_bar=True)
+        else:
+            assert ex.call("o", [dict(MSG)], pin_route=model, pinned_by="test", allow_below_bar=True).model == model
+    assert opened == ["f/a", "f/b"]
+    opened.clear()
+    monitor.records.clear()
+    return ex, opened, monitor
+
+
+def _run(ex, entry, kind):
+    message = dict(MSG) if kind == "dict" else MappingProxyType(MSG)
+    if entry == "call":
+        return ex.call("o", [message])
+    return ex.call_delegated(_decision(ex), [message])
+
+
+ENTRIES = pytest.mark.parametrize("entry", ["call", "call_delegated"])
+KINDS = pytest.mark.parametrize("kind", ["dict", "proxy"])
+
+
+@KINDS
+@ENTRIES
+def test_a_route_the_rate_limiter_skips_whole_ends_on_its_rate_limited_and_one_throttle_record(entry, kind):
+    ex, opened, monitor = _skipped("limiter")
+    with pytest.raises(RateLimited) as raised:
+        _run(ex, entry, kind)
+    exc = raised.value
+    assert type(exc) is RateLimited and str(exc) == "'f/b' would pass the rpm_limit: 1 used of 1.0 in the window"
+    assert exc.attempts == () and [dict(m) for m in exc.throttle_moves] == [_move("f/a"), _move("f/b")]
+    assert not hasattr(exc, "health_moves")
+    assert opened == []  # no request, so a mapping that is no `dict` raises no `TypeError`
+    [record] = monitor.records  # the throttle record (8.1 v1.814), the call's only one
+    assert (record["throttle_event"], record["attempts"]) == ("refused", 0)
+    assert record["throttle_moves"] == [_move("f/a"), _move("f/b")]
+    assert "model" not in record and "outcome" not in record and "health_moves" not in record
+
+
+@KINDS
+@ENTRIES
+def test_a_route_the_health_rule_skips_whole_ends_on_all_models_failed_with_no_record(entry, kind):
+    ex, opened, monitor = _skipped("health")
+    with pytest.raises(AllModelsFailed) as raised:
+        _run(ex, entry, kind)
+    exc = raised.value
+    assert type(exc) is AllModelsFailed and str(exc) == "all 0 routed models failed for task 'o'; 2 skipped while open"
+    assert exc.attempts == ()
+    assert [dict(m) for m in exc.health_moves] == [{"entry": m, "model": m, "until": 60.0} for m in ("f/a", "f/b")]
+    assert (opened, monitor.records) == ([], [])
+
+
+@pytest.mark.parametrize("case, refused", [("health+limiter", "f/b"), ("limiter+health", "f/a")])
+@KINDS
+@ENTRIES
+def test_a_health_skip_in_a_call_that_ends_on_a_rate_limited_is_on_no_record_and_on_neither_exception(entry, kind,
+                                                                                                       case, refused):
+    ex, opened, monitor = _skipped(case)
+    with pytest.raises(RateLimited) as raised:
+        _run(ex, entry, kind)
+    exc = raised.value
+    assert type(exc) is RateLimited and str(exc) == f"'{refused}' would pass the rpm_limit: 1 used of 1.0 in the window"
+    assert exc.attempts == () and [dict(m) for m in exc.throttle_moves] == [_move(refused)]
+    assert not hasattr(exc, "health_moves")
+    assert opened == []
+    [record] = monitor.records
+    assert (record["throttle_event"], record["throttle_moves"]) == ("refused", [_move(refused)])
+    assert "health_moves" not in record
+    skipped = ({"f/a", "f/b"} - {refused}).pop()
+    # the health skip, nowhere: a hand-off's `parent` tag may name the same model, so the tags are left out
+    assert all(skipped not in repr(value) for key, value in record.items() if key != "tags")
+    assert skipped not in repr(exc.throttle_moves) and skipped not in str(exc)
+
+
+# --- docs -----------------------------------------------------------------------------------------------------
+
+TAKEN = ("an entry before it that a rate limiter or a health rule skipped leaves no record either, since a skip is "
+         "noted only on a later entry's attempt record, a rate limiter's also on a closing `RateLimited` and its "
+         "throttle record (8.1 v1.814) and a health rule's on a closing `AllModelsFailed` (v1.836), none of which that "
+         "call reaches, while one a downgrade budget refused keeps its `refused` record, and a workflow's earlier "
+         "steps keep their calls and records, as when a later step's check refuses (Checks). A `.call` or a hand-off "
+         "given no `harness` whose every route entry is skipped reaches no provider, so that message raises no "
+         "`TypeError` and the call ends as with a `dict`, as at v1.1075: on the last refusal's `RateLimited` once the "
+         "rate limiter refused an entry, its `.throttle_moves` and its one throttle record naming each entry the "
+         "limiter refused, else on `AllModelsFailed`, its `.health_moves` naming each entry the health rule skipped, "
+         "with no record, so a health rule's skip in a call that ends on a `RateLimited` is on no record and on "
+         "neither exception; a caller on that provider passes each message as a `dict` (")
+TAKEN_MARK = ("and \"each with no record of that call\"; restated at v1.1097, row MSG1d, review iter-1059 nit 1, where "
+              "it said \"since such a skip is noted only in a later entry's record\", which a call whose last entry "
+              "tried is skipped does not keep).")
+TESTS_TAIL = ("; from v1.1097 (row MSG1d, review iter-1059 nit 1) tests/test_call_messages_restated_v1_1097.py: a "
+              "`.call` and a hand-off given no `harness` on `OpenAICompatibleProvider` whose every route entry a rate "
+              "limiter, a health rule or both skip, a `types.MappingProxyType` message beside its `dict` twin, each "
+              "with no request: the `RateLimited` and its one throttle record naming each entry the limiter refused, "
+              "the `AllModelsFailed` naming each health skip with no record, and a health skip before or after the "
+              "last refusal on neither; the restated Taken item, the CHANGELOG line and the Status line.")
+DESC = ("DESIGN 7 v1.1076's Taken item says a skip is noted only on a later entry's attempt record, a rate limiter's "
+        "also on a closing `RateLimited` and its throttle record and a health rule's on a closing `AllModelsFailed`, "
+        "and that a `.call` or a hand-off given no harness whose every route entry is skipped reaches no provider, so "
+        "a mapping that is no `dict` raises nothing there, and new tests pin each")
+LINE = ("- v1.1097 (2026-12-23): docs and tests (7, row MSG1d, review iter-1059 nit 1). " + DESC
+        + ". No function, message or output changes.")
+CLAUSE = ("v1.1097, docs and tests: DESIGN 7 v1.1076's Taken item says a skip is noted on a later entry's attempt "
+          "record, a rate limiter's also on a closing `RateLimited` and its throttle record and a health rule's on a "
+          "closing `AllModelsFailed`, and that a `.call` or a hand-off whose every route entry is skipped reaches no "
+          "provider, so a mapping that is no `dict` raises nothing there, and its tests pin each (row MSG1d)")
+
+
+def test_the_taken_item_says_where_a_skip_is_noted_and_what_a_route_skipped_whole_ends_on():
+    block = _block()
+    assert block[0].startswith(LEAD)
+    taken = block[3]
+    assert taken.startswith("  - Taken, left to the provider or harness: ") and taken.count(TAKEN) == 1
+    assert taken.endswith(TAKEN_MARK)
+    # the quoted words are gone from before the marks, and the mark's restated sentence sits after v1.1081's
+    old = "since such a skip is noted only in a later entry's record"
+    assert old not in taken[:taken.index("(restated at v1.1079")] and taken.count(old) == 1
+    assert taken.index("restated at v1.1081, row MSG1c, ") < taken.index("; restated at v1.1097, row MSG1d, ")
+    assert _no_dash(taken) and len(taken.encode("utf-8")) <= 6000
+
+
+def test_the_tests_item_names_this_file_after_v1_1081s_and_v1_1077s_bullet_still_follows_the_block():
+    block = _block()
+    assert block[6].startswith("  - Tests (tests/test_call_messages_v1_1076.py): ") and block[6].endswith(TESTS_TAIL)
+    assert block[6].count("; from v1.1081 (row MSG1c, review iter-1058 nits 1 to 5) ") == 1
+    assert block[6].index("; from v1.1081 (row MSG1c, ") < block[6].index(TESTS_TAIL)
+    assert block[7].startswith("- v1.1077 a plain call's own hand-off tags (row TAG2, SCOUT iter 1050 probe; ")
+    assert all(_no_dash(x) for x in block)
+    assert sum(x.count("restated at v1.1097, row MSG1d, review iter-1059 nit 1") for x in block) == 1
+
+
+def test_the_changelog_ends_with_v1_1097_and_the_status_line_leads_with_it():
+    line = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")
+    assert line[-1] == LINE
+    assert line[-2].startswith("- v1.1096 (2026-12-23): ")
+    assert sum(x.startswith("- v1.1097 ") for x in line) == 1
+    assert _no_dash(LINE) and len(LINE.encode("utf-8")) <= 600 and " bytes" not in LINE
+    status = DESIGN.read_text(encoding="utf-8").split("\n")[2]
+    assert status.startswith("Status: v1.1097, 2026-12-23 (" + CLAUSE + "; v1.1096, docs and tests: ")
+    assert status.endswith("(row JSONV1a)" + END) and "(row JSONV1)" not in status and "; v1.1092, " not in status
+    assert status.count("; v1.") == 4 and _no_dash(status) and len(status.encode("utf-8")) <= 6000

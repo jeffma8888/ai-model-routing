@@ -215,10 +215,10 @@ LEAD_MARK = ("; restated at v1.1080, row MSG1b, review iter-1057 nits 1 and 4, w
 TAKEN = ("`.call_workflow` end with it at the first route entry of the call, or of its step, that reaches the "
          "provider, and a procedure handle's own `call` raises it into `fn` and, as a bug, out of `.call` once `fn` "
          "has ended (7 step 2), each with no record of that entry and no fallback, as at v1.1075: an entry before it "
-         "that a rate limiter or a health rule skipped leaves no record either, since such a skip is noted only in a "
-         "later entry's record, while one a downgrade budget refused keeps its `refused` record, and a workflow's "
-         "earlier steps keep their calls and records, as when a later step's check refuses (Checks); a caller on "
-         "that provider passes each message as a `dict` (")
+         "that a rate limiter or a health rule skipped leaves no record either, since ")
+# from v1.1097 (row MSG1d) the words after `since ` say where a skip is noted, pinned by the v1.1097 file
+TAKEN_REST = ("while one a downgrade budget refused keeps its `refused` record, and a workflow's earlier steps keep "
+              "their calls and records, as when a later step's check refuses (Checks)")
 TAKEN_MARK = ("; restated at v1.1081, row MSG1c, review iter-1058 nit 1, where it said \"at the first route entry of "
               "the call or of its step\" and \"each with no record of that call\").")
 CHANGED_MARK = ("; restated at v1.1080, row MSG1b, review iter-1057 nit 1, where its `None` sentence ended \"in "
@@ -262,7 +262,9 @@ def test_the_lead_and_the_changed_item_quote_the_words_their_v1_1080_marks_repla
 def test_the_taken_item_says_the_first_entry_that_reaches_the_provider_and_whose_records_stand():
     taken = _block()[3]
     assert taken.startswith("  - Taken, left to the provider or harness: ") and taken.count(TAKEN) == 1
-    assert taken.endswith(TAKEN_MARK) and "of that call and" not in taken
+    assert taken.count(TAKEN_REST) == 1 and taken.index(TAKEN) < taken.index(TAKEN_REST)  # from v1.1097 (row MSG1d)
+    assert taken.count(TAKEN_MARK[:-2] + "; restated at v1.1097, row MSG1d, ") == 1  # from v1.1097 (row MSG1d)
+    assert "of that call and" not in taken
 
 
 def test_the_not_in_this_version_item_reads_a_rate_limiter_and_a_ledger_together():
@@ -272,7 +274,8 @@ def test_the_not_in_this_version_item_reads_a_rate_limiter_and_a_ledger_together
 
 def test_the_tests_item_names_this_file_and_each_restated_item_holds_its_v1_1081_mark():
     block = _block()
-    assert block[6].startswith("  - Tests (tests/test_call_messages_v1_1076.py): ") and block[6].endswith(TESTS_TAIL)
+    assert block[6].startswith("  - Tests (tests/test_call_messages_v1_1076.py): ")
+    assert block[6].count(TESTS_TAIL[:-1] + "; from v1.1097 (row MSG1d, ") == 1  # from v1.1097 (row MSG1d)
     assert block[7].startswith("- v1.1077 a plain call's own hand-off tags (row TAG2, SCOUT iter 1050 probe; ")
     assert all(_no_dash(x) for x in block)
     assert sum(x.count("restated at v1.1081, row MSG1c, review iter-1058 ") for x in block) == 4
@@ -292,15 +295,15 @@ def test_the_changelog_holds_v1_1081_and_its_clause_has_left_the_status_line():
     assertions change form, and at every place between they pin the clause between the one before it and the
     one after it the same way (row SAME4f, review iter-1046 nit 1)."""
     changelog = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")
-    assert changelog[-16] == LINE
-    assert changelog[-17].startswith("- v1.1080 (2026-12-22): ")
-    assert changelog[-15].startswith("- v1.1082 (2026-12-22): ")  # from v1.1082 (row ROUTER1)
+    assert changelog[-17] == LINE
+    assert changelog[-18].startswith("- v1.1080 (2026-12-22): ")
+    assert changelog[-16].startswith("- v1.1082 (2026-12-22): ")  # from v1.1082 (row ROUTER1)
     assert sum(x.startswith("- v1.1081 ") for x in changelog) == 1
     assert _no_dash(LINE) and len(LINE.encode("utf-8")) <= 600
     status = DESIGN.read_text(encoding="utf-8").split("\n")[2]
-    assert status.startswith("Status: v1.1096, 2026-12-23 (v1.1096, ")  # the newest version leads (each version moves this pin)
+    assert status.startswith("Status: v1.1097, 2026-12-23 (v1.1097, ")  # the newest version leads (each version moves this pin)
     assert CLAUSE not in status and "; v1.1081, " not in status and "(row MSG1c)" not in status  # from v1.1086 (row EXEC1a)
-    assert status.endswith(" (row JSONV1)" + END)  # from v1.1096 (row EXEC3b)
+    assert status.endswith(" (row JSONV1a)" + END)  # from v1.1097 (row MSG1d)
     assert "; v1.1076, " not in status and "(row MSG1)" not in status  # v1.1081's clause pushed v1.1076's off
     assert "; v1.1077, " not in status and "(row TAG2)" not in status  # from v1.1082 (row ROUTER1)
     assert "; v1.1080, " not in status and "(row MSG1b)" not in status  # from v1.1085 (row EXEC1)
