@@ -485,7 +485,9 @@ def test_a_window_too_small_for_the_tasks_sizes_rules_out_the_procedure():
 
 
 def test_a_procedure_without_a_model_meets_no_model_rule():
-    t = task(independent_of_generator=True, exclude_families=("",))
+    # excluded the family "" to v1.1098; from v1.1099 (row FAMEX1) Task refuses an empty item, so it excludes the
+    # generator's family, fam-a, which a procedure without a model does not have either
+    t = task(independent_of_generator=True, exclude_families=("fam-a",))
     decision = router(t).select("t", generator_model=MODEL, prompt_tokens=10 ** 9,
                                 procedures=[CODE])
     assert by_id(decision)[CODE.id].reason == "passes" and decision.primary == CODE.id

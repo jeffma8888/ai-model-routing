@@ -157,24 +157,28 @@ OLD_INVALID = ("- Invalid values raise `ValueError` at construction: bar outside
 RESTATED = "; from v1.986 `timeout_s` must be a finite number above 0 that is not a bool, by v1.986 below " + MARK
 
 
-def test_the_restated_clause_ends_its_line_and_the_rest_keeps_its_v1_985_bytes():
+def test_the_restated_clause_follows_the_v1_985_bytes_of_its_line():
+    # named test_the_restated_clause_ends_its_line_and_the_rest_keeps_its_v1_985_bytes until v1.1099 (row FAMEX1),
+    # whose restated clause follows it
     lines = DESIGN.read_text(encoding="utf-8").split("\n")
     found = [x for x in lines if x.startswith("- Invalid values raise `ValueError` at construction: ")]
-    assert found == [OLD_INVALID + RESTATED]
+    assert len(found) == 1 and found[0].startswith(OLD_INVALID + RESTATED + "; from v1.1099 ")  # from v1.1099
     assert DESIGN.read_text(encoding="utf-8").count(MARK) == 1 and section("### 4.2 ", "### 4.3 ").count(MARK) == 1
 
 
-def test_design_4_2_ends_with_v1_986():
+def test_design_4_2_holds_v1_986_before_v1_1099():
+    # named test_design_4_2_ends_with_v1_986 until v1.1099 (row FAMEX1), whose item follows it
     lines = section("### 4.2 ", "### 4.3 ").split("\n")
     head = [i for i, x in enumerate(lines)
             if x.startswith("- v1.986 a task's timeout is a number above 0 (row TASK2, SCOUT iter 930; 4.2, v1.628, "
                             "v1.984): ")]
     assert len(head) == 1
     head = head[0]
-    subs = [x[4:].split(":", 1)[0] for x in lines[head + 1:] if x.startswith("  - ")]
+    stop = next(i for i in range(head + 1, len(lines)) if not lines[i].startswith("  - "))  # from v1.1099
+    subs = [x[4:].split(":", 1)[0] for x in lines[head + 1:stop]]
     assert subs == ["Rule", "Messages", "Commands", "No major version", "Unchanged", "Restated in place", "Code",
                     "Tests (tests/test_task_timeout_v1_986.py)"]
-    assert lines[head + 1 + len(subs):] == ["", ""]
+    assert lines[head + 1 + len(subs)].startswith("- v1.1099 a task's excluded families are checked ")  # from v1.1099
     assert lines[head - 1].startswith("  - Tests (tests/test_task_numbers_v1_984.py): ")
     body = "\n".join(lines[head:head + 1 + len(subs)])
     for word in ("`select demo_faithfulness_judge --flavor cost_effective` picks `demo/atlas-mid`",
@@ -222,13 +226,13 @@ def test_the_changelog_holds_v1_986_and_its_clause_has_left_the_status_line():
     # test_the_changelog_holds_v1_986_and_its_clause_ends_the_status_line until v1.991 (row DOC109), whose clause
     # pushed v1.986's off
     changelog = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")
-    assert changelog[-113] == LINE
-    assert changelog[-114].startswith("- v1.985 (2026-12-15): ")
+    assert changelog[-114] == LINE
+    assert changelog[-115].startswith("- v1.985 (2026-12-15): ")
     assert sum(x.startswith("- v1.986 ") for x in changelog) == 1
     assert LINE.isascii() and not any(d in LINE for d in NO_DASH) and len(LINE.encode("utf-8")) <= 600
     status = DESIGN.read_text(encoding="utf-8").split("\n")[2]
-    assert status.startswith("Status: v1.1098, 2026-12-23 (v1.1098, ")  # the newest version leads (each version moves this pin)
+    assert status.startswith("Status: v1.1099, 2026-12-23 (v1.1099, ")  # the newest version leads (each version moves this pin)
     assert "; v1.986, " not in status and "(row TASK2)" not in status and CLAUSE not in status  # from v1.991
     assert "; v1.981, " not in status and "(row LOG8)" not in status  # v1.986's clause pushed v1.981's off
-    assert status.endswith(" (row JSONV1b); earlier versions are in CHANGELOG.md)")
+    assert status.endswith(" (row STKEY1); earlier versions are in CHANGELOG.md)")
     assert status.count("; v1.") == 4 and status.isascii() and len(status.encode("utf-8")) <= 6000
