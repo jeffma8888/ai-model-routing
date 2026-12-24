@@ -16,7 +16,7 @@ import pytest
 
 from model_routing import AllModelsFailed, RateLimited, RateLimiter
 from test_call_messages_restated_v1_1079 import LEAD, _block, _no_dash
-from test_call_messages_restated_v1_1081 import _executor
+from test_call_messages_restated_v1_1081 import PROXY_WORDS, _executor
 from test_call_messages_v1_1076 import MSG
 from test_delegated_rate_limits import _decision, _router
 
@@ -98,8 +98,9 @@ def test_a_route_the_health_rule_skips_whole_ends_on_all_models_failed_with_no_r
 @pytest.mark.parametrize("case, refused", [("health+limiter", "f/b"), ("limiter+health", "f/a")])
 @KINDS
 @ENTRIES
-def test_a_health_skip_in_a_call_that_ends_on_a_rate_limited_is_on_no_record_and_on_neither_exception(entry, kind,
-                                                                                                       case, refused):
+def test_in_a_route_skipped_whole_a_health_skip_beside_a_refusal_is_on_no_record_and_on_neither_exception(entry,
+                                                                                                          kind, case,
+                                                                                                          refused):
     ex, opened, monitor = _skipped(case)
     with pytest.raises(RateLimited) as raised:
         _run(ex, entry, kind)
@@ -117,6 +118,17 @@ def test_a_health_skip_in_a_call_that_ends_on_a_rate_limited_is_on_no_record_and
     assert skipped not in repr(exc.throttle_moves) and skipped not in str(exc)
 
 
+@ENTRIES
+def test_with_no_entry_skipped_the_same_proxy_raises_the_providers_type_error(entry):
+    # the control (review iter-1078 nit 5): the same executor and route with no warm-up, so f/a is reached
+    ex, opened, monitor = _executor(_router())
+    with pytest.raises(TypeError) as raised:
+        _run(ex, entry, "proxy")
+    assert type(raised.value) is TypeError and str(raised.value) == PROXY_WORDS
+    assert (opened, monitor.records) == ([], [])  # raised before the request is sent, no record, no fallback
+    assert _run(ex, entry, "dict").model == "f/a" and opened == ["f/a"]
+
+
 # --- docs -----------------------------------------------------------------------------------------------------
 
 TAKEN = ("an entry before it that a rate limiter or a health rule skipped leaves no record either, since a skip is "
@@ -124,19 +136,21 @@ TAKEN = ("an entry before it that a rate limiter or a health rule skipped leaves
          "throttle record (8.1 v1.814) and a health rule's on a closing `AllModelsFailed` (v1.836), none of which that "
          "call reaches, while one a downgrade budget refused keeps its `refused` record, and a workflow's earlier "
          "steps keep their calls and records, as when a later step's check refuses (Checks). A `.call` or a hand-off "
-         "given no `harness` whose every route entry is skipped reaches no provider, so that message raises no "
-         "`TypeError` and the call ends as with a `dict`, as at v1.1075: on the last refusal's `RateLimited` once the "
-         "rate limiter refused an entry, its `.throttle_moves` and its one throttle record naming each entry the "
-         "limiter refused, else on `AllModelsFailed`, its `.health_moves` naming each entry the health rule skipped, "
-         "with no record, so a health rule's skip in a call that ends on a `RateLimited` is on no record and on "
-         "neither exception; a caller on that provider passes each message as a `dict` (")
+         "given no `harness` whose every route entry a rate limiter refuses or a health rule skips reaches no "
+         "provider, so a mapping that is no `dict` raises no `TypeError` there and the call ends as with a `dict`, as "
+         "at v1.1075: on the last refusal's `RateLimited` once the rate limiter refused an entry, its "
+         "`.throttle_moves` and its one throttle record naming each entry the limiter refused, else on "
+         "`AllModelsFailed`, its `.health_moves` naming each entry the health rule skipped, with no record, so in "
+         "such a call a health rule's skip beside a refusal is on no record and on neither exception; a caller on "
+         "that provider passes each message as a `dict` (")
 TAKEN_MARK = ("and \"each with no record of that call\"; restated at v1.1097, row MSG1d, review iter-1059 nit 1, where "
               "it said \"since such a skip is noted only in a later entry's record\", which a call whose last entry "
-              "tried is skipped does not keep).")
+              "is skipped does not keep).")
 TESTS_TAIL = ("; from v1.1097 (row MSG1d, review iter-1059 nit 1) tests/test_call_messages_restated_v1_1097.py: a "
               "`.call` and a hand-off given no `harness` on `OpenAICompatibleProvider` whose every route entry a rate "
               "limiter, a health rule or both skip, a `types.MappingProxyType` message beside its `dict` twin, each "
-              "with no request: the `RateLimited` and its one throttle record naming each entry the limiter refused, "
+              "with no request, and with no entry skipped the proxy's `TypeError`: the `RateLimited` and its one "
+              "throttle record naming each entry the limiter refused, "
               "the `AllModelsFailed` naming each health skip with no record, and a health skip before or after the "
               "last refusal on neither; the restated Taken item, the CHANGELOG line and the Status line.")
 DESC = ("DESIGN 7 v1.1076's Taken item says a skip is noted only on a later entry's attempt record, a rate limiter's "
@@ -147,8 +161,9 @@ LINE = ("- v1.1097 (2026-12-23): docs and tests (7, row MSG1d, review iter-1059 
         + ". No function, message or output changes.")
 CLAUSE = ("v1.1097, docs and tests: DESIGN 7 v1.1076's Taken item says a skip is noted on a later entry's attempt "
           "record, a rate limiter's also on a closing `RateLimited` and its throttle record and a health rule's on a "
-          "closing `AllModelsFailed`, and that a `.call` or a hand-off whose every route entry is skipped reaches no "
-          "provider, so a mapping that is no `dict` raises nothing there, and its tests pin each (row MSG1d)")
+          "closing `AllModelsFailed`, and that a `.call` or a hand-off given no harness whose every route entry is "
+          "skipped reaches no provider, so a mapping that is no `dict` raises nothing there, and its tests pin each "
+          "(row MSG1d)")
 
 
 def test_the_taken_item_says_where_a_skip_is_noted_and_what_a_route_skipped_whole_ends_on():
