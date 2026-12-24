@@ -93,13 +93,18 @@ def test_same_files_docstring_and_the_calibrate_comment_name_a_folded_name_besid
     assert block[0].startswith("v1.994: ") and len(block) == 4
 
 
-def test_the_changelog_ends_with_v1_1101_and_the_status_line_leads_with_it():
+def test_the_changelog_holds_v1_1101_and_its_clause_comes_second_in_the_status_line():
+    # named test_the_changelog_ends_with_v1_1101_and_the_status_line_leads_with_it until v1.1102 (row STKEY1a),
+    # whose line follows it and whose clause leads
     line = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")
-    assert line[-1] == LINE
-    assert line[-2].startswith("- v1.1100 (2026-12-23): ")
+    assert line[-2] == LINE
+    assert line[-3].startswith("- v1.1100 (2026-12-23): ")
+    assert line[-1].startswith("- v1.1102 (2026-12-23): ")  # from v1.1102 (row STKEY1a)
     assert sum(x.startswith("- v1.1101 ") for x in line) == 1
     assert _no_dash(LINE) and len(LINE.encode("utf-8")) <= 600 and " bytes" not in LINE
     status = DESIGN.read_text(encoding="utf-8").split("\n")[2]
-    assert status.startswith("Status: v1.1101, 2026-12-23 (" + CLAUSE + "; v1.1100, spec, code and tests: ")
-    assert status.endswith("(row MSG1d)" + END) and "(row EXEC3b)" not in status and "; v1.1096, " not in status
+    assert status.startswith("Status: v1.1102, 2026-12-23 (v1.1102, ")  # the newest version leads (each version moves this pin)
+    assert status.count("(row STKEY1a); " + CLAUSE + "; v1.1100, spec, code and tests: ") == 1  # from v1.1102 (row STKEY1a)
+    assert status.endswith("(row CAL3c)" + END) and "(row EXEC3b)" not in status and "; v1.1096, " not in status  # from v1.1102 (row STKEY1a)
+    assert "; v1.1097, " not in status and "(row MSG1d)" not in status  # from v1.1102 (row STKEY1a)
     assert status.count("; v1.") == 4 and _no_dash(status) and len(status.encode("utf-8")) <= 6000

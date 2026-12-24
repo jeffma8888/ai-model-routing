@@ -319,10 +319,16 @@ RESTATED = [
     ("\n### 4.8 ", "\n## 5. Routing", HEAD48, ITEMS48),
     ("\n### 8.2 ", "\n### 8.3 ", HEAD82, ITEMS82),
 ], ids=["4.8", "8.2"])
-def test_the_section_ends_with_v1_1060(start, stop, head, items):
+def test_the_section_ends_with_v1_1060_or_its_block_comes_right_before_v1_1102s(start, stop, head, items):
+    # named test_the_section_ends_with_v1_1060 until v1.1102 (row STKEY1a), whose block follows v1.1060's and
+    # ends 4.8
     lines = section(start, stop).split("\n")
     [at] = [i for i, x in enumerate(lines) if x == head]
-    assert lines[at + 1:] == items + [""]
+    tail = lines[at + 1:]
+    if start == "\n### 4.8 ":  # from v1.1102 (row STKEY1a)
+        assert tail[len(items)].startswith("- v1.1102 workflow keys (row STKEY1a, ")
+        tail = tail[:len(items)] + [""]
+    assert tail == items + [""]
     assert lines[at - 1].startswith("  - Tests (tests/test_json_nested_v1_1056.py): ")
     for x in [head] + items:
         assert x.isascii() and not any(d in x for d in NO_DASH) and len(x.encode("utf-8")) <= 6000 and "``" not in x
@@ -345,17 +351,17 @@ def test_the_changelog_holds_v1_1060_and_its_clause_has_left_the_status_line():
     # test_the_changelog_holds_v1_1060_and_its_clause_ends_the_status_line until v1.1065 (row SAME4),
     # whose clause pushed v1.1060's off
     changelog = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")
-    assert changelog[-42] == LINE
-    assert changelog[-43].startswith("- v1.1059 (2026-12-20): ")
-    assert changelog[-41].startswith("- v1.1061 (2026-12-20): ")  # from v1.1061 (row SAME3)
+    assert changelog[-43] == LINE
+    assert changelog[-44].startswith("- v1.1059 (2026-12-20): ")
+    assert changelog[-42].startswith("- v1.1061 (2026-12-20): ")  # from v1.1061 (row SAME3)
     assert sum(x.startswith("- v1.1060 ") for x in changelog) == 1
     assert LINE.isascii() and not any(d in LINE for d in NO_DASH) and len(LINE.encode("utf-8")) <= 600
     assert " bytes" not in LINE  # a CHANGELOG line holds no byte count (15 v1.361)
     status = DESIGN.read_text(encoding="utf-8").split("\n")[2]
-    assert status.startswith("Status: v1.1101, 2026-12-23 (v1.1101, ")  # the newest version leads (each version moves this pin)
+    assert status.startswith("Status: v1.1102, 2026-12-23 (v1.1102, ")  # the newest version leads (each version moves this pin)
     assert CLAUSE not in status and "; v1.1060, " not in status and "(row JSON5)" not in status  # from v1.1065 (row SAME4)
     assert "; v1.1059, " not in status and "(row JSON4a)" not in status  # from v1.1064 (row NUM1b)
-    assert status.endswith(" (row MSG1d)" + END)  # from v1.1101 (row CAL3d)
+    assert status.endswith(" (row CAL3c)" + END)  # from v1.1102 (row STKEY1a)
     assert "; v1.1055, " not in status and "(row SAME2)" not in status
     assert "; v1.1056, " not in status and "(row JSON3)" not in status  # from v1.1061 (row SAME3)
     assert status.count("; v1.") == 4 and status.isascii() and len(status.encode("utf-8")) <= 6000

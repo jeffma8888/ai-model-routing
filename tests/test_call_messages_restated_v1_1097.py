@@ -189,26 +189,30 @@ def test_the_tests_item_names_this_file_after_v1_1081s_and_v1_1077s_bullet_still
     assert sum(x.count("restated at v1.1097, row MSG1d, review iter-1059 nit 1") for x in block) == 1
 
 
-def test_the_changelog_holds_v1_1097_and_its_clause_ends_the_status_line():
+def test_the_changelog_holds_v1_1097_and_its_clause_has_left_the_status_line():
     # named test_the_changelog_ends_with_v1_1097_and_the_status_line_leads_with_it until v1.1098 (row CAL3c),
-    # whose line follows it and whose clause leads, and
+    # whose line follows it and whose clause leads,
     # test_the_changelog_holds_v1_1097_and_its_clause_comes_second_in_the_status_line until v1.1101 (row CAL3d),
-    # whose clause made v1.1097's the line's last
+    # whose clause made v1.1097's the line's last, and
+    # test_the_changelog_holds_v1_1097_and_its_clause_ends_the_status_line until v1.1102 (row STKEY1a),
+    # whose clause pushed v1.1097's off
     line = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")
-    assert line[-5] == LINE
-    assert line[-6].startswith("- v1.1096 (2026-12-23): ")
-    assert line[-4].startswith("- v1.1098 (2026-12-23): ")  # from v1.1098 (row CAL3c)
-    assert line[-3].startswith("- v1.1099 (2026-12-23): ")  # from v1.1099 (row FAMEX1)
-    assert line[-2].startswith("- v1.1100 (2026-12-23): ")  # from v1.1100 (row FAM1)
-    assert line[-1].startswith("- v1.1101 (2026-12-23): ")  # from v1.1101 (row CAL3d)
+    assert line[-6] == LINE
+    assert line[-7].startswith("- v1.1096 (2026-12-23): ")
+    assert line[-5].startswith("- v1.1098 (2026-12-23): ")  # from v1.1098 (row CAL3c)
+    assert line[-4].startswith("- v1.1099 (2026-12-23): ")  # from v1.1099 (row FAMEX1)
+    assert line[-3].startswith("- v1.1100 (2026-12-23): ")  # from v1.1100 (row FAM1)
+    assert line[-2].startswith("- v1.1101 (2026-12-23): ")  # from v1.1101 (row CAL3d)
+    assert line[-1].startswith("- v1.1102 (2026-12-23): ")  # from v1.1102 (row STKEY1a)
     assert sum(x.startswith("- v1.1097 ") for x in line) == 1
     assert _no_dash(LINE) and len(LINE.encode("utf-8")) <= 600 and " bytes" not in LINE
     status = DESIGN.read_text(encoding="utf-8").split("\n")[2]
-    assert status.startswith("Status: v1.1101, 2026-12-23 (v1.1101, ")  # the newest version leads (each version moves this pin)
-    assert status.endswith("(row CAL3c); " + CLAUSE + END)  # from v1.1101 (row CAL3d), the line's last
-    assert status.endswith("(row MSG1d)" + END) and "(row JSONV1)" not in status and "; v1.1092, " not in status  # from v1.1101 (row CAL3d)
+    assert status.startswith("Status: v1.1102, 2026-12-23 (v1.1102, ")  # the newest version leads (each version moves this pin)
+    assert "(row CAL3c); v1.1097, " not in status and CLAUSE not in status  # from v1.1102 (row STKEY1a), whose clause pushed v1.1097's off
+    assert status.endswith("(row CAL3c)" + END) and "(row JSONV1)" not in status and "; v1.1092, " not in status  # from v1.1102 (row STKEY1a)
     assert "; v1.1093, " not in status and "(row JSONV1a)" not in status  # from v1.1098 (row CAL3c)
     assert "; v1.1094, " not in status and "(row JSONV1b)" not in status  # from v1.1099 (row FAMEX1)
     assert "; v1.1095, " not in status and "(row STKEY1)" not in status  # from v1.1100 (row FAM1)
     assert "; v1.1096, " not in status and "(row EXEC3b)" not in status  # from v1.1101 (row CAL3d)
+    assert "; v1.1097, " not in status and "(row MSG1d)" not in status  # from v1.1102 (row STKEY1a)
     assert status.count("; v1.") == 4 and _no_dash(status) and len(status.encode("utf-8")) <= 6000

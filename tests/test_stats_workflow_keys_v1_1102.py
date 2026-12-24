@@ -1,0 +1,253 @@
+"""DESIGN 4.8 v1.1102 (row STKEY1a, review iter-1076 must-fix 1 and 2 read on v1.710; 4.3 v1.1095):
+`Stats.add_workflow_runs` refuses a `workflow_id`, a step or a route that is a `str` subclass, with a `ValueError`
+naming the argument, the value and its type, before any count is added, as `.add` refuses one as a task or a model
+from v1.1095. To v1.1101 a subclass whose `__hash__` returns 42 was held beside the `str` it equals as a second
+combination that `.save` wrote alike and `Stats.load` merged, and one whose `__eq__`, `__contains__` or truth is its
+own let in a part that `.save` wrote and `Stats.load` refuses. Committed ahead of the code (v1.1102 red commit).
+"""
+
+import json
+from pathlib import Path
+
+import pytest
+
+from model_routing import Stats
+from model_routing.stats import calibrate_from_results
+from model_routing.tasks import Workflow
+
+ROOT = Path(__file__).resolve().parents[1]
+DESIGN = ROOT / "DESIGN.md"
+CHANGELOG = ROOT / "CHANGELOG.md"
+END = "; earlier versions are in CHANGELOG.md)"
+NO_DASH = ("\u2013", "\u2014")
+WID_WORDS = "workflow_id must be a non-empty string without '@', got "
+ROUTES_WORDS = "routes must be a list or tuple of at least two (step, route) pairs of non-empty strings, got "
+P = [("a", "x/one"), ("b", "x/two")]
+PAIRS = (("a", "x/one"), ("b", "x/two"))
+HEAD = "- v1.1102 workflow keys (row STKEY1a, review iter-1076 must-fix 1 and 2 read on v1.710; 4.3 v1.1095): "
+RESTATED = ("`add_workflow_runs` took one to v1.1101 and refuses one from v1.1102 (4.8 v1.1102; restated at v1.1102, "
+            "row STKEY1a, where it said `add_workflow_runs` still takes one). ")
+CLAUSE = ("v1.1102, spec, code and tests: `Stats.add_workflow_runs` refuses a `workflow_id`, step or route that is a "
+          "`str` subclass, naming it and its type, as `.add` refuses one as a task or model from v1.1095, so no "
+          "subclass's own `__hash__` holds a second combination that a save writes alike and a load merges, and "
+          "none's `__eq__`, `__contains__` or truth lets in a value a load refuses (row STKEY1a)")
+LINE = ("- v1.1102 (2026-12-23): spec, code and tests (4.8, row STKEY1a, review iter-1076 must-fix 1 and 2). "
+        "`Stats.add_workflow_runs` refuses a `workflow_id`, step or route that is a `str` subclass, with a "
+        "`ValueError` naming it and its type, as `.add` refuses one as a task or model from v1.1095, so a "
+        "subclass's own `__hash__` no longer holds a second combination that a save writes alike and a load "
+        "merges. `Workflow` is unchanged.")
+
+
+class Name(str):
+    pass
+
+
+class AlwaysNe(str):
+    def __ne__(self, other):
+        return True
+
+
+class NeverEq(str):
+    def __eq__(self, other):
+        return False
+
+    __hash__ = str.__hash__
+
+
+class Hash42(str):  # review iter-1076 must-fix 2, read on 4.8 v1.710
+    def __hash__(self):
+        return 42
+
+
+class NoHash(str):
+    __hash__ = None
+
+
+class NoAt(str):
+    def __contains__(self, item):
+        return False
+
+
+class Truthy(str):
+    def __bool__(self):
+        return True
+
+
+# each subclass with its text as the workflow_id, as a step and as a route
+CASES = [(Name, "w", "a", "x/one"), (AlwaysNe, "", "", ""), (NeverEq, "", "", ""), (Hash42, "w", "a", "x/one"),
+         (NoHash, "w", "a", "x/one"), (NoAt, "w@x", "a", "x/one"), (Truthy, "", "", "")]
+CASE_IDS = ["plain", "ne_true_empty", "eq_false_empty", "hash_42", "hash_none", "contains_false_at", "truthy_empty"]
+
+
+def _no_dash(text):
+    return text.isascii() and not any(d in text for d in NO_DASH)
+
+
+def _held():
+    stats = Stats()
+    stats.add_workflow_runs("w", P, 3, 10, 0.3)
+    return stats
+
+
+def _sub(value):
+    return f"{str.__repr__(value)} of type {type(value).__name__}"
+
+
+@pytest.mark.parametrize("cls, wid, step, route", CASES, ids=CASE_IDS)
+@pytest.mark.parametrize("position", ["workflow_id", "step", "route"])
+def test_a_str_subclass_in_each_position_is_refused_naming_its_type_and_nothing_is_added(position, cls, wid, step,
+                                                                                         route):
+    stats = _held()
+    if position == "workflow_id":
+        value = cls(wid)
+        args = (value, P)
+    elif position == "step":
+        value = cls(step)
+        args = ("w", [(value, "x/one"), ("b", "x/two")])
+    else:
+        value = cls(route)
+        args = ("w", [("a", value), ("b", "x/two")])
+    with pytest.raises(ValueError) as info:
+        stats.add_workflow_runs(*args, 8, 10, 0.8)
+    words = WID_WORDS if position == "workflow_id" else f"{position} must be a non-empty string, got "
+    assert str(info.value) == words + _sub(value)
+    assert stats.workflow_ids() == ["w"] and stats.workflow_runs("w") == {PAIRS: (3, 10, 0.3)}
+
+
+def test_the_workflow_id_is_checked_before_the_routes():
+    with pytest.raises(ValueError) as info:
+        Stats().add_workflow_runs(Hash42("w"), [(Hash42("a"), "x/one"), ("b", "x/two")], 1, 1, 0.1)
+    assert str(info.value) == WID_WORDS + "'w' of type Hash42"
+    with pytest.raises(ValueError) as info:
+        Stats().add_workflow_runs(5, [(Hash42("a"), "x/one"), ("b", "x/two")], 1, 1, 0.1)
+    assert str(info.value) == WID_WORDS + "5"
+
+
+def test_each_pair_is_read_in_order_step_then_route_ahead_of_v1_710s_check():
+    with pytest.raises(ValueError) as info:
+        Stats().add_workflow_runs("w", [("a", Hash42("x/one")), (Hash42("b"), "x/two")], 1, 1, 0.1)
+    assert str(info.value) == "route must be a non-empty string, got 'x/one' of type Hash42"
+    with pytest.raises(ValueError) as info:
+        Stats().add_workflow_runs("w", [("a", 5), (Hash42("b"), "x/two")], 1, 1, 0.1)
+    assert str(info.value) == "step must be a non-empty string, got 'b' of type Hash42"
+    with pytest.raises(ValueError) as info:
+        Stats().add_workflow_runs("w", [(Hash42("a"), "x/one"), ("a", "x/two")], 1, 1, 0.1)
+    assert str(info.value) == "step must be a non-empty string, got 'a' of type Hash42"
+
+
+@pytest.mark.parametrize("workflow_id", [5, None, "", "w@x", b"w"], ids=["int", "None", "empty", "at", "bytes"])
+def test_a_workflow_id_that_is_no_subclass_keeps_v1_710s_words(workflow_id):
+    with pytest.raises(ValueError) as info:
+        Stats().add_workflow_runs(workflow_id, P, 1, 1, 0.1)
+    assert str(info.value) == WID_WORDS + repr(workflow_id)
+
+
+@pytest.mark.parametrize("routes", [
+    [("a", 5), ("b", "x/two")], [("a", ""), ("b", "x/two")], [("a", "x/one")], "ab",
+    [("a", "x/one", Hash42("z")), ("b", "x/two")], [(Hash42("a"), "x/one")], [Hash42("ab"), ("b", "x/two")],
+], ids=["route_int", "route_empty", "one_pair", "str", "three_long_pair_with_subclass", "one_subclass_pair",
+        "subclass_as_pair"])
+def test_a_routes_of_the_wrong_shape_or_a_part_that_is_no_str_keeps_v1_710s_words(routes):
+    with pytest.raises(ValueError) as info:
+        Stats().add_workflow_runs("w", routes, 1, 1, 0.1)
+    assert str(info.value) == ROUTES_WORDS + repr(routes)
+
+
+def test_no_two_combinations_a_save_writes_alike_are_held(tmp_path):
+    stats = _held()
+    for args in [(Hash42("w"), P), (NeverEq("w"), P), ("w", [(Hash42("a"), "x/one"), ("b", "x/two")]),
+                 ("w", [("a", Hash42("x/one")), ("b", "x/two")]), ("w", [(Hash42("a"), "x/one"), ("a", "x/two")])]:
+        with pytest.raises(ValueError, match=r" of type (Hash42|NeverEq)$"):
+            stats.add_workflow_runs(*args, 8, 10, 0.8)
+    path = tmp_path / "s.json"
+    stats.save(path)
+    assert json.loads(path.read_text(encoding="utf-8"))["workflow_runs"] == [
+        {"workflow": "w", "routes": [{"step": "a", "route": "x/one"}, {"step": "b", "route": "x/two"}],
+         "successes": 3, "trials": 10, "cost_usd": 0.3}]
+    back = Stats.load(path)
+    assert back.workflow_ids() == stats.workflow_ids() == ["w"]
+    assert back.workflow_runs("w") == stats.workflow_runs("w") == {PAIRS: (3, 10, 0.3)}
+
+
+def test_a_str_workflow_id_step_and_route_are_kept_by_a_save_and_a_load(tmp_path):
+    stats = _held()
+    stats.add_workflow_runs("w", P, 8, 10, 0.8)
+    stats.add_workflow_runs("v", [("c", "x/one"), ("d", "x/two")], 1, 2, 0.2)
+    path = tmp_path / "s.json"
+    stats.save(path)
+    back = Stats.load(path)
+    assert back.workflow_ids() == ["v", "w"]
+    assert back.workflow_runs("w") == {PAIRS: (11, 20, pytest.approx(1.1))}
+    assert back.workflow_runs("v") == {(("c", "x/one"), ("d", "x/two")): (1, 2, 0.2)}
+
+
+def test_a_run_line_of_a_workflow_whose_id_is_a_subclass_is_refused_naming_the_row():
+    workflow = Workflow(id=Hash42("w"), steps=("a", "b"), bar=0.5)
+    row = {"workflow": "w", "routes": [{"step": "a", "route": "x/one"}, {"step": "b", "route": "x/two"}],
+           "correct": True, "cost_usd": 0.1}
+    with pytest.raises(ValueError) as info:
+        calibrate_from_results([row], workflows={"w": workflow})
+    assert str(info.value) == f"{WID_WORDS}'w' of type Hash42: {row!r}"
+    plain = calibrate_from_results([row], workflows={"w": Workflow(id="w", steps=("a", "b"), bar=0.5)})
+    assert plain.workflow_runs("w") == {PAIRS: (1, 1, 0.1)}
+
+
+def test_merge_keeps_every_combination():
+    other = Stats()
+    other.add_workflow_runs("w", P, 1, 2, 0.2)
+    merged = _held().merge(other)
+    assert merged.workflow_runs("w") == {PAIRS: (4, 12, pytest.approx(0.5))}
+
+
+def test_the_docstring_names_the_check():
+    doc = " ".join(Stats.add_workflow_runs.__doc__.split())
+    assert "``workflow_id``, each step and each route must be a ``str`` whose type is ``str`` itself, so a " \
+           "``str`` subclass is refused, its type named (DESIGN 4.8 v1.1102)." in doc
+
+
+def _block():
+    lines = DESIGN.read_text(encoding="utf-8").split("\n")
+    [at] = [i for i, x in enumerate(lines) if x.startswith(HEAD)]
+    return lines, at
+
+
+def test_the_block_ends_4_8_after_v1_1060s_tests_item():
+    lines, at = _block()
+    assert lines[at - 1].startswith("  - Tests (tests/test_json_depth_v1_1060.py): ")
+    assert [x.split(":")[0] for x in lines[at + 1:at + 5]] == [
+        "  - v1.1102 checks", "  - v1.1102 the rule", "  - v1.1102 unchanged", "  - v1.1102 code and tests"]
+    assert lines[at + 5] == "" and lines[at + 6] == "## 5. Routing (`router.py`)"
+    head = max(i for i in range(at) if lines[i].startswith("### "))
+    assert lines[head] == "### 4.8 Workflows (`tasks.py`, v1.709, row CHAIN1a)"
+    for x in lines[at:at + 5]:
+        assert _no_dash(x) and len(x.encode("utf-8")) <= 6000 and "``" not in x
+
+
+def test_the_block_states_the_words_the_code_gives():
+    lines, at = _block()
+    checks = lines[at + 1]
+    assert "`" + WID_WORDS + "'w' of type Hash42`" in checks
+    assert "`step must be a non-empty string, got 'a' of type Hash42`" in checks
+    assert "`route must be a non-empty string, got 'x/one' of type Hash42`" in checks
+    assert "Not a breaking change by v1.1095's reading of the Engineering rule: " in lines[at + 2]
+    assert "tests/test_stats_workflow_keys_v1_1102.py" in lines[at + 4]
+
+
+def test_v1_1095s_checks_item_is_restated_in_place():
+    text = DESIGN.read_text(encoding="utf-8")
+    [line] = [x for x in text.split("\n") if x.startswith("  - v1.1095 checks: ")]
+    assert line.count(RESTATED) == 1 and text.count(RESTATED) == 1
+    assert "`add_workflow_runs` still takes one (4.8 v1.710)" not in text
+    assert _no_dash(line) and len(line.encode("utf-8")) <= 6000
+
+
+def test_the_changelog_ends_with_v1_1102_and_the_status_line_leads_with_it():
+    line = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")
+    assert line[-1] == LINE
+    assert line[-2].startswith("- v1.1101 (2026-12-23): ")
+    assert sum(x.startswith("- v1.1102 ") for x in line) == 1
+    assert _no_dash(LINE) and len(LINE.encode("utf-8")) <= 600 and " bytes" not in LINE
+    status = DESIGN.read_text(encoding="utf-8").split("\n")[2]
+    assert status.startswith("Status: v1.1102, 2026-12-23 (" + CLAUSE + "; v1.1101, docs and tests: ")
+    assert status.endswith("(row CAL3c)" + END) and "(row MSG1d)" not in status and "; v1.1097, " not in status
+    assert status.count("; v1.") == 4 and _no_dash(status) and len(status.encode("utf-8")) <= 6000
