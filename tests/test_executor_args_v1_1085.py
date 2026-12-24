@@ -231,7 +231,7 @@ def test_design_7_states_v1_1085_after_v1_1077s_block_and_before_v1_1086s_bullet
     [at] = [k for k, x in enumerate(lines) if x.startswith(V1_1086)]
     assert lines[at + 5].startswith("- v1.1088 ")  # from v1.1088 (row EXEC2), whose block follows v1.1086's
     assert lines[at + 10].startswith("- v1.1089 ")  # from v1.1089 (row EXEC3), whose block follows v1.1088's
-    assert lines[at + 16].startswith(V1_691)  # from v1.1089 (row EXEC3)
+    assert lines[at + 21].startswith(V1_691)  # from v1.1103 (row HEALTH3), whose five lines follow v1.1089's
     assert before.startswith("  - Tests (tests/test_plain_call_handoff_tags_v1_1077.py): ")
     assert len(block) == 6 and all(_no_dash(x) and len(x.encode("utf-8")) <= 6000 for x in block)
     assert block[0].startswith("- v1.1085 an executor's first six arguments checked when it is built (row EXEC1, "
@@ -281,36 +281,37 @@ def test_the_changelog_holds_v1_1085_and_its_clause_has_left_the_status_line():
     assertions change form, and at every place between they pin the clause between the one before it and the
     one after it the same way (row SAME4f, review iter-1046 nit 1)."""
     line = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")
-    assert line[-18].startswith("- v1.1085 (2026-12-22): spec, code and tests (7, row EXEC1, SCOUT iter 1060 probe). ")
-    assert line[-18].endswith(" A subclass and a test double still pass.")
-    assert line[-19].startswith("- v1.1084 (2026-12-22): ")
-    assert line[-17].startswith("- v1.1086 (2026-12-22): ")  # from v1.1086 (row EXEC1a)
-    assert line[-16].startswith("- v1.1087 (2026-12-23): ")  # from v1.1087 (row EXEC1b)
-    assert line[-15].startswith("- v1.1088 (2026-12-23): ")  # from v1.1088 (row EXEC2)
-    assert line[-14].startswith("- v1.1089 (2026-12-23): ")  # from v1.1089 (row EXEC3)
-    assert line[-13].startswith("- v1.1090 (2026-12-23): ")  # from v1.1090 (row EXEC3a)
-    assert line[-12].startswith("- v1.1091 (2026-12-23): ")  # from v1.1091 (row EXCL1)
-    assert line[-11].startswith("- v1.1092 (2026-12-23): ")  # from v1.1092 (row JSONV1)
-    assert line[-10].startswith("- v1.1093 (2026-12-23): ")  # from v1.1093 (row JSONV1a)
-    assert line[-9].startswith("- v1.1094 (2026-12-23): ")  # from v1.1094 (row JSONV1b)
-    assert line[-8].startswith("- v1.1095 (2026-12-23): ")  # from v1.1095 (row STKEY1)
-    assert line[-7].startswith("- v1.1096 (2026-12-23): ")  # from v1.1096 (row EXEC3b)
-    assert line[-6].startswith("- v1.1097 (2026-12-23): ")  # from v1.1097 (row MSG1d)
-    assert line[-5].startswith("- v1.1098 (2026-12-23): ")  # from v1.1098 (row CAL3c)
-    assert line[-4].startswith("- v1.1099 (2026-12-23): ")  # from v1.1099 (row FAMEX1)
-    assert line[-3].startswith("- v1.1100 (2026-12-23): ")  # from v1.1100 (row FAM1)
-    assert line[-2].startswith("- v1.1101 (2026-12-23): ")  # from v1.1101 (row CAL3d)
-    assert line[-1].startswith("- v1.1102 (2026-12-23): ")  # from v1.1102 (row STKEY1a)
+    assert line[-19].startswith("- v1.1085 (2026-12-22): spec, code and tests (7, row EXEC1, SCOUT iter 1060 probe). ")
+    assert line[-19].endswith(" A subclass and a test double still pass.")
+    assert line[-20].startswith("- v1.1084 (2026-12-22): ")
+    assert line[-18].startswith("- v1.1086 (2026-12-22): ")  # from v1.1086 (row EXEC1a)
+    assert line[-17].startswith("- v1.1087 (2026-12-23): ")  # from v1.1087 (row EXEC1b)
+    assert line[-16].startswith("- v1.1088 (2026-12-23): ")  # from v1.1088 (row EXEC2)
+    assert line[-15].startswith("- v1.1089 (2026-12-23): ")  # from v1.1089 (row EXEC3)
+    assert line[-14].startswith("- v1.1090 (2026-12-23): ")  # from v1.1090 (row EXEC3a)
+    assert line[-13].startswith("- v1.1091 (2026-12-23): ")  # from v1.1091 (row EXCL1)
+    assert line[-12].startswith("- v1.1092 (2026-12-23): ")  # from v1.1092 (row JSONV1)
+    assert line[-11].startswith("- v1.1093 (2026-12-23): ")  # from v1.1093 (row JSONV1a)
+    assert line[-10].startswith("- v1.1094 (2026-12-23): ")  # from v1.1094 (row JSONV1b)
+    assert line[-9].startswith("- v1.1095 (2026-12-23): ")  # from v1.1095 (row STKEY1)
+    assert line[-8].startswith("- v1.1096 (2026-12-23): ")  # from v1.1096 (row EXEC3b)
+    assert line[-7].startswith("- v1.1097 (2026-12-23): ")  # from v1.1097 (row MSG1d)
+    assert line[-6].startswith("- v1.1098 (2026-12-23): ")  # from v1.1098 (row CAL3c)
+    assert line[-5].startswith("- v1.1099 (2026-12-23): ")  # from v1.1099 (row FAMEX1)
+    assert line[-4].startswith("- v1.1100 (2026-12-23): ")  # from v1.1100 (row FAM1)
+    assert line[-3].startswith("- v1.1101 (2026-12-23): ")  # from v1.1101 (row CAL3d)
+    assert line[-2].startswith("- v1.1102 (2026-12-23): ")  # from v1.1102 (row STKEY1a)
+    assert line[-1].startswith("- v1.1103 (2026-12-24): ")  # from v1.1103 (row HEALTH3)
     assert sum(x.startswith("- v1.1085 ") for x in line) == 1
-    assert _no_dash(line[-18]) and len(line[-18].encode("utf-8")) <= 600
+    assert _no_dash(line[-19]) and len(line[-19].encode("utf-8")) <= 600
     status = DESIGN.read_text(encoding="utf-8").split("\n")[2]
     clause = ("v1.1085, spec, code and tests: `Executor` refuses, when it is built, a `router` that is no `Router`, a "
               "`provider` or `monitor` that is not None and has no callable `complete` or `record`, a `clock` that is "
               "not callable and a `now` or `id_factory` that is neither None nor callable, each with a `ValueError`, "
               "so an executor given one of these fails before its first provider call (row EXEC1)")
-    assert status.startswith("Status: v1.1102, 2026-12-23 (v1.1102, ")  # the newest version leads (each version moves this pin)
+    assert status.startswith("Status: v1.1103, 2026-12-24 (v1.1103, ")  # the newest version leads (each version moves this pin)
     assert clause not in status and "; v1.1085, " not in status and "(row EXEC1)" not in status  # from v1.1090 (row EXEC3a)
-    assert status.endswith(" (row CAL3c)" + END)  # from v1.1102 (row STKEY1a)
+    assert status.endswith(" (row FAMEX1)" + END)  # from v1.1103 (row HEALTH3)
     assert "; v1.1080, " not in status and "(row MSG1b)" not in status  # v1.1085's clause pushed v1.1080's off
     assert "; v1.1081, " not in status and "(row MSG1c)" not in status  # from v1.1086 (row EXEC1a)
     assert "; v1.1084, " not in status and "(row ROUTER1b)" not in status  # from v1.1089 (row EXEC3)

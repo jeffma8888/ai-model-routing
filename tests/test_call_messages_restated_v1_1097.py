@@ -3,7 +3,8 @@ is noted: on a later entry's attempt record, a rate limiter's also on a closing 
 (8.1 v1.814) and a health rule's on a closing `AllModelsFailed` (v1.836). A `.call` or a hand-off given no `harness`
 whose every route entry is skipped reaches no provider, so a `types.MappingProxyType` message raises no `TypeError`
 there and the call ends as with a `dict`, as at v1.1075; and a health rule's skip in a call that ends on a
-`RateLimited` is on no record and on neither exception.
+`RateLimited` is on no record and on neither exception. From v1.1103 (row HEALTH3) that skip is on the `RateLimited`
+and its throttle record, which the tests here pin (DESIGN 7 v1.1103), and the Taken item says so in place.
 
 No function, message or output changes: each test here passes on v1.1096's model_routing/ but the docs tests, which
 pin this version's words (the iter 1078 probe ran the same calls on v1.1075's model_routing/ with the same results).
@@ -74,7 +75,7 @@ def test_a_route_the_rate_limiter_skips_whole_ends_on_its_rate_limited_and_one_t
     exc = raised.value
     assert type(exc) is RateLimited and str(exc) == "'f/b' would pass the rpm_limit: 1 used of 1.0 in the window"
     assert exc.attempts == () and [dict(m) for m in exc.throttle_moves] == [_move("f/a"), _move("f/b")]
-    assert not hasattr(exc, "health_moves")
+    assert exc.health_moves == ()  # no attribute to v1.1102; the class's `()` from v1.1103 (row HEALTH3)
     assert opened == []  # no request, so a mapping that is no `dict` raises no `TypeError`
     [record] = monitor.records  # the throttle record (8.1 v1.814), the call's only one
     assert (record["throttle_event"], record["attempts"]) == ("refused", 0)
@@ -98,23 +99,23 @@ def test_a_route_the_health_rule_skips_whole_ends_on_all_models_failed_with_no_r
 @pytest.mark.parametrize("case, refused", [("health+limiter", "f/b"), ("limiter+health", "f/a")])
 @KINDS
 @ENTRIES
-def test_in_a_route_skipped_whole_a_health_skip_beside_a_refusal_is_on_no_record_and_on_neither_exception(entry,
-                                                                                                          kind, case,
-                                                                                                          refused):
+def test_in_a_route_skipped_whole_a_health_skip_beside_a_refusal_is_on_the_rate_limited_and_its_record(entry, kind,
+                                                                                                      case, refused):
+    # named test_in_a_route_skipped_whole_a_health_skip_beside_a_refusal_is_on_no_record_and_on_neither_exception
+    # until v1.1103 (row HEALTH3), from which the RateLimited and its throttle record carry the skip
     ex, opened, monitor = _skipped(case)
     with pytest.raises(RateLimited) as raised:
         _run(ex, entry, kind)
     exc = raised.value
     assert type(exc) is RateLimited and str(exc) == f"'{refused}' would pass the rpm_limit: 1 used of 1.0 in the window"
     assert exc.attempts == () and [dict(m) for m in exc.throttle_moves] == [_move(refused)]
-    assert not hasattr(exc, "health_moves")
+    skipped = ({"f/a", "f/b"} - {refused}).pop()
+    assert [dict(m) for m in exc.health_moves] == [{"entry": skipped, "model": skipped, "until": 60.0}]
     assert opened == []
     [record] = monitor.records
     assert (record["throttle_event"], record["throttle_moves"]) == ("refused", [_move(refused)])
-    assert "health_moves" not in record
-    skipped = ({"f/a", "f/b"} - {refused}).pop()
-    # the health skip, nowhere: a hand-off's `parent` tag may name the same model, so the tags are left out
-    assert all(skipped not in repr(value) for key, value in record.items() if key != "tags")
+    assert record["health_moves"] == [{"entry": skipped, "model": skipped, "until": 60.0}]  # from v1.1103
+    # to v1.1102 the skip was nowhere; the refusal's own moves and message still name only the refused entry
     assert skipped not in repr(exc.throttle_moves) and skipped not in str(exc)
 
 
@@ -133,19 +134,21 @@ def test_with_no_entry_skipped_the_same_proxy_raises_the_providers_type_error(en
 
 TAKEN = ("an entry before it that a rate limiter or a health rule skipped leaves no record either, since a skip is "
          "noted only on a later entry's attempt record, a rate limiter's also on a closing `RateLimited` and its "
-         "throttle record (8.1 v1.814) and a health rule's on a closing `AllModelsFailed` (v1.836), none of which that "
-         "call reaches, while one a downgrade budget refused keeps its `refused` record, and a workflow's earlier "
+         "throttle record (8.1 v1.814) and a health rule's on a closing `AllModelsFailed` (v1.836) and, from v1.1103, a "
+         "closing `RateLimited` and its throttle record, none of which that call reaches, while one a downgrade budget refused keeps its `refused` record, and a workflow's earlier "
          "steps keep their calls and records, as when a later step's check refuses (Checks). A `.call` or a hand-off "
          "given no `harness` whose every route entry a rate limiter refuses or a health rule skips reaches no "
          "provider, so a mapping that is no `dict` raises no `TypeError` there and the call ends as with a `dict`, as "
          "at v1.1075: on the last refusal's `RateLimited` once the rate limiter refused an entry, its "
-         "`.throttle_moves` and its one throttle record naming each entry the limiter refused, else on "
+         "`.throttle_moves` and its one throttle record naming each entry the limiter refused and, from v1.1103, its "
+         "`.health_moves` and that record's `health_moves` each entry the health rule skipped, else on "
          "`AllModelsFailed`, its `.health_moves` naming each entry the health rule skipped, with no record, so in "
-         "such a call a health rule's skip beside a refusal is on no record and on neither exception; a caller on "
+         "such a call a health rule's skip beside a refusal is on that `RateLimited` and its throttle record; a caller on "
          "that provider passes each message as a `dict` (")
 TAKEN_MARK = ("and \"each with no record of that call\"; restated at v1.1097, row MSG1d, review iter-1059 nit 1, where "
               "it said \"since such a skip is noted only in a later entry's record\", which a call whose last entry "
-              "is skipped does not keep).")
+              "is skipped does not keep; restated at v1.1103, row HEALTH3, where it said such a skip is on no record "
+              "and on neither exception).")  # from v1.1103 (row HEALTH3)
 TESTS_TAIL = ("; from v1.1097 (row MSG1d, review iter-1059 nit 1) tests/test_call_messages_restated_v1_1097.py: a "
               "`.call` and a hand-off given no `harness` on `OpenAICompatibleProvider` whose every route entry a rate "
               "limiter, a health rule or both skip, a `types.MappingProxyType` message beside its `dict` twin, each "
@@ -197,22 +200,24 @@ def test_the_changelog_holds_v1_1097_and_its_clause_has_left_the_status_line():
     # test_the_changelog_holds_v1_1097_and_its_clause_ends_the_status_line until v1.1102 (row STKEY1a),
     # whose clause pushed v1.1097's off
     line = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")
-    assert line[-6] == LINE
-    assert line[-7].startswith("- v1.1096 (2026-12-23): ")
-    assert line[-5].startswith("- v1.1098 (2026-12-23): ")  # from v1.1098 (row CAL3c)
-    assert line[-4].startswith("- v1.1099 (2026-12-23): ")  # from v1.1099 (row FAMEX1)
-    assert line[-3].startswith("- v1.1100 (2026-12-23): ")  # from v1.1100 (row FAM1)
-    assert line[-2].startswith("- v1.1101 (2026-12-23): ")  # from v1.1101 (row CAL3d)
-    assert line[-1].startswith("- v1.1102 (2026-12-23): ")  # from v1.1102 (row STKEY1a)
+    assert line[-7] == LINE
+    assert line[-8].startswith("- v1.1096 (2026-12-23): ")
+    assert line[-6].startswith("- v1.1098 (2026-12-23): ")  # from v1.1098 (row CAL3c)
+    assert line[-5].startswith("- v1.1099 (2026-12-23): ")  # from v1.1099 (row FAMEX1)
+    assert line[-4].startswith("- v1.1100 (2026-12-23): ")  # from v1.1100 (row FAM1)
+    assert line[-3].startswith("- v1.1101 (2026-12-23): ")  # from v1.1101 (row CAL3d)
+    assert line[-2].startswith("- v1.1102 (2026-12-23): ")  # from v1.1102 (row STKEY1a)
+    assert line[-1].startswith("- v1.1103 (2026-12-24): ")  # from v1.1103 (row HEALTH3)
     assert sum(x.startswith("- v1.1097 ") for x in line) == 1
     assert _no_dash(LINE) and len(LINE.encode("utf-8")) <= 600 and " bytes" not in LINE
     status = DESIGN.read_text(encoding="utf-8").split("\n")[2]
-    assert status.startswith("Status: v1.1102, 2026-12-23 (v1.1102, ")  # the newest version leads (each version moves this pin)
+    assert status.startswith("Status: v1.1103, 2026-12-24 (v1.1103, ")  # the newest version leads (each version moves this pin)
     assert "(row CAL3c); v1.1097, " not in status and CLAUSE not in status  # from v1.1102 (row STKEY1a), whose clause pushed v1.1097's off
-    assert status.endswith("(row CAL3c)" + END) and "(row JSONV1)" not in status and "; v1.1092, " not in status  # from v1.1102 (row STKEY1a)
+    assert status.endswith("(row FAMEX1)" + END) and "(row JSONV1)" not in status and "; v1.1092, " not in status  # from v1.1103 (row HEALTH3)
     assert "; v1.1093, " not in status and "(row JSONV1a)" not in status  # from v1.1098 (row CAL3c)
     assert "; v1.1094, " not in status and "(row JSONV1b)" not in status  # from v1.1099 (row FAMEX1)
     assert "; v1.1095, " not in status and "(row STKEY1)" not in status  # from v1.1100 (row FAM1)
     assert "; v1.1096, " not in status and "(row EXEC3b)" not in status  # from v1.1101 (row CAL3d)
     assert "; v1.1097, " not in status and "(row MSG1d)" not in status  # from v1.1102 (row STKEY1a)
+    assert "; v1.1098, " not in status and "(row CAL3c)" not in status  # from v1.1103 (row HEALTH3)
     assert status.count("; v1.") == 4 and _no_dash(status) and len(status.encode("utf-8")) <= 6000

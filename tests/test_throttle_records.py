@@ -72,8 +72,9 @@ def test_the_throttle_table_equals_the_code_list():
     assert isinstance(listed, tuple)
     rows = table("Throttle records:")
     assert [(key, types) for key, types, _, _ in rows] == list(listed)
-    assert [key for key, _ in listed] == KEYS
-    assert all(since == "v1.814" for _, _, since, _ in rows)
+    # from v1.1103 (row HEALTH3) the list and the table end with `health_moves`, after the nine of v1.814
+    assert [key for key, _ in listed] == KEYS + ["health_moves"]
+    assert all(since == "v1.814" for _, _, since, _ in rows[:-1]) and rows[-1][2] == "v1.1103"
     assert "THROTTLE_RECORD_KEYS" not in model_routing.__all__
 
 
@@ -475,11 +476,11 @@ def test_the_changelog_holds_v1_814_and_its_clause_left_the_status_line():
     # one further from the end from v1.841 (row T109), whose CHANGELOG line ends the file
     # one further from the end from v1.842 (row CI40), whose CHANGELOG line ends the file
     # one further from the end from v1.843 (row T110), whose CHANGELOG line ends the file
-    line = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")[-289]
+    line = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")[-290]
     assert line.startswith("- v1.814 (2026-12-05): spec, code and tests (7, 8.1, row BUDGET4, part BUDGET4b). ")
     assert "writes one throttle record" in line and line.isascii()
     status = DESIGN.read_text(encoding="utf-8").split("\n")[2]
-    assert status.startswith("Status: v1.1102, 2026-12-23 (v1.1102, ")
+    assert status.startswith("Status: v1.1103, 2026-12-24 (v1.1103, ")
     assert "; v1.814, " not in status and "a fifth record kind every log reader drops" not in status  # from v1.819
     assert status.count("; v1.") == 4 and "; v1.810, " not in status
-    assert status.endswith("(row CAL3c); earlier versions are in CHANGELOG.md)")
+    assert status.endswith("(row FAMEX1); earlier versions are in CHANGELOG.md)")
