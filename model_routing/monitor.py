@@ -80,6 +80,7 @@ ANOMALY_RECORD_KEYS = (
 THROTTLE_RECORD_KEYS = (
     ("ts", _S), ("call_id", _S), ("task", _S), ("flavor", _S), ("policy", _S), ("tags", _O),
     ("throttle_event", _S), ("attempts", _I), ("throttle_moves", ("array",)),
+    ("health_moves", ("array",)),  # DESIGN 8.1 v1.1103: only after a health rule skip
 )
 # DESIGN 8.1 v1.878 (row DEADLINE1b2): a record with a `deadline_event` key is a deadline record, written by `.call`
 # under a monitor for each call whose whole-call deadline cut a route entry; every reader of a log drops it where it

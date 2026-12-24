@@ -398,7 +398,9 @@ class Executor:
         Under a ``rate_limiter``, a call whose last entry tried is refused raises a
         :class:`RateLimited`, with ``.attempts``, ``.decision`` and ``.throttle_moves``, every entry
         the limiter refused in the call, in order (DESIGN 7 v1.792 and v1.793). Its ``.call_id`` is the call's ID
-        (DESIGN 7 v1.813). A cascade entry reserves its
+        (DESIGN 7 v1.813). From v1.1103 its ``.health_moves`` holds each entry a health rule skipped in the call,
+        ``()`` with none, and its throttle record a ``health_moves`` key after a skip (DESIGN 7 v1.1103). A cascade
+        entry reserves its
         cheap leg before the cheap call and its strong leg only on a hand-up, a refused leg moving the call on
         (DESIGN 7 v1.794). Each model call of a procedure's handle reserves its model at that call's own bound, a
         refused one raised into ``fn`` as ``RateLimited`` with no hold, call or record, and a procedure entry is
@@ -1384,6 +1386,7 @@ class Executor:
             limited.throttle_moves = tuple(dict(move) for move in throttle[2])  # DESIGN 7 v1.793: each refused entry
             limited.call_id = call_id  # DESIGN 7 v1.813: the call's ID, a workflow step's own, as its records carry it
             limited.deadline_cut = tuple(cut or ())  # DESIGN 7 v1.877: as on a move; its throttle record leaves it out
+            limited.health_moves = tuple(dict(move) for move in health or ())  # DESIGN 7 v1.1103: each skip so far
             if refused is not None:  # DESIGN 7 v1.814: its throttle record, right before it raises
                 refused(limited)
             if cut and noted is not None:  # DESIGN 7 v1.878: after the throttle record
@@ -1777,12 +1780,15 @@ class Executor:
                    limited: RateLimited) -> None:
         """Write the throttle record of a call about to raise its own ``RateLimited``, when a monitor is set
         (DESIGN 7 and 8.1 v1.814): the call's ID, task, flavor, any policy label and tags, then its attempts'
-        number and a copy of each refusal's move."""
+        number and a copy of each refusal's move, and from v1.1103 a copy of each health rule skip's move after any skip
+        (DESIGN 7 and 8.1 v1.1103)."""
         if self.monitor is not None:
             self.monitor.record({"ts": _stamp(self.now()), "call_id": call_id, "task": decision.task,
                                  "flavor": decision.flavor, **_policy_key(label), "tags": dict(tags),
                                  "throttle_event": "refused", "attempts": len(limited.attempts),
-                                 "throttle_moves": [dict(move) for move in limited.throttle_moves]})
+                                 "throttle_moves": [dict(move) for move in limited.throttle_moves],
+                                 **({"health_moves": [dict(move) for move in limited.health_moves]}
+                                    if limited.health_moves else {})})  # DESIGN 8.1 v1.1103: only after a skip
 
     def _deadline_record(self, call_id: str, decision, label: Optional[str], tags: Dict[str, str], seconds: float,
                          elapsed: float, cut: List[str]) -> None:
