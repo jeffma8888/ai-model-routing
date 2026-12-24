@@ -204,19 +204,20 @@ def test_select_exits_2_with_one_error_line_naming_the_task(demo, tmp_path, valu
     (iter(["small"]), ("small",)),
     (("nobody",), ("nobody",)),
     (("small", "small"), ("small", "small")),
-    ((" small", "Small"), (" small", "Small")),
+    (("Small", "small"), ("Small", "small")),  # " small" until v1.1100 (row FAM1)
     (Pair("small", "big"), ("small", "big")),
 ], ids=["empty", "list", "tuple", "set", "frozenset", "mapping", "generator", "iterator", "unknown", "duplicate",
-        "padded-and-case", "namedtuple"])  # a tuple subclass now stored as a plain tuple
+        "case", "namedtuple"])  # a tuple subclass now stored as a plain tuple
 def test_the_values_the_rule_allows_are_stored_as_a_tuple(value, stored):
     task = Task(name="judge", bar=0.7, exclude_families=value)
     assert task.exclude_families == stored and type(task.exclude_families) is tuple
 
 
-def test_a_padded_item_is_matched_as_given():
-    task = Task(name="judge", bar=0.7, min_samples=10, exclude_families=(" small",))
+def test_an_item_in_another_case_is_matched_as_given():
+    # named test_a_padded_item_is_matched_as_given, its item " small", until v1.1100 (row FAM1), which refuses it
+    task = Task(name="judge", bar=0.7, min_samples=10, exclude_families=("Small",))
     decision = Router(_registry(), {"judge": task}, _stats()).select("judge")
-    assert decision.primary == CHEAP  # no model's family is " small", so none is excluded
+    assert decision.primary == CHEAP  # no model's family is "Small", so none is excluded
 
 
 @pytest.mark.parametrize("value", [v for v, _ in BAD], ids=IDS)
@@ -334,7 +335,8 @@ def test_the_block_states_the_words_the_code_gives():
                  "<value>`", "followed by `, which holds <item>`",
                  "`task 'judge': exclude_families must be an iterable of non-empty strings, not a str or bytes, got "
                  "'small'`", "got (5,), which holds 5`", "right after `confidence` and before the token counts",
-                 "row TASK3", "row REG2", "row FAM1", "keeps its 93 names", "`_check_families(name, value)`",
+                 "row TASK3", "row REG2", "(4.1 checks no form, row FAM1)", "keeps its 93 names",
+                 "`_check_families(name, value)`",  # the row FAM1 pin from v1.1100, whose restated sentence names it too
                  "marked restated at v1.1099, row FAMEX1", "rule 1 of 13.4", "review iter-1081 should-fix 1",
                  "a plain `tuple` even for a tuple subclass"):
         assert body.count(word) == 1, word
@@ -356,13 +358,18 @@ CLAUSE = ("v1.1099, spec, code and tests: `Task` refuses an `exclude_families` t
           "`load_tasks` (row FAMEX1)")
 
 
-def test_the_changelog_ends_with_v1_1099_and_the_status_line_leads_with_it():
+def test_the_changelog_holds_v1_1099_and_its_clause_comes_second_in_the_status_line():
+    # named test_the_changelog_ends_with_v1_1099_and_the_status_line_leads_with_it until v1.1100 (row FAM1),
+    # whose line follows it and whose clause leads
     line = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")
-    assert line[-1] == LINE
-    assert line[-2].startswith("- v1.1098 (2026-12-23): ")
+    assert line[-2] == LINE
+    assert line[-3].startswith("- v1.1098 (2026-12-23): ")
+    assert line[-1].startswith("- v1.1100 (2026-12-23): ")  # from v1.1100 (row FAM1)
     assert sum(x.startswith("- v1.1099 ") for x in line) == 1
     assert _no_dash(LINE) and len(LINE.encode("utf-8")) <= 600 and " bytes" not in LINE
     status = DESIGN.read_text(encoding="utf-8").split("\n")[2]
-    assert status.startswith("Status: v1.1099, 2026-12-23 (" + CLAUSE + "; v1.1098, docs and tests: ")
-    assert status.endswith("(row STKEY1)" + END) and "(row JSONV1b)" not in status and "; v1.1094, " not in status
+    assert status.startswith("Status: v1.1100, 2026-12-23 (v1.1100, ")  # the newest version leads (each version moves this pin)
+    assert status.count("(row FAM1); " + CLAUSE + "; v1.1098, docs and tests: ") == 1  # from v1.1100 (row FAM1)
+    assert status.endswith("(row EXEC3b)" + END) and "(row JSONV1b)" not in status and "; v1.1094, " not in status  # from v1.1100 (row FAM1)
+    assert "; v1.1095, " not in status and "(row STKEY1)" not in status  # from v1.1100 (row FAM1)
     assert status.count("; v1.") == 4 and _no_dash(status) and len(status.encode("utf-8")) <= 6000

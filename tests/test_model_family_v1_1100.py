@@ -1,0 +1,405 @@
+"""DESIGN 4.1 v1.1100 (row FAM1, SCOUT iter 1080 probe; 4.1 v1.582, 4.2 v1.1099, 5.2 rules 2 and 4): a model's
+`family` is a non-empty string with no white space at either end, refused naming the model when `Model` is built and
+naming the file and the row when a registry file loads, so `"family": null` is no longer the family `'None'` every
+such row shares and `"small "` no longer passes the generator and exclusion rules beside `small`. A task's
+`exclude_families` item with white space at either end is refused in v1.1099's words. Case is not folded. Committed
+ahead of the code (v1.1100 red commit).
+"""
+
+import contextlib
+import dataclasses
+import inspect
+import io
+import json
+from pathlib import Path
+
+import pytest
+
+import model_routing
+from model_routing import Model, Registry, Router, Stats, Task
+from model_routing import registry as registry_module
+from model_routing import tasks as tasks_module
+from model_routing.cli import main
+from model_routing.demo import run_demo
+from model_routing.tasks import load_tasks
+
+ROOT = Path(__file__).resolve().parents[1]
+DESIGN = ROOT / "DESIGN.md"
+CHANGELOG = ROOT / "CHANGELOG.md"
+END = "; earlier versions are in CHANGELOG.md)"
+NO_DASH = ("\u2013", "\u2014")
+WORDS = "family must be a non-empty string with no white space at either end, got "
+TASK_WORDS = "exclude_families must be an iterable of non-empty strings, not a str or bytes, got "
+PADDED = ", with white space at either end"
+MARK = "(restated at v1.1100, row FAM1)"
+GEN, JUDGE, OTHER = "vendora/gen", "vendorb/judge", "vendora/other"
+DEMO_TASK = "demo_faithfulness_judge"
+
+
+class Name(str):
+    pass
+
+
+BAD = [5, 5.0, None, True, False, "", " ", "\t", "small ", " small", " small ", "\tsmall", "small\n", "\u00a0small",
+       b"small", ["small"], ("small",)]
+BAD_IDS = ["int", "float", "None", "true", "false", "empty", "space", "tab", "trailing", "leading", "both",
+           "leading-tab", "trailing-newline", "leading-nbsp", "bytes", "list", "tuple"]
+BAD_JSON = [5, 5.5, None, True, "", "  ", " small ", "small ", "\tsmall", ["small"], {"small": 1}]
+BAD_JSON_IDS = ["number", "float", "null", "true", "empty", "spaces", "both", "trailing", "leading-tab", "array",
+                "object"]
+GOOD = ["small", "Small", "big model", "z-ai", "a.b_c", "\u00e9t\u00e9", "x"]
+
+
+def _no_dash(text):
+    return text.isascii() and not any(d in text for d in NO_DASH)
+
+
+def model(family, model_id="v/a", **extra):
+    fields = dict(id=model_id, family=family, price_in=1.0, price_out=2.0, context_window=8000)
+    fields.update(extra)
+    return Model(**fields)
+
+
+def row(model_id, family=..., **extra):
+    out = {"id": model_id, "price_in": 1.0, "price_out": 2.0, "context_window": 8000}
+    if family is not ...:
+        out["family"] = family
+    out.update(extra)
+    return out
+
+
+def write(tmp_path, rows, name="models.json"):
+    path = tmp_path / name
+    path.write_text(json.dumps({"models": rows}), encoding="utf-8")
+    return path
+
+
+def run(args):
+    out, err = io.StringIO(), io.StringIO()
+    with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
+        code = main(args)
+    return code, out.getvalue(), err.getvalue()
+
+
+@pytest.fixture(scope="module")
+def demo(tmp_path_factory):
+    out = tmp_path_factory.mktemp("demo")
+    run_demo(out)
+    return out
+
+
+def select(demo, registry, tasks=None):
+    return run(["select", DEMO_TASK, "--flavor", "cost_effective", "--registry", str(registry),
+                "--tasks", str(tasks or demo / "tasks.json"), "--stats", str(demo / "stats.json"), "--json"])
+
+
+def _stats():
+    stats = Stats()
+    stats.add("judge", JUDGE, 95, 100)
+    stats.add("judge", OTHER, 90, 100)
+    return stats
+
+
+def _task(**extra):
+    return Task(name="judge", bar=0.7, min_samples=10, independent_of_generator=True, **extra)
+
+
+# --- refused when a model is built ------------------------------------------------------------------------------
+
+@pytest.mark.parametrize("value", BAD, ids=BAD_IDS)
+def test_model_refuses_the_family_naming_the_model_and_the_value(value):
+    with pytest.raises(ValueError) as caught:
+        model(value)
+    assert str(caught.value) == "model 'v/a': " + WORDS + repr(value)
+
+
+@pytest.mark.parametrize("value", ["small ", "", None, 5], ids=["padded", "empty", "None", "int"])
+def test_a_registry_built_by_hand_can_no_longer_take_such_a_model(value):
+    with pytest.raises(ValueError, match="^model 'v/b': family must be "):
+        Registry([model("small"), model(value, "v/b")])
+
+
+def test_a_variant_built_by_replace_is_checked_too():
+    base = model("small")
+    with pytest.raises(ValueError) as caught:
+        dataclasses.replace(base, family=" small")
+    assert str(caught.value) == "model 'v/a': " + WORDS + "' small'"
+
+
+# --- refused when a registry file loads ------------------------------------------------------------------------
+
+@pytest.mark.parametrize("value", BAD_JSON, ids=BAD_JSON_IDS)
+def test_load_refuses_the_row_naming_the_file_the_row_and_the_model(tmp_path, value):
+    path = write(tmp_path, [row("v/a", "small"), row("v/b", value)])
+    with pytest.raises(ValueError) as caught:
+        Registry.load(path)
+    bad = row("v/b", value)
+    assert str(caught.value) == f"{path}: invalid model row {bad!r}: model 'v/b': " + WORDS + repr(value)
+
+
+def test_a_null_family_is_no_longer_the_string_none(tmp_path):
+    # the probe: two rows of family null loaded as one family 'None'
+    path = write(tmp_path, [row(GEN, None), row(JUDGE, None), row(OTHER, "other")])
+    with pytest.raises(ValueError, match=r"invalid model row .*'id': 'vendora/gen'.*: model 'vendora/gen': family "
+                                         r"must be a non-empty string with no white space at either end, got None$"):
+        Registry.load(path)
+
+
+@pytest.mark.parametrize("value", [None, 5, " small"], ids=["null", "number", "padded"])
+def test_select_exits_2_with_one_error_line_naming_the_file_and_the_model(demo, tmp_path, value):
+    raw = json.loads((demo / "models.json").read_text(encoding="utf-8"))
+    first = raw["models"][0]
+    assert isinstance(first["family"], str) and first["family"] == first["family"].strip()
+    first["family"] = value
+    path = tmp_path / "models.json"
+    path.write_text(json.dumps(raw), encoding="utf-8")
+    code, out, err = select(demo, path)
+    assert code == 2 and out == ""
+    assert err.startswith("error: ") and err.endswith("\n") and err.count("\n") == 1
+    assert str(path) in err
+    assert err.rstrip("\n").endswith(f": model {first['id']!r}: " + WORDS + repr(value))
+
+
+def test_the_demo_files_still_select(demo):
+    code, out, err = select(demo, demo / "models.json")
+    assert code == 0 and err == "" and json.loads(out)["primary"]
+
+
+# --- taken ------------------------------------------------------------------------------------------------------
+
+@pytest.mark.parametrize("value", GOOD)
+def test_the_values_the_rule_allows_are_kept_as_given(value):
+    assert model(value).family is value
+
+
+def test_a_str_subclass_is_taken_as_given():
+    value = Name("small")
+    assert model(value).family is value
+
+
+def test_case_is_not_folded():
+    small, big = model("small", "v/a"), model("Small", "v/b")
+    assert small.family != big.family
+    registry = Registry([model("small", GEN), model("Small", JUDGE), model("other", OTHER)])
+    decision = Router(registry, {"judge": _task()}, _stats()).select("judge", generator_model=GEN)
+    reasons = {c.model_id: c.reason for c in decision.candidates}
+    assert reasons[JUDGE] == "passes" and decision.primary == JUDGE
+
+
+@pytest.mark.parametrize("stated", [..., None], ids=["absent", "null"])
+def test_a_fine_tune_row_still_takes_its_base_rows_family(tmp_path, stated):
+    path = write(tmp_path, [row("acme/ft", stated, base_model="v/base"), row("v/base", "small")])
+    registry = Registry.load(path)
+    assert registry.get("acme/ft").family == "small" and registry.get("v/base").family == "small"
+
+
+def test_a_fine_tune_row_whose_base_row_is_padded_is_refused_naming_the_fine_tune(tmp_path):
+    path = write(tmp_path, [row("acme/ft", base_model="v/base"), row("v/base", "small ")])
+    with pytest.raises(ValueError, match=r": model 'acme/ft': family must be .* got 'small '$"):
+        Registry.load(path)
+
+
+def test_an_absent_family_is_still_a_key_error_named_by_the_row(tmp_path):
+    path = write(tmp_path, [row("v/a")])
+    with pytest.raises(ValueError) as caught:
+        Registry.load(path)
+    assert str(caught.value) == f"{path}: invalid model row {row('v/a')!r}: 'family'"
+
+
+def test_the_committed_registry_files_still_load():
+    for path in [ROOT / "model_routing" / "data" / "models.json", ROOT / "tests" / "pinned_models.json",
+                 *sorted(ROOT.glob("evidence/*/registry.json"))]:
+        for m in Registry.load(path).models:
+            assert isinstance(m.family, str) and m.family and m.family == m.family.strip(), (path, m.id)
+
+
+# --- order ------------------------------------------------------------------------------------------------------
+
+def test_the_check_comes_after_context_window_and_before_pricing_basis():
+    with pytest.raises(ValueError, match="^price_in must be "):
+        model(" small", price_in=float("nan"))
+    with pytest.raises(ValueError, match="^price_out must be "):
+        model(None, price_out=-1)
+    with pytest.raises(ValueError, match="^context_window must be "):
+        model(5, context_window=0)
+    with pytest.raises(ValueError, match="^model 'v/a': family must be "):
+        model(" small", pricing_basis="nope")
+    with pytest.raises(ValueError, match="^model 'v/a': family must be "):
+        model("", base_model="")
+
+
+# --- the probe's routes -----------------------------------------------------------------------------------------
+
+@pytest.mark.parametrize("judge", ["small ", " small "], ids=["trailing", "both"])
+def test_the_probe_padded_judge_no_longer_builds_or_loads(tmp_path, judge):
+    with pytest.raises(ValueError, match="^model 'vendorb/judge': family must be "):
+        Registry([model("small", GEN), model(judge, JUDGE), model("other", OTHER)])
+    path = write(tmp_path, [row(GEN, "small"), row(JUDGE, judge), row(OTHER, "other")])
+    with pytest.raises(ValueError, match=": model 'vendorb/judge': family must be "):
+        Registry.load(path)
+
+
+@pytest.mark.parametrize("exclude", [(), ("small",)], ids=["generator", "excluded"])
+def test_the_control_still_rules_out_the_judge_of_the_generators_family(exclude):
+    registry = Registry([model("small", GEN), model("small", JUDGE), model("other", OTHER)])
+    decision = Router(registry, {"judge": _task(exclude_families=exclude)}, _stats()).select("judge",
+                                                                                              generator_model=GEN)
+    reasons = {c.model_id: c.reason for c in decision.candidates}
+    assert decision.primary == OTHER
+    assert reasons[JUDGE] == ("excluded_family" if exclude else "generator_family")
+
+
+# --- a task's excluded families ---------------------------------------------------------------------------------
+
+PADDED_ITEMS = [((" small",), "(' small',), which holds ' small'"),
+                (["small "], "['small '], which holds 'small '"),
+                (("big", "\tsmall"), "('big', '\\tsmall'), which holds '\\tsmall'"),
+                ((" ",), "(' ',), which holds ' '")]
+
+
+@pytest.mark.parametrize("value, tail", PADDED_ITEMS, ids=["leading", "trailing", "second", "space"])
+def test_task_refuses_a_padded_item_in_v1_1099s_words(value, tail):
+    with pytest.raises(ValueError) as caught:
+        Task(name="judge", bar=0.7, exclude_families=value)
+    assert str(caught.value) == "task 'judge': " + TASK_WORDS + tail + PADDED
+
+
+def test_the_first_bad_item_in_order_is_named():
+    with pytest.raises(ValueError) as caught:
+        Task(name="judge", bar=0.7, exclude_families=("small ", ""))
+    assert str(caught.value).endswith("which holds 'small '" + PADDED)
+    with pytest.raises(ValueError) as caught:
+        Task(name="judge", bar=0.7, exclude_families=("", "small "))
+    assert str(caught.value) == "task 'judge': " + TASK_WORDS + "('', 'small '), which holds ''"
+
+
+def test_load_tasks_passes_the_padded_item_refusal_on(tmp_path):
+    path = tmp_path / "tasks.json"
+    path.write_text(json.dumps({"tasks": [{"name": "judge", "bar": 0.7, "exclude_families": ["small "]}]}),
+                    encoding="utf-8")
+    with pytest.raises(ValueError) as caught:
+        load_tasks(path)
+    assert str(caught.value).endswith("task 'judge': " + TASK_WORDS + "('small ',), which holds 'small '" + PADDED)
+
+
+def test_select_refuses_a_padded_item_with_one_error_line(demo, tmp_path):
+    raw = json.loads((demo / "tasks.json").read_text(encoding="utf-8"))
+    assert [t["name"] for t in raw["tasks"]] == [DEMO_TASK]
+    raw["tasks"][0]["exclude_families"] = [" demo"]
+    path = tmp_path / "tasks.json"
+    path.write_text(json.dumps(raw), encoding="utf-8")
+    code, out, err = select(demo, demo / "models.json", path)
+    assert code == 2 and out == "" and err.count("\n") == 1
+    assert err.rstrip("\n").endswith(f"task {DEMO_TASK!r}: " + TASK_WORDS + "(' demo',), which holds ' demo'" + PADDED)
+
+
+def test_an_item_in_another_case_is_taken_and_matched_as_given():
+    task = _task(exclude_families=("Small",))
+    assert task.exclude_families == ("Small",)
+    registry = Registry([model("small", GEN), model("small", JUDGE), model("other", OTHER)])
+    decision = Router(registry, {"judge": task}, _stats()).select("judge")
+    assert {c.model_id: c.reason for c in decision.candidates}[JUDGE] == "passes"
+
+
+# --- code -------------------------------------------------------------------------------------------------------
+
+def test_the_code_checks_family_after_context_window():
+    body = inspect.getsource(Model.__post_init__)
+    check = "family = self.family  # DESIGN 4.1 v1.1100"
+    assert body.count(check) == 1
+    assert body.index("context_window must be an int >= 1") < body.index(check) < body.index("pricing_basis must be")
+    assert body.count("isinstance(family, str) and family and family == family.strip()") == 1
+    load = inspect.getsource(registry_module._load_family)
+    assert "str(" not in load and 'null the string "None"' not in load
+    assert "DESIGN 4.1 v1.1100" in load
+    families = inspect.getsource(tasks_module._check_families)
+    assert "item != item.strip()" in families and "DESIGN 4.1 v1.1100" in families
+
+
+def test_the_docstring_names_the_rule():
+    doc = " ".join(Model.__doc__.split())
+    assert "``family`` is a non-empty string with no white space at either end, case kept (4.1 v1.1100)." in doc
+
+
+def test_the_package_keeps_its_names():
+    assert len(model_routing.__all__) == 93
+
+
+# --- spec -------------------------------------------------------------------------------------------------------
+
+def _section(start, end):
+    text = DESIGN.read_text(encoding="utf-8")
+    return text[text.index(start):text.index(end)]
+
+
+def _block():
+    lines = _section("### 4.1 ", "### 4.2 ").split("\n")
+    [at] = [i for i, x in enumerate(lines) if x.startswith("- v1.1100 a model's family is a non-empty string with no "
+                                                          "white space at either end (row FAM1, SCOUT iter 1080 ")]
+    return lines, at
+
+
+def test_the_block_ends_4_1_after_v1_985s_tests_item():
+    lines, at = _block()
+    assert lines[at - 1].startswith("  - Tests (tests/test_registry_keys_v1_985.py): ")
+    subs = [x[4:].split(":", 1)[0] for x in lines[at + 1:] if x.startswith("  - ")]
+    assert subs == ["Rule", "Where", "Messages", "Excluded families", "No major version", "Unchanged",
+                    "Restated in place", "Code", "Tests (tests/test_model_family_v1_1100.py)"]
+    assert lines[at + 1 + len(subs):] == ["", ""]
+    for x in lines[at:at + 1 + len(subs)]:
+        assert _no_dash(x) and len(x.encode("utf-8")) <= 6000 and "``" not in x
+
+
+def test_the_block_states_the_words_the_code_gives(tmp_path):
+    lines, at = _block()
+    body = "\n".join(lines[at:at + 10])
+    for word in ("loaded as `'5'`, `'None'` and `'True'`", "gave `vendorb/judge` the reason `generator_family`",
+                 "`model <id!r>: family must be a non-empty string with no white space at either end, got <value!r>`",
+                 "`model 'v/a': family must be a non-empty string with no white space at either end, got ' small'`",
+                 "followed by `, which holds <item>, with white space at either end`",
+                 "`task 'judge': exclude_families must be an iterable of non-empty strings, not a str or bytes, got "
+                 "(' small',), which holds ' small', with white space at either end`",
+                 "right after the three checks of v1.976 and before `pricing_basis`", "Case is not folded",
+                 "A `str` subclass is taken", "`<path>: invalid model row <row!r>: 'family'`", "keeps its 93 names",
+                 "the 50 `family` values of the 11 committed files", "marked restated at v1.1100, row FAM1"):
+        assert body.count(word) == 1, word
+    with pytest.raises(ValueError) as caught:
+        model(" small")
+    assert str(caught.value) == "model 'v/a': family must be a non-empty string with no white space at either end, got ' small'"
+    with pytest.raises(ValueError) as caught:
+        Task(name="judge", bar=0.7, exclude_families=(" small",))
+    assert str(caught.value) == ("task 'judge': exclude_families must be an iterable of non-empty strings, not a str "
+                                 "or bytes, got (' small',), which holds ' small', with white space at either end")
+    assert MARK not in body
+
+
+def test_4_2_v1_1099s_taken_item_gains_the_restated_sentence():
+    lines = _section("### 4.2 ", "### 4.3 ").split("\n")
+    [taken] = [x for x in lines if x.startswith("  - Taken: a family no registry model holds, since a task holds ")]
+    assert taken.endswith("a plain `tuple` even for a tuple subclass, which v1.1098 kept as given (review iter-1081 "
+                          "nit 2). From v1.1100 an item with white space at either end is refused, since 4.1 v1.1100 "
+                          "refuses such a family " + MARK + ".")
+    assert DESIGN.read_text(encoding="utf-8").count(MARK) == 1
+
+
+LINE = ("- v1.1100 (2026-12-23): spec, code and tests (4.1, row FAM1, SCOUT iter 1080 probe). `Model` refuses a "
+        "`family` that is no `str`, is empty or has white space at either end, with a `ValueError` naming the model and "
+        "the value, and `Registry.load` passes a row's `family` as stated, so `null` is no longer the family `'None'` "
+        "and `\"small \"` no longer passes rules 2 and 4 of 5.2 beside `small`; `Task` refuses such an "
+        "`exclude_families` item. Case is not folded.")
+CLAUSE = ("v1.1100, spec, code and tests: `Model` refuses a `family` that is no `str`, is empty or has white space at "
+          "either end, naming the model and the value, and `Registry.load` such a row naming its file, so `null` is no "
+          "longer the family `'None'` and `\"small \"` no longer passes the generator and exclusion rules beside "
+          "`small`; `Task` refuses such an `exclude_families` item (row FAM1)")
+
+
+def test_the_changelog_ends_with_v1_1100_and_the_status_line_leads_with_it():
+    line = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")
+    assert line[-1] == LINE
+    assert line[-2].startswith("- v1.1099 (2026-12-23): ")
+    assert sum(x.startswith("- v1.1100 ") for x in line) == 1
+    assert _no_dash(LINE) and len(LINE.encode("utf-8")) <= 600 and " bytes" not in LINE
+    status = DESIGN.read_text(encoding="utf-8").split("\n")[2]
+    assert status.startswith("Status: v1.1100, 2026-12-23 (" + CLAUSE + "; v1.1099, spec, code and tests: ")
+    assert status.endswith("(row EXEC3b)" + END) and "(row STKEY1)" not in status and "; v1.1095, " not in status
+    assert status.count("; v1.") == 4 and _no_dash(status) and len(status.encode("utf-8")) <= 6000

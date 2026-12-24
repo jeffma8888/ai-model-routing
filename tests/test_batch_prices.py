@@ -333,7 +333,10 @@ def test_design_4_1_states_v1_765():
     # and from v1.779 (row BATCH1h) 4.1 v1.779's follows that, then from v1.789 (row BUDGET2b) 4.1 v1.789's,
     # and from v1.805 (row FIT2) 4.1 v1.805's, and from v1.806 (row CACHE6a) 4.1 v1.806's,
     # and from v1.976 (row PRICE3) 4.1 v1.976's ends it, until v1.985 (row REG3), whose item and its ten
-    # sub-bullets follow it, so the lines before them are read
+    # sub-bullets follow it, so the lines before them are read, and v1.1100 (row FAM1), whose item and its nine
+    # sub-bullets follow those
+    assert last[-10].startswith("- v1.1100 a model's family is a non-empty string ")  # from v1.1100 (row FAM1)
+    last = last[:-10]
     assert last[-11].startswith("- v1.985 a row key close to a read key is refused (row REG3, ")  # from v1.985
     last = last[:-11]
     assert last[-8].endswith("Tests: tests/test_batch_prices.py.") and last[-7].startswith("- v1.773 the packaged ")
@@ -353,10 +356,10 @@ def test_the_changelog_holds_v1_765_before_v1_766_and_the_status_line_no_clause_
     # from v1.769 (row BATCH1e) each changelog line below is one further from the end
     # from v1.770 (row BATCH1c) each changelog line below is one further from the end
     # from v1.771 (row BATCH1g) each changelog line below is one further from the end
-    assert changelog[-335].startswith("- v1.765 (2026-12-01): spec, code, docs and tests (4.1, row BATCH1a, the first "
+    assert changelog[-336].startswith("- v1.765 (2026-12-01): spec, code, docs and tests (4.1, row BATCH1a, the first "
                                     "part of BATCH1). ")
-    assert changelog[-335].endswith("README's package line says `about 11,000 lines`.")
-    assert len(changelog[-335].encode("utf-8")) <= 600
+    assert changelog[-336].endswith("README's package line says `about 11,000 lines`.")
+    assert len(changelog[-336].encode("utf-8")) <= 600
     assert sum(line.startswith("- v1.765 ") for line in changelog) == 1
     status = DESIGN.read_text(encoding="utf-8").splitlines()[2]
     # from v1.766 (row DOC63) its clause was second, right after v1.766's, from v1.767 (row BATCH1b) third, from
@@ -371,7 +374,7 @@ def test_the_changelog_holds_v1_765_before_v1_766_and_the_status_line_no_clause_
     # (row BATCH1d) v1.764's ended it, v1.763's (row DEL4) having left it too; from v1.769 (row BATCH1e) v1.765's
     # ended it, v1.764's (row T65) having left it too; from v1.770 (row BATCH1c) v1.766's ended it, v1.765's having
     # left it too
-    assert status.endswith("(row STKEY1); earlier versions are in CHANGELOG.md)") and "; v1.763, " not in status
+    assert status.endswith("(row EXEC3b); earlier versions are in CHANGELOG.md)") and "; v1.763, " not in status
 
 
 def test_the_changelog_holds_v1_766_before_v1_767_and_the_status_line_its_clause_last():
@@ -381,21 +384,21 @@ def test_the_changelog_holds_v1_766_before_v1_767_and_the_status_line_its_clause
     # from v1.769 (row BATCH1e) each changelog line below is one further from the end
     # from v1.770 (row BATCH1c) each changelog line below is one further from the end
     # from v1.771 (row BATCH1g) each changelog line below is one further from the end
-    assert changelog[-334].startswith("- v1.766 (2026-12-01): spec, code and tests (4.1, row DOC63). A fine-tune row "
+    assert changelog[-335].startswith("- v1.766 (2026-12-01): spec, code and tests (4.1, row DOC63). A fine-tune row "
                                     "takes no batch rate from its base row, ")
     for words in ("batch rates on a `self_hosted` model leave `Not in this version`",
                   f"the cache-price refusal's reason becomes `{CACHE_REASON}`, in DESIGN and the message"):
-        assert changelog[-334].count(words) == 1, words
-    assert changelog[-334].endswith("Every decision, README byte and evidence file keeps its bytes.")
-    assert changelog[-334].isascii() and len(changelog[-334].encode("utf-8")) <= 600
+        assert changelog[-335].count(words) == 1, words
+    assert changelog[-335].endswith("Every decision, README byte and evidence file keeps its bytes.")
+    assert changelog[-335].isascii() and len(changelog[-335].encode("utf-8")) <= 600
     assert sum(line.startswith("- v1.766 ") for line in changelog) == 1
     status = DESIGN.read_text(encoding="utf-8").splitlines()[2]
     # from v1.767 (row BATCH1b) its clause was second, right after v1.767's, from v1.768 (row BATCH1d) third, from
     # v1.769 (row BATCH1e) fourth and from v1.770 (row BATCH1c) fifth, the last; from v1.771 (row BATCH1g) it has left
     # the line for CHANGELOG.md alone, so v1.767's ended it
-    assert status.startswith("Status: v1.1099, 2026-12-23 (v1.1099, ")
+    assert status.startswith("Status: v1.1100, 2026-12-23 (v1.1100, ")
     assert "; v1.766, " not in status and "(row DOC63)" not in status
-    assert status.endswith("(row STKEY1); earlier versions are in CHANGELOG.md)")
+    assert status.endswith("(row EXEC3b); earlier versions are in CHANGELOG.md)")
 
 
 def test_design_4_1_states_v1_766_on_a_fine_tune_row():

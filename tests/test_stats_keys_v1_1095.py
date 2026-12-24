@@ -339,29 +339,32 @@ def test_the_block_states_the_words_the_code_gives():
     assert "tests/test_stats_keys_v1_1095.py" in lines[at + 5]
 
 
-def test_the_changelog_holds_v1_1095_and_its_clause_ends_the_status_line():
+def test_the_changelog_holds_v1_1095_and_its_clause_has_left_the_status_line():
     # named test_the_changelog_ends_with_v1_1095_and_the_status_line_leads_with_it until v1.1096 (row EXEC3b),
-    # whose line follows it and whose clause leads, and
+    # whose line follows it and whose clause leads,
     # test_the_changelog_holds_v1_1095_and_its_clause_comes_second_in_the_status_line until v1.1099 (row FAMEX1),
-    # whose clause made v1.1095's the line's last
+    # whose clause made v1.1095's the line's last, and
+    # test_the_changelog_holds_v1_1095_and_its_clause_ends_the_status_line until v1.1100 (row FAM1),
+    # whose clause pushed v1.1095's off
     line = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")
-    assert line[-5].startswith("- v1.1095 (2026-12-23): spec, code and tests (4.3, row STKEY1, SCOUT iter 1070 "
+    assert line[-6].startswith("- v1.1095 (2026-12-23): spec, code and tests (4.3, row STKEY1, SCOUT iter 1070 "
                                "probe). ")
-    assert line[-5].endswith("; a `str` subclass is refused too. A padded key is still taken.")
-    assert line[-6].startswith("- v1.1094 (2026-12-23): ")
-    assert line[-4].startswith("- v1.1096 (2026-12-23): ")  # from v1.1096 (row EXEC3b)
-    assert line[-3].startswith("- v1.1097 (2026-12-23): ")  # from v1.1097 (row MSG1d)
-    assert line[-2].startswith("- v1.1098 (2026-12-23): ")  # from v1.1098 (row CAL3c)
-    assert line[-1].startswith("- v1.1099 (2026-12-23): ")  # from v1.1099 (row FAMEX1)
-    assert _no_dash(line[-5]) and len(line[-5].encode("utf-8")) <= 600 and " bytes" not in line[-5]
+    assert line[-6].endswith("; a `str` subclass is refused too. A padded key is still taken.")
+    assert line[-7].startswith("- v1.1094 (2026-12-23): ")
+    assert line[-5].startswith("- v1.1096 (2026-12-23): ")  # from v1.1096 (row EXEC3b)
+    assert line[-4].startswith("- v1.1097 (2026-12-23): ")  # from v1.1097 (row MSG1d)
+    assert line[-3].startswith("- v1.1098 (2026-12-23): ")  # from v1.1098 (row CAL3c)
+    assert line[-2].startswith("- v1.1099 (2026-12-23): ")  # from v1.1099 (row FAMEX1)
+    assert line[-1].startswith("- v1.1100 (2026-12-23): ")  # from v1.1100 (row FAM1)
+    assert _no_dash(line[-6]) and len(line[-6].encode("utf-8")) <= 600 and " bytes" not in line[-6]
     status = DESIGN.read_text(encoding="utf-8").split("\n")[2]
-    assert status.startswith("Status: v1.1099, 2026-12-23 (v1.1099, ")  # the newest version leads (each version moves this pin)
-    assert status.count("(row EXEC3b); v1.1095, spec, code and tests: `Stats.add` refuses a `task` or `model_id` "
-                        "that is no non-empty `str`, ") == 1  # from v1.1096 (row EXEC3b)
-    assert status.endswith("an empty key is refused (row STKEY1)" + END)  # from v1.1099 (row FAMEX1), the line's last
-    assert status.endswith("(row STKEY1)" + END) and "(row EXEC3a)" not in status and "; v1.1090, " not in status  # from v1.1099 (row FAMEX1)
+    assert status.startswith("Status: v1.1100, 2026-12-23 (v1.1100, ")  # the newest version leads (each version moves this pin)
+    assert "(row EXEC3b); v1.1095, " not in status  # from v1.1100 (row FAM1), whose clause pushed v1.1095's off
+    assert "an empty key is refused (row STKEY1)" not in status  # from v1.1100 (row FAM1)
+    assert status.endswith("(row EXEC3b)" + END) and "(row EXEC3a)" not in status and "; v1.1090, " not in status  # from v1.1100 (row FAM1)
     assert "; v1.1091, " not in status and "(row EXCL1)" not in status  # from v1.1096 (row EXEC3b)
     assert "; v1.1092, " not in status and "(row JSONV1)" not in status  # from v1.1097 (row MSG1d)
     assert "; v1.1093, " not in status and "(row JSONV1a)" not in status  # from v1.1098 (row CAL3c)
     assert "; v1.1094, " not in status and "(row JSONV1b)" not in status  # from v1.1099 (row FAMEX1)
+    assert "; v1.1095, " not in status and "(row STKEY1)" not in status  # from v1.1100 (row FAM1)
     assert status.count("; v1.") == 4 and _no_dash(status) and len(status.encode("utf-8")) <= 6000
