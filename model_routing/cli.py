@@ -1288,9 +1288,10 @@ def _cmd_calibrate(args) -> int:
     trim = None   # DESIGN 10 v1.1027 (row CAL10a): a stopped append's cut line, cut inside the append
     if args.outcomes is not None:  # DESIGN 10 v1.602: every check before any write
         outcomes_path = Path(args.outcomes)
-        # v1.994: a hard link names the file too, which Path.resolve() does not find; v1.995: so may another
-        # case of a stats file's name not yet written, which os.path.samefile cannot stat; v1.1061: asked as 3.14
-        # asks it, so a path Path.exists cannot ask goes as there, on every Python version (row SAME3)
+        # v1.994: a hard link names the file too, which Path.resolve() does not find, and so does a name the
+        # volume folds to an existing file's, in another case or Unicode normal form (v1.1101, row CAL3d); v1.995:
+        # so may another case of a stats file's name not yet written, which os.path.samefile cannot stat; v1.1061:
+        # asked as 3.14 asks it, so a path Path.exists cannot ask goes as there, on every Python version (row SAME3)
         if _resolved(outcomes_path) in (_resolved(args.results), _resolved(stats_path)) or _same_file(
                 outcomes_path, Path(args.results), stats_path) or _folded_stats(outcomes_path, stats_path):
             raise _BadInput(f"--outcomes {args.outcomes} names the results or the stats file")
@@ -1544,10 +1545,11 @@ def _append_refusal(path: Path) -> Optional[str]:
 
 def _same_file(path: Path, *others: Path) -> bool:
     """True when ``path`` and one of ``others`` are one file by ``os.path.samefile``, the same device and inode
-    with symbolic links followed, so a second hard link to a file is found, which comparing ``Path.resolve()``
-    values does not find (DESIGN 10 v1.994, row CAL3); an ``OSError`` from it, a missing path say, is read as
-    not one file, leaving that pair to the resolved comparison and, for a FILE and a stats file neither of which
-    exists, to ``_folded_name`` (v1.995), as from v1.1055 (row SAME2) for a ``pairs`` RESULTS and FILE."""
+    with symbolic links followed, so a second hard link to a file is found, and so is a name a volume folding
+    case or Unicode normal form reads as an existing file's (from v1.1101, row CAL3d), neither of which comparing
+    ``Path.resolve()`` values finds (DESIGN 10 v1.994, row CAL3); an ``OSError`` from it, a missing path say, is
+    read as not one file, leaving that pair to the resolved comparison and, for a FILE and a stats file neither
+    of which exists, to ``_folded_name`` (v1.995), as from v1.1055 (row SAME2) for a ``pairs`` RESULTS and FILE."""
     for other in others:
         try:
             if os.path.samefile(path, other):

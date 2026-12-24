@@ -6,9 +6,15 @@ From v1.994 `calibrate --outcomes FILE` refuses FILE when it and the results, st
 `results.jsonl` is that file while its resolved path differs, so v1.993 appended its outcome lines there. v1.994's own
 tests linked files by hard links alone, all on one device, so a comparison of `st_ino` alone would have passed them; the
 call is pinned here by its text. A docs-and-tests version: the code is v1.994's, so there is no red commit.
+
+From v1.1101 (row CAL3d, review iter-1049 should-fix 1 and nit 1) the folded-name test gains a case in another
+Unicode normal form, as v1.994's check names one: a results file whose name holds U+00E9 in NFC, named as FILE in
+NFD (`e` and U+0301), skipped unless that form then exists; and the spec test pins the restated tests sentence,
+which names `_same_file`'s signature and loop pins too.
 """
 
 import ast
+import unicodedata
 from pathlib import Path
 
 import pytest
@@ -24,6 +30,7 @@ V1_994_TESTS = ROOT / "tests" / "test_calibrate_same_file_v1_994.py"
 NO_DASH = ("\u2013", "\u2014")
 END = "; earlier versions are in CHANGELOG.md)"
 WORKFLOWS = b'{"workflows": []}'
+NFC = unicodedata.normalize("NFC", "r\u00e9sultats.jsonl")  # from v1.1101 (row CAL3d): U+00E9, one code point
 
 
 def folded(lower):
@@ -34,15 +41,25 @@ def folded(lower):
     return upper
 
 
+def other_form(name):
+    """``name``'s NFD form, ``e`` and U+0301 for its U+00E9, the test skipped where the volume tells the two names
+    apart (v1.1101, row CAL3d)."""
+    nfd = name.with_name(unicodedata.normalize("NFD", name.name))
+    assert nfd.name != name.name and unicodedata.normalize("NFC", nfd.name) == name.name
+    if not nfd.exists():
+        pytest.skip("this volume tells names apart by Unicode normal form")
+    return nfd
+
+
 # --- a name the volume folds to an existing input is refused -------------------------------------------------------
 
-@pytest.mark.parametrize("kind", ["results", "stats", "workflows"])
+@pytest.mark.parametrize("kind", ["results", "stats", "workflows", "normal-form"])  # normal-form from v1.1101
 def test_a_file_the_volume_folds_to_an_existing_input_is_refused_and_no_file_changes(tmp_path, kind):
-    results = tmp_path / "results.jsonl"
+    results = tmp_path / (NFC if kind == "normal-form" else "results.jsonl")
     results.write_bytes(jsonl(RESULTS))
     args = ["calibrate", "--results", str(results), "--stats", str(tmp_path / "stats.json")]
     line = "names the results or the stats file"
-    if kind == "results":
+    if kind in ("results", "normal-form"):
         lower = results
     elif kind == "stats":
         first = tmp_path / "first.jsonl"
@@ -54,7 +71,7 @@ def test_a_file_the_volume_folds_to_an_existing_input_is_refused_and_no_file_cha
         lower.write_bytes(WORKFLOWS)
         args += ["--workflows", str(lower)]
         line = "names the workflows file"
-    upper = folded(lower)
+    upper = other_form(lower) if kind == "normal-form" else folded(lower)
     assert _resolved(upper) != _resolved(lower) and _same_file(upper, lower)  # v1.993's comparison saw two paths
     before = snapshot(tmp_path)
     code, out, err = run(args + ["--outcomes", str(upper)])
@@ -83,11 +100,17 @@ FOLD = (" One file by `os.path.samefile` is more than a hard link, so from v1.99
 COMPARISONS = ("the two comparisons' `ast.unparse` text, each resolved comparison followed by its `_same_file` "
                "call; ")
 TESTS = (" From v1.1072 (row CAL3a, review iter-945 should-fix 2 and 3, nit 1), "
-         "tests/test_calibrate_folded_same_file_v1_1072.py: on a volume that folds case (skipped elsewhere), a "
-         "FILE in another case than an existing results, stats or workflows file refused with that file's line, "
-         "nothing on stdout and every file's bytes unchanged; `_same_file`'s one call, `os.path.samefile(path, "
-         "other)`, by its `ast.unparse` text, since a comparison of `st_ino` alone would pass every other test of "
-         "this file and v1.994's, their files all being on one device; and the spec, CHANGELOG and Status lines.")
+         "tests/test_calibrate_folded_same_file_v1_1072.py: on a volume that folds case or Unicode normal "
+         "form (each case skipped where the volume tells the two names apart), a FILE in another case or "
+         "Unicode normal form than an existing results, stats or workflows file refused with that file's "
+         "line, nothing on stdout and every file's bytes unchanged, the normal form case a results file whose "
+         "name holds U+00E9 in NFC named as FILE in NFD, `e` and U+0301; `_same_file`'s signature, `path: "
+         "Path, *others: Path`, its loop, `for other in others`, and its one call, `os.path.samefile(path, "
+         "other)`, each by its `ast.unparse` text, since a comparison of `st_ino` alone would pass every "
+         "other test of this file and v1.994's, their files all being on one device; and the spec, CHANGELOG "
+         "and Status lines (restated at v1.1101, row CAL3d, review iter-1049 should-fix 1 and nit 1, where it "
+         "said in another case alone, though v1.994's check names a Unicode normal form too, and named the "
+         "call but not the signature and loop pins).")
 LINE = ("- v1.1072 (2026-12-21): docs and tests (10, row CAL3a, review iter-945 should-fix 2 and 3, nit 1). DESIGN "
         "10 v1.994's check says a FILE that a volume folding case or Unicode normal form reads as an existing "
         "results, stats or workflows file is refused with that file's line, as a hard link is, and its tests "
@@ -128,16 +151,16 @@ def test_the_changelog_holds_v1_1072_and_its_clause_has_left_the_status_line():
     assertions change form, and at every place between they pin the clause between the one before it and the
     one after it the same way (row SAME4f, review iter-1046 nit 1)."""
     changelog = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")
-    assert changelog[-29] == LINE
-    assert changelog[-30].startswith("- v1.1071 (2026-12-21): ")
-    assert changelog[-28].startswith("- v1.1073 (2026-12-22): ")  # from v1.1073 (row COUNT1)
+    assert changelog[-30] == LINE
+    assert changelog[-31].startswith("- v1.1071 (2026-12-21): ")
+    assert changelog[-29].startswith("- v1.1073 (2026-12-22): ")  # from v1.1073 (row COUNT1)
     assert sum(x.startswith("- v1.1072 ") for x in changelog) == 1
     assert LINE.isascii() and not any(d in LINE for d in NO_DASH) and len(LINE.encode("utf-8")) <= 600
     assert " bytes" not in LINE  # a CHANGELOG line holds no byte count (15 v1.361)
     status = DESIGN.read_text(encoding="utf-8").split("\n")[2]
-    assert status.startswith("Status: v1.1100, 2026-12-23 (v1.1100, ")  # the newest version leads (each version moves this pin)
+    assert status.startswith("Status: v1.1101, 2026-12-23 (v1.1101, ")  # the newest version leads (each version moves this pin)
     assert CLAUSE not in status and "; v1.1072, " not in status and "(row CAL3a)" not in status  # from v1.1077 (row TAG2)
-    assert status.endswith(" (row EXEC3b)" + END)  # from v1.1100 (row FAM1)
+    assert status.endswith(" (row MSG1d)" + END)  # from v1.1101 (row CAL3d)
     assert "; v1.1067, " not in status and "(row SAME4b)" not in status
     assert "; v1.1068, " not in status and "(row SAME4c)" not in status  # from v1.1073 (row COUNT1)
     assert "; v1.1071, " not in status and "(row NUM2)" not in status  # from v1.1076 (row MSG1)

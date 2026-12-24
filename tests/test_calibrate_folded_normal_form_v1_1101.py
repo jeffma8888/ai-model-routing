@@ -1,0 +1,105 @@
+"""DESIGN 10 v1.1101 (row CAL3d, review iter-1049 should-fix 1, nits 1 and 3): v1.1072's folded-name test gains a
+case in another Unicode normal form, v1.994's tests sub-bullet restates its v1.1072 sentence in place, and
+`_same_file`'s docstring and the calibrate comment name a folded name beside a hard link.
+
+A docs-and-tests version: the code is v1.994's, so there is no red commit. The normal form case is in
+tests/test_calibrate_folded_same_file_v1_1072.py, whose spec test pins the restated sentence whole; this file pins the
+sentence's place and that the old words are gone, the code item's v1.1101 sentence, that the case is there and skips
+where the volume tells the two forms apart, the docstring and the comment, and the CHANGELOG and Status lines.
+"""
+
+import ast
+import unicodedata
+from pathlib import Path
+
+import pytest
+
+from model_routing.cli import _same_file
+from test_calibrate_folded_same_file_v1_1072 import NFC, TESTS, other_form
+
+ROOT = Path(__file__).resolve().parents[1]
+CLI = ROOT / "model_routing" / "cli.py"
+DESIGN = ROOT / "DESIGN.md"
+CHANGELOG = ROOT / "CHANGELOG.md"
+V1_1072 = ROOT / "tests" / "test_calibrate_folded_same_file_v1_1072.py"
+NO_DASH = ("\u2013", "\u2014")
+END = "; earlier versions are in CHANGELOG.md)"
+LEAD = "  - v1.994 tests (tests/test_calibrate_same_file_v1_994.py): "
+RESTATED = " From v1.1072 (row CAL3a, review iter-945 should-fix 2 and 3, nit 1), tests/test_calibrate_folded_same_file_v1_1072.py: on a volume that folds case or Unicode normal form (each case skipped where the volume tells the two names apart), a FILE in another case or Unicode normal form than an existing results, stats or workflows file refused with that file's line, nothing on stdout and every file's bytes unchanged, the normal form case a results file whose name holds U+00E9 in NFC named as FILE in NFD, `e` and U+0301; `_same_file`'s signature, `path: Path, *others: Path`, its loop, `for other in others`, and its one call, `os.path.samefile(path, other)`, each by its `ast.unparse` text, since a comparison of `st_ino` alone would pass every other test of this file and v1.994's, their files all being on one device; and the spec, CHANGELOG and Status lines (restated at v1.1101, row CAL3d, review iter-1049 should-fix 1 and nit 1, where it said in another case alone, though v1.994's check names a Unicode normal form too, and named the call but not the signature and loop pins)."
+CODE = "  - v1.994 code: `_cmd_calibrate` (model_routing/cli.py) keeps v1.993's two resolved comparisons and adds to each `_same_file(FILE, ...)`, true when FILE and one of the paths it is given are one file by `os.path.samefile`, an `OSError` from it read as not; no other function changes. From v1.1101 (row CAL3d, review iter-1049 nit 3) `_same_file`'s docstring and the comment above the two comparisons name, beside a second hard link, a name a volume folding case or Unicode normal form reads as an existing file's, which comparing `Path.resolve()` values does not find either; no code changes."
+DOC = "so a second hard link to a file is found, and so is a name a volume folding case or Unicode normal form reads as an existing file's (from v1.1101, row CAL3d), neither of which comparing ``Path.resolve()`` values finds (DESIGN 10 v1.994, row CAL3)"
+COMMENT = "v1.994: a hard link names the file too, which Path.resolve() does not find, and so does a name the volume folds to an existing file's, in another case or Unicode normal form (v1.1101, row CAL3d); v1.995: so may another case of a stats file's name not yet written"
+CLAUSE = "v1.1101, docs and tests: the v1.1072 test of a FILE a folding volume reads as an existing input gains a results name in NFC given as FILE in NFD, DESIGN 10 v1.994's tests sub-bullet says so and names `_same_file`'s signature and loop pins, and its docstring and the calibrate comment name a folded name beside a hard link (row CAL3d)"
+LINE = "- v1.1101 (2026-12-23): docs and tests (10, row CAL3d, review iter-1049 should-fix 1, nits 1 and 3). The v1.1072 test of a FILE that a volume folding case or Unicode normal form reads as an existing results, stats or workflows file gains a results name in NFC given as FILE in NFD, and DESIGN 10 v1.994's tests sub-bullet says so and names `_same_file`'s signature and loop pins; its docstring and the calibrate comment name a folded name beside a hard link. No function, message or output changes."
+
+
+def _no_dash(text):
+    return text.isascii() and not any(d in text for d in NO_DASH)
+
+
+def _u(source):
+    """``source`` as this Python's ``ast.unparse`` writes it, so each pin holds on every version CI runs."""
+    return ast.unparse(ast.parse(source))
+
+
+def test_v1_994s_tests_item_ends_with_the_v1_1072_sentence_restated_in_place():
+    text = DESIGN.read_text(encoding="utf-8")
+    section = text[text.index("## 10. "):text.index("## 11. ")].split("\n")
+    [line] = [x for x in section if x.startswith(LEAD)]
+    assert line.endswith("; and the spec, CHANGELOG and Status lines." + RESTATED) and TESTS == RESTATED
+    assert text.count(RESTATED) == 1 and text.count(" From v1.1072 (row CAL3a, ") == 1
+    assert "a FILE in another case than an existing results" not in text
+    assert "`_same_file`'s one call, `os.path.samefile(path, other)`, by its" not in text
+    assert _no_dash(line) and len(line.encode("utf-8")) <= 6000
+
+
+def test_v1_994s_code_item_ends_with_the_v1_1101_sentence():
+    text = DESIGN.read_text(encoding="utf-8")
+    section = text[text.index("## 10. "):text.index("## 11. ")].split("\n")
+    assert [x for x in section if x.startswith("  - v1.994 code: ")] == [CODE]
+    assert text.count(" From v1.1101 (row CAL3d, ") == 1 and _no_dash(CODE)
+
+
+def test_the_folded_name_test_holds_a_normal_form_case_that_names_an_nfc_results_file_in_nfd():
+    tree = ast.parse(V1_1072.read_text(encoding="utf-8"))
+    [fn] = [n for n in tree.body if isinstance(n, ast.FunctionDef)
+            and n.name == "test_a_file_the_volume_folds_to_an_existing_input_is_refused_and_no_file_changes"]
+    [mark] = fn.decorator_list
+    assert ast.literal_eval(mark.args[1]) == ["results", "stats", "workflows", "normal-form"]
+    body = [ast.unparse(s) for s in fn.body]
+    assert body[0] == _u("results = tmp_path / (NFC if kind == 'normal-form' else 'results.jsonl')")
+    assert _u("upper = other_form(lower) if kind == 'normal-form' else folded(lower)") in body
+    assert body[-2:] == [_u("assert (code, out, err) == (2, '', f'error: --outcomes {upper} {line}\\n')"),
+                         _u("assert snapshot(tmp_path) == before")]
+    assert NFC == "r\u00e9sultats.jsonl" and unicodedata.is_normalized("NFC", NFC)
+    assert unicodedata.normalize("NFD", NFC) == "re\u0301sultats.jsonl"
+
+
+def test_the_normal_form_case_skips_where_the_nfd_name_is_no_file(tmp_path):
+    with pytest.raises(pytest.skip.Exception, match="by Unicode normal form"):
+        other_form(tmp_path / NFC)  # neither form written, so the NFD name exists on no volume
+
+
+def test_same_files_docstring_and_the_calibrate_comment_name_a_folded_name_beside_a_hard_link():
+    assert DOC in " ".join(_same_file.__doc__.split())
+    lines = CLI.read_text(encoding="utf-8").split("\n")
+    at = lines.index("        if _resolved(outcomes_path) in (_resolved(args.results), _resolved(stats_path)) or _same_file(")
+    block = []
+    for x in reversed(lines[:at]):
+        if not x.startswith("        # "):
+            break
+        block.insert(0, x[len("        # "):])
+    assert " ".join(block).startswith(COMMENT)
+    assert block[0].startswith("v1.994: ") and len(block) == 4
+
+
+def test_the_changelog_ends_with_v1_1101_and_the_status_line_leads_with_it():
+    line = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")
+    assert line[-1] == LINE
+    assert line[-2].startswith("- v1.1100 (2026-12-23): ")
+    assert sum(x.startswith("- v1.1101 ") for x in line) == 1
+    assert _no_dash(LINE) and len(LINE.encode("utf-8")) <= 600 and " bytes" not in LINE
+    status = DESIGN.read_text(encoding="utf-8").split("\n")[2]
+    assert status.startswith("Status: v1.1101, 2026-12-23 (" + CLAUSE + "; v1.1100, spec, code and tests: ")
+    assert status.endswith("(row MSG1d)" + END) and "(row EXEC3b)" not in status and "; v1.1096, " not in status
+    assert status.count("; v1.") == 4 and _no_dash(status) and len(status.encode("utf-8")) <= 6000
