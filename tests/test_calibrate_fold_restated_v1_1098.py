@@ -20,7 +20,15 @@ LEAD = "  - v1.995 tests (tests/test_calibrate_fold_v1_995.py): "
 SENTENCE = "From v1.1098 (row CAL3c, review iter-946 should-fix 1 and 2) it names, on a volume that folds case, a FILE whose folder is spelled in another case than the stats file's (`run/STATS.JSON` beside `Run/stats.json`, neither written) refused with v1.602's line and that folder left empty, a test there since v1.995 and the one of the file that fails if the comparison reads the two folders by their resolved text instead of `os.path.samefile`; and the test of the pair once the stats file is written goes on to calibrate another results file with that FILE, refused with v1.602's line by v1.994's `os.path.samefile`, nothing on stdout and the folder's bytes unchanged, so v1.995 check's last sentence has a run in this file, as v1.1072's stats case has one (tests/test_calibrate_folded_same_file_v1_1072.py)."
 CLAUSE = "v1.1098, docs and tests: DESIGN 10 v1.995's tests sub-bullet names the test of a FILE whose folder is spelled in another case than the stats file's, and the test of a stats file's case variant goes on, once the stats file is written, to refuse another results file's run with that FILE, v1.602's line and no file changed (row CAL3c)"
 LINE = "- v1.1098 (2026-12-23): docs and tests (10, row CAL3c, review iter-946 should-fix 1 and 2). DESIGN 10 v1.995's tests sub-bullet names the test of a FILE whose folder is spelled in another case, the one that fails if the folders are compared by their resolved text, and the test of a stats file's case variant goes on, once the stats file is written, to refuse another results file's run with that FILE, no file changed. No function, message or output changes."
-SKIP = "if not folds_case(tmp_path):\n    pytest.skip('the volume tells case apart')"
+
+
+def _u(source):
+    """``source`` as this Python's ``ast.unparse`` writes it, which differs between versions (3.10 writes a tuple
+    target in parentheses, 3.11 on without), so each pin holds on every version CI runs."""
+    return ast.unparse(ast.parse(source))
+
+
+SKIP = _u("if not folds_case(tmp_path):\n    pytest.skip('the volume tells case apart')")
 
 
 def _no_dash(text):
@@ -45,25 +53,25 @@ def test_the_folder_test_it_names_refuses_a_folder_in_another_case_and_leaves_it
     fn = _tests()["test_on_a_volume_that_folds_case_a_folder_in_another_case_is_one_folder"]
     body = [ast.unparse(s) for s in fn.body]
     assert body[0] == SKIP
-    assert "outcomes = tmp_path / 'run' / 'STATS.JSON'" in body
-    assert "(code, out, err) = calibrate(results, tmp_path / 'Run' / 'stats.json', outcomes)" in body
-    assert body[-2:] == ["assert (code, out, err) == (2, '', names_results_or_stats(outcomes))",
-                         "assert snapshot(tmp_path) == before and list((tmp_path / 'Run').iterdir()) == []"]
+    assert _u("outcomes = tmp_path / 'run' / 'STATS.JSON'") in body
+    assert _u("code, out, err = calibrate(results, tmp_path / 'Run' / 'stats.json', outcomes)") in body
+    assert body[-2:] == [_u("assert (code, out, err) == (2, '', names_results_or_stats(outcomes))"),
+                         _u("assert snapshot(tmp_path) == before and list((tmp_path / 'Run').iterdir()) == []")]
 
 
 def test_the_pair_test_goes_on_after_its_premise_to_refuse_another_results_files_run():
     fn = _tests()["test_on_a_volume_that_folds_case_the_pair_is_one_file_once_the_stats_file_is_written"]
     body = [ast.unparse(s) for s in fn.body]
     assert body[0] == SKIP
-    premise = body.index("assert os.path.samefile(stats, outcomes)")
-    assert body[premise + 2:] == [
+    premise = body.index(_u("assert os.path.samefile(stats, outcomes)"))
+    assert body[premise + 2:] == [_u(x) for x in (
         "more = tmp_path / 'more.jsonl'",
         "more.write_bytes(jsonl(RESULTS[:4]))",
         "before = snapshot(tmp_path)",
-        "assert _same_file(outcomes, more, stats) and (not _same_file(outcomes, more))",
+        "assert _same_file(outcomes, more, stats) and not _same_file(outcomes, more)",
         "assert calibrate(more, stats, outcomes) == (2, '', names_results_or_stats(outcomes))",
         "assert snapshot(tmp_path) == before",
-    ]
+    )]
 
 
 def test_the_changelog_ends_with_v1_1098_and_the_status_line_leads_with_it():
