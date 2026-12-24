@@ -221,7 +221,7 @@ def test_design_8_1_holds_the_v1_1103_bullet_after_v1_878s():
     assert lines[at].isascii() and len(lines[at].encode("utf-8")) <= 6_000
 
 
-LINE = ("- v1.1103 (2026-12-24): spec, code and tests (7 and 8.1, row HEALTH3, iter 1078 probe, review iter-1078 nit "
+LINE = ("- v1.1103 (2026-12-24): spec, code and tests (7, 8.1, row HEALTH3, iter 1078 probe, review iter-1078 nit "
         "6). A `RateLimited` that `.call`'s route loop raises after a health rule skipped an entry carries "
         "`.health_moves`, `()` with none, and its throttle record a `health_moves` key after `throttle_moves` only "
         "after a skip, so a `.call`, a hand-off given no harness or a workflow step that ends on a refusal keeps the "
