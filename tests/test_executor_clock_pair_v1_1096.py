@@ -140,18 +140,20 @@ def test_the_changelog_holds_v1_1096_and_its_clause_comes_second_in_the_status_l
     # named test_the_changelog_ends_with_v1_1096_and_the_status_line_leads_with_it until v1.1097 (row MSG1d),
     # whose line follows it and whose clause leads
     line = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")
-    assert line[-2].startswith("- v1.1096 (2026-12-23): docs and tests (7, row EXEC3b, review iter-1069 should-fix 1, "
+    assert line[-3].startswith("- v1.1096 (2026-12-23): docs and tests (7, row EXEC3b, review iter-1069 should-fix 1, "
                                "nits 1 to 4). ")
-    assert line[-2].endswith(" No function, message or output changes.")
-    assert line[-3].startswith("- v1.1095 (2026-12-23): ")
-    assert line[-1].startswith("- v1.1097 (2026-12-23): ")  # from v1.1097 (row MSG1d)
-    assert _no_dash(line[-2]) and len(line[-2].encode("utf-8")) <= 600 and " bytes" not in line[-2]
+    assert line[-3].endswith(" No function, message or output changes.")
+    assert line[-4].startswith("- v1.1095 (2026-12-23): ")
+    assert line[-2].startswith("- v1.1097 (2026-12-23): ")  # from v1.1097 (row MSG1d)
+    assert line[-1].startswith("- v1.1098 (2026-12-23): ")  # from v1.1098 (row CAL3c)
+    assert _no_dash(line[-3]) and len(line[-3].encode("utf-8")) <= 600 and " bytes" not in line[-3]
     status = DESIGN.read_text(encoding="utf-8").split("\n")[2]
-    assert status.startswith("Status: v1.1097, 2026-12-23 (v1.1097, ")  # the newest version leads (each version moves this pin)
+    assert status.startswith("Status: v1.1098, 2026-12-23 (v1.1098, ")  # the newest version leads (each version moves this pin)
     assert status.count("(row MSG1d); v1.1096, docs and tests: DESIGN 7 v1.1089's rule, restated at v1.1090, says "
                         "the health rule's read of the route's openings is a `.call`'s, ") == 1  # from v1.1097 (row MSG1d)
     assert status.count("the control's error count and the mark's second quote (row EXEC3b); v1.1095, spec, code and "
                         "tests: ") == 1
-    assert status.endswith("(row JSONV1a)" + END) and "(row EXCL1)" not in status and "; v1.1091, " not in status  # from v1.1097 (row MSG1d)
+    assert status.endswith("(row JSONV1b)" + END) and "(row EXCL1)" not in status and "; v1.1091, " not in status  # from v1.1098 (row CAL3c)
     assert "; v1.1092, " not in status and "(row JSONV1)" not in status  # from v1.1097 (row MSG1d)
+    assert "; v1.1093, " not in status and "(row JSONV1a)" not in status  # from v1.1098 (row CAL3c)
     assert status.count("; v1.") == 4 and _no_dash(status) and len(status.encode("utf-8")) <= 6000

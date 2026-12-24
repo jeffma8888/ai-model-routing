@@ -189,13 +189,18 @@ def test_the_tests_item_names_this_file_after_v1_1081s_and_v1_1077s_bullet_still
     assert sum(x.count("restated at v1.1097, row MSG1d, review iter-1059 nit 1") for x in block) == 1
 
 
-def test_the_changelog_ends_with_v1_1097_and_the_status_line_leads_with_it():
+def test_the_changelog_holds_v1_1097_and_its_clause_comes_second_in_the_status_line():
+    # named test_the_changelog_ends_with_v1_1097_and_the_status_line_leads_with_it until v1.1098 (row CAL3c),
+    # whose line follows it and whose clause leads
     line = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")
-    assert line[-1] == LINE
-    assert line[-2].startswith("- v1.1096 (2026-12-23): ")
+    assert line[-2] == LINE
+    assert line[-3].startswith("- v1.1096 (2026-12-23): ")
+    assert line[-1].startswith("- v1.1098 (2026-12-23): ")  # from v1.1098 (row CAL3c)
     assert sum(x.startswith("- v1.1097 ") for x in line) == 1
     assert _no_dash(LINE) and len(LINE.encode("utf-8")) <= 600 and " bytes" not in LINE
     status = DESIGN.read_text(encoding="utf-8").split("\n")[2]
-    assert status.startswith("Status: v1.1097, 2026-12-23 (" + CLAUSE + "; v1.1096, docs and tests: ")
-    assert status.endswith("(row JSONV1a)" + END) and "(row JSONV1)" not in status and "; v1.1092, " not in status
+    assert status.startswith("Status: v1.1098, 2026-12-23 (v1.1098, ")  # the newest version leads (each version moves this pin)
+    assert status.count("(row CAL3c); " + CLAUSE + "; v1.1096, docs and tests: ") == 1  # from v1.1098 (row CAL3c)
+    assert status.endswith("(row JSONV1b)" + END) and "(row JSONV1)" not in status and "; v1.1092, " not in status  # from v1.1098 (row CAL3c)
+    assert "; v1.1093, " not in status and "(row JSONV1a)" not in status  # from v1.1098 (row CAL3c)
     assert status.count("; v1.") == 4 and _no_dash(status) and len(status.encode("utf-8")) <= 6000

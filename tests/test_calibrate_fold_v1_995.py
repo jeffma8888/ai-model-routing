@@ -10,6 +10,11 @@ matching, with v1.602's line. Committed ahead of the code (v1.995 red commit).
 From v1.996 (row CAL4) v1.996's CHANGELOG line follows v1.995's, its Status clause leads and its sub-bullets
 follow v1.995's in 10's calibrate bullet, so the Status test says v1.995's clause comes second and the spec test
 reads v1.996's first sub-bullet after v1.995's tests.
+
+From v1.1098 (row CAL3c, review iter-946 should-fix 1 and 2) v1.995's tests sub-bullet names the folder test, the one
+here that a comparison of the two folders by their resolved text fails, and the test of the pair once the stats file
+is written goes on to calibrate another results file with that FILE, refused with v1.602's line and the folder's bytes
+unchanged, so v1.995 check's last sentence has a run here; ITEMS take the sub-bullet's v1.1098 sentence.
 """
 
 import ast
@@ -99,6 +104,14 @@ def test_on_a_volume_that_folds_case_the_pair_is_one_file_once_the_stats_file_is
     assert run(["calibrate", "--results", str(results), "--stats", str(stats)])[0] == 0
     assert os.path.samefile(stats, outcomes)  # one file, the one v1.994 appended outcome lines to
     assert Stats.load(stats).items() == Stats.load(outcomes).items()
+    # from v1.1098 (row CAL3c, review iter-946 should-fix 2): the stats file written, the pair is left to v1.994's
+    # os.path.samefile (v1.995 check's last sentence), which refuses another results file's run with that FILE
+    more = tmp_path / "more.jsonl"
+    more.write_bytes(jsonl(RESULTS[:4]))  # another results file, so v1.990's record check is not what refuses it
+    before = snapshot(tmp_path)
+    assert _same_file(outcomes, more, stats) and not _same_file(outcomes, more)  # one file with the stats file alone
+    assert calibrate(more, stats, outcomes) == (2, "", names_results_or_stats(outcomes))
+    assert snapshot(tmp_path) == before
 
 
 def test_on_a_volume_that_folds_case_a_folder_in_another_case_is_one_folder(tmp_path):
@@ -192,6 +205,7 @@ def test_two_files_have_two_st_ino_values_on_the_test_volume(tmp_path):
 
 # --- the spec, CHANGELOG and Status lines -----------------------------------------------------------------------
 
+V1_1098 = " From v1.1098 (row CAL3c, review iter-946 should-fix 1 and 2) it names, on a volume that folds case, a FILE whose folder is spelled in another case than the stats file's (`run/STATS.JSON` beside `Run/stats.json`, neither written) refused with v1.602's line and that folder left empty, a test there since v1.995 and the one of the file that fails if the comparison reads the two folders by their resolved text instead of `os.path.samefile`; and the test of the pair once the stats file is written goes on to calibrate another results file with that FILE, refused with v1.602's line by v1.994's `os.path.samefile`, nothing on stdout and the folder's bytes unchanged, so v1.995 check's last sentence has a run in this file, as v1.1072's stats case has one (tests/test_calibrate_folded_same_file_v1_1072.py)."
 ITEMS = [
     "  - v1.995 folded name (row CAL3b, review iter-945 should-fix 1 and nit 3; 10 v1.602 and v1.994): to v1.994 a FILE and a stats file neither of which existed were compared by their resolved paths alone, since `os.path.samefile` reads only paths that exist, so on a volume that folds case or Unicode normal form, as one common desktop system's default volume folds case, `--stats stats.json --outcomes STATS.JSON` passed both comparisons: the run exited 0, saved the stats file and appended its outcome lines to it under the other name, so the stats file was no JSON object that `Stats.load` reads.",
     "  - v1.995 check: v1.602's comparison also refuses FILE when neither FILE nor the stats file exists, their folders once resolved are one folder by `os.path.samefile`, and their names once resolved are equal by Unicode canonical caseless matching (`NFD(casefold(NFD(name)))`, by `unicodedata.normalize` and `str.casefold`), exit 2 with v1.602's line, `error: --outcomes FILE names the results or the stats file`, at v1.994's place, so before v1.723's workflows check, with nothing on stdout and no file created. The check does not ask the volume whether it folds, which no standard-library call answers, so on a volume that tells such names apart the pair, two files there, is refused all the same. A pair of which one exists is left to v1.994's `os.path.samefile`, which the volume answers: where it folds, the other name then exists too and is one file with it.",
@@ -199,7 +213,8 @@ ITEMS = [
     " From v1.1061 a FILE or a stats file whose name is too long, which 3.10 to 3.13's `Path.exists` cannot ask, gets one line and one order of checks on every Python version CI runs, by v1.1061 below (restated at v1.1061, row SAME3).",  # from v1.1061 (row SAME3)
     "  - v1.995 unchanged: every FILE v1.994 refused is refused with the same line; a FILE in another folder, one whose name differs from the stats file's by more than caseless matching, and every pair of which one exists are compared as at v1.994; the results and workflows comparisons are v1.994's, since both files exist when compared; every message and output, so every README transcript and evidence file; `model_routing.__all__`.",
     '  - v1.995 code: `_cmd_calibrate` (model_routing/cli.py) adds `_folded_name(FILE, stats)` to v1.602\'s comparison after v1.994\'s `_same_file`; `_folded_name(path, other)` is true when neither path exists, `_same_file` finds their resolved folders one folder, and `_caseless` gives their resolved names one value, where `_caseless(name)` is `unicodedata.normalize("NFD", unicodedata.normalize("NFD", name).casefold())`; v1.994\'s check sentence on a pair `os.stat` cannot read names v1.995\'s check; no other function changes.',
-    "  - v1.995 tests (tests/test_calibrate_fold_v1_995.py): a FILE naming a stats file not yet written in another case, in another Unicode normal form, in both, and through another spelling of its folder refused with v1.602's line, nothing on stdout and no file created, on any volume; on a volume that folds case (skipped elsewhere), that pair no `_same_file` pair while neither exists and one file once the stats file is written; on a volume that tells case apart (skipped elsewhere), a case variant of an existing stats file, and a stats file not yet written beside an existing case-variant FILE, appended to with exit 0; a FILE of that name in another folder appended to; `_folded_name` and `_caseless` cases; the comparison's `ast.unparse` text; two files' two `st_ino` values on the test volume; and the spec, CHANGELOG and Status lines.",
+    "  - v1.995 tests (tests/test_calibrate_fold_v1_995.py): a FILE naming a stats file not yet written in another case, in another Unicode normal form, in both, and through another spelling of its folder refused with v1.602's line, nothing on stdout and no file created, on any volume; on a volume that folds case (skipped elsewhere), that pair no `_same_file` pair while neither exists and one file once the stats file is written; on a volume that tells case apart (skipped elsewhere), a case variant of an existing stats file, and a stats file not yet written beside an existing case-variant FILE, appended to with exit 0; a FILE of that name in another folder appended to; `_folded_name` and `_caseless` cases; the comparison's `ast.unparse` text; two files' two `st_ino` values on the test volume; and the spec, CHANGELOG and Status lines."
+    + V1_1098,  # from v1.1098 (row CAL3c)
 ]
 CHECK = 'A pair of paths `os.stat` cannot read, a missing FILE or a stats file not yet written say, is compared by its resolved paths alone, as at v1.993, and from v1.995 a FILE and a stats file neither of which exists by their folders and names too (v1.995 check).'
 LINE = "- v1.995 (2026-12-16): spec, code and tests (10, row CAL3b, review iter-945 should-fix 1 and nit 3). `calibrate --outcomes FILE` also refuses FILE when neither it nor the stats file exists, their folders are one folder and their names match by Unicode canonical caseless matching, so a spelling a folding volume reads as the stats file is refused with v1.602's line, exit 2, no file created, where v1.994 appended outcome lines to the stats file with exit 0. Every message and output is v1.994's."
@@ -231,14 +246,14 @@ def test_the_changelog_holds_v1_995_and_its_clause_has_left_the_status_line():
     # test_the_changelog_holds_v1_995_and_its_clause_ends_the_status_line until v1.1000 (row STATS1), whose
     # clause pushed v1.995's off
     changelog = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")
-    assert changelog[-103] == LINE
-    assert changelog[-104].startswith("- v1.994 (2026-12-16): ")
+    assert changelog[-104] == LINE
+    assert changelog[-105].startswith("- v1.994 (2026-12-16): ")
     assert sum(x.startswith("- v1.995 ") for x in changelog) == 1
     assert LINE.isascii() and not any(d in LINE for d in NO_DASH) and len(LINE.encode("utf-8")) <= 600
     status = DESIGN.read_text(encoding="utf-8").split("\n")[2]
-    assert status.startswith("Status: v1.1097, 2026-12-23 (v1.1097, ")  # the newest version leads (each version moves this pin)
+    assert status.startswith("Status: v1.1098, 2026-12-23 (v1.1098, ")  # the newest version leads (each version moves this pin)
     assert "; v1.995, " not in status and "(row CAL3b)" not in status and CLAUSE not in status  # from v1.1000
     assert "; v1.991, " not in status and "(row DOC109)" not in status  # from v1.996 (row CAL4)
     assert "; v1.990, " not in status and "(row CAL1)" not in status  # v1.995's clause pushed v1.990's off
-    assert status.endswith(" (row JSONV1a); earlier versions are in CHANGELOG.md)")
+    assert status.endswith(" (row JSONV1b); earlier versions are in CHANGELOG.md)")
     assert status.count("; v1.") == 4 and status.isascii() and len(status.encode("utf-8")) <= 6000

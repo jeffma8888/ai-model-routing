@@ -1,0 +1,78 @@
+"""DESIGN 10 v1.1098 (row CAL3c, review iter-946 should-fix 1 and 2): v1.995's tests sub-bullet names the folder test
+and the run that shows v1.995 check's last sentence.
+
+A docs-and-tests version: the code is v1.995's and v1.994's, so there is no red commit. The two tests the new sentence
+names are in tests/test_calibrate_fold_v1_995.py, whose ITEMS pin the whole sub-bullet; this file pins the sentence's
+place, that each test it names is there, skips where the volume tells case apart and runs what the sentence says, and
+the CHANGELOG and Status lines.
+"""
+
+import ast
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+DESIGN = ROOT / "DESIGN.md"
+CHANGELOG = ROOT / "CHANGELOG.md"
+V1_995 = ROOT / "tests" / "test_calibrate_fold_v1_995.py"
+NO_DASH = ("\u2013", "\u2014")
+END = "; earlier versions are in CHANGELOG.md)"
+LEAD = "  - v1.995 tests (tests/test_calibrate_fold_v1_995.py): "
+SENTENCE = "From v1.1098 (row CAL3c, review iter-946 should-fix 1 and 2) it names, on a volume that folds case, a FILE whose folder is spelled in another case than the stats file's (`run/STATS.JSON` beside `Run/stats.json`, neither written) refused with v1.602's line and that folder left empty, a test there since v1.995 and the one of the file that fails if the comparison reads the two folders by their resolved text instead of `os.path.samefile`; and the test of the pair once the stats file is written goes on to calibrate another results file with that FILE, refused with v1.602's line by v1.994's `os.path.samefile`, nothing on stdout and the folder's bytes unchanged, so v1.995 check's last sentence has a run in this file, as v1.1072's stats case has one (tests/test_calibrate_folded_same_file_v1_1072.py)."
+CLAUSE = "v1.1098, docs and tests: DESIGN 10 v1.995's tests sub-bullet names the test of a FILE whose folder is spelled in another case than the stats file's, and the test of a stats file's case variant goes on, once the stats file is written, to refuse another results file's run with that FILE, v1.602's line and no file changed (row CAL3c)"
+LINE = "- v1.1098 (2026-12-23): docs and tests (10, row CAL3c, review iter-946 should-fix 1 and 2). DESIGN 10 v1.995's tests sub-bullet names the test of a FILE whose folder is spelled in another case, the one that fails if the folders are compared by their resolved text, and the test of a stats file's case variant goes on, once the stats file is written, to refuse another results file's run with that FILE, no file changed. No function, message or output changes."
+SKIP = "if not folds_case(tmp_path):\n    pytest.skip('the volume tells case apart')"
+
+
+def _no_dash(text):
+    return text.isascii() and not any(d in text for d in NO_DASH)
+
+
+def _tests():
+    tree = ast.parse(V1_995.read_text(encoding="utf-8"))
+    return {n.name: n for n in tree.body if isinstance(n, ast.FunctionDef)}
+
+
+def test_v1_995s_tests_sub_bullet_ends_with_the_v1_1098_sentence():
+    text = DESIGN.read_text(encoding="utf-8")
+    [line] = [x for x in text.split("\n") if x.startswith(LEAD)]
+    assert line.endswith("; and the spec, CHANGELOG and Status lines. " + SENTENCE)
+    assert text.count(SENTENCE) == 1 and _no_dash(line) and len(line.encode("utf-8")) <= 6000
+    section = text[text.index("## 10. "):text.index("## 11. ")]
+    assert line in section.split("\n")
+
+
+def test_the_folder_test_it_names_refuses_a_folder_in_another_case_and_leaves_it_empty():
+    fn = _tests()["test_on_a_volume_that_folds_case_a_folder_in_another_case_is_one_folder"]
+    body = [ast.unparse(s) for s in fn.body]
+    assert body[0] == SKIP
+    assert "outcomes = tmp_path / 'run' / 'STATS.JSON'" in body
+    assert "(code, out, err) = calibrate(results, tmp_path / 'Run' / 'stats.json', outcomes)" in body
+    assert body[-2:] == ["assert (code, out, err) == (2, '', names_results_or_stats(outcomes))",
+                         "assert snapshot(tmp_path) == before and list((tmp_path / 'Run').iterdir()) == []"]
+
+
+def test_the_pair_test_goes_on_after_its_premise_to_refuse_another_results_files_run():
+    fn = _tests()["test_on_a_volume_that_folds_case_the_pair_is_one_file_once_the_stats_file_is_written"]
+    body = [ast.unparse(s) for s in fn.body]
+    assert body[0] == SKIP
+    premise = body.index("assert os.path.samefile(stats, outcomes)")
+    assert body[premise + 2:] == [
+        "more = tmp_path / 'more.jsonl'",
+        "more.write_bytes(jsonl(RESULTS[:4]))",
+        "before = snapshot(tmp_path)",
+        "assert _same_file(outcomes, more, stats) and (not _same_file(outcomes, more))",
+        "assert calibrate(more, stats, outcomes) == (2, '', names_results_or_stats(outcomes))",
+        "assert snapshot(tmp_path) == before",
+    ]
+
+
+def test_the_changelog_ends_with_v1_1098_and_the_status_line_leads_with_it():
+    line = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")
+    assert line[-1] == LINE
+    assert line[-2].startswith("- v1.1097 (2026-12-23): ")
+    assert sum(x.startswith("- v1.1098 ") for x in line) == 1
+    assert _no_dash(LINE) and len(LINE.encode("utf-8")) <= 600 and " bytes" not in LINE
+    status = DESIGN.read_text(encoding="utf-8").split("\n")[2]
+    assert status.startswith("Status: v1.1098, 2026-12-23 (" + CLAUSE + "; v1.1097, docs and tests: ")
+    assert status.endswith("(row JSONV1b)" + END) and "(row JSONV1a)" not in status and "; v1.1093, " not in status
+    assert status.count("; v1.") == 4 and _no_dash(status) and len(status.encode("utf-8")) <= 6000
