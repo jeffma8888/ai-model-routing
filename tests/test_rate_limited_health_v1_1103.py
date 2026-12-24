@@ -17,6 +17,15 @@ that constructor, the executor reading the constructor's None and `()` until a c
 health rule and under none. A subclass that never runs `RateLimited.__init__` is outside that contract: under a
 monitor its pair refusal ends in an `AttributeError` from v1.1103, where to v1.1102 it was raised with its record,
 and no test pins that.
+
+From row HEALTH3b (review iter-1085 should-fix 2), tests only: each `.health_moves` above is an entry skipped whole,
+so a build that set it from those skips alone would pass them. DESIGN 7 v1.1103's lead says each skip of the call so
+far, which holds a cascade leg's move (an open cheap leg that hands up, v1.839) and a handle call's on an open model
+(v1.839), each with a null `until` when another call holds the model's trial (v1.840). The tests at the end pin such a
+move on the refusal and its throttle record through `.call` and a `.call_workflow` step, and in route order beside a
+later whole skip. A hand-off given no `harness` refuses a route entry that is no registry model before any call
+(DESIGN 7 v1.906), so it holds no cascade or procedure and each move it meets is a whole skip, which the tests above
+pin.
 """
 
 import itertools
@@ -24,15 +33,20 @@ from pathlib import Path
 
 import pytest
 
-from model_routing import Executor, FakeProvider, RateLimited
+from model_routing import AllModelsFailed, Executor, FakeProvider, ProcedureResult, RateLimited, RateLimiter
 from model_routing import monitor as monitor_module
 from test_call_delegated_pair import BRIEF as PAIR_BRIEF, decide
 from test_call_messages_restated_v1_1097 import LIMITED, OPEN, _move, _run, _skipped
 from test_call_pair import MESSAGES as PAIR_MESSAGES, harness
+from test_cascade_rate_limits import CID, _router as cascade_router
+from test_executor_health import MESSAGES as HEALTH_MESSAGES, _called, _cascade_call, _down, _ok, _sig
+from test_executor_health import _executor as health_executor
+from test_procedure_rate_limits import PID, SMALL, _proc, _router as procedure_router
 from test_record_keys import table
 from test_select_pair import LEAVES as PAIR_LEAVES, ROOTS as PAIR_ROOTS, router as pair_router
 from test_throttle_records import KEYS as V1_814_KEYS
 from test_workflow_rate_limits import MESSAGES as STEP_MESSAGES, SCRIPT, WF, _fail, _limiter
+from test_workflow_rate_limits import CASCADE, CASCADE_ID, _pinned
 from test_workflow_rate_limits import _router as workflow_router
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -319,3 +333,114 @@ def test_the_contract_has_a_callers_limiter_build_each_refusal_with_the_construc
     [lead] = [x for x in lines if x.startswith(HEAD)]
     assert lead.count("Every other `RateLimited` keeps `()`, the value the class sets: one `.call_pair` raises, "
                       "which the health rule does not reach (v1.836), one a hand-off given a `harness` raises") == 1
+
+
+# --- row HEALTH3b (review iter-1085 should-fix 2): a cascade leg's or a handle call's move -------------------------
+
+UNTIL = pytest.mark.parametrize("trial, until", [(False, 10.0), (True, None)])
+
+
+def _leg_executor(trial, script=None, open_for_s=10.0):
+    """A cascade executor whose f/c is open after one error: a first call's f/c error hands up onto f/s, which answers
+    and so uses f/s's one request a minute. With ``trial`` the opening has ended and another call holds f/c's trial
+    (DESIGN 7 v1.840), so a move on f/c has a null ``until``."""
+    limiter = RateLimiter({"f/s": {"rpm_limit": 1}}, clock=lambda: 0.0)
+    ex, provider, log, clock = health_executor(script or {"f/c": _down, "f/s": _ok, "f/p": _ok},
+                                               router=cascade_router(), open_after_errors=1, open_for_s=open_for_s,
+                                               rate_limiter=limiter)
+    assert _cascade_call(ex, False).model == "f/s" and _called(provider) == ["f/c", "f/s"]
+    if trial:
+        clock.now = open_for_s
+        ex._trials["f/c"] = object()
+    del provider.calls[:]
+    del log.records[:]
+    return ex, provider, log
+
+
+@UNTIL
+@pytest.mark.parametrize("flavor, order", [("cost_effective", (CID, "f/s")), ("cost_blind", ("f/s", CID))])
+def test_an_open_cheap_leg_that_hands_up_onto_a_refused_strong_leg_is_on_the_refusal_and_its_record(flavor, order,
+                                                                                                    trial, until):
+    # with f/p excluded the route is (the cascade, f/s) under cost_effective, (f/s, the cascade) under cost_blind:
+    # the open f/c hands up with no call, and the strong leg and the plain f/s are each refused, so no entry is
+    # skipped whole and the leg's move is the call's only one
+    ex, provider, log = _leg_executor(trial)
+    with pytest.raises(RateLimited) as raised:
+        ex.call("t", HEALTH_MESSAGES, flavor, signals=_sig(False), prompt_tokens=1000, exclude_models=["f/p"])
+    exc = raised.value
+    assert (exc.decision.primary, *exc.decision.fallbacks) == order
+    assert (exc.model, exc.attempts, provider.calls) == ("f/s", (), [])
+    assert [(m["entry"], m["model"]) for m in exc.throttle_moves] == [(entry, "f/s") for entry in order]
+    move = {"entry": CID, "model": "f/c", "until": until}
+    assert list(exc.health_moves) == [move]
+    [record] = log.records  # the throttle record, the call's only one
+    assert list(record)[-3:] == ["attempts", "throttle_moves", "health_moves"]
+    assert (record["throttle_event"], record["call_id"], record["health_moves"]) == ("refused", exc.call_id, [move])
+
+
+def test_a_legs_move_and_a_later_whole_skip_are_on_the_refusal_in_route_order():
+    # the route is (the cascade, f/p, f/s): the open f/c hands up onto f/s, refused; the first call's f/p errors,
+    # which opens it, so the second call skips it whole; each call ends on the plain f/s entry's refusal
+    ex, provider, log = _leg_executor(False, {"f/c": _down, "f/s": _ok, "f/p": _down}, open_for_s=60.0)
+    leg, plain = {"entry": CID, "model": "f/c", "until": 60.0}, {"entry": "f/p", "model": "f/p", "until": 60.0}
+    for called, moves in ((["f/p"], [leg]), ([], [leg, plain])):
+        del provider.calls[:]
+        del log.records[:]
+        with pytest.raises(RateLimited) as raised:
+            _cascade_call(ex, False)
+        exc = raised.value
+        assert (exc.model, _called(provider)) == ("f/s", called)
+        assert list(exc.health_moves) == moves
+        assert (log.records[-1]["throttle_event"], log.records[-1]["health_moves"]) == ("refused", moves)
+
+
+@UNTIL
+def test_a_handle_call_on_an_open_model_before_a_refused_entry_is_on_the_refusal_and_its_record(trial, until):
+    # the route is (the procedure, f/b); fn lets the handle call's ProviderError out, so the run ends error: a first
+    # call's error opens f/m and f/b answers, using its one request a minute, so the second call's f/b is refused
+    procedures = [_proc(lambda value, call: ProcedureResult(call(SMALL)), max_model_calls=1)]
+    limiter = RateLimiter({"f/b": {"rpm_limit": 1}}, clock=lambda: 0.0)
+    ex, provider, log, clock = health_executor({"f/m": _down, "f/b": _ok}, router=procedure_router(),
+                                               open_after_errors=1, open_for_s=10.0, rate_limiter=limiter)
+    assert ex.call("t", HEALTH_MESSAGES, procedures=procedures, prompt_tokens=1000).model == "f/b"
+    assert _called(provider) == ["f/m", "f/b"]
+    if trial:
+        clock.now = 10.0
+        ex._trials["f/m"] = object()
+    del provider.calls[:]
+    del log.records[:]
+    with pytest.raises(RateLimited) as raised:
+        ex.call("t", HEALTH_MESSAGES, procedures=procedures, prompt_tokens=1000)
+    exc = raised.value
+    assert (exc.model, provider.calls, [(a.model, a.outcome) for a in exc.attempts]) == ("f/b", [], [(PID, "error")])
+    move = {"entry": PID, "model": "f/m", "until": until}
+    assert list(exc.health_moves) == [move] and [dict(m) for m in exc.throttle_moves] == [_move("f/b")]
+    closing, record = log.records  # the procedure's closing record, after the move, then the throttle record
+    assert (closing["model"], closing["health_moves"]) == (PID, [move])
+    assert (record["throttle_event"], record["call_id"], record["health_moves"]) == ("refused", exc.call_id, [move])
+
+
+def test_a_workflow_steps_open_cheap_leg_that_hands_up_onto_a_refused_strong_leg_is_on_the_refusal():
+    # extract pinned to f/large uses its one request a minute; check pinned to the cascade f/small > f/large, whose
+    # f/small a pinned first call opened, so the cheap leg hands up with no call onto f/large, refused
+    limiter = _limiter({"f/large": {"rpm_limit": 1}})
+    log, counter = Log(), itertools.count()
+    provider = FakeProvider({"f/small": _fail, "f/large": SCRIPT["f/large"]})
+    executor = Executor(workflow_router(cascades=(CASCADE,), max_fallbacks=0), provider, monitor=log,
+                        clock=lambda: 0.0, now=lambda: TS, id_factory=lambda: f"id{next(counter)}",
+                        rate_limiter=limiter, open_after_errors=1)
+    with pytest.raises(AllModelsFailed):
+        executor.call("extract", STEP_MESSAGES["extract"], pin_route="f/small", pinned_by="test", allow_below_bar=True)
+    del provider.calls[:]
+    del log.records[:]
+    routes = (("extract", "f/large"), ("check", CASCADE_ID))
+    with pytest.raises(RateLimited) as raised:
+        executor.call_workflow(_pinned(executor, routes), STEP_MESSAGES, signals={"sig": lambda text: False})
+    exc = raised.value
+    assert (exc.run.failed_step, exc.model, exc.attempts) == ("check", "f/large", ())
+    assert [model for model, _ in provider.calls] == ["f/large"]  # the extract step's call alone
+    move = {"entry": CASCADE_ID, "model": "f/small", "until": 60.0}
+    assert list(exc.health_moves) == [move]
+    answered, record = log.records
+    assert (answered["model"], "health_moves" in answered) == ("f/large", False)
+    assert (record["throttle_event"], record["call_id"], record["health_moves"]) == ("refused", exc.call_id, [move])
