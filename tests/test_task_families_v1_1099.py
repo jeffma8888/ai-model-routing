@@ -10,6 +10,7 @@ import contextlib
 import inspect
 import io
 import json
+from collections import namedtuple
 from pathlib import Path
 
 import pytest
@@ -18,6 +19,7 @@ import model_routing
 from model_routing import Completion, Executor, FakeProvider, Model, Monitor, Registry, Router, Stats, Task
 from model_routing.cli import main
 from model_routing.demo import run_demo
+from model_routing.router import _exclusions
 from model_routing.tasks import load_tasks
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -30,6 +32,7 @@ CHEAP, STRONG = "fiction/cheap", "fiction/strong"
 MESSAGES = [{"role": "user", "content": "hi"}]
 DEMO_TASK = "demo_faithfulness_judge"
 MARK = "(restated at v1.1099, row FAMEX1)"
+Pair = namedtuple("Pair", "first second")
 # value, the end of the message after WORDS
 BAD = [
     ("small", "'small'"),
@@ -170,11 +173,10 @@ def test_the_probe_str_is_refused_where_the_list_form_excludes_the_family(value)
 
 
 def test_the_probe_call_is_never_made_and_the_list_form_calls_the_other_family(tmp_path):
-    calls = []
     with pytest.raises(ValueError, match="^task 'judge': exclude_families must be "):
         ex, calls, monitor = _executor(load_tasks(_tasks_file(tmp_path, "small"))["judge"])
         ex.call("judge", MESSAGES)  # v1.1098: one provider call on fiction/cheap, returned and recorded
-    assert calls == []
+    # load_tasks raises, so no executor or provider is ever built (review iter-1081 nit 1)
     ex, calls, monitor = _executor(load_tasks(_tasks_file(tmp_path, ["small"]))["judge"])
     result = ex.call("judge", MESSAGES)
     assert result.model == STRONG and calls == [STRONG] and [r["model"] for r in monitor.records] == [STRONG]
@@ -203,8 +205,9 @@ def test_select_exits_2_with_one_error_line_naming_the_task(demo, tmp_path, valu
     (("nobody",), ("nobody",)),
     (("small", "small"), ("small", "small")),
     ((" small", "Small"), (" small", "Small")),
+    (Pair("small", "big"), ("small", "big")),
 ], ids=["empty", "list", "tuple", "set", "frozenset", "mapping", "generator", "iterator", "unknown", "duplicate",
-        "padded-and-case"])
+        "padded-and-case", "namedtuple"])  # a tuple subclass now stored as a plain tuple
 def test_the_values_the_rule_allows_are_stored_as_a_tuple(value, stored):
     task = Task(name="judge", bar=0.7, exclude_families=value)
     assert task.exclude_families == stored and type(task.exclude_families) is tuple
@@ -214,6 +217,18 @@ def test_a_padded_item_is_matched_as_given():
     task = Task(name="judge", bar=0.7, min_samples=10, exclude_families=(" small",))
     decision = Router(_registry(), {"judge": task}, _stats()).select("judge")
     assert decision.primary == CHEAP  # no model's family is " small", so none is excluded
+
+
+@pytest.mark.parametrize("value", [v for v, _ in BAD], ids=IDS)
+def test_the_words_are_v1_1091s_for_exclude_models_with_the_task_and_the_field_named(value):
+    # review iter-1081 nit 4: _check_families keeps _exclusions' rule, so the two refusals stay alike
+    with pytest.raises(ValueError) as task_error:
+        Task(name="judge", bar=0.7, exclude_families=value)
+    with pytest.raises(ValueError) as router_error:
+        _exclusions(value)
+    words = str(router_error.value)
+    assert words.startswith("exclude_models must be ")
+    assert str(task_error.value) == "task 'judge': exclude_families" + words[len("exclude_models"):]
 
 
 def test_the_default_is_still_the_empty_tuple_and_a_task_stays_hashable():
@@ -284,6 +299,14 @@ def test_rule_2_points_to_the_block():
                        "v1.1099)") == 1
 
 
+def test_13_4_rule_1_points_to_the_block():
+    # review iter-1081 should-fix 1: the parent check reads the same field as 5.2 rule 2
+    lines = _section("### 13.4 ", "### 13.5 ").split("\n")
+    assert lines.count("1. the parent's family is in `task.exclude_families`: `parent_excluded_family` (from "
+                       "v1.1099 an iterable of non-empty strings that is not a `str` or `bytes`, checked when the "
+                       "task is built, 4.2 v1.1099)") == 1
+
+
 def _block():
     lines = _section("### 4.2 ", "### 4.3 ").split("\n")
     [at] = [i for i, x in enumerate(lines) if x.startswith("- v1.1099 a task's excluded families are checked when it "
@@ -312,7 +335,8 @@ def test_the_block_states_the_words_the_code_gives():
                  "`task 'judge': exclude_families must be an iterable of non-empty strings, not a str or bytes, got "
                  "'small'`", "got (5,), which holds 5`", "right after `confidence` and before the token counts",
                  "row TASK3", "row REG2", "row FAM1", "keeps its 93 names", "`_check_families(name, value)`",
-                 "marked restated at v1.1099, row FAMEX1"):
+                 "marked restated at v1.1099, row FAMEX1", "rule 1 of 13.4", "review iter-1081 should-fix 1",
+                 "a plain `tuple` even for a tuple subclass"):
         assert body.count(word) == 1, word
     for value, tail in BAD:
         with pytest.raises(ValueError) as caught:
@@ -323,8 +347,8 @@ def test_the_block_states_the_words_the_code_gives():
 
 LINE = ("- v1.1099 (2026-12-23): spec, code and tests (4.2, row FAMEX1, SCOUT iter 1080 probe). `Task` refuses an "
         "`exclude_families` that is a `str` or `bytes`, is no iterable or holds an item that is no non-empty `str`, "
-        "with a `ValueError` naming the task and the value in v1.1091's words for `exclude_models`, so `\"small\"` no "
-        "longer excludes nothing and routes, pays and records on the family it names; `load_tasks` passes it on. A "
+        "with a `ValueError` naming the task and the value in v1.1091's words for `exclude_models`, so `\"small\"` is "
+        "no longer read letter by letter to route, pay and record on the family it names; `load_tasks` passes it on. A "
         "family no registry holds, a duplicate and a padded item are taken.")
 CLAUSE = ("v1.1099, spec, code and tests: `Task` refuses an `exclude_families` that is a `str` or `bytes`, is no "
           "iterable or holds an item that is no non-empty `str`, naming the task and the value, so `\"small\"` is no "
