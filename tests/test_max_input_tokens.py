@@ -218,8 +218,9 @@ def test_design_states_v1_805_in_4_1_5_2_9_and_13_4():
     # and from v1.985 (row REG3) eleven more lines before the end, v1.985's item and its ten sub-bullets;
     # and in 5.2 from v1.1082 (row ROUTER1) seven more, v1.1082's item and its six sub-bullets,
     # and from v1.1091 (row EXCL1) six more, v1.1091's item and its five sub-bullets,
-    # and in 4.1 from v1.1100 (row FAM1) ten more, v1.1100's item and its nine sub-bullets
-    assert four.rstrip("\n").split("\n")[-24].startswith("- v1.805 max input (row FIT2; ")
+    # and in 4.1 from v1.1100 (row FAM1) ten more, v1.1100's item and its nine sub-bullets,
+    # and from v1.1119 (row SCOPE2) eleven more, v1.1119's item and its ten sub-bullets
+    assert four.rstrip("\n").split("\n")[-35].startswith("- v1.805 max input (row FIT2; ")
     for words in ("an `int` from 1 to `context_window` that is not a `bool`", "highest threshold is not below the cap",
                   "a fine-tune row takes none from its base row", "may over-state the most one call can cost",
                   "Tests: tests/test_max_input_tokens.py."):
@@ -306,13 +307,13 @@ def test_changelog_and_status_state_v1_805():
     # one further from the end from v1.875 (row BUDGET7b), whose CHANGELOG line ends the file
     # two further from the end from v1.876 and v1.877 (rows DEADLINE1a and DEADLINE1b1), whose CHANGELOG lines
     # end the file
-    line = CHANGELOG.read_text(encoding="utf-8").splitlines()[-314]
+    line = CHANGELOG.read_text(encoding="utf-8").splitlines()[-315]
     assert line.startswith("- v1.805 (2026-12-04): spec, code, data and tests (4.1, 5.2, 9, 13.4, row FIT2). ")
     assert line.isascii() and len(line.encode("utf-8")) <= 600
     [status] = [x for x in DESIGN.read_text(encoding="utf-8").split("\n") if x.startswith("Status: ")]
     # it led the line at v1.805, was second from v1.806 (row CACHE6a), third from v1.807 (row CACHE6b), fourth
     # from v1.808 (row T87) and fifth, the last, from v1.809 (row T91), where v1.804's clause left the line;
     # its own clause left the line at v1.810 (row BUDGET3a), its CHANGELOG line staying
-    assert status.startswith("Status: v1.1118, 2026-12-25 (v1.1118, ")
+    assert status.startswith("Status: v1.1119, 2026-12-25 (v1.1119, ")
     assert "; v1.805, " not in status and "(row FIT2)" not in status
-    assert status.endswith("(row SLICE1); earlier versions are in CHANGELOG.md)") and "; v1.804, " not in status
+    assert status.endswith("(row SLICE2); earlier versions are in CHANGELOG.md)") and "; v1.804, " not in status

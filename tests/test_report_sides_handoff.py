@@ -163,7 +163,7 @@ def test_the_changelog_holds_v1_924_and_restates_v1_923_s_line_in_place():
     # named test_the_changelog_ends_with_v1_924_and_restates_v1_923_s_line_in_place until v1.925 (row DEL1ib), whose
     # line follows it
     lines = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")
-    last, v1_923 = lines[-195], lines[-196]  # from v1.1118 (row SLICE4), whose line follows v1.1117's
+    last, v1_923 = lines[-196], lines[-197]  # from v1.1119 (row SCOPE2), whose line follows v1.1118's
     assert last == ("- v1.924 (2026-12-12): docs and tests (8.3, 15, row DOC97, review iter-861 should-fix 1 and 2, "
                     "nits 1, 3, 4 and 6). DESIGN 8.3 v1.923 says a side record groups as an attempt record with no "
                     "`pricing_basis` or `pinned_by` does, where it said one holds every key `report` groups by, and "
@@ -186,9 +186,9 @@ def test_v1_924_s_clause_has_left_the_status_line():
     # named test_the_status_line_holds_v1_924_second until v1.926 (row DEL1ic1), whose clause leads
     # named test_the_status_line_leads_with_v1_924 until v1.925 (row DEL1ib), whose clause leads
     status = DESIGN.read_text(encoding="utf-8").split("\n")[2]
-    assert status.startswith("Status: v1.1118, 2026-12-25 (v1.1118, ")
+    assert status.startswith("Status: v1.1119, 2026-12-25 (v1.1119, ")
     assert "; v1.924, " not in status and "(row DOC97)" not in status  # from v1.929 (row DOC98)
     assert "; v1.923, " not in status and "(row DEL1ia)" not in status  # from v1.928 (row DOC99)
     assert status.count("; v1.") == 4 and status.isascii() and not any(d in status for d in NO_DASH)
     assert "; v1.919, " not in status and "(row DOC91)" not in status  # v1.924's clause pushed v1.919's off
-    assert status.endswith("(row SLICE1); earlier versions are in CHANGELOG.md)")
+    assert status.endswith("(row SLICE2); earlier versions are in CHANGELOG.md)")

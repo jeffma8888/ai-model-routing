@@ -1,0 +1,363 @@
+"""DESIGN 4.1 v1.1119 (row SCOPE2, SCOUT iter 1100 probe; 4.1 v1.586, 4.2 v1.1106, 5.2 rule 5a): each entry of a
+model's `scope_tasks` is in 4.2 v1.1106's form for a task's name, a `str` whose type is `str` itself, not empty and
+with no white space at either end, refused naming the model when `Model` is built and naming the file and the row
+when a registry file loads, so a padded entry no longer scopes its model out of the task it names and routes that
+task to a dearer model. A misspelled entry in this form is still taken (row SCOPE3). Committed ahead of the code
+(v1.1119 red commit).
+"""
+
+import contextlib
+import dataclasses
+import inspect
+import io
+import json
+from pathlib import Path
+
+import pytest
+
+import model_routing
+from model_routing import Model, Registry, Router, Stats, Task, Variant
+from model_routing import registry as registry_module
+from model_routing.cli import main
+from model_routing.demo import run_demo
+
+ROOT = Path(__file__).resolve().parents[1]
+DESIGN = ROOT / "DESIGN.md"
+CHANGELOG = ROOT / "CHANGELOG.md"
+END = "; earlier versions are in CHANGELOG.md)"
+NO_DASH = ("\u2013", "\u2014")
+WORDS = "scope_tasks must be a tuple of non-empty strings with no white space at either end, got "
+CHEAP, STRONG = "fiction/cheap", "fiction/strong"
+MARK = "; restated at v1.1119, row SCOPE2"  # the two restated sentences' mark, not the block's words
+DEMO_TASK = "demo_faithfulness_judge"
+
+
+class Name(str):
+    pass
+
+
+class BadRepr(str):
+    def __repr__(self):
+        raise RuntimeError("no repr")
+
+
+def _no_dash(text):
+    return text.isascii() and not any(d in text for d in NO_DASH)
+
+
+def cheap(scope, **extra):
+    return Model(CHEAP, "cheap", 1.0, 2.0, 100_000, scope_tasks=scope, **extra)
+
+
+def strong():
+    return Model(STRONG, "strong", 10.0, 20.0, 100_000)
+
+
+def route(scope):
+    stats = Stats()
+    for model_id in (CHEAP, STRONG):
+        stats.add("judge", model_id, 95, 100)
+    router = Router(Registry([cheap(scope), strong()]), {"judge": Task(name="judge", bar=0.7)}, stats)
+    return router.select("judge")
+
+
+def row(model_id="fiction/cheap", **extra):
+    out = {"id": model_id, "family": "cheap", "price_in": 1.0, "price_out": 2.0, "context_window": 100_000}
+    out.update(extra)
+    return out
+
+
+def write(tmp_path, rows):
+    path = tmp_path / "models.json"
+    path.write_text(json.dumps({"models": rows}), encoding="utf-8")
+    return path
+
+
+def run(args):
+    out, err = io.StringIO(), io.StringIO()
+    with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
+        code = main(args)
+    return code, out.getvalue(), err.getvalue()
+
+
+@pytest.fixture(scope="module")
+def demo(tmp_path_factory):
+    out = tmp_path_factory.mktemp("demo")
+    run_demo(out)
+    return out
+
+
+def select(demo, registry):
+    return run(["select", DEMO_TASK, "--flavor", "cost_effective", "--registry", str(registry),
+                "--tasks", str(demo / "tasks.json"), "--stats", str(demo / "stats.json"), "--json"])
+
+
+# --- the probe ---------------------------------------------------------------------------------------------------
+
+def test_the_probe_control_still_routes_to_the_cheap_model():
+    assert route(("judge",)).primary == CHEAP
+
+
+@pytest.mark.parametrize("entry", [" judge ", "judge ", " judge", "\tjudge", "judge\n", "\u00a0judge"],
+                         ids=["both", "trailing", "leading", "leading-tab", "trailing-newline", "leading-nbsp"])
+def test_a_padded_entry_is_refused_where_it_routed_to_the_dearer_model(entry):
+    with pytest.raises(ValueError) as caught:
+        route((entry,))
+    assert str(caught.value) == f"model {CHEAP!r}: " + WORDS + f"({entry!r},), which holds {entry!r}"
+
+
+def test_the_misspelled_entry_is_still_taken_and_scopes_the_model_out():
+    # DESIGN 4.1 v1.1119 Not in this version: row SCOPE3
+    picked = route(("jduge",))
+    assert picked.primary == STRONG
+    assert {c.model_id: c.reason for c in picked.candidates}[CHEAP] == model_routing.OUT_OF_SCOPE
+
+
+# --- refused when a model is built ------------------------------------------------------------------------------
+
+BAD_ENTRIES = ["", " ", "\t", "judge ", " judge", None, 1, 1.5, True, b"judge", ["judge"], ("judge",)]
+BAD_IDS = ["empty", "space", "tab", "trailing", "leading", "None", "int", "float", "true", "bytes", "list", "tuple"]
+
+
+@pytest.mark.parametrize("entry", BAD_ENTRIES, ids=BAD_IDS)
+def test_model_refuses_the_entry_naming_the_model_the_value_and_the_entry(entry):
+    with pytest.raises(ValueError) as caught:
+        cheap(("judge", entry))
+    assert str(caught.value) == f"model {CHEAP!r}: " + WORDS + repr(("judge", entry)) + ", which holds " + repr(entry)
+
+
+@pytest.mark.parametrize("value", [["judge"], "judge", None, {"judge"}, frozenset(), 3],
+                         ids=["list", "str", "None", "set", "frozenset", "int"])
+def test_a_value_that_is_no_tuple_is_refused_naming_the_model(value):
+    with pytest.raises(ValueError) as caught:
+        cheap(value)
+    assert str(caught.value) == f"model {CHEAP!r}: " + WORDS + repr(value)
+
+
+def test_the_first_bad_entry_in_order_is_named():
+    with pytest.raises(ValueError) as caught:
+        cheap(("judge", " a", "b ", ""))
+    assert str(caught.value) == f"model {CHEAP!r}: " + WORDS + "('judge', ' a', 'b ', ''), which holds ' a'"
+
+
+def test_a_str_subclass_entry_is_refused_by_its_type():
+    with pytest.raises(ValueError) as caught:
+        cheap((Name("judge"),))
+    assert str(caught.value) == f"model {CHEAP!r}: " + WORDS + "('judge',), which holds 'judge' of type Name"
+
+
+def test_an_entry_whose_repr_raises_is_shown_by_its_type():
+    with pytest.raises(ValueError) as caught:
+        cheap((BadRepr("judge"),))
+    assert str(caught.value) == (f"model {CHEAP!r}: " + WORDS + "a value of type tuple whose repr raised, which holds "
+                                 "a value of type BadRepr whose repr raised")
+
+
+def test_a_variant_built_by_replace_is_checked_too():
+    base = cheap(("judge",))
+    with pytest.raises(ValueError) as caught:
+        dataclasses.replace(base, scope_tasks=("judge ",))
+    assert str(caught.value) == f"model {CHEAP!r}: " + WORDS + "('judge ',), which holds 'judge '"
+
+
+def test_the_check_runs_after_base_model_and_before_regions():
+    with pytest.raises(ValueError, match="^base_model must be None or a non-empty string"):
+        cheap((" judge",), base_model="")
+    with pytest.raises(ValueError) as caught:
+        cheap((" judge",), regions=("",))
+    assert str(caught.value) == f"model {CHEAP!r}: " + WORDS + "(' judge',), which holds ' judge'"
+
+
+GOOD = [("judge",), ("review_*",), ("judge@*",), ("judge@hard",), ("review table*",), ("ju?ge", "[jk]udge"),
+        ("Judge",), ("\u200bjudge",), ("judge\ufeff",), ("judge", "judge"), ()]
+
+
+@pytest.mark.parametrize("scope", GOOD)
+def test_an_entry_the_rule_allows_is_stored_as_given(scope):
+    model = cheap(scope)
+    assert model.scope_tasks == scope and all(type(x) is str for x in model.scope_tasks)
+
+
+@pytest.mark.parametrize("scope,primary", [(("ju*",), CHEAP), (("j?dge",), CHEAP), (("judge@*",), STRONG),
+                                           (("Judge",), STRONG), (("\u200bjudge",), STRONG), ((), CHEAP)])
+def test_an_entry_the_rule_allows_routes_as_before(scope, primary):
+    assert route(scope).primary == primary
+
+
+# --- refused when a registry file loads ------------------------------------------------------------------------
+
+def test_load_refuses_the_probe_row_naming_the_file_the_row_and_the_model(tmp_path):
+    bad = row(scope_tasks=[" judge ", "judge@*  "])
+    path = write(tmp_path, [bad])
+    with pytest.raises(ValueError) as caught:
+        Registry.load(path)
+    assert str(caught.value) == (f"{path}: invalid model row {bad!r}: model {CHEAP!r}: " + WORDS
+                                 + "(' judge ', 'judge@*  '), which holds ' judge '")
+
+
+@pytest.mark.parametrize("entry", ["", "  ", "judge ", "\tjudge", 5, None, True, ["judge"], {"judge": 1}],
+                         ids=["empty", "spaces", "trailing", "leading-tab", "number", "null", "true", "array", "object"])
+def test_load_refuses_each_bad_entry_in_its_words(tmp_path, entry):
+    bad = row(scope_tasks=["judge", entry])
+    path = write(tmp_path, [row(STRONG, family="strong"), bad])
+    with pytest.raises(ValueError) as caught:
+        Registry.load(path)
+    assert str(caught.value) == (f"{path}: invalid model row {bad!r}: model {CHEAP!r}: " + WORDS
+                                 + repr(("judge", entry)) + ", which holds " + repr(entry))
+
+
+def test_a_value_that_is_no_list_keeps_v1_586s_words(tmp_path):
+    bad = row(scope_tasks="judge")
+    path = write(tmp_path, [bad])
+    with pytest.raises(ValueError) as caught:
+        Registry.load(path)
+    assert str(caught.value) == f"{path}: invalid model row {bad!r}: scope_tasks must be a list of task names or patterns, got 'judge'"
+
+
+def test_load_keeps_the_entries_the_rule_allows_and_its_variants_keep_them(tmp_path):
+    path = write(tmp_path, [row(scope_tasks=["judge", "review_*", "judge@hard"], variants={"high": {}}),
+                            row(STRONG, family="strong", scope_tasks=[])])
+    registry = Registry.load(path)
+    assert registry.get(CHEAP).scope_tasks == ("judge", "review_*", "judge@hard")
+    assert registry.get(CHEAP + "@high").scope_tasks == ("judge", "review_*", "judge@hard")
+    assert registry.get(STRONG).scope_tasks == ()
+
+
+def test_a_directly_built_variant_is_checked():
+    with pytest.raises(ValueError) as caught:
+        Model(CHEAP + "@hi", "cheap", 1.0, 2.0, 100_000, variant=Variant("hi"), scope_tasks=(" judge",))
+    assert str(caught.value) == f"model {CHEAP + '@hi'!r}: " + WORDS + "(' judge',), which holds ' judge'"
+
+
+@pytest.mark.parametrize("entry", [" " + DEMO_TASK, DEMO_TASK + " ", ""], ids=["leading", "trailing", "empty"])
+def test_select_exits_2_with_one_error_line_naming_the_file_and_the_model(demo, tmp_path, entry):
+    raw = json.loads((demo / "models.json").read_text(encoding="utf-8"))
+    first = raw["models"][0]
+    first["scope_tasks"] = [entry]
+    path = tmp_path / "models.json"
+    path.write_text(json.dumps(raw), encoding="utf-8")
+    code, out, err = select(demo, path)
+    assert code == 2 and out == ""
+    assert err.startswith("error: ") and err.endswith("\n") and err.count("\n") == 1
+    assert str(path) in err
+    assert err.rstrip("\n").endswith(f": model {first['id']!r}: " + WORDS + f"({entry!r},), which holds {entry!r}")
+
+
+def test_the_demo_files_still_select_with_a_scope_in_form(demo, tmp_path):
+    raw = json.loads((demo / "models.json").read_text(encoding="utf-8"))
+    raw["models"][0]["scope_tasks"] = [DEMO_TASK, "demo_*"]
+    path = tmp_path / "models.json"
+    path.write_text(json.dumps(raw), encoding="utf-8")
+    code, out, err = select(demo, path)
+    assert code == 0 and err == "" and json.loads(out)["primary"]
+
+
+def test_no_committed_models_file_holds_scope_tasks():
+    files = [p for p in ROOT.rglob("*.json") if ".venv" not in p.parts and ".git" not in p.parts
+             and '"models"' in p.read_text(encoding="utf-8", errors="replace")]
+    assert files and not [p for p in files if '"scope_tasks"' in p.read_text(encoding="utf-8")]
+
+
+# --- the code ---------------------------------------------------------------------------------------------------
+
+def test_the_check_is_a_function_of_registry_py_and_the_docstring_names_the_rule():
+    check = registry_module._check_scope
+    assert "4.1 v1.1119" in check.__doc__ and ".strip()" in inspect.getsource(check)
+    assert "4.1 v1.1119" in Model.__doc__
+    assert "_check_scope(self.id, self.scope_tasks)" in inspect.getsource(Model.__post_init__)
+
+
+def test_the_package_keeps_its_names():
+    assert len(model_routing.__all__) == 93 and "_check_scope" not in model_routing.__all__
+
+
+# --- the spec -------------------------------------------------------------------------------------------------------
+
+def _lines():
+    return DESIGN.read_text(encoding="utf-8").split("\n")
+
+
+def _block():
+    lines = _lines()
+    [at] = [k for k, x in enumerate(lines) if x.startswith("- v1.1119 a model's scope entry in a task name's form ")]
+    return lines, at
+
+
+def test_the_block_ends_4_1_after_v1_1100s_tests_item():
+    lines, at = _block()
+    assert lines[at - 1].startswith("  - Tests (tests/test_model_family_v1_1100.py): ")
+    subs = []
+    k = at + 1
+    while lines[k].startswith("  - "):
+        subs.append(lines[k][4:].split(":", 1)[0])
+        k += 1
+    assert subs == ["Rule", "Where", "Messages", "Commands", "Not in this version", "No major version", "Unchanged",
+                    "Restated in place", "Code", "Tests (tests/test_model_scope_v1_1119.py)"]
+    assert lines[k] == "" and lines[k + 1] == "### 4.2 Task (`tasks.py`)"
+    for x in lines[at:k]:
+        assert _no_dash(x) and len(x.encode("utf-8")) <= 6000 and "``" not in x
+
+
+def test_the_block_states_the_words_the_code_gives(tmp_path):
+    lines, at = _block()
+    text = "\n".join(lines[at:at + 11])
+    for words in ("model <id!r>: " + WORDS + "<value>", ", which holds <entry>",
+                  "model 'fiction/cheap': " + WORDS + "(' judge ',), which holds ' judge '",
+                  "model 'fiction/cheap': " + WORDS + "['judge']",
+                  "<path>: invalid model row <row!r>: model 'fiction/cheap': " + WORDS
+                  + "(' judge ', 'judge@*  '), which holds ' judge '",
+                  "scope_tasks must be a tuple of non-empty strings, got <value!r>",
+                  'Model("fiction/cheap", "cheap", 1.0, 2.0, 100_000, scope_tasks=(" judge ",))',
+                  " of type <type>", "(' judge ', 'judge@*  ')", '("jduge",)', '["review_*"]'):
+        assert "`" + words + "`" in text, words
+    for words in ("row SCOPE3", "keeps its 93 names", "after `base_model` and before `regions`", "U+200B"):
+        assert words in text, words
+    with pytest.raises(ValueError) as caught:
+        Model("fiction/cheap", "cheap", 1.0, 2.0, 100_000, scope_tasks=(" judge ",))
+    assert str(caught.value) == "model 'fiction/cheap': " + WORDS + "(' judge ',), which holds ' judge '"
+    with pytest.raises(ValueError) as caught:
+        cheap(["judge"])
+    assert str(caught.value) == "model 'fiction/cheap': " + WORDS + "['judge']"
+    assert MARK not in text
+
+
+R19 = "4.1 v1.1119" + MARK
+
+
+@pytest.mark.parametrize("prefix,words", [
+    ("- v1.586 task scope (row SCOPE1): `Model` gains a last field, `scope_tasks: tuple[str, ...] = ()`, ",
+     "a repeated pattern is kept and matches as one. From v1.1119 an entry that is padded or no plain `str` is "
+     "refused too, in words naming the model (" + R19 + ")."),
+    ("- v1.586 `Registry.load` reads the optional `scope_tasks` key of a row: ",
+     "otherwise a list of non-empty strings, kept in file order as a tuple (from v1.1119 each in 4.2 v1.1106's form "
+     "for a task's name, refused by `Model` naming the model, " + R19 + ");"),
+], ids=["v1.586-model", "v1.586-load"])
+def test_the_sentences_are_restated_in_place(prefix, words):
+    [line] = [x for x in _lines() if x.startswith(prefix)]
+    assert line.count(words) == 1
+
+
+def test_the_mark_is_in_the_two_restated_sentences_alone():
+    assert DESIGN.read_text(encoding="utf-8").count(MARK) == 2
+
+
+LINE = ("- v1.1119 (2026-12-25): spec, code and tests (4.1, row SCOPE2, SCOUT iter 1100 probe). `Model` refuses a "
+        "`scope_tasks` entry that is padded, empty or no plain `str`, naming the model and the entry, when it is built "
+        "and when `Registry.load` reads a row, so a padded entry such as `\" judge \"` no longer scopes its model out "
+        "of `judge` and routes the task to a model at ten times the price. A misspelled entry is still taken (row "
+        "SCOPE3). No results file changes.")
+CLAUSE = ("v1.1119, spec, code and tests: a model's `scope_tasks` entry is refused, naming the model, when it is padded, "
+          "empty or no plain `str`, when a `Model` is built and when `Registry.load` reads it, so a padded entry no "
+          "longer scopes the model out of the task it names and routes that task to a dearer model (row SCOPE2)")
+
+
+def test_the_changelog_ends_with_v1_1119_and_the_status_line_leads_with_it():
+    line = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")
+    assert line[-1] == LINE
+    assert line[-2].startswith("- v1.1118 (2026-12-25): ")
+    assert sum(x.startswith("- v1.1119 ") for x in line) == 1
+    assert _no_dash(LINE) and len(LINE.encode("utf-8")) <= 600 and " bytes" not in LINE
+    status = _lines()[2]
+    assert status.startswith("Status: v1.1119, 2026-12-25 (" + CLAUSE + "; v1.1118, spec, code and tests: ")
+    assert status.endswith("(row SLICE2)" + END) and "(row SLICE1)" not in status and "; v1.1114, " not in status
+    assert status.count("; v1.") == 4 and _no_dash(status) and len(status.encode("utf-8")) <= 6000
