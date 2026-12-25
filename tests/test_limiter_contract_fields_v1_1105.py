@@ -5,8 +5,9 @@ To v1.1104 the contract's sentence on what the executor sets on the refusal a ca
 `.health_moves` (7 v1.1103), and of what it reads back for the throttle record `.attempts` and `.throttle_moves`
 alone, though from v1.1103 that record reads `.health_moves` on every path. Only `.call`'s route loop sets
 `.health_moves`, so on the pair path, `.call_pair` and a hand-off given a `harness`, the record reads the
-constructor's `()`. From v1.1105 the sentence names both fields and says so, and that a refusal class that never runs
-`RateLimited.__init__` is outside the contract: under a monitor its pair refusal ends the call in an `AttributeError`
+constructor's `()` unless the refusal holds its own. From v1.1105 the sentence names both fields and says so, and
+that a refusal class that never runs `RateLimited.__init__` and holds no `.health_moves` of its own is outside the
+contract: under a monitor its pair refusal ends the call in an `AttributeError`
 from v1.1103, where to v1.1102 it was raised with its throttle record, and with no monitor, or through the route
 loop, it is raised as before. 7 v1.1103's lead keeps its words.
 
@@ -92,10 +93,12 @@ def test_with_no_monitor_that_pair_refusal_is_raised_as_before(path):
         go()
     assert raised.value is limiter.raised[-1] and len(limiter.raised) == 3
     assert raised.value.call_id == "id0" and not hasattr(raised.value, "health_moves")
+    # the pair loop sets the rest of what 4.6 names, `.deadline_cut` among them (7 v1.899; review iter-1089 nit 2)
+    assert raised.value.deadline_cut == () and raised.value.attempts == () and len(raised.value.throttle_moves) == 3
 
 
 @pytest.mark.parametrize("monitored", [True, False], ids=["monitor", "no monitor"])
-def test_through_the_route_loop_that_refusal_is_raised_with_its_throttle_record(monitored):
+def test_through_the_route_loop_that_refusal_is_raised_as_itself(monitored):
     limiter, log, counter = _RefusesEach(), Log(), itertools.count()
     executor = Executor(call_router(), FakeProvider({}), monitor=log if monitored else None, clock=lambda: 0.0,
                         now=lambda: TS, id_factory=lambda: f"id{next(counter)}", rate_limiter=limiter)
@@ -137,8 +140,9 @@ SAID = ("it sets `.attempts`, `.decision`, `.throttle_moves`, `.run`, `.call_id`
         "`.call_workflow` `.decision` of any that reaches it",
         "the constructor's None and `()` until a call sets them (7 v1.798; restated at v1.875, review iter-786 nit 1); "
         "only `.call`'s route loop sets `.health_moves` (7 v1.1103), so the throttle record of a pair refusal, one "
-        "that `.call_pair` or a hand-off given a `harness` raises, reads the constructor's `()`, and a refusal class "
-        "that never runs `RateLimited.__init__` is outside this contract: under a monitor its pair refusal ends the "
+        "that `.call_pair` or a hand-off given a `harness` raises, reads the constructor's `()` unless the refusal "
+        "holds a `.health_moves` of its own, and a refusal class that never runs `RateLimited.__init__` and holds "
+        "no `.health_moves` of its own is outside this contract: under a monitor its pair refusal ends the "
         "call in an `AttributeError` from v1.1103, where to v1.1102 it was raised with its throttle record, and with "
         "no monitor, or through the route loop, it is raised as before (restated at v1.1105, row HEALTH3d, review "
         "iter-1086 should-fix 1 to 3, where this sentence named neither `.deadline_cut` nor `.health_moves`; 7 "
@@ -161,18 +165,19 @@ def test_design_4_6_v1_873_names_both_fields_and_the_pair_paths_reliance_on_the_
     seven = lines[next(i for i, x in enumerate(lines) if x.startswith("## 7. Execution with fallback")):
                   next(i for i, x in enumerate(lines) if x.startswith("## 8. Monitoring"))]
     [lead] = [x for x in seven if x.startswith("- v1.1103 a skip kept on a closing `RateLimited` (row HEALTH3, ")]
-    assert "AttributeError" not in lead and "v1.1105" not in lead  # 7 v1.1103's lead keeps its words
+    # 7 v1.1103's lead keeps its words, which tests/test_rate_limited_health_v1_1103.py pins (review iter-1089 nit 4)
+    assert "AttributeError" not in lead and "v1.1105" not in lead
 
 
 LINE = ("- v1.1105 (2026-12-24): docs and tests (4.6, row HEALTH3d, review iter-1086 should-fix 1 to 3). DESIGN 4.6 "
         "v1.873's contract names `.deadline_cut` and `.health_moves` among the fields the executor sets on a refusal "
         "and `.health_moves` among those its throttle record reads back, and says a refusal class that never runs "
-        "`RateLimited.__init__` is outside it, its pair refusal ending in an `AttributeError` under a monitor from "
-        "v1.1103. No function, message or output changes.")
+        "`RateLimited.__init__` and holds no `.health_moves` of its own is outside it, its pair refusal ending in "
+        "an `AttributeError` under a monitor from v1.1103. No function, message or output changes.")
 CLAUSE = ("v1.1105, docs and tests: DESIGN 4.6 v1.873's contract names `.deadline_cut` and `.health_moves` among the "
           "fields the executor sets on a refusal and `.health_moves` among those the throttle record reads back, and "
-          "says a refusal class that never runs `RateLimited.__init__` ends a pair call under a monitor in an "
-          "`AttributeError` from v1.1103 (row HEALTH3d)")
+          "says a refusal class that never runs `RateLimited.__init__` and holds no `.health_moves` of its own ends a "
+          "pair call under a monitor in an `AttributeError` from v1.1103 (row HEALTH3d)")
 
 
 def test_the_changelog_ends_with_v1_1105_and_the_status_line_leads_with_it():
