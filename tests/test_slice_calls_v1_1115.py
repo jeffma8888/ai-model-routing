@@ -207,6 +207,16 @@ def test_select_slice_is_a_usage_error_in_its_words(demo, text):
     assert err.splitlines()[-1] == CLI + repr(text)
 
 
+@pytest.mark.parametrize("text", [" hard", "hard ", " ", ""], ids=["leading", "trailing", "space", "empty"])
+def test_promote_slice_is_a_usage_error_in_the_same_words(text):
+    # review iter-1102 should-fix 2: promote --slice shares _slice_name, so it is a fifth reader
+    code, out, err = run(["promote", "--task", "judge", "--challenger", "fiction/strong", "--margin", "0.05",
+                          "--slice", text])
+    assert code == 2 and out == ""
+    assert err.splitlines()[0].startswith("usage: model-routing promote")
+    assert err.splitlines()[-1] == CLI + repr(text)
+
+
 def test_select_slice_the_rule_allows_still_selects(demo):
     code, out, err = run(_select_argv(demo, "very hard"))
     assert code in (0, 3) and "argument --slice" not in err
@@ -359,7 +369,8 @@ def test_the_block_states_the_words_the_code_gives():
     assert "`a value of type <type> whose repr raised`" in text and "` of type <type>`" in text
     assert "`NoModelClearsBar: no model clears the bar 0.95 for task 'judge' slice 'hard'`" in text
     assert "`task name must be a non-empty string with no white space at either end, got 'judge@hard '`" in text
-    assert "row SLICE3" in text
+    assert "row SLICE3 (review iter-1102 should-fix 1)" in text and "`select --window` and `drift`" in text
+    assert "its five readers take that form" in text and "`select --slice` and `promote --slice` (10)" in text
 
 
 R15 = "4.2 v1.1115; restated at v1.1115, row SLICE2"
@@ -384,7 +395,10 @@ R15 = "4.2 v1.1115; restated at v1.1115, row SLICE2"
     ("- v1.514 slices (row STRAT2): `Outcome` gains a last field, ",
      "anything else must be a non-empty `str` that holds no `@` (from v1.1115 one in 4.2 v1.1114's form, " + R15
      + "), on a row whose `task` holds no `@` (as a"),
-], ids=["v1.1114-calls", "v1.1114-code", "4.3-v1.511", "5.2-v1.511", "10-v1.511", "12.1-v1.514"])
+    ("  - Tests (tests/test_slice_names_v1_1114.py): ",  # review iter-1102 should-fix 3
+     "`select`'s own words, the trailing and the leading padded call slice and `is_slice_name` as at v1.1113 (from "
+     "v1.1115 in v1.1115's words and form, " + R15 + ");"),
+], ids=["v1.1114-calls", "v1.1114-code", "4.3-v1.511", "5.2-v1.511", "10-v1.511", "12.1-v1.514", "v1.1114-tests"])
 def test_the_sentences_are_restated_in_place(prefix, words):
     [line] = [x for x in _lines() if x.startswith(prefix)]
     assert line.count(words) == 1
