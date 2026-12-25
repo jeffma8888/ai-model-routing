@@ -85,7 +85,7 @@ def test_with_no_monitor_the_pair_refusal_is_raised_with_an_empty_tuple(path, bu
     limiter, exc = _run(path, build, None)
     assert exc is limiter.raised[-1] and len(limiter.raised) == 3
     assert exc.health_moves == () and exc.call_id == "id0" and exc.deadline_cut == ()
-    assert OWN[0] == {"entry": "f/x", "model": "f/x", "until": 99.0}  # the refusal's own moves are replaced, not changed
+    assert OWN[0] == {"entry": "f/x", "model": "f/x", "until": 99.0}  # the own moves replaced, not changed
 
 
 @PATHS
@@ -181,10 +181,10 @@ def test_design_7_v1_1113_follows_the_v1_1103_bullet_and_states_why_and_what_is_
 
 
 LINE = ("- v1.1113 (2026-12-25): spec, code and tests (7, 4.6, row HEALTH3f, review iter-1089 nit 5). The pair loop of "
-        "`.call_pair` and of a hand-off given a `harness` sets `.health_moves` to `()` on the refusal it raises, before "
-        "its throttle record, so a refusal class that never runs `RateLimited.__init__` is raised under a monitor with "
-        "that record as to v1.1102, not ended in an `AttributeError`, and a refusal's own `.health_moves` no longer "
-        "reaches a pair's record. DESIGN 4.6 v1.873's contract is restated.")
+        "`.call_pair` and of a hand-off given a `harness` sets `.health_moves` to `()` on the refusal it raises, "
+        "before its throttle record, so a refusal class that never runs `RateLimited.__init__` is raised under a "
+        "monitor with that record as to v1.1102, not ended in an `AttributeError`, and a refusal's own "
+        "`.health_moves` no longer reaches a pair's record. DESIGN 4.6 v1.873's contract is restated.")
 CLAUSE = ("v1.1113, spec, code and tests: the pair loop sets `.health_moves` to `()` on the refusal it raises, before "
           "its throttle record, so a caller's refusal class that never runs `RateLimited.__init__` is raised under a "
           "monitor with that record as to v1.1102, not ended in an `AttributeError` (row HEALTH3f)")
