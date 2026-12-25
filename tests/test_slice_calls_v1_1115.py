@@ -7,6 +7,7 @@ red commit).
 """
 
 import contextlib
+import importlib
 import inspect
 import io
 import json
@@ -17,7 +18,6 @@ import pytest
 import model_routing
 from model_routing import Completion, Executor, FakeProvider, Model, Monitor, Registry, Router, Stats, Task
 from model_routing import cli as cli_module
-from model_routing import evaluate as evaluate_module
 from model_routing import router as router_module
 from model_routing import stats as stats_module
 from model_routing import tasks as tasks_module
@@ -27,6 +27,8 @@ from model_routing.evaluate import load_outcomes, outcomes_from_rows
 from model_routing.router import NoModelClearsBar
 from model_routing.stats import calibrate_from_results
 from model_routing.tasks import is_slice_name
+
+evaluate_module = importlib.import_module("model_routing.evaluate")  # the package's evaluate is the function
 
 ROOT = Path(__file__).resolve().parents[1]
 DESIGN = ROOT / "DESIGN.md"

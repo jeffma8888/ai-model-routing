@@ -72,10 +72,10 @@ def _row_to_outcome(row, registry: Optional[Registry], slice_by: Optional[str] =
         raise ValueError(f"outcome row needs 'cost_usd' or both token counts: {row!r}")
     name = None if slice_by is None else row.get(slice_by)
     if name is not None:
-        # v1.514: a slice is a 4.2 slice name, on a task whose name holds no '@' (as 4.3)
+        # v1.514: a slice is a 4.2 slice name, on a task whose name holds no '@' (as 4.3); its form 4.2 v1.1115's
         if not is_slice_name(name) or "@" in row["task"]:
-            raise ValueError(f"a slice must be a non-empty string without '@' on a task "
-                             f"without '@': {row!r}")
+            raise ValueError(f"a slice must be a non-empty string without '@' and with no white space at either end "
+                             f"on a task without '@': {row!r}")
     return Outcome(row["task"], row["item"], row["model"], row["correct"], cost, name,
                    row.get("escalated"))
 

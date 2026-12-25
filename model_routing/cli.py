@@ -291,9 +291,11 @@ def _depth(text: str) -> int:
 
 
 def _slice_name(text: str) -> str:
-    """``select --slice S`` (DESIGN 10, v1.511): a non-empty name without '@'."""
+    """``select --slice S`` (DESIGN 10, v1.511; 4.2 v1.1115): a non-empty name without '@' and with no white space at
+    either end."""
     if not is_slice_name(text):
-        raise argparse.ArgumentTypeError(f"must be a non-empty name without '@', got {text!r}")
+        raise argparse.ArgumentTypeError(f"must be a non-empty name without '@' and with no white space at either end, "
+                                         f"got {text!r}")
     return text
 
 

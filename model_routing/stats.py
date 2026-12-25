@@ -1163,9 +1163,9 @@ def calibrate_from_results(rows: Iterable[dict], *, workflows: Optional[Mapping[
         slice_name = row.get("slice")
         keys = [task]
         if slice_name is not None:
-            if not is_slice_name(slice_name) or not isinstance(task, str) or "@" in task:
-                raise ValueError(f"'slice' must be a non-empty string without '@' on a task "
-                                 f"without '@': {row!r}")
+            if not is_slice_name(slice_name) or not isinstance(task, str) or "@" in task:  # DESIGN 4.2 v1.1115
+                raise ValueError(f"'slice' must be a non-empty string without '@' and with no white space at either "
+                                 f"end on a task without '@': {row!r}")
             keys.append(f"{task}@{slice_name}")
         if "rerun" not in row:
             if isinstance(row.get("item"), str):

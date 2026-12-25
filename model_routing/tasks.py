@@ -80,24 +80,31 @@ def _check_families(task_name: str, value) -> Tuple[str, ...]:
 
 
 def is_slice_name(value) -> bool:
-    """A slice name (DESIGN 4.2 v1.511): a non-empty str that holds no '@'. A task's own ``slices`` keys take
-    the stricter form ``_check_slice_name`` checks (DESIGN 4.2 v1.1114)."""
-    return isinstance(value, str) and value != "" and "@" not in value
+    """A slice name (DESIGN 4.2 v1.511): a non-empty str that holds no '@'; from v1.1115 one in the form a task's
+    own ``slices`` keys take from v1.1114, a ``str`` whose type is ``str`` itself, with no white space at either end
+    (DESIGN 4.2 v1.1115), so a call's slice, ``select --slice``, a calibration row's and an outcome row's take it."""
+    return type(value) is str and value != "" and value == value.strip() and "@" not in value
+
+
+def _shown_slice(value: object) -> str:
+    """A refused slice name shown as DESIGN 4.2 v1.1114 shows one: ``_shown``'s text, and a ``str`` subclass's
+    followed by `` of type <type>`` when its ``repr`` gives one (DESIGN 4.2 v1.1115)."""
+    shown = _shown(value)
+    raised = f"a value of type {type(value).__name__} whose repr raised"
+    if isinstance(value, str) and type(value) is not str and shown != raised:  # a subclass, named by its type too
+        shown += f" of type {type(value).__name__}"
+    return shown
 
 
 def _check_slice_name(task_name: str, value: object) -> None:
     """A key of a task's ``slices`` (DESIGN 4.2 v1.1114): a task name's form (4.2 v1.1106), a non-empty ``str`` whose
     type is ``str`` itself, with no white space at either end, that holds no '@' (4.2 v1.511); anything else a
-    ``ValueError`` naming the task and the value, a subclass by its type too. ``is_slice_name`` keeps v1.511's rule,
-    since the calls, the CLI, evaluate and the stats rows read it."""
-    if type(value) is str and value and value == value.strip() and "@" not in value:
+    ``ValueError`` naming the task and the value, a subclass by its type too. From v1.1115 ``is_slice_name`` checks
+    this form, for the calls, the CLI, evaluate and the stats rows too (DESIGN 4.2 v1.1115)."""
+    if is_slice_name(value):
         return
-    shown = _shown(value)
-    raised = f"a value of type {type(value).__name__} whose repr raised"
-    if isinstance(value, str) and type(value) is not str and shown != raised:  # a subclass, named by its type too
-        shown += f" of type {type(value).__name__}"
     raise ValueError(f"task {task_name!r}: slice name must be a non-empty string without '@' and with no white space "
-                     f"at either end, got {shown}")
+                     f"at either end, got {_shown_slice(value)}")
 
 
 def _check_slice(task_name: str, name, values) -> Dict[str, object]:

@@ -14,7 +14,7 @@ from .priors import Priors
 from .procedures import Procedure
 from .registry import Model, Registry, _batch_prices, _cache_prices, _tier_prices
 from .stats import Stats, WorkflowCandidate, wilson_lower_bound, workflow_candidates
-from .tasks import Cascade, Task, Workflow, is_slice_name
+from .tasks import Cascade, Task, Workflow, _shown_slice, is_slice_name
 
 EXCLUDED_MODEL = "excluded_model"
 EXCLUDED_FAMILY = "excluded_family"
@@ -552,8 +552,9 @@ class Router:
         call sent to the provider at once, which prices every route at standard rates and names no
         ``price_kind``, as for a task that is not batchable (5.2 v1.785). Raises
         ``KeyError`` for an unknown task or generator, ``ValueError`` for an unknown flavor, a
-        ``prompt_tokens`` that is not an integer >= 0, a ``slice`` that is not a non-empty
-        string without '@', a sliced task whose name holds '@' or whose slice key is
+        ``prompt_tokens`` that is not an integer >= 0, a ``slice`` that is not a slice name (a non-empty
+        ``str`` without '@' and with no white space at either end, DESIGN 4.2 v1.1115), a sliced task whose name
+        holds '@' or whose slice key is
         another task, a ``cascades`` that is not a bool, or, with ``cascades`` True, a
         registry ID equal to a cascade's ``id``, ``procedures`` that is not a list or tuple of
         ``Procedure``, two of them with one ``id`` or a registry ID equal to one's ``id``,
@@ -566,8 +567,9 @@ class Router:
         if flavor not in FLAVORS:
             raise ValueError(f"unknown flavor {flavor!r}; expected one of {FLAVORS}")
         _check_prompt_tokens(prompt_tokens)
-        if slice is not None and not is_slice_name(slice):
-            raise ValueError(f"slice must be a non-empty string without '@', got {slice!r}")
+        if slice is not None and not is_slice_name(slice):  # DESIGN 4.2 v1.1115
+            raise ValueError("slice must be a non-empty string without '@' and with no white space at either end, "
+                             f"got {_shown_slice(slice)}")
         if not isinstance(cascades, bool):
             raise ValueError(f"cascades must be a bool, got {cascades!r}")
         if not isinstance(procedures, (list, tuple)) \
