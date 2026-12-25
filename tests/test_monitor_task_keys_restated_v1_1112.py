@@ -1,0 +1,185 @@
+"""DESIGN 8.2 v1.1112 (row TASKN2a, review iter-1097 should-fix 1): 8.2 v1.1110's Unchanged bullet says which mappings
+a monitor holds and floors as at v1.1109, one whose `items()` lists the pairs v1.1109's `dict(tasks)` copied, and that
+on one whose `items()` lists another task than that copy held, `.tasks` now holds the listed task where v1.1109 held the
+copied one.
+
+A docs-and-tests version: the code is v1.1110's, so there is no red commit. To v1.1109 the constructor held
+`dict(tasks)`, so a monitor built on that copy, a plain `dict`, holds and floors as a v1.1109 monitor on the mapping did;
+each case the sentence names is run against it. This file also pins the sentence's place and the CHANGELOG and Status
+lines.
+"""
+
+import inspect
+from collections.abc import Mapping
+from pathlib import Path
+from types import MappingProxyType
+
+import pytest
+
+from model_routing import Monitor, Task
+
+ROOT = Path(__file__).resolve().parents[1]
+DESIGN = ROOT / "DESIGN.md"
+CHANGELOG = ROOT / "CHANGELOG.md"
+END = "; earlier versions are in CHANGELOG.md)"
+NO_DASH = ("\u2013", "\u2014")
+MARK = "(restated at v1.1112, row TASKN2a)"
+UNCHANGED = ("  - Unchanged: a monitor built with no `tasks`, or on a mapping each of whose keys is its task's name, records "
+             "and flags as at v1.1109, so every record, anomaly record and file line keeps its bytes; the demo and every "
+             "evidence and research script build no monitor with `tasks`, so every evidence file and README transcript "
+             "keeps its bytes; `model_routing.__all__` keeps its 93 names.")
+SENTENCE = "From v1.1112 (row TASKN2a, review iter-1097 should-fix 1) that mapping is one whose `items()` lists the pairs v1.1109's `dict(tasks)` copied, as a plain `dict`, a `types.MappingProxyType` of one and a mapping that is no `dict` whose `keys()` and `[]` answer as its `items()` lists are; on a mapping each of whose keys is its task's name but whose `items()` lists another task than that copy held, such as a mapping that is no `dict` whose `[]` answers another task than its `items()` lists, or a `dict` subclass whose `items()` lists other pairs than it holds, v1.1109's `.tasks` held the copied task and v1.1110's holds the listed one (Read once), so that key's records are floored by the listed task's `min_cache_hit_rate` and `cache_miss_calls` where v1.1109 floored them by the copied one's (tests/test_monitor_task_keys_restated_v1_1112.py) (restated at v1.1112, row TASKN2a)."
+CLAUSE = "v1.1112, docs and tests: DESIGN 8.2 v1.1110's Unchanged bullet says a monitor holds and floors as at v1.1109 on a mapping whose `items()` lists the pairs v1.1109's `dict(tasks)` copied, and that on one whose `[]` or `items()` answers otherwise `.tasks` now holds the listed task where v1.1109 held the copied one (row TASKN2a)"
+LINE = "- v1.1112 (2026-12-25): docs and tests (8.2, row TASKN2a, review iter-1097 should-fix 1). DESIGN 8.2 v1.1110's Unchanged bullet says a monitor holds and floors as at v1.1109 on a mapping whose `items()` lists the pairs v1.1109's `dict(tasks)` copied, and that on one whose `items()` lists another task than that copy held, a mapping that is no `dict` whose `[]` answers otherwise or a `dict` subclass whose `items()` does, `.tasks` now holds the listed task where v1.1109 held the copied one. No function, message or output changes."
+
+FLOOR = Task("judge", bar=0.7, min_cache_hit_rate=0.8, cache_miss_calls=1)  # floors a cache miss
+PLAIN = Task("judge", bar=0.7)  # floors nothing
+REC = {"call_id": "c1", "task": "judge", "model": "fiction/cheap", "input_tokens": 10, "cached_input_tokens": 0}
+
+
+def _no_dash(text):
+    return text.isascii() and not any(d in text for d in NO_DASH)
+
+
+def _lines():
+    return DESIGN.read_text(encoding="utf-8").split("\n")
+
+
+def _floors(tasks):
+    """Whether a monitor on ``tasks`` writes a cache-miss anomaly record for one attempt of ``judge`` with no cached
+    input token."""
+    monitor = Monitor(tasks=tasks)
+    monitor.record(dict(REC))
+    anomalies = [r.get("anomaly") for r in monitor.records]
+    assert anomalies in ([None], [None, "cache_miss"])
+    return anomalies == [None, "cache_miss"]
+
+
+class Plain(Mapping):
+    """A mapping that is no dict, whose ``keys()`` and ``[]`` answer as its ``items()`` lists."""
+
+    def __init__(self, pairs):
+        self._pairs = dict(pairs)
+
+    def __getitem__(self, key):
+        return self._pairs[key]
+
+    def __iter__(self):
+        return iter(self._pairs)
+
+    def __len__(self):
+        return len(self._pairs)
+
+
+class Answers(Plain):
+    """A mapping that is no dict: its ``items()`` lists one pair and its ``[]`` answers another task."""
+
+    def __init__(self, listed, answered):
+        super().__init__(listed)
+        self.answered = answered
+
+    def __getitem__(self, key):
+        return self.answered
+
+    def items(self):
+        return iter(list(self._pairs.items()))
+
+
+class Lists(dict):
+    """A ``dict`` subclass whose ``items()`` lists other pairs than it holds."""
+
+    def __init__(self, held, listed):
+        super().__init__(held)
+        self.listed = dict(listed)
+
+    def items(self):
+        return iter(list(self.listed.items()))
+
+
+# --- the sentence -------------------------------------------------------------------------------------------------
+
+def _block():
+    lines = _lines()
+    [at] = [i for i, x in enumerate(lines) if x.startswith("- v1.1110 a monitor's tasks keyed by their names ")]
+    end = at + 1
+    while lines[end].startswith("  - "):
+        end += 1
+    return lines, at, end
+
+
+def test_v1_1110s_unchanged_bullet_ends_with_the_v1_1112_sentence():
+    lines, at, end = _block()
+    [unchanged] = [x for x in lines[at + 1:end] if x.startswith("  - Unchanged: ")]
+    assert unchanged == UNCHANGED + " " + SENTENCE  # its earlier words keep their bytes
+    assert _no_dash(unchanged) and len(unchanged.encode("utf-8")) <= 6000
+    text = "\n".join(lines)
+    assert text.count(SENTENCE) == 1 and text.count(MARK) == 1
+
+
+def test_the_sentence_names_the_cases_and_this_file():
+    for words in ("a plain `dict`, a `types.MappingProxyType` of one and a mapping that is no `dict` whose `keys()` "
+                  "and `[]` answer as its `items()` lists",
+                  "a mapping that is no `dict` whose `[]` answers another task than its `items()` lists",
+                  "a `dict` subclass whose `items()` lists other pairs than it holds",
+                  "v1.1109's `.tasks` held the copied task and v1.1110's holds the listed one (Read once)",
+                  "(tests/test_monitor_task_keys_restated_v1_1112.py)"):
+        assert words in SENTENCE, words
+
+
+def test_the_read_once_bullet_still_says_what_v1_1109_held():
+    lines, at, end = _block()
+    [read_once] = [x for x in lines[at + 1:end] if x.startswith("  - Read once: ")]
+    assert ("To v1.1109 the type check read `items()` and `dict(tasks)` read the mapping again, by its `keys()` and "
+            "`[]` for a mapping that is no `dict`") in read_once
+
+
+# --- the cases, against v1.1109's copy ----------------------------------------------------------------------------
+
+@pytest.mark.parametrize("make", [dict, MappingProxyType, Plain], ids=["dict", "proxy", "plain"])
+def test_a_mapping_whose_items_list_the_copied_pairs_holds_and_floors_as_at_v1_1109(make):
+    tasks = make({"judge": FLOOR})
+    assert dict(tasks) == dict(tasks.items()) == {"judge": FLOOR}
+    assert Monitor(tasks=tasks).tasks == dict(tasks)
+    assert _floors(tasks) and _floors(dict(tasks))
+
+
+def test_a_mapping_that_is_no_dict_whose_brackets_answer_another_task_holds_the_listed_one():
+    tasks = Answers({"judge": FLOOR}, PLAIN)
+    assert dict(tasks) == {"judge": PLAIN}  # what v1.1109 held
+    assert Monitor(tasks=tasks).tasks == {"judge": FLOOR}  # the listed task, from v1.1110
+    assert _floors(tasks) and not _floors(dict(tasks))
+
+
+def test_the_other_way_round_the_listed_task_floors_nothing_where_the_copied_one_floored():
+    tasks = Answers({"judge": PLAIN}, FLOOR)
+    assert dict(tasks) == {"judge": FLOOR}
+    assert Monitor(tasks=tasks).tasks == {"judge": PLAIN}
+    assert not _floors(tasks) and _floors(dict(tasks))
+
+
+def test_a_dict_subclass_whose_items_list_other_pairs_holds_the_listed_ones():
+    tasks = Lists({"judge": PLAIN}, {"judge": FLOOR})
+    assert dict(tasks) == {"judge": PLAIN}  # a dict's own entries, what v1.1109 held
+    assert Monitor(tasks=tasks).tasks == {"judge": FLOOR}
+    assert _floors(tasks) and not _floors(dict(tasks))
+
+
+def test_the_code_is_v1_1110s():
+    source = inspect.getsource(Monitor.__init__)
+    assert "pairs = tuple(tasks.items()) if isinstance(tasks, Mapping) else None" in source
+    assert "self.tasks = None if tasks is None else dict(pairs)" in source
+    assert "dict(tasks)" not in source
+
+
+# --- the CHANGELOG and Status lines -------------------------------------------------------------------------------
+
+def test_the_changelog_ends_with_v1_1112_and_the_status_line_leads_with_it():
+    line = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")
+    assert line[-1] == LINE
+    assert line[-2].startswith("- v1.1111 (2026-12-25): ")
+    assert sum(x.startswith("- v1.1112 ") for x in line) == 1
+    assert _no_dash(LINE) and len(LINE.encode("utf-8")) <= 600 and " bytes" not in LINE
+    status = _lines()[2]
+    assert status.startswith("Status: v1.1112, 2026-12-25 (" + CLAUSE + "; v1.1111, spec, code and tests: ")
+    assert status.endswith("(row BUD1)" + END) and "(row CI38a)" not in status and "; v1.1107, " not in status
+    assert status.count("; v1.") == 4 and _no_dash(status) and len(status.encode("utf-8")) <= 6000
