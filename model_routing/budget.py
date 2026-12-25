@@ -44,6 +44,18 @@ def _plain(value) -> bool:
     return type(value) is str and bool(value) and value == value.strip()
 
 
+def _tags_shown(tags) -> str:
+    """``tags`` shown in a refusal of its form (DESIGN 7 v1.1109, 4.6 v1.1108): tasks.py's ``_shown`` of the
+    mapping and, when its ``repr`` did not raise, `` with a key or value of type <type>`` for each ``str`` subclass
+    among its keys and values, sorted and joined by ``, `` (review iter-1094 nit 1)."""
+    shown = _shown(tags)
+    if shown == f"a value of type {type(tags).__name__} whose repr raised":
+        return shown
+    types = sorted({type(x).__name__ for pair in tags.items() for x in pair
+                    if isinstance(x, str) and type(x) is not str})
+    return shown + (" with a key or value of type " + ", ".join(types) if types else "")
+
+
 def _instant(at) -> datetime:
     """``at``, an ISO 8601 timestamp, as an aware UTC datetime; no offset reads as UTC (4.6)."""
     if not isinstance(at, str):
@@ -88,7 +100,8 @@ class Budget:
         value = self.limit_usd
         if (not isinstance(value, bool) and isinstance(value, (int, float)) and value < 0
                 and (isinstance(value, int) or math.isfinite(value))):  # 4.6 v1.1108: in the words 0 is
-            raise ValueError(f"budget {self.name!r} limit_usd must be above 0, got {value!r}")
+            raise ValueError(f"budget {self.name!r} limit_usd must be above 0, "
+                             f"got {_shown(value)}")  # 7 v1.1109: by _shown, so -10**5000 names the budget
         limit = _amount(self.limit_usd, f"budget {self.name!r} limit_usd")
         if limit <= 0:
             raise ValueError(f"budget {self.name!r} limit_usd must be above 0, "
@@ -114,7 +127,7 @@ class Budget:
                              f"got {self.tags!r}")
         if not all(_plain(key) and _plain(value) for key, value in self.tags.items()):  # 4.6 v1.1108
             raise ValueError(f"budget {self.name!r} tags keys and values must be non-empty strings with no white "
-                             f"space at either end, got {_shown(self.tags)}")
+                             f"space at either end, got {_tags_shown(self.tags)}")  # 7 v1.1109
         object.__setattr__(self, "tags", dict(self.tags))
         if not isinstance(self.strict, bool):
             raise ValueError(f"budget {self.name!r} strict must be a bool, got {self.strict!r}")

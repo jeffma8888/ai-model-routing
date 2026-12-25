@@ -16,7 +16,7 @@ from dataclasses import dataclass, replace
 from datetime import datetime, timezone
 from typing import Callable, Dict, Iterable, List, Optional, Sequence, Tuple
 
-from .budget import BudgetExceeded, BudgetLedger, RateLimited, RateLimiter, _instant, billing_bound
+from .budget import BudgetExceeded, BudgetLedger, RateLimited, RateLimiter, _instant, _plain, _tags_shown, billing_bound
 from .delegation import DELEGATE, INLINE, DelegationDecision
 from .procedures import Procedure
 from .providers import Provider, ProviderError, _seconds
@@ -2046,6 +2046,9 @@ def _call_tags(tags, reserved: Tuple[str, ...] = (), by: str = "") -> Dict[str, 
             isinstance(key, str) and isinstance(value, str) for key, value in tags.items())):
         raise ValueError(f"tags must be None or a mapping of str to str, got {tags!r}")
     tags = dict(tags or {})  # DESIGN 7 v1.1074: the one copy the call's records read, taken at the check
+    if not all(_plain(key) and _plain(value) for key, value in tags.items()):  # 7 v1.1109: 4.6 v1.1108's form
+        raise ValueError("tags keys and values must be non-empty strings with no white space at either end, "
+                         f"got {_tags_shown(tags)}")
     if names := sorted(key for key in reserved if key in tags):  # v1.11, v1.691 and v1.732: on the checked copy
         raise ValueError(f"tag names {', '.join(names)} are set by {by}; pass other names")
     return tags

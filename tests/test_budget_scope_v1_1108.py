@@ -91,7 +91,8 @@ def test_the_tasks_the_rule_allows_are_stored_as_given(task):
                          ids=["key padded", "value padded", "key empty", "value empty", "key trailing", "value newline",
                               "second key", "key subclass", "value subclass"])
 def test_budget_refuses_tags_in_their_words(tags):
-    assert _refused(TAGS_WORDS, tags=tags) == TAGS_WORDS + repr(tags)
+    subclass = " with a key or value of type Name" if any(type(x) is Name for x in [*tags, *tags.values()]) else ""
+    assert _refused(TAGS_WORDS, tags=tags) == TAGS_WORDS + repr(tags) + subclass  # the type from v1.1109 (row BUD2)
 
 
 def test_a_tags_mapping_whose_repr_raises_is_named_by_its_type():
