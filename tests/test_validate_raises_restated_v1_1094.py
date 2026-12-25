@@ -458,29 +458,30 @@ def test_the_changelog_holds_v1_1094_and_its_clause_has_left_the_status_line():
     # test_the_changelog_holds_v1_1094_and_its_clause_ends_the_status_line until v1.1099 (row FAMEX1),
     # whose clause pushed v1.1094's off
     line = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")
-    assert line[-13].startswith("- v1.1094 (2026-12-23): docs and tests (7, row JSONV1b, review iter-1073 "
+    assert line[-14].startswith("- v1.1094 (2026-12-23): docs and tests (7, row JSONV1b, review iter-1073 "
                                "should-fix 1 to 3). ")
-    assert line[-13].endswith(" No function, message or output changes.")
-    assert line[-14].startswith("- v1.1093 (2026-12-23): ")
-    assert line[-12].startswith("- v1.1095 (2026-12-23): ")  # from v1.1095 (row STKEY1)
-    assert line[-11].startswith("- v1.1096 (2026-12-23): ")  # from v1.1096 (row EXEC3b)
-    assert line[-10].startswith("- v1.1097 (2026-12-23): ")  # from v1.1097 (row MSG1d)
-    assert line[-9].startswith("- v1.1098 (2026-12-23): ")  # from v1.1098 (row CAL3c)
-    assert line[-8].startswith("- v1.1099 (2026-12-23): ")  # from v1.1099 (row FAMEX1)
-    assert line[-7].startswith("- v1.1100 (2026-12-23): ")  # from v1.1100 (row FAM1)
-    assert line[-6].startswith("- v1.1101 (2026-12-23): ")  # from v1.1101 (row CAL3d)
-    assert line[-5].startswith("- v1.1102 (2026-12-23): ")  # from v1.1102 (row STKEY1a)
-    assert line[-4].startswith("- v1.1103 (2026-12-24): ")  # from v1.1103 (row HEALTH3)
-    assert line[-3].startswith("- v1.1104 (2026-12-24): ")  # from v1.1104 (row HEALTH3c)
-    assert line[-2].startswith("- v1.1105 (2026-12-24): ")  # from v1.1105 (row HEALTH3d)
-    assert line[-1].startswith("- v1.1106 (2026-12-24): ")  # from v1.1106 (row TASKN1)
-    assert line[-13].isascii() and not any(d in line[-13] for d in NO_DASH) and len(line[-13].encode("utf-8")) <= 600
-    assert " bytes" not in line[-13]  # a CHANGELOG line holds no byte count (15 v1.361)
+    assert line[-14].endswith(" No function, message or output changes.")
+    assert line[-15].startswith("- v1.1093 (2026-12-23): ")
+    assert line[-13].startswith("- v1.1095 (2026-12-23): ")  # from v1.1095 (row STKEY1)
+    assert line[-12].startswith("- v1.1096 (2026-12-23): ")  # from v1.1096 (row EXEC3b)
+    assert line[-11].startswith("- v1.1097 (2026-12-23): ")  # from v1.1097 (row MSG1d)
+    assert line[-10].startswith("- v1.1098 (2026-12-23): ")  # from v1.1098 (row CAL3c)
+    assert line[-9].startswith("- v1.1099 (2026-12-23): ")  # from v1.1099 (row FAMEX1)
+    assert line[-8].startswith("- v1.1100 (2026-12-23): ")  # from v1.1100 (row FAM1)
+    assert line[-7].startswith("- v1.1101 (2026-12-23): ")  # from v1.1101 (row CAL3d)
+    assert line[-6].startswith("- v1.1102 (2026-12-23): ")  # from v1.1102 (row STKEY1a)
+    assert line[-5].startswith("- v1.1103 (2026-12-24): ")  # from v1.1103 (row HEALTH3)
+    assert line[-4].startswith("- v1.1104 (2026-12-24): ")  # from v1.1104 (row HEALTH3c)
+    assert line[-3].startswith("- v1.1105 (2026-12-24): ")  # from v1.1105 (row HEALTH3d)
+    assert line[-2].startswith("- v1.1106 (2026-12-24): ")  # from v1.1106 (row TASKN1)
+    assert line[-1].startswith("- v1.1107 (2026-12-24): ")  # from v1.1107 (row CI38a)
+    assert line[-14].isascii() and not any(d in line[-14] for d in NO_DASH) and len(line[-14].encode("utf-8")) <= 600
+    assert " bytes" not in line[-14]  # a CHANGELOG line holds no byte count (15 v1.361)
     status = _design().split("\n")[2]
-    assert status.startswith("Status: v1.1106, 2026-12-24 (v1.1106, ")  # the newest version leads (each version moves this pin)
+    assert status.startswith("Status: v1.1107, 2026-12-24 (v1.1107, ")  # the newest version leads (each version moves this pin)
     assert "(row STKEY1); v1.1094, " not in status  # from v1.1099 (row FAMEX1), whose clause pushed v1.1094's off
     assert "its tests pin each (row JSONV1b)" not in status  # from v1.1099 (row FAMEX1)
-    assert status.endswith("(row STKEY1a)" + END) and "(row EXEC3)" not in status and "; v1.1089, " not in status  # from v1.1106 (row TASKN1)
+    assert status.endswith("(row HEALTH3)" + END) and "(row EXEC3)" not in status and "; v1.1089, " not in status  # from v1.1107 (row CI38a)
     assert "; v1.1090, " not in status and "(row EXEC3a)" not in status  # from v1.1095 (row STKEY1)
     assert "; v1.1091, " not in status and "(row EXCL1)" not in status  # from v1.1096 (row EXEC3b)
     assert "; v1.1092, " not in status and "(row JSONV1)" not in status  # from v1.1097 (row MSG1d)
@@ -493,4 +494,5 @@ def test_the_changelog_holds_v1_1094_and_its_clause_has_left_the_status_line():
     assert "; v1.1099, " not in status and "(row FAMEX1)" not in status  # from v1.1104 (row HEALTH3c)
     assert "; v1.1100, " not in status and "(row FAM1)" not in status  # from v1.1105 (row HEALTH3d)
     assert "; v1.1101, " not in status and "(row CAL3d)" not in status  # from v1.1106 (row TASKN1)
+    assert "; v1.1102, " not in status and "(row STKEY1a)" not in status  # from v1.1107 (row CI38a)
     assert status.count("; v1.") == 4 and status.isascii() and len(status.encode("utf-8")) <= 6000

@@ -305,13 +305,18 @@ CLAUSE = ("v1.1106, spec, code and tests: `Task` refuses a `name` that is no `st
           "whose task is padded (row TASKN1)")
 
 
-def test_the_changelog_ends_with_v1_1106_and_the_status_line_leads_with_it():
+def test_the_changelog_holds_v1_1106_and_its_clause_comes_second_in_the_status_line():
+    # named test_the_changelog_ends_with_v1_1106_and_the_status_line_leads_with_it until v1.1107 (row CI38a),
+    # whose line follows it and whose clause leads
     line = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")
-    assert line[-1] == LINE
-    assert line[-2].startswith("- v1.1105 (2026-12-24): ")
+    assert line[-2] == LINE
+    assert line[-3].startswith("- v1.1105 (2026-12-24): ")
+    assert line[-1].startswith("- v1.1107 (2026-12-24): ")  # from v1.1107 (row CI38a)
     assert sum(x.startswith("- v1.1106 ") for x in line) == 1
     assert _no_dash(LINE) and len(LINE.encode("utf-8")) <= 600 and " bytes" not in LINE
     status = _lines()[2]
-    assert status.startswith("Status: v1.1106, 2026-12-24 (" + CLAUSE + "; v1.1105, docs and tests: ")
-    assert status.endswith("(row STKEY1a)" + END) and "(row CAL3d)" not in status and "; v1.1101, " not in status
+    assert status.startswith("Status: v1.1107, 2026-12-24 (v1.1107, ")  # the newest version leads (each version moves this pin)
+    assert status.count("(row CI38a); " + CLAUSE + "; v1.1105, docs and tests: ") == 1  # from v1.1107 (row CI38a)
+    assert status.endswith("(row HEALTH3)" + END) and "(row CAL3d)" not in status and "; v1.1101, " not in status  # from v1.1107 (row CI38a)
+    assert "; v1.1102, " not in status and "(row STKEY1a)" not in status  # from v1.1107 (row CI38a)
     assert status.count("; v1.") == 4 and _no_dash(status) and len(status.encode("utf-8")) <= 6000

@@ -269,25 +269,29 @@ CLAUSE = ("v1.1103, spec, code and tests: a `RateLimited` that `.call`'s route l
           "the skip (row HEALTH3)")
 
 
-def test_the_changelog_holds_v1_1103_and_its_clause_comes_second_in_the_status_line():
+def test_the_changelog_holds_v1_1103_and_its_clause_ends_the_status_line():
     # named test_the_changelog_ends_with_v1_1103_and_the_status_line_leads_with_it until v1.1104 (row HEALTH3c),
-    # whose line follows it and whose clause leads
+    # whose line follows it and whose clause leads, and
+    # test_the_changelog_holds_v1_1103_and_its_clause_comes_second_in_the_status_line until v1.1107 (row CI38a),
+    # whose clause made v1.1103's the line's last
     line = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")
-    assert line[-4] == LINE
-    assert line[-5].startswith("- v1.1102 (2026-12-23): ")
-    assert line[-3].startswith("- v1.1104 (2026-12-24): ")  # from v1.1104 (row HEALTH3c)
-    assert line[-2].startswith("- v1.1105 (2026-12-24): ")  # from v1.1105 (row HEALTH3d)
-    assert line[-1].startswith("- v1.1106 (2026-12-24): ")  # from v1.1106 (row TASKN1)
+    assert line[-5] == LINE
+    assert line[-6].startswith("- v1.1102 (2026-12-23): ")
+    assert line[-4].startswith("- v1.1104 (2026-12-24): ")  # from v1.1104 (row HEALTH3c)
+    assert line[-3].startswith("- v1.1105 (2026-12-24): ")  # from v1.1105 (row HEALTH3d)
+    assert line[-2].startswith("- v1.1106 (2026-12-24): ")  # from v1.1106 (row TASKN1)
+    assert line[-1].startswith("- v1.1107 (2026-12-24): ")  # from v1.1107 (row CI38a)
     assert sum(x.startswith("- v1.1103 ") for x in line) == 1
     assert LINE.isascii() and not any(d in LINE for d in NO_DASH) and len(LINE.encode("utf-8")) <= 600
     assert " bytes" not in LINE
     status = DESIGN.read_text(encoding="utf-8").split("\n")[2]
-    assert status.startswith("Status: v1.1106, 2026-12-24 (v1.1106, ")  # the newest version leads (each version moves this pin)
-    assert status.count("(row HEALTH3c); " + CLAUSE + "; v1.1102, spec, code and tests: ") == 1  # from v1.1104 (row HEALTH3c)
-    assert status.endswith("(row STKEY1a)" + END) and "(row CAL3c)" not in status and "; v1.1098, " not in status  # from v1.1106 (row TASKN1)
+    assert status.startswith("Status: v1.1107, 2026-12-24 (v1.1107, ")  # the newest version leads (each version moves this pin)
+    assert status.endswith("(row HEALTH3c); " + CLAUSE + END)  # from v1.1107 (row CI38a), the line's last
+    assert status.endswith("(row HEALTH3)" + END) and "(row CAL3c)" not in status and "; v1.1098, " not in status  # from v1.1107 (row CI38a)
     assert "; v1.1099, " not in status and "(row FAMEX1)" not in status  # from v1.1104 (row HEALTH3c)
     assert "; v1.1100, " not in status and "(row FAM1)" not in status  # from v1.1105 (row HEALTH3d)
     assert "; v1.1101, " not in status and "(row CAL3d)" not in status  # from v1.1106 (row TASKN1)
+    assert "; v1.1102, " not in status and "(row STKEY1a)" not in status  # from v1.1107 (row CI38a)
     assert status.count("; v1.") == 4 and not any(d in status for d in NO_DASH)
     assert len(status.encode("utf-8")) <= 6000
 
