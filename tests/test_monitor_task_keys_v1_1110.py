@@ -261,9 +261,9 @@ def test_the_restated_sentences():
     assert checks.endswith(" as `report --cache` refuses it (8.3 v1.590). From v1.1110 also, at construction, a "
                            "`tasks` key that is not its task's `name`, in 5.2 v1.1082's words (8.2 v1.1110) " + MARK + ".")
     [other] = [x for x in lines if x.startswith("  - The other entry points that take a `tasks` mapping: ")]
-    assert other.endswith(" Not in this version: those three keep their checks as at v1.1081. From v1.1110 a `Monitor` "
-                          "refuses such a key when it is built (8.2 v1.1110), and `delegation_follow` still takes one "
-                          "(row TASKN3) " + MARK + ".")
+    assert (" Not in this version: those three keep their checks as at v1.1081. From v1.1110 a `Monitor` "
+            "refuses such a key when it is built (8.2 v1.1110), and `delegation_follow` still takes one "
+            "(row TASKN3) " + MARK + ". From v1.1111 ") in other  # v1.1111 (row TASKN3) adds a last sentence
     [item] = [x for x in lines if x.startswith("  - Router, workflows and monitors: ")]
     assert item.endswith(" A `Budget`'s `task` is row BUD1. Taken at v1.1110: a `Monitor` refuses, when it is built, a "
                          "`tasks` key that is not its task's `name`, so a padded key or one that names another task is "
@@ -271,13 +271,18 @@ def test_the_restated_sentences():
     assert "\n".join(lines).count(MARK) == 3
 
 
-def test_the_changelog_ends_with_v1_1110_and_the_status_line_leads_with_it():
+def test_the_changelog_holds_v1_1110_and_its_clause_comes_second_in_the_status_line():
+    # named test_the_changelog_ends_with_v1_1110_and_the_status_line_leads_with_it until v1.1111 (row TASKN3),
+    # whose line follows it and whose clause leads
     line = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")
-    assert line[-1] == LINE
-    assert line[-2].startswith("- v1.1109 (2026-12-25): ")
+    assert line[-2] == LINE
+    assert line[-3].startswith("- v1.1109 (2026-12-25): ")
+    assert line[-1].startswith("- v1.1111 (2026-12-25): ")  # from v1.1111 (row TASKN3)
     assert sum(x.startswith("- v1.1110 ") for x in line) == 1
     assert _no_dash(LINE) and len(LINE.encode("utf-8")) <= 600 and " bytes" not in LINE
     status = _lines()[2]
-    assert status.startswith("Status: v1.1110, 2026-12-25 (" + CLAUSE + "; v1.1109, spec, code and tests: ")
-    assert status.endswith("(row TASKN1)" + END) and "(row HEALTH3d)" not in status and "; v1.1105, " not in status
+    assert status.startswith("Status: v1.1111, 2026-12-25 (v1.1111, ")  # the newest version leads (each version moves this pin)
+    assert status.count("(row TASKN3); " + CLAUSE + "; v1.1109, spec, code and tests: ") == 1  # from v1.1111 (row TASKN3)
+    assert status.endswith("(row CI38a)" + END) and "(row HEALTH3d)" not in status and "; v1.1105, " not in status  # from v1.1111 (row TASKN3)
+    assert "; v1.1106, " not in status and "(row TASKN1)" not in status  # from v1.1111 (row TASKN3)
     assert status.count("; v1.") == 4 and _no_dash(status) and len(status.encode("utf-8")) <= 6000

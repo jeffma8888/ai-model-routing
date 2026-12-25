@@ -294,36 +294,37 @@ def test_the_changelog_holds_v1_1086_and_its_clause_has_left_the_status_line():
     # test_the_changelog_holds_v1_1086_and_its_clause_ends_the_status_line until v1.1091 (row EXCL1),
     # whose clause pushed v1.1086's off
     line = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")
-    assert line[-25].startswith("- v1.1086 (2026-12-22): spec, code and tests (7, row EXEC1a, review iter-1064 "
+    assert line[-26].startswith("- v1.1086 (2026-12-22): spec, code and tests (7, row EXEC1a, review iter-1064 "
                                "should-fix 1 and 2). ")
-    assert line[-25].endswith(" `.record_mode`, `.call_pair` and a hand-off given a harness still run.")
-    assert line[-26].startswith("- v1.1085 (2026-12-22): ")
-    assert line[-24].startswith("- v1.1087 (2026-12-23): ")  # from v1.1087 (row EXEC1b)
-    assert line[-23].startswith("- v1.1088 (2026-12-23): ")  # from v1.1088 (row EXEC2)
-    assert line[-22].startswith("- v1.1089 (2026-12-23): ")  # from v1.1089 (row EXEC3)
-    assert line[-21].startswith("- v1.1090 (2026-12-23): ")  # from v1.1090 (row EXEC3a)
-    assert line[-20].startswith("- v1.1091 (2026-12-23): ")  # from v1.1091 (row EXCL1)
-    assert line[-19].startswith("- v1.1092 (2026-12-23): ")  # from v1.1092 (row JSONV1)
-    assert line[-18].startswith("- v1.1093 (2026-12-23): ")  # from v1.1093 (row JSONV1a)
-    assert line[-17].startswith("- v1.1094 (2026-12-23): ")  # from v1.1094 (row JSONV1b)
-    assert line[-16].startswith("- v1.1095 (2026-12-23): ")  # from v1.1095 (row STKEY1)
-    assert line[-15].startswith("- v1.1096 (2026-12-23): ")  # from v1.1096 (row EXEC3b)
-    assert line[-14].startswith("- v1.1097 (2026-12-23): ")  # from v1.1097 (row MSG1d)
-    assert line[-13].startswith("- v1.1098 (2026-12-23): ")  # from v1.1098 (row CAL3c)
-    assert line[-12].startswith("- v1.1099 (2026-12-23): ")  # from v1.1099 (row FAMEX1)
-    assert line[-11].startswith("- v1.1100 (2026-12-23): ")  # from v1.1100 (row FAM1)
-    assert line[-10].startswith("- v1.1101 (2026-12-23): ")  # from v1.1101 (row CAL3d)
-    assert line[-9].startswith("- v1.1102 (2026-12-23): ")  # from v1.1102 (row STKEY1a)
-    assert line[-8].startswith("- v1.1103 (2026-12-24): ")  # from v1.1103 (row HEALTH3)
-    assert line[-7].startswith("- v1.1104 (2026-12-24): ")  # from v1.1104 (row HEALTH3c)
-    assert line[-6].startswith("- v1.1105 (2026-12-24): ")  # from v1.1105 (row HEALTH3d)
-    assert line[-5].startswith("- v1.1106 (2026-12-24): ")  # from v1.1106 (row TASKN1)
-    assert line[-4].startswith("- v1.1107 (2026-12-24): ")  # from v1.1107 (row CI38a)
-    assert line[-3].startswith("- v1.1108 (2026-12-25): ")  # from v1.1108 (row BUD1)
-    assert line[-2].startswith("- v1.1109 (2026-12-25): ")  # from v1.1109 (row BUD2)
-    assert line[-1].startswith("- v1.1110 (2026-12-25): ")  # from v1.1110 (row TASKN2)
+    assert line[-26].endswith(" `.record_mode`, `.call_pair` and a hand-off given a harness still run.")
+    assert line[-27].startswith("- v1.1085 (2026-12-22): ")
+    assert line[-25].startswith("- v1.1087 (2026-12-23): ")  # from v1.1087 (row EXEC1b)
+    assert line[-24].startswith("- v1.1088 (2026-12-23): ")  # from v1.1088 (row EXEC2)
+    assert line[-23].startswith("- v1.1089 (2026-12-23): ")  # from v1.1089 (row EXEC3)
+    assert line[-22].startswith("- v1.1090 (2026-12-23): ")  # from v1.1090 (row EXEC3a)
+    assert line[-21].startswith("- v1.1091 (2026-12-23): ")  # from v1.1091 (row EXCL1)
+    assert line[-20].startswith("- v1.1092 (2026-12-23): ")  # from v1.1092 (row JSONV1)
+    assert line[-19].startswith("- v1.1093 (2026-12-23): ")  # from v1.1093 (row JSONV1a)
+    assert line[-18].startswith("- v1.1094 (2026-12-23): ")  # from v1.1094 (row JSONV1b)
+    assert line[-17].startswith("- v1.1095 (2026-12-23): ")  # from v1.1095 (row STKEY1)
+    assert line[-16].startswith("- v1.1096 (2026-12-23): ")  # from v1.1096 (row EXEC3b)
+    assert line[-15].startswith("- v1.1097 (2026-12-23): ")  # from v1.1097 (row MSG1d)
+    assert line[-14].startswith("- v1.1098 (2026-12-23): ")  # from v1.1098 (row CAL3c)
+    assert line[-13].startswith("- v1.1099 (2026-12-23): ")  # from v1.1099 (row FAMEX1)
+    assert line[-12].startswith("- v1.1100 (2026-12-23): ")  # from v1.1100 (row FAM1)
+    assert line[-11].startswith("- v1.1101 (2026-12-23): ")  # from v1.1101 (row CAL3d)
+    assert line[-10].startswith("- v1.1102 (2026-12-23): ")  # from v1.1102 (row STKEY1a)
+    assert line[-9].startswith("- v1.1103 (2026-12-24): ")  # from v1.1103 (row HEALTH3)
+    assert line[-8].startswith("- v1.1104 (2026-12-24): ")  # from v1.1104 (row HEALTH3c)
+    assert line[-7].startswith("- v1.1105 (2026-12-24): ")  # from v1.1105 (row HEALTH3d)
+    assert line[-6].startswith("- v1.1106 (2026-12-24): ")  # from v1.1106 (row TASKN1)
+    assert line[-5].startswith("- v1.1107 (2026-12-24): ")  # from v1.1107 (row CI38a)
+    assert line[-4].startswith("- v1.1108 (2026-12-25): ")  # from v1.1108 (row BUD1)
+    assert line[-3].startswith("- v1.1109 (2026-12-25): ")  # from v1.1109 (row BUD2)
+    assert line[-2].startswith("- v1.1110 (2026-12-25): ")  # from v1.1110 (row TASKN2)
+    assert line[-1].startswith("- v1.1111 (2026-12-25): ")  # from v1.1111 (row TASKN3)
     assert sum(x.startswith("- v1.1086 ") for x in line) == 1
-    assert _no_dash(line[-25]) and len(line[-25].encode("utf-8")) <= 600
+    assert _no_dash(line[-26]) and len(line[-26].encode("utf-8")) <= 600
     status = DESIGN.read_text(encoding="utf-8").split("\n")[2]
     # restated at v1.1087 (row EXEC1b, review iter-1065 nit 2), where it said "on an executor built with provider
     # None", since the check reads the attribute when the call starts; the CHANGELOG line keeps v1.1086's words
@@ -332,9 +333,9 @@ def test_the_changelog_holds_v1_1086_and_its_clause_has_left_the_status_line():
               "read, ID or record, so such an executor no longer charges a strict budget's billing bound for a call "
               "no provider made, while `.record_mode`, `.call_pair` and a hand-off given a harness still run "
               "(row EXEC1a)")
-    assert status.startswith("Status: v1.1110, 2026-12-25 (v1.1110, ")  # the newest version leads (each version moves this pin)
+    assert status.startswith("Status: v1.1111, 2026-12-25 (v1.1111, ")  # the newest version leads (each version moves this pin)
     assert clause not in status and "; v1.1086, " not in status and "(row EXEC1a)" not in status  # from v1.1091 (row EXCL1)
-    assert status.endswith(" (row TASKN1)" + END)  # from v1.1110 (row TASKN2)
+    assert status.endswith(" (row CI38a)" + END)  # from v1.1111 (row TASKN3)
     assert "; v1.1081, " not in status and "(row MSG1c)" not in status  # v1.1086's clause pushed v1.1081's off
     assert "; v1.1082, " not in status and "(row ROUTER1)" not in status  # from v1.1087 (row EXEC1b)
     assert "; v1.1085, " not in status and "(row EXEC1)" not in status  # from v1.1090 (row EXEC3a)

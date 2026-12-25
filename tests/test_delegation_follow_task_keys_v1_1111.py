@@ -1,0 +1,310 @@
+"""DESIGN 8.3 v1.1111 (row TASKN3; 8.3 v1.688, 8.2 v1.1110, 5.2 v1.1082, 4.2 v1.1106):
+`delegation_follow(..., tasks=...)` refuses an entry whose key is not its task's `name`, in 5.2 v1.1082's words, before
+it reads any record, so a padded key no longer drops a task's `min_delegation_follow` and a key that names another task
+no longer applies that task's minimum to the other's rows; the mapping's `items()` is read once.
+Committed ahead of the code (v1.1111 red commit).
+"""
+
+import inspect
+import json
+from collections.abc import Mapping
+from pathlib import Path
+from types import MappingProxyType
+
+import pytest
+
+import model_routing
+from model_routing import Task, delegation_follow
+from model_routing import monitor as monitor_module
+from test_opportunities import run, write_log
+from test_record_keys import router
+
+ROOT = Path(__file__).resolve().parents[1]
+DESIGN = ROOT / "DESIGN.md"
+CHANGELOG = ROOT / "CHANGELOG.md"
+END = "; earlier versions are in CHANGELOG.md)"
+NO_DASH = ("\u2013", "\u2014")
+MARK = "(restated at v1.1111, row TASKN3)"
+CLAUSE = "v1.1111, spec, code and tests: `delegation_follow(..., tasks=...)` refuses an entry whose key is not its task's `name`, as a `Monitor` does from v1.1110, so a padded key no longer drops a task's follow minimum and a key that names another task no longer applies that task's minimum to the other's rows (row TASKN3)"
+LINE = "- v1.1111 (2026-12-25): spec, code and tests (8.3, row TASKN3, 8.2 v1.1110's Not in this version). `delegation_follow(..., tasks=...)` refuses an entry whose key is not its task's `name`, in 5.2 v1.1082's words, before it reads any record, so a padded key no longer drops a task's `min_delegation_follow` and a key that names another task no longer applies that task's minimum to the other's rows; `items()` is read once."
+
+JUDGE = Task("judge", bar=0.7, min_delegation_follow=0.5)  # the probe's task
+OTHER = Task("other", bar=0.7, min_delegation_follow=0.9)
+
+
+class Name(str):
+    pass
+
+
+def rec(task="judge", actual="inline", n=1, parent="p"):
+    """A mode record advised `delegate` (8.1 v1.687)."""
+    return {"call_id": f"c{n}", "task": task, "parent": parent, "advised_mode": "delegate", "actual_mode": actual,
+            "work_input_tokens": 10}
+
+
+def _no_dash(text):
+    return text.isascii() and not any(d in text for d in NO_DASH)
+
+
+def _words(key, name):
+    return f"tasks key {key!r} is not its task's name {name!r}"
+
+
+def _refused(tasks, records=()):
+    with pytest.raises(ValueError) as raised:
+        delegation_follow(records, tasks=tasks)
+    assert type(raised.value) is ValueError
+    return str(raised.value)
+
+
+def _floor(rows):
+    return [(r["task"], r.get("min_delegation_follow"), r.get("below_follow"), "min_delegation_follow" in r)
+            for r in rows]
+
+
+# --- the probe's three mappings -------------------------------------------------------------------------------------
+
+def test_a_key_that_names_another_task_is_refused():
+    assert _refused({"other": JUDGE}, [rec("other", "delegate")]) == "tasks key 'other' is not its task's name 'judge'"
+
+
+def test_a_padded_key_is_refused():
+    assert _refused({" judge ": JUDGE}, [rec()]) == "tasks key ' judge ' is not its task's name 'judge'"
+
+
+def test_a_key_that_is_its_tasks_name_flags_the_row_as_at_v1_1110():
+    assert _floor(delegation_follow([rec()], tasks={"judge": JUDGE})) == [("judge", 0.5, True, True)]
+
+
+@pytest.mark.parametrize("key", [" judge ", "judge ", " judge", "\tjudge", "judge\n", "", " ", "Judge", "judge task",
+                                 "other"])
+def test_a_key_that_is_not_its_tasks_name_is_refused_in_the_routers_words(key):
+    assert _refused({key: JUDGE}) == _words(key, "judge")
+
+
+def test_the_probe_words_of_the_spec():
+    assert _refused({"other": Task("judge", 0.7)}) == "tasks key 'other' is not its task's name 'judge'"
+    assert _refused({" judge ": Task("judge", 0.7)}) == "tasks key ' judge ' is not its task's name 'judge'"
+
+
+def test_two_tasks_under_each_others_names_are_refused_naming_the_first():
+    assert _refused({"judge": OTHER, "other": JUDGE}) == _words("judge", "other")
+    assert _refused({"judge": JUDGE, "x": OTHER, "y": Task("z", 0.5)}) == _words("x", "other")
+
+
+class Plain(Mapping):
+    """A mapping that is no dict."""
+
+    def __init__(self, pairs):
+        self._pairs = dict(pairs)
+
+    def __getitem__(self, key):
+        return self._pairs[key]
+
+    def __iter__(self):
+        return iter(self._pairs)
+
+    def __len__(self):
+        return len(self._pairs)
+
+
+@pytest.mark.parametrize("make", [MappingProxyType, Plain], ids=["proxy", "plain"])
+def test_a_mapping_that_is_no_dict_is_checked_too(make):
+    assert _refused(make({"other": JUDGE})) == _words("other", "judge")
+    assert _floor(delegation_follow([rec()], tasks=make({"judge": JUDGE}))) == [("judge", 0.5, True, True)]
+
+
+# --- the order of the checks ----------------------------------------------------------------------------------------
+
+def test_v1_688s_type_check_comes_first_in_its_words():
+    for tasks in ({"other": JUDGE, "x": 5}, {"other": JUDGE, 5: OTHER}):
+        assert _refused(tasks) == f"tasks must be None or a mapping of str to Task, got {tasks!r}"
+
+
+def test_the_key_check_comes_before_any_record_is_read():
+    read = []
+
+    def records():
+        read.append(1)
+        yield rec()
+
+    gen = records()
+    assert _refused({"other": JUDGE}, gen) == _words("other", "judge")
+    assert read == []  # the generator was never started
+    assert list(gen) == [rec()] and read == [1]
+
+
+def test_a_bad_mode_record_after_a_bad_key_is_refused_in_the_key_words():
+    bad = dict(rec(), advised_mode="maybe")
+    assert _refused({"other": JUDGE}, [bad]) == _words("other", "judge")
+    assert _refused({"judge": JUDGE}, [bad]) == "mode record 'c1': advised_mode must be 'inline' or 'delegate', got 'maybe'"
+
+
+# --- what is taken --------------------------------------------------------------------------------------------------
+
+def test_keys_that_are_their_tasks_names_are_taken_and_flag_their_rows():
+    rows = delegation_follow([rec("judge", "inline", 1), rec("other", "delegate", 2)],
+                             tasks={"judge": JUDGE, "other": OTHER})
+    assert _floor(rows) == [("judge", 0.5, True, True), ("other", 0.9, False, True)]
+
+
+def test_a_key_no_record_names_is_taken_and_flags_no_row():
+    rows = delegation_follow([rec()], tasks={"nobody": Task("nobody", 0.5, min_delegation_follow=0.5)})
+    assert _floor(rows) == [("judge", None, None, False)]
+
+
+def test_a_str_subclass_key_equal_to_its_tasks_name_is_taken_as_a_router_takes_one():
+    assert _floor(delegation_follow([rec()], tasks={Name("judge"): JUDGE})) == [("judge", 0.5, True, True)]
+
+
+def test_an_empty_mapping_and_none_are_taken():
+    assert _floor(delegation_follow([rec()], tasks={})) == [("judge", None, None, False)]
+    assert _floor(delegation_follow([rec()])) == [("judge", None, None, False)]
+
+
+# --- read once ------------------------------------------------------------------------------------------------------
+
+class TwoFaced(Plain):
+    """Its ``items()`` lists one pair and its ``[]`` answers another task; ``items()`` calls are counted."""
+
+    def __init__(self, listed, answered):
+        super().__init__(listed)
+        self.answered = answered
+        self.calls = 0
+
+    def __getitem__(self, key):
+        return self.answered
+
+    def __contains__(self, key):
+        return True
+
+    def items(self):
+        self.calls += 1
+        return iter(list(self._pairs.items()))  # a one-shot iterator: a second read would find it spent
+
+
+def test_the_pairs_are_read_once_and_each_rows_minimum_comes_from_them():
+    tasks = TwoFaced({"judge": JUDGE}, OTHER)
+    rows = delegation_follow([rec("judge", "inline", 1), rec("other", "delegate", 2)], tasks=tasks)
+    assert tasks.calls == 1
+    assert _floor(rows) == [("judge", 0.5, True, True), ("other", None, None, False)]
+
+
+def test_a_listed_pair_that_is_refused_is_refused_whatever_its_brackets_answer():
+    tasks = TwoFaced({"other": JUDGE}, OTHER)
+    assert _refused(tasks) == _words("other", "judge")
+    assert tasks.calls == 1
+
+
+def test_a_change_to_the_callers_mapping_while_records_are_read_is_not_read():
+    tasks = {"judge": JUDGE}
+
+    def records():
+        yield rec("judge", "inline", 1)
+        tasks["other"] = OTHER
+        yield rec("other", "delegate", 2)
+
+    rows = delegation_follow(records(), tasks=tasks)
+    assert "other" in tasks
+    assert _floor(rows) == [("judge", 0.5, True, True), ("other", None, None, False)]
+
+
+# --- end to end -----------------------------------------------------------------------------------------------------
+
+def test_a_routers_tasks_are_taken_and_an_entry_added_after_its_build_with_another_key_is_refused():
+    route = router(min_delegation_follow=0.5)
+    assert _floor(delegation_follow([rec("t")], tasks=route.tasks)) == [("t", 0.5, True, True)]
+    route.tasks["u"] = route.tasks["t"]  # an entry a router reads unchecked after its build (5.2 v1.1083)
+    assert _refused(route.tasks, [rec("t")]) == _words("u", "t")
+
+
+def test_report_delegation_builds_its_tasks_by_load_tasks_and_cannot_reach_the_refusal(tmp_path):
+    log = write_log(tmp_path, [rec("judge", "inline", 1), rec("other", "delegate", 2)])
+    path = tmp_path / "tasks.json"
+    path.write_text(json.dumps({"tasks": [{"name": "judge", "bar": 0.7, "min_delegation_follow": 0.5},
+                                          {"name": "other", "bar": 0.7}]}), encoding="utf-8")
+    code, out, err = run(["report", "--log", log, "--delegation", "--tasks", str(path), "--json"])
+    assert (code, err) == (0, "")
+    assert _floor(json.loads(out)) == [("judge", 0.5, True, True), ("other", None, None, False)]
+
+
+# --- code and docs --------------------------------------------------------------------------------------------------
+
+def test_the_code_reads_the_items_once_and_says_so():
+    source = inspect.getsource(delegation_follow)
+    assert source.count("tasks.items()") == 1 and "tasks[task]" not in source and "dict(pairs)" in source
+    assert "task in tasks" not in source
+    doc = " ".join(delegation_follow.__doc__.split())
+    assert ("From v1.1111 (DESIGN 8.3) each key of ``tasks`` is its task's ``name``, as a ``Router`` asks (5.2 "
+            "v1.1082), else a ``ValueError`` before any record is read, and the mapping's ``items()`` is read once, so "
+            "each row's minimum comes from the pairs checked.") in doc
+    assert monitor_module.delegation_follow is delegation_follow
+
+
+def test_the_package_keeps_its_names():
+    assert len(model_routing.__all__) == 93
+
+
+def _lines():
+    return DESIGN.read_text(encoding="utf-8").split("\n")
+
+
+def _block():
+    lines = _lines()
+    [at] = [i for i, x in enumerate(lines) if x.startswith("- v1.1111 `delegation_follow`'s tasks keyed by their names ")]
+    end = at + 1
+    while lines[end].startswith("  - "):
+        end += 1
+    return lines, at, end
+
+
+def test_the_block_follows_v1_688s_and_precedes_v1_692s_log_readers():
+    lines, at, end = _block()
+    assert lines[at - 1].startswith("  - Not in this version: `report --delegation` (row DEL2b), which v1.689 adds ")
+    assert lines[end].startswith("- v1.692 anomaly records in a log (row CACHE2a, 8.1 v1.692): ")
+    text = "\n".join(lines)
+    assert text.index("\n### 8.3 ") < text.index("\n" + lines[at] + "\n") < text.index("\n## 9. ")
+    heads = [x.split(":", 1)[0] for x in lines[at + 1:end]]
+    assert heads == ["  - Rule", "  - Read once", "  - Order", "  - Message", "  - CLI", "  - Changed", "  - Unchanged",
+                     "  - Restated in place", "  - Code", "  - Tests"]
+    assert all(_no_dash(x) and len(x.encode("utf-8")) <= 6000 for x in lines[at:end])
+    assert sum(x.startswith("- v1.1111 ") for x in lines) == 1
+
+
+def test_the_block_states_the_words_the_code_gives():
+    lines, at, end = _block()
+    block = "\n".join(lines[at:end])
+    assert "`tasks key <key repr> is not its task's name <name repr>`" in block
+    assert "is refused as `" + _refused({"other": Task("judge", 0.7)}) + "`, and" in block
+    assert "as `" + _refused({" judge ": Task("judge", 0.7)}) + "`." in block
+    assert "at 25989cf1, with `judge` a `Task(\"judge\", bar=0.7, min_delegation_follow=0.5)`" in lines[at]
+    assert "tests/test_delegation_follow_task_keys_v1_1111.py" in block
+
+
+def test_the_restated_sentences():
+    lines = _lines()
+    [checks] = [x for x in lines if x.startswith("  - Checks, each a `ValueError` before any row is returned: `tasks` "
+                                                 "not None and not a mapping of `str` keys to `Task` values; a mode ")]
+    assert checks.endswith(" so no share is read off a record that is not a mode record of 7 v1.687. From v1.1111 also a "
+                           "`tasks` key that is not its task's `name`, in 5.2 v1.1082's words, before any record is read "
+                           "(8.3 v1.1111) " + MARK + ".")
+    [other] = [x for x in lines if x.startswith("  - The other entry points that take a `tasks` mapping: ")]
+    assert other.endswith(" and `delegation_follow` still takes one (row TASKN3) (restated at v1.1110, row TASKN2). From "
+                          "v1.1111 `delegation_follow` refuses one too, before it reads any record (8.3 v1.1111) " + MARK + ".")
+    [nv] = [x for x in lines if x.startswith("  - Not in this version: `delegation_follow(..., tasks=...)` (8.3) still "
+                                             "takes a key that is not its task's `name` ")]
+    assert nv.endswith(" as at v1.1109 (row TASKN3). Taken at v1.1111: `delegation_follow` refuses such a key before it "
+                       "reads any record (8.3 v1.1111) " + MARK + ".")
+    assert "\n".join(lines).count(MARK) == 3
+
+
+def test_the_changelog_ends_with_v1_1111_and_the_status_line_leads_with_it():
+    line = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")
+    assert line[-1] == LINE
+    assert line[-2].startswith("- v1.1110 (2026-12-25): ")
+    assert sum(x.startswith("- v1.1111 ") for x in line) == 1
+    assert _no_dash(LINE) and len(LINE.encode("utf-8")) <= 600 and " bytes" not in LINE
+    status = _lines()[2]
+    assert status.startswith("Status: v1.1111, 2026-12-25 (" + CLAUSE + "; v1.1110, spec, code and tests: ")
+    assert status.endswith("(row CI38a)" + END) and "(row TASKN1)" not in status and "; v1.1106, " not in status
+    assert status.count("; v1.") == 4 and _no_dash(status) and len(status.encode("utf-8")) <= 6000
