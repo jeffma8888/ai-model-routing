@@ -27,7 +27,7 @@ LICENCE = "MIT"
 BASE_URL = f"https://raw.githubusercontent.com/LiveCodeBench/submissions/{REVISION}/"
 TASK = "code_generation"
 TIMEOUT = 60
-ATTEMPTS = 3  # tries per missing file, at once (DESIGN.md 12.13 v1.406) but after a 429 or 503 (12.16 v1.1107)
+ATTEMPTS = 3  # tries per missing file, at once (DESIGN.md 12.13 v1.406), or after a wait following a 429 or 503 (12.16 v1.1107)
 WAIT_DEFAULT = 10  # seconds after a 429 or 503 with no usable Retry-After (DESIGN.md 12.16 v1.1107)
 WAIT_CAP = 60  # the most seconds a Retry-After is waited (DESIGN.md 12.16 v1.1107)
 # "<folder>/<file name>": (bytes, sha256), in ascending path order

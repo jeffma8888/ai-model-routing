@@ -88,9 +88,9 @@ def test_a_429_with_retry_after_7_waits_7_once_and_keeps_the_file(monkeypatch, t
 
 @pytest.mark.parametrize("header, seconds", [("0", 0), ("1", 1), ("59", 59), ("60", 60), ("61", 60), ("600", 60),
                                              ("3600", 60), (" 7 ", 7), ("\t12", 12), ("007", 7), ("0000000000045", 45),
-                                             ("9" * 5000, 60), ("1" + "0" * 30, 60)],
+                                             ("9" * 5000, 60), ("1" + "0" * 30, 60), ("\u00a07", 7)],
                          ids=["zero", "one", "59", "cap", "cap-plus-1", "600", "hour", "spaces", "tab", "zeros",
-                              "many-zeros", "5000-digits", "huge"])
+                              "many-zeros", "5000-digits", "huge", "nbsp"])
 def test_retry_after_seconds_up_to_the_cap(monkeypatch, tmp_path, header, seconds):
     assert fetched(monkeypatch, tmp_path, [http_error(429, header)]) == ["open", ("sleep", seconds), "open"]
 
@@ -101,6 +101,21 @@ def test_retry_after_seconds_up_to_the_cap(monkeypatch, tmp_path, header, second
                               "exponent", "unit", "hex", "arabic-digit", "fullwidth-digit", "two-numbers"])
 def test_a_retry_after_that_is_not_digits_alone_waits_the_default(monkeypatch, tmp_path, header):
     assert fetched(monkeypatch, tmp_path, [http_error(429, header)]) == ["open", ("sleep", 10), "open"]
+
+
+def test_the_header_name_is_read_in_any_case_and_the_first_of_two_is_taken(monkeypatch, tmp_path):
+    # review iter-1093 nit 6: a rewrite that copied the headers into a plain dict would read neither
+    lower = http_error(429)
+    lower.headers["retry-after"] = "5"
+    assert fetched(monkeypatch, tmp_path, [lower]) == ["open", ("sleep", 5), "open"]
+    two = http_error(429, "5")
+    two.headers["Retry-After"] = "9"
+    assert two.headers.get_all("Retry-After") == ["5", "9"]
+    assert fetched(monkeypatch, tmp_path / "two", [two]) == ["open", ("sleep", 5), "open"]
+
+
+def test_a_first_attempt_that_succeeds_opens_once_and_never_waits(monkeypatch, tmp_path):
+    assert fetched(monkeypatch, tmp_path, []) == ["open"]
 
 
 def test_a_429_with_no_headers_waits_the_default(monkeypatch, tmp_path):
@@ -192,6 +207,7 @@ BULLET = ("- Waits (v1.1107, row CI38a): after an attempt but the last raises `u
 def test_12_16_holds_the_waits_bullet_after_the_fetch_bullet_and_tags_its_heading():
     body = _section("12.16")
     assert body[0].endswith("; difficulty v1.526; waits v1.1107)")
+    assert "Standard library only (argparse, hashlib, json, os, re, sys, time, urllib, pathlib); " in body[1]
     at = next(i for i, line in enumerate(body) if line.startswith("- `default_cache_dir()` is "))
     assert body[at + 1] == BULLET and sum(line.startswith("- Waits (") for line in body) == 1
     assert _no_dash(BULLET) and len(("\n".join(body) + "\n").encode("utf-8")) <= 15_000
