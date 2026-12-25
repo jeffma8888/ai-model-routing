@@ -20,7 +20,7 @@ from .executor import _pair_splits
 from .registry import Registry
 from .router import NoModelClearsBar, Router
 from .stats import _SIDE_TOTALS, Stats, items_needed, wilson_lower_bound
-from .tasks import Task, _too_deep
+from .tasks import Task, _shown_slice, _too_deep, is_slice_name
 
 PathLike = Union[str, Path]
 
@@ -1404,9 +1404,9 @@ def pair_results(pairs: Iterable[dict], *, records: Optional[Iterable[dict]] = N
             if not isinstance(value, str) or not value:
                 raise ValueError(f"{where}: {key} must be a non-empty string, got {value!r}")
         name = item.get("slice")
-        if name is not None and (not isinstance(name, str) or not name or "@" in name):
-            raise ValueError(f"{where}: slice must be null or a non-empty string without '@', "
-                             f"got {name!r}")
+        if name is not None and not is_slice_name(name):  # DESIGN 4.2 v1.1117: 4.2 v1.1115's form
+            raise ValueError(f"{where}: slice must be null or a non-empty string without '@' and with no white "
+                             f"space at either end, got {_shown_slice(name)}")
         if name is not None and "@" in item["task"]:  # review iter-464 must-fix 1 (4.3 v1.511)
             raise ValueError(f"{where}: a sliced pair's task must hold no '@', got {item['task']!r}")
         for key in ("routed_correct", "shadow_correct"):
@@ -1545,9 +1545,9 @@ def _audited_row(call_id: str, rec: Mapping, correct: bool, recs: List[Mapping])
         if not isinstance(value, str) or not value:
             raise ValueError(f"call_id {call_id!r}: {key} must be a non-empty string, got {value!r}")
     name = rec.get("slice")
-    if name is not None and (not isinstance(name, str) or not name or "@" in name):
+    if name is not None and not is_slice_name(name):  # DESIGN 4.2 v1.1117: 4.2 v1.1115's form, whatever the window
         raise ValueError(f"call_id {call_id!r}: slice must be null or a non-empty string "
-                         f"without '@', got {name!r}")
+                         f"without '@' and with no white space at either end, got {_shown_slice(name)}")
     if name is not None and "@" in rec["task"]:   # DESIGN 4.3 v1.511
         raise ValueError(f"call_id {call_id!r}: a sliced call's task must hold no '@', "
                          f"got {rec['task']!r}")

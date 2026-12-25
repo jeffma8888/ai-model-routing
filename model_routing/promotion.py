@@ -18,7 +18,7 @@ from statistics import NormalDist
 from typing import Optional
 
 from .stats import Stats, _add_run_line
-from .tasks import Workflow
+from .tasks import Workflow, _shown_slice, is_slice_name
 
 _PROMOTE = "promote"
 _HOLD = "hold"
@@ -87,7 +87,10 @@ def _name(value) -> bool:
 
 
 def _slice(value) -> bool:
-    return value is None or (_name(value) and "@" not in value)
+    """None, or a slice name ``is_slice_name`` takes: from DESIGN 4.2 v1.1117 4.2 v1.1115's form, a ``str`` whose type
+    is ``str`` itself, not empty, with no white space at either end and no '@', for a record's slice and for
+    ``pair_outcomes``' ``slice``; to v1.1116 any non-empty ``str`` without '@' (4.7 v1.603)."""
+    return value is None or is_slice_name(value)
 
 
 def _sha256(value) -> bool:
@@ -96,7 +99,9 @@ def _sha256(value) -> bool:
 
 def _check_record(position: int, record, where: Optional[str] = None) -> None:
     """Raise ``ValueError`` for a record ``pair_outcomes`` refuses (DESIGN 4.7 v1.603), its lines naming it as ``where``,
-    ``outcome record <position>`` when None; ``promote`` gives ``<FILE>:<line>: outcome record`` (DESIGN 10 v1.1030)."""
+    ``outcome record <position>`` when None; ``promote`` gives ``<FILE>:<line>: outcome record`` (DESIGN 10 v1.1030).
+    From DESIGN 4.2 v1.1117 a slice that is not None is in ``_slice``'s form, a refused one shown by
+    ``_shown_slice``."""
     where = f"outcome record {position}" if where is None else where
     if not isinstance(record, Mapping):
         raise ValueError(f"{where} must be a mapping, got {record!r}")
@@ -106,9 +111,9 @@ def _check_record(position: int, record, where: Optional[str] = None) -> None:
     for key in ("task", "route", "item"):
         if not _name(record[key]):
             raise ValueError(f"{where}: {key} must be a non-empty string, got {record[key]!r}")
-    if not _slice(record["slice"]):
-        raise ValueError(f"{where}: slice must be null or a non-empty string without '@', "
-                         f"got {record['slice']!r}")
+    if not _slice(record["slice"]):  # DESIGN 4.2 v1.1117
+        raise ValueError(f"{where}: slice must be null or a non-empty string without '@' and with no white space "
+                         f"at either end, got {_shown_slice(record['slice'])}")
     if type(record["correct"]) is not bool:
         raise ValueError(f"{where}: correct must be true or false, got {record['correct']!r}")
     if not _sha256(record["dataset_sha256"]):
@@ -131,7 +136,8 @@ def pair_outcomes(records, *, task, current, challenger, slice=None, dataset_sha
     if current == challenger:
         raise ValueError(f"current and challenger must differ, both are {current!r}")
     if not _slice(slice):
-        raise ValueError(f"slice must be None or a non-empty string without '@', got {slice!r}")
+        raise ValueError("slice must be None or a non-empty string without '@' and with no white space at either end, "
+                         f"got {_shown_slice(slice)}")
     if dataset_sha256 is not None and not _sha256(dataset_sha256):
         raise ValueError("dataset_sha256 must be 64 lowercase hexadecimal digits, "
                          f"got {dataset_sha256!r}")
