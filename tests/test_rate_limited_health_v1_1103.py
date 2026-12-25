@@ -26,6 +26,10 @@ move on the refusal and its throttle record through `.call` and a `.call_workflo
 later whole skip. A hand-off given no `harness` refuses a route entry that is no registry model before any call
 (DESIGN 7 v1.906), so it holds no cascade or procedure and each move it meets is a whole skip, which the tests above
 pin.
+
+From row HEALTH3c (v1.1104, review iter-1085 nits 1, 3 and 5): the workflow test asserts each case's step route,
+f/large then f/small for the skip before the refusal and f/small then f/large for the refusal before the skip, so
+both orders are pinned through a workflow step, and the 8.1 table row pin takes the restated row.
 """
 
 import itertools
@@ -138,7 +142,11 @@ def test_a_refusal_under_a_rule_with_no_skip_keeps_an_empty_tuple_and_the_v1_110
     assert list(record) == [key for key in V1_814_KEYS if key != "policy"] and "health_moves" not in record
 
 
-@pytest.mark.parametrize("limit, step, order", [(3, "check", "skip, then refusal"), (2, "extract", "refusal, then skip")])
+ROUTE = {"skip, then refusal": ("f/large", "f/small"), "refusal, then skip": ("f/small", "f/large")}  # v1.1104
+
+
+@pytest.mark.parametrize("limit, step, order", [(3, "check", "skip, then refusal"),
+                                                (2, "extract", "refusal, then skip")])
 def test_a_workflow_step_that_ends_on_a_refusal_after_a_skip_carries_it(limit, step, order):
     # the check step's route is f/large then f/small; a first run's f/large error opens it, f/small answering both
     # steps, so the second run's f/small has limit - 2 requests left in the window
@@ -152,6 +160,7 @@ def test_a_workflow_step_that_ends_on_a_refusal_after_a_skip_carries_it(limit, s
         _run_wf(executor)
     exc = raised.value
     assert exc.run.failed_step == step and exc.decision.task == step and exc.model == "f/small"
+    assert (exc.decision.primary, *exc.decision.fallbacks) == ROUTE[order]  # from v1.1104 (row HEALTH3c, nit 3)
     assert list(exc.health_moves) == [_skip("f/large")] and [dict(m) for m in exc.throttle_moves] == [
         {"entry": "f/small", "model": "f/small", "limit": "rpm_limit", "batch": False}]
     record = log.records[-1]
@@ -169,7 +178,8 @@ def test_the_code_list_ends_with_health_moves_and_the_table_lists_it_last():
     rows = table("Throttle records:")
     assert [(key, types) for key, types, _, _ in rows] == list(listed)
     assert [since for _, _, since, _ in rows] == ["v1.814"] * 9 + ["v1.1103"]
-    assert rows[-1][3] == "a throttle record of a call whose health rule skipped an entry before the refusal"
+    assert rows[-1][3] == ("a throttle record of a call whose health rule skipped an open model in the call, before "
+                           "it raised the refusal")  # restated at v1.1104 (row HEALTH3c, review iter-1085 nit 1)
 
 
 # --- docstrings ---------------------------------------------------------------------------------------------------
@@ -258,16 +268,21 @@ CLAUSE = ("v1.1103, spec, code and tests: a `RateLimited` that `.call`'s route l
           "the skip (row HEALTH3)")
 
 
-def test_the_changelog_ends_with_v1_1103_and_the_status_line_leads_with_it():
+def test_the_changelog_holds_v1_1103_and_its_clause_comes_second_in_the_status_line():
+    # named test_the_changelog_ends_with_v1_1103_and_the_status_line_leads_with_it until v1.1104 (row HEALTH3c),
+    # whose line follows it and whose clause leads
     line = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")
-    assert line[-1] == LINE
-    assert line[-2].startswith("- v1.1102 (2026-12-23): ")
+    assert line[-2] == LINE
+    assert line[-3].startswith("- v1.1102 (2026-12-23): ")
+    assert line[-1].startswith("- v1.1104 (2026-12-24): ")  # from v1.1104 (row HEALTH3c)
     assert sum(x.startswith("- v1.1103 ") for x in line) == 1
     assert LINE.isascii() and not any(d in LINE for d in NO_DASH) and len(LINE.encode("utf-8")) <= 600
     assert " bytes" not in LINE
     status = DESIGN.read_text(encoding="utf-8").split("\n")[2]
-    assert status.startswith("Status: v1.1103, 2026-12-24 (" + CLAUSE + "; v1.1102, spec, code and tests: ")
-    assert status.endswith("(row FAMEX1)" + END) and "(row CAL3c)" not in status and "; v1.1098, " not in status
+    assert status.startswith("Status: v1.1104, 2026-12-24 (v1.1104, ")  # the newest version leads (each version moves this pin)
+    assert status.count("(row HEALTH3c); " + CLAUSE + "; v1.1102, spec, code and tests: ") == 1  # from v1.1104 (row HEALTH3c)
+    assert status.endswith("(row FAM1)" + END) and "(row CAL3c)" not in status and "; v1.1098, " not in status  # from v1.1104 (row HEALTH3c)
+    assert "; v1.1099, " not in status and "(row FAMEX1)" not in status  # from v1.1104 (row HEALTH3c)
     assert status.count("; v1.") == 4 and not any(d in status for d in NO_DASH)
     assert len(status.encode("utf-8")) <= 6000
 

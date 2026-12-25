@@ -367,8 +367,9 @@ class RateLimited(Exception):
     sets on the one it raises when its last entry or pair tried is refused: that call's ID, the one its records
     carry, a workflow step's own (7 v1.813). ``deadline_cut``, ``()``, is what ``Executor.call``'s route loop sets
     on the last refusal it raises after a whole-call deadline cut entries: the IDs of the entries not started, in
-    route order (7 v1.877). ``health_moves``, ``()``, is what that route loop sets on the one it raises after a health
-    rule skipped entries of the call: a copy of each skip, in route order, as ``AllModelsFailed`` holds them (7 v1.1103).
+    route order (7 v1.877). ``health_moves``, ``()``, is what that route loop sets on the one it raises after a
+    health rule skipped entries of the call: a copy of each skip, in route order, as ``AllModelsFailed`` holds them
+    (7 v1.1103).
     """
 
     def __init__(self, model: str, limit: str, batch: bool, used: Optional[int], allowed: Optional[float], *,

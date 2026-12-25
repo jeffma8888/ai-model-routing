@@ -265,7 +265,10 @@ class Executor:
     model with no completion between open it for ``open_for_s`` seconds on ``clock``, in which a route loop skips
     it as a plain entry with no provider call, each skip in ``health_moves`` on the call's later records, and the
     first call at or after the end tries it, a completion closing it and an error opening it again; an invalid
-    output is no provider error (DESIGN 7 v1.836). From v1.839 an open cheap leg of a cascade hands up, an open
+    output is no provider error (DESIGN 7 v1.836). From v1.1103 the ``RateLimited`` a route loop raises after
+    such a skip carries it in ``.health_moves``, and that refusal's throttle record in ``health_moves``, so a call
+    with no attempt record after the skip keeps it too (DESIGN 7 v1.1103). From v1.839 an open cheap leg of a
+    cascade hands up, an open
     strong leg ends its entry, a procedure handle's call on an open model raises a ``ProviderError`` into ``fn``
     and a shadow on an open model is shed, each with no provider call (DESIGN 7 v1.839). From v1.840 the first read
     to find a model's opening ended takes its one trial, and other reads skip it until a provider call on it answers
@@ -410,7 +413,9 @@ class Executor:
         time, a :class:`RateLimiter` capping it at its ``max_close_s`` (DESIGN 7 v1.871). Under a health rule
         (``open_after_errors``) a plain route entry whose model is open is
         skipped with no provider call, each skip in ``health_moves`` on the call's later records and on the
-        ``AllModelsFailed`` it may raise (DESIGN 7 v1.836); from v1.839 a cascade's open cheap leg hands up and its
+        ``AllModelsFailed`` it may raise (DESIGN 7 v1.836), from v1.1103 also on a closing ``RateLimited``'s
+        ``.health_moves`` and its throttle record (DESIGN 7 v1.1103); from v1.839 a cascade's open cheap leg hands
+        up and its
         open strong leg ends the entry, a procedure handle's call on an open model raises a ``ProviderError`` into
         ``fn``, each skip a move too, and a shadow on an open model is shed (DESIGN 7 v1.839). From v1.840 one read at
         a time takes the trial of a model whose opening ended, the others skipping it, their moves' ``until`` None
@@ -816,7 +821,8 @@ class Executor:
         task is ``batchable``, a refused entry moving the hand-off on and the last refused raising
         :class:`RateLimited`, and a decision given a ``harness`` reserves each pair as :meth:`call_pair` does (7 v1.797
         and v1.799). From v1.818 ``harness_reserves=True`` lets that harness reserve its own side calls as
-        :meth:`call_pair` states (7 v1.818).
+        :meth:`call_pair` states (7 v1.818). From v1.1103 the ``RateLimited`` a hand-off given no ``harness``
+        raises carries ``.health_moves`` as :meth:`call`'s does, and one a pair raises keeps ``()`` (7 v1.1103).
         From v1.893 ``deadline_s``, checked as :meth:`call`'s is, bounds a hand-off given no ``harness`` as it bounds
         :meth:`call`: one clock read after the checks, the cut before a route entry, ``.deadline_cut`` on what the
         hand-off raises, its deadline record under a monitor, tagged as its other records are, and the time left to a
@@ -914,7 +920,9 @@ class Executor:
         messages' estimated prompt tokens plus its task's expected output, batch when its task is ``batchable``, a
         refused entry moving the step on; a step whose last entry tried is refused raises that
         :class:`RateLimited`, its ``.run`` the :class:`WorkflowRun` so far, with the step as ``failed_step`` and the
-        refusal as ``error`` (DESIGN 7 v1.798), while any other ``RateLimited`` propagates unchanged.
+        refusal as ``error`` (DESIGN 7 v1.798), while any other ``RateLimited`` propagates unchanged. From v1.1103
+        that ``RateLimited``'s ``.health_moves`` holds each health skip of the step's own call, as its
+        ``.throttle_moves`` holds that call's refusals (DESIGN 7 v1.1103).
         From v1.896 ``deadline_s``, checked as :meth:`call`'s is, bounds the whole run: one clock read after the checks,
         before the run's ID, and each step runs its route under it as :meth:`call` runs its own, its time counted from
         that read, so a step whose route loop finds it passed starts no entry and ends the run as a failed step, the
