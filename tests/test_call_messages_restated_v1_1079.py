@@ -191,6 +191,7 @@ def test_a_procedure_handles_own_call_is_unchecked_so_only_an_estimate_stops_a_n
 def test_each_entry_points_docstring_gains_a_v1_1076_sentence_as_it_gained_a_v1_1074_one(name, words):
     doc = " ".join(getattr(Executor, name).__doc__.split())
     after = V1_1086_SENTENCE.get(name)  # from v1.1086 (row EXEC1a), whose sentence follows v1.1076's in three
+    after = V1_1113_SENTENCE.get(name, after)  # from v1.1113 (row HEALTH3f), whose sentence follows it in call_pair's
     assert doc.endswith(words if after is None else words + " " + after) and "v1.1074" in doc
 
 
@@ -201,6 +202,12 @@ V1_1086_SENTENCE = {
                       "first, before the mode check (DESIGN 7 v1.1086).",
     "call_workflow": "From v1.1086 an executor whose ``provider`` is None raises ``ValueError`` first (DESIGN 7 "
                      "v1.1086).",
+}
+
+# DESIGN 7 v1.1113 (row HEALTH3f): the sentence `.call_pair`'s docstring gained last
+V1_1113_SENTENCE = {
+    "call_pair": "From v1.1113 the :class:`RateLimited` it raises holds ``.health_moves`` ``()``, set before its "
+                 "throttle record, as does the one a hand-off given a ``harness`` raises (DESIGN 7 v1.1113).",
 }
 
 

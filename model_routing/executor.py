@@ -565,6 +565,8 @@ class Executor:
         leave free is passed the time left as that keyword at the start read of its latency, and one reached with
         no time left is not called: an ``error`` attempt (DESIGN 7 v1.900). Its ``tags`` as :meth:`call`'s (7 v1.1074).
         From v1.1076 its ``messages`` as :meth:`call`'s, checked right before ``tags`` (DESIGN 7 v1.1076).
+        From v1.1113 the :class:`RateLimited` it raises holds ``.health_moves`` ``()``, set before its throttle
+        record, as does the one a hand-off given a ``harness`` raises (DESIGN 7 v1.1113).
         """
         if not callable(harness):
             raise ValueError(f"harness must be a callable, got {type(harness).__name__}")
@@ -714,6 +716,7 @@ class Executor:
             limited.throttle_moves = tuple(dict(move) for move in throttle[2])  # each refused side (v1.793)
             limited.call_id = call_id  # DESIGN 7 v1.813: the pair call's ID, as its records carry it
             limited.deadline_cut = tuple(cut or ())  # DESIGN 7 v1.899: as on a move
+            limited.health_moves = ()  # DESIGN 7 v1.1113: no health rule reaches a pair (v1.836); before the record
             self._throttled(call_id, decision, label, call_tags, limited)  # DESIGN 7 v1.814
             if cut:  # DESIGN 7 v1.899: after the throttle record
                 self._deadline_record(call_id, decision, label, call_tags, deadline[1], elapsed, cut)
