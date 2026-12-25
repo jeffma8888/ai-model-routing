@@ -346,7 +346,8 @@ def _block():
     return lines, at
 
 
-def test_the_block_ends_4_2_after_v1_1114s_tests_item():
+def test_the_block_follows_v1_1114s_tests_item():
+    # named test_the_block_ends_4_2_after_v1_1114s_tests_item until v1.1117 (row SLICE3), whose block follows it
     lines, at = _block()
     assert lines[at - 1].startswith("  - Tests (tests/test_slice_names_v1_1114.py): ")
     subs = []
@@ -356,7 +357,7 @@ def test_the_block_ends_4_2_after_v1_1114s_tests_item():
         k += 1
     assert subs == ["Rule", "Messages", "Commands", "Not in this version", "No major version", "Unchanged",
                     "Restated in place", "Code", "Tests (tests/test_slice_calls_v1_1115.py)"]
-    assert lines[k] == "" and lines[k + 1] == "### 4.3 Quality statistics (`stats.py`)"
+    assert lines[k].startswith("- v1.1117 a record's slice in a slice name's form ")  # from v1.1117 (row SLICE3)
     for x in lines[at:k]:
         assert _no_dash(x) and len(x.encode("utf-8")) <= 6000 and "``" not in x
 
@@ -417,14 +418,16 @@ def test_the_changelog_holds_v1_1115_and_its_clause_comes_second_in_the_status_l
     # named test_the_changelog_ends_with_v1_1115_and_the_status_line_leads_with_it until v1.1116 (row CI38c),
     # whose line follows it and whose clause leads
     line = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")
-    assert line[-2] == LINE
-    assert line[-3].startswith("- v1.1114 (2026-12-25): ")
-    assert line[-1].startswith("- v1.1116 (2026-12-25): ")  # from v1.1116 (row CI38c)
+    assert line[-3] == LINE
+    assert line[-4].startswith("- v1.1114 (2026-12-25): ")
+    assert line[-2].startswith("- v1.1116 (2026-12-25): ")  # from v1.1116 (row CI38c)
+    assert line[-1].startswith("- v1.1117 (2026-12-25): ")  # from v1.1117 (row SLICE3)
     assert sum(x.startswith("- v1.1115 ") for x in line) == 1
     assert _no_dash(LINE) and len(LINE.encode("utf-8")) <= 600 and " bytes" not in LINE
     status = _lines()[2]
-    assert status.startswith("Status: v1.1116, 2026-12-25 (v1.1116, ")  # the newest version leads (each version moves this pin)
+    assert status.startswith("Status: v1.1117, 2026-12-25 (v1.1117, ")  # the newest version leads (each version moves this pin)
     assert status.count("(row CI38c); " + CLAUSE + "; v1.1114, spec, code and tests: ") == 1  # from v1.1116 (row CI38c)
-    assert status.endswith("(row TASKN2a)" + END) and "(row TASKN2)" not in status and "; v1.1110, " not in status  # from v1.1116 (row CI38c)
+    assert status.endswith("(row HEALTH3f)" + END) and "(row TASKN2)" not in status and "; v1.1110, " not in status  # from v1.1117 (row SLICE3)
     assert "; v1.1111, " not in status and "(row TASKN3)" not in status  # from v1.1116 (row CI38c)
+    assert "; v1.1112, " not in status and "(row TASKN2a)" not in status  # from v1.1117 (row SLICE3)
     assert status.count("; v1.") == 4 and _no_dash(status) and len(status.encode("utf-8")) <= 6000

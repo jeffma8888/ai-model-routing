@@ -1,0 +1,317 @@
+"""DESIGN 4.2 v1.1117 (row SLICE3, review iter-1102 should-fix 1; 4.2 v1.1115, 8.3, 4.7): the four readers that test a
+record's slice by their own check, `pair_results`' pairs, `audited_results`' records, promotion's outcome records and
+`pair_outcomes`' `slice`, take 4.2 v1.1115's form, each reader's words gaining `and with no white space at either
+end`, so a log whose audited call has a padded slice fails `select --window` and `drift` in `audited_results`' words
+under every window, where v1.1116 failed them only when the call fell in the window. Committed ahead of the code
+(v1.1117 red commit).
+"""
+
+import contextlib
+import inspect
+import io
+import json
+from datetime import date
+from pathlib import Path
+
+import pytest
+
+import model_routing
+from model_routing import Stats, pair_outcomes
+from model_routing import promotion as promotion_module
+from model_routing.cli import main
+from model_routing.monitor import audited_results, pair_results
+
+ROOT = Path(__file__).resolve().parents[1]
+DESIGN = ROOT / "DESIGN.md"
+CHANGELOG = ROOT / "CHANGELOG.md"
+END = "; earlier versions are in CHANGELOG.md)"
+NO_DASH = ("\u2013", "\u2014")
+A = " and with no white space at either end"
+NULL = "slice must be null or a non-empty string without '@'" + A + ", got "
+NONE = "slice must be None or a non-empty string without '@'" + A + ", got "
+TODAY = date(2026, 11, 24)
+NEW, OLD = "2026-11-20T12:00:00.000+00:00", "2026-10-01T12:00:00.000+00:00"   # in and outside the 30d window
+CHEAP, MID = "x/cheap", "x/mid"
+H = "a" * 64
+
+
+class Name(str):
+    pass
+
+
+PADDED = [" hard", "hard ", " hard ", " ", "\t", "hard\n", "\u00a0hard"]
+PADDED_IDS = ["leading", "trailing", "both", "space", "tab", "trailing-newline", "leading-nbsp"]
+JSON_BAD = PADDED + ["", "a@b", 3, True]
+JSON_BAD_IDS = PADDED_IDS + ["empty", "at", "int", "true"]
+BAD = JSON_BAD + [Name("hard")]
+BAD_IDS = JSON_BAD_IDS + ["subclass"]
+GOOD = ["hard", "Hard", "very hard", "x", "\u00e9t\u00e9", "\u200bhard"]
+
+
+def shown(value):
+    return repr(value) + (" of type Name" if type(value) is Name else "")
+
+
+def _no_dash(text):
+    return not any(d in text for d in NO_DASH)
+
+
+def run(argv):
+    out, err = io.StringIO(), io.StringIO()
+    with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
+        code = main(argv, today=TODAY)
+    return code, out.getvalue(), err.getvalue()
+
+
+def write_jsonl(path, rows):
+    path.write_text("".join(json.dumps(r) + "\n" for r in rows), encoding="utf-8")
+    return str(path)
+
+
+# --- pair_results -------------------------------------------------------------------------------------------------
+
+def _pair(value, pair_id="p1"):
+    return {"pair_id": pair_id, "task": "judge", "routed_route": CHEAP, "shadow_route": MID,
+            "routed_correct": True, "shadow_correct": False, "slice": value}
+
+
+@pytest.mark.parametrize("value", BAD, ids=BAD_IDS)
+def test_pair_results_refuses_the_slice_in_its_words(value):
+    with pytest.raises(ValueError) as exc:
+        pair_results([_pair("hard", "p0"), _pair(value)])
+    assert str(exc.value) == "pair 2: " + NULL + shown(value)
+
+
+@pytest.mark.parametrize("value", GOOD)
+def test_pair_results_keeps_a_slice_the_rule_allows(value):
+    rows = pair_results([_pair(value)])
+    assert [r["slice"] for r in rows] == [value, value]
+
+
+def test_pair_results_keeps_a_pair_with_no_slice():
+    rows = pair_results([{k: v for k, v in _pair(None).items() if k != "slice"}])
+    assert len(rows) == 2 and all("slice" not in r for r in rows)
+
+
+# --- audited_results ------------------------------------------------------------------------------------------------
+
+def rec(call_id, ts=NEW, slice=None, model=CHEAP):
+    return {"ts": ts, "call_id": call_id, "task": "judge", "flavor": "cost_effective", "model": model,
+            "family": "x", "attempt": 0, "final": True, "outcome": "ok", "error": None, "latency_ms": 5.0,
+            "input_tokens": 1000, "output_tokens": 200, "cost_usd": 0.001, "routing_cost_usd": 0.001,
+            "below_bar": False, "basis": "measured", "tags": {}, "slice": slice}
+
+
+def _log(value, ts):
+    log = [rec(f"c{k}") for k in range(40)] + [rec("pad", ts, value)]
+    return log, {r["call_id"]: True for r in log}
+
+
+@pytest.mark.parametrize("value", BAD, ids=BAD_IDS)
+def test_audited_results_refuses_the_slice_in_its_words(value):
+    log, audits = _log(value, NEW)
+    with pytest.raises(ValueError) as exc:
+        audited_results(log, audits)
+    assert str(exc.value) == "call_id 'pad': " + NULL + shown(value)
+
+
+@pytest.mark.parametrize("value", [" hard", "hard ", " "], ids=["leading", "trailing", "space"])
+def test_audited_results_refuses_it_whatever_the_window(value):
+    log, audits = _log(value, OLD)
+    with pytest.raises(ValueError) as exc:
+        audited_results(log, audits, since=NEW)
+    assert str(exc.value) == "call_id 'pad': " + NULL + shown(value)
+
+
+@pytest.mark.parametrize("value", GOOD)
+def test_audited_results_keeps_a_slice_the_rule_allows(value):
+    log, audits = _log(value, NEW)
+    assert audited_results(log, audits)[-1]["slice"] == value
+
+
+# --- select --window and drift --------------------------------------------------------------------------------------
+
+@pytest.fixture
+def files(tmp_path):
+    (tmp_path / "models.json").write_text(json.dumps({"models": [
+        {"id": CHEAP, "family": "x", "price_in": 0.1, "price_out": 0.2, "context_window": 100_000},
+        {"id": MID, "family": "x", "price_in": 1.0, "price_out": 2.0, "context_window": 100_000}]}),
+        encoding="utf-8")
+    (tmp_path / "tasks.json").write_text(json.dumps({"tasks": [
+        {"name": "judge", "bar": 0.8, "min_samples": 30, "expected_input_tokens": 1000,
+         "expected_output_tokens": 200}]}), encoding="utf-8")
+    stats = Stats()
+    stats.add("judge", CHEAP, 460, 500)
+    stats.add("judge", MID, 470, 500)
+    stats.save(tmp_path / "stats.json")
+    return tmp_path
+
+
+def _write_log(files, value, ts):
+    log, audits = _log(value, ts)
+    return (write_jsonl(files / "log.jsonl", log),
+            write_jsonl(files / "audits.jsonl", [{"call_id": k, "correct": v} for k, v in audits.items()]))
+
+
+def _commands(files, log, audits):
+    tasks, stats = str(files / "tasks.json"), str(files / "stats.json")
+    return {"select --window": ["select", "judge", "--registry", str(files / "models.json"), "--tasks", tasks,
+                                "--window", "30d", "--log", log, "--audits", audits],
+            "drift --stats": ["drift", "--log", log, "--audits", audits, "--tasks", tasks, "--stats", stats],
+            "drift": ["drift", "--log", log, "--audits", audits, "--tasks", tasks]}
+
+
+@pytest.mark.parametrize("ts", [NEW, OLD], ids=["in-window", "outside-window"])
+@pytest.mark.parametrize("value", [" hard", "hard ", " "], ids=["leading", "trailing", "space"])
+def test_select_window_and_drift_refuse_the_log_the_same_way_under_every_window(files, value, ts):
+    log, audits = _write_log(files, value, ts)
+    for name, argv in _commands(files, log, audits).items():
+        assert run(argv) == (2, "", "error: call_id 'pad': " + NULL + shown(value) + "\n"), name
+
+
+@pytest.mark.parametrize("ts", [NEW, OLD], ids=["in-window", "outside-window"])
+def test_select_window_and_drift_read_a_slice_the_rule_allows(files, ts):
+    log, audits = _write_log(files, "hard", ts)
+    for name, argv in _commands(files, log, audits).items():
+        code, out, err = run(argv)
+        assert code in (0, 1) and out and err == "", name
+
+
+# --- pair_outcomes and promote --------------------------------------------------------------------------------------
+
+def _records(value):
+    return [{"task": "judge", "slice": value, "route": CHEAP, "item": "i1", "correct": True, "dataset_sha256": H},
+            {"task": "judge", "slice": value, "route": MID, "item": "i1", "correct": False, "dataset_sha256": H}]
+
+
+@pytest.mark.parametrize("value", BAD, ids=BAD_IDS)
+def test_pair_outcomes_refuses_a_records_slice_in_its_words(value):
+    with pytest.raises(ValueError) as exc:
+        pair_outcomes(_records("hard")[:1] + _records(value), task="judge", current=CHEAP, challenger=MID)
+    assert str(exc.value) == "outcome record 2: " + NULL + shown(value)
+
+
+@pytest.mark.parametrize("value", BAD, ids=BAD_IDS)
+def test_pair_outcomes_refuses_its_slice_argument_in_its_words(value):
+    with pytest.raises(ValueError) as exc:
+        pair_outcomes(_records("hard"), task="judge", current=CHEAP, challenger=MID, slice=value)
+    assert str(exc.value) == NONE + shown(value)
+
+
+@pytest.mark.parametrize("value", GOOD)
+def test_pair_outcomes_reads_a_slice_the_rule_allows(value):
+    assert pair_outcomes(_records(value), task="judge", current=CHEAP, challenger=MID, slice=value) == (
+        {"i1": True}, {"i1": False}, H)
+
+
+def _promote(files, path):
+    return run(["promote", "--task", "judge", "--challenger", MID, "--margin", "0.02",
+                "--registry", str(files / "models.json"), "--tasks", str(files / "tasks.json"),
+                "--stats", str(files / "stats.json"), "--priors", str(files / "none.json"),
+                "--outcomes", path, "--json"])
+
+
+@pytest.mark.parametrize("value", JSON_BAD, ids=JSON_BAD_IDS)
+def test_promote_refuses_the_record_in_its_words_before_it_pairs(files, value):
+    path = write_jsonl(files / "outcomes.jsonl", _records("hard")[:1] + _records(value))
+    assert _promote(files, path) == (2, "", f"error: {path}:2: outcome record: " + NULL + shown(value) + "\n")
+
+
+def test_promote_reads_a_slice_the_rule_allows(files):
+    code, out, err = _promote(files, write_jsonl(files / "outcomes.jsonl", _records("hard")))
+    assert (code, err) == (0, "") and json.loads(out)["pairs"] == 1
+
+
+# --- code and package -------------------------------------------------------------------------------------------
+
+def test_the_record_checks_read_is_slice_name():
+    for fn in (promotion_module._slice, model_routing.monitor._audited_row, model_routing.monitor.pair_results):
+        assert "is_slice_name(" in inspect.getsource(fn), fn.__name__
+    for fn in (promotion_module._slice, promotion_module._check_record):
+        assert "4.2 v1.1117" in fn.__doc__, fn.__name__
+
+
+def test_the_package_keeps_its_names():
+    assert len(model_routing.__all__) == 93
+
+
+# --- the spec -------------------------------------------------------------------------------------------------------
+
+def _lines():
+    return DESIGN.read_text(encoding="utf-8").split("\n")
+
+
+def _block():
+    lines = _lines()
+    [at] = [k for k, x in enumerate(lines) if x.startswith("- v1.1117 a record's slice in a slice name's form ")]
+    return lines, at
+
+
+def test_the_block_ends_4_2_after_v1_1115s_tests_item():
+    lines, at = _block()
+    assert lines[at - 1].startswith("  - Tests (tests/test_slice_calls_v1_1115.py): ")
+    subs = []
+    k = at + 1
+    while lines[k].startswith("  - "):
+        subs.append(lines[k][4:].split(":", 1)[0])
+        k += 1
+    assert subs == ["Rule", "Messages", "Commands", "Not in this version", "No major version", "Unchanged",
+                    "Restated in place", "Code", "Tests (tests/test_slice_records_v1_1117.py)"]
+    assert lines[k] == "" and lines[k + 1] == "### 4.3 Quality statistics (`stats.py`)"
+    for x in lines[at:k]:
+        assert _no_dash(x) and len(x.encode("utf-8")) <= 6000 and "``" not in x
+
+
+def test_the_block_states_the_words_the_code_gives():
+    lines, at = _block()
+    text = "\n".join(lines[at:at + 10])
+    for words in ("pair <n>: " + NULL + "<value>", "call_id <id>: " + NULL + "<value>",
+                  "outcome record <n>: " + NULL + "<value>", NONE + "<value>",
+                  "ValueError: call_id 'pad': " + NULL + "' hard'"):
+        assert "`" + words + "`" in text, words
+    assert "`a value of type <type> whose repr raised`" in text and "` of type <type>`" in text
+    assert "row SLICE4 (review iter-1102 nits 1 and 2)" in text and "93 names" in text
+
+
+R17 = "4.2 v1.1117; restated at v1.1117, row SLICE3"
+
+
+@pytest.mark.parametrize("prefix,words", [
+    ("  - Not in this version: the readers that check a record's slice by their own test, not by `is_slice_name`, ",
+     "row SLICE3 (review iter-1102 should-fix 1) (from v1.1117 each of these readers takes this block's form and "
+     "refuses such a slice in its own words, so such a log fails the same way under every window, " + R17 + ")."),
+    ("  - Checks, each a `ValueError` naming the pair by its 1-based position, every pair checked, ",
+     "a `slice` that is neither None nor a non-empty `str` without `@` (from v1.1117 nor one in 4.2 v1.1115's form, "
+     + R17 + ");"),
+    ("  - Checks, each a `ValueError` before any row is returned, in this order: an item of `records`",
+     "whose `slice` is not None and not a non-empty `str` without `@` (from v1.1117 not one in 4.2 v1.1115's form, "
+     + R17 + "),"),
+    ("- v1.603 `pair_outcomes(records, *, task, current, challenger, slice=None, dataset_sha256=None) ",
+     "whose `slice` is None or a non-empty `str` without `@` (from v1.1117 one in 4.2 v1.1115's form, for the records "
+     "and for `slice`, " + R17 + "),"),
+], ids=["v1.1115-not-in", "8.3-v1.613", "8.3-v1.632", "4.7-v1.603"])
+def test_the_sentences_are_restated_in_place(prefix, words):
+    [line] = [x for x in _lines() if x.startswith(prefix)]
+    assert line.count(words) == 1
+
+
+LINE = ("- v1.1117 (2026-12-25): spec, code and tests (4.2, row SLICE3). `pair_results`' pairs, `audited_results`' "
+        "records, promotion's outcome records and `pair_outcomes`' `slice` take v1.1115's form, each reader's words "
+        "gaining `and with no white space at either end`, so a log whose audited call has a padded slice fails `select "
+        "--window` and `drift` in `audited_results`' words under every window, where v1.1116 failed them only when the "
+        "call fell in the window.")
+CLAUSE = ("v1.1117, spec, code and tests: a pair's, an audited call's and an outcome record's slice, and "
+          "`pair_outcomes`' `slice`, are refused when padded or no plain `str`, as a call's slice is from v1.1115, so a "
+          "log holding one fails `select --window` and `drift` the same way under every window (row SLICE3)")
+
+
+def test_the_changelog_ends_with_v1_1117_and_the_status_line_leads_with_it():
+    line = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")
+    assert line[-1] == LINE
+    assert line[-2].startswith("- v1.1116 (2026-12-25): ")
+    assert sum(x.startswith("- v1.1117 ") for x in line) == 1
+    assert _no_dash(LINE) and len(LINE.encode("utf-8")) <= 600 and " bytes" not in LINE
+    status = _lines()[2]
+    assert status.startswith("Status: v1.1117, 2026-12-25 (" + CLAUSE + "; v1.1116, spec, code and tests: ")
+    assert status.endswith("(row HEALTH3f)" + END) and "(row TASKN2a)" not in status and "; v1.1112, " not in status
+    assert status.count("; v1.") == 4 and _no_dash(status) and len(status.encode("utf-8")) <= 6000

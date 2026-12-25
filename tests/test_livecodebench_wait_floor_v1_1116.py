@@ -206,13 +206,18 @@ CLAUSE = ("v1.1116, spec, code and tests: the LiveCodeBench converter's `fetch` 
           "next attempt at once (row CI38c)")
 
 
-def test_the_changelog_ends_with_v1_1116_and_the_status_line_leads_with_it():
+def test_the_changelog_holds_v1_1116_and_its_clause_comes_second_in_the_status_line():
+    # named test_the_changelog_ends_with_v1_1116_and_the_status_line_leads_with_it until v1.1117 (row SLICE3),
+    # whose line follows it and whose clause leads
     line = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")
-    assert line[-1] == LINE
-    assert line[-2].startswith("- v1.1115 (2026-12-25): ")
+    assert line[-2] == LINE
+    assert line[-3].startswith("- v1.1115 (2026-12-25): ")
+    assert line[-1].startswith("- v1.1117 (2026-12-25): ")  # from v1.1117 (row SLICE3)
     assert sum(x.startswith("- v1.1116 ") for x in line) == 1
     assert _no_dash(LINE) and len(LINE.encode("utf-8")) <= 600 and " bytes" not in LINE
     status = _lines()[2]
-    assert status.startswith("Status: v1.1116, 2026-12-25 (" + CLAUSE + "; v1.1115, spec, code and tests: ")
-    assert status.endswith("(row TASKN2a)" + END) and "(row TASKN3)" not in status and "; v1.1111, " not in status
+    assert status.startswith("Status: v1.1117, 2026-12-25 (v1.1117, ")  # the newest version leads (each version moves this pin)
+    assert status.count("(row SLICE3); " + CLAUSE + "; v1.1115, spec, code and tests: ") == 1  # from v1.1117 (row SLICE3)
+    assert status.endswith("(row HEALTH3f)" + END) and "(row TASKN3)" not in status and "; v1.1111, " not in status  # from v1.1117 (row SLICE3)
+    assert "; v1.1112, " not in status and "(row TASKN2a)" not in status  # from v1.1117 (row SLICE3)
     assert status.count("; v1.") == 4 and _no_dash(status) and len(status.encode("utf-8")) <= 6000
