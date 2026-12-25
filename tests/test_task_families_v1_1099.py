@@ -288,8 +288,9 @@ def test_the_invalid_values_line_gains_a_third_last_clause():
     lines = DESIGN.read_text(encoding="utf-8").split("\n")
     found = [x for x in lines if x.startswith("- Invalid values raise `ValueError` at construction: ")]
     assert len(found) == 1
-    assert found[0].endswith("(restated at v1.986, row TASK2); from v1.1099 `exclude_families` must be an iterable "
-                             "of non-empty strings that is not a `str` or `bytes`, by v1.1099 below " + MARK)
+    assert ("(restated at v1.986, row TASK2); from v1.1099 `exclude_families` must be an iterable "
+            "of non-empty strings that is not a `str` or `bytes`, by v1.1099 below " + MARK
+            + "; from v1.1106 ") in found[0]  # from v1.1106 (row TASKN1), whose restated clause follows it
     assert DESIGN.read_text(encoding="utf-8").count(MARK) == 1 and _section("### 4.2 ", "### 4.3 ").count(MARK) == 1
 
 
@@ -315,13 +316,15 @@ def _block():
     return lines, at
 
 
-def test_the_block_ends_4_2_after_v1_986s_tests_item():
+def test_the_block_follows_v1_986s_tests_item_before_v1_1106():
+    # named test_the_block_ends_4_2_after_v1_986s_tests_item until v1.1106 (row TASKN1), whose item follows it
     lines, at = _block()
     assert lines[at - 1].startswith("  - Tests (tests/test_task_timeout_v1_986.py): ")
-    subs = [x[4:].split(":", 1)[0] for x in lines[at + 1:] if x.startswith("  - ")]
+    stop = next(i for i in range(at + 1, len(lines)) if not lines[i].startswith("  - "))  # from v1.1106
+    subs = [x[4:].split(":", 1)[0] for x in lines[at + 1:stop]]
     assert subs == ["Rule", "Messages", "Taken", "Commands", "No major version", "Unchanged", "Restated in place",
                     "Code", "Tests (tests/test_task_families_v1_1099.py)"]
-    assert lines[at + 1 + len(subs):] == ["", ""]
+    assert lines[at + 1 + len(subs)].startswith("- v1.1106 a task's name is a non-empty string ")  # from v1.1106
     for x in lines[at:at + 1 + len(subs)]:
         assert _no_dash(x) and len(x.encode("utf-8")) <= 6000 and "``" not in x
 
@@ -366,24 +369,26 @@ def test_the_changelog_holds_v1_1099_and_its_clause_has_left_the_status_line():
     # test_the_changelog_holds_v1_1099_and_its_clause_ends_the_status_line until v1.1104 (row HEALTH3c),
     # whose clause pushed v1.1099's off
     line = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")
-    assert line[-7] == LINE
-    assert line[-8].startswith("- v1.1098 (2026-12-23): ")
-    assert line[-6].startswith("- v1.1100 (2026-12-23): ")  # from v1.1100 (row FAM1)
-    assert line[-5].startswith("- v1.1101 (2026-12-23): ")  # from v1.1101 (row CAL3d)
-    assert line[-4].startswith("- v1.1102 (2026-12-23): ")  # from v1.1102 (row STKEY1a)
-    assert line[-3].startswith("- v1.1103 (2026-12-24): ")  # from v1.1103 (row HEALTH3)
-    assert line[-2].startswith("- v1.1104 (2026-12-24): ")  # from v1.1104 (row HEALTH3c)
-    assert line[-1].startswith("- v1.1105 (2026-12-24): ")  # from v1.1105 (row HEALTH3d)
+    assert line[-8] == LINE
+    assert line[-9].startswith("- v1.1098 (2026-12-23): ")
+    assert line[-7].startswith("- v1.1100 (2026-12-23): ")  # from v1.1100 (row FAM1)
+    assert line[-6].startswith("- v1.1101 (2026-12-23): ")  # from v1.1101 (row CAL3d)
+    assert line[-5].startswith("- v1.1102 (2026-12-23): ")  # from v1.1102 (row STKEY1a)
+    assert line[-4].startswith("- v1.1103 (2026-12-24): ")  # from v1.1103 (row HEALTH3)
+    assert line[-3].startswith("- v1.1104 (2026-12-24): ")  # from v1.1104 (row HEALTH3c)
+    assert line[-2].startswith("- v1.1105 (2026-12-24): ")  # from v1.1105 (row HEALTH3d)
+    assert line[-1].startswith("- v1.1106 (2026-12-24): ")  # from v1.1106 (row TASKN1)
     assert sum(x.startswith("- v1.1099 ") for x in line) == 1
     assert _no_dash(LINE) and len(LINE.encode("utf-8")) <= 600 and " bytes" not in LINE
     status = DESIGN.read_text(encoding="utf-8").split("\n")[2]
-    assert status.startswith("Status: v1.1105, 2026-12-24 (v1.1105, ")  # the newest version leads (each version moves this pin)
+    assert status.startswith("Status: v1.1106, 2026-12-24 (v1.1106, ")  # the newest version leads (each version moves this pin)
     assert "(row FAM1); v1.1099, " not in status and CLAUSE not in status  # from v1.1104 (row HEALTH3c), whose clause pushed v1.1099's off
-    assert status.endswith("(row CAL3d)" + END) and "(row JSONV1b)" not in status and "; v1.1094, " not in status  # from v1.1105 (row HEALTH3d)
+    assert status.endswith("(row STKEY1a)" + END) and "(row JSONV1b)" not in status and "; v1.1094, " not in status  # from v1.1106 (row TASKN1)
     assert "; v1.1095, " not in status and "(row STKEY1)" not in status  # from v1.1100 (row FAM1)
     assert "; v1.1096, " not in status and "(row EXEC3b)" not in status  # from v1.1101 (row CAL3d)
     assert "; v1.1097, " not in status and "(row MSG1d)" not in status  # from v1.1102 (row STKEY1a)
     assert "; v1.1098, " not in status and "(row CAL3c)" not in status  # from v1.1103 (row HEALTH3)
     assert "; v1.1099, " not in status and "(row FAMEX1)" not in status  # from v1.1104 (row HEALTH3c)
     assert "; v1.1100, " not in status and "(row FAM1)" not in status  # from v1.1105 (row HEALTH3d)
+    assert "; v1.1101, " not in status and "(row CAL3d)" not in status  # from v1.1106 (row TASKN1)
     assert status.count("; v1.") == 4 and _no_dash(status) and len(status.encode("utf-8")) <= 6000

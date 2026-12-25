@@ -93,26 +93,30 @@ def test_same_files_docstring_and_the_calibrate_comment_name_a_folded_name_besid
     assert block[0].startswith("v1.994: ") and len(block) == 4
 
 
-def test_the_changelog_holds_v1_1101_and_its_clause_ends_the_status_line():
+def test_the_changelog_holds_v1_1101_and_its_clause_has_left_the_status_line():
     # named test_the_changelog_ends_with_v1_1101_and_the_status_line_leads_with_it until v1.1102 (row STKEY1a),
-    # whose line follows it and whose clause leads, and
+    # whose line follows it and whose clause leads,
     # test_the_changelog_holds_v1_1101_and_its_clause_comes_second_in_the_status_line until v1.1105 (row HEALTH3d),
-    # whose clause made v1.1101's the line's last
+    # whose clause made v1.1101's the line's last, and
+    # test_the_changelog_holds_v1_1101_and_its_clause_ends_the_status_line until v1.1106 (row TASKN1),
+    # whose clause pushed v1.1101's off
     line = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")
-    assert line[-5] == LINE
-    assert line[-6].startswith("- v1.1100 (2026-12-23): ")
-    assert line[-4].startswith("- v1.1102 (2026-12-23): ")  # from v1.1102 (row STKEY1a)
-    assert line[-3].startswith("- v1.1103 (2026-12-24): ")  # from v1.1103 (row HEALTH3)
-    assert line[-2].startswith("- v1.1104 (2026-12-24): ")  # from v1.1104 (row HEALTH3c)
-    assert line[-1].startswith("- v1.1105 (2026-12-24): ")  # from v1.1105 (row HEALTH3d)
+    assert line[-6] == LINE
+    assert line[-7].startswith("- v1.1100 (2026-12-23): ")
+    assert line[-5].startswith("- v1.1102 (2026-12-23): ")  # from v1.1102 (row STKEY1a)
+    assert line[-4].startswith("- v1.1103 (2026-12-24): ")  # from v1.1103 (row HEALTH3)
+    assert line[-3].startswith("- v1.1104 (2026-12-24): ")  # from v1.1104 (row HEALTH3c)
+    assert line[-2].startswith("- v1.1105 (2026-12-24): ")  # from v1.1105 (row HEALTH3d)
+    assert line[-1].startswith("- v1.1106 (2026-12-24): ")  # from v1.1106 (row TASKN1)
     assert sum(x.startswith("- v1.1101 ") for x in line) == 1
     assert _no_dash(LINE) and len(LINE.encode("utf-8")) <= 600 and " bytes" not in LINE
     status = DESIGN.read_text(encoding="utf-8").split("\n")[2]
-    assert status.startswith("Status: v1.1105, 2026-12-24 (v1.1105, ")  # the newest version leads (each version moves this pin)
-    assert status.endswith("(row STKEY1a); " + CLAUSE + END)  # from v1.1105 (row HEALTH3d), the line's last
-    assert status.endswith("(row CAL3d)" + END) and "(row EXEC3b)" not in status and "; v1.1096, " not in status  # from v1.1105 (row HEALTH3d)
+    assert status.startswith("Status: v1.1106, 2026-12-24 (v1.1106, ")  # the newest version leads (each version moves this pin)
+    assert "(row STKEY1a); v1.1101, " not in status and CLAUSE not in status  # from v1.1106 (row TASKN1), whose clause pushed v1.1101's off
+    assert status.endswith("(row STKEY1a)" + END) and "(row EXEC3b)" not in status and "; v1.1096, " not in status  # from v1.1106 (row TASKN1)
     assert "; v1.1097, " not in status and "(row MSG1d)" not in status  # from v1.1102 (row STKEY1a)
     assert "; v1.1098, " not in status and "(row CAL3c)" not in status  # from v1.1103 (row HEALTH3)
     assert "; v1.1099, " not in status and "(row FAMEX1)" not in status  # from v1.1104 (row HEALTH3c)
     assert "; v1.1100, " not in status and "(row FAM1)" not in status  # from v1.1105 (row HEALTH3d)
+    assert "; v1.1101, " not in status and "(row CAL3d)" not in status  # from v1.1106 (row TASKN1)
     assert status.count("; v1.") == 4 and _no_dash(status) and len(status.encode("utf-8")) <= 6000

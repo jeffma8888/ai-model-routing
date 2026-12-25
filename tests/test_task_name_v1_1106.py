@@ -1,0 +1,303 @@
+"""DESIGN 4.2 v1.1106 (row TASKN1, SCOUT iter 1090 probe; 4.2, 4.1 v1.1100, 4.3 v1.1095, 5.2 v1.1082): a task's `name`
+is a non-empty `str` whose type is `str` itself, with no white space at either end, refused when a `Task` is built and
+checked first, so `load_tasks` no longer loads and routes a task named `" judge "` or `""` that no stats row, budget or
+workflow step names, and `evaluate` refuses a matrix whose task is padded. Case, inner white space and `@` are kept.
+Committed ahead of the code (v1.1106 red commit).
+"""
+
+import contextlib
+import inspect
+import io
+import json
+from pathlib import Path
+
+import pytest
+
+import model_routing
+from model_routing import Task
+from model_routing import tasks as tasks_module
+from model_routing.cli import main
+from model_routing.demo import run_demo
+from model_routing.evaluate import Outcome, evaluate
+from model_routing.tasks import load_tasks
+
+ROOT = Path(__file__).resolve().parents[1]
+DESIGN = ROOT / "DESIGN.md"
+CHANGELOG = ROOT / "CHANGELOG.md"
+END = "; earlier versions are in CHANGELOG.md)"
+NO_DASH = ("\u2013", "\u2014")
+WORDS = "task name must be a non-empty string with no white space at either end, got "
+MARK = "(restated at v1.1106, row TASKN1)"
+DEMO_TASK = "demo_faithfulness_judge"
+
+
+class Name(str):
+    pass
+
+
+class LoudName(str):
+    def __repr__(self):
+        raise RuntimeError("no repr")
+
+
+class Loud:
+    def __repr__(self):
+        raise RuntimeError("no repr")
+
+
+BAD = [" judge ", "judge ", " judge", "", " ", "\t", "\tjudge", "judge\n", "\u00a0judge", 5, 5.0, None, True, False,
+       b"judge", ["judge"], ("judge",)]
+BAD_IDS = ["both", "trailing", "leading", "empty", "space", "tab", "leading-tab", "trailing-newline", "leading-nbsp",
+           "int", "float", "None", "true", "false", "bytes", "list", "tuple"]
+BAD_JSON = [" judge ", "judge ", "", "  ", 5, 5.5, None, True, ["judge"], {"judge": 1}]
+BAD_JSON_IDS = ["both", "trailing", "empty", "spaces", "number", "float", "null", "true", "array", "object"]
+GOOD = ["judge", "Judge", "judge task", "judge@x", "a.b_c", "x", "\u00e9t\u00e9", "\u200bjudge", "judge\ufeff"]
+
+
+def _no_dash(text):
+    return text.isascii() and not any(d in text for d in NO_DASH)
+
+
+def run(args):
+    out, err = io.StringIO(), io.StringIO()
+    with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
+        code = main(args)
+    return code, out.getvalue(), err.getvalue()
+
+
+@pytest.fixture(scope="module")
+def demo(tmp_path_factory):
+    out = tmp_path_factory.mktemp("demo")
+    run_demo(out)
+    return out
+
+
+def write_tasks(tmp_path, rows):
+    path = tmp_path / "tasks.json"
+    path.write_text(json.dumps({"tasks": rows}), encoding="utf-8")
+    return path
+
+
+# --- refused when a task is built -------------------------------------------------------------------------------
+
+@pytest.mark.parametrize("value", BAD, ids=BAD_IDS)
+def test_task_refuses_the_name_in_its_words(value):
+    with pytest.raises(ValueError) as raised:
+        Task(name=value, bar=0.7)
+    assert str(raised.value) == WORDS + repr(value)
+
+
+def test_the_probe_names_are_refused_as_the_spec_quotes():
+    with pytest.raises(ValueError) as raised:
+        Task(name=" judge ", bar=0.7)
+    assert str(raised.value) == WORDS + "' judge '"
+    with pytest.raises(ValueError) as raised:
+        Task(name=5, bar=0.7)
+    assert str(raised.value) == WORDS + "5"
+
+
+def test_a_str_subclass_is_refused_by_its_type():
+    with pytest.raises(ValueError) as raised:
+        Task(name=Name("judge"), bar=0.7)
+    assert str(raised.value) == WORDS + "'judge' of type Name"
+
+
+def test_a_value_whose_repr_raises_is_named_by_its_type():
+    with pytest.raises(ValueError) as raised:
+        Task(name=Loud(), bar=0.7)
+    assert str(raised.value) == WORDS + "a value of type Loud whose repr raised"
+    with pytest.raises(ValueError) as raised:
+        Task(name=LoudName("judge"), bar=0.7)
+    assert str(raised.value) == WORDS + "a value of type LoudName whose repr raised"
+
+
+def test_the_name_is_checked_before_bar():
+    with pytest.raises(ValueError) as raised:
+        Task(name=" j ", bar=2)
+    assert str(raised.value) == WORDS + "' j '"
+    with pytest.raises(ValueError) as raised:
+        Task(name="j", bar=2)
+    assert str(raised.value).startswith("task 'j': bar must be ")
+
+
+@pytest.mark.parametrize("value", GOOD)
+def test_the_names_the_rule_allows_are_stored_as_given(value):
+    task = Task(name=value, bar=0.7)
+    assert task.name == value and type(task.name) is str
+
+
+# --- load_tasks and the commands --------------------------------------------------------------------------------
+
+@pytest.mark.parametrize("value", BAD_JSON, ids=BAD_JSON_IDS)
+def test_load_tasks_passes_the_refusal_on(tmp_path, value):
+    path = write_tasks(tmp_path, [{"name": value, "bar": 0.7}])
+    with pytest.raises(ValueError) as raised:
+        load_tasks(path)
+    shown = repr(tuple(value) if isinstance(value, list) else value)
+    assert str(raised.value) == WORDS + shown
+
+
+def test_a_row_with_no_name_is_still_the_type_error_named_by_the_row(tmp_path):
+    path = write_tasks(tmp_path, [{"bar": 0.7}])
+    with pytest.raises(ValueError) as raised:
+        load_tasks(path)
+    assert str(raised.value) == (f"{path}: invalid task {{'bar': 0.7}}: Task.__init__() missing 1 required "
+                                 "positional argument: 'name'")
+
+
+def test_load_tasks_keeps_a_name_the_rule_allows(tmp_path):
+    path = write_tasks(tmp_path, [{"name": "judge task", "bar": 0.7}, {"name": "Judge", "bar": 0.7}])
+    assert list(load_tasks(path)) == ["judge task", "Judge"]
+
+
+@pytest.mark.parametrize("value", [" " + DEMO_TASK, DEMO_TASK + " ", ""], ids=["leading", "trailing", "empty"])
+def test_select_exits_2_with_one_error_line(demo, tmp_path, value):
+    raw = json.loads((demo / "tasks.json").read_text(encoding="utf-8"))
+    assert [t["name"] for t in raw["tasks"]] == [DEMO_TASK]
+    raw["tasks"][0]["name"] = value
+    path = tmp_path / "tasks.json"
+    path.write_text(json.dumps(raw), encoding="utf-8")
+    code, out, err = run(["select", value, "--flavor", "cost_effective", "--registry", str(demo / "models.json"),
+                          "--tasks", str(path), "--stats", str(demo / "stats.json"), "--json"])
+    assert code == 2 and out == "" and err.count("\n") == 1
+    assert err == "error: " + WORDS + repr(value) + "\n"
+
+
+def test_the_demo_files_still_select(demo):
+    code, out, err = run(["select", DEMO_TASK, "--flavor", "cost_effective", "--registry", str(demo / "models.json"),
+                          "--tasks", str(demo / "tasks.json"), "--stats", str(demo / "stats.json"), "--json"])
+    assert code == 0 and err == "" and json.loads(out)["primary"]
+
+
+def test_every_packaged_task_loads_with_its_name():
+    path = Path(model_routing.__file__).with_name("data") / "example_tasks.json"
+    tasks = load_tasks(path)
+    assert len(tasks) == 8
+    for name, task in tasks.items():
+        assert task.name == name and name == name.strip() and name and type(name) is str
+
+
+# --- evaluate -----------------------------------------------------------------------------------------------------
+
+def _matrix(task):
+    rows = []
+    for i in range(40):
+        rows.append(Outcome(task, f"i{i}", "fiction/cheap", True, 0.001))
+        rows.append(Outcome(task, f"i{i}", "fiction/strong", i % 2 == 0, 0.002))
+    return rows
+
+
+def test_evaluate_refuses_a_matrix_whose_task_is_padded():
+    with pytest.raises(ValueError) as raised:
+        evaluate(_matrix(" judge "), [0.7], seeds=range(1), min_samples=5)
+    assert str(raised.value) == WORDS + "' judge '"
+
+
+def test_the_evaluate_control_still_routes():
+    result = evaluate(_matrix("judge"), [0.7], seeds=range(1), min_samples=5)
+    assert {cell["task"] for cell in result["cells"]} == {"judge"}
+    assert {cell["models"]["routed"] for cell in result["cells"]} == {"fiction/cheap"}
+
+
+# --- the code -----------------------------------------------------------------------------------------------------
+
+def test_the_name_check_is_the_first_statement_of_post_init():
+    source = inspect.getsource(Task.__post_init__)
+    body = [x.strip() for x in source.split("\n")[1:] if x.strip()]
+    assert body[0].startswith("_check_task_name(self.name)")
+    assert source.count("_check_task_name(") == 1
+
+
+def test_the_check_function_and_its_shown_copy():
+    source = inspect.getsource(tasks_module._check_task_name)
+    assert "type(value) is str" in source and "value.strip()" in source and "_shown(value)" in source
+    assert tasks_module._shown(Loud()) == "a value of type Loud whose repr raised"
+    assert tasks_module._shown(" a ") == "' a '"
+
+
+def test_the_docstring_names_the_rule():
+    doc = " ".join(Task.__doc__.split())
+    assert ("From v1.1106 ``name`` is a non-empty ``str`` whose type is ``str`` itself, with no white space at either "
+            "end, checked first (DESIGN 4.2 v1.1106).") in doc
+
+
+def test_the_package_keeps_its_names():
+    assert len(model_routing.__all__) == 93
+
+
+# --- the spec -----------------------------------------------------------------------------------------------------
+
+def _lines():
+    return DESIGN.read_text(encoding="utf-8").split("\n")
+
+
+def _block():
+    lines = _lines()
+    [at] = [k for k, x in enumerate(lines) if x.startswith("- v1.1106 a task's name is a non-empty string ")]
+    return lines, at
+
+
+def test_the_block_ends_4_2_after_v1_1099s_tests_item():
+    lines, at = _block()
+    assert lines[at - 1].startswith("  - Tests (tests/test_task_families_v1_1099.py): ")
+    subs = []
+    k = at + 1
+    while lines[k].startswith("  - "):
+        subs.append(lines[k][4:].split(":", 1)[0])
+        k += 1
+    assert subs == ["Rule", "Messages", "Commands", "Other builders", "Router, workflows and monitors",
+                    "No major version", "Unchanged", "Restated in place", "Code",
+                    "Tests (tests/test_task_name_v1_1106.py)"]
+    assert lines[k] == "" and lines[k + 1] == "### 4.3 Quality statistics (`stats.py`)"
+    for x in lines[at:k]:
+        assert _no_dash(x) and len(x.encode("utf-8")) <= 6000 and "``" not in x
+
+
+def test_the_block_states_the_words_the_code_gives():
+    lines, at = _block()
+    text = "\n".join(lines[at:at + 12])
+    assert "`" + WORDS + "<value>`" in text
+    assert "`" + WORDS + "' judge '`" in text and "`" + WORDS + "5`" in text
+    assert "`a value of type <type> whose repr raised`" in text and "` of type <type>`" in text
+    assert "it is checked first, before `bar`" in text.lower()
+    assert "row TASKN2" in text and "row BUD1" in text and "row TASK3" in text
+
+
+def test_4_2s_line_of_invalid_values_gains_the_restated_clause():
+    lines = _lines()
+    [line] = [x for x in lines if x.startswith("- Invalid values raise `ValueError` at construction: bar outside")]
+    assert line.count(MARK) == 1 and line.endswith(MARK)
+    assert ("by v1.1099 below (restated at v1.1099, row FAMEX1); from v1.1106 `name` must be a non-empty `str` whose "
+            "type is `str` itself, with no white space at either end, checked first, by v1.1106 below " + MARK) in line
+
+
+def test_4_3_v1_1095s_rule_item_gains_the_restated_sentence():
+    lines = _lines()
+    [line] = [x for x in lines if x.startswith("  - v1.1095 the rule: a key is matched exactly")]
+    assert line.count(MARK) == 1 and line.endswith(MARK + ".")
+    assert ("as it adds any two such rows. From v1.1106 `Task` refuses a `name` that is no `str`, a `str` subclass, "
+            "`\"\"` or one with white space at either end (4.2 v1.1106), so no `Task` is named `5`") in line
+    assert "a `Task` named `5`, since `Task` does not check its `name`, read the counts added under `5`" in line
+
+
+LINE = ("- v1.1106 (2026-12-24): spec, code and tests (4.2, 4.3, row TASKN1, SCOUT iter 1090 probe). `Task` refuses a "
+        "`name` that is no `str`, a `str` subclass, empty or with white space at either end, with a `ValueError` naming "
+        "the value, checked first, so `load_tasks` no longer loads and routes a task named `\" judge \"` or `\"\"` that "
+        "no stats row, budget or workflow step names, and `evaluate` refuses a matrix whose task is padded. Case and "
+        "inner white space are kept.")
+CLAUSE = ("v1.1106, spec, code and tests: `Task` refuses a `name` that is no `str`, a `str` subclass, empty or with white "
+          "space at either end, naming the value, checked first, so `load_tasks` no longer loads and routes a task named "
+          "`\" judge \"` or `\"\"` that no stats row, budget or workflow step names, and `evaluate` refuses a matrix "
+          "whose task is padded (row TASKN1)")
+
+
+def test_the_changelog_ends_with_v1_1106_and_the_status_line_leads_with_it():
+    line = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")
+    assert line[-1] == LINE
+    assert line[-2].startswith("- v1.1105 (2026-12-24): ")
+    assert sum(x.startswith("- v1.1106 ") for x in line) == 1
+    assert _no_dash(LINE) and len(LINE.encode("utf-8")) <= 600 and " bytes" not in LINE
+    status = _lines()[2]
+    assert status.startswith("Status: v1.1106, 2026-12-24 (" + CLAUSE + "; v1.1105, docs and tests: ")
+    assert status.endswith("(row STKEY1a)" + END) and "(row CAL3d)" not in status and "; v1.1101, " not in status
+    assert status.count("; v1.") == 4 and _no_dash(status) and len(status.encode("utf-8")) <= 6000
