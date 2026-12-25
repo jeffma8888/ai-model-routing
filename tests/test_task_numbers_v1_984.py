@@ -143,7 +143,15 @@ def test_a_slice_still_refuses_its_values_in_its_own_words():
     with pytest.raises(ValueError) as caught:
         Task("t", bar=0.5, slices={"deep": {"expected_input_tokens": NAN}})
     assert str(caught.value) == "task 't': slice 'deep' has invalid expected_input_tokens nan"
-    source = inspect.getsource(_check_slice).encode("utf-8")
+    source = inspect.getsource(_check_slice)
+    # from v1.1114 (row SLICE1) its name check is one call, `_check_slice_name`; put back to v1.1113's three lines,
+    # the source is the one v1.984 pinned, so its values part is unchanged
+    new = "    _check_slice_name(task_name, name)  # DESIGN 4.2 v1.1114\n"
+    old = ("    if not is_slice_name(name):\n"
+           "        raise ValueError(f\"task {task_name!r}: slice name must be a non-empty string \"\n"
+           "                         f\"without '@', got {name!r}\")\n")
+    assert source.count(new) == 1
+    source = source.replace(new, old).encode("utf-8")
     assert hashlib.sha256(source).hexdigest() == "e2cb02b5cdc8f8bca9cdffc47ff6c4532eedb4859f395016f5b99ea6f310b933"
 
 

@@ -84,10 +84,23 @@ def is_slice_name(value) -> bool:
     return isinstance(value, str) and value != "" and "@" not in value
 
 
+def _check_slice_name(task_name: str, value: object) -> None:
+    """A key of a task's ``slices`` (DESIGN 4.2 v1.1114): a task name's form (4.2 v1.1106), a non-empty ``str`` whose
+    type is ``str`` itself, with no white space at either end, that holds no '@' (4.2 v1.511); anything else a
+    ``ValueError`` naming the task and the value, a subclass by its type too. ``is_slice_name`` keeps v1.511's rule,
+    since the calls, the CLI, evaluate and the stats rows read it."""
+    if type(value) is str and value and value == value.strip() and "@" not in value:
+        return
+    shown = _shown(value)
+    raised = f"a value of type {type(value).__name__} whose repr raised"
+    if isinstance(value, str) and type(value) is not str and shown != raised:  # a subclass, named by its type too
+        shown += f" of type {type(value).__name__}"
+    raise ValueError(f"task {task_name!r}: slice name must be a non-empty string without '@' and with no white space "
+                     f"at either end, got {shown}")
+
+
 def _check_slice(task_name: str, name, values) -> Dict[str, object]:
-    if not is_slice_name(name):
-        raise ValueError(f"task {task_name!r}: slice name must be a non-empty string "
-                         f"without '@', got {name!r}")
+    _check_slice_name(task_name, name)  # DESIGN 4.2 v1.1114
     if not isinstance(values, Mapping):
         raise ValueError(f"task {task_name!r}: slice {name!r} must be a mapping")
     for key, value in values.items():
@@ -187,6 +200,7 @@ class Task:
     An item with white space at either end is refused, as a model's family is (DESIGN 4.1 v1.1100).
     From v1.1106 ``name`` is a non-empty ``str`` whose type is ``str`` itself, with no white space at either end,
     checked first (DESIGN 4.2 v1.1106).
+    From v1.1114 each key of ``slices`` is a slice name in that form that holds no ``@`` (DESIGN 4.2 v1.1114).
     Invalid values raise ``ValueError`` at construction.
     """
 
