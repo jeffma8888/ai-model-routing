@@ -141,15 +141,20 @@ CLAUSE = ("v1.1104, docs and tests: DESIGN 8.1's `health_moves` bullet and Throt
           "docstrings name a closing `RateLimited`'s `.health_moves` (row HEALTH3c)")
 
 
-def test_the_changelog_ends_with_v1_1104_and_the_status_line_leads_with_it():
+def test_the_changelog_holds_v1_1104_and_its_clause_comes_second_in_the_status_line():
+    # named test_the_changelog_ends_with_v1_1104_and_the_status_line_leads_with_it until v1.1105 (row HEALTH3d),
+    # whose line follows it and whose clause leads
     line = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")
-    assert line[-1] == LINE
-    assert line[-2].startswith("- v1.1103 (2026-12-24): ")
+    assert line[-2] == LINE
+    assert line[-3].startswith("- v1.1103 (2026-12-24): ")
+    assert line[-1].startswith("- v1.1105 (2026-12-24): ")  # from v1.1105 (row HEALTH3d)
     assert sum(x.startswith("- v1.1104 ") for x in line) == 1
     assert LINE.isascii() and not any(d in LINE for d in NO_DASH) and len(LINE.encode("utf-8")) <= 600
     assert " bytes" not in LINE
     status = _lines()[2]
-    assert status.startswith("Status: v1.1104, 2026-12-24 (" + CLAUSE + "; v1.1103, spec, code and tests: ")
-    assert status.endswith("(row FAM1)" + END) and "(row FAMEX1)" not in status and "; v1.1099, " not in status
+    assert status.startswith("Status: v1.1105, 2026-12-24 (v1.1105, ")  # the newest version leads (each version moves this pin)
+    assert status.count("(row HEALTH3d); " + CLAUSE + "; v1.1103, spec, code and tests: ") == 1  # from v1.1105 (row HEALTH3d)
+    assert status.endswith("(row CAL3d)" + END) and "(row FAMEX1)" not in status and "; v1.1099, " not in status  # from v1.1105 (row HEALTH3d)
+    assert "; v1.1100, " not in status and "(row FAM1)" not in status  # from v1.1105 (row HEALTH3d)
     assert status.count("; v1.") == 4 and not any(d in status for d in NO_DASH)
     assert len(status.encode("utf-8")) <= 6000

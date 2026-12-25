@@ -16,7 +16,8 @@ that constructor, the executor reading the constructor's None and `()` until a c
 `RateLimited` or a subclass that runs its `__init__`, keeps `()` and the v1.1102 record on both paths, under a
 health rule and under none. A subclass that never runs `RateLimited.__init__` is outside that contract: under a
 monitor its pair refusal ends in an `AttributeError` from v1.1103, where to v1.1102 it was raised with its record,
-and no test pins that.
+which DESIGN 4.6 v1.873's contract states from v1.1105 (row HEALTH3d, review iter-1086 should-fix 1 to 3) and
+tests/test_limiter_contract_fields_v1_1105.py pins.
 
 From row HEALTH3b (review iter-1085 should-fix 2), tests only: each `.health_moves` above is an entry skipped whole,
 so a build that set it from those skips alone would pass them. DESIGN 7 v1.1103's lead says each skip of the call so
@@ -272,17 +273,19 @@ def test_the_changelog_holds_v1_1103_and_its_clause_comes_second_in_the_status_l
     # named test_the_changelog_ends_with_v1_1103_and_the_status_line_leads_with_it until v1.1104 (row HEALTH3c),
     # whose line follows it and whose clause leads
     line = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")
-    assert line[-2] == LINE
-    assert line[-3].startswith("- v1.1102 (2026-12-23): ")
-    assert line[-1].startswith("- v1.1104 (2026-12-24): ")  # from v1.1104 (row HEALTH3c)
+    assert line[-3] == LINE
+    assert line[-4].startswith("- v1.1102 (2026-12-23): ")
+    assert line[-2].startswith("- v1.1104 (2026-12-24): ")  # from v1.1104 (row HEALTH3c)
+    assert line[-1].startswith("- v1.1105 (2026-12-24): ")  # from v1.1105 (row HEALTH3d)
     assert sum(x.startswith("- v1.1103 ") for x in line) == 1
     assert LINE.isascii() and not any(d in LINE for d in NO_DASH) and len(LINE.encode("utf-8")) <= 600
     assert " bytes" not in LINE
     status = DESIGN.read_text(encoding="utf-8").split("\n")[2]
-    assert status.startswith("Status: v1.1104, 2026-12-24 (v1.1104, ")  # the newest version leads (each version moves this pin)
+    assert status.startswith("Status: v1.1105, 2026-12-24 (v1.1105, ")  # the newest version leads (each version moves this pin)
     assert status.count("(row HEALTH3c); " + CLAUSE + "; v1.1102, spec, code and tests: ") == 1  # from v1.1104 (row HEALTH3c)
-    assert status.endswith("(row FAM1)" + END) and "(row CAL3c)" not in status and "; v1.1098, " not in status  # from v1.1104 (row HEALTH3c)
+    assert status.endswith("(row CAL3d)" + END) and "(row CAL3c)" not in status and "; v1.1098, " not in status  # from v1.1105 (row HEALTH3d)
     assert "; v1.1099, " not in status and "(row FAMEX1)" not in status  # from v1.1104 (row HEALTH3c)
+    assert "; v1.1100, " not in status and "(row FAM1)" not in status  # from v1.1105 (row HEALTH3d)
     assert status.count("; v1.") == 4 and not any(d in status for d in NO_DASH)
     assert len(status.encode("utf-8")) <= 6000
 
@@ -345,6 +348,10 @@ def test_the_contract_has_a_callers_limiter_build_each_refusal_with_the_construc
     assert contract.count("a refusal raises `RateLimited` (above), a new one for each refusal, which a limiter of "
                           "the caller's own builds with that constructor (restated at v1.874, row T126)") == 1
     assert contract.count("the constructor's None and `()` until a call sets them") == 1
+    # from v1.1105 (row HEALTH3d, review iter-1086 should-fix 3): the contract says the pair path relies on it
+    assert contract.count("only `.call`'s route loop sets `.health_moves` (7 v1.1103), so the throttle record of a "
+                          "pair refusal, one that `.call_pair` or a hand-off given a `harness` raises, reads the "
+                          "constructor's `()`") == 1
     [lead] = [x for x in lines if x.startswith(HEAD)]
     assert lead.count("Every other `RateLimited` keeps `()`, the value the class sets: one `.call_pair` raises, "
                       "which the health rule does not reach (v1.836), one a hand-off given a `harness` raises") == 1

@@ -312,17 +312,17 @@ def test_design_4_5_and_7_v1_908_and_the_changelog_line():
                          "while its own code between model calls still runs with no deadline the executor enforces "
                          "(v1.908; pointer added at v1.908, row DEADLINE10).")
     status = design.split("\n")[2]
-    assert status.startswith("Status: v1.1104, 2026-12-24 (v1.1104, ")  # from v1.913 (row ENSEMBLE2), whose clause leads
+    assert status.startswith("Status: v1.1105, 2026-12-24 (v1.1105, ")  # from v1.913 (row ENSEMBLE2), whose clause leads
     # last from v1.912 (row ENSEMBLE1b); from v1.913 (row ENSEMBLE2) v1.908's clause left the line
     assert "; v1.908, " not in status and "(row DEADLINE10)" not in status
-    assert status.endswith("(row FAM1); earlier versions are in CHANGELOG.md)")
+    assert status.endswith("(row CAL3d); earlier versions are in CHANGELOG.md)")
     assert "; v1.907, " not in status and "(row DOC84)" not in status  # from v1.912 (row ENSEMBLE1b)
     last = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")
-    line = last[-197]  # from v1.913 (row ENSEMBLE2), whose line follows v1.912's, as from v1.912 (row ENSEMBLE1b)
-    assert last[-196].startswith("- v1.909 (2026-12-11): ")  # from v1.909 (row DOC89)
-    assert last[-195].startswith("- v1.910 (2026-12-11): ")  # from v1.910 (row ENSEMBLE1a)
-    assert last[-194].startswith("- v1.911 (2026-12-11): ")  # from v1.911 (row DOC90)
-    assert last[-193].startswith("- v1.912 (2026-12-11): ")  # from v1.912 (row ENSEMBLE1b)
+    line = last[-198]  # from v1.913 (row ENSEMBLE2), whose line follows v1.912's, as from v1.912 (row ENSEMBLE1b)
+    assert last[-197].startswith("- v1.909 (2026-12-11): ")  # from v1.909 (row DOC89)
+    assert last[-196].startswith("- v1.910 (2026-12-11): ")  # from v1.910 (row ENSEMBLE1a)
+    assert last[-195].startswith("- v1.911 (2026-12-11): ")  # from v1.911 (row DOC90)
+    assert last[-194].startswith("- v1.912 (2026-12-11): ")  # from v1.912 (row ENSEMBLE1b)
     assert line.startswith("- v1.908 (2026-12-11): spec, code and tests (4.5, 7, row DEADLINE10). ")
     assert len(line.encode("utf-8")) <= 600
     for text in (run, bullet, limits, tests, line):

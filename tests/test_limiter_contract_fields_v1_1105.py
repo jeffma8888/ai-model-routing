@@ -1,0 +1,187 @@
+"""DESIGN 4.6 v1.1105 (row HEALTH3d, review iter-1086 should-fix 1 to 3): v1.873's contract, restated in place.
+
+To v1.1104 the contract's sentence on what the executor sets on the refusal a call raises named `.attempts`,
+`.decision`, `.throttle_moves`, `.run` and `.call_id`, but neither `.deadline_cut` (7 v1.877 and v1.899) nor
+`.health_moves` (7 v1.1103), and of what it reads back for the throttle record `.attempts` and `.throttle_moves`
+alone, though from v1.1103 that record reads `.health_moves` on every path. Only `.call`'s route loop sets
+`.health_moves`, so on the pair path, `.call_pair` and a hand-off given a `harness`, the record reads the
+constructor's `()`. From v1.1105 the sentence names both fields and says so, and that a refusal class that never runs
+`RateLimited.__init__` is outside the contract: under a monitor its pair refusal ends the call in an `AttributeError`
+from v1.1103, where to v1.1102 it was raised with its throttle record, and with no monitor, or through the route
+loop, it is raised as before. 7 v1.1103's lead keeps its words.
+
+No function, message or output changes: the behaviour tests here pass on v1.1103's model_routing/, and the docs tests
+pin this version's words.
+"""
+
+import inspect
+import itertools
+from pathlib import Path
+
+import pytest
+
+from model_routing import Executor, FakeProvider, RateLimited
+from test_call_delegated_pair import BRIEF as PAIR_BRIEF, decide
+from test_call_pair import MESSAGES as PAIR_MESSAGES, TS, harness
+from test_executor_rate_limit_close import MESSAGES, _router as call_router
+from test_rate_limited_health_v1_1103 import Log, _CallersLimiter
+from test_select_pair import LEAVES as PAIR_LEAVES, ROOTS as PAIR_ROOTS, router as pair_router
+from test_throttle_records import KEYS as V1_814_KEYS
+
+ROOT = Path(__file__).resolve().parents[1]
+DESIGN = ROOT / "DESIGN.md"
+CHANGELOG = ROOT / "CHANGELOG.md"
+END = "; earlier versions are in CHANGELOG.md)"
+NO_DASH = ("\u2013", "\u2014")
+FIELDS = ("attempts", "decision", "throttle_moves", "run", "call_id", "deadline_cut", "health_moves")
+
+
+class _NoInit(RateLimited):
+    """A refusal class of a caller's own limiter that never runs `RateLimited.__init__`, outside 4.6 v1.873's
+    contract."""
+
+    def __init__(self, model):
+        Exception.__init__(self, f"{model!r} refused by the caller's store")
+        self.model, self.limit, self.batch = model, "rpm_limit", False
+
+
+class _RefusesEach:
+    """A limiter of the caller's own (4.6 v1.873) that refuses each reservation with a new `_NoInit`."""
+
+    def __init__(self):
+        self.raised = []
+
+    def reserve(self, model, tokens, *, batch):
+        self.raised.append(_NoInit(model))
+        raise self.raised[-1]
+
+    def reserve_all(self, reservations, *, batch):
+        raise AssertionError(".call reserves one model at a time (7 v1.792)")
+
+    def close(self, model, seconds):
+        raise AssertionError("no provider call is made")
+
+
+def _pair_executor(path, monitor):
+    limiter, counter = _CallersLimiter(_NoInit), itertools.count()
+    executor = Executor(pair_router(solo=path == "call_pair"), FakeProvider({}), monitor=monitor, clock=lambda: 0.0,
+                        now=lambda: TS, id_factory=lambda: f"id{next(counter)}", rate_limiter=limiter)
+    if path == "call_pair":
+        return limiter, lambda: executor.call_pair("t", PAIR_ROOTS, PAIR_LEAVES, PAIR_MESSAGES, harness([]))
+    return limiter, lambda: executor.call_delegated(decide(), PAIR_BRIEF, harness=harness([]))
+
+
+PATHS = pytest.mark.parametrize("path", ["call_pair", "call_delegated"])
+
+
+@PATHS
+def test_under_a_monitor_a_pair_refusal_that_never_ran_the_constructor_ends_in_an_attribute_error(path):
+    log = Log()
+    limiter, go = _pair_executor(path, log)
+    with pytest.raises(AttributeError, match="'_NoInit' object has no attribute 'health_moves'"):
+        go()
+    last = limiter.raised[-1]
+    assert len(limiter.raised) == 3 and last.call_id == "id0"  # the pair loop set its fields before the record
+    assert not hasattr(last, "health_moves") and log.records == []  # no call set it, so no record was written
+
+
+@PATHS
+def test_with_no_monitor_that_pair_refusal_is_raised_as_before(path):
+    limiter, go = _pair_executor(path, None)
+    with pytest.raises(_NoInit) as raised:
+        go()
+    assert raised.value is limiter.raised[-1] and len(limiter.raised) == 3
+    assert raised.value.call_id == "id0" and not hasattr(raised.value, "health_moves")
+
+
+@pytest.mark.parametrize("monitored", [True, False], ids=["monitor", "no monitor"])
+def test_through_the_route_loop_that_refusal_is_raised_with_its_throttle_record(monitored):
+    limiter, log, counter = _RefusesEach(), Log(), itertools.count()
+    executor = Executor(call_router(), FakeProvider({}), monitor=log if monitored else None, clock=lambda: 0.0,
+                        now=lambda: TS, id_factory=lambda: f"id{next(counter)}", rate_limiter=limiter)
+    with pytest.raises(_NoInit) as raised:
+        executor.call("o", MESSAGES)
+    exc = raised.value
+    assert exc is limiter.raised[-1] and [r.model for r in limiter.raised] == ["f/a", "f/b"]
+    assert exc.health_moves == () and exc.deadline_cut == () and exc.call_id == "id0"  # the route loop sets them
+    if not monitored:
+        assert log.records == []
+        return
+    [record] = log.records
+    assert list(record) == [key for key in V1_814_KEYS if key != "policy"] and "health_moves" not in record
+    assert (record["throttle_event"], record["attempts"], record["call_id"]) == ("refused", 0, "id0")
+
+
+def test_the_constructor_sets_each_field_the_contract_names():
+    refusal = RateLimited("f/a", "rpm_limit", False, 1, 1.0)
+    assert {name: getattr(refusal, name) for name in FIELDS} == {
+        "attempts": (), "decision": None, "throttle_moves": (), "run": None, "call_id": None, "deadline_cut": (),
+        "health_moves": ()}
+    source = inspect.getsource(Executor)
+    assert source.count("limited.health_moves = ") == 1  # `.call`'s route loop alone (7 v1.1103)
+    assert source.count("limited.deadline_cut = ") == 2  # the route loop (7 v1.877) and the pair loop (7 v1.899)
+    assert source.count("[dict(move) for move in limited.health_moves]") == 1  # the throttle record (8.1 v1.1103)
+
+
+def _lines():
+    return DESIGN.read_text(encoding="utf-8").split("\n")
+
+
+def _plain(text):
+    return text.isascii() and not any(d in text for d in NO_DASH)
+
+
+SAID = ("it sets `.attempts`, `.decision`, `.throttle_moves`, `.run`, `.call_id`, `.deadline_cut` and `.health_moves` "
+        "on the one a call raises (7 v1.793, v1.798, v1.813, v1.877, v1.899 and v1.1103) and reads some back, "
+        "`.attempts`, `.throttle_moves` and `.health_moves` for the throttle record (7 v1.814 and v1.1103) and in "
+        "`.call_workflow` `.decision` of any that reaches it",
+        "the constructor's None and `()` until a call sets them (7 v1.798; restated at v1.875, review iter-786 nit 1); "
+        "only `.call`'s route loop sets `.health_moves` (7 v1.1103), so the throttle record of a pair refusal, one "
+        "that `.call_pair` or a hand-off given a `harness` raises, reads the constructor's `()`, and a refusal class "
+        "that never runs `RateLimited.__init__` is outside this contract: under a monitor its pair refusal ends the "
+        "call in an `AttributeError` from v1.1103, where to v1.1102 it was raised with its throttle record, and with "
+        "no monitor, or through the route loop, it is raised as before (restated at v1.1105, row HEALTH3d, review "
+        "iter-1086 should-fix 1 to 3, where this sentence named neither `.deadline_cut` nor `.health_moves`; 7 "
+        "v1.1103's lead keeps its words, since it states what a call sets and this contract what a limiter of the "
+        "caller's own keeps); a pair of a reserving harness")
+
+
+def test_design_4_6_v1_873_names_both_fields_and_the_pair_paths_reliance_on_the_constructor():
+    lines = _lines()
+    start = next(i for i, x in enumerate(lines) if x.startswith("### 4.6 Budgets "))
+    stop = next(i for i in range(start + 1, len(lines)) if lines[i].startswith("### 4.7 "))
+    [at] = [i for i in range(start, stop) if lines[i].startswith("  - v1.873 a limiter of the caller's own (row ")]
+    line = lines[at]
+    assert at == stop - 2 and lines[stop - 1] == ""  # still 4.6's last sub-bullet
+    for said in SAID:
+        assert line.count(said) == 1, said[:80]
+    assert "`.run` and `.call_id` on the one a call raises (7 v1.793, v1.798 and v1.813)" not in line  # v1.873's
+    assert "`.attempts` and `.throttle_moves` for the throttle record (7 v1.814)" not in line
+    assert _plain(line) and len(line.encode("utf-8")) <= 6_000
+    seven = lines[next(i for i, x in enumerate(lines) if x.startswith("## 7. Execution with fallback")):
+                  next(i for i, x in enumerate(lines) if x.startswith("## 8. Monitoring"))]
+    [lead] = [x for x in seven if x.startswith("- v1.1103 a skip kept on a closing `RateLimited` (row HEALTH3, ")]
+    assert "AttributeError" not in lead and "v1.1105" not in lead  # 7 v1.1103's lead keeps its words
+
+
+LINE = ("- v1.1105 (2026-12-24): docs and tests (4.6, row HEALTH3d, review iter-1086 should-fix 1 to 3). DESIGN 4.6 "
+        "v1.873's contract names `.deadline_cut` and `.health_moves` among the fields the executor sets on a refusal "
+        "and `.health_moves` among those its throttle record reads back, and says a refusal class that never runs "
+        "`RateLimited.__init__` is outside it, its pair refusal ending in an `AttributeError` under a monitor from "
+        "v1.1103. No function, message or output changes.")
+CLAUSE = ("v1.1105, docs and tests: DESIGN 4.6 v1.873's contract names `.deadline_cut` and `.health_moves` among the "
+          "fields the executor sets on a refusal and `.health_moves` among those the throttle record reads back, and "
+          "says a refusal class that never runs `RateLimited.__init__` ends a pair call under a monitor in an "
+          "`AttributeError` from v1.1103 (row HEALTH3d)")
+
+
+def test_the_changelog_ends_with_v1_1105_and_the_status_line_leads_with_it():
+    line = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")
+    assert line[-1] == LINE
+    assert line[-2].startswith("- v1.1104 (2026-12-24): ")
+    assert sum(x.startswith("- v1.1105 ") for x in line) == 1
+    assert _plain(LINE) and len(LINE.encode("utf-8")) <= 600 and " bytes" not in LINE
+    status = _lines()[2]
+    assert status.startswith("Status: v1.1105, 2026-12-24 (" + CLAUSE + "; v1.1104, docs and tests: ")
+    assert status.endswith("(row CAL3d)" + END) and "(row FAM1)" not in status and "; v1.1100, " not in status
+    assert status.count("; v1.") == 4 and _plain(status) and len(status.encode("utf-8")) <= 6000
