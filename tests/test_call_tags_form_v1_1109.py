@@ -61,7 +61,8 @@ GOOD = [None, {}, {"team": "x"}, {"team": "team a"}, MappingProxyType({"team": "
 
 def _expected(tags):
     shown = repr(dict(tags))
-    types = sorted({type(x).__name__ for pair in dict(tags).items() for x in pair if type(x) is not str})
+    types = sorted({type(x).__name__ for pair in dict(tags).items() for x in pair
+                    if isinstance(x, str) and type(x) is not str})  # the code's rule (review iter-1095 nit 1)
     return WORDS + shown + (" with a key or value of type " + ", ".join(types) if types else "")
 
 
