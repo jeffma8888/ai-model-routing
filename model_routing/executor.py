@@ -59,14 +59,16 @@ class CallResult:
 class AllModelsFailed(Exception):
     """Every routed model errored or failed validation; see ``.attempts``. ``.health_moves`` holds each route entry
     a health rule skipped, ``()`` with none (DESIGN 7 v1.836). ``.deadline_cut`` holds the IDs of the route entries
-    a whole-call deadline left unstarted, in route order, ``()`` with none (DESIGN 7 v1.876)."""
+    a whole-call deadline left unstarted, in route order, ``()`` with none (DESIGN 7 v1.876): ``Executor.call``'s
+    route loop sets it, and the pair loop of ``Executor.call_pair`` and of ``Executor.call_delegated`` given a
+    ``harness`` sets it to the pairs not started (DESIGN 7 v1.899 and v1.901)."""
 
     def __init__(self, message: str, attempts: Tuple[Attempt, ...], decision: RouteDecision):
         super().__init__(message)
         self.attempts = attempts
         self.decision = decision
         self.health_moves: tuple = ()  # DESIGN 7 v1.836: set by the route loop that skipped them
-        self.deadline_cut: tuple = ()  # DESIGN 7 v1.876: set by the route loop that cut them
+        self.deadline_cut: tuple = ()  # DESIGN 7 v1.876 and v1.899: set by the route or pair loop that cut them
 
 
 @dataclass(frozen=True)
