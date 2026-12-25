@@ -170,15 +170,15 @@ def test_the_changelog_holds_v1_1005_and_its_clause_has_left_the_status_line():
     # test_the_changelog_holds_v1_1005_and_its_clause_ends_the_status_line until v1.1010 (row CAL7c), whose clause
     # pushed v1.1005's off
     changelog = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")
-    assert changelog[-111] == LINE
-    assert changelog[-112].startswith("- v1.1004 (2026-12-17): ")
+    assert changelog[-112] == LINE
+    assert changelog[-113].startswith("- v1.1004 (2026-12-17): ")
     assert sum(x.startswith("- v1.1005 ") for x in changelog) == 1
     assert LINE.isascii() and not any(d in LINE for d in NO_DASH) and len(LINE.encode("utf-8")) <= 600
     status = DESIGN.read_text(encoding="utf-8").split("\n")[2]
-    assert status.startswith("Status: v1.1115, 2026-12-25 (v1.1115, ")  # the newest version leads (each version moves this pin)
+    assert status.startswith("Status: v1.1116, 2026-12-25 (v1.1116, ")  # the newest version leads (each version moves this pin)
     assert CLAUSE not in status and "; v1.1005, " not in status and "(row DOC112)" not in status  # from v1.1010 (row CAL7c)
     assert "; v1.1004, " not in status and "(row STATS1b)" not in status  # from v1.1009 (row CAL7b)
     assert "; v1.1001, " not in status and "(row CAL6)" not in status  # from v1.1006 (row CAL8)
     assert "; v1.1000, " not in status and "(row STATS1)" not in status  # v1.1005's clause pushed v1.1000's off
-    assert status.endswith(" (row TASKN3); earlier versions are in CHANGELOG.md)")
+    assert status.endswith(" (row TASKN2a); earlier versions are in CHANGELOG.md)")
     assert status.count("; v1.") == 4 and status.isascii() and len(status.encode("utf-8")) <= 6000

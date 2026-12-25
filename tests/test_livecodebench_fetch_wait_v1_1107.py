@@ -3,7 +3,9 @@
 before the next: the `Retry-After` seconds if the header is the digits 0 to 9 alone once stripped, at most
 `WAIT_CAP = 60`, else `WAIT_DEFAULT = 10`. Any other error is retried at once, as 12.13 v1.406 says, and the last attempt
 never waits. The other ten download functions of 12.13 keep retrying at once until row CI38b.
-Committed ahead of the code (v1.1107 red commit).
+Committed ahead of the code (v1.1107 red commit). From v1.1116 (row CI38c) the wait is at least WAIT_DEFAULT, so
+the tests that read a header's own seconds use one of 10 or more, each saying so, and a header of 0 or 1 waits 10
+(tests/test_livecodebench_wait_floor_v1_1116.py holds the floor's own tests).
 """
 
 import email.message
@@ -82,16 +84,19 @@ def test_the_constants():
     assert all(type(v) is int for v in (mod.WAIT_DEFAULT, mod.WAIT_CAP))
 
 
-def test_a_429_with_retry_after_7_waits_7_once_and_keeps_the_file(monkeypatch, tmp_path):
-    assert fetched(monkeypatch, tmp_path, [http_error(429, "7")]) == ["open", ("sleep", 7), "open"]
+def test_a_429_with_retry_after_17_waits_17_once_and_keeps_the_file(monkeypatch, tmp_path):
+    # named test_a_429_with_retry_after_7_waits_7_once_and_keeps_the_file until v1.1116 (row CI38c), whose floor
+    # makes a header of 7 wait 10
+    assert fetched(monkeypatch, tmp_path, [http_error(429, "17")]) == ["open", ("sleep", 17), "open"]
 
 
-@pytest.mark.parametrize("header, seconds", [("0", 0), ("1", 1), ("59", 59), ("60", 60), ("61", 60), ("600", 60),
-                                             ("3600", 60), (" 7 ", 7), ("\t12", 12), ("007", 7), ("0000000000045", 45),
-                                             ("9" * 5000, 60), ("1" + "0" * 30, 60), ("\u00a07", 7)],
+@pytest.mark.parametrize("header, seconds", [("0", 10), ("1", 10), ("59", 59), ("60", 60), ("61", 60), ("600", 60),
+                                             ("3600", 60), (" 17 ", 17), ("\t12", 12), ("017", 17), ("0000000000045", 45),
+                                             ("9" * 5000, 60), ("1" + "0" * 30, 60), ("\u00a017", 17)],
                          ids=["zero", "one", "59", "cap", "cap-plus-1", "600", "hour", "spaces", "tab", "zeros",
                               "many-zeros", "5000-digits", "huge", "nbsp"])
 def test_retry_after_seconds_up_to_the_cap(monkeypatch, tmp_path, header, seconds):
+    # from v1.1116 (row CI38c): "0" and "1" wait the floor, 10, and the spaces, zeros and nbsp cases read 17, not 7
     assert fetched(monkeypatch, tmp_path, [http_error(429, header)]) == ["open", ("sleep", seconds), "open"]
 
 
@@ -106,12 +111,13 @@ def test_a_retry_after_that_is_not_digits_alone_waits_the_default(monkeypatch, t
 def test_the_header_name_is_read_in_any_case_and_the_first_of_two_is_taken(monkeypatch, tmp_path):
     # review iter-1093 nit 6: a rewrite that copied the headers into a plain dict would read neither
     lower = http_error(429)
-    lower.headers["retry-after"] = "5"
-    assert fetched(monkeypatch, tmp_path, [lower]) == ["open", ("sleep", 5), "open"]
-    two = http_error(429, "5")
-    two.headers["Retry-After"] = "9"
-    assert two.headers.get_all("Retry-After") == ["5", "9"]
-    assert fetched(monkeypatch, tmp_path / "two", [two]) == ["open", ("sleep", 5), "open"]
+    # from v1.1116 (row CI38c) the headers are 15 and 19, not 5 and 9, which the floor would both read as 10
+    lower.headers["retry-after"] = "15"
+    assert fetched(monkeypatch, tmp_path, [lower]) == ["open", ("sleep", 15), "open"]
+    two = http_error(429, "15")
+    two.headers["Retry-After"] = "19"
+    assert two.headers.get_all("Retry-After") == ["15", "19"]
+    assert fetched(monkeypatch, tmp_path / "two", [two]) == ["open", ("sleep", 15), "open"]
 
 
 def test_a_first_attempt_that_succeeds_opens_once_and_never_waits(monkeypatch, tmp_path):
@@ -122,7 +128,7 @@ def test_a_429_with_no_headers_waits_the_default(monkeypatch, tmp_path):
     assert fetched(monkeypatch, tmp_path, [http_error(429, headers=False)]) == ["open", ("sleep", 10), "open"]
 
 
-@pytest.mark.parametrize("header, seconds", [(None, 10), ("3", 3), ("120", 60)])
+@pytest.mark.parametrize("header, seconds", [(None, 10), ("3", 10), ("13", 13), ("120", 60)])  # "3" waits 10 and "13" added from v1.1116 (row CI38c)
 def test_a_503_waits_too(monkeypatch, tmp_path, header, seconds):
     assert fetched(monkeypatch, tmp_path, [http_error(503, header)]) == ["open", ("sleep", seconds), "open"]
 
@@ -139,29 +145,29 @@ def test_a_timeout_or_other_error_is_retried_at_once(monkeypatch, tmp_path, fail
 
 
 def test_two_refusals_wait_twice_and_the_third_attempt_keeps_the_file(monkeypatch, tmp_path):
-    calls = fetched(monkeypatch, tmp_path, [http_error(503), http_error(429, "4")])
-    assert calls == ["open", ("sleep", 10), "open", ("sleep", 4), "open"]
+    calls = fetched(monkeypatch, tmp_path, [http_error(503), http_error(429, "14")])  # "14", not "4", from v1.1116 (row CI38c)
+    assert calls == ["open", ("sleep", 10), "open", ("sleep", 14), "open"]
 
 
 def test_a_refusal_then_a_timeout_waits_once(monkeypatch, tmp_path):
-    calls = fetched(monkeypatch, tmp_path, [http_error(429, "2"), TimeoutError("The read operation timed out")])
-    assert calls == ["open", ("sleep", 2), "open", "open"]
+    calls = fetched(monkeypatch, tmp_path, [http_error(429, "12"), TimeoutError("The read operation timed out")])  # "12", not "2", from v1.1116 (row CI38c)
+    assert calls == ["open", ("sleep", 12), "open", "open"]
 
 
 @pytest.mark.parametrize("code", [429, 503])
 def test_the_last_attempt_never_waits(monkeypatch, tmp_path, code):
-    mod, calls, dest = run(monkeypatch, tmp_path, [http_error(code, "5")] * 3)
+    mod, calls, dest = run(monkeypatch, tmp_path, [http_error(code, "15")] * 3)  # "15", not "5", from v1.1116 (row CI38c)
     with pytest.raises(OSError) as info:
         mod.fetch(tmp_path / "cache")
     assert str(info.value).startswith(f"{NAME}: download failed: HTTP Error {code}: ")
     assert isinstance(info.value.__cause__, urllib.error.HTTPError)
-    assert calls == ["open", ("sleep", 5), "open", ("sleep", 5), "open"]
+    assert calls == ["open", ("sleep", 15), "open", ("sleep", 15), "open"]
     assert not dest.exists() and not list((tmp_path / "cache").rglob("*.part"))
 
 
 def test_wait_s_reads_only_a_429_or_503():
     mod = load()
-    assert mod._wait_s(http_error(429, "7")) == 7 and mod._wait_s(http_error(503)) == 10
+    assert mod._wait_s(http_error(429, "17")) == 17 and mod._wait_s(http_error(503)) == 10  # "17", not "7", from v1.1116 (row CI38c)
     for exc in (http_error(404, "7"), http_error(500), TimeoutError("t"), urllib.error.URLError("x"),
                 ConnectionResetError("r"), RuntimeError("incomplete read")):
         assert mod._wait_s(exc) is None
@@ -197,11 +203,14 @@ def _no_dash(text):
     return not any(d in text for d in NO_DASH)
 
 
-BULLET = ("- Waits (v1.1107, row CI38a): after an attempt but the last raises `urllib.error.HTTPError` with code 429 or "
-          "503, `fetch` calls `time.sleep(_wait_s(exc))`: the `Retry-After` seconds if the header is the digits 0 to 9 "
-          "alone once stripped, at most `WAIT_CAP = 60`, else `WAIT_DEFAULT = 10`; any other error is retried at once, "
-          "as 12.13's other ten functions do until row CI38b. Why: in `evidence` run 51741002015 the last of three "
-          "at-once attempts got `HTTP Error 503: Backend.max_conn reached`.")
+# restated by v1.1116 (row CI38c), whose floor it states, from the v1.1107 bullet in
+# tests/test_livecodebench_wait_floor_v1_1116.py's OLD_BULLET
+BULLET = ("- Waits (v1.1107, row CI38a; floor v1.1116, row CI38c): after an attempt but the last raises "
+          "`urllib.error.HTTPError` with code 429 or 503, `fetch` calls `time.sleep(_wait_s(exc))`: the `Retry-After` "
+          "seconds if the header is the digits 0 to 9 alone once stripped, at least `WAIT_DEFAULT = 10` (v1.1116) and at "
+          "most `WAIT_CAP = 60`, else `WAIT_DEFAULT`; any other error is retried at once, as 12.13's other ten functions "
+          "do until row CI38b. Why: in `evidence` runs 51741002015 and 51823148947 the last of three attempts got "
+          "`HTTP Error 503: Backend.max_conn reached`.")
 
 
 def test_12_16_holds_the_waits_bullet_after_the_fetch_bullet_and_tags_its_heading():
@@ -238,22 +247,23 @@ def test_the_changelog_holds_v1_1107_and_its_clause_has_left_the_status_line():
     # test_the_changelog_holds_v1_1107_and_its_clause_ends_the_status_line until v1.1112 (row TASKN2a),
     # whose clause pushed v1.1107's off
     line = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")
-    assert line[-9] == LINE
-    assert line[-10].startswith("- v1.1106 (2026-12-24): ")
-    assert line[-8].startswith("- v1.1108 (2026-12-25): ")  # from v1.1108 (row BUD1)
-    assert line[-7].startswith("- v1.1109 (2026-12-25): ")  # from v1.1109 (row BUD2)
-    assert line[-6].startswith("- v1.1110 (2026-12-25): ")  # from v1.1110 (row TASKN2)
-    assert line[-5].startswith("- v1.1111 (2026-12-25): ")  # from v1.1111 (row TASKN3)
-    assert line[-4].startswith("- v1.1112 (2026-12-25): ")  # from v1.1112 (row TASKN2a)
-    assert line[-3].startswith("- v1.1113 (2026-12-25): ")  # from v1.1113 (row HEALTH3f)
-    assert line[-2].startswith("- v1.1114 (2026-12-25): ")  # from v1.1114 (row SLICE1)
-    assert line[-1].startswith("- v1.1115 (2026-12-25): ")  # from v1.1115 (row SLICE2)
+    assert line[-10] == LINE
+    assert line[-11].startswith("- v1.1106 (2026-12-24): ")
+    assert line[-9].startswith("- v1.1108 (2026-12-25): ")  # from v1.1108 (row BUD1)
+    assert line[-8].startswith("- v1.1109 (2026-12-25): ")  # from v1.1109 (row BUD2)
+    assert line[-7].startswith("- v1.1110 (2026-12-25): ")  # from v1.1110 (row TASKN2)
+    assert line[-6].startswith("- v1.1111 (2026-12-25): ")  # from v1.1111 (row TASKN3)
+    assert line[-5].startswith("- v1.1112 (2026-12-25): ")  # from v1.1112 (row TASKN2a)
+    assert line[-4].startswith("- v1.1113 (2026-12-25): ")  # from v1.1113 (row HEALTH3f)
+    assert line[-3].startswith("- v1.1114 (2026-12-25): ")  # from v1.1114 (row SLICE1)
+    assert line[-2].startswith("- v1.1115 (2026-12-25): ")  # from v1.1115 (row SLICE2)
+    assert line[-1].startswith("- v1.1116 (2026-12-25): ")  # from v1.1116 (row CI38c)
     assert sum(x.startswith("- v1.1107 ") for x in line) == 1
     assert _no_dash(LINE) and len(LINE.encode("utf-8")) <= 600 and " bytes" not in LINE
     status = _lines()[2]
-    assert status.startswith("Status: v1.1115, 2026-12-25 (v1.1115, ")  # the newest version leads (each version moves this pin)
+    assert status.startswith("Status: v1.1116, 2026-12-25 (v1.1116, ")  # the newest version leads (each version moves this pin)
     assert "(row BUD1); v1.1107, " not in status and CLAUSE not in status  # from v1.1112 (row TASKN2a), whose clause pushed v1.1107's off
-    assert status.endswith("(row TASKN3)" + END) and "(row STKEY1a)" not in status and "; v1.1102, " not in status  # from v1.1115 (row SLICE2)
+    assert status.endswith("(row TASKN2a)" + END) and "(row STKEY1a)" not in status and "; v1.1102, " not in status  # from v1.1116 (row CI38c)
     assert "; v1.1103, " not in status and "(row HEALTH3)" not in status  # from v1.1108 (row BUD1)
     assert "; v1.1104, " not in status and "(row HEALTH3c)" not in status  # from v1.1109 (row BUD2)
     assert "; v1.1105, " not in status and "(row HEALTH3d)" not in status  # from v1.1110 (row TASKN2)
@@ -262,4 +272,5 @@ def test_the_changelog_holds_v1_1107_and_its_clause_has_left_the_status_line():
     assert "; v1.1108, " not in status and "(row BUD1)" not in status  # from v1.1113 (row HEALTH3f)
     assert "; v1.1109, " not in status and "(row BUD2)" not in status  # from v1.1114 (row SLICE1)
     assert "; v1.1110, " not in status and "(row TASKN2)" not in status  # from v1.1115 (row SLICE2)
+    assert "; v1.1111, " not in status and "(row TASKN3)" not in status  # from v1.1116 (row CI38c)
     assert status.count("; v1.") == 4 and _no_dash(status) and len(status.encode("utf-8")) <= 6000

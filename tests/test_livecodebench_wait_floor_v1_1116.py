@@ -1,0 +1,215 @@
+"""DESIGN 12.16 v1.1116 (row CI38c, fix CI: `evidence` run 51823148947): after an attempt but the last raises
+`urllib.error.HTTPError` with code 429 or 503, the LiveCodeBench converter's `fetch` waits at least `WAIT_DEFAULT`
+(10 seconds) before the next, so a `Retry-After` of 0 to 9 waits 10 where v1.1107 waited it as given; 10 to 60 is
+waited as given, more is the cap, 60, and a missing or non-digit header waits 10, as from v1.1107. Every other error is
+still retried at once and the last attempt never waits. In run 51823148947 the converter ended 4.34 s after it started,
+on the fifth file's last attempt, so its waits had been short.
+Committed ahead of the code (v1.1116 red commit).
+"""
+
+import email.message
+import hashlib
+import importlib.util
+import io
+import time
+import urllib.error
+import urllib.parse
+import urllib.request
+from pathlib import Path
+
+import pytest
+
+ROOT = Path(__file__).resolve().parents[1]
+DESIGN = ROOT / "DESIGN.md"
+CHANGELOG = ROOT / "CHANGELOG.md"
+SCRIPT = ROOT / "evidence" / "livecodebench" / "convert.py"
+END = "; earlier versions are in CHANGELOG.md)"
+NO_DASH = ("\u2013", "\u2014")
+BODY = b'{"a": 1}\n'
+NAME = "Claude-Opus-4 (Thinking)/x.json"
+OTHERS = ("evidence/routerbench/convert.py", "evidence/autobench-2026/convert.py", "evidence/tau2-bench/convert.py",
+          "evidence/llmrouterbench/convert.py", "evidence/response-bank/convert.py",
+          "evidence/ledger-handoff/results.py", "evidence/registry-pair/convert.py", "evidence/longtail-swe/convert.py",
+          "research/escalation_signals.py", "research/escalation_public_tests.py")
+
+
+def load():
+    spec = importlib.util.spec_from_file_location("lcb_wait_floor_v1_1116", SCRIPT)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+def http_error(code, retry_after=None, headers=True):
+    hdrs = None
+    if headers:
+        hdrs = email.message.Message()
+        if retry_after is not None:
+            hdrs["Retry-After"] = retry_after
+    reason = {429: "Too Many Requests", 503: "Backend.max_conn reached"}.get(code, "Error")
+    return urllib.error.HTTPError("https://example.invalid/x", code, reason, hdrs, None)
+
+
+def run(monkeypatch, tmp_path, failures):
+    """fetch one pinned file whose first attempts raise `failures` in turn; returns the module, the calls (each
+    "open" or ("sleep", seconds)) and the cached path."""
+    mod = load()
+    monkeypatch.setattr(mod, "FILES", {NAME: (len(BODY), hashlib.sha256(BODY).hexdigest())})
+    url = mod.BASE_URL + urllib.parse.quote(NAME)
+    pending, calls = list(failures), []
+
+    def urlopen(target, timeout=None):
+        assert target == url and timeout == 60
+        calls.append("open")
+        if pending:
+            raise pending.pop(0)
+        return io.BytesIO(BODY)
+
+    monkeypatch.setattr(urllib.request, "urlopen", urlopen)
+    monkeypatch.setattr(time, "sleep", lambda seconds: calls.append(("sleep", seconds)))
+    return mod, calls, tmp_path / "cache" / "Claude-Opus-4 (Thinking)" / "x.json"
+
+
+def fetched(monkeypatch, tmp_path, failures):
+    mod, calls, dest = run(monkeypatch, tmp_path, failures)
+    mod.fetch(tmp_path / "cache")
+    assert dest.read_bytes() == BODY and not list((tmp_path / "cache").rglob("*.part"))
+    return calls
+
+
+@pytest.mark.parametrize("code", [429, 503])
+@pytest.mark.parametrize("header", ["0", "1", "5", "9", " 0 ", "00", "0009", "\t3", "\u00a04"],
+                         ids=["zero", "one", "five", "nine", "padded-zero", "two-zeros", "zeros-nine", "tab", "nbsp"])
+def test_a_retry_after_under_the_floor_waits_the_floor(monkeypatch, tmp_path, code, header):
+    assert fetched(monkeypatch, tmp_path, [http_error(code, header)]) == ["open", ("sleep", 10), "open"]
+
+
+@pytest.mark.parametrize("code", [429, 503])
+@pytest.mark.parametrize("header, seconds", [("10", 10), ("010", 10), ("11", 11), ("30", 30), ("59", 59), ("60", 60),
+                                             ("61", 60), ("3600", 60), ("9" * 5000, 60)],
+                         ids=["ten", "zero-ten", "eleven", "thirty", "59", "cap", "cap-plus-1", "hour", "5000-digits"])
+def test_a_retry_after_of_ten_or_more_waits_as_from_v1_1107(monkeypatch, tmp_path, code, header, seconds):
+    assert fetched(monkeypatch, tmp_path, [http_error(code, header)]) == ["open", ("sleep", seconds), "open"]
+
+
+@pytest.mark.parametrize("header", [None, "", "soon", "-5", "1.5", "\u0663"],
+                         ids=["missing", "empty", "word", "negative", "fraction", "arabic-digit"])
+def test_a_missing_or_non_digit_header_still_waits_the_default(monkeypatch, tmp_path, header):
+    assert fetched(monkeypatch, tmp_path, [http_error(503, header)]) == ["open", ("sleep", 10), "open"]
+    assert fetched(monkeypatch, tmp_path / "none", [http_error(429, headers=False)]) == ["open", ("sleep", 10), "open"]
+
+
+@pytest.mark.parametrize("failure", [http_error(404, "0"), http_error(500, "0"), http_error(502), http_error(504, "3"),
+                                     TimeoutError("The read operation timed out"), ConnectionResetError("reset")],
+                         ids=["404", "500", "502", "504", "timeout", "reset"])
+def test_every_other_error_is_still_retried_at_once(monkeypatch, tmp_path, failure):
+    assert fetched(monkeypatch, tmp_path, [failure]) == ["open", "open"]
+
+
+def test_three_refusals_with_retry_after_0_wait_the_floor_twice_then_name_the_file(monkeypatch, tmp_path):
+    # the run 51823148947 case: before v1.1116 a Retry-After of 0 gave three attempts with no wait between them
+    mod, calls, dest = run(monkeypatch, tmp_path, [http_error(503, "0")] * 3)
+    with pytest.raises(OSError) as info:
+        mod.fetch(tmp_path / "cache")
+    assert str(info.value) == f"{NAME}: download failed: HTTP Error 503: Backend.max_conn reached"
+    assert isinstance(info.value.__cause__, urllib.error.HTTPError)
+    assert calls == ["open", ("sleep", 10), "open", ("sleep", 10), "open"]
+    assert not dest.exists() and not list((tmp_path / "cache").rglob("*.part"))
+
+
+def test_two_refusals_with_retry_after_0_then_a_success_keep_the_file(monkeypatch, tmp_path):
+    calls = fetched(monkeypatch, tmp_path, [http_error(503, "0"), http_error(429, "0")])
+    assert calls == ["open", ("sleep", 10), "open", ("sleep", 10), "open"]
+
+
+def test_wait_s_is_never_under_the_default_nor_over_the_cap():
+    mod = load()
+    assert (mod.ATTEMPTS, mod.WAIT_DEFAULT, mod.WAIT_CAP) == (3, 10, 60)
+    for n in range(0, 200):
+        for code in (429, 503):
+            got = mod._wait_s(http_error(code, str(n)))
+            assert type(got) is int and got == min(max(n, mod.WAIT_DEFAULT), mod.WAIT_CAP), (code, n, got)
+    assert mod._wait_s(http_error(503, "0")) == mod.WAIT_DEFAULT
+    assert mod._wait_s(http_error(404, "0")) is None and mod._wait_s(TimeoutError("t")) is None
+
+
+def test_the_helper_and_the_constant_say_so():
+    mod = load()
+    doc = " ".join(mod._wait_s.__doc__.split())
+    for words in ("12.16 v1.1107", "v1.1116", "row CI38c", "at least WAIT_DEFAULT", "WAIT_CAP", "None"):
+        assert words in doc, words
+    text = SCRIPT.read_text(encoding="utf-8")
+    line = next(x for x in text.split("\n") if x.startswith("WAIT_DEFAULT = 10  # "))
+    assert "the least wait after one" in line and "v1.1116" in line
+
+
+def test_the_other_ten_functions_are_unchanged_by_v1_1116():
+    for path in OTHERS:
+        text = (ROOT / path).read_text(encoding="utf-8")
+        assert "ATTEMPTS = 3" in text and "_wait_s" not in text and "WAIT_DEFAULT" not in text, path
+
+
+def _lines():
+    return DESIGN.read_text(encoding="utf-8").split("\n")
+
+
+def _section(number):
+    lines = _lines()
+    start = next(i for i, line in enumerate(lines) if line.startswith(f"### {number} "))
+    end = next(i for i in range(start + 1, len(lines)) if lines[i].startswith("### "))
+    return lines[start:end]
+
+
+def _no_dash(text):
+    return not any(d in text for d in NO_DASH)
+
+
+OLD_BULLET = ("- Waits (v1.1107, row CI38a): after an attempt but the last raises `urllib.error.HTTPError` with code 429 "
+              "or 503, `fetch` calls `time.sleep(_wait_s(exc))`: the `Retry-After` seconds if the header is the digits "
+              "0 to 9 alone once stripped, at most `WAIT_CAP = 60`, else `WAIT_DEFAULT = 10`; any other error is retried "
+              "at once, as 12.13's other ten functions do until row CI38b. Why: in `evidence` run 51741002015 the last "
+              "of three at-once attempts got `HTTP Error 503: Backend.max_conn reached`.")
+BULLET = ("- Waits (v1.1107, row CI38a; floor v1.1116, row CI38c): after an attempt but the last raises "
+          "`urllib.error.HTTPError` with code 429 or 503, `fetch` calls `time.sleep(_wait_s(exc))`: the `Retry-After` "
+          "seconds if the header is the digits 0 to 9 alone once stripped, at least `WAIT_DEFAULT = 10` (v1.1116) and at "
+          "most `WAIT_CAP = 60`, else `WAIT_DEFAULT`; any other error is retried at once, as 12.13's other ten functions "
+          "do until row CI38b. Why: in `evidence` runs 51741002015 and 51823148947 the last of three attempts got "
+          "`HTTP Error 503: Backend.max_conn reached`.")
+
+
+def test_12_16_restates_its_waits_bullet_in_place_with_the_floor():
+    body = _section("12.16")
+    assert body[0].endswith("; difficulty v1.526; waits v1.1107)")
+    at = next(i for i, line in enumerate(body) if line.startswith("- `default_cache_dir()` is "))
+    assert body[at + 1] == BULLET and sum(line.startswith("- Waits (") for line in body) == 1
+    assert OLD_BULLET not in "\n".join(_lines())
+    assert _no_dash(BULLET) and len(("\n".join(body) + "\n").encode("utf-8")) <= 15_000
+    mod = load()
+    assert f"`WAIT_CAP = {mod.WAIT_CAP}`" in BULLET and f"`WAIT_DEFAULT = {mod.WAIT_DEFAULT}`" in BULLET
+
+
+def test_12_13_is_unchanged_by_v1_1116():
+    body = "\n".join(_section("12.13"))
+    assert "v1.1116" not in body and "WAIT_DEFAULT" not in body and "CI38c" not in body
+
+
+LINE = ("- v1.1116 (2026-12-25): spec, code and tests (12.16, row CI38c, fix CI: `evidence` run 51823148947). After an "
+        "HTTP 429 or 503 on an attempt but the last, the LiveCodeBench converter's `fetch` waits at least `WAIT_DEFAULT`, "
+        "10 seconds, so a `Retry-After` of 0 to 9 waits 10 where v1.1107 waited it as given; 10 to 60 is waited as given "
+        "and more the cap, 60. Why: that run's converter got `HTTP Error 503: Backend.max_conn reached` on its last "
+        "attempt 4.34 s after it started. Every other error is still retried at once (row CI38b).")
+CLAUSE = ("v1.1116, spec, code and tests: the LiveCodeBench converter's `fetch` waits at least 10 seconds after an HTTP "
+          "429 or 503, where v1.1107 waited a shorter `Retry-After` as given, so a `Retry-After: 0` no longer gives the "
+          "next attempt at once (row CI38c)")
+
+
+def test_the_changelog_ends_with_v1_1116_and_the_status_line_leads_with_it():
+    line = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")
+    assert line[-1] == LINE
+    assert line[-2].startswith("- v1.1115 (2026-12-25): ")
+    assert sum(x.startswith("- v1.1116 ") for x in line) == 1
+    assert _no_dash(LINE) and len(LINE.encode("utf-8")) <= 600 and " bytes" not in LINE
+    status = _lines()[2]
+    assert status.startswith("Status: v1.1116, 2026-12-25 (" + CLAUSE + "; v1.1115, spec, code and tests: ")
+    assert status.endswith("(row TASKN2a)" + END) and "(row TASKN3)" not in status and "; v1.1111, " not in status
+    assert status.count("; v1.") == 4 and _no_dash(status) and len(status.encode("utf-8")) <= 6000
