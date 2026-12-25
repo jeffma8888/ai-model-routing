@@ -152,17 +152,20 @@ def test_readme_says_a_plain_calls_delegated_tag_is_counted_as_written():
     assert README.read_text(encoding="utf-8").count(README_WORDS) == 1 and _no_dash(lines[at])
 
 
-def test_design_7_states_v1_1077_after_v1_1076s_block_and_before_v1_1085s_bullet():
+def test_design_7_states_v1_1077_after_v1_1076s_block_and_before_v1_1109s_bullet():
     # named test_design_7_states_v1_1077_after_v1_1076s_block_and_before_v1_691s_bullet until v1.1085 (row EXEC1),
-    # whose bullet follows v1.1077's block, v1.691's next after it
+    # whose bullet follows v1.1077's block, v1.691's next after it, and
+    # test_design_7_states_v1_1077_after_v1_1076s_block_and_before_v1_1085s_bullet until v1.1109 (row BUD2),
+    # whose block follows v1.1077's, v1.1085's next after it
     lines = DESIGN.read_text(encoding="utf-8").split("\n")
     [at] = [i for i, x in enumerate(lines) if x.startswith(LEAD)]
     assert lines[at - 1].startswith("  - Tests (tests/test_call_messages_v1_1076.py): ")
-    assert lines[at + 6].startswith("- v1.1085 an executor's first six arguments checked when it is built (row EXEC1, ")  # from v1.1085
-    assert lines[at + 12].startswith("- v1.1086 an executor with no provider refuses the calls that need one (row EXEC1a, ")  # from v1.1086
-    assert lines[at + 17].startswith("- v1.1088 a record's `ts` and `call_id` checked where the executor reads them (row EXEC2, ")  # from v1.1088
-    assert lines[at + 22].startswith("- v1.1089 each `clock` value checked where the executor reads it (row EXEC3, ")  # from v1.1089
-    assert lines[at + 33].startswith("- v1.691 the depth in a hand-off's tags (row DEL3, 13.1 and 13.6 v1.691): ")  # from v1.1103 (row HEALTH3), whose five lines follow v1.1089's
+    assert lines[at + 6].startswith("- v1.1109 a call's tags in a task name's form (row BUD2, ")  # from v1.1109 (row BUD2)
+    assert lines[at + 17].startswith("- v1.1085 an executor's first six arguments checked when it is built (row EXEC1, ")  # from v1.1085, moved by v1.1109
+    assert lines[at + 23].startswith("- v1.1086 an executor with no provider refuses the calls that need one (row EXEC1a, ")  # from v1.1086
+    assert lines[at + 28].startswith("- v1.1088 a record's `ts` and `call_id` checked where the executor reads them (row EXEC2, ")  # from v1.1088
+    assert lines[at + 33].startswith("- v1.1089 each `clock` value checked where the executor reads it (row EXEC3, ")  # from v1.1089
+    assert lines[at + 44].startswith("- v1.691 the depth in a hand-off's tags (row DEL3, 13.1 and 13.6 v1.691): ")  # from v1.1103 (row HEALTH3), whose five lines follow v1.1089's
     block = lines[at:at + 6]
     assert [x.split(":")[0] for x in block[1:]] == [
         "  - The rule, as each entry point already keeps it", "  - Why taken, not refused",
@@ -201,15 +204,15 @@ def test_the_changelog_holds_v1_1077_and_its_clause_has_left_the_status_line():
     assertions change form, and at every place between they pin the clause between the one before it and the
     one after it the same way (row SAME4f, review iter-1046 nit 1)."""
     changelog = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")
-    assert changelog[-32] == LINE
-    assert changelog[-33].startswith("- v1.1076 (2026-12-22): ")
-    assert changelog[-31].startswith("- v1.1078 (2026-12-22): ")  # from v1.1078 (row TAG1c)
+    assert changelog[-33] == LINE
+    assert changelog[-34].startswith("- v1.1076 (2026-12-22): ")
+    assert changelog[-32].startswith("- v1.1078 (2026-12-22): ")  # from v1.1078 (row TAG1c)
     assert sum(x.startswith("- v1.1077 ") for x in changelog) == 1
     assert _no_dash(LINE) and len(LINE.encode("utf-8")) <= 600 and " bytes" not in LINE
     status = DESIGN.read_text(encoding="utf-8").split("\n")[2]
-    assert status.startswith("Status: v1.1108, 2026-12-25 (v1.1108, ")  # the newest version leads (each version moves this pin)
+    assert status.startswith("Status: v1.1109, 2026-12-25 (v1.1109, ")  # the newest version leads (each version moves this pin)
     assert CLAUSE not in status and "; v1.1077, " not in status and "(row TAG2)" not in status  # from v1.1082 (row ROUTER1)
-    assert status.endswith(" (row HEALTH3c)" + END)  # from v1.1108 (row BUD1)
+    assert status.endswith(" (row HEALTH3d)" + END)  # from v1.1109 (row BUD2)
     assert "; v1.1072, " not in status and "(row CAL3a)" not in status  # v1.1077's clause pushed v1.1072's off
     assert "; v1.1073, " not in status and "(row COUNT1)" not in status  # from v1.1078 (row TAG1c)
     assert "; v1.1076, " not in status and "(row MSG1)" not in status  # from v1.1081 (row MSG1c)

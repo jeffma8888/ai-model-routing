@@ -1,0 +1,253 @@
+"""DESIGN 7 v1.1109 (row BUD2, review iter-1094 should-fix 3; 7 v1.1074, 4.6 v1.1108, 4.2 v1.1106): `.call`,
+`.call_pair`, `.call_delegated`, `.call_workflow` and `.record_mode` refuse a `tags` key or value that is empty, padded
+or a `str` subclass, in 4.6 v1.1108's words with no budget named, on v1.1074's copy and before any select, read,
+provider or harness call or record, so a call tagged `{"team ": "x"}` no longer passes a `refuse` budget on
+`{"team": "x"}`; an empty key, taken from v1.1074, is refused. `Budget`'s refusals take review iter-1094 nits 1 and 4.
+Committed ahead of the code (v1.1109 red commit).
+"""
+
+import sys
+from pathlib import Path
+from types import MappingProxyType
+
+import pytest
+
+import model_routing
+import test_budget_scope_v1_1108 as B
+from model_routing import Budget
+from model_routing import budget as budget_module
+from model_routing import executor as executor_module
+from model_routing import tasks as tasks_module
+from test_call_tags_v1_1074 import ENTRIES, Run, _record_mode_message
+
+ROOT = Path(__file__).resolve().parents[1]
+DESIGN = ROOT / "DESIGN.md"
+CHANGELOG = ROOT / "CHANGELOG.md"
+END = "; earlier versions are in CHANGELOG.md)"
+NO_DASH = ("\u2013", "\u2014")
+WORDS = "tags keys and values must be non-empty strings with no white space at either end, got "
+MARK = "(restated at v1.1109, row BUD2)"
+CLAUSE = 'v1.1109, spec, code and tests: the call methods and `.record_mode` refuse a `tags` key or value that is empty, padded or no plain `str`, as a `Budget` does from v1.1108, before any select or record, so a call tagged `{"team ": "x"}` no longer passes a `refuse` budget on `{"team": "x"}` (row BUD2)'
+LINE = '- v1.1109 (2026-12-25): spec, code and tests (7, row BUD2, review iter-1094 should-fix 3). `.call`, `.call_pair`, `.call_delegated`, `.call_workflow` and `.record_mode` refuse a `tags` key or value that is empty, padded or a `str` subclass, in 4.6 v1.1108\'s words with no budget named, before any select or record, so a call tagged `{"team ": "x"}` no longer passes a `refuse` budget on `{"team": "x"}`; an empty key, taken from v1.1074, is refused.'
+
+
+class Name(str):
+    pass
+
+
+class Other(str):
+    pass
+
+
+class LoudName(str):
+    def __repr__(self):
+        raise RuntimeError("no repr")
+
+
+class Big(int):
+    pass
+
+
+def _no_dash(text):
+    return text.isascii() and not any(d in text for d in NO_DASH)
+
+
+# each a mapping of str to str, so v1.1074's type check passes it, with a key or value not in 4.2 v1.1106's form
+PLAIN_REFUSED = [{"": "x"}, {"team": ""}, {" team": "x"}, {"team ": "x"}, {"team": " x"}, {"team": "x\n"},
+                 {"\tteam": "x"}, {"team": "x", "env ": "prod"}, MappingProxyType({"team ": "x"})]
+SUBCLASS_REFUSED = [{Name("team"): "x"}, {"team": Name("x")}, {Name("team"): Other("x")}]
+GOOD = [None, {}, {"team": "x"}, {"team": "team a"}, MappingProxyType({"team": "x", "env": "prod"})]
+
+
+def _expected(tags):
+    shown = repr(dict(tags))
+    types = sorted({type(x).__name__ for pair in dict(tags).items() for x in pair if type(x) is not str})
+    return WORDS + shown + (" with a key or value of type " + ", ".join(types) if types else "")
+
+
+# --- the refusal, through each entry point ---------------------------------------------------------------------
+
+@pytest.mark.parametrize("tags", PLAIN_REFUSED + SUBCLASS_REFUSED,
+                         ids=[f"bad{i}" for i in range(len(PLAIN_REFUSED + SUBCLASS_REFUSED))])
+@pytest.mark.parametrize("entry", ENTRIES)
+def test_a_tag_not_in_a_task_names_form_is_refused_before_any_read_select_call_or_record(entry, tags):
+    run = Run(entry)
+    with pytest.raises(ValueError) as raised:
+        run(tags=tags)
+    assert type(raised.value) is ValueError
+    assert str(raised.value) == _expected(tags) == _record_mode_message(tags)
+    assert run.untouched()
+
+
+def test_the_words_for_the_scouts_padded_key_and_the_subclass_types():
+    assert _expected({"team ": "x"}) == WORDS + "{'team ': 'x'}"
+    assert _expected({"team": Name("x")}) == WORDS + "{'team': 'x'} with a key or value of type Name"
+    assert _expected({Name("team"): Other("x")}) == WORDS + "{'team': 'x'} with a key or value of type Name, Other"
+    run = Run("call")
+    with pytest.raises(ValueError, match=r"^tags keys and values must be non-empty strings with no white space at "
+                                         r"either end, got \{'team ': 'x'\}$"):
+        run(tags={"team ": "x"})
+
+
+@pytest.mark.parametrize("entry", ENTRIES)
+def test_a_subclass_whose_repr_raises_is_shown_by_its_type(entry):
+    run = Run(entry)
+    with pytest.raises(ValueError) as raised:
+        run(tags={"team": LoudName("x")})
+    assert str(raised.value) == WORDS + "a value of type dict whose repr raised"
+    assert run.untouched()
+
+
+@pytest.mark.parametrize("entry,tags", [("call_delegated", {"delegated": "true", "team ": "x"}),
+                                        ("call_workflow", {"workflow": "w", "team ": "x"})])
+def test_the_form_check_comes_before_the_reserved_name_check(entry, tags):
+    run = Run(entry)
+    with pytest.raises(ValueError) as raised:
+        run(tags=tags)
+    assert str(raised.value) == _expected(tags) and run.untouched()
+
+
+@pytest.mark.parametrize("tags", [{"team": 7}, ["a"], {"team ": 7}])
+@pytest.mark.parametrize("entry", ENTRIES)
+def test_v1_1074s_type_check_still_comes_first(entry, tags):
+    run = Run(entry)
+    with pytest.raises(ValueError) as raised:
+        run(tags=tags)
+    assert str(raised.value) == f"tags must be None or a mapping of str to str, got {tags!r}" and run.untouched()
+
+
+@pytest.mark.parametrize("tags", GOOD, ids=[f"good{i}" for i in range(len(GOOD))])
+@pytest.mark.parametrize("entry", ENTRIES)
+def test_plain_tags_and_inner_white_space_are_taken_and_copied(entry, tags):
+    run = Run(entry)
+    run(tags=tags)
+    records = run.monitor.records
+    assert records and all({**rec["tags"], **dict(tags or {})} == rec["tags"] for rec in records)
+    assert all(rec["tags"] is not tags for rec in records)
+
+
+def test_record_mode_takes_plain_tags():
+    run = Run("call_delegated")
+    for tags in GOOD:
+        rec = run.executor.record_mode(run.decision, "delegate", 100, tags=tags)
+        assert rec["tags"] == dict(tags or {})
+
+
+# --- the probe: a budget on the plain tag ----------------------------------------------------------------------
+
+@pytest.mark.parametrize("tags", [{"team ": "x"}, {"team": " x"}, {"": "x"}])
+def test_a_padded_call_tag_no_longer_passes_a_refuse_budget_on_the_plain_one(tags):
+    executor, provider = B._executor(Budget("b", 0.00001, "refuse", tags={"team": "x"}))
+    for _ in range(3):
+        with pytest.raises(ValueError) as raised:
+            executor.call("judge", B.MSG, tags=tags)
+        assert str(raised.value) == _expected(tags)
+    assert provider.calls == []
+
+
+def test_the_plain_call_tag_is_still_refused_by_the_budget():
+    executor, provider = B._executor(Budget("b", 0.00001, "refuse", tags={"team": "x"}))
+    assert B._three(executor, tags={"team": "x"}) == [("refused", "b")] * 3 and provider.calls == []
+
+
+# --- Budget: review iter-1094 nits 1 and 4 ---------------------------------------------------------------------
+
+def test_a_budget_tags_subclass_is_named_by_its_type():
+    assert B._refused(B.TAGS_WORDS, tags={"team": Name("x")}) == B.TAGS_WORDS + "{'team': 'x'} with a key or value of type Name"
+    assert B._refused(B.TAGS_WORDS, tags={Name("team"): Other("x")}) == \
+        B.TAGS_WORDS + "{'team': 'x'} with a key or value of type Name, Other"
+    assert B._refused(B.TAGS_WORDS, tags={"team": LoudName("x")}) == B.TAGS_WORDS + "a value of type dict whose repr raised"
+    assert B._refused(B.TAGS_WORDS, tags={"team ": "x"}) == B.TAGS_WORDS + "{'team ': 'x'}"
+
+
+def test_a_budget_tags_mapping_that_is_no_dict_with_a_padded_key_is_refused():
+    assert B._refused(B.TAGS_WORDS, tags=MappingProxyType({"team ": "x"})) == \
+        B.TAGS_WORDS + "mappingproxy({'team ': 'x'})"
+
+
+def test_a_negative_int_subclass_limit_is_refused_as_0_is():
+    assert B._refused(B.LIMIT_WORDS, limit_usd=Big(-1), mode="warn") == B.LIMIT_WORDS + "-1"
+
+
+def test_a_huge_negative_limit_is_refused_naming_the_budget():
+    value = -10 ** 5000
+    message = B._refused(B.LIMIT_WORDS, limit_usd=value, mode="warn")
+    assert message == B.LIMIT_WORDS + tasks_module._shown(value)
+    if getattr(sys, "get_int_max_str_digits", lambda: 0)() not in (0,) and sys.get_int_max_str_digits() < 5000:
+        assert message == B.LIMIT_WORDS + "a value of type int whose repr raised"
+
+
+# --- code and docs -----------------------------------------------------------------------------------------------
+
+def test_the_executor_shares_the_budget_modules_form_and_words():
+    assert executor_module._plain is budget_module._plain
+    assert executor_module._tags_shown is budget_module._tags_shown
+    assert budget_module._tags_shown({"a": "b"}) == "{'a': 'b'}"
+    assert budget_module._tags_shown({"a": Name("b")}) == "{'a': 'b'} with a key or value of type Name"
+
+
+def test_the_package_keeps_its_names():
+    assert len(model_routing.__all__) == 93
+
+
+def _lines():
+    return DESIGN.read_text(encoding="utf-8").split("\n")
+
+
+def _block():
+    lines = _lines()
+    [at] = [i for i, x in enumerate(lines) if x.startswith("- v1.1109 a call's tags in a task name's form ")]
+    end = at + 1
+    while lines[end].startswith("  - "):
+        end += 1
+    return lines, at, end
+
+
+def test_the_block_follows_v1_1077s_and_precedes_v1_1085():
+    lines, at, end = _block()
+    assert lines[at - 1].startswith("  - Tests (tests/test_plain_call_handoff_tags_v1_1077.py): ")
+    assert lines[end].startswith("- v1.1085 an executor's first six arguments checked when it is built (row EXEC1")
+    heads = [x.split(":", 1)[0] for x in lines[at + 1:end]]
+    assert heads == ["  - Rule", "  - Where", "  - Message", "  - Entry points",
+                     "  - Budget refusals (review iter-1094 nits 1 and 4, both taken)", "  - Changed", "  - Unchanged",
+                     "  - Restated in place", "  - Code", "  - Tests"]
+    assert all(_no_dash(x) and len(x.encode("utf-8")) <= 6000 for x in lines[at:end])
+
+
+def test_the_block_states_the_words_the_code_gives():
+    lines, at, end = _block()
+    block = "\n".join(lines[at:end])
+    assert "`tags keys and values must be non-empty strings with no white space at either end, got <tags>`" in block
+    run = Run("call")
+    with pytest.raises(ValueError) as raised:
+        run(tags={"team ": "x"})
+    assert "is refused as `" + str(raised.value) + "`." in block
+    assert "` with a key or value of type <type>`" in block
+    assert "`budget '<name>' limit_usd must be above 0, got a value of type int whose repr raised`" in block
+    assert "the package has no async call method" in block
+    assert not [n for n in dir(executor_module.Executor) if n.startswith(("acall", "async"))]
+
+
+def test_the_restated_sentences():
+    lines = _lines()
+    [empty] = [x for x in lines if x.startswith("  - An empty key is taken: ")]
+    assert empty.endswith(" From v1.1109 an empty key is refused, with an empty or padded key or value and a `str` "
+                          "subclass (7 v1.1109), as `Budget` refuses one from v1.1108 (4.6 v1.1108) " + MARK + ".")
+    [later] = [x for x in lines if x.startswith("  - Not in this version: the call side. ")]
+    assert later.endswith("since no budget holds one; row BUD2. Taken at v1.1109: the call methods and `.record_mode` "
+                          "refuse such a tag (7 v1.1109) " + MARK + ".")
+    [words] = [x for x in lines if x.startswith("  - Messages, each a `ValueError` at construction: `budget '<name>' task ")]
+    assert words.endswith("so `-10**5000` is refused naming the budget (7 v1.1109, review iter-1094 nits 1 and 4) " + MARK + ".")
+    assert "\n".join(lines).count(MARK) == 3
+
+
+def test_the_changelog_ends_with_v1_1109_and_the_status_line_leads_with_it():
+    line = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")
+    assert line[-1] == LINE
+    assert line[-2].startswith("- v1.1108 (2026-12-25): ")
+    assert sum(x.startswith("- v1.1109 ") for x in line) == 1
+    assert _no_dash(LINE) and len(LINE.encode("utf-8")) <= 600 and " bytes" not in LINE
+    status = _lines()[2]
+    assert status.startswith("Status: v1.1109, 2026-12-25 (" + CLAUSE + "; v1.1108, spec, code and tests: ")
+    assert status.endswith("(row HEALTH3d)" + END) and "(row HEALTH3c)" not in status and "; v1.1104, " not in status
+    assert status.count("; v1.") == 4 and _no_dash(status) and len(status.encode("utf-8")) <= 6000

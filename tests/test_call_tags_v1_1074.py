@@ -31,7 +31,8 @@ ENTRIES = ("call", "call_pair", "call_delegated", "call_workflow")
 # each is not None and not a mapping of str keys to str values
 BAD = [{"team": 7}, {7: "x"}, {"team": None}, {"team": True}, {"team": ["7"]}, {"team": 7.0}, {b"team": "7"},
        {"team": "7", "cost_center": 12}, ["a"], "x", [("team", "7")], 7, ("team", "7"), {"team"}]
-GOOD = [None, {}, {"team": "7"}, {"": "x"}, MappingProxyType({"team": "7", "env": "prod"})]
+# {"": "x"}, an empty key, was taken here until v1.1109 (row BUD2), which refuses it (tests/test_call_tags_form_v1_1109.py)
+GOOD = [None, {}, {"team": "7"}, MappingProxyType({"team": "7", "env": "prod"})]
 
 
 def _message(tags):
@@ -117,7 +118,8 @@ def test_the_scouts_number_tag_is_refused_where_v1_1073_wrote_it(entry):
 
 @pytest.mark.parametrize("tags", GOOD, ids=[f"good{i}" for i in range(len(GOOD))])
 @pytest.mark.parametrize("entry", ENTRIES)
-def test_good_tags_an_empty_key_and_a_read_only_mapping_are_taken_and_copied(entry, tags):
+def test_good_tags_and_a_read_only_mapping_are_taken_and_copied(entry, tags):
+    # named test_good_tags_an_empty_key_and_a_read_only_mapping_are_taken_and_copied until v1.1109 (row BUD2)
     run = Run(entry)
     before = None if tags is None else dict(tags)
     run(tags=tags)
@@ -132,7 +134,8 @@ def test_good_tags_an_empty_key_and_a_read_only_mapping_are_taken_and_copied(ent
     assert (None if tags is None else dict(tags)) == before
 
 
-def test_record_mode_still_takes_an_empty_key_and_good_tags():
+def test_record_mode_still_takes_good_tags():
+    # named test_record_mode_still_takes_an_empty_key_and_good_tags until v1.1109 (row BUD2)
     run = Run("call_delegated")
     for tags in GOOD:
         rec = run.executor.record_mode(run.decision, "delegate", 100, tags=tags)
@@ -322,15 +325,15 @@ def test_the_changelog_holds_v1_1074_and_its_clause_has_left_the_status_line():
     assertions change form, and at every place between they pin the clause between the one before it and the
     one after it the same way (row SAME4f, review iter-1046 nit 1)."""
     changelog = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")
-    assert changelog[-35] == LINE
-    assert changelog[-36].startswith("- v1.1073 (2026-12-22): ")
-    assert changelog[-34].startswith("- v1.1075 (2026-12-22): ")  # from v1.1075 (row TAG1b)
+    assert changelog[-36] == LINE
+    assert changelog[-37].startswith("- v1.1073 (2026-12-22): ")
+    assert changelog[-35].startswith("- v1.1075 (2026-12-22): ")  # from v1.1075 (row TAG1b)
     assert sum(x.startswith("- v1.1074 ") for x in changelog) == 1
     assert LINE.isascii() and "\u2013" not in LINE and "\u2014" not in LINE and len(LINE.encode("utf-8")) <= 600
     status = DESIGN.read_text(encoding="utf-8").split("\n")[2]
-    assert status.startswith("Status: v1.1108, 2026-12-25 (v1.1108, ")  # the newest version leads (each version moves this pin)
+    assert status.startswith("Status: v1.1109, 2026-12-25 (v1.1109, ")  # the newest version leads (each version moves this pin)
     assert CLAUSE not in status and "; v1.1074, " not in status and "(row TAG1a)" not in status  # from v1.1079 (row MSG1a)
-    assert status.endswith(" (row HEALTH3c)" + END)  # from v1.1108 (row BUD1)
+    assert status.endswith(" (row HEALTH3d)" + END)  # from v1.1109 (row BUD2)
     assert "; v1.1069, " not in status and "(row SAME4d)" not in status  # v1.1074's clause pushed v1.1069's off
     assert "; v1.1070, " not in status and "(row SAME4e)" not in status  # from v1.1075 (row TAG1b)
     assert "; v1.1073, " not in status and "(row COUNT1)" not in status  # from v1.1078 (row TAG1c)
