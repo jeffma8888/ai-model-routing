@@ -10,7 +10,7 @@ from datetime import date, datetime
 from pathlib import Path
 from typing import Dict, Iterable, Mapping, Optional, Tuple, Union
 
-from .tasks import _json_value
+from .tasks import _json_value, _shown, _shown_slice
 
 PathLike = Union[str, Path]
 _ISO_DAY = re.compile(r"[0-9]{4}-[0-9]{2}-[0-9]{2}")
@@ -262,7 +262,8 @@ class Model:
     ``deployment`` is where it runs, ``"api"`` or ``"self_hosted"``, ``None`` meaning ``"self_hosted"``
     for a self-hosted-priced model and ``"api"`` otherwise; ``base_model`` names a fine-tune's base,
     whose family a ``Registry`` requires it to have (4.1 v1.582). ``scope_tasks`` holds the task names
-    or glob patterns the model is a candidate on, ``()`` meaning every task (4.1 v1.586).
+    or glob patterns the model is a candidate on, ``()`` meaning every task (4.1 v1.586), each a plain
+    ``str``, not empty, with no white space at either end, as a task's name (4.1 v1.1119).
     ``price_cached_in`` and ``price_cache_write`` are USD per 1M input tokens read from and written to
     the provider's prompt cache, ``None`` meaning unknown, so the call's input price (4.1 v1.587).
     ``regions`` names the regions in which the caller's calls of it are served, ``()`` none stated, and
@@ -339,9 +340,7 @@ class Model:
         base = self.base_model
         if base is not None and (not isinstance(base, str) or not base):
             raise ValueError(f"base_model must be None or a non-empty string, got {base!r}")
-        scope = self.scope_tasks  # DESIGN 4.1 v1.586: a tuple, so a frozen model's scope cannot change
-        if not isinstance(scope, tuple) or not all(isinstance(p, str) and p for p in scope):
-            raise ValueError(f"scope_tasks must be a tuple of non-empty strings, got {scope!r}")
+        _check_scope(self.id, self.scope_tasks)  # DESIGN 4.1 v1.586 and v1.1119
         regions = self.regions  # DESIGN 4.1 v1.622: a tuple, as scope_tasks
         if not isinstance(regions, tuple) or not all(isinstance(r, str) and r for r in regions):
             raise ValueError(f"regions must be a tuple of non-empty strings, got {regions!r}")
@@ -566,6 +565,20 @@ def _check_keys(row) -> None:
         near = difflib.get_close_matches(key, _ROW_KEYS, n=1, cutoff=_NEAR_KEY)
         if near:
             raise ValueError(f"unknown key {key!r}, did you mean {near[0]!r}?")
+
+
+def _check_scope(model_id: str, value: object) -> None:
+    """A model's ``scope_tasks`` (DESIGN 4.1 v1.586, 4.1 v1.1119): a tuple, so a frozen model's scope cannot change,
+    each entry in 4.2 v1.1106's form for a task's name, a ``str`` whose type is ``str`` itself, not empty and equal
+    to its own ``strip()``, a padded entry refused and not stripped, since it can name no task; the first bad entry
+    in order is named, shown as 4.2 v1.1115 shows a refused slice."""
+    words = (f"model {model_id!r}: scope_tasks must be a tuple of non-empty strings with no white space at either "
+             f"end, got {_shown(value)}")
+    if not isinstance(value, tuple):
+        raise ValueError(words)
+    for entry in value:
+        if not (type(entry) is str and entry and entry == entry.strip()):
+            raise ValueError(f"{words}, which holds {_shown_slice(entry)}")
 
 
 def _load_scope(value) -> Tuple[str, ...]:
