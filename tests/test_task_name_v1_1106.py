@@ -6,6 +6,7 @@ Committed ahead of the code (v1.1106 red commit).
 """
 
 import contextlib
+import importlib
 import inspect
 import io
 import json
@@ -261,6 +262,19 @@ def test_the_block_states_the_words_the_code_gives():
     assert "`a value of type <type> whose repr raised`" in text and "` of type <type>`" in text
     assert "it is checked first, before `bar`" in text.lower()
     assert "row TASKN2" in text and "row BUD1" in text and "row TASK3" in text
+
+
+def test_the_block_states_review_iter_1092s_corrections():
+    lines, at = _block()
+    [item] = [x for x in lines[at:at + 12] if x.startswith("  - Router, workflows and monitors: ")]
+    assert "refuses, when the router is built, a mapping entry whose key is not its task's `name`" in item
+    assert "an entry the caller adds to that mapping after the router is built is read and not checked" in item
+    assert "a key that names another task applies the mapped task's floor to that other task's records" in item
+    assert "(review iter-1092 should-fix 1)" in item and "(review iter-1092 should-fix 2)" in item
+    [other] = [x for x in lines[at:at + 12] if x.startswith("  - Other builders: ")]
+    assert "(`_routed_router`, model_routing/evaluate.py)" in other
+    assert "(`_router`, model_routing/evaluate.py)" not in other
+    assert "def _routed_router(" in inspect.getsource(importlib.import_module("model_routing.evaluate"))
 
 
 def test_4_2s_line_of_invalid_values_gains_the_restated_clause():
