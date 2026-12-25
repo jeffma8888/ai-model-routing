@@ -160,6 +160,16 @@ def test_a_variant_built_by_replace_is_checked_too():
     assert str(caught.value) == f"model {CHEAP!r}: " + WORDS + "('judge ',), which holds 'judge '"
 
 
+def test_a_padded_entry_beside_good_ones_refuses_the_file(tmp_path):
+    # review iter-1106 should-fix 2: v1.1118 routed such a model on its other entries
+    bad = row(scope_tasks=["judge", "review_ "])
+    path = write(tmp_path, [row(STRONG, family="strong"), bad])
+    with pytest.raises(ValueError) as caught:
+        Registry.load(path)
+    assert str(caught.value) == (f"{path}: invalid model row {bad!r}: model {CHEAP!r}: " + WORDS
+                                 + "('judge', 'review_ '), which holds 'review_ '")
+
+
 def test_the_check_runs_after_base_model_and_before_regions():
     with pytest.raises(ValueError, match="^base_model must be None or a non-empty string"):
         cheap((" judge",), base_model="")
@@ -252,10 +262,19 @@ def test_the_demo_files_still_select_with_a_scope_in_form(demo, tmp_path):
     assert code == 0 and err == "" and json.loads(out)["primary"]
 
 
+def _json_files():
+    # review iter-1106 should-fix 1: the repo's own files, no hidden, build or untracked loop folder, each read once
+    skip = {"build", "dist", "loop", "node_modules"}
+    for path in sorted(ROOT.rglob("*.json")):
+        parts = path.relative_to(ROOT).parts
+        if not any(part.startswith(".") or part in skip or part.endswith(".egg-info") for part in parts):
+            yield path, path.read_text(encoding="utf-8", errors="replace")
+
+
 def test_no_committed_models_file_holds_scope_tasks():
-    files = [p for p in ROOT.rglob("*.json") if ".venv" not in p.parts and ".git" not in p.parts
-             and '"models"' in p.read_text(encoding="utf-8", errors="replace")]
-    assert files and not [p for p in files if '"scope_tasks"' in p.read_text(encoding="utf-8")]
+    files = [(path, text) for path, text in _json_files() if '"models"' in text]
+    assert files and (ROOT / "model_routing" / "data" / "models.json") in [path for path, _ in files]
+    assert not [path for path, text in files if '"scope_tasks"' in text]
 
 
 # --- the code ---------------------------------------------------------------------------------------------------
@@ -298,7 +317,7 @@ def test_the_block_ends_4_1_after_v1_1100s_tests_item():
         assert _no_dash(x) and len(x.encode("utf-8")) <= 6000 and "``" not in x
 
 
-def test_the_block_states_the_words_the_code_gives(tmp_path):
+def test_the_block_states_the_words_the_code_gives():  # review iter-1106 nit 2: no tmp_path
     lines, at = _block()
     text = "\n".join(lines[at:at + 11])
     for words in ("model <id!r>: " + WORDS + "<value>", ", which holds <entry>",
@@ -310,7 +329,9 @@ def test_the_block_states_the_words_the_code_gives(tmp_path):
                   'Model("fiction/cheap", "cheap", 1.0, 2.0, 100_000, scope_tasks=(" judge ",))',
                   " of type <type>", "(' judge ', 'judge@*  ')", '("jduge",)', '["review_*"]'):
         assert "`" + words + "`" in text, words
-    for words in ("row SCOPE3", "keeps its 93 names", "after `base_model` and before `regions`", "U+200B"):
+    for words in ("row SCOPE3", "keeps its 93 names", "after `base_model` and before `regions`", "U+200B",
+                  "such as `[\"judge\", \"review_ \"]`, routed on those at v1.1118 and is now refused, and with it "
+                  "the file that holds it", "review iter-1106 should-fix 2"):
         assert words in text, words
     with pytest.raises(ValueError) as caught:
         Model("fiction/cheap", "cheap", 1.0, 2.0, 100_000, scope_tasks=(" judge ",))
@@ -344,8 +365,8 @@ def test_the_mark_is_in_the_two_restated_sentences_alone():
 LINE = ("- v1.1119 (2026-12-25): spec, code and tests (4.1, row SCOPE2, SCOUT iter 1100 probe). `Model` refuses a "
         "`scope_tasks` entry that is padded, empty or no plain `str`, naming the model and the entry, when it is built "
         "and when `Registry.load` reads a row, so a padded entry such as `\" judge \"` no longer scopes its model out "
-        "of `judge` and routes the task to a model at ten times the price. A misspelled entry is still taken (row "
-        "SCOPE3). No results file changes.")
+        "of `judge` and routes the task to a model at ten times the price; a misspelled entry is still taken (row "
+        "SCOPE3). No results file changes.")  # one sentence fewer after the first full suite (scratch suite-1.txt)
 CLAUSE = ("v1.1119, spec, code and tests: a model's `scope_tasks` entry is refused, naming the model, when it is padded, "
           "empty or no plain `str`, when a `Model` is built and when `Registry.load` reads it, so a padded entry no "
           "longer scopes the model out of the task it names and routes that task to a dearer model (row SCOPE2)")

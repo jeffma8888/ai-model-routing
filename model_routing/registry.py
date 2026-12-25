@@ -572,13 +572,14 @@ def _check_scope(model_id: str, value: object) -> None:
     each entry in 4.2 v1.1106's form for a task's name, a ``str`` whose type is ``str`` itself, not empty and equal
     to its own ``strip()``, a padded entry refused and not stripped, since it can name no task; the first bad entry
     in order is named, shown as 4.2 v1.1115 shows a refused slice."""
-    words = (f"model {model_id!r}: scope_tasks must be a tuple of non-empty strings with no white space at either "
-             f"end, got {_shown(value)}")
+    def words() -> str:  # built only on a refusal (review iter-1106 nit 1)
+        return (f"model {model_id!r}: scope_tasks must be a tuple of non-empty strings with no white space at "
+                f"either end, got {_shown(value)}")
     if not isinstance(value, tuple):
-        raise ValueError(words)
+        raise ValueError(words())
     for entry in value:
         if not (type(entry) is str and entry and entry == entry.strip()):
-            raise ValueError(f"{words}, which holds {_shown_slice(entry)}")
+            raise ValueError(f"{words()}, which holds {_shown_slice(entry)}")
 
 
 def _load_scope(value) -> Tuple[str, ...]:
