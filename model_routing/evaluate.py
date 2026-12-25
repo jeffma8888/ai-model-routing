@@ -12,7 +12,7 @@ from .monitor import _numbered_objects
 from .registry import Model, Registry
 from .router import FLAVORS, Router
 from .stats import Stats, wilson_lower_bound
-from .tasks import Task, is_slice_name, parse_cascade_id
+from .tasks import Task, _shown_slice, is_slice_name, parse_cascade_id
 
 PathLike = Union[str, Path]
 
@@ -178,6 +178,17 @@ def _check_cascade_outcome(o: Outcome) -> None:
         raise ValueError(f"{where}: only a cascade outcome carries escalated")
 
 
+def _check_outcome_slice(o: Outcome) -> None:
+    """An Outcome's ``slice``, which may be built in code, is None or a slice name in the form ``is_slice_name``
+    takes, 4.2 v1.1115's, checked after the outcome's cascade-row rules and before the matrix checks
+    (DESIGN 4.2 v1.1118, row SLICE4), so a padded slice is refused naming the outcome, not in ``select``'s words
+    from a cell."""
+    if o.slice is not None and not is_slice_name(o.slice):
+        raise ValueError(f"outcome for task {o.task!r}, item {o.item!r}, model {o.model!r}: slice must be None or a "
+                         f"non-empty string without '@' and with no white space at either end, got "
+                         f"{_shown_slice(o.slice)}")
+
+
 def _strategies(models: Sequence[str]) -> List[str]:
     return ["routed", "oracle", "best_on_calibration", "cheapest"] + [f"model:{m}" for m in models]
 
@@ -211,6 +222,7 @@ def evaluate(outcomes, bars, seeds=range(10), flavors=("cost_effective", "cost_b
         raise ValueError(f"panel_oracle_k must be None or an integer >= 2, got {panel_oracle_k!r}")
     for o in outcomes:
         _check_cascade_outcome(o)
+        _check_outcome_slice(o)   # DESIGN 4.2 v1.1118
 
     table: Dict[Tuple[str, str], Dict[str, Outcome]] = {}
     models = sorted({o.model for o in outcomes})

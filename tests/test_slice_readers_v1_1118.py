@@ -7,6 +7,7 @@ refuses. Committed ahead of the code (v1.1118 red commit).
 """
 
 import contextlib
+import importlib
 import importlib.util
 import inspect
 import io
@@ -311,8 +312,8 @@ def test_pairs_writes_a_slice_the_rule_allows(tmp_path):
 # --- code and package -----------------------------------------------------------------------------------------------
 
 def test_the_readers_test_the_form():
-    import model_routing.evaluate as evaluate_module
-    import model_routing.monitor as monitor_module
+    evaluate_module = importlib.import_module("model_routing.evaluate")   # the attribute is the function
+    monitor_module = importlib.import_module("model_routing.monitor")
     check = evaluate_module._check_outcome_slice
     assert "is_slice_name(" in inspect.getsource(check) and "4.2 v1.1118" in check.__doc__
     assert "_check_outcome_slice(" in inspect.getsource(evaluate_module.evaluate)

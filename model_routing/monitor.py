@@ -1280,7 +1280,10 @@ def shadow_pairs(records: Iterable[dict], *, checked: bool = False,
     are dropped first, so a shadow that was not sent or whose hold was refused has no pair.
     A bad argument, or a log the executor cannot write, raises ``ValueError`` before any pair
     is returned. From v1.988 (row REC14a) a record v1.598's filter keeps that holds no ``outcome`` is refused at its
-    place, as ``report`` refuses it from v1.987 (DESIGN 8.3 v1.988).
+    place, as ``report`` refuses it from v1.987 (DESIGN 8.3 v1.988). From v1.1118 (row SLICE4) a pair whose routed
+    final record's ``slice`` is not None and not a slice name in the form ``is_slice_name`` takes, 4.2 v1.1115's, is
+    refused naming the pair, after every v1.618 check (DESIGN 4.2 v1.1118), so ``pairs`` writes no pair file that
+    ``pair_results`` refuses.
     """
     if type(checked) is not bool:
         raise ValueError(f"checked must be true or false, got {checked!r}")
@@ -1341,6 +1344,11 @@ def shadow_pairs(records: Iterable[dict], *, checked: bool = False,
                                  f"false: its call ran no acceptance check (validate), so "
                                  f"checked=True (--checked) cannot label it; label it by "
                                  f"audits or leave it unlabelled")
+    for rec in shadows:  # DESIGN 4.2 v1.1118: the routed final record's slice, in 4.2 v1.1115's form
+        name = finals[rec["pair_id"]][0].get("slice")
+        if name is not None and not is_slice_name(name):
+            raise ValueError(f"pair_id {rec['pair_id']!r}: its routed record's slice must be null or a non-empty "
+                             f"string without '@' and with no white space at either end, got {_shown_slice(name)}")
 
     def correct(side: dict) -> Optional[bool]:
         outcome = side.get("outcome")

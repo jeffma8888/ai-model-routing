@@ -221,15 +221,18 @@ def _count(text, what: str, pid: str, model: str) -> int:
 
 
 def _labels(q, pid: str) -> dict:
-    """The row keys `difficulty`, `skill` and `domain` of question `q` (v1.518), each a slice name (12.1)."""
+    """The row keys `difficulty`, `skill` and `domain` of question `q` (v1.518), each a slice name (12.1); from
+    DESIGN 4.2 v1.1118 (row SLICE4) a `skill` or `domain` in 4.2 v1.1115's form, a `str` whose type is `str` itself,
+    not empty, equal to its own `.strip()` and holding no `@`, so a padded label is refused here, naming the question."""
     difficulty = q.get("difficulty")
     if not isinstance(difficulty, str) or difficulty not in DIFFICULTY:
         raise ValueError(f"question {pid!r}: difficulty {difficulty!r} is not one of {', '.join(map(repr, DIFFICULTY))}")
     out = {"difficulty": DIFFICULTY[difficulty]}
     for key, column in LABELS[1:]:
         value = q.get(column)
-        if not _text(value) or "@" in value:
-            raise ValueError(f"question {pid!r}: {column} {value!r} is not a non-empty string without '@'")
+        if type(value) is not str or not value or "@" in value or value != value.strip():
+            raise ValueError(f"question {pid!r}: {column} {value!r} is not a non-empty string without '@' and with "
+                             "no white space at either end")
         out[key] = value
     return out
 
