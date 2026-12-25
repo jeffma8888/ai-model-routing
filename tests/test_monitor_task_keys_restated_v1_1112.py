@@ -28,12 +28,13 @@ UNCHANGED = ("  - Unchanged: a monitor built with no `tasks`, or on a mapping ea
              "and flags as at v1.1109, so every record, anomaly record and file line keeps its bytes; the demo and every "
              "evidence and research script build no monitor with `tasks`, so every evidence file and README transcript "
              "keeps its bytes; `model_routing.__all__` keeps its 93 names.")
-SENTENCE = "From v1.1112 (row TASKN2a, review iter-1097 should-fix 1) that mapping is one whose `items()` lists the pairs v1.1109's `dict(tasks)` copied, as a plain `dict`, a `types.MappingProxyType` of one and a mapping that is no `dict` whose `keys()` and `[]` answer as its `items()` lists are; on a mapping each of whose keys is its task's name but whose `items()` lists another task than that copy held, such as a mapping that is no `dict` whose `[]` answers another task than its `items()` lists, or a `dict` subclass whose `items()` lists other pairs than it holds, v1.1109's `.tasks` held the copied task and v1.1110's holds the listed one (Read once), so that key's records are floored by the listed task's `min_cache_hit_rate` and `cache_miss_calls` where v1.1109 floored them by the copied one's (tests/test_monitor_task_keys_restated_v1_1112.py) (restated at v1.1112, row TASKN2a)."
-CLAUSE = "v1.1112, docs and tests: DESIGN 8.2 v1.1110's Unchanged bullet says a monitor holds and floors as at v1.1109 on a mapping whose `items()` lists the pairs v1.1109's `dict(tasks)` copied, and that on one whose `[]` or `items()` answers otherwise `.tasks` now holds the listed task where v1.1109 held the copied one (row TASKN2a)"
-LINE = "- v1.1112 (2026-12-25): docs and tests (8.2, row TASKN2a, review iter-1097 should-fix 1). DESIGN 8.2 v1.1110's Unchanged bullet says a monitor holds and floors as at v1.1109 on a mapping whose `items()` lists the pairs v1.1109's `dict(tasks)` copied, and that on one whose `items()` lists another task than that copy held, a mapping that is no `dict` whose `[]` answers otherwise or a `dict` subclass whose `items()` does, `.tasks` now holds the listed task where v1.1109 held the copied one. No function, message or output changes."
+SENTENCE = "That mapping is one whose `items()` lists the pairs v1.1109's `dict(tasks)` copied (review iter-1097 should-fix 1), such as a plain `dict`, a `types.MappingProxyType` of one, or a mapping that is no `dict` whose `keys()` and `[]` answer as its `items()` lists; on a mapping each of whose keys is its task's name whose `items()` lists other pairs than that copy held, such as a mapping that is no `dict` whose `[]` answers another task than its `items()` lists, or whose `keys()` lists other keys than its `items()`, or a `dict` subclass whose `items()` lists other pairs than it holds, v1.1109's `.tasks` held the copied pairs and v1.1110's holds the listed ones (Read once), so a task's records are floored by the task the listed pairs give its name, or by none if they give it none, where v1.1109 floored them by the task the copy gave it, or by none (tests/test_monitor_task_keys_restated_v1_1112.py) (restated at v1.1112, row TASKN2a)."
+CLAUSE = "v1.1112, docs and tests: DESIGN 8.2 v1.1110's Unchanged bullet says a monitor holds and floors as at v1.1109 on a mapping whose `items()` lists the pairs v1.1109's `dict(tasks)` copied, and that on one whose `items()` lists other pairs than that copy held `.tasks` now holds the listed pairs where v1.1109 held the copied ones (row TASKN2a)"
+LINE = "- v1.1112 (2026-12-25): docs and tests (8.2, row TASKN2a, review iter-1097 should-fix 1). DESIGN 8.2 v1.1110's Unchanged bullet says a monitor holds and floors as at v1.1109 on a mapping whose `items()` lists the pairs v1.1109's `dict(tasks)` copied, and that on one whose `items()` lists other pairs than that copy held, a mapping that is no `dict` whose `[]` or `keys()` answers otherwise or a `dict` subclass whose `items()` does, `.tasks` now holds the listed pairs where v1.1109 held the copied ones. No function, message or output changes."
 
 FLOOR = Task("judge", bar=0.7, min_cache_hit_rate=0.8, cache_miss_calls=1)  # floors a cache miss
 PLAIN = Task("judge", bar=0.7)  # floors nothing
+OTHER = Task("other", bar=0.7, min_cache_hit_rate=0.8, cache_miss_calls=1)
 REC = {"call_id": "c1", "task": "judge", "model": "fiction/cheap", "input_tokens": 10, "cached_input_tokens": 0}
 
 
@@ -45,11 +46,11 @@ def _lines():
     return DESIGN.read_text(encoding="utf-8").split("\n")
 
 
-def _floors(tasks):
-    """Whether a monitor on ``tasks`` writes a cache-miss anomaly record for one attempt of ``judge`` with no cached
+def _floors(tasks, task="judge"):
+    """Whether a monitor on ``tasks`` writes a cache-miss anomaly record for one attempt of ``task`` with no cached
     input token."""
     monitor = Monitor(tasks=tasks)
-    monitor.record(dict(REC))
+    monitor.record(dict(REC, task=task))
     anomalies = [r.get("anomaly") for r in monitor.records]
     assert anomalies in ([None], [None, "cache_miss"])
     return anomalies == [None, "cache_miss"]
@@ -85,6 +86,22 @@ class Answers(Plain):
         return iter(list(self._pairs.items()))
 
 
+class Keys(Plain):
+    """A mapping that is no dict whose ``keys()`` lists other keys than its ``items()``, which ``Mapping`` builds on
+    ``__iter__`` and ``[]``; its ``[]`` answers ``extra`` for a key it does not hold."""
+
+    def __init__(self, held, keys, extra=None):
+        super().__init__(held)
+        self._keys = list(keys)
+        self.extra = extra
+
+    def keys(self):
+        return list(self._keys)
+
+    def __getitem__(self, key):
+        return self._pairs[key] if key in self._pairs else self.extra
+
+
 class Lists(dict):
     """A ``dict`` subclass whose ``items()`` lists other pairs than it holds."""
 
@@ -117,11 +134,13 @@ def test_v1_1110s_unchanged_bullet_ends_with_the_v1_1112_sentence():
 
 
 def test_the_sentence_names_the_cases_and_this_file():
-    for words in ("a plain `dict`, a `types.MappingProxyType` of one and a mapping that is no `dict` whose `keys()` "
-                  "and `[]` answer as its `items()` lists",
+    for words in ("such as a plain `dict`, a `types.MappingProxyType` of one, or a mapping that is no `dict` whose "
+                  "`keys()` and `[]` answer as its `items()` lists",
                   "a mapping that is no `dict` whose `[]` answers another task than its `items()` lists",
+                  "or whose `keys()` lists other keys than its `items()`",
                   "a `dict` subclass whose `items()` lists other pairs than it holds",
-                  "v1.1109's `.tasks` held the copied task and v1.1110's holds the listed one (Read once)",
+                  "v1.1109's `.tasks` held the copied pairs and v1.1110's holds the listed ones (Read once)",
+                  "or by none if they give it none",
                   "(tests/test_monitor_task_keys_restated_v1_1112.py)"):
         assert words in SENTENCE, words
 
@@ -157,6 +176,21 @@ def test_the_other_way_round_the_listed_task_floors_nothing_where_the_copied_one
     assert not _floors(tasks) and _floors(dict(tasks))
 
 
+def test_a_mapping_whose_keys_list_no_key_held_nothing_and_now_floors_the_listed_task():
+    tasks = Keys({"judge": FLOOR}, keys=[])
+    assert dict(tasks) == {}  # v1.1109 held no task, so floored nothing
+    assert Monitor(tasks=tasks).tasks == {"judge": FLOOR}
+    assert _floors(tasks) and not _floors(dict(tasks))
+
+
+def test_a_mapping_whose_keys_list_another_key_floored_it_and_now_floors_it_no_more():
+    tasks = Keys({"judge": FLOOR}, keys=["judge", "other"], extra=OTHER)
+    assert dict(tasks) == {"judge": FLOOR, "other": OTHER}  # what v1.1109 held
+    assert Monitor(tasks=tasks).tasks == {"judge": FLOOR}  # the listed pairs, from v1.1110
+    assert _floors(tasks) and _floors(dict(tasks))
+    assert not _floors(tasks, "other") and _floors(dict(tasks), "other")
+
+
 def test_a_dict_subclass_whose_items_list_other_pairs_holds_the_listed_ones():
     tasks = Lists({"judge": PLAIN}, {"judge": FLOOR})
     assert dict(tasks) == {"judge": PLAIN}  # a dict's own entries, what v1.1109 held
@@ -165,6 +199,8 @@ def test_a_dict_subclass_whose_items_list_other_pairs_holds_the_listed_ones():
 
 
 def test_the_code_is_v1_1110s():
+    # this docs-and-tests version leaves the constructor as v1.1110 wrote it; a later version that changes it moves
+    # these pins, as each version moves the Status pins
     source = inspect.getsource(Monitor.__init__)
     assert "pairs = tuple(tasks.items()) if isinstance(tasks, Mapping) else None" in source
     assert "self.tasks = None if tasks is None else dict(pairs)" in source
