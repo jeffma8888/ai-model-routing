@@ -190,13 +190,18 @@ CLAUSE = ("v1.1113, spec, code and tests: the pair loop sets `.health_moves` to 
           "monitor with that record as to v1.1102, not ended in an `AttributeError` (row HEALTH3f)")
 
 
-def test_the_changelog_ends_with_v1_1113_and_the_status_line_leads_with_it():
+def test_the_changelog_holds_v1_1113_and_its_clause_comes_second_in_the_status_line():
+    # named test_the_changelog_ends_with_v1_1113_and_the_status_line_leads_with_it until v1.1114 (row SLICE1),
+    # whose line follows it and whose clause leads
     line = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")
-    assert line[-1] == LINE
-    assert line[-2].startswith("- v1.1112 (2026-12-25): ")
+    assert line[-2] == LINE
+    assert line[-3].startswith("- v1.1112 (2026-12-25): ")
+    assert line[-1].startswith("- v1.1114 (2026-12-25): ")  # from v1.1114 (row SLICE1)
     assert sum(x.startswith("- v1.1113 ") for x in line) == 1
     assert _plain(LINE) and len(LINE.encode("utf-8")) <= 600 and " bytes" not in LINE
     status = _lines()[2]
-    assert status.startswith("Status: v1.1113, 2026-12-25 (" + CLAUSE + "; v1.1112, docs and tests: ")
-    assert status.endswith("(row BUD2)" + END) and "(row BUD1)" not in status and "; v1.1108, " not in status
+    assert status.startswith("Status: v1.1114, 2026-12-25 (v1.1114, ")  # the newest version leads (each version moves this pin)
+    assert status.count("(row SLICE1); " + CLAUSE + "; v1.1112, docs and tests: ") == 1  # from v1.1114 (row SLICE1)
+    assert status.endswith("(row TASKN2)" + END) and "(row BUD1)" not in status and "; v1.1108, " not in status  # from v1.1114 (row SLICE1)
+    assert "; v1.1109, " not in status and "(row BUD2)" not in status  # from v1.1114 (row SLICE1)
     assert status.count("; v1.") == 4 and _plain(status) and len(status.encode("utf-8")) <= 6000

@@ -1,0 +1,321 @@
+"""DESIGN 4.2 v1.1114 (row SLICE1, SCOUT iter 1100 probe; 4.2 v1.511, 4.2 v1.1106, 5.2): each key of a task's `slices`
+is a slice name in a task name's form, a `str` whose type is `str` itself, not empty, with no white space at either
+end and no `@`, refused naming the task and the name when a `Task` is built and when `load_tasks` reads it, so a slice
+named `"hard "` no longer leaves a call's `slice="hard"` routed on the task's own bar. `select`'s own slice check and
+`is_slice_name` keep their v1.511 rule. Committed ahead of the code (v1.1114 red commit).
+"""
+
+import contextlib
+import inspect
+import io
+import json
+from pathlib import Path
+
+import pytest
+
+import model_routing
+from model_routing import Model, Registry, Router, Stats, Task
+from model_routing import tasks as tasks_module
+from model_routing.cli import main
+from model_routing.demo import run_demo
+from model_routing.router import NoModelClearsBar
+from model_routing.tasks import is_slice_name, load_tasks
+
+ROOT = Path(__file__).resolve().parents[1]
+DESIGN = ROOT / "DESIGN.md"
+CHANGELOG = ROOT / "CHANGELOG.md"
+END = "; earlier versions are in CHANGELOG.md)"
+NO_DASH = ("\u2013", "\u2014")
+WORDS = "task 'judge': slice name must be a non-empty string without '@' and with no white space at either end, got "
+NAME_WORDS = "task name must be a non-empty string with no white space at either end, got "
+CALL_WORDS = "slice must be a non-empty string without '@', got "
+DEMO_TASK = "demo_faithfulness_judge"
+
+
+class Name(str):
+    pass
+
+
+class LoudName(str):
+    def __repr__(self):
+        raise RuntimeError("no repr")
+
+
+class Loud:
+    def __repr__(self):
+        raise RuntimeError("no repr")
+
+
+BAD = ["hard ", " hard", " hard ", "\t", " ", "hard\n", "\u00a0hard", "", "a@b", " a@b", 3, 3.5, None, True, b"hard",
+       ("hard",)]
+BAD_IDS = ["trailing", "leading", "both", "tab", "space", "trailing-newline", "leading-nbsp", "empty", "at", "padded-at",
+           "int", "float", "None", "true", "bytes", "tuple"]
+BAD_JSON = ["hard ", " hard", "", "  ", "\t", "a@b"]
+BAD_JSON_IDS = ["trailing", "leading", "empty", "spaces", "tab", "at"]
+GOOD = ["hard", "Hard", "very hard", "x", "a.b_c", "\u00e9t\u00e9", "\u200bhard", "hard\ufeff"]
+
+
+def _no_dash(text):
+    return text.isascii() and not any(d in text for d in NO_DASH)
+
+
+def _model(model_id, family, price_in, price_out):
+    return Model(id=model_id, family=family, price_in=price_in, price_out=price_out, context_window=8000)
+
+
+def _router(slice_name):
+    registry = Registry([_model("fiction/cheap", "small", 1.0, 2.0), _model("fiction/strong", "large", 10.0, 20.0)])
+    stats = Stats()
+    for key in ("judge", "judge@hard", "judge@ hard"):
+        stats.add(key, "fiction/cheap", 80, 100)
+        stats.add(key, "fiction/strong", 99, 100)
+    task = Task(name="judge", bar=0.7, min_samples=10, slices={slice_name: {"bar": 0.95}})
+    return Router(registry, {"judge": task}, stats)
+
+
+def run(args):
+    out, err = io.StringIO(), io.StringIO()
+    with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
+        code = main(args)
+    return code, out.getvalue(), err.getvalue()
+
+
+@pytest.fixture(scope="module")
+def demo(tmp_path_factory):
+    out = tmp_path_factory.mktemp("demo")
+    run_demo(out)
+    return out
+
+
+def write_tasks(tmp_path, rows):
+    path = tmp_path / "tasks.json"
+    path.write_text(json.dumps({"tasks": rows}), encoding="utf-8")
+    return path
+
+
+# --- refused when a task is built -------------------------------------------------------------------------------
+
+@pytest.mark.parametrize("value", BAD, ids=BAD_IDS)
+def test_task_refuses_the_slice_name_in_its_words(value):
+    with pytest.raises(ValueError) as raised:
+        Task(name="judge", bar=0.7, slices={value: {"bar": 0.95}})
+    assert str(raised.value) == WORDS + repr(value)
+
+
+def test_the_probe_name_is_refused_as_the_spec_quotes():
+    with pytest.raises(ValueError) as raised:
+        Task(name="judge", bar=0.7, slices={"hard ": {}})
+    assert str(raised.value) == WORDS + "'hard '"
+
+
+def test_a_str_subclass_is_refused_by_its_type():
+    with pytest.raises(ValueError) as raised:
+        Task(name="judge", bar=0.7, slices={Name("hard"): {}})
+    assert str(raised.value) == WORDS + "'hard' of type Name"
+
+
+def test_a_value_whose_repr_raises_is_named_by_its_type():
+    with pytest.raises(ValueError) as raised:
+        Task(name="judge", bar=0.7, slices={LoudName("hard"): {}})
+    assert str(raised.value) == WORDS + "a value of type LoudName whose repr raised"
+
+
+def test_the_first_bad_name_is_named_and_a_good_one_before_it_is_no_shield():
+    with pytest.raises(ValueError) as raised:
+        Task(name="judge", bar=0.7, slices={"hard": {"bar": 0.95}, "hard ": {"bar": 0.5}})
+    assert str(raised.value) == WORDS + "'hard '"
+
+
+def test_the_slices_other_refusals_keep_their_words():
+    with pytest.raises(ValueError) as raised:
+        Task(name="judge", bar=0.7, slices={"hard": {"confidence": 0.9}})
+    assert str(raised.value) == "task 'judge': slice 'hard' has unknown key 'confidence'"
+    with pytest.raises(ValueError) as raised:
+        Task(name="judge", bar=0.7, slices={"hard": []})
+    assert str(raised.value) == "task 'judge': slice 'hard' must be a mapping"
+    with pytest.raises(ValueError) as raised:
+        Task(name="a@b", bar=0.7, slices={"hard ": {}})
+    assert str(raised.value) == "task 'a@b': a task whose name holds '@' has no slices"
+
+
+@pytest.mark.parametrize("value", GOOD)
+def test_the_names_the_rule_allows_are_stored_as_given(value):
+    task = Task(name="judge", bar=0.7, slices={value: {"bar": 0.9}})
+    assert list(task.slices) == [value] and type(list(task.slices)[0]) is str
+
+
+# --- load_tasks and the commands --------------------------------------------------------------------------------
+
+@pytest.mark.parametrize("value", BAD_JSON, ids=BAD_JSON_IDS)
+def test_load_tasks_passes_the_refusal_on(tmp_path, value):
+    path = write_tasks(tmp_path, [{"name": "judge", "bar": 0.7, "slices": {value: {"bar": 0.95}}}])
+    with pytest.raises(ValueError) as raised:
+        load_tasks(path)
+    assert str(raised.value) == WORDS + repr(value)
+
+
+def test_load_tasks_no_longer_keeps_two_slices_side_by_side(tmp_path):
+    path = write_tasks(tmp_path, [{"name": "judge", "bar": 0.7,
+                                   "slices": {"hard": {"bar": 0.95}, "hard ": {"bar": 0.5}}}])
+    with pytest.raises(ValueError) as raised:
+        load_tasks(path)
+    assert str(raised.value) == WORDS + "'hard '"
+
+
+def test_load_tasks_keeps_the_names_the_rule_allows(tmp_path):
+    path = write_tasks(tmp_path, [{"name": "judge", "bar": 0.7,
+                                   "slices": {"hard": {"bar": 0.95}, "very hard": {"bar": 0.99}}}])
+    assert list(load_tasks(path)["judge"].slices) == ["hard", "very hard"]
+
+
+@pytest.mark.parametrize("value", ["hard ", " hard", ""], ids=["trailing", "leading", "empty"])
+def test_select_exits_2_with_one_error_line(demo, tmp_path, value):
+    raw = json.loads((demo / "tasks.json").read_text(encoding="utf-8"))
+    assert [t["name"] for t in raw["tasks"]] == [DEMO_TASK] and "slices" not in raw["tasks"][0]
+    raw["tasks"][0]["slices"] = {value: {"bar": 0.95}}
+    path = tmp_path / "tasks.json"
+    path.write_text(json.dumps(raw), encoding="utf-8")
+    code, out, err = run(["select", DEMO_TASK, "--flavor", "cost_effective", "--registry", str(demo / "models.json"),
+                          "--tasks", str(path), "--stats", str(demo / "stats.json"), "--json"])
+    assert code == 2 and out == "" and err.count("\n") == 1
+    assert err == "error: " + WORDS.replace("'judge'", repr(DEMO_TASK)) + repr(value) + "\n"
+
+
+def test_the_demo_files_still_select(demo):
+    code, out, err = run(["select", DEMO_TASK, "--flavor", "cost_effective", "--registry", str(demo / "models.json"),
+                          "--tasks", str(demo / "tasks.json"), "--stats", str(demo / "stats.json"), "--json"])
+    assert code == 0 and err == "" and json.loads(out)["primary"]
+
+
+def test_no_packaged_task_has_a_slice():
+    path = Path(model_routing.__file__).with_name("data") / "example_tasks.json"
+    tasks = load_tasks(path)
+    assert len(tasks) == 8 and all(task.slices == {} for task in tasks.values())
+
+
+# --- select ---------------------------------------------------------------------------------------------------------
+
+@pytest.mark.parametrize("value", ["hard ", " hard"], ids=["trailing", "leading"])
+def test_the_probe_router_is_refused_when_its_task_is_built(value):
+    with pytest.raises(ValueError) as raised:
+        _router(value)
+    assert str(raised.value) == WORDS + repr(value)
+
+
+def test_the_control_raises_on_the_slices_bar():
+    with pytest.raises(NoModelClearsBar) as raised:
+        _router("hard").select("judge", slice="hard")
+    assert str(raised.value) == "no model clears the bar 0.95 for task 'judge' slice 'hard'"
+    assert _router("hard").select("judge").primary == "fiction/cheap"
+
+
+@pytest.mark.parametrize("value", ["", "a@b", 3, b"hard"])
+def test_selects_own_check_keeps_its_v1_511_words(value):
+    with pytest.raises(ValueError) as raised:
+        _router("hard").select("judge", slice=value)
+    assert str(raised.value) == CALL_WORDS + repr(value)
+
+
+def test_a_call_slice_padded_at_its_end_is_refused_by_its_key_as_at_v1_1113():
+    with pytest.raises(ValueError) as raised:
+        _router("hard").select("judge", slice="hard ")
+    assert str(raised.value) == NAME_WORDS + "'judge@hard '"
+
+
+def test_a_call_slice_padded_at_its_start_routes_on_the_tasks_values_as_at_v1_1113():
+    # row SLICE2: the key judge@ hard takes v1.1106's form, so the call routes as a slice the task does not name
+    decision = _router("hard").select("judge", slice=" hard")
+    assert (decision.primary, decision.slice) == ("fiction/cheap", " hard")
+
+
+def test_is_slice_name_keeps_its_v1_511_meaning():
+    assert is_slice_name("hard ") and is_slice_name(" ") and is_slice_name(Name("hard"))
+    assert not is_slice_name("") and not is_slice_name("a@b") and not is_slice_name(3)
+
+
+# --- the code -----------------------------------------------------------------------------------------------------
+
+def test_the_check_function_reads_the_form_and_is_called_first():
+    source = inspect.getsource(tasks_module._check_slice_name)
+    assert "type(value) is str" in source and "value.strip()" in source and "_shown(value)" in source
+    body = [x.strip() for x in inspect.getsource(tasks_module._check_slice).split("\n")[1:] if x.strip()]
+    assert body[0].startswith("_check_slice_name(task_name, name)")
+    assert "is_slice_name(" not in inspect.getsource(tasks_module._check_slice)
+
+
+def test_the_docstring_names_the_rule():
+    doc = " ".join(Task.__doc__.split())
+    assert ("From v1.1114 each key of ``slices`` is a slice name in that form that holds no ``@`` "
+            "(DESIGN 4.2 v1.1114).") in doc
+
+
+def test_the_package_keeps_its_names():
+    assert len(model_routing.__all__) == 93
+
+
+# --- the spec -----------------------------------------------------------------------------------------------------
+
+def _lines():
+    return DESIGN.read_text(encoding="utf-8").split("\n")
+
+
+def _block():
+    lines = _lines()
+    [at] = [k for k, x in enumerate(lines) if x.startswith("- v1.1114 a slice's name in a task name's form ")]
+    return lines, at
+
+
+def test_the_block_ends_4_2_after_v1_1106s_tests_item():
+    lines, at = _block()
+    assert lines[at - 1].startswith("  - Tests (tests/test_task_name_v1_1106.py): ")
+    subs = []
+    k = at + 1
+    while lines[k].startswith("  - "):
+        subs.append(lines[k][4:].split(":", 1)[0])
+        k += 1
+    assert subs == ["Rule", "Messages", "Commands", "Calls", "No major version", "Unchanged", "Restated in place",
+                    "Code", "Tests (tests/test_slice_names_v1_1114.py)"]
+    assert lines[k] == "" and lines[k + 1] == "### 4.3 Quality statistics (`stats.py`)"
+    for x in lines[at:k]:
+        assert _no_dash(x) and len(x.encode("utf-8")) <= 6000 and "``" not in x
+
+
+def test_the_block_states_the_words_the_code_gives():
+    lines, at = _block()
+    text = "\n".join(lines[at:at + 10])
+    shown = WORDS.replace("task 'judge': ", "")
+    assert "`task '<name>': " + shown + "<value>`" in text and "`" + WORDS + "'hard '`" in text
+    assert "`a value of type <type> whose repr raised`" in text and "` of type <type>`" in text
+    assert "`" + CALL_WORDS + "<repr>`" in text and "`ValueError: " + NAME_WORDS + "'judge@hard '`" in text
+    assert "`NoModelClearsBar: no model clears the bar 0.95 for task 'judge' slice 'hard'`" in text
+    assert "row SLICE2" in text and "row TASK3" in text
+
+
+def test_v1_511s_sentence_is_restated_in_place():
+    lines = _lines()
+    [line] = [x for x in lines if x.startswith("- v1.511 slices (row STRAT1): `Task` gains a last field, ")]
+    assert line.count("A slice name is a non-empty `str` that holds no `@` (from v1.1114 one whose type is `str` "
+                      "itself and that has no white space at either end, 4.2 v1.1114; restated at v1.1114, row "
+                      "SLICE1); `bar` is a finite real number in [0, 1]") == 1
+
+
+LINE = ("- v1.1114 (2026-12-25): spec, code and tests (4.2, row SLICE1). A task's slice name takes a task name's form "
+        "(4.2 v1.1106): a `str` whose type is `str` itself, not empty, with no white space at either end and no `@`, "
+        "refused naming the task and the name when a `Task` is built and when `load_tasks` reads it, so a slice named "
+        "`\"hard \"` no longer leaves a call's `slice=\"hard\"` routed on the task's own bar. `select`'s own slice check "
+        "and `is_slice_name` are unchanged.")
+CLAUSE = ("v1.1114, spec, code and tests: a task's slice name is refused, naming the task and the name, when it is "
+          "empty, padded, holds `@` or is no plain `str`, when a `Task` is built and when `load_tasks` reads it, so a "
+          "slice named `\"hard \"` no longer leaves a call's `slice=\"hard\"` routed on the task's own bar (row SLICE1)")
+
+
+def test_the_changelog_ends_with_v1_1114_and_the_status_line_leads_with_it():
+    line = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")
+    assert line[-1] == LINE
+    assert line[-2].startswith("- v1.1113 (2026-12-25): ")
+    assert sum(x.startswith("- v1.1114 ") for x in line) == 1
+    assert _no_dash(LINE) and len(LINE.encode("utf-8")) <= 600 and " bytes" not in LINE
+    status = _lines()[2]
+    assert status.startswith("Status: v1.1114, 2026-12-25 (" + CLAUSE + "; v1.1113, spec, code and tests: ")
+    assert status.endswith("(row TASKN2)" + END) and "(row BUD2)" not in status and "; v1.1109, " not in status
+    assert status.count("; v1.") == 4 and _no_dash(status) and len(status.encode("utf-8")) <= 6000
