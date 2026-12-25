@@ -114,7 +114,7 @@ class Budget:
                              f"got {self.tags!r}")
         if not all(_plain(key) and _plain(value) for key, value in self.tags.items()):  # 4.6 v1.1108
             raise ValueError(f"budget {self.name!r} tags keys and values must be non-empty strings with no white "
-                             f"space at either end, got {self.tags!r}")
+                             f"space at either end, got {_shown(self.tags)}")
         object.__setattr__(self, "tags", dict(self.tags))
         if not isinstance(self.strict, bool):
             raise ValueError(f"budget {self.name!r} strict must be a bool, got {self.strict!r}")

@@ -6,7 +6,6 @@ negative `limit_usd` is refused in the words 0 is, and a misspelled `task` is st
 """
 
 import contextlib
-import inspect
 import io
 import json
 from pathlib import Path
@@ -17,6 +16,7 @@ import model_routing
 from model_routing import (Budget, BudgetExceeded, BudgetLedger, Completion, Executor, FakeProvider, Model, Registry,
                            Router, Stats, Task)
 from model_routing import budget as budget_module
+from model_routing import tasks as tasks_module
 from model_routing.budget import load_budgets
 from model_routing.cli import main
 
@@ -92,6 +92,11 @@ def test_the_tasks_the_rule_allows_are_stored_as_given(task):
                               "second key", "key subclass", "value subclass"])
 def test_budget_refuses_tags_in_their_words(tags):
     assert _refused(TAGS_WORDS, tags=tags) == TAGS_WORDS + repr(tags)
+
+
+def test_a_tags_mapping_whose_repr_raises_is_named_by_its_type():
+    # review iter-1094 should-fix 1: shown by _shown, as a task is, not raised as the subclass's own error
+    assert _refused(TAGS_WORDS, tags={"team": LoudName("x")}) == TAGS_WORDS + "a value of type dict whose repr raised"
 
 
 @pytest.mark.parametrize("tags", [{5: "x"}, {"team": 5}, ["team"]], ids=["int key", "int value", "list"])
@@ -224,7 +229,7 @@ def test_a_misspelled_task_is_taken_and_caps_no_call():
 def test_the_plain_function_and_the_shown_import():
     assert budget_module._plain("judge") and not budget_module._plain(" judge ") and not budget_module._plain("")
     assert not budget_module._plain(Name("judge")) and not budget_module._plain(5)
-    assert "from .tasks import _json_value, _shown" in inspect.getsource(budget_module)
+    assert budget_module._shown is tasks_module._shown  # review iter-1094 nit 2: the same function, not a copy
 
 
 def test_the_docstring_names_the_rule():
@@ -272,6 +277,7 @@ def test_the_block_states_the_words_the_code_gives():
     assert "as `" + _refused(TASK_WORDS, task=" judge ") + "`" in block
     assert "as `" + _refused(LIMIT_WORDS, limit_usd=-1.0, mode="warn") + "`" in block
     assert "row BUD2" in block and "5.2 v1.1091" in block
+    assert "(review iter-1094 should-fix 1)" in block and "(review iter-1094 should-fix 2)" in block
 
 
 def test_4_6s_budget_item_gains_the_restated_sentence():
