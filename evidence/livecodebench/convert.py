@@ -16,6 +16,8 @@ import json
 import os
 import re
 import sys
+import time
+import urllib.error
 import urllib.parse
 import urllib.request
 from pathlib import Path
@@ -25,7 +27,9 @@ LICENCE = "MIT"
 BASE_URL = f"https://raw.githubusercontent.com/LiveCodeBench/submissions/{REVISION}/"
 TASK = "code_generation"
 TIMEOUT = 60
-ATTEMPTS = 3  # tries per missing file, at once (DESIGN.md 12.13 v1.406)
+ATTEMPTS = 3  # tries per missing file, at once (DESIGN.md 12.13 v1.406) but after a 429 or 503 (12.16 v1.1107)
+WAIT_DEFAULT = 10  # seconds after a 429 or 503 with no usable Retry-After (DESIGN.md 12.16 v1.1107)
+WAIT_CAP = 60  # the most seconds a Retry-After is waited (DESIGN.md 12.16 v1.1107)
 # "<folder>/<file name>": (bytes, sha256), in ascending path order
 FILES = {
     'Claude-3-Haiku/Scenario.codegeneration_10_0.2_eval_all.json': (21175537, 'd4dde49c99058f4fac9e9faeb739c59e3024b062d29c1fa8a875a92ef5e15edb'),
@@ -264,8 +268,24 @@ def verify(path, size: int, sha256: str) -> None:
         raise ValueError(f"{path.name}: sha256 {digest.hexdigest()}, expected {sha256}")
 
 
+def _wait_s(exc):
+    """Seconds to wait after a failed attempt that is not the last (DESIGN.md 12.16 v1.1107, row CI38a): for an
+    `urllib.error.HTTPError` with code 429 or 503, its Retry-After header when that is the digits 0 to 9 alone once
+    stripped, at most WAIT_CAP, else WAIT_DEFAULT; None, for no wait, after any other error."""
+    if not isinstance(exc, urllib.error.HTTPError) or exc.code not in (429, 503):
+        return None
+    value = exc.headers.get("Retry-After") if exc.headers is not None else None
+    digits = value.strip() if isinstance(value, str) else ""
+    if not re.fullmatch(r"[0-9]+", digits):
+        return WAIT_DEFAULT
+    digits = digits.lstrip("0") or "0"  # read no more digits than the cap needs, so no int-string limit applies
+    return WAIT_CAP if len(digits) > len(str(WAIT_CAP)) else min(int(digits), WAIT_CAP)
+
+
 def fetch(cache_dir=None) -> Path:
-    """Return the cache folder once every file in FILES is in it and verified."""
+    """Return the cache folder once every file in FILES is in it and verified. A missing file is tried up to
+    ATTEMPTS times (DESIGN.md 12.13 v1.406); from v1.1107 (12.16, row CI38a) an attempt but the last that gets an HTTP
+    429 or 503 is followed by `time.sleep(_wait_s(exc))`, and any other failed attempt by the next at once."""
     root = Path(cache_dir) if cache_dir is not None else default_cache_dir()
     root.mkdir(parents=True, exist_ok=True)
     for name, (size, sha256) in FILES.items():
@@ -287,6 +307,9 @@ def fetch(cache_dir=None) -> Path:
                 except Exception as exc:
                     if attempt == ATTEMPTS:
                         raise OSError(f"{name}: download failed: {exc}") from exc
+                    wait = _wait_s(exc)
+                    if wait is not None:
+                        time.sleep(wait)
             verify(part, size, sha256)
             part.replace(dest)
         finally:
