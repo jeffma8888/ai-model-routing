@@ -2,8 +2,8 @@
 record's slice by their own check, `pair_results`' pairs, `audited_results`' records, promotion's outcome records and
 `pair_outcomes`' `slice`, take 4.2 v1.1115's form, each reader's words gaining `and with no white space at either
 end`, so a log whose audited call has a padded slice fails `select --window` and `drift` in `audited_results`' words
-under every window, where v1.1116 failed them only when the call fell in the window. Committed ahead of the code
-(v1.1117 red commit).
+under every window, where v1.1116 failed `select --window` and `drift --stats` only when the call fell in the
+window. Committed ahead of the code (v1.1117 red commit).
 """
 
 import contextlib
@@ -298,8 +298,8 @@ def test_the_sentences_are_restated_in_place(prefix, words):
 LINE = ("- v1.1117 (2026-12-25): spec, code and tests (4.2, row SLICE3). `pair_results`' pairs, `audited_results`' "
         "records, promotion's outcome records and `pair_outcomes`' `slice` take v1.1115's form, each reader's words "
         "gaining `and with no white space at either end`, so a log whose audited call has a padded slice fails `select "
-        "--window` and `drift` in `audited_results`' words under every window, where v1.1116 failed them only when the "
-        "call fell in the window.")
+        "--window` and `drift` in `audited_results`' words under every window, where v1.1116 failed `select --window` "
+        "and `drift --stats` only when the call fell in the window.")  # review iter-1104 nit 1
 CLAUSE = ("v1.1117, spec, code and tests: a pair's, an audited call's and an outcome record's slice, and "
           "`pair_outcomes`' `slice`, are refused when padded or no plain `str`, as a call's slice is from v1.1115, so a "
           "log holding one fails `select --window` and `drift` the same way under every window (row SLICE3)")

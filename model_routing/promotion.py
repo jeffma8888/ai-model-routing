@@ -18,7 +18,8 @@ from statistics import NormalDist
 from typing import Optional
 
 from .stats import Stats, _add_run_line
-from .tasks import Workflow, _shown_slice, is_slice_name
+from .tasks import Workflow, _shown_slice
+from .tasks import is_slice_name as _is_slice_name  # private here: the module adds no public name (4.7 v1.601)
 
 _PROMOTE = "promote"
 _HOLD = "hold"
@@ -90,7 +91,7 @@ def _slice(value) -> bool:
     """None, or a slice name ``is_slice_name`` takes: from DESIGN 4.2 v1.1117 4.2 v1.1115's form, a ``str`` whose type
     is ``str`` itself, not empty, with no white space at either end and no '@', for a record's slice and for
     ``pair_outcomes``' ``slice``; to v1.1116 any non-empty ``str`` without '@' (4.7 v1.603)."""
-    return value is None or is_slice_name(value)
+    return value is None or _is_slice_name(value)
 
 
 def _sha256(value) -> bool:
