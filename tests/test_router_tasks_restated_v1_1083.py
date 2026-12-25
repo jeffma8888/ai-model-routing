@@ -184,7 +184,7 @@ def test_delegation_follow_takes_a_key_that_is_not_its_tasks_name_and_a_monitor_
     # named test_monitor_and_delegation_follow_take_a_key_that_is_not_its_tasks_name until v1.1110 (row TASKN2),
     # from which a Monitor refuses such a key when it is built (DESIGN 8.2 v1.1110)
     floored = dataclasses.replace(JUDGE, min_delegation_follow=0.5)
-    with pytest.raises(ValueError, match=re.escape("tasks key 'other' is not its task's name 'judge'")):
+    with pytest.raises(ValueError, match="^" + re.escape("tasks key 'other' is not its task's name 'judge'") + "$"):
         Monitor(tasks={"other": floored})  # from v1.1110 (row TASKN2)
     assert Monitor(tasks={"judge": floored}).tasks == {"judge": floored}  # from v1.1110 (row TASKN2)
     records = [{"call_id": "c1", "task": "other", "parent": "p", "advised_mode": "delegate",
