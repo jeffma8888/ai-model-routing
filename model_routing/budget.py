@@ -15,7 +15,7 @@ from pathlib import Path
 from typing import Deque, Dict, List, Optional, Sequence, Tuple, Union
 
 from .registry import Registry
-from .tasks import _json_value
+from .tasks import _json_value, _shown
 
 BUDGET_MODES = ("warn", "refuse", "downgrade")
 BUDGET_WINDOWS = ("total", "day", "month")
@@ -36,6 +36,12 @@ def _amount(value, what: str) -> float:
     if not math.isfinite(number) or number < 0:
         raise ValueError(f"{what} must be a finite number >= 0, got {value!r}")
     return number
+
+
+def _plain(value) -> bool:
+    """True for a ``str`` whose type is ``str`` itself, not empty and equal to its own ``str.strip()``: 4.2 v1.1106's
+    form for a task's name, which a budget's ``task`` and each key and value of its ``tags`` follow (4.6 v1.1108)."""
+    return type(value) is str and bool(value) and value == value.strip()
 
 
 def _instant(at) -> datetime:
@@ -63,7 +69,9 @@ class Budget:
     the executor moves the call to the next route entry that clears the bar (7 v1.596).
     ``window`` is ``total``, the ledger's whole life, ``day`` or ``month``, a UTC calendar day
     or month (4.6 v1.596). A ``strict`` budget, ``refuse`` or ``downgrade``, checks and holds each
-    call's :func:`billing_bound` and refuses a call with none (4.6 v1.597).
+    call's :func:`billing_bound` and refuses a call with none (4.6 v1.597). From v1.1108 ``task`` and each key and
+    value of ``tags`` are a non-empty ``str`` of type ``str`` with no white space at either end (4.2 v1.1106), and a
+    negative ``limit_usd`` is refused as 0 is.
     """
 
     name: str
@@ -77,6 +85,10 @@ class Budget:
     def __post_init__(self):
         if not isinstance(self.name, str) or not self.name:
             raise ValueError(f"budget name must be a non-empty str, got {self.name!r}")
+        value = self.limit_usd
+        if (not isinstance(value, bool) and isinstance(value, (int, float)) and value < 0
+                and (isinstance(value, int) or math.isfinite(value))):  # 4.6 v1.1108: in the words 0 is
+            raise ValueError(f"budget {self.name!r} limit_usd must be above 0, got {value!r}")
         limit = _amount(self.limit_usd, f"budget {self.name!r} limit_usd")
         if limit <= 0:
             raise ValueError(f"budget {self.name!r} limit_usd must be above 0, "
@@ -88,14 +100,21 @@ class Budget:
         if self.window not in BUDGET_WINDOWS:
             raise ValueError(f"budget {self.name!r} window must be one of {BUDGET_WINDOWS}, "
                              f"got {self.window!r}")
-        if self.task is not None and (not isinstance(self.task, str) or not self.task):
-            raise ValueError(f"budget {self.name!r} task must be None or a non-empty str, "
-                             f"got {self.task!r}")
+        if self.task is not None and not _plain(self.task):  # 4.6 v1.1108: 4.2 v1.1106's form
+            shown = _shown(self.task)
+            if (isinstance(self.task, str) and type(self.task) is not str
+                    and shown != f"a value of type {type(self.task).__name__} whose repr raised"):
+                shown += f" of type {type(self.task).__name__}"
+            raise ValueError(f"budget {self.name!r} task must be None or a non-empty string with no white space "
+                             f"at either end, got {shown}")
         if not isinstance(self.tags, Mapping) or not all(
                 isinstance(key, str) and isinstance(value, str)
                 for key, value in self.tags.items()):
             raise ValueError(f"budget {self.name!r} tags must map str to str, "
                              f"got {self.tags!r}")
+        if not all(_plain(key) and _plain(value) for key, value in self.tags.items()):  # 4.6 v1.1108
+            raise ValueError(f"budget {self.name!r} tags keys and values must be non-empty strings with no white "
+                             f"space at either end, got {self.tags!r}")
         object.__setattr__(self, "tags", dict(self.tags))
         if not isinstance(self.strict, bool):
             raise ValueError(f"budget {self.name!r} strict must be a bool, got {self.strict!r}")
