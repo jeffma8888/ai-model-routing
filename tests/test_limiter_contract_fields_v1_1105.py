@@ -11,8 +11,10 @@ contract: under a monitor its pair refusal ends the call in an `AttributeError`
 from v1.1103, where to v1.1102 it was raised with its throttle record, and with no monitor, or through the route
 loop, it is raised as before. 7 v1.1103's lead keeps its words.
 
-No function, message or output changes: the behaviour tests here pass on v1.1103's model_routing/, and the docs tests
-pin this version's words.
+No function, message or output changes: the behaviour tests here passed on v1.1103's model_routing/, and the docs tests
+pinned this version's words. From v1.1113 (row HEALTH3f) the pair loop sets `.health_moves` to `()` before the
+throttle record, so the pair tests here expect that class raised as itself, under a monitor with its record, and the
+4.6 test pins what the restated sentence keeps (tests/test_pair_refusal_health_moves_v1_1113.py pins the rest).
 """
 
 import inspect
@@ -76,14 +78,16 @@ PATHS = pytest.mark.parametrize("path", ["call_pair", "call_delegated"])
 
 
 @PATHS
-def test_under_a_monitor_a_pair_refusal_that_never_ran_the_constructor_ends_in_an_attribute_error(path):
+def test_under_a_monitor_a_pair_refusal_that_never_ran_the_constructor_is_raised_with_its_record(path):
+    # named test_under_a_monitor_a_pair_refusal_that_never_ran_the_constructor_ends_in_an_attribute_error until
+    # v1.1113 (row HEALTH3f), whose pair loop sets `.health_moves` to `()` before the record
     log = Log()
     limiter, go = _pair_executor(path, log)
-    with pytest.raises(AttributeError, match="'_NoInit' object has no attribute 'health_moves'"):
+    with pytest.raises(_NoInit) as raised:
         go()
     last = limiter.raised[-1]
-    assert len(limiter.raised) == 3 and last.call_id == "id0"  # the pair loop set its fields before the record
-    assert not hasattr(last, "health_moves") and log.records == []  # no call set it, so no record was written
+    assert raised.value is last and len(limiter.raised) == 3 and last.call_id == "id0"
+    assert last.health_moves == () and [r["throttle_event"] for r in log.records] == ["refused"]  # from v1.1113
 
 
 @PATHS
@@ -92,7 +96,7 @@ def test_with_no_monitor_that_pair_refusal_is_raised_as_before(path):
     with pytest.raises(_NoInit) as raised:
         go()
     assert raised.value is limiter.raised[-1] and len(limiter.raised) == 3
-    assert raised.value.call_id == "id0" and not hasattr(raised.value, "health_moves")
+    assert raised.value.call_id == "id0" and raised.value.health_moves == ()  # from v1.1113 (row HEALTH3f)
     # the pair loop sets the rest of what 4.6 names, `.deadline_cut` among them (7 v1.899; review iter-1089 nit 2)
     assert raised.value.deadline_cut == () and raised.value.attempts == () and len(raised.value.throttle_moves) == 3
 
@@ -121,7 +125,7 @@ def test_the_constructor_sets_each_field_the_contract_names():
         "attempts": (), "decision": None, "throttle_moves": (), "run": None, "call_id": None, "deadline_cut": (),
         "health_moves": ()}
     source = inspect.getsource(Executor)
-    assert source.count("limited.health_moves = ") == 1  # `.call`'s route loop alone (7 v1.1103)
+    assert source.count("limited.health_moves = ") == 2  # the route loop (7 v1.1103) and the pair loop (7 v1.1113)
     assert source.count("limited.deadline_cut = ") == 2  # the route loop (7 v1.877) and the pair loop (7 v1.899)
     assert source.count("[dict(move) for move in limited.health_moves]") == 1  # the throttle record (8.1 v1.1103)
 
@@ -139,18 +143,15 @@ SAID = ("it sets `.attempts`, `.decision`, `.throttle_moves`, `.run`, `.call_id`
         "`.attempts`, `.throttle_moves` and `.health_moves` for the throttle record (7 v1.814 and v1.1103) and in "
         "`.call_workflow` `.decision` of any that reaches it",
         "the constructor's None and `()` until a call sets them (7 v1.798; restated at v1.875, review iter-786 nit 1); "
-        "only `.call`'s route loop sets `.health_moves` (7 v1.1103), so the throttle record of a pair refusal, one "
-        "that `.call_pair` or a hand-off given a `harness` raises, reads the constructor's `()` unless the refusal "
-        "holds a `.health_moves` of its own, and a refusal class that never runs `RateLimited.__init__` and holds "
-        "no `.health_moves` of its own is outside this contract: under a monitor its pair refusal ends the "
-        "call in an `AttributeError` from v1.1103, where to v1.1102 it was raised with its throttle record, and with "
-        "no monitor, or through the route loop, it is raised as before (restated at v1.1105, row HEALTH3d, review "
-        "iter-1086 should-fix 1 to 3, where this sentence named neither `.deadline_cut` nor `.health_moves`; 7 "
-        "v1.1103's lead keeps its words, since it states what a call sets and this contract what a limiter of the "
-        "caller's own keeps); a pair of a reserving harness")
+        "`.call`'s route loop sets `.health_moves` to the call's skips (7 v1.1103)",  # from v1.1113 (row HEALTH3f)
+        "at v1.1105, row HEALTH3d, review iter-1086 should-fix 1 to 3, the sentence gained `.deadline_cut` and "
+        "`.health_moves`; 7 v1.1103's lead keeps its words, since it states what a call sets and this contract what a "
+        "limiter of the caller's own keeps); a pair of a reserving harness")  # from v1.1113 (row HEALTH3f)
 
 
-def test_design_4_6_v1_873_names_both_fields_and_the_pair_paths_reliance_on_the_constructor():
+def test_design_4_6_v1_873_names_both_fields():
+    # named test_design_4_6_v1_873_names_both_fields_and_the_pair_paths_reliance_on_the_constructor until v1.1113
+    # (row HEALTH3f), whose restated sentence says the pair loop sets `.health_moves`
     lines = _lines()
     start = next(i for i, x in enumerate(lines) if x.startswith("### 4.6 Budgets "))
     stop = next(i for i in range(start + 1, len(lines)) if lines[i].startswith("### 4.7 "))
@@ -161,6 +162,7 @@ def test_design_4_6_v1_873_names_both_fields_and_the_pair_paths_reliance_on_the_
         assert line.count(said) == 1, said[:80]
     assert "`.run` and `.call_id` on the one a call raises (7 v1.793, v1.798 and v1.813)" not in line  # v1.873's
     assert "`.attempts` and `.throttle_moves` for the throttle record (7 v1.814)" not in line
+    assert "only `.call`'s route loop sets `.health_moves` (7 v1.1103)" not in line  # v1.1105's, gone from v1.1113
     assert _plain(line) and len(line.encode("utf-8")) <= 6_000
     seven = lines[next(i for i, x in enumerate(lines) if x.startswith("## 7. Execution with fallback")):
                   next(i for i, x in enumerate(lines) if x.startswith("## 8. Monitoring"))]
@@ -188,21 +190,22 @@ def test_the_changelog_holds_v1_1105_and_its_clause_has_left_the_status_line():
     # test_the_changelog_holds_v1_1105_and_its_clause_ends_the_status_line until v1.1110 (row TASKN2),
     # whose clause pushed v1.1105's off
     line = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")
-    assert line[-8] == LINE
-    assert line[-9].startswith("- v1.1104 (2026-12-24): ")
-    assert line[-7].startswith("- v1.1106 (2026-12-24): ")  # from v1.1106 (row TASKN1)
-    assert line[-6].startswith("- v1.1107 (2026-12-24): ")  # from v1.1107 (row CI38a)
-    assert line[-5].startswith("- v1.1108 (2026-12-25): ")  # from v1.1108 (row BUD1)
-    assert line[-4].startswith("- v1.1109 (2026-12-25): ")  # from v1.1109 (row BUD2)
-    assert line[-3].startswith("- v1.1110 (2026-12-25): ")  # from v1.1110 (row TASKN2)
-    assert line[-2].startswith("- v1.1111 (2026-12-25): ")  # from v1.1111 (row TASKN3)
-    assert line[-1].startswith("- v1.1112 (2026-12-25): ")  # from v1.1112 (row TASKN2a)
+    assert line[-9] == LINE
+    assert line[-10].startswith("- v1.1104 (2026-12-24): ")
+    assert line[-8].startswith("- v1.1106 (2026-12-24): ")  # from v1.1106 (row TASKN1)
+    assert line[-7].startswith("- v1.1107 (2026-12-24): ")  # from v1.1107 (row CI38a)
+    assert line[-6].startswith("- v1.1108 (2026-12-25): ")  # from v1.1108 (row BUD1)
+    assert line[-5].startswith("- v1.1109 (2026-12-25): ")  # from v1.1109 (row BUD2)
+    assert line[-4].startswith("- v1.1110 (2026-12-25): ")  # from v1.1110 (row TASKN2)
+    assert line[-3].startswith("- v1.1111 (2026-12-25): ")  # from v1.1111 (row TASKN3)
+    assert line[-2].startswith("- v1.1112 (2026-12-25): ")  # from v1.1112 (row TASKN2a)
+    assert line[-1].startswith("- v1.1113 (2026-12-25): ")  # from v1.1113 (row HEALTH3f)
     assert sum(x.startswith("- v1.1105 ") for x in line) == 1
     assert _plain(LINE) and len(LINE.encode("utf-8")) <= 600 and " bytes" not in LINE
     status = _lines()[2]
-    assert status.startswith("Status: v1.1112, 2026-12-25 (v1.1112, ")  # the newest version leads (each version moves this pin)
+    assert status.startswith("Status: v1.1113, 2026-12-25 (v1.1113, ")  # the newest version leads (each version moves this pin)
     assert "(row TASKN1); v1.1105, " not in status and CLAUSE not in status  # from v1.1110 (row TASKN2), whose clause pushed v1.1105's off
-    assert status.endswith("(row BUD1)" + END) and "(row FAM1)" not in status and "; v1.1100, " not in status  # from v1.1112 (row TASKN2a)
+    assert status.endswith("(row BUD2)" + END) and "(row FAM1)" not in status and "; v1.1100, " not in status  # from v1.1113 (row HEALTH3f)
     assert "; v1.1101, " not in status and "(row CAL3d)" not in status  # from v1.1106 (row TASKN1)
     assert "; v1.1102, " not in status and "(row STKEY1a)" not in status  # from v1.1107 (row CI38a)
     assert "; v1.1103, " not in status and "(row HEALTH3)" not in status  # from v1.1108 (row BUD1)
@@ -210,4 +213,5 @@ def test_the_changelog_holds_v1_1105_and_its_clause_has_left_the_status_line():
     assert "; v1.1105, " not in status and "(row HEALTH3d)" not in status  # from v1.1110 (row TASKN2)
     assert "; v1.1106, " not in status and "(row TASKN1)" not in status  # from v1.1111 (row TASKN3)
     assert "; v1.1107, " not in status and "(row CI38a)" not in status  # from v1.1112 (row TASKN2a)
+    assert "; v1.1108, " not in status and "(row BUD1)" not in status  # from v1.1113 (row HEALTH3f)
     assert status.count("; v1.") == 4 and _plain(status) and len(status.encode("utf-8")) <= 6000

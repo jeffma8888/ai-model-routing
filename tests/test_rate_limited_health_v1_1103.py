@@ -210,7 +210,8 @@ def test_design_7_holds_the_v1_1103_block_after_v1_1089s():
     [at] = [i for i, line in enumerate(lines) if line.startswith("- v1.1103 ")]
     assert lines[at].startswith(HEAD)
     assert lines[at - 1].startswith("  - Tests (tests/test_executor_clock_v1_1089.py): ")
-    assert lines[at + 5].startswith("- v1.691 the depth in a hand-off's tags (row DEL3, ")
+    assert lines[at + 5].startswith("- v1.1113 `.health_moves` set on a pair refusal (row HEALTH3f, ")  # from v1.1113
+    assert lines[at + 9].startswith("- v1.691 the depth in a hand-off's tags (row DEL3, ")  # lines[at + 5] to v1.1112
     heads = ["  - The record: ", "  - Which readers and README lines change: none. ", "  - Not in this version: ",
              "  - Tests (tests/test_rate_limited_health_v1_1103.py): "]
     assert all(line.startswith(h) for line, h in zip(lines[at + 1:], heads))
@@ -277,24 +278,25 @@ def test_the_changelog_holds_v1_1103_and_its_clause_has_left_the_status_line():
     # test_the_changelog_holds_v1_1103_and_its_clause_ends_the_status_line until v1.1108 (row BUD1),
     # whose clause pushed v1.1103's off
     line = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")
-    assert line[-10] == LINE
-    assert line[-11].startswith("- v1.1102 (2026-12-23): ")
-    assert line[-9].startswith("- v1.1104 (2026-12-24): ")  # from v1.1104 (row HEALTH3c)
-    assert line[-8].startswith("- v1.1105 (2026-12-24): ")  # from v1.1105 (row HEALTH3d)
-    assert line[-7].startswith("- v1.1106 (2026-12-24): ")  # from v1.1106 (row TASKN1)
-    assert line[-6].startswith("- v1.1107 (2026-12-24): ")  # from v1.1107 (row CI38a)
-    assert line[-5].startswith("- v1.1108 (2026-12-25): ")  # from v1.1108 (row BUD1)
-    assert line[-4].startswith("- v1.1109 (2026-12-25): ")  # from v1.1109 (row BUD2)
-    assert line[-3].startswith("- v1.1110 (2026-12-25): ")  # from v1.1110 (row TASKN2)
-    assert line[-2].startswith("- v1.1111 (2026-12-25): ")  # from v1.1111 (row TASKN3)
-    assert line[-1].startswith("- v1.1112 (2026-12-25): ")  # from v1.1112 (row TASKN2a)
+    assert line[-11] == LINE
+    assert line[-12].startswith("- v1.1102 (2026-12-23): ")
+    assert line[-10].startswith("- v1.1104 (2026-12-24): ")  # from v1.1104 (row HEALTH3c)
+    assert line[-9].startswith("- v1.1105 (2026-12-24): ")  # from v1.1105 (row HEALTH3d)
+    assert line[-8].startswith("- v1.1106 (2026-12-24): ")  # from v1.1106 (row TASKN1)
+    assert line[-7].startswith("- v1.1107 (2026-12-24): ")  # from v1.1107 (row CI38a)
+    assert line[-6].startswith("- v1.1108 (2026-12-25): ")  # from v1.1108 (row BUD1)
+    assert line[-5].startswith("- v1.1109 (2026-12-25): ")  # from v1.1109 (row BUD2)
+    assert line[-4].startswith("- v1.1110 (2026-12-25): ")  # from v1.1110 (row TASKN2)
+    assert line[-3].startswith("- v1.1111 (2026-12-25): ")  # from v1.1111 (row TASKN3)
+    assert line[-2].startswith("- v1.1112 (2026-12-25): ")  # from v1.1112 (row TASKN2a)
+    assert line[-1].startswith("- v1.1113 (2026-12-25): ")  # from v1.1113 (row HEALTH3f)
     assert sum(x.startswith("- v1.1103 ") for x in line) == 1
     assert LINE.isascii() and not any(d in LINE for d in NO_DASH) and len(LINE.encode("utf-8")) <= 600
     assert " bytes" not in LINE
     status = DESIGN.read_text(encoding="utf-8").split("\n")[2]
-    assert status.startswith("Status: v1.1112, 2026-12-25 (v1.1112, ")  # the newest version leads (each version moves this pin)
+    assert status.startswith("Status: v1.1113, 2026-12-25 (v1.1113, ")  # the newest version leads (each version moves this pin)
     assert "(row HEALTH3c); v1.1103, " not in status and CLAUSE not in status  # from v1.1108 (row BUD1), whose clause pushed v1.1103's off
-    assert status.endswith("(row BUD1)" + END) and "(row CAL3c)" not in status and "; v1.1098, " not in status  # from v1.1112 (row TASKN2a)
+    assert status.endswith("(row BUD2)" + END) and "(row CAL3c)" not in status and "; v1.1098, " not in status  # from v1.1113 (row HEALTH3f)
     assert "; v1.1099, " not in status and "(row FAMEX1)" not in status  # from v1.1104 (row HEALTH3c)
     assert "; v1.1100, " not in status and "(row FAM1)" not in status  # from v1.1105 (row HEALTH3d)
     assert "; v1.1101, " not in status and "(row CAL3d)" not in status  # from v1.1106 (row TASKN1)
@@ -304,6 +306,7 @@ def test_the_changelog_holds_v1_1103_and_its_clause_has_left_the_status_line():
     assert "; v1.1105, " not in status and "(row HEALTH3d)" not in status  # from v1.1110 (row TASKN2)
     assert "; v1.1106, " not in status and "(row TASKN1)" not in status  # from v1.1111 (row TASKN3)
     assert "; v1.1107, " not in status and "(row CI38a)" not in status  # from v1.1112 (row TASKN2a)
+    assert "; v1.1108, " not in status and "(row BUD1)" not in status  # from v1.1113 (row HEALTH3f)
     assert status.count("; v1.") == 4 and not any(d in status for d in NO_DASH)
     assert len(status.encode("utf-8")) <= 6000
 
@@ -366,10 +369,11 @@ def test_the_contract_has_a_callers_limiter_build_each_refusal_with_the_construc
     assert contract.count("a refusal raises `RateLimited` (above), a new one for each refusal, which a limiter of "
                           "the caller's own builds with that constructor (restated at v1.874, row T126)") == 1
     assert contract.count("the constructor's None and `()` until a call sets them") == 1
-    # from v1.1105 (row HEALTH3d, review iter-1086 should-fix 3): the contract says the pair path relies on it
-    assert contract.count("only `.call`'s route loop sets `.health_moves` (7 v1.1103), so the throttle record of a "
-                          "pair refusal, one that `.call_pair` or a hand-off given a `harness` raises, reads the "
-                          "constructor's `()`") == 1
+    # from v1.1105 (row HEALTH3d, review iter-1086 should-fix 3) the contract said the pair path relied on it, and
+    # from v1.1113 (row HEALTH3f) it says the pair loop sets it
+    assert contract.count("`.call`'s route loop sets `.health_moves` to the call's skips (7 v1.1103) and, from "
+                          "v1.1113, the pair loop of `.call_pair` and of a hand-off given a `harness` sets it to "
+                          "`()`") == 1
     [lead] = [x for x in lines if x.startswith(HEAD)]
     assert lead.count("Every other `RateLimited` keeps `()`, the value the class sets: one `.call_pair` raises, "
                       "which the health rule does not reach (v1.836), one a hand-off given a `harness` raises") == 1

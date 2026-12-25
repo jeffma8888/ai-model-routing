@@ -310,14 +310,16 @@ def test_the_changelog_holds_v1_1111_and_its_clause_comes_second_in_the_status_l
     # named test_the_changelog_ends_with_v1_1111_and_the_status_line_leads_with_it until v1.1112 (row TASKN2a),
     # whose line follows it and whose clause leads
     line = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")
-    assert line[-2] == LINE
-    assert line[-3].startswith("- v1.1110 (2026-12-25): ")
-    assert line[-1].startswith("- v1.1112 (2026-12-25): ")  # from v1.1112 (row TASKN2a)
+    assert line[-3] == LINE
+    assert line[-4].startswith("- v1.1110 (2026-12-25): ")
+    assert line[-2].startswith("- v1.1112 (2026-12-25): ")  # from v1.1112 (row TASKN2a)
+    assert line[-1].startswith("- v1.1113 (2026-12-25): ")  # from v1.1113 (row HEALTH3f)
     assert sum(x.startswith("- v1.1111 ") for x in line) == 1
     assert _no_dash(LINE) and len(LINE.encode("utf-8")) <= 600 and " bytes" not in LINE
     status = _lines()[2]
-    assert status.startswith("Status: v1.1112, 2026-12-25 (v1.1112, ")  # the newest version leads (each version moves this pin)
+    assert status.startswith("Status: v1.1113, 2026-12-25 (v1.1113, ")  # the newest version leads (each version moves this pin)
     assert status.count("(row TASKN2a); " + CLAUSE + "; v1.1110, spec, code and tests: ") == 1  # from v1.1112 (row TASKN2a)
-    assert status.endswith("(row BUD1)" + END) and "(row TASKN1)" not in status and "; v1.1106, " not in status  # from v1.1112 (row TASKN2a)
+    assert status.endswith("(row BUD2)" + END) and "(row TASKN1)" not in status and "; v1.1106, " not in status  # from v1.1113 (row HEALTH3f)
     assert "; v1.1107, " not in status and "(row CI38a)" not in status  # from v1.1112 (row TASKN2a)
+    assert "; v1.1108, " not in status and "(row BUD1)" not in status  # from v1.1113 (row HEALTH3f)
     assert status.count("; v1.") == 4 and _no_dash(status) and len(status.encode("utf-8")) <= 6000
