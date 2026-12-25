@@ -461,8 +461,9 @@ def test_select_slice_usage_error(slice_files, capsys, text):
     captured = capsys.readouterr()
     assert captured.out == ""
     assert captured.err.splitlines()[0].startswith("usage: model-routing select")
-    assert captured.err.splitlines()[-1] == (
-        f"error: argument --slice: must be a non-empty name without '@', got {text!r}")
+    assert captured.err.splitlines()[-1] == (  # words from v1.1115 (row SLICE2)
+        f"error: argument --slice: must be a non-empty name without '@' and with no white space at either end, "
+        f"got {text!r}")
 
 
 def test_select_slice_on_a_task_whose_key_collides_exits_2(slice_files, write_json, capsys):

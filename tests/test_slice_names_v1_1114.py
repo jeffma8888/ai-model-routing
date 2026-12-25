@@ -2,7 +2,8 @@
 is a slice name in a task name's form, a `str` whose type is `str` itself, not empty, with no white space at either
 end and no `@`, refused naming the task and the name when a `Task` is built and when `load_tasks` reads it, so a slice
 named `"hard "` no longer leaves a call's `slice="hard"` routed on the task's own bar. `select`'s own slice check and
-`is_slice_name` keep their v1.511 rule. Committed ahead of the code (v1.1114 red commit).
+`is_slice_name` keep their v1.511 rule (to v1.1115, row SLICE2, whose form the tests of both take from then).
+Committed ahead of the code (v1.1114 red commit).
 """
 
 import contextlib
@@ -29,6 +30,8 @@ NO_DASH = ("\u2013", "\u2014")
 WORDS = "task 'judge': slice name must be a non-empty string without '@' and with no white space at either end, got "
 NAME_WORDS = "task name must be a non-empty string with no white space at either end, got "
 CALL_WORDS = "slice must be a non-empty string without '@', got "
+# from v1.1115 (row SLICE2)
+CALL_WORDS_V1_1115 = "slice must be a non-empty string without '@' and with no white space at either end, got "
 DEMO_TASK = "demo_faithfulness_judge"
 
 
@@ -213,26 +216,31 @@ def test_the_control_raises_on_the_slices_bar():
 
 
 @pytest.mark.parametrize("value", ["", "a@b", 3, b"hard"])
-def test_selects_own_check_keeps_its_v1_511_words(value):
+def test_selects_own_check_takes_v1_1115s_words(value):
+    # named test_selects_own_check_keeps_its_v1_511_words until v1.1115 (row SLICE2), whose words it gives
     with pytest.raises(ValueError) as raised:
         _router("hard").select("judge", slice=value)
-    assert str(raised.value) == CALL_WORDS + repr(value)
+    assert str(raised.value) == CALL_WORDS_V1_1115 + repr(value)
 
 
-def test_a_call_slice_padded_at_its_end_is_refused_by_its_key_as_at_v1_1113():
+def test_a_call_slice_padded_at_its_end_is_refused_by_selects_own_check():
+    # named test_a_call_slice_padded_at_its_end_is_refused_by_its_key_as_at_v1_1113 until v1.1115 (row SLICE2)
     with pytest.raises(ValueError) as raised:
         _router("hard").select("judge", slice="hard ")
-    assert str(raised.value) == NAME_WORDS + "'judge@hard '"
+    assert str(raised.value) == CALL_WORDS_V1_1115 + "'hard '"
 
 
-def test_a_call_slice_padded_at_its_start_routes_on_the_tasks_values_as_at_v1_1113():
-    # row SLICE2: the key judge@ hard takes v1.1106's form, so the call routes as a slice the task does not name
-    decision = _router("hard").select("judge", slice=" hard")
-    assert (decision.primary, decision.slice) == ("fiction/cheap", " hard")
+def test_a_call_slice_padded_at_its_start_is_refused_by_selects_own_check():
+    # named test_a_call_slice_padded_at_its_start_routes_on_the_tasks_values_as_at_v1_1113 until v1.1115 (row
+    # SLICE2), to which the key judge@ hard took v1.1106's form, so the call routed as a slice the task does not name
+    with pytest.raises(ValueError) as raised:
+        _router("hard").select("judge", slice=" hard")
+    assert str(raised.value) == CALL_WORDS_V1_1115 + "' hard'"
 
 
-def test_is_slice_name_keeps_its_v1_511_meaning():
-    assert is_slice_name("hard ") and is_slice_name(" ") and is_slice_name(Name("hard"))
+def test_is_slice_name_takes_v1_1115s_form():
+    # named test_is_slice_name_keeps_its_v1_511_meaning until v1.1115 (row SLICE2), whose form it takes
+    assert not is_slice_name("hard ") and not is_slice_name(" ") and not is_slice_name(Name("hard"))
     assert not is_slice_name("") and not is_slice_name("a@b") and not is_slice_name(3)
 
 
@@ -240,7 +248,7 @@ def test_is_slice_name_keeps_its_v1_511_meaning():
 
 def test_the_check_function_reads_the_form_and_is_called_first():
     source = inspect.getsource(tasks_module._check_slice_name)
-    assert "type(value) is str" in source and "value.strip()" in source and "_shown(value)" in source
+    assert "is_slice_name(value)" in source and "_shown_slice(value)" in source  # from v1.1115 (row SLICE2)
     body = [x.strip() for x in inspect.getsource(tasks_module._check_slice).split("\n")[1:] if x.strip()]
     assert body[0].startswith("_check_slice_name(task_name, name)")
     assert "is_slice_name(" not in inspect.getsource(tasks_module._check_slice)
@@ -268,7 +276,8 @@ def _block():
     return lines, at
 
 
-def test_the_block_ends_4_2_after_v1_1106s_tests_item():
+def test_the_block_follows_v1_1106s_tests_item():
+    # named test_the_block_ends_4_2_after_v1_1106s_tests_item until v1.1115 (row SLICE2), whose block follows it
     lines, at = _block()
     assert lines[at - 1].startswith("  - Tests (tests/test_task_name_v1_1106.py): ")
     subs = []
@@ -278,7 +287,7 @@ def test_the_block_ends_4_2_after_v1_1106s_tests_item():
         k += 1
     assert subs == ["Rule", "Messages", "Commands", "Calls", "No major version", "Unchanged", "Restated in place",
                     "Code", "Tests (tests/test_slice_names_v1_1114.py)"]
-    assert lines[k] == "" and lines[k + 1] == "### 4.3 Quality statistics (`stats.py`)"
+    assert lines[k].startswith("- v1.1115 a call's slice in a slice name's form ")  # from v1.1115 (row SLICE2)
     for x in lines[at:k]:
         assert _no_dash(x) and len(x.encode("utf-8")) <= 6000 and "``" not in x
 
@@ -319,13 +328,18 @@ CLAUSE = ("v1.1114, spec, code and tests: a task's slice name is refused, naming
           "slice named `\"hard \"` no longer leaves a call's `slice=\"hard\"` routed on the task's own bar (row SLICE1)")
 
 
-def test_the_changelog_ends_with_v1_1114_and_the_status_line_leads_with_it():
+def test_the_changelog_holds_v1_1114_and_its_clause_comes_second_in_the_status_line():
+    # named test_the_changelog_ends_with_v1_1114_and_the_status_line_leads_with_it until v1.1115 (row SLICE2),
+    # whose line follows it and whose clause leads
     line = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")
-    assert line[-1] == LINE
-    assert line[-2].startswith("- v1.1113 (2026-12-25): ")
+    assert line[-2] == LINE
+    assert line[-3].startswith("- v1.1113 (2026-12-25): ")
+    assert line[-1].startswith("- v1.1115 (2026-12-25): ")  # from v1.1115 (row SLICE2)
     assert sum(x.startswith("- v1.1114 ") for x in line) == 1
     assert _no_dash(LINE) and len(LINE.encode("utf-8")) <= 600 and " bytes" not in LINE
     status = _lines()[2]
-    assert status.startswith("Status: v1.1114, 2026-12-25 (" + CLAUSE + "; v1.1113, spec, code and tests: ")
-    assert status.endswith("(row TASKN2)" + END) and "(row BUD2)" not in status and "; v1.1109, " not in status
+    assert status.startswith("Status: v1.1115, 2026-12-25 (v1.1115, ")  # the newest version leads (each version moves this pin)
+    assert status.count("(row SLICE2); " + CLAUSE + "; v1.1113, spec, code and tests: ") == 1  # from v1.1115 (row SLICE2)
+    assert status.endswith("(row TASKN3)" + END) and "(row BUD2)" not in status and "; v1.1109, " not in status  # from v1.1115 (row SLICE2)
+    assert "; v1.1110, " not in status and "(row TASKN2)" not in status  # from v1.1115 (row SLICE2)
     assert status.count("; v1.") == 4 and _no_dash(status) and len(status.encode("utf-8")) <= 6000
