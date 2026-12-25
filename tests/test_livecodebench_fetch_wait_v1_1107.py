@@ -1,7 +1,8 @@
 """DESIGN 12.16 v1.1107 (row CI38a, fix CI: `evidence` run 51741002015): after an attempt but the last raises
 `urllib.error.HTTPError` with code 429 or 503, the LiveCodeBench converter's `fetch` calls `time.sleep(_wait_s(exc))`
-before the next: the `Retry-After` seconds if the header is the digits 0 to 9 alone once stripped, at most
-`WAIT_CAP = 60`, else `WAIT_DEFAULT = 10`. Any other error is retried at once, as 12.13 v1.406 says, and the last attempt
+before the next: the `Retry-After` seconds if the header is the digits 0 to 9 alone once stripped (at least
+`WAIT_DEFAULT` from v1.1116), at most `WAIT_CAP = 60`, else `WAIT_DEFAULT = 10`. Any other error is retried at once, as
+12.13 v1.406 says, and the last attempt
 never waits. The other ten download functions of 12.13 keep retrying at once until row CI38b.
 Committed ahead of the code (v1.1107 red commit). From v1.1116 (row CI38c) the wait is at least WAIT_DEFAULT, so
 the tests that read a header's own seconds use one of 10 or more, each saying so, and a header of 0 or 1 waits 10

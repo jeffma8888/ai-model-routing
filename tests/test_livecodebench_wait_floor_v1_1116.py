@@ -2,8 +2,10 @@
 `urllib.error.HTTPError` with code 429 or 503, the LiveCodeBench converter's `fetch` waits at least `WAIT_DEFAULT`
 (10 seconds) before the next, so a `Retry-After` of 0 to 9 waits 10 where v1.1107 waited it as given; 10 to 60 is
 waited as given, more is the cap, 60, and a missing or non-digit header waits 10, as from v1.1107. Every other error is
-still retried at once and the last attempt never waits. In run 51823148947 the converter ended 4.34 s after it started,
-on the fifth file's last attempt, so its waits had been short.
+still retried at once and the last attempt never waits. In run 51823148947 the converter's whole run, the four files
+before the fifth included, took 4.34 s and ended on the fifth file's last attempt, so any waits between its attempts
+were short; the log shows no header, so a short `Retry-After` is one reading of it and errors of another kind another
+(row CI38b).
 Committed ahead of the code (v1.1116 red commit).
 """
 
@@ -107,7 +109,8 @@ def test_every_other_error_is_still_retried_at_once(monkeypatch, tmp_path, failu
 
 
 def test_three_refusals_with_retry_after_0_wait_the_floor_twice_then_name_the_file(monkeypatch, tmp_path):
-    # the run 51823148947 case: before v1.1116 a Retry-After of 0 gave three attempts with no wait between them
+    # one reading of run 51823148947, whose log shows no header (review iter-1103 nit 2): before v1.1116 a
+    # Retry-After of 0 gave three attempts with no wait between them
     mod, calls, dest = run(monkeypatch, tmp_path, [http_error(503, "0")] * 3)
     with pytest.raises(OSError) as info:
         mod.fetch(tmp_path / "cache")
@@ -195,9 +198,9 @@ def test_12_13_is_unchanged_by_v1_1116():
 
 LINE = ("- v1.1116 (2026-12-25): spec, code and tests (12.16, row CI38c, fix CI: `evidence` run 51823148947). After an "
         "HTTP 429 or 503 on an attempt but the last, the LiveCodeBench converter's `fetch` waits at least `WAIT_DEFAULT`, "
-        "10 seconds, so a `Retry-After` of 0 to 9 waits 10 where v1.1107 waited it as given; 10 to 60 is waited as given "
-        "and more the cap, 60. Why: that run's converter got `HTTP Error 503: Backend.max_conn reached` on its last "
-        "attempt 4.34 s after it started. Every other error is still retried at once (row CI38b).")
+        "10 seconds, so a `Retry-After` of 0 to 9 waits 10 where v1.1107 waited it as given, 10 to 60 as given and more "
+        "the cap, 60; every other error is still retried at once (row CI38b). Why: in that run the converter stopped on "
+        "`HTTP Error 503: Backend.max_conn reached` 4.34 s after it started.")
 CLAUSE = ("v1.1116, spec, code and tests: the LiveCodeBench converter's `fetch` waits at least 10 seconds after an HTTP "
           "429 or 503, where v1.1107 waited a shorter `Retry-After` as given, so a `Retry-After: 0` no longer gives the "
           "next attempt at once (row CI38c)")
