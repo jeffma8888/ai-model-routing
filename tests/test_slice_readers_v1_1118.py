@@ -98,6 +98,9 @@ def test_evaluate_names_the_first_bad_outcome_in_the_order_given(value):
     with pytest.raises(ValueError) as exc:
         _evaluate(list(reversed(matrix("hard", bad_at=7, bad=value))))
     assert str(exc.value) == "outcome for task 'judge', item 'i7', model 'x/mid': " + NONE + repr(value)
+    with pytest.raises(ValueError) as exc:   # review iter-1105 should-fix 1: every outcome bad, the given order's first
+        _evaluate(list(reversed(matrix(value))))
+    assert str(exc.value) == "outcome for task 'judge', item 'i79', model 'x/mid': " + NONE + repr(value)
 
 
 def test_evaluate_refuses_it_before_the_matrix_checks():
@@ -125,6 +128,21 @@ def test_evaluate_checks_the_cascade_row_rules_of_an_outcome_first():
     with pytest.raises(ValueError) as exc:
         _evaluate(outcomes)
     assert str(exc.value) == ("outcome for task 'judge', item 'i0', model 'x/cheap': only a cascade outcome carries "
+                              "escalated")
+
+
+def test_evaluate_checks_each_outcome_in_turn_not_every_cascade_row_first():
+    # review iter-1105 should-fix 2: a padded slice on an earlier outcome is named before a later cascade-row fault,
+    # and a cascade-row fault on an earlier outcome before a later padded slice
+    outcomes = matrix("hard")
+    outcomes[0] = Outcome("judge", "i0", CHEAP, True, 0.001, " hard")
+    outcomes[5] = Outcome("judge", "i2", MID, True, 0.01, "hard", True)
+    with pytest.raises(ValueError) as exc:
+        _evaluate(outcomes)
+    assert str(exc.value) == "outcome for task 'judge', item 'i0', model 'x/cheap': " + NONE + "' hard'"
+    with pytest.raises(ValueError) as exc:
+        _evaluate(list(reversed(outcomes)))
+    assert str(exc.value) == ("outcome for task 'judge', item 'i2', model 'x/mid': only a cascade outcome carries "
                               "escalated")
 
 
