@@ -1123,10 +1123,19 @@ def delegation_follow(records: Iterable[dict], *, tasks: Optional[Mapping[str, T
 
     Measurement only: it routes nothing and reads no registry or stats. Every record without an
     ``advised_mode`` key is passed by.
+
+    From v1.1111 (DESIGN 8.3) each key of ``tasks`` is its task's ``name``, as a ``Router`` asks (5.2 v1.1082),
+    else a ``ValueError`` before any record is read, and the mapping's ``items()`` is read once, so each row's
+    minimum comes from the pairs checked.
     """
-    if tasks is not None and (not isinstance(tasks, Mapping) or not all(
-            isinstance(name, str) and isinstance(task, Task) for name, task in tasks.items())):
+    pairs = tuple(tasks.items()) if isinstance(tasks, Mapping) else None  # DESIGN 8.3 v1.1111: read once
+    if tasks is not None and (pairs is None or not all(
+            isinstance(name, str) and isinstance(task, Task) for name, task in pairs)):
         raise ValueError(f"tasks must be None or a mapping of str to Task, got {tasks!r}")
+    for key, task in pairs or ():  # DESIGN 8.3 v1.1111: each keyed by its task's name, as 5.2 v1.1082 asks
+        if key != task.name:
+            raise ValueError(f"tasks key {key!r} is not its task's name {task.name!r}")
+    floors = None if pairs is None else dict(pairs)  # the checked pairs, read for each row's minimum
     groups: Dict[Tuple[str, str], List[Tuple[bool, bool, int]]] = {}
     for rec in records:
         if "advised_mode" not in rec:
@@ -1155,7 +1164,7 @@ def delegation_follow(records: Iterable[dict], *, tasks: Optional[Mapping[str, T
                "inline_advised": len(inline), "inline_followed": sum(inline),
                "inline_follow_share": _share(sum(inline), len(inline)),
                "delegate_size_correlation": _point_biserial([(took, size) for _, took, size in entries])}
-        least = tasks[task].min_delegation_follow if tasks is not None and task in tasks else None
+        least = floors[task].min_delegation_follow if floors is not None and task in floors else None
         if least is not None:
             row["min_delegation_follow"] = float(least)
             row["below_follow"] = followed / len(delegate) < least if delegate else None
