@@ -34,7 +34,8 @@ EVIDENCE_FILES = 98  # 86 until v1.772 (row P2c2) added evidence/longtail-swe/re
 # 94 until v1.914 (row ENSEMBLE3a) added evidence/routerbench/panel.py and panel.json
 # 96 until v1.920 (row ENSEMBLE4a) added evidence/llmrouterbench/panel.py and panel.json
 # v1.860 (row T122): d06ae0fec5e6d7a0f0d26fa36a04cf2d6de9e34c15ce3043ae965e5516768aea, its non-path check
-EVIDENCE_SHA256 = "abe47d5746affe6eeb8faf8ab4db9b11d891e3bb4be2a6daa69e7b2e141ab2b1"  # v1.1107: the LiveCodeBench fetch waits
+EVIDENCE_SHA256 = "8b64210d749e7573f6c417d44317fe68ac9cd965bd182c423d7ff0592272eb75"  # v1.1116: the LiveCodeBench wait floor
+# abe47d5746affe6eeb8faf8ab4db9b11d891e3bb4be2a6daa69e7b2e141ab2b1 from v1.1107 until v1.1116 (row CI38c: evidence/livecodebench/convert.py waits at least WAIT_DEFAULT after a 429 or 503)
 # 7cf51e3128b8b4cb8a9addaf18960f2758e084862babdbb57a5610a8d05aabb8 from v1.921 until v1.1107 (row CI38a: evidence/livecodebench/convert.py waits after a 429 or 503)
 # d081f8e98b9e3e0186561230ac35a2809802f3fad0d499dc982accf62f4221d0 from v1.920 until v1.921 (row ENSEMBLE4b: evidence/llmrouterbench/RESULTS.md's line after the panel blocks says the `evidence` workflow reruns them)
 # 68c4595d09fcedb1d6a4da06119908b96b440271e3a3e3b2ce53f65c3ef21c53 at 57599a80, before review iter-857 should-fix 1 restated bullet 6's last sentence, never pushed
