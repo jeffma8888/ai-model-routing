@@ -247,7 +247,8 @@ def _block():
     return lines, at
 
 
-def test_the_block_ends_4_2_after_v1_1115s_tests_item():
+def test_the_block_follows_v1_1115s_tests_item():
+    # named test_the_block_ends_4_2_after_v1_1115s_tests_item until v1.1118 (row SLICE4), whose block follows it
     lines, at = _block()
     assert lines[at - 1].startswith("  - Tests (tests/test_slice_calls_v1_1115.py): ")
     subs = []
@@ -257,7 +258,7 @@ def test_the_block_ends_4_2_after_v1_1115s_tests_item():
         k += 1
     assert subs == ["Rule", "Messages", "Commands", "Not in this version", "No major version", "Unchanged",
                     "Restated in place", "Code", "Tests (tests/test_slice_records_v1_1117.py)"]
-    assert lines[k] == "" and lines[k + 1] == "### 4.3 Quality statistics (`stats.py`)"
+    assert lines[k].startswith("- v1.1118 the last slice readers in a slice name's form ")  # from v1.1118 (row SLICE4)
     for x in lines[at:k]:
         assert _no_dash(x) and len(x.encode("utf-8")) <= 6000 and "``" not in x
 
@@ -305,13 +306,18 @@ CLAUSE = ("v1.1117, spec, code and tests: a pair's, an audited call's and an out
           "log holding one fails `select --window` and `drift` the same way under every window (row SLICE3)")
 
 
-def test_the_changelog_ends_with_v1_1117_and_the_status_line_leads_with_it():
+def test_the_changelog_holds_v1_1117_and_its_clause_comes_second_in_the_status_line():
+    # named test_the_changelog_ends_with_v1_1117_and_the_status_line_leads_with_it until v1.1118 (row SLICE4),
+    # whose line follows it and whose clause leads
     line = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")
-    assert line[-1] == LINE
-    assert line[-2].startswith("- v1.1116 (2026-12-25): ")
+    assert line[-2] == LINE
+    assert line[-3].startswith("- v1.1116 (2026-12-25): ")
+    assert line[-1].startswith("- v1.1118 (2026-12-25): ")  # from v1.1118 (row SLICE4)
     assert sum(x.startswith("- v1.1117 ") for x in line) == 1
     assert _no_dash(LINE) and len(LINE.encode("utf-8")) <= 600 and " bytes" not in LINE
     status = _lines()[2]
-    assert status.startswith("Status: v1.1117, 2026-12-25 (" + CLAUSE + "; v1.1116, spec, code and tests: ")
-    assert status.endswith("(row HEALTH3f)" + END) and "(row TASKN2a)" not in status and "; v1.1112, " not in status
+    assert status.startswith("Status: v1.1118, 2026-12-25 (v1.1118, ")  # the newest version leads (each version moves this pin)
+    assert status.count("(row SLICE4); " + CLAUSE + "; v1.1116, spec, code and tests: ") == 1  # from v1.1118 (row SLICE4)
+    assert status.endswith("(row SLICE1)" + END) and "(row TASKN2a)" not in status and "; v1.1112, " not in status  # from v1.1118 (row SLICE4)
+    assert "; v1.1113, " not in status and "(row HEALTH3f)" not in status  # from v1.1118 (row SLICE4)
     assert status.count("; v1.") == 4 and _no_dash(status) and len(status.encode("utf-8")) <= 6000

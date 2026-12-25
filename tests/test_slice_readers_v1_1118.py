@@ -1,0 +1,406 @@
+"""DESIGN 4.2 v1.1118 (row SLICE4, review iter-1102 nits 1 and 2; 4.2 v1.1117, 12.3, 12.9, 8.3): the three slice
+readers 4.2 v1.1117 left on v1.511's rule or none take 4.2 v1.1115's form, each in its own words: `evaluate` refuses
+a hand-built `Outcome` whose `slice` is padded or no plain `str` before any work, naming the outcome; the AutoBench
+converter's `_labels` refuses a padded `intended_skill` or `ddc_domain`; and `shadow_pairs` refuses a pair whose
+routed final record's `slice` is padded, naming the pair, so `pairs` no longer writes a pair file `pair_results`
+refuses. Committed ahead of the code (v1.1118 red commit).
+"""
+
+import contextlib
+import importlib.util
+import inspect
+import io
+import json
+from pathlib import Path
+
+import pytest
+
+import model_routing
+from model_routing import evaluate, shadow_pairs
+from model_routing.cli import main
+from model_routing.evaluate import Outcome
+
+ROOT = Path(__file__).resolve().parents[1]
+DESIGN = ROOT / "DESIGN.md"
+CHANGELOG = ROOT / "CHANGELOG.md"
+SCRIPT = ROOT / "evidence" / "autobench-2026" / "convert.py"
+END = "; earlier versions are in CHANGELOG.md)"
+NO_DASH = ("\u2013", "\u2014")
+A = " and with no white space at either end"
+NONE = "slice must be None or a non-empty string without '@'" + A + ", got "
+ROUTED = "its routed record's slice must be null or a non-empty string without '@'" + A + ", got "
+LABEL = " is not a non-empty string without '@'" + A
+CHEAP, MID = "x/cheap", "x/mid"
+
+
+class Name(str):
+    pass
+
+
+PADDED = [" hard", "hard ", " hard ", " ", "\t", "hard\n", "\u00a0hard"]
+PADDED_IDS = ["leading", "trailing", "both", "space", "tab", "trailing-newline", "leading-nbsp"]
+JSON_BAD = PADDED + ["", "a@b", 3, True]
+JSON_BAD_IDS = PADDED_IDS + ["empty", "at", "int", "true"]
+BAD = JSON_BAD + [Name("hard"), ["deep"]]
+BAD_IDS = JSON_BAD_IDS + ["subclass", "list"]
+GOOD = ["hard", "Hard", "very hard", "x", "\u00e9t\u00e9", "\u200bhard"]
+
+
+def shown(value):
+    return repr(value) + (" of type Name" if type(value) is Name else "")
+
+
+def _no_dash(text):
+    return not any(d in text for d in NO_DASH)
+
+
+def run(argv):
+    out, err = io.StringIO(), io.StringIO()
+    with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
+        code = main(argv)
+    return code, out.getvalue(), err.getvalue()
+
+
+def write_jsonl(path, rows):
+    path.write_text("".join(json.dumps(r) + "\n" for r in rows), encoding="utf-8")
+    return str(path)
+
+
+# --- evaluate on hand-built Outcomes --------------------------------------------------------------------------------
+
+def matrix(value, bad_at=None, bad=None):
+    """80 items on two models, every item in slice ``value``; item ``bad_at``'s x/mid row has slice ``bad``."""
+    rows = []
+    for k in range(80):
+        for m in (CHEAP, MID):
+            name = bad if (k == bad_at and m == MID) else value
+            rows.append(Outcome("judge", f"i{k}", m, k % 3 != 0 or m == MID, 0.001 if m == CHEAP else 0.01, name))
+    return rows
+
+
+def _evaluate(outcomes):
+    return evaluate(outcomes, [0.6], seeds=range(1), min_samples=5)
+
+
+@pytest.mark.parametrize("value", BAD, ids=BAD_IDS)
+def test_evaluate_refuses_the_slice_naming_the_outcome(value):
+    with pytest.raises(ValueError) as exc:
+        _evaluate(matrix(value))
+    assert str(exc.value) == "outcome for task 'judge', item 'i0', model 'x/cheap': " + NONE + shown(value)
+
+
+@pytest.mark.parametrize("value", [" hard", "hard ", " "], ids=["leading", "trailing", "space"])
+def test_evaluate_names_the_first_bad_outcome_in_the_order_given(value):
+    with pytest.raises(ValueError) as exc:
+        _evaluate(matrix("hard", bad_at=7, bad=value))
+    assert str(exc.value) == "outcome for task 'judge', item 'i7', model 'x/mid': " + NONE + repr(value)
+    with pytest.raises(ValueError) as exc:
+        _evaluate(list(reversed(matrix("hard", bad_at=7, bad=value))))
+    assert str(exc.value) == "outcome for task 'judge', item 'i7', model 'x/mid': " + NONE + repr(value)
+
+
+def test_evaluate_refuses_it_before_the_matrix_checks():
+    incomplete = matrix("hard", bad_at=3, bad=" hard")[1:]   # i0 has no x/cheap row
+    with pytest.raises(ValueError) as exc:
+        _evaluate(incomplete)
+    assert str(exc.value) == "outcome for task 'judge', item 'i3', model 'x/mid': " + NONE + "' hard'"
+    repeated = matrix("hard", bad_at=3, bad=" hard") + [Outcome("judge", "i0", CHEAP, True, 0.001, "hard")]
+    with pytest.raises(ValueError) as exc:
+        _evaluate(repeated)
+    assert str(exc.value) == "outcome for task 'judge', item 'i3', model 'x/mid': " + NONE + "' hard'"
+
+
+def test_evaluate_refuses_it_before_the_slice_group_checks():
+    mixed = matrix("hard", bad_at=3, bad=" hard")
+    mixed[0] = Outcome("judge", "i0", CHEAP, True, 0.001, None)   # i0 has a slice on one model and none on the other
+    with pytest.raises(ValueError) as exc:
+        _evaluate(mixed)
+    assert str(exc.value) == "outcome for task 'judge', item 'i3', model 'x/mid': " + NONE + "' hard'"
+
+
+def test_evaluate_checks_the_cascade_row_rules_of_an_outcome_first():
+    outcomes = matrix("hard")
+    outcomes[0] = Outcome("judge", "i0", CHEAP, True, 0.001, " hard", True)
+    with pytest.raises(ValueError) as exc:
+        _evaluate(outcomes)
+    assert str(exc.value) == ("outcome for task 'judge', item 'i0', model 'x/cheap': only a cascade outcome carries "
+                              "escalated")
+
+
+def test_evaluate_checks_the_run_options_first():
+    with pytest.raises(ValueError) as exc:
+        evaluate(matrix(" hard"), [0.6], seeds=range(1), min_samples=0)
+    assert "slice" not in str(exc.value)
+
+
+@pytest.mark.parametrize("value", GOOD)
+def test_evaluate_scores_a_slice_the_rule_allows(value):
+    result = _evaluate(matrix(value))
+    assert [row["slice"] for row in result["per_slice"]][:1] == [value]
+    assert result["tasks"]["judge"]["slices"] == {value: 80}
+
+
+def test_evaluate_without_slices_is_unchanged():
+    result = _evaluate(matrix(None))
+    assert "per_slice" not in result and "slices" not in result["tasks"]["judge"]
+
+
+# --- the AutoBench converter's labels ------------------------------------------------------------------------------
+
+POOL = {"members": [
+    {"display_id": "Alpha-1", "openrouter_id": "x-ai/alpha-1", "family": "A"},
+    {"display_id": "Beta-2", "openrouter_id": "acme/beta-2", "family": "B"},
+]}
+
+
+@pytest.fixture(scope="module")
+def cv():
+    spec = importlib.util.spec_from_file_location("autobench_convert_slice_readers", SCRIPT)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+def question(pid, difficulty="a", skill="coding", domain="9 History"):
+    return {"prompt_id": pid, "question": "text", "ddc_domain": domain, "difficulty": difficulty,
+            "intended_skill": skill}
+
+
+def cell(pid, model, score):
+    return {"prompt_id": pid, "model": model, "score": score, "cost": "0.001", "input_tokens": "10.0",
+            "output_tokens": "20.0", "source": "original"}
+
+
+def small():
+    questions = [question("q/1", "a very difficult", "math_reasoning", "5 Science"),
+                 question("q/2", "a simple", "coding", "9 History")]
+    matrix_rows = [cell("q/1", "Alpha-1", "5"), cell("q/1", "Beta-2", "4"),
+                   cell("q/2", "Alpha-1", "3"), cell("q/2", "Beta-2", "4.5")]
+    return matrix_rows, questions
+
+
+LABEL_BAD = PADDED + ["", "co@ding", 3, None, Name("coding")]
+LABEL_BAD_IDS = PADDED_IDS + ["empty", "at", "int", "none", "subclass"]
+
+
+@pytest.mark.parametrize("column", ["intended_skill", "ddc_domain"])
+@pytest.mark.parametrize("value", LABEL_BAD, ids=LABEL_BAD_IDS)
+def test_labels_refuse_the_label_in_their_words(cv, column, value):
+    matrix_rows, questions = small()
+    questions[1] = {**questions[1], column: value}
+    with pytest.raises(ValueError) as exc:
+        cv.convert(matrix_rows, questions, POOL, 0.5, 1, "all", labels=True)
+    assert str(exc.value) == f"question 'q/2': {column} {value!r}" + LABEL
+
+
+@pytest.mark.parametrize("value", [" 9 History", "9 History ", " "], ids=["leading", "trailing", "space"])
+def test_labels_refuse_a_padded_domain_under_task_by_domain(cv, value):
+    matrix_rows, questions = small()
+    questions[1] = {**questions[1], "ddc_domain": value}
+    with pytest.raises(ValueError) as exc:
+        cv.convert(matrix_rows, questions, POOL, 0.5, 1, "domain", labels=True)
+    assert str(exc.value) == f"question 'q/2': ddc_domain {value!r}" + LABEL
+
+
+@pytest.mark.parametrize("value", GOOD)
+def test_labels_keep_a_label_the_rule_allows(cv, value):
+    matrix_rows, questions = small()
+    questions[1] = {**questions[1], "intended_skill": value, "ddc_domain": value}
+    rows, report = cv.convert(matrix_rows, questions, POOL, 0.5, 1, "all", labels=True)
+    assert {(r["item"], r["skill"], r["domain"]) for r in rows} == {("q/1", "math_reasoning", "5 Science"),
+                                                                    ("q/2", value, value)}
+    assert report["labels"]["skill"][value] == 1
+
+
+def test_without_labels_a_padded_label_is_never_read(cv):
+    matrix_rows, questions = small()
+    plain, _ = cv.convert(matrix_rows, questions, POOL, 0.5, 1, "all")
+    questions[1] = {**questions[1], "intended_skill": " coding"}
+    assert cv.convert(matrix_rows, questions, POOL, 0.5, 1, "all")[0] == plain
+
+
+# --- shadow_pairs and pairs ----------------------------------------------------------------------------------------
+
+def rec(call_id, pair_id, shadow, model=CHEAP, slice=None, **extra):
+    return {"call_id": call_id, "task": "judge", "model": model, "attempt": 0, "final": True,
+            "outcome": "ok", "cost_usd": 0.001, "slice": slice, "pair_id": pair_id, "shadow": shadow, **extra}
+
+
+def log(value, first="hard"):
+    return [rec("p0", "p0", False, slice=first), rec("s0", "p0", True, model=MID),
+            rec("p1", "p1", False, slice=value), rec("s1", "p1", True, model=MID)]
+
+
+@pytest.mark.parametrize("value", BAD, ids=BAD_IDS)
+def test_shadow_pairs_refuses_the_slice_naming_the_pair(value):
+    with pytest.raises(ValueError) as exc:
+        shadow_pairs(log(value))
+    assert str(exc.value) == "pair_id 'p1': " + ROUTED + shown(value)
+
+
+def test_shadow_pairs_names_the_first_bad_pair_in_shadow_record_order():
+    records = log(" hard", first="hard ")
+    with pytest.raises(ValueError) as exc:
+        shadow_pairs(records)
+    assert str(exc.value) == "pair_id 'p0': " + ROUTED + "'hard '"
+    with pytest.raises(ValueError) as exc:
+        shadow_pairs([records[2], records[3], records[0], records[1]])
+    assert str(exc.value) == "pair_id 'p1': " + ROUTED + "' hard'"
+
+
+def test_shadow_pairs_checks_the_v1_618_rules_first():
+    records = log("hard", first=" hard")
+    records[2] = rec("p1", "p1", False, slice="hard", checked="yes")
+    with pytest.raises(ValueError) as exc:
+        shadow_pairs(records)
+    assert str(exc.value) == "pair_id 'p1': its routed record's checked must be true or false, got 'yes'"
+
+
+def test_shadow_pairs_reads_no_slice_of_a_shadow_record():
+    records = [rec("p0", "p0", False), rec("s0", "p0", True, model=MID, slice=" hard")]
+    assert [p["slice"] for p in shadow_pairs(records)] == [None]
+
+
+@pytest.mark.parametrize("value", GOOD + [None])
+def test_shadow_pairs_copies_a_slice_the_rule_allows(value):
+    assert [p["slice"] for p in shadow_pairs(log(value))] == ["hard", value]
+
+
+def test_a_routed_record_without_a_slice_key_pairs_as_none():
+    records = log("hard")
+    del records[2]["slice"]
+    assert [p["slice"] for p in shadow_pairs(records)] == ["hard", None]
+
+
+def _audits(path):
+    rows = [{"call_id": c, "correct": c.startswith("p")} for c in ("p0", "s0", "p1", "s1")]
+    return write_jsonl(path, rows)
+
+
+@pytest.mark.parametrize("value", JSON_BAD, ids=JSON_BAD_IDS)
+def test_pairs_refuses_the_log_and_writes_no_pair_file(tmp_path, value):
+    path = write_jsonl(tmp_path / "log.jsonl", log(value))
+    out = tmp_path / "pairs.jsonl"
+    words = "error: pair_id 'p1': " + ROUTED + shown(value) + "\n"
+    assert run(["pairs", "--log", path, "--out", str(out)]) == (2, "", words)
+    assert not out.exists()
+    results = tmp_path / "results.jsonl"
+    assert run(["pairs", "--log", path, "--out", str(out), "--audits", _audits(tmp_path / "audits.jsonl"),
+                "--results", str(results)]) == (2, "", words)
+    assert not out.exists() and not results.exists()
+
+
+def test_pairs_leaves_a_file_already_there_as_it_was(tmp_path):
+    path = write_jsonl(tmp_path / "log.jsonl", log("hard "))
+    out = tmp_path / "pairs.jsonl"
+    out.write_text("old\n", encoding="utf-8")
+    code, stdout, _ = run(["pairs", "--log", path, "--out", str(out)])
+    assert (code, stdout) == (2, "") and out.read_text(encoding="utf-8") == "old\n"
+
+
+def test_pairs_writes_a_slice_the_rule_allows(tmp_path):
+    path = write_jsonl(tmp_path / "log.jsonl", log("very hard"))
+    out, results = tmp_path / "pairs.jsonl", tmp_path / "results.jsonl"
+    code, stdout, err = run(["pairs", "--log", path, "--out", str(out), "--audits",
+                             _audits(tmp_path / "audits.jsonl"), "--results", str(results)])
+    assert (code, err) == (0, "")
+    assert [json.loads(x)["slice"] for x in out.read_text(encoding="utf-8").splitlines()] == ["hard", "very hard"]
+    assert {json.loads(x)["slice"] for x in results.read_text(encoding="utf-8").splitlines()} == {"hard", "very hard"}
+
+
+# --- code and package -----------------------------------------------------------------------------------------------
+
+def test_the_readers_test_the_form():
+    import model_routing.evaluate as evaluate_module
+    import model_routing.monitor as monitor_module
+    check = evaluate_module._check_outcome_slice
+    assert "is_slice_name(" in inspect.getsource(check) and "4.2 v1.1118" in check.__doc__
+    assert "_check_outcome_slice(" in inspect.getsource(evaluate_module.evaluate)
+    assert "is_slice_name(" in inspect.getsource(monitor_module.shadow_pairs)
+    assert "4.2 v1.1118" in monitor_module.shadow_pairs.__doc__
+
+
+def test_the_converter_names_the_rule(cv):
+    assert "4.2 v1.1118" in cv._labels.__doc__ and ".strip()" in inspect.getsource(cv._labels)
+
+
+def test_the_package_keeps_its_names():
+    assert len(model_routing.__all__) == 93
+
+
+# --- the spec -------------------------------------------------------------------------------------------------------
+
+def _lines():
+    return DESIGN.read_text(encoding="utf-8").split("\n")
+
+
+def _block():
+    lines = _lines()
+    [at] = [k for k, x in enumerate(lines) if x.startswith("- v1.1118 the last slice readers in a slice name's form ")]
+    return lines, at
+
+
+def test_the_block_ends_4_2_after_v1_1117s_tests_item():
+    lines, at = _block()
+    assert lines[at - 1].startswith("  - Tests (tests/test_slice_records_v1_1117.py): ")
+    subs = []
+    k = at + 1
+    while lines[k].startswith("  - "):
+        subs.append(lines[k][4:].split(":", 1)[0])
+        k += 1
+    assert subs == ["Rule", "Messages", "Commands", "Not in this version", "No major version", "Unchanged",
+                    "Restated in place", "Code", "Tests (tests/test_slice_readers_v1_1118.py)"]
+    assert lines[k] == "" and lines[k + 1] == "### 4.3 Quality statistics (`stats.py`)"
+    for x in lines[at:k]:
+        assert _no_dash(x) and len(x.encode("utf-8")) <= 6000 and "``" not in x
+
+
+def test_the_block_states_the_words_the_code_gives():
+    lines, at = _block()
+    text = "\n".join(lines[at:at + 10])
+    for words in ("outcome for task <task>, item <item>, model <model>: " + NONE + "<value>",
+                  "question <prompt_id>: <column> <value>" + LABEL,
+                  "pair_id <pair_id>: " + ROUTED + "<value>",
+                  "ValueError: outcome for task 'judge', item 'i0', model 'x/cheap': " + NONE + "' hard'",
+                  'Outcome("judge", "i0", "x/cheap", True, 0.001, " hard")'):
+        assert "`" + words + "`" in text, words
+    assert "12.3 being 82 bytes under its 16,000-byte cap (row DOC95)" in text and "93 names" in text
+
+
+R18 = "4.2 v1.1118; restated at v1.1118, row SLICE4"
+
+
+@pytest.mark.parametrize("prefix,words", [
+    ("  - Not in this version: `evaluate` on a hand-built `Outcome` whose `slice` is padded still ends in ",
+     "row SLICE4 (review iter-1102 nits 1 and 2) (from v1.1118 each of the three takes 4.2 v1.1115's form and refuses "
+     "such a slice in its own words, " + R18 + ")."),
+    ("  - labels (v1.518, row STRAT3a): with `labels` True each row also has `difficulty`, `skill` and `domain`, ",
+     "holds `@` (12.1's slice name rule; from v1.1118 or that is not in 4.2 v1.1115's form, " + R18 + ");"),
+    ("  - Checks, each a `ValueError` before any pair is returned: `checked` not a real `bool`; ",
+     "the message naming it; from v1.1118, after v1.618's checks, a pair whose routed final record's `slice` is neither "
+     "None nor in 4.2 v1.1115's form, the message naming the pair (" + R18 + ")."),
+], ids=["v1.1117-not-in", "12.9-labels", "8.3-v1.610"])
+def test_the_sentences_are_restated_in_place(prefix, words):
+    [line] = [x for x in _lines() if x.startswith(prefix)]
+    assert line.count(words) == 1
+
+
+LINE = ("- v1.1118 (2026-12-25): spec, code and tests (4.2, row SLICE4). `evaluate` refuses a hand-built `Outcome` whose "
+        "`slice` is padded or no plain `str` before any work, naming the outcome; the AutoBench converter refuses a padded "
+        "`intended_skill` or `ddc_domain` label; and `shadow_pairs` refuses a pair whose routed record's slice is padded, "
+        "naming the pair, so `pairs` no longer writes a pair file that `pair_results` refuses. No results file changes.")
+CLAUSE = ("v1.1118, spec, code and tests: `evaluate` on a hand-built `Outcome`, the AutoBench converter's labels and "
+          "`shadow_pairs` refuse a padded slice in their own words, so `pairs` no longer writes a pair file holding one "
+          "that `pair_results` refuses (row SLICE4)")
+
+
+def test_the_changelog_ends_with_v1_1118_and_the_status_line_leads_with_it():
+    line = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")
+    assert line[-1] == LINE
+    assert line[-2].startswith("- v1.1117 (2026-12-25): ")
+    assert sum(x.startswith("- v1.1118 ") for x in line) == 1
+    assert _no_dash(LINE) and len(LINE.encode("utf-8")) <= 600 and " bytes" not in LINE
+    status = _lines()[2]
+    assert status.startswith("Status: v1.1118, 2026-12-25 (" + CLAUSE + "; v1.1117, spec, code and tests: ")
+    assert status.endswith("(row SLICE1)" + END) and "(row HEALTH3f)" not in status and "; v1.1113, " not in status
+    assert status.count("; v1.") == 4 and _no_dash(status) and len(status.encode("utf-8")) <= 6000
