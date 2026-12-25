@@ -80,7 +80,8 @@ def _check_families(task_name: str, value) -> Tuple[str, ...]:
 
 
 def is_slice_name(value) -> bool:
-    """A slice name (DESIGN 4.2 v1.511): a non-empty str that holds no '@'."""
+    """A slice name (DESIGN 4.2 v1.511): a non-empty str that holds no '@'. A task's own ``slices`` keys take
+    the stricter form ``_check_slice_name`` checks (DESIGN 4.2 v1.1114)."""
     return isinstance(value, str) and value != "" and "@" not in value
 
 

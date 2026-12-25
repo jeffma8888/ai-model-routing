@@ -118,6 +118,9 @@ def test_a_value_whose_repr_raises_is_named_by_its_type():
     with pytest.raises(ValueError) as raised:
         Task(name="judge", bar=0.7, slices={LoudName("hard"): {}})
     assert str(raised.value) == WORDS + "a value of type LoudName whose repr raised"
+    with pytest.raises(ValueError) as raised:  # review iter-1101 nit 1: a key that is no str
+        Task(name="judge", bar=0.7, slices={Loud(): {}})
+    assert str(raised.value) == WORDS + "a value of type Loud whose repr raised"
 
 
 def test_the_first_bad_name_is_named_and_a_good_one_before_it_is_no_shield():
@@ -278,6 +281,13 @@ def test_the_block_ends_4_2_after_v1_1106s_tests_item():
     assert lines[k] == "" and lines[k + 1] == "### 4.3 Quality statistics (`stats.py`)"
     for x in lines[at:k]:
         assert _no_dash(x) and len(x.encode("utf-8")) <= 6000 and "``" not in x
+
+
+def test_the_no_major_version_item_names_the_subclass():
+    lines, at = _block()
+    [item] = [x for x in lines[at:at + 10] if x.startswith("  - No major version: ")]
+    assert item.count("a `str` subclass as a key, which those words took and which routed at v1.1113 when it "
+                      "overrides nothing, is refused for the reason the Rule item gives") == 1
 
 
 def test_the_block_states_the_words_the_code_gives():
