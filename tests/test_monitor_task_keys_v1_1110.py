@@ -1,0 +1,283 @@
+"""DESIGN 8.2 v1.1110 (row TASKN2, review iter-1092 should-fix 1; 8.2 v1.692, 5.2 v1.1082, 4.2 v1.1106):
+`Monitor(..., tasks=...)` refuses an entry whose key is not its task's `name`, in 5.2 v1.1082's words, when it is
+built, so a padded key no longer floors nothing and a key that names another task no longer applies the mapped
+task's cache-hit floor to that task's records; the mapping's `items()` is read once and `.tasks` holds those pairs.
+Committed ahead of the code (v1.1110 red commit).
+"""
+
+import inspect
+import re
+from collections.abc import Mapping
+from pathlib import Path
+from types import MappingProxyType
+
+import pytest
+
+import model_routing
+from model_routing import Completion, Executor, FakeProvider, Monitor, Task
+from model_routing import monitor as monitor_module
+from test_record_keys import router
+
+ROOT = Path(__file__).resolve().parents[1]
+DESIGN = ROOT / "DESIGN.md"
+CHANGELOG = ROOT / "CHANGELOG.md"
+END = "; earlier versions are in CHANGELOG.md)"
+NO_DASH = ("\u2013", "\u2014")
+MARK = "(restated at v1.1110, row TASKN2)"
+CLAUSE = "v1.1110, spec, code and tests: `Monitor(..., tasks=...)` refuses an entry whose key is not its task's `name`, as a `Router` does from v1.1082, so a padded key no longer floors nothing and a key that names another task no longer applies that task's cache-hit floor to the other's records (row TASKN2)"
+LINE = "- v1.1110 (2026-12-25): spec, code and tests (8.2, row TASKN2, review iter-1092 should-fix 1). `Monitor(..., tasks=...)` refuses an entry whose key is not its task's `name`, in 5.2 v1.1082's words, when it is built, so a padded key no longer floors nothing and a key that names another task no longer applies the mapped task's floor to that task's records; the mapping's `items()` is read once and `.tasks` holds those pairs."
+
+JUDGE = Task("judge", bar=0.7, min_cache_hit_rate=0.8, cache_miss_calls=1)  # the probe's task
+OTHER = Task("other", bar=0.7, min_cache_hit_rate=0.8, cache_miss_calls=1)
+REC = {"call_id": "c1", "task": "judge", "model": "fiction/cheap", "input_tokens": 10, "cached_input_tokens": 0}
+
+
+class Name(str):
+    pass
+
+
+def _no_dash(text):
+    return text.isascii() and not any(d in text for d in NO_DASH)
+
+
+def _words(key, name):
+    return f"tasks key {key!r} is not its task's name {name!r}"
+
+
+def _refused(tasks, **kwargs):
+    with pytest.raises(ValueError) as raised:
+        Monitor(tasks=tasks, **kwargs)
+    assert type(raised.value) is ValueError
+    return str(raised.value)
+
+
+def _flags(monitor, task):
+    monitor.record(dict(REC, task=task))
+    return [r.get("anomaly") for r in monitor.records[-2:]] == [None, "cache_miss"]
+
+
+# --- the probe's two monitors -----------------------------------------------------------------------------------
+
+def test_a_key_that_names_another_task_is_refused_and_no_file_is_written(tmp_path):
+    path = tmp_path / "calls.jsonl"
+    with pytest.raises(ValueError) as raised:
+        Monitor(path, tasks={"other": JUDGE})
+    assert str(raised.value) == "tasks key 'other' is not its task's name 'judge'"
+    assert not path.exists()
+
+
+@pytest.mark.parametrize("key", [" judge ", "judge ", " judge", "\tjudge", "judge\n", "", " ", "Judge", "judge task",
+                                 "other"])
+def test_a_key_that_is_not_its_tasks_name_is_refused_in_the_routers_words(key):
+    assert _refused({key: JUDGE}) == _words(key, "judge")
+
+
+def test_the_padded_key_of_the_probe_is_refused_by_its_words():
+    assert _refused({" judge ": Task("judge", 0.7)}) == "tasks key ' judge ' is not its task's name 'judge'"
+
+
+def test_two_tasks_under_each_others_names_are_refused_naming_the_first():
+    assert _refused({"judge": OTHER, "other": JUDGE}) == _words("judge", "other")
+    assert _refused({"judge": JUDGE, "x": OTHER, "y": Task("z", 0.5)}) == _words("x", "other")
+
+
+class Plain(Mapping):
+    """A mapping that is no dict."""
+
+    def __init__(self, pairs):
+        self._pairs = dict(pairs)
+
+    def __getitem__(self, key):
+        return self._pairs[key]
+
+    def __iter__(self):
+        return iter(self._pairs)
+
+    def __len__(self):
+        return len(self._pairs)
+
+
+@pytest.mark.parametrize("make", [MappingProxyType, Plain], ids=["proxy", "plain"])
+def test_a_mapping_that_is_no_dict_is_checked_too(make):
+    assert _refused(make({"other": JUDGE})) == _words("other", "judge")
+    assert Monitor(tasks=make({"judge": JUDGE})).tasks == {"judge": JUDGE}
+
+
+# --- the order of the checks --------------------------------------------------------------------------------------
+
+def test_v1_692s_type_check_comes_first():
+    words = "tasks must be None or a mapping of str to Task, got dict"
+    assert _refused({"other": JUDGE, "x": 5}) == words
+    assert _refused({"other": JUDGE, 5: OTHER}) == words
+
+
+def test_the_key_check_comes_before_the_on_anomaly_and_raise_write_errors_checks():
+    assert _refused({"other": JUDGE}, on_anomaly=5) == _words("other", "judge")
+    assert _refused({"other": JUDGE}, raise_write_errors="yes") == _words("other", "judge")
+
+
+def test_keep_records_is_still_checked_before_tasks():
+    assert _refused({"other": JUDGE}, keep_records="no") == "keep_records must be a bool, got 'no'"
+
+
+# --- what is taken --------------------------------------------------------------------------------------------------
+
+def test_a_key_that_is_its_tasks_name_is_taken_and_flags_that_tasks_records():
+    monitor = Monitor(tasks={"judge": JUDGE, "other": OTHER})
+    assert monitor.tasks == {"judge": JUDGE, "other": OTHER}
+    assert _flags(monitor, "judge") and _flags(monitor, "other")
+    assert monitor.records[1]["task"] == "judge" and monitor.records[3]["task"] == "other"
+
+
+def test_a_key_no_router_holds_is_taken_and_floors_nothing_else():
+    monitor = Monitor(tasks={"nobody": Task("nobody", 0.5, min_cache_hit_rate=0.5, cache_miss_calls=1)})
+    monitor.record(dict(REC))
+    assert [r.get("anomaly") for r in monitor.records] == [None]
+
+
+def test_a_str_subclass_key_equal_to_its_tasks_name_is_taken_as_a_router_takes_one():
+    monitor = Monitor(tasks={Name("judge"): JUDGE})
+    assert _flags(monitor, "judge")
+
+
+def test_an_empty_mapping_and_none_are_taken():
+    assert Monitor(tasks={}).tasks == {}
+    assert Monitor().tasks is None
+
+
+# --- read once ------------------------------------------------------------------------------------------------------
+
+class TwoFaced(Plain):
+    """Its ``items()`` lists one pair and its ``[]`` answers another task; ``items()`` calls are counted."""
+
+    def __init__(self, listed, answered):
+        super().__init__(listed)
+        self.answered = answered
+        self.calls = 0
+
+    def __getitem__(self, key):
+        return self.answered
+
+    def items(self):
+        self.calls += 1
+        return iter(list(self._pairs.items()))  # a one-shot iterator: a second read would find it spent
+
+
+def test_the_pairs_are_read_once_and_held_as_checked():
+    tasks = TwoFaced({"judge": JUDGE}, OTHER)
+    monitor = Monitor(tasks=tasks)
+    assert tasks.calls == 1
+    assert monitor.tasks == {"judge": JUDGE}
+    assert _flags(monitor, "judge")
+    assert not _flags(monitor, "other")
+
+
+def test_a_listed_pair_that_is_refused_is_refused_whatever_its_brackets_answer():
+    tasks = TwoFaced({"other": JUDGE}, OTHER)
+    assert _refused(tasks) == _words("other", "judge")
+    assert tasks.calls == 1
+
+
+def test_the_callers_later_change_is_not_read_and_a_later_entry_in_dot_tasks_is_read_unchecked():
+    tasks = {"judge": JUDGE}
+    monitor = Monitor(tasks=tasks)
+    tasks["x"] = OTHER
+    assert monitor.tasks == {"judge": JUDGE}
+    monitor.tasks["x"] = OTHER  # put into .tasks after the build: read and not checked (5.2 v1.1083 for a router)
+    assert _flags(monitor, "x")
+    assert monitor.records[-1]["task"] == "x"
+
+
+# --- end to end -----------------------------------------------------------------------------------------------------
+
+def test_a_monitor_on_a_routers_tasks_is_taken_and_watches_its_calls():
+    route = router(min_cache_hit_rate=0.5, cache_miss_calls=1)
+    monitor = Monitor(tasks=route.tasks)
+    provider = FakeProvider({"x/small": lambda messages: Completion("ok", 1000, 200, cached_input_tokens=0)})
+    executor = Executor(route, provider, monitor=monitor, now=lambda: "2026-12-25T00:00:00Z", id_factory=lambda: "c")
+    executor.call("t", [{"role": "user", "content": "hi"}])
+    assert [r.get("anomaly") for r in monitor.records] == [None, "cache_miss"]
+    route.tasks["u"] = route.tasks["t"]  # an entry a router reads unchecked after its build (5.2 v1.1083)
+    assert _refused(route.tasks) == _words("u", "t")
+
+
+# --- code and docs --------------------------------------------------------------------------------------------------
+
+def test_the_code_reads_the_items_once_and_says_so():
+    source = inspect.getsource(Monitor.__init__)
+    assert source.count("tasks.items()") == 1 and "dict(tasks)" not in source and "dict(pairs)" in source
+    doc = " ".join(Monitor.__doc__.split())
+    assert ("From v1.1110 (DESIGN 8.2) each key of ``tasks`` is its task's ``name``, as a ``Router`` asks (5.2 "
+            "v1.1082), else a ``ValueError`` when the monitor is built, and the mapping's ``items()`` is read once, so "
+            "``.tasks`` holds the pairs checked.") in doc
+    assert monitor_module.Monitor is Monitor
+
+
+def test_the_package_keeps_its_names():
+    assert len(model_routing.__all__) == 93
+
+
+def _lines():
+    return DESIGN.read_text(encoding="utf-8").split("\n")
+
+
+def _block():
+    lines = _lines()
+    [at] = [i for i, x in enumerate(lines) if x.startswith("- v1.1110 a monitor's tasks keyed by their names ")]
+    end = at + 1
+    while lines[end].startswith("  - "):
+        end += 1
+    return lines, at, end
+
+
+def test_the_block_follows_v1_692s_and_precedes_v1_951():
+    lines, at, end = _block()
+    assert lines[at - 1].startswith("  - Not in this version: the anomaly count in `report` and the CLI (row CACHE2b, ")
+    assert lines[end].startswith("- v1.951 a log write that fails (row LOG3; ")
+    text = "\n".join(lines)
+    assert text.index("\n### 8.2 ") < text.index("\n" + lines[at] + "\n") < text.index("\n### 8.3 ")
+    heads = [x.split(":", 1)[0] for x in lines[at + 1:end]]
+    assert heads == ["  - Rule", "  - Read once", "  - Order", "  - Message", "  - Changed", "  - Unchanged",
+                     "  - Not in this version", "  - Restated in place", "  - Code", "  - Tests"]
+    assert all(_no_dash(x) and len(x.encode("utf-8")) <= 6000 for x in lines[at:end])
+    assert sum(x.startswith("- v1.1110 ") for x in lines) == 1
+
+
+def test_the_block_states_the_words_the_code_gives():
+    lines, at, end = _block()
+    block = "\n".join(lines[at:end])
+    assert "`tasks key <key repr> is not its task's name <name repr>`" in block
+    assert "is refused as `" + _refused({"other": Task("judge", 0.7)}) + "` and writes no file" in block
+    assert "as `" + _refused({" judge ": Task("judge", 0.7)}) + "`." in block
+    assert "at 785c4f43 `Monitor(tasks={\"other\": Task(\"judge\", bar=0.7, min_cache_hit_rate=0.8, " \
+           "cache_miss_calls=1)})`" in lines[at]
+    assert "(row TASKN3)" in block and "tests/test_monitor_task_keys_v1_1110.py" in block
+
+
+def test_the_restated_sentences():
+    lines = _lines()
+    [checks] = [x for x in lines if x.startswith("  - Checks, each a `ValueError`: at construction, before any file "
+                                                 "is opened, `tasks` not None and not a mapping of `str` keys")]
+    assert checks.endswith(" as `report --cache` refuses it (8.3 v1.590). From v1.1110 also, at construction, a "
+                           "`tasks` key that is not its task's `name`, in 5.2 v1.1082's words (8.2 v1.1110) " + MARK + ".")
+    [other] = [x for x in lines if x.startswith("  - The other entry points that take a `tasks` mapping: ")]
+    assert other.endswith(" Not in this version: those three keep their checks as at v1.1081. From v1.1110 a `Monitor` "
+                          "refuses such a key when it is built (8.2 v1.1110), and `delegation_follow` still takes one "
+                          "(row TASKN3) " + MARK + ".")
+    [item] = [x for x in lines if x.startswith("  - Router, workflows and monitors: ")]
+    assert item.endswith(" A `Budget`'s `task` is row BUD1. Taken at v1.1110: a `Monitor` refuses, when it is built, a "
+                         "`tasks` key that is not its task's `name`, so a padded key or one that names another task is "
+                         "refused there (8.2 v1.1110) " + MARK + ".")
+    assert "\n".join(lines).count(MARK) == 3
+
+
+def test_the_changelog_ends_with_v1_1110_and_the_status_line_leads_with_it():
+    line = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")
+    assert line[-1] == LINE
+    assert line[-2].startswith("- v1.1109 (2026-12-25): ")
+    assert sum(x.startswith("- v1.1110 ") for x in line) == 1
+    assert _no_dash(LINE) and len(LINE.encode("utf-8")) <= 600 and " bytes" not in LINE
+    status = _lines()[2]
+    assert status.startswith("Status: v1.1110, 2026-12-25 (" + CLAUSE + "; v1.1109, spec, code and tests: ")
+    assert status.endswith("(row TASKN1)" + END) and "(row HEALTH3d)" not in status and "; v1.1105, " not in status
+    assert status.count("; v1.") == 4 and _no_dash(status) and len(status.encode("utf-8")) <= 6000
