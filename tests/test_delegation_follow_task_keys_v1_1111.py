@@ -14,7 +14,7 @@ from types import MappingProxyType
 import pytest
 
 import model_routing
-from model_routing import Task, delegation_follow
+from model_routing import Task, delegation_follow, load_tasks
 from model_routing import monitor as monitor_module
 from test_opportunities import run, write_log
 from test_record_keys import router
@@ -121,6 +121,12 @@ def test_v1_688s_type_check_comes_first_in_its_words():
         assert _refused(tasks) == f"tasks must be None or a mapping of str to Task, got {tasks!r}"
 
 
+@pytest.mark.parametrize("tasks", [["judge"], "judge", 5, (("judge", JUDGE),)], ids=["list", "str", "int", "pairs"])
+def test_a_tasks_that_is_no_mapping_is_refused_in_v1_688s_whole_words(tasks):
+    # review iter-1097 nit 3: the non-mapping branch, pinned whole
+    assert _refused(tasks, [rec()]) == f"tasks must be None or a mapping of str to Task, got {tasks!r}"
+
+
 def test_the_key_check_comes_before_any_record_is_read():
     read = []
 
@@ -180,7 +186,8 @@ class TwoFaced(Plain):
 
     def items(self):
         self.calls += 1
-        return iter(list(self._pairs.items()))  # a one-shot iterator: a second read would find it spent
+        return iter(list(self._pairs.items()))  # one-shot: iterating the returned object twice finds it spent; a
+        # second call is counted
 
 
 def test_the_pairs_are_read_once_and_each_rows_minimum_comes_from_them():
@@ -223,6 +230,7 @@ def test_report_delegation_builds_its_tasks_by_load_tasks_and_cannot_reach_the_r
     path = tmp_path / "tasks.json"
     path.write_text(json.dumps({"tasks": [{"name": "judge", "bar": 0.7, "min_delegation_follow": 0.5},
                                           {"name": "other", "bar": 0.7}]}), encoding="utf-8")
+    assert all(key == task.name for key, task in load_tasks(path).items())  # review iter-1097 nit 2: why it cannot
     code, out, err = run(["report", "--log", log, "--delegation", "--tasks", str(path), "--json"])
     assert (code, err) == (0, "")
     assert _floor(json.loads(out)) == [("judge", 0.5, True, True), ("other", None, None, False)]
