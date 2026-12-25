@@ -35,6 +35,29 @@ def _is_count(value, least: int) -> bool:
     return not isinstance(value, bool) and isinstance(value, int) and value >= least
 
 
+def _shown(value: object) -> str:
+    """``value``'s ``repr``, or ``a value of type <type> whose repr raised`` when that raises, a copy of
+    model_routing/stats.py's ``_shown`` (DESIGN 4.3 v1.1095), which this module cannot import, since stats.py
+    imports it."""
+    try:
+        return repr(value)
+    except Exception:
+        return f"a value of type {type(value).__name__} whose repr raised"
+
+
+def _check_task_name(value: object) -> None:
+    """A task's ``name`` (DESIGN 4.2 v1.1106): a non-empty ``str`` whose type is ``str`` itself, with no white space at
+    either end, the form 4.1 v1.1100 states for a family, a ``str`` subclass refused as 4.3 v1.1095 refuses one as a
+    stats key; anything else a ``ValueError`` naming the value, a subclass by its type too."""
+    if type(value) is str and value and value == value.strip():
+        return
+    shown = _shown(value)
+    raised = f"a value of type {type(value).__name__} whose repr raised"
+    if isinstance(value, str) and type(value) is not str and shown != raised:  # a subclass, named by its type too
+        shown += f" of type {type(value).__name__}"
+    raise ValueError(f"task name must be a non-empty string with no white space at either end, got {shown}")
+
+
 def _check_families(task_name: str, value) -> Tuple[str, ...]:
     """``exclude_families`` (DESIGN 4.2 v1.1099): the rule ``_exclusions`` in router.py keeps for ``exclude_models``
     (5.2 v1.1091), an iterable of non-empty strings that is not a ``str`` or ``bytes``, read once, as a tuple; anything
@@ -162,6 +185,8 @@ class Task:
     number above 0 that is not a bool (DESIGN 4.2 v1.986). ``exclude_families`` is the families rule 2 of 5.2 rules
     out, an iterable of non-empty strings that is not a str or bytes, stored as a tuple (DESIGN 4.2 v1.1099).
     An item with white space at either end is refused, as a model's family is (DESIGN 4.1 v1.1100).
+    From v1.1106 ``name`` is a non-empty ``str`` whose type is ``str`` itself, with no white space at either end,
+    checked first (DESIGN 4.2 v1.1106).
     Invalid values raise ``ValueError`` at construction.
     """
 
@@ -193,6 +218,7 @@ class Task:
     batchable: bool = False
 
     def __post_init__(self) -> None:
+        _check_task_name(self.name)  # DESIGN 4.2 v1.1106: first, since every other refusal names the task by it
         bar = self.bar  # DESIGN 4.2 v1.984: each number of its kind, as a slice's values are (v1.511)
         if isinstance(bar, bool) or not isinstance(bar, (int, float)) \
                 or not 0.0 <= bar <= 1.0:  # NaN and the infinities fail the range
