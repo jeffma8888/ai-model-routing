@@ -120,6 +120,10 @@ class Monitor:
     ``record`` writes one anomaly record right after the attempt record, once per run of misses, and then,
     with its lock released, calls ``on_anomaly`` with a copy. An exception from it propagates.
 
+    From v1.1110 (DESIGN 8.2) each key of ``tasks`` is its task's ``name``, as a ``Router`` asks (5.2 v1.1082), else a
+    ``ValueError`` when the monitor is built, and the mapping's ``items()`` is read once, so ``.tasks`` holds the
+    pairs checked.
+
     An ``OSError`` from opening, writing or closing the file for one record (DESIGN 8.2 v1.951) is caught under the
     lock: ``.write_errors`` gains 1 and ``.last_write_error`` holds it, and ``record`` goes on as if the line were
     written, so a log that cannot be written never makes an executor call lose the answer its provider gave.
@@ -144,9 +148,13 @@ class Monitor:
         if not keep_records and path is None:
             raise ValueError("keep_records=False needs a path: a monitor with neither would keep no "
                              "record anywhere")
-        if tasks is not None and (not isinstance(tasks, Mapping) or not all(
-                isinstance(name, str) and isinstance(task, Task) for name, task in tasks.items())):
+        pairs = tuple(tasks.items()) if isinstance(tasks, Mapping) else None  # DESIGN 8.2 v1.1110: read once
+        if tasks is not None and (pairs is None or not all(
+                isinstance(name, str) and isinstance(task, Task) for name, task in pairs)):
             raise ValueError(f"tasks must be None or a mapping of str to Task, got {type(tasks).__name__}")
+        for key, task in pairs or ():  # DESIGN 8.2 v1.1110: each keyed by its task's name, as 5.2 v1.1082 asks
+            if key != task.name:
+                raise ValueError(f"tasks key {key!r} is not its task's name {task.name!r}")
         if on_anomaly is not None and not callable(on_anomaly):
             raise ValueError(f"on_anomaly must be None or a callable, got {type(on_anomaly).__name__}")
         if on_anomaly is not None and tasks is None:
@@ -157,7 +165,7 @@ class Monitor:
         self.keep_records = keep_records
         self.records: List[dict] = []
         self._lock = threading.Lock()
-        self.tasks = None if tasks is None else dict(tasks)  # DESIGN 8.2 v1.692
+        self.tasks = None if tasks is None else dict(pairs)  # DESIGN 8.2 v1.692; the checked pairs from v1.1110
         self.on_anomaly = on_anomaly
         self.raise_write_errors = raise_write_errors  # DESIGN 8.2 v1.951
         self.write_errors = 0
