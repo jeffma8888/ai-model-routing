@@ -214,7 +214,9 @@ def test_a_task_the_rule_allows_routes_on_its_counts(name):
 
 @pytest.mark.parametrize("row", [{"task": "judge @hard", "model": "m/x", "correct": True},
                                  {"task": "a@ b", "model": "m/x", "prediction": "a", "gold": "a", "item": "i"},
-                                 {"task": "a @b", "model": "m/x", "correct": True, "item": "i", "rerun": 1}])
+                                 {"task": "a @b", "model": "m/x", "correct": True, "item": "i", "rerun": 0},
+                                 {"task": "a @b", "model": "m/x", "correct": True, "item": "i", "rerun": 1}])  # both
+# rerun paths, the Stats and a scratch one (review iter-1122 nit 2)
 def test_calibrate_from_results_refuses_the_key_in_adds_words(row):
     with pytest.raises(ValueError) as info:
         calibrate_from_results([{"task": "t", "model": "m/x", "correct": True}, row])
@@ -322,7 +324,7 @@ def test_the_block_states_the_words_the_code_gives():
     assert "`_spaced_at(value)`" in text and "tests/test_task_name_at_v1_1133.py" in text
 
 
-def test_three_items_gain_their_restated_parentheses():
+def test_four_items_gain_their_restated_parentheses():
     lines = _lines()
     rule = next(x for x in lines if x.startswith("  - Rule: from v1.1106 a task's `name` is a `str` "))
     assert ("A name that holds `@` is taken, as at v1.1105 (a task so named has no slices, v1.511) (from v1.1133 not "
@@ -333,7 +335,10 @@ def test_three_items_gain_their_restated_parentheses():
     later = next(x for x in lines if x.startswith("  - v1.1132 not in this version: "))
     assert ("is row STKEY3 (taken at v1.1133: such a name and its key are refused, while a name may still hold `@`, "
             "4.3 v1.1133; " + MARK + "). A padded model key is still taken, row REG2.") in later
-    assert sum(MARK in x for x in lines) == 4  # three restated items and v1.1133's own restated item
+    tests = next(x for x in lines if x.startswith("  - v1.1132 code and tests: "))  # review iter-1122 should-fix 1
+    assert ("a `Task` named `judge @hard` routing on its counts (from v1.1133 one named `judge task@hard`, since 4.3 "
+            "v1.1133 refuses `judge @hard`; " + MARK + ");") in tests
+    assert sum(MARK in x for x in lines) == 5  # four restated items and v1.1133's own restated item
 
 
 def test_the_changelog_ends_with_v1_1133_and_the_status_line_leads_with_it():

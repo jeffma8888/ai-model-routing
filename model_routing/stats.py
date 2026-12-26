@@ -65,7 +65,8 @@ def _check_key(name: str, value: object) -> None:
 
 def _check_task_key(value: object) -> None:
     """A stats key's task part: v1.1095's form, and then no white space at either end (DESIGN 4.3 v1.1132), the
-    form of every key a ``Task`` reads, its name or ``<name>@<slice>`` (4.2 v1.1106 and v1.1114)."""
+    form of every key a ``Task`` reads, its name or ``<name>@<slice>`` (4.2 v1.1106 and v1.1114); from v1.1133 also no
+    white space right before or after an ``@`` (DESIGN 4.3 v1.1133), the form no slice makes."""
     _check_key("task", value)
     if value != value.strip():  # DESIGN 4.3 v1.1132: a plain str here, so its repr cannot raise
         raise ValueError(f"task must have no white space at either end, got {value!r}")
