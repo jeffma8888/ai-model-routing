@@ -224,23 +224,23 @@ def test_design_6_states_v1_880_before_v1_881():
 def test_the_changelog_holds_v1_880_before_v1_881_and_its_clause_left_the_status_line():
     # named ..._and_the_status_line_names_it until v1.885 (row DOC77), whose clause pushed this one off
     changelog = (ROOT / "CHANGELOG.md").read_text(encoding="utf-8").rstrip("\n").split("\n")
-    assert changelog[-240].startswith("- v1.880 (2026-12-09): spec, code and tests (6, row REDACT1, review iter-793 "
+    assert changelog[-241].startswith("- v1.880 (2026-12-09): spec, code and tests (6, row REDACT1, review iter-793 "
                                     "should-fix 3). `OpenAICompatibleProvider.complete` redacts its `unexpected "
                                     "response shape from <url>` message by v1.1's rules")
-    assert "a fix of v1.1's contract" in changelog[-240]
-    assert changelog[-240].count("unless the base URL's path holds a second URL after a space, quote, angle "
+    assert "a fix of v1.1's contract" in changelog[-241]
+    assert changelog[-241].count("unless the base URL's path holds a second URL after a space, quote, angle "
                                "bracket or backtick") == 1
-    assert changelog[-241].startswith("- v1.879 (2026-12-09): ")
-    assert changelog[-239].startswith("- v1.881 (2026-12-09): ")
-    assert changelog[-238].startswith("- v1.882 (2026-12-09): ")
-    assert changelog[-237].startswith("- v1.883 (2026-12-09): ")
-    assert changelog[-236].startswith("- v1.884 (2026-12-09): ")  # from v1.885 (row DOC77)
-    assert len(changelog[-240].encode("utf-8")) <= 600 and changelog[-240].isascii()
+    assert changelog[-242].startswith("- v1.879 (2026-12-09): ")
+    assert changelog[-240].startswith("- v1.881 (2026-12-09): ")
+    assert changelog[-239].startswith("- v1.882 (2026-12-09): ")
+    assert changelog[-238].startswith("- v1.883 (2026-12-09): ")
+    assert changelog[-237].startswith("- v1.884 (2026-12-09): ")  # from v1.885 (row DOC77)
+    assert len(changelog[-241].encode("utf-8")) <= 600 and changelog[-241].isascii()
     status = (ROOT / "DESIGN.md").read_text(encoding="utf-8").split("\n")[2]
-    assert status.startswith("Status: v1.1119, 2026-12-25 (v1.1119, ")  # the newest version leads (each version moves this pin)
+    assert status.startswith("Status: v1.1120, 2026-12-25 (v1.1120, ")  # the newest version leads (each version moves this pin)
     # from v1.912 (row ENSEMBLE1b), whose clause pushed v1.907's off; the line's last clause is the one the endswith
     # below names
     assert "; v1.880, " not in status and "(row REDACT1)" not in status
     assert "(row DEADLINE1c1)" not in status
-    assert status.endswith("on the task's own bar (row SLICE2); earlier versions are in CHANGELOG.md)")
+    assert status.endswith("the next attempt at once (row CI38c); earlier versions are in CHANGELOG.md)")
     assert status.count("; v1.") == 4 and "(row DEADLINE1b2)" not in status and status.isascii()

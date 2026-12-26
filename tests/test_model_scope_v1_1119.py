@@ -372,13 +372,18 @@ CLAUSE = ("v1.1119, spec, code and tests: a model's `scope_tasks` entry is refus
           "longer scopes the model out of the task it names and routes that task to a dearer model (row SCOPE2)")
 
 
-def test_the_changelog_ends_with_v1_1119_and_the_status_line_leads_with_it():
+def test_the_changelog_holds_v1_1119_and_its_clause_comes_second_in_the_status_line():
+    # named test_the_changelog_ends_with_v1_1119_and_the_status_line_leads_with_it until v1.1120 (row HEALTH4),
+    # whose line follows it and whose clause leads
     line = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")
-    assert line[-1] == LINE
-    assert line[-2].startswith("- v1.1118 (2026-12-25): ")
+    assert line[-2] == LINE
+    assert line[-3].startswith("- v1.1118 (2026-12-25): ")
+    assert line[-1].startswith("- v1.1120 (2026-12-25): ")  # from v1.1120 (row HEALTH4)
     assert sum(x.startswith("- v1.1119 ") for x in line) == 1
     assert _no_dash(LINE) and len(LINE.encode("utf-8")) <= 600 and " bytes" not in LINE
     status = _lines()[2]
-    assert status.startswith("Status: v1.1119, 2026-12-25 (" + CLAUSE + "; v1.1118, spec, code and tests: ")
-    assert status.endswith("(row SLICE2)" + END) and "(row SLICE1)" not in status and "; v1.1114, " not in status
+    assert status.startswith("Status: v1.1120, 2026-12-25 (v1.1120, ")  # the newest version leads (each version moves this pin)
+    assert status.count("(row HEALTH4); " + CLAUSE + "; v1.1118, spec, code and tests: ") == 1  # from v1.1120 (row HEALTH4)
+    assert status.endswith("(row CI38c)" + END) and "(row SLICE1)" not in status and "; v1.1114, " not in status  # from v1.1120 (row HEALTH4)
+    assert "; v1.1115, " not in status and "(row SLICE2)" not in status  # from v1.1120 (row HEALTH4)
     assert status.count("; v1.") == 4 and _no_dash(status) and len(status.encode("utf-8")) <= 6000
