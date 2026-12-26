@@ -771,6 +771,9 @@ def _cmd_select(args) -> int:
             registry.get(model_id)
     policy = _load_policy(args.policy)  # v1.625: after the IDs, before select
     router = Router(registry, tasks, stats, priors)
+    for model_id, entry in router.scope_misses():  # DESIGN 4.1 v1.1128: before it routes
+        print(f"warning: model {model_id!r}: scope_tasks entry {entry!r} matches no task or declared slice in "
+              f"{args.tasks}", file=sys.stderr)
     try:
         decision = router.select(args.task, flavor=args.flavor,
                                  generator_model=args.generator,

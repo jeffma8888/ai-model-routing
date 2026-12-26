@@ -296,7 +296,11 @@ def test_only_the_registry_and_the_router_read_the_field():
     # so every evidence script, the demo, the executor's records, the reports and the CLI output
     # keep their bytes on an unscoped registry (row SCOPE1's defaults)
     naming = {path.name for path in PACKAGE.glob("*.py") if "scope_tasks" in path.read_text(encoding="utf-8")}
-    assert naming == {"registry.py", "router.py"}
+    # from v1.1128 (row SCOPE3, DESIGN 4.1 v1.1128) cli.py names the field in select's warning line for an entry
+    # that matches no task, which an unscoped registry never prints; it reads it only through Router.scope_misses
+    assert naming == {"registry.py", "router.py", "cli.py"}
+    cli = (PACKAGE / "cli.py").read_text(encoding="utf-8")
+    assert cli.count("scope_tasks") == 1 and ".scope_tasks" not in cli
 
 
 def _section(heading):

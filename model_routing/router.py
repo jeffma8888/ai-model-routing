@@ -517,7 +517,8 @@ class Router:
     ``name``, a ``stats`` that is no ``Stats`` and a ``priors`` that is not None and no ``Priors`` (DESIGN 5.2
     v1.1082); ``.tasks`` is the caller's mapping, so a later change to it is read and not checked. From v1.1123 it
     refuses too a task whose ``shadow_rate`` is above 0 and whose ``shadow_route`` is not None and names no registry
-    model, right after that entry's key check (DESIGN 4.2 v1.1123)."""
+    model, right after that entry's key check (DESIGN 4.2 v1.1123). From v1.1128 ``scope_misses()`` lists each
+    model's ``scope_tasks`` entry that matches none of the router's tasks (DESIGN 4.1 v1.1128)."""
 
     def __init__(self, registry: Registry, tasks: Mapping[str, Task], stats: Stats,
                  priors: Optional[Priors] = None):
@@ -526,6 +527,34 @@ class Router:
         self.tasks = tasks
         self.stats = stats
         self.priors = priors
+
+    def scope_misses(self) -> Tuple[Tuple[str, str], ...]:
+        """Each ``(model_id, entry)`` whose ``scope_tasks`` entry matches no task of the router (DESIGN 4.1 v1.1128).
+
+        An entry matches a task when ``fnmatchcase`` reads it as true against the task's ``name``; an entry that
+        holds ``@`` matches too when it reads true against ``<name>@<slice>`` for a slice the task's ``slices``
+        declare, the task's name holding no ``@``, since rule 5a reads such an entry against a sliced call's key.
+        Pairs come in ``Registry.models`` order, then entry order, a repeated entry once. ``.tasks`` is read as it
+        is at the call, and nothing is changed: an entry that names a task of another router is the owner's to
+        judge, so the router warns of none and ``select`` on the command line prints them on stderr."""
+        names, keys = [], []
+        for task in self.tasks.values():
+            names.append(task.name)
+            if "@" not in task.name:
+                keys.extend(f"{task.name}@{slice_name}" for slice_name in task.slices)
+        misses = []
+        for model in self.registry.models:
+            seen = set()
+            for entry in model.scope_tasks:
+                if entry in seen:
+                    continue
+                seen.add(entry)
+                if any(fnmatchcase(name, entry) for name in names):
+                    continue
+                if "@" in entry and any(fnmatchcase(key, entry) for key in keys):
+                    continue
+                misses.append((model.id, entry))
+        return tuple(misses)
 
     def select(self, task_name: str, flavor: str = "cost_effective",
                generator_model: Optional[str] = None,

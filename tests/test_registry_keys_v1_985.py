@@ -126,7 +126,10 @@ def test_the_probe_s_scope_slip_no_longer_picks_the_scoped_model(demo, tmp_path)
     assert (code, err, json.loads(out)["primary"]) == (0, "", MID)
     path, _ = demo_registry_with(demo, tmp_path, "scope_tasks", ["some_other_task"])
     code, out, err = select(demo, path)
-    assert (code, err, json.loads(out)["primary"]) == (0, "", "demo/birch-pro")
+    # from v1.1128 (row SCOPE3, DESIGN 4.1 v1.1128) select names the entry, which matches no task of the demo's file
+    line = (f"warning: model {MID!r}: scope_tasks entry 'some_other_task' matches no task or declared slice in "
+            f"{demo / 'tasks.json'}\n")
+    assert (code, err, json.loads(out)["primary"]) == (0, line, "demo/birch-pro")
     for slip in ("scope_task", "scopeTasks"):
         path, row = demo_registry_with(demo, tmp_path, slip, ["some_other_task"])
         code, out, err = select(demo, path)
