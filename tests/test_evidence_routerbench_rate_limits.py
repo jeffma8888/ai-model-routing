@@ -457,9 +457,11 @@ def test_the_changelog_holds_v1_822_and_its_clause_left_the_status_line():
     assert status.endswith("(row CI38e); earlier versions are in CHANGELOG.md)")
 
 
-def test_the_changelog_and_the_status_line_hold_v1_823():
+def test_the_changelog_holds_v1_823_and_its_clause_has_left_the_status_line():
     # named test_the_changelog_ends_with_v1_823_and_the_status_line_leads_with_it until v1.824 (row E28b), whose
     # line follows it
+    # named test_the_changelog_and_the_status_line_hold_v1_823 until row T131a (at v1.1134, review iter-1124
+    # should-fix 2)
     lines = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")
     [k] = [i for i, x in enumerate(lines) if x.startswith("- v1.823 ")]
     last = lines[k]

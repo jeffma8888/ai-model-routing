@@ -348,7 +348,8 @@ def test_design_and_changelog_state_v1_793_and_the_status_line_no_longer_holds_i
     assert changelog[-343].startswith("- v1.792 (2026-12-04): ")
 
 
-def test_design_changelog_and_status_state_v1_808():
+def test_design_and_changelog_state_v1_808_and_its_clause_has_left_the_status_line():
+    # named test_design_changelog_and_status_state_v1_808 until row T131a (at v1.1134, review iter-1124 should-fix 2)
     design = DESIGN.read_text(encoding="utf-8")
     seven = design[design.index("## 7. Execution with fallback"):design.index("## 8. Monitoring")]
     [bullet] = [x for x in seven.split("\n") if x.startswith("  - v1.793 a call refused whole (row T86, ")]

@@ -197,7 +197,9 @@ def test_design_4_1_and_10_state_v1_773():
     assert (date(2027, 1, 28) - date(2026, 12, 2)).days == 57
 
 
-def test_the_changelog_line_and_the_status_line_state_v1_773():
+def test_the_changelog_line_states_v1_773_and_its_clause_has_left_the_status_line():
+    # named test_the_changelog_line_and_the_status_line_state_v1_773 until row T131a (at v1.1134, review iter-1124
+    # should-fix 2)
     changelog = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").splitlines()
     [entry] = [line for line in changelog if line.startswith("- v1.773 ")]
     assert entry.startswith("- v1.773 (2026-12-02): spec, data, docs and tests (4.1, 5.2, 9, 10, row P2c, part P2c3, "

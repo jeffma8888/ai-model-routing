@@ -442,7 +442,8 @@ def test_design_4_6_v1_809_states_its_wordings():
     assert design.count("shadow route under the routed call's decision, with its own `call_id`, ") == 1  # 7, Shadows
 
 
-def test_design_changelog_and_status_state_v1_809():
+def test_design_and_changelog_state_v1_809_and_its_clause_has_left_the_status_line():
+    # named test_design_changelog_and_status_state_v1_809 until row T131a (at v1.1134, review iter-1124 should-fix 2)
     design = DESIGN.read_text(encoding="utf-8")
     status = design.split("\n")[2]
     assert status.startswith("Status: v1.1134, 2026-12-26 (v1.1134, ")  # the newest version leads

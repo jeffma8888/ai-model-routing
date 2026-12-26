@@ -219,7 +219,9 @@ def test_the_sentences_v1_807_restates():
                           "rows hold both kinds from v1.807 (9 v1.807, row CACHE6b).") == 1
 
 
-def test_the_v1_807_changelog_line_and_its_status_clause():
+def test_the_changelog_line_holds_v1_807_and_its_clause_has_left_the_status_line():
+    # named test_the_v1_807_changelog_line_and_its_status_clause until row T131a (at v1.1134, review iter-1124
+    # should-fix 2)
     # the CHANGELOG ended with v1.807's line and the Status line led with its clause until v1.808 (row T87); its
     # clause left the line at v1.812 (row BUDGET3c), its CHANGELOG line staying
     changelog = CHANGELOG.read_text(encoding="utf-8").splitlines()

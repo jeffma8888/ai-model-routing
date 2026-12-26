@@ -270,7 +270,8 @@ def test_every_other_readme_byte_keeps_v1_757_s():
 
 # ---- the spec, the changelog and the Status line --------------------------------------------------------------------
 
-def test_the_spec_changelog_and_status_state_v1_758():
+def test_the_spec_and_changelog_state_v1_758_and_its_clause_has_left_the_status_line():
+    # named test_the_spec_changelog_and_status_state_v1_758 until row T131a (at v1.1134, review iter-1124 should-fix 2)
     design = read("DESIGN.md")
     five2 = subsection(design, "### 5.2 ")
     lines = five2.splitlines()

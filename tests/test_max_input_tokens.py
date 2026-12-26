@@ -242,7 +242,8 @@ def test_design_states_v1_805_in_4_1_5_2_9_and_13_4():
         "without a cap is ruled on as in v1.804.")
 
 
-def test_changelog_and_status_state_v1_805():
+def test_changelog_states_v1_805_and_its_clause_has_left_the_status_line():
+    # named test_changelog_and_status_state_v1_805 until row T131a (at v1.1134, review iter-1124 should-fix 2)
     # one further from the end from v1.820 (row DOC67), whose CHANGELOG line ends the file
     # one further from the end from v1.819 (row T99), whose CHANGELOG line ends the file
     # one further from the end from v1.818 (row BUDGET6), whose CHANGELOG line ends the file

@@ -1036,7 +1036,9 @@ def test_design_7_states_v1_839_after_v1_837s_sentences_and_8_1_names_its_moves(
         assert line.isascii() and len(line.encode("utf-8")) <= 6_000
 
 
-def test_the_changelog_status_and_docstrings_hold_v1_839():
+def test_the_changelog_and_docstrings_hold_v1_839_and_its_clause_has_left_the_status_line():
+    # named test_the_changelog_status_and_docstrings_hold_v1_839 until row T131a (at v1.1134, review iter-1124
+    # should-fix 2)
     changelog = CHANGELOG.read_text(encoding="utf-8").splitlines()
     assert changelog[-296].startswith("- v1.839 (2026-12-06): spec, code and tests (7, 8.1, row HEALTH1, part HEALTH1b). "
                                     "Under a health rule an open cheap leg of a cascade hands up, an open strong leg "
@@ -1313,7 +1315,9 @@ def test_design_7_states_v1_840_after_v1_839s_sentences_and_8_1_names_the_null_u
         assert line.isascii() and len(line.encode("utf-8")) <= 6_000
 
 
-def test_the_changelog_status_and_docstrings_hold_v1_840():
+def test_the_changelog_and_docstrings_hold_v1_840_and_its_clause_has_left_the_status_line():
+    # named test_the_changelog_status_and_docstrings_hold_v1_840 until row T131a (at v1.1134, review iter-1124
+    # should-fix 2)
     changelog = CHANGELOG.read_text(encoding="utf-8").splitlines()
     assert changelog[-295].startswith("- v1.840 (2026-12-06): spec, code and tests (7, 8.1, row HEALTH1, part HEALTH1c). "
                                     "Under a health rule the first route loop or shadow to find a model's opening "
@@ -1521,7 +1525,8 @@ def test_design_7_states_v1_841_in_a_sub_bullet_of_its_own_before_v1_876s_bullet
         assert line.isascii() and len(line.encode("utf-8")) <= 6_000
 
 
-def test_the_changelog_and_status_lines_hold_v1_841():
+def test_the_changelog_holds_v1_841_and_its_clause_has_left_the_status_line():
+    # named test_the_changelog_and_status_lines_hold_v1_841 until row T131a (at v1.1134, review iter-1124 should-fix 2)
     changelog = CHANGELOG.read_text(encoding="utf-8").splitlines()
     assert changelog[-294].startswith("- v1.841 (2026-12-06): spec, code and tests (7, row T109, review iter-745 "
                                     "should-fix 1 and 2, nits 1 to 5). DESIGN 7 states two limits of v1.840's trial: ")

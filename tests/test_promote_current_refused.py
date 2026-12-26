@@ -406,7 +406,8 @@ def test_the_transcript_matches_a_fresh_run_and_names_why_select_workflow_refuse
 
 # ---- the spec, the changelog and the Status line ------------------------------------------------------------------
 
-def test_the_spec_changelog_and_status_state_v1_760():
+def test_the_spec_and_changelog_state_v1_760_and_its_clause_has_left_the_status_line():
+    # named test_the_spec_changelog_and_status_state_v1_760 until row T131a (at v1.1134, review iter-1124 should-fix 2)
     design = read("DESIGN.md")
     ten = design.split("\n## 10. ", 1)[1].split("\n## 11. ", 1)[0]
     lines = ten.splitlines()
@@ -457,8 +458,9 @@ def test_the_spec_changelog_and_status_state_v1_760():
         assert text.isascii() and "\u2014" not in text and "\u2013" not in text
 
 
-def test_the_spec_changelog_and_status_state_v1_761():
+def test_the_spec_and_changelog_state_v1_761_and_its_clause_has_left_the_status_line():
     """Row T64: 10 v1.760's Tests sub-bullet names the five cases the module gained, and no code changes."""
+    # named test_the_spec_changelog_and_status_state_v1_761 until row T131a (at v1.1134, review iter-1124 should-fix 2)
     design = read("DESIGN.md")
     ten = design.split("\n## 10. ", 1)[1].split("\n## 11. ", 1)[0]
     opening = "  - Tests (tests/test_promote_current_refused.py): "

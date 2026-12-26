@@ -273,7 +273,8 @@ def test_every_other_readme_byte_keeps_v1_752_s():
 
 # ---- the spec, the changelog and the Status line --------------------------------------------------------------------
 
-def test_the_spec_changelog_and_status_state_v1_753():
+def test_the_spec_and_changelog_state_v1_753_and_its_clause_has_left_the_status_line():
+    # named test_the_spec_changelog_and_status_state_v1_753 until row T131a (at v1.1134, review iter-1124 should-fix 2)
     design = read("DESIGN.md")
     five2 = subsection(design, "### 5.2 ")
     [mine] = [line for line in five2.splitlines() if line.startswith("- v1.753 README workflow run rules (row DOC60, ")]
