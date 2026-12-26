@@ -783,6 +783,8 @@ class Executor:
         if task.shadow_rate <= 0:
             return None
         registry = self.router.registry
+        # a guard from 4.2 v1.1123: a Router refuses such a route when it is built, but ``.tasks`` is the caller's
+        # mapping, so an entry added or replaced after the build is read here and not checked (5.2 v1.1082)
         if task.shadow_route is not None and task.shadow_route not in registry:
             raise ValueError(f"task {task_name!r}: shadow_route {task.shadow_route!r} is not "
                              f"a registry model")

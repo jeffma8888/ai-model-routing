@@ -316,7 +316,7 @@ def test_the_package_keeps_its_names():
 def test_the_checks_are_in_their_places_and_the_docstrings_name_the_rule():
     post = inspect.getsource(Task.__post_init__)
     assert "DESIGN 4.2 v1.1123" in post and post.index("shadow_route must be None or a non-empty") < post.index(
-        "DESIGN 4.2 v1.1123") < post.index("max_p95_ms")
+        "DESIGN 4.2 v1.1123") < post.index("max_p95_ms must be None")
     check = inspect.getsource(router_module._check_router)
     assert "4.2 v1.1123" in router_module._check_router.__doc__
     assert check.index("is not its task's name") < check.index("is not a registry model") < check.index(

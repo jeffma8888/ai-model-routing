@@ -209,6 +209,8 @@ class Task:
     From v1.1106 ``name`` is a non-empty ``str`` whose type is ``str`` itself, with no white space at either end,
     checked first (DESIGN 4.2 v1.1106).
     From v1.1114 each key of ``slices`` is a slice name in that form that holds no ``@`` (DESIGN 4.2 v1.1114).
+    From v1.1123 ``shadow_route`` has no white space at either end, a padded one refused whatever the ``shadow_rate``,
+    and a ``Router`` refuses a task whose shadow is on and whose route its registry lacks (DESIGN 4.2 v1.1123).
     Invalid values raise ``ValueError`` at construction.
     """
 
@@ -301,6 +303,9 @@ class Task:
                 and (not isinstance(self.shadow_route, str) or not self.shadow_route):
             raise ValueError(f"task {self.name!r}: shadow_route must be None or a non-empty "
                              f"str, got {self.shadow_route!r}")
+        if self.shadow_route is not None and self.shadow_route != self.shadow_route.strip():  # DESIGN 4.2 v1.1123
+            raise ValueError(f"task {self.name!r}: shadow_route must be None or a non-empty "
+                             f"str, got {self.shadow_route!r}, with white space at either end")
         if self.max_p95_ms is not None and not _is_bar_ms(self.max_p95_ms):  # DESIGN 4.2 v1.628
             raise ValueError(f"task {self.name!r}: max_p95_ms must be None or a finite number above 0 "
                              f"that is not a bool, got {self.max_p95_ms!r}")

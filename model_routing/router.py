@@ -82,7 +82,10 @@ def _check_live(live) -> None:
 def _check_router(registry, tasks, stats, priors) -> None:
     """``Router``'s arguments, in their order (DESIGN 5.2 v1.1082): each entry of ``tasks`` keyed by its task's
     ``name``, in ``drift_check``'s words (8.3), so no router is built on a mapping that, as given, routes a task on
-    another task's trials; an entry added after the build is not checked (5.2 v1.1082, restated at v1.1083)."""
+    another task's trials; an entry added after the build is not checked (5.2 v1.1082, restated at v1.1083).
+    From v1.1123 each entry, right after its key check, is refused too when its task's ``shadow_rate`` is above 0
+    and its ``shadow_route`` is not None and not in the registry, in 7 v1.607's words, so a slip in a shadow's route
+    fails where the router is built, not at each ``.call`` of the task (DESIGN 4.2 v1.1123)."""
     if not isinstance(registry, Registry):
         raise ValueError(f"registry must be a Registry, got {type(registry).__name__}")
     if not isinstance(tasks, abc.Mapping):
@@ -92,6 +95,9 @@ def _check_router(registry, tasks, stats, priors) -> None:
             raise ValueError(f"tasks[{key!r}] must be a Task, got {type(task).__name__}")
         if key != task.name:
             raise ValueError(f"tasks key {key!r} is not its task's name {task.name!r}")
+        if task.shadow_rate > 0 and task.shadow_route is not None and task.shadow_route not in registry:
+            # DESIGN 4.2 v1.1123, in 7 v1.607's words
+            raise ValueError(f"task {task.name!r}: shadow_route {task.shadow_route!r} is not a registry model")
     if not isinstance(stats, Stats):
         raise ValueError(f"stats must be a Stats, got {type(stats).__name__}")
     if priors is not None and not isinstance(priors, Priors):
@@ -509,7 +515,9 @@ class Router:
     From v1.1082 the constructor refuses, with a ``ValueError``, a ``registry`` that is no ``Registry``, a
     ``tasks`` that is no mapping or holds an entry whose value is no ``Task`` or whose key is not its task's
     ``name``, a ``stats`` that is no ``Stats`` and a ``priors`` that is not None and no ``Priors`` (DESIGN 5.2
-    v1.1082); ``.tasks`` is the caller's mapping, so a later change to it is read and not checked."""
+    v1.1082); ``.tasks`` is the caller's mapping, so a later change to it is read and not checked. From v1.1123 it
+    refuses too a task whose ``shadow_rate`` is above 0 and whose ``shadow_route`` is not None and names no registry
+    model, right after that entry's key check (DESIGN 4.2 v1.1123)."""
 
     def __init__(self, registry: Registry, tasks: Mapping[str, Task], stats: Stats,
                  priors: Optional[Priors] = None):
