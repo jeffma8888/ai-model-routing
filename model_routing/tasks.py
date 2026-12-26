@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import collections.abc
 import json
 import math
 import re
@@ -399,7 +400,8 @@ class Workflow:
     ``Router.select_workflow`` picks among its combinations; no other routing path reads one. From
     v1.747 ``checks`` maps a checking step to the earlier step it checks, so ``select_workflow`` keeps
     the checking route off the checked route's model and family. Invalid fields raise ``ValueError``
-    at construction.
+    at construction. From v1.1124 (DESIGN 4.8 v1.1124) the ``id`` and each step are in a task name's form too,
+    a ``str`` whose type is ``str`` itself with no white space at either end, checked after v1.709's checks.
     """
 
     id: str
@@ -412,6 +414,9 @@ class Workflow:
     def __post_init__(self) -> None:
         if not isinstance(self.id, str) or self.id == "" or "@" in self.id:
             raise ValueError(f"workflow {self.id!r}: id must be a non-empty string without '@'")
+        if type(self.id) is not str or self.id != self.id.strip():  # DESIGN 4.8 v1.1124: a task name's form
+            raise ValueError(f"workflow {_shown_slice(self.id)}: id must be a non-empty string without '@' and "
+                             "with no white space at either end")
         name = f"workflow {self.id!r}"
         if not isinstance(self.steps, (list, tuple)):
             raise ValueError(f"{name}: steps must be a list or tuple of task names, got {self.steps!r}")
@@ -421,6 +426,9 @@ class Workflow:
         for step in steps:
             if not isinstance(step, str) or step == "":
                 raise ValueError(f"{name}: each step must be a non-empty string, got {step!r}")
+            if type(step) is not str or step != step.strip():  # DESIGN 4.8 v1.1124: a task's name names it
+                raise ValueError(f"{name}: each step must be a non-empty string with no white space at either end, "
+                                 f"got {_shown_slice(step)}")
         if len(set(steps)) != len(steps):
             raise ValueError(f"{name}: steps name a task twice: {steps!r}")
         object.__setattr__(self, "steps", steps)
@@ -574,13 +582,31 @@ def _json_value(path: PathLike):
     return value
 
 
+def _workflow_tasks(tasks) -> Optional[Dict[str, Task]]:
+    """``load_workflows``'s ``tasks`` (DESIGN 4.8 v1.1124): None, or a mapping whose ``items()``, read once, give
+    ``str`` keys and ``Task`` values, each key equal to its task's ``name``, as 8.2 v1.1110 asks of a monitor's, in
+    its words; returns the checked pairs as a ``dict``, which the step check reads."""
+    if tasks is None:
+        return None
+    pairs = tuple(tasks.items()) if isinstance(tasks, collections.abc.Mapping) else None  # read once
+    if pairs is None or not all(isinstance(key, str) and isinstance(task, Task) for key, task in pairs):
+        raise ValueError(f"tasks must be None or a mapping of str to Task, got {type(tasks).__name__}")
+    for key, task in pairs:
+        if key != task.name:
+            raise ValueError(f"tasks key {key!r} is not its task's name {task.name!r}")
+    return dict(pairs)
+
+
 def load_workflows(path: PathLike, tasks: Optional[Mapping[str, Task]] = None) -> Dict[str, Workflow]:
     """Load ``{"workflows": [...]}`` from JSON into a dict keyed by workflow id (DESIGN 4.8 v1.709).
 
     With ``tasks`` each step must name one of its keys; with None no step is checked. From v1.974 a byte that
     is no UTF-8 raises ``ValueError`` naming the file, by ``_json_text`` (DESIGN 4.8 v1.974), and from v1.977 a file
     that is no JSON raises ``json.JSONDecodeError``, that subclass of it, by ``_json_value`` (DESIGN 4.8 v1.977).
+    From v1.1124 (DESIGN 4.8 v1.1124) ``tasks`` is None or a mapping of ``str`` to ``Task`` keyed by each task's
+    name, read once by ``items()`` and checked before the file is read, else ``ValueError`` naming no file.
     """
+    names = _workflow_tasks(tasks)  # DESIGN 4.8 v1.1124: the argument is checked before the file is read
     raw = _json_value(path)
     if not isinstance(raw, dict) or not isinstance(raw.get("workflows"), list):
         raise ValueError(f"{path}: expected an object with a 'workflows' list")
@@ -600,9 +626,9 @@ def load_workflows(path: PathLike, tasks: Optional[Mapping[str, Task]] = None) -
             raise ValueError(f"{path}: {exc}") from None
         if workflow.id in workflows:
             raise ValueError(f"{path}: duplicate workflow {workflow.id!r}")
-        if tasks is not None:
+        if names is not None:
             for step in workflow.steps:
-                if step not in tasks:
+                if step not in names:  # DESIGN 4.8 v1.1124: the pairs checked, not the caller's mapping
                     raise ValueError(f"{path}: workflow {workflow.id!r} step {step!r} is not a task")
         workflows[workflow.id] = workflow
     return workflows
