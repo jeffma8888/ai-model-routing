@@ -1,0 +1,244 @@
+"""DESIGN 4.6 v1.1131 (row BUD3, SCOUT iter 1110 probe; 4.6 v1.595, 4.6 v1.1108, 4.2 v1.1106): a budget's `name` is in
+4.2 v1.1106's form for a task's name, a non-empty `str` of type `str` with no white space at either end, refused when it
+is built and when `load_budgets` reads it, so `load_budgets` no longer keeps `b`, `b ` and ` b` as three budgets where a
+repeated `b` is refused; every refused name has one message, and white space inside a name is still taken. Committed
+ahead of the code (v1.1131 red commit).
+"""
+
+import contextlib
+import io
+import json
+from pathlib import Path
+
+import pytest
+
+import model_routing
+from model_routing import Budget, BudgetLedger, budget_report
+from model_routing.budget import load_budgets
+from model_routing.cli import main
+
+ROOT = Path(__file__).resolve().parents[1]
+DESIGN = ROOT / "DESIGN.md"
+CHANGELOG = ROOT / "CHANGELOG.md"
+END = "; earlier versions are in CHANGELOG.md)"
+NO_DASH = ("\u2013", "\u2014")
+NAME_WORDS = "budget name must be a non-empty string with no white space at either end, got "
+MARK = "(restated at v1.1131, row BUD3)"
+CLAUSE = "v1.1131, spec, code and tests: a `Budget` refuses a `name` that is empty, padded or no plain `str`, in 4.2 v1.1106's form, so `load_budgets` no longer keeps `b`, `b ` and ` b` as three budgets where a repeated `b` is refused (row BUD3)"
+LINE = '- v1.1131 (2026-12-26): spec, code and tests (4.6, row BUD3, SCOUT iter 1110 probe). `Budget` refuses a `name` that is no non-empty `str` of type `str` with no white space at either end, as `budget name must be a non-empty string with no white space at either end, got <value>`, an empty or no-`str` name included, so `load_budgets` no longer keeps `b`, `b ` and ` b` as three budgets with three limits where a file naming `b` twice is refused; white space inside a name is still taken.'
+
+
+class Name(str):
+    pass
+
+
+class LoudName(str):
+    def __repr__(self):
+        raise RuntimeError("no repr")
+
+
+def _no_dash(text):
+    return text.isascii() and not any(d in text for d in NO_DASH)
+
+
+def _refused(name, **kwargs):
+    with pytest.raises(ValueError) as raised:
+        Budget(name, kwargs.pop("limit_usd", 1.0), kwargs.pop("mode", "refuse"), **kwargs)
+    return str(raised.value)
+
+
+# --- Budget(...) -------------------------------------------------------------------------------------------------
+
+@pytest.mark.parametrize("name", [" b ", "b ", " b", "\tb", "b\n", "\u00a0b", "", " ", "\t", 5, None, True, b"b",
+                                  ["b"], 1.5],
+                         ids=["both ends", "trailing", "leading", "tab", "newline", "nbsp", "empty", "space", "tab alone",
+                              "int", "none", "bool", "bytes", "list", "float"])
+def test_budget_refuses_the_name_in_its_words(name):
+    assert _refused(name) == NAME_WORDS + repr(name)
+
+
+def test_the_probe_name_is_refused_as_the_spec_quotes():
+    assert _refused(" b ") == "budget name must be a non-empty string with no white space at either end, got ' b '"
+
+
+def test_a_str_subclass_name_is_refused_by_its_type():
+    assert _refused(Name("b")) == NAME_WORDS + "'b' of type Name"
+
+
+def test_a_name_whose_repr_raises_is_named_by_its_type():
+    assert _refused(LoudName("b")) == NAME_WORDS + "a value of type LoudName whose repr raised"
+
+
+@pytest.mark.parametrize("kwargs", [{"limit_usd": -1}, {"limit_usd": float("nan")}, {"mode": "explode"},
+                                    {"window": "week"}, {"task": " judge "}, {"tags": {" team ": "x"}},
+                                    {"strict": "yes"}],
+                         ids=["negative limit", "nan limit", "mode", "window", "task", "tags", "strict"])
+def test_the_name_is_checked_first(kwargs):
+    assert _refused(" b ", **kwargs) == NAME_WORDS + "' b '"
+
+
+@pytest.mark.parametrize("name", ["b", "team a", "b@x", "\u200bb", "B", "search-quality", "x" * 200],
+                         ids=["plain", "inner space", "at", "zero width", "upper", "dash", "long"])
+def test_the_names_the_rule_allows_are_stored_as_given(name):
+    budget = Budget(name, 1.0, "refuse")
+    assert budget.name == name and type(budget.name) is str
+
+
+# --- BudgetLedger and budget_report ----------------------------------------------------------------------------
+
+def test_the_probe_ledger_is_refused_at_its_padded_copy():
+    first = Budget("b", 1.0, "refuse")
+    with pytest.raises(ValueError) as raised:
+        BudgetLedger([first, Budget("b ", 1.0, "refuse")])
+    assert str(raised.value) == NAME_WORDS + "'b '"
+
+
+def test_a_repeated_name_keeps_v1_595s_words():
+    with pytest.raises(ValueError) as raised:
+        BudgetLedger([Budget("b", 1.0, "refuse"), Budget("b", 2.0, "warn")])
+    assert str(raised.value) == "budget name 'b' is repeated"
+
+
+def test_case_is_not_folded():
+    ledger = BudgetLedger([Budget("b", 1.0, "refuse"), Budget("B", 1.0, "refuse")])
+    assert [budget.name for budget in ledger.budgets] == ["b", "B"]
+
+
+def test_the_ledger_names_a_padded_name_it_lacks_as_before():
+    ledger = BudgetLedger([Budget("b", 1.0, "refuse")])
+    for method in (ledger.spent_usd, ledger.held_usd):
+        with pytest.raises(ValueError) as raised:
+            method("b ")
+        assert str(raised.value) == "no budget named 'b '"
+
+
+def test_budget_report_keeps_its_repeated_name_check():
+    with pytest.raises(ValueError) as raised:
+        budget_report([], [Budget("b", 1.0, "warn"), Budget("b", 1.0, "warn")])
+    assert str(raised.value) == "budget names must be unique, got ['b', 'b']"
+
+
+def test_budget_report_counts_no_record_written_under_a_padded_name():
+    records = [{"budget_event": "warn", "budget": "b"}, {"budget_event": "warn", "budget": "b "},
+               {"budget_event": "refused", "budget": " b"}]
+    [row] = budget_report(records, [Budget("b", 1.0, "warn")])
+    assert (row["budget"], row["warn_records"], row["refused_records"]) == ("b", 1, 0)
+
+
+# --- load_budgets and the demo ---------------------------------------------------------------------------------
+
+def _file(tmp_path, names, **row):
+    path = tmp_path / "budgets.json"
+    path.write_text(json.dumps({"budgets": [dict({"name": n, "limit_usd": 1.0, "mode": "refuse"}, **row)
+                                            for n in names]}), encoding="utf-8")
+    return path
+
+
+@pytest.mark.parametrize("names,shown", [
+    (["b", "b ", " b"], "'b '"), ([" b "], "' b '"), (["b", " b"], "' b'"), ([""], "''"), ([" "], "' '"), ([5], "5"),
+    ([None], "None"), ([True], "True"),
+], ids=["the probe file", "padded", "leading", "empty", "space", "number", "null", "true"])
+def test_load_budgets_passes_the_refusal_on(tmp_path, names, shown):
+    with pytest.raises(ValueError) as raised:
+        load_budgets(_file(tmp_path, names))
+    assert str(raised.value) == NAME_WORDS + shown
+
+
+def test_load_budgets_refuses_the_name_before_a_bad_limit(tmp_path):
+    with pytest.raises(ValueError) as raised:
+        load_budgets(_file(tmp_path, [" b "], limit_usd=-1))
+    assert str(raised.value) == NAME_WORDS + "' b '"
+
+
+def test_load_budgets_still_refuses_a_repeated_name(tmp_path):
+    with pytest.raises(ValueError) as raised:
+        load_budgets(_file(tmp_path, ["b", "b"]))
+    assert str(raised.value) == "budget name 'b' is repeated"
+
+
+def test_load_budgets_takes_the_names_the_rule_allows(tmp_path):
+    budgets = load_budgets(_file(tmp_path, ["b", "team a", "B"]))
+    assert [budget.name for budget in budgets] == ["b", "team a", "B"]
+
+
+def test_demo_budgets_exits_2_with_one_error_line(tmp_path):
+    path = _file(tmp_path, [" b "])
+    out, err = io.StringIO(), io.StringIO()
+    with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
+        code = main(["demo", "--out", str(tmp_path / "demo"), "--budgets", str(path)])
+    assert code == 2 and out.getvalue() == ""
+    assert err.getvalue() == "error: " + NAME_WORDS + "' b '\n"
+    assert not (tmp_path / "demo").exists()
+
+
+# --- code and docs -----------------------------------------------------------------------------------------------
+
+def test_the_docstring_names_the_rule():
+    doc = " ".join(Budget.__doc__.split())
+    assert "From v1.1131 ``name`` is in that form too, checked first, and every refused name has one message " \
+           "(4.6 v1.1131)." in doc
+
+
+def test_the_package_keeps_its_names():
+    assert len(model_routing.__all__) == 93 and "Budget" in model_routing.__all__
+
+
+def _lines():
+    return DESIGN.read_text(encoding="utf-8").split("\n")
+
+
+def _block():
+    lines = _lines()
+    [at] = [i for i, x in enumerate(lines) if x.startswith("- v1.1131 a budget's name in a task name's form (row BUD3, ")]
+    end = at + 1
+    while lines[end].startswith("  - "):
+        end += 1
+    return lines, at, end
+
+
+def test_the_block_follows_v1_1108s_block_and_precedes_v1_786():
+    lines, at, end = _block()
+    assert lines[at - 1].startswith("  - Tests: tests/test_budget_scope_v1_1108.py, ")
+    assert lines[end].startswith("- v1.786 rate limits (row BUDGET2a)")
+    four6 = "\n".join(lines).split("### 4.6 Budgets", 1)[1].split("\n### ", 1)[0]
+    assert "\n".join(lines[at:end]) in four6
+    heads = [x.split(":", 1)[0] for x in lines[at + 1:end]]
+    assert heads == ["  - Rule", "  - Messages", "  - Commands", "  - Ledger and report", "  - No major version",
+                     "  - Unchanged", "  - Restated in place", "  - Code", "  - Tests (tests/test_budget_name_v1_1131.py)"]
+    assert all(_no_dash(x) and len(x.encode("utf-8")) <= 6000 for x in lines[at:end])
+
+
+def test_the_block_states_the_words_the_code_gives():
+    lines, at, end = _block()
+    block = "\n".join(lines[at:end])
+    assert "`budget name must be a non-empty string with no white space at either end, got <value>`" in block
+    assert "as `" + _refused(" b ") + "`" in block
+    assert "`budget name must be a non-empty str, got <repr>`" in block and "4.2 v1.1114" in block
+    assert "`ValueError: budget name 'b' is repeated`" in block and "`no budget named <name>`" in block
+    assert "White space inside a name (`\"team a\"`) is taken" in block
+
+
+def test_4_6s_budget_item_gains_the_restated_clause():
+    [item] = [x for x in _lines() if x.startswith("- `@dataclass(frozen=True) class Budget`: ")]
+    assert "`name` a non-empty `str`, from v1.1131 in 4.2 v1.1106's form " + MARK + "; `limit_usd` an `int`" in item
+    assert item.count(MARK) == 1 and item.endswith("(restated at v1.1108, row BUD1).")
+
+
+def test_4_6_v1_1108s_taken_item_gains_the_restated_sentence():
+    [item] = [x for x in _lines() if x.startswith("  - Taken: a `task` that names no task of an executor's router, ")]
+    assert item.endswith("only the ledger's other names (a repeated name raises `ValueError`). From v1.1131 it is "
+                         "refused unless it is in 4.2 v1.1106's form too, since that check compares names as written, "
+                         "so a padded copy passed it (4.6 v1.1131; restated at v1.1131, row BUD3).")
+    assert item.count("restated at v1.1131, row BUD3") == 1
+
+
+def test_the_changelog_ends_with_v1_1131_and_the_status_line_leads_with_it():
+    line = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")
+    assert line[-1] == LINE
+    assert line[-2].startswith("- v1.1130 (2026-12-26): ")
+    assert sum(x.startswith("- v1.1131 ") for x in line) == 1
+    assert _no_dash(LINE) and len(LINE.encode("utf-8")) <= 600 and " bytes" not in LINE
+    status = _lines()[2]
+    assert status.startswith("Status: v1.1131, 2026-12-26 (" + CLAUSE + "; v1.1130, spec, code and tests: ")
+    assert status.endswith("(row CASC1)" + END) and "(row PRIOR1)" not in status and "; v1.1126, " not in status
+    assert status.count("; v1.") == 4 and _no_dash(status) and len(status.encode("utf-8")) <= 6000
