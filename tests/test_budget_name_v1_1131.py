@@ -243,6 +243,21 @@ def test_4_6_v1_1108s_taken_item_gains_the_restated_sentence():
     assert item.count("restated at v1.1131, row BUD3") == 1
 
 
+def test_4_6_v1_1108s_code_item_names_the_helper():
+    # review iter-1119 nit 2
+    [item] = [x for x in _lines() if x.startswith("  - Code: `Budget.__post_init__` (model_routing/budget.py) refuses a "
+                                                  "negative `limit_usd` before `_amount` reads it, ")]
+    assert item.endswith("the class docstring names the rule. From v1.1131 the refused `task` is shown through "
+                         "`_typed_shown`, which gives the same words (4.6 v1.1131; restated at v1.1131, row BUD3).")
+    assert item.count("restated at v1.1131, row BUD3") == 1
+
+
+def test_the_plain_docstring_names_the_budget_name():
+    # review iter-1119 nit 1
+    from model_routing import budget as budget_module
+    assert "and from v1.1131 its ``name`` (4.6 v1.1131)" in " ".join(budget_module._plain.__doc__.split())
+
+
 def test_the_changelog_ends_with_v1_1131_and_the_status_line_leads_with_it():
     line = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")
     assert line[-1] == LINE

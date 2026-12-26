@@ -40,7 +40,8 @@ def _amount(value, what: str) -> float:
 
 def _plain(value) -> bool:
     """True for a ``str`` whose type is ``str`` itself, not empty and equal to its own ``str.strip()``: 4.2 v1.1106's
-    form for a task's name, which a budget's ``task`` and each key and value of its ``tags`` follow (4.6 v1.1108)."""
+    form for a task's name, which a budget's ``task`` and each key and value of its ``tags`` follow (4.6 v1.1108), and
+    from v1.1131 its ``name`` (4.6 v1.1131)."""
     return type(value) is str and bool(value) and value == value.strip()
 
 
