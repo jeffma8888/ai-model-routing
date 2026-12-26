@@ -46,11 +46,21 @@ def _shown(value: object) -> str:
         return f"a value of type {type(value).__name__} whose repr raised"
 
 
+def _spaced_at(value: str) -> bool:
+    """True when ``value`` holds white space, what ``str.strip()`` strips, right before or after an ``@`` (DESIGN 4.3
+    v1.1133): a part of ``value.split("@")`` differs from its own ``str.strip()``. Given a name or key that already has
+    no white space at either end, only the parts' ends beside an ``@`` can differ."""
+    return any(part != part.strip() for part in value.split("@"))
+
+
 def _check_task_name(value: object) -> None:
     """A task's ``name`` (DESIGN 4.2 v1.1106): a non-empty ``str`` whose type is ``str`` itself, with no white space at
     either end, the form 4.1 v1.1100 states for a family, a ``str`` subclass refused as 4.3 v1.1095 refuses one as a
-    stats key; anything else a ``ValueError`` naming the value, a subclass by its type too."""
+    stats key; anything else a ``ValueError`` naming the value, a subclass by its type too. From v1.1133 such a name
+    holds no white space right before or after an ``@`` (DESIGN 4.3 v1.1133), since no slice makes that key."""
     if type(value) is str and value and value == value.strip():
+        if _spaced_at(value):  # DESIGN 4.3 v1.1133: a plain str here, so its repr cannot raise
+            raise ValueError(f"task name must have no white space beside '@', got {value!r}")
         return
     shown = _shown(value)
     raised = f"a value of type {type(value).__name__} whose repr raised"
@@ -226,7 +236,8 @@ class Task:
     out, an iterable of non-empty strings that is not a str or bytes, stored as a tuple (DESIGN 4.2 v1.1099).
     An item with white space at either end is refused, as a model's family is (DESIGN 4.1 v1.1100).
     From v1.1106 ``name`` is a non-empty ``str`` whose type is ``str`` itself, with no white space at either end,
-    checked first (DESIGN 4.2 v1.1106).
+    checked first (DESIGN 4.2 v1.1106). From v1.1133 a name holds no white space right before or after an ``@``
+    (DESIGN 4.3 v1.1133), checked right after.
     From v1.1114 each key of ``slices`` is a slice name in that form that holds no ``@`` (DESIGN 4.2 v1.1114).
     From v1.1123 ``shadow_route`` has no white space at either end, a padded one refused whatever the ``shadow_rate``,
     and a ``Router`` refuses a task whose shadow is on and whose route its registry lacks (DESIGN 4.2 v1.1123).

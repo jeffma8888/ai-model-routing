@@ -19,7 +19,7 @@ from typing import Dict, Iterable, List, Optional, Sequence, Tuple, Union
 
 from .procedures import is_procedure_id
 from .registry import Registry
-from .tasks import Workflow, _json_value, is_slice_name, parse_cascade_id
+from .tasks import Workflow, _json_value, _spaced_at, is_slice_name, parse_cascade_id
 
 PathLike = Union[str, Path]
 
@@ -69,6 +69,8 @@ def _check_task_key(value: object) -> None:
     _check_key("task", value)
     if value != value.strip():  # DESIGN 4.3 v1.1132: a plain str here, so its repr cannot raise
         raise ValueError(f"task must have no white space at either end, got {value!r}")
+    if _spaced_at(value):  # DESIGN 4.3 v1.1133: no slice makes a key with white space beside its @
+        raise ValueError(f"task must have no white space beside '@', got {value!r}")
 
 
 def _is_int(value: object) -> bool:
@@ -502,7 +504,8 @@ class Stats:
         trials (default: all of them), on any key but a cascade or procedure one (DESIGN 4.3
         v1.671). ``task`` and ``model_id`` must each be a non-empty str, checked first (DESIGN 4.3
         v1.1095), and a str subclass is refused. From v1.1132 ``task`` must also have no white space at either end
-        (DESIGN 4.3 v1.1132), checked before ``model_id``. Raises ``ValueError`` and adds nothing when any argument
+        (DESIGN 4.3 v1.1132), checked before ``model_id``. From v1.1133 ``task`` must also hold no white space right
+        before or after an ``@`` (DESIGN 4.3 v1.1133), checked next. Raises ``ValueError`` and adds nothing when any argument
         is invalid.
         """
         _check_task_key(task)
@@ -764,6 +767,8 @@ class Stats:
                 raise ValueError(f"{path}: task and model must be non-empty strings: {row!r}")
             if task != task.strip():  # DESIGN 4.3 v1.1132
                 raise ValueError(f"{path}: task must have no white space at either end: {row!r}")
+            if _spaced_at(task):  # DESIGN 4.3 v1.1133
+                raise ValueError(f"{path}: task must have no white space beside '@': {row!r}")
             if not (_is_int(successes) and _is_int(trials)):
                 raise ValueError(f"{path}: successes and trials must be integers: {row!r}")
             present = [k for k in _TOKEN_KEYS if k in row]
