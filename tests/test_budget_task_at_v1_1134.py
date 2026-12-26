@@ -1,0 +1,298 @@
+"""DESIGN 4.6 v1.1134 (row BUD4, 4.3 v1.1133's not in this version; 4.6 v1.1108, 4.3 v1.1133, 4.2 v1.511): a budget's
+`task` holds no white space right before or after an `@`, as a task's name does from 4.3 v1.1133, so a budget naming
+`judge @hard`, a task no `Task` can now be, is refused where it is built and where `load_budgets` reads it, not kept as
+a cap that applies to no call; `@` itself stays allowed, and `tags` and a model's `scope_tasks` are untouched.
+Committed ahead of the code (v1.1134 red commit).
+"""
+
+import contextlib
+import io
+import json
+from pathlib import Path
+
+import pytest
+
+import model_routing
+from model_routing import (Budget, BudgetExceeded, BudgetLedger, Completion, Executor, FakeProvider, Model, Registry,
+                           Router, Stats, Task, budget_report)
+from model_routing import budget as budget_module
+from model_routing import tasks as tasks_module
+from model_routing.budget import load_budgets
+from model_routing.cli import main
+
+ROOT = Path(__file__).resolve().parents[1]
+DESIGN = ROOT / "DESIGN.md"
+CHANGELOG = ROOT / "CHANGELOG.md"
+END = "; earlier versions are in CHANGELOG.md)"
+NO_DASH = ("\u2013", "\u2014")
+AT_WORDS = "budget 'b' task must have no white space beside '@', got "
+TASK_WORDS = "budget 'b' task must be None or a non-empty string with no white space at either end, got "
+NAME_WORDS = "budget name must be a non-empty string with no white space at either end, got "
+MARK = "restated at v1.1134, row BUD4"
+MSG = [{"role": "user", "content": "hi"}]
+PROBE = ["judge @hard", "judge@ hard", "judge\t@hard", "a @ b", "judge@\nhard", "a@b @c", "judge\u3000@hard",
+         "judge\u00a0@hard"]
+TAKEN = ["judge@hard", "a@b", "support@deep", "judge task@hard", "judge task", "@hard", "judge@", "a@@b",
+         "judge\u200b@hard", "judge@\u200bhard", "jduge"]
+CLAUSE = ("v1.1134, spec, code and tests: a `Budget` refuses a `task` with white space right before or after an `@`, "
+          "`judge @hard` say, a name no task can hold from 4.3 v1.1133, so a budget so written is refused where it is "
+          "built, not kept as a cap that applies to no call (row BUD4)")
+LINE = ("- v1.1134 (2026-12-26): spec, code and tests (4.6, row BUD4, 4.3 v1.1133's not in this version). `Budget` and "
+        "`load_budgets` refuse a budget's `task` with white space right before or after an `@`, `judge @hard` say, as "
+        "`budget '<name>' task must have no white space beside '@', got <repr>`, since from 4.3 v1.1133 no task can be "
+        "so named and such a budget capped no call; `tags` and a model's `scope_tasks` are untouched.")
+
+
+def _no_dash(text):
+    return text.isascii() and not any(d in text for d in NO_DASH)
+
+
+def _lines():
+    return DESIGN.read_text(encoding="utf-8").split("\n")
+
+
+def _refused(name="b", **kwargs):
+    with pytest.raises(ValueError) as raised:
+        Budget(name, kwargs.pop("limit_usd", 1.0), kwargs.pop("mode", "refuse"), **kwargs)
+    return str(raised.value)
+
+
+# --- Budget(...) -------------------------------------------------------------------------------------------------
+
+@pytest.mark.parametrize("task", PROBE)
+def test_budget_refuses_a_task_with_white_space_beside_an_at(task):
+    assert _refused(task=task) == AT_WORDS + repr(task)
+
+
+def test_the_probe_task_is_refused_as_the_spec_quotes():
+    with pytest.raises(ValueError) as raised:
+        Budget(name="b", limit_usd=1.0, mode="refuse", task="judge @hard")
+    assert str(raised.value) == "budget 'b' task must have no white space beside '@', got 'judge @hard'"
+
+
+def test_the_refusal_names_the_budget():
+    assert _refused("judge cap", task="judge @hard") == (
+        "budget 'judge cap' task must have no white space beside '@', got 'judge @hard'")
+
+
+@pytest.mark.parametrize("task", TAKEN)
+def test_the_tasks_the_rule_allows_are_stored_as_given(task):
+    budget = Budget("b", 1.0, "refuse", task=task)
+    assert budget.task == task and type(budget.task) is str
+    assert budget.applies(task, {}) and not budget.applies(task + "x", {})
+
+
+def test_none_is_still_taken():
+    assert Budget("b", 1.0, "refuse").task is None
+
+
+@pytest.mark.parametrize("task", PROBE)
+def test_a_task_no_task_name_can_hold(task):
+    # the rule's reason: from 4.3 v1.1133 no Task is so named, so no router, now or later, holds the budget's task
+    with pytest.raises(ValueError) as raised:
+        Task(name=task, bar=0.7)
+    assert str(raised.value) == "task name must have no white space beside '@', got " + repr(task)
+
+
+# --- the order of the checks -------------------------------------------------------------------------------------
+
+@pytest.mark.parametrize("task", [" judge @hard", "judge @hard ", "\tjudge @hard"])
+def test_a_padded_task_keeps_v1_1108s_words(task):
+    assert _refused(task=task) == TASK_WORDS + repr(task)
+
+
+def test_a_padded_name_keeps_v1_1131s_words():
+    assert _refused(" b ", task="judge @hard") == NAME_WORDS + "' b '"
+
+
+@pytest.mark.parametrize("kwargs,words", [
+    ({"limit_usd": -1}, "budget 'b' limit_usd must be above 0, got -1"),
+    ({"limit_usd": float("nan")}, "budget 'b' limit_usd must be a finite number >= 0, got nan"),
+    ({"mode": "explode"}, "budget 'b' mode must be one of ('warn', 'refuse', 'downgrade'), got 'explode'"),
+    ({"window": "week"}, "budget 'b' window must be one of ('total', 'day', 'month'), got 'week'"),
+], ids=["negative limit", "nan limit", "mode", "window"])
+def test_the_checks_before_task_come_first(kwargs, words):
+    assert _refused(task="judge @hard", **kwargs) == words
+
+
+@pytest.mark.parametrize("kwargs", [{"tags": {" team ": "x"}}, {"tags": {"team": 5}}, {"tags": 5}, {"strict": "yes"},
+                                    {"mode": "warn", "strict": True}],
+                         ids=["padded tag", "tag no str", "tags no mapping", "strict no bool", "strict warn"])
+def test_the_task_is_checked_before_tags_and_strict(kwargs):
+    assert _refused(task="judge @hard", **kwargs) == AT_WORDS + "'judge @hard'"
+
+
+# --- tags and scopes are untouched -------------------------------------------------------------------------------
+
+def test_tags_holding_white_space_beside_an_at_are_taken():
+    budget = Budget("b", 1.0, "refuse", tags={"tier": "a @b", "a @b": "x"})
+    assert budget.tags == {"tier": "a @b", "a @b": "x"}
+    assert budget.applies("judge", {"tier": "a @b", "a @b": "x", "other": "y"}) and not budget.applies("judge", {})
+
+
+def test_a_scope_entry_with_white_space_beside_an_at_is_still_built_and_listed():
+    registry = Registry([Model(id="fiction/cheap", family="small", price_in=1.0, price_out=2.0, context_window=8000,
+                               scope_tasks=("judge @hard",))])
+    assert registry.get("fiction/cheap").scope_tasks == ("judge @hard",)
+    router = Router(registry, {"judge@hard": Task(name="judge@hard", bar=0.7)}, Stats())
+    assert router.scope_misses() == (("fiction/cheap", "judge @hard"),)
+
+
+# --- the executor: the probe's slip ------------------------------------------------------------------------------
+
+def _executor(budget):
+    registry = Registry([Model(id="fiction/cheap", family="small", price_in=1.0, price_out=2.0, context_window=8000),
+                         Model(id="fiction/strong", family="big", price_in=5.0, price_out=10.0, context_window=8000)])
+    stats = Stats()
+    stats.add("judge@hard", "fiction/cheap", 90, 100)
+    stats.add("judge@hard", "fiction/strong", 95, 100)
+    router = Router(registry, {"judge@hard": Task(name="judge@hard", bar=0.7, min_samples=10)}, stats)
+    ok = lambda messages: Completion(text="ok", input_tokens=10, output_tokens=5)
+    provider = FakeProvider({"fiction/cheap": ok, "fiction/strong": ok})
+    return Executor(router, provider, ledger=BudgetLedger([budget])), provider
+
+
+def _three(executor, **kwargs):
+    out = []
+    for _ in range(3):
+        try:
+            out.append(executor.call("judge@hard", MSG, **kwargs).model)
+        except BudgetExceeded as exc:
+            out.append(("refused", exc.budget.name))
+    return out
+
+
+def test_a_budget_on_the_task_with_an_at_refuses_every_call():
+    executor, provider = _executor(Budget("b", 0.00001, "refuse", task="judge@hard"))
+    assert _three(executor) == [("refused", "b")] * 3 and provider.calls == []
+
+
+def test_the_slip_no_longer_builds_a_cap_that_pays_every_call():
+    with pytest.raises(ValueError) as raised:
+        _executor(Budget("b", 0.00001, "refuse", task="judge @hard"))
+    assert str(raised.value) == AT_WORDS + "'judge @hard'"
+
+
+def test_a_budget_on_tags_with_an_at_refuses_every_tagged_call():
+    executor, provider = _executor(Budget("b", 0.00001, "refuse", tags={"tier": "a @b"}))
+    assert _three(executor, tags={"tier": "a @b"}) == [("refused", "b")] * 3 and provider.calls == []
+
+
+# --- load_budgets, the ledger, the report and the demo -----------------------------------------------------------
+
+def _file(tmp_path, *tasks):
+    path = tmp_path / "budgets.json"
+    path.write_text(json.dumps({"budgets": [{"name": f"b{i}" if i else "b", "limit_usd": 1.0, "mode": "refuse",
+                                             "task": task} for i, task in enumerate(tasks)]}), encoding="utf-8")
+    return path
+
+
+@pytest.mark.parametrize("task", PROBE)
+def test_load_budgets_passes_the_refusal_on(tmp_path, task):
+    with pytest.raises(ValueError) as raised:
+        load_budgets(_file(tmp_path, task))
+    assert str(raised.value) == AT_WORDS + repr(task)
+
+
+def test_load_budgets_refuses_at_the_row_that_holds_it(tmp_path):
+    with pytest.raises(ValueError) as raised:
+        load_budgets(_file(tmp_path, "judge@hard", "a@ b"))
+    assert str(raised.value) == "budget 'b1' task must have no white space beside '@', got 'a@ b'"
+
+
+def test_load_budgets_takes_the_tasks_the_rule_allows(tmp_path):
+    budgets = load_budgets(_file(tmp_path, "judge@hard", None, "@hard", "a@@b"))
+    assert [budget.task for budget in budgets] == ["judge@hard", None, "@hard", "a@@b"]
+
+
+def test_the_ledger_and_the_report_take_the_tasks_the_rule_allows():
+    budgets = [Budget("b", 1.0, "warn", task="judge@hard"), Budget("c", 1.0, "warn", task="a@b")]
+    assert [budget.task for budget in BudgetLedger(budgets).budgets] == ["judge@hard", "a@b"]
+    assert [row["budget"] for row in budget_report([], budgets)] == ["b", "c"]
+
+
+def test_demo_budgets_exits_2_with_one_error_line(tmp_path):
+    path = _file(tmp_path, "judge @hard")
+    out, err = io.StringIO(), io.StringIO()
+    with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
+        code = main(["demo", "--out", str(tmp_path / "demo"), "--budgets", str(path)])
+    assert code == 2 and out.getvalue() == ""
+    assert err.getvalue() == "error: " + AT_WORDS + "'judge @hard'\n"
+    assert not (tmp_path / "demo").exists()
+
+
+# --- code and docs -----------------------------------------------------------------------------------------------
+
+def test_the_check_is_tasks_spaced_at_not_a_copy():
+    assert budget_module._spaced_at is tasks_module._spaced_at
+
+
+def test_the_docstring_names_the_rule():
+    doc = " ".join(Budget.__doc__.split())
+    assert "From v1.1134 a ``task`` holds no white space right before or after an ``@`` either, as a task's name " \
+           "does (4.3 v1.1133), checked after its form (4.6 v1.1134)." in doc
+
+
+def test_the_package_keeps_its_names():
+    assert len(model_routing.__all__) == 93 and "_spaced_at" not in model_routing.__all__
+
+
+def _block():
+    lines = _lines()
+    at = [i for i, x in enumerate(lines) if x.startswith("- v1.1134 a budget's task with no white space beside an `@` "
+                                                         "(row BUD4, ")]
+    assert len(at) == 1
+    at = at[0]
+    end = next(i for i in range(at + 1, len(lines)) if not lines[i].startswith("  - "))
+    return lines, at, end
+
+
+def test_the_block_follows_v1_1131s_and_precedes_v1_786():
+    lines, at, end = _block()
+    assert lines[at - 1].startswith("  - Tests (tests/test_budget_name_v1_1131.py): ")
+    assert lines[end].startswith("- v1.786 rate limits (row BUDGET2a)")
+    head = max(i for i in range(at) if lines[i].startswith("### "))
+    assert lines[head] == "### 4.6 Budgets (`budget.py`, v1.595, row B1a)"
+    assert [x.split(":", 1)[0] for x in lines[at + 1:end]] == [
+        "  - Rule", "  - Messages", "  - Commands", "  - Tags and scopes", "  - No major version", "  - Unchanged",
+        "  - Restated in place", "  - Code", "  - Tests (tests/test_budget_task_at_v1_1134.py)"]
+    for x in lines[at:end]:
+        assert _no_dash(x) and len(x.encode("utf-8")) <= 6000 and "``" not in x
+
+
+def test_the_block_states_the_words_the_code_gives():
+    lines, at, end = _block()
+    text = "\n".join(lines[at:end])
+    assert "`budget '<name>' task must have no white space beside '@', got <repr>`" in text
+    assert "is refused as `" + _refused(task="judge @hard") + "`" in text
+    assert "`Budget(name=\"b\", limit_usd=1.0, mode=\"refuse\", task=\"judge @hard\")`" in text
+    assert "`Router.scope_misses()`" in text and "`[ @]`" in text and "`{\"tier\": \"a @b\"}`" in text
+    assert "`_spaced_at`" in text and "tests/test_budget_task_at_v1_1134.py" in text
+    assert "`name`, `limit_usd`, `mode`, `window`, `task`, `tags`, `strict`" in text
+
+
+def test_three_items_gain_their_restated_parentheses():
+    lines = _lines()
+    [item] = [x for x in lines if x.startswith("- `@dataclass(frozen=True) class Budget`: ")]
+    assert ("`task` None or a non-empty `str`, from v1.1134 with no white space right before or after an `@` "
+            "(" + MARK + "); `tags` a mapping of `str` to `str`, stored as a new `dict`.") in item
+    [taken] = [x for x in lines if x.startswith("  - Taken: a `task` that names no task of an executor's router, ")]
+    assert ("as 5.2 v1.1091 takes an exclusion that no registry model holds (from v1.1134 not a `task` with white "
+            "space right before or after an `@`, which no task's name holds from 4.3 v1.1133, so no router, now or "
+            "later, holds it, 4.6 v1.1134; " + MARK + "). A budget's `name` is taken as at v1.1107") in taken
+    [later] = [x for x in lines if x.startswith("  - v1.1133 not in this version: ")]
+    assert ("and a budget's task is row BUD4 (taken at v1.1134: a budget's `task` so written is refused, while a "
+            "model's `scope_tasks` entry keeps 4.2 v1.1106's form, 4.6 v1.1134; " + MARK + "). A slice's name") in later
+    assert sum(MARK in x for x in lines) == 4  # three restated items and v1.1134's own restated item
+
+
+def test_the_changelog_ends_with_v1_1134_and_the_status_line_leads_with_it():
+    line = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")
+    assert line[-1] == LINE
+    assert line[-2].startswith("- v1.1133 (2026-12-26): ")
+    assert sum(x.startswith("- v1.1134 ") for x in line) == 1
+    assert _no_dash(LINE) and len(LINE.encode("utf-8")) <= 600 and " bytes" not in LINE
+    status = _lines()[2]
+    assert status.startswith("Status: v1.1134, 2026-12-26 (" + CLAUSE + "; v1.1133, spec, code and tests: ")
+    assert status.endswith("(row CI38e)" + END) and "(row CI38d)" not in status and "; v1.1129, " not in status
+    assert status.count("; v1.") == 4 and _no_dash(status) and len(status.encode("utf-8")) <= 6000

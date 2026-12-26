@@ -207,10 +207,12 @@ def _block():
     return lines, at, end
 
 
-def test_the_block_follows_v1_1108s_block_and_precedes_v1_786():
+def test_the_block_follows_v1_1108s_block_and_precedes_v1_1134s():
+    # named test_the_block_follows_v1_1108s_block_and_precedes_v1_786 until v1.1134 (row BUD4), whose block
+    # follows it
     lines, at, end = _block()
     assert lines[at - 1].startswith("  - Tests: tests/test_budget_scope_v1_1108.py, ")
-    assert lines[end].startswith("- v1.786 rate limits (row BUDGET2a)")
+    assert lines[end].startswith("- v1.1134 a budget's task with no white space beside an `@` (row BUD4, ")  # from v1.1134 (row BUD4)
     four6 = "\n".join(lines).split("### 4.6 Budgets", 1)[1].split("\n### ", 1)[0]
     assert "\n".join(lines[at:end]) in four6
     heads = [x.split(":", 1)[0] for x in lines[at + 1:end]]
@@ -262,16 +264,18 @@ def test_the_changelog_holds_v1_1131_and_its_clause_comes_second_in_the_status_l
     # named test_the_changelog_ends_with_v1_1131_and_the_status_line_leads_with_it until v1.1132 (row STKEY2),
     # whose line follows it and whose clause leads
     line = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")
-    assert line[-3] == LINE
-    assert line[-4].startswith("- v1.1130 (2026-12-26): ")
-    assert line[-2].startswith("- v1.1132 (2026-12-26): ")  # from v1.1132 (row STKEY2)
-    assert line[-1].startswith("- v1.1133 (2026-12-26): ")  # from v1.1133 (row STKEY3)
+    assert line[-4] == LINE
+    assert line[-5].startswith("- v1.1130 (2026-12-26): ")
+    assert line[-3].startswith("- v1.1132 (2026-12-26): ")  # from v1.1132 (row STKEY2)
+    assert line[-2].startswith("- v1.1133 (2026-12-26): ")  # from v1.1133 (row STKEY3)
+    assert line[-1].startswith("- v1.1134 (2026-12-26): ")  # from v1.1134 (row BUD4)
     assert sum(x.startswith("- v1.1131 ") for x in line) == 1
     assert _no_dash(LINE) and len(LINE.encode("utf-8")) <= 600 and " bytes" not in LINE
     status = _lines()[2]
-    assert status.startswith("Status: v1.1133, 2026-12-26 (v1.1133, ")  # the newest version leads (each version moves this pin)
+    assert status.startswith("Status: v1.1134, 2026-12-26 (v1.1134, ")  # the newest version leads (each version moves this pin)
     assert status.count("(row STKEY2); " + CLAUSE + "; v1.1130, spec, code and tests: ") == 1  # from v1.1132 (row STKEY2)
-    assert status.endswith("(row CI38d)" + END) and "(row PRIOR1)" not in status and "; v1.1126, " not in status  # from v1.1133 (row STKEY3)
+    assert status.endswith("(row CI38e)" + END) and "(row PRIOR1)" not in status and "; v1.1126, " not in status  # from v1.1134 (row BUD4)
     assert "; v1.1127, " not in status and "(row CASC1)" not in status  # from v1.1132 (row STKEY2)
     assert "; v1.1128, " not in status and "(row SCOPE3)" not in status  # from v1.1133 (row STKEY3)
+    assert "; v1.1129, " not in status and "(row CI38d)" not in status  # from v1.1134 (row BUD4)
     assert status.count("; v1.") == 4 and _no_dash(status) and len(status.encode("utf-8")) <= 6000
