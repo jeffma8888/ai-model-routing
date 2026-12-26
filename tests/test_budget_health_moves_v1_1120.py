@@ -23,6 +23,7 @@ from test_call_delegated_pair import BRIEF as PAIR_BRIEF, decide
 from test_call_pair import MESSAGES as PAIR_MESSAGES, harness
 from test_delegated_rate_limits import BRIEF, _decision as delegate_decision, _router as delegated_router
 from test_executor_health import MESSAGES, _down, _executor, _ok
+from test_procedure_rate_limits import PID, SMALL, _proc, _router as procedure_router, _two_calls
 from test_select_pair import LEAVES as PAIR_LEAVES, ROOTS as PAIR_ROOTS, router as pair_router
 from test_workflow_rate_limits import MESSAGES as STEP_MESSAGES, SCRIPT, WF, _router as workflow_router
 
@@ -163,6 +164,26 @@ def test_a_workflow_step_ending_on_a_budget_refusal_carries_its_own_calls_skips(
     model, moves = _expected(mode, opened, "f/small", "f/large")
     _check(raised.value, log, provider, model, moves)
     assert raised.value.decision.task == "extract"  # the step's own call
+
+
+# --- a strict budget's refusal of a procedure entry (7 v1.597) ---------------------------------------------------
+
+@MODES
+def test_a_strict_budgets_refusal_of_a_procedure_entry_after_a_skip_carries_the_skip(mode):
+    # under cost_blind the route is f/b then the procedure; f/b, open, is skipped, and a strict budget refuses the
+    # procedure entry, whose tool cost has no bound: a refuse budget at once, a downgrade one as the call's last move
+    ledger = BudgetLedger([Budget("s", 1.0, mode, strict=True, tags=TAGS)])
+    executor, provider, log, clock = _executor({"f/m": _ok, "f/b": _down}, router=procedure_router(),
+                                               open_after_errors=1, ledger=ledger)
+    with pytest.raises(AllModelsFailed):  # an untagged call on f/b alone: its error opens it
+        executor.call("t", SMALL, "cost_blind", exclude_models=[PID])
+    provider.script["f/b"] = _ok
+    del provider.calls[:]
+    with pytest.raises(BudgetExceeded) as raised:
+        executor.call("t", SMALL, "cost_blind", procedures=[_proc(_two_calls)], tags=TAGS)
+    exc = raised.value
+    assert exc.model == PID and exc.unbounded and exc.budget.name == "s" and provider.calls == []
+    assert isinstance(exc.health_moves, tuple) and list(exc.health_moves) == [_skip("f/b")]
 
 
 # --- the pair path keeps the class's () ---------------------------------------------------------------------------
