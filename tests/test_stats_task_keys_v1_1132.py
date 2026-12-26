@@ -1,0 +1,281 @@
+"""DESIGN 4.3 v1.1132 (row STKEY2, SCOUT iter 1120 probe; 4.3 v1.1095, 4.2 v1.1106, v1.1114 and v1.1115): `Stats.add`
+and `Stats.load` refuse a task key with white space at either end, ` judge` or `judge@hard ` say, the form no `Task`
+reads, so counts written under such a key are no longer kept where no `select` reads them; white space inside a key,
+`judge@ hard` and `judge @hard` included, and a padded model key are still taken. Committed ahead of the code (v1.1132
+red commit).
+"""
+
+import json
+from pathlib import Path
+
+import pytest
+
+import model_routing
+from model_routing import Model, Outcome, Registry, Router, Stats, Task, calibrate_from_results, evaluate
+from model_routing import stats as stats_module
+from model_routing.stats import item_outcomes
+
+ROOT = Path(__file__).resolve().parents[1]
+DESIGN = ROOT / "DESIGN.md"
+CHANGELOG = ROOT / "CHANGELOG.md"
+END = "; earlier versions are in CHANGELOG.md)"
+NO_DASH = ("\u2013", "\u2014")
+CHEAP, STRONG = "fiction/cheap", "fiction/strong"
+REG = Registry([Model(id=CHEAP, family="small", price_in=1.0, price_out=2.0, context_window=8000),
+                Model(id=STRONG, family="large", price_in=10.0, price_out=20.0, context_window=8000)])
+PADDED_WORDS = "task must have no white space at either end, got "
+MARK = "restated at v1.1132, row STKEY2"
+PROBE_KEYS = [" judge", "judge ", "judge\t", "judge@hard ", " judge@hard", "\tjudge", " ", "\t", "judge\n"]
+TAKEN_KEYS = ["judge", "judge task", "judge@ hard", "judge @hard", "judge@hard", "\u200bjudge", "judge\u200b"]
+CLAUSE = ("v1.1132, spec, code and tests: `Stats.add` and `Stats.load` refuse a task key with white space at either "
+          "end, ` judge` or `judge@hard ` say, the form no `Task` reads from 4.2 v1.1106 and v1.1114, so counts written "
+          "under such a key are no longer kept where no `select` reads them while the task routes as if its model had "
+          "no trials (row STKEY2)")
+LINE = ("- v1.1132 (2026-12-26): spec, code and tests (4.3, row STKEY2, SCOUT iter 1120 probe). `Stats.add` and "
+        "`Stats.load` refuse a task key with white space at either end, ` judge` or `judge@hard ` say, as `task must "
+        "have no white space at either end, got <repr>`, since from 4.2 v1.1106 and v1.1114 no `Task` reads such a key; "
+        "white space inside a key, `judge@ hard` included, and a padded model key are still taken.")
+
+
+def _no_dash(text):
+    return text.isascii() and not any(d in text for d in NO_DASH)
+
+
+def _lines():
+    return DESIGN.read_text(encoding="utf-8").split("\n")
+
+
+# --- Stats.add ----------------------------------------------------------------------------------------------------
+
+@pytest.mark.parametrize("task", PROBE_KEYS)
+def test_add_refuses_a_padded_task_key_and_adds_nothing(task):
+    stats = Stats()
+    with pytest.raises(ValueError) as info:
+        stats.add(task, CHEAP, 95, 100, input_tokens=10, output_tokens=5)
+    assert str(info.value) == PADDED_WORDS + repr(task)
+    assert stats.items() == [] and stats.get(task, CHEAP) == (0, 0) and stats.tokens(task, CHEAP) == (0, 0, 0)
+
+
+def test_the_probe_words_in_full():
+    with pytest.raises(ValueError) as info:
+        Stats().add(" judge", CHEAP, 95, 100)
+    assert str(info.value) == "task must have no white space at either end, got ' judge'"
+
+
+def test_the_task_is_checked_before_the_model_and_the_counts():
+    with pytest.raises(ValueError, match="^task must have no white space at either end, got 'judge '$"):
+        Stats().add("judge ", None, -1, 0)
+    with pytest.raises(ValueError, match="^task must be a non-empty string, got ''$"):  # v1.1095's words kept
+        Stats().add("", " x", 1, 2)
+    with pytest.raises(ValueError, match="^task must be a non-empty string, got 5$"):
+        Stats().add(5, CHEAP, 1, 2)
+    with pytest.raises(ValueError, match="^model_id must be a non-empty string, got None$"):
+        Stats().add("judge", None, 1, 2)
+
+
+def test_a_str_subclass_keeps_v1_1095s_words_padded_or_not():
+    class Name(str):
+        pass
+    with pytest.raises(ValueError) as info:
+        Stats().add(Name(" judge"), CHEAP, 1, 2)
+    assert str(info.value) == "task must be a non-empty string, got ' judge' of type Name"
+
+
+@pytest.mark.parametrize("task", TAKEN_KEYS)
+def test_a_key_the_rule_allows_is_kept_by_a_save_and_a_load(tmp_path, task):
+    stats = Stats()
+    stats.add(task, CHEAP, 9, 10)
+    path = tmp_path / "s.json"
+    stats.save(path)
+    loaded = Stats.load(path)
+    assert loaded.get(task, CHEAP) == (9, 10) and loaded.items() == stats.items() == [((task, CHEAP), (9, 10))]
+
+
+def test_a_padded_model_key_is_still_taken(tmp_path):
+    stats = Stats()
+    stats.add("judge", " fiction/cheap", 9, 10)
+    stats.add("judge", "fiction/cheap ", 3, 4)
+    path = tmp_path / "s.json"
+    stats.save(path)
+    assert Stats.load(path).items() == [(("judge", " fiction/cheap"), (9, 10)), (("judge", "fiction/cheap "), (3, 4))]
+
+
+def test_merge_meets_no_padded_key():
+    left, right = Stats(), Stats()
+    left.add("judge", CHEAP, 1, 2)
+    with pytest.raises(ValueError, match="^task must have no white space at either end, got 'judge '$"):
+        right.add("judge ", CHEAP, 3, 4)
+    right.add("judge", CHEAP, 3, 4)
+    assert left.merge(right).items() == [(("judge", CHEAP), (4, 6))]
+
+
+def test_get_reads_nothing_for_a_padded_key():
+    stats = Stats()
+    stats.add("judge", CHEAP, 9, 10)
+    assert stats.get(" judge", CHEAP) == (0, 0) and stats.get("judge ", CHEAP) == (0, 0)
+
+
+# --- Stats.load ---------------------------------------------------------------------------------------------------
+
+@pytest.mark.parametrize("task", [" judge", "judge ", "judge@hard ", "judge\t", " "])
+def test_load_refuses_a_padded_task_naming_the_file_and_the_row(tmp_path, task):
+    row = {"task": task, "model": CHEAP, "successes": 95, "trials": 100}
+    path = tmp_path / "s.json"
+    path.write_text(json.dumps({"stats": [{"task": "judge", "model": STRONG, "successes": 1, "trials": 2}, row]}),
+                    encoding="utf-8")
+    with pytest.raises(ValueError) as info:
+        Stats.load(path)
+    assert str(info.value) == f"{path}: task must have no white space at either end: {row!r}"
+
+
+def test_load_checks_the_padded_task_before_the_counts_and_after_v1_1095s_check(tmp_path):
+    path = tmp_path / "s.json"
+    bad_counts = {"task": "judge ", "model": CHEAP, "successes": "x", "trials": 2.5}
+    path.write_text(json.dumps({"stats": [bad_counts]}), encoding="utf-8")
+    with pytest.raises(ValueError) as info:
+        Stats.load(path)
+    assert str(info.value) == f"{path}: task must have no white space at either end: {bad_counts!r}"
+    no_model = {"task": "judge ", "model": "", "successes": 1, "trials": 2}
+    path.write_text(json.dumps({"stats": [no_model]}), encoding="utf-8")
+    with pytest.raises(ValueError) as info:
+        Stats.load(path)
+    assert str(info.value) == f"{path}: task and model must be non-empty strings: {no_model!r}"
+
+
+@pytest.mark.parametrize("task", ["judge@ hard", "judge @hard", "judge task"])
+def test_load_takes_inner_white_space(tmp_path, task):
+    path = tmp_path / "s.json"
+    path.write_text(json.dumps({"stats": [{"task": task, "model": CHEAP, "successes": 1, "trials": 2}]}),
+                    encoding="utf-8")
+    assert Stats.load(path).items() == [((task, CHEAP), (1, 2))]
+
+
+# --- routing --------------------------------------------------------------------------------------------------------
+
+def test_the_probes_select_control_routes_to_the_cheap_model():
+    stats = Stats()
+    stats.add("judge", CHEAP, 95, 100)
+    stats.add("judge", STRONG, 99, 100)
+    assert Router(REG, {"judge": Task(name="judge", bar=0.7)}, stats).select("judge").primary == CHEAP
+
+
+def test_a_task_named_with_an_at_and_inner_white_space_routes_on_its_counts():
+    stats = Stats()
+    stats.add("judge @hard", CHEAP, 95, 100)
+    stats.add("judge @hard", STRONG, 99, 100)
+    task = Task(name="judge @hard", bar=0.7)
+    assert Router(REG, {"judge @hard": task}, stats).select("judge @hard").primary == CHEAP
+
+
+# --- other writers ----------------------------------------------------------------------------------------------------
+
+@pytest.mark.parametrize("row", [{"task": " t", "model": "m/x", "correct": True},
+                                 {"task": "t ", "model": "m/x", "correct": True, "slice": "hard"},
+                                 {"task": "t\t", "model": "m/x", "prediction": "a", "gold": "a", "item": "i"}])
+def test_calibrate_from_results_refuses_a_padded_task_in_adds_words(row):
+    with pytest.raises(ValueError) as info:
+        calibrate_from_results([{"task": "t", "model": "m/x", "correct": True}, row])
+    assert str(info.value) == PADDED_WORDS + repr(row["task"])
+
+
+def test_calibrate_from_results_takes_a_sliced_row_on_a_plain_task():
+    stats = calibrate_from_results([{"task": "t", "model": "m/x", "correct": True, "slice": "hard"}])
+    assert stats.items() == [(("t", "m/x"), (1, 1)), (("t@hard", "m/x"), (1, 1))]
+
+
+def test_item_outcomes_refuses_a_padded_task_in_adds_words():
+    row = {"task": " t", "model": "m/x", "item": "i", "correct": True}
+    with pytest.raises(ValueError) as info:
+        item_outcomes([row], dataset_sha256="0" * 64)
+    assert str(info.value) == "task must have no white space at either end, got ' t'"
+
+
+def test_evaluate_keeps_v1_1106s_words_for_a_padded_matrix_task():
+    outcomes = [Outcome(" t", str(i), CHEAP, True, 0.1) for i in range(30)]
+    with pytest.raises(ValueError) as info:
+        evaluate(outcomes, bars=[0.5], seeds=[0])
+    assert str(info.value) == "task name must be a non-empty string with no white space at either end, got ' t'"
+
+
+def test_a_workflows_counts_are_untouched():
+    stats = Stats()
+    stats.add_workflow_runs("w", [("a", CHEAP), ("b", STRONG)], 3, 4, 0.5)
+    assert stats.workflow_ids() == ["w"] and stats.items() == []
+
+
+# --- the code, the docs -----------------------------------------------------------------------------------------
+
+def test_the_code_checks_the_task_by_its_own_helper():
+    assert stats_module._check_task_key("judge") is None
+    with pytest.raises(ValueError, match="^task must have no white space at either end, got 'judge '$"):
+        stats_module._check_task_key("judge ")
+    assert "_check_task_key(task)" in Path(stats_module.__file__).read_text(encoding="utf-8")
+
+
+def test_the_docstring_names_the_rule():
+    doc = " ".join(Stats.add.__doc__.split())
+    assert "From v1.1132 ``task`` must also have no white space at either end (DESIGN 4.3 v1.1132)" in doc
+    assert ("``task`` and ``model_id`` must each be a non-empty str, checked first (DESIGN 4.3 v1.1095), and a "
+            "str subclass is refused." in doc)
+
+
+def test_the_package_keeps_its_names():
+    assert len(model_routing.__all__) == 93 and "_check_task_key" not in model_routing.__all__
+
+
+def _block():
+    lines = _lines()
+    at = [i for i, x in enumerate(lines) if x.startswith("- v1.1132 stats task keys in a task name's form ")]
+    assert len(at) == 1
+    at = at[0]
+    end = next(i for i in range(at + 1, len(lines)) if not lines[i].startswith("  - "))
+    return lines, at, end
+
+
+def test_the_block_follows_v1_1095s_and_ends_4_3():
+    lines, at, end = _block()
+    assert lines[at - 1].startswith("  - v1.1095 code and tests: ")
+    assert lines[end] == "" and lines[end + 1] == "### 4.4 Priors (`priors.py`)"
+    head = max(i for i in range(at) if lines[i].startswith("### "))
+    assert lines[head] == "### 4.3 Quality statistics (`stats.py`)"
+    assert [x.split(":", 1)[0] for x in lines[at + 1:end]] == [
+        "  - v1.1132 the rule", "  - v1.1132 messages", "  - v1.1132 readers", "  - v1.1132 not in this version",
+        "  - v1.1132 no major version", "  - v1.1132 unchanged", "  - v1.1132 restated in place",
+        "  - v1.1132 code and tests"]
+    for x in lines[at:end]:
+        assert _no_dash(x) and len(x.encode("utf-8")) <= 6000 and "``" not in x
+
+
+def test_the_block_states_the_words_the_code_gives():
+    lines, at, end = _block()
+    text = "\n".join(lines[at:end])
+    assert "`task must have no white space at either end, got <repr>`" in text
+    assert "`ValueError: task must have no white space at either end, got ' judge'`" in text
+    assert "`<path>: task must have no white space at either end: <row>`" in text
+    assert "`task must be a non-empty string, got <value>`" in text
+    assert "row STKEY3" in text and "row REG2" in text and "row CAL2's" in text
+    assert "`_check_task_key(value)`" in text and "tests/test_stats_task_keys_v1_1132.py" in text
+
+
+def test_v1_1095s_two_items_gain_their_restated_parentheses():
+    lines = _lines()
+    rule = next(x for x in lines if x.startswith("  - v1.1095 the rule: "))
+    assert ("which refuse a padded one where it is read (from v1.1132 a key whose task part has white space at either "
+            "end is refused, 4.3 v1.1132; " + MARK + "). ") in rule
+    tests = next(x for x in lines if x.startswith("  - v1.1095 code and tests: "))
+    assert ("a padded key taken and kept by a save and a load (from v1.1132 a padded model key, 4.3 v1.1132; "
+            + MARK + ");") in tests
+    assert sum(MARK in x for x in lines if x.startswith("  - v1.1095 ")) == 2  # and v1.1132's restated item
+    assert sum(MARK in x for x in lines) == 3
+
+
+def test_the_changelog_ends_with_v1_1132_and_the_status_line_leads_with_it():
+    line = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")
+    assert line[-1] == LINE
+    assert line[-2].startswith("- v1.1131 (2026-12-26): ")
+    assert sum(x.startswith("- v1.1132 ") for x in line) == 1
+    assert _no_dash(LINE) and len(LINE.encode("utf-8")) <= 600 and " bytes" not in LINE
+    status = _lines()[2]
+    assert status.startswith("Status: v1.1132, 2026-12-26 (" + CLAUSE + "; v1.1131, spec, code and tests: ")
+    assert status.endswith("(row SCOPE3)" + END) and "(row CASC1)" not in status and "; v1.1127, " not in status
+    assert status.count("; v1.") == 4 and _no_dash(status) and len(status.encode("utf-8")) <= 6000
