@@ -84,14 +84,15 @@ def test_load_tasks_refuses_it_with_the_same_words(tmp_path, value):
     with pytest.raises(ValueError) as caught:
         load_tasks(path)
     want = tuple(value) if isinstance(value, list) else value  # load_tasks makes a JSON list a tuple
-    assert str(caught.value) == message("t", want)
+    assert str(caught.value) == f"{path}: " + message("t", want)  # from v1.1135 (row TASK3): the file first
 
 
 @pytest.mark.parametrize("value", [NAN, INF, -INF, 0, -1.0, True, False, "30", None], ids=repr)
 def test_select_exits_2_with_one_error_line_naming_the_task_and_the_field(demo, tmp_path, value):
-    code, out, err = select(demo, demo_tasks_with(demo, tmp_path, value))
+    path = demo_tasks_with(demo, tmp_path, value)
+    code, out, err = select(demo, path)
     assert (code, out) == (2, "")
-    assert err == "error: " + message(DEMO_TASK, value) + "\n"
+    assert err == f"error: {path}: " + message(DEMO_TASK, value) + "\n"  # from v1.1135 (row TASK3): the file first
 
 
 @pytest.mark.parametrize("flavor,primary", [("cost_effective", "demo/atlas-mid"), ("cost_blind", "demo/atlas-max")])
@@ -99,8 +100,10 @@ def test_select_exits_2_with_one_error_line_naming_the_task_and_the_field(demo, 
 def test_the_probe_values_no_longer_pick(demo, tmp_path, flavor, primary, value):
     code, out, err = select(demo, demo / "tasks.json", flavor)
     assert (code, err, json.loads(out)["primary"]) == (0, "", primary)  # the plain file's pick
-    code, out, err = select(demo, demo_tasks_with(demo, tmp_path, value), flavor)
-    assert (code, out, err) == (2, "", "error: " + message(DEMO_TASK, value) + "\n")  # v1.985: the same pick, exit 0
+    path = demo_tasks_with(demo, tmp_path, value)
+    code, out, err = select(demo, path, flavor)
+    # v1.985: the same pick, exit 0; from v1.1135 (row TASK3) the file first
+    assert (code, out, err) == (2, "", f"error: {path}: " + message(DEMO_TASK, value) + "\n")
 
 
 @pytest.mark.parametrize("value", [60.0, 30, 1, 0.001, 5e-324, 1e308, 10 ** 300, 440.0])
@@ -188,7 +191,8 @@ def test_design_4_2_holds_v1_986_before_v1_1099():
                  "`task '<name>': timeout_s must be a finite number above 0 that is not a bool, got <value>`",
                  "`task '<name>': timeout_s must be a finite number above 0 that is not a bool, got nan`",
                  "right after `on_no_model` and before `fallback_below_bar`", "a JSON string `\"30\"` or a `null` is "
-                 "refused", "row TASK3", "`timeout_s: float = 60.0`", "30.0 to 440.0", "keeps its 93 names",
+                 "refused", "not the file, row TASK3 (from v1.1135 it names the file first",  # "row TASK3" until v1.1135
+                 "`timeout_s: float = 60.0`", "30.0 to 440.0", "keeps its 93 names",
                  "marked restated at v1.986, row TASK2", "`_is_bar_ms` is not changed"):
         assert body.count(word) == 1, word
     assert body.isascii() and not any(d in body for d in NO_DASH) and "``" not in body and MARK not in body
@@ -200,7 +204,8 @@ def test_the_spec_examples_are_what_the_code_gives(demo, tmp_path):
     with pytest.raises(ValueError) as caught:
         Task(DEMO_TASK, bar=0.85, timeout_s=NAN)
     assert str(caught.value) == want
-    assert select(demo, demo_tasks_with(demo, tmp_path, NAN))[2] == f"error: {want}\n"
+    tasks = demo_tasks_with(demo, tmp_path, NAN)
+    assert select(demo, tasks)[2] == f"error: {tasks}: {want}\n"  # from v1.1135 (row TASK3): the file first
     path = tmp_path / "int.json"
     path.write_text('{"tasks": [{"name": "t", "bar": 0.5, "timeout_s": 30}]}', encoding="utf-8")
     task = load_tasks(path)["t"]
@@ -226,13 +231,13 @@ def test_the_changelog_holds_v1_986_and_its_clause_has_left_the_status_line():
     # test_the_changelog_holds_v1_986_and_its_clause_ends_the_status_line until v1.991 (row DOC109), whose clause
     # pushed v1.986's off
     changelog = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")
-    assert changelog[-149] == LINE
-    assert changelog[-150].startswith("- v1.985 (2026-12-15): ")
+    assert changelog[-150] == LINE
+    assert changelog[-151].startswith("- v1.985 (2026-12-15): ")
     assert sum(x.startswith("- v1.986 ") for x in changelog) == 1
     assert LINE.isascii() and not any(d in LINE for d in NO_DASH) and len(LINE.encode("utf-8")) <= 600
     status = DESIGN.read_text(encoding="utf-8").split("\n")[2]
-    assert status.startswith("Status: v1.1134, 2026-12-26 (v1.1134, ")  # the newest version leads (each version moves this pin)
+    assert status.startswith("Status: v1.1135, 2026-12-26 (v1.1135, ")  # the newest version leads (each version moves this pin)
     assert "; v1.986, " not in status and "(row TASK2)" not in status and CLAUSE not in status  # from v1.991
     assert "; v1.981, " not in status and "(row LOG8)" not in status  # v1.986's clause pushed v1.981's off
-    assert status.endswith(" (row CI38e); earlier versions are in CHANGELOG.md)")
+    assert status.endswith(" (row BUD3); earlier versions are in CHANGELOG.md)")
     assert status.count("; v1.") == 4 and status.isascii() and len(status.encode("utf-8")) <= 6000

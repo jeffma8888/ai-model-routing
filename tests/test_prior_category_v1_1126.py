@@ -104,9 +104,10 @@ def _tasks_file(tmp_path, value):
 @pytest.mark.parametrize("value,shown", [(" code", "' code'"), ("code ", "'code '"), ("", "''"), (5, "5"),
                                          (["code"], "('code',)"), (True, "True")])
 def test_load_tasks_passes_the_refusal_on(tmp_path, value, shown):
+    path = _tasks_file(tmp_path, value)
     with pytest.raises(ValueError) as caught:
-        load_tasks(_tasks_file(tmp_path, value))
-    assert str(caught.value) == f"task 'judge': {FORM}{shown}"
+        load_tasks(path)
+    assert str(caught.value) == f"{path}: task 'judge': {FORM}{shown}"  # from v1.1135 (row TASK3): the file first
 
 
 def test_load_tasks_takes_a_category_in_form(tmp_path):
@@ -199,7 +200,7 @@ def _packaged_tasks(tmp_path, value):
 def test_select_exits_2_on_one_error_line_for_a_padded_category(tmp_path, value):
     path = _packaged_tasks(tmp_path, value)
     rc, out, err = run(["select", "math_final_answer", "--tasks", str(path), "--stats", str(tmp_path / "none.json")])
-    assert (rc, out, err) == (2, "", f"error: task 'math_final_answer': {FORM}{value!r}\n")
+    assert (rc, out, err) == (2, "", f"error: {path}: task 'math_final_answer': {FORM}{value!r}\n")  # from v1.1135 (row TASK3): the file first
 
 
 @pytest.mark.parametrize("command", [
@@ -211,7 +212,7 @@ def test_other_commands_that_read_a_tasks_file_exit_2_on_one_error_line(tmp_path
     # review iter-1114 should-fix 2
     path = _packaged_tasks(tmp_path, "abstract_reasoning ")
     rc, out, err = run(command + ["--tasks", str(path), "--stats", str(tmp_path / "none.json")])
-    assert (rc, out, err) == (2, "", f"error: task 'math_final_answer': {FORM}'abstract_reasoning '\n")
+    assert (rc, out, err) == (2, "", f"error: {path}: task 'math_final_answer': {FORM}'abstract_reasoning '\n")  # from v1.1135 (row TASK3): the file first
 
 
 def test_select_names_a_misspelled_category_and_exits_3(tmp_path):
@@ -334,22 +335,23 @@ def test_the_changelog_holds_v1_1126_and_its_clause_has_left_the_status_line():
     # test_the_changelog_holds_v1_1126_and_its_clause_ends_the_status_line until v1.1131 (row BUD3),
     # whose clause pushed v1.1126's off
     line = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")
-    assert line[-9] == LINE
-    assert line[-10].startswith("- v1.1125 (2026-12-25): ")
-    assert line[-8].startswith("- v1.1127 (2026-12-26): ")  # from v1.1127 (row CASC1)
-    assert line[-7].startswith("- v1.1128 (2026-12-26): ")  # from v1.1128 (row SCOPE3)
-    assert line[-6].startswith("- v1.1129 (2026-12-26): ")  # from v1.1129 (row CI38d)
-    assert line[-5].startswith("- v1.1130 (2026-12-26): ")  # from v1.1130 (row CI38e)
-    assert line[-4].startswith("- v1.1131 (2026-12-26): ")  # from v1.1131 (row BUD3)
-    assert line[-3].startswith("- v1.1132 (2026-12-26): ")  # from v1.1132 (row STKEY2)
-    assert line[-2].startswith("- v1.1133 (2026-12-26): ")  # from v1.1133 (row STKEY3)
-    assert line[-1].startswith("- v1.1134 (2026-12-26): ")  # from v1.1134 (row BUD4)
+    assert line[-10] == LINE
+    assert line[-11].startswith("- v1.1125 (2026-12-25): ")
+    assert line[-9].startswith("- v1.1127 (2026-12-26): ")  # from v1.1127 (row CASC1)
+    assert line[-8].startswith("- v1.1128 (2026-12-26): ")  # from v1.1128 (row SCOPE3)
+    assert line[-7].startswith("- v1.1129 (2026-12-26): ")  # from v1.1129 (row CI38d)
+    assert line[-6].startswith("- v1.1130 (2026-12-26): ")  # from v1.1130 (row CI38e)
+    assert line[-5].startswith("- v1.1131 (2026-12-26): ")  # from v1.1131 (row BUD3)
+    assert line[-4].startswith("- v1.1132 (2026-12-26): ")  # from v1.1132 (row STKEY2)
+    assert line[-3].startswith("- v1.1133 (2026-12-26): ")  # from v1.1133 (row STKEY3)
+    assert line[-2].startswith("- v1.1134 (2026-12-26): ")  # from v1.1134 (row BUD4)
+    assert line[-1].startswith("- v1.1135 (2026-12-26): ")  # from v1.1135 (row TASK3)
     assert sum(x.startswith("- v1.1126 ") for x in line) == 1
     assert _no_dash(LINE) and len(LINE.encode("utf-8")) <= 600 and " bytes" not in LINE
     status = _lines()[2]
-    assert status.startswith("Status: v1.1134, 2026-12-26 (v1.1134, ")  # the newest version leads (each version moves this pin)
+    assert status.startswith("Status: v1.1135, 2026-12-26 (v1.1135, ")  # the newest version leads (each version moves this pin)
     assert "(row CASC1); v1.1126, " not in status and CLAUSE not in status  # from v1.1131 (row BUD3), whose clause pushed v1.1126's off
-    assert status.endswith("(row CI38e)" + END) and "(row FAM1b)" not in status and "; v1.1121, " not in status  # from v1.1134 (row BUD4)
+    assert status.endswith("(row BUD3)" + END) and "(row FAM1b)" not in status and "; v1.1121, " not in status  # from v1.1135 (row TASK3)
     assert "; v1.1122, " not in status and "(row POL3)" not in status  # from v1.1127 (row CASC1)
     assert "; v1.1123, " not in status and "(row SHADOW1)" not in status  # from v1.1128 (row SCOPE3)
     assert "; v1.1124, " not in status and "(row WF1)" not in status  # from v1.1129 (row CI38d)
@@ -358,4 +360,5 @@ def test_the_changelog_holds_v1_1126_and_its_clause_has_left_the_status_line():
     assert "; v1.1127, " not in status and "(row CASC1)" not in status  # from v1.1132 (row STKEY2)
     assert "; v1.1128, " not in status and "(row SCOPE3)" not in status  # from v1.1133 (row STKEY3)
     assert "; v1.1129, " not in status and "(row CI38d)" not in status  # from v1.1134 (row BUD4)
+    assert "; v1.1130, " not in status and "(row CI38e)" not in status  # from v1.1135 (row TASK3)
     assert status.count("; v1.") == 4 and _no_dash(status) and len(status.encode("utf-8")) <= 6000

@@ -1,0 +1,306 @@
+"""DESIGN 4.2 v1.1135 (row TASK3, SCOUT iter 930 probe; 4.2, 4.1, 4.2 v1.984, v1.986, v1.1099, v1.1106, v1.1114,
+v1.1123 and v1.1126, 4.3 v1.1133): `load_tasks` names its file on every refused task row, as `Registry.load` names its
+file on every refused model row, so a `ValueError` from `Task(...)` is raised again as `<path>: <words>`, the task's
+name, field and value kept in the words; the `TypeError` form, `Task(...)`'s own words and the file's other refusals
+keep their words. Committed ahead of the code (v1.1135 red commit).
+"""
+
+import contextlib
+import inspect
+import io
+import json
+from pathlib import Path
+
+import pytest
+
+import model_routing
+from model_routing import DATA_DIR, Task, load_tasks
+from model_routing import tasks as tasks_module
+from model_routing.cli import main
+from model_routing.demo import run_demo
+
+ROOT = Path(__file__).resolve().parents[1]
+DESIGN = ROOT / "DESIGN.md"
+CHANGELOG = ROOT / "CHANGELOG.md"
+END = "; earlier versions are in CHANGELOG.md)"
+NO_DASH = ("\u2013", "\u2014")
+NAN = float("nan")
+DEMO_TASK = "demo_faithfulness_judge"
+MARK = "restated at v1.1135, row TASK3"
+PAREN = "(from v1.1135 it names the file first, `<path>: <words>`, 4.2 v1.1135; " + MARK + ")"
+# the probe's three cases (SCOUT iter 930, probe6), each with the words `Task(...)` gives
+PROBE = [
+    ({"name": "x", "bar": NAN}, "task 'x': bar must be a finite number in [0, 1] that is not a bool, got nan"),
+    ({"name": "x", "bar": 0.8, "slices": {"hard": {"bar": 2}}}, "task 'x': slice 'hard' has invalid bar 2"),
+    ({"name": "x", "bar": 0.8, "on_no_model": "explode"},
+     "task 'x': on_no_model must be one of ('refuse', 'best_available')"),
+]
+PROBE_IDS = ["nan-bar", "slice-bar-2", "on_no_model-explode"]
+# TASK1's five fields (4.2 v1.984), TASK2's timeout (v1.986) and the later form checks, one refused value each
+OTHERS = {
+    "bar-true": {"bar": True},
+    "min_samples-2.5": {"min_samples": 2.5},
+    "expected_input_tokens-nan": {"expected_input_tokens": NAN},
+    "expected_output_tokens-true": {"expected_output_tokens": True},
+    "max_fallbacks-inf": {"max_fallbacks": float("inf")},
+    "timeout_s-nan": {"timeout_s": NAN},
+    "confidence-2": {"confidence": 2},
+    "padded-name": {"name": " x"},
+    "name-at": {"name": "x @hard"},
+    "padded-slice": {"slices": {"hard ": {"bar": 0.9}}},
+    "padded-prior-category": {"prior_category": " code"},
+    "padded-shadow-route": {"shadow_rate": 0.5, "shadow_route": " fiction/strong"},
+    "families-string": {"exclude_families": "small"},
+}
+CLAUSE = ("v1.1135, spec, code and tests: `load_tasks` names its file on every refused task row, `<path>: task 'x': "
+          "bar must be a finite number in [0, 1] that is not a bool, got nan` say, as `Registry.load` names its file on "
+          "every refused model row, so a service that loads several tasks files reads which file holds the task (row TASK3)")
+LINE = ("- v1.1135 (2026-12-26): spec, code and tests (4.2, row TASK3, SCOUT iter 930 probe). `load_tasks` names its "
+        "file on every refused task row, raising a `Task` refusal as `<path>: <words>`, so a NaN `bar` gives "
+        "`<path>: task 'x': bar must be a finite number in [0, 1] that is not a bool, got nan`, as `Registry.load` "
+        "names a model row's file; `Task(...)`'s words and the `TypeError` form are unchanged.")
+
+
+def _no_dash(text):
+    return text.isascii() and not any(d in text for d in NO_DASH)
+
+
+def _lines():
+    return DESIGN.read_text(encoding="utf-8").split("\n")
+
+
+def _write(path, rows):
+    path.write_text(json.dumps({"tasks": rows}), encoding="utf-8")  # NaN and Infinity as the parser reads them
+    return path
+
+
+def _task_words(row):
+    values = {k: tuple(v) if isinstance(v, list) else v for k, v in row.items()}
+    with pytest.raises(ValueError) as caught:
+        Task(**values)
+    return str(caught.value)
+
+
+def _load_refused(path):
+    with pytest.raises(ValueError) as caught:
+        load_tasks(path)
+    return caught.value
+
+
+def run(args):
+    out, err = io.StringIO(), io.StringIO()
+    with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
+        code = main(args)
+    return code, out.getvalue(), err.getvalue()
+
+
+@pytest.fixture(scope="module")
+def demo(tmp_path_factory):
+    out = tmp_path_factory.mktemp("demo")
+    run_demo(out)
+    return out
+
+
+def _select(demo, tasks):
+    return run(["select", DEMO_TASK, "--flavor", "cost_effective", "--registry", str(demo / "models.json"),
+                "--tasks", str(tasks), "--stats", str(demo / "stats.json"), "--json"])
+
+
+def _demo_tasks(demo, tmp_path, **fields):
+    raw = json.loads((demo / "tasks.json").read_text(encoding="utf-8"))
+    assert [t["name"] for t in raw["tasks"]] == [DEMO_TASK]
+    raw["tasks"][0].update(fields)
+    return _write(tmp_path / "tasks.json", raw["tasks"])
+
+
+# --- load_tasks ---------------------------------------------------------------------------------------------------
+
+@pytest.mark.parametrize("row, words", PROBE, ids=PROBE_IDS)
+def test_task_gives_the_probe_words_with_no_path(row, words):
+    assert _task_words(row) == words
+
+
+@pytest.mark.parametrize("row, words", PROBE, ids=PROBE_IDS)
+def test_load_tasks_names_its_file_on_each_probe_case(tmp_path, row, words):
+    path = _write(tmp_path / "tasks.json", [row])
+    exc = _load_refused(path)
+    assert str(exc) == f"{path}: {words}"  # to v1.1134: the words alone
+    assert type(exc) is ValueError
+
+
+@pytest.mark.parametrize("row, words", PROBE, ids=PROBE_IDS)
+def test_the_refusal_is_the_cause(tmp_path, row, words):
+    exc = _load_refused(_write(tmp_path / "tasks.json", [row]))
+    assert type(exc.__cause__) is ValueError and str(exc.__cause__) == words
+
+
+@pytest.mark.parametrize("fields", OTHERS.values(), ids=OTHERS.keys())
+def test_each_other_task_refusal_is_the_path_and_the_task_words(tmp_path, fields):
+    row = {"name": "x", "bar": 0.8} | fields
+    words = _task_words(row)
+    assert str(tmp_path) not in words
+    path = _write(tmp_path / "tasks.json", [row])
+    assert str(_load_refused(path)) == f"{path}: {words}"
+
+
+def test_the_refused_row_is_named_after_rows_that_load(tmp_path):
+    path = _write(tmp_path / "tasks.json", [{"name": "a", "bar": 0.8}, {"name": "x", "bar": NAN}])
+    assert str(_load_refused(path)) == f"{path}: {PROBE[0][1]}"
+
+
+def test_the_path_is_the_argument_as_str_formats_it(tmp_path, monkeypatch):
+    _write(tmp_path / "tasks.json", [PROBE[0][0]])
+    monkeypatch.chdir(tmp_path)
+    assert str(_load_refused("tasks.json")) == "tasks.json: " + PROBE[0][1]
+    assert str(_load_refused(Path("tasks.json"))) == "tasks.json: " + PROBE[0][1]
+
+
+def test_the_type_error_form_is_unchanged(tmp_path):
+    path = _write(tmp_path / "tasks.json", [{"bar": 0.8}])
+    text = str(_load_refused(path))
+    assert text.startswith(f"{path}: invalid task {{'bar': 0.8}}: ") and "'name'" in text
+    assert text.count(str(path)) == 1
+
+
+@pytest.mark.parametrize("rows, want", [
+    ([{"name": "x", "bar": 0.8, "bogus": 1}], ": unknown task fields ['bogus']"),
+    ([{"name": "x", "bar": 0.8}, {"name": "x", "bar": 0.9}], ": duplicate task name 'x'"),
+    ([5], ": each task must be an object"),
+    ([{"name": "x", "bar": 0.8, "cascades": [{"cheap": " fiction/cheap", "strong": "fiction/strong", "signal": "json"}]}],
+     ": cascade cheap model ID must have no white space at either end, got ' fiction/cheap'"),
+], ids=["unknown-field", "duplicate", "not-an-object", "cascade"])
+def test_the_files_other_refusals_name_it_once(tmp_path, rows, want):
+    path = _write(tmp_path / "tasks.json", rows)
+    text = str(_load_refused(path))
+    assert text == f"{path}{want}" and text.count(str(path)) == 1
+
+
+def test_a_file_every_check_takes_loads_as_before(tmp_path):
+    packaged = DATA_DIR / "example_tasks.json"
+    raw = json.loads(packaged.read_text(encoding="utf-8"))
+    tasks = load_tasks(packaged)
+    assert list(tasks) == [t["name"] for t in raw["tasks"]]
+    path = _write(tmp_path / "tasks.json", [{"name": "x", "bar": 0.8, "slices": {"hard": {"bar": 0.9}}}])
+    assert load_tasks(path)["x"] == Task(name="x", bar=0.8, slices={"hard": {"bar": 0.9}})
+
+
+# --- commands -----------------------------------------------------------------------------------------------------
+
+def test_select_on_the_demo_files_still_selects(demo):
+    code, out, err = _select(demo, demo / "tasks.json")
+    assert (code, err) == (0, "") and json.loads(out)["primary"]
+
+
+@pytest.mark.parametrize("fields, words", [
+    ({"bar": NAN}, f"task {DEMO_TASK!r}: bar must be a finite number in [0, 1] that is not a bool, got nan"),
+    ({"slices": {"hard": {"bar": 2}}}, f"task {DEMO_TASK!r}: slice 'hard' has invalid bar 2"),
+    ({"on_no_model": "explode"}, f"task {DEMO_TASK!r}: on_no_model must be one of ('refuse', 'best_available')"),
+    ({"expected_input_tokens": NAN},
+     f"task {DEMO_TASK!r}: expected_input_tokens must be an int >= 0 that is not a bool, got nan"),
+], ids=PROBE_IDS + ["task1-nan-tokens"])
+def test_select_exits_2_with_one_error_line_naming_the_file(demo, tmp_path, fields, words):
+    path = _demo_tasks(demo, tmp_path, **fields)
+    code, out, err = _select(demo, path)
+    assert (code, out, err) == (2, "", f"error: {path}: {words}\n")
+
+
+def test_a_router_refusal_still_names_no_file(demo, tmp_path):
+    path = _demo_tasks(demo, tmp_path, shadow_rate=0.5, shadow_route="fiction/absent")
+    code, out, err = _select(demo, path)
+    assert code == 2 and out == "" and err.count("\n") == 1 and str(path) not in err and "fiction/absent" in err
+
+
+# --- code and spec ------------------------------------------------------------------------------------------------
+
+def test_the_code_catches_value_error_after_type_error():
+    src = inspect.getsource(tasks_module.load_tasks)
+    a = src.index("        except TypeError as exc:\n")
+    b = src.index("        except ValueError as exc:\n")
+    assert a < b and 'raise ValueError(f"{path}: {exc}") from exc' in src[b:]
+
+
+def test_the_docstring_names_the_rule():
+    doc = tasks_module.load_tasks.__doc__
+    assert "DESIGN 4.2 v1.1135" in doc and "names its file" in doc
+
+
+def test_the_package_keeps_its_names():
+    assert len(model_routing.__all__) == 93 and "load_tasks" in model_routing.__all__
+
+
+def _block():
+    lines = _lines()
+    at = [i for i, x in enumerate(lines) if x.startswith("- v1.1135 a tasks file named on each refused task row "
+                                                         "(row TASK3, ")]
+    assert len(at) == 1
+    at = at[0]
+    end = next(i for i in range(at + 1, len(lines)) if not lines[i].startswith("  - "))
+    return lines, at, end
+
+
+def test_the_block_follows_v1_1127s_and_ends_4_2():
+    lines, at, end = _block()
+    assert lines[at - 1].startswith("  - Tests (tests/test_cascade_models_v1_1127.py): ")
+    assert lines[end] == "" and lines[end + 1] == "### 4.3 Quality statistics (`stats.py`)"
+    head = max(i for i in range(at) if lines[i].startswith("### "))
+    assert lines[head] == "### 4.2 Task (`tasks.py`)"
+    assert [x.split(":", 1)[0] for x in lines[at + 1:end]] == [
+        "  - Rule", "  - Messages", "  - Commands", "  - Earlier sentences", "  - Not in this version",
+        "  - No major version", "  - Unchanged", "  - Restated in place", "  - Code",
+        "  - Tests (tests/test_load_tasks_named_v1_1135.py)"]
+    for x in lines[at:end]:
+        assert _no_dash(x) and len(x.encode("utf-8")) <= 6000 and "``" not in x
+
+
+def test_the_block_states_the_words_the_code_gives(tmp_path, monkeypatch):
+    lines, at, end = _block()
+    text = "\n".join(lines[at:end])
+    monkeypatch.chdir(tmp_path)
+    for row, words in PROBE + [({"name": " x", "bar": 0.8}, None)]:
+        _write(tmp_path / "tasks.json", [row])
+        got = str(_load_refused("tasks.json"))
+        assert "`" + got + "`" in text, got
+        if words:
+            assert "`" + words + "`" in text  # the to-v1.1134 words, in the opening item
+    assert "`<path>: <words>`" in text and "`<path>: invalid task {...}: <words>`" in text
+    assert "`ValueError(f\"{path}: {exc}\") from exc`" in text
+    assert "`budget 'b' limit_usd must be above 0, got -1`" in text and "row BUDF1" in text
+
+
+def test_the_budget_words_the_block_quotes_still_name_no_file(tmp_path):
+    from model_routing.budget import load_budgets
+    path = tmp_path / "b.json"
+    path.write_text(json.dumps({"budgets": [{"name": "b", "limit_usd": -1, "mode": "refuse"}]}), encoding="utf-8")
+    with pytest.raises(ValueError) as caught:
+        load_budgets(path)
+    assert str(caught.value) == "budget 'b' limit_usd must be above 0, got -1"
+
+
+def test_the_eight_stated_limits_gain_their_restated_parentheses():
+    lines = _lines()
+    starts = {
+        "v1.984": "  - Commands: `select` and every command that loads a tasks file print the refusal on one `error:` "
+                  "line on stderr and exit 2, as they print a tasks file's other refusals; ",
+        "v1.986": "  - Commands: `select` and every command that loads a tasks file print the refusal on one `error:` "
+                  "line on stderr and exit 2, as they print v1.984's; ",
+    }
+    for version, start in starts.items():
+        [item] = [x for x in lines if x.startswith(start)]
+        assert item.endswith("The line names the task and not the file, row TASK3 " + PAREN + "."), version
+    assert sum(("row TASK3 " + PAREN) in x for x in lines) == 7
+    v1123 = [x for x in lines if ("row TASK3 (from v1.1135 the task's refusal names the file first, `<path>: <words>`, "
+                                  "and the router's still names none, 4.2 v1.1135; " + MARK + ")") in x]
+    assert len(v1123) == 1 and v1123[0].startswith("  - Commands: `load_tasks` passes the task's refusal on ")
+    assert sum(MARK in x for x in lines) == 9  # eight restated items and v1.1135's own restated item
+
+
+def test_the_changelog_ends_with_v1_1135_and_the_status_line_leads_with_it():
+    line = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")
+    assert line[-1] == LINE
+    assert line[-2].startswith("- v1.1134 (2026-12-26): ")
+    assert sum(x.startswith("- v1.1135 ") for x in line) == 1
+    assert _no_dash(LINE) and len(LINE.encode("utf-8")) <= 600 and " bytes" not in LINE
+    status = _lines()[2]
+    assert status.startswith("Status: v1.1135, 2026-12-26 (" + CLAUSE + "; v1.1134, spec, code and tests: ")
+    assert status.endswith("(row BUD3)" + END) and "(row CI38e)" not in status and "; v1.1130, " not in status
+    assert status.count("; v1.") == 4 and _no_dash(status) and len(status.encode("utf-8")) <= 6000

@@ -95,14 +95,15 @@ def test_load_tasks_refuses_it_with_the_same_words(tmp_path, field, value):
     path.write_text(json.dumps({"tasks": [{"name": "t", "bar": 0.5} | {field: value}]}), encoding="utf-8")
     with pytest.raises(ValueError) as caught:
         load_tasks(path)
-    assert str(caught.value) == message("t", field, value)
+    assert str(caught.value) == f"{path}: " + message("t", field, value)  # from v1.1135 (row TASK3): the file first
 
 
 @pytest.mark.parametrize("field,value", CASES, ids=IDS)
 def test_select_exits_2_with_one_error_line_naming_the_task_and_the_field(demo, tmp_path, field, value):
-    code, out, err = select(demo, demo_tasks_with(demo, tmp_path, field, value))
+    path = demo_tasks_with(demo, tmp_path, field, value)
+    code, out, err = select(demo, path)
     assert (code, out) == (2, "")
-    assert err == "error: " + message(DEMO_TASK, field, value) + "\n"
+    assert err == f"error: {path}: " + message(DEMO_TASK, field, value) + "\n"  # from v1.1135 (row TASK3): the file first
 
 
 @pytest.mark.parametrize("flavor,primary", [("cost_effective", "demo/atlas-mid"), ("cost_blind", "demo/atlas-max")])
@@ -110,8 +111,10 @@ def test_select_exits_2_with_one_error_line_naming_the_task_and_the_field(demo, 
 def test_a_nan_token_count_no_longer_changes_the_pick(demo, tmp_path, flavor, primary, field):
     code, out, err = select(demo, demo / "tasks.json", flavor)
     assert (code, err, json.loads(out)["primary"]) == (0, "", primary)  # the plain file's pick
-    code, out, err = select(demo, demo_tasks_with(demo, tmp_path, field, NAN), flavor)
-    assert (code, out, err) == (2, "", "error: " + message(DEMO_TASK, field, NAN) + "\n")  # v1.983: atlas-max, exit 0
+    path = demo_tasks_with(demo, tmp_path, field, NAN)
+    code, out, err = select(demo, path, flavor)
+    # v1.983: atlas-max, exit 0; from v1.1135 (row TASK3) the file first
+    assert (code, out, err) == (2, "", f"error: {path}: " + message(DEMO_TASK, field, NAN) + "\n")
 
 
 @pytest.mark.parametrize("values", [
@@ -230,7 +233,8 @@ def test_design_4_2_holds_v1_984_before_v1_986():
                  "`task '<name>': <field> must be an int >= 0 that is not a bool, got <value>`",
                  "`task '<name>': expected_input_tokens must be an int >= 0 that is not a bool, got nan`",
                  "`bar must be in [0, 1], got <value>`, `min_samples must be >= 1`, `token counts must be >= 0` or "
-                 "`max_fallbacks must be >= 0`", "a JSON `1000.0` is a `float` and is refused", "row TASK3",
+                 "`max_fallbacks must be >= 0`", "a JSON `1000.0` is a `float` and is refused",
+                 "not the file, row TASK3 (from v1.1135 it names the file first",  # "row TASK3" until v1.1135 (row TASK3)
                  "12.3 v1.261", "keeps its 93 names", "`timeout_s`, row TASK2", "marked restated at v1.984, row TASK1",
                  "`_is_count(value, least)`", "`_check_slice` is not changed"):
         assert body.count(word) == 1, word
@@ -253,12 +257,14 @@ def test_the_spec_examples_are_what_the_code_gives(demo, tmp_path):
     with pytest.raises(ValueError) as caught:
         Task(DEMO_TASK, bar=0.85, expected_input_tokens=NAN)
     assert str(caught.value) == want
-    assert select(demo, demo_tasks_with(demo, tmp_path, "expected_input_tokens", NAN))[2] == f"error: {want}\n"
+    tasks = demo_tasks_with(demo, tmp_path, "expected_input_tokens", NAN)
+    assert select(demo, tasks)[2] == f"error: {tasks}: {want}\n"  # from v1.1135 (row TASK3): the file first
     path = tmp_path / "float.json"
     path.write_text('{"tasks": [{"name": "t", "bar": 0.5, "expected_input_tokens": 1000.0}]}', encoding="utf-8")
-    with pytest.raises(ValueError, match=r"^task 't': expected_input_tokens must be an int >= 0 that is not a bool, "
-                                         r"got 1000\.0$"):
+    with pytest.raises(ValueError) as caught:
         load_tasks(path)
+    assert str(caught.value) == (f"{path}: task 't': expected_input_tokens must be an int >= 0 that is not a bool, "
+                                 "got 1000.0")  # from v1.1135 (row TASK3): the file first
 
 
 LINE = (
@@ -282,13 +288,13 @@ def test_the_changelog_holds_v1_984_and_its_clause_has_left_the_status_line():
     # test_the_changelog_holds_v1_984_and_its_clause_ends_the_status_line until v1.989 (row DOC108), whose clause
     # pushed v1.984's off
     changelog = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")
-    assert changelog[-151] == LINE
-    assert changelog[-152].startswith("- v1.983 (2026-12-15): ")
+    assert changelog[-152] == LINE
+    assert changelog[-153].startswith("- v1.983 (2026-12-15): ")
     assert sum(x.startswith("- v1.984 ") for x in changelog) == 1
     assert LINE.isascii() and not any(d in LINE for d in NO_DASH) and len(LINE.encode("utf-8")) <= 600
     status = DESIGN.read_text(encoding="utf-8").split("\n")[2]
-    assert status.startswith("Status: v1.1134, 2026-12-26 (v1.1134, ")  # the newest version leads (each version moves this pin)
+    assert status.startswith("Status: v1.1135, 2026-12-26 (v1.1135, ")  # the newest version leads (each version moves this pin)
     assert "; v1.984, " not in status and "(row TASK1)" not in status and CLAUSE not in status  # from v1.989
     assert "; v1.979, " not in status and "(row JSON1)" not in status  # v1.984's clause pushed v1.979's off
-    assert status.endswith(" (row CI38e); earlier versions are in CHANGELOG.md)")
+    assert status.endswith(" (row BUD3); earlier versions are in CHANGELOG.md)")
     assert status.count("; v1.") == 4 and status.isascii() and len(status.encode("utf-8")) <= 6000
