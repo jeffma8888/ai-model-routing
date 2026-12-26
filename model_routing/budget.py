@@ -15,7 +15,7 @@ from pathlib import Path
 from typing import Deque, Dict, List, Optional, Sequence, Tuple, Union
 
 from .registry import Registry
-from .tasks import _json_value, _shown
+from .tasks import _json_value, _shown, _spaced_at
 
 BUDGET_MODES = ("warn", "refuse", "downgrade")
 BUDGET_WINDOWS = ("total", "day", "month")
@@ -96,7 +96,8 @@ class Budget:
     call's :func:`billing_bound` and refuses a call with none (4.6 v1.597). From v1.1108 ``task`` and each key and
     value of ``tags`` are a non-empty ``str`` of type ``str`` with no white space at either end (4.2 v1.1106), and a
     negative ``limit_usd`` is refused as 0 is. From v1.1131 ``name`` is in that form too, checked first, and every
-    refused name has one message (4.6 v1.1131).
+    refused name has one message (4.6 v1.1131). From v1.1134 a ``task`` holds no white space right before or after an
+    ``@`` either, as a task's name does (4.3 v1.1133), checked after its form (4.6 v1.1134).
     """
 
     name: str
@@ -130,6 +131,8 @@ class Budget:
         if self.task is not None and not _plain(self.task):  # 4.6 v1.1108: 4.2 v1.1106's form
             raise ValueError(f"budget {self.name!r} task must be None or a non-empty string with no white space "
                              f"at either end, got {_typed_shown(self.task)}")
+        if self.task is not None and _spaced_at(self.task):  # 4.6 v1.1134: no Task is so named from 4.3 v1.1133
+            raise ValueError(f"budget {self.name!r} task must have no white space beside '@', got {self.task!r}")
         if not isinstance(self.tags, Mapping) or not all(
                 isinstance(key, str) and isinstance(value, str)
                 for key, value in self.tags.items()):
