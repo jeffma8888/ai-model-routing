@@ -5,7 +5,7 @@ from __future__ import annotations
 import math
 from collections.abc import Mapping
 from pathlib import Path
-from typing import Dict, List, Optional, Union
+from typing import List, Optional, Union
 
 from .tasks import _json_value, _shown
 
@@ -51,7 +51,7 @@ class Priors:
     category and the model.
     """
 
-    def __init__(self, categories: Dict[str, dict]):
+    def __init__(self, categories: Mapping[str, Mapping]):  # any mapping (DESIGN 4.4 v1.1125)
         _check_categories(categories)  # DESIGN 4.4 v1.1125, before it is stored
         self.categories = categories
 

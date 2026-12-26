@@ -43,6 +43,10 @@ class Level(enum.IntEnum):
     HIGH = 2
 
 
+class Ratio(float):
+    pass
+
+
 def _no_dash(text):
     return text.isascii() and not any(d in text for d in NO_DASH)
 
@@ -156,16 +160,19 @@ def test_the_first_fault_in_order_is_named():
 
 
 def test_the_items_are_read_once():
-    class Once(dict):
-        reads = 0
+    reads = []
 
+    class Once(dict):
         def items(self):
-            type(self).reads += 1
+            reads.append(self.tag)
             return super().items()
 
     scores = Once({"fiction/cheap": 0.6})
-    Priors({"code": {"scores": scores}})
-    assert Once.reads == 1
+    scores.tag = "scores"
+    categories = Once({"code": {"scores": scores}})
+    categories.tag = "categories"   # review iter-1113 should-fix 4: the outer mapping counted too
+    Priors(categories)
+    assert reads == ["categories", "scores"]
 
 
 @pytest.mark.parametrize("scores", [
@@ -174,13 +181,19 @@ def test_the_items_are_read_once():
     {"fiction/cheap": -3, "fiction/strong": 65.15},
     {"fiction/cheap": 10 ** 400, "fiction/strong": 0},
     {"fiction/cheap": Level.HIGH, "fiction/strong": 0.5},
+    {"fiction/cheap": Ratio(0.6), "fiction/strong": 0.9},
     {},
-], ids=["unit", "elo", "negative and percent", "int too large for a float", "int subclass", "empty"])
+], ids=["unit", "elo", "negative and percent", "int too large for a float", "int subclass", "float subclass", "empty"])
 def test_the_values_the_rule_allows_are_taken_and_stored_as_given(scores):
     categories = cats(scores)
     p = Priors(categories)
     assert p.categories is categories
     assert p.ranked("code") == sorted(scores, key=lambda m: (-scores[m], m))
+
+
+def test_a_float_subclass_holding_nan_is_refused():   # review iter-1113 should-fix 3
+    assert refused(cats({"fiction/cheap": Ratio("nan")})) == f"priors category 'code': score of 'fiction/cheap' {SCORE}nan"
+    assert refused(cats({"fiction/cheap": Ratio("-inf")})).endswith(f"{SCORE}-inf")
 
 
 def test_a_category_without_scores_and_mappings_of_any_kind_are_taken():
@@ -225,6 +238,22 @@ def test_select_exits_2_on_one_error_line_naming_the_file(tmp_path, value, shown
     assert (rc, out) == (2, "")
     assert err == (f"error: {path}: priors category 'abstract_reasoning': score of 'openai/gpt-6-astra' "
                    f"{SCORE}{shown}\n")
+
+
+@pytest.mark.parametrize("change,words", [
+    ("scores", "priors category 'abstract_reasoning': scores must be a mapping, got list"),
+    ("category", "priors category 'abstract_reasoning' must be a mapping, got list"),
+])
+def test_select_exits_2_on_a_scores_or_a_category_that_is_no_mapping(tmp_path, change, words):
+    # review iter-1113 should-fix 2: at v1.1124 the first ended in an AttributeError traceback, the second exited 3
+    raw = json.loads((DATA_DIR / "priors.json").read_text(encoding="utf-8"))["categories"]
+    if change == "scores":
+        raw["abstract_reasoning"]["scores"] = ["openai/gpt-6-astra"]
+    else:
+        raw["abstract_reasoning"] = [1]
+    path = write(tmp_path, raw)
+    rc, out, err = run(["select", "math_final_answer", "--stats", str(tmp_path / "none.json"), "--priors", str(path)])
+    assert (rc, out, err) == (2, "", f"error: {path}: {words}\n")
 
 
 def test_select_on_the_good_file_routes_on_its_prior(tmp_path):
@@ -292,16 +321,17 @@ def test_the_block_states_the_words_the_code_gives():
                   "AttributeError: 'list' object has no attribute 'get'", "error:", "math.isfinite"):
         assert "`" + words + "`" in text, words
     for words in ("65.15", "1866", "exit", "keeps its 93 names", "5.2 v1.1082", "4.2 v1.1106", "rows PRIOR1 and REG2",
-                  "raised from None", "a `float` being finite"):
+                  "raised from None", "a `float` being finite", "exited 3 as if no model were scored",
+                  "should-fix 1", "not checked again", "drops the key instead"):
         assert words in text, words
     assert refused(cats({"fiction/cheap": "0.6"})) == f"priors category 'code': score of 'fiction/cheap' {SCORE}'0.6'"
 
 
 def test_the_sentence_is_restated_in_place():
     [line] = [x for x in _lines() if x.startswith("- `Priors.load(path)` reads ")]
-    words = ("`Priors(categories: dict)` takes the same inner dict. From v1.1125 each category, its `scores` and each "
-             "score are checked when the `Priors` is built, a score an `int` or a finite `float` that is no `bool` "
-             "(4.4 v1.1125; " + MARK + ")")
+    words = ("`Priors(categories: dict)` takes the same inner dict. From v1.1125 it takes any mapping in place of each "
+             "dict, and each category, its `scores` and each score are checked when the `Priors` is built, a score an "
+             "`int` or a finite `float` that is no `bool` (4.4 v1.1125; " + MARK + ")")   # review iter-1113 nit 3
     assert line.count(words) == 1 and line.endswith(words)
 
 
