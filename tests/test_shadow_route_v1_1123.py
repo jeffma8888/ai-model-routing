@@ -105,6 +105,17 @@ def test_a_padded_str_subclass_is_refused_by_its_repr():
     assert refused(value) == "task 'judge': " + TW + repr(value) + PAD == "task 'judge': " + TW + "' fiction/strong'" + PAD
 
 
+class OwnStrip(str):
+    def strip(self, chars=None):
+        return "elsewhere"
+
+
+def test_a_str_subclass_is_read_by_its_own_strip():
+    # review iter-1111 nit 1: the rule reads the value's own `strip` and `!=` (DESIGN 4.2 v1.1123, Rule)
+    value = OwnStrip(STRONG)
+    assert refused(value, 0.0) == "task 'judge': " + TW + repr(value) + PAD == "task 'judge': " + TW + repr(STRONG) + PAD
+
+
 @pytest.mark.parametrize("value", ["", 3, 3.5, True, (STRONG,), [STRONG], b"x"],
                          ids=["empty", "int", "float", "bool", "tuple", "list", "bytes"])
 def test_v1_607s_refusals_keep_their_words(value):
@@ -315,12 +326,14 @@ def test_the_package_keeps_its_names():
 
 def test_the_checks_are_in_their_places_and_the_docstrings_name_the_rule():
     post = inspect.getsource(Task.__post_init__)
-    assert "DESIGN 4.2 v1.1123" in post and post.index("shadow_route must be None or a non-empty") < post.index(
-        "DESIGN 4.2 v1.1123") < post.index("max_p95_ms must be None")
+    # review iter-1111 should-fix 1: v1.607's type check, then the strip check, then max_p95_ms's, by their code
+    assert "DESIGN 4.2 v1.1123" in post and post.index("or not self.shadow_route):") < post.index(
+        "self.shadow_route != self.shadow_route.strip()") < post.index("max_p95_ms must be None")
     check = inspect.getsource(router_module._check_router)
     assert "4.2 v1.1123" in router_module._check_router.__doc__
-    assert check.index("is not its task's name") < check.index("is not a registry model") < check.index(
-        "stats must be a Stats")
+    assert check.index("is not its task's name") < check.index(  # review iter-1111 nit 2: the raise itself
+        'raise ValueError(f"task {task.name!r}: shadow_route {task.shadow_route!r} is not a registry model")') \
+        < check.index("stats must be a Stats")
     assert "From v1.1123 ``shadow_route`` has no white space at either end" in " ".join(Task.__doc__.split())
     assert "4.2 v1.1123" in Router.__doc__ and "shadow_route" in Router.__doc__
     shadow = inspect.getsource(executor_module.Executor._shadow_route)
