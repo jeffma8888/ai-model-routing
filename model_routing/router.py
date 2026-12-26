@@ -125,15 +125,14 @@ def _families(value) -> Optional[Tuple[str, ...]]:
     return names
 
 
-def _region(value) -> Optional[str]:
+def _check_region(value: object) -> None:
     """A policy's ``region`` (DESIGN 5.1 v1.622, 5.1 v1.1122): None, or v1.622's non-empty ``str``, its words kept,
     that equals its own ``.strip()``, since no model's ``regions`` entry has white space at either end, so a padded
-    region would admit no model."""
+    region would admit no model; stored as given (review iter-1109 nit 1: it returns nothing, as ``_check_regions``)."""
     if value is not None and (not isinstance(value, str) or not value):
         raise ValueError(f"region must be None or a non-empty string, got {value!r}")
     if value is not None and value != value.strip():
         raise ValueError(f"region must be None or a non-empty string, got {value!r}, with white space at either end")
-    return value
 
 
 def _exclusions(value) -> Tuple[str, ...]:
@@ -176,7 +175,7 @@ class Policy:
     def __post_init__(self) -> None:
         object.__setattr__(self, "allowed_routes", _names(self.allowed_routes, "allowed_routes"))
         object.__setattr__(self, "allowed_families", _families(self.allowed_families))
-        _region(self.region)  # DESIGN 5.1 v1.622 and v1.1122
+        _check_region(self.region)  # DESIGN 5.1 v1.622 and v1.1122
         if not isinstance(self.require_zdr, bool):
             raise ValueError(f"require_zdr must be a bool, got {self.require_zdr!r}")
         if self.name is not None and (not isinstance(self.name, str) or not self.name

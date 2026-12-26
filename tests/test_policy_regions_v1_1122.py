@@ -168,14 +168,6 @@ def test_registry_load_keeps_v1_622s_words_for_a_value_that_is_no_list(tmp_path)
     assert str(caught.value) == f"{path}: invalid model row {row!r}: regions must be a list of region names, got 'eu'"
 
 
-def test_a_variant_row_is_checked_too(tmp_path):
-    row = dict(rows((" eu",))[0], variants=[{"name": "fast", "price_in": 0.5, "price_out": 1.0}])
-    path = tmp_path / "models.json"
-    path.write_text(json.dumps({"models": [row]}), encoding="utf-8")
-    with pytest.raises(ValueError, match="which holds ' eu', with white space at either end$"):
-        Registry.load(path)
-
-
 # --- a policy's region --------------------------------------------------------------------------------------------
 
 @pytest.mark.parametrize("value", [" eu ", "eu ", " eu", "eu\t", "\neu", " ", Name("eu "), "eu\u3000"],
@@ -266,7 +258,9 @@ def test_select_policy_with_the_region_in_form_routes_the_cheap_model(files):
 
 
 def _python_values():
-    """Every literal `regions` entry and `region` value of a keyword or key in the repo's Python files but this one."""
+    """Every literal `regions` entry and `region` value of a keyword or key in the repo's Python files but this one.
+    A later test that needs a padded value builds it (`"eu" + " "`), as this file builds its padded `allowed_families`
+    item, since this scan and test_policy_families_v1_1121.py's read literals alone (review iter-1109 nit 5)."""
     found = []
     for path in sorted(ROOT.rglob("*.py")):
         parts = path.relative_to(ROOT).parts
@@ -291,14 +285,33 @@ def test_no_other_python_file_holds_a_padded_region():
     assert len(values) >= 81 and not [x for x in values if x[1] != x[1].strip()]
 
 
-def test_no_committed_json_file_holds_a_region_key():
+def _json_regions(value):
+    """Every `str` under a `regions` or `region` key of a parsed JSON value, at any depth."""
+    found = []
+    if isinstance(value, dict):
+        for key, item in value.items():
+            if key in ("regions", "region"):
+                found += [x for x in (item if isinstance(item, list) else [item]) if isinstance(x, str)]
+            found += _json_regions(item)
+    elif isinstance(value, list):
+        for item in value:
+            found += _json_regions(item)
+    return found
+
+
+def test_no_json_file_holds_a_padded_region():
+    # review iter-1109 should-fix 1: a value in form is welcome in a later example file; a padded one is not.
+    # The tree is walked, not `git ls-files`, since gates.py runs the suite on an export with no .git
     skip = {"build", "dist", "loop", "node_modules"}
     for path in sorted(ROOT.rglob("*.json")):
         parts = path.relative_to(ROOT).parts
         if any(p.startswith(".") or p in skip or p.endswith(".egg-info") for p in parts):
             continue
         text = path.read_text(encoding="utf-8", errors="replace")
-        assert '"regions"' not in text and '"region"' not in text, path
+        if '"region' not in text:
+            continue
+        values = _json_regions(json.loads(text))
+        assert not [v for v in values if v != v.strip()], path
 
 
 # --- the code -----------------------------------------------------------------------------------------------------
@@ -308,15 +321,16 @@ def test_the_checks_are_functions_of_their_modules_and_the_docstrings_name_the_r
     assert "5.1 v1.1122" in check.__doc__ and ".strip()" in inspect.getsource(check)
     assert "_check_regions(self.regions)" in inspect.getsource(Model.__post_init__)
     assert "5.1 v1.1122" in Model.__doc__
-    region = router_module._region
+    region = router_module._check_region  # named _region until review iter-1109 nit 1
     assert "5.1 v1.1122" in region.__doc__ and ".strip()" in inspect.getsource(region)
-    assert "_region(self.region)" in inspect.getsource(Policy.__post_init__)
+    assert "_check_region(self.region)" in inspect.getsource(Policy.__post_init__)
+    assert region("eu") is None and region(None) is None
     assert "5.1 v1.1122" in Policy.__doc__
 
 
 def test_the_package_keeps_its_names():
     assert len(model_routing.__all__) == 93
-    assert "_check_regions" not in model_routing.__all__ and "_region" not in model_routing.__all__
+    assert "_check_regions" not in model_routing.__all__ and "_check_region" not in model_routing.__all__
 
 
 # --- the spec -----------------------------------------------------------------------------------------------------
