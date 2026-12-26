@@ -171,8 +171,9 @@ def pool_registry(pool) -> dict:
     for entry in pool["members"]:
         display = entry["display_id"]
         family = entry.get("family")
-        if not _text(family):
-            raise ValueError(f"pool member {display!r}: family must be a non-empty string, got {family!r}")
+        if not _text(family) or family != family.strip():  # DESIGN 5.1 v1.1121: 4.1 v1.1100's family form
+            raise ValueError(f"pool member {display!r}: family must be a non-empty string "
+                             f"with no white space at either end, got {family!r}")
         price_in = _price(entry, "input_cost_per_mtok", display)
         price_out = _price(entry, "output_cost_per_mtok", display)
         window = entry.get("context_window")

@@ -365,7 +365,7 @@ def test_the_mark_is_in_the_two_restated_sentences_alone():
     assert DESIGN.read_text(encoding="utf-8").count(MARK) == 2
 
 
-LINE = ("- v1.1121 (2026-12-25): spec, code and tests (5.1 and 12.9, row FAM1b, review iter-1082 nits 7 and 8). "
+LINE = ("- v1.1121 (2026-12-25): spec, code and tests (5.1, 12.9, row FAM1b, review iter-1082 nits 7 and 8). "
         "`Policy` refuses an `allowed_families` item with white space at either end, naming it, so a padded item no "
         "longer shuts its family out of every call in silence, and the AutoBench converter refuses a padded pool "
         "`family` in 4.1 v1.1100's words before it writes a registry `Registry.load` would refuse. No results file "

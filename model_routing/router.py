@@ -113,6 +113,18 @@ def _names(value, field_name: str) -> Optional[Tuple[str, ...]]:
     return tuple(value)
 
 
+def _families(value) -> Optional[Tuple[str, ...]]:
+    """``allowed_families`` (DESIGN 5.1 v1.622, 5.1 v1.1121): ``_names``' list, then each item in 4.1 v1.1100's form
+    for a model's family, with no white space at either end, since no family has any, so a padded item would admit
+    no model; the first padded item in order is named, as 4.2 v1.1099's ``_check_families`` names one."""
+    names = _names(value, "allowed_families")  # v1.622's check of the whole value first, its words kept
+    for item in names or ():
+        if item != item.strip():
+            raise ValueError(f"allowed_families must be None or a list or tuple of non-empty strings, got {value!r}, "
+                             f"which holds {item!r}, with white space at either end")
+    return names
+
+
 def _exclusions(value) -> Tuple[str, ...]:
     """``exclude_models`` (DESIGN 5.2 v1.1091): an iterable of non-empty strings that is not a ``str`` or ``bytes``,
     read once, as a tuple; anything else a ``ValueError`` naming the value, and a bad item by the item too."""
@@ -137,6 +149,8 @@ class Policy:
     ``allowed_routes`` and ``allowed_families`` are None (no limit) or the route IDs and families a
     call may reach; ``region`` is the region its calls must be served in, and ``require_zdr`` asks for
     zero data retention. A value the registry does not state fails closed. ``Policy()`` limits nothing.
+    An ``allowed_families`` item with white space at either end is refused, since no model's family has any
+    (DESIGN 5.1 v1.1121, 4.1 v1.1100).
     ``name`` (v1.642) is the caller's name for the rules, read by no rule; ``label`` is what a call
     under the policy logs as ``policy`` (DESIGN 5.1, 7 and 8.1 v1.642).
     """
@@ -149,7 +163,7 @@ class Policy:
 
     def __post_init__(self) -> None:
         object.__setattr__(self, "allowed_routes", _names(self.allowed_routes, "allowed_routes"))
-        object.__setattr__(self, "allowed_families", _names(self.allowed_families, "allowed_families"))
+        object.__setattr__(self, "allowed_families", _families(self.allowed_families))
         if self.region is not None and (not isinstance(self.region, str) or not self.region):
             raise ValueError(f"region must be None or a non-empty string, got {self.region!r}")
         if not isinstance(self.require_zdr, bool):
