@@ -395,7 +395,11 @@ def _load_cascades(path: PathLike, value) -> Tuple[Cascade, ...]:
 
 
 def load_tasks(path: PathLike) -> Dict[str, Task]:
-    """Load ``{"tasks": [...]}`` from JSON into a dict keyed by task name."""
+    """Load ``{"tasks": [...]}`` from JSON into a dict keyed by task name.
+
+    Every refused task row names its file (DESIGN 4.2 v1.1135): a ``ValueError`` from ``Task(...)`` is raised again
+    as ``<path>: <words>``, the refusal its cause, and a ``TypeError`` as ``<path>: invalid task {...}: <words>``.
+    """
     raw = _json_value(path)
     if not isinstance(raw, dict) or not isinstance(raw.get("tasks"), list):
         raise ValueError(f"{path}: expected an object with a 'tasks' list")
@@ -413,6 +417,8 @@ def load_tasks(path: PathLike) -> Dict[str, Task]:
             task = Task(**values)
         except TypeError as exc:
             raise ValueError(f"{path}: invalid task {row!r}: {exc}") from exc
+        except ValueError as exc:
+            raise ValueError(f"{path}: {exc}") from exc  # DESIGN 4.2 v1.1135: the file first, the words kept
         if task.name in tasks:
             raise ValueError(f"{path}: duplicate task name {task.name!r}")
         tasks[task.name] = task
