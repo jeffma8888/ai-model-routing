@@ -179,6 +179,17 @@ def test_the_docstring_names_the_rule():
            "(4.6 v1.1131)." in doc
 
 
+def test_the_typed_shown_function():
+    from model_routing import budget as budget_module
+    assert budget_module._typed_shown(" b ") == "' b '" and budget_module._typed_shown(5) == "5"
+    assert budget_module._typed_shown(Name("b")) == "'b' of type Name"
+    assert budget_module._typed_shown(LoudName("b")) == "a value of type LoudName whose repr raised"
+    with pytest.raises(ValueError) as raised:  # v1.1108's task refusal calls it, in the words it gave
+        Budget("b", 1.0, "refuse", task=Name("judge"))
+    assert str(raised.value) == ("budget 'b' task must be None or a non-empty string with no white space at either "
+                                 "end, got 'judge' of type Name")
+
+
 def test_the_package_keeps_its_names():
     assert len(model_routing.__all__) == 93 and "Budget" in model_routing.__all__
 

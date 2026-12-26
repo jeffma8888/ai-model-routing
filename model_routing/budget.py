@@ -44,6 +44,17 @@ def _plain(value) -> bool:
     return type(value) is str and bool(value) and value == value.strip()
 
 
+def _typed_shown(value) -> str:
+    """``value`` shown in a refusal of its form as 4.2 v1.1106 shows a task's name: tasks.py's ``_shown`` and, for a
+    ``str`` subclass whose ``repr`` did not raise, `` of type <type>`` (4.6 v1.1108 for ``task``, v1.1131 for
+    ``name``)."""
+    shown = _shown(value)
+    if (isinstance(value, str) and type(value) is not str
+            and shown != f"a value of type {type(value).__name__} whose repr raised"):
+        shown += f" of type {type(value).__name__}"
+    return shown
+
+
 def _tags_shown(tags) -> str:
     """``tags`` shown in a refusal of its form (DESIGN 7 v1.1109, 4.6 v1.1108): tasks.py's ``_shown`` of the
     mapping and, when its ``repr`` did not raise, `` with a key or value of type <type>`` for each ``str`` subclass
@@ -83,7 +94,8 @@ class Budget:
     or month (4.6 v1.596). A ``strict`` budget, ``refuse`` or ``downgrade``, checks and holds each
     call's :func:`billing_bound` and refuses a call with none (4.6 v1.597). From v1.1108 ``task`` and each key and
     value of ``tags`` are a non-empty ``str`` of type ``str`` with no white space at either end (4.2 v1.1106), and a
-    negative ``limit_usd`` is refused as 0 is.
+    negative ``limit_usd`` is refused as 0 is. From v1.1131 ``name`` is in that form too, checked first, and every
+    refused name has one message (4.6 v1.1131).
     """
 
     name: str
@@ -95,8 +107,9 @@ class Budget:
     strict: bool = False
 
     def __post_init__(self):
-        if not isinstance(self.name, str) or not self.name:
-            raise ValueError(f"budget name must be a non-empty str, got {self.name!r}")
+        if not _plain(self.name):  # 4.6 v1.1131: 4.2 v1.1106's form, every refused name in one message
+            raise ValueError("budget name must be a non-empty string with no white space at either end, "
+                             f"got {_typed_shown(self.name)}")
         value = self.limit_usd
         if (not isinstance(value, bool) and isinstance(value, (int, float)) and value < 0
                 and (isinstance(value, int) or math.isfinite(value))):  # 4.6 v1.1108: in the words 0 is
@@ -114,12 +127,8 @@ class Budget:
             raise ValueError(f"budget {self.name!r} window must be one of {BUDGET_WINDOWS}, "
                              f"got {self.window!r}")
         if self.task is not None and not _plain(self.task):  # 4.6 v1.1108: 4.2 v1.1106's form
-            shown = _shown(self.task)
-            if (isinstance(self.task, str) and type(self.task) is not str
-                    and shown != f"a value of type {type(self.task).__name__} whose repr raised"):
-                shown += f" of type {type(self.task).__name__}"
             raise ValueError(f"budget {self.name!r} task must be None or a non-empty string with no white space "
-                             f"at either end, got {shown}")
+                             f"at either end, got {_typed_shown(self.task)}")
         if not isinstance(self.tags, Mapping) or not all(
                 isinstance(key, str) and isinstance(value, str)
                 for key, value in self.tags.items()):
