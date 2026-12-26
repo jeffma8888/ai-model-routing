@@ -1,0 +1,413 @@
+"""DESIGN 5.1 v1.1122 (row POL3, SCOUT iter 1100 probe; 4.1 v1.622, 5.1 v1.622, 5.1 v1.1121, 4.1 v1.1100): each
+`regions` entry of a `Model` and a `Policy`'s `region` is a non-empty `str` with no white space at either end,
+refused naming the value when the model or the policy is built, so a region padded on one side no longer matches
+no entry on the other and refuses every call of a region policy, or routes it to a dearer model, in silence.
+`allowed_routes` keeps v1.622's check (row REG2). Committed ahead of the code (v1.1122 red commit).
+"""
+
+import ast
+import contextlib
+import dataclasses
+import inspect
+import io
+import json
+from pathlib import Path
+
+import pytest
+
+import model_routing
+from model_routing import Model, NoModelClearsBar, Policy, Registry, Router, Stats, Task
+from model_routing import registry as registry_module
+from model_routing import router as router_module
+from model_routing.cli import main
+
+ROOT = Path(__file__).resolve().parents[1]
+DESIGN = ROOT / "DESIGN.md"
+CHANGELOG = ROOT / "CHANGELOG.md"
+END = "; earlier versions are in CHANGELOG.md)"
+NO_DASH = ("\u2013", "\u2014")
+MW = "regions must be a tuple of non-empty strings, got "
+PW = "region must be None or a non-empty string, got "
+PAD = ", with white space at either end"
+CHEAP, STRONG = "fiction/cheap", "fiction/strong"
+MARK = "; restated at v1.1122, row POL3"
+
+
+class Name(str):
+    pass
+
+
+def _no_dash(text):
+    return text.isascii() and not any(d in text for d in NO_DASH)
+
+
+def cheap(regions=("eu",), **extra):
+    return Model(CHEAP, "small", 1.0, 2.0, 8000, regions=regions, **extra)
+
+
+def strong(regions=("eu",)):
+    return Model(STRONG, "big", 10.0, 20.0, 8000, regions=regions)
+
+
+def model_refused(regions, **extra):
+    with pytest.raises(ValueError) as caught:
+        cheap(regions, **extra)
+    return str(caught.value)
+
+
+def policy_refused(**fields):
+    with pytest.raises(ValueError) as caught:
+        Policy(**fields)
+    return str(caught.value)
+
+
+def route(policy, cheap_regions=("eu",)):
+    stats = Stats()
+    for model_id in (CHEAP, STRONG):
+        stats.add("judge", model_id, 95, 100)
+    router = Router(Registry([cheap(cheap_regions), strong()]), {"judge": Task(name="judge", bar=0.7)}, stats)
+    return router.select("judge", policy=policy)
+
+
+def run(args):
+    out, err = io.StringIO(), io.StringIO()
+    with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
+        code = main(args)
+    return code, out.getvalue(), err.getvalue()
+
+
+def rows(cheap_regions=("eu",)):
+    return [{"id": CHEAP, "family": "small", "price_in": 1.0, "price_out": 2.0, "context_window": 100_000,
+             "regions": list(cheap_regions)},
+            {"id": STRONG, "family": "big", "price_in": 10.0, "price_out": 20.0, "context_window": 100_000,
+             "regions": ["eu"]}]
+
+
+@pytest.fixture
+def files(tmp_path):
+    (tmp_path / "models.json").write_text(json.dumps({"models": rows()}), encoding="utf-8")
+    (tmp_path / "tasks.json").write_text(json.dumps({"tasks": [{"name": "judge", "bar": 0.7}]}), encoding="utf-8")
+    stats = Stats()
+    for model_id in (CHEAP, STRONG):
+        stats.add("judge", model_id, 95, 100)
+    stats.save(tmp_path / "stats.json")
+    return tmp_path
+
+
+def select(d, policy=None, registry=None):
+    args = ["select", "judge", "--registry", str(registry or d / "models.json"), "--tasks", str(d / "tasks.json"),
+            "--stats", str(d / "stats.json"), "--json"]
+    path = None
+    if policy is not None:
+        path = d / "policy.json"
+        path.write_text(json.dumps(policy), encoding="utf-8")
+        args += ["--policy", str(path)]
+    code, out, err = run(args)
+    return path, code, out, err
+
+
+# --- a model's regions --------------------------------------------------------------------------------------------
+
+@pytest.mark.parametrize("value, entry", [
+    ((" eu ",), " eu "), (("eu ",), "eu "), ((" eu",), " eu"), (("eu\t",), "eu\t"), (("\neu",), "\neu"),
+    ((" ",), " "), (("eu", " us"), " us"), (("eu ", " us"), "eu "), ((Name("eu "),), "eu "),
+    (("eu\u3000",), "eu\u3000"),
+], ids=["both-ends", "trailing", "leading", "tab", "newline", "space-alone", "second", "first-of-two", "subclass",
+        "ideographic-space"])
+def test_a_padded_entry_is_refused_naming_it(value, entry):
+    assert model_refused(value) == MW + repr(value) + ", which holds " + repr(entry) + PAD
+
+
+def test_a_copy_of_a_model_is_checked_again():
+    with pytest.raises(ValueError) as caught:
+        dataclasses.replace(cheap(), regions=("eu ",))
+    assert str(caught.value) == MW + "('eu ',), which holds 'eu '" + PAD
+
+
+@pytest.mark.parametrize("value", [["eu"], "eu", ("",), (1,), None, ("eu ", ""), ("eu ", 5), (b"eu",)],
+                         ids=["list", "str", "empty", "int", "none", "empty-after-padded", "int-after-padded",
+                              "bytes"])
+def test_v1_622s_model_refusals_keep_their_words_and_name_no_entry(value):
+    assert model_refused(value) == MW + repr(value)
+
+
+@pytest.mark.parametrize("value", [(), ("eu",), ("eu west",), ("EU",), ("eu\u200b",), ("b", "a", "b"),
+                                   ("us-east", "eu-west")],
+                         ids=["none", "one", "inner-space", "other-case", "zero-width", "repeat", "two"])
+def test_the_entries_the_rule_allows_are_stored_as_given(value):
+    assert cheap(value).regions == value
+
+
+def test_a_str_subclass_entry_in_form_is_taken_as_given():
+    model = cheap((Name("eu"),))
+    assert model.regions == ("eu",) and type(model.regions[0]) is Name
+
+
+def test_the_model_check_runs_after_scope_tasks_and_before_zero_data_retention():
+    with pytest.raises(ValueError, match="^model 'fiction/cheap': scope_tasks must be "):
+        cheap(("eu ",), scope_tasks=(" judge",))
+    assert model_refused(("eu ",), zero_data_retention=1) == MW + "('eu ',), which holds 'eu '" + PAD
+
+
+def test_registry_load_refuses_a_padded_entry_naming_the_file_and_the_row(tmp_path):
+    row = rows((" eu ", "us "))[0]
+    path = tmp_path / "models.json"
+    path.write_text(json.dumps({"models": [row]}), encoding="utf-8")
+    with pytest.raises(ValueError) as caught:
+        Registry.load(path)
+    assert str(caught.value) == (f"{path}: invalid model row {row!r}: " + MW + "(' eu ', 'us '), which holds ' eu '"
+                                 + PAD)
+
+
+def test_registry_load_keeps_v1_622s_words_for_a_value_that_is_no_list(tmp_path):
+    row = dict(rows()[0], regions="eu")
+    path = tmp_path / "models.json"
+    path.write_text(json.dumps({"models": [row]}), encoding="utf-8")
+    with pytest.raises(ValueError) as caught:
+        Registry.load(path)
+    assert str(caught.value) == f"{path}: invalid model row {row!r}: regions must be a list of region names, got 'eu'"
+
+
+def test_a_variant_row_is_checked_too(tmp_path):
+    row = dict(rows((" eu",))[0], variants=[{"name": "fast", "price_in": 0.5, "price_out": 1.0}])
+    path = tmp_path / "models.json"
+    path.write_text(json.dumps({"models": [row]}), encoding="utf-8")
+    with pytest.raises(ValueError, match="which holds ' eu', with white space at either end$"):
+        Registry.load(path)
+
+
+# --- a policy's region --------------------------------------------------------------------------------------------
+
+@pytest.mark.parametrize("value", [" eu ", "eu ", " eu", "eu\t", "\neu", " ", Name("eu "), "eu\u3000"],
+                         ids=["both-ends", "trailing", "leading", "tab", "newline", "space-alone", "subclass",
+                              "ideographic-space"])
+def test_a_padded_region_is_refused_naming_it(value):
+    assert policy_refused(region=value) == PW + repr(value) + PAD
+
+
+def test_a_copy_of_a_policy_is_checked_again():
+    with pytest.raises(ValueError) as caught:
+        dataclasses.replace(Policy(allowed_families=["small"]), region="eu ")
+    assert str(caught.value) == PW + "'eu '" + PAD
+
+
+@pytest.mark.parametrize("value", ["", 3, b"eu", ["eu"]], ids=["empty", "int", "bytes", "list"])
+def test_v1_622s_policy_refusals_keep_their_words(value):
+    assert policy_refused(region=value) == PW + repr(value)
+
+
+@pytest.mark.parametrize("value", [None, "eu", "eu west", "EU", "eu\u200b"],
+                         ids=["none", "plain", "inner-space", "other-case", "zero-width"])
+def test_the_regions_the_rule_allows_are_stored_as_given(value):
+    assert Policy(region=value).region == value
+
+
+def test_a_str_subclass_region_in_form_is_taken_as_given():
+    policy = Policy(region=Name("eu"))
+    assert policy.region == "eu" and type(policy.region) is Name
+
+
+def test_the_policy_check_runs_after_allowed_families_and_before_require_zdr():
+    padded = "small" + " "  # built, so test_policy_families_v1_1121.py's scan of literal items finds none here
+    assert policy_refused(allowed_families=[padded], region="eu ").startswith("allowed_families must be None ")
+    assert policy_refused(region="eu ", require_zdr=1) == PW + "'eu '" + PAD
+
+
+def test_allowed_routes_still_takes_a_padded_item():
+    # row REG2: a model ID has no form yet, so a padded route item may name a model a registry holds
+    assert Policy(allowed_routes=[" fiction/cheap "]).allowed_routes == (" fiction/cheap ",)
+
+
+# --- the probe's routes -------------------------------------------------------------------------------------------
+
+def test_the_region_in_form_still_routes_the_cheap_model():
+    decision = route(Policy(region="eu"))
+    assert decision.primary == CHEAP
+    assert {c.model_id: c.reason for c in decision.candidates} == {CHEAP: "passes", STRONG: "passes"}
+
+
+def test_another_case_still_admits_no_model():
+    with pytest.raises(NoModelClearsBar) as caught:
+        route(Policy(region="EU"))
+    assert {c.model_id: c.reason for c in caught.value.candidates} == {CHEAP: "region_unavailable",
+                                                                       STRONG: "region_unavailable"}
+
+
+@pytest.mark.parametrize("value", [" eu ", "eu ", " eu", "eu\t"])
+def test_each_padded_probe_region_is_refused_before_any_route(value):
+    # to v1.1121 each ended select in NoModelClearsBar, every candidate region_unavailable
+    assert policy_refused(region=value) == PW + repr(value) + PAD
+
+
+@pytest.mark.parametrize("value", [(" eu ",), ("eu ",)])
+def test_each_padded_probe_entry_is_refused_before_any_route(value):
+    # to v1.1121 each built and Policy(region="eu") routed fiction/strong, at ten times the price
+    assert model_refused(value) == MW + repr(value) + ", which holds " + repr(value[0]) + PAD
+
+
+def test_select_policy_exits_2_with_one_error_line_naming_the_file(files):
+    path, code, out, err = select(files, {"region": "eu "})
+    assert (code, out) == (2, "")
+    assert err == f"error: {path}: " + PW + "'eu '" + PAD + "\n"
+
+
+def test_select_registry_exits_2_with_one_error_line_naming_the_file(files):
+    bad = files / "bad.json"
+    rows_ = rows(("eu ",))
+    bad.write_text(json.dumps({"models": rows_}), encoding="utf-8")
+    _, code, out, err = select(files, registry=bad)
+    assert (code, out) == (2, "")
+    assert err == f"error: {bad}: invalid model row {rows_[0]!r}: " + MW + "('eu ',), which holds 'eu '" + PAD + "\n"
+
+
+def test_select_policy_with_the_region_in_form_routes_the_cheap_model(files):
+    _, code, out, err = select(files, {"region": "eu"})
+    assert (code, err) == (0, "") and json.loads(out)["primary"] == CHEAP
+
+
+def _python_values():
+    """Every literal `regions` entry and `region` value of a keyword or key in the repo's Python files but this one."""
+    found = []
+    for path in sorted(ROOT.rglob("*.py")):
+        parts = path.relative_to(ROOT).parts
+        if any(p.startswith(".") or p in ("build", "dist", "loop") for p in parts) or path == Path(__file__):
+            continue
+        tree = ast.parse(path.read_text(encoding="utf-8"))
+        for node in ast.walk(tree):
+            values = []
+            if isinstance(node, ast.Call):
+                values = [k.value for k in node.keywords if k.arg in ("regions", "region")]
+            elif isinstance(node, ast.Dict):
+                values = [v for k, v in zip(node.keys, node.values)
+                          if isinstance(k, ast.Constant) and k.value in ("regions", "region")]
+            for v in values:
+                elts = v.elts if isinstance(v, (ast.List, ast.Tuple, ast.Set)) else [v]
+                found += [(path.name, e.value) for e in elts if isinstance(e, ast.Constant) and isinstance(e.value, str)]
+    return found
+
+
+def test_no_other_python_file_holds_a_padded_region():
+    values = _python_values()
+    assert len(values) >= 81 and not [x for x in values if x[1] != x[1].strip()]
+
+
+def test_no_committed_json_file_holds_a_region_key():
+    skip = {"build", "dist", "loop", "node_modules"}
+    for path in sorted(ROOT.rglob("*.json")):
+        parts = path.relative_to(ROOT).parts
+        if any(p.startswith(".") or p in skip or p.endswith(".egg-info") for p in parts):
+            continue
+        text = path.read_text(encoding="utf-8", errors="replace")
+        assert '"regions"' not in text and '"region"' not in text, path
+
+
+# --- the code -----------------------------------------------------------------------------------------------------
+
+def test_the_checks_are_functions_of_their_modules_and_the_docstrings_name_the_rule():
+    check = registry_module._check_regions
+    assert "5.1 v1.1122" in check.__doc__ and ".strip()" in inspect.getsource(check)
+    assert "_check_regions(self.regions)" in inspect.getsource(Model.__post_init__)
+    assert "5.1 v1.1122" in Model.__doc__
+    region = router_module._region
+    assert "5.1 v1.1122" in region.__doc__ and ".strip()" in inspect.getsource(region)
+    assert "_region(self.region)" in inspect.getsource(Policy.__post_init__)
+    assert "5.1 v1.1122" in Policy.__doc__
+
+
+def test_the_package_keeps_its_names():
+    assert len(model_routing.__all__) == 93
+    assert "_check_regions" not in model_routing.__all__ and "_region" not in model_routing.__all__
+
+
+# --- the spec -----------------------------------------------------------------------------------------------------
+
+def _lines():
+    return DESIGN.read_text(encoding="utf-8").split("\n")
+
+
+def _block():
+    lines = _lines()
+    [at] = [k for k, x in enumerate(lines)
+            if x.startswith("- v1.1122 a region in a region's form on a model and on a policy (row POL3, ")]
+    return lines, at
+
+
+def test_the_block_follows_v1_1121s_block_in_5_1():
+    lines, at = _block()
+    k = at - 1
+    while lines[k].startswith("  - "):
+        k -= 1
+    assert lines[k].startswith("- v1.1121 a policy's allowed families in a family's form (row FAM1b, ")
+    assert lines.index("### 5.1 Types") < at < lines.index(
+        "### 5.2 `Router(registry, tasks: Mapping[str, Task], stats: Stats, priors: Priors | None = None)`")
+    subs = []
+    k = at + 1
+    while lines[k].startswith("  - "):
+        subs.append(lines[k][4:].split(":", 1)[0])
+        k += 1
+    assert subs == ["Rule", "Where", "Messages", "Commands", "Allowed routes", "No major version", "Unchanged",
+                    "Restated in place", "Code", "Tests (tests/test_policy_regions_v1_1122.py)"]
+    assert lines[k].startswith("- `class NoModelClearsBar(Exception)` with attribute `.candidates`")
+    for x in lines[at:k]:
+        assert _no_dash(x) and len(x.encode("utf-8")) <= 6000 and "``" not in x
+
+
+def test_the_block_states_the_words_the_code_gives():
+    lines, at = _block()
+    text = "\n".join(lines[at:at + 11])
+    model_words = MW + "(' eu ',), which holds ' eu '" + PAD
+    policy_words = PW + "' eu '" + PAD
+    for words in (MW + "<value!r>, which holds <entry!r>" + PAD, PW + "<value!r>" + PAD, model_words, policy_words,
+                  "<path>: invalid model row <row!r>: " + MW + "(' eu ', 'us '), which holds ' eu '" + PAD,
+                  'Policy(region=" eu ")', 'Policy(region="EU")', '("eu", " us")', '"eu\\t"',
+                  'Policy(allowed_routes=[" fiction/cheap "])',
+                  "NoModelClearsBar: no model clears the bar 0.7 for task 'judge'", "(' eu ', 'us ')"):
+        assert "`" + words + "`" in text, words
+    for words in ("row REG2", "keeps its 93 names", "U+200B", "exit 3", "at ten times the price",
+                  "32 literal `regions` entries and 49 literal `region` values", "the 5 empty ones"):
+        assert words in text, words
+    assert model_refused((" eu ",)) == model_words
+    assert policy_refused(region=" eu ") == policy_words
+    assert MARK not in text
+
+
+R22 = "5.1 v1.1122" + MARK
+
+
+@pytest.mark.parametrize("prefix,words", [
+    ("- v1.622 regions and data retention (row POL1a): ",
+     "anything else raises `ValueError` at construction. From v1.1122 a `regions` entry with white space at either "
+     "end is refused too, naming the entry, as a policy's padded `region` is (" + R22 + "). Both are what"),
+    ("- v1.622 policy (row POL1a): `@dataclass(frozen=True) class Policy`: ",
+     "so `Policy()` limits nothing. From v1.1122 a `region` with white space at either end is refused too, naming "
+     "it, as a model's padded `regions` entry is (" + R22 + "). Three reason codes"),
+], ids=["4.1", "5.1"])
+def test_the_sentences_are_restated_in_place(prefix, words):
+    [line] = [x for x in _lines() if x.startswith(prefix)]
+    assert line.count(words) == 1
+
+
+def test_the_mark_is_in_the_two_restated_sentences_alone():
+    assert DESIGN.read_text(encoding="utf-8").count(MARK) == 2
+
+
+LINE = ("- v1.1122 (2026-12-25): spec, code and tests (4.1, 5.1, row POL3, SCOUT iter 1100 probe). A `Model`'s "
+        "`regions` entry and a `Policy`'s `region` are refused, naming the value, when they have white space at either "
+        "end, so a region padded on one side no longer refuses every call of a region policy, or routes it to a "
+        "dearer model, with no word of why. `allowed_routes` keeps v1.622's check until row REG2, and no results file "
+        "changes.")
+CLAUSE = ("v1.1122, spec, code and tests: a `Model`'s `regions` entry and a `Policy`'s `region` are refused, naming "
+          "the value, when they have white space at either end, so a region padded on one side no longer refuses "
+          "every call of a region policy, or routes it to a dearer model, with no word of why (row POL3)")
+
+
+def test_the_changelog_ends_with_v1_1122_and_the_status_line_leads_with_it():
+    line = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")
+    assert line[-1] == LINE
+    assert line[-2].startswith("- v1.1121 (2026-12-25): ")
+    assert sum(x.startswith("- v1.1122 ") for x in line) == 1
+    assert _no_dash(LINE) and len(LINE.encode("utf-8")) <= 600 and " bytes" not in LINE
+    status = _lines()[2]
+    assert status.startswith("Status: v1.1122, 2026-12-25 (" + CLAUSE + "; v1.1121, spec, code and tests: ")
+    assert status.endswith("(row SLICE4)" + END) and "(row SLICE3)" not in status and "; v1.1117, " not in status
+    assert status.count("; v1.") == 4 and _no_dash(status) and len(status.encode("utf-8")) <= 6000
