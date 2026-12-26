@@ -382,7 +382,9 @@ def test_the_changelog_holds_v1_765_before_v1_766_and_the_status_line_no_clause_
     assert status.endswith("(row CI38e); earlier versions are in CHANGELOG.md)") and "; v1.763, " not in status
 
 
-def test_the_changelog_holds_v1_766_before_v1_767_and_the_status_line_its_clause_last():
+def test_the_changelog_holds_v1_766_before_v1_767_and_its_clause_has_left_the_status_line():
+    # named test_the_changelog_holds_v1_766_before_v1_767_and_the_status_line_its_clause_last until row T131 (at
+    # v1.1134, review iter-944 nit 1)
     changelog = CHANGELOG.read_text(encoding="utf-8").splitlines()
     # from v1.767 (row BATCH1b) each changelog line below is one further from the end
     # from v1.768 (row BATCH1d) each changelog line below is one further from the end

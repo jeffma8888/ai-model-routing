@@ -503,7 +503,9 @@ def test_design_states_v1_767():
                           "its work can wait.\n- v1.768 batch rates on a cascade, a procedure and a pair ") == 1
 
 
-def test_the_changelog_holds_v1_767_before_v1_768_and_the_status_line_its_clause_fourth():
+def test_the_changelog_holds_v1_767_before_v1_768_and_its_clause_has_left_the_status_line():
+    # named test_the_changelog_holds_v1_767_before_v1_768_and_the_status_line_its_clause_fourth until row T131 (at
+    # v1.1134, review iter-944 nit 1)
     changelog = CHANGELOG.read_text(encoding="utf-8").splitlines()
     # from v1.768 (row BATCH1d) the line was one further from the end, and its Status clause was second; from v1.769
     # (row BATCH1e) two further, and its clause third; from v1.770 (row BATCH1c) three further, and its clause fourth;
@@ -539,7 +541,9 @@ def test_design_states_v1_768():
                           "the other paths ") == 1
 
 
-def test_the_changelog_holds_v1_768_before_v1_769_and_the_status_line_its_clause_third():
+def test_the_changelog_holds_v1_768_before_v1_769_and_its_clause_has_left_the_status_line():
+    # named test_the_changelog_holds_v1_768_before_v1_769_and_the_status_line_its_clause_third until row T131 (at
+    # v1.1134, review iter-944 nit 1)
     changelog = CHANGELOG.read_text(encoding="utf-8").splitlines()
     # from v1.769 (row BATCH1e) the line was one further from the end, and its Status clause was second; from v1.770
     # (row BATCH1c) two further, and its clause was third
@@ -712,7 +716,9 @@ def test_design_states_v1_769():
     assert all(line.isascii() for line in five_two.splitlines() if "v1.769" in line)
 
 
-def test_the_changelog_holds_v1_769_before_v1_770_and_the_status_line_its_clause_second():
+def test_the_changelog_holds_v1_769_before_v1_770_and_its_clause_has_left_the_status_line():
+    # named test_the_changelog_holds_v1_769_before_v1_770_and_the_status_line_its_clause_second until row T131 (at
+    # v1.1134, review iter-944 nit 1)
     changelog = CHANGELOG.read_text(encoding="utf-8").splitlines()
     assert changelog[-366].startswith("- v1.769 (2026-12-02): spec, code and tests (5.2, row BATCH1e). ")
     assert changelog[-366].endswith("the code change is two docstrings. Every decision, record, transcript and evidence "

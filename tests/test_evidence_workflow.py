@@ -2671,9 +2671,11 @@ def test_design_12_13_states_the_timer_in_a_bullet_after_the_steps_one():
     assert f"and each of {len(MUTANTS)} broken workflows fails the check, the twenty-one `Compare` mutants" in tests
     assert "timed" not in tests and "timer" not in tests
 
-def test_the_changelog_holds_v1_842_and_its_clause_comes_second_in_the_status_line():
+def test_the_changelog_holds_v1_842_and_its_clause_has_left_the_status_line():
     # named test_the_changelog_ends_with_v1_842_and_the_status_line_leads_with_it until v1.843 (row T110), whose
     # CHANGELOG line ends the file and whose clause leads the Status line
+    # named test_the_changelog_holds_v1_842_and_its_clause_comes_second_in_the_status_line until row T131 (at v1.1134,
+    # review iter-944 nit 1)
     changelog = CHANGELOG.read_text(encoding="utf-8").splitlines()
     assert changelog[-293].startswith("- v1.842 (2026-12-06): CI, docs and tests (12.13, row CI40). The `evidence` "
                                     "workflow's `Regenerate` step opens with a bash function `timed` and runs each "
@@ -3168,8 +3170,10 @@ def test_the_workflow_reruns_the_routerbench_panel_block_after_the_outage_one():
     assert "does not rerun" not in panel
 
 
-def test_the_changelog_holds_v1_915_and_its_clause_comes_second_in_the_status_line():
+def test_the_changelog_holds_v1_915_and_its_clause_has_left_the_status_line():
     # named test_the_changelog_ends_with_v1_915_and_the_status_line_leads_with_it until v1.916 (row DOC92)
+    # named test_the_changelog_holds_v1_915_and_its_clause_comes_second_in_the_status_line until row T131 (at v1.1134,
+    # review iter-944 nit 1)
     # v1.915 (row ENSEMBLE3b): the `evidence` workflow reruns RouterBench's panel bound (DESIGN 12.4, 12.13, 12.34)
     changelog = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")
     last = changelog[-220]
@@ -3282,8 +3286,10 @@ def test_the_changelog_holds_v1_916_and_its_clause_left_the_status_line():
     assert status.isascii() and status.endswith(" (row CI38e); earlier versions are in CHANGELOG.md)")
 
 
-def test_the_changelog_holds_v1_917_and_its_clause_comes_second_in_the_status_line():
+def test_the_changelog_holds_v1_917_and_its_clause_has_left_the_status_line():
     # named test_the_changelog_ends_with_v1_917_and_the_status_line_leads_with_it until v1.918 (row DOC94)
+    # named test_the_changelog_holds_v1_917_and_its_clause_comes_second_in_the_status_line until row T131 (at v1.1134,
+    # review iter-944 nit 1)
     # v1.917 (row DOC93, review iter-853 should-fix 1 and nits 1 and 3): CHANGELOG.md's header (15) and DESIGN 12.4
     changelog = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")
     last = changelog[-218]
@@ -3307,8 +3313,10 @@ def test_the_changelog_holds_v1_917_and_its_clause_comes_second_in_the_status_li
     assert status.isascii() and status.endswith(" (row CI38e); earlier versions are in CHANGELOG.md)")
 
 
-def test_the_changelog_holds_v1_918_and_its_clause_comes_second_in_the_status_line():
+def test_the_changelog_holds_v1_918_and_its_clause_has_left_the_status_line():
     # named test_the_changelog_ends_with_v1_918_and_the_status_line_leads_with_it until v1.919 (row DOC91)
+    # named test_the_changelog_holds_v1_918_and_its_clause_comes_second_in_the_status_line until row T131 (at v1.1134,
+    # review iter-944 nit 1)
     # v1.918 (row DOC94, review iter-854 should-fix 1 to 3 and nit 1): CHANGELOG.md's header (15), restated in place
     # by its own rule: the line gives the sentence's old and new wording and why
     changelog = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")
@@ -3405,8 +3413,10 @@ def test_the_workflow_reruns_the_llmrouterbench_panel_block_after_routerbench_s(
     assert "does not rerun" not in section_md
 
 
-def test_the_changelog_holds_v1_921_and_its_clause_comes_second_in_the_status_line():
+def test_the_changelog_holds_v1_921_and_its_clause_has_left_the_status_line():
     # named test_the_changelog_ends_with_v1_921_and_the_status_line_leads_with_it until v1.922 (row ENSEMBLE4c)
+    # named test_the_changelog_holds_v1_921_and_its_clause_comes_second_in_the_status_line until row T131 (at v1.1134,
+    # review iter-944 nit 1)
     # v1.921 (row ENSEMBLE4b): the `evidence` workflow reruns LLMRouterBench's panel bound (DESIGN 12.4, 12.13, 12.34)
     changelog = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")
     last = changelog[-214]

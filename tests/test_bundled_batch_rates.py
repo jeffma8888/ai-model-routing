@@ -211,7 +211,9 @@ def test_the_4_1_and_5_2_sentences_v1_770_amends_stay_as_written():
                           "its standard rates under `batch=True`.") == 1
 
 
-def test_the_changelog_ends_with_v1_770_and_the_status_line_leads_with_it():
+def test_the_changelog_holds_v1_770_and_its_clause_has_left_the_status_line():
+    # named test_the_changelog_ends_with_v1_770_and_the_status_line_leads_with_it until row T131 (at v1.1134, review
+    # iter-944 nit 1)
     changelog = CHANGELOG.read_text(encoding="utf-8").splitlines()[:-1]  # from v1.771 (row BATCH1g) one line before the end
     assert changelog[-364].startswith("- v1.770 (2026-12-02): spec, data and tests (9, row BATCH1c). ")
     for words in ("`anthropic/claude-opus-5.5` (2, 10), `anthropic/claude-sonnet-5.5` (1, 5) and "
