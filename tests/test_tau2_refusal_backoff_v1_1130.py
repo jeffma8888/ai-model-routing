@@ -141,6 +141,34 @@ def test_a_refusal_then_timeouts_end_at_the_sixth_attempt(monkeypatch, tmp_path)
     assert str(error) == f"{NAME}: download failed: The read operation timed out"
 
 
+def test_each_file_starts_with_three_attempts_and_the_first_step(monkeypatch, tmp_path):
+    # review iter-1118 should-fix 1: the limit, the refusal count and the attempt count start afresh for each file,
+    # so a file after a refused one waits 10 at its first refusal and a never-refused one ends after three attempts
+    mod = load()
+    names = ["a.json", "b.json", "c.json"]
+    monkeypatch.setattr(mod, "FILES", {n: (len(BODY), hashlib.sha256(BODY).hexdigest()) for n in names})
+    plan = {"a.json": [http_error(503) for _ in range(3)], "b.json": [http_error(429)],
+            "c.json": [TimeoutError("t") for _ in range(3)]}
+    calls = []
+
+    def urlopen(target, timeout=None):
+        assert target.startswith(mod.BASE_URL) and timeout == 60
+        name = target[len(mod.BASE_URL):]
+        calls.append(name)
+        if plan[name]:
+            raise plan[name].pop(0)
+        return io.BytesIO(BODY)
+
+    monkeypatch.setattr(urllib.request, "urlopen", urlopen)
+    monkeypatch.setattr(time, "sleep", lambda seconds: calls.append(("sleep", seconds)))
+    with pytest.raises(OSError) as info:
+        mod.fetch(tmp_path / "cache")
+    assert str(info.value) == "c.json: download failed: t"
+    assert calls == ["a.json", STEPS[0], "a.json", STEPS[1], "a.json", STEPS[2], "a.json",
+                     "b.json", STEPS[0], "b.json", "c.json", "c.json", "c.json"]
+    assert [p.name for p in sorted((tmp_path / "cache").iterdir())] == ["a.json", "b.json"]
+
+
 def test_a_verify_failure_is_still_not_retried(monkeypatch, tmp_path):
     mod, calls, dest = run(monkeypatch, tmp_path, [http_error(503)])
     monkeypatch.setattr(mod, "FILES", {NAME: (len(BODY), "0" * 64)})
@@ -185,12 +213,12 @@ def _no_dash(text):
 
 RULE = ("From v1.1130 (row CI38e) a file's first 429 or 503 raises its attempts from 3 to `REFUSED_ATTEMPTS = 6`, and "
         "the wait after its k-th refusal on an attempt but the last is the larger of `_wait_s(exc)` and "
-        "`min(WAIT_DEFAULT * 2 ** (k - 1), WAIT_CAP)`: 10, 20, 40, 60 and 60 seconds, 190 at most per file and 2,280 over "
+        "`min(WAIT_DEFAULT * 2 ** (k - 1), WAIT_CAP)`: 10, 20, 40, 60 and 60 seconds, 190 of waiting at most per file and 2,280 over "
         "the 12, since two waits of 10 did not outlast the refusal in `evidence` run 51948757605; every other error is "
         "still retried at once and the last attempt never waits.")
 TEST_STATUS = ("  - Test status: `tests/test_evidence_tau2_calls.py` was committed before the code, its tests of the new "
                "behaviour under strict `xfail` markers naming what the v1.75 converter raised, which the implementing "
-               "commit (v1.77) removed, so the 22 tests are plain tests")
+               "commit (v1.77) removed, so they are plain tests")  # review iter-1118 should-fix 2: no test count
 
 
 def test_12_14_states_the_rule_within_its_held_size():
