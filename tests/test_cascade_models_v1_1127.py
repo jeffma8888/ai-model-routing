@@ -1,0 +1,394 @@
+"""DESIGN 4.2 v1.1127 (row CASC1, SCOUT iter 1110 probe; 7 v1.532, v1.535 and v1.536, 4.2 v1.1123): a cascade's `cheap`
+and `strong` are each a non-empty `str` with no `>` or `@` and no white space at either end, refused naming the field
+and the value when the `Cascade` is built and when `load_tasks` reads it, checked after every v1.532 check, so a padded
+model no longer leaves its cascade `cascade_unknown_model` and routes the task to the strong model alone; a cascade key
+with a padded part is no valid cascade id. Committed ahead of the code (v1.1127 red commit).
+"""
+
+import contextlib
+import inspect
+import io
+import json
+from pathlib import Path
+
+import pytest
+
+import model_routing
+from model_routing import (Cascade, Model, Outcome, Registry, Router, Stats, Task, calibrate_from_results, evaluate,
+                           load_tasks, outcomes_from_rows)
+from model_routing.cli import main
+from model_routing.tasks import parse_cascade_id
+
+ROOT = Path(__file__).resolve().parents[1]
+DESIGN = ROOT / "DESIGN.md"
+CHANGELOG = ROOT / "CHANGELOG.md"
+END = "; earlier versions are in CHANGELOG.md)"
+NO_DASH = ("\u2013", "\u2014")
+WORDS = "model ID must have no white space at either end, got "
+KEY = "holds '>' but is no valid cascade id"
+MARK = "restated at v1.1127, row CASC1"
+CHEAP, STRONG = "fiction/cheap", "fiction/strong"
+ID = "fiction/cheap>fiction/strong@json"
+REG = Registry([Model(id=CHEAP, family="small", price_in=1.0, price_out=2.0, context_window=8000),
+                Model(id=STRONG, family="large", price_in=10.0, price_out=20.0, context_window=8000)])
+
+
+class Sub(str):
+    pass
+
+
+def _no_dash(text):
+    return text.isascii() and not any(d in text for d in NO_DASH)
+
+
+PADS = [(" {}", "' {}'"), ("{} ", "'{} '"), (" {} ", "' {} '"), ("\t{}", "'\\t{}'"), ("{}\n", "'{}\\n'"),
+        ("\r\n{}", "'\\r\\n{}'"), ("\xa0{}", "'\\xa0{}'"), ("\u3000{}", "'\\u3000{}'")]
+BAD = ([("cheap", p.format(CHEAP), STRONG, s.format(CHEAP)) for p, s in PADS]
+       + [("strong", CHEAP, p.format(STRONG), s.format(STRONG)) for p, s in PADS])
+IDS = [f"{field}={cheap!r}/{strong!r}" for field, cheap, strong, _ in BAD]
+
+
+def refused(*args, **kw):
+    with pytest.raises(ValueError) as caught:
+        Cascade(*args, **kw)
+    return str(caught.value)
+
+
+# --- the rule -------------------------------------------------------------------------------------------------------
+
+@pytest.mark.parametrize("field,cheap,strong,shown", BAD, ids=IDS)
+def test_each_padded_model_is_refused_naming_the_field_and_the_value(field, cheap, strong, shown):
+    assert refused(cheap=cheap, strong=strong, signal="json") == f"cascade {field} {WORDS}{shown}"
+
+
+def test_the_probes_cascade_is_refused_in_the_words_the_spec_gives():
+    assert refused(cheap=" fiction/cheap", strong=STRONG, signal="json") == \
+        "cascade cheap model ID must have no white space at either end, got ' fiction/cheap'"
+    assert refused(cheap=CHEAP, strong="fiction/strong ", signal="json") == \
+        "cascade strong model ID must have no white space at either end, got 'fiction/strong '"
+
+
+def test_cheap_is_checked_before_strong():
+    assert refused(" a/b", " c/d", "json") == f"cascade cheap {WORDS}' a/b'"
+
+
+V532 = [((" fiction/cheap", " fiction/cheap", "json"), "cascade cheap and strong must differ, both are ' fiction/cheap'"),
+        ((" a>b", STRONG, "json"), "cascade cheap model ID must not contain '>' or '@', got ' a>b'"),
+        ((CHEAP, " b@c ", "json"), "cascade strong model ID must not contain '>' or '@', got ' b@c '"),
+        ((" fiction/cheap", STRONG, " json"), "cascade signal must match [a-z0-9][a-z0-9._-]*, got ' json'"),
+        ((" fiction/cheap", STRONG, "JSON"), "cascade signal must match [a-z0-9][a-z0-9._-]*, got 'JSON'"),
+        (("", " fiction/strong", "json"), "cascade cheap must be a non-empty string, got ''"),
+        ((" fiction/cheap", 5, "json"), "cascade strong must be a non-empty string, got 5"),
+        ((" fiction/cheap", STRONG, ""), "cascade signal must be a non-empty string, got ''")]
+
+
+@pytest.mark.parametrize("args,words", V532, ids=[repr(a) for a, _ in V532])
+def test_a_value_v1_532_refuses_keeps_its_words_when_it_is_padded_too(args, words):
+    assert refused(*args) == words
+
+
+def test_a_str_subclass_is_read_by_its_own_strip():
+    assert refused(Sub(" fiction/cheap"), STRONG, "json") == f"cascade cheap {WORDS}' fiction/cheap'"
+    cascade = Cascade(Sub(CHEAP), Sub(STRONG), "json")
+    assert type(cascade.cheap) is Sub and type(cascade.strong) is Sub and cascade.id == ID
+
+    class Odd(str):
+        def strip(self, chars=None):
+            return "other"
+    with pytest.raises(ValueError, match="^cascade strong model ID must have no white space at either end, "):
+        Cascade(CHEAP, Odd(STRONG), "json")
+
+
+ALLOWED = ["fiction/my cheap", "\u200bfiction/cheap", "fiction/cheap\u200b", "Fiction/Cheap", "fiction/a+b", "x"]
+
+
+@pytest.mark.parametrize("value", ALLOWED)
+def test_the_values_the_rule_allows_are_built_as_given(value):
+    for cheap, strong in ((value, STRONG), (CHEAP, value)):
+        cascade = Cascade(cheap, strong, "json")
+        assert (cascade.cheap, cascade.strong, cascade.id) == (cheap, strong, f"{cheap}>{strong}@json")
+        assert parse_cascade_id(cascade.id) == cascade
+
+
+# --- load_tasks ----------------------------------------------------------------------------------------------------
+
+def _tasks_file(tmp_path, cheap, strong, name="tasks.json"):
+    path = tmp_path / name
+    path.write_text(json.dumps({"tasks": [{"name": "judge", "bar": 0.7, "min_samples": 10, "cascades": [
+        {"cheap": cheap, "strong": strong, "signal": "json"}]}]}), encoding="utf-8")
+    return path
+
+
+@pytest.mark.parametrize("field,cheap,strong,shown", BAD, ids=IDS)
+def test_load_tasks_names_its_file(tmp_path, field, cheap, strong, shown):
+    path = _tasks_file(tmp_path, cheap, strong)
+    with pytest.raises(ValueError) as caught:
+        load_tasks(path)
+    assert str(caught.value) == f"{path}: cascade {field} {WORDS}{shown}"
+
+
+def test_load_tasks_takes_a_cascade_in_form(tmp_path):
+    tasks = load_tasks(_tasks_file(tmp_path, "fiction/my cheap", STRONG))
+    assert [c.id for c in tasks["judge"].cascades] == ["fiction/my cheap>fiction/strong@json"]
+
+
+# --- select(cascades=True) -----------------------------------------------------------------------------------------
+
+def _route(cheap, strong):
+    """The probe: 60 of 100 on fiction/cheap, 99 of 100 on fiction/strong, 98 of 100 with 20 escalated on the cascade."""
+    cascade = Cascade(cheap=cheap, strong=strong, signal="json")
+    stats = Stats()
+    stats.add("judge", CHEAP, 60, 100)
+    stats.add("judge", STRONG, 99, 100)
+    stats.add("judge", cascade.id, 98, 100, escalated=20)
+    task = Task(name="judge", bar=0.7, min_samples=10, cascades=[cascade])
+    return Router(REG, {"judge": task}, stats).select("judge", cascades=True)
+
+
+def test_the_probes_cascade_in_form_routes_on_its_own_trials():
+    decision = _route(CHEAP, STRONG)
+    assert decision.primary == ID
+    assert [(c.model_id, c.reason, c.trials) for c in decision.candidates] == [
+        (CHEAP, "below_bar", 100), (STRONG, "passes", 100), (ID, "passes", 100)]
+
+
+@pytest.mark.parametrize("field,cheap,strong,shown", BAD, ids=IDS)
+def test_a_padded_cascade_never_routes_the_task_to_the_strong_model_alone(field, cheap, strong, shown):
+    with pytest.raises(ValueError) as caught:
+        _route(cheap, strong)
+    assert str(caught.value) == f"cascade {field} {WORDS}{shown}"
+
+
+# --- keys ----------------------------------------------------------------------------------------------------------
+
+PADDED_KEYS = [" fiction/cheap>fiction/strong@json", "fiction/cheap >fiction/strong@json",
+               "fiction/cheap> fiction/strong@json", "fiction/cheap>fiction/strong @json",
+               "\tfiction/cheap>fiction/strong@json"]
+
+
+@pytest.mark.parametrize("key", PADDED_KEYS)
+def test_a_key_with_a_padded_part_is_no_valid_cascade_id(key):
+    assert parse_cascade_id(key) is None
+    assert parse_cascade_id(ID) == Cascade(CHEAP, STRONG, "json")
+
+
+@pytest.mark.parametrize("key", PADDED_KEYS)
+def test_stats_add_refuses_a_padded_key_in_its_words(key):
+    stats = Stats()
+    with pytest.raises(ValueError) as caught:
+        stats.add("judge", key, 98, 100, escalated=20)
+    assert str(caught.value) == f"model {key!r} {KEY}"
+    assert list(stats.items()) == []
+
+
+@pytest.mark.parametrize("key", PADDED_KEYS)
+def test_stats_load_refuses_a_padded_key_naming_the_file(tmp_path, key):
+    row = {"task": "judge", "model": key, "successes": 98, "trials": 100, "escalated": 20}
+    path = tmp_path / "stats.json"
+    path.write_text(json.dumps({"stats": [row]}), encoding="utf-8")
+    with pytest.raises(ValueError) as caught:
+        Stats.load(path)
+    assert str(caught.value) == f"{path}: model {key!r} {KEY}: {row!r}"
+
+
+def test_stats_load_takes_the_key_in_form(tmp_path):
+    path = tmp_path / "stats.json"
+    path.write_text(json.dumps({"stats": [{"task": "judge", "model": ID, "successes": 98, "trials": 100,
+                                           "escalated": 20}]}), encoding="utf-8")
+    stats = Stats.load(path)
+    assert stats.get("judge", ID) == (98, 100) and stats.escalations("judge", ID) == 20
+
+
+@pytest.mark.parametrize("key", PADDED_KEYS)
+def test_calibrate_and_outcomes_from_rows_refuse_a_padded_key(key):
+    row = {"task": "judge", "model": key, "item": "i1", "correct": True, "cost_usd": 0.1, "escalated": False}
+    with pytest.raises(ValueError) as caught:
+        calibrate_from_results([row])
+    assert str(caught.value) == f"model {key!r} {KEY}"
+    with pytest.raises(ValueError) as caught:
+        outcomes_from_rows([row])
+    assert str(caught.value) == f"model {key!r} {KEY}: {row!r}"
+
+
+@pytest.mark.parametrize("key", PADDED_KEYS)
+def test_evaluate_refuses_an_outcome_with_a_padded_key(key):
+    outcomes = [Outcome("judge", f"i{k}", key, True, 0.1, escalated=False) for k in range(4)]
+    with pytest.raises(ValueError) as caught:
+        evaluate(outcomes, [0.7], min_samples=1)
+    assert str(caught.value) == f"outcome for task 'judge', item 'i0', model {key!r}: the model {KEY}"
+
+
+def test_a_padded_model_key_is_still_taken_by_stats():
+    stats = Stats()
+    stats.add("judge", " fiction/cheap", 1, 2)
+    assert stats.get("judge", " fiction/cheap") == (1, 2)
+
+
+# --- commands ------------------------------------------------------------------------------------------------------
+
+def _run(argv):
+    out, err = io.StringIO(), io.StringIO()
+    with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
+        rc = main(argv)
+    return rc, out.getvalue(), err.getvalue()
+
+
+def _select_files(tmp_path):
+    registry = tmp_path / "registry.json"
+    registry.write_text(json.dumps({"models": [
+        {"id": CHEAP, "family": "small", "price_in": 1.0, "price_out": 2.0, "context_window": 8000},
+        {"id": STRONG, "family": "large", "price_in": 10.0, "price_out": 20.0, "context_window": 8000}]}),
+        encoding="utf-8")
+    stats = tmp_path / "stats.json"
+    stats.write_text(json.dumps({"stats": [{"task": "judge", "model": CHEAP, "successes": 60, "trials": 100},
+                                           {"task": "judge", "model": STRONG, "successes": 99, "trials": 100}]}),
+                     encoding="utf-8")
+    return registry, stats
+
+
+@pytest.mark.parametrize("field,cheap,strong,shown", [BAD[0], BAD[len(PADS) + 1]], ids=[IDS[0], IDS[len(PADS) + 1]])
+def test_select_exits_2_on_one_error_line_naming_the_file(tmp_path, field, cheap, strong, shown):
+    registry, stats = _select_files(tmp_path)
+    tasks = _tasks_file(tmp_path, cheap, strong)
+    rc, out, err = _run(["select", "judge", "--registry", str(registry), "--tasks", str(tasks), "--stats", str(stats)])
+    assert (rc, out) == (2, "")
+    assert err == f"error: {tasks}: cascade {field} {WORDS}{shown}\n"
+
+
+def test_select_on_a_cascade_in_form_routes_as_without_it(tmp_path):
+    registry, stats = _select_files(tmp_path)
+    tasks = _tasks_file(tmp_path, CHEAP, STRONG)
+    rc, out, err = _run(["select", "judge", "--registry", str(registry), "--tasks", str(tasks), "--stats", str(stats),
+                         "--json"])
+    assert (rc, err) == (0, "")
+    assert json.loads(out)["primary"] == STRONG
+
+
+def _strings(value):
+    if isinstance(value, dict):
+        for k, v in value.items():
+            yield from _strings(k)
+            yield from _strings(v)
+    elif isinstance(value, list):
+        for v in value:
+            yield from _strings(v)
+    elif isinstance(value, str):
+        yield value
+
+
+def test_no_cascade_id_in_a_committed_json_file_has_a_padded_part():
+    files = sorted([*ROOT.glob("evidence/*/*.json"), *ROOT.glob("model_routing/data/*.json"), *ROOT.glob("tests/*.json")])
+    assert len(files) >= 40
+    seen = set()
+    for path in files:
+        for s in _strings(json.loads(path.read_text(encoding="utf-8"))):
+            if s.count(">") == 1 and s.split(">")[1].count("@") == 1 and not s.startswith("proc:"):
+                cheap, rest = s.split(">")
+                strong, _ = rest.split("@")
+                assert cheap == cheap.strip() and strong == strong.strip(), (path.name, s)
+                assert parse_cascade_id(s) is not None, (path.name, s)
+                seen.add(s)
+    assert len(seen) >= 100
+
+
+# --- the code ------------------------------------------------------------------------------------------------------
+
+def test_the_package_keeps_its_names():
+    assert len(model_routing.__all__) == 93
+
+
+def test_the_code_is_in_its_place_and_the_docstrings_name_the_rule():
+    post = inspect.getsource(Cascade.__post_init__)
+    at = post.index('raise ValueError(f"cascade {name} model ID must have no white space at either end, "')
+    assert post.index("cascade signal must match") < at and "value != value.strip()" in post
+    assert post.index("cascade cheap and strong must differ") < post.index("cascade signal must match") < at
+    assert "4.2 v1.1127" in " ".join(Cascade.__doc__.split())
+    assert "4.2 v1.1127" in " ".join(parse_cascade_id.__doc__.split())
+
+
+# --- the spec ------------------------------------------------------------------------------------------------------
+
+def _lines():
+    return DESIGN.read_text(encoding="utf-8").split("\n")
+
+
+def _block():
+    lines = _lines()
+    [at] = [k for k, x in enumerate(lines) if x.startswith(
+        "- v1.1127 a cascade's models in a route's form (row CASC1, ")]
+    return lines, at
+
+
+def test_the_block_follows_v1_1126s_block_and_ends_4_2():
+    lines, at = _block()
+    k = at - 1
+    while lines[k].startswith("  - "):
+        k -= 1
+    assert lines[k].startswith("- v1.1126 a task's prior category in a task name's form, ")
+    subs = []
+    k = at + 1
+    while lines[k].startswith("  - "):
+        subs.append(lines[k][4:].split(":", 1)[0])
+        k += 1
+    assert subs == ["Rule", "Keys", "Messages", "Commands", "Not in this version", "No major version", "Unchanged",
+                    "Restated in place", "Code", "Tests (tests/test_cascade_models_v1_1127.py)"]
+    assert lines[k] == "" and lines[k + 1] == "### 4.3 Quality statistics (`stats.py`)"
+    assert lines.index("### 4.2 Task (`tasks.py`)") < at
+    for x in lines[at:k]:
+        assert _no_dash(x) and len(x.encode("utf-8")) <= 6000 and "``" not in x
+
+
+def test_the_block_states_the_words_the_code_gives():
+    lines, at = _block()
+    text = "\n".join(lines[at:at + 11])
+    example = f"cascade cheap {WORDS}' fiction/cheap'"
+    key = f"model ' fiction/cheap>fiction/strong@json' {KEY}"
+    for words in (f"cascade <field> {WORDS}<value repr>", example, f"<path>: {example}", key,
+                  "cascade_unknown_model", "error:", "\" fiction/cheap>fiction/strong@json\"",
+                  "\"fiction/cheap>fiction/strong @json\"", "\"fiction/my cheap\"", "\"fiction/chep\"",
+                  "cascades=True", "value != value.strip()"):
+        assert "`" + words + "`" in text, words
+    for words in ("exit 2", "row REG2", "keeps its 93 names", "4.2 v1.1123", "4.2 v1.1099", "7 v1.535", "12.1 v1.538",
+                  "5.2 v1.536", "U+200B", "cheap` before `strong", "No signature changes", "(a test)",
+                  "evidence/tau2-bench/cascades.py", "evidence/livecodebench/cascades.py"):
+        assert words in text, words
+    assert refused(" fiction/cheap", STRONG, "json") == example
+    with pytest.raises(ValueError) as caught:
+        Stats().add("judge", " fiction/cheap>fiction/strong@json", 98, 100, escalated=20)
+    assert str(caught.value) == key
+
+
+def test_the_items_are_restated_in_place():
+    lines = _lines()
+    [item] = [x for x in lines if x.startswith("  - `@dataclass(frozen=True) class Cascade`, exported: ")]
+    assert item.endswith("or a `signal` that does not match `[a-z0-9][a-z0-9._-]*` (from v1.1127 also a model ID with "
+                         "white space at either end, checked last, 4.2 v1.1127; " + MARK + ")")
+    [rule] = [x for x in lines if x.startswith("- v1.536 cascades (row ESC2b): `.select` gains a keyword `cascades=False`, ")]
+    assert rule.endswith("and `decide_delegation` (13.3) and `Executor.call` (7, until row ESC2c) pass none; from v1.1127 a "
+                         "cascade whose model has white space at either end is refused when it is built, so no such "
+                         "cascade is a candidate `cascade_unknown_model` (4.2 v1.1127; " + MARK + ")")
+    assert DESIGN.read_text(encoding="utf-8").count(MARK) == 3
+    lines, at = _block()
+    assert "\n".join(lines[at:at + 11]).count(MARK) == 1
+
+
+LINE = ("- v1.1127 (2026-12-26): spec, code and tests (4.2, 5.2, 7, row CASC1, SCOUT iter 1110 probe). A `Cascade`'s "
+        "`cheap` and `strong` have no white space at either end, refused naming the field and the value when the cascade "
+        "is built and when `load_tasks` reads it, so a padded model no longer leaves its cascade `cascade_unknown_model` "
+        "and routes the task to the strong model alone; a cascade key with a padded part is no valid cascade id. No "
+        "results file changes.")
+CLAUSE = ("v1.1127, spec, code and tests: a `Cascade`'s `cheap` and `strong` are refused, naming the field and the value, "
+          "when they have white space at either end, so a padded model no longer leaves its cascade "
+          "`cascade_unknown_model` and routes the task to the strong model alone (row CASC1)")
+
+
+def test_the_changelog_ends_with_v1_1127_and_the_status_line_leads_with_it():
+    line = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")
+    assert line[-1] == LINE
+    assert line[-2].startswith("- v1.1126 (2026-12-26): ")
+    assert sum(x.startswith("- v1.1127 ") for x in line) == 1
+    assert _no_dash(LINE) and len(LINE.encode("utf-8")) <= 600 and " bytes" not in LINE
+    status = _lines()[2]
+    assert status.startswith("Status: v1.1127, 2026-12-26 (" + CLAUSE + "; v1.1126, spec, code and tests: ")
+    assert status.endswith("(row SHADOW1)" + END) and "(row POL3)" not in status and "; v1.1122, " not in status
+    assert status.count("; v1.") == 4 and _no_dash(status) and len(status.encode("utf-8")) <= 6000
