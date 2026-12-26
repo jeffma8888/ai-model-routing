@@ -999,7 +999,7 @@ class Router:
 
         ``no_prior`` holds the IDs no prior scores: a cascade's and a procedure's (7 v1.532, 5.2
         v1.577), and every pair (5.2 v1.670). From v1.1126 the last refusal names the task's
-        ``prior_category`` when the router has priors that lack it (DESIGN 4.2 v1.1126).
+        ``prior_category`` when the router has priors whose ``.categories``, a mapping, lack it (DESIGN 4.2 v1.1126).
         """
         passing = [c for c in candidates if c.passes]
         if passing:
@@ -1044,9 +1044,10 @@ class Router:
                 return self._decision(task, flavor, [c for _, c in scored], True, "prior",
                                       candidates, name=name, slice_name=slice_name)
 
+        categories = getattr(self.priors, "categories", None)  # review iter-1114 should-fix 1: a subclass may hold none
         lacked = ""
-        if self.priors is not None and task.prior_category is not None \
-                and task.prior_category not in self.priors.categories:  # DESIGN 4.2 v1.1126
+        if task.prior_category is not None and isinstance(categories, abc.Mapping) \
+                and task.prior_category not in categories:  # DESIGN 4.2 v1.1126
             lacked = f": prior_category {task.prior_category!r} is not a priors category"
         raise NoModelClearsBar(
             f"no eligible measured or prior-scored model for {where}{lacked}", candidates)

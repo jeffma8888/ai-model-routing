@@ -149,6 +149,29 @@ def test_the_v1_1125_words_hold_where_no_category_is_lacking():
         "no model clears the bar 0.7 for task 'judge'")
 
 
+def test_the_words_escape_a_category_str_strip_keeps():   # review iter-1114 nit 4: a literal, not the code's own repr
+    router = Router(REG, {"judge": task("\u200bcode")}, Stats(), PRI)
+    assert cold_refusal(router) == ("no eligible measured or prior-scored model for task 'judge': "
+                                    "prior_category '\\u200bcode' is not a priors category")
+
+
+class NoCategories(Priors):   # review iter-1114 should-fix 1: a subclass that holds no .categories
+    def __init__(self):
+        pass
+
+    def score(self, category, model_id):
+        return None
+
+
+class ListCategories(NoCategories):
+    categories = ["code"]
+
+
+@pytest.mark.parametrize("priors", [NoCategories(), ListCategories()], ids=["none", "a list"])
+def test_a_priors_subclass_whose_categories_are_no_mapping_keeps_the_v1_1125_words(priors):
+    assert cold_refusal(Router(REG, {"judge": task("coding")}, Stats(), priors)) == COLD
+
+
 def test_a_task_with_a_trial_routes_whatever_its_category():
     stats = Stats()
     stats.add("judge", "fiction/cheap", 5, 10)
@@ -177,6 +200,18 @@ def test_select_exits_2_on_one_error_line_for_a_padded_category(tmp_path, value)
     path = _packaged_tasks(tmp_path, value)
     rc, out, err = run(["select", "math_final_answer", "--tasks", str(path), "--stats", str(tmp_path / "none.json")])
     assert (rc, out, err) == (2, "", f"error: task 'math_final_answer': {FORM}{value!r}\n")
+
+
+@pytest.mark.parametrize("command", [
+    ["delegate", "math_final_answer", "--parent", "anthropic/claude-opus-5.5", "--context-tokens", "1000",
+     "--brief-tokens", "100", "--result-tokens", "100"],
+    ["select-pair", "math_final_answer", "--root", "anthropic/claude-opus-5.5", "--leaf",
+     "anthropic/claude-sonnet-5.5"]], ids=["delegate", "select-pair"])
+def test_other_commands_that_read_a_tasks_file_exit_2_on_one_error_line(tmp_path, command):
+    # review iter-1114 should-fix 2
+    path = _packaged_tasks(tmp_path, "abstract_reasoning ")
+    rc, out, err = run(command + ["--tasks", str(path), "--stats", str(tmp_path / "none.json")])
+    assert (rc, out, err) == (2, "", f"error: task 'math_final_answer': {FORM}'abstract_reasoning '\n")
 
 
 def test_select_names_a_misspelled_category_and_exits_3(tmp_path):
@@ -213,7 +248,8 @@ def test_the_code_is_in_its_place_and_the_docstrings_name_the_rule():
     assert "type(value) is str" in check and "value.strip()" in check and "_shown_slice(value)" in check
     assert "4.2 v1.1126" in " ".join(Task.__doc__.split())
     choose = inspect.getsource(Router._choose)
-    assert "is not a priors category" in choose and "not in self.priors.categories" in choose
+    assert "is not a priors category" in choose and "not in categories" in choose
+    assert 'getattr(self.priors, "categories", None)' in choose and "isinstance(categories, abc.Mapping)" in choose
     assert "4.2 v1.1126" in " ".join(Router._choose.__doc__.split())
 
 
@@ -260,7 +296,8 @@ def test_the_block_states_the_words_the_code_gives():
                   "\"abstract_reasoning \"", "\"abstract reasoning\"", "\"coding\"", "error:"):
         assert "`" + words + "`" in text, words
     for words in ("exit 2", "exit 3", "row TASK3", "keeps its 93 names", "4.2 v1.1106", "4.4 v1.1125", "5.2 v1.670",
-                  "U+200B", "six of the eight", "str(value)", "whatever the `on_no_model`"):
+                  "U+200B", "six of the eight", "str(value)", "whatever the `on_no_model`", "should-fix 1",
+                  "should-fix 2", "nit 2", "nit 3", "`getattr`", "`delegate`", "`select-pair`", "one fault of two"):
         assert words in text, words
     assert refused(" code") == example
     assert cold_refusal(Router(REG, {"judge": task("coding")}, Stats(), PRI)) == lacking
