@@ -1,0 +1,299 @@
+"""DESIGN 4.1 v1.1128 (row SCOPE3, 4.1 v1.1119's Not in this version; 4.1 v1.586, 5.2 rule 5a): `Router.scope_misses()`
+lists each registry model's `scope_tasks` entry that matches no task of the router and, for an entry with `@`, no
+sliced key of a slice its tasks declare, and `select` prints one `warning:` line on stderr for each, so a misspelled
+entry such as `jduge` no longer scopes its model out of the task it meant in silence. Committed ahead of the code
+(v1.1128 red commit).
+"""
+
+import contextlib
+import inspect
+import io
+import json
+from pathlib import Path
+
+import pytest
+
+import model_routing
+from model_routing import Model, Registry, Router, Stats, Task
+from model_routing import cli
+
+ROOT = Path(__file__).resolve().parents[1]
+DESIGN = ROOT / "DESIGN.md"
+CHANGELOG = ROOT / "CHANGELOG.md"
+END = "; earlier versions are in CHANGELOG.md)"
+NO_DASH = ("\u2013", "\u2014")
+MARK = "restated at v1.1128, row SCOPE3"
+CHEAP, STRONG = "fiction/cheap", "fiction/strong"
+WORDS = "matches no task or declared slice in "
+JUDGE = Task(name="judge", bar=0.7)
+HARD = Task(name="judge", bar=0.7, slices={"hard": {}})
+EXTRACT = Task(name="extract", bar=0.7)
+
+
+def _no_dash(text):
+    return text.isascii() and not any(d in text for d in NO_DASH)
+
+
+def _registry(scope, strong_scope=()):
+    return Registry([Model(CHEAP, "cheap", 1.0, 2.0, 100_000, scope_tasks=scope),
+                     Model(STRONG, "strong", 10.0, 20.0, 100_000, scope_tasks=strong_scope)])
+
+
+def _router(scope, tasks=(JUDGE,), strong_scope=()):
+    stats = Stats()
+    for task in tasks:
+        for model in (CHEAP, STRONG):
+            stats.add(task.name, model, 95, 100)
+            if "@" not in task.name:
+                stats.add(task.name + "@hard", model, 95, 100)
+    return Router(_registry(scope, strong_scope), {task.name: task for task in tasks}, stats)
+
+
+# --- the rule -------------------------------------------------------------------------------------------------------
+
+def test_the_misspelled_entry_is_listed():
+    assert _router(("jduge",)).scope_misses() == ((CHEAP, "jduge"),)
+
+
+@pytest.mark.parametrize("scope,misses", [
+    (("judge",), ()), (("ju*",), ()), (("extract",), ()), (("[ej]x*",), ()), (("*",), ()), (("judge", "extract"), ()),
+    (("jduge",), ("jduge",)), (("rev*",), ("rev*",)), (("judge", "jduge"), ("jduge",)), (("Judge",), ("Judge",)),
+    (("judge@*",), ("judge@*",)), (("extract", "rev*", "jduge"), ("rev*", "jduge")),
+], ids=lambda v: repr(v))
+def test_an_entry_is_listed_when_it_matches_no_task_of_two(scope, misses):
+    router = _router(scope, tasks=(JUDGE, EXTRACT))
+    assert router.scope_misses() == tuple((CHEAP, entry) for entry in misses)
+
+
+@pytest.mark.parametrize("scope,misses", [
+    (("judge@hard",), ()), (("judge@*",), ()), (("judge@h?rd",), ()), (("*@hard",), ()), (("judge",), ()),
+    (("judge@easy",), ("judge@easy",)), (("hard",), ("hard",)), (("*hard",), ("*hard",)),
+    (("extract@hard",), ("extract@hard",)), (("judge@hard", "judge@easy"), ("judge@easy",)),
+], ids=lambda v: repr(v))
+def test_an_entry_with_at_matches_a_sliced_key_of_a_declared_slice(scope, misses):
+    router = _router(scope, tasks=(HARD,))
+    assert router.scope_misses() == tuple((CHEAP, entry) for entry in misses)
+
+
+def test_declaring_the_slice_with_no_override_keeps_the_entry_off_the_list():
+    assert _router(("judge@easy",)).scope_misses() == ((CHEAP, "judge@easy"),)
+    easy = Task(name="judge", bar=0.7, slices={"easy": {}})
+    assert _router(("judge@easy",), tasks=(easy,)).scope_misses() == ()
+
+
+def test_a_repeated_entry_is_listed_once():
+    assert _router(("jduge", "jduge")).scope_misses() == ((CHEAP, "jduge"),)
+    assert _router(("jduge", "rev*", "jduge")).scope_misses() == ((CHEAP, "jduge"), (CHEAP, "rev*"))
+
+
+def test_an_unscoped_model_and_an_empty_registry_give_none():
+    assert _router(()).scope_misses() == ()
+    assert Router(Registry([]), {"judge": JUDGE}, Stats()).scope_misses() == ()
+    assert Router(_registry(("jduge",)), {}, Stats()).scope_misses() == ((CHEAP, "jduge"),)
+
+
+def test_the_pairs_come_in_registry_order_then_entry_order():
+    router = _router(("zz", "judge", "aa"), strong_scope=("qq", "judge"))
+    assert router.scope_misses() == ((CHEAP, "zz"), (CHEAP, "aa"), (STRONG, "qq"))
+    assert isinstance(router.scope_misses(), tuple)
+    assert all(type(pair) is tuple and len(pair) == 2 for pair in router.scope_misses())
+
+
+def test_the_method_reads_the_tasks_as_they_are_at_the_call():
+    tasks = {"judge": JUDGE}
+    router = Router(_registry(("jduge",)), tasks, Stats())
+    assert router.scope_misses() == ((CHEAP, "jduge"),)
+    tasks["jduge"] = Task(name="jduge", bar=0.7)
+    assert router.scope_misses() == ()
+
+
+def test_a_task_whose_name_holds_at_is_matched_by_its_name():
+    task = Task(name="a@b", bar=0.7)
+    for scope, misses in ((("a@b",), ()), (("a@*",), ()), (("a@c",), ("a@c",))):
+        router = Router(_registry(scope), {"a@b": task}, Stats())
+        assert router.scope_misses() == tuple((CHEAP, entry) for entry in misses)
+
+
+def test_the_probe_routes_are_unchanged_and_the_method_changes_nothing():
+    router = _router(("jduge",))
+    before = router.select("judge")
+    assert router.scope_misses() == ((CHEAP, "jduge"),)
+    after = router.select("judge")
+    assert before == after and after.primary == STRONG
+    assert [(c.model_id, c.reason) for c in after.candidates][0] == (CHEAP, "out_of_scope")
+    assert _router(("rev*",)).select("judge").primary == STRONG
+    assert _router(("judge",)).select("judge").primary == CHEAP
+    assert _router(("judge@hard",), tasks=(HARD,)).select("judge", slice="hard").primary == CHEAP
+    assert _router(("judge@easy",), tasks=(HARD,)).select("judge", slice="hard").primary == STRONG
+    assert router.registry.get(CHEAP).scope_tasks == ("jduge",)
+
+
+# --- the command ----------------------------------------------------------------------------------------------------
+
+def _run(argv):
+    out, err = io.StringIO(), io.StringIO()
+    with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
+        rc = cli.main(argv)
+    return rc, out.getvalue(), err.getvalue()
+
+
+def _files(tmp_path, scope, names=("judge",)):
+    registry = tmp_path / "models.json"
+    registry.write_text(json.dumps({"models": [
+        {"id": CHEAP, "family": "cheap", "price_in": 1.0, "price_out": 2.0, "context_window": 100000,
+         "scope_tasks": list(scope)},
+        {"id": STRONG, "family": "strong", "price_in": 10.0, "price_out": 20.0, "context_window": 100000}]}),
+        encoding="utf-8")
+    tasks = tmp_path / "tasks.json"
+    tasks.write_text(json.dumps({"tasks": [{"name": name, "bar": 0.7} for name in names]}), encoding="utf-8")
+    stats = tmp_path / "stats.json"
+    stats.write_text(json.dumps({"stats": [{"task": name, "model": model, "successes": 95, "trials": 100}
+                                           for name in names for model in (CHEAP, STRONG)]}), encoding="utf-8")
+    return registry, tasks, stats
+
+
+def _select(registry, tasks, stats, *extra):
+    return _run(["select", "judge", "--registry", str(registry), "--tasks", str(tasks), "--stats", str(stats), *extra])
+
+
+def test_select_prints_one_warning_line_and_routes_as_without_it(tmp_path):
+    registry, tasks, stats = _files(tmp_path, ["jduge"])
+    rc, out, err = _select(registry, tasks, stats, "--json")
+    assert err == f"warning: model 'fiction/cheap': scope_tasks entry 'jduge' {WORDS}{tasks}\n"
+    quiet = tmp_path / "quiet"
+    quiet.mkdir()
+    registry2, tasks2, stats2 = _files(quiet, ["extract"], names=("judge", "extract"))
+    rc2, out2, err2 = _select(registry2, tasks2, stats2, "--json")
+    assert (rc, out) == (rc2, out2) and rc == 0 and err2 == ""
+    assert json.loads(out)["primary"] == STRONG
+
+
+def test_select_prints_a_line_for_each_pair_in_order_before_its_text_output(tmp_path):
+    registry, tasks, stats = _files(tmp_path, ["rev*", "judge", "jduge"])
+    rc, out, err = _select(registry, tasks, stats)
+    assert rc == 0 and err == (f"warning: model 'fiction/cheap': scope_tasks entry 'rev*' {WORDS}{tasks}\n"
+                               f"warning: model 'fiction/cheap': scope_tasks entry 'jduge' {WORDS}{tasks}\n")
+    assert "fiction/cheap" in out
+
+
+def test_select_prints_no_line_when_every_entry_matches(tmp_path):
+    registry, tasks, stats = _files(tmp_path, ["judge", "ju*"])
+    rc, out, err = _select(registry, tasks, stats, "--json")
+    assert (rc, err) == (0, "") and json.loads(out)["primary"] == CHEAP
+
+
+def test_select_prints_the_lines_before_a_refusal(tmp_path):
+    registry, tasks, _ = _files(tmp_path, ["jduge"])
+    rc, out, err = _select(registry, tasks, tmp_path / "none.json")
+    assert rc == 3 and out == ""
+    lines = err.split("\n")
+    assert lines[0] == f"warning: model 'fiction/cheap': scope_tasks entry 'jduge' {WORDS}{tasks}"
+    assert lines[1].startswith("error: no model clears the bar 0.7 for task 'judge'")
+    rc, out, err = _run(["select", "nosuch", "--registry", str(registry), "--tasks", str(tasks)])
+    assert rc == 2 and out == "" and err.split("\n")[0].startswith("warning: model 'fiction/cheap': ")
+
+
+# --- the code -------------------------------------------------------------------------------------------------------
+
+def test_the_package_keeps_its_names():
+    assert len(model_routing.__all__) == 93
+
+
+def test_the_code_is_in_its_place_and_the_docstrings_name_the_rule():
+    source = inspect.getsource(cli._cmd_select)
+    built = source.index("router = Router(registry, tasks, stats, priors)")
+    assert built < source.index("router.scope_misses()") < source.index("decision = router.select(")
+    assert "4.1 v1.1128" in " ".join(Router.__doc__.split())
+    assert "4.1 v1.1128" in " ".join(Router.scope_misses.__doc__.split())
+    assert "fnmatchcase" in inspect.getsource(Router.scope_misses)
+
+
+# --- the spec ------------------------------------------------------------------------------------------------------
+
+def _lines():
+    return DESIGN.read_text(encoding="utf-8").split("\n")
+
+
+def _block():
+    lines = _lines()
+    [at] = [k for k, x in enumerate(lines) if x.startswith(
+        "- v1.1128 a scope entry that matches no task of a router (row SCOPE3, ")]
+    return lines, at
+
+
+def test_the_block_follows_v1_1119s_block_and_ends_4_1():
+    lines, at = _block()
+    assert lines[at - 1].startswith("  - Tests (tests/test_model_scope_v1_1119.py): ")
+    subs = []
+    k = at + 1
+    while lines[k].startswith("  - "):
+        subs.append(lines[k][4:].split(":", 1)[0])
+        k += 1
+    assert subs == ["Rule", "Declared slices", "Why a list and not a warning", "Commands", "Not in this version",
+                    "No major version", "Unchanged", "Restated in place", "Code",
+                    "Tests (tests/test_scope_misses_v1_1128.py)"]
+    assert lines[k] == "" and lines[k + 1] == "### 4.2 Task (`tasks.py`)"
+    assert lines.index("### 4.1 Model and Registry (`registry.py`)") < at
+    for x in lines[at:k]:
+        assert _no_dash(x) and len(x.encode("utf-8")) <= 6000 and "``" not in x
+
+
+def test_the_block_states_the_words_the_code_gives(tmp_path):
+    lines, at = _block()
+    text = "\n".join(lines[at:at + 11])
+    template = "warning: model <model_id!r>: scope_tasks entry <entry!r> " + WORDS + "<tasks path>"
+    example = "warning: model 'fiction/cheap': scope_tasks entry 'jduge' " + WORDS + "tasks.json"
+    for words in (template, example, "Router.scope_misses()", "(model_id, entry)", "\"jduge\"", "(\"jduge\",)",
+                  "(\"rev*\",)", "(\"ju*\",)", "(\"extract\",)", "(\"judge\", \"jduge\")", "(\"fiction/cheap\", \"jduge\")",
+                  "(\"judge@hard\",)", "(\"judge@*\",)", "(\"judge@easy\",)", "\"slices\": {\"easy\": {}}",
+                  "fnmatchcase(name, entry)", "<name>@<slice>", "out_of_scope", "Registry.models", "()",
+                  "select(\"judge\")", "select(\"judge\", slice=\"hard\")", "Router(...)", "select-pair",
+                  "select-workflow", "delegate", "_cmd_select", "_in_scope"):
+        assert "`" + words + "`" in text, words
+    for words in ("4.1 v1.1119's Not in this version", "5.2 v1.586", "5.2 v1.511", "5.2 v1.1082", "4.2 v1.1123",
+                  "keeps its 93 names", "exit 0", "exit 3", "exit 2", "no stdout byte", "a repeated entry listed once",
+                  "on stderr", "as given on the command line"):
+        assert words in text, words
+    old = Path.cwd()
+    registry, tasks, stats = _files(tmp_path, ["jduge"])
+    import os
+    os.chdir(tmp_path)
+    try:
+        _, _, err = _select("models.json", "tasks.json", "stats.json")
+    finally:
+        os.chdir(old)
+    assert err == example + "\n"
+
+
+def test_the_item_is_restated_in_place():
+    lines = _lines()
+    [item] = [x for x in lines if x.startswith(
+        "  - Not in this version: an entry in this form that matches none of a router's tasks, such as the misspelled ")]
+    assert item.endswith("so a warning for one, when a router is built or from a command, is row SCOPE3. From v1.1128 "
+                         "`Router.scope_misses()` lists such an entry and `select` names it on one `warning:` line on "
+                         "stderr, the entry still taken (4.1 v1.1128; " + MARK + ").")
+    assert DESIGN.read_text(encoding="utf-8").count(MARK) == 2
+    lines, at = _block()
+    assert "\n".join(lines[at:at + 11]).count(MARK) == 1
+
+
+LINE = ("- v1.1128 (2026-12-26): spec, code and tests (4.1, row SCOPE3, 4.1 v1.1119's Not in this version). "
+        "`Router.scope_misses()` returns each registry model's `scope_tasks` entry that matches no task of the router "
+        "and, for an entry with `@`, no sliced key of a slice its tasks declare, and `select` prints one `warning:` line "
+        "on stderr for each, so a misspelled entry such as `jduge` no longer scopes its model out of the task it meant "
+        "in silence. No results file changes.")
+CLAUSE = ("v1.1128, spec, code and tests: `Router.scope_misses()` lists each model's `scope_tasks` entry that matches "
+          "no task or declared slice of the router, and `select` names each on stderr, so a misspelled entry no longer "
+          "scopes its model out of the task it meant in silence (row SCOPE3)")
+
+
+def test_the_changelog_ends_with_v1_1128_and_the_status_line_leads_with_it():
+    line = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")
+    assert line[-1] == LINE
+    assert line[-2].startswith("- v1.1127 (2026-12-26): ")
+    assert sum(x.startswith("- v1.1128 ") for x in line) == 1
+    assert _no_dash(LINE) and len(LINE.encode("utf-8")) <= 600 and " bytes" not in LINE
+    status = _lines()[2]
+    assert status.startswith("Status: v1.1128, 2026-12-26 (" + CLAUSE + "; v1.1127, spec, code and tests: ")
+    assert status.endswith("(row WF1)" + END) and "(row SHADOW1)" not in status and "; v1.1123, " not in status
+    assert status.count("; v1.") == 4 and _no_dash(status) and len(status.encode("utf-8")) <= 6000
