@@ -144,7 +144,9 @@ class Cascade:
 
     The call starts on ``cheap`` and is handed up to ``strong`` when the signal fires. A
     cascade is one routing candidate named by its ``id``, with calibration of its own
-    (DESIGN 7 v1.532). Invalid fields raise ``ValueError`` at construction.
+    (DESIGN 7 v1.532). Invalid fields raise ``ValueError`` at construction. From v1.1127
+    ``cheap`` and ``strong`` have no white space at either end, checked last, after every
+    v1.532 check, so a value those refuse keeps its words (DESIGN 4.2 v1.1127).
     """
 
     cheap: str
@@ -166,6 +168,11 @@ class Cascade:
         if _SIGNAL.fullmatch(self.signal) is None:
             raise ValueError(f"cascade signal must match [a-z0-9][a-z0-9._-]*, "
                              f"got {self.signal!r}")
+        for name in ("cheap", "strong"):  # DESIGN 4.2 v1.1127
+            value = getattr(self, name)
+            if value != value.strip():
+                raise ValueError(f"cascade {name} model ID must have no white space at either end, "
+                                 f"got {value!r}")
 
     @property
     def id(self) -> str:
@@ -174,7 +181,8 @@ class Cascade:
 
 
 def parse_cascade_id(value) -> Optional[Cascade]:
-    """The ``Cascade`` whose ``id`` is ``value``, or ``None`` when it names none (DESIGN 7)."""
+    """The ``Cascade`` whose ``id`` is ``value``, or ``None`` when it names none (DESIGN 7), so from v1.1127
+    an ``id`` whose cheap or strong part has white space at either end names none (DESIGN 4.2 v1.1127)."""
     if not isinstance(value, str) or value.count(">") != 1:
         return None
     cheap, rest = value.split(">")
