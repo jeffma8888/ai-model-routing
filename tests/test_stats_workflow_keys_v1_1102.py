@@ -248,7 +248,8 @@ def test_a_str_workflow_id_step_and_route_are_kept_by_a_save_and_a_load(tmp_path
 
 
 def test_a_run_line_of_a_workflow_whose_id_is_a_subclass_is_refused_naming_the_row():
-    workflow = Workflow(id=Hash42("w"), steps=("a", "b"), bar=0.5)
+    workflow = Workflow(id="w", steps=("a", "b"), bar=0.5)
+    object.__setattr__(workflow, "id", Hash42("w"))  # from v1.1124 (row WF1) Workflow refuses a subclass id when built
     row = {"workflow": "w", "routes": [{"step": "a", "route": "x/one"}, {"step": "b", "route": "x/two"}],
            "correct": True, "cost_usd": 0.1}
     with pytest.raises(ValueError) as info:
@@ -277,12 +278,13 @@ def _block():
     return lines, at
 
 
-def test_the_block_ends_4_8_after_v1_1060s_tests_item():
+def test_the_block_follows_v1_1060s_tests_item():
+    # named test_the_block_ends_4_8_after_v1_1060s_tests_item until v1.1124 (row WF1), whose block follows it
     lines, at = _block()
     assert lines[at - 1].startswith("  - Tests (tests/test_json_depth_v1_1060.py): ")
     assert [x.split(":")[0] for x in lines[at + 1:at + 5]] == [
         "  - v1.1102 checks", "  - v1.1102 the rule", "  - v1.1102 unchanged", "  - v1.1102 code and tests"]
-    assert lines[at + 5] == "" and lines[at + 6] == "## 5. Routing (`router.py`)"
+    assert lines[at + 5].startswith("- v1.1124 a workflow's id and steps in a task name's form, ")  # from v1.1124 (row WF1)
     head = max(i for i in range(at) if lines[i].startswith("### "))
     assert lines[head] == "### 4.8 Workflows (`tasks.py`, v1.709, row CHAIN1a)"
     for x in lines[at:at + 5]:
@@ -318,35 +320,36 @@ def test_the_changelog_holds_v1_1102_and_its_clause_has_left_the_status_line():
     # test_the_changelog_holds_v1_1102_and_its_clause_ends_the_status_line until v1.1107 (row CI38a),
     # whose clause pushed v1.1102's off
     line = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")
-    assert line[-22] == LINE
-    assert line[-23].startswith("- v1.1101 (2026-12-23): ")
-    assert line[-21].startswith("- v1.1103 (2026-12-24): ")  # from v1.1103 (row HEALTH3)
-    assert line[-20].startswith("- v1.1104 (2026-12-24): ")  # from v1.1104 (row HEALTH3c)
-    assert line[-19].startswith("- v1.1105 (2026-12-24): ")  # from v1.1105 (row HEALTH3d)
-    assert line[-18].startswith("- v1.1106 (2026-12-24): ")  # from v1.1106 (row TASKN1)
-    assert line[-17].startswith("- v1.1107 (2026-12-24): ")  # from v1.1107 (row CI38a)
-    assert line[-16].startswith("- v1.1108 (2026-12-25): ")  # from v1.1108 (row BUD1)
-    assert line[-15].startswith("- v1.1109 (2026-12-25): ")  # from v1.1109 (row BUD2)
-    assert line[-14].startswith("- v1.1110 (2026-12-25): ")  # from v1.1110 (row TASKN2)
-    assert line[-13].startswith("- v1.1111 (2026-12-25): ")  # from v1.1111 (row TASKN3)
-    assert line[-12].startswith("- v1.1112 (2026-12-25): ")  # from v1.1112 (row TASKN2a)
-    assert line[-11].startswith("- v1.1113 (2026-12-25): ")  # from v1.1113 (row HEALTH3f)
-    assert line[-10].startswith("- v1.1114 (2026-12-25): ")  # from v1.1114 (row SLICE1)
-    assert line[-9].startswith("- v1.1115 (2026-12-25): ")  # from v1.1115 (row SLICE2)
-    assert line[-8].startswith("- v1.1116 (2026-12-25): ")  # from v1.1116 (row CI38c)
-    assert line[-7].startswith("- v1.1117 (2026-12-25): ")  # from v1.1117 (row SLICE3)
-    assert line[-6].startswith("- v1.1118 (2026-12-25): ")  # from v1.1118 (row SLICE4)
-    assert line[-5].startswith("- v1.1119 (2026-12-25): ")  # from v1.1119 (row SCOPE2)
-    assert line[-4].startswith("- v1.1120 (2026-12-25): ")  # from v1.1120 (row HEALTH4)
-    assert line[-3].startswith("- v1.1121 (2026-12-25): ")  # from v1.1121 (row FAM1b)
-    assert line[-2].startswith("- v1.1122 (2026-12-25): ")  # from v1.1122 (row POL3)
-    assert line[-1].startswith("- v1.1123 (2026-12-25): ")  # from v1.1123 (row SHADOW1)
+    assert line[-23] == LINE
+    assert line[-24].startswith("- v1.1101 (2026-12-23): ")
+    assert line[-22].startswith("- v1.1103 (2026-12-24): ")  # from v1.1103 (row HEALTH3)
+    assert line[-21].startswith("- v1.1104 (2026-12-24): ")  # from v1.1104 (row HEALTH3c)
+    assert line[-20].startswith("- v1.1105 (2026-12-24): ")  # from v1.1105 (row HEALTH3d)
+    assert line[-19].startswith("- v1.1106 (2026-12-24): ")  # from v1.1106 (row TASKN1)
+    assert line[-18].startswith("- v1.1107 (2026-12-24): ")  # from v1.1107 (row CI38a)
+    assert line[-17].startswith("- v1.1108 (2026-12-25): ")  # from v1.1108 (row BUD1)
+    assert line[-16].startswith("- v1.1109 (2026-12-25): ")  # from v1.1109 (row BUD2)
+    assert line[-15].startswith("- v1.1110 (2026-12-25): ")  # from v1.1110 (row TASKN2)
+    assert line[-14].startswith("- v1.1111 (2026-12-25): ")  # from v1.1111 (row TASKN3)
+    assert line[-13].startswith("- v1.1112 (2026-12-25): ")  # from v1.1112 (row TASKN2a)
+    assert line[-12].startswith("- v1.1113 (2026-12-25): ")  # from v1.1113 (row HEALTH3f)
+    assert line[-11].startswith("- v1.1114 (2026-12-25): ")  # from v1.1114 (row SLICE1)
+    assert line[-10].startswith("- v1.1115 (2026-12-25): ")  # from v1.1115 (row SLICE2)
+    assert line[-9].startswith("- v1.1116 (2026-12-25): ")  # from v1.1116 (row CI38c)
+    assert line[-8].startswith("- v1.1117 (2026-12-25): ")  # from v1.1117 (row SLICE3)
+    assert line[-7].startswith("- v1.1118 (2026-12-25): ")  # from v1.1118 (row SLICE4)
+    assert line[-6].startswith("- v1.1119 (2026-12-25): ")  # from v1.1119 (row SCOPE2)
+    assert line[-5].startswith("- v1.1120 (2026-12-25): ")  # from v1.1120 (row HEALTH4)
+    assert line[-4].startswith("- v1.1121 (2026-12-25): ")  # from v1.1121 (row FAM1b)
+    assert line[-3].startswith("- v1.1122 (2026-12-25): ")  # from v1.1122 (row POL3)
+    assert line[-2].startswith("- v1.1123 (2026-12-25): ")  # from v1.1123 (row SHADOW1)
+    assert line[-1].startswith("- v1.1124 (2026-12-25): ")  # from v1.1124 (row WF1)
     assert sum(x.startswith("- v1.1102 ") for x in line) == 1
     assert _no_dash(LINE) and len(LINE.encode("utf-8")) <= 600 and " bytes" not in LINE
     status = DESIGN.read_text(encoding="utf-8").split("\n")[2]
-    assert status.startswith("Status: v1.1123, 2026-12-25 (v1.1123, ")  # the newest version leads (each version moves this pin)
+    assert status.startswith("Status: v1.1124, 2026-12-25 (v1.1124, ")  # the newest version leads (each version moves this pin)
     assert "(row HEALTH3); v1.1102, " not in status and CLAUSE not in status  # from v1.1107 (row CI38a), whose clause pushed v1.1102's off
-    assert status.endswith("(row SCOPE2)" + END) and "(row MSG1d)" not in status and "; v1.1097, " not in status  # from v1.1123 (row SHADOW1)
+    assert status.endswith("(row HEALTH4)" + END) and "(row MSG1d)" not in status and "; v1.1097, " not in status  # from v1.1124 (row WF1)
     assert "; v1.1098, " not in status and "(row CAL3c)" not in status  # from v1.1103 (row HEALTH3)
     assert "; v1.1099, " not in status and "(row FAMEX1)" not in status  # from v1.1104 (row HEALTH3c)
     assert "; v1.1100, " not in status and "(row FAM1)" not in status  # from v1.1105 (row HEALTH3d)
@@ -368,4 +371,5 @@ def test_the_changelog_holds_v1_1102_and_its_clause_has_left_the_status_line():
     assert "; v1.1116, " not in status and "(row CI38c)" not in status  # from v1.1121 (row FAM1b)
     assert "; v1.1117, " not in status and "(row SLICE3)" not in status  # from v1.1122 (row POL3)
     assert "; v1.1118, " not in status and "(row SLICE4)" not in status  # from v1.1123 (row SHADOW1)
+    assert "; v1.1119, " not in status and "(row SCOPE2)" not in status  # from v1.1124 (row WF1)
     assert status.count("; v1.") == 4 and _no_dash(status) and len(status.encode("utf-8")) <= 6000

@@ -1,0 +1,373 @@
+"""DESIGN 4.8 v1.1124 (row WF1, SCOUT iter 1100 probe; 4.8 v1.709, 4.2 v1.1106, 8.2 v1.1110, 4.8 v1.1102): a
+`Workflow`'s `id` and each step are in a task name's form, a `str` whose type is `str` itself with no white space at
+either end, refused when the workflow is built and when `load_workflows` reads it, and `load_workflows`'s `tasks` is
+None or a mapping of `str` to `Task` keyed by each task's name, read once by `items()` and checked before the file is
+read, so a `str` or a list given as `tasks` no longer passes a step by a substring or by name alone. Committed ahead of
+the code (v1.1124 red commit).
+"""
+
+import contextlib
+import inspect
+import io
+import json
+from collections.abc import Mapping
+from pathlib import Path
+
+import pytest
+
+import model_routing
+from model_routing import Stats, Task, Workflow, load_workflows
+from model_routing import tasks as tasks_module
+from model_routing.cli import main
+from model_routing.demo import run_demo
+from model_routing.tasks import load_tasks
+
+ROOT = Path(__file__).resolve().parents[1]
+DESIGN = ROOT / "DESIGN.md"
+CHANGELOG = ROOT / "CHANGELOG.md"
+END = "; earlier versions are in CHANGELOG.md)"
+NO_DASH = ("\u2013", "\u2014")
+IDW = "id must be a non-empty string without '@'"
+PADW = " and with no white space at either end"
+STW = "each step must be a non-empty string"
+NOWS = " with no white space at either end"
+TM = "tasks must be None or a mapping of str to Task, got "
+MARK = "restated at v1.1124, row WF1"
+TASKS = {"judge": Task("judge", bar=0.7), "extract": Task("extract", bar=0.7)}
+
+
+class Name(str):
+    pass
+
+
+class BadRepr(str):
+    def __repr__(self):
+        raise RuntimeError("no repr")
+
+
+def _no_dash(text):
+    return text.isascii() and not any(d in text for d in NO_DASH)
+
+
+def refused(**change):
+    values = dict(id="w", steps=["judge", "extract"], bar=0.7)
+    values.update(change)
+    with pytest.raises(ValueError) as caught:
+        Workflow(**values)
+    return str(caught.value)
+
+
+def write(tmp_path, steps=("judge", "extract"), wid="w", name="workflows.json"):
+    path = tmp_path / name
+    path.write_text(json.dumps({"workflows": [{"id": wid, "steps": list(steps), "bar": 0.7}]}), encoding="utf-8")
+    return path
+
+
+# --- the id ---------------------------------------------------------------------------------------------------------
+
+@pytest.mark.parametrize("wid", [" w", "w ", " w ", "\tw", "w\n", "\u00a0w"])
+def test_a_padded_id_is_refused_in_its_words(wid):
+    assert refused(id=wid) == f"workflow {wid!r}: {IDW}{PADW}"
+
+
+def test_a_str_subclass_id_is_refused_by_its_type():
+    assert refused(id=Name("w")) == f"workflow 'w' of type Name: {IDW}{PADW}"
+    assert refused(id=Name(" w")) == f"workflow ' w' of type Name: {IDW}{PADW}"
+    assert refused(id=BadRepr("w")) == f"workflow a value of type BadRepr whose repr raised: {IDW}{PADW}"
+
+
+@pytest.mark.parametrize("wid,shown", [("", "''"), (None, "None"), (3, "3"), ("w@1", "'w@1'"), (" w@1 ", "' w@1 '")])
+def test_v1_709s_id_refusals_keep_their_words_and_come_first(wid, shown):
+    assert refused(id=wid) == f"workflow {shown}: {IDW}"
+
+
+def test_the_id_is_checked_before_the_steps():
+    assert refused(id=" w", steps=["judge ", "extract"]) == f"workflow ' w': {IDW}{PADW}"
+
+
+# --- the steps ------------------------------------------------------------------------------------------------------
+
+@pytest.mark.parametrize("step", ["judge ", " judge", "\tjudge", "judge\n", " judge "])
+def test_a_padded_step_is_refused_in_its_words(step):
+    assert refused(steps=[step, "extract"]) == f"workflow 'w': {STW}{NOWS}, got {step!r}"
+    assert refused(steps=["extract", step]) == f"workflow 'w': {STW}{NOWS}, got {step!r}"
+
+
+def test_a_padded_copy_of_a_step_is_refused_as_padded_not_as_a_repeat():
+    assert refused(steps=["judge", "judge "]) == f"workflow 'w': {STW}{NOWS}, got 'judge '"
+    assert refused(steps=["judge", "judge"]) == "workflow 'w': steps name a task twice: ('judge', 'judge')"
+
+
+def test_a_str_subclass_step_is_refused_by_its_type():
+    assert refused(steps=[Name("judge"), "extract"]) == f"workflow 'w': {STW}{NOWS}, got 'judge' of type Name"
+    assert refused(steps=["judge", BadRepr("x")]) == \
+        f"workflow 'w': {STW}{NOWS}, got a value of type BadRepr whose repr raised"
+
+
+@pytest.mark.parametrize("step,shown", [("", "''"), (3, "3"), (None, "None")])
+def test_v1_709s_step_refusals_keep_their_words(step, shown):
+    assert refused(steps=["judge", step]) == f"workflow 'w': {STW}, got {shown}"
+
+
+def test_each_step_is_checked_in_order():
+    assert refused(steps=["judge ", ""]) == f"workflow 'w': {STW}{NOWS}, got 'judge '"
+    assert refused(steps=["judge", "", "extract "]) == f"workflow 'w': {STW}, got ''"
+
+
+# --- what the rule allows -------------------------------------------------------------------------------------------
+
+@pytest.mark.parametrize("wid,steps", [
+    ("my flow", ["judge task", "extract"]), ("Flow", ["Judge", "judge"]), ("w", ["a@b", "c"]),
+    ("w\u200b", ["\u200bjudge", "extract\u200b"]), ("w", ("judge", "extract", "check"))])
+def test_values_the_rule_allows_are_stored_as_given(wid, steps):
+    workflow = Workflow(id=wid, steps=steps, bar=0.7)
+    assert workflow.id == wid and type(workflow.id) is str
+    assert workflow.steps == tuple(steps) and all(type(s) is str for s in workflow.steps)
+
+
+# --- load_workflows -------------------------------------------------------------------------------------------------
+
+def test_load_names_its_file_on_a_padded_id_or_step(tmp_path):
+    path = write(tmp_path, wid=" w ")
+    with pytest.raises(ValueError) as caught:
+        load_workflows(path)
+    assert str(caught.value) == f"{path}: workflow ' w ': {IDW}{PADW}"
+    path = write(tmp_path, steps=("judge ", "extract"), name="step.json")
+    with pytest.raises(ValueError) as caught:
+        load_workflows(path, TASKS)
+    assert str(caught.value) == f"{path}: workflow 'w': {STW}{NOWS}, got 'judge '"
+
+
+@pytest.mark.parametrize("tasks,kind", [
+    ("judge extract", "str"), (["judge", "extract"], "list"), (("judge", "extract"), "tuple"),
+    ({"judge", "extract"}, "set"), (5, "int"), ({"judge": 5, "extract": "x"}, "dict"),
+    ({5: Task("judge", bar=0.7)}, "dict"), (b"judge", "bytes")])
+def test_a_tasks_that_is_no_mapping_of_str_to_task_is_refused(tmp_path, tasks, kind):
+    path = write(tmp_path, steps=("dge ex", "tract") if kind == "str" else ("judge", "extract"))
+    with pytest.raises(ValueError) as caught:
+        load_workflows(path, tasks)
+    assert str(caught.value) == TM + kind
+
+
+def test_a_key_that_is_not_its_tasks_name_is_refused(tmp_path):
+    swapped = {"judge": Task("extract", bar=0.7), "extract": Task("judge", bar=0.7)}
+    with pytest.raises(ValueError) as caught:
+        load_workflows(write(tmp_path), swapped)
+    assert str(caught.value) == "tasks key 'judge' is not its task's name 'extract'"
+    with pytest.raises(ValueError) as caught:
+        load_workflows(write(tmp_path), {"judge": Task("judge", bar=0.7), "extract ": Task("extract", bar=0.7)})
+    assert str(caught.value) == "tasks key 'extract ' is not its task's name 'extract'"
+
+
+def test_tasks_is_checked_before_the_file_is_read(tmp_path):
+    missing = tmp_path / "missing.json"
+    with pytest.raises(ValueError) as caught:
+        load_workflows(missing, "judge extract")
+    assert str(caught.value) == TM + "str"
+    (tmp_path / "bad.json").write_text("{not json", encoding="utf-8")
+    with pytest.raises(ValueError) as caught:
+        load_workflows(tmp_path / "bad.json", ["judge"])
+    assert str(caught.value) == TM + "list"
+
+
+def test_a_mapping_keyed_by_its_tasks_names_keeps_v1_709s_step_check(tmp_path):
+    assert load_workflows(write(tmp_path), TASKS)["w"].steps == ("judge", "extract")
+    path = write(tmp_path, steps=("dge ex", "tract"), name="sub.json")
+    with pytest.raises(ValueError) as caught:
+        load_workflows(path, TASKS)
+    assert str(caught.value) == f"{path}: workflow 'w' step 'dge ex' is not a task"
+    assert load_workflows(path)["w"].steps == ("dge ex", "tract")  # tasks None checks no step, as at v1.709
+    with pytest.raises(ValueError) as caught:
+        load_workflows(path, {})
+    assert str(caught.value) == f"{path}: workflow 'w' step 'dge ex' is not a task"
+
+
+class Once(Mapping):
+    """A mapping read only by ``items()``: any lookup, iteration or membership test by key fails the test."""
+
+    def __init__(self, pairs):
+        self.pairs, self.reads = dict(pairs), 0
+
+    def __getitem__(self, key):
+        raise AssertionError("read by key")
+
+    def __iter__(self):
+        raise AssertionError("iterated")
+
+    def __len__(self):
+        return len(self.pairs)
+
+    def items(self):
+        self.reads += 1
+        return list(self.pairs.items())
+
+
+def test_the_mapping_is_read_once_by_items(tmp_path):
+    once = Once(TASKS)
+    assert load_workflows(write(tmp_path), once)["w"].steps == ("judge", "extract")
+    assert once.reads == 1
+
+
+class Shifty(Once):
+    def items(self):
+        self.reads += 1
+        return list(self.pairs.items()) if self.reads == 1 else [("judge", 5)]
+
+
+def test_the_steps_are_tested_against_the_pairs_checked(tmp_path):
+    shifty = Shifty({"judge": TASKS["judge"]})
+    path = write(tmp_path)
+    with pytest.raises(ValueError) as caught:
+        load_workflows(path, shifty)
+    assert str(caught.value) == f"{path}: workflow 'w' step 'extract' is not a task" and shifty.reads == 1
+
+
+def test_a_subclass_key_equal_to_its_tasks_name_and_a_dict_subclass_are_taken(tmp_path):
+    keyed = {Name("judge"): TASKS["judge"], "extract": TASKS["extract"]}
+    assert load_workflows(write(tmp_path), keyed)["w"].steps == ("judge", "extract")
+
+    class Tasks(dict):
+        pass
+    assert load_workflows(write(tmp_path), Tasks(TASKS))["w"].steps == ("judge", "extract")
+
+
+# --- commands -------------------------------------------------------------------------------------------------------
+
+def _cli(tmp_path, steps, wid="review"):
+    common = {"bar": 0.8, "min_samples": 30, "expected_input_tokens": 1000, "expected_output_tokens": 200}
+    (tmp_path / "tasks.json").write_text(json.dumps({"tasks": [dict(common, name="draft"), dict(common, name="check")]}),
+                                         encoding="utf-8")
+    path = write(tmp_path, steps=steps, wid=wid)
+    Stats().save(tmp_path / "stats.json")
+    out, err = io.StringIO(), io.StringIO()
+    argv = ["select-workflow", "review", "--workflows", str(path), "--tasks", str(tmp_path / "tasks.json"),
+            "--stats", str(tmp_path / "stats.json")]
+    with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
+        code = main(argv)
+    return path, code, out.getvalue(), err.getvalue()
+
+
+def test_select_workflow_exits_2_on_a_padded_step(tmp_path):
+    path, code, out, err = _cli(tmp_path, ("draft ", "check"))
+    assert (code, out) == (2, "")
+    assert err == f"error: {path}: workflow 'review': {STW}{NOWS}, got 'draft '\n"
+
+
+def test_select_workflow_exits_2_on_a_padded_id(tmp_path):
+    path, code, out, err = _cli(tmp_path, ("draft", "check"), wid="review ")
+    assert (code, out) == (2, "")
+    assert err == f"error: {path}: workflow 'review ': {IDW}{PADW}\n"
+
+
+def test_the_demos_workflows_load_with_its_tasks(tmp_path):
+    run_demo(tmp_path)
+    tasks = load_tasks(tmp_path / "workflow-tasks.json")
+    workflows = load_workflows(tmp_path / "workflows.json", tasks)
+    assert list(workflows) == ["demo_review"] and all(step in tasks for step in workflows["demo_review"].steps)
+
+
+def test_the_package_keeps_its_names():
+    assert len(model_routing.__all__) == 93
+
+
+def test_the_checks_are_in_their_places_and_the_docstrings_name_the_rule():
+    post = inspect.getsource(Workflow.__post_init__)
+    assert "DESIGN 4.8 v1.1124" in post
+    assert post.index('"@" in self.id') < post.index("self.id != self.id.strip()") < post.index("for step in steps:")
+    assert post.index("for step in steps:") < post.index("step != step.strip()") < post.index("len(set(steps))")
+    load = inspect.getsource(load_workflows)
+    assert load.index("_workflow_tasks(tasks)") < load.index("_json_value(path)")
+    assert "4.8 v1.1124" in " ".join(Workflow.__doc__.split()) and "4.8 v1.1124" in load_workflows.__doc__
+    check = inspect.getsource(tasks_module._workflow_tasks)
+    assert "tuple(tasks.items())" in check and "is not its task's name" in check
+
+
+# --- the spec -------------------------------------------------------------------------------------------------------
+
+def _lines():
+    return DESIGN.read_text(encoding="utf-8").split("\n")
+
+
+def _block():
+    lines = _lines()
+    [at] = [k for k, x in enumerate(lines) if x.startswith(
+        "- v1.1124 a workflow's id and steps in a task name's form, and its `tasks` read as a monitor's (row WF1, ")]
+    return lines, at
+
+
+def test_the_block_follows_v1_1102s_block_and_ends_4_8():
+    lines, at = _block()
+    k = at - 1
+    while lines[k].startswith("  - "):
+        k -= 1
+    assert lines[k].startswith("- v1.1102 workflow keys (row STKEY1a, ")
+    subs = []
+    k = at + 1
+    while lines[k].startswith("  - "):
+        subs.append(lines[k][4:].split(":", 1)[0])
+        k += 1
+    assert subs == ["Rule", "Order", "Tasks", "Messages", "Commands", "No major version", "Unchanged",
+                    "Restated in place", "Code", "Tests (tests/test_workflow_form_v1_1124.py)"]
+    assert lines[k] == "" and lines[k + 1] == "## 5. Routing (`router.py`)"
+    assert lines.index("### 4.8 Workflows (`tasks.py`, v1.709, row CHAIN1a)") < at
+    for x in lines[at:k]:
+        assert _no_dash(x) and len(x.encode("utf-8")) <= 6000 and "``" not in x
+
+
+def test_the_block_states_the_words_the_code_gives():
+    lines, at = _block()
+    text = "\n".join(lines[at:at + 11])
+    padded_id = f"workflow ' w ': {IDW}{PADW}"
+    padded_step = f"workflow 'w': {STW}{NOWS}, got 'judge '"
+    for words in (padded_id, padded_step, f"workflow <id shown>: {IDW}{PADW}",
+                  f"workflow <id repr>: {STW}{NOWS}, got <step shown>", TM + "<type>", TM + "str",
+                  "tasks key <key repr> is not its task's name <name repr>", "step 'dge ex' is not a task",
+                  "TypeError: argument of type 'int' is not iterable", "error:", '"my flow"', '"judge task"'):
+        assert "`" + words + "`" in text, words
+    for words in ("U+200B", "exit 2", "keeps its 93 names", "8.2 v1.1110", "5.2 v1.1082", "4.2 v1.1106",
+                  "No committed JSON file holds a `workflows` list", "before the file is read"):
+        assert words in text, words
+    assert refused(id=" w ") == padded_id and refused(steps=["judge ", "extract"]) == padded_step
+
+
+R24 = "(4.8 v1.1124; " + MARK + ")"
+
+
+@pytest.mark.parametrize("prefix,words", [
+    ("- `@dataclass(frozen=True) class Workflow`: ",
+     "NaN and the infinities fail the ranges. From v1.1124 the `id` and each step are in 4.2 v1.1106's form for a "
+     "task's name too, a `str` whose type is `str` itself with no white space at either end " + R24 + "."),
+    ("  - v1.1102 unchanged: ",
+     "built from one read of it. From v1.1124 `Workflow` refuses an `id` or a step that is a `str` subclass when it is "
+     "built " + R24 + ", so such an `id` reaches `calibrate_from_results` only when set after the build."),
+], ids=["4.8 v1.709", "4.8 v1.1102"])
+def test_the_sentences_are_restated_in_place(prefix, words):
+    [line] = [x for x in _lines() if x.startswith(prefix)]
+    assert line.count(words) == 1 and line.endswith(words)
+
+
+def test_the_mark_is_in_the_two_restated_sentences_and_the_blocks_restated_item_alone():
+    lines, at = _block()
+    assert DESIGN.read_text(encoding="utf-8").count(MARK) == 3
+    assert "\n".join(lines[at:at + 11]).count(MARK) == 1
+
+
+LINE = ("- v1.1124 (2026-12-25): spec, code and tests (4.8, row WF1, SCOUT iter 1100 probe). A `Workflow`'s `id` and "
+        "each step are refused when padded or a `str` subclass, and `load_workflows` refuses, before it reads the file, "
+        "a `tasks` that is no mapping of `str` to `Task` keyed by each task's name, so a padded step or a list of "
+        "names no longer passes the load check. No results file changes.")
+CLAUSE = ("v1.1124, spec, code and tests: a `Workflow`'s `id` and steps are refused when padded or no plain `str`, "
+          "and `load_workflows` refuses a `tasks` that is no mapping of names to their tasks, so a padded step or a "
+          "list of names no longer passes the load check (row WF1)")
+
+
+def test_the_changelog_ends_with_v1_1124_and_the_status_line_leads_with_it():
+    line = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")
+    assert line[-1] == LINE
+    assert line[-2].startswith("- v1.1123 (2026-12-25): ")
+    assert sum(x.startswith("- v1.1124 ") for x in line) == 1
+    assert _no_dash(LINE) and len(LINE.encode("utf-8")) <= 600 and " bytes" not in LINE
+    status = _lines()[2]
+    assert status.startswith("Status: v1.1124, 2026-12-25 (" + CLAUSE + "; v1.1123, spec, code and tests: ")
+    assert status.endswith("(row HEALTH4)" + END) and "(row SCOPE2)" not in status and "; v1.1119, " not in status
+    assert status.count("; v1.") == 4 and _no_dash(status) and len(status.encode("utf-8")) <= 6000
