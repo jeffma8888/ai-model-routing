@@ -1,0 +1,388 @@
+"""DESIGN 5.1 v1.1121 (row FAM1b, review iter-1082 nits 7 and 8; 5.1 v1.622, 4.1 v1.1100, 4.2 v1.1099, 12.9 v1.21):
+each `allowed_families` item of a `Policy` is in 4.1 v1.1100's form for a model's family, a non-empty `str` with no
+white space at either end, refused naming the item when the policy is built, so a padded item no longer shuts its
+family out of every call of the policy in silence; the AutoBench converter's `pool_registry` refuses a pool member's
+padded `family` in 4.1 v1.1100's words before it writes a registry `Registry.load` would refuse. `allowed_routes`
+keeps v1.622's check (rows REG2 and POL3). Committed ahead of the code (v1.1121 red commit).
+"""
+
+import ast
+import contextlib
+import dataclasses
+import hashlib
+import importlib.util
+import inspect
+import io
+import json
+from pathlib import Path
+
+import pytest
+
+import model_routing
+from model_routing import Model, NoModelClearsBar, Policy, Registry, Router, Stats, Task
+from model_routing import router as router_module
+from model_routing.cli import main
+
+ROOT = Path(__file__).resolve().parents[1]
+DESIGN = ROOT / "DESIGN.md"
+CHANGELOG = ROOT / "CHANGELOG.md"
+CONVERTER = ROOT / "evidence" / "autobench-2026" / "convert.py"
+END = "; earlier versions are in CHANGELOG.md)"
+NO_DASH = ("\u2013", "\u2014")
+WORDS = "allowed_families must be None or a list or tuple of non-empty strings, got "
+PADDED = ", with white space at either end"
+FWORDS = "family must be a non-empty string with no white space at either end, got "
+CHEAP, STRONG = "fiction/cheap", "fiction/strong"
+MARK = "; restated at v1.1121, row FAM1b"  # the two restated sentences' mark, not the block's words
+
+
+class Name(str):
+    pass
+
+
+def _no_dash(text):
+    return text.isascii() and not any(d in text for d in NO_DASH)
+
+
+def refused(**fields):
+    with pytest.raises(ValueError) as caught:
+        Policy(**fields)
+    return str(caught.value)
+
+
+def router():
+    stats = Stats()
+    for model_id in (CHEAP, STRONG):
+        stats.add("judge", model_id, 95, 100)
+    registry = Registry([Model(CHEAP, "small", 1.0, 2.0, 100_000), Model(STRONG, "big", 10.0, 20.0, 100_000)])
+    return Router(registry, {"judge": Task(name="judge", bar=0.7)}, stats)
+
+
+def run(args):
+    out, err = io.StringIO(), io.StringIO()
+    with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
+        code = main(args)
+    return code, out.getvalue(), err.getvalue()
+
+
+@pytest.fixture
+def files(tmp_path):
+    rows = [{"id": CHEAP, "family": "small", "price_in": 1.0, "price_out": 2.0, "context_window": 100_000},
+            {"id": STRONG, "family": "big", "price_in": 10.0, "price_out": 20.0, "context_window": 100_000}]
+    (tmp_path / "models.json").write_text(json.dumps({"models": rows}), encoding="utf-8")
+    (tmp_path / "tasks.json").write_text(json.dumps({"tasks": [{"name": "judge", "bar": 0.7}]}), encoding="utf-8")
+    stats = Stats()
+    for model_id in (CHEAP, STRONG):
+        stats.add("judge", model_id, 95, 100)
+    stats.save(tmp_path / "stats.json")
+    return tmp_path
+
+
+def select(d, policy):
+    path = d / "policy.json"
+    path.write_text(json.dumps(policy), encoding="utf-8")
+    code, out, err = run(["select", "judge", "--registry", str(d / "models.json"), "--tasks", str(d / "tasks.json"),
+                          "--stats", str(d / "stats.json"), "--policy", str(path), "--json"])
+    return path, code, out, err
+
+
+# --- the rule -----------------------------------------------------------------------------------------------------
+
+@pytest.mark.parametrize("value, item", [
+    (["small "], "small "), ([" small"], " small"), (["\tsmall"], "\tsmall"), (["small\n"], "small\n"),
+    ([" "], " "), (("small ",), "small "), (["small", "big "], "big "), (["small ", " big"], "small "),
+    ([Name("small ")], "small "), (["small \u3000"], "small \u3000"),
+], ids=["trailing", "leading", "tab", "newline", "space-alone", "tuple", "second", "first-of-two", "subclass",
+        "ideographic-space"])
+def test_a_padded_item_is_refused_naming_it(value, item):
+    assert refused(allowed_families=value) == WORDS + repr(value) + ", which holds " + repr(item) + PADDED
+
+
+def test_a_copy_is_checked_again():
+    with pytest.raises(ValueError) as caught:
+        dataclasses.replace(Policy(region="eu"), allowed_families=["small "])
+    assert str(caught.value) == WORDS + "['small '], which holds 'small '" + PADDED
+
+
+@pytest.mark.parametrize("value", ["small", "small ", 5, ["small", 5], ["small ", 5], ["small ", ""], [""],
+                                   {"small"}, [None], [b"small"]],
+                         ids=["str", "padded-str", "int", "int-item", "int-after-padded", "empty-after-padded",
+                              "empty", "set", "none-item", "bytes-item"])
+def test_v1_622s_refusals_keep_their_words_and_name_no_item(value):
+    assert refused(allowed_families=value) == WORDS + repr(value)
+
+
+@pytest.mark.parametrize("value", [None, [], ["small"], ("small", "big"), ["big model"], ["Small"], ["small\u200b"],
+                                   ["small", "small"]],
+                         ids=["none", "empty", "one", "tuple", "inner-space", "other-case", "zero-width", "repeat"])
+def test_the_items_the_rule_allows_are_stored_as_given(value):
+    policy = Policy(allowed_families=value)
+    assert policy.allowed_families == (None if value is None else tuple(value))
+
+
+def test_a_str_subclass_in_form_is_taken_as_given():
+    item = Name("small")
+    policy = Policy(allowed_families=[item])
+    assert policy.allowed_families == ("small",) and type(policy.allowed_families[0]) is Name
+
+
+def test_allowed_routes_is_checked_first_and_region_after():
+    assert refused(allowed_routes=5, allowed_families=["small "]).startswith("allowed_routes must be None or ")
+    assert refused(allowed_families=["small "], region="") == WORDS + "['small '], which holds 'small '" + PADDED
+
+
+def test_allowed_routes_still_takes_a_padded_item():
+    # rows REG2 and POL3: a model ID has no form yet, so a padded route item may name a model a registry holds
+    assert Policy(allowed_routes=[" fiction/cheap "]).allowed_routes == (" fiction/cheap ",)
+    with pytest.raises(NoModelClearsBar):
+        router().select("judge", policy=Policy(allowed_routes=[" fiction/cheap "]))
+
+
+# --- the probe's routes -------------------------------------------------------------------------------------------
+
+def test_the_item_in_form_still_routes_the_cheap_model():
+    decision = router().select("judge", policy=Policy(allowed_families=["small"]))
+    assert decision.primary == CHEAP
+    reasons = {c.model_id: c.reason for c in decision.candidates}
+    assert reasons == {CHEAP: "passes", STRONG: "policy_excluded"}
+
+
+@pytest.mark.parametrize("value", [["small "], [" small"], ["small ", "big"]],
+                         ids=["no-model-clears", "leading", "dearer-model"])
+def test_each_padded_probe_value_is_refused_before_any_route(value):
+    # to v1.1120 the first two ended select in NoModelClearsBar and the third routed fiction/strong
+    assert refused(allowed_families=value).startswith(WORDS + repr(value) + ", which holds ")
+
+
+def test_select_policy_exits_2_with_one_error_line_naming_the_file(files):
+    path, code, out, err = select(files, {"allowed_families": ["small "]})
+    assert (code, out) == (2, "")
+    assert err == f"error: {path}: " + WORDS + "['small '], which holds 'small '" + PADDED + "\n"
+
+
+def test_select_policy_with_the_item_in_form_routes_the_cheap_model(files):
+    _, code, out, err = select(files, {"allowed_families": ["small"]})
+    assert (code, err) == (0, "") and json.loads(out)["primary"] == CHEAP
+
+
+def _python_items():
+    """Every literal item of an `allowed_families` keyword or key in the repo's Python files but this one."""
+    found = []
+    for path in sorted(ROOT.rglob("*.py")):
+        parts = path.relative_to(ROOT).parts
+        if any(p.startswith(".") or p in ("build", "dist", "loop") for p in parts) or path == Path(__file__):
+            continue
+        tree = ast.parse(path.read_text(encoding="utf-8"))
+        for node in ast.walk(tree):
+            values = []
+            if isinstance(node, ast.Call):
+                values = [k.value for k in node.keywords if k.arg == "allowed_families"]
+            elif isinstance(node, ast.Dict):
+                values = [v for k, v in zip(node.keys, node.values)
+                          if isinstance(k, ast.Constant) and k.value == "allowed_families"]
+            for v in values:
+                if isinstance(v, (ast.List, ast.Tuple, ast.Set)):
+                    found += [(path.name, e.value) for e in v.elts
+                              if isinstance(e, ast.Constant) and isinstance(e.value, str)]
+    return found
+
+
+def test_no_other_python_file_holds_a_padded_item():
+    items = _python_items()
+    assert len(items) >= 64 and not [x for x in items if x[1] != x[1].strip() or not x[1]]
+
+
+def test_no_committed_json_file_holds_a_policy_list():
+    skip = {"build", "dist", "loop", "node_modules"}
+    for path in sorted(ROOT.rglob("*.json")):
+        parts = path.relative_to(ROOT).parts
+        if any(p.startswith(".") or p in skip or p.endswith(".egg-info") for p in parts):
+            continue
+        text = path.read_text(encoding="utf-8", errors="replace")
+        assert '"allowed_families"' not in text and '"allowed_routes"' not in text, path
+
+
+# --- the AutoBench converter --------------------------------------------------------------------------------------
+
+def load_cv():
+    spec = importlib.util.spec_from_file_location("autobench_convert_v1_1121", CONVERTER)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+def member(display, ident, family, price_in=1.0):
+    out = {"display_id": display, "openrouter_id": ident, "input_cost_per_mtok": price_in,
+           "output_cost_per_mtok": 2 * price_in, "context_window": 100_000}
+    if family is not None:
+        out["family"] = family
+    return out
+
+
+def pool(family):
+    return {"members": [member("Beta-2", "acme/beta-2", "B"), member("Alpha-1", "x-ai/alpha-1", family, 3.0)]}
+
+
+@pytest.mark.parametrize("family", ["A ", " A", "\tA", "A\n", " "], ids=["trailing", "leading", "tab", "newline",
+                                                                       "space-alone"])
+def test_pool_registry_refuses_a_padded_family_in_its_words(family):
+    with pytest.raises(ValueError) as caught:
+        load_cv().pool_registry(pool(family))
+    assert str(caught.value) == "pool member 'Alpha-1': " + FWORDS + repr(family)
+
+
+@pytest.mark.parametrize("family", [None, "", 3, True, ["A"]], ids=["missing", "empty", "int", "bool", "list"])
+def test_pool_registry_refuses_every_other_bad_family_in_the_new_words(family):
+    with pytest.raises(ValueError) as caught:
+        load_cv().pool_registry(pool(family))
+    assert str(caught.value) == "pool member 'Alpha-1': " + FWORDS + repr(family)
+
+
+@pytest.mark.parametrize("family", ["A", "big model", "A\u200b"], ids=["plain", "inner-space", "zero-width"])
+def test_pool_registry_writes_a_family_in_form_as_written_and_it_loads(family, tmp_path):
+    registry = load_cv().pool_registry(pool(family))
+    assert [(m["id"], m["family"]) for m in registry["models"]] == [("acme/beta-2", "B"), ("xai/alpha-1", family)]
+    path = tmp_path / "models.json"
+    path.write_text(json.dumps(registry), encoding="utf-8")
+    assert Registry.load(path).get("xai/alpha-1").family == family
+
+
+def test_main_with_registry_exits_2_and_writes_neither_file(tmp_path, monkeypatch, capsys):
+    import test_evidence_autobench as ab  # its small matrix, questions and data folder
+    cv = load_cv()
+    bad = json.loads(json.dumps(ab.POOL))
+    bad["members"][0]["family"] = "A "
+    data = ab.write_folder(tmp_path / "data", *ab.small(), pool=bad)
+    monkeypatch.setattr(cv, "fetch", lambda cache_dir=None: data)
+    out, reg = tmp_path / "out.jsonl", tmp_path / "models.json"
+    assert cv.main(["--out", str(out), "--registry", str(reg)]) == 2
+    captured = capsys.readouterr()
+    name = bad["members"][0]["display_id"]
+    assert captured.out == "" and captured.err == f"error: pool member {name!r}: " + FWORDS + "'A '\n"
+    assert sorted(p.name for p in tmp_path.iterdir()) == ["data"]
+    assert cv.main(["--out", str(out)]) == 0  # without --registry no family is read
+    assert out.is_file() and not reg.exists()
+
+
+def test_the_pinned_pool_holds_no_padded_family():
+    cv = load_cv()
+    path = cv.default_cache_dir() / "pool.json"
+    if not path.is_file():
+        pytest.skip("the pinned pool.json is not in the cache")
+    data = path.read_bytes()
+    assert (len(data), hashlib.sha256(data).hexdigest()) == cv.FILES["pool.json"]
+    families = [m["family"] for m in json.loads(data)["members"]]
+    assert len(families) == 20 and len(set(families)) == 14
+    assert all(isinstance(f, str) and f and f == f.strip() for f in families)
+    assert len(cv.pool_registry(json.loads(data))["models"]) == 20
+
+
+# --- the code -----------------------------------------------------------------------------------------------------
+
+def test_the_check_is_a_function_of_router_py_and_the_docstring_names_the_rule():
+    check = router_module._families
+    assert "5.1 v1.1121" in check.__doc__ and ".strip()" in inspect.getsource(check)
+    assert "_names(value, \"allowed_families\")" in inspect.getsource(check)
+    assert "5.1 v1.1121" in Policy.__doc__
+    assert "_families(self.allowed_families)" in inspect.getsource(Policy.__post_init__)
+    source = inspect.getsource(load_cv().pool_registry)
+    assert "family.strip()" in source and "with no white space at either end" in source
+
+
+def test_the_package_keeps_its_names():
+    assert len(model_routing.__all__) == 93 and "_families" not in model_routing.__all__
+
+
+# --- the spec -----------------------------------------------------------------------------------------------------
+
+def _lines():
+    return DESIGN.read_text(encoding="utf-8").split("\n")
+
+
+def _block():
+    lines = _lines()
+    [at] = [k for k, x in enumerate(lines) if x.startswith("- v1.1121 a policy's allowed families in a family's form ")]
+    return lines, at
+
+
+def test_the_block_follows_v1_768s_item_in_5_1():
+    lines, at = _block()
+    assert lines[at - 1].startswith("- v1.768 price kind of a cascade, a procedure and a pair (row BATCH1d, ")
+    assert lines.index("### 5.1 Types") < at < lines.index(
+        "### 5.2 `Router(registry, tasks: Mapping[str, Task], stats: Stats, priors: Priors | None = None)`")
+    subs = []
+    k = at + 1
+    while lines[k].startswith("  - "):
+        subs.append(lines[k][4:].split(":", 1)[0])
+        k += 1
+    assert subs == ["Rule", "Where", "Messages", "Allowed routes", "AutoBench converter", "No major version",
+                    "Unchanged", "Restated in place", "Code", "Tests (tests/test_policy_families_v1_1121.py)"]
+    assert lines[k].startswith("- `class NoModelClearsBar(Exception)` with attribute `.candidates`")
+    for x in lines[at:k]:
+        assert _no_dash(x) and len(x.encode("utf-8")) <= 6000 and "``" not in x
+
+
+def test_the_block_states_the_words_the_code_gives():
+    lines, at = _block()
+    text = "\n".join(lines[at:at + 11])
+    stated = WORDS + "['small '], which holds 'small '" + PADDED
+    conv = "pool member 'Alpha-1': " + FWORDS + "'A '"
+    for words in (WORDS + "<value!r>, which holds <item!r>" + PADDED, stated, conv,
+                  "pool member <display!r>: " + FWORDS + "<family!r>",
+                  "pool member <display!r>: family must be a non-empty string, got <family!r>",
+                  'Policy(allowed_families=["small "])', '["small ", "big"]', '{"allowed_families": ["small "]}',
+                  'Policy(allowed_routes=[" fiction/cheap "])', "NoModelClearsBar: no model clears the bar 0.7 for "
+                  "task 'judge'", '" demo/x "'):
+        assert "`" + words + "`" in text, words
+    for words in ("row REG2", "Row POL3", "keeps its 93 names", "U+200B", "exited 3", "at ten times the price",
+                  "20 members hold 14 families"):
+        assert words in text, words
+    assert refused(allowed_families=["small "]) == stated
+    with pytest.raises(ValueError) as caught:
+        load_cv().pool_registry({"members": [member("Alpha-1", "x-ai/alpha-1", "A ")]})
+    assert str(caught.value) == conv
+    assert MARK not in text
+
+
+R21 = "5.1 v1.1121" + MARK
+
+
+@pytest.mark.parametrize("prefix,words", [
+    ("- v1.622 policy (row POL1a): `@dataclass(frozen=True) class Policy`: ",
+     "a `str` is refused, since it would be read as its characters. From v1.1121 an `allowed_families` item with "
+     "white space at either end is refused too, naming the item, since no model's family has any (" + R21 + "). "
+     "`region` is"),
+    ("- `pool_registry(pool) -> dict` (v1.21): ",
+     "and for a member whose `family` is not a non-empty string (from v1.1121 one with no white space at either end, "
+     "in 4.1 v1.1100's words, " + R21 + "), whose `input_cost_per_mtok`"),
+], ids=["v1.622", "12.9"])
+def test_the_sentences_are_restated_in_place(prefix, words):
+    [line] = [x for x in _lines() if x.startswith(prefix)]
+    assert line.count(words) == 1
+
+
+def test_the_mark_is_in_the_two_restated_sentences_alone():
+    assert DESIGN.read_text(encoding="utf-8").count(MARK) == 2
+
+
+LINE = ("- v1.1121 (2026-12-25): spec, code and tests (5.1 and 12.9, row FAM1b, review iter-1082 nits 7 and 8). "
+        "`Policy` refuses an `allowed_families` item with white space at either end, naming it, so a padded item no "
+        "longer shuts its family out of every call in silence, and the AutoBench converter refuses a padded pool "
+        "`family` in 4.1 v1.1100's words before it writes a registry `Registry.load` would refuse. No results file "
+        "changes.")
+CLAUSE = ("v1.1121, spec, code and tests: a `Policy`'s `allowed_families` item and an AutoBench pool member's `family` "
+          "are refused, naming the value, when they have white space at either end, so a padded item no longer shuts "
+          "its family out of every call of the policy in silence and the converter no longer writes a registry that "
+          "`Registry.load` refuses (row FAM1b)")
+
+
+def test_the_changelog_ends_with_v1_1121_and_the_status_line_leads_with_it():
+    line = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")
+    assert line[-1] == LINE
+    assert line[-2].startswith("- v1.1120 (2026-12-25): ")
+    assert sum(x.startswith("- v1.1121 ") for x in line) == 1
+    assert _no_dash(LINE) and len(LINE.encode("utf-8")) <= 600 and " bytes" not in LINE
+    status = _lines()[2]
+    assert status.startswith("Status: v1.1121, 2026-12-25 (" + CLAUSE + "; v1.1120, spec, code and tests: ")
+    assert status.endswith("(row SLICE3)" + END) and "(row CI38c)" not in status and "; v1.1116, " not in status
+    assert status.count("; v1.") == 4 and _no_dash(status) and len(status.encode("utf-8")) <= 6000
