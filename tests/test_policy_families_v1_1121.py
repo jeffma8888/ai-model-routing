@@ -335,7 +335,7 @@ def test_the_block_states_the_words_the_code_gives():
                   "task 'judge'", '" demo/x "'):
         assert "`" + words + "`" in text, words
     for words in ("row REG2", "Row POL3", "keeps its 93 names", "U+200B", "exited 3", "at ten times the price",
-                  "20 members hold 14 families"):
+                  "20 members hold 14 families", "tests/test_workflow_promotion.py's `EVIDENCE_SHA256` is restated"):
         assert words in text, words
     assert refused(allowed_families=["small "]) == stated
     with pytest.raises(ValueError) as caught:
