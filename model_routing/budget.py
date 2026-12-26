@@ -153,7 +153,10 @@ class BudgetExceeded(Exception):
     raises after a whole-call deadline cut entries: the IDs of the entries not started, in route order (7 v1.877);
     the pair loop of ``Executor.call_pair`` and of ``Executor.call_delegated`` given a ``harness`` sets it on the
     one it raises after a deadline cut pairs: the IDs of the pairs not started, in route order (7 v1.899 and
-    v1.901).
+    v1.901). ``health_moves``, ``()``, is what the handler of ``Executor.call``, of a hand-off given no
+    ``harness`` and of a workflow step sets on the one leaving the call, right after ``attempts`` and
+    ``decision``: a copy of each skip of the call so far, in route order, as ``AllModelsFailed`` holds them
+    (7 v1.1120).
     """
 
     def __init__(self, budget: Budget, spent_usd: float, held_usd: float,
@@ -178,6 +181,7 @@ class BudgetExceeded(Exception):
         self.attempts: tuple = ()
         self.decision = None
         self.deadline_cut: tuple = ()  # 7 v1.877, v1.899: the entries or pairs cut, which the route or pair loop sets
+        self.health_moves: tuple = ()  # 7 v1.1120: the call's health skips, which Executor._execute's handler sets
 
 
 @dataclass(frozen=True)

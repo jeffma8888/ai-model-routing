@@ -109,7 +109,8 @@ def test_a_call_with_no_health_rule_holds_an_empty_tuple(mode):
     executor, provider, log = _opened_call(mode, None, rule=None)
     with pytest.raises(BudgetExceeded) as raised:
         executor.call("o", MESSAGES, exclude_models=["f/c"], tags=TAGS)
-    assert raised.value.health_moves == () and raised.value.model == "f/a"
+    # a downgrade budget moves past f/a and raises f/b's refusal, the last; a refuse budget raises f/a's at once
+    assert raised.value.health_moves == () and raised.value.model == ("f/b" if mode == "downgrade" else "f/a")
 
 
 def test_two_calls_each_carry_their_own_skips():

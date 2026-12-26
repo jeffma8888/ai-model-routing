@@ -404,8 +404,9 @@ class Executor:
         :class:`RateLimited`, with ``.attempts``, ``.decision`` and ``.throttle_moves``, every entry
         the limiter refused in the call, in order (DESIGN 7 v1.792 and v1.793). Its ``.call_id`` is the call's ID
         (DESIGN 7 v1.813). From v1.1103 its ``.health_moves`` holds each entry a health rule skipped in the call,
-        ``()`` with none, and its throttle record a ``health_moves`` key after a skip (DESIGN 7 v1.1103). A cascade
-        entry reserves its
+        ``()`` with none, and its throttle record a ``health_moves`` key after a skip (DESIGN 7 v1.1103). From
+        v1.1120 a :class:`BudgetExceeded` it raises holds ``.health_moves`` the same way, each skip of the call so
+        far, ``()`` with none (DESIGN 7 v1.1120). A cascade entry reserves its
         cheap leg before the cheap call and its strong leg only on a hand-up, a refused leg moving the call on
         (DESIGN 7 v1.794). Each model call of a procedure's handle reserves its model at that call's own bound, a
         refused one raised into ``fn`` as ``RateLimited`` with no hold, call or record, and a procedure entry is
@@ -1222,6 +1223,7 @@ class Executor:
                                    scope, moves, answered, throttle, refused, health, deadline, noted)
         except BudgetExceeded as exc:
             exc.attempts, exc.decision = tuple(attempts), decision
+            exc.health_moves = tuple(dict(move) for move in health or ())  # DESIGN 7 v1.1120: each skip so far
             raise
         # DESIGN 7 v1.607: only once the routed call has returned; v1.609: and never on an
         # answer of the shadow route's own model, a fallback or a cascade leg onto it
