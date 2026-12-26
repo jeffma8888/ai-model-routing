@@ -1,0 +1,333 @@
+"""DESIGN 4.4 v1.1125 (row PRIOR2, SCOUT iter 1110 probe; 4.4, 4.8 v1.709, 5.2): `Priors(categories)` checks its
+argument before it stores it, a mapping of non-empty `str` names to mappings whose `scores`, when held, map a
+non-empty `str` model ID to an `int` or a finite `float` that is not a `bool`, refused naming the category and the
+model, and `Priors.load` names its file on each refusal, so a `"0.6"` score no longer ends a cold-start `select` in a
+bare `TypeError` and a NaN, `inf` or `True` score no longer routes its model ahead of one scored 0.9. Committed ahead of
+the code (v1.1125 red commit).
+"""
+
+import contextlib
+import enum
+import inspect
+import io
+import json
+import types
+from datetime import date
+from pathlib import Path
+
+import pytest
+
+import model_routing
+from model_routing import DATA_DIR, Model, Priors, Registry, Router, Stats, Task
+from model_routing import priors as priors_module
+from model_routing.cli import main
+
+ROOT = Path(__file__).resolve().parents[1]
+DESIGN = ROOT / "DESIGN.md"
+CHANGELOG = ROOT / "CHANGELOG.md"
+END = "; earlier versions are in CHANGELOG.md)"
+NO_DASH = ("\u2013", "\u2014")
+SCORE = "must be a finite number that is not a bool, got "
+MARK = "restated at v1.1125, row PRIOR2"
+REG = Registry([Model(id="fiction/cheap", family="small", price_in=1.0, price_out=2.0, context_window=8000),
+                Model(id="fiction/strong", family="large", price_in=10.0, price_out=20.0, context_window=8000)])
+TASK = Task("judge", bar=0.7, min_samples=10, on_no_model="best_available", prior_category="code")
+
+
+class BadRepr(str):
+    def __repr__(self):
+        raise RuntimeError("no repr")
+
+
+class Level(enum.IntEnum):
+    HIGH = 2
+
+
+def _no_dash(text):
+    return text.isascii() and not any(d in text for d in NO_DASH)
+
+
+def cats(scores, **more):
+    data = {"metric": "m", "source": "https://example.org", "as_of": "2026-01-01", "scores": scores}
+    data.update(more)
+    return {"code": data}
+
+
+def refused(categories):
+    with pytest.raises(ValueError) as caught:
+        Priors(categories)
+    return str(caught.value)
+
+
+def write(tmp_path, categories, name="priors.json"):
+    path = tmp_path / name
+    path.write_text(json.dumps({"categories": categories}), encoding="utf-8")
+    return path
+
+
+def cold(priors):
+    return Router(REG, {"judge": TASK}, Stats(), priors).select("judge")
+
+
+NAN, INF = float("nan"), float("inf")
+CASES = [
+    ("str score", cats({"fiction/cheap": "0.6", "fiction/strong": 0.9}),
+     f"priors category 'code': score of 'fiction/cheap' {SCORE}'0.6'"),
+    ("nan score", cats({"fiction/cheap": NAN, "fiction/strong": 0.9}),
+     f"priors category 'code': score of 'fiction/cheap' {SCORE}nan"),
+    ("nan second", cats({"fiction/strong": 0.9, "fiction/cheap": NAN}),
+     f"priors category 'code': score of 'fiction/cheap' {SCORE}nan"),
+    ("inf score", cats({"fiction/cheap": INF, "fiction/strong": 0.9}),
+     f"priors category 'code': score of 'fiction/cheap' {SCORE}inf"),
+    ("minus inf score", cats({"fiction/cheap": -INF, "fiction/strong": 0.9}),
+     f"priors category 'code': score of 'fiction/cheap' {SCORE}-inf"),
+    ("true score", cats({"fiction/cheap": True, "fiction/strong": 0.9}),
+     f"priors category 'code': score of 'fiction/cheap' {SCORE}True"),
+    ("false score", cats({"fiction/cheap": False, "fiction/strong": 0.9}),
+     f"priors category 'code': score of 'fiction/cheap' {SCORE}False"),
+    ("null score", cats({"fiction/cheap": None, "fiction/strong": 0.9}),
+     f"priors category 'code': score of 'fiction/cheap' {SCORE}None"),
+    ("list score", cats({"fiction/cheap": [0.6], "fiction/strong": 0.9}),
+     f"priors category 'code': score of 'fiction/cheap' {SCORE}[0.6]"),
+    ("scores a list", cats(["fiction/cheap"]), "priors category 'code': scores must be a mapping, got list"),
+    ("scores null", cats(None), "priors category 'code': scores must be a mapping, got NoneType"),
+    ("empty model", cats({"": 0.5, "fiction/strong": 0.9}),
+     "priors category 'code': model ID must be a non-empty str, got ''"),
+    ("category a list", {"code": [1]}, "priors category 'code' must be a mapping, got list"),
+    ("category a number", {"code": 5}, "priors category 'code' must be a mapping, got int"),
+    ("empty name", {"": {"scores": {}}}, "priors category name must be a non-empty str, got ''"),
+]
+FILE_CASES = [c for c in CASES if c[0] not in ("empty model",)] + [
+    ("empty model", cats({"": 0.5}), "priors category 'code': model ID must be a non-empty str, got ''")]
+
+
+@pytest.mark.parametrize("label,categories,words", CASES, ids=[c[0] for c in CASES])
+def test_priors_refuses_each_probe_case_in_its_words(label, categories, words):
+    assert refused(categories) == words
+
+
+@pytest.mark.parametrize("label,categories,words", FILE_CASES, ids=[c[0] for c in FILE_CASES])
+def test_priors_load_names_its_file_on_each_refusal(tmp_path, label, categories, words):
+    path = write(tmp_path, categories)
+    with pytest.raises(ValueError) as caught:
+        Priors.load(path)
+    assert str(caught.value) == f"{path}: {words}"
+    assert caught.value.__cause__ is None and caught.value.__suppress_context__
+
+
+@pytest.mark.parametrize("value,words", [
+    ([1], "priors categories must be a mapping, got list"),
+    ("code", "priors categories must be a mapping, got str"),
+    (None, "priors categories must be a mapping, got NoneType"),
+])
+def test_priors_refuses_categories_that_are_no_mapping(value, words):
+    assert refused(value) == words
+
+
+@pytest.mark.parametrize("name,shown", [(5, "5"), (None, "None"), (("a",), "('a',)")])
+def test_a_category_name_that_is_no_str_is_refused(name, shown):
+    assert refused({name: {"scores": {}}}) == f"priors category name must be a non-empty str, got {shown}"
+
+
+@pytest.mark.parametrize("model,shown", [(5, "5"), (None, "None")])
+def test_a_model_id_that_is_no_str_is_refused(model, shown):
+    assert refused(cats({model: 0.5})) == f"priors category 'code': model ID must be a non-empty str, got {shown}"
+
+
+def test_a_name_whose_repr_raises_is_shown_by_its_type():
+    words = refused({BadRepr("code"): [1]})
+    assert words == "priors category a value of type BadRepr whose repr raised must be a mapping, got list"
+
+
+def test_the_load_check_of_the_file_keeps_its_words(tmp_path):
+    path = tmp_path / "priors.json"
+    path.write_text(json.dumps({"categories": [1]}), encoding="utf-8")
+    with pytest.raises(ValueError, match=r"expected an object with a 'categories' object$"):
+        Priors.load(path)
+
+
+def test_the_first_fault_in_order_is_named():
+    two = {"code": {"scores": {"fiction/cheap": 0.6}}, "math": {"scores": {"fiction/cheap": NAN}},
+           "writing": [1]}
+    assert refused(two) == f"priors category 'math': score of 'fiction/cheap' {SCORE}nan"
+    assert refused({"": [1]}) == "priors category name must be a non-empty str, got ''"   # the name before the category
+    assert refused(cats({"": NAN})) == "priors category 'code': model ID must be a non-empty str, got ''"
+    assert refused(cats({"fiction/cheap": NAN, "": 0.5})).endswith("got nan")   # in items() order
+
+
+def test_the_items_are_read_once():
+    class Once(dict):
+        reads = 0
+
+        def items(self):
+            type(self).reads += 1
+            return super().items()
+
+    scores = Once({"fiction/cheap": 0.6})
+    Priors({"code": {"scores": scores}})
+    assert Once.reads == 1
+
+
+@pytest.mark.parametrize("scores", [
+    {"fiction/cheap": 0.6, "fiction/strong": 0.9},
+    {"fiction/cheap": 1500, "fiction/strong": 1866},
+    {"fiction/cheap": -3, "fiction/strong": 65.15},
+    {"fiction/cheap": 10 ** 400, "fiction/strong": 0},
+    {"fiction/cheap": Level.HIGH, "fiction/strong": 0.5},
+    {},
+], ids=["unit", "elo", "negative and percent", "int too large for a float", "int subclass", "empty"])
+def test_the_values_the_rule_allows_are_taken_and_stored_as_given(scores):
+    categories = cats(scores)
+    p = Priors(categories)
+    assert p.categories is categories
+    assert p.ranked("code") == sorted(scores, key=lambda m: (-scores[m], m))
+
+
+def test_a_category_without_scores_and_mappings_of_any_kind_are_taken():
+    assert Priors({"code": {"metric": "m"}}).ranked("code") == []
+    proxy = types.MappingProxyType({"code": types.MappingProxyType(
+        {"scores": types.MappingProxyType({"fiction/cheap": 0.6, "fiction/strong": 0.9})})})
+    p = Priors(proxy)
+    assert p.score("code", "fiction/strong") == 0.9 and p.ranked("code") == ["fiction/strong", "fiction/cheap"]
+    assert cold(p).primary == "fiction/strong"
+    assert Priors({}).ranked("code") == [] and Priors({"code": {"metric": 5, "source": None}}).score("code", "x") is None
+
+
+def test_a_cold_start_select_routes_on_the_good_scores():
+    decision = cold(Priors(cats({"fiction/cheap": 0.6, "fiction/strong": 0.9})))
+    assert (decision.primary, decision.basis) == ("fiction/strong", "prior")
+
+
+def test_the_packaged_priors_load_as_they_are():
+    raw = json.loads((DATA_DIR / "priors.json").read_text(encoding="utf-8"))["categories"]
+    p = Priors.load(DATA_DIR / "priors.json")
+    assert p.categories == raw and sorted(p.categories) == ["abstract_reasoning", "code", "professional_writing"]
+    assert p.ranked("code")[0] == "anthropic/claude-opus-5.5"
+
+
+def run(argv):
+    out, err = io.StringIO(), io.StringIO()
+    with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
+        rc = main(argv, today=date(2026, 12, 25))
+    return rc, out.getvalue(), err.getvalue()
+
+
+def _packaged_with(change):
+    raw = json.loads((DATA_DIR / "priors.json").read_text(encoding="utf-8"))
+    raw["categories"]["abstract_reasoning"]["scores"]["openai/gpt-6-astra"] = change
+    return raw["categories"]
+
+
+@pytest.mark.parametrize("value,shown", [("62.7", "'62.7'"), (NAN, "nan"), (True, "True"), (None, "None")])
+def test_select_exits_2_on_one_error_line_naming_the_file(tmp_path, value, shown):
+    path = write(tmp_path, _packaged_with(value))
+    rc, out, err = run(["select", "math_final_answer", "--stats", str(tmp_path / "none.json"), "--priors", str(path)])
+    assert (rc, out) == (2, "")
+    assert err == (f"error: {path}: priors category 'abstract_reasoning': score of 'openai/gpt-6-astra' "
+                   f"{SCORE}{shown}\n")
+
+
+def test_select_on_the_good_file_routes_on_its_prior(tmp_path):
+    path = write(tmp_path, _packaged_with(62.7))
+    rc, out, err = run(["select", "math_final_answer", "--stats", str(tmp_path / "none.json"), "--priors", str(path)])
+    assert rc == 0 and "error:" not in err and out
+
+
+def test_the_package_keeps_its_names():
+    assert len(model_routing.__all__) == 93
+
+
+def test_the_check_is_in_its_place_and_the_docstrings_name_the_rule():
+    init = inspect.getsource(Priors.__init__)
+    assert init.index("_check_categories(categories)") < init.index("self.categories = categories")
+    load = inspect.getsource(Priors.load)
+    assert load.index("expected an object with a 'categories' object") < load.index("from None")
+    check = inspect.getsource(priors_module._check_categories)
+    assert "math.isfinite" in check and "isinstance(score, bool)" in check and ".items())" in check
+    assert "4.4 v1.1125" in " ".join(Priors.__doc__.split()) and "4.4 v1.1125" in " ".join(Priors.load.__doc__.split())
+    for method in (Priors.score, Priors.ranked):
+        assert "isinstance(data, Mapping)" in inspect.getsource(method)
+
+
+# --- the spec -------------------------------------------------------------------------------------------------------
+
+def _lines():
+    return DESIGN.read_text(encoding="utf-8").split("\n")
+
+
+def _block():
+    lines = _lines()
+    [at] = [k for k, x in enumerate(lines) if x.startswith(
+        "- v1.1125 a prior's categories and scores checked when built (row PRIOR2, ")]
+    return lines, at
+
+
+def test_the_block_follows_the_ranked_item_and_ends_4_4():
+    lines, at = _block()
+    assert lines[at - 1] == "- `.ranked(category) -> list[str]` model IDs by descending score, ties by ascending ID"
+    assert lines[at - 5] == "### 4.4 Priors (`priors.py`)"
+    subs = []
+    k = at + 1
+    while lines[k].startswith("  - "):
+        subs.append(lines[k][4:].split(":", 1)[0])
+        k += 1
+    assert subs == ["Rule", "Order", "Messages", "Commands", "Not checked", "No major version", "Unchanged",
+                    "Restated in place", "Code", "Tests (tests/test_priors_form_v1_1125.py)"]
+    assert lines[k] == "" and lines[k + 1] == "### 4.5 Procedures (`procedures.py`, v1.576, row PROC1a)"
+    for x in lines[at:k]:
+        assert _no_dash(x) and len(x.encode("utf-8")) <= 6000 and "``" not in x
+
+
+def test_the_block_states_the_words_the_code_gives():
+    lines, at = _block()
+    text = "\n".join(lines[at:at + 11])
+    for words in ("priors categories must be a mapping, got <type>",
+                  "priors category name must be a non-empty str, got <name shown>",
+                  "priors category <name shown> must be a mapping, got <type>",
+                  "priors category <name shown>: scores must be a mapping, got <type>",
+                  "priors category <name shown>: model ID must be a non-empty str, got <id shown>",
+                  f"priors category <name shown>: score of <id shown> {SCORE}<score shown>",
+                  f"priors category 'code': score of 'fiction/cheap' {SCORE}'0.6'", "... got nan", "... got True",
+                  "<path>: <words>", "TypeError: bad operand type for unary -: 'str'",
+                  "AttributeError: 'list' object has no attribute 'get'", "error:", "math.isfinite"):
+        assert "`" + words + "`" in text, words
+    for words in ("65.15", "1866", "exit", "keeps its 93 names", "5.2 v1.1082", "4.2 v1.1106", "rows PRIOR1 and REG2",
+                  "raised from None", "a `float` being finite"):
+        assert words in text, words
+    assert refused(cats({"fiction/cheap": "0.6"})) == f"priors category 'code': score of 'fiction/cheap' {SCORE}'0.6'"
+
+
+def test_the_sentence_is_restated_in_place():
+    [line] = [x for x in _lines() if x.startswith("- `Priors.load(path)` reads ")]
+    words = ("`Priors(categories: dict)` takes the same inner dict. From v1.1125 each category, its `scores` and each "
+             "score are checked when the `Priors` is built, a score an `int` or a finite `float` that is no `bool` "
+             "(4.4 v1.1125; " + MARK + ")")
+    assert line.count(words) == 1 and line.endswith(words)
+
+
+def test_the_mark_is_in_the_restated_sentence_and_the_blocks_restated_item_alone():
+    lines, at = _block()
+    assert DESIGN.read_text(encoding="utf-8").count(MARK) == 2
+    assert "\n".join(lines[at:at + 11]).count(MARK) == 1
+
+
+LINE = ("- v1.1125 (2026-12-25): spec, code and tests (4.4, row PRIOR2, SCOUT iter 1110 probe). `Priors(...)` and "
+        "`Priors.load` refuse a category or `scores` that is no mapping, an empty model ID and a score that is no finite "
+        "`int` or `float` or is a bool, naming the category and the model, so a `\"0.6\"`, NaN or `True` score no "
+        "longer crashes or misorders a cold-start `select`. No results file changes.")
+CLAUSE = ("v1.1125, spec, code and tests: a `Priors` refuses, naming the category and the model, a score that is no "
+          "finite `int` or `float` or is a bool, and a category or `scores` that is no mapping, so a `\"0.6\"` score no "
+          "longer ends a cold-start `select` in a `TypeError` and a NaN or `True` one no longer routes its model first "
+          "(row PRIOR2)")
+
+
+def test_the_changelog_ends_with_v1_1125_and_the_status_line_leads_with_it():
+    line = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")
+    assert line[-1] == LINE
+    assert line[-2].startswith("- v1.1124 (2026-12-25): ")
+    assert sum(x.startswith("- v1.1125 ") for x in line) == 1
+    assert _no_dash(LINE) and len(LINE.encode("utf-8")) <= 600 and " bytes" not in LINE
+    status = _lines()[2]
+    assert status.startswith("Status: v1.1125, 2026-12-25 (" + CLAUSE + "; v1.1124, spec, code and tests: ")
+    assert status.endswith("(row FAM1b)" + END) and "(row HEALTH4)" not in status and "; v1.1120, " not in status
+    assert status.count("; v1.") == 4 and _no_dash(status) and len(status.encode("utf-8")) <= 6000
