@@ -1,0 +1,227 @@
+"""DESIGN 12.14 v1.1130 (row CI38e, fix CI: `evidence` run 51948757605): a file's first HTTP 429 or 503 raises the
+tau2-bench converter's attempts at it from `ATTEMPTS = 3` to `REFUSED_ATTEMPTS = 6`, and the wait after its k-th refusal
+on an attempt but the last is the larger of `_wait_s(exc)` (the v1.1129 rule, 12.16's) and
+`min(WAIT_DEFAULT * 2 ** (k - 1), WAIT_CAP)`: 10, 20, 40, 60 and 60 seconds, 190 at most per file. Every other error is
+still retried at once, a file never refused keeps its three attempts, and the last attempt never waits. In run
+51948757605 the converter stopped on `claude-3-7-sonnet-20250219_retail_default_gpt-4.1-2025-04-14_4trials.json:
+download failed: HTTP Error 503: Backend.max_conn reached` 31.03 s after it started, three refused attempts with two
+10-second waits between. The LiveCodeBench converter and the nine functions of row CI38b are unchanged.
+Committed ahead of the code (v1.1130 red commit).
+"""
+
+import email.message
+import hashlib
+import importlib.util
+import io
+import time
+import urllib.error
+import urllib.request
+from pathlib import Path
+
+import pytest
+
+ROOT = Path(__file__).resolve().parents[1]
+DESIGN = ROOT / "DESIGN.md"
+CHANGELOG = ROOT / "CHANGELOG.md"
+SCRIPT = ROOT / "evidence" / "tau2-bench" / "convert.py"
+LCB = ROOT / "evidence" / "livecodebench" / "convert.py"
+END = "; earlier versions are in CHANGELOG.md)"
+NO_DASH = ("\u2013", "\u2014")
+BODY = b'{"a": 1}\n'
+NAME = "claude-3-7-sonnet-20250219_retail_default_gpt-4.1-2025-04-14_4trials.json"  # the file run 51948757605 stopped on
+NINE = ("evidence/routerbench/convert.py", "evidence/autobench-2026/convert.py", "evidence/llmrouterbench/convert.py",
+        "evidence/response-bank/convert.py", "evidence/ledger-handoff/results.py", "evidence/registry-pair/convert.py",
+        "evidence/longtail-swe/convert.py", "research/escalation_signals.py", "research/escalation_public_tests.py")
+STEPS = [("sleep", 10), ("sleep", 20), ("sleep", 40), ("sleep", 60), ("sleep", 60)]
+
+
+def load(path=SCRIPT, name="tau2_refusal_backoff_v1_1130"):
+    spec = importlib.util.spec_from_file_location(name, path)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+def http_error(code, retry_after=None):
+    hdrs = email.message.Message()
+    if retry_after is not None:
+        hdrs["Retry-After"] = retry_after
+    reason = {429: "Too Many Requests", 503: "Backend.max_conn reached"}.get(code, "Error")
+    return urllib.error.HTTPError("https://example.invalid/x", code, reason, hdrs, None)
+
+
+def run(monkeypatch, tmp_path, failures):
+    """fetch one pinned file whose first attempts raise `failures` in turn; returns the module, the calls (each
+    "open" or ("sleep", seconds)) and the cached path."""
+    mod = load()
+    monkeypatch.setattr(mod, "FILES", {NAME: (len(BODY), hashlib.sha256(BODY).hexdigest())})
+    url = mod.BASE_URL + NAME
+    pending, calls = list(failures), []
+
+    def urlopen(target, timeout=None):
+        assert target == url and timeout == 60
+        calls.append("open")
+        if pending:
+            raise pending.pop(0)
+        return io.BytesIO(BODY)
+
+    monkeypatch.setattr(urllib.request, "urlopen", urlopen)
+    monkeypatch.setattr(time, "sleep", lambda seconds: calls.append(("sleep", seconds)))
+    return mod, calls, tmp_path / "cache" / NAME
+
+
+def fetched(monkeypatch, tmp_path, failures):
+    mod, calls, dest = run(monkeypatch, tmp_path, failures)
+    assert mod.fetch(tmp_path / "cache") == tmp_path / "cache"
+    assert dest.read_bytes() == BODY and not list((tmp_path / "cache").rglob("*.part"))
+    return calls
+
+
+def failed(monkeypatch, tmp_path, failures):
+    mod, calls, dest = run(monkeypatch, tmp_path, failures)
+    with pytest.raises(OSError) as info:
+        mod.fetch(tmp_path / "cache")
+    assert not dest.exists() and not list((tmp_path / "cache").rglob("*.part"))
+    return calls, info.value
+
+
+def test_the_constants():
+    mod = load()
+    assert (mod.ATTEMPTS, mod.REFUSED_ATTEMPTS, mod.WAIT_DEFAULT, mod.WAIT_CAP, mod.TIMEOUT) == (3, 6, 10, 60, 60)
+    line = next(x for x in SCRIPT.read_text(encoding="utf-8").split("\n") if x.startswith("REFUSED_ATTEMPTS = 6  # "))
+    assert "12.14 v1.1130" in line
+
+
+@pytest.mark.parametrize("code, reason", [(429, "Too Many Requests"), (503, "Backend.max_conn reached")])
+def test_six_refusals_wait_five_times_then_name_the_file(monkeypatch, tmp_path, code, reason):
+    calls, error = failed(monkeypatch, tmp_path, [http_error(code)] * 6)
+    assert calls == ["open", STEPS[0], "open", STEPS[1], "open", STEPS[2], "open", STEPS[3], "open", STEPS[4], "open"]
+    assert sum(seconds for kind, seconds in calls[1::2]) == 190
+    assert str(error) == f"{NAME}: download failed: HTTP Error {code}: {reason}"
+    assert isinstance(error.__cause__, urllib.error.HTTPError)
+
+
+def test_five_refusals_then_a_success_keep_the_file(monkeypatch, tmp_path):
+    calls = fetched(monkeypatch, tmp_path, [http_error(503)] * 5)
+    assert calls == ["open", STEPS[0], "open", STEPS[1], "open", STEPS[2], "open", STEPS[3], "open", STEPS[4], "open"]
+
+
+def test_a_retry_after_over_the_step_waits_as_given_up_to_the_cap(monkeypatch, tmp_path):
+    calls = fetched(monkeypatch, tmp_path, [http_error(503, "45")] * 3)
+    assert calls == ["open", ("sleep", 45), "open", ("sleep", 45), "open", ("sleep", 45), "open"]
+    calls = fetched(monkeypatch, tmp_path / "hour", [http_error(429, "3600")] * 2)
+    assert calls == ["open", ("sleep", 60), "open", ("sleep", 60), "open"]
+
+
+def test_a_retry_after_under_the_step_waits_the_step(monkeypatch, tmp_path):
+    calls = fetched(monkeypatch, tmp_path, [http_error(503, "15")] * 4)
+    assert calls == ["open", ("sleep", 15), "open", ("sleep", 20), "open", ("sleep", 40), "open", ("sleep", 60), "open"]
+
+
+@pytest.mark.parametrize("failure", [TimeoutError("t"), ConnectionResetError("reset"), http_error(404), http_error(500)],
+                         ids=["timeout", "reset", "404", "500"])
+def test_a_file_never_refused_keeps_three_attempts_at_once(monkeypatch, tmp_path, failure):
+    calls, error = failed(monkeypatch, tmp_path, [failure] * 3)
+    assert calls == ["open", "open", "open"] and str(error).startswith(f"{NAME}: download failed: ")
+
+
+def test_a_refusal_after_two_timeouts_raises_the_limit(monkeypatch, tmp_path):
+    calls = fetched(monkeypatch, tmp_path, [TimeoutError("t"), TimeoutError("t"), http_error(503)])
+    assert calls == ["open", "open", "open", STEPS[0], "open"]
+
+
+def test_the_step_counts_refusals_not_attempts(monkeypatch, tmp_path):
+    calls = fetched(monkeypatch, tmp_path, [http_error(503), TimeoutError("t"), http_error(429)])
+    assert calls == ["open", STEPS[0], "open", "open", STEPS[1], "open"]
+
+
+def test_a_refusal_then_timeouts_end_at_the_sixth_attempt(monkeypatch, tmp_path):
+    calls, error = failed(monkeypatch, tmp_path, [http_error(503)] + [TimeoutError("The read operation timed out")] * 5)
+    assert calls == ["open", STEPS[0], "open", "open", "open", "open", "open"]
+    assert str(error) == f"{NAME}: download failed: The read operation timed out"
+
+
+def test_a_verify_failure_is_still_not_retried(monkeypatch, tmp_path):
+    mod, calls, dest = run(monkeypatch, tmp_path, [http_error(503)])
+    monkeypatch.setattr(mod, "FILES", {NAME: (len(BODY), "0" * 64)})
+    with pytest.raises(ValueError, match="expected sha256"):
+        mod.fetch(tmp_path / "cache")
+    assert calls == ["open", STEPS[0], "open"] and not dest.exists()
+
+
+def test_wait_s_and_the_other_functions_are_unchanged():
+    mod, lcb = load(), load(LCB, "tau2_refusal_backoff_v1_1130_lcb")
+    for code in (429, 503, 404):
+        for header in (None, "0", "7", "17", "61", "x"):
+            exc = http_error(code, header)
+            assert mod._wait_s(exc) == lcb._wait_s(exc), (code, header)
+    text = LCB.read_text(encoding="utf-8")
+    assert "REFUSED_ATTEMPTS" not in text and "ATTEMPTS = 3" in text
+    for path in NINE:
+        text = (ROOT / path).read_text(encoding="utf-8")
+        assert "ATTEMPTS = 3" in text and "REFUSED_ATTEMPTS" not in text and "_wait_s" not in text, path
+
+
+def test_fetch_says_so():
+    doc = " ".join(load().fetch.__doc__.split())
+    for words in ("REFUSED_ATTEMPTS", "v1.1130", "row CI38e", "WAIT_DEFAULT * 2 ** (k - 1)", "WAIT_CAP"):
+        assert words in doc, words
+
+
+def _lines():
+    return DESIGN.read_text(encoding="utf-8").split("\n")
+
+
+def _section(number):
+    lines = _lines()
+    start = next(i for i, line in enumerate(lines) if line.startswith(f"### {number} "))
+    end = next(i for i in range(start + 1, len(lines)) if lines[i].startswith("### "))
+    return lines[start:end]
+
+
+def _no_dash(text):
+    return not any(d in text for d in NO_DASH)
+
+
+RULE = ("From v1.1130 (row CI38e) a file's first 429 or 503 raises its attempts from 3 to `REFUSED_ATTEMPTS = 6`, and "
+        "the wait after its k-th refusal on an attempt but the last is the larger of `_wait_s(exc)` and "
+        "`min(WAIT_DEFAULT * 2 ** (k - 1), WAIT_CAP)`: 10, 20, 40, 60 and 60 seconds, 190 at most per file and 2,280 over "
+        "the 12, since two waits of 10 did not outlast the refusal in `evidence` run 51948757605; every other error is "
+        "still retried at once and the last attempt never waits.")
+TEST_STATUS = ("  - Test status: `tests/test_evidence_tau2_calls.py` was committed before the code, its tests of the new "
+               "behaviour under strict `xfail` markers naming what the v1.75 converter raised, which the implementing "
+               "commit (v1.77) removed, so the 22 tests are plain tests")
+
+
+def test_12_14_states_the_rule_within_its_held_size():
+    body = _section("12.14")
+    [fetch] = [line for line in body if line.startswith("- `default_cache_dir()` is ")]
+    assert fetch.endswith(" (v1.51). " + RULE + " `verify(path, size, sha256)` as in 12.6")
+    assert fetch.count("v1.1130") == 1 and fetch.count("v1.1129") == 1 and _no_dash(fetch)
+    assert body.count(TEST_STATUS) == 1 and "a helper that raises `AssertionError` when none comes" not in "\n".join(body)
+    assert len(("\n".join(body) + "\n").encode("utf-8")) <= 22_463  # tests/test_design_budget.py PENDING["12.14"]
+    for number in ("12.13", "12.16"):
+        text = "\n".join(_section(number))
+        assert "REFUSED_ATTEMPTS" not in text and "v1.1130" not in text and "CI38e" not in text, number
+
+
+LINE = ("- v1.1130 (2026-12-26): spec, code and tests (12.14, row CI38e, fix CI: `evidence` run 51948757605). A file's "
+        "first HTTP 429 or 503 raises the tau2-bench converter's attempts at it from `ATTEMPTS = 3` to "
+        "`REFUSED_ATTEMPTS = 6`, and the wait after its k-th refusal is the larger of `_wait_s(exc)` and 10 times 2 to "
+        "the k - 1 seconds, at most 60; every other error is still retried at once. Why: in that run three refused "
+        "attempts with two 10-second waits ended the job 31.03 s into the converter.")
+CLAUSE = ("v1.1130, spec, code and tests: the tau2-bench converter's `fetch` gives a refused file six attempts where it had "
+          "three, its waits doubling from 10 seconds to 60, so a `Backend.max_conn reached` refusal that outlasts two "
+          "10-second waits no longer ends the `evidence` job (row CI38e)")
+
+
+def test_the_changelog_ends_with_v1_1130_and_the_status_line_leads_with_it():
+    line = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")
+    assert line[-1] == LINE
+    assert line[-2].startswith("- v1.1129 (2026-12-26): ")
+    assert sum(x.startswith("- v1.1130 ") for x in line) == 1
+    assert _no_dash(LINE) and len(LINE.encode("utf-8")) <= 600 and " bytes" not in LINE
+    status = _lines()[2]
+    assert status.startswith("Status: v1.1130, 2026-12-26 (" + CLAUSE + "; v1.1129, spec, code and tests: ")
+    assert status.endswith("(row PRIOR1)" + END) and "(row PRIOR2)" not in status and "; v1.1125, " not in status
+    assert status.count("; v1.") == 4 and _no_dash(status) and len(status.encode("utf-8")) <= 6000

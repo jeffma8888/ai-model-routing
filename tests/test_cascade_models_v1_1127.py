@@ -386,16 +386,18 @@ def test_the_changelog_holds_v1_1127_and_its_clause_comes_second_in_the_status_l
     # named test_the_changelog_ends_with_v1_1127_and_the_status_line_leads_with_it until v1.1128 (row SCOPE3),
     # whose line follows it and whose clause leads
     line = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")
-    assert line[-3] == LINE
-    assert line[-4].startswith("- v1.1126 (2026-12-26): ")
-    assert line[-2].startswith("- v1.1128 (2026-12-26): ")  # from v1.1128 (row SCOPE3)
-    assert line[-1].startswith("- v1.1129 (2026-12-26): ")  # from v1.1129 (row CI38d)
+    assert line[-4] == LINE
+    assert line[-5].startswith("- v1.1126 (2026-12-26): ")
+    assert line[-3].startswith("- v1.1128 (2026-12-26): ")  # from v1.1128 (row SCOPE3)
+    assert line[-2].startswith("- v1.1129 (2026-12-26): ")  # from v1.1129 (row CI38d)
+    assert line[-1].startswith("- v1.1130 (2026-12-26): ")  # from v1.1130 (row CI38e)
     assert sum(x.startswith("- v1.1127 ") for x in line) == 1
     assert _no_dash(LINE) and len(LINE.encode("utf-8")) <= 600 and " bytes" not in LINE
     status = _lines()[2]
-    assert status.startswith("Status: v1.1129, 2026-12-26 (v1.1129, ")  # the newest version leads (each version moves this pin)
+    assert status.startswith("Status: v1.1130, 2026-12-26 (v1.1130, ")  # the newest version leads (each version moves this pin)
     assert status.count("(row SCOPE3); " + CLAUSE + "; v1.1126, spec, code and tests: ") == 1  # from v1.1128 (row SCOPE3)
-    assert status.endswith("(row PRIOR2)" + END) and "(row POL3)" not in status and "; v1.1122, " not in status  # from v1.1129 (row CI38d)
+    assert status.endswith("(row PRIOR1)" + END) and "(row POL3)" not in status and "; v1.1122, " not in status  # from v1.1130 (row CI38e)
     assert "; v1.1123, " not in status and "(row SHADOW1)" not in status  # from v1.1128 (row SCOPE3)
     assert "; v1.1124, " not in status and "(row WF1)" not in status  # from v1.1129 (row CI38d)
+    assert "; v1.1125, " not in status and "(row PRIOR2)" not in status  # from v1.1130 (row CI38e)
     assert status.count("; v1.") == 4 and _no_dash(status) and len(status.encode("utf-8")) <= 6000

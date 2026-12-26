@@ -6,7 +6,9 @@ still retried at once (12.13 v1.406) and the last attempt never waits. In run 51
 `gpt-4.1-mini-2025-04-14_airline_base_gpt-4.1-2025-04-14_4trials.json: download failed: HTTP Error 503:
 Backend.max_conn reached` 7.54 s after it started, three attempts at once. The other nine download functions of 12.13
 keep retrying at once until row CI38b.
-Committed ahead of the code (v1.1129 red commit).
+Committed ahead of the code (v1.1129 red commit). Restated by v1.1130 (row CI38e,
+tests/test_tau2_refusal_backoff_v1_1130.py): a file's first refusal raises its attempts to `REFUSED_ATTEMPTS = 6`
+and the k-th refusal's wait is at least 10 times 2 to the k - 1 seconds, so two tests here read that rule.
 """
 
 import email.message
@@ -117,23 +119,24 @@ def test_a_first_attempt_that_succeeds_opens_once_and_never_waits(monkeypatch, t
     assert fetched(monkeypatch, tmp_path, []) == ["open"]
 
 
-def test_three_refusals_wait_twice_then_name_the_file(monkeypatch, tmp_path):
+def test_three_refusals_no_longer_end_the_file(monkeypatch, tmp_path):
+    # named test_three_refusals_wait_twice_then_name_the_file until v1.1130 (row CI38e), when three 503s waited 10
+    # twice and then named the file; from v1.1130 the file has six attempts and the waits double from 10
     # run 51942108552's failure: three 503s; before v1.1129 they came at once
-    mod, calls, dest = run(monkeypatch, tmp_path, [http_error(503)] * 3)
-    with pytest.raises(OSError) as info:
-        mod.fetch(tmp_path / "cache")
-    assert str(info.value) == f"{NAME}: download failed: HTTP Error 503: Backend.max_conn reached"
-    assert isinstance(info.value.__cause__, urllib.error.HTTPError)
-    assert calls == ["open", ("sleep", 10), "open", ("sleep", 10), "open"]
-    assert not dest.exists() and not list((tmp_path / "cache").rglob("*.part"))
+    calls = fetched(monkeypatch, tmp_path, [http_error(503)] * 3)
+    assert calls == ["open", ("sleep", 10), "open", ("sleep", 20), "open", ("sleep", 40), "open"]
 
 
 @pytest.mark.parametrize("code", [429, 503])
 def test_the_last_attempt_never_waits(monkeypatch, tmp_path, code):
-    mod, calls, dest = run(monkeypatch, tmp_path, [TimeoutError("t"), TimeoutError("t"), http_error(code, "30")])
+    # until v1.1130 (row CI38e) the third attempt was the last, so two timeouts and a refusal raised with no wait;
+    # from v1.1130 that refusal raises the file's attempts to six, and the sixth raises with no wait
+    failures = [TimeoutError("t"), TimeoutError("t")] + [http_error(code, "30")] * 4
+    mod, calls, dest = run(monkeypatch, tmp_path, failures)
     with pytest.raises(OSError):
         mod.fetch(tmp_path / "cache")
-    assert calls == ["open", "open", "open"] and not dest.exists()
+    assert calls == ["open", "open", "open", ("sleep", 30), "open", ("sleep", 30), "open", ("sleep", 40), "open"]
+    assert not dest.exists()
 
 
 def test_two_refusals_then_a_success_keep_the_file(monkeypatch, tmp_path):
@@ -226,13 +229,18 @@ CLAUSE = ("v1.1129, spec, code and tests: the tau2-bench converter's `fetch` wai
           "job after three attempts at once (row CI38d)")
 
 
-def test_the_changelog_ends_with_v1_1129_and_the_status_line_leads_with_it():
+def test_the_changelog_holds_v1_1129_and_its_clause_comes_second_in_the_status_line():
+    # named test_the_changelog_ends_with_v1_1129_and_the_status_line_leads_with_it until v1.1130 (row CI38e),
+    # whose line follows it and whose clause leads
     line = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")
-    assert line[-1] == LINE
-    assert line[-2].startswith("- v1.1128 (2026-12-26): ")
+    assert line[-2] == LINE
+    assert line[-3].startswith("- v1.1128 (2026-12-26): ")
+    assert line[-1].startswith("- v1.1130 (2026-12-26): ")  # from v1.1130 (row CI38e)
     assert sum(x.startswith("- v1.1129 ") for x in line) == 1
     assert _no_dash(LINE) and len(LINE.encode("utf-8")) <= 600 and " bytes" not in LINE
     status = _lines()[2]
-    assert status.startswith("Status: v1.1129, 2026-12-26 (" + CLAUSE + "; v1.1128, spec, code and tests: ")
-    assert status.endswith("(row PRIOR2)" + END) and "(row WF1)" not in status and "; v1.1124, " not in status
+    assert status.startswith("Status: v1.1130, 2026-12-26 (v1.1130, ")  # the newest version leads (each version moves this pin)
+    assert status.count("(row CI38e); " + CLAUSE + "; v1.1128, spec, code and tests: ") == 1  # from v1.1130 (row CI38e)
+    assert status.endswith("(row PRIOR1)" + END) and "(row WF1)" not in status and "; v1.1124, " not in status  # from v1.1130 (row CI38e)
+    assert "; v1.1125, " not in status and "(row PRIOR2)" not in status  # from v1.1130 (row CI38e)
     assert status.count("; v1.") == 4 and _no_dash(status) and len(status.encode("utf-8")) <= 6000
