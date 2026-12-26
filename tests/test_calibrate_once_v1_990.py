@@ -10,6 +10,7 @@ red commit).
 
 import ast
 import contextlib
+import gzip
 import hashlib
 import io
 import json
@@ -28,6 +29,7 @@ NO_DASH = ("\u2013", "\u2014")
 TASK = "demo_faithfulness_judge"
 A = "a" * 64
 B = "0123456789abcdef" * 4
+A_NL = A + "\n"   # row CAL1a (review iter-941 nit 4): taken by a `$` match, refused by `fullmatch`
 
 
 def run(args):
@@ -89,6 +91,18 @@ def test_a_second_run_without_outcomes_is_refused_too(demo, tmp_path):
     assert Stats.load(stats).get(TASK, "demo/atlas-max") == (36, 40)
     # the digest is the one --outcomes prints, the results file's bytes as stored
     assert digest(results) == "f0899b646fc438acfc70e115b351c911db3f69be2f64a8bfac2059324d19ebee"
+
+
+def test_a_refused_second_run_creates_no_outcomes_file(demo, tmp_path):
+    # row CAL1a (review iter-941 nit 2): v1.990's `created` half, a FILE that the first run, without --outcomes,
+    # did not name
+    results, stats, outcomes = first_rows(demo, tmp_path), tmp_path / "s.json", tmp_path / "o.jsonl"
+    assert run(["calibrate", "--results", str(results), "--stats", str(stats)])[0] == 0
+    before = stats.read_bytes()
+    args = ["calibrate", "--results", str(results), "--stats", str(stats), "--outcomes", str(outcomes)]
+    assert run(args) == (2, "", refusal(results, stats))
+    assert not outcomes.exists() and stats.read_bytes() == before
+    assert sorted(p.name for p in tmp_path.iterdir()) == ["r.jsonl", "s.json"]
 
 
 def test_a_different_results_file_still_merges_and_is_recorded_after_the_first(demo, tmp_path):
@@ -156,6 +170,38 @@ def test_the_record_check_comes_after_the_outcomes_checks(demo, tmp_path):
     assert stats.read_bytes() == before
 
 
+def no_item(demo, tmp_path):
+    """The demo's first 40 rows with the third row's `item` dropped, which calibrate takes and item_outcomes refuses."""
+    rows = [json.loads(x) for x in (demo / "outcomes.jsonl").read_text(encoding="utf-8").splitlines()[:40]]
+    del rows[2]["item"]
+    path = tmp_path / "r.jsonl"
+    path.write_text("".join(json.dumps(row) + "\n" for row in rows), encoding="utf-8")
+    return path, rows[2]
+
+
+@pytest.mark.parametrize("case", ["stats", "item", "gzip"])
+def test_the_record_check_comes_after_each_check_of_v1_602_and_v1_968(demo, tmp_path, case):
+    # row CAL1a (review iter-941 nit 3): 10 v1.990's `after every check of v1.602, v1.723 and v1.968`, a FILE
+    # naming the stats file and a row item_outcomes refuses (v1.602) and a gzip-compressed FILE (v1.968), with the
+    # results-file case above and v1.723's in tests/test_calibrate_workflows.py
+    results, row = no_item(demo, tmp_path) if case == "item" else (first_rows(demo, tmp_path), None)
+    stats, outcomes = tmp_path / "s.json", tmp_path / "o.jsonl"
+    assert run(["calibrate", "--results", str(results), "--stats", str(stats)])[0] == 0
+    assert Stats.load(stats).results_sha256() == (digest(results),)
+    if case == "stats":
+        outcomes, words = stats, f"--outcomes {stats} names the results or the stats file"
+    elif case == "item":
+        words = f"an outcome row needs a non-empty string 'item': {row!r}"
+    else:
+        outcomes.write_bytes(gzip.compress(b""))
+        words = (f"--outcomes {outcomes} is a gzip-compressed file (its first two bytes are 0x1f 0x8b), and calibrate "
+                 "appends plain lines, which would leave it unreadable: decompress it or name another file")
+    before = {p.name: p.read_bytes() for p in tmp_path.iterdir()}
+    code, out, err = run(["calibrate", "--results", str(results), "--stats", str(stats), "--outcomes", str(outcomes)])
+    assert (code, out, err) == (2, "", f"error: {words}\n")
+    assert {p.name: p.read_bytes() for p in tmp_path.iterdir()} == before
+
+
 # --- Stats ------------------------------------------------------------------------------------------------------
 
 def test_record_results_takes_a_lowercase_hex_digest_once():
@@ -167,7 +213,7 @@ def test_record_results_takes_a_lowercase_hex_digest_once():
     with pytest.raises(ValueError) as caught:
         stats.record_results(A)
     assert str(caught.value) == f"results sha256 {A} is recorded already"
-    for bad in ("A" * 64, "a" * 63, "a" * 65, "g" * 64, "", None, 5, True, b"a" * 64, ["a" * 64]):
+    for bad in ("A" * 64, "a" * 63, "a" * 65, "g" * 64, A_NL, "", None, 5, True, b"a" * 64, ["a" * 64]):
         with pytest.raises(ValueError) as caught:
             stats.record_results(bad)
         assert str(caught.value) == f"a results sha256 is 64 lowercase hex digits, got {bad!r}"
@@ -217,6 +263,7 @@ def test_save_writes_the_record_last_and_only_when_held(tmp_path):
     (["A" * 64], "a results sha256 is 64 lowercase hex digits, got '" + "A" * 64 + "'"),
     ([None], "a results sha256 is 64 lowercase hex digits, got None"),
     ([7], "a results sha256 is 64 lowercase hex digits, got 7"),
+    ([A_NL], f"a results sha256 is 64 lowercase hex digits, got {A_NL!r}"),   # row CAL1a (review iter-941 nit 4)
     ([A, A], f"results sha256 {A} is recorded already"),
 ])
 def test_load_refuses_a_bad_record_naming_the_file(tmp_path, value, words):

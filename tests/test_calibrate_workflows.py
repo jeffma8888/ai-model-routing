@@ -153,7 +153,11 @@ def test_a_results_file_calibrated_twice_is_refused_and_a_copy_with_a_blank_line
     assert calibrate(d, *with_file(d))[0] == 0
     before = (d / "stats.json").read_bytes()
     code, out, err = calibrate(d, *with_file(d))
-    assert (code, out) == (2, "") and " is merged into " in err and (d / "stats.json").read_bytes() == before
+    sha = hashlib.sha256((d / "results.jsonl").read_bytes()).hexdigest()
+    assert (code, out) == (2, "") and (d / "stats.json").read_bytes() == before
+    # row CAL1a (review iter-941 nit 5): the whole line, where it pinned " is merged into " alone
+    assert err == (f"error: {d / 'results.jsonl'} is merged into {d / 'stats.json'} already (results sha256 {sha}), "
+                   "so calibrating it again would count its trials twice\n")
     (d / "copy.jsonl").write_text("\n" + (d / "results.jsonl").read_text(encoding="utf-8"), encoding="utf-8")
     code, out, _ = calibrate(d, *with_file(d), results="copy.jsonl")
     assert code == 0
@@ -267,6 +271,28 @@ def test_outcomes_with_a_run_line_is_refused_before_item_outcomes(d):
     code, out, err = calibrate(d, *with_file(d), "--outcomes", str(d / "outcomes.jsonl"))
     refused(d, code, out, err, f"--outcomes keeps one outcome per item, and a run line is a whole run: "
                                f"{rows[1]!r}", "outcomes.jsonl")
+
+
+@pytest.mark.parametrize("case", ["no option", "workflows file", "run line"])
+def test_the_record_check_comes_after_each_check_of_v1_723(d, case):
+    """Row CAL1a (review iter-941 nit 3): 10 v1.990's record check comes after each of v1.723's, so a recorded
+    results file of run lines is refused in v1.723's words, without --workflows, with --outcomes naming the workflows
+    file or with --outcomes at all, and no file is created or changed."""
+    assert calibrate(d, *with_file(d))[0] == 0
+    sha = hashlib.sha256((d / "results.jsonl").read_bytes()).hexdigest()
+    assert Stats.load(d / "stats.json").results_sha256() == (sha,) and "workflow" in ROWS[1]
+    before = {p.name: p.read_bytes() for p in d.iterdir()}
+    if case == "no option":
+        code, out, err = calibrate(d)
+        words = f"a run line needs --workflows FILE, the workflows its steps are checked against: {ROWS[1]!r}"
+    elif case == "workflows file":
+        code, out, err = calibrate(d, *with_file(d), "--outcomes", str(d / "workflows.json"))
+        words = f"--outcomes {d / 'workflows.json'} names the workflows file"
+    else:
+        code, out, err = calibrate(d, *with_file(d), "--outcomes", str(d / "outcomes.jsonl"))
+        words = f"--outcomes keeps one outcome per item, and a run line is a whole run: {ROWS[1]!r}"
+    assert (code, out, err) == (2, "", f"error: {words}\n")
+    assert {p.name: p.read_bytes() for p in d.iterdir()} == before
 
 
 def test_a_bad_row_comes_before_the_outcomes_checks(d):
