@@ -32,6 +32,7 @@ TIMEOUT = 60
 ATTEMPTS = 3  # tries per missing file, at once (DESIGN.md 12.13 v1.406), or after a wait following a 429 or 503 (12.14 v1.1129)
 WAIT_DEFAULT = 10  # seconds after a 429 or 503 with no usable Retry-After, and the least wait after one (DESIGN.md 12.14 v1.1129, as 12.16)
 WAIT_CAP = 60  # the most seconds a Retry-After is waited (DESIGN.md 12.14 v1.1129, as 12.16)
+REFUSED_ATTEMPTS = 6  # tries per missing file once an attempt at it gets a 429 or 503 (DESIGN.md 12.14 v1.1130, row CI38e)
 _TAIL = "_gpt-4.1-2025-04-14_4trials.json"
 # name: (bytes, sha256), in ascending name order
 FILES = {
@@ -92,7 +93,9 @@ def fetch(cache_dir=None) -> Path:
     """Return the cache folder once every file in FILES is in it and verified. A missing file is tried up to
     ATTEMPTS times (DESIGN.md 12.13 v1.406); from v1.1129 (12.14, row CI38d) an attempt but the last that gets an HTTP
     429 or 503 is followed by `time.sleep(_wait_s(exc))`, as in 12.16, and any other failed attempt by the next at
-    once."""
+    once. From v1.1130 (12.14, row CI38e) a file's first 429 or 503 raises its attempts from ATTEMPTS to
+    REFUSED_ATTEMPTS, and the sleep after its k-th refusal is the larger of `_wait_s(exc)` and
+    `min(WAIT_DEFAULT * 2 ** (k - 1), WAIT_CAP)`, 10, 20, 40, 60 and 60 seconds; the last attempt never waits."""
     folder = Path(cache_dir) if cache_dir is not None else default_cache_dir()
     folder.mkdir(parents=True, exist_ok=True)
     for name, (size, sha256) in FILES.items():
@@ -102,7 +105,9 @@ def fetch(cache_dir=None) -> Path:
             continue
         part = folder / (name + ".part")
         try:
-            for attempt in range(1, ATTEMPTS + 1):
+            limit, refusals, attempt = ATTEMPTS, 0, 0
+            while True:
+                attempt += 1
                 try:
                     with urllib.request.urlopen(BASE_URL + name, timeout=TIMEOUT) as response, part.open("wb") as out:
                         for chunk in iter(lambda: response.read(1 << 20), b""):
@@ -111,11 +116,14 @@ def fetch(cache_dir=None) -> Path:
                 except ValueError:
                     raise
                 except Exception as exc:
-                    if attempt == ATTEMPTS:
-                        raise
                     wait = _wait_s(exc)
                     if wait is not None:
-                        time.sleep(wait)
+                        refusals += 1
+                        limit = REFUSED_ATTEMPTS
+                    if attempt >= limit:
+                        raise
+                    if wait is not None:
+                        time.sleep(max(wait, min(WAIT_DEFAULT * 2 ** (refusals - 1), WAIT_CAP)))
             verify(part, size, sha256)
         except ValueError:
             part.unlink(missing_ok=True)

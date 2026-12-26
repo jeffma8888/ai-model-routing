@@ -34,7 +34,8 @@ EVIDENCE_FILES = 98  # 86 until v1.772 (row P2c2) added evidence/longtail-swe/re
 # 94 until v1.914 (row ENSEMBLE3a) added evidence/routerbench/panel.py and panel.json
 # 96 until v1.920 (row ENSEMBLE4a) added evidence/llmrouterbench/panel.py and panel.json
 # v1.860 (row T122): d06ae0fec5e6d7a0f0d26fa36a04cf2d6de9e34c15ce3043ae965e5516768aea, its non-path check
-EVIDENCE_SHA256 = "88607180f80d0fb98360015e76979a97518e4bb47d5cfd9926497318c29b8c5e"  # v1.1129: the tau2-bench fetch waits
+EVIDENCE_SHA256 = "01f467b10660547f10a203f6f02a73d8955315a639e4a9d44c73d2dc2bf63604"  # v1.1130: the tau2-bench refused-file attempts
+# 88607180f80d0fb98360015e76979a97518e4bb47d5cfd9926497318c29b8c5e from v1.1129 until v1.1130 (row CI38e: evidence/tau2-bench/convert.py gives a refused file six attempts)
 # fd86d4b72424d8e44f55448ca7a9170d6ddb52141c969943d11191026cb331c4 from v1.1121 until v1.1129 (row CI38d: evidence/tau2-bench/convert.py waits after a 429 or 503)
 # 1cf4d67925234fa3eec2b85ce9a44b485ead11fad04b67f92dfaf10593a2501d from v1.1118 until v1.1121 (row FAM1b: evidence/autobench-2026/convert.py refuses a padded pool family)
 # 8b64210d749e7573f6c417d44317fe68ac9cd965bd182c423d7ff0592272eb75 from v1.1116 until v1.1118 (row SLICE4: evidence/autobench-2026/convert.py refuses a padded label)
