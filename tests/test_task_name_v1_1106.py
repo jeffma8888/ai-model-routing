@@ -191,7 +191,8 @@ def _matrix(task):
 def test_evaluate_refuses_a_matrix_whose_task_is_padded():
     with pytest.raises(ValueError) as raised:
         evaluate(_matrix(" judge "), [0.7], seeds=range(1), min_samples=5)
-    assert str(raised.value) == WORDS + "' judge '"
+    # from v1.1132 (row STKEY2) in 4.3 v1.1132's words: _routed_router adds a cell's counts before it builds the Task
+    assert str(raised.value) == "task must have no white space at either end, got ' judge '"
 
 
 def test_the_evaluate_control_still_routes():

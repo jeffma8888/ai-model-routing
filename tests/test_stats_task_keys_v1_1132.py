@@ -190,11 +190,15 @@ def test_item_outcomes_refuses_a_padded_task_in_adds_words():
     assert str(info.value) == "task must have no white space at either end, got ' t'"
 
 
-def test_evaluate_keeps_v1_1106s_words_for_a_padded_matrix_task():
+def test_evaluate_refuses_a_padded_matrix_task_in_adds_words():
     outcomes = [Outcome(" t", str(i), CHEAP, True, 0.1) for i in range(30)]
     with pytest.raises(ValueError) as info:
         evaluate(outcomes, bars=[0.5], seeds=[0])
-    assert str(info.value) == "task name must be a non-empty string with no white space at either end, got ' t'"
+    assert str(info.value) == "task must have no white space at either end, got ' t'"
+    with pytest.raises(ValueError) as info:  # v1.1095's words for a matrix task 5 still come first
+        evaluate([Outcome(5, str(i), CHEAP, True, 0.1) for i in range(30)], bars=[0.5], seeds=[0])
+    assert str(info.value) == "task must be a non-empty string, got 5"
+    assert "`_routed_router` (model_routing/evaluate.py) adds a cell's counts under the matrix task before" in "\n".join(_lines())
 
 
 def test_a_workflows_counts_are_untouched():
@@ -266,7 +270,10 @@ def test_v1_1095s_two_items_gain_their_restated_parentheses():
     assert ("a padded key taken and kept by a save and a load (from v1.1132 a padded model key, 4.3 v1.1132; "
             + MARK + ");") in tests
     assert sum(MARK in x for x in lines if x.startswith("  - v1.1095 ")) == 2  # and v1.1132's restated item
-    assert sum(MARK in x for x in lines) == 3
+    other = next(x for x in lines if x.startswith("  - Other builders: `evaluate` (12.3) builds a `Task` named by "))
+    assert ("where v1.1105 routed it under that name (from v1.1132 in 4.3 v1.1132's words, `_routed_router` adding a "
+            "cell's counts under the task before it builds the `Task`, 4.3 v1.1132; " + MARK + ");") in other
+    assert sum(MARK in x for x in lines) == 4  # three restated items and v1.1132's own restated item
 
 
 def test_the_changelog_ends_with_v1_1132_and_the_status_line_leads_with_it():

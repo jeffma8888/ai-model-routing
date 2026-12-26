@@ -63,6 +63,14 @@ def _check_key(name: str, value: object) -> None:
         raise ValueError(f"{name} must be a non-empty string, got {shown}")
 
 
+def _check_task_key(value: object) -> None:
+    """A stats key's task part: v1.1095's form, and then no white space at either end (DESIGN 4.3 v1.1132), the
+    form of every key a ``Task`` reads, its name or ``<name>@<slice>`` (4.2 v1.1106 and v1.1114)."""
+    _check_key("task", value)
+    if value != value.strip():  # DESIGN 4.3 v1.1132: a plain str here, so its repr cannot raise
+        raise ValueError(f"task must have no white space at either end, got {value!r}")
+
+
 def _is_int(value: object) -> bool:
     return isinstance(value, int) and not isinstance(value, bool)
 
@@ -493,9 +501,11 @@ class Stats:
         ``leaf_output_tokens`` go together: a pair's side totals over ``side_trials`` of these
         trials (default: all of them), on any key but a cascade or procedure one (DESIGN 4.3
         v1.671). ``task`` and ``model_id`` must each be a non-empty str, checked first (DESIGN 4.3
-        v1.1095), and a str subclass is refused. Raises ``ValueError`` and adds nothing when any argument is invalid.
+        v1.1095), and a str subclass is refused. From v1.1132 ``task`` must also have no white space at either end
+        (DESIGN 4.3 v1.1132), checked before ``model_id``. Raises ``ValueError`` and adds nothing when any argument
+        is invalid.
         """
-        _check_key("task", task)
+        _check_task_key(task)
         _check_key("model_id", model_id)
         _check_counts(successes, trials)
         n = _check_tokens(trials, input_tokens, output_tokens, token_trials)
@@ -752,6 +762,8 @@ class Stats:
                 raise ValueError(f"{path}: stats row missing {exc}: {row!r}") from None
             if not (_is_key(task) and _is_key(model_id)):  # DESIGN 4.3 v1.1095
                 raise ValueError(f"{path}: task and model must be non-empty strings: {row!r}")
+            if task != task.strip():  # DESIGN 4.3 v1.1132
+                raise ValueError(f"{path}: task must have no white space at either end: {row!r}")
             if not (_is_int(successes) and _is_int(trials)):
                 raise ValueError(f"{path}: successes and trials must be integers: {row!r}")
             present = [k for k in _TOKEN_KEYS if k in row]
