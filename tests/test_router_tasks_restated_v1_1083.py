@@ -63,7 +63,9 @@ def _block():
 
 # --- should-fix 1: what the check holds -------------------------------------------------------------------------------
 
-def test_the_lead_the_status_clause_and_the_docstring_say_what_the_check_holds():
+def test_the_v1_1082_lead_and_the_docstring_say_what_the_check_holds_and_its_clause_has_left_the_status_line():
+    # named test_the_lead_the_status_clause_and_the_docstring_say_what_the_check_holds until row T131b (at
+    # v1.1134, review iter-1125 should-fix 1)
     block = _block()
     status = _lines()[2]
     assert NEW_WORDS + ", and checks each of its four arguments by its type." in block[0]

@@ -232,7 +232,9 @@ def test_design_4_1_and_5_2_state_v1_806():
         assert line.isascii() and "\u2013" not in line and "\u2014" not in line
 
 
-def test_the_changelog_line_and_the_status_clause():
+def test_the_changelog_line_holds_v1_806_and_its_clause_has_left_the_status_line():
+    # named test_the_changelog_line_and_the_status_clause until row T131b (at v1.1134, review iter-1125
+    # should-fix 1)
     changelog = CHANGELOG.read_text(encoding="utf-8").splitlines()
     assert changelog[-329].startswith("- v1.806 (2026-12-04): spec, code and tests (4.1, 5.2, row CACHE6, part CACHE6a). ")
     assert changelog[-329].isascii() and len(changelog[-329].encode("utf-8")) <= 600

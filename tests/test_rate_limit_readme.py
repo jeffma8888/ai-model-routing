@@ -306,9 +306,11 @@ def test_design_4_6_states_v1_804_and_the_v1_786_clause_names_it():
                        "(below); ") == 1
 
 
-def test_the_changelog_line_and_the_status_line_no_longer_holds_its_clause():
+def test_the_changelog_line_holds_v1_804_and_its_clause_has_left_the_status_line():
     # named test_the_changelog_and_status_lines until row T91 (at v1.809): v1.804's clause left the Status line at
     # v1.809, its CHANGELOG line staying
+    # named test_the_changelog_line_and_the_status_line_no_longer_holds_its_clause until row T131b (at v1.1134,
+    # review iter-1125 should-fix 2)
     changelog = read("CHANGELOG.md").rstrip("\n").splitlines()
     assert changelog[-331].startswith("- v1.804 (2026-12-04): docs and tests (4.6, row BUDGET2d, part BUDGET2d2, the "
                                     "last part of BUDGET2d and BUDGET2). README's production section gains one "
