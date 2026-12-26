@@ -108,6 +108,16 @@ def _check_slice_name(task_name: str, value: object) -> None:
                      f"at either end, got {_shown_slice(value)}")
 
 
+def _check_prior_category(task_name: str, value: object) -> None:
+    """A task's ``prior_category`` (DESIGN 4.2 v1.1126): None, or a task name's form (4.2 v1.1106), a non-empty ``str``
+    whose type is ``str`` itself, with no white space at either end; anything else a ``ValueError`` naming the task and
+    the value, shown by ``_shown_slice``, a subclass by its type too."""
+    if value is None or (type(value) is str and value != "" and value == value.strip()):
+        return
+    raise ValueError(f"task {task_name!r}: prior_category must be None or a non-empty string with no white space at "
+                     f"either end, got {_shown_slice(value)}")
+
+
 def _check_slice(task_name: str, name, values) -> Dict[str, object]:
     _check_slice_name(task_name, name)  # DESIGN 4.2 v1.1114
     if not isinstance(values, Mapping):
@@ -212,6 +222,8 @@ class Task:
     From v1.1114 each key of ``slices`` is a slice name in that form that holds no ``@`` (DESIGN 4.2 v1.1114).
     From v1.1123 ``shadow_route`` has no white space at either end, a padded one refused whatever the ``shadow_rate``,
     and a ``Router`` refuses a task whose shadow is on and whose route its registry lacks (DESIGN 4.2 v1.1123).
+    From v1.1126 ``prior_category`` is None or in ``name``'s form, checked right after ``on_no_model``, and a
+    router's last cold-start refusal names a category its priors lack (DESIGN 4.2 v1.1126).
     Invalid values raise ``ValueError`` at construction.
     """
 
@@ -266,6 +278,7 @@ class Task:
         if self.on_no_model not in ON_NO_MODEL_CHOICES:
             raise ValueError(
                 f"task {self.name!r}: on_no_model must be one of {ON_NO_MODEL_CHOICES}")
+        _check_prior_category(self.name, self.prior_category)  # DESIGN 4.2 v1.1126: the fields' order (v1.984)
         if not _is_bar_ms(self.timeout_s):  # DESIGN 4.2 v1.986: v1.628's rule for max_p95_ms, less its None
             raise ValueError(f"task {self.name!r}: timeout_s must be a finite number above 0 that is not a bool, "
                              f"got {self.timeout_s!r}")
