@@ -1,0 +1,300 @@
+"""DESIGN 4.2 v1.1126 (row PRIOR1, SCOUT iter 1110 probe; 4.2 v1.1106, 4.4 v1.1125, 5.3): a task's `prior_category` is
+None or in a task name's form, a non-empty `str` whose type is `str` itself with no white space at either end, refused
+naming the task when the `Task` is built and when `load_tasks` reads it, and 5.3's last cold-start refusal names a
+category the router's priors lack, so a padded or misspelled category no longer gets the words a task with no category
+gets. Committed ahead of the code (v1.1126 red commit).
+"""
+
+import contextlib
+import inspect
+import io
+import json
+from datetime import date
+from pathlib import Path
+
+import pytest
+
+import model_routing
+from model_routing import DATA_DIR, Model, NoModelClearsBar, Priors, Registry, Router, Stats, Task, load_tasks
+from model_routing import tasks as tasks_module
+from model_routing.cli import main
+
+ROOT = Path(__file__).resolve().parents[1]
+DESIGN = ROOT / "DESIGN.md"
+CHANGELOG = ROOT / "CHANGELOG.md"
+END = "; earlier versions are in CHANGELOG.md)"
+NO_DASH = ("\u2013", "\u2014")
+FORM = "prior_category must be None or a non-empty string with no white space at either end, got "
+LACK = "is not a priors category"
+COLD = "no eligible measured or prior-scored model for task 'judge'"
+MARK = "restated at v1.1126, row PRIOR1"
+REG = Registry([Model(id="fiction/cheap", family="small", price_in=1.0, price_out=2.0, context_window=8000),
+                Model(id="fiction/strong", family="large", price_in=10.0, price_out=20.0, context_window=8000)])
+PRI = Priors({"code": {"scores": {"fiction/cheap": 0.6, "fiction/strong": 0.9}}})
+
+
+class Sub(str):
+    pass
+
+
+class BadRepr(str):
+    def __repr__(self):
+        raise RuntimeError("no repr")
+
+
+def _no_dash(text):
+    return text.isascii() and not any(d in text for d in NO_DASH)
+
+
+def task(category, **kw):
+    kw.setdefault("on_no_model", "best_available")
+    return Task("judge", bar=0.7, min_samples=10, prior_category=category, **kw)
+
+
+def refused(category, **kw):
+    with pytest.raises(ValueError) as caught:
+        task(category, **kw)
+    return str(caught.value)
+
+
+def cold_refusal(router, *args, **kw):
+    with pytest.raises(NoModelClearsBar) as caught:
+        router.select("judge", *args, **kw)
+    return str(caught.value)
+
+
+BAD = [(" code", "' code'"), ("code ", "'code '"), (" coding", "' coding'"), ("coding ", "'coding '"), ("", "''"),
+       (" ", "' '"), ("\tcode", "'\\tcode'"), ("code\n", "'code\\n'"), (5, "5"), (("code",), "('code',)"),
+       (True, "True"), (b"code", "b'code'"), (0.5, "0.5")]
+
+
+@pytest.mark.parametrize("on_no_model", ["best_available", "refuse"])
+@pytest.mark.parametrize("value,shown", BAD, ids=[repr(v) for v, _ in BAD])
+def test_each_bad_category_is_refused_naming_the_task_whatever_the_on_no_model(value, shown, on_no_model):
+    assert refused(value, on_no_model=on_no_model) == f"task 'judge': {FORM}{shown}"
+
+
+@pytest.mark.parametrize("value,shown", [(Sub("code"), "'code' of type Sub"), (Sub(" code"), "' code' of type Sub"),
+                                         (BadRepr("code"), "a value of type BadRepr whose repr raised")])
+def test_a_str_subclass_is_refused_and_named_by_its_type(value, shown):
+    assert refused(value) == f"task 'judge': {FORM}{shown}"
+
+
+def test_the_check_comes_after_on_no_model_and_before_timeout_s():
+    with pytest.raises(ValueError, match="on_no_model must be one of"):
+        Task("judge", bar=0.7, on_no_model="explode", prior_category=" code")
+    with pytest.raises(ValueError, match="max_fallbacks must be an int"):
+        Task("judge", bar=0.7, max_fallbacks=-1, prior_category=" code")
+    assert refused(" code", timeout_s=0) == f"task 'judge': {FORM}' code'"
+    assert refused(" code", failure_policy="bogus") == f"task 'judge': {FORM}' code'"
+
+
+@pytest.mark.parametrize("value", [None, "code", "Code", "co de", "abstract reasoning", "\u200bcode", "c@de"])
+def test_the_values_the_rule_allows_are_stored_as_given(value):
+    t = task(value)
+    assert t.prior_category is value
+
+
+def _tasks_file(tmp_path, value):
+    path = tmp_path / "tasks.json"
+    path.write_text(json.dumps({"tasks": [{"name": "judge", "bar": 0.7, "prior_category": value}]}), encoding="utf-8")
+    return path
+
+
+@pytest.mark.parametrize("value,shown", [(" code", "' code'"), ("code ", "'code '"), ("", "''"), (5, "5"),
+                                         (["code"], "('code',)"), (True, "True")])
+def test_load_tasks_passes_the_refusal_on(tmp_path, value, shown):
+    with pytest.raises(ValueError) as caught:
+        load_tasks(_tasks_file(tmp_path, value))
+    assert str(caught.value) == f"task 'judge': {FORM}{shown}"
+
+
+def test_load_tasks_takes_a_category_in_form(tmp_path):
+    assert load_tasks(_tasks_file(tmp_path, "code"))["judge"].prior_category == "code"
+    assert load_tasks(_tasks_file(tmp_path, None))["judge"].prior_category is None
+
+
+def test_the_probes_router_routes_code_on_its_prior():
+    decision = Router(REG, {"judge": task("code")}, Stats(), PRI).select("judge")
+    assert (decision.primary, decision.basis) == ("fiction/strong", "prior")
+
+
+@pytest.mark.parametrize("value", ["coding", "Code", "co de", "\u200bcode", "c@de"])
+def test_a_category_the_priors_lack_is_built_and_named_at_cold_start(value):
+    router = Router(REG, {"judge": task(value)}, Stats(), PRI)   # built: the router takes it
+    assert cold_refusal(router) == f"{COLD}: prior_category {value!r} {LACK}"
+
+
+def test_on_a_slice_the_words_name_the_slice_first():
+    router = Router(REG, {"judge": task("coding", slices={"deep": {"bar": 0.8}})}, Stats(), PRI)
+    assert cold_refusal(router, slice="deep") == (
+        f"no eligible measured or prior-scored model for task 'judge' slice 'deep': prior_category 'coding' {LACK}")
+
+
+def test_select_pair_names_a_lacking_category_and_keeps_its_words_on_a_known_one():
+    for value, words in (("coding", f"{COLD}: prior_category 'coding' {LACK}"), ("code", COLD)):
+        router = Router(REG, {"judge": task(value)}, Stats(), PRI)
+        with pytest.raises(NoModelClearsBar) as caught:
+            router.select_pair("judge", ["fiction/cheap"], ["fiction/strong"])
+        assert str(caught.value) == words
+
+
+def test_the_v1_1125_words_hold_where_no_category_is_lacking():
+    assert cold_refusal(Router(REG, {"judge": task("code")}, Stats(),
+                               Priors({"code": {"scores": {"other/x": 0.9}}}))) == COLD
+    assert cold_refusal(Router(REG, {"judge": task("code")}, Stats(), Priors({"code": {"metric": "m"}}))) == COLD
+    assert cold_refusal(Router(REG, {"judge": task(None)}, Stats(), PRI)) == COLD
+    assert cold_refusal(Router(REG, {"judge": task("coding")}, Stats(), None)) == COLD
+    assert cold_refusal(Router(REG, {"judge": task("coding", on_no_model="refuse")}, Stats(), PRI)) == (
+        "no model clears the bar 0.7 for task 'judge'")
+
+
+def test_a_task_with_a_trial_routes_whatever_its_category():
+    stats = Stats()
+    stats.add("judge", "fiction/cheap", 5, 10)
+    decision = Router(REG, {"judge": task("coding")}, stats, PRI).select("judge")
+    assert (decision.primary, decision.basis) == ("fiction/cheap", "measured")
+
+
+def run(argv):
+    out, err = io.StringIO(), io.StringIO()
+    with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
+        rc = main(argv, today=date(2026, 12, 26))
+    return rc, out.getvalue(), err.getvalue()
+
+
+def _packaged_tasks(tmp_path, value):
+    raw = json.loads((DATA_DIR / "example_tasks.json").read_text(encoding="utf-8"))
+    [row] = [t for t in raw["tasks"] if t["name"] == "math_final_answer"]
+    row["prior_category"] = value
+    path = tmp_path / "tasks.json"
+    path.write_text(json.dumps(raw), encoding="utf-8")
+    return path
+
+
+@pytest.mark.parametrize("value", ["abstract_reasoning ", " abstract_reasoning"])
+def test_select_exits_2_on_one_error_line_for_a_padded_category(tmp_path, value):
+    path = _packaged_tasks(tmp_path, value)
+    rc, out, err = run(["select", "math_final_answer", "--tasks", str(path), "--stats", str(tmp_path / "none.json")])
+    assert (rc, out, err) == (2, "", f"error: task 'math_final_answer': {FORM}{value!r}\n")
+
+
+def test_select_names_a_misspelled_category_and_exits_3(tmp_path):
+    path = _packaged_tasks(tmp_path, "abstract reasoning")
+    rc, out, err = run(["select", "math_final_answer", "--tasks", str(path), "--stats", str(tmp_path / "none.json")])
+    assert (rc, out) == (3, "")
+    assert err.split("\n")[0] == ("error: no eligible measured or prior-scored model for task 'math_final_answer': "
+                                  f"prior_category 'abstract reasoning' {LACK}")
+
+
+def test_select_on_the_packaged_category_routes_on_its_prior(tmp_path):
+    path = _packaged_tasks(tmp_path, "abstract_reasoning")
+    rc, out, err = run(["select", "math_final_answer", "--tasks", str(path), "--stats", str(tmp_path / "none.json")])
+    assert rc == 0 and out and "error:" not in err
+
+
+def test_every_packaged_task_category_is_a_packaged_priors_category():
+    tasks = load_tasks(DATA_DIR / "example_tasks.json")
+    priors = Priors.load(DATA_DIR / "priors.json")
+    named = [t.prior_category for t in tasks.values() if t.prior_category is not None]
+    assert len(tasks) == 8 and len(named) == 6
+    assert set(named) == {"code", "professional_writing", "abstract_reasoning"} <= set(priors.categories)
+
+
+def test_the_package_keeps_its_names():
+    assert len(model_routing.__all__) == 93
+
+
+def test_the_code_is_in_its_place_and_the_docstrings_name_the_rule():
+    post = inspect.getsource(Task.__post_init__)
+    at = post.index("_check_prior_category(self.name, self.prior_category)")
+    assert post.index("on_no_model must be one of") < at < post.index("timeout_s must be a finite number")
+    check = inspect.getsource(tasks_module._check_prior_category)
+    assert "type(value) is str" in check and "value.strip()" in check and "_shown_slice(value)" in check
+    assert "4.2 v1.1126" in " ".join(Task.__doc__.split())
+    choose = inspect.getsource(Router._choose)
+    assert "is not a priors category" in choose and "not in self.priors.categories" in choose
+    assert "4.2 v1.1126" in " ".join(Router._choose.__doc__.split())
+
+
+# --- the spec -------------------------------------------------------------------------------------------------------
+
+def _lines():
+    return DESIGN.read_text(encoding="utf-8").split("\n")
+
+
+def _block():
+    lines = _lines()
+    [at] = [k for k, x in enumerate(lines) if x.startswith(
+        "- v1.1126 a task's prior category in a task name's form, and a category the priors lack named at cold start "
+        "(row PRIOR1, ")]
+    return lines, at
+
+
+def test_the_block_follows_v1_1123s_block_and_ends_4_2():
+    lines, at = _block()
+    k = at - 1
+    while lines[k].startswith("  - "):
+        k -= 1
+    assert lines[k].startswith("- v1.1123 a shadow route in a route's form, ")
+    subs = []
+    k = at + 1
+    while lines[k].startswith("  - "):
+        subs.append(lines[k][4:].split(":", 1)[0])
+        k += 1
+    assert subs == ["Rule", "Cold start", "Messages", "Commands", "Not in this version", "No major version",
+                    "Unchanged", "Restated in place", "Code", "Tests (tests/test_prior_category_v1_1126.py)"]
+    assert lines[k] == "" and lines[k + 1] == "### 4.3 Quality statistics (`stats.py`)"
+    assert lines.index("### 4.2 Task (`tasks.py`)") < at
+    for x in lines[at:k]:
+        assert _no_dash(x) and len(x.encode("utf-8")) <= 6000 and "``" not in x
+
+
+def test_the_block_states_the_words_the_code_gives():
+    lines, at = _block()
+    text = "\n".join(lines[at:at + 11])
+    example = f"task 'judge': {FORM}' code'"
+    lacking = f"{COLD}: prior_category 'coding' {LACK}"
+    for words in (f"task <name repr>: {FORM}<value shown>", example, f": prior_category <category repr> {LACK}",
+                  lacking, f"NoModelClearsBar: {COLD}", "_shown_slice", "prior_category not in priors.categories",
+                  "\"abstract_reasoning \"", "\"abstract reasoning\"", "\"coding\"", "error:"):
+        assert "`" + words + "`" in text, words
+    for words in ("exit 2", "exit 3", "row TASK3", "keeps its 93 names", "4.2 v1.1106", "4.4 v1.1125", "5.2 v1.670",
+                  "U+200B", "six of the eight", "str(value)", "whatever the `on_no_model`"):
+        assert words in text, words
+    assert refused(" code") == example
+    assert cold_refusal(Router(REG, {"judge": task("coding")}, Stats(), PRI)) == lacking
+
+
+def test_the_items_are_restated_in_place():
+    lines = _lines()
+    assert lines.count("  - `prior_category: str | None = None` (from v1.1126 None or in a task name's form, a "
+                       "category the router's priors lack named at cold start, 4.2 v1.1126; " + MARK + ")") == 1
+    [line] = [x for x in lines if x.startswith("- Else (`best_available`): among eligible candidates ")]
+    assert line.endswith("; if both lists are empty raise `NoModelClearsBar`, from v1.1126 naming the task's "
+                         "`prior_category` when the router has priors that lack it (4.2 v1.1126; " + MARK + ")")
+    assert DESIGN.read_text(encoding="utf-8").count(MARK) == 3
+    lines, at = _block()
+    assert "\n".join(lines[at:at + 11]).count(MARK) == 1
+
+
+LINE = ("- v1.1126 (2026-12-26): spec, code and tests (4.2, 5.3, row PRIOR1, SCOUT iter 1110 probe). A task's "
+        "`prior_category` is None or a non-empty `str` with no white space at either end, refused naming the task when "
+        "it is built and when `load_tasks` reads it, and the cold-start refusal names a category the router's priors "
+        "lack, so a padded or misspelled category no longer gets the words a task with no category gets. No results "
+        "file changes.")
+CLAUSE = ("v1.1126, spec, code and tests: a task's `prior_category` is refused, naming the task, when it is padded, "
+          "empty or no plain `str`, and a cold-start refusal names a category the router's priors lack, so a padded or "
+          "misspelled category no longer gets the words a task with no category gets (row PRIOR1)")
+
+
+def test_the_changelog_ends_with_v1_1126_and_the_status_line_leads_with_it():
+    line = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")
+    assert line[-1] == LINE
+    assert line[-2].startswith("- v1.1125 (2026-12-25): ")
+    assert sum(x.startswith("- v1.1126 ") for x in line) == 1
+    assert _no_dash(LINE) and len(LINE.encode("utf-8")) <= 600 and " bytes" not in LINE
+    status = _lines()[2]
+    assert status.startswith("Status: v1.1126, 2026-12-26 (" + CLAUSE + "; v1.1125, spec, code and tests: ")
+    assert status.endswith("(row POL3)" + END) and "(row FAM1b)" not in status and "; v1.1121, " not in status
+    assert status.count("; v1.") == 4 and _no_dash(status) and len(status.encode("utf-8")) <= 6000
