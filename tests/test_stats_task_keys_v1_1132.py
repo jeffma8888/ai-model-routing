@@ -12,6 +12,7 @@ import pytest
 
 import model_routing
 from model_routing import Model, Outcome, Registry, Router, Stats, Task, calibrate_from_results, evaluate
+from model_routing.delegation_eval import evaluate_delegation
 from model_routing import stats as stats_module
 from model_routing.stats import item_outcomes
 
@@ -135,6 +136,11 @@ def test_load_checks_the_padded_task_before_the_counts_and_after_v1_1095s_check(
     with pytest.raises(ValueError) as info:
         Stats.load(path)
     assert str(info.value) == f"{path}: task must have no white space at either end: {bad_counts!r}"
+    no_trials = {"task": "judge ", "model": CHEAP, "successes": 1}  # the four required keys come first (review
+    path.write_text(json.dumps({"stats": [no_trials]}), encoding="utf-8")  # iter-1121 nit 1)
+    with pytest.raises(ValueError) as info:
+        Stats.load(path)
+    assert str(info.value) == f"{path}: stats row missing 'trials': {no_trials!r}"
     no_model = {"task": "judge ", "model": "", "successes": 1, "trials": 2}
     path.write_text(json.dumps({"stats": [no_model]}), encoding="utf-8")
     with pytest.raises(ValueError) as info:
@@ -171,7 +177,11 @@ def test_a_task_named_with_an_at_and_inner_white_space_routes_on_its_counts():
 
 @pytest.mark.parametrize("row", [{"task": " t", "model": "m/x", "correct": True},
                                  {"task": "t ", "model": "m/x", "correct": True, "slice": "hard"},
-                                 {"task": "t\t", "model": "m/x", "prediction": "a", "gold": "a", "item": "i"}])
+                                 {"task": "t\t", "model": "m/x", "prediction": "a", "gold": "a", "item": "i"},
+                                 # its rerun path (review iter-1121 should-fix 2): rerun 0 adds to the Stats, a
+                                 # later rerun to a scratch Stats, and each runs .add's checks
+                                 {"task": "t ", "model": "m/x", "correct": True, "item": "i", "rerun": 0},
+                                 {"task": "t ", "model": "m/x", "correct": True, "item": "i", "rerun": 1}])
 def test_calibrate_from_results_refuses_a_padded_task_in_adds_words(row):
     with pytest.raises(ValueError) as info:
         calibrate_from_results([{"task": "t", "model": "m/x", "correct": True}, row])
@@ -199,6 +209,28 @@ def test_evaluate_refuses_a_padded_matrix_task_in_adds_words():
         evaluate([Outcome(5, str(i), CHEAP, True, 0.1) for i in range(30)], bars=[0.5], seeds=[0])
     assert str(info.value) == "task must be a non-empty string, got 5"
     assert "`_routed_router` (model_routing/evaluate.py) adds a cell's counts under the matrix task before" in "\n".join(_lines())
+
+
+def _delegation_matrix(task):
+    right = {"fiction/big": True, "fiction/small": True, "fiction/weak": False}
+    return [{"task": task, "item": f"q{i}", "model": m, "correct": right[m], "input_tokens": 1000,
+             "output_tokens": 200} for i in range(1, 9) for m in right]
+
+
+@pytest.mark.parametrize("task", [" work", "work "])
+def test_the_delegation_evaluation_refuses_a_padded_matrix_task_in_adds_words(task):
+    # review iter-1121 should-fix 1: its _calibrate adds the counts before _router builds the Task
+    registry = Registry([Model("fiction/big", "large", 10.0, 40.0, 1_000_000),
+                         Model("fiction/small", "small", 1.0, 4.0, 1_000_000),
+                         Model("fiction/weak", "tiny", 0.1, 0.4, 1_000_000)])
+    point = {"context_tokens": 0, "brief_tokens": 500, "result_tokens": 300, "carry_turns": 0,
+             "inline_separate_call": False}
+    run = lambda t: evaluate_delegation(_delegation_matrix(t), registry, [0.4], [point], seeds=[0, 1], min_samples=3)
+    assert {cell["task"] for cell in run("work")["cells"]} == {"work"}  # the control
+    with pytest.raises(ValueError) as info:
+        run(task)
+    assert str(info.value) == PADDED_WORDS + repr(task)
+    assert "The delegation evaluation (13, `evaluate_delegation`) refuses one in `.add`'s words too" in "\n".join(_lines())
 
 
 def test_a_workflows_counts_are_untouched():
@@ -272,7 +304,8 @@ def test_v1_1095s_two_items_gain_their_restated_parentheses():
     assert sum(MARK in x for x in lines if x.startswith("  - v1.1095 ")) == 2  # and v1.1132's restated item
     other = next(x for x in lines if x.startswith("  - Other builders: `evaluate` (12.3) builds a `Task` named by "))
     assert ("where v1.1105 routed it under that name (from v1.1132 in 4.3 v1.1132's words, `_routed_router` adding a "
-            "cell's counts under the task before it builds the `Task`, 4.3 v1.1132; " + MARK + ");") in other
+            "cell's counts under the task before it builds the `Task`, as the delegation evaluation's `_calibrate` "
+            "adds them before `_router` builds its own, 4.3 v1.1132; " + MARK + ");") in other
     assert sum(MARK in x for x in lines) == 4  # three restated items and v1.1132's own restated item
 
 
