@@ -27,7 +27,8 @@ REG = Registry([Model(id=CHEAP, family="small", price_in=1.0, price_out=2.0, con
 PADDED_WORDS = "task must have no white space at either end, got "
 MARK = "restated at v1.1132, row STKEY2"
 PROBE_KEYS = [" judge", "judge ", "judge\t", "judge@hard ", " judge@hard", "\tjudge", " ", "\t", "judge\n"]
-TAKEN_KEYS = ["judge", "judge task", "judge@ hard", "judge @hard", "judge@hard", "\u200bjudge", "judge\u200b"]
+TAKEN_KEYS = ["judge", "judge task", "judge task@hard", "judge@hard", "\u200bjudge", "judge\u200b"]  # judge@ hard and
+# judge @hard until v1.1133 (row STKEY3), which refuses white space beside an @ (tests/test_task_name_at_v1_1133.py)
 CLAUSE = ("v1.1132, spec, code and tests: `Stats.add` and `Stats.load` refuse a task key with white space at either "
           "end, ` judge` or `judge@hard ` say, the form no `Task` reads from 4.2 v1.1106 and v1.1114, so counts written "
           "under such a key are no longer kept where no `select` reads them while the task routes as if its model had "
@@ -148,7 +149,7 @@ def test_load_checks_the_padded_task_before_the_counts_and_after_v1_1095s_check(
     assert str(info.value) == f"{path}: task and model must be non-empty strings: {no_model!r}"
 
 
-@pytest.mark.parametrize("task", ["judge@ hard", "judge @hard", "judge task"])
+@pytest.mark.parametrize("task", ["judge task@hard", "judge task"])  # judge@ hard and judge @hard until v1.1133
 def test_load_takes_inner_white_space(tmp_path, task):
     path = tmp_path / "s.json"
     path.write_text(json.dumps({"stats": [{"task": task, "model": CHEAP, "successes": 1, "trials": 2}]}),
@@ -166,11 +167,12 @@ def test_the_probes_select_control_routes_to_the_cheap_model():
 
 
 def test_a_task_named_with_an_at_and_inner_white_space_routes_on_its_counts():
+    # judge @hard until v1.1133 (row STKEY3), which refuses white space beside an @; judge task@hard holds it away
     stats = Stats()
-    stats.add("judge @hard", CHEAP, 95, 100)
-    stats.add("judge @hard", STRONG, 99, 100)
-    task = Task(name="judge @hard", bar=0.7)
-    assert Router(REG, {"judge @hard": task}, stats).select("judge @hard").primary == CHEAP
+    stats.add("judge task@hard", CHEAP, 95, 100)
+    stats.add("judge task@hard", STRONG, 99, 100)
+    task = Task(name="judge task@hard", bar=0.7)
+    assert Router(REG, {"judge task@hard": task}, stats).select("judge task@hard").primary == CHEAP
 
 
 # --- other writers ----------------------------------------------------------------------------------------------------
@@ -268,10 +270,11 @@ def _block():
     return lines, at, end
 
 
-def test_the_block_follows_v1_1095s_and_ends_4_3():
+def test_the_block_follows_v1_1095s_in_4_3():
+    # named test_the_block_follows_v1_1095s_and_ends_4_3 until v1.1133 (row STKEY3), whose block follows it
     lines, at, end = _block()
     assert lines[at - 1].startswith("  - v1.1095 code and tests: ")
-    assert lines[end] == "" and lines[end + 1] == "### 4.4 Priors (`priors.py`)"
+    assert lines[end].startswith("- v1.1133 no white space beside an `@` ")  # from v1.1133 (row STKEY3)
     head = max(i for i in range(at) if lines[i].startswith("### "))
     assert lines[head] == "### 4.3 Quality statistics (`stats.py`)"
     assert [x.split(":", 1)[0] for x in lines[at + 1:end]] == [
@@ -309,13 +312,18 @@ def test_v1_1095s_two_items_gain_their_restated_parentheses():
     assert sum(MARK in x for x in lines) == 4  # three restated items and v1.1132's own restated item
 
 
-def test_the_changelog_ends_with_v1_1132_and_the_status_line_leads_with_it():
+def test_the_changelog_holds_v1_1132_and_its_clause_comes_second_in_the_status_line():
+    # named test_the_changelog_ends_with_v1_1132_and_the_status_line_leads_with_it until v1.1133 (row STKEY3),
+    # whose line follows it and whose clause leads
     line = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")
-    assert line[-1] == LINE
-    assert line[-2].startswith("- v1.1131 (2026-12-26): ")
+    assert line[-2] == LINE
+    assert line[-3].startswith("- v1.1131 (2026-12-26): ")
+    assert line[-1].startswith("- v1.1133 (2026-12-26): ")  # from v1.1133 (row STKEY3)
     assert sum(x.startswith("- v1.1132 ") for x in line) == 1
     assert _no_dash(LINE) and len(LINE.encode("utf-8")) <= 600 and " bytes" not in LINE
     status = _lines()[2]
-    assert status.startswith("Status: v1.1132, 2026-12-26 (" + CLAUSE + "; v1.1131, spec, code and tests: ")
-    assert status.endswith("(row SCOPE3)" + END) and "(row CASC1)" not in status and "; v1.1127, " not in status
+    assert status.startswith("Status: v1.1133, 2026-12-26 (v1.1133, ")  # the newest version leads (each version moves this pin)
+    assert status.count("(row STKEY3); " + CLAUSE + "; v1.1131, spec, code and tests: ") == 1  # from v1.1133 (row STKEY3)
+    assert status.endswith("(row CI38d)" + END) and "(row CASC1)" not in status and "; v1.1127, " not in status  # from v1.1133 (row STKEY3)
+    assert "; v1.1128, " not in status and "(row SCOPE3)" not in status  # from v1.1133 (row STKEY3)
     assert status.count("; v1.") == 4 and _no_dash(status) and len(status.encode("utf-8")) <= 6000

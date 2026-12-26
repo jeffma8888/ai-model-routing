@@ -1,0 +1,348 @@
+"""DESIGN 4.3 v1.1133 (row STKEY3, review iter-1121 should-fix 3; 4.3 v1.1132, 4.2 v1.1106, v1.511 and v1.1114): a
+task's name and a stats task key refuse white space right before or after an `@`, `judge @hard` or `judge@ hard` say,
+a key no slice makes, since it reads like the task `judge` and the slice `hard` with a space typed beside the `@`; a
+name may still hold `@`, as `support@deep` does. Committed ahead of the code (v1.1133 red commit).
+"""
+
+import contextlib
+import io
+import json
+from pathlib import Path
+
+import pytest
+
+import model_routing
+from model_routing import (Model, Outcome, Registry, Router, Stats, Task, calibrate_from_results, evaluate,
+                           load_tasks, outcomes_from_rows)
+from model_routing import stats as stats_module
+from model_routing import tasks as tasks_module
+from model_routing.cli import main
+from model_routing.delegation_eval import evaluate_delegation
+from model_routing.stats import item_outcomes
+
+ROOT = Path(__file__).resolve().parents[1]
+DESIGN = ROOT / "DESIGN.md"
+CHANGELOG = ROOT / "CHANGELOG.md"
+END = "; earlier versions are in CHANGELOG.md)"
+NO_DASH = ("\u2013", "\u2014")
+CHEAP, STRONG = "fiction/cheap", "fiction/strong"
+REG = Registry([Model(id=CHEAP, family="small", price_in=1.0, price_out=2.0, context_window=8000),
+                Model(id=STRONG, family="large", price_in=10.0, price_out=20.0, context_window=8000)])
+NAME_WORDS = "task name must have no white space beside '@', got "
+KEY_WORDS = "task must have no white space beside '@', got "
+MARK = "restated at v1.1133, row STKEY3"
+PROBE = ["judge @hard", "judge@ hard", "judge\t@hard", "a @ b", "judge@\nhard", "a@b @c", "judge\u3000@hard"]
+TAKEN = ["judge@hard", "a@b", "support@deep", "judge task@hard", "judge task", "@hard", "judge@", "a@@b",
+         "judge\u200b@hard", "judge@\u200bhard"]
+CLAUSE = ("v1.1133, spec, code and tests: a task's name and a stats task key refuse white space right before or after "
+          "an `@`, `judge @hard` or `judge@ hard` say, a key no slice makes, so counts a caller meant for the task "
+          "`judge` and the slice `hard` are no longer kept where only a task so named reads them (row STKEY3)")
+LINE = ("- v1.1133 (2026-12-26): spec, code and tests (4.3, row STKEY3, review iter-1121 should-fix 3). `Task`, "
+        "`Stats.add` and `Stats.load` refuse a task name or a stats task key with white space right before or after an "
+        "`@`, `judge @hard` or `judge@ hard` say, as `task name must have no white space beside '@', got <repr>` and "
+        "`task must have no white space beside '@', got <repr>`, since no slice makes such a key; a name may still hold "
+        "`@`, as `support@deep` does.")
+
+
+def _no_dash(text):
+    return text.isascii() and not any(d in text for d in NO_DASH)
+
+
+def _lines():
+    return DESIGN.read_text(encoding="utf-8").split("\n")
+
+
+def run(args):
+    out, err = io.StringIO(), io.StringIO()
+    with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
+        try:
+            code = main(args)
+        except SystemExit as exc:
+            code = exc.code
+    return code, out.getvalue(), err.getvalue()
+
+
+# --- a task's name ----------------------------------------------------------------------------------------------------
+
+@pytest.mark.parametrize("name", PROBE)
+def test_task_refuses_white_space_beside_an_at(name):
+    with pytest.raises(ValueError) as info:
+        Task(name=name, bar=0.7)
+    assert str(info.value) == NAME_WORDS + repr(name)
+
+
+def test_the_probe_name_words_in_full():
+    with pytest.raises(ValueError) as info:
+        Task(name="judge @hard", bar=0.7)
+    assert str(info.value) == "task name must have no white space beside '@', got 'judge @hard'"
+
+
+def test_the_name_is_checked_after_v1_1106s_check_and_before_bar():
+    with pytest.raises(ValueError, match="^task name must have no white space beside '@', got 'judge @hard'$"):
+        Task(name="judge @hard", bar=2)
+    with pytest.raises(ValueError) as info:  # white space at either end keeps v1.1106's words
+        Task(name="judge @hard ", bar=0.7)
+    assert str(info.value) == "task name must be a non-empty string with no white space at either end, got 'judge @hard '"
+
+    class Name(str):
+        pass
+    with pytest.raises(ValueError) as info:  # a str subclass keeps v1.1106's words
+        Task(name=Name("judge @hard"), bar=0.7)
+    assert str(info.value) == ("task name must be a non-empty string with no white space at either end, "
+                               "got 'judge @hard' of type Name")
+
+
+@pytest.mark.parametrize("name", TAKEN)
+def test_the_names_the_rule_allows_build_as_given(name):
+    task = Task(name=name, bar=0.7)
+    assert task.name == name and type(task.name) is str
+
+
+def test_a_name_with_an_at_still_has_no_slices():
+    with pytest.raises(ValueError) as info:
+        Task(name="a@b", bar=0.7, slices={"hard": {}})
+    assert str(info.value) == "task 'a@b': a task whose name holds '@' has no slices"
+
+
+def test_load_tasks_passes_the_refusal_on(tmp_path):
+    path = tmp_path / "t.json"
+    path.write_text(json.dumps({"tasks": [{"name": "judge", "bar": 0.7}, {"name": "judge @hard", "bar": 0.7}]}),
+                    encoding="utf-8")
+    with pytest.raises(ValueError) as info:
+        load_tasks(path)
+    assert str(info.value) == NAME_WORDS + "'judge @hard'"
+
+
+def test_the_select_command_exits_2_on_one_error_line(tmp_path):
+    path = tmp_path / "t.json"
+    path.write_text(json.dumps({"tasks": [{"name": "judge @hard", "bar": 0.7}]}), encoding="utf-8")
+    code, out, err = run(["select", "--tasks", str(path), "judge @hard"])
+    assert code == 2 and out == ""
+    assert err == "error: task name must have no white space beside '@', got 'judge @hard'\n"
+
+
+def test_select_given_such_a_name_raises_keyerror():
+    router = Router(REG, {"judge": Task(name="judge", bar=0.7)}, Stats())
+    with pytest.raises(KeyError, match="unknown task"):
+        router.select("judge @hard")
+
+
+# --- a stats task key -----------------------------------------------------------------------------------------------
+
+@pytest.mark.parametrize("task", PROBE)
+def test_add_refuses_the_key_and_adds_nothing(task):
+    stats = Stats()
+    with pytest.raises(ValueError) as info:
+        stats.add(task, CHEAP, 95, 100, input_tokens=10, output_tokens=5)
+    assert str(info.value) == KEY_WORDS + repr(task)
+    assert stats.items() == [] and stats.get(task, CHEAP) == (0, 0)
+
+
+def test_add_checks_the_key_after_v1_1132s_check_and_before_the_model():
+    with pytest.raises(ValueError, match="^task must have no white space beside '@', got 'judge @hard'$"):
+        Stats().add("judge @hard", None, -1, 0)
+    with pytest.raises(ValueError, match="^task must have no white space at either end, got 'judge @hard '$"):
+        Stats().add("judge @hard ", CHEAP, 1, 2)
+    with pytest.raises(ValueError, match="^task must be a non-empty string, got 5$"):
+        Stats().add(5, CHEAP, 1, 2)
+
+
+@pytest.mark.parametrize("task", TAKEN)
+def test_a_key_the_rule_allows_is_kept_by_a_save_and_a_load(tmp_path, task):
+    stats = Stats()
+    stats.add(task, CHEAP, 9, 10)
+    path = tmp_path / "s.json"
+    stats.save(path)
+    assert Stats.load(path).items() == stats.items() == [((task, CHEAP), (9, 10))]
+
+
+@pytest.mark.parametrize("task", ["judge @hard", "judge@ hard", "a @ b"])
+def test_load_refuses_the_key_naming_the_file_and_the_row(tmp_path, task):
+    row = {"task": task, "model": CHEAP, "successes": 95, "trials": 100}
+    path = tmp_path / "s.json"
+    path.write_text(json.dumps({"stats": [{"task": "judge", "model": STRONG, "successes": 1, "trials": 2}, row]}),
+                    encoding="utf-8")
+    with pytest.raises(ValueError) as info:
+        Stats.load(path)
+    assert str(info.value) == f"{path}: task must have no white space beside '@': {row!r}"
+
+
+def test_load_checks_the_key_after_v1_1132s_check_and_before_the_counts(tmp_path):
+    path = tmp_path / "s.json"
+    bad_counts = {"task": "judge @hard", "model": CHEAP, "successes": "x", "trials": 2.5}
+    path.write_text(json.dumps({"stats": [bad_counts]}), encoding="utf-8")
+    with pytest.raises(ValueError) as info:
+        Stats.load(path)
+    assert str(info.value) == f"{path}: task must have no white space beside '@': {bad_counts!r}"
+    padded = {"task": "judge @hard ", "model": CHEAP, "successes": 1, "trials": 2}
+    path.write_text(json.dumps({"stats": [padded]}), encoding="utf-8")
+    with pytest.raises(ValueError) as info:
+        Stats.load(path)
+    assert str(info.value) == f"{path}: task must have no white space at either end: {padded!r}"
+
+
+# --- routing ----------------------------------------------------------------------------------------------------------
+
+def _sliced():
+    return {"judge": Task(name="judge", bar=0.7, slices={"hard": {}})}
+
+
+def test_the_probes_slip_is_refused_where_it_is_written():
+    stats = Stats()
+    with pytest.raises(ValueError, match="^task must have no white space beside '@', got 'judge @hard'$"):
+        stats.add("judge @hard", CHEAP, 95, 100)
+    stats.add("judge@hard", STRONG, 99, 100)
+    assert stats.items() == [(("judge@hard", STRONG), (99, 100))]
+
+
+def test_the_probes_select_control_routes_to_the_cheap_model():
+    stats = Stats()
+    stats.add("judge@hard", CHEAP, 95, 100)
+    stats.add("judge@hard", STRONG, 99, 100)
+    assert Router(REG, _sliced(), stats).select("judge", slice="hard").primary == CHEAP
+
+
+@pytest.mark.parametrize("name", ["a@b", "judge task@hard", "support@deep"])
+def test_a_task_the_rule_allows_routes_on_its_counts(name):
+    stats = Stats()
+    stats.add(name, CHEAP, 95, 100)
+    stats.add(name, STRONG, 99, 100)
+    assert Router(REG, {name: Task(name=name, bar=0.7)}, stats).select(name).primary == CHEAP
+
+
+# --- other writers ----------------------------------------------------------------------------------------------------
+
+@pytest.mark.parametrize("row", [{"task": "judge @hard", "model": "m/x", "correct": True},
+                                 {"task": "a@ b", "model": "m/x", "prediction": "a", "gold": "a", "item": "i"},
+                                 {"task": "a @b", "model": "m/x", "correct": True, "item": "i", "rerun": 1}])
+def test_calibrate_from_results_refuses_the_key_in_adds_words(row):
+    with pytest.raises(ValueError) as info:
+        calibrate_from_results([{"task": "t", "model": "m/x", "correct": True}, row])
+    assert str(info.value) == KEY_WORDS + repr(row["task"])
+
+
+def test_a_sliced_row_on_such_a_task_keeps_v1_511s_refusal():
+    row = {"task": "a @b", "model": "m/x", "correct": True, "slice": "hard"}
+    with pytest.raises(ValueError) as info:
+        calibrate_from_results([row])
+    assert str(info.value).startswith("'slice' must be a non-empty string without '@'") and "on a task without '@'" in str(info.value)
+
+
+def test_item_outcomes_refuses_the_key_in_adds_words():
+    with pytest.raises(ValueError) as info:
+        item_outcomes([{"task": "a@ b", "model": "m/x", "item": "i", "correct": True}], dataset_sha256="0" * 64)
+    assert str(info.value) == KEY_WORDS + "'a@ b'"
+
+
+def test_evaluate_refuses_such_a_matrix_task_in_adds_words():
+    with pytest.raises(ValueError) as info:
+        evaluate([Outcome("a @b", str(i), CHEAP, True, 0.1) for i in range(30)], bars=[0.5], seeds=[0])
+    assert str(info.value) == KEY_WORDS + "'a @b'"
+    cells = evaluate([Outcome("a@b", str(i), CHEAP, True, 0.1) for i in range(30)], bars=[0.5], seeds=[0])["cells"]
+    assert {cell["task"] for cell in cells} == {"a@b"}  # the control
+
+
+def test_outcomes_from_rows_keeps_such_a_task_as_written():
+    rows = outcomes_from_rows([{"task": "a @b", "item": "i", "model": "m/x", "correct": True, "cost_usd": 0.1}])
+    assert [o.task for o in rows] == ["a @b"]
+
+
+def test_the_delegation_evaluation_refuses_such_a_matrix_task_in_adds_words():
+    registry = Registry([Model("fiction/big", "large", 10.0, 40.0, 1_000_000),
+                         Model("fiction/small", "small", 1.0, 4.0, 1_000_000),
+                         Model("fiction/weak", "tiny", 0.1, 0.4, 1_000_000)])
+    right = {"fiction/big": True, "fiction/small": True, "fiction/weak": False}
+    point = {"context_tokens": 0, "brief_tokens": 500, "result_tokens": 300, "carry_turns": 0,
+             "inline_separate_call": False}
+
+    def go(task):
+        matrix = [{"task": task, "item": f"q{i}", "model": m, "correct": right[m], "input_tokens": 1000,
+                   "output_tokens": 200} for i in range(1, 9) for m in right]
+        return evaluate_delegation(matrix, registry, [0.4], [point], seeds=[0, 1], min_samples=3)
+    assert {cell["task"] for cell in go("w@x")["cells"]} == {"w@x"}  # the control
+    with pytest.raises(ValueError) as info:
+        go("w @x")
+    assert str(info.value) == KEY_WORDS + "'w @x'"
+
+
+# --- the code, the docs -----------------------------------------------------------------------------------------
+
+def test_the_code_checks_by_one_helper():
+    spaced = tasks_module._spaced_at
+    assert [spaced(x) for x in PROBE] == [True] * len(PROBE)
+    assert [spaced(x) for x in TAKEN] == [False] * len(TAKEN)
+    assert stats_module._spaced_at is spaced
+    assert stats_module._check_task_key("a@b") is None
+    with pytest.raises(ValueError, match="^task must have no white space beside '@', got 'a @b'$"):
+        stats_module._check_task_key("a @b")
+
+
+def test_the_docstrings_name_the_rule():
+    doc = " ".join(Task.__doc__.split())
+    assert "From v1.1133 a name holds no white space right before or after an ``@`` (DESIGN 4.3 v1.1133)" in doc
+    add = " ".join(Stats.add.__doc__.split())
+    assert "From v1.1133 ``task`` must also hold no white space right before or after an ``@`` (DESIGN 4.3 v1.1133)" in add
+
+
+def test_the_package_keeps_its_names():
+    assert len(model_routing.__all__) == 93 and "_spaced_at" not in model_routing.__all__
+
+
+def _block():
+    lines = _lines()
+    at = [i for i, x in enumerate(lines) if x.startswith("- v1.1133 no white space beside an `@` in a task's name ")]
+    assert len(at) == 1
+    at = at[0]
+    end = next(i for i in range(at + 1, len(lines)) if not lines[i].startswith("  - "))
+    return lines, at, end
+
+
+def test_the_block_follows_v1_1132s_and_ends_4_3():
+    lines, at, end = _block()
+    assert lines[at - 1].startswith("  - v1.1132 code and tests: ")
+    assert lines[end] == "" and lines[end + 1] == "### 4.4 Priors (`priors.py`)"
+    head = max(i for i in range(at) if lines[i].startswith("### "))
+    assert lines[head] == "### 4.3 Quality statistics (`stats.py`)"
+    assert [x.split(":", 1)[0] for x in lines[at + 1:end]] == [
+        "  - v1.1133 the rule", "  - v1.1133 messages", "  - v1.1133 readers", "  - v1.1133 not in this version",
+        "  - v1.1133 no major version", "  - v1.1133 unchanged", "  - v1.1133 restated in place",
+        "  - v1.1133 code and tests"]
+    for x in lines[at:end]:
+        assert _no_dash(x) and len(x.encode("utf-8")) <= 6000 and "``" not in x
+
+
+def test_the_block_states_the_words_the_code_gives():
+    lines, at, end = _block()
+    text = "\n".join(lines[at:end])
+    assert "`task name must have no white space beside '@', got <repr>`" in text
+    assert "`ValueError: task name must have no white space beside '@', got 'judge @hard'`" in text
+    assert "`task must have no white space beside '@', got <repr>`" in text
+    assert "`<path>: task must have no white space beside '@': <row>`" in text
+    assert "row BUD4" in text and "row REG2" in text and "row TASK3" in text
+    assert "`_spaced_at(value)`" in text and "tests/test_task_name_at_v1_1133.py" in text
+
+
+def test_three_items_gain_their_restated_parentheses():
+    lines = _lines()
+    rule = next(x for x in lines if x.startswith("  - Rule: from v1.1106 a task's `name` is a `str` "))
+    assert ("A name that holds `@` is taken, as at v1.1105 (a task so named has no slices, v1.511) (from v1.1133 not "
+            "one with white space right before or after an `@`, 4.3 v1.1133; " + MARK + ").") in rule
+    key = next(x for x in lines if x.startswith("  - v1.1132 the rule: "))
+    assert ("refusing such a key would refuse the counts of a task v1.1106 builds (from v1.1133 no `Task` is so named "
+            "and a key with white space right before or after an `@` is refused, 4.3 v1.1133; " + MARK + ").") in key
+    later = next(x for x in lines if x.startswith("  - v1.1132 not in this version: "))
+    assert ("is row STKEY3 (taken at v1.1133: such a name and its key are refused, while a name may still hold `@`, "
+            "4.3 v1.1133; " + MARK + "). A padded model key is still taken, row REG2.") in later
+    assert sum(MARK in x for x in lines) == 4  # three restated items and v1.1133's own restated item
+
+
+def test_the_changelog_ends_with_v1_1133_and_the_status_line_leads_with_it():
+    line = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")
+    assert line[-1] == LINE
+    assert line[-2].startswith("- v1.1132 (2026-12-26): ")
+    assert sum(x.startswith("- v1.1133 ") for x in line) == 1
+    assert _no_dash(LINE) and len(LINE.encode("utf-8")) <= 600 and " bytes" not in LINE
+    status = _lines()[2]
+    assert status.startswith("Status: v1.1133, 2026-12-26 (" + CLAUSE + "; v1.1132, spec, code and tests: ")
+    assert status.endswith("(row CI38d)" + END) and "(row SCOPE3)" not in status and "; v1.1128, " not in status
+    assert status.count("; v1.") == 4 and _no_dash(status) and len(status.encode("utf-8")) <= 6000
