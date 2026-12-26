@@ -272,7 +272,7 @@ def test_the_package_keeps_its_names():
 
 def test_the_checks_are_in_their_places_and_the_docstrings_name_the_rule():
     post = inspect.getsource(Workflow.__post_init__)
-    assert "DESIGN 4.8 v1.1124" in post
+    assert "DESIGN 4.8 v1.1124" in post and post.count("_shown_slice(") == 2  # review iter-1112 nit 1
     assert post.index('"@" in self.id') < post.index("self.id != self.id.strip()") < post.index("for step in steps:")
     assert post.index("for step in steps:") < post.index("step != step.strip()") < post.index("len(set(steps))")
     load = inspect.getsource(load_workflows)
@@ -325,6 +325,7 @@ def test_the_block_states_the_words_the_code_gives():
                   "TypeError: argument of type 'int' is not iterable", "error:", '"my flow"', '"judge task"'):
         assert "`" + words + "`" in text, words
     for words in ("U+200B", "exit 2", "keeps its 93 names", "8.2 v1.1110", "5.2 v1.1082", "4.2 v1.1106",
+                  "each step shown by `_shown_slice`",  # review iter-1112 nit 1: the helper the code calls
                   "No committed JSON file holds a `workflows` list", "before the file is read"):
         assert words in text, words
     assert refused(id=" w ") == padded_id and refused(steps=["judge ", "extract"]) == padded_step
