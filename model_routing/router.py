@@ -125,6 +125,17 @@ def _families(value) -> Optional[Tuple[str, ...]]:
     return names
 
 
+def _region(value) -> Optional[str]:
+    """A policy's ``region`` (DESIGN 5.1 v1.622, 5.1 v1.1122): None, or v1.622's non-empty ``str``, its words kept,
+    that equals its own ``.strip()``, since no model's ``regions`` entry has white space at either end, so a padded
+    region would admit no model."""
+    if value is not None and (not isinstance(value, str) or not value):
+        raise ValueError(f"region must be None or a non-empty string, got {value!r}")
+    if value is not None and value != value.strip():
+        raise ValueError(f"region must be None or a non-empty string, got {value!r}, with white space at either end")
+    return value
+
+
 def _exclusions(value) -> Tuple[str, ...]:
     """``exclude_models`` (DESIGN 5.2 v1.1091): an iterable of non-empty strings that is not a ``str`` or ``bytes``,
     read once, as a tuple; anything else a ``ValueError`` naming the value, and a bad item by the item too."""
@@ -150,7 +161,8 @@ class Policy:
     call may reach; ``region`` is the region its calls must be served in, and ``require_zdr`` asks for
     zero data retention. A value the registry does not state fails closed. ``Policy()`` limits nothing.
     An ``allowed_families`` item with white space at either end is refused, since no model's family has any
-    (DESIGN 5.1 v1.1121, 4.1 v1.1100).
+    (DESIGN 5.1 v1.1121, 4.1 v1.1100), and so is a ``region`` with any, as a model's padded ``regions`` entry is
+    (DESIGN 5.1 v1.1122).
     ``name`` (v1.642) is the caller's name for the rules, read by no rule; ``label`` is what a call
     under the policy logs as ``policy`` (DESIGN 5.1, 7 and 8.1 v1.642).
     """
@@ -164,8 +176,7 @@ class Policy:
     def __post_init__(self) -> None:
         object.__setattr__(self, "allowed_routes", _names(self.allowed_routes, "allowed_routes"))
         object.__setattr__(self, "allowed_families", _families(self.allowed_families))
-        if self.region is not None and (not isinstance(self.region, str) or not self.region):
-            raise ValueError(f"region must be None or a non-empty string, got {self.region!r}")
+        _region(self.region)  # DESIGN 5.1 v1.622 and v1.1122
         if not isinstance(self.require_zdr, bool):
             raise ValueError(f"require_zdr must be a bool, got {self.require_zdr!r}")
         if self.name is not None and (not isinstance(self.name, str) or not self.name

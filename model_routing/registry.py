@@ -268,7 +268,8 @@ class Model:
     the provider's prompt cache, ``None`` meaning unknown, so the call's input price (4.1 v1.587).
     ``regions`` names the regions in which the caller's calls of it are served, ``()`` none stated, and
     ``zero_data_retention`` whether the provider keeps none of their prompts or outputs, ``None`` not
-    stated: what the registry's owner states, never a certification, read only by a ``Policy`` (4.1 v1.622).
+    stated: what the registry's owner states, never a certification, read only by a ``Policy`` (4.1 v1.622);
+    an entry with white space at either end is refused, as a policy's padded region is (DESIGN 5.1 v1.1122).
     ``cache_ttl_s`` is how many seconds the provider keeps a prompt cache of it alive after a call reads it,
     ``None`` meaning unknown, read only by the executor's sessions (4.1 v1.697).
     ``batch_price_in`` and ``batch_price_out`` are USD per 1M tokens its vendor charges a call sent to its batch
@@ -341,9 +342,7 @@ class Model:
         if base is not None and (not isinstance(base, str) or not base):
             raise ValueError(f"base_model must be None or a non-empty string, got {base!r}")
         _check_scope(self.id, self.scope_tasks)  # DESIGN 4.1 v1.586 and v1.1119
-        regions = self.regions  # DESIGN 4.1 v1.622: a tuple, as scope_tasks
-        if not isinstance(regions, tuple) or not all(isinstance(r, str) and r for r in regions):
-            raise ValueError(f"regions must be a tuple of non-empty strings, got {regions!r}")
+        _check_regions(self.regions)  # DESIGN 4.1 v1.622, a tuple as scope_tasks, and 5.1 v1.1122
         retention = self.zero_data_retention
         if retention is not None and not isinstance(retention, bool):
             raise ValueError(f"zero_data_retention must be None or a bool, got {retention!r}")
@@ -580,6 +579,19 @@ def _check_scope(model_id: str, value: object) -> None:
     for entry in value:
         if not (type(entry) is str and entry and entry == entry.strip()):
             raise ValueError(f"{words()}, which holds {_shown_slice(entry)}")
+
+
+def _check_regions(value: object) -> None:
+    """A model's ``regions`` (DESIGN 4.1 v1.622, 5.1 v1.1122): v1.622's tuple of non-empty strings, its words kept,
+    then each entry in 4.1 v1.1100's form for a family, equal to its own ``.strip()``, since a policy's region has
+    no white space at either end either, so a padded entry would match none; the first padded entry in order is
+    named, as 5.1 v1.1121 names a padded ``allowed_families`` item."""
+    if not isinstance(value, tuple) or not all(isinstance(r, str) and r for r in value):
+        raise ValueError(f"regions must be a tuple of non-empty strings, got {value!r}")
+    for entry in value:
+        if entry != entry.strip():
+            raise ValueError(f"regions must be a tuple of non-empty strings, got {value!r}, which holds {entry!r}, "
+                             f"with white space at either end")
 
 
 def _load_scope(value) -> Tuple[str, ...]:
