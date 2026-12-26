@@ -269,10 +269,15 @@ def test_a_named_shadow_route_is_used_and_need_not_clear_the_bar():
 
 
 def test_a_shadow_route_outside_the_registry_is_a_value_error_before_any_call():
+    # from v1.1123 (row SHADOW1) the router is refused when it is built (4.2 v1.1123), and `.call`'s check is
+    # reached by a task added to the router's mapping after the build
+    with pytest.raises(ValueError, match="^task 'judge': shadow_route 'fiction/none' is not a registry model$"):
+        router(shadow_rate=0.5, shadow_route="fiction/none")
+    route = router(shadow_rate=0.5)
+    route.tasks["judge"] = dataclasses.replace(route.tasks["judge"], shadow_route="fiction/none")
     monitor, prov = Monitor(), provider()
     with pytest.raises(ValueError, match="fiction/none"):
-        make(router(shadow_rate=0.5, shadow_route="fiction/none"), prov, monitor,
-             random=never).call("judge", MESSAGES)
+        make(route, prov, monitor, random=never).call("judge", MESSAGES)
     assert prov.calls == [] and monitor.records == []
 
 
@@ -602,12 +607,18 @@ def test_a_procedure_primary_s_shadow_goes_to_the_default_route_after_its_closin
 
 @pytest.mark.parametrize("kind", ["cascade", "procedure"])
 def test_a_shadow_route_naming_a_cascade_or_a_procedure_is_a_value_error_before_any_call(kind):
+    # from v1.1123 (row SHADOW1) the router is refused when it is built (4.2 v1.1123), and `.call`'s check is
+    # reached by a task added to the router's mapping after the build
+    entry = CASCADE.id if kind == "cascade" else POLLING.id
+    with pytest.raises(ValueError, match="is not a registry model"):
+        cascade_router(shadow_route=entry) if kind == "cascade" else procedure_router(POLLING, shadow_route=entry)
     if kind == "cascade":
-        route = cascade_router(shadow_route=CASCADE.id)
+        route = cascade_router()
         kwargs = {"signals": {"sig": lambda output: False}}
     else:
-        route = procedure_router(POLLING, shadow_route=POLLING.id)
+        route = procedure_router(POLLING)
         kwargs = {"procedures": [POLLING]}
+    route.tasks["judge"] = dataclasses.replace(route.tasks["judge"], shadow_route=entry)
     monitor, prov = Monitor(), provider()
     with pytest.raises(ValueError, match="is not a registry model"):
         make(route, prov, monitor, random=never).call("judge", MESSAGES, **kwargs)

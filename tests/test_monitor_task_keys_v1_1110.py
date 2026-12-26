@@ -279,26 +279,27 @@ def test_the_changelog_holds_v1_1110_and_its_clause_has_left_the_status_line():
     # test_the_changelog_holds_v1_1110_and_its_clause_ends_the_status_line until v1.1115 (row SLICE2),
     # whose clause pushed v1.1110's off
     line = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")
-    assert line[-13] == LINE
-    assert line[-14].startswith("- v1.1109 (2026-12-25): ")
-    assert line[-12].startswith("- v1.1111 (2026-12-25): ")  # from v1.1111 (row TASKN3)
-    assert line[-11].startswith("- v1.1112 (2026-12-25): ")  # from v1.1112 (row TASKN2a)
-    assert line[-10].startswith("- v1.1113 (2026-12-25): ")  # from v1.1113 (row HEALTH3f)
-    assert line[-9].startswith("- v1.1114 (2026-12-25): ")  # from v1.1114 (row SLICE1)
-    assert line[-8].startswith("- v1.1115 (2026-12-25): ")  # from v1.1115 (row SLICE2)
-    assert line[-7].startswith("- v1.1116 (2026-12-25): ")  # from v1.1116 (row CI38c)
-    assert line[-6].startswith("- v1.1117 (2026-12-25): ")  # from v1.1117 (row SLICE3)
-    assert line[-5].startswith("- v1.1118 (2026-12-25): ")  # from v1.1118 (row SLICE4)
-    assert line[-4].startswith("- v1.1119 (2026-12-25): ")  # from v1.1119 (row SCOPE2)
-    assert line[-3].startswith("- v1.1120 (2026-12-25): ")  # from v1.1120 (row HEALTH4)
-    assert line[-2].startswith("- v1.1121 (2026-12-25): ")  # from v1.1121 (row FAM1b)
-    assert line[-1].startswith("- v1.1122 (2026-12-25): ")  # from v1.1122 (row POL3)
+    assert line[-14] == LINE
+    assert line[-15].startswith("- v1.1109 (2026-12-25): ")
+    assert line[-13].startswith("- v1.1111 (2026-12-25): ")  # from v1.1111 (row TASKN3)
+    assert line[-12].startswith("- v1.1112 (2026-12-25): ")  # from v1.1112 (row TASKN2a)
+    assert line[-11].startswith("- v1.1113 (2026-12-25): ")  # from v1.1113 (row HEALTH3f)
+    assert line[-10].startswith("- v1.1114 (2026-12-25): ")  # from v1.1114 (row SLICE1)
+    assert line[-9].startswith("- v1.1115 (2026-12-25): ")  # from v1.1115 (row SLICE2)
+    assert line[-8].startswith("- v1.1116 (2026-12-25): ")  # from v1.1116 (row CI38c)
+    assert line[-7].startswith("- v1.1117 (2026-12-25): ")  # from v1.1117 (row SLICE3)
+    assert line[-6].startswith("- v1.1118 (2026-12-25): ")  # from v1.1118 (row SLICE4)
+    assert line[-5].startswith("- v1.1119 (2026-12-25): ")  # from v1.1119 (row SCOPE2)
+    assert line[-4].startswith("- v1.1120 (2026-12-25): ")  # from v1.1120 (row HEALTH4)
+    assert line[-3].startswith("- v1.1121 (2026-12-25): ")  # from v1.1121 (row FAM1b)
+    assert line[-2].startswith("- v1.1122 (2026-12-25): ")  # from v1.1122 (row POL3)
+    assert line[-1].startswith("- v1.1123 (2026-12-25): ")  # from v1.1123 (row SHADOW1)
     assert sum(x.startswith("- v1.1110 ") for x in line) == 1
     assert _no_dash(LINE) and len(LINE.encode("utf-8")) <= 600 and " bytes" not in LINE
     status = _lines()[2]
-    assert status.startswith("Status: v1.1122, 2026-12-25 (v1.1122, ")  # the newest version leads (each version moves this pin)
+    assert status.startswith("Status: v1.1123, 2026-12-25 (v1.1123, ")  # the newest version leads (each version moves this pin)
     assert "(row TASKN3); v1.1110, " not in status and CLAUSE not in status  # from v1.1115 (row SLICE2), whose clause pushed v1.1110's off
-    assert status.endswith("(row SLICE4)" + END) and "(row HEALTH3d)" not in status and "; v1.1105, " not in status  # from v1.1122 (row POL3)
+    assert status.endswith("(row SCOPE2)" + END) and "(row HEALTH3d)" not in status and "; v1.1105, " not in status  # from v1.1123 (row SHADOW1)
     assert "; v1.1106, " not in status and "(row TASKN1)" not in status  # from v1.1111 (row TASKN3)
     assert "; v1.1107, " not in status and "(row CI38a)" not in status  # from v1.1112 (row TASKN2a)
     assert "; v1.1108, " not in status and "(row BUD1)" not in status  # from v1.1113 (row HEALTH3f)
@@ -311,4 +312,5 @@ def test_the_changelog_holds_v1_1110_and_its_clause_has_left_the_status_line():
     assert "; v1.1115, " not in status and "(row SLICE2)" not in status  # from v1.1120 (row HEALTH4)
     assert "; v1.1116, " not in status and "(row CI38c)" not in status  # from v1.1121 (row FAM1b)
     assert "; v1.1117, " not in status and "(row SLICE3)" not in status  # from v1.1122 (row POL3)
+    assert "; v1.1118, " not in status and "(row SLICE4)" not in status  # from v1.1123 (row SHADOW1)
     assert status.count("; v1.") == 4 and _no_dash(status) and len(status.encode("utf-8")) <= 6000

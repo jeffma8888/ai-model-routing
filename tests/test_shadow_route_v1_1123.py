@@ -1,0 +1,429 @@
+"""DESIGN 4.2 v1.1123 (row SHADOW1, SCOUT iter 1110 probe; 4.2 v1.607, 7 v1.607, 5.2 v1.1082, 5.1 v1.1122): a task's
+`shadow_route` is None or a non-empty `str` with no white space at either end, refused naming the task when the task is
+built, and a `Router` refuses, when it is built, a task whose `shadow_rate` is above 0 and whose `shadow_route` its
+registry lacks, so a padded or unknown shadow route no longer ends every `.call` of its task in a `ValueError`. `.call`
+keeps its check as a guard for a task added to the router's mapping after the build. Committed ahead of the code
+(v1.1123 red commit).
+"""
+
+import contextlib
+import inspect
+import io
+import json
+from pathlib import Path
+
+import pytest
+
+import model_routing
+from model_routing import (Cascade, Completion, Executor, FakeProvider, Model, Monitor, Procedure, ProcedureResult,
+                           Registry, Router, Stats, Task)
+from model_routing import executor as executor_module
+from model_routing import router as router_module
+from model_routing.cli import main
+from model_routing.demo import run_demo
+from model_routing.tasks import load_tasks
+
+ROOT = Path(__file__).resolve().parents[1]
+DESIGN = ROOT / "DESIGN.md"
+CHANGELOG = ROOT / "CHANGELOG.md"
+END = "; earlier versions are in CHANGELOG.md)"
+NO_DASH = ("\u2013", "\u2014")
+TW = "shadow_route must be None or a non-empty str, got "
+PAD = ", with white space at either end"
+RW = " is not a registry model"
+CHEAP, STRONG = "fiction/cheap", "fiction/strong"
+REG = Registry([Model(CHEAP, "small", 1.0, 2.0, 8000), Model(STRONG, "large", 10.0, 20.0, 8000)])
+MESSAGES = [{"role": "user", "content": "judge"}]
+MARK = "restated at v1.1123, row SHADOW1"
+DEMO_TASK = "demo_faithfulness_judge"
+CASCADE = Cascade(CHEAP, STRONG, "sig")
+
+
+class Name(str):
+    pass
+
+
+def _no_dash(text):
+    return text.isascii() and not any(d in text for d in NO_DASH)
+
+
+def task(rate=1.0, route=None, name="judge", **fields):
+    return Task(name=name, bar=0.7, min_samples=10, shadow_rate=rate, shadow_route=route, **fields)
+
+
+def stats():
+    out = Stats()
+    out.add("judge", CHEAP, 95, 100)
+    out.add("judge", STRONG, 99, 100)
+    return out
+
+
+def provider():
+    return FakeProvider({CHEAP: lambda messages: Completion("cheap", 10, 5),
+                         STRONG: lambda messages: Completion("strong", 10, 5)})
+
+
+def never():
+    raise AssertionError("random was called")
+
+
+def refused(route, rate=1.0):
+    with pytest.raises(ValueError) as caught:
+        task(rate, route)
+    return str(caught.value)
+
+
+def built_refused(route, **fields):
+    with pytest.raises(ValueError) as caught:
+        Router(REG, {"judge": task(1.0, route, **fields)}, stats())
+    return str(caught.value)
+
+
+def run(args):
+    out, err = io.StringIO(), io.StringIO()
+    with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
+        code = main(args)
+    return code, out.getvalue(), err.getvalue()
+
+
+# --- the task's form ---------------------------------------------------------------------------------------------
+
+PADDED = [" " + STRONG, STRONG + " ", " " + STRONG + " ", "\t" + STRONG, STRONG + "\n", "\u00a0" + STRONG, " ", "\t",
+          "fiction/missing "]
+PADDED_IDS = ["leading", "trailing", "both", "leading-tab", "trailing-newline", "leading-nbsp", "space", "tab",
+              "unknown-trailing"]
+
+
+@pytest.mark.parametrize("rate", [0.0, 0.5, 1.0], ids=["off", "half", "all"])
+@pytest.mark.parametrize("value", PADDED, ids=PADDED_IDS)
+def test_a_padded_route_is_refused_naming_the_task_whatever_the_rate(value, rate):
+    assert refused(value, rate) == "task 'judge': " + TW + repr(value) + PAD
+
+
+def test_a_padded_str_subclass_is_refused_by_its_repr():
+    value = Name(" " + STRONG)
+    assert refused(value) == "task 'judge': " + TW + repr(value) + PAD == "task 'judge': " + TW + "' fiction/strong'" + PAD
+
+
+@pytest.mark.parametrize("value", ["", 3, 3.5, True, (STRONG,), [STRONG], b"x"],
+                         ids=["empty", "int", "float", "bool", "tuple", "list", "bytes"])
+def test_v1_607s_refusals_keep_their_words(value):
+    assert refused(value) == "task 'judge': " + TW + repr(value)
+
+
+@pytest.mark.parametrize("value", [STRONG, "Fiction/Strong", "fiction/my model", "fiction/a+b", "\u200b" + STRONG,
+                                   STRONG + "\u200b", Name(STRONG), None],
+                         ids=["plain", "case", "inner-space", "plus", "leading-zwsp", "trailing-zwsp", "subclass",
+                              "none"])
+def test_each_route_the_rule_allows_is_stored_as_given(value):
+    built = task(0.0, value)
+    assert built.shadow_route is value
+
+
+@pytest.mark.parametrize("value", [" " + STRONG, STRONG + " ", " "], ids=["leading", "trailing", "space"])
+def test_load_tasks_passes_the_refusal_on(tmp_path, value):
+    path = tmp_path / "tasks.json"
+    path.write_text(json.dumps({"tasks": [{"name": "judge", "bar": 0.7, "shadow_rate": 0.5,
+                                           "shadow_route": value}]}), encoding="utf-8")
+    with pytest.raises(ValueError) as caught:
+        load_tasks(path)
+    assert str(caught.value) == "task 'judge': " + TW + repr(value) + PAD
+
+
+def test_load_tasks_reads_a_route_in_form(tmp_path):
+    path = tmp_path / "tasks.json"
+    path.write_text(json.dumps({"tasks": [{"name": "judge", "bar": 0.7, "shadow_rate": 0.5,
+                                           "shadow_route": STRONG}]}), encoding="utf-8")
+    assert load_tasks(path)["judge"].shadow_route == STRONG
+
+
+# --- the router ----------------------------------------------------------------------------------------------------
+
+def test_the_probe_router_on_a_registry_route_is_built_and_its_call_shadowed():
+    router = Router(REG, {"judge": task(1.0, STRONG)}, stats())
+    assert router.select("judge").primary == CHEAP
+    monitor, prov = Monitor(), provider()
+    result = Executor(router, prov, monitor=monitor, random=lambda: 0.0).call("judge", MESSAGES)
+    assert result.model == CHEAP
+    assert [(rec["model"], rec["shadow"]) for rec in monitor.records] == [(CHEAP, False), (STRONG, True)]
+
+
+@pytest.mark.parametrize("rate", [0.5, 1.0])
+@pytest.mark.parametrize("route", ["fiction/missing", "fiction/a+b", CHEAP + "+" + STRONG, "Fiction/Strong",
+                                   STRONG + "\u200b", "fiction/my model"],
+                         ids=["unknown", "plus", "pair", "case", "zwsp", "inner-space"])
+def test_a_router_refuses_a_route_its_registry_lacks_when_it_is_built(route, rate):
+    with pytest.raises(ValueError) as caught:
+        Router(REG, {"judge": task(rate, route)}, stats())
+    assert str(caught.value) == "task 'judge': shadow_route " + repr(route) + RW
+
+
+def test_a_router_refuses_a_cascade_id_as_the_shadow_route():
+    assert built_refused(CASCADE.id, cascades=(CASCADE,)) == "task 'judge': shadow_route " + repr(CASCADE.id) + RW
+
+
+def test_a_router_refuses_a_procedure_id_as_the_shadow_route():
+    proc = Procedure("poll", "v1", lambda value, call: ProcedureResult("x"), max_model_calls=1, max_tool_calls=0,
+                     model=CHEAP)
+    assert built_refused(proc.id) == "task 'judge': shadow_route " + repr(proc.id) + RW
+
+
+def test_the_probe_router_on_an_unknown_route_is_refused_before_any_executor():
+    with pytest.raises(ValueError) as caught:
+        Router(REG, {"judge": task(1.0, "fiction/missing")}, stats())
+    assert str(caught.value) == "task 'judge': shadow_route 'fiction/missing' is not a registry model"
+
+
+def test_the_check_follows_each_entrys_key_check_and_comes_before_the_stats_and_priors_checks():
+    bad = task(1.0, "fiction/missing")
+    with pytest.raises(ValueError) as caught:
+        Router(REG, {"judge": bad}, "no stats", priors="no priors")
+    assert str(caught.value) == "task 'judge': shadow_route 'fiction/missing' is not a registry model"
+    with pytest.raises(ValueError, match="^registry must be a Registry, got str$"):
+        Router("no registry", {"judge": bad}, stats())
+    with pytest.raises(ValueError, match="^tasks key 'other' is not its task's name 'judge'$"):
+        Router(REG, {"other": bad}, stats())
+    with pytest.raises(ValueError, match="^tasks key 'x' is not its task's name 'draft'$"):
+        Router(REG, {"x": Task(name="draft", bar=0.7), "judge": bad}, stats())
+    with pytest.raises(ValueError) as caught:
+        Router(REG, {"judge": bad, "x": Task(name="draft", bar=0.7)}, stats())
+    assert str(caught.value) == "task 'judge': shadow_route 'fiction/missing' is not a registry model"
+    with pytest.raises(ValueError) as caught:
+        Router(REG, {"judge": bad, "draft": task(0.5, "fiction/gone", name="draft")}, stats())
+    assert str(caught.value) == "task 'judge': shadow_route 'fiction/missing' is not a registry model"
+
+
+@pytest.mark.parametrize("route", ["fiction/missing", CASCADE.id], ids=["unknown", "cascade"])
+def test_a_task_whose_shadow_is_off_builds_on_a_route_the_registry_lacks(route):
+    router = Router(REG, {"judge": task(0.0, route)}, stats())
+    monitor, prov = Monitor(), provider()
+    result = Executor(router, prov, monitor=monitor, random=never).call("judge", MESSAGES)
+    assert result.model == CHEAP and [rec["model"] for rec in monitor.records] == [CHEAP]
+
+
+def test_call_keeps_its_check_for_a_task_added_after_the_build():
+    tasks = {"judge": task(1.0, STRONG)}
+    router = Router(REG, tasks, stats())
+    tasks["judge"] = task(1.0, "fiction/missing")
+    monitor, prov = Monitor(), provider()
+    with pytest.raises(ValueError) as caught:
+        Executor(router, prov, monitor=monitor, random=never).call("judge", MESSAGES)
+    assert str(caught.value) == "task 'judge': shadow_route 'fiction/missing' is not a registry model"
+    assert prov.calls == [] and monitor.records == []
+
+
+def test_decide_delegation_builds_its_sub_routers_on_a_router_with_a_shadow_route():
+    router = Router(REG, {"judge": task(1.0, STRONG)}, stats())
+    decision = router.decide_delegation("judge", STRONG, context_tokens=100, brief_tokens=10, result_tokens=10)
+    assert decision.route is not None and decision.route.primary == CHEAP
+
+
+def test_decide_delegation_raises_the_refusal_on_a_task_added_after_the_build():
+    tasks = {"judge": task(1.0, STRONG)}
+    router = Router(REG, tasks, stats())
+    tasks["judge"] = task(1.0, "fiction/missing")
+    with pytest.raises(ValueError) as caught:
+        router.decide_delegation("judge", STRONG, context_tokens=100, brief_tokens=10, result_tokens=10)
+    assert str(caught.value) == "task 'judge': shadow_route 'fiction/missing' is not a registry model"
+
+
+# --- commands and packaged files -------------------------------------------------------------------------------------
+
+@pytest.fixture(scope="module")
+def demo(tmp_path_factory):
+    out = tmp_path_factory.mktemp("demo")
+    run_demo(out)
+    return out
+
+
+def _demo_tasks(demo, tmp_path, **fields):
+    raw = json.loads((demo / "tasks.json").read_text(encoding="utf-8"))
+    assert [t["name"] for t in raw["tasks"]] == [DEMO_TASK]
+    raw["tasks"][0].update(fields)
+    path = tmp_path / "tasks.json"
+    path.write_text(json.dumps(raw), encoding="utf-8")
+    return path
+
+
+def _select(demo, tasks):
+    return run(["select", DEMO_TASK, "--flavor", "cost_effective", "--registry", str(demo / "models.json"),
+                "--tasks", str(tasks), "--stats", str(demo / "stats.json"), "--json"])
+
+
+def _demo_model(demo):
+    return json.loads((demo / "models.json").read_text(encoding="utf-8"))["models"][0]["id"]
+
+
+def test_select_exits_2_on_a_padded_route(demo, tmp_path):
+    route = " " + _demo_model(demo)
+    code, out, err = _select(demo, _demo_tasks(demo, tmp_path, shadow_rate=0.5, shadow_route=route))
+    assert code == 2 and out == "" and err == f"error: task {DEMO_TASK!r}: " + TW + repr(route) + PAD + "\n"
+
+
+def test_select_exits_2_on_a_route_the_registry_lacks(demo, tmp_path):
+    code, out, err = _select(demo, _demo_tasks(demo, tmp_path, shadow_rate=0.5, shadow_route="demo/missing"))
+    assert code == 2 and out == "" and err == f"error: task {DEMO_TASK!r}: shadow_route 'demo/missing'" + RW + "\n"
+
+
+def test_select_routes_a_task_whose_shadow_is_off_or_on_a_registry_route(demo, tmp_path):
+    for fields in ({"shadow_rate": 0.0, "shadow_route": "demo/missing"},
+                   {"shadow_rate": 0.5, "shadow_route": _demo_model(demo)}):
+        code, out, err = _select(demo, _demo_tasks(demo, tmp_path, **fields))
+        assert code == 0 and err == "" and json.loads(out)["primary"]
+
+
+def test_every_packaged_task_and_the_demos_have_no_shadow_route(demo):
+    data = Path(model_routing.__file__).with_name("data")
+    tasks = load_tasks(data / "example_tasks.json")
+    assert len(tasks) == 8
+    assert all(t.shadow_route is None and t.shadow_rate == 0.0 for t in tasks.values())
+    assert all(t.shadow_route is None for t in load_tasks(demo / "tasks.json").values())
+
+
+def _json_routes(value):
+    found = []
+    if isinstance(value, dict):
+        for key, item in value.items():
+            if key == "shadow_route" and isinstance(item, str):
+                found.append(item)
+            found += _json_routes(item)
+    elif isinstance(value, list):
+        for item in value:
+            found += _json_routes(item)
+    return found
+
+
+def test_no_json_file_holds_a_padded_shadow_route():
+    # a route in form is welcome in a later example file; a padded one is not. The tree is walked, not
+    # `git ls-files`, since gates.py runs the suite on an export with no .git
+    skip = {"build", "dist", "loop", "node_modules"}
+    for path in sorted(ROOT.rglob("*.json")):
+        parts = path.relative_to(ROOT).parts
+        if any(p.startswith(".") or p in skip or p.endswith(".egg-info") for p in parts):
+            continue
+        text = path.read_text(encoding="utf-8", errors="replace")
+        if '"shadow_route"' not in text:
+            continue
+        assert not [v for v in _json_routes(json.loads(text)) if v != v.strip()], path
+
+
+def test_the_package_keeps_its_names():
+    assert len(model_routing.__all__) == 93
+
+
+# --- the code ------------------------------------------------------------------------------------------------------
+
+def test_the_checks_are_in_their_places_and_the_docstrings_name_the_rule():
+    post = inspect.getsource(Task.__post_init__)
+    assert "DESIGN 4.2 v1.1123" in post and post.index("shadow_route must be None or a non-empty") < post.index(
+        "DESIGN 4.2 v1.1123") < post.index("max_p95_ms")
+    check = inspect.getsource(router_module._check_router)
+    assert "4.2 v1.1123" in router_module._check_router.__doc__
+    assert check.index("is not its task's name") < check.index("is not a registry model") < check.index(
+        "stats must be a Stats")
+    assert "From v1.1123 ``shadow_route`` has no white space at either end" in " ".join(Task.__doc__.split())
+    assert "4.2 v1.1123" in Router.__doc__ and "shadow_route" in Router.__doc__
+    shadow = inspect.getsource(executor_module.Executor._shadow_route)
+    assert "a registry model" in shadow and "4.2 v1.1123" in shadow  # 7 v1.607's check, its words kept
+
+
+# --- the spec -----------------------------------------------------------------------------------------------------
+
+def _lines():
+    return DESIGN.read_text(encoding="utf-8").split("\n")
+
+
+def _block():
+    lines = _lines()
+    [at] = [k for k, x in enumerate(lines) if x.startswith(
+        "- v1.1123 a shadow route in a route's form, checked against the registry when a router is built (row SHADOW1, ")]
+    return lines, at
+
+
+def test_the_block_follows_v1_1118s_block_and_ends_4_2():
+    lines, at = _block()
+    k = at - 1
+    while lines[k].startswith("  - "):
+        k -= 1
+    assert lines[k].startswith("- v1.1118 the last slice readers in a slice name's form (row SLICE4, ")
+    subs = []
+    k = at + 1
+    while lines[k].startswith("  - "):
+        subs.append(lines[k][4:].split(":", 1)[0])
+        k += 1
+    assert subs == ["Rule", "Router", "Calls", "Messages", "Commands", "No major version", "Unchanged",
+                    "Restated in place", "Code", "Tests (tests/test_shadow_route_v1_1123.py)"]
+    assert lines[k] == "" and lines[k + 1] == "### 4.3 Quality statistics (`stats.py`)"
+    assert lines.index("### 4.2 Task (`tasks.py`)") < at
+    for x in lines[at:k]:
+        assert _no_dash(x) and len(x.encode("utf-8")) <= 6000 and "``" not in x
+
+
+def test_the_block_states_the_words_the_code_gives():
+    lines, at = _block()
+    text = "\n".join(lines[at:at + 11])
+    padded = "task 'judge': " + TW + "' fiction/strong'" + PAD
+    unknown = "task 'judge': shadow_route 'fiction/missing'" + RW
+    for words in (padded, unknown, "ValueError: task 'judge': shadow_route ' fiction/strong'" + RW,
+                  "task <name repr>: " + TW + "<route repr>" + PAD, "task <name repr>: shadow_route <route repr>" + RW,
+                  'Task(name="judge", bar=0.7, shadow_route=" fiction/strong")', '"fiction/my model"', '"fiction/a+b"',
+                  "shadow_route not in registry", 'select("judge")', "error:"):
+        assert "`" + words + "`" in text, words
+    for words in ("row REG2", "row TASK3", "keeps its 93 names", "U+200B", "exit 2", "7 v1.678", "8.3 v1.621",
+                  "5.2 v1.670", "4.2 v1.1099's Taken item", "A later change", "no committed JSON file holds one"):
+        assert words in text, words
+    assert refused(" " + STRONG) == padded
+    with pytest.raises(ValueError) as caught:
+        Router(REG, {"judge": task(1.0, "fiction/missing")}, stats())
+    assert str(caught.value) == unknown
+
+
+R23 = "(4.2 v1.1123; " + MARK + ")"
+
+
+@pytest.mark.parametrize("prefix,words", [
+    ("- v1.607 shadow fields (row CANARY1a): ",
+     "since a task holds no registry. From v1.1123 a `shadow_route` with white space at either end is refused too, "
+     "and a `Router` refuses, when it is built, a task whose `shadow_rate` is above 0 and whose `shadow_route` its "
+     "registry lacks " + R23 + ". `load_tasks` reads them"),
+    ("  - Checks, each a `ValueError` raised in `Router.__init__` before any attribute is set, in argument order: ",
+     "as `drift_check` gives it. From v1.1123 each entry, right after its key check, is refused too when its task's "
+     "`shadow_rate` is above 0 and its `shadow_route` is not None and not a registry model, `task <name repr>: "
+     "shadow_route <route repr> is not a registry model`, 7 v1.607's words " + R23 + "."),
+    ("  - Checks, in `.call` after `select` returns and before any provider call or record, only when the task's ",
+     "and runs as in v1.606. From v1.1123 a `Router` refuses such a route when it is built (4.2 v1.1123), so `.call` "
+     "meets one only on a task added to the router's mapping after the build (5.2 v1.1082) (" + MARK + ")."),
+], ids=["4.2", "5.2", "7"])
+def test_the_sentences_are_restated_in_place(prefix, words):
+    [line] = [x for x in _lines() if x.startswith(prefix)]
+    assert line.count(words) == 1
+    if prefix.startswith("  - "):
+        assert line.endswith(words)
+
+
+def test_the_mark_is_in_the_three_restated_sentences_and_the_blocks_restated_item_alone():
+    lines, at = _block()
+    assert DESIGN.read_text(encoding="utf-8").count(MARK) == 4
+    assert "\n".join(lines[at:at + 11]).count(MARK) == 1
+
+
+LINE = ("- v1.1123 (2026-12-25): spec, code and tests (4.2, 5.2, 7, row SHADOW1, SCOUT iter 1110 probe). A task's "
+        "`shadow_route` with white space at either end is refused, and a `Router` refuses, when it is built, a task "
+        "whose `shadow_rate` is above 0 and whose `shadow_route` its registry lacks, naming the task and the route, so "
+        "a padded or unknown shadow route no longer ends every `.call` of its task. No results file changes.")
+CLAUSE = ("v1.1123, spec, code and tests: a task's `shadow_route` is refused when it has white space at either end, "
+          "and a `Router` refuses, when it is built, a task whose shadow is on and whose route its registry lacks, "
+          "naming the task and the route, so a slip in a shadow route no longer ends every `.call` of its task "
+          "(row SHADOW1)")
+
+
+def test_the_changelog_ends_with_v1_1123_and_the_status_line_leads_with_it():
+    line = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")
+    assert line[-1] == LINE
+    assert line[-2].startswith("- v1.1122 (2026-12-25): ")
+    assert sum(x.startswith("- v1.1123 ") for x in line) == 1
+    assert _no_dash(LINE) and len(LINE.encode("utf-8")) <= 600 and " bytes" not in LINE
+    status = _lines()[2]
+    assert status.startswith("Status: v1.1123, 2026-12-25 (" + CLAUSE + "; v1.1122, spec, code and tests: ")
+    assert status.endswith("(row SCOPE2)" + END) and "(row SLICE4)" not in status and "; v1.1118, " not in status
+    assert status.count("; v1.") == 4 and _no_dash(status) and len(status.encode("utf-8")) <= 6000
