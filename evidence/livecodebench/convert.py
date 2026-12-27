@@ -291,7 +291,9 @@ def fetch(cache_dir=None) -> Path:
     any other failed attempt by the next at once. From v1.1142 (row CI38g) a file's first 429 or 503 raises its attempts
     from ATTEMPTS to REFUSED_ATTEMPTS, and the sleep after its k-th refusal is the larger of `_wait_s(exc)` and
     `min(WAIT_DEFAULT * 2 ** (k - 1), WAIT_CAP)`, 10, 20, 40 and then 60 seconds, as in 12.14; the last attempt never
-    waits."""
+    waits. From v1.1148 (row CI38i) a download of another size than its pin is such another failed attempt, retried at
+    once and the last raised as the OSError naming the file, where its verify raised the size ValueError at once; a
+    hash mismatch still is that ValueError at once."""
     root = Path(cache_dir) if cache_dir is not None else default_cache_dir()
     root.mkdir(parents=True, exist_ok=True)
     for name, (size, sha256) in FILES.items():
@@ -309,6 +311,9 @@ def fetch(cache_dir=None) -> Path:
                     with urllib.request.urlopen(BASE_URL + urllib.parse.quote(name), timeout=TIMEOUT) as resp, open(part, "wb") as out:
                         for block in iter(lambda: resp.read(1 << 20), b""):
                             out.write(block)
+                        got = out.tell()
+                    if got != size:  # another size than its pin, as a body cut short with no error, fails the attempt (DESIGN.md 12.16 v1.1148, row CI38i)
+                        raise OSError(f"got {got} of {size} bytes")
                     break
                 except ValueError:
                     raise
