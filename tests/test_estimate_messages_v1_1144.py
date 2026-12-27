@@ -82,14 +82,16 @@ def test_the_probe_cases_are_refused_where_they_estimated_0_or_raised_a_type_err
             assert executor_module._count_prompt_tokens(value) == 0  # what v1.1143 returned
 
 
-GOOD = [([M], 3), ((M,), 3), ([M, M], 6), ([], 0), ((), 0), ([MappingProxyType(M)], 0), ([{"content": 42}], 0),
-        ([{"role": "tool"}], 0), ([{"content": [{"type": "text", "text": "abcde"}, "part"]}], 2)]
+GOOD = [([M], 3, 11), ((M,), 3, 11), ([M, M], 6, 22), ([], 0, 0), ((), 0, 0), ([MappingProxyType(M)], 0, 0),
+        ([{"content": 42}], 0, 0), ([{"role": "tool"}], 0, 0),
+        ([{"content": [{"type": "text", "text": "abcde"}, "part"]}], 2, 5)]  # the last count at 1, from v1.1145
 
 
-@pytest.mark.parametrize("messages, expected", GOOD)
-def test_a_list_or_tuple_of_mappings_is_counted_as_before(messages, expected):
+@pytest.mark.parametrize("messages, expected, at_one", GOOD)
+def test_a_list_or_tuple_of_mappings_is_counted_as_before(messages, expected, at_one):
     assert estimate_prompt_tokens(messages) == expected == executor_module._count_prompt_tokens(messages)
-    assert estimate_prompt_tokens(messages, chars_per_token=1) == executor_module._count_prompt_tokens(messages, 1)
+    # from v1.1145 (row EST1a, review iter-1138 nit 1): the count at chars_per_token=1 is stated, not only compared
+    assert estimate_prompt_tokens(messages, chars_per_token=1) == at_one == executor_module._count_prompt_tokens(messages, 1)
 
 
 def test_a_generator_of_mappings_is_counted_once_and_read_once():
@@ -191,13 +193,18 @@ def test_v1_507s_estimate_item_is_restated_in_place():
                       "that is missing, `None` or of any other type, and an empty message list add 0") == 1
 
 
-def test_the_changelog_ends_with_v1_1144_and_the_status_line_leads_with_it():
+def test_the_changelog_holds_v1_1144_and_its_clause_comes_second_in_the_status_line():
+    # named test_the_changelog_ends_with_v1_1144_and_the_status_line_leads_with_it until v1.1145 (row EST1a),
+    # whose line follows it and whose clause leads
     line = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")
-    assert line[-1] == LINE
-    assert line[-2].startswith("- v1.1143 (2026-12-27): ")
+    assert line[-2] == LINE
+    assert line[-3].startswith("- v1.1143 (2026-12-27): ")
+    assert line[-1].startswith("- v1.1145 (2026-12-27): ")  # from v1.1145 (row EST1a)
     assert sum(x.startswith("- v1.1144 ") for x in line) == 1
     assert _no_dash(LINE) and len(LINE.encode("utf-8")) <= 600 and " bytes" not in LINE
     status = _lines()[2]
-    assert status.startswith("Status: v1.1144, 2026-12-27 (" + CLAUSE + "; v1.1143, spec, code and tests: ")
-    assert status.endswith("(row REPBY1)" + END) and "(row ITEMS1)" not in status and "; v1.1139, " not in status
+    assert status.startswith("Status: v1.1145, 2026-12-27 (v1.1145, ")  # the newest version leads (each version moves this pin)
+    assert status.count("(row EST1a); " + CLAUSE + "; v1.1143, spec, code and tests: ") == 1  # from v1.1145 (row EST1a)
+    assert status.endswith("(row CI38f)" + END) and "(row ITEMS1)" not in status and "; v1.1139, " not in status  # from v1.1145 (row EST1a)
+    assert "; v1.1140, " not in status and "(row REPBY1)" not in status  # from v1.1145 (row EST1a)
     assert status.count("; v1.") == 4 and _no_dash(status) and len(status.encode("utf-8")) <= 6000

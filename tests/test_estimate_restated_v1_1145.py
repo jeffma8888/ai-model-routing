@@ -1,0 +1,208 @@
+"""DESIGN 7 v1.1145 (row EST1a, review iter-1138 should-fix 1 and nits 1 to 4): the sentences that named
+`estimate_prompt_tokens` as the executor's own count, v1.507's size sentence, a ledger hold's `p` (v1.595) and a
+workflow step's N, and v1.1076's Tests item each gain a parenthesis naming `_count_prompt_tokens`, the count the
+executor calls unchecked from v1.1144, so a procedure handle's `str` is held at 0 input tokens, as `[]` is, where
+`estimate_prompt_tokens` refuses it. v1.1144's Rule item says a generator is read up to its first item that is no
+mapping, and `.call`'s and `_check_estimate_messages`' docstrings say what each does.
+
+No function, message or output changes: each test here passes on v1.1144's model_routing/ but those that pin this
+version's words.
+"""
+
+import inspect
+from pathlib import Path
+
+import pytest
+
+from model_routing import (Budget, BudgetLedger, Completion, Executor, FakeProvider, Monitor, Procedure,
+                           ProcedureResult, estimate_prompt_tokens)
+from model_routing import executor as executor_module
+from test_call_messages_restated_v1_1079 import PID
+from test_call_messages_v1_1076 import MSG
+from test_call_pair import TS
+from test_executor_health import _ok, _router
+
+ROOT = Path(__file__).resolve().parents[1]
+DESIGN = ROOT / "DESIGN.md"
+CHANGELOG = ROOT / "CHANGELOG.md"
+NO_DASH = ("\u2013", "\u2014")
+END = "; earlier versions are in CHANGELOG.md)"
+MARK = "restated at v1.1145, row EST1a, review iter-1138 "
+M = {"role": "user", "content": "hello world"}
+SIZE = ("When it is None the executor estimates the size with `estimate_prompt_tokens(messages)` (from v1.1144 with "
+        "`_count_prompt_tokens(messages)`, the same count with no check of the messages, which `.call` checked first, "
+        "v1.1076; " + MARK + "should-fix 1); either way step 1 is ")
+HOLD = ("`p` is the call's `prompt_tokens` (v1.507) for `.call`'s plain and cascade entries, else "
+        "`estimate_prompt_tokens` of the messages sent (from v1.1144 their `_count_prompt_tokens`, the same count "
+        "unchecked, which for a procedure handle's model call reads the messages as `fn` passed them, so a `str` is "
+        "held at 0 input tokens, as `[]` is, where `estimate_prompt_tokens` refuses it; " + MARK + "should-fix 1); "
+        "`o` is the slice's ")
+STEP = ("N the `estimate_prompt_tokens` of those messages (from v1.1144 their `_count_prompt_tokens`, the same count, "
+        "since the step's messages were checked first, v1.1076; " + MARK + "should-fix 1), so the step keeps ")
+TESTS = ("v1.507's 0-token estimate of a `str` (from v1.1144 by `_count_prompt_tokens`, beside "
+         "`estimate_prompt_tokens`' refusal of it; " + MARK + "nit 3); and the CHANGELOG line")
+RULE = ("a generator read once (and only up to its first item that is no mapping, which is refused with the rest left "
+        "unread; " + MARK + "nit 2), as the annotation says, `Iterable[Mapping]` from v1.1144")
+RESTATED = ("From v1.1145 (row EST1a, review iter-1138 should-fix 1 and nits 2 and 3) v1.507's size sentence, a "
+            "ledger hold's `p` (v1.595), a workflow step's N and v1.1076's Tests item each gain a parenthesis naming "
+            "`_count_prompt_tokens`, and the Rule item one saying where a generator's read stops; the sentences that "
+            "say v1.507's estimate stay as written, since both functions share that count, and so do v1.818's "
+            "sentence on a harness's own count and the demo's agent run, which call `estimate_prompt_tokens` itself.")
+CODE = ("From v1.1145 (row EST1a, review iter-1138 should-fix 1 and nits 1 to 4) tests/test_estimate_restated_v1_1145.py: "
+        "each restated sentence and its mark, a procedure handle's `str` held at 0 input tokens under a ledger, as `[]` "
+        "is, where `estimate_prompt_tokens` refuses it, a generator read up to its first bad item, `.call`'s and "
+        "`_check_estimate_messages`' docstrings, the CHANGELOG line and the Status line; and "
+        "tests/test_estimate_messages_v1_1144.py's `GOOD` cases state their counts at `chars_per_token=1`.")
+CLAUSE = ("v1.1145, docs and tests: DESIGN 7's size, hold and workflow-step sentences and v1.1076's Tests item name "
+          "`_count_prompt_tokens`, the executor's unchecked count from v1.1144, so a procedure handle's `str` is held "
+          "at 0 input tokens where `estimate_prompt_tokens` refuses it (row EST1a)")
+LINE = ("- v1.1145 (2026-12-27): docs and tests (7, row EST1a, review iter-1138 should-fix 1, nits 1 to 4). DESIGN 7's "
+        "size, hold and workflow-step sentences and v1.1076's Tests item gain a parenthesis naming "
+        "`_count_prompt_tokens`, the executor's unchecked count from v1.1144, so a procedure handle's `str` is held "
+        "at 0 input tokens where `estimate_prompt_tokens` refuses it, and v1.1144's Rule item says a generator is "
+        "read up to its first bad item. No function, message or output changes.")
+
+
+def _lines():
+    return DESIGN.read_text(encoding="utf-8").split("\n")
+
+
+def _no_dash(text):
+    return not any(d in text for d in NO_DASH)
+
+
+def _section_7():
+    lines = _lines()
+    a = lines.index("## 7. Execution with fallback (`executor.py`)")
+    b = next(i for i in range(a + 1, len(lines)) if lines[i].startswith("## "))
+    return lines[a:b]
+
+
+def _one(prefix, text):
+    """The one line of DESIGN 7 that starts with ``prefix`` and holds ``text`` once."""
+    found = [x for x in _section_7() if x.startswith(prefix) and text in x]
+    assert len(found) == 1, prefix
+    assert found[0].count(text) == 1
+    return found[0]
+
+
+# --- should-fix 1: the size, hold and workflow-step sentences ---------------------------------------------------
+
+def test_v1_507s_size_sentence_names_the_count_and_keeps_its_words():
+    line = _one("- v1.507 per-call size (row FIT1): ", SIZE)
+    assert line.endswith("is ever sent the call, primary or fallback")
+
+
+def test_the_hold_sentence_names_the_count_and_a_procedure_handles_str():
+    _one("  - Hold: before each provider call, ", HOLD)
+
+
+def test_the_workflow_step_sentence_names_the_count():
+    _one("  - The run: one `id_factory()` ID, the run's, then for each step its messages, ", STEP)
+
+
+def test_v1_1076s_tests_item_names_the_count_beside_the_refusal():
+    _one("  - Tests (tests/test_call_messages_v1_1076.py): ", TESTS)
+
+
+def test_each_mark_is_in_section_7_once_per_restated_place():
+    text = DESIGN.read_text(encoding="utf-8")
+    assert text.count(MARK) == 5
+    assert sum(x.count(MARK) for x in _section_7()) == 5
+    for line in _section_7():
+        if MARK in line:
+            assert _no_dash(line) and line.isascii() and len(line.encode("utf-8")) <= 6000 and "``" not in line
+
+
+# --- nit 2 and the v1.1144 block's Restated and Code and tests items ---------------------------------------------
+
+def test_the_v1_1144_block_says_where_a_generators_read_stops_and_names_this_version():
+    _one("  - Rule: `messages` is an iterable that is no `str`, ", RULE)
+    restated = _one("  - Restated in place: v1.507's estimate item, ", RESTATED)
+    assert restated.endswith(RESTATED)
+    code = _one("  - Code and tests (tests/test_estimate_messages_v1_1144.py): ", CODE)
+    assert code.endswith(CODE)
+
+
+def _gen(*items):
+    yield from items
+
+
+@pytest.mark.parametrize("items, index, left", [((M, None, M), 1, [M]), ((None, M, M), 0, [M, M]),
+                                                ((M, M, "x", M, M), 2, [M, M])])
+def test_a_generator_is_read_up_to_its_first_item_that_is_no_mapping(items, index, left):
+    gen = _gen(*items)
+    with pytest.raises(ValueError) as raised:
+        estimate_prompt_tokens(gen)
+    assert str(raised.value).startswith(f"messages item {index} must be a mapping, got ")
+    assert list(gen) == left
+
+
+# --- the hold the restated sentence names ----------------------------------------------------------------------
+
+def _holds(value):
+    """The ledger holds of one `.call` whose procedure's handle sends ``value`` to f/a, and what f/a was handed."""
+    holds, handed = [], []
+
+    class Ledger(BudgetLedger):
+        def reserve(self, task, tags, estimate_usd, *args, **kw):
+            holds.append(estimate_usd)
+            return super().reserve(task, tags, estimate_usd, *args, **kw)
+
+    def script(messages):
+        handed.append(messages)
+        return Completion("ok", 10, 2)
+
+    def fn(messages, call):
+        return ProcedureResult(call(value), tool_calls=0)
+
+    proc = Procedure("p", "v1", fn, max_model_calls=1, max_tool_calls=0, model="f/a")
+    router = _router()
+    ex = Executor(router, FakeProvider({"f/a": script, "f/b": _ok, "f/c": _ok}), monitor=Monitor(),
+                  clock=lambda: 0.0, now=lambda: TS, id_factory=lambda: "id0",
+                  ledger=Ledger([Budget("d", 100.0, "downgrade")]))
+    result = ex.call("o", [MSG], procedures=[proc], pin_route=PID, pinned_by="test", allow_below_bar=True)
+    assert result.model == PID and handed == [value]
+    return holds, router.registry.get("f/a")
+
+
+def test_a_procedure_handles_str_is_held_at_0_input_tokens_as_an_empty_list_is():
+    text = "x" * 400
+    [held_str], model = _holds(text)
+    [held_empty], _ = _holds([])
+    [held_dict], _ = _holds([{"role": "user", "content": text}])
+    assert held_str == held_empty
+    assert held_dict == pytest.approx(held_empty + float(model.cost(100, 0)))  # 400 characters, 100 tokens
+    assert executor_module._count_prompt_tokens(text) == 0
+    with pytest.raises(ValueError, match="^messages must be an iterable of mappings, got str$"):
+        estimate_prompt_tokens(text)
+
+
+# --- nit 4 and the `.call` docstring -------------------------------------------------------------------------------
+
+def test_the_call_and_check_docstrings_say_what_each_does():
+    call = " ".join(inspect.getdoc(Executor.call).split())
+    assert ("``prompt_tokens`` is the request's size in tokens; when None it is estimated as "
+            ":func:`estimate_prompt_tokens` counts, unchecked, since ``messages`` was checked first "
+            "(DESIGN 7 v1.1144 and v1.1145). Either way the route holds only models whose window") in call
+    check = " ".join(inspect.getdoc(executor_module._check_estimate_messages).split())
+    assert check == ("Return ``messages`` as a list once every item is a mapping, else raise ``ValueError`` "
+                     "(DESIGN 7 v1.1144): a ``str``, ``bytes``, ``bytearray``, mapping or non-iterable is refused "
+                     "whole, naming its type, and the first item that is no mapping by its index, in ``.call``'s item "
+                     "words (v1.1076), a generator read up to that item.")
+    source = inspect.getsource(executor_module)
+    assert source.count("estimate_prompt_tokens(") == 1 and source.count("_count_prompt_tokens(messages)") == 4
+
+
+# --- the CHANGELOG line and the Status line -------------------------------------------------------------------------
+
+def test_the_changelog_ends_with_v1_1145_and_the_status_line_leads_with_it():
+    line = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")
+    assert line[-1] == LINE
+    assert line[-2].startswith("- v1.1144 (2026-12-27): ")
+    assert sum(x.startswith("- v1.1145 ") for x in line) == 1
+    assert _no_dash(LINE) and len(LINE.encode("utf-8")) <= 600 and " bytes" not in LINE
+    status = _lines()[2]
+    assert status.startswith("Status: v1.1145, 2026-12-27 (" + CLAUSE + "; v1.1144, spec, code and tests: ")
+    assert status.endswith("(row CI38f)" + END) and "(row REPBY1)" not in status and "; v1.1140, " not in status
+    assert status.count("; v1.") == 4 and _no_dash(status) and len(status.encode("utf-8")) <= 6000

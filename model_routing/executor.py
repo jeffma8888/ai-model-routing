@@ -134,8 +134,9 @@ def estimate_prompt_tokens(messages: Iterable[Mapping], chars_per_token: float =
 
 
 def _check_estimate_messages(messages) -> list:
-    """DESIGN 7 v1.1144: ``messages`` as a list, once each item is a mapping; ``.call``'s item words (v1.1076), and a
-    ``str``, ``bytes``, ``bytearray``, mapping or non-iterable refused whole, naming its type."""
+    """Return ``messages`` as a list once every item is a mapping, else raise ``ValueError`` (DESIGN 7 v1.1144):
+    a ``str``, ``bytes``, ``bytearray``, mapping or non-iterable is refused whole, naming its type, and the first
+    item that is no mapping by its index, in ``.call``'s item words (v1.1076), a generator read up to that item."""
     if isinstance(messages, (str, bytes, bytearray, Mapping)):
         items = None
     else:
@@ -387,8 +388,9 @@ class Executor:
              deadline_s: Optional[float] = None) -> CallResult:
         """Route and execute one call; raise :class:`AllModelsFailed` if none succeeds.
 
-        ``prompt_tokens`` is the request's size in tokens; when None it is estimated with
-        :func:`estimate_prompt_tokens`. Either way the route holds only models whose window
+        ``prompt_tokens`` is the request's size in tokens; when None it is estimated as
+        :func:`estimate_prompt_tokens` counts, unchecked, since ``messages`` was checked first
+        (DESIGN 7 v1.1144 and v1.1145). Either way the route holds only models whose window
         fits it plus the task's expected output, and every record carries it as
         ``prompt_tokens`` with ``prompt_tokens_estimated`` (DESIGN 7 and 8.1 v1.507). A
         ``prompt_tokens`` that is not an integer >= 0 raises ``ValueError`` before any call.
