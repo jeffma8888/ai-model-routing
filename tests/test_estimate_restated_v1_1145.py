@@ -196,13 +196,18 @@ def test_the_call_and_check_docstrings_say_what_each_does():
 
 # --- the CHANGELOG line and the Status line -------------------------------------------------------------------------
 
-def test_the_changelog_ends_with_v1_1145_and_the_status_line_leads_with_it():
+def test_the_changelog_holds_v1_1145_and_its_clause_comes_second_in_the_status_line():
+    # named test_the_changelog_ends_with_v1_1145_and_the_status_line_leads_with_it until v1.1146 (row SPLIT1),
+    # whose line follows it and whose clause leads
     line = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")
-    assert line[-1] == LINE
-    assert line[-2].startswith("- v1.1144 (2026-12-27): ")
+    assert line[-2] == LINE
+    assert line[-3].startswith("- v1.1144 (2026-12-27): ")
+    assert line[-1].startswith("- v1.1146 (2026-12-27): ")  # from v1.1146 (row SPLIT1)
     assert sum(x.startswith("- v1.1145 ") for x in line) == 1
     assert _no_dash(LINE) and len(LINE.encode("utf-8")) <= 600 and " bytes" not in LINE
     status = _lines()[2]
-    assert status.startswith("Status: v1.1145, 2026-12-27 (" + CLAUSE + "; v1.1144, spec, code and tests: ")
-    assert status.endswith("(row CI38f)" + END) and "(row REPBY1)" not in status and "; v1.1140, " not in status
+    assert status.startswith("Status: v1.1146, 2026-12-27 (v1.1146, ")  # the newest version leads (each version moves this pin)
+    assert status.count("(row SPLIT1); " + CLAUSE + "; v1.1144, spec, code and tests: ") == 1  # from v1.1146 (row SPLIT1)
+    assert status.endswith("(row CI38g)" + END) and "(row REPBY1)" not in status and "; v1.1140, " not in status  # from v1.1146 (row SPLIT1)
+    assert "; v1.1141, " not in status and "(row CI38f)" not in status  # from v1.1146 (row SPLIT1)
     assert status.count("; v1.") == 4 and _no_dash(status) and len(status.encode("utf-8")) <= 6000
