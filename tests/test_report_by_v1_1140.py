@@ -9,6 +9,7 @@ v1.1139. Committed ahead of the code (v1.1140 red commit).
 import ast
 import enum
 import inspect
+import sys
 from pathlib import Path
 
 import pytest
@@ -32,10 +33,29 @@ LINE = ("- v1.1140 (2026-12-26): spec, code and tests (8.3, row REPBY1, SCOUT it
         "report key None; use model, task, ...`, the value by its `repr`, where it ended in a bare `AttributeError` or "
         "`TypeError`; every `str` key, a subclass's included, groups as before.")
 KEYS = ["model", "task", "flavor", "family", "pricing_basis", "basis", "pinned_by", "policy", "tag:team"]
-# (id, by, the shown value): the probe's None and 5, a bool, a float, bytes, an int whose repr raises and a list
+LONG = 10 ** 5000
+RAISED = "a value of type int whose repr raised"
+
+
+def _repr_or_raised(value):
+    """The value's repr, or the words for one whose repr raises (review iter-1134 should-fix 1: `10**5000`'s
+    raises only under a digit limit below 5,000, the default 4,300)."""
+    try:
+        return repr(value)
+    except ValueError:
+        return RAISED
+
+
+def _limited():
+    """True when the interpreter limits an int's conversion to str below 5,000 digits."""
+    return 0 < getattr(sys, "get_int_max_str_digits", lambda: 0)() < 5000
+
+
+# (id, by, the shown value): the probe's None and 5, a bool, a float, bytes, an int whose repr raises under the
+# default digit limit, and a list
 BAD = [("None", None, "None"), ("int", 5, "5"), ("True", True, "True"), ("False", False, "False"),
        ("float", 1.5, "1.5"), ("bytes", b"model", "b'model'"),
-       ("long int", 10 ** 5000, "a value of type int whose repr raised"), ("list", ["model"], "['model']")]
+       ("long int", LONG, _repr_or_raised(LONG)), ("list", ["model"], "['model']")]
 
 
 def rec(call_id, **extra):
@@ -152,6 +172,53 @@ def test_an_unknown_str_subclass_value_keeps_the_str_words():
     assert str(caught.value) == _words("'bogus'")
 
 
+class Unknown(str, enum.Enum):
+    BOGUS = "bogus"
+
+
+def test_an_unknown_str_enum_member_is_refused_by_its_repr():
+    # review iter-1134 nit 6: refused in its own repr, as at v1.1139
+    with pytest.raises(ValueError) as caught:
+        report(RECORDS, by=Unknown.BOGUS)
+    assert str(caught.value) == _words(repr(Unknown.BOGUS))
+    assert repr(Unknown.BOGUS) == "<Unknown.BOGUS: 'bogus'>"
+
+
+class BadRepr(str):
+    def __repr__(self):
+        raise RuntimeError("boom")
+
+
+def test_a_subclass_whose_repr_raises_is_refused_through_the_grouper():
+    # review iter-1134 should-fix 2: to v1.1139 the RuntimeError left report
+    with pytest.raises(ValueError) as caught:
+        report(RECORDS, by=BadRepr("bogus"))
+    assert str(caught.value) == _words("a value of type BadRepr whose repr raised")
+
+
+@pytest.mark.parametrize("flag, words", [
+    ("anomalies", "anomalies=True groups by model or task alone, since an anomaly record holds no other key "
+                   "report groups by, got by="),
+    ("rate_limited", "rate_limited=True groups by task, flavor, policy or tag:<key> alone, since a throttle "
+                      "record holds no other key report groups by, got by="),
+    ("deadline_cut", "deadline_cut=True groups by task, flavor, policy or tag:<key> alone, since a deadline "
+                      "record holds no other key report groups by, got by=")])
+def test_a_subclass_whose_repr_raises_is_refused_through_a_flag(flag, words):
+    by = BadRepr("family")
+    with pytest.raises(ValueError) as caught:
+        report(RECORDS, by=by, **{flag: True})
+    assert str(caught.value) == words + "a value of type BadRepr whose repr raised"
+
+
+def test_a_long_int_is_shown_as_its_repr_raised_under_the_default_limit():
+    # review iter-1134 should-fix 1: the words hold under a digit limit below 5,000, digits otherwise
+    with pytest.raises(ValueError) as caught:
+        report(RECORDS, by=LONG)
+    assert str(caught.value) == _words(_repr_or_raised(LONG))
+    if _limited():
+        assert str(caught.value) == _words(RAISED)
+
+
 # --- every str key as before ----------------------------------------------------------------------------------------
 
 @pytest.mark.parametrize("by", KEYS)
@@ -178,11 +245,19 @@ def test_the_grouper_refuses_a_by_that_is_no_str_first():
     assert monitor_module._shown is model_routing.stats._shown
 
 
+def test_every_refusal_that_shows_by_shows_it_by_shown():
+    # review iter-1134 should-fix 2
+    for fn, count in ((monitor_module._grouper, 2), (monitor_module.report, 3)):
+        src = inspect.getsource(fn)
+        assert "by!r" not in src and src.count("_shown(by)") == count
+
+
 def test_the_docstring_names_the_rule():
     doc = " ".join(report.__doc__.split())
     assert ("From v1.1140 (DESIGN 8.3, row REPBY1) a ``by`` that is no ``str`` raises ``ValueError`` in the words an "
-            "unknown ``str`` key gets, the value shown by its ``repr``, where it ended in a bare ``AttributeError``; "
-            "a ``str`` subclass is taken." in doc)
+            "unknown ``str`` key gets, the value shown by its ``repr``, where it ended in a bare ``AttributeError`` "
+            "or ``TypeError``; a ``str`` subclass is taken, and every refusal that shows ``by`` shows it by "
+            "``_shown``." in doc)  # review iter-1134 nit 4: or TypeError
 
 
 def test_the_package_keeps_its_names():
@@ -216,13 +291,12 @@ def test_the_block_follows_v1_1077s_bullet_and_ends_8_3():
 def test_the_block_states_the_words_the_code_gives():
     lines, at, end = _block()
     text = "\n".join(lines[at:end])
-    for by, shown in ((None, "None"),):
-        with pytest.raises(ValueError) as caught:
-            report(RECORDS, by=by)
-        assert "`" + str(caught.value) + "`" in text
-    for _, by, shown in BAD:
-        if by not in (False, 1.5, ["model"]):
-            assert "`unknown report key " + shown + "; use " in text
+    with pytest.raises(ValueError) as caught:  # review iter-1134 nit 5: no one-tuple loop
+        report(RECORDS, by=None)
+    assert "`" + str(caught.value) + "`" in text
+    for shown in ("5", "True", "b'model'", RAISED, "a value of type <type> whose repr raised"):
+        assert "`unknown report key " + shown + "; use ...`" in text
+    assert "`got by=a value of type <type> whose repr raised`" in text and "4,300 digits" in text
     assert "`unknown report key 'bogus'" + USE + "`" in text
     assert "`AttributeError: 'NoneType' object has no attribute 'startswith'`" in text
     assert "`TypeError: startswith first arg must be bytes or a tuple of bytes, not str`" in text

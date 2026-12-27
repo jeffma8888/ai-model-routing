@@ -474,7 +474,7 @@ def _grouper(by: str):
     if by.startswith("tag:") and len(by) > 4:
         key = by[4:]
         return lambda rec: (rec.get("tags") or {}).get(key, NO_TAG)
-    raise ValueError(f"unknown report key {by!r}; use model, task, flavor, family, pricing_basis, "
+    raise ValueError(f"unknown report key {_shown(by)}; use model, task, flavor, family, pricing_basis, "
                      "basis, pinned_by, policy or tag:<key>")
 
 
@@ -552,8 +552,8 @@ def report(records: Iterable[dict], by: str = "model",
     policy label, the records of a call under no policy under ``(none)`` (v1.643).
 
     From v1.1140 (DESIGN 8.3, row REPBY1) a ``by`` that is no ``str`` raises ``ValueError`` in the words an
-    unknown ``str`` key gets, the value shown by its ``repr``, where it ended in a bare ``AttributeError``; a
-    ``str`` subclass is taken.
+    unknown ``str`` key gets, the value shown by its ``repr``, where it ended in a bare ``AttributeError`` or
+    ``TypeError``; a ``str`` subclass is taken, and every refusal that shows ``by`` shows it by ``_shown``.
 
     Attempt-level sums use each attempt; call-level counts (``calls``,
     ``failed_calls``, ``fallback_calls``) use the group of the call's final
@@ -661,13 +661,13 @@ def report(records: Iterable[dict], by: str = "model",
     group_of = _grouper(by)
     if anomalies and by not in ("model", "task"):
         raise ValueError("anomalies=True groups by model or task alone, since an anomaly record holds no other "
-                         f"key report groups by, got by={by!r}")
+                         f"key report groups by, got by={_shown(by)}")  # DESIGN 8.3 v1.1140: by _shown
     if rate_limited and by not in ("task", "flavor", "policy") and not by.startswith("tag:"):   # v1.815
         raise ValueError("rate_limited=True groups by task, flavor, policy or tag:<key> alone, since a throttle "
-                         f"record holds no other key report groups by, got by={by!r}")
+                         f"record holds no other key report groups by, got by={_shown(by)}")
     if deadline_cut and by not in ("task", "flavor", "policy") and not by.startswith("tag:"):   # v1.892
         raise ValueError("deadline_cut=True groups by task, flavor, policy or tag:<key> alone, since a deadline "
-                         f"record holds no other key report groups by, got by={by!r}")
+                         f"record holds no other key report groups by, got by={_shown(by)}")
     tag = by[4:] if by.startswith("tag:") else None   # DESIGN 8.3 v1.1075: _grouper refused a bare "tag:"
     kept: List[dict] = []
     flagged: List[dict] = []
