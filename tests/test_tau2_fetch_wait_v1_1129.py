@@ -8,7 +8,8 @@ Backend.max_conn reached` 7.54 s after it started, three attempts at once. The o
 keep retrying at once until row CI38b.
 Committed ahead of the code (v1.1129 red commit). Restated by v1.1130 (row CI38e,
 tests/test_tau2_refusal_backoff_v1_1130.py): a file's first refusal raises its attempts to `REFUSED_ATTEMPTS = 6`
-and the k-th refusal's wait is at least 10 times 2 to the k - 1 seconds, so two tests here read that rule.
+and the k-th refusal's wait is at least 10 times 2 to the k - 1 seconds, so two tests here read that rule; and by
+v1.1141 (row CI38f), whose `REFUSED_ATTEMPTS = 12` makes the twelfth attempt the last.
 """
 
 import email.message
@@ -130,13 +131,15 @@ def test_three_refusals_no_longer_end_the_file(monkeypatch, tmp_path):
 @pytest.mark.parametrize("code", [429, 503])
 def test_the_last_attempt_never_waits(monkeypatch, tmp_path, code):
     # until v1.1130 (row CI38e) the third attempt was the last, so two timeouts and a refusal raised with no wait;
-    # from v1.1130 that refusal raises the file's attempts to six, and the sixth raises with no wait
-    failures = [TimeoutError("t"), TimeoutError("t")] + [http_error(code, "30")] * 4
+    # from v1.1130 that refusal raises the file's attempts to six, and the sixth raises with no wait; from v1.1141
+    # (row CI38f) to twelve, and the twelfth raises with no wait (four refusals until v1.1141)
+    failures = [TimeoutError("t"), TimeoutError("t")] + [http_error(code, "30")] * 10
     mod, calls, dest = run(monkeypatch, tmp_path, failures)
     with pytest.raises(OSError):
         mod.fetch(tmp_path / "cache")
-    assert calls == ["open", "open", "open", ("sleep", 30), "open", ("sleep", 30), "open", ("sleep", 40), "open"]
-    assert not dest.exists()
+    assert calls == ["open", "open", "open", ("sleep", 30), "open", ("sleep", 30), "open", ("sleep", 40), "open"] + [
+        ("sleep", 60), "open"] * 6
+    assert calls.count("open") == 12 and not dest.exists()
 
 
 def test_two_refusals_then_a_success_keep_the_file(monkeypatch, tmp_path):

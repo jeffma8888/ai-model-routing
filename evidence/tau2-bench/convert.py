@@ -32,7 +32,7 @@ TIMEOUT = 60
 ATTEMPTS = 3  # tries per missing file, at once (DESIGN.md 12.13 v1.406), or after a wait following a 429 or 503 (12.14 v1.1129), REFUSED_ATTEMPTS once refused (v1.1130)
 WAIT_DEFAULT = 10  # seconds after a 429 or 503 with no usable Retry-After, and the least wait after one (DESIGN.md 12.14 v1.1129, as 12.16)
 WAIT_CAP = 60  # the most seconds a Retry-After is waited (DESIGN.md 12.14 v1.1129, as 12.16)
-REFUSED_ATTEMPTS = 6  # tries per missing file once an attempt at it gets a 429 or 503 (DESIGN.md 12.14 v1.1130, row CI38e)
+REFUSED_ATTEMPTS = 12  # tries per missing file once an attempt at it gets a 429 or 503 (DESIGN.md 12.14 v1.1130, row CI38e; 6 until v1.1141, row CI38f)
 _TAIL = "_gpt-4.1-2025-04-14_4trials.json"
 # name: (bytes, sha256), in ascending name order
 FILES = {
@@ -95,7 +95,8 @@ def fetch(cache_dir=None) -> Path:
     429 or 503 is followed by `time.sleep(_wait_s(exc))`, as in 12.16, and any other failed attempt by the next at
     once. From v1.1130 (12.14, row CI38e) a file's first 429 or 503 raises its attempts from ATTEMPTS to
     REFUSED_ATTEMPTS, and the sleep after its k-th refusal is the larger of `_wait_s(exc)` and
-    `min(WAIT_DEFAULT * 2 ** (k - 1), WAIT_CAP)`, 10, 20, 40, 60 and 60 seconds; the last attempt never waits."""
+    `min(WAIT_DEFAULT * 2 ** (k - 1), WAIT_CAP)`, 10, 20, 40 and then 60 seconds; the last attempt never waits. From
+    v1.1141 (row CI38f) REFUSED_ATTEMPTS is 12, not 6, so a refused file waits 550 seconds at most, not 190."""
     folder = Path(cache_dir) if cache_dir is not None else default_cache_dir()
     folder.mkdir(parents=True, exist_ok=True)
     for name, (size, sha256) in FILES.items():
