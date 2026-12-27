@@ -34,7 +34,8 @@ EVIDENCE_FILES = 98  # 86 until v1.772 (row P2c2) added evidence/longtail-swe/re
 # 94 until v1.914 (row ENSEMBLE3a) added evidence/routerbench/panel.py and panel.json
 # 96 until v1.920 (row ENSEMBLE4a) added evidence/llmrouterbench/panel.py and panel.json
 # v1.860 (row T122): d06ae0fec5e6d7a0f0d26fa36a04cf2d6de9e34c15ce3043ae965e5516768aea, its non-path check
-EVIDENCE_SHA256 = "092f6625721627c1378d10f5c4828f6024f51b28a65b742c90a35869e443fc7b"  # v1.1141: the tau2-bench converter's REFUSED_ATTEMPTS 12
+EVIDENCE_SHA256 = "217afbb487921b4cce8b7a912b45aca6afe02b301bfb76dc6475d13eca675078"  # v1.1142: the LiveCodeBench converter's REFUSED_ATTEMPTS 12
+# 092f6625721627c1378d10f5c4828f6024f51b28a65b742c90a35869e443fc7b from v1.1141 until v1.1142 (row CI38g: evidence/livecodebench/convert.py gives a refused file twelve attempts)
 # 4902f4e055c02ae3b94ca32e62823a16759ce4db6bfc55f7dfda0bfefa9b77c8 from v1.1130 until v1.1141 (row CI38f: evidence/tau2-bench/convert.py gives a refused file twelve attempts)
 # 01f467b10660547f10a203f6f02a73d8955315a639e4a9d44c73d2dc2bf63604 at v1.1130 before review iter-1118 nit 1 (the ATTEMPTS comment names REFUSED_ATTEMPTS)
 # 88607180f80d0fb98360015e76979a97518e4bb47d5cfd9926497318c29b8c5e from v1.1129 until v1.1130 (row CI38e: evidence/tau2-bench/convert.py gives a refused file six attempts)

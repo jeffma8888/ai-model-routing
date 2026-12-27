@@ -27,9 +27,10 @@ LICENCE = "MIT"
 BASE_URL = f"https://raw.githubusercontent.com/LiveCodeBench/submissions/{REVISION}/"
 TASK = "code_generation"
 TIMEOUT = 60
-ATTEMPTS = 3  # tries per missing file, at once (DESIGN.md 12.13 v1.406), or after a wait following a 429 or 503 (12.16 v1.1107)
+ATTEMPTS = 3  # tries per missing file, at once (DESIGN.md 12.13 v1.406), or after a wait following a 429 or 503 (12.16 v1.1107), REFUSED_ATTEMPTS once refused (v1.1142)
 WAIT_DEFAULT = 10  # seconds after a 429 or 503 with no usable Retry-After (DESIGN.md 12.16 v1.1107), and the least wait after one (v1.1116)
 WAIT_CAP = 60  # the most seconds a Retry-After is waited (DESIGN.md 12.16 v1.1107)
+REFUSED_ATTEMPTS = 12  # tries per missing file once an attempt at it gets a 429 or 503 (DESIGN.md 12.16 v1.1142, row CI38g, as 12.14's)
 # "<folder>/<file name>": (bytes, sha256), in ascending path order
 FILES = {
     'Claude-3-Haiku/Scenario.codegeneration_10_0.2_eval_all.json': (21175537, 'd4dde49c99058f4fac9e9faeb739c59e3024b062d29c1fa8a875a92ef5e15edb'),
@@ -287,7 +288,10 @@ def fetch(cache_dir=None) -> Path:
     """Return the cache folder once every file in FILES is in it and verified. A missing file is tried up to
     ATTEMPTS times (DESIGN.md 12.13 v1.406); from v1.1107 (12.16, row CI38a) an attempt but the last that gets an HTTP
     429 or 503 is followed by `time.sleep(_wait_s(exc))`, at least WAIT_DEFAULT seconds from v1.1116 (row CI38c), and
-    any other failed attempt by the next at once."""
+    any other failed attempt by the next at once. From v1.1142 (row CI38g) a file's first 429 or 503 raises its attempts
+    from ATTEMPTS to REFUSED_ATTEMPTS, and the sleep after its k-th refusal is the larger of `_wait_s(exc)` and
+    `min(WAIT_DEFAULT * 2 ** (k - 1), WAIT_CAP)`, 10, 20, 40 and then 60 seconds, as in 12.14; the last attempt never
+    waits."""
     root = Path(cache_dir) if cache_dir is not None else default_cache_dir()
     root.mkdir(parents=True, exist_ok=True)
     for name, (size, sha256) in FILES.items():
@@ -298,7 +302,9 @@ def fetch(cache_dir=None) -> Path:
         dest.parent.mkdir(parents=True, exist_ok=True)
         part = dest.with_name(dest.name + ".part")
         try:
-            for attempt in range(1, ATTEMPTS + 1):
+            limit, refusals, attempt = ATTEMPTS, 0, 0
+            while True:
+                attempt += 1
                 try:
                     with urllib.request.urlopen(BASE_URL + urllib.parse.quote(name), timeout=TIMEOUT) as resp, open(part, "wb") as out:
                         for block in iter(lambda: resp.read(1 << 20), b""):
@@ -307,11 +313,14 @@ def fetch(cache_dir=None) -> Path:
                 except ValueError:
                     raise
                 except Exception as exc:
-                    if attempt == ATTEMPTS:
-                        raise OSError(f"{name}: download failed: {exc}") from exc
                     wait = _wait_s(exc)
                     if wait is not None:
-                        time.sleep(wait)
+                        refusals += 1
+                        limit = REFUSED_ATTEMPTS
+                    if attempt >= limit:
+                        raise OSError(f"{name}: download failed: {exc}") from exc
+                    if wait is not None:
+                        time.sleep(max(wait, min(WAIT_DEFAULT * 2 ** (refusals - 1), WAIT_CAP)))
             verify(part, size, sha256)
             part.replace(dest)
         finally:
