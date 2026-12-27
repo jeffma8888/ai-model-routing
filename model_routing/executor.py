@@ -114,20 +114,48 @@ class WorkflowRun:
         return line
 
 
-def estimate_prompt_tokens(messages: Iterable[object], chars_per_token: float = 4.0) -> int:
+def estimate_prompt_tokens(messages: Iterable[Mapping], chars_per_token: float = 4.0) -> int:
     """Estimate the tokens of a request's messages as characters / ``chars_per_token``, rounded up.
 
-    Counts every message's string ``content`` and the ``text`` of each ``{"type": "text"}``
-    part of a list ``content``; any other part, message or content adds 0 (DESIGN 7 v1.507).
+    Counts every ``dict`` message's string ``content`` and the ``text`` of each ``{"type": "text"}``
+    part of a list ``content``; any other part, content or mapping adds 0 (DESIGN 7 v1.507).
     A rough heuristic for English text that under-counts code and non-Latin scripts: a caller
     with a tokenizer should pass the real count as ``prompt_tokens``. Raises ``ValueError``
-    unless ``chars_per_token`` is a finite number above 0 that is not a bool.
+    unless ``chars_per_token`` is a finite number above 0 that is not a bool, and then unless
+    ``messages`` is an iterable of mappings (a list, tuple or generator), not a ``str``,
+    ``bytes``, ``bytearray`` or one mapping, naming its type or its first bad item (DESIGN 7 v1.1144).
     """
     if isinstance(chars_per_token, bool) or not isinstance(chars_per_token, (int, float)) \
             or (isinstance(chars_per_token, float) and not math.isfinite(chars_per_token)) \
             or chars_per_token <= 0:
         raise ValueError(f"chars_per_token must be a finite number above 0, "
                          f"got {chars_per_token!r}")
+    return _count_prompt_tokens(_check_estimate_messages(messages), chars_per_token)
+
+
+def _check_estimate_messages(messages) -> list:
+    """DESIGN 7 v1.1144: ``messages`` as a list, once each item is a mapping; ``.call``'s item words (v1.1076), and a
+    ``str``, ``bytes``, ``bytearray``, mapping or non-iterable refused whole, naming its type."""
+    if isinstance(messages, (str, bytes, bytearray, Mapping)):
+        items = None
+    else:
+        try:
+            items = iter(messages)
+        except TypeError:
+            items = None
+    if items is None:
+        raise ValueError(f"messages must be an iterable of mappings, got {type(messages).__name__}")
+    checked = []
+    for index, message in enumerate(items):
+        if not isinstance(message, Mapping):
+            raise ValueError(f"messages item {index} must be a mapping, got {type(message).__name__}")
+        checked.append(message)
+    return checked
+
+
+def _count_prompt_tokens(messages, chars_per_token: float = 4.0) -> int:
+    """v1.507's count, unchecked (DESIGN 7 v1.1144): the executor's own estimates, whose messages its entry points
+    checked first (v1.1076) or a procedure handle passes as ``fn`` built them, read the messages through it alone."""
     chars = 0
     for message in messages:
         if not isinstance(message, dict):
@@ -466,7 +494,7 @@ class Executor:
         tags, seconds = _call_tags(tags), _deadline_seconds(deadline_s)  # DESIGN 7 v1.1074, then v1.876's deadline
         deadline = None if seconds is None else (_clock_read(self.clock()), seconds)  # the call's one start read
         estimated = prompt_tokens is None
-        size = estimate_prompt_tokens(messages) if estimated else prompt_tokens
+        size = _count_prompt_tokens(messages) if estimated else prompt_tokens
         decision = self.router.select(task_name, flavor=flavor,
                                       generator_model=generator_model,
                                       exclude_models=exclude_models, prompt_tokens=size,
@@ -1050,7 +1078,7 @@ class Executor:
                                      f"not a list")
                 _check_messages(messages, f"step_messages for step {step!r}")  # DESIGN 7 v1.1076: before its select
             check = validate.get(step) if isinstance(validate, Mapping) else validate
-            size = estimate_prompt_tokens(messages)
+            size = _count_prompt_tokens(messages)
             generator = None  # DESIGN 7 v1.748: the model that answered the step this one checks, if any
             if step in checked_by:
                 generator = self._answering_model(results[steps.index(checked_by[step])], by_proc)
@@ -1691,7 +1719,7 @@ class Executor:
         if scope is None:
             return self._provider_call(model_id, messages, task, registry, deadline, any_provider)
         name, tags, prompt, out, refused, note = scope
-        size_in = estimate_prompt_tokens(messages) if prompt is None else prompt
+        size_in = _count_prompt_tokens(messages) if prompt is None else prompt
         estimate = float(registry.get(model_id).cost(size_in, out)) if model_id in registry else 0.0
         extra = self._at()
         if self._strict:  # DESIGN 7 v1.597: None for a model outside the registry
@@ -1982,7 +2010,7 @@ _LIMITER_METHODS = ("reserve", "reserve_all", "close")
 def _bound(task, decision, messages, size) -> int:
     """A reservation's token bound, the call's prompt tokens, given in ``size`` or estimated, plus the expected
     output: one bound for plain entries, cascade legs and shadows (DESIGN 7 v1.792 and v1.794)."""
-    return (estimate_prompt_tokens(messages) if size is None else size[0]) + _expected_output(task, decision)
+    return (_count_prompt_tokens(messages) if size is None else size[0]) + _expected_output(task, decision)
 
 
 def _takes_time_left(provider) -> bool:

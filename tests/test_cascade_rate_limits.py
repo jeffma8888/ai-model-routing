@@ -298,7 +298,8 @@ def test_cascade_records_are_equal_with_no_limiter_and_with_one_that_refuses_not
 def test_the_bound_and_the_expected_output_are_each_written_once_in_the_executor():
     source = (ROOT / "model_routing" / "executor.py").read_text(encoding="utf-8")
     assert source.count('"expected_output_tokens", task.expected_output_tokens)') == 1
-    assert source.count("estimate_prompt_tokens(messages) if size is None else size[0]") == 1
+    # read estimate_prompt_tokens until v1.1144 (row EST1), from which the executor counts by _count_prompt_tokens
+    assert source.count("_count_prompt_tokens(messages) if size is None else size[0]") == 1
 
 
 # --- the spec, CHANGELOG and Status lines ------------------------------------------------------------------------------
