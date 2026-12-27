@@ -606,7 +606,10 @@ def _json_value(path: PathLike):
     ``<path>: not JSON: nested too deep``, with no place in the text, since the decoder gives none and the depth it
     gives up at differs by Python version (DESIGN 4.8 v1.1056, row JSON3). From v1.1060 a value it parsed that holds
     lists and objects more than 1,000 deep raises that ``ValueError`` too, by ``_too_deep``, since from 3.14 the
-    decoder reads deeper than a reader's later steps do (DESIGN 4.8 v1.1060, row JSON5)."""
+    decoder reads deeper than a reader's later steps do (DESIGN 4.8 v1.1060, row JSON5). From v1.1137 any other
+    ``ValueError`` of the parse, on Python 3.10 to 3.14 an integer with more digits than
+    ``sys.get_int_max_str_digits()`` allows, raises ``ValueError``, ``<path>: not JSON: <the error>``, the
+    interpreter's words, which name no file (DESIGN 4.8 v1.1137, row JSON6)."""
     text = _json_text(path)
     try:
         value = json.loads(text, object_pairs_hook=_one_name_each)
@@ -617,6 +620,8 @@ def _json_value(path: PathLike):
         raise json.JSONDecodeError(f"{path}: duplicate name {name!r} in one object", text, pos) from None
     except RecursionError:  # DESIGN 4.8 v1.1056 (row JSON3): a text nested deeper than the decoder reads
         raise ValueError(f"{path}: not JSON: nested too deep") from None
+    except ValueError as exc:  # DESIGN 4.8 v1.1137 (row JSON6): an integer past the interpreter's digits limit
+        raise ValueError(f"{path}: not JSON: {exc}") from None
     if _too_deep(text, value):  # DESIGN 4.8 v1.1060 (row JSON5): deeper than a reader's later steps may read
         raise ValueError(f"{path}: not JSON: nested too deep")
     return value
