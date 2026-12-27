@@ -1,0 +1,207 @@
+"""DESIGN 4.8 v1.1137 (row JSON6, SCOUT iter 1130 probe; 4.8 v1.977, v1.979 and v1.1056, 8.2): a JSON file read
+whole that holds an integer with more digits than the interpreter converts, `sys.get_int_max_str_digits()`, is refused
+naming its file, `<path>: not JSON: <the error>`, as any other text that is no JSON is, where to v1.1136 the seven
+readers let the interpreter's plain `ValueError` out naming no file. The interpreter's words differ by version, so each
+test reads them from `int` on the same digits at run time. Committed ahead of the code (v1.1137 red commit).
+"""
+
+import ast
+import json
+import sys
+from pathlib import Path
+
+import pytest
+
+import model_routing
+from model_routing import load_records
+from model_routing.tasks import _json_value
+from test_json_files_not_json_v1_977 import NAMES, READ
+from test_log_bom_v1_981 import run
+
+ROOT = Path(__file__).resolve().parents[1]
+DESIGN = ROOT / "DESIGN.md"
+CHANGELOG = ROOT / "CHANGELOG.md"
+TASKS = ROOT / "model_routing" / "tasks.py"
+NO_DASH = ("\u2013", "\u2014")
+END = "; earlier versions are in CHANGELOG.md)"
+LIMIT = getattr(sys, "get_int_max_str_digits", lambda: 0)()  # 0: no limit, or an interpreter without one
+past = pytest.mark.skipif(LIMIT == 0, reason="this interpreter converts an integer of any length (limit 0)")
+W310 = ("Exceeds the limit (4300) for integer string conversion: value has 4301 digits; use "
+        "sys.set_int_max_str_digits() to increase the limit")  # the 3.10.20 words the block quotes
+W311 = W310.replace("(4300)", "(4300 digits)")  # the 3.11.15 to 3.14.4 words
+TWICE = '{"a": 1, "a": 2}'
+CLAUSE = "v1.1137, spec, code and tests: a JSON file read whole whose integer has more digits than the interpreter converts is refused as `<path>: not JSON: <the error>`, naming the file, as any other text that is no JSON is, where the interpreter's words named none (row JSON6)"
+LINE = "- v1.1137 (2026-12-26): spec, code and tests (4.8, row JSON6, SCOUT iter 1130 probe). The seven readers of a whole JSON file refuse an integer with more digits than `sys.get_int_max_str_digits()` allows as `<path>: not JSON: <the error>`, naming the file, where they let the interpreter's words out naming none; a file whose integers are within the limit reads as before."
+
+
+def digits(n):
+    return "1" * n
+
+
+def words(n):
+    """The interpreter's own words on an integer of ``n`` digits."""
+    try:
+        int(digits(n))
+    except ValueError as exc:
+        return str(exc)
+    raise AssertionError(f"{n} digits convert")
+
+
+N = digits(LIMIT + 1)
+BIG = '{"n": ' + N + "}"
+
+
+def refused(name, path):
+    with pytest.raises(ValueError) as caught:
+        READ[name](path)
+    return caught.value
+
+
+def _lines():
+    return DESIGN.read_text(encoding="utf-8").split("\n")
+
+
+def _no_dash(text):
+    return not any(d in text for d in NO_DASH)
+
+
+# --- a file read whole ----------------------------------------------------------------------------------------------
+
+@past
+@pytest.mark.parametrize("name", NAMES)
+def test_each_reader_refuses_a_number_past_the_limit_naming_the_file(tmp_path, name):
+    path = tmp_path / "big.json"
+    path.write_text(BIG, encoding="utf-8")
+    got = refused(name, path)
+    assert type(got) is ValueError  # not json.JSONDecodeError: the decoder gives no place (4.8 v1.1137 Type)
+    assert str(got) == f"{path}: not JSON: {words(LIMIT + 1)}"
+    assert got.__cause__ is None and got.__suppress_context__  # raised from None
+
+
+@past
+def test_the_path_is_named_as_the_caller_gave_it(tmp_path, monkeypatch):
+    (tmp_path / "f.json").write_text(BIG, encoding="utf-8")
+    monkeypatch.chdir(tmp_path)
+    assert str(refused("load_tasks", "f.json")) == f"f.json: not JSON: {words(LIMIT + 1)}"
+    assert str(refused("Registry.load", Path("f.json"))) == f"f.json: not JSON: {words(LIMIT + 1)}"
+
+
+@past
+def test_a_number_at_the_limit_and_a_long_fraction_read_as_before(tmp_path):
+    path = tmp_path / "f.json"
+    path.write_text('{"n": ' + digits(LIMIT) + ', "x": 1.' + digits(5000) + "}", encoding="utf-8")
+    value = _json_value(path)
+    assert value == {"n": int(digits(LIMIT)), "x": float("1." + digits(5000))}
+
+
+@pytest.mark.skipif(not hasattr(sys, "set_int_max_str_digits"), reason="no int digits limit to set")
+def test_with_the_limit_at_0_the_number_reads_as_before(tmp_path):
+    path = tmp_path / "f.json"
+    path.write_text('{"n": ' + digits(5000) + "}", encoding="utf-8")
+    old = sys.get_int_max_str_digits()
+    sys.set_int_max_str_digits(0)
+    try:
+        value = _json_value(path)
+        assert value == {"n": int(digits(5000))}
+    finally:
+        sys.set_int_max_str_digits(old)
+    assert sys.get_int_max_str_digits() == old
+
+
+@past
+@pytest.mark.parametrize("data, want", [
+    ("[1 2, " + N + "]", "not JSON: Expecting ',' delimiter: line 1 column 4 (char 3)"),
+    ("[" + TWICE + ", " + N + "]", "duplicate name 'a' in one object: line 1 column 11 (char 10)"),
+    ("[" + N + ", 1 2]", None),
+    ("[" + N + ", " + TWICE + "]", None),
+], ids=["no-json-first", "twice-first", "number-then-no-json", "number-then-twice"])
+def test_the_decoder_meets_the_number_as_it_reads(tmp_path, data, want):
+    path = tmp_path / "f.json"
+    path.write_text(data, encoding="utf-8")
+    got = refused("load_tasks", path)
+    assert str(got) == f"{path}: {want or 'not JSON: ' + words(LIMIT + 1)}"
+
+
+@past
+@pytest.mark.parametrize("option", ["--tasks", "--registry", "--policy"])
+def test_select_prints_one_error_line_and_exits_2(tmp_path, option):
+    path = tmp_path / "big.json"
+    path.write_text(BIG, encoding="utf-8")
+    assert run(["select", "faithfulness_judge", option, str(path)]) == (
+        2, "", f"error: {path}: not JSON: {words(LIMIT + 1)}\n")
+
+
+@past
+def test_a_json_lines_file_keeps_its_refusal(tmp_path):
+    path = tmp_path / "big.jsonl"
+    path.write_text(BIG + "\n", encoding="utf-8")
+    with pytest.raises(ValueError) as caught:
+        load_records(path)
+    assert str(caught.value) == f"{path}:1: invalid JSON: {words(LIMIT + 1)}"
+
+
+# --- code and spec ----------------------------------------------------------------------------------------------------
+
+def test_json_value_turns_any_other_value_error_into_its_refusal():
+    tree = ast.parse(TASKS.read_text(encoding="utf-8"))
+    [fn] = [n for n in tree.body if isinstance(n, ast.FunctionDef) and n.name == "_json_value"]
+    [handle] = [n for n in fn.body if isinstance(n, ast.Try)]
+    assert [ast.unparse(h.type) for h in handle.handlers] == [
+        "json.JSONDecodeError", "_NameTwice", "RecursionError", "ValueError"]
+    last = handle.handlers[-1]
+    assert last.name == "exc" and [ast.unparse(x) for x in last.body] == [
+        "raise ValueError(f'{path}: not JSON: {exc}') from None"]
+
+
+def test_the_docstring_names_the_rule():
+    assert "DESIGN 4.8 v1.1137" in " ".join(_json_value.__doc__.split())
+
+
+def test_the_package_keeps_its_names():
+    assert len(model_routing.__all__) == 93
+
+
+def _block():
+    lines = _lines()
+    at = [i for i, x in enumerate(lines) if x.startswith("- v1.1137 a number with more digits than the interpreter "
+                                                         "converts (row JSON6, ")]
+    assert len(at) == 1
+    at = at[0]
+    end = next(i for i in range(at + 1, len(lines)) if not lines[i].startswith("  - "))
+    return lines, at, end
+
+
+def test_the_block_follows_v1_1124s_and_ends_4_8():
+    lines, at, end = _block()
+    assert lines[at - 1].startswith("  - Tests (tests/test_workflow_form_v1_1124.py): ")
+    assert lines[end] == "" and lines[end + 1] == "## 5. Routing (`router.py`)"
+    head = max(i for i in range(at) if lines[i].startswith("### "))
+    assert lines[head] == "### 4.8 Workflows (`tasks.py`, v1.709, row CHAIN1a)"
+    assert [x.split(":", 1)[0] for x in lines[at + 1:end]] == [
+        "  - Read", "  - Type", "  - Words", "  - The limit", "  - Order", "  - Messages", "  - Unchanged",
+        "  - Restated in place", "  - Code", "  - Tests (tests/test_json_int_digits_v1_1137.py)"]
+    for x in lines[at:end]:
+        assert _no_dash(x) and len(x.encode("utf-8")) <= 6000 and "``" not in x
+
+
+def test_the_block_states_the_words_the_code_gives():
+    lines, at, end = _block()
+    text = "\n".join(lines[at:end])
+    assert "`error: " + W310 + "`" in text  # the v1.1136 line, naming no file
+    assert "`error: FILE: not JSON: " + W310 + "`" in text and "`" + W311 + "`" in text
+    if LIMIT == 4300:
+        assert words(4301) in (W310, W311)
+    assert "`<path>: not JSON: <the error>`" in text
+    assert "`except ValueError as exc: raise ValueError(f\"{path}: not JSON: {exc}\") from None`" in text
+
+
+def test_the_changelog_ends_with_v1_1137_and_the_status_line_leads_with_it():
+    line = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")
+    assert line[-1] == LINE
+    assert line[-2].startswith("- v1.1136 (2026-12-26): ")
+    assert sum(x.startswith("- v1.1137 ") for x in line) == 1
+    assert _no_dash(LINE) and len(LINE.encode("utf-8")) <= 600 and " bytes" not in LINE
+    status = _lines()[2]
+    assert status.startswith("Status: v1.1137, 2026-12-26 (" + CLAUSE + "; v1.1136, spec, code and tests: ")
+    assert status.endswith("(row STKEY3)" + END) and "(row STKEY2)" not in status and "; v1.1132, " not in status
+    assert status.count("; v1.") == 4 and _no_dash(status) and len(status.encode("utf-8")) <= 6000

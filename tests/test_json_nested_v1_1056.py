@@ -90,9 +90,10 @@ def test_json_value_turns_the_recursion_error_into_its_refusal():
     tree = ast.parse(TASKS.read_text(encoding="utf-8"))
     [fn] = [n for n in tree.body if isinstance(n, ast.FunctionDef) and n.name == "_json_value"]
     [handle] = [n for n in fn.body if isinstance(n, ast.Try)]
-    assert [ast.unparse(h.type) for h in handle.handlers] == ["json.JSONDecodeError", "_NameTwice", "RecursionError"]
-    last = handle.handlers[-1]
-    assert last.name is None and [ast.unparse(x) for x in last.body] == [
+    assert [ast.unparse(h.type) for h in handle.handlers] == ["json.JSONDecodeError", "_NameTwice", "RecursionError",
+                                                              "ValueError"]  # from v1.1137 (row JSON6), the fourth
+    deep = handle.handlers[2]  # the last to v1.1136, the third from v1.1137 (row JSON6)
+    assert deep.name is None and [ast.unparse(x) for x in deep.body] == [
         "raise ValueError(f'{path}: not JSON: nested too deep') from None"]
 
 
@@ -240,17 +241,17 @@ def test_the_changelog_holds_v1_1056_and_its_clause_has_left_the_status_line():
     # test_the_changelog_holds_v1_1056_and_its_clause_ends_the_status_line until v1.1061 (row SAME3),
     # whose clause pushed v1.1056's off
     changelog = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")
-    assert changelog[-81] == LINE
-    assert changelog[-82].startswith("- v1.1055 (2026-12-20): ")
-    assert changelog[-80].startswith("- v1.1057 (2026-12-20): ")  # from v1.1057 (row CI43)
+    assert changelog[-82] == LINE
+    assert changelog[-83].startswith("- v1.1055 (2026-12-20): ")
+    assert changelog[-81].startswith("- v1.1057 (2026-12-20): ")  # from v1.1057 (row CI43)
     assert sum(x.startswith("- v1.1056 ") for x in changelog) == 1
     assert LINE.isascii() and not any(d in LINE for d in NO_DASH) and len(LINE.encode("utf-8")) <= 600
     assert " bytes" not in LINE  # a CHANGELOG line holds no byte count (15 v1.361)
     status = DESIGN.read_text(encoding="utf-8").split("\n")[2]
-    assert status.startswith("Status: v1.1136, 2026-12-26 (v1.1136, ")  # the newest version leads (each version moves this pin)
+    assert status.startswith("Status: v1.1137, 2026-12-26 (v1.1137, ")  # the newest version leads (each version moves this pin)
     assert CLAUSE not in status and "; v1.1056, " not in status and "(row JSON3)" not in status  # from v1.1061 (row SAME3)
     assert "; v1.1055, " not in status and "(row SAME2)" not in status  # from v1.1060 (row JSON5)
-    assert status.endswith(" (row STKEY2)" + END)  # from v1.1136 (row TASK4)
+    assert status.endswith(" (row STKEY3)" + END)  # from v1.1137 (row JSON6)
     assert "; v1.1051, " not in status and "(row ARGS6a)" not in status
     assert "; v1.1052, " not in status and "(row ARGS5a)" not in status  # from v1.1057 (row CI43)
     assert status.count("; v1.") == 4 and status.isascii() and len(status.encode("utf-8")) <= 6000
