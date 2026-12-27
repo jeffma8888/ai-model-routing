@@ -171,8 +171,8 @@ def test_the_ledger_and_the_report_name_no_file():
 
 # --- demo --budgets ------------------------------------------------------------------------------------------------
 
-@pytest.mark.parametrize("rows,words", [([dict(BASE, limit_usd=-1)], LIMIT), ([dict(BASE, mode="explode")], MODE),
-                                        ([BASE, BASE], TWICE)], ids=["limit", "mode", "repeated"])
+@pytest.mark.parametrize("rows,words", [([dict(BASE, **row)], words) for row, words in FIELDS] + [([BASE, BASE], TWICE)],
+                         ids=IDS + ["repeated"])  # each field, review iter-1132 nit 1
 def test_demo_budgets_exits_2_with_one_error_line_naming_the_file(tmp_path, rows, words):
     path = _file(tmp_path, *rows)
     out, err = io.StringIO(), io.StringIO()
@@ -251,8 +251,8 @@ def test_the_five_items_gain_their_restated_words():
     lines = _lines()
     sent = " From v1.1138 it names the file first, `<path>: <words>` (4.6 v1.1138; " + MARK + ")."
     commands = [x for x in lines if x.startswith("  - Commands: `load_budgets` passes ")
-                and x.endswith("; the line names no file, as v1.595's refusals name none." + sent)
-                or x.endswith("; the line names no file, as v1.1108's refusals name none." + sent)]
+                and (x.endswith("; the line names no file, as v1.595's refusals name none." + sent)
+                     or x.endswith("; the line names no file, as v1.1108's refusals name none." + sent))]  # nit 2
     assert len(commands) == 3
     [item] = [x for x in lines if x.startswith("- `load_budgets(path) -> tuple[Budget, ...]` reads ")]
     assert item.endswith(" a missing or unknown key or a repeated name raises `ValueError`. From v1.1138 each names "
