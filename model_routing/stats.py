@@ -381,6 +381,45 @@ def _planned_successes(success: float, items: int) -> int:
     return floor(Fraction(repr(float(success))) * items)
 
 
+_GAP_MIN = Fraction(1, 10**9)  # DESIGN 4.3 v1.1139: a smaller gap gives no start, so the scan runs from max_items
+
+
+def _scan_start(success: float, bar: float, confidence: float) -> Optional[int]:
+    """The count from which every count clears ``bar`` (DESIGN 4.3 v1.1139), or None for a gap below ``10**-9``.
+
+    With ``gap`` the exact decimal of ``success`` less ``bar``, ``d = 9 * gap / 10`` and ``f = bar + gap / 10``: the
+    least n with ``d * n - 1 > 0`` and ``(d * n - 1) ** 2 >= z * z * f * (1 - f) * n`` in exact arithmetic, ``z`` the
+    float ``wilson_lower_bound`` uses. A float estimate of the root is checked and narrowed by exact bisection.
+    """
+    gap = Fraction(repr(float(success))) - Fraction(bar)
+    if gap < _GAP_MIN:
+        return None
+    d = gap * 9 / 10
+    f = Fraction(bar) + gap / 10
+    z = Fraction(NormalDist().inv_cdf(1 - (1 - confidence) / 2))
+    q2 = z * z * f * (1 - f)
+
+    def holds(n: int) -> bool:
+        a = d * n - 1
+        return a > 0 and a * a >= q2 * n
+
+    fq, fd = float(q2), float(d)
+    estimate = ((sqrt(fq) + sqrt(fq + 4 * fd)) / (2 * fd)) ** 2  # the root of d*u*u - q*u - 1 in u = sqrt(n), squared
+    hi = max(1, ceil(estimate * (1 + 1e-9)) + 1)
+    while not holds(hi):
+        hi *= 2
+    lo = min(hi - 1, max(0, floor(estimate * (1 - 1e-9)) - 1))
+    while lo > 0 and holds(lo):
+        lo //= 2
+    while hi - lo > 1:  # holds(hi), and lo is 0 or fails
+        mid = (lo + hi) // 2
+        if holds(mid):
+            hi = mid
+        else:
+            lo = mid
+    return hi
+
+
 def items_needed(success: float, bar: float, confidence: float = 0.95,
                  max_items: int = 10_000) -> Optional[int]:
     """Return the labelled items a model at rate ``success`` needs to clear ``bar``, or None.
@@ -388,15 +427,23 @@ def items_needed(success: float, bar: float, confidence: float = 0.95,
     The smallest n in 1..max_items from which every count up to ``max_items`` gives a
     Wilson lower bound at or above ``bar``, with the successes at a count rounded down
     (DESIGN 4.3). ``None`` when ``max_items`` items do not clear. Raises ``ValueError``
-    for an invalid argument.
+    for an invalid argument. The scan starts at the smaller of ``max_items`` and
+    ``_scan_start``'s count, past which every count clears, and bar 0 and a success at
+    or below the bar are answered at once, so the time does not grow with ``max_items``
+    (DESIGN 4.3 v1.1139).
     """
     _check_rate("success", success)
     _check_rate("bar", bar)
     _check_rate("confidence", confidence, open_ends=True)
     if not _is_int(max_items) or max_items < 1:
         raise ValueError(f"max_items must be an integer >= 1, got {max_items!r}")
+    if bar == 0:  # DESIGN 4.3 v1.1139: v1.140's two answers, with no bound computed
+        return 1
+    if success <= bar:
+        return None
+    start = _scan_start(success, bar, confidence)
     needed = None
-    for n in range(max_items, 0, -1):
+    for n in range(max_items if start is None else min(max_items, start), 0, -1):
         if wilson_lower_bound(_planned_successes(success, n), n, confidence) < bar:
             break
         needed = n
