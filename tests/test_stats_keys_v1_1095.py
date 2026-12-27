@@ -281,12 +281,15 @@ def test_item_outcomes_leaves_a_missing_key_or_a_row_that_is_no_object_to_calibr
 @pytest.mark.parametrize("task, model, words", [(5, CHEAP, TASK_WORDS + "5"), ("", CHEAP, TASK_WORDS + "''"),
                                                  ("judge", "", MODEL_WORDS + "''")],
                          ids=["task_5", "task_empty", "model_empty"])
-def test_evaluate_refuses_a_hand_built_outcome_with_adds_words(task, model, words):
+def test_evaluate_refuses_a_hand_built_outcome_naming_it(task, model, words):
+    # named test_evaluate_refuses_a_hand_built_outcome_with_adds_words until v1.1143 (row OUTC1)
     outcomes = [Outcome(task, str(i), model, True, 0.1) for i in range(30)]
     with pytest.raises(ValueError) as info:
         evaluate(outcomes, bars=[0.5], seeds=[0])
-    # restated at v1.1143 (row OUTC1): 12.1 v1.1143 names the outcome before `.add`'s words
-    assert str(info.value) == f"outcome for task {task!r}, item '0', model {model!r}: " + words
+    # restated at v1.1143 (row OUTC1): 12.1 v1.1143 names the outcome, then the field in `.add`'s form, `model`
+    # where `.add` says `model_id`
+    assert str(info.value) == (f"outcome for task {task!r}, item '0', model {model!r}: "
+                               + words.replace("model_id must", "model must"))
     assert isinstance(evaluate([Outcome("judge", str(i), CHEAP, True, 0.1) for i in range(30)], bars=[0.5],
                                seeds=[0]), dict)
 

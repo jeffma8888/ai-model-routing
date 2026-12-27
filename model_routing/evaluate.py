@@ -12,7 +12,7 @@ from .monitor import _numbered_objects
 from .registry import Model, Registry
 from .router import FLAVORS, Router
 from .stats import Stats, wilson_lower_bound
-from .tasks import Task, _shown_slice, is_slice_name, parse_cascade_id
+from .tasks import Task, _shown, _shown_slice, is_slice_name, parse_cascade_id
 
 PathLike = Union[str, Path]
 
@@ -166,6 +166,33 @@ def _is_cascade(model) -> bool:
     return isinstance(model, str) and ">" in model
 
 
+def _is_cost(value) -> bool:
+    """A cost as 12.1 states one (DESIGN 12.1 v1.1143): an ``int`` or ``float`` that is not a bool, finite and
+    ``>= 0``; an ``int`` too large for a float is none, where ``isfinite`` raises ``OverflowError``."""
+    if isinstance(value, bool) or not isinstance(value, (int, float)):
+        return False
+    try:
+        return isfinite(value) and value >= 0
+    except OverflowError:
+        return False
+
+
+def _check_outcome_values(o: Outcome) -> None:
+    """An Outcome's fields, which may be built in code, checked as ``outcomes_from_rows`` checks a row (DESIGN 12.1
+    v1.1143, row OUTC1): ``task``, ``item`` and ``model`` each a non-empty ``str``, ``correct`` a ``bool`` and
+    ``cost_usd`` a cost by ``_is_cost``, in that order, ahead of the cascade-row rules and the slice check, so a bad
+    one is refused naming the outcome before any sort or count. ``Outcome`` itself checks nothing when built."""
+    where = f"outcome for task {_shown(o.task)}, item {_shown(o.item)}, model {_shown(o.model)}"
+    for field in ("task", "item", "model"):
+        value = getattr(o, field)
+        if not isinstance(value, str) or not value:
+            raise ValueError(f"{where}: {field} must be a non-empty string, got {_shown(value)}")
+    if type(o.correct) is not bool:
+        raise ValueError(f"{where}: correct must be True or False, got {_shown(o.correct)}")
+    if not _is_cost(o.cost_usd):
+        raise ValueError(f"{where}: cost_usd must be a finite number >= 0, got {_shown(o.cost_usd)}")
+
+
 def _check_cascade_outcome(o: Outcome) -> None:
     """12.1's cascade-row rules on an Outcome, which may be built in code (12.3, v1.538)."""
     where = f"outcome for task {o.task!r}, item {o.item!r}, model {o.model!r}"
@@ -221,6 +248,7 @@ def evaluate(outcomes, bars, seeds=range(10), flavors=("cost_effective", "cost_b
     if panel_oracle_k is not None and (not _is_int(panel_oracle_k) or panel_oracle_k < 2):
         raise ValueError(f"panel_oracle_k must be None or an integer >= 2, got {panel_oracle_k!r}")
     for o in outcomes:
+        _check_outcome_values(o)  # DESIGN 12.1 v1.1143
         _check_cascade_outcome(o)
         _check_outcome_slice(o)   # DESIGN 4.2 v1.1118
 

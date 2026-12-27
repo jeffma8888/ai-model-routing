@@ -7,9 +7,9 @@ a `task` of `5` among valid ones ended in a sort's bare `TypeError`. `Outcome` i
 the code (v1.1143 red commit).
 """
 
+import importlib
 import inspect
 import json
-import sys
 from dataclasses import replace
 from pathlib import Path
 
@@ -18,7 +18,7 @@ import pytest
 import model_routing
 from model_routing import Outcome, evaluate, outcomes_from_rows
 from model_routing import delegation_eval as delegation_module
-from model_routing import evaluate as evaluate_module
+evaluate_module = importlib.import_module("model_routing.evaluate")  # the package's `evaluate` is the function
 
 ROOT = Path(__file__).resolve().parents[1]
 DESIGN = ROOT / "DESIGN.md"
@@ -267,12 +267,13 @@ def test_the_block_states_the_words_the_code_gives():
 def test_the_4_3_v1_1095_sentences_are_restated_in_place():
     text = DESIGN.read_text(encoding="utf-8")
     assert text.count("is refused there with `.add`'s words, where to v1.1094 it was counted (from v1.1143 "
-                      "`evaluate` refuses such an `Outcome` before any sort or count, naming it, `.add`'s words after "
-                      "its name, 12.1 v1.1143; restated at v1.1143, row OUTC1); `outcomes_from_rows` already refuses "
+                      "`evaluate` refuses such an `Outcome` before any sort or count, naming it and its field, `task` "
+                      "or `model`, in `.add`'s form, 12.1 v1.1143; restated at v1.1143, row OUTC1); `outcomes_from_rows` "
+                      "already refuses "
                       "such a row (review iter-1076 should-fix 5).") == 1
     assert text.count("`evaluate` given a hand-built `Outcome` of task `5` or model `\"\"` (from v1.1143 refused in "
-                      "12.1 v1.1143's words, the outcome named before `.add`'s; restated at v1.1143, row OUTC1); the "
-                      "words,") == 1
+                      "12.1 v1.1143's words, the outcome and its field named in `.add`'s form; restated at v1.1143, "
+                      "row OUTC1); the words,") == 1
 
 
 def test_the_changelog_ends_with_v1_1143_and_the_status_line_leads_with_it():
