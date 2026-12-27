@@ -1,0 +1,245 @@
+"""DESIGN 8.3 v1.1140 (row REPBY1, SCOUT iter 1120 probe; 8.3 v1.584, v1.640, v1.643 and v1.1075, 4.3 v1.1095):
+`report`'s `by` that is no `str` is refused in the words an unknown `str` key gets, `unknown report key <shown>; use
+model, task, flavor, family, pricing_basis, basis, pinned_by, policy or tag:<key>`, the value shown by its `repr`
+(stats.py's `_shown`), where to v1.1139 `by=None` or `by=5` ended in a bare `AttributeError` from `_grouper`'s
+`by.startswith("tag:")` and `by=b"model"` in a `TypeError`, none naming the argument. A `str` subclass is taken, as at
+v1.1139. Committed ahead of the code (v1.1140 red commit).
+"""
+
+import ast
+import enum
+import inspect
+from pathlib import Path
+
+import pytest
+
+import model_routing
+from model_routing import monitor as monitor_module
+from model_routing import report
+
+ROOT = Path(__file__).resolve().parents[1]
+DESIGN = ROOT / "DESIGN.md"
+CHANGELOG = ROOT / "CHANGELOG.md"
+NO_DASH = ("\u2013", "\u2014")
+END = "; earlier versions are in CHANGELOG.md)"
+USE = "; use model, task, flavor, family, pricing_basis, basis, pinned_by, policy or tag:<key>"
+LEAD = "- v1.1140 `report`'s `by` refused when it is no `str` (row REPBY1, "
+CLAUSE = ("v1.1140, spec, code and tests: `report`'s `by` that is no `str` is refused in the words an unknown key gets, "
+          "`unknown report key None; use model, task, ...` say, where `by=None` or `by=5` ended in a bare "
+          "`AttributeError` that named no argument (row REPBY1)")
+LINE = ("- v1.1140 (2026-12-26): spec, code and tests (8.3, row REPBY1, SCOUT iter 1120 probe). `report` refuses a `by` "
+        "that is no `str`, None, a number, a `bool` or `bytes` say, in the words an unknown `str` key gets, `unknown "
+        "report key None; use model, task, ...`, the value by its `repr`, where it ended in a bare `AttributeError` or "
+        "`TypeError`; every `str` key, a subclass's included, groups as before.")
+KEYS = ["model", "task", "flavor", "family", "pricing_basis", "basis", "pinned_by", "policy", "tag:team"]
+# (id, by, the shown value): the probe's None and 5, a bool, a float, bytes, an int whose repr raises and a list
+BAD = [("None", None, "None"), ("int", 5, "5"), ("True", True, "True"), ("False", False, "False"),
+       ("float", 1.5, "1.5"), ("bytes", b"model", "b'model'"),
+       ("long int", 10 ** 5000, "a value of type int whose repr raised"), ("list", ["model"], "['model']")]
+
+
+def rec(call_id, **extra):
+    """An attempt record of one call, final and ok, as the executor writes one (8.1)."""
+    out = {"ts": "2026-12-26T00:00:00Z", "call_id": call_id, "task": "judge", "flavor": "cost_effective",
+           "family": "fiction", "model": "fiction/cheap", "attempt": 0, "outcome": "ok", "final": True,
+           "latency_ms": 1.0, "input_tokens": 1, "output_tokens": 1, "cost_usd": 0.001, "basis": "measured",
+           "tags": {"team": "a"}}
+    out.update(extra)
+    return out
+
+
+RECORDS = [rec("c1"), rec("c2", model="fiction/strong", task="code", cost_usd=0.01, tags={"team": "b"})]
+
+
+def _words(shown):
+    return f"unknown report key {shown}{USE}"
+
+
+def _lines():
+    return DESIGN.read_text(encoding="utf-8").split("\n")
+
+
+def _no_dash(text):
+    return not any(d in text for d in NO_DASH)
+
+
+# --- the rule -------------------------------------------------------------------------------------------------------
+
+@pytest.mark.parametrize("by, shown", [(b, s) for _, b, s in BAD], ids=[i for i, _, _ in BAD])
+def test_a_by_that_is_no_str_is_refused_in_the_unknown_key_words(by, shown):
+    with pytest.raises(ValueError) as caught:
+        report(RECORDS, by=by)
+    assert str(caught.value) == _words(shown)
+
+
+@pytest.mark.parametrize("by, shown", [(b, s) for _, b, s in BAD], ids=[i for i, _, _ in BAD])
+def test_it_is_refused_with_no_record_too(by, shown):
+    with pytest.raises(ValueError) as caught:
+        report([], by=by)
+    assert str(caught.value) == _words(shown)
+
+
+def test_the_probe_cases_are_no_longer_an_attribute_error():
+    for by in (None, 5):
+        with pytest.raises(ValueError, match=r"^unknown report key "):
+            report(RECORDS, by=by)
+
+
+def test_an_unknown_str_key_keeps_its_words():
+    for by in ("bogus", " model", "MODEL", "", "tag:"):
+        with pytest.raises(ValueError) as caught:
+            report(RECORDS, by=by)
+        assert str(caught.value) == _words(repr(by))
+
+
+def test_the_check_comes_before_any_record_is_read():
+    def records():
+        raise AssertionError("a record was read")
+        yield  # pragma: no cover
+
+    with pytest.raises(ValueError) as caught:
+        report(records(), by=None)
+    assert str(caught.value) == _words("None")
+
+
+@pytest.mark.parametrize("flag", ["shadow", "anomalies", "rate_limited", "deadline_cut", "sides"])
+def test_the_flag_checks_come_first_as_before(flag):
+    with pytest.raises(ValueError) as caught:
+        report(RECORDS, by=None, **{flag: "yes"})
+    assert str(caught.value) == f"{flag} must be True or False, got 'yes'"
+
+
+def test_the_registry_check_comes_first_as_before():
+    with pytest.raises(TypeError) as caught:
+        report(RECORDS, by=None, registry=5)
+    assert str(caught.value) == "registry must be a Registry or None, got int"
+
+
+# --- a str subclass is taken ----------------------------------------------------------------------------------------
+
+class Sub(str):
+    pass
+
+
+class Key(str, enum.Enum):
+    MODEL = "model"
+    TASK = "task"
+    TEAM = "tag:team"
+
+
+@pytest.mark.parametrize("by", ["model", "task", "tag:team"])
+def test_a_str_subclass_groups_as_its_value(by):
+    assert report(RECORDS, by=Sub(by)) == report(RECORDS, by=by)
+
+
+@pytest.mark.parametrize("member", list(Key), ids=lambda m: m.name)
+def test_a_str_enum_member_groups_as_its_value(member):
+    assert report(RECORDS, by=member) == report(RECORDS, by=member.value)
+
+
+def test_a_str_enum_member_from_the_standard_library_groups_as_its_value():
+    strenum = getattr(enum, "StrEnum", None)
+    if strenum is None:
+        pytest.skip("enum.StrEnum is new in 3.11")
+    k = strenum("K", {"MODEL": "model", "POLICY": "policy"})
+    assert report(RECORDS, by=k.MODEL) == report(RECORDS, by="model")
+    assert report(RECORDS, by=k.POLICY) == report(RECORDS, by="policy")
+
+
+def test_an_unknown_str_subclass_value_keeps_the_str_words():
+    with pytest.raises(ValueError) as caught:
+        report(RECORDS, by=Sub("bogus"))
+    assert str(caught.value) == _words("'bogus'")
+
+
+# --- every str key as before ----------------------------------------------------------------------------------------
+
+@pytest.mark.parametrize("by", KEYS)
+def test_every_key_still_gives_its_rows(by):
+    rows = report(RECORDS, by=by)
+    assert sum(r["calls"] for r in rows) == 2 and all(isinstance(r["group"], str) for r in rows)
+
+
+def test_the_rows_by_model_are_the_records_groups():
+    rows = report(RECORDS, by="model")
+    assert [(r["group"], r["calls"], r["cost_usd"]) for r in rows] == [("fiction/strong", 1, 0.01),
+                                                                       ("fiction/cheap", 1, 0.001)]
+
+
+# --- the code and the docstring -------------------------------------------------------------------------------------
+
+def test_the_grouper_refuses_a_by_that_is_no_str_first():
+    tree = ast.parse(inspect.getsource(monitor_module._grouper))
+    [fn] = tree.body
+    first = fn.body[0]
+    assert isinstance(first, ast.If) and ast.unparse(first.test) == "not isinstance(by, str)"
+    [stmt] = first.body
+    assert isinstance(stmt, ast.Raise) and "_shown(by)" in ast.unparse(stmt)
+    assert monitor_module._shown is model_routing.stats._shown
+
+
+def test_the_docstring_names_the_rule():
+    doc = " ".join(report.__doc__.split())
+    assert ("From v1.1140 (DESIGN 8.3, row REPBY1) a ``by`` that is no ``str`` raises ``ValueError`` in the words an "
+            "unknown ``str`` key gets, the value shown by its ``repr``, where it ended in a bare ``AttributeError``; "
+            "a ``str`` subclass is taken." in doc)
+
+
+def test_the_package_keeps_its_names():
+    assert len(model_routing.__all__) == 93 and "report" in model_routing.__all__
+
+
+# --- the spec -------------------------------------------------------------------------------------------------------
+
+def _block():
+    lines = _lines()
+    at = [i for i, x in enumerate(lines) if x.startswith(LEAD)]
+    assert len(at) == 1
+    at = at[0]
+    end = next(i for i in range(at + 1, len(lines)) if not lines[i].startswith("  - "))
+    return lines, at, end
+
+
+def test_the_block_follows_v1_1077s_bullet_and_ends_8_3():
+    lines, at, end = _block()
+    assert lines[at - 1].startswith("- v1.1077 a tag's group is the value written (row TAG2, ")
+    assert lines[end] == "" and lines[end + 1] == "## 9. Data files"
+    head = max(i for i in range(at) if lines[i].startswith("### "))
+    assert lines[head] == '### 8.3 `report(records, by="model") -> list[dict]`'
+    assert [x.split(":", 1)[0] for x in lines[at + 1:end]] == [
+        "  - Rule", "  - A `str` subclass is taken, as at v1.1139", "  - Where", "  - Earlier sentences",
+        "  - No major version", "  - Unchanged", "  - Code", "  - Tests (tests/test_report_by_v1_1140.py)"]
+    for x in lines[at:end]:
+        assert _no_dash(x) and len(x.encode("utf-8")) <= 6000 and "``" not in x
+
+
+def test_the_block_states_the_words_the_code_gives():
+    lines, at, end = _block()
+    text = "\n".join(lines[at:end])
+    for by, shown in ((None, "None"),):
+        with pytest.raises(ValueError) as caught:
+            report(RECORDS, by=by)
+        assert "`" + str(caught.value) + "`" in text
+    for _, by, shown in BAD:
+        if by not in (False, 1.5, ["model"]):
+            assert "`unknown report key " + shown + "; use " in text
+    assert "`unknown report key 'bogus'" + USE + "`" in text
+    assert "`AttributeError: 'NoneType' object has no attribute 'startswith'`" in text
+    assert "`TypeError: startswith first arg must be bytes or a tuple of bytes, not str`" in text
+
+
+def test_the_first_item_keeps_its_bytes():
+    [item] = [x for x in _lines() if x.startswith('- `by` is `"model"`, `"task"`, `"flavor"`, `"family"`, ')]
+    assert item.endswith("the keys the v1.584, v1.640 and v1.643 bullets below add; anything else raises `ValueError`")
+
+
+def test_the_changelog_ends_with_v1_1140_and_the_status_line_leads_with_it():
+    line = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")
+    assert line[-1] == LINE
+    assert line[-2].startswith("- v1.1139 (2026-12-26): ")
+    assert sum(x.startswith("- v1.1140 ") for x in line) == 1
+    assert _no_dash(LINE) and len(LINE.encode("utf-8")) <= 600 and " bytes" not in LINE
+    status = _lines()[2]
+    assert status.startswith("Status: v1.1140, 2026-12-26 (" + CLAUSE + "; v1.1139, spec, code and tests: ")
+    assert status.endswith("(row TASK4)" + END) and "(row TASK3)" not in status and "; v1.1135, " not in status
+    assert status.count("; v1.") == 4 and _no_dash(status) and len(status.encode("utf-8")) <= 6000

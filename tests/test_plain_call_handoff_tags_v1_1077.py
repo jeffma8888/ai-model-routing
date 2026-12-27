@@ -180,11 +180,13 @@ def test_design_7_states_v1_1077_after_v1_1076s_block_and_before_v1_1109s_bullet
     assert LEAD in seven
 
 
-def test_design_8_3_ends_with_v1_1077s_bullet_after_v1_1075s_block():
+def test_design_8_3_states_v1_1077s_bullet_after_v1_1075s_block_and_before_v1_1140s():
+    # named test_design_8_3_ends_with_v1_1077s_bullet_after_v1_1075s_block until v1.1140 (row REPBY1), whose block
+    # follows it
     lines = DESIGN.read_text(encoding="utf-8").split("\n")
     [at] = [i for i, x in enumerate(lines) if x.startswith(LEAD_8_3)]
     assert lines[at - 1].startswith("  - Tests (tests/test_report_tags_v1_1075.py): ")
-    assert lines[at + 1] == "" and lines[at + 2] == "## 9. Data files"
+    assert lines[at + 1].startswith("- v1.1140 `report`'s `by` refused when it is no `str` (row REPBY1, ")  # from v1.1140 (row REPBY1)
     assert lines[at].endswith(" Tests: tests/test_plain_call_handoff_tags_v1_1077.py.")
     assert "whichever entry point wrote it" in lines[at] and _no_dash(lines[at])
     section = "\n".join(lines).split("\n### 8.3 ", 1)[1].split("\n## 9. ", 1)[0]
@@ -204,15 +206,15 @@ def test_the_changelog_holds_v1_1077_and_its_clause_has_left_the_status_line():
     assertions change form, and at every place between they pin the clause between the one before it and the
     one after it the same way (row SAME4f, review iter-1046 nit 1)."""
     changelog = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")
-    assert changelog[-63] == LINE
-    assert changelog[-64].startswith("- v1.1076 (2026-12-22): ")
-    assert changelog[-62].startswith("- v1.1078 (2026-12-22): ")  # from v1.1078 (row TAG1c)
+    assert changelog[-64] == LINE
+    assert changelog[-65].startswith("- v1.1076 (2026-12-22): ")
+    assert changelog[-63].startswith("- v1.1078 (2026-12-22): ")  # from v1.1078 (row TAG1c)
     assert sum(x.startswith("- v1.1077 ") for x in changelog) == 1
     assert _no_dash(LINE) and len(LINE.encode("utf-8")) <= 600 and " bytes" not in LINE
     status = DESIGN.read_text(encoding="utf-8").split("\n")[2]
-    assert status.startswith("Status: v1.1139, 2026-12-26 (v1.1139, ")  # the newest version leads (each version moves this pin)
+    assert status.startswith("Status: v1.1140, 2026-12-26 (v1.1140, ")  # the newest version leads (each version moves this pin)
     assert CLAUSE not in status and "; v1.1077, " not in status and "(row TAG2)" not in status  # from v1.1082 (row ROUTER1)
-    assert status.endswith(" (row TASK3)" + END)  # from v1.1139 (row ITEMS1)
+    assert status.endswith(" (row TASK4)" + END)  # from v1.1140 (row REPBY1)
     assert "; v1.1072, " not in status and "(row CAL3a)" not in status  # v1.1077's clause pushed v1.1072's off
     assert "; v1.1073, " not in status and "(row COUNT1)" not in status  # from v1.1078 (row TAG1c)
     assert "; v1.1076, " not in status and "(row MSG1)" not in status  # from v1.1081 (row MSG1c)
