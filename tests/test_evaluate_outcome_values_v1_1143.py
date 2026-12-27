@@ -264,7 +264,7 @@ def test_the_block_states_the_words_the_code_gives():
     assert "(tests/test_evaluate_outcome_values_v1_1143.py)" in text and "row OUTC2" in text
 
 
-def test_the_4_3_v1_1095_sentences_are_restated_in_place():
+def test_the_4_3_v1_1095_and_v1_1132_sentences_are_restated_in_place():
     text = DESIGN.read_text(encoding="utf-8")
     assert text.count("is refused there with `.add`'s words, where to v1.1094 it was counted (from v1.1143 "
                       "`evaluate` refuses such an `Outcome` before any sort or count, naming it and its field, `task` "
@@ -274,6 +274,9 @@ def test_the_4_3_v1_1095_sentences_are_restated_in_place():
     assert text.count("`evaluate` given a hand-built `Outcome` of task `5` or model `\"\"` (from v1.1143 refused in "
                       "12.1 v1.1143's words, the outcome and its field named in `.add`'s form; restated at v1.1143, "
                       "row OUTC1); the words,") == 1
+    assert text.count("as `.add`'s words come first for a matrix task `5` from v1.1095 (from v1.1143 12.1 v1.1143's "
+                      "outcome check comes first for one, naming its outcome; restated at v1.1143, row OUTC1); no cell "
+                      "is routed.") == 1
 
 
 def test_the_changelog_ends_with_v1_1143_and_the_status_line_leads_with_it():

@@ -207,9 +207,10 @@ def test_evaluate_refuses_a_padded_matrix_task_in_adds_words():
     with pytest.raises(ValueError) as info:
         evaluate(outcomes, bars=[0.5], seeds=[0])
     assert str(info.value) == "task must have no white space at either end, got ' t'"
-    with pytest.raises(ValueError) as info:  # v1.1095's words for a matrix task 5 still come first
+    with pytest.raises(ValueError) as info:  # restated at v1.1143 (row OUTC1): 12.1 v1.1143's check comes first
         evaluate([Outcome(5, str(i), CHEAP, True, 0.1) for i in range(30)], bars=[0.5], seeds=[0])
-    assert str(info.value) == "task must be a non-empty string, got 5"
+    assert str(info.value) == "outcome for task 5, item '0', model 'fiction/cheap': task must be a non-empty " \
+                              "string, got 5"
     assert "`_routed_router` (model_routing/evaluate.py) adds a cell's counts under the matrix task before" in "\n".join(_lines())
 
 
