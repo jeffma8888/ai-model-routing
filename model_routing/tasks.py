@@ -243,6 +243,8 @@ class Task:
     and a ``Router`` refuses a task whose shadow is on and whose route its registry lacks (DESIGN 4.2 v1.1123).
     From v1.1126 ``prior_category`` is None or in ``name``'s form, checked right after ``on_no_model``, and a
     router's last cold-start refusal names a category its priors lack (DESIGN 4.2 v1.1126).
+    From v1.1136 ``confidence`` is a finite number in (0, 1) that is not a bool, refused naming the value, so a
+    ``str``, None, a ``Fraction`` or a ``Decimal`` is refused where the task is built (DESIGN 4.2 v1.1136).
     Invalid values raise ``ValueError`` at construction.
     """
 
@@ -283,11 +285,11 @@ class Task:
         if not _is_count(self.min_samples, 1):
             raise ValueError(f"task {self.name!r}: min_samples must be an int >= 1 that is not a bool, "
                              f"got {self.min_samples!r}")
-        try:
-            if not 0.0 < self.confidence < 1.0:
-                raise ValueError(f"task {self.name!r}: confidence must be in (0, 1)")
-        except TypeError as exc:
-            raise ValueError(f"task {self.name!r}: {exc}") from exc
+        confidence = self.confidence  # DESIGN 4.2 v1.1136: 4.3 v1.1073's rule for wilson_lower_bound, naming the value
+        if isinstance(confidence, bool) or not isinstance(confidence, (int, float)) \
+                or not 0.0 < confidence < 1.0:  # NaN and the infinities fail the range
+            raise ValueError(f"task {self.name!r}: confidence must be a finite number in (0, 1) that is not a bool, "
+                             f"got {confidence!r}")
         # DESIGN 4.2 v1.1099: in the fields' order (v1.984), so after confidence and before the token counts
         object.__setattr__(self, "exclude_families", _check_families(self.name, self.exclude_families))
         for key in ("expected_input_tokens", "expected_output_tokens", "max_fallbacks"):
