@@ -1,0 +1,203 @@
+"""DESIGN 7 v1.1144 (row EST1, SCOUT iter 1130 probe; v1.507 and v1.1076): `estimate_prompt_tokens` refuses a
+`messages` that is a `str`, `bytes`, `bytearray` or mapping, or that is no iterable, and one holding an item that is
+no mapping, each with a `ValueError` naming the type (and the item's index), after its `chars_per_token` check and
+before any count. To v1.1143 a `str`, `bytes`, one message `dict` or a list of `str` estimated 0 tokens, so a caller
+that passed the estimate to `select(prompt_tokens=...)` had every model fit, and `None` ended in a bare `TypeError`.
+A list, a tuple and a generator of mappings are counted as before, and the executor's own estimates, which count by
+`_count_prompt_tokens` unchecked, are unchanged. Committed ahead of the code (v1.1144 red commit).
+"""
+
+import inspect
+from pathlib import Path
+from types import MappingProxyType
+
+import pytest
+
+import model_routing
+from model_routing import Executor, FakeProvider, Monitor, estimate_prompt_tokens
+from model_routing import executor as executor_module
+from test_executor_health import _ok, _router
+
+ROOT = Path(__file__).resolve().parents[1]
+DESIGN = ROOT / "DESIGN.md"
+CHANGELOG = ROOT / "CHANGELOG.md"
+NO_DASH = ("\u2013", "\u2014")
+END = "; earlier versions are in CHANGELOG.md)"
+LEAD = "- v1.1144 the estimate's messages (row EST1, SCOUT iter 1130 probe; v1.507 and v1.1076): "
+CLAUSE = ("v1.1144, spec, code and tests: `estimate_prompt_tokens` refuses a `messages` that is no iterable of "
+          "mappings, naming its type, where a `str`, a message `dict` or a list of `str` estimated 0 tokens and "
+          "`None` ended in a bare `TypeError` (row EST1)")
+LINE = ("- v1.1144 (2026-12-27): spec, code and tests (7, row EST1, SCOUT iter 1130 probe). `estimate_prompt_tokens` "
+        "refuses a `messages` that is a `str`, `bytes`, a mapping or no iterable, or holds an item that is no "
+        "mapping, with a `ValueError` naming the type, where a `str`, a message `dict` or a list of `str` estimated 0 "
+        "tokens and `None` ended in a bare `TypeError`; a tuple or generator of mappings is taken, and the executor's "
+        "own estimates are unchanged.")
+M = {"role": "user", "content": "hello world"}  # 11 characters, 3 tokens at the default 4.0
+
+
+class Text(str):
+    pass
+
+
+def _gen(*items):
+    yield from items
+
+
+WHOLE = [("hello world", "str"), ("", "str"), (Text("hello"), "Text"), (b"hello", "bytes"), (b"", "bytes"),
+         (bytearray(b"hi"), "bytearray"), (M, "dict"), ({}, "dict"), (MappingProxyType(M), "mappingproxy"),
+         (None, "NoneType"), (5, "int"), (4.0, "float"), (True, "bool"), (object(), "object")]
+ITEMS = [(["hello world"], 0, "str"), ([M, None], 1, "NoneType"), ((M, "x"), 1, "str"), ([M, M, 7, "x"], 2, "int"),
+         ([[("role", "user")]], 0, "list"), ([b"hi"], 0, "bytes"), ([("role", "user")], 0, "tuple")]
+
+
+def _refused(messages, **kw):
+    with pytest.raises(ValueError) as raised:
+        estimate_prompt_tokens(messages, **kw)
+    assert type(raised.value) is ValueError
+    return str(raised.value)
+
+
+@pytest.mark.parametrize("messages, name", WHOLE, ids=[n for _, n in WHOLE])
+def test_a_messages_that_is_no_iterable_of_mappings_is_refused_whole(messages, name):
+    assert _refused(messages) == f"messages must be an iterable of mappings, got {name}"
+
+
+@pytest.mark.parametrize("messages, index, name", ITEMS)
+def test_the_first_item_that_is_no_mapping_is_named(messages, index, name):
+    assert _refused(messages) == f"messages item {index} must be a mapping, got {name}"
+
+
+def test_a_generator_with_a_bad_item_is_refused_by_its_index():
+    assert _refused(_gen(M, M, None)) == "messages item 2 must be a mapping, got NoneType"
+
+
+def test_the_probe_cases_are_refused_where_they_estimated_0_or_raised_a_type_error():
+    for value, words in (("hello world", "messages must be an iterable of mappings, got str"),
+                         (b"hello", "messages must be an iterable of mappings, got bytes"),
+                         ({"role": "user", "content": "hello world"}, "messages must be an iterable of mappings, got dict"),
+                         (["hello world"], "messages item 0 must be a mapping, got str"),
+                         (None, "messages must be an iterable of mappings, got NoneType")):
+        assert _refused(value) == words
+        if value is not None:
+            assert executor_module._count_prompt_tokens(value) == 0  # what v1.1143 returned
+
+
+GOOD = [([M], 3), ((M,), 3), ([M, M], 6), ([], 0), ((), 0), ([MappingProxyType(M)], 0), ([{"content": 42}], 0),
+        ([{"role": "tool"}], 0), ([{"content": [{"type": "text", "text": "abcde"}, "part"]}], 2)]
+
+
+@pytest.mark.parametrize("messages, expected", GOOD)
+def test_a_list_or_tuple_of_mappings_is_counted_as_before(messages, expected):
+    assert estimate_prompt_tokens(messages) == expected == executor_module._count_prompt_tokens(messages)
+    assert estimate_prompt_tokens(messages, chars_per_token=1) == executor_module._count_prompt_tokens(messages, 1)
+
+
+def test_a_generator_of_mappings_is_counted_once_and_read_once():
+    gen = _gen(M, M)
+    assert estimate_prompt_tokens(gen) == 6
+    assert list(gen) == []
+    assert estimate_prompt_tokens(iter([])) == 0
+    assert estimate_prompt_tokens({"a": M}.values()) == 3
+
+
+def test_chars_per_token_is_checked_first():
+    assert _refused(None, chars_per_token=0) == "chars_per_token must be a finite number above 0, got 0"
+    assert _refused("hi", chars_per_token=True) == "chars_per_token must be a finite number above 0, got True"
+    assert _refused(["hi"], chars_per_token=2.0) == "messages item 0 must be a mapping, got str"
+
+
+def test_the_executors_own_count_is_unchecked_as_at_v1_1143():
+    count = executor_module._count_prompt_tokens
+    assert count("x" * 40) == 0 and count([M, None, "x"]) == 3 and count([{"content": "x" * 40}]) == 10
+    with pytest.raises(TypeError) as raised:
+        count(None)
+    assert str(raised.value) == "'NoneType' object is not iterable"
+
+
+def test_calls_size_is_the_count_as_before():
+    monitor = Monitor()
+    ex = Executor(_router(), FakeProvider({"f/a": _ok, "f/b": _ok, "f/c": _ok}), monitor=monitor)
+    messages = [{"role": "user", "content": "x" * 41}, {"role": "assistant", "content": [{"type": "text", "text": "yz"}]}]
+    ex.call("o", messages)
+    [record] = monitor.records
+    assert record["prompt_tokens"] == 11 == estimate_prompt_tokens(messages)
+    assert record["prompt_tokens_estimated"] is True
+
+
+def test_the_executor_calls_the_count_not_the_public_estimate():
+    source = inspect.getsource(executor_module)
+    assert source.count("estimate_prompt_tokens(") == 1  # its def line alone
+    assert source.count("_count_prompt_tokens(messages)") == 4 and "_count_prompt_tokens(messages) if" in source
+    assert "_count_prompt_tokens(messages) if size is None" in inspect.getsource(executor_module._bound)
+
+
+def test_the_annotation_and_the_package_names():
+    sig = inspect.signature(estimate_prompt_tokens)
+    assert str(sig.parameters["messages"].annotation) == "Iterable[Mapping]"
+    assert len(model_routing.__all__) == 93 and "estimate_prompt_tokens" in model_routing.__all__
+    assert "_count_prompt_tokens" not in model_routing.__all__
+    doc = estimate_prompt_tokens.__doc__
+    assert "DESIGN 7 v1.1144" in doc and "iterable of mappings" in doc and "rough heuristic" in doc
+
+
+def _lines():
+    return DESIGN.read_text(encoding="utf-8").split("\n")
+
+
+def _no_dash(text):
+    return not any(d in text for d in NO_DASH)
+
+
+def _block():
+    lines = _lines()
+    at = [i for i, x in enumerate(lines) if x.startswith(LEAD)]
+    assert len(at) == 1
+    at = at[0]
+    end = next(i for i in range(at + 1, len(lines)) if not lines[i].startswith("  - "))
+    return lines, at, end
+
+
+def test_the_block_follows_v1_507s_items_and_comes_before_v1_511():
+    lines, at, end = _block()
+    assert lines[at - 1].startswith("  - `.call_delegated` is unchanged: its route was checked against the brief's ")
+    assert lines[at - 2].startswith("  - `estimate_prompt_tokens(messages, chars_per_token=4.0) -> int`, exported: ")
+    assert lines[end].startswith("- v1.511 slices (row STRAT1): ")
+    head = max(i for i in range(at) if lines[i].startswith("## "))
+    assert lines[head] == "## 7. Execution with fallback (`executor.py`)"
+    assert [x.split(":", 1)[0] for x in lines[at + 1:end]] == [
+        "  - Rule", "  - Checks", "  - Counted as at v1.1143 (v1.507)", "  - Unchanged", "  - No major version",
+        "  - Not in this version", "  - Restated in place", "  - Code and tests (tests/test_estimate_messages_v1_1144.py)"]
+    for x in lines[at:end]:
+        assert _no_dash(x) and x.isascii() and len(x.encode("utf-8")) <= 6000 and "``" not in x
+
+
+def test_the_block_states_the_words_the_code_gives():
+    lines, at, end = _block()
+    text = "\n".join(lines[at:end])
+    whole = _refused("hello").replace("got str", "got <type>")
+    item = _refused([M, None]).replace("item 1", "item <index>").replace("got NoneType", "got <type>")
+    assert "`ValueError: " + whole + "`" in text and "`ValueError: " + item + "`" in text
+    for named in ("`estimate_prompt_tokens(\"hello world\")`", "`(b\"hello\")`", "`([\"hello world\"])`",
+                  "`TypeError: 'NoneType' object is not iterable`", "`TypeError: 'int' object is not iterable`",
+                  "`Iterable[Mapping]`", "`Iterable[object]`", "`_count_prompt_tokens`", "`_check_estimate_messages`",
+                  "row EST2", "`[message]`"):
+        assert named in text, named
+
+
+def test_v1_507s_estimate_item_is_restated_in_place():
+    text = DESIGN.read_text(encoding="utf-8")
+    assert text.count("Other parts, a message that is not a dict (from v1.1144 one that is no mapping is refused, and "
+                      "a mapping that is no `dict` still adds 0, v1.1144; restated at v1.1144, row EST1), a `content` "
+                      "that is missing, `None` or of any other type, and an empty message list add 0") == 1
+
+
+def test_the_changelog_ends_with_v1_1144_and_the_status_line_leads_with_it():
+    line = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")
+    assert line[-1] == LINE
+    assert line[-2].startswith("- v1.1143 (2026-12-27): ")
+    assert sum(x.startswith("- v1.1144 ") for x in line) == 1
+    assert _no_dash(LINE) and len(LINE.encode("utf-8")) <= 600 and " bytes" not in LINE
+    status = _lines()[2]
+    assert status.startswith("Status: v1.1144, 2026-12-27 (" + CLAUSE + "; v1.1143, spec, code and tests: ")
+    assert status.endswith("(row REPBY1)" + END) and "(row ITEMS1)" not in status and "; v1.1139, " not in status
+    assert status.count("; v1.") == 4 and _no_dash(status) and len(status.encode("utf-8")) <= 6000

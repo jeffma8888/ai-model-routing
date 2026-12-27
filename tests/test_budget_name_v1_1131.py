@@ -271,26 +271,27 @@ def test_the_changelog_holds_v1_1131_and_its_clause_has_left_the_status_line():
     # test_the_changelog_holds_v1_1131_and_its_clause_ends_the_status_line until v1.1136 (row TASK4),
     # whose clause pushed v1.1131's off
     line = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")
-    assert line[-13] == LINE
-    assert line[-14].startswith("- v1.1130 (2026-12-26): ")
-    assert line[-12].startswith("- v1.1132 (2026-12-26): ")  # from v1.1132 (row STKEY2)
-    assert line[-11].startswith("- v1.1133 (2026-12-26): ")  # from v1.1133 (row STKEY3)
-    assert line[-10].startswith("- v1.1134 (2026-12-26): ")  # from v1.1134 (row BUD4)
-    assert line[-9].startswith("- v1.1135 (2026-12-26): ")  # from v1.1135 (row TASK3)
-    assert line[-8].startswith("- v1.1136 (2026-12-26): ")  # from v1.1136 (row TASK4)
-    assert line[-7].startswith("- v1.1137 (2026-12-26): ")  # from v1.1137 (row JSON6)
-    assert line[-6].startswith("- v1.1138 (2026-12-26): ")  # from v1.1138 (row BUDF1)
-    assert line[-5].startswith("- v1.1139 (2026-12-26): ")  # from v1.1139 (row ITEMS1)
-    assert line[-4].startswith("- v1.1140 (2026-12-26): ")  # from v1.1140 (row REPBY1)
-    assert line[-3].startswith("- v1.1141 (2026-12-26): ")  # from v1.1141 (row CI38f)
-    assert line[-2].startswith("- v1.1142 (2026-12-26): ")  # from v1.1142 (row CI38g)
-    assert line[-1].startswith("- v1.1143 (2026-12-27): ")  # from v1.1143 (row OUTC1)
+    assert line[-14] == LINE
+    assert line[-15].startswith("- v1.1130 (2026-12-26): ")
+    assert line[-13].startswith("- v1.1132 (2026-12-26): ")  # from v1.1132 (row STKEY2)
+    assert line[-12].startswith("- v1.1133 (2026-12-26): ")  # from v1.1133 (row STKEY3)
+    assert line[-11].startswith("- v1.1134 (2026-12-26): ")  # from v1.1134 (row BUD4)
+    assert line[-10].startswith("- v1.1135 (2026-12-26): ")  # from v1.1135 (row TASK3)
+    assert line[-9].startswith("- v1.1136 (2026-12-26): ")  # from v1.1136 (row TASK4)
+    assert line[-8].startswith("- v1.1137 (2026-12-26): ")  # from v1.1137 (row JSON6)
+    assert line[-7].startswith("- v1.1138 (2026-12-26): ")  # from v1.1138 (row BUDF1)
+    assert line[-6].startswith("- v1.1139 (2026-12-26): ")  # from v1.1139 (row ITEMS1)
+    assert line[-5].startswith("- v1.1140 (2026-12-26): ")  # from v1.1140 (row REPBY1)
+    assert line[-4].startswith("- v1.1141 (2026-12-26): ")  # from v1.1141 (row CI38f)
+    assert line[-3].startswith("- v1.1142 (2026-12-26): ")  # from v1.1142 (row CI38g)
+    assert line[-2].startswith("- v1.1143 (2026-12-27): ")  # from v1.1143 (row OUTC1)
+    assert line[-1].startswith("- v1.1144 (2026-12-27): ")  # from v1.1144 (row EST1)
     assert sum(x.startswith("- v1.1131 ") for x in line) == 1
     assert _no_dash(LINE) and len(LINE.encode("utf-8")) <= 600 and " bytes" not in LINE
     status = _lines()[2]
-    assert status.startswith("Status: v1.1143, 2026-12-27 (v1.1143, ")  # the newest version leads (each version moves this pin)
+    assert status.startswith("Status: v1.1144, 2026-12-27 (v1.1144, ")  # the newest version leads (each version moves this pin)
     assert "(row STKEY2); v1.1131, " not in status and CLAUSE not in status  # from v1.1136 (row TASK4), whose clause pushed v1.1131's off
-    assert status.endswith("(row ITEMS1)" + END) and "(row PRIOR1)" not in status and "; v1.1126, " not in status  # from v1.1143 (row OUTC1)
+    assert status.endswith("(row REPBY1)" + END) and "(row PRIOR1)" not in status and "; v1.1126, " not in status  # from v1.1144 (row EST1)
     assert "; v1.1127, " not in status and "(row CASC1)" not in status  # from v1.1132 (row STKEY2)
     assert "; v1.1128, " not in status and "(row SCOPE3)" not in status  # from v1.1133 (row STKEY3)
     assert "; v1.1129, " not in status and "(row CI38d)" not in status  # from v1.1134 (row BUD4)
@@ -303,4 +304,5 @@ def test_the_changelog_holds_v1_1131_and_its_clause_has_left_the_status_line():
     assert "; v1.1136, " not in status and "(row TASK4)" not in status  # from v1.1141 (row CI38f)
     assert "; v1.1137, " not in status and "(row JSON6)" not in status  # from v1.1142 (row CI38g)
     assert "; v1.1138, " not in status and "(row BUDF1)" not in status  # from v1.1143 (row OUTC1)
+    assert "; v1.1139, " not in status and "(row ITEMS1)" not in status  # from v1.1144 (row EST1)
     assert status.count("; v1.") == 4 and _no_dash(status) and len(status.encode("utf-8")) <= 6000

@@ -17,6 +17,7 @@ import pytest
 
 import test_workflow_rate_limits as W
 from model_routing import Executor, FakeProvider, Monitor, estimate_prompt_tokens
+from model_routing import executor as executor_module
 from test_call_pair import MESSAGES as PAIR_MESSAGES, TS, harness
 from test_delegated_rate_limits import BRIEF, _decision, _router as delegated_router
 from test_executor_health import MESSAGES, _ok, _router as health_router
@@ -278,10 +279,17 @@ def test_call_workflow_checks_a_mapping_steps_items_before_tags_and_validate():
 
 # --- what it is for ---------------------------------------------------------------------------------------------
 
-def test_v1_507s_estimate_counts_a_str_at_0_prompt_tokens_and_a_dict_message_by_its_content():
+def test_v1_507s_count_reads_a_str_at_0_prompt_tokens_and_a_dict_message_by_its_content():
     # named test_a_str_is_estimated_at_0_prompt_tokens_so_its_window_check_read_no_prompt until v1.1079
-    # (row MSG1a, review iter-1054 nit 2), though it calls only the estimate and no window check
-    assert estimate_prompt_tokens("x" * 40_000) == 0 and estimate_prompt_tokens([{"content": "x" * 40}]) == 10
+    # (row MSG1a, review iter-1054 nit 2), though it calls only the estimate and no window check, and
+    # test_v1_507s_estimate_counts_a_str_at_0_prompt_tokens_and_a_dict_message_by_its_content until v1.1144
+    # (row EST1), from which estimate_prompt_tokens refuses a str and the executor's own count, the one
+    # .call read a str by to v1.1075, still reads it at 0
+    count = executor_module._count_prompt_tokens
+    assert count("x" * 40_000) == 0 and count([{"content": "x" * 40}]) == 10
+    assert estimate_prompt_tokens([{"content": "x" * 40}]) == 10
+    with pytest.raises(ValueError, match="^messages must be an iterable of mappings, got str$"):
+        estimate_prompt_tokens("x" * 40_000)
 
 
 def test_the_scouts_str_no_longer_reaches_the_provider():
@@ -341,15 +349,15 @@ def test_the_changelog_holds_v1_1076_and_its_clause_has_left_the_status_line():
     assertions change form, and at every place between they pin the clause between the one before it and the
     one after it the same way (row SAME4f, review iter-1046 nit 1)."""
     changelog = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")
-    assert changelog[-68] == LINE
-    assert changelog[-69].startswith("- v1.1075 (2026-12-22): ")
-    assert changelog[-67].startswith("- v1.1077 (2026-12-22): ")  # from v1.1077 (row TAG2)
+    assert changelog[-69] == LINE
+    assert changelog[-70].startswith("- v1.1075 (2026-12-22): ")
+    assert changelog[-68].startswith("- v1.1077 (2026-12-22): ")  # from v1.1077 (row TAG2)
     assert sum(x.startswith("- v1.1076 ") for x in changelog) == 1
     assert LINE.isascii() and "\u2013" not in LINE and "\u2014" not in LINE and len(LINE.encode("utf-8")) <= 600
     status = DESIGN.read_text(encoding="utf-8").split("\n")[2]
-    assert status.startswith("Status: v1.1143, 2026-12-27 (v1.1143, ")  # the newest version leads (each version moves this pin)
+    assert status.startswith("Status: v1.1144, 2026-12-27 (v1.1144, ")  # the newest version leads (each version moves this pin)
     assert CLAUSE not in status and "; v1.1076, " not in status and "(row MSG1)" not in status  # from v1.1081 (row MSG1c)
-    assert status.endswith(" (row ITEMS1)" + END)  # from v1.1143 (row OUTC1)
+    assert status.endswith(" (row REPBY1)" + END)  # from v1.1144 (row EST1)
     assert "; v1.1071, " not in status and "(row NUM2)" not in status  # v1.1076's clause pushed v1.1071's off
     assert "; v1.1072, " not in status and "(row CAL3a)" not in status  # from v1.1077 (row TAG2)
     assert "; v1.1075, " not in status and "(row TAG1b)" not in status  # from v1.1080 (row MSG1b)

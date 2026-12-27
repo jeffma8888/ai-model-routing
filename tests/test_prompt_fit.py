@@ -134,8 +134,8 @@ def test_estimate_is_exported():
                                    {"type": "text", "text": "defgh"}]}], 4.0, 2),
     ([{"role": "user", "content": None}, {"role": "tool"}], 4.0, 0),
     ([{"role": "user", "content": [{"type": "text", "text": 7}, "loose"]}], 4.0, 0),
-    (["loose", {"role": "user", "content": 42}, {"role": "user", "content": {"text": "abcd"}}],
-     4.0, 0),
+    # its "loose" message dropped at v1.1144 (row EST1), from which a message that is no mapping is refused
+    ([{"role": "user", "content": 42}, {"role": "user", "content": {"text": "abcd"}}], 4.0, 0),
     (LONG, 4.0, 1900),
     (LONG, 10**400, 0),  # an int ratio too large for a float is still a finite number above 0
 ])
