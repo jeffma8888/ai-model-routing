@@ -210,6 +210,30 @@ def test_each_file_starts_with_three_attempts_and_the_first_step(monkeypatch, tm
     assert sorted(p.name for p in cache.iterdir()) == ["a.jsonl", "b.jsonl"]
 
 
+def test_six_files_each_served_on_the_twelfth_attempt_wait_3960_seconds(monkeypatch, tmp_path):
+    # review iter-1142 should-fix 1: the most the six pinned files can wait; the first file refused twelve times
+    # would end the fetch after its own 660 s instead
+    mod = load()
+    names = list(mod.FILES)
+    assert len(names) == 6
+    monkeypatch.setattr(mod, "FILES", {n: (len(BODY), hashlib.sha256(BODY).hexdigest()) for n in names})
+    plan = {n: [http_error(503, "60") for _ in range(11)] for n in names}
+    calls = []
+
+    def urlopen(target, timeout=None):
+        name = target[len(mod.BASE_URL):]
+        calls.append(name)
+        if plan[name]:
+            raise plan[name].pop(0)
+        return io.BytesIO(BODY)
+
+    monkeypatch.setattr(urllib.request, "urlopen", urlopen)
+    monkeypatch.setattr(time, "sleep", lambda seconds: calls.append(("sleep", seconds)))
+    assert mod.fetch(tmp_path / "cache") == tmp_path / "cache"
+    sleeps = [c[1] for c in calls if isinstance(c, tuple)]
+    assert sleeps == [60] * 66 and sum(sleeps) == 3960 and len(calls) - len(sleeps) == 72
+
+
 def test_a_verify_failure_is_still_not_retried(monkeypatch, tmp_path):
     mod, calls, dest = run(monkeypatch, tmp_path, [http_error(503)])
     monkeypatch.setattr(mod, "FILES", {NAME: (len(BODY), "0" * 64)})
@@ -227,6 +251,8 @@ def test_wait_s_matches_12_16_and_12_14_and_the_eight_functions_are_unchanged():
             assert mod._wait_s(exc) == tau2._wait_s(exc) == lcb._wait_s(exc), (code, header)
     for exc in (TimeoutError("t"), urllib.error.URLError("x"), ConnectionResetError("r"), ValueError("v")):
         assert mod._wait_s(exc) is None
+    bare = urllib.error.HTTPError("https://example.invalid/x", 503, "Backend.max_conn reached", None, None)
+    assert mod._wait_s(bare) == tau2._wait_s(bare) == lcb._wait_s(bare) == 10  # review iter-1142 nit 3: no headers
     for path in EIGHT:
         text = (ROOT / path).read_text(encoding="utf-8")
         assert "ATTEMPTS = 3" in text and "REFUSED_ATTEMPTS" not in text and "_wait_s" not in text, path
@@ -263,8 +289,9 @@ WAITS = ("- Waits (v1.1147, row CI38h, fix CI: `evidence` run 52125875535): `fet
          "`_wait_s(exc)` (the `Retry-After` seconds if the header is digits alone, at least `WAIT_DEFAULT = 10` and at "
          "most `WAIT_CAP = 60`, else 10) and, after the file's k-th refusal, `min(WAIT_DEFAULT * 2 ** (k - 1), "
          "WAIT_CAP)`, and a file's first refusal raises its attempts from `ATTEMPTS = 3` to `REFUSED_ATTEMPTS = 12`: "
-         "10, 20, 40 and then 60 seconds, 550 s per file, or 660 at most when `Retry-After` asks more, 3,960 s if all "
-         "six `FILES` are refused on every attempt. Any other error, a `ValueError` included, is still retried at once "
+         "10, 20, 40 and then 60 seconds, 550 s per file, or 660 at most when `Retry-After` asks more, so 3,960 s at "
+         "most for the six `FILES`, reached when each is served on its twelfth attempt, in the job's 120 minutes with "
+         "the waits of 12.14 and 12.16. Any other error, a `ValueError` included, is still retried at once "
          "and raised as the `OSError` naming the path, and the last attempt never waits. Why: in that run the script "
          "stopped 1.904 s after it started on `data/ledger/single.jsonl: download failed: HTTP Error 503: "
          "Backend.max_conn reached`, three attempts at once.")
@@ -283,7 +310,12 @@ def test_13_15_states_the_waits_after_the_script_bullet_within_its_cap():
     assert waits[:4] == [10, 20, 40, 60] and sum(waits) == 550 and "550 s per file" in WAITS
     most = (mod.REFUSED_ATTEMPTS - 1) * mod.WAIT_CAP
     assert most == 660 and "or 660 at most when `Retry-After` asks more" in WAITS
-    assert len(mod.FILES) == 6 and 6 * most == 3960 and "3,960 s if all six `FILES`" in WAITS
+    # review iter-1142 should-fix 1: a file refused on all twelve attempts ends the fetch, so 3,960 s is reached by six
+    # files each served on its twelfth attempt (test_six_files_each_served_on_the_twelfth_attempt_wait_3960_seconds)
+    assert len(mod.FILES) == 6 and 6 * most == 3960
+    assert "so 3,960 s at most for the six `FILES`, reached when each is served on its twelfth attempt" in WAITS
+    assert "in the job's 120 minutes with the waits of 12.14 and 12.16" in WAITS  # review iter-1142 nit 1
+    assert "refused on every attempt" not in WAITS
 
 
 def test_12_16_counts_eight_other_functions_and_12_13_is_unchanged():
