@@ -32,8 +32,9 @@ NO_DASH = ("\u2013", "\u2014")
 BODY = b'{"a": 1}\n'
 NAME = "Claude-Opus-4/Scenario.codegeneration_1_0.2_eval_all.json"  # the file run 52058992036 stopped on
 STEPS = [10, 20, 40, 60, 60, 60, 60, 60, 60, 60, 60]  # after refusals 1 to 11; the twelfth attempt is the last
-NINE = ("evidence/routerbench/convert.py", "evidence/autobench-2026/convert.py", "evidence/llmrouterbench/convert.py",
-        "evidence/response-bank/convert.py", "evidence/ledger-handoff/results.py", "evidence/registry-pair/convert.py",
+# the ledger hand-off script waits from v1.1147 (row CI38h, tests/test_ledger_refused_attempts_v1_1147.py)
+EIGHT = ("evidence/routerbench/convert.py", "evidence/autobench-2026/convert.py", "evidence/llmrouterbench/convert.py",
+        "evidence/response-bank/convert.py", "evidence/registry-pair/convert.py",
         "evidence/longtail-swe/convert.py", "research/escalation_signals.py", "research/escalation_public_tests.py")
 
 
@@ -208,13 +209,15 @@ def test_a_verify_failure_is_still_not_retried(monkeypatch, tmp_path):
     assert not list((tmp_path / "cache").rglob("*.part"))
 
 
-def test_wait_s_and_the_nine_functions_are_unchanged():
+def test_wait_s_and_the_eight_functions_are_unchanged():
+    # named test_wait_s_and_the_nine_functions_are_unchanged until v1.1147 (row CI38h), which gives the ledger
+    # hand-off script REFUSED_ATTEMPTS and this rule (tests/test_ledger_refused_attempts_v1_1147.py)
     mod, tau2 = load(), load(TAU2, "lcb_refused_attempts_v1_1142_tau2_wait")
     for code in (429, 503, 404):
         for header in (None, "0", "7", "17", "61", "x"):
             exc = http_error(code, header)
             assert mod._wait_s(exc) == tau2._wait_s(exc), (code, header)
-    for path in NINE:
+    for path in EIGHT:
         text = (ROOT / path).read_text(encoding="utf-8")
         assert "ATTEMPTS = 3" in text and "REFUSED_ATTEMPTS" not in text and "_wait_s" not in text, path
 
@@ -246,7 +249,7 @@ def _no_dash(text):
 WAITS = ("- Waits (v1.1107, row CI38a; floor v1.1116, row CI38c): after an attempt but the last raises "
          "`urllib.error.HTTPError` with code 429 or 503, `fetch` calls `time.sleep(_wait_s(exc))`: the `Retry-After` "
          "seconds if the header is the digits 0 to 9 alone once stripped, at least `WAIT_DEFAULT = 10` (v1.1116) and at "
-         "most `WAIT_CAP = 60`, else `WAIT_DEFAULT`; any other error is retried at once, as 12.13's other nine functions "
+         "most `WAIT_CAP = 60`, else `WAIT_DEFAULT`; any other error is retried at once, as 12.13's other eight functions "
          "do until row CI38b. Why: in `evidence` runs 51741002015 and 51823148947 the last of three attempts got "
          "`HTTP Error 503: Backend.max_conn reached`.")
 SENTENCE = ("From v1.1142 (row CI38g) a file's first 429 or 503 raises its attempts from 3 to `REFUSED_ATTEMPTS = 12`, "
@@ -305,26 +308,30 @@ CLAUSE = ("v1.1142, spec, code and tests: the LiveCodeBench converter gives a fi
           "outlast the refusal in `evidence` run 52058992036 (row CI38g)")
 
 
-def test_the_changelog_holds_v1_1142_and_its_clause_ends_the_status_line():
+def test_the_changelog_holds_v1_1142_and_its_clause_has_left_the_status_line():
     # named test_the_changelog_ends_with_v1_1142_and_the_status_line_leads_with_it until v1.1143 (row OUTC1),
-    # whose line follows it and whose clause leads, and
+    # whose line follows it and whose clause leads,
     # test_the_changelog_holds_v1_1142_and_its_clause_comes_second_in_the_status_line until v1.1146 (row SPLIT1),
-    # whose clause made v1.1142's the line's last
+    # whose clause made v1.1142's the line's last, and
+    # test_the_changelog_holds_v1_1142_and_its_clause_ends_the_status_line until v1.1147 (row CI38h),
+    # whose clause pushed v1.1142's off
     line = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")
-    assert line[-5] == LINE
-    assert line[-6].startswith("- v1.1141 (2026-12-26): ")
-    assert line[-4].startswith("- v1.1143 (2026-12-27): ")  # from v1.1143 (row OUTC1)
-    assert line[-3].startswith("- v1.1144 (2026-12-27): ")  # from v1.1144 (row EST1)
-    assert line[-2].startswith("- v1.1145 (2026-12-27): ")  # from v1.1145 (row EST1a)
-    assert line[-1].startswith("- v1.1146 (2026-12-27): ")  # from v1.1146 (row SPLIT1)
+    assert line[-6] == LINE
+    assert line[-7].startswith("- v1.1141 (2026-12-26): ")
+    assert line[-5].startswith("- v1.1143 (2026-12-27): ")  # from v1.1143 (row OUTC1)
+    assert line[-4].startswith("- v1.1144 (2026-12-27): ")  # from v1.1144 (row EST1)
+    assert line[-3].startswith("- v1.1145 (2026-12-27): ")  # from v1.1145 (row EST1a)
+    assert line[-2].startswith("- v1.1146 (2026-12-27): ")  # from v1.1146 (row SPLIT1)
+    assert line[-1].startswith("- v1.1147 (2026-12-27): ")  # from v1.1147 (row CI38h)
     assert sum(x.startswith("- v1.1142 ") for x in line) == 1
     assert _no_dash(LINE) and len(LINE.encode("utf-8")) <= 600 and " bytes" not in LINE
     status = _lines()[2]
-    assert status.startswith("Status: v1.1146, 2026-12-27 (v1.1146, ")  # the newest version leads (each version moves this pin)
-    assert status.endswith("(row OUTC1); " + CLAUSE + END)  # from v1.1146 (row SPLIT1), the line's last
-    assert status.endswith("(row CI38g)" + END) and "(row JSON6)" not in status and "; v1.1137, " not in status  # from v1.1146 (row SPLIT1)
+    assert status.startswith("Status: v1.1147, 2026-12-27 (v1.1147, ")  # the newest version leads (each version moves this pin)
+    assert "(row OUTC1); v1.1142, " not in status and CLAUSE not in status  # from v1.1147 (row CI38h), whose clause pushed v1.1142's off
+    assert status.endswith("(row OUTC1)" + END) and "(row JSON6)" not in status and "; v1.1137, " not in status  # from v1.1147 (row CI38h)
     assert "; v1.1138, " not in status and "(row BUDF1)" not in status  # from v1.1143 (row OUTC1)
     assert "; v1.1139, " not in status and "(row ITEMS1)" not in status  # from v1.1144 (row EST1)
     assert "; v1.1140, " not in status and "(row REPBY1)" not in status  # from v1.1145 (row EST1a)
     assert "; v1.1141, " not in status and "(row CI38f)" not in status  # from v1.1146 (row SPLIT1)
+    assert "; v1.1142, " not in status and "(row CI38g)" not in status  # from v1.1147 (row CI38h)
     assert status.count("; v1.") == 4 and _no_dash(status) and len(status.encode("utf-8")) <= 6000
