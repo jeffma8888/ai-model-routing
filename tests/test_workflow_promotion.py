@@ -34,7 +34,8 @@ EVIDENCE_FILES = 98  # 86 until v1.772 (row P2c2) added evidence/longtail-swe/re
 # 94 until v1.914 (row ENSEMBLE3a) added evidence/routerbench/panel.py and panel.json
 # 96 until v1.920 (row ENSEMBLE4a) added evidence/llmrouterbench/panel.py and panel.json
 # v1.860 (row T122): d06ae0fec5e6d7a0f0d26fa36a04cf2d6de9e34c15ce3043ae965e5516768aea, its non-path check
-EVIDENCE_SHA256 = "9919e7e240f9b101803b4d1f12eee794ff16dcbce66a548d8e32b1ac5ceee073"  # v1.1142: the LiveCodeBench converter's REFUSED_ATTEMPTS 12, tau2 docstring 660 s
+EVIDENCE_SHA256 = "2d8bac93d8bf5d9fd229b5efa379600db4972750e3231af0da883ede4a965ad8"  # v1.1147: the ledger hand-off script's REFUSED_ATTEMPTS 12
+# 9919e7e240f9b101803b4d1f12eee794ff16dcbce66a548d8e32b1ac5ceee073 from v1.1142 until v1.1147 (row CI38h: evidence/ledger-handoff/results.py waits after a 429 or 503 and gives a refused file twelve attempts)
 # 092f6625721627c1378d10f5c4828f6024f51b28a65b742c90a35869e443fc7b from v1.1141 until v1.1142 (row CI38g: evidence/livecodebench/convert.py gives a refused file twelve attempts)
 # 4902f4e055c02ae3b94ca32e62823a16759ce4db6bfc55f7dfda0bfefa9b77c8 from v1.1130 until v1.1141 (row CI38f: evidence/tau2-bench/convert.py gives a refused file twelve attempts)
 # 01f467b10660547f10a203f6f02a73d8955315a639e4a9d44c73d2dc2bf63604 at v1.1130 before review iter-1118 nit 1 (the ATTEMPTS comment names REFUSED_ATTEMPTS)

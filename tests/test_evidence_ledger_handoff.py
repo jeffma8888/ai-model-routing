@@ -51,7 +51,8 @@ f7554b7be15e8706b923852202552369d633f02ab536a7644c473ffb5e2c7d4b  data/ledger/si
 SIZES = {"config/ledger/config_decomposed.json": 427, "config/ledger/config_handoff.json": 424,
          "config/ledger/config_single.json": 423, "data/ledger/decomposed.jsonl": 6227860,
          "data/ledger/handoff.jsonl": 1005220, "data/ledger/single.jsonl": 4187684}
-STDLIB = {"argparse", "hashlib", "json", "os", "statistics", "sys", "urllib", "pathlib"}
+STDLIB = {"argparse", "hashlib", "json", "os", "re", "statistics", "sys", "time", "urllib", "pathlib"}  # re and time
+# from v1.1147 (row CI38h), whose `_wait_s` reads a Retry-After header and whose `fetch` sleeps after a 429 or 503
 ARMS = ["history", "note_100", "note_300", "note_900"]
 
 

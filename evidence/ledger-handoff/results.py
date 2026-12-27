@@ -15,8 +15,11 @@ import argparse
 import hashlib
 import json
 import os
+import re
 import statistics
 import sys
+import time
+import urllib.error
 import urllib.request
 from pathlib import Path
 
@@ -26,7 +29,10 @@ BASE_URL = f"https://raw.githubusercontent.com/akshitanchan/attention-handoff-ta
 LICENCE = "CC BY 4.0 (data and config), MIT (code)"
 MODEL = "openai/gpt-oss-20b"
 TIMEOUT = 60
-ATTEMPTS = 3  # tries per missing file, at once (DESIGN.md 12.13 v1.406)
+ATTEMPTS = 3  # tries per missing file, at once (DESIGN.md 12.13 v1.406), REFUSED_ATTEMPTS once refused (13.15 v1.1147)
+WAIT_DEFAULT = 10  # seconds after a 429 or 503 with no usable Retry-After, and the least wait after one (13.15 v1.1147, as 12.16)
+WAIT_CAP = 60  # the most seconds a Retry-After is waited (13.15 v1.1147, as 12.16)
+REFUSED_ATTEMPTS = 12  # tries per missing file once an attempt at it gets a 429 or 503 (DESIGN.md 13.15 v1.1147, row CI38h, as 12.14's)
 MAX_COUNT = 2**63 - 1  # the largest signed 64-bit integer
 # repository path: (bytes, sha256), each sha256 the one SHA256SUMS lists at REVISION, in path order
 FILES = {
@@ -60,8 +66,28 @@ def verify(path, size: int, sha256: str) -> None:
         raise ValueError(f"{path.name}: sha256 {digest.hexdigest()}, expected {sha256}")
 
 
+def _wait_s(exc):
+    """Seconds to wait after a failed attempt that is not the last (DESIGN.md 13.15 v1.1147, row CI38h, as 12.16's
+    `_wait_s`): for an `urllib.error.HTTPError` with code 429 or 503, its Retry-After header when that is the digits
+    0 to 9 alone once stripped, at least WAIT_DEFAULT and at most WAIT_CAP, else WAIT_DEFAULT; None, for no wait,
+    after any other error."""
+    if not isinstance(exc, urllib.error.HTTPError) or exc.code not in (429, 503):
+        return None
+    value = exc.headers.get("Retry-After") if exc.headers is not None else None
+    digits = value.strip() if isinstance(value, str) else ""
+    if not re.fullmatch(r"[0-9]+", digits):
+        return WAIT_DEFAULT
+    digits = digits.lstrip("0") or "0"  # read no more digits than the cap needs, so no int-string limit applies
+    return WAIT_CAP if len(digits) > len(str(WAIT_CAP)) else min(max(int(digits), WAIT_DEFAULT), WAIT_CAP)
+
+
 def fetch(cache_dir=None) -> Path:
-    """Return the cache folder once every file in FILES is in it, under its base name, and verified."""
+    """Return the cache folder once every file in FILES is in it, under its base name, and verified. A missing file
+    is tried up to ATTEMPTS times (DESIGN.md 12.13 v1.406), every download error, a ValueError included, raised as an
+    OSError naming its path. From v1.1147 (13.15, row CI38h) a file's first HTTP 429 or 503 raises its attempts from
+    ATTEMPTS to REFUSED_ATTEMPTS, and the sleep after its k-th refusal is the larger of `_wait_s(exc)` and
+    `min(WAIT_DEFAULT * 2 ** (k - 1), WAIT_CAP)`, 10, 20, 40 and then 60 seconds, as in 12.14 and 12.16; any other
+    failed attempt is followed by the next at once, and the last attempt never waits."""
     root = Path(cache_dir) if cache_dir is not None else default_cache_dir()
     root.mkdir(parents=True, exist_ok=True)
     for path, (size, sha256) in FILES.items():
@@ -71,15 +97,23 @@ def fetch(cache_dir=None) -> Path:
             continue
         part = dest.with_name(dest.name + ".part")
         try:
-            for attempt in range(1, ATTEMPTS + 1):
+            limit, refusals, attempt = ATTEMPTS, 0, 0
+            while True:
+                attempt += 1
                 try:
                     with urllib.request.urlopen(BASE_URL + path, timeout=TIMEOUT) as resp, open(part, "wb") as out:
                         for block in iter(lambda: resp.read(1 << 20), b""):
                             out.write(block)
                     break
                 except Exception as exc:  # a ValueError from urlopen included: every download error names its path
-                    if attempt == ATTEMPTS:
+                    wait = _wait_s(exc)
+                    if wait is not None:
+                        refusals += 1
+                        limit = REFUSED_ATTEMPTS
+                    if attempt >= limit:
                         raise OSError(f"{path}: download failed: {exc}") from exc
+                    if wait is not None:
+                        time.sleep(max(wait, min(WAIT_DEFAULT * 2 ** (refusals - 1), WAIT_CAP)))
             verify(part, size, sha256)
             part.replace(dest)
         finally:
