@@ -189,15 +189,17 @@ def _file(tmp_path, *tasks):
 
 @pytest.mark.parametrize("task", PROBE)
 def test_load_budgets_passes_the_refusal_on(tmp_path, task):
+    path = _file(tmp_path, task)
     with pytest.raises(ValueError) as raised:
-        load_budgets(_file(tmp_path, task))
-    assert str(raised.value) == AT_WORDS + repr(task)
+        load_budgets(path)
+    assert str(raised.value) == f"{path}: " + AT_WORDS + repr(task)  # from v1.1138 (row BUDF1)
 
 
 def test_load_budgets_refuses_at_the_row_that_holds_it(tmp_path):
+    path = _file(tmp_path, "judge@hard", "a@ b")
     with pytest.raises(ValueError) as raised:
-        load_budgets(_file(tmp_path, "judge@hard", "a@ b"))
-    assert str(raised.value) == "budget 'b1' task must have no white space beside '@', got 'a@ b'"
+        load_budgets(path)
+    assert str(raised.value) == f"{path}: budget 'b1' task must have no white space beside '@', got 'a@ b'"  # from v1.1138 (row BUDF1)
 
 
 def test_load_budgets_takes_the_tasks_the_rule_allows(tmp_path):
@@ -217,7 +219,7 @@ def test_demo_budgets_exits_2_with_one_error_line(tmp_path):
     with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
         code = main(["demo", "--out", str(tmp_path / "demo"), "--budgets", str(path)])
     assert code == 2 and out.getvalue() == ""
-    assert err.getvalue() == "error: " + AT_WORDS + "'judge @hard'\n"
+    assert err.getvalue() == f"error: {path}: " + AT_WORDS + "'judge @hard'\n"  # from v1.1138 (row BUDF1)
     assert not (tmp_path / "demo").exists()
 
 
@@ -247,10 +249,11 @@ def _block():
     return lines, at, end
 
 
-def test_the_block_follows_v1_1131s_and_precedes_v1_786():
+def test_the_block_follows_v1_1131s_and_precedes_v1_1138s():
+    # named test_the_block_follows_v1_1131s_and_precedes_v1_786 until v1.1138 (row BUDF1), whose block follows it
     lines, at, end = _block()
     assert lines[at - 1].startswith("  - Tests (tests/test_budget_name_v1_1131.py): ")
-    assert lines[end].startswith("- v1.786 rate limits (row BUDGET2a)")
+    assert lines[end].startswith("- v1.1138 a budgets file named on each refused budget row (row BUDF1, ")  # from v1.1138 (row BUDF1)
     head = max(i for i in range(at) if lines[i].startswith("### "))
     assert lines[head] == "### 4.6 Budgets (`budget.py`, v1.595, row B1a)"
     assert [x.split(":", 1)[0] for x in lines[at + 1:end]] == [
@@ -286,22 +289,26 @@ def test_three_items_gain_their_restated_parentheses():
     assert sum(MARK in x for x in lines) == 4  # three restated items and v1.1134's own restated item
 
 
-def test_the_changelog_holds_v1_1134_and_its_clause_comes_second_in_the_status_line():
+def test_the_changelog_holds_v1_1134_and_its_clause_ends_the_status_line():
     # named test_the_changelog_ends_with_v1_1134_and_the_status_line_leads_with_it until v1.1135 (row TASK3),
-    # whose line follows it and whose clause leads
+    # whose line follows it and whose clause leads, and
+    # test_the_changelog_holds_v1_1134_and_its_clause_comes_second_in_the_status_line until v1.1138 (row BUDF1),
+    # whose clause made v1.1134's the line's last
     line = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")
-    assert line[-4] == LINE
-    assert line[-5].startswith("- v1.1133 (2026-12-26): ")
-    assert line[-3].startswith("- v1.1135 (2026-12-26): ")  # from v1.1135 (row TASK3)
-    assert line[-2].startswith("- v1.1136 (2026-12-26): ")  # from v1.1136 (row TASK4)
-    assert line[-1].startswith("- v1.1137 (2026-12-26): ")  # from v1.1137 (row JSON6)
+    assert line[-5] == LINE
+    assert line[-6].startswith("- v1.1133 (2026-12-26): ")
+    assert line[-4].startswith("- v1.1135 (2026-12-26): ")  # from v1.1135 (row TASK3)
+    assert line[-3].startswith("- v1.1136 (2026-12-26): ")  # from v1.1136 (row TASK4)
+    assert line[-2].startswith("- v1.1137 (2026-12-26): ")  # from v1.1137 (row JSON6)
+    assert line[-1].startswith("- v1.1138 (2026-12-26): ")  # from v1.1138 (row BUDF1)
     assert sum(x.startswith("- v1.1134 ") for x in line) == 1
     assert _no_dash(LINE) and len(LINE.encode("utf-8")) <= 600 and " bytes" not in LINE
     status = _lines()[2]
-    assert status.startswith("Status: v1.1137, 2026-12-26 (v1.1137, ")  # the newest version leads (each version moves this pin)
-    assert status.count("(row TASK3); " + CLAUSE + "; v1.1133, spec, code and tests: ") == 1  # from v1.1135 (row TASK3)
-    assert status.endswith("(row STKEY3)" + END) and "(row CI38d)" not in status and "; v1.1129, " not in status  # from v1.1137 (row JSON6)
+    assert status.startswith("Status: v1.1138, 2026-12-26 (v1.1138, ")  # the newest version leads (each version moves this pin)
+    assert status.endswith("(row TASK3); " + CLAUSE + END)  # from v1.1138 (row BUDF1), the line's last
+    assert status.endswith("(row BUD4)" + END) and "(row CI38d)" not in status and "; v1.1129, " not in status  # from v1.1138 (row BUDF1)
     assert "; v1.1130, " not in status and "(row CI38e)" not in status  # from v1.1135 (row TASK3)
     assert "; v1.1131, " not in status and "(row BUD3)" not in status  # from v1.1136 (row TASK4)
     assert "; v1.1132, " not in status and "(row STKEY2)" not in status  # from v1.1137 (row JSON6)
+    assert "; v1.1133, " not in status and "(row STKEY3)" not in status  # from v1.1138 (row BUDF1)
     assert status.count("; v1.") == 4 and _no_dash(status) and len(status.encode("utf-8")) <= 6000

@@ -139,21 +139,24 @@ def _file(tmp_path, names, **row):
     ([None], "None"), ([True], "True"),
 ], ids=["the probe file", "padded", "leading", "empty", "space", "number", "null", "true"])
 def test_load_budgets_passes_the_refusal_on(tmp_path, names, shown):
+    path = _file(tmp_path, names)
     with pytest.raises(ValueError) as raised:
-        load_budgets(_file(tmp_path, names))
-    assert str(raised.value) == NAME_WORDS + shown
+        load_budgets(path)
+    assert str(raised.value) == f"{path}: " + NAME_WORDS + shown  # from v1.1138 (row BUDF1)
 
 
 def test_load_budgets_refuses_the_name_before_a_bad_limit(tmp_path):
+    path = _file(tmp_path, [" b "], limit_usd=-1)
     with pytest.raises(ValueError) as raised:
-        load_budgets(_file(tmp_path, [" b "], limit_usd=-1))
-    assert str(raised.value) == NAME_WORDS + "' b '"
+        load_budgets(path)
+    assert str(raised.value) == f"{path}: " + NAME_WORDS + "' b '"  # from v1.1138 (row BUDF1)
 
 
 def test_load_budgets_still_refuses_a_repeated_name(tmp_path):
+    path = _file(tmp_path, ["b", "b"])
     with pytest.raises(ValueError) as raised:
-        load_budgets(_file(tmp_path, ["b", "b"]))
-    assert str(raised.value) == "budget name 'b' is repeated"
+        load_budgets(path)
+    assert str(raised.value) == f"{path}: budget name 'b' is repeated"  # from v1.1138 (row BUDF1)
 
 
 def test_load_budgets_takes_the_names_the_rule_allows(tmp_path):
@@ -167,7 +170,7 @@ def test_demo_budgets_exits_2_with_one_error_line(tmp_path):
     with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
         code = main(["demo", "--out", str(tmp_path / "demo"), "--budgets", str(path)])
     assert code == 2 and out.getvalue() == ""
-    assert err.getvalue() == "error: " + NAME_WORDS + "' b '\n"
+    assert err.getvalue() == f"error: {path}: " + NAME_WORDS + "' b '\n"  # from v1.1138 (row BUDF1)
     assert not (tmp_path / "demo").exists()
 
 
@@ -268,24 +271,26 @@ def test_the_changelog_holds_v1_1131_and_its_clause_has_left_the_status_line():
     # test_the_changelog_holds_v1_1131_and_its_clause_ends_the_status_line until v1.1136 (row TASK4),
     # whose clause pushed v1.1131's off
     line = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")
-    assert line[-7] == LINE
-    assert line[-8].startswith("- v1.1130 (2026-12-26): ")
-    assert line[-6].startswith("- v1.1132 (2026-12-26): ")  # from v1.1132 (row STKEY2)
-    assert line[-5].startswith("- v1.1133 (2026-12-26): ")  # from v1.1133 (row STKEY3)
-    assert line[-4].startswith("- v1.1134 (2026-12-26): ")  # from v1.1134 (row BUD4)
-    assert line[-3].startswith("- v1.1135 (2026-12-26): ")  # from v1.1135 (row TASK3)
-    assert line[-2].startswith("- v1.1136 (2026-12-26): ")  # from v1.1136 (row TASK4)
-    assert line[-1].startswith("- v1.1137 (2026-12-26): ")  # from v1.1137 (row JSON6)
+    assert line[-8] == LINE
+    assert line[-9].startswith("- v1.1130 (2026-12-26): ")
+    assert line[-7].startswith("- v1.1132 (2026-12-26): ")  # from v1.1132 (row STKEY2)
+    assert line[-6].startswith("- v1.1133 (2026-12-26): ")  # from v1.1133 (row STKEY3)
+    assert line[-5].startswith("- v1.1134 (2026-12-26): ")  # from v1.1134 (row BUD4)
+    assert line[-4].startswith("- v1.1135 (2026-12-26): ")  # from v1.1135 (row TASK3)
+    assert line[-3].startswith("- v1.1136 (2026-12-26): ")  # from v1.1136 (row TASK4)
+    assert line[-2].startswith("- v1.1137 (2026-12-26): ")  # from v1.1137 (row JSON6)
+    assert line[-1].startswith("- v1.1138 (2026-12-26): ")  # from v1.1138 (row BUDF1)
     assert sum(x.startswith("- v1.1131 ") for x in line) == 1
     assert _no_dash(LINE) and len(LINE.encode("utf-8")) <= 600 and " bytes" not in LINE
     status = _lines()[2]
-    assert status.startswith("Status: v1.1137, 2026-12-26 (v1.1137, ")  # the newest version leads (each version moves this pin)
+    assert status.startswith("Status: v1.1138, 2026-12-26 (v1.1138, ")  # the newest version leads (each version moves this pin)
     assert "(row STKEY2); v1.1131, " not in status and CLAUSE not in status  # from v1.1136 (row TASK4), whose clause pushed v1.1131's off
-    assert status.endswith("(row STKEY3)" + END) and "(row PRIOR1)" not in status and "; v1.1126, " not in status  # from v1.1137 (row JSON6)
+    assert status.endswith("(row BUD4)" + END) and "(row PRIOR1)" not in status and "; v1.1126, " not in status  # from v1.1138 (row BUDF1)
     assert "; v1.1127, " not in status and "(row CASC1)" not in status  # from v1.1132 (row STKEY2)
     assert "; v1.1128, " not in status and "(row SCOPE3)" not in status  # from v1.1133 (row STKEY3)
     assert "; v1.1129, " not in status and "(row CI38d)" not in status  # from v1.1134 (row BUD4)
     assert "; v1.1130, " not in status and "(row CI38e)" not in status  # from v1.1135 (row TASK3)
     assert "; v1.1131, " not in status and "(row BUD3)" not in status  # from v1.1136 (row TASK4)
     assert "; v1.1132, " not in status and "(row STKEY2)" not in status  # from v1.1137 (row JSON6)
+    assert "; v1.1133, " not in status and "(row STKEY3)" not in status  # from v1.1138 (row BUDF1)
     assert status.count("; v1.") == 4 and _no_dash(status) and len(status.encode("utf-8")) <= 6000
