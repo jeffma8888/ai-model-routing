@@ -126,14 +126,26 @@ def _read_rows(path: PathLike) -> List[dict]:
 
 
 def _check_fraction(f: float) -> None:
-    if not 0.0 < f < 1.0:
-        raise ValueError(f"calibration_fraction must be in (0, 1), got {f}")
+    """A ``calibration_fraction`` (DESIGN 12.2): an ``int`` or ``float`` that is not a bool and lies in (0, 1), so it
+    is finite; from v1.1146 (row SPLIT1) one of any other type is refused too, in v1.3's words, the value shown by
+    tasks.py's ``_shown``. ``split_items``, ``evaluate`` and ``evaluate_delegation`` share it (12.3)."""
+    if isinstance(f, bool) or not isinstance(f, (int, float)) or not 0.0 < f < 1.0:
+        raise ValueError(f"calibration_fraction must be in (0, 1), got {_shown(f)}")
 
 
 def split_items(items: Iterable[str], seed: int, calibration_fraction: float = 0.5
                 ) -> Tuple[Tuple[str, ...], Tuple[str, ...]]:
-    """Split item IDs into (calibration, held_out) by a seeded sha256 of each ID (DESIGN 12.2)."""
+    """Split item IDs into (calibration, held_out) by a seeded sha256 of each ID (DESIGN 12.2).
+
+    From v1.1146 (row SPLIT1) the arguments are checked in this order, each a ``ValueError``: ``calibration_fraction``
+    by ``_check_fraction``; ``seed`` an ``int`` that is not a bool, as ``evaluate`` checks each of its seeds; and
+    ``items`` no ``str``, ``bytes`` or ``bytearray``, named by its type.
+    """
     _check_fraction(calibration_fraction)
+    if isinstance(seed, bool) or not isinstance(seed, int):
+        raise ValueError(f"seed must be an integer, got {_shown(seed)}")
+    if isinstance(items, (str, bytes, bytearray)):
+        raise ValueError(f"items must be an iterable of item IDs, got {type(items).__name__}")
     threshold = calibration_fraction * 2 ** 64
     cal, held = [], []
     for item in sorted(set(items)):
