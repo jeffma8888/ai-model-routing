@@ -428,9 +428,9 @@ def items_needed(success: float, bar: float, confidence: float = 0.95,
     Wilson lower bound at or above ``bar``, with the successes at a count rounded down
     (DESIGN 4.3). ``None`` when ``max_items`` items do not clear. Raises ``ValueError``
     for an invalid argument. The scan starts at the smaller of ``max_items`` and
-    ``_scan_start``'s count, past which every count clears, and bar 0 and a success at
-    or below the bar are answered at once, so the time does not grow with ``max_items``
-    (DESIGN 4.3 v1.1139).
+    ``_scan_start``'s count, past which every count clears, and bar 0 and a success
+    below the bar are answered at once, so for a gap of at least 10**-9 the time does
+    not grow with ``max_items`` (DESIGN 4.3 v1.1139).
     """
     _check_rate("success", success)
     _check_rate("bar", bar)
@@ -439,7 +439,7 @@ def items_needed(success: float, bar: float, confidence: float = 0.95,
         raise ValueError(f"max_items must be an integer >= 1, got {max_items!r}")
     if bar == 0:  # DESIGN 4.3 v1.1139: v1.140's two answers, with no bound computed
         return 1
-    if success <= bar:
+    if success < bar:  # at success == bar a float bound can tie the bar, so the scan runs (review iter-1133)
         return None
     start = _scan_start(success, bar, confidence)
     needed = None

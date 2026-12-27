@@ -1,7 +1,8 @@
 """DESIGN 4.3 v1.1139 (row ITEMS1, SCOUT iter 1130 probe; 4.3 v1.140, v1.141 and v1.1073): `items_needed` scans from
 the smaller of `max_items` and a start count past which every count clears, and returns bar 0's answer and that of a
-success at or below the bar at once, so its time no longer grows with `max_items`, where to v1.1138 it computed one
-bound per count from `max_items` down; every answer is v1.1138's. Committed ahead of the code (v1.1139 red commit).
+success below the bar at once, so for a gap of at least 10**-9 its time no longer grows with `max_items`, where to
+v1.1138 it computed one bound per count from `max_items` down; every answer is v1.1138's. Committed ahead of the code
+(v1.1139 red commit); review iter-1133's fixes added after it.
 """
 
 import ast
@@ -34,9 +35,9 @@ CLAUSE = ("v1.1139, spec, code and tests: `items_needed` scans from the smaller 
           "would have computed about 10**12, and every answer is as before (row ITEMS1)")
 LINE = ("- v1.1139 (2026-12-26): spec, code and tests (4.3, row ITEMS1, SCOUT iter 1130 probe). `items_needed` scans "
         "from the smaller of `max_items` and a start count, set by the success, the bar and the confidence, past which "
-        "every count clears, and returns bar 0's answer and that of a success at or below the bar at once, so its time "
-        "no longer grows with `max_items`; `plan --max-items 1000000000000` answers at once, and every answer is as "
-        "before.")
+        "every count clears, and returns bar 0's answer and that of a success below the bar at once, so for a gap of "
+        "at least 10**-9 its time no longer grows with `max_items`; `plan --max-items 1000000000000` answers at once, "
+        "and every answer is as before.")
 SUCCESSES = [0.0, 0.05, 0.1, 0.29, 0.3, 0.5, 0.6, 0.7, 0.73, 0.8, 0.81, 0.85, 0.9, 0.95, 0.99, 1.0]
 BARS = [0.0, 0.05, 0.205, 0.3, 0.5, 0.6, 0.7, 0.8, 0.9, 0.95, 1.0]
 CONFIDENCES = [0.5, 0.8, 0.9, 0.95, 0.99, 0.999999]
@@ -127,12 +128,37 @@ def test_plan_with_a_large_max_items_prints_the_default_lines_at_once(bounds):
     assert out.split("\n")[3:6] == ["items:       74", "successes:   66", "lower_bound: 0.800912"]
 
 
-@pytest.mark.parametrize("success, bar, answer", [(0.0, 0.0, 1), (0.5, 0.0, 1), (1.0, 0, 1), (0.8, 0.8, None),
-                                                  (0.5, 0.8, None), (1.0, 1.0, None), (0.0, 0.5, None),
-                                                  (0.3, 0.3, None)])
-def test_bar_zero_and_a_success_at_or_below_the_bar_compute_no_bound(bounds, success, bar, answer):
+@pytest.mark.parametrize("success, bar, answer", [(0.0, 0.0, 1), (0.5, 0.0, 1), (1.0, 0, 1), (0.5, 0.8, None),
+                                                  (0.0, 0.5, None), (0.79, 0.8, None), (0.9999, 1.0, None)])
+def test_bar_zero_and_a_success_below_the_bar_compute_no_bound(bounds, success, bar, answer):
+    # named test_bar_zero_and_a_success_at_or_below_the_bar_compute_no_bound until review iter-1133 must-fix 1
     assert items_needed(success, bar, 0.95, 10**12) == answer
     assert bounds[0] == 0
+
+
+@pytest.mark.parametrize("success", [0.8, 1.0, 0.3, 0.5])
+def test_a_success_equal_to_the_bar_is_scanned_as_at_v1_1138(bounds, success):
+    assert items_needed(success, success, 0.95, 10**12) is None
+    assert bounds[0] == 1  # the count 10**12, below the bar, as v1.1138 computed it
+
+
+@pytest.mark.parametrize("success, confidence, max_items, answer", [
+    (1.0, 1e-9, 10, 1), (0.5, 1e-17, 10, 10), (1.0, 1e-12, 1000, 1), (0.5, 1e-15, 1000, 1000),
+    (0.3, 1e-17, 1000, 1000), (0.9, 2e-16, 300, 300)])
+def test_a_float_bound_that_ties_the_bar_gives_v1_1138s_answer(success, confidence, max_items, answer):
+    # review iter-1133 must-fix 1: at success == bar the float bound can equal the bar where the exact one is below it
+    expected = v1_1138(success, success, confidence, max_items)
+    assert items_needed(success, success, confidence, max_items) == expected == answer
+
+
+def test_a_max_items_past_a_floats_range_gets_its_answer_where_v1_1138_raised():
+    # review iter-1133 should-fix 2: v1.1138's first bound at 10**400 raised OverflowError (row WIL1)
+    with pytest.raises(OverflowError):
+        v1_1138(0.9, 0.8, 0.95, 10**400)
+    assert items_needed(0.9, 0.8, 0.95, 10**400) == 74
+    assert items_needed(0.5, 0.8, 0.95, 10**400) is None
+    with pytest.raises(OverflowError):
+        items_needed(0.5000000009, 0.5, 0.95, 10**400)  # no start: the scan begins at 10**400, as before
 
 
 def test_a_gap_below_one_billionth_has_no_start_and_scans_from_max_items(bounds):
@@ -217,8 +243,8 @@ def test_the_code_scans_from_the_smaller_of_max_items_and_the_start():
 def test_the_docstring_names_the_rule():
     doc = " ".join(items_needed.__doc__.split())
     assert ("The scan starts at the smaller of ``max_items`` and ``_scan_start``'s count, past which every count "
-            "clears, and bar 0 and a success at or below the bar are answered at once, so the time does not grow "
-            "with ``max_items`` (DESIGN 4.3 v1.1139)." in doc)
+            "clears, and bar 0 and a success below the bar are answered at once, so for a gap of at least 10**-9 the "
+            "time does not grow with ``max_items`` (DESIGN 4.3 v1.1139)." in doc)
 
 
 def test_the_package_keeps_its_names():
@@ -259,7 +285,11 @@ def test_the_block_states_the_probe_and_the_rule():
                   "`(d * n - 1) ** 2 >= z * z * f * (1 - f) * n`", "a gap of at least `10**-9`",
                   "computes 22 bounds at every N from 94 up", "the start is 7,781 and the answer 6,338, 1,445 bounds",
                   "the start is 760,743 and the answer 616,599", "costs 144,146 bounds", "z` is at most 8.21",
-                  "`min(max_items, start)`", "tests/test_items_needed_start_v1_1139.py"):
+                  "`min(max_items, start)`", "tests/test_items_needed_start_v1_1139.py",
+                  f"ends a scan past {CAP:,} bounds", "`items_needed(1.0, 1.0, 1e-9, 10)` is 1",
+                  "`items_needed(0.5, 0.5, 1e-17, 10)` is 10", "about 9.9 * 10**11 bounds",
+                  "`items_needed(0.9, 0.8, 0.95, 10**400)` is 74", "`items_needed(0.5000000009, 0.5, 0.95, 10**400)`",
+                  "the square root of a small argument"):
         assert words in text, words
     assert (1 / 0.9) ** 2 == pytest.approx(1.2346, abs=1e-4)
 
@@ -273,8 +303,9 @@ def test_the_two_v1_140_items_gain_their_restated_words():
                          "`success`, `bar` and `confidence`, so its time no longer grows with `max_items` past that "
                          "start, 4.3 v1.1139; " + MARK + ")")
     [third] = [x for x in lines if x.startswith("  - with `bar > 0` the answer is `None` whenever `success <= bar`, ")]
-    assert third.endswith(", 35 (`9 * z*z` is 34.573). From v1.1139 `items_needed` returns these two answers at once, "
-                          "with no bound computed (4.3 v1.1139; " + MARK + ")")
+    assert third.endswith(", 35 (`9 * z*z` is 34.573). From v1.1139 `items_needed` returns bar 0's answer, and None "
+                          "for a success below the bar, at once, with no bound computed; at `success == bar` it scans "
+                          "as before, since a floating-point bound can equal the bar there (4.3 v1.1139; " + MARK + ")")
     assert sum(MARK in x for x in lines) == 3  # the two restated items and v1.1139's own restated item
 
 
