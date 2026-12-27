@@ -282,7 +282,7 @@ def test_12_16_makes_room_by_dropping_history_and_provenance():
 
 LINE = ("- v1.1142 (2026-12-26): spec, code and tests (12.16, row CI38g, fix CI: `evidence` run 52058992036). A file's "
         "first HTTP 429 or 503 raises the LiveCodeBench converter's attempts at it from 3 to `REFUSED_ATTEMPTS = 12`, "
-        "with 12.14's waits, 10, 20, 40 and then 60 seconds, 550 at most; every other error is still retried at once. "
+        "with 12.14's waits, 10, 20, 40 and then 60 seconds, 550 at most; every other error is still retried at once, and "
         "12.16 drops its v1.60 to v1.62 scope line and a stale test count for room. Why: in that run the third attempt "
         "at one file got a 503 and ended the job 55.34 s into the converter.")
 CLAUSE = ("v1.1142, spec, code and tests: the LiveCodeBench converter gives a file refused with HTTP 429 or 503 "
