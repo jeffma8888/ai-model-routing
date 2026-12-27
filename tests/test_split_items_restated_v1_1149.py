@@ -28,34 +28,38 @@ WORDS = "calibration_fraction must be in (0, 1), got "
 MARK = "restated at v1.1149, row SPLIT1a, review iter-1141 "
 RULE = ("so it is finite and every value v1.1145 refused is refused first, in its words (v1.3's words, the value now "
         "shown by its `repr`, as the Messages item says, where v1.1145 showed its `str`: the two agree for a built-in "
-        "`float`, `int` or bool, each of which keeps its whole message but for an `int` too long for `repr`, and "
+        "`float`, `int` or bool and a subclass that keeps their display, each of which keeps its whole message but "
+        "for an `int` too long for `repr`, and "
         "differ for a `Fraction`, a `Decimal` and a subclass that gives them apart, numpy 2's `float64` say, so "
         "`Fraction(3, 2)` reads `got Fraction(3, 2)` where it read `got 3/2` and `Decimal(\"2\")` `got Decimal('2')` "
         "where it read `got 2`; and `Decimal(\"NaN\")`, whose comparison ended in `decimal.InvalidOperation` to "
         "v1.1145, is refused in these words, `got Decimal('NaN')`; " + MARK + "should-fix 1, nit 3); its `seed`")
-UNCHANGED = ("a fraction refused by v1.1145 keeps its words, but for an `int` too long for `repr` (v1.3's words; its "
-             "whole message only if it is a built-in `float`, `int` or bool, any other now shown by its `repr`, as the "
-             "Rule item says; " + MARK + "should-fix 1);")
+UNCHANGED = ("a fraction refused by v1.1145 keeps its words, but for an `int` too long for `repr` (v1.3's words, and "
+             "its whole message wherever its `str` is its `repr`, as for a built-in `float`, `int` or bool or a "
+             "subclass that keeps their display, any other now shown by its `repr`, as the Rule item says; " + MARK
+             + "should-fix 1);")
 GROUND = ("relied on no promise (for a `str` as `items` the ground is 12.2's item IDs, not the annotation, which a "
           "`str` meets as an iterable of one-character `str`s: a `str` is one ID, not a collection of them, as 7 "
           "v1.1144 refuses a `str` as `messages`, whose items are characters, while a `bytes` or `bytearray` yields "
           "`int`s, outside the annotation; and the `float` annotation's ground covers any other number that is no "
           "`int` or `float`, numpy's `float32(0.5)` say, which v1.1145 took; " + MARK + "should-fix 2, nit 4).")
-SEEDS = ("Such a caller passes `int(seed)` (which keeps v1.1145's split only for a `str` that is an `int`'s own text, "
-         "`\"1\"` or `\"-3\"`: v1.1145 split `True`, `1.5`, `\"01\"` and None by their text, which no `int` seed "
-         "gives, `int(True)`, `int(1.5)` and `int(\"01\")` giving seed 1's split and `int(None)` raising; " + MARK
-         + "nit 2), a list of IDs")
+SEEDS = ("Such a caller passes `int(seed)` (which keeps v1.1145's split wherever the seed's text is its `int`'s, as "
+         "for `\"1\"`, `\"-3\"`, `Decimal(\"1\")` or `Fraction(1, 1)`; v1.1145 split `True`, `1.5`, `\"01\"` and "
+         "None by a text no `int` has, so `int(True)`, `int(1.5)` and `int(\"01\")`, seed 1, give a split that need "
+         "not be that one, and `int(None)` raises; " + MARK + "nit 2), a list of IDs")
 RESTATED = ("From v1.1149 (row SPLIT1a, review iter-1141 should-fix 1 and 2, nits 1 to 4) the Rule and Unchanged items "
             "each gain a parenthesis on a refused fraction's message and the No major version item two, on the ground "
             "of the `str` refusal and on the seeds `int(seed)` keeps; the v1.3 sentence's parenthesis, v1.1146's "
             "CHANGELOG line and its Status clause stay as written, though a bool fraction was refused before in the "
             "same words, `True` being 1 and `False` 0, so only one that is no `int` or `float` is newly refused (nit "
-            "1), and the clause leaves out `bytearray` (nit 7).")
+            "1), and the clause leaves out `bytearray` (nit 7). Review iter-1144 (should-fix 1 and 2, nit 1) made the "
+            "message and seed parentheses state their conditions, a `str` that is the `repr` and a text that is the "
+            "`int`'s, before v1.1149 was pushed.")
 CODE = ("From v1.1149 (row SPLIT1a, review iter-1141 should-fix 1 and 2, nits 2, 3, 4 and 6) "
         "tests/test_split_items_restated_v1_1149.py: each restated item and its mark; a `Fraction(3, 2)`, "
         "`Decimal(\"2\")`, `Decimal(\"Infinity\")` and a `float` subclass whose `str` and `repr` differ each refused "
-        "by its `repr`, where v1.1145's check showed its `str`; a built-in `float`, `int` or bool in v1.1145's whole "
-        "message; `Decimal(\"NaN\")` and a number of its own type that v1.1145's comparison took, each refused in the "
+        "by its `repr`, where v1.1145's check showed its `str`; a built-in `float`, `int` or bool, and a subclass that "
+        "keeps their display, in v1.1145's whole message; `Decimal(\"NaN\")` and a number of its own type that v1.1145's comparison took, each refused in the "
         "words; the seeds whose `int` keeps v1.1145's split; the probe's split of `\"abcd\"`, as a list, against its "
         "literal; the CHANGELOG line and the Status line. Nit 5, that a test needs the interpreter's int-to-text "
         "limit, is a note the review gave no fix.")
@@ -64,8 +68,8 @@ CLAUSE = ("v1.1149, docs and tests: DESIGN 12.2's v1.1146 block says a refused f
           "`items` on 12.2's item IDs (row SPLIT1a)")
 LINE = ("- v1.1149 (2026-12-27): docs and tests (12.2, row SPLIT1a, review iter-1141 should-fix 1 and 2, nits 1 to 4 "
         "and 6). DESIGN 12.2's v1.1146 block says a refused fraction keeps v1.3's words but is shown by its `repr`, so "
-        "a built-in `float`, `int` or bool keeps its whole message and `Fraction(3, 2)` reads `got Fraction(3, 2)` "
-        "where it read `got 3/2`, rests the refusal of a `str` as `items` on 12.2's item IDs, since a `str` is an "
+        "one whose `str` is its `repr` keeps its whole message, but for an `int` too long for `repr`, and "
+        "`Fraction(3, 2)` reads `got Fraction(3, 2)` where it read `got 3/2`, rests the refusal of a `str` as `items` on 12.2's item IDs, since a `str` is an "
         "`Iterable[str]`, and says which seeds `int(seed)` keeps. No function, message or output changes.")
 
 
@@ -160,6 +164,23 @@ def test_a_built_in_float_int_or_bool_keeps_v1_1145s_whole_message(fraction):
     assert _refused(fraction) == str(old.value) == WORDS + str(fraction) == WORDS + repr(fraction)
 
 
+class PlainFloat(float):
+    pass
+
+
+class PlainInt(int):
+    pass
+
+
+@pytest.mark.parametrize("fraction", [PlainFloat(2), PlainFloat(-0.5), PlainInt(2), PlainInt(0)])
+def test_a_subclass_that_keeps_the_built_in_display_keeps_v1_1145s_whole_message(fraction):
+    # review iter-1144 should-fix 1: a refused value keeps it wherever its `str` is its `repr`, not only a built-in
+    with pytest.raises(ValueError) as old:
+        _v1_1145_check(fraction)
+    assert type(fraction) not in (float, int) and str(fraction) == repr(fraction)
+    assert _refused(fraction) == str(old.value) == WORDS + str(fraction)
+
+
 def test_a_bool_was_refused_in_the_same_words_before_v1_1146():
     for fraction in (True, False):
         with pytest.raises(ValueError, match=f"^calibration_fraction must be in \\(0, 1\\), got {fraction}$"):
@@ -181,10 +202,12 @@ def test_a_number_of_its_own_type_v1_1145_took_is_refused_in_the_words():
 
 # --- nit 2: the seeds whose `int` keeps v1.1145's split ----------------------------------------------------------------
 
-@pytest.mark.parametrize("text", ["1", "-3", "10", "0"])
-def test_int_of_an_ints_own_text_keeps_v1_1145s_split(text):
-    assert str(int(text)) == text
-    assert split_items(ITEMS, int(text)) == _by_text(ITEMS, text)
+@pytest.mark.parametrize("seed", ["1", "-3", "10", "0", Decimal("1"), Fraction(1, 1), Decimal("-3")])
+def test_int_of_a_seed_whose_text_is_its_ints_keeps_v1_1145s_split(seed):
+    # named test_int_of_an_ints_own_text_keeps_v1_1145s_split, of str seeds alone, until review iter-1144
+    # should-fix 2 (in v1.1149): a Decimal or Fraction whose text is its int's keeps the split too
+    assert str(int(seed)) == str(seed)
+    assert split_items(ITEMS, int(seed)) == _by_text(ITEMS, seed)
 
 
 @pytest.mark.parametrize("seed", [True, 1.5, "01"])
