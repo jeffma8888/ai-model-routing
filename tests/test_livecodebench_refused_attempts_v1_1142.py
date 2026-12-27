@@ -265,7 +265,8 @@ SCOPE = ("- Not in this version (v1.60 to v1.62): the results file and its RESUL
 def test_12_16_states_the_escalation_in_its_waits_bullet_within_its_cap():
     body = _section("12.16")
     at = next(i for i, line in enumerate(body) if line.startswith("- `default_cache_dir()` is "))
-    assert body[at + 1] == WAITS + " " + SENTENCE and sum(line.startswith("- Waits (") for line in body) == 1
+    # `==` until v1.1148 (row CI38i), whose sentence follows (tests/test_livecodebench_short_body_v1_1148.py RULE)
+    assert body[at + 1].startswith(WAITS + " " + SENTENCE + " ") and sum(line.startswith("- Waits (") for line in body) == 1
     assert _no_dash(SENTENCE) and len(("\n".join(body) + "\n").encode("utf-8")) <= 15_000  # tests/test_design_budget.py
     mod, tau2 = load(), load(TAU2, "lcb_refused_attempts_v1_1142_tau2_spec")
     assert f"`REFUSED_ATTEMPTS = {mod.REFUSED_ATTEMPTS}`" in SENTENCE
@@ -316,22 +317,24 @@ def test_the_changelog_holds_v1_1142_and_its_clause_has_left_the_status_line():
     # test_the_changelog_holds_v1_1142_and_its_clause_ends_the_status_line until v1.1147 (row CI38h),
     # whose clause pushed v1.1142's off
     line = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")
-    assert line[-6] == LINE
-    assert line[-7].startswith("- v1.1141 (2026-12-26): ")
-    assert line[-5].startswith("- v1.1143 (2026-12-27): ")  # from v1.1143 (row OUTC1)
-    assert line[-4].startswith("- v1.1144 (2026-12-27): ")  # from v1.1144 (row EST1)
-    assert line[-3].startswith("- v1.1145 (2026-12-27): ")  # from v1.1145 (row EST1a)
-    assert line[-2].startswith("- v1.1146 (2026-12-27): ")  # from v1.1146 (row SPLIT1)
-    assert line[-1].startswith("- v1.1147 (2026-12-27): ")  # from v1.1147 (row CI38h)
+    assert line[-7] == LINE
+    assert line[-8].startswith("- v1.1141 (2026-12-26): ")
+    assert line[-6].startswith("- v1.1143 (2026-12-27): ")  # from v1.1143 (row OUTC1)
+    assert line[-5].startswith("- v1.1144 (2026-12-27): ")  # from v1.1144 (row EST1)
+    assert line[-4].startswith("- v1.1145 (2026-12-27): ")  # from v1.1145 (row EST1a)
+    assert line[-3].startswith("- v1.1146 (2026-12-27): ")  # from v1.1146 (row SPLIT1)
+    assert line[-2].startswith("- v1.1147 (2026-12-27): ")  # from v1.1147 (row CI38h)
+    assert line[-1].startswith("- v1.1148 (2026-12-27): ")  # from v1.1148 (row CI38i)
     assert sum(x.startswith("- v1.1142 ") for x in line) == 1
     assert _no_dash(LINE) and len(LINE.encode("utf-8")) <= 600 and " bytes" not in LINE
     status = _lines()[2]
-    assert status.startswith("Status: v1.1147, 2026-12-27 (v1.1147, ")  # the newest version leads (each version moves this pin)
+    assert status.startswith("Status: v1.1148, 2026-12-27 (v1.1148, ")  # the newest version leads (each version moves this pin)
     assert "(row OUTC1); v1.1142, " not in status and CLAUSE not in status  # from v1.1147 (row CI38h), whose clause pushed v1.1142's off
-    assert status.endswith("(row OUTC1)" + END) and "(row JSON6)" not in status and "; v1.1137, " not in status  # from v1.1147 (row CI38h)
+    assert status.endswith("(row EST1)" + END) and "(row JSON6)" not in status and "; v1.1137, " not in status  # from v1.1148 (row CI38i)
     assert "; v1.1138, " not in status and "(row BUDF1)" not in status  # from v1.1143 (row OUTC1)
     assert "; v1.1139, " not in status and "(row ITEMS1)" not in status  # from v1.1144 (row EST1)
     assert "; v1.1140, " not in status and "(row REPBY1)" not in status  # from v1.1145 (row EST1a)
     assert "; v1.1141, " not in status and "(row CI38f)" not in status  # from v1.1146 (row SPLIT1)
     assert "; v1.1142, " not in status and "(row CI38g)" not in status  # from v1.1147 (row CI38h)
+    assert "; v1.1143, " not in status and "(row OUTC1)" not in status  # from v1.1148 (row CI38i)
     assert status.count("; v1.") == 4 and _no_dash(status) and len(status.encode("utf-8")) <= 6000

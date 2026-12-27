@@ -1,0 +1,215 @@
+"""DESIGN 12.16 v1.1148 (row CI38i, fix CI: `evidence` run 52139703965): the LiveCodeBench converter's `fetch` takes a
+download whose size is not its `FILES` size as a failed attempt, retried at once by the rule any other error gets
+(three attempts, or the twelve a refused file has from v1.1142), and the last such attempt is raised as 12.14's
+`OSError` naming the file, `got N of M bytes`; to v1.1147 its `verify` raised the size `ValueError` with no second
+attempt. A hash mismatch at the right size is still `verify`'s `ValueError` at once. In run 52139703965 the body of
+`O3-Mini-2025-01-31 (Low)/Scenario.codegeneration_1_0.2_eval_all.json` ended 32,768 of its 6,836,877 bytes in with no
+error (`http.client.HTTPResponse.read(amt)` returns `b""` when the connection closes before its `Content-Length`), and
+the job stopped on `error: Scenario.codegeneration_1_0.2_eval_all.json.part: size 32768, expected 6836877`, 67.353 s
+into the converter. 12.16 makes room by dropping its fetch bullet's v1.94 history clause and its Test status line's
+xfail provenance. The other download functions are unchanged (row CI38j). Committed ahead of the code (v1.1148 red
+commit).
+"""
+
+import email.message
+import hashlib
+import importlib.util
+import io
+import time
+import urllib.error
+import urllib.parse
+import urllib.request
+from pathlib import Path
+
+import pytest
+
+ROOT = Path(__file__).resolve().parents[1]
+DESIGN = ROOT / "DESIGN.md"
+CHANGELOG = ROOT / "CHANGELOG.md"
+SCRIPT = ROOT / "evidence" / "livecodebench" / "convert.py"
+TAU2 = ROOT / "evidence" / "tau2-bench" / "convert.py"
+END = "; earlier versions are in CHANGELOG.md)"
+NO_DASH = ("\u2013", "\u2014")
+BODY = b'{"a": 1}\n'
+NAME = "O3-Mini-2025-01-31 (Low)/Scenario.codegeneration_1_0.2_eval_all.json"  # the file run 52139703965 stopped on
+
+
+def load(path=SCRIPT, name="lcb_short_body_v1_1148"):
+    spec = importlib.util.spec_from_file_location(name, path)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+def http_error(code):
+    reason = {429: "Too Many Requests", 503: "Backend.max_conn reached"}.get(code, "Error")
+    return urllib.error.HTTPError("https://example.invalid/x", code, reason, email.message.Message(), None)
+
+
+def run(monkeypatch, tmp_path, answers, files=None):
+    """fetch with `urlopen` giving `answers` in turn, each a body (bytes) or an exception to raise, then BODY; returns
+    the module, the calls (each "open" or ("sleep", seconds)) and the cached path of NAME."""
+    mod = load()
+    monkeypatch.setattr(mod, "FILES", files or {NAME: (len(BODY), hashlib.sha256(BODY).hexdigest())})
+    pending, calls = list(answers), []
+
+    def urlopen(target, timeout=None):
+        assert target == mod.BASE_URL + urllib.parse.quote(NAME) and timeout == 60
+        calls.append("open")
+        answer = pending.pop(0) if pending else BODY
+        if isinstance(answer, BaseException):
+            raise answer
+        return io.BytesIO(answer)
+
+    monkeypatch.setattr(urllib.request, "urlopen", urlopen)
+    monkeypatch.setattr(time, "sleep", lambda seconds: calls.append(("sleep", seconds)))
+    return mod, calls, tmp_path / "cache" / "O3-Mini-2025-01-31 (Low)" / "Scenario.codegeneration_1_0.2_eval_all.json"
+
+
+def fetched(monkeypatch, tmp_path, answers):
+    mod, calls, dest = run(monkeypatch, tmp_path, answers)
+    assert mod.fetch(tmp_path / "cache") == tmp_path / "cache"
+    assert dest.read_bytes() == BODY and not list((tmp_path / "cache").rglob("*.part"))
+    return calls
+
+
+def failed(monkeypatch, tmp_path, answers, files=None, error=OSError):
+    mod, calls, dest = run(monkeypatch, tmp_path, answers, files)
+    with pytest.raises(error) as info:
+        mod.fetch(tmp_path / "cache")
+    assert not dest.exists() and not list((tmp_path / "cache").rglob("*.part"))
+    return calls, info.value
+
+
+@pytest.mark.parametrize("body", [BODY[:4], b"", BODY + b"\n"], ids=["short", "empty", "past-its-size"])
+def test_a_body_of_another_size_then_the_file_keeps_it(monkeypatch, tmp_path, body):
+    # to v1.1147 the first such body ended the fetch at its verify (run 52139703965)
+    assert fetched(monkeypatch, tmp_path, [body]) == ["open", "open"]
+    assert fetched(monkeypatch, tmp_path / "two", [body, body]) == ["open", "open", "open"]
+
+
+def test_three_short_bodies_name_the_file_and_the_sizes(monkeypatch, tmp_path):
+    calls, error = failed(monkeypatch, tmp_path, [BODY[:4]] * 3)
+    assert calls == ["open", "open", "open"]
+    assert str(error) == f"{NAME}: download failed: got 4 of {len(BODY)} bytes"
+    assert type(error) is OSError and type(error.__cause__) is OSError and not isinstance(error, ValueError)
+
+
+def test_the_run_52139703965_case(monkeypatch, tmp_path):
+    pinned = {NAME: (6836877, "4f4bed0e765eb9ff8fbc909a78225f9c40c41775aeae670e5ef9ddd42a24d3b5")}
+    assert load().FILES[NAME] == pinned[NAME]
+    calls, error = failed(monkeypatch, tmp_path, [b"x" * 32768] * 3, pinned)
+    assert calls == ["open", "open", "open"]
+    assert str(error) == f"{NAME}: download failed: got 32768 of 6836877 bytes"
+
+
+def test_a_short_body_counts_in_a_refused_files_twelve_attempts(monkeypatch, tmp_path):
+    calls, error = failed(monkeypatch, tmp_path, [http_error(503)] + [BODY[:4]] * 11)
+    assert calls == ["open", ("sleep", 10)] + ["open"] * 11  # a short body is retried at once, never waited
+    assert str(error) == f"{NAME}: download failed: got 4 of {len(BODY)} bytes"
+    assert fetched(monkeypatch, tmp_path / "later", [BODY[:4], http_error(503), BODY[:4]]) == [
+        "open", "open", ("sleep", 10), "open", "open"]  # the refusal on the second raises the limit to twelve
+
+
+def test_a_hash_mismatch_at_its_size_is_still_raised_at_once(monkeypatch, tmp_path):
+    other = b'{"a": 2}\n'
+    assert len(other) == len(BODY) and other != BODY
+    calls, error = failed(monkeypatch, tmp_path, [other] * 3, error=ValueError)
+    assert calls == ["open"]
+    assert str(error) == (f"Scenario.codegeneration_1_0.2_eval_all.json.part: sha256 {hashlib.sha256(other).hexdigest()}, "
+                          f"expected {hashlib.sha256(BODY).hexdigest()}")
+
+
+def test_a_cached_file_of_another_size_is_still_a_value_error_left_in_place(monkeypatch, tmp_path):
+    mod, calls, dest = run(monkeypatch, tmp_path, [])
+    dest.parent.mkdir(parents=True)
+    dest.write_bytes(BODY[:4])
+    with pytest.raises(ValueError) as info:
+        mod.fetch(tmp_path / "cache")
+    assert str(info.value) == f"Scenario.codegeneration_1_0.2_eval_all.json: size 4, expected {len(BODY)}"
+    assert calls == [] and dest.read_bytes() == BODY[:4]
+
+
+def test_the_tau2_bench_fetch_still_raises_a_short_body_at_once(monkeypatch, tmp_path):
+    # row CI38j gives the other download functions this rule; until then 12.14's verify ends the fetch
+    mod = load(TAU2, "lcb_short_body_v1_1148_tau2")
+    monkeypatch.setattr(mod, "FILES", {"x.json": (len(BODY), hashlib.sha256(BODY).hexdigest())})
+    calls = []
+
+    def urlopen(target, timeout=None):
+        calls.append("open")
+        return io.BytesIO(BODY[:4])
+
+    monkeypatch.setattr(urllib.request, "urlopen", urlopen)
+    monkeypatch.setattr(time, "sleep", lambda seconds: calls.append(("sleep", seconds)))
+    with pytest.raises(ValueError):
+        mod.fetch(tmp_path / "tau2")
+    assert calls == ["open"] and not list((tmp_path / "tau2").iterdir())
+
+
+def test_the_code_says_where_the_rule_is():
+    text = SCRIPT.read_text(encoding="utf-8")
+    assert text.count("12.16 v1.1148") == 1 and text.count("row CI38i") >= 1
+    assert 'raise OSError(f"got {got} of {size} bytes")' in text
+
+
+def _lines():
+    return DESIGN.read_text(encoding="utf-8").split("\n")
+
+
+def _section(number):
+    lines = _lines()
+    start = next(i for i, line in enumerate(lines) if line.startswith(f"### {number} "))
+    end = next(i for i in range(start + 1, len(lines)) if lines[i].startswith("### "))
+    return lines[start:end]
+
+
+def _no_dash(text):
+    return not any(d in text for d in NO_DASH)
+
+
+RULE = (" From v1.1148 (row CI38i) a download of another size than its pin is a failed attempt, retried at once, the "
+        "last raised as 12.14's `OSError`; a hash mismatch is still `verify`'s `ValueError` at once. Run "
+        "52139703965 got 32,768 of 6,836,877 bytes.")
+
+
+def test_12_16_states_the_rule_at_the_end_of_its_waits_bullet():
+    body = _section("12.16")
+    [waits] = [line for line in body if line.startswith("- Waits (v1.1107, row CI38a; floor v1.1116, row CI38c): ")]
+    assert waits.endswith("run 52058992036 ended on a third attempt." + RULE)
+    assert "\n".join(body).count("v1.1148") == 1 and "\n".join(body).count("CI38i") == 1 and _no_dash(RULE)
+    for number in ("12.13", "12.14"):
+        assert "v1.1148" not in "\n".join(_section(number)) and "CI38i" not in "\n".join(_section(number))
+
+
+def test_12_16_makes_room_by_dropping_two_history_clauses():
+    body = _section("12.16")
+    [fetch] = [line for line in body if line.startswith("- `default_cache_dir()` is ")]
+    assert "number past the interpreter's int-string digit limit (v1.94) is a `ValueError` naming it" in fetch
+    assert "which v1.62 passed on without the file name" not in fetch and "`read_run` already names it" not in fetch
+    [status] = [line for line in body if line.startswith("- Test status: ")]
+    assert status.startswith("- Test status: `tests/test_evidence_livecodebench.py` had a strict xfail that v1.62 "
+                             "removed, so its tests are plain tests. Every test uses small synthetic problem lists")
+    assert "ModuleNotFoundError" not in status and "implementing commit" not in status
+
+
+LINE = ("- v1.1148 (2026-12-27): spec, code and tests (12.16, row CI38i, fix CI: `evidence` run 52139703965). The "
+        "LiveCodeBench converter's `fetch` takes a download whose size is not its pin as a failed attempt, retried at "
+        "once and the last raised as the `OSError` naming the path, where `verify` raised it at once, a hash mismatch "
+        "still so, and 12.16 drops two history clauses for room. Why: in that run a body cut short with no error failed "
+        "the size check at once and ended the job 67.353 s into the converter.")
+CLAUSE = ("v1.1148, spec, code and tests: the LiveCodeBench converter's `fetch` takes a download whose size is not its "
+          "pin as a failed attempt, retried at once, where a body cut short with no error ended `evidence` run "
+          "52139703965 at its `verify` (row CI38i)")
+
+
+def test_the_changelog_ends_with_v1_1148_and_the_status_line_leads_with_it():
+    line = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")
+    assert line[-1] == LINE
+    assert line[-2].startswith("- v1.1147 (2026-12-27): ")
+    assert sum(x.startswith("- v1.1148 ") for x in line) == 1
+    assert _no_dash(LINE) and len(LINE.encode("utf-8")) <= 600 and " bytes" not in LINE
+    status = _lines()[2]
+    assert status.startswith("Status: v1.1148, 2026-12-27 (" + CLAUSE + "; v1.1147, spec, code and tests: ")
+    assert status.endswith("(row EST1)" + END) and "(row OUTC1)" not in status and "; v1.1143, " not in status
+    assert status.count("; v1.") == 4 and _no_dash(status) and len(status.encode("utf-8")) <= 6000
