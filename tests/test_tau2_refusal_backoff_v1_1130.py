@@ -6,7 +6,8 @@ still retried at once, a file never refused keeps its three attempts, and the la
 51948757605 the converter stopped on `claude-3-7-sonnet-20250219_retail_default_gpt-4.1-2025-04-14_4trials.json:
 download failed: HTTP Error 503: Backend.max_conn reached` 31.03 s after it started, three refused attempts with two
 10-second waits between. The LiveCodeBench converter and the nine functions of row CI38b are unchanged.
-Committed ahead of the code (v1.1130 red commit).
+Committed ahead of the code (v1.1130 red commit). From v1.1141 (row CI38f, tests/test_tau2_refused_attempts_v1_1141.py)
+`REFUSED_ATTEMPTS` is 12, so the tests here that count a refused file's attempts and 12.14's rule are restated for it.
 """
 
 import email.message
@@ -87,18 +88,21 @@ def failed(monkeypatch, tmp_path, failures):
 
 def test_the_constants():
     mod = load()
-    assert (mod.ATTEMPTS, mod.REFUSED_ATTEMPTS, mod.WAIT_DEFAULT, mod.WAIT_CAP, mod.TIMEOUT) == (3, 6, 10, 60, 60)
-    line = next(x for x in SCRIPT.read_text(encoding="utf-8").split("\n") if x.startswith("REFUSED_ATTEMPTS = 6  # "))
+    # REFUSED_ATTEMPTS 6 until v1.1141 (row CI38f)
+    assert (mod.ATTEMPTS, mod.REFUSED_ATTEMPTS, mod.WAIT_DEFAULT, mod.WAIT_CAP, mod.TIMEOUT) == (3, 12, 10, 60, 60)
+    line = next(x for x in SCRIPT.read_text(encoding="utf-8").split("\n") if x.startswith("REFUSED_ATTEMPTS = 12  # "))
     assert "12.14 v1.1130" in line
 
 
 @pytest.mark.parametrize("code, reason", [(429, "Too Many Requests"), (503, "Backend.max_conn reached")])
-def test_six_refusals_wait_five_times_then_name_the_file(monkeypatch, tmp_path, code, reason):
-    calls, error = failed(monkeypatch, tmp_path, [http_error(code)] * 6)
-    assert calls == ["open", STEPS[0], "open", STEPS[1], "open", STEPS[2], "open", STEPS[3], "open", STEPS[4], "open"]
-    assert sum(seconds for kind, seconds in calls[1::2]) == 190
-    assert str(error) == f"{NAME}: download failed: HTTP Error {code}: {reason}"
-    assert isinstance(error.__cause__, urllib.error.HTTPError)
+def test_six_refusals_wait_six_times_then_keep_the_file(monkeypatch, tmp_path, code, reason):
+    # named test_six_refusals_wait_five_times_then_name_the_file until v1.1141 (row CI38f), whose
+    # REFUSED_ATTEMPTS = 12 gives the sixth refusal a wait and a seventh attempt; the twelve-refusal end and its
+    # words are tests/test_tau2_refused_attempts_v1_1141.py's
+    calls = fetched(monkeypatch, tmp_path, [http_error(code)] * 6)
+    assert calls == ["open", STEPS[0], "open", STEPS[1], "open", STEPS[2], "open", STEPS[3], "open", STEPS[4], "open",
+                     ("sleep", 60), "open"]
+    assert sum(seconds for kind, seconds in calls[1::2]) == 250
 
 
 def test_five_refusals_then_a_success_keep_the_file(monkeypatch, tmp_path):
@@ -135,9 +139,10 @@ def test_the_step_counts_refusals_not_attempts(monkeypatch, tmp_path):
     assert calls == ["open", STEPS[0], "open", "open", STEPS[1], "open"]
 
 
-def test_a_refusal_then_timeouts_end_at_the_sixth_attempt(monkeypatch, tmp_path):
-    calls, error = failed(monkeypatch, tmp_path, [http_error(503)] + [TimeoutError("The read operation timed out")] * 5)
-    assert calls == ["open", STEPS[0], "open", "open", "open", "open", "open"]
+def test_a_refusal_then_timeouts_end_at_the_twelfth_attempt(monkeypatch, tmp_path):
+    # named test_a_refusal_then_timeouts_end_at_the_sixth_attempt until v1.1141 (row CI38f)
+    calls, error = failed(monkeypatch, tmp_path, [http_error(503)] + [TimeoutError("The read operation timed out")] * 11)
+    assert calls == ["open", STEPS[0]] + ["open"] * 11
     assert str(error) == f"{NAME}: download failed: The read operation timed out"
 
 
@@ -211,10 +216,12 @@ def _no_dash(text):
     return not any(d in text for d in NO_DASH)
 
 
-RULE = ("From v1.1130 (row CI38e) a file's first 429 or 503 raises its attempts from 3 to `REFUSED_ATTEMPTS = 6`, and "
-        "the wait after its k-th refusal on an attempt but the last is the larger of `_wait_s(exc)` and "
-        "`min(WAIT_DEFAULT * 2 ** (k - 1), WAIT_CAP)`: 10, 20, 40, 60 and 60 seconds, 190 of waiting at most per file and 2,280 over "
-        "the 12, since two waits of 10 did not outlast the refusal in `evidence` run 51948757605; every other error is "
+# restated at v1.1141 (row CI38f), REFUSED_ATTEMPTS 12 and its waits (tests/test_tau2_refused_attempts_v1_1141.py RULE)
+RULE = ("From v1.1130 (row CI38e) a file's first 429 or 503 raises its attempts from 3 to `REFUSED_ATTEMPTS`, 12 from "
+        "v1.1141 (row CI38f) and 6 before, and the wait after its k-th refusal on an attempt but the last is the larger "
+        "of `_wait_s(exc)` and `min(WAIT_DEFAULT * 2 ** (k - 1), WAIT_CAP)`: 10, 20, 40 and then 60 seconds, 550 of "
+        "waiting at most per file (190 before), since two waits of 10 did not outlast the refusal in `evidence` run "
+        "51948757605, nor five, 190 s, in run 52064140188, whose converter stopped after 340.56 s; every other error is "
         "still retried at once and the last attempt never waits.")
 TEST_STATUS = ("  - Test status: `tests/test_evidence_tau2_calls.py` was committed before the code, its tests of the new "
                "behaviour under strict `xfail` markers naming what the v1.75 converter raised, which the implementing "
@@ -251,24 +258,25 @@ def test_the_changelog_holds_v1_1130_and_its_clause_has_left_the_status_line():
     # test_the_changelog_holds_v1_1130_and_its_clause_ends_the_status_line until v1.1135 (row TASK3),
     # whose clause pushed v1.1130's off
     line = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")
-    assert line[-11] == LINE
-    assert line[-12].startswith("- v1.1129 (2026-12-26): ")
-    assert line[-10].startswith("- v1.1131 (2026-12-26): ")  # from v1.1131 (row BUD3)
-    assert line[-9].startswith("- v1.1132 (2026-12-26): ")  # from v1.1132 (row STKEY2)
-    assert line[-8].startswith("- v1.1133 (2026-12-26): ")  # from v1.1133 (row STKEY3)
-    assert line[-7].startswith("- v1.1134 (2026-12-26): ")  # from v1.1134 (row BUD4)
-    assert line[-6].startswith("- v1.1135 (2026-12-26): ")  # from v1.1135 (row TASK3)
-    assert line[-5].startswith("- v1.1136 (2026-12-26): ")  # from v1.1136 (row TASK4)
-    assert line[-4].startswith("- v1.1137 (2026-12-26): ")  # from v1.1137 (row JSON6)
-    assert line[-3].startswith("- v1.1138 (2026-12-26): ")  # from v1.1138 (row BUDF1)
-    assert line[-2].startswith("- v1.1139 (2026-12-26): ")  # from v1.1139 (row ITEMS1)
-    assert line[-1].startswith("- v1.1140 (2026-12-26): ")  # from v1.1140 (row REPBY1)
+    assert line[-12] == LINE
+    assert line[-13].startswith("- v1.1129 (2026-12-26): ")
+    assert line[-11].startswith("- v1.1131 (2026-12-26): ")  # from v1.1131 (row BUD3)
+    assert line[-10].startswith("- v1.1132 (2026-12-26): ")  # from v1.1132 (row STKEY2)
+    assert line[-9].startswith("- v1.1133 (2026-12-26): ")  # from v1.1133 (row STKEY3)
+    assert line[-8].startswith("- v1.1134 (2026-12-26): ")  # from v1.1134 (row BUD4)
+    assert line[-7].startswith("- v1.1135 (2026-12-26): ")  # from v1.1135 (row TASK3)
+    assert line[-6].startswith("- v1.1136 (2026-12-26): ")  # from v1.1136 (row TASK4)
+    assert line[-5].startswith("- v1.1137 (2026-12-26): ")  # from v1.1137 (row JSON6)
+    assert line[-4].startswith("- v1.1138 (2026-12-26): ")  # from v1.1138 (row BUDF1)
+    assert line[-3].startswith("- v1.1139 (2026-12-26): ")  # from v1.1139 (row ITEMS1)
+    assert line[-2].startswith("- v1.1140 (2026-12-26): ")  # from v1.1140 (row REPBY1)
+    assert line[-1].startswith("- v1.1141 (2026-12-26): ")  # from v1.1141 (row CI38f)
     assert sum(x.startswith("- v1.1130 ") for x in line) == 1
     assert _no_dash(LINE) and len(LINE.encode("utf-8")) <= 600 and " bytes" not in LINE
     status = _lines()[2]
-    assert status.startswith("Status: v1.1140, 2026-12-26 (v1.1140, ")  # the newest version leads (each version moves this pin)
+    assert status.startswith("Status: v1.1141, 2026-12-26 (v1.1141, ")  # the newest version leads (each version moves this pin)
     assert "(row BUD3); v1.1130, " not in status and CLAUSE not in status  # from v1.1135 (row TASK3), whose clause pushed v1.1130's off
-    assert status.endswith("(row TASK4)" + END) and "(row PRIOR2)" not in status and "; v1.1125, " not in status  # from v1.1140 (row REPBY1)
+    assert status.endswith("(row JSON6)" + END) and "(row PRIOR2)" not in status and "; v1.1125, " not in status  # from v1.1141 (row CI38f)
     assert "; v1.1126, " not in status and "(row PRIOR1)" not in status  # from v1.1131 (row BUD3)
     assert "; v1.1127, " not in status and "(row CASC1)" not in status  # from v1.1132 (row STKEY2)
     assert "; v1.1128, " not in status and "(row SCOPE3)" not in status  # from v1.1133 (row STKEY3)
@@ -279,4 +287,5 @@ def test_the_changelog_holds_v1_1130_and_its_clause_has_left_the_status_line():
     assert "; v1.1133, " not in status and "(row STKEY3)" not in status  # from v1.1138 (row BUDF1)
     assert "; v1.1134, " not in status and "(row BUD4)" not in status  # from v1.1139 (row ITEMS1)
     assert "; v1.1135, " not in status and "(row TASK3)" not in status  # from v1.1140 (row REPBY1)
+    assert "; v1.1136, " not in status and "(row TASK4)" not in status  # from v1.1141 (row CI38f)
     assert status.count("; v1.") == 4 and _no_dash(status) and len(status.encode("utf-8")) <= 6000
