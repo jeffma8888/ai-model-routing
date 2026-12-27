@@ -1,0 +1,287 @@
+"""DESIGN 12.1 v1.1143 (row OUTC1, SCOUT iter 1080 probe; 12.3 v1.538, 4.2 v1.1118, 4.3 v1.1095): `evaluate`
+checks each `Outcome` as `outcomes_from_rows` checks a row, naming the outcome: its `task`, `item` and `model` each a
+non-empty `str`, its `correct` a `bool` and its `cost_usd` an `int` or `float` that is not a bool, finite and `>= 0`,
+in that order, before v1.538's cascade-row rules and v1.1118's slice check and before any sort, table, count or
+split. To v1.1142 a `cost_usd` of `True` or a `correct` of `2` was counted, a NaN cost refused in a price's words, and
+a `task` of `5` among valid ones ended in a sort's bare `TypeError`. `Outcome` itself is unchanged. Committed ahead of
+the code (v1.1143 red commit).
+"""
+
+import inspect
+import json
+import sys
+from dataclasses import replace
+from pathlib import Path
+
+import pytest
+
+import model_routing
+from model_routing import Outcome, evaluate, outcomes_from_rows
+from model_routing import delegation_eval as delegation_module
+from model_routing import evaluate as evaluate_module
+
+ROOT = Path(__file__).resolve().parents[1]
+DESIGN = ROOT / "DESIGN.md"
+CHANGELOG = ROOT / "CHANGELOG.md"
+NO_DASH = ("\u2013", "\u2014")
+END = "; earlier versions are in CHANGELOG.md)"
+LEAD = "- v1.1143 outcome values (row OUTC1, SCOUT iter 1080 probe; 12.3 v1.538, 4.2 v1.1118, 4.3 v1.1095): "
+CLAUSE = ("v1.1143, spec, code and tests: `evaluate` checks each `Outcome` as `outcomes_from_rows` checks a row, naming "
+          "it, so a `cost_usd` of `True` or a `correct` of `2` is refused, not counted, and a `task` of `5` no longer "
+          "ends in a sort's bare `TypeError` (row OUTC1)")
+LINE = ("- v1.1143 (2026-12-27): spec, code and tests (12.1, row OUTC1, SCOUT iter 1080 probe). `evaluate` checks each "
+        "`Outcome` as `outcomes_from_rows` checks a row, its `task`, `item` and `model` non-empty strings, `correct` a "
+        "`bool` and `cost_usd` a finite number >= 0, naming the outcome, so a cost of `True` or a `correct` of `2` is "
+        "refused, not counted, and a `task` of `5` no longer ends in a sort's bare `TypeError`; `Outcome` itself is "
+        "unchanged.")
+CHEAP, STRONG = "fiction/cheap", "fiction/strong"
+LONG = 10 ** 5000
+HUGE = 10 ** 400
+RAISED = "a value of type int whose repr raised"
+FORMS = {"task": "a non-empty string", "item": "a non-empty string", "model": "a non-empty string",
+         "correct": "True or False", "cost_usd": "a finite number >= 0"}
+
+
+def _repr_or_raised(value):
+    """The value's repr, or the words for one whose repr raises (`10**5000`'s raises under the default 4,300-digit
+    limit; review iter-1134 should-fix 1)."""
+    try:
+        return repr(value)
+    except ValueError:
+        return RAISED
+
+
+def _base():
+    """The probe's matrix: 80 items of task `judge`, the cheap model right on 72 at 0.001, the strong on all at 0.01."""
+    out = []
+    for i in range(80):
+        out.append(Outcome("judge", f"q{i:02d}", CHEAP, i % 10 != 0, 0.001))
+        out.append(Outcome("judge", f"q{i:02d}", STRONG, True, 0.01))
+    return out
+
+
+def _run(outcomes, **kw):
+    return evaluate(outcomes, [0.7], seeds=range(2), min_samples=10, **kw)
+
+
+def _words(o, field, value):
+    return (f"outcome for task {_repr_or_raised(o.task)}, item {_repr_or_raised(o.item)}, model "
+            f"{_repr_or_raised(o.model)}: {field} must be {FORMS[field]}, got {_repr_or_raised(value)}")
+
+
+# (id, field, value): the probe's cases, and a bool, str, None, list and too-large int cost and the like
+BAD = [("cost nan", "cost_usd", float("nan")), ("cost inf", "cost_usd", float("inf")),
+       ("cost -inf", "cost_usd", float("-inf")), ("cost -5.0", "cost_usd", -5.0), ("cost -1", "cost_usd", -1),
+       ("cost True", "cost_usd", True), ("cost False", "cost_usd", False), ("cost str", "cost_usd", "0.1"),
+       ("cost None", "cost_usd", None), ("cost list", "cost_usd", [0.1]), ("cost 10**400", "cost_usd", HUGE),
+       ("cost 10**5000", "cost_usd", LONG),
+       ("correct 2", "correct", 2), ("correct 1", "correct", 1), ("correct 0", "correct", 0),
+       ("correct 1.0", "correct", 1.0), ("correct no", "correct", "no"), ("correct None", "correct", None),
+       ("task 5", "task", 5), ("task empty", "task", ""), ("task None", "task", None),
+       ("item 0", "item", 0), ("item empty", "item", ""), ("item None", "item", None),
+       ("model None", "model", None), ("model empty", "model", ""), ("model 5", "model", 5)]
+
+
+@pytest.mark.parametrize("field, value", [(f, v) for _, f, v in BAD], ids=[i for i, _, _ in BAD])
+def test_one_bad_outcome_in_a_valid_list_is_refused_naming_it(field, value):
+    outs = _base()
+    outs[0] = replace(outs[0], **{field: value})
+    with pytest.raises(ValueError) as info:
+        _run(outs)
+    assert str(info.value) == _words(outs[0], field, value)
+
+
+@pytest.mark.parametrize("at", [1, 77, 159])
+def test_the_outcome_is_refused_wherever_it_stands(at):
+    outs = _base()
+    outs[at] = replace(outs[at], cost_usd=float("nan"))
+    with pytest.raises(ValueError) as info:
+        _run(outs)
+    assert str(info.value) == _words(outs[at], "cost_usd", float("nan"))
+
+
+def test_the_probe_cases_no_longer_end_in_a_type_error_or_a_price_refusal():
+    for field, value in (("correct", "no"), ("task", 5), ("item", 0), ("model", None), ("cost_usd", "0.1"),
+                         ("cost_usd", HUGE), ("cost_usd", float("nan")), ("cost_usd", -5.0)):
+        outs = _base()
+        outs[0] = replace(outs[0], **{field: value})
+        with pytest.raises(ValueError) as info:
+            _run(outs)
+        assert str(info.value).startswith("outcome for task ") and "price_in" not in str(info.value)
+
+
+def test_the_checks_in_one_outcome_run_task_item_model_correct_cost():
+    first = _base()[0]
+    order = [("task", 5), ("item", 0), ("model", None), ("correct", 2), ("cost_usd", float("nan"))]
+    for k, (field, value) in enumerate(order):
+        bad = replace(first, **dict(order[k:]))
+        outs = [bad] + _base()[1:]
+        with pytest.raises(ValueError) as info:
+            _run(outs)
+        assert str(info.value) == _words(bad, field, value)
+
+
+def test_the_first_bad_outcome_in_the_order_given_is_refused():
+    outs = _base()
+    outs[5] = replace(outs[5], cost_usd=-1.0)
+    outs[2] = replace(outs[2], correct=2)
+    with pytest.raises(ValueError) as info:
+        _run(outs)
+    assert str(info.value) == _words(outs[2], "correct", 2)
+    with pytest.raises(ValueError) as info:
+        _run(list(reversed(outs)))
+    assert str(info.value) == _words(outs[5], "cost_usd", -1.0)
+
+
+def test_the_values_come_before_the_cascade_rules_and_the_slice():
+    outs = _base()
+    outs[0] = replace(outs[0], model="a>b>c", cost_usd=float("nan"))
+    with pytest.raises(ValueError) as info:
+        _run(outs)
+    assert str(info.value) == _words(outs[0], "cost_usd", float("nan"))
+    outs = _base()
+    outs[0] = replace(outs[0], slice=" hard", correct=None)
+    with pytest.raises(ValueError) as info:
+        _run(outs)
+    assert str(info.value) == _words(outs[0], "correct", None)
+    outs = _base()
+    outs[0] = replace(outs[0], escalated=True)
+    with pytest.raises(ValueError, match="only a cascade outcome carries escalated"):
+        _run(outs)
+
+
+def test_the_run_options_are_checked_first():
+    outs = _base()
+    outs[0] = replace(outs[0], cost_usd=float("nan"))
+    with pytest.raises(ValueError, match="bars must be distinct finite numbers"):
+        evaluate(outs, [2.0], seeds=range(2), min_samples=10)
+    with pytest.raises(ValueError, match="min_samples must be an integer >= 1"):
+        evaluate(outs, [0.7], seeds=range(2), min_samples=0)
+    with pytest.raises(ValueError, match="^no outcomes$"):
+        evaluate([], [0.7])
+
+
+def test_int_and_float_costs_give_the_same_result():
+    floats = _run(_base())
+    ints = [replace(o, cost_usd=0 if o.model == CHEAP else 1) for o in _base()]
+    as_floats = [replace(o, cost_usd=0.0 if o.model == CHEAP else 1.0) for o in _base()]
+    assert json.dumps(_run(ints), sort_keys=True) == json.dumps(_run(as_floats), sort_keys=True)
+    assert "NaN" not in json.dumps(floats) and "Infinity" not in json.dumps(floats)
+
+
+def test_a_str_subclass_item_is_taken_and_gives_the_same_result():
+    class Name(str):
+        pass
+    plain = _run(_base())
+    sub = _run([replace(o, item=Name(o.item)) for o in _base()])
+    assert json.dumps(sub, sort_keys=True) == json.dumps(plain, sort_keys=True)
+
+
+def test_a_str_subclass_task_is_still_refused_later_in_adds_words():
+    class Name(str):
+        pass
+    with pytest.raises(ValueError) as info:
+        _run([replace(o, task=Name(o.task)) for o in _base()])
+    assert str(info.value) == "task must be a non-empty string, got 'judge' of type Name"
+
+
+def test_outcomes_from_rows_give_outcomes_that_pass():
+    rows = [{"task": o.task, "item": o.item, "model": o.model, "correct": o.correct, "cost_usd": o.cost_usd}
+            for o in _base()]
+    assert json.dumps(_run(outcomes_from_rows(rows)), sort_keys=True) == json.dumps(_run(_base()), sort_keys=True)
+
+
+def test_outcome_itself_is_unchanged():
+    assert "__post_init__" not in vars(Outcome)
+    o = Outcome(5, 0, None, "no", float("nan"))
+    assert (o.task, o.item, o.model, o.correct, o.slice, o.escalated) == (5, 0, None, "no", None, None)
+
+
+def test_the_code_checks_the_values_ahead_of_the_cascade_rules():
+    src = inspect.getsource(evaluate_module.evaluate)
+    assert src.count("_check_outcome_values(o)") == 1
+    assert src.index("_check_outcome_values(o)") < src.index("_check_cascade_outcome(o)") \
+        < src.index("_check_outcome_slice(o)") < src.index("models = sorted(")
+    assert callable(evaluate_module._check_outcome_values) and callable(evaluate_module._is_cost)
+    assert "_check_outcome_values" not in inspect.getsource(delegation_module)
+
+
+@pytest.mark.parametrize("value, ok", [(0, True), (0.0, True), (1, True), (2.5, True), (HUGE, False), (LONG, False),
+                                       (float("nan"), False), (float("inf"), False), (-0.5, False), (True, False),
+                                       (False, False), ("1", False), (None, False)],
+                         ids=["0", "0.0", "1", "2.5", "10**400", "10**5000", "nan", "inf", "-0.5", "True", "False",
+                              "str", "None"])
+def test_is_cost(value, ok):
+    assert evaluate_module._is_cost(value) is ok
+
+
+def test_the_package_keeps_its_names():
+    assert len(model_routing.__all__) == 93 and "Outcome" in model_routing.__all__
+
+
+def _lines():
+    return DESIGN.read_text(encoding="utf-8").split("\n")
+
+
+def _no_dash(text):
+    return not any(d in text for d in NO_DASH)
+
+
+def _block():
+    lines = _lines()
+    at = [i for i, x in enumerate(lines) if x.startswith(LEAD)]
+    assert len(at) == 1
+    at = at[0]
+    end = next(i for i in range(at + 1, len(lines)) if not lines[i].startswith("  - "))
+    return lines, at, end
+
+
+def test_the_block_follows_v1_971s_and_ends_12_1():
+    lines, at, end = _block()
+    assert lines[at - 1].startswith("  - Tests (tests/test_evaluate_gzip_matrix_v1_971.py): ")
+    assert lines[end] == "" and lines[end + 1] == "### 12.2 Split"
+    head = max(i for i in range(at) if lines[i].startswith("### "))
+    assert lines[head] == "### 12.1 Outcome matrix"
+    assert [x.split(":", 1)[0] for x in lines[at + 1:end]] == [
+        "  - Rule", "  - Messages", "  - Why in `evaluate` and not in `Outcome`", "  - Unchanged",
+        "  - Not in this version", "  - Restated in place", "  - Code and tests"]
+    for x in lines[at:end]:
+        assert _no_dash(x) and len(x.encode("utf-8")) <= 6000 and "``" not in x
+
+
+def test_the_block_states_the_words_the_code_gives():
+    lines, at, end = _block()
+    text = "\n".join(lines[at:end])
+    outs = _base()
+    outs[0] = replace(outs[0], cost_usd=float("nan"))
+    with pytest.raises(ValueError) as info:
+        _run(outs)
+    assert "`ValueError: " + str(info.value) + "`" in text
+    assert "`outcome for task <task>, item <item>, model <model>: <field> must be <form>, got <value>`" in text
+    for form in ("`a non-empty string`", "`True or False`", "`a finite number >= 0`",
+                 "`a value of type <type> whose repr raised`"):
+        assert form in text
+    assert "(tests/test_evaluate_outcome_values_v1_1143.py)" in text and "row OUTC2" in text
+
+
+def test_the_4_3_v1_1095_sentences_are_restated_in_place():
+    text = DESIGN.read_text(encoding="utf-8")
+    assert text.count("is refused there with `.add`'s words, where to v1.1094 it was counted (from v1.1143 "
+                      "`evaluate` refuses such an `Outcome` before any sort or count, naming it, `.add`'s words after "
+                      "its name, 12.1 v1.1143; restated at v1.1143, row OUTC1); `outcomes_from_rows` already refuses "
+                      "such a row (review iter-1076 should-fix 5).") == 1
+    assert text.count("`evaluate` given a hand-built `Outcome` of task `5` or model `\"\"` (from v1.1143 refused in "
+                      "12.1 v1.1143's words, the outcome named before `.add`'s; restated at v1.1143, row OUTC1); the "
+                      "words,") == 1
+
+
+def test_the_changelog_ends_with_v1_1143_and_the_status_line_leads_with_it():
+    line = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")
+    assert line[-1] == LINE
+    assert line[-2].startswith("- v1.1142 (2026-12-26): ")
+    assert sum(x.startswith("- v1.1143 ") for x in line) == 1
+    assert _no_dash(LINE) and len(LINE.encode("utf-8")) <= 600 and " bytes" not in LINE
+    status = _lines()[2]
+    assert status.startswith("Status: v1.1143, 2026-12-27 (" + CLAUSE + "; v1.1142, spec, code and tests: ")
+    assert status.endswith("(row ITEMS1)" + END) and "(row BUDF1)" not in status and "; v1.1138, " not in status
+    assert status.count("; v1.") == 4 and _no_dash(status) and len(status.encode("utf-8")) <= 6000

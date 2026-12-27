@@ -201,14 +201,16 @@ def section(number, after):
     return design[start:design.index(f"\n### {after} ", start)]
 
 
-def test_design_12_1_ends_with_v1_971():
+def test_design_12_1_holds_v1_971_before_v1_1143():
+    # named test_design_12_1_ends_with_v1_971 until v1.1143 (row OUTC1), whose block follows it
     lines = section("12.1", "12.2").split("\n")
     head = [i for i, x in enumerate(lines) if x.startswith("- v1.971 reader (row LOG6d, review iter-909 should-fix 2; ")]
     assert len(head) == 1
-    subs = [x[4:].split(":", 1)[0] for x in lines[head[0] + 1:] if x.startswith("  - ")]
+    end = next(i for i in range(head[0] + 1, len(lines)) if not lines[i].startswith("  - "))  # from v1.1143 (row OUTC1)
+    subs = [x[4:].split(":", 1)[0] for x in lines[head[0] + 1:end]]
     assert subs == ["Read", "Messages", "Unchanged", "Not in this version", "Code",
                     "Tests (tests/test_evaluate_gzip_matrix_v1_971.py)"]
-    assert lines[head[0] + 1 + len(subs):] == [""]
+    assert lines[head[0] + 1 + len(subs)].startswith("- v1.1143 outcome values (row OUTC1, ")  # from v1.1143 (row OUTC1)
     assert lines[head[0] - 1].startswith("  - Not in this version: the table in `model-routing evaluate` (row DEL1f, ")
     body = "\n".join(lines[head[0]:head[0] + 1 + len(subs)])
     for word in ("opened the matrix as plain UTF-8 text by a reader of its own",
@@ -255,13 +257,13 @@ def test_the_changelog_holds_v1_971_and_its_clause_has_left_the_status_line():
     # test_the_changelog_holds_v1_971_and_its_clause_ends_the_status_line until v1.976 (row PRICE3), whose clause
     # pushed v1.971's off
     changelog = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")
-    assert changelog[-172] == LINE
-    assert changelog[-173].startswith("- v1.970 (2026-12-14): ")
+    assert changelog[-173] == LINE
+    assert changelog[-174].startswith("- v1.970 (2026-12-14): ")
     assert sum(x.startswith("- v1.971 ") for x in changelog) == 1
     assert LINE.isascii() and not any(d in LINE for d in NO_DASH) and len(LINE.encode("utf-8")) <= 600
     status = DESIGN.read_text(encoding="utf-8").split("\n")[2]
-    assert status.startswith("Status: v1.1142, 2026-12-26 (v1.1142, ")  # the newest version leads (each version moves this pin)
+    assert status.startswith("Status: v1.1143, 2026-12-27 (v1.1143, ")  # the newest version leads (each version moves this pin)
     assert CLAUSE not in status and "; v1.971, " not in status and "(row LOG6d)" not in status  # from v1.976
     assert "; v1.966, " not in status and "(row LOG6)" not in status  # v1.971's clause pushed v1.966's off
-    assert status.endswith(" (row BUDF1); earlier versions are in CHANGELOG.md)")
+    assert status.endswith(" (row ITEMS1); earlier versions are in CHANGELOG.md)")
     assert status.count("; v1.") == 4 and status.isascii()
