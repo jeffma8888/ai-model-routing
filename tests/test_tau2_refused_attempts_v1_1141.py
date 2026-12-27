@@ -1,7 +1,8 @@
 """DESIGN 12.14 v1.1141 (row CI38f, fix CI: `evidence` run 52064140188): the tau2-bench converter's
 `REFUSED_ATTEMPTS` rises from 6 to 12, so a file refused with HTTP 429 or 503 gets twelve attempts and the waits of
 v1.1130 (the larger of `_wait_s(exc)` and `min(WAIT_DEFAULT * 2 ** (k - 1), WAIT_CAP)` after its k-th refusal on an
-attempt but the last), 10, 20, 40 and then 60 seconds, 550 at most per file where it was 190. In run 52064140188
+attempt but the last), 10, 20, 40 and then 60 seconds, 550 per file where it was 190 (660 at most when
+`Retry-After` asks more, as 12.14 says from v1.1142, review iter-1136 must-fix 1). In run 52064140188
 the converter stopped on `o4-mini-2025-04-16_retail_default_gpt-4.1-2025-04-14_4trials.json: download failed: HTTP
 Error 503: Backend.max_conn reached` 340.56 s after it started, six refused attempts with v1.1130's five waits.
 `ATTEMPTS = 3` for a file never refused, `WAIT_DEFAULT`, `WAIT_CAP`, `TIMEOUT` and the LiveCodeBench converter are
@@ -96,6 +97,15 @@ def test_twelve_refusals_wait_eleven_times_then_name_the_file(monkeypatch, tmp_p
     assert not dest.exists() and not list((tmp_path / "cache").rglob("*.part"))
 
 
+def test_twelve_refusals_asking_the_cap_wait_660_seconds(monkeypatch, tmp_path):
+    # added at v1.1142 (row CI38g, review iter-1136 must-fix 1): with Retry-After at the cap every wait is 60
+    mod, calls, dest = run(monkeypatch, tmp_path, [http_error(503, "60")] * 12)
+    with pytest.raises(OSError):
+        mod.fetch(tmp_path / "cache")
+    assert calls == expected([60] * 11) and sum(seconds for kind, seconds in calls[1::2]) == 660
+    assert not dest.exists() and not list((tmp_path / "cache").rglob("*.part"))
+
+
 @pytest.mark.parametrize("refusals", [6, 11])
 def test_six_or_eleven_refusals_then_a_success_keep_the_file(monkeypatch, tmp_path, refusals):
     # six refusals ended the fetch to v1.1140 (run 52064140188); eleven are the most a kept file can meet
@@ -148,10 +158,12 @@ def _no_dash(text):
     return not any(d in text for d in NO_DASH)
 
 
+# restated at v1.1142 (row CI38g, review iter-1136 must-fix 1): 660 s at most when Retry-After asks more
 RULE = ("From v1.1130 (row CI38e) a file's first 429 or 503 raises its attempts from 3 to `REFUSED_ATTEMPTS`, 12 from "
         "v1.1141 (row CI38f) and 6 before, and the wait after its k-th refusal on an attempt but the last is the larger "
         "of `_wait_s(exc)` and `min(WAIT_DEFAULT * 2 ** (k - 1), WAIT_CAP)`: 10, 20, 40 and then 60 seconds, 550 of "
-        "waiting at most per file (190 before), since two waits of 10 did not outlast the refusal in `evidence` run "
+        "waiting per file (190 before), or 660 at most (v1.1142) when `Retry-After` asks more, since two waits of 10 "
+        "did not outlast the refusal in `evidence` run "
         "51948757605, nor five, 190 s, in run 52064140188, whose converter stopped after 340.56 s; every other error is "
         "still retried at once and the last attempt never waits.")
 

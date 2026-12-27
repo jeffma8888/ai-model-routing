@@ -96,7 +96,8 @@ def fetch(cache_dir=None) -> Path:
     once. From v1.1130 (12.14, row CI38e) a file's first 429 or 503 raises its attempts from ATTEMPTS to
     REFUSED_ATTEMPTS, and the sleep after its k-th refusal is the larger of `_wait_s(exc)` and
     `min(WAIT_DEFAULT * 2 ** (k - 1), WAIT_CAP)`, 10, 20, 40 and then 60 seconds; the last attempt never waits. From
-    v1.1141 (row CI38f) REFUSED_ATTEMPTS is 12, not 6, so a refused file waits 550 seconds at most, not 190."""
+    v1.1141 (row CI38f) REFUSED_ATTEMPTS is 12, not 6, so a refused file waits 550 seconds, not 190, or 660 at most
+    when Retry-After asks more (v1.1142)."""
     folder = Path(cache_dir) if cache_dir is not None else default_cache_dir()
     folder.mkdir(parents=True, exist_ok=True)
     for name, (size, sha256) in FILES.items():

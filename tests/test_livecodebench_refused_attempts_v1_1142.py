@@ -1,8 +1,8 @@
 """DESIGN 12.16 v1.1142 (row CI38g, fix CI: `evidence` run 52058992036): a file's first HTTP 429 or 503 raises the
 LiveCodeBench converter's attempts at it from `ATTEMPTS = 3` to `REFUSED_ATTEMPTS = 12`, and the wait after its k-th
 refusal on an attempt but the last is the larger of `_wait_s(exc)` (the v1.1107 rule with v1.1116's floor) and
-`min(WAIT_DEFAULT * 2 ** (k - 1), WAIT_CAP)`: 10, 20, 40 and then 60 seconds, 550 at most per file, as the tau2-bench
-converter's from v1.1141 (12.14). Every other error is still retried at once, a file never refused keeps its three
+`min(WAIT_DEFAULT * 2 ** (k - 1), WAIT_CAP)`: 10, 20, 40 and then 60 seconds, 550 per file, or 660 at most when
+`Retry-After` asks more (review iter-1136 must-fix 1), as the tau2-bench converter's from v1.1141 (12.14). Every other error is still retried at once, a file never refused keeps its three
 attempts, and the last attempt never waits. In run 52058992036 the converter stopped on
 `Claude-Opus-4/Scenario.codegeneration_1_0.2_eval_all.json: download failed: HTTP Error 503: Backend.max_conn reached`
 55.34 s after it started, on that file's third attempt. 12.16 makes room for the sentence by dropping its v1.60 to
@@ -113,6 +113,15 @@ def test_twelve_refusals_wait_eleven_times_then_name_the_file(monkeypatch, tmp_p
     assert sum(seconds for kind, seconds in calls[1::2]) == 550
     assert str(error) == f"{NAME}: download failed: HTTP Error {code}: {reason}"
     assert isinstance(error.__cause__, urllib.error.HTTPError)
+
+
+@pytest.mark.parametrize("retry_after", ["60", "3600"])
+def test_twelve_refusals_asking_the_cap_wait_660_seconds(monkeypatch, tmp_path, retry_after):
+    # review iter-1136 must-fix 1: 550 s is the most only without a longer Retry-After; at the cap every wait is 60
+    calls, error = failed(monkeypatch, tmp_path, [http_error(503, retry_after) for _ in range(12)])
+    assert calls == expected([60] * 11) and calls.count("open") == 12
+    assert sum(seconds for kind, seconds in calls[1::2]) == 660 == (load().REFUSED_ATTEMPTS - 1) * load().WAIT_CAP
+    assert str(error) == f"{NAME}: download failed: HTTP Error 503: Backend.max_conn reached"
 
 
 @pytest.mark.parametrize("refusals", [2, 3, 6, 11])
@@ -242,8 +251,9 @@ WAITS = ("- Waits (v1.1107, row CI38a; floor v1.1116, row CI38c): after an attem
          "`HTTP Error 503: Backend.max_conn reached`.")
 SENTENCE = ("From v1.1142 (row CI38g) a file's first 429 or 503 raises its attempts from 3 to `REFUSED_ATTEMPTS = 12`, "
             "and the wait after its k-th refusal is the larger of `_wait_s(exc)` and "
-            "`min(WAIT_DEFAULT * 2 ** (k - 1), WAIT_CAP)`, as in 12.14, 550 s at most per file, so fourteen such files of "
-            "the 79 here and in 12.14 wait past the job's 120 minutes; run 52058992036 ended on a third attempt.")
+            "`min(WAIT_DEFAULT * 2 ** (k - 1), WAIT_CAP)`, as in 12.14: 550 s per file, or 660 at most when "
+            "`Retry-After` asks more, so eleven such files of the 79 here and in 12.14 can wait past the job's 120 "
+            "minutes; run 52058992036 ended on a third attempt.")
 SCOPE = ("- Not in this version (v1.60 to v1.62): the results file and its RESULTS.md, specified in 12.17 by v1.63 and "
          "committed by v1.64; the README subsection and the 12.13 workflow lines, specified in 12.8 and 12.13 by v1.65 "
          "and added by v1.66; still not in any version: a date-window option")
@@ -257,13 +267,15 @@ def test_12_16_states_the_escalation_in_its_waits_bullet_within_its_cap():
     mod, tau2 = load(), load(TAU2, "lcb_refused_attempts_v1_1142_tau2_spec")
     assert f"`REFUSED_ATTEMPTS = {mod.REFUSED_ATTEMPTS}`" in SENTENCE
     waits = [max(10, min(mod.WAIT_DEFAULT * 2 ** (k - 1), mod.WAIT_CAP)) for k in range(1, mod.REFUSED_ATTEMPTS)]
-    assert sum(waits) == 550 and "550 s at most per file" in SENTENCE
+    assert sum(waits) == 550 and "550 s per file" in SENTENCE
+    most = (mod.REFUSED_ATTEMPTS - 1) * mod.WAIT_CAP  # each wait is at most WAIT_CAP (review iter-1136 must-fix 1)
+    assert most == 660 and "or 660 at most when `Retry-After` asks more" in SENTENCE
     files = len(mod.FILES) + len(tau2.FILES)
     assert files == 79 and "of the 79 here and in 12.14" in SENTENCE
-    assert 13 * 550 <= 120 * 60 < 14 * 550 and "fourteen such files" in SENTENCE  # the job's `timeout-minutes: 120`
-    for number in ("12.13", "12.14"):
-        text = "\n".join(_section(number))
-        assert "v1.1142" not in text and "CI38g" not in text, number
+    assert 10 * most <= 120 * 60 < 11 * most and "eleven such files" in SENTENCE  # the job's `timeout-minutes: 120`
+    assert "v1.1142" not in "\n".join(_section("12.13")) and "CI38g" not in "\n".join(_section("12.13"))
+    tau2_text = "\n".join(_section("12.14"))
+    assert tau2_text.count("v1.1142") == 1 and "CI38g" not in tau2_text  # 12.14's 660 s (tests/test_tau2_refused_attempts_v1_1141.py RULE)
 
 
 def test_12_16_makes_room_by_dropping_history_and_provenance():
@@ -280,13 +292,16 @@ def test_12_16_makes_room_by_dropping_history_and_provenance():
     assert "161" not in status
 
 
-LINE = ("- v1.1142 (2026-12-26): spec, code and tests (12.16, row CI38g, fix CI: `evidence` run 52058992036). A file's "
-        "first HTTP 429 or 503 raises the LiveCodeBench converter's attempts at it from 3 to `REFUSED_ATTEMPTS = 12`, "
-        "with 12.14's waits, 10, 20, 40 and then 60 seconds, 550 at most; every other error is still retried at once, and "
-        "12.16 drops its v1.60 to v1.62 scope line and a stale test count for room. Why: in that run the third attempt "
+LINE = ("- v1.1142 (2026-12-26): spec, code and tests (12.14, 12.16, row CI38g, fix CI: `evidence` run 52058992036). "
+        "A file's first HTTP 429 or 503 raises the LiveCodeBench converter's attempts at it from 3 to "
+        "`REFUSED_ATTEMPTS = 12`, "
+        "with 12.14's waits, 10, 20, 40 and then 60 seconds, 550 s per file or 660 at most if `Retry-After` asks more, as "
+        "12.14 now says too, and 12.16 drops its v1.60 to v1.62 scope line and a stale test count for room. Why: in "
+        "that run the third attempt "
         "at one file got a 503 and ended the job 55.34 s into the converter.")
 CLAUSE = ("v1.1142, spec, code and tests: the LiveCodeBench converter gives a file refused with HTTP 429 or 503 "
-          "`REFUSED_ATTEMPTS = 12` attempts and 12.14's doubling waits, 550 s at most, where three attempts did not "
+          "`REFUSED_ATTEMPTS = 12` attempts and 12.14's doubling waits, 550 s per file or 660 at most, where three "
+          "attempts did not "
           "outlast the refusal in `evidence` run 52058992036 (row CI38g)")
 
 

@@ -1,8 +1,8 @@
 """DESIGN 12.14 v1.1130 (row CI38e, fix CI: `evidence` run 51948757605): a file's first HTTP 429 or 503 raises the
 tau2-bench converter's attempts at it from `ATTEMPTS = 3` to `REFUSED_ATTEMPTS`, 6 at v1.1130 (12 from v1.1141), and the
 wait after its k-th refusal on an attempt but the last is the larger of `_wait_s(exc)` (the v1.1129 rule, 12.16's) and
-`min(WAIT_DEFAULT * 2 ** (k - 1), WAIT_CAP)`: 10, 20, 40, 60 and 60 seconds, 190 at most per file at v1.1130 (550 from
-v1.1141). Every other error is
+`min(WAIT_DEFAULT * 2 ** (k - 1), WAIT_CAP)`: 10, 20, 40, 60 and 60 seconds, 190 per file at v1.1130 (550 from
+v1.1141; 300 and 660 at most when `Retry-After` asks more, v1.1142). Every other error is
 still retried at once, a file never refused keeps its three attempts, and the last attempt never waits. In run
 51948757605 the converter stopped on `claude-3-7-sonnet-20250219_retail_default_gpt-4.1-2025-04-14_4trials.json:
 download failed: HTTP Error 503: Backend.max_conn reached` 31.03 s after it started, three refused attempts with two
@@ -218,11 +218,13 @@ def _no_dash(text):
     return not any(d in text for d in NO_DASH)
 
 
-# restated at v1.1141 (row CI38f), REFUSED_ATTEMPTS 12 and its waits (tests/test_tau2_refused_attempts_v1_1141.py RULE)
+# restated at v1.1141 (row CI38f), REFUSED_ATTEMPTS 12 and its waits (tests/test_tau2_refused_attempts_v1_1141.py RULE),
+# and at v1.1142 (row CI38g, review iter-1136 must-fix 1): 660 s at most when Retry-After asks more
 RULE = ("From v1.1130 (row CI38e) a file's first 429 or 503 raises its attempts from 3 to `REFUSED_ATTEMPTS`, 12 from "
         "v1.1141 (row CI38f) and 6 before, and the wait after its k-th refusal on an attempt but the last is the larger "
         "of `_wait_s(exc)` and `min(WAIT_DEFAULT * 2 ** (k - 1), WAIT_CAP)`: 10, 20, 40 and then 60 seconds, 550 of "
-        "waiting at most per file (190 before), since two waits of 10 did not outlast the refusal in `evidence` run "
+        "waiting per file (190 before), or 660 at most (v1.1142) when `Retry-After` asks more, since two waits of 10 "
+        "did not outlast the refusal in `evidence` run "
         "51948757605, nor five, 190 s, in run 52064140188, whose converter stopped after 340.56 s; every other error is "
         "still retried at once and the last attempt never waits.")
 TEST_STATUS = ("  - Test status: `tests/test_evidence_tau2_calls.py` was committed before the code, its tests of the new "
