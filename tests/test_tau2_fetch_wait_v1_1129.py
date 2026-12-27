@@ -7,7 +7,7 @@ still retried at once (12.13 v1.406) and the last attempt never waits. In run 51
 Backend.max_conn reached` 7.54 s after it started, three attempts at once. The other nine download functions of 12.13
 keep retrying at once until row CI38b.
 Committed ahead of the code (v1.1129 red commit). Restated by v1.1130 (row CI38e,
-tests/test_tau2_refusal_backoff_v1_1130.py): a file's first refusal raises its attempts to `REFUSED_ATTEMPTS = 6`
+tests/test_tau2_refusal_backoff_v1_1130.py): a file's first refusal raises its attempts to `REFUSED_ATTEMPTS`, 6 then,
 and the k-th refusal's wait is at least 10 times 2 to the k - 1 seconds, so two tests here read that rule; and by
 v1.1141 (row CI38f), whose `REFUSED_ATTEMPTS = 12` makes the twelfth attempt the last.
 """

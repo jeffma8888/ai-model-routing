@@ -1,7 +1,8 @@
 """DESIGN 12.14 v1.1130 (row CI38e, fix CI: `evidence` run 51948757605): a file's first HTTP 429 or 503 raises the
-tau2-bench converter's attempts at it from `ATTEMPTS = 3` to `REFUSED_ATTEMPTS = 6`, and the wait after its k-th refusal
-on an attempt but the last is the larger of `_wait_s(exc)` (the v1.1129 rule, 12.16's) and
-`min(WAIT_DEFAULT * 2 ** (k - 1), WAIT_CAP)`: 10, 20, 40, 60 and 60 seconds, 190 at most per file. Every other error is
+tau2-bench converter's attempts at it from `ATTEMPTS = 3` to `REFUSED_ATTEMPTS`, 6 at v1.1130 (12 from v1.1141), and the
+wait after its k-th refusal on an attempt but the last is the larger of `_wait_s(exc)` (the v1.1129 rule, 12.16's) and
+`min(WAIT_DEFAULT * 2 ** (k - 1), WAIT_CAP)`: 10, 20, 40, 60 and 60 seconds, 190 at most per file at v1.1130 (550 from
+v1.1141). Every other error is
 still retried at once, a file never refused keeps its three attempts, and the last attempt never waits. In run
 51948757605 the converter stopped on `claude-3-7-sonnet-20250219_retail_default_gpt-4.1-2025-04-14_4trials.json:
 download failed: HTTP Error 503: Backend.max_conn reached` 31.03 s after it started, three refused attempts with two
