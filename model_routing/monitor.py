@@ -19,7 +19,7 @@ from .budget import Budget, _instant
 from .executor import _pair_splits
 from .registry import Registry
 from .router import NoModelClearsBar, Router
-from .stats import _SIDE_TOTALS, Stats, items_needed, wilson_lower_bound
+from .stats import _SIDE_TOTALS, Stats, _shown, items_needed, wilson_lower_bound
 from .tasks import Task, _shown_slice, _too_deep, is_slice_name
 
 PathLike = Union[str, Path]
@@ -460,6 +460,9 @@ def load_audits(path: PathLike) -> Dict[str, bool]:
 
 
 def _grouper(by: str):
+    if not isinstance(by, str):  # DESIGN 8.3 v1.1140: where by.startswith raised an error naming no argument
+        raise ValueError(f"unknown report key {_shown(by)}; use model, task, flavor, family, pricing_basis, "
+                         "basis, pinned_by, policy or tag:<key>")
     if by in _GROUP_KEYS:
         return lambda rec: str(rec.get(by))
     if by == "pricing_basis":  # DESIGN 8.3 v1.584: only a self-hosted model's records hold it
@@ -547,6 +550,10 @@ def report(records: Iterable[dict], by: str = "model",
     ``pinned``) apart from the routed ones and ``pinned_by`` gives one row per pin tag, the records
     of a call that is not pinned under ``(none)`` (DESIGN 8.3 v1.640); ``policy`` gives one row per
     policy label, the records of a call under no policy under ``(none)`` (v1.643).
+
+    From v1.1140 (DESIGN 8.3, row REPBY1) a ``by`` that is no ``str`` raises ``ValueError`` in the words an
+    unknown ``str`` key gets, the value shown by its ``repr``, where it ended in a bare ``AttributeError``; a
+    ``str`` subclass is taken.
 
     Attempt-level sums use each attempt; call-level counts (``calls``,
     ``failed_calls``, ``fallback_calls``) use the group of the call's final
