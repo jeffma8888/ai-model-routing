@@ -180,17 +180,23 @@ def _is_cost(value) -> bool:
 def _check_outcome_values(o: Outcome) -> None:
     """An Outcome's fields, which may be built in code, checked as ``outcomes_from_rows`` checks a row (DESIGN 12.1
     v1.1143, row OUTC1): ``task``, ``item`` and ``model`` each a non-empty ``str``, ``correct`` a ``bool`` and
-    ``cost_usd`` a cost by ``_is_cost``, in that order, ahead of the cascade-row rules and the slice check, so a bad
-    one is refused naming the outcome before any sort or count. ``Outcome`` itself checks nothing when built."""
-    where = f"outcome for task {_shown(o.task)}, item {_shown(o.item)}, model {_shown(o.model)}"
+    ``cost_usd`` a cost by ``_is_cost``, in that order, ahead of that outcome's cascade-row rules and slice check, so
+    a bad one is refused naming the outcome before any sort or count. ``Outcome`` itself checks nothing when built."""
     for field in ("task", "item", "model"):
         value = getattr(o, field)
         if not isinstance(value, str) or not value:
-            raise ValueError(f"{where}: {field} must be a non-empty string, got {_shown(value)}")
+            _refuse_outcome(o, field, "a non-empty string", value)
     if type(o.correct) is not bool:
-        raise ValueError(f"{where}: correct must be True or False, got {_shown(o.correct)}")
+        _refuse_outcome(o, "correct", "True or False", o.correct)
     if not _is_cost(o.cost_usd):
-        raise ValueError(f"{where}: cost_usd must be a finite number >= 0, got {_shown(o.cost_usd)}")
+        _refuse_outcome(o, "cost_usd", "a finite number >= 0", o.cost_usd)
+
+
+def _refuse_outcome(o: Outcome, field: str, form: str, value) -> None:
+    """Raise 12.1 v1.1143's refusal of one field of an outcome, built only when a check fails (review iter-1137
+    nit 1): the outcome's task, item and model and the value each shown by tasks.py's ``_shown``."""
+    raise ValueError(f"outcome for task {_shown(o.task)}, item {_shown(o.item)}, model {_shown(o.model)}: "
+                     f"{field} must be {form}, got {_shown(value)}")
 
 
 def _check_cascade_outcome(o: Outcome) -> None:

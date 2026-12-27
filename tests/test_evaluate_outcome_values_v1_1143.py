@@ -1,16 +1,18 @@
 """DESIGN 12.1 v1.1143 (row OUTC1, SCOUT iter 1080 probe; 12.3 v1.538, 4.2 v1.1118, 4.3 v1.1095): `evaluate`
 checks each `Outcome` as `outcomes_from_rows` checks a row, naming the outcome: its `task`, `item` and `model` each a
 non-empty `str`, its `correct` a `bool` and its `cost_usd` an `int` or `float` that is not a bool, finite and `>= 0`,
-in that order, before v1.538's cascade-row rules and v1.1118's slice check and before any sort, table, count or
-split. To v1.1142 a `cost_usd` of `True` or a `correct` of `2` was counted, a NaN cost refused in a price's words, and
+in that order, each outcome's ahead of its cascade-row rules (v1.538) and slice check (v1.1118), and all before any
+sort, table, count or split. To v1.1142 a `cost_usd` of `True` or a `correct` of `2` was counted, a NaN cost refused in a price's words, and
 a `task` of `5` among valid ones ended in a sort's bare `TypeError`. `Outcome` itself is unchanged. Committed ahead of
-the code (v1.1143 red commit).
+the code (v1.1143 red commit); review iter-1137's must-fix 1 and should-fixes 1 to 4 pinned after it.
 """
 
 import importlib
 import inspect
 import json
 from dataclasses import replace
+from decimal import Decimal
+from fractions import Fraction
 from pathlib import Path
 
 import pytest
@@ -18,6 +20,7 @@ import pytest
 import model_routing
 from model_routing import Outcome, evaluate, outcomes_from_rows
 from model_routing import delegation_eval as delegation_module
+from model_routing.registry import Model, Registry
 evaluate_module = importlib.import_module("model_routing.evaluate")  # the package's `evaluate` is the function
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -32,8 +35,8 @@ CLAUSE = ("v1.1143, spec, code and tests: `evaluate` checks each `Outcome` as `o
 LINE = ("- v1.1143 (2026-12-27): spec, code and tests (12.1, row OUTC1, SCOUT iter 1080 probe). `evaluate` checks each "
         "`Outcome` as `outcomes_from_rows` checks a row, its `task`, `item` and `model` non-empty strings, `correct` a "
         "`bool` and `cost_usd` a finite number >= 0, naming the outcome, so a cost of `True` or a `correct` of `2` is "
-        "refused, not counted, and a `task` of `5` no longer ends in a sort's bare `TypeError`; `Outcome` itself is "
-        "unchanged.")
+        "refused, not counted, a NaN cost on an item a seed holds out no longer reaches the result, and a `task` of `5` "
+        "no longer ends in a sort's bare `TypeError`; `Outcome` itself is unchanged.")
 CHEAP, STRONG = "fiction/cheap", "fiction/strong"
 LONG = 10 ** 5000
 HUGE = 10 ** 400
@@ -133,6 +136,66 @@ def test_the_first_bad_outcome_in_the_order_given_is_refused():
     assert str(info.value) == _words(outs[5], "cost_usd", -1.0)
 
 
+# review iter-1137 must-fix 1: forms v1.1142 ran to a result, the flags' and the costs' that of the bool and float matrix
+WHOLE = [("int flags", "correct", lambda o: int(o.correct)), ("int items", "item", lambda o: int(o.item[1:])),
+         ("Decimal costs", "cost_usd", lambda o: Decimal(str(o.cost_usd))),
+         ("Fraction costs", "cost_usd", lambda o: Fraction(str(o.cost_usd)))]
+
+
+@pytest.mark.parametrize("field, make", [(f, m) for _, f, m in WHOLE], ids=[i for i, _, _ in WHOLE])
+def test_a_whole_matrix_in_a_form_outcome_does_not_annotate_is_refused(field, make):
+    outs = [replace(o, **{field: make(o)}) for o in _base()]
+    with pytest.raises(ValueError) as info:
+        _run(outs)
+    assert str(info.value) == _words(outs[0], field, getattr(outs[0], field))
+
+
+def test_the_recovery_the_block_names_gives_the_bool_and_float_result():
+    flags = [replace(o, correct=bool(int(o.correct)), cost_usd=float(Decimal(str(o.cost_usd)))) for o in _base()]
+    assert json.dumps(_run(flags), sort_keys=True) == json.dumps(_run(_base()), sort_keys=True)
+
+
+def test_a_nan_cost_on_an_item_one_seed_holds_out_is_refused():
+    # review iter-1137 should-fix 1: with seeds=[0] v1.1142 returned this one's NaN in the result
+    outs = _base()
+    outs[2] = replace(outs[2], cost_usd=float("nan"))
+    assert (outs[2].item, outs[2].model) == ("q01", CHEAP)
+    with pytest.raises(ValueError) as info:
+        evaluate(outs, [0.7], seeds=[0], min_samples=10)
+    assert str(info.value) == _words(outs[2], "cost_usd", float("nan"))
+
+
+def test_an_earlier_outcomes_cascade_refusal_comes_before_a_later_outcomes_value():
+    # review iter-1137 should-fix 4: the three checks run per outcome in one loop
+    outs = _base()
+    outs[0] = replace(outs[0], escalated=True)
+    outs[1] = replace(outs[1], cost_usd=float("nan"))
+    with pytest.raises(ValueError) as info:
+        _run(outs)
+    assert str(info.value) == ("outcome for task 'judge', item 'q00', model 'fiction/cheap': only a cascade outcome "
+                               "carries escalated")
+    outs = _base()
+    outs[0] = replace(outs[0], cost_usd=float("nan"))
+    outs[1] = replace(outs[1], escalated=True)
+    with pytest.raises(ValueError) as info:
+        _run(outs)
+    assert str(info.value) == _words(outs[0], "cost_usd", float("nan"))
+
+
+def test_a_token_form_cost_that_overflows_is_returned_and_evaluate_refuses_it():
+    # review iter-1137 should-fix 2: outcomes_from_rows checks no cost it computes (row OUTC2)
+    registry = Registry([Model(id=CHEAP, family="fiction", price_in=1e300, price_out=1.0, context_window=1000)])
+    rows = [{"task": o.task, "item": o.item, "model": o.model, "correct": o.correct, "cost_usd": o.cost_usd}
+            for o in _base()]
+    rows[0] = {"task": "judge", "item": "q00", "model": CHEAP, "correct": False, "input_tokens": 10 ** 12,
+               "output_tokens": 0}
+    outs = outcomes_from_rows(rows, registry)
+    assert outs[0].cost_usd == float("inf")
+    with pytest.raises(ValueError) as info:
+        _run(outs)
+    assert str(info.value) == _words(outs[0], "cost_usd", float("inf"))
+
+
 def test_the_values_come_before_the_cascade_rules_and_the_slice():
     outs = _base()
     outs[0] = replace(outs[0], model="a>b>c", cost_usd=float("nan"))
@@ -185,6 +248,15 @@ def test_a_str_subclass_task_is_still_refused_later_in_adds_words():
     assert str(info.value) == "task must be a non-empty string, got 'judge' of type Name"
 
 
+def test_a_str_subclass_model_is_still_refused_later_in_adds_words():
+    # review iter-1137 should-fix 3
+    class Name(str):
+        pass
+    with pytest.raises(ValueError) as info:
+        _run([replace(o, model=Name(o.model)) for o in _base()])
+    assert str(info.value) == "model_id must be a non-empty string, got 'fiction/cheap' of type Name"
+
+
 def test_outcomes_from_rows_give_outcomes_that_pass():
     rows = [{"task": o.task, "item": o.item, "model": o.model, "correct": o.correct, "cost_usd": o.cost_usd}
             for o in _base()]
@@ -208,9 +280,10 @@ def test_the_code_checks_the_values_ahead_of_the_cascade_rules():
 
 @pytest.mark.parametrize("value, ok", [(0, True), (0.0, True), (1, True), (2.5, True), (HUGE, False), (LONG, False),
                                        (float("nan"), False), (float("inf"), False), (-0.5, False), (True, False),
-                                       (False, False), ("1", False), (None, False)],
+                                       (False, False), ("1", False), (None, False), (Decimal("0.1"), False),
+                                       (Fraction(1, 10), False)],
                          ids=["0", "0.0", "1", "2.5", "10**400", "10**5000", "nan", "inf", "-0.5", "True", "False",
-                              "str", "None"])
+                              "str", "None", "Decimal", "Fraction"])
 def test_is_cost(value, ok):
     assert evaluate_module._is_cost(value) is ok
 
@@ -244,7 +317,7 @@ def test_the_block_follows_v1_971s_and_ends_12_1():
     assert lines[head] == "### 12.1 Outcome matrix"
     assert [x.split(":", 1)[0] for x in lines[at + 1:end]] == [
         "  - Rule", "  - Messages", "  - Why in `evaluate` and not in `Outcome`", "  - Unchanged",
-        "  - Not in this version", "  - Restated in place", "  - Code and tests"]
+        "  - No major version", "  - Not in this version", "  - Restated in place", "  - Code and tests"]
     for x in lines[at:end]:
         assert _no_dash(x) and len(x.encode("utf-8")) <= 6000 and "``" not in x
 
@@ -262,6 +335,10 @@ def test_the_block_states_the_words_the_code_gives():
                  "`a value of type <type> whose repr raised`"):
         assert form in text
     assert "(tests/test_evaluate_outcome_values_v1_1143.py)" in text and "row OUTC2" in text
+    for named in ("`seeds=[0]`", "`decimal.Decimal`", "`fractions.Fraction`", "`str(item)`, `bool(correct)` and "
+                  "`float(cost)`", "review iter-1137 must-fix 1", "`model_id must be a non-empty string, got "
+                  "'fiction/cheap' of type Name`", "`'NoneType' and 'str'`"):
+        assert named in text
 
 
 def test_the_4_3_v1_1095_and_v1_1132_sentences_are_restated_in_place():
