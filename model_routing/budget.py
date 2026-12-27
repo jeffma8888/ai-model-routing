@@ -383,7 +383,11 @@ def billing_bound(model) -> Optional[float]:
 
 
 def load_budgets(path: Union[str, Path]) -> Tuple[Budget, ...]:
-    """Read ``{"budgets": [{field: value, ...}, ...]}`` into budgets (DESIGN 4.6 v1.595 and v1.597)."""
+    """Read ``{"budgets": [{field: value, ...}, ...]}`` into budgets (DESIGN 4.6 v1.595 and v1.597).
+
+    Each refused budget row, and a repeated name, names the file (DESIGN 4.6 v1.1138): a ``ValueError`` from
+    ``Budget(...)`` or ``BudgetLedger(...)`` is raised again as ``<path>: <words>``, the refusal its cause.
+    """
     data = _json_value(path)
     if not isinstance(data, dict) or not isinstance(data.get("budgets"), list):
         raise ValueError(f"{path}: expected an object with a 'budgets' list")
@@ -396,8 +400,14 @@ def load_budgets(path: Union[str, Path]) -> Tuple[Budget, ...]:
         if unknown or missing:
             raise ValueError(f"{path}: budget {row.get('name')!r} has unknown keys {unknown} "
                              f"or lacks {missing}")
-        budgets.append(Budget(**row))
-    BudgetLedger(budgets)  # a repeated name raises ValueError
+        try:
+            budgets.append(Budget(**row))
+        except ValueError as exc:
+            raise ValueError(f"{path}: {exc}") from exc  # DESIGN 4.6 v1.1138: the file first, the words kept
+    try:
+        BudgetLedger(budgets)  # a repeated name raises ValueError
+    except ValueError as exc:
+        raise ValueError(f"{path}: {exc}") from exc  # DESIGN 4.6 v1.1138
     return tuple(budgets)
 
 
