@@ -1,0 +1,366 @@
+"""DESIGN 4.2 v1.1150 (row TASK5, review iter-1129 nits 1 and 3, SCOUT iter 1130 probe; 4.2 v1.984, v1.986 and
+v1.1136, 4.8 v1.709 and v1.1124, 4.6 v1.1109): each refusal of `Task`, `Cascade` and `Workflow` shows the value it
+names by tasks.py's `_shown`, so an `int` too long for `repr`, or a value whose `__repr__` raises, is refused naming
+the task or workflow and the field, where it raised the interpreter's error, or the object's own, naming neither.
+Committed ahead of the code (v1.1150 red commit).
+"""
+
+import ast
+import inspect
+import json
+import sys
+from pathlib import Path
+
+import pytest
+
+import model_routing.tasks as tasks_module
+from model_routing import Cascade, Task, Workflow, load_tasks, load_workflows
+
+ROOT = Path(__file__).resolve().parents[1]
+DESIGN = ROOT / "DESIGN.md"
+CHANGELOG = ROOT / "CHANGELOG.md"
+NO_DASH = ("\u2013", "\u2014")
+END = "; earlier versions are in CHANGELOG.md)"
+MARK = "restated at v1.1150, row TASK5"
+LIMIT = sys.get_int_max_str_digits() if hasattr(sys, "get_int_max_str_digits") else 0
+BIG = 10 ** LIMIT if LIMIT else 0  # one digit past the running limit, so its repr raises
+SHOWN = "a value of type int whose repr raised"
+needs_limit = pytest.mark.skipif(LIMIT == 0, reason="no int-string limit, so every int's repr returns")
+CLAUSE = ("v1.1150, spec, code and tests: a `Task`'s, a `Cascade`'s and a `Workflow`'s refusals show a value by "
+          "`_shown`, so an `int` too long for `repr` is refused naming the task or workflow and the field, where "
+          "`Task(name=\"x\", bar=10**5000)` raised the interpreter's `Exceeds the limit (4300) for integer string "
+          "conversion` (row TASK5)")
+LINE = ("- v1.1150 (2026-12-27): spec, code and tests (4.2, 4.8, row TASK5, review iter-1129 nits 1 and 3). Each "
+        "refusal of `Task`, `Cascade` and `Workflow` shows a value by `_shown`, its `repr` or `a value of type <type> "
+        "whose repr raised`, so an `int` too long for `repr` is refused naming the task or workflow and the field; "
+        "other words are kept, and a tasks file's array is still shown as a tuple. Why: `Task(name=\"x\", "
+        "bar=10**5000)` raised the interpreter's integer string limit error, naming neither.")
+INVALID_CLAUSE = ("; from v1.1150 each refused value is shown by `_shown`, so one whose `repr` raises is named as "
+                  "`a value of type <type> whose repr raised`, by v1.1150 below (" + MARK + ")")
+WORKFLOW_SENTENCE = (" From v1.1150 each refused value is shown by tasks.py's `_shown`, so an `id`, a step or a number "
+                     "whose `repr` raises is named as `a value of type <type> whose repr raised` (4.2 v1.1150; "
+                     + MARK + ").")
+
+
+class Loud:
+    """A value whose own `__repr__` raises an error that is no `ValueError`."""
+
+    def __repr__(self):
+        raise RuntimeError("no repr")
+
+
+LOUD = "a value of type Loud whose repr raised"
+
+
+def _lines():
+    return DESIGN.read_text(encoding="utf-8").split("\n")
+
+
+def _no_dash(text):
+    return not any(d in text for d in NO_DASH)
+
+
+def _block():
+    lines = _lines()
+    at = [i for i, x in enumerate(lines) if x.startswith("- v1.1150 a task's, a cascade's and a workflow's refused "
+                                                         "value shown by `_shown` (row TASK5, ")]
+    assert len(at) == 1
+    at = at[0]
+    end = next(i for i in range(at + 1, len(lines)) if not lines[i].startswith("  - "))
+    return lines, at, end
+
+
+def _task(**kw):
+    kw.setdefault("bar", 0.9)
+    return Task(name="x", **kw)
+
+
+def _workflow(**kw):
+    base = {"id": "w", "steps": ["a", "b"], "bar": 0.7}
+    base.update(kw)
+    return Workflow(**base)
+
+
+def _refusal(build, **kw):
+    with pytest.raises(ValueError) as caught:
+        build(**kw)
+    return str(caught.value)
+
+
+TASK_CASES = [
+    ("bar", lambda b: {"bar": b}, "bar must be a finite number in [0, 1] that is not a bool, got {}"),
+    ("bar-", lambda b: {"bar": -b}, "bar must be a finite number in [0, 1] that is not a bool, got {}"),
+    ("min_samples", lambda b: {"min_samples": -b}, "min_samples must be an int >= 1 that is not a bool, got {}"),
+    ("confidence", lambda b: {"confidence": b},
+     "confidence must be a finite number in (0, 1) that is not a bool, got {}"),
+    ("expected_input_tokens", lambda b: {"expected_input_tokens": -b},
+     "expected_input_tokens must be an int >= 0 that is not a bool, got {}"),
+    ("expected_output_tokens", lambda b: {"expected_output_tokens": -b},
+     "expected_output_tokens must be an int >= 0 that is not a bool, got {}"),
+    ("max_fallbacks", lambda b: {"max_fallbacks": -b}, "max_fallbacks must be an int >= 0 that is not a bool, got {}"),
+    ("timeout_s", lambda b: {"timeout_s": b}, "timeout_s must be a finite number above 0 that is not a bool, got {}"),
+    ("fallback_below_bar", lambda b: {"fallback_below_bar": b}, "fallback_below_bar must be a bool, got {}"),
+    ("failure_policy", lambda b: {"failure_policy": b},
+     "failure_policy must be one of ('none', 'retry_same'), got {}"),
+    ("shadow_rate", lambda b: {"shadow_rate": b},
+     "shadow_rate must be a finite number in [0, 1] that is not a bool, got {}"),
+    ("shadow_route", lambda b: {"shadow_route": b}, "shadow_route must be None or a non-empty str, got {}"),
+    ("max_p95_ms", lambda b: {"max_p95_ms": -b},
+     "max_p95_ms must be None or a finite number above 0 that is not a bool, got {}"),
+    ("latency_unknown", lambda b: {"latency_unknown": b}, "latency_unknown must be one of ('allow', 'deny'), got {}"),
+    ("min_self_consistency", lambda b: {"min_self_consistency": b},
+     "min_self_consistency must be None or a finite number in [0, 1] that is not a bool, got {}"),
+    ("min_delegation_follow", lambda b: {"min_delegation_follow": b},
+     "min_delegation_follow must be None or a finite number in [0, 1] that is not a bool, got {}"),
+    ("max_delegation_depth", lambda b: {"max_delegation_depth": -b},
+     "max_delegation_depth must be None or an int >= 0 that is not a bool, got {}"),
+    ("min_cache_hit_rate", lambda b: {"min_cache_hit_rate": b},
+     "min_cache_hit_rate must be None or a finite number in [0, 1] that is not a bool, got {}"),
+    ("cache_miss_calls", lambda b: {"cache_miss_calls": -b},
+     "cache_miss_calls must be an int >= 1 that is not a bool, got {}"),
+    ("batchable", lambda b: {"batchable": b}, "batchable must be a bool, got {}"),
+    ("cascades", lambda b: {"cascades": b}, "cascades must be an iterable of Cascade, got {}"),
+    ("cascade item", lambda b: {"cascades": (b,)}, "each cascade must be a Cascade, got {}"),
+    ("exclude_families", lambda b: {"exclude_families": b},
+     "exclude_families must be an iterable of non-empty strings, not a str or bytes, got {}"),
+    ("slice value", lambda b: {"slices": {"s": {"bar": b}}}, "slice 's' has invalid bar {}"),
+    ("slice key", lambda b: {"slices": {"s": {b: 1}}}, "slice 's' has unknown key {}"),
+]
+WORKFLOW_CASES = [
+    ("bar", lambda b: {"bar": b}, "workflow 'w': bar must be a number in [0, 1] that is not a bool, got {}"),
+    ("min_samples", lambda b: {"min_samples": -b},
+     "workflow 'w': min_samples must be an int >= 1 that is not a bool, got {}"),
+    ("confidence", lambda b: {"confidence": b},
+     "workflow 'w': confidence must be a number in (0, 1) that is not a bool, got {}"),
+    ("id", lambda b: {"id": b}, "workflow {}: id must be a non-empty string without '@'"),
+    ("steps", lambda b: {"steps": b}, "workflow 'w': steps must be a list or tuple of task names, got {}"),
+    ("step", lambda b: {"steps": ["a", b]}, "workflow 'w': each step must be a non-empty string, got {}"),
+    ("checks", lambda b: {"checks": b}, "workflow 'w': checks must be a mapping of a step to the earlier step it "
+                                        "checks, or a list or tuple of pairs, got {}"),
+    ("check pair", lambda b: {"checks": [b]},
+     "workflow 'w': each check must be a pair of a checking step and the step it checks, got {}"),
+]
+
+
+@needs_limit
+@pytest.mark.parametrize("field,kw,words", TASK_CASES, ids=[c[0] for c in TASK_CASES])
+def test_a_task_refuses_an_int_too_long_for_repr_naming_the_task_and_the_field(field, kw, words):
+    assert _refusal(_task, **kw(BIG)) == "task 'x': " + words.format(SHOWN)
+
+
+@pytest.mark.parametrize("field,kw,words", TASK_CASES, ids=[c[0] for c in TASK_CASES])
+def test_a_task_refuses_a_value_whose_repr_raises_as_a_value_error(field, kw, words):
+    if field in ("bar-", "min_samples", "expected_input_tokens", "expected_output_tokens", "max_fallbacks",
+                 "max_p95_ms", "max_delegation_depth", "cache_miss_calls"):
+        pytest.skip("negated, so a number alone")
+    assert _refusal(_task, **kw(Loud())) == "task 'x': " + words.format(LOUD)
+
+
+@needs_limit
+@pytest.mark.parametrize("field,kw,words", WORKFLOW_CASES, ids=[c[0] for c in WORKFLOW_CASES])
+def test_a_workflow_refuses_an_int_too_long_for_repr_naming_the_workflow_and_the_field(field, kw, words):
+    assert _refusal(_workflow, **kw(BIG)) == words.format(SHOWN)
+
+
+@pytest.mark.parametrize("field,kw,words", WORKFLOW_CASES, ids=[c[0] for c in WORKFLOW_CASES])
+def test_a_workflow_refuses_a_value_whose_repr_raises_as_a_value_error(field, kw, words):
+    if field == "min_samples":
+        pytest.skip("negated, so a number alone")
+    assert _refusal(_workflow, **kw(Loud())) == words.format(LOUD)
+
+
+@needs_limit
+def test_containers_holding_such_an_int_are_named_by_their_own_type():
+    assert _refusal(_task, exclude_families=[BIG]) == (
+        "task 'x': exclude_families must be an iterable of non-empty strings, not a str or bytes, got a value of "
+        "type list whose repr raised, which holds " + SHOWN)
+    assert _refusal(_workflow, steps=[BIG]) == (
+        "workflow 'w': steps must name at least two tasks, got a value of type tuple whose repr raised")
+    assert _refusal(_workflow, checks=[("b", BIG)]) == (
+        "workflow 'w': check a value of type tuple whose repr raised: " + SHOWN + " is not a step")
+
+
+def test_an_item_whose_repr_raises_is_named_in_the_families_words():
+    assert _refusal(_task, exclude_families=["acme", Loud()]) == (
+        "task 'x': exclude_families must be an iterable of non-empty strings, not a str or bytes, got a value of "
+        "type list whose repr raised, which holds " + LOUD)
+
+
+@needs_limit
+@pytest.mark.parametrize("name", ["cheap", "strong", "signal"])
+def test_a_cascade_refuses_an_int_too_long_for_repr_naming_the_field(name):
+    values = {"cheap": "a/cheap", "strong": "b/strong", "signal": "s"}
+    values[name] = BIG
+    with pytest.raises(ValueError) as caught:
+        Cascade(**values)
+    assert str(caught.value) == f"cascade {name} must be a non-empty string, got {SHOWN}"
+
+
+class Odd(str):
+    """A `str` subclass whose `repr` raises, so a cascade's later refusals show it by `_shown`."""
+
+    def __repr__(self):
+        raise RuntimeError("no repr")
+
+
+@pytest.mark.parametrize("values,words", [
+    ({"cheap": Odd("a>b"), "strong": "c/d", "signal": "s"}, "cascade cheap model ID must not contain '>' or '@', got "),
+    ({"cheap": Odd("a/b"), "strong": Odd("a/b"), "signal": "s"}, "cascade cheap and strong must differ, both are "),
+    ({"cheap": "a/b", "strong": "c/d", "signal": Odd("S")}, "cascade signal must match [a-z0-9][a-z0-9._-]*, got "),
+    ({"cheap": Odd(" a/b"), "strong": "c/d", "signal": "s"},
+     "cascade cheap model ID must have no white space at either end, got "),
+], ids=["holds >", "same", "signal", "padded"])
+def test_a_cascade_shows_a_str_subclass_whose_repr_raises_by_shown(values, words):
+    with pytest.raises(ValueError) as caught:
+        Cascade(**values)
+    assert str(caught.value) == words + "a value of type Odd whose repr raised"
+
+
+@pytest.mark.parametrize("build,kw,message", [
+    (_task, {"bar": 1.5}, "task 'x': bar must be a finite number in [0, 1] that is not a bool, got 1.5"),
+    (_task, {"confidence": "0.9"},
+     "task 'x': confidence must be a finite number in (0, 1) that is not a bool, got '0.9'"),
+    (_task, {"max_fallbacks": -1}, "task 'x': max_fallbacks must be an int >= 0 that is not a bool, got -1"),
+    (_task, {"timeout_s": float("nan")}, "task 'x': timeout_s must be a finite number above 0 that is not a bool, "
+                                         "got nan"),
+    (_task, {"exclude_families": ["acme", ""]}, "task 'x': exclude_families must be an iterable of non-empty "
+                                                "strings, not a str or bytes, got ['acme', ''], which holds ''"),
+    (_task, {"slices": {"s": {"bar": 2}}}, "task 'x': slice 's' has invalid bar 2"),
+    (_task, {"batchable": 1}, "task 'x': batchable must be a bool, got 1"),
+    (_workflow, {"bar": 1.5}, "workflow 'w': bar must be a number in [0, 1] that is not a bool, got 1.5"),
+    (_workflow, {"id": 5}, "workflow 5: id must be a non-empty string without '@'"),
+    (_workflow, {"steps": ["a"]}, "workflow 'w': steps must name at least two tasks, got ('a',)"),
+    (_workflow, {"steps": ["a", "a"]}, "workflow 'w': steps name a task twice: ('a', 'a')"),
+    (_workflow, {"checks": [("a", "b")]}, "workflow 'w': step 'a' checks 'b', which is not an earlier step"),
+    (_workflow, {"checks": [("b", "c")]}, "workflow 'w': check ('b', 'c'): 'c' is not a step"),
+], ids=lambda v: v if isinstance(v, str) else None)
+def test_a_value_whose_repr_returns_keeps_its_v1_1149_words(build, kw, message):
+    assert _refusal(build, **kw) == message
+
+
+@needs_limit
+def test_the_large_counts_the_rules_allow_still_build():
+    task = _task(min_samples=BIG, max_fallbacks=BIG, cache_miss_calls=BIG, expected_input_tokens=BIG,
+                 expected_output_tokens=BIG, max_delegation_depth=BIG)
+    assert task.min_samples == task.max_fallbacks == task.cache_miss_calls == BIG
+    assert _workflow(min_samples=BIG).min_samples == BIG
+
+
+def test_a_tasks_files_array_is_shown_as_a_tuple_and_a_workflows_files_as_a_list(tmp_path):
+    path = tmp_path / "tasks.json"
+    path.write_text(json.dumps({"tasks": [{"name": "x", "bar": 0.9, "confidence": [0.9]}]}), encoding="utf-8")
+    with pytest.raises(ValueError) as caught:
+        load_tasks(path)
+    assert str(caught.value) == (f"{path}: task 'x': confidence must be a finite number in (0, 1) that is not a "
+                                 "bool, got (0.9,)")
+    path = tmp_path / "workflows.json"
+    path.write_text(json.dumps({"workflows": [{"id": "w", "steps": ["a", "b"], "bar": [0.9]}]}), encoding="utf-8")
+    with pytest.raises(ValueError) as caught:
+        load_workflows(path)
+    assert str(caught.value) == f"{path}: workflow 'w': bar must be a number in [0, 1] that is not a bool, got [0.9]"
+
+
+CHECKED = {  # function: the names a refusal may still show by `!r`, each a plain `str` by then
+    "_check_task_name": {"value"},
+    "_check_families": {"task_name"},
+    "_check_slice": {"task_name", "name"},
+    "_workflow_checks": set(),
+    "Cascade.__post_init__": set(),
+    "Task.__post_init__": {"self.name"},
+    "Workflow.__post_init__": set(),
+}
+
+
+def _functions():
+    tree = ast.parse(inspect.getsource(tasks_module))
+    found = {}
+    for node in tree.body:
+        if isinstance(node, ast.FunctionDef) and node.name in CHECKED:
+            found[node.name] = node
+        if isinstance(node, ast.ClassDef) and node.name in ("Task", "Cascade", "Workflow"):
+            for item in node.body:
+                if isinstance(item, ast.FunctionDef) and item.name == "__post_init__":
+                    found[f"{node.name}.__post_init__"] = item
+    assert sorted(found) == sorted(CHECKED)
+    return found
+
+
+def test_no_refusal_of_the_checks_shows_a_value_by_repr_but_a_checked_name():
+    for name, function in _functions().items():
+        shown_by_repr = set()
+        for node in ast.walk(function):
+            if isinstance(node, ast.Raise) and isinstance(node.exc, ast.Call):
+                for part in ast.walk(node.exc):
+                    if isinstance(part, ast.FormattedValue) and part.conversion == ord("r"):
+                        shown_by_repr.add(ast.unparse(part.value))
+        assert shown_by_repr <= CHECKED[name], (name, shown_by_repr - CHECKED[name])
+
+
+def test_the_refusals_call_shown():
+    calls = {name: sum(isinstance(n, ast.Call) and isinstance(n.func, ast.Name) and n.func.id == "_shown"
+                       for n in ast.walk(function)) for name, function in _functions().items()}
+    assert calls["Task.__post_init__"] >= 20 and calls["Workflow.__post_init__"] >= 8
+    assert calls["Cascade.__post_init__"] >= 5 and calls["_workflow_checks"] >= 6
+    assert calls["_check_families"] >= 4 and calls["_check_slice"] >= 2
+
+
+@pytest.mark.parametrize("cls", [Task, Cascade, Workflow])
+def test_each_class_docstring_names_the_rule(cls):
+    doc = cls.__doc__
+    assert "From v1.1150" in doc and "``_shown``" in doc and "(DESIGN 4.2 v1.1150)" in doc
+
+
+def test_the_block_ends_4_2_after_v1_1136s():
+    lines, at, end = _block()
+    assert lines[at - 1].startswith("  - Tests (tests/test_task_confidence_v1_1136.py): ")
+    assert lines[end] == "" and lines[end + 1] == "### 4.3 Quality statistics (`stats.py`)"
+    head = max(i for i in range(at) if lines[i].startswith("### "))
+    assert lines[head] == "### 4.2 Task (`tasks.py`)"
+    assert [x.split(":", 1)[0] for x in lines[at + 1:end]] == [
+        "  - Rule", "  - Messages", "  - Files", "  - Earlier sentences", "  - No major version", "  - Unchanged",
+        "  - Restated in place", "  - Code", "  - Tests (tests/test_task_values_shown_v1_1150.py)"]
+    for x in lines[at:end]:
+        assert _no_dash(x) and len(x.encode("utf-8")) <= 6000 and "``" not in x
+
+
+@needs_limit
+def test_the_block_quotes_the_words_the_code_gives():
+    lines, at, end = _block()
+    text = "\n".join(lines[at:end])
+    quoted = [_refusal(Task, name="x", bar=BIG), _refusal(_task, max_fallbacks=-BIG),
+              _refusal(_task, exclude_families=[BIG]), _refusal(Workflow, id="w", steps=["a", "b"], bar=BIG)]
+    with pytest.raises(ValueError) as caught:
+        Cascade(BIG, "b", "s")
+    quoted.append(str(caught.value))
+    for words, start in zip(quoted, ["task 'x': ", "task 'x': ", "task 'x': ", "workflow 'w': ", "cascade cheap "]):
+        assert words.startswith(start) and SHOWN in words and "`" + words + "`" in text, words[:80]
+    assert "`budget 'b' limit_usd must be above 0, got " + SHOWN + "`" in text
+    assert "`got (0.9,)`" in text and "`got [0.9]`" in text and "review iter-1129 nit 3" in text
+
+
+def test_4_2s_line_of_invalid_values_ends_with_the_restated_clause():
+    [line] = [x for x in _lines() if x.startswith("- Invalid values raise `ValueError` at construction: bar outside")]
+    assert line.endswith("by v1.1136 below (restated at v1.1136, row TASK4)" + INVALID_CLAUSE)
+
+
+def test_4_8s_workflow_item_ends_with_the_restated_sentence():
+    [line] = [x for x in _lines() if x.startswith("- `@dataclass(frozen=True) class Workflow`: ")]
+    assert line.endswith("(4.8 v1.1124; restated at v1.1124, row WF1)." + WORKFLOW_SENTENCE)
+
+
+def test_the_mark_is_in_the_two_restated_places_and_the_blocks_restated_item():
+    lines, at, end = _block()
+    assert DESIGN.read_text(encoding="utf-8").count(MARK) == 3
+    assert "\n".join(lines[at:end]).count("restated at v1.1150, row TASK5") == 1
+
+
+def test_the_changelog_ends_with_v1_1150_and_the_status_line_leads_with_it():
+    line = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")
+    assert line[-1] == LINE
+    assert line[-2].startswith("- v1.1149 (2026-12-27): ")
+    assert sum(x.startswith("- v1.1150 ") for x in line) == 1
+    assert _no_dash(LINE) and len(LINE.encode("utf-8")) <= 600 and " bytes" not in LINE
+    status = _lines()[2]
+    assert status.startswith("Status: v1.1150, 2026-12-27 (" + CLAUSE + "; v1.1149, docs and tests: ")
+    assert status.endswith("(row SPLIT1)" + END) and "(row EST1a)" not in status and "; v1.1145, " not in status
+    assert status.count("; v1.") == 4 and _no_dash(status) and len(status.encode("utf-8")) <= 6000

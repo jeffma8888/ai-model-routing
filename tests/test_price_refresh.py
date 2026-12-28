@@ -215,7 +215,7 @@ def test_the_changelog_line_states_v1_773_and_its_clause_has_left_the_status_lin
     # from v1.774 (row PRICE2a) its clause was second, right after v1.774's, and from v1.777 (row P3d) it ended the
     # line; from v1.778 (row BATCH1i) the Status line keeps five versions and drops it, which CHANGELOG.md keeps
     assert "; v1.773, " not in status
-    assert status.count("(row EST1a); earlier versions are in CHANGELOG.md)") == 1 and status.isascii()  # (row T122) until v1.865
+    assert status.count("(row SPLIT1); earlier versions are in CHANGELOG.md)") == 1 and status.isascii()  # (row T122) until v1.865
     # (row DOC75), then (row E29c) until v1.866 (row T125)
     assert len(status.encode("utf-8")) <= 6_000
 
