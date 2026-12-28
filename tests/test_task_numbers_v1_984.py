@@ -155,7 +155,14 @@ def test_a_slice_still_refuses_its_values_in_its_own_words():
            "        raise ValueError(f\"task {task_name!r}: slice name must be a non-empty string \"\n"
            "                         f\"without '@', got {name!r}\")\n")
     assert source.count(new) == 1
-    source = source.replace(new, old).encode("utf-8")
+    source = source.replace(new, old)
+    # from v1.1150 (row TASK5) its two value refusals show the value by `_shown` (DESIGN 4.2 v1.1150); put back to
+    # v1.1149's `!r`, the source is again the one v1.984 pinned
+    for shown, plain in (("has unknown key {_shown(key)}", "has unknown key {key!r}"),
+                         ("has invalid {key} {_shown(value)}", "has invalid {key} {value!r}")):
+        assert source.count(shown) == 1
+        source = source.replace(shown, plain)
+    source = source.encode("utf-8")
     assert hashlib.sha256(source).hexdigest() == "e2cb02b5cdc8f8bca9cdffc47ff6c4532eedb4859f395016f5b99ea6f310b933"
 
 
