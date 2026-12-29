@@ -205,15 +205,15 @@ def test_a_route_with_items_per_call_is_checked_on_the_items_share():
 def test_a_finite_token_form_cost_is_taken():
     [o] = outcomes_from_rows([_tokens(10 ** 6)], _registry())
     assert o.cost_usd == 1e300
-    [o] = outcomes_from_rows([_tokens(10 ** 6, 10 ** 6)], _registry(1.5e302, 1e302))
-    assert o.cost_usd == (10 ** 6 * 1.5e302 + 10 ** 6 * 1e302) / 1_000_000
+    [o] = outcomes_from_rows([_tokens(10 ** 6, 10 ** 6)], _registry(1e302, 5e301))
+    assert o.cost_usd == (10 ** 6 * 1e302 + 10 ** 6 * 5e301) / 1_000_000
 
 
 def test_the_order_of_the_checks():
     # a check v1.1158 made first keeps its words
     _refused(lambda: outcomes_from_rows([_row(10 ** 400, correct=2)]),
              "'correct' must be true or false: " + repr(_row(10 ** 400, correct=2)))
-    cascade = {"task": "t", "item": "q00", "model": "a/cheap>a/best", "correct": True, "cost_usd": 10 ** 400}
+    cascade = {"task": "t", "item": "q00", "model": "a/cheap>a/best@format_ok", "correct": True, "cost_usd": 10 ** 400}
     _refused(lambda: outcomes_from_rows([cascade]), "a cascade row needs 'escalated' true or false: " + repr(cascade))
     _refused(lambda: outcomes_from_rows([dict(cascade, escalated=True)]),
              COST + repr(dict(cascade, escalated=True)))
