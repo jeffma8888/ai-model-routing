@@ -1,0 +1,280 @@
+"""DESIGN 4.3 v1.1158 (row WIL1, SCOUT iter 1130 probe; 4.3 v1.140, v1.1073 and v1.1139): `wilson_lower_bound` and
+`items_needed` refuse a `success`, `bar` or `confidence` that is an `int` too large for a float in v1.1073's words, and
+at 1 or more successes a `trials` or `max_items` whose `4 * n * n` no float holds, naming it, each as `ValueError`,
+where each ended in `OverflowError: int too large to convert to float`. Committed ahead of the code (v1.1158 red
+commit).
+"""
+
+import inspect
+import json
+from math import isqrt, sqrt
+from pathlib import Path
+from statistics import NormalDist, StatisticsError
+
+import pytest
+
+from model_routing import items_needed, main, wilson_lower_bound
+from model_routing import stats as stats_module
+
+ROOT = Path(__file__).resolve().parents[1]
+DESIGN = ROOT / "DESIGN.md"
+CHANGELOG = ROOT / "CHANGELOG.md"
+END = "; earlier versions are in CHANGELOG.md)"
+NO_DASH = ("\u2013", "\u2014")
+BIG = 10 ** 400
+HUGE = 10 ** 5000  # more digits than the interpreter's limit for integer string conversion
+EDGE = 2 ** 1024 - 2 ** 970  # the least int that float() refuses, written apart from the code
+M = isqrt((EDGE - 1) // 4)  # the largest n whose 4 * n * n a float holds
+NEAR_ONE = 0.9999999999999999  # a confidence in (0, 1) that inv_cdf refuses (4.3 v1.1073)
+REPR_RAISED = "a value of type int whose repr raised"
+TRIALS = "trials is too large for the bound's floating-point arithmetic, got "
+MAX_ITEMS = "max_items is too large for the bound's floating-point arithmetic, got "
+CLAUSE = ("v1.1158, spec, code and tests: `wilson_lower_bound` and `items_needed` refuse a rate that is an `int` too "
+          "large for a float in v1.1073's words, and a `trials` or `max_items` too large for the bound's "
+          "floating-point arithmetic naming it, each as `ValueError`, where each ended in `OverflowError` (row WIL1)")
+LINE = ("- v1.1158 (2026-12-29): spec, code and tests (4.3, row WIL1, SCOUT iter 1130 probe). `wilson_lower_bound` and "
+        "`items_needed` refuse a `success`, `bar` or `confidence` that is an `int` too large for a float in v1.1073's "
+        "words, and at 1 or more successes a `trials` or `max_items` whose `4 * n * n` no float holds, from about "
+        "`6.7 * 10**153`, naming it, each as `ValueError`, where each ended in `OverflowError`; every answer is kept.")
+# each call with a rate past a float's range: (label, call, name, interval)
+RATES = [
+    ("wilson confidence", lambda v: wilson_lower_bound(1, 3, v), "confidence", "(0, 1)"),
+    ("items_needed success", lambda v: items_needed(v, 0.8), "success", "[0, 1]"),
+    ("items_needed bar", lambda v: items_needed(0.9, v), "bar", "[0, 1]"),
+    ("items_needed confidence", lambda v: items_needed(0.9, 0.8, v), "confidence", "(0, 1)"),
+]
+
+
+def _no_dash(text):
+    return text.isascii() and not any(d in text for d in NO_DASH)
+
+
+def _lines():
+    return DESIGN.read_text(encoding="utf-8").split("\n")
+
+
+def v1_1157(successes, trials, confidence=0.95):
+    """v1.1157's formula, as model_routing/stats.py wrote it, for 1 or more successes."""
+    z = NormalDist().inv_cdf(1 - (1 - confidence) / 2)
+    n, p = trials, successes / trials
+    lb = (p + z * z / (2 * n) - z * sqrt(p * (1 - p) / n + z * z / (4 * n * n))) / (1 + z * z / n)
+    return max(0.0, lb)
+
+
+def _refused(call, words):
+    with pytest.raises(ValueError) as info:
+        call()
+    assert type(info.value) is ValueError and str(info.value) == words
+    return info
+
+
+@pytest.mark.parametrize("value", [BIG, -BIG], ids=["10**400", "-10**400"])
+@pytest.mark.parametrize("label, call, name, interval", RATES, ids=[r[0] for r in RATES])
+def test_a_rate_past_a_floats_range_is_refused_in_v1_1073s_words(label, call, name, interval, value):
+    _refused(lambda: call(value), f"{name} must be a finite number in {interval}, got {value!r}")
+
+
+@pytest.mark.parametrize("label, call, name, interval", RATES, ids=[r[0] for r in RATES])
+def test_a_rate_past_the_repr_limit_is_shown_by_shown(label, call, name, interval):
+    _refused(lambda: call(HUGE), f"{name} must be a finite number in {interval}, got {REPR_RAISED}")
+
+
+@pytest.mark.parametrize("value", [2, -1, float("nan"), float("inf"), "0.9", True], ids=repr)
+@pytest.mark.parametrize("label, call, name, interval", RATES, ids=[r[0] for r in RATES])
+def test_the_controls_keep_their_words(label, call, name, interval, value):
+    _refused(lambda: call(value), f"{name} must be a finite number in {interval}, got {value!r}")
+
+
+@pytest.mark.parametrize("value", [0, 1], ids=["0", "1"])
+def test_an_int_rate_in_range_is_taken(value):
+    assert items_needed(value, value, 0.95, 10) == (1 if value == 0 else items_needed(1.0, 1.0, 0.95, 10))
+    assert items_needed(0.9, value) == (1 if value == 0 else None)
+
+
+def test_the_ceiling_is_the_largest_count_whose_4_n_n_a_float_holds():
+    assert float(EDGE - 1) == 1.7976931348623157e308
+    with pytest.raises(OverflowError):
+        float(EDGE)
+    assert 4 * M * M < EDGE <= 4 * (M + 1) * (M + 1)
+    assert M == isqrt(2 ** 1022 - 2 ** 968 - 1) and len(str(M)) == 154 and 2 ** 510 < M < 2 ** 511 - 2 ** 456
+    assert stats_module._MAX_TRIALS == M
+    assert float(M + 1) == pytest.approx(6.7e153, rel=1e-2)
+
+
+@pytest.mark.parametrize("successes", [lambda n: 1, lambda n: n // 2, lambda n: n], ids=["1", "half", "all"])
+def test_the_bound_is_v1_1157s_at_the_ceiling_and_refused_above_it_where_the_formula_raised(successes):
+    assert wilson_lower_bound(successes(M), M) == v1_1157(successes(M), M)
+    with pytest.raises(OverflowError):
+        v1_1157(successes(M + 1), M + 1)
+    _refused(lambda: wilson_lower_bound(successes(M + 1), M + 1), TRIALS + repr(M + 1))
+
+
+def test_the_bound_at_the_ceiling_has_its_values():
+    assert wilson_lower_bound(M, M) == 1.0 and wilson_lower_bound(M // 2, M) == 0.5
+    assert wilson_lower_bound(1, M) == pytest.approx(2.633160556259681e-155, rel=1e-9)
+    assert wilson_lower_bound(1, 2 ** 510) == pytest.approx(5.27e-155, rel=1e-3)
+
+
+@pytest.mark.parametrize("trials", [BIG, HUGE, M + 1], ids=["10**400", "10**5000", "ceiling+1"])
+def test_0_successes_return_0_at_any_trials(trials):
+    assert wilson_lower_bound(0, trials) == 0.0
+    assert wilson_lower_bound(0, trials, 0.5) == 0.0
+
+
+@pytest.mark.parametrize("successes", [1, BIG], ids=["1", "10**400"])
+def test_the_probes_counts_are_refused_naming_trials(successes):
+    _refused(lambda: wilson_lower_bound(successes, BIG), TRIALS + repr(BIG))
+
+
+def test_a_count_past_the_repr_limit_is_shown_by_shown():
+    _refused(lambda: wilson_lower_bound(1, HUGE), TRIALS + REPR_RAISED)
+    _refused(lambda: items_needed(0.5, 0.5, 0.95, HUGE), MAX_ITEMS + REPR_RAISED)
+
+
+def test_the_order_of_the_checks():
+    _refused(lambda: wilson_lower_bound(1, BIG, float("nan")), "confidence must be a finite number in (0, 1), got nan")
+    _refused(lambda: wilson_lower_bound(1, BIG, BIG), f"confidence must be a finite number in (0, 1), got {BIG!r}")
+    _refused(lambda: wilson_lower_bound(1, BIG, NEAR_ONE), TRIALS + repr(BIG))  # StatisticsError until v1.1158
+    with pytest.raises(StatisticsError):
+        wilson_lower_bound(1, M, NEAR_ONE)  # at the ceiling, inv_cdf's own refusal, as at v1.1073
+    _refused(lambda: wilson_lower_bound(2, 1), "invalid counts: successes=2, trials=1")
+    _refused(lambda: items_needed(BIG, 0.8, 0.95, BIG), f"success must be a finite number in [0, 1], got {BIG!r}")
+    _refused(lambda: items_needed(0.9, 0.8, 0.95, 0), "max_items must be an integer >= 1, got 0")
+    _refused(lambda: items_needed(0.5000000009, 0.5, NEAR_ONE, BIG), MAX_ITEMS + repr(BIG))  # StatisticsError until v1.1158
+
+
+def test_items_needed_with_a_start_or_an_answer_at_once_answers_at_10_400():
+    assert items_needed(0.9, 0.8, 0.95, BIG) == 74
+    assert items_needed(0.5, 0.8, 0.95, BIG) is None
+    assert items_needed(0.0, 0.0, 0.95, BIG) == 1
+    assert items_needed(0.3, 0.0, 0.95, HUGE) == 1
+
+
+@pytest.mark.parametrize("success, bar, max_items", [
+    (0.5000000009, 0.5, BIG), (0.5, 0.5, BIG), (0.5, 0.5, M + 1), (1.0, 0.9999999995, BIG)],
+    ids=["gap 9e-10", "tie", "tie at ceiling+1", "gap 5e-10"])
+def test_items_needed_with_no_start_refuses_a_max_items_above_the_ceiling(success, bar, max_items):
+    assert stats_module._scan_start(success, bar, 0.95) is None  # a gap below 10**-9, a tie included
+    _refused(lambda: items_needed(success, bar, 0.95, max_items), MAX_ITEMS + repr(max_items))
+
+
+def test_items_needed_with_0_planned_successes_at_max_items_answers():
+    assert stats_module._planned_successes(1e-160, M + 1) == 0
+    assert items_needed(1e-160, 1e-160, 0.95, M + 1) is None
+
+
+def test_a_start_for_a_gap_of_10_9_at_the_largest_confidence_is_below_10_20():
+    confidence = 0.9999999999999998
+    assert 1 - (1 - confidence) / 2 < 1.0
+    start = stats_module._scan_start(0.500000001, 0.5, confidence)
+    assert isinstance(start, int) and 10 ** 18 < start < 10 ** 20 < M
+
+
+def test_plan_prints_the_error_line_and_exits_2(capsys):
+    assert main(["plan", "--success", "0.5000000009", "--bar", "0.5", "--max-items", str(BIG)]) == 2
+    out, err = capsys.readouterr()
+    assert out == "" and err == "error: " + MAX_ITEMS + str(BIG) + "\n"
+    assert main(["plan", "--success", "0.9", "--bar", "0.8", "--max-items", str(BIG)]) == 0
+    out, err = capsys.readouterr()
+    assert err == "" and len(out.splitlines()) == 6 and "items:       74\n" in out
+
+
+def test_select_over_a_stats_key_above_the_ceiling_prints_the_error_line_and_exits_2(tmp_path, capsys):
+    path = tmp_path / "stats.json"
+    path.write_text(json.dumps({"stats": [{"task": "faithfulness_judge", "model": "anthropic/claude-haiku-5.5",
+                                           "successes": 1, "trials": BIG}]}), encoding="utf-8")
+    assert main(["select", "faithfulness_judge", "--stats", str(path)]) == 2
+    out, err = capsys.readouterr()
+    assert err == "error: " + TRIALS + str(BIG) + "\n"
+
+
+def test_the_code():
+    rate = inspect.getsource(stats_module._check_rate)
+    assert "isinstance(value, float) and not isfinite(value)" in rate and "_shown(value)" in rate
+    assert "{value!r}" not in rate
+    source = inspect.getsource(stats_module)
+    assert source.count("_MAX_TRIALS = isqrt(2**1022 - 2**968 - 1)") == 1
+    wilson = inspect.getsource(stats_module.wilson_lower_bound)
+    assert wilson.count("if successes and trials > _MAX_TRIALS:") == 1
+    assert wilson.index("_check_rate(") < wilson.index("_MAX_TRIALS") < wilson.index("if trials == 0:")
+    needed = inspect.getsource(stats_module.items_needed)
+    assert needed.index("_scan_start(") < needed.index("_MAX_TRIALS") < needed.index("for n in range(")
+    for doc in (stats_module.wilson_lower_bound.__doc__, stats_module.items_needed.__doc__):
+        assert "v1.1158" in doc
+
+
+def _block():
+    lines = _lines()
+    [at] = [i for i, x in enumerate(lines) if x.startswith("- v1.1158 the bound's arguments past a float's range "
+                                                         "(row WIL1, ")]
+    end = next(i for i in range(at + 1, len(lines)) if not lines[i].startswith("  - "))
+    return lines, at, end
+
+
+def test_the_block_ends_4_3_after_v1_1139s():
+    lines, at, end = _block()
+    assert lines[at - 1].startswith("  - Tests (tests/test_items_needed_start_v1_1139.py): ")
+    assert lines[end] == "" and lines[end + 1] == "### 4.4 Priors (`priors.py`)"
+    head = max(i for i in range(at) if lines[i].startswith("### "))
+    assert lines[head] == "### 4.3 Quality statistics (`stats.py`)"
+    assert [x.split(":", 1)[0] for x in lines[at + 1:end]] == [
+        "  - Rule", "  - Order", "  - Messages", "  - Commands", "  - No major version", "  - Not in this version",
+        "  - Unchanged", "  - Restated in place", "  - Code", "  - Tests (tests/test_wilson_overflow_v1_1158.py)"]
+    for x in lines[at:end]:
+        assert _no_dash(x) and len(x.encode("utf-8")) <= 6000 and "``" not in x
+
+
+def test_the_block_states_the_probe_the_rule_and_the_words_the_code_gives():
+    lines, at, end = _block()
+    text = "\n".join(lines[at:end])
+    for words in ("`OverflowError: int too large to convert to float`", "`isqrt(2**1022 - 2**968 - 1) + 1`",
+                  "`2**1024 - 2**970`, the least `int` that `float` refuses", "about `6.7 * 10**153`",
+                  "`z * z / (4 * n * n)`", "`(1, 2**510)` gave about `5.27e-155`", "`(0, 10**400)` 0.0",
+                  "`items_needed(0.5000000009, 0.5, 0.95, 10**400)`", "`items_needed(0.5, 0.5, 0.95, 10**400)`",
+                  "`10**400`'s 401 digits", "`_MAX_TRIALS`, `isqrt(2**1022 - 2**968 - 1)`",
+                  "`a value of type int whose repr raised`", "`items_needed(0.9, 0.8, 0.95, 10**400)` is 74, its start 94",
+                  "`items_needed(1e-160, 1e-160, 0.95, _MAX_TRIALS + 1)` None", "below `10**20`",
+                  "`wilson_lower_bound(1, 10**400, float('nan'))`", "(0.9999999999999999, v1.1073)",
+                  "`ValueError: " + TRIALS + "<value>`", "`ValueError: " + MAX_ITEMS + "<value>`",
+                  "a number of 154 digits", "`error: " + MAX_ITEMS + "` and its digits and exits 2",
+                  "`error: " + TRIALS + "` and its digits and exits 2", "(row STCNT1)",
+                  "`model_routing.__all__` keeps its 93 names", "tests/test_wilson_overflow_v1_1158.py"):
+        assert text.count(words) >= 1, words
+    assert len(str(BIG)) == 401 and len(str(M)) == 154 and stats_module._scan_start(0.9, 0.8, 0.95) == 94
+    assert wilson_lower_bound(1, 2 ** 510) == pytest.approx(5.27e-155, rel=1e-3)
+    assert stats_module._planned_successes(1e-160, M + 1) == 0
+    _refused(lambda: wilson_lower_bound(1, 3, 2), "confidence must be a finite number in (0, 1), got 2")
+    _refused(lambda: items_needed(2, 0.8), "success must be a finite number in [0, 1], got 2")
+    assert "2` or `success must be a finite number in [0, 1], got 2`" in text
+    assert len(model_routing_all()) == 93
+
+
+def model_routing_all():
+    import model_routing
+    return model_routing.__all__
+
+
+def test_the_two_restated_items_gain_their_parentheses():
+    lines = _lines()
+    [v1073] = [x for x in lines if x.startswith("  - v1.1073 (row COUNT1, SCOUT iter 1050 probe): ")]
+    assert v1073.count("still raises `OverflowError` from the formula's `z*z/(2n)` (from v1.1158 it is refused as "
+                       "`ValueError`, and the formula raised from `isqrt(2**1022 - 2**968 - 1) + 1`, about "
+                       "`6.7 * 10**153`, at its `z * z / (4 * n * n)`, not from `2**1024`, 4.3 v1.1158; restated at "
+                       "v1.1158, row WIL1). A confidence in (0, 1)") == 1
+    [v1139] = [x for x in lines if x.startswith("  - No major version: the signature, the arguments refused and their "
+                                                "words (4.3 v1.1073) and every answer are v1.1138's.")]
+    assert v1139.endswith("does (review iter-1133 should-fix 2; from v1.1158 it raises `ValueError` naming "
+                          "`max_items`, 4.3 v1.1158; restated at v1.1158, row WIL1); an answer where there was an "
+                          "error breaks no caller.")
+
+
+def test_the_changelog_ends_with_v1_1158_and_the_status_line_leads_with_it():
+    line = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")
+    assert line[-1] == LINE
+    assert line[-2].startswith("- v1.1157 (2026-12-29): ")
+    assert sum(x.startswith("- v1.1158 ") for x in line) == 1
+    assert _no_dash(LINE) and len(LINE.encode("utf-8")) <= 600 and " bytes" not in LINE
+    status = _lines()[2]
+    assert status.startswith("Status: v1.1158, 2026-12-29 (" + CLAUSE + "; v1.1157, spec, code and tests: ")
+    assert status.endswith("(row RW2b)" + END) and "(row RW2a)" not in status and "; v1.1153, " not in status
+    assert status.count("; v1.") == 4 and _no_dash(status) and len(status.encode("utf-8")) <= 6000
