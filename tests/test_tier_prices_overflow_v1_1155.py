@@ -1,0 +1,231 @@
+"""DESIGN 4.1 v1.1155 (row TIER1, SCOUT iter 1150 probe; 4.1 v1.212, v1.779, v1.976): a price tier's `price_in` or
+`price_out` that is an `int` too large for a float is refused as `ValueError` in v1.212's words, as its batch prices
+(v1.779) and a model's own prices (v1.976) are, so `Registry.load` names the file and the row and `model-routing
+select --registry` prints one `error:` line, exit 2, where both ended in `OverflowError`. Committed ahead of the code
+(v1.1155 red commit).
+"""
+
+import contextlib
+import inspect
+import io
+import json
+import math
+from pathlib import Path
+
+import pytest
+
+import model_routing
+from model_routing import Registry
+from model_routing.cli import main
+from model_routing.registry import PriceTier
+
+ROOT = Path(__file__).resolve().parents[1]
+DESIGN = ROOT / "DESIGN.md"
+CHANGELOG = ROOT / "CHANGELOG.md"
+BUNDLED = ROOT / "model_routing" / "data" / "models.json"
+END = "; earlier versions are in CHANGELOG.md)"
+NO_DASH = ("\u2013", "\u2014")
+TIERED = "anthropic/claude-haiku-5.5"
+TASK = "faithfulness_judge"
+WORDS = " must be a finite number >= 0, got "
+HUGE = [10 ** 309, 10 ** 400]
+CLAUSE = ("v1.1155, spec, code and tests: a price tier's `price_in` or `price_out` that is an `int` too large for a "
+          "float is refused as `ValueError` in v1.212's words, as its batch prices are, so `Registry.load` names the "
+          "file and the row and `select --registry` exits 2, where both ended in `OverflowError` (row TIER1)")
+LINE = ("- v1.1155 (2026-12-29): spec, code and tests (4.1, row TIER1). A price tier's `price_in` or `price_out` that "
+        "is an `int` too large for a float is refused as `ValueError`, `<name> must be a finite number >= 0, got "
+        "<value>`, as its batch prices and a row's own prices are, so `Registry.load` names the file and the row and "
+        "`model-routing select --registry` prints one `error:` line, exit 2, where both ended in `OverflowError`.")
+
+
+def _no_dash(text):
+    return text.isascii() and not any(d in text for d in NO_DASH)
+
+
+def _lines():
+    return DESIGN.read_text(encoding="utf-8").split("\n")
+
+
+def _block():
+    lines = _lines()
+    at = [i for i, x in enumerate(lines) if x.startswith("- v1.1155 ")]
+    assert len(at) == 1
+    end = at[0] + 1
+    while lines[end].startswith("  - "):
+        end += 1
+    return at[0], lines[at[0]:end]
+
+
+def _bundled():
+    return json.loads(BUNDLED.read_text(encoding="utf-8"))
+
+
+def _tiered_row(doc):
+    rows = [r for r in doc["models"] if r["id"] == TIERED]
+    assert len(rows) == 1 and len(rows[0]["price_tiers"]) == 1
+    return rows[0]
+
+
+def _write(tmp_path, change):
+    doc = _bundled()
+    change(_tiered_row(doc))
+    path = tmp_path / "models.json"
+    path.write_text(json.dumps(doc), encoding="utf-8")
+    return path
+
+
+def _set_tier(key, value):
+    def change(row):
+        row["price_tiers"][0][key] = value
+    return change
+
+
+def _run(args):
+    out, err = io.StringIO(), io.StringIO()
+    with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
+        code = main(args)
+    return code, out.getvalue(), err.getvalue()
+
+
+@pytest.mark.parametrize("name", ["price_in", "price_out"])
+@pytest.mark.parametrize("value", HUGE, ids=["10**309", "10**400"])
+def test_a_tier_price_past_a_floats_range_is_refused_in_v1_212s_words(name, value):
+    prices = {"price_in": 1.0, "price_out": 2.0, name: value}
+    with pytest.raises(ValueError) as info:
+        PriceTier(1000, prices["price_in"], prices["price_out"])
+    assert str(info.value) == f"{name}{WORDS}{value!r}"
+    assert info.value.__context__ is None and info.value.__cause__ is None
+
+
+def test_both_prices_past_a_floats_range_are_refused_naming_price_in():
+    with pytest.raises(ValueError) as info:
+        PriceTier(1000, 10 ** 400, 10 ** 400)
+    assert str(info.value) == f"price_in{WORDS}{10 ** 400!r}"
+
+
+def test_above_input_tokens_is_still_checked_first():
+    with pytest.raises(ValueError) as info:
+        PriceTier(0, 10 ** 400, 2.0)
+    assert str(info.value) == "above_input_tokens must be an int >= 1, got 0"
+
+
+@pytest.mark.parametrize("name", ["price_in", "price_out"])
+def test_an_int_a_float_holds_is_still_taken_as_its_float(name):
+    prices = {"price_in": 1.0, "price_out": 2.0, name: 10 ** 300}
+    tier = PriceTier(1000, prices["price_in"], prices["price_out"])
+    value = getattr(tier, name)
+    assert type(value) is float and value == 1e300
+
+
+@pytest.mark.parametrize("name", ["price_in", "price_out"])
+@pytest.mark.parametrize("value", [-1, math.nan, math.inf, -math.inf, True, "1", None],
+                         ids=["minus-one", "nan", "inf", "minus-inf", "true", "str", "none"])
+def test_each_control_value_keeps_its_words(name, value):
+    prices = {"price_in": 1.0, "price_out": 2.0, name: value}
+    with pytest.raises(ValueError) as info:
+        PriceTier(1000, prices["price_in"], prices["price_out"])
+    assert str(info.value) == f"{name}{WORDS}{value!r}"
+
+
+@pytest.mark.parametrize("name", ["price_in", "price_out"])
+@pytest.mark.parametrize("value", HUGE, ids=["10**309", "10**400"])
+def test_registry_load_names_the_file_and_the_row(tmp_path, name, value):
+    path = _write(tmp_path, _set_tier(name, value))
+    with pytest.raises(ValueError) as info:
+        Registry.load(path)
+    message = str(info.value)
+    assert message.startswith(f"{path}: invalid model row {{'id': '{TIERED}', ")
+    assert message.endswith(f": {name}{WORDS}{value!r}")
+    assert isinstance(info.value.__cause__, ValueError)
+    assert not isinstance(info.value.__cause__, OverflowError)
+
+
+@pytest.mark.parametrize("name", ["price_in", "price_out"])
+def test_select_prints_one_error_line_and_exits_2(tmp_path, name):
+    path = _write(tmp_path, _set_tier(name, 10 ** 400))
+    code, out, err = _run(["select", TASK, "--registry", str(path)])
+    assert code == 2 and out == ""
+    assert err.count("\n") == 1 and err.endswith("\n")
+    assert err.startswith(f"error: {path}: invalid model row {{'id': '{TIERED}', ")
+    assert err.rstrip("\n").endswith(f": {name}{WORDS}{10 ** 400!r}")
+    assert "Traceback" not in err and "OverflowError" not in err
+
+
+@pytest.mark.parametrize("change", [
+    _set_tier("price_in", -1),
+    lambda row: row["price_tiers"][0].update(batch_price_in=10 ** 400, batch_price_out=1.0),
+    lambda row: row.update(price_in=10 ** 400),
+], ids=["tier-price-minus-one", "tier-batch-price", "row-price"])
+def test_the_probe_controls_are_still_refused_naming_the_row(tmp_path, change):
+    path = _write(tmp_path, change)
+    with pytest.raises(ValueError) as info:
+        Registry.load(path)
+    assert str(info.value).startswith(f"{path}: invalid model row {{'id': '{TIERED}', ")
+    code, out, err = _run(["select", TASK, "--registry", str(path)])
+    assert code == 2 and out == "" and err.startswith("error: ") and err.count("\n") == 1
+
+
+def test_the_bundled_file_still_loads_with_its_tier():
+    registry = Registry.load(BUNDLED)
+    model = registry.get(TIERED)
+    assert len(model.price_tiers) == 1
+    tier = model.price_tiers[0]
+    assert all(type(getattr(tier, k)) is float and math.isfinite(getattr(tier, k)) for k in ("price_in", "price_out"))
+
+
+def test_the_code_catches_the_overflow_for_the_tiers_own_prices():
+    source = inspect.getsource(PriceTier.__post_init__)
+    prices = source[source.index('for name in ("price_in", "price_out"):'):source.index("for name in _BATCH_PRICES:")]
+    assert "finite = _is_price(value)" in prices
+    assert "except OverflowError:" in prices and "DESIGN 4.1 v1.1155" in prices
+    assert source.count("except OverflowError:") == 2
+
+
+def test_the_package_keeps_its_names():
+    assert len(model_routing.__all__) == 93
+
+
+def test_the_block_ends_4_1_after_v1_1128s_tests_item():
+    at, block = _block()
+    lines = _lines()
+    assert lines[at - 1].startswith("  - Tests (tests/test_scope_misses_v1_1128.py): ")
+    assert lines[at + len(block)] == "" and lines[at + len(block) + 1] == "### 4.2 Task (`tasks.py`)"
+    assert block[0].startswith("- v1.1155 a price tier's prices past a float's range (row TIER1, SCOUT iter 1150 "
+                               "probe; 4.1 v1.212, v1.779, v1.976): to v1.1154 `PriceTier` checked ")
+    heads = [x.split(":")[0] for x in block[1:]]
+    assert heads == ["  - Rule", "  - Order", "  - Messages", "  - No major version", "  - Not in this version",
+                     "  - Unchanged", "  - Code", "  - Tests (tests/test_tier_prices_overflow_v1_1155.py)"]
+    text = "\n".join(block)
+    assert _no_dash(text) and all(len(x.encode("utf-8")) <= 6000 for x in block)
+
+
+def test_the_block_states_the_words_the_code_gives():
+    _, block = _block()
+    text = "\n".join(block)
+    for words in ("`OverflowError: int too large to convert to float`", "`PriceTier(1000, 10**400, 2.0)` raised "
+                  "`OverflowError`", "ended in a Python traceback, exit 1", "a tier `price_in` of -1, a tier "
+                  "`batch_price_in` of `10**400` and a row `price_in` of `10**400` were each refused naming the file "
+                  "and the row, exit 2", "`<name> must be a finite number >= 0, got <value!r>`",
+                  "`<path>: invalid model row <row!r>: price_in must be a finite number >= 0, got <value>`",
+                  "prints that message on one `error:` line on stderr, exit 2, nothing on stdout",
+                  "are both past a float's range is refused naming `price_in`",
+                  "`10**300`, is still taken and stored as its `float`",
+                  "`1e308` on a call of 1,001 input tokens", "keeps its 93 names"):
+        assert text.count(words) == 1, words
+
+
+def test_the_not_in_this_version_item_holds():
+    tier = PriceTier(1000, 1e308, 2.0)
+    assert tier.price_in == 1e308 and 1001 * tier.price_in == math.inf
+
+
+def test_the_changelog_ends_with_v1_1155_and_the_status_line_leads_with_it():
+    line = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")
+    assert line[-1] == LINE
+    assert line[-2].startswith("- v1.1154 (2026-12-29): ")
+    assert sum(x.startswith("- v1.1155 ") for x in line) == 1
+    assert _no_dash(LINE) and len(LINE.encode("utf-8")) <= 600 and " bytes" not in LINE
+    status = _lines()[2]
+    assert status.startswith("Status: v1.1155, 2026-12-29 (" + CLAUSE + "; v1.1154, docs and tests: ")
+    assert status.endswith("(row TASK5a)" + END) and "(row TASK5)" not in status and "; v1.1150, " not in status
+    assert status.count("; v1.") == 4 and _no_dash(status) and len(status.encode("utf-8")) <= 6000
