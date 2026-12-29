@@ -151,6 +151,27 @@ def test_an_input_count_below_0_is_named_before_an_output_count_above_the_ceilin
     assert str(err.value) == f"'input_tokens' must be an integer >= 0: {rows[0]!r}"
 
 
+def test_an_input_count_above_the_ceiling_is_named_before_an_output_count_below_0():
+    # review iter-1154 should-fix 2: a second loop after both >= 0 checks would name output_tokens here
+    rows = _rows(lambda r: r.update(input_tokens=CEILING + 1, output_tokens=-1))
+    with pytest.raises(ValueError) as err:
+        _run(rows)
+    assert str(err.value) == _ceiling_words("input_tokens", rows[0])
+
+
+@pytest.mark.parametrize("lists", [([1], [1]), ("x", [1]), ([1], None)], ids=["inconsistent", "malformed", "one list"])
+def test_a_count_above_the_ceiling_is_named_before_the_per_call_lists(lists):
+    # review iter-1154 should-fix 2: a ceiling after _calls(row) would give v1.74's words here
+    def change(row):
+        row.update(input_tokens=CEILING + 1, output_tokens=1, call_input_tokens=lists[0])
+        if lists[1] is not None:
+            row["call_output_tokens"] = lists[1]
+    rows = _rows(change)
+    with pytest.raises(ValueError) as err:
+        _run(rows)
+    assert str(err.value) == _ceiling_words("input_tokens", rows[0])
+
+
 @pytest.mark.parametrize("key", KEYS)
 @pytest.mark.parametrize("value", [-1, True, 1.0, float(2 ** 53)], ids=["-1", "True", "1.0", "float(2**53)"])
 def test_the_controls_keep_their_words(key, value):
@@ -237,6 +258,11 @@ def test_the_block_states_the_words_the_code_gives():
                   "so a list value above `2**53` beside counts within it is refused in v1.74's words",
                   "raises the interpreter's own `ValueError` from the message's `!r`, naming no key",
                   "more than 8.5 billion times the largest bundled `context_window`",
+                  "evaluated at both, reading that row's count through a float that had lost digits, and is "
+                  "refused from v1.1157 in the row's words",
+                  "every message but this block's for a count above `2**53`",
+                  "`OverflowError` from `Model.cost` at a count of `10**400` (row EVTOK1)",
+                  "each median token count `_calibrate` takes",
                   "(row DELOVF1)",
                   "keeps its 93 names",
                   "checked right after its `>= 0` check, in the keys' order and before the per-call lists"):
