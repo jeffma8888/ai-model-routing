@@ -222,7 +222,8 @@ def test_design_6_states_v1_810():
     # v1.879's four lines (row DEADLINE1c1), v1.880's two (row REDACT1), v1.881's two (row REDACT2), v1.882's
     # two (row T128), v1.883's two (row T129) and v1.889's one (row DOC79) follow it
     # one further from the end of 6 from v1.937 (row REC5), whose item ends it
-    assert len(at) == 1 and at[0] == len(lines) - 18
+    # five further from the end of 6 from v1.1152 (row RW2), whose five lines follow v1.881's Tests item
+    assert len(at) == 1 and at[0] == len(lines) - 23
     assert lines[at[0] - 1].startswith("  - Not in this version: the delegation costs of 13.2 read no measured cache")
     bullet = "\n".join(lines[at[0]:])
     assert bullet.isascii()

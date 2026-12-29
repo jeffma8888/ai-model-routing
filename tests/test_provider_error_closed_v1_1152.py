@@ -1,0 +1,208 @@
+"""DESIGN 6 v1.1152 (row RW2): `OpenAICompatibleProvider.complete` closes an `HTTPError` once it has read it.
+
+`complete` builds its `ProviderError` from the error's status, reason, body snippet and `Retry-After` field, then
+calls the error's `close()`, whatever the body read gave, ignoring a `close` that raises an `Exception`, so on
+Python 3.14 a refused call leaves no `HTTPError` for the garbage collector to warn of as it frees it.
+"""
+
+import gc
+import io
+import warnings
+from pathlib import Path
+from urllib.error import HTTPError
+
+import pytest
+
+from model_routing import OpenAICompatibleProvider, ProviderError
+
+ROOT = Path(__file__).resolve().parents[1]
+DESIGN = ROOT / "DESIGN.md"
+CHANGELOG = ROOT / "CHANGELOG.md"
+NO_DASH = ("\u2013", "\u2014")
+END = "; earlier versions are in CHANGELOG.md)"
+URL = "https://example.org/v1/chat/completions"
+MESSAGES = [{"role": "user", "content": "Judge this fictional answer."}]
+LEFT_OPEN = "Implicitly cleaning up <HTTPError"
+CLAUSE = ("v1.1152, spec, code and tests: `OpenAICompatibleProvider.complete` closes an `HTTPError` once it has built "
+          "its `ProviderError` from it, so on Python 3.14 a refused call leaves no error for the garbage collector to "
+          "warn of as it frees it (row RW2)")
+LINE = ("- v1.1152 (2026-12-29): spec, code and tests (6, row RW2). `OpenAICompatibleProvider.complete` closes an "
+        "`urllib.error.HTTPError` once it has built its `ProviderError` from the error's status, reason, body and "
+        "`Retry-After` field, whatever the body read gave, ignoring a `close` that raises an `Exception`; every "
+        "message, `status` and `retry_after` is unchanged. Why: it never closed the error, so on Python 3.14 the "
+        "garbage collector warned `ResourceWarning: Implicitly cleaning up <HTTPError ...>` once per refused call.")
+
+
+@pytest.fixture(autouse=True)
+def no_network(monkeypatch):
+    def forbidden(*args, **kwargs):
+        raise AssertionError("tests inject an opener, never the network")
+    monkeypatch.setattr("urllib.request.urlopen", forbidden)
+    monkeypatch.delenv("OPENAI_API_KEY", raising=False)
+
+
+class ReadFails(io.BytesIO):
+    """A body whose read raises, as a connection reset while the error body arrives does."""
+
+    def read(self, *args):
+        raise OSError("connection reset by peer")
+
+
+class CloseFails(HTTPError):
+    """An error whose `close` closes its body, then raises ``raised``."""
+
+    raised = OSError("close failed")
+
+    def close(self):
+        super().close()
+        raise self.raised
+
+
+class CloseInterrupted(CloseFails):
+    raised = KeyboardInterrupt()
+
+
+def refused(error, **kwargs):
+    """The `ProviderError` `complete` raises when its opener raises ``error``."""
+    def opener(request, timeout):
+        raise error
+    provider = OpenAICompatibleProvider("https://example.org/v1", opener=opener)
+    with pytest.raises(ProviderError) as caught:
+        provider.complete("fiction/a", MESSAGES, 1, **kwargs)
+    return caught.value
+
+
+def _lines():
+    return DESIGN.read_text(encoding="utf-8").split("\n")
+
+
+def _no_dash(text):
+    return not any(dash in text for dash in NO_DASH)
+
+
+def _block():
+    lines = _lines()
+    at = [i for i, x in enumerate(lines) if x.startswith("- v1.1152 ")]
+    assert len(at) == 1
+    end = at[0] + 1
+    while lines[end].startswith("  - "):
+        end += 1
+    return lines[at[0]:end]
+
+
+@pytest.mark.parametrize("time_left_s", [None, 5])
+def test_an_http_error_with_a_body_is_closed_once_complete_has_raised(time_left_s):
+    error = HTTPError(URL, 429, "rate limited", {"Retry-After": "7"}, io.BytesIO(b"slow down"))
+    failure = refused(error, time_left_s=time_left_s)
+    assert error.fp.closed
+    assert str(failure) == f"request to {URL} failed: HTTPError 429: rate limited: slow down"
+    assert failure.status == 429 and failure.retry_after == 7.0 and failure.__cause__ is None
+
+
+@pytest.mark.parametrize("time_left_s", [None, 5])
+@pytest.mark.parametrize("body", [b"", None])
+def test_an_http_error_with_an_empty_body_or_none_is_closed(body, time_left_s):
+    error = HTTPError(URL, 503, "unavailable", {}, None if body is None else io.BytesIO(body))
+    failure = refused(error, time_left_s=time_left_s)
+    assert error.fp.closed
+    assert str(failure) == f"request to {URL} failed: HTTPError 503: unavailable"
+    assert failure.status == 503 and failure.retry_after is None
+
+
+@pytest.mark.parametrize("time_left_s", [None, 5])
+def test_an_http_error_whose_body_read_raises_is_closed_and_shows_no_body(time_left_s):
+    body = ReadFails(b"never read")
+    error = HTTPError(URL, 502, "bad gateway", {"Retry-After": "3"}, body)
+    failure = refused(error, time_left_s=time_left_s)
+    assert body.closed and error.fp.closed
+    assert str(failure) == f"request to {URL} failed: HTTPError 502: bad gateway"
+    assert failure.status == 502 and failure.retry_after == 3.0
+
+
+def test_the_body_and_the_field_are_read_before_the_error_is_closed():
+    # a body read after the close would raise ValueError and read as no body, and the snippet would be lost
+    error = HTTPError(URL, 400, "bad request", {"Retry-After": "11"}, io.BytesIO(b'{"error": "too long"}'))
+    failure = refused(error)
+    assert str(failure).endswith(': HTTPError 400: bad request: {"error": "too long"}')
+    assert failure.retry_after == 11.0 and error.fp.closed
+
+
+def test_an_http_error_whose_close_raises_an_exception_still_gives_its_provider_error():
+    error = CloseFails(URL, 429, "rate limited", {"Retry-After": "2"}, io.BytesIO(b"slow down"))
+    failure = refused(error)
+    assert error.fp.closed
+    assert str(failure) == f"request to {URL} failed: HTTPError 429: rate limited: slow down"
+    assert failure.status == 429 and failure.retry_after == 2.0
+    assert failure.__cause__ is None and failure.__suppress_context__
+
+
+def test_an_http_error_whose_close_raises_keyboard_interrupt_ends_the_call_in_it():
+    error = CloseInterrupted(URL, 429, "rate limited", {}, io.BytesIO(b"slow down"))
+
+    def opener(request, timeout):
+        raise error
+    provider = OpenAICompatibleProvider("https://example.org/v1", opener=opener)
+    with pytest.raises(KeyboardInterrupt):
+        provider.complete("fiction/a", MESSAGES, 1)
+    assert error.fp.closed
+
+
+def test_a_refused_call_leaves_no_http_error_for_the_collector_to_warn_of():
+    gc.collect()  # earlier tests' garbage is not this record's
+    with warnings.catch_warnings(record=True) as probe:
+        warnings.simplefilter("always")
+        HTTPError(URL, 503, "probe", {}, None)
+        gc.collect()
+    if not any(issubclass(w.category, ResourceWarning) and LEFT_OPEN in str(w.message) for w in probe):
+        pytest.skip("this interpreter gives no ResourceWarning for an HTTPError freed open (3.14 does)")
+
+    def opener(request, timeout):
+        raise HTTPError(request.full_url, 503, "Backend.max_conn reached", {}, io.BytesIO(b"busy"))
+    provider = OpenAICompatibleProvider("https://example.org/v1", opener=opener)
+    with warnings.catch_warnings(record=True) as caught:
+        warnings.simplefilter("always")
+        for _ in range(3):
+            with pytest.raises(ProviderError):
+                provider.complete("fiction/a", MESSAGES, 1)
+        gc.collect()
+    assert [str(w.message) for w in caught if LEFT_OPEN in str(w.message)] == []
+
+
+def test_design_6_states_the_v1_1152_rule():
+    block = _block()
+    lines = _lines()
+    at = lines.index(block[0])
+    assert lines[at - 1].startswith("  - Tests (tests/test_provider_case_redaction.py): ")
+    assert lines[at - 2].startswith("- v1.881 every form of a redacted value ")
+    assert lines[at + len(block)].startswith("- v1.882 a body cut short ")
+    six = lines.index("## 6. Providers (`providers.py`)")
+    assert six < at < lines.index("## 7. Execution with fallback (`executor.py`)")
+    text = "\n".join(block)
+    assert block[0].startswith("- v1.1152 an `HTTPError` closed once read (row RW2; 6 v1.1, v1.810 and v1.881): ")
+    assert [x.split(":")[0] for x in block[1:]] == [
+        "  - Rule", "  - Unchanged", "  - Not in this version", "  - Tests (tests/test_provider_error_closed_v1_1152.py)"]
+    for words in ("the error's `close()` is called once, after the body read and the field read",
+                  "A `close` that raises an `Exception` is ignored",
+                  "one that raises another `BaseException`, `KeyboardInterrupt` say, ends the call in it",
+                  "`ResourceWarning: Implicitly cleaning up <HTTPError ...>`",
+                  "3.10.20 to 3.13.0 give no such warning",
+                  "`LIBRARY_LEAKS` is empty"):
+        assert text.count(words) == 1, words
+    assert _no_dash(text) and text.isascii() and all(len(x.encode("utf-8")) <= 6000 for x in block)
+
+
+def test_the_providers_docstring_says_the_error_is_closed():
+    doc = OpenAICompatibleProvider.complete.__doc__
+    assert "is closed once its ``ProviderError`` is built (DESIGN 6 v1.1152)" in doc
+
+
+def test_the_changelog_ends_with_v1_1152_and_the_status_line_leads_with_it():
+    line = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")
+    assert line[-1] == LINE
+    assert line[-2].startswith("- v1.1151 (2026-12-28): ")
+    assert sum(x.startswith("- v1.1152 ") for x in line) == 1
+    assert _no_dash(LINE) and len(LINE.encode("utf-8")) <= 600 and " bytes" not in LINE
+    status = _lines()[2]
+    assert status.startswith("Status: v1.1152, 2026-12-29 (" + CLAUSE + "; v1.1151, docs and tests: ")
+    assert status.endswith("(row CI38i)" + END) and "(row CI38h)" not in status and "; v1.1147, " not in status
+    assert status.count("; v1.") == 4 and _no_dash(status) and len(status.encode("utf-8")) <= 6000

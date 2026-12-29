@@ -296,7 +296,9 @@ def test_design_6_states_v1_882_before_v1_883():
                               "once a chunk read returns no bytes while the response's `length` is an int (never a "
                               "bool) above 0")
     assert six[-5].startswith("  - Tests (tests/test_provider_short_body.py): ")
-    assert six[-7].startswith("  - Tests (tests/test_provider_case_redaction.py): ")
+    # v1.1152's Tests item (row RW2), whose five lines follow v1.881's, precedes v1.882 from v1.1152
+    assert six[-7].startswith("  - Tests (tests/test_provider_error_closed_v1_1152.py): ")
+    assert six[-12].startswith("  - Tests (tests/test_provider_case_redaction.py): ")
     assert six[-4].startswith("- v1.883 what one chunk read may wait for (row T129, ")
     bullet = "\n".join(six[-6:-4])
     assert bullet.isascii() and not any(d in bullet for d in NO_DASH)
@@ -336,18 +338,18 @@ def test_the_changelog_holds_v1_882_before_v1_883_and_its_clause_left_the_status
     # named test_the_changelog_ends_with_v1_882_and_the_status_line_leads_with_it until v1.883 (row T129), whose
     # line ends the file and whose clause leads
     changelog = (ROOT / "CHANGELOG.md").read_text(encoding="utf-8").rstrip("\n").split("\n")
-    assert changelog[-270].startswith("- v1.882 (2026-12-09): spec, code and tests (6, row T128, review iter-793 "
+    assert changelog[-271].startswith("- v1.882 (2026-12-09): spec, code and tests (6, row T128, review iter-793 "
                                     "should-fix 1). With a time left, `OpenAICompatibleProvider.complete` raises "
                                     "v1.878's `IncompleteRead` failure for a body cut short of its `Content-Length`")
     assert "a chunked body cut short is stated: its counts may differ, and a cut at a size line that reads as 0 " \
-        "raises on neither path" in changelog[-270]
-    assert changelog[-270].endswith("without a time left nothing changes.")
-    assert changelog[-271].startswith("- v1.881 (2026-12-09): ")
-    assert changelog[-269].startswith("- v1.883 (2026-12-09): ")
-    assert len(changelog[-270].encode("utf-8")) <= 600 and changelog[-270].isascii()
+        "raises on neither path" in changelog[-271]
+    assert changelog[-271].endswith("without a time left nothing changes.")
+    assert changelog[-272].startswith("- v1.881 (2026-12-09): ")
+    assert changelog[-270].startswith("- v1.883 (2026-12-09): ")
+    assert len(changelog[-271].encode("utf-8")) <= 600 and changelog[-271].isascii()
     status = (ROOT / "DESIGN.md").read_text(encoding="utf-8").split("\n")[2]
-    assert status.startswith("Status: v1.1151, 2026-12-28 (v1.1151, ")  # the newest version leads (each version moves this pin)
+    assert status.startswith("Status: v1.1152, 2026-12-29 (v1.1152, ")  # the newest version leads (each version moves this pin)
     assert "; v1.882, " not in status and "(row T128)" not in status  # from v1.887 (row T130)
     assert "; v1.881, " not in status and "(row REDACT2)" not in status  # from v1.886 (row DOC78)
-    assert status.endswith("in `evidence` run 52125875535 (row CI38h); earlier versions are in CHANGELOG.md)")
+    assert status.endswith("52139703965 at its `verify` (row CI38i); earlier versions are in CHANGELOG.md)")
     assert status.count("; v1.") == 4 and "(row DEADLINE1b2)" not in status and status.isascii()

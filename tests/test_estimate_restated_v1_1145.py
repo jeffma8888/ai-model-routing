@@ -204,24 +204,26 @@ def test_the_changelog_holds_v1_1145_and_its_clause_has_left_the_status_line():
     # test_the_changelog_holds_v1_1145_and_its_clause_ends_the_status_line until v1.1150 (row TASK5),
     # whose clause pushed v1.1145's off
     line = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")
-    assert line[-7] == LINE
-    assert line[-8].startswith("- v1.1144 (2026-12-27): ")
-    assert line[-6].startswith("- v1.1146 (2026-12-27): ")  # from v1.1146 (row SPLIT1)
-    assert line[-5].startswith("- v1.1147 (2026-12-27): ")  # from v1.1147 (row CI38h)
-    assert line[-4].startswith("- v1.1148 (2026-12-27): ")  # from v1.1148 (row CI38i)
-    assert line[-3].startswith("- v1.1149 (2026-12-27): ")  # from v1.1149 (row SPLIT1a)
-    assert line[-2].startswith("- v1.1150 (2026-12-27): ")  # from v1.1150 (row TASK5)
-    assert line[-1].startswith("- v1.1151 (2026-12-28): ")  # from v1.1151 (row TASK5a)
+    assert line[-8] == LINE
+    assert line[-9].startswith("- v1.1144 (2026-12-27): ")
+    assert line[-7].startswith("- v1.1146 (2026-12-27): ")  # from v1.1146 (row SPLIT1)
+    assert line[-6].startswith("- v1.1147 (2026-12-27): ")  # from v1.1147 (row CI38h)
+    assert line[-5].startswith("- v1.1148 (2026-12-27): ")  # from v1.1148 (row CI38i)
+    assert line[-4].startswith("- v1.1149 (2026-12-27): ")  # from v1.1149 (row SPLIT1a)
+    assert line[-3].startswith("- v1.1150 (2026-12-27): ")  # from v1.1150 (row TASK5)
+    assert line[-2].startswith("- v1.1151 (2026-12-28): ")  # from v1.1151 (row TASK5a)
+    assert line[-1].startswith("- v1.1152 (2026-12-29): ")  # from v1.1152 (row RW2)
     assert sum(x.startswith("- v1.1145 ") for x in line) == 1
     assert _no_dash(LINE) and len(LINE.encode("utf-8")) <= 600 and " bytes" not in LINE
     status = _lines()[2]
-    assert status.startswith("Status: v1.1151, 2026-12-28 (v1.1151, ")  # the newest version leads (each version moves this pin)
+    assert status.startswith("Status: v1.1152, 2026-12-29 (v1.1152, ")  # the newest version leads (each version moves this pin)
     assert "(row SPLIT1); v1.1145, " not in status and CLAUSE not in status  # from v1.1150 (row TASK5), whose clause pushed v1.1145's off
-    assert status.endswith("(row CI38h)" + END) and "(row REPBY1)" not in status and "; v1.1140, " not in status  # from v1.1151 (row TASK5a)
+    assert status.endswith("(row CI38i)" + END) and "(row REPBY1)" not in status and "; v1.1140, " not in status  # from v1.1152 (row RW2)
     assert "; v1.1141, " not in status and "(row CI38f)" not in status  # from v1.1146 (row SPLIT1)
     assert "; v1.1142, " not in status and "(row CI38g)" not in status  # from v1.1147 (row CI38h)
     assert "; v1.1143, " not in status and "(row OUTC1)" not in status  # from v1.1148 (row CI38i)
     assert "; v1.1144, " not in status and "(row EST1)" not in status  # from v1.1149 (row SPLIT1a)
     assert "; v1.1145, " not in status and "(row EST1a)" not in status  # from v1.1150 (row TASK5)
     assert "; v1.1146, " not in status and "(row SPLIT1)" not in status  # from v1.1151 (row TASK5a)
+    assert "; v1.1147, " not in status and "(row CI38h)" not in status  # from v1.1152 (row RW2)
     assert status.count("; v1.") == 4 and _no_dash(status) and len(status.encode("utf-8")) <= 6000

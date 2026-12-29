@@ -8,8 +8,8 @@ warnings record of tests/test_monitor_torn_line.py, which counts one. So here ea
 `HTTPError` runs in a pytest of its own on the running interpreter, with that warning an error and a `gc.collect()`
 after each test, and a fake left open fails the test that made it. The evidence-fetch tests build their fakes closed,
 since `fetch` reads no error body. The provider tests' errors are caught by `OpenAICompatibleProvider.complete`,
-which reads the body and leaves the error to the collector, so those leaks are the library's (row RW2): the run must
-find a leak in exactly the files of `LIBRARY_LEAKS` until the library closes the error it read.
+which read the body and left the error to the collector until v1.1152 (DESIGN 6, row RW2) made it close the error
+once read, so `LIBRARY_LEAKS`, the files the run had to find a leak in, is empty and every file must pass the run.
 """
 
 import ast
@@ -27,13 +27,14 @@ import pytest
 ROOT = Path(__file__).resolve().parents[1]
 TESTS = ROOT / "tests"
 LEFT_OPEN = "Implicitly cleaning up <HTTPError"
-# the files whose `HTTPError`s `OpenAICompatibleProvider.complete` catches, reads and does not close (row RW2); the
-# pin is per file, so a new fake left open in one of them fails nothing until RW2 empties this (review iter-1147
-# nit 2)
-LIBRARY_LEAKS = (
-    "test_provider_case_redaction.py", "test_provider_retry_after.py", "test_provider_time_left.py",
-    "test_providers.py", "test_readme_redaction_v1_889.py", "test_redaction_case_limit_v1_890.py",
-    "test_redaction_case_limit_v1_891.py")
+# the files whose `HTTPError`s `OpenAICompatibleProvider.complete` catches, reads and, from v1.1152, closes
+PROVIDER_FAKES = (
+    "test_provider_case_redaction.py", "test_provider_error_closed_v1_1152.py", "test_provider_retry_after.py",
+    "test_provider_time_left.py", "test_providers.py", "test_readme_redaction_v1_889.py",
+    "test_redaction_case_limit_v1_890.py", "test_redaction_case_limit_v1_891.py")
+# the files whose `HTTPError`s the library read and did not close, each pinned to leak (review iter-1147 nit 2):
+# the seven provider-side files of PROVIDER_FAKES but v1.1152's until DESIGN 6 v1.1152 (row RW2) emptied it
+LIBRARY_LEAKS = ()
 # the files whose `fetch` fakes are built closed (row RW1)
 FETCH_FAKES = (
     "test_ledger_refused_attempts_v1_1147.py", "test_livecodebench_fetch_wait_v1_1107.py",
@@ -149,8 +150,8 @@ def run(paths, tmp_path, name, rootdir=ROOT, inifile=None):
 def test_the_files_run_are_the_two_lists():
     # review iter-1147 should-fix 1: the scan equals the two lists, so a new builder is listed as one or the other
     names = [path.name for path in builders()]
-    assert sorted(names) == sorted(LIBRARY_LEAKS + FETCH_FAKES)
-    assert not set(LIBRARY_LEAKS) & set(FETCH_FAKES)
+    assert sorted(names) == sorted(PROVIDER_FAKES + FETCH_FAKES)  # LIBRARY_LEAKS until v1.1152 (row RW2)
+    assert not set(PROVIDER_FAKES) & set(FETCH_FAKES) and set(LIBRARY_LEAKS) <= set(PROVIDER_FAKES)
     assert Path(__file__).name not in names
 
 
@@ -180,14 +181,15 @@ def test_the_guard_fails_a_fake_left_open_and_passes_one_closed(tmp_path):
         "test_left_open_and_freed_at_once", "test_left_open_in_a_cycle"]
 
 
-def test_no_test_file_leaves_a_fake_http_error_open_but_the_library_leak_files(tmp_path):
-    # named ..._but_the_library_s until review iter-1147 nit 1
+def test_no_test_file_leaves_a_fake_http_error_open(tmp_path):
+    # named ..._but_the_library_s until review iter-1147 nit 1, and ..._but_the_library_leak_files until v1.1152
+    # (row RW2), whose library closes each error it reads, so no file is left out
     if not warns_when_freed_open():
         pytest.skip("this interpreter gives no ResourceWarning for an HTTPError freed open (3.14 does)")
     done, failed = run(builders(), tmp_path, "builders")
     other = [(nodeid, when) for nodeid, when, longrepr in failed if LEFT_OPEN not in longrepr]
     assert other == [], done.stdout[-3000:]
     leaking = sorted({Path(nodeid.split("::")[0]).name for nodeid, _, _ in failed})
-    assert leaking == sorted(LIBRARY_LEAKS), leaking
+    assert leaking == sorted(LIBRARY_LEAKS) == [], leaking
     assert done.returncode == (1 if LIBRARY_LEAKS else 0), done.stdout[-3000:]
     assert " passed" in done.stdout.splitlines()[-1], done.stdout[-3000:]
