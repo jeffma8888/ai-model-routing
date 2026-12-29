@@ -183,7 +183,9 @@ def test_a_body_read_that_raises_a_base_exception_ends_the_call_in_it_with_the_e
     error = HTTPError(URL, 502, "bad gateway", {"Retry-After": "3"}, body)
     with pytest.raises(Halt):
         provider(error).complete("fiction/a", MESSAGES, 1, time_left_s=time_left_s)
-    assert body.closed and error.fp.closed
+    # checked body.closed and error.fp.closed until v1.1154 (row RW2b, review iter-1149 nit 6), one check written
+    # twice, since the error's fp is the body
+    assert error.fp is body and body.closed
 
 
 def test_a_reason_whose_str_raises_still_gives_the_provider_error_with_no_reason_words():
@@ -239,9 +241,11 @@ def test_design_6_restates_the_v1_1152_block_in_place():
                   "a body `read` that raises a `BaseException` that is no `Exception` ends it in that one",
                   "A `reason` whose read raises is not v1.1's case of formatting the HTTP reason",
                   "`request to <url> failed: HTTPError 500: : b`",
-                  "which 7 step 2 lets propagate",
                   "No function, message or output changes."):
         assert rule.count(words) == 1, words
+    # pinned "which 7 step 2 lets propagate" until v1.1154 (row RW2b, review iter-1149 should-fix 1), whose Rule
+    # no longer rests the unguarded `code` and `reason` reads on it
+    assert "which 7 step 2 lets propagate" not in rule
     assert not_in.count(" From v1.1153 (row RW2a, review iter-1148 fallback should-fix 4) this names all three "
                         "such scripts: ") == 1
     for words in ("the tau2-bench and LiveCodeBench converters' `fetch` (12.14 and 12.16)",
@@ -266,13 +270,18 @@ def test_each_evidence_script_named_reads_the_error_and_never_closes_it(path):
     assert "exc.close(" not in text and "exc.read(" not in text
 
 
-def test_the_changelog_ends_with_v1_1153_and_the_status_line_leads_with_it():
+def test_the_changelog_holds_v1_1153_and_its_clause_comes_second_in_the_status_line():
+    # named test_the_changelog_ends_with_v1_1153_and_the_status_line_leads_with_it until v1.1154 (row RW2b),
+    # whose line follows it and whose clause leads
     line = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")
-    assert line[-1] == LINE
-    assert line[-2].startswith("- v1.1152 (2026-12-29): ")
+    assert line[-2] == LINE
+    assert line[-3].startswith("- v1.1152 (2026-12-29): ")
+    assert line[-1].startswith("- v1.1154 (2026-12-29): ")  # from v1.1154 (row RW2b)
     assert sum(x.startswith("- v1.1153 ") for x in line) == 1
     assert _no_dash(LINE) and len(LINE.encode("utf-8")) <= 600 and " bytes" not in LINE
     status = _lines()[2]
-    assert status.startswith("Status: v1.1153, 2026-12-29 (" + CLAUSE + "; v1.1152, spec, code and tests: ")
-    assert status.endswith("(row SPLIT1a)" + END) and "(row CI38i)" not in status and "; v1.1148, " not in status
+    assert status.startswith("Status: v1.1154, 2026-12-29 (v1.1154, ")  # the newest version leads (each version moves this pin)
+    assert status.count("(row RW2b); " + CLAUSE + "; v1.1152, spec, code and tests: ") == 1  # from v1.1154 (row RW2b)
+    assert status.endswith("(row TASK5)" + END) and "(row CI38i)" not in status and "; v1.1148, " not in status  # from v1.1154 (row RW2b)
+    assert "; v1.1149, " not in status and "(row SPLIT1a)" not in status  # from v1.1154 (row RW2b)
     assert status.count("; v1.") == 4 and _no_dash(status) and len(status.encode("utf-8")) <= 6000

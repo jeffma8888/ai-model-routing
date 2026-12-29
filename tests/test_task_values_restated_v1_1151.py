@@ -217,16 +217,18 @@ def test_the_changelog_holds_v1_1151_and_its_clause_comes_second_in_the_status_l
     # named test_the_changelog_ends_with_v1_1151_and_the_status_line_leads_with_it until v1.1152 (row RW2),
     # whose line follows it and whose clause leads
     line = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")
-    assert line[-3] == LINE
-    assert line[-4].startswith("- v1.1150 (2026-12-27): ")
-    assert line[-2].startswith("- v1.1152 (2026-12-29): ")  # from v1.1152 (row RW2)
-    assert line[-1].startswith("- v1.1153 (2026-12-29): ")  # from v1.1153 (row RW2a)
+    assert line[-4] == LINE
+    assert line[-5].startswith("- v1.1150 (2026-12-27): ")
+    assert line[-3].startswith("- v1.1152 (2026-12-29): ")  # from v1.1152 (row RW2)
+    assert line[-2].startswith("- v1.1153 (2026-12-29): ")  # from v1.1153 (row RW2a)
+    assert line[-1].startswith("- v1.1154 (2026-12-29): ")  # from v1.1154 (row RW2b)
     assert sum(x.startswith("- v1.1151 ") for x in line) == 1
     assert _no_dash(LINE) and len(LINE.encode("utf-8")) <= 600 and " bytes" not in LINE
     status = _lines()[2]
-    assert status.startswith("Status: v1.1153, 2026-12-29 (v1.1153, ")  # the newest version leads (each version moves this pin)
+    assert status.startswith("Status: v1.1154, 2026-12-29 (v1.1154, ")  # the newest version leads (each version moves this pin)
     assert status.count("(row RW2); " + CLAUSE + "; v1.1150, spec, code and tests: ") == 1  # from v1.1152 (row RW2)
-    assert status.endswith("(row SPLIT1a)" + END) and "(row SPLIT1)" not in status and "; v1.1146, " not in status  # from v1.1153 (row RW2a)
+    assert status.endswith("(row TASK5)" + END) and "(row SPLIT1)" not in status and "; v1.1146, " not in status  # from v1.1154 (row RW2b)
     assert "; v1.1147, " not in status and "(row CI38h)" not in status  # from v1.1152 (row RW2)
     assert "; v1.1148, " not in status and "(row CI38i)" not in status  # from v1.1153 (row RW2a)
+    assert "; v1.1149, " not in status and "(row SPLIT1a)" not in status  # from v1.1154 (row RW2b)
     assert status.count("; v1.") == 4 and _no_dash(status) and len(status.encode("utf-8")) <= 6000
