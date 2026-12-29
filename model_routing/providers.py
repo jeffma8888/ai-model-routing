@@ -190,6 +190,8 @@ class OpenAICompatibleProvider:
         no further chunk is read and :class:`ProviderError` is raised; without one no clock is read
         and the body is read by one ``read()`` (DESIGN 6 v1.879). A body cut short of its length
         gives the ``IncompleteRead`` failure with a time left as without (DESIGN 6 v1.882).
+        An ``HTTPError`` from the opener or a read is closed once its ``ProviderError`` is built (DESIGN 6 v1.1152),
+        whatever its body read gave; a ``close`` that raises an ``Exception`` is ignored.
         """
         request_body = {"model": self.model_map.get(model_id, model_id), "messages": messages}
         if options is not None:
@@ -227,11 +229,14 @@ class OpenAICompatibleProvider:
                 if close is not None:
                     close()
         except urllib.error.HTTPError as exc:
-            snippet = _redacted_prefix(_read_body(exc), self._secrets(key), BODY_SNIPPET_CHARS)
-            failure = ProviderError(
-                self._clean(f"request to {self.display_url} failed: HTTPError {exc.code}: "
-                            + _describe(exc.reason) + (f": {snippet}" if snippet else ""), key),
-                status=exc.code, retry_after=_retry_after(exc))
+            try:
+                snippet = _redacted_prefix(_read_body(exc), self._secrets(key), BODY_SNIPPET_CHARS)
+                failure = ProviderError(
+                    self._clean(f"request to {self.display_url} failed: HTTPError {exc.code}: "
+                                + _describe(exc.reason) + (f": {snippet}" if snippet else ""), key),
+                    status=exc.code, retry_after=_retry_after(exc))
+            finally:
+                _close_error(exc)  # DESIGN 6 v1.1152: its body is the HTTP response, closed once read
         except ProviderError as exc:
             failure = ProviderError(self._clean(_describe(exc, type(exc).__name__), key),
                                     status=getattr(exc, "status", None),
@@ -344,6 +349,18 @@ def _retry_after(error: "urllib.error.HTTPError") -> Optional[float]:
         return _seconds(int(text))
     except ValueError:  # more digits than int() reads from a str (3.11 and later)
         return None
+
+
+def _close_error(error: "urllib.error.HTTPError") -> None:
+    """Close ``error`` once its body and fields are read, ignoring a ``close`` that raises an ``Exception``.
+
+    DESIGN 6 v1.1152: an ``HTTPError`` left open is closed by the garbage collector, which Python 3.14 does with
+    ``ResourceWarning: Implicitly cleaning up <HTTPError ...>``. Another ``BaseException`` from ``close`` propagates.
+    """
+    try:
+        error.close()
+    except Exception:
+        pass
 
 
 def _read_body(error: "urllib.error.HTTPError") -> str:
