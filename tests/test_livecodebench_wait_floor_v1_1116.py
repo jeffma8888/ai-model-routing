@@ -53,7 +53,9 @@ def http_error(code, retry_after=None, headers=True):
         if retry_after is not None:
             hdrs["Retry-After"] = retry_after
     reason = {429: "Too Many Requests", 503: "Backend.max_conn reached"}.get(code, "Error")
-    return urllib.error.HTTPError("https://example.invalid/x", code, reason, hdrs, None)
+    error = urllib.error.HTTPError("https://example.invalid/x", code, reason, hdrs, None)
+    error.close()  # fetch reads no error body; closed, the fake warns of nothing when collected (row RW1)
+    return error
 
 
 def run(monkeypatch, tmp_path, failures):

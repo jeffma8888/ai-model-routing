@@ -50,7 +50,9 @@ def http_error(code, retry_after=None):
     if retry_after is not None:
         hdrs["Retry-After"] = retry_after
     reason = {429: "Too Many Requests", 503: "Backend.max_conn reached"}.get(code, "Error")
-    return urllib.error.HTTPError("https://example.invalid/x", code, reason, hdrs, None)
+    error = urllib.error.HTTPError("https://example.invalid/x", code, reason, hdrs, None)
+    error.close()  # fetch reads no error body; closed, the fake warns of nothing when collected (row RW1)
+    return error
 
 
 def run(monkeypatch, tmp_path, failures):
@@ -252,6 +254,7 @@ def test_wait_s_matches_12_16_and_12_14_and_the_eight_functions_are_unchanged():
     for exc in (TimeoutError("t"), urllib.error.URLError("x"), ConnectionResetError("r"), ValueError("v")):
         assert mod._wait_s(exc) is None
     bare = urllib.error.HTTPError("https://example.invalid/x", 503, "Backend.max_conn reached", None, None)
+    bare.close()  # row RW1, as http_error's
     assert mod._wait_s(bare) == tau2._wait_s(bare) == lcb._wait_s(bare) == 10  # review iter-1142 nit 3: no headers
     for path in EIGHT:
         text = (ROOT / path).read_text(encoding="utf-8")

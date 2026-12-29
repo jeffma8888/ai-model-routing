@@ -43,7 +43,9 @@ def load(path=SCRIPT, name="lcb_short_body_v1_1148"):
 
 def http_error(code):
     reason = {429: "Too Many Requests", 503: "Backend.max_conn reached"}.get(code, "Error")
-    return urllib.error.HTTPError("https://example.invalid/x", code, reason, email.message.Message(), None)
+    error = urllib.error.HTTPError("https://example.invalid/x", code, reason, email.message.Message(), None)
+    error.close()  # fetch reads no error body; closed, the fake warns of nothing when collected (row RW1)
+    return error
 
 
 def run(monkeypatch, tmp_path, answers, files=None):
