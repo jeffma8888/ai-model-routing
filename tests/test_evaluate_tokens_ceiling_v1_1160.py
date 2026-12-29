@@ -1,0 +1,300 @@
+"""DESIGN 4.2 v1.1160 (row EVTOK1, review iter-1154 should-fix 3; 4.2 v1.1156 and v1.1157, 4.1 v1.1159, 12.1 v1.573):
+`outcomes_from_rows` and `load_outcomes` refuse a token-form row whose `input_tokens` or `output_tokens` is above
+`2**53`, naming the row, `token counts must be integers from 0 to 2**53: <row>`, where a count of `10**400` ended in
+`OverflowError: int too large to convert to float` from `Model.cost` and `2**53 + 1` was priced through a float that
+had lost its last digit. Committed ahead of the code (v1.1160 red commit).
+"""
+
+import contextlib
+import importlib
+import inspect
+import io
+import json
+import sys
+from pathlib import Path
+
+import pytest
+
+import model_routing
+from model_routing import Registry, load_outcomes, main, outcomes_from_rows
+from model_routing import tasks as tasks_module
+evaluate_module = importlib.import_module("model_routing.evaluate")  # the package's `evaluate` is the function
+
+ROOT = Path(__file__).resolve().parents[1]
+DESIGN = ROOT / "DESIGN.md"
+CHANGELOG = ROOT / "CHANGELOG.md"
+MODELS = ROOT / "model_routing" / "data" / "models.json"
+END = "; earlier versions are in CHANGELOG.md)"
+NO_DASH = ("\u2013", "\u2014")
+CEILING = 2 ** 53
+ABOVE = [2 ** 53 + 1, 10 ** 400]
+ABOVE_IDS = ["2**53+1", "10**400"]
+KEYS = ["input_tokens", "output_tokens"]
+HAIKU, LUNA = "anthropic/claude-haiku-5.5", "openai/gpt-6-luna"
+WORDS = "token counts must be integers from 0 to 2**53: "
+AT_LEAST_0 = "token counts must be integers >= 0: "
+MARK = "refused naming the row from v1.1160 (4.2 v1.1160; restated at v1.1160)"
+CLAUSE = ("v1.1160, spec, code and tests: `outcomes_from_rows` and `load_outcomes` refuse a token-form row whose "
+          "`input_tokens` or `output_tokens` is above `2**53`, naming the row, where `10**400` ended in `OverflowError` "
+          "from `Model.cost` and `2**53 + 1` was priced through a float that had lost a digit (row EVTOK1)")
+LINE = ("- v1.1160 (2026-12-29): spec, code and tests (4.2, 12.1, row EVTOK1). `outcomes_from_rows` and `load_outcomes` "
+        "refuse a token-form row whose `input_tokens` or `output_tokens` is above `2**53`, `token counts must be "
+        "integers from 0 to 2**53: <row>`, so `model-routing evaluate --outcomes` prints one `error:` line, exit 2, "
+        "where `10**400` ended in `OverflowError` from `Model.cost` and `2**53 + 1` was priced through a float.")
+
+
+class _SaysSmall(int):
+    """An `int` subclass whose comparisons say it is no larger than anything."""
+    def __gt__(self, other):
+        return False
+
+    def __ge__(self, other):
+        return False
+
+    def __le__(self, other):
+        return True
+
+
+def _no_dash(text):
+    return text.isascii() and not any(d in text for d in NO_DASH)
+
+
+def _lines():
+    return DESIGN.read_text(encoding="utf-8").split("\n")
+
+
+def _registry():
+    return Registry.load(MODELS)
+
+
+def _row(**kw):
+    return dict({"task": "judge", "item": "q00", "model": HAIKU, "correct": True, "input_tokens": 10,
+                 "output_tokens": 10}, **kw)
+
+
+def _matrix():
+    """40 items of task `judge` on the two bundled models, 100 tokens in and 10 out (the iter 1157 probe's)."""
+    return [{"task": "judge", "item": f"q{i:02d}", "model": m, "correct": i % 3 != 0, "input_tokens": 100,
+             "output_tokens": 10} for i in range(40) for m in (HAIKU, LUNA)]
+
+
+def _write(tmp_path, rows):
+    path = tmp_path / "matrix.jsonl"
+    path.write_text("".join(json.dumps(r) + "\n" for r in rows), encoding="utf-8")
+    return path
+
+
+def _run(args):
+    out, err = io.StringIO(), io.StringIO()
+    with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
+        code = main(args)
+    return code, out.getvalue(), err.getvalue()
+
+
+def _refused(call, words):
+    with pytest.raises(ValueError) as info:
+        call()
+    assert str(info.value) == words
+    assert info.value.__context__ is None and info.value.__cause__ is None
+    return info.value
+
+
+def _limit():
+    get = getattr(sys, "get_int_max_str_digits", None)
+    return 0 if get is None else get()
+
+
+@pytest.mark.parametrize("key", KEYS)
+def test_a_count_of_2_53_is_kept_and_priced_as_model_cost_prices_it(key):
+    registry = _registry()
+    row = _row(**{key: CEILING})
+    [out] = outcomes_from_rows([row], registry)
+    model = registry.get(HAIKU)
+    assert out.cost_usd == model.cost(row["input_tokens"], row["output_tokens"]) / model.items_per_call
+
+
+@pytest.mark.parametrize("key", KEYS)
+@pytest.mark.parametrize("value", ABOVE, ids=ABOVE_IDS)
+def test_a_count_above_2_53_is_refused_in_the_rows_words(key, value):
+    row = _row(**{key: value})
+    _refused(lambda: outcomes_from_rows([row], _registry()), WORDS + repr(row))
+
+
+def test_both_counts_above_it_get_the_one_message():
+    row = _row(input_tokens=10 ** 400, output_tokens=2 ** 53 + 1)
+    _refused(lambda: outcomes_from_rows([row], _registry()), WORDS + repr(row))
+
+
+@pytest.mark.parametrize("value", ABOVE, ids=ABOVE_IDS)
+def test_the_row_is_refused_wherever_it_stands(value):
+    rows = _matrix()
+    rows[37] = dict(rows[37], output_tokens=value)
+    _refused(lambda: outcomes_from_rows(rows, _registry()), WORDS + repr(rows[37]))
+
+
+@pytest.mark.parametrize("value", ABOVE, ids=ABOVE_IDS)
+def test_load_outcomes_refuses_it_naming_the_row(tmp_path, value):
+    rows = _matrix()
+    rows[5] = dict(rows[5], input_tokens=value)
+    path = _write(tmp_path, rows)
+    _refused(lambda: load_outcomes(path, _registry()), WORDS + repr(rows[5]))
+
+
+@pytest.mark.parametrize("value", ABOVE, ids=ABOVE_IDS)
+def test_evaluate_outcomes_prints_one_error_line_and_exits_2(tmp_path, value):
+    rows = _matrix()
+    rows[5] = dict(rows[5], input_tokens=value)
+    code, out, err = _run(["evaluate", "--outcomes", str(_write(tmp_path, rows))])
+    assert code == 2 and out == ""
+    assert err == "error: " + WORDS + repr(rows[5]) + "\n"
+    assert "Traceback" not in err and "OverflowError" not in err
+
+
+def test_a_matrix_within_the_ceiling_still_evaluates(tmp_path):
+    rows = _matrix()
+    rows[5] = dict(rows[5], input_tokens=CEILING)
+    code, out, err = _run(["evaluate", "--outcomes", str(_write(tmp_path, rows))])
+    assert code == 0 and out.startswith("bar ") and err == ""
+    code, out, err = _run(["evaluate", "--outcomes", str(_write(tmp_path, _matrix()))])
+    assert code == 0 and out.startswith("bar ") and err == ""
+
+
+def test_a_count_below_0_keeps_its_words_beside_one_above_the_ceiling():
+    row = _row(input_tokens=-1, output_tokens=10 ** 400)
+    _refused(lambda: outcomes_from_rows([row], _registry()), AT_LEAST_0 + repr(row))
+    row = _row(input_tokens=10 ** 400, output_tokens=True)
+    _refused(lambda: outcomes_from_rows([row], _registry()), AT_LEAST_0 + repr(row))
+
+
+def test_a_row_with_no_registry_or_a_model_it_lacks_keeps_its_words():
+    row = _row(input_tokens=10 ** 400)
+    _refused(lambda: outcomes_from_rows([row]), f"token-form row needs a registry that has {HAIKU!r}")
+    row = _row(input_tokens=10 ** 400, model="x/y")
+    _refused(lambda: outcomes_from_rows([row], _registry()), "token-form row needs a registry that has 'x/y'")
+
+
+def test_the_ceiling_comes_before_the_slice_the_repeat_and_a_later_row():
+    registry = _registry()
+    row = _row(input_tokens=CEILING + 1, slice="")
+    _refused(lambda: outcomes_from_rows([row], registry, slice_by="slice"), WORDS + repr(row))
+    first, again = _row(), _row(input_tokens=CEILING + 1)
+    _refused(lambda: outcomes_from_rows([first, again], registry), WORDS + repr(again))
+    later = {"task": "judge", "item": "q01", "model": HAIKU}
+    _refused(lambda: outcomes_from_rows([again, later], registry), WORDS + repr(again))
+    with pytest.raises(ValueError) as info:  # the controls: within the ceiling, each keeps its v1.1159 words
+        outcomes_from_rows([first, _row()], registry)
+    assert str(info.value).startswith("repeated outcome for task 'judge', item 'q00'")
+    with pytest.raises(ValueError) as info:
+        outcomes_from_rows([_row(slice="")], registry, slice_by="slice")
+    assert str(info.value).startswith("a slice must be a non-empty string")
+
+
+def test_an_int_subclass_whose_comparisons_say_it_is_small_is_refused_by_its_value():
+    big = _SaysSmall(10 ** 400)
+    assert not big > CEILING and big <= CEILING
+    row = _row(input_tokens=big)
+    _refused(lambda: outcomes_from_rows([row], _registry()), WORDS + repr(row))
+    small = _SaysSmall(CEILING)
+    [out] = outcomes_from_rows([_row(output_tokens=small)], _registry())
+    assert out.cost_usd > 0
+
+
+def test_a_row_with_a_cost_usd_reads_no_token_count():
+    row = _row(input_tokens=10 ** 400, output_tokens=CEILING + 1, cost_usd=0.5)
+    [out] = outcomes_from_rows([row], _registry())
+    assert out.cost_usd == 0.5
+
+
+def test_a_count_past_the_repr_limit_raises_the_interpreters_value_error():
+    if not _limit():
+        pytest.skip("no limit on int to str conversion")
+    row = _row(input_tokens=10 ** _limit())
+    with pytest.raises(ValueError, match=rf"Exceeds the limit \({_limit()}"):
+        outcomes_from_rows([row], _registry())
+
+
+def test_the_block_s_cost_for_2_53_is_what_model_cost_gives():
+    model = _registry().get(HAIKU)
+    assert model.items_per_call == 1
+    assert model.cost(CEILING, 10) == 4503599627.370521 == model.cost(CEILING + 1, 10)
+
+
+def test_the_code():
+    assert evaluate_module._MAX_TOKENS is tasks_module._MAX_TOKENS
+    source = inspect.getsource(evaluate_module._row_to_outcome)
+    assert "DESIGN 4.2 v1.1160" in source and "_MAX_TOKENS" in source and "operator.index" in source
+    assert source.index('raise ValueError(f"token-form row needs a registry that has') < source.index(
+        "_MAX_TOKENS") < source.index("cost = model.cost(tin, tout) / model.items_per_call")
+
+
+def test_the_package_keeps_its_names():
+    assert len(model_routing.__all__) == 93
+
+
+def _block():
+    lines = _lines()
+    [at] = [i for i, x in enumerate(lines) if x.startswith("- v1.1160 an outcome row's token counts at most `2**53` "
+                                                         "(row EVTOK1, ")]
+    end = next(i for i in range(at + 1, len(lines)) if not lines[i].startswith("  - "))
+    return lines, at, end
+
+
+def test_the_block_ends_4_2_after_v1_1157s_tests_item():
+    lines, at, end = _block()
+    assert lines[at - 1].startswith("  - Tests (tests/test_outcome_tokens_ceiling_v1_1157.py): ")
+    assert lines[end] == "" and lines[end + 1] == "### 4.3 Quality statistics (`stats.py`)"
+    head = max(i for i in range(at) if lines[i].startswith("### "))
+    assert lines[head] == "### 4.2 Task (`tasks.py`)"
+    assert [x.split(":", 1)[0] for x in lines[at + 1:end]] == [
+        "  - Rule", "  - Order", "  - Messages", "  - No major version", "  - Unchanged", "  - Restated in place",
+        "  - Code", "  - Tests (tests/test_evaluate_tokens_ceiling_v1_1160.py)"]
+    for x in lines[at:end]:
+        assert _no_dash(x) and len(x.encode("utf-8")) <= 6000 and "``" not in x
+
+
+def test_the_block_states_the_probe_the_rule_and_the_words_the_code_gives():
+    lines, at, end = _block()
+    text = "\n".join(lines[at:end])
+    for words in ("`OverflowError: int too large to convert to float`", "`anthropic/claude-haiku-5.5`",
+                  "`4503599627.370521` for `input_tokens`", "a count of `2**53 + 1` was taken",
+                  "an integer from 0 to `2**53` that is not a `bool`, v1.1156's ceiling", "`2**53` itself is kept.",
+                  "`operator.index(count)`", "A row with a `cost_usd` reads no token count",
+                  "after the `>= 0` check and the registry check and before the cost is computed",
+                  "`ValueError: " + WORDS + "<row>`", "`" + AT_LEAST_0 + "<row>`",
+                  "one `error:` line, exit 2 and nothing on stdout",
+                  "`Exceeds the limit (4300) for integer string conversion`",
+                  "more than 8.5 billion times the largest bundled `context_window`",
+                  "`model_routing.__all__` keeps its 93 names", "tests/test_evaluate_tokens_ceiling_v1_1160.py",
+                  "`from v1.1160 (row EVTOK1)`", "review iter-1154 should-fix 3"):
+        assert text.count(words) >= 1, words
+    row = _row(input_tokens=CEILING + 1)
+    with pytest.raises(ValueError) as info:
+        outcomes_from_rows([row], _registry())
+    assert str(info.value) == WORDS + repr(row)
+    assert "`ValueError: " + str(info.value)[:-len(repr(row))] + "<row>`" in text
+
+
+def test_the_three_places_are_restated():
+    lines = _lines()
+    [n57] = [x for x in lines if x.startswith("  - Not in this version: a ceiling on a point's counts (`context_tokens`, ")]
+    assert n57.endswith("`OverflowError` from `Model.cost` at a count of `10**400` (row EVTOK1), " + MARK + ".")
+    [n59] = [x for x in lines if x.startswith("  - Not in this version: a token-form row whose `input_tokens` or ")]
+    assert n59 == ("  - Not in this version: a token-form row whose `input_tokens` or `output_tokens` is an `int` too "
+                   "large for a float still ends in `OverflowError` from `Model.cost` (row EVTOK1), " + MARK + ".")
+    text = "\n".join(lines)
+    assert text.count(MARK) == 3  # the two items and this block's Restated in place item
+    assert text.count("both `input_tokens` and `output_tokens` (integers from 0 to `2**53` that are not bools, 4.2 "
+                      "v1.1160), priced with ") == 1
+    assert "(integers `>= 0` that are not bools)" not in text
+
+
+def test_the_changelog_ends_with_v1_1160_and_the_status_line_leads_with_it():
+    line = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")
+    assert line[-1] == LINE
+    assert line[-2].startswith("- v1.1159 (2026-12-29): ")
+    assert sum(x.startswith("- v1.1160 ") for x in line) == 1
+    assert _no_dash(LINE) and len(LINE.encode("utf-8")) <= 600 and " bytes" not in LINE
+    status = _lines()[2]
+    assert status.startswith("Status: v1.1160, 2026-12-29 (" + CLAUSE + "; v1.1159, spec, code and tests: ")
+    assert status.endswith("(row TASKTOK1)" + END) and "(row TIER1)" not in status and "; v1.1155, " not in status
+    assert status.count("; v1.") == 4 and _no_dash(status) and len(status.encode("utf-8")) <= 6000
