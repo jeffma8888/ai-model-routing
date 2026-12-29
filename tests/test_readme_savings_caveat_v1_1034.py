@@ -206,16 +206,16 @@ def test_the_changelog_holds_v1_1034_and_its_clause_has_left_the_status_line():
     # test_the_changelog_holds_v1_1034_and_its_clause_comes_second_in_the_status_line until v1.1039 (row T148),
     # whose clause pushed v1.1034's off
     changelog = _read(CHANGELOG).rstrip("\n").split("\n")
-    assert changelog[-130] == LINE
-    assert changelog[-131].startswith("- v1.1033 (2026-12-18): ")
-    assert changelog[-129].startswith("- v1.1035 (2026-12-18): ")  # from v1.1035 (row DOC116)
+    assert changelog[-131] == LINE
+    assert changelog[-132].startswith("- v1.1033 (2026-12-18): ")
+    assert changelog[-130].startswith("- v1.1035 (2026-12-18): ")  # from v1.1035 (row DOC116)
     assert sum(x.startswith("- v1.1034 ") for x in changelog) == 1
     assert LINE.isascii() and not any(d in LINE for d in NO_DASH) and len(LINE.encode("utf-8")) <= 600
     status = _read(DESIGN).split("\n")[2]
-    assert status.startswith("Status: v1.1163, 2026-12-29 (v1.1163, ")  # the newest version leads (each version moves this pin)
+    assert status.startswith("Status: v1.1164, 2026-12-29 (v1.1164, ")  # the newest version leads (each version moves this pin)
     assert CLAUSE not in status and "; v1.1034, " not in status and "(row DOC115)" not in status  # from v1.1039 (row T148)
-    assert status.endswith(" (row OUTC2)" + END)  # from v1.1163 (row STCNT3)
+    assert status.endswith(" (row EVTOK1)" + END)  # from v1.1164 (row STTOK1)
     assert "; v1.1030, " not in status and "(row OUT5)" not in status  # from v1.1035 (row DOC116)
     assert "; v1.1029, " not in status and "(row CAL10e)" not in status  # from v1.1034 (row DOC115)
     assert status.count("; v1.") == 4 and status.isascii() and len(status.encode("utf-8")) <= 6000
-    assert re.fullmatch(r"Status: v1\.1163, 2026-12-29 \(.*\)", status)  # from v1.1163 (row STCNT3)
+    assert re.fullmatch(r"Status: v1\.1164, 2026-12-29 \(.*\)", status)  # from v1.1164 (row STTOK1)
