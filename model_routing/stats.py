@@ -960,7 +960,10 @@ class Stats:
         combination is held (DESIGN 4.8 v1.710), and a ``"results_sha256"`` list, in the order recorded,
         comes last only when a results file is recorded (DESIGN 4.3 v1.990), after a sorted ``"results_items"``
         list written only when an item row is recorded (DESIGN 4.3 v1.1006). The file is written whole or
-        not at all, by a new file renamed over it (DESIGN 4.3 v1.1000, ``_save_whole``).
+        not at all, by a new file renamed over it (DESIGN 4.3 v1.1000, ``_save_whole``). From v1.1163 an integer of
+        more digits than the interpreter's limit for integer string conversion, whose ``repr`` raises ``ValueError``,
+        raises ``ValueError`` naming the key or the combination that holds it and which count it is, by ``_unsaved``,
+        before any file is made (DESIGN 4.3 v1.1163).
         """
         rows = []
         for (task, model_id), (s, t) in self.items():
@@ -1000,7 +1003,36 @@ class Stats:
             out["results_items"] = sorted(self._items)
         if self._results:  # DESIGN 4.3 v1.990: absent without one, so v1.989's bytes
             out["results_sha256"] = list(self._results)
-        _save_whole(path, json.dumps(out, indent=2) + "\n")
+        try:
+            text = json.dumps(out, indent=2) + "\n"
+        except ValueError:  # DESIGN 4.3 v1.1163 (row STCNT3): an integer past the interpreter's digit limit, named
+            words = _unsaved(out, sorted(self._workflows))
+            if words is None:
+                raise
+            raise ValueError(words) from None
+        _save_whole(path, text)
+
+
+def _unsaved(out: dict, combinations: list) -> Optional[str]:
+    """DESIGN 4.3 v1.1163 (row STCNT3): the words ``Stats.save`` raises when ``out``, the object it would write, holds
+    an integer whose ``repr`` raises ``ValueError``, as one of more digits than the interpreter's limit for integer
+    string conversion does: the first such integer in the order the file would hold it, ``cannot save <field> on
+    '<model>' on '<task>': <the error>`` for a ``stats`` row and ``cannot save <field> on workflow '<workflow>' on
+    <routes>: <the error>`` for a ``workflow_runs`` row, ``<the error>`` the interpreter's words; ``None`` when there
+    is none. ``combinations`` holds each ``workflow_runs`` row's ``(workflow, routes)`` key, in the rows' order. A
+    row's object and array values are skipped: a ``label_sources`` count is at most the row's ``trials``, which comes
+    before it, and ``latencies_ms`` holds floats."""
+    places = [(f"on {row['model']!r} on {row['task']!r}", row) for row in out["stats"]]
+    places += [(f"on workflow {workflow_id!r} on {routes!r}", row)
+               for (workflow_id, routes), row in zip(combinations, out.get("workflow_runs", ()))]
+    for where, row in places:
+        for field, value in row.items():
+            if isinstance(value, int):
+                try:
+                    repr(value)
+                except ValueError as exc:
+                    return f"cannot save {field} {where}: {exc}"
+    return None
 
 
 def _temp_tie(name: str) -> str:
