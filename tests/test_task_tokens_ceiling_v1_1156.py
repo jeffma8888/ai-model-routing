@@ -1,0 +1,303 @@
+"""DESIGN 4.2 v1.1156 (row TASKTOK1, SCOUT iter 1150 probe; 4.2 v1.511, v1.984, v1.1135 and v1.1150, 4.6 v1.787,
+13.3): a task's `expected_input_tokens` and `expected_output_tokens`, and a slice's values of them, are `int`s from 0
+to `2**53`, so a count above it is refused when the task is built, naming the task and the field, `load_tasks` names
+the file and `model-routing select --tasks` prints one `error:` line, exit 2, where `10**400` built and `select` ended
+in `OverflowError`; `decide_delegation`'s own copies of the task are built past the ceiling. Committed ahead of the
+code (v1.1156 red commit).
+"""
+
+import contextlib
+import dataclasses
+import inspect
+import io
+import json
+import sys
+from pathlib import Path
+
+import pytest
+
+import model_routing
+from model_routing import NoModelClearsBar, Registry, Router, Stats, Task, load_tasks
+from model_routing import delegation, tasks as tasks_module
+from model_routing.cli import main
+
+ROOT = Path(__file__).resolve().parents[1]
+DESIGN = ROOT / "DESIGN.md"
+CHANGELOG = ROOT / "CHANGELOG.md"
+MODELS = ROOT / "model_routing" / "data" / "models.json"
+TASKS = ROOT / "model_routing" / "data" / "example_tasks.json"
+END = "; earlier versions are in CHANGELOG.md)"
+NO_DASH = ("\u2013", "\u2014")
+TASK = "faithfulness_judge"
+PARENT = "anthropic/claude-haiku-5.5"
+FIELDS = ["expected_input_tokens", "expected_output_tokens"]
+CEILING = 2 ** 53
+ABOVE = [2 ** 53 + 1, 10 ** 400]
+ABOVE_IDS = ["2**53+1", "10**400"]
+CLAUSE = ("v1.1156, spec, code and tests: a task's `expected_input_tokens` and `expected_output_tokens`, and a "
+          "slice's values of them, are `int`s from 0 to `2**53`, so a count above it is refused naming the task and "
+          "the field, where `10**400` built and `select` ended in `OverflowError` (row TASKTOK1)")
+LINE = ("- v1.1156 (2026-12-29): spec, code and tests (4.2, row TASKTOK1). A task's `expected_input_tokens` and "
+        "`expected_output_tokens`, and a slice's values of them, are `int`s from 0 to `2**53`, so a count above it is "
+        "refused when the task is built, naming the task and the field, and `model-routing select --tasks` prints one "
+        "`error:` line, exit 2, where `10**400` built and `select` ended in `OverflowError`.")
+
+
+def _no_dash(text):
+    return text.isascii() and not any(d in text for d in NO_DASH)
+
+
+def _lines():
+    return DESIGN.read_text(encoding="utf-8").split("\n")
+
+
+def _block():
+    lines = _lines()
+    at = [i for i, x in enumerate(lines) if x.startswith("- v1.1156 ")]
+    assert len(at) == 1
+    end = at[0] + 1
+    while lines[end].startswith("  - "):
+        end += 1
+    return at[0], lines[at[0]:end]
+
+
+def _ceiling_words(name, field, shown):
+    return f"task {name!r}: {field} must be an int from 0 to 2**53, got {shown}"
+
+
+def _limit():
+    get = getattr(sys, "get_int_max_str_digits", None)
+    return 0 if get is None else get()
+
+
+def _write(tmp_path, change):
+    doc = json.loads(TASKS.read_text(encoding="utf-8"))
+    rows = [r for r in doc["tasks"] if r["name"] == TASK]
+    assert len(rows) == 1
+    change(rows[0])
+    path = tmp_path / "tasks.json"
+    path.write_text(json.dumps(doc), encoding="utf-8")
+    return path
+
+
+def _run(args):
+    out, err = io.StringIO(), io.StringIO()
+    with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
+        code = main(args)
+    return code, out.getvalue(), err.getvalue()
+
+
+def _bundled_task():
+    return load_tasks(TASKS)[TASK]
+
+
+@pytest.mark.parametrize("field", FIELDS)
+def test_a_count_of_2_53_is_kept_on_the_task_and_in_a_slice(field):
+    assert getattr(Task("t", 0.5, **{field: CEILING}), field) == CEILING
+    assert Task("t", 0.5, slices={"s": {field: CEILING}}).slices["s"][field] == CEILING
+
+
+@pytest.mark.parametrize("field", FIELDS)
+@pytest.mark.parametrize("value", ABOVE, ids=ABOVE_IDS)
+def test_a_count_above_2_53_is_refused_naming_the_task_and_the_field(field, value):
+    with pytest.raises(ValueError) as caught:
+        Task("t", 0.5, **{field: value})
+    assert str(caught.value) == _ceiling_words("t", field, repr(value))
+    assert type(caught.value) is ValueError and caught.value.__context__ is None
+
+
+def test_the_message_gives_the_digits():
+    with pytest.raises(ValueError) as caught:
+        Task("t", 0.5, expected_input_tokens=2 ** 53 + 1)
+    assert str(caught.value) == "task 't': expected_input_tokens must be an int from 0 to 2**53, got 9007199254740993"
+
+
+@pytest.mark.parametrize("field", FIELDS)
+@pytest.mark.parametrize("value", ABOVE, ids=ABOVE_IDS)
+def test_a_slice_value_above_2_53_is_refused_naming_the_task_the_slice_and_the_field(field, value):
+    with pytest.raises(ValueError) as caught:
+        Task("t", 0.5, slices={"long": {field: value}})
+    assert str(caught.value) == f"task 't': slice 'long' has invalid {field} {value!r}"
+
+
+@pytest.mark.skipif(_limit() == 0, reason="no repr limit on this interpreter")
+@pytest.mark.parametrize("field", FIELDS)
+def test_a_count_past_the_repr_limit_is_refused_by_shown(field):
+    value = 10 ** _limit()
+    with pytest.raises(ValueError) as caught:
+        Task("t", 0.5, **{field: value})
+    assert str(caught.value) == _ceiling_words("t", field, "a value of type int whose repr raised")
+    with pytest.raises(ValueError) as caught:
+        Task("t", 0.5, slices={"s": {field: value}})
+    assert str(caught.value) == f"task 't': slice 's' has invalid {field} a value of type int whose repr raised"
+
+
+def test_both_counts_above_the_ceiling_are_refused_naming_the_input_count():
+    with pytest.raises(ValueError) as caught:
+        Task("t", 0.5, expected_input_tokens=10 ** 400, expected_output_tokens=10 ** 400)
+    assert str(caught.value) == _ceiling_words("t", "expected_input_tokens", repr(10 ** 400))
+
+
+def test_an_input_count_v1_984_refuses_is_named_before_an_output_count_above_the_ceiling():
+    with pytest.raises(ValueError) as caught:
+        Task("t", 0.5, expected_input_tokens=-1, expected_output_tokens=10 ** 400)
+    assert str(caught.value) == "task 't': expected_input_tokens must be an int >= 0 that is not a bool, got -1"
+
+
+@pytest.mark.parametrize("field", FIELDS)
+@pytest.mark.parametrize("value", [-1, True, 1.0], ids=["-1", "True", "1.0"])
+def test_v1_984s_controls_keep_their_words(field, value):
+    with pytest.raises(ValueError) as caught:
+        Task("t", 0.5, **{field: value})
+    assert str(caught.value) == f"task 't': {field} must be an int >= 0 that is not a bool, got {value!r}"
+    with pytest.raises(ValueError) as caught:
+        Task("t", 0.5, slices={"s": {field: value}})
+    assert str(caught.value) == f"task 't': slice 's' has invalid {field} {value!r}"
+
+
+def test_max_fallbacks_gets_no_ceiling_and_routes_as_a_count_past_the_candidates():
+    registry = Registry.load(MODELS)
+    stats = Stats()
+    for model in registry.models:
+        stats.add("t", model.id, 100, 100)
+    task = dataclasses.replace(_bundled_task(), name="t")
+    huge = dataclasses.replace(task, max_fallbacks=10 ** 400)
+    assert huge.max_fallbacks == 10 ** 400
+    many = dataclasses.replace(task, max_fallbacks=len(registry) + 1)
+    one = Router(registry, {"t": huge}, stats).select("t")
+    two = Router(registry, {"t": many}, stats).select("t")
+    assert one.primary == two.primary and one.fallbacks == two.fallbacks and len(one.fallbacks) >= 2
+
+
+@pytest.mark.parametrize("field", FIELDS)
+def test_select_at_the_ceiling_reaches_what_it_reached(field):
+    registry = Registry.load(MODELS)
+    task = dataclasses.replace(_bundled_task(), **{field: CEILING})
+    with pytest.raises(NoModelClearsBar) as caught:
+        Router(registry, {TASK: task}, Stats()).select(TASK)
+    assert str(caught.value) == "no model clears the bar 0.85 for task 'faithfulness_judge'"
+
+
+@pytest.mark.parametrize("field", FIELDS)
+@pytest.mark.parametrize("value", ABOVE, ids=ABOVE_IDS)
+def test_load_tasks_names_the_file(tmp_path, field, value):
+    path = _write(tmp_path, lambda row: row.__setitem__(field, value))
+    with pytest.raises(ValueError) as caught:
+        load_tasks(path)
+    assert str(caught.value) == f"{path}: " + _ceiling_words(TASK, field, repr(value))
+
+
+@pytest.mark.parametrize("field", FIELDS)
+def test_load_tasks_names_the_file_for_a_slice(tmp_path, field):
+    path = _write(tmp_path, lambda row: row.__setitem__("slices", {"long": {field: 2 ** 53 + 1}}))
+    with pytest.raises(ValueError) as caught:
+        load_tasks(path)
+    assert str(caught.value) == f"{path}: task {TASK!r}: slice 'long' has invalid {field} 9007199254740993"
+
+
+@pytest.mark.parametrize("field", FIELDS)
+def test_load_tasks_keeps_a_count_of_2_53(tmp_path, field):
+    path = _write(tmp_path, lambda row: row.__setitem__(field, CEILING))
+    assert getattr(load_tasks(path)[TASK], field) == CEILING
+
+
+@pytest.mark.parametrize("field", FIELDS)
+@pytest.mark.parametrize("value", ABOVE, ids=ABOVE_IDS)
+def test_select_prints_one_error_line_and_exits_2(tmp_path, field, value):
+    path = _write(tmp_path, lambda row: row.__setitem__(field, value))
+    code, out, err = _run(["select", TASK, "--tasks", str(path)])
+    assert code == 2 and out == "" and err.count("\n") == 1
+    assert err == f"error: {path}: " + _ceiling_words(TASK, field, repr(value)) + "\n"
+    assert "Traceback" not in err and "OverflowError" not in err
+
+
+def test_select_at_the_ceiling_exits_as_the_bundled_file_does(tmp_path):
+    path = _write(tmp_path, lambda row: row.__setitem__("expected_input_tokens", CEILING))
+    code, _, err = _run(["select", TASK, "--tasks", str(path)])
+    bundled_code, _, _ = _run(["select", TASK, "--tasks", str(TASKS)])
+    assert code == bundled_code == 3 and "OverflowError" not in err
+
+
+@pytest.mark.parametrize("brief", [2 ** 53, 2 ** 60], ids=["2**53", "2**60"])
+@pytest.mark.parametrize("calls", [1, 2])
+def test_delegation_sums_past_the_ceiling_are_reached_as_at_v1_1155(brief, calls):
+    router = Router(Registry.load(MODELS), {TASK: _bundled_task()}, Stats())
+    with pytest.raises(NoModelClearsBar) as caught:
+        router.decide_delegation(TASK, parent_model=PARENT, context_tokens=1000, brief_tokens=brief,
+                                 result_tokens=10, work_calls=calls)
+    assert str(caught.value) == "no way to do task 'faithfulness_judge' inline or delegated"
+
+
+def test_the_bundled_tasks_file_loads_as_it_did():
+    loaded = load_tasks(TASKS)
+    assert len(loaded) == 8
+    assert max(max(t.expected_input_tokens, t.expected_output_tokens) for t in loaded.values()) == 89000
+
+
+def test_the_code_checks_the_ceiling():
+    assert tasks_module._MAX_TOKENS == 2 ** 53
+    post = inspect.getsource(Task.__post_init__)
+    assert "_MAX_TOKENS" in post and "DESIGN 4.2 v1.1156" in post
+    assert "_MAX_TOKENS" in inspect.getsource(tasks_module._check_slice)
+    source = inspect.getsource(delegation)
+    assert "replace(task, expected_input_tokens=" not in source
+    assert source.count("_sized(task, ") == 2 and "def _sized(" in source
+
+
+def test_the_package_keeps_its_names():
+    assert len(model_routing.__all__) == 93
+
+
+def test_the_block_ends_4_2_after_v1_1150s_tests_item():
+    at, block = _block()
+    lines = _lines()
+    assert lines[at - 1].startswith("  - Tests (tests/test_task_values_shown_v1_1150.py): ")
+    assert lines[at + len(block)] == "" and lines[at + len(block) + 1] == "### 4.3 Quality statistics (`stats.py`)"
+    assert block[0].startswith("- v1.1156 a task's token counts at most `2**53` (row TASKTOK1, SCOUT iter 1150 probe; "
+                               "4.2 v1.511, v1.984, v1.1135 and v1.1150, 4.6 v1.787, 13.3): to v1.1155 `Task` checked ")
+    heads = [x.split(":")[0] for x in block[1:]]
+    assert heads == ["  - Rule", "  - Order", "  - Messages", "  - Delegation", "  - No major version",
+                     "  - Not in this version", "  - Unchanged", "  - Code",
+                     "  - Tests (tests/test_task_tokens_ceiling_v1_1156.py)"]
+    text = "\n".join(block)
+    assert _no_dash(text) and all(len(x.encode("utf-8")) <= 6000 for x in block)
+
+
+def test_the_block_states_the_words_the_code_gives():
+    _, block = _block()
+    text = "\n".join(block)
+    for words in ("`OverflowError: int too large to convert to float` from `Model.cost`",
+                  "ended in a Python traceback, exit 1",
+                  "is an `int` from 0 to `2**53` that is not a `bool`, the ceiling 4.6 v1.787 sets",
+                  "`2**53` itself is kept.",
+                  "`Task(\"t\", 0.5, max_fallbacks=10**400)` builds",
+                  "is refused naming `expected_input_tokens`",
+                  "`task '<name>': <field> must be an int from 0 to 2**53, got <value>`",
+                  "`task 't': expected_input_tokens must be an int from 0 to 2**53, got 9007199254740993`",
+                  "`task '<name>': slice '<slice>' has invalid <field> <value>`",
+                  "`<path>: task '<name>': ...` (v1.1135)",
+                  "print it on one `error:` line on stderr and exit 2, nothing on stdout",
+                  "`no way to do task 'faithfulness_judge' inline or delegated`",
+                  "the largest bundled `context_window`, 1,050,000",
+                  "largest count is 89,000",
+                  "keeps its 93 names",
+                  "`_MAX_TOKENS = 2 ** 53`"):
+        assert text.count(words) == 1, words
+
+
+def test_the_block_numbers_hold():
+    registry = Registry.load(MODELS)
+    assert max(m.context_window for m in registry.models) == 1_050_000
+    assert CEILING // 1_050_000 > 8_500_000_000 and f"{CEILING:.1e}" == "9.0e+15"
+
+
+def test_the_changelog_ends_with_v1_1156_and_the_status_line_leads_with_it():
+    line = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")
+    assert line[-1] == LINE
+    assert line[-2].startswith("- v1.1155 (2026-12-29): ")
+    assert sum(x.startswith("- v1.1156 ") for x in line) == 1
+    assert _no_dash(LINE) and len(LINE.encode("utf-8")) <= 600 and " bytes" not in LINE
+    status = _lines()[2]
+    assert status.startswith("Status: v1.1156, 2026-12-29 (" + CLAUSE + "; v1.1155, spec, code and tests: ")
+    assert status.endswith("(row RW2)" + END) and "(row TASK5a)" not in status and "; v1.1151, " not in status
+    assert status.count("; v1.") == 4 and _no_dash(status) and len(status.encode("utf-8")) <= 6000

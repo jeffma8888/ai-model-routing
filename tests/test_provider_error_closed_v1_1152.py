@@ -198,22 +198,26 @@ def test_the_providers_docstring_says_the_error_is_closed():
     assert "is closed once its ``ProviderError`` is built (DESIGN 6 v1.1152)" in doc
 
 
-def test_the_changelog_holds_v1_1152_and_its_clause_comes_second_in_the_status_line():
+def test_the_changelog_holds_v1_1152_and_its_clause_ends_the_status_line():
     # named test_the_changelog_ends_with_v1_1152_and_the_status_line_leads_with_it until v1.1153 (row RW2a),
-    # whose line follows it and whose clause leads
+    # whose line follows it and whose clause leads, and
+    # test_the_changelog_holds_v1_1152_and_its_clause_comes_second_in_the_status_line until v1.1156 (row TASKTOK1),
+    # whose clause made v1.1152's the line's last
     line = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")
-    assert line[-4] == LINE
-    assert line[-5].startswith("- v1.1151 (2026-12-28): ")
-    assert line[-3].startswith("- v1.1153 (2026-12-29): ")  # from v1.1153 (row RW2a)
-    assert line[-2].startswith("- v1.1154 (2026-12-29): ")  # from v1.1154 (row RW2b)
-    assert line[-1].startswith("- v1.1155 (2026-12-29): ")  # from v1.1155 (row TIER1)
+    assert line[-5] == LINE
+    assert line[-6].startswith("- v1.1151 (2026-12-28): ")
+    assert line[-4].startswith("- v1.1153 (2026-12-29): ")  # from v1.1153 (row RW2a)
+    assert line[-3].startswith("- v1.1154 (2026-12-29): ")  # from v1.1154 (row RW2b)
+    assert line[-2].startswith("- v1.1155 (2026-12-29): ")  # from v1.1155 (row TIER1)
+    assert line[-1].startswith("- v1.1156 (2026-12-29): ")  # from v1.1156 (row TASKTOK1)
     assert sum(x.startswith("- v1.1152 ") for x in line) == 1
     assert _no_dash(LINE) and len(LINE.encode("utf-8")) <= 600 and " bytes" not in LINE
     status = _lines()[2]
-    assert status.startswith("Status: v1.1155, 2026-12-29 (v1.1155, ")  # the newest version leads (each version moves this pin)
-    assert status.count("(row RW2a); " + CLAUSE + "; v1.1151, docs and tests: ") == 1  # from v1.1153 (row RW2a)
-    assert status.endswith("(row TASK5a)" + END) and "(row CI38h)" not in status and "; v1.1147, " not in status  # from v1.1155 (row TIER1)
+    assert status.startswith("Status: v1.1156, 2026-12-29 (v1.1156, ")  # the newest version leads (each version moves this pin)
+    assert status.endswith("(row RW2a); " + CLAUSE + END)  # from v1.1156 (row TASKTOK1), the line's last
+    assert status.endswith("(row RW2)" + END) and "(row CI38h)" not in status and "; v1.1147, " not in status  # from v1.1156 (row TASKTOK1)
     assert "; v1.1148, " not in status and "(row CI38i)" not in status  # from v1.1153 (row RW2a)
     assert "; v1.1149, " not in status and "(row SPLIT1a)" not in status  # from v1.1154 (row RW2b)
     assert "; v1.1150, " not in status and "(row TASK5)" not in status  # from v1.1155 (row TIER1)
+    assert "; v1.1151, " not in status and "(row TASK5a)" not in status  # from v1.1156 (row TASKTOK1)
     assert status.count("; v1.") == 4 and _no_dash(status) and len(status.encode("utf-8")) <= 6000
