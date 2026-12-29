@@ -56,9 +56,10 @@ def _row_to_outcome(row, registry: Optional[Registry], slice_by: Optional[str] =
         raise ValueError(f"only a cascade row carries 'escalated': {row!r}")
     if "cost_usd" in row:
         cost = row["cost_usd"]
-        if not _is_cost(cost):  # DESIGN 4.1 v1.1159: an int too large for a float is refused, not raised
+        # DESIGN 4.1 v1.1159: an int too large for a float is refused, not raised, and so is a subclass whose float
+        # is no cost (review iter-1156 must-fix 1)
+        if not _is_cost(cost) or not _is_cost(cost := float(cost)):
             raise ValueError(f"'cost_usd' must be a finite number >= 0: {row!r}")
-        cost = float(cost)
     elif "input_tokens" in row and "output_tokens" in row:
         tin, tout = row["input_tokens"], row["output_tokens"]
         if not (_is_int(tin) and _is_int(tout)) or tin < 0 or tout < 0:
@@ -67,8 +68,8 @@ def _row_to_outcome(row, registry: Optional[Registry], slice_by: Optional[str] =
             raise ValueError(f"token-form row needs a registry that has {row['model']!r}")
         model = registry.get(row["model"])  # v1.573: one item of a call of items_per_call items
         cost = model.cost(tin, tout) / model.items_per_call
-        if not isfinite(cost):  # DESIGN 4.1 v1.1159: prices that make the cost infinite
-            raise ValueError(f"token counts must give a finite cost at the registry's prices: {row!r}")
+        if not _is_cost(cost):  # DESIGN 4.1 v1.1159: prices that make it infinite, or a subclass's arithmetic
+            raise ValueError(f"token counts must give a finite cost >= 0 at the registry's prices: {row!r}")
     else:
         raise ValueError(f"outcome row needs 'cost_usd' or both token counts: {row!r}")
     name = None if slice_by is None else row.get(slice_by)
@@ -182,7 +183,8 @@ def _is_cascade(model) -> bool:
 def _is_cost(value) -> bool:
     """A cost as 12.1 states one (DESIGN 12.1 v1.1143): an ``int`` or ``float`` that is not a bool, finite and
     ``>= 0``; an ``int`` too large for a float is none, where ``isfinite`` raises ``OverflowError``. From v1.1159
-    (DESIGN 4.1) ``_row_to_outcome`` tests a row's ``cost_usd`` by it too."""
+    (DESIGN 4.1) ``_row_to_outcome`` tests a row's ``cost_usd`` by it, as given and as ``float`` gives it, and a
+    token-form row's computed cost."""
     if isinstance(value, bool) or not isinstance(value, (int, float)):
         return False
     try:

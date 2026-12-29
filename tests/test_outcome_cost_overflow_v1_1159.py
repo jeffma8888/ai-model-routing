@@ -29,7 +29,7 @@ NO_DASH = ("\u2013", "\u2014")
 EDGE = 2 ** 1024 - 2 ** 970  # the least int that float() refuses, written apart from the code
 HUGE = 10 ** 5000  # more digits than the interpreter's limit for integer string conversion
 COST = "'cost_usd' must be a finite number >= 0: "
-TOKENS = "token counts must give a finite cost at the registry's prices: "
+TOKENS = "token counts must give a finite cost >= 0 at the registry's prices: "
 CLAUSE = ("v1.1159, spec, code and tests: `outcomes_from_rows` and `load_outcomes` refuse a row whose `cost_usd` is an "
           "`int` too large for a float in the words any invalid cost gets, and a token-form row whose cost is not "
           "finite, naming the row, where the first ended in `OverflowError` and the second was returned (row OUTC2)")
@@ -80,6 +80,19 @@ def _refused(call, words):
     assert str(info.value) == words
     assert info.value.__context__ is None and info.value.__cause__ is None
     return info.value
+
+
+class _NanFloat(float):
+    """A `float` subclass of value 1.0 whose `float()` is NaN (review iter-1156 must-fix 1)."""
+    def __float__(self):
+        return float("nan")
+
+
+class _NegativeProduct(int):
+    """An `int` subclass whose products are -1.0 (review iter-1156 must-fix 1)."""
+    def __mul__(self, other):
+        return -1.0
+    __rmul__ = __mul__
 
 
 def _registry(price_in=1e300, price_out=1.0, **kw):
@@ -178,6 +191,44 @@ def test_a_token_form_cost_that_is_not_finite_is_refused_naming_the_row(row):
     _refused(lambda: outcomes_from_rows(rows, registry), TOKENS + repr(rows[5]))
 
 
+def test_a_float_subclass_whose_float_is_no_cost_is_refused():
+    value = _NanFloat(1.0)
+    assert value == 1.0 and float(value) != float(value) and evaluate_module._is_cost(value)
+    row = _row(value)
+    _refused(lambda: outcomes_from_rows([row]), COST + repr(row))
+    both = _row(value, slice=" bad")  # its cost before its slice (the Order item)
+    _refused(lambda: outcomes_from_rows([both], slice_by="slice"), COST + repr(both))
+
+
+def test_a_count_whose_product_is_below_0_is_refused():
+    count = _NegativeProduct(1)
+    registry = _registry(1.0, 1.0)
+    assert registry.get(CHEAP).cost(count, 0) == -1e-06
+    row = _tokens(count, 0)
+    _refused(lambda: outcomes_from_rows([row], registry), TOKENS + repr(row))
+
+
+def test_a_token_form_cost_of_inf_comes_before_a_repeat_and_a_later_row():
+    # review iter-1156 should-fix 1: v1.1158 refused the repeat and the later row, returning the row
+    first, second = _tokens(10 ** 6), _tokens()
+    assert (first["task"], first["item"], first["model"]) == (second["task"], second["item"], second["model"])
+    _refused(lambda: outcomes_from_rows([first, second], _registry()), TOKENS + repr(second))
+    later = {"task": "t", "item": "q01", "model": CHEAP, "correct": 2, "cost_usd": 0.1}
+    _refused(lambda: outcomes_from_rows([second, later], _registry()), TOKENS + repr(second))
+    _refused(lambda: outcomes_from_rows([first, later], _registry()), "'correct' must be true or false: " + repr(later))
+
+
+def test_inside_a_callers_except_the_refusal_holds_the_callers_exception():
+    # review iter-1156 should-fix 2
+    row = _row(10 ** 400)
+    try:
+        raise OverflowError("the caller's")
+    except OverflowError as caller:
+        with pytest.raises(ValueError) as info:
+            outcomes_from_rows([row])
+        assert info.value.__context__ is caller and str(info.value) == COST + repr(row)
+
+
 def test_load_outcomes_and_evaluate_refuse_a_token_form_cost_of_inf(tmp_path):
     rows = _matrix()
     rows[2] = _tokens(item=rows[2]["item"])
@@ -242,11 +293,11 @@ def test_evaluate_delegation_reads_no_cost_usd():
 
 def test_the_code():
     source = inspect.getsource(evaluate_module._row_to_outcome)
-    assert source.count("if not _is_cost(cost):") == 1 and source.count("if not isfinite(cost):") == 1
-    assert "isinstance(cost, bool)" not in source and "v1.1159" in source
-    assert source.index("if not _is_cost(cost):") < source.index("cost = float(cost)")
+    assert source.count("if not _is_cost(cost) or not _is_cost(cost := float(cost)):") == 1
+    assert source.count("if not _is_cost(cost):") == 1 and "isfinite(cost)" not in source
+    assert "isinstance(cost, bool)" not in source and "v1.1159" in source and "cost = float(cost)" not in source
     assert source.index("cost = model.cost(tin, tout) / model.items_per_call") < source.index(
-        "if not isfinite(cost):") < source.index("name = None if slice_by is None")
+        "if not _is_cost(cost):") < source.index("name = None if slice_by is None")
     assert "v1.1159" in evaluate_module._is_cost.__doc__
 
 
@@ -288,7 +339,9 @@ def test_the_block_states_the_probe_the_rule_and_the_words_the_code_gives():
                   "`Exceeds the limit (4300) for integer string conversion`", "`<path>:<line>: invalid JSON: ...`",
                   "15,900 bytes of its 16,000-byte cap", "(row EVTOK1)", "row REG4's",
                   "`model_routing.__all__` keeps its 93 names", "tests/test_outcome_cost_overflow_v1_1159.py",
-                  "`from v1.1159 (row OUTC2)`"):
+                  "`from v1.1159 (row OUTC2)`", "review iter-1156 must-fix 1", "review iter-1156 should-fix 1",
+                  "review iter-1156 should-fix 2", "no matrix that `evaluate` scored at v1.1158",
+                  "`__float__` returns NaN", "`__mul__` returns -1.0", "NaN or `-1e-06`"):
         assert text.count(words) >= 1, words
     row = _row(10 ** 400)
     with pytest.raises(ValueError) as info:

@@ -192,7 +192,7 @@ def test_a_token_form_cost_that_overflows_is_refused_naming_the_row_and_evaluate
                "output_tokens": 0}
     with pytest.raises(ValueError) as info:  # from v1.1159 (row OUTC2)
         outcomes_from_rows(rows, registry)
-    assert str(info.value) == "token counts must give a finite cost at the registry's prices: " + repr(rows[0])
+    assert str(info.value) == "token counts must give a finite cost >= 0 at the registry's prices: " + repr(rows[0])
     outs = list(outcomes_from_rows(rows[1:], registry))
     outs.insert(0, Outcome("judge", "q00", CHEAP, False, float("inf")))  # such an Outcome built in code
     with pytest.raises(ValueError) as info:
