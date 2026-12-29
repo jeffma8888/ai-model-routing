@@ -10,12 +10,14 @@ import inspect
 import io
 import json
 import math
+import re
+import sys
 from pathlib import Path
 
 import pytest
 
 import model_routing
-from model_routing import Registry
+from model_routing import Model, Registry
 from model_routing.cli import main
 from model_routing.registry import PriceTier
 
@@ -141,28 +143,72 @@ def test_registry_load_names_the_file_and_the_row(tmp_path, name, value):
 
 
 @pytest.mark.parametrize("name", ["price_in", "price_out"])
-def test_select_prints_one_error_line_and_exits_2(tmp_path, name):
-    path = _write(tmp_path, _set_tier(name, 10 ** 400))
+@pytest.mark.parametrize("value", HUGE, ids=["10**309", "10**400"])  # review iter-1152 should-fix 1
+def test_select_prints_one_error_line_and_exits_2(tmp_path, name, value):
+    path = _write(tmp_path, _set_tier(name, value))
     code, out, err = _run(["select", TASK, "--registry", str(path)])
     assert code == 2 and out == ""
     assert err.count("\n") == 1 and err.endswith("\n")
     assert err.startswith(f"error: {path}: invalid model row {{'id': '{TIERED}', ")
-    assert err.rstrip("\n").endswith(f": {name}{WORDS}{10 ** 400!r}")
+    assert err.rstrip("\n").endswith(f": {name}{WORDS}{value!r}")
     assert "Traceback" not in err and "OverflowError" not in err
 
 
-@pytest.mark.parametrize("change", [
-    _set_tier("price_in", -1),
-    lambda row: row["price_tiers"][0].update(batch_price_in=10 ** 400, batch_price_out=1.0),
-    lambda row: row.update(price_in=10 ** 400),
+@pytest.mark.parametrize("change, field, value", [
+    (_set_tier("price_in", -1), "price_in", -1),
+    (lambda row: row["price_tiers"][0].update(batch_price_in=10 ** 400, batch_price_out=1.0),
+     "batch_price_in", 10 ** 400),
+    (lambda row: row.update(price_in=10 ** 400), "price_in", 10 ** 400),
 ], ids=["tier-price-minus-one", "tier-batch-price", "row-price"])
-def test_the_probe_controls_are_still_refused_naming_the_row(tmp_path, change):
+def test_the_probe_controls_are_still_refused_naming_the_row(tmp_path, change, field, value):
     path = _write(tmp_path, change)
     with pytest.raises(ValueError) as info:
         Registry.load(path)
-    assert str(info.value).startswith(f"{path}: invalid model row {{'id': '{TIERED}', ")
+    message = str(info.value)
+    assert message.startswith(f"{path}: invalid model row {{'id': '{TIERED}', ")
+    assert message.endswith(f": {field}{WORDS}{value!r}")  # review iter-1152 nit 2
     code, out, err = _run(["select", TASK, "--registry", str(path)])
     assert code == 2 and out == "" and err.startswith("error: ") and err.count("\n") == 1
+    assert err == f"error: {message}\n"
+
+
+def _limit():
+    limit = sys.get_int_max_str_digits()
+    if limit == 0:
+        pytest.skip("no limit for int string conversion in this interpreter")
+    return limit
+
+
+def test_an_int_of_the_repr_limits_digits_is_refused_in_v1_212s_words():
+    at = 10 ** (_limit() - 1)  # review iter-1152 must-fix 1
+    with pytest.raises(ValueError) as info:
+        PriceTier(1000, at, 2.0)
+    assert str(info.value) == f"price_in{WORDS}{at!r}"
+
+
+@pytest.mark.parametrize("name", ["price_in", "price_out"])
+def test_one_digit_more_raises_the_interpreters_words_as_a_models_own_price_does(name):
+    limit = _limit()
+    words = re.compile(rf"Exceeds the limit \({limit}( digits)?\) for integer string conversion")  # 3.10, then 3.11 on
+    prices = {"price_in": 1.0, "price_out": 2.0, name: 10 ** limit}
+    with pytest.raises(ValueError) as info:
+        PriceTier(1000, prices["price_in"], prices["price_out"])
+    assert words.match(str(info.value)) and WORDS not in str(info.value)
+    with pytest.raises(ValueError) as info:
+        Model(id="v/a", family="v", context_window=8000, **prices)
+    assert words.match(str(info.value))
+
+
+def test_a_file_that_holds_such_a_number_is_refused_as_not_json(tmp_path):
+    limit = _limit()
+    path = _write(tmp_path, _set_tier("price_out", 987654.25))  # a placeholder no other value of the file holds
+    text = path.read_text(encoding="utf-8")
+    assert text.count("987654.25") == 1
+    path.write_text(text.replace("987654.25", "1" + "0" * limit), encoding="utf-8")
+    with pytest.raises(ValueError) as info:
+        Registry.load(path)
+    assert re.match(re.escape(f"{path}: not JSON: Exceeds the limit ({limit}") + r"( digits)?\) for integer string ",
+                    str(info.value))
 
 
 def test_the_bundled_file_still_loads_with_its_tier():
@@ -210,7 +256,10 @@ def test_the_block_states_the_words_the_code_gives():
                   "prints that message on one `error:` line on stderr, exit 2, nothing on stdout",
                   "are both past a float's range is refused naming `price_in`",
                   "`10**300`, is still taken and stored as its `float`",
-                  "`1e308` on a call of 1,001 input tokens", "keeps its 93 names"):
+                  "`1e308` on a call of 1,001 input tokens", "keeps its 93 names",
+                  "`Exceeds the limit (4300) for integer string conversion` on 3.10 and `Exceeds the limit (4300 "
+                  "digits) ...` from 3.11, from that `!r`, naming no field",
+                  "refuses a file that holds such a number as `<path>: not JSON: ...` before any check"):
         assert text.count(words) == 1, words
 
 
