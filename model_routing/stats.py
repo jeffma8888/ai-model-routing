@@ -636,7 +636,9 @@ class Stats:
         cost, a finite number >= 0 that is not a bool, 0 with 0 trials. ``workflow_id``, each step and
         each route must be a ``str`` whose type is ``str`` itself, so a ``str`` subclass is refused, its
         type named (DESIGN 4.8 v1.1102). Raises ``ValueError`` and adds nothing when any argument is
-        invalid.
+        invalid. From v1.1162 the combination's runs with these added must not hold 1 or more successes with a
+        ``trials`` above ``_MAX_TRIALS``, the counts ``wilson_lower_bound`` refuses, checked after every other check
+        (DESIGN 4.3 v1.1162), so every combination held is one the bound computes on.
         """
         pairs = _check_workflow_routes(workflow_id, routes)
         if not (_is_int(successes) and _is_int(trials)):
@@ -653,7 +655,11 @@ class Stats:
         if not isfinite(total):
             raise ValueError(f"cost_usd {cost_usd!r} would take the summed cost of workflow "
                              f"{workflow_id!r} on {pairs!r} past the largest float")
-        self._workflows[key] = (held_successes + successes, held_trials + trials, total)
+        s, t = held_successes + successes, held_trials + trials
+        if s and t > _MAX_TRIALS:  # DESIGN 4.3 v1.1162: wilson_lower_bound's test, on the combination's runs
+            raise ValueError(f"trials would be {_shown(t)} on workflow {workflow_id!r} on {pairs!r} at "
+                             f"successes={_shown(s)}, too large for the bound's floating-point arithmetic")
+        self._workflows[key] = (s, t, total)
 
     def workflow_runs(self, workflow_id: str) -> Dict[Tuple[Tuple[str, str], ...], Tuple[int, int, float]]:
         """Each combination of the workflow with its successes, trials and summed cost, sorted by
@@ -760,7 +766,9 @@ class Stats:
         costs, label sources, rerun counts, side tokens and workflow runs, and both sides' times and
         recorded results files, this one's first (DESIGN 4.3 v1.990). A results file both sides record
         raises ``ValueError``, since its trials would count twice. From v1.1161 a key whose summed counts ``.add``
-        refuses for the bound's ceiling raises its ``ValueError``, naming the key (DESIGN 4.3 v1.1161)."""
+        refuses for the bound's ceiling raises its ``ValueError``, naming the key (DESIGN 4.3 v1.1161). From v1.1162 a
+        combination whose summed runs ``add_workflow_runs`` refuses for the ceiling raises its ``ValueError``, naming
+        the combination (DESIGN 4.3 v1.1162)."""
         both = [digest for digest in other._results if digest in self._results]
         if both:
             raise ValueError(f"results sha256 {both[0]} is recorded in both stats, so merging them would "
@@ -822,7 +830,8 @@ class Stats:
         results file recorded as merged (DESIGN 4.3 v1.990), and ``"results_items"``, a list of distinct
         16-hex-digit keys, each an item row recorded as merged (DESIGN 4.3 v1.1006). From v1.1161 a row ``.add``
         refuses for the bound's ceiling, alone or summed with earlier rows of its key, is refused naming the file
-        and the row (DESIGN 4.3 v1.1161).
+        and the row (DESIGN 4.3 v1.1161). From v1.1162 a ``workflow_runs`` row ``add_workflow_runs`` refuses for the
+        ceiling, alone or summed with earlier rows of its combination, is refused the same way (DESIGN 4.3 v1.1162).
         """
         raw = _json_value(path)
         if not isinstance(raw, dict) or not isinstance(raw.get("stats"), list):
