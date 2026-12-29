@@ -27,7 +27,9 @@ import pytest
 ROOT = Path(__file__).resolve().parents[1]
 TESTS = ROOT / "tests"
 LEFT_OPEN = "Implicitly cleaning up <HTTPError"
-# the files whose `HTTPError`s `OpenAICompatibleProvider.complete` catches, reads and does not close (row RW2)
+# the files whose `HTTPError`s `OpenAICompatibleProvider.complete` catches, reads and does not close (row RW2); the
+# pin is per file, so a new fake left open in one of them fails nothing until RW2 empties this (review iter-1147
+# nit 2)
 LIBRARY_LEAKS = (
     "test_provider_case_redaction.py", "test_provider_retry_after.py", "test_provider_time_left.py",
     "test_providers.py", "test_readme_redaction_v1_889.py", "test_redaction_case_limit_v1_890.py",
@@ -38,6 +40,8 @@ FETCH_FAKES = (
     "test_livecodebench_refused_attempts_v1_1142.py", "test_livecodebench_short_body_v1_1148.py",
     "test_livecodebench_wait_floor_v1_1116.py", "test_tau2_fetch_wait_v1_1129.py",
     "test_tau2_refusal_backoff_v1_1130.py", "test_tau2_refused_attempts_v1_1141.py")
+# the files that name `HTTPError` in a string or a comment alone, which `builders()` leaves out
+NAMES_ONLY = ("test_monitor_torn_line.py", "test_provider_chunked_reads.py")
 PLUGIN = '''
 import gc
 import json
@@ -142,12 +146,23 @@ def run(paths, tmp_path, name, rootdir=ROOT, inifile=None):
     return done, json.loads(report.read_text(encoding="utf-8"))
 
 
-def test_the_files_run_are_every_builder_and_the_two_lists_name_builders():
+def test_the_files_run_are_the_two_lists():
+    # review iter-1147 should-fix 1: the scan equals the two lists, so a new builder is listed as one or the other
     names = [path.name for path in builders()]
-    assert set(LIBRARY_LEAKS) <= set(names) and set(FETCH_FAKES) <= set(names)
+    assert sorted(names) == sorted(LIBRARY_LEAKS + FETCH_FAKES)
     assert not set(LIBRARY_LEAKS) & set(FETCH_FAKES)
     assert Path(__file__).name not in names
-    assert "test_provider_chunked_reads.py" not in names  # it names `HTTPError` in a string alone
+
+
+def test_a_file_that_names_http_error_and_builds_none_by_a_call_is_one_of_names_only():
+    # review iter-1147 should-fix 1: one that builds it another way (an alias, `getattr`) fails here, as
+    # tests/test_moved_z_gate.py fails a file that names `hashlib` and is no gate file
+    names = {path.name for path in builders()}
+    for path in sorted(TESTS.glob("test_*.py")):
+        if path.name != Path(__file__).name and "HTTPError" in path.read_text(encoding="utf-8"):
+            assert path.name in names or path.name in NAMES_ONLY, path.name
+    for name in NAMES_ONLY:
+        assert name not in names and "HTTPError" in (TESTS / name).read_text(encoding="utf-8"), name
 
 
 def test_the_guard_fails_a_fake_left_open_and_passes_one_closed(tmp_path):
@@ -165,7 +180,8 @@ def test_the_guard_fails_a_fake_left_open_and_passes_one_closed(tmp_path):
         "test_left_open_and_freed_at_once", "test_left_open_in_a_cycle"]
 
 
-def test_no_test_file_leaves_a_fake_http_error_open_but_the_library_s(tmp_path):
+def test_no_test_file_leaves_a_fake_http_error_open_but_the_library_leak_files(tmp_path):
+    # named ..._but_the_library_s until review iter-1147 nit 1
     if not warns_when_freed_open():
         pytest.skip("this interpreter gives no ResourceWarning for an HTTPError freed open (3.14 does)")
     done, failed = run(builders(), tmp_path, "builders")
