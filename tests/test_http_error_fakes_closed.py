@@ -156,7 +156,7 @@ def test_the_files_run_are_the_two_lists():
 
 def test_a_file_that_names_http_error_and_builds_none_by_a_call_is_one_of_names_only():
     # review iter-1147 should-fix 1: one that builds it another way (an alias, `getattr`) fails here, as
-    # tests/test_moved_z_gate.py fails a file that names `hashlib` and is no gate file
+    # tests/test_moved_z_gate.py fails a file that names a hash module and is no gate file
     names = {path.name for path in builders()}
     for path in sorted(TESTS.glob("test_*.py")):
         if path.name != Path(__file__).name and "HTTPError" in path.read_text(encoding="utf-8"):
