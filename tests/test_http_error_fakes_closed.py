@@ -29,7 +29,8 @@ TESTS = ROOT / "tests"
 LEFT_OPEN = "Implicitly cleaning up <HTTPError"
 # the files whose `HTTPError`s `OpenAICompatibleProvider.complete` catches, reads and, from v1.1152, closes
 PROVIDER_FAKES = (
-    "test_provider_case_redaction.py", "test_provider_error_closed_v1_1152.py", "test_provider_retry_after.py",
+    "test_provider_case_redaction.py", "test_provider_error_closed_restated_v1_1153.py",
+    "test_provider_error_closed_v1_1152.py", "test_provider_retry_after.py",
     "test_provider_time_left.py", "test_providers.py", "test_readme_redaction_v1_889.py",
     "test_redaction_case_limit_v1_890.py", "test_redaction_case_limit_v1_891.py")
 # the files whose `HTTPError`s the library read and did not close, each pinned to leak (review iter-1147 nit 2):

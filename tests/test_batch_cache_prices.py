@@ -236,13 +236,13 @@ def test_the_changelog_line_holds_v1_806_and_its_clause_has_left_the_status_line
     # named test_the_changelog_line_and_the_status_clause until row T131b (at v1.1134, review iter-1125
     # should-fix 1)
     changelog = CHANGELOG.read_text(encoding="utf-8").splitlines()
-    assert changelog[-347].startswith("- v1.806 (2026-12-04): spec, code and tests (4.1, 5.2, row CACHE6, part CACHE6a). ")
-    assert changelog[-347].isascii() and len(changelog[-347].encode("utf-8")) <= 600
+    assert changelog[-348].startswith("- v1.806 (2026-12-04): spec, code and tests (4.1, 5.2, row CACHE6, part CACHE6a). ")
+    assert changelog[-348].isascii() and len(changelog[-348].encode("utf-8")) <= 600
     assert sum(line.startswith("- v1.806 ") for line in changelog) == 1
     status = DESIGN.read_text(encoding="utf-8").splitlines()[2]
     # it led the line at v1.806, was second from v1.807 (row CACHE6b), third from v1.808 (row T87), fourth from
     # v1.809 (row T91) and fifth, the last, from v1.810 (row BUDGET3a), where v1.805's clause left the line; its own
     # clause left the line at v1.811 (row BUDGET3b), its CHANGELOG line staying
-    assert status.startswith("Status: v1.1152, 2026-12-29 (v1.1152, ")
+    assert status.startswith("Status: v1.1153, 2026-12-29 (v1.1153, ")
     assert "; v1.806, " not in status and "(row CACHE6a)" not in status
-    assert status.endswith("(row CI38i); earlier versions are in CHANGELOG.md)")
+    assert status.endswith("(row SPLIT1a); earlier versions are in CHANGELOG.md)")
