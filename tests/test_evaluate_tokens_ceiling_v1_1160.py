@@ -18,6 +18,7 @@ import pytest
 import model_routing
 from model_routing import Registry, load_outcomes, main, outcomes_from_rows
 from model_routing import tasks as tasks_module
+from model_routing.registry import Model
 evaluate_module = importlib.import_module("model_routing.evaluate")  # the package's `evaluate` is the function
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -36,7 +37,7 @@ AT_LEAST_0 = "token counts must be integers >= 0: "
 MARK = "refused naming the row from v1.1160 (4.2 v1.1160; restated at v1.1160)"
 CLAUSE = ("v1.1160, spec, code and tests: `outcomes_from_rows` and `load_outcomes` refuse a token-form row whose "
           "`input_tokens` or `output_tokens` is above `2**53`, naming the row, where `10**400` ended in `OverflowError` "
-          "from `Model.cost` and `2**53 + 1` was priced through a float that had lost a digit (row EVTOK1)")
+          "from `Model.cost` and `2**53 + 1` was priced as `2**53`, which no float tells apart from it (row EVTOK1)")
 LINE = ("- v1.1160 (2026-12-29): spec, code and tests (4.2, 12.1, row EVTOK1). `outcomes_from_rows` and `load_outcomes` "
         "refuse a token-form row whose `input_tokens` or `output_tokens` is above `2**53`, `token counts must be "
         "integers from 0 to 2**53: <row>`, so `model-routing evaluate --outcomes` prints one `error:` line, exit 2, "
@@ -189,6 +190,17 @@ def test_the_ceiling_comes_before_the_slice_the_repeat_and_a_later_row():
     assert str(info.value).startswith("a slice must be a non-empty string")
 
 
+def test_the_ceiling_comes_before_the_cost_check():
+    # review iter-1157 nit 1: at a price of 1e300 per million, 2**53 tokens cost inf, refused in 4.1 v1.1159's words,
+    # and 2**53 + 1 tokens, whose cost v1.1159 refused in those words, are refused for the count
+    registry = Registry([Model(id="a/cheap", family="a", price_in=1e300, price_out=1.0, context_window=1000)])
+    row = _row(model="a/cheap", input_tokens=CEILING)
+    _refused(lambda: outcomes_from_rows([row], registry),
+             "token counts must give a finite cost >= 0 at the registry's prices: " + repr(row))
+    row = _row(model="a/cheap", input_tokens=CEILING + 1)
+    _refused(lambda: outcomes_from_rows([row], registry), WORDS + repr(row))
+
+
 def test_an_int_subclass_whose_comparisons_say_it_is_small_is_refused_by_its_value():
     big = _SaysSmall(10 ** 400)
     assert not big > CEILING and big <= CEILING
@@ -265,7 +277,9 @@ def test_the_block_states_the_probe_the_rule_and_the_words_the_code_gives():
                   "`Exceeds the limit (4300) for integer string conversion`",
                   "more than 8.5 billion times the largest bundled `context_window`",
                   "`model_routing.__all__` keeps its 93 names", "tests/test_evaluate_tokens_ceiling_v1_1160.py",
-                  "`from v1.1160 (row EVTOK1)`", "review iter-1154 should-fix 3"):
+                  "`from v1.1160 (row EVTOK1)`", "review iter-1154 should-fix 3", "`float(2**53 + 1)` is `2**53`",
+                  "review iter-1157 should-fix 1", "review iter-1157 nit 1", "review iter-1157 nit 2",
+                  "review iter-1157 nit 3", "counts whose value a float holds exactly"):
         assert text.count(words) >= 1, words
     row = _row(input_tokens=CEILING + 1)
     with pytest.raises(ValueError) as info:
