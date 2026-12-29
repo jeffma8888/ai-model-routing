@@ -153,12 +153,14 @@ def test_a_float_bound_that_ties_the_bar_gives_v1_1138s_answer(success, confiden
 
 def test_a_max_items_past_a_floats_range_gets_its_answer_where_v1_1138_raised():
     # review iter-1133 should-fix 2: v1.1138's first bound at 10**400 raised OverflowError (row WIL1)
-    with pytest.raises(ValueError, match="^trials is too large for the bound's floating-point arithmetic, got "):
+    with pytest.raises(ValueError) as info:
         v1_1138(0.9, 0.8, 0.95, 10**400)  # from v1.1158 (row WIL1): the bound refuses the count v1.1138's raised at
+    assert str(info.value) == "trials is too large for the bound's floating-point arithmetic, got " + str(10**400)  # review iter-1155 should-fix 1
     assert items_needed(0.9, 0.8, 0.95, 10**400) == 74
     assert items_needed(0.5, 0.8, 0.95, 10**400) is None
-    with pytest.raises(ValueError, match="^max_items is too large for the bound's floating-point arithmetic, got "):
+    with pytest.raises(ValueError) as info:
         items_needed(0.5000000009, 0.5, 0.95, 10**400)  # no start; OverflowError until v1.1158 (row WIL1)
+    assert str(info.value) == "max_items is too large for the bound's floating-point arithmetic, got " + str(10**400)  # review iter-1155 should-fix 1
 
 
 def test_a_gap_below_one_billionth_has_no_start_and_scans_from_max_items(bounds):

@@ -111,8 +111,9 @@ def test_a_count_above_2_53_is_exact_and_one_a_float_cannot_hold_is_refused():
     stats = Stats()
     stats.add("t", A, n, n)
     assert stats.get("t", A) == (n, n)
-    with pytest.raises(ValueError, match="^trials is too large for the bound's floating-point arithmetic, got "):
+    with pytest.raises(ValueError) as info:
         wilson_lower_bound(1, 2**1024)  # OverflowError until v1.1158 (row WIL1)
+    assert str(info.value) == "trials is too large for the bound's floating-point arithmetic, got " + str(2**1024)  # review iter-1155 should-fix 1
     assert wilson_lower_bound(0, 2**1024) == 0.0
 
 

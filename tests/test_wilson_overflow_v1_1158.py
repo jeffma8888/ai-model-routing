@@ -101,12 +101,13 @@ def test_the_ceiling_is_the_largest_count_whose_4_n_n_a_float_holds():
     assert float(M + 1) == pytest.approx(6.7e153, rel=1e-2)
 
 
+@pytest.mark.parametrize("confidence", [1e-17, 1e-9, 0.5, 0.95, 0.9999999999999998])  # review iter-1155 nit 1
 @pytest.mark.parametrize("successes", [lambda n: 1, lambda n: n // 2, lambda n: n], ids=["1", "half", "all"])
-def test_the_bound_is_v1_1157s_at_the_ceiling_and_refused_above_it_where_the_formula_raised(successes):
-    assert wilson_lower_bound(successes(M), M) == v1_1157(successes(M), M)
+def test_the_bound_is_v1_1157s_at_the_ceiling_and_refused_above_it_where_the_formula_raised(successes, confidence):
+    assert wilson_lower_bound(successes(M), M, confidence) == v1_1157(successes(M), M, confidence)
     with pytest.raises(OverflowError):
-        v1_1157(successes(M + 1), M + 1)
-    _refused(lambda: wilson_lower_bound(successes(M + 1), M + 1), TRIALS + repr(M + 1))
+        v1_1157(successes(M + 1), M + 1, confidence)
+    _refused(lambda: wilson_lower_bound(successes(M + 1), M + 1, confidence), TRIALS + repr(M + 1))
 
 
 def test_the_bound_at_the_ceiling_has_its_values():
