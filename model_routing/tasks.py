@@ -16,6 +16,7 @@ ON_NO_MODEL_CHOICES = ("refuse", "best_available")
 FAILURE_POLICIES = ("none", "retry_same")
 LATENCY_UNKNOWN_CHOICES = ("allow", "deny")  # DESIGN 4.2 v1.628
 SLICE_KEYS = ("bar", "min_samples", "expected_input_tokens", "expected_output_tokens")
+_MAX_TOKENS = 2 ** 53  # a token count read as a float loses no digit, the ceiling of 4.6 v1.787 (DESIGN 4.2 v1.1156)
 CASCADE_KEYS = ("cheap", "strong", "signal")
 _SIGNAL = re.compile(r"[a-z0-9][a-z0-9._-]*")
 
@@ -141,8 +142,8 @@ def _check_slice(task_name: str, name, values) -> Dict[str, object]:
             ok = isinstance(value, (int, float)) and 0 <= value <= 1
         elif key == "min_samples":
             ok = isinstance(value, int) and value >= 1
-        else:
-            ok = isinstance(value, int) and value >= 0
+        else:  # DESIGN 4.2 v1.1156: a token count is at most 2**53
+            ok = isinstance(value, int) and 0 <= value <= _MAX_TOKENS
         if not ok:
             raise ValueError(f"task {task_name!r}: slice {name!r} has invalid {key} {_shown(value)}")
     return dict(values)
@@ -248,6 +249,8 @@ class Task:
     ``str``, None, a ``Fraction`` or a ``Decimal`` is refused where the task is built (DESIGN 4.2 v1.1136).
     From v1.1150 each refusal shows the value it names by ``_shown``, so an ``int`` too long for ``repr``, or a
     value whose ``repr`` raises, is refused naming the task and the field (DESIGN 4.2 v1.1150).
+    From v1.1156 ``expected_input_tokens`` and ``expected_output_tokens``, and a slice's values of them, are at most
+    ``2**53``, a count above it refused naming the task and the field (DESIGN 4.2 v1.1156).
     Invalid values raise ``ValueError`` at construction.
     """
 
@@ -300,6 +303,8 @@ class Task:
             if not _is_count(value, 0):
                 raise ValueError(f"task {self.name!r}: {key} must be an int >= 0 that is not a bool, "
                                  f"got {_shown(value)}")
+            if key != "max_fallbacks" and value > _MAX_TOKENS:  # DESIGN 4.2 v1.1156: right after its v1.984 check
+                raise ValueError(f"task {self.name!r}: {key} must be an int from 0 to 2**53, got {_shown(value)}")
         if self.on_no_model not in ON_NO_MODEL_CHOICES:
             raise ValueError(
                 f"task {self.name!r}: on_no_model must be one of {ON_NO_MODEL_CHOICES}")

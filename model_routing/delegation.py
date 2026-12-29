@@ -101,6 +101,14 @@ class DelegationDecision:
         return data
 
 
+def _sized(task: Task, input_tokens: int) -> Task:
+    """``task`` with ``expected_input_tokens`` set to ``input_tokens`` past a task's ``2**53`` ceiling (DESIGN 4.2
+    v1.1156): the delegate's call sizes (13.3) are sums of the caller's counts, priced as at v1.1155."""
+    sized = replace(task)
+    object.__setattr__(sized, "expected_input_tokens", input_tokens)
+    return sized
+
+
 def _count(name: str, value) -> int:
     if isinstance(value, bool) or not isinstance(value, int) or value < 0:
         raise ValueError(f"{name} must be an integer >= 0, got {value!r}")
@@ -249,9 +257,9 @@ class _WorkCallsRouter(Router):
     def __init__(self, router: Router, task: Task, brief_tokens: int, work_calls: int,
                  share: float = 1):
         # rule 5 checks the last call with every earlier output whole, whatever the share
-        last_call = replace(task, expected_input_tokens=brief_tokens
-                            + work_calls * task.expected_input_tokens
-                            + (work_calls - 1) * task.expected_output_tokens)
+        last_call = _sized(task, brief_tokens
+                           + work_calls * task.expected_input_tokens
+                           + (work_calls - 1) * task.expected_output_tokens)
         super().__init__(router.registry, {task.name: last_call}, router.stats, router.priors)
         self._router = router
         self._task = task
@@ -446,7 +454,7 @@ def decide_delegation(router: Router, task_name: str, parent_model: str,
     # is the v1.34 select, and K > 1 checks the last call and prices the K calls, a pair's
     # side by side (v1.686)
     if k == 1:
-        briefed = replace(task, expected_input_tokens=s_in + b)
+        briefed = _sized(task, s_in + b)
         sub = _PerCallRouter(router, task, briefed, _briefed_stats(router.stats, task.name, b))
     else:
         sub = _WorkCallsRouter(router, task, b, k, sigma)

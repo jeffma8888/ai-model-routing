@@ -162,6 +162,12 @@ def test_a_slice_still_refuses_its_values_in_its_own_words():
                          ("has invalid {key} {_shown(value)}", "has invalid {key} {value!r}")):
         assert source.count(shown) == 1
         source = source.replace(shown, plain)
+    # from v1.1156 (row TASKTOK1) a slice's token counts are at most 2**53 (DESIGN 4.2 v1.1156); put back to
+    # v1.1155's line, the source is again the one v1.984 pinned
+    ceiling = ("        else:  # DESIGN 4.2 v1.1156: a token count is at most 2**53\n"
+               "            ok = isinstance(value, int) and 0 <= value <= _MAX_TOKENS\n")
+    assert source.count(ceiling) == 1
+    source = source.replace(ceiling, "        else:\n            ok = isinstance(value, int) and value >= 0\n")
     source = source.encode("utf-8")
     assert hashlib.sha256(source).hexdigest() == "e2cb02b5cdc8f8bca9cdffc47ff6c4532eedb4859f395016f5b99ea6f310b933"
 

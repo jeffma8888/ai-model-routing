@@ -240,9 +240,11 @@ def test_a_value_whose_repr_returns_keeps_its_v1_1149_words(build, kw, message):
 
 @needs_limit
 def test_the_large_counts_the_rules_allow_still_build():
-    task = _task(min_samples=BIG, max_fallbacks=BIG, cache_miss_calls=BIG, expected_input_tokens=BIG,
-                 expected_output_tokens=BIG, max_delegation_depth=BIG)
+    # from v1.1156 (row TASKTOK1) the two token counts are at most 2**53 (DESIGN 4.2 v1.1156), so they build at it
+    task = _task(min_samples=BIG, max_fallbacks=BIG, cache_miss_calls=BIG, expected_input_tokens=2 ** 53,
+                 expected_output_tokens=2 ** 53, max_delegation_depth=BIG)
     assert task.min_samples == task.max_fallbacks == task.cache_miss_calls == BIG
+    assert task.expected_input_tokens == task.expected_output_tokens == 2 ** 53  # from v1.1156 (row TASKTOK1)
     assert _workflow(min_samples=BIG).min_samples == BIG
 
 
@@ -299,7 +301,8 @@ def test_no_refusal_of_the_checks_shows_a_value_by_repr_but_a_checked_name():
 def test_the_refusals_call_shown():
     calls = {name: sum(isinstance(n, ast.Call) and isinstance(n.func, ast.Name) and n.func.id == "_shown"
                        for n in ast.walk(function)) for name, function in _functions().items()}
-    assert calls == {"Task.__post_init__": 21, "Workflow.__post_init__": 8, "Cascade.__post_init__": 5,
+    # from v1.1156 (row TASKTOK1) Task.__post_init__ holds 22, the token-count ceiling's refusal added
+    assert calls == {"Task.__post_init__": 22, "Workflow.__post_init__": 8, "Cascade.__post_init__": 5,
                      "_workflow_checks": 7, "_check_families": 6, "_check_slice": 2,
                      "_check_task_name": 1}  # from v1.1151 (row TASK5a): exact, review iter-1145 should-fix 2
 
