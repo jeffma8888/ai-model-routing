@@ -26,7 +26,7 @@ from .evaluate import _check_run_options, _is_int, split_items
 from .registry import Registry
 from .router import NoModelClearsBar, Router
 from .stats import Stats
-from .tasks import Task
+from .tasks import _MAX_TOKENS, Task
 
 POINT_KEYS = ("context_tokens", "brief_tokens", "result_tokens", "carry_turns",
               "inline_separate_call")
@@ -54,6 +54,8 @@ def _row(row) -> Tuple[str, str, str, Row]:
     for key in ("input_tokens", "output_tokens"):
         if key not in row or not _is_int(row[key]) or row[key] < 0:
             raise ValueError(f"{key!r} must be an integer >= 0: {row!r}")
+        if row[key] > _MAX_TOKENS:  # DESIGN 4.2 v1.1157: each median _router reads holds v1.1156's ceiling
+            raise ValueError(f"{key!r} must be an integer from 0 to 2**53: {row!r}")
     return (row["task"], row["item"], row["model"],
             (row["correct"], row["input_tokens"], row["output_tokens"], _calls(row)))
 
