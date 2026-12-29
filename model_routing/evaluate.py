@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import hashlib
+import operator
 from dataclasses import dataclass
 from math import fsum, isfinite
 from pathlib import Path
@@ -12,7 +13,7 @@ from .monitor import _numbered_objects
 from .registry import Model, Registry
 from .router import FLAVORS, Router
 from .stats import Stats, wilson_lower_bound
-from .tasks import Task, _shown, _shown_slice, is_slice_name, parse_cascade_id
+from .tasks import _MAX_TOKENS, Task, _shown, _shown_slice, is_slice_name, parse_cascade_id
 
 PathLike = Union[str, Path]
 
@@ -66,6 +67,9 @@ def _row_to_outcome(row, registry: Optional[Registry], slice_by: Optional[str] =
             raise ValueError(f"token counts must be integers >= 0: {row!r}")
         if registry is None or row["model"] not in registry:
             raise ValueError(f"token-form row needs a registry that has {row['model']!r}")
+        if operator.index(tin) > _MAX_TOKENS or operator.index(tout) > _MAX_TOKENS:
+            # DESIGN 4.2 v1.1160: v1.1156's ceiling, by each count's int value, before Model.cost reads it as a float
+            raise ValueError(f"token counts must be integers from 0 to 2**53: {row!r}")
         model = registry.get(row["model"])  # v1.573: one item of a call of items_per_call items
         cost = model.cost(tin, tout) / model.items_per_call
         if not _is_cost(cost):  # DESIGN 4.1 v1.1159: prices that make it infinite, or a subclass's arithmetic
