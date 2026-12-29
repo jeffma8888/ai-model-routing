@@ -299,9 +299,9 @@ def test_no_refusal_of_the_checks_shows_a_value_by_repr_but_a_checked_name():
 def test_the_refusals_call_shown():
     calls = {name: sum(isinstance(n, ast.Call) and isinstance(n.func, ast.Name) and n.func.id == "_shown"
                        for n in ast.walk(function)) for name, function in _functions().items()}
-    assert calls["Task.__post_init__"] >= 20 and calls["Workflow.__post_init__"] >= 8
-    assert calls["Cascade.__post_init__"] >= 5 and calls["_workflow_checks"] >= 6
-    assert calls["_check_families"] >= 4 and calls["_check_slice"] >= 2
+    assert calls == {"Task.__post_init__": 21, "Workflow.__post_init__": 8, "Cascade.__post_init__": 5,
+                     "_workflow_checks": 7, "_check_families": 6, "_check_slice": 2,
+                     "_check_task_name": 1}  # from v1.1151 (row TASK5a): exact, review iter-1145 should-fix 2
 
 
 @pytest.mark.parametrize("cls", [Task, Cascade, Workflow])
@@ -354,13 +354,18 @@ def test_the_mark_is_in_the_two_restated_places_and_the_blocks_restated_item():
     assert "\n".join(lines[at:end]).count("restated at v1.1150, row TASK5") == 1
 
 
-def test_the_changelog_ends_with_v1_1150_and_the_status_line_leads_with_it():
+def test_the_changelog_holds_v1_1150_and_its_clause_comes_second_in_the_status_line():
+    # named test_the_changelog_ends_with_v1_1150_and_the_status_line_leads_with_it until v1.1151 (row TASK5a),
+    # whose line follows it and whose clause leads
     line = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")
-    assert line[-1] == LINE
-    assert line[-2].startswith("- v1.1149 (2026-12-27): ")
+    assert line[-2] == LINE
+    assert line[-3].startswith("- v1.1149 (2026-12-27): ")
+    assert line[-1].startswith("- v1.1151 (2026-12-28): ")  # from v1.1151 (row TASK5a)
     assert sum(x.startswith("- v1.1150 ") for x in line) == 1
     assert _no_dash(LINE) and len(LINE.encode("utf-8")) <= 600 and " bytes" not in LINE
     status = _lines()[2]
-    assert status.startswith("Status: v1.1150, 2026-12-27 (" + CLAUSE + "; v1.1149, docs and tests: ")
-    assert status.endswith("(row SPLIT1)" + END) and "(row EST1a)" not in status and "; v1.1145, " not in status
+    assert status.startswith("Status: v1.1151, 2026-12-28 (v1.1151, ")  # the newest version leads (each version moves this pin)
+    assert status.count("(row TASK5a); " + CLAUSE + "; v1.1149, docs and tests: ") == 1  # from v1.1151 (row TASK5a)
+    assert status.endswith("(row CI38h)" + END) and "(row EST1a)" not in status and "; v1.1145, " not in status  # from v1.1151 (row TASK5a)
+    assert "; v1.1146, " not in status and "(row SPLIT1)" not in status  # from v1.1151 (row TASK5a)
     assert status.count("; v1.") == 4 and _no_dash(status) and len(status.encode("utf-8")) <= 6000
