@@ -186,7 +186,10 @@ def test_select_over_a_stats_key_above_the_ceiling_prints_the_error_line_and_exi
                                            "successes": 1, "trials": BIG}]}), encoding="utf-8")
     assert main(["select", "faithfulness_judge", "--stats", str(path)]) == 2
     out, err = capsys.readouterr()
-    assert err == "error: " + TRIALS + str(BIG) + "\n"
+    row = {"task": "faithfulness_judge", "model": "anthropic/claude-haiku-5.5", "successes": 1, "trials": BIG}
+    assert out == "" and err == (f"error: {path}: trials would be {BIG} on 'anthropic/claude-haiku-5.5' on "
+                                 "'faithfulness_judge' at successes=1, too large for the bound's floating-point "
+                                 f"arithmetic: {row!r}\n")  # from v1.1161 (row STCNT1): Stats.load refuses the row
 
 
 def test_the_code():
@@ -216,10 +219,11 @@ def _block():
     return lines, at, end
 
 
-def test_the_block_ends_4_3_after_v1_1139s():
+def test_the_block_follows_v1_1139s_and_v1_1161s_follows_it():
+    # named test_the_block_ends_4_3_after_v1_1139s until v1.1161 (row STCNT1), whose block follows it
     lines, at, end = _block()
     assert lines[at - 1].startswith("  - Tests (tests/test_items_needed_start_v1_1139.py): ")
-    assert lines[end] == "" and lines[end + 1] == "### 4.4 Priors (`priors.py`)"
+    assert lines[end].startswith("- v1.1161 a stats key's counts within the bound's ceiling (row STCNT1, ")  # from v1.1161 (row STCNT1)
     head = max(i for i in range(at) if lines[i].startswith("### "))
     assert lines[head] == "### 4.3 Quality statistics (`stats.py`)"
     assert [x.split(":", 1)[0] for x in lines[at + 1:end]] == [
@@ -277,16 +281,18 @@ def test_the_changelog_holds_v1_1158_and_its_clause_comes_second_in_the_status_l
     # named test_the_changelog_ends_with_v1_1158_and_the_status_line_leads_with_it until v1.1159 (row OUTC2),
     # whose line follows it and whose clause leads
     line = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")
-    assert line[-3] == LINE
-    assert line[-4].startswith("- v1.1157 (2026-12-29): ")
-    assert line[-2].startswith("- v1.1159 (2026-12-29): ")  # from v1.1159 (row OUTC2)
-    assert line[-1].startswith("- v1.1160 (2026-12-29): ")  # from v1.1160 (row EVTOK1)
+    assert line[-4] == LINE
+    assert line[-5].startswith("- v1.1157 (2026-12-29): ")
+    assert line[-3].startswith("- v1.1159 (2026-12-29): ")  # from v1.1159 (row OUTC2)
+    assert line[-2].startswith("- v1.1160 (2026-12-29): ")  # from v1.1160 (row EVTOK1)
+    assert line[-1].startswith("- v1.1161 (2026-12-29): ")  # from v1.1161 (row STCNT1)
     assert sum(x.startswith("- v1.1158 ") for x in line) == 1
     assert _no_dash(LINE) and len(LINE.encode("utf-8")) <= 600 and " bytes" not in LINE
     status = _lines()[2]
-    assert status.startswith("Status: v1.1160, 2026-12-29 (v1.1160, ")  # the newest version leads (each version moves this pin)
+    assert status.startswith("Status: v1.1161, 2026-12-29 (v1.1161, ")  # the newest version leads (each version moves this pin)
     assert status.count("(row OUTC2); " + CLAUSE + "; v1.1157, spec, code and tests: ") == 1  # from v1.1159 (row OUTC2)
-    assert status.endswith("(row TASKTOK1)" + END) and "(row RW2a)" not in status and "; v1.1153, " not in status  # from v1.1160 (row EVTOK1)
+    assert status.endswith("(row DELEV1)" + END) and "(row RW2a)" not in status and "; v1.1153, " not in status  # from v1.1161 (row STCNT1)
     assert "; v1.1154, " not in status and "(row RW2b)" not in status  # from v1.1159 (row OUTC2)
     assert "; v1.1155, " not in status and "(row TIER1)" not in status  # from v1.1160 (row EVTOK1)
+    assert "; v1.1156, " not in status and "(row TASKTOK1)" not in status  # from v1.1161 (row STCNT1)
     assert status.count("; v1.") == 4 and _no_dash(status) and len(status.encode("utf-8")) <= 6000

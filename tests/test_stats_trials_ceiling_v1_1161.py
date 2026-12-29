@@ -1,0 +1,344 @@
+"""DESIGN 4.3 v1.1161 (row STCNT1, 4.3 v1.1158's Not in this version item, review iter-1155 must-fix 1 and nit 2):
+`Stats.add`, `Stats.load` and `Stats.merge` refuse counts that would leave a key at 1 or more successes with a
+`trials` above `_MAX_TRIALS`, the counts `wilson_lower_bound` refuses, naming the key (and `.load` the file and the
+row), and `_check_counts`' `invalid counts` shows its values by `_shown`, so a count past the interpreter's digit
+limit is named, where it raised the interpreter's own `ValueError`. Committed ahead of the code (v1.1161 red commit).
+"""
+
+import contextlib
+import hashlib
+import inspect
+import io
+import json
+from math import isqrt
+from pathlib import Path
+
+import pytest
+
+import model_routing
+from model_routing import Stats, main, wilson_lower_bound
+from model_routing import stats as stats_module
+
+ROOT = Path(__file__).resolve().parents[1]
+DESIGN = ROOT / "DESIGN.md"
+CHANGELOG = ROOT / "CHANGELOG.md"
+END = "; earlier versions are in CHANGELOG.md)"
+NO_DASH = ("\u2013", "\u2014")
+EDGE = 2 ** 1024 - 2 ** 970  # the least int that float() refuses, written apart from the code
+M = isqrt((EDGE - 1) // 4)  # the largest n whose 4 * n * n a float holds: _MAX_TRIALS, by a check apart from it
+BIG = 10 ** 400
+HUGE = 10 ** 5000  # more digits than the interpreter's limit for integer string conversion
+REPR_RAISED = "a value of type int whose repr raised"
+TASK, MODEL = "faithfulness_judge", "anthropic/claude-haiku-5.5"
+ROUTES = [("draft", "a/x"), ("check", "a/y")]
+MARK = "(4.3 v1.1161; restated at v1.1161)"
+CLAUSE = ("v1.1161, spec, code and tests: `Stats.add`, `Stats.load` and `Stats.merge` refuse counts that would leave a "
+          "key at 1 or more successes with a `trials` above `_MAX_TRIALS`, naming the key, and `.load` the file and "
+          "the row, where `select` over such a file named neither, and `invalid counts` shows a count past the digit "
+          "limit by `_shown` (row STCNT1)")
+LINE = ("- v1.1161 (2026-12-29): spec, code and tests (4.3, row STCNT1). `Stats.add`, `Stats.load` and `Stats.merge` "
+        "refuse counts that would leave a key at 1 or more successes with a `trials` above `_MAX_TRIALS`, the counts "
+        "`wilson_lower_bound` refuses, naming the key, and `.load` the file and the row, so `select` over such a file "
+        "names them, and `invalid counts` shows a count past the digit limit by `_shown`.")
+
+
+def words(trials, successes, model=MODEL, task=TASK):
+    """The block's Messages item, written apart from the code."""
+    return (f"trials would be {trials} on {model!r} on {task!r} at successes={successes}, too large for the bound's "
+            "floating-point arithmetic")
+
+
+def invalid(successes, trials):
+    return f"invalid counts: successes={successes}, trials={trials}"
+
+
+class _Odd(int):
+    """An `int` subclass whose own `__str__` differs from its `repr`."""
+    def __str__(self):
+        return "S"
+
+    def __repr__(self):
+        return "R"
+
+
+def _no_dash(text):
+    return text.isascii() and not any(d in text for d in NO_DASH)
+
+
+def _lines():
+    return DESIGN.read_text(encoding="utf-8").split("\n")
+
+
+def _refused(call, text):
+    with pytest.raises(ValueError) as info:
+        call()
+    assert type(info.value) is ValueError and str(info.value) == text
+    return info
+
+
+def _run(args):
+    out, err = io.StringIO(), io.StringIO()
+    with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
+        code = main(args)
+    return code, out.getvalue(), err.getvalue()
+
+
+def test_the_ceiling_is_v1_1158s():
+    assert stats_module._MAX_TRIALS == M and len(str(M)) == 154
+
+
+@pytest.mark.parametrize("successes", [1, M // 2, M], ids=["1", "half", "all"])
+def test_add_at_the_ceiling_is_taken(successes):
+    stats = Stats()
+    stats.add(TASK, MODEL, successes, M)
+    assert stats.get(TASK, MODEL) == (successes, M)
+    assert wilson_lower_bound(successes, M) >= 0.0  # a key the bound computes on
+
+
+@pytest.mark.parametrize("successes, trials", [(1, M + 1), ((M + 1) // 2, M + 1), (M + 1, M + 1), (1, BIG),
+                                               (BIG, BIG)],
+                         ids=["1-of-M+1", "half-of-M+1", "all-of-M+1", "1-of-10**400", "all-of-10**400"])
+def test_add_above_the_ceiling_is_refused_in_the_blocks_words_and_adds_nothing(successes, trials):
+    stats = Stats()
+    _refused(lambda: stats.add(TASK, MODEL, successes, trials), words(trials, successes))
+    assert stats.get(TASK, MODEL) == (0, 0) and stats.items() == []
+    with pytest.raises(ValueError, match="^trials is too large for the bound's floating-point arithmetic, got "):
+        wilson_lower_bound(successes, trials)  # the counts the bound refuses
+
+
+@pytest.mark.parametrize("trials", [M + 1, BIG, HUGE], ids=["M+1", "10**400", "10**5000"])
+def test_0_successes_are_taken_at_any_trials(trials):
+    stats = Stats()
+    stats.add(TASK, MODEL, 0, trials)
+    assert stats.get(TASK, MODEL) == (0, trials) and wilson_lower_bound(0, trials) == 0.0
+
+
+def test_the_message_names_the_key():
+    _refused(lambda: Stats().add("code_correctness_judge", "openai/gpt-6-luna", 3, BIG),
+             words(BIG, 3, "openai/gpt-6-luna", "code_correctness_judge"))
+    assert words(BIG, 3, "openai/gpt-6-luna", "code_correctness_judge").startswith(
+        "trials would be " + str(BIG) + " on 'openai/gpt-6-luna' on 'code_correctness_judge' at successes=3, ")
+
+
+@pytest.mark.parametrize("held, added, total", [((1, M), (0, 1), (1, M + 1)), ((0, BIG), (1, 1), (1, BIG + 1)),
+                                                ((1, M), (1, M), (2, 2 * M))],
+                         ids=["0-of-1-onto-1-of-M", "1-of-1-onto-0-of-10**400", "M-onto-M"])
+def test_a_sum_above_the_ceiling_is_refused_naming_the_sum_and_adds_nothing(held, added, total):
+    stats = Stats()
+    stats.add(TASK, MODEL, *held, input_tokens=10, output_tokens=5, token_trials=1)
+    _refused(lambda: stats.add(TASK, MODEL, *added, input_tokens=7, output_tokens=3, token_trials=1),
+             words(total[1], total[0]))
+    assert stats.get(TASK, MODEL) == held and stats.tokens(TASK, MODEL) == (10, 5, 1)
+
+
+def test_a_sum_at_the_ceiling_is_taken():
+    stats = Stats()
+    stats.add(TASK, MODEL, 1, M - 1)
+    stats.add(TASK, MODEL, 0, 1)
+    assert stats.get(TASK, MODEL) == (1, M)
+
+
+def _write(path, rows, **more):
+    path.write_text(json.dumps(dict({"stats": rows}, **more)), encoding="utf-8")
+    return path
+
+
+def _row(successes, trials, task=TASK, model=MODEL):
+    return {"task": task, "model": model, "successes": successes, "trials": trials}
+
+
+def test_load_refuses_the_row_naming_the_file_the_key_and_the_row(tmp_path):
+    row = _row(1, BIG)
+    path = _write(tmp_path / "stats.json", [_row(40, 50, "code_correctness_judge"), row])
+    _refused(lambda: Stats.load(path), f"{path}: {words(BIG, 1)}: {row!r}")
+
+
+def test_load_refuses_the_row_whose_sum_with_an_earlier_row_is_above_it(tmp_path):
+    first, second = _row(1, M), _row(0, 1)
+    path = _write(tmp_path / "stats.json", [first, second])
+    _refused(lambda: Stats.load(path), f"{path}: {words(M + 1, 1)}: {second!r}")
+    assert Stats.load(_write(tmp_path / "one.json", [first])).get(TASK, MODEL) == (1, M)
+
+
+def test_load_refuses_it_ahead_of_a_later_bad_row_and_the_lists_after_the_rows(tmp_path):
+    row = _row(1, BIG)
+    later = {"task": TASK, "model": "a/x", "successes": 1}
+    path = _write(tmp_path / "stats.json", [row, later], results_sha256="not a list", results_items=7,
+                  workflow_runs="not a list")
+    _refused(lambda: Stats.load(path), f"{path}: {words(BIG, 1)}: {row!r}")
+    alone = _write(tmp_path / "later.json", [_row(1, 3), later])
+    with pytest.raises(ValueError, match="stats row missing 'trials'"):
+        Stats.load(alone)  # the later row's refusal, v1.1160's, where the earlier row is within the ceiling
+
+
+def test_load_takes_0_successes_at_any_trials(tmp_path):
+    path = _write(tmp_path / "stats.json", [_row(0, BIG)])
+    assert Stats.load(path).get(TASK, MODEL) == (0, BIG)
+
+
+def test_merge_refuses_a_sum_above_it_naming_the_key_and_leaves_both_sides():
+    one, other = Stats(), Stats()
+    one.add(TASK, MODEL, 1, M)
+    other.add("code_correctness_judge", MODEL, 1, 2)
+    other.add(TASK, MODEL, 1, M)
+    _refused(lambda: one.merge(other), words(2 * M, 2))
+    assert one.get(TASK, MODEL) == (1, M) and other.get(TASK, MODEL) == (1, M)
+    assert one.merge(Stats()).get(TASK, MODEL) == (1, M)
+
+
+def test_merge_checks_its_results_first():
+    digest = hashlib.sha256(b"results").hexdigest()
+    one, other = Stats(), Stats()
+    for stats in (one, other):
+        stats.add(TASK, MODEL, 1, M)
+        stats.record_results(digest)
+    with pytest.raises(ValueError, match=f"^results sha256 {digest} is recorded in both stats"):
+        one.merge(other)
+
+
+def test_select_names_the_file_the_key_and_the_row(tmp_path):
+    row = _row(1, BIG)
+    path = _write(tmp_path / "stats.json", [row])
+    code, out, err = _run(["select", TASK, "--stats", str(path)])
+    assert (code, out) == (2, "") and err == f"error: {path}: {words(BIG, 1)}: {row!r}\n"
+
+
+def test_calibrate_refuses_a_sum_above_it_and_keeps_the_stats_file(tmp_path):
+    stats = Stats()
+    stats.add("t", "a/m", 1, M)
+    path = tmp_path / "stats.json"
+    stats.save(path)
+    before = path.read_bytes()
+    results = tmp_path / "results.jsonl"
+    results.write_text(json.dumps({"task": "t", "model": "a/m", "item": "q0", "correct": True}) + "\n",
+                       encoding="ascii")
+    files = sorted(p.name for p in tmp_path.iterdir())
+    code, out, err = _run(["calibrate", "--results", str(results), "--stats", str(path)])
+    assert (code, out) == (2, "") and err == "error: " + words(M + 1, 2, "a/m", "t") + "\n"
+    assert path.read_bytes() == before and sorted(p.name for p in tmp_path.iterdir()) == files
+
+
+def test_invalid_counts_past_the_digit_limit_are_shown_by_shown():
+    both = invalid(REPR_RAISED, REPR_RAISED)
+    _refused(lambda: wilson_lower_bound(HUGE + 1, HUGE), both)
+    _refused(lambda: Stats().add(TASK, MODEL, HUGE + 1, HUGE), both)
+    _refused(lambda: Stats().add(TASK, MODEL, -HUGE, 1), invalid(REPR_RAISED, 1))
+    _refused(lambda: Stats().add_workflow_runs("flow", ROUTES, HUGE + 1, HUGE, 1.0), both)
+
+
+def test_invalid_counts_keep_their_words():
+    _refused(lambda: Stats().add(TASK, MODEL, -1, 2), invalid(-1, 2))
+    _refused(lambda: wilson_lower_bound(4, 3), invalid(4, 3))
+    _refused(lambda: Stats().add_workflow_runs("flow", ROUTES, 2, 1, 0.1), invalid(2, 1))
+    _refused(lambda: wilson_lower_bound(BIG + 1, BIG), invalid(BIG + 1, BIG))
+
+
+def test_an_int_subclass_is_shown_by_its_repr_not_its_str():
+    assert f"{_Odd(4)}" == "S" and repr(_Odd(4)) == "R"
+    _refused(lambda: wilson_lower_bound(_Odd(4), 3), invalid("R", 3))
+
+
+def test_a_call_v1_1160_refused_keeps_its_words():
+    for call in (lambda t: Stats().add(TASK, MODEL, 1, t, escalated=0),
+                 lambda t: Stats().add(TASK, MODEL, 1, t, input_tokens=5),
+                 lambda t: Stats().add(" " + TASK, MODEL, 1, t),
+                 lambda t: Stats().add(TASK, MODEL, 1, t, latencies_ms=[1.0, -1.0])):
+        with pytest.raises(ValueError) as small:
+            call(3)
+        with pytest.raises(ValueError) as big:
+            call(BIG)
+        assert str(big.value) == str(small.value) and "too large" not in str(big.value)
+
+
+def test_the_code():
+    add = inspect.getsource(stats_module.Stats.add)
+    assert add.count("if s and t > _MAX_TRIALS:  # DESIGN 4.3 v1.1161") == 1
+    assert add.index("not isfinite(self._cost.get(key, 0.0) + c)") < add.index("if s and t > _MAX_TRIALS:") < add.index(
+        "self._counts[key] = ")
+    counts = inspect.getsource(stats_module._check_counts)
+    assert "successes={_shown(successes)}, trials={_shown(trials)}" in counts
+    assert "successes={successes}, trials={trials}" not in counts
+    assert "v1.1161" in stats_module.Stats.add.__doc__
+
+
+def test_the_package_keeps_its_names():
+    assert len(model_routing.__all__) == 93
+
+
+def _block():
+    lines = _lines()
+    [at] = [i for i, x in enumerate(lines) if x.startswith("- v1.1161 a stats key's counts within the bound's ceiling "
+                                                         "(row STCNT1, ")]
+    end = next(i for i in range(at + 1, len(lines)) if not lines[i].startswith("  - "))
+    return lines, at, end
+
+
+def test_the_block_ends_4_3_after_v1_1158s():
+    lines, at, end = _block()
+    assert lines[at - 1].startswith("  - Tests (tests/test_wilson_overflow_v1_1158.py): ")
+    assert lines[end] == "" and lines[end + 1] == "### 4.4 Priors (`priors.py`)"
+    head = max(i for i in range(at) if lines[i].startswith("### "))
+    assert lines[head] == "### 4.3 Quality statistics (`stats.py`)"
+    assert [x.split(":", 1)[0] for x in lines[at + 1:end]] == [
+        "  - Rule", "  - Order", "  - Messages", "  - Commands", "  - No major version", "  - Not in this version",
+        "  - Unchanged", "  - Restated in place", "  - Code", "  - Tests (tests/test_stats_trials_ceiling_v1_1161.py)"]
+    for x in lines[at:end]:
+        assert _no_dash(x) and len(x.encode("utf-8")) <= 6000 and "``" not in x
+
+
+def test_the_block_states_the_probe_the_rule_and_the_words_the_code_gives():
+    lines, at, end = _block()
+    text = "\n".join(lines[at:end])
+    for item in ("`Stats().add('faithfulness_judge', 'anthropic/claude-haiku-5.5', 1, 10**400)`",
+                 "`(1, _MAX_TRIALS + 1)` and `(10**400, 10**400)` were held",
+                 "`(0, 1)` added to a key at `(1, _MAX_TRIALS)` and `(1, 1)` added to a key at `(0, 10**400)`",
+                 "`error: trials is too large for the bound's floating-point arithmetic, got ` and the 401 digits",
+                 "naming neither the file, the task, the model nor the row", "`(2, 2 * _MAX_TRIALS)`",
+                 "saved the file with that key at `(2, _MAX_TRIALS + 1)` and the results file's sha256 recorded",
+                 "where v1.1160 saved the sum and the results file's sha256 and then exited 2",
+                 "`Exceeds the limit (4300) for integer string conversion` on 3.10",
+                 "`successes and trials > _MAX_TRIALS`", "At 0 successes any `trials` is taken",
+                 "and so is a key at the ceiling itself", "alone or summed with earlier rows of its key",
+                 "only an `int` subclass's own `__str__` or `__format__` no longer decides it",
+                 "`ValueError: trials would be <T> on '<model>' on '<task>' at successes=<S>, too large for the "
+                 "bound's floating-point arithmetic`", "`<path>: <message>: <row>`", "at most 4,300 digits (4.8 v1.1137)",
+                 "`invalid counts: successes=a value of type int whose repr raised, trials=a value of type int whose "
+                 "repr raised`", "`invalid counts: successes=-1, trials=2` keeps its words",
+                 "`error: FILE: trials would be `", "exit 2 and nothing on stdout", "the stats file keeping its bytes",
+                 "about `6.7 * 10**153` trials", "(row STCNT2)", "`model_routing.__all__` keeps its 93 names",
+                 "tests/test_stats_trials_ceiling_v1_1161.py", "`from v1.1161 (row STCNT1)`",
+                 "review iter-1155 must-fix 1 and nit 2"):
+        assert text.count(item) >= 1, item
+    assert len(str(BIG)) == 401
+    with pytest.raises(ValueError) as info:
+        Stats().add(TASK, MODEL, 1, BIG)
+    template = str(info.value).replace(str(BIG), "<T>", 1).replace(repr(MODEL), "'<model>'", 1).replace(
+        repr(TASK), "'<task>'", 1).replace("successes=1,", "successes=<S>,", 1)
+    assert "`ValueError: " + template + "`" in text
+
+
+def test_the_two_restated_items_gain_their_clauses():
+    lines = _lines()
+    [commands] = [x for x in lines if x.startswith("  - Commands: `main` prints a `ValueError` on one `error:` line on "
+                                                   "stderr and exits 2 (10), so `plan --success 0.5000000009 ")]
+    assert commands.count("the line names neither the task nor the model (row STCNT1), and from v1.1161 `Stats.load` "
+                          "refuses that file's row, its line naming the file, the key and the row " + MARK +
+                          ". The router, ") == 1
+    [not_in] = [x for x in lines if x.startswith("  - Not in this version: `Stats.add` and `Stats.load` take a count "
+                                                 "above `_MAX_TRIALS` ")]
+    assert not_in.endswith("for a count of more digits than its limit (row STCNT1), both changed from v1.1161: `.add` "
+                           "and `.load` refuse such a count at 1 or more successes naming the key, and `invalid "
+                           "counts` shows its values by `_shown` " + MARK + ".")
+    assert "\n".join(lines).count(MARK) == 3  # the two items and this block's Restated in place item
+
+
+def test_the_changelog_ends_with_v1_1161_and_the_status_line_leads_with_it():
+    line = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")
+    assert line[-1] == LINE
+    assert line[-2].startswith("- v1.1160 (2026-12-29): ")
+    assert sum(x.startswith("- v1.1161 ") for x in line) == 1
+    assert _no_dash(LINE) and len(LINE.encode("utf-8")) <= 600 and " bytes" not in LINE
+    status = _lines()[2]
+    assert status.startswith("Status: v1.1161, 2026-12-29 (" + CLAUSE + "; v1.1160, spec, code and tests: ")
+    assert status.endswith("(row DELEV1)" + END) and "(row TASKTOK1)" not in status and "; v1.1156, " not in status
+    assert status.count("; v1.") == 4 and _no_dash(status) and len(status.encode("utf-8")) <= 6000
