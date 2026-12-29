@@ -180,7 +180,11 @@ class PriceTier:
             raise ValueError(f"above_input_tokens must be an int >= 1, got {above!r}")
         for name in ("price_in", "price_out"):
             value = getattr(self, name)
-            if not _is_price(value):
+            try:
+                finite = _is_price(value)
+            except OverflowError:  # an int too large for a float (DESIGN 4.1 v1.1155)
+                finite = False
+            if not finite:
                 raise ValueError(f"{name} must be a finite number >= 0, got {value!r}")
             object.__setattr__(self, name, float(value))
         if (self.batch_price_in is None) != (self.batch_price_out is None):  # DESIGN 4.1 v1.779
