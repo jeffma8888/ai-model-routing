@@ -81,7 +81,9 @@ def _is_int(value: object) -> bool:
 
 def _check_counts(successes: int, trials: int) -> None:
     if not (_is_int(successes) and _is_int(trials)):  # DESIGN 4.3 v1.1073: the rule Stats.load applies
-        raise ValueError(f"counts must be ints that are not bools, got successes={successes!r}, trials={trials!r}")
+        # DESIGN 4.3 v1.1161 (review iter-1158 should-fix 1): shown by _shown, so a count past the digit limit is named
+        raise ValueError(f"counts must be ints that are not bools, got successes={_shown(successes)}, "
+                         f"trials={_shown(trials)}")
     if successes < 0 or trials < 0 or successes > trials:
         # DESIGN 4.3 v1.1161: shown by _shown, so a count past the interpreter's digit limit is still named
         raise ValueError(f"invalid counts: successes={_shown(successes)}, trials={_shown(trials)}")
@@ -638,8 +640,8 @@ class Stats:
         """
         pairs = _check_workflow_routes(workflow_id, routes)
         if not (_is_int(successes) and _is_int(trials)):
-            raise ValueError(f"workflow run counts must be ints that are not bools, got "
-                             f"successes={successes!r}, trials={trials!r}")
+            raise ValueError(f"workflow run counts must be ints that are not bools, got "  # DESIGN 4.3 v1.1161
+                             f"successes={_shown(successes)}, trials={_shown(trials)}")
         _check_counts(successes, trials)
         if not _is_cost(cost_usd):
             raise ValueError(f"cost_usd must be a finite number >= 0 that is not a bool, got {cost_usd!r}")
@@ -757,7 +759,8 @@ class Stats:
         """Return a new Stats with the summed counts, token totals, cache totals, escalations,
         costs, label sources, rerun counts, side tokens and workflow runs, and both sides' times and
         recorded results files, this one's first (DESIGN 4.3 v1.990). A results file both sides record
-        raises ``ValueError``, since its trials would count twice."""
+        raises ``ValueError``, since its trials would count twice. From v1.1161 a key whose summed counts ``.add``
+        refuses for the bound's ceiling raises its ``ValueError``, naming the key (DESIGN 4.3 v1.1161)."""
         both = [digest for digest in other._results if digest in self._results]
         if both:
             raise ValueError(f"results sha256 {both[0]} is recorded in both stats, so merging them would "
@@ -817,7 +820,9 @@ class Stats:
         ``leaf_output_tokens`` and ``side_trials``, all five integers or none (DESIGN 4.3 v1.671).
         The object may also hold ``"results_sha256"``, a list of distinct sha256 hex digests, each a
         results file recorded as merged (DESIGN 4.3 v1.990), and ``"results_items"``, a list of distinct
-        16-hex-digit keys, each an item row recorded as merged (DESIGN 4.3 v1.1006).
+        16-hex-digit keys, each an item row recorded as merged (DESIGN 4.3 v1.1006). From v1.1161 a row ``.add``
+        refuses for the bound's ceiling, alone or summed with earlier rows of its key, is refused naming the file
+        and the row (DESIGN 4.3 v1.1161).
         """
         raw = _json_value(path)
         if not isinstance(raw, dict) or not isinstance(raw.get("stats"), list):

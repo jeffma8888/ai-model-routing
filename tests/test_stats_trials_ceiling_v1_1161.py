@@ -226,6 +226,25 @@ def test_invalid_counts_past_the_digit_limit_are_shown_by_shown():
     _refused(lambda: Stats().add_workflow_runs("flow", ROUTES, HUGE + 1, HUGE, 1.0), both)
 
 
+def test_the_type_messages_past_the_digit_limit_are_shown_by_shown():
+    # review iter-1158 should-fix 1
+    words_ = "counts must be ints that are not bools, got successes=" + REPR_RAISED + ", trials=1.5"
+    _refused(lambda: wilson_lower_bound(HUGE, 1.5), words_)
+    _refused(lambda: Stats().add(TASK, MODEL, HUGE, 1.5), words_)
+    _refused(lambda: Stats().add(TASK, MODEL, 1.5, -HUGE),
+             "counts must be ints that are not bools, got successes=1.5, trials=" + REPR_RAISED)
+    _refused(lambda: Stats().add_workflow_runs("flow", ROUTES, HUGE, 1.5, 1.0),
+             "workflow run counts must be ints that are not bools, got successes=" + REPR_RAISED + ", trials=1.5")
+    _refused(lambda: Stats().add(TASK, MODEL, 1, 2.5), "counts must be ints that are not bools, got successes=1, "
+             "trials=2.5")  # a value whose repr works keeps its bytes
+
+
+def test_the_ceiling_message_past_the_digit_limit_is_shown_by_shown():
+    # review iter-1158 nit 2
+    _refused(lambda: Stats().add(TASK, MODEL, 1, HUGE), words(REPR_RAISED, 1))
+    _refused(lambda: Stats().add(TASK, MODEL, HUGE, HUGE), words(REPR_RAISED, REPR_RAISED))
+
+
 def test_invalid_counts_keep_their_words():
     _refused(lambda: Stats().add(TASK, MODEL, -1, 2), invalid(-1, 2))
     _refused(lambda: wilson_lower_bound(4, 3), invalid(4, 3))
@@ -248,6 +267,15 @@ def test_a_call_v1_1160_refused_keeps_its_words():
         with pytest.raises(ValueError) as big:
             call(BIG)
         assert str(big.value) == str(small.value) and "too large" not in str(big.value)
+    # review iter-1158 nit 1: the two checks on held counts come first too
+    _refused(lambda: Stats().add(TASK, MODEL, 1, BIG, rerun_items=BIG + 1, consistent_items=0),
+             f"rerun_items would be {BIG + 1} on {MODEL!r} on {TASK!r}, over its trials={BIG}")
+    stats = Stats()
+    stats.add(TASK, "proc:check@v1", 1, 3, cost_usd=1e308)
+    _refused(lambda: stats.add(TASK, "proc:check@v1", 1, BIG, cost_usd=1e308),
+             "cost_usd 1e+308 would take the summed cost of 'proc:check@v1' on 'faithfulness_judge' past the "
+             "largest float")
+    assert stats.get(TASK, "proc:check@v1") == (1, 3)
 
 
 def test_the_code():
@@ -259,6 +287,11 @@ def test_the_code():
     assert "successes={_shown(successes)}, trials={_shown(trials)}" in counts
     assert "successes={successes}, trials={trials}" not in counts
     assert "v1.1161" in stats_module.Stats.add.__doc__
+    for doc in (stats_module.Stats.load.__doc__, stats_module.Stats.merge.__doc__):  # review iter-1158 nit 4
+        assert "From v1.1161 a" in doc and "(DESIGN 4.3 v1.1161)" in doc
+    assert inspect.getsource(stats_module.Stats.add_workflow_runs).count(
+        'f"successes={_shown(successes)}, trials={_shown(trials)}")') == 1
+    assert "{successes!r}" not in counts and "{trials!r}" not in counts
 
 
 def test_the_package_keeps_its_names():
@@ -305,9 +338,11 @@ def test_the_block_states_the_probe_the_rule_and_the_words_the_code_gives():
                  "`invalid counts: successes=a value of type int whose repr raised, trials=a value of type int whose "
                  "repr raised`", "`invalid counts: successes=-1, trials=2` keeps its words",
                  "`error: FILE: trials would be `", "exit 2 and nothing on stdout", "the stats file keeping its bytes",
-                 "about `6.7 * 10**153` trials", "(row STCNT2)", "`model_routing.__all__` keeps its 93 names",
+                 "about `6.7 * 10**153` trials", "`model_routing.__all__` keeps its 93 names",
                  "tests/test_stats_trials_ceiling_v1_1161.py", "`from v1.1161 (row STCNT1)`",
-                 "review iter-1155 must-fix 1 and nit 2"):
+                 "review iter-1155 must-fix 1 and nit 2", "review iter-1158 should-fix 1", "(row STCNT3, review "
+                 "iter-1158 nit 5)", "(row STCNT2, review iter-1158 must-fix 1)", "review iter-1158 nit 4",
+                 "review iter-1158 nit 1", "review iter-1158 nit 2"):
         assert text.count(item) >= 1, item
     assert len(str(BIG)) == 401
     with pytest.raises(ValueError) as info:
