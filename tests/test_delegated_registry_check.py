@@ -267,14 +267,14 @@ def test_the_changelog_holds_v1_906_before_v1_907_and_its_clause_left_the_status
     # named test_the_changelog_ends_with_v1_906_and_the_status_line_leads_with_it until v1.907 (row DOC84),
     # whose line follows it and whose clause leads
     last = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")
-    assert last[-254].startswith("- v1.905 (2026-12-11): ")
-    line = last[-253]
-    assert last[-252].startswith("- v1.907 (2026-12-11): ")  # from v1.907 (row DOC84)
-    assert last[-251].startswith("- v1.908 (2026-12-11): ")  # from v1.908 (row DEADLINE10)
-    assert last[-250].startswith("- v1.909 (2026-12-11): ")  # from v1.909 (row DOC89)
-    assert last[-249].startswith("- v1.910 (2026-12-11): ")  # from v1.910 (row ENSEMBLE1a)
-    assert last[-248].startswith("- v1.911 (2026-12-11): ")  # from v1.911 (row DOC90)
-    assert last[-247].startswith("- v1.912 (2026-12-11): ")  # from v1.912 (row ENSEMBLE1b)
+    assert last[-255].startswith("- v1.905 (2026-12-11): ")
+    line = last[-254]
+    assert last[-253].startswith("- v1.907 (2026-12-11): ")  # from v1.907 (row DOC84)
+    assert last[-252].startswith("- v1.908 (2026-12-11): ")  # from v1.908 (row DEADLINE10)
+    assert last[-251].startswith("- v1.909 (2026-12-11): ")  # from v1.909 (row DOC89)
+    assert last[-250].startswith("- v1.910 (2026-12-11): ")  # from v1.910 (row ENSEMBLE1a)
+    assert last[-249].startswith("- v1.911 (2026-12-11): ")  # from v1.911 (row DOC90)
+    assert last[-248].startswith("- v1.912 (2026-12-11): ")  # from v1.912 (row ENSEMBLE1b)
     assert line.startswith("- v1.906 (2026-12-11): spec, code and tests (7, row VAL2). `.call_delegated` given no "
                            "`harness` checks each entry of its decision's route against the registry")
     assert line.count("raises `ValueError` before the `deadline_s` check, any clock read, ID, hold, reservation, "
@@ -283,9 +283,9 @@ def test_the_changelog_holds_v1_906_before_v1_907_and_its_clause_left_the_status
     assert line.isascii() and len(line.encode("utf-8")) <= 600 and not any(d in line for d in NO_DASH)
     assert sum(x.startswith("- v1.906 ") for x in last) == 1
     status = DESIGN.read_text(encoding="utf-8").split("\n")[2]
-    assert status.startswith("Status: v1.1158, 2026-12-29 (v1.1158, ")  # from v1.913 (row ENSEMBLE2), whose clause leads
+    assert status.startswith("Status: v1.1159, 2026-12-29 (v1.1159, ")  # from v1.913 (row ENSEMBLE2), whose clause leads
     assert "; v1.907, " not in status and "(row DOC84)" not in status  # from v1.912 (row ENSEMBLE1b)
     assert "; v1.906, " not in status and "(row VAL2)" not in status  # from v1.911 (row DOC90)
     assert "; v1.905, " not in status and "(row DEADLINE9)" not in status  # from v1.910 (row ENSEMBLE1a)
-    assert status.endswith("the error closed (row RW2b); earlier versions are in CHANGELOG.md)")
+    assert status.endswith("ended in `OverflowError` (row TIER1); earlier versions are in CHANGELOG.md)")
     assert status.count("; v1.") == 4 and "(row DEADLINE7)" not in status and status.isascii()

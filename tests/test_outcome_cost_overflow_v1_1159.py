@@ -1,0 +1,321 @@
+"""DESIGN 4.1 v1.1159 (row OUTC2, 12.1 v1.1143's Not in this version item; 12.1, v1.573 and v1.1143, 4.1 v1.1155):
+`outcomes_from_rows` and `load_outcomes` refuse a row whose `cost_usd` is an `int` too large for a float in the words any
+invalid cost gets, `'cost_usd' must be a finite number >= 0: <row>`, where `isfinite` raised `OverflowError: int too
+large to convert to float`, and a token-form row whose cost is not finite, naming the row, where it was returned as an
+`Outcome` of cost `inf`. Committed ahead of the code (v1.1159 red commit).
+"""
+
+import contextlib
+import importlib
+import inspect
+import io
+import json
+import sys
+from pathlib import Path
+
+import pytest
+
+import model_routing
+from model_routing import load_outcomes, main, outcomes_from_rows
+from model_routing import delegation_eval as delegation_module
+from model_routing.registry import Model, Registry, Variant
+evaluate_module = importlib.import_module("model_routing.evaluate")  # the package's `evaluate` is the function
+
+ROOT = Path(__file__).resolve().parents[1]
+DESIGN = ROOT / "DESIGN.md"
+CHANGELOG = ROOT / "CHANGELOG.md"
+END = "; earlier versions are in CHANGELOG.md)"
+NO_DASH = ("\u2013", "\u2014")
+EDGE = 2 ** 1024 - 2 ** 970  # the least int that float() refuses, written apart from the code
+HUGE = 10 ** 5000  # more digits than the interpreter's limit for integer string conversion
+COST = "'cost_usd' must be a finite number >= 0: "
+TOKENS = "token counts must give a finite cost at the registry's prices: "
+CLAUSE = ("v1.1159, spec, code and tests: `outcomes_from_rows` and `load_outcomes` refuse a row whose `cost_usd` is an "
+          "`int` too large for a float in the words any invalid cost gets, and a token-form row whose cost is not "
+          "finite, naming the row, where the first ended in `OverflowError` and the second was returned (row OUTC2)")
+LINE = ("- v1.1159 (2026-12-29): spec, code and tests (4.1, 12.1, row OUTC2). `outcomes_from_rows` and `load_outcomes` "
+        "refuse a row whose `cost_usd` is an `int` too large for a float, `'cost_usd' must be a finite number >= 0: "
+        "<row>`, and a token-form row whose cost is not finite, naming the row, so `model-routing evaluate "
+        "--outcomes` prints one `error:` line, exit 2, where the first ended in `OverflowError` and the second was "
+        "returned as an `Outcome` of cost `inf`.")
+PAST = [2 * 10 ** 308, EDGE, 10 ** 400, -10 ** 400]
+PAST_IDS = ["2*10**308", "2**1024-2**970", "10**400", "-10**400"]
+CHEAP, BEST = "a/cheap", "a/best"
+
+
+def _no_dash(text):
+    return text.isascii() and not any(d in text for d in NO_DASH)
+
+
+def _lines():
+    return DESIGN.read_text(encoding="utf-8").split("\n")
+
+
+def _row(cost, **kw):
+    return dict({"task": "t", "item": "q00", "model": CHEAP, "correct": True, "cost_usd": cost}, **kw)
+
+
+def _matrix():
+    """40 items of task `t`: the cheap model right on 30 at 0.001, the best on all at 0.01 (v1.971's gzip matrix)."""
+    return [{"task": "t", "item": f"q{i:02d}", "model": m, "correct": m == BEST or i % 4 != 0, "cost_usd": c}
+            for i in range(40) for m, c in ((CHEAP, 0.001), (BEST, 0.01))]
+
+
+def _write(tmp_path, rows):
+    path = tmp_path / "matrix.jsonl"
+    path.write_text("".join(json.dumps(r) + "\n" for r in rows), encoding="utf-8")
+    return path
+
+
+def _run(args):
+    out, err = io.StringIO(), io.StringIO()
+    with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
+        code = main(args)
+    return code, out.getvalue(), err.getvalue()
+
+
+def _refused(call, words):
+    with pytest.raises(ValueError) as info:
+        call()
+    assert str(info.value) == words
+    assert info.value.__context__ is None and info.value.__cause__ is None
+    return info.value
+
+
+def _registry(price_in=1e300, price_out=1.0, **kw):
+    return Registry([Model(id=CHEAP, family="a", price_in=price_in, price_out=price_out, context_window=1000, **kw)])
+
+
+def _tokens(tin=10 ** 12, tout=0, model=CHEAP, **kw):
+    return dict({"task": "t", "item": "q00", "model": model, "correct": True, "input_tokens": tin,
+                 "output_tokens": tout}, **kw)
+
+
+@pytest.mark.parametrize("value", PAST, ids=PAST_IDS)
+def test_a_cost_past_a_floats_range_is_refused_in_the_cost_words(value):
+    row = _row(value)
+    _refused(lambda: outcomes_from_rows([row]), COST + repr(row))
+
+
+def test_the_309_digit_cost_has_309_digits_and_the_edge_is_the_least_int_float_refuses():
+    assert len(str(2 * 10 ** 308)) == 309 and len(str(10 ** 400)) == 401
+    with pytest.raises(OverflowError):
+        float(EDGE)
+    assert float(EDGE - 1) == sys.float_info.max
+
+
+@pytest.mark.parametrize("value", PAST, ids=PAST_IDS)
+def test_the_row_is_refused_wherever_it_stands(value):
+    rows = _matrix()
+    rows[37] = dict(rows[37], cost_usd=value)
+    _refused(lambda: outcomes_from_rows(rows), COST + repr(rows[37]))
+
+
+@pytest.mark.parametrize("value", PAST, ids=PAST_IDS)
+def test_load_outcomes_refuses_it_naming_the_row(tmp_path, value):
+    rows = _matrix()
+    rows[3] = dict(rows[3], cost_usd=value)
+    path = _write(tmp_path, rows)
+    _refused(lambda: load_outcomes(path), COST + repr(rows[3]))
+
+
+@pytest.mark.parametrize("value", PAST, ids=PAST_IDS)
+def test_evaluate_outcomes_prints_one_error_line_and_exits_2(tmp_path, value):
+    rows = _matrix()
+    rows[3] = dict(rows[3], cost_usd=value)
+    code, out, err = _run(["evaluate", "--outcomes", str(_write(tmp_path, rows))])
+    assert code == 2 and out == ""
+    assert err == "error: " + COST + repr(rows[3]) + "\n"
+    assert "Traceback" not in err and "OverflowError" not in err
+
+
+def test_the_matrix_without_such_a_cost_still_evaluates(tmp_path):
+    code, out, err = _run(["evaluate", "--outcomes", str(_write(tmp_path, _matrix()))])
+    assert code == 0 and out.startswith("bar 0.8, cost_effective\n") and err == ""
+
+
+@pytest.mark.parametrize("value, want", [(10 ** 308, 1e308), (EDGE - 1, sys.float_info.max), (0, 0.0), (7, 7.0)],
+                         ids=["10**308", "2**1024-2**970-1", "0", "7"])
+def test_a_cost_a_float_holds_is_taken_as_its_float(value, want):
+    [o] = outcomes_from_rows([_row(value)])
+    assert type(o.cost_usd) is float and o.cost_usd == want
+    assert repr(float(EDGE - 1)) == "1.7976931348623157e+308"
+
+
+def test_an_int_past_the_repr_limit_raises_the_interpreters_value_error(tmp_path):
+    with pytest.raises(ValueError) as info:
+        outcomes_from_rows([_row(HUGE)])
+    assert str(info.value).startswith("Exceeds the limit (4300") and "cost_usd" not in str(info.value)
+    assert type(info.value) is ValueError
+    path = tmp_path / "long.jsonl"
+    path.write_text('{"task": "t", "item": "q00", "model": "a/cheap", "correct": true, "cost_usd": 1'
+                    + "0" * 5000 + "}\n", encoding="utf-8")
+    with pytest.raises(ValueError) as info:
+        load_outcomes(path)
+    assert str(info.value).startswith(f"{path}:1: invalid JSON: Exceeds the limit (4300")
+
+
+@pytest.mark.parametrize("value", [-1, -0.5, float("nan"), float("inf"), float("-inf"), True, False, "0.1", None,
+                                   [0.1]], ids=["-1", "-0.5", "nan", "inf", "-inf", "True", "False", "str", "None",
+                                                "list"])
+def test_each_control_value_keeps_its_words(value):
+    row = _row(value)
+    _refused(lambda: outcomes_from_rows([row]), COST + repr(row))
+
+
+@pytest.mark.parametrize("row", [_tokens(), _tokens(0, 10 ** 12, ), _tokens(10 ** 6, 10 ** 6)],
+                         ids=["input", "output", "the-sum"])
+def test_a_token_form_cost_that_is_not_finite_is_refused_naming_the_row(row):
+    registry = _registry(1e300, 1e300) if row["output_tokens"] == 10 ** 12 else (
+        _registry(1.5e302, 1.5e302) if row["input_tokens"] == 10 ** 6 else _registry())
+    model = registry.get(CHEAP)
+    assert model.cost(row["input_tokens"], row["output_tokens"]) == float("inf")
+    if row["input_tokens"] == 10 ** 6:
+        assert 10 ** 6 * 1.5e302 < sys.float_info.max  # each side finite, their sum not
+    _refused(lambda: outcomes_from_rows([row], registry), TOKENS + repr(row))
+    rows = [r for r in _matrix() if r["model"] == CHEAP]
+    rows[5] = dict(row, item=rows[5]["item"])
+    _refused(lambda: outcomes_from_rows(rows, registry), TOKENS + repr(rows[5]))
+
+
+def test_load_outcomes_and_evaluate_refuse_a_token_form_cost_of_inf(tmp_path):
+    rows = _matrix()
+    rows[2] = _tokens(item=rows[2]["item"])
+    path = _write(tmp_path, rows)
+    _refused(lambda: load_outcomes(path, _registry()), TOKENS + repr(rows[2]))
+    registry = tmp_path / "models.json"
+    registry.write_text(json.dumps({"models": [
+        {"id": CHEAP, "family": "a", "price_in": 1e300, "price_out": 1.0, "context_window": 1000},
+        {"id": BEST, "family": "a", "price_in": 1.0, "price_out": 1.0, "context_window": 1000}]}), encoding="utf-8")
+    code, out, err = _run(["evaluate", "--outcomes", str(path), "--registry", str(registry)])
+    assert code == 2 and out == "" and err == "error: " + TOKENS + repr(rows[2]) + "\n"
+
+
+def test_a_route_with_items_per_call_is_checked_on_the_items_share():
+    route = "a/cheap@x4"
+    registry = Registry([Model(id=route, family="a", price_in=1e300, price_out=1.0, context_window=1000,
+                               variant=Variant(name="x4", items_per_call=4))])
+    assert registry.get(route).items_per_call == 4
+    row = _tokens(model=route)
+    _refused(lambda: outcomes_from_rows([row], registry), TOKENS + repr(row))
+    [o] = outcomes_from_rows([_tokens(10 ** 6, model=route)], registry)
+    assert o.cost_usd == 1e300 / 4
+
+
+def test_a_finite_token_form_cost_is_taken():
+    [o] = outcomes_from_rows([_tokens(10 ** 6)], _registry())
+    assert o.cost_usd == 1e300
+    [o] = outcomes_from_rows([_tokens(10 ** 6, 10 ** 6)], _registry(1.5e302, 1e302))
+    assert o.cost_usd == (10 ** 6 * 1.5e302 + 10 ** 6 * 1e302) / 1_000_000
+
+
+def test_the_order_of_the_checks():
+    # a check v1.1158 made first keeps its words
+    _refused(lambda: outcomes_from_rows([_row(10 ** 400, correct=2)]),
+             "'correct' must be true or false: " + repr(_row(10 ** 400, correct=2)))
+    cascade = {"task": "t", "item": "q00", "model": "a/cheap>a/best", "correct": True, "cost_usd": 10 ** 400}
+    _refused(lambda: outcomes_from_rows([cascade]), "a cascade row needs 'escalated' true or false: " + repr(cascade))
+    _refused(lambda: outcomes_from_rows([dict(cascade, escalated=True)]),
+             COST + repr(dict(cascade, escalated=True)))
+    stray = _tokens(model="a/other")
+    _refused(lambda: outcomes_from_rows([stray], _registry()), "token-form row needs a registry that has 'a/other'")
+    negative = _tokens(-1)
+    _refused(lambda: outcomes_from_rows([negative], _registry()), "token counts must be integers >= 0: " + repr(negative))
+    # the cost before the slice: a row with both faults is refused for its cost
+    both = _row(10 ** 400, slice=" bad")
+    _refused(lambda: outcomes_from_rows([both], slice_by="slice"), COST + repr(both))
+    both = _tokens(slice=" bad")
+    _refused(lambda: outcomes_from_rows([both], _registry(), slice_by="slice"), TOKENS + repr(both))
+    # a cost_usd is used and token counts are ignored (12.1), so a token-form fault beside it is not read
+    with_counts = _row(0.5, input_tokens=10 ** 12, output_tokens=0)
+    [o] = outcomes_from_rows([with_counts], _registry())
+    assert o.cost_usd == 0.5
+
+
+def test_evaluate_delegation_reads_no_cost_usd():
+    source = inspect.getsource(delegation_module._row)
+    assert "cost_usd" not in source
+    row = {"task": "t", "item": "q00", "model": CHEAP, "correct": True, "input_tokens": 5, "output_tokens": 3,
+           "cost_usd": 10 ** 400}
+    assert delegation_module._row(row) == ("t", "q00", CHEAP, (True, 5, 3, None))
+
+
+def test_the_code():
+    source = inspect.getsource(evaluate_module._row_to_outcome)
+    assert source.count("if not _is_cost(cost):") == 1 and source.count("if not isfinite(cost):") == 1
+    assert "isinstance(cost, bool)" not in source and "v1.1159" in source
+    assert source.index("if not _is_cost(cost):") < source.index("cost = float(cost)")
+    assert source.index("cost = model.cost(tin, tout) / model.items_per_call") < source.index(
+        "if not isfinite(cost):") < source.index("name = None if slice_by is None")
+    assert "v1.1159" in evaluate_module._is_cost.__doc__
+
+
+def test_the_package_keeps_its_names():
+    assert len(model_routing.__all__) == 93
+
+
+def _block():
+    lines = _lines()
+    [at] = [i for i, x in enumerate(lines) if x.startswith("- v1.1159 an outcome row's cost past a float's range "
+                                                         "(row OUTC2, ")]
+    end = next(i for i in range(at + 1, len(lines)) if not lines[i].startswith("  - "))
+    return lines, at, end
+
+
+def test_the_block_ends_4_1_after_v1_1155s():
+    lines, at, end = _block()
+    assert lines[at - 1].startswith("  - Tests (tests/test_tier_prices_overflow_v1_1155.py): ")
+    assert lines[end] == "" and lines[end + 1] == "### 4.2 Task (`tasks.py`)"
+    head = max(i for i in range(at) if lines[i].startswith("### "))
+    assert lines[head] == "### 4.1 Model and Registry (`registry.py`)"
+    assert [x.split(":", 1)[0] for x in lines[at + 1:end]] == [
+        "  - Rule", "  - Order", "  - Messages", "  - Why 4.1 and not 12.1", "  - No major version",
+        "  - Delegation rows", "  - Not in this version", "  - Unchanged", "  - Restated in place", "  - Code",
+        "  - Tests (tests/test_outcome_cost_overflow_v1_1159.py)"]
+    for x in lines[at:end]:
+        assert _no_dash(x) and len(x.encode("utf-8")) <= 6000 and "``" not in x
+
+
+def test_the_block_states_the_probe_the_rule_and_the_words_the_code_gives():
+    lines, at, end = _block()
+    text = "\n".join(lines[at:end])
+    for words in ("`OverflowError: int too large to convert to float`", "`2 * 10**308` (309 digits)",
+                  "`2**1024 - 2**970` (the least `int` that `float` refuses)", "`10**400` or `-10**400`",
+                  "`10**308` and `2**1024 - 2**970 - 1` were taken as `1e+308` and `1.7976931348623157e+308`",
+                  "a `price_in` of `1e300` and `input_tokens` of `10**12`", "`Outcome` of cost `inf`",
+                  "`'cost_usd' must be a finite number >= 0: <row>`",
+                  "`ValueError: " + TOKENS + "<row>`", "one `error:` line, exit 2 and nothing on stdout",
+                  "`Exceeds the limit (4300) for integer string conversion`", "`<path>:<line>: invalid JSON: ...`",
+                  "15,900 bytes of its 16,000-byte cap", "(row EVTOK1)", "row REG4's",
+                  "`model_routing.__all__` keeps its 93 names", "tests/test_outcome_cost_overflow_v1_1159.py",
+                  "`from v1.1159 (row OUTC2)`"):
+        assert text.count(words) >= 1, words
+    row = _row(10 ** 400)
+    with pytest.raises(ValueError) as info:
+        outcomes_from_rows([row])
+    assert str(info.value) == COST + repr(row) and COST.endswith(": ")
+    assert "`" + COST + "<row>`" in text
+    row = _tokens()
+    with pytest.raises(ValueError) as info:
+        outcomes_from_rows([row], _registry())
+    assert str(info.value) == TOKENS + repr(row)
+
+
+def test_the_12_1_not_in_this_version_item_is_restated_in_place():
+    [item] = [x for x in _lines() if x.startswith("  - Not in this version: an item of `outcomes` that is no "
+                                                  "`Outcome`, a `dict` say, still ends in an `AttributeError`; ")]
+    assert item.endswith("and `evaluate` now refuses it in these words (row OUTC2; review iter-1137 should-fix 2; "
+                         "from v1.1159 both rows are refused, 4.1 v1.1159; restated at v1.1159).")
+    assert item.count("still raises `OverflowError` from `isfinite`") == 1
+
+
+def test_the_changelog_ends_with_v1_1159_and_the_status_line_leads_with_it():
+    line = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")
+    assert line[-1] == LINE
+    assert line[-2].startswith("- v1.1158 (2026-12-29): ")
+    assert sum(x.startswith("- v1.1159 ") for x in line) == 1
+    assert _no_dash(LINE) and len(LINE.encode("utf-8")) <= 600 and " bytes" not in LINE
+    status = _lines()[2]
+    assert status.startswith("Status: v1.1159, 2026-12-29 (" + CLAUSE + "; v1.1158, spec, code and tests: ")
+    assert status.endswith("(row TIER1)" + END) and "(row RW2b)" not in status and "; v1.1154, " not in status
+    assert status.count("; v1.") == 4 and _no_dash(status) and len(status.encode("utf-8")) <= 6000

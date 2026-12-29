@@ -231,11 +231,12 @@ def test_the_package_keeps_its_names():
     assert len(model_routing.__all__) == 93
 
 
-def test_the_block_ends_4_1_after_v1_1128s_tests_item():
+def test_the_block_follows_v1_1128s_tests_item_and_v1_1159s_follows_it():
+    # named test_the_block_ends_4_1_after_v1_1128s_tests_item until v1.1159 (row OUTC2), whose block follows it
     at, block = _block()
     lines = _lines()
     assert lines[at - 1].startswith("  - Tests (tests/test_scope_misses_v1_1128.py): ")
-    assert lines[at + len(block)] == "" and lines[at + len(block) + 1] == "### 4.2 Task (`tasks.py`)"
+    assert lines[at + len(block)].startswith("- v1.1159 an outcome row's cost past a float's range (row OUTC2, ")  # from v1.1159 (row OUTC2)
     assert block[0].startswith("- v1.1155 a price tier's prices past a float's range (row TIER1, SCOUT iter 1150 "
                                "probe; 4.1 v1.212, v1.779, v1.976): to v1.1154 `PriceTier` checked ")
     heads = [x.split(":")[0] for x in block[1:]]
@@ -268,22 +269,26 @@ def test_the_not_in_this_version_item_holds():
     assert tier.price_in == 1e308 and 1001 * tier.price_in == math.inf
 
 
-def test_the_changelog_holds_v1_1155_and_its_clause_comes_second_in_the_status_line():
+def test_the_changelog_holds_v1_1155_and_its_clause_ends_the_status_line():
     # named test_the_changelog_ends_with_v1_1155_and_the_status_line_leads_with_it until v1.1156 (row TASKTOK1),
-    # whose line follows it and whose clause leads
+    # whose line follows it and whose clause leads, and
+    # test_the_changelog_holds_v1_1155_and_its_clause_comes_second_in_the_status_line until v1.1159 (row OUTC2),
+    # whose clause made v1.1155's the line's last
     line = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")
-    assert line[-4] == LINE
-    assert line[-5].startswith("- v1.1154 (2026-12-29): ")
-    assert line[-3].startswith("- v1.1156 (2026-12-29): ")  # from v1.1156 (row TASKTOK1)
-    assert line[-2].startswith("- v1.1157 (2026-12-29): ")  # from v1.1157 (row DELEV1)
-    assert line[-1].startswith("- v1.1158 (2026-12-29): ")  # from v1.1158 (row WIL1)
+    assert line[-5] == LINE
+    assert line[-6].startswith("- v1.1154 (2026-12-29): ")
+    assert line[-4].startswith("- v1.1156 (2026-12-29): ")  # from v1.1156 (row TASKTOK1)
+    assert line[-3].startswith("- v1.1157 (2026-12-29): ")  # from v1.1157 (row DELEV1)
+    assert line[-2].startswith("- v1.1158 (2026-12-29): ")  # from v1.1158 (row WIL1)
+    assert line[-1].startswith("- v1.1159 (2026-12-29): ")  # from v1.1159 (row OUTC2)
     assert sum(x.startswith("- v1.1155 ") for x in line) == 1
     assert _no_dash(LINE) and len(LINE.encode("utf-8")) <= 600 and " bytes" not in LINE
     status = _lines()[2]
-    assert status.startswith("Status: v1.1158, 2026-12-29 (v1.1158, ")  # the newest version leads (each version moves this pin)
-    assert status.count("(row TASKTOK1); " + CLAUSE + "; v1.1154, docs and tests: ") == 1  # from v1.1156 (row TASKTOK1)
-    assert status.endswith("(row RW2b)" + END) and "(row TASK5)" not in status and "; v1.1150, " not in status  # from v1.1158 (row WIL1)
+    assert status.startswith("Status: v1.1159, 2026-12-29 (v1.1159, ")  # the newest version leads (each version moves this pin)
+    assert status.endswith("(row TASKTOK1); " + CLAUSE + END)  # from v1.1159 (row OUTC2), the line's last
+    assert status.endswith("(row TIER1)" + END) and "(row TASK5)" not in status and "; v1.1150, " not in status  # from v1.1159 (row OUTC2)
     assert "; v1.1151, " not in status and "(row TASK5a)" not in status  # from v1.1156 (row TASKTOK1)
     assert "; v1.1152, " not in status and "(row RW2)" not in status  # from v1.1157 (row DELEV1)
     assert "; v1.1153, " not in status and "(row RW2a)" not in status  # from v1.1158 (row WIL1)
+    assert "; v1.1154, " not in status and "(row RW2b)" not in status  # from v1.1159 (row OUTC2)
     assert status.count("; v1.") == 4 and _no_dash(status) and len(status.encode("utf-8")) <= 6000
