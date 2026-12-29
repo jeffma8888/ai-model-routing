@@ -1,0 +1,255 @@
+"""DESIGN 4.2 v1.1157 (row DELEV1, review iter-1153 should-fix 2; 4.2 v1.1156, 13.9 v1.19, v1.35 and v1.74):
+`evaluate_delegation` refuses an outcome row whose `input_tokens` or `output_tokens` is above `2**53`, naming the row,
+so the medians `_router` builds its task from stay within v1.1156's ceiling, where such a median ended in that task's
+field message, naming no row, and `10**400` ended v1.1155's run in `OverflowError`. Committed ahead of the code
+(v1.1157 red commit).
+"""
+
+import inspect
+import sys
+from pathlib import Path
+
+import pytest
+
+import model_routing
+from model_routing import Registry, evaluate_delegation
+from model_routing import delegation_eval, tasks as tasks_module
+
+ROOT = Path(__file__).resolve().parents[1]
+DESIGN = ROOT / "DESIGN.md"
+CHANGELOG = ROOT / "CHANGELOG.md"
+MODELS = ROOT / "model_routing" / "data" / "models.json"
+END = "; earlier versions are in CHANGELOG.md)"
+NO_DASH = ("\u2013", "\u2014")
+PAIR = ("anthropic/claude-haiku-5.5", "openai/gpt-6-luna")
+POINT = {"context_tokens": 1000, "brief_tokens": 100, "result_tokens": 50, "carry_turns": 1,
+         "inline_separate_call": False}
+KEYS = ["input_tokens", "output_tokens"]
+CEILING = 2 ** 53
+ABOVE = [2 ** 53 + 1, 10 ** 400]
+ABOVE_IDS = ["2**53+1", "10**400"]
+NO_FIT = "no model fits the delegated work: task 't', parent 'anthropic/claude-haiku-5.5', point 0"
+CLAUSE = ("v1.1157, spec, code and tests: `evaluate_delegation` refuses an outcome row whose `input_tokens` or "
+          "`output_tokens` is above `2**53`, naming the row, so the medians its task is built from stay within "
+          "v1.1156's ceiling, where such a median ended in that task's field message (row DELEV1)")
+LINE = ("- v1.1157 (2026-12-29): spec, code and tests (4.2, row DELEV1). `evaluate_delegation` refuses an outcome row "
+        "whose `input_tokens` or `output_tokens` is above `2**53`, naming the row, so the medians its task is built "
+        "from stay within v1.1156's ceiling, where such a median ended in that task's `expected_input_tokens` or "
+        "`expected_output_tokens` message, naming no row, and `10**400` ended v1.1155's run in `OverflowError`.")
+
+
+def _no_dash(text):
+    return text.isascii() and not any(d in text for d in NO_DASH)
+
+
+def _lines():
+    return DESIGN.read_text(encoding="utf-8").split("\n")
+
+
+def _block():
+    lines = _lines()
+    at = [i for i, x in enumerate(lines) if x.startswith("- v1.1157 ")]
+    assert len(at) == 1
+    end = at[0] + 1
+    while lines[end].startswith("  - "):
+        end += 1
+    return at[0], lines[at[0]:end]
+
+
+def _limit():
+    get = getattr(sys, "get_int_max_str_digits", None)
+    return 0 if get is None else get()
+
+
+def _rows(change=None, items=6):
+    """The probe's matrix: the pair on six items, every row correct, 10 tokens in and out, `change` applied."""
+    out = []
+    for i in range(items):
+        for m in PAIR:
+            row = {"task": "t", "item": f"i{i}", "model": m, "correct": True, "input_tokens": 10,
+                   "output_tokens": 10}
+            if change is not None:
+                change(row)
+            out.append(row)
+    return out
+
+
+def _per_call(key, value):
+    """A per-call matrix (13.9 v1.74): one call per row, `key`'s count and its call's value at `value`."""
+    def change(row):
+        row.update(input_tokens=1, output_tokens=1, call_input_tokens=[1], call_output_tokens=[1])
+        row[key] = value
+        row["call_" + key] = [value]
+    return _rows(change)
+
+
+def _run(rows):
+    return evaluate_delegation(rows, Registry.load(MODELS), bars=[0.5], points=[POINT], seeds=[0], min_samples=1)
+
+
+def _ceiling_words(key, row):
+    return f"{key!r} must be an integer from 0 to 2**53: {row!r}"
+
+
+@pytest.mark.parametrize("key", KEYS)
+def test_a_count_of_2_53_is_kept_and_the_matrix_reaches_what_it_reached(key):
+    rows = _rows(lambda r: r.update({key: CEILING}))
+    assert delegation_eval._row(rows[0])[3][1:3] == ((CEILING, 10) if key == "input_tokens" else (10, CEILING))
+    with pytest.raises(ValueError) as err:
+        _run(rows)
+    assert str(err.value) == NO_FIT
+
+
+@pytest.mark.parametrize("key", KEYS)
+@pytest.mark.parametrize("value", ABOVE, ids=ABOVE_IDS)
+def test_a_count_above_2_53_is_refused_naming_the_row(key, value):
+    rows = _rows(lambda r: r.update({key: value}))
+    with pytest.raises(ValueError) as err:
+        _run(rows)
+    assert str(err.value) == _ceiling_words(key, rows[0])
+    assert "expected_" not in str(err.value) and "no model fits" not in str(err.value)
+
+
+@pytest.mark.parametrize("key", KEYS)
+def test_one_row_above_2_53_is_refused_where_the_median_stays_within_it(key):
+    rows = _rows()
+    rows[5][key] = CEILING + 1
+    with pytest.raises(ValueError) as err:
+        _run(rows)
+    assert str(err.value) == _ceiling_words(key, rows[5])
+
+
+@pytest.mark.parametrize("key", KEYS)
+def test_a_per_call_count_of_2_53_is_kept(key):
+    rows = _per_call(key, CEILING)
+    assert delegation_eval._row(rows[0])[3][3] is not None
+    with pytest.raises(ValueError) as err:
+        _run(rows)
+    assert str(err.value) == NO_FIT
+
+
+@pytest.mark.parametrize("key", KEYS)
+@pytest.mark.parametrize("value", ABOVE, ids=ABOVE_IDS)
+def test_a_per_call_count_above_2_53_is_refused_naming_the_row(key, value):
+    rows = _per_call(key, value)
+    with pytest.raises(ValueError) as err:
+        _run(rows)
+    assert str(err.value) == _ceiling_words(key, rows[0])
+
+
+def test_both_counts_above_the_ceiling_are_refused_naming_the_input_count():
+    rows = _rows(lambda r: r.update(input_tokens=CEILING + 1, output_tokens=10 ** 400))
+    with pytest.raises(ValueError) as err:
+        _run(rows)
+    assert str(err.value) == _ceiling_words("input_tokens", rows[0])
+
+
+def test_an_input_count_below_0_is_named_before_an_output_count_above_the_ceiling():
+    rows = _rows(lambda r: r.update(input_tokens=-1, output_tokens=CEILING + 1))
+    with pytest.raises(ValueError) as err:
+        _run(rows)
+    assert str(err.value) == f"'input_tokens' must be an integer >= 0: {rows[0]!r}"
+
+
+@pytest.mark.parametrize("key", KEYS)
+@pytest.mark.parametrize("value", [-1, True, 1.0, float(2 ** 53)], ids=["-1", "True", "1.0", "float(2**53)"])
+def test_the_controls_keep_their_words(key, value):
+    rows = _rows(lambda r: r.update({key: value}))
+    with pytest.raises(ValueError) as err:
+        _run(rows)
+    assert str(err.value) == f"{key!r} must be an integer >= 0: {rows[0]!r}"
+
+
+def test_a_list_value_above_2_53_beside_counts_within_it_keeps_v1_74s_words():
+    rows = _rows(lambda r: r.update(input_tokens=5, output_tokens=1, call_input_tokens=[CEILING + 1],
+                                    call_output_tokens=[1]))
+    with pytest.raises(ValueError) as err:
+        _run(rows)
+    assert str(err.value) == (f"'input_tokens' must be what the row's calls read, {CEILING + 1}, and "
+                              f"'output_tokens' what they write, 1: {rows[0]!r}")
+
+
+@pytest.mark.parametrize("key", KEYS)
+def test_a_count_past_the_repr_limit_raises_the_interpreters_value_error(key):
+    if not _limit():
+        pytest.skip("no limit on int to str conversion")
+    rows = _rows(lambda r: r.update({key: 10 ** _limit()}))
+    with pytest.raises(ValueError, match=rf"Exceeds the limit \({_limit()}"):
+        _run(rows)
+
+
+def test_a_small_matrix_evaluates_as_it_did():
+    result = _run(_rows())
+    assert len(result["cells"]) == 4
+    cell = result["cells"][0]
+    assert (cell["mode"], cell["model"], cell["reason"]) == ("inline", "anthropic/claude-haiku-5.5", "none_clear")
+    assert cell["expected_input_tokens"] == 10 and cell["expected_output_tokens"] == 10
+    assert cell["cost_usd"] == {"decision": 3.2e-05, "inline": 3.2e-05, "delegate": 0.000384}
+
+
+def test_the_block_quotes_the_message_the_code_gives():
+    rows = _rows(lambda r: r.update(input_tokens=CEILING + 1))
+    with pytest.raises(ValueError) as err:
+        _run(rows)
+    _, block = _block()
+    text = "\n".join(block)
+    assert text.count("`" + str(err.value) + "`") == 1
+
+
+def test_the_code_checks_the_ceiling():
+    assert delegation_eval._MAX_TOKENS is tasks_module._MAX_TOKENS
+    row = inspect.getsource(delegation_eval._row)
+    assert "_MAX_TOKENS" in row and "DESIGN 4.2 v1.1157" in row
+    router = inspect.getsource(delegation_eval._router)
+    assert 'expected_input_tokens=calibration["s_in"]' in router
+    assert 'expected_output_tokens=calibration["s_out"]' in router
+
+
+def test_the_package_keeps_its_names():
+    assert len(model_routing.__all__) == 93
+
+
+def test_the_block_ends_4_2_after_v1_1156s_tests_item():
+    at, block = _block()
+    lines = _lines()
+    assert lines[at - 1].startswith("  - Tests (tests/test_task_tokens_ceiling_v1_1156.py): ")
+    assert lines[at + len(block)] == "" and lines[at + len(block) + 1] == "### 4.3 Quality statistics (`stats.py`)"
+    assert block[0].startswith("- v1.1157 the delegation evaluator's token counts at most `2**53` (row DELEV1, "
+                               "review iter-1153 should-fix 2; 4.2 v1.1156, 13.9 v1.19, v1.35 and v1.74): to v1.1156 "
+                               "`evaluate_delegation` (13.9) checked ")
+    heads = [x.split(":")[0] for x in block[1:]]
+    assert heads == ["  - Rule", "  - Order", "  - Messages", "  - No major version", "  - Not in this version",
+                     "  - Unchanged", "  - Code", "  - Tests (tests/test_outcome_tokens_ceiling_v1_1157.py)"]
+    text = "\n".join(block)
+    assert _no_dash(text) and all(len(x.encode("utf-8")) <= 6000 for x in block)
+
+
+def test_the_block_states_the_words_the_code_gives():
+    _, block = _block()
+    text = "\n".join(block)
+    for words in ("`" + NO_FIT + "`",
+                  "`task 't': expected_input_tokens must be an int from 0 to 2**53, got 9007199254740993`",
+                  "`OverflowError: int too large to convert to float`",
+                  "are each an integer from 0 to `2**53` that is not a `bool`, v1.1156's ceiling",
+                  "`2**53` itself is kept.",
+                  "is refused naming `input_tokens`",
+                  "`'<key>' must be an integer from 0 to 2**53: <row>`",
+                  "so a list value above `2**53` beside counts within it is refused in v1.74's words",
+                  "raises the interpreter's own `ValueError` from the message's `!r`, naming no key",
+                  "more than 8.5 billion times the largest bundled `context_window`",
+                  "(row DELOVF1)",
+                  "keeps its 93 names",
+                  "checked right after its `>= 0` check, in the keys' order and before the per-call lists"):
+        assert text.count(words) == 1, words
+
+
+def test_the_changelog_ends_with_v1_1157_and_the_status_line_leads_with_it():
+    line = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")
+    assert line[-1] == LINE
+    assert line[-2].startswith("- v1.1156 (2026-12-29): ")
+    assert sum(x.startswith("- v1.1157 ") for x in line) == 1
+    assert _no_dash(LINE) and len(LINE.encode("utf-8")) <= 600 and " bytes" not in LINE
+    status = _lines()[2]
+    assert status.startswith("Status: v1.1157, 2026-12-29 (" + CLAUSE + "; v1.1156, spec, code and tests: ")
+    assert status.endswith("(row RW2a)" + END) and "(row RW2)" not in status and "; v1.1152, " not in status
+    assert status.count("; v1.") == 4 and _no_dash(status) and len(status.encode("utf-8")) <= 6000

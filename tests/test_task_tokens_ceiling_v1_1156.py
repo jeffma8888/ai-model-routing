@@ -276,11 +276,13 @@ def test_the_package_keeps_its_names():
     assert len(model_routing.__all__) == 93
 
 
-def test_the_block_ends_4_2_after_v1_1150s_tests_item():
+def test_the_block_follows_v1_1150s_tests_item_and_v1_1157s_follows_it():
+    # named test_the_block_ends_4_2_after_v1_1150s_tests_item until v1.1157 (row DELEV1), whose block follows it
     at, block = _block()
     lines = _lines()
     assert lines[at - 1].startswith("  - Tests (tests/test_task_values_shown_v1_1150.py): ")
-    assert lines[at + len(block)] == "" and lines[at + len(block) + 1] == "### 4.3 Quality statistics (`stats.py`)"
+    assert lines[at + len(block)].startswith("- v1.1157 the delegation evaluator's token counts at most `2**53` "
+                                             "(row DELEV1, ")  # from v1.1157 (row DELEV1)
     assert block[0].startswith("- v1.1156 a task's token counts at most `2**53` (row TASKTOK1, SCOUT iter 1150 probe; "
                                "4.2 v1.511, v1.984, v1.1135 and v1.1150, 4.6 v1.787, 13.3): to v1.1155 `Task` checked ")
     heads = [x.split(":")[0] for x in block[1:]]
@@ -324,13 +326,18 @@ def test_the_block_numbers_hold():
     assert CEILING // 1_050_000 > 8_500_000_000 and f"{CEILING:.1e}" == "9.0e+15"
 
 
-def test_the_changelog_ends_with_v1_1156_and_the_status_line_leads_with_it():
+def test_the_changelog_holds_v1_1156_and_its_clause_comes_second_in_the_status_line():
+    # named test_the_changelog_ends_with_v1_1156_and_the_status_line_leads_with_it until v1.1157 (row DELEV1),
+    # whose line follows it and whose clause leads
     line = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")
-    assert line[-1] == LINE
-    assert line[-2].startswith("- v1.1155 (2026-12-29): ")
+    assert line[-2] == LINE
+    assert line[-3].startswith("- v1.1155 (2026-12-29): ")
+    assert line[-1].startswith("- v1.1157 (2026-12-29): ")  # from v1.1157 (row DELEV1)
     assert sum(x.startswith("- v1.1156 ") for x in line) == 1
     assert _no_dash(LINE) and len(LINE.encode("utf-8")) <= 600 and " bytes" not in LINE
     status = _lines()[2]
-    assert status.startswith("Status: v1.1156, 2026-12-29 (" + CLAUSE + "; v1.1155, spec, code and tests: ")
-    assert status.endswith("(row RW2)" + END) and "(row TASK5a)" not in status and "; v1.1151, " not in status
+    assert status.startswith("Status: v1.1157, 2026-12-29 (v1.1157, ")  # the newest version leads (each version moves this pin)
+    assert status.count("(row DELEV1); " + CLAUSE + "; v1.1155, spec, code and tests: ") == 1  # from v1.1157 (row DELEV1)
+    assert status.endswith("(row RW2a)" + END) and "(row TASK5a)" not in status and "; v1.1151, " not in status  # from v1.1157 (row DELEV1)
+    assert "; v1.1152, " not in status and "(row RW2)" not in status  # from v1.1157 (row DELEV1)
     assert status.count("; v1.") == 4 and _no_dash(status) and len(status.encode("utf-8")) <= 6000
