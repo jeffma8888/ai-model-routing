@@ -18,6 +18,9 @@ import model_routing
 from model_routing import Stats, main
 from model_routing import stats as stats_module
 
+# DESIGN 4.3 v1.1163 (review iter-1161 nit 5): the limit is from 3.10.7, and without it every integer converts
+pytestmark = pytest.mark.skipif(not hasattr(sys, "get_int_max_str_digits"), reason="no digit limit before 3.10.7")
+
 ROOT = Path(__file__).resolve().parents[1]
 DESIGN = ROOT / "DESIGN.md"
 CHANGELOG = ROOT / "CHANGELOG.md"
@@ -237,7 +240,7 @@ def test_another_value_error_of_dumps_is_raised_as_it_is(tmp_path, monkeypatch):
     assert info.value is raised and list(tmp_path.iterdir()) == []
 
 
-def test_a_save_within_the_limit_keeps_v1_1162s_bytes(tmp_path):
+def test_a_save_within_the_limit_writes_its_object_by_json_dumps_with_indent_2(tmp_path):
     stats = Stats()
     stats.add(TASK, MODEL, 0, NINES, input_tokens=5, output_tokens=6, token_trials=2,
               label_sources={"human": 3})
@@ -262,6 +265,29 @@ def test_calibrate_names_the_key_and_keeps_the_stats_file(tmp_path):
     code, out, err = _run(["calibrate", "--results", str(results), "--stats", str(path)])
     assert (code, out) == (2, "") and err == "error: " + words("trials", value=2 * NINES) + "\n"
     assert path.read_bytes() == before and sorted(p.name for p in tmp_path.iterdir()) == names
+
+
+
+@pytest.mark.parametrize("present", [True, False], ids=["present", "absent"])
+def test_calibrate_with_outcomes_keeps_the_outcomes_file_or_leaves_it_absent(tmp_path, present):
+    # review iter-1161 should-fix 2: the Commands item's --outcomes sentence, for this refusal
+    row = {"task": TASK, "model": MODEL, "successes": 0, "trials": NINES}
+    path = tmp_path / "stats.json"
+    path.write_text(json.dumps({"stats": [row, row]}), encoding="utf-8")
+    before = path.read_bytes()
+    results = tmp_path / "results.jsonl"
+    results.write_text(json.dumps({"task": "other", "model": "a/y", "item": "i1", "correct": True}) + "\n",
+                       encoding="utf-8")
+    outcomes = tmp_path / "outcomes.jsonl"
+    if present:
+        outcomes.write_text(json.dumps({"task": "old", "model": "a/z", "item": "i0", "correct": False}) + "\n",
+                            encoding="utf-8")
+    held = outcomes.read_bytes() if present else None
+    names = sorted(p.name for p in tmp_path.iterdir())
+    code, out, err = _run(["calibrate", "--results", str(results), "--stats", str(path), "--outcomes", str(outcomes)])
+    assert (code, out) == (2, "") and err == "error: " + words("trials", value=2 * NINES) + "\n"
+    assert path.read_bytes() == before and sorted(p.name for p in tmp_path.iterdir()) == names
+    assert (outcomes.read_bytes() if present else outcomes.exists()) == (held if present else False)
 
 
 def test_the_code():
@@ -315,7 +341,7 @@ def test_the_block_states_the_probe_the_rule_and_the_words_the_code_gives():
                  "`ValueError: cannot save <field> on '<model>' on '<task>': <the error>`",
                  "`cannot save <field> on workflow '<workflow>' on <routes>: <the error>`",
                  "`(4300)` on 3.10, `(4300 digits)` on the 3.11 to 3.14 interpreters gates.py runs",
-                 "so it is named only when `input_tokens` is not", "which comes before it, so none of them is read",
+                 "is never the one named (review iter-1161 nit 1)", "(review iter-1161 nit 2)", "(row PRTDIG1, review iter-1161 should-fix 1)", "from 3.10.7, the first 3.10 to hold the limit", "which comes before it, so none of them is read",
                  "The count itself is not shown", "`cannot save trials on 'anthropic/claude-haiku-5.5' on "
                  "'faithfulness_judge': " + w310 + "` on 3.10", "(10 v1.1015)",
                  "`error: cannot save trials on '<model>' on '<task>': `", "exit 2 and nothing on stdout",
@@ -324,6 +350,8 @@ def test_the_block_states_the_probe_the_rule_and_the_words_the_code_gives():
         assert text.count(item) >= 1, item
     if sys.version_info[:2] == (3, 10):
         assert interpreter_words() == w310
+    elif (3, 11) <= sys.version_info[:2] <= (3, 14):  # review iter-1161 nit 4
+        assert interpreter_words() == w310.replace("(4300)", "(4300 digits)")
 
 
 def test_the_two_restated_items_gain_their_clauses():
