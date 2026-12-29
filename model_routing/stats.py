@@ -83,7 +83,8 @@ def _check_counts(successes: int, trials: int) -> None:
     if not (_is_int(successes) and _is_int(trials)):  # DESIGN 4.3 v1.1073: the rule Stats.load applies
         raise ValueError(f"counts must be ints that are not bools, got successes={successes!r}, trials={trials!r}")
     if successes < 0 or trials < 0 or successes > trials:
-        raise ValueError(f"invalid counts: successes={successes}, trials={trials}")
+        # DESIGN 4.3 v1.1161: shown by _shown, so a count past the interpreter's digit limit is still named
+        raise ValueError(f"invalid counts: successes={_shown(successes)}, trials={_shown(trials)}")
 
 
 def _is_procedure_key(model_id: object) -> bool:
@@ -567,7 +568,9 @@ class Stats:
         v1.1095), and a str subclass is refused. From v1.1132 ``task`` must also have no white space at either end
         (DESIGN 4.3 v1.1132), checked before ``model_id``. From v1.1133 ``task`` must also hold no white space right
         before or after an ``@`` (DESIGN 4.3 v1.1133), checked next. Raises ``ValueError`` and adds nothing when any argument
-        is invalid.
+        is invalid. From v1.1161 the key's counts with these added must not hold 1 or more successes with a ``trials``
+        above ``_MAX_TRIALS``, the counts ``wilson_lower_bound`` refuses, checked after every other check (DESIGN 4.3
+        v1.1161), so every key held is one the bound computes on.
         """
         _check_task_key(task)
         _check_key("model_id", model_id)
@@ -593,7 +596,11 @@ class Stats:
             raise ValueError(f"cost_usd {c!r} would take the summed cost of {model_id!r} on "
                              f"{task!r} past the largest float")
         s, t = self.get(task, model_id)
-        self._counts[key] = (s + successes, t + trials)
+        s, t = s + successes, t + trials
+        if s and t > _MAX_TRIALS:  # DESIGN 4.3 v1.1161: wilson_lower_bound's test, on the key's counts with these added
+            raise ValueError(f"trials would be {_shown(t)} on {model_id!r} on {task!r} at successes={_shown(s)}, too "
+                             "large for the bound's floating-point arithmetic")
+        self._counts[key] = (s, t)
         if e is not None:
             self._escalated[key] = self._escalated.get(key, 0) + e
         if c is not None:
