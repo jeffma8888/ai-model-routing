@@ -17,6 +17,7 @@ monitor module's import lines are checked; and v1.952's Read, Unchanged, CLI and
 """
 
 import contextlib
+import gc
 import hashlib
 import inspect
 import io
@@ -77,7 +78,14 @@ def cut(path, keep=None):
     return part
 
 
+def collected():
+    """Collect earlier tests' garbage before a warnings record, so a `ResourceWarning` their unclosed objects give
+    when collected (a fake `HTTPError` body, on Python 3.14) is not counted as the reader's."""
+    gc.collect()
+
+
 def read(paths):
+    collected()
     with warnings.catch_warnings(record=True) as caught:
         warnings.simplefilter("always")
         records = load_logs([str(p) for p in paths])
@@ -191,6 +199,7 @@ def test_a_read_that_raises_warns_of_no_line_it_left_out(tmp_path):
     logged(torn)
     cut(torn)
     error = refused(bad)
+    collected()
     with warnings.catch_warnings(record=True) as caught:
         warnings.simplefilter("always")
         with pytest.raises(ValueError) as exc:
