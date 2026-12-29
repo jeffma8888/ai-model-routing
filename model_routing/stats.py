@@ -12,7 +12,7 @@ import stat as _stat
 from collections.abc import Mapping
 from dataclasses import dataclass
 from fractions import Fraction
-from math import ceil, floor, isfinite, sqrt
+from math import ceil, floor, isfinite, isqrt, sqrt
 from pathlib import Path
 from statistics import NormalDist
 from typing import Dict, Iterable, List, Optional, Sequence, Tuple, Union
@@ -35,6 +35,7 @@ _GRADE_TYPES = (str, bool, int)  # exact types: a float, null or a subclass is n
 _SHA256_HEX = re.compile(r"[0-9a-f]{64}")  # DESIGN 4.3 v1.990: a results file's sha256, as hexdigest() gives it
 _ITEM_KEY_HEX = re.compile(r"[0-9a-f]{16}")  # DESIGN 4.3 v1.1006: a merged item row's key
 _HEX = frozenset("0123456789abcdef")
+_MAX_TRIALS = isqrt(2**1022 - 2**968 - 1)  # DESIGN 4.3 v1.1158: the largest n whose 4 * n * n a float holds
 _RUN_LINE_KEYS = ("workflow", "routes", "correct", "cost_usd")  # DESIGN 4.8 v1.710, a run line's keys
 _RUN_LINE_ITEM = "item"  # DESIGN 4.8 v1.743: the one key a run line may carry beside them
 _RUN_FILE_KEYS = ("workflow", "routes", "successes", "trials", "cost_usd")  # a saved row's, in order
@@ -355,10 +356,14 @@ def wilson_lower_bound(successes: int, trials: int, confidence: float = 0.95) ->
 
     Returns 0.0 when ``trials`` is 0, and exactly 0.0 when ``successes`` is 0, where the formula is 0 but floating
     point can leave a residue that differs by platform (DESIGN 4.3 v1.568). Raises ``ValueError`` first for a count
-    that is no int or is a bool, negative or over ``trials``, or a confidence not finite in (0, 1) (DESIGN 4.3 v1.1073).
+    that is no int or is a bool, negative or over ``trials``, or a confidence not finite in (0, 1) (DESIGN 4.3 v1.1073),
+    then, at 1 or more successes, for a ``trials`` above ``_MAX_TRIALS``, ``isqrt(2**1022 - 2**968 - 1)``, the largest
+    n whose ``4 * n * n`` a float holds, where the formula would raise ``OverflowError`` (DESIGN 4.3 v1.1158).
     """
     _check_counts(successes, trials)
     _check_rate("confidence", confidence, open_ends=True)  # DESIGN 4.3 v1.1073: before the 0-trials return
+    if successes and trials > _MAX_TRIALS:  # DESIGN 4.3 v1.1158: a count at which the formula raised
+        raise ValueError(f"trials is too large for the bound's floating-point arithmetic, got {_shown(trials)}")
     if trials == 0:
         return 0.0
     z = NormalDist().inv_cdf(1 - (1 - confidence) / 2)  # before the 0-successes return, so inv_cdf's own refusal raises
@@ -371,9 +376,12 @@ def wilson_lower_bound(successes: int, trials: int, confidence: float = 0.95) ->
 
 
 def _check_rate(name: str, value: object, open_ends: bool = False) -> None:
-    if isinstance(value, bool) or not isinstance(value, (int, float)) or not isfinite(value) \
+    # DESIGN 4.3 v1.1158: isfinite on a float only, so an int past a float's range is compared exactly, not converted
+    if isinstance(value, bool) or not isinstance(value, (int, float)) \
+            or (isinstance(value, float) and not isfinite(value)) \
             or not (0.0 < value < 1.0 if open_ends else 0.0 <= value <= 1.0):
-        raise ValueError(f"{name} must be a finite number in {'(0, 1)' if open_ends else '[0, 1]'}, got {value!r}")
+        shown = _shown(value)  # DESIGN 4.3 v1.1158: an int past the repr limit is still named
+        raise ValueError(f"{name} must be a finite number in {'(0, 1)' if open_ends else '[0, 1]'}, got {shown}")
 
 
 def _planned_successes(success: float, items: int) -> int:
@@ -430,7 +438,9 @@ def items_needed(success: float, bar: float, confidence: float = 0.95,
     for an invalid argument. The scan starts at the smaller of ``max_items`` and
     ``_scan_start``'s count, past which every count clears, and bar 0 and a success
     below the bar are answered at once, so for a gap of at least 10**-9 the time does
-    not grow with ``max_items`` (DESIGN 4.3 v1.1139).
+    not grow with ``max_items`` (DESIGN 4.3 v1.1139). A ``max_items`` the scan would start
+    from above ``_MAX_TRIALS`` with 1 or more planned successes there is refused before any
+    bound, the bound there being one ``wilson_lower_bound`` refuses (DESIGN 4.3 v1.1158).
     """
     _check_rate("success", success)
     _check_rate("bar", bar)
@@ -442,6 +452,9 @@ def items_needed(success: float, bar: float, confidence: float = 0.95,
     if success < bar:  # at success == bar a float bound can tie the bar, so the scan runs (review iter-1133)
         return None
     start = _scan_start(success, bar, confidence)
+    first = max_items if start is None else min(max_items, start)
+    if first > _MAX_TRIALS and _planned_successes(success, first) >= 1:  # DESIGN 4.3 v1.1158: before any bound
+        raise ValueError(f"max_items is too large for the bound's floating-point arithmetic, got {_shown(max_items)}")
     needed = None
     for n in range(max_items if start is None else min(max_items, start), 0, -1):
         if wilson_lower_bound(_planned_successes(success, n), n, confidence) < bar:

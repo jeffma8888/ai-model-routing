@@ -196,9 +196,13 @@ def test_the_code():
     assert source.count("_MAX_TRIALS = isqrt(2**1022 - 2**968 - 1)") == 1
     wilson = inspect.getsource(stats_module.wilson_lower_bound)
     assert wilson.count("if successes and trials > _MAX_TRIALS:") == 1
-    assert wilson.index("_check_rate(") < wilson.index("_MAX_TRIALS") < wilson.index("if trials == 0:")
+    assert wilson.index("_check_rate(") < wilson.index("if successes and trials > _MAX_TRIALS:") < wilson.index(
+        "if trials == 0:")
     needed = inspect.getsource(stats_module.items_needed)
-    assert needed.index("_scan_start(") < needed.index("_MAX_TRIALS") < needed.index("for n in range(")
+    assert needed.count("first = max_items if start is None else min(max_items, start)") == 1
+    assert needed.count("if first > _MAX_TRIALS and _planned_successes(success, first) >= 1:") == 1
+    assert needed.index("start = _scan_start(") < needed.index("if first > _MAX_TRIALS") < needed.index(
+        "for n in range(")
     for doc in (stats_module.wilson_lower_bound.__doc__, stats_module.items_needed.__doc__):
         assert "v1.1158" in doc
 
