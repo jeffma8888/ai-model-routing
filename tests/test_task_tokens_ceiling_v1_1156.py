@@ -145,7 +145,7 @@ def test_an_input_count_v1_984_refuses_is_named_before_an_output_count_above_the
 
 
 @pytest.mark.parametrize("field", FIELDS)
-@pytest.mark.parametrize("value", [-1, True, 1.0], ids=["-1", "True", "1.0"])
+@pytest.mark.parametrize("value", [-1, True, 1.0, float(2 ** 53)], ids=["-1", "True", "1.0", "2.0**53"])
 def test_v1_984s_controls_keep_their_words(field, value):
     with pytest.raises(ValueError) as caught:
         Task("t", 0.5, **{field: value})
@@ -228,6 +228,34 @@ def test_delegation_sums_past_the_ceiling_are_reached_as_at_v1_1155(brief, calls
     assert str(caught.value) == "no way to do task 'faithfulness_judge' inline or delegated"
 
 
+@pytest.mark.parametrize("brief", [2 ** 53, 2 ** 60], ids=["2**53", "2**60"])
+@pytest.mark.parametrize("calls", [1, 2])
+def test_delegation_sums_past_the_ceiling_decide_as_at_v1_1155_with_clearing_stats(brief, calls):
+    registry = Registry.load(MODELS)
+    stats = Stats()
+    for model in registry.models:
+        stats.add(TASK, model.id, 100, 100)
+    router = Router(registry, {TASK: _bundled_task()}, stats)
+    decision = router.decide_delegation(TASK, parent_model=PARENT, context_tokens=1000, brief_tokens=brief,
+                                        result_tokens=10, work_calls=calls)
+    assert (decision.mode, decision.model, decision.reason) == ("inline", PARENT, "only_parent_clears")
+
+
+def test_an_input_count_at_the_ceiling_routes_where_the_call_states_its_prompt_size():
+    registry = Registry.load(MODELS)
+    stats = Stats()
+    for model in registry.models:
+        stats.add(TASK, model.id, 100, 100)
+    task = dataclasses.replace(_bundled_task(), expected_input_tokens=CEILING)
+    router = Router(registry, {TASK: task}, stats)
+    decision = router.select(TASK, prompt_tokens=100)
+    assert decision.primary == "openai/gpt-6-luna"
+    with pytest.raises(NoModelClearsBar):
+        router.select(TASK)
+    with pytest.raises(ValueError):
+        dataclasses.replace(task, expected_input_tokens=CEILING + 1)
+
+
 def test_the_bundled_tasks_file_loads_as_it_did():
     loaded = load_tasks(TASKS)
     assert len(loaded) == 8
@@ -279,6 +307,11 @@ def test_the_block_states_the_words_the_code_gives():
                   "print it on one `error:` line on stderr and exit 2, nothing on stdout",
                   "`no way to do task 'faithfulness_judge' inline or delegated`",
                   "the largest bundled `context_window`, 1,050,000",
+                  "and an input count above it only there or where the call stated its prompt's size, by "
+                  "`select`'s `prompt_tokens`, which `Executor.call` always passes",
+                  "decides `inline` on `anthropic/claude-haiku-5.5`, reason `only_parent_clears`",
+                  "`_router` in model_routing/delegation_eval.py builds from the median input and output counts",
+                  "no such count reaches `Model.cost` past a float's range",
                   "largest count is 89,000",
                   "keeps its 93 names",
                   "`_MAX_TOKENS = 2 ** 53`"):

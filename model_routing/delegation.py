@@ -103,7 +103,8 @@ class DelegationDecision:
 
 def _sized(task: Task, input_tokens: int) -> Task:
     """``task`` with ``expected_input_tokens`` set to ``input_tokens`` past a task's ``2**53`` ceiling (DESIGN 4.2
-    v1.1156): the delegate's call sizes (13.3) are sums of the caller's counts, priced as at v1.1155."""
+    v1.1156): the delegate's call sizes (13.3) are sums of the task's counts and the caller's, each checked where it
+    was given, so the sum needs no check here, and is priced as at v1.1155."""
     sized = replace(task)
     object.__setattr__(sized, "expected_input_tokens", input_tokens)
     return sized
