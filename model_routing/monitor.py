@@ -5,6 +5,7 @@ from __future__ import annotations
 import gzip
 import io
 import json
+import operator
 import os
 import re
 import threading
@@ -20,7 +21,7 @@ from .executor import _pair_splits
 from .registry import Registry
 from .router import NoModelClearsBar, Router
 from .stats import _SIDE_TOTALS, Stats, _shown, items_needed, wilson_lower_bound
-from .tasks import Task, _shown_slice, _too_deep, is_slice_name
+from .tasks import _MAX_TOKENS, Task, _shown_slice, _too_deep, is_slice_name
 
 PathLike = Union[str, Path]
 
@@ -1476,7 +1477,8 @@ def audited_results(records: Iterable[dict], audits: Mapping[str, bool], *,
     ISO 8601 timestamps (no offset reads as UTC), only the calls whose final record's ``ts`` is in
     ``[since, until)`` give rows, so ``calibrate_from_results`` keeps a recent window's stats apart
     from the all-time file. Every audited call is checked before any row is returned, and a bad
-    input raises ``ValueError``.
+    input raises ``ValueError``. From v1.1166 (row CALTOK1) a record whose token counts or side totals it copies
+    into its row is refused at its place when one is above ``2**53`` (DESIGN 4.3 v1.1166).
 
     v1.636 (row M1d): a cascade's or a procedure's route entry gives one row, its answer's: a
     cascade's ``model`` its ``cascade`` with ``escalated`` and no token counts, a procedure's its
@@ -1517,10 +1519,12 @@ def audited_results(records: Iterable[dict], audits: Mapping[str, bool], *,
         if _logged_call(rec):
             _check_attempt(place, rec)
     calls: Dict[str, List[Mapping]] = {}
-    for rec in records:
+    places: Dict[str, List[int]] = {}   # DESIGN 4.3 v1.1166: each record's place, for _audited_row's refusal
+    for place, rec in enumerate(records):
         call_id = rec.get("call_id")
         if _logged_call(rec) and isinstance(call_id, str) and call_id in audits:
             calls.setdefault(call_id, []).append(rec)
+            places.setdefault(call_id, []).append(place)
     rows: List[dict] = []
     for call_id, recs in calls.items():
         finals = [rec for rec in recs if rec.get("final") is True]
@@ -1536,7 +1540,7 @@ def audited_results(records: Iterable[dict], audits: Mapping[str, bool], *,
                 raise ValueError(f"call_id {call_id!r}: ts {final.get('ts')!r} is no ISO 8601 "
                                  "timestamp, so the window cannot read it") from None
             kept = (start is None or start <= stamp) and (end is None or stamp < end)
-        for rec in recs:
+        for place, rec in zip(places[call_id], recs):
             if "procedure" in rec and "model_calls" not in rec:
                 continue                  # DESIGN 8.3 v1.636: a model call of a procedure's run
             if rec.get("outcome") == "invalid":
@@ -1545,15 +1549,16 @@ def audited_results(records: Iterable[dict], audits: Mapping[str, bool], *,
                 correct = audits[call_id]
             else:
                 continue                  # an error, or no answer of this call
-            out = _audited_row(call_id, rec, correct, recs)
+            out = _audited_row(call_id, rec, correct, recs, place)
             if kept:
                 rows.append(out)
     return rows
 
 
-def _audited_row(call_id: str, rec: Mapping, correct: bool, recs: List[Mapping]) -> dict:
+def _audited_row(call_id: str, rec: Mapping, correct: bool, recs: List[Mapping], place: int) -> dict:
     """One row of ``audited_results``, its record's fields checked (DESIGN 8.3 v1.632); a
-    cascade's or a procedure's entry checked as ``pair_results`` checks one (v1.636)."""
+    cascade's or a procedure's entry checked as ``pair_results`` checks one (v1.636). From v1.1166 each count it
+    copies is at most ``2**53``, or the record is refused at ``place`` by ``_check_ceiling`` (DESIGN 4.3 v1.1166)."""
     kind = "cascade" if "cascade" in rec else "procedure" if "procedure" in rec else None
     for key in ("task", "cascade" if kind == "cascade" else "model"):
         value = rec.get(key)
@@ -1577,9 +1582,11 @@ def _audited_row(call_id: str, rec: Mapping, correct: bool, recs: List[Mapping])
     else:
         sizes = (rec.get("input_tokens"), rec.get("output_tokens"))
         if all(isinstance(n, int) and not isinstance(n, bool) and n >= 0 for n in sizes):
+            _check_ceiling(place, call_id, rec, ("input_tokens", "output_tokens"))   # DESIGN 4.3 v1.1166
             out["input_tokens"], out["output_tokens"] = sizes
         sides = [rec.get(key) for key in _SIDE_TOTALS]  # DESIGN 8.3 v1.678: a pair's four, or none
         if all(isinstance(n, int) and not isinstance(n, bool) and n >= 0 for n in sides):
+            _check_ceiling(place, call_id, rec, _SIDE_TOTALS)   # DESIGN 4.3 v1.1166: after the token counts
             out.update(zip(_SIDE_TOTALS, sides))
     if all(_finite_cost(value) for value in times):
         try:
@@ -1591,6 +1598,16 @@ def _audited_row(call_id: str, rec: Mapping, correct: bool, recs: List[Mapping])
     if name is not None:
         out["slice"] = name
     return out
+
+
+def _check_ceiling(place: int, call_id: str, rec: Mapping, keys: Sequence[str]) -> None:
+    """Refuse a record whose count at one of ``keys``, each an int >= 0, is above ``2**53`` (``_MAX_TOKENS``), the
+    first in ``keys``' order, at its place among the records given: one call's count, which ``calibrate_from_results``
+    reads as one token or side trial's, held to v1.1164's and v1.1165's ceiling (DESIGN 4.3 v1.1166)."""
+    for key in keys:
+        if operator.index(rec[key]) > _MAX_TOKENS:
+            raise ValueError(f"record {place} (call_id {call_id!r}): {key} must be at most 2**53, "
+                             f"got {_shown(rec[key])}")
 
 
 def _audited_cascade(call_id: str, rec: Mapping, model: str, recs: List[Mapping]) -> bool:

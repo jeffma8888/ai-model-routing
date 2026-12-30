@@ -1429,7 +1429,8 @@ def item_outcomes(rows: Iterable[dict], *, dataset_sha256: str) -> List[dict]:
     digits, the sha256 of the labeled file's bytes. A record holds ``task``, ``slice`` (None when
     the row has none), ``route`` (the row's ``model``), ``item``, ``correct`` and
     ``dataset_sha256``, in that order. Every check runs before a record is returned, and no row
-    is changed.
+    is changed. From v1.1164 and v1.1165 a row whose token counts or side totals are above ``2**53`` is refused in
+    ``calibrate_from_results``' words, as DESIGN 4.3 v1.1166 states.
     """
     if (not isinstance(dataset_sha256, str) or len(dataset_sha256) != 64
             or not set(dataset_sha256) <= _HEX):
