@@ -113,9 +113,9 @@ def _sized(task: Task, input_tokens: int) -> Task:
 
 
 def _count(name: str, value, least: int = 0) -> int:
-    """A count of ``decide_delegation``: an ``int`` that is not a bool, at least ``least`` in v1.1166's words, and at
-    most ``2**53`` (``_MAX_TOKENS``), refused above it naming the argument, the value shown by ``_shown`` (DESIGN 13.1
-    v1.1167), below its least too (DESIGN 4.2 v1.1174)."""
+    """A count of ``decide_delegation``, or its ``depth``: an ``int`` that is not a bool, at least ``least`` in
+    v1.1166's words, and at most ``2**53`` (``_MAX_TOKENS``), refused above it naming the argument, the value shown by
+    ``_shown`` (DESIGN 13.1 v1.1167), below its least and for ``depth`` too (DESIGN 4.2 v1.1174)."""
     if isinstance(value, bool) or not isinstance(value, int) or value < least:
         raise ValueError(f"{name} must be an integer >= {least}, got {_shown(value)}")
     if value > _MAX_TOKENS:  # DESIGN 13.1 v1.1167: right after its v1.1166 check
@@ -368,8 +368,8 @@ def decide_delegation(router: Router, task_name: str, parent_model: str,
                       delegate_roots: Optional[Sequence[str]] = None,
                       delegate_leaves: Optional[Sequence[str]] = None,
                       depth: Optional[int] = None) -> DelegationDecision:
-    """The logic of :meth:`Router.decide_delegation` (DESIGN 13.1 to 13.5); its six counts and ``depth`` are refused
-    above ``2**53`` (DESIGN 13.1 v1.1167), each refused value shown by ``_shown`` (DESIGN 4.2 v1.1174)."""
+    """The logic of :meth:`Router.decide_delegation` (DESIGN 13.1 to 13.5); its six counts are refused above ``2**53``
+    (DESIGN 13.1 v1.1167), ``depth`` too (DESIGN 4.2 v1.1174), each refused value shown by ``_shown``."""
     if flavor not in FLAVORS:
         raise ValueError(f"unknown flavor {_shown(flavor)}; expected one of {FLAVORS}")
     if task_name not in router.tasks:

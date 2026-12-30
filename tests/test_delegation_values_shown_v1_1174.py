@@ -34,12 +34,12 @@ BASE = {"context_tokens": 50000, "brief_tokens": 2000, "result_tokens": 1000}
 COUNTS = ["context_tokens", "brief_tokens", "result_tokens", "carry_turns", "work_calls", "brief_output_tokens"]
 CLAUSE = ("v1.1174, spec, code and tests: `decide_delegation` shows a value its argument checks refuse by `_shown`, so "
           "a count, ratio or `depth` of `-10**5000` is refused naming the argument where the interpreter's digit-limit "
-          "error named nothing, and refuses a `depth` above `2**53`, so every decision's `to_dict()` is one "
+          "error named nothing, and refuses a `depth` above `2**53`, so a decision's `depth` is one "
           "`json.dumps` writes (row DELOVF4)")
 LINE = ("- v1.1174 (2026-12-30): spec, code and tests (4.2, row DELOVF4). `decide_delegation` shows a value its argument "
         "checks refuse by `_shown`, so one whose `repr` raises, such as a count, ratio or `depth` of `-10**5000`, is "
-        "refused naming the argument, and refuses a `depth` above `2**53`, as it refuses the six counts, so every "
-        "decision's `to_dict()` is one `json.dumps` writes; `model-routing delegate --depth` above `2**53` prints one "
+        "refused naming the argument, and refuses a `depth` above `2**53`, as it refuses the six counts, so a "
+        "decision's `depth` is one `json.dumps` writes; `model-routing delegate --depth` above `2**53` prints one "
         "`error:` line, exit 2.")
 CAP_WORDS = ("no way to do task 'code_correctness_judge' (depth_cap): depth {depth} is at or past the task's "
              "max_delegation_depth 2, and the parent may not do it inline at the bar")
@@ -153,8 +153,10 @@ def test_the_depth_cap_refusal_shows_both_numbers():
     ({"work_calls": 0}, "work_calls must be an integer >= 1, got 0"),
     ({"context_tokens": -1, "depth": C + 1}, "context_tokens must be an integer >= 0, got -1"),
     ({"policy": "p", "depth": C + 1}, "policy must be None or a Policy, got str"),
+    ({"delegate_roots": [PARENT], "depth": C + 1},
+     "delegate_roots and delegate_leaves go together: give both or neither"),  # review iter-1173 should-fix 1
 ], ids=["ratio", "share", "inline", "depth-below", "depth-bool", "depth-float", "count-str", "work-calls",
-        "count-before-depth", "policy-before-depth"])
+        "count-before-depth", "policy-before-depth", "pairing-before-depth"])
 def test_v1_1173s_words_for_a_value_repr_shows_are_kept(kw, text):
     _refused(lambda: _decide(**kw), text)
 
@@ -196,6 +198,13 @@ def test_the_command_refuses_a_depth_above_the_ceiling(stats_file):
     for depth in (C + 1, BIG):
         assert _delegate(stats_file, str(depth)) == (
             2, "", f"error: depth must be an integer from 0 to 2**53, got {depth}\n")
+
+
+def test_the_command_reads_a_depth_word_past_the_digit_limit_as_a_usage_error(stats_file):
+    word = "1" + "0" * 5000  # review iter-1173 nit 5: the Commands item's `_whole_number` sentence
+    code, out, err = _delegate(stats_file, word)
+    assert (code, out) == (2, "")
+    assert err.splitlines()[-1] == f"error: argument --depth: must be an integer >= 0, got {word!r}"
 
 
 def test_the_command_takes_a_depth_at_the_ceiling(stats_file):
