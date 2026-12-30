@@ -21,6 +21,7 @@ import weakref
 from collections import Counter
 from dataclasses import asdict
 from datetime import date, datetime, time, timedelta, timezone
+from fractions import Fraction
 from pathlib import Path
 from typing import Iterable, List, Optional, Set, Tuple
 
@@ -29,8 +30,7 @@ from .budget import BudgetExceeded, load_budgets
 from .demo import run_demo
 from .monitor import (_GZIP_START, _line_value, _numbered_lines, _numbered_objects, _placed_logs, audited_results,
                       budget_report, delegation_follow, drift_check, load_audits, load_records, opportunities,
-                      pair_results, report,
-                      shadow_pairs)
+                      pair_results, report, shadow_pairs)
 from .priors import Priors
 from .promotion import _check_record, _combination, pair_outcomes, pair_workflow_outcomes, paired_promotion
 from .registry import Registry
@@ -947,12 +947,12 @@ def _cmd_select_workflow(args) -> int:
 
 def _combination_table(stats: Stats) -> str:
     """``calibrate``'s second table (DESIGN 10 v1.723): each combination of ``stats`` by workflow id and
-    then routes, its runs and their lower bound at 0.95, as the task table's, and mean cost per run."""
+    then routes, its runs and their lower bound at 0.95, as the task table's, and mean cost per run (4.3 v1.1170)."""
     rows = []
     for workflow_id in stats.workflow_ids():
         for routes, (s, t, cost) in stats.workflow_runs(workflow_id).items():
             rows.append([workflow_id, _steps_shown(routes), s, t, f"{wilson_lower_bound(s, t):.4f}",
-                         "n/a" if t == 0 else f"{cost / t:.6f}"])
+                         "n/a" if t == 0 else f"{float(Fraction(cost) / t):.6f}"])
     return _table(["workflow", "routes", "successes", "trials", "lower_bound_95", "mean_cost_usd"], rows)
 
 

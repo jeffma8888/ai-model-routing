@@ -684,8 +684,7 @@ class Stats:
     def workflow_runs(self, workflow_id: str) -> Dict[Tuple[Tuple[str, str], ...], Tuple[int, int, float]]:
         """Each combination of the workflow with its successes, trials and summed cost, sorted by
         routes; ``{}`` when it has none (DESIGN 4.8 v1.710)."""
-        return {routes: held for (name, routes), held in sorted(self._workflows.items())
-                if name == workflow_id}
+        return {routes: held for (name, routes), held in sorted(self._workflows.items()) if name == workflow_id}
 
     def workflow_ids(self) -> List[str]:
         """The ids of the workflows that hold a combination, sorted; ``[]`` when none (DESIGN 4.8 v1.723)."""
@@ -852,10 +851,10 @@ class Stats:
         refuses for the bound's ceiling, alone or summed with earlier rows of its key, is refused naming the file
         and the row (DESIGN 4.3 v1.1161). From v1.1162 a ``workflow_runs`` row ``add_workflow_runs`` refuses for the
         ceiling, alone or summed with earlier rows of its combination, is refused the same way (DESIGN 4.3 v1.1162).
-        From v1.1164 a row whose token totals ``.add`` refuses for ``2**53`` per token trial is refused the same way
-        (DESIGN 4.3 v1.1164). From v1.1165 a row whose side totals ``.add`` refuses for ``2**53`` per side trial is
-        refused the same way (DESIGN 4.3 v1.1165). From v1.1169 a row after which its key holds an integer past the
-        interpreter's digit limit, which ``.save`` could not write, is refused the same way (DESIGN 4.3 v1.1169)."""
+        From v1.1164 a row whose token totals, and from v1.1165 one whose side totals, ``.add`` refuses for ``2**53``
+        per trial is refused the same way (DESIGN 4.3 v1.1164, DESIGN 4.3 v1.1165). From v1.1169 a row after which its
+        key holds an integer past the interpreter's digit limit is refused the same way (DESIGN 4.3 v1.1169), and from
+        v1.1170 a ``workflow_runs`` row after which its combination holds one (DESIGN 4.3 v1.1170)."""
         raw = _json_value(path)
         if not isinstance(raw, dict) or not isinstance(raw.get("stats"), list):
             raise ValueError(f"{path}: expected an object with a 'stats' list")
@@ -948,9 +947,10 @@ class Stats:
                 if pairs is None:
                     raise ValueError(f"{path}: routes must be a JSON array, each routes entry an object of "
                                      f"exactly a non-empty 'step' and 'route' string: {row!r}")
+                key = (row["workflow"], pairs)  # DESIGN 4.3 v1.1170 (row WFOVF1): v1.1169's check on its combination
                 try:
-                    stats.add_workflow_runs(row["workflow"], pairs, row["successes"], row["trials"],
-                                            row["cost_usd"])
+                    stats.add_workflow_runs(*key, row["successes"], row["trials"], row["cost_usd"])
+                    _unsaved({"stats": [], "workflow_runs": [{"trials": stats._workflows[key][1]}]}, [key], "load")
                 except ValueError as exc:
                     raise ValueError(f"{path}: {exc}: {row!r}") from None
         if "results_sha256" in raw:  # DESIGN 4.3 v1.990
@@ -1043,7 +1043,7 @@ def _unsaved(out: dict, combinations: list, verb: str) -> None:
     the first such integer in the order the file would hold it, ``cannot <verb> <field> on '<model>' on '<task>': <the
     error>`` for a ``stats`` row and ``cannot <verb> <field> on workflow '<workflow>' on <routes>: <the error>`` for a
     ``workflow_runs`` row, ``<the error>`` the interpreter's words; ``verb`` is ``save``, or ``load`` for
-    ``Stats.load``'s check of a key's row (DESIGN 4.3 v1.1169). ``combinations`` holds each ``workflow_runs`` row's
+    ``Stats.load``'s check of a row (DESIGN 4.3 v1.1169, v1.1170). ``combinations`` holds each ``workflow_runs`` row's
     ``(workflow, routes)`` key, in the rows' order. A row's object and array values are skipped: a ``label_sources``
     count is at most the row's ``trials``, which comes first, and ``latencies_ms`` holds floats."""
     places = [(f"on {row['model']!r} on {row['task']!r}", row) for row in out["stats"]]
@@ -1406,7 +1406,7 @@ class WorkflowCandidate:
 def workflow_candidates(workflow: Workflow, stats: Stats) -> List[WorkflowCandidate]:
     """Each combination of ``workflow`` in ``stats``, admitted when its own whole runs number at least
     ``min_samples`` and their Wilson lower bound clears ``bar`` (DESIGN 4.8 v1.710). No step's task
-    key and no product of step bounds is read."""
+    key and no product of step bounds is read. Its mean cost is the exact quotient from v1.1170 (DESIGN 4.3 v1.1170)."""
     if not isinstance(workflow, Workflow):
         raise ValueError(f"workflow must be a Workflow, got {workflow!r}")
     if not isinstance(stats, Stats):
@@ -1423,7 +1423,7 @@ def workflow_candidates(workflow: Workflow, stats: Stats) -> List[WorkflowCandid
         else:
             reason = None
         candidates.append(WorkflowCandidate(workflow.id, routes, successes, trials, cost, bound,
-                                            cost / trials if trials else None, reason is None, reason))
+                                            float(Fraction(cost) / trials) if trials else None, reason is None, reason))
     return candidates
 
 
