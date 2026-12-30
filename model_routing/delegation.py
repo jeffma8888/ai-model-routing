@@ -19,7 +19,7 @@ from .router import (FLAVORS, NoModelClearsBar, Policy, RouteDecision, Router, _
 from .router import (CONSISTENCY_UNKNOWN, INCONSISTENT, LATENCY_UNKNOWN, POLICY_EXCLUDED, REGION_UNAVAILABLE,
                      TOO_SLOW, ZDR_REQUIRED)
 from .stats import Stats, _is_cascade_key, _is_procedure_key, wilson_lower_bound
-from .tasks import Task
+from .tasks import _MAX_TOKENS, Task, _shown
 
 INLINE = "inline"
 DELEGATE = "delegate"
@@ -110,9 +110,14 @@ def _sized(task: Task, input_tokens: int) -> Task:
     return sized
 
 
-def _count(name: str, value) -> int:
-    if isinstance(value, bool) or not isinstance(value, int) or value < 0:
-        raise ValueError(f"{name} must be an integer >= 0, got {value!r}")
+def _count(name: str, value, least: int = 0) -> int:
+    """A count of ``decide_delegation``: an ``int`` that is not a bool, at least ``least`` in v1.1166's words, and at
+    most ``2**53`` (``_MAX_TOKENS``), refused above it naming the argument, the value shown by ``_shown`` (DESIGN 13.1
+    v1.1167)."""
+    if isinstance(value, bool) or not isinstance(value, int) or value < least:
+        raise ValueError(f"{name} must be an integer >= {least}, got {value!r}")
+    if value > _MAX_TOKENS:  # DESIGN 13.1 v1.1167: right after its v1.1166 check
+        raise ValueError(f"{name} must be an integer from {least} to 2**53, got {_shown(value)}")
     return value
 
 
@@ -367,7 +372,11 @@ def decide_delegation(router: Router, task_name: str, parent_model: str,
                       delegate_roots: Optional[Sequence[str]] = None,
                       delegate_leaves: Optional[Sequence[str]] = None,
                       depth: Optional[int] = None) -> DelegationDecision:
-    """The logic of :meth:`Router.decide_delegation` (DESIGN 13.1 to 13.5)."""
+    """The logic of :meth:`Router.decide_delegation` (DESIGN 13.1 to 13.5).
+
+    From v1.1167 (row DELOVF1) ``context_tokens``, ``brief_tokens``, ``result_tokens``, ``carry_turns``,
+    ``work_calls`` and ``brief_output_tokens`` are refused above ``2**53``, naming the argument (DESIGN 13.1 v1.1167).
+    """
     if flavor not in FLAVORS:
         raise ValueError(f"unknown flavor {flavor!r}; expected one of {FLAVORS}")
     if task_name not in router.tasks:
@@ -377,9 +386,7 @@ def decide_delegation(router: Router, task_name: str, parent_model: str,
     b = _count("brief_tokens", brief_tokens)
     r = _count("result_tokens", result_tokens)
     t = _count("carry_turns", carry_turns)
-    if isinstance(work_calls, bool) or not isinstance(work_calls, int) or work_calls < 1:
-        raise ValueError(f"work_calls must be an integer >= 1, got {work_calls!r}")
-    k = work_calls
+    k = _count("work_calls", work_calls, 1)
     if not isinstance(inline_separate_call, bool):
         raise ValueError(f"inline_separate_call must be a bool, got {inline_separate_call!r}")
     rho = cached_read_ratio
@@ -395,8 +402,8 @@ def decide_delegation(router: Router, task_name: str, parent_model: str,
     pair = delegate_roots is not None
     if pair != (delegate_leaves is not None):  # DESIGN 13.1 v1.684
         raise ValueError("delegate_roots and delegate_leaves go together: give both or neither")
-    if depth is not None:  # DESIGN 13.1 v1.691
-        _count("depth", depth)
+    if depth is not None and (isinstance(depth, bool) or not isinstance(depth, int) or depth < 0):  # DESIGN 13.1 v1.691
+        raise ValueError(f"depth must be an integer >= 0, got {depth!r}")  # no ceiling: never priced (13.1 v1.1167)
     parent = router.registry.get(parent_model)
     generator_family = None
     if generator_model is not None:

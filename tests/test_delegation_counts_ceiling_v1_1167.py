@@ -124,12 +124,12 @@ def test_a_count_at_the_ceiling_decides(name):
 
 def test_work_calls_at_the_ceiling_is_taken_on_a_registry_with_no_tiers(tmp_path):
     router = _router(_untiered(tmp_path))
-    try:
-        decision = _decide(router, work_calls=C)
-    except NoModelClearsBar as exc:  # no model's window holds 2**53 calls; the count itself is taken
-        assert "inline or delegated" in str(exc)
-    else:
-        assert decision.mode in ("inline", "delegate")
+    decision = _decide(router)
+    assert (decision.mode, decision.reason, decision.model) == ("delegate", "delegate_cheaper",
+                                                                "anthropic/claude-sonnet-5.5")
+    with pytest.raises(NoModelClearsBar) as info:  # the count is taken: no window holds 2**53 calls of the task
+        _decide(router, work_calls=C)
+    assert str(info.value) == f"no way to do task {TASK!r} inline or delegated"
     _refused(lambda: _decide(router, work_calls=C + 1), words("work_calls", C + 1))
 
 
