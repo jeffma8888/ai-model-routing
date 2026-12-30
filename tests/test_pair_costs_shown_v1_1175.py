@@ -225,6 +225,18 @@ def test_the_other_log_readers_do_as_the_spec_says(tmp_path):
     assert audited_results(records, AUDITS) == audited_results(unchanged, AUDITS)
 
 
+def test_audited_results_refuses_such_a_procedure_leg_naming_the_call():
+    # review iter-1174 should-fix 1: a procedure's row needs its cost, so v1.938's reading refuses the leg
+    records = [rec(CHEAP, 0.0014, final=False, cascade=False, procedure="poll", procedure_version="v1"),
+               rec(POLLING, 0.0005, attempt=1, cascade=False, procedure="poll", procedure_version="v1", model_calls=1)]
+    assert [r["cost_usd"] for r in audited_results(records, {"c0": True})] == [math.fsum([0.0014, 0.0005])]
+    records[0]["cost_usd"] = D309
+    with pytest.raises(ValueError) as caught:
+        audited_results(records, {"c0": True})
+    assert str(caught.value) == (f"call_id 'c0': a record of its procedure {POLLING!r} before its closing one has "
+                                 f"cost_usd {D309!r}, not a finite number >= 0")
+
+
 # --- the code ------------------------------------------------------------------------------------------------------
 
 def test_the_code_reads_each_cost_by_finite_cost_and_shows_it_by_shown():
@@ -291,7 +303,10 @@ def test_the_block_states_the_words_the_code_gives():
                    "a pair with a bad routed and a bad shadow cost gets the routed one's words",
                    "exit 2, nothing on stdout, and writes neither the pair file nor FILE",
                    "`2**1024 - 2**970 - 1`, which the conversion rounds to the largest float, was taken",
-                   "(row SHOWN5)", "from 15,499 lines to 15,498", "keeps its 93 names"):
+                   "(row SHOWN5)", "from 15,499 lines to 15,498", "keeps its 93 names",
+                   "a plain call's or a cascade's row holds no `cost_usd`",
+                   "`call_id 'c0': a record of its procedure 'proc:poll@v1+fiction/cheap' before its closing one has "
+                   "cost_usd ..., not a finite number >= 0`"):
         assert text.count(phrase) == 1, phrase
     assert str(D309).startswith("17976931348623158")
     with pytest.raises(ValueError) as caught:
