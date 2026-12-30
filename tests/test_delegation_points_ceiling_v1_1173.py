@@ -68,8 +68,9 @@ def test_points_refuses_a_count_above_the_ceiling_naming_the_point(key, value):
 
 
 @pytest.mark.parametrize("key", COUNTS + ["work_calls"])
-def test_evaluate_delegation_refuses_it_naming_the_point(key):
-    p = base(**{key: C + 1})
+@pytest.mark.parametrize("value", [C + 1, BIG])  # BIG from review iter-1172 should-fix 1
+def test_evaluate_delegation_refuses_it_naming_the_point(key, value):
+    p = base(**{key: value})
     _refused(lambda: _run([base(inline_separate_call=False), p]), words(key, p))
     assert words("context_tokens", base(context_tokens=C + 1)) == (
         "'context_tokens' must be an integer from 0 to 2**53: {'context_tokens': 9007199254740993, "
@@ -77,13 +78,14 @@ def test_evaluate_delegation_refuses_it_naming_the_point(key):
 
 
 @pytest.mark.parametrize("key", COUNTS + ["work_calls"])
-def test_it_is_refused_before_any_split_calibration_or_cell(key, monkeypatch):
+@pytest.mark.parametrize("value", [C + 1, BIG])  # BIG from review iter-1172 should-fix 1
+def test_it_is_refused_before_any_split_calibration_or_cell(key, value, monkeypatch):
     def never(*a, **k):
         raise AssertionError("reached the work")
     monkeypatch.setattr(delegation_eval, "split_items", never)
     monkeypatch.setattr(delegation_eval, "_calibrate", never)
     monkeypatch.setattr(delegation_eval, "_cell", never)
-    p = base(**{key: C + 1})
+    p = base(**{key: value})
     _refused(lambda: _run([p]), words(key, p))
 
 
@@ -98,6 +100,26 @@ def test_a_point_at_the_ceiling_reaches_the_cells_as_at_v1_1172():
     assert len(out["cells"]) == 12
     _refused(lambda: _run([base(work_calls=C)]),
              "no model fits the delegated work: task 'work', parent 'fiction/big', point 0")
+
+
+def test_work_calls_at_the_ceiling_evaluates_on_rows_of_0_tokens():
+    # review iter-1172 should-fix 2: the refusal above is that matrix's, not the ceiling's
+    from test_delegation_eval import matrix
+    assert len(_run([base(work_calls=C)], rows=matrix(tokens=lambda *a: (0, 0)))["cells"]) == 12
+
+
+class Hidden(dict):
+    """A point whose `in` hides its five keys, which v1.1172's copy read by `p[k]` (review iter-1172 must-fix 1)."""
+
+    def __contains__(self, key):
+        return key not in delegation_eval.POINT_KEYS and dict.__contains__(self, key)
+
+
+def test_a_dict_subclass_whose_in_hides_the_keys_is_copied_as_at_v1_1172():
+    for p in (base(), base(work_calls=3, cached_read_ratio=0.5)):
+        assert delegation_eval._points([Hidden(p)]) == [p]
+        assert list(delegation_eval._points([Hidden(p)])[0]) == list(p)
+    assert _run([Hidden(base())]) == _run([base()])
 
 
 # --- the order and the other words --------------------------------------------------------------------------------
@@ -217,6 +239,9 @@ def test_the_block_states_the_rule_the_tests_check():
                    "`'work_calls' must be an integer from 1 to 2**53: <point>`",
                    "`a value of type dict whose repr raised`", "the package stays at 15,499 lines",
                    "13.9 being at its PENDING cap (row DOC21f)", "13.1 having 32 bytes left (row DOC120)",
+                   "while on rows of 0 tokens each it evaluates (review iter-1172 should-fix 2)",
+                   "so a `dict` subclass whose `in` hides them is copied as v1.1172 copied it (review iter-1172 "
+                   "must-fix 1)",
                    "the row's `evaluate-delegation --points FILE` test has no command to run"):
         assert text.count(phrase) == 1, phrase
     assert ("`'context_tokens' must be an integer from 0 to 2**53: {'context_tokens': 9007199254740993, "
