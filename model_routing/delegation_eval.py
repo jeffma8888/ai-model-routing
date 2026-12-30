@@ -26,7 +26,7 @@ from .evaluate import _check_run_options, _is_int, split_items
 from .registry import Registry
 from .router import NoModelClearsBar, Router
 from .stats import Stats
-from .tasks import _MAX_TOKENS, Task
+from .tasks import _MAX_TOKENS, Task, _shown
 
 POINT_KEYS = ("context_tokens", "brief_tokens", "result_tokens", "carry_turns",
               "inline_separate_call")
@@ -97,19 +97,19 @@ def _points(points) -> List[dict]:
         for key in POINT_KEYS[:4]:
             if not _is_int(p[key]) or p[key] < 0:
                 raise ValueError(f"{key!r} must be an integer >= 0: {p!r}")
+            if p[key] > _MAX_TOKENS:  # DESIGN 4.2 v1.1173: 13.1 v1.1167's ceiling, before any cell
+                raise ValueError(f"{key!r} must be an integer from 0 to 2**53: {_shown(p)}")
         if not isinstance(p["inline_separate_call"], bool):
             raise ValueError(f"'inline_separate_call' must be true or false: {p!r}")
         if "work_calls" in p and (not _is_int(p["work_calls"]) or p["work_calls"] < 1):
             raise ValueError(f"'work_calls' must be an integer >= 1: {p!r}")
+        if p.get("work_calls", 1) > _MAX_TOKENS:  # DESIGN 4.2 v1.1173
+            raise ValueError(f"'work_calls' must be an integer from 1 to 2**53: {_shown(p)}")
         if "cached_read_ratio" in p:
             rho = p["cached_read_ratio"]
             if isinstance(rho, bool) or not isinstance(rho, (int, float)) or not 0 <= rho <= 1:
                 raise ValueError(f"'cached_read_ratio' must be a number from 0 to 1: {p!r}")
-        q = {k: p[k] for k in POINT_KEYS}
-        for key in OPTIONAL_KEYS:
-            if key in p:
-                q[key] = p[key]
-        out.append(q)
+        out.append({k: p[k] for k in POINT_KEYS + OPTIONAL_KEYS if k in p})
     if not out:
         raise ValueError("no points")
     if len({tuple(p[k] for k in POINT_KEYS) + (p.get("work_calls", 1), p.get("cached_read_ratio", 1.0))
