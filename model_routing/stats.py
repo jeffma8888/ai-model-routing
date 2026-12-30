@@ -644,8 +644,8 @@ class Stats:
     def _add_brief(self, task: str, model_id: str, brief_tokens: int) -> None:
         """Add ``brief_tokens`` per token trial to the input, per side trial to the root input (DESIGN 4.3 v1.1168)."""
         key = (task, model_id)
-        for held in (totals for totals in (self._tokens, self._sides) if key in totals):  # input first, trials last
-            held[key] = (held[key][0] + brief_tokens * held[key][-1],) + held[key][1:]
+        for totals in (held for held in (self._tokens, self._sides) if key in held):  # input first, trials last
+            totals[key] = (totals[key][0] + brief_tokens * totals[key][-1],) + totals[key][1:]
 
     def add_workflow_runs(self, workflow_id: str, routes, successes: int, trials: int,
                           cost_usd: float) -> None:

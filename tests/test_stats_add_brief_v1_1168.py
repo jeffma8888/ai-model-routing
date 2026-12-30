@@ -32,12 +32,12 @@ PUBLIC = ["add", "add_workflow_runs", "cache_tokens", "consistency", "cost", "es
           "merge", "p95_latency_ms", "record_items", "record_results", "results_items", "results_sha256", "save",
           "self_consistency", "side_tokens", "tokens", "workflow_ids", "workflow_runs"]  # at v1.1167
 CLAUSE = ("v1.1168, spec, code and tests: `decide_delegation`'s briefed copy of the stats sets its input totals past the "
-          "ceiling by `Stats._add_brief`, so no module but stats.py names a `Stats` private attribute, every decision "
+          "ceiling by `Stats._add_brief`, so no module but stats.py names an attribute `Stats()` holds, every decision "
           "unchanged (row BRFST1)")
 LINE = ("- v1.1168 (2026-12-29): spec, code and tests (4.3, row BRFST1). `Stats._add_brief` adds the brief to a key's input "
         "total and to a pair key's root input total past the `2**53` ceiling, recording no call, and `decide_delegation`'s "
         "briefed copy of the stats is built with it, where `_briefed_stats` wrote the copy's private maps itself; no "
-        "module but stats.py names a `Stats` private attribute, and every decision is unchanged.")
+        "module but stats.py names an attribute `Stats()` holds, and every decision is unchanged.")
 
 
 def _no_dash(text):
@@ -65,6 +65,7 @@ def test_add_brief_adds_the_brief_to_each_token_trial_s_input_past_the_ceiling()
     stats._add_brief(TASK, MODEL, 100)
     assert stats.tokens(TASK, MODEL) == (2 * C + 200, 7, 2) and stats.mean_tokens(TASK, MODEL) == (C + 100, 4)
     assert stats.get(TASK, MODEL) == (1, 3) and stats.side_tokens(TASK, MODEL) == (0, 0, 0, 0, 0)
+    assert vars(stats)["_sides"] == {}  # no side total made (review iter-1166 should-fix 1)
 
 
 def test_add_brief_adds_the_brief_to_each_side_trial_s_root_input_past_the_ceiling():
@@ -75,6 +76,7 @@ def test_add_brief_adds_the_brief_to_each_side_trial_s_root_input_past_the_ceili
     assert stats.side_tokens(TASK, PAIR) == (2 * C + 200, 7, 2 * C, 9, 2)
     assert stats.mean_side_tokens(TASK, PAIR) == ((C + 100, 4), (C, 5))
     assert stats.get(TASK, PAIR) == (1, 2) and stats.tokens(TASK, PAIR) == (0, 0, 0)
+    assert vars(stats)["_tokens"] == {}  # no token total made (review iter-1166 should-fix 1)
 
 
 def test_add_brief_on_a_key_with_both_adds_it_to_each():
@@ -92,6 +94,7 @@ def test_add_brief_leaves_a_key_with_no_token_or_side_trial_as_it_is():
     stats._add_brief(TASK, MODEL, 100)
     assert _held(stats, TASK, MODEL) == before and stats.tokens(TASK, MODEL) == (0, 0, 0)
     assert stats.mean_tokens(TASK, MODEL) is None and stats.mean_side_tokens(TASK, MODEL) is None
+    assert vars(stats)["_tokens"] == {} and vars(stats)["_sides"] == {}  # review iter-1166 should-fix 1
 
 
 def test_add_brief_on_a_key_not_held_holds_nothing():
@@ -99,6 +102,7 @@ def test_add_brief_on_a_key_not_held_holds_nothing():
     stats._add_brief(TASK, MODEL, 100)
     assert stats.items() == [] and stats.tokens(TASK, MODEL) == (0, 0, 0)
     assert stats.side_tokens(TASK, MODEL) == (0, 0, 0, 0, 0) and stats.mean_tokens(TASK, MODEL) is None
+    assert vars(stats)["_tokens"] == {} and vars(stats)["_sides"] == {}  # review iter-1166 should-fix 1
 
 
 @pytest.mark.parametrize("brief", [0, 7, C])
@@ -114,16 +118,18 @@ def test_add_brief_keeps_every_other_count(brief):
     assert stats.tokens(TASK, PAIR)[0] == 400 + 4 * brief and stats.side_tokens(TASK, PAIR)[0] == 30 + 3 * brief
 
 
-def test_add_still_refuses_the_briefed_total():
-    # the brief goes past the ceiling through _add_brief alone; .add keeps v1.1164's words
+def test_add_keeps_v1_1164s_words_on_the_briefed_key():
+    # the brief goes past the ceiling through _add_brief alone; .add on the briefed key keeps v1.1164's words and adds
+    # nothing (review iter-1166 should-fix 2)
     stats = Stats()
     stats.add(TASK, MODEL, 1, 1, input_tokens=C, output_tokens=1)
     stats._add_brief(TASK, MODEL, 1)
     assert stats.tokens(TASK, MODEL) == (C + 1, 1, 1)
     with pytest.raises(ValueError) as info:
-        Stats().add(TASK, MODEL, 1, 1, input_tokens=C + 1, output_tokens=1)
+        stats.add(TASK, MODEL, 1, 1, input_tokens=C + 1, output_tokens=1)
     assert str(info.value) == (f"input_tokens must be at most 2**53 per token trial on {MODEL!r} on {TASK!r}, got "
                                f"{C + 1} over token_trials=1")
+    assert stats.tokens(TASK, MODEL) == (C + 1, 1, 1) and stats.get(TASK, MODEL) == (1, 1)
 
 
 # --- _briefed_stats --------------------------------------------------------------------------------------------------
@@ -172,7 +178,7 @@ def test_the_stats_itself_is_returned_with_no_brief_or_no_totals():
     assert delegation._briefed_stats(bare, TASK, 100) is bare
 
 
-# --- no module but stats.py names a Stats private attribute -----------------------------------------------------------
+# --- no module but stats.py names an attribute Stats() holds ----------------------------------------------------------
 
 def test_the_private_names_are_the_twelve_stats_holds():
     assert sorted(vars(Stats())) == PRIVATE and all(name.startswith("_") for name in PRIVATE)
@@ -186,6 +192,8 @@ def test_no_module_but_stats_py_names_an_attribute_stats_holds():
         for node in ast.walk(ast.parse(path.read_text(encoding="utf-8"))):
             if isinstance(node, ast.Attribute) and node.attr in PRIVATE:
                 named.append((path.name, node.lineno, node.attr))
+            elif isinstance(node, ast.Constant) and node.value in PRIVATE:  # getattr or vars (review iter-1166 nit 2)
+                named.append((path.name, node.lineno, node.value))
     assert named == []
 
 
@@ -250,7 +258,7 @@ def test_the_block_states_the_probe_the_rule_and_its_reasons():
 
 def test_the_restated_items_gain_their_clauses():
     lines = _lines()
-    clause = (", changed from v1.1168: by `Stats._add_brief`, so delegation.py names no `Stats` private attribute "
+    clause = (", changed from v1.1168: by `Stats._add_brief`, so delegation.py names no attribute `Stats()` holds "
               + MARK + ".")
     for trials, tail in (("token trials", "and then sets the briefed input total, which v1.1163 passed to `.add`"),
                          ("side trials", "and then sets the briefed root input total, which v1.1164 passed to `.add`")):
