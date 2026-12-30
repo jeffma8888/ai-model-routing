@@ -365,6 +365,8 @@ def test_the_block_states_the_probe_the_rule_and_the_words_the_code_gives():
                  "`error: side token counts must be integers from 0 to 2**53: `", "exit 2 and nothing on stdout",
                  "in `_SIDE_TOTALS` order", "a row above both ceilings keeps v1.1164's words", "(row CALTOK1)",
                  "(row DELOVF1)", "`model_routing.__all__` keeps its 93 names", "`from v1.1165 (row STTOK2)`",
+                 "`select --window` and `drift` over a monitor log's records, through `audited_results`, which copies a "
+                 "pair record's four side totals into its results row (8.3 v1.678), and `item_outcomes`",
                  "v1.1163's tests that save a side total past the digit limit hold it over enough side trials",
                  "`operator.index`", "tests/test_stats_side_ceiling_v1_1165.py", "SCOUT iter 1160 probe", MARK,
                  "`decide_delegation`'s briefed copy of the stats (13.3 v1.684), which records no call",
