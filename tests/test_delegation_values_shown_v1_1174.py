@@ -211,7 +211,8 @@ def test_the_code_reads_depth_by_count_and_shows_each_value_by_shown():
     assert "!r}" not in count and count.count("_shown(value)") == 2
     source = inspect.getsource(delegation.decide_delegation)
     assert '_count("depth", depth)' in source
-    for name in ("flavor", "task_name", "inline_separate_call", "rho", "sigma", "depth"):
+    assert "{depth!r}" not in source  # shown by _count's _shown
+    for name in ("flavor", "task_name", "inline_separate_call", "rho", "sigma"):
         assert "{" + name + "!r}" not in source and "_shown(" + name + ")" in source, name
     assert "DESIGN 4.2 v1.1174" in " ".join(delegation.decide_delegation.__doc__.split())
     assert delegation._shown is model_routing.tasks._shown and delegation._MAX_TOKENS == C

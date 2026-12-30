@@ -115,9 +115,9 @@ def _sized(task: Task, input_tokens: int) -> Task:
 def _count(name: str, value, least: int = 0) -> int:
     """A count of ``decide_delegation``: an ``int`` that is not a bool, at least ``least`` in v1.1166's words, and at
     most ``2**53`` (``_MAX_TOKENS``), refused above it naming the argument, the value shown by ``_shown`` (DESIGN 13.1
-    v1.1167)."""
+    v1.1167), below its least too (DESIGN 4.2 v1.1174)."""
     if isinstance(value, bool) or not isinstance(value, int) or value < least:
-        raise ValueError(f"{name} must be an integer >= {least}, got {value!r}")
+        raise ValueError(f"{name} must be an integer >= {least}, got {_shown(value)}")
     if value > _MAX_TOKENS:  # DESIGN 13.1 v1.1167: right after its v1.1166 check
         raise ValueError(f"{name} must be an integer from {least} to 2**53, got {_shown(value)}")
     return value
@@ -368,12 +368,12 @@ def decide_delegation(router: Router, task_name: str, parent_model: str,
                       delegate_roots: Optional[Sequence[str]] = None,
                       delegate_leaves: Optional[Sequence[str]] = None,
                       depth: Optional[int] = None) -> DelegationDecision:
-    """The logic of :meth:`Router.decide_delegation` (DESIGN 13.1 to 13.5); its six counts are refused above
-    ``2**53``, naming the argument (DESIGN 13.1 v1.1167)."""
+    """The logic of :meth:`Router.decide_delegation` (DESIGN 13.1 to 13.5); its six counts and ``depth`` are refused
+    above ``2**53`` (DESIGN 13.1 v1.1167), each refused value shown by ``_shown`` (DESIGN 4.2 v1.1174)."""
     if flavor not in FLAVORS:
-        raise ValueError(f"unknown flavor {flavor!r}; expected one of {FLAVORS}")
+        raise ValueError(f"unknown flavor {_shown(flavor)}; expected one of {FLAVORS}")
     if task_name not in router.tasks:
-        raise KeyError(f"unknown task: {task_name!r}")
+        raise KeyError(f"unknown task: {_shown(task_name)}")
     task = router.tasks[task_name]
     c = _count("context_tokens", context_tokens)
     b = _count("brief_tokens", brief_tokens)
@@ -381,13 +381,13 @@ def decide_delegation(router: Router, task_name: str, parent_model: str,
     t = _count("carry_turns", carry_turns)
     k = _count("work_calls", work_calls, 1)
     if not isinstance(inline_separate_call, bool):
-        raise ValueError(f"inline_separate_call must be a bool, got {inline_separate_call!r}")
+        raise ValueError(f"inline_separate_call must be a bool, got {_shown(inline_separate_call)}")
     rho = cached_read_ratio
     if isinstance(rho, bool) or not isinstance(rho, (int, float)) or not 0 <= rho <= 1:
-        raise ValueError(f"cached_read_ratio must be a number from 0 to 1, got {rho!r}")
+        raise ValueError(f"cached_read_ratio must be a number from 0 to 1, got {_shown(rho)}")
     sigma = output_reread_share
     if isinstance(sigma, bool) or not isinstance(sigma, (int, float)) or not 0 <= sigma <= 1:
-        raise ValueError(f"output_reread_share must be a number from 0 to 1, got {sigma!r}")
+        raise ValueError(f"output_reread_share must be a number from 0 to 1, got {_shown(sigma)}")
     # 13.1 v1.405: what the decision turn writes for the brief, B unless stated
     w = b if brief_output_tokens is None else _count("brief_output_tokens", brief_output_tokens)
     if policy is not None and not isinstance(policy, Policy):  # DESIGN 13.1 v1.624
@@ -395,8 +395,8 @@ def decide_delegation(router: Router, task_name: str, parent_model: str,
     pair = delegate_roots is not None
     if pair != (delegate_leaves is not None):  # DESIGN 13.1 v1.684
         raise ValueError("delegate_roots and delegate_leaves go together: give both or neither")
-    if depth is not None and (isinstance(depth, bool) or not isinstance(depth, int) or depth < 0):  # DESIGN 13.1 v1.691
-        raise ValueError(f"depth must be an integer >= 0, got {depth!r}")  # no ceiling: never priced (13.1 v1.1167)
+    if depth is not None:  # DESIGN 13.1 v1.691, with the counts' ceiling from 4.2 v1.1174
+        depth = _count("depth", depth)
     parent = router.registry.get(parent_model)
     generator_family = None
     if generator_model is not None:
