@@ -217,10 +217,11 @@ def _block():
     return lines, at, end
 
 
-def test_the_block_ends_4_2_after_v1_1160s_tests_item():
+def test_the_block_follows_v1_1160s_tests_item_in_4_2():
+    # named test_the_block_ends_4_2_after_v1_1160s_tests_item until v1.1174 (row DELOVF4), whose block follows it
     lines, at, end = _block()
     assert lines[at - 1].startswith("  - Tests (tests/test_evaluate_tokens_ceiling_v1_1160.py): ")
-    assert lines[end] == "" and lines[end + 1] == "### 4.3 Quality statistics (`stats.py`)"
+    assert lines[end].startswith("- v1.1174 `decide_delegation`'s refused values shown by `_shown`, ")  # from v1.1174 (row DELOVF4)
     head = max(i for i in range(at) if lines[i].startswith("### "))
     assert lines[head] == "### 4.2 Task (`tasks.py`)"
     assert [x.split(":", 1)[0] for x in lines[at + 1:end]] == [
@@ -248,13 +249,18 @@ def test_the_block_states_the_rule_the_tests_check():
             "'brief_tokens': 500, 'result_tokens': 300, 'carry_turns': 0, 'inline_separate_call': True}`") in text
 
 
-def test_the_changelog_ends_with_v1_1173_and_the_status_line_leads_with_it():
+def test_the_changelog_holds_v1_1173_and_its_clause_comes_second_in_the_status_line():
+    # named test_the_changelog_ends_with_v1_1173_and_the_status_line_leads_with_it until v1.1174 (row DELOVF4),
+    # whose line follows it and whose clause leads
     line = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")
-    assert line[-1] == LINE
-    assert line[-2].startswith("- v1.1172 (2026-12-30): ")
+    assert line[-2] == LINE
+    assert line[-3].startswith("- v1.1172 (2026-12-30): ")
+    assert line[-1].startswith("- v1.1174 (2026-12-30): ")  # from v1.1174 (row DELOVF4)
     assert sum(x.startswith("- v1.1173 ") for x in line) == 1
     assert _no_dash(LINE) and len(LINE.encode("utf-8")) <= 600 and " bytes" not in LINE
     status = _lines()[2]
-    assert status.startswith("Status: v1.1173, 2026-12-30 (" + CLAUSE + "; v1.1172, spec, code and tests: ")
-    assert status.endswith("(row PRTDIG1)" + END) and "(row BRFST1)" not in status and "; v1.1168, " not in status
+    assert status.startswith("Status: v1.1174, 2026-12-30 (v1.1174, ")  # the newest version leads (each version moves this pin)
+    assert status.count("(row DELOVF4); " + CLAUSE + "; v1.1172, spec, code and tests: ") == 1  # from v1.1174 (row DELOVF4)
+    assert status.endswith("(row WFOVF1)" + END) and "(row BRFST1)" not in status and "; v1.1168, " not in status  # from v1.1174 (row DELOVF4)
+    assert "; v1.1169, " not in status and "(row PRTDIG1)" not in status  # from v1.1174 (row DELOVF4)
     assert status.count("; v1.") == 4 and _no_dash(status) and len(status.encode("utf-8")) <= 6000

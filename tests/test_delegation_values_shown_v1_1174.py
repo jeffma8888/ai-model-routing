@@ -1,0 +1,283 @@
+"""DESIGN 4.2 v1.1174 (row DELOVF4, review iter-1165 nits 3 and 6): `decide_delegation` shows a value its argument
+checks refuse by `_shown`, so a value whose `repr` raises, such as a count, ratio or `depth` of `-10**5000`, is refused
+naming the argument where the interpreter's digit-limit error named nothing, and refuses a `depth` above `2**53`, as
+it refuses the six counts, so every decision's `to_dict()` is one `json.dumps` writes. Committed ahead of the code
+(v1.1174 red commit).
+"""
+
+import contextlib
+import inspect
+import io
+import json
+from dataclasses import replace
+from datetime import date
+from pathlib import Path
+
+import pytest
+
+import model_routing
+from model_routing import DATA_DIR, NoModelClearsBar, Registry, Router, Stats, load_tasks, main
+from model_routing import delegation
+
+ROOT = Path(__file__).resolve().parents[1]
+DESIGN = ROOT / "DESIGN.md"
+CHANGELOG = ROOT / "CHANGELOG.md"
+END = "; earlier versions are in CHANGELOG.md)"
+C = 2 ** 53  # the ceiling, written apart from the code
+BIG = 10 ** 400
+NEG = -10 ** 5000  # its repr raises at the interpreter's default limit
+RAISED = "a value of type int whose repr raised"
+TODAY = date(2026, 12, 16)
+TASK = "code_correctness_judge"
+PARENT = "anthropic/claude-opus-5.5"
+BASE = {"context_tokens": 50000, "brief_tokens": 2000, "result_tokens": 1000}
+COUNTS = ["context_tokens", "brief_tokens", "result_tokens", "carry_turns", "work_calls", "brief_output_tokens"]
+CLAUSE = ("v1.1174, spec, code and tests: `decide_delegation` shows a value its argument checks refuse by `_shown`, so "
+          "a count, ratio or `depth` of `-10**5000` is refused naming the argument where the interpreter's digit-limit "
+          "error named nothing, and refuses a `depth` above `2**53`, so every decision's `to_dict()` is one "
+          "`json.dumps` writes (row DELOVF4)")
+LINE = ("- v1.1174 (2026-12-30): spec, code and tests (4.2, row DELOVF4). `decide_delegation` shows a value its argument "
+        "checks refuse by `_shown`, so one whose `repr` raises, such as a count, ratio or `depth` of `-10**5000`, is "
+        "refused naming the argument, and refuses a `depth` above `2**53`, as it refuses the six counts, so every "
+        "decision's `to_dict()` is one `json.dumps` writes; `model-routing delegate --depth` above `2**53` prints one "
+        "`error:` line, exit 2.")
+CAP_WORDS = ("no way to do task 'code_correctness_judge' (depth_cap): depth {depth} is at or past the task's "
+             "max_delegation_depth 2, and the parent may not do it inline at the bar")
+
+
+class NoRepr:
+    """A value whose `repr` raises an `Exception`."""
+
+    def __repr__(self):
+        raise RuntimeError("no repr")
+
+
+NOREPR = "a value of type NoRepr whose repr raised"
+SHOWN = [(NEG, RAISED), (NoRepr(), NOREPR)]
+
+
+def _stats():
+    """Every bundled model at 95 of 100 on the task, the probe's stats (13.1 v1.1167's call)."""
+    stats = Stats()
+    for model in Registry.load(DATA_DIR / "models.json").models:
+        stats.add(TASK, model.id, 95, 100)
+    return stats
+
+
+def _router(cap=None):
+    tasks = load_tasks(DATA_DIR / "example_tasks.json")
+    if cap is not None:
+        tasks = {**tasks, TASK: replace(tasks[TASK], max_delegation_depth=cap)}
+    return Router(Registry.load(DATA_DIR / "models.json"), tasks, _stats())
+
+
+def _decide(router=None, **kw):
+    return (router or _router()).decide_delegation(TASK, PARENT, **dict(BASE, **kw))
+
+
+def _refused(call, text, kind=ValueError):
+    with pytest.raises(kind) as info:
+        call()
+    assert str(info.value) == text if kind is ValueError else info.value.args == (text,)
+
+
+# --- a refused value whose repr raises ------------------------------------------------------------------------------
+
+@pytest.mark.parametrize("name", COUNTS)
+def test_a_count_whose_repr_raises_is_refused_naming_it(name):
+    least = 1 if name == "work_calls" else 0
+    for value, shown in SHOWN:
+        _refused(lambda: _decide(**{name: value}), f"{name} must be an integer >= {least}, got {shown}")
+
+
+@pytest.mark.parametrize("name", ["cached_read_ratio", "output_reread_share"])
+def test_a_ratio_whose_repr_raises_is_refused_naming_it(name):
+    for value, shown in SHOWN:
+        _refused(lambda: _decide(**{name: value}), f"{name} must be a number from 0 to 1, got {shown}")
+
+
+def test_an_inline_separate_call_whose_repr_raises_is_refused_naming_it():
+    for value, shown in SHOWN:
+        _refused(lambda: _decide(inline_separate_call=value), f"inline_separate_call must be a bool, got {shown}")
+
+
+def test_a_depth_whose_repr_raises_is_refused_naming_it():
+    for value, shown in SHOWN:
+        _refused(lambda: _decide(depth=value), f"depth must be an integer >= 0, got {shown}")
+    _refused(lambda: _decide(depth=-NEG), f"depth must be an integer from 0 to 2**53, got {RAISED}")
+
+
+def test_an_unknown_task_or_flavor_whose_repr_raises_is_named_by_its_type():
+    router = _router()
+    for value, shown in SHOWN:
+        _refused(lambda: router.decide_delegation(value, PARENT, **BASE), f"unknown task: {shown}", KeyError)
+        _refused(lambda: router.decide_delegation(TASK, PARENT, value, **BASE),
+                 f"unknown flavor {shown}; expected one of {delegation.FLAVORS}")
+
+
+# --- depth within 2**53 ---------------------------------------------------------------------------------------------
+
+def test_depth_at_the_ceiling_is_taken_and_above_it_refused():
+    at_zero = _decide(depth=0).to_dict()
+    got = _decide(depth=C).to_dict()
+    assert got.pop("depth") == C
+    assert got == {k: v for k, v in at_zero.items() if k != "depth"}
+    for depth in (C + 1, BIG):
+        _refused(lambda: _decide(depth=depth), f"depth must be an integer from 0 to 2**53, got {depth!r}")
+
+
+def test_a_decision_at_the_ceiling_is_written_by_json_dumps():
+    decision = _decide(depth=C)
+    assert json.loads(json.dumps(decision.to_dict()))["depth"] == C
+    assert f"depth={C}" in repr(decision)
+
+
+def test_the_depth_cap_refusal_shows_both_numbers():
+    router = _router(cap=2)
+    blocked = dict(BASE, context_tokens=10 ** 8)  # past the parent's window, so it may not work inline
+    for depth in (3, C):
+        with pytest.raises(NoModelClearsBar) as info:
+            router.decide_delegation(TASK, PARENT, depth=depth, **blocked)
+        assert str(info.value) == CAP_WORDS.format(depth=depth)
+    assert _decide(router, depth=C).reason == "depth_cap"  # a parent that clears works inline at the cap
+
+
+@pytest.mark.parametrize("kw, text", [
+    ({"cached_read_ratio": 2}, "cached_read_ratio must be a number from 0 to 1, got 2"),
+    ({"output_reread_share": -0.5}, "output_reread_share must be a number from 0 to 1, got -0.5"),
+    ({"inline_separate_call": 1}, "inline_separate_call must be a bool, got 1"),
+    ({"depth": -1}, "depth must be an integer >= 0, got -1"),
+    ({"depth": True}, "depth must be an integer >= 0, got True"),
+    ({"depth": 1.5}, "depth must be an integer >= 0, got 1.5"),
+    ({"context_tokens": "5"}, "context_tokens must be an integer >= 0, got '5'"),
+    ({"work_calls": 0}, "work_calls must be an integer >= 1, got 0"),
+    ({"context_tokens": -1, "depth": C + 1}, "context_tokens must be an integer >= 0, got -1"),
+    ({"policy": "p", "depth": C + 1}, "policy must be None or a Policy, got str"),
+], ids=["ratio", "share", "inline", "depth-below", "depth-bool", "depth-float", "count-str", "work-calls",
+        "count-before-depth", "policy-before-depth"])
+def test_v1_1173s_words_for_a_value_repr_shows_are_kept(kw, text):
+    _refused(lambda: _decide(**kw), text)
+
+
+def test_an_unknown_task_or_flavor_repr_shows_keeps_its_words():
+    router = _router()
+    _refused(lambda: router.decide_delegation("nope", PARENT, **BASE), "unknown task: 'nope'", KeyError)
+    _refused(lambda: router.decide_delegation(TASK, PARENT, "cheap", **BASE),
+             f"unknown flavor 'cheap'; expected one of {delegation.FLAVORS}")
+
+
+def test_depth_is_checked_before_the_parent_is_read():
+    _refused(lambda: _router().decide_delegation(TASK, "fiction/none", depth=C + 1, **BASE),
+             f"depth must be an integer from 0 to 2**53, got {C + 1}")
+
+
+# --- model-routing delegate --depth ---------------------------------------------------------------------------------
+
+def _run(argv):
+    out, err = io.StringIO(), io.StringIO()
+    with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
+        code = main(argv, today=TODAY)
+    return code, out.getvalue(), err.getvalue()
+
+
+@pytest.fixture
+def stats_file(tmp_path):
+    path = tmp_path / "stats.json"
+    _stats().save(path)
+    return path
+
+
+def _delegate(stats_file, depth):
+    return _run(["delegate", TASK, "--parent", PARENT, "--stats", str(stats_file), "--context-tokens", "50000",
+                 "--brief-tokens", "2000", "--result-tokens", "1000", "--depth", depth])
+
+
+def test_the_command_refuses_a_depth_above_the_ceiling(stats_file):
+    for depth in (C + 1, BIG):
+        assert _delegate(stats_file, str(depth)) == (
+            2, "", f"error: depth must be an integer from 0 to 2**53, got {depth}\n")
+
+
+def test_the_command_takes_a_depth_at_the_ceiling(stats_file):
+    code, out, err = _delegate(stats_file, str(C))
+    assert (code, err) == (0, "")
+    assert ["depth:", str(C)] in [line.split() for line in out.splitlines()]
+
+
+# --- the code -------------------------------------------------------------------------------------------------------
+
+def test_the_code_reads_depth_by_count_and_shows_each_value_by_shown():
+    count = inspect.getsource(delegation._count)
+    assert "!r}" not in count and count.count("_shown(value)") == 2
+    source = inspect.getsource(delegation.decide_delegation)
+    assert '_count("depth", depth)' in source
+    for name in ("flavor", "task_name", "inline_separate_call", "rho", "sigma", "depth"):
+        assert "{" + name + "!r}" not in source and "_shown(" + name + ")" in source, name
+    assert "DESIGN 4.2 v1.1174" in " ".join(delegation.decide_delegation.__doc__.split())
+    assert delegation._shown is model_routing.tasks._shown and delegation._MAX_TOKENS == C
+
+
+def test_the_package_keeps_its_names_and_lines():
+    assert len(model_routing.__all__) == 93
+    lines = sum(len(p.read_text(encoding="utf-8").splitlines()) for p in (ROOT / "model_routing").glob("*.py"))
+    assert lines < 15_500
+
+
+# --- the spec -------------------------------------------------------------------------------------------------------
+
+def _lines():
+    return DESIGN.read_text(encoding="utf-8").split("\n")
+
+
+def _no_dash(text):
+    return "\u2013" not in text and "\u2014" not in text and text.isascii()
+
+
+def _block():
+    lines = _lines()
+    [at] = [i for i, x in enumerate(lines) if x.startswith(
+        "- v1.1174 `decide_delegation`'s refused values shown by `_shown`, and `depth` at most `2**53` (row DELOVF4, ")]
+    end = next(i for i in range(at + 1, len(lines)) if not lines[i].startswith("  - "))
+    return lines, at, end
+
+
+def test_the_block_ends_4_2_after_v1_1173s_tests_item():
+    lines, at, end = _block()
+    assert lines[at - 1].startswith("  - Tests (tests/test_delegation_points_ceiling_v1_1173.py): ")
+    assert lines[end] == "" and lines[end + 1] == "### 4.3 Quality statistics (`stats.py`)"
+    head = max(i for i in range(at) if lines[i].startswith("### "))
+    assert lines[head] == "### 4.2 Task (`tasks.py`)"
+    assert [x.split(":", 1)[0] for x in lines[at + 1:end]] == [
+        "  - Rule", "  - Order", "  - Messages", "  - Commands", "  - No major version", "  - Not in this version",
+        "  - Unchanged", "  - Code", "  - Tests (tests/test_delegation_values_shown_v1_1174.py)"]
+    assert all(_no_dash(x) and len(x.encode("utf-8")) <= 6000 and "``" not in x for x in lines[at:end])
+
+
+def test_the_block_states_the_rule_the_tests_check():
+    lines, at, end = _block()
+    text = "\n".join(lines[at:end])
+    for phrase in ("At c3f60481", "`depth` takes the six counts' ceiling, `2**53` (`_MAX_TOKENS`), read by `_count`",
+                   "`2**53` itself kept", "it does not, since no chain of hand-offs is `2**53` deep",
+                   "`ValueError: depth must be an integer from 0 to 2**53, got <value>`",
+                   "`depth must be an integer from 0 to 2**53, got 9007199254740993`",
+                   "`context_tokens must be an integer >= 0, got a value of type int whose repr raised`",
+                   "`depth must be an integer >= 0, got a value of type int whose repr raised`",
+                   "`unknown task: a value of type int whose repr raised`",
+                   "a call with a bad count and a bad `depth` gets the count's words",
+                   "after `policy` and the `delegate_roots` pairing check and before the parent is read",
+                   "`depth` 3 got `NoModelClearsBar: no way to do task 'code_correctness_judge' (depth_cap): depth 3 "
+                   "is at or past the task's max_delegation_depth 2, and the parent may not do it inline at the bar`",
+                   "13.1 having 32 bytes left (row DOC120)", "(row SHOWN4)", "Every other message is v1.1173's."):
+        assert text.count(phrase) == 1, phrase
+
+
+def test_the_changelog_ends_with_v1_1174_and_the_status_line_leads_with_it():
+    line = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")
+    assert line[-1] == LINE
+    assert line[-2].startswith("- v1.1173 (2026-12-30): ")
+    assert sum(x.startswith("- v1.1174 ") for x in line) == 1
+    assert _no_dash(LINE) and len(LINE.encode("utf-8")) <= 600 and " bytes" not in LINE
+    status = _lines()[2]
+    assert status.startswith("Status: v1.1174, 2026-12-30 (" + CLAUSE + "; v1.1173, spec, code and tests: ")
+    assert status.endswith("(row WFOVF1)" + END) and "(row PRTDIG1)" not in status and "; v1.1169, " not in status
+    assert status.count("; v1.") == 4 and _no_dash(status) and len(status.encode("utf-8")) <= 6000
