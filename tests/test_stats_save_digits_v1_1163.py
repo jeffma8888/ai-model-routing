@@ -196,16 +196,14 @@ def test_the_file_at_the_path_keeps_its_bytes(tmp_path):
     assert path.read_bytes() == before and [p.name for p in tmp_path.iterdir()] == ["stats.json"]
 
 
-def test_rows_of_one_key_loaded_past_the_limit_are_named_when_saved(tmp_path):
-    folder = tmp_path / "in"
-    folder.mkdir()
-    row = {"task": TASK, "model": MODEL, "successes": 0, "trials": NINES}
-    (folder / "stats.json").write_text(json.dumps({"stats": [row, row]}), encoding="utf-8")
-    loaded = Stats.load(folder / "stats.json")
-    assert loaded.get(TASK, MODEL) == (0, 2 * NINES)
-    out = tmp_path / "out"
-    out.mkdir()
-    _refused_save(loaded, out, words("trials", value=2 * NINES))
+def test_two_adds_of_one_key_past_the_limit_are_named_when_saved(tmp_path):
+    # named test_rows_of_one_key_loaded_past_the_limit_are_named_when_saved until v1.1169 (row PRTDIG1), from which
+    # `.load` refuses the two rows (tests/test_stats_load_digits_v1_1169.py), so two `.add` calls build the key
+    stats = Stats()
+    stats.add(TASK, MODEL, 0, NINES)
+    stats.add(TASK, MODEL, 0, NINES)
+    assert stats.get(TASK, MODEL) == (0, 2 * NINES)
+    _refused_save(stats, tmp_path, words("trials", value=2 * NINES))
 
 
 def test_a_merge_past_the_limit_is_named_when_saved(tmp_path):
@@ -266,15 +264,17 @@ def test_a_save_within_the_limit_writes_its_object_by_json_dumps_with_indent_2(t
 
 
 def test_calibrate_names_the_key_and_keeps_the_stats_file(tmp_path):
+    # from v1.1169 (row PRTDIG1) one row at the limit and a results row of its key that takes it past, since `.load`
+    # refuses two such rows (tests/test_stats_load_digits_v1_1169.py)
     row = {"task": TASK, "model": MODEL, "successes": 0, "trials": NINES}
     path = tmp_path / "stats.json"
-    path.write_text(json.dumps({"stats": [row, row]}), encoding="utf-8")
+    path.write_text(json.dumps({"stats": [row]}), encoding="utf-8")
     before = path.read_bytes()
     results = tmp_path / "results.jsonl"
-    results.write_text(json.dumps({"task": "other", "model": "a/y", "correct": True}) + "\n", encoding="utf-8")
+    results.write_text(json.dumps({"task": TASK, "model": MODEL, "correct": False}) + "\n", encoding="utf-8")
     names = sorted(p.name for p in tmp_path.iterdir())
     code, out, err = _run(["calibrate", "--results", str(results), "--stats", str(path)])
-    assert (code, out) == (2, "") and err == "error: " + words("trials", value=2 * NINES) + "\n"
+    assert (code, out) == (2, "") and err == "error: " + words("trials", value=AT) + "\n"
     assert path.read_bytes() == before and sorted(p.name for p in tmp_path.iterdir()) == names
 
 
@@ -282,12 +282,12 @@ def test_calibrate_names_the_key_and_keeps_the_stats_file(tmp_path):
 @pytest.mark.parametrize("present", [True, False], ids=["present", "absent"])
 def test_calibrate_with_outcomes_keeps_the_outcomes_file_or_leaves_it_absent(tmp_path, present):
     # review iter-1161 should-fix 2: the Commands item's --outcomes sentence, for this refusal
-    row = {"task": TASK, "model": MODEL, "successes": 0, "trials": NINES}
+    row = {"task": TASK, "model": MODEL, "successes": 0, "trials": NINES}  # from v1.1169 (row PRTDIG1) one row
     path = tmp_path / "stats.json"
-    path.write_text(json.dumps({"stats": [row, row]}), encoding="utf-8")
+    path.write_text(json.dumps({"stats": [row]}), encoding="utf-8")
     before = path.read_bytes()
     results = tmp_path / "results.jsonl"
-    results.write_text(json.dumps({"task": "other", "model": "a/y", "item": "i1", "correct": True}) + "\n",
+    results.write_text(json.dumps({"task": TASK, "model": MODEL, "item": "i1", "correct": False}) + "\n",
                        encoding="utf-8")
     outcomes = tmp_path / "outcomes.jsonl"
     if present:
@@ -296,7 +296,7 @@ def test_calibrate_with_outcomes_keeps_the_outcomes_file_or_leaves_it_absent(tmp
     held = outcomes.read_bytes() if present else None
     names = sorted(p.name for p in tmp_path.iterdir())
     code, out, err = _run(["calibrate", "--results", str(results), "--stats", str(path), "--outcomes", str(outcomes)])
-    assert (code, out) == (2, "") and err == "error: " + words("trials", value=2 * NINES) + "\n"
+    assert (code, out) == (2, "") and err == "error: " + words("trials", value=AT) + "\n"
     assert path.read_bytes() == before and sorted(p.name for p in tmp_path.iterdir()) == names
     assert (outcomes.read_bytes() if present else outcomes.exists()) == (held if present else False)
 
@@ -389,22 +389,24 @@ def test_the_changelog_holds_v1_1163_and_its_clause_has_left_the_status_line():
     # test_the_changelog_holds_v1_1163_and_its_clause_ends_the_status_line until v1.1168 (row BRFST1),
     # whose clause pushed v1.1163's off
     line = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")
-    assert line[-6] == LINE
-    assert line[-7].startswith("- v1.1162 (2026-12-29): ")
-    assert line[-5].startswith("- v1.1164 (2026-12-29): ")  # from v1.1164 (row STTOK1)
-    assert line[-4].startswith("- v1.1165 (2026-12-29): ")  # from v1.1165 (row STTOK2)
-    assert line[-3].startswith("- v1.1166 (2026-12-29): ")  # from v1.1166 (row CALTOK1)
-    assert line[-2].startswith("- v1.1167 (2026-12-29): ")  # from v1.1167 (row DELOVF1)
-    assert line[-1].startswith("- v1.1168 (2026-12-29): ")  # from v1.1168 (row BRFST1)
+    assert line[-7] == LINE
+    assert line[-8].startswith("- v1.1162 (2026-12-29): ")
+    assert line[-6].startswith("- v1.1164 (2026-12-29): ")  # from v1.1164 (row STTOK1)
+    assert line[-5].startswith("- v1.1165 (2026-12-29): ")  # from v1.1165 (row STTOK2)
+    assert line[-4].startswith("- v1.1166 (2026-12-29): ")  # from v1.1166 (row CALTOK1)
+    assert line[-3].startswith("- v1.1167 (2026-12-29): ")  # from v1.1167 (row DELOVF1)
+    assert line[-2].startswith("- v1.1168 (2026-12-29): ")  # from v1.1168 (row BRFST1)
+    assert line[-1].startswith("- v1.1169 (2026-12-29): ")  # from v1.1169 (row PRTDIG1)
     assert sum(x.startswith("- v1.1163 ") for x in line) == 1
     assert _no_dash(LINE) and len(LINE.encode("utf-8")) <= 600 and " bytes" not in LINE
     status = _lines()[2]
-    assert status.startswith("Status: v1.1168, 2026-12-29 (v1.1168, ")  # the newest version leads (each version moves this pin)
+    assert status.startswith("Status: v1.1169, 2026-12-29 (v1.1169, ")  # the newest version leads (each version moves this pin)
     assert "(row STTOK1); v1.1163, " not in status and CLAUSE not in status  # from v1.1168 (row BRFST1), whose clause pushed v1.1163's off
-    assert status.endswith("(row STTOK1)" + END) and "(row WIL1)" not in status and "; v1.1158, " not in status  # from v1.1168 (row BRFST1)
+    assert status.endswith("(row STTOK2)" + END) and "(row WIL1)" not in status and "; v1.1158, " not in status  # from v1.1169 (row PRTDIG1)
     assert "; v1.1159, " not in status and "(row OUTC2)" not in status  # from v1.1164 (row STTOK1)
     assert "; v1.1160, " not in status and "(row EVTOK1)" not in status  # from v1.1165 (row STTOK2)
     assert "; v1.1161, " not in status and "(row STCNT1)" not in status  # from v1.1166 (row CALTOK1)
     assert "; v1.1162, " not in status and "(row STCNT2)" not in status  # from v1.1167 (row DELOVF1)
     assert "; v1.1163, " not in status and "(row STCNT3)" not in status  # from v1.1168 (row BRFST1)
+    assert "; v1.1164, " not in status and "(row STTOK1)" not in status  # from v1.1169 (row PRTDIG1)
     assert status.count("; v1.") == 4 and _no_dash(status) and len(status.encode("utf-8")) <= 6000

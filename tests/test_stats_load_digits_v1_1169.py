@@ -1,0 +1,320 @@
+"""DESIGN 4.3 v1.1169 (row PRTDIG1, review iter-1161 should-fix 1): `Stats.load` refuses a row after which its key holds
+an integer `.save` would write whose `repr` raises `ValueError`, as one of more digits than the interpreter's limit for
+integer string conversion does, naming the file, the count, the key and the row, where it took rows of one key summed
+past the limit and a command that printed the count ended in the interpreter's words naming no key. Committed ahead
+of the code (v1.1169 red commit).
+"""
+
+import contextlib
+import inspect
+import io
+import json
+import sys
+from pathlib import Path
+
+import pytest
+
+import model_routing
+from model_routing import Stats, main
+from model_routing import stats as stats_module
+from model_routing.demo import run_demo
+
+pytestmark = pytest.mark.skipif(not hasattr(sys, "get_int_max_str_digits"), reason="no digit limit before 3.10.7")
+
+ROOT = Path(__file__).resolve().parents[1]
+PACKAGE = ROOT / "model_routing"
+DESIGN = ROOT / "DESIGN.md"
+CHANGELOG = ROOT / "CHANGELOG.md"
+END = "; earlier versions are in CHANGELOG.md)"
+NO_DASH = ("\u2013", "\u2014")
+NINES = 10 ** 4300 - 1  # 4,300 digits, the most the default limit converts, written apart from the code
+T = 10 ** 4290  # trials that keep NINES tokens within 2**53 per token or side trial (4.3 v1.1164 and v1.1165)
+TASK, MODEL = "faithfulness_judge", "anthropic/claude-haiku-5.5"
+MARK = "(4.3 v1.1169; restated at v1.1169)"
+W310 = "Exceeds the limit (4300) for integer string conversion; use sys.set_int_max_str_digits() to increase the limit"
+CLAUSE = ("v1.1169, spec, code and tests: `Stats.load` refuses a row that leaves its key holding a count of more digits "
+          "than the interpreter's limit, naming the file, the count, the key and the row, so `select` over rows of one "
+          "key summed past it prints one `error:` line where it printed the interpreter's words alone (row PRTDIG1)")
+LINE = ("- v1.1169 (2026-12-29): spec, code and tests (4.3, row PRTDIG1). `Stats.load` refuses a row that leaves its key "
+        "holding a count of more digits than the interpreter's limit for integer string conversion, naming the file, the "
+        "count, the key and the row, so `select` over rows of one key summed past the limit prints one `error:` line and "
+        "nothing on stdout where it printed the interpreter's words alone.")
+
+
+def interpreter_words(value):
+    """The interpreter's own words for an int its limit does not convert, read from it, since they differ by version."""
+    with pytest.raises(ValueError) as info:
+        repr(value)
+    return str(info.value)
+
+
+def words(field, value, model=MODEL, task=TASK):
+    """The block's Messages item, less the path and the row, written apart from the code."""
+    return f"cannot load {field} on {model!r} on {task!r}: {interpreter_words(value)}"
+
+
+def _row(trials=NINES, task=TASK, model=MODEL, **more):
+    return {"task": task, "model": model, "successes": 0, "trials": trials, **more}
+
+
+def _write(path, rows, **more):
+    path.write_text(json.dumps({"stats": rows, **more}), encoding="utf-8")
+    return path
+
+
+def _refused(path, text):
+    with pytest.raises(ValueError) as info:
+        Stats.load(path)
+    assert type(info.value) is ValueError and str(info.value) == text
+    assert info.value.__cause__ is None and info.value.__suppress_context__
+
+
+@contextlib.contextmanager
+def _limit(digits):
+    held = sys.get_int_max_str_digits()
+    sys.set_int_max_str_digits(digits)
+    try:
+        yield
+    finally:
+        sys.set_int_max_str_digits(held)
+
+
+def _run(args):
+    out, err = io.StringIO(), io.StringIO()
+    with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
+        code = main(args)
+    return code, out.getvalue(), err.getvalue()
+
+
+# --- Stats.load ------------------------------------------------------------------------------------------------------
+
+def test_two_rows_of_one_key_at_the_limit_are_refused_naming_the_file_trials_the_key_and_the_row(tmp_path):
+    row = _row()
+    path = _write(tmp_path / "stats.json", [row, row])
+    _refused(path, f"{path}: {words('trials', 2 * NINES)}: {row!r}")
+    if sys.version_info[:2] == (3, 10):
+        assert interpreter_words(2 * NINES) == W310
+
+
+def test_three_rows_are_refused_at_the_third_whose_sum_passes(tmp_path):
+    third = _row(4 * 10 ** 4299 + 2)
+    path = _write(tmp_path / "stats.json", [_row(4 * 10 ** 4299), _row(4 * 10 ** 4299 + 1), third])
+    _refused(path, f"{path}: {words('trials', 12 * 10 ** 4299 + 3)}: {third!r}")
+    two = _write(tmp_path / "two.json", [_row(4 * 10 ** 4299), _row(4 * 10 ** 4299 + 1)])
+    assert Stats.load(two).get(TASK, MODEL) == (0, 8 * 10 ** 4299 + 1)  # 4,300 digits, within the limit
+
+
+@pytest.mark.parametrize("field, more", [
+    ("input_tokens", {"input_tokens": NINES, "output_tokens": 1, "token_trials": T}),
+    ("output_tokens", {"input_tokens": 1, "output_tokens": NINES, "token_trials": T}),
+    ("root_input_tokens", {"root_input_tokens": NINES, "root_output_tokens": 1, "leaf_input_tokens": 1,
+                           "leaf_output_tokens": 1, "side_trials": T}),
+    ("leaf_output_tokens", {"root_input_tokens": 1, "root_output_tokens": 1, "leaf_input_tokens": 1,
+                            "leaf_output_tokens": NINES, "side_trials": T}),
+], ids=["input", "output", "root-input", "leaf-output"])
+def test_a_token_or_side_total_is_named_when_only_it_passes(tmp_path, field, more):
+    assert NINES <= 2 ** 53 * T and len(str(2 * T)) < 4300
+    row = _row(T, **more)
+    path = _write(tmp_path / "stats.json", [row, row])
+    _refused(path, f"{path}: {words(field, 2 * NINES)}: {row!r}")
+
+
+def test_trials_is_named_ahead_of_a_token_total(tmp_path):
+    row = _row(NINES, input_tokens=NINES, output_tokens=1, token_trials=NINES)
+    path = _write(tmp_path / "stats.json", [row, row])
+    _refused(path, f"{path}: {words('trials', 2 * NINES)}: {row!r}")
+
+
+def test_such_a_row_is_refused_ahead_of_a_later_bad_row_and_the_file_s_other_lists(tmp_path):
+    row = _row()
+    path = _write(tmp_path / "stats.json", [row, row, {"task": TASK}], workflow_runs="no list",
+                  results_sha256="no list", results_items="no list")
+    _refused(path, f"{path}: {words('trials', 2 * NINES)}: {row!r}")
+
+
+def test_a_row_add_refuses_keeps_its_words(tmp_path):
+    row, bad = _row(), _row(2, model="a/y", **{"successes": 3})
+    path = _write(tmp_path / "stats.json", [row, bad, row])
+    with pytest.raises(ValueError) as info:
+        Stats.load(path)
+    assert str(info.value) == f"{path}: invalid counts: successes=3, trials=2: {bad!r}"
+
+
+def test_rows_within_the_limit_load_as_at_v1_1168(tmp_path):
+    path = _write(tmp_path / "stats.json", [_row(), _row(model="a/y"), _row(task="other")])
+    stats = Stats.load(path)
+    assert [counts for _, counts in stats.items()] == [(0, NINES)] * 3
+    stats.save(tmp_path / "out.json")
+    assert Stats.load(tmp_path / "out.json").items() == stats.items()
+
+
+def test_a_lowered_limit_refuses_a_sum_it_passes(tmp_path):
+    row = _row(10 ** 640 - 1)
+    path = _write(tmp_path / "stats.json", [row, row])
+    with _limit(640):
+        text = f"{path}: {words('trials', 2 * (10 ** 640 - 1))}: {row!r}"
+        assert "640" in text
+        _refused(path, text)
+    assert Stats.load(path).get(TASK, MODEL) == (0, 2 * (10 ** 640 - 1))  # under the default limit it loads
+
+
+def test_add_merge_and_save_are_as_at_v1_1168(tmp_path):
+    stats = Stats()
+    stats.add(TASK, MODEL, 0, NINES)
+    stats.add(TASK, MODEL, 0, NINES)
+    one, other = Stats(), Stats()
+    one.add(TASK, MODEL, 0, NINES)
+    other.add(TASK, MODEL, 0, NINES)
+    assert stats.get(TASK, MODEL) == one.merge(other).get(TASK, MODEL) == (0, 2 * NINES)
+    with pytest.raises(ValueError) as info:
+        stats.save(tmp_path / "stats.json")
+    assert str(info.value) == words("trials", 2 * NINES).replace("cannot load ", "cannot save ", 1)
+    assert list(tmp_path.iterdir()) == []
+
+
+# --- the commands ----------------------------------------------------------------------------------------------------
+
+@pytest.fixture(scope="module")
+def demo(tmp_path_factory):
+    folder = tmp_path_factory.mktemp("demo") / "demo"
+    with contextlib.redirect_stdout(io.StringIO()):
+        run_demo(folder)
+    return folder
+
+
+@pytest.mark.parametrize("extra", [[], ["--json"]], ids=["text", "json"])
+def test_select_over_the_probe_s_file_prints_one_error_line_and_nothing_on_stdout(demo, tmp_path, extra):
+    raw = json.loads((demo / "stats.json").read_text(encoding="utf-8"))
+    first = raw["stats"][0]
+    row = _row(task=first["task"], model=first["model"])
+    path = tmp_path / "big.json"
+    path.write_text(json.dumps({**raw, "stats": [row, row] + raw["stats"][1:]}), encoding="utf-8")
+    before = path.read_bytes()
+    code, out, err = _run(["select", first["task"], "--stats", str(path), "--registry", str(demo / "models.json"),
+                           "--tasks", str(demo / "tasks.json")] + extra)
+    text = words("trials", 2 * NINES, model=first["model"], task=first["task"])
+    assert (code, out) == (2, "") and err == f"error: {path}: {text}: {row!r}\n"
+    assert (first["task"], first["model"]) == ("demo_faithfulness_judge", "demo/atlas-max")
+    assert path.read_bytes() == before
+
+
+@pytest.mark.parametrize("present", [True, False], ids=["outcomes-present", "outcomes-absent"])
+def test_calibrate_prints_load_s_line_and_keeps_the_files(tmp_path, present):
+    row = _row()
+    path = _write(tmp_path / "stats.json", [row, row])
+    before = path.read_bytes()
+    results = tmp_path / "results.jsonl"
+    results.write_text(json.dumps({"task": "other", "model": "a/y", "item": "i1", "correct": True}) + "\n",
+                       encoding="utf-8")
+    outcomes = tmp_path / "outcomes.jsonl"
+    if present:
+        outcomes.write_text(json.dumps({"task": "old", "model": "a/z", "item": "i0", "correct": False}) + "\n",
+                            encoding="utf-8")
+    held = outcomes.read_bytes() if present else None
+    names = sorted(p.name for p in tmp_path.iterdir())
+    code, out, err = _run(["calibrate", "--results", str(results), "--stats", str(path), "--outcomes", str(outcomes)])
+    assert (code, out) == (2, "") and err == f"error: {path}: {words('trials', 2 * NINES)}: {row!r}\n"
+    assert path.read_bytes() == before and sorted(p.name for p in tmp_path.iterdir()) == names
+    assert (outcomes.read_bytes() if present else outcomes.exists()) == (held if present else False)
+
+
+# --- the code --------------------------------------------------------------------------------------------------------
+
+def test_the_code():
+    load = inspect.getsource(Stats.load)
+    assert load.count('_unsaved({"stats": [stats._row(task, model_id)]}, (), "load")') == 1
+    assert load.index("stats.add(task, model_id, successes, trials, **tokens)") < load.index('"load")')
+    assert load.index('"load")') < load.index("except ValueError as exc:")
+    assert "From v1.1169" in Stats.load.__doc__ and "(DESIGN 4.3 v1.1169)" in Stats.load.__doc__
+    save = inspect.getsource(Stats.save)
+    assert "self._row(task, model_id)" in save and '_unsaved(out, sorted(self._workflows), "save")' in save
+    assert "DESIGN 4.3 v1.1169" in Stats._row.__doc__
+    assert list(inspect.signature(stats_module._unsaved).parameters) == ["out", "combinations", "verb"]
+    assert "DESIGN 4.3 v1.1169" in stats_module._unsaved.__doc__
+
+
+def test_the_package_keeps_its_names_and_stays_under_the_readme_s_rounding():
+    assert len(model_routing.__all__) == 93 and "_row" not in model_routing.__all__
+    lines = sum(len(p.read_text(encoding="utf-8").splitlines()) for p in PACKAGE.glob("*.py"))
+    assert lines < 15_500
+
+
+# --- the spec, CHANGELOG and Status lines ---------------------------------------------------------------------------
+
+def _no_dash(text):
+    return not any(d in text for d in NO_DASH)
+
+
+def _lines():
+    return DESIGN.read_text(encoding="utf-8").split("\n")
+
+
+def _block():
+    lines = _lines()
+    [at] = [i for i, x in enumerate(lines) if x.startswith("- v1.1169 rows of one key summed past the interpreter's "
+                                                         "digit limit refused when loaded (row PRTDIG1, ")]
+    end = next(i for i in range(at + 1, len(lines)) if not lines[i].startswith("  - "))
+    return lines, at, end
+
+
+def test_the_block_ends_4_3_after_v1_1168s():
+    lines, at, end = _block()
+    assert lines[at - 1].startswith("  - Tests (tests/test_stats_add_brief_v1_1168.py): ")
+    assert lines[end] == "" and lines[end + 1] == "### 4.4 Priors (`priors.py`)"
+    head = max(i for i in range(at) if lines[i].startswith("### "))
+    assert lines[head] == "### 4.3 Quality statistics (`stats.py`)"
+    assert [x.split(":", 1)[0] for x in lines[at + 1:end]] == [
+        "  - Rule", "  - Order", "  - Messages", "  - Commands", "  - No major version", "  - Not in this version",
+        "  - Unchanged", "  - Restated in place", "  - Code", "  - Tests (tests/test_stats_load_digits_v1_1169.py)"]
+    for x in lines[at:end]:
+        assert _no_dash(x) and len(x.encode("utf-8")) <= 6000 and "``" not in x and x.isascii()
+
+
+def test_the_block_states_the_probe_the_rule_and_the_words_the_code_gives():
+    lines, at, end = _block()
+    text = "\n".join(lines[at:end])
+    for item in ("At 787a40d2, by the slice's probe on 3.10", "printed 151 bytes on stdout and then `error: " + W310 + "`",
+                 "with `--json` that line and nothing on stdout", "`Stats.load` took each file",
+                 "The check is in `.load`, not where a count is printed (the row asks which and why)",
+                 "so `.load` reads the limit when the file is read, as `.save` reads it when the file is written",
+                 "inside the same `try`, so a row `.add` refuses keeps its words",
+                 "so `trials` is named ahead of a token total and a token total ahead of a side total",
+                 "`ValueError: <path>: cannot load <field> on '<model>' on '<task>': <the error>: <row>`",
+                 "`<path>: cannot load trials on 'anthropic/claude-haiku-5.5' on 'faithfulness_judge': " + W310 + ": `",
+                 "`error: FILE: cannot load trials on 'demo/atlas-max' on 'demo_faithfulness_judge': `",
+                 "exit 2 and nothing on stdout, with `--json` too", "where v1.1168 printed `.save`'s line",
+                 "`OverflowError: int too large to convert to float` from `workflow_candidates`", "(row WFOVF1)",
+                 "`model_routing.__all__` keeps its 93 names", "`Stats._row`", "`from v1.1169 (row PRTDIG1)`",
+                 "15,500 lines", "tests/test_stats_load_digits_v1_1169.py", "review iter-1161 should-fix 1"):
+        assert text.count(item) >= 1, item
+
+
+def test_the_four_restated_items_gain_their_clauses():
+    lines = _lines()
+    [at] = [i for i, x in enumerate(lines) if x.startswith("- v1.1163 a count past the interpreter's digit limit named ")]
+    end = next(i for i in range(at + 1, len(lines)) if not lines[i].startswith("  - "))
+    items = {x.split(":", 1)[0]: x for x in lines[at + 1:end]}
+    assert ("`.load` and `.merge` take such counts as at v1.1162, changed from v1.1169: `.load` refuses a row that leaves "
+            "its key holding one, naming the file and the row " + MARK + ". ") in items["  - Rule"]
+    assert items["  - Commands"].endswith(
+        "where v1.1162 printed the interpreter's words alone, changed from v1.1169: `.load` refuses that stats file "
+        "naming the file and the row, so `calibrate` prints `.load`'s line, and `.save` names a key `calibrate` takes "
+        "past the limit by the results it merges " + MARK + ".")
+    assert items["  - Not in this version"].endswith(
+        "(row PRTDIG1, review iter-1161 should-fix 1), changed from v1.1169: `Stats.load` refuses that file naming the "
+        "file, the count, the key and the row, so the command prints one `error:` line and nothing on stdout " + MARK + ".")
+    assert ("two `.load` rows of one key and a `.merge` summed past the limit, changed from v1.1169: two `.add` calls of "
+            "one key for the two rows, which `.load` refuses " + MARK + "; ") in items["  - Tests (tests/test_stats_save_digits_v1_1163.py)"]
+    assert "\n".join(lines).count(MARK) == 5  # the four items and this block's Restated in place item
+
+
+def test_the_changelog_ends_with_v1_1169_and_the_status_line_leads_with_it():
+    line = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")
+    assert line[-1] == LINE
+    assert line[-2].startswith("- v1.1168 (2026-12-29): ")
+    assert sum(x.startswith("- v1.1169 ") for x in line) == 1
+    assert _no_dash(LINE) and len(LINE.encode("utf-8")) <= 600 and " bytes" not in LINE
+    status = _lines()[2]
+    assert status.startswith("Status: v1.1169, 2026-12-29 (" + CLAUSE + "; v1.1168, spec, code and tests: ")
+    assert status.endswith("(row STTOK2)" + END) and "(row STTOK1)" not in status and "; v1.1164, " not in status
+    assert status.count("; v1.") == 4 and _no_dash(status) and len(status.encode("utf-8")) <= 6000
