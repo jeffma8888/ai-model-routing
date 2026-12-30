@@ -128,7 +128,7 @@ def test_select_at_10_308_trials_is_as_before(proc):
     decision = _router(proc, 10 ** 308).select("t", "cost_effective", procedures=[proc])
     [weighed] = [c for c in decision.candidates if c.model_id == proc.id]
     assert decision.primary == "f/mid" and weighed.reason == "below_bar"
-    assert weighed.list_cost == 2.5 / 10 ** 308
+    assert weighed.list_cost == 2.5e-308  # the float nearest 2.5 / 10**308, written apart from the code
 
 
 @PROCS
@@ -170,6 +170,11 @@ def test_the_code():
 
 def test_no_command_routes_a_procedure():
     assert "procedure" not in inspect.getsource(cli_module).lower()
+    texts = {p.name: p.read_text(encoding="utf-8") for p in PACKAGE.glob("*.py")}  # review iter-1169 nit 4
+    assert sorted(name for name, text in texts.items() if ".mean_cost(" in text) == ["router.py"]
+    assert texts["router.py"].count(".mean_cost(") == 1
+    assert sorted(name for name, text in texts.items() if "procedures=" in text) == ["demo.py", "executor.py"]
+    assert "run_procedure_demo" not in texts["cli.py"]  # the demo that routes one is no command's
 
 
 def test_the_one_other_division_by_a_key_s_trials_is_an_int_over_an_int():
