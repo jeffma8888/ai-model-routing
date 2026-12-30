@@ -1,0 +1,288 @@
+"""DESIGN 13.2 and 13.19 v1.1172 (row DELOVF2): past 10,000 work calls `decide_delegation` sums a tiered model's
+calls by tier band in closed form, exactly, rounded once, where it priced them one by one from a list of K sizes, so
+a `work_calls` of `2**53` on the bundled registry ended in `MemoryError`; up to 10,000 calls the sum is v1.1171's
+`math.fsum` of the calls. Committed ahead of the code (v1.1172 red commit).
+"""
+
+import contextlib
+import inspect
+import io
+import math
+import random
+import time
+from datetime import date
+from fractions import Fraction
+from pathlib import Path
+
+import pytest
+
+import model_routing
+from model_routing import DATA_DIR, Model, NoModelClearsBar, Registry, Router, Stats, Task, load_tasks, main
+from model_routing import delegation
+from model_routing.registry import PriceTier, _tier_prices
+
+ROOT = Path(__file__).resolve().parents[1]
+PACKAGE = ROOT / "model_routing"
+DESIGN = ROOT / "DESIGN.md"
+CHANGELOG = ROOT / "CHANGELOG.md"
+END = "; earlier versions are in CHANGELOG.md)"
+NO_DASH = ("\u2013", "\u2014")
+CEILING = 2 ** 53  # v1.1167's ceiling, written apart from the code
+TODAY = date(2026, 12, 16)
+TASK = "code_correctness_judge"
+PARENT = "anthropic/claude-opus-5.5"
+BASE = {"context_tokens": 50000, "brief_tokens": 2000, "result_tokens": 1000}
+CLAUSE = ("v1.1172, spec, code and tests: `decide_delegation` sums a tiered model's work calls past 10,000 by tier band, "
+          "exactly, so `model-routing delegate` at a `--work-calls` of `2**53` prints its no-model refusal where it "
+          "ended in `MemoryError` (row DELOVF2)")
+LINE = ("- v1.1172 (2026-12-30): spec, code and tests (13.2 and 13.19, row DELOVF2). `decide_delegation` sums a tiered "
+        "model's work calls past 10,000 by tier band in closed form, exactly, rounded once, so `model-routing delegate` "
+        "at a `--work-calls` of `2**53` on the bundled registry prints its no-model refusal, exit 3, where it ended in "
+        "`MemoryError`, a traceback; every decision at 10,000 calls or fewer is unchanged.")
+POINTER = ("  - Past 10,000 calls (v1.1172, row DELOVF2) a tiered model's work term, and the folded one with its next "
+           "call, is each tier's run of calls in closed form, summed exactly and rounded once, not the `math.fsum` of "
+           "the calls (13.19 v1.1172)")
+TWO = Model("v/two", "two", 1.0, 2.0, 10_000, price_tiers=(PriceTier(100, 3.0, 4.0), PriceTier(200, 5.0, 6.0)))
+
+
+def exact(model, calls, context, charged, s_in, s_out, share=1, extra=()):
+    """The exact sum of the unrounded call costs of 13.2 v1.219, call by call, written apart from the code."""
+    share, total = Fraction(share), Fraction(0)
+    for j in range(1, calls + 1):
+        added = j * s_in + (j - 1) * share * s_out
+        price_in, price_out = _tier_prices(model, context + added)
+        total += (Fraction(charged) + added) * Fraction(price_in) + s_out * Fraction(price_out)
+    return total / 1_000_000 + sum(map(Fraction, extra))
+
+
+def _closed(monkeypatch, *args, **kw):
+    """`_calls_total` on its closed form at any number of calls."""
+    monkeypatch.setattr(delegation, "_PER_CALL_MAX", -1)
+    return delegation._calls_total(*args, **kw)
+
+
+def _stats(registry, task=TASK):
+    stats = Stats()
+    for model in registry.models:
+        stats.add(task, model.id, 95, 100)
+    return stats
+
+
+def _bundled():
+    registry = Registry.load(DATA_DIR / "models.json")
+    return Router(registry, load_tasks(DATA_DIR / "example_tasks.json"), _stats(registry))
+
+
+# --- the closed form ------------------------------------------------------------------------------------------------
+
+def test_the_closed_form_by_hand_at_each_side_of_two_thresholds(monkeypatch):
+    # call j reads 50 + 20j + 10(j - 1) = 40 + 30j: j = 1, 2 at the base (100 is not over 100), 3 to 5 over 100,
+    # 6 to 8 over 200; charged as read: 90 + 120, then 430 + 520 + 610, then 1160 + 1310 + 1460, in millionths
+    assert _closed(monkeypatch, TWO, 8, 50, 50.0, 20, 10, 1) == 0.0057
+    assert _closed(monkeypatch, TWO, 2, 50, 50.0, 20, 10, 1) == 210 / 1_000_000
+    assert _closed(monkeypatch, TWO, 5, 50, 50.0, 20, 10, 1) == 1770 / 1_000_000
+    assert _closed(monkeypatch, TWO, 8, 50, 50.0, 20, 10, 1, [0.25]) == 0.2557
+    assert _closed(monkeypatch, TWO, 0, 50, 50.0, 20, 10, 1) == 0.0
+
+
+def test_the_closed_form_with_no_step_puts_every_call_in_the_context_s_tier(monkeypatch):
+    # S_in 0 and no re-read: every call reads the context alone, at the base at 100 and over 200 at 201
+    assert _closed(monkeypatch, TWO, 7, 100, 100.0, 0, 3, 0) == 7 * (100 * 1.0 + 3 * 2.0) / 1_000_000
+    assert _closed(monkeypatch, TWO, 7, 201, 201.0, 0, 3, 0.0) == float(Fraction(7 * (201 * 5 + 3 * 6), 1_000_000))
+
+
+def test_the_closed_form_is_the_exact_sum_over_random_sizes_tiers_and_shares(monkeypatch):
+    rng = random.Random(1172)
+    for _ in range(600):
+        tiers = sorted(rng.sample(range(1, 400), rng.randint(0, 3)))
+        model = Model("v/m", "m", rng.choice([0.1, 0.3, 1.0]), rng.choice([0.5, 2.5, 15.0]), 10 ** 6,
+                      price_tiers=tuple(PriceTier(a, rng.choice([0.2, 0.6, 5.0]), rng.choice([1.0, 7.5])) for a in tiers))
+        calls, context = rng.randint(0, 50), rng.randint(0, 300)
+        s_in, s_out, share = rng.randint(0, 20), rng.randint(0, 20), rng.choice([1, 1.0, 0.0, 0.3, 0.5])
+        charged, extra = context * rng.choice([1.0, 0.5, 0.0]), rng.choice([(), (0.0123,)])
+        args = (model, calls, context, charged, s_in, s_out, share, extra)
+        assert _closed(monkeypatch, *args) == float(exact(*args)), args
+
+
+@pytest.mark.parametrize("calls", [1, 2, 100, 9_999, 10_000])
+@pytest.mark.parametrize("share", [1, 1.0, 0.3])
+def test_up_to_10_000_calls_the_sum_is_v1_1171_s_fsum(calls, share):
+    model = Registry.load(DATA_DIR / "models.json").get("anthropic/claude-haiku-5.5")
+    listed = delegation._listed_call_costs(model, 2000, 2000.0, [1500] * calls, [400] * calls, share)
+    assert delegation._calls_total(model, calls, 2000, 2000.0, 1500, 400, share) == math.fsum(listed)
+    assert delegation._calls_total(model, calls, 2000, 1000.0, 1500, 400, share, [0.5]) == math.fsum(
+        delegation._listed_call_costs(model, 2000, 1000.0, [1500] * calls, [400] * calls, share) + [0.5])
+
+
+def test_past_10_000_calls_the_sum_is_exact_and_within_the_last_places_of_the_fsum():
+    model = Registry.load(DATA_DIR / "models.json").get("anthropic/claude-haiku-5.5")
+    calls = 10_001
+    got = delegation._calls_total(model, calls, 2000, 2000.0, 1500, 400, 1.0)
+    assert got == float(exact(model, calls, 2000, 2000.0, 1500, 400, 1.0))
+    listed = delegation._listed_call_costs(model, 2000, 2000.0, [1500] * calls, [400] * calls, 1.0)
+    assert math.isclose(got, math.fsum(listed), rel_tol=1e-14)
+
+
+def test_the_bound_is_10_000():
+    assert delegation._PER_CALL_MAX == 10_000
+
+
+def test_the_ceiling_is_priced_in_well_under_a_second():
+    model = Registry.load(DATA_DIR / "models.json").get("anthropic/claude-haiku-5.5")
+    start = time.perf_counter()
+    got = delegation._calls_total(model, CEILING, 50000, 50000.0, 1500, 400, 1.0)
+    assert time.perf_counter() - start < 1.0
+    assert got == float(_haiku_at_the_ceiling(model))
+
+
+def _haiku_at_the_ceiling(model):
+    """The ceiling's sum by hand: call j reads and is charged on 50,000 + 1,500j + 400(j - 1) = 49,600 + 1,900j
+    tokens, over 100,000 from j = 27 (j = 26 reads 99,000, j = 27 100,900), so calls 1 to 26 pay the base prices and
+    27 to K the tier's; a run of n calls from lo pays n times its prices on its mean charged input."""
+    [tier] = model.price_tiers
+    assert tier.above_input_tokens == 100_000
+
+    def run(lo, n, price_in, price_out):
+        return n * ((49_600 + Fraction(1900 * (2 * lo + n - 1), 2)) * Fraction(price_in) + 400 * Fraction(price_out))
+    return (run(1, 26, model.price_in, model.price_out) + run(27, CEILING - 26, tier.price_in, tier.price_out)) / 10 ** 6
+
+
+# --- decide_delegation and the command ------------------------------------------------------------------------------
+
+def test_decide_delegation_at_the_ceiling_refuses_as_at_10_000_in_seconds():
+    router = _bundled()
+    for k in (10_000, CEILING):
+        start = time.perf_counter()
+        with pytest.raises(NoModelClearsBar) as info:
+            router.decide_delegation(TASK, PARENT, work_calls=k, **BASE)
+        assert time.perf_counter() - start < 5.0
+        assert str(info.value) == f"no way to do task {TASK!r} inline or delegated"
+
+
+def _wide():
+    """A tiered parent and delegate whose windows hold 20,000 calls of a small task, the reads crossing a tier."""
+    tiers = (PriceTier(200_000, 2.0, 8.0),)
+    registry = Registry([Model("v/parent", "p", 1.0, 4.0, 10 ** 9, price_tiers=tiers),
+                         Model("w/delegate", "d", 0.2, 0.8, 10 ** 9, price_tiers=(PriceTier(150_000, 0.4, 1.6),))])
+    task = Task("small", bar=0.5, expected_input_tokens=10, expected_output_tokens=5)
+    return Router(registry, {"small": task}, _stats(registry, "small"))
+
+
+@pytest.mark.parametrize("flavor", ["cost_effective", "cost_blind"])
+@pytest.mark.parametrize("separate", [True, False])
+def test_a_decision_past_10_000_calls_is_the_per_call_one_within_the_last_places(monkeypatch, flavor, separate):
+    kw = dict(context_tokens=50_000, brief_tokens=2_000, result_tokens=1_000, work_calls=20_000,
+              inline_separate_call=separate, output_reread_share=0.5)
+    closed = _wide().decide_delegation("small", "v/parent", flavor, **kw)
+    monkeypatch.setattr(delegation, "_PER_CALL_MAX", 10 ** 6)
+    per_call = _wide().decide_delegation("small", "v/parent", flavor, **kw)
+    assert (closed.mode, closed.model, closed.reason) == (per_call.mode, per_call.model, per_call.reason)
+    assert math.isclose(closed.inline_cost_usd, per_call.inline_cost_usd, rel_tol=1e-13)
+    assert math.isclose(closed.delegate_cost_usd, per_call.delegate_cost_usd, rel_tol=1e-13)
+
+
+def _run(argv):
+    out, err = io.StringIO(), io.StringIO()
+    with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
+        code = main(argv, today=TODAY)
+    return code, out.getvalue(), err.getvalue()
+
+
+@pytest.mark.parametrize("calls", ["10000", str(CEILING)])
+def test_the_command_at_the_ceiling_prints_the_refusal_it_prints_at_10_000(tmp_path, calls):
+    path = tmp_path / "stats.json"
+    _stats(Registry.load(DATA_DIR / "models.json")).save(path)
+    start = time.perf_counter()
+    code, out, err = _run(["delegate", TASK, "--parent", PARENT, "--context-tokens", "50000", "--brief-tokens", "2000",
+                           "--result-tokens", "1000", "--work-calls", calls, "--stats", str(path)])
+    assert time.perf_counter() - start < 5.0
+    assert code == 3 and out == "" and "Traceback" not in err
+    assert err.split("\n")[0] == f"error: no way to do task {TASK!r} inline or delegated"
+
+
+# --- the code -------------------------------------------------------------------------------------------------------
+
+def test_the_code():
+    source = inspect.getsource(delegation)
+    assert "_call_costs(" not in source.replace("_listed_call_costs(", "")
+    total = inspect.getsource(delegation._calls_total)
+    assert "if calls <= _PER_CALL_MAX:\n" in total and "(v1.1172)" in delegation._calls_total.__doc__
+    assert "return float(total / 1_000_000 + sum(map(Fraction, extra)))\n" in total
+    assert "return _calls_total(model, k, context, charged, s_in, s_out, share)\n" in inspect.getsource(delegation._work_cost)
+    assert source.count("_calls_total(") == 3  # its def, _work_cost's and the folded tiered term's
+
+
+def test_the_package_keeps_its_names_and_stays_under_the_readme_s_rounding():
+    assert len(model_routing.__all__) == 93
+    lines = sum(len(p.read_text(encoding="utf-8").splitlines()) for p in PACKAGE.glob("*.py"))
+    assert lines < 15_500
+
+
+# --- the spec, CHANGELOG and Status lines ---------------------------------------------------------------------------
+
+def _no_dash(text):
+    return not any(d in text for d in NO_DASH)
+
+
+def _lines():
+    return DESIGN.read_text(encoding="utf-8").split("\n")
+
+
+def _block():
+    lines = _lines()
+    [at] = [i for i, x in enumerate(lines) if x.startswith("- v1.1172 a tiered model's K work calls summed by tier band "
+                                                         "past 10,000 (row DELOVF2, ")]
+    end = next(i for i in range(at + 1, len(lines)) if not lines[i].startswith("  - "))
+    return lines, at, end
+
+
+def test_the_block_ends_13_19_after_v1_706s():
+    lines, at, end = _block()
+    assert lines[at - 1].startswith("  - So v1.41's `everything else stays at list price` ")
+    assert lines[at - 2] == "- v1.706 the parent's measured cache counts (13.2 v1.706):"
+    assert lines[end] == "" and lines[end + 1].startswith("## 14. ")
+    head = max(i for i in range(at) if lines[i].startswith("### "))
+    assert lines[head] == "### 13.19 Notes on the cost of each path (out of 13.2 v1.683)"
+    assert [x.split(":", 1)[0] for x in lines[at + 1:end]] == [
+        "  - Rule", "  - A closed form, not a ceiling", "  - Commands", "  - No major version",
+        "  - Not in this version", "  - Unchanged", "  - Code", "  - Tests (tests/test_delegation_tier_bands_v1_1172.py)"]
+    for x in lines[at:end]:
+        assert _no_dash(x) and len(x.encode("utf-8")) <= 6000 and "``" not in x and x.isascii()
+
+
+def test_the_block_states_the_probe_the_rule_and_the_command():
+    lines, at, end = _block()
+    text = "\n".join(lines[at:end])
+    for item in ("At ec16bf3d, by the slice's probe on 3.10", "12 of whose 16 models have tiers",
+                 "0.003 s at K of 10,000", "0.27 s at `10**6` (48,446,528 bytes traced)", "2.7 s at `10**7`",
+                 "exited 0 in 0.07 s at `--work-calls 100`, 3 in 0.11 s at 10000 and 1, `MemoryError`",
+                 "(`_PER_CALL_MAX`)", "X + j * a - sigma * S_out", "a * (2 * j0 + n - 1) / 2",
+                 "summed in exact rational arithmetic and rounded once", "may differ in the last places",
+                 "refuses nothing the per-call sum prices", "exit 3 (13.7)", "this is the command's own answer at that K",
+                 "(row DOC120)", "(model_routing/delegation_eval.py:335)", "(row DELOVF3)", "`OverflowError`",
+                 "none at a `work_calls` over 15", "`model_routing.__all__`'s 93 names", "15,499 lines", "15,500",
+                 "`from v1.1172 (row DELOVF2)`", "tests/test_delegation_tier_bands_v1_1172.py"):
+        assert text.count(item) >= 1, item
+
+
+def test_the_13_2_item_ends_the_v1_219_bullet():
+    lines = _lines()
+    [at] = [i for i, x in enumerate(lines) if x == POINTER]
+    assert lines[at - 1].startswith("  - Not charged, as before: ")
+    assert lines[at + 1].startswith("- v1.33: S_in and S_out in these expressions are the 5.2 sizes ")
+    assert lines[max(i for i in range(at) if lines[i].startswith("### "))].startswith("### 13.2 ")
+    v1_219 = max(i for i in range(at) if lines[i].startswith("- "))
+    assert lines[v1_219].startswith("- v1.219 per-call tiers (row P1b): ")
+    assert _no_dash(POINTER) and POINTER.isascii()
+
+
+def test_the_changelog_ends_with_v1_1172_and_the_status_line_leads_with_it():
+    line = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")
+    assert line[-1] == LINE
+    assert line[-2].startswith("- v1.1171 (2026-12-30): ")
+    assert sum(x.startswith("- v1.1172 ") for x in line) == 1
+    assert _no_dash(LINE) and len(LINE.encode("utf-8")) <= 600 and " bytes" not in LINE
+    status = _lines()[2]
+    assert status.startswith("Status: v1.1172, 2026-12-30 (" + CLAUSE + "; v1.1171, spec, code and tests: ")
+    assert status.endswith("(row BRFST1)" + END) and "(row DELOVF1)" not in status and "; v1.1167, " not in status
+    assert status.count("; v1.") == 4 and _no_dash(status) and len(status.encode("utf-8")) <= 6000
