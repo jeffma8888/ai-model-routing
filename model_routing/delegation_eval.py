@@ -103,13 +103,13 @@ def _points(points) -> List[dict]:
             raise ValueError(f"'inline_separate_call' must be true or false: {p!r}")
         if "work_calls" in p and (not _is_int(p["work_calls"]) or p["work_calls"] < 1):
             raise ValueError(f"'work_calls' must be an integer >= 1: {p!r}")
-        if p.get("work_calls", 1) > _MAX_TOKENS:  # DESIGN 4.2 v1.1173
+        if "work_calls" in p and p["work_calls"] > _MAX_TOKENS:  # DESIGN 4.2 v1.1173
             raise ValueError(f"'work_calls' must be an integer from 1 to 2**53: {_shown(p)}")
         if "cached_read_ratio" in p:
             rho = p["cached_read_ratio"]
             if isinstance(rho, bool) or not isinstance(rho, (int, float)) or not 0 <= rho <= 1:
                 raise ValueError(f"'cached_read_ratio' must be a number from 0 to 1: {p!r}")
-        out.append({k: p[k] for k in POINT_KEYS + OPTIONAL_KEYS if k in p})
+        out.append({**{k: p[k] for k in POINT_KEYS}, **{k: p[k] for k in OPTIONAL_KEYS if k in p}})
     if not out:
         raise ValueError("no points")
     if len({tuple(p[k] for k in POINT_KEYS) + (p.get("work_calls", 1), p.get("cached_read_ratio", 1.0))
