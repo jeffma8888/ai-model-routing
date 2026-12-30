@@ -41,7 +41,8 @@ CLAUSE = ("v1.1166, spec, code and tests: `audited_results` refuses a record who
           "`item_outcomes`' refusal of a row above the ceiling is stated, where both refused in words no spec stated "
           "(row CALTOK1)")
 LINE = ("- v1.1166 (2026-12-29): spec, code and tests (4.3, row CALTOK1). `audited_results` refuses a record whose token "
-        "counts or side totals are above `2**53`, v1.1164's and v1.1165's ceiling, at its place, so `select --window` and "
+        "counts or side totals it copies into its row are above `2**53`, v1.1164's and v1.1165's ceiling, at its "
+        "place, so `select --window` and "
         "`drift` print one `error:` line naming the log's file and line where they printed the row alone; "
         "`item_outcomes` refuses such a row in `calibrate_from_results`' words, now stated and tested.")
 
@@ -183,6 +184,17 @@ def test_the_commands_name_the_file_and_the_line(tmp_path, command, field):
     assert _run(argv) == (2, "", f"error: {log}:2: {words(1, 'c1', field, C + 1)}\n")
 
 
+@pytest.mark.parametrize("command", ["select-window", "drift-stats"])
+def test_the_commands_refuse_a_record_out_of_the_window_too(tmp_path, command):
+    # review iter-1164 should-fix 1: v1.1165 calibrated the window's rows alone for both, so took this log
+    log, audits = _files(tmp_path, [attempt("c0", ts="2026-12-15T00:00:00Z"),
+                                    attempt("c1", ts="2026-10-01T00:00:00Z", input_tokens=C + 1)], AUDITS)
+    argv = _commands(tmp_path, log, audits)[command]
+    # by hand: both read a 30-day window (select's --window 30d, drift's default), and TODAY is 2026-12-16, so the
+    # window starts 2026-11-17 and c1's final record is before it
+    assert _run(argv) == (2, "", f"error: {log}:2: {words(1, 'c1', 'input_tokens', C + 1)}\n")
+
+
 def test_a_second_log_s_line_is_named(tmp_path):
     log, audits = _files(tmp_path, [attempt("c0"), attempt("c1")], dict(AUDITS, x1=False))
     bad = tmp_path / "bad.jsonl"
@@ -307,7 +319,8 @@ def test_the_block_states_the_probe_the_rule_and_the_words_the_code_gives():
                  "`record 1 (call_id 'c1'): input_tokens must be at most 2**53, got 9007199254740993`",
                  "`error: FILE:2: record 1 (call_id 'c1'): input_tokens must be at most 2**53, got 9007199254740993`",
                  "exit 2 and nothing on stdout", "OUTCOMES not made", "in `_SIDE_TOTALS` order",
-                 "keeps v1.1095's words", "(row COMPTOK1)", "(`_check_summed`, 8.3 v1.934)",
+                 "keeps v1.1095's words", "(row COMPTOK1)", "`select --window` and `drift --stats FILE` over a log",
+                 "(review iter-1164 should-fix 1)", "by `select --window` and `drift --stats` through `main` too", "(`_check_summed`, 8.3 v1.934)",
                  "model_routing/evaluate.py's calibration stats add counts and `escalated` alone, no token total",
                  "model_routing/delegation_eval.py's `_calibrate`", "so none of their calls is refused",
                  "`model_routing.__all__` keeps its 93 names", "`from v1.1166 (row CALTOK1)`", "`_check_ceiling`",
