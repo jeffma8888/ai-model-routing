@@ -403,26 +403,30 @@ def test_the_two_restated_items_gain_their_clauses():
     assert "\n".join(lines).count(MARK) == 3  # the two items and this block's Restated in place item
 
 
-def test_the_changelog_holds_v1_1170_and_its_clause_ends_the_status_line():
+def test_the_changelog_holds_v1_1170_and_its_clause_has_left_the_status_line():
     # named test_the_changelog_ends_with_v1_1170_and_the_status_line_leads_with_it until v1.1171 (row PROCOVF1),
-    # whose line follows it and whose clause leads, and
+    # whose line follows it and whose clause leads,
     # test_the_changelog_holds_v1_1170_and_its_clause_comes_second_in_the_status_line until v1.1174 (row DELOVF4),
-    # whose clause made v1.1170's the line's last
+    # whose clause made v1.1170's the line's last, and
+    # test_the_changelog_holds_v1_1170_and_its_clause_ends_the_status_line until v1.1175 (row PAIRC1),
+    # whose clause pushed v1.1170's off
     line = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")
-    assert line[-5] == LINE
-    assert line[-6].startswith("- v1.1169 (2026-12-29): ")
-    assert line[-4].startswith("- v1.1171 (2026-12-30): ")  # from v1.1171 (row PROCOVF1)
-    assert line[-3].startswith("- v1.1172 (2026-12-30): ")  # from v1.1172 (row DELOVF2)
-    assert line[-2].startswith("- v1.1173 (2026-12-30): ")  # from v1.1173 (row DELOVF3)
-    assert line[-1].startswith("- v1.1174 (2026-12-30): ")  # from v1.1174 (row DELOVF4)
+    assert line[-6] == LINE
+    assert line[-7].startswith("- v1.1169 (2026-12-29): ")
+    assert line[-5].startswith("- v1.1171 (2026-12-30): ")  # from v1.1171 (row PROCOVF1)
+    assert line[-4].startswith("- v1.1172 (2026-12-30): ")  # from v1.1172 (row DELOVF2)
+    assert line[-3].startswith("- v1.1173 (2026-12-30): ")  # from v1.1173 (row DELOVF3)
+    assert line[-2].startswith("- v1.1174 (2026-12-30): ")  # from v1.1174 (row DELOVF4)
+    assert line[-1].startswith("- v1.1175 (2026-12-30): ")  # from v1.1175 (row PAIRC1)
     assert sum(x.startswith("- v1.1170 ") for x in line) == 1
     assert _no_dash(LINE) and len(LINE.encode("utf-8")) <= 600 and " bytes" not in LINE
     status = _lines()[2]
-    assert status.startswith("Status: v1.1174, 2026-12-30 (v1.1174, ")  # the newest version leads (each version moves this pin)
-    assert status.endswith("(row PROCOVF1); " + CLAUSE + END)  # from v1.1174 (row DELOVF4), the line's last
-    assert status.endswith("(row WFOVF1)" + END) and "(row STTOK2)" not in status and "; v1.1165, " not in status  # from v1.1174 (row DELOVF4)
+    assert status.startswith("Status: v1.1175, 2026-12-30 (v1.1175, ")  # the newest version leads (each version moves this pin)
+    assert "(row PROCOVF1); v1.1170, " not in status and CLAUSE not in status  # from v1.1175 (row PAIRC1), whose clause pushed v1.1170's off
+    assert status.endswith("(row PROCOVF1)" + END) and "(row STTOK2)" not in status and "; v1.1165, " not in status  # from v1.1175 (row PAIRC1)
     assert "; v1.1166, " not in status and "(row CALTOK1)" not in status  # from v1.1171 (row PROCOVF1)
     assert "; v1.1167, " not in status and "(row DELOVF1)" not in status  # from v1.1172 (row DELOVF2)
     assert "; v1.1168, " not in status and "(row BRFST1)" not in status  # from v1.1173 (row DELOVF3)
     assert "; v1.1169, " not in status and "(row PRTDIG1)" not in status  # from v1.1174 (row DELOVF4)
+    assert "; v1.1170, " not in status and "(row WFOVF1)" not in status  # from v1.1175 (row PAIRC1)
     assert status.count("; v1.") == 4 and _no_dash(status) and len(status.encode("utf-8")) <= 6000

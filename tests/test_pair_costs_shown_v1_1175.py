@@ -1,0 +1,314 @@
+"""DESIGN 8.3 v1.1175 (row PAIRC1, SCOUT iter 1140 probe): `pair_results` with `records` reads each log cost it checks,
+a kept pair's two final records' and a routed cascade's or procedure's earlier records', by `_finite_cost` and shows a
+refused one by `_shown`, so a `cost_usd` that is an `int` too large for a float is refused naming the pair, where
+`isfinite` raised `OverflowError`, and `model-routing pairs --results` on such a log prints one `error:` line, exit 2,
+and writes no file. Committed ahead of the code (v1.1175 red commit).
+"""
+
+import inspect
+import json
+import math
+import sys
+from pathlib import Path
+
+import pytest
+
+import model_routing
+from model_routing import (
+    Budget, Cascade, ProcedureResult, Procedure, audited_results, budget_report, load_records, opportunities,
+    pair_results, report, shadow_pairs,
+)
+from model_routing import monitor
+from model_routing.cli import main
+
+ROOT = Path(__file__).resolve().parents[1]
+DESIGN = ROOT / "DESIGN.md"
+CHANGELOG = ROOT / "CHANGELOG.md"
+END = "; earlier versions are in CHANGELOG.md)"
+CHEAP, MID, BEST = "fiction/cheap", "fiction/mid", "fiction/best"
+CASCADE = Cascade(CHEAP, MID, "sig").id
+POLLING = Procedure("poll", "v1", lambda value, call: ProcedureResult("x"), max_model_calls=2, max_tool_calls=5,
+                    model=CHEAP).id
+D309 = 2 ** 1024 - 2 ** 970  # the least int the float conversion refuses, written apart from the code
+D400 = 10 ** 399
+EDGE = D309 - 1  # rounds to the largest float
+BIG = [D309, D400]
+RAISED = "a value of type int whose repr raised"
+CLAUSE = ("v1.1175, spec, code and tests: `pair_results` reads each log cost it checks by `_finite_cost` and shows a "
+          "refused one by `_shown`, so a `cost_usd` that is an `int` too large for a float is refused naming the pair, "
+          "where `isfinite` raised `OverflowError`, and `model-routing pairs --results` on such a log prints one "
+          "`error:` line, exit 2, where it ended in a traceback (row PAIRC1)")
+LINE = ("- v1.1175 (2026-12-30): spec, code and tests (8.3, row PAIRC1). `pair_results` with `records` reads each cost "
+        "it checks, a kept pair's two final records' and a routed cascade's or procedure's earlier records', by "
+        "`_finite_cost` and shows a refused one by `_shown`, so an `int` too large for a float, such as "
+        "`2**1024 - 2**970` or `10**399`, is refused naming the pair, where it raised `OverflowError`; "
+        "`model-routing pairs --results` on such a log prints one `error:` line, exit 2, and writes no file.")
+
+
+class NoRepr:
+    """A value whose `repr` raises an `Exception`."""
+
+    def __repr__(self):
+        raise RuntimeError("no repr")
+
+
+def rec(model, cost, *, call="c0", attempt=0, final=True, outcome="ok", escalated=None, cascade=True, **extra):
+    out = {"call_id": call, "task": "judge", "model": model, "attempt": attempt, "final": final, "outcome": outcome,
+           "cost_usd": cost, "slice": None, "pair_id": call, "shadow": False}
+    if cascade:
+        out.update(cascade=CASCADE, escalated=escalated)
+    out.update(extra)
+    return out
+
+
+def shadow_rec(cost=0.02, *, call="c0"):
+    return {"call_id": call + "-s", "task": "judge", "model": BEST, "attempt": 0, "final": True, "outcome": "ok",
+            "cost_usd": cost, "slice": None, "pair_id": call, "shadow": True}
+
+
+def pairs_of(route):
+    return [{"pair_id": "c0", "task": "judge", "slice": None, "routed_route": route, "shadow_route": BEST,
+             "shadow_call_id": "c0-s", "shadow_outcome": "ok", "routed_correct": True, "shadow_correct": True}]
+
+
+def routed_words(shown, position=1):
+    return f"pair {position}: the routed final record's cost_usd must be a finite number >= 0, got {shown}"
+
+
+def shadow_words(shown):
+    return f"pair 1: the shadow final record's cost_usd must be a finite number >= 0, got {shown}"
+
+
+def earlier_words(route, shown):
+    return f"pair 1: a record of its routed entry {route!r} before its final one has cost_usd {shown}, not a finite number >= 0"
+
+
+def places(value):
+    """Each place a cost is checked: (name, route, records, words with the value shown)."""
+    return [
+        ("routed final", CHEAP, [rec(CHEAP, value, cascade=False), shadow_rec()], routed_words),
+        ("shadow final", CHEAP, [rec(CHEAP, 0.001, cascade=False), shadow_rec(value)], shadow_words),
+        ("cascade cheap leg", CASCADE, [rec(CHEAP, value, final=False, escalated=True),
+                                        rec(MID, 0.004, attempt=1, escalated=True), shadow_rec()],
+         lambda shown: earlier_words(CASCADE, shown)),
+        ("cascade final", CASCADE, [rec(CHEAP, 0.001, final=False, escalated=True),
+                                    rec(MID, value, attempt=1, escalated=True), shadow_rec()], routed_words),
+        ("procedure model call", POLLING, [rec(CHEAP, value, final=False, cascade=False, procedure="poll",
+                                               procedure_version="v1"),
+                                           rec(POLLING, 0.0005, attempt=1, cascade=False, procedure="poll",
+                                               procedure_version="v1", model_calls=1), shadow_rec()],
+         lambda shown: earlier_words(POLLING, shown)),
+    ]
+
+
+PLACES = [name for name, *_ in places(0)]
+
+
+def refused(route, records):
+    with pytest.raises(ValueError) as caught:
+        pair_results(pairs_of(route), records=records)
+    return str(caught.value)
+
+
+# --- the values ---------------------------------------------------------------------------------------------------
+
+def test_the_values_are_the_ones_the_spec_names():
+    assert [len(str(v)) for v in BIG] == [309, 400]
+    for value in BIG:
+        with pytest.raises(OverflowError):
+            float(value)
+    assert float(EDGE) == sys.float_info.max
+
+
+@pytest.mark.parametrize("value", BIG, ids=["309 digits", "400 digits"])
+@pytest.mark.parametrize("place", PLACES)
+def test_a_cost_too_large_for_a_float_is_refused_in_its_check_s_words(place, value):
+    [(_, route, records, words)] = [p for p in places(value) if p[0] == place]
+    assert refused(route, records) == words(repr(value))
+
+
+@pytest.mark.parametrize("value, shown", [(10 ** 5000, RAISED), (NoRepr(), "a value of type NoRepr whose repr raised")],
+                         ids=["10**5000", "NoRepr"])
+@pytest.mark.parametrize("place", PLACES)
+def test_a_cost_whose_repr_raises_is_shown_by_shown(place, value, shown):
+    [(_, route, records, words)] = [p for p in places(value) if p[0] == place]
+    assert refused(route, records) == words(shown)
+
+
+@pytest.mark.parametrize("value, shown", [(-1, "-1"), (float("nan"), "nan"), (True, "True"), ("0.5", "'0.5'"),
+                                          (float("inf"), "inf"), (None, "None")])
+@pytest.mark.parametrize("place", PLACES)
+def test_every_value_v1_1174_refused_keeps_its_words(place, value, shown):
+    [(_, route, records, words)] = [p for p in places(value) if p[0] == place]
+    assert refused(route, records) == words(shown)
+
+
+def test_the_edge_int_is_taken_as_recorded():
+    rows = pair_results(pairs_of(CHEAP), records=[rec(CHEAP, EDGE, cascade=False), shadow_rec(EDGE)])
+    assert [r["cost_usd"] for r in rows] == [EDGE, EDGE] and type(rows[0]["cost_usd"]) is int
+    rows = pair_results(pairs_of(CHEAP), records=[rec(CHEAP, 0, cascade=False), shadow_rec(0.25)])
+    assert [r["cost_usd"] for r in rows] == [0, 0.25]
+
+
+def test_two_cascade_legs_of_the_edge_int_sum_past_the_largest_float():
+    records = [rec(CHEAP, EDGE, final=False, escalated=True), rec(MID, EDGE, attempt=1, escalated=True), shadow_rec()]
+    assert refused(CASCADE, records) == f"pair 1: the costs of its routed entry {CASCADE!r} sum past the largest float"
+    records = [rec(CHEAP, EDGE, final=False, escalated=True), rec(MID, 0, attempt=1, escalated=True), shadow_rec()]
+    assert pair_results(pairs_of(CASCADE), records=records)[0]["cost_usd"] == sys.float_info.max
+
+
+def test_the_routed_side_is_named_before_the_shadow_and_the_finals_before_the_legs():
+    assert refused(CHEAP, [rec(CHEAP, D309, cascade=False), shadow_rec(D400)]) == routed_words(repr(D309))
+    records = [rec(CHEAP, D309, final=False, escalated=True), rec(MID, 0.004, attempt=1, escalated=True),
+               shadow_rec(D400)]
+    assert refused(CASCADE, records) == shadow_words(repr(D400))
+
+
+# --- a log read back, the command and the other readers ------------------------------------------------------------
+
+def log_rec(call, model, cost, *, shadow=False):
+    return {"ts": "2026-11-23T00:00:00Z", "call_id": call + ("-s" if shadow else ""), "task": "judge",
+            "flavor": "cost_effective", "model": model, "attempt": 0, "final": True, "outcome": "ok", "cost_usd": cost,
+            "tags": {"shadow": "true"} if shadow else {}, "slice": None, "pair_id": call, "shadow": shadow}
+
+
+def write_log(path, routed_costs):
+    log = []
+    for call, cost in routed_costs:
+        log += [log_rec(call, CHEAP, cost), log_rec(call, BEST, 0.01, shadow=True)]
+    path.write_text("".join(json.dumps(r) + "\n" for r in log), encoding="utf-8")
+    return path
+
+
+AUDITS = {"p0": True, "p0-s": True, "p1": True, "p1-s": False}
+
+
+@pytest.mark.parametrize("value", BIG, ids=["309 digits", "400 digits"])
+def test_a_log_read_back_is_refused_naming_its_pair(tmp_path, value):
+    records = load_records(write_log(tmp_path / "calls.jsonl", [("p0", value), ("p1", 0.002)]))
+    assert records[0]["cost_usd"] == value
+    pairs = shadow_pairs(records, checked=True)
+    assert [p["pair_id"] for p in pairs] == ["p0", "p1"]
+    with pytest.raises(ValueError) as caught:
+        pair_results(pairs, records=records)
+    assert str(caught.value) == routed_words(repr(value))
+    records = load_records(write_log(tmp_path / "second.jsonl", [("p0", 0.001), ("p1", value)]))
+    with pytest.raises(ValueError) as caught:
+        pair_results(shadow_pairs(records, checked=True), records=records)
+    assert str(caught.value) == routed_words(repr(value), position=2)
+
+
+def test_pairs_results_prints_one_error_line_and_writes_no_file(tmp_path, capsys):
+    log = write_log(tmp_path / "calls.jsonl", [("p0", D309), ("p1", 0.002)])
+    out, results = tmp_path / "pairs.jsonl", tmp_path / "results.jsonl"
+    code = main(["pairs", "--log", str(log), "--out", str(out), "--checked", "--results", str(results)])
+    captured = capsys.readouterr()
+    assert (code, captured.out) == (2, "")
+    assert captured.err == "error: " + routed_words(str(D309)) + "\n"
+    assert not out.exists() and not results.exists()
+    code = main(["pairs", "--log", str(log), "--out", str(out), "--checked"])
+    captured = capsys.readouterr()
+    assert (code, captured.err) == (0, "")
+    assert captured.out == f"wrote 2 pairs to {out}: 2 with both sides labelled\n"
+    assert len(load_records(out)) == 2 and not results.exists()
+
+
+def test_the_other_log_readers_do_as_the_spec_says(tmp_path):
+    records = load_records(write_log(tmp_path / "calls.jsonl", [("p0", D309), ("p1", 0.002)]))
+    unchanged = load_records(write_log(tmp_path / "ok.jsonl", [("p0", 0.001), ("p1", 0.002)]))
+    assert len(shadow_pairs(records, checked=True)) == 2
+    words = f"record 0 (call_id 'p0'): cost_usd must be a finite number >= 0, got {D309}"
+    for read in (report, opportunities, lambda r: budget_report(r, [Budget(name="b", limit_usd=1.0, mode="warn")])):
+        with pytest.raises(ValueError) as caught:
+            read(records)
+        assert str(caught.value) == words
+    assert audited_results(records, AUDITS) == audited_results(unchanged, AUDITS)
+
+
+# --- the code ------------------------------------------------------------------------------------------------------
+
+def test_the_code_reads_each_cost_by_finite_cost_and_shows_it_by_shown():
+    source = inspect.getsource(monitor._pair_costs)
+    assert "isfinite(cost)" not in source
+    assert source.count("if not _finite_cost(cost):") == 2 and source.count("{_shown(cost)}") == 2
+    assert "{cost!r}" not in source
+    doc = " ".join(monitor._pair_costs.__doc__.split())
+    assert "From v1.1175 each cost is read by ``_finite_cost`` and a refused one shown by ``_shown`` (DESIGN 8.3 v1.1175)." in doc
+    assert monitor._shown is model_routing.stats._shown
+
+
+def test_the_package_keeps_its_names_and_lines():
+    assert len(model_routing.__all__) == 93
+    lines = sum(len(p.read_text(encoding="utf-8").splitlines()) for p in (ROOT / "model_routing").glob("*.py"))
+    assert lines < 15_500
+
+
+# --- the spec -------------------------------------------------------------------------------------------------------
+
+def _lines():
+    return DESIGN.read_text(encoding="utf-8").split("\n")
+
+
+def _no_dash(text):
+    return "\u2013" not in text and "\u2014" not in text and text.isascii()
+
+
+def _block():
+    lines = _lines()
+    [at] = [i for i, x in enumerate(lines) if x.startswith(
+        "- v1.1175 `pair_results`' cost checks read a cost by `_finite_cost` (row PAIRC1, ")]
+    end = next(i for i in range(at + 1, len(lines)) if not lines[i].startswith("  - "))
+    return lines, at, end
+
+
+def test_the_block_ends_8_3_after_v1_1140s_tests_item():
+    lines, at, end = _block()
+    assert lines[at - 1].startswith("  - Tests (tests/test_report_by_v1_1140.py): ")
+    assert lines[end] == "" and lines[end + 1] == "## 9. Data files"
+    head = max(i for i in range(at) if lines[i].startswith("### "))
+    assert lines[head] == '### 8.3 `report(records, by="model") -> list[dict]`'
+    assert [x.split(":", 1)[0] for x in lines[at + 1:end]] == [
+        "  - Rule", "  - Messages", "  - Order", "  - Commands", "  - Other log readers (the row asks)",
+        "  - No major version", "  - Not in this version", "  - Unchanged", "  - Code",
+        "  - Tests (tests/test_pair_costs_shown_v1_1175.py)"]
+    assert all(_no_dash(x) and len(x.encode("utf-8")) <= 6000 and "``" not in x for x in lines[at:end])
+
+
+def test_the_block_states_the_words_the_code_gives():
+    lines, at, end = _block()
+    text = "\n".join(lines[at:end])
+    for phrase in ("At 91e89ecf", "`2**1024 - 2**970` (309 digits, the least `int` the float conversion refuses)",
+                   "`10**399` (400 digits)", "`OverflowError: int too large to convert to float`",
+                   "`pair 1: the routed final record's cost_usd must be a finite number >= 0, got -1`",
+                   "`pair <n>: the routed final record's cost_usd must be a finite number >= 0, got <shown>`",
+                   "`pair <n>: a record of its routed entry <route> before its final one has cost_usd <shown>, not a "
+                   "finite number >= 0`",
+                   "`pair 1: the routed final record's cost_usd must be a finite number >= 0, got a value of type int "
+                   "whose repr raised`",
+                   "`pair 1: the routed final record's cost_usd must be a finite number >= 0, got 17976931348623158...` "
+                   "with its 309 digits",
+                   "`record 0 (call_id 'p0'): cost_usd must be a finite number >= 0, got ...`",
+                   "a pair with a bad routed and a bad shadow cost gets the routed one's words",
+                   "exit 2, nothing on stdout, and writes neither the pair file nor FILE",
+                   "`2**1024 - 2**970 - 1`, which the conversion rounds to the largest float, was taken",
+                   "(row SHOWN5)", "from 15,499 lines to 15,498", "keeps its 93 names"):
+        assert text.count(phrase) == 1, phrase
+    assert str(D309).startswith("17976931348623158")
+    with pytest.raises(ValueError) as caught:
+        pair_results(pairs_of(CHEAP), records=[rec(CHEAP, -1, cascade=False), shadow_rec()])
+    assert "`" + str(caught.value) + "`" in text
+    with pytest.raises(ValueError) as caught:
+        pair_results(pairs_of(CHEAP), records=[rec(CHEAP, 10 ** 5000, cascade=False), shadow_rec()])
+    assert "`" + str(caught.value) + "`" in text
+
+
+def test_the_changelog_ends_with_v1_1175_and_the_status_line_leads_with_it():
+    line = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")
+    assert line[-1] == LINE
+    assert line[-2].startswith("- v1.1174 (2026-12-30): ")
+    assert sum(x.startswith("- v1.1175 ") for x in line) == 1
+    assert _no_dash(LINE) and len(LINE.encode("utf-8")) <= 600 and " bytes" not in LINE
+    status = _lines()[2]
+    assert status.startswith("Status: v1.1175, 2026-12-30 (" + CLAUSE + "; v1.1174, spec, code and tests: ")
+    assert status.endswith("(row PROCOVF1)" + END) and "(row WFOVF1)" not in status and "; v1.1170, " not in status
+    assert status.count("; v1.") == 4 and _no_dash(status) and len(status.encode("utf-8")) <= 6000
