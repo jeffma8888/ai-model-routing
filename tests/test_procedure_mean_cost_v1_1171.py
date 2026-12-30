@@ -254,14 +254,16 @@ def test_the_changelog_holds_v1_1171_and_its_clause_comes_second_in_the_status_l
     # named test_the_changelog_ends_with_v1_1171_and_the_status_line_leads_with_it until v1.1172 (row DELOVF2),
     # whose line follows it and whose clause leads
     line = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")
-    assert line[-2] == LINE
-    assert line[-3].startswith("- v1.1170 (2026-12-30): ")
-    assert line[-1].startswith("- v1.1172 (2026-12-30): ")  # from v1.1172 (row DELOVF2)
+    assert line[-3] == LINE
+    assert line[-4].startswith("- v1.1170 (2026-12-30): ")
+    assert line[-2].startswith("- v1.1172 (2026-12-30): ")  # from v1.1172 (row DELOVF2)
+    assert line[-1].startswith("- v1.1173 (2026-12-30): ")  # from v1.1173 (row DELOVF3)
     assert sum(x.startswith("- v1.1171 ") for x in line) == 1
     assert _no_dash(LINE) and len(LINE.encode("utf-8")) <= 600 and " bytes" not in LINE
     status = _lines()[2]
-    assert status.startswith("Status: v1.1172, 2026-12-30 (v1.1172, ")  # the newest version leads (each version moves this pin)
+    assert status.startswith("Status: v1.1173, 2026-12-30 (v1.1173, ")  # the newest version leads (each version moves this pin)
     assert status.count("(row DELOVF2); " + CLAUSE + "; v1.1170, spec, code and tests: ") == 1  # from v1.1172 (row DELOVF2)
-    assert status.endswith("(row BRFST1)" + END) and "(row CALTOK1)" not in status and "; v1.1166, " not in status  # from v1.1172 (row DELOVF2)
+    assert status.endswith("(row PRTDIG1)" + END) and "(row CALTOK1)" not in status and "; v1.1166, " not in status  # from v1.1173 (row DELOVF3)
     assert "; v1.1167, " not in status and "(row DELOVF1)" not in status  # from v1.1172 (row DELOVF2)
+    assert "; v1.1168, " not in status and "(row BRFST1)" not in status  # from v1.1173 (row DELOVF3)
     assert status.count("; v1.") == 4 and _no_dash(status) and len(status.encode("utf-8")) <= 6000

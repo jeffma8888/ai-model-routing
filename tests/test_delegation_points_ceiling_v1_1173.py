@@ -1,0 +1,236 @@
+"""DESIGN 4.2 v1.1173 (row DELOVF3, review iter-1165 should-fix 1): `evaluate_delegation`'s point check refuses a
+point whose `context_tokens`, `brief_tokens`, `result_tokens`, `carry_turns` or `work_calls` is above `2**53`, before
+any cell, naming the point, where such a point passed it and the first cell that decided on it refused it in 13.1
+v1.1167's words, naming neither the point nor its index. Committed ahead of the code (v1.1173 red commit).
+"""
+
+import hashlib
+import inspect
+import json
+from pathlib import Path
+
+import pytest
+
+import model_routing
+from model_routing import delegation_eval
+
+ROOT = Path(__file__).resolve().parents[1]
+DESIGN = ROOT / "DESIGN.md"
+CHANGELOG = ROOT / "CHANGELOG.md"
+END = "; earlier versions are in CHANGELOG.md)"
+C = 2 ** 53  # the ceiling, written apart from the code
+BIG = 10 ** 400
+HUGE = 10 ** 5000  # its repr raises at the interpreter's default limit
+COUNTS = ["context_tokens", "brief_tokens", "result_tokens", "carry_turns"]
+CLAUSE = ("v1.1173, spec, code and tests: `evaluate_delegation` refuses a point whose `context_tokens`, "
+          "`brief_tokens`, `result_tokens`, `carry_turns` or `work_calls` is above `2**53` before any cell, naming "
+          "the point, where the first cell that decided on it refused it naming neither the point nor its index "
+          "(row DELOVF3)")
+LINE = ("- v1.1173 (2026-12-30): spec, code and tests (4.2, row DELOVF3). `evaluate_delegation` refuses a point whose "
+        "`context_tokens`, `brief_tokens`, `result_tokens`, `carry_turns` or `work_calls` is above `2**53` before any "
+        "cell, naming the point, where the first cell that decided on it refused it naming neither the point nor its "
+        "index; no command reads a point, so every command's output is unchanged.")
+# json.dumps(run(), sort_keys=True) of tests/test_delegation_eval.py's grid at d9b82a7b (v1.1172), 36 cells
+GRID_SHA256 = "f3e40163ca964e77b8751c386d89481c2ef4dc07f99b83b1367d25f3c4bbdd15"
+
+
+def words(key, p):
+    """The block's Messages item, written apart from the code."""
+    least = 1 if key == "work_calls" else 0
+    return f"{key!r} must be an integer from {least} to 2**53: {p!r}"
+
+
+def base(**kw):
+    p = {"context_tokens": 0, "brief_tokens": 500, "result_tokens": 300, "carry_turns": 0,
+         "inline_separate_call": True}
+    p.update(kw)
+    return p
+
+
+def _refused(call, text):
+    with pytest.raises(ValueError) as info:
+        call()
+    assert str(info.value) == text
+    return info.value
+
+
+def _run(points, **kw):
+    from test_delegation_eval import run  # its hand-checked matrix and registry
+    return run(points=points, **kw)
+
+
+# --- the ceiling --------------------------------------------------------------------------------------------------
+
+@pytest.mark.parametrize("key", COUNTS + ["work_calls"])
+@pytest.mark.parametrize("value", [C + 1, BIG])
+def test_points_refuses_a_count_above_the_ceiling_naming_the_point(key, value):
+    p = base(**{key: value})
+    _refused(lambda: delegation_eval._points([base(inline_separate_call=False), p]), words(key, p))
+
+
+@pytest.mark.parametrize("key", COUNTS + ["work_calls"])
+def test_evaluate_delegation_refuses_it_naming_the_point(key):
+    p = base(**{key: C + 1})
+    _refused(lambda: _run([base(inline_separate_call=False), p]), words(key, p))
+    assert words("context_tokens", base(context_tokens=C + 1)) == (
+        "'context_tokens' must be an integer from 0 to 2**53: {'context_tokens': 9007199254740993, "
+        "'brief_tokens': 500, 'result_tokens': 300, 'carry_turns': 0, 'inline_separate_call': True}")
+
+
+@pytest.mark.parametrize("key", COUNTS + ["work_calls"])
+def test_it_is_refused_before_any_split_calibration_or_cell(key, monkeypatch):
+    def never(*a, **k):
+        raise AssertionError("reached the work")
+    monkeypatch.setattr(delegation_eval, "split_items", never)
+    monkeypatch.setattr(delegation_eval, "_calibrate", never)
+    monkeypatch.setattr(delegation_eval, "_cell", never)
+    p = base(**{key: C + 1})
+    _refused(lambda: _run([p]), words(key, p))
+
+
+@pytest.mark.parametrize("key", COUNTS + ["work_calls"])
+def test_the_ceiling_itself_is_taken(key):
+    p = base(**{key: C})
+    assert delegation_eval._points([p]) == [p]
+
+
+def test_a_point_at_the_ceiling_reaches_the_cells_as_at_v1_1172():
+    out = _run([base(context_tokens=C)])
+    assert len(out["cells"]) == 12
+    _refused(lambda: _run([base(work_calls=C)]),
+             "no model fits the delegated work: task 'work', parent 'fiction/big', point 0")
+
+
+# --- the order and the other words --------------------------------------------------------------------------------
+
+def test_two_counts_above_it_name_the_first():
+    p = base(brief_tokens=C + 1, carry_turns=C + 1, work_calls=C + 1)
+    _refused(lambda: delegation_eval._points([p]), words("brief_tokens", p))
+
+
+def test_a_count_is_checked_before_inline_separate_call_and_work_calls_after_it():
+    p = base(carry_turns=C + 1, inline_separate_call="yes")
+    _refused(lambda: delegation_eval._points([p]), words("carry_turns", p))
+    p = base(inline_separate_call="yes", work_calls=C + 1)
+    _refused(lambda: delegation_eval._points([p]), f"'inline_separate_call' must be true or false: {p!r}")
+
+
+def test_work_calls_is_checked_before_cached_read_ratio_and_the_repeat():
+    p = base(work_calls=C + 1, cached_read_ratio=2)
+    _refused(lambda: delegation_eval._points([p]), words("work_calls", p))
+    p = base(work_calls=C + 1)
+    _refused(lambda: delegation_eval._points([p, dict(p)]), words("work_calls", p))
+
+
+@pytest.mark.parametrize("key", COUNTS)
+@pytest.mark.parametrize("value", [-1, True, 1.0, -BIG])
+def test_v1_1172s_words_for_a_count_its_check_refuses(key, value):
+    p = base(**{key: value})
+    _refused(lambda: delegation_eval._points([p]), f"{key!r} must be an integer >= 0: {p!r}")
+
+
+@pytest.mark.parametrize("value", [0, -1, True, 2.0])
+def test_v1_1172s_words_for_a_work_calls_its_check_refuses(value):
+    p = base(work_calls=value)
+    _refused(lambda: delegation_eval._points([p]), f"'work_calls' must be an integer >= 1: {p!r}")
+
+
+def test_a_per_call_matrix_refuses_it_in_these_words():
+    import test_delegation_eval_call_sizes as M
+    calls = {m: ([100, 50], [20, 10]) for m in M.MODELS}
+    p = base(work_calls=C + 1)
+    _refused(lambda: M.run(M.call_matrix(calls), [p]), words("work_calls", p))
+    p = base(work_calls=2)
+    _refused(lambda: M.run(M.call_matrix(calls), [p]),
+             "point 0 sets 'work_calls' above 1 and task 'work' has per-call sizes")
+
+
+@pytest.mark.parametrize("key", COUNTS + ["work_calls"])
+def test_a_count_past_the_repr_limit_is_named_by_its_key(key):
+    p = base(**{key: HUGE})
+    _refused(lambda: delegation_eval._points([p]),
+             f"{key!r} must be an integer from {1 if key == 'work_calls' else 0} to 2**53: "
+             "a value of type dict whose repr raised")
+
+
+def test_a_small_grid_evaluates_as_it_did():
+    from test_delegation_eval import run  # its hand-checked grid, three points
+    out = run()
+    assert hashlib.sha256(json.dumps(out, sort_keys=True).encode()).hexdigest() == GRID_SHA256
+    assert len(out["cells"]) == 36
+
+
+# --- the code -------------------------------------------------------------------------------------------------------
+
+def test_the_code_reads_the_ceiling_where_the_block_says():
+    source = inspect.getsource(delegation_eval._points)
+    assert "DESIGN 4.2 v1.1173" in source and "_MAX_TOKENS" in source and source.count("_shown(p)") == 2
+    order = ["must be an integer >= 0", "must be an integer from 0 to 2**53", "'inline_separate_call' must be",
+             "'work_calls' must be an integer >= 1", "'work_calls' must be an integer from 1 to 2**53",
+             "'cached_read_ratio' must be"]
+    at = [source.index(x) for x in order]
+    assert at == sorted(at)
+    assert delegation_eval._MAX_TOKENS == C and delegation_eval._shown is model_routing.tasks._shown
+
+
+def test_the_package_keeps_its_names_and_lines():
+    assert len(model_routing.__all__) == 93
+    lines = sum(len(p.read_text(encoding="utf-8").splitlines()) for p in (ROOT / "model_routing").glob("*.py"))
+    assert lines < 15_500
+
+
+# --- the spec -------------------------------------------------------------------------------------------------------
+
+def _lines():
+    return DESIGN.read_text(encoding="utf-8").split("\n")
+
+
+def _no_dash(text):
+    return "\u2013" not in text and "\u2014" not in text and text.isascii()
+
+
+def _block():
+    lines = _lines()
+    [at] = [i for i, x in enumerate(lines) if x.startswith("- v1.1173 a point's counts at most `2**53` (row DELOVF3, ")]
+    end = next(i for i in range(at + 1, len(lines)) if not lines[i].startswith("  - "))
+    return lines, at, end
+
+
+def test_the_block_ends_4_2_after_v1_1160s_tests_item():
+    lines, at, end = _block()
+    assert lines[at - 1].startswith("  - Tests (tests/test_evaluate_tokens_ceiling_v1_1160.py): ")
+    assert lines[end] == "" and lines[end + 1] == "### 4.3 Quality statistics (`stats.py`)"
+    head = max(i for i in range(at) if lines[i].startswith("### "))
+    assert lines[head] == "### 4.2 Task (`tasks.py`)"
+    assert [x.split(":", 1)[0] for x in lines[at + 1:end]] == [
+        "  - Rule", "  - Order", "  - Messages", "  - No major version", "  - Not in this version", "  - Unchanged",
+        "  - Code", "  - Tests (tests/test_delegation_points_ceiling_v1_1173.py)"]
+    assert all(_no_dash(x) and len(x.encode("utf-8")) <= 6000 for x in lines[at:end])
+
+
+def test_the_block_states_the_rule_the_tests_check():
+    lines, at, end = _block()
+    text = "\n".join(lines[at:end])
+    for phrase in ("`context_tokens` at `2**53` evaluates", "`work_calls` at `2**53` ends in 13.9's `no model fits "
+                   "the delegated work` refusal", "A point with two counts above it is refused naming the first",
+                   "`point <index> sets 'work_calls' above 1 and task <task> has per-call sizes`",
+                   "`ValueError: '<key>' must be an integer from 0 to 2**53: <point>`",
+                   "`'work_calls' must be an integer from 1 to 2**53: <point>`",
+                   "`a value of type dict whose repr raised`", "the package stays at 15,499 lines",
+                   "13.9 being at its PENDING cap (row DOC21f)", "13.1 having 32 bytes left (row DOC120)",
+                   "the row's `evaluate-delegation --points FILE` test has no command to run"):
+        assert text.count(phrase) == 1, phrase
+    assert ("`'context_tokens' must be an integer from 0 to 2**53: {'context_tokens': 9007199254740993, "
+            "'brief_tokens': 500, 'result_tokens': 300, 'carry_turns': 0, 'inline_separate_call': True}`") in text
+
+
+def test_the_changelog_ends_with_v1_1173_and_the_status_line_leads_with_it():
+    line = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")
+    assert line[-1] == LINE
+    assert line[-2].startswith("- v1.1172 (2026-12-30): ")
+    assert sum(x.startswith("- v1.1173 ") for x in line) == 1
+    assert _no_dash(LINE) and len(LINE.encode("utf-8")) <= 600 and " bytes" not in LINE
+    status = _lines()[2]
+    assert status.startswith("Status: v1.1173, 2026-12-30 (" + CLAUSE + "; v1.1172, spec, code and tests: ")
+    assert status.endswith("(row PRTDIG1)" + END) and "(row BRFST1)" not in status and "; v1.1168, " not in status
+    assert status.count("; v1.") == 4 and _no_dash(status) and len(status.encode("utf-8")) <= 6000
