@@ -763,12 +763,12 @@ class Stats:
         return self._cost.get((task, model_id), 0.0)
 
     def mean_cost(self, task: str, model_id: str) -> Optional[float]:
-        """Return a procedure key's cost per trial, ``None`` with no trials or no such key."""
-        key = (task, model_id)
-        trials = self.get(task, model_id)[1]
+        """Return a procedure key's cost per trial, the exact quotient rounded once, so a ``trials`` above the
+        largest float gives a finite mean (DESIGN 4.3 v1.1171), ``None`` with no trials or no such key."""
+        key, trials = (task, model_id), self.get(task, model_id)[1]
         if key not in self._cost or trials == 0:
             return None
-        return self._cost[key] / trials
+        return float(Fraction(self._cost[key]) / trials)
 
     def mean_tokens(self, task: str, model_id: str) -> Optional[Tuple[int, int]]:
         """Return the mean input and output tokens per recorded call, each rounded up.
