@@ -35,7 +35,7 @@ BASE = {"context_tokens": 50000, "brief_tokens": 2000, "result_tokens": 1000}
 CLAUSE = ("v1.1172, spec, code and tests: `decide_delegation` sums a tiered model's work calls past 10,000 by tier band, "
           "exactly, so `model-routing delegate` at a `--work-calls` of `2**53` prints its no-model refusal where it "
           "ended in `MemoryError` (row DELOVF2)")
-LINE = ("- v1.1172 (2026-12-30): spec, code and tests (13.2 and 13.19, row DELOVF2). `decide_delegation` sums a tiered "
+LINE = ("- v1.1172 (2026-12-30): spec, code and tests (13.2, 13.19, row DELOVF2). `decide_delegation` sums a tiered "
         "model's work calls past 10,000 by tier band in closed form, exactly, rounded once, so `model-routing delegate` "
         "at a `--work-calls` of `2**53` on the bundled registry prints its no-model refusal, exit 3, where it ended in "
         "`MemoryError`, a traceback; every decision at 10,000 calls or fewer is unchanged.")
