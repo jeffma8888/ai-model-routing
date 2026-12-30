@@ -1785,7 +1785,8 @@ def _pair_costs(kept: List[tuple], records: List[Mapping]) -> Dict[tuple, object
     """Each kept pair's side costs, ``{(position, side): cost_usd}``, read from the final record of
     its routed call and of its shadow call in the log (DESIGN 8.3 v1.614); a cascade's or a
     procedure's routed side sums its route entry's records, and a cascade's adds
-    ``(position, "escalated")`` (v1.621)."""
+    ``(position, "escalated")`` (v1.621). From v1.1175 each cost is read by ``_finite_cost`` and a refused one
+    shown by ``_shown`` (DESIGN 8.3 v1.1175)."""
     records = [rec for rec in records if _logged_call(rec)]
     routed: Dict[str, List[Mapping]] = {}
     shadow: Dict[tuple, List[Mapping]] = {}
@@ -1859,18 +1860,16 @@ def _pair_costs(kept: List[tuple], records: List[Mapping]) -> Dict[tuple, object
                                  f"{len(earlier)} record{'' if len(earlier) == 1 else 's'} of them")
         for side, rec in (("routed", routed_rec), ("shadow", shadow_rec)):
             cost = rec.get("cost_usd")
-            if isinstance(cost, bool) or not isinstance(cost, (int, float)) \
-                    or not isfinite(cost) or cost < 0:
+            if not _finite_cost(cost):  # DESIGN 8.3 v1.1175: an int too large for a float is none
                 raise ValueError(f"{where}: the {side} final record's cost_usd must be a finite "
-                                 f"number >= 0, got {cost!r}")
+                                 f"number >= 0, got {_shown(cost)}")
             costs[position, side] = cost
         if kind is not None:
             for rec in earlier:
                 cost = rec.get("cost_usd")
-                if isinstance(cost, bool) or not isinstance(cost, (int, float)) \
-                        or not isfinite(cost) or cost < 0:
+                if not _finite_cost(cost):  # DESIGN 8.3 v1.1175
                     raise ValueError(f"{where}: a record of its routed entry {route!r} before its "
-                                     f"final one has cost_usd {cost!r}, not a finite number >= 0")
+                                     f"final one has cost_usd {_shown(cost)}, not a finite number >= 0")
             try:
                 total = fsum(rec["cost_usd"] for rec in legs)
             except OverflowError:
