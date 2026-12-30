@@ -133,7 +133,7 @@ def test_a_total_past_the_digit_limit_is_shown_by_shown():
     assert REPR_RAISED in words("input_tokens", huge, 1)
 
 
-def test_merge_of_two_keys_at_the_ceiling_holds_it():
+def test_merge_of_two_keys_at_the_ceiling_keeps_it():
     a, b = Stats(), Stats()
     a.add(TASK, MODEL, 1, 1, input_tokens=C, output_tokens=C)
     b.add(TASK, MODEL, 1, 2, input_tokens=2 * C, output_tokens=2 * C)
@@ -153,6 +153,17 @@ def test_load_names_the_file_the_key_and_the_row_ahead_of_a_later_bad_row(tmp_pa
     path = tmp_path / "stats.json"
     path.write_text(json.dumps({"stats": [_row(), bad, later]}), encoding="ascii")
     read = json.loads(path.read_text(encoding="ascii"))["stats"][1]
+    _refused(lambda: Stats.load(path), f"{path}: {words('input_tokens', BIG, 1)}: {read!r}")
+
+
+def test_load_refuses_the_row_ahead_of_the_workflow_runs_checks(tmp_path):
+    # DESIGN 4.3 v1.1164's Order item (review iter-1162 should-fix 4)
+    path = tmp_path / "stats.json"
+    path.write_text(json.dumps({"stats": [_row()], "workflow_runs": "x"}), encoding="ascii")
+    _refused(lambda: Stats.load(path), f"{path}: 'workflow_runs' must be a list, got 'x'")
+    path.write_text(json.dumps({"stats": [_row(input_tokens=BIG, output_tokens=1, token_trials=1)],
+                                "workflow_runs": "x"}), encoding="ascii")
+    read = json.loads(path.read_text(encoding="ascii"))["stats"][0]
     _refused(lambda: Stats.load(path), f"{path}: {words('input_tokens', BIG, 1)}: {read!r}")
 
 
@@ -212,6 +223,35 @@ def test_order_calibrate_from_results_refuses_ahead_of_a_later_row():
     _refused(lambda: calibrate_from_results(rows), ROW_WORDS + repr(rows[0]))
 
 
+@pytest.mark.parametrize("row", [_result(input_tokens=C + 1, cached_input_tokens=C + 5),
+                                 _result(input_tokens=BIG, cached_input_tokens=BIG + 1),
+                                 _result(item="i", rerun=0, input_tokens=C + 1, cache_write_tokens=C + 2)],
+                         ids=["2**53+1", "10**400", "rerun-0"])
+def test_order_a_row_add_refused_now_gets_the_ceilings_words(row):
+    # DESIGN 4.3 v1.1164's Order item (review iter-1162 must-fix 1): .add's checks come after the ceiling
+    _refused(lambda: calibrate_from_results([row]), ROW_WORDS + repr(row))
+
+
+def test_order_a_row_within_the_ceiling_keeps_adds_words():
+    row = _result(cached_input_tokens=1005)
+    _refused(lambda: calibrate_from_results([row]), "cached_input_tokens 1005 plus cache_write_tokens 0 is over "
+             "input_tokens 1000, which counts every input token")
+
+
+@pytest.mark.parametrize("field", ["input_tokens", "output_tokens"])
+def test_the_rerun_branch_names_the_row(field):
+    # DESIGN 4.3 v1.1164's Order item: the check is made in both branches (review iter-1162 should-fix 2)
+    first = _result(item="i", rerun=0, **{field: BIG})
+    _refused(lambda: calibrate_from_results([first]), ROW_WORDS + repr(first))
+    rows = [_result(item="i", rerun=0), _result(item="i", rerun=1, **{field: C + 1})]
+    _refused(lambda: calibrate_from_results(rows), ROW_WORDS + repr(rows[1]))
+
+
+def test_the_rerun_branch_takes_the_ceiling():
+    rows = [_result(item="i", rerun=0, input_tokens=C, output_tokens=C), _result(item="i", rerun=1, input_tokens=C)]
+    assert calibrate_from_results(rows).mean_tokens(TASK, MODEL) == (C, C)
+
+
 def _stats_file(path, **more):
     path.write_text(json.dumps({"stats": [_row(**more)]}), encoding="ascii")
     return json.loads(path.read_text(encoding="ascii"))["stats"][0]
@@ -228,6 +268,19 @@ def test_select_at_the_ceiling_picks(tmp_path):
     path = tmp_path / "stats.json"
     _stats_file(path, input_tokens=C, output_tokens=1, token_trials=1)
     code, out, err = _run(["select", TASK, "--stats", str(path)])
+    assert code == 0 and err == "" and out
+
+
+@pytest.mark.parametrize("flavor", ["cost_effective", "cost_blind"])
+def test_a_cache_mean_past_the_ceiling_is_fit_inside_the_input_mean(tmp_path, flavor):
+    # DESIGN 4.3 v1.1164's Cache totals item (review iter-1162 should-fix 3)
+    stats = Stats()
+    stats.add(TASK, MODEL, 95, 100, input_tokens=100 * C, output_tokens=5, token_trials=100,
+              cached_input_tokens=100 * C, cached_trials=1)
+    assert stats.mean_tokens(TASK, MODEL) == (C, 1) and stats.mean_cache_tokens(TASK, MODEL)[0] == 100 * C
+    path = tmp_path / "stats.json"
+    stats.save(path)
+    code, out, err = _run(["select", TASK, "--stats", str(path), "--flavor", flavor])
     assert code == 0 and err == "" and out
 
 
