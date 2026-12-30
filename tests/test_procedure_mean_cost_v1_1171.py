@@ -1,0 +1,257 @@
+"""DESIGN 4.3 v1.1171 (row PROCOVF1): `Stats.mean_cost` returns a procedure key's mean cost as the exact quotient of
+its summed cost by its `trials`, rounded once, where `cost_usd / trials` raised `OverflowError` for a `trials` above
+the largest float, so `Router.select`, `Executor.call` and `Executor.call_workflow` with that procedure return where
+they raised. Committed ahead of the code (v1.1171 red commit).
+"""
+
+import inspect
+import math
+from fractions import Fraction
+from pathlib import Path
+
+import pytest
+
+import model_routing
+from model_routing import (Completion, Executor, FakeProvider, Model, Procedure, ProcedureResult, Registry, Router,
+                           Stats, Task, Workflow)
+from model_routing import cli as cli_module
+
+ROOT = Path(__file__).resolve().parents[1]
+PACKAGE = ROOT / "model_routing"
+DESIGN = ROOT / "DESIGN.md"
+CHANGELOG = ROOT / "CHANGELOG.md"
+END = "; earlier versions are in CHANGELOG.md)"
+NO_DASH = ("\u2013", "\u2014")
+NINES = 10 ** 4300 - 1  # 4,300 digits, the most the default limit converts, written apart from the code
+BIG = 10 ** 400  # above the largest float, about 1.8 * 10**308
+MARK = "(4.3 v1.1171; restated at v1.1171)"
+CLAUSE = ("v1.1171, spec, code and tests: `Stats.mean_cost` computes a procedure key's mean cost as the exact quotient, "
+          "so `Router.select`, `Executor.call` and `Executor.call_workflow` route past a procedure key of `10**400` "
+          "trials where they ended in `OverflowError` (row PROCOVF1)")
+LINE = ("- v1.1171 (2026-12-30): spec, code and tests (4.3, row PROCOVF1). `Stats.mean_cost` computes a procedure key's "
+        "mean cost as the exact quotient rounded once, so a procedure key at 0 successes whose `trials` is above the "
+        "largest float no longer ends `Router.select`, `Executor.call` or `Executor.call_workflow` with that procedure "
+        "in `OverflowError`; no command routes a procedure, so every command's output is unchanged.")
+
+
+def _fn(value, call):
+    return ProcedureResult("done")
+
+
+MODELS = [Model("f/small", "small", 0.2, 0.6, 100_000), Model("f/mid", "mid", 1.0, 3.0, 100_000)]
+BARE = Procedure("shape", "v1", _fn, max_model_calls=0, max_tool_calls=1)  # names no model
+WITH = Procedure("rules", "v1", _fn, max_model_calls=1, max_tool_calls=0, model="f/small")
+PROCS = pytest.mark.parametrize("proc", [BARE, WITH], ids=["no-model", "with-model"])
+COUNTS = pytest.mark.parametrize("trials", [BIG, NINES], ids=["10**400", "nines"])
+MESSAGES = [{"role": "user", "content": "x"}]
+
+
+def _mean(trials, cost, successes=0, route="proc:p@v1"):
+    stats = Stats()
+    stats.add("t", route, successes, trials, cost_usd=cost)
+    return stats.mean_cost("t", route)
+
+
+def _router(proc, trials, cost=2.5):
+    stats = Stats()
+    stats.add("t", proc.id, 0, trials, cost_usd=cost)
+    stats.add("t", "f/mid", 40, 40)
+    return Router(Registry(MODELS), {"t": Task("t", bar=0.5, min_samples=30)}, stats)
+
+
+def _provider():
+    return FakeProvider({m.id: (lambda messages: Completion("ok", 10, 2)) for m in MODELS})
+
+
+def _workflow_router(proc, trials, cost=2.5):
+    stats = Stats()
+    stats.add("extract", proc.id, 0, trials, cost_usd=cost)
+    stats.add_workflow_runs("wf", (("extract", proc.id), ("draft", "f/mid")), 40, 40, 0.1)
+    tasks = {"extract": Task("extract", bar=0.5, min_samples=30), "draft": Task("draft", bar=0.5, min_samples=30)}
+    return Router(Registry(MODELS), tasks, stats)
+
+
+# --- the mean --------------------------------------------------------------------------------------------------------
+
+@COUNTS
+@pytest.mark.parametrize("cost", [0.0, 2.5], ids=["cost-0", "cost-2.5"])
+def test_the_mean_above_the_largest_float_is_finite(trials, cost):
+    mean = _mean(trials, cost)
+    assert type(mean) is float and mean == 0.0  # 2.5 / 10**400 rounds to 0.0
+
+
+def test_a_mean_above_the_largest_float_that_a_float_holds_is_the_quotient():
+    mean = _mean(BIG, 1e300)
+    assert math.isclose(mean, 1e-100, rel_tol=1e-15) and mean > 0.0
+    assert _mean(NINES, 1e300) == 0.0  # about 10**-4000, below the least float
+
+
+@pytest.mark.parametrize("trials", [1, 3, 7, 10 ** 6, 2 ** 53 - 1, 2 ** 53])
+@pytest.mark.parametrize("cost", [0.0, 0.1, 2.5, 1e300])
+def test_the_mean_is_v1_1170_s_quotient_at_counts_up_to_2_53(trials, cost):
+    assert _mean(trials, cost) == cost / trials
+
+
+def test_the_mean_at_1_or_more_successes_is_the_quotient_too():
+    assert _mean(40, 0.1, successes=40) == 0.1 / 40 and _mean(7, 2.5, successes=3) == 2.5 / 7
+
+
+def test_the_mean_above_2_53_is_rounded_once():
+    trials = 2 ** 53 + 1  # rounds to 2**53 as a float, so v1.1170's quotient was 2**-53
+    mean = _mean(trials, 1.0)
+    assert mean == 2.0 ** -53 - 2.0 ** -106  # the float nearest 1 / (2**53 + 1), written apart from the code
+    assert mean != 1.0 / trials and mean == float(Fraction(1, trials))
+
+
+def test_the_mean_is_none_at_0_trials_and_for_a_key_with_no_cost():
+    assert _mean(0, 0.0) is None
+    stats = Stats()
+    stats.add("t", "f/mid", 40, 40)
+    assert stats.mean_cost("t", "f/mid") is None and Stats().mean_cost("t", "proc:p@v1") is None
+
+
+# --- the calls that price a procedure --------------------------------------------------------------------------------
+
+@PROCS
+@COUNTS
+@pytest.mark.parametrize("flavor", ["cost_effective", "cost_blind"])
+def test_select_weighs_the_procedure_in_either_flavor(proc, trials, flavor):
+    decision = _router(proc, trials).select("t", flavor, procedures=[proc])
+    assert decision.primary == "f/mid"
+    [weighed] = [c for c in decision.candidates if c.model_id == proc.id]
+    assert (weighed.successes, weighed.trials, weighed.quality_lb) == (0, trials, 0.0)
+    assert (weighed.list_cost, weighed.routing_cost, weighed.reason) == (0.0, 0.0, "below_bar")
+
+
+@PROCS
+def test_select_at_10_308_trials_is_as_before(proc):
+    decision = _router(proc, 10 ** 308).select("t", "cost_effective", procedures=[proc])
+    [weighed] = [c for c in decision.candidates if c.model_id == proc.id]
+    assert decision.primary == "f/mid" and weighed.reason == "below_bar"
+    assert weighed.list_cost == 2.5 / 10 ** 308
+
+
+@PROCS
+@COUNTS
+def test_executor_call_answers_by_the_model(proc, trials):
+    result = Executor(_router(proc, trials), _provider()).call("t", MESSAGES, procedures=[proc])
+    assert (result.model, result.text) == ("f/mid", "ok")
+
+
+@PROCS
+@COUNTS
+def test_executor_call_workflow_runs(proc, trials):
+    router = _workflow_router(proc, trials)
+    decision = router.select_workflow(Workflow("wf", ["extract", "draft"], 0.5), procedures=[proc])
+    run = Executor(router, _provider()).call_workflow(decision, {"extract": MESSAGES, "draft": MESSAGES},
+                                                      procedures=[proc])
+    assert run.failed_step is None and run.error is None
+    assert run.routes == (("extract", proc.id), ("draft", "f/mid"))
+
+
+@PROCS
+@COUNTS
+def test_select_workflow_reads_the_combination_not_the_step_key(proc, trials):
+    decision = _workflow_router(proc, trials).select_workflow(Workflow("wf", ["extract", "draft"], 0.5),
+                                                              procedures=[proc])
+    assert decision.chosen.routes == (("extract", proc.id), ("draft", "f/mid"))
+    assert decision.chosen.mean_cost_usd == 0.1 / 40
+
+
+# --- the code --------------------------------------------------------------------------------------------------------
+
+def test_the_code():
+    source = inspect.getsource(Stats.mean_cost)
+    assert "key, trials = (task, model_id), self.get(task, model_id)[1]\n" in source
+    assert "return float(Fraction(self._cost[key]) / trials)\n" in source
+    assert "return self._cost[key] / trials" not in source
+    assert "(DESIGN 4.3 v1.1171)" in Stats.mean_cost.__doc__
+
+
+def test_no_command_routes_a_procedure():
+    assert "procedure" not in inspect.getsource(cli_module).lower()
+
+
+def test_the_one_other_division_by_a_key_s_trials_is_an_int_over_an_int():
+    found = sorted((p.name, x.strip()) for p in PACKAGE.glob("*.py")
+                   for x in p.read_text(encoding="utf-8").split("\n") if " / trials" in x)
+    assert [name for name, _ in found] == ["router.py", "stats.py", "stats.py"]
+    assert found[0][1] == "p = self.stats.escalations(task.name, cascade.id) / trials if trials else 0.0"
+    assert 5 / BIG == 0.0 and BIG // 10 / BIG == 0.1  # Python divides two ints exactly and rounds once
+
+
+def test_the_package_keeps_its_names_and_stays_under_the_readme_s_rounding():
+    assert len(model_routing.__all__) == 93
+    lines = sum(len(p.read_text(encoding="utf-8").splitlines()) for p in PACKAGE.glob("*.py"))
+    assert lines < 15_500
+
+
+# --- the spec, CHANGELOG and Status lines ---------------------------------------------------------------------------
+
+def _no_dash(text):
+    return not any(d in text for d in NO_DASH)
+
+
+def _lines():
+    return DESIGN.read_text(encoding="utf-8").split("\n")
+
+
+def _block():
+    lines = _lines()
+    [at] = [i for i, x in enumerate(lines) if x.startswith("- v1.1171 a procedure key's mean cost computed exactly "
+                                                         "(row PROCOVF1, ")]
+    end = next(i for i in range(at + 1, len(lines)) if not lines[i].startswith("  - "))
+    return lines, at, end
+
+
+def test_the_block_ends_4_3_after_v1_1170s():
+    lines, at, end = _block()
+    assert lines[at - 1].startswith("  - Tests (tests/test_workflow_runs_digits_v1_1170.py): ")
+    assert lines[end] == "" and lines[end + 1] == "### 4.4 Priors (`priors.py`)"
+    head = max(i for i in range(at) if lines[i].startswith("### "))
+    assert lines[head] == "### 4.3 Quality statistics (`stats.py`)"
+    assert [x.split(":", 1)[0] for x in lines[at + 1:end]] == [
+        "  - Rule", "  - Commands", "  - No major version", "  - Not in this version", "  - Unchanged",
+        "  - Restated in place", "  - Code", "  - Tests (tests/test_procedure_mean_cost_v1_1171.py)"]
+    for x in lines[at:end]:
+        assert _no_dash(x) and len(x.encode("utf-8")) <= 6000 and "``" not in x and x.isascii()
+
+
+def test_the_block_states_the_probe_the_rule_and_the_calls():
+    lines, at, end = _block()
+    text = "\n".join(lines[at:end])
+    for item in ("At e009f2fe, by the slice's probe on 3.10", "`OverflowError: int too large to convert to float`",
+                 "(model_routing/stats.py:771)", "(model_routing/router.py:1369)",
+                 "`float(Fraction(cost_usd) / trials)`", "The mean is computed, not refused, for v1.1170's reasons",
+                 "every count up to `2**53` among them", "`main` routes no procedure (model_routing/cli.py names none)",
+                 "`Router.select_workflow` reads a combination's `workflow_runs`, not a step's procedure key",
+                 "`escalations / trials` (model_routing/router.py:1298)", "(model_routing/stats.py:1426)",
+                 "`5 / 10**400` is 0.0", "`model_routing.__all__` keeps its 93 names", "`from v1.1171 (row PROCOVF1)`",
+                 "15,499 lines", "15,500", "tests/test_procedure_mean_cost_v1_1171.py"):
+        assert text.count(item) >= 1, item
+
+
+def test_the_two_restated_items_gain_their_clauses():
+    lines = _lines()
+    [item] = [x for x in lines if x.startswith("  - Not in this version: a procedure key's mean cost, `Stats.mean_cost`, "
+                                               "is still `cost_usd / trials`, ")]
+    assert item.endswith("by the slice's probe of `Stats.mean_cost` on such a key (row PROCOVF1), changed from v1.1171: "
+                         "`Stats.mean_cost` computes it as the exact quotient, so that call returns a finite mean "
+                         + MARK + ".")
+    [v1_577] = [x for x in lines if x.startswith("- v1.577 a procedure key (row PROC1b): ")]
+    assert ("`.mean_cost(task, model_id) -> float | None` that sum over the key's trials, None when it has none or is "
+            "no procedure key, changed from v1.1171: the exact quotient rounded once to a float, so a `trials` above "
+            "the largest float gives a finite mean " + MARK + ". `.merge` sums the costs.") in v1_577
+    assert "\n".join(lines).count(MARK) == 3  # the two items and this block's Restated in place item
+
+
+def test_the_changelog_ends_with_v1_1171_and_the_status_line_leads_with_it():
+    line = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")
+    assert line[-1] == LINE
+    assert line[-2].startswith("- v1.1170 (2026-12-30): ")
+    assert sum(x.startswith("- v1.1171 ") for x in line) == 1
+    assert _no_dash(LINE) and len(LINE.encode("utf-8")) <= 600 and " bytes" not in LINE
+    status = _lines()[2]
+    assert status.startswith("Status: v1.1171, 2026-12-30 (" + CLAUSE + "; v1.1170, spec, code and tests: ")
+    assert status.endswith("(row DELOVF1)" + END) and "(row CALTOK1)" not in status and "; v1.1166, " not in status
+    assert status.count("; v1.") == 4 and _no_dash(status) and len(status.encode("utf-8")) <= 6000
