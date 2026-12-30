@@ -96,12 +96,14 @@ def test_mean_tokens_rounds_each_mean_up_in_integer_arithmetic():
     stats = Stats()
     stats.add(TASK, "a", 1, 3, input_tokens=10, output_tokens=9)
     stats.add(TASK, "b", 2, 2, input_tokens=0, output_tokens=1)
-    stats.add(TASK, "c", 1, 3, input_tokens=3 * 10**17 + 1, output_tokens=3 * 10**17)
+    # 2**52 + 1, not 10**17 + 1, from v1.1164 (row STTOK1): a mean above 2**53 per token trial is refused
+    stats.add(TASK, "c", 1, 3, input_tokens=3 * 2**52 + 1, output_tokens=3 * 2**52)
     stats.add(TASK, "d", 5, 5)
     assert stats.mean_tokens(TASK, "a") == (4, 3)
     assert stats.mean_tokens(TASK, "b") == (0, 1)
-    # a float division gives 1e17 here, so only integer arithmetic rounds this up
-    assert stats.mean_tokens(TASK, "c") == (10**17 + 1, 10**17)
+    # a float division gives 2**52 here, so only integer arithmetic rounds this up
+    assert (3 * 2**52 + 1) / 3 == 2**52
+    assert stats.mean_tokens(TASK, "c") == (2**52 + 1, 2**52)
     assert all(type(v) is int for v in stats.mean_tokens(TASK, "c"))
     assert stats.mean_tokens(TASK, "d") is None
     assert stats.mean_tokens(TASK, "unknown") is None

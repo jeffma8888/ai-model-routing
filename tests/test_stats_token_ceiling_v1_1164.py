@@ -250,12 +250,23 @@ def test_calibrate_refuses_the_row_and_writes_nothing(tmp_path, held):
 def test_the_code_checks_the_ceiling():
     add = inspect.getsource(Stats.add)
     assert "_MAX_TOKENS" in add and "DESIGN 4.3 v1.1164" in add and "operator.index" in add
-    assert add.index("DESIGN 4.3 v1.1161: wilson_lower_bound's test") < add.index("DESIGN 4.3 v1.1164")
-    assert add.index("DESIGN 4.3 v1.1164") < add.index("self._counts[key] = (s, t)")
+    mark = "DESIGN 4.3 v1.1164: this call's own totals"  # the check's comment, not the docstring's (iter 1162)
+    assert add.index("DESIGN 4.3 v1.1161: wilson_lower_bound's test") < add.index(mark)
+    assert add.index(mark) < add.index("self._counts[key] = (s, t)")
     cal = inspect.getsource(calibrate_from_results)
     assert "_MAX_TOKENS" in cal and "DESIGN 4.3 v1.1164" in cal
     assert "DESIGN 4.3 v1.1164" in Stats.add.__doc__ and "DESIGN 4.3 v1.1164" in Stats.load.__doc__
     assert "DESIGN 4.3 v1.1164" in calibrate_from_results.__doc__
+
+
+def test_the_briefed_copy_adds_the_brief_past_the_ceiling():
+    # DESIGN 4.3 v1.1164's Unchanged item: decide_delegation's copy records no call, so it holds the mean plus the brief
+    from model_routing.delegation import _briefed_stats
+    stats = Stats()
+    stats.add(TASK, MODEL, 1, 2, input_tokens=2 * C, output_tokens=7, token_trials=2)
+    copy = _briefed_stats(stats, TASK, 100)
+    assert copy.tokens(TASK, MODEL) == (2 * C + 200, 7, 2) and copy.mean_tokens(TASK, MODEL) == (C + 100, 4)
+    assert copy.get(TASK, MODEL) == (1, 2) and stats.tokens(TASK, MODEL) == (2 * C, 7, 2)
 
 
 def test_the_package_keeps_its_names():
@@ -302,7 +313,8 @@ def test_the_block_states_the_probe_the_rule_and_the_words_the_code_gives():
                  "`error: token counts must be integers from 0 to 2**53: `", "exit 2 and nothing on stdout",
                  "more than 8.5 billion times the largest bundled `context_window`", "(row STTOK2)", "(row COMPTOK1)",
                  "`model_routing.__all__` keeps its 93 names", "`from v1.1164 (row STTOK1)`", "`operator.index`",
-                 "tests/test_stats_token_ceiling_v1_1164.py", "SCOUT iter 1160 probe", MARK):
+                 "tests/test_stats_token_ceiling_v1_1164.py", "SCOUT iter 1160 probe", MARK,
+                 "`decide_delegation`'s briefed copy of the stats (13.3), which records no call", "`_briefed_stats`"):
         assert text.count(item) >= 1, item
     for x in lines[at:end]:
         assert x.isascii()

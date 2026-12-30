@@ -328,8 +328,7 @@ def _briefed_stats(stats: Stats, task_name: str, brief_tokens: int) -> Stats:
         i, o, n = stats.tokens(name, model_id)
         tokens = {}
         if n:
-            tokens = {"input_tokens": i + brief_tokens * n, "output_tokens": o,
-                      "token_trials": n}
+            tokens = {"input_tokens": i, "output_tokens": o, "token_trials": n}  # briefed below (DESIGN 4.3 v1.1164)
         if _is_cascade_key(model_id):
             tokens["escalated"] = stats.escalations(name, model_id)
         elif _is_procedure_key(model_id):  # 13.3 v1.627, review iter-478 should-fix 3
@@ -348,6 +347,8 @@ def _briefed_stats(stats: Stats, task_name: str, brief_tokens: int) -> Stats:
             tokens.update(root_input_tokens=ri + brief_tokens * sides, root_output_tokens=ro,
                           leaf_input_tokens=li, leaf_output_tokens=lo, side_trials=sides)
         copy.add(name, model_id, successes, trials, **tokens)
+        if n:  # DESIGN 4.3 v1.1164: the brief is no recorded call's, so it is added past .add's ceiling, as v1.1163 did
+            copy._tokens[name, model_id] = (i + brief_tokens * n, o, n)
     return copy
 
 

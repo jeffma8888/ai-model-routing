@@ -6,6 +6,7 @@ from __future__ import annotations
 import errno
 import hashlib
 import json
+import operator
 import os
 import re
 import stat as _stat
@@ -19,7 +20,7 @@ from typing import Dict, Iterable, List, Optional, Sequence, Tuple, Union
 
 from .procedures import is_procedure_id
 from .registry import Registry
-from .tasks import Workflow, _json_value, _spaced_at, is_slice_name, parse_cascade_id
+from .tasks import _MAX_TOKENS, Workflow, _json_value, _spaced_at, is_slice_name, parse_cascade_id
 
 PathLike = Union[str, Path]
 
@@ -572,7 +573,9 @@ class Stats:
         before or after an ``@`` (DESIGN 4.3 v1.1133), checked next. Raises ``ValueError`` and adds nothing when any argument
         is invalid. From v1.1161 the key's counts with these added must not hold 1 or more successes with a ``trials``
         above ``_MAX_TRIALS``, the counts ``wilson_lower_bound`` refuses, checked after every other check (DESIGN 4.3
-        v1.1161), so every key held is one the bound computes on.
+        v1.1161), so every key held is one the bound computes on. From v1.1164 each of ``input_tokens`` and
+        ``output_tokens`` must be at most ``2**53`` (``_MAX_TOKENS``) times this call's token trials, so its mean per
+        token trial is within v1.1156's ceiling, checked after that (DESIGN 4.3 v1.1164).
         """
         _check_task_key(task)
         _check_key("model_id", model_id)
@@ -602,6 +605,10 @@ class Stats:
         if s and t > _MAX_TRIALS:  # DESIGN 4.3 v1.1161: wilson_lower_bound's test, on the key's counts with these added
             raise ValueError(f"trials would be {_shown(t)} on {model_id!r} on {task!r} at successes={_shown(s)}, too "
                              "large for the bound's floating-point arithmetic")
+        for name, total in ((("input_tokens", input_tokens), ("output_tokens", output_tokens)) if n else ()):
+            if operator.index(total) > _MAX_TOKENS * operator.index(n):  # DESIGN 4.3 v1.1164: this call's own totals
+                raise ValueError(f"{name} must be at most 2**53 per token trial on {model_id!r} on {task!r}, got "
+                                 f"{_shown(total)} over token_trials={_shown(n)}")
         self._counts[key] = (s, t)
         if e is not None:
             self._escalated[key] = self._escalated.get(key, 0) + e
@@ -832,6 +839,8 @@ class Stats:
         refuses for the bound's ceiling, alone or summed with earlier rows of its key, is refused naming the file
         and the row (DESIGN 4.3 v1.1161). From v1.1162 a ``workflow_runs`` row ``add_workflow_runs`` refuses for the
         ceiling, alone or summed with earlier rows of its combination, is refused the same way (DESIGN 4.3 v1.1162).
+        From v1.1164 a row whose token totals ``.add`` refuses for ``2**53`` per token trial is refused the same way
+        (DESIGN 4.3 v1.1164).
         """
         raw = _json_value(path)
         if not isinstance(raw, dict) or not isinstance(raw.get("stats"), list):
@@ -1182,6 +1191,12 @@ def _item_key(row) -> Optional[str]:
     return hashlib.sha256(text.encode("ascii")).hexdigest()[:16]
 
 
+def _over_ceiling(row: dict) -> ValueError:
+    """The refusal of a results row whose token count is above ``2**53`` (DESIGN 4.3 v1.1164), v1.1160's words for an
+    outcome row."""
+    return ValueError(f"token counts must be integers from 0 to 2**53: {row!r}")
+
+
 def calibrate_from_results(rows: Iterable[dict], *, workflows: Optional[Mapping[str, Workflow]] = None) -> Stats:
     """Count one trial per row, but none for a row whose ``rerun`` is above 0 (DESIGN 4.3 v1.667);
     a row is correct by ``correct`` or ``prediction`` against ``gold``.
@@ -1209,7 +1224,8 @@ def calibrate_from_results(rows: Iterable[dict], *, workflows: Optional[Mapping[
     combination of step routes, never as a trial (DESIGN 4.8 v1.710); it may carry ``item``, a non-empty
     string that counts nothing, for ``pair_workflow_outcomes`` (DESIGN 4.8 v1.743).
     Every row is validated before the returned Stats exists, so a bad row anywhere
-    raises ``ValueError``.
+    raises ``ValueError``. From v1.1164 a row's ``input_tokens`` and ``output_tokens`` are each at most ``2**53``,
+    one token trial's counts within v1.1156's ceiling, checked right before its trial is added (DESIGN 4.3 v1.1164).
     """
     if workflows is not None and (not isinstance(workflows, Mapping) or not all(
             isinstance(workflow, Workflow) and workflow.id == name for name, workflow in workflows.items())):
@@ -1252,6 +1268,8 @@ def calibrate_from_results(rows: Iterable[dict], *, workflows: Optional[Mapping[
             tokens = {"input_tokens": row["input_tokens"], "output_tokens": row["output_tokens"]}
             if not all(_is_int(v) and v >= 0 for v in tokens.values()):
                 raise ValueError(f"token counts must be integers >= 0: {row!r}")
+        # DESIGN 4.3 v1.1164: one token trial's counts within v1.1156's ceiling, refused right before the trial is added
+        over = has_in and any(operator.index(tokens[key]) > _MAX_TOKENS for key in ("input_tokens", "output_tokens"))
         for count_key, _ in _CACHE_PAIRS:  # DESIGN 4.3 v1.588: this one trial's own counts
             if count_key in row:
                 if not has_in:
@@ -1299,6 +1317,8 @@ def calibrate_from_results(rows: Iterable[dict], *, workflows: Optional[Mapping[
                                  f"end on a task without '@': {row!r}")
             keys.append(f"{task}@{slice_name}")
         if "rerun" not in row:
+            if over:
+                raise _over_ceiling(row)
             if isinstance(row.get("item"), str):
                 plain_items.update((key, model_id, row["item"]) for key in keys)
             for key in keys:
@@ -1315,6 +1335,8 @@ def calibrate_from_results(rows: Iterable[dict], *, workflows: Optional[Mapping[
                 raise ValueError(f"task {key!r}, model {model_id!r}, item {row['item']!r}: some "
                                  f"rerun rows carry 'prediction' and some do not")
             held[rerun] = grade
+        if over:
+            raise _over_ceiling(row)
         # a later rerun adds no trial, only its grade; a scratch Stats runs add's own checks on it
         target = stats if rerun == 0 else Stats()
         for key in keys:
