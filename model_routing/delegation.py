@@ -322,8 +322,8 @@ def _briefed_stats(stats: Stats, task_name: str, brief_tokens: int) -> Stats:
     its label sources (v1.663, review iter-518 nit 3) and its rerun counts, so a self-consistency
     minimum reads in the delegate what it reads in the router (v1.668). A pair key keeps its side
     tokens with B added to the root's input over its side trials, the side that reads the brief, and
-    a side token on the task builds the copy even with no token totals (v1.684).
-    """
+    a side token on the task builds the copy even with no token totals (v1.684). Its briefed totals are set by
+    ``Stats._add_brief``, past ``.add``'s ceiling (DESIGN 4.3 v1.1168)."""
     rows = [(key, counts) for key, counts in stats.items() if key[0] == task_name]
     if brief_tokens == 0 or not any(stats.tokens(*key)[2] or stats.side_tokens(*key)[4]
                                     for key, _ in rows):
@@ -331,9 +331,7 @@ def _briefed_stats(stats: Stats, task_name: str, brief_tokens: int) -> Stats:
     copy = Stats()
     for (name, model_id), (successes, trials) in rows:
         i, o, n = stats.tokens(name, model_id)
-        tokens = {}
-        if n:
-            tokens = {"input_tokens": i, "output_tokens": o, "token_trials": n}
+        tokens = {"input_tokens": i, "output_tokens": o, "token_trials": n} if n else {}
         if _is_cascade_key(model_id):
             tokens["escalated"] = stats.escalations(name, model_id)
         elif _is_procedure_key(model_id):  # 13.3 v1.627, review iter-478 should-fix 3
@@ -352,10 +350,7 @@ def _briefed_stats(stats: Stats, task_name: str, brief_tokens: int) -> Stats:
             tokens.update(root_input_tokens=ri, root_output_tokens=ro,
                           leaf_input_tokens=li, leaf_output_tokens=lo, side_trials=sides)
         copy.add(name, model_id, successes, trials, **tokens)
-        if n:  # DESIGN 4.3 v1.1164: the brief is no recorded call's, so it goes past .add's ceiling, as in v1.1163
-            copy._tokens[name, model_id] = (i + brief_tokens * n, o, n)
-        if sides:  # DESIGN 4.3 v1.1165: the root's brief is no recorded call's either, so it goes past the side ceiling
-            copy._sides[name, model_id] = (ri + brief_tokens * sides, ro, li, lo, sides)
+        copy._add_brief(name, model_id, brief_tokens)  # DESIGN 4.3 v1.1168: the brief is no recorded call's
     return copy
 
 

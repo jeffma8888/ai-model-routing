@@ -641,6 +641,12 @@ class Stats:
             held = self.side_tokens(task, model_id)
             self._sides[key] = tuple(x + y for x, y in zip(held, side))
 
+    def _add_brief(self, task: str, model_id: str, brief_tokens: int) -> None:
+        """Add ``brief_tokens`` per token trial to the input, per side trial to the root input (DESIGN 4.3 v1.1168)."""
+        key = (task, model_id)
+        for held in (totals for totals in (self._tokens, self._sides) if key in totals):  # input first, trials last
+            held[key] = (held[key][0] + brief_tokens * held[key][-1],) + held[key][1:]
+
     def add_workflow_runs(self, workflow_id: str, routes, successes: int, trials: int,
                           cost_usd: float) -> None:
         """Add whole runs of one combination of a workflow's step routes (DESIGN 4.8 v1.710).
