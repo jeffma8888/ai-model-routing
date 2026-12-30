@@ -10,7 +10,8 @@ both flavors apply (DESIGN section 13).
 from __future__ import annotations
 
 from dataclasses import dataclass, replace
-from math import fsum
+from fractions import Fraction
+from math import floor, fsum
 from typing import Iterable, List, Optional, Sequence, Tuple
 
 from .registry import _tier_prices
@@ -42,6 +43,7 @@ INLINE_AS_GOOD = "inline_as_good"
 ONLY_PARENT_CLEARS = "only_parent_clears"
 NONE_CLEAR = "none_clear"
 DEPTH_CAP = "depth_cap"  # DESIGN 13.5 v1.691
+_PER_CALL_MAX = 10_000  # DESIGN 13.2 v1.1172: up to it a tiered model's work calls are summed one by one
 
 # 5.2 rules 5b to 5d on the parent, as its 13.4 rule 4 codes
 _PARENT_POLICY_CODES = {POLICY_EXCLUDED: PARENT_POLICY_EXCLUDED, REGION_UNAVAILABLE: PARENT_REGION_UNAVAILABLE,
@@ -121,28 +123,31 @@ def _count(name: str, value, least: int = 0) -> int:
     return value
 
 
-def _call_costs(model, calls: int, context: int, charged: float, s_in: int,
-                s_out: int, share: float = 1) -> List[float]:
-    """Each of ``calls`` work calls priced at its own tier (13.2 v1.219).
-
-    Call j reads ``context + j * s_in + (j - 1) * share * s_out``, which sets its tier, and pays
-    that tier's prices on ``charged + j * s_in + (j - 1) * share * s_out`` input and ``s_out``
-    output tokens; ``share`` is the re-read share sigma (v1.404).
-    """
-    return _listed_call_costs(model, context, charged, [s_in] * calls, [s_out] * calls, share)
+def _calls_total(model, calls: int, context: int, charged: float, s_in: int, s_out: int, share: float = 1,
+                 extra: Sequence[float] = ()) -> float:
+    """``calls`` work calls of a tiered model and ``extra`` (13.2 v1.219): call j reads ``context + j * s_in + (j - 1)
+    * share * s_out``, which sets its tier, and pays that tier's prices on ``charged`` plus those added tokens and on
+    ``s_out`` output, ``share`` sigma (v1.404). Up to ``_PER_CALL_MAX`` calls the ``math.fsum`` of their costs and
+    ``extra``; past it each tier's run of j in closed form, summed exactly with ``extra`` and rounded once (v1.1172)."""
+    if calls <= _PER_CALL_MAX:
+        return fsum(_listed_call_costs(model, context, charged, [s_in] * calls, [s_out] * calls, share) + [*extra])
+    share = Fraction(share)  # call j reads lead + j * step tokens and is charged on paid + j * step of them
+    step, lead, paid = s_in + share * s_out, context - share * s_out, Fraction(charged) - share * s_out
+    bands = [(1, model.price_in, model.price_out)] + [  # each tier's first call, the first j whose read is over it
+        (min(max(floor((t.above_input_tokens - lead) / step) + 1, 1), calls + 1) if step
+         else 1 if lead > t.above_input_tokens else calls + 1, t.price_in, t.price_out) for t in model.price_tiers]
+    total = sum((hi - lo) * ((paid + step * (lo + hi - 1) / 2) * Fraction(p_in) + s_out * Fraction(p_out))
+                for (lo, p_in, p_out), (hi, _, _) in zip(bands, bands[1:] + [(calls + 1, 0, 0)]))  # calls lo to hi - 1
+    return float(total / 1_000_000 + sum(map(Fraction, extra)))
 
 
 def _listed_call_costs(model, context: int, charged: float, ins: Sequence[int],
                        outs: Sequence[int], share: float = 1) -> List[float]:
-    """Work calls of their own sizes, each priced at its own tier (13.2 v1.219, 13.9 v1.222).
-
-    Call j reads ``context`` plus ``ins[:j + 1]`` and ``share`` times each of ``outs[:j]``,
-    which sets its tier, and pays that tier's prices on ``charged`` plus those tokens and on
-    ``outs[j]`` output tokens. The tokens added so far are a running sum, of integers with the
-    int share 1 that 13.9 passes, so with equal sizes it is the integer
-    ``j * s_in + (j - 1) * s_out`` of ``_call_costs`` and each cost the same float; a float
-    share (v1.404) adds ``share * s_out``, the same value at 1.0.
-    """
+    """Work calls of their own sizes, each priced at its own tier (13.2 v1.219, 13.9 v1.222): call j reads ``context``
+    plus ``ins[:j + 1]`` and ``share`` times each of ``outs[:j]``, which sets its tier, and pays that tier's prices on
+    ``charged`` plus those tokens and on ``outs[j]`` output tokens. The tokens added so far are a running sum, of
+    integers with the int share 1 that 13.9 passes, so with equal sizes it is the integer ``j * s_in + (j - 1) * s_out``
+    of ``_calls_total`` and each cost the same float; a float share (v1.404) adds ``share * s_out``, the same at 1.0."""
     costs = []
     added = 0
     for s_in, s_out in zip(ins, outs):
@@ -155,18 +160,14 @@ def _listed_call_costs(model, context: int, charged: float, ins: Sequence[int],
 
 def _work_cost(model, k: int, base_reads: float, s_in: int, s_out: int, context: int,
                charged: float, share: float = 1) -> float:
-    """List cost of K work calls (13.2).
-
-    Call j reads the path's base context, the j inputs and ``share`` times each of the
-    j - 1 outputs so far (v1.404), and writes ``s_out``. On a model without tiers the K
-    calls are one ``Model.base_cost`` of their totals, ``base_reads + w_in * s_in +
-    w_out * share * s_out`` read and ``K * s_out`` written, with w_in = K(K + 1) / 2 and
-    w_out = K(K - 1) / 2 (v1.38); ``base_reads`` is the base context times the calls charged
-    for it. On a model with tiers they are the ``math.fsum`` of the calls, each at its own
-    tier, over base ``context`` of which ``charged`` is paid (v1.219).
-    """
+    """List cost of K work calls (13.2): call j reads the path's base context, the j inputs and ``share`` times each of
+    the j - 1 outputs so far (v1.404), and writes ``s_out``. On a model without tiers the K calls are one
+    ``Model.base_cost`` of their totals, ``base_reads + w_in * s_in + w_out * share * s_out`` read and ``K * s_out``
+    written, with w_in = K(K + 1) / 2 and w_out = K(K - 1) / 2 (v1.38); ``base_reads`` is the base context times the
+    calls charged for it. On a model with tiers they are ``_calls_total`` of the calls, each at its own tier, over base
+    ``context`` of which ``charged`` is paid (v1.219 and v1.1172)."""
     if model.price_tiers:
-        return fsum(_call_costs(model, k, context, charged, s_in, s_out, share))
+        return _calls_total(model, k, context, charged, s_in, s_out, share)
     w_in, w_out = k * (k + 1) // 2, k * (k - 1) // 2
     return model.base_cost(base_reads + w_in * s_in + w_out * share * s_out, k * s_out)
 
@@ -424,9 +425,8 @@ def decide_delegation(router: Router, task_name: str, parent_model: str,
                        + (1 + t) * _shared(parent, c, rho, k * (p_in + sigma * p_out)))
     elif parent.price_tiers:
         # the K-th work call is the parent's next call, a shared call (v1.219)
-        inline_cost = (fsum(_call_costs(parent, k - 1, c, c * rho, p_in, p_out, sigma)
-                            + [_shared(parent, c, rho, k * p_in + (k - 1) * sigma * p_out,
-                                       p_out)])
+        inline_cost = (_calls_total(parent, k - 1, c, c * rho, p_in, p_out, sigma,
+                                    [_shared(parent, c, rho, k * p_in + (k - 1) * sigma * p_out, p_out)])
                        + t * _shared(parent, c, rho, k * (p_in + sigma * p_out)))
     else:
         inline_cost = (_work_cost(parent, k, (k - 1) * c * rho, p_in, p_out, c, c * rho, sigma)
