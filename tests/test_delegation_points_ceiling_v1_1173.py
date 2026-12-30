@@ -4,14 +4,13 @@ any cell, naming the point, where such a point passed it and the first cell that
 v1.1167's words, naming neither the point nor its index. Committed ahead of the code (v1.1173 red commit).
 """
 
-import hashlib
 import inspect
-import json
 from pathlib import Path
 
 import pytest
 
 import model_routing
+from decision_hash import decision_sha256
 from model_routing import delegation_eval
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -30,7 +29,7 @@ LINE = ("- v1.1173 (2026-12-30): spec, code and tests (4.2, row DELOVF3). `evalu
         "`context_tokens`, `brief_tokens`, `result_tokens`, `carry_turns` or `work_calls` is above `2**53` before any "
         "cell, naming the point, where the first cell that decided on it refused it naming neither the point nor its "
         "index; no command reads a point, so every command's output is unchanged.")
-# json.dumps(run(), sort_keys=True) of tests/test_delegation_eval.py's grid at d9b82a7b (v1.1172), 36 cells
+# decision_sha256(run()) of tests/test_delegation_eval.py's grid at d9b82a7b (v1.1172), 36 cells (DESIGN 4.3 v1.593)
 GRID_SHA256 = "f3e40163ca964e77b8751c386d89481c2ef4dc07f99b83b1367d25f3c4bbdd15"
 
 
@@ -156,7 +155,7 @@ def test_a_count_past_the_repr_limit_is_named_by_its_key(key):
 def test_a_small_grid_evaluates_as_it_did():
     from test_delegation_eval import run  # its hand-checked grid, three points
     out = run()
-    assert hashlib.sha256(json.dumps(out, sort_keys=True).encode()).hexdigest() == GRID_SHA256
+    assert decision_sha256(out) == GRID_SHA256
     assert len(out["cells"]) == 36
 
 
