@@ -854,8 +854,8 @@ class Stats:
         ceiling, alone or summed with earlier rows of its combination, is refused the same way (DESIGN 4.3 v1.1162).
         From v1.1164 a row whose token totals ``.add`` refuses for ``2**53`` per token trial is refused the same way
         (DESIGN 4.3 v1.1164). From v1.1165 a row whose side totals ``.add`` refuses for ``2**53`` per side trial is
-        refused the same way (DESIGN 4.3 v1.1165).
-        """
+        refused the same way (DESIGN 4.3 v1.1165). From v1.1169 a row after which its key holds an integer past the
+        interpreter's digit limit, which ``.save`` could not write, is refused the same way (DESIGN 4.3 v1.1169)."""
         raw = _json_value(path)
         if not isinstance(raw, dict) or not isinstance(raw.get("stats"), list):
             raise ValueError(f"{path}: expected an object with a 'stats' list")
@@ -929,6 +929,7 @@ class Stats:
             tokens.update({k: row[k] for k in sides})
             try:
                 stats.add(task, model_id, successes, trials, **tokens)
+                _unsaved({"stats": [stats._row(task, model_id)]}, (), "load")  # DESIGN 4.3 v1.1169 (row PRTDIG1)
             except ValueError as exc:
                 raise ValueError(f"{path}: {exc}: {row!r}") from None
         if "workflow_runs" in raw:  # DESIGN 4.8 v1.710
@@ -971,6 +972,36 @@ class Stats:
                 raise ValueError(f"{path}: {exc}") from None
         return stats
 
+    def _row(self, task: str, model_id: str) -> dict:
+        """The row ``.save`` writes for a held key, in its order, which ``.load`` checks too (DESIGN 4.3 v1.1169)."""
+        s, t = self._counts[task, model_id]
+        row = {"task": task, "model": model_id, "successes": s, "trials": t}
+        if (task, model_id) in self._cost:  # a procedure key, even at 0 (DESIGN 4.3 v1.577)
+            row["cost_usd"] = self._cost[(task, model_id)]
+        if (task, model_id) in self._escalated:  # .add sets it for every cascade key, even at 0
+            row["escalated"] = self._escalated[(task, model_id)]
+        i, o, k = self.tokens(task, model_id)
+        if k:
+            row.update(input_tokens=i, output_tokens=o, token_trials=k)
+        cached, cached_trials, write, write_trials = self.cache_tokens(task, model_id)
+        if cached_trials:  # DESIGN 4.3 v1.588, after the token keys
+            row.update(cached_input_tokens=cached, cached_trials=cached_trials)
+        if write_trials:
+            row.update(cache_write_tokens=write, cache_write_trials=write_trials)
+        side = self.side_tokens(task, model_id)
+        if side[4]:  # DESIGN 4.3 v1.671, after the cache keys and before the sources
+            row.update(zip(_SIDE_KEYS, side))
+        sources = self.label_sources(task, model_id)
+        if sources:  # DESIGN 4.3 v1.662, before the times
+            row["label_sources"] = sources
+        items, alike = self.consistency(task, model_id)
+        if items:  # DESIGN 4.3 v1.667, after the sources and before the times
+            row.update(rerun_items=items, consistent_items=alike)
+        times = self.latencies(task, model_id)
+        if times:  # DESIGN 4.3 v1.626, the row's last key
+            row["latencies_ms"] = list(times)
+        return row
+
     def save(self, path: PathLike) -> None:
         """Write stats as JSON with rows sorted by (task, model).
 
@@ -988,35 +1019,7 @@ class Stats:
         raises ``ValueError`` naming the key or the combination that holds it and which count it is, by ``_unsaved``,
         before any file is made (DESIGN 4.3 v1.1163).
         """
-        rows = []
-        for (task, model_id), (s, t) in self.items():
-            row = {"task": task, "model": model_id, "successes": s, "trials": t}
-            if (task, model_id) in self._cost:  # a procedure key, even at 0 (DESIGN 4.3 v1.577)
-                row["cost_usd"] = self._cost[(task, model_id)]
-            if (task, model_id) in self._escalated:  # .add sets it for every cascade key, even at 0
-                row["escalated"] = self._escalated[(task, model_id)]
-            i, o, k = self.tokens(task, model_id)
-            if k:
-                row.update(input_tokens=i, output_tokens=o, token_trials=k)
-            cached, cached_trials, write, write_trials = self.cache_tokens(task, model_id)
-            if cached_trials:  # DESIGN 4.3 v1.588, after the token keys
-                row.update(cached_input_tokens=cached, cached_trials=cached_trials)
-            if write_trials:
-                row.update(cache_write_tokens=write, cache_write_trials=write_trials)
-            side = self.side_tokens(task, model_id)
-            if side[4]:  # DESIGN 4.3 v1.671, after the cache keys and before the sources
-                row.update(zip(_SIDE_KEYS, side))
-            sources = self.label_sources(task, model_id)
-            if sources:  # DESIGN 4.3 v1.662, before the times
-                row["label_sources"] = sources
-            items, alike = self.consistency(task, model_id)
-            if items:  # DESIGN 4.3 v1.667, after the sources and before the times
-                row.update(rerun_items=items, consistent_items=alike)
-            times = self.latencies(task, model_id)
-            if times:  # DESIGN 4.3 v1.626, the row's last key
-                row["latencies_ms"] = list(times)
-            rows.append(row)
-        out = {"stats": rows}
+        out = {"stats": [self._row(task, model_id) for task, model_id in sorted(self._counts)]}
         if self._workflows:  # DESIGN 4.8 v1.710: absent without one, so v1.709's bytes
             out["workflow_runs"] = [
                 {"workflow": workflow_id, "routes": [{"step": step, "route": route} for step, route in routes],
@@ -1029,22 +1032,20 @@ class Stats:
         try:
             text = json.dumps(out, indent=2) + "\n"
         except ValueError:  # DESIGN 4.3 v1.1163 (row STCNT3): an integer past the interpreter's digit limit, named
-            words = _unsaved(out, sorted(self._workflows))
-            if words is None:
-                raise
-            raise ValueError(words) from None
+            _unsaved(out, sorted(self._workflows), "save")
+            raise
         _save_whole(path, text)
 
 
-def _unsaved(out: dict, combinations: list) -> Optional[str]:
-    """DESIGN 4.3 v1.1163 (row STCNT3): the words ``Stats.save`` raises when ``out``, the object it would write, holds
-    an integer whose ``repr`` raises ``ValueError``, as one of more digits than the interpreter's limit for integer
-    string conversion does: the first such integer in the order the file would hold it, ``cannot save <field> on
-    '<model>' on '<task>': <the error>`` for a ``stats`` row and ``cannot save <field> on workflow '<workflow>' on
-    <routes>: <the error>`` for a ``workflow_runs`` row, ``<the error>`` the interpreter's words; ``None`` when there
-    is none. ``combinations`` holds each ``workflow_runs`` row's ``(workflow, routes)`` key, in the rows' order. A
-    row's object and array values are skipped: a ``label_sources`` count is at most the row's ``trials``, which comes
-    before it, and ``latencies_ms`` holds floats."""
+def _unsaved(out: dict, combinations: list, verb: str) -> None:
+    """DESIGN 4.3 v1.1163 (row STCNT3): raise ``ValueError`` when ``out``, an object ``Stats.save`` would write, holds
+    an integer whose ``repr`` raises ``ValueError``, as one of more digits than the interpreter's limit does, naming
+    the first such integer in the order the file would hold it, ``cannot <verb> <field> on '<model>' on '<task>': <the
+    error>`` for a ``stats`` row and ``cannot <verb> <field> on workflow '<workflow>' on <routes>: <the error>`` for a
+    ``workflow_runs`` row, ``<the error>`` the interpreter's words; ``verb`` is ``save``, or ``load`` for
+    ``Stats.load``'s check of a key's row (DESIGN 4.3 v1.1169). ``combinations`` holds each ``workflow_runs`` row's
+    ``(workflow, routes)`` key, in the rows' order. A row's object and array values are skipped: a ``label_sources``
+    count is at most the row's ``trials``, which comes first, and ``latencies_ms`` holds floats."""
     places = [(f"on {row['model']!r} on {row['task']!r}", row) for row in out["stats"]]
     places += [(f"on workflow {workflow_id!r} on {routes!r}", row)
                for (workflow_id, routes), row in zip(combinations, out.get("workflow_runs", ()))]
@@ -1054,8 +1055,7 @@ def _unsaved(out: dict, combinations: list) -> Optional[str]:
                 try:
                     repr(value)
                 except ValueError as exc:
-                    return f"cannot save {field} {where}: {exc}"
-    return None
+                    raise ValueError(f"cannot {verb} {field} {where}: {exc}") from None
 
 
 def _temp_tie(name: str) -> str:
