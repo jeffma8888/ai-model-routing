@@ -372,11 +372,8 @@ def decide_delegation(router: Router, task_name: str, parent_model: str,
                       delegate_roots: Optional[Sequence[str]] = None,
                       delegate_leaves: Optional[Sequence[str]] = None,
                       depth: Optional[int] = None) -> DelegationDecision:
-    """The logic of :meth:`Router.decide_delegation` (DESIGN 13.1 to 13.5).
-
-    From v1.1167 (row DELOVF1) ``context_tokens``, ``brief_tokens``, ``result_tokens``, ``carry_turns``,
-    ``work_calls`` and ``brief_output_tokens`` are refused above ``2**53``, naming the argument (DESIGN 13.1 v1.1167).
-    """
+    """The logic of :meth:`Router.decide_delegation` (DESIGN 13.1 to 13.5); its six counts are refused above
+    ``2**53``, naming the argument (DESIGN 13.1 v1.1167)."""
     if flavor not in FLAVORS:
         raise ValueError(f"unknown flavor {flavor!r}; expected one of {FLAVORS}")
     if task_name not in router.tasks:

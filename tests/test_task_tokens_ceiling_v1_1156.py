@@ -218,7 +218,8 @@ def test_select_at_the_ceiling_exits_as_the_bundled_file_does(tmp_path):
     assert code == bundled_code == 3 and "OverflowError" not in err
 
 
-@pytest.mark.parametrize("brief", [2 ** 53, 2 ** 60], ids=["2**53", "2**60"])
+# a brief of 2**60 was reached here too until v1.1167 (row DELOVF1), which refuses it: the test after these two
+@pytest.mark.parametrize("brief", [2 ** 53], ids=["2**53"])
 @pytest.mark.parametrize("calls", [1, 2])
 def test_delegation_sums_past_the_ceiling_are_reached_as_at_v1_1155(brief, calls):
     router = Router(Registry.load(MODELS), {TASK: _bundled_task()}, Stats())
@@ -228,7 +229,7 @@ def test_delegation_sums_past_the_ceiling_are_reached_as_at_v1_1155(brief, calls
     assert str(caught.value) == "no way to do task 'faithfulness_judge' inline or delegated"
 
 
-@pytest.mark.parametrize("brief", [2 ** 53, 2 ** 60], ids=["2**53", "2**60"])
+@pytest.mark.parametrize("brief", [2 ** 53], ids=["2**53"])
 @pytest.mark.parametrize("calls", [1, 2])
 def test_delegation_sums_past_the_ceiling_decide_as_at_v1_1155_with_clearing_stats(brief, calls):
     registry = Registry.load(MODELS)
@@ -239,6 +240,20 @@ def test_delegation_sums_past_the_ceiling_decide_as_at_v1_1155_with_clearing_sta
     decision = router.decide_delegation(TASK, parent_model=PARENT, context_tokens=1000, brief_tokens=brief,
                                         result_tokens=10, work_calls=calls)
     assert (decision.mode, decision.model, decision.reason) == ("inline", PARENT, "only_parent_clears")
+
+
+@pytest.mark.parametrize("clearing", [False, True], ids=["empty-stats", "clearing-stats"])
+@pytest.mark.parametrize("calls", [1, 2])
+def test_a_brief_of_2_60_is_refused_from_v1_1167(clearing, calls):
+    registry = Registry.load(MODELS)
+    stats = Stats()
+    for model in registry.models if clearing else ():
+        stats.add(TASK, model.id, 100, 100)
+    router = Router(registry, {TASK: _bundled_task()}, stats)
+    with pytest.raises(ValueError) as caught:
+        router.decide_delegation(TASK, parent_model=PARENT, context_tokens=1000, brief_tokens=2 ** 60,
+                                 result_tokens=10, work_calls=calls)
+    assert str(caught.value) == "brief_tokens must be an integer from 0 to 2**53, got 1152921504606846976"
 
 
 def test_an_input_count_at_the_ceiling_routes_where_the_call_states_its_prompt_size():
@@ -316,7 +331,10 @@ def test_the_block_states_the_words_the_code_gives():
                   "no such count reaches `Model.cost` past a float's range",
                   "largest count is 89,000",
                   "keeps its 93 names",
-                  "`_MAX_TOKENS = 2 ** 53`"):
+                  "`_MAX_TOKENS = 2 ** 53`",
+                  "From v1.1167 a `brief_tokens` of `2**60` is refused, `brief_tokens must be an integer from 0 to "
+                  "2**53, got 1152921504606846976`, and one of `2**53` reaches both as here (13.1 v1.1167; "
+                  "restated at v1.1167)."):
         assert text.count(words) == 1, words
 
 

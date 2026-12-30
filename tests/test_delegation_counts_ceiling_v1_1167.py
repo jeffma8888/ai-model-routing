@@ -116,10 +116,19 @@ def test_a_count_whose_repr_raises_is_shown_by_its_type(name):
              "whose repr raised")
 
 
-@pytest.mark.parametrize("name", [n for n in COUNTS if n != "work_calls"])
+# each count at the ceiling decides as at v1.1166 (the brief's probe at origin/main and on the feat tree; review
+# iter-1165 should-fix 2)
+AT_CEILING = {"context_tokens": ("delegate", "parent_context_full", "anthropic/claude-haiku-5.5"),
+              "brief_tokens": ("inline", "only_parent_clears", PARENT),
+              "result_tokens": ("inline", "inline_cheaper", PARENT),
+              "carry_turns": ("delegate", "delegate_cheaper", "anthropic/claude-haiku-5.5"),
+              "brief_output_tokens": ("inline", "inline_cheaper", PARENT)}
+
+
+@pytest.mark.parametrize("name", list(AT_CEILING))
 def test_a_count_at_the_ceiling_decides(name):
     decision = _decide(**{name: C})
-    assert decision.mode in ("inline", "delegate")
+    assert (decision.mode, decision.reason, decision.model) == AT_CEILING[name]
 
 
 def test_work_calls_at_the_ceiling_is_taken_on_a_registry_with_no_tiers(tmp_path):
@@ -141,8 +150,10 @@ def test_work_calls_at_the_ceiling_is_taken_on_a_registry_with_no_tiers(tmp_path
     ({"work_calls": 0, "brief_output_tokens": C + 1}, "work_calls must be an integer >= 1, got 0"),
     ({"work_calls": C + 1, "brief_output_tokens": C + 1}, words("work_calls", C + 1)),
     ({"brief_output_tokens": C + 1, "cached_read_ratio": 2}, "cached_read_ratio must be a number from 0 to 1, got 2"),
+    ({"work_calls": C + 1, "inline_separate_call": 1}, words("work_calls", C + 1)),
+    ({"brief_output_tokens": C + 1, "policy": "p", "depth": -1}, words("brief_output_tokens", C + 1)),
 ], ids=["context-first", "brief-first", "result-first", "carry-first", "work-calls-words", "work-calls-first",
-        "ratio-first"])
+        "ratio-first", "work-calls-before-fold", "brief-output-before-policy-and-depth"])
 def test_the_first_bad_count_in_v1_1166s_order_is_named(kw, text):
     _refused(lambda: _decide(**kw), text)
 
@@ -200,10 +211,21 @@ def test_the_command_refuses_each_option_above_the_ceiling(stats_file, name):
         assert err == f"error: {words(name, value)}\n"
 
 
-@pytest.mark.parametrize("name", [n for n in COUNTS if n != "work_calls"])
+@pytest.mark.parametrize("name", list(AT_CEILING))
 def test_the_command_takes_each_option_at_the_ceiling(stats_file, name):
     code, out, err = _delegate(stats_file, **{OPTIONS[name]: str(C)})
-    assert code == 0 and err == "" and out
+    assert code == 0 and err == ""
+    shown = dict(line.split(None, 1) for line in out.strip().split("\n")[:3])
+    assert (shown["mode:"], shown["reason:"], shown["model:"]) == AT_CEILING[name]
+
+
+# --- evaluate_delegation (review iter-1165 should-fix 1) ------------------------------------------------------------
+
+def test_evaluate_delegation_refuses_a_point_above_the_ceiling_in_these_words():
+    from test_delegation_eval import point, run  # its hand-checked matrix and registry
+    run(points=[point(C, 500, 300, 0, True)])  # at the ceiling the point is taken
+    for value in (C + 1, BIG):
+        _refused(lambda: run(points=[point(value, 500, 300, 0, True)]), words("context_tokens", value))
 
 
 # --- the code -------------------------------------------------------------------------------------------------------
@@ -212,7 +234,7 @@ def test_the_code_reads_the_ceiling_where_the_block_says():
     count = inspect.getsource(delegation._count)
     assert "_MAX_TOKENS" in count and "_shown(" in count
     source = inspect.getsource(delegation.decide_delegation)
-    assert 'work_calls = _count("work_calls", work_calls, 1)' in source or '_count("work_calls", work_calls, 1)' in source
+    assert '_count("work_calls", work_calls, 1)' in source
     assert "DESIGN 13.1 v1.1167" in " ".join(delegation.decide_delegation.__doc__.split())
     assert delegation._MAX_TOKENS == C
 
@@ -259,6 +281,9 @@ def test_the_block_states_the_probe_the_rule_and_the_words_the_code_gives():
                  "`work_calls must be an integer from 1 to 2**53, got <value>`", "`a value of type int whose repr raised`",
                  "`context_tokens must be an integer from 0 to 2**53, got 9007199254740993`",
                  "Every other message is v1.1166's", "exit 2 and nothing on stdout", "(row DELOVF2)", "(row DELOVF3)",
+                 "where v1.1166 decided it or, past a float's range, raised `OverflowError` (review iter-1165 should-fix 1)",
+                 "the totals that reach it stay inside a float's range",
+                 "(each of five at `2**53 + 1`; 4.2 v1.1156's `brief_tokens` of `2**60`, restated in place)",
                  "`except ValueError`", "`model_routing.__all__` keeps its 93 names", "`_count`",
                  "tests/test_delegation_counts_ceiling_v1_1167.py"):
         assert text.count(item) >= 1, item
