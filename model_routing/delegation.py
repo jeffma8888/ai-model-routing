@@ -344,11 +344,13 @@ def _briefed_stats(stats: Stats, task_name: str, brief_tokens: int) -> Stats:
             tokens.update(rerun_items=items, consistent_items=alike)
         ri, ro, li, lo, sides = stats.side_tokens(name, model_id)  # 13.3 v1.684
         if sides:
-            tokens.update(root_input_tokens=ri + brief_tokens * sides, root_output_tokens=ro,
+            tokens.update(root_input_tokens=ri, root_output_tokens=ro,
                           leaf_input_tokens=li, leaf_output_tokens=lo, side_trials=sides)
         copy.add(name, model_id, successes, trials, **tokens)
         if n:  # DESIGN 4.3 v1.1164: the brief is no recorded call's, so it goes past .add's ceiling, as in v1.1163
             copy._tokens[name, model_id] = (i + brief_tokens * n, o, n)
+        if sides:  # DESIGN 4.3 v1.1165: the root's brief is no recorded call's either, so it goes past the side ceiling
+            copy._sides[name, model_id] = (ri + brief_tokens * sides, ro, li, lo, sides)
     return copy
 
 

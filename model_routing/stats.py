@@ -575,7 +575,9 @@ class Stats:
         above ``_MAX_TRIALS``, the counts ``wilson_lower_bound`` refuses, checked after every other check (DESIGN 4.3
         v1.1161), so every key held is one the bound computes on. From v1.1164 each of ``input_tokens`` and
         ``output_tokens`` must be at most ``2**53`` (``_MAX_TOKENS``) times this call's token trials, so its mean per
-        token trial is within v1.1156's ceiling, checked after that (DESIGN 4.3 v1.1164).
+        token trial is within v1.1156's ceiling, checked after that (DESIGN 4.3 v1.1164). From v1.1165 each of the
+        four side totals must be at most ``2**53`` times this call's side trials, so each side mean is within it too,
+        checked after that, in ``_SIDE_TOTALS`` order (DESIGN 4.3 v1.1165).
         """
         _check_task_key(task)
         _check_key("model_id", model_id)
@@ -609,6 +611,11 @@ class Stats:
             if operator.index(total) > _MAX_TOKENS * operator.index(n):  # DESIGN 4.3 v1.1164: this call's own totals
                 raise ValueError(f"{name} must be at most 2**53 per token trial on {model_id!r} on {task!r}, got "
                                  f"{_shown(total)} over token_trials={_shown(n)}")
+        for name, total in (zip(_SIDE_TOTALS, side) if side is not None else ()):
+            # DESIGN 4.3 v1.1165: this call's own side totals, over its own side trials
+            if operator.index(total) > _MAX_TOKENS * operator.index(side[4]):
+                raise ValueError(f"{name} must be at most 2**53 per side trial on {model_id!r} on {task!r}, got "
+                                 f"{_shown(total)} over side_trials={_shown(side[4])}")
         self._counts[key] = (s, t)
         if e is not None:
             self._escalated[key] = self._escalated.get(key, 0) + e
@@ -840,7 +847,8 @@ class Stats:
         and the row (DESIGN 4.3 v1.1161). From v1.1162 a ``workflow_runs`` row ``add_workflow_runs`` refuses for the
         ceiling, alone or summed with earlier rows of its combination, is refused the same way (DESIGN 4.3 v1.1162).
         From v1.1164 a row whose token totals ``.add`` refuses for ``2**53`` per token trial is refused the same way
-        (DESIGN 4.3 v1.1164).
+        (DESIGN 4.3 v1.1164). From v1.1165 a row whose side totals ``.add`` refuses for ``2**53`` per side trial is
+        refused the same way (DESIGN 4.3 v1.1165).
         """
         raw = _json_value(path)
         if not isinstance(raw, dict) or not isinstance(raw.get("stats"), list):
@@ -1197,6 +1205,12 @@ def _over_ceiling(row: dict) -> ValueError:
     return ValueError(f"token counts must be integers from 0 to 2**53: {row!r}")
 
 
+def _side_over_ceiling(row: dict) -> ValueError:
+    """The refusal of a results row whose side token count is above ``2**53`` (DESIGN 4.3 v1.1165), v1.672's words
+    for a side count below 0 with the ceiling added."""
+    return ValueError(f"side token counts must be integers from 0 to 2**53: {row!r}")
+
+
 def calibrate_from_results(rows: Iterable[dict], *, workflows: Optional[Mapping[str, Workflow]] = None) -> Stats:
     """Count one trial per row, but none for a row whose ``rerun`` is above 0 (DESIGN 4.3 v1.667);
     a row is correct by ``correct`` or ``prediction`` against ``gold``.
@@ -1226,6 +1240,8 @@ def calibrate_from_results(rows: Iterable[dict], *, workflows: Optional[Mapping[
     Every row is validated before the returned Stats exists, so a bad row anywhere
     raises ``ValueError``. From v1.1164 a row's ``input_tokens`` and ``output_tokens`` are each at most ``2**53``,
     one token trial's counts within v1.1156's ceiling, checked right before its trial is added (DESIGN 4.3 v1.1164).
+    From v1.1165 a row's four side totals are each at most ``2**53``, one side trial's counts within that ceiling,
+    checked right after it (DESIGN 4.3 v1.1165).
     """
     if workflows is not None and (not isinstance(workflows, Mapping) or not all(
             isinstance(workflow, Workflow) and workflow.id == name for name, workflow in workflows.items())):
@@ -1287,6 +1303,8 @@ def calibrate_from_results(rows: Iterable[dict], *, workflows: Optional[Mapping[
                 raise ValueError(f"side token counts must be integers >= 0: {row!r}")
             tokens.update((key, row[key]) for key in given)
             tokens["side_trials"] = 1  # a row is one trial; its own side_trials is not read
+        # DESIGN 4.3 v1.1165: one side trial's counts within the ceiling, refused right after v1.1164's check
+        side_over = bool(given) and any(operator.index(row[key]) > _MAX_TOKENS for key in _SIDE_TOTALS)
         if _is_procedure_key(model_id):
             if has_in:
                 raise ValueError(f"a procedure row carries no token counts: {row!r}")
@@ -1319,6 +1337,8 @@ def calibrate_from_results(rows: Iterable[dict], *, workflows: Optional[Mapping[
         if "rerun" not in row:
             if over:
                 raise _over_ceiling(row)
+            if side_over:
+                raise _side_over_ceiling(row)
             if isinstance(row.get("item"), str):
                 plain_items.update((key, model_id, row["item"]) for key in keys)
             for key in keys:
@@ -1337,6 +1357,8 @@ def calibrate_from_results(rows: Iterable[dict], *, workflows: Optional[Mapping[
             held[rerun] = grade
         if over:
             raise _over_ceiling(row)
+        if side_over:
+            raise _side_over_ceiling(row)
         # a later rerun adds no trial, only its grade; a scratch Stats runs add's own checks on it
         target = stats if rerun == 0 else Stats()
         for key in keys:

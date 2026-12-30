@@ -130,10 +130,10 @@ def test_a_count_at_the_limit_is_saved_and_read_back(tmp_path):
     ("input_tokens", {"input_tokens": AT, "output_tokens": AT}),
     ("input_tokens", {"input_tokens": AT, "output_tokens": 1, "cached_input_tokens": AT, "cached_trials": 1}),
     ("input_tokens", {"input_tokens": AT, "output_tokens": 1, "cache_write_tokens": AT, "cache_write_trials": 1}),
-    ("root_input_tokens", {"root_input_tokens": HUGE, "root_output_tokens": 1, "leaf_input_tokens": 1,
-                           "leaf_output_tokens": 1, "side_trials": 1}),
+    ("root_input_tokens", {"root_input_tokens": AT, "root_output_tokens": 1, "leaf_input_tokens": 1,  # AT over K,
+                           "leaf_output_tokens": 1, "side_trials": K}),  # not HUGE over 1, from v1.1165 (row STTOK2)
     ("leaf_output_tokens", {"root_input_tokens": 1, "root_output_tokens": 1, "leaf_input_tokens": 1,
-                            "leaf_output_tokens": HUGE, "side_trials": 1}),
+                            "leaf_output_tokens": AT, "side_trials": K}),
 ], ids=["input", "output", "both", "cached-behind-input", "cache-write-behind-input", "root-input", "leaf-output"])
 def test_save_names_a_token_side_or_cache_total(tmp_path, field, more):
     stats = Stats()
@@ -141,6 +141,11 @@ def test_save_names_a_token_side_or_cache_total(tmp_path, field, more):
         assert AT <= 2 ** 53 * K and len(str(K)) < 4300
         stats.add(TASK, MODEL, 0, K, token_trials=K, **more)  # a cached or cache-write total is at most input_tokens
         _refused_save(stats, tmp_path, words(field, value=AT))  # (4.3 v1.588)
+        return
+    if "side_trials" in more:  # from v1.1165 (row STTOK2): over K side trials at 0 successes, within its ceiling
+        assert AT <= 2 ** 53 * K
+        stats.add(TASK, MODEL, 0, K, **more)
+        _refused_save(stats, tmp_path, words(field, value=AT))
         return
     stats.add(TASK, MODEL, 1, 1, **more)  # a cached or cache-write total is at most input_tokens (4.3 v1.588)
     _refused_save(stats, tmp_path, words(field))
