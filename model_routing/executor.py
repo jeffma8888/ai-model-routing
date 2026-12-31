@@ -117,8 +117,9 @@ class WorkflowRun:
 def estimate_prompt_tokens(messages: Iterable[Mapping], chars_per_token: float = 4.0) -> int:
     """Estimate the tokens of a request's messages as characters / ``chars_per_token``, rounded up.
 
-    Counts every ``dict`` message's string ``content`` and the ``text`` of each ``{"type": "text"}``
-    part of a list ``content``; any other part, content or mapping adds 0 (DESIGN 7 v1.507).
+    Counts every message's string ``content`` and the ``text`` of each ``{"type": "text"}`` part of a list
+    ``content``, a message or a part being any mapping, a ``dict`` or not (DESIGN 7 v1.1176); any other part or
+    content adds 0 (DESIGN 7 v1.507).
     A rough heuristic for English text that under-counts code and non-Latin scripts: a caller
     with a tokenizer should pass the real count as ``prompt_tokens``. Raises ``ValueError``
     unless ``chars_per_token`` is a finite number above 0 that is not a bool, and then unless
@@ -155,18 +156,18 @@ def _check_estimate_messages(messages) -> list:
 
 
 def _count_prompt_tokens(messages, chars_per_token: float = 4.0) -> int:
-    """v1.507's count, unchecked (DESIGN 7 v1.1144): the executor's own estimates, whose messages its entry points
-    checked first (v1.1076) or a procedure handle passes as ``fn`` built them, read the messages through it alone."""
+    """v1.507's count, unchecked (DESIGN 7 v1.1144), a mapping read as a ``dict`` (v1.1176): the executor's own
+    estimates, whose messages its entry points checked (v1.1076) or a procedure handle's ``fn`` built, read it."""
     chars = 0
     for message in messages:
-        if not isinstance(message, dict):
+        if not isinstance(message, Mapping):
             continue
         content = message.get("content")
         if isinstance(content, str):
             chars += len(content)
         elif isinstance(content, list):
             for part in content:
-                if isinstance(part, dict) and part.get("type") == "text" \
+                if isinstance(part, Mapping) and part.get("type") == "text" \
                         and isinstance(part.get("text"), str):
                     chars += len(part["text"])
     return math.ceil(chars / chars_per_token)
