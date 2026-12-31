@@ -257,6 +257,14 @@ def test_a_seed_whose_text_raises_is_refused_naming_it(items):
     _refused(lambda: split_items(items, Loud(5)), SEED_WORDS + "a value of type Loud whose repr raised")
 
 
+@pytest.mark.parametrize("items", [None, ["a", 1], "abc"], ids=["None", "a mixed list", "a str"])
+def test_such_a_seed_is_refused_before_a_bad_items(items):
+    # review iter-1178 should-fix 1: at v1.1178 these were set's and the sort's TypeError and the items refusal
+    _refused(lambda: split_items(items, Loud(5)), SEED_WORDS + "a value of type Loud whose repr raised")
+    if LIMIT:
+        _refused(lambda: split_items(items, HUGE), SEED_WORDS + "a value of type int whose repr raised")
+
+
 def test_the_seed_text_check_comes_after_the_fraction_and_type_checks_and_before_items():
     big = Loud(5) if not LIMIT else HUGE
     _refused(lambda: split_items(ITEMS, big, 2.0), "calibration_fraction must be in (0, 1), got 2.0")
@@ -343,7 +351,9 @@ def test_the_block_states_what_the_probe_and_the_tests_show():
                  "`<N.TWO: 2>`", "`format(value, \"\")`", "(row SHOWN8)", "row SHOWN6's", "keeps its 93 names",
                  "stays at 15,499 lines", "marked `from v1.1179 (row SHOWN3)`",
                  "`test_the_block_follows_v1_1170s_in_4_3`", "`head = f\"{seed}:\"`", "`f\"{head}{item}\"`",
-                 "Restated in place: 12.2 v1.1146's Not in this version item", "marked restated at v1.1179, row SHOWN3"):
+                 "Restated in place: 12.2 v1.1146's Not in this version item", "marked restated at v1.1179, row SHOWN3",
+                 "so such a seed is refused before a bad `items` too", "`split_items(['a', 1], 10**5000)`",
+                 "no other check, order or word changes, the seed text check's place being the Rule item's"):
         assert text.count(item) >= 1, item
 
 
