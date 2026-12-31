@@ -122,11 +122,9 @@ def _check_cost(model_id: object, trials: int, cost_usd: object,
     if has_tokens:
         raise ValueError(f"a procedure key holds no token totals: {model_id!r}")
     if not _is_cost(cost_usd):
-        raise ValueError(f"cost_usd must be a finite number >= 0 on procedure {model_id!r}, "
-                         f"got {cost_usd!r}")
+        raise ValueError(f"cost_usd must be a finite number >= 0 on procedure {model_id!r}, got {_shown(cost_usd)}")
     if trials == 0 and cost_usd != 0:
-        raise ValueError(f"cost_usd must be 0 with 0 trials on procedure {model_id!r}, "
-                         f"got {cost_usd!r}")
+        raise ValueError(f"cost_usd must be 0 with 0 trials on procedure {model_id!r}, got {_shown(cost_usd)}")
     return float(cost_usd)
 
 
@@ -142,8 +140,8 @@ def _check_escalated(model_id: object, trials: int, escalated: Optional[int],
     if has_tokens:
         raise ValueError(f"a cascade key holds no token totals: {model_id!r}")
     if not _is_int(escalated) or not 0 <= escalated <= trials:
-        raise ValueError(f"escalated must be an integer from 0 to trials={trials} on cascade "
-                         f"{model_id!r}, got {escalated!r}")
+        raise ValueError(f"escalated must be an integer from 0 to trials={_shown(trials)} on cascade "
+                         f"{model_id!r}, got {_shown(escalated)}")
     return escalated
 
 
@@ -161,10 +159,10 @@ def _check_tokens(trials: int, input_tokens: Optional[int], output_tokens: Optio
         return 0
     for name, value in (("input_tokens", input_tokens), ("output_tokens", output_tokens)):
         if not _is_int(value) or value < 0:
-            raise ValueError(f"{name} must be an integer >= 0, got {value!r}")
+            raise ValueError(f"{name} must be an integer >= 0, got {_shown(value)}")
     n = trials if token_trials is None else token_trials
     if not _is_int(n) or not 1 <= n <= trials:
-        raise ValueError(f"token_trials must be an integer from 1 to trials={trials}, got {n!r}")
+        raise ValueError(f"token_trials must be an integer from 1 to trials={_shown(trials)}, got {_shown(n)}")
     return n
 
 
@@ -190,15 +188,14 @@ def _check_cache(n: int, input_tokens: Optional[int], cached: Optional[int],
         if n == 0:
             raise ValueError(f"{name} needs input_tokens and output_tokens")
         if not _is_int(count) or count < 0:
-            raise ValueError(f"{name} must be an integer >= 0, got {count!r}")
+            raise ValueError(f"{name} must be an integer >= 0, got {_shown(count)}")
         k = n if trials is None else trials
         if not _is_int(k) or not 1 <= k <= n:
-            raise ValueError(f"{trials_name} must be an integer from 1 to token_trials={n}, "
-                             f"got {k!r}")
+            raise ValueError(f"{trials_name} must be an integer from 1 to token_trials={_shown(n)}, got {_shown(k)}")
         out += [count, k]
     if out[0] + out[2] > (input_tokens or 0):
-        raise ValueError(f"cached_input_tokens {out[0]} plus cache_write_tokens {out[2]} is over "
-                         f"input_tokens {input_tokens!r}, which counts every input token")
+        raise ValueError(f"cached_input_tokens {_shown(out[0])} plus cache_write_tokens {_shown(out[2])} is over "
+                         f"input_tokens {_shown(input_tokens)}, which counts every input token")
     return out[0], out[1], out[2], out[3]
 
 
@@ -222,10 +219,10 @@ def _check_sides(model_id: object, trials: int, totals: Tuple[object, ...],
         raise ValueError(f"a cascade or procedure key holds no side tokens, got {model_id!r}")
     for name, value in zip(names, totals):
         if not _is_int(value) or value < 0:
-            raise ValueError(f"{name} must be an integer >= 0, got {value!r}")
+            raise ValueError(f"{name} must be an integer >= 0, got {_shown(value)}")
     k = trials if side_trials is None else side_trials
     if not _is_int(k) or not 1 <= k <= trials:
-        raise ValueError(f"side_trials must be an integer from 1 to trials={trials}, got {k!r}")
+        raise ValueError(f"side_trials must be an integer from 1 to trials={_shown(trials)}, got {_shown(k)}")
     return (*totals, k)
 
 
@@ -235,13 +232,12 @@ def _check_latencies(trials: int, latencies_ms: object) -> Optional[Tuple[float,
     if latencies_ms is None:
         return None
     if not isinstance(latencies_ms, (list, tuple)):
-        raise ValueError(f"latencies_ms must be a list or tuple of times, got {latencies_ms!r}")
+        raise ValueError(f"latencies_ms must be a list or tuple of times, got {_shown(latencies_ms)}")
     if not 1 <= len(latencies_ms) <= trials:
-        raise ValueError(f"latencies_ms must hold 1 to trials={trials} times, "
-                         f"got {len(latencies_ms)}")
+        raise ValueError(f"latencies_ms must hold 1 to trials={_shown(trials)} times, got {len(latencies_ms)}")
     for value in latencies_ms:
         if not _is_cost(value):
-            raise ValueError(f"latencies_ms values must be finite numbers >= 0, got {value!r}")
+            raise ValueError(f"latencies_ms values must be finite numbers >= 0, got {_shown(value)}")
     return tuple(float(value) for value in latencies_ms)
 
 
@@ -252,16 +248,16 @@ def _check_label_sources(trials: int, label_sources: object) -> Optional[Dict[st
         return None
     if not isinstance(label_sources, dict) or not label_sources:
         raise ValueError(f"label_sources must be a dict of one or more sources to trial counts, "
-                         f"got {label_sources!r}")
+                         f"got {_shown(label_sources)}")
     for source, count in label_sources.items():
         if not isinstance(source, str) or not source:
-            raise ValueError(f"label_sources keys must be non-empty strings, got {source!r}")
+            raise ValueError(f"label_sources keys must be non-empty strings, got {_shown(source)}")
         if not _is_int(count) or not 1 <= count <= trials:
-            raise ValueError(f"label_sources counts must be integers from 1 to trials={trials}, "
-                             f"got {count!r} for {source!r}")
+            raise ValueError(f"label_sources counts must be integers from 1 to trials={_shown(trials)}, "
+                             f"got {_shown(count)} for {_shown(source)}")
     total = sum(label_sources.values())
     if total > trials:
-        raise ValueError(f"label_sources counts sum to {total}, over trials={trials}")
+        raise ValueError(f"label_sources counts sum to {_shown(total)}, over trials={_shown(trials)}")
     return dict(label_sources)
 
 
@@ -271,14 +267,14 @@ def _check_consistency(rerun_items: object, consistent_items: object) -> Optiona
     if rerun_items is None and consistent_items is None:
         return None
     if rerun_items is None or consistent_items is None:
-        raise ValueError(f"rerun_items and consistent_items go together, got {rerun_items!r} "
-                         f"and {consistent_items!r}")
+        raise ValueError(f"rerun_items and consistent_items go together, got {_shown(rerun_items)} "
+                         f"and {_shown(consistent_items)}")
     if not (_is_int(rerun_items) and _is_int(consistent_items)):
-        raise ValueError(f"rerun_items and consistent_items must be integers, got {rerun_items!r} "
-                         f"and {consistent_items!r}")
+        raise ValueError(f"rerun_items and consistent_items must be integers, got {_shown(rerun_items)} "
+                         f"and {_shown(consistent_items)}")
     if rerun_items < 1 or not 0 <= consistent_items <= rerun_items:
         raise ValueError(f"rerun_items must be at least 1 and consistent_items from 0 to "
-                         f"rerun_items, got {rerun_items} and {consistent_items}")
+                         f"rerun_items, got {_shown(rerun_items)} and {_shown(consistent_items)}")
     return rerun_items, consistent_items
 
 
@@ -597,8 +593,8 @@ class Stats:
             total = self.consistency(task, model_id)[0] + consistency[0]
             held_trials = self.get(task, model_id)[1] + trials
             if total > held_trials:
-                raise ValueError(f"rerun_items would be {total} on {model_id!r} on {task!r}, over "
-                                 f"its trials={held_trials}")
+                raise ValueError(f"rerun_items would be {_shown(total)} on {model_id!r} on {task!r}, over "
+                                 f"its trials={_shown(held_trials)}")
         if c is not None and not isfinite(self._cost.get(key, 0.0) + c):  # review iter-424 must-fix 1
             raise ValueError(f"cost_usd {c!r} would take the summed cost of {model_id!r} on "
                              f"{task!r} past the largest float")

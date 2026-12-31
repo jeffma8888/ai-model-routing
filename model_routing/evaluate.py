@@ -150,12 +150,16 @@ def split_items(items: Iterable[str], seed: int, calibration_fraction: float = 0
     _check_fraction(calibration_fraction)
     if isinstance(seed, bool) or not isinstance(seed, int):
         raise ValueError(f"seed must be an integer, got {_shown(seed)}")
+    try:  # DESIGN 4.3 v1.1179: the seed's text, written once, so a seed whose text raises is refused naming it
+        head = f"{seed}:"
+    except Exception:
+        raise ValueError(f"seed must be an integer whose text can be written, got {_shown(seed)}") from None
     if isinstance(items, (str, bytes, bytearray)):
         raise ValueError(f"items must be an iterable of item IDs, got {type(items).__name__}")
     threshold = calibration_fraction * 2 ** 64
     cal, held = [], []
     for item in sorted(set(items)):
-        v = int.from_bytes(hashlib.sha256(f"{seed}:{item}".encode("utf-8")).digest()[:8], "big")
+        v = int.from_bytes(hashlib.sha256(f"{head}{item}".encode("utf-8")).digest()[:8], "big")
         (cal if v < threshold else held).append(item)
     return tuple(cal), tuple(held)
 

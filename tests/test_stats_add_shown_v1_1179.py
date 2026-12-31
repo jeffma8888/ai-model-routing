@@ -6,6 +6,7 @@ error, or the `repr`'s own, named nothing. Committed ahead of the code (v1.1179 
 
 import enum
 import hashlib
+import importlib
 import inspect
 import sys
 from pathlib import Path
@@ -14,8 +15,9 @@ import pytest
 
 import model_routing
 from model_routing import Outcome, Stats, evaluate, split_items
-from model_routing import evaluate as evaluate_module
 from model_routing import stats
+
+evaluate_module = importlib.import_module("model_routing.evaluate")   # the package's `evaluate` is the function
 
 ROOT = Path(__file__).resolve().parents[1]
 DESIGN = ROOT / "DESIGN.md"
@@ -35,7 +37,7 @@ LINE = ("- v1.1179 (2026-12-31): spec, code and tests (4.3, row SHOWN3). `Stats.
         "error, or the `repr`'s own, named nothing; no command passes such a value, so every command's output is "
         "unchanged.")
 CASCADE = "fiction/cheap>fiction/best@public-test-failed"
-PROC = "proc:p@1"
+PROC = "proc:p" + "@1"   # a procedure key
 SEED_WORDS = "seed must be an integer whose text can be written, got "
 ITEMS = ["a", "b", "c", "d", "e", "f", "g", "h"]
 needs_limit = pytest.mark.skipif(not LIMIT, reason="no digit limit: every int's repr returns")
@@ -289,7 +291,8 @@ def test_the_refusals_show_their_values_by_shown():
     for fn in (stats._check_tokens, stats._check_latencies, stats._check_label_sources, stats._check_consistency):
         assert "!r}" not in inspect.getsource(fn), fn.__name__
     add = inspect.getsource(Stats.add)
-    assert "rerun_items would be {_shown(total)} on {model_id!r} on {task!r}, over its trials={_shown(held_trials)}" in add
+    assert 'f"rerun_items would be {_shown(total)} on {model_id!r} on {task!r}, over "' in add
+    assert 'f"its trials={_shown(held_trials)}")' in add
     split = inspect.getsource(split_items)
     assert 'head = f"{seed}:"' in split and 'f"{head}{item}"' in split and 'f"{seed}:{item}"' not in split
     assert f'raise ValueError(f"{SEED_WORDS}{{_shown(seed)}}") from None' in split
@@ -339,7 +342,8 @@ def test_the_block_states_what_the_probe_and_the_tests_show():
                  f"`invalid counts: successes={raised}, trials=1` (4.3 v1.1161)", "(4.8 v1.1137)",
                  "`<N.TWO: 2>`", "`format(value, \"\")`", "(row SHOWN8)", "row SHOWN6's", "keeps its 93 names",
                  "stays at 15,499 lines", "marked `from v1.1179 (row SHOWN3)`",
-                 "`test_the_block_follows_v1_1170s_in_4_3`", "`head = f\"{seed}:\"`", "`f\"{head}{item}\"`"):
+                 "`test_the_block_follows_v1_1170s_in_4_3`", "`head = f\"{seed}:\"`", "`f\"{head}{item}\"`",
+                 "Restated in place: 12.2 v1.1146's Not in this version item", "marked restated at v1.1179, row SHOWN3"):
         assert text.count(item) >= 1, item
 
 
@@ -353,3 +357,16 @@ def test_the_changelog_ends_with_v1_1179_and_the_status_line_leads_with_it():
     assert status.startswith("Status: v1.1179, 2026-12-31 (" + CLAUSE + "; v1.1178, spec, code and tests: ")
     assert status.endswith("(row PAIRC1)" + END) and "(row DELOVF4)" not in status and "; v1.1174, " not in status
     assert status.count("; v1.") == 4 and _no_dash(status) and len(status.encode("utf-8")) <= 6000
+
+
+def test_v1_1146s_not_in_this_version_item_holds_its_v1_1179_mark_once():
+    lines = _lines()
+    [item] = [x for x in lines if x.startswith("  - Not in this version: an item that is no `str` is still split by its text ")]
+    assert item.endswith("and an `int` seed too long for `str`, 5,001 digits say, ended in the interpreter's conversion "
+                         "`ValueError` to v1.1178, from `split_items` and from `evaluate` alike, naming no argument (from "
+                         "v1.1179 it is refused as `seed must be an integer whose text can be written, got a value of type "
+                         "int whose repr raised`, 4.3 v1.1179; restated at v1.1179, row SHOWN3).")
+    assert "still ends in the interpreter's conversion" not in item
+    text = "\n".join(lines)
+    assert text.count("restated at v1.1179, row SHOWN3") == 2  # the mark and this block's item naming it
+    assert text.count("marked restated at v1.1179, row SHOWN3") == 1

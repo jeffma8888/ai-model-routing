@@ -219,8 +219,14 @@ def test_what_the_block_leaves_out_still_behaves_as_at_v1_1145():
         split_items(["a", 1], 1)
     with pytest.raises(TypeError, match="'NoneType' object is not iterable"):
         split_items(None, 1)
-    with pytest.raises(ValueError, match="integer string conversion"):
+
+
+def test_a_seed_too_long_for_str_is_refused_naming_it_from_v1_1179():
+    # held in test_what_the_block_leaves_out_still_behaves_as_at_v1_1145 as the interpreter's conversion error
+    # until v1.1179 (row SHOWN3), which refuses it naming the seed (4.3 v1.1179)
+    with pytest.raises(ValueError) as raised:
         split_items(ITEMS, BIG)
+    assert str(raised.value) == "seed must be an integer whose text can be written, got " + _shown(BIG)
 
 
 # --- the spec ----------------------------------------------------------------------------------------------------------
