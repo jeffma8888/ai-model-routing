@@ -369,9 +369,15 @@ def test_each_restated_item_ends_with_v1_1182s_words_and_its_mark(lead, words):
     [item] = [x for x in _lines() if x.startswith(lead)]
     assert item.endswith(" " + words + MARK + ".") and item.count(MARK) == 1
     assert "still raises the interpreter's own" not in item and "now raises the interpreter's own" not in item
+    assert "of 12.1 does for such a row" not in item  # review iter-1182 nit 1: 4.1 v1.1159's says `did`
     assert item.count(" raised to v1.1181 the interpreter's own `ValueError`, ") + item.count(
         " raised from v1.1160 to v1.1181 the interpreter's own `ValueError`, ") == 1
     assert _no_dash(item) and len(item.encode("utf-8")) <= 6000
+
+
+def test_v1_1159s_item_says_every_row_refusal_did_so_to_v1_1181():
+    [item] = [x for x in _lines() if x.startswith("  - Messages: a `cost_usd` past a float's range gets the words ")]
+    assert item.count("naming no row, as every row refusal of 12.1 did for such a row; only code") == 1  # nit 1
 
 
 def test_the_mark_ends_the_three_items_and_the_block_names_it_once():
