@@ -320,7 +320,7 @@ def test_the_block_states_what_the_probe_and_the_tests_show():
                  "got model None and max_model_calls a value of type int whose repr raised`",
                  "`budget 'b' limit_usd must be above 0, got a value of type int whose repr raised` (4.6 v1.1109)",
                  "(row SHOWN7)", "row SHOWN3", "row SHOWN4", "(4.8 v1.1137)", "keeps its 93 names",
-                 "stays at 15,499 lines", "no line is added", "Restated in place: none.",
+                 "stays at 15,499 lines", "no line is added", "Restated in place: v1.1155's Messages item",
                  "marked `from v1.1178 (row SHOWN2)`"):
         assert text.count(item) >= 1, item
 
@@ -335,3 +335,14 @@ def test_the_changelog_ends_with_v1_1178_and_the_status_line_leads_with_it():
     assert status.startswith("Status: v1.1178, 2026-12-30 (" + CLAUSE + "; v1.1177, spec, code and tests: ")
     assert status.endswith("(row DELOVF4)" + END) and "(row DELOVF3)" not in status and "; v1.1173, " not in status
     assert status.count("; v1.") == 4 and _no_dash(status) and len(status.encode("utf-8")) <= 6000
+
+
+def test_v1_1155s_messages_item_holds_its_v1_1178_mark_once():
+    lines = _lines()
+    [item] = [x for x in lines if x.startswith("  - Messages: the refusal is v1.212's `ValueError`, ")]
+    assert item.count("from that `!r`, naming no field, as a model's own price did to v1.1177 (from v1.1178 a model's "
+                      "own price is shown by `_shown`, 4.1 v1.1178; restated at v1.1178, row SHOWN2); only code") == 1
+    assert "as a model's own price does" not in item
+    text = "\n".join(lines)
+    assert text.count("restated at v1.1178, row SHOWN2") == 2  # the mark and this block's item naming it
+    assert text.count("marked restated at v1.1178, row SHOWN2") == 1

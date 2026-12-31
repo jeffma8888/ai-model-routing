@@ -106,14 +106,14 @@ def self_hosted_prices(usd_per_hour, tokens_per_hour_in, tokens_per_hour_out, ut
         except OverflowError:  # an int too large for a float (review iter-428 should-fix 2)
             finite = False
         if not finite:
-            raise ValueError(f"{name} must be a finite number >= 0, got {value!r}")
+            raise ValueError(f"{name} must be a finite number >= 0, got {_shown(value)}")
     for name in ("tokens_per_hour_in", "tokens_per_hour_out"):
         if values[name] <= 0:
-            raise ValueError(f"{name} must be above 0, got {values[name]!r}")
+            raise ValueError(f"{name} must be above 0, got {_shown(values[name])}")
     if not 0 < utilization <= 1:
-        raise ValueError(f"utilization must be in (0, 1], got {utilization!r}")
+        raise ValueError(f"utilization must be in (0, 1], got {_shown(utilization)}")
     if not input_cost_share <= 1:
-        raise ValueError(f"input_cost_share must be in [0, 1], got {input_cost_share!r}")
+        raise ValueError(f"input_cost_share must be in [0, 1], got {_shown(input_cost_share)}")
     derived = {}
     for name, share, tokens in (("price_in", input_cost_share, tokens_per_hour_in),
                                 ("price_out", 1 - input_cost_share, tokens_per_hour_out)):
@@ -322,7 +322,7 @@ class Model:
             except OverflowError:  # an int too large for a float
                 finite = False
             if not finite:
-                raise ValueError(f"{name} must be a finite number >= 0, got {value!r}")
+                raise ValueError(f"{name} must be a finite number >= 0, got {_shown(value)}")
             object.__setattr__(self, name, float(value))
         window = self.context_window  # DESIGN 4.1 v1.976: as is, so 2.5, "1000" and True raise
         if not isinstance(window, int) or isinstance(window, bool) or window < 1:
@@ -359,7 +359,7 @@ class Model:
                 fine = False
             if not fine:
                 raise ValueError(f"cache_ttl_s must be None or a finite number of seconds above 0, "
-                                 f"got {life!r}")
+                                 f"got {_shown(life)}")
             object.__setattr__(self, "cache_ttl_s", float(life))
         for name in _CACHE_PRICES:  # DESIGN 4.1 v1.587
             value = getattr(self, name)
@@ -370,7 +370,7 @@ class Model:
             except OverflowError:  # an int too large for a float
                 finite = False
             if not finite:
-                raise ValueError(f"{name} must be None or a finite number >= 0, got {value!r}")
+                raise ValueError(f"{name} must be None or a finite number >= 0, got {_shown(value)}")
             if self.price_tiers:
                 raise ValueError(f"a model with price_tiers takes no {name}: one cache price could "
                                  "under-state a long prompt's reads, so its tier's input price applies")
@@ -380,7 +380,7 @@ class Model:
             object.__setattr__(self, name, float(value))
         if (self.batch_price_in is None) != (self.batch_price_out is None):  # DESIGN 4.1 v1.765
             raise ValueError("batch_price_in and batch_price_out are set together or not at all, got "
-                             f"{self.batch_price_in!r} and {self.batch_price_out!r}")
+                             f"{_shown(self.batch_price_in)} and {_shown(self.batch_price_out)}")
         for name in _BATCH_PRICES:
             value = getattr(self, name)
             if value is None:
@@ -390,7 +390,7 @@ class Model:
             except OverflowError:  # an int too large for a float
                 finite = False
             if not finite:
-                raise ValueError(f"{name} must be None or a finite number >= 0, got {value!r}")
+                raise ValueError(f"{name} must be None or a finite number >= 0, got {_shown(value)}")
             if self.pricing_basis == "self_hosted":
                 raise ValueError(f"a self_hosted model takes no {name}: its hour costs the same whenever a "
                                  "call is answered")
@@ -407,7 +407,7 @@ class Model:
             except OverflowError:  # an int too large for a float
                 finite = False
             if not finite:
-                raise ValueError(f"{name} must be None or a finite number >= 0, got {value!r}")
+                raise ValueError(f"{name} must be None or a finite number >= 0, got {_shown(value)}")
             if getattr(self, cache) is None or self.batch_price_in is None:
                 raise ValueError(f"{name} needs {cache} and batch rates, got {cache}={getattr(self, cache)!r} and "
                                  f"batch_price_in={self.batch_price_in!r}")
@@ -448,7 +448,7 @@ class Model:
         if cap is not None:
             if not isinstance(cap, int) or isinstance(cap, bool) or not 1 <= cap <= self.context_window:
                 raise ValueError(f"max_input_tokens must be None or an int from 1 to the context window "
-                                 f"{self.context_window}, got {cap!r}")
+                                 f"{self.context_window}, got {_shown(cap)}")
             if tiers and previous >= cap:
                 raise ValueError(f"price tier threshold {previous} is not below max_input_tokens {cap}: no "
                                  "request could reach that tier")
@@ -464,7 +464,7 @@ class Model:
             value = getattr(self, name)
             if value is not None and (not isinstance(value, int) or isinstance(value, bool)
                                       or not 1 <= value <= _MAX_RATE_LIMIT):
-                raise ValueError(f"{name} must be None or an int from 1 to 2**53, got {value!r}")
+                raise ValueError(f"{name} must be None or an int from 1 to 2**53, got {_shown(value)}")
 
     @property
     def base_id(self) -> str:

@@ -187,7 +187,9 @@ def test_an_int_of_the_repr_limits_digits_is_refused_in_v1_212s_words():
 
 
 @pytest.mark.parametrize("name", ["price_in", "price_out"])
-def test_one_digit_more_raises_the_interpreters_words_as_a_models_own_price_does(name):
+def test_one_digit_more_raises_the_interpreters_words_and_a_models_own_price_is_shown_by_shown(name):
+    # named test_one_digit_more_raises_the_interpreters_words_as_a_models_own_price_does until v1.1178 (row SHOWN2),
+    # whose Model refusal shows such a price by _shown
     limit = _limit()
     words = re.compile(rf"Exceeds the limit \({limit}( digits)?\) for integer string conversion")  # 3.10, then 3.11 on
     prices = {"price_in": 1.0, "price_out": 2.0, name: 10 ** limit}
@@ -196,7 +198,7 @@ def test_one_digit_more_raises_the_interpreters_words_as_a_models_own_price_does
     assert words.match(str(info.value)) and WORDS not in str(info.value)
     with pytest.raises(ValueError) as info:
         Model(id="v/a", family="v", context_window=8000, **prices)
-    assert words.match(str(info.value))
+    assert str(info.value) == f"{name}{WORDS}a value of type int whose repr raised"  # from v1.1178 (row SHOWN2)
 
 
 def test_a_file_that_holds_such_a_number_is_refused_as_not_json(tmp_path):

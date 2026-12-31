@@ -28,13 +28,13 @@ _REQUIRED = ("name", "limit_usd", "mode")
 def _amount(value, what: str) -> float:
     """``value`` as a float when it is an int or float, not a bool, finite and >= 0."""
     if isinstance(value, bool) or not isinstance(value, (int, float)):
-        raise ValueError(f"{what} must be a finite number >= 0, got {value!r}")
+        raise ValueError(f"{what} must be a finite number >= 0, got {_shown(value)}")
     try:
         number = float(value)
     except OverflowError:
-        raise ValueError(f"{what} must be a finite number >= 0, got {value!r}") from None
+        raise ValueError(f"{what} must be a finite number >= 0, got {_shown(value)}") from None
     if not math.isfinite(number) or number < 0:
-        raise ValueError(f"{what} must be a finite number >= 0, got {value!r}")
+        raise ValueError(f"{what} must be a finite number >= 0, got {_shown(value)}")
     return number
 
 
@@ -120,7 +120,7 @@ class Budget:
         limit = _amount(self.limit_usd, f"budget {self.name!r} limit_usd")
         if limit <= 0:
             raise ValueError(f"budget {self.name!r} limit_usd must be above 0, "
-                             f"got {self.limit_usd!r}")
+                             f"got {_shown(self.limit_usd)}")
         object.__setattr__(self, "limit_usd", limit)
         if self.mode not in BUDGET_MODES:
             raise ValueError(f"budget {self.name!r} mode must be one of {BUDGET_MODES}, "
