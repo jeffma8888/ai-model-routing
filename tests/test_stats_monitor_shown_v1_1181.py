@@ -1,0 +1,322 @@
+"""DESIGN 4.3 v1.1181 (row SHOWN11, with rows SHOWN5, SHOWN8 and SHOWN10): every refusal of model_routing/stats.py and
+model_routing/monitor.py shows a value it names by stats.py's `_shown`, 289 places that wrote it by `!r`, so a value
+of `10**5000`, or one whose `__repr__` raises, is refused in its check's words, where the interpreter's digit-limit
+error, or the `repr`'s own, named nothing. Committed ahead of the code (v1.1181 red commit). The pairs and records are
+tests/test_pair_costs_shown_v1_1175.py's.
+"""
+
+import ast
+import inspect
+import sys
+from pathlib import Path
+
+import pytest
+
+import model_routing
+from model_routing import Registry, Stats, audited_results, monitor, pair_results, stats
+from model_routing.stats import consensus_labels
+from test_pair_costs_shown_v1_1175 import CASCADE, CHEAP, POLLING, pairs_of, rec, shadow_rec
+
+ROOT = Path(__file__).resolve().parents[1]
+DESIGN = ROOT / "DESIGN.md"
+CHANGELOG = ROOT / "CHANGELOG.md"
+PACKAGE = ROOT / "model_routing"
+END = "; earlier versions are in CHANGELOG.md)"
+LIMIT = getattr(sys, "get_int_max_str_digits", lambda: 0)()
+HUGE = 10 ** LIMIT if LIMIT else None   # one digit past the running limit, so its repr raises
+LEAD = "- v1.1181 every refusal of stats.py and monitor.py shows a value by `_shown` (row SHOWN11, "
+CLAUSE = ("v1.1181, spec, code and tests: every refusal of stats.py and monitor.py shows a value it names by `_shown`, "
+          "so one of `10**5000` is refused in its check's words, where the interpreter's digit-limit error named "
+          "nothing (row SHOWN11)")
+LINE = ("- v1.1181 (2026-12-31): spec, code and tests (4.3, row SHOWN11, with rows SHOWN5, SHOWN8 and SHOWN10). Every "
+        "refusal of model_routing/stats.py and model_routing/monitor.py shows a value it names by `_shown`, 289 places "
+        "that wrote it by `!r`, so a value of `10**5000`, or one whose `__repr__` raises, is refused in its check's "
+        "words, where the interpreter's digit-limit error, or the `repr`'s own, named nothing; no command passes such "
+        "a value, so every command's output is unchanged.")
+ROUTES = "routes must be None or a list or tuple of two different non-empty strings, got "
+ESCALATED = "pair 1: its routed cascade's final record's escalated must be true or false, got "
+CALLS = "pair 1: its routed procedure's closing record's model_calls must be an integer >= 0, got "
+CLOSING = "call_id 'c0': its procedure's closing record's cost_usd must be a finite number >= 0, got "
+AUDIT_CALLS = "call_id 'c0': its procedure's closing record's model_calls must be an integer >= 0, got "
+WORKFLOW_COST = "cost_usd must be a finite number >= 0 that is not a bool, got "
+WF = [("a", "x/y"), ("b", "x/z")]
+digits = pytest.mark.skipif(HUGE is None, reason="no int digit limit on this interpreter")
+
+
+class Loud:
+    def __repr__(self):
+        raise RuntimeError("no repr")
+
+
+class LoudStr(str):
+    def __repr__(self):
+        raise RuntimeError("no repr")
+
+
+class LoudFloat(float):
+    def __repr__(self):
+        raise RuntimeError("no repr")
+
+
+def _lines():
+    return DESIGN.read_text(encoding="utf-8").split("\n")
+
+
+def _no_dash(text):
+    return text.isascii() and "\u2013" not in text and "\u2014" not in text
+
+
+def _raised(kind):
+    return f"a value of type {kind} whose repr raised"
+
+
+def _refused(call, text, error=ValueError):
+    with pytest.raises(error) as info:
+        call()
+    assert info.value.args == (text,)
+    return info.value
+
+
+def _earlier(shown):
+    return (f"call_id 'c0': a record of its procedure {POLLING!r} before its closing one has cost_usd {shown}, "
+            "not a finite number >= 0")
+
+
+def _procedure(closing=0.0005, *, earlier=0.001, calls=1):
+    return [rec(CHEAP, earlier, final=False, cascade=False, procedure="poll", procedure_version="v1"),
+            rec(POLLING, closing, attempt=1, cascade=False, procedure="poll", procedure_version="v1", model_calls=calls)]
+
+
+def _routed_procedure(calls):
+    return _procedure(calls=calls) + [shadow_rec()]
+
+
+def _summed(cost):
+    held = Stats()
+    held.add_workflow_runs("w", WF, 1, 2, 1.7e308)
+    return lambda: held.add_workflow_runs("w", WF, 1, 2, cost)
+
+
+def _registry():
+    return Registry.load(PACKAGE / "data" / "models.json")
+
+
+# --- the syntax trees -----------------------------------------------------------------------------------------------
+
+def _r_conversions(source):
+    return sorted(node.lineno for node in ast.walk(ast.parse(source))
+                  if isinstance(node, ast.FormattedValue) and node.conversion == ord("r"))
+
+
+@pytest.mark.parametrize("name", ["stats.py", "monitor.py"])
+def test_neither_module_holds_an_r_conversion(name):
+    assert _r_conversions((PACKAGE / name).read_text(encoding="utf-8")) == []
+
+
+def test_the_syntax_tree_check_finds_an_r_conversion_inside_a_raise_or_an_exception_built_outside_one():
+    source = ('def f(x):\n    if x:\n        raise ValueError(f"bad {x!r}")\n'
+              '    return ValueError(f"also {x!r} and {x}")\n')
+    assert _r_conversions(source) == [3, 4]
+    assert _r_conversions('def f(x):\n    raise ValueError(f"bad {_shown(x)}")\n') == []
+
+
+def test_each_module_shows_by_stats_own_shown():
+    assert monitor._shown is stats._shown
+    assert stats._shown(Loud()) == _raised("Loud") and stats._shown("a") == "'a'"
+
+
+# --- the folded rows' refusals ----------------------------------------------------------------------------------------
+
+def _cases(big):
+    """(name, call, the message's words before the value, the value's kind); ``big`` is HUGE or its negation."""
+    lst = [big]
+    return [
+        ("record", lambda: pair_results(pairs_of(CHEAP), records=[big]), "record 1 must be a mapping, got ", "int"),
+        ("record list", lambda: pair_results(pairs_of(CHEAP), records=[lst]), "record 1 must be a mapping, got ", "list"),
+        ("pair", lambda: pair_results([big]), "pair 1 must be a mapping, got ", "int"),
+        ("pair list", lambda: pair_results([lst]), "pair 1 must be a mapping, got ", "list"),
+        ("routes", lambda: pair_results(pairs_of(CHEAP), routes=big), ROUTES, "int"),
+        ("routes list", lambda: pair_results(pairs_of(CHEAP), routes=[big, "a"]), ROUTES, "list"),
+        ("escalated", lambda: pair_results(pairs_of(CASCADE), records=[rec(CHEAP, 0.001, escalated=big), shadow_rec()]),
+         ESCALATED, "int"),
+        ("audited closing cost", lambda: audited_results(_procedure(big), {"c0": True}), CLOSING, "int"),
+        ("workflow cost", lambda: Stats().add_workflow_runs("w", WF, 1, 2, big), WORKFLOW_COST, "int"),
+    ]
+
+
+def _negative_cases(big):
+    """The refusals a negative int reaches past the ones it shares with a positive one."""
+    return [
+        ("model_calls", lambda: pair_results(pairs_of(POLLING), records=_routed_procedure(big)), CALLS, "int"),
+        ("audited model_calls", lambda: audited_results(_procedure(calls=big), {"c0": True}), AUDIT_CALLS, "int"),
+    ]
+
+
+NAMES = [c[0] for c in _cases(0)]
+NEGATIVE_NAMES = [c[0] for c in _negative_cases(0)]
+
+
+@digits
+@pytest.mark.parametrize("sign", [1, -1], ids=["10**limit", "-10**limit"])
+@pytest.mark.parametrize("name", NAMES)
+def test_a_value_past_the_digit_limit_is_refused_in_its_check_s_words(name, sign):
+    [(_, call, words, kind)] = [c for c in _cases(sign * HUGE) if c[0] == name]
+    _refused(call, words + _raised(kind))
+
+
+@digits
+@pytest.mark.parametrize("name", NEGATIVE_NAMES)
+def test_a_negative_count_past_the_digit_limit_is_refused_in_its_check_s_words(name):
+    [(_, call, words, kind)] = [c for c in _negative_cases(-HUGE) if c[0] == name]
+    _refused(call, words + _raised(kind))
+
+
+@digits
+def test_an_earlier_procedure_cost_past_the_digit_limit_is_refused_naming_the_call():
+    for big in (HUGE, -HUGE):
+        _refused(lambda: audited_results(_procedure(earlier=big), {"c0": True}), _earlier(_raised("int")))
+
+
+@pytest.mark.parametrize("name", NAMES + NEGATIVE_NAMES)
+def test_a_value_whose_repr_raises_is_refused_in_its_check_s_words(name):
+    loud = Loud()
+    [(_, call, words, kind)] = [c for c in _cases(loud) + _negative_cases(loud) if c[0] == name]
+    _refused(call, words + _raised("Loud" if kind == "int" else kind))
+
+
+def test_an_earlier_procedure_cost_whose_repr_raises_is_refused_naming_the_call():
+    _refused(lambda: audited_results(_procedure(earlier=Loud()), {"c0": True}), _earlier(_raised("Loud")))
+
+
+def test_a_workflow_cost_float_subclass_whose_repr_raises_is_refused_in_its_words():
+    _refused(lambda: Stats().add_workflow_runs("w", WF, 0, 0, LoudFloat(0.5)),
+             "cost_usd must be 0 with 0 trials, got " + _raised("LoudFloat"))
+    _refused(_summed(LoudFloat(1.7e308)), f"cost_usd {_raised('LoudFloat')} would take the summed cost of workflow "
+                                          "'w' on (('a', 'x/y'), ('b', 'x/z')) past the largest float")
+
+
+def test_consensus_labels_refuses_a_str_subclass_whose_repr_raises_naming_the_argument():
+    registry = _registry()
+    ids = [m.id for m in registry.models]
+    _refused(lambda: consensus_labels([], ids[:2], reruns=1, registry=registry, generator_model=LoudStr("x")),
+             f"generator_model {_raised('LoudStr')} is not a model of the registry")
+    _refused(lambda: consensus_labels([], [LoudStr("a"), ids[1]], reruns=1, registry=registry, generator_model=ids[0]),
+             f"reference judge {_raised('LoudStr')} is not a model of the registry")
+
+
+def _shown_cases():
+    """Values ``repr`` shows, refused in their v1.1180 words."""
+    return [
+        (lambda: pair_results(pairs_of(CHEAP), records=[3]), "record 1 must be a mapping, got 3"),
+        (lambda: pair_results(["p"]), "pair 1 must be a mapping, got 'p'"),
+        (lambda: pair_results(pairs_of(CHEAP), routes=["a", "a"]), ROUTES + "['a', 'a']"),
+        (lambda: pair_results(pairs_of(CASCADE), records=[rec(CHEAP, 0.001, escalated="yes"), shadow_rec()]),
+         ESCALATED + "'yes'"),
+        (lambda: pair_results(pairs_of(POLLING), records=_routed_procedure(-1)), CALLS + "-1"),
+        (lambda: audited_results(_procedure(-1.5), {"c0": True}), CLOSING + "-1.5"),
+        (lambda: audited_results(_procedure(earlier=None), {"c0": True}), _earlier("None")),
+        (lambda: audited_results(_procedure(calls=True), {"c0": True}), AUDIT_CALLS + "True"),
+        (lambda: Stats().add_workflow_runs("w", WF, 1, 2, -1), WORKFLOW_COST + "-1"),
+        (lambda: Stats().add_workflow_runs("w", WF, 0, 0, 0.5), "cost_usd must be 0 with 0 trials, got 0.5"),
+        (_summed(1.7e308), "cost_usd 1.7e+308 would take the summed cost of workflow 'w' on "
+                           "(('a', 'x/y'), ('b', 'x/z')) past the largest float"),
+    ]
+
+
+@pytest.mark.parametrize("index", range(len(_shown_cases())))
+def test_a_value_repr_shows_keeps_its_v1_1180_words(index):
+    call, text = _shown_cases()[index]
+    _refused(call, text)
+
+
+def test_consensus_labels_keeps_its_v1_1180_words_for_an_id_repr_shows():
+    registry = _registry()
+    ids = [m.id for m in registry.models]
+    _refused(lambda: consensus_labels([], ids[:2], reruns=1, registry=registry, generator_model="x/y"),
+             "generator_model 'x/y' is not a model of the registry")
+    _refused(lambda: consensus_labels([], ["no/such", ids[1]], reruns=1, registry=registry, generator_model=ids[0]),
+             "reference judge 'no/such' is not a model of the registry")
+
+
+def test_good_values_still_add_pair_and_audit():
+    held = Stats()
+    held.add_workflow_runs("w", WF, 1, 2, 0.25)
+    assert held.workflow_runs("w") == {(("a", "x/y"), ("b", "x/z")): (1, 2, 0.25)}
+    assert [r["cost_usd"] for r in audited_results(_procedure(), {"c0": True})] == [0.0015]
+    rows = pair_results(pairs_of(CHEAP), records=[rec(CHEAP, 0.001, cascade=False), shadow_rec(0.25)])
+    assert [r["cost_usd"] for r in rows] == [0.001, 0.25]
+
+
+# --- the code -------------------------------------------------------------------------------------------------------
+
+def test_the_named_places_show_their_values_by_shown():
+    assert "{_shown(cost_usd)}" in inspect.getsource(Stats.add_workflow_runs)
+    labels = inspect.getsource(consensus_labels)
+    assert 'f"generator_model {_shown(generator_model)} is not a model of the registry"' in labels
+    assert 'f"reference judge {_shown(judge)} is not a model of the registry"' in labels
+    for fn in (stats._over_ceiling, stats._side_over_ceiling):
+        assert "{_shown(row)}" in inspect.getsource(fn), fn.__name__
+    for fn in (monitor.pair_results, monitor._pair_costs, monitor._audited_procedure):
+        assert "!r}" not in inspect.getsource(fn), fn.__name__
+
+
+def test_the_package_keeps_its_names_and_stays_under_the_readme_s_rounding():
+    texts = [p.read_text(encoding="utf-8") for p in sorted(PACKAGE.glob("*.py"))]
+    assert len(model_routing.__all__) == 93
+    assert sum(len(t.splitlines()) for t in texts) == 15_499
+
+
+# --- the spec -------------------------------------------------------------------------------------------------------
+
+def _block():
+    lines = _lines()
+    at = [i for i, x in enumerate(lines) if x.startswith(LEAD)]
+    assert len(at) == 1
+    at = at[0]
+    end = next(i for i in range(at + 1, len(lines)) if not lines[i].startswith("  - "))
+    return lines, at, end
+
+
+def test_the_block_ends_4_3_after_v1_1179s():
+    lines, at, end = _block()
+    assert lines[at - 1].startswith("  - Tests (tests/test_stats_add_shown_v1_1179.py): ")
+    assert lines[end] == "" and lines[end + 1] == "### 4.4 Priors (`priors.py`)"
+    head = max(i for i in range(at) if lines[i].startswith("### "))
+    assert lines[head] == "### 4.3 Quality statistics (`stats.py`)"
+    assert [x.split(":", 1)[0] for x in lines[at + 1:end]] == [
+        "  - Rule", "  - Messages", "  - Why one block", "  - No major version", "  - Not in this version",
+        "  - Unchanged", "  - Restated in place", "  - Code", "  - Tests (tests/test_stats_monitor_shown_v1_1181.py)"]
+    for x in lines[at:end]:
+        assert _no_dash(x) and len(x.encode("utf-8")) <= 6000 and "``" not in x
+
+
+def test_the_block_states_what_the_probe_and_the_tests_show():
+    lines, at, end = _block()
+    text = "\n".join(lines[at:end])
+    raised = _raised("int")
+    for item in ("At 56863aac, by the slice's probe on 3.10.20", "`Exceeds the limit (4300) for integer string "
+                 "conversion; use sys.set_int_max_str_digits() to increase the limit`",
+                 "at 155 places inside a `raise` statement", "and model_routing/monitor.py at 127 inside a `raise`",
+                 "so 289 places in all", f"`{ROUTES}{raised}`", f"`record 1 must be a mapping, got {raised}`",
+                 f"`{ESCALATED}{raised}`", f"`{CALLS}{raised}`", f"`{CLOSING}{raised}`",
+                 f"`{_earlier(raised)}`", f"`{WORKFLOW_COST}{raised}`",
+                 "`cost_usd must be 0 with 0 trials, got a value of type LoudFloat whose repr raised`",
+                 "`generator_model a value of type LoudStr whose repr raised is not a model of the registry`",
+                 "`reference judge a value of type LoudStr whose repr raised is not a model of the registry`",
+                 "(row SHOWN14)", "(rows SHOWN12 and SHOWN13)", "keeps its 93 names", "stays at 15,499 lines",
+                 "marked `from v1.1181 (row SHOWN11)`", "`test_the_block_follows_v1_1171s_in_4_3`",
+                 "Restated in place: none.", "Every message for a value `repr` shows keeps its v1.1180 bytes.",
+                 "No other check, order or word changes.", "rows SHOWN5 (8.3's pair and audit readers)"):
+        assert text.count(item) >= 1, item
+
+
+def test_the_changelog_ends_with_v1_1181_and_the_status_line_leads_with_it():
+    line = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")
+    assert line[-1] == LINE
+    assert line[-2].startswith("- v1.1180 (2026-12-31): ")
+    assert sum(x.startswith("- v1.1181 ") for x in line) == 1
+    assert _no_dash(LINE) and len(LINE.encode("utf-8")) <= 600 and " bytes" not in LINE
+    status = _lines()[2]
+    assert status.startswith("Status: v1.1181, 2026-12-31 (" + CLAUSE + "; v1.1180, spec, code and tests: ")
+    assert status.endswith("(row OVF1)" + END) and "(row EST2)" not in status and "; v1.1176, " not in status
+    assert status.count("; v1.") == 4 and _no_dash(status) and len(status.encode("utf-8")) <= 6000

@@ -281,13 +281,18 @@ def test_the_block_states_what_the_probe_and_the_tests_show():
         assert text.count(item) >= 1, item
 
 
-def test_the_changelog_ends_with_v1_1180_and_the_status_line_leads_with_it():
+def test_the_changelog_holds_v1_1180_and_its_clause_comes_second_in_the_status_line():
+    # named test_the_changelog_ends_with_v1_1180_and_the_status_line_leads_with_it until v1.1181 (row SHOWN11),
+    # whose line follows it and whose clause leads
     line = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")
-    assert line[-1] == LINE
-    assert line[-2].startswith("- v1.1179 (2026-12-31): ")
+    assert line[-2] == LINE
+    assert line[-3].startswith("- v1.1179 (2026-12-31): ")
+    assert line[-1].startswith("- v1.1181 (2026-12-31): ")  # from v1.1181 (row SHOWN11)
     assert sum(x.startswith("- v1.1180 ") for x in line) == 1
     assert _no_dash(LINE) and len(LINE.encode("utf-8")) <= 600 and " bytes" not in LINE
     status = _lines()[2]
-    assert status.startswith("Status: v1.1180, 2026-12-31 (" + CLAUSE + "; v1.1179, spec, code and tests: ")
-    assert status.endswith("(row EST2)" + END) and "(row PAIRC1)" not in status and "; v1.1175, " not in status
+    assert status.startswith("Status: v1.1181, 2026-12-31 (v1.1181, ")  # the newest version leads (each version moves this pin)
+    assert status.count("(row SHOWN11); " + CLAUSE + "; v1.1179, spec, code and tests: ") == 1  # from v1.1181 (row SHOWN11)
+    assert status.endswith("(row OVF1)" + END) and "(row PAIRC1)" not in status and "; v1.1175, " not in status  # from v1.1181 (row SHOWN11)
+    assert "; v1.1176, " not in status and "(row EST2)" not in status  # from v1.1181 (row SHOWN11)
     assert status.count("; v1.") == 4 and _no_dash(status) and len(status.encode("utf-8")) <= 6000
