@@ -71,7 +71,7 @@ def _tags_shown(tags) -> str:
 def _instant(at) -> datetime:
     """``at``, an ISO 8601 timestamp, as an aware UTC datetime; no offset reads as UTC (4.6)."""
     if not isinstance(at, str):
-        raise ValueError(f"at must be None or an ISO 8601 timestamp str, got {at!r}")
+        raise ValueError(f"at must be None or an ISO 8601 timestamp str, got {_shown(at)}")
     text = at[:-1] + "+00:00" if at.endswith("Z") else at
     try:
         stamp = datetime.fromisoformat(text)
@@ -79,7 +79,7 @@ def _instant(at) -> datetime:
             return stamp.replace(tzinfo=timezone.utc)
         return stamp.astimezone(timezone.utc)
     except (ValueError, OverflowError):
-        raise ValueError(f"at must be None or an ISO 8601 timestamp str, got {at!r}") from None
+        raise ValueError(f"at must be None or an ISO 8601 timestamp str, got {_shown(at)}") from None
 
 
 @dataclass(frozen=True)
@@ -115,37 +115,36 @@ class Budget:
         value = self.limit_usd
         if (not isinstance(value, bool) and isinstance(value, (int, float)) and value < 0
                 and (isinstance(value, int) or math.isfinite(value))):  # 4.6 v1.1108: in the words 0 is
-            raise ValueError(f"budget {self.name!r} limit_usd must be above 0, "
+            raise ValueError(f"budget {_shown(self.name)} limit_usd must be above 0, "
                              f"got {_shown(value)}")  # 7 v1.1109: by _shown, so -10**5000 names the budget
-        limit = _amount(self.limit_usd, f"budget {self.name!r} limit_usd")
+        limit = _amount(self.limit_usd, f"budget {_shown(self.name)} limit_usd")
         if limit <= 0:
-            raise ValueError(f"budget {self.name!r} limit_usd must be above 0, "
-                             f"got {_shown(self.limit_usd)}")
+            raise ValueError(f"budget {_shown(self.name)} limit_usd must be above 0, got {_shown(self.limit_usd)}")
         object.__setattr__(self, "limit_usd", limit)
         if self.mode not in BUDGET_MODES:
-            raise ValueError(f"budget {self.name!r} mode must be one of {BUDGET_MODES}, "
-                             f"got {self.mode!r}")
+            raise ValueError(f"budget {_shown(self.name)} mode must be one of {BUDGET_MODES}, got {_shown(self.mode)}")
         if self.window not in BUDGET_WINDOWS:
-            raise ValueError(f"budget {self.name!r} window must be one of {BUDGET_WINDOWS}, "
-                             f"got {self.window!r}")
+            raise ValueError(f"budget {_shown(self.name)} window must be one of {BUDGET_WINDOWS}, "
+                             f"got {_shown(self.window)}")
         if self.task is not None and not _plain(self.task):  # 4.6 v1.1108: 4.2 v1.1106's form
-            raise ValueError(f"budget {self.name!r} task must be None or a non-empty string with no white space "
+            raise ValueError(f"budget {_shown(self.name)} task must be None or a non-empty string with no white space "
                              f"at either end, got {_typed_shown(self.task)}")
         if self.task is not None and _spaced_at(self.task):  # 4.6 v1.1134: no Task is so named from 4.3 v1.1133
-            raise ValueError(f"budget {self.name!r} task must have no white space beside '@', got {self.task!r}")
+            raise ValueError(f"budget {_shown(self.name)} task must have no white space beside '@', "
+                             f"got {_shown(self.task)}")
         if not isinstance(self.tags, Mapping) or not all(
                 isinstance(key, str) and isinstance(value, str)
                 for key, value in self.tags.items()):
-            raise ValueError(f"budget {self.name!r} tags must map str to str, "
-                             f"got {self.tags!r}")
+            raise ValueError(f"budget {_shown(self.name)} tags must map str to str, "
+                             f"got {_shown(self.tags)}")
         if not all(_plain(key) and _plain(value) for key, value in self.tags.items()):  # 4.6 v1.1108
-            raise ValueError(f"budget {self.name!r} tags keys and values must be non-empty strings with no white "
+            raise ValueError(f"budget {_shown(self.name)} tags keys and values must be non-empty strings with no white "
                              f"space at either end, got {_tags_shown(self.tags)}")  # 7 v1.1109
         object.__setattr__(self, "tags", dict(self.tags))
         if not isinstance(self.strict, bool):
-            raise ValueError(f"budget {self.name!r} strict must be a bool, got {self.strict!r}")
+            raise ValueError(f"budget {_shown(self.name)} strict must be a bool, got {_shown(self.strict)}")
         if self.strict and self.mode == "warn":
-            raise ValueError(f"budget {self.name!r} is strict, so its mode must be refuse or "
+            raise ValueError(f"budget {_shown(self.name)} is strict, so its mode must be refuse or "
                              "downgrade: a warn budget refuses nothing")
 
     def applies(self, task: str, tags: Mapping[str, str]) -> bool:
@@ -176,13 +175,13 @@ class BudgetExceeded(Exception):
                  estimate_usd: float, model: Optional[str], unbounded: bool = False,
                  window: Optional[str] = None):
         if unbounded:
-            message = (f"budget {budget.name!r} ({budget.limit_usd!r} USD) is strict and refuses "
-                       f"a call of {model!r}, whose billing has no bound: {spent_usd!r} spent, "
-                       f"{held_usd!r} held by calls in flight")
+            message = (f"budget {_shown(budget.name)} ({_shown(budget.limit_usd)} USD) is strict and refuses "
+                       f"a call of {_shown(model)}, whose billing has no bound: {_shown(spent_usd)} spent, "
+                       f"{_shown(held_usd)} held by calls in flight")
         else:
-            message = (f"budget {budget.name!r} ({budget.limit_usd!r} USD) refuses a call of "
-                       f"{model!r}: {spent_usd!r} spent, {held_usd!r} held by calls in flight, "
-                       f"{estimate_usd!r} estimated for this one")
+            message = (f"budget {_shown(budget.name)} ({_shown(budget.limit_usd)} USD) refuses a call of "
+                       f"{_shown(model)}: {_shown(spent_usd)} spent, {_shown(held_usd)} held by calls in flight, "
+                       f"{_shown(estimate_usd)} estimated for this one")
         super().__init__(message)
         self.unbounded = unbounded
         self.budget = budget
@@ -219,9 +218,9 @@ class BudgetLedger:
         names = set()
         for budget in budgets:
             if not isinstance(budget, Budget):
-                raise ValueError(f"budgets must hold Budget objects, got {budget!r}")
+                raise ValueError(f"budgets must hold Budget objects, got {_shown(budget)}")
             if budget.name in names:
-                raise ValueError(f"budget name {budget.name!r} is repeated")
+                raise ValueError(f"budget name {_shown(budget.name)} is repeated")
             names.add(budget.name)
         self._budgets: Tuple[Budget, ...] = tuple(budgets)
         self._by_name = {budget.name: budget for budget in self._budgets}
@@ -243,7 +242,7 @@ class BudgetLedger:
 
     def _known(self, name: str) -> None:
         if name not in self._by_name:
-            raise ValueError(f"no budget named {name!r}")
+            raise ValueError(f"no budget named {_shown(name)}")
 
     @staticmethod
     def _slots(budgets: Sequence[Budget], at) -> Tuple[_Slot, ...]:
@@ -394,11 +393,11 @@ def load_budgets(path: Union[str, Path]) -> Tuple[Budget, ...]:
     budgets = []
     for row in data["budgets"]:
         if not isinstance(row, dict):
-            raise ValueError(f"{path}: each budget must be an object, got {row!r}")
+            raise ValueError(f"{path}: each budget must be an object, got {_shown(row)}")
         unknown = sorted(set(row) - set(_FIELDS))
         missing = [name for name in _REQUIRED if name not in row]
         if unknown or missing:
-            raise ValueError(f"{path}: budget {row.get('name')!r} has unknown keys {unknown} "
+            raise ValueError(f"{path}: budget {_shown(row.get('name'))} has unknown keys {unknown} "
                              f"or lacks {missing}")
         try:
             budgets.append(Budget(**row))
@@ -439,10 +438,11 @@ class RateLimited(Exception):
     def __init__(self, model: str, limit: str, batch: bool, used: Optional[int], allowed: Optional[float], *,
                  until: Optional[float] = None):
         if until is not None:  # 4.6 v1.811: a close, not a window, refused it
-            super().__init__(f"{model!r} is closed until {until!r} on the limiter's clock")
+            super().__init__(f"{_shown(model)} is closed until {_shown(until)} on the limiter's clock")
         else:
             scope = "batch share of its " if batch else ""
-            super().__init__(f"{model!r} would pass the {scope}{limit}: {used!r} used of {allowed!r} in the window")
+            super().__init__(f"{_shown(model)} would pass the {scope}{limit}: {_shown(used)} used of "
+                             f"{_shown(allowed)} in the window")
         self.model = model
         self.limit = limit
         self.batch = batch
@@ -475,7 +475,7 @@ def _close_span(value, name: str) -> float:
             return float(value)
         except OverflowError:
             pass
-    raise ValueError(f"{name} must be a number of at least 0 that is finite as a float, got {value!r}")
+    raise ValueError(f"{name} must be a number of at least 0 that is finite as a float, got {_shown(value)}")
 
 
 class RateLimiter:
@@ -499,21 +499,21 @@ class RateLimiter:
         copied: Dict[str, Dict[str, int]] = {}
         for model, row in limits.items():
             if not isinstance(model, str) or not model:
-                raise ValueError(f"a limits key must be a non-empty model ID, got {model!r}")
+                raise ValueError(f"a limits key must be a non-empty model ID, got {_shown(model)}")
             if not isinstance(row, Mapping) or not row:
-                raise ValueError(f"the limits of {model!r} must be a non-empty mapping, got {row!r}")
+                raise ValueError(f"the limits of {_shown(model)} must be a non-empty mapping, got {_shown(row)}")
             for key, value in row.items():
                 if key not in RATE_LIMIT_KEYS:
-                    raise ValueError(f"the limits of {model!r} hold an unknown key {key!r}")
+                    raise ValueError(f"the limits of {_shown(model)} hold an unknown key {_shown(key)}")
                 if not _count(value) or not 1 <= value <= MAX_RATE_LIMIT:
-                    raise ValueError(f"{key} of {model!r} must be an int from 1 to 2**53, got {value!r}")
+                    raise ValueError(f"{key} of {_shown(model)} must be an int from 1 to 2**53, got {_shown(value)}")
             copied[model] = dict(row)
         if not _real(batch_share) or not 0 <= batch_share <= 1:
-            raise ValueError(f"batch_share must be a number from 0 to 1, got {batch_share!r}")
+            raise ValueError(f"batch_share must be a number from 0 to 1, got {_shown(batch_share)}")
         if not _real(window_s) or window_s <= 0:
-            raise ValueError(f"window_s must be a finite number above 0, got {window_s!r}")
+            raise ValueError(f"window_s must be a finite number above 0, got {_shown(window_s)}")
         if clock is not None and not callable(clock):
-            raise ValueError(f"clock must be None or a callable that returns seconds, got {clock!r}")
+            raise ValueError(f"clock must be None or a callable that returns seconds, got {_shown(clock)}")
         self._close_s = _close_span(close_s, "close_s")  # 4.6 v1.811
         self._max_close_s = _close_span(max_close_s, "max_close_s")
         self._limits = copied
@@ -546,8 +546,8 @@ class RateLimiter:
             key = model.base_id
             first_id, first_row = first.setdefault(key, (model.id, row))
             if first_row != row:  # one that states neither, `{}`, differs from one that states either (v1.790)
-                raise ValueError(f"{first_id!r} and {model.id!r} count in the one window of {key!r} but state "
-                                 f"different limits, {first_row!r} and {row!r}")
+                raise ValueError(f"{_shown(first_id)} and {_shown(model.id)} count in the one window of {_shown(key)} "
+                                 f"but state different limits, {_shown(first_row)} and {_shown(row)}")
             if row:
                 limits[key] = row
                 keys[model.id] = key
@@ -576,9 +576,9 @@ class RateLimiter:
         states a limit, and any other ID under itself, which the models whose ``base_id`` it is share;
         ``reserve`` refuses it until the end (DESIGN 4.6 v1.811)."""
         if not isinstance(model, str):
-            raise ValueError(f"model must be a str, got {model!r}")
+            raise ValueError(f"model must be a str, got {_shown(model)}")
         if seconds is not None and (not _real(seconds) or seconds < 0):
-            raise ValueError(f"seconds must be None or a finite number of at least 0, got {seconds!r}")
+            raise ValueError(f"seconds must be None or a finite number of at least 0, got {_shown(seconds)}")
         # an int is compared as it is, so one too large for a float is capped, never converted first
         span = float(min(self._close_s if seconds is None else seconds, self._max_close_s))
         key = self._bases.get(model, model)
@@ -605,14 +605,14 @@ class RateLimiter:
     @staticmethod
     def _checked(model, tokens) -> None:
         if not isinstance(model, str):
-            raise ValueError(f"model must be a str, got {model!r}")
+            raise ValueError(f"model must be a str, got {_shown(model)}")
         if not _count(tokens) or tokens < 0:
-            raise ValueError(f"tokens must be an int >= 0, got {tokens!r}")
+            raise ValueError(f"tokens must be an int >= 0, got {_shown(tokens)}")
 
     def reserve(self, model: str, tokens: int, *, batch: bool = False) -> None:
         self._checked(model, tokens)
         if not isinstance(batch, bool):
-            raise ValueError(f"batch must be a bool, got {batch!r}")
+            raise ValueError(f"batch must be a bool, got {_shown(batch)}")
         return self._admit(((model, tokens),), batch)
 
     def reserve_all(self, reservations, *, batch: bool = False) -> None:
@@ -622,15 +622,15 @@ class RateLimiter:
         ``RateLimited`` the calls in turn would raise and counts nothing for any pair (DESIGN 4.6 v1.816)."""
         if not isinstance(reservations, (list, tuple)) or not reservations:
             raise ValueError("reservations must be a non-empty list or tuple of (model, tokens) pairs, "
-                             f"got {reservations!r}")
+                             f"got {_shown(reservations)}")
         pairs = []
         for pair in reservations:
             if not isinstance(pair, (list, tuple)) or len(pair) != 2:
-                raise ValueError(f"each reservation must be a (model, tokens) pair, got {pair!r}")
+                raise ValueError(f"each reservation must be a (model, tokens) pair, got {_shown(pair)}")
             self._checked(*pair)
             pairs.append((pair[0], pair[1]))
         if not isinstance(batch, bool):
-            raise ValueError(f"batch must be a bool, got {batch!r}")
+            raise ValueError(f"batch must be a bool, got {_shown(batch)}")
         return self._admit(tuple(pairs), batch)
 
     def _admit(self, pairs, batch: bool) -> None:
@@ -677,10 +677,10 @@ class RateLimiter:
 
     def counts(self, model: str) -> Dict[str, int]:
         if not isinstance(model, str):
-            raise ValueError(f"model must be a str, got {model!r}")
+            raise ValueError(f"model must be a str, got {_shown(model)}")
         key = self._keys.get(model)
         if key is None:
-            raise ValueError(f"no limits for model {model!r}")
+            raise ValueError(f"no limits for model {_shown(model)}")
         with self._lock:
             n, k, nb, kb = self._totals(key, self._clock())
         return {"requests": n, "tokens": k, "batch_requests": nb, "batch_tokens": kb}

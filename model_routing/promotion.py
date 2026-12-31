@@ -55,12 +55,12 @@ def _number(value) -> bool:
 
 def _outcomes(name: str, outcomes) -> Mapping:
     if not isinstance(outcomes, Mapping):
-        raise ValueError(f"{name} must be a mapping of item ID to true or false, got {outcomes!r}")
+        raise ValueError(f"{name} must be a mapping of item ID to true or false, got {_shown(outcomes)}")
     for item, outcome in outcomes.items():
         if not isinstance(item, str) or not item:
-            raise ValueError(f"{name}: an item ID must be a non-empty string, got {item!r}")
+            raise ValueError(f"{name}: an item ID must be a non-empty string, got {_shown(item)}")
         if type(outcome) is not bool:
-            raise ValueError(f"{name}: the outcome of {item!r} must be true or false, got {outcome!r}")
+            raise ValueError(f"{name}: the outcome of {_shown(item)} must be true or false, got {_shown(outcome)}")
     return outcomes
 
 
@@ -105,21 +105,21 @@ def _check_record(position: int, record, where: Optional[str] = None) -> None:
     ``_shown_slice``."""
     where = f"outcome record {position}" if where is None else where
     if not isinstance(record, Mapping):
-        raise ValueError(f"{where} must be a mapping, got {record!r}")
+        raise ValueError(f"{where} must be a mapping, got {_shown(record)}")
     for key in _RECORD_KEYS:
         if key not in record:
-            raise ValueError(f"{where} has no {key!r}")
+            raise ValueError(f"{where} has no {_shown(key)}")
     for key in ("task", "route", "item"):
         if not _name(record[key]):
-            raise ValueError(f"{where}: {key} must be a non-empty string, got {record[key]!r}")
+            raise ValueError(f"{where}: {key} must be a non-empty string, got {_shown(record[key])}")
     if not _slice(record["slice"]):  # DESIGN 4.2 v1.1117
         raise ValueError(f"{where}: slice must be null or a non-empty string without '@' and with no white space "
                          f"at either end, got {_shown_slice(record['slice'])}")
     if type(record["correct"]) is not bool:
-        raise ValueError(f"{where}: correct must be true or false, got {record['correct']!r}")
+        raise ValueError(f"{where}: correct must be true or false, got {_shown(record['correct'])}")
     if not _sha256(record["dataset_sha256"]):
         raise ValueError(f"{where}: dataset_sha256 must be 64 lowercase hexadecimal digits, "
-                         f"got {record['dataset_sha256']!r}")
+                         f"got {_shown(record['dataset_sha256'])}")
 
 
 def pair_outcomes(records, *, task, current, challenger, slice=None, dataset_sha256=None):
@@ -133,15 +133,15 @@ def pair_outcomes(records, *, task, current, challenger, slice=None, dataset_sha
     """
     for key, value in (("task", task), ("current", current), ("challenger", challenger)):
         if not _name(value):
-            raise ValueError(f"{key} must be a non-empty string, got {value!r}")
+            raise ValueError(f"{key} must be a non-empty string, got {_shown(value)}")
     if current == challenger:
-        raise ValueError(f"current and challenger must differ, both are {current!r}")
+        raise ValueError(f"current and challenger must differ, both are {_shown(current)}")
     if not _slice(slice):
         raise ValueError("slice must be None or a non-empty string without '@' and with no white space at either end, "
                          f"got {_shown_slice(slice)}")
     if dataset_sha256 is not None and not _sha256(dataset_sha256):
         raise ValueError("dataset_sha256 must be 64 lowercase hexadecimal digits, "
-                         f"got {dataset_sha256!r}")
+                         f"got {_shown(dataset_sha256)}")
     records = list(records)
     for position, record in enumerate(records, start=1):
         _check_record(position, record)
@@ -152,10 +152,10 @@ def pair_outcomes(records, *, task, current, challenger, slice=None, dataset_sha
     else:
         hashes = sorted({r["dataset_sha256"] for r in read})
         if len(hashes) > 1:
-            raise ValueError(f"the outcomes of {current!r} and {challenger!r} on task {task!r} "
+            raise ValueError(f"the outcomes of {_shown(current)} and {_shown(challenger)} on task {_shown(task)} "
                              f"carry {len(hashes)} dataset hashes ({', '.join(hashes)}); "
                              "name one with dataset_sha256")
-    where = f"task {task!r}" + ("" if slice is None else f" slice {slice!r}")
+    where = f"task {_shown(task)}" + ("" if slice is None else f" slice {_shown(slice)}")
     mappings = []
     for route in (current, challenger):
         outcomes = {}
@@ -164,10 +164,10 @@ def pair_outcomes(records, *, task, current, challenger, slice=None, dataset_sha
                 continue
             seen = outcomes.setdefault(r["item"], r["correct"])
             if seen is not r["correct"]:
-                raise ValueError(f"route {route!r} has conflicting outcomes for item "
-                                 f"{r['item']!r} on task {task!r}")
+                raise ValueError(f"route {_shown(route)} has conflicting outcomes for item "
+                                 f"{_shown(r['item'])} on task {_shown(task)}")
         if not outcomes:
-            raise ValueError(f"route {route!r} has no outcome on {where}"
+            raise ValueError(f"route {_shown(route)} has no outcome on {where}"
                              + ("" if dataset_sha256 is None
                                 else f" with dataset_sha256 {dataset_sha256}"))
         mappings.append(outcomes)
@@ -180,11 +180,11 @@ def _combination(name: str, workflow: Workflow, value) -> tuple:
             isinstance(pair, (list, tuple)) and len(pair) == 2 and all(_name(part) for part in pair)
             for pair in value):
         raise ValueError(f"{name} must be a list or tuple of (step, route) pairs of non-empty strings, "
-                         f"got {value!r}")
+                         f"got {_shown(value)}")
     pairs = tuple((step, route) for step, route in value)
     if tuple(step for step, _ in pairs) != workflow.steps:
-        raise ValueError(f"{name} must name each step of workflow {workflow.id!r} once, in its order "
-                         f"{list(workflow.steps)}, got {value!r}")
+        raise ValueError(f"{name} must name each step of workflow {_shown(workflow.id)} once, in its order "
+                         f"{list(workflow.steps)}, got {_shown(value)}")
     return pairs
 
 
@@ -198,17 +198,17 @@ def pair_workflow_outcomes(rows, *, workflow, current, challenger):
     (DESIGN 4.8 v1.743). The two mappings are `paired_promotion`'s `current` and `challenger`.
     """
     if not isinstance(workflow, Workflow):
-        raise ValueError(f"workflow must be a Workflow, got {workflow!r}")
+        raise ValueError(f"workflow must be a Workflow, got {_shown(workflow)}")
     current = _combination("current", workflow, current)
     challenger = _combination("challenger", workflow, challenger)
     if current == challenger:
-        raise ValueError(f"current and challenger must differ, both are {list(current)!r}")
+        raise ValueError(f"current and challenger must differ, both are {_shown(list(current))}")
     workflows = {workflow.id: workflow}
     scratch = Stats()  # review iter-612 must-fix 1: one for every row, so a summed cost is checked as calibrate does
     read = []
     for position, row in enumerate(rows, start=1):
         if not isinstance(row, dict):
-            raise ValueError(f"row {position} must be an object, got {row!r}")
+            raise ValueError(f"row {position} must be an object, got {_shown(row)}")
         if row.get("workflow") != workflow.id:
             continue
         try:
@@ -221,7 +221,7 @@ def pair_workflow_outcomes(rows, *, workflow, current, challenger):
         if "item" not in row:
             name = "current" if pairs == current else "challenger"
             raise ValueError(f"row {position} is a run of the {name} combination with no 'item', so it cannot "
-                             f"be paired: {row!r}")
+                             f"be paired: {_shown(row)}")
         read.append((pairs, row["item"], row["correct"]))
     mappings = []
     for name, combination in (("current", current), ("challenger", challenger)):
@@ -230,11 +230,11 @@ def pair_workflow_outcomes(rows, *, workflow, current, challenger):
             if pairs != combination:
                 continue
             if outcomes.setdefault(item, correct) is not correct:
-                raise ValueError(f"the {name} combination has conflicting outcomes for item {item!r} "
-                                 f"on workflow {workflow.id!r}")
+                raise ValueError(f"the {name} combination has conflicting outcomes for item {_shown(item)} "
+                                 f"on workflow {_shown(workflow.id)}")
         if not outcomes:
-            raise ValueError(f"the {name} combination {list(combination)!r} has no run line of workflow "
-                             f"{workflow.id!r}")
+            raise ValueError(f"the {name} combination {_shown(list(combination))} has no run line of workflow "
+                             f"{_shown(workflow.id)}")
         mappings.append(outcomes)
     return mappings[0], mappings[1]
 
@@ -254,11 +254,11 @@ def paired_promotion(current, challenger, *, margin, cheaper=False, alpha=0.05,
     if not _finite_number(margin) or not 0 <= margin < 1:  # DESIGN 4.7 v1.1177
         raise ValueError(f"margin must be a number in [0, 1), got {_shown(margin)}")
     if type(cheaper) is not bool:
-        raise ValueError(f"cheaper must be true or false, got {cheaper!r}")
+        raise ValueError(f"cheaper must be true or false, got {_shown(cheaper)}")
     if not _number(alpha) or not 0 < alpha < 1:
-        raise ValueError(f"alpha must be a number strictly between 0 and 1, got {alpha!r}")
+        raise ValueError(f"alpha must be a number strictly between 0 and 1, got {_shown(alpha)}")
     if not isinstance(min_pairs, int) or isinstance(min_pairs, bool) or min_pairs < 1:
-        raise ValueError(f"min_pairs must be an integer of at least 1, got {min_pairs!r}")
+        raise ValueError(f"min_pairs must be an integer of at least 1, got {_shown(min_pairs)}")
     margin = float(margin)
 
     shared = [item for item in current if item in challenger]

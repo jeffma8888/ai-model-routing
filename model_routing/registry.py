@@ -73,7 +73,7 @@ def _json_copy(value, at: str):
         return value
     if isinstance(value, float):
         if not math.isfinite(value):
-            raise ValueError(f"{at} must be a finite float, got {value!r}")
+            raise ValueError(f"{at} must be a finite float, got {_shown(value)}")
         return value
     if isinstance(value, (list, tuple)):
         return [_json_copy(item, f"{at}[{index}]") for index, item in enumerate(value)]
@@ -81,8 +81,8 @@ def _json_copy(value, at: str):
         copied = {}
         for key, item in value.items():
             if not isinstance(key, str):
-                raise ValueError(f"a key in {at} must be a string, got {key!r}")
-            copied[key] = _json_copy(item, f"{at}[{key!r}]")
+                raise ValueError(f"a key in {at} must be a string, got {_shown(key)}")
+            copied[key] = _json_copy(item, f"{at}[{_shown(key)}]")
         return copied
     raise ValueError(f"{at} must be None, a bool, an int, a finite float, a string, a list or a "
                      f"mapping, got {type(value).__name__}")
@@ -177,7 +177,7 @@ class PriceTier:
     def __post_init__(self):
         above = self.above_input_tokens
         if not isinstance(above, int) or isinstance(above, bool) or above < 1:
-            raise ValueError(f"above_input_tokens must be an int >= 1, got {above!r}")
+            raise ValueError(f"above_input_tokens must be an int >= 1, got {_shown(above)}")
         for name in ("price_in", "price_out"):
             value = getattr(self, name)
             try:
@@ -185,11 +185,11 @@ class PriceTier:
             except OverflowError:  # an int too large for a float (DESIGN 4.1 v1.1155)
                 finite = False
             if not finite:
-                raise ValueError(f"{name} must be a finite number >= 0, got {value!r}")
+                raise ValueError(f"{name} must be a finite number >= 0, got {_shown(value)}")
             object.__setattr__(self, name, float(value))
         if (self.batch_price_in is None) != (self.batch_price_out is None):  # DESIGN 4.1 v1.779
             raise ValueError("batch_price_in and batch_price_out are set together or not at all, got "
-                             f"{self.batch_price_in!r} and {self.batch_price_out!r}")
+                             f"{_shown(self.batch_price_in)} and {_shown(self.batch_price_out)}")
         for name in _BATCH_PRICES:
             value = getattr(self, name)
             if value is None:
@@ -199,7 +199,7 @@ class PriceTier:
             except OverflowError:  # an int too large for a float
                 finite = False
             if not finite:
-                raise ValueError(f"{name} must be a finite number >= 0, got {value!r}")
+                raise ValueError(f"{name} must be a finite number >= 0, got {_shown(value)}")
             object.__setattr__(self, name, float(value))
 
 
@@ -224,25 +224,25 @@ class Variant:
     def __post_init__(self):
         if not isinstance(self.name, str) or not _VARIANT_NAME.fullmatch(self.name):
             raise ValueError(f"a variant name must match [A-Za-z0-9][A-Za-z0-9._-]*, "
-                             f"got {self.name!r}")
+                             f"got {_shown(self.name)}")
         for key in ("reasoning_effort", "harness"):
             value = getattr(self, key)
             if value is not None and (not isinstance(value, str) or not value):
-                raise ValueError(f"{key} must be None or a non-empty string, got {value!r}")
+                raise ValueError(f"{key} must be None or a non-empty string, got {_shown(value)}")
         policy = self.context_policy
         if not isinstance(policy, Mapping):
-            raise ValueError(f"context_policy must be a mapping, got {policy!r}")
+            raise ValueError(f"context_policy must be a mapping, got {_shown(policy)}")
         for key, value in policy.items():
             if not isinstance(key, str) or not key:
-                raise ValueError(f"a context_policy key must be a non-empty string, got {key!r}")
+                raise ValueError(f"a context_policy key must be a non-empty string, got {_shown(key)}")
             if not (value is None or isinstance(value, (str, int))
                     or (isinstance(value, float) and math.isfinite(value))):
-                raise ValueError(f"context_policy[{key!r}] must be None, a bool, an int, a "
-                                 f"finite float or a string, got {value!r}")
+                raise ValueError(f"context_policy[{_shown(key)}] must be None, a bool, an int, a "
+                                 f"finite float or a string, got {_shown(value)}")
         object.__setattr__(self, "context_policy", dict(policy))
         k = self.items_per_call
         if not isinstance(k, int) or isinstance(k, bool) or k < 1:  # DESIGN 4.1 v1.573
-            raise ValueError(f"items_per_call must be an int >= 1, got {k!r}")
+            raise ValueError(f"items_per_call must be an int >= 1, got {_shown(k)}")
         options = self.provider_options
         if not isinstance(options, Mapping):  # DESIGN 4.1 v1.574
             raise ValueError(f"provider_options must be a mapping, got {type(options).__name__}")
@@ -329,10 +329,10 @@ class Model:
             raise ValueError(f"context_window must be an int >= 1, got {_shown(window)}")
         family = self.family  # DESIGN 4.1 v1.1100: as given, so None, 5, "" and " small" raise; case is kept
         if not (isinstance(family, str) and family and family == family.strip()):
-            raise ValueError(f"model {self.id!r}: family must be a non-empty string with no white space at either "
-                             f"end, got {family!r}")
+            raise ValueError(f"model {_shown(self.id)}: family must be a non-empty string with no white space at either "
+                             f"end, got {_shown(family)}")
         if not isinstance(self.pricing_basis, str) or self.pricing_basis not in _PRICING_BASES:
-            raise ValueError(f"pricing_basis must be 'list' or 'self_hosted', got {self.pricing_basis!r}")
+            raise ValueError(f"pricing_basis must be 'list' or 'self_hosted', got {_shown(self.pricing_basis)}")
         if self.pricing_basis == "self_hosted" and self.price_tiers:  # DESIGN 4.1 v1.581
             raise ValueError("a self_hosted model holds no price tiers: an hour costs the same "
                              "whatever a prompt's length")
@@ -341,15 +341,15 @@ class Model:
             deployment = "self_hosted" if self.pricing_basis == "self_hosted" else "api"
             object.__setattr__(self, "deployment", deployment)
         if not isinstance(deployment, str) or deployment not in _DEPLOYMENTS:
-            raise ValueError(f"deployment must be 'api' or 'self_hosted', got {deployment!r}")
+            raise ValueError(f"deployment must be 'api' or 'self_hosted', got {_shown(deployment)}")
         base = self.base_model
         if base is not None and (not isinstance(base, str) or not base):
-            raise ValueError(f"base_model must be None or a non-empty string, got {base!r}")
+            raise ValueError(f"base_model must be None or a non-empty string, got {_shown(base)}")
         _check_scope(self.id, self.scope_tasks)  # DESIGN 4.1 v1.586 and v1.1119
         _check_regions(self.regions)  # DESIGN 4.1 v1.622, a tuple as scope_tasks, and 5.1 v1.1122
         retention = self.zero_data_retention
         if retention is not None and not isinstance(retention, bool):
-            raise ValueError(f"zero_data_retention must be None or a bool, got {retention!r}")
+            raise ValueError(f"zero_data_retention must be None or a bool, got {_shown(retention)}")
         life = self.cache_ttl_s  # DESIGN 4.1 v1.697: None, or a finite number of seconds above 0
         if life is not None:
             try:
@@ -409,56 +409,56 @@ class Model:
             if not finite:
                 raise ValueError(f"{name} must be None or a finite number >= 0, got {_shown(value)}")
             if getattr(self, cache) is None or self.batch_price_in is None:
-                raise ValueError(f"{name} needs {cache} and batch rates, got {cache}={getattr(self, cache)!r} and "
-                                 f"batch_price_in={self.batch_price_in!r}")
+                raise ValueError(f"{name} needs {cache} and batch rates, got {cache}={_shown(getattr(self, cache))} and "
+                                 f"batch_price_in={_shown(self.batch_price_in)}")
             object.__setattr__(self, name, float(value))
         variant = self.variant
         if variant is not None:  # DESIGN 4.1 v1.572; an id without a variant is v1.571's
             if not isinstance(variant, Variant):
-                raise ValueError(f"variant must be None or a Variant, got {variant!r}")
+                raise ValueError(f"variant must be None or a Variant, got {_shown(variant)}")
             text = self.id if isinstance(self.id, str) else ""
             base, _, name = text.rpartition("@")
             if name != variant.name or not base or "@" in base:
-                raise ValueError(f"model id {self.id!r} must be <base>@{variant.name}, its "
+                raise ValueError(f"model id {_shown(self.id)} must be <base>@{variant.name}, its "
                                  "base non-empty and holding no '@'")
         for name in ("price_valid_until", "price_as_of"):  # DESIGN 4.1 v1.15 and v1.716
             value = getattr(self, name)
             if value is not None:
                 if not isinstance(value, str) or not _ISO_DAY.fullmatch(value):
-                    raise ValueError(f"{name} must be a YYYY-MM-DD string, got {value!r}")
+                    raise ValueError(f"{name} must be a YYYY-MM-DD string, got {_shown(value)}")
                 try:
                     date.fromisoformat(value)
                 except ValueError:
-                    raise ValueError(f"{name} is not a real day: {value!r}") from None
+                    raise ValueError(f"{name} is not a real day: {_shown(value)}") from None
         tiers = self.price_tiers
         if not isinstance(tiers, tuple):
-            raise ValueError(f"price_tiers must be a tuple of PriceTier, got {tiers!r}")
+            raise ValueError(f"price_tiers must be a tuple of PriceTier, got {_shown(tiers)}")
         previous = 0
         for tier in tiers:
             if not isinstance(tier, PriceTier):
-                raise ValueError(f"price_tiers must hold PriceTier values, got {tier!r}")
+                raise ValueError(f"price_tiers must hold PriceTier values, got {_shown(tier)}")
             if tier.above_input_tokens <= previous:
                 raise ValueError("price_tiers thresholds must rise strictly, got "
-                                 f"{tier.above_input_tokens} after {previous}")
+                                 f"{_shown(tier.above_input_tokens)} after {_shown(previous)}")
             previous = tier.above_input_tokens
         if tiers and previous >= self.context_window:
-            raise ValueError(f"price tier threshold {previous} is not below the context window "
-                             f"{self.context_window}")
+            raise ValueError(f"price tier threshold {_shown(previous)} is not below the context window "
+                             f"{_shown(self.context_window)}")
         cap = self.max_input_tokens  # DESIGN 4.1 v1.805: as is, so 922000.0, "922000" and True raise
         if cap is not None:
             if not isinstance(cap, int) or isinstance(cap, bool) or not 1 <= cap <= self.context_window:
                 raise ValueError(f"max_input_tokens must be None or an int from 1 to the context window "
-                                 f"{self.context_window}, got {_shown(cap)}")
+                                 f"{_shown(self.context_window)}, got {_shown(cap)}")
             if tiers and previous >= cap:
-                raise ValueError(f"price tier threshold {previous} is not below max_input_tokens {cap}: no "
+                raise ValueError(f"price tier threshold {_shown(previous)} is not below max_input_tokens {_shown(cap)}: no "
                                  "request could reach that tier")
         for tier in tiers:  # DESIGN 4.1 v1.779: batch rates on the base and every tier, or on none
             if (tier.batch_price_in is None) != (self.batch_price_in is None):
                 if self.batch_price_in is None:
-                    raise ValueError(f"the tier above {tier.above_input_tokens} states batch rates and the model's "
+                    raise ValueError(f"the tier above {_shown(tier.above_input_tokens)} states batch rates and the model's "
                                      "batch_price_in is None: a batch call under the first threshold would have no "
                                      "stated rate")
-                raise ValueError(f"the model states batch_price_in and the tier above {tier.above_input_tokens} "
+                raise ValueError(f"the model states batch_price_in and the tier above {_shown(tier.above_input_tokens)} "
                                  "states none: a batch call over that threshold would have no stated rate")
         for name in _RATE_LIMITS:  # DESIGN 4.1 v1.789: as is, so 100.0, "100" and True raise
             value = getattr(self, name)
@@ -512,7 +512,7 @@ class Model:
         rates of the call's tier (4.1 v1.779).
         """
         if type(batch) is not bool:
-            raise ValueError(f"batch must be a bool, got {batch!r}")
+            raise ValueError(f"batch must be a bool, got {_shown(batch)}")
         if batch and self.batch_price_in is not None:  # its cache prices are its batch ones (4.1 v1.806)
             price_in, price_out = _batch_prices(self, input_tokens)  # its tier's from v1.779
         else:
@@ -523,10 +523,10 @@ class Model:
         for name, count in (("cached_input_tokens", cached_input_tokens),
                             ("cache_write_tokens", cache_write_tokens)):
             if not isinstance(count, int) or isinstance(count, bool) or count < 0:
-                raise ValueError(f"{name} must be an int >= 0, got {count!r}")
+                raise ValueError(f"{name} must be an int >= 0, got {_shown(count)}")
         if cached_input_tokens + cache_write_tokens > input_tokens:
-            raise ValueError(f"cached_input_tokens {cached_input_tokens} plus cache_write_tokens "
-                             f"{cache_write_tokens} is over input_tokens {input_tokens}, which counts "
+            raise ValueError(f"cached_input_tokens {_shown(cached_input_tokens)} plus cache_write_tokens "
+                             f"{_shown(cache_write_tokens)} is over input_tokens {_shown(input_tokens)}, which counts "
                              "every input token of the call")
         read, write = _cache_prices(self, batch)  # DESIGN 4.1 v1.806
         read = price_in if read is None else read
@@ -549,11 +549,11 @@ def _load_tiers(value) -> Tuple[PriceTier, ...]:
     if value is None:
         return ()
     if not isinstance(value, list):
-        raise ValueError(f"price_tiers must be a list of objects, got {value!r}")
+        raise ValueError(f"price_tiers must be a list of objects, got {_shown(value)}")
     tiers = []
     for item in value:
         if not isinstance(item, dict):
-            raise ValueError(f"a price tier must be an object, got {item!r}")
+            raise ValueError(f"a price tier must be an object, got {_shown(item)}")
         tiers.append(PriceTier(item["above_input_tokens"], item["price_in"], item["price_out"],
                                item.get("batch_price_in"), item.get("batch_price_out")))  # DESIGN 4.1 v1.779
     return tuple(tiers)
@@ -567,7 +567,7 @@ def _check_keys(row) -> None:
             continue
         near = difflib.get_close_matches(key, _ROW_KEYS, n=1, cutoff=_NEAR_KEY)
         if near:
-            raise ValueError(f"unknown key {key!r}, did you mean {near[0]!r}?")
+            raise ValueError(f"unknown key {_shown(key)}, did you mean {_shown(near[0])}?")
 
 
 def _check_scope(model_id: str, value: object) -> None:
@@ -576,7 +576,7 @@ def _check_scope(model_id: str, value: object) -> None:
     to its own ``strip()``, a padded entry refused and not stripped, since it can name no task; the first bad entry
     in order is named, shown as 4.2 v1.1115 shows a refused slice."""
     def words() -> str:  # built only on a refusal (review iter-1106 nit 1)
-        return (f"model {model_id!r}: scope_tasks must be a tuple of non-empty strings with no white space at "
+        return (f"model {_shown(model_id)}: scope_tasks must be a tuple of non-empty strings with no white space at "
                 f"either end, got {_shown(value)}")
     if not isinstance(value, tuple):
         raise ValueError(words())
@@ -591,10 +591,10 @@ def _check_regions(value: object) -> None:
     no white space at either end either, so a padded entry would match none; the first padded entry in order is
     named, as 5.1 v1.1121 names a padded ``allowed_families`` item."""
     if not isinstance(value, tuple) or not all(isinstance(r, str) and r for r in value):
-        raise ValueError(f"regions must be a tuple of non-empty strings, got {value!r}")
+        raise ValueError(f"regions must be a tuple of non-empty strings, got {_shown(value)}")
     for entry in value:
         if entry != entry.strip():
-            raise ValueError(f"regions must be a tuple of non-empty strings, got {value!r}, which holds {entry!r}, "
+            raise ValueError(f"regions must be a tuple of non-empty strings, got {_shown(value)}, which holds {_shown(entry)}, "
                              f"with white space at either end")
 
 
@@ -603,7 +603,7 @@ def _load_scope(value) -> Tuple[str, ...]:
     if value is None:
         return ()
     if not isinstance(value, list):
-        raise ValueError(f"scope_tasks must be a list of task names or patterns, got {value!r}")
+        raise ValueError(f"scope_tasks must be a list of task names or patterns, got {_shown(value)}")
     return tuple(value)
 
 
@@ -612,7 +612,7 @@ def _load_regions(value) -> Tuple[str, ...]:
     if value is None:
         return ()
     if not isinstance(value, list):  # a string would be read as its characters
-        raise ValueError(f"regions must be a list of region names, got {value!r}")
+        raise ValueError(f"regions must be a list of region names, got {_shown(value)}")
     return tuple(value)
 
 
@@ -622,7 +622,7 @@ def _load_prices(row) -> Tuple[str, float, float]:
     basis = row.get("pricing_basis")
     basis = "list" if basis is None else basis
     if not isinstance(basis, str) or basis not in _PRICING_BASES:
-        raise ValueError(f"pricing_basis must be 'list' or 'self_hosted', got {basis!r}")
+        raise ValueError(f"pricing_basis must be 'list' or 'self_hosted', got {_shown(basis)}")
     if basis == "list":
         named = [key for key in _HOUR_KEYS if key in row]
         if named:
@@ -656,12 +656,12 @@ def _load_family(row, rows_by_id) -> object:
         # read as its text, null the family 'None'); absent is still a KeyError
         return row["family"]
     if not isinstance(name, str) or not name:  # Model's message, with or without a family (review iter-429 nit 1)
-        raise ValueError(f"base_model must be None or a non-empty string, got {name!r}")
+        raise ValueError(f"base_model must be None or a non-empty string, got {_shown(name)}")
     base = rows_by_id.get(name)
     if base is None:
-        raise ValueError(f"base_model {name!r} is not a row of this file, so the row has no family")
+        raise ValueError(f"base_model {_shown(name)} is not a row of this file, so the row has no family")
     if base.get("family") is None:
-        raise ValueError(f"the row of base_model {name!r} states no family, so this row has none")
+        raise ValueError(f"the row of base_model {_shown(name)} states no family, so this row has none")
     return base["family"]  # DESIGN 4.1 v1.1100: as the base row states it, for Model to check
 
 
@@ -669,18 +669,18 @@ def _check_base(model: "Model", by_id: Mapping[str, "Model"]) -> None:
     """A fine-tune's base is a registry model, no variant, naming no base, of its family (DESIGN 4.1 v1.582)."""
     name = model.base_model
     if name == model.base_id:
-        raise ValueError(f"model {model.id!r} names itself as its base_model")
+        raise ValueError(f"model {_shown(model.id)} names itself as its base_model")
     base = by_id.get(name)
     if base is None:
-        raise ValueError(f"base_model {name!r} of {model.id!r} is not a model of this registry")
+        raise ValueError(f"base_model {_shown(name)} of {_shown(model.id)} is not a model of this registry")
     if base.variant is not None:
-        raise ValueError(f"base_model {name!r} of {model.id!r} is a variant; name its base's row")
+        raise ValueError(f"base_model {_shown(name)} of {_shown(model.id)} is a variant; name its base's row")
     if base.base_model is not None:
-        raise ValueError(f"base_model {name!r} of {model.id!r} names a base_model itself; name the "
+        raise ValueError(f"base_model {_shown(name)} of {_shown(model.id)} names a base_model itself; name the "
                          "model it was trained from")
     if model.family != base.family:
-        raise ValueError(f"model {model.id!r} has family {model.family!r}, but a fine-tune has its "
-                         f"base's family {base.family!r}")
+        raise ValueError(f"model {_shown(model.id)} has family {_shown(model.family)}, but a fine-tune has its "
+                         f"base's family {_shown(base.family)}")
 
 
 _VARIANT_AGREES = ("family", "pricing_basis", "deployment", "base_model")
@@ -691,16 +691,16 @@ def _check_variant(model: "Model", by_id: Mapping[str, "Model"]) -> None:
     base = by_id.get(model.base_id)
     if base is None:  # a variant routed alone, as v1.572 allows
         return
-    differ = [f"{name} {getattr(model, name)!r} (its base's {getattr(base, name)!r})"
+    differ = [f"{name} {_shown(getattr(model, name))} (its base's {_shown(getattr(base, name))})"
               for name in _VARIANT_AGREES if getattr(model, name) != getattr(base, name)]
     if differ:  # prices, tiers, window and aliases stay free: a provider option may change them
-        raise ValueError(f"variant {model.id!r} differs from its base model {base.id!r} in "
+        raise ValueError(f"variant {_shown(model.id)} differs from its base model {_shown(base.id)} in "
                          f"{', '.join(differ)}; a variant has its base's family, pricing_basis, "
                          "deployment and base_model")
-    limits = [f"{name} {getattr(model, name)!r} (its base's {getattr(base, name)!r})"
+    limits = [f"{name} {_shown(getattr(model, name))} (its base's {_shown(getattr(base, name))})"
               for name in _RATE_LIMITS if getattr(model, name) != getattr(base, name)]
     if limits:  # DESIGN 4.1 v1.789: the library assumes its provider counts a variant's calls as its base model's
-        raise ValueError(f"variant {model.id!r} differs from its base model {base.id!r} in "
+        raise ValueError(f"variant {_shown(model.id)} differs from its base model {_shown(base.id)} in "
                          f"{', '.join(limits)}; a variant has its base's rate limits")
 
 
@@ -709,14 +709,14 @@ def _load_variants(value) -> Tuple[Variant, ...]:
     if value is None:
         return ()
     if not isinstance(value, dict):
-        raise ValueError(f"variants must be an object of variant objects, got {value!r}")
+        raise ValueError(f"variants must be an object of variant objects, got {_shown(value)}")
     variants = []
     for name, settings in value.items():
         if not isinstance(settings, dict):
-            raise ValueError(f"variant {name!r} must be an object, got {settings!r}")
+            raise ValueError(f"variant {_shown(name)} must be an object, got {_shown(settings)}")
         unknown = sorted(set(settings) - set(_VARIANT_KEYS))
         if unknown:
-            raise ValueError(f"variant {name!r} has keys {unknown}; a variant takes only "
+            raise ValueError(f"variant {_shown(name)} has keys {unknown}; a variant takes only "
                              f"{', '.join(_VARIANT_KEYS)}")
         variants.append(Variant(name, **{key: setting for key, setting in settings.items()
                                          if setting is not None}))  # null is absent, as on a row
@@ -731,7 +731,7 @@ class Registry:
         by_id: Dict[str, Model] = {}
         for model in ordered:
             if model.id in by_id:
-                raise ValueError(f"duplicate model id: {model.id!r}")
+                raise ValueError(f"duplicate model id: {_shown(model.id)}")
             by_id[model.id] = model
         for model in ordered:  # DESIGN 4.1 v1.582, after the duplicate check
             if model.base_model is not None:
@@ -801,7 +801,7 @@ class Registry:
                                       aliases=dict(base.aliases), variant=variant)
                               for variant in _load_variants(row.get("variants")))
             except (KeyError, TypeError, ValueError) as exc:
-                raise ValueError(f"{path}: invalid model row {row!r}: {exc}") from exc
+                raise ValueError(f"{path}: invalid model row {_shown(row)}: {exc}") from exc
         try:
             return cls(models)
         except ValueError as exc:  # DESIGN 4.1 v1.582: a registry check names the file too
@@ -822,7 +822,7 @@ class Registry:
         if not isinstance(max_age_days, int) or isinstance(max_age_days, bool):
             raise TypeError(f"max_age_days must be an int, got {type(max_age_days).__name__}")
         if max_age_days < 0:
-            raise ValueError(f"max_age_days must be at least 0, got {max_age_days}")
+            raise ValueError(f"max_age_days must be at least 0, got {_shown(max_age_days)}")
         today = _as_day(today)
         return tuple(model for model in self._models
                      if model.price_as_of is not None and model.price_age_days(today) > max_age_days)

@@ -38,57 +38,57 @@ def _is_int(v) -> bool:
 def _row_to_outcome(row, registry: Optional[Registry], slice_by: Optional[str] = None
                     ) -> Outcome:
     if not isinstance(row, dict):
-        raise ValueError(f"outcome row must be an object, got {row!r}")
+        raise ValueError(f"outcome row must be an object, got {_shown(row)}")
     for key in ("task", "item", "model"):
         if not isinstance(row.get(key), str) or not row.get(key):
-            raise ValueError(f"outcome row needs a non-empty string {key!r}: {row!r}")
+            raise ValueError(f"outcome row needs a non-empty string {_shown(key)}: {_shown(row)}")
     if "correct" not in row or type(row["correct"]) is not bool:
-        raise ValueError(f"'correct' must be true or false: {row!r}")
+        raise ValueError(f"'correct' must be true or false: {_shown(row)}")
     if ">" in row["model"]:
         # v1.538: a cascade row, as calibrate_from_results reads one (DESIGN 7 v1.532)
         if parse_cascade_id(row["model"]) is None:
-            raise ValueError(f"model {row['model']!r} holds '>' but is no valid cascade id: "
-                             f"{row!r}")
+            raise ValueError(f"model {_shown(row['model'])} holds '>' but is no valid cascade id: "
+                             f"{_shown(row)}")
         if "input_tokens" in row or "output_tokens" in row:
-            raise ValueError(f"a cascade row carries no token counts: {row!r}")
+            raise ValueError(f"a cascade row carries no token counts: {_shown(row)}")
         if type(row.get("escalated")) is not bool:
-            raise ValueError(f"a cascade row needs 'escalated' true or false: {row!r}")
+            raise ValueError(f"a cascade row needs 'escalated' true or false: {_shown(row)}")
     elif "escalated" in row:
-        raise ValueError(f"only a cascade row carries 'escalated': {row!r}")
+        raise ValueError(f"only a cascade row carries 'escalated': {_shown(row)}")
     if "cost_usd" in row:
         cost = row["cost_usd"]
         # DESIGN 4.1 v1.1159: an int too large for a float is refused, not raised, and so is a subclass whose float
         # is no cost (review iter-1156 must-fix 1)
         if not _is_cost(cost) or not _is_cost(cost := float(cost)):
-            raise ValueError(f"'cost_usd' must be a finite number >= 0: {row!r}")
+            raise ValueError(f"'cost_usd' must be a finite number >= 0: {_shown(row)}")
     elif "input_tokens" in row and "output_tokens" in row:
         tin, tout = row["input_tokens"], row["output_tokens"]
         if not (_is_int(tin) and _is_int(tout)) or tin < 0 or tout < 0:
-            raise ValueError(f"token counts must be integers >= 0: {row!r}")
+            raise ValueError(f"token counts must be integers >= 0: {_shown(row)}")
         if registry is None or row["model"] not in registry:
-            raise ValueError(f"token-form row needs a registry that has {row['model']!r}")
+            raise ValueError(f"token-form row needs a registry that has {_shown(row['model'])}")
         if operator.index(tin) > _MAX_TOKENS or operator.index(tout) > _MAX_TOKENS:
             # DESIGN 4.2 v1.1160: v1.1156's ceiling, by each count's int value, before Model.cost reads it as a float
-            raise ValueError(f"token counts must be integers from 0 to 2**53: {row!r}")
+            raise ValueError(f"token counts must be integers from 0 to 2**53: {_shown(row)}")
         model = registry.get(row["model"])  # v1.573: one item of a call of items_per_call items
         cost = model.cost(tin, tout) / model.items_per_call
         if not _is_cost(cost):  # DESIGN 4.1 v1.1159: prices that make it infinite, or a subclass's arithmetic
-            raise ValueError(f"token counts must give a finite cost >= 0 at the registry's prices: {row!r}")
+            raise ValueError(f"token counts must give a finite cost >= 0 at the registry's prices: {_shown(row)}")
     else:
-        raise ValueError(f"outcome row needs 'cost_usd' or both token counts: {row!r}")
+        raise ValueError(f"outcome row needs 'cost_usd' or both token counts: {_shown(row)}")
     name = None if slice_by is None else row.get(slice_by)
     if name is not None:
         # v1.514: a slice is a 4.2 slice name, on a task whose name holds no '@' (as 4.3); its form 4.2 v1.1115's
         if not is_slice_name(name) or "@" in row["task"]:
             raise ValueError(f"a slice must be a non-empty string without '@' and with no white space at either end "
-                             f"on a task without '@': {row!r}")
+                             f"on a task without '@': {_shown(row)}")
     return Outcome(row["task"], row["item"], row["model"], row["correct"], cost, name,
                    row.get("escalated"))
 
 
 def _check_slice_by(slice_by) -> None:
     if slice_by is not None and (not isinstance(slice_by, str) or not slice_by):
-        raise ValueError(f"slice_by must be a non-empty string, got {slice_by!r}")
+        raise ValueError(f"slice_by must be a non-empty string, got {_shown(slice_by)}")
 
 
 def outcomes_from_rows(rows: Iterable[dict], registry: Optional[Registry] = None, *,
@@ -105,8 +105,8 @@ def outcomes_from_rows(rows: Iterable[dict], registry: Optional[Registry] = None
         o = _row_to_outcome(row, registry, slice_by)
         key = (o.task, o.item, o.model)
         if key in seen:
-            raise ValueError(f"repeated outcome for task {o.task!r}, item {o.item!r}, "
-                             f"model {o.model!r}")
+            raise ValueError(f"repeated outcome for task {_shown(o.task)}, item {_shown(o.item)}, "
+                             f"model {_shown(o.model)}")
         seen.add(key)
         out.append(o)
     return tuple(out)
@@ -169,11 +169,11 @@ def _check_run_options(bars: list, seeds: list, flavors: list, min_samples, conf
     if not bars or any(not _finite_number(b) or not 0.0 <= b <= 1.0 for b in bars) or len(set(bars)) != len(bars):
         raise ValueError(f"bars must be distinct finite numbers in [0, 1], got {_shown(bars)}")
     if not seeds or any(isinstance(x, bool) or not isinstance(x, int) for x in seeds) or len(set(seeds)) != len(seeds):
-        raise ValueError(f"seeds must be distinct integers, got {seeds}")
+        raise ValueError(f"seeds must be distinct integers, got {_shown(seeds)}")
     if not flavors or any(f not in FLAVORS for f in flavors) or len(set(flavors)) != len(flavors):
         raise ValueError(f"flavors must be distinct names from {FLAVORS}")
     if not _is_int(min_samples) or min_samples < 1:
-        raise ValueError(f"min_samples must be an integer >= 1, got {min_samples!r}")
+        raise ValueError(f"min_samples must be an integer >= 1, got {_shown(min_samples)}")
     if not _finite_number(confidence) or not 0.0 < confidence < 1.0:  # DESIGN 4.7 v1.1177
         raise ValueError(f"confidence must be a finite number in (0, 1), got {_shown(confidence)}")
     _check_fraction(calibration_fraction)
@@ -220,7 +220,7 @@ def _refuse_outcome(o: Outcome, field: str, form: str, value) -> None:
 
 def _check_cascade_outcome(o: Outcome) -> None:
     """12.1's cascade-row rules on an Outcome, which may be built in code (12.3, v1.538)."""
-    where = f"outcome for task {o.task!r}, item {o.item!r}, model {o.model!r}"
+    where = f"outcome for task {_shown(o.task)}, item {_shown(o.item)}, model {_shown(o.model)}"
     if _is_cascade(o.model):
         if parse_cascade_id(o.model) is None:
             raise ValueError(f"{where}: the model holds '>' but is no valid cascade id")
@@ -236,7 +236,7 @@ def _check_outcome_slice(o: Outcome) -> None:
     (DESIGN 4.2 v1.1118, row SLICE4), so a padded slice is refused naming the outcome, not in ``select``'s words
     from a cell."""
     if o.slice is not None and not is_slice_name(o.slice):
-        raise ValueError(f"outcome for task {o.task!r}, item {o.item!r}, model {o.model!r}: slice must be None or a "
+        raise ValueError(f"outcome for task {_shown(o.task)}, item {_shown(o.item)}, model {_shown(o.model)}: slice must be None or a "
                          f"non-empty string without '@' and with no white space at either end, got "
                          f"{_shown_slice(o.slice)}")
 
@@ -268,10 +268,10 @@ def evaluate(outcomes, bars, seeds=range(10), flavors=("cost_effective", "cost_b
         raise ValueError("no outcomes")
     _check_run_options(bars, seeds, flavors, min_samples, confidence, calibration_fraction)
     if type(cost_per_correct) is not bool:
-        raise ValueError(f"cost_per_correct must be True or False, got {cost_per_correct!r}")
+        raise ValueError(f"cost_per_correct must be True or False, got {_shown(cost_per_correct)}")
     pair_ids = _pair_ids(pairs)
     if panel_oracle_k is not None and (not _is_int(panel_oracle_k) or panel_oracle_k < 2):
-        raise ValueError(f"panel_oracle_k must be None or an integer >= 2, got {panel_oracle_k!r}")
+        raise ValueError(f"panel_oracle_k must be None or an integer >= 2, got {_shown(panel_oracle_k)}")
     for o in outcomes:
         _check_outcome_values(o)  # DESIGN 12.1 v1.1143
         _check_cascade_outcome(o)
@@ -283,23 +283,23 @@ def evaluate(outcomes, bars, seeds=range(10), flavors=("cost_effective", "cost_b
         by_model = table.setdefault((o.task, o.item), {})
         if o.model in by_model:
             # v1.261: as outcomes_from_rows (12.1), never the last one winning
-            raise ValueError(f"repeated outcome for task {o.task!r}, item {o.item!r}, "
-                             f"model {o.model!r}")
+            raise ValueError(f"repeated outcome for task {_shown(o.task)}, item {_shown(o.item)}, "
+                             f"model {_shown(o.model)}")
         by_model[o.model] = o
     for (task, item), by_model in sorted(table.items()):
         for m in models:
             if m not in by_model:
-                raise ValueError(f"incomplete matrix: no row for task {task!r}, item {item!r}, "
-                                 f"model {m!r}")
+                raise ValueError(f"incomplete matrix: no row for task {_shown(task)}, item {_shown(item)}, "
+                                 f"model {_shown(m)}")
     for cid in (m for m in models if _is_cascade(m)):
         cascade = parse_cascade_id(cid)
         for role, m in (("cheap", cascade.cheap), ("strong", cascade.strong)):
             if m not in models:
-                raise ValueError(f"cascade {cid!r}: its {role} model {m!r} is not a model of "
+                raise ValueError(f"cascade {_shown(cid)}: its {role} model {_shown(m)} is not a model of "
                                  f"the matrix")
     singles = [m for m in models if not _is_cascade(m)]
     if panel_oracle_k is not None and panel_oracle_k > len(singles):
-        raise ValueError(f"panel_oracle_k {panel_oracle_k} is more than the {len(singles)} models "
+        raise ValueError(f"panel_oracle_k {_shown(panel_oracle_k)} is more than the {len(singles)} models "
                          f"that are no cascade")
     if pair_ids is not None:
         model_set = set(models)
@@ -316,7 +316,7 @@ def evaluate(outcomes, bars, seeds=range(10), flavors=("cost_effective", "cost_b
         for seed in seeds:
             cal, held = split_items(task_items[task], seed, calibration_fraction)
             if not cal or not held:
-                raise ValueError(f"task {task!r}, seed {seed}: the calibration or held-out "
+                raise ValueError(f"task {_shown(task)}, seed {_shown(seed)}: the calibration or held-out "
                                  f"split is empty")
             splits[task, seed] = (cal, held)
     groups = _slice_groups(table, tasks, task_items)
@@ -325,7 +325,7 @@ def evaluate(outcomes, bars, seeds=range(10), flavors=("cost_effective", "cost_b
             cal, held = (set(part) for part in splits[task, seed])
             for name, items in by_slice.items():
                 if cal.isdisjoint(items) or held.isdisjoint(items):
-                    raise ValueError(f"task {task!r} slice {name!r}, seed {seed}: the calibration "
+                    raise ValueError(f"task {_shown(task)} slice {_shown(name)}, seed {_shown(seed)}: the calibration "
                                      f"or held-out split is empty")
 
     strategies = _strategies(models)
@@ -449,25 +449,25 @@ def _pair_ids(pairs) -> Optional[List[Tuple[str, str, str]]]:
         return None
     if not isinstance(pairs, (list, tuple)) or len(pairs) != 2:
         raise ValueError(f"pairs must be (roots, leaves), a list or tuple of two items, "
-                         f"got {pairs!r}")
+                         f"got {_shown(pairs)}")
     for label, ids in zip(("roots", "leaves"), pairs):
         if not isinstance(ids, (list, tuple)) or not ids \
                 or not all(isinstance(model_id, str) for model_id in ids) \
                 or len(set(ids)) != len(ids):
             raise ValueError(f"pairs: {label} must be a non-empty list or tuple of model IDs "
-                             f"with no ID twice, got {ids!r}")
+                             f"with no ID twice, got {_shown(ids)}")
         for model_id in ids:
             if ">" in model_id:
-                raise ValueError(f"pairs: {label} {model_id!r} holds '>', which names a cascade "
+                raise ValueError(f"pairs: {label} {_shown(model_id)} holds '>', which names a cascade "
                                  f"(12.1 v1.538), never one side of a pair")
     seen: Dict[str, Tuple[str, str]] = {}
     for root in pairs[0]:
         for leaf in pairs[1]:
             pair_id = f"{root}+{leaf}"
             if pair_id in seen:
-                raise ValueError(f"pairs: root {root!r} and leaf {leaf!r} give the pair ID "
-                                 f"{pair_id!r} of root {seen[pair_id][0]!r} and leaf "
-                                 f"{seen[pair_id][1]!r}")
+                raise ValueError(f"pairs: root {_shown(root)} and leaf {_shown(leaf)} give the pair ID "
+                                 f"{_shown(pair_id)} of root {_shown(seen[pair_id][0])} and leaf "
+                                 f"{_shown(seen[pair_id][1])}")
             seen[pair_id] = (root, leaf)
     return [(pair_id, root, leaf) for pair_id, (root, leaf) in seen.items()]
 
@@ -722,7 +722,7 @@ def _slice_groups(table, tasks, task_items) -> Dict[str, Dict[str, frozenset]]:
     for (task, item), by_model in sorted(table.items()):
         names = {o.slice for o in by_model.values()}
         if len(names) > 1:
-            raise ValueError(f"task {task!r}, item {item!r}: its rows name different slices")
+            raise ValueError(f"task {_shown(task)}, item {_shown(item)}: its rows name different slices")
         slice_of[task, item] = names.pop()
     groups = {}
     for task in tasks:
@@ -731,7 +731,7 @@ def _slice_groups(table, tasks, task_items) -> Dict[str, Dict[str, frozenset]]:
             continue
         none = [i for i in items if slice_of[task, i] is None]
         if none:
-            raise ValueError(f"task {task!r}: item {none[0]!r} has no slice while other items "
+            raise ValueError(f"task {_shown(task)}: item {_shown(none[0])} has no slice while other items "
                              f"have one")
         by_slice: Dict[str, set] = {}
         for i in items:

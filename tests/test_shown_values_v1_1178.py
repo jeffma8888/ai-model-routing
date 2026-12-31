@@ -281,7 +281,8 @@ def test_the_refusals_show_their_values_by_shown():
     for text in ('f"{name} must be a finite number >= 0, got {_shown(value)}"', "got {_shown(life)}",
                  "context_window must be an int >= 1, got {_shown(window)}",
                  "{_shown(self.batch_price_in)} and {_shown(self.batch_price_out)}",
-                 "{self.context_window}, got {_shown(cap)}", "must be None or an int from 1 to 2**53, got {_shown(value)}"):
+                 "{_shown(self.context_window)}, got {_shown(cap)}",  # {self.context_window} until v1.1182 (row SHOWN12)
+                 "must be None or an int from 1 to 2**53, got {_shown(value)}"):
         assert post_init.count(text) == 1, text
     assert post_init.count("must be None or a finite number >= 0, got {_shown(value)}") == 3
     amount = inspect.getsource(budget._amount)
