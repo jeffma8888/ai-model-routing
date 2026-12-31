@@ -169,7 +169,8 @@ def test_a_slice_still_refuses_its_values_in_its_own_words():
     assert source.count(ceiling) == 1
     source = source.replace(ceiling, "        else:\n            ok = isinstance(value, int) and value >= 0\n")
     source = source.encode("utf-8")
-    assert hashlib.sha256(source).hexdigest() == "e2cb02b5cdc8f8bca9cdffc47ff6c4532eedb4859f395016f5b99ea6f310b933"
+    # from v1.1183 (row SHOWN13) the slice refusals show their values by _shown, so the source v1.984 pinned moved on
+    assert hashlib.sha256(source).hexdigest() == "84c0df63975e4c69e2b8f6ea00a1f1b0ec8afe7d2a2d6ec9f853e65f64f8243d"
 
 
 def test_every_packaged_task_loads_with_its_values(demo):

@@ -38,7 +38,7 @@ from .router import BATCH, FLAVORS, NoModelClearsBar, Policy, Router
 from .stats import (Stats, _item_key, _link_end, _planned_successes, _temp_tie, calibrate_from_results,
                     consensus_labels, item_outcomes,
                     items_needed, wilson_lower_bound, workflow_candidates)
-from .tasks import _json_value, is_slice_name, load_tasks, load_workflows
+from .tasks import _json_value, _shown, is_slice_name, load_tasks, load_workflows
 
 EXIT_OK = 0
 EXIT_BAD_INPUT = 2
@@ -183,7 +183,7 @@ def _invalid_choice(value: str, choices: Iterable[str]) -> str:
     order ``choices`` lists them: the message argparse gives a word that is no choice of an argument on 3.10, 3.11,
     3.12.0 to 3.12.7, 3.13.0, 3.13.14 on and 3.14.5 on; every parser of the CLI gives it from v1.1049 (DESIGN 10, row
     ARGS5) on every release from 3.10, those that join the choices by str included (v1.1053, row ARGS5b)."""
-    return f"invalid choice: {value!r} (choose from {', '.join(repr(c) for c in choices)})"
+    return f"invalid choice: {_shown(value)} (choose from {', '.join(repr(c) for c in choices)})"
 
 
 def _either(names: List[str]) -> str:
@@ -226,7 +226,7 @@ def _whole_number(text: str, least: int) -> int:
         except ValueError:
             value = None
     if value is None or value < least:
-        raise argparse.ArgumentTypeError(f"must be an integer >= {least}, got {text!r}")
+        raise argparse.ArgumentTypeError(f"must be an integer >= {least}, got {_shown(text)}")
     return value
 
 
@@ -239,7 +239,7 @@ def _fraction(text: str, low: float, high: float, low_in: bool, high_in: bool, s
     if math.isfinite(value) and (low <= value if low_in else low < value) \
             and (value <= high if high_in else value < high):
         return value
-    raise argparse.ArgumentTypeError(f"must be {shown}, got {text!r}")
+    raise argparse.ArgumentTypeError(f"must be {shown}, got {_shown(text)}")
 
 
 # the twelve fractional options' types (DESIGN 10 v1.1071), low_in and high_in saying whether each end is in
@@ -295,14 +295,14 @@ def _slice_name(text: str) -> str:
     either end."""
     if not is_slice_name(text):
         raise argparse.ArgumentTypeError(f"must be a non-empty name without '@' and with no white space at either end, "
-                                         f"got {text!r}")
+                                         f"got {_shown(text)}")
     return text
 
 
 def _session_route(text: str) -> str:
     """``select --session-route ROUTE`` (DESIGN 10 v1.703): a non-empty route ID, else a usage error."""
     if not text:
-        raise argparse.ArgumentTypeError(f"must be a non-empty route ID, got {text!r}")
+        raise argparse.ArgumentTypeError(f"must be a non-empty route ID, got {_shown(text)}")
     return text
 
 
@@ -321,7 +321,7 @@ def _check_day(text: str) -> date:
     except ValueError:
         day = None
     if day is None:
-        raise argparse.ArgumentTypeError(f"must be a YYYY-MM-DD day, got {text!r}")
+        raise argparse.ArgumentTypeError(f"must be a YYYY-MM-DD day, got {_shown(text)}")
     return day
 
 
@@ -333,7 +333,7 @@ def _window_days(text: str) -> int:
     except argparse.ArgumentTypeError:
         value = None
     if value is None:
-        raise argparse.ArgumentTypeError(f"must be a number of days such as 30d, got {text!r}")
+        raise argparse.ArgumentTypeError(f"must be a number of days such as 30d, got {_shown(text)}")
     return value
 
 
@@ -772,7 +772,7 @@ def _cmd_select(args) -> int:
     policy = _load_policy(args.policy)  # v1.625: after the IDs, before select
     router = Router(registry, tasks, stats, priors)
     for model_id, entry in router.scope_misses():  # DESIGN 4.1 v1.1128: before it routes
-        print(f"warning: model {model_id!r}: scope_tasks entry {entry!r} matches no task or declared slice in "
+        print(f"warning: model {_shown(model_id)}: scope_tasks entry {_shown(entry)} matches no task or declared slice in "
               f"{args.tasks}", file=sys.stderr)
     try:
         decision = router.select(args.task, flavor=args.flavor,
@@ -912,7 +912,7 @@ def _cmd_select_workflow(args) -> int:
     tasks = load_tasks(args.tasks)
     workflows = load_workflows(args.workflows, tasks)
     if args.workflow not in workflows:
-        raise KeyError(f"unknown workflow: {args.workflow!r} (not in {args.workflows})")
+        raise KeyError(f"unknown workflow: {_shown(args.workflow)} (not in {args.workflows})")
     stats = Stats.load(args.stats) if Path(args.stats).exists() else Stats()
     registry = Registry.load(args.registry)  # v1.740: the screen's registry, read on every run
     policy = _load_policy(args.policy)  # as select reads it, after the registry
@@ -1285,7 +1285,7 @@ def _cmd_calibrate(args) -> int:
     run_line = next((row for row in rows if "workflow" in row), None)   # DESIGN 10 v1.723
     if args.workflows is None and run_line is not None:
         raise _BadInput(f"a run line needs --workflows FILE, the workflows its steps are checked against: "
-                        f"{run_line!r}")
+                        f"{_shown(run_line)}")
     workflows = None if args.workflows is None else load_workflows(args.workflows)
     new = calibrate_from_results(rows, workflows=workflows)
     stats_path = Path(args.stats)
@@ -1304,7 +1304,7 @@ def _cmd_calibrate(args) -> int:
                                            or _same_file(outcomes_path, Path(args.workflows))):
             raise _BadInput(f"--outcomes {args.outcomes} names the workflows file")   # v1.723
         if run_line is not None:   # v1.723: before item_outcomes, which refuses it too
-            raise _BadInput(f"--outcomes keeps one outcome per item, and a run line is a whole run: {run_line!r}")
+            raise _BadInput(f"--outcomes keeps one outcome per item, and a run line is a whole run: {_shown(run_line)}")
         if _gzip_compressed(outcomes_path):   # v1.968: plain lines appended would leave it unreadable
             raise _BadInput(f"--outcomes {args.outcomes} is a gzip-compressed file (its first two bytes are 0x1f "
                             "0x8b), and calibrate appends plain lines, which would leave it unreadable: decompress "
@@ -1439,7 +1439,7 @@ def _new_item_keys(rows, existing: Stats, args) -> List[str]:
     if again:
         first = again[0]
         raise _BadInput(f"{args.results} holds rows merged into {args.stats} already ({len(again)} of them; the "
-                        f"first task {first['task']!r}, model {first['model']!r}, item {first['item']!r}, rerun "
+                        f"first task {_shown(first['task'])}, model {_shown(first['model'])}, item {_shown(first['item'])}, rerun "
                         f"{first.get('rerun', 0)}), so calibrating it would count them twice; to add new rows, "
                         "calibrate a file of them alone, and to change a merged row, calibrate every results file "
                         "into a new stats file")
@@ -2208,7 +2208,7 @@ def _combination_text(option: str, text: str) -> tuple:
     for part in text.split(","):
         step, equals, route = part.partition("=")
         if not equals or not step or not route:
-            raise _BadInput(f"{option} must be STEP=ROUTE pairs joined by commas, got {text!r}")
+            raise _BadInput(f"{option} must be STEP=ROUTE pairs joined by commas, got {_shown(text)}")
         pairs.append((step, route))
     return tuple(pairs)
 
@@ -2231,12 +2231,12 @@ def _promote_workflow(args) -> int:
     tasks = load_tasks(args.tasks)
     workflows = load_workflows(args.workflows, tasks)
     if args.workflow not in workflows:
-        raise KeyError(f"unknown workflow: {args.workflow!r} (not in {args.workflows})")
+        raise KeyError(f"unknown workflow: {_shown(args.workflow)} (not in {args.workflows})")
     workflow = workflows[args.workflow]
     current = _combination("current", workflow, current)  # pair_workflow_outcomes' checks, in its words
     challenger = _combination("challenger", workflow, challenger)
     if current == challenger:
-        raise ValueError(f"current and challenger must differ, both are {list(current)!r}")
+        raise ValueError(f"current and challenger must differ, both are {_shown(list(current))}")
     stats = Stats.load(args.stats) if Path(args.stats).exists() else Stats()
     rows = load_records(args.results)
     registry = Registry.load(str(DATA_DIR / "models.json") if args.registry is None else args.registry)  # v1.749
@@ -2324,7 +2324,7 @@ def _cmd_promote(args) -> int:
     stats = Stats.load(args.stats) if Path(args.stats).exists() else Stats()
     priors = Priors.load(args.priors) if Path(args.priors).exists() else None
     if args.task not in tasks:
-        raise _BadInput(f"unknown task: {args.task!r}")
+        raise _BadInput(f"unknown task: {_shown(args.task)}")
     registry.get(args.challenger)
     excluded = tuple(args.exclude or ())
     for model_id in excluded:  # v1.756: as select checks its IDs, after ROUTE
@@ -2394,8 +2394,8 @@ def _cmd_pairs(args) -> int:
             raise _BadInput("--routes needs --results: it picks the route pair of the rows "
                             "--results writes")
         if not all(routes) or routes[0] == routes[1]:
-            raise _BadInput(f"--routes needs two different non-empty routes, got {routes[0]!r} "
-                            f"{routes[1]!r}")
+            raise _BadInput(f"--routes needs two different non-empty routes, got {_shown(routes[0])} "
+                            f"{_shown(routes[1])}")
     out = Path(args.out)
     inputs = [Path(log) for log in args.log] + ([] if args.audits is None else [Path(args.audits)])
     # v1.998: a hard link names an input too, which Path.resolve() does not find (row SAME1)

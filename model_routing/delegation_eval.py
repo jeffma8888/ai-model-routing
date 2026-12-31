@@ -45,17 +45,17 @@ Row = Tuple[bool, int, int, Optional[Calls]]
 
 def _row(row) -> Tuple[str, str, str, Row]:
     if not isinstance(row, dict):
-        raise ValueError(f"outcome row must be an object, got {row!r}")
+        raise ValueError(f"outcome row must be an object, got {_shown(row)}")
     for key in ("task", "item", "model"):
         if not isinstance(row.get(key), str) or not row.get(key):
-            raise ValueError(f"outcome row needs a non-empty string {key!r}: {row!r}")
+            raise ValueError(f"outcome row needs a non-empty string {_shown(key)}: {_shown(row)}")
     if "correct" not in row or type(row["correct"]) is not bool:
-        raise ValueError(f"'correct' must be true or false: {row!r}")
+        raise ValueError(f"'correct' must be true or false: {_shown(row)}")
     for key in ("input_tokens", "output_tokens"):
         if key not in row or not _is_int(row[key]) or row[key] < 0:
-            raise ValueError(f"{key!r} must be an integer >= 0: {row!r}")
+            raise ValueError(f"{_shown(key)} must be an integer >= 0: {_shown(row)}")
         if row[key] > _MAX_TOKENS:  # DESIGN 4.2 v1.1157: each median _router reads holds v1.1156's ceiling
-            raise ValueError(f"{key!r} must be an integer from 0 to 2**53: {row!r}")
+            raise ValueError(f"{_shown(key)} must be an integer from 0 to 2**53: {_shown(row)}")
     return (row["task"], row["item"], row["model"],
             (row["correct"], row["input_tokens"], row["output_tokens"], _calls(row)))
 
@@ -70,21 +70,21 @@ def _calls(row: dict) -> Optional[Calls]:
     if not any(key in row for key in CALL_KEYS):
         return None
     if not all(key in row for key in CALL_KEYS):
-        raise ValueError(f"'call_input_tokens' and 'call_output_tokens' go together: {row!r}")
+        raise ValueError(f"'call_input_tokens' and 'call_output_tokens' go together: {_shown(row)}")
     for key in CALL_KEYS:
         v = row[key]
         if not isinstance(v, list) or not v or any(not _is_int(x) or x < 0 for x in v):
-            raise ValueError(f"{key!r} must be a non-empty list of integers >= 0: {row!r}")
+            raise ValueError(f"{_shown(key)} must be a non-empty list of integers >= 0: {_shown(row)}")
     a, b = row["call_input_tokens"], row["call_output_tokens"]
     if len(a) != len(b):
         raise ValueError("'call_input_tokens' and 'call_output_tokens' must have the same "
-                         f"length: {row!r}")
+                         f"length: {_shown(row)}")
     k = len(a)
     rd = sum((k - j) * x for j, x in enumerate(a)) + sum((k - j - 1) * y for j, y in enumerate(b))
     o = sum(b)
     if row["input_tokens"] != rd or row["output_tokens"] != o:
         raise ValueError(f"'input_tokens' must be what the row's calls read, {rd}, and "
-                         f"'output_tokens' what they write, {o}: {row!r}")
+                         f"'output_tokens' what they write, {o}: {_shown(row)}")
     return k, rd, sum(a), o, tuple(a), tuple(b)
 
 
@@ -93,22 +93,22 @@ def _points(points) -> List[dict]:
     for p in list(points):
         if not isinstance(p, dict) or set(p) - set(OPTIONAL_KEYS) != set(POINT_KEYS):
             raise ValueError(f"a point needs exactly the keys {list(POINT_KEYS)}, and "
-                             f"optionally 'work_calls' and 'cached_read_ratio': {p!r}")
+                             f"optionally 'work_calls' and 'cached_read_ratio': {_shown(p)}")
         for key in POINT_KEYS[:4]:
             if not _is_int(p[key]) or p[key] < 0:
-                raise ValueError(f"{key!r} must be an integer >= 0: {p!r}")
+                raise ValueError(f"{_shown(key)} must be an integer >= 0: {_shown(p)}")
             if p[key] > _MAX_TOKENS:  # DESIGN 4.2 v1.1173: 13.1 v1.1167's ceiling, before any cell
-                raise ValueError(f"{key!r} must be an integer from 0 to 2**53: {_shown(p)}")
+                raise ValueError(f"{_shown(key)} must be an integer from 0 to 2**53: {_shown(p)}")
         if not isinstance(p["inline_separate_call"], bool):
-            raise ValueError(f"'inline_separate_call' must be true or false: {p!r}")
+            raise ValueError(f"'inline_separate_call' must be true or false: {_shown(p)}")
         if "work_calls" in p and (not _is_int(p["work_calls"]) or p["work_calls"] < 1):
-            raise ValueError(f"'work_calls' must be an integer >= 1: {p!r}")
+            raise ValueError(f"'work_calls' must be an integer >= 1: {_shown(p)}")
         if "work_calls" in p and p["work_calls"] > _MAX_TOKENS:  # DESIGN 4.2 v1.1173
             raise ValueError(f"'work_calls' must be an integer from 1 to 2**53: {_shown(p)}")
         if "cached_read_ratio" in p:
             rho = p["cached_read_ratio"]
             if isinstance(rho, bool) or not isinstance(rho, (int, float)) or not 0 <= rho <= 1:
-                raise ValueError(f"'cached_read_ratio' must be a number from 0 to 1: {p!r}")
+                raise ValueError(f"'cached_read_ratio' must be a number from 0 to 1: {_shown(p)}")
         out.append({**{k: p[k] for k in POINT_KEYS}, **{k: p[k] for k in OPTIONAL_KEYS if k in p}})
     if not out:
         raise ValueError("no points")
@@ -143,24 +143,24 @@ def evaluate_delegation(rows, registry: Registry, bars, points, seeds=range(10),
         task, item, model, row = _row(raw)
         by_model = table.setdefault((task, item), {})
         if model in by_model:
-            raise ValueError(f"repeated outcome for task {task!r}, item {item!r}, "
-                             f"model {model!r}")
+            raise ValueError(f"repeated outcome for task {_shown(task)}, item {_shown(item)}, "
+                             f"model {_shown(model)}")
         by_model[model] = row
     models = sorted({m for by_model in table.values() for m in by_model})
     for m in models:
         if m not in registry:
-            raise ValueError(f"model {m!r} is not in the registry")
+            raise ValueError(f"model {_shown(m)} is not in the registry")
     for (task, item), by_model in sorted(table.items()):
         for m in models:
             if m not in by_model:
-                raise ValueError(f"incomplete matrix: no row for task {task!r}, item {item!r}, "
-                                 f"model {m!r}")
+                raise ValueError(f"incomplete matrix: no row for task {_shown(task)}, item {_shown(item)}, "
+                                 f"model {_shown(m)}")
     kinds: Dict[str, set] = {}
     for (task, _), by_model in table.items():
         kinds.setdefault(task, set()).update(r[3] is not None for r in by_model.values())
     for task in sorted(kinds):
         if len(kinds[task]) == 2:
-            raise ValueError(f"task {task!r}: either every row or no row carries per-call sizes")
+            raise ValueError(f"task {_shown(task)}: either every row or no row carries per-call sizes")
     per_call = sorted(task for task in kinds if kinds[task] == {True})
     bars, seeds, flavors = list(bars), list(seeds), list(flavors)
     _check_run_options(bars, seeds, flavors, min_samples, confidence, calibration_fraction)
@@ -168,7 +168,7 @@ def evaluate_delegation(rows, registry: Registry, bars, points, seeds=range(10),
     for index, p in enumerate(points):
         if p.get("work_calls", 1) > 1 and per_call:
             raise ValueError(f"point {index} sets 'work_calls' above 1 and task "
-                             f"{per_call[0]!r} has per-call sizes")
+                             f"{_shown(per_call[0])} has per-call sizes")
     parents = _parents(parents, models)
 
     task_items: Dict[str, List[str]] = {}
@@ -180,7 +180,7 @@ def evaluate_delegation(rows, registry: Registry, bars, points, seeds=range(10),
         for seed in seeds:
             cal, held = split_items(task_items[task], seed, calibration_fraction)
             if not cal or not held:
-                raise ValueError(f"task {task!r}, seed {seed}: the calibration or held-out "
+                raise ValueError(f"task {_shown(task)}, seed {seed}: the calibration or held-out "
                                  f"split is empty")
             calibrated[task, seed] = _calibrate(table, models, task, cal, held,
                                                 task in per_call)
@@ -260,7 +260,7 @@ def _router(registry, task, calibration, bar, min_samples, confidence) -> Router
 
 def _cell(table, registry, router, calibration, task, bar, flavor, index, point, parent,
           seed, paths, sums) -> dict:
-    where = f"task {task!r}, parent {parent!r}, point {index}"
+    where = f"task {_shown(task)}, parent {_shown(parent)}, point {index}"
     k_dec = calibration.get("k")
     try:
         decision = router.decide_delegation(

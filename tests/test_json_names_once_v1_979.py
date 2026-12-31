@@ -244,7 +244,8 @@ def test_json_value_parses_with_the_hook_and_names_a_name_given_twice():
     # from v1.1060 (row JSON5) the parse is `value = ...`, its depth check after the try
     for part in ("text = _json_text(path)", "value = json.loads(text, object_pairs_hook=_one_name_each)",
                  "except json.JSONDecodeError as exc:", "except _NameTwice:", "_name_twice(text)",
-                 "raise json.JSONDecodeError(f'{path}: duplicate name {name!r} in one object', text, pos) from None"):
+                 "raise json.JSONDecodeError(f'{path}: duplicate name {_shown(name)} in one object', text, pos) "
+                 "from None"):  # from v1.1183 (row SHOWN13)
         assert body.count(part) == 1, part
 
 

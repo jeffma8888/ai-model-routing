@@ -506,7 +506,7 @@ def decide_delegation(router: Router, task_name: str, parent_model: str,
 
     def refuse() -> NoModelClearsBar:
         # only reached when the delegate's select raised, so ``failed`` is set (13.5)
-        return NoModelClearsBar(f"no way to do task {task.name!r} inline or delegated",
+        return NoModelClearsBar(f"no way to do task {_shown(task.name)} inline or delegated",
                                 failed.candidates)
 
     # 13.5 v1.691: at or past an enabled cap no hand-off is advised; inline when the parent may and clears
@@ -514,7 +514,7 @@ def decide_delegation(router: Router, task_name: str, parent_model: str,
     if cap is not None and (depth or 0) >= cap:
         if block is None and parent_clears:
             return decision(INLINE, DEPTH_CAP, False)
-        raise NoModelClearsBar(f"no way to do task {task.name!r} ({DEPTH_CAP}): depth {depth or 0} is at or past "
+        raise NoModelClearsBar(f"no way to do task {_shown(task.name)} ({DEPTH_CAP}): depth {depth or 0} is at or past "
                                f"the task's max_delegation_depth {cap}, and the parent may not do it inline "
                                f"at the bar", route.candidates if route is not None else failed.candidates)
 

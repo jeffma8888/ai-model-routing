@@ -332,8 +332,9 @@ def test_the_checks_are_in_their_places_and_the_docstrings_name_the_rule():
         "self.shadow_route != self.shadow_route.strip()") < post.index("max_p95_ms must be None")
     check = inspect.getsource(router_module._check_router)
     assert "4.2 v1.1123" in router_module._check_router.__doc__
-    assert check.index("is not its task's name") < check.index(  # review iter-1111 nit 2: the raise itself
-        'raise ValueError(f"task {task.name!r}: shadow_route {task.shadow_route!r} is not a registry model")') \
+    assert check.index("is not its task's name") < check.index(  # review iter-1111 nit 2: the raise itself; v1.1183
+        'raise ValueError(f"task {_shown(task.name)}: shadow_route {_shown(task.shadow_route)} is not a registry '
+        'model")') \
         < check.index("stats must be a Stats")
     assert "From v1.1123 ``shadow_route`` has no white space at either end" in " ".join(Task.__doc__.split())
     assert "4.2 v1.1123" in Router.__doc__ and "shadow_route" in Router.__doc__

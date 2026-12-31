@@ -68,7 +68,7 @@ def _check_task_name(value: object) -> None:
     holds no white space right before or after an ``@`` (DESIGN 4.3 v1.1133), since no slice makes that key."""
     if type(value) is str and value and value == value.strip():
         if _spaced_at(value):  # DESIGN 4.3 v1.1133: a plain str here, so its repr cannot raise
-            raise ValueError(f"task name must have no white space beside '@', got {value!r}")
+            raise ValueError(f"task name must have no white space beside '@', got {_shown(value)}")
         return
     shown = _shown(value)
     raised = f"a value of type {type(value).__name__} whose repr raised"
@@ -82,7 +82,7 @@ def _check_families(task_name: str, value) -> Tuple[str, ...]:
     (5.2 v1.1091), an iterable of non-empty strings that is not a ``str`` or ``bytes``, read once, as a tuple; anything
     else a ``ValueError`` naming the task and the value, and a bad item by the item too. From DESIGN 4.1 v1.1100 an
     item with white space at either end is refused too, since no model's family has any."""
-    words = f"task {task_name!r}: exclude_families must be an iterable of non-empty strings, not a str or bytes, got "
+    words = f"task {_shown(task_name)}: exclude_families must be an iterable of non-empty strings, not a str or bytes, got "
     if isinstance(value, (str, bytes)):  # a str's items are its letters, so it would exclude no family it spells
         raise ValueError(f"{words}{_shown(value)}")
     try:
@@ -122,7 +122,7 @@ def _check_slice_name(task_name: str, value: object) -> None:
     this form, for the calls, the CLI, evaluate and the stats rows too (DESIGN 4.2 v1.1115)."""
     if is_slice_name(value):
         return
-    raise ValueError(f"task {task_name!r}: slice name must be a non-empty string without '@' and with no white space "
+    raise ValueError(f"task {_shown(task_name)}: slice name must be a non-empty string without '@' and with no white space "
                      f"at either end, got {_shown_slice(value)}")
 
 
@@ -132,17 +132,17 @@ def _check_prior_category(task_name: str, value: object) -> None:
     the value, shown by ``_shown_slice``, a subclass by its type too."""
     if value is None or (type(value) is str and value != "" and value == value.strip()):
         return
-    raise ValueError(f"task {task_name!r}: prior_category must be None or a non-empty string with no white space at "
+    raise ValueError(f"task {_shown(task_name)}: prior_category must be None or a non-empty string with no white space at "
                      f"either end, got {_shown_slice(value)}")
 
 
 def _check_slice(task_name: str, name, values) -> Dict[str, object]:
     _check_slice_name(task_name, name)  # DESIGN 4.2 v1.1114
     if not isinstance(values, Mapping):
-        raise ValueError(f"task {task_name!r}: slice {name!r} must be a mapping")
+        raise ValueError(f"task {_shown(task_name)}: slice {_shown(name)} must be a mapping")
     for key, value in values.items():
         if key not in SLICE_KEYS:
-            raise ValueError(f"task {task_name!r}: slice {name!r} has unknown key {_shown(key)}")
+            raise ValueError(f"task {_shown(task_name)}: slice {_shown(name)} has unknown key {_shown(key)}")
         if isinstance(value, bool):
             ok = False
         elif key == "bar":
@@ -152,7 +152,7 @@ def _check_slice(task_name: str, name, values) -> Dict[str, object]:
         else:  # DESIGN 4.2 v1.1156: a token count is at most 2**53
             ok = isinstance(value, int) and 0 <= value <= _MAX_TOKENS
         if not ok:
-            raise ValueError(f"task {task_name!r}: slice {name!r} has invalid {key} {_shown(value)}")
+            raise ValueError(f"task {_shown(task_name)}: slice {_shown(name)} has invalid {key} {_shown(value)}")
     return dict(values)
 
 
@@ -293,100 +293,100 @@ class Task:
         bar = self.bar  # DESIGN 4.2 v1.984: each number of its kind, as a slice's values are (v1.511)
         if isinstance(bar, bool) or not isinstance(bar, (int, float)) \
                 or not 0.0 <= bar <= 1.0:  # NaN and the infinities fail the range
-            raise ValueError(f"task {self.name!r}: bar must be a finite number in [0, 1] that is not a bool, "
+            raise ValueError(f"task {_shown(self.name)}: bar must be a finite number in [0, 1] that is not a bool, "
                              f"got {_shown(bar)}")
         if not _is_count(self.min_samples, 1):
-            raise ValueError(f"task {self.name!r}: min_samples must be an int >= 1 that is not a bool, "
+            raise ValueError(f"task {_shown(self.name)}: min_samples must be an int >= 1 that is not a bool, "
                              f"got {_shown(self.min_samples)}")
         confidence = self.confidence  # DESIGN 4.2 v1.1136: 4.3 v1.1073's rule for wilson_lower_bound, naming the value
         if isinstance(confidence, bool) or not isinstance(confidence, (int, float)) \
                 or not 0.0 < confidence < 1.0:  # NaN and the infinities fail the range
-            raise ValueError(f"task {self.name!r}: confidence must be a finite number in (0, 1) that is not a bool, "
+            raise ValueError(f"task {_shown(self.name)}: confidence must be a finite number in (0, 1) that is not a bool, "
                              f"got {_shown(confidence)}")
         # DESIGN 4.2 v1.1099: in the fields' order (v1.984), so after confidence and before the token counts
         object.__setattr__(self, "exclude_families", _check_families(self.name, self.exclude_families))
         for key in ("expected_input_tokens", "expected_output_tokens", "max_fallbacks"):
             value = getattr(self, key)
             if not _is_count(value, 0):
-                raise ValueError(f"task {self.name!r}: {key} must be an int >= 0 that is not a bool, "
+                raise ValueError(f"task {_shown(self.name)}: {key} must be an int >= 0 that is not a bool, "
                                  f"got {_shown(value)}")
             if key != "max_fallbacks" and value > _MAX_TOKENS:  # DESIGN 4.2 v1.1156: right after its v1.984 check
-                raise ValueError(f"task {self.name!r}: {key} must be an int from 0 to 2**53, got {_shown(value)}")
+                raise ValueError(f"task {_shown(self.name)}: {key} must be an int from 0 to 2**53, got {_shown(value)}")
         if self.on_no_model not in ON_NO_MODEL_CHOICES:
-            raise ValueError(f"task {self.name!r}: on_no_model must be one of {ON_NO_MODEL_CHOICES}")
+            raise ValueError(f"task {_shown(self.name)}: on_no_model must be one of {ON_NO_MODEL_CHOICES}")
         _check_prior_category(self.name, self.prior_category)  # DESIGN 4.2 v1.1126: the fields' order (v1.984)
         if not _is_bar_ms(self.timeout_s):  # DESIGN 4.2 v1.986: v1.628's rule for max_p95_ms, less its None
-            raise ValueError(f"task {self.name!r}: timeout_s must be a finite number above 0 that is not a bool, "
+            raise ValueError(f"task {_shown(self.name)}: timeout_s must be a finite number above 0 that is not a bool, "
                              f"got {_shown(self.timeout_s)}")
         if type(self.fallback_below_bar) is not bool:
-            raise ValueError(f"task {self.name!r}: fallback_below_bar must be a bool, "
+            raise ValueError(f"task {_shown(self.name)}: fallback_below_bar must be a bool, "
                              f"got {_shown(self.fallback_below_bar)}")
         if not isinstance(self.slices, Mapping):
-            raise ValueError(f"task {self.name!r}: slices must be a mapping")
+            raise ValueError(f"task {_shown(self.name)}: slices must be a mapping")
         if self.slices and "@" in self.name:
-            raise ValueError(f"task {self.name!r}: a task whose name holds '@' has no slices")
+            raise ValueError(f"task {_shown(self.name)}: a task whose name holds '@' has no slices")
         object.__setattr__(self, "slices", {name: _check_slice(self.name, name, values)
                                             for name, values in self.slices.items()})
         try:
             cascades = tuple(self.cascades)
         except TypeError:
-            raise ValueError(f"task {self.name!r}: cascades must be an iterable of Cascade, "
+            raise ValueError(f"task {_shown(self.name)}: cascades must be an iterable of Cascade, "
                              f"got {_shown(self.cascades)}") from None
         ids = set()
         for cascade in cascades:
             if not isinstance(cascade, Cascade):
-                raise ValueError(f"task {self.name!r}: each cascade must be a Cascade, "
+                raise ValueError(f"task {_shown(self.name)}: each cascade must be a Cascade, "
                                  f"got {_shown(cascade)}")
             if cascade.id in ids:
-                raise ValueError(f"task {self.name!r}: duplicate cascade {_shown(cascade.id)}")
+                raise ValueError(f"task {_shown(self.name)}: duplicate cascade {_shown(cascade.id)}")
             ids.add(cascade.id)
         object.__setattr__(self, "cascades", cascades)
         if not isinstance(self.failure_policy, str) or self.failure_policy not in FAILURE_POLICIES:
-            raise ValueError(f"task {self.name!r}: failure_policy must be one of "
+            raise ValueError(f"task {_shown(self.name)}: failure_policy must be one of "
                              f"{FAILURE_POLICIES}, got {_shown(self.failure_policy)}")
         rate = self.shadow_rate  # DESIGN 4.2 v1.607
         if isinstance(rate, bool) or not isinstance(rate, (int, float)) \
                 or not 0.0 <= rate <= 1.0:  # NaN and the infinities fail the range (iter-456 nit 1)
-            raise ValueError(f"task {self.name!r}: shadow_rate must be a finite number in "
+            raise ValueError(f"task {_shown(self.name)}: shadow_rate must be a finite number in "
                              f"[0, 1] that is not a bool, got {_shown(rate)}")
         if self.shadow_route is not None \
                 and (not isinstance(self.shadow_route, str) or not self.shadow_route):
-            raise ValueError(f"task {self.name!r}: shadow_route must be None or a non-empty "
+            raise ValueError(f"task {_shown(self.name)}: shadow_route must be None or a non-empty "
                              f"str, got {_shown(self.shadow_route)}")
         if self.shadow_route is not None and self.shadow_route != self.shadow_route.strip():  # DESIGN 4.2 v1.1123
-            raise ValueError(f"task {self.name!r}: shadow_route must be None or a non-empty "
+            raise ValueError(f"task {_shown(self.name)}: shadow_route must be None or a non-empty "
                              f"str, got {_shown(self.shadow_route)}, with white space at either end")
         if self.max_p95_ms is not None and not _is_bar_ms(self.max_p95_ms):  # DESIGN 4.2 v1.628
-            raise ValueError(f"task {self.name!r}: max_p95_ms must be None or a finite number above 0 "
+            raise ValueError(f"task {_shown(self.name)}: max_p95_ms must be None or a finite number above 0 "
                              f"that is not a bool, got {_shown(self.max_p95_ms)}")
         if not isinstance(self.latency_unknown, str) or self.latency_unknown not in LATENCY_UNKNOWN_CHOICES:
-            raise ValueError(f"task {self.name!r}: latency_unknown must be one of "
+            raise ValueError(f"task {_shown(self.name)}: latency_unknown must be one of "
                              f"{LATENCY_UNKNOWN_CHOICES}, got {_shown(self.latency_unknown)}")
         least = self.min_self_consistency  # DESIGN 4.2 v1.668
         if least is not None and (isinstance(least, bool) or not isinstance(least, (int, float))
                                   or not 0.0 <= least <= 1.0):  # NaN and the infinities fail the range
-            raise ValueError(f"task {self.name!r}: min_self_consistency must be None or a finite number in "
+            raise ValueError(f"task {_shown(self.name)}: min_self_consistency must be None or a finite number in "
                              f"[0, 1] that is not a bool, got {_shown(least)}")
         follow = self.min_delegation_follow  # DESIGN 4.2 v1.688
         if follow is not None and (isinstance(follow, bool) or not isinstance(follow, (int, float))
                                    or not 0.0 <= follow <= 1.0):  # NaN and the infinities fail the range
-            raise ValueError(f"task {self.name!r}: min_delegation_follow must be None or a finite number in "
+            raise ValueError(f"task {_shown(self.name)}: min_delegation_follow must be None or a finite number in "
                              f"[0, 1] that is not a bool, got {_shown(follow)}")
         cap = self.max_delegation_depth  # DESIGN 4.2 v1.691
         if cap is not None and (isinstance(cap, bool) or not isinstance(cap, int) or cap < 0):
-            raise ValueError(f"task {self.name!r}: max_delegation_depth must be None or an int >= 0 "
+            raise ValueError(f"task {_shown(self.name)}: max_delegation_depth must be None or an int >= 0 "
                              f"that is not a bool, got {_shown(cap)}")
         floor = self.min_cache_hit_rate  # DESIGN 4.2 v1.692
         if floor is not None and (isinstance(floor, bool) or not isinstance(floor, (int, float))
                                   or not 0.0 <= floor <= 1.0):  # NaN and the infinities fail the range
-            raise ValueError(f"task {self.name!r}: min_cache_hit_rate must be None or a finite number in "
+            raise ValueError(f"task {_shown(self.name)}: min_cache_hit_rate must be None or a finite number in "
                              f"[0, 1] that is not a bool, got {_shown(floor)}")
         calls = self.cache_miss_calls
         if isinstance(calls, bool) or not isinstance(calls, int) or calls < 1:
-            raise ValueError(f"task {self.name!r}: cache_miss_calls must be an int >= 1 that is not a bool, "
+            raise ValueError(f"task {_shown(self.name)}: cache_miss_calls must be an int >= 1 that is not a bool, "
                              f"got {_shown(calls)}")
         if type(self.batchable) is not bool:  # DESIGN 4.2 v1.767
-            raise ValueError(f"task {self.name!r}: batchable must be a bool, got {_shown(self.batchable)}")
+            raise ValueError(f"task {_shown(self.name)}: batchable must be a bool, got {_shown(self.batchable)}")
 
 
 _TASK_FIELDS = {f.name for f in fields(Task)}
@@ -395,18 +395,18 @@ _TASK_FIELDS = {f.name for f in fields(Task)}
 def _load_cascades(path: PathLike, value) -> Tuple[Cascade, ...]:
     """A task row's ``cascades``: a JSON list of objects with exactly the three keys."""
     if not isinstance(value, list):
-        raise ValueError(f"{path}: 'cascades' must be a list of objects, got {value!r}")
+        raise ValueError(f"{path}: 'cascades' must be a list of objects, got {_shown(value)}")
     cascades = []
     for obj in value:
         if not isinstance(obj, dict) or sorted(obj) != sorted(CASCADE_KEYS):
             raise ValueError(f"{path}: each cascade must be an object with exactly the keys "
-                             f"{', '.join(CASCADE_KEYS)}, got {obj!r}")
+                             f"{', '.join(CASCADE_KEYS)}, got {_shown(obj)}")
         try:
             cascade = Cascade(**obj)
         except ValueError as exc:
             raise ValueError(f"{path}: {exc}") from None
         if any(c.id == cascade.id for c in cascades):
-            raise ValueError(f"{path}: duplicate cascade {cascade.id!r}")
+            raise ValueError(f"{path}: duplicate cascade {_shown(cascade.id)}")
         cascades.append(cascade)
     return tuple(cascades)
 
@@ -433,11 +433,11 @@ def load_tasks(path: PathLike) -> Dict[str, Task]:
         try:
             task = Task(**values)
         except TypeError as exc:
-            raise ValueError(f"{path}: invalid task {row!r}: {exc}") from exc
+            raise ValueError(f"{path}: invalid task {_shown(row)}: {exc}") from exc
         except ValueError as exc:
             raise ValueError(f"{path}: {exc}") from exc  # DESIGN 4.2 v1.1135: the file first, the words kept
         if task.name in tasks:
-            raise ValueError(f"{path}: duplicate task name {task.name!r}")
+            raise ValueError(f"{path}: duplicate task name {_shown(task.name)}")
         tasks[task.name] = task
     return tasks
 
@@ -474,7 +474,7 @@ class Workflow:
         if type(self.id) is not str or self.id != self.id.strip():  # DESIGN 4.8 v1.1124: a task name's form
             raise ValueError(f"workflow {_shown_slice(self.id)}: id must be a non-empty string without '@' and "
                              "with no white space at either end")
-        name = f"workflow {self.id!r}"
+        name = f"workflow {_shown(self.id)}"
         if not isinstance(self.steps, (list, tuple)):
             raise ValueError(f"{name}: steps must be a list or tuple of task names, got {_shown(self.steps)}")
         steps = tuple(self.steps)
@@ -634,7 +634,7 @@ def _json_value(path: PathLike):
         raise json.JSONDecodeError(f"{path}: not JSON: {exc.msg}", exc.doc, exc.pos) from None
     except _NameTwice:
         name, pos = _name_twice(text)
-        raise json.JSONDecodeError(f"{path}: duplicate name {name!r} in one object", text, pos) from None
+        raise json.JSONDecodeError(f"{path}: duplicate name {_shown(name)} in one object", text, pos) from None
     except RecursionError:  # DESIGN 4.8 v1.1056 (row JSON3): a text nested deeper than the decoder reads
         raise ValueError(f"{path}: not JSON: nested too deep") from None
     except ValueError as exc:  # DESIGN 4.8 v1.1137 (row JSON6): an integer past the interpreter's digits limit
@@ -655,7 +655,7 @@ def _workflow_tasks(tasks) -> Optional[Dict[str, Task]]:
         raise ValueError(f"tasks must be None or a mapping of str to Task, got {type(tasks).__name__}")
     for key, task in pairs:
         if key != task.name:
-            raise ValueError(f"tasks key {key!r} is not its task's name {task.name!r}")
+            raise ValueError(f"tasks key {_shown(key)} is not its task's name {_shown(task.name)}")
     return dict(pairs)
 
 
@@ -675,22 +675,22 @@ def load_workflows(path: PathLike, tasks: Optional[Mapping[str, Task]] = None) -
     workflows: Dict[str, Workflow] = {}
     for row in raw["workflows"]:
         if not isinstance(row, dict):
-            raise ValueError(f"{path}: each workflow must be an object, got {row!r}")
+            raise ValueError(f"{path}: each workflow must be an object, got {_shown(row)}")
         unknown = sorted(set(row) - set(_WORKFLOW_FIELDS))
         if unknown:
             raise ValueError(f"{path}: unknown workflow fields {unknown}")
         missing = [key for key in _WORKFLOW_REQUIRED if key not in row]
         if missing:
-            raise ValueError(f"{path}: workflow {row.get('id')!r} lacks {missing}")
+            raise ValueError(f"{path}: workflow {_shown(row.get('id'))} lacks {missing}")
         try:
             workflow = Workflow(**row)
         except ValueError as exc:
             raise ValueError(f"{path}: {exc}") from None
         if workflow.id in workflows:
-            raise ValueError(f"{path}: duplicate workflow {workflow.id!r}")
+            raise ValueError(f"{path}: duplicate workflow {_shown(workflow.id)}")
         if names is not None:
             for step in workflow.steps:
                 if step not in names:  # DESIGN 4.8 v1.1124: the pairs checked, not the caller's mapping
-                    raise ValueError(f"{path}: workflow {workflow.id!r} step {step!r} is not a task")
+                    raise ValueError(f"{path}: workflow {_shown(workflow.id)} step {_shown(step)} is not a task")
         workflows[workflow.id] = workflow
     return workflows

@@ -185,7 +185,7 @@ def test_a_small_grid_evaluates_as_it_did():
 
 def test_the_code_reads_the_ceiling_where_the_block_says():
     source = inspect.getsource(delegation_eval._points)
-    assert "DESIGN 4.2 v1.1173" in source and "_MAX_TOKENS" in source and source.count("_shown(p)") == 2
+    assert "DESIGN 4.2 v1.1173" in source and "_MAX_TOKENS" in source and source.count("_shown(p)") == 7  # from v1.1183 (row SHOWN13)
     order = ["must be an integer >= 0", "must be an integer from 0 to 2**53", "'inline_separate_call' must be",
              "'work_calls' must be an integer >= 1", "'work_calls' must be an integer from 1 to 2**53",
              "'cached_read_ratio' must be"]

@@ -101,11 +101,11 @@ class WorkflowRun:
         which ``pair_workflow_outcomes`` pairs on, and a line without it keeps its four keys (DESIGN 7 v1.744).
         """
         if not isinstance(correct, bool):
-            raise ValueError(f"correct must be a bool, got {correct!r}")
+            raise ValueError(f"correct must be a bool, got {_shown(correct)}")
         if correct and self.failed_step is not None:
-            raise ValueError(f"run {self.run_id!r} failed at step {self.failed_step!r}, so it cannot pass")
+            raise ValueError(f"run {_shown(self.run_id)} failed at step {_shown(self.failed_step)}, so it cannot pass")
         if item is not None and (not isinstance(item, str) or not item):
-            raise ValueError(f"item must be None or a non-empty str, got {item!r}")
+            raise ValueError(f"item must be None or a non-empty str, got {_shown(item)}")
         line = {"workflow": self.workflow,
                 "routes": [{"step": step, "route": route} for step, route in self.routes],
                 "correct": correct, "cost_usd": self.cost_usd}
@@ -130,7 +130,7 @@ def estimate_prompt_tokens(messages: Iterable[Mapping], chars_per_token: float =
             or (isinstance(chars_per_token, float) and not math.isfinite(chars_per_token)) \
             or chars_per_token <= 0:
         raise ValueError(f"chars_per_token must be a finite number above 0, "
-                         f"got {chars_per_token!r}")
+                         f"got {_shown(chars_per_token)}")
     return _count_prompt_tokens(_check_estimate_messages(messages), chars_per_token)
 
 
@@ -188,7 +188,7 @@ def _stamp(value) -> str:
     try:
         _instant(value)
     except ValueError:
-        raise ValueError(f"now must return an ISO 8601 timestamp str, got {value!r}") from None
+        raise ValueError(f"now must return an ISO 8601 timestamp str, got {_shown(value)}") from None
     return value
 
 
@@ -196,7 +196,7 @@ def _call_id(value) -> str:
     """DESIGN 7 v1.1088: a value ``id_factory`` returned, taken when it is a non-empty ``str``, as v1.697 takes a
     ``session_id``; else a ``ValueError`` naming ``id_factory``, raised when the call starts."""
     if not isinstance(value, str) or not value:
-        raise ValueError(f"id_factory must return a non-empty str, got {value!r}")
+        raise ValueError(f"id_factory must return a non-empty str, got {_shown(value)}")
     return value
 
 
@@ -339,7 +339,7 @@ class Executor:
                              f"got {type(shadow_runner).__name__}")
         if max_sessions is not None and (isinstance(max_sessions, bool) or not isinstance(max_sessions, int)
                                          or max_sessions < 1):  # DESIGN 7 v1.704
-            raise ValueError(f"max_sessions must be None or an int >= 1, got {max_sessions!r}")
+            raise ValueError(f"max_sessions must be None or an int >= 1, got {_shown(max_sessions)}")
         if rate_limiter is not None and (isinstance(rate_limiter, type) or not all(
                 callable(getattr(rate_limiter, name, None)) for name in _LIMITER_METHODS)):  # DESIGN 7 v1.873
             raise ValueError("rate_limiter must be None, a RateLimiter or an object with callable reserve, "
@@ -347,7 +347,7 @@ class Executor:
         if open_after_errors is not None and (isinstance(open_after_errors, bool)
                                               or not isinstance(open_after_errors, int)
                                               or open_after_errors < 1):  # DESIGN 7 v1.836
-            raise ValueError(f"open_after_errors must be None or an int >= 1, got {open_after_errors!r}")
+            raise ValueError(f"open_after_errors must be None or an int >= 1, got {_shown(open_after_errors)}")
         open_seconds = _open_seconds(open_for_s)  # DESIGN 7 v1.836: checked whether or not a rule is set
         self.router = router
         self.provider = provider
@@ -480,7 +480,7 @@ class Executor:
         _check_provided(self.provider, "call")  # DESIGN 7 v1.1086: first, before any check, read, ID or hold
         _check_pin(pin_route, allow_below_bar)  # DESIGN 7 v1.639: before select, any ID or call
         if pinned_by is not None and (not isinstance(pinned_by, str) or not pinned_by):
-            raise ValueError(f"pinned_by must be None or a non-empty string, got {pinned_by!r}")
+            raise ValueError(f"pinned_by must be None or a non-empty string, got {_shown(pinned_by)}")
         if pin_route is not None and pinned_by is None:
             raise ValueError("a pinned call needs a pinned_by tag")
         if pinned_by is not None and pin_route is None:
@@ -513,8 +513,8 @@ class Executor:
                 if cascade is None:
                     continue
                 if cascade.signal not in signals or not callable(signals[cascade.signal]):
-                    raise ValueError(f"routed cascade {entry!r} needs a callable for its "
-                                     f"signal {cascade.signal!r} in signals")
+                    raise ValueError(f"routed cascade {_shown(entry)} needs a callable for its "
+                                     f"signal {_shown(cascade.signal)} in signals")
                 cascades[entry] = cascade
         routed = {proc.id: proc for proc in procedures}  # select checked them (5.2 v1.577)
         # DESIGN 7 v1.639: a pinned call is never shadowed, so no draw
@@ -690,7 +690,7 @@ class Executor:
                         extra["time_left_s"] = left
                 if left is not None and left <= 0:  # DESIGN 7 v1.900: no harness call, no reserve handle, no
                     # latency read; nan compares false
-                    exc = ProviderError(f"deadline of {deadline[1]!r} s reached before the harness call")
+                    exc = ProviderError(f"deadline of {_shown(deadline[1])} s reached before the harness call")
                     run, error, latency_ms = None, f"{type(exc).__name__}: {exc}", 0.0
                 else:
                     try:
@@ -753,7 +753,7 @@ class Executor:
             if cut:  # DESIGN 7 v1.899: after the throttle record
                 self._deadline_record(call_id, decision, label, call_tags, deadline[1], elapsed, cut)
             raise limited
-        message = f"all {len(attempts)} routed pairs failed for task {task_name!r}"
+        message = f"all {len(attempts)} routed pairs failed for task {_shown(task_name)}"
         if cut:  # DESIGN 7 v1.899: only after a cut
             message += f"; {len(cut)} not tried past the deadline"
         failed = AllModelsFailed(message, tuple(attempts), decision)
@@ -792,7 +792,7 @@ class Executor:
             if not state["open"]:
                 raise ValueError("reserve was called after its pair's harness call ended")
             if not isinstance(side, str) or side not in (root, leaf):
-                raise ValueError(f"side must be the pair's root {root!r} or leaf {leaf!r}, got {side!r}")
+                raise ValueError(f"side must be the pair's root {_shown(root)} or leaf {_shown(leaf)}, got {_shown(side)}")
             RateLimiter._checked(side, tokens)  # RateLimiter.reserve's checks and messages, with no limiter too
             if throttle is None:
                 return None
@@ -817,7 +817,7 @@ class Executor:
         # a guard from 4.2 v1.1123: a Router refuses such a route when it is built, but ``.tasks`` is the caller's
         # mapping, so an entry added or replaced after the build is read here and not checked (5.2 v1.1082)
         if task.shadow_route is not None and task.shadow_route not in registry:
-            raise ValueError(f"task {task_name!r}: shadow_route {task.shadow_route!r} is not "
+            raise ValueError(f"task {_shown(task_name)}: shadow_route {_shown(task.shadow_route)} is not "
                              f"a registry model")
         if tags and "shadow" in tags:
             raise ValueError("tag name shadow is set on a shadowed call's shadow; "
@@ -835,7 +835,7 @@ class Executor:
         value = self.random()
         if isinstance(value, bool) or not isinstance(value, (int, float)) \
                 or not 0.0 <= value < 1.0:  # review iter-456 must-fix 2
-            raise ValueError(f"random() must return a real number in [0, 1), got {value!r}")
+            raise ValueError(f"random() must return a real number in [0, 1), got {_shown(value)}")
         return target if value < task.shadow_rate else None
 
     def call_delegated(self, decision, messages: List[dict],
@@ -877,7 +877,7 @@ class Executor:
         if harness is None:  # DESIGN 7 v1.1086: first; a harness makes the hand-off's calls itself
             _check_provided(self.provider, "call_delegated")
         if decision.mode != DELEGATE:
-            raise ValueError(f"decision mode is {decision.mode!r}: inline work happens in the "
+            raise ValueError(f"decision mode is {_shown(decision.mode)}: inline work happens in the "
                              f"parent's own call, so there is no hand-off to run")
         if decision.route is None:
             raise ValueError("delegate decision has no route to run")
@@ -888,18 +888,18 @@ class Executor:
             raise ValueError("harness_reserves needs a harness")
         route, registry = decision.route, self.router.registry
         if harness is None and _pair_splits(registry, route.primary):  # DESIGN 7 v1.684
-            raise ValueError(f"delegate route {route.primary!r} is a pair: a pair from delegate_roots and "
+            raise ValueError(f"delegate route {_shown(route.primary)} is a pair: a pair from delegate_roots and "
                              f"delegate_leaves runs through a harness, so pass it as harness or run it "
                              f"with call_pair")
         sides: Dict[str, Tuple[str, str]] = {}
         if harness is not None:  # DESIGN 7 v1.685: the decision holds the pair IDs alone
             if not _pair_splits(registry, route.primary):
-                raise ValueError(f"harness runs a pair decision, and delegate route {route.primary!r} "
+                raise ValueError(f"harness runs a pair decision, and delegate route {_shown(route.primary)} "
                                  f"is no pair of a registry root and leaf")
             for entry in (route.primary, *route.fallbacks):
                 splits = _pair_splits(registry, entry)
                 if len(splits) != 1:
-                    raise ValueError(f"route entry {entry!r} does not split one way into a registry root "
+                    raise ValueError(f"route entry {_shown(entry)} does not split one way into a registry root "
                                      f"and leaf joined by '+', so its root and leaf cannot be told apart")
                 sides[entry] = splits[0]
         depth = getattr(decision, "depth", None)  # DESIGN 7 v1.691
@@ -913,7 +913,7 @@ class Executor:
         if harness is None:  # DESIGN 7 v1.906: each entry a registry model, before any clock read, ID or call
             for entry in (route.primary, *route.fallbacks):
                 if entry not in registry:
-                    raise ValueError(f"delegate route entry {entry!r} is no registry model, so a hand-off given "
+                    raise ValueError(f"delegate route entry {_shown(entry)} is no registry model, so a hand-off given "
                                      f"no harness cannot run it")
         call_tags["delegated"] = "true"
         call_tags["parent"] = decision.parent
@@ -977,13 +977,13 @@ class Executor:
             raise ValueError(f"decision must be a WorkflowDecision, got {type(decision).__name__}")
         chosen = decision.chosen
         if chosen.admitted is not True:
-            raise ValueError(f"the chosen combination of workflow {decision.workflow!r} was not admitted "
+            raise ValueError(f"the chosen combination of workflow {_shown(decision.workflow)} was not admitted "
                              f"({chosen.reason}), so there is no pick to run")
         routes = tuple((step, route) for step, route in chosen.routes)
         steps = [step for step, _ in routes]
         for step in steps:
             if step not in self.router.tasks:
-                raise KeyError(f"unknown task: {step!r}")
+                raise KeyError(f"unknown task: {_shown(step)}")
         if signals is not None and not isinstance(signals, Mapping):  # DESIGN 7 v1.734: .call's words
             raise ValueError(f"signals must be None or a mapping, got {type(signals).__name__}")
         if not isinstance(procedures, (list, tuple)) \
@@ -994,28 +994,28 @@ class Executor:
         by_proc: Dict[str, Procedure] = {}
         for proc in procedures:  # DESIGN 7 v1.734: select's checks (5.2 v1.577), before any ID
             if proc.id in by_proc:
-                raise ValueError(f"two procedures have the id {proc.id!r}")
+                raise ValueError(f"two procedures have the id {_shown(proc.id)}")
             if proc.id in registry:
-                raise ValueError(f"registry model {proc.id!r} has the id of a procedure")
+                raise ValueError(f"registry model {_shown(proc.id)} has the id of a procedure")
             by_proc[proc.id] = proc
         if signals is not None:  # DESIGN 7 v1.736: each step's select checks its cascades (5.2), so before any ID
             for step in steps:
                 task = self.router.tasks[step]
                 for cascade in task.cascades:
                     if cascade.id in registry:
-                        raise ValueError(f"registry model {cascade.id!r} has the id of a cascade "
-                                         f"of task {task.name!r}")
+                        raise ValueError(f"registry model {_shown(cascade.id)} has the id of a cascade "
+                                         f"of task {_shown(task.name)}")
         step_cascades: Dict[str, Dict[str, object]] = {}
         for step, route in routes:
             if route in registry or route in by_proc:
                 continue
             cascade = {c.id: c for c in self.router.tasks[step].cascades}.get(route)
             if cascade is None:
-                raise ValueError(f"step {step!r} route {route!r} is no registry model, cascade of its task "
+                raise ValueError(f"step {_shown(step)} route {_shown(route)} is no registry model, cascade of its task "
                                  f"or procedure of this run")
             if signals is None or cascade.signal not in signals or not callable(signals[cascade.signal]):
-                raise ValueError(f"step {step!r} route {route!r} is a cascade that needs a callable for its "
-                                 f"signal {cascade.signal!r} in signals")
+                raise ValueError(f"step {_shown(step)} route {_shown(route)} is a cascade that needs a callable for its "
+                                 f"signal {_shown(cascade.signal)} in signals")
             step_cascades[step] = {route: cascade}
         if policy is not None and not isinstance(policy, Policy):  # DESIGN 7 v1.742: .call's words (select's)
             raise ValueError(f"policy must be None or a Policy, got {type(policy).__name__}")
@@ -1026,23 +1026,23 @@ class Executor:
                 reason = self.router._step_route_rule(self.router.tasks[step], route, policy, set(excluded),
                                                       by_proc)
                 if reason is not None:
-                    raise ValueError(f"step {step!r} route {route!r} is {reason} under this run's policy or "
+                    raise ValueError(f"step {_shown(step)} route {_shown(route)} is {reason} under this run's policy or "
                                      f"exclusions")
         checked_by: Dict[str, str] = {}
         if workflow is not None:  # DESIGN 7 v1.748: after v1.742's checks, before the step_messages check
             if not isinstance(workflow, Workflow):
                 raise ValueError(f"workflow must be None or a Workflow, got {type(workflow).__name__}")
             if workflow.id != decision.workflow:
-                raise ValueError(f"workflow {workflow.id!r} is not the decision's workflow {decision.workflow!r}")
+                raise ValueError(f"workflow {_shown(workflow.id)} is not the decision's workflow {_shown(decision.workflow)}")
             if list(workflow.steps) != steps:
-                raise ValueError(f"workflow {workflow.id!r} has the steps {list(workflow.steps)}, "
+                raise ValueError(f"workflow {_shown(workflow.id)} has the steps {list(workflow.steps)}, "
                                  f"not the decision's {steps}")
             refused = self.router._check_rule(workflow, dict(routes), by_proc)
             if refused is not None:
                 checking, checked, reason = refused
                 chosen_routes = dict(routes)
-                raise ValueError(f"step {checking!r} route {chosen_routes[checking]!r} is {reason} for step "
-                                 f"{checked!r} route {chosen_routes[checked]!r} under the workflow's checks")
+                raise ValueError(f"step {_shown(checking)} route {_shown(chosen_routes[checking])} is {reason} for step "
+                                 f"{_shown(checked)} route {_shown(chosen_routes[checked])} under the workflow's checks")
             checked_by = dict(workflow.checks)
         label = None if policy is None else policy.label  # DESIGN 7 v1.742: on every record, as .call's (8.1 v1.642)
         if isinstance(step_messages, Mapping):
@@ -1051,16 +1051,16 @@ class Executor:
                                  f"got {sorted(step_messages)}")
             for step in steps:
                 if not isinstance(step_messages[step], list):
-                    raise ValueError(f"step_messages for step {step!r} must be a list, "
+                    raise ValueError(f"step_messages for step {_shown(step)} must be a list, "
                                      f"got {type(step_messages[step]).__name__}")
-                _check_messages(step_messages[step], f"step_messages for step {step!r}")  # DESIGN 7 v1.1076
+                _check_messages(step_messages[step], f"step_messages for step {_shown(step)}")  # DESIGN 7 v1.1076
         elif not callable(step_messages):
             raise ValueError(f"step_messages must be a mapping of step to messages or a callable, "
                              f"got {type(step_messages).__name__}")
         call_tags = _call_tags(tags, ("workflow", "workflow_run"), "call_workflow")  # DESIGN 7 v1.1074, then v1.732
         if isinstance(validate, Mapping):
             if any(key not in steps for key in validate) or not all(callable(v) for v in validate.values()):
-                raise ValueError(f"validate must map steps of {steps} to callables, got {dict(validate)!r}")
+                raise ValueError(f"validate must map steps of {steps} to callables, got {_shown(dict(validate))}")
         elif validate is not None and not callable(validate):
             raise ValueError(f"validate must be None, a callable or a mapping of step to callable, "
                              f"got {type(validate).__name__}")
@@ -1077,9 +1077,9 @@ class Executor:
             else:
                 messages = step_messages(step, tuple(results))
                 if not isinstance(messages, list):
-                    raise ValueError(f"step_messages returned {type(messages).__name__} for step {step!r}, "
+                    raise ValueError(f"step_messages returned {type(messages).__name__} for step {_shown(step)}, "
                                      f"not a list")
-                _check_messages(messages, f"step_messages for step {step!r}")  # DESIGN 7 v1.1076: before its select
+                _check_messages(messages, f"step_messages for step {_shown(step)}")  # DESIGN 7 v1.1076: before its select
             check = validate.get(step) if isinstance(validate, Mapping) else validate
             size = _count_prompt_tokens(messages)
             generator = None  # DESIGN 7 v1.748: the model that answered the step this one checks, if any
@@ -1102,8 +1102,8 @@ class Executor:
                     if cascade is None:
                         continue
                     if cascade.signal not in signals or not callable(signals[cascade.signal]):
-                        raise ValueError(f"routed cascade {entry!r} needs a callable for its "
-                                         f"signal {cascade.signal!r} in signals")
+                        raise ValueError(f"routed cascade {_shown(entry)} needs a callable for its "
+                                         f"signal {_shown(cascade.signal)} in signals")
                     cascades[entry] = cascade
             answered: List[str] = []
             try:
@@ -1176,11 +1176,11 @@ class Executor:
         if not isinstance(decision, DelegationDecision):
             raise ValueError(f"decision must be a DelegationDecision, got {type(decision).__name__}")
         if not (isinstance(decision.mode, str) and decision.mode in (INLINE, DELEGATE)):
-            raise ValueError(f"decision mode must be 'inline' or 'delegate', got {decision.mode!r}")
+            raise ValueError(f"decision mode must be 'inline' or 'delegate', got {_shown(decision.mode)}")
         if not (isinstance(actual_mode, str) and actual_mode in (INLINE, DELEGATE)):
-            raise ValueError(f"actual_mode must be 'inline' or 'delegate', got {actual_mode!r}")
+            raise ValueError(f"actual_mode must be 'inline' or 'delegate', got {_shown(actual_mode)}")
         if not isinstance(input_tokens, int) or isinstance(input_tokens, bool) or input_tokens < 0:
-            raise ValueError(f"input_tokens must be an int >= 0, got {input_tokens!r}")
+            raise ValueError(f"input_tokens must be an int >= 0, got {_shown(input_tokens)}")
         tags = _call_tags(tags)  # DESIGN 7 v1.687's check, which the entry points share from v1.1074
         rec = {"ts": _stamp(self.now()), "call_id": _call_id(self.id_factory()), "task": decision.task,
                "flavor": decision.flavor, "parent": decision.parent, "advised_mode": decision.mode,
@@ -1209,7 +1209,7 @@ class Executor:
         if shadow is not None:  # DESIGN 7 and 8.1 v1.607: both IDs before any provider call
             shadow_id = _call_id(self.id_factory())
             if shadow_id == call_id:  # review iter-456 must-fix 1
-                raise ValueError(f"id_factory returned {call_id!r} again for the call's shadow")
+                raise ValueError(f"id_factory returned {_shown(call_id)} again for the call's shadow")
             # 8.1 v1.618: and whether the call was given a check, on both calls' records
             pair = {"pair_id": call_id, "shadow": False, "checked": validate is not None}
         order = (decision.primary, *decision.fallbacks)
@@ -1440,7 +1440,7 @@ class Executor:
             if cut and noted is not None:  # DESIGN 7 v1.878: after the throttle record
                 noted(deadline[1], elapsed, cut)
             raise limited
-        message = f"all {len(attempts)} routed models failed for task {task_name!r}"
+        message = f"all {len(attempts)} routed models failed for task {_shown(task_name)}"
         if health:  # DESIGN 7 v1.836: only after a skip
             message += f"; {len(health)} skipped while open"
         if cut:  # DESIGN 7 v1.876: only after a cut
@@ -1633,8 +1633,8 @@ class Executor:
                 until = opened[proc.model]
                 health.append({"entry": proc.id, "model": proc.model, "until": until})
                 if until is None:  # DESIGN 7 v1.840: another call holds the model's trial
-                    raise ProviderError(f"model {proc.model!r} has a trial in another call: no provider call")
-                raise ProviderError(f"model {proc.model!r} is open until {until!r}: no provider call")
+                    raise ProviderError(f"model {_shown(proc.model)} has a trial in another call: no provider call")
+                raise ProviderError(f"model {_shown(proc.model)} is open until {_shown(until)}: no provider call")
             if throttle is not None:  # DESIGN 7 v1.795: at this call's own bound, before its hold and call
                 refused = self._reserve(proc.id, proc.model, throttle,
                                         _bound(task, decision, call_messages, None))
@@ -1767,7 +1767,7 @@ class Executor:
         if takes or (deadline is not None and any_provider):  # DESIGN 7 v1.905: at the same start read
             left = deadline[1] - (start - deadline[0])
             if left <= 0:  # no call: no health count, no close, no second read; nan compares false
-                exc = ProviderError(f"deadline of {deadline[1]!r} s reached before the provider call")
+                exc = ProviderError(f"deadline of {_shown(deadline[1])} s reached before the provider call")
                 return Attempt(model_id, "error", f"{type(exc).__name__}: {exc}", 0.0, 0, 0, 0.0), None, exc
             if takes and math.isfinite(left):  # DESIGN 7 v1.905: the keyword only to a provider that takes it
                 extra["time_left_s"] = left
@@ -1972,12 +1972,12 @@ def _check_counts(model_id: str, completion) -> None:
     for key in ("input_tokens", "output_tokens"):
         value = getattr(completion, key)
         if not isinstance(value, int) or isinstance(value, bool) or value < 0:
-            raise ValueError(f"provider completion of {model_id!r}: {key} must be an int >= 0, "
+            raise ValueError(f"provider completion of {_shown(model_id)}: {key} must be an int >= 0, "
                              f"got {_shown(value)}")
         try:
             float(value)
         except OverflowError:
-            raise ValueError(f"provider completion of {model_id!r}: {key} is too large for a float to price, "
+            raise ValueError(f"provider completion of {_shown(model_id)}: {key} is too large for a float to price, "
                              f"got {_shown(value)}") from None
 
 
@@ -1997,7 +1997,7 @@ def _pair_run(run) -> Tuple[int, int, int, int]:
             isinstance(run.get(key), int) and not isinstance(run[key], bool) and run[key] >= 0
             for key in _SIDE_TOTALS):
         raise ValueError(f"harness must return a mapping of a str text and {', '.join(_SIDE_TOTALS)}, "
-                         f"each an int >= 0, got {run!r}")
+                         f"each an int >= 0, got {_shown(run)}")
     return tuple(run[key] for key in _SIDE_TOTALS)
 
 
@@ -2054,7 +2054,7 @@ def _deadline_seconds(value) -> Optional[float]:
             seconds = math.inf
         if math.isfinite(seconds) and seconds > 0:
             return seconds
-    raise ValueError(f"deadline_s must be None or a finite number above 0, got {value!r}")
+    raise ValueError(f"deadline_s must be None or a finite number above 0, got {_shown(value)}")
 
 
 def _open_seconds(value) -> float:
@@ -2066,23 +2066,23 @@ def _open_seconds(value) -> float:
             seconds = math.inf
         if math.isfinite(seconds) and seconds > 0:
             return seconds
-    raise ValueError(f"open_for_s must be a finite number above 0, got {value!r}")
+    raise ValueError(f"open_for_s must be a finite number above 0, got {_shown(value)}")
 
 
 def _check_reserves(harness_reserves) -> None:
     if not isinstance(harness_reserves, bool):  # DESIGN 7 v1.818
-        raise ValueError(f"harness_reserves must be a bool, got {harness_reserves!r}")
+        raise ValueError(f"harness_reserves must be a bool, got {_shown(harness_reserves)}")
 
 
 def _check_session_id(session_id) -> None:
     if not isinstance(session_id, str) or not session_id:  # DESIGN 7 v1.697
-        raise ValueError(f"session_id must be None or a non-empty string, got {session_id!r}")
+        raise ValueError(f"session_id must be None or a non-empty string, got {_shown(session_id)}")
 
 
 def _call_tags(tags, reserved: Tuple[str, ...] = (), by: str = "") -> Dict[str, str]:
     if tags is not None and not (isinstance(tags, Mapping) and all(  # DESIGN 7 v1.1074: v1.687's rule everywhere
             isinstance(key, str) and isinstance(value, str) for key, value in tags.items())):
-        raise ValueError(f"tags must be None or a mapping of str to str, got {tags!r}")
+        raise ValueError(f"tags must be None or a mapping of str to str, got {_shown(tags)}")
     tags = dict(tags or {})  # DESIGN 7 v1.1074: the one copy the call's records read, taken at the check
     if not all(_plain(key) and _plain(value) for key, value in tags.items()):  # 7 v1.1109: 4.6 v1.1108's form
         raise ValueError("tags keys and values must be non-empty strings with no white space at either end, "

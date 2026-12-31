@@ -15,6 +15,7 @@ from collections.abc import Mapping
 from copy import deepcopy
 from dataclasses import dataclass
 from typing import Callable, Dict, List, Optional, Protocol, Tuple
+from .tasks import _shown
 
 
 @dataclass(frozen=True)
@@ -105,7 +106,7 @@ class FakeProvider:
         self.calls.append((model_id, messages))
         self.call_options.append(None if options is None else deepcopy(options))
         if model_id not in self.script:
-            raise ProviderError(f"no scripted response for model {model_id!r}")
+            raise ProviderError(f"no scripted response for model {_shown(model_id)}")
         return self.script[model_id](messages)
 
 
@@ -196,11 +197,10 @@ class OpenAICompatibleProvider:
         request_body = {"model": self.model_map.get(model_id, model_id), "messages": messages}
         if options is not None:
             if not isinstance(options, Mapping):
-                raise ValueError(f"options must be None or a mapping, "
-                                 f"got {type(options).__name__}")
+                raise ValueError(f"options must be None or a mapping, got {type(options).__name__}")
             refused = [key for key in options if key in RESERVED_OPTIONS]
             if refused:
-                raise ValueError(f"option {refused[0]!r} is refused: the adapter sets model and "
+                raise ValueError(f"option {_shown(refused[0])} is refused: the adapter sets model and "
                                  f"messages and reads one JSON response, not a stream")
             request_body.update(options)
         left = None if time_left_s is None else _time_left(time_left_s)  # DESIGN 6 v1.879
@@ -246,7 +246,7 @@ class OpenAICompatibleProvider:
                                                 + _name_and_detail(exc), key))
         if failure is None and stopped is not None:
             failure = ProviderError(self._clean(f"request to {self.display_url} ran out of its time left of "
-                                                f"{left!r} s after {stopped} body bytes", key))
+                                                f"{_shown(left)} s after {stopped} body bytes", key))
         if failure is not None:
             raise failure from None
         try:

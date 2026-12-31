@@ -49,15 +49,15 @@ def _check_prompt_tokens(prompt_tokens) -> None:
     if prompt_tokens is None:
         return
     if isinstance(prompt_tokens, bool) or not isinstance(prompt_tokens, int) or prompt_tokens < 0:
-        raise ValueError(f"prompt_tokens must be an integer >= 0, got {prompt_tokens!r}")
+        raise ValueError(f"prompt_tokens must be an integer >= 0, got {_shown(prompt_tokens)}")
 
 
 def _check_pin(pin_route, allow_below_bar) -> None:
     """A call's pin keywords (DESIGN 5.2 v1.639), checked right after ``policy``."""
     if pin_route is not None and (not isinstance(pin_route, str) or not pin_route):
-        raise ValueError(f"pin_route must be None or a non-empty string, got {pin_route!r}")
+        raise ValueError(f"pin_route must be None or a non-empty string, got {_shown(pin_route)}")
     if not isinstance(allow_below_bar, bool):
-        raise ValueError(f"allow_below_bar must be a bool, got {allow_below_bar!r}")
+        raise ValueError(f"allow_below_bar must be a bool, got {_shown(allow_below_bar)}")
     if allow_below_bar and pin_route is None:
         raise ValueError("allow_below_bar needs a pin_route")
 
@@ -66,9 +66,9 @@ def _check_session(session_route, session_warm) -> None:
     """The session keywords' checks, in the order DESIGN 5.2 v1.695 gives them (v1.700 dropped
     the refusal of cascades and procedures)."""
     if session_route is not None and (not isinstance(session_route, str) or not session_route):
-        raise ValueError(f"session_route must be None or a non-empty str, got {session_route!r}")
+        raise ValueError(f"session_route must be None or a non-empty str, got {_shown(session_route)}")
     if not isinstance(session_warm, bool):
-        raise ValueError(f"session_warm must be a bool, got {session_warm!r}")
+        raise ValueError(f"session_warm must be a bool, got {_shown(session_warm)}")
     if session_warm and session_route is None:
         raise ValueError("session_warm=True needs a session_route")
 
@@ -76,7 +76,7 @@ def _check_session(session_route, session_warm) -> None:
 def _check_live(live) -> None:
     """A call's ``live`` keyword (DESIGN 5.2 v1.785): a bool, True for a call sent to the provider at once."""
     if not isinstance(live, bool):
-        raise ValueError(f"live must be a bool, got {live!r}")
+        raise ValueError(f"live must be a bool, got {_shown(live)}")
 
 
 def _check_router(registry, tasks, stats, priors) -> None:
@@ -92,12 +92,12 @@ def _check_router(registry, tasks, stats, priors) -> None:
         raise ValueError(f"tasks must be a mapping of task name to Task, got {type(tasks).__name__}")
     for key, task in tasks.items():
         if not isinstance(task, Task):
-            raise ValueError(f"tasks[{key!r}] must be a Task, got {type(task).__name__}")
+            raise ValueError(f"tasks[{_shown(key)}] must be a Task, got {type(task).__name__}")
         if key != task.name:
-            raise ValueError(f"tasks key {key!r} is not its task's name {task.name!r}")
+            raise ValueError(f"tasks key {_shown(key)} is not its task's name {_shown(task.name)}")
         if task.shadow_rate > 0 and task.shadow_route is not None and task.shadow_route not in registry:
             # DESIGN 4.2 v1.1123, in 7 v1.607's words
-            raise ValueError(f"task {task.name!r}: shadow_route {task.shadow_route!r} is not a registry model")
+            raise ValueError(f"task {_shown(task.name)}: shadow_route {_shown(task.shadow_route)} is not a registry model")
     if not isinstance(stats, Stats):
         raise ValueError(f"stats must be a Stats, got {type(stats).__name__}")
     if priors is not None and not isinstance(priors, Priors):
@@ -115,7 +115,7 @@ def _names(value, field_name: str) -> Optional[Tuple[str, ...]]:
     if value is None:
         return None
     if not isinstance(value, (list, tuple)) or not all(isinstance(v, str) and v for v in value):
-        raise ValueError(f"{field_name} must be None or a list or tuple of non-empty strings, got {value!r}")
+        raise ValueError(f"{field_name} must be None or a list or tuple of non-empty strings, got {_shown(value)}")
     return tuple(value)
 
 
@@ -126,8 +126,8 @@ def _families(value) -> Optional[Tuple[str, ...]]:
     names = _names(value, "allowed_families")  # v1.622's check of the whole value first, its words kept
     for item in names or ():
         if item != item.strip():
-            raise ValueError(f"allowed_families must be None or a list or tuple of non-empty strings, got {value!r}, "
-                             f"which holds {item!r}, with white space at either end")
+            raise ValueError(f"allowed_families must be None or a list or tuple of non-empty strings, got {_shown(value)}, "
+                             f"which holds {_shown(item)}, with white space at either end")
     return names
 
 
@@ -136,9 +136,9 @@ def _check_region(value: object) -> None:
     that equals its own ``.strip()``, since no model's ``regions`` entry has white space at either end, so a padded
     region would admit no model; stored as given (review iter-1109 nit 1: it returns nothing, as ``_check_regions``)."""
     if value is not None and (not isinstance(value, str) or not value):
-        raise ValueError(f"region must be None or a non-empty string, got {value!r}")
+        raise ValueError(f"region must be None or a non-empty string, got {_shown(value)}")
     if value is not None and value != value.strip():
-        raise ValueError(f"region must be None or a non-empty string, got {value!r}, with white space at either end")
+        raise ValueError(f"region must be None or a non-empty string, got {_shown(value)}, with white space at either end")
 
 
 def _exclusions(value) -> Tuple[str, ...]:
@@ -183,11 +183,11 @@ class Policy:
         object.__setattr__(self, "allowed_families", _families(self.allowed_families))
         _check_region(self.region)  # DESIGN 5.1 v1.622 and v1.1122
         if not isinstance(self.require_zdr, bool):
-            raise ValueError(f"require_zdr must be a bool, got {self.require_zdr!r}")
+            raise ValueError(f"require_zdr must be a bool, got {_shown(self.require_zdr)}")
         if self.name is not None and (not isinstance(self.name, str) or not self.name
                                       or self.name.startswith(_DIGEST_PREFIX)):  # DESIGN 5.1 v1.642
             raise ValueError(f"name must be None or a non-empty string that does not start with "
-                             f"{_DIGEST_PREFIX!r}, got {self.name!r}")
+                             f"{_shown(_DIGEST_PREFIX)}, got {_shown(self.name)}")
 
     @property
     def label(self) -> Optional[str]:
@@ -478,7 +478,7 @@ def _candidate_dict(candidate: Candidate, timed: bool = False) -> dict:
 def _workflow_refusal(workflow: Workflow, candidates: Sequence[WorkflowCandidate]) -> str:
     """``select_workflow``'s message when it admits none (DESIGN 4.8 v1.759): v1.711's, naming the bar, when a
     candidate is ``below_bar`` or there is none; else each reason with its count, the most first, then by name."""
-    head = f"no combination of workflow {workflow.id!r}"
+    head = f"no combination of workflow {_shown(workflow.id)}"
     if not candidates or any(c.reason == BELOW_BAR for c in candidates):
         return f"{head} clears its bar {workflow.bar} ({len(candidates)} weighed)"
     counts: Dict[str, int] = {}
@@ -626,13 +626,13 @@ class Router:
         can be chosen under the task's ``on_no_model`` policy.
         """
         if flavor not in FLAVORS:
-            raise ValueError(f"unknown flavor {flavor!r}; expected one of {FLAVORS}")
+            raise ValueError(f"unknown flavor {_shown(flavor)}; expected one of {FLAVORS}")
         _check_prompt_tokens(prompt_tokens)
         if slice is not None and not is_slice_name(slice):  # DESIGN 4.2 v1.1115
             raise ValueError("slice must be a non-empty string without '@' and with no white space at either end, "
                              f"got {_shown_slice(slice)}")
         if not isinstance(cascades, bool):
-            raise ValueError(f"cascades must be a bool, got {cascades!r}")
+            raise ValueError(f"cascades must be a bool, got {_shown(cascades)}")
         if not isinstance(procedures, (list, tuple)) \
                 or not all(isinstance(proc, Procedure) for proc in procedures):
             raise ValueError("procedures must be a list or tuple of Procedure, "
@@ -643,31 +643,31 @@ class Router:
         _check_session(session_route, session_warm)  # DESIGN 5.2 v1.695
         _check_live(live)  # DESIGN 5.2 v1.785
         if task_name not in self.tasks:
-            raise KeyError(f"unknown task: {task_name!r}")
+            raise KeyError(f"unknown task: {_shown(task_name)}")
         base = self.tasks[task_name]
         task = base
         if slice is not None:
             key = f"{base.name}@{slice}"
             if "@" in base.name:
-                raise ValueError(f"task {base.name!r} holds '@', so it cannot be sliced")
+                raise ValueError(f"task {_shown(base.name)} holds '@', so it cannot be sliced")
             if key in self.tasks:
-                raise ValueError(f"slice key {key!r} is also a task of this router")
+                raise ValueError(f"slice key {_shown(key)} is also a task of this router")
             task = replace(base, name=key, slices={}, **base.slices.get(slice, {}))
         routed = task.cascades if cascades else ()
         for cascade in routed:
             if cascade.id in self.registry:
-                raise ValueError(f"registry model {cascade.id!r} has the id of a cascade "
-                                 f"of task {base.name!r}")
+                raise ValueError(f"registry model {_shown(cascade.id)} has the id of a cascade "
+                                 f"of task {_shown(base.name)}")
         seen = set()
         for proc in procedures:  # DESIGN 5.2 v1.577: one stats key per route
             if proc.id in seen:
-                raise ValueError(f"two procedures have the id {proc.id!r}")
+                raise ValueError(f"two procedures have the id {_shown(proc.id)}")
             seen.add(proc.id)
             if proc.id in self.registry:
-                raise ValueError(f"registry model {proc.id!r} has the id of a procedure")
+                raise ValueError(f"registry model {_shown(proc.id)} has the id of a procedure")
         no_prior = {cascade.id for cascade in routed} | seen
         if session_route in no_prior:  # DESIGN 5.2 v1.700: a prompt cache is one model's
-            raise ValueError(f"session_route {session_route!r} is the id of a cascade or procedure "
+            raise ValueError(f"session_route {_shown(session_route)} is the id of a cascade or procedure "
                              f"of this call, not a model")
         excluded = set(_exclusions(exclude_models))  # DESIGN 5.2 v1.1091: checked where it is read
         generator_base = generator_family = None
@@ -747,20 +747,20 @@ class Router:
         for an unknown task, root, leaf or generator; :class:`NoModelClearsBar` as ``select`` does.
         """
         if flavor not in FLAVORS:
-            raise ValueError(f"unknown flavor {flavor!r}; expected one of {FLAVORS}")
+            raise ValueError(f"unknown flavor {_shown(flavor)}; expected one of {FLAVORS}")
         if policy is not None and not isinstance(policy, Policy):
             raise ValueError(f"policy must be None or a Policy, got {type(policy).__name__}")
         _check_live(live)  # DESIGN 5.2 v1.785
         if task_name not in self.tasks:
-            raise KeyError(f"unknown task: {task_name!r}")
+            raise KeyError(f"unknown task: {_shown(task_name)}")
         task = self.tasks[task_name]
         sides = []
         for label, ids in (("roots", roots), ("leaves", leaves)):
             if not isinstance(ids, (list, tuple)) or not ids \
                     or not all(isinstance(model_id, str) for model_id in ids):
-                raise ValueError(f"{label} must be a non-empty list or tuple of model IDs, got {ids!r}")
+                raise ValueError(f"{label} must be a non-empty list or tuple of model IDs, got {_shown(ids)}")
             if len(set(ids)) != len(ids):
-                raise ValueError(f"{label} names a model twice: {list(ids)!r}")
+                raise ValueError(f"{label} names a model twice: {_shown(list(ids))}")
             sides.append([self.registry.get(model_id) for model_id in ids])
         excluded = set(_exclusions(exclude_models))  # DESIGN 5.2 v1.1091: checked where it is read
         generator_base = generator_family = None
@@ -771,7 +771,7 @@ class Router:
         for root, leaf in pairs:
             pair_id = f"{root.id}+{leaf.id}"
             if pair_id in self.registry:
-                raise ValueError(f"registry model {pair_id!r} has the id of a pair")
+                raise ValueError(f"registry model {_shown(pair_id)} has the id of a pair")
         batch = not live and self._at_batch_rates(task, flavor)  # DESIGN 5.2 v1.768 and v1.785
         candidates = tuple(self._pair_candidate(task, root, leaf, flavor, excluded, generator_base,
                                                 generator_family, policy, batch)
@@ -805,12 +805,12 @@ class Router:
         is weighed, else each reason with its count (v1.759).
         """
         if not isinstance(workflow, Workflow):
-            raise ValueError(f"workflow must be a Workflow, got {workflow!r}")
+            raise ValueError(f"workflow must be a Workflow, got {_shown(workflow)}")
         if flavor not in FLAVORS:
-            raise ValueError(f"unknown flavor {flavor!r}; expected one of {FLAVORS}")
+            raise ValueError(f"unknown flavor {_shown(flavor)}; expected one of {FLAVORS}")
         if isinstance(max_combinations, bool) or not isinstance(max_combinations, int) \
                 or max_combinations < 1:
-            raise ValueError(f"max_combinations must be an int of at least 1, got {max_combinations!r}")
+            raise ValueError(f"max_combinations must be an int of at least 1, got {_shown(max_combinations)}")
         if policy is not None and not isinstance(policy, Policy):  # DESIGN 4.8 v1.739, select's words
             raise ValueError(f"policy must be None or a Policy, got {type(policy).__name__}")
         # DESIGN 4.8 v1.741: the procedures checks in call_workflow's words (7 v1.734)
@@ -821,17 +821,17 @@ class Router:
         by_proc: Dict[str, Procedure] = {}
         for proc in procedures:
             if proc.id in by_proc:
-                raise ValueError(f"two procedures have the id {proc.id!r}")
+                raise ValueError(f"two procedures have the id {_shown(proc.id)}")
             if proc.id in self.registry:
-                raise ValueError(f"registry model {proc.id!r} has the id of a procedure")
+                raise ValueError(f"registry model {_shown(proc.id)} has the id of a procedure")
             by_proc[proc.id] = proc
         excluded = set(_exclusions(exclude_models))  # DESIGN 5.2 v1.1091: checked where it is read
         for step in workflow.steps:
             if step not in self.tasks:
-                raise KeyError(f"unknown task: {step!r} (a step of workflow {workflow.id!r})")
+                raise KeyError(f"unknown task: {_shown(step)} (a step of workflow {_shown(workflow.id)})")
         count = len(self.stats.workflow_runs(workflow.id))
         if count > max_combinations:
-            raise ValueError(f"workflow {workflow.id!r} has {count} combinations in stats, over "
+            raise ValueError(f"workflow {_shown(workflow.id)} has {count} combinations in stats, over "
                              f"max_combinations={max_combinations}")
         candidates = tuple(workflow_candidates(workflow, self.stats))
         if policy is not None or excluded:  # DESIGN 4.8 v1.739; without them v1.711's candidates
@@ -1048,7 +1048,7 @@ class Router:
                                   under=frozenset(c.model_id for c in under),
                                   name=name, slice_name=slice_name, pick_reason=pick_reason)
 
-        where = f"task {name!r}" + ("" if slice_name is None else f" slice {slice_name!r}")
+        where = f"task {_shown(name)}" + ("" if slice_name is None else f" slice {_shown(slice_name)}")
         if task.on_no_model == "refuse":
             raise NoModelClearsBar(
                 f"no model clears the bar {task.bar} for {where}", candidates)
@@ -1077,7 +1077,7 @@ class Router:
         lacked = ""
         if task.prior_category is not None and isinstance(categories, abc.Mapping) \
                 and task.prior_category not in categories:  # DESIGN 4.2 v1.1126
-            lacked = f": prior_category {task.prior_category!r} is not a priors category"
+            lacked = f": prior_category {_shown(task.prior_category)} is not a priors category"
         raise NoModelClearsBar(
             f"no eligible measured or prior-scored model for {where}{lacked}", candidates)
 
@@ -1145,15 +1145,15 @@ class Router:
         """The decision of a pinned call (DESIGN 5.2 v1.639): the pin alone, or a refusal."""
         by_id = {c.model_id: c for c in candidates}
         if pin_route not in by_id:
-            raise ValueError(f"pin_route {pin_route!r} is no route of this call: a registry model, "
+            raise ValueError(f"pin_route {_shown(pin_route)} is no route of this call: a registry model, "
                              f"a cascade of the task with cascades=True or one of procedures")
         pinned = by_id[pin_route]
-        where = f"task {name!r}" + ("" if slice_name is None else f" slice {slice_name!r}")
+        where = f"task {_shown(name)}" + ("" if slice_name is None else f" slice {_shown(slice_name)}")
         if not pinned.eligible:
-            raise NoModelClearsBar(f"pinned route {pin_route!r} is {pinned.reason} for {where}; "
+            raise NoModelClearsBar(f"pinned route {_shown(pin_route)} is {pinned.reason} for {where}; "
                                    f"a pin keeps rules 1 to 5h", candidates)  # 5.2 v1.668
         if not pinned.passes and not allow_below_bar:
-            raise NoModelClearsBar(f"pinned route {pin_route!r} is {pinned.reason} for {where}; "
+            raise NoModelClearsBar(f"pinned route {_shown(pin_route)} is {pinned.reason} for {where}; "
                                    f"pass allow_below_bar=True to run it under the bar", candidates)
         return self._decision(task, flavor, [pinned], not pinned.passes, "pinned", candidates,
                               name=name, slice_name=slice_name)

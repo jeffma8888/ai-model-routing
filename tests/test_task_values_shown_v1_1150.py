@@ -302,9 +302,10 @@ def test_the_refusals_call_shown():
     calls = {name: sum(isinstance(n, ast.Call) and isinstance(n.func, ast.Name) and n.func.id == "_shown"
                        for n in ast.walk(function)) for name, function in _functions().items()}
     # from v1.1156 (row TASKTOK1) Task.__post_init__ holds 22, the token-count ceiling's refusal added
-    assert calls == {"Task.__post_init__": 22, "Workflow.__post_init__": 8, "Cascade.__post_init__": 5,
-                     "_workflow_checks": 7, "_check_families": 6, "_check_slice": 2,
-                     "_check_task_name": 1}  # from v1.1151 (row TASK5a): exact, review iter-1145 should-fix 2
+    # from v1.1183 (row SHOWN13) every refusal of tasks.py shows its value by _shown
+    assert calls == {"Task.__post_init__": 47, "Workflow.__post_init__": 9, "Cascade.__post_init__": 5,
+                     "_workflow_checks": 7, "_check_families": 7, "_check_slice": 8,
+                     "_check_task_name": 2}  # from v1.1151 (row TASK5a): exact, review iter-1145 should-fix 2
 
 
 @pytest.mark.parametrize("cls", [Task, Cascade, Workflow])
