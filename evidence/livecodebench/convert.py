@@ -284,6 +284,17 @@ def _wait_s(exc):
     return WAIT_CAP if len(digits) > len(str(WAIT_CAP)) else min(max(int(digits), WAIT_DEFAULT), WAIT_CAP)
 
 
+def _close_error(exc):
+    """Close a caught `urllib.error.HTTPError` once its code, Retry-After field and message are read (DESIGN.md 6
+    v1.1184, row RW3, as 6 v1.1152's adapter closes the error it reads), so Python 3.14 has no error left open to warn
+    of as it frees it; a close that raises an `Exception` is ignored, and any other caught exception is left as it is."""
+    if isinstance(exc, urllib.error.HTTPError):
+        try:
+            exc.close()
+        except Exception:
+            pass
+
+
 def fetch(cache_dir=None) -> Path:
     """Return the cache folder once every file in FILES is in it and verified. A missing file is tried up to
     ATTEMPTS times (DESIGN.md 12.13 v1.406); from v1.1107 (12.16, row CI38a) an attempt but the last that gets an HTTP
@@ -318,12 +329,15 @@ def fetch(cache_dir=None) -> Path:
                 except ValueError:
                     raise
                 except Exception as exc:
-                    wait = _wait_s(exc)
-                    if wait is not None:
-                        refusals += 1
-                        limit = REFUSED_ATTEMPTS
-                    if attempt >= limit:
-                        raise OSError(f"{name}: download failed: {exc}") from exc
+                    try:
+                        wait = _wait_s(exc)
+                        if wait is not None:
+                            refusals += 1
+                            limit = REFUSED_ATTEMPTS
+                        if attempt >= limit:
+                            raise OSError(f"{name}: download failed: {exc}") from exc
+                    finally:
+                        _close_error(exc)  # DESIGN.md 6 v1.1184 (row RW3): once its code, field and message are read
                     if wait is not None:
                         time.sleep(max(wait, min(WAIT_DEFAULT * 2 ** (refusals - 1), WAIT_CAP)))
             verify(part, size, sha256)
