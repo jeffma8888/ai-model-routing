@@ -25,7 +25,6 @@ PACKAGE = ROOT / "model_routing"
 END = "; earlier versions are in CHANGELOG.md)"
 LIMIT = getattr(sys, "get_int_max_str_digits", lambda: 0)()
 HUGE = 10 ** LIMIT if LIMIT else None   # one digit past the running limit, so its repr raises
-digits = pytest.mark.skipif(not LIMIT, reason="no int digit limit on this interpreter")
 C = 2 ** 53
 LEAD = ("- v1.1180 the refusals `decide_delegation` reaches in other modules shown by `_shown`, and a hand-off's "
         "`depth` at most `2**53` (row SHOWN4, ")
@@ -104,12 +103,12 @@ def _exclusion_cases():
     return cases
 
 
-@pytest.mark.parametrize("value,text", _exclusion_cases(), ids=lambda v: type(v).__name__)
+@pytest.mark.parametrize("value,text", _exclusion_cases(), ids=lambda v: None if type(v) is str else type(v).__name__)
 def test_an_exclusion_repr_cannot_show_is_refused_in_its_words_by_select(value, text):
     _refused(_select(value), text)
 
 
-@pytest.mark.parametrize("value,text", _exclusion_cases(), ids=lambda v: type(v).__name__)
+@pytest.mark.parametrize("value,text", _exclusion_cases(), ids=lambda v: None if type(v) is str else type(v).__name__)
 def test_an_exclusion_repr_cannot_show_is_refused_in_its_words_by_decide_delegation(value, text):
     _refused(_decide(exclude_models=value), text)
 
@@ -136,7 +135,7 @@ def _unknown_cases():
     return cases
 
 
-@pytest.mark.parametrize("value,shown", _unknown_cases(), ids=lambda v: type(v).__name__)
+@pytest.mark.parametrize("value,shown", _unknown_cases(), ids=lambda v: None if type(v) is str else type(v).__name__)
 def test_an_unknown_model_repr_cannot_show_is_refused_as_the_keyerror_in_its_words(value, shown):
     text = "unknown model: " + shown
     _refused(lambda: weak().registry.get(value), text, KeyError)
@@ -181,7 +180,7 @@ def _ceiling_cases():
     return cases
 
 
-@pytest.mark.parametrize("depth,text", _ceiling_cases(), ids=lambda v: type(v).__name__)
+@pytest.mark.parametrize("depth,text", _ceiling_cases(), ids=lambda v: None if type(v) is str else type(v).__name__)
 def test_a_decision_depth_past_the_ceiling_or_unshown_is_refused_before_any_id(depth, text):
     run, call = _hand_off(depth)
     _refused(call, text)
@@ -228,7 +227,9 @@ def test_the_code_shows_each_value_by_shown_and_takes_the_ceiling():
     assert "depth > _MAX_TOKENS" in delegated and "{depth!r}" not in delegated
     assert delegated.index("_check_messages(messages)") > delegated.index("depth > _MAX_TOKENS") \
         > delegated.index("isinstance(depth, bool)")
-    assert "4.2 v1.1180" in " ".join(Executor.call_delegated.__doc__.split())
+    doc = " ".join(Executor.call_delegated.__doc__.split())
+    assert "(7 v1.691); from v1.1180 a ``depth`` above ``2**53`` is refused, each refused ``depth`` " \
+        "shown by ``_shown`` (4.2 v1.1180)." in doc  # review iter-1179 nit 2
     assert registry._shown is tasks._shown
 
 
@@ -275,7 +276,8 @@ def test_the_block_states_what_the_probe_and_the_tests_show():
                  "stays at 15,499 lines", "marked `from v1.1180 (row SHOWN4)`",
                  "`test_the_block_follows_v1_1173s_tests_item_in_4_2`", "Restated in place: none.",
                  "Every message for a value `repr` shows keeps its v1.1179 bytes.",
-                 "No other check, order or word changes."):
+                 "No other check, order or word changes.", "review iter-1179 should-fix 1). And",
+                 "`consensus_labels` (4.3) is the one caller that catches that `KeyError`", "(row SHOWN10;"):
         assert text.count(item) >= 1, item
 
 

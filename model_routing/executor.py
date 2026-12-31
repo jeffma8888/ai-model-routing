@@ -853,9 +853,9 @@ class Executor:
         runs its route (7 v1.685); a pair decision with no ``harness``, a ``harness`` on any other, and a route entry
         that does not split one way into a registry root and leaf raise ``ValueError`` before any ID. A decision whose
         ``depth`` is not None tags each record ``depth``, the sub-agent's depth ``decision.depth + 1``, and a caller
-        tag of that name then raises ``ValueError`` (7 v1.691); from v1.1180 one above ``2**53`` raises it too, each
-        refused ``depth`` shown by ``_shown`` (4.2 v1.1180). Under a ``rate_limiter`` each route entry reserves its
-        model at the brief's estimated prompt tokens plus the task's expected output, batch when the task is
+        tag of that name then raises ``ValueError`` (7 v1.691); from v1.1180 a ``depth`` above ``2**53`` is refused,
+        each refused ``depth`` shown by ``_shown`` (4.2 v1.1180). Under a ``rate_limiter`` each route entry reserves
+        its model at the brief's estimated prompt tokens plus the task's expected output, batch when the task is
         ``batchable``, a refused entry moving the hand-off on and the last refused raising :class:`RateLimited`, and a
         decision given a ``harness`` reserves each pair as :meth:`call_pair` does (7 v1.797 and v1.799). From v1.818
         ``harness_reserves=True`` lets that harness reserve its own side calls as :meth:`call_pair` states (7 v1.818).
