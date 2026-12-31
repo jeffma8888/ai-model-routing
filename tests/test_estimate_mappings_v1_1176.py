@@ -15,6 +15,11 @@ import pytest
 from model_routing import (Budget, BudgetLedger, Completion, Executor, FakeProvider, Model, Monitor, RateLimiter,
                            Registry, Router, Stats, Task, estimate_prompt_tokens)
 from model_routing import executor as executor_module
+from model_routing import AllModelsFailed, Procedure, ProcedureResult
+import test_workflow_rate_limits as W
+from test_call_messages_v1_1076 import Run
+from test_delegated_rate_limits import _decision, _router as delegated_router
+from test_estimate_restated_v1_1145 import MSG as PROC_MSG, PID, _router as procedure_router
 
 ROOT = Path(__file__).resolve().parents[1]
 DESIGN = ROOT / "DESIGN.md"
@@ -219,6 +224,93 @@ def test_a_message_given_prompt_tokens_is_not_counted():
     assert (monitor.records[0]["prompt_tokens"], monitor.records[0]["prompt_tokens_estimated"]) == (5, False)
 
 
+# --- review iter-1175 must-fix 1: where a message whose `get` raises lands, per entry point -----------------------
+
+class Raising(Plain):
+    def __getitem__(self, key):
+        raise RuntimeError("no reads")
+
+
+RAISING = [Raising(role="user", content=TEXT)]
+
+
+def _rows(monitor):
+    return [(r["task"], r["model"], r["outcome"]) for r in monitor.records]
+
+
+@pytest.mark.parametrize("step, ids, provider, rows", [
+    ("extract", ["id"], [], []),
+    ("check", ["id", "id"], ["f/small"], [("extract", "f/small", "ok")])])
+def test_it_ends_a_workflow_at_the_step_whose_messages_hold_it(step, ids, provider, rows):
+    run = Run("call_workflow")
+    step_messages = dict(W.MESSAGES)
+    step_messages[step] = RAISING
+    with pytest.raises(RuntimeError, match="^no reads$"):
+        run(step_messages=step_messages)
+    assert [r for r in run.reads if r == "id"] == ids and [m for m, _ in run.provider.calls] == provider
+    assert _rows(run.monitor) == rows
+
+
+def test_call_given_no_prompt_tokens_raises_it_before_any_read_or_select():
+    run = Run("call")
+    with pytest.raises(RuntimeError, match="^no reads$"):
+        run(RAISING)
+    assert run.untouched()
+
+
+@pytest.mark.parametrize("entry, kwargs, handed", [("call", {"prompt_tokens": 5}, "provider"),
+                                                   ("call_pair", {}, "harness"), ("call_delegated", {}, "provider")])
+def test_where_nothing_counts_the_messages_it_is_handed_on_as_at_v1_1175(entry, kwargs, handed):
+    run = Run(entry)
+    run(RAISING, **kwargs)
+    calls = run.harness_calls if handed == "harness" else run.provider.calls
+    assert calls and all(c[-1] is RAISING for c in calls)
+    assert [r["outcome"] for r in run.monitor.records] == ["ok"] * len(run.monitor.records) != []
+
+
+@pytest.mark.parametrize("kind", ["limiter", "ledger"])
+def test_call_delegated_with_a_limiter_or_a_ledger_raises_it_after_its_id(kind):
+    ids, monitor = [], Monitor()
+    extra = ({"rate_limiter": RateLimiter({"f/a": {"rpm_limit": 100}, "f/b": {"rpm_limit": 100}}, clock=lambda: 0.0)}
+             if kind == "limiter" else {"ledger": BudgetLedger([Budget("d", 100.0, "downgrade")])})
+    provider = FakeProvider({"f/a": _ok, "f/b": _ok})
+    ex = Executor(delegated_router(), provider, monitor=monitor, clock=lambda: 0.0, now=lambda: TS,
+                  id_factory=lambda: ids.append("id") or f"id{len(ids)}", **extra)
+    with pytest.raises(RuntimeError, match="^no reads$"):
+        ex.call_delegated(_decision(ex), RAISING)
+    assert (ids, provider.calls, monitor.records) == (["id"], [], [])
+
+
+@pytest.mark.parametrize("kind", ["none", "limiter", "ledger"])
+def test_a_procedure_handles_own_call_takes_it_into_fn_where_its_reservation_or_hold_counts_it(kind):
+    into = []
+
+    def fn(messages, call):
+        try:
+            return ProcedureResult(call(RAISING), tool_calls=0)
+        except RuntimeError as error:
+            into.append(str(error))
+            raise
+    proc = Procedure("p", "v1", fn, max_model_calls=1, max_tool_calls=0, model="f/a")
+    extra = {"none": {}, "limiter": {"rate_limiter": RateLimiter({"f/a": {"rpm_limit": 100}}, clock=lambda: 0.0)},
+             "ledger": {"ledger": BudgetLedger([Budget("d", 100.0, "downgrade")])}}[kind]
+    monitor = Monitor()
+    provider = FakeProvider({m: _ok for m in ("f/a", "f/b", "f/c")})
+    ex = Executor(procedure_router(), provider, monitor=monitor, clock=lambda: 0.0, now=lambda: TS,
+                  id_factory=lambda: "id0", **extra)
+    run = lambda: ex.call("o", [PROC_MSG], procedures=[proc], pin_route=PID, pinned_by="test", allow_below_bar=True)
+    if kind == "none":  # nothing counts the handle's messages: the provider is handed them
+        assert run().model == PID and into == [] and provider.calls == [("f/a", RAISING)]
+        return
+    with pytest.raises(AllModelsFailed if kind == "limiter" else RuntimeError):
+        run()
+    assert into == ["no reads"] and provider.calls == []
+    if kind == "limiter":  # fn let it through: the entry's error record
+        assert [(r["model"], r["outcome"], r["error"]) for r in monitor.records] == [(PID, "error", "RuntimeError: no reads")]
+    else:  # the hold's count, a bug: it leaves .call once fn has ended, with no record
+        assert monitor.records == []
+
+
 # --- the code and the docstrings --------------------------------------------------------------------------------
 
 def test_the_count_tests_a_mapping_where_it_tested_a_dict():
@@ -269,7 +361,8 @@ def test_the_block_states_what_the_probe_and_the_tests_show():
                   "its reservation was 200 tokens on `f/cheap` where the twin's was 2,100 on `f/mid`",
                   "its `content` by the mapping's `get`", "A `content` of another type, a tuple included",
                   "a request that no model holds is refused as its `dict` twin is, with the same error and words",
-                  "now raises that error out of the count, so out of `.call` before its `select`",
+                  "now raises that error where the count reads it", "as v1.1081's `None` does",  # review iter-1175
+                  "the message is still handed to the provider or harness as at v1.1175",  # must-fix 1
                   "`isinstance(..., Mapping)` where it tested `dict`"):
         assert text.count(named) == 1, named
     assert estimate_prompt_tokens([P({"role": "user", "content": "x" * 40})]) == 10
@@ -279,7 +372,9 @@ def test_the_block_states_what_the_probe_and_the_tests_show():
 def test_each_restated_item_holds_its_v1_1176_mark_once():
     text = DESIGN.read_text(encoding="utf-8")
     assert text.count("; restated at v1.1176, row EST2") == 5  # the Restated in place item quotes it once more
-    assert text.count("restated at v1.1176, row EST2") == 6
+    # the 7th is the Changed item's own mark, from the review fix (review iter-1175 must-fix 1)
+    assert text.count("restated at v1.1176, row EST2") == 7
+    assert text.count("(restated at v1.1176, row EST2, review iter-1175 must-fix 1, where it named `.call` alone)") == 1
     for words in (
             "each part of a list `content` that is a dict (from v1.1176 any mapping, a `dict` or not, v1.1176; "
             "restated at v1.1176, row EST2) whose `type` is `\"text\"`",
