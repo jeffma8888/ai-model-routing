@@ -12,10 +12,9 @@ import re
 from dataclasses import dataclass, field
 from typing import Callable, List, Optional
 
-from .tasks import _shown
+from .tasks import _finite_number, _shown
 
 _NAME = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]*")  # the variant-name pattern (DESIGN 4.1)
-_FLOAT_REFUSED = 2 ** 1024 - 2 ** 970  # the least int float() refuses (DESIGN 4.3 v1.1158, 4.7 v1.1177)
 
 
 def _is_count(value: object) -> bool:
@@ -56,8 +55,7 @@ class ProcedureResult:
         if not _is_count(self.tool_calls):
             raise ValueError(f"tool_calls must be an integer >= 0, got {self.tool_calls!r}")
         cost = self.tool_cost_usd
-        if isinstance(cost, bool) or not isinstance(cost, (int, float)) \
-                or not 0 <= cost < _FLOAT_REFUSED:  # NaN and inf fail the range (4.7 v1.1177)
+        if not _finite_number(cost) or cost < 0:  # DESIGN 4.7 v1.1177
             raise ValueError(f"tool_cost_usd must be a finite number >= 0, got {_shown(cost)}")
         object.__setattr__(self, "tool_cost_usd", float(cost))
 
@@ -158,5 +156,4 @@ class Procedure:
         if result.tool_calls > self.max_tool_calls:
             raise ProcedureLimitError(f"{route}: {result.tool_calls} tool calls are over "
                                       f"max_tool_calls {self.max_tool_calls}")
-        return ProcedureRun(route, result.output, state["calls"], result.tool_calls,
-                            result.tool_cost_usd)
+        return ProcedureRun(route, result.output, state["calls"], result.tool_calls, result.tool_cost_usd)

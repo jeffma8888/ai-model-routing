@@ -52,6 +52,29 @@ class Loud(int):
         raise RuntimeError("no repr")
 
 
+class InfInt(int):
+    """An int whose float is inf (review iter-1176 must-fix 1)."""
+
+    def __float__(self):
+        return float("inf")
+
+
+class TrueNan(float):
+    """A float holding NaN whose comparisons all give True."""
+
+    def __lt__(self, other):
+        return True
+
+    __le__ = __gt__ = __ge__ = __lt__
+
+
+class ZeroInt(int):
+    """An int whose float is 0.0, whatever its value."""
+
+    def __float__(self):
+        return 0.0
+
+
 class Opaque:
     def __repr__(self):
         raise RuntimeError("no repr")
@@ -204,34 +227,91 @@ def test_the_tool_cost_controls_keep_their_v1_1176_words(value):
 def test_every_cost_a_float_holds_is_taken_and_stored_as_that_float(value, stored):
     result = ProcedureResult("x", 0, value)
     assert type(result.tool_cost_usd) is float and result.tool_cost_usd == stored
+    assert math.copysign(1.0, result.tool_cost_usd) == math.copysign(1.0, stored)  # review iter-1176 nit 1
+
+
+# --- subclasses: each check keeps its v1.1176 outcome where isfinite returned (review iter-1176 must-fix 1) ---
+
+@pytest.mark.parametrize("run", sorted(RUNS))
+@pytest.mark.parametrize("value, shown", [(InfInt(0), "0"), (TrueNan("nan"), "nan"), (ZeroInt(BIG), repr(BIG))],
+                         ids=["inf-int", "true-nan", "zero-int"])
+def test_a_subclass_bar_or_confidence_is_refused_as_at_v1_1176(run, value, shown):
+    _refused(lambda: RUNS[run](bars=[value]), BARS + "[" + shown + "]")
+    _refused(lambda: RUNS[run](confidence=value), CONF + shown)
+
+
+@pytest.mark.parametrize("value, shown", [(InfInt(0), "0"), (TrueNan("nan"), "nan"), (ZeroInt(BIG), repr(BIG))],
+                         ids=["inf-int", "true-nan", "zero-int"])
+def test_a_subclass_margin_is_refused_as_at_v1_1176(value, shown):
+    _refused(lambda: paired_promotion(SHARED, dict(SHARED), margin=value), MARGIN + shown)
+
+
+@pytest.mark.parametrize("value, shown", [(InfInt(0), "0"), (TrueNan("nan"), "nan")], ids=["inf-int", "true-nan"])
+def test_a_subclass_cost_that_is_not_finite_is_refused_as_at_v1_1176(value, shown):
+    _refused(lambda: ProcedureResult("x", 0, value), COST + shown)
+
+
+def test_an_int_subclass_whose_float_is_finite_is_taken_as_a_cost_as_at_v1_1176():
+    result = ProcedureResult("x", 0, ZeroInt(BIG))
+    assert type(result.tool_cost_usd) is float and result.tool_cost_usd == 0.0
+
+
+@pytest.mark.parametrize("value, finite", [(0, True), (1, True), (0.5, True), (-0.0, True), (-3, True),
+                                            (EDGE - 1, True), (sys.float_info.max, True), (BIG, False),
+                                            (-BIG, False), (EDGE, False), (-EDGE, False), (HUGE, False),
+                                            (float("nan"), False), (float("inf"), False), (-float("inf"), False),
+                                            (True, False), (False, False), ("1", False), (None, False),
+                                            (InfInt(0), False), (TrueNan("nan"), False), (ZeroInt(BIG), True)],
+                         ids=["0", "1", "half", "minus-zero", "-3", "edge-1", "max-float", "10**400",
+                              "-10**400", "edge", "-edge", "10**5000", "nan", "inf", "-inf", "true", "false",
+                              "str", "none", "inf-int", "true-nan", "zero-int"])
+def test_finite_number_is_isfinite_on_an_int_or_float_and_false_where_it_overflows(value, finite):
+    assert model_routing.tasks._finite_number(value) is finite
+
+
+def test_finite_number_lets_any_other_error_of_a_float_conversion_through():
+    class Broken(int):
+        def __float__(self):
+            raise RuntimeError("no float")
+
+    with pytest.raises(RuntimeError, match="^no float$"):
+        model_routing.tasks._finite_number(Broken(0))
 
 
 # --- the code ------------------------------------------------------------------------------------------------------
 
-def test_the_run_options_call_no_isfinite_and_show_by_shown():
+def test_the_run_options_test_by_finite_number_and_show_by_shown():
     source = inspect.getsource(evaluate_module._check_run_options)
-    assert "isfinite" not in source and "_real_in_unit" in source
+    assert "isfinite" not in source and "_real_in_unit" not in source
+    assert "not _finite_number(b) or not 0.0 <= b <= 1.0" in source
+    assert "not _finite_number(confidence) or not 0.0 < confidence < 1.0" in source
     assert "got {_shown(bars)}" in source and "got {_shown(confidence)}" in source
-    assert evaluate_module._real_in_unit is model_routing.stats._real_in_unit
+    assert evaluate_module._finite_number is model_routing.tasks._finite_number
 
 
-def test_paired_promotion_tests_margin_by_its_range_and_shows_it_by_shown():
+def test_paired_promotion_tests_margin_by_finite_number_and_shows_it_by_shown():
     source = inspect.getsource(promotion.paired_promotion)
     assert "isfinite(margin)" not in source and "got {_shown(margin)}" in source
+    assert "not _finite_number(margin) or not 0 <= margin < 1" in source
+    assert promotion._finite_number is model_routing.tasks._finite_number
     assert promotion._shown is model_routing.stats._shown
 
 
-def test_procedure_result_tests_the_cost_against_the_edge():
-    assert procedures._FLOAT_REFUSED == EDGE
+def test_procedure_result_tests_the_cost_by_finite_number():
     source = inspect.getsource(procedures)
     assert "isfinite" not in source and "import math\n" not in source
-    assert "got {_shown(cost)}" in inspect.getsource(ProcedureResult.__post_init__)
+    post_init = inspect.getsource(ProcedureResult.__post_init__)
+    assert "not _finite_number(cost) or cost < 0" in post_init and "got {_shown(cost)}" in post_init
+    assert procedures._finite_number is model_routing.tasks._finite_number
     assert procedures._shown is model_routing.tasks._shown
 
 
-def test_the_package_holds_thirty_isfinite_lines_and_stays_under_the_readme_s_rounding():
+def test_the_package_holds_thirty_one_isfinite_lines_and_stays_under_the_readme_s_rounding():
     texts = [p.read_text(encoding="utf-8") for p in sorted(PACKAGE.glob("*.py"))]
-    assert sum(1 for t in texts for line in t.splitlines() if "isfinite(" in line) == 30
+    assert sum(1 for t in texts for line in t.splitlines() if "isfinite(" in line) == 31
+    helper = inspect.getsource(model_routing.tasks._finite_number)
+    assert len(helper.splitlines()) == 5 and helper.count("math.isfinite(value)") == 1
+    assert "    except OverflowError:" in helper
     assert len(model_routing.__all__) == 93
     assert sum(len(t.splitlines()) for t in texts) < 15_500
 
@@ -267,10 +347,11 @@ def test_the_block_states_what_the_probe_and_the_tests_show():
                  "`bars must be distinct finite numbers in [0, 1], got [2]`",
                  "`confidence must be a finite number in (0, 1), got 2`", "`margin must be a number in [0, 1), got 2`",
                  "`tool_cost_usd must be a finite number >= 0, got -1`", "`8.98846567431158e+307`",
-                 "`2**1024 - 2**970`, the least `int` that `float` refuses (4.3 v1.1158)", "`_real_in_unit`",
-                 "`0 <= tool_cost_usd < 2**1024 - 2**970`", "`a value of type list whose repr raised`",
-                 "30 lines by `rg -n 'isfinite[(]' model_routing/` (34 at v1.1176", "(row SHOWN6)",
-                 "`_FLOAT_REFUSED`", "(10 v1.1071)", "keeps its 93 names"):
+                 "`2**1024 - 2**970`, the least `int` that `float` refuses (4.3 v1.1158)", "`_finite_number`",
+                 "(review iter-1176 must-fix 1)", "`a value of type list whose repr raised`",
+                 "of the 31 lines by `rg -n 'isfinite[(]' model_routing/` (34 at v1.1176", "(row SHOWN6)",
+                 "one is `_finite_number`'s own", "stored as 0.0", "stays at 15,499 lines",
+                 "(10 v1.1071)", "keeps its 93 names"):
         assert text.count(item) >= 1, item
 
 

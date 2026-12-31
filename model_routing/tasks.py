@@ -47,6 +47,13 @@ def _shown(value: object) -> str:
         return f"a value of type {type(value).__name__} whose repr raised"
 
 
+def _finite_number(value: object) -> bool:  # DESIGN 4.7 v1.1177: what isfinite says of an int or float
+    try:
+        return not isinstance(value, bool) and isinstance(value, (int, float)) and math.isfinite(value)
+    except OverflowError:  # where math.isfinite raises it, as on an int too large for a float
+        return False
+
+
 def _spaced_at(value: str) -> bool:
     """True when ``value`` holds white space, what ``str.strip()`` strips, right before or after an ``@`` (DESIGN 4.3
     v1.1133): a part of ``value.split("@")`` differs from its own ``str.strip()``. Given a name or key that already has
@@ -306,8 +313,7 @@ class Task:
             if key != "max_fallbacks" and value > _MAX_TOKENS:  # DESIGN 4.2 v1.1156: right after its v1.984 check
                 raise ValueError(f"task {self.name!r}: {key} must be an int from 0 to 2**53, got {_shown(value)}")
         if self.on_no_model not in ON_NO_MODEL_CHOICES:
-            raise ValueError(
-                f"task {self.name!r}: on_no_model must be one of {ON_NO_MODEL_CHOICES}")
+            raise ValueError(f"task {self.name!r}: on_no_model must be one of {ON_NO_MODEL_CHOICES}")
         _check_prior_category(self.name, self.prior_category)  # DESIGN 4.2 v1.1126: the fields' order (v1.984)
         if not _is_bar_ms(self.timeout_s):  # DESIGN 4.2 v1.986: v1.628's rule for max_p95_ms, less its None
             raise ValueError(f"task {self.name!r}: timeout_s must be a finite number above 0 that is not a bool, "
