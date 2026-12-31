@@ -257,23 +257,24 @@ def test_the_changelog_holds_v1_1173_and_its_clause_has_left_the_status_line():
     # test_the_changelog_holds_v1_1173_and_its_clause_ends_the_status_line until v1.1178 (row SHOWN2),
     # whose clause pushed v1.1173's off
     line = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")
-    assert line[-10] == LINE
-    assert line[-11].startswith("- v1.1172 (2026-12-30): ")
-    assert line[-9].startswith("- v1.1174 (2026-12-30): ")  # from v1.1174 (row DELOVF4)
-    assert line[-8].startswith("- v1.1175 (2026-12-30): ")  # from v1.1175 (row PAIRC1)
-    assert line[-7].startswith("- v1.1176 (2026-12-30): ")  # from v1.1176 (row EST2)
-    assert line[-6].startswith("- v1.1177 (2026-12-30): ")  # from v1.1177 (row OVF1)
-    assert line[-5].startswith("- v1.1178 (2026-12-30): ")  # from v1.1178 (row SHOWN2)
-    assert line[-4].startswith("- v1.1179 (2026-12-31): ")  # from v1.1179 (row SHOWN3)
-    assert line[-3].startswith("- v1.1180 (2026-12-31): ")  # from v1.1180 (row SHOWN4)
-    assert line[-2].startswith("- v1.1181 (2026-12-31): ")  # from v1.1181 (row SHOWN11)
-    assert line[-1].startswith("- v1.1182 (2026-12-31): ")  # from v1.1182 (row SHOWN12)
+    assert line[-11] == LINE
+    assert line[-12].startswith("- v1.1172 (2026-12-30): ")
+    assert line[-10].startswith("- v1.1174 (2026-12-30): ")  # from v1.1174 (row DELOVF4)
+    assert line[-9].startswith("- v1.1175 (2026-12-30): ")  # from v1.1175 (row PAIRC1)
+    assert line[-8].startswith("- v1.1176 (2026-12-30): ")  # from v1.1176 (row EST2)
+    assert line[-7].startswith("- v1.1177 (2026-12-30): ")  # from v1.1177 (row OVF1)
+    assert line[-6].startswith("- v1.1178 (2026-12-30): ")  # from v1.1178 (row SHOWN2)
+    assert line[-5].startswith("- v1.1179 (2026-12-31): ")  # from v1.1179 (row SHOWN3)
+    assert line[-4].startswith("- v1.1180 (2026-12-31): ")  # from v1.1180 (row SHOWN4)
+    assert line[-3].startswith("- v1.1181 (2026-12-31): ")  # from v1.1181 (row SHOWN11)
+    assert line[-2].startswith("- v1.1182 (2026-12-31): ")  # from v1.1182 (row SHOWN12)
+    assert line[-1].startswith("- v1.1183 (2026-12-31): ")  # from v1.1183 (row SHOWN13)
     assert sum(x.startswith("- v1.1173 ") for x in line) == 1
     assert _no_dash(LINE) and len(LINE.encode("utf-8")) <= 600 and " bytes" not in LINE
     status = _lines()[2]
-    assert status.startswith("Status: v1.1182, 2026-12-31 (v1.1182, ")  # the newest version leads (each version moves this pin)
+    assert status.startswith("Status: v1.1183, 2026-12-31 (v1.1183, ")  # the newest version leads (each version moves this pin)
     assert "(row DELOVF4); v1.1173, " not in status and CLAUSE not in status  # from v1.1178 (row SHOWN2), whose clause pushed v1.1173's off
-    assert status.endswith("(row SHOWN2)" + END) and "(row BRFST1)" not in status and "; v1.1168, " not in status  # from v1.1182 (row SHOWN12)
+    assert status.endswith("(row SHOWN3)" + END) and "(row BRFST1)" not in status and "; v1.1168, " not in status  # from v1.1183 (row SHOWN13)
     assert "; v1.1169, " not in status and "(row PRTDIG1)" not in status  # from v1.1174 (row DELOVF4)
     assert "; v1.1170, " not in status and "(row WFOVF1)" not in status  # from v1.1175 (row PAIRC1)
     assert "; v1.1171, " not in status and "(row PROCOVF1)" not in status  # from v1.1176 (row EST2)
@@ -283,4 +284,5 @@ def test_the_changelog_holds_v1_1173_and_its_clause_has_left_the_status_line():
     assert "; v1.1175, " not in status and "(row PAIRC1)" not in status  # from v1.1180 (row SHOWN4)
     assert "; v1.1176, " not in status and "(row EST2)" not in status  # from v1.1181 (row SHOWN11)
     assert "; v1.1177, " not in status and "(row OVF1)" not in status  # from v1.1182 (row SHOWN12)
+    assert "; v1.1178, " not in status and "(row SHOWN2)" not in status  # from v1.1183 (row SHOWN13)
     assert status.count("; v1.") == 4 and _no_dash(status) and len(status.encode("utf-8")) <= 6000
