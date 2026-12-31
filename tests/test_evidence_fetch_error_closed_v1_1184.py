@@ -166,7 +166,11 @@ def test_a_refused_fetch_leaves_no_error_open_on_an_interpreter_that_warns(monke
         pytest.skip("this interpreter gives no ResourceWarning for an HTTPError freed open (3.14 does)")
     with warnings.catch_warnings(record=True) as caught:
         warnings.simplefilter("always")
-        events, made, outcome = run(monkeypatch, tmp_path, path, plain(code, retry_after))
+        # the patches are undone before the errors are dropped, since the patched `urlopen` holds every error it
+        # raised; with them in place no error is freed and the test passed whatever `fetch` did (review iter-1184
+        # must-fix 1)
+        with monkeypatch.context() as patches:
+            events, made, outcome = run(patches, tmp_path, path, plain(code, retry_after))
         assert isinstance(outcome, OSError) and len(made) == count
         del events, made, outcome
         gc.collect()
@@ -228,6 +232,20 @@ def test_a_close_that_raises_a_base_exception_ends_the_fetch_in_it(monkeypatch, 
 
 
 @pytest.mark.parametrize("path", SCRIPTS)
+def test_a_close_that_raises_a_base_exception_on_the_last_attempt_has_the_oserror_as_its_context(monkeypatch,
+                                                                                                tmp_path, path):
+    # review iter-1184 should-fix 1: on the last attempt the close runs as the `OSError` is raised
+    events, made, outcome = run(monkeypatch, tmp_path, path,
+                                lambda log: Recording(log, 404, close_raises=Halt("last") if log.count("open") == 3
+                                                      else None))
+    assert type(outcome) is Halt and str(outcome) == "last" and len(made) == 3
+    assert type(outcome.__context__) is OSError and outcome.__context__.__cause__ is made[-1]
+    assert str(outcome.__context__) == f"{NAME}: download failed: HTTP Error 404: Not Found"
+    assert events.count("close") == 3 and all(error.fp.closed for error in made)
+    assert not list((tmp_path / "cache").glob("*.part"))
+
+
+@pytest.mark.parametrize("path", SCRIPTS)
 def test_close_error_closes_an_http_error_alone_and_ignores_a_raising_close(path):
     mod = load(path)
     calls = []
@@ -271,13 +289,16 @@ def test_design_6_holds_the_v1_1184_block_after_v1_1152s():
         assert head.count(words) == 1, words
     for words in ("calls the error's `close()` once, in a `finally` around `_wait_s`",
                   "that attempt's close is the outer handler's", "A `close` that raises an `Exception` is ignored",
-                  "ends the `fetch` in it, the error as its `__context__`", "is left as it is"):
+                  "ends the `fetch` in it, whose `__context__` is the error on an attempt but the last and, on the "
+                  "last, the `OSError` being raised, whose `__cause__` is the error (review iter-1184 should-fix 1)",
+                  "is left as it is"):
         assert rule.count(words) == 1, words
     assert "every message and its `__cause__`" in unchanged and "no module of model_routing/ changes" in unchanged
     assert "`test_each_evidence_script_named_reads_the_error_and_closes_it_once_read`" in restated
     assert "`FETCH_FAKES` names the v1.1184 file" in restated
     for words in ("records no `ResourceWarning`", "each before its one `close`",
-                  "one that raises a `BaseException` of its own ending the `fetch` in it"):
+                  "one that raises a `BaseException` of its own ending the `fetch` in it, on the first attempt with "
+                  "the error as its `__context__` and on the last with the `OSError`"):
         assert tests.count(words) == 1, words
     text = "\n".join(block)
     assert _no_dash(text) and all(len(x.encode("utf-8")) <= 6000 for x in block)
