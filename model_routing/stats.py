@@ -1352,7 +1352,7 @@ def calibrate_from_results(rows: Iterable[dict], *, workflows: Optional[Mapping[
             held = reruns.setdefault(name, {})
             if rerun in held:
                 raise ValueError(f"task {_shown(key)}, model {_shown(model_id)}, item {_shown(row['item'])}: rerun "
-                                 f"{rerun} is given twice")
+                                 f"{_shown(rerun)} is given twice")
             if with_prediction.setdefault(name, "prediction" in row) != ("prediction" in row):
                 raise ValueError(f"task {_shown(key)}, model {_shown(model_id)}, item {_shown(row['item'])}: some "
                                  f"rerun rows carry 'prediction' and some do not")
@@ -1523,11 +1523,11 @@ def consensus_labels(grades: Iterable[dict], judges: Sequence[str], *, reruns: i
             continue
         task, item, judge = row["task"], row["item"], row["judge"]
         if not 0 <= rerun < reruns:
-            raise ValueError(f"task {_shown(task)}, item {_shown(item)}, judge {_shown(judge)}: rerun {rerun} is outside "
-                             f"0 to {reruns - 1}")
+            raise ValueError(f"task {_shown(task)}, item {_shown(item)}, judge {_shown(judge)}: rerun "
+                             f"{_shown(rerun)} is outside 0 to {_shown(reruns - 1)}")
         cell = seen.setdefault((task, item), {})
         if (judge, rerun) in cell:
-            raise ValueError(f"task {_shown(task)}, item {_shown(item)}, judge {_shown(judge)}: rerun {rerun} is graded twice")
+            raise ValueError(f"task {_shown(task)}, item {_shown(item)}, judge {_shown(judge)}: rerun {_shown(rerun)} is graded twice")
         cell[(judge, rerun)] = (type(row["grade"]), row["grade"])
     if not seen:
         raise ValueError(f"the grades hold no row of the reference judges {_shown(list(judges))}")

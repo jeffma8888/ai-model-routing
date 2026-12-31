@@ -222,7 +222,7 @@ class Monitor:
             raise ValueError(f"{where}input_tokens must be an integer >= 0, got {_shown(size)}")
         if isinstance(cached, bool) or not isinstance(cached, int) or not 0 <= cached <= size:
             raise ValueError(f"{where}cached_input_tokens must be an integer from 0 to its input_tokens "
-                             f"({size}), got {_shown(cached)}")
+                             f"({_shown(size)}), got {_shown(cached)}")
         return (name, model), cached, size, task
 
     def _step(self, rec: dict, key, cached: int, size: int, task: Task) -> Optional[dict]:
@@ -981,7 +981,7 @@ def _add_cache_keys(records: List[dict], groups: Dict[str, dict], group_of) -> N
         value, size = rec["cached_input_tokens"], int(rec.get("input_tokens", 0))
         if isinstance(value, bool) or not isinstance(value, int) or not 0 <= value <= size:
             raise ValueError(f"call_id {_shown(rec.get('call_id'))}: cached_input_tokens must be an "
-                             f"integer from 0 to its input_tokens ({size}), got {_shown(value)}")
+                             f"integer from 0 to its input_tokens ({_shown(size)}), got {_shown(value)}")
         group = group_of(rec)
         cached[group] += value
         counted[group] += size
@@ -1646,7 +1646,7 @@ def _audited_procedure(call_id: str, rec: Mapping, model: str, recs: List[Mappin
     legs = [other for other in recs if _entry(other) == model]
     earlier = [other for other in legs if other is not rec]
     if len(earlier) != count:
-        raise ValueError(f"call_id {_shown(call_id)}: its procedure {_shown(model)} made {count} model "
+        raise ValueError(f"call_id {_shown(call_id)}: its procedure {_shown(model)} made {_shown(count)} model "
                          f"call{'' if count == 1 else 's'}, and the call holds {len(earlier)} "
                          f"record{'' if len(earlier) == 1 else 's'} of them")
     if not _finite_cost(rec.get("cost_usd")):
@@ -1855,7 +1855,7 @@ def _pair_costs(kept: List[tuple], records: List[Mapping]) -> Dict[tuple, object
                 raise ValueError(f"{where}: its routed procedure's closing record's model_calls "
                                  f"must be an integer >= 0, got {_shown(count)}")
             if len(earlier) != count:
-                raise ValueError(f"{where}: its routed procedure {_shown(route)} made {count} model "
+                raise ValueError(f"{where}: its routed procedure {_shown(route)} made {_shown(count)} model "
                                  f"call{'' if count == 1 else 's'}, and the log holds "
                                  f"{len(earlier)} record{'' if len(earlier) == 1 else 's'} of them")
         for side, rec in (("routed", routed_rec), ("shadow", shadow_rec)):

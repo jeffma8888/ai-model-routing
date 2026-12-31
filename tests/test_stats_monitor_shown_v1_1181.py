@@ -30,7 +30,8 @@ CLAUSE = ("v1.1181, spec, code and tests: every refusal of stats.py and monitor.
           "nothing (row SHOWN11)")
 LINE = ("- v1.1181 (2026-12-31): spec, code and tests (4.3, row SHOWN11, with rows SHOWN5, SHOWN8 and SHOWN10). Every "
         "refusal of model_routing/stats.py and model_routing/monitor.py shows a value it names by `_shown`, 289 places "
-        "that wrote it by `!r`, so a value of `10**5000`, or one whose `__repr__` raises, is refused in its check's "
+        "that wrote it by `!r` and 8 that wrote a checked `int` by `{}`, so a value of `10**5000`, or one whose "
+        "`__repr__` raises, is refused in its check's "
         "words, where the interpreter's digit-limit error, or the `repr`'s own, named nothing; no command passes such "
         "a value, so every command's output is unchanged.")
 ROUTES = "routes must be None or a list or tuple of two different non-empty strings, got "
@@ -238,6 +239,39 @@ def test_consensus_labels_keeps_its_v1_1180_words_for_an_id_repr_shows():
              "reference judge 'no/such' is not a model of the registry")
 
 
+def _grade(rerun):
+    return {"task": "t", "item": "i", "judge": "j/a", "rerun": rerun, "grade": True}
+
+
+RERUN = "task 't', item 'i', judge 'j/a': rerun "
+
+
+@digits
+def test_consensus_labels_shows_a_checked_rerun_past_the_digit_limit_by_shown():
+    judges = ["j/a", "j/b"]
+    raised = _raised("int")
+    for big in (HUGE, -HUGE):
+        _refused(lambda: consensus_labels([_grade(big)], judges, reruns=1), f"{RERUN}{raised} is outside 0 to 0")
+    _refused(lambda: consensus_labels([_grade(-1)], judges, reruns=10 * HUGE), f"{RERUN}-1 is outside 0 to {raised}")
+    _refused(lambda: consensus_labels([_grade(HUGE), _grade(HUGE)], judges, reruns=HUGE + 1),
+             f"{RERUN}{raised} is graded twice")
+
+
+def test_consensus_labels_keeps_its_v1_1180_rerun_words():
+    _refused(lambda: consensus_labels([_grade(5)], ["j/a", "j/b"], reruns=1), RERUN + "5 is outside 0 to 0")
+
+
+@digits
+def test_a_procedure_model_calls_past_the_digit_limit_is_shown_by_shown_in_its_count_refusals():
+    raised = _raised("int")
+    _refused(lambda: pair_results(pairs_of(POLLING), records=_routed_procedure(HUGE)),
+             f"pair 1: its routed procedure {POLLING!r} made {raised} model calls, and the log holds 1 record of them")
+    _refused(lambda: audited_results(_procedure(calls=HUGE), {"c0": True}),
+             f"call_id 'c0': its procedure {POLLING!r} made {raised} model calls, and the call holds 1 record of them")
+    _refused(lambda: audited_results(_procedure(calls=3), {"c0": True}),
+             f"call_id 'c0': its procedure {POLLING!r} made 3 model calls, and the call holds 1 record of them")
+
+
 def test_good_values_still_add_pair_and_audit():
     held = Stats()
     held.add_workflow_runs("w", WF, 1, 2, 0.25)
@@ -256,6 +290,8 @@ def test_the_named_places_show_their_values_by_shown():
     assert 'f"reference judge {_shown(judge)} is not a model of the registry"' in labels
     for fn in (stats._over_ceiling, stats._side_over_ceiling):
         assert "{_shown(row)}" in inspect.getsource(fn), fn.__name__
+    assert 'f"{_shown(rerun)} is given twice")' in inspect.getsource(stats.calibrate_from_results)
+    assert inspect.getsource(monitor).count("({_shown(size)}), got ") == 2  # review iter-1181 must-fix 1
     for fn in (monitor.pair_results, monitor._pair_costs, monitor._audited_procedure):
         assert "!r}" not in inspect.getsource(fn), fn.__name__
 
@@ -297,13 +333,14 @@ def test_the_block_states_what_the_probe_and_the_tests_show():
     for item in ("At 56863aac, by the slice's probe on 3.10.20", "`Exceeds the limit (4300) for integer string "
                  "conversion; use sys.set_int_max_str_digits() to increase the limit`",
                  "at 155 places inside a `raise` statement", "and model_routing/monitor.py at 127 inside a `raise`",
-                 "so 289 places in all", f"`{ROUTES}{raised}`", f"`record 1 must be a mapping, got {raised}`",
+                 "289 places, and the two modules wrote by `{}` 8 `int`s", "so 297 places in all", f"`{ROUTES}{raised}`", f"`record 1 must be a mapping, got {raised}`",
                  f"`{ESCALATED}{raised}`", f"`{CALLS}{raised}`", f"`{CLOSING}{raised}`",
                  f"`{_earlier(raised)}`", f"`{WORKFLOW_COST}{raised}`",
                  "`cost_usd must be 0 with 0 trials, got a value of type LoudFloat whose repr raised`",
                  "`generator_model a value of type LoudStr whose repr raised is not a model of the registry`",
                  "`reference judge a value of type LoudStr whose repr raised is not a model of the registry`",
-                 "(row SHOWN14)", "(rows SHOWN12 and SHOWN13)", "keeps its 93 names", "stays at 15,499 lines",
+                 "(review iter-1181 should-fix 1)", "review iter-1181 must-fix 1", "At c367d8c5",
+                 f"`task 't', item 'i', judge 'j/a': rerun {raised} is outside 0 to 0`", "(rows SHOWN12 and SHOWN13)", "keeps its 93 names", "stays at 15,499 lines",
                  "marked `from v1.1181 (row SHOWN11)`", "`test_the_block_follows_v1_1171s_in_4_3`",
                  "Restated in place: none.", "Every message for a value `repr` shows keeps its v1.1180 bytes.",
                  "No other check, order or word changes.", "rows SHOWN5 (8.3's pair and audit readers)"):
