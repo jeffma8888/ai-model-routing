@@ -36,8 +36,10 @@ PROVIDER_FAKES = (
 # the files whose `HTTPError`s the library read and did not close, each pinned to leak (review iter-1147 nit 2):
 # the seven provider-side files of PROVIDER_FAKES but v1.1152's until DESIGN 6 v1.1152 (row RW2) emptied it
 LIBRARY_LEAKS = ()
-# the files whose `fetch` fakes are built closed (row RW1)
+# the files whose `fetch` fakes are built closed (row RW1), and from v1.1184 (DESIGN 6, row RW3) the one whose
+# fakes are built open for the evidence scripts' `fetch` to close, so this run fails it should a script leave one
 FETCH_FAKES = (
+    "test_evidence_fetch_error_closed_v1_1184.py",
     "test_ledger_refused_attempts_v1_1147.py", "test_livecodebench_fetch_wait_v1_1107.py",
     "test_livecodebench_refused_attempts_v1_1142.py", "test_livecodebench_short_body_v1_1148.py",
     "test_livecodebench_wait_floor_v1_1116.py", "test_tau2_fetch_wait_v1_1129.py",

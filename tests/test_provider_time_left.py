@@ -369,13 +369,14 @@ def test_design_6_states_v1_879_before_v1_880():
     # (row T128) two more and v1.883 (row T129) two more
     # one further from the end of 6 from v1.937 (row REC5), whose item ends it
     # five further from the end of 6 from v1.1152 (row RW2), whose five lines follow v1.881's Tests item
-    assert six[-19].startswith("- v1.879 time left (row DEADLINE1c, part DEADLINE1c1): `OpenAICompatibleProvider` "
+    # five further from the end of 6 from v1.1184 (row RW3), whose five lines follow v1.1152's Tests item
+    assert six[-24].startswith("- v1.879 time left (row DEADLINE1c, part DEADLINE1c1): `OpenAICompatibleProvider` "
                               "takes a keyword-only `clock: Callable[[], float] = time.monotonic` after `opener`")
-    assert six[-18].startswith("  - Any failure of the opener or of a chunk read, an `HTTPError` among them, ")
-    assert six[-17].startswith("  - Not in this version: the executor passes no time left, ")
-    assert six[-16].startswith("  - Tests (tests/test_provider_time_left.py): ")
-    assert six[-15].startswith("- v1.880 shape message redacted (row REDACT1, ")
-    bullet = "\n".join(six[-19:-15])
+    assert six[-23].startswith("  - Any failure of the opener or of a chunk read, an `HTTPError` among them, ")
+    assert six[-22].startswith("  - Not in this version: the executor passes no time left, ")
+    assert six[-21].startswith("  - Tests (tests/test_provider_time_left.py): ")
+    assert six[-20].startswith("- v1.880 shape message redacted (row REDACT1, ")
+    bullet = "\n".join(six[-24:-20])
     assert bullet.isascii() and "\u2013" not in bullet and "\u2014" not in bullet
     for words in ("the keyword `time_left_s=None`", "naming its type and never its value",
                   "passes the opener `min(timeout_s, time_left_s)` as `timeout`",
@@ -393,14 +394,14 @@ def test_the_changelog_holds_v1_879_before_v1_880_and_the_status_line_no_longer_
     # named test_the_changelog_holds_v1_879_before_v1_880_and_the_status_line_names_it until v1.884
     # (row DEADLINE1c2), whose clause pushed v1.879's off
     changelog = (ROOT / "CHANGELOG.md").read_text(encoding="utf-8").rstrip("\n").split("\n")
-    assert changelog[-305].startswith("- v1.879 (2026-12-09): spec, code and tests (6, row DEADLINE1c, part "
+    assert changelog[-306].startswith("- v1.879 (2026-12-09): spec, code and tests (6, row DEADLINE1c, part "
                                     "DEADLINE1c1). `OpenAICompatibleProvider` takes a keyword-only `clock`")
-    assert changelog[-306].startswith("- v1.878 (2026-12-09): ")
-    assert len(changelog[-305].encode("utf-8")) <= 600 and changelog[-305].isascii()
+    assert changelog[-307].startswith("- v1.878 (2026-12-09): ")
+    assert len(changelog[-306].encode("utf-8")) <= 600 and changelog[-306].isascii()
     status = (ROOT / "DESIGN.md").read_text(encoding="utf-8").split("\n")[2]
-    assert status.startswith("Status: v1.1183, 2026-12-31 (v1.1183, ")  # the newest version leads (each version moves this pin)
+    assert status.startswith("Status: v1.1184, 2026-12-31 (v1.1184, ")  # the newest version leads (each version moves this pin)
     # v1.879's clause ended the line from v1.883 (row T129) until v1.884 (row DEADLINE1c2) pushed it off; the
     # oldest clause kept ends it (v1.891's at v1.895, row T134), which the end pin below names
     assert "(row DEADLINE1c1)" not in status and "; v1.879, " not in status and "`time_left_s`, past which" not in status
-    assert status.endswith("error named nothing (row SHOWN3); earlier versions are in CHANGELOG.md)")
+    assert status.endswith("error named nothing (row SHOWN4); earlier versions are in CHANGELOG.md)")
     assert status.count("; v1.") == 4 and "(row DEADLINE1b2)" not in status and status.isascii()
