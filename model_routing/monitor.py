@@ -145,7 +145,7 @@ class Monitor:
     def __init__(self, path: Optional[PathLike] = None, *, keep_records: bool = True,
                  tasks: Optional[Mapping[str, Task]] = None, on_anomaly=None, raise_write_errors: bool = False):
         if not isinstance(keep_records, bool):
-            raise ValueError(f"keep_records must be a bool, got {keep_records!r}")
+            raise ValueError(f"keep_records must be a bool, got {_shown(keep_records)}")
         if not keep_records and path is None:
             raise ValueError("keep_records=False needs a path: a monitor with neither would keep no "
                              "record anywhere")
@@ -155,13 +155,13 @@ class Monitor:
             raise ValueError(f"tasks must be None or a mapping of str to Task, got {type(tasks).__name__}")
         for key, task in pairs or ():  # DESIGN 8.2 v1.1110: each keyed by its task's name, as 5.2 v1.1082 asks
             if key != task.name:
-                raise ValueError(f"tasks key {key!r} is not its task's name {task.name!r}")
+                raise ValueError(f"tasks key {_shown(key)} is not its task's name {_shown(task.name)}")
         if on_anomaly is not None and not callable(on_anomaly):
             raise ValueError(f"on_anomaly must be None or a callable, got {type(on_anomaly).__name__}")
         if on_anomaly is not None and tasks is None:
             raise ValueError("on_anomaly needs tasks: a monitor without them flags nothing")
         if not isinstance(raise_write_errors, bool):  # DESIGN 8.2 v1.951
-            raise ValueError(f"raise_write_errors must be a bool, got {raise_write_errors!r}")
+            raise ValueError(f"raise_write_errors must be a bool, got {_shown(raise_write_errors)}")
         self.path = Path(path) if path is not None else None
         self.keep_records = keep_records
         self.records: List[dict] = []
@@ -214,15 +214,15 @@ class Monitor:
         task = self.tasks.get(name) if isinstance(name, str) else None
         if task is None or task.min_cache_hit_rate is None or "cached_input_tokens" not in rec:
             return None
-        where = f"call_id {rec.get('call_id')!r}: "
+        where = f"call_id {_shown(rec.get('call_id'))}: "
         model, size, cached = rec.get("model"), rec.get("input_tokens"), rec["cached_input_tokens"]
         if not isinstance(model, str):
-            raise ValueError(f"{where}model must be a str, got {model!r}")
+            raise ValueError(f"{where}model must be a str, got {_shown(model)}")
         if isinstance(size, bool) or not isinstance(size, int) or size < 0:
-            raise ValueError(f"{where}input_tokens must be an integer >= 0, got {size!r}")
+            raise ValueError(f"{where}input_tokens must be an integer >= 0, got {_shown(size)}")
         if isinstance(cached, bool) or not isinstance(cached, int) or not 0 <= cached <= size:
             raise ValueError(f"{where}cached_input_tokens must be an integer from 0 to its input_tokens "
-                             f"({size}), got {cached!r}")
+                             f"({size}), got {_shown(cached)}")
         return (name, model), cached, size, task
 
     def _step(self, rec: dict, key, cached: int, size: int, task: Task) -> Optional[dict]:
@@ -336,7 +336,7 @@ def _placed_logs(paths: Sequence[PathLike], cut: Optional[List[str]] = None) -> 
     v1.952); without it such a line raises, as ``load_records`` does."""
     if not isinstance(paths, (list, tuple)) or not paths \
             or not all(isinstance(path, (str, Path)) for path in paths):
-        raise ValueError(f"paths must be a non-empty list or tuple of paths, got {paths!r}")
+        raise ValueError(f"paths must be a non-empty list or tuple of paths, got {_shown(paths)}")
     records: List[Tuple[str, dict]] = []
     earlier: Dict[str, str] = {}
     compare = len(paths) > 1
@@ -451,11 +451,11 @@ def load_audits(path: PathLike) -> Dict[str, bool]:
     for number, value in _numbered_objects(path):
         call_id, correct = value.get("call_id"), value.get("correct")
         if not isinstance(call_id, str) or not call_id:
-            raise ValueError(f"{path}:{number}: call_id must be a non-empty string, got {call_id!r}")
+            raise ValueError(f"{path}:{number}: call_id must be a non-empty string, got {_shown(call_id)}")
         if not isinstance(correct, bool):
-            raise ValueError(f"{path}:{number}: correct must be true or false, got {correct!r}")
+            raise ValueError(f"{path}:{number}: correct must be true or false, got {_shown(correct)}")
         if call_id in audits:
-            raise ValueError(f"{path}:{number}: call_id {call_id!r} is audited twice")
+            raise ValueError(f"{path}:{number}: call_id {_shown(call_id)} is audited twice")
         audits[call_id] = correct
     return audits
 
@@ -486,11 +486,11 @@ def _check_tag(place: int, rec, key: str) -> None:
     caller (row REC16)."""
     tags = rec.get("tags") if isinstance(rec, Mapping) else None
     if tags is not None and not isinstance(tags, Mapping):
-        raise ValueError(f"record {place} (call_id {rec.get('call_id')!r}): tags must be None or a mapping, "
-                         f"got {tags!r}")
+        raise ValueError(f"record {place} (call_id {_shown(rec.get('call_id'))}): tags must be None or a mapping, "
+                         f"got {_shown(tags)}")
     if tags is not None and key in tags and not isinstance(tags[key], str):
-        raise ValueError(f"record {place} (call_id {rec.get('call_id')!r}): tag {key!r} must be a str, "
-                         f"got {tags[key]!r}")
+        raise ValueError(f"record {place} (call_id {_shown(rec.get('call_id'))}): tag {_shown(key)} must be a str, "
+                         f"got {_shown(tags[key])}")
 
 
 def _entry(rec: dict) -> object:
@@ -648,15 +648,15 @@ def report(records: Iterable[dict], by: str = "model",
     ``true`` or ``"1"`` as attempt 1.
     """
     if not isinstance(shadow, bool):
-        raise ValueError(f"shadow must be True or False, got {shadow!r}")
+        raise ValueError(f"shadow must be True or False, got {_shown(shadow)}")
     if not isinstance(anomalies, bool):
-        raise ValueError(f"anomalies must be True or False, got {anomalies!r}")
+        raise ValueError(f"anomalies must be True or False, got {_shown(anomalies)}")
     if not isinstance(rate_limited, bool):   # DESIGN 8.3 v1.815: after the anomalies check
-        raise ValueError(f"rate_limited must be True or False, got {rate_limited!r}")
+        raise ValueError(f"rate_limited must be True or False, got {_shown(rate_limited)}")
     if not isinstance(deadline_cut, bool):   # DESIGN 8.3 v1.892: after the rate_limited check
-        raise ValueError(f"deadline_cut must be True or False, got {deadline_cut!r}")
+        raise ValueError(f"deadline_cut must be True or False, got {_shown(deadline_cut)}")
     if not isinstance(sides, bool):   # DESIGN 8.3 v1.923: after the deadline_cut check
-        raise ValueError(f"sides must be True or False, got {sides!r}")
+        raise ValueError(f"sides must be True or False, got {_shown(sides)}")
     if registry is not None and not isinstance(registry, Registry):   # DESIGN 8.3 v1.729
         raise TypeError(f"registry must be a Registry or None, got {type(registry).__name__}")
     group_of = _grouper(by)
@@ -789,7 +789,7 @@ def _check_attempt(place: int, rec) -> None:
     v1.987, row REC14); from v1.988 (row REC14a) ``audited_results`` and ``shadow_pairs`` ask it too, of each record
     v1.598's filter keeps (DESIGN 8.3 v1.988). A record that is no mapping is left to the caller (row REC16)."""
     if isinstance(rec, Mapping) and "outcome" not in rec:   # DESIGN 8.3 v1.987: every attempt record holds it
-        raise ValueError(f"record {place} (call_id {rec.get('call_id')!r}): outcome is missing, so it is no "
+        raise ValueError(f"record {place} (call_id {_shown(rec.get('call_id'))}): outcome is missing, so it is no "
                          "attempt record")
 
 
@@ -808,13 +808,13 @@ def _check_summed(place: int, rec: Mapping, keys: Tuple[Tuple[str, bool], ...] =
             continue
         value = rec[key]
         if count and (not isinstance(value, int) or isinstance(value, bool) or value < 0):
-            raise ValueError(f"record {place} (call_id {rec.get('call_id')!r}): {key} must be an int >= 0, "
-                             f"got {value!r}")
+            raise ValueError(f"record {place} (call_id {_shown(rec.get('call_id'))}): {key} must be an int >= 0, "
+                             f"got {_shown(value)}")
         if count:
             continue
         if not _finite_cost(value):   # from v1.938 False for an int too large for a float (DESIGN 8.3 v1.935)
-            raise ValueError(f"record {place} (call_id {rec.get('call_id')!r}): {key} must be a finite number >= 0, "
-                             f"got {value!r}")
+            raise ValueError(f"record {place} (call_id {_shown(rec.get('call_id'))}): {key} must be a finite number >= 0, "
+                             f"got {_shown(value)}")
 
 
 _PRICED = ("input_tokens", "output_tokens", "cached_input_tokens", "cache_write_tokens")  # the order 8.3 v1.936 names
@@ -831,8 +831,8 @@ def _check_priced(rec: Mapping, keys) -> None:
         try:
             float(value)
         except OverflowError:
-            raise ValueError(f"call_id {rec.get('call_id')!r}: {key} is too large for a float to price, "
-                             f"got {value!r}") from None
+            raise ValueError(f"call_id {_shown(rec.get('call_id'))}: {key} is too large for a float to price, "
+                             f"got {_shown(value)}") from None
 
 
 def _sum_costs(values: Iterable[float]) -> float:
@@ -929,7 +929,7 @@ def _add_current_price_keys(records: List[dict], groups: Dict[str, dict], group_
                 cached_input_tokens=rec.get("cached_input_tokens", 0),
                 cache_write_tokens=rec.get("cache_write_tokens", 0))
         except ValueError as exc:
-            raise ValueError(f"call_id {rec.get('call_id')!r}: {exc}") from None
+            raise ValueError(f"call_id {_shown(rec.get('call_id'))}: {exc}") from None
         costs[group].append(cost)
     for group, row in groups.items():
         row["cost_at_current_prices_usd"] = None if unpriced[group] else round(_sum_costs(costs[group]), 6)  # v1.936
@@ -947,7 +947,7 @@ def _add_audit_keys(records: List[dict], groups: Dict[str, dict], group_of,
         attempts.setdefault(call_id, []).append(rec)
         if rec.get("final"):
             if call_id in finals:
-                raise ValueError(f"call_id {call_id!r} has more than one final record, "
+                raise ValueError(f"call_id {_shown(call_id)} has more than one final record, "
                                  "so its audit cannot be joined")
             finals[call_id] = rec
     calls: Dict[str, List[object]] = {group: [] for group in groups}
@@ -980,8 +980,8 @@ def _add_cache_keys(records: List[dict], groups: Dict[str, dict], group_of) -> N
             continue                      # unknown, so neither a hit nor a miss
         value, size = rec["cached_input_tokens"], int(rec.get("input_tokens", 0))
         if isinstance(value, bool) or not isinstance(value, int) or not 0 <= value <= size:
-            raise ValueError(f"call_id {rec.get('call_id')!r}: cached_input_tokens must be an "
-                             f"integer from 0 to its input_tokens ({size}), got {value!r}")
+            raise ValueError(f"call_id {_shown(rec.get('call_id'))}: cached_input_tokens must be an "
+                             f"integer from 0 to its input_tokens ({size}), got {_shown(value)}")
         group = group_of(rec)
         cached[group] += value
         counted[group] += size
@@ -1061,7 +1061,7 @@ def opportunities(records: Iterable[dict], *, audits: Optional[Mapping[str, bool
                 value = None
         if value is None or not isfinite(value) or value < 0:
             raise ValueError("target_cost_per_call must be None or a finite number >= 0, "
-                             f"got {target_cost_per_call!r}")
+                             f"got {_shown(target_cost_per_call)}")
         target_cost_per_call = value
     if router is not None and not isinstance(router, Router):   # DESIGN 8.3 v1.646
         raise ValueError(f"router must be None or a Router, got {type(router).__name__}")
@@ -1075,7 +1075,7 @@ def opportunities(records: Iterable[dict], *, audits: Optional[Mapping[str, bool
         try:
             day = _instant(rec.get("ts")).date()
         except ValueError:
-            raise ValueError(f"call_id {rec.get('call_id')!r}: ts {rec.get('ts')!r} is no ISO 8601 "
+            raise ValueError(f"call_id {_shown(rec.get('call_id'))}: ts {_shown(rec.get('ts'))} is no ISO 8601 "
                              "timestamp, so its task's days cannot be counted") from None
         dates.setdefault(str(rec.get("task")), []).append(day)
     # each routed record passed v1.934's check above, so report's own check of them cannot raise (DESIGN 8.3
@@ -1139,10 +1139,10 @@ def delegation_follow(records: Iterable[dict], *, tasks: Optional[Mapping[str, T
     pairs = tuple(tasks.items()) if isinstance(tasks, Mapping) else None  # DESIGN 8.3 v1.1111: read once
     if tasks is not None and (pairs is None or not all(
             isinstance(name, str) and isinstance(task, Task) for name, task in pairs)):
-        raise ValueError(f"tasks must be None or a mapping of str to Task, got {tasks!r}")
+        raise ValueError(f"tasks must be None or a mapping of str to Task, got {_shown(tasks)}")
     for key, task in pairs or ():  # DESIGN 8.3 v1.1111: each keyed by its task's name, as 5.2 v1.1082 asks
         if key != task.name:
-            raise ValueError(f"tasks key {key!r} is not its task's name {task.name!r}")
+            raise ValueError(f"tasks key {_shown(key)} is not its task's name {_shown(task.name)}")
     floors = None if pairs is None else dict(pairs)  # the checked pairs, read for each row's minimum
     groups: Dict[Tuple[str, str], List[Tuple[bool, bool, int]]] = {}
     for rec in records:
@@ -1152,13 +1152,13 @@ def delegation_follow(records: Iterable[dict], *, tasks: Optional[Mapping[str, T
         task, parent = rec.get("task"), rec.get("parent")
         advised, actual, size = rec.get("advised_mode"), rec.get("actual_mode"), rec.get("work_input_tokens")
         if not isinstance(task, str) or not isinstance(parent, str):
-            raise ValueError(f"mode record {call_id!r}: task and parent must be strings, "
-                             f"got {task!r} and {parent!r}")
+            raise ValueError(f"mode record {_shown(call_id)}: task and parent must be strings, "
+                             f"got {_shown(task)} and {_shown(parent)}")
         for key, value in (("advised_mode", advised), ("actual_mode", actual)):
             if not isinstance(value, str) or value not in _MODES:
-                raise ValueError(f"mode record {call_id!r}: {key} must be 'inline' or 'delegate', got {value!r}")
+                raise ValueError(f"mode record {_shown(call_id)}: {key} must be 'inline' or 'delegate', got {_shown(value)}")
         if isinstance(size, bool) or not isinstance(size, int) or size < 0:
-            raise ValueError(f"mode record {call_id!r}: work_input_tokens must be an int >= 0, got {size!r}")
+            raise ValueError(f"mode record {_shown(call_id)}: work_input_tokens must be an int >= 0, got {_shown(size)}")
         groups.setdefault((task, parent), []).append((advised == "delegate", actual == "delegate", size))
     rows = []
     for task, parent in sorted(groups):
@@ -1220,14 +1220,14 @@ def budget_report(records: Iterable[dict], budgets: Sequence[Budget]) -> List[di
     v1.941).
     """
     if not isinstance(budgets, (list, tuple)) or not all(isinstance(b, Budget) for b in budgets):
-        raise ValueError(f"budgets must be a list or tuple of Budget, got {budgets!r}")
+        raise ValueError(f"budgets must be a list or tuple of Budget, got {_shown(budgets)}")
     names = [budget.name for budget in budgets]
     if len(set(names)) != len(names):
         raise ValueError(f"budget names must be unique, got {names}")
     records = list(records)
     for place, rec in enumerate(records):   # DESIGN 8.3 v1.938: v1.934's check of cost_usd, before any ts is read
         if not isinstance(rec, Mapping):   # DESIGN 8.3 v1.941 (review iter-877 nit 3)
-            raise ValueError(f"record {place} must be a mapping, got {rec!r}")
+            raise ValueError(f"record {place} must be a mapping, got {_shown(rec)}")
         if _logged_call(rec):
             _check_summed(place, rec, _SPENT)
     rows = []
@@ -1294,17 +1294,17 @@ def shadow_pairs(records: Iterable[dict], *, checked: bool = False,
     ``pair_results`` refuses.
     """
     if type(checked) is not bool:
-        raise ValueError(f"checked must be true or false, got {checked!r}")
+        raise ValueError(f"checked must be true or false, got {_shown(checked)}")
     if audits is not None:
         if not isinstance(audits, Mapping):
             raise ValueError(f"audits must be None or a mapping of call ID to true or false, "
                              f"got {type(audits).__name__}")
         for call_id, correct in audits.items():
             if not isinstance(call_id, str) or not call_id:
-                raise ValueError(f"audits: a call ID must be a non-empty string, got {call_id!r}")
+                raise ValueError(f"audits: a call ID must be a non-empty string, got {_shown(call_id)}")
             if type(correct) is not bool:
-                raise ValueError(f"audits: the audit of {call_id!r} must be true or false, "
-                                 f"got {correct!r}")
+                raise ValueError(f"audits: the audit of {_shown(call_id)} must be true or false, "
+                                 f"got {_shown(correct)}")
         if checked:
             raise ValueError("pass checked=True or audits, not both: their labels could disagree")
     records = list(records)
@@ -1319,13 +1319,13 @@ def shadow_pairs(records: Iterable[dict], *, checked: bool = False,
             continue
         pair_id = rec.get("pair_id")
         if not isinstance(pair_id, str) or not pair_id:
-            raise ValueError(f"a shadow record's pair_id must be a non-empty string, got {pair_id!r}")
+            raise ValueError(f"a shadow record's pair_id must be a non-empty string, got {_shown(pair_id)}")
         call_id = rec.get("call_id")
         if not isinstance(call_id, str) or not call_id:  # review iter-461 should-fix 3
-            raise ValueError(f"pair_id {pair_id!r}: its shadow record's call_id must be a "
-                             f"non-empty string, got {call_id!r}")
+            raise ValueError(f"pair_id {_shown(pair_id)}: its shadow record's call_id must be a "
+                             f"non-empty string, got {_shown(call_id)}")
         if pair_id in seen:
-            raise ValueError(f"pair_id {pair_id!r} has more than one shadow record")
+            raise ValueError(f"pair_id {_shown(pair_id)} has more than one shadow record")
         seen.add(pair_id)
         shadows.append(rec)
     finals: Dict[str, List[dict]] = {}
@@ -1337,7 +1337,7 @@ def shadow_pairs(records: Iterable[dict], *, checked: bool = False,
     for rec in shadows:
         count = len(finals.get(rec["pair_id"], ()))
         if count != 1:
-            raise ValueError(f"pair_id {rec['pair_id']!r}: its routed call has "
+            raise ValueError(f"pair_id {_shown(rec['pair_id'])}: its routed call has "
                              f"{'no' if count == 0 else count} final records, so it is no pair")
     for rec in shadows:  # DESIGN 8.3 v1.618: what the records say about the check
         for side, record in (("routed", finals[rec["pair_id"]][0]), ("shadow", rec)):
@@ -1345,17 +1345,17 @@ def shadow_pairs(records: Iterable[dict], *, checked: bool = False,
                 continue  # a record from before v1.618: the caller's word, as in v1.610
             value = record["checked"]
             if type(value) is not bool:
-                raise ValueError(f"pair_id {rec['pair_id']!r}: its {side} record's checked must "
-                                 f"be true or false, got {value!r}")
+                raise ValueError(f"pair_id {_shown(rec['pair_id'])}: its {side} record's checked must "
+                                 f"be true or false, got {_shown(value)}")
             if checked and not value:
-                raise ValueError(f"pair_id {rec['pair_id']!r}: its {side} record says checked "
+                raise ValueError(f"pair_id {_shown(rec['pair_id'])}: its {side} record says checked "
                                  f"false: its call ran no acceptance check (validate), so "
                                  f"checked=True (--checked) cannot label it; label it by "
                                  f"audits or leave it unlabelled")
     for rec in shadows:  # DESIGN 4.2 v1.1118: the routed final record's slice, in 4.2 v1.1115's form
         name = finals[rec["pair_id"]][0].get("slice")
         if name is not None and not is_slice_name(name):
-            raise ValueError(f"pair_id {rec['pair_id']!r}: its routed record's slice must be null or a non-empty "
+            raise ValueError(f"pair_id {_shown(rec['pair_id'])}: its routed record's slice must be null or a non-empty "
                              f"string without '@' and with no white space at either end, got {_shown_slice(name)}")
 
     def correct(side: dict) -> Optional[bool]:
@@ -1403,46 +1403,46 @@ def pair_results(pairs: Iterable[dict], *, records: Optional[Iterable[dict]] = N
                                or not all(isinstance(r, str) and r for r in routes)
                                or routes[0] == routes[1]):
         raise ValueError(f"routes must be None or a list or tuple of two different non-empty "
-                         f"strings, got {routes!r}")
+                         f"strings, got {_shown(routes)}")
     if records is not None:
         records = list(records)
         for position, rec in enumerate(records, start=1):
             if not isinstance(rec, Mapping):
-                raise ValueError(f"record {position} must be a mapping, got {rec!r}")
+                raise ValueError(f"record {position} must be a mapping, got {_shown(rec)}")
     pairs = list(pairs)
     seen: Dict[str, int] = {}
     for position, item in enumerate(pairs, start=1):
         where = f"pair {position}"
         if not isinstance(item, Mapping):
-            raise ValueError(f"{where} must be a mapping, got {item!r}")
+            raise ValueError(f"{where} must be a mapping, got {_shown(item)}")
         for key in ("pair_id", "task", "routed_route", "shadow_route"):
             value = item.get(key)
             if not isinstance(value, str) or not value:
-                raise ValueError(f"{where}: {key} must be a non-empty string, got {value!r}")
+                raise ValueError(f"{where}: {key} must be a non-empty string, got {_shown(value)}")
         name = item.get("slice")
         if name is not None and not is_slice_name(name):  # DESIGN 4.2 v1.1117: 4.2 v1.1115's form
             raise ValueError(f"{where}: slice must be null or a non-empty string without '@' and with no white "
                              f"space at either end, got {_shown_slice(name)}")
         if name is not None and "@" in item["task"]:  # review iter-464 must-fix 1 (4.3 v1.511)
-            raise ValueError(f"{where}: a sliced pair's task must hold no '@', got {item['task']!r}")
+            raise ValueError(f"{where}: a sliced pair's task must hold no '@', got {_shown(item['task'])}")
         for key in ("routed_correct", "shadow_correct"):
             if item.get(key) is not None and type(item.get(key)) is not bool:
-                raise ValueError(f"{where}: {key} must be true, false or null, got {item.get(key)!r}")
+                raise ValueError(f"{where}: {key} must be true, false or null, got {_shown(item.get(key))}")
         if item["routed_route"] == item["shadow_route"]:
             raise ValueError(f"{where}: routed_route and shadow_route are both "
-                             f"{item['routed_route']!r}, so it compares no two routes")
+                             f"{_shown(item['routed_route'])}, so it compares no two routes")
         for key in ("routed_route", "shadow_route"):
             if _entry_kind(item[key]) is None:
                 continue
             if records is None:
-                raise ValueError(f"{where}: {key} {item[key]!r} is a cascade's or a procedure's, "
+                raise ValueError(f"{where}: {key} {_shown(item[key])} is a cascade's or a procedure's, "
                                  "whose row needs escalated or cost_usd, which a pair does not hold")
             if key == "shadow_route":  # DESIGN 8.3 v1.621: 4.2 v1.607 shadows on a registry model
-                raise ValueError(f"{where}: {key} {item[key]!r} is a cascade's or a procedure's, "
+                raise ValueError(f"{where}: {key} {_shown(item[key])} is a cascade's or a procedure's, "
                                  "which the executor never shadows on, since it shadows on a "
                                  "registry model only, so the pair is not of a monitor log")
         if item["pair_id"] in seen:
-            raise ValueError(f"{where}: pair_id {item['pair_id']!r} is also pair "
+            raise ValueError(f"{where}: pair_id {_shown(item['pair_id'])} is also pair "
                              f"{seen[item['pair_id']]}'s")
         seen[item["pair_id"]] = position
     kept = [(position, item) for position, item in enumerate(pairs, start=1)
@@ -1499,22 +1499,22 @@ def audited_results(records: Iterable[dict], audits: Mapping[str, bool], *,
     records = list(records)
     for position, rec in enumerate(records, start=1):
         if not isinstance(rec, Mapping):
-            raise ValueError(f"record {position} must be a mapping, got {rec!r}")
+            raise ValueError(f"record {position} must be a mapping, got {_shown(rec)}")
     if not isinstance(audits, Mapping) or not all(
             isinstance(call_id, str) and call_id and type(correct) is bool
             for call_id, correct in audits.items()):
         raise ValueError("audits must be a mapping of call ID to true or false, "
-                         f"got {audits!r}")
+                         f"got {_shown(audits)}")
     bounds = []
     for name, value in (("since", since), ("until", until)):
         try:
             bounds.append(None if value is None else _instant(value))
         except ValueError:
             raise ValueError(f"{name} must be None or an ISO 8601 timestamp str, "
-                             f"got {value!r}") from None
+                             f"got {_shown(value)}") from None
     start, end = bounds
     if start is not None and end is not None and not start < end:
-        raise ValueError(f"since must be before until, got since={since!r} and until={until!r}")
+        raise ValueError(f"since must be before until, got since={_shown(since)} and until={_shown(until)}")
     for place, rec in enumerate(records):   # DESIGN 8.3 v1.988: v1.987's check, at the places of the records given
         if _logged_call(rec):
             _check_attempt(place, rec)
@@ -1529,7 +1529,7 @@ def audited_results(records: Iterable[dict], audits: Mapping[str, bool], *,
     for call_id, recs in calls.items():
         finals = [rec for rec in recs if rec.get("final") is True]
         if len(finals) != 1:
-            raise ValueError(f"call_id {call_id!r} has {'no' if not finals else 'more than one'} "
+            raise ValueError(f"call_id {_shown(call_id)} has {'no' if not finals else 'more than one'} "
                              "final record, so its audit cannot be joined")
         final = finals[0]
         kept = True
@@ -1537,7 +1537,7 @@ def audited_results(records: Iterable[dict], audits: Mapping[str, bool], *,
             try:
                 stamp = _instant(final.get("ts"))
             except ValueError:
-                raise ValueError(f"call_id {call_id!r}: ts {final.get('ts')!r} is no ISO 8601 "
+                raise ValueError(f"call_id {_shown(call_id)}: ts {_shown(final.get('ts'))} is no ISO 8601 "
                                  "timestamp, so the window cannot read it") from None
             kept = (start is None or start <= stamp) and (end is None or stamp < end)
         for place, rec in zip(places[call_id], recs):
@@ -1563,14 +1563,14 @@ def _audited_row(call_id: str, rec: Mapping, correct: bool, recs: List[Mapping],
     for key in ("task", "cascade" if kind == "cascade" else "model"):
         value = rec.get(key)
         if not isinstance(value, str) or not value:
-            raise ValueError(f"call_id {call_id!r}: {key} must be a non-empty string, got {value!r}")
+            raise ValueError(f"call_id {_shown(call_id)}: {key} must be a non-empty string, got {_shown(value)}")
     name = rec.get("slice")
     if name is not None and not is_slice_name(name):  # DESIGN 4.2 v1.1117: 4.2 v1.1115's form, whatever the window
-        raise ValueError(f"call_id {call_id!r}: slice must be null or a non-empty string "
+        raise ValueError(f"call_id {_shown(call_id)}: slice must be null or a non-empty string "
                          f"without '@' and with no white space at either end, got {_shown_slice(name)}")
     if name is not None and "@" in rec["task"]:   # DESIGN 4.3 v1.511
-        raise ValueError(f"call_id {call_id!r}: a sliced call's task must hold no '@', "
-                         f"got {rec['task']!r}")
+        raise ValueError(f"call_id {_shown(call_id)}: a sliced call's task must hold no '@', "
+                         f"got {_shown(rec['task'])}")
     model = rec["cascade"] if kind == "cascade" else rec["model"]
     out = {"task": rec["task"], "model": model, "item": call_id, "correct": correct}
     times = [rec.get("latency_ms")]       # DESIGN 8.3 v1.637: a procedure's times its whole run
@@ -1606,27 +1606,27 @@ def _check_ceiling(place: int, call_id: str, rec: Mapping, keys: Sequence[str]) 
     reads as one token or side trial's, held to v1.1164's and v1.1165's ceiling (DESIGN 4.3 v1.1166)."""
     for key in keys:
         if operator.index(rec[key]) > _MAX_TOKENS:
-            raise ValueError(f"record {place} (call_id {call_id!r}): {key} must be at most 2**53, "
+            raise ValueError(f"record {place} (call_id {_shown(call_id)}): {key} must be at most 2**53, "
                              f"got {_shown(rec[key])}")
 
 
 def _audited_cascade(call_id: str, rec: Mapping, model: str, recs: List[Mapping]) -> bool:
     """A cascade row's ``escalated``, its entry checked as v1.621 checks one (DESIGN 8.3 v1.636)."""
     if ">" not in model or model.startswith("proc:"):
-        raise ValueError(f"call_id {call_id!r}: cascade must be a cascade's route ID, holding '>' "
-                         f"and not starting with 'proc:', got {model!r}")
+        raise ValueError(f"call_id {_shown(call_id)}: cascade must be a cascade's route ID, holding '>' "
+                         f"and not starting with 'proc:', got {_shown(model)}")
     escalated = rec.get("escalated")
     if type(escalated) is not bool:
-        raise ValueError(f"call_id {call_id!r}: its cascade record's escalated must be true or "
-                         f"false, got {escalated!r}")
+        raise ValueError(f"call_id {_shown(call_id)}: its cascade record's escalated must be true or "
+                         f"false, got {_shown(escalated)}")
     legs = [other for other in recs if _entry(other) == model]
     if not escalated and len(legs) != 1:
-        raise ValueError(f"call_id {call_id!r}: its cascade {model!r} kept its cheap answer, so its "
+        raise ValueError(f"call_id {_shown(call_id)}: its cascade {_shown(model)} kept its cheap answer, so its "
                          "route entry needs that record alone, and the call holds "
                          f"{len(legs)} records of it")
     if escalated and (len(legs) != 2 or legs[1] is not rec or legs[0].get("escalated") is not True
                       or legs[0].get("final") is True):
-        raise ValueError(f"call_id {call_id!r}: its cascade {model!r} handed up, so its route entry "
+        raise ValueError(f"call_id {_shown(call_id)}: its cascade {_shown(model)} handed up, so its route entry "
                          "needs its cheap leg's record (escalated true, final not true) before this "
                          f"one, and the call holds {len(legs)} record{'' if len(legs) == 1 else 's'} "
                          "of it")
@@ -1637,32 +1637,32 @@ def _audited_procedure(call_id: str, rec: Mapping, model: str, recs: List[Mappin
     """A procedure row's ``cost_usd``, the ``math.fsum`` of its entry's records, checked as v1.621
     checks them (DESIGN 8.3 v1.636)."""
     if not model.startswith("proc:"):
-        raise ValueError(f"call_id {call_id!r}: a procedure's closing record's model must be its "
-                         f"route ID, starting with 'proc:', got {model!r}")
+        raise ValueError(f"call_id {_shown(call_id)}: a procedure's closing record's model must be its "
+                         f"route ID, starting with 'proc:', got {_shown(model)}")
     count = rec.get("model_calls")
     if type(count) is not int or count < 0:
-        raise ValueError(f"call_id {call_id!r}: its procedure's closing record's model_calls must be "
-                         f"an integer >= 0, got {count!r}")
+        raise ValueError(f"call_id {_shown(call_id)}: its procedure's closing record's model_calls must be "
+                         f"an integer >= 0, got {_shown(count)}")
     legs = [other for other in recs if _entry(other) == model]
     earlier = [other for other in legs if other is not rec]
     if len(earlier) != count:
-        raise ValueError(f"call_id {call_id!r}: its procedure {model!r} made {count} model "
+        raise ValueError(f"call_id {_shown(call_id)}: its procedure {_shown(model)} made {count} model "
                          f"call{'' if count == 1 else 's'}, and the call holds {len(earlier)} "
                          f"record{'' if len(earlier) == 1 else 's'} of them")
     if not _finite_cost(rec.get("cost_usd")):
-        raise ValueError(f"call_id {call_id!r}: its procedure's closing record's cost_usd must be a "
-                         f"finite number >= 0, got {rec.get('cost_usd')!r}")
+        raise ValueError(f"call_id {_shown(call_id)}: its procedure's closing record's cost_usd must be a "
+                         f"finite number >= 0, got {_shown(rec.get('cost_usd'))}")
     for other in earlier:
         if not _finite_cost(other.get("cost_usd")):
-            raise ValueError(f"call_id {call_id!r}: a record of its procedure {model!r} before its "
-                             f"closing one has cost_usd {other.get('cost_usd')!r}, not a finite "
+            raise ValueError(f"call_id {_shown(call_id)}: a record of its procedure {_shown(model)} before its "
+                             f"closing one has cost_usd {_shown(other.get('cost_usd'))}, not a finite "
                              "number >= 0")
     try:
         total = fsum(other["cost_usd"] for other in legs)
     except OverflowError:
         total = float("inf")
     if not isfinite(total):
-        raise ValueError(f"call_id {call_id!r}: the costs of its procedure {model!r} sum past the "
+        raise ValueError(f"call_id {_shown(call_id)}: the costs of its procedure {_shown(model)} sum past the "
                          "largest float")
     return total
 
@@ -1711,9 +1711,9 @@ def drift_check(all_time: Stats, window: Stats, tasks: Mapping[str, Task]) -> Li
         raise ValueError(f"tasks must be a mapping of task name to Task, got {type(tasks).__name__}")
     for key, task in tasks.items():
         if not isinstance(task, Task):
-            raise ValueError(f"tasks[{key!r}] must be a Task, got {type(task).__name__}")
+            raise ValueError(f"tasks[{_shown(key)}] must be a Task, got {type(task).__name__}")
         if key != task.name:
-            raise ValueError(f"tasks key {key!r} is not its task's name {task.name!r}")
+            raise ValueError(f"tasks key {_shown(key)} is not its task's name {_shown(task.name)}")
     keys = sorted({key for key, _ in all_time.items()} | {key for key, _ in window.items()})
     rows: List[dict] = []
     for task_key, route in keys:
@@ -1808,27 +1808,27 @@ def _pair_costs(kept: List[tuple], records: List[Mapping]) -> Dict[tuple, object
         where, pair_id = f"pair {position}", item["pair_id"]
         found = routed.get(pair_id, [])
         if len(found) != 1:
-            raise ValueError(f"{where}: its routed call {pair_id!r} has "
+            raise ValueError(f"{where}: its routed call {_shown(pair_id)} has "
                              f"{'no' if not found else len(found)} final record"
                              f"{'s' if len(found) > 1 else ''} in the log")
         routed_rec = found[0]
         call_id = item.get("shadow_call_id")
         if not isinstance(call_id, str) or not call_id:
-            raise ValueError(f"{where}: shadow_call_id must be a non-empty string, got {call_id!r}")
+            raise ValueError(f"{where}: shadow_call_id must be a non-empty string, got {_shown(call_id)}")
         found = shadow.get((pair_id, call_id), [])
         if len(found) != 1:
-            raise ValueError(f"{where}: its shadow call {call_id!r} has "
+            raise ValueError(f"{where}: its shadow call {_shown(call_id)} has "
                              f"{'no' if not found else len(found)} final record"
                              f"{'s' if len(found) > 1 else ''} in the log")
         shadow_rec = found[0]
         if _entry(routed_rec) != item["routed_route"]:  # the pair is not of this log
-            raise ValueError(f"{where}: the log's routed call {pair_id!r} ends on "
-                             f"{_entry(routed_rec)!r}, not on its routed_route "
-                             f"{item['routed_route']!r}")
+            raise ValueError(f"{where}: the log's routed call {_shown(pair_id)} ends on "
+                             f"{_shown(_entry(routed_rec))}, not on its routed_route "
+                             f"{_shown(item['routed_route'])}")
         if shadow_rec.get("model") != item["shadow_route"]:
-            raise ValueError(f"{where}: the log's shadow call {call_id!r} ran "
-                             f"{shadow_rec.get('model')!r}, not its shadow_route "
-                             f"{item['shadow_route']!r}")
+            raise ValueError(f"{where}: the log's shadow call {_shown(call_id)} ran "
+                             f"{_shown(shadow_rec.get('model'))}, not its shadow_route "
+                             f"{_shown(item['shadow_route'])}")
         route = item["routed_route"]
         kind = _entry_kind(route)
         legs = [rec for rec in calls.get(pair_id, []) if _entry(rec) == route]
@@ -1837,15 +1837,15 @@ def _pair_costs(kept: List[tuple], records: List[Mapping]) -> Dict[tuple, object
             escalated = routed_rec.get("escalated")
             if type(escalated) is not bool:
                 raise ValueError(f"{where}: its routed cascade's final record's escalated must "
-                                 f"be true or false, got {escalated!r}")
+                                 f"be true or false, got {_shown(escalated)}")
             if escalated and (len(earlier) != 1 or earlier[0].get("escalated") is not True
                               or earlier[0].get("final") is True):
-                raise ValueError(f"{where}: its routed cascade {route!r} handed up, so its route "
+                raise ValueError(f"{where}: its routed cascade {_shown(route)} handed up, so its route "
                                  "entry needs its cheap leg's record (escalated true, final not "
                                  "true) and its final record, and the log holds "
                                  f"{len(legs)} record{'' if len(legs) == 1 else 's'} of it")
             if not escalated and earlier:
-                raise ValueError(f"{where}: its routed cascade {route!r} kept its cheap answer, so "
+                raise ValueError(f"{where}: its routed cascade {_shown(route)} kept its cheap answer, so "
                                  "its route entry needs its final record alone, and the log holds "
                                  f"{len(legs)} records of it")
             costs[position, "escalated"] = escalated
@@ -1853,9 +1853,9 @@ def _pair_costs(kept: List[tuple], records: List[Mapping]) -> Dict[tuple, object
             count = routed_rec.get("model_calls")
             if type(count) is not int or count < 0:
                 raise ValueError(f"{where}: its routed procedure's closing record's model_calls "
-                                 f"must be an integer >= 0, got {count!r}")
+                                 f"must be an integer >= 0, got {_shown(count)}")
             if len(earlier) != count:
-                raise ValueError(f"{where}: its routed procedure {route!r} made {count} model "
+                raise ValueError(f"{where}: its routed procedure {_shown(route)} made {count} model "
                                  f"call{'' if count == 1 else 's'}, and the log holds "
                                  f"{len(earlier)} record{'' if len(earlier) == 1 else 's'} of them")
         for side, rec in (("routed", routed_rec), ("shadow", shadow_rec)):
@@ -1868,14 +1868,14 @@ def _pair_costs(kept: List[tuple], records: List[Mapping]) -> Dict[tuple, object
             for rec in earlier:
                 cost = rec.get("cost_usd")
                 if not _finite_cost(cost):  # DESIGN 8.3 v1.1175
-                    raise ValueError(f"{where}: a record of its routed entry {route!r} before its "
+                    raise ValueError(f"{where}: a record of its routed entry {_shown(route)} before its "
                                      f"final one has cost_usd {_shown(cost)}, not a finite number >= 0")
             try:
                 total = fsum(rec["cost_usd"] for rec in legs)
             except OverflowError:
                 total = float("inf")
             if not isfinite(total):
-                raise ValueError(f"{where}: the costs of its routed entry {route!r} sum past the "
+                raise ValueError(f"{where}: the costs of its routed entry {_shown(route)} sum past the "
                                  "largest float")
             costs[position, "routed"] = total
     return costs
@@ -1888,7 +1888,7 @@ def _window(budget: Budget, rec: dict) -> Optional[str]:
     try:
         instant = _instant(rec.get("ts"))
     except ValueError:
-        raise ValueError(f"call_id {rec.get('call_id')!r}: ts {rec.get('ts')!r} is no ISO 8601 "
-                         f"timestamp, so budget {budget.name!r} cannot read its window") from None
+        raise ValueError(f"call_id {_shown(rec.get('call_id'))}: ts {_shown(rec.get('ts'))} is no ISO 8601 "
+                         f"timestamp, so budget {_shown(budget.name)} cannot read its window") from None
     label = f"{instant.year:04d}-{instant.month:02d}"
     return label + f"-{instant.day:02d}" if budget.window == "day" else label

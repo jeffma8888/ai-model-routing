@@ -71,9 +71,9 @@ def _check_task_key(value: object) -> None:
     white space right before or after an ``@`` (DESIGN 4.3 v1.1133), the form no slice makes."""
     _check_key("task", value)
     if value != value.strip():  # DESIGN 4.3 v1.1132: a plain str here, so its repr cannot raise
-        raise ValueError(f"task must have no white space at either end, got {value!r}")
+        raise ValueError(f"task must have no white space at either end, got {_shown(value)}")
     if _spaced_at(value):  # DESIGN 4.3 v1.1133: no slice makes a key with white space beside its @
-        raise ValueError(f"task must have no white space beside '@', got {value!r}")
+        raise ValueError(f"task must have no white space beside '@', got {_shown(value)}")
 
 
 def _is_int(value: object) -> bool:
@@ -115,16 +115,16 @@ def _check_cost(model_id: object, trials: int, cost_usd: object,
     """Validate ``cost_usd`` for this key: required for a procedure key, refused for any other."""
     if not _is_procedure_key(model_id):
         if cost_usd is not None:
-            raise ValueError(f"cost_usd is only for a procedure key, got model {model_id!r}")
+            raise ValueError(f"cost_usd is only for a procedure key, got model {_shown(model_id)}")
         return None
     if not is_procedure_id(model_id):
-        raise ValueError(f"model {model_id!r} starts with 'proc:' but is no valid procedure id")
+        raise ValueError(f"model {_shown(model_id)} starts with 'proc:' but is no valid procedure id")
     if has_tokens:
-        raise ValueError(f"a procedure key holds no token totals: {model_id!r}")
+        raise ValueError(f"a procedure key holds no token totals: {_shown(model_id)}")
     if not _is_cost(cost_usd):
-        raise ValueError(f"cost_usd must be a finite number >= 0 on procedure {model_id!r}, got {_shown(cost_usd)}")
+        raise ValueError(f"cost_usd must be a finite number >= 0 on procedure {_shown(model_id)}, got {_shown(cost_usd)}")
     if trials == 0 and cost_usd != 0:
-        raise ValueError(f"cost_usd must be 0 with 0 trials on procedure {model_id!r}, got {_shown(cost_usd)}")
+        raise ValueError(f"cost_usd must be 0 with 0 trials on procedure {_shown(model_id)}, got {_shown(cost_usd)}")
     return float(cost_usd)
 
 
@@ -133,15 +133,15 @@ def _check_escalated(model_id: object, trials: int, escalated: Optional[int],
     """Validate ``escalated`` for this key: a count for a cascade, ``None`` for a model (DESIGN 7)."""
     if not _is_cascade_key(model_id):
         if escalated is not None:
-            raise ValueError(f"escalated is only for a cascade key, got model {model_id!r}")
+            raise ValueError(f"escalated is only for a cascade key, got model {_shown(model_id)}")
         return None
     if parse_cascade_id(model_id) is None:
-        raise ValueError(f"model {model_id!r} holds '>' but is no valid cascade id")
+        raise ValueError(f"model {_shown(model_id)} holds '>' but is no valid cascade id")
     if has_tokens:
-        raise ValueError(f"a cascade key holds no token totals: {model_id!r}")
+        raise ValueError(f"a cascade key holds no token totals: {_shown(model_id)}")
     if not _is_int(escalated) or not 0 <= escalated <= trials:
         raise ValueError(f"escalated must be an integer from 0 to trials={_shown(trials)} on cascade "
-                         f"{model_id!r}, got {_shown(escalated)}")
+                         f"{_shown(model_id)}, got {_shown(escalated)}")
     return escalated
 
 
@@ -216,7 +216,7 @@ def _check_sides(model_id: object, trials: int, totals: Tuple[object, ...],
     if len(given) != len(names):
         raise ValueError(f"{', '.join(names)} must be given together, got only {', '.join(given)}")
     if _is_cascade_key(model_id) or _is_procedure_key(model_id):
-        raise ValueError(f"a cascade or procedure key holds no side tokens, got {model_id!r}")
+        raise ValueError(f"a cascade or procedure key holds no side tokens, got {_shown(model_id)}")
     for name, value in zip(names, totals):
         if not _is_int(value) or value < 0:
             raise ValueError(f"{name} must be an integer >= 0, got {_shown(value)}")
@@ -308,7 +308,7 @@ def _check_workflow_routes(workflow_id: object, routes: object) -> Tuple[Tuple[s
         raise ValueError(f"workflow_id must be a non-empty string without '@', got {_shown(workflow_id)} "
                          f"of type {type(workflow_id).__name__}")
     if not isinstance(workflow_id, str) or workflow_id == "" or "@" in workflow_id:
-        raise ValueError(f"workflow_id must be a non-empty string without '@', got {workflow_id!r}")
+        raise ValueError(f"workflow_id must be a non-empty string without '@', got {_shown(workflow_id)}")
     pairs = None
     if isinstance(routes, (list, tuple)):
         items = tuple(routes)  # DESIGN 4.8 v1.1102: one read of routes, then one of each pair
@@ -324,11 +324,11 @@ def _check_workflow_routes(workflow_id: object, routes: object) -> Tuple[Tuple[s
                                      f"of type {type(name).__name__}")
     if pairs is None or not all(isinstance(name, str) and name for pair in pairs for name in pair):
         raise ValueError(f"routes must be a list or tuple of at least two (step, route) pairs of "
-                         f"non-empty strings, got {routes!r}")
+                         f"non-empty strings, got {_shown(routes)}")
     seen = set()
     for step, _ in pairs:
         if step in seen:
-            raise ValueError(f"step {step!r} is named twice in the routes of workflow {workflow_id!r}")
+            raise ValueError(f"step {_shown(step)} is named twice in the routes of workflow {_shown(workflow_id)}")
         seen.add(step)
     return pairs
 
@@ -446,7 +446,7 @@ def items_needed(success: float, bar: float, confidence: float = 0.95,
     _check_rate("bar", bar)
     _check_rate("confidence", confidence, open_ends=True)
     if not _is_int(max_items) or max_items < 1:
-        raise ValueError(f"max_items must be an integer >= 1, got {max_items!r}")
+        raise ValueError(f"max_items must be an integer >= 1, got {_shown(max_items)}")
     if bar == 0:  # DESIGN 4.3 v1.1139: v1.140's two answers, with no bound computed
         return 1
     if success < bar:  # at success == bar a float bound can tie the bar, so the scan runs (review iter-1133)
@@ -507,7 +507,7 @@ class Stats:
         v1.990): 64 lowercase hex digits, as ``hashlib.sha256(...).hexdigest()`` gives them, and not held yet,
         else ``ValueError``."""
         if type(sha256) is not str or _SHA256_HEX.fullmatch(sha256) is None:
-            raise ValueError(f"a results sha256 is 64 lowercase hex digits, got {sha256!r}")
+            raise ValueError(f"a results sha256 is 64 lowercase hex digits, got {_shown(sha256)}")
         if sha256 in self._results:
             raise ValueError(f"results sha256 {sha256} is recorded already")
         self._results.append(sha256)
@@ -523,7 +523,7 @@ class Stats:
         given = set()
         for key in keys:
             if type(key) is not str or _ITEM_KEY_HEX.fullmatch(key) is None:
-                raise ValueError(f"a results item key is 16 lowercase hex digits, got {key!r}")
+                raise ValueError(f"a results item key is 16 lowercase hex digits, got {_shown(key)}")
             if key in self._items or key in given:
                 raise ValueError(f"results item key {key} is recorded already")
             given.add(key)
@@ -593,24 +593,24 @@ class Stats:
             total = self.consistency(task, model_id)[0] + consistency[0]
             held_trials = self.get(task, model_id)[1] + trials
             if total > held_trials:
-                raise ValueError(f"rerun_items would be {_shown(total)} on {model_id!r} on {task!r}, over "
+                raise ValueError(f"rerun_items would be {_shown(total)} on {_shown(model_id)} on {_shown(task)}, over "
                                  f"its trials={_shown(held_trials)}")
         if c is not None and not isfinite(self._cost.get(key, 0.0) + c):  # review iter-424 must-fix 1
-            raise ValueError(f"cost_usd {c!r} would take the summed cost of {model_id!r} on "
-                             f"{task!r} past the largest float")
+            raise ValueError(f"cost_usd {_shown(c)} would take the summed cost of {_shown(model_id)} on "
+                             f"{_shown(task)} past the largest float")
         s, t = self.get(task, model_id)
         s, t = s + successes, t + trials
         if s and t > _MAX_TRIALS:  # DESIGN 4.3 v1.1161: wilson_lower_bound's test, on the key's counts with these added
-            raise ValueError(f"trials would be {_shown(t)} on {model_id!r} on {task!r} at successes={_shown(s)}, too "
+            raise ValueError(f"trials would be {_shown(t)} on {_shown(model_id)} on {_shown(task)} at successes={_shown(s)}, too "
                              "large for the bound's floating-point arithmetic")
         for name, total in ((("input_tokens", input_tokens), ("output_tokens", output_tokens)) if n else ()):
             if operator.index(total) > _MAX_TOKENS * operator.index(n):  # DESIGN 4.3 v1.1164: this call's own totals
-                raise ValueError(f"{name} must be at most 2**53 per token trial on {model_id!r} on {task!r}, got "
+                raise ValueError(f"{name} must be at most 2**53 per token trial on {_shown(model_id)} on {_shown(task)}, got "
                                  f"{_shown(total)} over token_trials={_shown(n)}")
         for name, total in (zip(_SIDE_TOTALS, side) if side is not None else ()):
             # DESIGN 4.3 v1.1165: this call's own side totals, over its own side trials
             if operator.index(total) > _MAX_TOKENS * operator.index(side[4]):
-                raise ValueError(f"{name} must be at most 2**53 per side trial on {model_id!r} on {task!r}, got "
+                raise ValueError(f"{name} must be at most 2**53 per side trial on {_shown(model_id)} on {_shown(task)}, got "
                                  f"{_shown(total)} over side_trials={_shown(side[4])}")
         self._counts[key] = (s, t)
         if e is not None:
@@ -662,18 +662,18 @@ class Stats:
                              f"successes={_shown(successes)}, trials={_shown(trials)}")
         _check_counts(successes, trials)
         if not _is_cost(cost_usd):
-            raise ValueError(f"cost_usd must be a finite number >= 0 that is not a bool, got {cost_usd!r}")
+            raise ValueError(f"cost_usd must be a finite number >= 0 that is not a bool, got {_shown(cost_usd)}")
         if trials == 0 and cost_usd != 0:
-            raise ValueError(f"cost_usd must be 0 with 0 trials, got {cost_usd!r}")
+            raise ValueError(f"cost_usd must be 0 with 0 trials, got {_shown(cost_usd)}")
         key = (workflow_id, pairs)
         held_successes, held_trials, held_cost = self._workflows.get(key, (0, 0, 0.0))
         total = held_cost + float(cost_usd)
         if not isfinite(total):
-            raise ValueError(f"cost_usd {cost_usd!r} would take the summed cost of workflow "
-                             f"{workflow_id!r} on {pairs!r} past the largest float")
+            raise ValueError(f"cost_usd {_shown(cost_usd)} would take the summed cost of workflow "
+                             f"{_shown(workflow_id)} on {_shown(pairs)} past the largest float")
         s, t = held_successes + successes, held_trials + trials
         if s and t > _MAX_TRIALS:  # DESIGN 4.3 v1.1162: wilson_lower_bound's test, on the combination's runs
-            raise ValueError(f"trials would be {_shown(t)} on workflow {workflow_id!r} on {pairs!r} at "
+            raise ValueError(f"trials would be {_shown(t)} on workflow {_shown(workflow_id)} on {_shown(pairs)} at "
                              f"successes={_shown(s)}, too large for the bound's floating-point arithmetic")
         self._workflows[key] = (s, t, total)
 
@@ -857,102 +857,102 @@ class Stats:
         stats = cls()
         for row in raw["stats"]:
             if not isinstance(row, dict):
-                raise ValueError(f"{path}: each stats row must be an object, got {row!r}")
+                raise ValueError(f"{path}: each stats row must be an object, got {_shown(row)}")
             try:
                 task, model_id = row["task"], row["model"]
                 successes, trials = row["successes"], row["trials"]
             except KeyError as exc:
-                raise ValueError(f"{path}: stats row missing {exc}: {row!r}") from None
+                raise ValueError(f"{path}: stats row missing {exc}: {_shown(row)}") from None
             if not (_is_key(task) and _is_key(model_id)):  # DESIGN 4.3 v1.1095
-                raise ValueError(f"{path}: task and model must be non-empty strings: {row!r}")
+                raise ValueError(f"{path}: task and model must be non-empty strings: {_shown(row)}")
             if task != task.strip():  # DESIGN 4.3 v1.1132
-                raise ValueError(f"{path}: task must have no white space at either end: {row!r}")
+                raise ValueError(f"{path}: task must have no white space at either end: {_shown(row)}")
             if _spaced_at(task):  # DESIGN 4.3 v1.1133
-                raise ValueError(f"{path}: task must have no white space beside '@': {row!r}")
+                raise ValueError(f"{path}: task must have no white space beside '@': {_shown(row)}")
             if not (_is_int(successes) and _is_int(trials)):
-                raise ValueError(f"{path}: successes and trials must be integers: {row!r}")
+                raise ValueError(f"{path}: successes and trials must be integers: {_shown(row)}")
             present = [k for k in _TOKEN_KEYS if k in row]
             if present and len(present) != len(_TOKEN_KEYS):
                 raise ValueError(f"{path}: a stats row carries all of {', '.join(_TOKEN_KEYS)} "
-                                 f"or none: {row!r}")
+                                 f"or none: {_shown(row)}")
             if present and not all(_is_int(row[k]) for k in _TOKEN_KEYS):
-                raise ValueError(f"{path}: token keys must be integers: {row!r}")
+                raise ValueError(f"{path}: token keys must be integers: {_shown(row)}")
             tokens = {k: row[k] for k in present}
             for count_key, trials_key in _CACHE_PAIRS:  # DESIGN 4.3 v1.588
                 if count_key not in row and trials_key not in row:
                     continue
                 if count_key not in row or trials_key not in row:
                     raise ValueError(f"{path}: a stats row carries {count_key} and {trials_key} "
-                                     f"together or neither: {row!r}")
+                                     f"together or neither: {_shown(row)}")
                 if not present:
-                    raise ValueError(f"{path}: {count_key} needs {', '.join(_TOKEN_KEYS)}: {row!r}")
+                    raise ValueError(f"{path}: {count_key} needs {', '.join(_TOKEN_KEYS)}: {_shown(row)}")
                 if not (_is_int(row[count_key]) and _is_int(row[trials_key])):  # review iter-436 must-fix 1
-                    raise ValueError(f"{path}: {count_key} and {trials_key} must be integers: {row!r}")
+                    raise ValueError(f"{path}: {count_key} and {trials_key} must be integers: {_shown(row)}")
                 tokens[count_key] = row[count_key]
                 tokens[trials_key] = row[trials_key]
             if "escalated" in row:
                 if not _is_cascade_key(model_id):
-                    raise ValueError(f"{path}: only a cascade row carries escalated: {row!r}")
+                    raise ValueError(f"{path}: only a cascade row carries escalated: {_shown(row)}")
                 tokens["escalated"] = row["escalated"]
             if _is_procedure_key(model_id):
                 if "cost_usd" not in row:
-                    raise ValueError(f"{path}: a procedure row needs cost_usd: {row!r}")
+                    raise ValueError(f"{path}: a procedure row needs cost_usd: {_shown(row)}")
                 tokens["cost_usd"] = row["cost_usd"]
             if "latencies_ms" in row:  # DESIGN 4.3 v1.626: null is no array, never no time
                 if not isinstance(row["latencies_ms"], list):
-                    raise ValueError(f"{path}: latencies_ms must be a JSON array of times: {row!r}")
+                    raise ValueError(f"{path}: latencies_ms must be a JSON array of times: {_shown(row)}")
                 tokens["latencies_ms"] = row["latencies_ms"]
             if "label_sources" in row:  # DESIGN 4.3 v1.662: null is no object, never no source
                 if row["label_sources"] is None:
                     raise ValueError(f"{path}: label_sources must be a JSON object of sources to "
-                                     f"trial counts: {row!r}")
+                                     f"trial counts: {_shown(row)}")
                 tokens["label_sources"] = row["label_sources"]
             if "rerun_items" in row or "consistent_items" in row:  # DESIGN 4.3 v1.667
                 if "rerun_items" not in row or "consistent_items" not in row:
                     raise ValueError(f"{path}: a stats row carries rerun_items and consistent_items "
-                                     f"together or neither: {row!r}")
+                                     f"together or neither: {_shown(row)}")
                 if not (_is_int(row["rerun_items"]) and _is_int(row["consistent_items"])):
-                    raise ValueError(f"{path}: rerun_items and consistent_items must be integers: {row!r}")
+                    raise ValueError(f"{path}: rerun_items and consistent_items must be integers: {_shown(row)}")
                 tokens["rerun_items"] = row["rerun_items"]
                 tokens["consistent_items"] = row["consistent_items"]
             sides = [k for k in _SIDE_KEYS if k in row]  # DESIGN 4.3 v1.671
             if sides and len(sides) != len(_SIDE_KEYS):
                 raise ValueError(f"{path}: a stats row carries all of {', '.join(_SIDE_KEYS)} "
-                                 f"or none: {row!r}")
+                                 f"or none: {_shown(row)}")
             if sides and not all(_is_int(row[k]) for k in _SIDE_KEYS):
-                raise ValueError(f"{path}: side token keys must be integers: {row!r}")
+                raise ValueError(f"{path}: side token keys must be integers: {_shown(row)}")
             tokens.update({k: row[k] for k in sides})
             try:
                 stats.add(task, model_id, successes, trials, **tokens)
                 _unsaved({"stats": [stats._row(task, model_id)]}, (), "load")  # DESIGN 4.3 v1.1169 (row PRTDIG1)
             except ValueError as exc:
-                raise ValueError(f"{path}: {exc}: {row!r}") from None
+                raise ValueError(f"{path}: {exc}: {_shown(row)}") from None
         if "workflow_runs" in raw:  # DESIGN 4.8 v1.710
             runs = raw["workflow_runs"]
             if not isinstance(runs, list):
-                raise ValueError(f"{path}: 'workflow_runs' must be a list, got {runs!r}")
+                raise ValueError(f"{path}: 'workflow_runs' must be a list, got {_shown(runs)}")
             for row in runs:
                 if not isinstance(row, dict):
-                    raise ValueError(f"{path}: each workflow_runs row must be an object, got {row!r}")
+                    raise ValueError(f"{path}: each workflow_runs row must be an object, got {_shown(row)}")
                 missing = [key for key in _RUN_FILE_KEYS if key not in row]
                 other = sorted(set(row) - set(_RUN_FILE_KEYS))
                 if missing or other:
                     raise ValueError(f"{path}: a workflow_runs row holds exactly {', '.join(_RUN_FILE_KEYS)}; "
-                                     f"missing {missing}, other {other}: {row!r}")
+                                     f"missing {missing}, other {other}: {_shown(row)}")
                 pairs = _routes_entries(row["routes"]) if isinstance(row["routes"], list) else None
                 if pairs is None:
                     raise ValueError(f"{path}: routes must be a JSON array, each routes entry an object of "
-                                     f"exactly a non-empty 'step' and 'route' string: {row!r}")
+                                     f"exactly a non-empty 'step' and 'route' string: {_shown(row)}")
                 key = (row["workflow"], pairs)  # DESIGN 4.3 v1.1170 (row WFOVF1): v1.1169's check on its combination
                 try:
                     stats.add_workflow_runs(*key, row["successes"], row["trials"], row["cost_usd"])
                     _unsaved({"stats": [], "workflow_runs": [{"trials": stats._workflows[key][1]}]}, [key], "load")
                 except ValueError as exc:
-                    raise ValueError(f"{path}: {exc}: {row!r}") from None
+                    raise ValueError(f"{path}: {exc}: {_shown(row)}") from None
         if "results_sha256" in raw:  # DESIGN 4.3 v1.990
             held = raw["results_sha256"]
             if not isinstance(held, list):
-                raise ValueError(f"{path}: 'results_sha256' must be a list, got {held!r}")
+                raise ValueError(f"{path}: 'results_sha256' must be a list, got {_shown(held)}")
             for digest in held:
                 try:
                     stats.record_results(digest)
@@ -961,7 +961,7 @@ class Stats:
         if "results_items" in raw:  # DESIGN 4.3 v1.1006
             keys = raw["results_items"]
             if not isinstance(keys, list):
-                raise ValueError(f"{path}: 'results_items' must be a list, got {keys!r}")
+                raise ValueError(f"{path}: 'results_items' must be a list, got {_shown(keys)}")
             try:
                 stats.record_items(keys)
             except ValueError as exc:
@@ -1042,8 +1042,8 @@ def _unsaved(out: dict, combinations: list, verb: str) -> None:
     ``Stats.load``'s check of a row (DESIGN 4.3 v1.1169, v1.1170). ``combinations`` holds each ``workflow_runs`` row's
     ``(workflow, routes)`` key, in the rows' order. A row's object and array values are skipped: a ``label_sources``
     count is at most the row's ``trials``, which comes first, and ``latencies_ms`` holds floats."""
-    places = [(f"on {row['model']!r} on {row['task']!r}", row) for row in out["stats"]]
-    places += [(f"on workflow {workflow_id!r} on {routes!r}", row)
+    places = [(f"on {_shown(row['model'])} on {_shown(row['task'])}", row) for row in out["stats"]]
+    places += [(f"on workflow {_shown(workflow_id)} on {_shown(routes)}", row)
                for (workflow_id, routes), row in zip(combinations, out.get("workflow_runs", ()))]
     for where, row in places:
         for field, value in row.items():
@@ -1138,46 +1138,46 @@ def _add_run_line(stats: Stats, row: dict, workflows: Optional[Mapping]) -> None
     """Check one run line of a workflow and add its run to its combination (DESIGN 4.8 v1.710)."""
     if workflows is None:
         raise ValueError(f"a workflow run line needs workflows=, the workflows its steps are checked "
-                         f"against: {row!r}")
+                         f"against: {_shown(row)}")
     missing = [key for key in _RUN_LINE_KEYS if key not in row]
     if missing:
-        raise ValueError(f"a run line needs {', '.join(_RUN_LINE_KEYS)}; missing {missing}: {row!r}")
+        raise ValueError(f"a run line needs {', '.join(_RUN_LINE_KEYS)}; missing {missing}: {_shown(row)}")
     other = sorted(set(row) - set(_RUN_LINE_KEYS) - {_RUN_LINE_ITEM})
     if other:
-        raise ValueError(f"a run line carries only {', '.join(_RUN_LINE_KEYS)}; also got {other}: {row!r}")
+        raise ValueError(f"a run line carries only {', '.join(_RUN_LINE_KEYS)}; also got {other}: {_shown(row)}")
     workflow = workflows.get(row["workflow"]) if isinstance(row["workflow"], str) else None
     if workflow is None:
-        raise ValueError(f"run line names workflow {row['workflow']!r}, not one of the workflows: {row!r}")
+        raise ValueError(f"run line names workflow {_shown(row['workflow'])}, not one of the workflows: {_shown(row)}")
     if not isinstance(row["routes"], list):
-        raise ValueError(f"a run line's routes must be a JSON array, got {row['routes']!r}: {row!r}")
+        raise ValueError(f"a run line's routes must be a JSON array, got {_shown(row['routes'])}: {_shown(row)}")
     pairs = _routes_entries(row["routes"])
     if pairs is None:
         raise ValueError(f"each routes entry must be an object of exactly a non-empty 'step' and 'route' "
-                         f"string: {row!r}")
+                         f"string: {_shown(row)}")
     seen = []
     for step, _ in pairs:
         if step not in workflow.steps:
-            raise ValueError(f"step {step!r} is outside workflow {workflow.id!r}: {row!r}")
+            raise ValueError(f"step {_shown(step)} is outside workflow {_shown(workflow.id)}: {_shown(row)}")
         if step in seen:
-            raise ValueError(f"step {step!r} is named twice: {row!r}")
+            raise ValueError(f"step {_shown(step)} is named twice: {_shown(row)}")
         seen.append(step)
     absent = [step for step in workflow.steps if step not in seen]
     if absent:
-        raise ValueError(f"missing steps {absent} of workflow {workflow.id!r}: {row!r}")
+        raise ValueError(f"missing steps {absent} of workflow {_shown(workflow.id)}: {_shown(row)}")
     if tuple(seen) != workflow.steps:
-        raise ValueError(f"steps out of the workflow's order {list(workflow.steps)}: {row!r}")
+        raise ValueError(f"steps out of the workflow's order {list(workflow.steps)}: {_shown(row)}")
     if type(row["correct"]) is not bool:
-        raise ValueError(f"a run line's 'correct' must be true or false, got {row['correct']!r}: {row!r}")
+        raise ValueError(f"a run line's 'correct' must be true or false, got {_shown(row['correct'])}: {_shown(row)}")
     if not _is_cost(row["cost_usd"]):
         raise ValueError(f"a run line's 'cost_usd' must be a finite number >= 0, got "
-                         f"{row['cost_usd']!r}: {row!r}")
+                         f"{_shown(row['cost_usd'])}: {_shown(row)}")
     if _RUN_LINE_ITEM in row and (not isinstance(row[_RUN_LINE_ITEM], str) or not row[_RUN_LINE_ITEM]):
-        raise ValueError(f"a run line's 'item' must be a non-empty string, got {row[_RUN_LINE_ITEM]!r}: "
-                         f"{row!r}")  # DESIGN 4.8 v1.743: it counts nothing, so a run counts as without it
+        raise ValueError(f"a run line's 'item' must be a non-empty string, got {_shown(row[_RUN_LINE_ITEM])}: "
+                         f"{_shown(row)}")  # DESIGN 4.8 v1.743: it counts nothing, so a run counts as without it
     try:
         stats.add_workflow_runs(workflow.id, pairs, 1 if row["correct"] else 0, 1, row["cost_usd"])
     except ValueError as exc:  # review iter-573 should-fix 2: a summed cost past the largest float
-        raise ValueError(f"{exc}: {row!r}") from None
+        raise ValueError(f"{exc}: {_shown(row)}") from None
 
 
 def _item_key(row) -> Optional[str]:
@@ -1204,13 +1204,13 @@ def _item_key(row) -> Optional[str]:
 def _over_ceiling(row: dict) -> ValueError:
     """The refusal of a results row whose token count is above ``2**53`` (DESIGN 4.3 v1.1164), v1.1160's words for an
     outcome row."""
-    return ValueError(f"token counts must be integers from 0 to 2**53: {row!r}")
+    return ValueError(f"token counts must be integers from 0 to 2**53: {_shown(row)}")
 
 
 def _side_over_ceiling(row: dict) -> ValueError:
     """The refusal of a results row whose side token count is above ``2**53`` (DESIGN 4.3 v1.1165), v1.672's words
     for a side count below 0 with the ceiling added."""
-    return ValueError(f"side token counts must be integers from 0 to 2**53: {row!r}")
+    return ValueError(f"side token counts must be integers from 0 to 2**53: {_shown(row)}")
 
 
 def calibrate_from_results(rows: Iterable[dict], *, workflows: Optional[Mapping[str, Workflow]] = None) -> Stats:
@@ -1248,84 +1248,84 @@ def calibrate_from_results(rows: Iterable[dict], *, workflows: Optional[Mapping[
     if workflows is not None and (not isinstance(workflows, Mapping) or not all(
             isinstance(workflow, Workflow) and workflow.id == name for name, workflow in workflows.items())):
         raise ValueError(f"workflows must be None or a mapping of workflow id to Workflow, each under its "
-                         f"own id, got {workflows!r}")
+                         f"own id, got {_shown(workflows)}")
     stats = Stats()
     reruns: Dict[Tuple[str, str, str], Dict[int, tuple]] = {}  # DESIGN 4.3 v1.667
     with_prediction: Dict[Tuple[str, str, str], bool] = {}
     plain_items = set()
     for row in rows:
         if not isinstance(row, dict):
-            raise ValueError(f"result row must be an object, got {row!r}")
+            raise ValueError(f"result row must be an object, got {_shown(row)}")
         if "workflow" in row:  # DESIGN 4.8 v1.710: a run line, never a trial
             _add_run_line(stats, row, workflows)
             continue
         if "rerun" in row:  # DESIGN 4.3 v1.667
             if not _is_int(row["rerun"]) or row["rerun"] < 0:
-                raise ValueError(f"'rerun' must be an integer >= 0, got {row['rerun']!r}: {row!r}")
+                raise ValueError(f"'rerun' must be an integer >= 0, got {_shown(row['rerun'])}: {_shown(row)}")
             if not isinstance(row.get("item"), str) or not row["item"]:
-                raise ValueError(f"a row with 'rerun' needs a non-empty string 'item': {row!r}")
+                raise ValueError(f"a row with 'rerun' needs a non-empty string 'item': {_shown(row)}")
         if "label_source" in row:  # DESIGN 4.3 v1.662
             source = row["label_source"]
             if not isinstance(source, str) or not source:
-                raise ValueError(f"'label_source' must be a non-empty string, got {source!r}: {row!r}")
+                raise ValueError(f"'label_source' must be a non-empty string, got {_shown(source)}: {_shown(row)}")
         if "correct" in row:
             if type(row["correct"]) is not bool:
-                raise ValueError(f"'correct' must be true or false, got {row['correct']!r}")
+                raise ValueError(f"'correct' must be true or false, got {_shown(row['correct'])}")
         elif "prediction" not in row or "gold" not in row:
-            raise ValueError(f"result row needs 'correct' or both 'prediction' and 'gold': {row!r}")
+            raise ValueError(f"result row needs 'correct' or both 'prediction' and 'gold': {_shown(row)}")
         correct = _row_correct(row)
         try:
             task, model_id = row["task"], row["model"]
         except KeyError as exc:
-            raise ValueError(f"result row missing {exc}: {row!r}") from None
+            raise ValueError(f"result row missing {exc}: {_shown(row)}") from None
         has_in, has_out = "input_tokens" in row, "output_tokens" in row
         if has_in != has_out:
-            raise ValueError(f"result row needs input_tokens and output_tokens or neither: {row!r}")
+            raise ValueError(f"result row needs input_tokens and output_tokens or neither: {_shown(row)}")
         tokens = {}
         if has_in:
             tokens = {"input_tokens": row["input_tokens"], "output_tokens": row["output_tokens"]}
             if not all(_is_int(v) and v >= 0 for v in tokens.values()):
-                raise ValueError(f"token counts must be integers >= 0: {row!r}")
+                raise ValueError(f"token counts must be integers >= 0: {_shown(row)}")
         # DESIGN 4.3 v1.1164: one token trial's counts within v1.1156's ceiling, refused right before the trial is added
         over = has_in and any(operator.index(tokens[key]) > _MAX_TOKENS for key in ("input_tokens", "output_tokens"))
         for count_key, _ in _CACHE_PAIRS:  # DESIGN 4.3 v1.588: this one trial's own counts
             if count_key in row:
                 if not has_in:
-                    raise ValueError(f"{count_key} needs input_tokens and output_tokens: {row!r}")
+                    raise ValueError(f"{count_key} needs input_tokens and output_tokens: {_shown(row)}")
                 if not _is_int(row[count_key]) or row[count_key] < 0:  # review iter-436 must-fix 1
-                    raise ValueError(f"{count_key} must be an integer >= 0: {row!r}")
+                    raise ValueError(f"{count_key} must be an integer >= 0: {_shown(row)}")
                 tokens[count_key] = row[count_key]
         given = [key for key in _SIDE_TOTALS if key in row]  # DESIGN 4.3 v1.672
         if given:  # checked in _check_sides's order (review iter-529 nit 1)
             if len(given) != len(_SIDE_TOTALS):
-                raise ValueError(f"result row needs {', '.join(_SIDE_TOTALS)} together or none: {row!r}")
+                raise ValueError(f"result row needs {', '.join(_SIDE_TOTALS)} together or none: {_shown(row)}")
             if _is_procedure_key(model_id) or _is_cascade_key(model_id):
-                raise ValueError(f"a cascade or procedure row carries no side tokens: {row!r}")
+                raise ValueError(f"a cascade or procedure row carries no side tokens: {_shown(row)}")
             if not all(_is_int(row[key]) and row[key] >= 0 for key in given):
-                raise ValueError(f"side token counts must be integers >= 0: {row!r}")
+                raise ValueError(f"side token counts must be integers >= 0: {_shown(row)}")
             tokens.update((key, row[key]) for key in given)
             tokens["side_trials"] = 1  # a row is one trial; its own side_trials is not read
         # DESIGN 4.3 v1.1165: one side trial's counts within the ceiling, refused right after v1.1164's check
         side_over = bool(given) and any(operator.index(row[key]) > _MAX_TOKENS for key in _SIDE_TOTALS)
         if _is_procedure_key(model_id):
             if has_in:
-                raise ValueError(f"a procedure row carries no token counts: {row!r}")
+                raise ValueError(f"a procedure row carries no token counts: {_shown(row)}")
             if "escalated" in row:
-                raise ValueError(f"only a cascade row carries 'escalated': {row!r}")
+                raise ValueError(f"only a cascade row carries 'escalated': {_shown(row)}")
             if "cost_usd" not in row or not _is_cost(row["cost_usd"]):
-                raise ValueError(f"a procedure row needs 'cost_usd', a finite number >= 0: {row!r}")
+                raise ValueError(f"a procedure row needs 'cost_usd', a finite number >= 0: {_shown(row)}")
             tokens["cost_usd"] = row["cost_usd"]
         elif _is_cascade_key(model_id):
             if has_in:
-                raise ValueError(f"a cascade row carries no token counts: {row!r}")
+                raise ValueError(f"a cascade row carries no token counts: {_shown(row)}")
             if type(row.get("escalated")) is not bool:
-                raise ValueError(f"a cascade row needs 'escalated' true or false: {row!r}")
+                raise ValueError(f"a cascade row needs 'escalated' true or false: {_shown(row)}")
             tokens["escalated"] = 1 if row["escalated"] else 0
         elif "escalated" in row:
-            raise ValueError(f"only a cascade row carries 'escalated': {row!r}")
+            raise ValueError(f"only a cascade row carries 'escalated': {_shown(row)}")
         if "latency_ms" in row:  # DESIGN 4.3 v1.626: this one trial's time, on any key
             if not _is_cost(row["latency_ms"]):
-                raise ValueError(f"'latency_ms' must be a finite number >= 0: {row!r}")
+                raise ValueError(f"'latency_ms' must be a finite number >= 0: {_shown(row)}")
             tokens["latencies_ms"] = [row["latency_ms"]]
         if "label_source" in row:  # DESIGN 4.3 v1.662: this one trial's source
             tokens["label_sources"] = {row["label_source"]: 1}
@@ -1334,7 +1334,7 @@ def calibrate_from_results(rows: Iterable[dict], *, workflows: Optional[Mapping[
         if slice_name is not None:
             if not is_slice_name(slice_name) or not isinstance(task, str) or "@" in task:  # DESIGN 4.2 v1.1115
                 raise ValueError(f"'slice' must be a non-empty string without '@' and with no white space at either "
-                                 f"end on a task without '@': {row!r}")
+                                 f"end on a task without '@': {_shown(row)}")
             keys.append(f"{task}@{slice_name}")
         if "rerun" not in row:
             if over:
@@ -1351,10 +1351,10 @@ def calibrate_from_results(rows: Iterable[dict], *, workflows: Optional[Mapping[
             name = (key, model_id, row["item"])
             held = reruns.setdefault(name, {})
             if rerun in held:
-                raise ValueError(f"task {key!r}, model {model_id!r}, item {row['item']!r}: rerun "
+                raise ValueError(f"task {_shown(key)}, model {_shown(model_id)}, item {_shown(row['item'])}: rerun "
                                  f"{rerun} is given twice")
             if with_prediction.setdefault(name, "prediction" in row) != ("prediction" in row):
-                raise ValueError(f"task {key!r}, model {model_id!r}, item {row['item']!r}: some "
+                raise ValueError(f"task {_shown(key)}, model {_shown(model_id)}, item {_shown(row['item'])}: some "
                                  f"rerun rows carry 'prediction' and some do not")
             held[rerun] = grade
         if over:
@@ -1368,10 +1368,10 @@ def calibrate_from_results(rows: Iterable[dict], *, workflows: Optional[Mapping[
     counts: Dict[Tuple[str, str], List[int]] = {}
     for (key, model_id, item), held in reruns.items():
         if (key, model_id, item) in plain_items:
-            raise ValueError(f"task {key!r}, model {model_id!r}, item {item!r}: a row without "
+            raise ValueError(f"task {_shown(key)}, model {_shown(model_id)}, item {_shown(item)}: a row without "
                              f"'rerun' names an item with rerun rows, a second trial of it")
         if 0 not in held:
-            raise ValueError(f"task {key!r}, model {model_id!r}, item {item!r}: rerun rows but "
+            raise ValueError(f"task {_shown(key)}, model {_shown(model_id)}, item {_shown(item)}: rerun rows but "
                              f"no rerun 0, the item's trial")
         if len(held) >= 2:
             tally = counts.setdefault((key, model_id), [0, 0])
@@ -1404,9 +1404,9 @@ def workflow_candidates(workflow: Workflow, stats: Stats) -> List[WorkflowCandid
     ``min_samples`` and their Wilson lower bound clears ``bar`` (DESIGN 4.8 v1.710). No step's task
     key and no product of step bounds is read. Its mean cost is the exact quotient from v1.1170 (DESIGN 4.3 v1.1170)."""
     if not isinstance(workflow, Workflow):
-        raise ValueError(f"workflow must be a Workflow, got {workflow!r}")
+        raise ValueError(f"workflow must be a Workflow, got {_shown(workflow)}")
     if not isinstance(stats, Stats):
-        raise ValueError(f"stats must be a Stats, got {stats!r}")
+        raise ValueError(f"stats must be a Stats, got {_shown(stats)}")
     candidates = []
     for routes, (successes, trials, cost) in stats.workflow_runs(workflow.id).items():
         bound = wilson_lower_bound(successes, trials, workflow.confidence)
@@ -1436,18 +1436,18 @@ def item_outcomes(rows: Iterable[dict], *, dataset_sha256: str) -> List[dict]:
     """
     if (not isinstance(dataset_sha256, str) or len(dataset_sha256) != 64
             or not set(dataset_sha256) <= _HEX):
-        raise ValueError(f"dataset_sha256 must be 64 lowercase hex digits, got {dataset_sha256!r}")
+        raise ValueError(f"dataset_sha256 must be 64 lowercase hex digits, got {_shown(dataset_sha256)}")
     rows = list(rows)
     for row in rows:  # DESIGN 4.3 v1.1095: v1.602's words, before .add's reach a task or model
         for key in ("task", "model"):
             if isinstance(row, dict) and key in row and not _is_key(row[key]):
-                raise ValueError(f"an outcome row needs a non-empty string {key!r}: {row!r}")
+                raise ValueError(f"an outcome row needs a non-empty string {_shown(key)}: {_shown(row)}")
     calibrate_from_results(rows)  # the same checks, the same messages, before any record
     for row in rows:
         for key in _OUTCOME_KEYS:
             value = row.get(key)
             if not isinstance(value, str) or not value:
-                raise ValueError(f"an outcome row needs a non-empty string {key!r}: {row!r}")
+                raise ValueError(f"an outcome row needs a non-empty string {_shown(key)}: {_shown(row)}")
     records = []
     for row in rows:
         correct = _row_correct(row)  # DESIGN 4.3 v1.662: calibrate_from_results's rule
@@ -1481,61 +1481,61 @@ def consensus_labels(grades: Iterable[dict], judges: Sequence[str], *, reruns: i
     """
     if (not isinstance(judges, (list, tuple)) or len(judges) < 2
             or not all(isinstance(j, str) and j for j in judges) or len(set(judges)) != len(judges)):
-        raise ValueError(f"judges must be a list or tuple of two or more distinct non-empty names, got {judges!r}")
+        raise ValueError(f"judges must be a list or tuple of two or more distinct non-empty names, got {_shown(judges)}")
     if not _is_int(reruns) or reruns < 1:
-        raise ValueError(f"reruns must be an integer of at least 1, got {reruns!r}")
+        raise ValueError(f"reruns must be an integer of at least 1, got {_shown(reruns)}")
     if not _real_in_unit(min_agreement):
-        raise ValueError(f"min_agreement must be a finite number in [0, 1], got {min_agreement!r}")
+        raise ValueError(f"min_agreement must be a finite number in [0, 1], got {_shown(min_agreement)}")
     if (registry is None) != (generator_model is None):
         raise ValueError("registry and generator_model are given together or not at all")
     if registry is not None:  # review iter-516 must-fix 2: a ValueError, never Attribute or TypeError
         if not isinstance(registry, Registry):
-            raise ValueError(f"registry must be a Registry, got {registry!r}")
+            raise ValueError(f"registry must be a Registry, got {_shown(registry)}")
         if not isinstance(generator_model, str) or not generator_model:
-            raise ValueError(f"generator_model must be a non-empty model ID, got {generator_model!r}")
+            raise ValueError(f"generator_model must be a non-empty model ID, got {_shown(generator_model)}")
         try:
             generator = registry.get(generator_model)
         except KeyError:
-            raise ValueError(f"generator_model {generator_model!r} is not a model of the registry") from None
+            raise ValueError(f"generator_model {_shown(generator_model)} is not a model of the registry") from None
         for judge in judges:
             try:
                 model = registry.get(judge)
             except KeyError:
-                raise ValueError(f"reference judge {judge!r} is not a model of the registry") from None
+                raise ValueError(f"reference judge {_shown(judge)} is not a model of the registry") from None
             if model.family == generator.family:
-                raise ValueError(f"reference judge {judge!r} is of the generator's family {generator.family!r}, "
+                raise ValueError(f"reference judge {_shown(judge)} is of the generator's family {_shown(generator.family)}, "
                                  f"so it may favour the generator's outputs")
     wanted = set(judges)
     seen: Dict[Tuple[str, str], Dict[Tuple[str, int], tuple]] = {}
     for row in grades:
         if not isinstance(row, dict):
-            raise ValueError(f"a grade row must be an object, got {row!r}")
+            raise ValueError(f"a grade row must be an object, got {_shown(row)}")
         for key in _GRADE_NAMES:
             value = row.get(key)
             if not isinstance(value, str) or not value:
-                raise ValueError(f"a grade row needs a non-empty string {key!r}: {row!r}")
+                raise ValueError(f"a grade row needs a non-empty string {_shown(key)}: {_shown(row)}")
         rerun = row.get("rerun")
         if not _is_int(rerun):
-            raise ValueError(f"a grade row needs an integer 'rerun': {row!r}")
+            raise ValueError(f"a grade row needs an integer 'rerun': {_shown(row)}")
         if "grade" not in row or type(row["grade"]) not in _GRADE_TYPES:
-            raise ValueError(f"a grade row needs a 'grade' that is a string, a boolean or an integer: {row!r}")
+            raise ValueError(f"a grade row needs a 'grade' that is a string, a boolean or an integer: {_shown(row)}")
         if row["judge"] not in wanted:
             continue
         task, item, judge = row["task"], row["item"], row["judge"]
         if not 0 <= rerun < reruns:
-            raise ValueError(f"task {task!r}, item {item!r}, judge {judge!r}: rerun {rerun} is outside "
+            raise ValueError(f"task {_shown(task)}, item {_shown(item)}, judge {_shown(judge)}: rerun {rerun} is outside "
                              f"0 to {reruns - 1}")
         cell = seen.setdefault((task, item), {})
         if (judge, rerun) in cell:
-            raise ValueError(f"task {task!r}, item {item!r}, judge {judge!r}: rerun {rerun} is graded twice")
+            raise ValueError(f"task {_shown(task)}, item {_shown(item)}, judge {_shown(judge)}: rerun {rerun} is graded twice")
         cell[(judge, rerun)] = (type(row["grade"]), row["grade"])
     if not seen:
-        raise ValueError(f"the grades hold no row of the reference judges {list(judges)!r}")
+        raise ValueError(f"the grades hold no row of the reference judges {_shown(list(judges))}")
     for (task, item), cell in seen.items():
         for judge in judges:
             for rerun in range(reruns):
                 if (judge, rerun) not in cell:
-                    raise ValueError(f"task {task!r}, item {item!r}, judge {judge!r}: rerun {rerun} is missing")
+                    raise ValueError(f"task {_shown(task)}, item {_shown(item)}, judge {_shown(judge)}: rerun {rerun} is missing")
     counts: Dict[str, List[int]] = {}
     kept_items = []
     for (task, item), cell in seen.items():

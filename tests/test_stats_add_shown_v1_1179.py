@@ -290,8 +290,10 @@ def test_evaluate_refuses_such_a_seed_in_split_items_words():
 
 def test_the_refusals_show_their_values_by_shown():
     assert evaluate_module._shown is model_routing.tasks._shown
-    for fn, n in ((stats._check_cost, 2), (stats._check_escalated, 2), (stats._check_tokens, 3),
-                  (stats._check_cache, 6), (stats._check_sides, 3), (stats._check_latencies, 3),
+    # _check_cost 2, _check_escalated 2 and _check_sides 3 until v1.1181 (row SHOWN11), whose rewrite shows the
+    # task and model they name by _shown too
+    for fn, n in ((stats._check_cost, 7), (stats._check_escalated, 6), (stats._check_tokens, 3),
+                  (stats._check_cache, 6), (stats._check_sides, 4), (stats._check_latencies, 3),
                   (stats._check_label_sources, 7), (stats._check_consistency, 6)):
         src = inspect.getsource(fn)
         assert src.count("_shown(") == n, fn.__name__
@@ -299,7 +301,7 @@ def test_the_refusals_show_their_values_by_shown():
     for fn in (stats._check_tokens, stats._check_latencies, stats._check_label_sources, stats._check_consistency):
         assert "!r}" not in inspect.getsource(fn), fn.__name__
     add = inspect.getsource(Stats.add)
-    assert 'f"rerun_items would be {_shown(total)} on {model_id!r} on {task!r}, over "' in add
+    assert 'f"rerun_items would be {_shown(total)} on {_shown(model_id)} on {_shown(task)}, over "' in add  # from v1.1181 (row SHOWN11)
     assert 'f"its trials={_shown(held_trials)}")' in add
     split = inspect.getsource(split_items)
     assert 'head = f"{seed}:"' in split and 'f"{head}{item}"' in split and 'f"{seed}:{item}"' not in split
