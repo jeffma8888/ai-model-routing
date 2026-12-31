@@ -4,6 +4,7 @@ value of `10**5000`, or one whose `__repr__` raises, is refused as the `ValueErr
 interpreter's digit-limit error, or the `repr`'s own, named nothing. Committed ahead of the code (v1.1178 red commit).
 """
 
+import enum
 import inspect
 import sys
 from pathlib import Path
@@ -86,6 +87,7 @@ def _model(**kw):
 BATCH = {"batch_price_in": 1.0, "batch_price_out": 1.0}
 # (label, call of the value, the words before it, the words after it)
 SITES = [
+    ("context_window", lambda v: _model(context_window=v), "context_window must be an int >= 1, got ", ""),
     ("price_in", lambda v: _model(price_in=v), "price_in must be a finite number >= 0, got ", ""),
     ("price_out", lambda v: _model(price_out=v), "price_out must be a finite number >= 0, got ", ""),
     ("price_cached_in", lambda v: _model(price_cached_in=v),
@@ -130,8 +132,7 @@ SITES = [
      "max_tool_calls must be an integer >= 0, got ", ""),
     ("model", lambda v: Procedure("p", "1", len, max_model_calls=1, max_tool_calls=1, model=v), MODEL_WORDS, ""),
 ]
-NEGATIVE = SITES   # -10**N is refused at each site, in that site's words
-TAKEN_LARGE = ("max_model_calls", "max_tool_calls")   # an int >= 0 at any size is a count
+TAKEN_LARGE = ("context_window", "max_model_calls", "max_tool_calls")   # an int >= 1 or >= 0 at any size is taken
 
 
 def _settle(v):
@@ -150,7 +151,7 @@ def test_a_value_past_the_digit_limit_is_refused_naming_the_field(label, call, b
 
 
 @needs_limit
-@pytest.mark.parametrize("label, call, before, after", NEGATIVE, ids=[s[0] for s in NEGATIVE])
+@pytest.mark.parametrize("label, call, before, after", SITES, ids=[s[0] for s in SITES])
 def test_its_negation_is_refused_naming_the_field(label, call, before, after):
     _refused(lambda: call(-HUGE), before + "a value of type int whose repr raised" + after)
 
@@ -181,7 +182,7 @@ def test_a_model_call_bound_past_the_digit_limit_with_no_model_is_refused_in_the
 def test_a_value_whose_repr_raises_is_refused_as_a_value_error(label, call, before, after):
     value = Loud(-1)
     info = _refused(lambda: call(value), before + "a value of type Loud whose repr raised" + after)
-    assert isinstance(info, ValueError)
+    assert info.__context__ is None  # the repr's error stays inside _shown (review iter-1177 nit 1)
 
 
 @pytest.mark.parametrize("label, call, before, after", [s for s in SITES if s[0] not in (
@@ -249,6 +250,19 @@ def test_the_model_call_message_and_the_budget_keep_their_v1_1177_words():
                                                  "got 1.5 and None")
 
 
+class N(enum.IntEnum):
+    TWO = 2
+
+
+def test_an_int_enum_bound_is_shown_by_its_repr_in_the_model_call_message():
+    # review iter-1177 must-fix 1: `{}` gave format(value, ""), which differs from repr for such a member
+    assert format(N.TWO, "") == "2" and repr(N.TWO) == "<N.TWO: 2>"
+    _refused(lambda: Procedure("p", "1", len, max_model_calls=N.TWO, max_tool_calls=1),
+             EXACTLY + "None and max_model_calls <N.TWO: 2>")
+    _refused(lambda: Procedure("p", "1", len, max_model_calls=-1, max_tool_calls=N.TWO, model="a/b"),
+             "max_model_calls must be an integer >= 0, got -1")  # the count message was !r already
+
+
 def test_values_the_checks_take_still_build():
     assert _model(price_in=10 ** 300, rpm_limit=2 ** 53, max_input_tokens=1000, cache_ttl_s=300).price_in == 1e300
     assert self_hosted_prices(2.0, 1e6, 1e6, 1, 0.5) == (1.0, 1.0)
@@ -265,6 +279,7 @@ def test_the_refusals_show_their_values_by_shown():
     assert "!r}" not in hosted and hosted.count("_shown(") == 4
     post_init = inspect.getsource(Model.__post_init__)
     for text in ('f"{name} must be a finite number >= 0, got {_shown(value)}"', "got {_shown(life)}",
+                 "context_window must be an int >= 1, got {_shown(window)}",
                  "{_shown(self.batch_price_in)} and {_shown(self.batch_price_out)}",
                  "{self.context_window}, got {_shown(cap)}", "must be None or an int from 1 to 2**53, got {_shown(value)}"):
         assert post_init.count(text) == 1, text
@@ -321,7 +336,8 @@ def test_the_block_states_what_the_probe_and_the_tests_show():
                  "`budget 'b' limit_usd must be above 0, got a value of type int whose repr raised` (4.6 v1.1109)",
                  "(row SHOWN7)", "row SHOWN3", "row SHOWN4", "(4.8 v1.1137)", "keeps its 93 names",
                  "stays at 15,499 lines", "no line is added", "Restated in place: v1.1155's Messages item",
-                 "marked `from v1.1178 (row SHOWN2)`"):
+                 "marked `from v1.1178 (row SHOWN2)`", "`<N.TWO: 2>` (review iter-1177 must-fix 1)",
+                 "`format(value, \"\")`", "`regions`, by `_check_regions`", "(review iter-1177 should-fix 1)"):
         assert text.count(item) >= 1, item
 
 

@@ -326,7 +326,7 @@ class Model:
             object.__setattr__(self, name, float(value))
         window = self.context_window  # DESIGN 4.1 v1.976: as is, so 2.5, "1000" and True raise
         if not isinstance(window, int) or isinstance(window, bool) or window < 1:
-            raise ValueError(f"context_window must be an int >= 1, got {window!r}")
+            raise ValueError(f"context_window must be an int >= 1, got {_shown(window)}")
         family = self.family  # DESIGN 4.1 v1.1100: as given, so None, 5, "" and " small" raise; case is kept
         if not (isinstance(family, str) and family and family == family.strip()):
             raise ValueError(f"model {self.id!r}: family must be a non-empty string with no white space at either "
