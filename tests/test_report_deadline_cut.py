@@ -372,12 +372,12 @@ def test_the_changelog_holds_v1_892_before_v1_893_and_its_clause_left_the_status
     # named test_the_changelog_ends_with_v1_892_and_the_status_line_leads_with_it until v1.893 (row DEADLINE3),
     # whose line follows it and whose clause leads
     changelog = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")
-    last = changelog[-288]  # from v1.897 (row DOC81)
-    assert changelog[-287].startswith("- v1.893 (2026-12-10): ")  # from v1.893 (row DEADLINE3)
-    assert changelog[-286].startswith("- v1.894 (2026-12-10): ")  # from v1.894 (row DEADLINE4)
-    assert changelog[-285].startswith("- v1.895 (2026-12-10): ")  # from v1.895 (row DOC80)
-    assert changelog[-284].startswith("- v1.896 (2026-12-10): ")  # from v1.896 (row DEADLINE5)
-    assert changelog[-283].startswith("- v1.897 (2026-12-10): ")  # from v1.897 (row DOC81)
+    last = changelog[-289]  # from v1.897 (row DOC81)
+    assert changelog[-288].startswith("- v1.893 (2026-12-10): ")  # from v1.893 (row DEADLINE3)
+    assert changelog[-287].startswith("- v1.894 (2026-12-10): ")  # from v1.894 (row DEADLINE4)
+    assert changelog[-286].startswith("- v1.895 (2026-12-10): ")  # from v1.895 (row DOC80)
+    assert changelog[-285].startswith("- v1.896 (2026-12-10): ")  # from v1.896 (row DEADLINE5)
+    assert changelog[-284].startswith("- v1.897 (2026-12-10): ")  # from v1.897 (row DOC81)
     assert last.startswith("- v1.892 (2026-12-10): spec, code and tests (7, 8.1, 8.3, row DEADLINE2). "
                            "`report(..., deadline_cut=True)` gives each row `deadline_cut_calls`, the distinct calls "
                            "among its deadline records (8.1 v1.878)")
@@ -386,10 +386,10 @@ def test_the_changelog_holds_v1_892_before_v1_893_and_its_clause_left_the_status
                          "decision, record, README transcript and evidence file.")
     assert last.isascii() and len(last.encode("utf-8")) <= 600 and not any(d in last for d in NO_DASH)
     assert sum(line.startswith("- v1.892 ") for line in changelog) == 1
-    assert changelog[-289].startswith("- v1.891 (2026-12-10): ")
+    assert changelog[-290].startswith("- v1.891 (2026-12-10): ")
     status = DESIGN.read_text(encoding="utf-8").split("\n")[2]
     # from v1.897 (row DOC81), whose clause leads the line and pushed this one off, so v1.893's ends it
-    assert status.startswith("Status: v1.1179, 2026-12-31 (v1.1179, ")
+    assert status.startswith("Status: v1.1180, 2026-12-31 (v1.1180, ")
     assert "; v1.892, " not in status and "(row DEADLINE2)" not in status
     assert status.count("; v1.") == 4 and status.isascii()
-    assert status.endswith("ended in a traceback (row PAIRC1); earlier versions are in CHANGELOG.md)")  # from v1.912 (row ENSEMBLE1b)
+    assert status.endswith("message at 0 tokens (row EST2); earlier versions are in CHANGELOG.md)")  # from v1.912 (row ENSEMBLE1b)
