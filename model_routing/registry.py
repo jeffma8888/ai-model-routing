@@ -828,11 +828,11 @@ class Registry:
                      if model.price_as_of is not None and model.price_age_days(today) > max_age_days)
 
     def get(self, model_id: str) -> Model:
-        """Return the model with this ID; raise ``KeyError`` if unknown."""
+        """Return the model with this ID; raise ``KeyError`` if unknown, the ID shown by ``_shown`` (DESIGN 4.2 v1.1180)."""
         try:
             return self._by_id[model_id]
         except KeyError:
-            raise KeyError(f"unknown model: {model_id!r}") from None
+            raise KeyError(f"unknown model: {_shown(model_id)}") from None
 
     def __contains__(self, model_id: object) -> bool:
         return model_id in self._by_id

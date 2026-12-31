@@ -23,7 +23,7 @@ from .providers import Provider, ProviderError, _seconds
 from .router import (NoModelClearsBar, Policy, RouteDecision, Router, WorkflowDecision, _check_pin,
                      _check_prompt_tokens, _exclusions)
 from .stats import _SIDE_TOTALS
-from .tasks import Workflow
+from .tasks import _MAX_TOKENS, Workflow
 
 
 @dataclass(frozen=True)
@@ -846,35 +846,33 @@ class Executor:
                        deadline_s: Optional[float] = None) -> CallResult:
         """Run the hand-off of a ``delegate`` :class:`DelegationDecision` on its route.
 
-        ``messages`` is the brief. The route is used as decided, with fallback and
-        validation as in :meth:`call`; every record is tagged ``delegated`` and
-        ``parent``. An inline decision, or a caller tag with either name, raises
-        ``ValueError`` before any call (DESIGN 7, v1.11). A pair decision from
-        ``decide_delegation`` with ``delegate_roots`` and ``delegate_leaves`` runs through
-        ``harness(root, leaf, messages)`` as :meth:`call_pair` runs its route (7 v1.685); a pair
-        decision with no ``harness``, a ``harness`` on any other, and a route entry that does not
-        split one way into a registry root and leaf raise ``ValueError`` before any ID. A decision whose
-        ``depth`` is not None tags each record ``depth``, the sub-agent's depth ``decision.depth + 1``, and a
-        caller tag of that name then raises ``ValueError`` (7 v1.691). Under a ``rate_limiter`` each route entry
-        reserves its model at the brief's estimated prompt tokens plus the task's expected output, batch when the
-        task is ``batchable``, a refused entry moving the hand-off on and the last refused raising
-        :class:`RateLimited`, and a decision given a ``harness`` reserves each pair as :meth:`call_pair` does (7 v1.797
-        and v1.799). From v1.818 ``harness_reserves=True`` lets that harness reserve its own side calls as
-        :meth:`call_pair` states (7 v1.818). From v1.1103 the ``RateLimited`` a hand-off given no ``harness``
-        raises carries ``.health_moves`` as :meth:`call`'s does, and one a pair raises keeps ``()`` (7 v1.1103).
-        From v1.893 ``deadline_s``, checked as :meth:`call`'s is, bounds a hand-off given no ``harness`` as it bounds
-        :meth:`call`: one clock read after the checks, the cut before a route entry, ``.deadline_cut`` on what the
-        hand-off raises, its deadline record under a monitor, tagged as its other records are, and the time left to a
-        provider whose ``complete`` takes it (7 v1.876 to v1.878 and v1.884). From v1.901 one beside a ``harness``
-        runs its pairs under it as :meth:`call_pair` runs its own (7 v1.899 and v1.900): the cut before a pair,
-        ``.deadline_cut``, the deadline record with the hand-off's tags and no ``policy`` key, and the time left to
-        a harness whose signature takes ``time_left_s`` (7 v1.901).
-        From v1.906, given no ``harness``, a route entry that is not in the registry (a cascade's or a procedure's
-        ID, say) raises ``ValueError`` naming it after the checks above and before the ``deadline_s`` check, any
-        clock read, ID or call (DESIGN 7 v1.906). ``tags`` is checked as in :meth:`call`, before its names (7 v1.1074).
-        From v1.1076 ``messages`` is checked as in :meth:`call`, right before ``tags``, on the harness path too
-        (DESIGN 7 v1.1076). From v1.1086, given no ``harness``, an executor whose ``provider`` is None raises
-        ``ValueError`` first, before the mode check (DESIGN 7 v1.1086).
+        ``messages`` is the brief. The route is used as decided, with fallback and validation as in :meth:`call`;
+        every record is tagged ``delegated`` and ``parent``. An inline decision, or a caller tag with either name,
+        raises ``ValueError`` before any call (DESIGN 7, v1.11). A pair decision from ``decide_delegation`` with
+        ``delegate_roots`` and ``delegate_leaves`` runs through ``harness(root, leaf, messages)`` as :meth:`call_pair`
+        runs its route (7 v1.685); a pair decision with no ``harness``, a ``harness`` on any other, and a route entry
+        that does not split one way into a registry root and leaf raise ``ValueError`` before any ID. A decision whose
+        ``depth`` is not None tags each record ``depth``, the sub-agent's depth ``decision.depth + 1``, and a caller
+        tag of that name then raises ``ValueError`` (7 v1.691); from v1.1180 one above ``2**53`` raises it too, each
+        refused ``depth`` shown by ``_shown`` (4.2 v1.1180). Under a ``rate_limiter`` each route entry reserves its
+        model at the brief's estimated prompt tokens plus the task's expected output, batch when the task is
+        ``batchable``, a refused entry moving the hand-off on and the last refused raising :class:`RateLimited`, and a
+        decision given a ``harness`` reserves each pair as :meth:`call_pair` does (7 v1.797 and v1.799). From v1.818
+        ``harness_reserves=True`` lets that harness reserve its own side calls as :meth:`call_pair` states (7 v1.818).
+        From v1.1103 the ``RateLimited`` a hand-off given no ``harness`` raises carries ``.health_moves`` as
+        :meth:`call`'s does, and one a pair raises keeps ``()`` (7 v1.1103). From v1.893 ``deadline_s``, checked as
+        :meth:`call`'s is, bounds a hand-off given no ``harness`` as it bounds :meth:`call`: one clock read after the
+        checks, the cut before a route entry, ``.deadline_cut`` on what the hand-off raises, its deadline record under
+        a monitor, tagged as its other records are, and the time left to a provider whose ``complete`` takes it (7
+        v1.876 to v1.878 and v1.884). From v1.901 one beside a ``harness`` runs its pairs under it as
+        :meth:`call_pair` runs its own (7 v1.899 and v1.900): the cut before a pair, ``.deadline_cut``, the deadline
+        record with the hand-off's tags and no ``policy`` key, and the time left to a harness whose signature takes
+        ``time_left_s`` (7 v1.901). From v1.906, given no ``harness``, a route entry that is not in the registry (a
+        cascade's or a procedure's ID, say) raises ``ValueError`` naming it after the checks above and before the
+        ``deadline_s`` check, any clock read, ID or call (DESIGN 7 v1.906). ``tags`` is checked as in :meth:`call`,
+        before its names (7 v1.1074). From v1.1076 ``messages`` is checked as in :meth:`call`, right before ``tags``,
+        on the harness path too (DESIGN 7 v1.1076). From v1.1086, given no ``harness``, an executor whose ``provider``
+        is None raises ``ValueError`` first, before the mode check (DESIGN 7 v1.1086).
         """
         if harness is None:  # DESIGN 7 v1.1086: first; a harness makes the hand-off's calls itself
             _check_provided(self.provider, "call_delegated")
@@ -906,7 +904,9 @@ class Executor:
                 sides[entry] = splits[0]
         depth = getattr(decision, "depth", None)  # DESIGN 7 v1.691
         if depth is not None and (isinstance(depth, bool) or not isinstance(depth, int) or depth < 0):
-            raise ValueError(f"decision depth must be None or an int >= 0 that is not a bool, got {depth!r}")
+            raise ValueError(f"decision depth must be None or an int >= 0 that is not a bool, got {_shown(depth)}")
+        if depth is not None and depth > _MAX_TOKENS:  # DESIGN 4.2 v1.1180: 4.2 v1.1174's ceiling, 2**53 kept
+            raise ValueError(f"decision depth must be None or an int from 0 to 2**53 that is not a bool, got {_shown(depth)}")
         names = ("delegated", "parent") if depth is None else ("delegated", "parent", "depth")
         _check_messages(messages)  # DESIGN 7 v1.1076: right before v1.1074's tags check
         call_tags = _call_tags(tags, names, "call_delegated")  # DESIGN 7 v1.1074: the type, then v1.11's names

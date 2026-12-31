@@ -14,7 +14,7 @@ from .priors import Priors
 from .procedures import Procedure
 from .registry import Model, Registry, _batch_prices, _cache_prices, _tier_prices
 from .stats import Stats, WorkflowCandidate, wilson_lower_bound, workflow_candidates
-from .tasks import Cascade, Task, Workflow, _shown_slice, is_slice_name
+from .tasks import Cascade, Task, Workflow, _shown, _shown_slice, is_slice_name
 
 EXCLUDED_MODEL = "excluded_model"
 EXCLUDED_FAMILY = "excluded_family"
@@ -146,15 +146,15 @@ def _exclusions(value) -> Tuple[str, ...]:
     read once, as a tuple; anything else a ``ValueError`` naming the value, and a bad item by the item too."""
     words = "exclude_models must be an iterable of non-empty strings, not a str or bytes, got "
     if isinstance(value, (str, bytes)):  # a str's items are its letters, so it would exclude no model it spells
-        raise ValueError(f"{words}{value!r}")
+        raise ValueError(f"{words}{_shown(value)}")
     try:
         items = iter(value)
     except TypeError:
-        raise ValueError(f"{words}{value!r}") from None
+        raise ValueError(f"{words}{_shown(value)}") from None
     read = tuple(items)  # once, so a one-shot iterable serves every use (DESIGN 7 v1.742)
     for item in read:
         if not isinstance(item, str) or not item:
-            raise ValueError(f"{words}{value!r}, which holds {item!r}")
+            raise ValueError(f"{words}{_shown(value)}, which holds {_shown(item)}")
     return read
 
 
