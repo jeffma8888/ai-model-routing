@@ -275,7 +275,10 @@ def test_the_taken_item_says_the_first_entry_that_reaches_the_provider_and_whose
 
 def test_the_not_in_this_version_item_reads_a_rate_limiter_and_a_ledger_together():
     item = _block()[5]
-    assert item.startswith("  - Not in this version: ") and item.count(NOT) == 1 and item.endswith(NOT_MARK)
+    assert item.startswith("  - Not in this version: ") and item.count(NOT) == 1
+    # from v1.1176 (row EST2): its mark is followed by v1.1176's, which ends the item
+    assert item.count(NOT_MARK[:-2] + "; from v1.1176 v1.507's estimate counts a mapping ") == 1
+    assert item.endswith("; restated at v1.1176, row EST2).")
 
 
 def test_the_tests_item_names_this_file_and_each_restated_item_holds_its_v1_1081_mark():
@@ -301,15 +304,15 @@ def test_the_changelog_holds_v1_1081_and_its_clause_has_left_the_status_line():
     assertions change form, and at every place between they pin the clause between the one before it and the
     one after it the same way (row SAME4f, review iter-1046 nit 1)."""
     changelog = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")
-    assert changelog[-95] == LINE
-    assert changelog[-96].startswith("- v1.1080 (2026-12-22): ")
-    assert changelog[-94].startswith("- v1.1082 (2026-12-22): ")  # from v1.1082 (row ROUTER1)
+    assert changelog[-96] == LINE
+    assert changelog[-97].startswith("- v1.1080 (2026-12-22): ")
+    assert changelog[-95].startswith("- v1.1082 (2026-12-22): ")  # from v1.1082 (row ROUTER1)
     assert sum(x.startswith("- v1.1081 ") for x in changelog) == 1
     assert _no_dash(LINE) and len(LINE.encode("utf-8")) <= 600
     status = DESIGN.read_text(encoding="utf-8").split("\n")[2]
-    assert status.startswith("Status: v1.1175, 2026-12-30 (v1.1175, ")  # the newest version leads (each version moves this pin)
+    assert status.startswith("Status: v1.1176, 2026-12-30 (v1.1176, ")  # the newest version leads (each version moves this pin)
     assert CLAUSE not in status and "; v1.1081, " not in status and "(row MSG1c)" not in status  # from v1.1086 (row EXEC1a)
-    assert status.endswith(" (row PROCOVF1)" + END)  # from v1.1175 (row PAIRC1)
+    assert status.endswith(" (row DELOVF2)" + END)  # from v1.1176 (row EST2)
     assert "; v1.1076, " not in status and "(row MSG1)" not in status  # v1.1081's clause pushed v1.1076's off
     assert "; v1.1077, " not in status and "(row TAG2)" not in status  # from v1.1082 (row ROUTER1)
     assert "; v1.1080, " not in status and "(row MSG1b)" not in status  # from v1.1085 (row EXEC1)

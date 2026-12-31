@@ -191,15 +191,15 @@ def test_the_changelog_holds_v1_1073_and_its_clause_has_left_the_status_line():
     assertions change form, and at every place between they pin the clause between the one before it and the
     one after it the same way (row SAME4f, review iter-1046 nit 1)."""
     changelog = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")
-    assert changelog[-103] == LINE
-    assert changelog[-104].startswith("- v1.1072 (2026-12-21): ")
-    assert changelog[-102].startswith("- v1.1074 (2026-12-22): ")  # from v1.1074 (row TAG1a)
+    assert changelog[-104] == LINE
+    assert changelog[-105].startswith("- v1.1072 (2026-12-21): ")
+    assert changelog[-103].startswith("- v1.1074 (2026-12-22): ")  # from v1.1074 (row TAG1a)
     assert sum(x.startswith("- v1.1073 ") for x in changelog) == 1
     assert LINE.isascii() and "\u2013" not in LINE and "\u2014" not in LINE and len(LINE.encode("utf-8")) <= 600
     status = DESIGN.read_text(encoding="utf-8").split("\n")[2]
-    assert status.startswith("Status: v1.1175, 2026-12-30 (v1.1175, ")  # the newest version leads (each version moves this pin)
+    assert status.startswith("Status: v1.1176, 2026-12-30 (v1.1176, ")  # the newest version leads (each version moves this pin)
     assert CLAUSE not in status and "; v1.1073, " not in status and "(row COUNT1)" not in status  # from v1.1078 (row TAG1c)
-    assert status.endswith(" (row PROCOVF1)" + END)  # from v1.1175 (row PAIRC1)
+    assert status.endswith(" (row DELOVF2)" + END)  # from v1.1176 (row EST2)
     assert "; v1.1068, " not in status and "(row SAME4c)" not in status  # v1.1073's clause pushed v1.1068's off
     assert "; v1.1069, " not in status and "(row SAME4d)" not in status  # from v1.1074 (row TAG1a)
     assert "; v1.1072, " not in status and "(row CAL3a)" not in status  # from v1.1077 (row TAG2)
