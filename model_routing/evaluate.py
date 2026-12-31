@@ -12,7 +12,7 @@ from typing import Dict, Iterable, List, Optional, Sequence, Tuple, Union
 from .monitor import _numbered_objects
 from .registry import Model, Registry
 from .router import FLAVORS, Router
-from .stats import Stats, wilson_lower_bound
+from .stats import Stats, _real_in_unit, wilson_lower_bound
 from .tasks import _MAX_TOKENS, Task, _shown, _shown_slice, is_slice_name, parse_cascade_id
 
 PathLike = Union[str, Path]
@@ -163,10 +163,8 @@ def split_items(items: Iterable[str], seed: int, calibration_fraction: float = 0
 def _check_run_options(bars: list, seeds: list, flavors: list, min_samples, confidence,
                        calibration_fraction) -> None:
     """The bar, seed, flavor and bound checks shared by evaluate and evaluate_delegation (12.3)."""
-    if not bars or any(isinstance(b, bool) or not isinstance(b, (int, float))
-                       or not isfinite(b) or not 0.0 <= b <= 1.0 for b in bars) \
-            or len(set(bars)) != len(bars):
-        raise ValueError(f"bars must be distinct finite numbers in [0, 1], got {bars}")
+    if not bars or any(not _real_in_unit(b) for b in bars) or len(set(bars)) != len(bars):  # 4.7 v1.1177
+        raise ValueError(f"bars must be distinct finite numbers in [0, 1], got {_shown(bars)}")
     if not seeds or any(isinstance(x, bool) or not isinstance(x, int) for x in seeds) \
             or len(set(seeds)) != len(seeds):
         raise ValueError(f"seeds must be distinct integers, got {seeds}")
@@ -175,8 +173,8 @@ def _check_run_options(bars: list, seeds: list, flavors: list, min_samples, conf
     if not _is_int(min_samples) or min_samples < 1:
         raise ValueError(f"min_samples must be an integer >= 1, got {min_samples!r}")
     if isinstance(confidence, bool) or not isinstance(confidence, (int, float)) \
-            or not isfinite(confidence) or not 0.0 < confidence < 1.0:
-        raise ValueError(f"confidence must be a finite number in (0, 1), got {confidence!r}")
+            or not 0.0 < confidence < 1.0:  # NaN and inf fail the range; an int is compared exactly (4.7 v1.1177)
+        raise ValueError(f"confidence must be a finite number in (0, 1), got {_shown(confidence)}")
     _check_fraction(calibration_fraction)
 
 

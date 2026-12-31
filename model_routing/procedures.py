@@ -8,12 +8,14 @@ version or another model is another route with its own stats.
 
 from __future__ import annotations
 
-import math
 import re
 from dataclasses import dataclass, field
 from typing import Callable, List, Optional
 
+from .tasks import _shown
+
 _NAME = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]*")  # the variant-name pattern (DESIGN 4.1)
+_FLOAT_REFUSED = 2 ** 1024 - 2 ** 970  # the least int float() refuses (DESIGN 4.3 v1.1158, 4.7 v1.1177)
 
 
 def _is_count(value: object) -> bool:
@@ -55,8 +57,8 @@ class ProcedureResult:
             raise ValueError(f"tool_calls must be an integer >= 0, got {self.tool_calls!r}")
         cost = self.tool_cost_usd
         if isinstance(cost, bool) or not isinstance(cost, (int, float)) \
-                or not math.isfinite(cost) or cost < 0:
-            raise ValueError(f"tool_cost_usd must be a finite number >= 0, got {cost!r}")
+                or not 0 <= cost < _FLOAT_REFUSED:  # NaN and inf fail the range (4.7 v1.1177)
+            raise ValueError(f"tool_cost_usd must be a finite number >= 0, got {_shown(cost)}")
         object.__setattr__(self, "tool_cost_usd", float(cost))
 
 

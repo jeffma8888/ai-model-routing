@@ -17,7 +17,7 @@ from dataclasses import dataclass
 from statistics import NormalDist
 from typing import Optional
 
-from .stats import Stats, _add_run_line
+from .stats import Stats, _add_run_line, _shown
 from .tasks import Workflow, _shown_slice
 from .tasks import is_slice_name as _is_slice_name  # private here: the module adds no public name (4.7 v1.601)
 
@@ -251,8 +251,8 @@ def paired_promotion(current, challenger, *, margin, cheaper=False, alpha=0.05,
     """
     _outcomes("current", current)
     _outcomes("challenger", challenger)
-    if not _number(margin) or not math.isfinite(margin) or not 0 <= margin < 1:
-        raise ValueError(f"margin must be a number in [0, 1), got {margin!r}")
+    if not _number(margin) or not 0 <= margin < 1:  # NaN fails the range; a huge int too (4.7 v1.1177)
+        raise ValueError(f"margin must be a number in [0, 1), got {_shown(margin)}")
     if type(cheaper) is not bool:
         raise ValueError(f"cheaper must be true or false, got {cheaper!r}")
     if not _number(alpha) or not 0 < alpha < 1:
