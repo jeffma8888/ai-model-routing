@@ -578,8 +578,8 @@ class Executor:
         after, so warn, refuse, downgrade and strict budgets meet it as they meet ``.call``, with budget records and
         ``budget_moves`` (DESIGN 7 v1.681). Raises ``ValueError`` for a ``harness`` that is not callable, before
         ``select_pair``; for two pairs with one ID; and for a return value that is not a mapping of a ``str`` ``text``
-        and the four counts, each an int >= 0 that is not a bool, or one that is, from v1.1186, above ``2**53``, alone
-        or as a kind's root plus leaf sum (DESIGN 7 v1.1186). Under a ``rate_limiter`` each pair reserves its root and
+        and the four counts, each an int >= 0 that is not a bool and, from v1.1186, at most ``2**53``, as is each
+        kind's root plus leaf sum (DESIGN 7 v1.1186). Under a ``rate_limiter`` each pair reserves its root and
         then its leaf, each at that side's input and output tokens in the hold's estimate, batch when the task is
         ``batchable``, before its hold and its harness call, a refused side moving the call to the next pair and the
         last pair tried refused raising :class:`RateLimited` (DESIGN 7 v1.799). From v1.816 both sides reserve in one

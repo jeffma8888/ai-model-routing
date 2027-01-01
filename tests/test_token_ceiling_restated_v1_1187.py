@@ -122,13 +122,18 @@ def test_a_side_count_no_float_holds_is_refused_before_model_cost(key):
     assert message == v1186.over(v1186.FIRST, key, 10 ** 309) and records == []
 
 
-def test_the_changelog_ends_with_v1_1187_and_the_status_line_leads_with_it():
+def test_the_changelog_holds_v1_1187_and_its_clause_comes_second_in_the_status_line():
+    # named test_the_changelog_ends_with_v1_1187_and_the_status_line_leads_with_it until v1.1188 (row PAIRTOK4),
+    # whose line follows it and whose clause leads
     line = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")
-    assert line[-1] == LINE
-    assert line[-2].startswith("- v1.1186 (2026-12-31): ")
+    assert line[-2] == LINE
+    assert line[-3].startswith("- v1.1186 (2026-12-31): ")
+    assert line[-1].startswith("- v1.1188 (2027-01-01): ")  # from v1.1188 (row PAIRTOK4)
     assert sum(x.startswith("- v1.1187 ") for x in line) == 1
     assert _no_dash(LINE) and len(LINE.encode("utf-8")) <= 600 and " bytes" not in LINE
     status = _lines()[2]
-    assert status.startswith("Status: v1.1187, 2026-12-31 (" + CLAUSE + "; v1.1186, spec, code and tests: ")
-    assert status.endswith("(row SHOWN13)" + END) and "(row SHOWN12)" not in status and "; v1.1182, " not in status
+    assert status.startswith("Status: v1.1188, 2027-01-01 (v1.1188, ")  # the newest version leads (each version moves this pin)
+    assert status.count("(row PAIRTOK4); " + CLAUSE + "; v1.1186, spec, code and tests: ") == 1  # from v1.1188 (row PAIRTOK4)
+    assert status.endswith("(row RW3)" + END) and "(row SHOWN12)" not in status and "; v1.1182, " not in status  # from v1.1188 (row PAIRTOK4)
+    assert "; v1.1183, " not in status and "(row SHOWN13)" not in status  # from v1.1188 (row PAIRTOK4)
     assert status.count("; v1.") == 4 and _no_dash(status) and len(status.encode("utf-8")) <= 6000

@@ -21,6 +21,7 @@ from model_routing import tasks as tasks_module
 from test_call_delegated_pair import BRIEF, decide
 from test_call_delegated_pair import executor as delegated_executor
 from test_call_pair import FIRST, MESSAGES, SIDES, executor
+from test_call_pair_budget import EST
 from test_call_pair_budget import executor as budget_executor
 from test_select_pair import LEAVES, ROOTS
 
@@ -232,6 +233,43 @@ def test_under_a_warn_budget_nothing_is_spent_or_held():
     assert monitor.records == [] and ledger.spent_usd("cap") == 0.0 and ledger.held_usd("cap") == 0.0
 
 
+def _settled(run, budgets):
+    """``.call_pair`` raising from ``run`` on a ledger of ``budgets``: its error, the ledger's settle calls in
+    order, the records, each budget's spend and holds after, and what ``all`` held during the harness call."""
+    ex, monitor, ledger = budget_executor(budgets)
+    calls, during = [], []
+    for name in ("settle", "settle_unpriced"):
+        def spy(*args, _real=getattr(ledger, name), _name=name):
+            calls.append(_name)
+            return _real(*args)
+        setattr(ledger, name, spy)
+
+    def watched(root, leaf, messages):
+        during.append(ledger.held_usd("all"))
+        return run(root, leaf, messages)
+    with pytest.raises((ValueError, RuntimeError)) as caught:
+        ex.call_pair("t", ROOTS, LEAVES, MESSAGES, watched)
+    names = [budget.name for budget in budgets]
+    return ((type(caught.value), str(caught.value)), calls, monitor.records,
+            [ledger.spent_usd(n) for n in names], [ledger.held_usd(n) for n in names], during)
+
+
+def test_beside_a_strict_budget_the_refused_pairs_hold_is_released_unpriced_as_a_harness_bugs():
+    # row PAIRTOK4 (review iter-1186 nit 2): a strict budget that applies refuses every pair before its harness runs
+    # (v1.681), so the strict budget here is another task's; with one in the ledger a raised run's hold is released
+    # by .settle_unpriced (v1.597), where with none it is settled at 0.0 (the last assert)
+    def bug(root, leaf, messages):
+        raise RuntimeError("bug")
+
+    strict = [Budget("strict", 1.0, "refuse", task="other", strict=True), Budget("all", 1.0, "warn")]
+    refused = giving(leaf_output_tokens=CEILING + 1)
+    error, *rest = _settled(refused, strict)
+    assert error == (ValueError, over(FIRST, "leaf_output_tokens", CEILING + 1))
+    assert rest == [["settle_unpriced"], [], [0.0, 0.0], [0.0, 0.0], [pytest.approx(EST[FIRST])]]
+    assert EST[FIRST] > 0 and _settled(bug, strict)[1:] == tuple(rest)
+    assert _settled(refused, [Budget("all", 1.0, "warn")])[1] == ["settle"]  # no strict budget: 0.0 (v1.681)
+
+
 def test_the_check_reads_the_tasks_ceiling():
     assert executor_module._MAX_TOKENS is tasks_module._MAX_TOKENS and tasks_module._MAX_TOKENS == CEILING
 
@@ -242,8 +280,10 @@ def test_the_docstrings_say_so():
                    "each kind's root plus leaf sum held to ``2**53`` (``_MAX_TOKENS``), the four first (DESIGN 7 "
                    "v1.1186, row PAIRTOK1).")
     pair = " ".join(Executor.call_pair.__doc__.split())
-    assert pair.count("each an int >= 0 that is not a bool, or one that is, from v1.1186, above ``2**53``, alone or as "
-                      "a kind's root plus leaf sum (DESIGN 7 v1.1186). Under a ``rate_limiter`` ") == 1
+    # from v1.1188 (row PAIRTOK4, review iter-1186 nit 1), where `each an int >= 0 that is not a bool, or one that is,
+    # from v1.1186, above ``2**53``, alone or as a kind's root plus leaf sum` could be read as naming a bool
+    assert pair.count("each an int >= 0 that is not a bool and, from v1.1186, at most ``2**53``, as is each kind's "
+                      "root plus leaf sum (DESIGN 7 v1.1186). Under a ``rate_limiter`` ") == 1
 
 
 # --- the spec -------------------------------------------------------------------------------------------------------
@@ -288,14 +328,16 @@ def test_the_changelog_holds_v1_1186_and_its_clause_comes_second_in_the_status_l
     # named test_the_changelog_ends_with_v1_1186_and_the_status_line_leads_with_it until v1.1187 (row COMPTOK2),
     # whose line follows it and whose clause leads
     line = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")
-    assert line[-2] == LINE
-    assert line[-3].startswith("- v1.1185 (2026-12-31): ")
-    assert line[-1].startswith("- v1.1187 (2026-12-31): ")  # from v1.1187 (row COMPTOK2)
+    assert line[-3] == LINE
+    assert line[-4].startswith("- v1.1185 (2026-12-31): ")
+    assert line[-2].startswith("- v1.1187 (2026-12-31): ")  # from v1.1187 (row COMPTOK2)
+    assert line[-1].startswith("- v1.1188 (2027-01-01): ")  # from v1.1188 (row PAIRTOK4)
     assert sum(x.startswith("- v1.1186 ") for x in line) == 1
     assert _no_dash(LINE) and len(LINE.encode("utf-8")) <= 600 and " bytes" not in LINE
     status = _lines()[2]
-    assert status.startswith("Status: v1.1187, 2026-12-31 (v1.1187, ")  # the newest version leads (each version moves this pin)
+    assert status.startswith("Status: v1.1188, 2027-01-01 (v1.1188, ")  # the newest version leads (each version moves this pin)
     assert status.count("(row COMPTOK2); " + CLAUSE + "; v1.1185, spec, code and tests: ") == 1  # from v1.1187 (row COMPTOK2)
-    assert status.endswith("(row SHOWN13)" + END) and "(row SHOWN11)" not in status and "; v1.1181, " not in status  # from v1.1187 (row COMPTOK2)
+    assert status.endswith("(row RW3)" + END) and "(row SHOWN11)" not in status and "; v1.1181, " not in status  # from v1.1188 (row PAIRTOK4)
     assert "; v1.1182, " not in status and "(row SHOWN12)" not in status  # from v1.1187 (row COMPTOK2)
+    assert "; v1.1183, " not in status and "(row SHOWN13)" not in status  # from v1.1188 (row PAIRTOK4)
     assert status.count("; v1.") == 4 and _no_dash(status) and len(status.encode("utf-8")) <= 6000
