@@ -347,21 +347,22 @@ def test_the_changelog_holds_v1_901_before_v1_902_and_its_clause_left_the_status
     # named test_the_changelog_ends_with_v1_901_and_the_status_line_leads_with_it until v1.902 (row DOC83),
     # whose line follows it and whose clause leads
     changelog = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")
-    last = changelog[-291]  # from v1.903 (row DOC49)
+    last = changelog[-292]  # from v1.903 (row DOC49)
     assert last.startswith("- v1.901 (2026-12-10): spec, code and tests (7, 8.1, 5.2, row DEADLINE7). A hand-off given "
                            "a `harness` takes `deadline_s`, no longer refused (v1.893): ")
     assert last.endswith(" Without a deadline nothing changes, and README's `(refused beside one)` waits for row DOC83.")
     assert last.isascii() and len(last.encode("utf-8")) <= 600 and not any(d in last for d in NO_DASH)
     assert sum(line.startswith("- v1.901 ") for line in changelog) == 1
-    assert changelog[-292].startswith("- v1.900 (2026-12-10): ")
-    assert changelog[-290].startswith("- v1.902 (2026-12-11): ")  # from v1.902 (row DOC83)
-    assert changelog[-289].startswith("- v1.903 (2026-12-11): ")  # from v1.903 (row DOC49)
+    assert changelog[-293].startswith("- v1.900 (2026-12-10): ")
+    assert changelog[-291].startswith("- v1.902 (2026-12-11): ")  # from v1.902 (row DOC83)
+    assert changelog[-290].startswith("- v1.903 (2026-12-11): ")  # from v1.903 (row DOC49)
     status = DESIGN.read_text(encoding="utf-8").splitlines()[2]
-    assert status.startswith("Status: v1.1191, 2027-01-01 (v1.1191, ")  # from v1.913 (row ENSEMBLE2), whose clause leads
-    assert status.count("(row IDX2); v1.1190, spec, code and tests: ") == 1  # v1.1190's second
-    assert status.count("(row IDX1); v1.1189, spec, code and tests: ") == 1  # v1.1189's third
-    assert status.count("(row PROV1); v1.1188, docs and tests: ") == 1  # v1.1188's fourth
-    assert status.count("(row PAIRTOK4); v1.1187, docs and tests: ") == 1  # v1.1187's fifth
+    assert status.startswith("Status: v1.1192, 2027-01-01 (v1.1192, ")  # from v1.913 (row ENSEMBLE2), whose clause leads
+    assert status.count("(row IDX3); v1.1191, spec, code and tests: ") == 1  # v1.1191's second
+    assert status.count("(row IDX2); v1.1190, spec, code and tests: ") == 1  # v1.1190's third
+    assert status.count("(row IDX1); v1.1189, spec, code and tests: ") == 1  # v1.1189's fourth
+    assert status.count("(row PROV1); v1.1188, docs and tests: ") == 1  # v1.1188's fifth
+    assert "; v1.1187, " not in status and "(row COMPTOK2)" not in status  # from v1.1192 (row IDX3)
     assert "; v1.1186, " not in status and "(row PAIRTOK1)" not in status  # from v1.1191 (row IDX2)
     assert "; v1.1185, " not in status and "(row COMPTOK1)" not in status  # from v1.1190 (row IDX1)
     assert "; v1.1184, " not in status and "(row RW3)" not in status  # from v1.1189 (row PROV1)
@@ -631,7 +632,7 @@ def test_the_changelog_holds_v1_901_before_v1_902_and_its_clause_left_the_status
     assert "; v1.903, " not in status and "(row DOC49)" not in status  # from v1.908 (row DEADLINE10)
     assert "; v1.902, " not in status and "(row DOC83)" not in status  # from v1.907 (row DOC84)
     # v1.908's fifth and last, from v1.912 (row ENSEMBLE1b)
-    assert status.endswith("(row COMPTOK2); earlier versions are in CHANGELOG.md)")
+    assert status.endswith("(row PAIRTOK4); earlier versions are in CHANGELOG.md)")
     assert "; v1.901, " not in status and "(row DEADLINE7)" not in status  # from v1.906 (row VAL2)
     assert "; v1.900, " not in status and "(row DEADLINE6b)" not in status  # from v1.905 (row DEADLINE9)
     assert "; v1.896, " not in status and "(row DEADLINE5)" not in status

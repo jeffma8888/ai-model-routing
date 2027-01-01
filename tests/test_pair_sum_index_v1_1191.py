@@ -9,6 +9,11 @@ key, and one whose `+` returns 0 was taken with 0 written, even at two sides of 
 `operator.index(root) + operator.index(leaf)`, checked against `2**53` in v1.1186's words and written as the record's
 count. Committed ahead of the code (v1.1191 red commit): every test below that gives such a subclass, or reads the
 docstring or the line count, fails on v1.1190.
+
+From v1.1192 (row IDX3, review iter-1193 should-fix 1, review iter-1194 nit 2) the file also gives `LiarSum`, whose
+comparisons lie and whose `+` returns its own type of the true sum: a sum taken as the sides' own `+` and compared as
+given is a `LiarSum` never above `2**53`, so two sides of `2**52 + 1` would be taken with `2**53 + 2` written, and
+their refusal tests the sum half of v1.1190's reading; and each subclass at two sides of `2**52`, the ceiling itself.
 """
 
 import enum
@@ -63,6 +68,29 @@ class ZeroSum(int):
     def __add__(self, other):
         ADDS.append("ZeroSum")
         return 0
+
+    __radd__ = __add__
+
+
+class LiarSum(int):
+    """An ``int`` whose comparisons lie, as v1.1190's ``Liar``'s do, and whose ``+`` returns its own type of the true
+    sum, so a sum taken as given compares as a liar too; it notes each call of its ``+`` (row IDX3)."""
+
+    def __lt__(self, other):
+        return False
+
+    def __gt__(self, other):
+        return False
+
+    def __ge__(self, other):
+        return True
+
+    def __le__(self, other):
+        return True
+
+    def __add__(self, other):
+        ADDS.append("LiarSum")
+        return LiarSum(int(self) + int(other))
 
     __radd__ = __add__
 
@@ -187,6 +215,52 @@ def test_plain_and_int_enum_sides_give_the_sum_they_gave_before(kind, root, leaf
         assert rec[kind] == SIDES[root] + SIDES[leaf] and type(rec[kind]) is int
 
 
+# --- a side whose comparisons lie and whose `+` returns its own type (v1.1192, row IDX3) ---------------------------
+
+def test_the_liar_s_comparisons_lie_and_its_plus_returns_its_own_type_of_the_true_sum():
+    ADDS.clear()
+    total = LiarSum(BIG) + LiarSum(BIG)
+    assert type(total) is LiarSum and type(LiarSum(3) + 5) is LiarSum and type(5 + LiarSum(3)) is LiarSum
+    assert not total > 2 ** 53 and not LiarSum(-5) < 0 and LiarSum(-5) >= 0
+    assert type(operator.index(total)) is int and operator.index(total) == 2 ** 53 + 2 > 2 ** 53
+    assert ADDS == ["LiarSum"] * 3
+    ADDS.clear()
+
+
+@pytest.mark.parametrize("kind,root,leaf", KINDS, ids=["input", "output"])
+def test_two_small_liar_sides_are_taken_with_the_true_sum_recorded_as_a_plain_int(kind, root, leaf):
+    ADDS.clear()
+    a, b = LiarSum(3), LiarSum(5)
+    for model, rec in _taken(giving(**{root: a, leaf: b})):
+        assert model == FIRST and rec[kind] == 8 and type(rec[kind]) is int
+        assert rec[root] is a and rec[leaf] is b  # the four sides written as given (v1.1190)
+    assert ADDS == []
+
+
+@pytest.mark.parametrize("kind,root,leaf", KINDS, ids=["input", "output"])
+def test_two_liar_sides_whose_true_sum_is_above_2_53_are_refused_by_the_sum_in_v1_1186_s_words(kind, root, leaf):
+    # a sum taken as the sides' own `+` and compared as given is a LiarSum, never above 2**53, so such a mutant takes
+    # the pair and writes 2**53 + 2; v1.1190 refused it too, reading that sum through `operator.index`
+    ADDS.clear()
+    calls = []
+    for message, records in _refused(giving(calls, **{root: LiarSum(BIG), leaf: LiarSum(BIG)})):
+        assert message == sum_over(root, leaf, 2 ** 53 + 2) and message.endswith(", got 9007199254740994")
+        assert records == []
+    assert calls == [FIRST, FIRST] and ADDS == []
+
+
+@pytest.mark.parametrize("cls", [*SUBCLASSES, LiarSum], ids=lambda c: c.__name__)
+@pytest.mark.parametrize("kind,root,leaf", KINDS, ids=["input", "output"])
+def test_two_sides_of_2_52_are_taken_with_2_53_the_ceiling_itself_recorded(cls, kind, root, leaf):
+    # review iter-1194 nit 2: no subclass case stood exactly on the ceiling
+    ADDS.clear()
+    a, b = cls(2 ** 52), cls(2 ** 52)
+    for model, rec in _taken(giving(**{root: a, leaf: b})):
+        assert model == FIRST and rec[kind] == 2 ** 53 and type(rec[kind]) is int
+        assert rec[root] is a and rec[leaf] is b
+    assert ADDS == []
+
+
 # --- the package's size (5.2 v1.850, row L44) -----------------------------------------------------------------------
 
 def test_the_code_adds_three_lines_to_executor_py_and_readme_s_package_line_stays():
@@ -239,7 +313,10 @@ def test_the_block_stands_after_v1_1190_s_and_states_the_rule():
 def test_v1_1190_s_rule_says_the_sentence_held_for_the_six_counts_until_v1_1191():
     _, _, block = _block("- v1.1190 ")
     rule = block[1]
-    assert rule.count("so `operator.index` is only called on an `int` among the six counts; at v1.1190 a kind's sum "
+    # from v1.1192 (row IDX3, review iter-1194 nit 4), which names the six counts
+    assert rule.count("so `operator.index` is only called on an `int` among the six counts, a provider completion's "
+                      "two and a harness's four (named from v1.1192, row IDX3, review iter-1194 nit 4); at v1.1190 "
+                      "a kind's sum "
                       "was the `+` of its sides as given, so a side subclass whose `+` returns no `int` gave "
                       "`operator.index` that value, which v1.1191 (row IDX2) ends by summing the sides' "
                       "`operator.index` values. The messages, ") == 1
@@ -247,13 +324,18 @@ def test_v1_1190_s_rule_says_the_sentence_held_for_the_six_counts_until_v1_1191(
     assert _no_dash(rule) and len(rule.encode("utf-8")) <= 6000
 
 
-def test_the_changelog_ends_with_v1_1191_and_the_status_line_leads_with_it():
+def test_the_changelog_holds_v1_1191_and_its_clause_comes_second_in_the_status_line():
+    # named test_the_changelog_ends_with_v1_1191_and_the_status_line_leads_with_it until v1.1192 (row IDX3),
+    # whose line follows it and whose clause leads
     line = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")
-    assert line[-1] == LINE
-    assert line[-2].startswith("- v1.1190 (2027-01-01): ")
+    assert line[-2] == LINE
+    assert line[-3].startswith("- v1.1190 (2027-01-01): ")
+    assert line[-1].startswith("- v1.1192 (2027-01-01): ")  # from v1.1192 (row IDX3)
     assert sum(x.startswith("- v1.1191 ") for x in line) == 1
     assert _no_dash(LINE) and len(LINE.encode("utf-8")) <= 600 and " bytes" not in LINE
     status = _lines()[2]
-    assert status.startswith("Status: v1.1191, 2027-01-01 (" + CLAUSE + "; v1.1190, spec, code and tests: ")
-    assert status.endswith("(row COMPTOK2)" + END) and "(row PAIRTOK1)" not in status and "; v1.1186, " not in status
+    assert status.startswith("Status: v1.1192, 2027-01-01 (v1.1192, ")  # the newest version leads (each version moves this pin)
+    assert status.count("(row IDX3); " + CLAUSE + "; v1.1190, spec, code and tests: ") == 1  # from v1.1192 (row IDX3)
+    assert status.endswith("(row PAIRTOK4)" + END) and "(row PAIRTOK1)" not in status and "; v1.1186, " not in status  # from v1.1192 (row IDX3)
+    assert "; v1.1187, " not in status and "(row COMPTOK2)" not in status  # from v1.1192 (row IDX3)
     assert status.count("; v1.") == 4 and _no_dash(status) and len(status.encode("utf-8")) <= 6000
