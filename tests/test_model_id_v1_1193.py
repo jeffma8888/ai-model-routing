@@ -166,7 +166,7 @@ def test_a_duplicate_id_is_refused_as_before_and_a_padded_twin_by_its_form(tmp_p
 
 
 def test_a_variant_row_gives_variant_ids_of_the_form(tmp_path):
-    path = write(tmp_path, [row("v/a", variants=[{"name": "high", "reasoning_effort": "high"}])])
+    path = write(tmp_path, [row("v/a", variants={"high": {"reasoning_effort": "high"}})])
     ids = [m.id for m in Registry.load(path).models]
     assert ids == ["v/a", "v/a@high"]
     assert all(i == i.strip() and i for i in ids)

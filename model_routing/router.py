@@ -131,6 +131,18 @@ def _families(value) -> Optional[Tuple[str, ...]]:
     return names
 
 
+def _routes(value) -> Optional[Tuple[str, ...]]:
+    """``allowed_routes`` (DESIGN 5.1 v1.622, 4.1 v1.1193): ``_names``' list, then each item in 4.1 v1.1193's form for
+    a model's ID, with no white space at either end, since no route ID has any, so a padded item would admit no route;
+    the first padded item in order is named, in the words ``_families`` gives one."""
+    names = _names(value, "allowed_routes")  # v1.622's check of the whole value first, its words kept
+    for item in names or ():
+        if item != item.strip():
+            raise ValueError(f"allowed_routes must be None or a list or tuple of non-empty strings, got {_shown(value)}, "
+                             f"which holds {_shown(item)}, with white space at either end")
+    return names
+
+
 def _check_region(value: object) -> None:
     """A policy's ``region`` (DESIGN 5.1 v1.622, 5.1 v1.1122): None, or v1.622's non-empty ``str``, its words kept,
     that equals its own ``.strip()``, since no model's ``regions`` entry has white space at either end, so a padded
@@ -167,7 +179,8 @@ class Policy:
     zero data retention. A value the registry does not state fails closed. ``Policy()`` limits nothing.
     An ``allowed_families`` item with white space at either end is refused, since no model's family has any
     (DESIGN 5.1 v1.1121, 4.1 v1.1100), and so is a ``region`` with any, as a model's padded ``regions`` entry is
-    (DESIGN 5.1 v1.1122).
+    (DESIGN 5.1 v1.1122). An ``allowed_routes`` item with white space at either end is refused too, since no route
+    ID has any (DESIGN 4.1 v1.1193).
     ``name`` (v1.642) is the caller's name for the rules, read by no rule; ``label`` is what a call
     under the policy logs as ``policy`` (DESIGN 5.1, 7 and 8.1 v1.642).
     """
@@ -179,7 +192,7 @@ class Policy:
     name: Optional[str] = None
 
     def __post_init__(self) -> None:
-        object.__setattr__(self, "allowed_routes", _names(self.allowed_routes, "allowed_routes"))
+        object.__setattr__(self, "allowed_routes", _routes(self.allowed_routes))  # DESIGN 4.1 v1.1193
         object.__setattr__(self, "allowed_families", _families(self.allowed_families))
         _check_region(self.region)  # DESIGN 5.1 v1.622 and v1.1122
         if not isinstance(self.require_zdr, bool):

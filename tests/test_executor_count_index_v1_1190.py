@@ -208,7 +208,8 @@ def test_an_int_enum_side_in_range_is_taken(key):
 
 def test_the_code_adds_five_lines_to_executor_py_and_readme_s_package_line_stays():
     from test_pair_sum_index_v1_1191 import ADDED_V1_1191  # v1.1191 (row IDX2): 3 lines, all executor.py
-    assert package_lines(ROOT / "model_routing") - ADDED_V1_1191 == 15_543 + ADDED_V1_1190 == 15_548  # from v1.1191 (row IDX2), the count less its lines (row L44)
+    from test_model_id_v1_1193 import ADDED_V1_1193  # v1.1193 (row REG2): 17 lines, registry.py and router.py
+    assert package_lines(ROOT / "model_routing") - ADDED_V1_1191 - ADDED_V1_1193 == 15_543 + ADDED_V1_1190 == 15_548  # from v1.1191 (row IDX2) and v1.1193 (row REG2), the count less their lines (row L44)
     assert (ROOT / "model_routing" / "executor.py").read_bytes().count(b"\n") - ADDED_V1_1191 == 2143 + ADDED_V1_1190  # from v1.1191 (row IDX2)
     line = "- Python 3.10+, standard library only, about 16,000 lines you can read in an afternoon"
     assert README.read_text(encoding="utf-8").split("\n")[4] == line  # 15,548 rounds to 16,000

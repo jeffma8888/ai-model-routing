@@ -255,6 +255,7 @@ class Variant:
 class Model:
     """A routable model with list prices in USD per 1M tokens.
 
+    ``id`` is a non-empty string with no white space at either end, case kept, checked first (4.1 v1.1193).
     ``family`` is a non-empty string with no white space at either end, case kept (4.1 v1.1100).
     ``aliases`` maps a provider name to that provider's ID for this model.
     ``price_valid_until`` is the last day, as ``YYYY-MM-DD``, on which the vendor
@@ -315,6 +316,9 @@ class Model:
     batch_price_cache_write: Optional[float] = None
 
     def __post_init__(self):
+        model_id = self.id  # DESIGN 4.1 v1.1193: first and as given, so 5, None, "" and " a/b " raise; case is kept
+        if not (isinstance(model_id, str) and model_id and model_id == model_id.strip()):
+            raise ValueError(f"id must be a non-empty string with no white space at either end, got {_shown(model_id)}")
         for name in ("price_in", "price_out"):  # DESIGN 4.1 v1.976: as a price tier's, so nan, -1, inf and True raise
             value = getattr(self, name)
             try:
@@ -766,7 +770,7 @@ class Registry:
                 _check_keys(row)  # DESIGN 4.1 v1.985: before any other check of the row
                 basis, price_in, price_out = _load_prices(row)
                 base = Model(
-                    id=str(row["id"]),
+                    id=row["id"],  # DESIGN 4.1 v1.1193: as given, so 5 and null raise, not their str
                     family=_load_family(row, rows_by_id),
                     price_in=price_in,
                     price_out=price_out,
