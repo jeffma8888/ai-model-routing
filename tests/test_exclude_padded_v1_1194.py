@@ -2,7 +2,7 @@
 ``exclude_models`` item with white space at either end is refused naming it, in v1.1091's words with 4.1 v1.1100's
 added, through ``select``, ``select_pair``, ``select_workflow``, ``decide_delegation``, ``Executor.call``,
 ``.call_pair`` and ``.call_workflow``, and so ``model-routing select-workflow --exclude``, where to v1.1193 it was
-matched as given, excluded no route, and the model it meant was routed, called and recorded. An item that names no
+matched as given, excluded no registry model, and the model it meant was routed, called and recorded. An item that names no
 registry model is still taken. Committed ahead of the code (v1.1194 red commit).
 """
 
@@ -15,7 +15,7 @@ from pathlib import Path
 import pytest
 
 import model_routing
-from model_routing import Router
+from model_routing import Router, Stats
 from model_routing import router as router_module
 from model_routing.cli import main
 
@@ -131,11 +131,15 @@ def test_the_unpadded_item_excludes_the_model_at_every_entry_point():
     assert router.select_workflow(v1091.WORKFLOW, exclude_models=[CHEAP]).chosen.routes == (("judge", STRONG),
                                                                                             ("draft", STRONG))
     assert _decide(router, [CHEAP]).model == STRONG
-    ex, calls, monitor, _ = v1091._executor(router)
+    ex, calls, _, _ = v1091._executor(router)
     assert ex.call("judge", MESSAGES, exclude_models=[CHEAP]).model == STRONG and calls == [STRONG]
     runs = []
     ex.call_pair("judge", [CHEAP, STRONG], [STRONG], MESSAGES, v1091._harness(runs), exclude_models=[CHEAP])
     assert runs == [(STRONG, STRONG)]
+    decision = router.select_workflow(v1091.WORKFLOW, exclude_models=[CHEAP])  # review iter-1197 should-fix 1
+    ex, calls, _, _ = v1091._executor(router)
+    run = ex.call_workflow(decision, {"judge": MESSAGES, "draft": MESSAGES}, exclude_models=[CHEAP])
+    assert run.routes == (("judge", STRONG), ("draft", STRONG)) and calls == [STRONG, STRONG]
 
 
 # --- what the rule takes --------------------------------------------------------------------------------------
@@ -146,13 +150,34 @@ def test_the_items_the_rule_takes_are_matched_as_given(item, primary):
 
 
 def test_an_id_no_registry_model_holds_is_still_taken_through_the_executor():
-    ex, calls, monitor, _ = v1091._executor()
+    ex, calls, _, _ = v1091._executor()
     assert ex.call("judge", MESSAGES, exclude_models=["fiction/nope", "nope/x"]).model == CHEAP and calls == [CHEAP]
 
 
 def test_a_str_subclass_is_taken_as_given_and_a_padded_one_refused():
     item = Name(" fiction/cheap")
     assert _refused(lambda: v1091._router().select("judge", exclude_models=[item])) == _words([item], item)
+
+
+# --- a padded step route stats holds, the one route that may have the form (review iter-1197 must-fix 1) ------
+
+STEP = "ext/tool "
+
+
+def test_a_padded_step_route_stats_holds_is_chosen_and_an_item_naming_it_is_refused():
+    router = v1091._router()
+    router.stats.add_workflow_runs("w", (("judge", STEP), ("draft", CHEAP)), 40, 40, 0.04)
+    assert router.select_workflow(v1091.WORKFLOW).chosen.routes == (("judge", STEP), ("draft", CHEAP))
+    assert _refused(lambda: router.select_workflow(v1091.WORKFLOW, exclude_models=[STEP])) == _words([STEP], STEP)
+    # v1.1193 screened that combination as excluded_model and chose fiction/cheap at both steps
+    assert router.select_workflow(v1091.WORKFLOW, exclude_models=[STEP.strip()]).chosen.routes == (
+        ("judge", STEP), ("draft", CHEAP))  # matched as given, so the ID without its space names no route
+
+
+def test_a_value_with_an_unpadded_item_beside_a_padded_one_is_refused():
+    router = v1091._router()
+    assert _refused(lambda: router.select("judge", exclude_models=[CHEAP, "vendor/old "])) == \
+        _words([CHEAP, "vendor/old "], "vendor/old ")  # v1.1193 kept fiction/cheap off the call
 
 
 # --- which item is named, and where the check runs ------------------------------------------------------------
@@ -229,6 +254,33 @@ def test_select_workflow_still_excludes_an_unpadded_id(files):
     assert (code, err) == (0, "") and "chosen:    judge=fiction/cheap, draft=fiction/cheap\n" in out
 
 
+def test_select_workflow_chooses_a_padded_step_route_and_refuses_an_exclude_naming_it(files):
+    stats = Stats.load(files / "stats.json")
+    stats.add_workflow_runs("w", (("judge", STEP), ("draft", CHEAP)), 40, 40, 0.04)
+    stats.save(files / "stats.json")
+    code, out, err = _run(_workflow_argv(files))
+    assert (code, err) == (0, "") and "chosen:    judge=ext/tool , draft=fiction/cheap\n" in out
+    code, out, err = _run(_workflow_argv(files, STEP))
+    assert (code, out) == (2, "") and err == "error: " + _words((STEP,), STEP) + "\n"
+
+
+def test_select_pair_delegate_and_promote_still_end_on_a_padded_id_as_an_unknown_model(files):
+    common = ["--registry", str(files / "models.json"), "--tasks", str(files / "tasks.json"), "--stats",
+              str(files / "stats.json")]
+    nope = str(files / "nope.json")
+    pair = ["select-pair", "judge", "--root", CHEAP, STRONG, "--leaf", STRONG]
+    delegate = ["delegate", "judge", "--parent", STRONG, "--context-tokens", "100", "--brief-tokens", "10",
+                "--result-tokens", "10", "--priors", nope]
+    promote = ["promote", "--task", "judge", "--challenger", STRONG, "--margin", "0.05", "--outcomes",
+               str(files / "nope.jsonl"), "--priors", nope]  # the ID lookup comes before FILE is read
+    for argv in (pair, delegate, promote):  # review iter-1197 should-fix 2
+        assert _run(argv + common + ["--exclude", CHEAP + " "]) == (2, "", "error: unknown model: 'fiction/cheap '\n")
+    code, out, err = _run(pair + common + ["--exclude", CHEAP])
+    assert (code, err) == (0, "") and "primary:   fiction/strong+fiction/strong\n" in out
+    code, out, err = _run(delegate + common + ["--exclude", CHEAP])
+    assert (code, err) == (0, "") and "model:               fiction/strong\n" in out
+
+
 def test_select_still_ends_on_a_padded_id_as_an_unknown_model(files):
     argv = ["select", "judge", "--tasks", str(files / "tasks.json"), "--stats", str(files / "stats.json"),
             "--registry", str(files / "models.json"), "--exclude"]
@@ -265,8 +317,10 @@ def test_the_check_is_in_the_item_loop_after_v1_1091s():
 
 def test_the_docstrings_name_the_rule():
     doc = " ".join(router_module._exclusions.__doc__.split())
-    assert ("From DESIGN 5.2 v1.1194 an item with white space at either end is refused too, since no route ID has "
-            "any, as ``_check_families`` in tasks.py refuses a padded family (4.1 v1.1100).") in doc
+    assert ("From DESIGN 5.2 v1.1194 an item with white space at either end is refused too, since no model, "
+            "cascade or procedure ID has any, as ``_check_families`` in tasks.py refuses a padded family "
+            "(4.1 v1.1100).") in doc  # review iter-1197 must-fix 1: a step route stats holds may have some
+    assert "no route ID" not in doc and "no route ID" not in inspect.getsource(router_module._exclusions)
     select = " ".join(Router.select.__doc__.split())
     assert ("holds an item that is no non-empty ``str`` (5.2 v1.1091) or has white space at either end "
             "(5.2 v1.1194), and") in select
@@ -330,6 +384,22 @@ def test_the_block_states_the_probe_and_the_words_the_code_gives():
     assert router.stats.get("judge", CHEAP) == (90, 100) and router.stats.get("judge", STRONG) == (95, 100)
 
 
+def test_the_block_names_the_padded_step_route_and_the_trade():
+    lines, at, end = _block()
+    text = "\n".join(lines[at:end])
+    for words in ("The one route that may have that form is a workflow combination's step route that stats holds "
+                  "as given and that is no registry model, cascade or procedure, which 4.8 v1.739 matches by its "
+                  "ID alone", "`select_workflow` and `model-routing select-workflow w` choose `judge=ext/tool , "
+                  "draft=fiction/cheap`", "until stats holds a step route to the form, row WFSTEP1",
+                  "so a padded one is taken, as every item was to v1.1193, row PROMEX1",
+                  "`[\"fiction/cheap\", \"vendor/old \"]`, which kept `fiction/cheap` off the call",
+                  "a loud refusal of a value that worked is the trade this version makes"):
+        assert words in text, words
+    for words in ("no route ID has white space", "no route of any registry has that form",
+                  "no value that kept a model off a call is refused", "excluded no route"):
+        assert words not in text, words
+
+
 def test_the_restated_clauses_are_marked():
     lines = _lines()
     assert ("1. ID in `exclude_models`: `excluded_model` (from v1.1091 an iterable of non-empty strings that is not a "
@@ -347,11 +417,11 @@ def test_the_restated_clauses_are_marked():
 LINE = ("- v1.1194 (2027-01-01): spec, code and tests (5.2, row EXCL2, SCOUT iter 1120 probe). An `exclude_models` item "
         "with white space at either end is refused naming it, in 5.2 v1.1091's words with 4.1 v1.1100's added, through "
         "`select`, `select_pair`, `select_workflow`, `decide_delegation`, the executor's calls and `select-workflow "
-        "--exclude`, where it was matched as given and excluded no route; an item that names no registry model is "
-        "still taken.")
+        "--exclude`, where it was matched as given and excluded no registry model; an item that names no registry "
+        "model is still taken.")
 CLAUSE = ("v1.1194, spec, code and tests: an `exclude_models` item with white space at either end is refused naming "
           "it, in v1.1091's words with v1.1100's added, at every entry point that takes one, where it excluded no "
-          "route and the model it named was routed and called (row EXCL2)")
+          "registry model and the model it named was routed and called (row EXCL2)")
 
 
 def test_the_changelog_ends_with_v1_1194_and_the_status_line_leads_with_it():
