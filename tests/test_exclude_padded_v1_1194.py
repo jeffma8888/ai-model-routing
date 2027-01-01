@@ -259,14 +259,17 @@ def test_select_workflow_refuses_a_stats_file_with_a_padded_step_route_and_an_ex
     # named test_select_workflow_chooses_a_padded_step_route_and_refuses_an_exclude_naming_it until v1.1196 (row
     # WFSTEP1), from which `Stats.load` refuses the padded step route (4.8 v1.1196)
     raw = json.loads((files / "stats.json").read_text(encoding="utf-8"))
-    raw.setdefault("workflow_runs", []).append({"workflow": "w", "routes": [{"step": "judge", "route": STEP},
-        {"step": "draft", "route": CHEAP}], "successes": 40, "trials": 40, "cost_usd": 0.04})
+    row = {"workflow": "w", "routes": [{"step": "judge", "route": STEP}, {"step": "draft", "route": CHEAP}],
+           "successes": 40, "trials": 40, "cost_usd": 0.04}
+    raw.setdefault("workflow_runs", []).append(row)
     (files / "stats.json").write_text(json.dumps(raw), encoding="utf-8")
+    load = (f"error: {files / 'stats.json'}: route 'ext/tool ' of step 'judge' in the routes of workflow 'w' has "
+            f"white space at either end: {row!r}\n")  # from v1.1196 (row WFSTEP1)
     code, out, err = _run(_workflow_argv(files))
-    assert (code, out) == (2, "") and err.startswith("error: ") and err.count("\n") == 1
-    assert "route 'ext/tool ' of step 'judge' in the routes of workflow 'w' has white space at either end" in err  # from v1.1196 (row WFSTEP1)
+    assert (code, out, err) == (2, "", load)
     code, out, err = _run(_workflow_argv(files, STEP))
-    assert (code, out) == (2, "") and err.startswith("error: ") and err.count("\n") == 1
+    assert (code, out, err) == (2, "", load)  # the stats file is refused before the exclusion is read (review
+    # iter-1199 nit 2)
 
 
 def test_select_pair_delegate_and_promote_still_end_on_a_padded_id_as_an_unknown_model(files):

@@ -322,7 +322,11 @@ def test_the_restated_clauses_are_marked():
     assert item.endswith("stay as 4.1 v1.1193's Not in this version item says. From 4.8 v1.1196 stats holds a step "
                          "route to the form, so such a combination is refused, naming it, when `Stats.add_workflow_runs` "
                          "adds it or `Stats.load` reads it, before any router can choose it (" + MARK + ").")
-    assert DESIGN.read_text(encoding="utf-8").count(MARK) == 3  # the two clauses and the block's Restated item
+    [taken] = [x for x in lines if x.startswith("  - Taken: an item that names no registry model, as at v1.1091 ")]
+    assert taken.endswith("the one step route that may have it is the Rule's gap, named below. From 4.8 v1.1196 "
+                          "stats refuses such a step route when it adds or loads one, so that gap is closed (" + MARK
+                          + ").")  # review iter-1199 should-fix 1
+    assert DESIGN.read_text(encoding="utf-8").count(MARK) == 4  # the three clauses and the block's Restated item
 
 
 LINE = ("- v1.1196 (2027-01-01): spec, code and tests (4.8, row WFSTEP1, review iter-1197 must-fix 1). A workflow "
