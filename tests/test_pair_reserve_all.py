@@ -317,7 +317,8 @@ def test_the_docstrings_name_reserve_all():
 
 def test_design_4_6_and_7_state_v1_816_and_v1_799_is_restated():
     design = DESIGN.read_text(encoding="utf-8")
-    four6 = design[design.index("### 4.6 Budgets"):design.index("### 4.7 Promotion checks")]
+    # from v1.1195 (row RL1): 4.6 up to v1.1195's block, which follows v1.873's sub-bullet and ends 4.6
+    four6 = design[design.index("### 4.6 Budgets"):design.index("\n- v1.1195 a `RateLimiter` key ")]
     [b46] = [x for x in four6.split("\n") if x.startswith("  - v1.816 ")]
     assert four6.rstrip("\n").split("\n")[-2] == b46  # it ended 4.6 until v1.873 (row BUDGET7a)
     assert b46.startswith("  - v1.816 several models at once (row BUDGET5, review iter-693 should-fix 2; 7 v1.816): ")
@@ -399,13 +400,13 @@ def test_the_changelog_holds_v1_816_and_its_clause_left_the_status_line():
     # one further from the end from v1.841 (row T109), whose CHANGELOG line ends the file
     # one further from the end from v1.842 (row CI40), whose CHANGELOG line ends the file
     # one further from the end from v1.843 (row T110), whose CHANGELOG line ends the file
-    line = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")[-379]
+    line = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")[-380]
     assert line.startswith("- v1.816 (2026-12-05): spec, code and tests (4.6, 7, row BUDGET5). "
                            "`RateLimiter.reserve_all(reservations, *, batch=False)` reserves several models")
     assert len(line.encode("utf-8")) <= 600 and line.isascii()
     status = DESIGN.read_text(encoding="utf-8").split("\n")[2]
-    assert status.startswith("Status: v1.1194, 2027-01-01 (v1.1194, ")
+    assert status.startswith("Status: v1.1195, 2027-01-01 (v1.1195, ")
     # its clause was the line's last from v1.820 (row DOC67) and left it at v1.821 (row T100)
     assert "; v1.816, " not in status and "(row BUDGET5)" not in status
     assert status.count("; v1.") == 4 and "; v1.812, " not in status
-    assert status.endswith("(row IDX1); earlier versions are in CHANGELOG.md)")
+    assert status.endswith("(row IDX2); earlier versions are in CHANGELOG.md)")

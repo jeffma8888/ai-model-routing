@@ -279,7 +279,8 @@ def test_design_4_6_states_v1_804_and_the_v1_786_clause_names_it():
     # named test_design_4_6_states_v1_804_last_and_the_v1_786_clause_names_it until row T91 (at v1.809), whose
     # sub-bullet follows it and ended 4.6 until row BUDGET3b's (at v1.811) followed it
     design = read("DESIGN.md")
-    four6 = _section(design, "\n### 4.6 ", "\n### 4.7 ")
+    # from v1.1195 (row RL1): 4.6 up to v1.1195's block, which follows v1.873's sub-bullet and ends 4.6
+    four6 = _section(design, "\n### 4.6 ", "\n- v1.1195 a `RateLimiter` key ")
     rows = [x for x in four6.split("\n") if x]
     # one further from the end from v1.873 (row BUDGET7a), whose sub-bullet ends 4.6
     assert rows[-3].startswith("  - v1.811 a close (row BUDGET3, part BUDGET3b): ")
@@ -312,14 +313,14 @@ def test_the_changelog_line_holds_v1_804_and_its_clause_has_left_the_status_line
     # named test_the_changelog_line_and_the_status_line_no_longer_holds_its_clause until row T131b (at v1.1134,
     # review iter-1125 should-fix 2)
     changelog = read("CHANGELOG.md").rstrip("\n").splitlines()
-    assert changelog[-391].startswith("- v1.804 (2026-12-04): docs and tests (4.6, row BUDGET2d, part BUDGET2d2, the "
+    assert changelog[-392].startswith("- v1.804 (2026-12-04): docs and tests (4.6, row BUDGET2d, part BUDGET2d2, the "
                                     "last part of BUDGET2d and BUDGET2). README's production section gains one "
                                     "paragraph, after the two on budgets: ")
-    assert changelog[-391].endswith(" Every README transcript and evidence file keeps its bytes.")
-    assert len(changelog[-391].encode("utf-8")) <= 600 and changelog[-391].isascii()
+    assert changelog[-392].endswith(" Every README transcript and evidence file keeps its bytes.")
+    assert len(changelog[-392].encode("utf-8")) <= 600 and changelog[-392].isascii()
     status = read("DESIGN.md").split("\n")[2]
-    assert status.startswith("Status: v1.1194, 2027-01-01 (v1.1194, ")  # the newest version leads
+    assert status.startswith("Status: v1.1195, 2027-01-01 (v1.1195, ")  # the newest version leads
     # its clause came second from v1.805 (row FIT2), ended the line from v1.808 (row T87), where v1.803's clause
     # left it, and left it at v1.809 (row T91)
     assert "; v1.804, docs and tests: " not in status and "(row BUDGET2d2)" not in status
-    assert status.endswith("(row IDX1); earlier versions are in CHANGELOG.md)") and status.count("; v1.") == 4
+    assert status.endswith("(row IDX2); earlier versions are in CHANGELOG.md)") and status.count("; v1.") == 4
