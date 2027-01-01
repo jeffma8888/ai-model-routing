@@ -206,8 +206,9 @@ def test_an_int_enum_side_in_range_is_taken(key):
 # --- the package's size (5.2 v1.850, row L44) -----------------------------------------------------------------------
 
 def test_the_code_adds_five_lines_to_executor_py_and_readme_s_package_line_stays():
-    assert package_lines(ROOT / "model_routing") == 15_543 + ADDED_V1_1190 == 15_548
-    assert (ROOT / "model_routing" / "executor.py").read_bytes().count(b"\n") == 2143 + ADDED_V1_1190
+    from test_pair_sum_index_v1_1191 import ADDED_V1_1191  # v1.1191 (row IDX2): 3 lines, all executor.py
+    assert package_lines(ROOT / "model_routing") - ADDED_V1_1191 == 15_543 + ADDED_V1_1190 == 15_548  # from v1.1191 (row IDX2), the count less its lines (row L44)
+    assert (ROOT / "model_routing" / "executor.py").read_bytes().count(b"\n") - ADDED_V1_1191 == 2143 + ADDED_V1_1190  # from v1.1191 (row IDX2)
     line = "- Python 3.10+, standard library only, about 16,000 lines you can read in an afternoon"
     assert README.read_text(encoding="utf-8").split("\n")[4] == line  # 15,548 rounds to 16,000
 
@@ -220,8 +221,9 @@ def test_the_docstrings_say_so():
                           "``operator.index`` reads it, so an ``int`` subclass whose comparisons lie is judged by its "
                           "true value (DESIGN 7 v1.1190, row IDX1).")
     run = " ".join(executor_module._pair_run.__doc__.split())
-    assert run.endswith("(DESIGN 7 v1.1186, row PAIRTOK1), each count and each sum compared as ``operator.index`` "
-                        "reads it (DESIGN 7 v1.1190, row IDX1).")
+    # ended the docstring until v1.1191 (row IDX2), whose sentence follows it
+    assert run.count("(DESIGN 7 v1.1186, row PAIRTOK1), each count and each sum compared as ``operator.index`` "
+                     "reads it (DESIGN 7 v1.1190, row IDX1). Each sum is ") == 1
 
 
 def _block():
@@ -238,7 +240,9 @@ def test_the_block_stands_after_v1_1186_s_and_states_the_rule():
     assert block[0].startswith("- v1.1190 the executor's counts read as `operator.index` reads them (row IDX1, review "
                                "iter-1185 nit 6, SCOUT iter 1190 probe; 7 v1.678, v1.937, v1.1185 and v1.1186): to "
                                "v1.1189 ")
-    assert lines[at + len(block)].startswith("- v1.691 the depth in a hand-off's tags ")
+    assert lines[at + len(block)].startswith("- v1.1191 a pair's kind sums from ")  # from v1.1191 (row IDX2)
+    # v1.691 followed the block until v1.1191 (row IDX2), whose five lines follow it
+    assert lines[at + len(block) + 5].startswith("- v1.691 the depth in a hand-off's tags ")
     before = [i for i in range(at) if lines[i].startswith("- ")][-1]
     assert lines[before].startswith("- v1.1186 a pair harness's side counts within `2**53` ")
     assert [x.split(":")[0] for x in block[1:]] == ["  - Rule", "  - Not in this version", "  - No major version",
@@ -254,13 +258,18 @@ def test_the_block_stands_after_v1_1186_s_and_states_the_rule():
     assert all(_no_dash(x) and len(x.encode("utf-8")) <= 6000 for x in block)
 
 
-def test_the_changelog_ends_with_v1_1190_and_the_status_line_leads_with_it():
+def test_the_changelog_holds_v1_1190_and_its_clause_comes_second_in_the_status_line():
+    # named test_the_changelog_ends_with_v1_1190_and_the_status_line_leads_with_it until v1.1191 (row IDX2),
+    # whose line follows it and whose clause leads
     line = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")
-    assert line[-1] == LINE
-    assert line[-2].startswith("- v1.1189 (2027-01-01): ")
+    assert line[-2] == LINE
+    assert line[-3].startswith("- v1.1189 (2027-01-01): ")
+    assert line[-1].startswith("- v1.1191 (2027-01-01): ")  # from v1.1191 (row IDX2)
     assert sum(x.startswith("- v1.1190 ") for x in line) == 1
     assert _no_dash(LINE) and len(LINE.encode("utf-8")) <= 600 and " bytes" not in LINE
     status = _lines()[2]
-    assert status.startswith("Status: v1.1190, 2027-01-01 (" + CLAUSE + "; v1.1189, spec, code and tests: ")
-    assert status.endswith("(row PAIRTOK1)" + END) and "(row COMPTOK1)" not in status and "; v1.1185, " not in status
+    assert status.startswith("Status: v1.1191, 2027-01-01 (v1.1191, ")  # the newest version leads (each version moves this pin)
+    assert status.count("(row IDX2); " + CLAUSE + "; v1.1189, spec, code and tests: ") == 1  # from v1.1191 (row IDX2)
+    assert status.endswith("(row COMPTOK2)" + END) and "(row COMPTOK1)" not in status and "; v1.1185, " not in status  # from v1.1191 (row IDX2)
+    assert "; v1.1186, " not in status and "(row PAIRTOK1)" not in status  # from v1.1191 (row IDX2)
     assert status.count("; v1.") == 4 and _no_dash(status) and len(status.encode("utf-8")) <= 6000

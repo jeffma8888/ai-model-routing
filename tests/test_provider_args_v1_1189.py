@@ -228,7 +228,8 @@ def test_readme_s_package_line_says_about_16_000_lines_and_v1_1188_s_bytes_are_o
     # (tests/test_health_readme.py)
     text = README.read_text(encoding="utf-8")
     from test_executor_count_index_v1_1190 import ADDED_V1_1190  # v1.1190 (row IDX1): 5 lines, all executor.py
-    assert package_lines(ROOT / "model_routing") - ADDED_V1_1190 == 15_499 + ADDED_V1_1189 == 15_543  # from v1.1190 (row IDX1), the count less its lines (row L44)
+    from test_pair_sum_index_v1_1191 import ADDED_V1_1191  # v1.1191 (row IDX2): 3 lines, all executor.py
+    assert package_lines(ROOT / "model_routing") - ADDED_V1_1190 - ADDED_V1_1191 == 15_499 + ADDED_V1_1189 == 15_543  # from v1.1190 (row IDX1) and v1.1191 (row IDX2), the count less their lines (row L44)
     assert (ROOT / "model_routing" / "providers.py").read_bytes().count(b"\n") == 513 + ADDED_V1_1189
     assert PACKAGE_LINE_V1_1189 == "- Python 3.10+, standard library only, about 16,000 lines you can read in an afternoon\n"
     assert text.split("\n")[4] + "\n" == PACKAGE_LINE_V1_1189 and PACKAGE_LINE_V1_1075 not in text
@@ -297,14 +298,16 @@ def test_the_changelog_holds_v1_1189_and_its_clause_comes_second_in_the_status_l
     # named test_the_changelog_ends_with_v1_1189_and_the_status_line_leads_with_it until v1.1190 (row IDX1),
     # whose line follows it and whose clause leads
     line = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")
-    assert line[-2] == LINE
-    assert line[-3].startswith("- v1.1188 (2027-01-01): ")
-    assert line[-1].startswith("- v1.1190 (2027-01-01): ")  # from v1.1190 (row IDX1)
+    assert line[-3] == LINE
+    assert line[-4].startswith("- v1.1188 (2027-01-01): ")
+    assert line[-2].startswith("- v1.1190 (2027-01-01): ")  # from v1.1190 (row IDX1)
+    assert line[-1].startswith("- v1.1191 (2027-01-01): ")  # from v1.1191 (row IDX2)
     assert sum(x.startswith("- v1.1189 ") for x in line) == 1
     assert _no_dash(LINE) and len(LINE.encode("utf-8")) <= 600 and " bytes" not in LINE
     status = _lines()[2]
-    assert status.startswith("Status: v1.1190, 2027-01-01 (v1.1190, ")  # the newest version leads (each version moves this pin)
+    assert status.startswith("Status: v1.1191, 2027-01-01 (v1.1191, ")  # the newest version leads (each version moves this pin)
     assert status.count("(row IDX1); " + CLAUSE + "; v1.1188, docs and tests: ") == 1  # from v1.1190 (row IDX1)
-    assert status.endswith("(row PAIRTOK1)" + END) and "(row RW3)" not in status and "; v1.1184, " not in status  # from v1.1190 (row IDX1)
+    assert status.endswith("(row COMPTOK2)" + END) and "(row RW3)" not in status and "; v1.1184, " not in status  # from v1.1191 (row IDX2)
     assert "; v1.1185, " not in status and "(row COMPTOK1)" not in status  # from v1.1190 (row IDX1)
+    assert "; v1.1186, " not in status and "(row PAIRTOK1)" not in status  # from v1.1191 (row IDX2)
     assert status.count("; v1.") == 4 and _no_dash(status) and len(status.encode("utf-8")) <= 6000

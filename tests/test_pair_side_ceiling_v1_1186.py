@@ -276,11 +276,14 @@ def test_the_check_reads_the_tasks_ceiling():
 
 def test_the_docstrings_say_so():
     run = " ".join(executor_module._pair_run.__doc__.split())
-    # v1.1190 (row IDX1) adds its sentence after v1.1186's words, which ended the docstring until then
+    # v1.1190 (row IDX1) adds its sentence after v1.1186's words, which ended the docstring until then, and
+    # v1.1191 (row IDX2) its own after v1.1190's
     assert run == ("A harness's four side counts, its return value checked (DESIGN 7 v1.678), then each count and "
                    "each kind's root plus leaf sum held to ``2**53`` (``_MAX_TOKENS``), the four first (DESIGN 7 "
                    "v1.1186, row PAIRTOK1), each count and each sum compared as ``operator.index`` reads it "
-                   "(DESIGN 7 v1.1190, row IDX1).")
+                   "(DESIGN 7 v1.1190, row IDX1). Each sum is the ``+`` of its two sides' ``operator.index`` "
+                   "values, a plain ``int``, returned beside the four as the attempt's ``input_tokens`` "
+                   "and ``output_tokens`` (DESIGN 7 v1.1191, row IDX2).")
     pair = " ".join(Executor.call_pair.__doc__.split())
     # from v1.1188 (row PAIRTOK4, review iter-1186 nit 1), where `each an int >= 0 that is not a bool, or one that is,
     # from v1.1186, above ``2**53``, alone or as a kind's root plus leaf sum` could be read as naming a bool
@@ -295,8 +298,10 @@ def test_design_7_holds_the_v1_1186_block_after_v1_1185s():
     at, block = _block("- v1.1186 ")
     start, v1185 = _block("- v1.1185 a provider's counts within `2**53` ")
     assert at == start + len(v1185) and lines[at + len(block)].startswith("- v1.1190 the executor's counts read as ")
-    # v1.691 followed the block until v1.1190 (row IDX1), whose five lines follow it
-    assert lines[at + len(block) + 5].startswith("- v1.691 the depth in a hand-off's tags ")
+    # v1.691 followed the block until v1.1190 (row IDX1), whose five lines follow it, and v1.1191's (row IDX2)
+    # five follow those
+    assert lines[at + len(block) + 5].startswith("- v1.1191 a pair's kind sums from ")
+    assert lines[at + len(block) + 10].startswith("- v1.691 the depth in a hand-off's tags ")
     seven = lines.index("## 7. Execution with fallback (`executor.py`)")
     assert seven < at < _block("- v1.937 a provider's counts ")[0]
     assert block[0].startswith("- v1.1186 a pair harness's side counts within `2**53` (row PAIRTOK1, review iter-1185 "
@@ -328,26 +333,30 @@ def test_design_7_holds_the_v1_1186_block_after_v1_1185s():
     assert _no_dash("\n".join(block)) and all(len(x.encode("utf-8")) <= 6000 for x in block)
 
 
-def test_the_changelog_holds_v1_1186_and_its_clause_ends_the_status_line():
+def test_the_changelog_holds_v1_1186_and_its_clause_has_left_the_status_line():
     # named test_the_changelog_ends_with_v1_1186_and_the_status_line_leads_with_it until v1.1187 (row COMPTOK2),
-    # whose line follows it and whose clause leads, and
+    # whose line follows it and whose clause leads,
     # test_the_changelog_holds_v1_1186_and_its_clause_comes_second_in_the_status_line until v1.1190 (row IDX1),
-    # whose clause made v1.1186's the line's last
+    # whose clause made v1.1186's the line's last, and
+    # test_the_changelog_holds_v1_1186_and_its_clause_ends_the_status_line until v1.1191 (row IDX2),
+    # whose clause pushed v1.1186's off
     line = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")
-    assert line[-5] == LINE
-    assert line[-6].startswith("- v1.1185 (2026-12-31): ")
-    assert line[-4].startswith("- v1.1187 (2026-12-31): ")  # from v1.1187 (row COMPTOK2)
-    assert line[-3].startswith("- v1.1188 (2027-01-01): ")  # from v1.1188 (row PAIRTOK4)
-    assert line[-2].startswith("- v1.1189 (2027-01-01): ")  # from v1.1189 (row PROV1)
-    assert line[-1].startswith("- v1.1190 (2027-01-01): ")  # from v1.1190 (row IDX1)
+    assert line[-6] == LINE
+    assert line[-7].startswith("- v1.1185 (2026-12-31): ")
+    assert line[-5].startswith("- v1.1187 (2026-12-31): ")  # from v1.1187 (row COMPTOK2)
+    assert line[-4].startswith("- v1.1188 (2027-01-01): ")  # from v1.1188 (row PAIRTOK4)
+    assert line[-3].startswith("- v1.1189 (2027-01-01): ")  # from v1.1189 (row PROV1)
+    assert line[-2].startswith("- v1.1190 (2027-01-01): ")  # from v1.1190 (row IDX1)
+    assert line[-1].startswith("- v1.1191 (2027-01-01): ")  # from v1.1191 (row IDX2)
     assert sum(x.startswith("- v1.1186 ") for x in line) == 1
     assert _no_dash(LINE) and len(LINE.encode("utf-8")) <= 600 and " bytes" not in LINE
     status = _lines()[2]
-    assert status.startswith("Status: v1.1190, 2027-01-01 (v1.1190, ")  # the newest version leads (each version moves this pin)
-    assert status.endswith("(row COMPTOK2); " + CLAUSE + END)  # from v1.1190 (row IDX1), the line's last
-    assert status.endswith("(row PAIRTOK1)" + END) and "(row SHOWN11)" not in status and "; v1.1181, " not in status  # from v1.1190 (row IDX1)
+    assert status.startswith("Status: v1.1191, 2027-01-01 (v1.1191, ")  # the newest version leads (each version moves this pin)
+    assert "(row COMPTOK2); v1.1186, " not in status and CLAUSE not in status  # from v1.1191 (row IDX2), whose clause pushed v1.1186's off
+    assert status.endswith("(row COMPTOK2)" + END) and "(row SHOWN11)" not in status and "; v1.1181, " not in status  # from v1.1191 (row IDX2)
     assert "; v1.1182, " not in status and "(row SHOWN12)" not in status  # from v1.1187 (row COMPTOK2)
     assert "; v1.1183, " not in status and "(row SHOWN13)" not in status  # from v1.1188 (row PAIRTOK4)
     assert "; v1.1184, " not in status and "(row RW3)" not in status  # from v1.1189 (row PROV1)
     assert "; v1.1185, " not in status and "(row COMPTOK1)" not in status  # from v1.1190 (row IDX1)
+    assert "; v1.1186, " not in status and "(row PAIRTOK1)" not in status  # from v1.1191 (row IDX2)
     assert status.count("; v1.") == 4 and _no_dash(status) and len(status.encode("utf-8")) <= 6000
