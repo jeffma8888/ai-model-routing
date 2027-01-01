@@ -18,6 +18,7 @@ import pytest
 import model_routing
 from model_routing import Model, Policy, Registry
 from model_routing import registry as registry_module
+from model_routing.providers import OpenAICompatibleProvider
 from model_routing import router as router_module
 from model_routing.cli import main
 from model_routing.demo import run_demo
@@ -38,7 +39,7 @@ PADDED = ", with white space at either end"
 MARK = "restated at v1.1193, row REG2"
 LEAD = "- v1.1193 a model's id is a non-empty string with no white space at either end (row REG2, "
 DEMO_TASK = "demo_faithfulness_judge"
-ADDED_V1_1193 = 17  # the lines v1.1193's code adds to model_routing/*.py: 4 in registry.py, 13 in router.py
+ADDED_V1_1193 = 20  # the lines v1.1193's code adds to model_routing/*.py: 7 in registry.py, 13 in router.py
 
 
 class Name(str):
@@ -132,6 +133,35 @@ def test_a_str_subclass_is_taken_as_given_and_a_padded_one_refused():
     built = model(Name("demo/x"))
     assert built.id == "demo/x" and type(built.id) is Name
     assert _refused(lambda: model(Name("demo/x "))) == WORDS + "'demo/x '"
+
+
+VARIANT = ", its base with no white space at either end"
+
+
+@pytest.mark.parametrize("model_id", ["v/a @high", "v/a\t@high", "v/a\n@high", "v/a\u00a0@high"])
+def test_a_variant_model_whose_base_is_padded_is_refused(model_id):
+    # review iter-1196 must-fix 2: the id is in the form, its base is not, and 5.2 v1.622 admits a variant by its base
+    variant = registry_module.Variant("high")
+    assert _refused(lambda: model(model_id, variant=variant)) == f"model id {model_id!r} must be <base>@high" + VARIANT
+    assert _refused(lambda: Policy(allowed_routes=[model_id.split("@")[0]])).endswith(PADDED)
+
+
+def test_v1_572_s_words_are_kept_and_a_base_in_the_form_is_taken():
+    variant = registry_module.Variant("high")
+    for model_id in ("@high", "a@b@high"):
+        assert _refused(lambda: model(model_id, variant=variant)) == (
+            f"model id {model_id!r} must be <base>@high, its base non-empty and holding no '@'")
+    for model_id, base in (("v/a@high", "v/a"), ("v/a b@high", "v/a b")):
+        built = model(model_id, variant=variant)
+        assert built.base_id == base and Policy(allowed_routes=[base]).allowed_routes == (base,)
+
+
+def test_a_padded_id_a_model_map_could_serve_is_refused_as_the_no_major_version_item_says():
+    # review iter-1196 must-fix 1: the map still takes any non-empty key, so the registry and the policy refuse it
+    provider = OpenAICompatibleProvider("http://localhost:8000/v1", model_map={" vendor/local ": "vendor/served"})
+    assert provider.model_map == {" vendor/local ": "vendor/served"}
+    assert _refused(lambda: model(" vendor/local ")) == WORDS + "' vendor/local '"
+    assert _refused(lambda: Policy(allowed_routes=[" vendor/local "])).endswith("' vendor/local '" + PADDED)
 
 
 # --- refused when a registry file loads -------------------------------------------------------------------------
@@ -284,6 +314,8 @@ def test_the_code_checks_the_id_first_and_load_passes_it_as_given():
     load = inspect.getsource(Registry.load)
     assert 'id=str(row["id"])' not in load and load.count('id=row["id"],  # DESIGN 4.1 v1.1193') == 1
     assert 'rows_by_id.setdefault(str(row["id"]), row)' in load  # the fine-tune index keeps v1.582's keys
+    base = "if base != base.strip():  # DESIGN 4.1 v1.1193"  # review iter-1196 must-fix 2
+    assert body.count(base) == 1 and body.index("holding no '@'") < body.index(base) < body.index('"price_valid_until"')
 
 
 def test_the_route_check_is_a_function_of_router_py():
@@ -305,8 +337,8 @@ def test_the_docstrings_name_the_rule():
 
 def test_the_package_keeps_its_names_and_readme_s_package_line_stays():
     assert len(model_routing.__all__) == 93 and "_routes" not in model_routing.__all__
-    assert package_lines(ROOT / "model_routing") == 15_551 + ADDED_V1_1193 == 15_568  # rounds to 16,000 (row L44)
-    assert (ROOT / "model_routing" / "registry.py").read_bytes().count(b"\n") == 841 + 4
+    assert package_lines(ROOT / "model_routing") == 15_551 + ADDED_V1_1193 == 15_571  # rounds to 16,000 (row L44)
+    assert (ROOT / "model_routing" / "registry.py").read_bytes().count(b"\n") == 841 + 7
     assert (ROOT / "model_routing" / "router.py").read_bytes().count(b"\n") == 1484 + 13
     assert "about 16,000 lines" in README.read_text(encoding="utf-8").split("\n")[4]
 
@@ -350,7 +382,11 @@ def test_the_block_states_the_probe_and_the_words_the_code_gives(tmp_path):
                   "got ' demo/x '`", "`<path>: invalid model row <row!r>: 'id'`",
                   "`allowed_routes must be None or a list or tuple of non-empty strings, got <value!r>, which holds "
                   "<item!r>, with white space at either end`", "`[a-z0-9][a-z0-9._-]*`", "keeps its 93 names",
-                  "the 7 registries load", "89 in all", "v1.582's `str()` keys", "checks it first, before v1.976's"):
+                  "the 7 registries load", "89 in all", "v1.582's `str()` keys", "checks it first, before v1.976's",
+                  "`model id 'v/a @high' must be <base>@high, its base with no white space at either end`",
+                  "nor has a variant's base ID, by which 5.2 v1.622 also admits it", "a policy whose only item was padded",
+                  "a registry row `\" vendor/local \"`, a `model_map` key `\" vendor/local \"` and a policy naming it routed",
+                  "the trade this version makes", "nor is a `model_map` key or value (6)"):
         assert words in text, words
     assert _refused(lambda: model(" demo/x ")) == WORDS + "' demo/x '"
     path = write(tmp_path, [row(" demo/x ")])

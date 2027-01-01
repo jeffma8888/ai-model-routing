@@ -425,6 +425,9 @@ class Model:
             if name != variant.name or not base or "@" in base:
                 raise ValueError(f"model id {_shown(self.id)} must be <base>@{variant.name}, its "
                                  "base non-empty and holding no '@'")
+            if base != base.strip():  # DESIGN 4.1 v1.1193: as an id's, since 5.2 v1.622 admits a variant by its base
+                raise ValueError(f"model id {_shown(self.id)} must be <base>@{variant.name}, its base with no white "
+                                 "space at either end")
         for name in ("price_valid_until", "price_as_of"):  # DESIGN 4.1 v1.15 and v1.716
             value = getattr(self, name)
             if value is not None:

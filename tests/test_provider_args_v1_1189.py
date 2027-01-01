@@ -229,7 +229,7 @@ def test_readme_s_package_line_says_about_16_000_lines_and_v1_1188_s_bytes_are_o
     text = README.read_text(encoding="utf-8")
     from test_executor_count_index_v1_1190 import ADDED_V1_1190  # v1.1190 (row IDX1): 5 lines, all executor.py
     from test_pair_sum_index_v1_1191 import ADDED_V1_1191  # v1.1191 (row IDX2): 3 lines, all executor.py
-    from test_model_id_v1_1193 import ADDED_V1_1193  # v1.1193 (row REG2): 17 lines, registry.py and router.py
+    from test_model_id_v1_1193 import ADDED_V1_1193  # v1.1193 (row REG2): 20 lines, registry.py and router.py
     assert package_lines(ROOT / "model_routing") - ADDED_V1_1190 - ADDED_V1_1191 - ADDED_V1_1193 == 15_499 + ADDED_V1_1189 == 15_543  # from v1.1190 (row IDX1), v1.1191 (row IDX2) and v1.1193 (row REG2), the count less their lines (row L44)
     assert (ROOT / "model_routing" / "providers.py").read_bytes().count(b"\n") == 513 + ADDED_V1_1189
     assert PACKAGE_LINE_V1_1189 == "- Python 3.10+, standard library only, about 16,000 lines you can read in an afternoon\n"

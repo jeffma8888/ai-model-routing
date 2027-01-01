@@ -264,7 +264,7 @@ def test_two_sides_of_2_52_are_taken_with_2_53_the_ceiling_itself_recorded(cls, 
 # --- the package's size (5.2 v1.850, row L44) -----------------------------------------------------------------------
 
 def test_the_code_adds_three_lines_to_executor_py_and_readme_s_package_line_stays():
-    from test_model_id_v1_1193 import ADDED_V1_1193  # v1.1193 (row REG2): 17 lines, registry.py and router.py
+    from test_model_id_v1_1193 import ADDED_V1_1193  # v1.1193 (row REG2): 20 lines, registry.py and router.py
     assert package_lines(ROOT / "model_routing") - ADDED_V1_1193 == 15_548 + ADDED_V1_1191 == 15_551  # from v1.1193 (row REG2), the count less its lines (row L44)
     assert (ROOT / "model_routing" / "executor.py").read_bytes().count(b"\n") == 2148 + ADDED_V1_1191
     line = "- Python 3.10+, standard library only, about 16,000 lines you can read in an afternoon"
