@@ -711,9 +711,9 @@ class Executor:
                 if error is not None:
                     attempt = Attempt(entry, "error", error, latency_ms, 0, 0, 0.0)
                 else:
-                    counts, text = _pair_run(run, entry), run["text"]  # DESIGN 7 v1.1186: the pair ID names it
+                    (counts, sums), text = _pair_run(run, entry), run["text"]  # DESIGN 7 v1.1186: the pair ID names it
                     side = float(registry.get(root).cost(*counts[:2]) + registry.get(leaf).cost(*counts[2:]))
-                    attempt = Attempt(entry, "ok", None, latency_ms, counts[0] + counts[2], counts[1] + counts[3], side)
+                    attempt = Attempt(entry, "ok", None, latency_ms, *sums, side)  # DESIGN 7 v1.1191: the true sums
                 cost = attempt.cost_usd
             finally:
                 if hold is not None:  # DESIGN 7 v1.681: settled before the attempt's record
@@ -1989,21 +1989,24 @@ def _shown(value) -> str:
         return f"a value of type {type(value).__name__} whose repr raised"
 
 
-def _pair_run(run, pair: str) -> Tuple[int, int, int, int]:
+def _pair_run(run, pair: str) -> Tuple[Tuple[int, int, int, int], Tuple[int, int]]:
     """A harness's four side counts, its return value checked (DESIGN 7 v1.678), then each count and each kind's
     root plus leaf sum held to ``2**53`` (``_MAX_TOKENS``), the four first (DESIGN 7 v1.1186, row PAIRTOK1), each
-    count and each sum compared as ``operator.index`` reads it (DESIGN 7 v1.1190, row IDX1)."""
+    count and each sum compared as ``operator.index`` reads it (DESIGN 7 v1.1190, row IDX1). Each sum is the ``+``
+    of its two sides' ``operator.index`` values, a plain ``int``, returned beside the four as the attempt's
+    ``input_tokens`` and ``output_tokens`` (DESIGN 7 v1.1191, row IDX2)."""
     if not isinstance(run, Mapping) or not isinstance(run.get("text"), str) or not all(
             isinstance(run.get(key), int) and not isinstance(run[key], bool) and operator.index(run[key]) >= 0
             for key in _SIDE_TOTALS):
         raise ValueError(f"harness must return a mapping of a str text and {', '.join(_SIDE_TOTALS)}, "
                          f"each an int >= 0, got {_shown(run)}")
     counts = tuple(run[key] for key in _SIDE_TOTALS)
-    sums = [(f"{a} plus {b}", run[a] + run[b]) for a, b in zip(_SIDE_TOTALS[:2], _SIDE_TOTALS[2:])]
+    sums = [(f"{a} plus {b}", operator.index(run[a]) + operator.index(run[b]))
+            for a, b in zip(_SIDE_TOTALS[:2], _SIDE_TOTALS[2:])]
     for key, value in [*zip(_SIDE_TOTALS, counts), *sums]:
         if operator.index(value) > _MAX_TOKENS:  # DESIGN 7 v1.1186: after v1.678's check, the four, then the two sums
             raise ValueError(f"harness of pair {_shown(pair)}: {key} must be at most 2**53, got {_shown(value)}")
-    return counts
+    return counts, (sums[0][1], sums[1][1])  # DESIGN 7 v1.1191: the sums the record holds
 
 
 def _expected_output(task, decision) -> int:
