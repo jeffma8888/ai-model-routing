@@ -6,6 +6,7 @@ import copy
 import inspect
 import json
 import math
+import operator
 import random as _random
 import threading
 import time
@@ -1963,16 +1964,18 @@ def _check_counts(model_id: str, completion) -> None:
     """Refuse a completion's ``input_tokens`` or ``output_tokens``, the first in that order, each checked whole,
     that is no ``int`` >= 0 (a ``bool`` is not one) or too large for a float (DESIGN 7 v1.937, row REC5) or, next,
     above ``2**53`` (``_MAX_TOKENS``) (DESIGN 7 v1.1185, row COMPTOK1), before ``Model.cost`` prices it: a provider
-    bug, not an outage. Each value is shown by ``repr``, or by its type when that raises."""
+    bug, not an outage. Each value is shown by ``repr``, or by its type when that raises, and compared as
+    ``operator.index`` reads it, so an ``int`` subclass whose comparisons lie is judged by its true value (DESIGN 7
+    v1.1190, row IDX1)."""
     for key in ("input_tokens", "output_tokens"):
         value, at = getattr(completion, key), f"provider completion of {_shown(model_id)}: {key}"
-        if not isinstance(value, int) or isinstance(value, bool) or value < 0:
+        if not isinstance(value, int) or isinstance(value, bool) or operator.index(value) < 0:
             raise ValueError(f"{at} must be an int >= 0, got {_shown(value)}")
         try:
             float(value)
         except OverflowError:
             raise ValueError(f"{at} is too large for a float to price, got {_shown(value)}") from None
-        if value > _MAX_TOKENS:  # DESIGN 7 v1.1185: after v1.937's two checks of this key
+        if operator.index(value) > _MAX_TOKENS:  # DESIGN 7 v1.1185: after v1.937's two checks of this key
             raise ValueError(f"{at} must be at most 2**53, got {_shown(value)}")
 
 
@@ -1988,15 +1991,17 @@ def _shown(value) -> str:
 
 def _pair_run(run, pair: str) -> Tuple[int, int, int, int]:
     """A harness's four side counts, its return value checked (DESIGN 7 v1.678), then each count and each kind's
-    root plus leaf sum held to ``2**53`` (``_MAX_TOKENS``), the four first (DESIGN 7 v1.1186, row PAIRTOK1)."""
+    root plus leaf sum held to ``2**53`` (``_MAX_TOKENS``), the four first (DESIGN 7 v1.1186, row PAIRTOK1), each
+    count and each sum compared as ``operator.index`` reads it (DESIGN 7 v1.1190, row IDX1)."""
     if not isinstance(run, Mapping) or not isinstance(run.get("text"), str) or not all(
-            isinstance(run.get(key), int) and not isinstance(run[key], bool) and run[key] >= 0 for key in _SIDE_TOTALS):
+            isinstance(run.get(key), int) and not isinstance(run[key], bool) and operator.index(run[key]) >= 0
+            for key in _SIDE_TOTALS):
         raise ValueError(f"harness must return a mapping of a str text and {', '.join(_SIDE_TOTALS)}, "
                          f"each an int >= 0, got {_shown(run)}")
     counts = tuple(run[key] for key in _SIDE_TOTALS)
     sums = [(f"{a} plus {b}", run[a] + run[b]) for a, b in zip(_SIDE_TOTALS[:2], _SIDE_TOTALS[2:])]
     for key, value in [*zip(_SIDE_TOTALS, counts), *sums]:
-        if value > _MAX_TOKENS:  # DESIGN 7 v1.1186: after v1.678's check of all four, the four, then the two sums
+        if operator.index(value) > _MAX_TOKENS:  # DESIGN 7 v1.1186: after v1.678's check, the four, then the two sums
             raise ValueError(f"harness of pair {_shown(pair)}: {key} must be at most 2**53, got {_shown(value)}")
     return counts
 
