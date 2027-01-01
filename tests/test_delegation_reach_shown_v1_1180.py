@@ -218,7 +218,7 @@ def test_the_code_shows_each_value_by_shown_and_takes_the_ceiling():
     assert router._shown is tasks._shown and executor._shown(Loud()) == tasks._shown(Loud()) == _raised("Loud")
     assert executor._MAX_TOKENS is tasks._MAX_TOKENS == C
     source = inspect.getsource(router._exclusions)
-    assert "!r}" not in source and source.count("{_shown(value)}") == 3 and "{_shown(item)}" in source
+    assert "!r}" not in source and source.count("{_shown(value)}") == 3 + 1 and "{_shown(item)}" in source  # from v1.1194 (row EXCL2), whose raise is the fourth
     get = inspect.getsource(Registry.get)
     assert 'raise KeyError(f"unknown model: {_shown(model_id)}") from None' in get and "!r}" not in get
     assert "DESIGN 4.2 v1.1180" in " ".join(Registry.get.__doc__.split())
@@ -240,7 +240,8 @@ def test_the_package_keeps_its_names_and_stays_under_the_readme_s_rounding():
     from test_executor_count_index_v1_1190 import ADDED_V1_1190  # v1.1190 (row IDX1): 5 lines, all executor.py
     from test_pair_sum_index_v1_1191 import ADDED_V1_1191  # v1.1191 (row IDX2): 3 lines, all executor.py
     from test_model_id_v1_1193 import ADDED_V1_1193  # v1.1193 (row REG2): 20 lines, registry.py and router.py
-    assert sum(len(t.splitlines()) for t in texts) - ADDED_V1_1189 - ADDED_V1_1190 - ADDED_V1_1191 - ADDED_V1_1193 == 15_499  # from v1.1189 (row PROV1), v1.1190 (row IDX1), v1.1191 (row IDX2) and v1.1193 (row REG2), the count less their lines (row L44)
+    from test_exclude_padded_v1_1194 import ADDED_V1_1194  # v1.1194 (row EXCL2): 5 lines, all router.py
+    assert sum(len(t.splitlines()) for t in texts) - ADDED_V1_1189 - ADDED_V1_1190 - ADDED_V1_1191 - ADDED_V1_1193 - ADDED_V1_1194 == 15_499  # from v1.1189 (row PROV1), v1.1190 (row IDX1), v1.1191 (row IDX2), v1.1193 (row REG2) and v1.1194 (row EXCL2), the count less their lines (row L44)
 
 
 # --- the spec -------------------------------------------------------------------------------------------------------

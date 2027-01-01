@@ -155,7 +155,9 @@ def _check_region(value: object) -> None:
 
 def _exclusions(value) -> Tuple[str, ...]:
     """``exclude_models`` (DESIGN 5.2 v1.1091): an iterable of non-empty strings that is not a ``str`` or ``bytes``,
-    read once, as a tuple; anything else a ``ValueError`` naming the value, and a bad item by the item too."""
+    read once, as a tuple; anything else a ``ValueError`` naming the value, and a bad item by the item too. From
+    DESIGN 5.2 v1.1194 an item with white space at either end is refused too, since no route ID has any, as
+    ``_check_families`` in tasks.py refuses a padded family (4.1 v1.1100)."""
     words = "exclude_models must be an iterable of non-empty strings, not a str or bytes, got "
     if isinstance(value, (str, bytes)):  # a str's items are its letters, so it would exclude no model it spells
         raise ValueError(f"{words}{_shown(value)}")
@@ -167,6 +169,8 @@ def _exclusions(value) -> Tuple[str, ...]:
     for item in read:
         if not isinstance(item, str) or not item:
             raise ValueError(f"{words}{_shown(value)}, which holds {_shown(item)}")
+        if item != item.strip():  # DESIGN 5.2 v1.1194: no route ID is padded, so it would exclude none
+            raise ValueError(f"{words}{_shown(value)}, which holds {_shown(item)}, with white space at either end")
     return read
 
 
@@ -634,7 +638,8 @@ class Router:
         ``Procedure``, two of them with one ``id`` or a registry ID equal to one's ``id``,
         a ``policy`` that is not None or a ``Policy``, a ``session_route`` that is a routed
         cascade's or a procedure's ``id``, a ``live`` that is not a bool, an ``exclude_models`` that is a ``str`` or
-        ``bytes``, is no iterable or holds an item that is no non-empty ``str`` (5.2 v1.1091), and
+        ``bytes``, is no iterable or holds an item that is no non-empty ``str`` (5.2 v1.1091) or has white space at
+        either end (5.2 v1.1194), and
         :class:`NoModelClearsBar` when nothing
         can be chosen under the task's ``on_no_model`` policy.
         """
